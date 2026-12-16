@@ -370,7 +370,7 @@ static func compose(r: RecognitionResult, ctx: CastContext = null) -> SpellSpec:
 	if form == "raise" and bool(school(subject).get("summons", false)):
 		ex["summon"] = true
 		ex["max_summons"] = Tuning.i("duel.max_summons")
-		ex["replaces_summons"] = maxi(0, ctx.active_summons + 1 - Tuning.i("duel.max_summons"))
+		ex["replaces_summons"] = maxi(0, ctx.active_summons + copies - Tuning.i("duel.max_summons"))
 
 	# --- cost ("עלות קסם")
 	var parts: Dictionary = {}

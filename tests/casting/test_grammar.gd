@@ -576,3 +576,7 @@ func test_walls_cap() -> void:
 	var summ := _ctx()
 	summ.active_summons = 2
 	eq(int(_ex(Grammar.compose(_example(8), summ))["replaces_summons"]), 1, "a third summon replaces the oldest")
+	var two := Grammar.compose(Ex.result([Ex.glyph("star", "necromancy", P.NORMAL, 1)], "raise"), _ctx())
+	eq(int(_ex(two)["replaces_summons"]), 0, "two summons fit the cap")
+	summ.active_summons = 1
+	eq(int(_ex(Grammar.compose(Ex.result([Ex.glyph("star", "necromancy", P.NORMAL, 1)], "raise"), summ))["replaces_summons"]), 1, "each copy counts")
