@@ -28,6 +28,7 @@
   "casting.cancel_focus_cost": {"value": 10, "impl": true, "doc": "החלטות על הערוצים: כל ביטול עולה ריכוז"},
   "casting.loops_duration_step": {"value": 0.5, "impl": true, "doc": "פרמטרי התנועה: לולאות (שתי לולאות = פי 2)"},
   "casting.dot_copy_power": {"value": 0.6, "impl": true, "doc": "פרמטרי התנועה: נקודות (כל עותק חלש יותר)"},
+  "casting.qscore_zero_rms": {"value": 0.2, "impl": true, "doc": "איך מזהים סמל: החלטה טכנית ($Q score = 1 - (rms/this)^1.5; rms = RMS distance between matched points, unit = the larger side)"},
 
   "quality.clean_min": {"value": 0.65, "doc": "כשל הטלה"},
   "quality.mixture_min": {"value": 0.45, "doc": "כשל הטלה"},
