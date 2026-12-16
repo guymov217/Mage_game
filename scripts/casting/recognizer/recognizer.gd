@@ -40,6 +40,9 @@ const LOOP_KEEP_MARGIN := 0.02
 var symbols: Array = []
 var q: QPointRecognizer
 var last_debug: Dictionary = {}
+## The geometry of the last recognize(): {glyphs: [PackedVector2Array per glyph], tail: PackedVector2Array (the ending
+## tail, empty for a burst)} in screen px, for tools (the glyph lab draws the cut).
+var last_parts: Dictionary = {}
 var last_us: int = 0
 
 # tuning (read once)
@@ -122,6 +125,7 @@ func recognize(stroke: Stroke, opts: Dictionary = {}) -> RecognitionResult:
 	var strict: float = Tuning.f("casting.head_hit_error_scale") if opts.get("head_hit", false) else 1.0
 	var f := StrokeFeatures.new(stroke)
 	res.duration_s = stroke.duration()
+	last_parts = {"glyphs": [], "tail": PackedVector2Array()}
 	if f.empty or f.max_excursion < _echo_frac or f.last_k < f.first_k:
 		res.echo = true
 		res.ending = "burst"
@@ -184,6 +188,7 @@ func recognize(stroke: Stroke, opts: Dictionary = {}) -> RecognitionResult:
 		fin = _final_part(f, int(lr[0]), int(lr[1]), stroke, syms, opts, strict)
 	res.glyphs.append(fin["glyph"])
 	glyph_paths.append(fin["glyph_pts"])
+	last_parts = {"glyphs": glyph_paths, "tail": fin.get("tail_pts", PackedVector2Array())}
 	res.ending = fin["ending"]
 	res.ending_confidence = fin["ending_conf"]
 	res.ending_direction = fin["dir"]
@@ -329,7 +334,7 @@ func _final_with_charge(f: StrokeFeatures, k0: int, k1: int, stop: Dictionary, s
 	var g := _glyph(use_pts, sr, syms, opts, strict, f.stops_in(k0, k1), 0)
 	g.loops = loops
 	last_debug["cut"] = "charge_stop"
-	return {"glyph": g, "glyph_pts": use_pts, "ending": ending, "ending_conf": float(cl.get("p", 0.5)),
+	return {"glyph": g, "glyph_pts": use_pts, "tail_pts": tpts, "ending": ending, "ending_conf": float(cl.get("p", 0.5)),
 		"dir": cl.get("dir", Vector2.ZERO), "charge": float(stop["dur"])}
 
 
@@ -496,7 +501,11 @@ func _finish_final(best: Dictionary, f: StrokeFeatures, k0: int, k1: int, inner_
 	var g := _glyph(gpts, sr, syms, opts, strict, stops_g, 0)
 	g.loops = loops
 	last_debug["cut"] = best["kind"]
-	return {"glyph": g, "glyph_pts": gpts, "ending": best["ending"], "ending_conf": clampf(float(best["p"]), 0.0, 1.0),
+	var tail_pts := PackedVector2Array()
+	if best["kind"] != "burst":
+		var P2 := f.path(k0, k1)
+		tail_pts = (P2["pts"] as PackedVector2Array).slice(int(best["cut"]))
+	return {"glyph": g, "glyph_pts": gpts, "tail_pts": tail_pts, "ending": best["ending"], "ending_conf": clampf(float(best["p"]), 0.0, 1.0),
 		"dir": best["dir"], "charge": best["charge"]}
 
 
