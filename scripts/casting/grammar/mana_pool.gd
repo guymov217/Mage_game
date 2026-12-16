@@ -26,7 +26,7 @@ func _init() -> void:
 
 
 func step(dt: float) -> void:
-	if dt <= 0.0:
+	if not (dt > 0.0) or not is_finite(dt):     # also catches NaN: a broken tick never poisons the clock
 		return
 	var t0 := time
 	time += dt
@@ -62,13 +62,20 @@ func sync(ctx: CastContext) -> CastContext:
 	return ctx
 
 
-## Pay for a spell that went out. Returns the blood debt: the mana that was missing (0 when it was affordable).
+## A price as the pool takes it: NaN, infinite or negative reads as 0 (a broken spec never poisons the pool).
+static func _price(x: float) -> float:
+	return x if is_finite(x) and x > 0.0 else 0.0
+
+
+## Pay for a spell that went out. Returns the blood debt: the mana that was missing (0 when it was affordable), plus the
+## blood a blood-school spell pays instead of mana (Grammar extras "blood_price").
 func spend(spec: SpellSpec) -> float:
 	drawing = false
-	var paid := minf(maxf(mana, 0.0), spec.mana_cost)
-	var debt := maxf(0.0, spec.mana_cost - paid)
+	var cost := _price(spec.mana_cost)
+	var paid := minf(maxf(mana, 0.0), cost)
+	var debt := maxf(0.0, cost - paid) + _price(float(Grammar.extras(spec).get("blood_price", 0.0)))
 	mana -= paid
-	focus = maxf(0.0, focus - spec.focus_cost)
+	focus = clampf(focus - _price(spec.focus_cost), 0.0, Tuning.f("focus.max"))
 	last_cast_time = time
 	blood_debt_total += debt
 	return debt
@@ -78,7 +85,7 @@ func spend(spec: SpellSpec) -> float:
 ## (so the rest is paid, never into debt) and it costs casting.cancel_focus_cost focus. Returns the mana lost.
 func cancel(spec_estimate: SpellSpec) -> float:
 	drawing = false
-	var est := spec_estimate.mana_cost if spec_estimate != null else 0.0
+	var est := _price(spec_estimate.mana_cost) if spec_estimate != null else 0.0
 	var lost := minf(maxf(mana, 0.0), est * (1.0 - Tuning.f("casting.cancel_mana_refund")))
 	mana -= lost
 	focus = maxf(0.0, focus - Tuning.f("casting.cancel_focus_cost"))
@@ -88,6 +95,7 @@ func cancel(spec_estimate: SpellSpec) -> float:
 
 ## A Beam held for another tick: drain `amount` mana. Returns the shortfall (> 0: the mana ran out; the executor ends it).
 func drain(amount: float) -> float:
+	amount = _price(amount)
 	var paid := minf(maxf(mana, 0.0), amount)
 	mana -= paid
 	last_cast_time = time
@@ -96,7 +104,7 @@ func drain(amount: float) -> float:
 
 ## A hit drains focus (severity 1 = a normal hit).
 func hit(severity: float = 1.0) -> void:
-	focus = maxf(0.0, focus - Tuning.f("focus.hit_drain") * maxf(severity, 0.0))
+	focus = maxf(0.0, focus - Tuning.f("focus.hit_drain") * _price(severity))
 
 
 func fall() -> void:

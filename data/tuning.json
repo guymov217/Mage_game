@@ -95,6 +95,9 @@
   "focus.hit_drain": {"value": 8, "impl": true, "doc": "המספרים הפותחים: ריכוז מתרוקן מפגיעות (per hit of severity 1)"},
   "focus.fall_drain": {"value": 15, "impl": true, "doc": "המספרים הפותחים: ריכוז מתרוקן מנפילות"},
   "focus.tremor_amplitude_frac": {"value": 0.012, "impl": true, "doc": "המספרים הפותחים: ריכוז נמוך מוסיף רעידה (amplitude at zero focus, in screen heights)"},
+  "mana.spark_below": {"value": 0.5, "impl": true, "doc": "עלות קסם: רצפה של ניצוץ (גם במאנה אפס): a small Burst is a spark only while mana is below this (the bar reads 0); with more mana left the debt rule (הטלה בחוב) applies"},
+  "blood.power": {"value": 1.5, "impl": true, "doc": "האסכולות: דם (קסם חזק פי 1.5 שעולה בריאות; doc number): a blood-school spell's own strength, before the channels"},
+  "blood.debt_rate": {"value": 0.75, "impl": true, "doc": "עלות קסם: הטלה בחוב (אסכולת הדם עושה זאת בכוונה ובמחיר נמוך יותר): a blood-school spell pays this x its mana price in blood instead of mana"},
 
   "spell.size_radius": {"value": [1.0, 1.5, 2.2], "impl": true, "doc": "פרמטרי התנועה: גודל (רדיוס ושטח), small / medium / large"},
   "spell.size_mass": {"value": [1.0, 1.8, 3.2], "impl": true, "doc": "דקדוק הקסמים: מסה מהגודל ומהאלמנט (כדור אש גדול טעון כבד ואיטי)"},

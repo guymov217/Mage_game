@@ -580,3 +580,137 @@ func test_walls_cap() -> void:
 	eq(int(_ex(two)["replaces_summons"]), 0, "two summons fit the cap")
 	summ.active_summons = 1
 	eq(int(_ex(Grammar.compose(Ex.result([Ex.glyph("star", "necromancy", P.NORMAL, 1)], "raise"), summ))["replaces_summons"]), 1, "each copy counts")
+
+
+# ------------------------------------------------------------------ verifier findings (casting/grammar review)
+
+## "תקרה אחת לכל הקסם": running is a channel, so the momentum obeys the same x2 cap as the power. The missile keeps the
+## caster's speed; past the cap its mass gives way.
+func test_running_momentum_under_the_cap() -> void:
+	var r := _fire_bolt(S.LARGE, V.MEDIUM, 1.0)
+	r.duration_s = 0.5
+	var base := Grammar.compose(r, _ctx(CastContext.CROUCHING))
+	var base_mom := float(_ex(base)["momentum"])
+	var run := _ctx(CastContext.RUNNING)
+	run.caster_velocity = Vector3(0, 0, -6)
+	run.aim_dir = Vector3(0, 0, -1)
+	var alone := Grammar.compose(r, run)
+	near(alone.speed_mps, base.speed_mps + 6.0, 1e-4, "the missile carries the caster's speed")
+	near(float(_ex(alone)["momentum"]) / base_mom, alone.speed_mps / base.speed_mps, 1e-4, "running alone: momentum x the carry")
+	near(alone.mass_kg, base.mass_kg, 1e-4, "under the cap the mass is untouched")
+	run.siphon = true
+	var stacked := Grammar.compose(r, run)
+	near(float(_ex(stacked)["momentum"]) / base_mom, Tuning.f("casting.channel_power_cap"), 1e-4, "carry x siphon: momentum capped at x2")
+	near(stacked.power / base.power, Tuning.f("casting.channel_power_cap"), 1e-4, "power capped at x2")
+	near(stacked.speed_mps, alone.speed_mps, 1e-4, "the cap takes mass, not speed")
+	check(bool(_ex(stacked)["channels_capped"]), "reported as capped")
+	near(float(_ex(stacked)["channels"]), Tuning.f("casting.siphon_volume") * float(_ex(stacked)["carry"]), 1e-4, "channels include the carry")
+	var back := _ctx(CastContext.RUNNING)
+	back.caster_velocity = Vector3(0, 0, 4)
+	back.aim_dir = Vector3(0, 0, -1)
+	var away := Grammar.compose(r, back)
+	near(away.speed_mps, base.speed_mps - 4.0, 1e-4, "running away from the aim slows the missile")
+	near(away.mass_kg, base.mass_kg, 1e-4, "and keeps its mass")
+	check(float(_ex(away)["momentum"]) < base_mom, "so it hits softer")
+
+
+## "רצפה של ניצוץ: גם במאנה אפס": the spark is the floor at zero mana; with mana left the debt rule applies.
+func test_spark_only_at_zero_mana() -> void:
+	var burst := Ex.result([Ex.glyph("M", "fire")], "burst", S.SMALL)
+	var ctx := _ctx()
+	ctx.mana = 5.0
+	var debt := Grammar.compose(burst, ctx)
+	check(not bool(_ex(debt)["spark"]), "5 mana left: not a spark")
+	near(debt.mana_cost, 8.4, 1e-4, "pays its price")
+	near(debt.blood_debt, 3.4, 1e-4, "the shortfall is debt")
+	ctx.mana = Tuning.f("mana.spark_below") * 0.5
+	check(bool(_ex(Grammar.compose(burst, ctx))["spark"]), "an empty-looking bar: spark")
+	# the spark pays the burst's own factors in focus: the repeat tax follows it
+	ctx.mana = 0.0
+	ctx.now = 10.0
+	ctx.recent_casts.append({"school": "fire", "form": "burst", "time": 9.5, "start": 9.2, "crescendo": false, "echo": false})
+	var taxed := Grammar.compose(burst, ctx)
+	check(bool(_ex(taxed)["spark"]), "still a spark")
+	near(taxed.focus_cost, Tuning.f("focus.spark_cost") * (1.0 + Tuning.f("mana.repeat_tax")), 1e-4, "a repeated spark costs more focus")
+	ctx.burning = true
+	burst.duration_s = 0.0
+	near(Grammar.compose(burst, ctx).focus_cost, taxed.focus_cost * (1.0 + Tuning.f("focus.burning_extra")), 1e-4, "burning: the spark costs 20% more focus")
+
+
+## "סמל שלישי מותר רק אחרי שליטה בשני הראשונים": unread without mastery (school and dots), a second payload with it.
+func test_third_glyph_needs_mastery() -> void:
+	var two := Grammar.compose(Ex.result([Ex.glyph("wave", "water"), Ex.glyph("Z", "lightning")], "bolt"), _ctx())
+	var r3 := Ex.result([Ex.glyph("wave", "water"), Ex.glyph("Z", "lightning"), Ex.glyph("M", "fire", P.NORMAL, 2, 1)], "bolt")
+	var novice := Grammar.compose(r3, _ctx())
+	eq(novice.name, two.name, "not read without mastery")
+	eq(novice.copies, 1, "its dots make no copies")
+	eq(novice.bounces, 1, "the loops before the ending still count")
+	var m := _ctx()
+	m.mastered = ["water", "lightning"]
+	var master := Grammar.compose(r3, m)
+	eq(String(_ex(master)["payload2"]), "fire", "read as a second payload")
+	eq(master.name, "Charged Fire Lance", "its adjective joins the name")
+	check(master.heat > two.heat, "fire joins the contact")
+	eq(master.copies, 3, "its dots count once it is read")
+	var half := _ctx()
+	half.mastered = ["water"]
+	eq(Grammar.compose(r3, half).name, two.name, "both of the first two must be mastered")
+
+
+## "דם: הטלה בדם במקום במאנה / קסם חזק פי 1.5"; "אסכולת הדם עושה זאת בכוונה ובמחיר נמוך יותר".
+func test_blood_school_pays_in_blood() -> void:
+	var fire := Grammar.compose(_fire_bolt(), _ctx())
+	var blood := Grammar.compose(Ex.result([Ex.glyph("drop", "blood")], "bolt", S.SMALL), _ctx())
+	near(blood.power, fire.power * Tuning.f("blood.power"), 1e-6, "x1.5")
+	eq(blood.mana_cost, 0.0, "no mana")
+	near(blood.blood_debt, 12.0 * Tuning.f("blood.debt_rate"), 1e-6, "paid in blood, cheaper than debt")
+	var pool := ManaPool.new()
+	near(pool.spend(blood), blood.blood_debt, 1e-6, "the pool takes it as blood")
+	near(pool.mana, 100.0, 1e-6, "mana untouched")
+	var zero := _ctx()
+	zero.mana = 0.0
+	check(not bool(_ex(Grammar.compose(Ex.result([Ex.glyph("drop", "blood")], "burst", S.SMALL), zero))["spark"]), "blood is never a spark")
+
+
+func test_order_names_differ() -> void:
+	var af := Grammar.compose(Ex.result([Ex.glyph("spiral", "air"), Ex.glyph("M", "fire")], "burst"), _ctx())
+	var fa := Grammar.compose(Ex.result([Ex.glyph("M", "fire"), Ex.glyph("spiral", "air")], "burst"), _ctx())
+	eq(af.name, "Firestorm Burst", "air then fire: the firestorm cone")
+	eq(fa.name, "Blastfire Burst", "fire then air: the blast")
+	eq(af.combo, fa.combo, "one element interaction")
+
+
+## "מעל 0.85 (בדירוג 0.9)": above, not at.
+func test_perfect_is_above_the_threshold() -> void:
+	var r := _fire_bolt()
+	r.perfect = true
+	r.accuracy = Tuning.f("quality.perfect_min")
+	check(not Grammar.compose(r, _ctx()).perfect, "exactly 0.85 is not above")
+	r.accuracy = Tuning.f("quality.perfect_min") + 0.001
+	check(Grammar.compose(r, _ctx()).perfect, "0.851 is")
+	var rk := _ctx()
+	rk.ranked = true
+	r.accuracy = Tuning.f("quality.perfect_min_ranked")
+	check(not Grammar.compose(r, rk).perfect, "ranked: exactly 0.9 is not above")
+
+
+## A broken or lying stroke never makes NaN or negative prices.
+func test_sanitized_inputs() -> void:
+	var clean := Grammar.compose(_fire_bolt(), _ctx())
+	var r := _fire_bolt()
+	r.charge_s = NAN
+	r.duration_s = NAN
+	r.accuracy = NAN
+	var s := Grammar.compose(r, _ctx())
+	near(s.power, clean.power, 1e-6, "NaN charge reads as no hold")
+	near(s.mana_cost, clean.mana_cost, 1e-6, "and costs as no hold")
+	var burn := _ctx()
+	burn.burning = true
+	var neg := _fire_bolt()
+	neg.duration_s = -5.0
+	eq(Grammar.compose(neg, burn).focus_cost, 0.0, "a negative drawing time costs no focus")
+	var run := _ctx(CastContext.RUNNING)
+	run.caster_velocity = Vector3(NAN, 0, 0)
+	run.aim_dir = Vector3(INF, 0, 0)
+	var rs := Grammar.compose(_fire_bolt(), run)
+	check(is_finite(rs.speed_mps) and is_finite(rs.mass_kg), "a NaN velocity is ignored")

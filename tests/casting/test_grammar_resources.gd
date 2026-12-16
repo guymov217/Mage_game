@@ -173,3 +173,17 @@ func test_cast_end_to_end() -> void:
 	check(bool(Grammar.extras(spark)["spark"]), "spark")
 	near(pool.focus, maxf(0.0, focus_before - Tuning.f("focus.spark_cost")), 1e-4, "paid in focus")
 	near(pool.blood_debt_total, big.mana_cost, 1e-4, "no new debt")
+
+
+func test_spend_and_step_guards() -> void:
+	var pool := ManaPool.new()
+	var bad := _spec(NAN, -10.0)
+	near(pool.spend(bad), 0.0, 1e-6, "a NaN cost takes nothing")
+	near(pool.mana, 100.0, 1e-6, "mana stays a number")
+	near(pool.focus, 100.0, 1e-6, "a negative focus cost never lifts focus past its max")
+	pool.step(NAN)
+	pool.step(INF)
+	check(is_finite(pool.time) and is_finite(pool.mana), "NaN / infinite ticks are ignored")
+	pool.focus = 50.0
+	pool.spend(_spec(0.0, INF))
+	near(pool.focus, 50.0, 1e-6, "an infinite focus cost is ignored")

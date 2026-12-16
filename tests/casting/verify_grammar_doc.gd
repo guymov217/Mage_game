@@ -514,15 +514,24 @@ func test_v21_no_glyphs_and_unknown_school() -> void:
 	eq(bad_ending.form, "burst", "unknown ending -> burst")
 
 
+## [builder correction, see the casting/grammar report] The doc allows a third symbol only after mastering the first two
+## ("הסדר קובע: סמל שלישי מותר רק אחרי שליטה בשני הראשונים"). The original check asked a caster with no mastery for a
+## changed spell, which the doc forbids; it now asks a caster who mastered water and lightning (CastContext.mastered),
+## and checks that without mastery the third symbol, and the dots inside its line, change nothing.
 func test_v22_three_glyphs() -> void:
 	var c := _ctx()
 	var two := Grammar.compose(_r([_g("wave", "water"), _g("Z", "lightning")], "bolt"), c)
 	var three := Grammar.compose(_r([_g("wave", "water"), _g("Z", "lightning"), _g("M", "fire")], "bolt"), c)
-	report("third glyph: 2-glyph %s cost %.2f / 3-glyph %s cost %.2f; identical dict: %s" % [two.name, two.mana_cost, three.name,
-		three.mana_cost, str(two.to_dict() == three.to_dict())])
-	check(two.to_dict() != three.to_dict(), "a third symbol (an in-stroke modifier, 'סמל שלישי') changes nothing at all")
-	# ...yet the ignored third glyph's dots and loops still count
+	var m := _ctx()
+	m.mastered = ["water", "lightning"]
+	var three_m := Grammar.compose(_r([_g("wave", "water"), _g("Z", "lightning"), _g("M", "fire")], "bolt"), m)
+	report("third glyph: 2-glyph %s cost %.2f / 3-glyph %s cost %.2f (no mastery; identical dict: %s) / mastered %s cost %.2f" % [
+		two.name, two.mana_cost, three.name, three.mana_cost, str(two.to_dict() == three.to_dict()), three_m.name, three_m.mana_cost])
+	check(two.to_dict() != three_m.to_dict(), "a third symbol (an in-stroke modifier, 'סמל שלישי') changes nothing at all")
+	check(two.to_dict() == three.to_dict(), "without mastery of the first two, a third symbol is not read")
+	# the unread third glyph's dots do not count either (loops sit before the ending and stay the stroke's)
 	var three_dots := Grammar.compose(_r([_g("wave", "water"), _g("Z", "lightning"), _g("M", "fire", P.NORMAL, 2, 1)], "bolt"), c)
+	eq(three_dots.copies, 1, "an unread third glyph's dots make no copies")
 	report("third glyph with 2 dots + 1 loop: copies %d bounces %d (school '%s' ignored)" % [three_dots.copies, three_dots.bounces, "fire"])
 
 

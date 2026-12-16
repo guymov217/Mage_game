@@ -38,6 +38,10 @@ var siphon: bool = false                   ## the stroke started on a source ("�
 var active_walls: int = 0                  ## this caster's walls standing now (duel.max_walls)
 var active_summons: int = 0                ## this caster's summons alive now (duel.max_summons)
 
+# progression ("הסדר קובע": a third symbol is allowed only after mastering the first two, on the progression path)
+var mastered: Array[String] = []           ## school ids this caster has mastered (the grimoire fills it); a third glyph
+                                           ## is read only when the stroke's subject and payload schools are both here
+
 # wand (placeholders for "שרביטים, ליבות וחפצים"; the grammar does not read them yet)
 var wand_body: String = "wood"
 var wand_core: String = ""
@@ -103,7 +107,7 @@ func record(spec: SpellSpec, r: RecognitionResult = null) -> void:
 		return
 	var ex := Grammar.extras(spec)
 	var echo := bool(ex.get("echo", false))
-	var dur := r.duration_s if r != null else 0.0
+	var dur := Grammar.stroke_duration(r)
 	var crescendo := bool(ex.get("crescendo", false))
 	recent_casts.append({"school": spec.subject, "form": String(ex.get("intended_form", spec.form)), "time": now,
 		"start": now - dur, "crescendo": crescendo, "echo": echo})

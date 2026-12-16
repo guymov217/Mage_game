@@ -20,8 +20,8 @@
     {"what": "ice-frozen limb hit by blunt", "result": "the limb shatters into shards", "mvp": true}
   ],
   "order_rules": [
-    {"subject": "air",  "payload": "fire", "result": "wind carrying flames: a wide fire cone that also pushes", "doc": "הסדר קובע"},
-    {"subject": "fire", "payload": "air",  "result": "a fireball that explodes into a blast wave", "doc": "הסדר קובע"}
+    {"subject": "air",  "payload": "fire", "name": "Firestorm", "result": "wind carrying flames: a wide fire cone that also pushes", "doc": "הסדר קובע"},
+    {"subject": "fire", "payload": "air",  "name": "Blastfire", "result": "a fireball that explodes into a blast wave", "doc": "הסדר קובע"}
   ],
   "subject_adjectives": {
     "fire": "Fire", "water": "Water", "earth": "Stone", "air": "Wind", "ice": "Frost", "lightning": "Storm", "telekinesis": "Mind-Hand",
