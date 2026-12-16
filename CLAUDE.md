@@ -3,7 +3,7 @@
 ORDAN: physics wizard duels in voxels (Godot 4.7.2, GDScript, Jolt at 120 Hz). The wand stroke is the spell: a symbol
 drawn with the mouse is recognized ($Q), composed by a grammar into a spell, and the spell is a physical object acting on
 voxel wizards built on WRECKSMITH's physics layer (Voxel_arena, commit 8e4855d). The design is docs/DESIGN.md (Hebrew):
-it is the source of truth. UI text: English in the code, translated to 17 languages (see Rules).
+it is the source of truth. UI text: English in the code, translated to Steam's 16 most played languages (see Rules).
 
 ## Layout
 
@@ -42,5 +42,5 @@ $G --headless --path . --script res://tests/run_suites.gd -- grammar
   (test_inner_flesh, test_organs, test_brain, test_arm_cracks, test_torn_off, test_bleed_out...) passing on the wizard body.
 - Every new line of text a player can read comes with its translation in ALL languages in the same change (Guy's
   standing order; Wrecksmith's i18n workflow: i18n/catalog.json + i18n/<code>.json, Loc.t(), test_loc fails on any gap).
-  Languages: en, he (RTL), zh_CN, ru, es, es_419, pt_BR, de, ja, fr, pl, ko, zh_TW, tr, it, uk, th (Steam's most played + Hebrew).
+  Languages: en, zh_CN, ru, es, es_419, pt_BR, de, ja, fr, pl, ko, zh_TW, tr, it, uk, th (Steam's most played; no Hebrew).
   Spell names are built from translated parts (school adjective + form noun), never translated one by one. Glyphs are never translated.
