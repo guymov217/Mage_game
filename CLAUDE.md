@@ -36,3 +36,7 @@ $G --headless --path . --script res://tests/run_suites.gd -- grammar
 - Deterministic: seed RNGs; compare numbers and names, never whole nodes.
 - GDScript: `:=` cannot infer from a Variant; give the type. Avoid names that shadow native properties (`scale`, `name`...).
 - No Harry Potter names, words or symbols. All symbols and names are original.
+- Bodies are never hollow (Guy's standing order): every wizard keeps Wrecksmith's full inside — flesh, bones
+  (that crack, break and sever), and internal organs (brain, heart, lungs, guts...). A cut, burn or shatter must open
+  onto flesh and bone, exactly as in Wrecksmith. The physics-layer port keeps the inner-flesh / organ / bone suites
+  (test_inner_flesh, test_organs, test_brain, test_arm_cracks, test_torn_off, test_bleed_out...) passing on the wizard body.
