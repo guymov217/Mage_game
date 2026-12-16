@@ -29,6 +29,13 @@ extends RefCounted
 ##             leaves a spiral's outer end is not the spiral's; an eye's lens tips lie inside its line
 ##   F_SECOND  the second-sharpest outer turn at least SECOND_SEP points from the sharpest, both ways round a closed
 ##             line (a triangle has three corners, a drop one point and a round bottom)
+##   F_SPLAY   the weaker of the two end turns measured coarsely: at each end, the angle between the last SPLAY_END
+##             points' chord and the SPLAY_LEG points' chord before it (an omega's feet turn out even when a hand rounds
+##             them into a curl that F_FEET's +-2 point chords see as soft; a horseshoe's legs run straight to the end)
+##   F_SPLAY_MAX the stronger of the two
+##   F_DIP     the deepest dip between two heights (screen up), in units of the larger side: over every point, the
+##             smaller of how far the line rose above it before and rises above it after (an M's valley between its
+##             two peaks, even a shallow one; a horseshoe's dome has none)
 ##
 ## contradictions(f, labels) -> {label: 0..1}: how strongly the line's structure contradicts that symbol. The rules (all
 ## thresholds data/tuning.json "structure.*", impl; a ramp [a, b] is 0 at a and 1 at b):
@@ -37,9 +44,13 @@ extends RefCounted
 ##   eye        no outer turn stands out: no pointed lens (F_PEAK_MID, structure.eye_peak)
 ##   hourglass  the line never crosses itself (its two diagonals must)
 ##   Z          the line crosses itself and ends near its start (F_CLOSE, structure.z_closed)
-##   omega      no hard turn at both ends: no feet (F_FEET, structure.omega_feet_deg)
+##   omega      no turn at both ends: no feet, neither sharp (F_FEET, structure.omega_feet_deg) nor rounded (F_SPLAY,
+##              structure.omega_splay_deg); it takes both to contradict it
 ##   horseshoe  a hard turn at either end: a foot (F_FOOT, structure.horseshoe_foot_deg; an omega whose last foot a
-##              flick carried away still has the first)
+##              flick carried away still has the first), or an end that turns out, measured coarsely (F_SPLAY_MAX,
+##              structure.horseshoe_splay_deg)
+##              or a dip between two heights (F_DIP, structure.horseshoe_dip): its top is one dome, an M with a shallow
+##              valley has two peaks (not for omega: its feet may curl up at their tips)
 ##   C          it ends near its start (structure.c_closed), closes a full turn (F_LOOPGAP, structure.c_loopgap) or turns
 ##              more than a C can (|F_TURN|, structure.c_turn_deg)
 ##   triangle   its corners do not stand out (F_PEAK, structure.triangle_peak; a drop's point is one soft corner), or
@@ -48,11 +59,13 @@ extends RefCounted
 ##   structure.cornered symbols: no sharp outer corner (F_OUTER and F_PEAK both low: structure.corner_outer_deg,
 ##              structure.corner_peak)
 ##   structure.closed symbols: the line ends far from its start (F_CLOSE, structure.closed_open)
+##   every symbol: the line hardly turns at all (F_ABS, structure.line_turn_deg): no symbol is a straight line, so a cut
+##              that leaves only a Z's top bar (the rest taken for a hook) reads as no symbol, not as a flat wave
 ## Recognizer subtracts casting.structure_weight x the contradiction from that label's score (QPointRecognizer
 ## opts.penalty), so it re-ranks only symbols whose clouds are already close, and lowers the confidence of a reading
 ## whose line is not that symbol's line (a plain circle read as a square has no corners).
 
-enum { F_CLOSE, F_CROSS, F_TURN, F_ABS, F_FEET, F_LOOPGAP, F_OUTER, F_PEAK, F_FOOT, F_PEAK_MID, F_SECOND, F_COUNT }
+enum { F_CLOSE, F_CROSS, F_TURN, F_ABS, F_FEET, F_LOOPGAP, F_OUTER, F_PEAK, F_FOOT, F_PEAK_MID, F_SECOND, F_SPLAY, F_SPLAY_MAX, F_DIP, F_COUNT }
 
 ## Shape-reading constants (how the features are measured, not gameplay numbers):
 const END_FRAC := 0.3      ## F_FEET: the end corners are looked for in this share of the line at each end
@@ -60,6 +73,8 @@ const OUTER_FRAC := 0.6    ## F_OUTER: "outer" = at least this share of the larg
 const SECOND_SEP := 5      ## F_SECOND: a corner at least this many points from the sharpest one
 const CLOSED_FRAC := 0.2   ## a line whose F_CLOSE is below this is closed: its turns are measured round the join
 const MID_SKIP := 4        ## F_PEAK_MID leaves out this many points at each end (where a flick joins a glyph)
+const SPLAY_END := 3       ## F_SPLAY: the end chord spans this many points (~10% of the line)
+const SPLAY_LEG := 5       ## F_SPLAY: the leg chord before it spans this many points
 
 static var _t: Dictionary = {}
 
@@ -174,6 +189,22 @@ static func features(p: PackedVector2Array) -> PackedFloat32Array:
 	f[F_SECOND] = second
 	f[F_FEET] = minf(e0, e1)
 	f[F_FOOT] = maxf(e0, e1)
+	var s0 := _end_turn(p[SPLAY_END + SPLAY_LEG], p[SPLAY_END], p[0])
+	var s1 := _end_turn(p[n - 1 - SPLAY_END - SPLAY_LEG], p[n - 1 - SPLAY_END], p[n - 1])
+	f[F_SPLAY] = minf(s0, s1)
+	f[F_SPLAY_MAX] = maxf(s0, s1)
+	# the deepest dip: prefix and suffix maxima of the height (-y)
+	var suf := PackedFloat32Array()
+	suf.resize(n)
+	suf[n - 1] = -p[n - 1].y
+	for k in range(n - 2, -1, -1):
+		suf[k] = maxf(suf[k + 1], -p[k].y)
+	var pre := -p[0].y
+	var dip := 0.0
+	for k in range(1, n - 1):
+		pre = maxf(pre, -p[k - 1].y)
+		dip = maxf(dip, minf(pre, suf[k + 1]) + p[k].y)
+	f[F_DIP] = dip / maxf(maxf(mx.x - mn.x, mx.y - mn.y), 1e-9)
 	f[F_PEAK] = outer / maxf(2.0 * tabs / float(n - 2), 1.0)
 	f[F_PEAK_MID] = outer_mid / maxf(2.0 * tabs / float(n - 2), 1.0)
 	# does it cross itself (non-neighbouring segments)? the first crossing answers it (segment boxes first)
@@ -255,6 +286,15 @@ static func features(p: PackedVector2Array) -> PackedFloat32Array:
 	return f
 
 
+## The turn (degrees) from the chord a->b to the chord b->c.
+static func _end_turn(a: Vector2, b: Vector2, c: Vector2) -> float:
+	var u := b - a
+	var w := c - b
+	if u.length_squared() <= 1e-12 or w.length_squared() <= 1e-12:
+		return 0.0
+	return absf(rad_to_deg(u.angle_to(w)))
+
+
 ## How strongly the line's structure contradicts each symbol (see the header): {label: 0..1}, only labels with one.
 static func contradictions(f: PackedFloat32Array, labels: Array) -> Dictionary:
 	var out := {}
@@ -265,6 +305,7 @@ static func contradictions(f: PackedFloat32Array, labels: Array) -> Dictionary:
 	# the two shared rules depend on the line only
 	var p_corner := minf(_ramp("corner_outer_deg", f[F_OUTER]), _ramp("corner_peak", f[F_PEAK]))
 	var p_closed := _ramp("closed_open", f[F_CLOSE])
+	var p_line := _ramp("line_turn_deg", f[F_ABS])
 	for label: String in labels:
 		var p := 0.0
 		match label:
@@ -277,9 +318,9 @@ static func contradictions(f: PackedFloat32Array, labels: Array) -> Dictionary:
 			"Z":
 				p = _ramp("z_closed", f[F_CLOSE]) if f[F_CROSS] >= 1.0 else 0.0
 			"omega":
-				p = _ramp("omega_feet_deg", f[F_FEET])
+				p = minf(_ramp("omega_feet_deg", f[F_FEET]), _ramp("omega_splay_deg", f[F_SPLAY]))
 			"horseshoe":
-				p = _ramp("horseshoe_foot_deg", f[F_FOOT])
+				p = maxf(maxf(_ramp("horseshoe_foot_deg", f[F_FOOT]), _ramp("horseshoe_splay_deg", f[F_SPLAY_MAX])), _ramp("horseshoe_dip", f[F_DIP]))
 			"C":
 				p = maxf(_ramp("c_closed", f[F_CLOSE]), maxf(_ramp("c_loopgap", f[F_LOOPGAP]), _ramp("c_turn_deg", absf(f[F_TURN]))))
 			"triangle":
@@ -290,6 +331,7 @@ static func contradictions(f: PackedFloat32Array, labels: Array) -> Dictionary:
 			p = maxf(p, p_corner)
 		if closed.has(label):
 			p = maxf(p, p_closed)
+		p = maxf(p, p_line)
 		if p > 0.0:
 			out[label] = p
 	return out
@@ -298,5 +340,5 @@ static func contradictions(f: PackedFloat32Array, labels: Array) -> Dictionary:
 static func describe(f: PackedFloat32Array) -> String:
 	if f.size() < F_COUNT:
 		return ""
-	return "close=%.2f cross=%d turn=%.0f abs=%.0f feet=%.0f loopgap=%.2f outer=%.0f peak=%.2f foot=%.0f peakmid=%.2f second=%.0f" % [f[F_CLOSE], int(f[F_CROSS]),
-		f[F_TURN], f[F_ABS], f[F_FEET], f[F_LOOPGAP], f[F_OUTER], f[F_PEAK], f[F_FOOT], f[F_PEAK_MID], f[F_SECOND]]
+	return "close=%.2f cross=%d turn=%.0f abs=%.0f feet=%.0f loopgap=%.2f outer=%.0f peak=%.2f foot=%.0f peakmid=%.2f second=%.0f splay=%.0f/%.0f dip=%.2f" % [f[F_CLOSE], int(f[F_CROSS]),
+		f[F_TURN], f[F_ABS], f[F_FEET], f[F_LOOPGAP], f[F_OUTER], f[F_PEAK], f[F_FOOT], f[F_PEAK_MID], f[F_SECOND], f[F_SPLAY], f[F_SPLAY_MAX], f[F_DIP]]

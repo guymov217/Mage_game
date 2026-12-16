@@ -87,6 +87,7 @@ var _wall_frac: float
 var _cone: float
 var _imbue_turn: float
 var _imbue_aim: float
+var _imbue_size: float
 var _nova_sweep: float
 var _nova_enclose: float
 var _nova_round: float
@@ -103,6 +104,7 @@ var _ambiguity: float
 var _ambiguity_slope: float
 var _structure_w: float
 var _tail_bend: float
+var _tail_curve: float
 var _closing_pen: float
 var _closing_cue: float
 var _skip_margin: float
@@ -170,6 +172,7 @@ func _init(symbol_set: Array = []) -> void:
 	_cone = Tuning.f("ending.vertical_cone_deg")
 	_imbue_turn = Tuning.f("ending.imbue_turn_deg")
 	_imbue_aim = Tuning.f("ending.imbue_aim_deg")
+	_imbue_size = Tuning.f("ending.imbue_max_size_frac")
 	_nova_sweep = Tuning.f("ending.nova_sweep_deg")
 	_nova_enclose = Tuning.f("ending.nova_enclose_frac")
 	_nova_round = Tuning.f("ending.nova_roundness")
@@ -186,6 +189,7 @@ func _init(symbol_set: Array = []) -> void:
 	_ambiguity_slope = Tuning.f("casting.ambiguity_slope")
 	_structure_w = Tuning.f("casting.structure_weight")
 	_tail_bend = Tuning.f("ending.tail_bend_deg")
+	_tail_curve = Tuning.f("ending.tail_curve_deg")
 	_closing_pen = Tuning.f("ending.closing_tail_penalty")
 	_closing_cue = Tuning.f("ending.closing_cue")
 	_skip_margin = Tuning.f("casting.search_skip_margin")
@@ -650,7 +654,7 @@ func _final_part(f: StrokeFeatures, k0: int, k1: int, stroke: Stroke, syms: Arra
 			best = {"kind": hy["kind"], "cut": hy["cut"], "score": sc, "sr": sr, "ending": hy["ending"], "p": hy["p"],
 				"charge": hy["charge"], "dir": hy["dir"], "gpts": mpts, "loops": lp["loops"], "raw": hy["gpts"]}
 	last_debug["hyps"] = dbg
-	last_debug["burst"] = "%s=%.3f" % [sr0["label"], conf0]
+	last_debug["burst"] = "%s=%.3f %s" % [sr0["label"], conf0, GlyphStructure.describe(sr0.get("feat", PackedFloat32Array()))]
 	# the closest reading of another symbol from any cut: its gap to the winner (the winner's own runner-up is _glyph's)
 	var win: String = (best["sr"] as Dictionary).get("label", "")
 	var alt_sc := -INF
@@ -667,6 +671,27 @@ func _final_part(f: StrokeFeatures, k0: int, k1: int, stroke: Stroke, syms: Arra
 			best["gpts"] = best["raw"]
 			best["loops"] = 0
 	return _finish_final(best, f, k0, k1, inner_stops, syms, opts, strict)
+
+
+## The angle between a tail's first-half and second-half chords (signed, degrees): a flick is straight (drawn flicks
+## bend <= 14 deg), the last turn of a spiral swinging out bends 15-25.
+static func _half_bend(t: PackedVector2Array) -> float:
+	var n := t.size()
+	if n < 3:
+		return 0.0
+	var cum := 0.0
+	var tot := GlyphShapes.length(t)
+	var m := 0
+	for k in range(1, n):
+		cum += t[k].distance_to(t[k - 1])
+		if cum >= tot * 0.5:
+			m = k
+			break
+	var a := t[m] - t[0]
+	var b := t[n - 1] - t[m]
+	if a.length_squared() < 1e-9 or b.length_squared() < 1e-9:
+		return 0.0
+	return rad_to_deg(a.angle_to(b))
 
 
 static func _note_alt(alts: Dictionary, label: String, sc: float) -> void:
@@ -849,7 +874,10 @@ func _classify_tail(tail: PackedVector2Array, glyph: PackedVector2Array, gbox: R
 			var turn := rad_to_deg(absf(a_vec.angle_to(b_vec)))
 			# both legs of the hook are flicks (straight): a coil of the glyph that comes round is not a hook
 			var legs_straight := _bow_of(tail.slice(0, apex + 1)) <= _bow * 2.0 and _bow_of(tail.slice(apex)) <= _bow * 2.0
-			if legs_straight and turn >= _imbue_turn and b_vec.length() >= _tail_min * gdiag * 0.8 and a_vec.length() >= 0.08 * gdiag:
+			# and a hook is a mark after the glyph, never as big as the glyph: a second glyph after a comma (a horseshoe, a
+			# C) or a Z's diagonal and last bar are not hooks
+			var small := _bbox(tail).size.length() <= _imbue_size * gdiag
+			if small and legs_straight and turn >= _imbue_turn and b_vec.length() >= _tail_min * gdiag * 0.8 and a_vec.length() >= 0.08 * gdiag:
 				var to_caster := caster - tail[apex]
 				var aim := rad_to_deg(absf(b_vec.angle_to(to_caster)))
 				if aim <= _imbue_aim:
@@ -859,6 +887,9 @@ func _classify_tail(tail: PackedVector2Array, glyph: PackedVector2Array, gbox: R
 	# a flick is one straight stroke: a corner inside it means the tail still holds the glyph's own last line (an
 	# hourglass cut after its Z, the closing diagonal and the flick taken together for one "straight" tail)
 	if _bend_of(tail, arc) >= _tail_bend:
+		return {}
+	# nor a curve: the outer end of a spiral swinging out is the spiral's own line, however straight its chord looks
+	if absf(_half_bend(tail)) >= _tail_curve:
 		return {}
 	var length := chord.length()
 	var ang := rad_to_deg(atan2(-chord.y, chord.x))

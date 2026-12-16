@@ -1,6 +1,7 @@
 extends SceneTree
 ## Recognizer round 2: profile recognize() (best of 3 passes) and live():
-##   godot --headless --path . --script res://tools/recognizer_prof.gd -- <synth|pen> <n per symbol> [seed] [max_starts per_label shortlist runner_starts]
+##   godot --headless --path . --script res://tools/recognizer_prof.gd -- <synth|pen|v2> <n per symbol> [seed] [max_starts per_label shortlist runner_starts]
+## v2: the verifier-2 hand (tests/casting/verify2_hand.gd) on the builder's own dev people and seeds (424242, 3990000+)
 func _init() -> void:
 	var a := OS.get_cmdline_user_args()
 	var hand: String = a[0] if a.size() > 0 else "synth"
@@ -8,6 +9,8 @@ func _init() -> void:
 	var synth := StrokeSynth.new(161)
 	var reps := 1
 	var ph = load("res://tests/casting/pen_hand.gd").new(161)
+	var v2 = load("res://tests/casting/verify2_hand.gd")
+	var v2_people: Array = v2.make_people(20, 424242)
 	var rec := Recognizer.new()
 	if a.size() > 3:
 		rec.q.max_starts = int(a[3])
@@ -21,7 +24,10 @@ func _init() -> void:
 	var endings := ["burst", "bolt", "beam", "wall", "rune"]
 	for sym: String in GlyphBank.launch_symbols():
 		for i in n:
-			if hand == "synth":
+			if hand == "v2":
+				var sd := 3990000 + GlyphBank.launch_symbols().find(sym) * 1000 + i
+				strokes.append(v2.draw(v2_people[i % 20], {"syms": [sym], "ending": endings[i % 5]}, sd)["stroke"])
+			elif hand == "synth":
 				strokes.append(synth.draw({"symbol": sym, "ending": endings[i % 5], "polarity": "random_direction"}))
 			else:
 				strokes.append(ph.draw({"symbol": sym, "ending": endings[i % 5]}))
