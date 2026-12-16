@@ -1,6 +1,6 @@
 extends SceneTree
 ## Builds data/glyphs.json (the recognizer's templates) from the parametric shapes in GlyphShapes.
-##   godot --headless --path . --script res://tools/gen_glyphs.gd [-- --per 8 --seed 7]
+##   godot --headless --path . --script res://tools/gen_glyphs.gd [-- --per 12 --seed 7]
 ## Deterministic: a seeded RandomNumberGenerator picks each template's proportions. Template 0 of every symbol is the
 ## canonical drawing (zero variation) in the canonical drawing order; the others vary proportions, corner rounding,
 ## aspect and a few degrees of rotation, always one stroke and always in the canonical order (the order is what
@@ -23,7 +23,7 @@ const ALTERNATE := ["X", "two_bars", "Y", "plus", "T"]
 
 
 func _init() -> void:
-	var per := 8
+	var per := 12
 	var seed_v := 7
 	var args := OS.get_cmdline_user_args()
 	for k in args.size():
@@ -44,10 +44,10 @@ func _init() -> void:
 			var rot := 0.0
 			var aspect := 1.0
 			if t > 0:
-				v = [rng.randf_range(-0.8, 0.8), rng.randf_range(-0.8, 0.8), rng.randf_range(-0.8, 0.8), rng.randf_range(-0.8, 0.8)]
+				v = [rng.randf_range(-0.9, 0.9), rng.randf_range(-0.9, 0.9), rng.randf_range(-0.9, 0.9), rng.randf_range(-0.9, 0.9)]
 				style = {"round": rng.randf_range(0.0, 0.35), "overshoot": 0.0}
-				rot = rng.randf_range(-5.0, 5.0)
-				aspect = rng.randf_range(0.87, 1.13)
+				rot = rng.randf_range(-8.0, 8.0)
+				aspect = rng.randf_range(0.84, 1.16)
 			var pts := GlyphShapes.build(sym, v, style)
 			pts = _affine(pts, rot, aspect)
 			tmpls.append(_pack(_unit(QPointRecognizer.resample(pts, PATH_POINTS))))

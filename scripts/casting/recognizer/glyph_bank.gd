@@ -117,6 +117,7 @@ static func recognizer(symbols: Array = []) -> QPointRecognizer:
 	_load()
 	if _q == null:
 		_q = QPointRecognizer.new(Tuning.f("casting.qscore_zero_rms"))
+		_q.mirror_penalty = Tuning.f("casting.mirror_margin")
 	var want: Array = symbols if not symbols.is_empty() else launch_symbols()
 	for sym: String in want:
 		if _built.has(sym) or not _glyphs.has(sym):

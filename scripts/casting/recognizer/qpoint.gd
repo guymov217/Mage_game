@@ -54,6 +54,9 @@ var start_step: int = 0
 var both_directions: bool = false
 var per_label: int = 3
 var runner_gap: float = 0.2
+## A mirror image (labels with set_mirror_allowed) competes this much (score) below its raw match, so MIRRORED wins
+## only when it is clearly better than the glyph itself (casting.mirror_margin).
+var mirror_penalty: float = 0.0
 var stats_cloud_calls: int = 0       ## CloudDistance calls since the last reset (profiling)
 var stats_inner: int = 0             ## points matched inside CloudDistance (profiling)
 var stats_matches: int = 0           ## cloud_match calls (profiling)
@@ -433,9 +436,9 @@ func score_from_distance(d: float, strictness: float = 1.0) -> float:
 	return clampf(1.0 - pow(x, 1.5), 0.0, 1.0)
 
 
-func distance_for_score(s: float) -> float:
+func distance_for_score(s: float, strictness: float = 1.0) -> float:
 	var x := pow(clampf(1.0 - s, 0.0, 1.0), 1.0 / 1.5)
-	var r := x * r_zero
+	var r := x * r_zero / strictness
 	return r * r * W_SUM
 
 
@@ -443,7 +446,8 @@ func distance_for_score(s: float) -> float:
 
 ## Recognize a candidate cloud against the templates.
 ## opts: labels (Array, restrict), mirror (bool: also try the mirrored cloud for labels with set_mirror_allowed),
-##       shortlist (int), exhaustive (bool: exact best distance for every label), strictness (float >= 1: less forgiving)
+##       shortlist (int), per_label (int), exhaustive (bool: exact best distance for every label),
+##       strictness (float >= 1: less forgiving), min_score (only results above it count: label "" if none)
 ## Returns {label, score, distance, mirrored, template, runner_up, runner_up_score, scores: {label: score} (exhaustive),
 ##          cloud (the matched candidate cloud, mirrored if so)}
 func recognize_cloud(cand: Cloud, opts: Dictionary = {}) -> Dictionary:
@@ -452,6 +456,7 @@ func recognize_cloud(cand: Cloud, opts: Dictionary = {}) -> Dictionary:
 	var exhaustive: bool = opts.get("exhaustive", false)
 	var k_short: int = int(opts.get("shortlist", SHORTLIST))
 	var strict: float = float(opts.get("strictness", 1.0))
+	var n_per_label: int = int(opts.get("per_label", per_label))
 	var mcand: Cloud = null
 	# entries: [chamfer, label, mirrored]
 	var entries: Array = []
@@ -468,7 +473,8 @@ func recognize_cloud(cand: Cloud, opts: Dictionary = {}) -> Dictionary:
 	# per (label, mirrored) best distance; thresholds keep the best two labels exact
 	var best_by_key: Dictionary = {}
 	var best_tmpl: Dictionary = {}
-	var top := [INF, INF]       # best and second-best distance among distinct labels
+	var floor_d: float = distance_for_score(float(opts.get("min_score", 0.0)), strict) if float(opts.get("min_score", 0.0)) > 0.0 else INF
+	var top := [floor_d, floor_d]   # best and second-best distance among distinct labels (min_score: only better counts)
 	var top_label := ["", ""]
 	for e: Array in entries:
 		var label: String = e[1]
@@ -480,16 +486,25 @@ func recognize_cloud(cand: Cloud, opts: Dictionary = {}) -> Dictionary:
 		var order: Array = []
 		for ti in idxs:
 			order.append([_chamfer(cc, templates[ti].df), ti])
-		order = _smallest(order, order.size() if (exhaustive or per_label <= 0) else per_label)
+		order = _smallest(order, order.size() if (exhaustive or n_per_label <= 0) else n_per_label)
 		for o: Array in order:
 			var ti: int = o[1]
-			var label_best: float = minf(best_by_key.get(label, INF), best_by_key.get(label + "~", INF))
+			var label_best: float = minf(minf(best_by_key.get(label, INF), best_by_key.get(label + "~", INF)), floor_d)
 			# a template matters only if it improves its own label (exhaustive) or beats the current runner-up:
 			# for a label in the top two min(label_best, top[1]) = label_best, for any other label it is top[1]
 			var thr: float = label_best if exhaustive else minf(label_best, top[1])
 			if not exhaustive and runner_gap > 0.0 and label != top_label[0] and top[0] < INF:
 				thr = minf(thr, distance_for_score(score_from_distance(top[0]) - runner_gap))
-			var d := cloud_match(cc, templates[ti], thr)
+			var d: float
+			if mir and mirror_penalty > 0.0:
+				# a mirror image competes mirror_penalty (score) below its raw match
+				var thr_raw := distance_for_score(score_from_distance(thr) + mirror_penalty) if thr < INF else INF
+				var d_raw := cloud_match(cc, templates[ti], thr_raw)
+				d = distance_for_score(score_from_distance(d_raw) - mirror_penalty) if d_raw < thr_raw else INF
+				if score_from_distance(d_raw) - mirror_penalty <= 0.0:
+					d = INF
+			else:
+				d = cloud_match(cc, templates[ti], thr)
 			if d < thr and d < best_by_key.get(key, INF):   # below the threshold the value is exact
 				best_by_key[key] = d
 				best_tmpl[key] = ti

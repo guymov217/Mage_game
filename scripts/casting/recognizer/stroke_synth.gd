@@ -56,9 +56,9 @@ func glyph_path(symbol: String, size_frac: float, noise: float, polarity: String
 	if rev:
 		pts.reverse()
 		info["reversed"] = true
-	# proportions, rotation (+-12 deg), shear
-	var aspect := 1.0 + clampf(0.08 * _gauss(), -0.14, 0.14) * noise
-	var rot := deg_to_rad(rng.randf_range(-12.0, 12.0) * minf(1.0, noise))
+	# proportions, rotation (sd 5 deg, at most 12), shear
+	var aspect := 1.0 + clampf(0.06 * _gauss(), -0.12, 0.12) * noise
+	var rot := deg_to_rad(clampf(5.0 * _gauss(), -12.0, 12.0) * minf(1.0, noise))
 	var shear := clampf(0.05 * _gauss(), -0.1, 0.1) * noise
 	var ctr := _centroid(pts)
 	for k in pts.size():
@@ -117,6 +117,17 @@ func _shift_start(pts: PackedVector2Array, frac: float) -> PackedVector2Array:
 			cut = k
 	var ring := pts.slice(0, cut + 1)
 	var j := clampi(int(frac * ring.size()), 1, ring.size() - 2)
+	# people start a shape with corners at a corner: snap to the nearest sharp turn, if there is one
+	var best_c := -1
+	var best_d := 1 << 30
+	for k in range(2, ring.size() - 2):
+		var a := ring[k] - ring[k - 2]
+		var b := ring[k + 2] - ring[k]
+		if a.length() > 1e-6 and b.length() > 1e-6 and absf(a.angle_to(b)) > deg_to_rad(50.0) and absi(k - j) < best_d:
+			best_d = absi(k - j)
+			best_c = k
+	if best_c > 0:
+		j = best_c
 	var out := ring.slice(j)
 	out.append_array(ring.slice(1, j + 1))
 	# a small overlap past the start, like a real closing motion

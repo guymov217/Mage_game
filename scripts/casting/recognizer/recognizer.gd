@@ -1,0 +1,880 @@
+class_name Recognizer
+extends RefCounted
+## Reads one wand stroke: Recognizer.recognize(stroke, opts) -> RecognitionResult (docs/DESIGN.md "מערכת ההטלה: ההנפה
+## היא הקלט", "פרמטרי התנועה ומה כל אחד קובע", "הסיומים", "כשל הטלה", "איך מזהים סמל: החלטה טכנית").
+##
+## STROKE ANATOMY (canonical order):
+##   glyph1 [dots inside it] [comma glyph2 [comma glyph3]] [loops] [charge hold] [ending tail] [beam hold] release
+## 1. StrokeFeatures: uniform-time samples, pen speed, stops, the final hold, echo (pen never left the press point).
+## 2. Stops >= casting.comma_pause_s split the stroke. The last one is a CHARGE (not a comma) when all that follows it
+##    is an ending tail (a straight flick, a hook, a loop around the glyph); every other one is a COMMA: the next part
+##    is the next glyph (subject, payload, third). Parts beyond casting.max_glyphs stay in the last glyph.
+## 3. The final part: where does the glyph end? Candidate cuts: every stop in its second half, the corners, a hook (the
+##    corner before a sharp last corner), the start of the fast final run (a flick: back to where the pen sped up), the
+##    start of the straight run that ends the stroke (loose and tight) and two cuts along it when it is long (the glyph's
+##    last line carried on by the flick), the doc's fixed cut at casting.ending_tail_fraction from the end, the start of a
+##    closing loop (nova). Each tail is classified by its geometry (endings.json rules). "No ending" (burst) wins unless
+##    some cut's glyph matches better: conf(glyph) + ending.bias x cue >= conf(whole part) + ending.min_gain
+##    + (1 - cue) x ending.nocue_gain, where the cue that a flick starts there is a stop, a closing loop, or a speed-up
+##    and a corner (ending.speed_cue_weight). So the flick never spoils the shape, and a glyph's own last stroke (M's last
+##    leg, the square's last side) is not mistaken for a flick: cutting it off does not make the match clearly better.
+## 4. Per glyph: $Q symbol + confidence + runner-up, mirror image (MIRRORED), drawing order vs the player's habit
+##    (REVERSED), dots (stops casting.dot_pause_min_s .. comma inside it), modifier loops (small closed loops at the
+##    glyph's end before the ending; counted only when taking them off matches clearly better: "לולאות של הסמל עצמו לא
+##    נספרות").
+## 5. Adverbs: size (glyph bbox diagonal / screen height, largest glyph; a flick does not make a glyph bigger, a nova's
+##    loop does: "עיגול ענק = נובה רחבה"), speed (mean moving speed), charge (the stop before the ending; for a burst, or
+##    any ending but bolt/beam, also the final hold), beam hold, arc (released above the crosshair), tremor, quality
+##    (from the subject's confidence), perfect / accuracy (after hand and injury).
+## Never empty for a real drawing: a crooked drawing still names its best symbol, with a low confidence.
+##
+## opts: symbols (Array: the symbols this caster may draw; default the 16 launch symbols), habit_winding ({symbol: +-1}
+## from calibration; default the canonical winding of data/glyphs.json), off_hand (bool; default stroke.hand !=
+## stroke.dominant_hand), head_hit (bool), accessibility (bool), gamepad (bool), ranked (bool), max_glyphs (int).
+
+const ENDING_IDS := ["burst", "bolt", "beam", "wall", "nova", "rune", "raise", "imbue"]
+## Loops at the end of a glyph are modifier loops only if taking them off improves the match by more than this
+## (score): otherwise they are the glyph's own (the eye's pupil, a spiral's turn). Matcher tolerance, not gameplay.
+const LOOP_KEEP_MARGIN := 0.02
+
+var symbols: Array = []
+var q: QPointRecognizer
+var last_debug: Dictionary = {}
+var last_us: int = 0
+
+# tuning (read once)
+var _comma: float
+var _dot_min: float
+var _full_charge: float
+var _beam_hold: float
+var _echo_frac: float
+var _tail_frac: float
+var _size_small: float
+var _size_medium: float
+var _max_dots: int
+var _max_glyphs: int
+var _straight: float
+var _bow: float
+var _tail_min: float
+var _wall_angle: float
+var _wall_frac: float
+var _cone: float
+var _imbue_turn: float
+var _imbue_aim: float
+var _nova_sweep: float
+var _nova_enclose: float
+var _nova_round: float
+var _corner: float
+var _jump: float
+var _bias: float
+var _min_gain: float
+var _nocue_gain: float
+var _speed_w: float
+var _mirror_margin: float
+var _loop_turn: float
+var _loop_max: float
+
+
+func _init(symbol_set: Array = []) -> void:
+	symbols = symbol_set.duplicate() if not symbol_set.is_empty() else GlyphBank.launch_symbols()
+	q = GlyphBank.recognizer(symbols)
+	_comma = Tuning.f("casting.comma_pause_s")
+	_dot_min = Tuning.f("casting.dot_pause_min_s")
+	_full_charge = Tuning.f("casting.full_charge_s")
+	_beam_hold = Tuning.f("casting.beam_hold_s")
+	_echo_frac = Tuning.f("casting.echo_move_max_frac")
+	_tail_frac = Tuning.f("casting.ending_tail_fraction")
+	_size_small = Tuning.f("casting.size_small_max")
+	_size_medium = Tuning.f("casting.size_medium_max")
+	_max_dots = Tuning.i("casting.max_copies")
+	_max_glyphs = Tuning.i("casting.max_glyphs")
+	_straight = Tuning.f("ending.tail_straightness")
+	_bow = Tuning.f("ending.tail_max_bow")
+	_tail_min = Tuning.f("ending.tail_min_frac")
+	_wall_angle = Tuning.f("ending.wall_max_angle_deg")
+	_wall_frac = Tuning.f("ending.wall_min_width_frac")
+	_cone = Tuning.f("ending.vertical_cone_deg")
+	_imbue_turn = Tuning.f("ending.imbue_turn_deg")
+	_imbue_aim = Tuning.f("ending.imbue_aim_deg")
+	_nova_sweep = Tuning.f("ending.nova_sweep_deg")
+	_nova_enclose = Tuning.f("ending.nova_enclose_frac")
+	_nova_round = Tuning.f("ending.nova_roundness")
+	_corner = Tuning.f("ending.corner_deg")
+	_jump = Tuning.f("ending.speed_jump")
+	_bias = Tuning.f("ending.bias")
+	_min_gain = Tuning.f("ending.min_gain")
+	_nocue_gain = Tuning.f("ending.nocue_gain")
+	_speed_w = Tuning.f("ending.speed_cue_weight")
+	_mirror_margin = Tuning.f("casting.mirror_margin")
+	_loop_turn = Tuning.f("casting.loop_turn_deg")
+	_loop_max = Tuning.f("casting.loop_max_frac")
+
+
+# =====================================================================================================================
+
+func recognize(stroke: Stroke, opts: Dictionary = {}) -> RecognitionResult:
+	var t_start := Time.get_ticks_usec()
+	var res := RecognitionResult.new()
+	last_debug = {}
+	var syms: Array = opts.get("symbols", symbols)
+	if syms != symbols:
+		GlyphBank.recognizer(syms)
+	var strict: float = Tuning.f("casting.head_hit_error_scale") if opts.get("head_hit", false) else 1.0
+	var f := StrokeFeatures.new(stroke)
+	res.duration_s = stroke.duration()
+	if f.empty or f.max_excursion < _echo_frac or f.last_k < f.first_k:
+		res.echo = true
+		res.ending = "burst"
+		res.ending_confidence = 1.0
+		res.charge_s = 0.0
+		res.quality = RecognitionResult.Quality.CLEAN
+		last_us = Time.get_ticks_usec() - t_start
+		return res
+	# --- commas vs charge -------------------------------------------------------------------------------------------
+	var long_stops: Array = []
+	for st: Dictionary in f.stops:
+		if float(st["dur"]) >= _comma and int(st["k0"]) > f.first_k and int(st["k1"]) < f.last_k:
+			long_stops.append(st)
+	# a long stop followed by almost nothing before the next long stop is one hold, not two parts
+	var merged: Array = []
+	for st: Dictionary in long_stops:
+		if not merged.is_empty():
+			var prev: Dictionary = merged[merged.size() - 1]
+			var between := f.path(int(prev["k1"]) + 1, int(st["k0"]) - 1)
+			if float(between["len"]) < 0.02 * f.h:
+				prev["k1"] = st["k1"]
+				prev["dur"] = float(prev["dur"]) + float(st["dur"])
+				continue
+		merged.append(st.duplicate())
+	long_stops = merged
+	var charge_stop: Dictionary = {}
+	if not long_stops.is_empty():
+		var last_stop: Dictionary = long_stops[long_stops.size() - 1]
+		var prev_start: int = f.first_k if long_stops.size() == 1 else int((long_stops[long_stops.size() - 2] as Dictionary)["k1"]) + 1
+		var before := f.path(prev_start, int(last_stop["k0"]) - 1)
+		var after := f.path(int(last_stop["k1"]) + 1, f.last_k)
+		if _is_tail_only(after, before, stroke):
+			charge_stop = last_stop
+			long_stops.pop_back()
+	# parts (uniform-sample ranges)
+	var ranges: Array = []
+	var a := f.first_k
+	for st: Dictionary in long_stops:
+		ranges.append([a, int(st["k0"]) - 1, st])
+		a = int(st["k1"]) + 1
+	var last_end: int = int(charge_stop["k0"]) - 1 if not charge_stop.is_empty() else f.last_k
+	ranges.append([a, last_end, null])
+	while ranges.size() > _max_glyphs:
+		var tail_r: Array = ranges.pop_back()
+		(ranges[ranges.size() - 1] as Array)[1] = tail_r[1]
+	# --- glyphs before the last ---------------------------------------------------------------------------------------
+	var glyph_paths: Array = []
+	for gi in ranges.size() - 1:
+		var rg: Array = ranges[gi]
+		var pth := f.path(int(rg[0]), int(rg[1]))
+		var sr := _search(pth["pts"], syms, opts, strict)
+		res.glyphs.append(_glyph(pth["pts"], sr, syms, opts, strict, f.stops_in(int(rg[0]), int(rg[1])), 0))
+		glyph_paths.append(pth["pts"])
+	# --- the last part: glyph [loops] [charge] [tail] [beam hold] ----------------------------------------------------
+	var lr: Array = ranges[ranges.size() - 1]
+	var fin: Dictionary
+	if not charge_stop.is_empty():
+		fin = _final_with_charge(f, int(lr[0]), int(lr[1]), charge_stop, stroke, syms, opts, strict)
+	else:
+		fin = _final_part(f, int(lr[0]), int(lr[1]), stroke, syms, opts, strict)
+	res.glyphs.append(fin["glyph"])
+	glyph_paths.append(fin["glyph_pts"])
+	res.ending = fin["ending"]
+	res.ending_confidence = fin["ending_conf"]
+	res.ending_direction = fin["dir"]
+	var pre_charge: float = fin["charge"]
+	# --- holds: charge, beam ----------------------------------------------------------------------------------------
+	if res.ending == "bolt" and f.final_hold >= _beam_hold:
+		res.ending = "beam"
+	if res.ending == "bolt" or res.ending == "beam":
+		res.beam_hold_s = f.final_hold
+		res.charge_s = minf(pre_charge, _full_charge)
+	else:
+		res.charge_s = minf(pre_charge + f.final_hold, _full_charge)
+	# --- adverbs ----------------------------------------------------------------------------------------------------
+	var max_diag := 0.0
+	for gp: PackedVector2Array in glyph_paths:
+		max_diag = maxf(max_diag, _bbox(gp).size.length())
+	var size_diag := max_diag
+	if res.ending == "nova":
+		size_diag = maxf(size_diag, _bbox(f.path(int(lr[0]), int(lr[1]))["pts"]).size.length())
+	res.size_ratio = size_diag / f.h
+	res.size_class = RecognitionResult.Size.SMALL if res.size_ratio < _size_small else (RecognitionResult.Size.MEDIUM if res.size_ratio <= _size_medium else RecognitionResult.Size.LARGE)
+	res.speed = f.mean_speed(f.first_k, f.last_k)
+	res.speed_class = RecognitionResult.Speed.SLOW if res.speed < Tuning.f("casting.speed_slow_max") else (RecognitionResult.Speed.FAST if res.speed >= Tuning.f("casting.speed_fast_min") else RecognitionResult.Speed.MEDIUM)
+	var release := stroke.points[stroke.points.size() - 1]
+	res.arc = (stroke.crosshair.y - release.y) > Tuning.f("casting.arc_margin_frac") * f.h
+	res.tremor = f.tremor_of(f.first_k, f.last_k, max_diag)
+	# --- quality, accuracy, perfect ----------------------------------------------------------------------------------
+	var subj: RecognitionResult.Glyph = res.glyphs[0]
+	_quality(res, subj, stroke, opts)
+	last_us = Time.get_ticks_usec() - t_start
+	last_debug["us"] = last_us
+	return res
+
+
+## Live reading while drawing (the trail turns the school colour above casting.color_confidence): $Q on everything drawn
+## since the last comma, no ending analysis. {symbol, confidence, school}
+func live(stroke: Stroke, opts: Dictionary = {}) -> Dictionary:
+	var f := StrokeFeatures.new(stroke)
+	if f.empty or f.max_excursion < _echo_frac or f.last_k < f.first_k:
+		return {"symbol": "", "confidence": 0.0, "school": ""}
+	var a := f.first_k
+	for st: Dictionary in f.stops:
+		if float(st["dur"]) >= _comma and int(st["k1"]) < f.last_k:
+			a = int(st["k1"]) + 1
+	var pth := f.path(a, f.last_k)
+	if (pth["pts"] as PackedVector2Array).size() < 4:
+		return {"symbol": "", "confidence": 0.0, "school": ""}
+	var sr := _search(pth["pts"], opts.get("symbols", symbols), opts, 1.0)
+	return {"symbol": sr["label"], "confidence": sr["score"], "school": GlyphBank.school_of(sr["label"])}
+
+
+# =====================================================================================================================
+# glyph shape
+
+func _search(pts: PackedVector2Array, syms: Array, opts: Dictionary, strict: float, restrict: Array = [], per_label: int = -1, min_score: float = 0.0, shortlist: int = -1) -> Dictionary:
+	if pts.size() < 2:
+		return {"label": "", "score": 0.0, "runner_up": "", "runner_up_score": 0.0, "mirrored": false, "template": -1, "cloud": null}
+	var o := {"labels": restrict if not restrict.is_empty() else syms, "strictness": strict}
+	if per_label > 0:
+		o["per_label"] = per_label
+	if shortlist > 0:
+		o["shortlist"] = shortlist
+	if min_score > 0.0:
+		o["min_score"] = min_score
+	var cloud := QPointRecognizer.make_cloud(pts)
+	var r := q.recognize_cloud(cloud, o)
+	r["base_cloud"] = cloud
+	return r
+
+
+func _glyph(pts: PackedVector2Array, sr: Dictionary, syms: Array, opts: Dictionary, strict: float, inner_stops: Array, skip_last_stop: int) -> RecognitionResult.Glyph:
+	var g := RecognitionResult.Glyph.new()
+	g.bbox = _bbox(pts)
+	var label: String = sr.get("label", "")
+	if label == "":
+		# not even a shape (a dot): still a glyph, the closest symbol at zero confidence
+		label = String(syms[0]) if not syms.is_empty() else ""
+	g.symbol = label
+	g.school = GlyphBank.school_of(label)
+	g.runner_up = sr.get("runner_up", "")
+	g.runner_up_confidence = sr.get("runner_up_score", 0.0)
+	var conf: float = sr.get("score", 0.0)
+	var cloud: QPointRecognizer.Cloud = sr.get("base_cloud", null)
+	var tmpl: int = sr.get("template", -1)
+	var mirrored: bool = sr.get("mirrored", false)
+	if cloud != null and label != "":
+		# MIRRORED only when the mirror image is clearly better than the glyph itself (exact plain score)
+		# (the search already ranks a mirror image casting.mirror_margin below its raw match; confirm against the exact
+		# plain score, and report the raw mirror match as the confidence)
+		if mirrored:
+			var plain := q.score_label(cloud, label, false, 0.0, strict)
+			var mir_raw: float = maxf(conf, float(sr.get("mirror_score", conf)) + _mirror_margin)
+			if mir_raw - float(plain["score"]) < _mirror_margin:
+				mirrored = false
+				conf = plain["score"]
+				tmpl = plain["template"]
+			else:
+				conf = mir_raw
+		var matched: QPointRecognizer.Cloud = QPointRecognizer.mirror_cloud(cloud) if mirrored else cloud
+		if mirrored:
+			g.polarity = RecognitionResult.Polarity.MIRRORED
+		else:
+			var order := q.order_sign(matched, tmpl)
+			var canon := GlyphBank.canonical_winding(label)
+			var habit: int = int((opts.get("habit_winding", {}) as Dictionary).get(label, canon))
+			if order != 0 and order * canon != habit:
+				g.polarity = RecognitionResult.Polarity.REVERSED
+	g.confidence = conf
+	if g.runner_up == label:
+		g.runner_up = ""
+		g.runner_up_confidence = 0.0
+	var dots := 0
+	for st: Dictionary in inner_stops:
+		var d: float = st["dur"]
+		if d >= _dot_min and d < _comma:
+			dots += 1
+	g.dots = clampi(dots - skip_last_stop, 0, _max_dots)
+	return g
+
+
+# =====================================================================================================================
+# the last part
+
+## The last stop was a charge: the glyph is [k0, k1]; the tail is everything after the stop.
+func _final_with_charge(f: StrokeFeatures, k0: int, k1: int, stop: Dictionary, stroke: Stroke, syms: Array, opts: Dictionary, strict: float) -> Dictionary:
+	var gp := f.path(k0, k1)
+	var tp := f.path(int(stop["k1"]) + 1, f.last_k)
+	var gpts: PackedVector2Array = gp["pts"]
+	var tpts: PackedVector2Array = tp["pts"]
+	var gbox := _bbox(gpts)
+	var cl := _classify_tail(tpts, gpts, gbox, stroke.caster_screen)
+	var ending: String = cl.get("ending", "bolt")
+	var lp := _strip_loops(gpts, gbox.size.length())
+	var sr := _search(gpts, syms, opts, strict)
+	var use_pts := gpts
+	var loops := 0
+	if int(lp["loops"]) > 0:
+		var sr2 := _search(lp["pts"], syms, opts, strict)
+		if float(sr2["score"]) > float(sr["score"]) + LOOP_KEEP_MARGIN:
+			sr = sr2
+			use_pts = lp["pts"]
+			loops = lp["loops"]
+	var g := _glyph(use_pts, sr, syms, opts, strict, f.stops_in(k0, k1), 0)
+	g.loops = loops
+	last_debug["cut"] = "charge_stop"
+	return {"glyph": g, "glyph_pts": use_pts, "ending": ending, "ending_conf": float(cl.get("p", 0.5)),
+		"dir": cl.get("dir", Vector2.ZERO), "charge": float(stop["dur"])}
+
+
+func _final_part(f: StrokeFeatures, k0: int, k1: int, stroke: Stroke, syms: Array, opts: Dictionary, strict: float) -> Dictionary:
+	var P := f.path(k0, k1)
+	var pts: PackedVector2Array = P["pts"]
+	var cum: PackedFloat32Array = P["cum"]
+	var ks: PackedInt32Array = P["ks"]
+	var vs: PackedFloat32Array = P["vs"]
+	var total: float = P["len"]
+	var n := pts.size()
+	var inner_stops := f.stops_in(k0, k1)
+	# --- burst: the whole part is the glyph
+	# (modifier loops at the end are taken off only when that matches clearly better: a glyph's own loops stay)
+	var sr0 := _search(pts, syms, opts, strict)
+	var best := {"kind": "burst", "cut": n - 1, "score": float(sr0["score"]), "sr": sr0, "ending": "burst", "p": 1.0,
+		"charge": 0.0, "dir": Vector2.ZERO, "gpts": pts, "loops": 0}
+	var burst_loops := _strip_loops(pts, _bbox(pts).size.length())
+	if int(burst_loops["loops"]) > 0:
+		var srl := _search(burst_loops["pts"], syms, opts, strict)
+		if float(srl["score"]) > float(sr0["score"]) + LOOP_KEEP_MARGIN:
+			best["sr"] = srl
+			best["score"] = float(srl["score"])
+			best["gpts"] = burst_loops["pts"]
+			best["loops"] = burst_loops["loops"]
+	var conf0 := float(best["score"])
+	if n < 6 or total <= 0.0:
+		return _finish_final(best, f, k0, k1, inner_stops, syms, opts, strict)
+	# --- candidate cuts
+	var cands: Array = []
+	var corners := _corners(pts, cum, total)
+	for st: Dictionary in inner_stops:
+		var ci := _index_after(ks, int(st["k1"]))
+		if ci > 0 and ci < n - 2 and cum[ci] >= 0.35 * total:
+			cands.append({"cut": ci, "kind": "stop", "stop": float(st["dur"])})
+	for c: Dictionary in corners:
+		var ci2: int = c["i"]
+		if cum[ci2] >= 0.35 * total and cum[ci2] <= total * 0.95:
+			cands.append({"cut": ci2, "kind": "corner"})
+	# hook (imbue): the corner before a sharp last corner
+	if corners.size() >= 2:
+		var lc: Dictionary = corners[corners.size() - 1]
+		if absf(float(lc["turn"])) >= _imbue_turn * 0.8:
+			var pc: Dictionary = corners[corners.size() - 2]
+			if cum[int(pc["i"])] >= 0.3 * total:
+				cands.append({"cut": int(pc["i"]), "kind": "hook"})
+	var sj := _speed_jump(vs, cum, total)
+	if sj > 0:
+		cands.append({"cut": sj, "kind": "speed"})
+	# the straight run that ends the stroke, loosely (a hand-drawn flick) and tightly (where a curve meets the flick)
+	for tol: float in [0.6, 0.25]:
+		var ss := _straight_suffix(pts, cum, total, tol)
+		if ss > 0 and cum[ss] >= 0.35 * total:
+			cands.append({"cut": ss, "kind": "straight"})
+		# a long straight run may be the glyph's last line carried on by the flick: try cuts along it too
+		if tol == 0.6 and ss > 0 and total - cum[ss] > 0.3 * total:
+			for u: float in [0.33, 0.66]:
+				var ci4 := _index_at(cum, cum[ss] + u * (total - cum[ss]))
+				if cum[ci4] >= 0.35 * total and ci4 < n - 2:
+					cands.append({"cut": ci4, "kind": "along"})
+	var fixed_i := _index_at(cum, total * (1.0 - _tail_frac))
+	cands.append({"cut": fixed_i, "kind": "fixed"})
+	var nv := _nova_cut(pts, cum, total)
+	if nv > 0:
+		cands.append({"cut": nv, "kind": "nova"})
+	# --- classify every tail
+	var glyph_speed := _median_speed(vs, cum, total * 0.6)
+	var hyps: Array = []
+	var seen: Dictionary = {}
+	for c: Dictionary in cands:
+		var ci3: int = c["cut"]
+		if seen.has(ci3):
+			continue
+		var near_dup := false
+		for s2: int in seen.keys():
+			if absf(cum[s2] - cum[ci3]) < 0.02 * total and c["kind"] == "fixed":
+				near_dup = true
+		if near_dup:
+			continue
+		seen[ci3] = true
+		var gpts := pts.slice(0, ci3 + 1)
+		var tpts := pts.slice(ci3)
+		var gbox := _bbox(gpts)
+		var cl: Dictionary
+		if c["kind"] == "nova":
+			cl = {"ending": "nova", "straight": 1.0, "len": 1.0, "dir": Vector2.ZERO}
+			if not _encloses(tpts, gpts):
+				continue
+		else:
+			cl = _classify_tail(tpts, gpts, gbox, stroke.caster_screen)
+		if cl.is_empty():
+			continue
+		# the cue that a flick starts here: a stop (charge), a speed jump, a corner, a closing loop
+		# (a speed-up weighs more than a corner: glyphs have corners of their own)
+		var cue := 0.0
+		if c["kind"] == "stop" or c["kind"] == "nova":
+			cue = 1.0
+		var tail_speed := _mean(vs, ci3 + 1, n - 1)
+		var speed_cue := 0.0
+		if glyph_speed > 0.0:
+			speed_cue = clampf((tail_speed / glyph_speed - 1.0) / maxf(_jump - 1.0, 0.05), 0.0, 1.0)
+		var corner_cue := clampf((absf(_turn_at(corners, ci3)) - _corner * 0.5) / 60.0, 0.0, 1.0)
+		cue = maxf(cue, minf(1.0, _speed_w * speed_cue + (1.0 - _speed_w) * corner_cue))
+		if cl["ending"] == "imbue":
+			cue = maxf(cue, 1.0 - _speed_w)
+		var p := clampf(0.5 * cue + 0.25 * float(cl.get("straight", 1.0)) + 0.25 * float(cl.get("len", 1.0)), 0.0, 1.0)
+		hyps.append({"kind": c["kind"], "cut": ci3, "ending": cl["ending"], "p": p, "cue": cue, "charge": float(c.get("stop", 0.0)),
+			"dir": cl.get("dir", Vector2.ZERO), "gpts": gpts})
+	if hyps.is_empty():
+		return _finish_final(best, f, k0, k1, inner_stops, syms, opts, strict)
+	# --- shapes: hypotheses by cue; a hypothesis only matters if it can beat the best so far, which sets $Q's threshold
+	# (early abandoning makes a hopeless hypothesis cheap). Cuts within 3% of the length of a stronger cue are the same cut.
+	hyps.sort_custom(func(x: Dictionary, y: Dictionary) -> bool: return float(x["cue"]) > float(y["cue"]))
+	var dbg: Array = []
+	var tried: Array = []
+	for hi in hyps.size():
+		var hy: Dictionary = hyps[hi]
+		var dup := false
+		for c2: int in tried:
+			if absf(cum[c2] - cum[int(hy["cut"])]) < 0.03 * total:
+				dup = true
+				break
+		if dup:
+			continue
+		tried.append(int(hy["cut"]))
+		var bonus := _bias * float(hy["cue"])
+		var need := maxf(float(best["score"]), conf0 + _min_gain + (1.0 - float(hy["cue"])) * _nocue_gain) - bonus
+		# modifier loops between the glyph and the flick are matched without them (checked again for the winner below)
+		var mpts: PackedVector2Array = hy["gpts"]
+		var lp := _strip_loops(mpts, _bbox(mpts).size.length())
+		if int(lp["loops"]) > 0:
+			mpts = lp["pts"]
+		var sr := _search(mpts, syms, opts, strict, [], -1, need)
+		var sc := float(sr["score"]) + bonus
+		dbg.append("%s@%.2f %s cue=%.2f %s=%.3f" % [hy["kind"], cum[int(hy["cut"])] / total, hy["ending"], hy["cue"], sr["label"], sr["score"]])
+		if sr["label"] != "" and sc > float(best["score"]) and sc >= conf0 + _min_gain + (1.0 - float(hy["cue"])) * _nocue_gain:
+			best = {"kind": hy["kind"], "cut": hy["cut"], "score": sc, "sr": sr, "ending": hy["ending"], "p": hy["p"],
+				"charge": hy["charge"], "dir": hy["dir"], "gpts": mpts, "loops": lp["loops"], "raw": hy["gpts"]}
+	last_debug["hyps"] = dbg
+	last_debug["burst"] = "%s=%.3f" % [sr0["label"], conf0]
+	# the winner's loops: kept only when the glyph with them matches clearly worse ("the symbol's own loops don't count")
+	if best["kind"] != "burst" and int(best["loops"]) > 0:
+		var srr := _search(best["raw"], syms, opts, strict)
+		if float(srr["score"]) >= float((best["sr"] as Dictionary)["score"]) - LOOP_KEEP_MARGIN:
+			best["sr"] = srr
+			best["gpts"] = best["raw"]
+			best["loops"] = 0
+	return _finish_final(best, f, k0, k1, inner_stops, syms, opts, strict)
+
+
+func _finish_final(best: Dictionary, f: StrokeFeatures, k0: int, k1: int, inner_stops: Array, syms: Array, opts: Dictionary, strict: float) -> Dictionary:
+	var sr: Dictionary = best["sr"]
+	var gpts: PackedVector2Array = best["gpts"]
+	var loops: int = int(best.get("loops", 0))
+	# dots: stops inside the glyph portion; the stop right at the cut is the charge, not a dot
+	var stops_g: Array = []
+	var cut_k: int = k1
+	if best["kind"] != "burst":
+		var P := f.path(k0, k1)
+		cut_k = int((P["ks"] as PackedInt32Array)[int(best["cut"])])
+	for st: Dictionary in inner_stops:
+		if int(st["k1"]) < cut_k - 1:
+			stops_g.append(st)
+	var g := _glyph(gpts, sr, syms, opts, strict, stops_g, 0)
+	g.loops = loops
+	last_debug["cut"] = best["kind"]
+	return {"glyph": g, "glyph_pts": gpts, "ending": best["ending"], "ending_conf": clampf(float(best["p"]), 0.0, 1.0),
+		"dir": best["dir"], "charge": best["charge"]}
+
+
+## Is everything after a long stop just an ending (so the stop was a charge, not a comma)?
+func _is_tail_only(after: Dictionary, before: Dictionary, stroke: Stroke) -> bool:
+	var tpts: PackedVector2Array = after["pts"]
+	var gpts: PackedVector2Array = before["pts"]
+	if tpts.size() < 2 or gpts.size() < 2:
+		return tpts.size() < 2
+	var gbox := _bbox(gpts)
+	if float(after["len"]) < 0.03 * stroke.screen_height():
+		return true
+	if not _classify_tail(tpts, gpts, gbox, stroke.caster_screen).is_empty():
+		return true
+	# a closing loop around the glyph (nova)
+	var both := gpts.duplicate()
+	both.append_array(tpts)
+	var cum := PackedFloat32Array()
+	var acc := 0.0
+	for k in both.size():
+		if k > 0:
+			acc += both[k].distance_to(both[k - 1])
+		cum.append(acc)
+	var nv := _nova_cut(both, cum, acc)
+	return nv > 0 and nv <= gpts.size() + 2 and _encloses(tpts, gpts)
+
+
+# =====================================================================================================================
+# tails
+
+## Classify a tail by its geometry (data/endings.json rules). {} = not an ending.
+## Returns {ending, straight 0..1, len 0..1, dir}
+func _classify_tail(tail: PackedVector2Array, glyph: PackedVector2Array, gbox: Rect2, caster: Vector2) -> Dictionary:
+	if tail.size() < 2:
+		return {}
+	var gdiag := maxf(gbox.size.length(), 1.0)
+	var chord := tail[tail.size() - 1] - tail[0]
+	var arc := GlyphShapes.length(tail)
+	if arc <= 0.0:
+		return {}
+	var straight := chord.length() / arc
+	# hook: out along the first direction, then back (imbue)
+	var d0 := (tail[mini(tail.size() - 1, maxi(2, tail.size() / 5))] - tail[0])
+	if d0.length() > 1e-6:
+		var apex := 0
+		var best := -INF
+		var dn := d0.normalized()
+		for k in tail.size():
+			var pr := (tail[k] - tail[0]).dot(dn)
+			if pr > best:
+				best = pr
+				apex = k
+		if apex > 0 and apex < tail.size() - 2:
+			var a_vec := tail[apex] - tail[0]
+			var b_vec := tail[tail.size() - 1] - tail[apex]
+			var turn := rad_to_deg(absf(a_vec.angle_to(b_vec)))
+			# both legs of the hook are flicks (straight): a coil of the glyph that comes round is not a hook
+			var legs_straight := _bow_of(tail.slice(0, apex + 1)) <= _bow * 2.0 and _bow_of(tail.slice(apex)) <= _bow * 2.0
+			if legs_straight and turn >= _imbue_turn and b_vec.length() >= _tail_min * gdiag * 0.8 and a_vec.length() >= 0.08 * gdiag:
+				var to_caster := caster - tail[apex]
+				var aim := rad_to_deg(absf(b_vec.angle_to(to_caster)))
+				if aim <= _imbue_aim:
+					return {"ending": "imbue", "straight": 1.0, "len": clampf(b_vec.length() / (0.5 * gdiag), 0.0, 1.0), "dir": b_vec.normalized()}
+	if straight < _straight or _bow_of(tail) > _bow:
+		return {}
+	var length := chord.length()
+	var ang := rad_to_deg(atan2(-chord.y, chord.x))
+	var ending := "bolt"
+	if absf(ang) <= _wall_angle or absf(ang) >= 180.0 - _wall_angle:
+		if length >= _wall_frac * gbox.size.x and length >= _tail_min * gdiag:
+			ending = "wall"
+		elif length < _tail_min * gdiag:
+			return {}
+	elif absf(ang + 90.0) <= _cone:
+		ending = "rune"
+	elif absf(ang - 90.0) <= _cone:
+		ending = "raise"
+	if length < _tail_min * gdiag:
+		return {}
+	return {"ending": ending, "straight": clampf((straight - _straight) / maxf(1.0 - _straight, 0.01) * 1.5, 0.0, 1.0),
+		"len": clampf(length / (0.5 * gdiag), 0.0, 1.0), "dir": chord.normalized()}
+
+
+## Largest perpendicular distance of a polyline from its chord, over the chord length.
+static func _bow_of(pts: PackedVector2Array) -> float:
+	var a := pts[0]
+	var b := pts[pts.size() - 1]
+	var ab := b - a
+	var l := ab.length()
+	if l < 1e-6:
+		return INF
+	var nrm := Vector2(-ab.y, ab.x) / l
+	var m := 0.0
+	for p in pts:
+		m = maxf(m, absf((p - a).dot(nrm)))
+	return m / l
+
+
+## Start of the longest straight run that ends the path (each point within the bow limit of the run's chord).
+func _straight_suffix(pts: PackedVector2Array, cum: PackedFloat32Array, total: float, tol: float = 0.6) -> int:
+	var n := pts.size()
+	var end := pts[n - 1]
+	var best := -1
+	var k := n - 3
+	while k > 0:
+		var ab := end - pts[k]
+		var l := ab.length()
+		if l > 1e-6:
+			var nrm := Vector2(-ab.y, ab.x) / l
+			var ok := true
+			for j in range(k + 1, n - 1):
+				if absf((pts[j] - pts[k]).dot(nrm)) > _bow * tol * l + 1.0:
+					ok = false
+					break
+			if not ok:
+				break
+			best = k
+		k -= 1
+	if best < 0 or total - cum[best] < 0.05 * total:
+		return -1
+	return best
+
+
+## Corners along a path: local maxima of the turning over a window of ~6% of the length.
+func _corners(pts: PackedVector2Array, cum: PackedFloat32Array, total: float) -> Array:
+	var n := pts.size()
+	var w := maxf(total * 0.06, 6.0)
+	var out: Array = []
+	var turns := PackedFloat32Array()
+	turns.resize(n)
+	var ia := 0
+	var ib := 0
+	for i in n:
+		while ia < i and cum[i] - cum[ia + 1] >= w:
+			ia += 1
+		while ib < n - 1 and cum[ib] - cum[i] < w:
+			ib += 1
+		if cum[i] - cum[ia] < w * 0.5 or cum[ib] - cum[i] < w * 0.5:
+			turns[i] = 0.0
+			continue
+		var d1 := pts[i] - pts[ia]
+		var d2 := pts[ib] - pts[i]
+		turns[i] = rad_to_deg(d1.angle_to(d2))
+	for i in range(1, n - 1):
+		var t_abs := absf(turns[i])
+		if t_abs >= _corner and t_abs >= absf(turns[i - 1]) and t_abs > absf(turns[i + 1]):
+			# keep one corner per window
+			if not out.is_empty() and cum[i] - cum[int((out[out.size() - 1] as Dictionary)["i"])] < w:
+				if t_abs > absf(float((out[out.size() - 1] as Dictionary)["turn"])):
+					out[out.size() - 1] = {"i": i, "turn": turns[i]}
+				continue
+			out.append({"i": i, "turn": turns[i]})
+	return out
+
+
+func _turn_at(corners: Array, i: int) -> float:
+	for c: Dictionary in corners:
+		if absi(int(c["i"]) - i) <= 2:
+			return float(c["turn"])
+	return 0.0
+
+
+## Start of a fast final run (a flick): walking back from the end while the pen is >= ending.speed_jump x the glyph's
+## median speed. -1 if none, or if it is too short to be a flick.
+func _speed_jump(vs: PackedFloat32Array, cum: PackedFloat32Array, total: float) -> int:
+	var n := vs.size()
+	var med := _median_speed(vs, cum, total * 0.6)
+	if med <= 0.0:
+		return -1
+	var k := n - 1
+	# ignore the deceleration of the very end
+	while k > 0 and vs[k] < _jump * med and cum[n - 1] - cum[k] < 0.05 * total:
+		k -= 1
+	var end_fast := k
+	while k > 0 and vs[k] >= _jump * med:
+		k -= 1
+	if end_fast == k or cum[end_fast] - cum[k] < 0.08 * total:
+		return -1
+	# the flick starts where the pen began to speed up: back to the slowest point before the run
+	while k > 0 and vs[k - 1] < vs[k]:
+		k -= 1
+	return k
+
+
+func _median_speed(vs: PackedFloat32Array, cum: PackedFloat32Array, upto: float) -> float:
+	var a: Array = []
+	for k in vs.size():
+		if cum[k] > upto:
+			break
+		a.append(vs[k])
+	if a.is_empty():
+		return 0.0
+	a.sort()
+	return float(a[a.size() / 2])
+
+
+static func _mean(vs: PackedFloat32Array, a: int, b: int) -> float:
+	var s := 0.0
+	var c := 0
+	for k in range(maxi(0, a), mini(vs.size() - 1, b) + 1):
+		s += vs[k]
+		c += 1
+	return s / float(c) if c > 0 else 0.0
+
+
+static func _index_at(cum: PackedFloat32Array, s: float) -> int:
+	for k in cum.size():
+		if cum[k] >= s:
+			return k
+	return cum.size() - 1
+
+
+static func _index_after(ks: PackedInt32Array, k: int) -> int:
+	for i in ks.size():
+		if ks[i] > k:
+			return i
+	return ks.size() - 1
+
+
+static func _tail_len(h: Dictionary, total: float, cum: PackedFloat32Array) -> float:
+	return 1.0 if h["kind"] != "fixed" else 0.8
+
+
+## The start of a closing loop around the glyph (nova): walking back from the end, the swept angle around the centroid
+## of the first part of the stroke while staying outside most of it. -1 if it does not close.
+func _nova_cut(pts: PackedVector2Array, cum: PackedFloat32Array, total: float) -> int:
+	var n := pts.size()
+	if n < 12:
+		return -1
+	var i40 := _index_at(cum, total * 0.4)
+	var c := Vector2.ZERO
+	for k in i40 + 1:
+		c += pts[k]
+	c /= float(i40 + 1)
+	var r := 0.0
+	for k in i40 + 1:
+		r = maxf(r, pts[k].distance_to(c))
+	var acc := 0.0
+	var k2 := n - 1
+	while k2 > 0:
+		var a := pts[k2] - c
+		var b := pts[k2 - 1] - c
+		if b.length() < 0.75 * r or a.length() < 0.75 * r:
+			break
+		acc += b.angle_to(a)
+		k2 -= 1
+		if absf(rad_to_deg(acc)) >= 360.0:
+			break
+	if absf(rad_to_deg(acc)) < _nova_sweep or k2 <= n / 5:
+		return -1
+	# a loop around the glyph keeps its distance (a spiral's own outer turns keep growing away from the centre)
+	var lc := Vector2.ZERO
+	for k in range(k2, n):
+		lc += pts[k]
+	lc /= float(n - k2)
+	var r_min := INF
+	var r_max := 0.0
+	var r_sum := 0.0
+	var k_from := k2 + (n - k2) / 5   # the pen is still reaching out at the start of the loop
+	for k in range(k_from, n):
+		var rr := pts[k].distance_to(lc)
+		r_min = minf(r_min, rr)
+		r_max = maxf(r_max, rr)
+		r_sum += rr
+	var r_mean := r_sum / float(maxi(1, n - k_from))
+	if r_mean <= 0.0 or (r_max - r_min) / r_mean > _nova_round:
+		return -1
+	return k2
+
+
+func _encloses(loop: PackedVector2Array, glyph: PackedVector2Array) -> bool:
+	if loop.size() < 3 or glyph.is_empty():
+		return false
+	var inside := 0
+	var step := maxi(1, glyph.size() / 40)
+	var count := 0
+	for k in range(0, glyph.size(), step):
+		count += 1
+		if Geometry2D.is_point_in_polygon(glyph[k], loop):
+			inside += 1
+	return float(inside) >= _nova_enclose * float(count)
+
+
+## Small closed loops at the end of a glyph (the modifier, not the glyph's own). {pts (the glyph without them), loops}
+func _strip_loops(pts: PackedVector2Array, gdiag: float) -> Dictionary:
+	var n := pts.size()
+	if n < 8 or gdiag <= 0.0:
+		return {"pts": pts, "loops": 0}
+	var min_seg := gdiag * 0.02
+	var acc := 0.0
+	var loops := 0
+	var cut := n - 1
+	var k := n - 1
+	var prev_dir := Vector2.ZERO
+	var anchor := pts[n - 1]
+	var mn := anchor
+	var mx := anchor
+	var sign_seen := 0.0
+	while k > 0:
+		k -= 1
+		var d := anchor - pts[k]
+		if d.length() < min_seg:
+			continue
+		mn = Vector2(minf(mn.x, pts[k].x), minf(mn.y, pts[k].y))
+		mx = Vector2(maxf(mx.x, pts[k].x), maxf(mx.y, pts[k].y))
+		if (mx - mn).length() > _loop_max * gdiag:
+			break
+		if prev_dir != Vector2.ZERO:
+			var t := prev_dir.angle_to(d)
+			if sign_seen == 0.0 and absf(t) > 0.05:
+				sign_seen = signf(t)
+			if sign_seen != 0.0 and signf(t) != sign_seen and absf(t) > 0.6:
+				break
+			acc += t
+		prev_dir = d
+		anchor = pts[k]
+		if absf(rad_to_deg(acc)) >= _loop_turn:
+			loops += 1
+			acc = 0.0
+			cut = k
+			mn = pts[k]
+			mx = pts[k]
+	if loops == 0:
+		return {"pts": pts, "loops": 0}
+	# modifier loops sit at the glyph's end, not in its middle (a spiral drawn inward, the eye's pupil)
+	var lc := Vector2.ZERO
+	for j in range(cut, n):
+		lc += pts[j]
+	lc /= float(n - cut)
+	var gb := _bbox(pts.slice(0, cut + 1))
+	if gb.grow_individual(-gb.size.x * 0.25, -gb.size.y * 0.25, -gb.size.x * 0.25, -gb.size.y * 0.25).has_point(lc):
+		return {"pts": pts, "loops": 0}
+	return {"pts": pts.slice(0, cut + 1), "loops": loops}
+
+
+# =====================================================================================================================
+# quality
+
+func _quality(res: RecognitionResult, subj: RecognitionResult.Glyph, stroke: Stroke, opts: Dictionary) -> void:
+	var conf := subj.confidence
+	var clean := Tuning.f("quality.clean_min")
+	var mixture := Tuning.f("quality.mixture_min")
+	var crumble := Tuning.f("quality.crumble_min")
+	if opts.get("accessibility", false):
+		var drop := Tuning.f("casting.accessibility_threshold_drop")
+		clean -= drop
+		mixture -= drop
+		crumble -= drop
+	if opts.get("gamepad", false):
+		var sc := Tuning.f("casting.gamepad_threshold_scale")
+		clean *= sc
+		mixture *= sc
+		crumble *= sc
+	if conf >= clean:
+		res.quality = RecognitionResult.Quality.CLEAN
+	elif conf >= mixture:
+		var close := subj.runner_up != "" and subj.runner_up_confidence >= conf - Tuning.f("quality.mixture_close_gap")
+		res.quality = RecognitionResult.Quality.MIXTURE if close else RecognitionResult.Quality.CRUMBLE
+	elif conf >= crumble:
+		res.quality = RecognitionResult.Quality.CRUMBLE
+	else:
+		res.quality = RecognitionResult.Quality.BACKFIRE
+	# accuracy: the off hand is 30% less accurate (its error grows by casting.offhand_accuracy_penalty)
+	var off: bool = opts.get("off_hand", stroke.hand != stroke.dominant_hand)
+	var acc := conf
+	if off:
+		acc = 1.0 - (1.0 - conf) * (1.0 + Tuning.f("casting.offhand_accuracy_penalty"))
+	res.accuracy = clampf(acc, 0.0, 1.0)
+	var pmin := Tuning.f("quality.perfect_min_ranked") if opts.get("ranked", false) else Tuning.f("quality.perfect_min")
+	res.perfect = res.quality == RecognitionResult.Quality.CLEAN and res.accuracy >= pmin
+
+
+static func _bbox(pts: PackedVector2Array) -> Rect2:
+	if pts.is_empty():
+		return Rect2()
+	var mn := pts[0]
+	var mx := pts[0]
+	for p in pts:
+		mn = Vector2(minf(mn.x, p.x), minf(mn.y, p.y))
+		mx = Vector2(maxf(mx.x, p.x), maxf(mx.y, p.y))
+	return Rect2(mn, mx - mn)
