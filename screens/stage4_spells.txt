@@ -6,7 +6,7 @@ power = total multiplier; radius m; speed m/s (bolt: missile, raise: rise); mass
 ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
 1   small M, flick                    Fire Lance              bolt   fire / -                1.15    0.53    29.1    0.59     17.2    12.0  heat +1.0, push +0.10, burn
     doc: fast fire bolt
-2   big M, 1 s hold, flick            Fire Lance              bolt   fire / -                2.59    1.41     9.3    9.84     91.1    46.8  charge x2.25, heat +1.0, push +0.10, burn
+2   big M, 1 s hold, flick            Great Fire Lance        bolt   fire / -                2.59    1.41     9.3    9.84     91.1    46.8  charge x2.25, heat +1.0, push +0.10, burn
     doc: heavy slow fireball, wide explosion
 3   wave , Z, horizontal line         Charged Wall            wall   water / lightning       1.15    2.25     0.0    2.07      0.0    26.9  lasts 6.0 s, combo Charged, heat +0.3, wet 1.0, charge_e 1.0, push +0.50, blunt
     doc: electrified water wall

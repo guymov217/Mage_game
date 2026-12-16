@@ -63,6 +63,7 @@ static var _endings: Dictionary = {}       ## id -> ending entry
 static var _pairs: Array = []
 static var _order_rules: Array = []
 static var _adjectives: Dictionary = {}
+static var _size_words: Dictionary = {}    ## size class name -> the word before the spell name
 
 
 # ---------------------------------------------------------------- data
@@ -91,6 +92,7 @@ static func _load() -> void:
 	_pairs = idata.get("pairs", [])
 	_order_rules = idata.get("order_rules", [])
 	_adjectives = idata.get("subject_adjectives", {})
+	_size_words = idata.get("size_words", {})
 
 
 static func school(id: String) -> Dictionary:
@@ -531,7 +533,7 @@ static func compose(r: RecognitionResult, ctx: CastContext = null) -> SpellSpec:
 	var rule := order_rule(subject, payload)
 	if rule != "":
 		ex["order_rule"] = rule
-	spec.name = spell_name(subject, payload, form, subj_flip < 0.0, third)
+	spec.name = spell_name(subject, payload, form, subj_flip < 0.0, third, size)
 	spec.color = Color.html(String(school(subject).get("color", "#ffffff")))
 	spec.set_meta(META, ex)
 	return spec
@@ -540,8 +542,10 @@ static func compose(r: RecognitionResult, ctx: CastContext = null) -> SpellSpec:
 ## "Steam Lance": the combo word (or the subject's adjective, "-payload adjective" when the pair has no name) + the
 ## form's noun. When the doc makes the two orders different spells, the order rule's name wins ("Firestorm Burst" for air
 ## then fire, "Blastfire Burst" for fire then air: "הסדר קובע"). A read third glyph adds its adjective ("Charged Fire
-## Lance"). A reversed subject takes the form's noun_reversed if it has one ("Stone Pit"), else "Inverse ...".
-static func spell_name(subject: String, payload: String, form: String, reversed: bool, third: String = "") -> String:
+## Lance"). A reversed subject takes the form's noun_reversed if it has one ("Stone Pit"), else "Inverse ...". A size
+## class with a size word (data/interactions.json size_words) leads the name: a large M flicked is a "Great Fire Lance".
+static func spell_name(subject: String, payload: String, form: String, reversed: bool, third: String = "",
+		size: int = RecognitionResult.Size.MEDIUM) -> String:
 	var e := ending(form)
 	var noun := String(e.get("noun", form.capitalize()))
 	var flipped_noun := reversed and e.has("noun_reversed")
@@ -562,7 +566,17 @@ static func spell_name(subject: String, payload: String, form: String, reversed:
 	var n := "%s %s" % [words, noun]
 	if reversed and not flipped_noun:
 		n = "Inverse " + n
+	var size_word := size_word_of(size)
+	if size_word != "":
+		n = "%s %s" % [size_word, n]
 	return n
+
+
+## The word a size class puts before the spell name ("" for none): data/interactions.json size_words.
+static func size_word_of(size: int) -> String:
+	_load()
+	var key: String = RecognitionResult.Size.keys()[clampi(size, 0, RecognitionResult.Size.size() - 1)]
+	return String(_size_words.get(key, ""))
 
 
 ## Compose, pay and remember in one step (what the host does at release). pool may be null (no resources tracked).

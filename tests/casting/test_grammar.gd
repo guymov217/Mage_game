@@ -714,3 +714,12 @@ func test_sanitized_inputs() -> void:
 	run.aim_dir = Vector3(INF, 0, 0)
 	var rs := Grammar.compose(_fire_bolt(), run)
 	check(is_finite(rs.speed_mps) and is_finite(rs.mass_kg), "a NaN velocity is ignored")
+
+
+## A large stroke is a Great spell; the small and medium ones keep the plain name (data/interactions.json size_words).
+func test_size_word_leads_the_name() -> void:
+	eq(Grammar.spell_name("fire", "", "bolt", false, "", RecognitionResult.Size.LARGE), "Great Fire Lance", "large")
+	eq(Grammar.spell_name("fire", "", "bolt", false, "", RecognitionResult.Size.MEDIUM), "Fire Lance", "medium")
+	eq(Grammar.spell_name("fire", "", "bolt", false, "", RecognitionResult.Size.SMALL), "Fire Lance", "small")
+	eq(Grammar.spell_name("earth", "", "raise", true, "", RecognitionResult.Size.LARGE), "Great Stone Pit", "large reversed")
+	eq(Grammar.spell_name("fire", "", "bolt", true, "", RecognitionResult.Size.LARGE), "Great Inverse Fire Lance", "large inverse")
