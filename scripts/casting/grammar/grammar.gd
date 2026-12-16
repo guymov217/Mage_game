@@ -240,11 +240,13 @@ static func compose(r: RecognitionResult, ctx: CastContext = null) -> SpellSpec:
 		subject = FALLBACK_SCHOOL
 	var payload := school_of(pay_g)
 	var drawn_payload := payload != ""
+	var payload_glyph_polarity := pay_g.polarity if pay_g != null else RecognitionResult.Polarity.NORMAL
 	if quality == RecognitionResult.Quality.MIXTURE and subj_g != null:
 		# the two closest symbols combine: subject + its runner-up (a drawn payload is displaced), and it is a discovery
 		var ru := school_for_symbol(subj_g.runner_up)
 		if ru != "" and ru != subject:
 			payload = ru
+			payload_glyph_polarity = RecognitionResult.Polarity.NORMAL
 		ex["discovery"] = true
 	if payload == "arcane" and quality == RecognitionResult.Quality.BACKFIRE:
 		quality = RecognitionResult.Quality.CRUMBLE        # Arcane as payload stabilizes: it never backfires
@@ -267,11 +269,11 @@ static func compose(r: RecognitionResult, ctx: CastContext = null) -> SpellSpec:
 	if intended == "wall":
 		copies = mini(copies, Tuning.i("duel.max_walls"))
 	var subj_flip := -1.0 if subj_g != null and subj_g.polarity != RecognitionResult.Polarity.NORMAL else 1.0
-	var pay_flip := -1.0 if pay_g != null and pay_g.polarity != RecognitionResult.Polarity.NORMAL else 1.0
+	var pay_flip := -1.0 if payload_glyph_polarity != RecognitionResult.Polarity.NORMAL else 1.0
 
 	# --- what it does to the world: body (subject) + contact (payload); a reversed glyph flips heat and push
 	var e1 := element(subject)
-	var e2 := element(payload) if payload != "" else element("")
+	var e2 := element(payload)
 	var body := {"heat": e1["heat"] * subj_flip, "wet": e1["wet"], "charge": e1["charge"], "push": e1["push"] * subj_flip}
 	var contact := {"school": payload, "heat": e2["heat"] * pay_flip, "wet": e2["wet"], "charge": e2["charge"], "push": e2["push"] * pay_flip}
 	ex["body"] = body
