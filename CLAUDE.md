@@ -40,6 +40,11 @@ $G --headless --path . --script res://tests/run_suites.gd -- grammar
   (that crack, break and sever), and internal organs (brain, heart, lungs, guts...). A cut, burn or shatter must open
   onto flesh and bone, exactly as in Wrecksmith. The physics-layer port keeps the inner-flesh / organ / bone suites
   (test_inner_flesh, test_organs, test_brain, test_arm_cracks, test_torn_off, test_bleed_out...) passing on the wizard body.
+- Wizards are never blocky and never look like gladiators (Guy's standing order): no Physique "classic"/"strong" cubes.
+  They use the tech of Wrecksmith's new detailed gladiator (Physique "human": FineBody / FineHead / FineSmooth, half-size
+  voxels, smooth rounded body) as an entirely NEW wizard character: a slender build of its own, original heads/faces,
+  a loose cloth robe to the shins with wide sleeves, a tall pointed hat, boots. No bare muscled chest, sandals, loincloth
+  or gladiator head. The look is drawing only: the voxels, organs and bones underneath stay Wrecksmith's (never hollow).
 - Every new line of text a player can read comes with its translation in ALL languages in the same change (Guy's
   standing order; Wrecksmith's i18n workflow: i18n/catalog.json + i18n/<code>.json, Loc.t(), test_loc fails on any gap).
   Languages: en, zh_CN, ru, es, es_419, pt_BR, de, ja, fr, pl, ko, zh_TW, tr, it, uk, th (Steam's most played).
