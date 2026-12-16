@@ -1,0 +1,64 @@
+extends SceneTree
+## Ordan's headless suite runner for pure-logic suites (casting, grammar, data).
+##   godot --headless --path . --script res://tests/run_suites.gd                 # every tests/**/test_*.gd that extends OrdanTest
+##   godot --headless --path . --script res://tests/run_suites.gd -- recognizer   # suites whose file name contains "recognizer"
+## Exit code 0 when everything passes. Deterministic: each suite gets seed(1234) before every test.
+
+const ROOTS := ["res://tests/casting", "res://tests/data"]
+
+
+func _init() -> void:
+	var filt := ""
+	var args := OS.get_cmdline_user_args()
+	if args.size() > 0:
+		filt = args[0]
+	var files: Array[String] = []
+	for root in ROOTS:
+		_collect(root, files)
+	files.sort()
+	var total := 0
+	var failed := 0
+	var t0 := Time.get_ticks_msec()
+	for path in files:
+		if filt != "" and path.get_file().find(filt) < 0:
+			continue
+		var scr: Script = load(path)
+		if scr == null:
+			print("LOAD FAIL ", path)
+			failed += 1
+			continue
+		var inst: Object = scr.new()
+		if not (inst is OrdanTest):
+			continue
+		var suite: OrdanTest = inst
+		for m in scr.get_script_method_list():
+			var mname: String = m["name"]
+			if not mname.begins_with("test_"):
+				continue
+			seed(1234)
+			suite.begin(mname)
+			var ts := Time.get_ticks_msec()
+			suite.call(mname)
+			total += 1
+			if suite.failures.is_empty():
+				print("  ok   %s.%s (%d ms)" % [path.get_file().get_basename(), mname, Time.get_ticks_msec() - ts])
+			else:
+				failed += 1
+				print("  FAIL %s.%s" % [path.get_file().get_basename(), mname])
+				for f in suite.failures:
+					print("       - ", f)
+		for line in suite.report_lines:
+			print("  | ", line)
+	print("%d tests, %d failed (%d ms)" % [total, failed, Time.get_ticks_msec() - t0])
+	quit(1 if failed > 0 or total == 0 else 0)
+
+
+func _collect(dir_path: String, out: Array[String]) -> void:
+	var d := DirAccess.open(dir_path)
+	if d == null:
+		return
+	for f in d.get_files():
+		if f.begins_with("test_") and f.ends_with(".gd"):
+			out.append(dir_path + "/" + f)
+	for sub in d.get_directories():
+		_collect(dir_path + "/" + sub, out)

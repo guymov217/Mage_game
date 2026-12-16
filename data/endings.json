@@ -1,0 +1,13 @@
+{
+  "_about": "The endings (סיומים): the last part of the stroke decides the spell's form. Detection rules are for scripts/casting/recognizer (screen space, y grows downward). cost = form cost multiplier (impl: the doc only says Burst is the cheapest). noun = the word the grammar uses in generated names.",
+  "endings": [
+    {"id": "burst", "mvp": true,  "cost": 0.7, "noun": "Burst",  "rule": "no ending: release on the symbol",                                   "aim": "around the caster, short cone forward", "doc": "הסיומים: צורת הקסם"},
+    {"id": "bolt",  "mvp": true,  "cost": 1.0, "noun": "Lance",  "rule": "straight fast flick toward the crosshair (screen centre); any straight flick that is not wall/rune/raise", "aim": "flies to the locked point", "doc": "הסיומים: צורת הקסם"},
+    {"id": "beam",  "mvp": true,  "cost": 0.4, "noun": "Ray",    "rule": "a bolt flick, then hold still >= casting.beam_hold_s; drains mana per second while held", "aim": "follows the camera up to beam.follow_deg_per_s", "doc": "הסיומים: צורת הקסם"},
+    {"id": "wall",  "mvp": true,  "cost": 1.2, "noun": "Wall",   "rule": "wide horizontal line (|angle| < 20 deg from horizontal, length >= 0.6 x symbol width)", "aim": "built on the locked point, perpendicular to view", "doc": "הסיומים: צורת הקסם"},
+    {"id": "nova",  "mvp": false, "cost": 1.3, "noun": "Nova",   "rule": "a closed loop drawn around the symbol (encloses >= 80% of its points)", "aim": "around the caster", "doc": "הסיומים: צורת הקסם"},
+    {"id": "rune",  "mvp": true,  "cost": 1.1, "noun": "Snare",  "rule": "sharp stab downward (direction within 30 deg of straight down)", "aim": "carved on the ground at the locked point", "doc": "הסיומים: צורת הקסם"},
+    {"id": "raise", "mvp": false, "cost": 1.3, "noun": "Rising", "rule": "sharp lift upward (direction within 30 deg of straight up)", "aim": "rises from the ground at the locked point", "doc": "הסיומים: צורת הקסם"},
+    {"id": "imbue", "mvp": false, "cost": 1.0, "noun": "Mantle", "rule": "a hook that turns back (>= 120 deg) toward the caster (bottom-centre of the screen)", "aim": "the caster's body, wand or held item", "doc": "הסיומים: צורת הקסם"}
+  ]
+}

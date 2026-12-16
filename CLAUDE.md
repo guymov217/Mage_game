@@ -1,0 +1,38 @@
+# CLAUDE.md
+
+ORDAN: physics wizard duels in voxels (Godot 4.7.2, GDScript, Jolt at 120 Hz). The wand stroke is the spell: a symbol
+drawn with the mouse is recognized ($Q), composed by a grammar into a spell, and the spell is a physical object acting on
+voxel wizards built on WRECKSMITH's physics layer (Voxel_arena, commit 8e4855d). The design is docs/DESIGN.md (Hebrew):
+it is the source of truth. UI text: Hebrew and English.
+
+## Layout
+
+```
+docs/DESIGN.md        the design doc (source of truth); every number in data/ points to its section
+data/tuning.json      every number the game plays by: {value, doc, impl?} (impl = chosen while building, not in the doc)
+data/schools.json     the 27 schools (16 launch, 11 academy), symbols, elements, MVP flags
+data/endings.json     the 8 endings (forms) and how the recognizer detects them
+data/interactions.json element pairs, order rules, name parts
+data/glyphs.json      recognizer templates per symbol
+scripts/contracts/    the contracts between systems (Stroke, RecognitionResult, SpellSpec, HitEvent, NetMsg, Tuning)
+scripts/casting/      recognizer/ ($Q + features + endings), grammar/ (RecognitionResult -> SpellSpec)
+tests/run_suites.gd   headless runner for pure-logic suites (tests/casting, tests/data); suites extend OrdanTest
+```
+
+## Checks
+
+```bash
+G=/opt/godot/Godot_v4.7.2-stable_linux.x86_64
+$G --headless --path . --import                                   # after adding class_name scripts
+$G --headless --path . --script res://tests/run_suites.gd         # all pure-logic suites
+$G --headless --path . --script res://tests/run_suites.gd -- grammar
+```
+
+## Rules
+
+- Contracts (scripts/contracts/) change only through Claude, never inside a feature task.
+- No magic numbers: put it in data/tuning.json with its doc section (or impl: true).
+- Bots and tests cast by DRAWING strokes through the recognizer, never by building a SpellSpec directly (except grammar unit tests).
+- Deterministic: seed RNGs; compare numbers and names, never whole nodes.
+- GDScript: `:=` cannot infer from a Variant; give the type. Avoid names that shadow native properties (`scale`, `name`...).
+- No Harry Potter names, words or symbols. All symbols and names are original.
