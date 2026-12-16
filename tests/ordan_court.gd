@@ -37,12 +37,12 @@ func _pose(at: Vector3, look: Vector3, fov: float) -> void:
 	cam.look_at(look)
 	cam.fov = fov
 
-## The movie's camera: a slow arc round the struck column, from the first wizard's side toward the fountain.
+## The movie's camera: a slow arc round the struck column and the first wizard, from behind the column round to his
+## side, kept inside the courtyard's walls (an ellipse 5.8 m by 4.3 m about a point between them).
 func _orbit(tt: float) -> void:
-	var c := Vector3(-3.0, 1.6, 3.5)
-	var a := deg_to_rad(-150.0 + tt * 7.0)
-	var r := 7.2 - tt * 0.12
-	_pose(c + Vector3(cos(a) * r, 1.6 + tt * 0.08, sin(a) * r * -1.0), Vector3(-2.2, 1.5, 1.2), 60.0)
+	var c := Vector3(-3.5, 0.0, 3.0)
+	var a := deg_to_rad(120.0 + tt * 9.5)
+	_pose(c + Vector3(cos(a) * 5.8, 2.3 + tt * 0.05, sin(a) * 4.3), Vector3(-3.8, 1.1, 1.6), 62.0)
 
 func _physics_process(dt: float) -> void:
 	t += dt
