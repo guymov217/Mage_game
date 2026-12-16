@@ -1,0 +1,35 @@
+ORDAN stage 4: the spell grammar on the 12 doc examples (docs/DESIGN.md "דוגמאות לקסמים משולבים")
+clean cast (accuracy 0.8, not perfect), standing (+15%), full mana, no repeats. medium size and speed unless the stroke says otherwise.
+power = total multiplier; radius m; speed m/s (bolt: missile, raise: rise); mass kg per copy; momentum = mass x speed; cost = mana
+
+#   stroke                            name                    form   subject / payload      power  radius   speed    mass   moment    cost  also
+------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+1   small M, flick                    Fire Lance              bolt   fire / -                1.15    0.53    29.1    0.59     17.2    12.0  heat +1.0, push +0.10, burn
+    doc: fast fire bolt
+2   big M, 1 s hold, flick            Fire Lance              bolt   fire / -                2.59    1.41     9.3    9.84     91.1    46.8  charge x2.25, heat +1.0, push +0.10, burn
+    doc: heavy slow fireball, wide explosion
+3   wave , Z, horizontal line         Charged Wall            wall   water / lightning       1.15    2.25     0.0    2.07      0.0    26.9  lasts 6.0 s, combo Charged, heat +0.3, wet 1.0, charge_e 1.0, push +0.50, blunt
+    doc: electrified water wall
+4   square, raise                     Stone Rising            raise  earth / -               1.15    1.21     9.0    2.90     26.1    29.1  lasts 8.0 s, push +0.30, blunt
+    doc: stone pillar that launches
+5   reversed square, raise            Stone Pit               raise  earth / -               1.15    1.21     9.0    2.90     26.1    29.1  lasts 8.0 s, push -0.30, blunt
+    doc: a pit opens (the ground sinks)
+6   spiral , M, no ending             Firestorm Burst         burst  air / fire              1.15    3.73     0.0    0.83      0.0    14.1  combo Firestorm, heat +1.0, push +1.10, push
+    doc: firestorm cone in front
+7   triangle with two dots, flick     Frost Lance             bolt   ice / -                 0.69    0.53    19.6    0.62     12.1    36.0  x3 copies fan 12 deg, heat -1.0, push +0.10, stab
+    doc: three ice shards in a fan
+8   star, raise                       Bone Rising             raise  necromancy / -          1.15    1.05     9.0    0.83      7.5    33.3  lasts 8.0 s, none, summon
+    doc: a skeleton from each corpse or limb in range
+9   star , square, raise              Bone and Stone Rising   raise  necromancy / earth      1.15    1.16     9.0    0.83      7.5    46.6  lasts 8.0 s, combo Bone and Stone, push +0.30, blunt, summon
+    doc: bone and stone golem
+10  infinity, stay aimed (beam)       Arcane Ray              beam   arcane / -              1.15    0.49     0.0    1.45      0.0     8.3  lasts 3.0 s, push +0.60, blunt, +8.3 mana/s held
+    doc: pure force beam that pushes
+11  wave, circle around, two loops    Water Nova              nova   water / -               1.15    4.69     0.0    2.07      0.0    20.8  lasts 8.0 s, wet 1.0, push +0.50, blunt
+    doc: water aura for 8 s
+12  triangle, stab down               Frost Snare             rune   ice / -                 1.15    1.05     0.0    0.92      0.0    13.2  lasts 15.0 s, heat -1.0, push +0.10, stab
+    doc: ice snare that freezes
+
+cost anchors ("עלות קסם": a small fire Bolt ~12, a large charged fireball with a payload ~70):
+  small fire Bolt                                   12.00  (+0.0% vs 12)
+  large, fully charged fireball + air payload       70.14  (+0.2% vs 70)  = 12 x 2.5 x 1.67 (charge cost) x 1.4 x 1.0
+  (doc formula with charge x2.5 in the cost would give 105.0; see mana.charge_cost_max)

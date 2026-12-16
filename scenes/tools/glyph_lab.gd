@@ -15,8 +15,6 @@ const CANDLE := Color("#ffc46b")
 const INK := Color("#e8e3d6")
 const MUTED := Color("#9a958a")
 const DIM_RED := Color("#c0605a")
-## UI text: the MVP schools' Hebrew names (docs/style/style_guide.html); other schools show their id
-const SCHOOL_HE := {"fire": "אש", "water": "מים", "earth": "אדמה", "air": "אוויר", "ice": "קרח", "telekinesis": "טלקינזיס"}
 const LIVE_EVERY := 3            ## frames between live readings while drawing
 const SHOT_FRAMES := 12          ## frames to wait before the screenshot
 const PANEL_X := 1172.0
@@ -236,7 +234,7 @@ func _draw_background(vs: Vector2) -> void:
 func _draw_guide(vs: Vector2) -> void:
 	_panel_box(Rect2(16, 16, GUIDE_W - 8.0, vs.y - 32.0), 0.22)
 	_text(Vector2(32, 46), "GUIDE", 14, CANDLE, font_bold)
-	_text(Vector2(32, 46), "דף הסמלים", 14, MUTED, font, HORIZONTAL_ALIGNMENT_RIGHT, GUIDE_W - 40.0)
+	_text(Vector2(32, 46), "glyph sheet", 14, MUTED, font, HORIZONTAL_ALIGNMENT_RIGHT, GUIDE_W - 40.0)
 	var cell := Vector2((GUIDE_W - 40.0) / 2.0, (vs.y - 100.0) / 8.0)
 	for i in symbols.size():
 		var sym: String = symbols[i]
@@ -269,7 +267,7 @@ func _draw_reticle(vs: Vector2) -> void:
 	var cs := Vector2(vs.x * 0.5, vs.y * 0.845)
 	var hat := PackedVector2Array([cs + Vector2(-11, 8), cs + Vector2(11, 8), cs + Vector2(2, -16), cs + Vector2(-11, 8)])
 	draw_polyline(hat, Color(MUTED.r, MUTED.g, MUTED.b, 0.45), 1.5, true)
-	_text(cs + Vector2(-60, 28), "caster · המטיל", 12, Color(MUTED.r, MUTED.g, MUTED.b, 0.5), font, HORIZONTAL_ALIGNMENT_CENTER, 120)
+	_text(cs + Vector2(-60, 28), "caster", 12, Color(MUTED.r, MUTED.g, MUTED.b, 0.5), font, HORIZONTAL_ALIGNMENT_CENTER, 120)
 
 
 func _draw_stroke() -> void:
@@ -284,7 +282,7 @@ func _draw_stroke() -> void:
 	var glyph_paths: Array = parts.get("glyphs", [])
 	if result.echo or glyph_paths.is_empty():
 		_glow(stroke.points, INK.lerp(MUTED, 0.5))
-		_text(stroke.points[0] + Vector2(14, -14), "echo · הד", 14, CANDLE)
+		_text(stroke.points[0] + Vector2(14, -14), "echo", 14, CANDLE)
 		return
 	# the raw stroke faintly underneath, then each glyph in its school colour and the ending tail
 	draw_polyline(stroke.points, Color(INK.r, INK.g, INK.b, 0.12), 2.0, true)
@@ -372,8 +370,7 @@ func _draw_panel(vs: Vector2) -> void:
 	var x := r.position.x + 22.0
 	var w := r.size.x - 44.0
 	_text(Vector2(x, 62), "GLYPH LAB", 30, CANDLE, font_title)
-	_text(Vector2(x, 62), "מעבדת הסמלים", 15, MUTED, font, HORIZONTAL_ALIGNMENT_RIGHT, w)
-	_text(Vector2(x, 86), "draw with the left mouse button · שלב 3", 12, MUTED)
+	_text(Vector2(x, 86), "draw with the left mouse button · stage 3", 12, MUTED)
 	draw_line(Vector2(x, 100), Vector2(x + w, 100), Color(1, 1, 1, 0.08), 1.0)
 	var y := 136.0
 	if result == null:
@@ -381,18 +378,18 @@ func _draw_panel(vs: Vector2) -> void:
 			var sym: String = live["symbol"]
 			var conf: float = live["confidence"]
 			var lit := conf > color_conf and sym != ""
-			_text(Vector2(x, y), "live · קריאה חיה", 13, MUTED)
+			_text(Vector2(x, y), "live reading", 13, MUTED)
 			y += 34.0
 			_text(Vector2(x, y), sym if sym != "" else "...", 28, GlyphBank.color_of(sym) if lit else INK.lerp(MUTED, 0.4), font_bold)
 			y += 18.0
 			_bar(Vector2(x, y), w, conf, GlyphBank.color_of(sym) if lit else MUTED)
 		else:
 			_text(Vector2(x, y), "Draw a symbol, flick an ending, release.", 14, INK)
-			_text(Vector2(x, y + 24), "ציירו סמל, הוסיפו סיום ושחררו.", 14, MUTED, font, HORIZONTAL_ALIGNMENT_RIGHT, w)
+			_text(Vector2(x, y + 24), "Draw a symbol, add an ending, release.", 14, MUTED, font, HORIZONTAL_ALIGNMENT_RIGHT, w)
 		_draw_footer(r, x, w)
 		return
 	if result.echo or result.glyphs.is_empty():
-		_text(Vector2(x, y + 10), "ECHO · הד", 28, CANDLE, font_bold)
+		_text(Vector2(x, y + 10), "ECHO", 28, CANDLE, font_bold)
 		_text(Vector2(x, y + 40), "the pen did not leave the press point", 13, MUTED)
 		_draw_footer(r, x, w)
 		return
@@ -401,7 +398,7 @@ func _draw_panel(vs: Vector2) -> void:
 	var school: String = subj.school
 	var tcol := col.lerp(Color.WHITE, 0.3)
 	_text(Vector2(x, y + 6), subj.symbol, 34, tcol, font_bold)
-	_text(Vector2(x, y + 6), "%s · %s" % [SCHOOL_HE.get(school, school), school], 16, tcol, font, HORIZONTAL_ALIGNMENT_RIGHT, w)
+	_text(Vector2(x, y + 6), school, 16, tcol, font, HORIZONTAL_ALIGNMENT_RIGHT, w)
 	y += 24.0
 	_bar(Vector2(x, y), w, subj.confidence, col)
 	_text(Vector2(x, y + 30), "confidence %.3f" % subj.confidence, 13, INK)
@@ -412,18 +409,18 @@ func _draw_panel(vs: Vector2) -> void:
 	for g: RecognitionResult.Glyph in result.glyphs:
 		chain.append(g.symbol)
 	var rows := [
-		["glyphs", "סמלים", " , ".join(PackedStringArray(chain))],
-		["ending", "סיום", "%s  (%.2f)" % [result.ending, result.ending_confidence]],
-		["size", "גודל", "%s  %.2f" % [RecognitionResult.Size.keys()[result.size_class], result.size_ratio]],
-		["speed", "מהירות", "%s  %.2f H/s" % [RecognitionResult.Speed.keys()[result.speed_class], result.speed]],
-		["charge", "טעינה", "%.2f s" % result.charge_s + ("   beam hold %.2f s" % result.beam_hold_s if result.ending == "beam" else "")],
-		["copies", "עותקים", "%d  (%d dots)" % [subj.dots + 1, subj.dots]],
-		["loops", "לולאות", str(result.glyphs[result.glyphs.size() - 1].loops)],
-		["polarity", "כיוון", RecognitionResult.Polarity.keys()[subj.polarity]],
-		["arc", "קשת", "yes" if result.arc else "no"],
-		["quality", "איכות", RecognitionResult.Quality.keys()[result.quality]],
-		["perfect", "מושלם", ("yes" if result.perfect else "no") + "   accuracy %.2f" % result.accuracy],
-		["time", "זמן", "%.2f s drawn · %.1f ms read" % [result.duration_s, float(rec.last_us) / 1000.0]],
+		["glyphs", "", " , ".join(PackedStringArray(chain))],
+		["ending", "", "%s  (%.2f)" % [result.ending, result.ending_confidence]],
+		["size", "", "%s  %.2f" % [RecognitionResult.Size.keys()[result.size_class], result.size_ratio]],
+		["speed", "", "%s  %.2f H/s" % [RecognitionResult.Speed.keys()[result.speed_class], result.speed]],
+		["charge", "", "%.2f s" % result.charge_s + ("   beam hold %.2f s" % result.beam_hold_s if result.ending == "beam" else "")],
+		["copies", "", "%d  (%d dots)" % [subj.dots + 1, subj.dots]],
+		["loops", "", str(result.glyphs[result.glyphs.size() - 1].loops)],
+		["polarity", "", RecognitionResult.Polarity.keys()[subj.polarity]],
+		["arc", "", "yes" if result.arc else "no"],
+		["quality", "", RecognitionResult.Quality.keys()[result.quality]],
+		["perfect", "", ("yes" if result.perfect else "no") + "   accuracy %.2f" % result.accuracy],
+		["time", "", "%.2f s drawn · %.1f ms read" % [result.duration_s, float(rec.last_us) / 1000.0]],
 	]
 	y = _draw_rows(rows, x, y, w)
 	_draw_speed(Rect2(x, y + 8.0, w, 88.0))
@@ -439,7 +436,6 @@ func _draw_rows(rows: Array, x: float, y: float, w: float) -> float:
 			val_col = CANDLE
 		_text(Vector2(x, y), String(row[0]), 13, MUTED)
 		_text(Vector2(x + 88.0, y), String(row[2]), 15, val_col, font_bold)
-		_text(Vector2(x, y), String(row[1]), 12, Color(MUTED.r, MUTED.g, MUTED.b, 0.7), font, HORIZONTAL_ALIGNMENT_RIGHT, w)
 		y += 31.0
 	return y
 
@@ -448,7 +444,7 @@ func _draw_rows(rows: Array, x: float, y: float, w: float) -> float:
 func _draw_speed(r: Rect2) -> void:
 	if feats == null or feats.v.size() < 2:
 		return
-	_text(r.position + Vector2(0, -2), "pen speed · מהירות העט", 12, MUTED)
+	_text(r.position + Vector2(0, -2), "pen speed", 12, MUTED)
 	var plot := Rect2(r.position + Vector2(0, 10), r.size - Vector2(0, 14))
 	draw_rect(plot, Color(1, 1, 1, 0.04))
 	var vmax := 0.5
@@ -475,7 +471,7 @@ func _draw_footer(r: Rect2, x: float, w: float) -> void:
 	if record:
 		draw_circle(Vector2(x + 7, y - 5), 6.0, DIM_RED)
 		_text(Vector2(x + 20, y), "RECORD  %s" % symbols[record_idx], 16, INK, font_bold)
-		_text(Vector2(x, y), "הקלטה", 13, MUTED, font, HORIZONTAL_ALIGNMENT_RIGHT, w)
+		_text(Vector2(x, y), "recording", 13, MUTED, font, HORIZONTAL_ALIGNMENT_RIGHT, w)
 		_text(Vector2(x, y + 22), "saved %d · user://strokes/%s/" % [saved_count, symbols[record_idx]], 12, MUTED)
 	else:
 		_text(Vector2(x, y), "R record · ←/→ symbol · C clear", 13, MUTED)
