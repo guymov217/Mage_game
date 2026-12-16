@@ -120,6 +120,7 @@ static func recognizer(symbols: Array = []) -> QPointRecognizer:
 		_q = QPointRecognizer.new(Tuning.f("casting.qscore_zero_rms"))
 		_q.mirror_penalty = Tuning.f("casting.mirror_margin")
 		_q.corner_weight = Tuning.f("casting.corner_check_weight")
+		_q.runner_starts = Tuning.i("casting.runner_starts")
 		_q.corner_tol_deg = Tuning.f("casting.corner_check_tol_deg")
 	var want: Array = symbols if not symbols.is_empty() else launch_symbols()
 	for sym: String in want:

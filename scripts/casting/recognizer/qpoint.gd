@@ -24,7 +24,7 @@ const LUT_M := 32            ## LUT grid cells per side
 const LUT_HALF := 0.75       ## the LUT covers normalized coords [-LUT_HALF, LUT_HALF]; points outside clamp to the edge
 const EPSILON := 0.5         ## $Q: start step = floor(N^(1 - EPSILON))
 const SHORTLIST := 5         ## labels that go to full $Q matching
-const ORDER_SUB := 4         ## templates of a label are ordered by the chamfer of every ORDER_SUB-th candidate point
+const ORDER_SUB := 2         ## templates of a label are ordered by the chamfer of every ORDER_SUB-th candidate point
 const KNN := 4               ## nearest template points kept per LUT cell (greedy matching checks these before scanning)
 
 const W_SUM := float(N * (N + 1)) / 2.0
@@ -42,11 +42,16 @@ class Cloud:
 	var knn: PackedInt32Array = PackedInt32Array()       ## LUT_M^2 * KNN: the KNN nearest points of every cell, nearest first
 	var df_lo: PackedFloat32Array = PackedFloat32Array() ## LUT_M^2: a true lower bound of the squared nearest distance of any point in the cell
 	var sharp: float = -1.0                              ## corner signature (corner check), filled on first use
+	var own: bool = false                                ## a player's calibration drawing (opts.penalty does not apply)
 
 
 var templates: Array[Cloud] = []
 var _by_label: Dictionary = {}       ## label -> PackedInt32Array of template indices
 var _union_df: Dictionary = {}       ## label -> PackedFloat32Array
+var _union_lo: Dictionary = {}       ## label -> PackedFloat32Array: min of the templates' df_lo (_bound)
+var _own_labels: Dictionary = {}     ## label -> true when it has a player's calibration template (Cloud.own)
+var _order_mat: Dictionary = {}      ## label -> PackedFloat32Array LUT_M^2 x its template count: every template's df per
+                                     ## cell side by side (orders a label's templates in one pass; built on first use)
 var _mirror_ok: Dictionary = {}      ## label -> true when its mirror image counts as the same symbol MIRRORED
 var _base: QPointRecognizer = null   ## fork(): the shared recognizer this one extends
 var _base_count: int = 0             ## fork(): base templates already taken over
@@ -59,6 +64,9 @@ var both_directions: bool = false
 var per_label: int = 2
 var shortlist: int = SHORTLIST
 var max_starts: int = 0             ## > 0: match only this many start points per template (by their lower bound)
+## > 0: a label that is not the best so far is matched from only this many starts (by their lower bound): it only
+## competes for the runner-up and must beat a threshold the best label set (casting.runner_starts)
+var runner_starts: int = 0
 var runner_gap: float = 0.2
 ## A mirror image (labels with set_mirror_allowed) competes this much (score) below its raw match, so MIRRORED wins
 ## only when it is clearly better than the glyph itself (casting.mirror_margin).
@@ -66,9 +74,14 @@ var mirror_penalty: float = 0.0
 ## The corner check (corner_penalty): casting.corner_check_weight, casting.corner_check_tol_deg.
 var corner_weight: float = 0.0
 var corner_tol_deg: float = 30.0
+var _taken := PackedByteArray()      ## _greedy_knn's scratch (template points already matched)
+var _sat := PackedFloat32Array()     ## cloud_match's scratch: prefix sums of the LB1 terms
+var _lbs := PackedFloat32Array()     ## cloud_match's scratch: the lower bound of every start
+var _ord := PackedInt32Array()       ## cloud_match's scratch: the starts by their lower bound
 var stats_cloud_calls: int = 0       ## CloudDistance calls since the last reset (profiling)
 var stats_inner: int = 0             ## points matched inside CloudDistance (profiling)
 var stats_matches: int = 0           ## cloud_match calls (profiling)
+var stats_skipped: int = 0           ## (label, mirrored) entries skipped by their lower bound (profiling)
 
 
 func _init(zero_rms: float = -1.0) -> void:
@@ -98,6 +111,16 @@ func _add_cloud(c: Cloud) -> void:
 		for k in u.size():
 			u[k] = minf(u[k], c.df[k])
 	_union_df[label] = u
+	var ul: PackedFloat32Array = _union_lo.get(label, PackedFloat32Array())
+	if ul.is_empty():
+		ul = c.df_lo.duplicate()
+	else:
+		for k in ul.size():
+			ul[k] = minf(ul[k], c.df_lo[k])
+	_union_lo[label] = ul
+	_order_mat.erase(label)
+	if c.own:
+		_own_labels[label] = true
 
 
 ## A recognizer that shares this one's templates (the clouds and their LUTs are not copied) and can take templates of
@@ -110,6 +133,7 @@ func fork() -> QPointRecognizer:
 	f.per_label = per_label
 	f.shortlist = shortlist
 	f.max_starts = max_starts
+	f.runner_starts = runner_starts
 	f.runner_gap = runner_gap
 	f.mirror_penalty = mirror_penalty
 	f.corner_weight = corner_weight
@@ -184,17 +208,22 @@ static func resample(points: PackedVector2Array, n: int = N) -> PackedVector2Arr
 ## Scale by the larger side (uniform) and translate to the centroid.
 static func normalize(points: PackedVector2Array, n: int = N) -> PackedVector2Array:
 	var pts := resample(points, n)
-	var mn := Vector2(INF, INF)
-	var mx := Vector2(-INF, -INF)
-	for p in pts:
-		mn.x = minf(mn.x, p.x)
-		mn.y = minf(mn.y, p.y)
-		mx.x = maxf(mx.x, p.x)
-		mx.y = maxf(mx.y, p.y)
-	var side := maxf(maxf(mx.x - mn.x, mx.y - mn.y), 1e-9)
+	var lx := INF
+	var ly := INF
+	var hx := -INF
+	var hy := -INF
 	var ctr := Vector2.ZERO
 	for p in pts:
+		if p.x < lx:
+			lx = p.x
+		if p.x > hx:
+			hx = p.x
+		if p.y < ly:
+			ly = p.y
+		if p.y > hy:
+			hy = p.y
 		ctr += p
+	var side := maxf(maxf(hx - lx, hy - ly), 1e-9)
 	ctr /= float(pts.size())
 	var inv := 1.0 / side
 	for k in pts.size():
@@ -246,8 +275,20 @@ static func mirror_cloud(c: Cloud) -> Cloud:
 static func _cells(pts: PackedVector2Array) -> PackedInt32Array:
 	var cells := PackedInt32Array()
 	cells.resize(pts.size())
+	var f := float(LUT_M - 1) / (2.0 * LUT_HALF)
 	for k in pts.size():
-		cells[k] = _cell_of(pts[k])
+		# _cell_of, inlined (round half away from zero = floor(v + 0.5) for v >= 0; negatives clamp to 0 either way)
+		var x := int(floor((pts[k].x + LUT_HALF) * f + 0.5))
+		var y := int(floor((pts[k].y + LUT_HALF) * f + 0.5))
+		if x < 0:
+			x = 0
+		elif x > LUT_M - 1:
+			x = LUT_M - 1
+		if y < 0:
+			y = 0
+		elif y > LUT_M - 1:
+			y = LUT_M - 1
+		cells[k] = y * LUT_M + x
 	return cells
 
 
@@ -295,13 +336,14 @@ static func _build_lut(c: Cloud) -> void:
 
 ## $Q GreedyCloudMatch: the smallest weighted matching distance over the starts and both directions; >= min_so_far means
 ## "not better than min_so_far" (the exact value is then not computed).
-func cloud_match(cand: Cloud, tmpl: Cloud, min_so_far: float = INF) -> float:
+func cloud_match(cand: Cloud, tmpl: Cloud, min_so_far: float = INF, starts_limit: int = 0) -> float:
 	stats_matches += 1
 	var n := cand.pts.size()
 	var step := start_step if start_step > 0 else maxi(1, int(floor(pow(float(n), 1.0 - EPSILON))))
 	# LB1 (paper's ComputeLowerBound): each candidate point looked up in the template's LUT, distance to that point
-	var sat := PackedFloat32Array()
-	sat.resize(n)
+	if _sat.size() != n:
+		_sat.resize(n)
+	var sat := _sat
 	var lb0 := 0.0
 	var acc := 0.0
 	var lut := tmpl.lut
@@ -313,35 +355,33 @@ func cloud_match(cand: Cloud, tmpl: Cloud, min_so_far: float = INF) -> float:
 		acc += d
 		sat[i] = acc
 		lb0 += float(n - i) * d
-	var starts := PackedInt32Array()
-	var lbs := PackedFloat32Array()
-	var i2 := 0
-	var first := 0
-	while i2 < n:
-		var lb := lb0 if i2 == 0 else lb0 + float(i2) * sat[n - 1] - float(n) * sat[i2 - 1]
-		if lb < lbs[first] if lbs.size() > 0 else true:
-			first = lbs.size()
-		starts.append(i2)
-		lbs.append(lb)
-		i2 += step
-	if lbs[first] >= min_so_far:
-		return min_so_far
+	var ns := (n + step - 1) / step
+	if _lbs.size() != ns:
+		_lbs.resize(ns)
+		_ord.resize(ns)
+	var lbs := _lbs
+	var order := _ord
 	# starts in the order of their lower bounds (the most promising first: its full match tightens min_so_far for the
-	# rest); max_starts > 0 matches only that many (the paper matches every start whose bound can still win)
-	var order := PackedInt32Array()
-	for i3 in lbs.size():
-		var j3 := order.size()
-		order.append(i3)
-		while j3 > 0 and lbs[order[j3 - 1]] > lbs[i3]:
+	# rest); start si is point si * step
+	for si in ns:
+		var i2 := si * step
+		var lb := lb0 if i2 == 0 else lb0 + float(i2) * sat[n - 1] - float(n) * sat[i2 - 1]
+		lbs[si] = lb
+		var j3 := si
+		while j3 > 0 and lbs[order[j3 - 1]] > lb:
 			order[j3] = order[j3 - 1]
 			j3 -= 1
-		order[j3] = i3
-	var limit := order.size() if max_starts <= 0 else mini(max_starts, order.size())
+		order[j3] = si
+	if lbs[order[0]] >= min_so_far:
+		return min_so_far
+	# max_starts / starts_limit > 0 match only that many starts (the paper matches every start whose bound can still win)
+	var lim_s := starts_limit if starts_limit > 0 else max_starts
+	var limit := order.size() if lim_s <= 0 else mini(lim_s, order.size())
 	for kk in limit:
 		var oi := order[kk]
 		if lbs[oi] >= min_so_far:
 			break
-		var s := starts[oi]
+		var s := oi * step
 		min_so_far = minf(min_so_far, _greedy_knn(cand, tmpl, s, min_so_far))
 		# reverse direction (template points into the candidate) at the starts the LB keeps; the paper's LB2
 		# would need a LUT per candidate (~3 ms), more than all the matching it saves
@@ -361,8 +401,10 @@ func _greedy_knn(cand: Cloud, tmpl: Cloud, start: int, min_so_far: float) -> flo
 	var tp := tmpl.pts
 	var knn := tmpl.knn
 	var n := pts.size()
-	var taken := PackedByteArray()
-	taken.resize(n)
+	if _taken.size() != n:
+		_taken.resize(n)
+	_taken.fill(0)
+	var taken := _taken
 	var i := start
 	var weight := float(n)
 	var total := 0.0
@@ -468,24 +510,100 @@ static func _smallest(entries: Array, k: int) -> Array:
 	return out
 
 
+## A true lower bound of cloud_match(cand, t) for every template t of a label, from the label's union df_lo (ul):
+## each candidate point is at least that far from any template point, and $Q weights the points n..1 from one of
+## cloud_match's starts, so the smallest weighted sum over those starts bounds the match (32 look-ups, no matching).
+## recognize_cloud skips a label whose bound cannot reach its threshold; the result never changes.
+func _bound(cand: Cloud, ul: PackedFloat32Array) -> float:
+	var cells := cand.cells
+	var n := cells.size()
+	var step := start_step if start_step > 0 else maxi(1, int(floor(pow(float(n), 1.0 - EPSILON))))
+	var lb0 := 0.0
+	var acc := 0.0
+	var best := INF
+	var sats := PackedFloat32Array()
+	sats.resize(n)
+	for i in n:
+		var u: float = ul[cells[i]]
+		lb0 += float(n - i) * u
+		acc += u
+		sats[i] = acc
+	var s := 0
+	while s < n:
+		var lb := lb0 if s == 0 else lb0 + float(s) * acc - float(n) * sats[s - 1]
+		best = minf(best, lb)
+		s += step
+	return best
+
+
+## The union chamfer (_chamfer) of the candidate for every label and, where allowed, its mirror image (key label + "~");
+## "~cloud" holds the mirrored candidate. recognize_cloud ranks its shortlist by these (pass them as opts.chamfers to
+## reuse them); score_from_distance(chamfer * W_SUM) estimates the best score a label can reach (one-sided, so in
+## practice never below it).
+func chamfers(cand: Cloud, labels: Array, use_mirror: bool) -> Dictionary:
+	var out := {}
+	var mcand: Cloud = null
+	for label: String in labels:
+		if not _union_df.has(label):
+			continue
+		var udf: PackedFloat32Array = _union_df[label]
+		out[label] = _chamfer(cand, udf)
+		if use_mirror and _mirror_ok.get(label, false):
+			if mcand == null:
+				mcand = mirror_cloud(cand)
+			out[label + "~"] = _chamfer(mcand, udf)
+	if mcand != null:
+		out["~cloud"] = mcand
+	return out
+
+
+## The label's templates (indices) ordered by their chamfer on every ORDER_SUB-th candidate point, the best `count`
+## (all when count <= 0).
+func _ordered_templates(cc: Cloud, label: String, count: int) -> PackedInt32Array:
+	var idxs: PackedInt32Array = _by_label[label]
+	var t := idxs.size()
+	if not _order_mat.has(label):
+		var m := PackedFloat32Array()
+		m.resize(LUT_M * LUT_M * t)
+		for j in t:
+			var df := templates[idxs[j]].df
+			for cell in LUT_M * LUT_M:
+				m[cell * t + j] = df[cell]
+		_order_mat[label] = m
+	var mat: PackedFloat32Array = _order_mat[label]
+	var sums := PackedFloat32Array()
+	sums.resize(t)
+	var cells := cc.cells
+	var k := 0
+	while k < cells.size():
+		var base := cells[k] * t
+		for j in t:
+			sums[j] += mat[base + j]
+		k += ORDER_SUB
+	var out := PackedInt32Array()
+	for r in (mini(count, t) if count > 0 else t):
+		var bj := 0
+		var bv := INF
+		for j in t:
+			if sums[j] < bv:
+				bv = sums[j]
+				bj = j
+		out.append(idxs[bj])
+		sums[bj] = INF
+	return out
+
+
+## Shortlist key (smaller = better): the score a mean squared chamfer distance stands for, less a penalty, negated.
+func _rank_key(chamfer: float, penalty: float) -> float:
+	return penalty - score_from_distance(chamfer * W_SUM) + chamfer * 1e-3   # (the chamfer breaks ties at score 0)
+
+
 ## Mean squared distance from the candidate's points to a distance field (cheap one-sided chamfer).
 static func _chamfer(cand: Cloud, df: PackedFloat32Array) -> float:
 	var s := 0.0
 	for cell in cand.cells:
 		s += df[cell]
 	return s / float(cand.cells.size())
-
-
-## _chamfer on every ORDER_SUB-th point: only orders a label's templates (which few reach $Q), ~1/4 of the lookups.
-static func _chamfer_sub(cand: Cloud, df: PackedFloat32Array) -> float:
-	var s := 0.0
-	var cells := cand.cells
-	var k := 0
-	var n := cells.size()
-	while k < n:
-		s += df[cells[k]]
-		k += ORDER_SUB
-	return s
 
 
 # --- the corner check -------------------------------------------------------------------------------------------------
@@ -545,10 +663,13 @@ func distance_for_score(s: float, strictness: float = 1.0) -> float:
 
 ## Recognize a candidate cloud against the templates.
 ## opts: labels (Array, restrict), mirror (bool: also try the mirrored cloud for labels with set_mirror_allowed),
-##       shortlist (int), per_label (int), exhaustive (bool: exact best distance for every label),
+##       penalty ({label: score}: that label competes this much below its match: GlyphStructure's verdict),
+##       chamfers (chamfers() of this candidate, to reuse), shortlist (int), per_label (int), exhaustive (bool: exact
+##       best distance for every label),
 ##       strictness (float >= 1: less forgiving), min_score (only results above it count: label "" if none)
 ## Returns {label, score, distance, mirrored, template, runner_up, runner_up_score, scores: {label: score} (exhaustive),
-##          cloud (the matched candidate cloud, mirrored if so)}
+##          cloud (the matched candidate cloud, mirrored if so); when no label reaches min_score: near_label, near_score
+##          (the best one within runner_gap below it), if any}
 func recognize_cloud(cand: Cloud, opts: Dictionary = {}) -> Dictionary:
 	var allowed: Array = opts.get("labels", [])
 	var use_mirror: bool = opts.get("mirror", true)
@@ -556,18 +677,21 @@ func recognize_cloud(cand: Cloud, opts: Dictionary = {}) -> Dictionary:
 	var k_short: int = int(opts.get("shortlist", shortlist))
 	var strict: float = float(opts.get("strictness", 1.0))
 	var n_per_label: int = int(opts.get("per_label", per_label))
-	var mcand: Cloud = null
-	# entries: [chamfer, label, mirrored]
+	var pen: Dictionary = opts.get("penalty", {})
+	var ch: Dictionary = opts.get("chamfers", {})
+	if ch.is_empty():
+		ch = chamfers(cand, allowed if not allowed.is_empty() else _by_label.keys(), use_mirror)
+	var mcand: Cloud = ch.get("~cloud", null)
+	# entries: [rank key, label, mirrored], ranked by the score the chamfer stands for (optimistic: one-sided) less the
+	# label's penalty, so a label its structure contradicts makes room in the shortlist for one it does not
 	var entries: Array = []
-	for label: String in _by_label.keys():
-		if not allowed.is_empty() and not allowed.has(label):
+	for key0: String in ch.keys():
+		if key0 == "~cloud":
 			continue
-		var udf: PackedFloat32Array = _union_df[label]
-		entries.append([_chamfer(cand, udf), label, false])
-		if use_mirror and _mirror_ok.get(label, false):
-			if mcand == null:
-				mcand = mirror_cloud(cand)
-			entries.append([_chamfer(mcand, udf), label, true])
+		var mir0 := key0.ends_with("~")
+		var lab0 := key0.trim_suffix("~") if mir0 else key0
+		var lp0: float = 0.0 if _own_labels.has(lab0) else float(pen.get(lab0, 0.0))
+		entries.append([_rank_key(ch[key0], lp0 + (mirror_penalty if mir0 else 0.0)), lab0, mir0])
 	entries = _smallest(entries, entries.size() if exhaustive else k_short)
 	# per (label, mirrored) best distance; thresholds keep the best two labels exact
 	var best_by_key: Dictionary = {}
@@ -586,14 +710,24 @@ func recognize_cloud(cand: Cloud, opts: Dictionary = {}) -> Dictionary:
 		var mir: bool = e[2]
 		var key := label + ("~" if mir else "")
 		var cc: Cloud = mcand if mir else cand
-		var idxs: PackedInt32Array = _by_label[label]
+		# a player's own calibration drawings of a symbol are that player's way of drawing it: the structure verdict
+		# (opts.penalty) does not hold against them, only the mirror penalty
+		var pen_m: float = mirror_penalty if mir else 0.0
+		var pen_l: float = float(pen.get(label, 0.0)) + pen_m
+		var pen_s: float = pen_m if _own_labels.has(label) else pen_l
+		# a label whose lower bound (_bound) cannot reach the threshold is not matched at all
+		if not exhaustive:
+			var thr0: float = minf(minf(minf(best_by_key.get(label, INF), best_by_key.get(label + "~", INF)), floor_d), top[1])
+			if runner_gap > 0.0 and label != top_label[0] and top[0] < INF:
+				thr0 = minf(thr0, distance_for_score(score_from_distance(top[0]) - runner_gap))
+			if thr0 < INF:
+				var lbk: float = _bound(cc, _union_lo[label])
+				if lbk >= (distance_for_score(score_from_distance(thr0) + pen_s) if pen_s > 0.0 else thr0):
+					stats_skipped += 1
+					continue
 		# order this label's templates by their own chamfer (cheap) so the best comes first
-		var order: Array = []
-		for ti in idxs:
-			order.append([_chamfer_sub(cc, templates[ti].df), ti])
-		order = _smallest(order, order.size() if (exhaustive or n_per_label <= 0) else n_per_label)
-		for o: Array in order:
-			var ti: int = o[1]
+		for ti: int in _ordered_templates(cc, label, 0 if (exhaustive or n_per_label <= 0) else n_per_label):
+			pen_s = pen_m if templates[ti].own else pen_l
 			var label_best: float = minf(minf(best_by_key.get(label, INF), best_by_key.get(label + "~", INF)), floor_d)
 			# a template matters only if it improves its own label (exhaustive) or beats the current runner-up:
 			# for a label in the top two min(label_best, top[1]) = label_best, for any other label it is top[1]
@@ -601,15 +735,17 @@ func recognize_cloud(cand: Cloud, opts: Dictionary = {}) -> Dictionary:
 			if not exhaustive and runner_gap > 0.0 and label != top_label[0] and top[0] < INF:
 				thr = minf(thr, distance_for_score(score_from_distance(top[0]) - runner_gap))
 			var d: float
-			if mir and mirror_penalty > 0.0:
-				# a mirror image competes mirror_penalty (score) below its raw match
-				var thr_raw := distance_for_score(score_from_distance(thr) + mirror_penalty) if thr < INF else INF
-				var d_raw := cloud_match(cc, templates[ti], thr_raw)
-				d = distance_for_score(score_from_distance(d_raw) - mirror_penalty) if d_raw < thr_raw else INF
-				if score_from_distance(d_raw) - mirror_penalty <= 0.0:
+			var lim := runner_starts if (not exhaustive and top_label[0] != "" and label != top_label[0]) else 0
+			if pen_s > 0.0:
+				# a mirror image competes mirror_penalty (score) below its raw match, a label whose line contradicts the
+				# symbol's structure opts.penalty[label] below it (GlyphStructure)
+				var thr_raw := distance_for_score(score_from_distance(thr) + pen_s) if thr < INF else INF
+				var d_raw := cloud_match(cc, templates[ti], thr_raw, lim)
+				d = distance_for_score(score_from_distance(d_raw) - pen_s) if d_raw < thr_raw else INF
+				if score_from_distance(d_raw) - pen_s <= 0.0:
 					d = INF
 			else:
-				d = cloud_match(cc, templates[ti], thr)
+				d = cloud_match(cc, templates[ti], thr, lim)
 			if d < thr and d < best_by_key.get(key, INF):   # below the threshold the value is exact
 				best_by_key[key] = d
 				best_tmpl[key] = ti
@@ -630,6 +766,10 @@ func recognize_cloud(cand: Cloud, opts: Dictionary = {}) -> Dictionary:
 	var res := {"label": "", "score": 0.0, "distance": INF, "mirrored": false, "template": -1, "runner_up": "",
 		"runner_up_score": 0.0, "scores": {}, "cloud": cand}
 	if top_label[0] == "":
+		# nothing reached min_score: the closest label within runner_gap below it, for the caller's ambiguity checks
+		if top_label[1] != "":
+			res["near_label"] = top_label[1]
+			res["near_score"] = score_from_distance(top[1], strict)
 		return res
 	# the corner check: every exactly matched (label, mirrored) loses corner_penalty() (see there)
 	var comb: Dictionary = {}        # key -> score after the check
@@ -681,7 +821,7 @@ func recognize(points: PackedVector2Array, opts: Dictionary = {}) -> Dictionary:
 
 
 ## Exact best score of the candidate against one label (mirrored: match the mirror image).
-func score_label(cand: Cloud, label: String, mirrored: bool = false, min_score: float = 0.0, strictness: float = 1.0) -> Dictionary:
+func score_label(cand: Cloud, label: String, mirrored: bool = false, min_score: float = 0.0, strictness: float = 1.0, penalty: float = 0.0) -> Dictionary:
 	var cc := mirror_cloud(cand) if mirrored else cand
 	var best := distance_for_score(min_score) if min_score > 0.0 else INF
 	var found := false
@@ -692,7 +832,7 @@ func score_label(cand: Cloud, label: String, mirrored: bool = false, min_score: 
 			best = d
 			bt = ti
 			found = true
-	var sc := maxf(0.0, score_from_distance(best, strictness) - corner_penalty(cc, bt)) if found else 0.0
+	var sc := maxf(0.0, score_from_distance(best, strictness) - corner_penalty(cc, bt) - penalty) if found else 0.0
 	return {"score": sc, "distance": best if found else INF, "template": bt, "cloud": cc}
 
 
