@@ -42,5 +42,5 @@ $G --headless --path . --script res://tests/run_suites.gd -- grammar
   (test_inner_flesh, test_organs, test_brain, test_arm_cracks, test_torn_off, test_bleed_out...) passing on the wizard body.
 - Every new line of text a player can read comes with its translation in ALL languages in the same change (Guy's
   standing order; Wrecksmith's i18n workflow: i18n/catalog.json + i18n/<code>.json, Loc.t(), test_loc fails on any gap).
-  Languages: en, zh_CN, ru, es, es_419, pt_BR, de, ja, fr, pl, ko, zh_TW, tr, it, uk, th (Steam's most played; no Hebrew).
+  Languages: en, zh_CN, ru, es, es_419, pt_BR, de, ja, fr, pl, ko, zh_TW, tr, it, uk, th (Steam's most played).
   Spell names are built from translated parts (school adjective + form noun), never translated one by one. Glyphs are never translated.
