@@ -58,6 +58,7 @@ var start_step: int = 0
 var both_directions: bool = false
 var per_label: int = 2
 var shortlist: int = SHORTLIST
+var max_starts: int = 0             ## > 0: match only this many start points per template (by their lower bound)
 var runner_gap: float = 0.2
 ## A mirror image (labels with set_mirror_allowed) competes this much (score) below its raw match, so MIRRORED wins
 ## only when it is clearly better than the glyph itself (casting.mirror_margin).
@@ -108,6 +109,7 @@ func fork() -> QPointRecognizer:
 	f.both_directions = both_directions
 	f.per_label = per_label
 	f.shortlist = shortlist
+	f.max_starts = max_starts
 	f.runner_gap = runner_gap
 	f.mirror_penalty = mirror_penalty
 	f.corner_weight = corner_weight
@@ -324,18 +326,27 @@ func cloud_match(cand: Cloud, tmpl: Cloud, min_so_far: float = INF) -> float:
 		i2 += step
 	if lbs[first] >= min_so_far:
 		return min_so_far
-	# the most promising start first (its full match tightens min_so_far for the rest), then the others in order
-	for kk in lbs.size() + 1:
-		var oi := first if kk == 0 else kk - 1
-		if kk > 0 and oi == first:
-			continue
-		if lbs[oi] < min_so_far:
-			var s := starts[oi]
-			min_so_far = minf(min_so_far, _greedy_knn(cand, tmpl, s, min_so_far))
-			# reverse direction (template points into the candidate) at the starts the LB keeps; the paper's LB2
-			# would need a LUT per candidate (~3 ms), more than all the matching it saves
-			if both_directions:
-				min_so_far = minf(min_so_far, _cloud_distance(tmpl.pts, cand.pts, s, min_so_far))
+	# starts in the order of their lower bounds (the most promising first: its full match tightens min_so_far for the
+	# rest); max_starts > 0 matches only that many (the paper matches every start whose bound can still win)
+	var order := PackedInt32Array()
+	for i3 in lbs.size():
+		var j3 := order.size()
+		order.append(i3)
+		while j3 > 0 and lbs[order[j3 - 1]] > lbs[i3]:
+			order[j3] = order[j3 - 1]
+			j3 -= 1
+		order[j3] = i3
+	var limit := order.size() if max_starts <= 0 else mini(max_starts, order.size())
+	for kk in limit:
+		var oi := order[kk]
+		if lbs[oi] >= min_so_far:
+			break
+		var s := starts[oi]
+		min_so_far = minf(min_so_far, _greedy_knn(cand, tmpl, s, min_so_far))
+		# reverse direction (template points into the candidate) at the starts the LB keeps; the paper's LB2
+		# would need a LUT per candidate (~3 ms), more than all the matching it saves
+		if both_directions:
+			min_so_far = minf(min_so_far, _cloud_distance(tmpl.pts, cand.pts, s, min_so_far))
 	return min_so_far
 
 
