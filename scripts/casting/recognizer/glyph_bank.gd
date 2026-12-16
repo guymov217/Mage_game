@@ -3,8 +3,9 @@ extends RefCounted
 ## The symbols the recognizer knows: data/glyphs.json (templates, closed, mirror, winding) joined with data/schools.json
 ## (school, colour, MVP, academy). One shared QPointRecognizer holds the templates; a symbol's LUTs are built the first
 ## time a recognition asks for it (~3 ms per template, once per run), so tools that only use the 6 MVP symbols never pay
-## for the other 21. Calibration drawings ("כיול": the player draws each symbol three times) are added with
-## add_player_template() and live only in memory (the caller persists them).
+## for the other 21. Calibration drawings ("כיול": the player draws each symbol three times) belong to one player: they
+## go into that player's Recognizer (Recognizer.add_player_template, a fork of the shared bank), never into the shared
+## bank, and live only in memory (the caller persists them).
 
 static var _glyphs: Dictionary = {}
 static var _schools: Array = []
@@ -118,6 +119,8 @@ static func recognizer(symbols: Array = []) -> QPointRecognizer:
 	if _q == null:
 		_q = QPointRecognizer.new(Tuning.f("casting.qscore_zero_rms"))
 		_q.mirror_penalty = Tuning.f("casting.mirror_margin")
+		_q.corner_weight = Tuning.f("casting.corner_check_weight")
+		_q.corner_tol_deg = Tuning.f("casting.corner_check_tol_deg")
 	var want: Array = symbols if not symbols.is_empty() else launch_symbols()
 	for sym: String in want:
 		if _built.has(sym) or not _glyphs.has(sym):
@@ -138,7 +141,11 @@ static func recognizer(symbols: Array = []) -> QPointRecognizer:
 	return _q
 
 
-## A calibration drawing as an extra template (doc "כיול"). points: the glyph part of a stroke, screen px.
-static func add_player_template(symbol: String, points: PackedVector2Array) -> void:
-	var q := recognizer([symbol])
-	q.add_template(symbol, points, is_closed(symbol))
+## A calibration drawing as an extra template (doc "כיול") for ONE player: it goes into that player's Recognizer
+## (Recognizer.add_player_template), never into the shared bank, so one player's calibration cannot change how the server
+## reads another player. points: the glyph part of a stroke, screen px. Without a recognizer nothing is added.
+static func add_player_template(symbol: String, points: PackedVector2Array, into: Recognizer = null) -> void:
+	if into == null:
+		push_warning("GlyphBank.add_player_template: calibration is per player; pass that player's Recognizer (nothing added)")
+		return
+	into.add_player_template(symbol, points)

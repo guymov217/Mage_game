@@ -24,6 +24,7 @@ const LUT_M := 32            ## LUT grid cells per side
 const LUT_HALF := 0.75       ## the LUT covers normalized coords [-LUT_HALF, LUT_HALF]; points outside clamp to the edge
 const EPSILON := 0.5         ## $Q: start step = floor(N^(1 - EPSILON))
 const SHORTLIST := 5         ## labels that go to full $Q matching
+const ORDER_SUB := 4         ## templates of a label are ordered by the chamfer of every ORDER_SUB-th candidate point
 const KNN := 4               ## nearest template points kept per LUT cell (greedy matching checks these before scanning)
 
 const W_SUM := float(N * (N + 1)) / 2.0
@@ -40,23 +41,30 @@ class Cloud:
 	var df: PackedFloat32Array = PackedFloat32Array()    ## LUT_M^2: squared distance to the nearest point (templates only)
 	var knn: PackedInt32Array = PackedInt32Array()       ## LUT_M^2 * KNN: the KNN nearest points of every cell, nearest first
 	var df_lo: PackedFloat32Array = PackedFloat32Array() ## LUT_M^2: a true lower bound of the squared nearest distance of any point in the cell
+	var sharp: float = -1.0                              ## corner signature (corner check), filled on first use
 
 
 var templates: Array[Cloud] = []
 var _by_label: Dictionary = {}       ## label -> PackedInt32Array of template indices
 var _union_df: Dictionary = {}       ## label -> PackedFloat32Array
 var _mirror_ok: Dictionary = {}      ## label -> true when its mirror image counts as the same symbol MIRRORED
+var _base: QPointRecognizer = null   ## fork(): the shared recognizer this one extends
+var _base_count: int = 0             ## fork(): base templates already taken over
 var r_zero: float = 0.2
 ## speed knobs (see the header): $Q start step (0 = the paper's floor(N^(1-eps))), both matching directions, templates
 ## per label that reach $Q (by their chamfer), and the runner-up window: another label is matched exactly only while it
 ## can still come within runner_gap of the best score (it is only needed for mixtures, which need a gap <= 0.1)
 var start_step: int = 0
 var both_directions: bool = false
-var per_label: int = 3
+var per_label: int = 2
+var shortlist: int = SHORTLIST
 var runner_gap: float = 0.2
 ## A mirror image (labels with set_mirror_allowed) competes this much (score) below its raw match, so MIRRORED wins
 ## only when it is clearly better than the glyph itself (casting.mirror_margin).
 var mirror_penalty: float = 0.0
+## The corner check (corner_penalty): casting.corner_check_weight, casting.corner_check_tol_deg.
+var corner_weight: float = 0.0
+var corner_tol_deg: float = 30.0
 var stats_cloud_calls: int = 0       ## CloudDistance calls since the last reset (profiling)
 var stats_inner: int = 0             ## points matched inside CloudDistance (profiling)
 var stats_matches: int = 0           ## cloud_match calls (profiling)
@@ -72,6 +80,12 @@ func add_template(label: String, points: PackedVector2Array, closed: bool = fals
 	var c := make_cloud(points, true)
 	c.label = label
 	c.closed = closed
+	_add_cloud(c)
+	return c
+
+
+func _add_cloud(c: Cloud) -> void:
+	var label := c.label
 	templates.append(c)
 	var idx: PackedInt32Array = _by_label.get(label, PackedInt32Array())
 	idx.append(templates.size() - 1)
@@ -83,7 +97,35 @@ func add_template(label: String, points: PackedVector2Array, closed: bool = fals
 		for k in u.size():
 			u[k] = minf(u[k], c.df[k])
 	_union_df[label] = u
-	return c
+
+
+## A recognizer that shares this one's templates (the clouds and their LUTs are not copied) and can take templates of
+## its own: a player's calibration drawings go into the fork, never into the shared bank (one player's calibration
+## must not change another player's reading on the server). sync() picks up templates added to the base later.
+func fork() -> QPointRecognizer:
+	var f := QPointRecognizer.new(r_zero)
+	f.start_step = start_step
+	f.both_directions = both_directions
+	f.per_label = per_label
+	f.shortlist = shortlist
+	f.runner_gap = runner_gap
+	f.mirror_penalty = mirror_penalty
+	f.corner_weight = corner_weight
+	f.corner_tol_deg = corner_tol_deg
+	f._base = self
+	f._base_count = 0
+	f.sync()
+	return f
+
+
+func sync() -> void:
+	if _base == null:
+		return
+	for k in range(_base_count, _base.templates.size()):
+		_add_cloud(_base.templates[k])
+	_base_count = _base.templates.size()
+	for label: String in _base._mirror_ok.keys():
+		_mirror_ok[label] = _base._mirror_ok[label]
 
 
 func set_mirror_allowed(label: String, allowed: bool) -> void:
@@ -195,6 +237,7 @@ static func mirror_cloud(c: Cloud) -> Cloud:
 		m[k] = Vector2(-c.pts[k].x, c.pts[k].y)
 	var out := cloud_from_normalized(m)
 	out.mirrored = not c.mirrored
+	out.sharp = c.sharp
 	return out
 
 
@@ -422,6 +465,51 @@ static func _chamfer(cand: Cloud, df: PackedFloat32Array) -> float:
 	return s / float(cand.cells.size())
 
 
+## _chamfer on every ORDER_SUB-th point: only orders a label's templates (which few reach $Q), ~1/4 of the lookups.
+static func _chamfer_sub(cand: Cloud, df: PackedFloat32Array) -> float:
+	var s := 0.0
+	var cells := cand.cells
+	var k := 0
+	var n := cells.size()
+	while k < n:
+		s += df[cells[k]]
+		k += ORDER_SUB
+	return s
+
+
+# --- the corner check -------------------------------------------------------------------------------------------------
+## $Q compares point clouds and ignores how the line runs, so a spiral and an eye (a pointed lens with a ring inside)
+## can make nearly the same cloud. The corner signature keeps one fact of the line: its sharpest turn in the middle 60%
+## (turning between the chords to the points 2 back and 2 ahead, degrees; the ends are left out, where a stroke starts,
+## stops and hooks). A spiral turns smoothly (~50-110 deg), an eye has its lens tips (~100-150 deg). Checked only for
+## open templates: a closed shape may start anywhere, so its corners can fall anywhere. The (label, mirrored) whose
+## matched template differs by more than corner_tol_deg loses corner_weight x the excess / 90 deg from its score.
+
+static func corner_signature(c: Cloud) -> float:
+	if c.sharp >= 0.0:
+		return c.sharp
+	var p := c.pts
+	var n := p.size()
+	var m := 0.0
+	for k in range(maxi(2, int(n * 0.2)), mini(n - 2, int(n * 0.8))):
+		var a := p[k] - p[k - 2]
+		var b := p[k + 2] - p[k]
+		if a.length_squared() > 1e-12 and b.length_squared() > 1e-12:
+			m = maxf(m, absf(a.angle_to(b)))
+	c.sharp = rad_to_deg(m)
+	return c.sharp
+
+
+func corner_penalty(cand: Cloud, template_index: int) -> float:
+	if corner_weight <= 0.0 or template_index < 0 or template_index >= templates.size():
+		return 0.0
+	var t := templates[template_index]
+	if t.closed:
+		return 0.0
+	var d := absf(corner_signature(cand) - corner_signature(t)) - corner_tol_deg
+	return corner_weight * d / 90.0 if d > 0.0 else 0.0
+
+
 # --- scores ----------------------------------------------------------------------------------------------------------
 
 ## Raw weighted distance -> RMS distance between matched points (unit = the larger side of the shape).
@@ -454,7 +542,7 @@ func recognize_cloud(cand: Cloud, opts: Dictionary = {}) -> Dictionary:
 	var allowed: Array = opts.get("labels", [])
 	var use_mirror: bool = opts.get("mirror", true)
 	var exhaustive: bool = opts.get("exhaustive", false)
-	var k_short: int = int(opts.get("shortlist", SHORTLIST))
+	var k_short: int = int(opts.get("shortlist", shortlist))
 	var strict: float = float(opts.get("strictness", 1.0))
 	var n_per_label: int = int(opts.get("per_label", per_label))
 	var mcand: Cloud = null
@@ -474,7 +562,13 @@ func recognize_cloud(cand: Cloud, opts: Dictionary = {}) -> Dictionary:
 	var best_by_key: Dictionary = {}
 	var best_tmpl: Dictionary = {}
 	var floor_d: float = distance_for_score(float(opts.get("min_score", 0.0)), strict) if float(opts.get("min_score", 0.0)) > 0.0 else INF
-	var top := [floor_d, floor_d]   # best and second-best distance among distinct labels (min_score: only better counts)
+	# best and second-best distance among distinct labels (min_score: only better counts for the best; a runner-up
+	# counts down to runner_gap below it, so the caller still sees how close the second symbol came)
+	var floor_r: float = floor_d
+	if floor_d < INF and runner_gap > 0.0:
+		var ms: float = float(opts.get("min_score", 0.0)) - runner_gap
+		floor_r = distance_for_score(ms, strict) if ms > 0.0 else INF
+	var top := [floor_d, floor_r]
 	var top_label := ["", ""]
 	for e: Array in entries:
 		var label: String = e[1]
@@ -485,7 +579,7 @@ func recognize_cloud(cand: Cloud, opts: Dictionary = {}) -> Dictionary:
 		# order this label's templates by their own chamfer (cheap) so the best comes first
 		var order: Array = []
 		for ti in idxs:
-			order.append([_chamfer(cc, templates[ti].df), ti])
+			order.append([_chamfer_sub(cc, templates[ti].df), ti])
 		order = _smallest(order, order.size() if (exhaustive or n_per_label <= 0) else n_per_label)
 		for o: Array in order:
 			var ti: int = o[1]
@@ -526,26 +620,47 @@ func recognize_cloud(cand: Cloud, opts: Dictionary = {}) -> Dictionary:
 		"runner_up_score": 0.0, "scores": {}, "cloud": cand}
 	if top_label[0] == "":
 		return res
-	var l0: String = top_label[0]
-	var d_plain: float = best_by_key.get(l0, INF)
-	var d_mir: float = best_by_key.get(l0 + "~", INF)
-	var mirrored := d_mir < d_plain
+	# the corner check: every exactly matched (label, mirrored) loses corner_penalty() (see there)
+	var comb: Dictionary = {}        # key -> score after the check
+	var lab_best: Dictionary = {}    # label -> its key with the best score
+	for key: String in best_by_key.keys():
+		var sc2 := score_from_distance(best_by_key[key], strict) - corner_penalty(cand, int(best_tmpl[key]))
+		comb[key] = sc2
+		var lab := key.trim_suffix("~")
+		if not lab_best.has(lab) or sc2 > float(comb[lab_best[lab]]):
+			lab_best[lab] = key
+	var l0 := ""
+	var l1 := ""
+	for lab: String in lab_best.keys():
+		var v := float(comb[lab_best[lab]])
+		if l0 == "" or v > float(comb[lab_best[l0]]):
+			l1 = l0
+			l0 = lab
+		elif l1 == "" or v > float(comb[lab_best[l1]]):
+			l1 = lab
+	var k0: String = lab_best[l0]
+	var s0 := maxf(0.0, float(comb[k0]))
+	var min_s := float(opts.get("min_score", 0.0))
+	if min_s > 0.0 and s0 < min_s:
+		return res
+	var mirrored := k0.ends_with("~")
 	res["label"] = l0
-	res["distance"] = top[0]
-	res["score"] = score_from_distance(top[0], strict)
+	res["distance"] = distance_for_score(s0, strict)   # the distance the checked score stands for
+	res["score"] = s0
 	res["mirrored"] = mirrored
-	res["template"] = best_tmpl.get(l0 + ("~" if mirrored else ""), -1)
+	res["template"] = best_tmpl.get(k0, -1)
 	res["cloud"] = mcand if mirrored else cand
-	res["plain_score"] = score_from_distance(d_plain, strict)
-	res["mirror_score"] = score_from_distance(d_mir, strict) if d_mir < INF else -1.0
-	if top_label[1] != "":
-		res["runner_up"] = top_label[1]
-		res["runner_up_score"] = score_from_distance(top[1], strict)
+	res["plain_score"] = maxf(0.0, float(comb[l0])) if comb.has(l0) else 0.0
+	res["mirror_score"] = maxf(0.0, float(comb[l0 + "~"])) if comb.has(l0 + "~") else -1.0
+	if l1 != "":
+		var s1 := maxf(0.0, float(comb[lab_best[l1]]))
+		res["runner_up"] = l1
+		res["runner_up_score"] = s1
+		res["runner_up_distance"] = distance_for_score(s1, strict)
 	if exhaustive:
 		var sc: Dictionary = {}
-		for key: String in best_by_key.keys():
-			var lab := key.trim_suffix("~")
-			sc[lab] = maxf(sc.get(lab, 0.0), score_from_distance(best_by_key[key], strict))
+		for lab2: String in lab_best.keys():
+			sc[lab2] = maxf(0.0, float(comb[lab_best[lab2]]))
 		res["scores"] = sc
 	return res
 
@@ -566,7 +681,8 @@ func score_label(cand: Cloud, label: String, mirrored: bool = false, min_score: 
 			best = d
 			bt = ti
 			found = true
-	return {"score": score_from_distance(best, strictness) if found else 0.0, "distance": best if found else INF, "template": bt, "cloud": cc}
+	var sc := maxf(0.0, score_from_distance(best, strictness) - corner_penalty(cc, bt)) if found else 0.0
+	return {"score": sc, "distance": best if found else INF, "template": bt, "cloud": cc}
 
 
 ## Drawing order of the candidate relative to the template's canonical order: +1 same, -1 reversed, 0 unknown.

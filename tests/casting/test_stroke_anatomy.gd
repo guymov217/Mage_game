@@ -298,3 +298,44 @@ func test_timing() -> void:
 	report("(f) recognize(), 16 symbols x 5 endings after warm-up: mean %.2f ms, median %.2f, p95 %.2f, max %.2f; bursts %.2f ms; live() %.2f ms. Budget 1 ms: %s" % [
 		mean, times[times.size() / 2], times[int(times.size() * 0.95)], times[times.size() - 1], burst_mean, live_ms,
 		"met" if mean < 1.0 else "NOT met (GDScript $Q; see the recognizer report)"])
+
+
+## Calibration ("כיול") belongs to one player: templates added to player A's Recognizer change A's readings only. The
+## shared bank, player B's recognizer and any recognizer made later read exactly as before (the server reads every
+## player's stroke again).
+func test_calibration_is_per_player() -> void:
+	var synth := StrokeSynth.new(77)
+	var probe: Array = []
+	for i in 12:
+		probe.append(synth.draw({"symbol": "spiral", "ending": "burst", "polarity": "random_direction"}))
+	var shared_before := GlyphBank.recognizer().template_count()
+	var a := Recognizer.new()
+	var b := Recognizer.new()
+	var before: Array = []
+	for st: Stroke in probe:
+		var res := b.recognize(st)
+		before.append([res.glyphs[0].symbol, snappedf(res.glyphs[0].confidence, 0.0001)])
+	# player A "calibrates" C with five drawings that are really spirals
+	for i in 5:
+		var g: Dictionary = synth.glyph_path("spiral", 0.25, 1.0, "random_direction", 900.0)
+		a.add_player_template("C", g["pts"])
+	eq(a.player_template_count(), 5, "A's calibration templates")
+	eq(GlyphBank.recognizer().template_count(), shared_before, "the shared bank is unchanged")
+	var a_changed := 0
+	var same_b := 0
+	var same_new := 0
+	var c := Recognizer.new()
+	for k in probe.size():
+		var st2: Stroke = probe[k]
+		var rb := b.recognize(st2)
+		var rc := c.recognize(st2)
+		if [rb.glyphs[0].symbol, snappedf(rb.glyphs[0].confidence, 0.0001)] == before[k]:
+			same_b += 1
+		if [rc.glyphs[0].symbol, snappedf(rc.glyphs[0].confidence, 0.0001)] == before[k]:
+			same_new += 1
+		if a.recognize(st2).glyphs[0].symbol == "C":
+			a_changed += 1
+	eq(same_b, probe.size(), "player B reads exactly as before")
+	eq(same_new, probe.size(), "a recognizer made afterwards reads exactly as before")
+	check(a_changed > 0, "player A's own calibration changes A's readings")
+	report("(g) calibration: A's 5 templates turn %d of %d of A's spirals into C; B and a new recognizer unchanged (%d, %d of %d)" % [a_changed, probe.size(), same_b, same_new, probe.size()])

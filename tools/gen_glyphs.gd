@@ -3,7 +3,7 @@ extends SceneTree
 ##   godot --headless --path . --script res://tools/gen_glyphs.gd [-- --per 12 --seed 7]
 ## Deterministic: a seeded RandomNumberGenerator picks each template's proportions. Template 0 of every symbol is the
 ## canonical drawing (zero variation) in the canonical drawing order; the others vary proportions, corner rounding,
-## aspect and a few degrees of rotation, always one stroke and always in the canonical order (the order is what
+## aspect, shear and rotation (VAR_RANGE .. SHEAR below), always one stroke and always in the canonical order (the order is what
 ## polarity is measured against; $Q itself ignores it).
 ##
 ## Per symbol it records:
@@ -20,15 +20,31 @@ const OUT := "res://data/glyphs.json"
 const PATH_POINTS := 64
 const POLARITY := ["wave", "spiral", "Z", "C", "crescent", "S", "less_than", "question", "three_arcs", "claws", "three_loops"]
 const ALTERNATE := ["X", "two_bars", "Y", "plus", "T"]
+## How far the templates spread around the canonical shape (template shapes, not gameplay numbers). Players draw
+## wider than the parametric ranges: an M with upright or splayed legs, a spiral of 1.7 to 3 turns, rotated by
+## +-12 deg, stretched and sheared. An independent hand model (tests/casting/verify_recognizer_suite.gd) showed the
+## narrower first set (+-0.9 of the ranges, +-8 deg, aspect 0.84..1.16, no shear, 12 random templates) missed 10-25% of
+## honest M / square / spiral / C drawings. The templates are chosen from a pool of POOL random variations by
+## farthest-point selection, so they cover the range evenly.
+const PER_DEFAULT := 20
+const VAR_RANGE := 1.3        ## shape parameters drawn from [-VAR_RANGE, VAR_RANGE] (1 = the parametric range)
+const ROT_DEG := 12.0
+const ASPECT_LOG := 0.25      ## aspect = exp(uniform(-ASPECT_LOG, ASPECT_LOG))
+const SHEAR := 0.12
+const ROUND_MAX := 0.6
+const POOL := 120             ## variations generated per symbol; PER_DEFAULT of them are kept (farthest-point)
 
 
 func _init() -> void:
-	var per := 12
+	var per := PER_DEFAULT
+	var pool_n := POOL
 	var seed_v := 7
 	var args := OS.get_cmdline_user_args()
 	for k in args.size():
 		if args[k] == "--per" and k + 1 < args.size():
 			per = int(args[k + 1])
+		if args[k] == "--pool" and k + 1 < args.size():
+			pool_n = int(args[k + 1])
 		if args[k] == "--seed" and k + 1 < args.size():
 			seed_v = int(args[k + 1])
 	var rng := RandomNumberGenerator.new()
@@ -37,20 +53,29 @@ func _init() -> void:
 	var symbols: Dictionary = {}
 	var lines: Array[String] = []
 	for sym: String in GlyphShapes.all_symbols():
-		var tmpls: Array = []
-		for t in per:
+		# a pool of POOL variations (pool[0] = the canonical drawing), then farthest-point selection: each next template is
+		# the pool member the templates chosen so far match worst ($Q distance), so the set covers the pool evenly
+		# instead of leaving the holes a plain random draw leaves
+		var pool: Array = []
+		for t in maxi(per, pool_n):
 			var v := [0.0, 0.0, 0.0, 0.0]
 			var style := {"round": 0.0, "overshoot": 0.0}
 			var rot := 0.0
 			var aspect := 1.0
+			var shear := 0.0
 			if t > 0:
-				v = [rng.randf_range(-0.9, 0.9), rng.randf_range(-0.9, 0.9), rng.randf_range(-0.9, 0.9), rng.randf_range(-0.9, 0.9)]
-				style = {"round": rng.randf_range(0.0, 0.35), "overshoot": 0.0}
-				rot = rng.randf_range(-8.0, 8.0)
-				aspect = rng.randf_range(0.84, 1.16)
+				v = [rng.randf_range(-VAR_RANGE, VAR_RANGE), rng.randf_range(-VAR_RANGE, VAR_RANGE),
+					rng.randf_range(-VAR_RANGE, VAR_RANGE), rng.randf_range(-VAR_RANGE, VAR_RANGE)]
+				style = {"round": rng.randf_range(0.0, ROUND_MAX), "overshoot": 0.0}
+				rot = rng.randf_range(-ROT_DEG, ROT_DEG)
+				aspect = exp(rng.randf_range(-ASPECT_LOG, ASPECT_LOG))
+				shear = rng.randf_range(-SHEAR, SHEAR)
 			var pts := GlyphShapes.build(sym, v, style)
-			pts = _affine(pts, rot, aspect)
-			tmpls.append(_pack(_unit(QPointRecognizer.resample(pts, PATH_POINTS))))
+			pts = _affine(pts, rot, aspect, shear)
+			pool.append(_unit(QPointRecognizer.resample(pts, PATH_POINTS)))
+		var tmpls: Array = []
+		for idx: int in _farthest_points(pool, per):
+			tmpls.append(_pack(pool[idx]))
 		var canon := GlyphShapes.build(sym)
 		var unit := _unit(canon)
 		var closed := unit[0].distance_to(unit[unit.size() - 1]) < 0.12
@@ -80,6 +105,36 @@ func _init() -> void:
 	quit()
 
 
+## Farthest-point selection with the $Q distance: start from the canonical drawing (index 0), then repeatedly add the
+## pool member whose best match among the chosen templates is the worst. Returns `count` pool indices.
+func _farthest_points(pool: Array, count: int) -> Array:
+	var q := QPointRecognizer.new()
+	var clouds: Array = []
+	for pts: PackedVector2Array in pool:
+		clouds.append(QPointRecognizer.make_cloud(pts, true))
+	var chosen: Array = [0]
+	var near := PackedFloat32Array()
+	near.resize(pool.size())
+	for i in pool.size():
+		near[i] = INF
+	while chosen.size() < mini(count, pool.size()):
+		var last: QPointRecognizer.Cloud = clouds[chosen[chosen.size() - 1]]
+		var bi := -1
+		var bd := -1.0
+		for i in pool.size():
+			if near[i] > 0.0:
+				# both ways: a template covers a drawing when either matches the other closely
+				var c: QPointRecognizer.Cloud = clouds[i]
+				var d := minf(q.cloud_match(c, last, near[i]), q.cloud_match(last, c, near[i]))
+				near[i] = minf(near[i], d)
+			if near[i] > bd and not chosen.has(i):
+				bd = near[i]
+				bi = i
+		near[bi] = 0.0
+		chosen.append(bi)
+	return chosen
+
+
 func _schools() -> Dictionary:
 	var f := FileAccess.open("res://data/schools.json", FileAccess.READ)
 	var d: Dictionary = JSON.parse_string(f.get_as_text())
@@ -89,7 +144,7 @@ func _schools() -> Dictionary:
 	return out
 
 
-func _affine(pts: PackedVector2Array, rot_deg: float, aspect: float) -> PackedVector2Array:
+func _affine(pts: PackedVector2Array, rot_deg: float, aspect: float, shear: float = 0.0) -> PackedVector2Array:
 	var c := Vector2.ZERO
 	for p in pts:
 		c += p
@@ -97,7 +152,7 @@ func _affine(pts: PackedVector2Array, rot_deg: float, aspect: float) -> PackedVe
 	var out := PackedVector2Array()
 	for p in pts:
 		var q := (p - c)
-		q = Vector2(q.x * aspect, q.y / aspect).rotated(deg_to_rad(rot_deg))
+		q = Vector2(q.x * aspect + shear * q.y, q.y / aspect).rotated(deg_to_rad(rot_deg))
 		out.append(q + c)
 	return out
 

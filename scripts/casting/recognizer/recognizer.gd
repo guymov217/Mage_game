@@ -27,6 +27,12 @@ extends RefCounted
 ##    any ending but bolt/beam, also the final hold), beam hold, arc (released above the crosshair), tremor, quality
 ##    (from the subject's confidence), perfect / accuracy (after hand and injury).
 ## Never empty for a real drawing: a crooked drawing still names its best symbol, with a low confidence.
+## Confidence: the $Q score (QPointRecognizer: with the corner check), less what the reading lacks in margin over its
+## runner-up (casting.ambiguity_gap): a drawing halfway between two symbols is a mixture or a crumble, not a clean cast.
+## Holds: StrokeFeatures absorbs twitches (casting.twitch_max_frac) into the stop around them, so a still hand that moves
+## one pixel keeps its beam or charge; what follows a long stop and is no flick at all leaves a Burst with that charge.
+## Screens: the stroke is read in its network form rebuilt at READ_H, so client and server read the same numbers.
+## Calibration: add_player_template() forks the shared bank for this recognizer only (see GlyphBank).
 ##
 ## opts: symbols (Array: the symbols this caster may draw; default the 16 launch symbols), habit_winding ({symbol: +-1}
 ## from calibration; default the canonical winding of data/glyphs.json), off_hand (bool; default stroke.hand !=
@@ -41,6 +47,11 @@ const LOOP_KEEP_MARGIN := 0.02
 const CLOSED_END_FRAC := 0.12    ## a part whose end is this close to its start (x its bbox diagonal) is closed
 const NOVA_CLEARANCE := 0.85     ## a nova loop keeps this x the glyph's half-diagonal from the glyph's centre
 const NOVA_MAX_SWEEP := 420.0    ## how far back (degrees) a nova loop may overlap itself
+## Strokes are read at this screen height (px): the network form is rebuilt at it, so a reading does not depend on the
+## screen it was drawn on (client and server agree bit for bit). Pixel outputs (Glyph.bbox, last_parts) are scaled back.
+const READ_H := 900.0
+## live() reads only this many symbols (by the cheap chamfer pre-ranking), one template each: it runs while drawing.
+const LIVE_SHORTLIST := 3
 
 var symbols: Array = []
 var q: QPointRecognizer
@@ -49,6 +60,7 @@ var last_debug: Dictionary = {}
 ## tail, empty for a burst)} in screen px, for tools (the glyph lab draws the cut).
 var last_parts: Dictionary = {}
 var last_us: int = 0
+var _own_bank := false   ## q is a fork of the shared bank holding this player's calibration templates
 
 # tuning (read once)
 var _comma: float
@@ -81,6 +93,41 @@ var _speed_w: float
 var _mirror_margin: float
 var _loop_turn: float
 var _loop_max: float
+var _ambiguity: float
+
+
+## A player's calibration drawing of `symbol` (doc "כיול"), as an extra template of THIS recognizer only: the shared
+## bank is forked on the first one (the shared templates are not copied), so other players' recognizers never see it.
+## points: the glyph part of a stroke, any scale.
+func add_player_template(symbol: String, points: PackedVector2Array) -> void:
+	if not _own_bank:
+		q = q.fork()
+		_own_bank = true
+	q.add_template(symbol, points, GlyphBank.is_closed(symbol))
+
+
+func player_template_count() -> int:
+	return q.templates.size() - q._base_count if _own_bank else 0
+
+
+static func _scaled(s: Stroke, k: float) -> Stroke:
+	var o := Stroke.new()
+	o.screen_size = s.screen_size * k
+	o.crosshair = s.crosshair * k
+	o.caster_screen = s.caster_screen * k
+	o.hand = s.hand
+	o.dominant_hand = s.dominant_hand
+	o.released_at = s.released_at
+	o.points = _scale_pts(s.points, k)
+	o.times = s.times.duplicate()
+	return o
+
+
+static func _scale_pts(pts: PackedVector2Array, k: float) -> PackedVector2Array:
+	var out := pts.duplicate()
+	for i in out.size():
+		out[i] *= k
+	return out
 
 
 func _init(symbol_set: Array = []) -> void:
@@ -116,6 +163,7 @@ func _init(symbol_set: Array = []) -> void:
 	_mirror_margin = Tuning.f("casting.mirror_margin")
 	_loop_turn = Tuning.f("casting.loop_turn_deg")
 	_loop_max = Tuning.f("casting.loop_max_frac")
+	_ambiguity = Tuning.f("casting.ambiguity_gap")
 
 
 # =====================================================================================================================
@@ -127,11 +175,19 @@ func recognize(stroke: Stroke, opts: Dictionary = {}) -> RecognitionResult:
 	var syms: Array = opts.get("symbols", symbols)
 	if syms != symbols:
 		GlyphBank.recognizer(syms)
+		if _own_bank:
+			q.sync()
 	var strict: float = Tuning.f("casting.head_hit_error_scale") if opts.get("head_hit", false) else 1.0
-	# read the stroke as the network carries it (Stroke.to_net), so the caster's client and the server that reads it
-	# again ("זיהוי חוזר בשרת") get the same result from the same points; full_resolution reads every raw sample
-	if not opts.get("full_resolution", false) and stroke.size() > 0:
-		stroke = Stroke.from_net(stroke.to_net(), stroke.screen_height())
+	# read the stroke as the network carries it (Stroke.to_net), rebuilt at one canonical height (READ_H), so the
+	# caster's client and the server that reads it again ("זיהוי חוזר בשרת") work on the very same numbers whatever
+	# either screen is; full_resolution reads every raw sample (scaled to READ_H). Pixel outputs are scaled back.
+	var px_back := 1.0
+	if stroke.size() > 0:
+		px_back = stroke.screen_height() / READ_H
+		if not opts.get("full_resolution", false):
+			stroke = Stroke.from_net(stroke.to_net(), READ_H)
+		else:
+			stroke = _scaled(stroke, 1.0 / px_back)
 	var f := StrokeFeatures.new(stroke)
 	res.duration_s = stroke.duration()
 	last_parts = {"glyphs": [], "tail": PackedVector2Array()}
@@ -227,6 +283,13 @@ func recognize(stroke: Stroke, opts: Dictionary = {}) -> RecognitionResult:
 	# --- quality, accuracy, perfect ----------------------------------------------------------------------------------
 	var subj: RecognitionResult.Glyph = res.glyphs[0]
 	_quality(res, subj, stroke, opts)
+	if px_back != 1.0:
+		for g in res.glyphs:
+			g.bbox = Rect2(g.bbox.position * px_back, g.bbox.size * px_back)
+		var gl: Array = []
+		for gp: PackedVector2Array in last_parts["glyphs"]:
+			gl.append(_scale_pts(gp, px_back))
+		last_parts = {"glyphs": gl, "tail": _scale_pts(last_parts["tail"], px_back)}
 	last_us = Time.get_ticks_usec() - t_start
 	last_debug["us"] = last_us
 	return res
@@ -245,7 +308,8 @@ func live(stroke: Stroke, opts: Dictionary = {}) -> Dictionary:
 	var pth := f.path(a, f.last_k)
 	if (pth["pts"] as PackedVector2Array).size() < 4:
 		return {"symbol": "", "confidence": 0.0, "school": ""}
-	var sr := _search(pth["pts"], opts.get("symbols", symbols), opts, 1.0)
+	# a quick read (the trail colour only): the best template of the best LIVE_SHORTLIST symbols
+	var sr := _search(pth["pts"], opts.get("symbols", symbols), opts, 1.0, [], 1, 0.0, LIVE_SHORTLIST)
 	return {"symbol": sr["label"], "confidence": sr["score"], "school": GlyphBank.school_of(sr["label"])}
 
 
@@ -305,10 +369,19 @@ func _glyph(pts: PackedVector2Array, sr: Dictionary, syms: Array, opts: Dictiona
 			var habit: int = int((opts.get("habit_winding", {}) as Dictionary).get(label, canon))
 			if order != 0 and order * canon != habit:
 				g.polarity = RecognitionResult.Polarity.REVERSED
-	g.confidence = conf
 	if g.runner_up == label:
 		g.runner_up = ""
 		g.runner_up_confidence = 0.0
+	# an ambiguous drawing is not a confident spell: a reading closer than casting.ambiguity_gap to its runner-up loses
+	# the difference ("כשל הטלה": two close symbols make a mixture, not a clean cast of the wrong one)
+	# (the gap is measured without the head-hit strictness, so a head hit only ever lowers the confidence)
+	if g.runner_up != "":
+		var gap := q.score_from_distance(float(sr.get("distance", INF))) - q.score_from_distance(float(sr.get("runner_up_distance", INF)))
+		if label != String(sr.get("label", "")):
+			gap = conf - g.runner_up_confidence
+		if gap < _ambiguity:
+			conf = maxf(0.0, conf - (_ambiguity - maxf(gap, 0.0)))
+	g.confidence = conf
 	var dots := 0
 	for st: Dictionary in inner_stops:
 		var d: float = st["dur"]
@@ -329,7 +402,9 @@ func _final_with_charge(f: StrokeFeatures, k0: int, k1: int, stop: Dictionary, s
 	var tpts: PackedVector2Array = tp["pts"]
 	var gbox := _bbox(gpts)
 	var cl := _classify_tail(tpts, gpts, gbox, stroke.caster_screen)
-	var ending: String = cl.get("ending", "bolt")
+	# what follows the stop is not a flick (a settle of the hand, too short or too crooked to be an ending): the glyph
+	# was released on itself, a Burst, and the stop is its charge
+	var ending: String = cl.get("ending", "burst")
 	var lp := _strip_loops(gpts, gbox.size.length())
 	var sr := _search(gpts, syms, opts, strict)
 	var use_pts := gpts
@@ -343,7 +418,8 @@ func _final_with_charge(f: StrokeFeatures, k0: int, k1: int, stop: Dictionary, s
 	var g := _glyph(use_pts, sr, syms, opts, strict, f.stops_in(k0, k1), 0)
 	g.loops = loops
 	last_debug["cut"] = "charge_stop"
-	return {"glyph": g, "glyph_pts": use_pts, "tail_pts": tpts, "ending": ending, "ending_conf": float(cl.get("p", 0.5)),
+	return {"glyph": g, "glyph_pts": use_pts, "tail_pts": tpts if not cl.is_empty() else PackedVector2Array(), "ending": ending,
+		"ending_conf": float(cl.get("p", 0.5)) if not cl.is_empty() else 1.0,
 		"dir": cl.get("dir", Vector2.ZERO), "charge": float(stop["dur"])}
 
 

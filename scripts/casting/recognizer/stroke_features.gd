@@ -31,11 +31,15 @@ var max_excursion: float = 0.0 ## the farthest the pen got from the press point,
 var tremor: float = 0.0        ## RMS deviation from the 5-sample average of the moving path / glyph-scale (see tremor_of)
 var empty: bool = true
 var pause_speed: float = 0.04
+var twitch_frac: float = 0.006
+var pause_rel: float = 0.2
 
 
 func _init(s: Stroke, pause_speed_frac: float = -1.0) -> void:
 	stroke = s
 	pause_speed = pause_speed_frac if pause_speed_frac > 0.0 else Tuning.f("casting.pause_speed_px_frac")
+	twitch_frac = Tuning.f("casting.twitch_max_frac")
+	pause_rel = Tuning.f("casting.pause_speed_rel")
 	_analyze()
 
 
@@ -81,12 +85,25 @@ func _analyze() -> void:
 	empty = false
 	v.resize(n)
 	moving.resize(n)
+	var fast: Array = []
 	for k in n:
 		var a := maxi(0, k - WIN)
 		var b := mini(n - 1, k + WIN)
 		var span := t[b] - t[a]
 		v[k] = p[b].distance_to(p[a]) / (span * h) if span > 0.0 else 0.0
+		if v[k] >= pause_speed:
+			fast.append(v[k])
+	# a slow, careful drawer (accessibility: "מקל על הציור אבל לא מקצר אותו") slows down in every corner: below
+	# casting.pause_speed_px_frac the pen counts as stopped only while that is also slow for THIS stroke (under
+	# casting.pause_speed_rel x its median moving speed), so a 10-second glyph's corners are not commas
+	if fast.size() >= 10:
+		fast.sort()
+		pause_speed = minf(pause_speed, pause_rel * float(fast[fast.size() / 2]))
+	for k in n:
 		moving[k] = 1 if v[k] >= pause_speed else 0
+	# a still hand is never perfectly still: a run of "moving" samples that never leaves a tiny box around where the pen
+	# stopped (casting.twitch_max_frac x the height: a 1-px twitch, a mouse that settles) is part of the stop
+	_absorb_twitches()
 	# runs of stopped samples
 	var k2 := 0
 	first_k = 0
@@ -122,6 +139,39 @@ func _analyze() -> void:
 		else:
 			stops.append({"k0": a3, "k1": b3, "dur": float(b3 - a3 + 2 * WIN) * dt})
 	final_hold += stroke.end_hold()
+
+
+## Moving runs that stay inside a box of casting.twitch_max_frac x the height (together with the still sample next to
+## them) are reclassified as stopped. A run that starts the stroke (the first move) is kept unless the stroke never
+## moves farther, and runs that join two real movements without a stop on either side are not twitches.
+func _absorb_twitches() -> void:
+	var n := moving.size()
+	var lim := twitch_frac * h
+	if lim <= 0.0:
+		return
+	var k := 0
+	while k < n:
+		if moving[k] == 0:
+			k += 1
+			continue
+		var a := k
+		while k < n and moving[k] == 1:
+			k += 1
+		var b := k - 1
+		var still_before := a > 0
+		var still_after := b < n - 1
+		if not still_before and not still_after:
+			continue
+		if not still_before:
+			continue   # the stroke's first movement: the lead hold is not a stop, nothing to merge
+		var mn := p[a - 1]
+		var mx := p[a - 1]
+		for j in range(a, mini(n, b + 2)):
+			mn = Vector2(minf(mn.x, p[j].x), minf(mn.y, p[j].y))
+			mx = Vector2(maxf(mx.x, p[j].x), maxf(mx.y, p[j].y))
+		if (mx - mn).length() <= lim:
+			for j in range(a, b + 1):
+				moving[j] = 0
 
 
 ## The moving samples of [k0, k1]: {pts, ts, vs, ks, cum (arc length px), len}
