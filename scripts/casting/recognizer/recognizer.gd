@@ -30,12 +30,17 @@ extends RefCounted
 ##
 ## opts: symbols (Array: the symbols this caster may draw; default the 16 launch symbols), habit_winding ({symbol: +-1}
 ## from calibration; default the canonical winding of data/glyphs.json), off_hand (bool; default stroke.hand !=
-## stroke.dominant_hand), head_hit (bool), accessibility (bool), gamepad (bool), ranked (bool), max_glyphs (int).
+## stroke.dominant_hand), head_hit (bool), accessibility (bool), gamepad (bool), ranked (bool), full_resolution (bool:
+## read every raw sample instead of the network form, Stroke.to_net's 64 points).
 
 const ENDING_IDS := ["burst", "bolt", "beam", "wall", "nova", "rune", "raise", "imbue"]
 ## Loops at the end of a glyph are modifier loops only if taking them off improves the match by more than this
 ## (score): otherwise they are the glyph's own (the eye's pupil, a spiral's turn). Matcher tolerance, not gameplay.
 const LOOP_KEEP_MARGIN := 0.02
+## Geometry tolerances of the ending search (shape-reading constants, not gameplay numbers):
+const CLOSED_END_FRAC := 0.12    ## a part whose end is this close to its start (x its bbox diagonal) is closed
+const NOVA_CLEARANCE := 0.85     ## a nova loop keeps this x the glyph's half-diagonal from the glyph's centre
+const NOVA_MAX_SWEEP := 420.0    ## how far back (degrees) a nova loop may overlap itself
 
 var symbols: Array = []
 var q: QPointRecognizer
@@ -123,6 +128,10 @@ func recognize(stroke: Stroke, opts: Dictionary = {}) -> RecognitionResult:
 	if syms != symbols:
 		GlyphBank.recognizer(syms)
 	var strict: float = Tuning.f("casting.head_hit_error_scale") if opts.get("head_hit", false) else 1.0
+	# read the stroke as the network carries it (Stroke.to_net), so the caster's client and the server that reads it
+	# again ("זיהוי חוזר בשרת") get the same result from the same points; full_resolution reads every raw sample
+	if not opts.get("full_resolution", false) and stroke.size() > 0:
+		stroke = Stroke.from_net(stroke.to_net(), stroke.screen_height())
 	var f := StrokeFeatures.new(stroke)
 	res.duration_s = stroke.duration()
 	last_parts = {"glyphs": [], "tail": PackedVector2Array()}
@@ -361,6 +370,8 @@ func _final_part(f: StrokeFeatures, k0: int, k1: int, stroke: Stroke, syms: Arra
 			best["gpts"] = burst_loops["pts"]
 			best["loops"] = burst_loops["loops"]
 	var conf0 := float(best["score"])
+	# a part that ends where it began is a closed glyph drawn whole: cutting off its closing line needs more evidence
+	var closed_whole := pts[n - 1].distance_to(pts[0]) < CLOSED_END_FRAC * _bbox(pts).size.length()
 	if n < 6 or total <= 0.0:
 		return _finish_final(best, f, k0, k1, inner_stops, syms, opts, strict)
 	# --- candidate cuts
@@ -374,13 +385,19 @@ func _final_part(f: StrokeFeatures, k0: int, k1: int, stroke: Stroke, syms: Arra
 		var ci2: int = c["i"]
 		if cum[ci2] >= 0.35 * total and cum[ci2] <= total * 0.95:
 			cands.append({"cut": ci2, "kind": "corner"})
-	# hook (imbue): the corner before a sharp last corner
-	if corners.size() >= 2:
+	# hook (imbue): a sharp last corner (the U-turn); the hook starts where the straight run into it starts, or at the
+	# corner before it
+	if not corners.is_empty():
 		var lc: Dictionary = corners[corners.size() - 1]
 		if absf(float(lc["turn"])) >= _imbue_turn * 0.8:
-			var pc: Dictionary = corners[corners.size() - 2]
-			if cum[int(pc["i"])] >= 0.3 * total:
-				cands.append({"cut": int(pc["i"]), "kind": "hook"})
+			var ia: int = lc["i"]
+			var hs := _straight_run_before(pts, ia)
+			if hs > 0 and cum[hs] >= 0.3 * total:
+				cands.append({"cut": hs, "kind": "hook"})
+			if corners.size() >= 2:
+				var pc: Dictionary = corners[corners.size() - 2]
+				if cum[int(pc["i"])] >= 0.3 * total:
+					cands.append({"cut": int(pc["i"]), "kind": "hook"})
 	var sj := _speed_jump(vs, cum, total)
 	if sj > 0:
 		cands.append({"cut": sj, "kind": "speed"})
@@ -397,8 +414,7 @@ func _final_part(f: StrokeFeatures, k0: int, k1: int, stroke: Stroke, syms: Arra
 					cands.append({"cut": ci4, "kind": "along"})
 	var fixed_i := _index_at(cum, total * (1.0 - _tail_frac))
 	cands.append({"cut": fixed_i, "kind": "fixed"})
-	var nv := _nova_cut(pts, cum, total)
-	if nv > 0:
+	for nv: int in _nova_cut(pts, cum, total):
 		cands.append({"cut": nv, "kind": "nova"})
 	# --- classify every tail
 	var glyph_speed := _median_speed(vs, cum, total * 0.6)
@@ -421,7 +437,7 @@ func _final_part(f: StrokeFeatures, k0: int, k1: int, stroke: Stroke, syms: Arra
 		var cl: Dictionary
 		if c["kind"] == "nova":
 			cl = {"ending": "nova", "straight": 1.0, "len": 1.0, "dir": Vector2.ZERO}
-			if not _encloses(tpts, gpts):
+			if not _encloses(tpts, gpts) or not _clears(tpts, gbox):
 				continue
 		else:
 			cl = _classify_tail(tpts, gpts, gbox, stroke.caster_screen)
@@ -461,7 +477,10 @@ func _final_part(f: StrokeFeatures, k0: int, k1: int, stroke: Stroke, syms: Arra
 			continue
 		tried.append(int(hy["cut"]))
 		var bonus := _bias * float(hy["cue"])
-		var need := maxf(float(best["score"]), conf0 + _min_gain + (1.0 - float(hy["cue"])) * _nocue_gain) - bonus
+		var extra := (1.0 - float(hy["cue"])) * _nocue_gain
+		if closed_whole and hy["kind"] != "nova" and hy["kind"] != "stop":
+			extra += _nocue_gain
+		var need := maxf(float(best["score"]), conf0 + _min_gain + extra) - bonus
 		# modifier loops between the glyph and the flick are matched without them (checked again for the winner below)
 		var mpts: PackedVector2Array = hy["gpts"]
 		var lp := _strip_loops(mpts, _bbox(mpts).size.length())
@@ -470,7 +489,7 @@ func _final_part(f: StrokeFeatures, k0: int, k1: int, stroke: Stroke, syms: Arra
 		var sr := _search(mpts, syms, opts, strict, [], -1, need)
 		var sc := float(sr["score"]) + bonus
 		dbg.append("%s@%.2f %s cue=%.2f %s=%.3f" % [hy["kind"], cum[int(hy["cut"])] / total, hy["ending"], hy["cue"], sr["label"], sr["score"]])
-		if sr["label"] != "" and sc > float(best["score"]) and sc >= conf0 + _min_gain + (1.0 - float(hy["cue"])) * _nocue_gain:
+		if sr["label"] != "" and sc > float(best["score"]) and sc >= conf0 + _min_gain + extra:
 			best = {"kind": hy["kind"], "cut": hy["cut"], "score": sc, "sr": sr, "ending": hy["ending"], "p": hy["p"],
 				"charge": hy["charge"], "dir": hy["dir"], "gpts": mpts, "loops": lp["loops"], "raw": hy["gpts"]}
 	last_debug["hyps"] = dbg
@@ -530,7 +549,7 @@ func _is_tail_only(after: Dictionary, before: Dictionary, stroke: Stroke) -> boo
 			acc += both[k].distance_to(both[k - 1])
 		cum.append(acc)
 	var nv := _nova_cut(both, cum, acc)
-	return nv > 0 and nv <= gpts.size() + 2 and _encloses(tpts, gpts)
+	return not nv.is_empty() and int(nv[nv.size() - 1]) <= gpts.size() + 2 and _encloses(tpts, gpts)
 
 
 # =====================================================================================================================
@@ -626,6 +645,24 @@ func _straight_suffix(pts: PackedVector2Array, cum: PackedFloat32Array, total: f
 		k -= 1
 	if best < 0 or total - cum[best] < 0.05 * total:
 		return -1
+	return best
+
+
+## Start of the straight run that ends at index `ia` (each point within the bow limit of the run's chord); -1 if none.
+func _straight_run_before(pts: PackedVector2Array, ia: int) -> int:
+	var end := pts[ia]
+	var best := -1
+	var k := ia - 2
+	while k > 0:
+		var ab := end - pts[k]
+		var l := ab.length()
+		if l > 1e-6:
+			var nrm := Vector2(-ab.y, ab.x) / l
+			for j in range(k + 1, ia):
+				if absf((pts[j] - pts[k]).dot(nrm)) > _bow * 0.6 * l + 1.0:
+					return best
+			best = k
+		k -= 1
 	return best
 
 
@@ -729,12 +766,13 @@ static func _tail_len(h: Dictionary, total: float, cum: PackedFloat32Array) -> f
 	return 1.0 if h["kind"] != "fixed" else 0.8
 
 
-## The start of a closing loop around the glyph (nova): walking back from the end, the swept angle around the centroid
-## of the first part of the stroke while staying outside most of it. -1 if it does not close.
-func _nova_cut(pts: PackedVector2Array, cum: PackedFloat32Array, total: float) -> int:
+## The start of a closing loop around the glyph (nova): walking back from the end, the angle swept around the centre of
+## the first part of the stroke while staying outside most of it. Candidate cuts (a full turn back, and up to where the
+## loop began when it overlaps itself); [] if it does not close.
+func _nova_cut(pts: PackedVector2Array, cum: PackedFloat32Array, total: float) -> Array:
 	var n := pts.size()
 	if n < 12:
-		return -1
+		return []
 	var i40 := _index_at(cum, total * 0.4)
 	var c := Vector2.ZERO
 	for k in i40 + 1:
@@ -745,6 +783,8 @@ func _nova_cut(pts: PackedVector2Array, cum: PackedFloat32Array, total: float) -
 		r = maxf(r, pts[k].distance_to(c))
 	var acc := 0.0
 	var k2 := n - 1
+	var k_full := -1      # where the loop has swept a full turn back from the end
+	var k_more := -1      # the loop usually overlaps a little: where it started, up to NOVA_MAX_SWEEP back
 	while k2 > 0:
 		var a := pts[k2] - c
 		var b := pts[k2 - 1] - c
@@ -752,10 +792,19 @@ func _nova_cut(pts: PackedVector2Array, cum: PackedFloat32Array, total: float) -
 			break
 		acc += b.angle_to(a)
 		k2 -= 1
-		if absf(rad_to_deg(acc)) >= 360.0:
+		var sw := absf(rad_to_deg(acc))
+		if sw >= 360.0 and k_full < 0:
+			k_full = k2
+		if sw >= 360.0:
+			k_more = k2
+		if sw >= NOVA_MAX_SWEEP:
 			break
-	if absf(rad_to_deg(acc)) < _nova_sweep or k2 <= n / 5:
-		return -1
+	if k_full < 0:
+		k_full = k2
+		k_more = k2
+	if absf(rad_to_deg(acc)) < _nova_sweep or k_full <= n / 5:
+		return []
+	k2 = k_full
 	# a loop around the glyph keeps its distance (a spiral's own outer turns keep growing away from the centre)
 	var lc := Vector2.ZERO
 	for k in range(k2, n):
@@ -772,8 +821,23 @@ func _nova_cut(pts: PackedVector2Array, cum: PackedFloat32Array, total: float) -
 		r_sum += rr
 	var r_mean := r_sum / float(maxi(1, n - k_from))
 	if r_mean <= 0.0 or (r_max - r_min) / r_mean > _nova_round:
-		return -1
-	return k2
+		return []
+	var out := [k_full]
+	if k_more < k_full - 2 and k_more > n / 5:
+		out.append(k_more)
+		out.append((k_full + k_more) / 2)
+	return out
+
+
+## A loop around the glyph clears it: past its first fifth (the pen reaching out) it stays at least
+## NOVA_CLEARANCE x the glyph's half-diagonal from the glyph's centre (a spiral's next turn hugs the turn before).
+func _clears(loop: PackedVector2Array, gbox: Rect2) -> bool:
+	var c := gbox.get_center()
+	var hd := gbox.size.length() * 0.5
+	for k in range(loop.size() / 5, loop.size()):
+		if loop[k].distance_to(c) < NOVA_CLEARANCE * hd:
+			return false
+	return true
 
 
 func _encloses(loop: PackedVector2Array, glyph: PackedVector2Array) -> bool:
