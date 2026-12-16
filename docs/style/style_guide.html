@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<title>Ordan — מדריך סגנון v0</title>
+<style>
+  :root {
+    --night: #141a2e; --night2: #1c2440; --stone: #6b6b73; --stone-d: #3e3e46; --candle: #ffc46b; --ink: #e8e3d6; --muted: #9a958a;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: radial-gradient(ellipse at 70% 0%, #26305a 0%, var(--night) 55%, #0c0f1c 100%); color: var(--ink);
+    font-family: "DejaVu Sans", "Liberation Sans", sans-serif; width: 1600px; }
+  .page { padding: 44px 56px 56px; }
+  header { display: flex; align-items: baseline; gap: 24px; border-bottom: 1px solid #ffffff22; padding-bottom: 18px; margin-bottom: 26px; }
+  h1 { font-family: "DejaVu Serif", "Liberation Serif", serif; font-size: 46px; margin: 0; letter-spacing: 1px; color: #f3ead2; text-shadow: 0 0 18px #ffc46b55; }
+  header .sub { color: var(--muted); font-size: 17px; }
+  h2 { font-size: 21px; margin: 0 0 14px; color: var(--candle); font-weight: 600; }
+  .grid { display: grid; grid-template-columns: 1.25fr 1fr; gap: 30px; }
+  .card { background: #ffffff08; border: 1px solid #ffffff14; border-radius: 14px; padding: 20px 22px; }
+  .rules li { margin: 0 0 9px; line-height: 1.45; font-size: 15.5px; }
+  .rules b { color: #fff; }
+  .schools { display: grid; grid-template-columns: repeat(6, 1fr); gap: 12px; }
+  .school { background: #0b0e19; border-radius: 12px; padding: 12px 8px 10px; text-align: center; border: 1px solid #ffffff12; }
+  .school svg { width: 100%; height: 92px; display: block; }
+  .school .nm { font-size: 16px; font-weight: 600; margin-top: 4px; }
+  .school .en { font-size: 12px; color: var(--muted); direction: ltr; }
+  .school .hex { font-size: 11px; color: var(--muted); direction: ltr; font-family: "DejaVu Sans Mono", monospace; }
+  .school .trail { font-size: 12.5px; margin-top: 6px; color: #cfc8b8; }
+  .cvd { display: grid; grid-template-columns: 110px repeat(6, 1fr); gap: 6px; align-items: center; margin-top: 14px; font-size: 13px; }
+  .cvd .sw { height: 22px; border-radius: 5px; box-shadow: 0 0 10px currentColor; }
+  .cvd .lbl { color: var(--muted); }
+  .sw-row { display: flex; gap: 10px; flex-wrap: wrap; }
+  .sw2 { width: 92px; }
+  .sw2 .c { height: 54px; border-radius: 8px; border: 1px solid #ffffff22; }
+  .sw2 .t { font-size: 12px; margin-top: 5px; color: #d9d2c2; }
+  .sw2 .h { font-size: 10.5px; color: var(--muted); direction: ltr; font-family: "DejaVu Sans Mono", monospace; }
+  .sil { display: flex; gap: 18px; justify-content: space-between; align-items: flex-end; }
+  .sil figure { margin: 0; text-align: center; }
+  .sil figcaption { font-size: 13px; margin-top: 6px; color: #d9d2c2; }
+  .note { font-size: 13.5px; color: var(--muted); margin-top: 10px; line-height: 1.5; }
+  .ok { color: #8ff08f; } .warn { color: #ffcf6b; }
+  footer { margin-top: 26px; color: var(--muted); font-size: 13px; display: flex; justify-content: space-between; }
+</style>
+</head>
+<body><div class="page">
+<header>
+  <h1>ORDAN</h1>
+  <div class="sub">מדריך סגנון v0 · לאישור של גיא (שער שלב 0) · מבוסס על פרקי "מראה" ו"קריאות לפני יופי" במסמך</div>
+</header>
+
+<div class="grid">
+  <div class="card">
+    <h2>שש האסכולות של ה-MVP: סמל, צבע, ושובל</h2>
+    <div class="schools" id="schools"></div>
+    <div class="cvd" id="cvd"></div>
+    <div class="note">
+      <span class="ok">✔</span> הפלטה נבדקה ב-<span dir="ltr">tools/palette_check.py</span>: הפער הקטן ביותר בין שתי אסכולות הוא ΔE2000 ≈ 18 גם בראייה רגילה וגם בשלושת סוגי עיוורון הצבעים (protan, deutan, tritan). הפלטה הראשונה שלי נכשלה: מים וטלקינזיס התמזגו ל-ΔE 2.6.<br>
+      <span class="warn">!</span> עם 16 אסכולות ו-27 בסוף, צבע לבד לא יחזיק: <b>השובל צריך גם התנהגות של חומר</b> (בוער, זורם, מתאבן, מסתחרר, מתגבש, מתעקם), כמו שהמסמך כבר מציע. הצבע הוא סימן שני.
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>חוקי הקריאות</h2>
+    <ul class="rules">
+      <li><b>הקסם הוא הדבר היחיד הרווי בתמונה.</b> ווקסלים של קסם פולטים אור. כל השאר: אבן, כחול לילה ונרות.</li>
+      <li><b>גלימות עמומות.</b> רוויה (C*) מתחת ל-25, כך ששובל אש תמיד בולט גם על קוסם בגלימה אדומה.</li>
+      <li><b>השרביט זוהר בצבע האסכולה האחרונה</b> שהוטלה. רואים מרחוק במה היריב משתמש.</li>
+      <li><b>מזהים קוסם ב-0.5 שניות:</b> גוף צר, גפיים ארוכות, תמיד מכוסה, וכובע עם צללית ברורה.</li>
+      <li><b>פציעות על הבגד:</b> שרוול שרוף, כובע חסר, גלימה קרועה או רטובה (כהה יותר). אין פס חיים.</li>
+      <li><b>העקבה של היריב</b> מוצגת בעולם בגובה מטר מול השרביט, ופונה למי שמכוונים אליו, לא בהיפוך מראה.</li>
+      <li><b>סכנות במפה</b> מסומנות בצבע ובצליל זהים לשני השחקנים.</li>
+    </ul>
+  </div>
+
+  <div class="card">
+    <h2>העולם: האקדמיה בלילה</h2>
+    <div class="sw-row" id="world"></div>
+    <h2 style="margin-top:18px">גלימות (עמומות בכוונה)</h2>
+    <div class="sw-row" id="robes"></div>
+  </div>
+
+  <div class="card">
+    <h2>צלליות: ארכיטיפים וכובעים</h2>
+    <div class="sil" id="sil"></div>
+    <div class="note">שלד הגוף הוא של Wrecksmith (חלקים קשיחים על מפרקים). הגלימה יושבת על מערכת לוחות השריון: נקרעת, נשרפת, נרטבת. הכובע עף במכה חזקה כמו לוח שריון.</div>
+  </div>
+</div>
+
+<footer><span dir="ltr">docs/style/style_guide.html · rendered by Playwright</span><span>Ordan · אקדמיית אורדן · 2026</span></footer>
+</div>
+
+<script>
+const SCHOOLS = [
+  {id:"fire", he:"אש", en:"Fire", hex:"#f37c1b", trail:"בוער ומשאיר גצים", path:"M10,80 L22,18 L40,62 L58,18 L70,80"},
+  {id:"water", he:"מים", en:"Water", hex:"#1049c1", trail:"זורם ומטפטף", path:"M6,50 C18,22 30,22 40,50 S62,78 74,50"},
+  {id:"earth", he:"אדמה", en:"Earth", hex:"#86643f", trail:"מתאבן לגושים", path:"M14,16 L66,16 L66,72 L14,72 Z"},
+  {id:"air", he:"אוויר", en:"Air", hex:"#e0f9ed", trail:"מסתחרר ומתפזר", path:"M40,46 C44,42 48,48 44,52 C38,58 30,50 32,42 C36,30 54,30 56,46 C58,62 38,70 26,60 C12,48 18,22 40,18 C62,14 76,34 70,56"},
+  {id:"ice", he:"קרח", en:"Ice", hex:"#5de4fa", trail:"מתגבש לגבישים", path:"M40,12 L72,74 L8,74 Z"},
+  {id:"telekinesis", he:"טלקינזיס", en:"Telekinesis", hex:"#c765f7", trail:"מתעקם כמו אוויר חם", path:"M66,22 C52,8 22,10 14,36 C8,58 26,80 50,76 C58,75 64,70 68,64"},
+];
+const MACHADO = {
+  protan: [[0.152286,1.052583,-0.204868],[0.114503,0.786281,0.099216],[-0.003882,-0.048116,1.051998]],
+  deutan: [[0.367322,0.860646,-0.227968],[0.280085,0.672501,0.047413],[-0.011820,0.042940,0.968881]],
+  tritan: [[1.255528,-0.076749,-0.178779],[-0.078411,0.930809,0.147602],[0.004733,0.691367,0.303900]],
+};
+const lin = c => c <= 0.04045 ? c/12.92 : Math.pow((c+0.055)/1.055, 2.4);
+const unl = c => { c = Math.min(1, Math.max(0, c)); return c <= 0.0031308 ? 12.92*c : 1.055*Math.pow(c, 1/2.4) - 0.055; };
+function sim(hex, kind) {
+  const v = [1,3,5].map(i => parseInt(hex.slice(i, i+2), 16)/255);
+  if (kind === "normal") return hex;
+  const m = MACHADO[kind], l = v.map(lin);
+  const o = m.map(r => unl(r[0]*l[0] + r[1]*l[1] + r[2]*l[2]));
+  return "#" + o.map(x => Math.round(x*255).toString(16).padStart(2, "0")).join("");
+}
+const sc = document.getElementById("schools");
+for (const s of SCHOOLS) {
+  sc.insertAdjacentHTML("beforeend", `<div class="school">
+    <svg viewBox="0 0 80 90"><defs><filter id="g${s.id}" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="3.2" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs>
+    <path d="${s.path}" fill="none" stroke="${s.hex}" stroke-width="4.2" stroke-linecap="round" stroke-linejoin="round" filter="url(#g${s.id})"/>
+    <path d="${s.path}" fill="none" stroke="#ffffffcc" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    <div class="nm" style="color:${s.hex}">${s.he}</div><div class="en">${s.en}</div><div class="hex">${s.hex}</div><div class="trail">${s.trail}</div></div>`);
+}
+const cvd = document.getElementById("cvd");
+for (const [k, he] of [["normal","רגילה"],["protan","פרוטנופיה"],["deutan","דויטרנופיה"],["tritan","טריטנופיה"]]) {
+  cvd.insertAdjacentHTML("beforeend", `<div class="lbl">${he}</div>` + SCHOOLS.map(s => { const c = sim(s.hex, k); return `<div class="sw" style="background:${c};color:${c}"></div>`; }).join(""));
+}
+const WORLD = [["כחול לילה","#141a2e"],["שמיים","#26305a"],["אבן כהה","#3e3e46"],["אבן","#6b6b73"],["שיש","#cfcac0"],["אור נר","#ffc46b"],["עץ ספרייה","#5a3c24"],["ברונזה","#8c6a3a"],["מים במזרקה","#2f5d78"],["אזוב","#4f5b3a"]];
+const ROBES = [["חניך","#4a4f63"],["מלומד","#5b4a3f"],["נזיר","#6a6450"],["דואליסט","#3b3f52"],["מכשפה","#4b3b4f"],["אשף זקן","#5f5c6e"],["אדום עמום","#6e3b38"],["ירוק עמום","#3f5446"]];
+const sw = (n, h) => `<div class="sw2"><div class="c" style="background:${h}"></div><div class="t">${n}</div><div class="h">${h}</div></div>`;
+document.getElementById("world").innerHTML = WORLD.map(([n,h]) => sw(n,h)).join("");
+document.getElementById("robes").innerHTML = ROBES.map(([n,h]) => sw(n,h)).join("");
+
+// voxel silhouettes: each archetype = grid of cells; the hat makes the silhouette
+const ARCH = [
+  {he:"חניך · כובע מחודד", robe:"#4a4f63", hat:"point"},
+  {he:"מלומד · כובע רחב", robe:"#5b4a3f", hat:"wide"},
+  {he:"נזיר · ברדס", robe:"#6a6450", hat:"hood"},
+  {he:"דואליסט · חישוק", robe:"#3b3f52", hat:"circlet"},
+  {he:"מכשפה · כובע עקום", robe:"#4b3b4f", hat:"crooked"},
+  {he:"אשף זקן · כתר", robe:"#5f5c6e", hat:"crown"},
+];
+function wizard(a, i) {
+  const u = 7, W = 15, H = 34, cells = [];
+  const put = (x, y, c) => cells.push(`<rect x="${x*u}" y="${y*u}" width="${u-0.6}" height="${u-0.6}" fill="${c}"/>`);
+  const skin = "#c9a27e", dark = "#2a2a33";
+  // legs/robe: a long robe widening to the floor
+  for (let y = 14; y < 33; y++) { const half = 2 + Math.floor((y - 14) / 6); for (let x = 7 - half; x <= 7 + half; x++) put(x, y, a.robe); }
+  // torso narrow, long arms (one forward with wand)
+  for (let y = 9; y < 15; y++) for (let x = 6; x <= 8; x++) put(x, y, a.robe);
+  for (let y = 9; y < 19; y++) put(4, y, a.robe);
+  for (let y = 9; y < 13; y++) put(10, y, a.robe);
+  for (let x = 10; x < 13; x++) put(x, 13, a.robe);
+  put(13, 13, skin); put(4, 19, skin);
+  // wand glowing in a school colour
+  const wc = SCHOOLS[i % 6].hex;
+  for (let k = 0; k < 4; k++) put(13 + Math.min(k, 1), 12 - k, k < 3 ? "#6b4a2b" : wc);
+  cells.push(`<circle cx="${14.5*u}" cy="${8.5*u}" r="${u*1.6}" fill="${wc}" opacity="0.35"/>`);
+  // head
+  for (let y = 5; y < 9; y++) for (let x = 6; x <= 8; x++) put(x, y, skin);
+  put(6, 6, dark); put(8, 6, dark);
+  // hats
+  const hc = a.robe;
+  if (a.hat === "point") { for (let y = 0; y < 5; y++) for (let x = 7 - Math.floor(y/2); x <= 7 + Math.floor(y/2); x++) put(x, y, hc); for (let x = 4; x <= 10; x++) put(x, 5, hc); }
+  if (a.hat === "wide") { for (let x = 3; x <= 11; x++) put(x, 5, hc); for (let y = 2; y < 5; y++) for (let x = 6; x <= 8; x++) put(x, y, hc); }
+  if (a.hat === "hood") { for (let y = 3; y < 10; y++) { put(5, y, hc); put(9, y, hc); } for (let x = 5; x <= 9; x++) put(x, 3, hc); for (let x = 6; x <= 8; x++) put(x, 2, hc); }
+  if (a.hat === "circlet") { for (let x = 5; x <= 9; x++) put(x, 4, "#b9a26a"); put(7, 3, SCHOOLS[3].hex); }
+  if (a.hat === "crooked") { for (let x = 4; x <= 10; x++) put(x, 5, hc); for (let y = 2; y < 5; y++) for (let x = 6; x <= 8; x++) put(x, y, hc); put(9, 1, hc); put(10, 1, hc); put(11, 2, hc); }
+  if (a.hat === "crown") { for (let x = 5; x <= 9; x++) put(x, 4, "#c9a54a"); put(5, 3, "#c9a54a"); put(7, 3, "#c9a54a"); put(9, 3, "#c9a54a"); for (let y = 9; y < 12; y++) for (let x = 6; x <= 8; x++) put(x, y, "#d8d4cc"); }
+  return `<figure><svg width="${W*u*0.82}" height="${H*u*0.82}" viewBox="0 0 ${W*u} ${H*u}">${cells.join("")}</svg><figcaption>${a.he}</figcaption></figure>`;
+}
+document.getElementById("sil").innerHTML = ARCH.map(wizard).join("");
+</script>
+</body></html>
