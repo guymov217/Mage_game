@@ -72,7 +72,7 @@ static func build_of(f) -> String:
 	if String(f.mods.get("look", "")) == "medusa":
 		return "champion"   # (lean: a duelist)
 	var want := str(f.get("build_pref")) if f.get("build_pref") != null else ""
-	if FineBody.BUILDS.has(want):
+	if FineBody.is_man(want) and not FineBody.GIANTS.has(want):
 		return want
 	if not f.get("is_bot"):
 		return "hero"
@@ -106,6 +106,9 @@ static func body_of(giant: String) -> String:
 ## A head of its own on a man's body (data/fine_head_<name>.json): Medusa's, her hair of snakes sculpted into it. A giant's is his own too.
 const MAN_HEADS := ["medusa"]
 static func head_of(f) -> String:
+	# (Ordan: a wizard's own head, data/fine_head_wizard_<identity>.json, WizardLook.)
+	if f is Node and (f as Node).has_meta("own_head"):
+		return String((f as Node).get_meta("own_head"))
 	var g := giant_of(f)
 	if g != "":
 		return g

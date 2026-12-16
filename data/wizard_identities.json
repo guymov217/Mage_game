@@ -1,0 +1,207 @@
+{
+  "_about": "The wizards' identities (docs/DESIGN.md, 'מראה: קוסמים, לא גלדיאטורים' and 'לא מרובעים, ולא גלדיאטורים'; docs/style/style_guide.html for the robe colours). Read by tools/gen_wizard_body.py (the builds -> data/wizard_body.json), tools/gen_wizard_head.py (the heads and hats -> data/fine_head_wizard_<id>.json) and scripts/ordan/wizard_look.gd (which identity a wizard is drawn as, his colours). Every number is impl: chosen while building the look, not written in the doc. Radii in metres at the body's size (data/body.json; the joints are the body's and never move). Colours are hex sRGB.",
+  "doc": "מראה: קוסמים, לא גלדיאטורים",
+  "impl": true,
+  "order": [
+    "adept",
+    "scholar",
+    "master"
+  ],
+  "identities": {
+    "adept": {
+      "about": "A young lean adept: long-limbed and narrow, clean-shaven, dark hair tied back at the nape; a slate robe (style guide 'חניך'), a straight tall cone of a hat.",
+      "build": {
+        "head": 0.9,
+        "neck": 0.046,
+        "chest": [
+          0.138,
+          0.098
+        ],
+        "waist": [
+          0.112,
+          0.086
+        ],
+        "hips": [
+          0.13,
+          0.094
+        ],
+        "shoulder": 0.042,
+        "upper": [
+          0.04,
+          0.034
+        ],
+        "fore": [
+          0.036,
+          0.026
+        ],
+        "thigh": [
+          0.066,
+          0.046
+        ],
+        "calf": [
+          0.044,
+          0.03
+        ],
+        "belly": 0.0
+      },
+      "robe": {
+        "hem_y": 0.2,
+        "hem": [
+          0.32,
+          0.25
+        ],
+        "waist_y": 1.02,
+        "sleeve": 0.12,
+        "upper_sleeve": 0.058,
+        "folds": 7,
+        "fold_depth": 0.03,
+        "collar": 0.018,
+        "drape": 0.05
+      },
+      "skin_hex": "#d8b49a",
+      "robe_hex": "#4a4f63",
+      "trim_hex": "#8f8a76",
+      "sash_hex": "#2d3040",
+      "shirt_hex": "#b9b2a2",
+      "boot_hex": "#2b2420",
+      "hat": {
+        "height": 0.5,
+        "brim": 0.19,
+        "base": 0.12,
+        "bend": 0.03,
+        "droop": 0.0,
+        "band_hex": "#8f8a76"
+      }
+    },
+    "scholar": {
+      "about": "A middle-aged scholar: a soft middle and rounder shoulders, a short boxed beard going grey, a receding hairline, a long straight nose; a brown robe (style guide 'מלומד'), a wide-brimmed hat whose tip folds over.",
+      "build": {
+        "head": 0.92,
+        "neck": 0.05,
+        "chest": [
+          0.145,
+          0.106
+        ],
+        "waist": [
+          0.135,
+          0.11
+        ],
+        "hips": [
+          0.14,
+          0.102
+        ],
+        "shoulder": 0.044,
+        "upper": [
+          0.042,
+          0.036
+        ],
+        "fore": [
+          0.038,
+          0.027
+        ],
+        "thigh": [
+          0.07,
+          0.048
+        ],
+        "calf": [
+          0.046,
+          0.031
+        ],
+        "belly": 1.0
+      },
+      "robe": {
+        "hem_y": 0.17,
+        "hem": [
+          0.34,
+          0.27
+        ],
+        "waist_y": 1.04,
+        "sleeve": 0.13,
+        "upper_sleeve": 0.062,
+        "folds": 9,
+        "fold_depth": 0.026,
+        "collar": 0.02,
+        "drape": 0.056
+      },
+      "skin_hex": "#b98d6a",
+      "robe_hex": "#5b4a3f",
+      "trim_hex": "#a08a62",
+      "sash_hex": "#3a2c24",
+      "shirt_hex": "#a9a08c",
+      "boot_hex": "#2a201a",
+      "hat": {
+        "height": 0.46,
+        "brim": 0.23,
+        "base": 0.13,
+        "bend": 0.11,
+        "droop": 0.16,
+        "band_hex": "#3a2c24"
+      }
+    },
+    "master": {
+      "about": "An old master: thin, the face long and lined, a white moustache running into a single long braided beard tied with a copper ring, bald on top with cropped white hair at the sides, heavy white brows, a hooked nose; a muted green robe (style guide 'ירוק עמום') with copper trim, the tallest hat, its point crooked back.",
+      "build": {
+        "head": 0.9,
+        "neck": 0.044,
+        "chest": [
+          0.134,
+          0.1
+        ],
+        "waist": [
+          0.116,
+          0.09
+        ],
+        "hips": [
+          0.128,
+          0.094
+        ],
+        "shoulder": 0.04,
+        "upper": [
+          0.038,
+          0.032
+        ],
+        "fore": [
+          0.034,
+          0.025
+        ],
+        "thigh": [
+          0.062,
+          0.044
+        ],
+        "calf": [
+          0.042,
+          0.029
+        ],
+        "belly": 0.0
+      },
+      "robe": {
+        "hem_y": 0.14,
+        "hem": [
+          0.35,
+          0.28
+        ],
+        "waist_y": 1.04,
+        "sleeve": 0.14,
+        "upper_sleeve": 0.062,
+        "folds": 8,
+        "fold_depth": 0.034,
+        "collar": 0.024,
+        "drape": 0.06
+      },
+      "skin_hex": "#8a5d40",
+      "robe_hex": "#3f5446",
+      "trim_hex": "#9a6a3e",
+      "sash_hex": "#2a3a30",
+      "shirt_hex": "#a7a493",
+      "boot_hex": "#241c16",
+      "hat": {
+        "height": 0.6,
+        "brim": 0.2,
+        "base": 0.12,
+        "bend": 0.2,
+        "droop": 0.0,
+        "band_hex": "#9a6a3e"
+      }
+    }
+  }
+}

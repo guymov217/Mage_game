@@ -65,7 +65,51 @@ static func template() -> Dictionary:
 			var d = JSON.parse_string(fl.get_as_text())
 			if d is Dictionary:
 				_tpl = d
+				_add_wizards(_tpl)
 	return _tpl
+
+## Ordan: the wizards' builds (tools/gen_wizard_body.py -> data/wizard_body.json, in this file's own form, the same
+## res, margin and na), put beside the gladiators' so every part of the fine look draws them as it draws a man.
+const WIZARD_FILE := "res://data/wizard_body.json"
+static func _add_wizards(tpl: Dictionary) -> void:
+	if not FileAccess.file_exists(WIZARD_FILE):
+		return
+	var fl := FileAccess.open(WIZARD_FILE, FileAccess.READ)
+	var d = JSON.parse_string(fl.get_as_text()) if fl else null
+	if not (d is Dictionary) or int(d.get("res", 0)) != int(tpl.get("res", 2)) or int(d.get("margin", -1)) != int(tpl.get("margin", 10)) or int(d.get("na", 0)) != int(tpl.get("na", 32)):
+		return
+	var builds: Dictionary = tpl.get("builds", {})
+	for bn in d.get("builds", {}):
+		builds[bn] = d.builds[bn]
+	tpl["builds"] = builds
+
+## A man's build drawn with a man's smooth skin: the gladiators' three, the giants', and Ordan's wizards (and any
+## wizard drawn in colours of his own, variant).
+static func is_man(bn: String) -> bool:
+	return BUILDS.has(bn) or GIANTS.has(bn) or is_wizard(bn)
+
+static func is_wizard(bn: String) -> bool:
+	var b = template().get("builds", {}).get(bn)
+	return b is Dictionary and bool(b.get("wizard", false))
+
+## A wizard's build in colours of his own (Ordan, WizardLook): the build `bn` with palette entries `pal` (index ->
+## [r, g, b, kind, of the skin]) put in place of its own; the same parts (shared, never changed). Its name, drawn as
+## any build is: bn~<the colours>. Made once for each set of colours.
+static func variant(bn: String, pal: Dictionary) -> String:
+	var b = template().get("builds", {}).get(bn)
+	if not (b is Dictionary):
+		return bn
+	var p: Array = (b.get("palette", []) as Array).duplicate(true)
+	for i in pal:
+		if int(i) >= 0 and int(i) < p.size():
+			p[int(i)] = pal[i]
+	var key := "%s~%s" % [bn, str(hash(JSON.stringify(p)))]
+	var builds: Dictionary = template().builds
+	if not builds.has(key):
+		var nb: Dictionary = b.duplicate(false)
+		nb["palette"] = p
+		builds[key] = nb
+	return key
 
 ## The build's part as packed arrays (worked out once): cells, sub (each voxel's eight cells, two
 ## bits each: 0 not his, 1 skin, 2 fat, 3 deep), k (how the part's box is drawn mapped onto him,
@@ -224,7 +268,7 @@ static func build(f, p: VoxelPart, bn: String, on := true, staged := false) -> v
 	var vox := p.vf * p.part_scale
 	# (A man's skin smooth, FineSmooth: a layout of its own; a giant's as a man's.)
 	# (And a beast's, which comes with its sculpt: _beast_smooth.)
-	var man := BUILDS.has(bn) or GIANTS.has(bn) or (beast and d.has("sw") and (d.sw as PackedByteArray).size() == (d.cells as PackedInt32Array).size() / CELL * 2)
+	var man := is_man(bn) or (beast and d.has("sw") and (d.sw as PackedByteArray).size() == (d.cells as PackedInt32Array).size() / CELL * 2)
 	var L := _layout(p, d, bn + "|" + String(p.part_name) + "|" + str(snappedf(vox, 0.00001)) + ("|smooth" if man and FineSmooth.live() else "") + ("|geo" if man and FineSmooth.skinned() else ""), beast)
 	var cells: PackedInt32Array = d.cells
 	var fsz: float = L.fsz
@@ -722,7 +766,7 @@ static func _shell_map(a: VoxelPart) -> Dictionary:
 ## A man's part drawn: its shells laid over the skin it draws out of his colliders.
 static func shells_make(p: VoxelPart) -> void:
 	var fa: Dictionary = p.fine
-	if not BUILDS.has(String(fa.get("build", ""))) and not GIANTS.has(String(fa.get("build", ""))):
+	if not is_man(String(fa.get("build", ""))):
 		return
 	var m := _shell_map(p)
 	if (m.get("at", []) as Array).is_empty():

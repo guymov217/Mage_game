@@ -90,13 +90,7 @@
 
   "feel.hitstop_ms": {"value": [40, 60], "doc": "היד מרגישה את הקסם"},
 
-  "wizard.skin_hex": {"value": 14200976, "impl": true, "doc": "מראה: קוסמים, לא גלדיאטורים: hands and face bare (skin colour)"},
   "wizard.wand_voxels": {"value": 16, "impl": true, "doc": "מראה: קוסמים, לא גלדיאטורים: the wand's length in weapon voxels, crystal tip on top"},
-  "wizard.hat_rows": {"value": 11, "impl": true, "doc": "מראה: קוסמים, לא גלדיאטורים: rows of the pointed hat's cone on the head's coarse grid (about 0.6 m, reads from 20 m)"},
-  "wizard.hat_band_hex": {"value": 12165738, "impl": true, "doc": "מראה: קוסמים, לא גלדיאטורים: the band round the hat's crown (muted gold, docs/style)"},
-  "wizard.bare_hand_rows": {"value": 6, "impl": true, "doc": "מראה: קוסמים, לא גלדיאטורים: fine rows of the forearm left bare (the hand and wrist)"},
-  "wizard.boot_rows": {"value": 3, "impl": true, "doc": "מראה: קוסמים, לא גלדיאטורים: fine rows of the shin painted as boots"},
-  "wizard.boot_hex": {"value": 2827296, "impl": true, "doc": "מראה: קוסמים, לא גלדיאטורים: boot leather"},
   "wizard.wand_glow_energy": {"value": 0.3, "impl": true, "doc": "קריאוּת לפני יופי: the wand glows in its school's colour"},
   "wizard.wand_glow_range_m": {"value": 1.3, "impl": true, "doc": "קריאוּת לפני יופי: the wand glow's reach"},
   "wizard.wand_orb_radius_m": {"value": 0.035, "impl": true, "doc": "קריאוּת לפני יופי: the glowing orb drawn at the wand's tip"},
@@ -122,6 +116,13 @@
   "court.torch_y_m": {"value": 2.1, "impl": true, "doc": "חצר הדו-קרבות: the torches' mounting height on the pilasters"},
   "court.fountain_lamp_energy": {"value": 1.2, "impl": true, "doc": "חצר הדו-קרבות: the warm light over the fountain"},
   "wizard.hat_darken": {"value": 0.3, "impl": true, "doc": "מראה: קוסמים, לא גלדיאטורים: the hat is the robe's colour, this much darker (docs/style)"},
-  "wizard.trim_darken": {"value": 0.12, "impl": true, "doc": "מראה: קוסמים, לא גלדיאטורים: the robe's hem and sleeves, this much darker than the robe"},
-  "wizard.beard_hex": {"value": 12170410, "impl": true, "doc": "מראה: קוסמים, לא גלדיאטורים: the old wizard's grey beard (archetype 'אשף זקן')"}
+  "wizard.hat_mass_kg": {"value": 0.25, "impl": true, "doc": "כובע: הכובע עף במכה חזקה, כמו לוח שריון: the hat's mass once it flies off"},
+  "wizard.hat_body_radius_m": {"value": 0.12, "impl": true, "doc": "כובע: הכובע עף במכה חזקה, כמו לוח שריון: the flying hat's collider (a cylinder over the brim)"},
+  "wizard.hat_body_height_m": {"value": 0.08, "impl": true, "doc": "כובע: הכובע עף במכה חזקה, כמו לוח שריון: the flying hat's collider height"},
+  "wizard.hat_fly_up_mps": {"value": 2.2, "impl": true, "doc": "כובע: הכובע עף במכה חזקה, כמו לוח שריון: the hat leaves his head upward this fast"},
+  "wizard.hat_fly_share": {"value": 1.0, "impl": true, "doc": "כובע: הכובע עף במכה חזקה, כמו לוח שריון: and with this share of his head's velocity from the blow"},
+  "wizard.hat_fly_spin": {"value": 6.0, "impl": true, "doc": "כובע: הכובע עף במכה חזקה, כמו לוח שריון: its spin (rad/s) as it flies"},
+  "wizard.hat_jolt_mps": {"value": 2.5, "impl": true, "doc": "כובע: הכובע עף במכה חזקה, כמו לוח שריון: a jolt to his head this hard (its speed changed this much, m/s, in one physics step) knocks the hat off"},
+  "wizard.hat_blow_dmg": {"value": 5.0, "impl": true, "doc": "כובע: הכובע עף במכה חזקה, כמו לוח שריון: a blow on his head that does this much hurt (Fighter dmg; a head blow is capped at 16) knocks the hat off"},
+  "wizard.hat_fly_back_mps": {"value": 1.6, "impl": true, "doc": "כובע: הכובע עף במכה חזקה, כמו לוח שריון: and it is knocked back off his brow this fast"}
 }

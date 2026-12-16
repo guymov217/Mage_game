@@ -22,7 +22,8 @@ var beard := false
 var school := "ice"
 var glow_color := Color(0.36, 0.89, 0.98)
 var face_yaw := 0.0
-var robe_painted := 0          # set by WizardLook.dress (its tests)
+var identity := "adept"        # who he is drawn as (data/wizard_identities.json, WizardLook)
+var hat: WizardHat             # his hat (WizardLook.dress)
 var _tip_light: OmniLight3D
 var _tip_orb: MeshInstance3D
 var _headless := true
@@ -38,12 +39,14 @@ static func stage(holder: Node, headless: bool) -> void:
 	Physique.forced = PHYSIQUE
 
 
-## A wizard standing at `at`, facing `face_to`, robe colour `robe_` (WizardLook draws it), wand glowing in `school_`'s colour.
-static func spawn(holder: Node3D, at: Vector3, face_to: Vector3, robe_: Color, slot: int, school_ := "ice", name_ := "Wizard", beard_ := false) -> Wizard:
+## A wizard standing at `at`, facing `face_to`, drawn as `identity_` (WizardLook: the adept, the scholar, the master) in a
+## robe of colour `robe_`, wand glowing in `school_`'s colour.
+static func spawn(holder: Node3D, at: Vector3, face_to: Vector3, robe_: Color, slot: int, school_ := "ice", name_ := "Wizard", identity_ := "adept") -> Wizard:
 	Physique.forced = PHYSIQUE
 	var w := Wizard.new()
 	w.robe = robe_
-	w.beard = beard_
+	w.identity = identity_
+	w.beard = identity_ != "adept"
 	w.school = school_
 	w.glow_color = school_color(school_)
 	w._headless = DisplayServer.get_name() == "headless"
@@ -52,9 +55,10 @@ static func spawn(holder: Node3D, at: Vector3, face_to: Vector3, robe_: Color, s
 	var d := face_to - at
 	w.face_yaw = atan2(d.x, d.z)
 	w.f = Fighter.new()
+	WizardLook.prepare(w)
 	w.add_child(w.f)
 	w.f.build(at, w.face_yaw, {"main": wand_design(), "off": "", "armor": WizardLook.kit(w)},
-		{"name": name_, "slot": slot, "team": slot, "bot": false, "team_color": robe_, "skin": Tuning.i("wizard.skin_hex"), "build": WizardLook.build_of(w)})
+		{"name": name_, "slot": slot, "team": slot, "bot": false, "team_color": robe_, "skin": WizardLook.skin_of(w), "build": WizardLook.build_of(w)})
 	WizardLook.dress(w)
 	if Combat.current != null and not Combat.current.fighters.has(w.f):
 		Combat.current.fighters.append(w.f)

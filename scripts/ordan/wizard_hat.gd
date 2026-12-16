@@ -1,0 +1,184 @@
+class_name WizardHat
+extends Node3D
+## The wizard's tall pointed hat (docs/DESIGN.md "מראה: קוסמים, לא גלדיאטורים": a tall pointed hat that reads from
+## 20 m; "כובע": the hat flies off on a hard blow, like an armour plate). Drawing and a plate, nothing of his body:
+## - drawn: the fine cells of tools/gen_wizard_head.py ("hat" in data/fine_head_wizard_<identity>.json), in the head's
+##   own frame and size (FineHead's transform: its voxels three to the head's, drawn hs smaller about the crown), lit as
+##   smooth as the head is (FineSmooth), coloured per wizard (the felt in his robe's colour, darker; the band);
+## - a plate: its cells round his head are an armour piece on the head ("hat_wizard_<identity>", Fighter._add_armor:
+##   a cosmetic piece, whose coarse tiles are never drawn). The first of its plates a blow knocks off takes the whole
+##   hat off his head: it flies as a body of its own, the way the blow drove his head, and lies where it falls. A hard
+##   blow on his head anywhere (wizard.hat_blow_dmg of hurt or more: under the brim, on the face) knocks it off too,
+##   as does a jolt to his head (its speed changed by wizard.hat_jolt_mps in one step: a fall on his head).
+
+const FineSmooth := preload("res://scripts/fighter/fine_smooth.gd")
+const FELT_KIND := 8          # (voxel_body.gdshader: fur and hide, matte, as the robe's cloth)
+
+var f: Fighter
+var head: VoxelPart
+var ad: Dictionary = {}       # the hat's plates (Fighter's armour record)
+var mi: MultiMeshInstance3D
+var flown := false
+var body_: RigidBody3D
+var cell_count := 0
+var top_local := 0.0          # the hat's tip, the head's frame (its highest cell's top)
+var _was := Vector3.ZERO      # his head's velocity the step before (the jolt)
+var _seen := false
+var _struck := false          # a hard blow on his head this step (_on_hit): off it goes
+
+
+## The hat of `identity` drawn on wizard `w`'s head (WizardLook.dress), in `felt` and `band` colours.
+static func put_on(w: Node, identity: String, felt: Color, band: Color) -> WizardHat:
+	var fi: Fighter = w.get("f")
+	if fi == null or fi.head == null:
+		return null
+	var t := FineHead.giant_template("wizard_" + identity)
+	var hat_d = t.get("hat")
+	if not (hat_d is Dictionary):
+		return null
+	var h := WizardHat.new()
+	h.name = "Hat"
+	h.f = fi
+	h.head = fi.head
+	w.add_child(h)
+	h._draw(hat_d, felt, band)
+	fi.hit_taken.connect(h._on_hit)
+	for a in fi.head.get_meta("armor", []):
+		if String(a.id) == WizardLook.hat_id(identity):
+			h.ad = a
+			# (Its coarse tiles are never drawn: the hat is these fine cells.)
+			if a.get("node") != null and is_instance_valid(a.node):
+				(a.node as VisualInstance3D).layers = 0
+	return h
+
+
+func _draw(hat_d: Dictionary, felt: Color, band: Color) -> void:
+	var p := head
+	var cells: Array = hat_d.cells
+	var n := cells.size()
+	cell_count = n
+	var res := 3
+	var vox := p.vf * p.part_scale
+	var fsz := vox / float(res)
+	var half := Vector3(p.grid) * vox * 0.5
+	var pivot := Vector3(0.0, half.y, 0.0)
+	var hs := FineBody.head_scale(String(f.get_meta("build", "")))
+	var sc := Vector3(1.06, 1.04, 1.04)
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.use_colors = true
+	mm.use_custom_data = true
+	var bm := BoxMesh.new()
+	bm.size = Vector3.ONE * fsz * 1.04
+	bm.material = FineHead.material()
+	mm.mesh = bm
+	mm.instance_count = n
+	var cols := [felt, band, felt.darkened(0.18)]
+	var at := PackedInt32Array()
+	at.resize(n * 3)
+	var own := PackedColorArray()
+	own.resize(n)
+	top_local = -INF
+	for s in n:
+		var c: Array = cells[s]
+		var lp := (Vector3(float(c[0]), float(c[1]), float(c[2])) + Vector3(0.5, 0.5, 0.5)) * fsz - half
+		var tr := Transform3D(Basis().scaled(sc * hs), pivot + (lp * sc - pivot) * hs)
+		top_local = maxf(top_local, tr.origin.y + fsz * hs * 0.5)
+		mm.set_instance_transform(s, tr)
+		var col: Color = cols[clampi(int(c[3]), 0, 2)]
+		var k := float(c[4])
+		own[s] = Color(col.r * k, col.g * k, col.b * k)
+		mm.set_instance_custom_data(s, VoxelPart.kind_data(FELT_KIND, int(c[5]), 0))
+		at[s * 3] = int(c[0])
+		at[s * 3 + 1] = int(c[1])
+		at[s * 3 + 2] = int(c[2])
+	var skin: ShaderMaterial = null
+	if FineSmooth.live():
+		var sol: Dictionary = FineSmooth.solid(at, PackedInt32Array(), res, true)
+		var light: Dictionary = FineSmooth.blurred(sol, FineSmooth.HEAD_REACH)
+		var na: PackedFloat32Array = FineSmooth.ways(at, light)
+		for s in n:
+			own[s].a = na[s]
+		if FineSmooth.skinned():
+			skin = FineSmooth.skin(FineSmooth.corners(at, sol, FineSmooth.blurred(sol, FineSmooth.HEAD_GEO_REACH), light), FineHead.material())
+	for s in n:
+		mm.set_instance_color(s, own[s])
+	mi = MultiMeshInstance3D.new()
+	mi.name = "HatCells"
+	mi.multimesh = mm
+	mi.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+	mi.top_level = true
+	var ext := Vector3(half.x * 2.0, half.y * 5.0, half.z * 2.4)
+	mi.custom_aabb = AABB(-ext, ext * 2.0)
+	mm.custom_aabb = mi.custom_aabb
+	if skin != null:
+		mi.material_override = skin
+	p.add_child(mi)
+	p.draw_with.append(mi)
+	mi.global_transform = p.global_transform
+
+
+## The hat's tip in the world (on his head or flown).
+func tip_world() -> Vector3:
+	if mi == null or not is_instance_valid(mi):
+		return global_position
+	return mi.global_transform * Vector3(0.0, top_local, 0.0)
+
+
+func _physics_process(_dt: float) -> void:
+	if flown or ad.is_empty() or head == null or not is_instance_valid(head):
+		return
+	var gone: bool = int(ad.get("alive", 0)) < (ad.on as PackedByteArray).size() or head.severed or head.missing
+	var v := head.linear_velocity
+	if _struck or (_seen and (v - _was).length() > Tuning.f("wizard.hat_jolt_mps")):
+		gone = true
+	_was = v
+	_seen = true
+	if gone:
+		fly()
+
+
+func _on_hit(_fi: Fighter, res: Dictionary) -> void:
+	if not flown and String(res.get("part_name", "")) == "head" and float(res.get("dmg", 0.0)) >= Tuning.f("wizard.hat_blow_dmg"):
+		_struck = true
+
+
+## Off his head: the plates left on him knocked off quietly (the hat is one piece), the drawing handed to a body of
+## its own that flies the way the blow drove his head, spinning a little, and lies where it falls.
+func fly() -> void:
+	if flown:
+		return
+	flown = true
+	var v := Vector3.ZERO
+	if head != null and is_instance_valid(head):
+		v = head.linear_velocity
+		for ci in (ad.on as PackedByteArray).size():
+			if ad.on[ci] == 1:
+				f._knock_plate(head, ad, ci, v, 0.0, false)
+		head.draw_with.erase(mi)
+	if mi == null or not is_instance_valid(mi):
+		return
+	var at := mi.global_transform
+	body_ = RigidBody3D.new()
+	body_.name = "FlyingHat"
+	body_.mass = Tuning.f("wizard.hat_mass_kg")
+	var shape := CollisionShape3D.new()
+	var cyl := CylinderShape3D.new()
+	cyl.radius = Tuning.f("wizard.hat_body_radius_m")
+	cyl.height = Tuning.f("wizard.hat_body_height_m")
+	shape.shape = cyl
+	shape.position = Vector3(0.0, head.half_ext.y + cyl.height * 0.5, 0.0) if head != null and is_instance_valid(head) else Vector3.ZERO
+	body_.add_child(shape)
+	var world := get_tree().current_scene if get_tree().current_scene != null else get_tree().root
+	world.add_child(body_)
+	body_.global_transform = Transform3D(at.basis.orthonormalized(), at.origin)
+	mi.get_parent().remove_child(mi)
+	body_.add_child(mi)
+	mi.top_level = false
+	mi.transform = Transform3D(at.basis.orthonormalized().inverse() * at.basis, Vector3.ZERO)
+	var up := Tuning.f("wizard.hat_fly_up_mps")
+	# (Knocked back off his brow: the way his face looks, behind him.)
+	var back := -(at.basis.orthonormalized() * Vector3(0.0, 0.0, 1.0))
+	back.y = 0.0
+	body_.linear_velocity = v * Tuning.f("wizard.hat_fly_share") + Vector3.UP * up + back.normalized() * Tuning.f("wizard.hat_fly_back_mps")
+	body_.angular_velocity = Vector3(v.z, 0.0, -v.x).normalized() * Tuning.f("wizard.hat_fly_spin") if v.length() > 0.01 else Vector3(1.0, 0.0, 0.0) * Tuning.f("wizard.hat_fly_spin")
