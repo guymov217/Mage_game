@@ -43,7 +43,9 @@ $G --headless --path . --script res://tests/run_suites.gd -- grammar
 - EVERY BODY PART CAN BE CUT AND SEVERED, HEAD INCLUDED, FROM ANY ANGLE (Guy's order: "as in Wrecksmith"): hands, forearms, upper
   arms, feet, shins, thighs and the head come off when the damage is enough, along the line the blow or spell actually cut (any angle,
   partial cuts that leave a part hanging included), onto flesh, bone and blood at both ends (never hollow). A severed head is death (the
-  round ends). DESIGN's guards stay unless Guy changes them: severing takes two stages (broken or deep-cut first, then off), one spell
+  round ends). THE BODY CAN BE CUT IN TWO by a spell (Guy's order): a great enough cut or blast through the trunk splits the torso along
+  the cut line into two bodies (upper: head and arms; lower: hips and legs), spine, ribs, organs and guts spilling (Wrecksmith's gut
+  ropes), flesh and bone at both faces, death. DESIGN's guards stay unless Guy changes them: severing takes two stages (broken or deep-cut first, then off), one spell
   severs at most one part, map traps break but never sever. No school or form may forbid a part from coming off.
 - EVERY HIT TAKES VOXELS FROM THE BODY AT THE POINT OF IMPACT (Guy's order): any blow a wizard takes - every school, form, size and
   mix, missiles, areas, beams, runes, walls, falling debris and map traps - can knock voxels off the body right where it landed, scaled by
