@@ -6,9 +6,11 @@ extends "res://tests/vfx_lab.gd"
 ##   VFX_SCENE=look      per school: the charged orb, the release, the body in flight, the impact on stone (and its
 ##                       aftermath), the impact on the dummy (and the wound): tiles <school>_<what>.png in SHOT_DIR
 ##   VFX_SCENE=lineup    the six bolts mid-flight from the side, one picture (vfx_bolts_lineup.png)
-##   VFX_SCENE=foe       per school, the charge and the release from the foe's eye at 12 m: foe_<school>_<beat>.png (full)
-##                       and foe_<school>_<beat>_crop.png (the caster, 1:1 pixels)
-##   VFX_SCENE=impacts   per school, the impact on stone and on a wizard: imp_<school>_<surface>.png (+ wounds)
+##   VFX_SCENE=foe       per school, from the foe's own magister camera (bible 6.9, 15.4 m from the caster): the charge, the
+##                       release and the flight at +14/+26/+36: foe_<school>_<beat>.png (full) and _crop.png (1:1 pixels
+##                       round the wand, or round the incoming bolt)
+##   VFX_SCENE=impacts   per school, the impact on stone and on a wizard (medium, and great fully charged: the wound open
+##                       onto flesh and bone): imp_<school>_<surface>.png (+ wounds)
 ##   VFX_SCENE=reel      (video) per school: charge -> fire -> impact on the dummy; then one in slow motion
 ##   VFX_SCENE=feel      (video, 60 fps) a great charged fire bolt hits a wizard: hitstop, the victim's kick and shake
 ## CAP_W, CAP_H: the capture size (default 1600 x 900). Run stills with SLOWMO=0.5 at --fixed-fps 30 (one effect frame per
@@ -31,6 +33,12 @@ func _ready() -> void:
 	process_priority = 60           # (after the director: a picture shows this frame's beat)
 	_bd = VfxData.dict(TILE)
 	video = scene == "reel" or scene == "feel"
+	# (the shots are posed per rendered frame, cut and shaken by hand: the camera must not be interpolated between ticks)
+	cam.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+	if video and OS.get_environment("SCALE3D") != "":
+		# (Movie Maker records at the project's window size; on a slow software renderer draw the 3D smaller and upscale)
+		get_viewport().scaling_3d_mode = Viewport.SCALING_3D_MODE_FSR
+		get_viewport().scaling_3d_scale = float(OS.get_environment("SCALE3D"))
 	wizards = [caster, dummy]
 	match scene:
 		"look":
@@ -108,13 +116,18 @@ func _lineup() -> Array:
 
 
 func _foe() -> Array:
+	# The foe's real view (bible 6.9): his own magister camera behind him, the bolt aimed at his chest. The charge and the
+	# release are cropped 1:1 round the caster's wand, the flight 1:1 round the incoming bolt (true size in play).
 	var out := []
 	for sc: String in VfxData.arr("vfx.mvp_schools"):
-		out.append({"name": sc + "_foe", "setup": "", "settle_s": 0.2,
-			"play": [sc, 1, 1.5, "", "foe", {"glyph_at": _glyph_at(), "threat": true, "view": "victim"}],
-			"caps": [{"beat": "orb", "after": 20, "cam": "foe", "tile": "foe_%s_charged" % sc, "crop": true},
-				{"beat": "release", "after": 3, "cam": "foe", "tile": "foe_%s_release" % sc, "crop": true}],
-			"linger_s": 0.6})
+		out.append({"name": sc + "_foe", "setup": "dummy", "settle_s": float(_bd.settle_s),
+			"play": [sc, 1, 1.5, "", "body", {"glyph_at": _glyph_at(), "threat": true, "view": "victim", "hold_frames": int(_bd.foe_hold)}],
+			"caps": [{"beat": "orb", "after": 20, "cam": "victim", "tile": "foe_%s_charged" % sc, "crop": "tip"},
+				{"beat": "release", "after": 3, "cam": "victim", "tile": "foe_%s_release" % sc, "crop": "tip"},
+				{"beat": "release", "after": 14, "cam": "victim", "tile": "foe_%s_fly14" % sc, "crop": "bolt"},
+				{"beat": "release", "after": 26, "cam": "victim", "tile": "foe_%s_fly26" % sc, "crop": "bolt"},
+				{"beat": "release", "after": 36, "cam": "victim", "tile": "foe_%s_fly36" % sc, "crop": "bolt"}],
+			"linger_s": 0.3})
 	return out
 
 
@@ -129,6 +142,11 @@ func _impacts() -> Array:
 			"play": [sc, 1, 1.5, "", "body", {}],
 			"caps": [{"beat": "impact", "after": 3, "cam": "body", "tile": "imp_%s_body" % sc},
 				{"beat": "impact", "after": 60, "cam": "body", "tile": "imp_%s_wound" % sc}]})
+		# (a great, fully charged bolt: its crater reaches flesh and bone, the wound the overlay must frame, never cover)
+		out.append({"name": sc + "_great", "setup": "dummy", "settle_s": float(_bd.settle_s),
+			"play": [sc, 2, float((VfxData.arr("vfx.charge.range"))[1]), "", "body", {}],
+			"caps": [{"beat": "impact", "after": 3, "cam": "body", "tile": "imp_%s_great_body" % sc},
+				{"beat": "impact", "after": 60, "cam": "body", "tile": "imp_%s_great_wound" % sc}]})
 	for v: Array in [["fire", "perfect"], ["fire", "crumble"], ["ice", "perfect"], ["ice", "crumble"]]:
 		out.append({"name": "%s_%s" % v, "setup": "stone", "settle_s": 0.1,
 			"play": [v[0], 1, 1.5, v[1], "stone", {"glyph_at": _glyph_at()}],
@@ -207,7 +225,7 @@ func _process(dt: float) -> void:
 	_pose(cap_cam, String(next.cam), m)
 	if _cap_due(next):
 		next.done = true
-		_shoot(String(next.tile), bool(next.get("crop", false)))
+		_shoot(String(next.tile), String(next.get("crop", "")))
 
 
 func _begin(m: Dictionary) -> void:
@@ -320,12 +338,13 @@ func _video_step(m: Dictionary) -> void:
 		m["cam"] = m.cam2
 		m.erase("pose")
 		_pose(cam, String(m.cam), m)
+		print("CAM %s at frame %d: %s looking %s" % [m.cam, _frames, cam.global_position, -cam.global_basis.z])
 	if String(m.get("cut_in", "")) == "release_before" and not m.has("cut_done") and fx.f >= fx.fire_f - int(_bd.side_lead_frames):
 		m["cut_done"] = true
 		print("CUT in frame %d (%s)" % [_frames, m.name])
 
 
-func _shoot(tile: String, crop: bool) -> void:
+func _shoot(tile: String, crop: String) -> void:
 	_capturing = true
 	cap_vp.render_target_update_mode = SubViewport.UPDATE_ONCE
 	await RenderingServer.frame_post_draw
@@ -337,9 +356,13 @@ func _shoot(tile: String, crop: bool) -> void:
 	img.convert(Image.FORMAT_RGB8)
 	if shot_dir != "":
 		img.save_png(shot_dir.path_join(tile + ".png"))
-		if crop:
+		if crop != "":
 			var cp: Array = _bd.crop_px
-			var at := cap_cam.unproject_position(caster.tip() + Vector3(0, float(_bd.crop_up_m), 0))
+			var centre := caster.tip() + Vector3(0, float(_bd.crop_up_m), 0)
+			var fx0 := _first_fx()
+			if crop == "bolt" and fx0 != null and fx0._body != null and is_instance_valid(fx0._body):
+				centre = fx0._body.global_position
+			var at := cap_cam.unproject_position(centre)
 			var w := int(cp[0])
 			var h := int(cp[1])
 			var x := clampi(int(at.x) - w / 2, 0, img.get_width() - w)
@@ -356,6 +379,8 @@ func _done() -> void:
 	print("CUES fired=%d gaps=%s" % [director.cues.fired.size(), director.cues.gaps.keys()])
 	for f: Dictionary in director.cues.fired:
 		print("CUE %s frame %d want %d %s" % [f.cue, int(f.frame), int(f.want), String(f.file).get_file()])
+	# (the edit's A/V check maps a cue's director frame to the movie's frame through this pair)
+	print("FRAMES lab %d director %d" % [_frames, director.frame])
 	print("DONE vfx_bolts t=%.2f frames=%d" % [t, _frames])
 	Engine.time_scale = 1.0
 	Physique.forced = ""
@@ -381,6 +406,7 @@ func _respawn_dummy() -> void:
 	var tz := float(_st.target_z)
 	var cz := float(_st.caster_z)
 	dummy = Wizard.spawn(self, Vector3(float(_st.body_x), 0, tz), Vector3(float(_st.body_x), 0, cz), Color.hex(Tuning.i("look.robe_b_hex") << 8 | 0xff), 1, "ice", "Dummy", "scholar")
+	quiet_wand(dummy)
 	wizards = [caster, dummy]
 
 
@@ -423,10 +449,10 @@ func _pose(c: Camera3D, which: String, m: Dictionary) -> void:
 			look = aim + Vector3(0, float(cc.look_up_m), 0)
 			fov = float(cc.fov)
 		"foe":
-			var cc: Dictionary = (VfxData.dict("vfx.lab.cams")).foe
-			eye = foe_eye()
-			look = Vector3(caster.global_position.x, float(cc.up_m) - 0.2, float(_st.caster_z))
-			fov = float(cc.fov)
+			var mp := magister_pose(dummy, caster.global_position)
+			eye = mp[0]
+			look = mp[1]
+			fov = Tuning.f("camera.fov_deg")
 		"lineup":
 			var cc: Dictionary = cams.lineup
 			eye = Vector3(float(cc.x_m), float(cc.up_m), float(cc.z_m))
@@ -436,8 +462,9 @@ func _pose(c: Camera3D, which: String, m: Dictionary) -> void:
 			var cc: Dictionary = cams[which]
 			var chest := target_point("body")
 			var tip := caster.tip()
+			# (beside the target, a little toward the caster; the aim point leads the chest toward the incoming bolt)
 			eye = chest + Vector3(float(cc.side_m), float(cc.up_m), float(cc.front_m))
-			look = chest.lerp(tip, float(cc.toward_caster))
+			look = chest + (tip - chest).normalized() * float(cc.lead_m)
 			fov = float(cc.fov)
 		"shoulder":
 			# the caster's own magister camera: behind and above his shoulder, looking down the lane at his foe
@@ -448,12 +475,11 @@ func _pose(c: Camera3D, which: String, m: Dictionary) -> void:
 			fov = float(cc.fov)
 		"victim":
 			# the dummy's own magister camera: behind and above him, looking at his foe over his shoulder
-			var cc: Dictionary = cams.victim
-			var head := target_point("body") + Vector3(0, 0.5, 0)
-			var to_c := (Vector3(caster.global_position.x, head.y, float(_st.caster_z)) - head).normalized()
-			eye = head - to_c * float(cc.back_m) + Vector3(float(cc.side_m), float(cc.up_m), 0)
-			look = head + to_c * float(cc.look_m)
-			fov = float(cc.fov)
+			# (the dummy's own magister camera, as the game places it: vfx_lab.gd magister_pose, tuning camera.*)
+			var mp := magister_pose(dummy, caster.global_position)
+			eye = mp[0]
+			look = mp[1]
+			fov = Tuning.f("camera.fov_deg")
 	if c == cam and video:
 		# (a video shot holds the pose it took when the moment began; the feel service puts its kick and shake on top)
 		if not m.has("pose"):
@@ -465,3 +491,4 @@ func _pose(c: Camera3D, which: String, m: Dictionary) -> void:
 	c.position = eye
 	c.look_at(look)
 	c.fov = fov
+

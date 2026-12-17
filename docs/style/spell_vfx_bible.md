@@ -92,6 +92,13 @@ The most common failure in spell art is making everything glow. In Ordan:
   core.
 - **C4. No pops.** Everything appears or vanishes over 2-4 frames (scale or energy), except the release frame N and
   the impact peak frame I, which are allowed to cut in (they are the punctuation).
+- **How the voxel shapes keep C1 and C4** (fix round 1). A solid emissive cube whose energy fades is a dark cube: the
+  first bolts left grey release squares and black Perfect rings and petals over the target. So every VoxelShape draws
+  its *energy* cubes (emissive, unbevelled) solid only while the shape is at full strength; once it fades they go
+  additive (a depth pass, then `blend_add` with `energy x f^2`), so a spent pinpoint, ring, petal or seam fades to
+  nothing. Its *matter* cubes (shaded or bevelled) shrink out about their centres in quarter steps over the last half
+  of the fade. The orb's own secondaries end on the release frame N (which may cut), so nothing orb-sized hangs at the
+  wand after the bolt leaves.
 
 ### 1.5 Glow
 
@@ -117,7 +124,7 @@ debris they show is the Breakable / Matter debris, which already has its own det
 | --- | --- | --- | --- | --- | --- | --- |
 | Glyph | M | wave | square | spiral | triangle | C |
 | Identity hue (schools.json) | #f37c1b | #1049c1 | #86643f | #e0f9ed | #5de4fa | #c765f7 |
-| **Shape language** | Licking tongues that rise, embers, dark smoke above | Heavy arcs, sheets that tear into droplets, a white crest | Chunky blocks bound by glowing seams, grit, grey dust | Thin curling ribbons (a twin spiral), pressure rings, see-through | Sharp two-tone facets, shards, hard dark edges, star glints, frost creep | Warped space: a dark lens with a bright rim, concentric ripples, lifted debris |
+| **Shape language** | Licking tongues that rise, embers, dark smoke above | Heavy arcs, sheets that tear into droplets, a white crest | Chunky blocks bound by glowing seams, grit, grey dust | Thin curling ribbons (a twin spiral), pressure gusts (3 open arcs that turn, never a closed ring), see-through | Sharp two-tone facets, shards, hard dark edges, star glints, frost creep | Warped space: a dark lens with a bright rim, concentric ripples, lifted debris |
 | **Motion signature** | Up and outward; flicker at 8-12 Hz; tongues curl back from travel and climb walls on impact | Heavy and ballistic; everything falls (g = -9.8); sloshes, never floats | Inert mass; 90° stepped tumble; falls fast (g = -12, heavier than real for weight) | Fast, thin, spinning; no gravity; rings expand and thin out | Still and crisp; straight lines; the cold sinks (vapour g = -0.6); glints hang 0.4 s | Smooth, slow, uncanny; things orbit and hang (g = 0); ripples expand at constant speed |
 | **Material** | Emissive body, dark shaded smoke | Shaded dark body, emissive crest and foam | Shaded dark blocks, emissive seams, shaded dust | Emissive thin lines + refraction | Shaded facets (two tones) + emissive edges and glints | Darkened refraction lens + emissive rim |
 | **Ladder step** (rendered median L*, 2.3) | **84** | **42** | **32** | **64** | **74** | **54** |
@@ -159,7 +166,8 @@ failures to watch for. The palette is the one painted on the concept boards and 
 - **Charged orb:** a wobbling 0.22 m sphere of shaded blue with a white rim line on top; 1 drop forms at the bottom
   and falls every 0.25 s (the orb is heavy; it drips).
 - **Trail:** a droplet arc that falls below the line of travel; spray specks (S voxels, #8fc0ff) at the nose.
-- **Impact:** a crown splash: two heavy sheets fan sideways with white leading edges, 25-35 droplets on arcs that come
+- **Impact:** a crown splash: two heavy sheets fan sideways with ragged leading edges breaking into drops (never a clean
+  white rim: it read as a letter), 25-35 droplets on arcs that come
   down, a flat sheet that runs down a wall in 5-9 drip streaks (the decal). Puddle on the floor (Matter wet), which
   later feeds freeze and electrified water.
 - **Failure to watch:** water reading as ice (pale, static, glassy). Water is *dark, heavy and falling*, ice is
@@ -186,15 +194,19 @@ failures to watch for. The palette is the one painted on the concept boards and 
 
 - **Palette:** core #ffffff, body #e0f9ed, edge #9fc9bd (all emissive, thin), dust (from the surface).
 - **Shape:** two thin ribbons (1 S voxel wide) winding around an empty centre (a corkscrew of 2-3 turns per metre),
-  broken dashes along the travel, and pressure rings (thin ellipses) at release and impact. Most of the effect's area
+  broken dashes along the travel, and gust spirals (3 arms that turn as they open; bolt pass 2: never a closed circle,
+  which read as a reticle and as telekinesis at 12 m) at release and impact. Most of the effect's area
   is empty: coverage at most 25% of its bounding box.
 - **Motion:** fast; rings expand at 8 m/s and thin out; the twin spiral turns at 3 turns per second; no gravity.
 - **Distortion:** a bounded refraction tube around the travel line (strength 0.9 of the TK lens), and a refraction
   ring at impact. Low graphics: a second faint ribbon instead.
-- **Charged orb:** a tiny vortex: two spiral ribbons inside a thin ring, 0.25 m; refraction around it; almost no light.
-- **Impact:** 3 pressure rings flatten on the surface, 10 radial blow-out streaks, the surface's dust blown outward in
+- **Charged orb:** a tiny vortex: three spiral ribbons tightening to a point, no ring, 0.25 m; refraction around it
+  (shown faintly: the bent copy at 30%); almost no light.
+- **Impact:** 2 gust spirals flatten on the surface turning opposite ways, 10 blow-out streaks that curl 40 deg as they
+  run, the surface's dust blown outward in
   a ring; a swept-clean disc decal. On a body: robe flutter, the hat lifts (Wrecksmith's armour-plate rule: a hat flies
-  off a strong hit), and an air *blade* leaves one thin clean cut that opens onto red (2.2 shape: a line, not a hole).
+  off a strong hit), and an air *blade* leaves one clean cut that opens onto red (2.2 shape: a line, not a hole), its
+  cloth edges frayed pale either side so it reads at duel distance.
 - **Failure to watch:** air turning into a white glowing sun. Air is the faintest school in *energy* (lowest light,
   thinnest lines) even though its line colour is the palest.
 
@@ -381,7 +393,7 @@ The frame counts below are at 60 fps for a medium, uncharged cast. N is the rele
 | Beat | Frames | Size | What |
 | --- | --- | --- | --- |
 | Charge | 3.2 | orb 0.22 m | per school |
-| Release | N | pinpoint 0.10 m, ring 0.15 -> 0.40 m over N..N+6 | white pinpoint (gaussian, frame N only at full, half by N+2); the school's release ring facing the aim (fire/water/air: a thin ring; earth: a dust puff instead; ice: a hexagonal ring of facets and a 4-point star; TK: 2 ripple rings); a streak along the aim, 0.8 m, thinning over N..N+3 |
+| Release | N | pinpoint 0.10 m, ring 0.15 -> 0.40 m over N..N+6 | white pinpoint (gaussian, frame N only at full, half by N+2); the school's release ring facing the aim (fire/water: a thin ring; air: a 3-arm gust spiral that turns as it opens, never a circle (circles read as a reticle and as telekinesis at 12 m); earth: a dust puff instead; ice: a hexagonal ring of facets and a 4-point star; TK: 2 ripple rings); a streak along the aim, 0.8 m, thinning over N..N+3 |
 | | N+1..N+4 | | the body leaves the tip; the wand kicks 5 cm along the aim (polish item 18) |
 | Travel | 12 m at 22 m/s = 33 frames | body 0.45 m, trail 0.25 s of path, max 3 m | per school (2.2); the foe sees the nose first: the nose is the body's brightest part (except TK: the rim) |
 | Impact | I-1 | | the body squashes 30% against the surface (anticipation of the hit) |
@@ -627,6 +639,13 @@ At fov 62° on a 900-high screen that is **48.6 px per metre** (58 px/m at 1080p
 - Silhouette first: at 12 m, each school must be named from the **shape** of its travel body alone in a 0.5 s look
   (tongues, slug, block, twin spiral, shard, lens). The concept board's release row is the reference.
 - The wand points to its aim while charged; the orb's light on the caster's face says "something is coming".
+- Every foe-view picture is taken from the foe's own magister camera as the game places it (tuning `camera.*`: pivot
+  at his head, 3.4 m back along his look, 1.05 m up, 0.3 m to his wand side, pitch -6 deg, fov 62), never from a
+  camera at his eyes (fix round 1: that showed every effect about 44% too large).
+- The charged orb carries its school's pattern code at orb scale: fire bright and tongued, water's crest bar, earth a
+  dark block framed by a 1-voxel seam line on every edge, air only its 3 arms as lines round an empty middle, ice its
+  4-point star glint, telekinesis its rim alone (no halo). The fuse is drawn in the school's edge colour under the
+  orb's step, so it is a clock, never the shared bright shape (fix round 1).
 - Nothing of the caster's own effects covers the foe's view of the incoming threat: the caster's own trail and release
   draw at 60% energy inside a 0.3 m screen-space circle around the crosshair while an enemy missile is on screen.
 

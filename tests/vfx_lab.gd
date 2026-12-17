@@ -141,6 +141,7 @@ func _stage() -> void:
 	var cz := float(_st.caster_z)
 	caster = Wizard.spawn(self, Vector3(0, 0, cz), Vector3(0, 0, tz), Color.hex(Tuning.i("look.robe_a_hex") << 8 | 0xff), 0, "fire", "Caster", "adept")
 	dummy = Wizard.spawn(self, Vector3(float(_st.body_x), 0, tz), Vector3(float(_st.body_x), 0, cz), Color.hex(Tuning.i("look.robe_b_hex") << 8 | 0xff), 1, "ice", "Dummy", "scholar")
+	quiet_wand(dummy)
 	ward = WardFx.new()
 	ward.position = Vector3(float(_st.ward_x), float(_st.ward_y), tz)
 	ward.rotation.y = PI          # (its face toward the caster)
@@ -150,6 +151,13 @@ func _stage() -> void:
 	add_child(cam)
 	cam.current = true
 	_camera("caster", "stone")
+
+
+## The dummy's wand light off (lab only): his ice wand's tip light (wizard.wand_glow_range_m 1.3 m) reached his own chest
+## and turned every wound and every earth chunk on him teal (fix round 1). The wand itself stays.
+func quiet_wand(w: Wizard) -> void:
+	if w != null and w._tip_light != null:
+		w._tip_light.light_energy = 0.0
 
 
 ## Where a target is aimed at.
@@ -175,15 +183,31 @@ func target_point(target: String) -> Vector3:
 		"caster":
 			return caster.tip()
 		"foe":
-			# (a bolt at the foe's eye passes just under it)
-			return foe_eye() + Vector3(0, -float(ay.under_eye), -2.0)
+			# (a bolt at the foe: his chest, seen over his shoulder from his own camera)
+			return target_point("body")
 	return Vector3(0.0, float(ay.body), tz - 2.0)
 
 
-## The foe camera: a step in front of the dummy's face (his eyes, 12 m from the caster), looking back at him.
+## The foe camera: the dummy's own magister camera as the game places it (scripts/ordan/magister_cam.gd, tuning camera.*):
+## pivot at his head, 3.4 m back along his look at the caster, 1.05 m up, 0.3 m to his wand side, pitched -6 deg, fov 62.
+## This is how the foe sees an incoming spell in play (bible 6.9; fix round 1: it was a camera 0.4 m in front of his face).
 func foe_eye() -> Vector3:
-	var c: Dictionary = (VfxData.dict("vfx.lab.cams")).foe
-	return Vector3(float(_st.body_x), float(c.up_m), float(_st.target_z) + float(c.front_m))
+	return magister_pose(dummy, caster.global_position)[0]
+
+
+## [eye, a point it looks at] of `w`'s magister camera, looking toward `toward`.
+func magister_pose(w: Wizard, toward: Vector3) -> Array:
+	var pivot := Vector3(float(_st.body_x), Tuning.f("camera.pivot_h_m"), float(_st.target_z))
+	if w != null and is_instance_valid(w) and w.f != null and w.f.torso != null:
+		# (as magister_cam.gd pivot(): over his trunk, as high as his head)
+		var tp := w.f.torso.global_position
+		pivot = Vector3(tp.x, tp.y - w.f.torso_y * w.f.S + Tuning.f("camera.pivot_h_m"), tp.z)
+	var flat := Vector3(toward.x - pivot.x, 0.0, toward.z - pivot.z).normalized()
+	var pitch := deg_to_rad(Tuning.f("camera.pitch_default_deg"))
+	var look := flat * cos(pitch) + Vector3.UP * sin(pitch)
+	var side := -1.0 if w != null and is_instance_valid(w) and w.wand_side() == "L" else 1.0
+	var eye := pivot - look * Tuning.f("camera.distance_m") + Vector3.UP * Tuning.f("camera.height_m") + flat.cross(Vector3.UP) * Tuning.f("camera.side_m") * side
+	return [eye, eye + look * 10.0]
 
 
 func _surface_of(target: String) -> String:
@@ -201,10 +225,10 @@ func _camera(which: String, target: String) -> void:
 	var fov := 60.0
 	match which:
 		"foe":
-			var c: Dictionary = cams.foe
-			eye = foe_eye()
-			look = Vector3(0, float(c.up_m) - 0.2, cz)
-			fov = float(c.fov)
+			var mp := magister_pose(dummy, caster.global_position)
+			eye = mp[0]
+			look = mp[1]
+			fov = Tuning.f("camera.fov_deg")
 		"side":
 			var c: Dictionary = cams.side
 			eye = Vector3(float(c.x_m), float(c.up_m), (cz + tz) * 0.5)
@@ -248,6 +272,11 @@ func _struck(fx: SpellFx, target: String, at: Vector3, n: Vector3, J: float) -> 
 	var table := VfxData.dict("vfx.lab.hit_J")
 	var j_ref := VfxData.f("vfx.lab.bolt_kg") * float((Tuning.arr("spell.bolt_speed_mps"))[1])
 	var k := J / maxf(j_ref, 0.001)
+	# (a bigger, charged bolt's blast spreads over more of him: its blow by the blast's area over a medium bolt's x its
+	# charge over the lab's; the great fully charged hit opens the robe onto flesh and bone. Lab stand-in until P3-2 wires
+	# the spell's own damage)
+	var rad: Array = Tuning.arr("spell.size_radius")
+	k *= pow(float(rad[fx.size]) / float(rad[1]), 2.0) * pow(fx.charge / VfxData.f("vfx.lab.hit_charge_ref"), float(VfxData.f("vfx.lab.hit_charge_exp")))
 	match target:
 		"stone":
 			if is_instance_valid(stone) and not stone.broken:
