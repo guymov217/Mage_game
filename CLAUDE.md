@@ -59,6 +59,11 @@ $G --headless --path . --script res://tests/run_suites.gd -- grammar
   no attribution). ElevenLabs is used for nothing else. Every file records
   its source in art/CREDITS.md (ElevenLabs files: the prompt and date), so the licence and Steam's AI survey can be
   answered exactly.
+- SPELL AND COMBAT VISUALS ARE THE TOP PRIORITY (Guy's order: casting and fighting are the main mechanic). When
+  time or budget must be split, the look, motion, feel and readability of spells and fights (casting, charged orb,
+  travel, impact, hits on bodies, wounds, Ward, deflects, interactions, hitstop, camera, round end) get the most:
+  a VFX bible (docs/style/spell_vfx_bible.md) per school and form, lookdev in the VFX lab before wiring, a panel of
+  independent critics (read from the foe at 12 m and colour-blind, motion/timing, craft/material), several iterations.
 - EFFECTS ARE A FIRST-CLASS DELIVERABLE (Guy's order): every visual effect (glyph trace, sparks, thread, casts,
   spells, impacts, fire, steam, ice, breaking, Ward, hitstop) and every sound effect gets real investment and an
   INDEPENDENT EFFECTS CRITIC before it ships: an agent that never built it, judging stills, frame sheets of the videos
