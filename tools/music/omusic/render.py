@@ -1,12 +1,31 @@
-"""The sampler: a Score's parts -> stereo stems at 48 kHz.
+"""The sampler: a Score's parts -> stereo stems at 48 kHz, played like an ensemble rather than typed in.
 
-Per note: the nearest sample by pitch (pitch-shifted by resampling, normally within ±2 semitones), the velocity
-layer nearest the velocity, round-robins cycled per part; an envelope per articulation (held notes release at
-their end, short notes ring then fade); legato notes enter past the new attack and overlap the last note; a
-swell shape; equal-power pan with a width control; per-part EQ; a send to the room.
+Per note:
+- Pitch: a recorded sample within 2 semitones (PITCH_CAP); a note further from any sample is a build error (the score
+  is re-voiced instead). Shifting is by resampling (what a sampler does), so it stays small. Inside a slurred phrase
+  the source group and the dynamic layer stay the same, so timbre and vibrato never flip note to note.
+- Dynamics: velocity is a dynamic level in dB (dyn_db: v 0.9 = 0 dB = the instrument's loudest layer, mf = -10).
+  The layer whose MEASURED level (samples.calibrate) is nearest is played, with only the remaining gain applied and
+  a matching tilt (a soft layer pushed up is brightened a little, a loud layer pulled down darkened), so a layer
+  boundary has no level step. Section strings between two layers sound both, crossfaded at equal power. A long
+  swell crossfades its layers with the swell, so the timbre opens as it grows.
+- Expression: inside a slurred phrase the note levels are joined by a continuous curve (a CC-like line moving over
+  the last third of each note), and the tilt follows it.
+- Round-robins: the files of a cell rotate; a repeated note within 2 s never replays the file just heard: it takes
+  another round-robin, else the neighbouring sampled pitch (still within the cap), else the adjacent layer
+  (level-matched). Short notes also vary by ±0.5 dB and ±3 cents.
+- Onsets: a note starts early by its sample's measured speaking time (envelope at body - 10 dB, at most 250 ms), so
+  slow-bowed strings land with the plucks instead of late.
+- Legato: the new note enters at its measured attack end (no second attack), the two notes cross at equal power
+  over 75 ms (strings) / 40 ms (winds) / 50 ms (brass), and the old note ends inside the crossfade (no release
+  smear). Solo violin and cellos sometimes slide on a leap of 3 semitones or more (portamento, 90 ms).
+- Releases: a held note ends by crossfading (40 ms, level-matched) into the same file's own recorded release and room;
+  a short note cut early is stopped like a damped string (50 ms), never gated.
+- Long notes are extended by looping the steady body with correlation-compensated crossfades.
+Then: seat pan and width (seating.py), distance air roll-off, part EQ, and the reverb send per stage row.
 
-Loops: render_loop() renders the loop's notes three times end to end and keeps the middle copy, so every tail
-(release, ring, reverb) of the loop's end is already folded onto its head: the file repeats without a seam.
+Loops: render_section folds every tail of the loop's end onto its head (build.py): the file repeats without a seam.
+Every note is logged (Bank.log) for the quality gates in check.py.
 """
 import os
 from collections import OrderedDict
@@ -17,108 +36,297 @@ import soundfile as sf
 from scipy import signal
 
 from . import samples as S
+from . import seating
 from . import synth
-from .score import humanize
 
 SR = 48000
+PITCH_CAP = 2.0          # semitones: never shift a sample further
+DYN_TOP = 0.9            # velocity at which the loudest layer plays at its own level (ff)
+DYN_SLOPE = 24.0 / 0.7   # dB per unit velocity: v 0.9 = 0 dB (ff), 0.6 = -10 (mf), 0.4 = -17 (p), 0.2 = -24 (pp)
+REPEAT_S = 2.0           # a repeat of the same pitch within this time must not replay the same file
+SPEAK_MAX = 0.25         # onset compensation cap (s)
+XF = {'strings': 0.075, 'winds': 0.04, 'brass': 0.05}
+STRING_FAM = {'violins', 'violin_solo', 'violas', 'cellos', 'basses'}
+BRASS_FAM = {'horns', 'trombones', 'tuba'}
+PORTA = {'violin_solo': 0.25, 'cello_sus': 0.15}
 
+
+def reachable(group_pitch, pitch):
+    """A recorded note can play `pitch`: at most PITCH_CAP semitones by name, and at most 0.3 st more once the
+    recording's own tuning (measured, in cents) is counted."""
+    return abs(round(group_pitch) - round(pitch)) <= PITCH_CAP and abs(group_pitch - pitch) <= PITCH_CAP + 0.3
+
+
+def dyn_db(v):
+    """Velocity -> dynamic level in dB re the instrument's loudest recorded layer (the recorded layers of these sets
+    span 7-20 dB, so the scale is set so that mf..ff reaches the forte layers)."""
+    return float(np.clip(-DYN_SLOPE * (DYN_TOP - float(v)), -32.0, 3.0))
+
+
+# each of the two sample caches (decoded files, resampled notes) is bounded to this many bytes; the machine is shared
+CACHE_BYTES = float(os.environ.get('ORDAN_SAMPLE_CACHE_MB', '160')) * 1e6
 
 class Bank:
     def __init__(self, root=None):
         self.root = root or S.ROOT
         self.idx = S.build_index(self.root)
-        self.raw = {}
+        self.raw = OrderedDict()
+        self.raw_bytes = 0
         self.cache = OrderedDict()
+        self.cache_bytes = 0
         self.rr = {}
-        self.norm = {}
+        self.lv = {}
+        self.log = []
+        self.violations = []
+        self.piece = ''
 
+    # ---- audio
     def _raw(self, path):
-        if path not in self.raw:
-            x, sr = S._load(os.path.join(self.root, path))
-            # trim the lead-in: start 3 ms before the first point above -45 dB of the peak
-            env = np.abs(x).max(axis=1)
-            k = int(np.argmax(env > env.max() * 10 ** (-45 / 20)))
-            k = max(0, k - int(0.003 * sr))
-            self.raw[path] = (np.ascontiguousarray(x[k:]), sr)
-            if len(self.raw) > 80:   # keep memory bounded: drop the oldest
-                self.raw.pop(next(iter(self.raw)))
+        if path in self.raw:
+            self.raw.move_to_end(path)
+            return self.raw[path]
+        x, sr = S._load(os.path.join(self.root, path))
+        x = np.ascontiguousarray(x[S.lead_trim(x, sr):])
+        self.raw[path] = (x, sr)
+        self.raw_bytes += x.nbytes
+        while self.raw_bytes > CACHE_BYTES and len(self.raw) > 1:     # bounded memory: drop the oldest
+            _, (y, _) = self.raw.popitem(last=False)
+            self.raw_bytes -= y.nbytes
         return self.raw[path]
 
-    def inst_norm(self, inst):
-        """Gain that brings an instrument's loudest layer to a common RMS reference (-20 dBFS over 0.6 s)."""
-        if inst not in self.norm:
-            ents = self.idx[inst]
-            top = max(e['vrank'] for e in ents)
-            pick = [e for e in ents if e['vrank'] == top]
-            pick = pick[::max(1, len(pick) // 8)][:8]
-            rms = []
-            for e in pick:
-                x, sr = self._raw(e['path'])
-                seg = x[:int(0.6 * sr)]
-                rms.append(np.sqrt(np.mean(seg ** 2)) + 1e-9)
-            self.norm[inst] = 10 ** (-20 / 20) / float(np.median(rms))
-        return self.norm[inst]
-
-    def _body_rms(self, path):
-        x, sr = self._raw(path)
-        seg = x[int(0.08 * sr):int(0.7 * sr)]
-        return float(np.sqrt(np.mean(seg ** 2)) + 1e-9)
-
-    def even_gain(self, inst, ent, vel, vel_range=18.0):
-        """Instruments marked even=True (a sparse solo set: a few pitches, two layers ~18 dB apart): every note is
-        set to one level curve, the top layer's median body level minus vel_range * (1 - vel) dB, whatever sample
-        plays it. A weak take (an open string) no longer drops out, and crossing from the p to the f layer no
-        longer jumps 14 dB. Clipped to ±18 dB of the sample's own level."""
-        key = ('even', inst)
-        if key not in self.norm:
-            top = max(e['vrank'] for e in self.idx[inst])
-            ents = [e for e in self.idx[inst] if e['vrank'] == top]
-            self.norm[key] = float(np.median([self._body_rms(e['path']) for e in ents]))
-        want = self.norm[key] * 10 ** (-vel_range * (1 - vel) / 20)
-        g = want / self._body_rms(ent['path'])
-        return float(np.clip(g, 10 ** (-18 / 20), 10 ** (18 / 20)))
-
-    def pick(self, inst, pitch, vel, key):
-        ents = self.idx[inst]
-        if isinstance(pitch, str):   # percussion stroke 'Hit:L', 'HitMuted:S', 'Hand:L'
-            art, _, drum = pitch.partition(':')
-            cand = [e for e in ents if e['art'] == art and (not drum or e['drum'].endswith(drum))]
-        else:
-            dist = min(abs(e['pitch'] - pitch) for e in ents)
-            cand = [e for e in ents if abs(e['pitch'] - pitch) <= dist + 0.51]
-            # prefer samples at or above-shifted? keep the nearest pitch group
-            near = min(abs(e['pitch'] - pitch) for e in cand)
-            cand = [e for e in cand if abs(abs(e['pitch'] - pitch) - near) < 0.3]
-        vr = min(cand, key=lambda e: abs(e['vrank'] - vel))['vrank']
-        cand = sorted([e for e in cand if e['vrank'] == vr], key=lambda e: e['path'])
-        k = (key, inst, pitch if not isinstance(pitch, float) else round(pitch, 2), vr)
-        i = self.rr.get(k, 0)
-        self.rr[k] = i + 1
-        return cand[i % len(cand)]
-
     def shifted(self, ent, target):
-        """The sample resampled to 48 kHz and to the target pitch."""
+        """The sample resampled to 48 kHz and to the target pitch (MIDI float), and the time ratio (new / old)."""
         key = (ent['path'], None if target is None else round(target, 3))
+        ratio = 1.0 if target is None or ent['pitch'] is None else 2 ** ((target - ent['pitch']) / 12)
         if key in self.cache:
             self.cache.move_to_end(key)
-            return self.cache[key]
+            return self.cache[key], 1.0 / ratio
         x, sr = self._raw(ent['path'])
-        ratio = 1.0 if target is None or ent['pitch'] is None else 2 ** ((target - ent['pitch']) / 12)
-        # output length = len * (SR/sr) / ratio
         fr = Fraction(SR / sr / ratio).limit_denominator(1200)
         if fr == 1:
-            y = x.copy()
+            y = x
         else:
             y = signal.resample_poly(x, fr.numerator, fr.denominator, axis=0).astype(np.float32)
         self.cache[key] = y
-        if len(self.cache) > 50:
-            self.cache.popitem(last=False)
+        self.cache_bytes += y.nbytes
+        while self.cache_bytes > CACHE_BYTES and len(self.cache) > 1:
+            _, z = self.cache.popitem(last=False)
+            self.cache_bytes -= z.nbytes
+        return y, 1.0 / ratio
+
+    # ---- measured levels
+    def levels(self, inst):
+        """(ref_db, {layer: dB re ref}) from the calibration: ref = the loudest layer's median body level."""
+        if inst not in self.lv:
+            ents = self.idx[inst]
+            by = {}
+            for e in ents:
+                by.setdefault(e.get('layer', 0), []).append(e['cal']['body'])
+            med = {k: float(np.median(v)) for k, v in by.items()}
+            ref = max(med.values())          # the loudest layer as measured (not as named)
+            self.lv[inst] = (ref, {k: med[k] - ref for k in med})
+        return self.lv[inst]
+
+    def groups(self, inst):
+        key = ('groups', inst)
+        if key not in self.lv:
+            g = {}
+            ps = {}
+            for e in self.idx[inst]:
+                if e['pitch'] is None:
+                    continue
+                k = int(round(e['pitch']))          # one recorded note = one group (its takes differ by cents)
+                g.setdefault(k, {}).setdefault(e.get('layer', 0), []).append(e)
+                ps.setdefault(k, []).append(e['pitch'])
+            out = {}
+            for k in g:
+                for L in g[k]:
+                    g[k][L].sort(key=lambda e: e['path'])
+                out[float(np.mean(ps[k]))] = g[k]
+            self.lv[key] = out
+        return self.lv[key]
+
+    def note_gain_db(self, inst, ent, target):
+        """dB to apply so this sample sits at the target dynamic: the layer's measured level is matched, and 70 % of
+        this one file's deviation from its layer is evened out (a weak open-string take no longer drops out).
+        Returns (gain_db, residual_db): residual = how far the layer was pushed (it drives the tilt)."""
+        ref, ldb = self.levels(inst)
+        L = ent.get('layer', 0)
+        multi = len(ldb) > 1
+        resid = target - ldb[L]
+        resid = float(np.clip(resid, -12, 12)) if multi else float(np.clip(resid, -24, 12))
+        layer_level = ref + ldb[L]
+        dev = ent['cal']['body'] - layer_level
+        g = (-20.0 + ldb[L] + resid) - (layer_level + 0.7 * float(np.clip(dev, -12, 12)))
+        return g, resid
+
+    def nearest_layer(self, inst, layers, target):
+        _, ldb = self.levels(inst)
+        return min(layers, key=lambda L: (abs(ldb[L] - target), -L))
+
+    # ---- choosing a sample
+    def choose(self, part, inst, pitch, target, t, phrase_layer=None, phrase_group=None):
+        """(entry, group_pitch, layer, alt) for a pitched note. alt names a round-robin substitute, if any."""
+        g = self.groups(inst)
+        cands = sorted(g, key=lambda k: abs(k - pitch))
+        near = [k for k in cands if reachable(k, pitch)]
+        if not near:
+            self.violations.append(dict(piece=self.piece, part=part, inst=inst, pitch=pitch, t=round(t, 2),
+                                        nearest=cands[0]))
+            near = cands[:1]
+        grp = near[0]
+        if phrase_group is not None and phrase_group in near and abs(phrase_group - pitch) <= abs(grp - pitch) + 1.01:
+            grp = phrase_group          # stay on the phrase's source group when it is about as close
+        if phrase_layer is not None and phrase_layer not in g[grp]:
+            for k in near:              # another group with the phrase's layer, at most 1 st further
+                if phrase_layer in g[k] and abs(k - pitch) <= abs(grp - pitch) + 1.0:
+                    grp = k
+                    break
+        layers = g[grp]
+        L = phrase_layer if phrase_layer in layers else self.nearest_layer(inst, list(layers), target)
+        cell = layers[L]
+        key = (part, inst, grp, L)
+        i = self.rr.get(key, 0)
+        self.rr[key] = i + 1
+        ent = cell[i % len(cell)]
+        alt = ''
+        last = self.rr.get(('last', part, round(pitch)))
+        if last and last[0] == ent['path'] and t - last[1] < REPEAT_S:
+            if len(cell) > 1:
+                ent = cell[(i + 1) % len(cell)]
+                self.rr[key] = i + 2
+                alt = 'rr'
+            else:
+                others = [k for k in near if k != grp and L in g[k]]
+                if others:
+                    k = others[0]
+                    j = self.rr.get((part, inst, k, L, 'alt'), 0)
+                    self.rr[(part, inst, k, L, 'alt')] = j + 1
+                    ent = g[k][L][j % len(g[k][L])]
+                    grp = k
+                    alt = 'neighbour'
+                elif len(layers) > 1:
+                    _, ldb = self.levels(inst)
+                    L2 = min((x for x in layers if x != L), key=lambda x: abs(ldb[x] - ldb[L]))
+                    if abs(ldb[L2] - ldb[L]) <= 9.0:      # a neighbouring dynamic, level-matched; never pp for ff
+                        ent = layers[L2][0]
+                        L = L2
+                        alt = 'layer'
+        self.rr[('last', part, round(pitch))] = (ent['path'], t)
+        return ent, grp, L, alt
+
+    def drop_caches(self):
+        """Free the decoded and resampled audio (between pieces: little is shared, and the machine is shared)."""
+        self.raw.clear()
+        self.cache.clear()
+        self.raw_bytes = self.cache_bytes = 0
+
+    def reset(self, piece):
+        """A new section: round-robin positions and the 'last file heard' memory start afresh."""
+        self.piece = piece
+        self.rr = {}
+
+    def choose_perc(self, part, inst, stroke, target, t):
+        art, _, drum = stroke.partition(':')
+        ents = [e for e in self.idx[inst] if e['art'] == art and (not drum or e['drum'].endswith(drum))]
+        top = max(e['cal']['body'] for e in ents)
+        # the dynamic picks among the strokes by measured level; round-robins rotate among the near ones
+        ents = sorted(ents, key=lambda e: e['path'])
+        want = top + target
+        lvls = sorted({round(e['cal']['body'] / 3) for e in ents})
+        band = min(lvls, key=lambda b: abs(3 * b - want))
+        cell = [e for e in ents if round(e['cal']['body'] / 3) == band]
+        key = (part, inst, stroke, band)
+        i = self.rr.get(key, 0)
+        self.rr[key] = i + 1
+        ent = cell[i % len(cell)]
+        last = self.rr.get(('last', part, stroke))
+        alt = ''
+        if last and last[0] == ent['path'] and t - last[1] < REPEAT_S:
+            pool = [e for e in ents if e['path'] != ent['path']]
+            if pool:
+                ent = min(pool, key=lambda e: abs(e['cal']['body'] - want))
+                alt = 'neighbour'
+        self.rr[('last', part, stroke)] = (ent['path'], t)
+        # level: the stroke sits at the dynamic (its recorded level brought to -20 dBFS + target); at most 12 dB of
+        # correction, so a soft stroke stays a soft stroke
+        g = -20.0 + target - ent['cal']['body']
+        g = float(np.clip(g, -20.0 + target - top - 12, -20.0 + target - top + 12))
+        return ent, g, alt
+
+
+# ---------------------------------------------------------------------------------------------------- helpers
+
+def _fade_in(n):
+    return np.sin(np.linspace(0, np.pi / 2, max(1, n)))[:, None]
+
+
+def _fade_out(n):
+    return np.cos(np.linspace(0, np.pi / 2, max(1, n)))[:, None]
+
+
+def _xf_join(a, b, n):
+    """Crossfade the end of a into the start of b over n samples; gains compensated for the two chunks' measured
+    correlation, so neither a dip (uncorrelated) nor a bump (in phase) appears."""
+    n = min(n, len(a), len(b))
+    if n <= 1:
+        return np.concatenate([a, b])
+    x, y = a[-n:], b[:n]
+    rho = float(np.sum(x * y) / (np.sqrt(np.sum(x * x) * np.sum(y * y)) + 1e-12))
+    t = np.linspace(0, 1, n)
+    go, gi = np.cos(t * np.pi / 2), np.sin(t * np.pi / 2)
+    comp = 1.0 / np.sqrt(np.maximum(0.25, go ** 2 + gi ** 2 + 2 * go * gi * rho))
+    mid = x * (go * comp)[:, None] + y * (gi * comp)[:, None]
+    return np.concatenate([a[:-n], mid, b[n:]])
+
+
+def _extend(y, a, b, need):
+    """y lengthened to `need` samples by looping its steady body y[a:b] (correlation-compensated crossfades)."""
+    out = y
+    seg = y[a:b]
+    xf = min(int(0.12 * SR), len(seg) // 3)
+    k = 0
+    while len(out) < need:
+        s = seg[(k * int(0.37 * SR)) % max(1, len(seg) // 2):] if k else seg   # vary the loop entry
+        if len(s) < 2 * xf:
+            s = seg
+        out = _xf_join(out, s, xf)
+        k += 1
+    return out
+
+
+def _add(a, b):
+    if len(a) < len(b):
+        a, b = b, a
+    a = a.copy()
+    a[:len(b)] += b
+    return a
+
+
+def _env_rms(y, i, w):
+    i = int(np.clip(i, 0, max(0, len(y) - 1)))
+    seg = y[max(0, i - w // 2):i + w // 2]
+    return float(np.sqrt(np.mean(seg ** 2)) + 1e-9) if len(seg) else 1e-9
+
+
+def _tilt(y, db, hz=2500.0):
+    """Static first-order high shelf (dB above ~hz)."""
+    if abs(db) < 0.05:
         return y
+    b, a = signal.butter(1, hz, 'highpass', fs=SR)
+    hi = signal.lfilter(b, a, y, axis=0)
+    return (y + hi * (10 ** (db / 20) - 1)).astype(np.float32)
 
 
-def _swell(n, kind):
+def _tilt_curve(y, db_curve, hz=2500.0):
+    b, a = signal.butter(1, hz, 'highpass', fs=SR)
+    hi = signal.lfilter(b, a, y, axis=0)
+    return (y + hi * (10 ** (db_curve / 20) - 1)[:, None]).astype(np.float32)
+
+
+def _swell_db(n, kind):
     if not kind or n <= 1:
-        return 1.0
+        return None
     x = np.linspace(0, 1, n)
     if kind == 'cresc':
         db = -10 + 10 * x
@@ -133,8 +341,8 @@ def _swell(n, kind):
     elif kind == 'swell':   # p < f > p over a long note
         db = -12 + 12 * np.sin(np.pi * x) ** 1.5
     else:
-        return 1.0
-    return (10 ** (db / 20))[:, None]
+        return None
+    return db
 
 
 def _pan(y, pan, width):
@@ -142,83 +350,7 @@ def _pan(y, pan, width):
     side = 0.5 * (y[:, 0] - y[:, 1]) * width
     l, r = mid + side, mid - side
     a = (pan + 1) * np.pi / 4
-    return np.stack([l * np.cos(a) * 1.4142, r * np.sin(a) * 1.4142], axis=1)
-
-
-def render_part(bank, part, spb, total, rng, offset_beats=0.0):
-    """One part's dry stereo signal (total samples)."""
-    out = np.zeros((total, 2), np.float32)
-    is_synth = part.inst in synth.SYNTHS
-    d = None if is_synth else S.INSTR[part.inst]
-    g_inst = 1.0 if is_synth else bank.inst_norm(part.inst) * 10 ** (d.get('gain', 0) / 20)
-    g_part = 10 ** (part.level / 20)
-    prev_end = None
-    for n in sorted(part.notes, key=lambda n: n.t):
-        t0 = (n.t + offset_beats) * spb
-        dur = n.d * spb
-        start = int(round(t0 * SR))
-        if is_synth:
-            y = synth.SYNTHS[part.inst](n.p, dur + 1.5, n.v, rng)
-            y = y.copy()
-        else:
-            ent = bank.pick(part.inst, n.p, n.v, part.name)
-            y = bank.shifted(ent, None if isinstance(n.p, str) else float(n.p))
-            skip = int(n.off * SR)
-            if n.legato and prev_end is not None and abs(prev_end - t0) < 0.08:
-                skip += int(0.07 * SR)   # enter past the bow/tongue attack
-            y = y[skip:].copy()
-            if n.legato and prev_end is not None and abs(prev_end - t0) < 0.08:
-                fi = int(0.035 * SR)
-                y[:fi] *= np.linspace(0, 1, fi)[:, None]
-            kind = d['kind']
-            if kind == 'sus':
-                need = int((dur + (d['release'] if n.rel is None else n.rel)) * SR)
-                if need > len(y) - int(0.3 * SR):
-                    y = _extend(y, need)
-                hold = int(dur * SR)
-                rel = int((d['release'] if n.rel is None else n.rel) * SR)
-                env = np.ones(len(y), np.float32)
-                if n.rel is not None and n.rel >= 0.6:
-                    # a long natural decay: exponential (straight in dB), -60 dB at the release's end
-                    env[hold:hold + rel] = np.exp(-6.91 * np.linspace(0, 1, len(env[hold:hold + rel])))
-                else:
-                    env[hold:hold + rel] = np.cos(np.linspace(0, np.pi / 2, len(env[hold:hold + rel]))) ** 2
-                env[hold + rel:] = 0
-                y = (y * env[:, None])[:hold + rel]
-            else:
-                ring = d.get('ring', 1.0) if n.ring is None else n.ring
-                keep = min(len(y), int((dur + ring) * SR))
-                fade = min(keep, int(0.06 * SR))
-                y = y[:keep]
-                y[keep - fade:] *= np.linspace(1, 0, fade)[:, None] ** 2
-            if d.get('even'):
-                # one continuous velocity curve across the layers (the layer picks the timbre only)
-                y = y * bank.even_gain(part.inst, ent, n.v, d.get('vel_range', 18.0))
-            else:
-                # velocity inside the layer: ±6 dB around the layer's own level
-                y = y * 10 ** (np.clip(8 * (n.v - ent['vrank']), -6, 6) / 20)
-        sw = _swell(int(dur * SR), n.swell)
-        if not np.isscalar(sw):
-            k = min(len(sw), len(y))
-            y[:k] *= sw[:k]
-            y[k:] *= sw[-1]
-        y = _pan(y, part.pan if n.pan is None else n.pan, part.width)
-        y *= g_inst * g_part
-        a = max(0, start)
-        b = min(total, start + len(y))
-        if b > a:
-            out[a:b] += y[a - start:b - start]
-        prev_end = t0 + dur
-    # part EQ
-    if part.hp:
-        sos = signal.butter(2, part.hp, 'highpass', fs=SR, output='sos')
-        out = signal.sosfilt(sos, out, axis=0).astype(np.float32)
-    if part.lp:
-        sos = signal.butter(2, part.lp, 'lowpass', fs=SR, output='sos')
-        out = signal.sosfilt(sos, out, axis=0).astype(np.float32)
-    for f0, gdb, q in part.eq:
-        out = signal.lfilter(*_peaking(f0, gdb, q), out, axis=0).astype(np.float32)
-    return out
+    return np.stack([l * np.cos(a) * 1.4142, r * np.sin(a) * 1.4142], axis=1).astype(np.float32)
 
 
 def _peaking(f0, gain_db, q):
@@ -231,34 +363,360 @@ def _peaking(f0, gain_db, q):
     return b / a[0], a / a[0]
 
 
-def _extend(y, need):
-    """Lengthen a held sample by crossfading copies of its steady middle."""
-    out = y.copy()
-    L = len(y)
-    a, b = int(0.25 * L), int(0.85 * L)
-    xf = int(0.25 * SR)
-    seg = y[a:b]
-    while len(out) < need + xf:
-        tail = out[-xf:] * np.linspace(1, 0, xf)[:, None]
-        head = seg[:xf] * np.linspace(0, 1, xf)[:, None]
-        out = np.concatenate([out[:-xf], tail + head, seg[xf:]])
+def _glide(y, i0, n, semis, dip_db=-4.0):
+    """Portamento on the tail of a note: from sample i0, over n samples, the pitch slides by `semis` (smoothstep) and
+    the level eases by dip_db; the rest of y after the slide keeps the slid pitch."""
+    if i0 >= len(y) - 4:
+        return y
+    tail = len(y) - i0
+    x = np.clip(np.arange(tail) / max(1, n), 0, 1)
+    s = x * x * (3 - 2 * x)
+    rate = 2 ** (semis * s / 12)
+    pos = i0 + np.concatenate([[0], np.cumsum(rate[:-1])])
+    keep = pos < len(y) - 1
+    pos = pos[keep]
+    out = np.empty((len(pos), 2), np.float32)
+    idx = np.arange(len(y))
+    for c in range(2):
+        out[:, c] = np.interp(pos, idx, y[:, c])
+    out *= (10 ** (dip_db * s[keep] / 20))[:, None]
+    return np.concatenate([y[:i0], out])
+
+
+# ---------------------------------------------------------------------------------------------------- notes
+
+def _sus_buffer(bank, d, ent, target_pitch, skip_s, hold_s, end, xf_in_s, xf_out_s, rel_s, glide=None):
+    """One held note from one sample. skip_s: where in the sample to start (s, original time); hold_s: from that
+    start to the note's end (or to the start of its legato crossfade); end: 'legato' | 'release' | 'exp'."""
+    y, tr = bank.shifted(ent, target_pitch)
+    c = ent['cal']
+    att, rel_at, rel_end = c['att'] * tr, c['rel'] * tr, c['end'] * tr
+    skip = int(skip_s * tr * SR) if skip_s else 0
+    skip = min(skip, max(0, len(y) - int(0.2 * SR)))
+    hold = max(1, int(hold_s * SR))
+    rel_i = int(rel_at * SR)
+    if end == 'legato':
+        tail = int(xf_out_s * SR) + (int(0.35 * SR) if glide else 0)
+    elif end == 'exp':
+        tail = int(rel_s * SR)
+    else:
+        tail = int(0.04 * SR)
+    need = skip + hold + tail
+    body_end = rel_i if c.get('tail') and rel_i > skip + int(0.2 * SR) else len(y) - int(0.05 * SR)
+    if need > body_end:
+        a = int(min(att + 0.12 * tr, 0.45 * body_end / SR) * SR)
+        a = max(a, skip)
+        b = max(a + int(0.3 * SR), body_end - int(0.05 * SR))
+        body = _extend(y[:body_end], a, min(b, body_end), need)
+    else:
+        body = y[:need]
+    body = body[skip:need].copy()
+    if xf_in_s:
+        # a legato entry joins at the sample's attack end; where that is capped (a very slow bow), the remaining
+        # rise is levelled out so the line does not dip
+        a_i = int(att * SR)
+        if a_i > skip + int(0.02 * SR):
+            w = int(0.03 * SR)
+            g0 = float(np.clip(_env_rms(y, a_i, w) / _env_rms(y, skip + w // 2, w), 1.0, 2.5))
+            k = min(len(body), a_i - skip)
+            body[:k] *= np.linspace(g0, 1.0, k)[:, None]
+        k = min(len(body), int(xf_in_s * SR))
+        body[:k] *= _fade_in(k)
+    if end == 'legato':
+        if glide:
+            g0, gn, semis = glide
+            body = _glide(body, max(0, g0), gn, semis)
+        k = int(xf_out_s * SR)
+        h = min(hold, len(body))
+        out = body[:h + k].copy()
+        kk = len(out) - h
+        if kk > 0:
+            out[h:] *= _fade_out(kk)
+        return out
+    if end == 'exp':
+        h = min(hold, len(body))
+        r = len(body) - h
+        body[h:] *= np.exp(-6.91 * np.linspace(0, 1, r))[:, None]
+        return body
+    # natural release: crossfade into the file's own release (the player stopping, then the room)
+    h = min(hold, len(body) - 1)
+    xr = int(0.04 * SR)
+    if c.get('tail') and rel_end > rel_at + 0.1:
+        r0 = max(0, rel_i - int(0.03 * SR))
+        cap = max(0.4, min(1.6, 3 * d.get('release', 0.3))) if rel_s is None else max(0.2, rel_s * 2)
+        r1 = min(len(y), int((rel_end + 0.05) * SR), r0 + int(cap * SR))
+        seg = y[r0:r1].copy()
+        if len(seg) > xr * 2:
+            w = int(0.04 * SR)
+            gm = _env_rms(body, h, w) / _env_rms(y, r0 + w // 2, w)
+            seg *= float(np.clip(gm, 10 ** (-12 / 20), 10 ** (12 / 20)))
+            if r1 < int(rel_end * SR):           # cut before it died: fade its last 80 ms
+                k = min(len(seg), int(0.08 * SR))
+                seg[-k:] *= _fade_out(k) ** 2
+            head = body[:h + xr]
+            return _xf_join(head, seg, xr)
+    rel = int((d.get('release', 0.3) if rel_s is None else rel_s) * SR)
+    out = body[:h].copy()
+    seg = body[h:h + rel].copy() if len(body) > h else np.zeros((0, 2), np.float32)
+    if len(seg) < rel:
+        seg = np.concatenate([seg, np.zeros((rel - len(seg), 2), np.float32)])
+    seg *= np.cos(np.linspace(0, np.pi / 2, rel))[:, None] ** 2
+    return np.concatenate([out, seg])
+
+
+def _short_buffer(bank, ent, target_pitch, skip_s, keep_s):
+    y, tr = bank.shifted(ent, target_pitch)
+    skip = min(int(skip_s * SR), max(0, len(y) - 2))
+    keep = max(1, int(keep_s * SR))
+    z = y[skip:skip + keep].copy()
+    if skip + keep < len(y):
+        pk = float(np.abs(y).max()) + 1e-9
+        lvl = _env_rms(y, skip + keep, int(0.02 * SR))
+        if lvl > pk * 10 ** (-45 / 20):     # still sounding: damp it like a stopped string (-40 dB over 50 ms)
+            k = min(len(z), int(0.05 * SR))
+            z[-k:] *= np.exp(-4.6 * np.linspace(0, 1, k))[:, None]
+        else:
+            k = min(len(z), int(0.015 * SR))
+            z[-k:] *= _fade_out(k)
+    return z
+
+
+def _phrases(notes, tsec, offset_s):
+    """Split a part's notes (sorted) into slurred phrases: a legato note joins the previous one if it starts within
+    80 ms of its end."""
+    out = []
+    prev_end = None
+    for n in notes:
+        t0 = tsec(n.t) + offset_s
+        if n.legato and out and prev_end is not None and abs(prev_end - t0) < 0.08:
+            out[-1].append(n)
+        else:
+            out.append([n])
+        prev_end = tsec(n.t + n.d) + offset_s
     return out
 
 
-def render_stems(bank, score, total_s, offset_beats=0.0, parts=None, humanized=True):
-    """Dry stems {stem: (wet_send_sum, dry_sum)} of the score's parts over total_s seconds."""
-    total = int(round(total_s * SR))
-    rng = np.random.default_rng(score.seed)
-    ps = humanize(score) if humanized else score.parts
-    stems = {}
-    for part in ps:
-        if parts and part.name not in parts:
+def render_part(bank, part, tsec, total, rng, offset_s=0.0, min_start_s=0.0):
+    """One part's dry stereo signal (total samples), already seated (pan, width, distance). tsec(beat) -> seconds."""
+    out = np.zeros((total, 2), np.float32)
+    is_synth = part.inst in synth.SYNTHS
+    d = None if is_synth else S.INSTR[part.inst]
+    fam = seating.family(part.inst)
+    pan, width, row, _ = seating.seat(part)
+    g_part = 10 ** (part.level / 20)
+    xf = XF['strings'] if fam in STRING_FAM else XF['brass'] if fam in BRASS_FAM else XF['winds']
+    porta = part.porta if part.porta is not None else PORTA.get(part.inst, 0.0)
+    notes = sorted(part.notes, key=lambda n: n.t)
+
+    def place(y, start_s, n_pan):
+        y = _pan(y, pan if n_pan is None else n_pan, width)
+        y *= g_part
+        start = int(round(start_s * SR))
+        a, b = max(0, start), min(total, start + len(y))
+        if b > a:
+            out[a:b] += y[a - start:b - start]
+
+    if is_synth:
+        for n in notes:
+            t0 = tsec(n.t) + offset_s
+            dur = tsec(n.t + n.d) + offset_s - t0
+            y = synth.SYNTHS[part.inst](n.p, dur + 1.5, n.v, rng).copy()
+            if part.inst == 'lithophone':      # every stone sits at its dynamic, whatever its pitch's partials
+                pk = np.sqrt(np.mean(y[:int(0.4 * SR)] ** 2)) + 1e-9
+                y *= 10 ** ((-20 + 0.6 * dyn_db(n.v)) / 20) / pk
+            sw = _swell_db(int(dur * SR), n.swell)
+            if sw is not None:
+                k = min(len(sw), len(y))
+                y[:k] *= (10 ** (sw[:k] / 20))[:, None]
+                y[k:] *= 10 ** (sw[-1] / 20)
+            place(y, t0, n.pan)
+            bank.log.append(dict(piece=bank.piece, part=part.name, inst=part.inst, t=round(t0, 3), p=n.p,
+                                 synth=True, v=round(n.v, 3)))
+        return _finish(out, part, row)
+
+    main_inst = part.inst
+    for ph in _phrases(notes, tsec, offset_s):
+        inst = main_inst
+        if part.alt and d['kind'] != 'perc':
+            g0 = bank.groups(main_inst)
+            if any(not any(reachable(k, float(n.p)) for k in g0) for n in ph):
+                inst = part.alt          # the whole phrase goes to the alternate player (never note by note)
+        d = S.INSTR[inst]
+        kind = d['kind']
+        times = [(tsec(n.t) + offset_s, tsec(n.t + n.d) + offset_s) for n in ph]
+        targets = [dyn_db(n.v) for n in ph]
+        if kind == 'perc':
+            for n, (t0, t1), tg in zip(ph, times, targets):
+                ent, g, alt = bank.choose_perc(part.name, inst, n.p, tg, t0)
+                g += rng.uniform(-0.5, 0.5)
+                ring = d.get('ring', 1.0) if n.ring is None else n.ring
+                y = _short_buffer(bank, ent, None, n.off, (t1 - t0) + ring) * 10 ** (g / 20)
+                sp = min(ent['cal']['speak'], SPEAK_MAX, max(0.0, t0 - min_start_s))
+                place(y, t0 - sp, n.pan)
+                bank.log.append(dict(piece=bank.piece, part=part.name, inst=inst, t=round(t0, 3), p=n.p,
+                                     path=ent['path'], shift=0.0, layer=0, nlayers=1, target=round(tg, 1),
+                                     alt=alt, legato=False, kind='perc'))
             continue
-        y = render_part(bank, part, score.spb, total, rng, offset_beats)
-        dry, wet = stems.setdefault(part.stem, [np.zeros((total, 2), np.float32), np.zeros((total, 2), np.float32)])
-        dry += y
-        wet += y * part.send
-    return stems
+        # one layer and one source group for a slurred phrase; the layer nearest the phrase's middle dynamic
+        _, ldb = bank.levels(inst)
+        pl = None
+        if len(ph) > 1:
+            pl = min(ldb, key=lambda L: (abs(ldb[L] - float(np.median(targets))), -L))
+        pg = None
+        buf_start = None
+        pieces = []
+        curve_pts = []
+        for i, (n, (t0, t1), tg) in enumerate(zip(ph, times, targets)):
+            pitch = float(n.p)
+            short = kind != 'sus'
+            if short:
+                pitch += rng.uniform(-0.03, 0.03)    # ±3 cents: no two plucks are the same
+            ent, grp, L, alt = bank.choose(part.name, inst, pitch, tg, t0, pl, pg)
+            pg = grp if len(ph) > 1 else None
+            gdb, resid = bank.note_gain_db(inst, ent, tg)
+            c = ent['cal']
+            tr = 2 ** -((pitch - ent['pitch']) / 12)
+            leg_in = i > 0
+            leg_out = i < len(ph) - 1
+            sources = [(ent, gdb, resid, None)]
+            # section strings between two layers: both, at equal power
+            if (not leg_in and not leg_out and d.get('section') and kind == 'sus' and len(ldb) > 1 and not n.swell):
+                lays = sorted(ldb, key=lambda x: ldb[x])
+                lo = [x for x in lays if ldb[x] <= tg]
+                hi = [x for x in lays if ldb[x] > tg]
+                if lo and hi:
+                    a_, b_ = lo[-1], hi[0]
+                    pos = (tg - ldb[a_]) / (ldb[b_] - ldb[a_])
+                    if 0.25 <= pos <= 0.75 and a_ in bank.groups(inst)[grp] and b_ in bank.groups(inst)[grp]:
+                        ea = bank.groups(inst)[grp][a_][0]
+                        eb = bank.groups(inst)[grp][b_][0]
+                        ga, ra = bank.note_gain_db(inst, ea, tg)
+                        gb, rb = bank.note_gain_db(inst, eb, tg)
+                        sources = [(ea, ga, ra, np.cos(pos * np.pi / 2)), (eb, gb, rb, np.sin(pos * np.pi / 2))]
+            # a long swell: the layers cross with the swell (the timbre opens as it grows)
+            dur = t1 - t0
+            if kind == 'sus' and n.swell in ('swell', 'cresc', 'dim', 'arch') and dur >= 1.2 and len(ldb) > 1:
+                L_lo = bank.nearest_layer(inst, list(bank.groups(inst)[grp]), tg - 10)
+                if L_lo != L:
+                    e_lo = bank.groups(inst)[grp][L_lo][0]
+                    g_lo, r_lo = bank.note_gain_db(inst, e_lo, tg)
+                    sources = [(ent, gdb, resid, 'hi'), (e_lo, g_lo, r_lo, 'lo')]
+            if short:
+                ring = d.get('ring', 1.0) if n.ring is None else n.ring
+                y = None
+                for e_, g_, r_, w_ in sources:
+                    z = _short_buffer(bank, e_, pitch, n.off + rng.uniform(0, 0.002), dur + ring)
+                    z = _tilt(z * 10 ** ((g_ + rng.uniform(-0.5, 0.5)) / 20), float(np.clip(0.3 * r_, -3, 3)))
+                    y = z
+                sp = min(c['speak'] * tr, SPEAK_MAX, max(0.0, t0 - min_start_s))
+                place(y, t0 - sp, n.pan)
+            else:
+                if leg_in:
+                    start = t0 - xf / 2
+                    skip = float(np.clip(c['att'], 0.03, 0.35)) + n.off
+                    xin = xf
+                else:
+                    sp = min(c['speak'] * tr, SPEAK_MAX, max(0.0, t0 - min_start_s))
+                    start = t0 - sp
+                    skip = n.off
+                    xin = 0.0
+                glide = None
+                if leg_out:
+                    nt0 = times[i + 1][0]
+                    hold = (nt0 - xf / 2) - start
+                    endm = 'legato'
+                    interval = float(ph[i + 1].p) - float(n.p)
+                    if (porta and abs(interval) >= 3 and dur >= 0.3 and times[i + 1][1] - nt0 >= 0.25 and
+                            rng.random() < porta):
+                        gn = int(0.09 * SR)
+                        glide = (int(hold * SR) - gn, gn + int(xf * SR), 0.9 * interval)
+                elif n.rel is not None and n.rel >= 0.6:
+                    hold, endm = t1 - start, 'exp'
+                else:
+                    hold, endm = t1 - start, 'release'
+                y = None
+                for e_, g_, r_, w_ in sources:
+                    z = _sus_buffer(bank, d, e_, float(n.p), skip, hold, endm, xin, xf, n.rel, glide)
+                    z *= 10 ** (g_ / 20)
+                    if len(ph) == 1:
+                        z = _tilt(z, float(np.clip(0.3 * r_, -3, 3)))
+                    if w_ is not None and not isinstance(w_, str):
+                        z *= w_
+                    if isinstance(w_, str):
+                        sw = _swell_db(int(dur * SR), n.swell)
+                        cur = np.full(len(z), sw[-1])
+                        o = int((t0 - start) * SR)
+                        k = min(len(sw), len(z) - o)
+                        cur[:o] = sw[0]
+                        cur[o:o + k] = sw[:k]
+                        wx = np.clip((cur + 10) / 10, 0, 1)
+                        z *= (np.sin(wx * np.pi / 2) if w_ == 'hi' else np.cos(wx * np.pi / 2))[:, None]
+                    y = z if y is None else _add(y, z)
+                sw = _swell_db(int(dur * SR), n.swell)
+                if sw is not None and n.swell == 'lean' and len(ph) > 1:
+                    # inside a slur the player leans into the line, not into each note: no dip at the joins
+                    h = len(sw) // 2
+                    if leg_in:
+                        sw[:h] = np.maximum(sw[:h], sw[h])
+                    if leg_out:
+                        sw[h:] = np.maximum(sw[h:], sw[h])
+                if sw is not None:
+                    o = int(max(0.0, t0 - start) * SR)
+                    cur = np.full(len(y), sw[-1])
+                    cur[:o] = sw[0]
+                    k = min(len(sw), len(y) - o)
+                    cur[o:o + k] = sw[:k]
+                    y = y * (10 ** (cur / 20))[:, None]
+                if len(ph) == 1:
+                    place(y, start, n.pan)
+                else:
+                    if buf_start is None:
+                        buf_start = start
+                    pieces.append((start, y, n.pan, resid))
+                    curve_pts.append((t0, t1, resid))
+            bank.log.append(dict(piece=bank.piece, part=part.name, inst=inst, t=round(t0, 3), p=n.p,
+                                 path=ent['path'], shift=round(pitch - ent['pitch'], 3), layer=int(L),
+                                 nlayers=len(ldb), target=round(tg, 1), resid=round(resid, 1), alt=alt,
+                                 legato=leg_in, kind=kind, src=round(grp, 1), xfade=len(sources) > 1,
+                                 glide=bool(not short and leg_out and glide)))
+        if pieces:
+            # the phrase's expression: one continuous line through the notes' dynamics (moves over the last third
+            # of each note), driving level and tilt together
+            end = max(s + len(y) / SR for s, y, _, _ in pieces)
+            L_ = int((end - buf_start) * SR) + 1
+            tt = buf_start + np.arange(L_) / SR
+            xs, ys = [], []
+            for k, (a, b, r) in enumerate(curve_pts):
+                xs.append(a)
+                ys.append(r)
+                if k + 1 < len(curve_pts):
+                    xs.append(max(a + 0.01, b - max(0.12, (b - a) / 3)))
+                    ys.append(r)
+            cur = np.interp(tt, xs, ys)
+            buf = np.zeros((L_, 2), np.float32)
+            for s, y, _, r in pieces:   # each note already carries its own level: the line moves it toward the next
+                o = int(round((s - buf_start) * SR))
+                k = min(len(y), L_ - o)
+                buf[o:o + k] += y[:k] * (10 ** ((cur[o:o + k] - r) / 20))[:, None]
+            buf = _tilt_curve(buf, np.clip(0.3 * cur, -3, 3))
+            place(buf, buf_start, pieces[0][2])
+    return _finish(out, part, row)
+
+
+def _finish(out, part, row):
+    air = seating.ROW_AIR_DB[row]
+    if air:
+        sos = signal.butter(1, 5000, 'highpass', fs=SR, output='sos')
+        out = out + signal.sosfilt(sos, out, axis=0).astype(np.float32) * (10 ** (air / 20) - 1)
+    if part.hp:
+        sos = signal.butter(2, part.hp, 'highpass', fs=SR, output='sos')
+        out = signal.sosfilt(sos, out, axis=0).astype(np.float32)
+    if part.lp:
+        sos = signal.butter(2, part.lp, 'lowpass', fs=SR, output='sos')
+        out = signal.sosfilt(sos, out, axis=0).astype(np.float32)
+    for f0, gdb, q in part.eq:
+        out = signal.lfilter(*_peaking(f0, gdb, q), out, axis=0).astype(np.float32)
+    return out.astype(np.float32)
 
 
 def write(path, y, sr=SR):

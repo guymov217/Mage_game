@@ -14,7 +14,7 @@ import os
 
 import numpy as np
 
-from omusic import check, master, room
+from omusic import check, master
 from omusic.build import render_section, mix
 from omusic.render import SR
 
@@ -22,15 +22,12 @@ TARGET = dict(a=-19.0, b=-18.0, final=-17.0, prefinal=-21.0, win=-18.0, lose=-18
 SWITCH_FADE_MS = 4.0     # the engine's fade at a bar-synced layer switch (data/music.json)
 
 
-def _air_trim(y, loop=False):
-    """Battle layers keep the air clear for the effects: a gentle 2nd-order low-pass at 9 kHz on the mix.
-    A loop is filtered circularly (tiled three times, the middle kept) so the filter adds no seam."""
-    from scipy import signal
-    sos = signal.butter(2, 9000, 'lowpass', fs=SR, output='sos')
-    if loop:
-        n = len(y)
-        return signal.sosfilt(sos, np.concatenate([y, y, y]), axis=0)[n:2 * n].astype(np.float32)
-    return signal.sosfilt(sos, y, axis=0).astype(np.float32)
+# the spell band's dip on the motif / pulse / colour buses (dB at 2.2 kHz, Q 0.7; omusic/mixbus.py): wide and gentle,
+# deeper in the final test (the densest layer), none in the stings (the round is over)
+SPELL_DIP = dict(a=-2.5, b=-3.0, prefinal=-2.5, final=-4.5, win=0.0, lose=0.0)
+# the final also opens a wider spell window (1.3 and 3 kHz on every stem): measured against the SFX reel, the 2.2 kHz
+# dip alone left 24-28 % of spell onsets hidden under the finals (check.spell_masking; target under 15 %)
+SPELL_WINDOW = dict(final=-5.0)
 
 
 def _first_bar(score):
@@ -59,7 +56,7 @@ def trim_sting(y, floor_db=-60.0, tail_s=0.25):
 def build(bank, mapid, env):
     mod = importlib.import_module(f'score.{mapid}')
     ogg, mp3, out_dir, screens, report = env['ogg'], env['mp3'], env['OUT'], env['SCREENS'], env['REPORT']
-    ir = room.make_ir(rt60=mod.RT60, seed=len(mapid))
+    hall = mapid                       # omusic/space.py HALLS: this map's own simulated room
     bar_s = mod.BAR_S
     files = {}
     rep = {}
@@ -67,19 +64,23 @@ def build(bank, mapid, env):
     offsets = {}
     for layer, fn in mod.LAYER_FNS.items():
         score = fn()
+        dip = dict(spell_dip_db=SPELL_DIP.get(layer, 0.0), spell_window_db=SPELL_WINDOW.get(layer, 0.0))
+        lab = f'{mapid}_{layer}'
         if layer in ('a', 'b', 'final') and layer in entries:
             nb = int(round(bar_s * SR))
-            stems = render_section(bank, score, ir, loop=True)
-            st1 = render_section(bank, _first_bar(score), ir, loop=False, length_s=bar_s)
+            stems = render_section(bank, score, hall, loop=True, **dip, label=lab)
+            st1 = render_section(bank, _first_bar(score), hall, loop=False, length_s=bar_s, **dip,
+                                 label=lab + '_entry')
             # the one-shot (or none: then the entry bar is just the layer's bar 1 played fresh, so the layer starts
             # from the pre-final's silence instead of mid-texture with its own folded tail)
-            hit = (render_section(bank, entries[layer](), ir, loop=False, length_s=bar_s) if entries[layer]
+            hit = (render_section(bank, entries[layer](), hall, loop=False, length_s=bar_s, label=lab + '_hit')
+                   if entries[layer]
                    else {k: np.zeros_like(v[:nb]) for k, v in stems.items()})
             fo = int(0.3 * SR)
             for k in hit:   # the one-shot has rung out by the bar line; a safety fade over its last 0.3 s
                 hit[k][-fo:] *= (np.cos(np.linspace(0, np.pi / 2, fo)) ** 2)[:, None]
-            loop_raw = _air_trim(mix(stems), loop=True)
-            ent_raw = _air_trim(mix(st1) + mix(hit))
+            loop_raw = mix(stems)
+            ent_raw = mix(st1) + mix(hit)
             mst, g = master.master_entry_loop(ent_raw, loop_raw, TARGET[layer], -1.0)
             # stems with the same layout (entry bar: the layer's own bar 1 fresh; the one-shot in the low stem)
             stems = {k: np.concatenate([st1[k] + (hit[k] if k in hit else 0), z[nb:], z[:nb]])
@@ -91,14 +92,14 @@ def build(bank, mapid, env):
             r['loop_offset_s'] = round(nb / SR, 6)
             r['bars'] = score.bars + 1
         elif layer in ('a', 'b', 'final'):
-            stems = render_section(bank, score, ir, loop=True)
-            y = _air_trim(mix(stems), loop=True)
+            stems = render_section(bank, score, hall, loop=True, **dip, label=lab)
+            y = mix(stems)
             mst, g = master.master_loop(y, TARGET[layer], -1.0)
             r = check.report(mst, bar_s=bar_s, beats=4, loop=True)
             r['bars'] = score.bars
         elif layer == 'prefinal':
-            stems = render_section(bank, score, ir, loop=False, length_s=bar_s)
-            y = _air_trim(mix(stems))
+            stems = render_section(bank, score, hall, loop=False, length_s=bar_s, **dip, label=lab)
+            y = mix(stems)
             fade = int(0.25 * SR)
             y[-fade:] *= np.linspace(1, 0, fade)[:, None] ** 2
             # loudness of a 1-bar clip: set by its gain against the B layer's gain, not by gating a short file
@@ -106,8 +107,8 @@ def build(bank, mapid, env):
             g = None
             r = None
         else:   # stings: linear, ring to silence, trailing silence cut
-            stems = render_section(bank, score, ir, loop=False, tail_s=4.0)
-            y = _air_trim(mix(stems))
+            stems = render_section(bank, score, hall, loop=False, tail_s=4.0, **dip, label=lab)
+            y = mix(stems)
             mst = trim_sting(master.master(y, TARGET[layer], -1.0))
             g = 10 ** ((TARGET[layer] - master.loudness(master.highpass(y))) / 20)
             r = check.report(mst)
@@ -116,7 +117,7 @@ def build(bank, mapid, env):
             rep[layer] = r
     # pre-final: one bar, its loudness set directly (-21 LUFS, measured on the clip)
     pre, pstems, _ = files['prefinal']
-    y = master.highpass(_air_trim(mix(pstems)))
+    y = master.highpass(mix(pstems))
     fade = int(0.25 * SR)
     y[-fade:] *= np.linspace(1, 0, fade)[:, None] ** 2
     gp = 10 ** ((TARGET['prefinal'] - master.loudness(y)) / 20)
@@ -127,6 +128,7 @@ def build(bank, mapid, env):
     # write files + stems
     for layer, (y, stems, g) in files.items():
         ogg(y, os.path.join(out_dir, f'{mapid}_{layer}_own.ogg'))
+        env['save_wav'](y, f'{mapid}_{layer}_own.wav')
         if layer in ('a', 'b', 'final') and g is not None:
             for s, z in stems.items():
                 if np.any(z):

@@ -1,4 +1,5 @@
-"""Mastering: high-pass, gentle bus compression, loudness, a 4x-oversampled true-peak limiter.
+"""Mastering: high-pass, lows in mono below 120 Hz, gentle bus compression, loudness, a 4x-oversampled true-peak
+limiter.
 
 Loops are mastered circularly: the loop is tiled three times, processed, and the middle copy kept, so the
 compressor and limiter states match across the seam.
@@ -8,6 +9,15 @@ import pyloudnorm as pyln
 from scipy import signal
 
 SR = 48000
+
+
+def mono_lows(x, hz=120.0):
+    mid = 0.5 * (x[:, 0] + x[:, 1])
+    side = 0.5 * (x[:, 0] - x[:, 1])
+    sos = signal.butter(4, hz, 'highpass', fs=SR, output='sos')
+    side = signal.sosfilt(sos, side)
+    return np.stack([mid + side, mid - side], axis=1).astype(np.float32)
+
 
 
 def highpass(x, hz=35.0):
@@ -93,7 +103,7 @@ def loudness(x):
 
 
 def master(x, lufs, tp=-1.0, comp=True, hp=35.0):
-    x = highpass(x, hp)
+    x = mono_lows(highpass(x, hp))
     if comp:
         x = compress(x)
     for _ in range(3):
@@ -107,7 +117,7 @@ def master(x, lufs, tp=-1.0, comp=True, hp=35.0):
 def master_loop(loop, lufs, tp=-1.0, comp=True):
     n = len(loop)
     t3 = np.concatenate([loop, loop, loop])
-    t3 = highpass(t3)
+    t3 = mono_lows(highpass(t3))
     if comp:
         t3 = compress(t3)
     mid = t3[n:2 * n]
@@ -130,7 +140,7 @@ def master_entry_loop(entry, loop, lufs, tp=-1.0, comp=True):
     n, ne = len(loop), len(entry)
     body = np.concatenate([loop[ne:], loop[:ne]])
     t = np.concatenate([loop, entry, body, loop[ne:]])
-    t = highpass(t)
+    t = mono_lows(highpass(t))
     if comp:
         t = compress(t)
     a = n

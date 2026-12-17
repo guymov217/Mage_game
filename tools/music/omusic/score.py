@@ -36,8 +36,11 @@ class Part:
     send: float = 0.25      # reverb send (linear)
     hp: float = 0.0         # high-pass Hz (0 = off)
     lp: float = 0.0         # low-pass Hz (0 = off)
-    tight: float = 1.0      # humanize scale (0 = robot, 1 = the default ±8 ms / ±6 vel)
+    tight: float = 1.0      # humanize scale (0 = robot, 1 = the section's own timing habits, seating.py)
     eq: tuple = ()          # peaking filters ((hz, dB, Q), ...): e.g. a presence cut to keep the spell window clear
+    seat: str = ''          # '' = the seating plan (seating.py); 'own' = keep this part's pan and width
+    porta: float = None     # portamento chance on wide legato leaps (None = the instrument's default)
+    alt: str = ''           # a second player for whole phrases this instrument cannot reach within 2 semitones
     notes: list = field(default_factory=list)
 
     def add(self, t, d, p, v=0.7, **kw):
@@ -66,11 +69,23 @@ class Score:
     bars: int
     parts: list = field(default_factory=list)
     seed: int = 1
+    rubato: list = field(default_factory=list)   # [(first_bar, end_bar)]: phrases that breathe (time_s)
 
     @property
     def spb(self):
         return 60.0 / self.bpm
 
+    def time_s(self, beat):
+        """Seconds of a beat position. Without rubato: beat * spb. With rubato, each listed phrase (bars
+        [first_bar, end_bar)) keeps its start and end exactly on the grid, so loop points and section times do not
+        move, but inside it the players press on a little in the middle and broaden into the cadence: the last bar
+        about 5 % slower, and its last beat held a breath longer (about 90 ms at 75 BPM) before the next phrase."""
+        t = beat * self.spb
+        for b0, b1 in self.rubato:
+            a, e = (b0 - 1) * self.beats_per_bar, (b1 - 1) * self.beats_per_bar
+            if a <= beat <= e:
+                return a * self.spb + _warp(beat - a, e - a, self.beats_per_bar) * self.spb
+        return t
     def part(self, *a, **kw):
         p = Part(*a, **kw)
         self.parts.append(p)
@@ -81,19 +96,47 @@ class Score:
         return (n - 1) * self.beats_per_bar + (beat - 1)
 
 
-def humanize(score, ms=8.0, vel=0.06):
-    """Seeded, deterministic: timing ±ms, velocity ±vel; grid notes untouched. Returns a new list of parts."""
+def _warp(x, L, bpb):
+    """Rubato inside one phrase of L beats: position x (beats) -> warped beats, warp(0) = 0, warp(L) = L.
+    Local beat length 1 + r(x): r rises smoothly to +5 % over the last bar and +12 % over the last beat (the breath);
+    every earlier beat is shortened by the same small amount so the phrase keeps its length."""
+    import numpy as np
+    xs = np.linspace(0, L, int(L * 32) + 1)
+    rit = np.clip((xs - (L - bpb)) / bpb, 0, 1) ** 2 * 0.05 + np.clip((xs - (L - 1)), 0, 1) * 0.07
+    extra = np.trapezoid(rit, xs) if hasattr(np, 'trapezoid') else np.trapz(rit, xs)
+    press = extra / max(1e-9, L - bpb)
+    rate = 1 + rit - np.where(xs < L - bpb, press, 0.0)
+    cum = np.concatenate([[0], np.cumsum(0.5 * (rate[1:] + rate[:-1]) * np.diff(xs))])
+    cum *= L / cum[-1]
+    return float(np.interp(x, xs, cum))
+
+
+def humanize(score, ms=None, vel=0.035):
+    """Seeded, deterministic, shaped like players rather than dice (no str hash; random.Random per part):
+    - each section sits at its habitual place against the beat (seating.timing: low strings and brass a few ms late,
+      plucks and percussion on it), plus a per-piece offset of ±3 ms for that section;
+    - inside a part the timing drifts (AR(1): each note keeps 60 % of the last one's deviation), spread by the
+      section's own jitter, so a player rushes or drags a little over a few notes instead of jittering note to note;
+    - velocity drifts the same way (±vel), on top of the score's own phrase dynamics.
+    Grid notes (low hits on the beat) and tight=0 parts are untouched. Returns a new list of parts."""
+    from . import seating
     out = []
     for part in score.parts:
-        r = random.Random(f'{score.seed}:{part.name}')   # stable across runs (no str hash)
+        r = random.Random(f'{score.seed}:{part.name}')
+        rs = random.Random(f'{score.seed}:section:{seating.family(part.inst)}')
+        lag, jit = seating.timing(part.inst)
+        lag += rs.uniform(-3, 3)
         notes = []
-        for n in part.notes:
+        e_t = 0.0
+        e_v = 0.0
+        for n in sorted(part.notes, key=lambda n: n.t):
             if n.grid or part.tight == 0:
                 notes.append(n)
                 continue
-            dt = r.gauss(0, ms / 2.5) / 1000.0 * part.tight / score.spb   # beats
-            dt = max(-ms, min(ms, dt * 1000 * score.spb)) / 1000 / score.spb
-            dv = r.gauss(0, vel / 2.0) * part.tight
-            notes.append(replace(n, t=n.t + dt, v=min(1.0, max(0.05, n.v + dv))))
+            e_t = 0.6 * e_t + 0.8 * r.gauss(0, jit)
+            e_v = 0.6 * e_v + 0.8 * r.gauss(0, vel)
+            dt_ms = max(-25.0, min(25.0, (lag + e_t) * part.tight))
+            notes.append(replace(n, t=n.t + dt_ms / 1000.0 / score.spb,
+                                 v=min(1.0, max(0.05, n.v + e_v * part.tight))))
         out.append(replace(part, notes=notes))
     return out

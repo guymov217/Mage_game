@@ -6,6 +6,7 @@ master -> OGG (game), stems, MP3 previews, measurements and pictures.
 
 Outputs: art/music/ours/*.ogg (+ stems/), screens/audio/ (previews, pictures, report.json).
 """
+import gc
 import json
 import os
 import subprocess
@@ -18,7 +19,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 REPO = os.path.abspath(os.path.join(HERE, '..', '..'))
 
-from omusic import check, master, room  # noqa: E402
+from omusic import check, master  # noqa: E402
 from omusic.build import render_section, mix, STEMS  # noqa: E402
 from omusic.render import Bank, SR  # noqa: E402
 
@@ -60,14 +61,13 @@ def save_wav(y, name):
 
 def build_theme(bank):
     from score import theme
-    ir = room.make_ir(rt60=0.85, seed=3)
     bar_s = 4 * 60 / theme.BPM
     nb = int(round(bar_s * SR))
     n_loop = 8 * nb
     a = 36 * nb                                # bar 37 starts at 115.2 s
     loop_at = 37 * bar_s                       # the loop starts at bar 38: 118.4 s
-    main = render_section(bank, theme.main(), ir, loop=False, tail_s=3.0)
-    tail = render_section(bank, theme.tail(), ir, loop=True)
+    main = render_section(bank, theme.main(), 'theme', loop=False, tail_s=3.0, label='theme')
+    tail = render_section(bank, theme.tail(), 'theme', loop=True, label='theme_tail')
     # A3 rings out naturally in the hall: bar 37 is the tail loop's first bar WITH the ring-out of bars 1-36 laid
     # over it (3 s, room and releases, gone well inside the bar). Bars 38-45 are the tail loop rotated by one bar
     # (its bars 2-8, then its bar 1 again), so the file loops from bar 38 onto a region that is exactly the folded
@@ -126,6 +126,24 @@ def main():
         else:
             from score import battle
             battle.build(bank, w, globals())
+        bank.drop_caches()
+        gc.collect()
+    # the sampler's quality gates, per piece (omusic/check.py notes_report)
+    pieces = sorted({e['piece'].split('_')[0] for e in bank.log})
+    for p in pieces:
+        REPORT.setdefault(p, {})['sampler'] = check.notes_report([e for e in bank.log if e['piece'].startswith(p)])
+        print(p, json.dumps(REPORT[p]['sampler']))
+    reel = os.environ.get('ORDAN_SFX_REEL', '')
+    if reel and os.path.exists(reel):
+        z, _ = sf.read(reel, dtype='float32', always_2d=True)
+        for p in pieces:
+            for layer in ('a', 'b', 'final'):
+                f = os.path.join(WORK, f'{p}_{layer}_own.wav')
+                if os.path.exists(f):
+                    y, _ = sf.read(f, dtype='float32')
+                    off = int(round(REPORT[p].get(layer, {}).get('loop_offset_s', 0) * SR))
+                    REPORT[p][layer]['spell_masking'] = check.spell_masking(y, z, off)
+                    print(p, layer, REPORT[p][layer]['spell_masking'])
     rp = os.path.join(SCREENS, 'music_ours_report.json')
     old = json.load(open(rp)) if os.path.exists(rp) else {}
     old.update(REPORT)

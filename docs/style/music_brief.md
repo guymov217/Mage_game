@@ -495,19 +495,32 @@ and part of what Guy chooses between.
 
 - **Score as code:** tools/music/score/<piece>.py writes the notes (pitch, start in bars and beats, length,
   velocity, articulation, instrument, pan) from the sketches in sections 3-6. The motif is one shared module, so
-  every piece quotes the same notes. Deterministic (seeded humanize: timing ±8 ms, velocity ±6; never on the
-  grid-critical low hits).
-- **Renderer:** our own numpy sampler (tools/music/render.py): picks the nearest sample by pitch and velocity
-  layer, round-robins, pitch-shifts at most ±2 semitones (resampling), envelopes per articulation, equal-power pan.
-  Optional: write MIDI with mido for checking in a notation viewer.
+  every piece quotes the same notes. Deterministic (seeded humanize shaped like players: each section's habitual
+  lag, a drift over a few notes rather than per-note dice; the theme's phrases breathe into their cadences while
+  every section start stays on the grid; never on the grid-critical low hits).
+- **Renderer (engine 2, tools/music/omusic/render.py):** our own numpy sampler. No note further than 2 semitones from
+  a recorded sample (a build error: the score is re-voiced instead); every sample is calibrated (level, speaking
+  time, attack end, recorded release), so velocity is a dynamic in dB that picks the layer by its measured level
+  (section strings crossfade two layers; long swells crossfade layers with the swell); one source and layer per
+  slurred phrase with a continuous expression line; round-robins plus substitutes so a repeat never replays the
+  file just heard; onsets aligned by each sample's speaking time; legato joins at the attack end with an
+  equal-power crossfade and occasional portamento; natural releases from the file's own release; a seating plan
+  (pan, width, row) for every section. Optional: write MIDI with mido for checking in a notation viewer.
 - **Our own synthesis** where no CC0 sample fits: the lithophone (modal synthesis, the slab undercut like a tuned
   bar so its overtones sit at 3x and 6x, in key on every note, with a 0.2 s trace of the stone's own 2.756x mode;
-  the theme only), drones (additive, slow bow-noise, gentle formant), the reversed swells (reversed
-  samples), and Karplus-Strong for a dulcimer if the psaltery samples do not serve.
-- **Room:** our own synthesized room (early reflections plus a short noise-shaped tail), RT60 0.7-0.9 s for the
-  theme and most maps, 1.2 s for the graveyard and the abyss, about 0.5 s for the library. No third-party IR
-  unless it is CC0 and credited.
-- **Mastering:** high-pass 35 Hz, gentle bus compression (2:1, 1-2 dB), loudness to target (pyloudnorm),
+  the theme only; each stone set to its dynamic whatever its partials), drones (additive, slow bow-noise, gentle
+  formant), the reversed swells (reversed samples), and Karplus-Strong for a dulcimer if the psaltery samples do
+  not serve.
+- **Room:** our own simulated room per piece (omusic/space.py: image-source early reflections for six stage seats
+  from the room's geometry, per-row pre-delay and clarity, a statistical late tail), RT60 0.7-0.9 s for the theme
+  and most maps, 1.2 s for the graveyard and the abyss, about 0.5 s for the library; plus a quiet longer bloom
+  (theme 1.9 s, battle 1.2-1.3 s, about 10 dB under the room: a proposal past this RT rule, for Guy's ear;
+  ORDAN_BLOOM=0 turns it off). No third-party IR unless it is CC0 and credited (none is reachable).
+- **Stem buses:** 30 Hz high-pass, low-mid clean-up, in battle a wide gentle dip at 2.2 kHz on the motif / pulse /
+  colour stems (the spell band, instead of low-passing the instruments; the finals add -5 dB at 1.3 and 3 kHz on
+  every stem, measured against the SFX reel), mono below 120 Hz, glue compression
+  (1.5:1, at most 1.5 dB).
+- **Mastering:** high-pass 35 Hz, mono below 120 Hz, gentle bus compression (2:1, 1-2 dB), loudness to target (pyloudnorm),
   true-peak limiter at -1 dBTP (4x oversampled check), 48 kHz.
 
 ### 8.2 CC0 sources (both CC0 1.0, verified 2026-12-17)

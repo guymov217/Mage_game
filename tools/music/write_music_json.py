@@ -12,7 +12,8 @@ REPO = os.path.abspath(os.path.join(HERE, '..', '..'))
 from score import courtyard, library, theme  # noqa: E402
 
 rep = json.load(open(os.path.join(REPO, 'screens', 'audio', 'music_ours_report.json')))
-SRC_OWN = 'ours: score in code (tools/music/score/), CC0 samples (VSCO 2 CE, VCSL) + our own synthesis; art/CREDITS.md'
+SRC_OWN = ('ours: score in code (tools/music/score/), CC0 samples (VSCO 2 CE, VCSL, Karoryfer Meatbass and War Tuba) + '
+           'our own synthesis and simulated rooms; art/CREDITS.md')
 out = {'_about': 'Music files and the values the integration sets on each stream (Godot AudioStreamOggVorbis bpm, '
                   'bar_beats, beat_count, loop, loop_offset). Proposed by docs/style/music_brief.md 5.3; every value '
                   'impl: true (chosen while building). A file with loop_offset > 0 plays from its start once (an entry bar, '

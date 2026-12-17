@@ -10,8 +10,8 @@
    "loop_offset": 118.4,
    "mode": "D dorian (B section D aeolian)",
    "lufs": -16.0,
-   "true_peak": -1.52,
-   "source": "ours: score in code (tools/music/score/), CC0 samples (VSCO 2 CE, VCSL) + our own synthesis; art/CREDITS.md",
+   "true_peak": -1.79,
+   "source": "ours: score in code (tools/music/score/), CC0 samples (VSCO 2 CE, VCSL, Karoryfer Meatbass and War Tuba) + our own synthesis and simulated rooms; art/CREDITS.md",
    "impl": true
   },
   "courtyard_a_own": {
@@ -23,8 +23,8 @@
    "loop_offset": 0.0,
    "mode": "D dorian",
    "lufs": -19.0,
-   "true_peak": -4.86,
-   "source": "ours: score in code (tools/music/score/), CC0 samples (VSCO 2 CE, VCSL) + our own synthesis; art/CREDITS.md",
+   "true_peak": -5.97,
+   "source": "ours: score in code (tools/music/score/), CC0 samples (VSCO 2 CE, VCSL, Karoryfer Meatbass and War Tuba) + our own synthesis and simulated rooms; art/CREDITS.md",
    "impl": true,
    "stems": [
     "res://art/music/ours/stems/courtyard_a_low_own.ogg",
@@ -41,8 +41,8 @@
    "loop_offset": 0.0,
    "mode": "D dorian",
    "lufs": -18.0,
-   "true_peak": -5.13,
-   "source": "ours: score in code (tools/music/score/), CC0 samples (VSCO 2 CE, VCSL) + our own synthesis; art/CREDITS.md",
+   "true_peak": -6.05,
+   "source": "ours: score in code (tools/music/score/), CC0 samples (VSCO 2 CE, VCSL, Karoryfer Meatbass and War Tuba) + our own synthesis and simulated rooms; art/CREDITS.md",
    "impl": true,
    "stems": [
     "res://art/music/ours/stems/courtyard_b_low_own.ogg",
@@ -60,8 +60,8 @@
    "loop_offset": 0.0,
    "mode": "D dorian",
    "lufs": -21.0,
-   "true_peak": -8.88,
-   "source": "ours: score in code (tools/music/score/), CC0 samples (VSCO 2 CE, VCSL) + our own synthesis; art/CREDITS.md",
+   "true_peak": -8.89,
+   "source": "ours: score in code (tools/music/score/), CC0 samples (VSCO 2 CE, VCSL, Karoryfer Meatbass and War Tuba) + our own synthesis and simulated rooms; art/CREDITS.md",
    "impl": true
   },
   "courtyard_final_own": {
@@ -72,9 +72,9 @@
    "loop": true,
    "loop_offset": 1.875,
    "mode": "D aeolian",
-   "lufs": -17.01,
-   "true_peak": -1.3,
-   "source": "ours: score in code (tools/music/score/), CC0 samples (VSCO 2 CE, VCSL) + our own synthesis; art/CREDITS.md",
+   "lufs": -17.0,
+   "true_peak": -3.22,
+   "source": "ours: score in code (tools/music/score/), CC0 samples (VSCO 2 CE, VCSL, Karoryfer Meatbass and War Tuba) + our own synthesis and simulated rooms; art/CREDITS.md",
    "impl": true,
    "stems": [
     "res://art/music/ours/stems/courtyard_final_low_own.ogg",
@@ -91,8 +91,8 @@
    "loop_offset": 0.0,
    "mode": "D dorian",
    "lufs": -18.0,
-   "true_peak": -5.65,
-   "source": "ours: score in code (tools/music/score/), CC0 samples (VSCO 2 CE, VCSL) + our own synthesis; art/CREDITS.md",
+   "true_peak": -4.54,
+   "source": "ours: score in code (tools/music/score/), CC0 samples (VSCO 2 CE, VCSL, Karoryfer Meatbass and War Tuba) + our own synthesis and simulated rooms; art/CREDITS.md",
    "impl": true
   },
   "courtyard_lose_own": {
@@ -104,8 +104,8 @@
    "loop_offset": 0.0,
    "mode": "D aeolian",
    "lufs": -18.0,
-   "true_peak": -5.85,
-   "source": "ours: score in code (tools/music/score/), CC0 samples (VSCO 2 CE, VCSL) + our own synthesis; art/CREDITS.md",
+   "true_peak": -6.28,
+   "source": "ours: score in code (tools/music/score/), CC0 samples (VSCO 2 CE, VCSL, Karoryfer Meatbass and War Tuba) + our own synthesis and simulated rooms; art/CREDITS.md",
    "impl": true
   },
   "courtyard_round": {
@@ -126,8 +126,8 @@
    "loop_offset": 0.0,
    "mode": "G dorian",
    "lufs": -19.0,
-   "true_peak": -4.75,
-   "source": "ours: score in code (tools/music/score/), CC0 samples (VSCO 2 CE, VCSL) + our own synthesis; art/CREDITS.md",
+   "true_peak": -8.52,
+   "source": "ours: score in code (tools/music/score/), CC0 samples (VSCO 2 CE, VCSL, Karoryfer Meatbass and War Tuba) + our own synthesis and simulated rooms; art/CREDITS.md",
    "impl": true,
    "stems": [
     "res://art/music/ours/stems/library_a_low_own.ogg",
@@ -144,8 +144,8 @@
    "loop_offset": 0.0,
    "mode": "G dorian",
    "lufs": -18.0,
-   "true_peak": -2.82,
-   "source": "ours: score in code (tools/music/score/), CC0 samples (VSCO 2 CE, VCSL) + our own synthesis; art/CREDITS.md",
+   "true_peak": -4.79,
+   "source": "ours: score in code (tools/music/score/), CC0 samples (VSCO 2 CE, VCSL, Karoryfer Meatbass and War Tuba) + our own synthesis and simulated rooms; art/CREDITS.md",
    "impl": true,
    "stems": [
     "res://art/music/ours/stems/library_b_low_own.ogg",
@@ -162,8 +162,8 @@
    "loop_offset": 0.0,
    "mode": "G dorian",
    "lufs": -21.0,
-   "true_peak": -9.61,
-   "source": "ours: score in code (tools/music/score/), CC0 samples (VSCO 2 CE, VCSL) + our own synthesis; art/CREDITS.md",
+   "true_peak": -5.42,
+   "source": "ours: score in code (tools/music/score/), CC0 samples (VSCO 2 CE, VCSL, Karoryfer Meatbass and War Tuba) + our own synthesis and simulated rooms; art/CREDITS.md",
    "impl": true
   },
   "library_final_own": {
@@ -174,9 +174,9 @@
    "loop": true,
    "loop_offset": 2.5,
    "mode": "G aeolian",
-   "lufs": -17.02,
+   "lufs": -17.01,
    "true_peak": -1.3,
-   "source": "ours: score in code (tools/music/score/), CC0 samples (VSCO 2 CE, VCSL) + our own synthesis; art/CREDITS.md",
+   "source": "ours: score in code (tools/music/score/), CC0 samples (VSCO 2 CE, VCSL, Karoryfer Meatbass and War Tuba) + our own synthesis and simulated rooms; art/CREDITS.md",
    "impl": true,
    "stems": [
     "res://art/music/ours/stems/library_final_low_own.ogg",
@@ -193,8 +193,8 @@
    "loop_offset": 0.0,
    "mode": "G dorian",
    "lufs": -18.0,
-   "true_peak": -6.94,
-   "source": "ours: score in code (tools/music/score/), CC0 samples (VSCO 2 CE, VCSL) + our own synthesis; art/CREDITS.md",
+   "true_peak": -2.51,
+   "source": "ours: score in code (tools/music/score/), CC0 samples (VSCO 2 CE, VCSL, Karoryfer Meatbass and War Tuba) + our own synthesis and simulated rooms; art/CREDITS.md",
    "impl": true
   },
   "library_lose_own": {
@@ -206,8 +206,8 @@
    "loop_offset": 0.0,
    "mode": "G aeolian",
    "lufs": -18.0,
-   "true_peak": -6.48,
-   "source": "ours: score in code (tools/music/score/), CC0 samples (VSCO 2 CE, VCSL) + our own synthesis; art/CREDITS.md",
+   "true_peak": -6.4,
+   "source": "ours: score in code (tools/music/score/), CC0 samples (VSCO 2 CE, VCSL, Karoryfer Meatbass and War Tuba) + our own synthesis and simulated rooms; art/CREDITS.md",
    "impl": true
   },
   "library_round": {

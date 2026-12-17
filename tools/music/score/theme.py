@@ -82,31 +82,36 @@ def sung(part, notes, phrase_beats=8, base=0.55, span=0.25, lean_beats=1.0):
 
 def main():
     s = Score('Ordan main theme (bars 1-36)', BPM, 4, 36, seed=11)
+    s.rubato = [(5, 13), (13, 21), (21, 29), (29, 37)]   # each 8-bar phrase breathes into its cadence
 
     # ---- players (seating: fiddle centre-left, flute centre-right, horns left, cellos right-centre...)
-    drone = s.part('drone', 'drone', 'low', pan=0.0, level=-13, width=0.8, send=0.25)
-    dbass = s.part('bass_tasto', 'bass_sus', 'low', pan=0.15, level=-2, send=0.3, lp=700)
-    chime = s.part('chime', 'lithophone', 'colour', pan=-0.25, level=-12, send=0.55)
-    fharp = s.part('harp', 'harp', 'colour', pan=0.35, level=-9, send=0.35)
-    fid = s.part('fiddle', 'violin_solo', 'motif', pan=-0.1, level=2.5, width=0.4, send=0.3)
+    drone = s.part('drone', 'drone', 'low', pan=0.0, level=-13.2, width=0.8, send=0.25)
+    dbass = s.part('bass_tasto', 'bass_sus', 'low', pan=0.15, level=5.9, send=0.3)
+    chime = s.part('chime', 'lithophone', 'colour', pan=-0.25, level=0.7, send=0.55)
+    fharp = s.part('harp', 'harp', 'colour', pan=0.35, level=-0.9, send=0.35)
+    fid = s.part('fiddle', 'violin_solo', 'motif', pan=-0.1, level=2.7, width=0.4, send=0.3)
     # a section viola doubles the fiddle in A1 well underneath: it carries the line between the solo samples
-    vdbl = s.part('viola_double', 'viola_sus', 'motif', pan=0.05, level=4, width=0.5, send=0.35, lp=2500)
-    dulc = s.part('dulcimer', 'strumstick', 'pulse', pan=0.3, level=-8, width=0.5, send=0.25, lp=5000)
-    pizzb = s.part('bass_pizz', 'bass_pizz', 'low', pan=0.2, level=-7, send=0.25)
-    pizzc = s.part('cello_pizz', 'cello_pizz', 'low', pan=0.3, level=-9, send=0.25)
-    flute = s.part('flute', 'flute_sus', 'motif', pan=0.2, level=1, width=0.4, send=0.3)
-    clar = s.part('clarinet', 'clarinet_sus', 'motif', pan=-0.3, level=-1.5, width=0.4, send=0.3)
-    bsn = s.part('bassoon', 'bassoon_sus', 'low', pan=-0.15, level=-4, width=0.4, send=0.25)
-    drum = s.part('frame_drum', 'frame_drum', 'pulse', pan=0.1, level=-3, width=0.5, send=0.2, lp=6000)
-    hm1 = s.part('horn_mute1', 'horn_mute', 'motif', pan=-0.5, level=-4, width=0.4, send=0.35)
-    hm2 = s.part('horn_mute2', 'horn_mute', 'motif', pan=0.5, level=-4, width=0.4, send=0.35)
-    cspic = s.part('cello_spic', 'cello_spic', 'pulse', pan=0.35, level=-2, send=0.2)
-    bspic = s.part('bass_spic', 'bass_spic', 'low', pan=0.2, level=-6, send=0.2)
-    bstac = s.part('bassoon_stac', 'bassoon_stac', 'pulse', pan=-0.2, level=-8, send=0.2)
-    timp = s.part('timpani', 'timpani', 'pulse', pan=-0.1, level=6, width=0.6, send=0.3, lp=4000, tight=0.3)
-    horns = s.part('horns', 'horn_sus', 'motif', pan=-0.35, level=-7, width=0.5, send=0.35)
-    cellos = s.part('cellos', 'cello_sus', 'motif', pan=0.35, level=4.5, width=0.6, send=0.3)
-    violas = s.part('violas', 'viola_sus', 'colour', pan=0.15, level=2, width=0.7, send=0.35)
+    vdbl = s.part('viola_double', 'viola_sus', 'motif', pan=0.05, level=-1.3, width=0.5, send=0.35, lp=2500)
+    dulc = s.part('dulcimer', 'strumstick', 'pulse', pan=0.3, level=-3.1, width=0.5, send=0.25, lp=5000)
+    pizzb = s.part('bass_pizz', 'bass_pizz', 'low', pan=0.2, level=2.3, send=0.25)
+    pizzc = s.part('cello_pizz', 'cello_pizz', 'low', pan=0.3, level=2.4, send=0.25)
+    flute = s.part('flute', 'flute_sus', 'motif', pan=0.2, level=4, width=0.4, send=0.3)
+    clar = s.part('clarinet', 'clarinet_sus', 'motif', pan=-0.3, level=3.3, width=0.4, send=0.3)
+    bsn = s.part('bassoon', 'bassoon_sus', 'low', pan=-0.15, level=0.4, width=0.4, send=0.25)
+    drum = s.part('frame_drum', 'frame_drum', 'pulse', pan=0.1, level=0.2, width=0.5, send=0.2, lp=6000)
+    # the two duellists answer from either side of the stage (their own seats, not the horn section's)
+    hm1 = s.part('horn_mute1', 'horn_mute', 'motif', pan=-0.5, level=-2.6, width=0.4, send=0.35, seat='own')
+    hm2 = s.part('horn_mute2', 'horn_mute', 'motif', pan=0.5, level=-5.8, width=0.4, send=0.35, seat='own')
+    cspic = s.part('cello_spic', 'cello_spic', 'pulse', pan=0.35, level=-1.3, send=0.2)
+    bspic = s.part('bass_spic', 'bass_spic', 'low', pan=0.2, level=-2.6, send=0.2)
+    bstac = s.part('bassoon_stac', 'bassoon_stac', 'pulse', pan=-0.2, level=1.5, send=0.2)
+    timp = s.part('timpani', 'timpani', 'pulse', pan=-0.1, level=-0.4, width=0.6, send=0.3, lp=4000, tight=0.3)
+    horns = s.part('horns', 'horn_sus', 'motif', pan=-0.35, level=-2.7, width=0.5, send=0.35)
+    # the violins carry the line at pitch (D4-D5): the CC0 horn has no recording between C4 and D5, so the horns
+    # play the heroic tenor octave (D3-D4) with the cellos instead of being pitch-shifted 3-7 semitones
+    violins = s.part('violins', 'vln_sus', 'motif', pan=-0.4, level=2.1, width=0.7, send=0.3)
+    cellos = s.part('cellos', 'cello_sus', 'motif', pan=0.35, level=-0.9, width=0.6, send=0.3)
+    violas = s.part('violas', 'viola_sus', 'colour', pan=0.15, level=-1.2, width=0.7, send=0.35)
 
     # ---- intro: night court (bars 1-4)
     drone.add(bar(1), 4 * 12 - 1.5 * BPM / 60, 'D2', 0.55, grid=True)   # D2 + A2 until A2 starts (fades over 1.5 s)
@@ -172,13 +177,14 @@ def main():
         cells = [(start + dd - 1, e) for dd, e in STROKE]
         if i < 4:   # one call per bar, alternating sides
             hp = hm1 if i % 2 == 0 else hm2
-            notes = realize(AEO, cells, bar(b), octave=-1 if start >= 4 else 0)
+            # a call on the fifth (A) goes up (A4 E5 F5 E5): the muted horn has no A3 within 2 semitones
+            notes = realize(AEO, cells, bar(b), octave=-1 if start >= 4 and start != 5 else 0)
             line(hp, notes, base=0.6 + 0.04 * i, span=0.15)
         else:       # the duel quickens: calls every half bar, in diminution
-            n1 = realize(AEO, cells, bar(b), octave=-1 if start >= 4 else 0, scale=0.5)
+            n1 = realize(AEO, cells, bar(b), octave=-1 if start >= 4 and start != 5 else 0, scale=0.5)
             ans = {'Dm': 5, 'Bb': 3, 'Gm': 8, 'Am': 5}[c]            # the answer, on the chord's fifth or third
             c2 = [(ans + dd - 1, e) for dd, e in STROKE]
-            n2 = realize(AEO, c2, bar(b, 3), octave=-1, scale=0.5)
+            n2 = realize(AEO, c2, bar(b, 3), octave=-1 if ans != 5 else 0, scale=0.5)
             line(hm1, n1, base=0.68, span=0.12)
             line(hm2, n2, base=0.66, span=0.12)
         r = {'Dm': 'D', 'Bb': 'Bb', 'Gm': 'G', 'Am': 'A'}[c]
@@ -194,17 +200,18 @@ def main():
         drum.add(bar(b, 4), 0.5, 'HitMuted:L', 0.6)
         drum.add(bar(b, 4.5), 0.5, 'Hand:S', 0.25)
         if i % 2 == 0:
-            timp.add(bar(b), 1, 'D2', 0.6, grid=True, ring=1.2)
+            timp.add(bar(b), 1, 'D3', 0.6, grid=True, ring=1.2)
         if c == 'Am':
             timp.add(bar(b, 4), 1, 'A2', 0.5, grid=True, ring=1.0)
 
     # ---- A3 (29-36): the academy; horns and cellos in octaves, plucked runs, violas, harp, drums
     mot = realize(DOR, MOTIF, bar(29))
     mot[-1] = (mot[-1][0], 1.0, mot[-1][2])          # the last D: a breath before the night returns
-    line(horns, mot, base=0.62, span=0.3)
-    line(cellos, [(t, d, p - 12) for t, d, p in mot], base=0.62, span=0.3)
-    horns.notes[-1].rel = 1.1       # the last D decays into the breath (a hall, not a gate)
-    cellos.notes[-1].rel = 1.1
+    line(violins, mot, base=0.66, span=0.3)
+    line(horns, [(t, d, p - 12) for t, d, p in mot], base=0.66, span=0.3)
+    line(cellos, [(t, d, p - 12) for t, d, p in mot], base=0.66, span=0.3)
+    for pt in (violins, horns, cellos):
+        pt.notes[-1].rel = 1.1      # the last D decays into the breath (a hall, not a gate)
     h = harm_at(29)
     ostinato(dulc, 29, h, v=0.45, acc=0.12, runs=True, until=bar(36, 4))
     for t, d, c in h:
@@ -235,8 +242,8 @@ def main():
         else:
             drum.add(bar(b, 3), 0.5, 'Hit:L', 0.6)
         if b in (29, 31, 33, 35):
-            timp.add(bar(b), 1, 'D2' if b != 33 else 'A2', 0.62, grid=True, ring=1.2)
-    timp.add(bar(36, 3), 1, 'D2', 0.55, grid=True, ring=1.4)
+            timp.add(bar(b), 1, 'D3' if b != 33 else 'A2', 0.62, grid=True, ring=1.2)
+    timp.add(bar(36, 3), 1, 'D3', 0.55, grid=True, ring=1.4)
     return s
 
 
@@ -244,10 +251,10 @@ def tail():
     """Bars 37-44 as an 8-bar loop (beats from bar 37 = 0). Dm | Dm | C | C | Dm | Dm | G | G over the D pedal."""
     s = Score('Ordan main theme tail (bars 37-44, loop)', BPM, 4, 8, seed=12)
     drone = s.part('drone', 'drone', 'low', pan=0.0, level=-13, width=0.8, send=0.25)
-    cello = s.part('cello_pp', 'cello_sus', 'low', pan=0.3, level=-8, send=0.35, lp=900)
-    chime = s.part('chime', 'lithophone', 'colour', pan=-0.25, level=-12, send=0.55)
-    fid = s.part('fiddle', 'violin_solo', 'motif', pan=-0.1, level=1.5, width=0.4, send=0.35)
-    harp = s.part('harp', 'harp', 'colour', pan=0.35, level=-11, send=0.4)
+    cello = s.part('cello_pp', 'cello_sus', 'low', pan=0.3, level=-2.6, send=0.35)
+    chime = s.part('chime', 'lithophone', 'colour', pan=-0.25, level=1.6, send=0.55)
+    fid = s.part('fiddle', 'violin_solo', 'motif', pan=-0.1, level=5.1, width=0.4, send=0.35)
+    harp = s.part('harp', 'harp', 'colour', pan=0.35, level=0.9, send=0.4)
 
     def b(n, beat=1.0):
         return (n - 37) * 4 + beat - 1
@@ -257,7 +264,7 @@ def tail():
     drone.add(0, loop_beats, 'A2', 0.45, grid=True)
     for n0, p in [(37, 'D3'), (39, 'C3'), (41, 'D3'), (43, 'B2')]:
         cello.add(b(n0), 7.5, p, 0.3, swell='swell')
-    chime.add(b(37), 4, 'D4', 0.5)
+    chime.add(b(37), 4, 'D4', 0.38)     # the loop head: no louder than the other stones (critic: it jumped ~7 dB)
     chime.add(b(39, 3), 4, 'A4', 0.4)
     chime.add(b(41), 4, 'E5', 0.28)
     chime.add(b(43, 3), 4, 'B4', 0.32)

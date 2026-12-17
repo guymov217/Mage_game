@@ -8,25 +8,36 @@
 
 Composed for Ordan as a score written in code (`tools/music/score/`: theme.py, courtyard.py, library.py, the motif
 in common.py) and rendered by our own sampler, room and mastering (`tools/music/omusic/`, `tools/music/build_ours.py`).
-No AI of any kind made any note or sound of these files. Built 2026-12-17. Same licence as the game.
+No AI of any kind made any note or sound of these files. Built 2026-12-17 (engine 2: calibrated dynamics, legato,
+releases, round-robins, seating, simulated rooms). Same licence as the game.
 
 - `theme_own.ogg` (main theme, 45 bars, loops from bar 38 = 118.4 s), `courtyard_{a,b,prefinal,final,win,lose}_own.ogg`,
   `library_{a,b,prefinal,final,win,lose}_own.ogg`, and their stems in `music/ours/stems/` (low, pulse, motif, colour).
-- Instrument samples, all **CC0 1.0** (public domain dedication; LICENSE files checked by `omusic/samples.py`):
+- Instrument samples, all **CC0 1.0** (public domain dedication; each set's LICENSE file is checked by
+  `omusic/samples.py` at every build):
   - [VSCO 2 Community Edition](https://github.com/sgossner/VSCO-2-CE) by Versilian Studios, commit `440300901dfe`:
     `Strings/Cello Section/{susvib,spic,pizzT,trem}`, `Strings/Solo Contrabass/{Pizz,Spic,SusNV,Trem}`,
-    `Strings/Viola Section/{susvib,spic}`, `Strings/Solo Violin/Arco Vib`, `Woodwinds/Bassoon/{sus,stac}`,
-    `Woodwinds/Clarinet/susLong`, `Woodwinds/Flute/susNV`, `Brass/F Horn/{sus,mute}`, `Brass/Tenor Trombone/sus`,
-    `Brass/Tuba/sus`.
+    `Strings/Viola Section/{susvib,spic}`, `Strings/Violin Section/susVib`, `Strings/Solo Violin/Arco Vib`,
+    `Woodwinds/Bassoon/{sus,stac}`, `Woodwinds/Clarinet/susLong`, `Woodwinds/Flute/susNV`,
+    `Brass/F Horn/{sus,mute}`, `Brass/OldTrombone/Sustain`, `Brass/Tenor Trombone/sus`, `Brass/Tuba/sus`.
+    (Its Readme asks that the samples are not sold as samples and that Versilian Studios / Sam Gossner are
+    credited: we do not sell them, and this line is the credit.)
   - [Versilian Community Sample Library (VCSL)](https://github.com/sgossner/VCSL) by Versilian Studios, commit
     `c1ea7bcc3c73`: `Chordophones/Composite Chordophones/{Concert Harp,Strumstick/Finger}`,
     `Aerophones/Edge-blown Aerophones/Baroque Bass Recorder/Sustain`,
-    `Membranophones/Struck Membranophones/{Frame Drum,Timpani 2/Hit}`. (The upright piano and marimba of the first
-    pass are no longer in any file; `fetch_samples.sh` still fetches them for the maps still to come.)
-  - The samples are not in the repo: `tools/music/fetch_samples.sh` fetches exactly these folders at these commits.
+    `Membranophones/Struck Membranophones/{Frame Drum,Timpani 2/Hit}`.
+  - Karoryfer Lecolds, **Meatbass** (double bass; `Samples/arco`, `Samples/pizz`), sfzinstruments git `ac9e859564bd`,
+    CC0 1.0 (its LICENSE file).
+  - Karoryfer Lecolds, **War Tuba** v1.002 (`Samples/*_sus_cnd.wav`, the condenser-mic sustains), release zip sha256
+    `4f0b065c...91fd88d9` (full sum in tools/music/LIBRARIES.md), CC0 1.0 (its LICENSE file).
+  - The samples are not in the repo: `tools/music/fetch_samples.sh` and `fetch_samples_extra.sh` fetch exactly these
+    sets at these commits / checksums (tools/music/LIBRARIES.md lists every set, its licence text and what it holds).
 - Our own synthesis (`omusic/synth.py`): the stone chimes (modal lithophone, tuned like a real tuned bar) and the
   bowed drone of the theme.
-- Our own room (`omusic/room.py`, synthesized early reflections and tail; no outside impulse response).
+- Our own rooms (`omusic/space.py`): impulse responses computed for each map's room from its geometry and materials
+  with pyroomacoustics (MIT licence; a simulation tool, the IRs are our own synthesis: image-source early
+  reflections per stage seat + a statistical late tail), and a quiet longer "bloom" tail from `omusic/room.py`. No
+  outside impulse response is used.
 
 ## Music, ElevenLabs version (`music/*_el.ogg`): not made yet
 

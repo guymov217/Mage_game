@@ -41,12 +41,12 @@ def harm(start_bar=1, table=MOTIF_HARM):
 
 def layer_a():
     s = Score('Courtyard A: probing', BPM, 4, 8, seed=101)
-    bp = s.part('bass_pizz', 'bass_pizz', 'low', pan=0.15, level=-7.5, send=0.2)
-    cp = s.part('cello_pizz', 'cello_pizz', 'low', pan=0.35, level=-5, send=0.2)
-    ost = s.part('ostinato', 'strumstick', 'pulse', pan=-0.3, level=1, width=0.5, send=0.25, lp=2600)
-    pad = s.part('cello_tasto', 'cello_sus', 'low', pan=0.3, level=-2.5, send=0.3, lp=800)
-    bsn = s.part('bassoon', 'bassoon_sus', 'motif', pan=-0.15, level=-3, width=0.4, send=0.3)
-    rec = s.part('bass_recorder', 'brec_sus', 'motif', pan=0.1, level=-9, width=0.4, send=0.35)
+    bp = s.part('bass_pizz', 'bass_pizz', 'low', pan=0.15, level=2.4, send=0.2)
+    cp = s.part('cello_pizz', 'cello_pizz', 'low', pan=0.35, level=4.6, send=0.2)
+    ost = s.part('ostinato', 'strumstick', 'pulse', pan=-0.3, level=3, width=0.5, send=0.25, lp=2600)
+    pad = s.part('cello_tasto', 'cello_sus', 'low', pan=0.3, level=2.2, send=0.3)
+    bsn = s.part('bassoon', 'bassoon_sus', 'motif', pan=-0.15, level=3.2, width=0.4, send=0.3)
+    rec = s.part('bass_recorder', 'brec_sus', 'motif', pan=0.1, level=4.4, width=0.4, send=0.35)
     tops = {1: ('D4', 'E4'), 2: ('D4', 'E4'), 3: ('D4', 'E4'), 4: ('D4', 'E4'),
             5: ('D4', 'C4'), 6: ('D4', 'E4'), 7: ('B3', 'D4'), 8: ('D4', 'E4')}
     for b in range(1, 9):
@@ -88,18 +88,20 @@ def layer_b():
     the motif in the bassoon, the cellos on the counter-line, the horn calls answer the other way), so the 45 s
     of B in a round never repeat verbatim. Parry rests: beat 4 of bar 8 and of bar 16 (the room rings through)."""
     s = Score('Courtyard B: the exchange', BPM, 4, 16, seed=102)
-    drum = s.part('frame_drum', 'frame_drum', 'pulse', pan=0.05, level=-1, width=0.5, send=0.15, lp=6500)
+    drum = s.part('frame_drum', 'frame_drum', 'pulse', pan=0.05, level=1.3, width=0.5, send=0.15, lp=6500)
     # violas: 3 dB down and darker (2.5 kHz) than the first pass: the spiccato's bite sat in the spell window
-    vsp = s.part('viola_spic', 'viola_spic', 'pulse', pan=-0.35, level=-6, send=0.2, lp=2500)
+    vsp = s.part('viola_spic', 'viola_spic', 'pulse', pan=-0.35, level=-4.1, send=0.2, lp=2500)
     # cellos: the motif (B) / the counter-line (B'); a 3 dB presence cut at 2.5 kHz keeps the spells on top
-    cel = s.part('cellos', 'cello_sus', 'motif', pan=0.3, level=10, width=0.6, send=0.25, lp=6000,
+    cel = s.part('cellos', 'cello_sus', 'motif', pan=0.3, level=7.5, width=0.6, send=0.25, lp=6000,
                  eq=((2500, -3.0, 0.9),))
-    bsn = s.part('bassoon', 'bassoon_sus', 'motif', pan=-0.2, level=-2, width=0.4, send=0.25)
-    bsn_m = s.part('bassoon_motif', 'bassoon_sus', 'motif', pan=-0.2, level=1.5, width=0.4, send=0.25,
+    bsn = s.part('bassoon', 'bassoon_sus', 'motif', pan=-0.2, level=1.5, width=0.4, send=0.25)
+    # B': the motif passes to a horn (D3-D4, the horn's warm middle): the bassoon has no recorded note within
+    # 2 semitones of the motif's E3, the clarinet none near its A2 flick
+    bsn_m = s.part('horn_motif', 'horn_sus', 'motif', pan=-0.2, level=3, width=0.4, send=0.25,
                    eq=((2500, -2.0, 0.9),))
-    bp = s.part('bass_pizz', 'bass_pizz', 'low', pan=0.15, level=-8, send=0.2)
-    hn = s.part('horn', 'horn_sus', 'colour', pan=-0.45, level=4, width=0.5, send=0.4)
-    tasto = s.part('cello_tasto', 'cello_sus', 'low', pan=0.3, level=1, send=0.35, lp=700)
+    bp = s.part('bass_pizz', 'bass_pizz', 'low', pan=0.15, level=3.1, send=0.2)
+    hn = s.part('horn', 'horn_sus', 'colour', pan=-0.45, level=1.3, width=0.5, send=0.4)
+    tasto = s.part('cello_tasto', 'cello_sus', 'low', pan=0.3, level=4.7, send=0.35)
     for half in (0, 8):
         h = harm(1 + half)
         rest_t = bar(8 + half, 4)
@@ -130,7 +132,7 @@ def layer_b():
     for p_, d in COUNTER:
         cn.append((t, d, m(p_)))
         t += d
-    line(bsn, cn, base=0.5, span=0.2)
+    line(bsn, [(a, d, p_ - 12) for a, d, p_ in cn], base=0.5, span=0.2)   # the low bassoon (no E3 recorded)
     # B': the exchange turned round
     mot2 = realize(DOR, MOTIF, bar(9), octave=-1)
     mot2[-1] = (mot2[-1][0], 1.0, mot2[-1][2])
@@ -154,11 +156,11 @@ def layer_b():
 
 def layer_prefinal():
     s = Score('Courtyard pre-final bar', BPM, 4, 1, seed=103)
-    bp = s.part('bass_pizz', 'bass_pizz', 'low', pan=0.15, level=-7.5, send=0.2)
-    cp = s.part('cello_pizz', 'cello_pizz', 'low', pan=0.35, level=-5, send=0.2)
-    ost = s.part('ostinato', 'strumstick', 'pulse', pan=-0.3, level=1, width=0.5, send=0.25, lp=2600)
+    bp = s.part('bass_pizz', 'bass_pizz', 'low', pan=0.15, level=1.4, send=0.2)
+    cp = s.part('cello_pizz', 'cello_pizz', 'low', pan=0.35, level=-1.6, send=0.2)
+    ost = s.part('ostinato', 'strumstick', 'pulse', pan=-0.3, level=2.5, width=0.5, send=0.25, lp=2600)
     # a held breath, not a stop: a pp sul tasto low D under the whole bar, easing away into the downbeat
-    tasto = s.part('cello_tasto', 'cello_sus', 'low', pan=0.3, level=-3, send=0.35, lp=700)
+    tasto = s.part('cello_tasto', 'cello_sus', 'low', pan=0.3, level=1.9, send=0.35)
     bp.add(0, 1, 'D2', 0.6, grid=True, ring=1.4)
     cp.add(0, 1, 'D3', 0.5, ring=1.4)
     tasto.add(0, 3.9, 'D3', 0.34, swell='dim', rel=0.4)
@@ -180,16 +182,18 @@ def layer_final():
     the frame drum two strokes a bar; the trombones' slow stroke covered and dark (cup-mute colour by EQ). The
     floor-drop hit is not in the loop: it is the file's entry bar (final_hit(); battle.py builds bar 1 + loop)."""
     s = Score('Courtyard final test: the Ward goes out', BPM, 4, 8, seed=104)
-    cs = s.part('cello_spic', 'cello_spic', 'pulse', pan=0.35, level=-4.5, send=0.2, lp=1600,
+    cs = s.part('cello_spic', 'cello_spic', 'pulse', pan=0.35, level=-4.3, send=0.2,
                 eq=((2000, -5.0, 0.7),))
-    vs = s.part('viola_spic', 'viola_spic', 'pulse', pan=-0.35, level=-9, send=0.2, lp=3000)
-    tb = s.part('trombones', 'tbn_sus', 'motif', pan=-0.15, level=-3.5, width=0.5, send=0.3, lp=1000,
+    vs = s.part('viola_spic', 'viola_spic', 'pulse', pan=-0.35, level=-7.5, send=0.2, lp=3000)
+    # trombone: VSCO OldTrombone (every whole tone F2-G4, 5 layers, 3 round-robins); the octave below on the tuba
+    # (the trombone has nothing recorded near D2)
+    tb = s.part('trombones', 'otbn_sus', 'motif', pan=-0.15, level=-0.6, width=0.5, send=0.3,
                 eq=((2200, -6.0, 0.7),))
-    tb2 = s.part('bass_trombone', 'tbn_sus', 'motif', pan=0.1, level=1, width=0.5, send=0.3, lp=800)
-    timp = s.part('timpani', 'timpani', 'low', pan=-0.1, level=9, width=0.6, send=0.25, lp=3000, tight=0.3)
-    bs = s.part('bass_spic', 'bass_spic', 'low', pan=0.15, level=0, send=0.15)
-    drum = s.part('frame_drum', 'frame_drum', 'pulse', pan=0.05, level=-2.5, width=0.5, send=0.15, lp=5000)
-    roots1 = {'Dm': 'D1', 'Bb': 'Bb1', 'Gm': 'G1', 'Am': 'A1', 'C': 'C2'}
+    tb2 = s.part('bass_trombone', 'tuba_sus', 'motif', pan=0.1, level=-0.4, width=0.5, send=0.3)
+    timp = s.part('timpani', 'timpani', 'low', pan=-0.1, level=1.9, width=0.6, send=0.25, lp=3000, tight=0.3)
+    bs = s.part('bass_spic', 'bass_spic', 'low', pan=0.15, level=4, send=0.15)
+    drum = s.part('frame_drum', 'frame_drum', 'pulse', pan=0.05, level=2.6, width=0.5, send=0.15, lp=5000)
+    roots1 = {'Dm': 'D2', 'Bb': 'Bb1', 'Gm': 'G1', 'Am': 'A1', 'C': 'C2'}   # D2: the solo bass has no D1
     for i, c in enumerate(FIN_HARM):
         b = i + 1
         dg = FIN_DEG[c]
@@ -205,10 +209,11 @@ def layer_final():
         r1 = roots1[c]
         for o in (0, 1.5, 3.0):
             bs.add(bar(b, 1 + o), 0.5, r1, 0.7 if o == 0 else 0.55, grid=(o == 0))
-        timp.add(bar(b), 0.5, 'D2' if c in ('Dm', 'Bb', 'Gm') else 'A2', 0.62, grid=True, ring=0.5)
-        timp.add(bar(b, 2.5), 0.5, 'A2' if c != 'Am' else 'D2', 0.45, ring=0.4)
+        # timpani tuned A2 - D3 (the lowest recorded CC0 drum is E2: no D2 stroke without shifting)
+        timp.add(bar(b), 0.5, 'D3' if c in ('Dm', 'Bb', 'Gm') else 'A2', 0.62, grid=True, ring=0.5)
+        timp.add(bar(b, 2.5), 0.5, 'A2' if c != 'Am' else 'D3', 0.45, ring=0.4)
         if b % 2 == 0:
-            timp.add(bar(b, 4), 0.5, 'D2', 0.46, ring=0.35)
+            timp.add(bar(b, 4), 0.5, 'D3', 0.46, ring=0.35)
         drum.add(bar(b), 0.5, 'Hit:L', 0.64, grid=True)
         drum.add(bar(b, 2.5), 0.5, 'HitMuted:L', 0.48)
     # trombones: the stroke in augmentation, then the return, twice; bass trombone an octave below
@@ -227,19 +232,19 @@ def layer_final():
 def final_hit():
     """The floor drops: once, on the final test's first downbeat (the file's entry bar, never in the loop)."""
     s = Score('Courtyard final test: the floor drops', BPM, 4, 1, seed=107)
-    hit = s.part('floor_hit', 'bass_pizz', 'low', pan=0.0, level=-4, send=0.3)
+    hit = s.part('floor_hit', 'mbass_pizz', 'low', pan=0.0, level=2.1, send=0.3)   # Meatbass: reaches D1
     hit.add(0, 2, 'D1', 0.9, grid=True, ring=1.4)
     return s
 
 
 def sting_win():
     s = Score('Courtyard win sting', BPM, 4, 3, seed=105)
-    harp = s.part('harp', 'harp', 'motif', pan=0.25, level=-6, send=0.4)
-    dul = s.part('dulcimer', 'strumstick', 'motif', pan=-0.3, level=-6, send=0.35)
-    roll = s.part('dulcimer_roll', 'strumstick', 'colour', pan=-0.1, level=-4, width=0.6, send=0.4)
-    cel = s.part('cellos', 'cello_sus', 'low', pan=0.3, level=10.5, send=0.35)
-    bp = s.part('bass_pizz', 'bass_pizz', 'low', pan=0.1, level=-3, send=0.3)
-    hn = s.part('horn', 'horn_sus', 'colour', pan=-0.4, level=-1, send=0.45)
+    harp = s.part('harp', 'harp', 'motif', pan=0.25, level=2.2, send=0.4)
+    dul = s.part('dulcimer', 'strumstick', 'motif', pan=-0.3, level=0.6, send=0.35)
+    roll = s.part('dulcimer_roll', 'strumstick', 'colour', pan=-0.1, level=0.2, width=0.6, send=0.4)
+    cel = s.part('cellos', 'cello_sus', 'low', pan=0.3, level=6.8, send=0.35)
+    bp = s.part('bass_pizz', 'bass_pizz', 'low', pan=0.1, level=5.5, send=0.3)
+    hn = s.part('horn', 'horn_sus', 'colour', pan=-0.4, level=1.8, send=0.45)
     fl = [('A3', 0.25), ('C4', 0.25), ('D4', 0.5), ('A4', 0.5)]
     t = 0.0
     for p, d in fl:
@@ -254,7 +259,7 @@ def sting_win():
     dul.add(t, 2, 'B4', 0.6, ring=1.8)
     for p in ('D3', 'A3'):
         cel.add(t, 4.2, p, 0.55, swell='dim', rel=0.9)
-    hn.add(t, 4.2, 'E4', 0.42, swell='dim', rel=0.8)
+    hn.add(t, 4.2, 'E3', 0.42, swell='dim', rel=0.8)   # E3: the CC0 horn has no E4 within 2 semitones
     hn.add(t, 4.2, 'B3', 0.4, swell='dim', rel=0.8)
     bp.add(t, 2, 'D2', 0.65, ring=2.5)
     return s
@@ -262,11 +267,11 @@ def sting_win():
 
 def sting_lose():
     s = Score('Courtyard lose sting', BPM, 4, 3, seed=106)
-    cel = s.part('cello', 'cello_sus', 'motif', pan=0.25, level=10, send=0.35)
-    bsn = s.part('bassoon', 'bassoon_sus', 'motif', pan=-0.2, level=-3.3, send=0.35)
-    tb = s.part('trombone', 'tbn_sus', 'low', pan=-0.1, level=4.5, send=0.35)
-    low = s.part('cellos_low', 'cello_sus', 'low', pan=0.3, level=7, send=0.35)
-    bp = s.part('bass', 'bass_sus', 'low', pan=0.1, level=9, send=0.35)
+    cel = s.part('cello', 'cello_sus', 'motif', pan=0.25, level=3.2, send=0.35)
+    bsn = s.part('bassoon', 'bassoon_sus', 'motif', pan=-0.2, level=4.5, send=0.35)
+    tb = s.part('trombone', 'tbn_sus', 'low', pan=-0.1, level=7.3, send=0.35)
+    low = s.part('cellos_low', 'cello_sus', 'low', pan=0.3, level=8.3, send=0.35)
+    bp = s.part('bass', 'mbass_arco', 'low', pan=0.1, level=9.6, send=0.35)   # Meatbass arco: reaches D1
     mel = [('A3', 0.25), ('C4', 0.25), ('D4', 0.5), ('A4', 0.5), ('Bb4', 0.75), ('G4', 0.5), ('F4', 0.75), ('E4', 1.0)]
     t = 0.0
     notes = []
@@ -274,7 +279,7 @@ def sting_lose():
         notes.append((t, d, m(p)))
         t += d
     line(cel, notes, base=0.55, span=0.15)
-    line(bsn, [(a, d, p - 12) for a, d, p in notes], base=0.45, span=0.1)
+    line(bsn, [(a, d, p - 24) for a, d, p in notes], base=0.45, span=0.1)   # the bassoon's bottom (no E3)
     # the dark chord: D-A-Bb, low, pp; held 2 s and let go over 1.5 s (a natural decay, not a cut)
     for p in ('D2', 'A2', 'Bb2'):
         low.add(t, 4.2, p, 0.4, swell='dim', rel=1.5)

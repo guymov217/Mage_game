@@ -50,7 +50,7 @@ def lithophone(midi, dur, vel, rng):
         b, a_ = signal.butter(2, min(0.99, 2 * (1200 + 2000 * vel) / SR))
         y[:len(click)] += 0.25 * vel * signal.lfilter(b, a_, click)
         out[:, ch] = y
-    att = np.minimum(1, t / 0.002)
+    att = np.sin(np.pi / 2 * np.minimum(1, t / 0.005))   # a 5 ms felt-mallet onset (2 ms read as a click)
     out *= att[:, None]
     return (out * 0.35 * (0.3 + 0.7 * vel)).astype(np.float32)
 

@@ -92,6 +92,8 @@ def report(x, bar_s=None, beats=4, loop=False):
         below_40=round(band_share_db(x, 0, 40), 1),
         max_8k_event=round(max_event_above(x, loop=loop), 1),
         secs=round(len(x) / SR, 3),
+        third_oct=third_octaves(x),
+        **stereo(x),
     )
     if bar_s:
         r['parry_dips_db'] = [round(v, 1) for v in parry_rests(x, bar_s, beats)]
@@ -140,3 +142,91 @@ def picture(x, path, title, marks=(), span=None):
     fig.tight_layout()
     fig.savefig(path, dpi=80)
     plt.close(fig)
+
+
+# ------------------------------------------------------------------------------------------- quality gates (engine 2)
+
+def notes_report(log, cap=2.0):
+    """Per-note sampler choices (render.Bank.log) -> shift histogram, layer use, identical repeats, joins."""
+    from collections import defaultdict
+    pitched = [e for e in log if e.get('shift') is not None and not e.get('synth') and e.get('kind') != 'perc']
+    sh = np.array([abs(e['shift']) for e in pitched]) if pitched else np.zeros(1)
+    r = dict(notes=len(log), pitched=len(pitched),
+             shift_max=round(float(sh.max()), 2), shift_median=round(float(np.median(sh)), 2),
+             shift_over_1=round(float(np.mean(sh > 1.0 + 1e-6)) * 100, 1),
+             shift_over_2=round(float(np.mean(sh > cap + 0.3)) * 100, 1))
+    # identical file on a repeat of the same pitch by the same part within 2 s
+    last = {}
+    rep = same = 0
+    per = defaultdict(lambda: [0, 0])
+    for e in sorted([e for e in log if e.get('path')], key=lambda e: e['t']):
+        k = (e.get('piece', ''), e['part'], e['p'] if isinstance(e['p'], str) else round(float(e['p'])))
+        if k in last and e['t'] - last[k][1] < 2.0:
+            rep += 1
+            per[e['inst']][0] += 1
+            if last[k][0] == e['path']:
+                same += 1
+                per[e['inst']][1] += 1
+        last[k] = (e['path'], e['t'])
+    r['repeats_2s'] = rep
+    r['identical_repeats_pct'] = round(100.0 * same / max(1, rep), 1)
+    r['identical_by_inst'] = {k: f'{v[1]}/{v[0]}' for k, v in sorted(per.items()) if v[1]}
+    lay = defaultdict(lambda: defaultdict(int))
+    for e in pitched:
+        if e.get('nlayers', 1) > 1:
+            lay[e['inst']][e['layer']] += 1
+    r['layers'] = {k: dict(sorted(v.items())) for k, v in sorted(lay.items())}
+    r['legato_joins'] = sum(1 for e in log if e.get('legato'))
+    r['portamento'] = sum(1 for e in log if e.get('glide'))
+    r['layer_crossfades'] = sum(1 for e in log if e.get('xfade'))
+    r['rr_substitutes'] = sum(1 for e in log if e.get('alt'))
+    return r
+
+
+def third_octaves(x, centres=(63, 125, 250, 400, 630, 1000, 2000, 4000, 8000, 12500)):
+    """1/3-octave band levels (dB) relative to the mean of the 125 Hz - 1 kHz bands."""
+    mono = x.mean(axis=1)
+    f, p = signal.welch(mono, SR, nperseg=16384)
+
+    def band(fc):
+        lo, hi = fc / 2 ** (1 / 6), fc * 2 ** (1 / 6)
+        return 10 * np.log10(p[(f >= lo) & (f < hi)].sum() + 1e-20)
+    ref_b = [band(fc) for fc in (125, 160, 200, 250, 315, 400, 500, 630, 800, 1000)]
+    ref = 10 * np.log10(np.mean(10 ** (np.array(ref_b) / 10)))
+    return {int(fc): round(float(band(fc) - ref), 1) for fc in centres}
+
+
+def stereo(x):
+    """Low-band (20-150 Hz) left/right correlation and side/mid ratio; overall left/right balance (dB, + = right)."""
+    sos = signal.butter(4, [20, 150], 'bandpass', fs=SR, output='sos')
+    lo = signal.sosfilt(sos, x, axis=0)
+    c = float(np.corrcoef(lo[:, 0], lo[:, 1])[0, 1])
+    mid, side = 0.5 * (lo[:, 0] + lo[:, 1]), 0.5 * (lo[:, 0] - lo[:, 1])
+    sm = 10 * np.log10((np.mean(side ** 2) + 1e-20) / (np.mean(mid ** 2) + 1e-20))
+    bal = 10 * np.log10((np.mean(x[:, 1] ** 2) + 1e-20) / (np.mean(x[:, 0] ** 2) + 1e-20))
+    return dict(low_corr=round(c, 3), low_side_mid_db=round(float(sm), 1), lr_balance_db=round(float(bal), 2))
+
+
+def spell_masking(music, reel, offset=0):
+    """The critic's spell-masking measure: SFX reel events (1-4 kHz onsets) against the music looped under them.
+    Returns the music's 1-4 kHz band level (dB), the median event-to-music gap and the share of events hidden (< 0 dB)."""
+    sos = signal.butter(4, [1000, 4000], 'bandpass', fs=SR, output='sos')
+    s = reel.mean(axis=1) if reel.ndim > 1 else reel
+    sb = signal.sosfilt(sos, s)
+    hop, win = 480, 4800
+
+    def frames(z):
+        return np.array([np.mean(z[i:i + win] ** 2) for i in range(0, len(z) - win, hop)])
+    Ed = 10 * np.log10(frames(sb) + 1e-15)
+    on = []
+    for i in range(10, len(Ed)):
+        if Ed[i] > -45 and Ed[i] - Ed[i - 5] > 10 and (not on or i - on[-1] > 20):
+            on.append(i)
+    m = music.mean(axis=1)[offset:]
+    reps = int(np.ceil(len(s) / len(m))) + 1
+    mb = signal.sosfilt(sos, np.tile(m, reps)[:len(s)])
+    Md = 10 * np.log10(frames(mb) + 1e-15)
+    snr = np.array([Ed[i:i + 2].max() - Md[i:i + 2].max() for i in on])
+    return dict(band_1_4k_db=round(float(10 * np.log10(np.mean(mb ** 2) + 1e-20)), 1),
+                gap_median_db=round(float(np.median(snr)), 1), hidden_pct=round(float(np.mean(snr < 0)) * 100, 1),
+                events=len(on))

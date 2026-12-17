@@ -22,13 +22,31 @@ python3 tools/music/partmeter.py score.courtyard:layer_b    # balance helper: lo
   A layer listed in the map's `ENTRY` gets an entry bar: the file is its bar 1 played fresh (plus a one-shot, e.g.
   the courtyard's floor-drop hit) followed by the loop, and loops from bar 2 (`loop_offset` in data/music.json).
   The theme is 45 bars: bar 37 carries A3's ring-out, the loop is bars 38-45.
-- `omusic/` the toolkit: `notes` (modes; a mode lacking the effects' D F G A C is refused), `score` (notes, parts,
-  seeded humanize ±8 ms / ±0.06 velocity, grid notes untouched), `samples` (instrument map; every sample's pitch is
-  measured, not trusted from its name), `render` (nearest sample by pitch and velocity layer, round-robins,
-  resampling within ±2 semitones, legato entries past the attack, swells, pan/width, part EQ), `synth`
-  (lithophone, bowed drone, Karplus-Strong dulcimer), `room` (synthesized room), `build` (sections; loops are
-  rendered once and their tails folded onto their head, so they repeat without a seam), `master` (35 Hz high-pass,
-  2:1 bus compression, loudness, 4x-oversampled true-peak limiter; loops mastered circularly), `check`.
+- `omusic/` the toolkit (engine 2, docs in each module):
+  - `samples` the instrument map (VSCO 2 CE, VCSL, Karoryfer Meatbass and War Tuba; LICENSE files checked); every
+    sample's pitch is measured, and every sample is calibrated once (body level, speaking time, attack end, where
+    its recorded release starts and dies), cached in `$ORDAN_CC0_SAMPLES/.ordan_index2.json`.
+  - `render` the sampler: no note shifted more than 2 semitones (a build error otherwise; re-voice the score or give
+    the part an `alt` player for whole phrases); velocity is a dynamic in dB and picks the layer by its measured
+    level (no level step at layer boundaries, a matching tilt), section strings crossfade two layers, long swells
+    crossfade layers with the swell; one source and layer per slurred phrase with a continuous expression line;
+    round-robins plus substitutes so a repeat never replays the file just heard; onsets moved early by each
+    sample's speaking time; legato at the attack end with an equal-power crossfade (strings 75 ms, winds 40,
+    brass 50) and occasional portamento on solo violin and cellos; natural releases from the file's own release;
+    looped bodies for long notes; every note logged.
+  - `score` notes, parts, scores; `humanize` = section lag + phrase-shaped drift (not dice); `Score.rubato` lets a
+    phrase breathe into its cadence while its start and end stay on the grid (theme only; battle tempo is exact).
+  - `seating` one stage plan: pan, width, row (front / mid / back) and timing habit per section.
+  - `space` our own simulated rooms (pyroomacoustics image sources for the early reflections of six stage seats,
+    a statistical late tail; per row pre-delay and clarity) plus a quiet longer "bloom" hall (`ORDAN_BLOOM=0` off).
+  - `mixbus` per stem: 30 Hz high-pass, low-mid clean-up, the battle layers' wide spell-band dip at 2.2 kHz (the finals
+    also a wider -5 dB window at 1.3 and 3 kHz on every stem), mono below 120 Hz, glue compression (1.5:1, at most 1.5 dB).
+  - `synth` (lithophone, bowed drone, Karplus-Strong dulcimer), `build` (sections; loops are rendered once and their
+    tails folded onto their head), `master` (35 Hz high-pass, mono lows, 2:1 bus compression, loudness,
+    4x-oversampled true-peak limiter; loops mastered circularly), `check` (loudness, bands, seams, and the quality
+    gates: shift histogram, layer use, identical repeats, 1/3-octave balance, low-band correlation, left/right
+    balance, spell masking against an SFX reel given as `ORDAN_SFX_REEL`).
+  - `room` the first engine's synthesized room (its tail generator is reused for the bloom).
 - Outputs: `art/music/ours/*_own.ogg` (OGG q5, 48 kHz) and `stems/` (q4); `screens/audio/` the theme and the two
   round demos (MP3 320k), spectrogram pictures, seam pictures and `music_ours_report.json`.
 
