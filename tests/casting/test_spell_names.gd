@@ -13,6 +13,9 @@ const NON_LATIN := ["zh_CN", "zh_TW", "ja", "ko", "th", "ru", "uk"]
 const COGNATES := {"fr": ["lance", "nova", "magma", "blizzard"], "it": ["nova", "magma"], "es": ["nova", "magma"],
 	"es_419": ["nova", "magma"], "pt_BR": ["nova", "magma"], "de": ["nova", "magma", "chaos", "phantom", "portal", "frost", "wind"],
 	"pl": [], "tr": ["nova", "magma"]}
+## The matrix's reaction names that are the same word in the language (DESIGN "מטריצת השילובים").
+const REACTION_COGNATES := {"de": ["meteor"], "es": ["eclipse"], "es_419": ["eclipse"], "pt_BR": ["bronze", "eclipse"],
+	"fr": ["bronze", "cascade", "conduction", "cyclone", "glacier", "mirage", "torrent"]}
 const S := RecognitionResult.Size
 
 ## The names every language must show without a gap (the task's sample and the MVP combos).
@@ -218,6 +221,48 @@ func test_every_name_renders_in_every_language() -> void:
 						if nm.contains(SpellNames.MISSING_L) or nm.strip_edges() == "" or _hebrew(nm):
 							gaps.append(nm)
 		check(gaps.is_empty(), "%s: all %d names render whole (%d do not: %s)" % [c, n, gaps.size(), ", ".join(gaps.slice(0, 3))])
+
+
+func test_every_reaction_name_reads_in_every_language() -> void:
+	# Every named reaction and double of the matrix (data/interactions.json "matrix", DESIGN "מטריצת השילובים") in every
+	# form, plain and reversed-large with a third glyph: no gap, no Hebrew, no stray space, no Latin letter in a non-Latin
+	# script, no English word of the canonical name left (cognates aside), every letter drawn by the language's name face.
+	var entries: Array = []
+	for m: Dictionary in _json("res://data/interactions.json")["matrix"]:
+		if m.has("name"):
+			entries.append(m)
+	var latin := RegEx.create_from_string("[A-Za-z]")
+	for c: String in LANGS:
+		var font := OrdanFonts.name_font(c)
+		var bad: Array = []
+		var n := 0
+		for m: Dictionary in entries:
+			for form: String in Grammar.FORMS:
+				for rev: bool in [false, true]:
+					var p := Grammar.name_parts(String(m["subject"]), String(m["payload"]), form, rev, "fire" if rev else "",
+						S.LARGE if rev else S.MEDIUM)
+					var nm := SpellNames.render(p, c)
+					var en := SpellNames.render(p, "en")
+					n += 1
+					var why := ""
+					if nm.contains(SpellNames.MISSING_L) or nm.strip_edges() == "":
+						why = "gap"
+					elif _hebrew(nm):
+						why = "Hebrew"
+					elif nm != nm.strip_edges() or nm.contains("  "):
+						why = "spaces"
+					elif not OrdanFonts.covers(font, nm):
+						why = "font"
+					elif c != "en" and NON_LATIN.has(c) and latin.search(nm) != null:
+						why = "Latin"
+					elif c != "en" and not NON_LATIN.has(c):
+						var cog: Array = COGNATES.get(c, []) + REACTION_COGNATES.get(c, [])
+						var left := _english_left(nm, en, cog)
+						if left != "":
+							why = "English '%s'" % left
+					if why != "":
+						bad.append("%s (%s)" % [nm, why])
+		check(bad.is_empty(), "%s: all %d reaction names read whole (%d do not: %s)" % [c, n, bad.size(), ", ".join(bad.slice(0, 3))])
 
 
 func test_word_order_and_agreement() -> void:
