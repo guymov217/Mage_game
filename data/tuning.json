@@ -269,7 +269,7 @@
   "lib.key_range_m": {"value": 6.0, "impl": true, "doc": "קריאוּת לפני יופי: the key lamps' reach (the spawn's end of the hall only)"},
   "lib.key_ahead_m": {"value": 2.5, "impl": true, "doc": "קריאוּת לפני יופי: each key lamp stands this far in front of its spawn, toward the centre"},
   "lib.key_y_m": {"value": 2.6, "impl": true, "doc": "קריאוּת לפני יופי: and this high"},
-  "lib.shaft_strength": {"value": 0.008, "impl": true, "doc": "המפות: the moon shafts' additive strength (soft, low: never hides a wizard)"},
+  "lib.shaft_strength": {"value": 0.03, "impl": true, "doc": "המפות: the moon shafts' additive strength (soft, low: never hides a wizard)"},
   "lib.dust_count": {"value": 120, "impl": true, "doc": "המפות: motes per dust emitter (two emitters: the shafts and the central chandelier's pool)"},
   "lib.loose_books": {"value": 24, "impl": true, "doc": "המפות: loose books (markers in group animatable_book: the animation school's ammunition)"},
   "wizard.hat_darken": {"value": 0.3, "impl": true, "doc": "מראה: קוסמים, לא גלדיאטורים: the hat is the robe's colour, this much darker (docs/style)"},

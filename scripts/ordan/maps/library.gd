@@ -47,6 +47,7 @@ var _flicker: Array = []         # [light, base energy, phase]
 var _chandeliers: Array = []
 var _creak_t := 0.0
 var _t := 0.0
+var _keys: Array = []         # OmniLight3D: the wizards' key lamps, -x then +x
 
 
 ## The library built under `parent`, with its two duellists and the player on the first.
@@ -158,7 +159,8 @@ func _light() -> void:
 ## lamp in front of each spawn, toward the centre, that lights ONLY what is on visual layer 1 (the wizards; the map's
 ## drawing is on MAP_LAYER): the duellist on that spawn is lit on his front, the side his foe sees, and his own camera
 ## behind him sees his back unlit. Point- and mirror-symmetric (fair); it reaches no further than the spawn's end of
-## the hall. No shadow.
+## the hall. No shadow. When drawn it follows its duellist (_follow_keys): always key_ahead_m in front of him, toward
+## his foe, so a wizard who walks off his spawn stays lit the same way (both the same: fair).
 func _key_lights() -> void:
 	var half := Tuning.f("duel.spawn_distance_m") * 0.5
 	for sx in [-1.0, 1.0]:
@@ -174,6 +176,29 @@ func _key_lights() -> void:
 		k.position = Vector3(sx * (half - Tuning.f("lib.key_ahead_m")), Tuning.f("lib.key_y_m"), 0.0)
 		add_child(k)
 		lights.append(k)
+		_keys.append(k)
+
+
+func _follow_keys() -> void:
+	if wizards.size() < 2 or _keys.size() < 2:
+		return
+	for i in 2:
+		var me: Wizard = wizards[i]
+		var foe: Wizard = wizards[1 - i]
+		if not is_instance_valid(me) or not is_instance_valid(foe):
+			continue
+		var p := _torso(me)
+		var d := _torso(foe) - p
+		d.y = 0.0
+		if d.length() < 0.01:
+			continue
+		var k: OmniLight3D = _keys[0 if (spawns[i] as Marker3D).position.x < 0.0 else 1]
+		var at := p + d.normalized() * Tuning.f("lib.key_ahead_m")
+		k.global_position = Vector3(at.x, Tuning.f("lib.key_y_m"), at.z)
+
+
+func _torso(w: Wizard) -> Vector3:
+	return w.f.torso.global_position if w.f != null and w.f.torso != null else w.global_position
 
 
 ## Everything the map draws on MAP_LAYER (not layer 1): the wizards' key lights pass it by.
@@ -638,6 +663,7 @@ func _process(dt: float) -> void:
 	if headless:
 		return
 	_t += dt
+	_follow_keys()
 	var fl := Tuning.f("lib.flicker")
 	for f in _flicker:
 		var l: Light3D = f[0]

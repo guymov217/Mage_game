@@ -186,7 +186,22 @@ const SHOTS := [
 	["lib_d_gallery", 3.5, Vector3(9.0, 5.1, 7.6), Vector3(0.0, 7.0, -3.0), 62.0],
 ]
 
+## STILLS=lib_wide,lib_duel: only those stills, and the 3D drawing is switched off until 0.3 s before each (lavapipe
+## renders the waiting frames for nothing otherwise).
+var stills_only := OS.get_environment("STILLS")
+
 func _stills() -> void:
+	if stills_only != "":
+		var nxt := 99.0
+		for s in SHOTS:
+			if not stills_only.split(",").has(s[0]):
+				done[s[0]] = true
+			elif not done.has(s[0]):
+				nxt = minf(nxt, float(s[1]))
+		get_viewport().disable_3d = nxt - t > 0.3
+		if nxt > 98.0:
+			_end()
+			return
 	for s in SHOTS:
 		if not done.has(s[0]) and t >= float(s[1]) - 0.1:
 			if not done.has(s[0] + "_pose"):
@@ -247,6 +262,7 @@ func _save(nm: String) -> void:
 
 ## The value pair at one grid position, both directions.
 func _value() -> void:
+	get_viewport().disable_3d = t < 1.3 and not done.has("v")   # (the settling frames are not drawn)
 	if done.has("v") or t < 1.6:
 		return
 	done["v"] = true
