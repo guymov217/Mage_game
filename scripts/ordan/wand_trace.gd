@@ -5,6 +5,9 @@ extends Node3D
 ## caster reads it the right way round, not as in a mirror (the caster, behind it, sees it mirrored). It lives in the world,
 ## so every camera sees it (the foe's too). It grows while the stroke is drawn, unshaded and additive, white-gold until the
 ## glyph's school is known (set_trace_color), sparks at the pen's end; released, it fades out in trace.fade_s and is gone.
+## Parts (step 3, the caster's live reading): a comma starts a new part (mark_part) and each part takes its own glyph's
+## colour (set_part_color: a chain reads blue then orange), carried per vertex; flash() is the comma's blink ("הקו מהבהב
+## ברגע שהפסיק נקלט").
 ##
 ## The plane: n = from the wand's tip toward the locked point; up = the world's up laid on the plane; the stroke's screen x
 ## runs along up x n (the right hand of a man looking back at the caster along -n), its screen y (down) along -up. The
@@ -19,7 +22,10 @@ var m_per_px := 0.0026
 var pts := PackedVector2Array()   # the pen's samples kept for the line (screen px)
 var released := false
 var fade := 1.0                   # 1 while drawn and at the release, down to 0 over trace.fade_s, then freed
-var color := Color.WHITE
+var color := Color.WHITE          # the whole trace's colour (set_trace_color); parts may differ (part_colors)
+var part_starts: Array[int] = [0] # the index in pts where each part starts (a comma starts the next)
+var part_colors: Array[Color] = []
+var flash_k := 0.0                # the comma's blink: 1 at the flash, down to 0 over trace.comma_flash_s
 
 var core: MeshInstance3D
 var halo: MeshInstance3D
@@ -38,10 +44,14 @@ uniform vec4 tint : source_color = vec4(1.0);
 uniform float energy = 3.0;
 uniform float fade = 1.0;
 uniform float soft = 1.0;
+varying vec3 part_col;
+void vertex() {
+	part_col = COLOR.rgb;
+}
 void fragment() {
 	float across = 1.0 - abs(UV.y * 2.0 - 1.0);
 	float a = pow(clamp(across, 0.0, 1.0), soft);
-	ALBEDO = tint.rgb * energy;
+	ALBEDO = part_col * tint.rgb * energy;
 	ALPHA = clamp(a * tint.a * fade, 0.0, 1.0);
 }
 """
@@ -74,6 +84,7 @@ func begin(w: Wizard, lock: Vector3, stroke: Stroke) -> void:
 	_offset = centre - _trunk()
 	global_transform = Transform3D(Basis(up_dir.cross(normal), up_dir, normal), centre)
 	color = Color.hex((Tuning.i("trace.color_hex") << 8) | 0xff)
+	part_colors = [color]
 	_build_nodes()
 	for k in stroke.size():
 		add_point(stroke.points[k])
@@ -122,9 +133,55 @@ func add_point(p: Vector2) -> void:
 	_rebuild()
 
 
-## The glyph's colour once its school is known (the recognizer's hook; white-gold until then).
+## The glyph's colour once its school is known (the recognizer's hook; white-gold until then): the whole trace, every part.
 func set_trace_color(c: Color) -> void:
 	color = c
+	for i in part_colors.size():
+		part_colors[i] = c
+	_rebuild()
+	_apply()
+
+
+## A comma: what is drawn from now on is the next part (the next glyph, or the ending after a charge), white-gold until
+## its own school is read. Returns the new part's index.
+func mark_part() -> int:
+	if pts.size() <= part_starts[part_starts.size() - 1]:
+		return part_starts.size() - 1   # (nothing drawn since the last mark: the same part)
+	part_starts.append(pts.size())
+	part_colors.append(Color.hex((Tuning.i("trace.color_hex") << 8) | 0xff))
+	return part_starts.size() - 1
+
+
+func part_count() -> int:
+	return part_starts.size()
+
+
+## Part `i`'s colour (its glyph's school, as read).
+func set_part_color(i: int, c: Color) -> void:
+	if i < 0 or i >= part_colors.size() or part_colors[i].is_equal_approx(c):
+		return
+	part_colors[i] = c
+	if part_colors.size() == 1:
+		color = c
+	_rebuild()
+
+
+func part_color(i: int) -> Color:
+	return part_colors[clampi(i, 0, part_colors.size() - 1)]
+
+
+## The colour at pen sample `k` of the line (its part's).
+func color_at(k: int) -> Color:
+	var i := 0
+	for j in part_starts.size():
+		if k >= part_starts[j]:
+			i = j
+	return part_colors[i]
+
+
+## The comma's blink: the line flares for trace.comma_flash_s.
+func flash() -> void:
+	flash_k = 1.0
 	_apply()
 
 
@@ -136,6 +193,9 @@ func release() -> void:
 
 
 func _process(dt: float) -> void:
+	if flash_k > 0.0:
+		flash_k = maxf(0.0, flash_k - dt / maxf(0.01, Tuning.f("trace.comma_flash_s")))
+		_apply()
 	if not released:
 		# Drawn while he walks: the glyph walks with him (smoothly; the wand's own shake is not in it), facing the point.
 		var want := _trunk() + _offset
@@ -209,26 +269,27 @@ func _build_nodes() -> void:
 func _apply() -> void:
 	if _core_mat == null:
 		return
-	var e := Tuning.f("trace.energy")
-	_core_mat.set_shader_parameter("tint", Color(color.r, color.g, color.b, 1.0))
+	var e := Tuning.f("trace.energy") * (1.0 + Tuning.f("trace.comma_flash_gain") * flash_k)
+	_core_mat.set_shader_parameter("tint", Color(1.0, 1.0, 1.0, 1.0))
 	_core_mat.set_shader_parameter("energy", e)
 	_core_mat.set_shader_parameter("fade", fade)
 	_core_mat.set_shader_parameter("soft", 0.6)
-	_halo_mat.set_shader_parameter("tint", Color(color.r, color.g, color.b, Tuning.f("trace.halo_alpha")))
+	_halo_mat.set_shader_parameter("tint", Color(1.0, 1.0, 1.0, Tuning.f("trace.halo_alpha")))
 	_halo_mat.set_shader_parameter("energy", e * 0.7)
 	_halo_mat.set_shader_parameter("fade", fade)
 	_halo_mat.set_shader_parameter("soft", 1.6)
 
 
 ## The line as a ribbon in the glyph's plane: each sample a pair of vertices across it (mitred at the corners, the mitre
-## held to twice the width), UV.y across (the shader's soft edge).
-static func ribbon(points: Array, half_w: float) -> ArrayMesh:
+## held to twice the width), UV.y across (the shader's soft edge), each vertex its point's colour (`colors`, or white).
+static func ribbon(points: Array, half_w: float, colors: PackedColorArray = PackedColorArray()) -> ArrayMesh:
 	var am := ArrayMesh.new()
 	var n := points.size()
 	if n < 2:
 		return am
 	var verts := PackedVector3Array()
 	var uvs := PackedVector2Array()
+	var cols := PackedColorArray()
 	var idx := PackedInt32Array()
 	for i in n:
 		var p: Vector3 = points[i]
@@ -247,6 +308,9 @@ static func ribbon(points: Array, half_w: float) -> ArrayMesh:
 		var u := float(i) / float(n - 1)
 		uvs.append(Vector2(u, 0.0))
 		uvs.append(Vector2(u, 1.0))
+		var c := colors[i] if i < colors.size() else Color.WHITE
+		cols.append(c)
+		cols.append(c)
 		if i > 0:
 			var k := (i - 1) * 2
 			idx.append_array([k, k + 1, k + 2, k + 1, k + 3, k + 2])
@@ -254,6 +318,7 @@ static func ribbon(points: Array, half_w: float) -> ArrayMesh:
 	arr.resize(Mesh.ARRAY_MAX)
 	arr[Mesh.ARRAY_VERTEX] = verts
 	arr[Mesh.ARRAY_TEX_UV] = uvs
+	arr[Mesh.ARRAY_COLOR] = cols
 	arr[Mesh.ARRAY_INDEX] = idx
 	am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
 	return am
@@ -263,9 +328,14 @@ func _rebuild() -> void:
 	if core == null:
 		return
 	var local: Array = []
-	for p in pts:
-		local.append(local_of(p))
-	core.mesh = ribbon(local, Tuning.f("trace.width_m") * 0.5)
-	halo.mesh = ribbon(local, Tuning.f("trace.halo_width_m") * 0.5)
+	var cols := PackedColorArray()
+	var part := 0
+	for k in pts.size():
+		local.append(local_of(pts[k]))
+		while part + 1 < part_starts.size() and k >= part_starts[part + 1]:
+			part += 1
+		cols.append(part_colors[part] if part < part_colors.size() else color)
+	core.mesh = ribbon(local, Tuning.f("trace.width_m") * 0.5, cols)
+	halo.mesh = ribbon(local, Tuning.f("trace.halo_width_m") * 0.5, cols)
 	if sparks != null and not local.is_empty():
 		sparks.position = local[local.size() - 1]

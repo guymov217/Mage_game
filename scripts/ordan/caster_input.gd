@@ -9,8 +9,8 @@ extends Node
 ##      (contract scripts/contracts/stroke.gd). He keeps walking, at casting.walk_speed_while_drawing of his pace. The
 ##      glyph glows in the world in front of his wand (WandTrace), facing the locked point, readable to the foe; his
 ##      wand arm points at the locked point.
-##   4. Release: the stroke ends (released_at), `stroke_released` is emitted with it and the locked point (the recognizer
-##      and the spell are another branch's), the camera turns again and the trace fades.
+##   4. Release: the stroke ends (released_at), `stroke_released` is emitted with it and the locked point (the Caster reads
+##      it and composes the spell: scripts/ordan/caster.gd), the camera turns again and the trace fades.
 ##   Cancel (no spell): the middle button (the doc's cancel; its mana and focus are step 7's), Esc (letting the mouse go)
 ##      or the wand leaving the drawing hand (cut off, knocked away): `stroke_cancelled` instead of `stroke_released`, and
 ##      the trace turns grey as it fades (doc "ביטול": the grey trace shows the foe it was a feint).
@@ -100,6 +100,11 @@ func hand_of_button(b: int) -> int:
 
 func now() -> float:
 	return _clock if frame_clock else Time.get_ticks_usec() / 1e6
+
+
+## Seconds since the press of the stroke being drawn (0 between strokes): the same clock the samples are stamped with.
+func stroke_time() -> float:
+	return now() - _t0 if drawing else 0.0
 
 
 func _input(ev: InputEvent) -> void:

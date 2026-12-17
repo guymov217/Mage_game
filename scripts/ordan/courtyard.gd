@@ -23,6 +23,7 @@ var floor_body: StaticBody3D
 var perimeter: Array = []        # StaticBody3D
 var magister: MagisterCam        # the player's camera on the first wizard (build step 2; null until play())
 var caster: CasterInput          # and his mouse and keys
+var casting: Caster              # and what his strokes cast (build steps 3-4: recognizer + grammar; null until play())
 var debug_click := true          # build step 1's click on a column (off once a player draws with the buttons)
 
 
@@ -41,6 +42,7 @@ static func open(parent: Node, headless_: bool) -> Courtyard:
 func play() -> void:
 	magister = MagisterCam.attach(wizards[0], true)
 	caster = CasterInput.attach(wizards[0], magister)
+	casting = Caster.attach(caster)
 	debug_click = false
 
 

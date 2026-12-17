@@ -297,5 +297,24 @@
   "trace.min_step_px": {"value": 1.5, "impl": true, "doc": "היריב עדיין קורא את הקסם: a pen sample closer than this to the last (px at 900 high) adds no point to the line"},
   "trace.follow_rate": {"value": 10.0, "impl": true, "doc": "היריב עדיין קורא את הקסם: the glyph's plane follows the wizard as he walks (share of the way a second; the line does not shake with the wand)"},
   "trace.centre_rate": {"value": 5.0, "impl": true, "doc": "היריב עדיין קורא את הקסם: the stroke starts at the crosshair wherever the glyph goes; the glyph is kept centred in front of the wand, easing to its box's middle at this share of the way a second"},
-  "trace.sparks": {"value": 24, "impl": true, "doc": "היריב עדיין קורא את הקסם: sparks shed at the pen's end while drawing (live at once)"}
+  "trace.sparks": {"value": 24, "impl": true, "doc": "היריב עדיין קורא את הקסם: sparks shed at the pen's end while drawing (live at once)"},
+  "trace.comma_flash_s": {"value": 0.25, "impl": true, "doc": "פרמטרי התנועה: שרשור (\"הקו מהבהב ברגע שהפסיק נקלט\"): how long the line's blink lasts when a stop of casting.comma_pause_s is reached"},
+  "trace.comma_flash_gain": {"value": 1.6, "impl": true, "doc": "פרמטרי התנועה: שרשור: the line's brightness at the blink, x (1 + this)"},
+
+  "casting.live_read_s": {"value": 0.08, "impl": true, "doc": "מהלך הטלה (\"כשהמזהה בטוח מעל 60%, הקו נצבע\"): the live reading (Recognizer.live, ~0.6 ms) runs at most this often while drawing, and only when the pen has moved"},
+  "casting.live_stable_reads": {"value": 2, "impl": true, "doc": "מהלך הטלה: the trace takes a school's colour after this many live readings in a row lead with it above casting.color_confidence (a half-drawn square that reads as a wave for one frame does not flash blue)"},
+  "casting.live_min_len_frac": {"value": 0.1, "impl": true, "doc": "מהלך הטלה: a part shorter than this (pen path, x the screen height) is not read live yet"},
+  "casting.live_tail_straightness": {"value": 0.93, "impl": true, "doc": "מהלך הטלה / הסיומים: a part that runs this straight (chord / path length) is a flick, not yet a glyph: it keeps the previous part's colour (an ending after a charge is the glyph's own)"},
+
+  "cast_fx.flash_s": {"value": 0.6, "impl": true, "doc": "מהלך הטלה (\"שחרור: הקסם יוצא\"): until the spells are built (build step 5), the release shows a flash at the wand's tip in the school's colour, this long"},
+  "cast_fx.radius_m": {"value": [0.14, 0.22, 0.34], "impl": true, "doc": "מהלך הטלה: the placeholder flash's largest radius by size class (small, medium, large)"},
+  "cast_fx.light_energy": {"value": 5.0, "impl": true, "doc": "מהלך הטלה: the placeholder flash's light at its brightest"},
+  "cast_fx.light_range_m": {"value": 4.5, "impl": true, "doc": "מהלך הטלה: how far the placeholder flash lights the courtyard"},
+
+  "name_label.show_s": {"value": 2.2, "impl": true, "doc": "שפות ותרגום (\"שמות קסמים מתורגמים מהחלקים\"): after a cast its name floats above the caster this long, in the player's language"},
+  "name_label.fade_s": {"value": 0.5, "impl": true, "doc": "שפות ותרגום: the name fades out over the last this-many seconds"},
+  "name_label.rise_m": {"value": 0.3, "impl": true, "doc": "שפות ותרגום: the name drifts up this far while shown"},
+  "name_label.above_head_m": {"value": 0.62, "impl": true, "doc": "שפות ותרגום: the name starts this far above the caster's head (over his hat)"},
+  "name_label.px": {"value": 30, "impl": true, "doc": "שפות ותרגום: the name's letters this tall on a 900-high screen, at any distance"},
+  "name_label.outline_px": {"value": 9, "impl": true, "doc": "שפות ותרגום: the dark outline round the name's letters (readable on stone and sky)"}
 }
