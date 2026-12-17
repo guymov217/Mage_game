@@ -47,8 +47,9 @@ $G --headless --path . --script res://tests/run_suites.gd -- grammar
   or gladiator head. The look is drawing only: the voxels, organs and bones underneath stay Wrecksmith's (never hollow).
 - Sound sources (Guy's decision): HUMAN voices (wizards' breaths, efforts, pain, deaths) are never AI and never
   text-to-speech: they are built by our own tools from real CC0 / public-domain human recordings (as Wrecksmith's were).
-  Non-human sound effects (spells, impacts, ambience) may come from CC0 recordings, our own synthesis, or ElevenLabs
-  sound generation, the latter ONLY under a paid ElevenLabs plan (commercial use, no attribution). Every file records
+  Non-human sound effects (spells, impacts, ambience) and the game's MUSIC may come from CC0 recordings, our own
+  synthesis, or ElevenLabs (sound generation / music), the latter ONLY under a paid ElevenLabs plan (commercial use,
+  no attribution). ElevenLabs is used for nothing else. Every file records
   its source in art/CREDITS.md (ElevenLabs files: the prompt and date), so the licence and Steam's AI survey can be
   answered exactly.
 - Every new line of text a player can read comes with its translation in ALL languages in the same change (Guy's
