@@ -5,6 +5,9 @@
     python3 tools/sfx_grounded.py --src SRC --ab         # art/audio/sfx_ab/<event>_{A,B,C}.wav + report
     python3 tools/sfx_grounded.py --src SRC --ab --reel STEM   # and STEM.mp3/.txt/.png (A/B/C reel)
     python3 tools/sfx_grounded.py --measure FILE...      # the section 6/7 numbers for any wav
+    python3 tools/sfx_grounded.py --src SRC --style [N ...] [--ladder STEM]
+                                   # the style levels (docs/style/sound_style.md, "Style levels"), default
+                                   # 0-3, into art/audio/sfx_ladder/<event>_L<n>.wav (+ the ladder reel)
 
 A is the original take (sound/sfx @ 1446ef8, art/audio/sfx/, unchanged). B is the guide's grounded
 polish, moderate. C is a second grounded option, a real choice rather than B with a few dB moved: another
@@ -1394,6 +1397,755 @@ def reel(made, src, stem):
     return lines, len(x) / SR
 
 
+# ---------------------------------------------------------------------------------------------
+# Style levels (docs/style/sound_style.md, "Style levels"): a stylization ladder on top of the
+# picked grounded takes. Level 0 is the pick as it is; levels 1-3 rebuild it from the same real
+# recordings with fewer, chunkier pieces, a shorter tail, a smaller room and a narrower band. Every
+# level keeps section 5: no bit-crush or sample-rate reduction (the lo-fi colour of level 3 is two
+# plain filters), no stepped amplitude, no tuned grains, no pitch on a scale (every rate is a
+# continuous random draw), no periodic timing (gaps are log-normal draws), every onset a 1-3 ms
+# raised-cosine rise, ONE soft saturation stage at most per file.
+LADDER = os.path.join(ROOT, "art", "audio", "sfx_ladder")
+
+# The numbers of each level (the doc's table is written from this).
+#   tail:   the level's tail (peak to -40 dB, room included) as a fraction of the level-0 pick's
+#   hp/lp:  the band (Hz; Butterworth, 4th order)       weight: +dB at 110 Hz (Q 0.8) before the band
+#   atk:    +dB over the first ~6 ms of the attack       room: (kind, RT60 s, wet dB re dry energy)
+#   sat:    the one soft saturation stage (peak cut dB) on the whole mix, None = only the pick's own
+#   comp:   (threshold dB re the loudest 2 ms, ratio, attack ms, release ms) or None
+#   rate:   the continuous random rate range of the pieces (x the material's base rate)
+#   n:      pieces per event, as a fraction of the level's base count (see each event)
+STYLE = {
+    1: dict(name="game-crisp", tail=0.5, hp=70, lp=10000, weight=2.0, atk=3.0, room=("court", 0.25, -24.0),
+            sat=None, comp=None, rate=(0.92, 1.05)),
+    2: dict(name="chunky voxel", tail=0.45, hp=70, lp=7000, weight=2.0, atk=3.0, room=("box", 0.14, -15.0),
+            sat=2.0, comp=None, rate=(0.88, 1.10)),
+    3: dict(name="retro voxel", tail=0.3, hp=120, lp=5000, weight=1.0, atk=3.0, room=("box", 0.10, -18.0),
+            sat=2.0, comp=(-20.0, 4.0, 6.0, 50.0), rate=(1.12, 1.35)),
+}
+LEVEL_LINE = {
+    0: "L0 grounded: the panel's pick as it is (real recordings, polished, the court room; the step walk is the "
+       "pick's recipe on four takes).",
+    1: "L1 game-crisp: tail halved, almost no room (RT60 0.25 s at -24 dB), the main hit plus a few big real pieces, "
+       "+3 dB on the attack, +2 dB at 110 Hz, band 70 Hz-10 kHz.",
+    2: "L2 chunky voxel: L1 with every break or debris as a handful of chunky real block clacks (wood blocks, "
+       "stones, irregular timing, small continuous random pitch), one warm soft saturation, LP 7 kHz, a tiny boxy room "
+       "(RT60 0.14 s); body hits a muffled thump-pop.",
+    3: "L3 retro voxel: L2 simpler and punchier: tail 0.3x, 4:1 compression, HP 120 Hz / LP 5 kHz (an old game's "
+       "band, no bit-crush), pieces pitched up 1.12-1.35x so they read as small blocks.",
+}
+
+
+# One plain line per event and level, for the reel's .txt (what a listener should hear).
+LADDER_NOTE = {
+    "world_column_crash_1": (
+        "the pick (C): heavy body first, a real rock break, half-speed falls, dense real chips, settle stones; 1.9 s",
+        "the break and the heavy body, then only 5 big real rock pieces; no falls or chip bed; 0.7 s, almost dry",
+        "a short crack and the body, then 7 chunky stone blocks tumbling unevenly; warm, LP 7 kHz, a tiny box room",
+        "crack, thump and 4 small pitched-up stone blocks; compressed, old-game band; 0.5 s"),
+    "world_rubble_1": (
+        "the pick (C): the real stones_01 run with 9 more real stones under it; 0.7 s",
+        "the run's opening hit and 4 big real stones; 0.3 s",
+        "5 chunky stone blocks, the first the loudest, uneven gaps; 0.3 s",
+        "3 small pitched-up stone blocks; 0.2 s"),
+    "world_wood_hit_2": (
+        "the pick (B): the real wood_hit_08, its boom cut, the court room; 0.4 s",
+        "the same knock, harder attack, a little more low weight, half the tail, dry; 0.17 s",
+        "the knock with a real wooden-block thock under it and one small block bounce; warm, boxy",
+        "the knock and block a touch higher and tighter, no bounce, compressed; 0.12 s"),
+    "body_flesh_hit_1": (
+        "the pick (B): a real punch over a real low body and a leather slap; 0.3 s",
+        "the same three layers, harder attack, body +1.5 dB, half the tail; 0.17 s",
+        "a muffled thump-pop: a real heavy body thump and the punch's own mid pop, LP 3.5 kHz; 0.13 s",
+        "the thump-pop a little higher (1.1x) and compressed; 0.1 s"),
+    "world_step_stone_seq": (
+        "four real stone steps (the pick's recipe on four takes), a natural walk about 2 steps a second",
+        "the same steps, harder heel, shorter, nearly dry",
+        "each heel with a small chunky stone block under it, warm, boxy",
+        "the steps a touch higher (1.08x), very short, compressed"),
+    "cast_fire_impact_1": (
+        "the pick (C): a real fire whoomph dying away, a heavy real hit, 10 real campfire pops, stones; 0.9 s",
+        "the whoomph and hit with half the tail, the flame, 4 big real pops and 1 stone; 0.5 s",
+        "a short whoomph and hit, 5 fat real ember pops and 2 small wooden blocks; 0.3 s",
+        "whoomph, hit, 3 pitched-up pops and 1 block; compressed; 0.2 s"),
+    "world_ice_shatter_1": (
+        "the pick (B): a real glass break pitched down with a glass hit as one onset, glass debris, snow; 0.6 s",
+        "the break's first 150 ms, the hit and knock, 4 big real glass pieces; 0.3 s",
+        "a short crack, the knock, 5 chunky ice blocks (thick real glass knocks held short, a stone tick)",
+        "the crack and 3 small pitched-up ice blocks; old-game band; 0.25 s"),
+    "cast_lock_1": (
+        "the pick (C): a dry real wood knock with a small stone tick, no bell; 0.35 s",
+        "the same click, harder and half as long; 0.13 s",
+        "the click with a chunky real wooden-block thock under it; warm, boxy",
+        "the click a touch higher (1.12x), very short, compressed; 0.08 s"),
+}
+
+
+def bfilt(x, kind, f, order=4):
+    return G.filt(x, kind, f, order)
+
+
+def box_ir(name, rt60=0.14):
+    """A tiny boxy room: dense early reflections at 1.5-9 ms (a small hard box), then a short diffuse
+    tail; deterministic per name."""
+    rng = G.rng_for("box:" + name)
+    n = int((rt60 * 1.2 + 0.012) * SR)
+    t = np.arange(n) / SR
+    ir = np.zeros(n)
+    for _ in range(16):
+        tt = rng.uniform(0.0015, 0.009)
+        ir[int(tt * SR)] += rng.choice([-1, 1]) * rng.uniform(0.3, 0.8) * np.exp(-6.9 * tt / rt60)
+    nz = rng.standard_normal(n) * np.exp(-6.9 * t / rt60) * np.clip((t - 0.004) / 0.004, 0, 1)
+    nz = lp(nz, 5000)
+    nz *= np.sqrt((ir ** 2).sum()) / (np.sqrt((nz ** 2).sum()) + 1e-12) * 1.2
+    ir = ir + nz
+    return ir / np.sqrt((ir ** 2).sum())
+
+
+def small_room(x, name, kind, rt60, wet_db):
+    """The level's room: the court (step 8) made small, or the tiny box (its wet band 180 Hz-4 kHz,
+    +3 dB at 500 Hz: boxy, not bright)."""
+    ir = court_ir(name, rt60) if kind == "court" else box_ir(name, rt60)
+    pad = np.concatenate([x, np.zeros(len(ir))])
+    wet = signal.fftconvolve(pad, ir)[: len(pad)]
+    if kind == "court":
+        wet = lp(hp(wet, 150), 6000)
+    else:
+        wet = peq(lp(hp(wet, 180), 4000), 500, 3.0, 0.9)
+    wet *= np.sqrt((x ** 2).sum() * 10 ** (wet_db / 10)) / (np.sqrt((wet ** 2).sum()) + 1e-12)
+    return pad + wet
+
+
+def compress(x, thr_db=-20.0, ratio=4.0, atk_ms=6.0, rel_ms=50.0):
+    """A plain feed-forward compressor on a 2 ms RMS level, its gain smoothed by one-pole attack and
+    release in dB (continuous: no steps). The threshold is relative to the loudest 2 ms."""
+    e = 20 * np.log10(rms_env(x, 2.0) + 1e-9)
+    over = np.maximum(0.0, e - (e.max() + thr_db))
+    want = over * (1 - 1 / ratio)
+    aa = np.exp(-1 / (atk_ms * SR / 1000))
+    ar = np.exp(-1 / (rel_ms * SR / 1000))
+    g = np.empty_like(want)
+    cur = 0.0
+    for i, v in enumerate(want):
+        a = aa if v > cur else ar
+        cur = a * cur + (1 - a) * v
+        g[i] = cur
+    return x * db(-g)
+
+
+def tail_ms_of(x):
+    e = rms_env(x, 10.0)
+    ip = int(np.argmax(e))
+    above = np.nonzero(e > e.max() * db(-40))[0]
+    return (above[-1] - ip) / SR * 1000
+
+
+def shorten(x, tail_ms, hold_ms=30.0, knee_ms=25.0):
+    """Shorten a sound's tail to tail_ms (peak to -40 dB) with a smooth exponential decay that starts
+    hold_ms after the loudest 10 ms (the hit is untouched) and eases in over knee_ms (no kink). The
+    decay rate is the smallest that reaches the target; then the file ends at its own -50 dB point."""
+    t = np.arange(len(x)) / SR
+    t0 = int(np.argmax(rms_env(x, 10.0))) / SR + hold_ms / 1000
+    d = np.maximum(0.0, t - t0)
+    w = knee_ms / 1000
+    u = np.where(d < w, d * d / (2 * w), d - w / 2)
+
+    def gain(k):
+        return x * db(-k * u)
+
+    if tail_ms_of(x) > tail_ms:
+        lo_k, hi_k = 0.0, 4000.0
+        for _ in range(30):
+            k = 0.5 * (lo_k + hi_k)
+            if tail_ms_of(gain(k)) > tail_ms:
+                lo_k = k
+            else:
+                hi_k = k
+        x = gain(hi_k)
+    e = rms_env(x, 10.0)
+    above = np.nonzero(e > e.max() * db(-50))[0]
+    end = min(len(x), above[-1] + int(0.01 * SR))
+    y = x[:end].copy()
+    nf = min(int(0.015 * SR), end)
+    y[end - nf:] *= 1 - rc(nf)
+    return y
+
+
+def head(x, keep_s, fade_s=0.04):
+    """The first keep_s of a take from its attack, then a raised-cosine fade of fade_s (a crack's
+    own attack, without the recorded debris that follows it)."""
+    x = align(x, 0.002)
+    n, nf = int(keep_s * SR), int(fade_s * SR)
+    y = x[: n + nf].copy()
+    y[n:] *= 1 - rc(len(y) - n)
+    return y
+
+
+def handful(pool, n, rng, first_at, span, rate, lvl=(-2.0, -10.0), sigma=0.5, min_gap=0.025, widen=0.25):
+    """A handful of distinct pieces with human timing over span seconds: gaps drawn log-normally
+    (sigma 0.5), widening as the pieces settle, the set redrawn until its gaps are irregular (CV >= 0.35)
+    and none is under min_gap once fitted to span (redrawn, never clamped, so no gap value repeats);
+    each piece its own continuous random rate (never a note) and a falling level with +-2 dB jitter;
+    never the same piece twice in a row."""
+    for _ in range(200):
+        g = np.exp(rng.normal(0.0, sigma, max(1, n - 1))) * (1 + widen * np.arange(max(1, n - 1)))
+        g = g / g.sum() * span * rng.uniform(0.85, 1.0)
+        if n < 3 or (g.std() / g.mean() >= 0.35 and g.min() >= min_gap):
+            break
+    ts = [first_at] + list(first_at + np.cumsum(g))[: n - 1]
+    parts, last = [], -1
+    for k, t in enumerate(ts):
+        j = int(rng.integers(0, len(pool)))
+        while len(pool) > 1 and j == last:
+            j = int(rng.integers(0, len(pool)))
+        last = j
+        r = rng.uniform(*rate)
+        gdb = lvl[0] + (lvl[1] - lvl[0]) * (k / max(1, n - 1)) + rng.uniform(-2, 2)
+        parts.append((t, ease(varispeed(pool[j], r), 1.5) * db(gdb)))  # every piece rises over 1.5 ms
+    return at(0, *parts), ts
+
+
+def biggest(pool, k, min_s=0.03):
+    """The k biggest real pieces of a pool (longest decay x level): the "few big pieces"."""
+    cand = [p for p in pool if len(p) >= int(min_s * SR)] or pool
+    cand = sorted(cand, key=lambda p: -len(p) * rms(p[: int(0.03 * SR)]))
+    return cand[:k]
+
+
+def ring_of(p):
+    """Section 7.3 on one piece: the largest single 100 Hz band's share (dB) of the energy above
+    200 Hz, 12-60 ms after its attack (-99 for a piece too short to ring)."""
+    o = onset_index(p)
+    a, b = o + int(0.012 * SR), o + int(0.060 * SR)
+    if b > len(p):
+        return -99.0
+    Pw = np.abs(np.fft.rfft(p[a:b] * np.hanning(b - a), 8192)) ** 2
+    fw = np.fft.rfftfreq(8192, 1 / SR)
+    bands = np.array([Pw[(fw >= k * 100) & (fw < (k + 1) * 100)].sum() for k in range(2, 200)])
+    return 10 * np.log10(bands.max() / (bands.sum() + 1e-30) + 1e-30)
+
+
+def block_pool(s, material):
+    """Chunky "block" clacks, every one a real recording of a hard small object (section 3: never a
+    synthesized grain): a real top (the click) over a real low knock (the chunk), aligned on the attack.
+    stone: a real stone (rubberduck's item_stone_01, bfh1_rock_hit_01, the biggest single stones of
+           stones_01-03 and rock_falling_01/04/07) over the same stone at a bigger size (varispeed 0.6,
+           150 Hz-2.5 kHz, -3 dB): chunky, still stone; a block that rings (7.3) is left out;
+    wood:  a wooden block knock (Kenney impactWood_light/medium) with a wood click (rubberduck's
+           item_wood_01-03, wood_03/05, HP 800, -5 dB);
+    ice:   a thick glass knock (Kenney impactGlass_medium at 0.8, its ring held short from 20 ms) with a
+           small stone tick (item_stone_03/04, HP 2.5 kHz, -10 dB);
+    pop:   single campfire pops (conquest's crackle cuts) slowed to 0.8: fat ember pops."""
+    R, K = "80-CC0-RPG-SFX/", "kenney_impactsounds/Audio/"
+    B = "75-cc0-breaking-falling-hit-sfx/"
+    rng = G.rng_for("blocks:" + material)
+
+    def pair(tops, lows, top_db, low_db):
+        out = []
+        for i, tp in enumerate(tops):
+            lo_ = lows[int(rng.integers(0, len(lows)))]
+            a_ = align(tp, 0.002) * db(top_db)
+            b_ = align(lo_, 0.002) * db(low_db)
+            y = at(0, (0, a_), (0, b_))
+            y = trim_take(y, end_db=-40, fade_ms=15)
+            if ring_of(y) <= -3.0:  # a block that rings like a bar (a note) is left out: section 7.3
+                out.append(y / (np.abs(y).max() + 1e-12))
+        return out
+
+    if material == "stone":
+        tops = []
+        for f in ("item_stone_01",):
+            tops += cut_pieces(s.lav(R + f + ".ogg"), max_s=0.2)
+        tops += cut_pieces(s.lav(B + "bfh1_rock_hit_01.ogg"), max_s=0.2)
+        for f in ("stones_01", "stones_02", "stones_03"):
+            tops += biggest(cut_pieces(s.lav(R + f + ".ogg")), 3)
+        for f in ("bfh1_rock_falling_01", "bfh1_rock_falling_04", "bfh1_rock_falling_07"):
+            tops += biggest(cut_pieces(s.lav(B + f + ".ogg")), 2)
+        out = []
+        for tp in tops:  # the same stone at a bigger size under it (varispeed 0.6: a size, not a note)
+            big = hp(lp(varispeed(tp, 0.6), 2500, 2), 150, 2)
+            y = at(0, (0, align(tp, 0.002)), (0, align(big, 0.002) * db(-3)))
+            y = trim_take(y, end_db=-40, fade_ms=15)
+            if ring_of(y) <= -3.0:  # no block that rings like a bar (a note): section 7.3
+                out.append(y / (np.abs(y).max() + 1e-12))
+        return out
+    if material == "wood":
+        lows = [p for w in ("light", "medium") for i in range(5)
+                for p in cut_pieces(s.lav(K + "impactWood_%s_%03d.ogg" % (w, i)), max_s=0.15)]
+        tops = [hp(p, 800, 2) for f in ("item_wood_01", "item_wood_02", "item_wood_03", "wood_03", "wood_05")
+                for p in cut_pieces(s.lav(R + f + ".ogg"), max_s=0.2)]
+        rng.shuffle(lows)
+        return pair(lows, tops, 0.0, -5.0)
+    if material == "ice":
+        tops = []
+        for i in range(5):
+            g = cut_pieces(s.lav(K + "impactGlass_medium_%03d.ogg" % i, 0.8), max_s=0.3)
+            for p in g:
+                tt = np.arange(len(p)) / SR
+                tops.append(p * db(-160.0 * np.maximum(0.0, tt - 0.02)))  # held: the ring stops short
+        ticks = [hp(p, 2500, 2) for f in ("item_stone_03", "item_stone_04") for p in cut_pieces(s.lav(R + f + ".ogg"), max_s=0.1)]
+        return pair(tops, ticks, 0.0, -10.0)
+    if material == "pop":
+        out = []
+        for i in (1, 2, 3, 4, 5, 6):
+            out += cut_pieces(hp(s.conq("crackle-%d" % i), 300, 2), max_s=0.12)
+        return [varispeed(p, 0.8) for p in out]
+    raise ValueError(material)
+
+
+def finish(y, lv, name, tail0_ms, extra_lp=None, last_on=0.0):
+    """The shared stage of a style level, in order: weight EQ -> the one soft saturation (L2/L3) ->
+    the attack (+3 dB) -> compression (L3) -> the band -> the level's room -> the tail shortened to
+    the level's fraction of the pick's (never before the last piece has landed and had 70 ms of its
+    own decay: a handful of pieces stays a handful) -> clean onset and ends."""
+    st = STYLE[lv]
+    y = hp(y, 35, 2)
+    y = peq(y, 110, st["weight"], 0.8)
+    if st["sat"]:
+        y = soft_sat(y, st["sat"])
+    y = shape(y, atk_db=st["atk"], hold_ms=5, rel_ms=8)
+    if st["comp"]:
+        y = compress(y, *st["comp"])
+    y = bfilt(bfilt(y, "high", st["hp"]), "low", extra_lp or st["lp"])
+    kind, rt, wet = st["room"]
+    y = small_room(y, name, kind, rt, wet)
+    pk = int(np.argmax(rms_env(y, 10.0))) / SR
+    if last_on > 0:
+        hold = max(30.0, (last_on - pk) * 1000 + 25.0)
+        y = shorten(y, max(st["tail"] * tail0_ms, hold + 70.0), hold_ms=hold)
+    else:  # a single hit: at least 60 ms of tail, the first 20 ms untouched
+        y = shorten(y, max(st["tail"] * tail0_ms, 60.0), hold_ms=20.0)
+    y = ease(y, 2.0)  # the first onset rises over 2 ms (a natural 1-3 ms rise, never a click)
+    return seal(y)
+
+
+def span_of(n):
+    """The time a handful of n pieces spreads over (s): about 45 ms a gap on average, so each piece is
+    heard as itself (the tail is then shortened only after the last one, see finish)."""
+    return 0.045 * max(1, n - 1)
+
+
+def lad_column_crash(s, lv, tail0):
+    """Column crash (pick C: the heavy body first under bfh1_rock_breaking_01, falls, dense chips).
+    L1: the crisp break (bfh1_rock_breaking_01 at 0.55, its first 350 ms) over the same real heavy body
+    as the pick's B (bfh1_hit_02 LP 400 + bfh1_hit_08 LP 900 at 0.7, +1.5 dB re the break: its weight without
+    a sub boom) and 5 of the biggest real rock pieces (from
+    rock_falling 01-09 / rock_breaking 02-03, rate 0.7-0.85); no falls, settle or chip bed.
+    L2: the break's crack only (its first 60 ms) and 7 chunky stone blocks (base rate 0.85).
+    L3: the crack's first 60 ms, the body -2 dB (the compressor lifts it), 4 blocks pitched up."""
+    lav = "75-cc0-breaking-falling-hit-sfx/"
+    hitc = trim_take(s.lav(lav + "bfh1_rock_breaking_01.ogg", 0.55), end_db=-46, fade_ms=120)
+    thud = trim_take(s.lav(lav + "bfh1_hit_02.ogg", 0.7), end_db=-40, fade_ms=120)
+    knock = trim_take(s.lav(lav + "bfh1_hit_08.ogg", 0.7), end_db=-40, fade_ms=120)
+    rng = G.rng_for("ladder:column_crash:%d" % lv)
+    h = lp(hitc, 7000, 2)
+    h = head(h, {1: 0.35, 2: 0.06, 3: 0.06}[lv], {1: 0.12, 2: 0.04, 3: 0.03}[lv])
+    h = tame(h, over_db=9.0, max_cut_db=6.0)
+    ref = rms(h[: int(0.1 * SR)])
+    hp_t = 0.002 + peak_t(h)
+    body = at(0, (0, align_peak(lp(thud, 400, 2) / rms(thud), hp_t)), (0, align_peak(lp(knock, 900, 2) / rms(knock), hp_t + 0.002)))
+    body = body * ref * db(-1.0 if lv < 3 else -3.0)
+    if lv == 1:
+        pool = []
+        for f in ["bfh1_rock_falling_%02d" % i for i in range(1, 10)] + ["bfh1_rock_breaking_02", "bfh1_rock_breaking_03"]:
+            pool += cut_pieces(s.lav(lav + f + ".ogg"))
+        deb, ts = handful(biggest(pool, 8), 5, rng, 0.05, 0.62, (0.7, 0.85), lvl=(-3, -11))
+        deb = lp(deb, 7000, 2)
+        body = soft_sat(body, 1.0)  # the pick's one saturation stage, on the body only
+    else:
+        n = {2: 7, 3: 4}[lv]
+        r = STYLE[lv]["rate"]
+        deb, ts = handful(block_pool(s, "stone"), n, rng, 0.03, {2: 0.4, 3: 0.24}[lv], (0.85 * r[0], 0.85 * r[1]), lvl=(-1, -9))
+    deb = deb * ref / (np.abs(deb).max() + 1e-12) * db(4)
+    y = at(0, (0, align(h, 0.002)), (0, body), (0, deb))
+    y = peq(y, 240, -3.0, 0.9)  # the guide's mud cut (step 4)
+    return finish(y, lv, "crash", tail0, last_on=ts[-1])
+
+
+def lad_rubble(s, lv, tail0):
+    """Rubble (pick C: stones_01 at 0.85 whole, 9 more real stones under it). L1: the run's opening
+    (its first 90 ms) as the main hit and 4 of the biggest real stones of stones_01-03 (rate 0.8-0.95).
+    L2: 5 chunky stone blocks, the first the loudest. L3: 3 blocks pitched up."""
+    rng = G.rng_for("ladder:rubble:%d" % lv)
+    if lv == 1:
+        x = trim_take(s.lav("80-CC0-RPG-SFX/stones_01.ogg", 0.85), end_db=-54, fade_ms=120)
+        h = head(hp(x, 40, 2), 0.09, 0.05)
+        pool = []
+        for f in ("stones_01", "stones_02", "stones_03"):
+            pool += cut_pieces(s.lav("80-CC0-RPG-SFX/%s.ogg" % f))
+        deb, ts = handful(biggest(pool, 8), 4, rng, 0.05, span_of(4), (0.8, 0.95), lvl=(-2, -9))
+        deb = deb * rms(h) / (rms(deb) + 1e-12) * db(-2)
+        y = at(0, (0, align(h, 0.002)), (0, deb))
+    else:
+        n = {2: 5, 3: 3}[lv]
+        r = STYLE[lv]["rate"]
+        y, ts = handful(block_pool(s, "stone"), n, rng, 0.002, span_of(n), (0.95 * r[0], 0.95 * r[1]), lvl=(0, -8))
+    return finish(y, lv, "rubble", tail0, last_on=ts[-1])
+
+
+def lad_wood_hit(s, lv, tail0):
+    """Wood hit 2 (pick B: wood_hit_08, its boom cut, its spike tamed). L1: the same take and chain,
+    then the level. L2: a chunky real wood-block thock under it (-6 dB) and one small irregular bounce
+    (a block, 70-120 ms later, -13 dB). L3: the take at 1.06 with the block at 1.2, no bounce."""
+    rng = G.rng_for("ladder:wood_hit:%d" % lv)
+    x = trim_take(s.lav("100-CC0-wood-metal-SFX/wood_hit_08.ogg", 1.06 if lv == 3 else 1.0), end_db=-48, fade_ms=70)
+    y = hp(x, 100, 2)
+    y = peq(y, 190, -4.0, 0.8)
+    y = peq(y, 1600, 1.5, 0.9)
+    y = clip_peak(y, 4.0, 5.0)
+    y = align(y, 0.002)
+    if lv >= 2:
+        pool = block_pool(s, "wood")
+        b = varispeed(pool[int(rng.integers(0, len(pool)))], rng.uniform(1.15, 1.25) if lv == 3 else rng.uniform(0.95, 1.05))
+        parts = [(0, y), (0, align(b, 0.002) * rms(y[: int(0.03 * SR)]) / rms(b[: int(0.03 * SR)]) * db(-6))]
+        if lv == 2:
+            bb = varispeed(pool[int(rng.integers(0, len(pool)))], rng.uniform(1.05, 1.2))
+            parts.append((rng.uniform(0.07, 0.12), bb * rms(y[: int(0.03 * SR)]) / rms(bb[: int(0.03 * SR)]) * db(-13)))
+        y = at(0, *parts)
+    return finish(y, lv, "wood", tail0)
+
+
+def lad_flesh_hit(s, lv, tail0):
+    """Flesh hit (pick B: Kinoton's crush-3 punch over Kenney's impactPunch_medium, a leather slap).
+    L1: the same three layers, the body +1.5 dB, then the level. L2: a short muffled "thump-pop": the
+    thump is Kenney's impactPunch_heavy_000 (LP 300, its peak on the punch's), the pop the punch's own
+    first 70 ms band-passed 300 Hz-2.5 kHz, the slap LP 3 kHz at -14 dB, the whole LP 3.5 kHz.
+    L3: the same at rate 1.1, then the level (LP 5 kHz)."""
+    pun3 = trim_take(s.conq("crush-3"), on_db=-14, pre_ms=2.0, end_db=-40, fade_ms=60)
+    slap = trim_take(s.lav("kenney_rpgaudio/Audio/dropLeather.ogg"), on_db=-14, end_db=-34, fade_ms=40, max_s=0.12)
+    if lv == 1:
+        body = trim_take(s.lav("kenney_impactsounds/Audio/impactPunch_medium_000.ogg"), end_db=-38, fade_ms=60)
+        b = lp(body, 400, 2) * rms(pun3) / rms(body) * db(-3.5)
+        b = tail_shelf(b, 0.15, -10, 150, 0.05)
+        sl = hp(slap, 1000, 2) * rms(pun3) / rms(hp(slap, 1000, 2)) * db(-11)
+        y = at(0, (0, align(pun3, 0.003)), (0, align(b, 0.003)), (0, align(sl, 0.004)))
+        y = peq(hp(y, 90, 2), 250, -3.0, 0.9)
+        return finish(y, lv, "body", tail0)
+    body = trim_take(s.lav("kenney_impactsounds/Audio/impactPunch_heavy_000.ogg"), end_db=-38, fade_ms=60)
+    pop = head(bp(pun3, 300, 2500), 0.07, 0.03)
+    th = lp(lp(body, 300, 2), 300, 2) * rms(pop) / rms(body) * db(0)
+    th = tail_shelf(th, 0.1, -10, 150, 0.04)
+    sl = lp(hp(slap, 800, 2), 3000, 2)
+    sl = sl * rms(pop) / rms(sl) * db(-14)
+    y = at(0, (0, align(pop, 0.003)), (0, align_peak(th, 0.003 + peak_t(pop))), (0, align(sl, 0.005)))
+    y = ease(y, 2.0)
+    if lv == 3:
+        y = varispeed(y, 1.1)
+    return finish(y, lv, "body", tail0, extra_lp=3500 if lv == 2 else None)
+
+
+STEP_TAKES = [("footstep02", 0.058, -12.0), ("footstep00", 0.080, -10.0), ("footstep05", None, 0.0), ("footstep01", None, 0.0)]
+STEP_TIMES = [0.0, 0.512, 1.003, 1.541]  # a natural walk: about 2 steps a second, gaps 512/491/538 ms
+STEP_GAINS = [0.0, -1.3, -0.4, -1.6]  # the two feet are not equally heavy, and no two steps are the same
+
+
+def step_take(s, k, lv):
+    """One stone step, the pick's recipe (world_step_stone_08 C) on Kenney RPG footstep k: its second
+    hit (the sole slap) ducked so the heel leads, HP 100, -5 dB at 240 Hz, LP 5.5 kHz, +2.5 dB at 3 kHz,
+    a little real grit under the heel, +1.5 dB on the heel, a 3 ms ease; L0 adds the pick's court room.
+    L2 puts a small chunky stone block under the heel (-13 dB) in place of the grit; L3 plays the step
+    at 1.08."""
+    f, duck_at, duck_db = STEP_TAKES[k]
+    x = trim_take(s.lav("kenney_rpgaudio/Audio/%s.ogg" % f), end_db=-42, fade_ms=40)
+    if lv == 3:
+        x = varispeed(x, 1.08)
+    rng = G.rng_for("grounded:step08" if k == 0 else "grounded:step:%s" % f)
+    y = x
+    if duck_at is not None:
+        g = np.zeros(len(y))
+        i0, r, h = int(duck_at * SR), int(0.006 * SR), int(0.05 * SR)
+        env = np.concatenate([rc(r), np.ones(h), 1 - rc(r)]) * duck_db
+        g[i0:i0 + len(env)] = env[: len(y) - i0]
+        y = y * db(g)
+    y = hp(y, 100, 2)
+    y = peq(y, 240, -5.0, 0.9)
+    y = lp(y, 5500, 2)
+    y = peq(y, 3000, 2.5, 0.9)
+    if lv < 2:
+        pool = cut_pieces(s.lav("80-CC0-RPG-SFX/stones_04.ogg"), max_s=0.05)
+        gr = varispeed(pool[int(rng.integers(0, len(pool)))], 1.15)
+        y = at(0, (0, y), (onset_index(y) / SR + 0.004, gr * rms(y) / rms(gr) * db(-16)))
+    else:
+        pool = block_pool(s, "stone")
+        r = STYLE[lv]["rate"]
+        b = varispeed(pool[int(G.rng_for("ladder:step:%s" % f).integers(0, len(pool)))], rng.uniform(r[0], r[1]) * 0.95)
+        y = at(0, (0, y), (onset_index(y) / SR + 0.003, b * rms(y) / rms(b) * db(-13)))
+    y = shape(y, atk_db=1.5, hold_ms=4, rel_ms=6)
+    y = ease(y, 3.0, at_db=-12.0)
+    if lv == 0:
+        return court(y, "step", rt60=0.4, wet_db=-17, end_db=-40)
+    return y
+
+
+def lad_steps(s, lv, tail0):
+    """Four consecutive stone steps from four different real takes (Kenney RPG footstep02 - the pick,
+    world_step_stone_08 C -, footstep00, 05, 01) on a natural walk: 512, 491 and 538 ms apart, the
+    feet -0 / -1.3 / -0.4 / -1.6 dB. Each step is levelled to the step target alone, then placed."""
+    out = []
+    for k in range(4):
+        y = step_take(s, k, lv)
+        if lv:
+            y = finish(y, lv, "step", tail0)
+        y, _ = level1(seal(y), TARGET["world_step_stone"])
+        out.append((STEP_TIMES[k], seal(y) * db(STEP_GAINS[k])))
+    return at(0, *out)
+
+
+def lad_lock(s, lv, tail0):
+    """Cast lock (pick C: a dry real wood knock, rubberduck's wood_02, with a small stone tick,
+    item_stone_02, no bell). L1: the same, then the level. L2: a chunky real wood-block thock under the
+    knock (HP 250, -8 dB), the tick -12 dB. L3: the same at 1.12, then the level."""
+    R = "80-CC0-RPG-SFX/"
+    rate = 1.12 if lv == 3 else 1.0
+    knock = trim_take(s.lav(R + "wood_02.ogg", rate), end_db=-40, fade_ms=40)
+    tick = trim_take(s.lav(R + "item_stone_02.ogg", rate), end_db=-36, fade_ms=30, max_s=0.08)
+    k = ease(hp(knock, 250, 2), 1.5)
+    tk = lp(hp(tick, 1500, 2), 6000, 2)
+    tk = tk * rms(k[: int(0.03 * SR)]) / rms(tk[: int(0.03 * SR)]) * db(-9 if lv < 2 else -12)
+    parts = [(0, align(k, 0.002)), (0, align(tk, 0.004))]
+    if lv >= 2:
+        pool = block_pool(s, "wood")
+        b = varispeed(pool[int(G.rng_for("ladder:lock").integers(0, len(pool)))], 1.0 * rate)
+        b = hp(b, 250, 2)
+        parts.append((0, align(b, 0.002) * rms(k[: int(0.03 * SR)]) / rms(b[: int(0.03 * SR)]) * db(-8)))
+    y = lp(at(0, *parts), 7000, 2)
+    y = hp(y, 200, 2)
+    y = shelf(y, 8000, -6)
+    return finish(y, lv, "cast", tail0)
+
+
+def lad_fire_impact(s, lv, tail0):
+    """Fire impact (pick C: spell_fire_02 at 0.8 as the whoomph, its flame at speed, bfh1_hit_02 +
+    hit_06 as the hit, 10 real campfire pops, 8 real stones). L1: the same whoomph (its one soft
+    saturation), flame (-12 dB), hits, and only the 4 biggest pops and 1 stone. L2: the flame -14 dB; 5 fat
+    ember pops (real pops at 0.8, then 0.88-1.1) and 2 small wooden blocks (embers). L3: 3 pops and
+    1 block pitched up."""
+    R = "80-CC0-RPG-SFX/"
+    f2 = s.lav(R + "spell_fire_02.ogg")
+    hit2 = trim_take(s.lav("75-cc0-breaking-falling-hit-sfx/bfh1_hit_02.ogg", 0.9), end_db=-36, fade_ms=80)
+    hit6 = trim_take(s.lav("75-cc0-breaking-falling-hit-sfx/bfh1_hit_06.ogg", 0.9), end_db=-36, fade_ms=80)
+    rng = G.rng_for("ladder:fire_impact:%d" % lv)
+    wh = trim_take(varispeed(f2, 0.8), start_s=0.06, end_db=-42, fade_ms=150)
+    w = hp(lp(wh, 700, 2), 70, 2)
+    if lv == 1:
+        w = soft_sat(w, 1.0)
+    ref = rms(w[: int(0.15 * SR)])
+    h = tail_shelf(lp(hit2, 500, 2), 0.12, -10, 150, 0.06)
+    h = h * ref / rms(h[: int(0.1 * SR)])
+    h6 = lp(hit6, 400, 2)
+    h6 = h6 * ref / rms(h6[: int(0.1 * SR)]) * db(-4)
+    parts = [(0, align(w, 0.0)), (0, align(h, 0.0)), (0, align(h6, 0.0))]
+    if lv == 1:
+        fl = trim_take(f2, start_s=0.06, end_db=-40, fade_ms=150)
+        fl = lp(hp(fl, 900, 2), 6000, 2)
+        fl = fl * ref / rms(fl[: int(0.15 * SR)]) * db(-12)
+        parts.append((0, align(fl, 0.002)))
+        pops = []
+        for i in (1, 2, 3, 4, 5, 6):
+            pops += cut_pieces(hp(s.conq("crackle-%d" % i), 300, 2), max_s=0.12)
+        pp, ts = handful(biggest(pops, 6), 4, rng, 0.015, span_of(4), (0.9, 1.1), lvl=(-2, -8))
+        stones = cut_pieces(s.lav(R + "stones_02.ogg")) + cut_pieces(s.lav(R + "stones_03.ogg"))
+        st1 = varispeed(biggest(stones, 1)[0], 0.9)
+        dd = at(0, (0.045, st1 * db(-4)))
+    else:
+        r = STYLE[lv]["rate"]
+        n, m = {2: (5, 2), 3: (3, 1)}[lv]
+        pp, ts = handful(block_pool(s, "pop"), n, rng, 0.012, span_of(n), r, lvl=(-1, -8))
+        dd, _ = handful(block_pool(s, "wood"), m, rng, 0.035, span_of(n) * 0.7, (r[0] * 1.05, r[1] * 1.05), lvl=(-5, -9))
+        if lv == 2:
+            fl = trim_take(f2, start_s=0.06, end_db=-40, fade_ms=150)
+            fl = lp(hp(fl, 900, 2), 6000, 2)
+            parts.append((0, align(fl * ref / rms(fl[: int(0.15 * SR)]) * db(-14), 0.002)))
+    pp = lp(pp, 6000, 2)
+    pp = pp * ref / (np.abs(pp).max() + 1e-12) * db(-2 if lv == 1 else 3)
+    dd = dd * ref / (np.abs(dd).max() + 1e-12) * db(-5)
+    y = at(0, *parts, (0, pp), (0, dd))
+    y = hp(y, 40, 2)
+    i0 = onset_index(y, -30)
+    n4 = int(0.004 * SR)
+    y[:i0] = 0.0
+    y[i0:i0 + n4] *= rc(n4)  # a fireball lands with a thump, it does not click
+    return finish(y, lv, "fire", tail0, last_on=ts[-1])
+
+
+def lad_ice_shatter(s, lv, tail0):
+    """Ice shatter (pick B: bfh1_glass_breaking_05 at 0.8 with the damped glass hit as one onset, a
+    real low knock, 8 real glass pieces, snow). L1: the break's first 150 ms, the hit, the knock (+1 dB)
+    and the 4 biggest glass pieces (rate 0.75-0.9), the snow -14 dB. L2: the break's crack only (its
+    first 50 ms) and 5 chunky ice blocks (thick real glass knocks held short, with a stone tick).
+    L3: the crack's first 30 ms and 3 blocks pitched up."""
+    B = "75-cc0-breaking-falling-hit-sfx/"
+    rng = G.rng_for("ladder:ice_shatter:%d" % lv)
+    hit = trim_take(s.lav(B + "bfh1_glass_hit_02.ogg", 0.78), end_db=-40, fade_ms=60)
+    brk5 = trim_take(s.lav(B + "bfh1_glass_breaking_05.ogg", 0.8), end_db=-46, fade_ms=120)
+    knock = trim_take(s.lav(B + "bfh1_hit_05.ogg", 0.9), end_db=-36, fade_ms=60)
+    snow = trim_take(s.lav("kenney_impactsounds/Audio/footstep_snow_000.ogg"), end_db=-30, fade_ms=50)
+    brk = head(brk5, {1: 0.15, 2: 0.05, 3: 0.03}[lv], {1: 0.08, 2: 0.03, 3: 0.02}[lv])
+    ref = rms(brk5[: int(0.3 * SR)])
+    b20 = rms(align(brk, 0.0)[: int(0.02 * SR)])
+    h = lp(hit, 7000, 2)
+    h = h * db(-np.maximum(0.0, np.arange(len(h)) / SR - 0.03) * 120.0)
+    h = h * b20 / rms(align(h, 0.0)[: int(0.02 * SR)]) * db(-3)
+    th = tail_shelf(lp(knock, 500, 2), 0.1, -10, 150, 0.05)
+    th = th * ref / rms(th[: int(0.08 * SR)]) * db(-1)
+    if lv == 1:
+        pool = []
+        for f in ("bfh1_glass_falling_01", "bfh1_glass_falling_02", "bfh1_glass_falling_03", "bfh1_glass_falling_04",
+                  "bfh1_glass_breaking_06"):
+            pool += cut_pieces(s.lav(B + f + ".ogg"), max_ring_db=-5.0)
+        deb, ts = handful(biggest(pool, 8), 4, rng, 0.03, span_of(4), (0.75, 0.9), lvl=(-2, -9))
+        deb = lp(deb, 9000, 2) * ref / (np.abs(deb).max() + 1e-12) * db(3)
+    else:
+        r = STYLE[lv]["rate"]
+        n = {2: 5, 3: 3}[lv]
+        deb, ts = handful(block_pool(s, "ice"), n, rng, 0.02, span_of(n), r, lvl=(-1, -8))
+        deb = deb * ref / (np.abs(deb).max() + 1e-12) * db(3)
+    sn = hp(snow, 500, 2)
+    sn = sn * ref / rms(sn) * db({1: -14, 2: -16, 3: -18}[lv])
+    y = at(0, (0, align(brk, 0.003)), (0, align(h, 0.003)), (0, align(th, 0.004)), (0, deb), (0.006, sn))
+    y = hp(y, 120, 2)
+    y = shelf(y, 9000, -4)
+    return finish(y, lv, "ice", tail0, last_on=ts[-1])
+
+
+# event, the group (loudness target), the level-0 pick (a file of art/audio/sfx_ab, or None: built
+# here), the ladder builder
+LADDER_EVENTS = [
+    ("world_column_crash_1", "world_column_crash", "C", lad_column_crash),
+    ("world_rubble_1", "world_rubble", "C", lad_rubble),
+    ("world_wood_hit_2", "world_wood_hit", "B", lad_wood_hit),
+    ("body_flesh_hit_1", "body_flesh_hit", "B", lad_flesh_hit),
+    ("world_step_stone_seq", "world_step_stone", None, lad_steps),
+    ("cast_fire_impact_1", "cast_fire_impact", "C", lad_fire_impact),
+    ("world_ice_shatter_1", "world_ice_shatter", "B", lad_ice_shatter),
+    ("cast_lock_1", "cast_lock", "C", lad_lock),
+]
+
+
+def verdicts_style(m, lv, name=""):
+    """The section 5/7 checks every style level keeps (its lengths and rooms are the level's, not the
+    section 6 table's): starts and ends at zero, the ceiling, a natural first rise (0.5-5 ms), irregular
+    timing where there are 4+ onsets (not for a walk: steps are rhythmic by nature), no ring on matter."""
+    v = {"start0": m["sample0_dbfs"] < -60 and m["last5ms_dbfs"] < -60, "dbtp": m["dbtp"] <= CEIL + 0.05,
+         "rise": 0.5 <= m["rise_ms"] <= 5.0}
+    if m["onsets"] >= 4 and "step" not in name:
+        v["gap_cv"] = m["gap_cv"] >= 0.3 and m["gap_repeat_max"] <= 2
+    if "ice" not in name:
+        v["no_ring"] = m["ring_db"] <= -3.0
+    return v
+
+
+def build_ladder(src, levels=(0, 1, 2, 3), only=None):
+    """art/audio/sfx_ladder/<event>_L<n>.wav for the asked levels. L0 is the panel's pick, copied
+    unchanged from art/audio/sfx_ab (the step sequence's L0 is built: the pick is its first step).
+    Every level is levelled to the event's game target with one limiter pass (the step sequence:
+    each step alone)."""
+    os.makedirs(LADDER, exist_ok=True)
+    made = []
+    for name, group, pick, fn in LADDER_EVENTS:
+        if only and name not in only:
+            continue
+        tgt = TARGET[group]
+        if pick:
+            l0, _ = sf.read(os.path.join(AB, "%s_%s.wav" % (name, pick)))
+            tail0 = tail_ms_of(l0)
+        else:
+            tail0 = tail_ms_of(step_take(src, 0, 0))
+        files = {}
+        for lv in levels:
+            if lv == 0:
+                y, gr = (l0, 0.0) if pick else (seal(fn(src, 0, tail0)), 0.0)
+            elif name == "world_step_stone_seq":
+                y, gr = seal(fn(src, lv, tail0)), 0.0
+            else:
+                y, gr = level1(seal(fn(src, lv, tail0)), tgt)
+                y = seal(y)
+            path = os.path.join(LADDER, "%s_L%d.wav" % (name, lv))
+            sf.write(path, y, SR, subtype="PCM_16")
+            files[lv] = (sf.read(path)[0], gr)
+        made.append((name, group, tgt, tail0, files, fn.__doc__))
+    return made
+
+
+def ladder_reel(made, stem):
+    """For Guy: per event L0, 0.7 s, L1, 0.7 s, L2, 0.7 s, L3, then 2 s of silence; each level turned
+    down to the event's quietest level (LUFS-M max), so louder never wins; no marker sounds."""
+    import matplotlib
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+    parts, lines, t = [], [], 0.0
+
+    def add(x):
+        nonlocal t
+        parts.append(x)
+        t += len(x) / SR
+
+    add(np.zeros(int(1.0 * SR)))
+    for k_ev, (name, group, tgt, tail0, files, _) in enumerate(made, 1):
+        if k_ev > 1:
+            add(np.zeros(int(2.0 * SR)))
+        ref = min(G.lufs_m_max(v[0]) for v in files.values())
+        lines.append("")
+        lines.append("event %d  %s" % (k_ev, name))
+        for lv in sorted(files):
+            if lv != min(files):
+                add(np.zeros(int(0.7 * SR)))
+            y = files[lv][0] * db(ref - G.lufs_m_max(files[lv][0]))
+            lines.append("%8.2f s  L%d  %s" % (t, lv, LADDER_NOTE[name][lv]))
+            add(y)
+    add(np.zeros(int(1.0 * SR)))
+    x = np.concatenate(parts)
+    pk = G.true_peak_db(x)
+    if pk > CEIL:
+        x = x * db(CEIL - pk)
+    wav = stem + ".wav"
+    sf.write(wav, x, SR, subtype="PCM_16")
+    subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", wav, "-codec:a", "libmp3lame", "-b:a", "256k", stem + ".mp3"], check=True)
+    os.remove(wav)
+    with open(stem + ".txt", "w") as f:
+        f.write("Ordan SFX style ladder (%s.mp3, %.1f s)\n" % (os.path.basename(stem), len(x) / SR))
+        f.write("Each event: L0, 0.7 s, L1, 0.7 s, L2, 0.7 s, L3, then 2 s of silence (no marker sound).\n")
+        f.write("Within an event every level is turned DOWN to the loudness (LUFS-M max) of its quietest level,\n")
+        f.write("so louder never wins. Event order:\n")
+        for k_ev, m in enumerate(made, 1):
+            f.write("  %d. %s\n" % (k_ev, m[0]))
+        f.write("\nThe levels:\n")
+        for lv in sorted(LEVEL_LINE):
+            f.write("  " + LEVEL_LINE[lv] + "\n")
+        under = ["%s L%d %+.1f" % (m[0], lv, G.lufs_m_max(v[0]) - m[2]) for m in made for lv, v in sorted(m[4].items())
+                 if G.lufs_m_max(v[0]) - m[2] < -1.5]
+        f.write("\nLoudness in the game (not this reel): every file is levelled to its event's game target with ONE\n"
+                "limiter pass of at most 2 dB, so a short peaky level can stay under it. More than 1.5 LU under:\n")
+        f.write("  " + "; ".join(under or ["none"]) + ".\n"
+                "Once a level is chosen, its attack boost (+3 dB) is the knob that buys that loudness back.\n")
+        f.write("\nStart time of every level (and what it is):\n")
+        f.write("\n".join(lines) + "\n")
+    rows = len(made)
+    lvls = sorted(made[0][4])
+    fig, axs = plt.subplots(rows, len(lvls), figsize=(4 * len(lvls), 2.2 * rows), squeeze=False)
+    for r, (name, group, tgt, tail0, files, _) in enumerate(made):
+        for c, lv in enumerate(lvls):
+            ax = axs[r, c]
+            y = files[lv][0]
+            f_, tt, S_ = signal.spectrogram(y, SR, nperseg=1024, noverlap=896)
+            ax.pcolormesh(tt, f_ / 1000, 10 * np.log10(S_ + 1e-14), vmin=-130, vmax=-40, cmap="magma", shading="auto")
+            e = rms_env(y, 5.0)
+            ax2 = ax.twinx()
+            ax2.plot(np.arange(len(y)) / SR, 20 * np.log10(e / e.max() + 1e-9), color="cyan", lw=0.6)
+            ax2.set_ylim(-60, 3)
+            ax2.set_yticks([])
+            ax.set_xlim(0, 2.0 if group in ("world_column_crash", "world_step_stone") else 1.0)
+            ax.set_ylim(0, 16)
+            ax.set_title("%s  L%d  (%.2f s)" % (name, lv, len(y) / SR), fontsize=9)
+            if c == 0:
+                ax.set_ylabel("kHz")
+    fig.suptitle("SFX style ladder L0-L3: spectrogram 0-16 kHz (fixed -130..-40 dB), cyan = 5 ms envelope (0 to -60 dB)", fontsize=12)
+    plt.tight_layout(rect=[0, 0, 1, 0.985])
+    plt.savefig(stem + ".png", dpi=70)
+    return len(x) / SR
+
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--fetch")
@@ -1403,6 +2155,8 @@ def main():
     ap.add_argument("--only", nargs="*")
     ap.add_argument("--reel")
     ap.add_argument("--measure", nargs="*")
+    ap.add_argument("--style", nargs="*", type=int, help="style levels 0-3 (the ladder), into art/audio/sfx_ladder")
+    ap.add_argument("--ladder", help="STEM: the style-ladder reel STEM.mp3/.txt/.png (with --style)")
     a = ap.parse_args()
     if a.fetch:
         fetch(a.fetch)
@@ -1414,6 +2168,15 @@ def main():
             print(fmt_row(os.path.basename(p), "", m, {}, 0.0))
         return
     src = Src(a.src, a.vcsl)
+    if a.style is not None:
+        made = build_ladder(src, tuple(a.style) or (0, 1, 2, 3), a.only)
+        for name, group, tgt, tail0, files, _ in made:
+            for lv, (y, gr) in sorted(files.items()):
+                m = measure(y)
+                print(fmt_row("%s L%d" % (name, lv), "", m, verdicts_style(m, lv, name), gr))
+        if a.ladder:
+            print("ladder %s.mp3 %.1f s" % (a.ladder, ladder_reel(made, a.ladder)))
+        return
     made = build_ab(src, a.only)
     for name, group, tgt, takes, doc in made:
         for k in ["A", "B", "C"]:

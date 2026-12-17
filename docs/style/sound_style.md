@@ -358,3 +358,61 @@ LUFS within 1 LU of `TARGET`. Loop seams: first and last 20 ms RMS within ±1.5 
 - **A/B for Guy.** Every pass is a reel against the previous set (previous first, then new, each take twice),
   loudness-matched within 1 LU, with a labelled spectrogram. New events with no previous file play next to the
   stand-in they replace. Critics may fail a sound; only Guy's ear passes it.
+
+## 9. Style levels (the stylization ladder)
+
+**Why.** Guy watched an in-game video with the real-recording set and said the effects are "too realistic for
+the game". The first restyle was too far the other way ("weird and not good"). The target lies between them:
+clearly stylized for a voxel game, as the best-loved blocky games sound (short, dry, simple, chunky, a little
+lo-fi in a charming way), but with none of section 0's artifacts. So that Guy's ear can find the spot, the
+builder has a reusable **style stage** on top of the picked grounded takes (level 0):
+
+    python3 tools/sfx_grounded.py --src SRC --style [N ...] [--ladder STEM]
+
+This writes `art/audio/sfx_ladder/<event>_L<n>.wav` (default levels 0-3) and, with `--ladder`, the listening
+reel: per event L0, L1, L2 and L3, 0.7 s apart, matched to the event's quietest level, with 2 s between events.
+Levels 1-3 rebuild the pick from the **same real recordings**. They are not a filter on the finished file,
+because a filter cannot thin out debris. The numbers live in `STYLE` in the tool.
+
+| Level | Tail (peak to -40 dB) | Room | Pieces | Band | Colour |
+|---|---|---|---|---|---|
+| **L0 grounded** | the pick's | the court room (section 2.8) | the pick's real debris | the pick's | the pick's |
+| **L1 game-crisp** | 0.5x the pick's | court, RT60 0.25 s, wet -24 dB (almost dry) | the main hit + 4-5 of the biggest real pieces of the same recordings; the falls, settle and chip beds go | HP 70 Hz / LP 10 kHz (4th order) | +3 dB over the first ~6 ms, +2 dB at 110 Hz; saturation only where the pick had its one stage (crash body, fire whoomph) |
+| **L2 chunky voxel** | 0.45x | a tiny box: early reflections 1.5-9 ms, RT60 0.14 s, wet -15 dB (wet band 180 Hz-4 kHz, +3 dB at 500 Hz) | every break or debris becomes a handful (3-7) of chunky **real block clacks**; body hits become a muffled thump-pop | HP 70 Hz / LP 7 kHz | one soft tanh stage on the whole mix (peaks -2 dB), +3 dB attack, +2 dB at 110 Hz |
+| **L3 retro voxel** | 0.3x | the box, RT60 0.10 s, wet -18 dB | L2 with fewer pieces (3-4), pitched up 1.12-1.35x (continuous) so they read as small blocks; single hits played 1.06-1.12x | HP 120 Hz / LP 5 kHz (an old game's band: filters only) | the same one soft stage, then 4:1 compression (threshold -20 dB re the loudest 2 ms, attack 6 ms, release 50 ms), +3 dB attack, +1 dB at 110 Hz |
+
+**The block clacks (L2, L3)** are real recordings of hard small objects, never synthesis. Each clack is two
+real layers aligned on the attack. A block that rings like a bar (a single 100 Hz band holding more than -3 dB
+of the energy above 200 Hz, section 7.3) is left out.
+- **Stone.** A real stone (rubberduck's item_stone_01, bfh1_rock_hit_01, and the biggest single stones of
+  stones_01-03 and rock_falling_01/04/07) over the same stone at a bigger size (varispeed 0.6, 150 Hz-2.5 kHz,
+  -3 dB).
+- **Wood.** A real wooden-block knock (Kenney impactWood light/medium) with a real wood click (item_wood_01-03,
+  wood_03/05, HP 800 Hz, -5 dB).
+- **Ice.** A thick real glass knock (Kenney impactGlass_medium at 0.8, its ring held short from 20 ms) with a
+  real stone tick (item_stone_03/04, HP 2.5 kHz, -10 dB).
+- **Fire embers.** Single real campfire pops slowed to 0.8, plus small wooden blocks.
+
+**Timing and pitch.** A handful spreads over about 45 ms per gap. Gaps are log-normal draws (sigma 0.5) that
+widen as the pieces settle. The set is redrawn until its gap CV is at least 0.35 and no gap is under 25 ms.
+Each piece gets its own continuous random rate and a falling level with ±2 dB jitter, and the same piece never
+plays twice in a row. The tail is shortened by a smooth exponential decay. For events with pieces, the decay
+starts only after the last piece has landed, so a handful stays a handful. A single hit keeps at least 60 ms
+of tail.
+
+**Still forbidden at every level** (section 5): bit-crush or sample-rate reduction (the L3 colour is two plain
+filters), stepped amplitude (the compressor's gain is smoothed and continuous), tuned grains, pitch on a scale,
+periodic timing, and click onsets. The first onset of every file rises over 2 ms, every piece over 1.5 ms, and
+every file starts and ends at digital zero. Each file has at most one saturation stage. Section 4's material
+rules still hold: stone stays stone, and so on. Section 6's lengths and rooms are level 0's. Each level's own
+are in the table above. "Toy-like" in section 5 means boings, squeaks, xylophone knocks and jingles; none of
+these appear at any level. L3's small-block character is the closest the ladder comes, and Guy's ear decides
+whether it is too close.
+
+**Loudness.** Each file is levelled to its game target with one limiter pass of at most 2 dB, so a short,
+peaky level can end up under its target. The reel `.txt` lists which ones (the crash L1-L3 are 6-9.5 LU under).
+Once Guy picks a level, its attack boost is the knob that brings the loudness back.
+
+**Footsteps** are judged as a walk: four different real takes (Kenney RPG footstep02, the pick, plus 00, 05
+and 01), each built with the pick's recipe, spaced 512, 491 and 538 ms apart, with the feet at 0, -1.3, -0.4
+and -1.6 dB. Steps are rhythmic by nature, so section 7.4's gap check does not apply to the walk.

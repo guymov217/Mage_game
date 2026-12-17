@@ -236,3 +236,24 @@ SOURCES):
 at commit `c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e`: `Claves/Claves1_Hit_v2_rr1_Mid` (the cast lock's click),
 `Hand Bells, Nepalese/HB_1` (the cast lock's damped bell strike). The A/B/C listening reel has no marker sound
 between events (silence only).
+
+## Style ladder (`audio/sfx_ladder/*.wav`, not used by the game yet)
+
+The stylization ladder for Guy's listening test (`docs/style/sound_style.md` section 9), made by
+`tools/sfx_grounded.py --src DIR --style` (deterministic: the same bytes every run). `<event>_L0` is the panel's
+pick, copied unchanged from `audio/sfx_ab/`. `world_step_stone_seq_L0` is the pick's recipe applied to four
+takes. `_L1`-`_L3` are rebuilt from the same CC0 recordings as the picks (listed above) and from the CC0
+recordings below. There is no synthesis, no ElevenLabs, no AI and no text-to-speech. Every layer is a real
+recording that is cut, varispeeded, filtered and layered, with our own synthetic small-room tail. The folder
+has a `.gdignore`. The outputs are CC0.
+
+New sources, through [lavenderdotpet/cc0-public-domain-sounds](https://github.com/lavenderdotpet/cc0-public-domain-sounds)
+at commit `f2b6264f9ab89fabc266914c3654685d68c5a39b` (CC0 1.0):
+
+- rubberduck, *80 CC0 RPG SFX*: `item_stone_01` and `stones_01`-`03` (stone block clacks, with the column
+  crash's `bfh1_rock_falling_01/04/07` and `bfh1_rock_hit_01` from *75 CC0 breaking/falling/hit sfx*);
+  `item_wood_01`-`03`, `wood_03` and `wood_05` (the wood clicks of the wooden blocks); `item_stone_03/04`
+  (the stone tick in the ice blocks).
+- Kenney, *Impact Sounds* (CC0): `impactWood_light_000`-`004` and `impactWood_medium_000`-`004` (the
+  wooden-block knocks), `impactGlass_medium_000`-`004` (the thick glass knocks of the ice blocks).
+- Kenney, *RPG Audio* (CC0): `footstep00`, `footstep05` and `footstep01` (the walk's other three steps).
