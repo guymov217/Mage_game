@@ -70,6 +70,12 @@ $G --headless --path . --script res://tests/run_suites.gd -- grammar
   travel, impact, hits on bodies, wounds, Ward, deflects, interactions, hitstop, camera, round end) get the most:
   a VFX bible (docs/style/spell_vfx_bible.md) per school and form, lookdev in the VFX lab before wiring, a panel of
   independent critics (read from the foe at 12 m and colour-blind, motion/timing, craft/material), several iterations.
+- AIR AND TELEKINESIS NEVER LOOK ALIKE (Guy's order), in any form, size or mix: AIR is OPEN shapes only (broken, curved, dashed
+  streaks and spiral swirls along the travel, never a closed ring or a dark core), pale grey-white, unsaturated, no glow or light, carrying dust
+  and grit, fast and gusty; things scatter and bend away. TELEKINESIS is CLOSED shapes (a lens or ring with a dark warped heart), saturated
+  violet, held things float with a violet rim and a faint tether to the wand, slow grip-then-throw motion; on contact it grips and squeezes.
+  Every VFX critic checks the pair side by side, unlabelled, in colour, greyscale, the three colour-blind modes and at 12 m: told apart by
+  shape and motion alone.
 - HUD AND THE ACADEMY HUB GET REAL INVESTMENT (Guy's order), but never cluttered: no display that is not needed.
   DESIGN "ממשק": no health bar (the body is read from the robe and the wounds), mana reads at the wand tip; show on
   screen only what the player cannot read from the world (docs/style/hud_hub.md). The menu is the academy itself (the
