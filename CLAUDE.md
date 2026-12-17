@@ -45,6 +45,13 @@ $G --headless --path . --script res://tests/run_suites.gd -- grammar
   voxels, smooth rounded body) as an entirely NEW wizard character: a slender build of its own, original heads/faces,
   a loose cloth robe to the shins with wide sleeves, a tall pointed hat, boots. No bare muscled chest, sandals, loincloth
   or gladiator head. The look is drawing only: the voxels, organs and bones underneath stay Wrecksmith's (never hollow).
+- EVERYTHING IN A MAP BREAKS (Guy's order; DESIGN "החלטות על פיזיקה והרס"): no static, unbreakable dressing or
+  structure. Props and furniture are Breakables; walls, columns, arches, stairs, balustrades, statues and fountains are
+  built of masonry pieces (each its own Breakable, chunked by material); unsupported pieces fall (support graph); outer
+  walls break onto more structure behind them; the arena bound is the academy's ward (a transparent barrier that shimmers
+  when approached or hit), never an invisible wall; the floor's top layer cracks into shallow craters over unbreakable
+  bedrock (marked layers - ice, wooden bridge, wooden gallery floor - break through). Everything sleeps (costs nothing)
+  until hit; the 220-piece cap and debris sleeping/merging hold; only gameplay-sized pieces are networked.
 - Sound sources (Guy's decision): HUMAN voices (wizards' breaths, efforts, pain, deaths) are never AI and never
   text-to-speech: they are built by our own tools from real CC0 / public-domain human recordings (as Wrecksmith's were).
   Non-human sound effects (spells, impacts, ambience) and the game's MUSIC may come from CC0 recordings, our own
