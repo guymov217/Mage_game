@@ -98,7 +98,12 @@ func _process(delta: float) -> void:
 ## One rendered frame of `dt` seconds (game time: Engine.time_scale already in it).
 func step(dt: float) -> void:
 	frame += 1
-	feel.tick(dt)
+	# (the camera's kick and shake, and the sound, run on through a hitstop (bible 6.1): the feel service gets the frame's
+	# time without the stop's dip. Only the dip is taken out: a lab slow-motion (base_time_scale) still slows the camera)
+	var dip := 1.0
+	if feel.mode == FeelService.Mode.OFFLINE and feel.drive_time_scale and Engine.time_scale > 0.0:
+		dip = Engine.time_scale / maxf(feel.base_time_scale, 0.0001)
+	feel.tick(dt / maxf(dip, VfxData.f("vfx.hitstop.time_scale")))
 	var hold := feel.frozen
 	var eye := eye_pos()
 	for fx: SpellFx in effects.duplicate():

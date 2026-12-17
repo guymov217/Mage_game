@@ -16,6 +16,7 @@ extends Node3D
 ##   cut     air blade: a thin clean line opens across the robe onto red over 3 frames
 
 const FPS := 60.0
+const NBR := [Vector3i(1, 0, 0), Vector3i(-1, 0, 0), Vector3i(0, 1, 0), Vector3i(0, -1, 0), Vector3i(0, 0, 1), Vector3i(0, 0, -1)]
 
 var part: VoxelPart = null
 var mode := "flash"
@@ -104,7 +105,18 @@ func _gather() -> void:
 			continue
 		var lp := part.local_of(i)
 		var c: Color = part.colors[i] if i < part.colors.size() else Color(0.5, 0.5, 0.5)
-		cells.append({"i": i, "lp": lp + nl * vs * float(cfg.get("lift_vox", 0.35)), "d": lp.distance_to(cl), "c": c, "h": r.randi()})
+		# (the neighbours this cell has now: when one of them is taken by the damage path, the wound has opened beside it)
+		var nb := PackedInt32Array()
+		for d: Vector3i in NBR:
+			var nx := part.fx[i] + d.x
+			var ny := part.fy[i] + d.y
+			var nz := part.fz[i] + d.z
+			if nx < 0 or ny < 0 or nz < 0 or nx >= g.x or ny >= g.y or nz >= g.z:
+				continue
+			var jn := cm[(nx * g.y + ny) * g.z + nz] - 1
+			if jn >= 0 and part.alive[jn] != 0:
+				nb.append(jn)
+		cells.append({"i": i, "lp": lp + nl * vs * float(cfg.get("lift_vox", 0.35)), "d": lp.distance_to(cl), "c": c, "h": r.randi(), "nb": nb})
 	cells.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return float(a.d) < float(b.d) or (float(a.d) == float(b.d) and int(a.i) < int(b.i)))
 
 
@@ -152,7 +164,27 @@ func step(dt: float) -> bool:
 
 func _alive(c: Dictionary) -> bool:
 	var i := int(c.i)
+	return i < part.alive.size() and part.alive[i] != 0 and not _edge(c)
+
+
+## The cell borders the opened wound: a neighbour it had when the hit landed is gone. The overlay frames the hole and never
+## paints over it (never hollow: the flesh and bone the damage path opened stay in sight).
+func _edge(c: Dictionary) -> bool:
+	for j: int in (c.nb as PackedInt32Array):
+		if j < part.alive.size() and part.alive[j] == 0:
+			return true
+	return false
+
+
+func _live(c: Dictionary) -> bool:
+	var i := int(c.i)
 	return i < part.alive.size() and part.alive[i] != 0
+
+
+## Rim dropout (bible 6.3/6.4, fix round 1): solid at the contact, breaking into scattered voxels toward the rim, so a mark
+## is never a filled disc or a box cut by the part's edges. `d`: the distance over the radius.
+func _kept(c: Dictionary, d: float) -> bool:
+	return float(int(c.h) % 100) / 100.0 <= lerpf(1.0, float(cfg.get("rim_cover", 0.25)), clampf(d, 0.0, 1.0))
 
 
 func _draw_flash(a: float) -> void:
@@ -167,6 +199,8 @@ func _draw_flash(a: float) -> void:
 		if not _alive(c):
 			continue
 		var d := float(c.d) / maxf(radius, 0.001)
+		if not _kept(c, d):
+			continue
 		if white:
 			# (strongest at the contact, falling off to the rim: a hit, not a white sticker)
 			var fall := 1.0 - float(cfg.falloff) * d * d
@@ -198,11 +232,18 @@ func _draw(a: float, step_n: int) -> void:
 		"embers":
 			# the edge of the burn: orange cubes on the ring round the char, flickering at 15 Hz
 			var inner := reach * float(cfg.ring_inner)
+			# (on the real hole's edge once the damage path has opened one; on a band round the contact until then)
+			var rim := []
 			for c: Dictionary in cells:
-				if not _alive(c):
+				if _live(c) and _edge(c):
+					rim.append(c)
+			for c: Dictionary in (rim if not rim.is_empty() else cells):
+				if not _live(c):
 					continue
 				var d := float(c.d)
-				if d > reach or d < inner:
+				if rim.is_empty() and (d > reach or d < inner or _edge(c)):
+					continue
+				if not rim.is_empty() and d > radius * 1.5:
 					continue
 				if (int(c.h) + step_n) % 3 == 0:
 					continue
@@ -229,7 +270,7 @@ func _draw(a: float, step_n: int) -> void:
 					cubes.append(VoxelShape.cube(c.lp + nl * vs, sz * 0.7, pal.color("ice", "accent"), float(cfg.spike_energy), 1.0, 0.6))
 		"wet":
 			for c: Dictionary in cells:
-				if not _alive(c) or float(c.d) > reach:
+				if not _alive(c) or float(c.d) > reach or not _kept(c, float(c.d) / maxf(radius, 0.001)):
 					continue
 				var col := (c.c as Color).darkened(float(cfg.darken)).lerp(VfxData.col("vfx.wound.wet_tint"), float(cfg.tint_k))
 				cubes.append(VoxelShape.cube(c.lp, sz, col, 0.0, 0.0, 1.0))
@@ -238,6 +279,8 @@ func _draw(a: float, step_n: int) -> void:
 				if not _alive(c) or float(c.d) > reach:
 					continue
 				var d := float(c.d) / maxf(radius, 0.001)
+				if not _kept(c, d):
+					continue
 				var col := (c.c as Color).darkened(float(cfg.darken)).lerp(VfxData.col("vfx.wound.bruise_color"), float(cfg.bruise_k) * (1.0 - d))
 				var e := 0.0
 				if school == "earth" and int(c.h) % int(cfg.dust_every) == 0:

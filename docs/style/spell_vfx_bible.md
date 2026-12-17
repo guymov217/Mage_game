@@ -92,6 +92,13 @@ The most common failure in spell art is making everything glow. In Ordan:
   core.
 - **C4. No pops.** Everything appears or vanishes over 2-4 frames (scale or energy), except the release frame N and
   the impact peak frame I, which are allowed to cut in (they are the punctuation).
+- **How the voxel shapes keep C1 and C4** (fix round 1). A solid emissive cube whose energy fades is a dark cube: the
+  first bolts left grey release squares and black Perfect rings and petals over the target. So every VoxelShape draws
+  its *energy* cubes (emissive, unbevelled) solid only while the shape is at full strength; once it fades they go
+  additive (a depth pass, then `blend_add` with `energy x f^2`), so a spent pinpoint, ring, petal or seam fades to
+  nothing. Its *matter* cubes (shaded or bevelled) shrink out about their centres in quarter steps over the last half
+  of the fade. The orb's own secondaries end on the release frame N (which may cut), so nothing orb-sized hangs at the
+  wand after the bolt leaves.
 
 ### 1.5 Glow
 
@@ -117,7 +124,7 @@ debris they show is the Breakable / Matter debris, which already has its own det
 | --- | --- | --- | --- | --- | --- | --- |
 | Glyph | M | wave | square | spiral | triangle | C |
 | Identity hue (schools.json) | #f37c1b | #1049c1 | #86643f | #e0f9ed | #5de4fa | #c765f7 |
-| **Shape language** | Licking tongues that rise, embers, dark smoke above | Heavy arcs, sheets that tear into droplets, a white crest | Chunky blocks bound by glowing seams, grit, grey dust | Thin curling ribbons (a twin spiral), pressure rings, see-through | Sharp two-tone facets, shards, hard dark edges, star glints, frost creep | Warped space: a dark lens with a bright rim, concentric ripples, lifted debris |
+| **Shape language** | Licking tongues that rise, embers, dark smoke above | Heavy arcs, sheets that tear into droplets, a white crest | Chunky blocks bound by glowing seams, grit, grey dust | Thin curling ribbons (a twin spiral), pressure gusts (3 open arcs that turn, never a closed ring), see-through | Sharp two-tone facets, shards, hard dark edges, star glints, frost creep | Warped space: a dark lens with a bright rim, concentric ripples, lifted debris |
 | **Motion signature** | Up and outward; flicker at 8-12 Hz; tongues curl back from travel and climb walls on impact | Heavy and ballistic; everything falls (g = -9.8); sloshes, never floats | Inert mass; 90° stepped tumble; falls fast (g = -12, heavier than real for weight) | Fast, thin, spinning; no gravity; rings expand and thin out | Still and crisp; straight lines; the cold sinks (vapour g = -0.6); glints hang 0.4 s | Smooth, slow, uncanny; things orbit and hang (g = 0); ripples expand at constant speed |
 | **Material** | Emissive body, dark shaded smoke | Shaded dark body, emissive crest and foam | Shaded dark blocks, emissive seams, shaded dust | Emissive thin lines + refraction | Shaded facets (two tones) + emissive edges and glints | Darkened refraction lens + emissive rim |
 | **Ladder step** (rendered median L*, 2.3) | **84** | **42** | **32** | **64** | **74** | **54** |
@@ -632,6 +639,13 @@ At fov 62° on a 900-high screen that is **48.6 px per metre** (58 px/m at 1080p
 - Silhouette first: at 12 m, each school must be named from the **shape** of its travel body alone in a 0.5 s look
   (tongues, slug, block, twin spiral, shard, lens). The concept board's release row is the reference.
 - The wand points to its aim while charged; the orb's light on the caster's face says "something is coming".
+- Every foe-view picture is taken from the foe's own magister camera as the game places it (tuning `camera.*`: pivot
+  at his head, 3.4 m back along his look, 1.05 m up, 0.3 m to his wand side, pitch -6 deg, fov 62), never from a
+  camera at his eyes (fix round 1: that showed every effect about 44% too large).
+- The charged orb carries its school's pattern code at orb scale: fire bright and tongued, water's crest bar, earth a
+  dark block framed by a 1-voxel seam line on every edge, air only its 3 arms as lines round an empty middle, ice its
+  4-point star glint, telekinesis its rim alone (no halo). The fuse is drawn in the school's edge colour under the
+  orb's step, so it is a clock, never the shared bright shape (fix round 1).
 - Nothing of the caster's own effects covers the foe's view of the incoming threat: the caster's own trail and release
   draw at 60% energy inside a 0.3 m screen-space circle around the crosshair while an enemy missile is on screen.
 

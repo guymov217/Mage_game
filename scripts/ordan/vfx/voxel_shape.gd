@@ -1,57 +1,120 @@
 class_name VoxelShape
 extends MultiMeshInstance3D
 ## A spell body rasterised on the effect-voxel grid (bible 1.2 "crisp shapes": tongues, slugs, blocks, spirals, shards and
-## lenses are stair-stepped cubes, never anti-aliased blobs). One shared material (fx_shape_voxel.gdshader); per cube its
-## colour, its emission (0 = shaded matter: earth, the water body, ice facets; > 0 = energy: cores, crests, seams, rims)
-## and whether it takes the world's bevel. The shape's fade is a per-node instance uniform (C1).
+## lenses are stair-stepped cubes, never anti-aliased blobs). Per cube its colour, its emission (0 = shaded matter: earth,
+## the water body, ice facets; > 0 = energy: cores, crests, seams, rims) and whether it takes the world's bevel.
+## Two meshes (bible 1.3, 1.4): MATTER (shaded or bevelled cubes) in this node, ENERGY (emissive, unbevelled cubes) in a
+## child. At full strength both are drawn solid (fx_shape_voxel). While the shape FADES (C1, C4), its matter shrinks out
+## in quarter steps and its energy switches to an additive two-pass material (fx_shape_voxel_depth + fx_shape_voxel_add),
+## energy x f^2: a fading pinpoint, ring, petal or seam goes to nothing, never to a dark cube.
 ## The rasterisers are static and deterministic: the same school, size, step and seed give the same cubes (tests compare).
 ## Local frame: -Z is the way the spell travels (the nose), +Y is up.
 ##   var cubes := VoxelShape.body("fire", 0.45, "travel", rng)
 ##   shape.set_cubes(cubes)
 
 const SHADER := "res://art/shaders/vfx/fx_shape_voxel.gdshader"
+const SHADER_DEPTH := "res://art/shaders/vfx/fx_shape_voxel_depth.gdshader"
+const SHADER_ADD := "res://art/shaders/vfx/fx_shape_voxel_add.gdshader"
+const FULL := 0.999                 # at or above this fade a shape is drawn solid
 
 static var _mat: ShaderMaterial = null
+static var _mat_fading: ShaderMaterial = null
 static var _mesh: BoxMesh = null
 
 var count := 0
+var matter_count := 0
+var light_count := 0
+var fading := false                 # the energy is on the additive material (tests read it)
+var light: MultiMeshInstance3D = null   # the energy cubes
 
 
 static func shared_material() -> ShaderMaterial:
 	if _mat == null:
 		_mat = ShaderMaterial.new()
 		_mat.shader = load(SHADER)
+		var sh: Dictionary = VfxData.dict("vfx.shape.matter_shrink")
+		_mat.set_shader_parameter("shrink_from", float(sh.from))
+		_mat.set_shader_parameter("shrink_steps", float(sh.steps))
 		_mesh = BoxMesh.new()
 		_mesh.size = Vector3.ONE
+		# the fading energy: a depth pass, then the additive pass drawn after every ordinary transparent (priority)
+		_mat_fading = ShaderMaterial.new()
+		_mat_fading.shader = load(SHADER_DEPTH)
+		var add := ShaderMaterial.new()
+		add.shader = load(SHADER_ADD)
+		add.render_priority = 1
+		_mat_fading.next_pass = add
 	return _mat
+
+
+static func fading_material() -> ShaderMaterial:
+	shared_material()
+	return _mat_fading
+
+
+static func _new_mm() -> MultiMesh:
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.use_colors = true
+	mm.use_custom_data = true
+	mm.mesh = _mesh
+	return mm
 
 
 func _init() -> void:
 	shared_material()
-	multimesh = MultiMesh.new()
-	multimesh.transform_format = MultiMesh.TRANSFORM_3D
-	multimesh.use_colors = true
-	multimesh.use_custom_data = true
-	multimesh.mesh = _mesh
+	multimesh = _new_mm()
 	material_override = _mat
 	cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	light = MultiMeshInstance3D.new()
+	light.name = "Energy"
+	light.multimesh = _new_mm()
+	light.material_override = _mat
+	light.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(light)
+
+
+## Energy cubes (emissive, no bevel) go to the light mesh; everything else is matter.
+static func is_energy(c: Array) -> bool:
+	return float(c[3]) > 0.0 and float(c[4]) <= 0.0
 
 
 ## cubes: [[pos: Vector3, size: float, colour: Color, emit: float, bevel: float, (sheen: float)], ...]
 func set_cubes(cubes: Array) -> void:
 	count = cubes.size()
-	multimesh.instance_count = count
-	for k in count:
+	var lit := []
+	var mat := []
+	for c: Array in cubes:
+		if is_energy(c):
+			lit.append(c)
+		else:
+			mat.append(c)
+	matter_count = mat.size()
+	light_count = lit.size()
+	_fill(multimesh, mat)
+	_fill(light.multimesh, lit)
+
+
+static func _fill(mm: MultiMesh, cubes: Array) -> void:
+	mm.instance_count = cubes.size()
+	for k in cubes.size():
 		var c: Array = cubes[k]
 		var sz := float(c[1])
-		multimesh.set_instance_transform(k, Transform3D(Basis.from_scale(Vector3(sz, sz, sz)), c[0]))
-		multimesh.set_instance_color(k, c[2])
-		multimesh.set_instance_custom_data(k, Color(float(c[3]), float(c[4]), float(c[5]) if c.size() > 5 else 0.0, 0.0))
+		mm.set_instance_transform(k, Transform3D(Basis.from_scale(Vector3(sz, sz, sz)), c[0]))
+		mm.set_instance_color(k, c[2])
+		mm.set_instance_custom_data(k, Color(float(c[3]), float(c[4]), float(c[5]) if c.size() > 5 else 0.0, 0.0))
 
 
 func set_fade(f: float, energy := 1.0) -> void:
-	set_instance_shader_parameter("fade", clampf(f, 0.0, 1.0))
+	var ff := clampf(f, 0.0, 1.0)
+	set_instance_shader_parameter("fade", ff)
 	set_instance_shader_parameter("energy_mult", energy)
+	light.set_instance_shader_parameter("fade", ff)
+	light.set_instance_shader_parameter("energy_mult", energy)
+	var want := ff < FULL
+	if want != fading:
+		fading = want
+		light.material_override = _mat_fading if fading else _mat
 
 
 # ------------------------------------------------------------------------------------------------ rasterisers
@@ -197,11 +260,12 @@ static func _water(size_m: float, mode: String, rng: RandomNumberGenerator, pal:
 	var bodyc := pal.color("water", "body")
 	var deep := pal.color("water", "edge")
 	var crest := pal.color("water", "core")
+	var wl: Dictionary = VfxData.dict("vfx.body.water")
 	for p: Vector3 in shell_cells(rr, v):
 		var front := -p.z / rr.z
 		var top := p.y / rr.y
-		if top > 0.45 and (front > -0.15 or mode == "orb"):
-			out.append(cube(p, v, crest, 2.2, 0.0))
+		if top > float(wl.crest_top) and (front > -0.15 or mode == "orb"):
+			out.append(cube(p, v, crest, float(wl.crest), 0.0))
 		elif p.y < -rr.y * 0.4:
 			out.append(cube(p, v, deep, 0.0))
 		else:
@@ -245,6 +309,24 @@ static func _earth(size_m: float, mode: String, rng: RandomNumberGenerator, pal:
 				var sz := v * float(look.block_fill) * rng.randf_range(1.0 - float(look.size_var), 1.0)
 				out.append(cube(Vector3(float(i) - half, float(j) - half, float(k) - half) * v + off, sz, c, float(look.block_emit), 1.0))
 	out.append(cube(Vector3.ZERO, v * (float(n) - float(look.seam_inset)), pal.color("earth", String(look.seam_layer)), float(look.seam_energy), 0.0))
+	if mode == "orb":
+		# (the charged orb, seen 15 m off: a dark square framed by a 1-voxel seam line along every edge, earth's pattern
+		# code at orb scale; the seam in the gaps alone was ~48 px of gold the foe could not name)
+		var ol: Dictionary = VfxData.dict("vfx.orb.earth_outline")
+		var sv := float(VfxData.arr("vfx.voxel_m")[0])
+		var h := v * float(n) * 0.5 * float(ol.reach)
+		var steps := maxi(2, int(round(2.0 * h / sv)))
+		var seam := pal.color("earth", String(ol.layer))
+		for a in 3:
+			for sx: float in [-1.0, 1.0]:
+				for sy: float in [-1.0, 1.0]:
+					for q in steps + 1:
+						var u := -h + 2.0 * h * float(q) / float(steps)
+						var p := Vector3.ZERO
+						p[a] = u
+						p[(a + 1) % 3] = sx * h
+						p[(a + 2) % 3] = sy * h
+						out.append(cube(p, sv, seam, float(ol.energy), 0.0))
 	return out
 
 
@@ -255,11 +337,16 @@ static func _air(size_m: float, mode: String, rng: RandomNumberGenerator, pal: V
 	var sp := VfxData.dict("vfx.air.spiral")
 	var r := size_m * 0.5
 	var v := float(VfxData.arr("vfx.voxel_m")[0])
+	if mode == "orb":
+		# (the charged orb: only the gust's 3 arms as lines, facing the aim, its middle empty; no speckle, no ring)
+		var ao: Dictionary = VfxData.dict("vfx.orb.air_arms")
+		return spiral(r, int(sp.arms), float(ao.turns), float(ao.r_in), v, pal.color("air", "body"), float(ao.energy), Vector3.BACK, pal.color("air", "core"))
 	var length := size_m * (1.4 if mode == "travel" else 0.8)
 	var turns := float(sp.body_turns) if mode == "travel" else float(sp.body_turns) * 0.75
 	var arms := int(sp.body_arms)
 	var ph := rng.randf() * TAU
 	var steps := int(length / v * 1.6)
+	var ae: Dictionary = VfxData.dict("vfx.body.air")
 	for s in arms:
 		for k in steps:
 			var u := float(k) / float(steps)
@@ -268,9 +355,9 @@ static func _air(size_m: float, mode: String, rng: RandomNumberGenerator, pal: V
 			# (wide at the tail, tightening to the nose: -Z is the aim, so u = 0 is the nose)
 			var rk := r * lerpf(float(sp.nose_k), 1.0, u)
 			var c := pal.color("air", "core") if (s == 0 and k % 3 == 0) else (pal.color("air", "body") if s == 0 else pal.color("air", "edge"))
-			out.append(cube(Vector3(cos(a) * rk, sin(a) * rk, z).snapped(Vector3.ONE * v), v, c, 1.2 if s == 0 else 0.9, 0.0))
+			out.append(cube(Vector3(cos(a) * rk, sin(a) * rk, z).snapped(Vector3.ONE * v), v, c, float(ae.arm) if s == 0 else float(ae.edge), 0.0))
 	# the nose: a bright point where the arms meet
-	out.append(cube(Vector3(0, 0, -length * 0.5 - v), v, pal.color("air", "core"), 1.6, 0.0))
+	out.append(cube(Vector3(0, 0, -length * 0.5 - v), v, pal.color("air", "core"), float(ae.nose), 0.0))
 	return out
 
 
@@ -327,6 +414,17 @@ static func _ice(size_m: float, mode: String, rng: RandomNumberGenerator, pal: V
 					out.append(cube(p, v, edge, 0.55, 0.0))
 				else:
 					out.append(cube(p, v, c, 0.5 if p.y > 0.0 else 0.28, 1.0))
+	if true:
+		# (the release's 4-point star glint held on the nose, facing the aim: ice's star points at orb scale, and head-on
+		# in flight the shard is more than a small cross)
+		var hr: Dictionary = (VfxData.dict("vfx.hero.ice") as Dictionary).release
+		var sv := float(VfxData.arr("vfx.voxel_m")[0])
+		var arm := int(round(float(hr.star_m) / sv))
+		out.append(cube(Vector3(0, 0, -length * 0.5 - sv), sv * 1.4, glint, float(hr.e_glint), 0.0))
+		for d: Vector3 in [Vector3.UP, Vector3.DOWN, Vector3.LEFT, Vector3.RIGHT]:
+			for q in arm:
+				var sz := sv * (1.0 if q < arm - 1 else 0.6)
+				out.append(cube(Vector3(0, 0, -length * 0.5 - sv) + d * sv * float(q + 1), sz, glint, float(hr.e_glint) * (1.0 - 0.5 * float(q) / float(arm)), 0.0))
 	var tips := [Vector3(0, 0, -length * 0.5), Vector3(w, 0, 0), Vector3(-w, 0, 0), Vector3(0, h, 0)]
 	for t: Vector3 in tips:
 		if rng.randf() < 0.75 or t.z < 0.0:
@@ -341,18 +439,22 @@ static func _tk(size_m: float, mode: String, rng: RandomNumberGenerator, pal: Vf
 	var out := []
 	var r := size_m * 0.5
 	var v := float(VfxData.arr("vfx.voxel_m")[0])
+	var te: Dictionary = VfxData.dict("vfx.body.telekinesis")
 	var n := int(TAU * r / v)
 	for k in n:
 		var a := TAU * float(k) / float(n)
 		var p := Vector3(cos(a) * r, sin(a) * r, 0).snapped(Vector3.ONE * v)
-		out.append(cube(p, v, pal.color("telekinesis", "core") if k % 3 != 0 else pal.color("telekinesis", "body"), 2.0, 0.0))
-		out.append(cube(p * 0.88, v, pal.color("telekinesis", "body"), 1.3, 0.0))
+		out.append(cube(p, v, pal.color("telekinesis", "core") if k % 3 != 0 else pal.color("telekinesis", "body"), float(te.rim), 0.0))
+		out.append(cube(p * 0.88, v, pal.color("telekinesis", "body"), float(te.inner), 0.0))
+	if mode == "orb":
+		# (the charged orb: the rim alone, no outer halo; with the halo its bright area was 3-5x every other orb's)
+		return out
 	var n2 := int(TAU * r * 1.4 / v)
 	for k in n2:
 		if k % 2 == 1:
 			continue
 		var a := TAU * float(k) / float(n2) + rng.randf() * 0.02
-		out.append(cube(Vector3(cos(a), sin(a), 0) * r * 1.4, v, pal.color("telekinesis", "edge"), 0.9, 0.0))
+		out.append(cube(Vector3(cos(a), sin(a), 0) * r * 1.4, v, pal.color("telekinesis", "edge"), float(te.halo), 0.0))
 	return out
 
 
@@ -380,7 +482,7 @@ static func release_ring(school: String, r: float, pal: VfxPalette = null) -> Ar
 		"air":
 			# (air never draws a circle: a gust spiral, its arms' outer ends white)
 			var sp := VfxData.dict("vfx.air.spiral")
-			out.append_array(spiral(r, int(sp.arms), float(sp.turns), float(sp.r_in), v, pal.color("air", "body"), 1.4, Vector3.BACK, pal.color("air", "core")))
+			out.append_array(spiral(r, int(sp.arms), float(sp.turns), float(sp.r_in), v, pal.color("air", "body"), float(VfxData.dict("vfx.body.air").release_spiral), Vector3.BACK, pal.color("air", "core")))
 		"telekinesis":
 			out.append_array(ring(r, int(TAU * r / v), v, pal.color("telekinesis", "core"), 1.6))
 			out.append_array(ring(r * 0.6, int(TAU * r * 0.6 / v), v, pal.color("telekinesis", "body"), 1.0))

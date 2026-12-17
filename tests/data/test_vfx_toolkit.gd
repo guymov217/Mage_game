@@ -335,7 +335,8 @@ func test_sound_cues_fire_on_the_beat_frame() -> void:
 			continue
 		var bt: Dictionary = d.history.back().beats
 		check(bt.has("orb") and bt.has("release") and bt.has("impact"), "all beats at dt %.4f" % dt)
-		eq(d.cues.fired.filter(func(c: Dictionary) -> bool: return c.cue == "release").size(), 1, "the release cue once at dt %.4f" % dt)
+		eq(d.cues.fired.filter(func(c: Dictionary) -> bool: return String(c.cue).begins_with("release")).size(), 1, "the release cue once at dt %.4f" % dt)
+		eq(d.cues.fired.filter(func(c: Dictionary) -> bool: return c.cue == "release_earth").size(), 1, "earth's release plays its own take")
 		_free_director(d)
 
 
@@ -541,3 +542,107 @@ func test_air_never_draws_a_circle_and_water_never_a_clean_rim() -> void:
 		if float(c[3]) > 0.0:
 			lit += 1
 	at_least(lit, 10, "earth's blocks carry the charge's faint glow")
+
+
+# ------------------------------------------------------------------------------------------------ fix round 1
+
+## A fading shape goes to nothing, never to a dark cube (bible 1.4 C1, C4): its energy cubes switch to the additive pass
+## (a depth pass, then blend_add: energy x f^2 added to the frame), its matter cubes shrink out; at full strength both
+## are drawn solid as before.
+func test_fading_shapes_fade_to_nothing() -> void:
+	var s := VoxelShape.new()
+	s.set_cubes([VoxelShape.cube(Vector3.ZERO, 0.05, Color.WHITE, 2.0, 0.0), VoxelShape.cube(Vector3.ONE * 0.05, 0.05, Color.WHITE, 1.0, 0.0),
+		VoxelShape.cube(Vector3.UP * 0.1, 0.05, Color(0.3, 0.2, 0.1), 0.0, 1.0), VoxelShape.cube(Vector3.DOWN * 0.1, 0.05, Color(0.1, 0.2, 0.6), 0.25, 1.0)])
+	eq(s.light_count, 2, "emissive unbevelled cubes are energy")
+	eq(s.matter_count, 2, "shaded and bevelled cubes are matter (a faint inner light stays matter)")
+	s.set_fade(1.0)
+	check(not s.fading and s.light.material_override == VoxelShape.shared_material(), "full strength: drawn solid")
+	s.set_fade(0.1)
+	check(s.fading and s.light.material_override == VoxelShape.fading_material(), "fading: the energy is on the additive material")
+	var add: ShaderMaterial = VoxelShape.fading_material().next_pass
+	check(add != null and add.shader.code.contains("blend_add") and add.shader.code.contains("fade * fade"), "the additive pass fades energy x f^2")
+	check(VoxelShape.fading_material().shader.code.contains("ALPHA = 0.0") and VoxelShape.fading_material().shader.code.contains("depth_draw_always"), "the depth pass writes no colour")
+	check(not add.shader.code.contains("EMISSION") and add.shader.code.contains("unshaded"), "nothing of a spent cube is lit or shaded: it adds 0")
+	check(VoxelShape.shared_material().shader.code.contains("VERTEX *= s"), "matter shrinks out as its shape fades")
+	s.set_fade(1.0)
+	check(not s.fading, "back to solid at full strength")
+	s.free()
+
+
+## The charged orb carries its school's pattern code at orb scale (fix round 1): air its 3 arms with an empty middle and
+## no specks, earth a seam outline on its edges, ice its 4-point star, telekinesis its rim without the halo; the fuse in
+## the school's edge colour, under the orb.
+func test_orb_pattern_codes() -> void:
+	var pal := VfxPalette.get_default()
+	var r := RandomNumberGenerator.new()
+	r.seed = 7
+	var m := VfxData.at("vfx.size.orb_m", 1)
+	var air := VoxelShape.body("air", m, "orb", r, pal)
+	var empty := true
+	for c: Array in air:
+		if (c[0] as Vector3).length() < m * 0.5 * 0.2:
+			empty = false
+	check(empty, "air's orb: its middle is empty")
+	eq((VfxData.arr("vfx.recipe.air.orb")).size(), 0, "air's orb throws no specks into its middle")
+	var earth := VoxelShape.body("earth", m, "orb", r, pal)
+	var seam := earth.filter(func(c: Array) -> bool: return float(c[1]) <= float(VfxData.arr("vfx.voxel_m")[0]) + 0.0001 and float(c[3]) > 0.0)
+	at_least(seam.size(), 12 * 3, "earth's orb: a seam line along its edges")
+	var ice := VoxelShape.body("ice", m, "orb", r, pal)
+	var sv := float(VfxData.arr("vfx.voxel_m")[0])
+	var glints := ice.filter(func(c: Array) -> bool: return (c[0] as Vector3).z < -m * 0.45 - sv * 0.5 and float(c[3]) >= 1.4)
+	at_least(glints.size(), 16, "ice's orb: a 4-point star on its nose")
+	var tk := VoxelShape.body("telekinesis", m, "orb", r, pal)
+	var far := tk.filter(func(c: Array) -> bool: return (c[0] as Vector3).length() > m * 0.5 * 1.2)
+	eq(far.size(), 0, "telekinesis's orb: the rim alone, no outer halo")
+	var d := _director()
+	var fx := d.play(_opts("water", "bolt", 1))
+	_run(d, int(VfxData.at("vfx.size.form_frames", 1)) + 4)
+	check(fx._fuse != null and fx._fuse.count > 0, "the fuse is drawn")
+	var want := pal.color("water", "edge")
+	check(fx.fuse_color.is_equal_approx(want), "the fuse is in the school's edge colour")
+	var fz := VoxelShape.fuse(0.2, 0.5, want)
+	check(fz.all(func(c: Array) -> bool: return (c[2] as Color).is_equal_approx(want)), "every fuse voxel in that colour")
+	at_most(float((VfxData.dict("vfx.orb.fuse_look") as Dictionary).lit), 1.0, "lit fuse voxels stay under the orb's step")
+	_free_director(d)
+
+
+## On the release frame the orb's own secondaries go with it: nothing orb-sized hangs at the wand after the bolt leaves.
+func test_no_orb_remnant_after_release() -> void:
+	for sc: String in SCHOOLS:
+		var d := _director()
+		var fx := d.play(_opts(sc, "bolt", 1))
+		while fx.f < fx.fire_f and d.live() > 0:
+			d.step(DT)
+		d.step(DT)
+		var left := fx.parts.filter(func(p: Dictionary) -> bool: return p.kind == "emitter" and String(p.data.get("follow", "")) == "orb")
+		eq(left.size(), 0, "%s: no orb secondaries after N" % sc)
+		check(fx._orb == null and fx._fuse == null, "%s: the orb and the fuse are gone at N" % sc)
+		_free_director(d)
+
+
+## The camera's kick and shake run on through an offline hitstop (bible 6.1): the stop dips the world, not the camera.
+func test_camera_runs_through_the_hitstop() -> void:
+	var d := _director()
+	d.feel.drive_time_scale = true
+	d.feel.victim_kick(4, Vector3.FORWARD)
+	d.feel.hit(1000.0, {"great": true})
+	check(d.feel.frozen, "a great hit freezes")
+	var k0 := float((d.feel.kicks[0] as Dictionary).t)
+	d.step(DT * Engine.time_scale)
+	var k1 := float((d.feel.kicks[0] as Dictionary).t)
+	check(d.feel.frozen, "still in the stop")
+	near(k1 - k0, DT, DT * 0.1, "the kick's clock runs at full speed through the stop")
+	d.feel.drive_time_scale = false
+	Engine.time_scale = 1.0
+	_free_director(d)
+
+
+## The release sound is cut to its peak on N (a stand-in whose swell peaked mid-flight), and earth and ice have their own.
+func test_release_sound_lands_on_its_frame() -> void:
+	var cues: Dictionary = VfxData.dict("vfx.sound.cues")
+	check(float((cues.release as Dictionary).get("from_s", 0.0)) > 0.0, "the stand-in release starts at its peak")
+	for sc: String in ["earth", "ice"]:
+		check(cues.has("release_" + sc), "%s has its own release" % sc)
+	var gaps := str(VfxData.arr("vfx.sound.gaps"))
+	for sc: String in ["fire", "water", "air", "telekinesis"]:
+		check(gaps.contains(sc), "%s's release is listed as a gap for the sound work" % sc)
