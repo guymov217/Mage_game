@@ -52,6 +52,14 @@ $G --headless --path . --script res://tests/run_suites.gd -- grammar
   sand-blasts small chips, telekinesis squeezes them out, a blunt blow craters, an edge slices). Lost voxels fall as real pieces (local,
   capped, sleeping), never vanish. Where the hit lands on cloth the robe holes first and the voxels under it go only when the damage
   reaches through (clothes rule). Never hollow: what opens shows flesh, bone and blood.
+- EVERY HIT KNOCKS THE VICTIM BACK, BY THE SPELL'S POWER AND BY BLASTS (Guy's order): a spell that hits a wizard pushes his body
+  physically (real impulses on the ragdoll parts, never a teleport or a canned animation), scaled by the spell's momentum: its size,
+  charge and a perfect cast push more; a blast (Burst, Nova, an exploding payload, a mixture's blast wave) throws everyone in its radius
+  away from its centre, falling off with distance. Small hits rock him, medium ones stagger him a step, great ones and close blasts
+  knock him off his feet and send him flying (further in the air, DESIGN "קפיצה"); the push follows the hit's direction and where it
+  landed (a hit high on the shoulder turns him). Pushing schools (air, water, an air payload) push harder than their damage; telekinesis
+  grips and throws on its own terms. The Ward lets half the push through (defense.ward_push). Thrown wizards hit walls, props and each
+  other and break things (everything breaks), deterministic and networked as gameplay.
 - Wizards are never blocky and never look like gladiators (Guy's standing order): no Physique "classic"/"strong" cubes.
   They use the tech of Wrecksmith's new detailed gladiator (Physique "human": FineBody / FineHead / FineSmooth, half-size
   voxels, smooth rounded body) as an entirely NEW wizard character: a slender build of its own, original heads/faces,
