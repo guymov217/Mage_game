@@ -52,6 +52,13 @@ $G --headless --path . --script res://tests/run_suites.gd -- grammar
   no attribution). ElevenLabs is used for nothing else. Every file records
   its source in art/CREDITS.md (ElevenLabs files: the prompt and date), so the licence and Steam's AI survey can be
   answered exactly.
+- EFFECTS ARE A FIRST-CLASS DELIVERABLE (Guy's order): every visual effect (glyph trace, sparks, thread, casts,
+  spells, impacts, fire, steam, ice, breaking, Ward, hitstop) and every sound effect gets real investment and an
+  INDEPENDENT EFFECTS CRITIC before it ships: an agent that never built it, judging stills, frame sheets of the videos
+  and audio spectrograms against docs/style/effects_bar.md (readable in 0.5 s, shape language per school, anticipation
+  -> release -> impact -> dissipation timing, value/colour contrast against the night academy, no muddy additive
+  blobs, no flat placeholder look, sound in sync with the picture). Its findings are fixed and re-judged in a loop
+  until it passes; what it could not pass is reported to Guy honestly.
 - Every new line of text a player can read comes with its translation in ALL languages in the same change (Guy's
   standing order; Wrecksmith's i18n workflow: i18n/catalog.json + i18n/<code>.json, Loc.t(), test_loc fails on any gap).
   Languages: en, zh_CN, ru, es, es_419, pt_BR, de, ja, fr, pl, ko, zh_TW, tr, it, uk, th (Steam's most played).
