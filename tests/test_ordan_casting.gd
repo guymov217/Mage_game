@@ -92,6 +92,7 @@ func test_every_mvp_school_and_ending_is_cast_by_drawing() -> void:
 	cs.show_placeholder = false
 	var got := []
 	var n0 := cs.events.size()
+	var drawn_s := 0.0
 	for sc: Array in SCHOOLS:
 		for e: String in ENDINGS:
 			# the Bolt drawn large (a Great spell), the others medium
@@ -99,6 +100,7 @@ func test_every_mvp_school_and_ending_is_cast_by_drawing() -> void:
 			# screen's edge from the crosshair, where every stroke starts)
 			var st := stroke_for(String(sc[1]), e, 0.4 if e == "bolt" else 0.25)
 			var before := cs.events.size()
+			drawn_s += st.released_at
 			await _play(st)
 			await _frames(30)
 			var ok := cs.events.size() == before + 1
@@ -120,7 +122,12 @@ func test_every_mvp_school_and_ending_is_cast_by_drawing() -> void:
 	print("   casts: ", ", ".join(got))
 	var mean_us := cs.live_us_total / maxi(1, cs.live_reads)
 	print("   live reads: %d, mean %d us, max %d us" % [cs.live_reads, mean_us, cs.live_us_max])
-	t.check(cs.live_reads > 30 and mean_us < 1500, "the live reading stays cheap (%d reads, mean %d us)" % [cs.live_reads, mean_us])
+	# The rate is deterministic: at most one read per casting.live_read_s of drawing (plus one per stroke).
+	var cap := int(drawn_s / Tuning.f("casting.live_read_s")) + 30
+	t.check(cs.live_reads > 30 and cs.live_reads <= cap, "the live reading runs at a sane rate (%d reads in %.1f s of drawing, cap %d)" % [cs.live_reads, drawn_s, cap])
+	# The cost is wall time (about 0.9 ms a read on a quiet machine, the 1 ms target): this guard only catches a
+	# pathological regression, since a loaded test machine easily doubles it.
+	t.check(mean_us < 4000, "the live reading stays cheap (mean %d us)" % mean_us)
 	_done(c)
 
 

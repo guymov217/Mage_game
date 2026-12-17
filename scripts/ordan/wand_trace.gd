@@ -44,6 +44,8 @@ uniform vec4 tint : source_color = vec4(1.0);
 uniform float energy = 3.0;
 uniform float fade = 1.0;
 uniform float soft = 1.0;
+uniform float hot = 0.0;
+uniform float sat = 1.0;
 varying vec3 part_col;
 void vertex() {
 	part_col = COLOR.rgb;
@@ -51,7 +53,12 @@ void vertex() {
 void fragment() {
 	float across = 1.0 - abs(UV.y * 2.0 - 1.0);
 	float a = pow(clamp(across, 0.0, 1.0), soft);
-	ALBEDO = part_col * tint.rgb * energy;
+	// the hue kept through the filmic tonemap, which bleaches a bright colour toward yellow-white: the colour saturated
+	// (raised to `sat`), then brought up to `energy` by the square root of its brightest channel (a dark school, earth,
+	// glows dimmer than fire, not the same gold)
+	vec3 cs = pow(max(part_col, vec3(0.0)), vec3(sat));
+	float m = max(max(cs.r, cs.g), max(cs.b, 0.02));
+	ALBEDO = cs * tint.rgb * energy / sqrt(m) + vec3(hot) * pow(clamp(across, 0.0, 1.0), 8.0);
 	ALPHA = clamp(a * tint.a * fade, 0.0, 1.0);
 }
 """
@@ -274,8 +281,11 @@ func _apply() -> void:
 	_core_mat.set_shader_parameter("energy", e)
 	_core_mat.set_shader_parameter("fade", fade)
 	_core_mat.set_shader_parameter("soft", 0.6)
+	_core_mat.set_shader_parameter("sat", Tuning.f("trace.saturation"))
+	_halo_mat.set_shader_parameter("sat", Tuning.f("trace.saturation"))
+	_core_mat.set_shader_parameter("hot", Tuning.f("trace.hot_core") * (1.0 + Tuning.f("trace.comma_flash_gain") * flash_k))
 	_halo_mat.set_shader_parameter("tint", Color(1.0, 1.0, 1.0, Tuning.f("trace.halo_alpha")))
-	_halo_mat.set_shader_parameter("energy", e * 0.7)
+	_halo_mat.set_shader_parameter("energy", e * 0.9)
 	_halo_mat.set_shader_parameter("fade", fade)
 	_halo_mat.set_shader_parameter("soft", 1.6)
 
