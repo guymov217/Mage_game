@@ -185,3 +185,48 @@ repository's own code is Apache-2.0, the recordings are CC0 as its `client/js/au
 The courts' tails (`verb` in the tool) are our own synthetic impulse response, not a recorded one.
 Wrecksmith's `audio/clash` (steel) and `audio/pots` are not used by these effects: nothing in a wizard
 duel strikes steel on steel.
+
+## Grounded A/B takes (`audio/sfx_ab/*.wav`, not used by the game yet)
+
+Takes for Guy's listening test of the grounded direction (`docs/style/sound_style.md`), made by
+`tools/sfx_grounded.py` (`--fetch DIR` checks out the sources below at their pinned commits, `--src DIR --ab`
+makes every file; each event has its own RNG seeded by its name, so every run makes the same bytes). No
+ElevenLabs, no AI, no text-to-speech, no voices, no synthesis: every layer is a CC0 recording, cut, cleaned
+(trim, EQ, light denoise), layered, given our own synthetic court-room tail (`court` in the tool) and levelled
+with one limiter pass. `<event>_A` is the unchanged original take (`audio/sfx/`, made as described above;
+for `cast_fire_impact_1` it is `cast_placeholder_impact_1`, the stand-in it would replace; `world_ice_shatter_1`
+has no A). `_B` and `_C` are the grounded takes. The folder has a `.gdignore`: Godot does not import it. The
+outputs are CC0.
+
+Through [lavenderdotpet/cc0-public-domain-sounds](https://github.com/lavenderdotpet/cc0-public-domain-sounds)
+at commit `f2b6264f9ab89fabc266914c3654685d68c5a39b` (its `LICENSE`: CC0 1.0 Universal):
+
+- rubberduck (OpenGameArt, published as CC0; covered by the repository's CC0 `LICENSE`):
+  *75 CC0 breaking/falling/hit sfx*: `bfh1_rock_falling_01/03` and `bfh1_breaking_03` (the column crash's stones
+  and impact), `bfh1_hit_02` (the crash's low thud), `bfh1_wood_hit_02` (wood hit C's low knock),
+  `bfh1_wood_breaking_01` (bone snaps), `bfh1_glass_hit_01/02`, `bfh1_glass_breaking_01/02/04/05`,
+  `bfh1_glass_falling_01/02/03/04` (the ice shatter and the Ward crack, pitched down, and their glass debris);
+  *100 CC0 wood and metal SFX*: `wood_hit_08` (wood hit 2), `wood_cracking_01/03` (bone snaps);
+  *80 CC0 RPG SFX*: `stones_01` (rubble), `stones_03/04` (stone debris and settle), `spell_fire_06` (the fire
+  whoomph and flame); *100 CC0 SFX #2*: `sfx100v2_stones_01/02/03` (stone debris and settle).
+- Kenney, *Impact Sounds* (`kenney_impactsounds/License.txt`: CC0, kenney.nl): `impactPunch_medium_000/001`
+  (the flesh hit's body, the bone crack's punch), `impactSoft_heavy_001` (the Ward crack's thump),
+  `impactGlass_heavy_002` (the ice shatter's thump), `footstep_snow_000` (the ice's crunch).
+- Kenney, *RPG Audio* (`kenney_rpgaudio/License.txt`: CC0): `footstep02` (stone step 08, the original's take),
+  `dropLeather` (the flesh hit's leather slap).
+
+Through [hoffspot/conquest](https://github.com/hoffspot/conquest) at commit
+`2720044b4eb113e56b311a2500928f2be429150b`, its cuts in `client/sounds` (CC0 per `client/js/audio/recorded.js`
+SOURCES):
+
+- [Face Punch, Body Impact, 4x](https://freesound.org/people/Kinoton/sounds/503277/) — Kinoton, CC0
+  (`crush-3` → the flesh hit's punch).
+- [Campfire (Position 1)](https://freesound.org/people/SKrafft/sounds/681366/) — SKrafft, CC0 (`crackle-1/3/4/6`,
+  cut into single pops → the fire impact's crackle burst).
+- [Body falling to floor.wav](https://freesound.org/people/jmdh/sounds/181177/) — jmdh, CC0 (`death-thud-big-1`,
+  slowed → the column crash's sub weight).
+
+[Versilian Community Sample Library](https://github.com/sgossner/VCSL) — Versilian Studios, CC0 (its `LICENSE`),
+at commit `c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e`: `Claves/Claves1_Hit_v2_rr1_Mid` (the cast lock's click),
+`Hand Bells, Nepalese/HB_1` (the cast lock's soft bloom). The reel's 2-note event marker (not a game sound) is
+VCSL's `Marimba/Marimba_hit_Outrigger_C4_soft_01` and `G4_soft_01`.

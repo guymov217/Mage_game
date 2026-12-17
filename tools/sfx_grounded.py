@@ -1,0 +1,1127 @@
+#!/usr/bin/env python3
+"""Grounded sound effects (docs/style/sound_style.md): real CC0 recordings, game-polished.
+
+    python3 tools/sfx_grounded.py --fetch SRC            # the sources (pinned) into SRC
+    python3 tools/sfx_grounded.py --src SRC --ab         # art/audio/sfx_ab/<event>_{A,B,C}.wav + report
+    python3 tools/sfx_grounded.py --src SRC --ab --reel STEM   # and STEM.mp3/.txt/.png (A/B/C reel)
+    python3 tools/sfx_grounded.py --measure FILE...      # the section 6/7 numbers for any wav
+
+A is the original take (sound/sfx @ 1446ef8, art/audio/sfx/, unchanged). B is the guide's grounded
+polish, moderate. C is the same recipe a step more game-stylized (more weight and punch, a denser real
+debris layer, a little brighter and tighter). Both come from the same recordings and the same steps of
+the guide's pipeline (section 2), in its order:
+
+    select -> trim (start at digital zero) -> gentle transient shaping (<= +4 dB, the rise kept)
+    -> plain EQ (mud, hiss) -> light denoise -> layers (impact / short low body / real debris)
+    -> one soft saturation where it adds weight -> the short court room -> one limiter pass (<= 2 dB)
+
+There is no bit-depth or sample-rate reduction, no stepped amplitude, no pitch quantizing and no
+synthesized grains anywhere in this tool: every material is a recording, every rate change is a
+continuous varispeed (a size choice), and the debris is real recorded pieces scattered on an
+irregular decaying process. Each event has its own RNG seeded by its name: every run makes the same
+bytes. Sources and licences: art/CREDITS.md ("Grounded A/B takes").
+
+Needs: python3, numpy, scipy, soundfile, pyloudnorm, matplotlib (reel only), ffmpeg, git.
+"""
+import argparse
+import os
+import subprocess
+import sys
+from fractions import Fraction
+
+import numpy as np
+import soundfile as sf
+from scipy import signal
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import gen_sfx as G  # noqa: E402  (the original builder: loader, filters, loudness meters)
+
+SR = G.SR
+ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
+SFX = os.path.join(ROOT, "art", "audio", "sfx")
+AB = os.path.join(ROOT, "art", "audio", "sfx_ab")
+CEIL = G.CEILING_DBTP
+
+# Extra sources on top of gen_sfx's (same pinned commits) and the VCSL instruments.
+VCSL = ("https://github.com/sgossner/VCSL", "c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e")
+LAV_EXTRA = ["kenney_impactsounds/Audio", "kenney_rpgaudio/Audio"]
+CONQ_EXTRA = ["crush-", "kick-", "punch-", "crackle-", "death-thud-big-"]
+VCSL_PATHS = ["LICENSE", "Idiophones/Struck Idiophones/Claves", "Idiophones/Struck Idiophones/Hand Bells, Nepalese",
+              "Idiophones/Struck Idiophones/Marimba/Marimba_hit_Outrigger_C4_soft_01.wav",
+              "Idiophones/Struck Idiophones/Marimba/Marimba_hit_Outrigger_G4_soft_01.wav"]
+
+# Loudness: gen_sfx's TARGET (LUFS-M max), and the new events'.
+TARGET = dict(G.TARGET)
+TARGET.update({"cast_fire_impact": -22, "world_ice_shatter": -22})
+
+
+# ---------------------------------------------------------------------------------------------
+# Sources
+class Src:
+    def __init__(self, root, vcsl=None):
+        self.root = root
+        self.vcsl = vcsl or os.path.join(root, "VCSL")
+
+    def lav(self, rel, speed=1.0):
+        return G.load(os.path.join(self.root, "lav", rel), speed) * 0.5  # the packs are stereo-summed
+
+    def conq(self, stem, speed=1.0):
+        return G.load(G._conq(self.root, stem), speed)
+
+    def vc(self, rel, speed=1.0):
+        return G.load(os.path.join(self.vcsl, rel), speed)
+
+
+def fetch(src):
+    G.fetch(src)
+    lav = os.path.join(src, "lav")
+    subprocess.run(["git", "-C", lav, "checkout", "-q", G.LAV[1], "--"] + LAV_EXTRA, check=True)
+    cq = os.path.join(src, "conquest")
+    ls = subprocess.run(["git", "-C", cq, "ls-tree", "-r", "--name-only", G.CONQ[1], "--", "client/sounds"],
+                        capture_output=True, text=True, check=True).stdout.split()
+    want = [f for f in ls if any(os.path.basename(f).startswith(p) for p in CONQ_EXTRA)]
+    subprocess.run(["git", "-C", cq, "checkout", "-q", G.CONQ[1], "--"] + want, check=True)
+    vp = os.path.join(src, "VCSL")
+    if not os.path.isdir(vp):
+        subprocess.run(["git", "clone", "-q", "--filter=blob:none", "--no-checkout", VCSL[0], vp], check=True)
+    subprocess.run(["git", "-C", vp, "checkout", "-q", VCSL[1], "--"] + VCSL_PATHS, check=True)
+
+
+# ---------------------------------------------------------------------------------------------
+# Pipeline steps
+def db(v):
+    return 10 ** (v / 20)
+
+
+def varispeed(x, rate):
+    """Tape-style speed change (pitch with it), continuous: any rate, never a note."""
+    if abs(rate - 1.0) < 1e-4:
+        return x.copy()
+    fr = Fraction(1.0 / rate).limit_denominator(400)
+    return signal.resample_poly(x, fr.numerator, fr.denominator)
+
+
+def rms_env(x, ms):
+    w = max(1, int(ms * SR / 1000))
+    c = np.cumsum(np.concatenate([[0.0], x ** 2]))
+    e = np.empty(len(x))
+    h = w // 2
+    i = np.arange(len(x))
+    a, b = np.clip(i - h, 0, len(x)), np.clip(i - h + w, 0, len(x))
+    e = (c[b] - c[a]) / np.maximum(1, b - a)
+    return np.sqrt(e)
+
+
+def rc(n):
+    """A raised-cosine rise of n samples (0 -> 1)."""
+    return 0.5 - 0.5 * np.cos(np.pi * np.arange(n) / max(1, n))
+
+
+def trim_take(x, on_db=-36.0, pre_ms=1.5, fade_in_ms=1.0, end_db=-42.0, fade_ms=80.0, start_s=None, max_s=None):
+    """Step 2. Start at the last zero crossing before the attack (or at start_s), a raised-cosine
+    fade-in so the file starts at digital zero; end with a raised-cosine fade that begins where the
+    material's own decay reaches end_db re its peak (never a fixed length)."""
+    e = rms_env(x, 1.0)
+    pk = e.max() + 1e-12
+    if start_s is None:
+        on = int(np.argmax(e > pk * db(on_db)))
+        on = max(0, on - int(pre_ms * SR / 1000))
+    else:
+        on = int(start_s * SR)
+    zc = np.nonzero(np.diff(np.signbit(x[max(0, on - 400): on + 1])))[0]
+    if len(zc):
+        on = max(0, on - 400) + zc[-1] + 1
+    y = x[on:]
+    if max_s:
+        y = y[: int(max_s * SR)]
+    e = rms_env(y, 10.0)
+    above = np.nonzero(e > e.max() * db(end_db))[0]
+    a = above[-1] if len(above) else len(y) - 1
+    nf = int(fade_ms * SR / 1000)
+    end = min(len(y), a + nf)
+    y = y[:end].copy()
+    f0 = max(0, end - nf)
+    y[f0:] *= 1 - rc(end - f0)
+    ni = max(1, int(fade_in_ms * SR / 1000))
+    y[:ni] *= rc(ni)
+    return y
+
+
+def ease(x, ms=1.5):
+    """Clean onsets (7.7): a raised-cosine ease of ms over a take's first click, starting just
+    before it, so a sharp recorded click rises over >= 0.5 ms instead of at once."""
+    y = x.copy()
+    i0 = max(0, onset_index(x, -24) - int(0.0003 * SR))
+    n = int(ms * SR / 1000)
+    y[:i0] = 0.0 if i0 < int(0.0005 * SR) else y[:i0]
+    y[i0:i0 + n] *= rc(n)[: len(y) - i0]
+    return y
+
+
+def onset_index(x, rel_db=-20.0):
+    e = rms_env(x, 1.0)
+    return int(np.argmax(e > e.max() * db(rel_db)))
+
+
+def shape(x, atk_db=0.0, hold_ms=5.0, rel_ms=8.0, sus_db=0.0, sus_from_ms=30.0, sus_ramp_ms=40.0, at=None):
+    """Step 3, gentle transient shaping: a smooth gain bump over the first few ms of the attack
+    (starting just before it, so the 10-90% rise is kept), and optionally a little less sustain."""
+    n = len(x)
+    i0 = onset_index(x) if at is None else int(at * SR)
+    g = np.zeros(n)  # in dB
+    a0 = max(0, i0 - int(0.0015 * SR))
+    ra = int(0.0008 * SR)
+    h = int(hold_ms * SR / 1000)
+    r = int(rel_ms * SR / 1000)
+    seg = np.concatenate([rc(ra), np.ones(h), 1 - rc(r)]) * atk_db
+    g[a0:a0 + len(seg)] += seg[: n - a0]
+    if sus_db:
+        s0 = i0 + int(sus_from_ms * SR / 1000)
+        sr_ = int(sus_ramp_ms * SR / 1000)
+        if s0 < n:
+            ramp = rc(sr_) * sus_db
+            g[s0:s0 + sr_] += ramp[: n - s0]
+            g[s0 + sr_:] += sus_db
+    return x * db(g)
+
+
+def _biquad(kind, f0, gain_db=0.0, q=0.707):
+    A = 10 ** (gain_db / 40)
+    w = 2 * np.pi * f0 / SR
+    cw, sw = np.cos(w), np.sin(w)
+    al = sw / (2 * q)
+    if kind == "peak":
+        b = [1 + al * A, -2 * cw, 1 - al * A]
+        a = [1 + al / A, -2 * cw, 1 - al / A]
+    elif kind == "low":
+        s = 2 * np.sqrt(A) * al
+        b = [A * ((A + 1) - (A - 1) * cw + s), 2 * A * ((A - 1) - (A + 1) * cw), A * ((A + 1) - (A - 1) * cw - s)]
+        a = [(A + 1) + (A - 1) * cw + s, -2 * ((A - 1) + (A + 1) * cw), (A + 1) + (A - 1) * cw - s]
+    else:
+        s = 2 * np.sqrt(A) * al
+        b = [A * ((A + 1) + (A - 1) * cw + s), -2 * A * ((A - 1) + (A + 1) * cw), A * ((A + 1) + (A - 1) * cw - s)]
+        a = [(A + 1) - (A - 1) * cw + s, 2 * ((A - 1) - (A + 1) * cw), (A + 1) - (A - 1) * cw - s]
+    return np.array(b) / a[0], np.array(a) / a[0]
+
+
+def peq(x, f0, gain_db, q=1.0):
+    b, a = _biquad("peak", f0, gain_db, q)
+    return signal.lfilter(b, a, x)
+
+
+def shelf(x, f0, gain_db, kind="high"):
+    b, a = _biquad(kind, f0, gain_db, 0.707)
+    return signal.lfilter(b, a, x)
+
+
+def hp(x, f, order=2):
+    return G.filt(x, "high", f, order)
+
+
+def lp(x, f, order=2):
+    return G.filt(x, "low", f, order)
+
+
+def bp(x, lo, hi, order=2):
+    return G.filt(x, "band", [lo, hi], order)
+
+
+def tail_shelf(x, from_s, gain_db=-10.0, f=150.0, ramp_s=0.1):
+    """Step 6, the body's tail: from from_s on, the lows under f are shelved down by gain_db (a
+    zero-phase shelf crossfaded in over ramp_s). The weight at the hit stays; the rumble goes."""
+    b, a = _biquad("low", f, gain_db / 2)
+    sh = signal.filtfilt(b, a, x)
+    w = np.zeros(len(x))
+    i0 = int(from_s * SR)
+    r = int(ramp_s * SR)
+    w[i0:i0 + r] = rc(r)[: max(0, len(x) - i0)]
+    w[i0 + r:] = 1.0
+    return x * (1 - w) + sh * w
+
+
+def soft_sat(x, peak_cut_db=1.0):
+    """Step 7: one soft stage (tanh), set so the peaks come down by at most peak_cut_db."""
+    pk = np.abs(x).max() + 1e-12
+    u = x / pk
+    lo, hi = 0.01, 3.0
+    for _ in range(40):  # tanh(a)/a = target
+        a = 0.5 * (lo + hi)
+        if np.tanh(a) / a > db(-peak_cut_db):
+            lo = a
+        else:
+            hi = a
+    return np.tanh(a * u) / a * pk
+
+
+def tame(x, over_db=16.0, max_cut_db=6.0):
+    """Take prep (step 2/3): a single stone or click that overshoots the take's own 50 ms level by
+    more than over_db is brought down by clip gain (a smooth 8 ms dip, at most max_cut_db), so the
+    one limiter pass does not have to. Ordinary attacks are left alone."""
+    e1 = rms_env(x, 1.0)
+    e50 = rms_env(x, 50.0)
+    ex = 20 * np.log10((e1 + 1e-9) / (e50 + 1e-9)) - over_db
+    ex = np.clip(ex, 0, max_cut_db)
+    if ex.max() <= 0:
+        return x
+    from scipy.ndimage import maximum_filter1d
+    w = int(0.004 * SR)
+    g = maximum_filter1d(ex, size=2 * w + 1)
+    k = np.hanning(2 * w + 1)
+    g = np.convolve(g, k / k.sum(), "same")
+    return x * db(-g)
+
+
+def seal(y):
+    """Every file starts and ends at digital zero (0.5 ms in, 5 ms out, raised cosine)."""
+    y = y.copy()
+    a, b = int(0.0005 * SR), int(0.005 * SR)
+    y[:a] *= rc(a)
+    y[-b:] *= 1 - rc(b)
+    return y
+
+
+def denoise(x, reduce_db=8.0):
+    """Step 5: light, at most 10 dB, smoothed in time (gen_sfx.denoise)."""
+    return G.denoise(x, reduce_db=min(10.0, reduce_db), pct=15, alpha=1.4)
+
+
+def rms(x):
+    return np.sqrt((x ** 2).mean() + 1e-20)
+
+
+def peak_norm(x, p=1.0):
+    return x * p / (np.abs(x).max() + 1e-12)
+
+
+def at(L_s, *parts):
+    """Layers placed at times (s), mixed into a buffer of at least L_s."""
+    n = max([int(L_s * SR)] + [int(t * SR) + len(p) for t, p in parts])
+    out = np.zeros(n)
+    for t, p in parts:
+        i = int(t * SR)
+        out[i:i + len(p)] += p
+    return out
+
+
+def align(x, ref_on_s=0.0):
+    """Shift a layer so its attack (1 ms env, -20 dB re peak) lands at ref_on_s (step 6: +-2 ms)."""
+    i = onset_index(x)
+    j = int(ref_on_s * SR)
+    if i >= j:
+        return x[i - j:]
+    return np.concatenate([np.zeros(j - i), x])
+
+
+# ---------------------------------------------------------------------------------------------
+# The court room (step 8): early reflections at 8-30 ms, then a diffuse tail; return HP/LP
+def court_ir(name, rt60=0.5):
+    rng = G.rng_for("court:" + name)
+    n = int((rt60 * 1.1 + 0.04) * SR)
+    t = np.arange(n) / SR
+    ir = np.zeros(n)
+    for _ in range(9):
+        tt = rng.uniform(0.008, 0.030)
+        k = int(tt * SR)
+        ir[k] += rng.choice([-1, 1]) * rng.uniform(0.35, 0.9) * np.exp(-6.9 * tt / rt60)
+    ir = lp(ir, 7000)
+    nz = rng.standard_normal(n)
+    bright, dull = lp(nz, 6000), lp(nz, 1500)
+    w = np.exp(-t / (rt60 / 3))
+    d = (bright * w + dull * (1 - w)) * np.exp(-6.9 * t / rt60)
+    on = np.clip((t - 0.016) / 0.02, 0, 1)
+    d = d * on
+    d *= np.sqrt((ir ** 2).sum()) / np.sqrt((d ** 2).sum()) * 1.6
+    ir = ir + d
+    return ir / np.sqrt((ir ** 2).sum())
+
+
+def court(x, name, rt60=0.5, wet_db=-14.0, end_db=-54.0):
+    ir = court_ir(name, rt60)
+    pad = np.concatenate([x, np.zeros(len(ir))])
+    wet = signal.fftconvolve(pad, ir)[: len(pad)]
+    wet = lp(hp(wet, 150), 6000)
+    wet *= np.sqrt((x ** 2).sum() * 10 ** (wet_db / 10)) / (np.sqrt((wet ** 2).sum()) + 1e-12)
+    y = pad + wet
+    e = rms_env(y, 10.0)
+    above = np.nonzero(e > e.max() * db(end_db))[0]
+    end = min(len(y), (above[-1] if len(above) else len(y)) + int(0.03 * SR))
+    y = y[:end].copy()
+    nf = min(int(0.06 * SR), end)
+    y[end - nf:] *= 1 - rc(nf)
+    return y
+
+
+# ---------------------------------------------------------------------------------------------
+# Loudness (step 9): gain to the target, then ONE limiter pass with at most 2 dB of reduction
+def limiter(x, ceiling_db=CEIL, release=0.06):
+    from scipy.ndimage import minimum_filter1d, uniform_filter1d
+    c = db(ceiling_db - 0.3)
+    pk = G.pad_to(np.abs(signal.resample_poly(x, 4, 1)).reshape(-1, 4).max(axis=1)[: len(x)], len(x))
+    need = np.minimum(1.0, c / (pk + 1e-12))
+    la = int(0.002 * SR)
+    g = uniform_filter1d(minimum_filter1d(need, size=2 * la + 1, mode="nearest"), size=la, mode="nearest")
+    a = np.exp(-1 / (release * SR))
+    out = np.empty_like(g)
+    cur = 1.0
+    for i, v in enumerate(g):
+        cur = v if v < cur else a * cur + (1 - a) * v
+        out[i] = cur
+    return x * out, -20 * np.log10(out.min())
+
+
+def level1(x, target):
+    y = x * db(target - G.lufs_m_max(x))
+    tp = G.true_peak_db(y)
+    gr = 0.0
+    if tp > CEIL:
+        over = tp - (CEIL - 0.3)
+        if over > 2.0:  # the target needs more than 2 dB: the file stays quieter (guide 2.9)
+            y = y * db(2.0 - over)
+        y, gr = limiter(y)
+    return y, gr
+
+
+# ---------------------------------------------------------------------------------------------
+# The breaking layer (section 3): a pool of real pieces, scattered on an irregular decaying process
+def cut_pieces(x, max_s=0.12, min_s=0.012, floor_db=-30.0):
+    """Single pieces cut from a recording at its onsets: from just before an onset (a zero
+    crossing) to the next onset or max_s, ended with a short raised-cosine fade, each keeping its
+    own recorded decay."""
+    ons = detect_onsets(x, floor_db=-floor_db)
+    e = rms_env(x, 2.0)
+    pk = e.max()
+    out = []
+    for k, o in enumerate(ons):
+        a = max(0, o - int(0.0003 * SR))
+        b = min(len(x), a + int(max_s * SR))
+        if k + 1 < len(ons):
+            b = min(b, ons[k + 1] - int(0.001 * SR))
+        if b - a < int(min_s * SR) or e[o:b].max() < pk * db(floor_db):
+            continue
+        p = x[a:b].copy()
+        nf = min(len(p) // 3, int(0.008 * SR))
+        p[-nf:] *= 1 - rc(nf)
+        ni = int(0.0012 * SR)
+        p[:ni] *= rc(ni)  # a 1.2 ms raised-cosine onset: no click, the rise stays >= 0.5 ms
+        out.append(p / (np.abs(p).max() + 1e-12))
+    return out
+
+
+def scatter(pool, count, rng, window_s=0.6, tau_s=0.18, rate=(0.85, 1.25), lvl=(-3.0, -15.0),
+            bounce_p=0.25, first_at=0.0):
+    """Onsets from a decaying random process (most in the first tau_s, thinning to window_s),
+    each piece its own continuous rate and a level falling over time (+-3 dB), sometimes a bounce;
+    never the same piece twice in a row. Returns the layer and the onset times."""
+    ts = [first_at]
+    while len(ts) < count:
+        t = first_at + rng.exponential(tau_s)
+        if t < window_s and all(abs(t - u) > 0.003 for u in ts):
+            ts.append(t)
+    ts.sort()
+    parts, last = [], -1
+    for k, t in enumerate(ts):
+        j = rng.integers(0, len(pool))
+        while len(pool) > 1 and j == last:
+            j = rng.integers(0, len(pool))
+        last = j
+        r = rng.uniform(*rate)
+        p = varispeed(pool[j], r)
+        frac = (t - first_at) / max(1e-6, window_s - first_at)
+        g = lvl[0] + (lvl[1] - lvl[0]) * frac + rng.uniform(-3, 3)
+        parts.append((t, p * db(g)))
+        if rng.random() < bounce_p:
+            parts.append((t + rng.uniform(0.02, 0.08), varispeed(pool[j], r * rng.uniform(1.02, 1.12)) * db(g - rng.uniform(6, 10))))
+    return at(window_s + 0.2, *parts), ts
+
+
+# ---------------------------------------------------------------------------------------------
+# Measuring (sections 6 and 7)
+def spec_frames(x):
+    f, t, S = signal.spectrogram(x, SR, window="hann", nperseg=1024, noverlap=768, mode="psd")
+    return f, t, S
+
+
+def band_share_db(x, lo, hi):
+    f, _, S = spec_frames(x)
+    P = S.sum(axis=1)
+    return 10 * np.log10(P[(f >= lo) & (f < hi)].sum() / (P.sum() + 1e-30) + 1e-30)
+
+
+def detect_onsets(x, floor_db=36.0, min_gap_s=0.008):
+    """Spectral-flux onsets (512/128), peaks over a running median, above -floor_db re the
+    loudest frame."""
+    nper, hop = 512, 128
+    if len(x) < nper * 2:
+        return np.array([onset_index(x)])
+    fr = np.lib.stride_tricks.sliding_window_view(np.concatenate([np.zeros(nper), x]), nper)[::hop] * np.hanning(nper)
+    M = np.abs(np.fft.rfft(fr, axis=1))
+    L = np.log(M + 1e-6)
+    flux = np.concatenate([[0], np.maximum(0, np.diff(L, axis=0)).sum(axis=1)])
+    en = 10 * np.log10((M ** 2).sum(axis=1) + 1e-20)
+    med = signal.medfilt(flux, 15)
+    thr = med + 0.5 * np.std(flux) + 1e-9
+    gap = max(1, int(min_gap_s * SR / hop))
+    pk, _ = signal.find_peaks(flux, height=thr, distance=gap)
+    pk = pk[en[np.minimum(pk + 2, len(en) - 1)] > en.max() - floor_db]
+    # to the sample: the steepest rise of a 0.5 ms envelope within the frame's reach
+    e = rms_env(x, 0.5)
+    de = np.diff(np.log(e + 1e-9))
+    out = []
+    for k in pk:
+        a, b = max(0, k * hop - nper), min(len(de), k * hop + hop)
+        out.append(a + int(np.argmax(de[a:b])) if b > a else max(0, k * hop - nper // 2))
+    return np.array(sorted(set(out)))
+
+
+def measure(x):
+    n = len(x)
+    out = {"len_s": n / SR}
+    # rise: the first onset's attack edge on a 1 ms envelope: the first point 20 dB under the
+    # loudest; the first local peak within 15 ms that reaches -6 dB re that window's top (the
+    # attack's first lobe); from it back to the last points under 90% and 10% of it
+    e1 = rms_env(x, 1.0)
+    pk1 = e1.max()
+    on = int(np.argmax(e1 > pk1 * db(-20)))
+    win = e1[on: on + int(0.015 * SR)]
+    lm, _ = signal.find_peaks(win)
+    lm = [i for i in lm if win[i] >= win.max() * db(-6)]
+    p = on + (lm[0] if lm else int(np.argmax(win)))
+    pv = e1[p]
+    j = p
+    while j > 0 and e1[j] >= 0.9 * pv:
+        j -= 1
+    i90 = j
+    while j > 0 and e1[j] >= 0.1 * pv:
+        j -= 1
+    out["rise_ms"] = (i90 - j) / SR * 1000
+    e10 = rms_env(x, 10.0)
+    ip = int(np.argmax(e10))
+    above = np.nonzero(e10 > e10.max() * db(-40))[0]
+    out["tail_ms"] = (above[-1] - ip) / SR * 1000
+    f, t, S = spec_frames(x)
+    P = S.sum(axis=1)
+    out["centroid"] = float((f * P).sum() / P.sum())
+    out["lo200"] = band_share_db(x, 0, 200)
+    out["hi8k"] = band_share_db(x, 8000, SR / 2)
+    # <150 Hz at 450-550 ms vs its loudest 50 ms in the first 250 ms
+    l150 = lp(lp(x, 150, 4), 150, 2)
+    lv = rms_env(l150, 50.0)
+    if n > int(0.55 * SR):
+        out["lo150_drop_500ms"] = 20 * np.log10(lv[int(0.45 * SR): int(0.55 * SR)].max() / (lv[: int(0.25 * SR)].max() + 1e-12) + 1e-12)
+    else:
+        out["lo150_drop_500ms"] = float("nan")
+    out["sample0_dbfs"] = 20 * np.log10(abs(x[0]) + 1e-12)
+    out["last5ms_dbfs"] = 20 * np.log10(np.abs(x[-int(0.005 * SR):]).max() + 1e-12)
+    out["dbtp"] = G.true_peak_db(x)
+    out["lufs_m"] = G.lufs_m_max(x)
+    # stepped envelopes: 10 ms RMS windows (non-overlapping) over the part above -30 dB re peak
+    nw = n // int(0.01 * SR)
+    wv = x[: nw * int(0.01 * SR)].reshape(nw, -1)
+    ed = 20 * np.log10(np.sqrt((wv ** 2).mean(axis=1)) + 1e-12)
+    keep = ed > ed.max() - 30
+    d1 = np.abs(np.diff(ed))[keep[1:] & keep[:-1]]
+    d2 = np.abs(np.diff(ed, 2))[keep[2:] & keep[1:-1] & keep[:-2]]
+    out["env_jump90_db"] = float(np.percentile(d1, 90)) if len(d1) else 0.0
+    out["env_dev90_db"] = float(np.percentile(d2, 90)) if len(d2) else 0.0
+    # onsets, gaps
+    ons = detect_onsets(x)
+    out["onsets"] = len(ons)
+    if len(ons) >= 4:
+        g = np.diff(ons) / SR
+        out["gap_cv"] = float(g.std() / g.mean())
+        gm = np.round(g * 1000)
+        out["gap_repeat_max"] = int(max(np.unique(gm, return_counts=True)[1]))
+    else:
+        out["gap_cv"] = float("nan")
+        out["gap_repeat_max"] = 0
+    # metallic ring: 12-60 ms after each onset, the largest single 100 Hz band's share of the
+    # energy above 200 Hz (a body thump under 200 Hz is weight, not ring)
+    worst, wf = -99.0, 0.0
+    for o in ons[:10]:
+        a, b = o + int(0.012 * SR), o + int(0.060 * SR)
+        if b > n:
+            continue
+        sg = x[a:b] * np.hanning(b - a)
+        Pw = np.abs(np.fft.rfft(sg, 8192)) ** 2
+        fw = np.fft.rfftfreq(8192, 1 / SR)
+        bands = np.array([Pw[(fw >= k * 100) & (fw < (k + 1) * 100)].sum() for k in range(2, 200)])
+        sh = 10 * np.log10(bands.max() / (bands.sum() + 1e-30) + 1e-30)
+        if sh > worst:
+            worst, wf = sh, float((np.argmax(bands) + 2) * 100)
+    out["ring_db"] = worst
+    out["ring_hz"] = wf
+    # varied pieces: cosine similarity of successive onsets' third-octave spectra (30 ms)
+    edges = 100 * 2 ** (np.arange(0, 22) / 3)
+    vecs = []
+    for o in ons:
+        sg = x[o: o + int(0.03 * SR)]
+        if len(sg) < int(0.03 * SR):
+            continue
+        Pw = np.abs(np.fft.rfft(sg * np.hanning(len(sg)), 4096)) ** 2
+        fw = np.fft.rfftfreq(4096, 1 / SR)
+        v = np.array([Pw[(fw >= edges[k]) & (fw < edges[k + 1])].sum() for k in range(len(edges) - 1)])
+        v = np.log10(v + 1e-12)
+        v = v - v.mean()
+        vecs.append(v)
+    sims = [float(np.dot(a, b) / (np.linalg.norm(a) * np.linalg.norm(b) + 1e-12)) for a, b in zip(vecs, vecs[1:])]
+    out["onset_sim_median"] = float(np.median(sims)) if sims else float("nan")
+    # HF tick: >10 kHz share in the first 3 ms after the onset
+    sg = x[max(0, on - int(0.0005 * SR)): on + int(0.003 * SR)]
+    Pw = np.abs(np.fft.rfft(sg, 2048)) ** 2
+    fw = np.fft.rfftfreq(2048, 1 / SR)
+    out["hf10k_first3ms"] = 10 * np.log10(Pw[fw > 10000].sum() / (Pw.sum() + 1e-30) + 1e-30)
+    return out
+
+
+# The section 6 table, per group: (rise, tail ms, length s, centroid Hz, <200 Hz share max, >8 kHz max)
+GROUPS = {
+    "world_column_crash": dict(rise=(2, 8), tail=(800, 1400), len=(1.8, 2.4), cen=(400, 900), lo=(-8, -2), hi=-30, ring=True),
+    "world_rubble": dict(rise=(1, 5), tail=(300, 600), len=(0.8, 1.6), cen=(1800, 3600), lo=(None, -15), hi=-24, ring=True),
+    "world_wood_hit": dict(rise=(1, 5), tail=(250, 450), len=(0.4, 0.8), cen=(500, 1600), lo=(None, -6), hi=-20, ring=True),
+    "body_flesh_hit": dict(rise=(1, 5), tail=(120, 250), len=(0.2, 0.35), cen=(250, 800), lo=(-8, -3), hi=-26, ring=True),
+    "body_bone_crack": dict(rise=(1, 4), tail=(120, 250), len=(0.2, 0.35), cen=(700, 2500), lo=(None, -6), hi=-20, ring=True),
+    "world_step_stone": dict(rise=(1, 6), tail=(100, 200), len=(0.15, 0.3), cen=(450, 1200), lo=(None, -7), hi=-26, ring=True),
+    "cast_lock": dict(rise=(1, 3), tail=(200, 400), len=(0.3, 0.5), cen=(800, 2500), lo=(None, -20), hi=-24, ring=False),
+    "cast_fire_impact": dict(rise=(5, 30), tail=(300, 700), len=(0.6, 1.0), cen=(400, 1500), lo=(-10, -3), hi=-20, ring=True),
+    "world_ice_shatter": dict(rise=(0.5, 3), tail=(300, 600), len=(0.6, 1.0), cen=(2000, 4500), lo=(None, -18), hi=-14, ring=False),
+    "cast_ward_crack": dict(rise=(0.5, 3), tail=(400, 700), len=(0.6, 1.0), cen=(1200, 3000), lo=(None, -10), hi=-16, ring=False),
+}
+
+
+def verdicts(m, group, target):
+    """Which section 6/7 numbers a take meets (True/False) for its group."""
+    g = GROUPS.get(group)
+    v = {}
+    if g:
+        v["rise"] = g["rise"][0] <= m["rise_ms"] <= g["rise"][1]
+        v["tail"] = g["tail"][0] <= m["tail_ms"] <= g["tail"][1]
+        v["len"] = g["len"][0] <= m["len_s"] <= g["len"][1]
+        v["centroid"] = g["cen"][0] <= m["centroid"] <= g["cen"][1]
+        lo = g["lo"]
+        v["lo200"] = (lo[0] is None or m["lo200"] >= lo[0]) and m["lo200"] <= lo[1]
+        v["hi8k"] = m["hi8k"] <= g["hi"]
+        if g["ring"]:
+            v["no_ring"] = m["ring_db"] <= -3.0
+    v["start0"] = m["sample0_dbfs"] < -60 and m["last5ms_dbfs"] < -60
+    v["dbtp"] = m["dbtp"] <= CEIL + 0.05
+    v["lufs"] = abs(m["lufs_m"] - target) <= 1.0
+    v["rise>=0.5"] = m["rise_ms"] >= 0.5
+    if m["onsets"] >= 4:
+        v["gap_cv"] = m["gap_cv"] >= 0.3 and m["gap_repeat_max"] <= 2
+    if group == "world_column_crash":
+        v["lo150_by_500ms"] = m["lo150_drop_500ms"] <= -10
+    return v
+
+
+# ---------------------------------------------------------------------------------------------
+# The events. Each returns (B, C) before levelling; notes say what each is made of.
+NOTES = {}
+
+
+def ev_column_crash(s):
+    """Column crash: rubberduck's falling rocks at half speed (the original's core, kept: the stones
+    running and landing) with the second fall, over a real chunky break (rubberduck's
+    bfh1_breaking_03 at 0.6) as the impact; the low body is real: rubberduck's heavy hit
+    (bfh1_hit_02 at 0.7, the 100-800 Hz thud, +9 dB re the stones) and jmdh's body-fall (slowed, LP 300, -9 dB, the sub), both landing 6 ms after the stones' attack,
+    their tail shelved -10 dB under 150 Hz from 350 ms; rubberduck's stones as recorded settle debris
+    over 300-900 ms; a 4 ms swell on the attack; one overshooting stone tamed by clip gain; mud -2.5 dB at 240 Hz; court room
+    RT60 0.8. The original's synthetic 48 Hz boom and 3.5 s rumble are gone. C: a heavier, softly
+    saturated body (+2.5 dB), +3 dB on the attack, scattered real stone chips (L, 16) through the
+    settle, +2 dB at 2.5 kHz, a tighter room (0.7)."""
+    lav = "75-cc0-breaking-falling-hit-sfx/"
+    a = tame(trim_take(s.lav(lav + "bfh1_rock_falling_03.ogg", 0.5), end_db=-50, fade_ms=120))
+    b = tame(trim_take(s.lav(lav + "bfh1_rock_falling_01.ogg", 0.62), end_db=-50, fade_ms=120))
+    brk = tame(trim_take(s.lav(lav + "bfh1_breaking_03.ogg", 0.6), end_db=-46, fade_ms=120))
+    thud = trim_take(s.lav(lav + "bfh1_hit_02.ogg", 0.7), end_db=-40, fade_ms=120)
+    h = trim_take(denoise(s.conq("death-thud-big-1", 0.8), 8), end_db=-30, fade_ms=150, max_s=0.75)
+    st1 = trim_take(s.lav("80-CC0-RPG-SFX/stones_04.ogg", 0.9), end_db=-48)
+    st2 = trim_take(s.lav("100-cc0-sfx-2/sfx100v2_stones_03.ogg", 0.85), end_db=-48)
+    ra = rms(a)
+    rng = G.rng_for("grounded:column_crash")
+
+    def build(c):
+        body = at(0, (0, align(lp(thud, 900, 2) / rms(thud), 0.016)), (0, align(lp(h, 300, 2) / rms(h) * db(-9), 0.016)))
+        body = body * ra * db(9.0 if not c else 11.0)
+        if c:
+            body = soft_sat(body, 1.0)
+        top = at(0, (0, align(brk / rms(brk) * ra * db(-1), 0.01)), (0, align(a, 0.01)), (0.07, b * 0.7))
+        top = shape(top, atk_db=1.5 if not c else 3.0, hold_ms=6, rel_ms=10)
+        i0 = onset_index(top, -30)
+        top[i0:i0 + int(0.004 * SR)] *= rc(int(0.004 * SR))  # a 4 ms swell: a big mass lands, it doesn't click
+        settle = at(0, (0.32, st1 * ra / rms(st1) * db(-8)), (0.55, st2 * ra / rms(st2) * db(-11)))
+        parts = [(0, top), (0, body), (0, settle)]
+        if c:
+            pool = cut_pieces(s.lav("80-CC0-RPG-SFX/stones_01.ogg")) + cut_pieces(s.lav("100-cc0-sfx-2/sfx100v2_stones_01.ogg")) \
+                + cut_pieces(s.lav("80-CC0-RPG-SFX/stones_03.ogg"))
+            deb, _ = scatter(pool, 16, rng, window_s=0.9, tau_s=0.3, rate=(0.7, 0.95), lvl=(-8, -18), first_at=0.12)
+            parts.append((0, tame(deb) * ra / rms(deb) * db(-5)))
+        y = at(0, *parts)
+        y = hp(y, 35, 2)
+        y = peq(y, 240, -2.5, 0.9)  # mud
+        if c:
+            y = peq(y, 2500, 2.0, 0.8)
+        y = tail_shelf(y, 0.35, -10.0, 150)
+        y = trim_take(y, end_db=-56, fade_ms=200)
+        return court(y, "crash", rt60=0.8 if not c else 0.7, wet_db=-14 if not c else -15, end_db=-60)
+    return build(False), build(True)
+
+
+def ev_rubble(s):
+    """Rubble: rubberduck's stones_01 (the original's recording, a touch slower, 0.85) kept whole:
+    trimmed, HP 40, the court room instead of the long one. C: a few more real chips scattered
+    under it (M, cut from the other stones recordings), +2 dB at 3 kHz, +2 dB on the first attack,
+    a tighter room, -3 dB above 8 kHz (the added chips' top)."""
+    x = trim_take(s.lav("80-CC0-RPG-SFX/stones_01.ogg", 0.85), end_db=-54, fade_ms=120)
+    rng = G.rng_for("grounded:rubble")
+
+    def build(c):
+        y = hp(x, 40, 2)
+        if c:
+            pool = cut_pieces(s.lav("80-CC0-RPG-SFX/stones_03.ogg")) + cut_pieces(s.lav("100-cc0-sfx-2/sfx100v2_stones_01.ogg")) \
+                + cut_pieces(s.lav("100-cc0-sfx-2/sfx100v2_stones_02.ogg"))
+            deb, _ = scatter(pool, 9, rng, window_s=0.55, tau_s=0.16, rate=(0.8, 1.05), lvl=(-6, -16), first_at=0.03)
+            deb = shelf(deb, 8000, -4)
+            y = at(0, (0, y), (0, deb * rms(y) / rms(deb) * db(-7)))
+            y = shape(y, atk_db=2.0, hold_ms=5, rel_ms=8)
+            y = peq(y, 3000, 2.0, 0.9)
+            y = shelf(y, 8000, -3)
+        return court(y, "rubble", rt60=0.5 if not c else 0.42, wet_db=-14 if not c else -15, end_db=-60)
+    return build(False), build(True)
+
+
+def ev_wood_hit(s):
+    """Wood hit 2: rubberduck's wood_hit_08 (the original's take), HP 100, -4 dB at 190 Hz (its
+    boom, 150-300 Hz), +1.5 dB at 1.6 kHz, its natural decay, the court room. C: +1.5 dB on the attack, a short
+    real low knock under it at -6 dB (rubberduck's bfh1_wood_hit_02, 120-300 Hz, tail shelved), +2.5 dB
+    above 3 kHz, a tighter room."""
+    x = trim_take(s.lav("100-CC0-wood-metal-SFX/wood_hit_08.ogg"), end_db=-48, fade_ms=70)
+    knock = trim_take(s.lav("75-cc0-breaking-falling-hit-sfx/bfh1_wood_hit_02.ogg", 0.92), end_db=-40, fade_ms=60)
+
+    def build(c):
+        y = hp(x, 100, 2)
+        y = peq(y, 190, -4.0, 0.8)
+        y = peq(y, 1600, 1.5, 0.9)
+        if c:
+            k = hp(lp(knock, 300, 2), 120, 2)
+            k = tail_shelf(k, 0.12, -10, 150, 0.06)
+            y = at(0, (0, align(y, 0.002)), (0, align(k * rms(y) / rms(k) * db(-6), 0.002)))
+            y = shape(y, atk_db=1.5, hold_ms=5, rel_ms=8)
+            y = shelf(y, 3000, 2.5)
+        return court(y, "wood", rt60=0.5 if not c else 0.4, wet_db=-14 if not c else -16)
+    return build(False), build(True)
+
+
+def ev_flesh_hit(s):
+    """Body hit, rebuilt from recordings: Kinoton's face punch / body impact (conquest's crush-3
+    cut) over Kenney's impactPunch_medium as the low body (LP 400, tail shelved
+    from 150 ms), a leather slap (Kenney's dropLeather, HP 1 kHz) at -11 dB; HP 90, mud -3 dB at
+    250 Hz, -6 dB above 6 kHz, LP 9 kHz; short court. C: the body +2 dB and softly saturated, +3 dB on the
+    attack, the slap at -8 dB, +2 dB at 2 kHz."""
+    pun = s.conq("crush-3")
+    pun = trim_take(pun, on_db=-14, pre_ms=2.0, end_db=-40, fade_ms=60)
+    body = trim_take(s.lav("kenney_impactsounds/Audio/impactPunch_medium_000.ogg"), end_db=-38, fade_ms=60)
+    slap = trim_take(s.lav("kenney_rpgaudio/Audio/dropLeather.ogg"), on_db=-14, end_db=-34, fade_ms=40, max_s=0.12)
+
+    def build(c):
+        b = lp(body, 400, 2) * rms(pun) / rms(body) * db(-5 if not c else -3)
+        if c:
+            b = soft_sat(b, 1.0)
+        b = tail_shelf(b, 0.15, -10, 150, 0.05)
+        sl = hp(slap, 1000, 2)
+        sl = sl * rms(pun) / rms(sl) * db(-11 if not c else -8)
+        y = at(0, (0, align(pun, 0.003)), (0, align(b, 0.003)), (0, align(sl, 0.004)))
+        y = hp(y, 90, 2)
+        y = peq(y, 250, -3.0, 0.9)
+        y = shelf(y, 6000, -6)
+        y = lp(y, 9000, 2)
+        y = shape(y, atk_db=1.5 if not c else 3.0, hold_ms=4, rel_ms=6)
+        if c:
+            y = peq(y, 2000, 2.0, 0.9)
+        y = trim_take(y, end_db=-40, fade_ms=50)
+        return court(y, "body", rt60=0.45, wet_db=-16, end_db=-48)
+    return build(False), build(True)
+
+
+def ev_bone_crack(s):
+    """Bone crack: real dry wood snaps (pieces of rubberduck's wood_cracking_03/_01 and
+    bfh1_wood_breaking_01, each with a 1.2 ms onset) at rate 1.12-1.3, two snaps 24 ms apart, over a
+    real punch (Kenney's impactPunch_medium_001, HP 120 / LP 1.2 kHz, tail shelved) -1 dB re the
+    snaps; HP 60, -6 dB above 6 kHz, LP 8 kHz; short court. C: three snaps at irregular gaps (19,
+    52 ms), the punch +2 dB, +2 dB at 2.5 kHz, +2 dB on the attack."""
+    W = "100-CC0-wood-metal-SFX/"
+    pool = cut_pieces(s.lav(W + "wood_cracking_03.ogg"), max_s=0.09) + cut_pieces(s.lav(W + "wood_cracking_01.ogg"), max_s=0.09) \
+        + cut_pieces(s.lav("75-cc0-breaking-falling-hit-sfx/bfh1_wood_breaking_01.ogg"), max_s=0.09)
+    pun = trim_take(s.lav("kenney_impactsounds/Audio/impactPunch_medium_001.ogg"), end_db=-36, fade_ms=50)
+    rng = G.rng_for("grounded:bone_crack")
+    order = rng.permutation(len(pool))
+
+    def build(c):
+        times = [0.0, 0.024] if not c else [0.0, 0.019, 0.052]
+        lv = [0, -3] if not c else [0, -2, -6]
+        rates = [1.18, 1.27] if not c else [1.22, 1.12, 1.30]
+        snaps = [(t, varispeed(pool[order[k % len(order)]], r) * db(g)) for k, (t, g, r) in enumerate(zip(times, lv, rates))]
+        sn = at(0, *[(t + 0.003, p) for t, p in snaps])
+        pb = hp(lp(pun, 1200, 2), 120, 2)
+        pb = tail_shelf(pb, 0.12, -10, 150, 0.05)
+        y = at(0, (0, sn), (0, align(pb * rms(sn) / rms(pb) * db(-1 if not c else 1), 0.003)))
+        y = hp(y, 60, 2)
+        y = shelf(y, 6000, -6)
+        y = lp(y, 8000, 2)
+        if c:
+            y = peq(y, 2500, 2.0, 0.9)
+            y = shape(y, atk_db=2.0, hold_ms=4, rel_ms=6)
+        y = trim_take(y, end_db=-40, fade_ms=50)
+        return court(y, "body", rt60=0.45 if not c else 0.4, wet_db=-16, end_db=-48)
+    return build(False), build(True)
+
+
+def ev_step_08(s):
+    """Stone step 08: Kenney's RPG footstep02 (the original's take), its second hit (the sole
+    slapping 66 ms after the heel, the "double hit") brought down 9 dB so the heel leads; HP 100,
+    -5 dB at 240 Hz, +2 dB at 3 kHz, LP 5.5 kHz and a 1.5 ms ease on the heel (a soft sole, as the original), the court room. No pitched layer. C: the second hit -12 dB,
+    +2 dB on the heel, a little real grit (one small stone piece of rubberduck's stones_04, -16 dB)
+    under the heel, +3 dB at 3 kHz, a tighter room."""
+    x = s.lav("kenney_rpgaudio/Audio/footstep02.ogg")
+    x = trim_take(x, end_db=-42, fade_ms=40)
+    rng = G.rng_for("grounded:step08")
+
+    def duck(y, at_s, dur_s, g_db):
+        g = np.zeros(len(y))
+        i0, r, h = int(at_s * SR), int(0.006 * SR), int(dur_s * SR)
+        env = np.concatenate([rc(r), np.ones(h), 1 - rc(r)]) * g_db
+        g[i0:i0 + len(env)] = env[: len(y) - i0]
+        return y * db(g)
+
+    def build(c):
+        y = duck(x, 0.058, 0.05, -9 if not c else -12)
+        y = ease(y, 1.5)  # a soft sole: the heel's click eased over 1.5 ms
+        y = hp(y, 100, 2)
+        y = peq(y, 240, -5.0, 0.9)
+        y = lp(y, 5500, 2)
+        y = peq(y, 3000, 2.0 if not c else 3.0, 0.9)
+        if c:
+            pool = cut_pieces(s.lav("80-CC0-RPG-SFX/stones_04.ogg"), max_s=0.05)
+            g = varispeed(pool[int(rng.integers(0, len(pool)))], 1.15)
+            y = at(0, (0, y), (onset_index(y) / SR + 0.004, g * rms(y) / rms(g) * db(-16)))
+            y = shape(y, atk_db=2.0, hold_ms=4, rel_ms=6)
+        return court(y, "step", rt60=0.45 if not c else 0.4, wet_db=-16 if not c else -17, end_db=-40)
+    return build(False), build(True)
+
+
+def ev_lock(s):
+    """Cast lock: the two-partial beep replaced by a real click, VCSL's claves (medium hit, its click eased over 1.2 ms), its own
+    ring kept short (fade from 90 ms), with a soft bloom of a real Nepalese hand bell (VCSL HB_1,
+    LP 5 kHz, a 6 ms swell so the click leads) at -13 dB re the click; the court at -18 dB. C: the
+    click +2.5 dB on its attack and a little brighter (+2 dB at 3 kHz), the bloom at -11 dB."""
+    I = "Idiophones/Struck Idiophones/"
+    click = trim_take(s.vc(I + "Claves/Claves1_Hit_v2_rr1_Mid.wav"), end_db=-30, fade_ms=60, max_s=0.16)
+    bell = s.vc(I + "Hand Bells, Nepalese/HB_1.wav")
+    bell = trim_take(bell, max_s=0.42, end_db=-60, fade_ms=200)
+
+    def build(c):
+        k = ease(hp(click, 300, 2), 1.2)
+        bl = lp(bell, 5000, 2)
+        sw = int(0.006 * SR)
+        bl[:sw] *= rc(sw)
+        bl = bl * rms(k) / rms(bl) * db(-13 if not c else -11)
+        y = at(0, (0, k), (0.004, bl))
+        y = hp(y, 200, 2)
+        y = shelf(y, 8000, -6)
+        if c:
+            y = peq(y, 3000, 2.0, 0.9)
+            y = shape(y, atk_db=2.5, hold_ms=4, rel_ms=6)
+        y = trim_take(y, end_db=-45, fade_ms=80)
+        return court(y, "cast", rt60=0.5, wet_db=-18)
+    return build(False), build(True)
+
+
+def ev_fire_impact(s):
+    """Fire impact (new; A is the placeholder impact it replaces): a real fire whoomph
+    (rubberduck's spell_fire_06, which starts at once, slowed to 0.62 and low-passed at 700 Hz for
+    the body, lightly saturated), the same recording at speed (HP 900, -6 dB) as the flame on top,
+    SKrafft's real campfire crackle pops (conquest's crackle cuts, 7) as the burst, a little real
+    stone debris (rubberduck's stones, S) for the court floor it hits, both from 20 ms; a 22 ms
+    ignition swell and the burst's sustain eased down 4 dB from 70 ms; tail shelved; faded from
+    0.45 s; court room. C: whoomph +2 dB, more pops (11) and debris (M), +2 dB at 2 kHz."""
+    R = "80-CC0-RPG-SFX/"
+    f6 = s.lav(R + "spell_fire_06.ogg")
+    whoomph = trim_take(varispeed(f6, 0.62), end_db=-42, fade_ms=150)
+    flame = trim_take(f6, end_db=-40, fade_ms=150)
+    pops = []
+    for i in (1, 3, 4, 6):
+        pops += cut_pieces(hp(s.conq("crackle-%d" % i), 300, 2), max_s=0.05, floor_db=-24)
+    stones = cut_pieces(s.lav(R + "stones_04.ogg")) + cut_pieces(s.lav(R + "stones_03.ogg"))
+    rng = G.rng_for("grounded:fire_impact")
+
+    def build(c):
+        w = hp(lp(whoomph, 700, 2), 70, 2)
+        w = soft_sat(w, 1.0)
+        fl = hp(flame, 900, 2)
+        w = w * rms(fl) / rms(w) * db(8 if not c else 10)
+        fl = fl * db(-2)
+        pp, _ = scatter(pops, 7 if not c else 11, rng, window_s=0.5, tau_s=0.18, rate=(0.9, 1.15), lvl=(-2, -12), bounce_p=0.0, first_at=0.008)
+        pp = pp * rms(fl) / (rms(pp) + 1e-12) * db(-2 if not c else 0)
+        dd, _ = scatter(stones, 4 if not c else 8, rng, window_s=0.45, tau_s=0.14, rate=(0.85, 1.1), lvl=(-4, -14), first_at=0.02)
+        dd = dd * rms(fl) / (rms(dd) + 1e-12) * db(-6 if not c else -3)
+        sw = at(0, (0, w), (0, fl))
+        n0 = int(0.022 * SR)
+        sw[:n0] *= rc(n0)  # the ignition: a 22 ms swell, a whoomph, not a click
+        sw = shape(sw, sus_db=-4.0, sus_from_ms=70, sus_ramp_ms=260, at=0.0)  # the burst dies down
+        y = at(0, (0, sw), (0.02, pp), (0.02, dd))
+        y = hp(y, 40, 2)
+        y = shelf(y, 7000, -6)
+        if c:
+            y = peq(y, 2000, 2.0, 0.9)
+        y = tail_shelf(y, 0.3, -8, 150)
+        L = 0.75 if not c else 0.68
+        nf = int(0.3 * SR)
+        y = y[: int(L * SR)].copy()
+        y[-nf:] *= 1 - rc(nf)
+        return court(y, "fire", rt60=0.5 if not c else 0.42, wet_db=-16, end_db=-50)
+    return build(False), build(True)
+
+
+def ev_ice_shatter(s):
+    """Ice shatter (new, no real CC0 ice yet): real glass pitched down for thickness - rubberduck's
+    glass hit (bfh1_glass_hit_02 at 0.78, about -4.3 semitones) as the impact, a glass break
+    (bfh1_glass_breaking_04 at 0.8, about -3.9 semitones) as the crack, a short soft thump (Kenney's
+    impactGlass_heavy_002, LP 600, +5 dB re the crack) for weight, real glass debris (pieces of rubberduck's glass
+    falling 02/03 and breaking 05, rate 0.7-0.85, 8, over 420 ms) and Kenney's snow crunch (HP 500, -12 dB) for
+    grit; HP 120, -7 dB above 6 kHz; court room. C: denser debris (14), the snow +3 dB, the thump
+    +2 dB more, +2 dB on the attack, a tighter room."""
+    B = "75-cc0-breaking-falling-hit-sfx/"
+    hit = trim_take(s.lav(B + "bfh1_glass_hit_02.ogg", 0.78), end_db=-40, fade_ms=60)
+    brk = tame(trim_take(s.lav(B + "bfh1_glass_breaking_04.ogg", 0.8), end_db=-46, fade_ms=120))
+    thump = trim_take(s.lav("kenney_impactsounds/Audio/impactGlass_heavy_002.ogg", 0.9), end_db=-28, fade_ms=80)
+    snow = trim_take(s.lav("kenney_impactsounds/Audio/footstep_snow_000.ogg"), end_db=-30, fade_ms=50)
+    pool = cut_pieces(s.lav(B + "bfh1_glass_falling_02.ogg"), max_s=0.1) + cut_pieces(s.lav(B + "bfh1_glass_falling_03.ogg"), max_s=0.1) \
+        + cut_pieces(s.lav(B + "bfh1_glass_breaking_05.ogg"), max_s=0.1)
+    rng = G.rng_for("grounded:ice_shatter")
+
+    def build(c):
+        ref = rms(brk)
+        th = lp(thump, 600, 2)
+        th = th * ref / rms(th) * db(5 if not c else 7)
+        deb, _ = scatter(pool, 8 if not c else 14, rng, window_s=0.42, tau_s=0.16 if not c else 0.2, rate=(0.7, 0.85), lvl=(-3, -15), first_at=0.03)
+        deb = tame(deb) * ref / (rms(deb) + 1e-12) * db(-7 if not c else -4)
+        sn = hp(snow, 500, 2)
+        sn = sn * ref / rms(sn) * db(-12 if not c else -9)
+        y = at(0, (0, align(hit, 0.003) * ref / rms(hit) * db(-1)), (0, align(brk, 0.005)), (0, align(th, 0.003)), (0, deb), (0.006, sn))
+        y = hp(y, 120, 2)
+        y = shelf(y, 6000, -7 if not c else -6)
+        if c:
+            y = shape(y, atk_db=2.0, hold_ms=4, rel_ms=8)
+        y = trim_take(y, end_db=-36, fade_ms=120, max_s=0.65)
+        return court(y, "ice", rt60=0.45 if not c else 0.4, wet_db=-15 if not c else -16, end_db=-48)
+    return build(False), build(True)
+
+
+def ev_ward_crack(s):
+    """Ward crack, rebuilt from recordings: a real glass knock (rubberduck's bfh1_glass_hit_01 at 0.7, level with the break) as
+    the crisp onset into a real glass break (bfh1_glass_breaking_01 at 0.7, about -6 semitones, for
+    weight), a short soft real thump (Kenney's impactSoft_heavy_001,
+    HP 60 / LP 300) at +2 dB re the glass, real glass debris (S: 5 pieces of rubberduck's glass falling 04/01 and
+    breaking 02, rate 0.68-0.85); HP 150, -8 dB above 5 kHz, the court at -18 dB. The old 220-233 Hz
+    hum ring and its synthetic pings are gone. C: debris M (10), the thump +2 dB more, +2 dB at 2.5 kHz,
+    +2 dB on the attack."""
+    B = "75-cc0-breaking-falling-hit-sfx/"
+    brk = trim_take(s.lav(B + "bfh1_glass_breaking_01.ogg", 0.7), on_db=-24, end_db=-46, fade_ms=140)
+    hit = trim_take(s.lav(B + "bfh1_glass_hit_01.ogg", 0.7), end_db=-40, fade_ms=60)
+    thump = trim_take(s.lav("kenney_impactsounds/Audio/impactSoft_heavy_001.ogg"), end_db=-32, fade_ms=80)
+    pool = cut_pieces(s.lav(B + "bfh1_glass_falling_04.ogg"), max_s=0.1) + cut_pieces(s.lav(B + "bfh1_glass_breaking_02.ogg"), max_s=0.1) \
+        + cut_pieces(s.lav(B + "bfh1_glass_falling_01.ogg"), max_s=0.1)
+    rng = G.rng_for("grounded:ward_crack")
+
+    def build(c):
+        ref = rms(brk)
+        th = lp(hp(thump, 60, 2), 300, 2)
+        th = th * ref / rms(th) * db(2 if not c else 4)
+        deb, _ = scatter(pool, 5 if not c else 10, rng, window_s=0.55, tau_s=0.18, rate=(0.68, 0.85), lvl=(-4, -16), first_at=0.05)
+        deb = tame(deb) * ref / (rms(deb) + 1e-12) * db(-9 if not c else -6)
+        y = at(0, (0, align(hit, 0.002) * ref / rms(hit) * db(0)), (0, align(brk, 0.006)), (0, align(th, 0.005)), (0, deb))
+        y = hp(y, 150, 2)
+        y = shelf(y, 5000, -8)
+        if c:
+            y = peq(y, 2500, 2.0, 0.9)
+            y = shape(y, atk_db=2.0, hold_ms=4, rel_ms=8)
+        y = trim_take(y, end_db=-44, fade_ms=140, max_s=0.9)
+        return court(y, "cast", rt60=0.5, wet_db=-18, end_db=-50)
+    return build(False), build(True)
+
+
+# event name, its original (A) file or None, its group/target key, the builder
+EVENTS = [
+    ("world_column_crash_1", "world_column_crash_1", "world_column_crash", ev_column_crash),
+    ("world_rubble_1", "world_rubble_1", "world_rubble", ev_rubble),
+    ("world_wood_hit_2", "world_wood_hit_2", "world_wood_hit", ev_wood_hit),
+    ("body_flesh_hit_1", "body_flesh_hit_1", "body_flesh_hit", ev_flesh_hit),
+    ("body_bone_crack_1", "body_bone_crack_1", "body_bone_crack", ev_bone_crack),
+    ("world_step_stone_08", "world_step_stone_08", "world_step_stone", ev_step_08),
+    ("cast_lock_1", "cast_lock_1", "cast_lock", ev_lock),
+    ("cast_fire_impact_1", "cast_placeholder_impact_1", "cast_fire_impact", ev_fire_impact),
+    ("world_ice_shatter_1", None, "world_ice_shatter", ev_ice_shatter),
+    ("cast_ward_crack_1", "cast_ward_crack_1", "cast_ward_crack", ev_ward_crack),
+]
+
+
+def build_ab(src, only=None):
+    os.makedirs(AB, exist_ok=True)
+    made = []
+    for name, orig, group, fn in EVENTS:
+        if only and name not in only:
+            continue
+        b, c = fn(src)
+        tgt = TARGET[group]
+        takes = {}
+        if orig:
+            a, _ = sf.read(os.path.join(SFX, orig + ".wav"))
+            takes["A"] = (a.astype(np.float64), 0.0, orig + ".wav @1446ef8")
+        for k, x in (("B", b), ("C", c)):
+            y, gr = level1(seal(x), tgt)
+            y = seal(y)
+            takes[k] = (y, gr, None)
+        for k, (y, gr, _) in takes.items():
+            path = os.path.join(AB, "%s_%s.wav" % (name, k))
+            sf.write(path, y, SR, subtype="PCM_16")
+        made.append((name, group, tgt, {k: (sf.read(os.path.join(AB, "%s_%s.wav" % (name, k)))[0], gr, note)
+                                         for k, (y, gr, note) in takes.items()}, fn.__doc__))
+    return made
+
+
+def fmt_row(name, k, m, v, gr):
+    bad = [key for key, ok in v.items() if not ok]
+    return ("%-22s %s len %.2fs rise %4.1fms tail %4.0fms cen %5.0fHz <200 %5.1f >8k %5.1f lo150@500 %5.1f "
+            "ring %5.1f@%4.0f gapCV %4.2f sim %4.2f jump90 %4.1f dev90 %4.1f hf3ms %5.1f s0 %5.0f end %5.0f "
+            "TP %5.2f LUFS-M %5.1f GR %.1f  %s") % (
+        name, k, m["len_s"], m["rise_ms"], m["tail_ms"], m["centroid"], m["lo200"], m["hi8k"], m["lo150_drop_500ms"],
+        m["ring_db"], m["ring_hz"], m["gap_cv"], m["onset_sim_median"], m["env_jump90_db"], m["env_dev90_db"],
+        m["hf10k_first3ms"], m["sample0_dbfs"], m["last5ms_dbfs"], m["dbtp"], m["lufs_m"], gr,
+        "ok" if not bad else "misses: " + ",".join(bad))
+
+
+# ---------------------------------------------------------------------------------------------
+# The reel for Guy: per event a soft 2-note knock (VCSL marimba, soft mallet), A, B, C
+def marker(src):
+    I = "Idiophones/Struck Idiophones/Marimba/"
+    a = trim_take(src.vc(I + "Marimba_hit_Outrigger_C4_soft_01.wav"), end_db=-40, fade_ms=120, max_s=0.5)
+    b = trim_take(src.vc(I + "Marimba_hit_Outrigger_G4_soft_01.wav"), end_db=-40, fade_ms=120, max_s=0.5)
+    y = at(0, (0, a), (0.16, b * 0.9))
+    y = lp(y, 4000, 2)
+    return level1(y, -34)[0]
+
+
+def reel(made, src, stem):
+    import matplotlib
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+    mk = marker(src)
+    parts, lines, t = [], [], 0.0
+
+    def add(x):
+        nonlocal t
+        parts.append(x)
+        t += len(x) / SR
+
+    add(np.zeros(int(0.5 * SR)))
+    for k_ev, (name, group, tgt, takes, _) in enumerate(made, 1):
+        lines.append("%7.2f s  event %2d marker (two soft marimba knocks)  %s" % (t, k_ev, name))
+        add(mk)
+        add(np.zeros(int(0.7 * SR)))
+        order = ["A", "B", "C"]
+        ref = min(G.lufs_m_max(v[0]) for v in takes.values())
+        first = True
+        for k in order:
+            if k not in takes:
+                lines.append("          event %2d take A: none (new event, no previous sound)" % k_ev)
+                continue
+            if not first:
+                add(np.zeros(int(0.6 * SR)))
+            first = False
+            y = takes[k][0]
+            y = y * db(ref - G.lufs_m_max(y))  # matched to the event's quietest take (gain down only)
+            if k == "A":
+                what = "original @1446ef8, " + takes[k][2].split(" @")[0] + (" (the stand-in it replaces)" if takes[k][2].split(".wav")[0] != name else "")
+            else:
+                what = {"B": "grounded polish", "C": "grounded, more game-stylized"}[k]
+            lines.append("%7.2f s  event %2d take %s  %-24s %s  (%.2f s, LUFS-M %.1f)" % (t, k_ev, k, name, what, len(y) / SR, G.lufs_m_max(y)))
+            add(y)
+        add(np.zeros(int(1.5 * SR)))
+    x = np.concatenate(parts)
+    pk = G.true_peak_db(x)
+    if pk > CEIL:
+        x = x * db(CEIL - pk)
+    wav = stem + ".wav"
+    sf.write(wav, x, SR, subtype="PCM_16")
+    subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", wav, "-codec:a", "libmp3lame", "-b:a", "256k", stem + ".mp3"], check=True)
+    os.remove(wav)
+    with open(stem + ".txt", "w") as f:
+        f.write("Ordan grounded SFX A/B/C reel (%s.mp3, %.1f s)\n" % (os.path.basename(stem), len(x) / SR))
+        f.write("A = original take (sound/sfx @1446ef8), B = grounded polish, C = grounded, a step more game-stylized.\n")
+        f.write("Each event: a soft 2-note marimba knock, then A, 0.6 s, B, 0.6 s, C, then 1.5 s. A/B/C loudness-matched\n")
+        f.write("(LUFS-M max, the category target) so louder never wins by itself.\n\n")
+        f.write("\n".join(lines) + "\n")
+    # spectrogram grid: a row per event, A | B | C
+    rows = len(made)
+    fig, axs = plt.subplots(rows, 3, figsize=(15, 2.3 * rows), squeeze=False)
+    for r, (name, group, tgt, takes, _) in enumerate(made):
+        for cidx, k in enumerate(["A", "B", "C"]):
+            ax = axs[r, cidx]
+            if k not in takes:
+                ax.text(0.5, 0.5, "no A: new event", ha="center", va="center", transform=ax.transAxes, fontsize=10)
+                ax.set_xticks([])
+                ax.set_yticks([])
+                ax.set_title("%s  %s" % (name, k), fontsize=9)
+                continue
+            y = takes[k][0]
+            f, tt, S = signal.spectrogram(y, SR, nperseg=1024, noverlap=896)
+            ax.pcolormesh(tt, f / 1000, 10 * np.log10(S + 1e-14), vmin=-130, vmax=-40, cmap="magma", shading="auto")
+            e = rms_env(y, 5.0)
+            ax2 = ax.twinx()
+            ax2.plot(np.arange(len(y)) / SR, 20 * np.log10(e / e.max() + 1e-9), color="cyan", lw=0.6)
+            ax2.set_ylim(-60, 3)
+            ax2.set_yticks([])
+            ax.set_xlim(0, 2.5 if group == "world_column_crash" else 1.6)
+            ax.set_ylim(0, 16)
+            ax.set_title("%s  %s  (%.2f s)" % (name, k, len(y) / SR), fontsize=9)
+            if cidx == 0:
+                ax.set_ylabel("kHz")
+    fig.suptitle("Grounded SFX A/B/C: spectrogram 0-16 kHz (fixed -130..-40 dB), cyan = 5 ms envelope (0 to -60 dB)", fontsize=12)
+    plt.tight_layout(rect=[0, 0, 1, 0.985])
+    plt.savefig(stem + ".png", dpi=70)
+    return lines, len(x) / SR
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--fetch")
+    ap.add_argument("--src")
+    ap.add_argument("--vcsl", help="a VCSL checkout (default SRC/VCSL)")
+    ap.add_argument("--ab", action="store_true")
+    ap.add_argument("--only", nargs="*")
+    ap.add_argument("--reel")
+    ap.add_argument("--measure", nargs="*")
+    a = ap.parse_args()
+    if a.fetch:
+        fetch(a.fetch)
+        return
+    if a.measure:
+        for p in a.measure:
+            x = G.load(p)
+            m = measure(x)
+            print(fmt_row(os.path.basename(p), "", m, {}, 0.0))
+        return
+    src = Src(a.src, a.vcsl)
+    made = build_ab(src, a.only)
+    for name, group, tgt, takes, doc in made:
+        for k in ["A", "B", "C"]:
+            if k in takes:
+                y, gr, _ = takes[k]
+                m = measure(y)
+                print(fmt_row(name, k, m, verdicts(m, group, tgt), gr))
+    if a.reel:
+        lines, dur = reel(made, src, a.reel)
+        print("reel %s.mp3 %.1f s" % (a.reel, dur))
+
+
+if __name__ == "__main__":
+    main()
