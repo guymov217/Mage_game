@@ -40,6 +40,28 @@ $G --headless --path . --script res://tests/run_suites.gd -- grammar
   (that crack, break and sever), and internal organs (brain, heart, lungs, guts...). A cut, burn or shatter must open
   onto flesh and bone, exactly as in Wrecksmith. The physics-layer port keeps the inner-flesh / organ / bone suites
   (test_inner_flesh, test_organs, test_brain, test_arm_cracks, test_torn_off, test_bleed_out...) passing on the wizard body.
+- EVERY BODY PART CAN BE CUT AND SEVERED, HEAD INCLUDED, FROM ANY ANGLE (Guy's order: "as in Wrecksmith"): hands, forearms, upper
+  arms, feet, shins, thighs and the head come off when the damage is enough, along the line the blow or spell actually cut (any angle,
+  partial cuts that leave a part hanging included), onto flesh, bone and blood at both ends (never hollow). A severed head is death (the
+  round ends). THE BODY CAN BE CUT IN TWO by a spell (Guy's order): a great enough cut or blast through the trunk splits the torso along
+  the cut line into two bodies (upper: head and arms; lower: hips and legs), spine, ribs, organs and guts spilling (Wrecksmith's gut
+  ropes), flesh and bone at both faces, death. DESIGN's guards stay unless Guy changes them: severing takes two stages (broken or deep-cut first, then off), one spell
+  severs at most one part, map traps break but never sever. No school or form may forbid a part from coming off.
+- EVERY HIT TAKES VOXELS FROM THE BODY AT THE POINT OF IMPACT (Guy's order): any blow a wizard takes - every school, form, size and
+  mix, missiles, areas, beams, runes, walls, falling debris and map traps - can knock voxels off the body right where it landed, scaled by
+  the damage (a light hit chips a few surface voxels, a heavy one craters into flesh and bone). No harmful hit leaves the body whole:
+  each element takes them its own way (fire chars and crumbles them, frost shatters them, lightning pits the entry and exit, air
+  sand-blasts small chips, telekinesis squeezes them out, a blunt blow craters, an edge slices). Lost voxels fall as real pieces (local,
+  capped, sleeping), never vanish. Where the hit lands on cloth the robe holes first and the voxels under it go only when the damage
+  reaches through (clothes rule). Never hollow: what opens shows flesh, bone and blood.
+- EVERY HIT KNOCKS THE VICTIM BACK, BY THE SPELL'S POWER AND BY BLASTS (Guy's order): a spell that hits a wizard pushes his body
+  physically (real impulses on the ragdoll parts, never a teleport or a canned animation), scaled by the spell's momentum: its size,
+  charge and a perfect cast push more; a blast (Burst, Nova, an exploding payload, a mixture's blast wave) throws everyone in its radius
+  away from its centre, falling off with distance. Small hits rock him, medium ones stagger him a step, great ones and close blasts
+  knock him off his feet and send him flying (further in the air, DESIGN "קפיצה"); the push follows the hit's direction and where it
+  landed (a hit high on the shoulder turns him). Pushing schools (air, water, an air payload) push harder than their damage; telekinesis
+  grips and throws on its own terms. The Ward lets half the push through (defense.ward_push). Thrown wizards hit walls, props and each
+  other and break things (everything breaks), deterministic and networked as gameplay.
 - Wizards are never blocky and never look like gladiators (Guy's standing order): no Physique "classic"/"strong" cubes.
   They use the tech of Wrecksmith's new detailed gladiator (Physique "human": FineBody / FineHead / FineSmooth, half-size
   voxels, smooth rounded body) as an entirely NEW wizard character: a slender build of its own, original heads/faces,
@@ -70,6 +92,19 @@ $G --headless --path . --script res://tests/run_suites.gd -- grammar
   travel, impact, hits on bodies, wounds, Ward, deflects, interactions, hitstop, camera, round end) get the most:
   a VFX bible (docs/style/spell_vfx_bible.md) per school and form, lookdev in the VFX lab before wiring, a panel of
   independent critics (read from the foe at 12 m and colour-blind, motion/timing, craft/material), several iterations.
+- AIR AND TELEKINESIS NEVER LOOK ALIKE (Guy's order), in any form, size or mix: AIR is OPEN shapes only (broken, curved, dashed
+  streaks and spiral swirls along the travel, never a closed ring or a dark core), pale grey-white, unsaturated, no glow or light, carrying dust
+  and grit, fast and gusty; things scatter and bend away. TELEKINESIS is CLOSED shapes (a lens or ring with a dark warped heart), saturated
+  violet, held things float with a violet rim and a faint tether to the wand, slow grip-then-throw motion; on contact it grips and squeezes.
+  Every VFX critic checks the pair side by side, unlabelled, in colour, greyscale, the three colour-blind modes and at 12 m: told apart by
+  shape and motion alone.
+- MAPS FEEL ALIVE, BEAUTIFUL AND DETAILED (Guy's order): every map is a living place at night, not a set: things move on their own
+  (torch and candle flames, banners and cloth in the wind, fountain water, drifting leaves, embers and dust in light shafts, moths at
+  lanterns, birds or bats overhead, clouds over the moon, lit windows with passing silhouettes, the academy's own small magic: slow
+  floating lanterns, drifting runes, enchanted plants), rich detail (carving, trim, wear, cracks, moss, ivy, puddles, rugs, books,
+  clutter of a lived-in academy) and a composed, beautiful light (moon key, warm and cool pools, depth fog, a sky with stars). It stays
+  cheap (ambient life is pooled, LOD'd and sleeps off-screen), never clutters the 12 m duel lane or hides a wizard (wizards separate from
+  the background by value), and everything still breaks.
 - HUD AND THE ACADEMY HUB GET REAL INVESTMENT (Guy's order), but never cluttered: no display that is not needed.
   DESIGN "ממשק": no health bar (the body is read from the robe and the wounds), mana reads at the wand tip; show on
   screen only what the player cannot read from the world (docs/style/hud_hub.md). The menu is the academy itself (the
