@@ -23,6 +23,7 @@ const KINDS := {
 	"ember": [0.25, 0.9, 0.0, 0.2, 4.0, 1.0],
 	"glow": [0.02, 0.08, 0.0, 0.8, 0.0, 0.0],
 	"rust": [0.14, 0.96, 0.1, 0.22, 0.0, 0.0],   # iron gone to rust, bronze gone green: dull, rough
+	"ice": [0.03, 0.1, 0.0, 0.9, 0.22, 0.0],     # (Ordan) a spell's ice: glassy, a faint cold light of its own at night
 }
 
 static var _templates := {}
@@ -36,14 +37,16 @@ static func material(tag: String) -> ShaderMaterial:
 	var cm := float(tag.get_slice("@", 1)) if tag.contains("@") else 10.0
 	var k: Array = KINDS.get(kind, KINDS.stone)
 	var m := ShaderMaterial.new()
-	m.shader = load("res://shaders/voxel.gdshader")
+	m.shader = load("res://shaders/voxel_ice.gdshader" if kind == "ice" else "res://shaders/voxel.gdshader")   # (Ordan: ice is seen through)
 	m.set_shader_parameter("voxel_size", cm / 100.0)
 	m.set_shader_parameter("grain", k[0])
 	m.set_shader_parameter("roughness", k[1])
-	m.set_shader_parameter("metallic", k[2])
+	if kind != "ice":
+		m.set_shader_parameter("metallic", k[2])
 	m.set_shader_parameter("specular", k[3])
 	m.set_shader_parameter("emission", k[4])
-	m.set_shader_parameter("flicker", k[5])
+	if kind != "ice":
+		m.set_shader_parameter("flicker", k[5])
 	_materials[tag] = m
 	return m
 

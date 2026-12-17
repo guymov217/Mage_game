@@ -16,6 +16,10 @@ var columns: Array = []          # Breakable
 var low_walls: Array = []        # Breakable
 var spawns: Array = []           # Marker3D: A then B
 var wizards: Array = []          # Wizard
+var matter: Matter               # (phase 3) the state of matter: burning and stone run here (Fire.tick, Stone.tick)
+var hits: HitQueue               # (phase 3) spell blows, at most one Fighter.apply_hit per wizard per step
+var training := false            # (phase 3) the training variant: a wooden practice screen stands in the yard (never ranked)
+var screens: Array = []          # (phase 3) Breakable wooden screens (the training variant's, or put by tests and probes)
 var fountain: StaticBody3D
 var water: Area3D
 var cam: Camera3D
@@ -66,12 +70,19 @@ func build(headless_: bool) -> void:
 	name = "Courtyard"
 	Breakable.quiet = headless
 	Wizard.stage(self, headless)
+	matter = Matter.attach(self)
+	hits = HitQueue.attach(self)
 	_light()
 	_floor()
 	_perimeter()
 	_fountain()
 	_cover()
 	_spawns()
+	if training:
+		var sp: Array = Tuning.arr("court.training_screen_at")
+		var at := Vector3(float(sp[0]), float(sp[1]), float(sp[2]))
+		var to_a := (spawns[0] as Marker3D).position - at
+		add_wood_screen(at, atan2(to_a.x, to_a.z))
 	_backdrop()
 	cam = Camera3D.new()
 	cam.name = "Overview"
@@ -296,14 +307,31 @@ func _cover() -> void:
 		for sz in [-1.0, 1.0]:
 			var c := Breakable.make(self, "ac_column", "marble", Vector3(sx * cx, 0, sz * cz), 0.0, _cyl(0.32, 4.5), Vector3(0, 2.25, 0), [], {}, not headless, Tuning.f("cover.column_hp_mul"))
 			c.name = "Column"
+			# (Phase 3: a column goes over whole and lies as cover, on every peer and in tests: FallingShaft.)
+			c.topples = 4.5 / 0.64 >= Tuning.f("cover.topple_ratio")
+			c.solid_rubble = true
 			columns.append(c)
 	var wx := Tuning.f("court.low_wall_x_m")
 	for sx in [-1.0, 1.0]:
 		var w := Breakable.make(self, "ac_low_wall", "stone", Vector3(sx * wx, 0, 0), PI / 2.0, _box(Vector3(3.1, 0.92, 0.6)), Vector3(0, 0.46, 0), [], {}, not headless, Tuning.f("cover.wall_hp_mul"))
 		w.name = "LowWall"
+		w.topples = 0.92 / 0.6 >= Tuning.f("cover.topple_ratio")
+		w.solid_rubble = true
 		low_walls.append(w)
-	Breakable.warm("ac_column")
-	Breakable.warm("ac_low_wall")
+	# (Headless too: the rubble is cover on the host, and a cold first fall costs ~0.6 s of shape making in one step.)
+	Breakable.warm("ac_column", true)
+	Breakable.warm("ac_low_wall", true)
+
+
+## (Phase 3) A wooden practice screen (ac_wood_screen: library oak, Breakable "wood", 140 hp) standing at `at`, its painted
+## face turned by `yaw`. For the training variant, tests and probes; never in the ranked courtyard.
+func add_wood_screen(at: Vector3, yaw: float) -> Breakable:
+	var b := Breakable.make(self, "ac_wood_screen", "wood", at, yaw, _box(Vector3(2.4, 1.82, 0.16)), Vector3(0, 0.91, 0), [], {}, not headless)
+	b.name = "WoodScreen"
+	b.solid_rubble = true
+	Breakable.warm("ac_wood_screen", true)
+	screens.append(b)
+	return b
 
 
 func _spawns() -> void:

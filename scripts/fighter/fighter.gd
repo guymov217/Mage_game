@@ -9677,7 +9677,8 @@ func apply_hit(part: VoxelPart, hit: Dictionary) -> Dictionary:
 	# and blown off worn through; right against it they all go (user: the pots did no harm to armour,
 	# the thunder pot least of all).
 	if hit.has("blast") and not detached:
-		part.set_meta("torn_ok", true)   # (what is left of it is torn off by the rule of _torn_off)
+		if not hit.get("nosever", false):   # (Ordan: a blow that may not sever leaves nothing to be torn off later either)
+			part.set_meta("torn_ok", true)   # (what is left of it is torn off by the rule of _torn_off)
 		_blast_plates(part, inv * (hit.blast as Vector3), float(hit.get("blast_power", J)), float(hit.get("blast_radius", 3.0)), float(hit.get("blast_r", 0.2)), res)
 	# Armour takes it first, where there is armour (character.js armorNear): the blow knocks
 	# off the plates nearest it, the harder the more, and a bare spot is not covered any more.
@@ -10254,7 +10255,11 @@ func apply_hit(part: VoxelPart, hit: Dictionary) -> Dictionary:
 			_pop_eyes(lp, J, res)
 		# (What comes away of him after the crater, flaps and the stubs it leaves joined to nothing, is told to the guests as the crush's too: the plates it leaves unsupported fall on their screens as on the host's.)
 		crushing = mangle
+		# (Ordan: "nosever": the blow may break the bone but takes nothing off. A trap breaks, it never severs; one spell
+		# severs at most one arm. What would have come off stays on, broken through: break_loose.)
+		_nosever = {"lp": lp, "J": J} if bool(hit.get("nosever", false)) else {}
 		break_loose(part, res, hit.dir, detached)
+		_nosever = {}
 		if part != torso and part.integrity < SHED_BELOW:
 			shed_armor(part, hit.dir)
 		elif mangle and not detached:
@@ -10705,7 +10710,11 @@ func _check_flaps(res: Dictionary) -> void:
 ## After voxels are gone: a lump cut off falls away; a limb cut clean through comes off; a limb
 ## left on a thin strip hangs; a head that comes off whole (comes_off_whole) cut through across
 ## it falls as it was, the cut in it.
+var _nosever := {}   # (Ordan) set while a "nosever" blow is worked out: {lp, J} of the blow (apply_hit)
 func break_loose(part: VoxelPart, res: Dictionary, dir: Vector3, detached := false) -> void:
+	if not _nosever.is_empty():
+		_hold_on(part, res, dir, detached)
+		return
 	var before := part.alive_count
 	var cut_off = null
 	var lumps := part.loose_lumps()
@@ -10769,6 +10778,32 @@ func break_loose(part: VoxelPart, res: Dictionary, dir: Vector3, detached := fal
 		if not jr.is_empty():
 			res.removed.append(jr)
 			res.jaw_off = part
+
+## (Ordan) break_loose for a blow that must not sever: lumps that are not a limb's end still fall as pieces (a chip is not
+## an arm), but what would have come off (a limb cut or beaten through, a half of the trunk, a part left joined to nothing)
+## stays on, its bone broken through instead (Fighter._fracture, level 2). Res gets "sever_held" = the part.
+func _hold_on(part: VoxelPart, res: Dictionary, dir: Vector3, detached: bool) -> void:
+	var before := part.alive_count
+	var held := false
+	for lump in part.loose_lumps():
+		var limb_end: bool = not detached and part != torso and (part.near_child_anchor(lump) or lump.size() >= 0.4 * before or lump.size() == before)
+		var half: bool = part == torso and not detached and (lump.size() > 0.25 * before or part.near_child_anchor(lump))
+		if limb_end or half or (part == head and lump.size() >= WHOLE_OFF * before):
+			held = true
+			continue
+		var idx := Array(lump)
+		var vox := part.remove_voxels(idx, false)
+		var piece = Chunk.spawn(part, vox, dir) if not part.freeze and idx.size() > 2 else null
+		res.removed.append({"part": part, "indices": idx, "voxels": vox, "chunk": piece != null})
+	if not held and not detached and part != torso and part != head and (_torn_off(part) or part.alive_count == 0):
+		held = true
+	for ch in part.child_parts:
+		if is_instance_valid(ch) and not ch.severed and not ch.missing and not part.holds_child(ch):
+			held = true
+	if held:
+		res.sever_held = part
+		if part != torso and part != head and not detached:
+			_fracture(part, _nosever.lp, float(_nosever.J), res, 2)
 
 ## A limb with next to nothing of it left does not hang on by the shreds (the owner: "a thunder pot never manages to sever a limb, though it destroys every voxel of the part": it took four fifths of a
 ## forearm and the forearm hung there on the rest): a part a blast or the fire or the acid has been at, with TORN_LEFT of its voxels or fewer left, comes off whole (the part's "torn_ok": set where a

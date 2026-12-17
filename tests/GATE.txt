@@ -64,6 +64,12 @@ test_weight
 test_wounded
 test_ordan_wizard
 test_ordan_courtyard
+test_ordan_column_topple
+test_ordan_spell_hits
+test_ordan_spell_never_hollow
+test_verify_p3_1
+test_verify_p3_1_foot
+test_verify_p3_1_warm
 test_ordan_no_wrecksmith
 test_brain
 test_ordan_wizard_look
