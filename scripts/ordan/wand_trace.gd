@@ -1,0 +1,271 @@
+class_name WandTrace
+extends Node3D
+## The stroke's trace in the world (docs/DESIGN.md, "היריב עדיין קורא את הקסם"): the glyph glows about a metre in front of
+## the wand (trace.distance_m), on a plane that faces the locked point, laid out so that a wizard standing in front of the
+## caster reads it the right way round, not as in a mirror (the caster, behind it, sees it mirrored). It lives in the world,
+## so every camera sees it (the foe's too). It grows while the stroke is drawn, unshaded and additive, white-gold until the
+## glyph's school is known (set_trace_color), sparks at the pen's end; released, it fades out in trace.fade_s and is gone.
+##
+## The plane: n = from the wand's tip toward the locked point; up = the world's up laid on the plane; the stroke's screen x
+## runs along up x n (the right hand of a man looking back at the caster along -n), its screen y (down) along -up. The
+## node's own basis is (up x n, up, n): a point of the glyph is (dx, -dy, 0) * k in it, k = trace.size_m_per_screen_h / the
+## screen's height, (dx, dy) the pen's offset from the crosshair (where the stroke starts).
+
+var lock_point := Vector3.ZERO
+var normal := Vector3.FORWARD     # n: toward the locked point
+var up_dir := Vector3.UP
+var crosshair := Vector2(800, 450)
+var m_per_px := 0.0026
+var pts := PackedVector2Array()   # the pen's samples kept for the line (screen px)
+var released := false
+var fade := 1.0                   # 1 while drawn and at the release, down to 0 over trace.fade_s, then freed
+var color := Color.WHITE
+
+var core: MeshInstance3D
+var halo: MeshInstance3D
+var sparks: CPUParticles3D
+var _core_mat: ShaderMaterial
+var _halo_mat: ShaderMaterial
+var _wizard: Wizard
+var _offset := Vector3.ZERO      # the glyph's centre from his trunk at the lock (it walks with him while drawn)
+var _min_step := 1.5
+var centre_px := Vector2.ZERO     # the glyph's middle on the screen so far (px from the crosshair), eased: it is kept centred
+
+const SHADER := """
+shader_type spatial;
+render_mode unshaded, blend_add, cull_disabled, depth_draw_never, shadows_disabled, fog_disabled;
+uniform vec4 tint : source_color = vec4(1.0);
+uniform float energy = 3.0;
+uniform float fade = 1.0;
+uniform float soft = 1.0;
+void fragment() {
+	float across = 1.0 - abs(UV.y * 2.0 - 1.0);
+	float a = pow(clamp(across, 0.0, 1.0), soft);
+	ALBEDO = tint.rgb * energy;
+	ALPHA = clamp(a * tint.a * fade, 0.0, 1.0);
+}
+"""
+static var _shader: Shader
+
+
+## A trace for `w`'s stroke, locked on `lock`: the plane set about a metre in front of his wand's tip, facing the point.
+static func start(w: Wizard, lock: Vector3, stroke: Stroke) -> WandTrace:
+	var t := WandTrace.new()
+	t.name = "WandTrace"
+	w.get_parent().add_child(t)
+	t.begin(w, lock, stroke)
+	return t
+
+
+func begin(w: Wizard, lock: Vector3, stroke: Stroke) -> void:
+	_wizard = w
+	lock_point = lock
+	crosshair = stroke.crosshair
+	m_per_px = Tuning.f("trace.size_m_per_screen_h") / stroke.screen_height()
+	_min_step = Tuning.f("trace.min_step_px") * stroke.screen_height() / 900.0
+	var tip := w.tip()
+	var n := lock - tip
+	if n.length() < 0.5:
+		n = Vector3(sin(w.face_yaw), 0.0, cos(w.face_yaw))
+	normal = n.normalized()
+	var u := Vector3.UP - normal * normal.dot(Vector3.UP)
+	up_dir = u.normalized() if u.length() > 0.05 else Vector3(sin(w.face_yaw), 0.0, cos(w.face_yaw))
+	var centre := tip + normal * Tuning.f("trace.distance_m") + up_dir * Tuning.f("trace.lift_m")
+	_offset = centre - _trunk()
+	global_transform = Transform3D(Basis(up_dir.cross(normal), up_dir, normal), centre)
+	color = Color.hex((Tuning.i("trace.color_hex") << 8) | 0xff)
+	_build_nodes()
+	for k in stroke.size():
+		add_point(stroke.points[k])
+
+
+func _trunk() -> Vector3:
+	if _wizard != null and is_instance_valid(_wizard) and _wizard.f != null and _wizard.f.torso != null:
+		return _wizard.f.torso.global_position
+	return global_position
+
+
+## The glyph's right hand as the foe sees it (the screen's x), its up, and the way it faces (toward the locked point).
+func right_dir() -> Vector3:
+	return global_transform.basis.x
+
+
+## Where the pen's screen point `p` lies on the glyph, in the world.
+func world_of(p: Vector2) -> Vector3:
+	return global_transform * local_of(p)
+
+
+func local_of(p: Vector2) -> Vector3:
+	var q := p - crosshair - centre_px
+	return Vector3(q.x, -q.y, 0.0) * m_per_px
+
+
+## The middle of the glyph's box so far, from the crosshair (px).
+func box_centre() -> Vector2:
+	if pts.is_empty():
+		return Vector2.ZERO
+	var lo := pts[0]
+	var hi := pts[0]
+	for p in pts:
+		lo = Vector2(minf(lo.x, p.x), minf(lo.y, p.y))
+		hi = Vector2(maxf(hi.x, p.x), maxf(hi.y, p.y))
+	return (lo + hi) * 0.5 - crosshair
+
+
+## A pen sample: the line grows to it (samples nearer than trace.min_step_px to the last add nothing).
+func add_point(p: Vector2) -> void:
+	if released:
+		return
+	if pts.size() > 0 and pts[pts.size() - 1].distance_to(p) < _min_step:
+		return
+	pts.append(p)
+	_rebuild()
+
+
+## The glyph's colour once its school is known (the recognizer's hook; white-gold until then).
+func set_trace_color(c: Color) -> void:
+	color = c
+	_apply()
+
+
+## The button came up: the line stops growing and fades out in trace.fade_s.
+func release() -> void:
+	released = true
+	if sparks != null:
+		sparks.emitting = false
+
+
+func _process(dt: float) -> void:
+	if not released:
+		# Drawn while he walks: the glyph walks with him (smoothly; the wand's own shake is not in it), facing the point.
+		var want := _trunk() + _offset
+		var k := clampf(dt * Tuning.f("trace.follow_rate"), 0.0, 1.0)
+		var at := global_position.lerp(want, k)
+		global_position = at
+		# Kept centred in front of the wand as it grows (the stroke starts at the crosshair, wherever the glyph goes).
+		var cw := box_centre()
+		if centre_px.distance_to(cw) > 0.01:
+			centre_px = centre_px.lerp(cw, clampf(dt * Tuning.f("trace.centre_rate"), 0.0, 1.0))
+			_rebuild()
+		return
+	fade -= dt / maxf(0.01, Tuning.f("trace.fade_s"))
+	if fade <= 0.0:
+		fade = 0.0
+		queue_free()
+		return
+	_apply()
+
+
+func _build_nodes() -> void:
+	if _shader == null:
+		_shader = Shader.new()
+		_shader.code = SHADER
+	_core_mat = ShaderMaterial.new()
+	_core_mat.shader = _shader
+	_halo_mat = ShaderMaterial.new()
+	_halo_mat.shader = _shader
+	core = MeshInstance3D.new()
+	core.name = "Core"
+	core.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	core.material_override = _core_mat
+	add_child(core)
+	halo = MeshInstance3D.new()
+	halo.name = "Halo"
+	halo.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	halo.material_override = _halo_mat
+	add_child(halo)
+	sparks = CPUParticles3D.new()
+	sparks.name = "Sparks"
+	sparks.amount = Tuning.i("trace.sparks")
+	sparks.lifetime = 0.35
+	sparks.local_coords = false
+	sparks.emitting = true
+	sparks.direction = Vector3(0, 0, 1)
+	sparks.spread = 70.0
+	sparks.initial_velocity_min = 0.25
+	sparks.initial_velocity_max = 0.9
+	sparks.gravity = Vector3(0, -1.6, 0)
+	sparks.scale_amount_min = 0.5
+	sparks.scale_amount_max = 1.0
+	var qm := QuadMesh.new()
+	qm.size = Vector2(0.018, 0.018)
+	var sm := StandardMaterial3D.new()
+	sm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	sm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	sm.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	sm.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+	sm.vertex_color_use_as_albedo = true
+	sm.albedo_color = Color(1.6, 1.3, 0.8, 1.0)
+	qm.material = sm
+	sparks.mesh = qm
+	var grad := Gradient.new()
+	grad.set_color(0, Color(1.0, 0.95, 0.8, 1.0))
+	grad.set_color(1, Color(1.0, 0.6, 0.2, 0.0))
+	sparks.color_ramp = grad
+	add_child(sparks)
+	_apply()
+
+
+func _apply() -> void:
+	if _core_mat == null:
+		return
+	var e := Tuning.f("trace.energy")
+	_core_mat.set_shader_parameter("tint", Color(color.r, color.g, color.b, 1.0))
+	_core_mat.set_shader_parameter("energy", e)
+	_core_mat.set_shader_parameter("fade", fade)
+	_core_mat.set_shader_parameter("soft", 0.6)
+	_halo_mat.set_shader_parameter("tint", Color(color.r, color.g, color.b, Tuning.f("trace.halo_alpha")))
+	_halo_mat.set_shader_parameter("energy", e * 0.7)
+	_halo_mat.set_shader_parameter("fade", fade)
+	_halo_mat.set_shader_parameter("soft", 1.6)
+
+
+## The line as a ribbon in the glyph's plane: each sample a pair of vertices across it (mitred at the corners, the mitre
+## held to twice the width), UV.y across (the shader's soft edge).
+static func ribbon(points: Array, half_w: float) -> ArrayMesh:
+	var am := ArrayMesh.new()
+	var n := points.size()
+	if n < 2:
+		return am
+	var verts := PackedVector3Array()
+	var uvs := PackedVector2Array()
+	var idx := PackedInt32Array()
+	for i in n:
+		var p: Vector3 = points[i]
+		var d_in := (p - (points[i - 1] as Vector3)) if i > 0 else ((points[1] as Vector3) - p)
+		var d_out := ((points[i + 1] as Vector3) - p) if i < n - 1 else d_in
+		var a := Vector2(d_in.x, d_in.y).normalized()
+		var b := Vector2(d_out.x, d_out.y).normalized()
+		var na := Vector2(-a.y, a.x)
+		var nb := Vector2(-b.y, b.x)
+		var m := (na + nb)
+		var miter := na if m.length() < 1e-3 else m.normalized()
+		var len_k := 1.0 / maxf(0.5, miter.dot(na))
+		var off := Vector3(miter.x, miter.y, 0.0) * half_w * len_k
+		verts.append(p - off)
+		verts.append(p + off)
+		var u := float(i) / float(n - 1)
+		uvs.append(Vector2(u, 0.0))
+		uvs.append(Vector2(u, 1.0))
+		if i > 0:
+			var k := (i - 1) * 2
+			idx.append_array([k, k + 1, k + 2, k + 1, k + 3, k + 2])
+	var arr := []
+	arr.resize(Mesh.ARRAY_MAX)
+	arr[Mesh.ARRAY_VERTEX] = verts
+	arr[Mesh.ARRAY_TEX_UV] = uvs
+	arr[Mesh.ARRAY_INDEX] = idx
+	am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+	return am
+
+
+func _rebuild() -> void:
+	if core == null:
+		return
+	var local: Array = []
+	for p in pts:
+		local.append(local_of(p))
+	core.mesh = ribbon(local, Tuning.f("trace.width_m") * 0.5)
+	halo.mesh = ribbon(local, Tuning.f("trace.halo_width_m") * 0.5)
+	if sparks != null and not local.is_empty():
+		sparks.position = local[local.size() - 1]

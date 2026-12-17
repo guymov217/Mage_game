@@ -1,0 +1,160 @@
+class_name MagisterCam
+extends Camera3D
+## The magister camera (docs/DESIGN.md, "כיוון, מצלמה וידיים" / "מצלמת המגיסטר"): free, behind the wizard and ABOVE him
+## (higher than a shoulder camera), so he sits in the lower third of the picture with both hands in sight; a small rune-shaped
+## crosshair in the middle of the screen. The mouse turns it (yaw and pitch); WASD moves the wizard relative to it
+## (CasterInput). No lock-on: the player aims every spell himself.
+## It is a ball swept from his head to its place: a wall or a body on the way stops it short (never inside them); pulled in,
+## it comes in at once and lets out again slowly. While a stroke is drawn it is frozen (`frozen`): the mouse draws, the
+## camera does not turn.
+## Numbers: data/tuning.json camera.* and aim.crosshair_px (impl).
+
+## Visual layers 19 and 20: marks only one caster sees (his locked rune, CasterInput), one layer per slot. A wizard's own
+## magister camera sees his own and not the other's; any other camera (an overview, a replay) sees both.
+const CASTER_LAYER_FIRST := 18
+const ALL_LAYERS := 0xFFFFF
+
+var wizard: Wizard
+var yaw := 0.0                  # where it looks, round the vertical (the wizard's convention: forward = (sin, 0, cos))
+var pitch := 0.0                # and up (+) or down (-), radians
+var frozen := false             # a stroke is being drawn: the mouse does not turn it
+var arm_k := 1.0                # how much of its reach back from his head the walls and bodies leave it (1: all)
+var overlay: RuneCrosshair      # the crosshair (and the pen while drawing), on the screen
+var _ui: CanvasLayer
+var _pivot_y := NAN
+
+
+## The visual layer of the marks only `slot`'s caster sees.
+static func caster_layer(slot: int) -> int:
+	return 1 << (CASTER_LAYER_FIRST + clampi(slot, 0, 1))
+
+
+## A magister camera on `w`, looking the way he faces, made the current camera if `make_current`.
+static func attach(w: Wizard, make_current := true) -> MagisterCam:
+	var c := MagisterCam.new()
+	c.name = "MagisterCam_" + w.name
+	c.wizard = w
+	c.yaw = w.face_yaw
+	c.pitch = deg_to_rad(Tuning.f("camera.pitch_default_deg"))
+	w.get_parent().add_child(c)
+	c.current = make_current
+	c.place(0.0)
+	return c
+
+
+func _ready() -> void:
+	# Moved every frame after the bodies' interpolated places, not by the physics.
+	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+	top_level = true
+	fov = Tuning.f("camera.fov_deg")
+	near = Tuning.f("camera.near_m")
+	var mine := caster_layer(wizard.slot if wizard != null else 0)
+	cull_mask = (ALL_LAYERS & ~(caster_layer(0) | caster_layer(1))) | mine
+	_ui = CanvasLayer.new()
+	_ui.name = "MagisterUI"
+	add_child(_ui)
+	overlay = RuneCrosshair.new()
+	_ui.add_child(overlay)
+
+
+## The mouse moved `rel` pixels (not while a stroke is drawn): right turns right, up looks up.
+func turn(rel: Vector2) -> void:
+	if frozen:
+		return
+	var k := deg_to_rad(Tuning.f("camera.sensitivity_deg_per_px"))
+	yaw = wrapf(yaw - rel.x * k, -PI, PI)
+	pitch = clampf(pitch - rel.y * k, deg_to_rad(Tuning.f("camera.pitch_min_deg")), deg_to_rad(Tuning.f("camera.pitch_max_deg")))
+
+
+## Where it looks, in the world.
+func look_dir() -> Vector3:
+	return Vector3(sin(yaw) * cos(pitch), sin(pitch), cos(yaw) * cos(pitch))
+
+
+## Its forward and right along the ground (WASD moves the wizard by these).
+func flat_forward() -> Vector3:
+	return Vector3(sin(yaw), 0.0, cos(yaw))
+
+
+func flat_right() -> Vector3:
+	return flat_forward().cross(Vector3.UP)
+
+
+## The point it turns about: over the wizard's trunk, as high as his head (the trunk's drawn, interpolated place).
+func pivot() -> Vector3:
+	if wizard == null or wizard.f == null or wizard.f.torso == null:
+		return global_position
+	var tp := wizard.f.torso.get_global_transform_interpolated().origin
+	var y := tp.y - wizard.f.torso_y * wizard.f.S + Tuning.f("camera.pivot_h_m")
+	# (The trunk bobs as he walks: the camera does not.)
+	_pivot_y = y if is_nan(_pivot_y) else lerpf(_pivot_y, y, 0.15)
+	return Vector3(tp.x, _pivot_y, tp.z)
+
+
+## Where it wants to stand: behind and above the pivot, along the look.
+func wanted(p: Vector3) -> Vector3:
+	return p - look_dir() * Tuning.f("camera.distance_m") + Vector3.UP * Tuning.f("camera.height_m") + flat_right() * Tuning.f("camera.side_m")
+
+
+## The wizard's own bodies (the camera's ball and the aim's ray pass through him).
+func own_rids() -> Array[RID]:
+	var out: Array[RID] = []
+	if wizard == null or wizard.f == null:
+		return out
+	for p in wizard.f.parts:
+		if is_instance_valid(p):
+			out.append((p as CollisionObject3D).get_rid())
+	for sd in ["R", "L"]:
+		var w = wizard.f.weapons.get(sd)
+		if w != null and is_instance_valid(w) and w is CollisionObject3D:
+			out.append((w as CollisionObject3D).get_rid())
+	return out
+
+
+## How far along from `from` to `to` a ball of camera.probe_radius_m goes before a wall or a body (not his own): 0..1.
+func clear_k(from: Vector3, to: Vector3) -> float:
+	if not is_inside_tree() or from.distance_to(to) < 1e-4:
+		return 1.0
+	var q := PhysicsShapeQueryParameters3D.new()
+	var sp := SphereShape3D.new()
+	sp.radius = Tuning.f("camera.probe_radius_m")
+	q.shape = sp
+	q.transform = Transform3D(Basis(), from)
+	q.motion = to - from
+	q.collision_mask = VoxelPart.LAYER_WORLD | VoxelPart.LAYER_BODY
+	q.exclude = own_rids()
+	var r := get_world_3d().direct_space_state.cast_motion(q)
+	if r.is_empty():
+		return 1.0
+	return clampf(float(r[0]), 0.0, 1.0)
+
+
+## Put it in its place for this frame (dt 0: at once).
+func place(dt: float) -> void:
+	if wizard == null or not is_instance_valid(wizard):
+		return
+	var p := pivot()
+	var want := wanted(p)
+	var k := clear_k(p, want)
+	arm_k = k if (k < arm_k or dt <= 0.0) else minf(k, move_toward(arm_k, k, dt * Tuning.f("camera.ease_out_per_s")))
+	var at := p + (want - p) * arm_k
+	global_transform = Transform3D(Basis.looking_at(look_dir(), Vector3.UP), at)
+
+
+func _process(dt: float) -> void:
+	place(dt)
+	if _ui != null:
+		_ui.visible = current
+
+
+## The point under the crosshair: a ray from the camera through the middle of the screen against the world and the bodies
+## (not his own), out to aim.max_range_m. {point, normal, collider (null: nothing hit, the point is on the ray at range)}.
+func aim_hit() -> Dictionary:
+	var from := global_position
+	var dir := -global_transform.basis.z
+	var to := from + dir * Tuning.f("aim.max_range_m")
+	var q := PhysicsRayQueryParameters3D.create(from, to, VoxelPart.LAYER_WORLD | VoxelPart.LAYER_BODY, own_rids())
+	var hit := get_world_3d().direct_space_state.intersect_ray(q)
+	if hit.is_empty():
+		return {"point": to, "normal": -dir, "collider": null}
+	return {"point": hit.position, "normal": hit.normal, "collider": hit.collider}

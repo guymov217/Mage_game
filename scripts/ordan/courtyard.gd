@@ -7,7 +7,8 @@ extends Node3D
 ##   - 4 marble columns and 2 low stone walls as cover: Breakable, each falls in two strong hits (cover.strong_hit_J);
 ##   - the two spawns 12 m apart facing each other across the fountain (duel.spawn_distance_m);
 ##   - night light: a cold moon, warm torches, candle-warm light over the fountain (docs/style: night blue, stone, candles).
-## Build step 1's debug hook: a left click on a column strikes it (Breakable.struck, debug.click_J).
+## Build step 1's debug hook: a left click on a column strikes it (Breakable.struck, debug.click_J); off once a player plays
+## (build step 2: Courtyard.play, the magister camera and CasterInput on the first wizard).
 ## Never creates an Arena, a Match, a Hud or a menu, and plays no crowd.
 
 var headless := true
@@ -20,6 +21,9 @@ var water: Area3D
 var cam: Camera3D
 var floor_body: StaticBody3D
 var perimeter: Array = []        # StaticBody3D
+var magister: MagisterCam        # the player's camera on the first wizard (build step 2; null until play())
+var caster: CasterInput          # and his mouse and keys
+var debug_click := true          # build step 1's click on a column (off once a player draws with the buttons)
 
 
 ## The default scene (main.gd): the courtyard built under `parent`, with its two duellists.
@@ -28,7 +32,16 @@ static func open(parent: Node, headless_: bool) -> Courtyard:
 	parent.add_child(c)
 	c.build(headless_)
 	c.spawn_duelists()
+	c.play()
 	return c
+
+
+## Build step 2: the player takes the first wizard: the magister camera behind and above him, aim, lock, draw, release
+## (CasterInput). The buttons are his hands now, so build step 1's debug click is off.
+func play() -> void:
+	magister = MagisterCam.attach(wizards[0], true)
+	caster = CasterInput.attach(wizards[0], magister)
+	debug_click = false
 
 
 func build(headless_: bool) -> void:
@@ -305,7 +318,7 @@ func _backdrop() -> void:
 
 ## A left click on a column (or a low wall) strikes it where the ray meets it, as hard as debug.click_J.
 func _unhandled_input(ev: InputEvent) -> void:
-	if ev is InputEventMouseButton and ev.pressed and ev.button_index == MOUSE_BUTTON_LEFT:
+	if debug_click and ev is InputEventMouseButton and ev.pressed and ev.button_index == MOUSE_BUTTON_LEFT:
 		var c := get_viewport().get_camera_3d()
 		if c != null:
 			click_at(c, (ev as InputEventMouseButton).position)

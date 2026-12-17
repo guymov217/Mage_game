@@ -1,0 +1,256 @@
+class_name CasterInput
+extends Node
+## The player's mouse and keys on his wizard (docs/DESIGN.md, "כיוון, מצלמה וידיים"): aim, then draw.
+##   1. Aim: no button down, the mouse turns the magister camera and the crosshair marks a point in the world.
+##   2. Lock: the button of the wand's hand (the left button for the left hand, the right button for the right hand; the
+##      wand is in his dominant hand, right by default) locks the direction on the point under the crosshair (a ray against
+##      the world and the bodies). A small rune stays there, seen by the caster only. The camera stops turning.
+##   3. Draw: the pen appears at the crosshair and the mouse draws the glyph: every movement is a sample of the Stroke
+##      (contract scripts/contracts/stroke.gd). He keeps walking, at casting.walk_speed_while_drawing of his pace. The
+##      glyph glows in the world in front of his wand (WandTrace), facing the locked point, readable to the foe; his
+##      wand arm points at the locked point.
+##   4. Release: the stroke ends (released_at), `stroke_released` is emitted with it and the locked point (the recognizer
+##      and the spell are another branch's), the camera turns again and the trace fades.
+## WASD moves him relative to the camera; standing or walking he turns to face where the camera looks (aim.turn_rate).
+## Settings: `dominant_hand` (where the wand is; a left-hander's wand goes to his left hand) and `swap_buttons`
+## (accessibility: the left button is the right hand and back).
+## The mouse stays captured while drawing: the pen is the crosshair plus the mouse's movement since the lock (relative
+## motion, never clipped by the window's edge, the same for a real mouse and a synthetic one), drawn as a glowing cursor
+## by the camera's RuneCrosshair; clamped to the screen.
+
+signal stroke_started(hand: int, lock_point: Vector3)
+signal stroke_released(stroke: Stroke, lock_point: Vector3)
+
+var wizard: Wizard
+var cam: MagisterCam
+var dominant_hand := Stroke.Hand.RIGHT
+var swap_buttons := false
+## The mouse is captured in play (Esc lets it go, a click takes it back without casting); off in probes and headless.
+var capture_mouse := true
+## Seconds by the physics clock (tests and probes: deterministic) instead of the wall clock (play: the mouse's own timing).
+var frame_clock := false
+
+var drawing := false
+var stroke: Stroke                # the stroke being drawn (null between strokes)
+var last_stroke: Stroke           # the last one released
+var lock_point := Vector3.ZERO
+var lock_normal := Vector3.UP
+var pen := Vector2.ZERO
+var trace: WandTrace              # the trace of the stroke being drawn (and fading after it: last_trace)
+var last_trace: WandTrace
+var rune: Sprite3D                # the caster-only rune on the locked point
+var keys := {"w": false, "a": false, "s": false, "d": false}
+var _clock := 0.0
+var _t0 := 0.0
+var _swapped := false
+
+
+## The player's input on `w`, seen through `c`.
+static func attach(w: Wizard, c: MagisterCam) -> CasterInput:
+	var ci := CasterInput.new()
+	ci.name = "CasterInput_" + w.name
+	ci.wizard = w
+	ci.cam = c
+	w.get_parent().add_child(ci)
+	return ci
+
+
+func _ready() -> void:
+	Input.use_accumulated_input = false   # every mouse sample reaches the stroke, not one per frame
+	capture_mouse = capture_mouse and DisplayServer.get_name() != "headless"
+	if capture_mouse:
+		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+	_make_rune()
+
+
+## The wand's hand: where the wand is (a left-handed wizard's in his left hand).
+func wand_hand() -> int:
+	if wizard != null and wizard.f != null:
+		if wizard.f.weapons.get("R") != null:
+			return Stroke.Hand.RIGHT
+		if wizard.f.weapons.get("L") != null:
+			return Stroke.Hand.LEFT
+	return dominant_hand
+
+
+## The hand a mouse button stands for: the left button the left hand, the right button the right (swapped in the settings).
+func hand_of_button(b: int) -> int:
+	var h := Stroke.Hand.LEFT if b == MOUSE_BUTTON_LEFT else Stroke.Hand.RIGHT
+	return 1 - h if swap_buttons else h
+
+
+func now() -> float:
+	return _clock if frame_clock else Time.get_ticks_usec() / 1e6
+
+
+func _input(ev: InputEvent) -> void:
+	if wizard == null or cam == null:
+		return
+	if capture_mouse and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
+		# Let go with Esc: the mouse is the desktop's until a click takes it back (that click casts nothing).
+		if ev is InputEventMouseButton and (ev as InputEventMouseButton).pressed:
+			Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+			get_viewport().set_input_as_handled()
+		return
+	if ev is InputEventKey and (ev as InputEventKey).pressed and (ev as InputEventKey).keycode == KEY_ESCAPE and capture_mouse:
+		if drawing:
+			release()
+		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+		return
+	if ev is InputEventMouseMotion:
+		var mm := ev as InputEventMouseMotion
+		if drawing:
+			pen_to(pen + mm.relative)
+		else:
+			cam.turn(mm.relative)
+		get_viewport().set_input_as_handled()
+	elif ev is InputEventMouseButton:
+		var mb := ev as InputEventMouseButton
+		if mb.button_index != MOUSE_BUTTON_LEFT and mb.button_index != MOUSE_BUTTON_RIGHT:
+			return
+		var h := hand_of_button(mb.button_index)
+		if mb.pressed and not drawing and h == wand_hand():
+			begin(h)
+			get_viewport().set_input_as_handled()
+		elif not mb.pressed and drawing and stroke != null and h == stroke.hand:
+			release()
+			get_viewport().set_input_as_handled()
+	elif ev is InputEventKey:
+		var k := ev as InputEventKey
+		var code := k.physical_keycode if k.physical_keycode != KEY_NONE else k.keycode
+		var m := {KEY_W: "w", KEY_A: "a", KEY_S: "s", KEY_D: "d"}
+		if m.has(code) and not k.echo:
+			keys[m[code]] = k.pressed
+
+
+## Lock and start drawing with hand `h`.
+func begin(h: int) -> void:
+	var hit := cam.aim_hit()
+	lock_point = hit.point
+	lock_normal = hit.normal
+	drawing = true
+	cam.frozen = true
+	var vs := cam.get_viewport().get_visible_rect().size
+	stroke = Stroke.new()
+	stroke.screen_size = vs
+	stroke.crosshair = vs * 0.5
+	stroke.hand = h
+	stroke.dominant_hand = dominant_hand
+	if wizard.f != null and wizard.f.torso != null and not cam.is_position_behind(wizard.f.torso.global_position):
+		stroke.caster_screen = cam.unproject_position(wizard.f.torso.global_position)
+	_t0 = now()
+	pen = stroke.crosshair
+	stroke.add(pen, 0.0)
+	wizard.aim_point = lock_point
+	trace = WandTrace.start(wizard, lock_point, stroke)
+	last_trace = trace
+	rune.global_position = lock_point + lock_normal * 0.03
+	rune.visible = true
+	cam.overlay.pen = pen
+	cam.overlay.dim = true
+	stroke_started.emit(h, lock_point)
+
+
+## The pen to screen point `p` (a sample of the stroke now). The mouse's path; also for a bot or a replay that draws by hand.
+func pen_to(p: Vector2) -> void:
+	var vs := stroke.screen_size
+	pen = Vector2(clampf(p.x, 0.0, vs.x), clampf(p.y, 0.0, vs.y))
+	var t := maxf(now() - _t0, stroke.times[stroke.times.size() - 1])
+	stroke.add(pen, t)
+	if trace != null and is_instance_valid(trace):
+		trace.add_point(pen)
+	cam.overlay.pen = pen
+
+
+## The button came up: the stroke is done.
+func release() -> void:
+	if not drawing:
+		return
+	var last := stroke.times[stroke.times.size() - 1]
+	stroke.released_at = maxf(now() - _t0, last)
+	drawing = false
+	cam.frozen = false
+	wizard.aim_point = null
+	if trace != null and is_instance_valid(trace):
+		trace.release()
+	trace = null
+	rune.visible = false
+	cam.overlay.pen = null
+	cam.overlay.dim = false
+	last_stroke = stroke
+	var s := stroke
+	stroke = null
+	stroke_released.emit(s, lock_point)
+
+
+func _physics_process(dt: float) -> void:
+	_clock += dt
+	if wizard == null or cam == null or wizard.f == null:
+		return
+	if not _swapped:
+		_swapped = true
+		# A left-handed wizard holds his wand in his left hand.
+		if dominant_hand == Stroke.Hand.LEFT and wizard.f.weapons.get("R") != null and wizard.f.weapons.get("L") == null:
+			wizard.f.swap_hands()
+	var fwd := cam.flat_forward()
+	var right := cam.flat_right()
+	var v := fwd * (float(keys.w) - float(keys.s)) + right * (float(keys.d) - float(keys.a))
+	if v.length() > 1.0:
+		v = v.normalized()
+	if drawing:
+		v *= Tuning.f("casting.walk_speed_while_drawing")
+	wizard.move_world = v
+	# He faces where the camera looks; drawing, the locked point.
+	var want := cam.yaw
+	if drawing and wizard.f.torso != null:
+		var d := lock_point - wizard.f.torso.global_position
+		if Vector2(d.x, d.z).length() > 0.3:
+			want = atan2(d.x, d.z)
+	wizard.face_yaw = rotate_toward(wizard.face_yaw, want, deg_to_rad(Tuning.f("aim.turn_rate_deg_s")) * dt)
+
+
+## The rune on the locked point: a small ring with three strokes in it, always facing the camera, the same size on screen
+## at any distance (aim.lock_rune_px), drawn over what is in front of it, on the caster's own layer (MagisterCam).
+func _make_rune() -> void:
+	rune = Sprite3D.new()
+	rune.name = "LockRune"
+	rune.texture = ImageTexture.create_from_image(rune_image(64))
+	rune.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	rune.fixed_size = true
+	rune.no_depth_test = true
+	rune.shaded = false
+	rune.double_sided = true
+	rune.modulate = Color(1.0, 0.88, 0.55, 0.95)
+	# fixed_size: a pixel is pixel_size at 1 m: aim.lock_rune_px tall on a 900-high screen at camera.fov_deg.
+	var tan_h := tan(deg_to_rad(Tuning.f("camera.fov_deg")) * 0.5)
+	rune.pixel_size = Tuning.f("aim.lock_rune_px") / 900.0 * 2.0 * tan_h / 64.0
+	rune.layers = MagisterCam.caster_layer(wizard.slot if wizard != null else 0)
+	rune.visible = false
+	rune.top_level = true
+	add_child(rune)
+
+
+## The locked rune's picture (white on clear; tinted by the sprite): a ring, a stroke down its middle, two short strokes out.
+static func rune_image(n: int) -> Image:
+	var img := Image.create(n, n, false, Image.FORMAT_RGBA8)
+	img.fill(Color(0, 0, 0, 0))
+	var c := Vector2(n, n) * 0.5
+	var r_out := n * 0.44
+	var w := n * 0.055
+	var segs := [[Vector2(0.0, -0.3), Vector2(0.0, 0.3)], [Vector2(0.0, -0.05), Vector2(0.2, -0.22)], [Vector2(0.0, 0.08), Vector2(-0.2, -0.1)]]
+	for y in n:
+		for x in n:
+			var p := Vector2(x + 0.5, y + 0.5)
+			var a := clampf(1.0 - absf(p.distance_to(c) - r_out) / w, 0.0, 1.0)
+			# (a gap in the ring at the top and the bottom: a rune, not a target)
+			var ang := absf((p - c).angle())
+			if absf(ang - PI * 0.5) < 0.22:
+				a = 0.0
+			for sg: Array in segs:
+				var s0: Vector2 = c + (sg[0] as Vector2) * n
+				var s1: Vector2 = c + (sg[1] as Vector2) * n
+				var dd := Geometry2D.get_closest_point_to_segment(p, s0, s1).distance_to(p)
+				a = maxf(a, clampf(1.0 - dd / w, 0.0, 1.0))
+			if a > 0.0:
+				img.set_pixel(x, y, Color(1, 1, 1, a))
+	return img

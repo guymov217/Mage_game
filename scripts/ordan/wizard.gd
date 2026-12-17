@@ -36,6 +36,11 @@ var _wand_len := -1              # how many of its voxels the drawing reaches (t
 var _tip_orb: MeshInstance3D
 var _headless := true
 var _stance := {}                # his arm marks as he stands (stance_input), read once
+var slot := 0                    # his place in the duel (0: A, 1: B); the magister camera's caster-only layer is his slot's
+## Driven by his player (CasterInput) or a bot: the way to walk, in the world, at most 1 long (scaled: 0.7 while drawing),
+## and the point the wand arm points at while a stroke is drawn (null: the calm stance).
+var move_world := Vector3.ZERO
+var aim_point: Variant = null
 
 
 ## Combat (contacts, blows) and Fx (blood, sparks; silent when headless) once per scene, before any wizard is built.
@@ -60,6 +65,7 @@ static func spawn(holder: Node3D, at: Vector3, face_to: Vector3, robe_: Color, s
 	w.glow_color = school_color(school_)
 	w._headless = DisplayServer.get_name() == "headless"
 	w.name = name_.replace(" ", "_")
+	w.slot = slot
 	holder.add_child(w)
 	var d := face_to - at
 	w.face_yaw = atan2(d.x, d.z)
@@ -256,7 +262,54 @@ func _physics_process(dt: float) -> void:
 	if _stance.is_empty():
 		_stance = stance_input()
 	_square_feet()
-	f.control(dt, _stance)
+	f.control(dt, drive_input())
+
+
+## What he is told this physics step (Fighter.control's input): the stance, the walk (move_world in his own frame) and,
+## while drawing, the wand arm pointed at the locked point (wand_mark).
+func drive_input() -> Dictionary:
+	if move_world.length_squared() < 1e-6 and aim_point == null:
+		return _stance
+	var inp := _stance.duplicate(true)
+	var local := Quaternion(Vector3.UP, f.yaw).inverse() * move_world
+	inp.mx = local.x
+	inp.mz = local.z
+	if aim_point is Vector3:
+		var side := wand_side()
+		inp["main" if side == "R" else "off"] = wand_mark(aim_point, side)
+	return inp
+
+
+## The hand that holds the wand ("R", or "L" after a swap; "R" when he has none).
+func wand_side() -> String:
+	if f != null and f.weapons.get("R") == null and f.weapons.get("L") != null:
+		return "L"
+	return "R"
+
+
+## The wand hand's mark (Fighter.hand_target_local's x and y) that puts the hand on the line from the shoulder to `at`,
+## aim.wand_reach ahead of the shoulder: the arm points the wand at the locked point (doc "היריב עדיין קורא את הקסם": "the
+## wand itself points at the locked point"). Inverts hand_target_local's x and its piecewise y; held to the range a calm arm
+## takes (not a low stoop, not over the head).
+func wand_mark(at: Vector3, side := "R") -> Dictionary:
+	var S := f.S
+	var sh: Vector3 = f.shoulder[side]
+	var to: Vector3 = Quaternion(Vector3.UP, f.yaw).inverse() * (at - f.torso.global_position) - sh
+	to.z = maxf(to.z, 0.15)
+	var reach := Tuning.f("aim.wand_reach") * S
+	var x_l := to.x / to.z * reach
+	var y_l := to.y / to.z * reach
+	var side_k := 0.1 if side == "R" else -0.1
+	var hx := clampf(-(x_l - side_k * S) / (0.5 * S), -1.2, 1.2)   # (hand_target_local adds 0.1 S toward the hand's side)
+	var yy := y_l / S
+	var hy := 0.0
+	if yy >= -0.08:
+		hy = (yy + 0.08) / 0.42
+	elif yy >= -0.2:
+		hy = -(-0.08 - yy) / 0.3
+	else:
+		hy = -0.4 - (-0.2 - yy) / 0.4
+	return {"x": hx, "y": clampf(hy, -0.5, 1.2)}
 
 
 ## A wizard standing still sets his feet square under his hips, one at a time (Fighter._stance_feet's own step, with

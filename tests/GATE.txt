@@ -69,3 +69,4 @@ test_brain
 test_ordan_wizard_look
 test_ordan_wizard_inside
 test_verify_wizard_body
+test_ordan_magister
