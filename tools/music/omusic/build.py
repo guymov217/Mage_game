@@ -28,10 +28,13 @@ def render_section(bank, score, hall, loop=False, tail_s=4.0, pre_s=PRE_S, parts
             if part.stem != st or (parts and part.name not in parts):
                 continue
             rng = np.random.default_rng(_seed(part.name, score.seed))
+            ex = {}
             y = render_part(bank, part, score.time_s, total, rng, offset_s=pre_s,
-                            min_start_s=0.0 if loop else pre_s)
+                            min_start_s=0.0 if loop else pre_s, send_out=ex)
             acc += y
             pan, _, row, send = seating.seat(part)
+            if 'send' in ex:      # notes with Note.send_db: more of them goes to the room (a parry rest's hall)
+                y = y + ex['send']
             if send > 0:
                 # the send goes to the seat on the part's side (equal power between the left and right seats)
                 a = (pan + 1) * np.pi / 4
@@ -40,7 +43,7 @@ def render_section(bank, score, hall, loop=False, tail_s=4.0, pre_s=PRE_S, parts
                     if k not in sends:
                         sends[k] = np.zeros((total, 2), np.float32)
                     sends[k] += y * (send * g)
-            del y
+            del y, ex
         wet = space.apply(sends, hall) if sends else None
         del sends
         if wet is not None:

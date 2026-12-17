@@ -43,7 +43,10 @@ def layer_a():
     s = Score('Courtyard A: probing', BPM, 4, 8, seed=101)
     bp = s.part('bass_pizz', 'bass_pizz', 'low', pan=0.15, level=2.4, send=0.2)
     cp = s.part('cello_pizz', 'cello_pizz', 'low', pan=0.35, level=4.6, send=0.2)
-    ost = s.part('ostinato', 'strumstick', 'pulse', pan=-0.3, level=3, width=0.5, send=0.25, lp=2600)
+    # fourth fix round: no low-pass on the plucks (a 2.6 kHz low-pass took their bite: a synth-patch sound); a gentle
+    # high shelf keeps them out of the way instead
+    ost = s.part('ostinato', 'strumstick', 'pulse', pan=-0.3, level=3, width=0.5, send=0.25,
+                 eq=((4000, -3.0, 0.6, 'hs'),))
     pad = s.part('cello_tasto', 'cello_sus', 'low', pan=0.3, level=2.2, send=0.3)
     bsn = s.part('bassoon', 'bassoon_sus', 'motif', pan=-0.15, level=3.2, width=0.4, send=0.3)
     # the bass recorder 5 dB under the first passes: its augmented stroke (bars 5-7) was the hottest thing in the
@@ -87,9 +90,11 @@ def layer_a():
 
 
 # bar 6 beats 3-4: C over the A minor (third fix round: the low E fell below the bass's A and made it a 6/4)
+# bar 8 (fourth fix round): C G A, not E G A: the E sat a semitone under the motif's held F over C (the theme's own
+# counter-line had this fixed in its bar 20)
 COUNTER = [('A3', 2), ('G3', 1), ('F3', 1), ('E3', 2), ('G3', 2), ('F3', 2), ('E3', 1), ('D3', 1),
            ('F3', 2), ('A3', 2), ('G3', 2), ('A3', 1), ('B3', 1), ('A3', 2), ('C4', 2),
-           ('B3', 2), ('G3', 2), ('E3', 1), ('G3', 1), ('A3', 1)]
+           ('B3', 2), ('G3', 2), ('C4', 1), ('G3', 1), ('A3', 1)]
 
 
 def layer_b():
@@ -97,13 +102,25 @@ def layer_b():
     the motif in the bassoon, the cellos on the counter-line, the horn calls answer the other way), so the 45 s
     of B in a round never repeat verbatim. Parry rests: beat 4 of bar 8 and of bar 16 (the room rings through)."""
     s = Score('Courtyard B: the exchange', BPM, 4, 16, seed=102)
-    drum = s.part('frame_drum', 'frame_drum', 'pulse', pan=0.05, level=1.3, width=0.5, send=0.15, lp=6500)
-    # violas: 3 dB down and darker (2.5 kHz) than the first pass: the spiccato's bite sat in the spell window
-    vsp = s.part('viola_spic', 'viola_spic', 'pulse', pan=-0.35, level=-6.1, send=0.2, lp=2500)
-    # cellos: the motif (B) / the counter-line (B'); a 3 dB presence cut at 2.5 kHz keeps the spells on top
+    # lp 5500 (was 6500): the beat-4 muted stroke reached -29 dBFS above 8 kHz (brief: -30)
+    drum = s.part('frame_drum', 'frame_drum', 'pulse', pan=0.05, level=1.3, width=0.5, send=0.15, lp=5500)
+    # violas: 3 dB down than the first pass (the spiccato's bite sat in the spell window). Fourth fix round: no
+    # low-pass (a shelf instead), and the cello section's spiccato shares the pool (Part.rr_with): D3 and A3, two
+    # semitones from any viola recording (median shift 1.88 st), are the cellos' own notes
+    vsp = s.part('viola_spic', 'viola_spic', 'pulse', pan=-0.35, level=-6.1, send=0.2, rr_with='cello_spic',
+                 eq=((4500, -3.0, 0.6, 'hs'),))
+    # cellos: the motif (B); a 4.5 dB presence dip at 2.4 kHz keeps the spells on top (they carried most of B's spell band)
     cel = s.part('cellos', 'cello_sus', 'motif', pan=0.3, level=4.5, width=0.6, send=0.25, lp=6000,
-                 eq=((2500, -3.0, 0.9),))
-    bsn = s.part('bassoon', 'bassoon_sus', 'motif', pan=-0.2, level=-1.5, width=0.4, send=0.25)
+                 eq=((2400, -4.5, 0.8),))
+    # fourth fix round: the counter-line on the clarinet at its written octave (A3-C4, the chalumeau; every note
+    # within 2 semitones of a VSCO clarinet recording); the low bassoon (D2-C3) shared the pizz roots' register and
+    # read as a second bass
+    bsn = s.part('clarinet', 'clarinet_sus', 'motif', pan=-0.2, level=2.0, width=0.4, send=0.3,
+                 eq=((2500, -2.0, 0.9),))
+    # B': the cellos take the counter-line at its written octave (A3-C4), a player of their own (softer, its
+    # 2.3 kHz dipped: an octave up it carried more of the spell band than the motif)
+    celc = s.part('cellos_counter', 'cello_sus', 'motif', pan=0.3, level=2.5, width=0.6, send=0.25,
+                  eq=((2300, -4.0, 0.8), (6000, -3.0, 0.7, 'hs')))
     # B': the motif passes to a horn (D3-D4, the horn's warm middle): the bassoon has no recorded note within
     # 2 semitones of the motif's E3, the clarinet none near its A2 flick
     bsn_m = s.part('horn_motif', 'horn_sus', 'motif', pan=-0.2, level=0, width=0.4, send=0.25,
@@ -140,19 +157,19 @@ def layer_b():
     for p_, d in COUNTER:
         cn.append((t, d, m(p_)))
         t += d
-    line(bsn, [(a, d, p_ - 12) for a, d, p_ in cn], base=0.5, span=0.2)   # the low bassoon (no E3 recorded)
+    line(bsn, cn, base=0.5, span=0.2, gap=0.06)
     # B': the exchange turned round
     mot2 = realize(DOR, MOTIF, bar(9), octave=-1)
     mot2[-1] = (mot2[-1][0], 1.0, mot2[-1][2])
     line(bsn_m, mot2, base=0.6, span=0.22)
-    line(cel, [(a + bar(9), d, p_ - 12) for a, d, p_ in cn], base=0.5, span=0.2)
+    line(celc, [(a + bar(9), d, p_) for a, d, p_ in cn], base=0.5, span=0.2, gap=0.06)   # the written octave
     hn.add(bar(4, 2), 1, 'A2', 0.35, swell='arch')      # the calls stop before the parry rests (beat 4)
     hn.add(bar(4, 3), 1, 'D3', 0.35, legato=True)
     hn.add(bar(8, 1), 2, 'A2', 0.35, swell='arch')
     hn.add(bar(8, 3), 1, 'D3', 0.35, legato=True)
     hn.add(bar(12, 2), 1, 'D3', 0.33, swell='arch')     # B': the call comes down instead of up
     hn.add(bar(12, 3), 1, 'A2', 0.33, legato=True)
-    hn.add(bar(16, 1), 2, 'E3', 0.33, swell='arch')
+    hn.add(bar(16, 1), 2, 'C3', 0.33, swell='arch')     # C3, not E3: no semitone under the horn motif's held F3
     hn.add(bar(16, 3), 1, 'D3', 0.33, legato=True)
     # a parry rest in every 4-bar block (brief 9.2): beat 4 of bars 4, 8, 12, 16 (bars 4 and 12 are the motif's
     # half-way breath); the pp low D that sat under the rests is gone (it filled them: 1.3-8.8 dB dips)
@@ -165,7 +182,8 @@ def layer_prefinal():
     s = Score('Courtyard pre-final bar', BPM, 4, 1, seed=103)
     bp = s.part('bass_pizz', 'bass_pizz', 'low', pan=0.15, level=1.4, send=0.2)
     cp = s.part('cello_pizz', 'cello_pizz', 'low', pan=0.35, level=-1.6, send=0.2)
-    ost = s.part('ostinato', 'strumstick', 'pulse', pan=-0.3, level=2.5, width=0.5, send=0.25, lp=2600)
+    ost = s.part('ostinato', 'strumstick', 'pulse', pan=-0.3, level=2.5, width=0.5, send=0.25,
+                 eq=((4000, -3.0, 0.6, 'hs'),))
     # a held breath, not a stop: a pp sul tasto low D under the whole bar, easing away into the downbeat
     tasto = s.part('cello_tasto', 'cello_sus', 'low', pan=0.3, level=1.9, send=0.35)
     bp.add(0, 1, 'D2', 0.6, grid=True, ring=1.4)
@@ -200,26 +218,38 @@ def layer_final():
     them. The floor-drop hit is the file's entry bar (final_hit(); battle.py builds bar 1 + loop)."""
     s = Score('Courtyard final test: the Ward goes out', BPM, 4, 8, seed=104)
     cs = s.part('spic_step', 'cello_spic', 'pulse', pan=0.3, level=-11.0, send=0.18, rr_with='viola_spic')
-    vs = s.part('viola_spic', 'viola_spic', 'pulse', pan=-0.35, level=-12.5, send=0.2, lp=3000)
+    # fourth fix round: no low-passes on the spiccato and timpani (a stick or bow attack low-passed at 2.5-3 kHz
+    # loses its bite and reads as a synth patch); a gentle shelf where they would be too present
+    vs = s.part('viola_spic', 'viola_spic', 'pulse', pan=-0.35, level=-12.5, send=0.2, rr_with='cello_spic',
+                eq=((4500, -2.0, 0.6, 'hs'),))
     # the stroke on the horns (heroic and warm: about 10 dB less in the spell band than a trombone at the same
     # loudness), the old trombone (VSCO OldTrombone, every whole tone F2-G4, 5 layers) in unison under them on its
     # forte layer for the edge; velocity chooses the brass's timbre, the fader sets the level
-    tb = s.part('trombones', 'otbn_sus', 'motif', pan=-0.15, level=-17.0, width=0.5, send=0.3)
-    hn = s.part('horn', 'horn_sus', 'motif', pan=-0.4, level=-7.0, width=0.5, send=0.35)
-    ped = s.part('tuba_pedal', 'wtuba_sus', 'low', pan=0.05, level=-4.0, width=0.5, send=0.3)
-    timp = s.part('timpani', 'timpani', 'low', pan=-0.1, level=1.9, width=0.6, send=0.25, lp=3000, tight=0.3)
+    # the brass's 1.5-3.5 kHz dipped 3 dB per part (game-fit critic: the motif stem was the largest contributor to
+    # the spell band in the final; a per-part dip instead of the old mix-wide spell-window EQ)
+    tb = s.part('trombones', 'otbn_sus', 'motif', pan=-0.15, level=-17.0, width=0.5, send=0.3,
+                eq=((2300, -3.0, 0.8),))
+    hn = s.part('horn', 'horn_sus', 'motif', pan=-0.4, level=-7.0, width=0.5, send=0.35, eq=((2300, -3.0, 0.8),))
+    # the War Tuba's buzz darkened (its harmonics were the low stem's share of the spell band)
+    ped = s.part('tuba_pedal', 'wtuba_sus', 'low', pan=0.05, level=-4.0, width=0.5, send=0.3,
+                 eq=((1500, -5.0, 0.7, 'hs'),))
+    timp = s.part('timpani', 'timpani', 'low', pan=-0.1, level=1.9, width=0.6, send=0.25, tight=0.3)
     bs = s.part('bass_spic', 'bass_spic', 'low', pan=0.15, level=4, send=0.15)
     drum = s.part('frame_drum', 'frame_drum', 'pulse', pan=0.05, level=2.6, width=0.5, send=0.15, lp=5000)
     for i, c in enumerate(FIN_HARM):
         b = i + 1
         lo, hi, mid = FIN_OST[c]
         pat = [lo, hi, lo, hi, lo, hi, mid, hi]
+        # bar 7 beats 1-2 (fourth fix round): the step and the violas on Csus4 under the brass's held F3, resolving
+        # to C with the brass on beat 3 (the E3 under the suspension sounded with it at equal strength)
+        sus = ['F3', 'C4', 'F3', 'C4', 'F3', 'C4', 'G3', 'C4'] if c == 'C' else None
         for k in STEP16:
             acc = k in GROUP_STARTS
             v = (STEP_ACC + (0.04 if k in (0, 8) else 0.0)) if acc else STEP_PLAIN
-            cs.add(bar(b) + 0.25 * k, 0.25, pat[k % 8], v, ring=STEP_RING)
+            pk = sus[k % 8] if sus and k < 8 else pat[k % 8]
+            cs.add(bar(b) + 0.25 * k, 0.25, pk, v, ring=STEP_RING)
             if k in (0, 6, 8, 14):
-                vs.add(bar(b) + 0.25 * k, 0.5, m(pat[k % 8]) + 12, 0.5 if k in (0, 8) else 0.4)
+                vs.add(bar(b) + 0.25 * k, 0.5, m(pk) + 12, 0.5 if k in (0, 8) else 0.4)
         r1 = FIN_BASS[c]
         for o in (0, 1.5, 3.0):
             bs.add(bar(b, 1 + o), 0.5, r1, 0.7 if o == 0 else 0.55, grid=(o == 0))
@@ -230,9 +260,10 @@ def layer_final():
             timp.add(bar(b, 4), 0.5, 'D3', 0.46, ring=0.35)
         drum.add(bar(b), 0.5, 'Hit:L', 0.64, grid=True)
         drum.add(bar(b, 2.5), 0.5, 'HitMuted:L', 0.48)
-    # the pedal: D D E F | D D C D, held (one breath per bar change)
+    # the pedal: D D E F | D D C D, held; the tuba breathes half a beat at each change (fourth fix round: 70 ms
+    # gaps were no breath a player could take)
     for b0, nb, p in ((1, 2, 'D2'), (3, 1, 'E2'), (4, 1, 'F2'), (5, 2, 'D2'), (7, 1, 'C2'), (8, 1, 'D2')):
-        ped.add(bar(b0), 4 * nb - 0.15, p, 0.55, swell='lean')
+        ped.add(bar(b0), 4 * nb - 0.5, p, 0.55, swell='lean')
     # trombones: the stroke in augmentation, then the return, twice; the horn in unison
     tl = [('D3', 2), ('A3', 2), ('Bb3', 3), ('A3', 1), ('E3', 2), ('G3', 2), ('F3', 4),
           ('D3', 2), ('A3', 2), ('Bb3', 3), ('A3', 1), ('F3', 2), ('E3', 2), ('D3', 4)]
@@ -241,8 +272,12 @@ def layer_final():
     for p, d in tl:
         notes.append((t, d, m(p)))
         t += d
-    line(tb, notes, base=0.72, span=0.14, gap=0.08)
-    line(hn, notes, base=0.66, span=0.14, gap=0.08)
+    # breaths (fourth fix round: the brass ran the whole 30 s final unbroken): the trombone breathes a beat at the end
+    # of bars 4 and 8; the horn half a beat at the end of bars 2 and 6 (and 8), so the line never drops out
+    def breath(ns, ends):
+        return [(t_, d_ - ends[round(t_ + d_, 3)] if round(t_ + d_, 3) in ends else d_, p_) for t_, d_, p_ in ns]
+    line(tb, breath(notes, {16.0: 1.0, 32.0: 1.0}), base=0.72, span=0.14, gap=0.08)
+    line(hn, breath(notes, {8.0: 0.5, 24.0: 0.5, 32.0: 0.5}), base=0.66, span=0.14, gap=0.08)
     return s
 
 

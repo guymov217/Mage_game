@@ -77,10 +77,13 @@ def step332(t0, bpb=4):
     return [t0, t0 + 1.5, t0 + 3.0]
 
 
-def parry(score, bar_no, beat=4.0, beats=1.0, margin_s=0.22):
-    """Enforce a parry rest (brief 5.2): silence from (bar, beat) for `beats` beats in every part. Notes that would
-    still sound are shortened (held notes end margin_s before the rest so their release has died; short notes get
-    their ring cut); notes starting inside the rest are dropped."""
+def parry(score, bar_no, beat=4.0, beats=1.0, margin_s=0.16, rel_s=0.2, ring_s=0.1, send_db=3.0):
+    """Enforce a parry rest (brief 5.2): from (bar, beat) for `beats` beats nobody starts a note; the players lift off
+    into it. Fourth fix round (production critic: the rests stopped like a gate, -23 dB in 0.1-0.2 s, the hall 22 dB
+    under the playing): held notes end margin_s before the rest and let go over a natural release of rel_s; short
+    notes ring ring_s into the rest before the player damps them; every note that ends in the beat before the rest
+    sends send_db more to the room, so the hall answers the stop (its tail about 12-16 dB under the playing).
+    Notes starting inside the rest are dropped."""
     t0 = (bar_no - 1) * score.beats_per_bar + (beat - 1)
     t1 = t0 + beats
     margin = margin_s / score.spb
@@ -91,11 +94,13 @@ def parry(score, bar_no, beat=4.0, beats=1.0, margin_s=0.22):
                 continue
             if n.t < t0 and n.t + n.d > t0 - margin:
                 n.d = max(0.2, t0 - margin - n.t)
-                n.rel = 0.15 if n.rel is None else min(n.rel, 0.15)   # a short release: nothing rings into it
+                n.rel = rel_s if n.rel is None else min(n.rel, rel_s)
             if n.t < t0:
                 room_s = (t0 - n.t - n.d) * score.spb
-                if n.ring is None or n.ring > room_s:
-                    n.ring = max(0.04, room_s)
+                if n.ring is None or n.ring > room_s + ring_s:
+                    n.ring = max(0.04, room_s + ring_s)
+                if n.t + n.d > t0 - 1.0 - 1e-6:
+                    n.send_db = max(n.send_db, send_db)
             keep.append(n)
         part.notes = keep
     return score

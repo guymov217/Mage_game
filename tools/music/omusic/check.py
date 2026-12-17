@@ -223,6 +223,29 @@ def stereo(x):
 
 
 DUCK = dict(depth_db=4.0, threshold_db=-40.0, attack_s=0.010, release_s=0.250)
+DUCK_DEPTH = dict(a=4.0, b=4.0, final=8.0)     # per layer (data/music.json integration.duck_under_sfx.depth_by_layer)
+
+
+def ogg_gates(path, loop_offset_s=0.0, loop=True):
+    """The gates measured on the file the game plays (decoded OGG, game-fit critic): true peak of the whole file
+    (entry bar included), the loop seam step (end -> loop_offset), the loudest event above 8 kHz (in the loop)."""
+    import subprocess
+    import tempfile
+    import soundfile as sf
+    with tempfile.NamedTemporaryFile(suffix='.wav') as tf:
+        subprocess.run(['ffmpeg', '-loglevel', 'error', '-y', '-i', path, '-ar', str(SR), '-ac', '2', '-c:a',
+                        'pcm_f32le', tf.name], check=True)
+        x, _ = sf.read(tf.name, dtype='float32')
+    r = dict(tp_file=round(true_peak(x), 2))
+    if loop:
+        o = int(round(loop_offset_s * SR))
+        body = x[o:]
+        r['seam_step'] = round(float(np.abs(body[0] - x[-1]).max()), 4)
+        r['step_p999'] = round(float(np.percentile(np.abs(np.diff(body, axis=0)).max(axis=1), 99.9)), 4)
+        r['max_8k_event'] = round(max_event_above(body, loop=True), 1)
+    else:
+        r['max_8k_event'] = round(max_event_above(x), 1)
+    return r
 
 
 def duck_gain(reel, depth_db=4.0, threshold_db=-40.0, attack_s=0.010, release_s=0.250):
@@ -270,6 +293,47 @@ def spell_masking(music, reel, offset=0, duck=None):
     return dict(band_1_4k_db=round(float(10 * np.log10(np.mean(mb ** 2) + 1e-20)), 1),
                 gap_median_db=round(float(np.median(snr)), 1), hidden_pct=round(float(np.mean(snr < 0)) * 100, 1),
                 events=len(on))
+
+
+def _reel_onsets(reel):
+    """The SFX reel's spell events as spell_masking finds them (frame indices, hop 480), plus the band signal."""
+    sos = signal.butter(4, [1000, 4000], 'bandpass', fs=SR, output='sos')
+    s = reel.mean(axis=1) if reel.ndim > 1 else reel
+    sb = signal.sosfilt(sos, s)
+    hop, win = 480, 4800
+    Ed = 10 * np.log10(np.array([np.mean(sb[i:i + win] ** 2) for i in range(0, len(sb) - win, hop)]) + 1e-15)
+    on = []
+    for i in range(10, len(Ed)):
+        if Ed[i] > -45 and Ed[i] - Ed[i - 5] > 10 and (not on or i - on[-1] > 20):
+            on.append(i)
+    return on, sb, sos
+
+
+def spell_masking_aligned(music, reel, offset=0, duck=None, look_s=0.08):
+    """A second column next to spell_masking (game-fit critic, fourth fix round): the same events, but each one's
+    onset is placed where the effect's 1-4 kHz envelope first reaches 10 dB under its peak, and the effect is compared
+    with the (ducked) music over the look_s after that onset, i.e. while the effect sounds. spell_masking's windows
+    start before the effect, where no duck can act yet, so the duck barely registers there. The official gate stays
+    spell_masking; this one shows what the game's duck does."""
+    on, sb, sos = _reel_onsets(reel)
+    env = np.sqrt(np.clip(signal.sosfilt(signal.butter(2, 100, fs=SR, output='sos'), sb ** 2), 0, None))
+    ons = []
+    for i in on:
+        a = i * 480
+        seg = 20 * np.log10(env[a:a + 9600] + 1e-9)
+        ons.append(a + int(np.argmax(seg > seg.max() - 10)))
+    s = reel.mean(axis=1) if reel.ndim > 1 else reel
+    m = music.mean(axis=1)[offset:]
+    reps = int(np.ceil(len(s) / len(m))) + 1
+    mb = signal.sosfilt(sos, np.tile(m, reps)[:len(s)])
+    if duck:
+        mb = mb * duck_gain(reel, **duck)[:len(mb)]
+    L = int(look_s * SR)
+    E = np.array([10 * np.log10(np.mean(sb[o:o + L] ** 2) + 1e-15) for o in ons])
+    M = np.array([10 * np.log10(np.mean(mb[o:o + L] ** 2) + 1e-15) for o in ons])
+    snr = E - M
+    return dict(gap_median_db=round(float(np.median(snr)), 1), hidden_pct=round(float(np.mean(snr < 0)) * 100, 1),
+                events=len(ons))
 
 
 def event_jumps(x, win=0.4, hop=0.1, back=1.0):

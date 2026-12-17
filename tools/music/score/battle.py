@@ -94,6 +94,8 @@ def build(bank, mapid, env):
             stems = {k: np.concatenate([_entry(k, z), z[nb:], z[:nb]]) for k, z in stems.items()}
             offsets[layer] = nb
             r = check.report(mst[nb:], bar_s=bar_s, beats=4, loop=True)
+            r['tp_loop'] = r['tp']
+            r['tp'] = round(master.true_peak(mst), 2)      # the whole file, entry bar included (music.json)
             r['entry_first_sample'] = round(float(np.abs(mst[0]).max()), 5)
             r['entry_into_bar2_step'] = round(float(np.abs(mst[nb] - mst[nb - 1]).max()), 5)
             r['loop_offset_s'] = round(nb / SR, 6)

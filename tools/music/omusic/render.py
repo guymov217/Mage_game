@@ -46,7 +46,8 @@ SR = 48000
 PITCH_CAP = 2.0          # semitones: never shift a sample further
 DYN_TOP = 0.9            # velocity at which the loudest layer plays at its own level (ff)
 DYN_SLOPE = 24.0 / 0.7   # dB per unit velocity: v 0.9 = 0 dB (ff), 0.6 = -10 (mf), 0.4 = -17 (p), 0.2 = -24 (pp)
-REPEAT_S = 2.0           # a repeat of the same pitch within this time must not replay the same file
+REPEAT_S = 2.0           # a repeat of the same pitch within this time prefers another file of the same note
+REUSE_MIN_S = 1.0        # a note with one file: replayed after this long rather than a shifted neighbour
 SPEAK_MAX = 0.25         # onset compensation cap (s)
 XF = {'strings': 0.075, 'winds': 0.04, 'brass': 0.05}
 STRING_FAM = {'violins', 'violin_solo', 'violas', 'cellos', 'basses'}
@@ -55,6 +56,7 @@ PORTA = {'violin_solo': 0.25, 'cello_sus': 0.15}
 PUSH_MAX = 2.5           # dB: a softer layer is never pushed up further than this; a louder layer is pulled down
 PERC_DETUNE = 10.0       # cents: each drum stroke is retuned by up to this much (no two hits identical)
 END_FADE_S = 0.008       # every note buffer ends with this fade, so nothing can stop in a single sample
+START_FADE_S = 0.0015    # ... and starts with this one (1.5 ms: inaudible on an attack, no step on a grid downbeat)
 
 
 def reachable(group_pitch, pitch):
@@ -189,10 +191,26 @@ class Bank:
         return self.rr.setdefault(('hist', part, pitch), {})
 
     def _pick_fresh(self, part, pitch, pool, t):
-        """From a pool in order of preference: the first file this part has not played on this pitch in the last
-        REPEAT_S seconds; if every file has, the one heard longest ago."""
+        """From a pool in order of preference: the first file of this very note (its takes, its other layers, a
+        second section's recording of the same note) that this part has not played on this pitch in the last
+        REPEAT_S seconds; if all were heard, the one of them heard longest ago, which is never the file just heard
+        when the note has two or more files (a take rotation A-B-A, as a player's repeated strokes). Only when the
+        note has a single file, just heard (within REUSE_MIN_S), does a neighbouring recorded note (pitch-shifted)
+        stand in. Fourth fix round: before, a neighbour stood in whenever every take had been heard in the last 2 s,
+        so fast ostinati were mostly shifted neighbours (library final: median shift 1.14 st)."""
         h = self._hist(part, pitch)
-        for c in pool:
+        best = min(abs(c[1] - pitch) for c in pool)
+        own = [c for c in pool if c[3] != 'neighbour' and abs(c[1] - pitch) <= best + 0.5]
+        rest = [c for c in pool if c not in own]
+        for c in own:
+            if t - h.get(c[0]['path'], -1e9) >= REPEAT_S:
+                return c
+        files = {c[0]['path'] for c in own}
+        if own:
+            c = min(own, key=lambda c: h.get(c[0]['path'], -1e9))
+            if len(files) >= 2 or t - h.get(c[0]['path'], -1e9) >= REUSE_MIN_S or not rest:
+                return c
+        for c in rest:
             if t - h.get(c[0]['path'], -1e9) >= REPEAT_S:
                 return c
         return min(pool, key=lambda c: h.get(c[0]['path'], -1e9))
@@ -395,6 +413,19 @@ def _peaking(f0, gain_db, q):
     return b / a[0], a / a[0]
 
 
+def _shelf(f0, gain_db, slope=0.7):
+    """RBJ high-shelf biquad (b, a): a gentle top cut or lift instead of a low-pass (an instrument keeps its bite)."""
+    A = 10 ** (gain_db / 40)
+    w = 2 * np.pi * f0 / SR
+    al = np.sin(w) / 2 * np.sqrt((A + 1 / A) * (1 / slope - 1) + 2)
+    c = np.cos(w)
+    b = np.array([A * ((A + 1) + (A - 1) * c + 2 * np.sqrt(A) * al), -2 * A * ((A - 1) + (A + 1) * c),
+                  A * ((A + 1) + (A - 1) * c - 2 * np.sqrt(A) * al)])
+    a = np.array([(A + 1) - (A - 1) * c + 2 * np.sqrt(A) * al, 2 * ((A - 1) - (A + 1) * c),
+                  (A + 1) - (A - 1) * c - 2 * np.sqrt(A) * al])
+    return b / a[0], a / a[0]
+
+
 def _glide(y, i0, n, semis, dip_db=-4.0):
     """Portamento on the tail of a note: from sample i0, over n samples, the pitch slides by `semis` (smoothstep) and
     the level eases by dip_db; the rest of y after the slide keeps the slid pitch."""
@@ -482,6 +513,11 @@ def _sus_buffer(bank, d, ent, target_pitch, skip_s, hold_s, end, xf_in_s, xf_out
             w = int(0.04 * SR)
             gm = _env_rms(body, h, w) / _env_rms(y, r0 + w // 2, w)
             seg *= float(np.clip(gm, 10 ** (-12 / 20), 10 ** (12 / 20)))
+            if rel_s is not None:
+                # an explicit release (Note.rel, e.g. a player lifting off before a parry rest): the recorded release
+                # also dies away in dB over its length (to -40 dB), so a short release is a lift-off, not a hold and
+                # a fade (fourth fix round: the release held near full level, then fell in 80 ms like a gate)
+                seg *= (10 ** (-2.0 * np.linspace(0, 1, len(seg))))[:, None]
             # its last 80 ms faded whether or not the file's release had died there (a file that ends while still
             # sounding stopped in one sample: the theme's tick at 25.6 s)
             k = min(len(seg) // 3, int(0.08 * SR))
@@ -529,9 +565,12 @@ def _phrases(notes, tsec, offset_s):
     return out
 
 
-def render_part(bank, part, tsec, total, rng, offset_s=0.0, min_start_s=0.0):
-    """One part's dry stereo signal (total samples), already seated (pan, width, distance). tsec(beat) -> seconds."""
+def render_part(bank, part, tsec, total, rng, offset_s=0.0, min_start_s=0.0, send_out=None):
+    """One part's dry stereo signal (total samples), already seated (pan, width, distance). tsec(beat) -> seconds.
+    send_out: a dict that receives 'send', the additional room send of notes with Note.send_db (the hall answering a
+    parry rest), filtered like the part; it is added to the part's reverb send only."""
     out = np.zeros((total, 2), np.float32)
+    boost = np.zeros((total, 2), np.float32) if send_out is not None and any(n.send_db for n in part.notes) else None
     is_synth = part.inst in synth.SYNTHS
     d = None if is_synth else S.INSTR[part.inst]
     fam = seating.family(part.inst)
@@ -541,16 +580,21 @@ def render_part(bank, part, tsec, total, rng, offset_s=0.0, min_start_s=0.0):
     porta = part.porta if part.porta is not None else PORTA.get(part.inst, 0.0)
     notes = sorted(part.notes, key=lambda n: n.t)
 
-    def place(y, start_s, n_pan):
+    def place(y, start_s, n_pan, send_db=0.0):
         y = _pan(y, pan if n_pan is None else n_pan, width)
         y *= g_part
         k = min(len(y), int(END_FADE_S * SR))
         if k > 1:
             y[-k:] *= _fade_out(k)
+        k = min(len(y) // 4, int(START_FADE_S * SR))     # a trimmed file can start mid-cycle: no step at the onset
+        if k > 1:
+            y[:k] *= np.linspace(0, 1, k, dtype=np.float32)[:, None]
         start = int(round(start_s * SR))
         a, b = max(0, start), min(total, start + len(y))
         if b > a:
             out[a:b] += y[a - start:b - start]
+            if boost is not None and send_db:
+                boost[a:b] += y[a - start:b - start] * (10 ** (send_db / 20) - 1)
 
     if is_synth:
         for n in notes:
@@ -565,10 +609,10 @@ def render_part(bank, part, tsec, total, rng, offset_s=0.0, min_start_s=0.0):
                 k = min(len(sw), len(y))
                 y[:k] *= (10 ** (sw[:k] / 20))[:, None]
                 y[k:] *= 10 ** (sw[-1] / 20)
-            place(y, t0, n.pan)
+            place(y, t0, n.pan, n.send_db)
             bank.log.append(dict(piece=bank.piece, part=part.name, inst=part.inst, t=round(t0, 3), p=n.p,
                                  synth=True, v=round(n.v, 3)))
-        return _finish(out, part, row)
+        return _done(out, boost, part, row, send_out)
 
     main_inst = part.inst
     for ph in _phrases(notes, tsec, offset_s):
@@ -589,7 +633,7 @@ def render_part(bank, part, tsec, total, rng, offset_s=0.0, min_start_s=0.0):
                 y = _short_buffer(bank, ent, None, n.off, (t1 - t0) + ring,
                                   cents=rng.uniform(-PERC_DETUNE, PERC_DETUNE)) * 10 ** (g / 20)
                 sp = min(ent['cal']['speak'], SPEAK_MAX, max(0.0, t0 - min_start_s))
-                place(y, t0 - sp, n.pan)
+                place(y, t0 - sp, n.pan, n.send_db)
                 bank.log.append(dict(piece=bank.piece, part=part.name, inst=inst, t=round(t0, 3), p=n.p,
                                      path=ent['path'], shift=0.0, layer=0, nlayers=1, target=round(tg, 1),
                                      alt=alt, legato=False, kind='perc'))
@@ -669,7 +713,7 @@ def render_part(bank, part, tsec, total, rng, offset_s=0.0, min_start_s=0.0):
                         z = _tilt(z * 10 ** ((g_ + rng.uniform(-0.5, 0.5)) / 20), float(np.clip(0.3 * r_, -3, 0)))
                         y = z
                     sp = min(c['speak'] * tr, SPEAK_MAX, max(0.0, t0 - min_start_s))
-                    place(y, t0 - sp, n.pan)
+                    place(y, t0 - sp, n.pan, n.send_db)
                 else:
                     if leg_in:
                         start = t0 - xf / 2
@@ -728,11 +772,11 @@ def render_part(bank, part, tsec, total, rng, offset_s=0.0, min_start_s=0.0):
                         cur[o:o + k] = sw[:k]
                         y = y * (10 ** (cur / 20))[:, None]
                     if len(ph) == 1:
-                        place(y, start, n.pan)
+                        place(y, start, n.pan, n.send_db)
                     else:
                         if buf_start is None:
                             buf_start = start
-                        pieces.append((start, y, n.pan, resid))
+                        pieces.append((start, y, n.pan, resid, n.send_db))
                         curve_pts.append((t0, t1, resid))
                 bank.log.append(dict(piece=bank.piece, part=part.name, inst=ninst, t=round(t0, 3), p=n.p,
                                      path=ent['path'], shift=round(pitch - ent['pitch'], 3), layer=int(L),
@@ -743,7 +787,7 @@ def render_part(bank, part, tsec, total, rng, offset_s=0.0, min_start_s=0.0):
             if pieces:
                 # the phrase's expression: one continuous line through the notes' dynamics (moves over the last third
                 # of each note), driving level and tilt together
-                end = max(s + len(y) / SR for s, y, _, _ in pieces)
+                end = max(s + len(y) / SR for s, y, _, _, _ in pieces)
                 L_ = int((end - buf_start) * SR) + 1
                 tt = buf_start + np.arange(L_) / SR
                 xs, ys = [], []
@@ -755,12 +799,29 @@ def render_part(bank, part, tsec, total, rng, offset_s=0.0, min_start_s=0.0):
                         ys.append(r)
                 cur = np.interp(tt, xs, ys)
                 buf = np.zeros((L_, 2), np.float32)
-                for s, y, _, r in pieces:   # each note already carries its own level: the line moves it toward the next
+                bst = np.zeros((L_, 2), np.float32) if any(p_[4] for p_ in pieces) else None
+                for s, y, _, r, sdb in pieces:   # each note carries its own level: the line moves it toward the next
                     o = int(round((s - buf_start) * SR))
                     k = min(len(y), L_ - o)
-                    buf[o:o + k] += y[:k] * (10 ** ((cur[o:o + k] - r) / 20))[:, None]
+                    z = y[:k] * (10 ** ((cur[o:o + k] - r) / 20))[:, None]
+                    buf[o:o + k] += z
+                    if bst is not None and sdb:
+                        bst[o:o + k] += z * (10 ** (sdb / 20) - 1)
                 buf = _tilt_curve(buf, np.clip(0.3 * cur, -3, 3))
                 place(buf * wmul, buf_start, pieces[0][2])
+                if bst is not None and boost is not None:   # the boosted notes' extra send, seated like the phrase
+                    z = _pan(_tilt_curve(bst, np.clip(0.3 * cur, -3, 3)) * wmul, pieces[0][2] if pieces[0][2]
+                             is not None else pan, width) * g_part
+                    a0 = int(round(buf_start * SR))
+                    a, b = max(0, a0), min(total, a0 + len(z))
+                    if b > a:
+                        boost[a:b] += z[a - a0:b - a0]
+    return _done(out, boost, part, row, send_out)
+
+
+def _done(out, boost, part, row, send_out):
+    if boost is not None:
+        send_out['send'] = _finish(boost, part, row)
     return _finish(out, part, row)
 
 
@@ -775,8 +836,10 @@ def _finish(out, part, row):
     if part.lp:
         sos = signal.butter(2, part.lp, 'lowpass', fs=SR, output='sos')
         out = signal.sosfilt(sos, out, axis=0).astype(np.float32)
-    for f0, gdb, q in part.eq:
-        out = signal.lfilter(*_peaking(f0, gdb, q), out, axis=0).astype(np.float32)
+    for f in part.eq:
+        f0, gdb, q = f[:3]
+        filt = _shelf(f0, gdb, q) if len(f) > 3 and f[3] == 'hs' else _peaking(f0, gdb, q)
+        out = signal.lfilter(*filt, out, axis=0).astype(np.float32)
     return out.astype(np.float32)
 
 

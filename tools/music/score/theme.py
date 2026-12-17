@@ -67,6 +67,12 @@ def ostinato(part, start_bar, harm, v=0.5, acc=0.15, ring=0.55, pedal=('D3', 'A3
             part.add(tt, 0.5, p, vv, ring=ring)
 
 
+def breathe(notes, ends, cut=0.4):
+    """The player breathes: every note ending at one of the beat positions `ends` is shortened by `cut` beats (fourth
+    fix round, composition critic: horns and clarinet ran 25 s legato without a gap, a MIDI tell)."""
+    return [(t, d - cut if any(abs(t + d - e) < 1e-6 for e in ends) else d, p) for t, d, p in notes]
+
+
 def sung(part, notes, phrase_beats=8, base=0.55, span=0.25, lean_beats=1.0):
     """A solo line played, not typed: one velocity arch per 2-bar phrase (the player breathes per phrase, not per
     8 bars), and every held note leans in and eases off ('lean' swell), legato inside a phrase."""
@@ -120,7 +126,8 @@ def main():
     cellos = s.part('cellos', 'cello_sus', 'motif', pan=0.35, level=-7.0, width=0.6, send=0.3)
     violas = s.part('violas', 'viola_sus', 'colour', pan=0.15, level=-10.4, width=0.7, send=0.35)
     # A3's weight: the contrabass arco on the chord roots under the cellos
-    barco = s.part('bass_arco', 'bass_sus', 'low', pan=0.15, level=-5.0, width=0.5, send=0.3)
+    # fourth fix round: +2 dB (the climax's 125 Hz measured 8 dB light against a produced orchestral reference)
+    barco = s.part('bass_arco', 'bass_sus', 'low', pan=0.15, level=-3.0, width=0.5, send=0.3)
 
     # ---- intro: night court (bars 1-4)
     drone.add(bar(1), 4 * 12 - 1.5 * BPM / 60, 'D2', 0.55, grid=True)   # D2 + A2 until A2 starts (fades over 1.5 s)
@@ -136,10 +143,11 @@ def main():
 
     # ---- A1 (5-12): the motif on the fiddle; plucked 3+3+2 ostinato; pizz basses
     mot = realize(DOR, MOTIF, bar(5))
-    sung(fid, mot, base=0.58, span=0.3)
+    # fourth fix round: A1 enters a little softer (the intro-to-A1 step measured +9 LU)
+    sung(fid, mot, base=0.55, span=0.3)
     sung(vdbl, mot, base=0.42, span=0.15)
     h = harm_at(5)
-    ostinato(dulc, 5, h, v=0.42)
+    ostinato(dulc, 5, h, v=0.39)
     for t, d, c in h:
         r = BASS[ROOT[c]]
         pizzb.add(t, 1.5, r, 0.55)
@@ -150,7 +158,7 @@ def main():
     mot = realize(DOR, MOTIF, bar(13))
     # the two-note flicks (A3 C4) go to the harp whole (third fix round: not split between the harp and the
     # flute's weak bottom C4)
-    line(flute, [n for n in mot if n[2] >= m('C4') and n[1] > 0.25], base=0.55, span=0.25)
+    line(flute, breathe([n for n in mot if n[2] >= m('C4') and n[1] > 0.25], [bar(17)]), base=0.55, span=0.25)
     for t, d, p in mot:
         if p < m('C4') or d <= 0.25:
             fharp.add(t, d, p, 0.45)
@@ -162,7 +170,7 @@ def main():
     for p, d in counter:
         cn.append((t, d, m(p)))
         t += d
-    line(clar, cn, base=0.5, span=0.2)
+    line(clar, breathe(cn, [bar(15), bar(17), bar(19)], 0.35), base=0.5, span=0.2)
     h = harm_at(13)
     ostinato(dulc, 13, h, v=0.36, acc=0.12)
     for t, d, c in h:
@@ -201,22 +209,26 @@ def main():
             ans = {'Dm': 5, 'Bb': 3, 'Gm': 8, 'Am': 5}[c]            # the answer, on the chord's fifth or third
             c2 = FALL5 if ans == 5 else [(ans + dd - 1, e) for dd, e in STROKE]
             n2 = realize(AEO, c2, bar(b, 3), octave=-1 if ans != 5 else 0, scale=0.5)
-            line(hm1, n1, base=0.68, span=0.12)
-            line(hm2, n2, base=0.66, span=0.12)
+            # fourth fix round: bars 25-28 build (about +1 dB a bar), so the duel arrives at A3 instead of sagging
+            line(hm1, n1, base=0.65 + 0.03 * (i - 4), span=0.12)
+            line(hm2, n2, base=0.63 + 0.03 * (i - 4), span=0.12)
         r = {'Dm': 'D', 'Bb': 'Bb', 'Gm': 'G', 'Am': 'A'}[c]
         rc = m({'D': 'D3', 'Bb': 'Bb2', 'G': 'G2', 'A': 'A2'}[r])
+        up = 0.025 * max(0, i - 4)          # the build of bars 25-28
         for k in range(8):
             acc = k in (0, 3, 6)
-            cspic.add(bar(b) + 0.5 * k, 0.5, rc if k not in (2, 5) else rc + 7, 0.72 if acc else 0.45)
+            cspic.add(bar(b) + 0.5 * k, 0.5, rc if k not in (2, 5) else rc + 7, (0.72 if acc else 0.45) + up)
             if acc:
-                bspic.add(bar(b) + 0.5 * k, 0.5, rc - 12, 0.75 if k == 0 else 0.6)
+                bspic.add(bar(b) + 0.5 * k, 0.5, rc - 12, (0.75 if k == 0 else 0.6) + up)
                 bstac.add(bar(b) + 0.5 * k, 0.5, rc - 12 if rc - 12 >= m('Bb1') else rc, 0.55)
         drum.add(bar(b), 0.5, 'Hit:L', 0.72)
         drum.add(bar(b, 2.5), 0.5, 'Hit:S', 0.55)
         drum.add(bar(b, 4), 0.5, 'HitMuted:L', 0.6)
         drum.add(bar(b, 4.5), 0.5, 'Hand:S', 0.25)
         if i % 2 == 0:
-            timp.add(bar(b), 1, 'D3', 0.6, grid=True, ring=1.2)
+            timp.add(bar(b), 1, 'D3', 0.6 + up, grid=True, ring=1.2)
+        elif i >= 4:     # bars 26 and 28: the timpani on every bar of the build, on the chord's root
+            timp.add(bar(b), 1, {'Bb': 'Bb2', 'Am': 'A2'}[c], 0.58 + up, grid=True, ring=1.0)
         if c == 'Am':
             timp.add(bar(b, 4), 1, 'A2', 0.5, grid=True, ring=1.0)
 
@@ -226,7 +238,10 @@ def main():
     # third fix round: the climax is played forte (the violins on their loud layer, the cellos too), the level set by
     # the faders: the soft layers turned up sounded louder, not harder
     line(violins, mot, base=0.82, span=0.22)
-    line(horns, [(t, d, p - 12) for t, d, p in mot], base=0.66, span=0.3)
+    # the horns breathe at the motif's phrase points (before the flicks, at the end of bar 4); the cellos and violins
+    # carry the line through, so it never drops out
+    line(horns, breathe([(t, d, p - 12) for t, d, p in mot], [bar(29) + 7.5, bar(33), bar(29) + 23.5]),
+         base=0.66, span=0.3)
     line(cellos, [(t, d, p - 12) for t, d, p in mot], base=0.78, span=0.22)
     for pt in (violins, horns, cellos):
         pt.notes[-1].rel = 1.1      # the last D decays into the breath (a hall, not a gate)
@@ -239,9 +254,16 @@ def main():
         else:
             dd = d
         vo = VIOLA[c]
-        if c == 'C' and t == bar(36):
-            vo = VIOLA['Csus4']     # bar 36: the motif's F is a 4-3 suspension: no E under it in the violas
+        cad = c == 'C' and t == bar(36)
+        if cad:
+            # bar 36: the motif's F is a 4-3 suspension; the violas' F resolves to E on beat 2 WITH the tune (fourth
+            # fix round: it was held against its own resolution, F3 over the cellos' E3 for a beat)
+            vo = VIOLA['Csus4']
+            violas.add(t, 1.0, 'F3', 0.66)
+            violas.add(t + 1.0, dd - 1.05, 'E3', 0.64, legato=True)
         for k, p in enumerate(vo):
+            if cad and p == 'F3':
+                continue
             violas.add(t + 0.03 * k, dd - 0.05, p, 0.66, legato=False, rel=1.0 if end_bar else None)
         if not end_bar or t < bar(36, 3):
             barco.add(t, max(0.5, dd - 0.15), BASS[ROOT[c]], 0.62, swell='lean' if dd >= 2 else '')
@@ -254,7 +276,8 @@ def main():
         pizzb.add(t, 1.0, BASS[ROOT[c]], 0.65, ring=0.5 if end_bar else None)
         # harp: a rolled low chord on the chord's start
         hr = [r - 12 if r - 12 >= m('C2') else r, r + 7 - (12 if r - 12 >= m('C2') else 0)]
-        for k, p in enumerate(hr + [m(vo[0]), m(vo[2])]):
+        top = [m(vo[0]), m(vo[2])] if not cad else [m('C3'), m('G3')]     # bar 36: no F in the harp's roll
+        for k, p in enumerate(hr + top):
             fharp.add(t + 0.06 * k, 1 if end_bar else 2, p, 0.5, ring=0.6 if end_bar else None)
     for b in range(29, 37):
         last = b == 36
@@ -268,6 +291,11 @@ def main():
         if b in (29, 31, 33, 35):
             timp.add(bar(b), 1, 'D3' if b != 33 else 'A2', 0.62, grid=True, ring=1.2)
     timp.add(bar(36, 3), 1, 'D3', 0.55, grid=True, ring=1.4)
+    # the bassoon's bass line breathes every two bars (fourth fix round: it ran 25 s with 80 ms gaps)
+    for n in bsn.notes:
+        b_end = (int(n.t // 4) + 1) * 4
+        if (b_end // 4) % 2 == 0 and n.t + n.d > b_end - 0.2:
+            n.d = max(0.3, n.d - 0.4)
     return s
 
 
@@ -287,10 +315,23 @@ def tail():
     cello = s.part('cello_pp', 'cello_sus', 'low', pan=0.3, level=-1.6, send=0.35)
     chime = s.part('chime', 'lithophone', 'colour', pan=-0.25, level=-0.4, send=0.55)
     fid = s.part('fiddle', 'violin_solo', 'motif', pan=-0.1, level=3.1, width=0.4, send=0.35)
-    harp = s.part('harp', 'harp', 'colour', pan=0.35, level=1.9, send=0.4)
+    # fourth fix round: the stroke (D A B A), its inversion (A D C D) and the landing D go to a soft section viola,
+    # recorded on D4 and A4 (B4 and C4 one semitone away); the CC0 solo violin is sampled only on G, A, C and E, so
+    # every D4 was C4 shifted +1.8 and every B4 A4 +2.0 and the stroke alternated shifted and native notes. The
+    # fiddle answers with the return (E G F, all within a semitone) and the flick: a dialogue in the night court
+    # level: the section viola is fuller than the solo violin it replaces; at +1.4 dB the stroke bars measured 3 LU
+    # over the rest of the loop (bar spread 6.5 LU), so it sits 3 dB lower
+    tvla = s.part('violas_tail', 'viola_sus', 'motif', pan=0.12, level=-1.6, width=0.45, send=0.4, seat='own')
+    harp = s.part('harp', 'harp', 'colour', pan=0.35, level=0.9, send=0.4)   # fourth round: 1 dB down (loop event gate)
 
     def b(n, beat=1.0):
         return (n - 37) * 4 + beat - 1
+
+    def hold_last(part):
+        # the inverted stroke's last D is held into the harp's bar and dies away in the hall: cut after an eighth,
+        # it left the bar almost empty and the harp chord entered 5 dB over the second before (loop gate 4 dB)
+        n = part.notes[-1]
+        n.d, n.rel = 1.75, 1.2
 
     loop_beats = 4 * TAIL_BARS
     drone.add(0, loop_beats, 'D2', 0.55, grid=True)   # one note per loop; its fade-out folds onto its fade-in
@@ -303,18 +344,24 @@ def tail():
         chime.add(b(n0, beat), 4, p, v)
     # variant 1: the landing D, the stroke, the return, the stroke inverted and falling (A4 D4 C4 D4), E and the
     # flick into variant 2
-    fid.add(b(37), 3, 'D4', 0.45, swell='dim')
-    line(fid, realize(DOR, STROKE, b(38)), base=0.48, span=0.16)
+    tvla.add(b(37), 3, 'D4', 0.45, swell='dim')
+    line(tvla, realize(DOR, STROKE, b(38)), base=0.44, span=0.14)
     line(fid, realize(DOR, RETURN, b(40)), base=0.45, span=0.15)
-    line(fid, realize(DOR, STROKE, b(42), invert=True, axis=3), base=0.44, span=0.14)
+    line(tvla, realize(DOR, STROKE, b(42), invert=True, axis=3), base=0.44, span=0.14)
+    hold_last(tvla)
     fid.add(b(44, 1), 2, 'E4', 0.4, swell='dim')
     fid.add(b(44, 4.5), 0.25, 'A3', 0.4)
     fid.add(b(44, 4.75), 0.25, 'C4', 0.42)
     # variant 2: the landing again (over F-A now), the return first, the stroke, the inverted stroke, the flick into the loop
-    fid.add(b(45), 3, 'D4', 0.42, swell='dim')
-    line(fid, realize(DOR, RETURN, b(46)), base=0.44, span=0.15)
-    line(fid, realize(DOR, STROKE, b(48)), base=0.46, span=0.16)
-    line(fid, realize(DOR, STROKE, b(50), invert=True, axis=3), base=0.43, span=0.14)
+    tvla.add(b(45), 3, 'D4', 0.42, swell='dim')
+    ret = realize(DOR, RETURN, b(46))
+    line(fid, ret, base=0.44, span=0.15)
+    for n in fid.notes:       # the G4 entering at 29.6 s in the loop jumped 4.4 dB over the second before: 2 dB softer
+        if abs(n.t - ret[1][0]) < 1e-6:
+            n.v -= 0.06
+    line(tvla, realize(DOR, STROKE, b(48)), base=0.43, span=0.14)
+    line(tvla, realize(DOR, STROKE, b(50), invert=True, axis=3), base=0.43, span=0.14)
+    hold_last(tvla)
     fid.add(b(52, 1), 2, 'E4', 0.38, swell='dim')
     fid.add(b(52, 4.5), 0.25, 'A3', 0.4)
     fid.add(b(52, 4.75), 0.25, 'C4', 0.42)
@@ -322,8 +369,11 @@ def tail():
                    (43, ('G2', 'D3', 'A3', 'B3')), (45, ('D2', 'A2', 'F3', 'A3')), (47, ('G2', 'D3', 'B3', 'E4')),
                    (49, ('C2', 'G2', 'E3', 'G3')), (51, ('A2', 'E3', 'C4', 'D4'))]:
         for k, p in enumerate(ch):
-            harp.add(b(n0, 2) + 0.12 * k, 3, p, 0.38)
+            harp.add(b(n0, 2) + 0.12 * k, 3, p, 0.34 if n0 in (43, 51) else 0.38)
+        # (bars 43 and 51 follow the inverted stroke's held D: their chord is rolled a little softer)
         # the harp's answer in the second bar of each pair (the bars where the fiddle rests or holds)
-        for k, p in enumerate(ch[1:]):   # a little fuller where the inverted stroke thins out (bars 44, 52)
+        # bar 40 (fourth fix round): Csus4 G2 C3 F3 under the fiddle's held F4 (the E3 made a minor ninth with it)
+        ans = ('G2', 'C3', 'F3') if n0 == 39 else ch[1:]
+        for k, p in enumerate(ans):   # a little fuller where the inverted stroke thins out (bars 44, 52)
             harp.add(b(n0 + 1, 3) + 0.14 * k, 2, p, 0.36 if n0 in (43, 51) else 0.3)
     return s

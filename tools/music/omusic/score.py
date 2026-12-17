@@ -23,6 +23,7 @@ class Note:
     grid: bool = False  # grid-critical (low hits): never humanized
     off: float = 0.0    # extra start offset into the sample (s)
     rel: float = None   # held notes: release length (s), overriding the instrument's (a long natural decay)
+    send_db: float = 0.0   # extra room send for this note (dB): the last notes before a parry rest ring into the hall
 
 
 @dataclass
@@ -37,7 +38,7 @@ class Part:
     hp: float = 0.0         # high-pass Hz (0 = off)
     lp: float = 0.0         # low-pass Hz (0 = off)
     tight: float = 1.0      # humanize scale (0 = robot, 1 = the section's own timing habits, seating.py)
-    eq: tuple = ()          # peaking filters ((hz, dB, Q), ...): e.g. a presence cut to keep the spell window clear
+    eq: tuple = ()          # filters ((hz, dB, Q), ...) peaking, or (hz, dB, Q, 'hs') a high shelf (Q = slope 0.5-1)
     seat: str = ''          # '' = the seating plan (seating.py); 'own' = keep this part's pan and width
     porta: float = None     # portamento chance on wide legato leaps (None = the instrument's default)
     alt: str = ''           # a second player for whole phrases this instrument cannot reach within 2 semitones

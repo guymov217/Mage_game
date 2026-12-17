@@ -5,10 +5,16 @@
   "music_bus_reverb_why": "the files carry their own simulated room; a bus reverb reverberates them twice",
   "duck_under_sfx": {
    "depth_db": 4.0,
+   "depth_by_layer": {
+    "a": 4.0,
+    "b": 4.0,
+    "prefinal": 4.0,
+    "final": 8.0
+   },
    "attack_ms": 10.0,
    "release_ms": 250.0,
    "sfx_threshold_db": -40.0,
-   "how": "Music bus AudioEffectCompressor with sidechain = SFX bus (or a scripted volume ramp per spell/impact event); measured by check.spell_masking(duck=...)"
+   "how": "Music bus AudioEffectCompressor with sidechain = SFX bus (or a scripted volume ramp per spell/impact event), deeper in the final test (8 dB: its texture is the densest); best as a frequency-selective duck (a 1-4 kHz band of an AudioEffectEQ on the Music bus ramped down on each spell event) so the bass and air of the music stay. Measured by check.spell_masking(duck=...) (the gate) and check.spell_masking_aligned (what the duck does while the effect sounds)"
   },
   "switch_fade": "switch_fade_ms 4: AudioStreamInteractive fade_beats = 4 ms in beats (0.0085 at 128 BPM, 0.0067 at 96 BPM) or FADE_DISABLED plus a 4 ms gain ramp",
   "stems": "an alternative set: all stems of a layer, or the full layer file, never both together (stems skip the master chain, so their sum is not sample-aligned with the full mix)",
@@ -24,7 +30,7 @@
    "loop_offset": 118.4,
    "mode": "D dorian (B section D aeolian)",
    "lufs": -16.0,
-   "true_peak": -2.22,
+   "true_peak": -2.09,
    "source": "ours: score in code (tools/music/score/), CC0 samples (VSCO 2 CE, VCSL, Karoryfer Meatbass and War Tuba) + our own synthesis and simulated rooms; art/CREDITS.md",
    "impl": true
   },
@@ -37,7 +43,7 @@
    "loop_offset": 0.0,
    "mode": "D dorian",
    "lufs": -19.0,
-   "true_peak": -6.2,
+   "true_peak": -6.92,
    "source": "ours: score in code (tools/music/score/), CC0 samples (VSCO 2 CE, VCSL, Karoryfer Meatbass and War Tuba) + our own synthesis and simulated rooms; art/CREDITS.md",
    "impl": true,
    "stems": [
@@ -55,7 +61,7 @@
    "loop_offset": 0.0,
    "mode": "D dorian",
    "lufs": -18.0,
-   "true_peak": -5.58,
+   "true_peak": -5.86,
    "source": "ours: score in code (tools/music/score/), CC0 samples (VSCO 2 CE, VCSL, Karoryfer Meatbass and War Tuba) + our own synthesis and simulated rooms; art/CREDITS.md",
    "impl": true,
    "stems": [
@@ -74,7 +80,7 @@
    "loop_offset": 0.0,
    "mode": "D dorian",
    "lufs": -21.0,
-   "true_peak": -8.89,
+   "true_peak": -8.8,
    "source": "ours: score in code (tools/music/score/), CC0 samples (VSCO 2 CE, VCSL, Karoryfer Meatbass and War Tuba) + our own synthesis and simulated rooms; art/CREDITS.md",
    "impl": true
   },
@@ -86,8 +92,8 @@
    "loop": true,
    "loop_offset": 1.875,
    "mode": "D aeolian",
-   "lufs": -17.04,
-   "true_peak": -1.99,
+   "lufs": -17.05,
+   "true_peak": -1.27,
    "source": "ours: score in code (tools/music/score/), CC0 samples (VSCO 2 CE, VCSL, Karoryfer Meatbass and War Tuba) + our own synthesis and simulated rooms; art/CREDITS.md",
    "impl": true,
    "stems": [
@@ -105,7 +111,7 @@
    "loop_offset": 0.0,
    "mode": "D dorian",
    "lufs": -18.0,
-   "true_peak": -4.59,
+   "true_peak": -4.7,
    "source": "ours: score in code (tools/music/score/), CC0 samples (VSCO 2 CE, VCSL, Karoryfer Meatbass and War Tuba) + our own synthesis and simulated rooms; art/CREDITS.md",
    "impl": true
   },
@@ -118,7 +124,7 @@
    "loop_offset": 0.0,
    "mode": "D aeolian",
    "lufs": -18.0,
-   "true_peak": -5.67,
+   "true_peak": -5.71,
    "source": "ours: score in code (tools/music/score/), CC0 samples (VSCO 2 CE, VCSL, Karoryfer Meatbass and War Tuba) + our own synthesis and simulated rooms; art/CREDITS.md",
    "impl": true
   },
@@ -140,7 +146,7 @@
    "loop_offset": 0.0,
    "mode": "G dorian",
    "lufs": -19.0,
-   "true_peak": -8.71,
+   "true_peak": -6.79,
    "source": "ours: score in code (tools/music/score/), CC0 samples (VSCO 2 CE, VCSL, Karoryfer Meatbass and War Tuba) + our own synthesis and simulated rooms; art/CREDITS.md",
    "impl": true,
    "stems": [
@@ -158,7 +164,7 @@
    "loop_offset": 0.0,
    "mode": "G dorian",
    "lufs": -18.0,
-   "true_peak": -2.69,
+   "true_peak": -3.42,
    "source": "ours: score in code (tools/music/score/), CC0 samples (VSCO 2 CE, VCSL, Karoryfer Meatbass and War Tuba) + our own synthesis and simulated rooms; art/CREDITS.md",
    "impl": true,
    "stems": [
@@ -176,7 +182,7 @@
    "loop_offset": 0.0,
    "mode": "G dorian",
    "lufs": -21.0,
-   "true_peak": -4.24,
+   "true_peak": -4.99,
    "source": "ours: score in code (tools/music/score/), CC0 samples (VSCO 2 CE, VCSL, Karoryfer Meatbass and War Tuba) + our own synthesis and simulated rooms; art/CREDITS.md",
    "impl": true
   },
@@ -189,7 +195,7 @@
    "loop_offset": 2.5,
    "mode": "G aeolian",
    "lufs": -16.99,
-   "true_peak": -4.31,
+   "true_peak": -1.04,
    "source": "ours: score in code (tools/music/score/), CC0 samples (VSCO 2 CE, VCSL, Karoryfer Meatbass and War Tuba) + our own synthesis and simulated rooms; art/CREDITS.md",
    "impl": true,
    "stems": [
@@ -206,8 +212,8 @@
    "loop": false,
    "loop_offset": 0.0,
    "mode": "G dorian",
-   "lufs": -18.0,
-   "true_peak": -3.34,
+   "lufs": -18.04,
+   "true_peak": -1.54,
    "source": "ours: score in code (tools/music/score/), CC0 samples (VSCO 2 CE, VCSL, Karoryfer Meatbass and War Tuba) + our own synthesis and simulated rooms; art/CREDITS.md",
    "impl": true
   },
@@ -220,7 +226,7 @@
    "loop_offset": 0.0,
    "mode": "G aeolian",
    "lufs": -18.0,
-   "true_peak": -6.46,
+   "true_peak": -6.42,
    "source": "ours: score in code (tools/music/score/), CC0 samples (VSCO 2 CE, VCSL, Karoryfer Meatbass and War Tuba) + our own synthesis and simulated rooms; art/CREDITS.md",
    "impl": true
   },

@@ -251,8 +251,12 @@ impl: true per CLAUDE.md "no magic numbers"); transitions are "next bar" except 
 - **The duck under spells (required, the long-term fix for masking):** the Music bus is lowered about 4 dB while
   the SFX bus plays a spell or impact, 10 ms attack, 250 ms release: an AudioEffectCompressor on the Music bus with
   `sidechain` = the SFX bus (threshold about -40 dB on the SFX level, ratio high enough to reach 4 dB, attack
-  10 ms, release 250 ms), or the same as a scripted volume ramp on each spell event. check.spell_masking(duck=
-  check.DUCK) measures the music under exactly this duck against the SFX reel; the files are judged both ways.
+  10 ms, release 250 ms), or the same as a scripted volume ramp on each spell event. In the final test the duck
+  is 8 dB (its texture is the densest; data/music.json depth_by_layer). Best as a frequency-selective duck: a
+  1-4 kHz band of an AudioEffectEQ on the Music bus ramped down on each spell event (with a short look-ahead or a
+  near-0 ms attack), so the bass and the air of the music stay. check.spell_masking(duck=...) measures the music
+  under this duck against the SFX reel (the gate), check.spell_masking_aligned what it does while each effect
+  sounds (9.2); the files are judged both ways.
 - **The bar-synced switch fade** (data/music.json `switch_fade_ms` 4): AudioStreamInteractive fades in beats:
   `fade_beats` = 0.0085 at 128 BPM, 0.0067 at 96 BPM, or FADE_DISABLED plus a 4 ms gain ramp.
 - **Stems are an alternative set, never mixed with the full files:** they are rendered from the same performance
@@ -550,11 +554,16 @@ and part of what Guy chooses between.
   (section strings crossfade two layers; long swells crossfade layers with the swell); one source and layer per
   slurred phrase with a continuous expression line; velocity chooses the timbre (the softest layer that needs at
   most 2.5 dB of lift; louder dynamics play a louder layer pulled down, never a soft layer turned up); a round-robin
-  pool per note (its takes, its other layers, a second section's takes, the neighbouring recorded notes) from which
-  the file this part has not played on this pitch in the last 2 s plays; drum strokes rotate every take of the
+  pool per note (its takes, its other layers, a second section's takes of the same note) from which the file this
+  part has not played on this pitch in the last 2 s plays, else the one heard longest ago (a take rotation, never
+  the file just heard); a pitch-shifted neighbouring recording stands in only for a note with a single file
+  (fourth fix round: before, fast ostinati were mostly shifted neighbours); drum strokes rotate every take of the
   articulation within 6 dB, ±1 dB and ±10 cents; onsets aligned by each sample's speaking time; legato joins at the attack end with an
   equal-power crossfade and occasional portamento; natural releases from the file's own release; a seating plan
-  (pan, width, row) for every section. Optional: write MIDI with mido for checking in a notation viewer.
+  (pan, width, row) for every section; parts keep their own top end (a gentle high shelf, Part.eq 'hs', where an
+  instrument is too present, never a low-pass at 2.5-3 kHz on an attack); parry rests are lifted off, not gated
+  (held notes release naturally over 0.3 s, plucks ring 0.2 s into the rest, and the notes before the rest send
+  5 dB more to the room, Note.send_db). Optional: write MIDI with mido for checking in a notation viewer.
 - **Our own synthesis** where no CC0 sample fits: the lithophone (modal synthesis, the slab undercut like a tuned
   bar so its overtones sit at 3x and 6x, in key on every note, with a 0.2 s trace of the stone's own 2.756x mode;
   the theme only; each stone set to its dynamic whatever its partials), drones (additive, slow bow-noise, gentle
@@ -620,12 +629,18 @@ The samples are not committed: only the rendered music is.
 - Parry rests: at least one beat every 4 bars where the music's short-term loudness falls 10 LU or more (A; and
   B except the final test). Nothing is played into a rest (no pad under it): the rest is the room's own decay.
 - Spell masking (the critic's measure, check.spell_masking against the SFX reel): under 15 % of spell events hidden
-  and a median gap over 8 dB in every battle layer, measured both with and without the game's duck (5.3).
-  Status (third fix round, measured, not met in every layer): hidden % without / with the 4 dB duck - courtyard
-  A 20.6 / 15.5, B 22.2 / 18.0, final 33.5 / 27.3; library A 14.9 / 10.3, B 22.7 / 18.0, final 40.2 / 34.0. The
-  reel's quietest quarter of events peaks below -39 dB in 1-4 kHz, so under 15 % needs the music's band near
-  -40 dB, which only the old heavy spell-window EQ reached (the production critic heard it as muffled). The
-  natural spectrum was kept; a deeper duck (or a lower music bus in the final test) is the in-game lever. Guy decides.
+  and a median gap over 8 dB in every battle layer, measured both with and without the game's duck (5.3). This is
+  the gate. Beside it, check.spell_masking_aligned (fourth fix round, from the game-fit critic): the same events,
+  each one's onset placed where the effect's 1-4 kHz envelope reaches 10 dB under its peak, the effect against the
+  (ducked) music over the 80 ms after it. The gate's windows start before the effect sounds, where no duck can act,
+  so a deeper duck barely moves the gate; the aligned column shows what the duck does while the effect sounds. The
+  gate's metric was not changed. The duck is per layer: 4 dB in A, B and the pre-final, 8 dB in the final test
+  (data/music.json integration.duck_under_sfx.depth_by_layer), best as a frequency-selective 1-4 kHz duck.
+  Status: measured in each build (screens/audio/music_ours_report.json: spell_masking, spell_masking_ducked,
+  spell_masking_aligned, spell_masking_aligned_ducked) and in the round's report to Guy. The finals do not pass
+  the gate: under 15 % there needs the music's 1-4 kHz band about 4-5 dB lower again, i.e. darker music, which the
+  production critic heard as muffled; their room comes from per-part dips (about 3 dB on the brass and strings
+  carrying the stretto / stroke, the contrabass bow noise) and the deeper duck. Guy decides by ear.
 
 ### 9.3 The independent music critic
 

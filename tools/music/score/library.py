@@ -54,11 +54,12 @@ def notes_from(seq, t0):
 
 def layer_a():
     s = Score('Library A: subject and answer', BPM, 4, 8, seed=201)
-    bsn = s.part('bassoon', 'bassoon_sus', 'motif', pan=-0.25, level=5.9, width=0.4, send=0.25,
-                  alt='cello_sus')
+    # fourth fix round: one player per voice. The bassoon keeps its voice for the whole layer (no cello stand-in:
+    # its countersubject and episode bass were re-voiced into notes the CC0 bassoon has, so no phrase leaves it)
+    bsn = s.part('bassoon', 'bassoon_sus', 'motif', pan=-0.25, level=5.9, width=0.4, send=0.25)
     rec = s.part('bass_recorder', 'brec_sus', 'motif', pan=0.25, level=4, width=0.4, send=0.3)
     # a low harp in place of the first pass's upright piano (closer to the paper-and-wood palette)
-    pno = s.part('low_harp', 'harp', 'low', pan=0.0, level=1.7, width=0.5, send=0.3, lp=2200)
+    pno = s.part('low_harp', 'harp', 'low', pan=0.0, level=1.7, width=0.5, send=0.3, eq=((3000, -4.0, 0.6, 'hs'),))
     bp = s.part('bass_pizz', 'bass_pizz', 'low', pan=0.15, level=7, send=0.2)
     # the brushed frame drum (pages turning), balanced as in the first fix round
     drum = s.part('brush', 'frame_drum', 'pulse', pan=0.1, level=0.8, width=0.4, send=0.2, lp=3200)
@@ -67,9 +68,10 @@ def layer_a():
     line(bsn, sub, base=0.55, span=0.2, gap=0.04)
     ans = cells(DOR, ANSWER, bar(3), flick=False, last=1.0)
     line(rec, ans, base=0.5, span=0.2, gap=0.04)
-    # countersubject on the bassoon against the answer
-    cs = notes_from([('Bb3', 1), ('A3', 0.5), ('G3', 0.5), ('A3', 1), ('F3', 1),
-                     ('G3', 1), ('E3', 1), ('A3', 1)], bar(3))
+    # countersubject on the bassoon against the answer, an octave down (the bassoon has nothing within 2 semitones
+    # of E3); bar 3 beat 3 is C3, not A (the A sat a minor ninth under the answer's held Bb)
+    cs = notes_from([('Bb2', 1), ('A2', 0.5), ('G2', 0.5), ('C3', 1), ('F2', 1),
+                     ('G2', 1), ('E2', 1), ('A2', 1)], bar(3))
     line(bsn, cs, base=0.48, span=0.15, gap=0.04)
     # episode (bars 5-8): the stroke's head in sequence, falling by step; the bassoon in contrary quarters
     ep_rec = notes_from([('D4', 1.5), ('A4', 0.5), ('Bb4', 1), ('A4', 0.5), ('E4', 0.5),
@@ -77,8 +79,9 @@ def layer_a():
                          ('Bb3', 1.5), ('F4', 0.5), ('G4', 1), ('F4', 0.5), ('C4', 0.5),
                          ('D4', 1), ('A3', 1), ('D4', 1)], bar(5))
     line(rec, ep_rec, base=0.5, span=0.2, gap=0.04)
-    ep_bsn = notes_from([('Bb2', 1), ('D3', 1), ('G3', 1), ('F3', 1), ('E3', 1), ('C3', 1), ('F3', 1), ('E3', 1),
-                         ('D3', 1), ('Bb2', 1), ('E3', 1), ('D3', 1), ('C3', 1), ('D3', 1), ('G2', 1)], bar(5))
+    # the episode bass an octave down (Bb1-G2), in the bassoon's own notes
+    ep_bsn = notes_from([('Bb1', 1), ('D2', 1), ('G2', 1), ('F2', 1), ('E2', 1), ('C2', 1), ('F2', 1), ('E2', 1),
+                         ('D2', 1), ('Bb1', 1), ('E2', 1), ('D2', 1), ('C2', 1), ('D2', 1), ('G2', 1)], bar(5))
     line(bsn, ep_bsn, base=0.48, span=0.15, gap=0.1)
     for b in range(1, 9):
         rest = b in (4, 8)    # parry rests: beat 4 of bars 4 and 8 is silent
@@ -97,22 +100,33 @@ def layer_a():
 
 
 B_HARM = ['Gm', 'F', 'Gm', 'C', 'Dm', 'Gm', 'C', 'Gm']
-LADDER = ['G2', 'A2', 'Bb2', 'C3', 'D3', 'E3', 'F3', 'G3']
-MAR = {'Gm': ('G2', 'D3', 'Bb2'), 'F': ('F2', 'C3', 'A2'), 'C': ('G2', 'C3', 'E3'), 'Dm': ('A2', 'D3', 'F2')}
+# fourth fix round: the ladder an octave lower (G1-G2; the cello pizz doubles it an octave up), so in bars 5-8 it stays
+# the bass instead of climbing over the harp and the bassoon
+LADDER = ['G1', 'A1', 'Bb1', 'C2', 'D2', 'E2', 'F2', 'G2']
+# the harp trio on the notes the VCSL concert harp has (B D F A C E G in alternating octaves: D2 F2 A2 C3 E3 G3 B3 D4);
+# only the Gm's Bb3 is a semitone from its recording (median shift was 1.97 st)
+MAR = {'Gm': ('G3', 'D4', 'Bb3'), 'F': ('F2', 'C3', 'A2'), 'C': ('C3', 'G3', 'E3'), 'Dm': ('D2', 'A2', 'F2')}
 
 
-def _b_voices(t0):
+def _b_voices(t0, low1=False, low3=False):
     """The three scribes' lines for 8 bars from beat t0: v1 (subject, then countersubject material), v2
-    (countersubject above, then the answer), v3 (the answer low, free counterpoint, the subject again)."""
+    (countersubject above, then the answer), v3 (the answer low, free counterpoint, the subject again).
+    Fourth fix round: low1 / low3 put the countersubject material (v1) or the low answer (v3) an octave lower when
+    the bassoon plays them, in notes it has (no phrase goes to a cello stand-in, so each scribe keeps its own
+    voice); bar 7 of v1 is F3 G3 (no E3 against the ladder's F); with low1 (B', bar 11 over the ladder's E) the
+    countersubject's beat-3 F is G."""
+    o1 = -12 if low1 else 0
     v1 = [cells(DOR, SUBJECT, t0 + bar(1)),
-          notes_from([('Bb3', 1), ('A3', 0.5), ('G3', 0.5), ('F3', 1), ('D3', 1),
-                      ('G3', 1), ('E3', 1), ('C4', 1.5)], t0 + bar(3)),
-          notes_from([('F3', 1), ('E3', 1), ('D3', 1), ('A3', 1), ('G3', 1.5), ('A3', 0.5), ('Bb3', 1), ('D3', 1),
-                      ('E3', 1), ('F3', 1), ('G3', 2), ('D3', 2), ('G3', 1)], t0 + bar(5))]
+          [(t, d, p + o1) for t, d, p in notes_from(
+              [('Bb3', 1), ('A3', 0.5), ('G3', 0.5), ('G3' if low1 else 'F3', 1), ('D3', 1),
+               ('G3', 1), ('E3', 1), ('C4', 1.5)], t0 + bar(3))],
+          [(t, d, p + o1) for t, d, p in notes_from(
+              [('F3', 1), ('E3', 1), ('D3', 1), ('A3', 1), ('G3', 1.5), ('A3', 0.5), ('Bb3', 1), ('D3', 1),
+               ('F3', 2), ('G3', 2), ('D3', 2), ('G3', 1)], t0 + bar(5))]]
     v2 = [notes_from([('Bb4', 1), ('A4', 0.5), ('G4', 0.5), ('A4', 1), ('F4', 1),
                       ('G4', 1), ('E4', 1), ('F4', 1.5)], t0 + bar(1)),
           cells(DOR, ANSWER, t0 + bar(5), flick=False, last=2.0, octave=0)]
-    v3 = [cells(DOR, ANSWER, t0 + bar(3), octave=-1, flick=False, last=1.5),
+    v3 = [cells(DOR, ANSWER, t0 + bar(3), octave=-2 if low3 else -1, flick=False, last=1.5),
           notes_from([('Bb2', 1), ('A2', 1), ('G2', 1), ('F2', 1), ('G2', 1), ('E2', 1), ('Bb2', 1), ('D3', 1)],
                      t0 + bar(5)),
           cells(DOR, SUBJECT, t0 + bar(7), flick=False, last=1.0)]
@@ -129,15 +143,14 @@ def layer_b():
     # spell events in the game-fit critic's reel), the harp trio 2 dB down
     cel = s.part('cellos', 'cello_sus', 'motif', pan=0.3, level=-3.8, width=0.6, send=0.25, lp=6000,
                  eq=((2500, -2.5, 0.9),))
-    bsn = s.part('bassoon', 'bassoon_sus', 'motif', pan=-0.25, level=1.8, width=0.4, send=0.25,
-                  alt='cello_sus')
+    bsn = s.part('bassoon', 'bassoon_sus', 'motif', pan=-0.25, level=1.8, width=0.4, send=0.25)
     rec = s.part('bass_recorder', 'brec_sus', 'motif', pan=0.15, level=0.5, width=0.4, send=0.3)
     bp = s.part('ladder_bass', 'bass_pizz', 'low', pan=0.1, level=7.9, send=0.2)
     cp = s.part('ladder_cello', 'cello_pizz', 'low', pan=0.4, level=4.2, send=0.2)
     hp = s.part('harp_trio', 'harp', 'pulse', pan=-0.4, level=4.7, width=0.5, send=0.25)
     drum = s.part('brush', 'frame_drum', 'pulse', pan=0.1, level=9.8, width=0.4, send=0.2, lp=3500)
-    v1, v2, v3 = _b_voices(0)
-    w1, w2, w3 = _b_voices(bar(9))
+    v1, v2, v3 = _b_voices(0, low3=True)            # B: the bassoon is v3, the low scribe
+    w1, w2, w3 = _b_voices(bar(9), low1=True)       # B': the bassoon is w1
     for ns in v1:
         line(cel, ns, base=0.6 if ns is v1[0] else 0.53, span=0.2, gap=0.04)
     for ns in v2 + w2:
@@ -156,7 +169,9 @@ def layer_b():
         cp.add(bar(b), 1, m(lad) + 12, 0.48)
         trio = MAR[B_HARM[(b - 1) % 8]]
         if B_HARM[(b - 1) % 8] == 'C' and lad[0] == 'F':
-            trio = ('G2', 'C3', 'F3')       # Csus4 under the ladder's F (no F against the harp's E a semitone away)
+            # bar 7: over the ladder's F the bar is F (F A C), so the subject's E4 is a passing seventh, not a
+            # semitone against a sus4's F (fourth fix round)
+            trio = MAR['F']
         for k, o in enumerate((0, 0.75, 1.5, 2.25, 3.0, 3.75)):
             if rest_bar and o >= 3.0:
                 break                                   # the parry rest: beat 4 of bar 8 / 16
@@ -179,11 +194,11 @@ def layer_prefinal():
     # the flick pp (about 10 dB under the first fix round): the last beat stays a breath before the floor gives way
     bsn = s.part('bassoon', 'bassoon_sus', 'motif', pan=-0.25, level=-2.0, width=0.4, send=0.2)
     bp.add(0, 1, 'G2', 0.6, grid=True, ring=1.6)
-    cp.add(0, 1, 'G3', 0.48, ring=1.6)
+    cp.add(0, 1, 'G2', 0.48, ring=1.6)        # the cello pizz's own G2 (G3 was 2 st from its recordings)
     # the breath is held, not dropped: a pp tasto G under the bar, and the bassoon's flick (D F) into the downbeat
     tasto.add(0, 3.9, 'G2', 0.34, swell='dim', rel=0.4)
-    bsn.add(3.5, 0.25, 'D3', 0.34)
-    bsn.add(3.75, 0.22, 'F3', 0.36, legato=True)
+    bsn.add(3.5, 0.25, 'D2', 0.34)            # an octave down: the bassoon's own F2 (D3 and F3 were 2 st off)
+    bsn.add(3.75, 0.22, 'F2', 0.36, legato=True)
     return s
 
 
@@ -194,7 +209,14 @@ F_HARM = ['Gm', 'F', 'Eb', 'Dm', 'Gm', 'F', 'Eb', 'Dm']
 # played by the cello and viola sections together (Part.rr_with): each note takes whichever section has a recording
 # nearest (G3 is the violas' own note, not a cello F3 pushed up 2 semitones), and their takes share one round-robin pool
 F_OST = {'Gm': ('G3', 'D3', 'Bb3'), 'F': ('F3', 'C4', 'A3'), 'Eb': ('Eb3', 'Bb3', 'G3'), 'Dm': ('D3', 'A3', 'F3')}
-F_ROOT = {'Gm': 'G1', 'F': 'F1', 'Eb': 'Eb2', 'Dm': 'D2'}
+# beats 3 to 4.25 (fourth fix round): the ostinato steps up with each entry's leaning note (Eb over Gm, Bb over F and
+# Dm), neighbour chords Eb/G, Bb/F and Bb/D, instead of holding the fifth a semitone under the lean
+F_OST_LEAN = {'Gm': ('G3', 'Eb3', 'Bb3'), 'F': ('F3', 'C4', 'Bb3'), 'Eb': ('Eb3', 'Bb3', 'G3'),
+              'Dm': ('D3', 'Bb3', 'F3')}
+# the lament bass stepwise in both octaves (fourth fix round: G1 F1 Eb2 D2 jumped a seventh in the middle): the
+# contrabass G1 F1 Eb1 D1 (VSCO's lowest note is E1, so Eb1 and D1 are 1 and 2 semitones from it), the War Tuba an
+# octave above on its own recorded notes
+F_ROOT = {'Gm': 'G1', 'F': 'F1', 'Eb': 'Eb1', 'Dm': 'D1'}
 # timpani tuned to each chord: root on the downbeat, fifth on the "and" of 3 (the CC0 drums span E2-G3)
 F_TIMP = {'Gm': ('G2', 'D3'), 'F': ('F2', 'C3'), 'Eb': ('Eb3', 'Bb2'), 'Dm': ('D3', 'A2')}
 # sixteenth pattern (index into F_OST): the copyist's dotted-eighth accents (0, 3, 6, 9, 12) across the 4/4 bar
@@ -212,25 +234,33 @@ def layer_final():
     the brushed frame drum. No bassoon (its CC0 set has no notes between C3 and G3: every entry was shifted 2
     semitones). Nothing is held longer than a subject note."""
     s = Score('Library final test: the library burns', BPM, 4, 8, seed=204)
-    vla = s.part('violas', 'viola_sus', 'motif', pan=-0.3, level=-15.0, width=0.6, send=0.25)
-    hrn = s.part('horn', 'horn_sus', 'motif', pan=-0.4, level=-5.0, width=0.5, send=0.35)
-    tbn = s.part('trombone', 'otbn_sus', 'motif', pan=-0.1, level=-12.0, width=0.5, send=0.3)
-    cel = s.part('cellos', 'cello_sus', 'motif', pan=0.3, level=-7.0, width=0.6, send=0.25)
-    ost = s.part('spic_ostinato', 'cello_spic', 'pulse', pan=0.3, level=-10.0, send=0.18, rr_with='viola_spic')
-    bs = s.part('bass_spic', 'bass_spic', 'low', pan=0.15, level=0.5, send=0.15)
+    # fourth fix round: the entries' 1.5-3.5 kHz dipped 3 dB per part (the stretto stem was the spell band's largest
+    # contributor), and the violas seated to the right of their place (the final measured 1.2 dB left-heavy)
+    vla = s.part('violas', 'viola_sus', 'motif', pan=0.3, level=-15.0, width=0.6, send=0.25, eq=((2300, -3.0, 0.8),))
+    hrn = s.part('horn', 'horn_sus', 'motif', pan=-0.12, level=-5.0, width=0.5, send=0.35, seat='own',
+                 eq=((2300, -3.0, 0.8), (1700, -2.0, 1.0)))       # nearer the centre: the loudest entry voice
+    tbn = s.part('trombone', 'otbn_sus', 'motif', pan=0.5, level=-12.0, width=0.5, send=0.3,
+                 eq=((2300, -3.0, 0.8),))
+    cel = s.part('cellos', 'cello_sus', 'motif', pan=0.3, level=-7.0, width=0.6, send=0.25, eq=((2300, -3.0, 0.8),))
+    ost = s.part('spic_ostinato', 'cello_spic', 'pulse', pan=0.3, level=-10.0, send=0.18, rr_with='viola_spic',
+                 eq=((2500, -3.0, 0.8),))
+    # the contrabass spiccato's bow noise was a quarter of the spell band's energy; its notes live under 300 Hz
+    bs = s.part('bass_spic', 'bass_spic', 'low', pan=0.15, level=0.5, send=0.15, eq=((2000, -6.0, 0.7),))
     tuba = s.part('tuba', 'wtuba_stac', 'low', pan=0.0, level=-2.0, send=0.25)
     timp = s.part('timpani', 'timpani', 'low', pan=-0.1, level=0.0, width=0.6, send=0.25, tight=0.3)
-    drum = s.part('brush', 'frame_drum', 'pulse', pan=0.1, level=1.0, width=0.4, send=0.2)
+    # the brushed frame drum: low-passed like A and B (fourth fix round: without it, and with the hand slaps on beats
+    # 4 and 4.5, a 6-16 kHz click 30 dB over the bed every bar, -21 dBFS above 8 kHz against the brief's -30)
+    drum = s.part('brush', 'frame_drum', 'pulse', pan=0.1, level=1.0, width=0.4, send=0.2, lp=5000)
     for i, c in enumerate(F_HARM):
         b = i + 1
-        ch = F_OST[c]
         for k, ix in enumerate(F_PAT):
             acc = k in F_ACC
+            ch = F_OST_LEAN[c] if 8 <= k <= 13 else F_OST[c]
             ost.add(bar(b) + 0.25 * k, 0.25, ch[ix], OST_ACC if acc else OST_PLAIN, ring=OST_RING)
         r = F_ROOT[c]
         for q in range(4):
             bs.add(bar(b, 1 + q), 0.5, r, 0.72 if q in (0, 2) else 0.55, grid=(q == 0), ring=0.3)
-        tuba.add(bar(b), 0.5, r, 0.62, grid=True, ring=0.45)
+        tuba.add(bar(b), 0.5, m(r) + 12, 0.62, grid=True, ring=0.45)
         if b in (4, 8):     # a pickup into the next phrase (the dominant's root)
             tuba.add(bar(b, 4.5), 0.5, 'D2', 0.5, ring=0.3)
         t1, t2 = F_TIMP[c]
@@ -238,8 +268,7 @@ def layer_final():
         timp.add(bar(b, 3.5), 0.5, t2, 0.5, ring=0.25)
         drum.add(bar(b), 0.5, 'Hit:L', 0.6, grid=True)
         drum.add(bar(b, 2.5), 0.5, 'HitMuted:S', 0.42)
-        drum.add(bar(b, 4), 0.5, 'Hand:S', 0.36)
-        drum.add(bar(b, 4.5), 0.5, 'Hand:L', 0.3)
+        drum.add(bar(b, 4), 0.5, 'HitMuted:S', 0.3)
     # the stretto: (bar, beat, voice, 'S'ubject / 'A'nswer, octave, cells): subject and answer alternate every bar,
     # then two-note heads close in on the half bars of bars 7-8
     entries = [(1, 1, vla, 'S', 0, None), (2, 1, hrn, 'A', -1, None), (3, 1, tbn, 'S', -1, None),
@@ -268,9 +297,11 @@ def final_hit():
 
 
 def sting_win():
-    """The subject's head in octaves landing on the open chord G-D-A-E. Second fix round: the critic found the G
-    weak in the mid register (the held chord was A and E over a G only in the bass), so the cellos double G3, a horn
-    holds G3 and D4, and the harp's spread puts G in each octave; E and A stay as the colour on top."""
+    """The subject's head in octaves over the open chord G-D-A-E. Fourth fix round (game-fit critic: the sting's
+    loudest moment came at 1.1 s, slower to read than the courtyard's 0.1 s, and its room tail was cut short): the
+    G chord is struck at once under the head (harp, contrabass pizz, cellos, horn), so the win reads in the first
+    half second; the upper colour (A, E on the harp, the bassoon's E4, the recorder's A4) blooms when the head lands;
+    longer rings and releases let the hall finish."""
     s = Score('Library win sting', BPM, 4, 3, seed=205)
     bsn = s.part('bassoon', 'bassoon_sus', 'motif', pan=-0.25, level=6.1, send=0.35)
     rec = s.part('bass_recorder', 'brec_sus', 'motif', pan=0.25, level=2.2, send=0.35)
@@ -281,18 +312,20 @@ def sting_win():
     head = notes_from([('G3', 0.75), ('D4', 0.25), ('E4', 0.75)], 0)
     line(bsn, head, base=0.6, span=0.1)
     line(rec, [(t, d, p + 12) for t, d, p in head], base=0.55, span=0.1)
+    # the G struck at once
+    for k, p in enumerate(['D2', 'G3', 'D4']):      # the harp on its own recorded notes (the G2 is the basses')
+        harp.add(0.03 * k, 2.0, p, 0.64, ring=2.0)
+    for p, v in (('G2', 0.56), ('D3', 0.5), ('G3', 0.58)):
+        cel.add(0, 4.25, p, v, swell='dim', rel=1.3)
+    hn.add(0, 4.25, 'G2', 0.52, swell='dim', rel=0.9)        # G2 and D3: recorded horn notes (G3, D4 were 2 st off)
+    hn.add(0, 4.25, 'D3', 0.46, swell='dim', rel=0.9)
+    bp.add(0, 2, 'G2', 0.68, ring=2.0)
+    # the head lands: the colour on top
     t = 1.75
-    # third fix round: the chord is held 2.5 beats (was 4) and rings shorter, so the sting has died (-40 dB) by
-    # 6 s (brief 5.1: 3-6 s; it was 7.9 s); the recorder's A4 is the last to let go, so the last thing heard is bright
-    for k, p in enumerate(['G2', 'D3', 'G3', 'A3', 'D4', 'E4', 'G4']):
-        harp.add(t + 0.04 * k, 2.5, p, 0.6 if p[0] == 'G' else 0.52, ring=1.4)
-    for p, v in (('G2', 0.5), ('D3', 0.46), ('G3', 0.55)):
-        cel.add(t, 2.5, p, v, swell='dim', rel=0.7)
-    hn.add(t, 2.5, 'G3', 0.5, swell='dim', rel=0.6)
-    hn.add(t, 2.5, 'D4', 0.42, swell='dim', rel=0.6)
-    bsn.add(t, 2.5, 'E4', 0.44, swell='dim', legato=True, rel=0.6)
-    rec.add(t, 3.0, 'A4', 0.42, swell='dim', rel=0.7)
-    bp.add(t, 2, 'G2', 0.6, ring=1.5)
+    for k, p in enumerate(['A4', 'E5', 'G5']):
+        harp.add(t + 0.04 * k, 2.5, p, 0.48, ring=2.6)
+    bsn.add(t, 2.5, 'E4', 0.44, swell='dim', legato=True, rel=1.2)
+    rec.add(t, 3.0, 'A4', 0.42, swell='dim', rel=1.4)
     return s
 
 

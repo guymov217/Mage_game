@@ -23,9 +23,15 @@ out = {'_about': 'Music files and the values the integration sets on each stream
        'integration': {
            'music_bus_reverb': False,
            'music_bus_reverb_why': 'the files carry their own simulated room; a bus reverb reverberates them twice',
-           'duck_under_sfx': dict(depth_db=4.0, attack_ms=10.0, release_ms=250.0, sfx_threshold_db=-40.0,
+           'duck_under_sfx': dict(depth_db=4.0, depth_by_layer=dict(a=4.0, b=4.0, prefinal=4.0, final=8.0),
+                                  attack_ms=10.0, release_ms=250.0, sfx_threshold_db=-40.0,
                                   how='Music bus AudioEffectCompressor with sidechain = SFX bus (or a scripted '
-                                      'volume ramp per spell/impact event); measured by check.spell_masking(duck=...)'),
+                                      'volume ramp per spell/impact event), deeper in the final test (8 dB: its '
+                                      'texture is the densest); best as a frequency-selective duck (a 1-4 kHz band '
+                                      'of an AudioEffectEQ on the Music bus ramped down on each spell event) so '
+                                      'the bass and air of the music stay. Measured by check.spell_masking(duck=...) '
+                                      '(the gate) and check.spell_masking_aligned (what the duck does while the '
+                                      'effect sounds)'),
            'switch_fade': 'switch_fade_ms 4: AudioStreamInteractive fade_beats = 4 ms in beats (0.0085 at 128 BPM, '
                           '0.0067 at 96 BPM) or FADE_DISABLED plus a 4 ms gain ramp',
            'stems': 'an alternative set: all stems of a layer, or the full layer file, never both together (stems '
@@ -35,7 +41,8 @@ out = {'_about': 'Music files and the values the integration sets on each stream
 t = rep['theme']
 out['files']['theme_own'] = dict(path='res://art/music/ours/theme_own.ogg', bpm=theme.BPM, bar_beats=4, beat_count=4 * t.get('bars', 45),
                                  loop=True, loop_offset=t['loop_offset_s'], mode='D dorian (B section D aeolian)',
-                                 lufs=t['lufs'], true_peak=t['tp'], source=SRC_OWN, impl=True)
+                                 lufs=t['lufs'], true_peak=t.get('ogg', {}).get('tp_file', t['tp']), source=SRC_OWN,
+                                 impl=True)
 for mod in (courtyard, library):
     mid = mod.__name__.split('.')[-1]
     r = rep[mid]
@@ -43,7 +50,9 @@ for mod in (courtyard, library):
         bars = r[layer].get('bars') or mod.LAYERS.get(layer, 1 if layer == 'prefinal' else 0)
         e = dict(path=f'res://art/music/ours/{mid}_{layer}_own.ogg', bpm=mod.BPM, bar_beats=4,
                  beat_count=4 * bars, loop=layer in ('a', 'b', 'final'), loop_offset=r[layer].get('loop_offset_s', 0.0),
-                 mode=mod.MODE_NAMES[layer], lufs=r[layer].get('lufs'), true_peak=r[layer].get('tp'),
+                 mode=mod.MODE_NAMES[layer], lufs=r[layer].get('lufs'),
+                 # the decoded OGG the game plays, the whole file (entry bar included)
+                 true_peak=r[layer].get('ogg', {}).get('tp_file', r[layer].get('tp')),
                  source=SRC_OWN, impl=True)
         if layer in ('a', 'b', 'final'):
             e['stems'] = [f'res://art/music/ours/stems/{mid}_{layer}_{s}_own.ogg'

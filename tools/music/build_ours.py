@@ -135,8 +135,10 @@ def main():
             battle.build(bank, w, globals())
         bank.drop_caches()
         gc.collect()
-    # the sampler's quality gates, per piece (omusic/check.py notes_report)
+    # the sampler's quality gates, per piece (omusic/check.py notes_report); every note's choice kept for the critics
     pieces = sorted({e['piece'].split('_')[0] for e in bank.log})
+    os.makedirs(WORK, exist_ok=True)
+    json.dump(bank.log, open(os.path.join(WORK, 'notelog_' + '_'.join(what) + '.json'), 'w'), default=float)
     for p in pieces:
         REPORT.setdefault(p, {})['sampler'] = check.notes_report([e for e in bank.log if e['piece'].startswith(p)])
         print(p, json.dumps(REPORT[p]['sampler']))
@@ -149,9 +151,28 @@ def main():
                 if os.path.exists(f):
                     y, _ = sf.read(f, dtype='float32')
                     off = int(round(REPORT[p].get(layer, {}).get('loop_offset_s', 0) * SR))
-                    REPORT[p][layer]['spell_masking'] = check.spell_masking(y, z, off)
-                    REPORT[p][layer]['spell_masking_ducked'] = check.spell_masking(y, z, off, duck=check.DUCK)
-                    print(p, layer, REPORT[p][layer]['spell_masking'], 'ducked', REPORT[p][layer]['spell_masking_ducked'])
+                    duck = dict(check.DUCK, depth_db=check.DUCK_DEPTH[layer])
+                    R = REPORT[p][layer]
+                    R['spell_masking'] = check.spell_masking(y, z, off)          # the official gate
+                    R['spell_masking_ducked'] = check.spell_masking(y, z, off, duck=duck)
+                    R['spell_masking_ducked']['duck_db'] = duck['depth_db']
+                    R['spell_masking_aligned'] = check.spell_masking_aligned(y, z, off)
+                    R['spell_masking_aligned_ducked'] = check.spell_masking_aligned(y, z, off, duck=duck)
+                    print(p, layer, 'official', R['spell_masking'], 'ducked', R['spell_masking_ducked'],
+                          'aligned', R['spell_masking_aligned'], 'aligned+duck', R['spell_masking_aligned_ducked'])
+    # every gate on the files the game plays (decoded OGG): true peak with the entry bar, seam step, HF events
+    for p in pieces:
+        if p == 'theme':
+            f = os.path.join(OUT, 'theme_own.ogg')
+            if os.path.exists(f) and 'loop_offset_s' in REPORT.get('theme', {}):
+                REPORT['theme']['ogg'] = check.ogg_gates(f, REPORT['theme']['loop_offset_s'])
+            continue
+        for layer in ('a', 'b', 'prefinal', 'final', 'win', 'lose'):
+            f = os.path.join(OUT, f'{p}_{layer}_own.ogg')
+            if os.path.exists(f) and layer in REPORT.get(p, {}):
+                REPORT[p][layer]['ogg'] = check.ogg_gates(f, REPORT[p][layer].get('loop_offset_s', 0.0),
+                                                          loop=layer in ('a', 'b', 'final'))
+                print(p, layer, 'ogg', REPORT[p][layer]['ogg'])
     rp = os.path.join(SCREENS, 'music_ours_report.json')
     old = json.load(open(rp)) if os.path.exists(rp) else {}
     old.update(REPORT)

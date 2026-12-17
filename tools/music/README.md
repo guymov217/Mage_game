@@ -32,9 +32,14 @@ python3 tools/music/partmeter.py score.courtyard:layer_b    # balance helper: lo
     pulled-down layer is darkened a little, a short note never brightened); section strings between two layers
     crossfade both (single notes and whole slurred phrases), long swells crossfade layers with the swell; one source
     and layer per slurred phrase (among the layers all its notes have) with a continuous expression line; a
-    round-robin pool per note (its takes, its other layers, a second section's takes via `Part.rr_with`, the
-    neighbouring recorded notes) from which the file this part has not played on this pitch in the last 2 s plays;
+    round-robin pool per note (its takes, its other layers, a second section's takes via `Part.rr_with`) from which
+    the file this part has not played on this pitch in the last 2 s plays, else the one heard longest ago (a take
+    rotation, never the file just heard); a shifted neighbouring recording stands in only for a note with a single
+    file heard within the last second;
     drum strokes rotate every take within 6 dB of the dynamic, ±1 dB, ±10 cents; every note ends with an 8 ms fade;
+    an explicit short release (`Note.rel` under 0.6 s) dies away over the recorded release; `Note.send_db` sends a
+    note more to the room (the parry rests, `parry()`); `Part.eq` takes peaking filters and high shelves
+    (`(hz, dB, slope, 'hs')`): no low-pass at 2-3 kHz on an attack;
     round-robins plus substitutes so a repeat never replays the file just heard; onsets moved early by each
     sample's speaking time; legato at the attack end with an equal-power crossfade (strings 75 ms, winds 40,
     brass 50) and occasional portamento on solo violin and cellos; natural releases from the file's own release;
@@ -54,7 +59,9 @@ python3 tools/music/partmeter.py score.courtyard:layer_b    # balance helper: lo
     join steps), `check` (loudness, bands, seams, and the quality
     gates: shift histogram, layer use, soft layers pushed over 3 dB, the same file within 2 s on the same pitch
     (counted against every earlier note in the window), 1/3-octave balance, low-band correlation, left/right
-    balance, spell masking against an SFX reel given as `ORDAN_SFX_REEL`, plain and under the game's duck
+    balance, spell masking against an SFX reel given as `ORDAN_SFX_REEL` (the gate `spell_masking`, and beside it
+    `spell_masking_aligned`, the effect against the music while it sounds; duck depth per layer `check.DUCK_DEPTH`,
+    8 dB in the final test), every gate again on the decoded OGG (`ogg_gates`), plain and under the game's duck
     (`check.DUCK`, brief 5.3), bar loudness and event jumps for the menu loop, sixteenth-grid flux).
   - `room` the first engine's synthesized room (its tail generator is reused for the bloom).
 - Outputs: `art/music/ours/*_own.ogg` (OGG q5, 48 kHz) and `stems/` (q4); `screens/audio/` the theme and the two
