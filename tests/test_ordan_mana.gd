@@ -87,10 +87,12 @@ func stroke(symbol: String, ending: String, size: float, noise: float, seed_v: i
 func clean(symbol: String, ending := "bolt") -> Stroke:
 	return stroke(symbol, ending, 0.25, 0.4, hash(symbol + ending) & 0xffff)
 
-## The crooked M that a player's sloppy hand draws (seeded): it reads between fire's M and ice's triangle.
+## Seeds CHOSEN to show each band once on screen and in this suite (a crooked M that reads between fire's M and ice's
+## triangle; one worse, below 0.45; one past reading, below 0.3). That crooked strokes from seeds nobody chose do mix is
+## tests/casting/test_failure_bands.gd and test_verify_phase2.test_v_crooked_unpicked_seeds.
 const CROOKED := ["M", 5048, 2.8]
-const BACKFIRE := ["M", 5017, 3.5]
-const CRUMBLE := ["M", 5003, 3.5]
+const BACKFIRE := ["M", 5040, 3.5]
+const CRUMBLE := ["M", 5021, 3.5]
 
 func _flashes(c: Courtyard) -> Array:
 	var out := []
@@ -211,7 +213,7 @@ func test_a_crooked_stroke_mixes_and_a_clean_one_does_not() -> void:
 	# a worse one crumbles: half the effect, the whole cost
 	cs.pool.mana = Tuning.f("mana.max")
 	var ev3 := await _cast(c, stroke(String(CRUMBLE[0]), "bolt", 0.25, float(CRUMBLE[2]), int(CRUMBLE[1])))
-	t.check(ev3 != null and ev3.spec.quality == RecognitionResult.Quality.CRUMBLE and ev3.result.accuracy < Tuning.f("quality.clean_min"), "a crooked M with no close second crumbles (%s)" % (("q%d %.2f" % [ev3.spec.quality, ev3.result.accuracy]) if ev3 != null else "none"))
+	t.check(ev3 != null and ev3.spec.quality == RecognitionResult.Quality.CRUMBLE and ev3.result.accuracy < Tuning.f("quality.clean_min"), "a worse M (below 0.45) crumbles (%s)" % (("q%d %.2f" % [ev3.spec.quality, ev3.result.accuracy]) if ev3 != null else "none"))
 	if ev3 != null:
 		t.check(_near(ev3.mana_before - ev3.mana_after, ev3.spec.mana_cost, 1e-4) and ev3.spec.mana_cost > 5.0, "at the full cost (%.2f)" % ev3.spec.mana_cost)
 	await _frames(60)

@@ -36,6 +36,7 @@ var identity := "adept"        # who he is drawn as (data/wizard_identities.json
 var hat: WizardHat             # his hat (WizardLook.dress)
 var hands := {}                # his hands drawn smooth with fingers over the forearms' cells (WizardLook.put_hands)
 var _tip_light: OmniLight3D
+var mana_glow := 1.0                 ## the share of the wand-tip glow his mana gives (set_mana_glow)
 var _wand: Weapon                # the wand he was given (kept when it leaves his hand: still drawn round)
 var _wand_draw: Node3D           # the wand drawn smooth and round over the weapon's voxels (never a stack of cubes)
 var _wand_len := -1              # how many of its voxels the drawing reaches (the run left from its foot)
@@ -263,6 +264,18 @@ func held_wand() -> Weapon:
 		return null
 	var wpn: Weapon = f.weapons.get(wand_side())
 	return wpn if wpn != null and is_instance_valid(wpn) else null
+
+
+## His mana reads at the wand's tip ("המאנה נראית כזוהר בקצה השרביט"): `frac` 0..1 of mana.max dims the tip's light and
+## shrinks its orb down to wizard.wand_glow_mana_min / wizard.wand_orb_mana_min of the full glow at empty (the Caster sets
+## it every physics step).
+func set_mana_glow(frac: float) -> void:
+	mana_glow = clampf(frac, 0.0, 1.0)
+	if _tip_light == null:
+		return
+	_tip_light.light_energy = Tuning.f("wizard.wand_glow_energy") * lerpf(Tuning.f("wizard.wand_glow_mana_min"), 1.0, mana_glow)
+	var k := lerpf(Tuning.f("wizard.wand_orb_mana_min"), 1.0, mana_glow)
+	_tip_orb.scale = Vector3.ONE * k
 
 
 func _update_glow() -> void:

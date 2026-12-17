@@ -182,9 +182,11 @@ static func extras(spec: SpellSpec) -> Dictionary:
 
 # ---------------------------------------------------------------- quality ("כשל הטלה")
 
-## The band for an accuracy (shared with the recognizer so both read the doc's table the same way).
-## 0.45..0.65 needs a close second symbol to mix with; without one there is nothing to mix and it crumbles
-## ("מתחת לסף יוצאת תערובת או תקלה, אף פעם לא כלום").
+## The band for an accuracy (shared with the recognizer so both read the doc's table the same way, "כשל הטלה").
+## 0.45..0.65 is a mixture of the two closest symbols: the reading and its runner-up (the recognizer gives every reading
+## in the band one, the nearest other symbol); only a reading with no other symbol at all (a caster who knows one
+## symbol) has nothing to mix with and crumbles. Below 0.45 it crumbles ("מתחת ל-0.45 הקסם מתפורר"), below 0.3 it
+## backfires ("ורק מתחת ל-0.3 יש תקלה").
 static func quality_band(accuracy: float, close_second: bool) -> int:
 	if accuracy >= Tuning.f("quality.clean_min"):
 		return RecognitionResult.Quality.CLEAN
@@ -195,8 +197,9 @@ static func quality_band(accuracy: float, close_second: bool) -> int:
 	return RecognitionResult.Quality.BACKFIRE
 
 
+## The reading has a second symbol to mix with: its runner-up, the closest other symbol ("שני הסמלים הקרובים").
 static func has_close_second(g: RecognitionResult.Glyph) -> bool:
-	return g != null and g.runner_up != "" and g.confidence - g.runner_up_confidence <= Tuning.f("quality.mixture_close_gap")
+	return g != null and g.runner_up != "" and g.runner_up != g.symbol
 
 
 ## The accuracy the grammar judges by: the recognizer's, minus the head-hit penalty while the head rings.

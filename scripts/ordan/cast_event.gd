@@ -17,6 +17,7 @@ var tip := Vector3.ZERO            ## the wand's tip at the release (where a Bol
 var aim_dir := Vector3.FORWARD     ## from the tip toward the lock point (unit)
 var hand := Stroke.Hand.RIGHT      ## the hand that cast it
 var time := 0.0                    ## the caster's clock at the release (seconds, physics time)
+var out_time := 0.0                ## when it leaves the wand: the release, or for an Echo casting.echo_preview_s later (its glyph shown first)
 var name_local := ""               ## the name as the player reads it (SpellNames, his language); spec.name is the English key
 var recognize_us := 0              ## what reading the stroke cost (profiling)
 # step 7: what the cast cost him and did to him (ManaPool, CastBody)

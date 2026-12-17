@@ -10,8 +10,10 @@ var age := 0.0
 var school_color := Color.WHITE
 
 
-## `text` over `w`'s head in colour `c` (the font: OrdanFonts.name_font for the player's language).
+## `text` over `w`'s head in colour `c` (the font: OrdanFonts.name_font for the player's language). A new name replaces
+## his earlier one (two names stacked over one hat read as two casts).
 static func spawn(w: Wizard, text: String, c: Color, code: String = "") -> SpellLabel:
+	clear(w)
 	var l := SpellLabel.new()
 	l.name = "SpellLabel"
 	l.wizard = w
@@ -36,6 +38,15 @@ static func spawn(w: Wizard, text: String, c: Color, code: String = "") -> Spell
 	l.top_level = true
 	l._place()
 	return l
+
+
+## Take `w`'s name off (a new stroke begins: the last spell's name does not hang over the next one).
+static func clear(w: Wizard) -> void:
+	if w == null or not is_instance_valid(w) or w.get_parent() == null:
+		return
+	for n: Node in w.get_parent().get_children():
+		if n is SpellLabel and (n as SpellLabel).wizard == w and not n.is_queued_for_deletion():
+			n.queue_free()
 
 
 func _anchor() -> Vector3:

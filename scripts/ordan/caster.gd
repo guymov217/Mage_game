@@ -17,6 +17,8 @@ extends Node
 ##   spell's execution (build step 5). Until then the release shows a placeholder: a flash at the wand's tip in the school
 ##   colour (CastFlash, no damage) and the spell's name above the caster in the player's language (SpellLabel, SpellNames).
 ##   A cancelled stroke casts nothing (CasterInput greys its trace). An Echo with nothing to repeat `fizzles`.
+##   An Echo (a tap) is paid and recorded at the tap, but its repeated glyph shows in the world for casting.echo_preview_s
+##   before `cast` goes out ("גם Echo מראה את הסמל שלו לפני שהוא יוצא"; CastEvent.out_time).
 ## Build step 7 ("מאנה, ריכוז וסיכון", "כשל הטלה", "פציעות משנות את ההטלה", "הטלה מעבר לשרביט": עמידה, ביטול):
 ##   MANA and FOCUS: his ManaPool steps on the physics clock (mana refills mana.regen_per_s from mana.regen_delay_s after a
 ##   cast; focus refills while he is not drawing and drains while he is); the release pays the SpellSpec's cost. Short of
@@ -74,6 +76,9 @@ var _lead_n := 0
 var _next_read := 0.0
 var _read_size := 0
 var _paused := false
+var _last_stroke: Stroke              ## the stroke of his last cast that was not an Echo (what an Echo shows before it goes out)
+var _last_trace_result: RecognitionResult
+var _pending: Array = []              ## Echoes shown and waiting to go out: [{ev, due, trace}]
 
 
 ## A caster for `ci`'s wizard: listens to its strokes.
@@ -126,6 +131,9 @@ func _physics_process(dt: float) -> void:
 	pool.drawing = input != null and input.drawing
 	pool.bleeding = CastBody.bleeding(wizard)
 	pool.step(dt)
+	_echo_out()
+	if wizard != null and is_instance_valid(wizard):
+		wizard.set_mana_glow(pool.mana / maxf(Tuning.f("mana.max"), 1e-6))   # mana reads at the wand's tip
 	if wizard == null or wizard.f == null:
 		return
 	# a fall costs focus once, as he goes down
@@ -197,6 +205,7 @@ func _on_hit(_f: Fighter, res: Dictionary) -> void:
 
 func _process(_dt: float) -> void:
 	if input != null and input.drawing and input.stroke != null and input.trace != null and is_instance_valid(input.trace):
+		input.trace.set_blur(1.0 if head_hit() else 0.0)   # "מכה בראש: הקו מטושטש"
 		_live()
 
 
@@ -209,6 +218,7 @@ func _on_started(_hand: int, _lock: Vector3) -> void:
 	_read_size = 0
 	_paused = false
 	pool.begin_draw()
+	SpellLabel.clear(wizard)   # the last spell's name goes as the next stroke begins
 
 
 ## The live reading and the comma's blink, once a frame while drawing.
@@ -249,7 +259,7 @@ func _live() -> void:
 			tr.set_part_color(part, tr.part_color(part - 1))
 		return
 	var t0 := Time.get_ticks_usec()
-	var r := recognizer.live(s)
+	var r := recognizer.live(s, read_opts())   # the symbols he may draw: the trace never takes a school he cannot cast
 	var us := Time.get_ticks_usec() - t0
 	live_reads += 1
 	live_us_total += us
@@ -294,10 +304,15 @@ func _on_cancelled(s: Stroke, _lock: Vector3) -> void:
 
 
 ## What `s` would cast if it were released now (read and composed, nothing paid or remembered); null for nothing.
+## A stroke that has not left the press (what the release would read as an Echo tap) is nothing yet: the cancel is a
+## feint of a spell being DRAWN ("הקסם מתבטל ו-30% מהמאנה חוזרים"), so a press the player thinks better of costs no
+## mana (it still costs the cancel's focus).
 func estimate(s: Stroke) -> SpellSpec:
 	if s == null or s.size() < 2:
 		return null
 	var r := recognizer.recognize(s, read_opts())
+	if r.echo:
+		return null
 	_fill_ctx(s, r)
 	pool.sync(ctx)
 	return Grammar.compose(r, ctx)
@@ -363,10 +378,63 @@ func _on_released(s: Stroke, lock: Vector3) -> void:
 	_final_colors(r, spec)
 	last_event = ev
 	events.append(ev)
+	if r.echo and repeated != null:
+		# an Echo shows its glyph above the wand for casting.echo_preview_s before it goes out ("גם Echo מראה את הסמל שלו
+		# לפני שהוא יוצא", "מהירות בלי לאבד את הקסם"): the foe always reads what is coming. Paid and committed now.
+		ev.out_time = clock + Tuning.f("casting.echo_preview_s")
+		_pending.append({"ev": ev, "trace": _echo_preview(lock)})
+		return
+	ev.out_time = clock
+	_last_stroke = s
+	_last_trace_result = r
+	_go_out(ev)
+
+
+## The spell leaves the wand: the placeholder (flash and name) and `cast`.
+func _go_out(ev: CastEvent) -> void:
+	var spec := ev.spec
 	if show_placeholder and wizard.get_parent() != null:
-		CastFlash.spawn(wizard.get_parent(), tip, spec.color, spec.size_class, aim, flash_look(spec))
+		CastFlash.spawn(wizard.get_parent(), ev.tip, spec.color, spec.size_class, ev.aim_dir, flash_look(spec))
 		SpellLabel.spawn(wizard, ev.name_local, spec.color, language)
 	cast.emit(ev)
+
+
+## The repeated spell's glyph, redrawn in the world where he draws (the trace's place in front of the wand), in its final
+## colours, held until the Echo goes out.
+func _echo_preview(lock: Vector3) -> WandTrace:
+	if _last_stroke == null or wizard.get_parent() == null:
+		return null
+	var tr := WandTrace.start(wizard, lock, _last_stroke)
+	tr.centre_px = tr.box_centre()
+	tr.flash()
+	if _last_trace_result != null:
+		for i in tr.part_count():
+			var g: RecognitionResult.Glyph = _last_trace_result.glyphs[mini(i, _last_trace_result.glyphs.size() - 1)] if not _last_trace_result.glyphs.is_empty() else null
+			var sch := Grammar.school_of(g) if g != null else ""
+			if sch != "":
+				tr.set_part_color(i, school_color(sch))
+	return tr
+
+
+## Echoes whose preview is over go out (from the wand where it is now).
+func _echo_out() -> void:
+	while not _pending.is_empty() and clock + 1e-6 >= float((_pending[0]["ev"] as CastEvent).out_time):
+		var p: Dictionary = _pending.pop_front()
+		var ev: CastEvent = p["ev"]
+		if wizard != null and is_instance_valid(wizard):
+			ev.tip = wizard.tip()
+			var aim := ev.lock_point - ev.tip
+			if aim.length() > 0.01:
+				ev.aim_dir = aim.normalized()
+		var tr: WandTrace = p["trace"]
+		if tr != null and is_instance_valid(tr):
+			tr.release()
+		_go_out(ev)
+
+
+## An Echo shown and not yet gone out (tests, the HUD).
+func echo_pending() -> bool:
+	return not _pending.is_empty()
 
 
 ## The release shows what was read: each part of the trace in its glyph's colour (a part past the last glyph, the

@@ -24,6 +24,7 @@ var released := false
 var fade := 1.0                   # 1 while drawn and at the release, down to 0 over trace.fade_s, then freed
 var color := Color.WHITE          # the whole trace's colour (set_trace_color); parts may differ (part_colors)
 var dim := 1.0                    # brightness against a live trace (a cancelled one: trace.cancel_energy, grey ash)
+var blur := 0.0                   # 0..1: a ringing head blurs the line ("מכה בראש: הקו מטושטש"): wider, softer, no hot core
 var part_starts: Array[int] = [0] # the index in pts where each part starts (a comma starts the next)
 var part_colors: Array[Color] = []
 var flash_k := 0.0                # the comma's blink: 1 at the flash, down to 0 over trace.comma_flash_s
@@ -219,6 +220,16 @@ func color_at(k: int) -> Color:
 
 
 ## The comma's blink: the line flares for trace.comma_flash_s.
+## A blow to his head blurs the line while it rings (Caster: injury.head_hit_s): 0 = sharp, 1 = fully blurred.
+func set_blur(b: float) -> void:
+	b = clampf(b, 0.0, 1.0)
+	if is_equal_approx(b, blur):
+		return
+	blur = b
+	_rebuild()
+	_apply()
+
+
 func flash() -> void:
 	flash_k = 1.0
 	_apply()
@@ -312,10 +323,10 @@ func _apply() -> void:
 	_core_mat.set_shader_parameter("tint", Color(1.0, 1.0, 1.0, 1.0))
 	_core_mat.set_shader_parameter("energy", e)
 	_core_mat.set_shader_parameter("fade", fade)
-	_core_mat.set_shader_parameter("soft", 0.6)
+	_core_mat.set_shader_parameter("soft", 0.6 + Tuning.f("trace.head_hit_blur_soft") * blur)
 	_core_mat.set_shader_parameter("sat", Tuning.f("trace.saturation"))
 	_halo_mat.set_shader_parameter("sat", Tuning.f("trace.saturation"))
-	_core_mat.set_shader_parameter("hot", Tuning.f("trace.hot_core") * (1.0 + Tuning.f("trace.comma_flash_gain") * flash_k))
+	_core_mat.set_shader_parameter("hot", Tuning.f("trace.hot_core") * (1.0 + Tuning.f("trace.comma_flash_gain") * flash_k) * (1.0 - Tuning.f("trace.head_hit_blur_hot") * blur))
 	_halo_mat.set_shader_parameter("tint", Color(1.0, 1.0, 1.0, Tuning.f("trace.halo_alpha")))
 	_halo_mat.set_shader_parameter("energy", e * 0.9)
 	_halo_mat.set_shader_parameter("fade", fade)
@@ -374,7 +385,8 @@ func _rebuild() -> void:
 	for k in pts.size():
 		local.append(local_of(pts[k]))
 		cols.append(line_color(k))
-	core.mesh = ribbon(local, Tuning.f("trace.width_m") * 0.5, cols)
-	halo.mesh = ribbon(local, Tuning.f("trace.halo_width_m") * 0.5, cols)
+	var widen := 1.0 + Tuning.f("trace.head_hit_blur_widen") * blur
+	core.mesh = ribbon(local, Tuning.f("trace.width_m") * 0.5 * widen, cols)
+	halo.mesh = ribbon(local, Tuning.f("trace.halo_width_m") * 0.5 * widen, cols)
 	if sparks != null and not local.is_empty():
 		sparks.position = local[local.size() - 1]
