@@ -264,32 +264,32 @@
         6
       ],
       "land": [
-        0.4,
-        0.8
+        0.6,
+        0.95
       ],
       "elev_deg": [
         8.0,
         24.0
       ],
-      "spread_k": 0.9,
+      "spread_k": 1.0,
       "gravity": -12.0,
       "friction": 0.7,
       "rot_step_frames": 6,
       "skid_step_frames": 9,
       "cells": [
         [
-          2,
-          2,
-          2
+          3,
+          3,
+          3
         ],
         [
-          3,
-          3,
-          2
+          4,
+          4,
+          3
         ],
         [
-          3,
-          3,
+          5,
+          5,
           3
         ]
       ],
@@ -302,7 +302,7 @@
       "sink_frames": 8,
       "land_dust_max": 3
     },
-    "doc": "bible 4.2 earth = a spray of grit and 3-6 L chunks skidding along the floor; 2.2 Earth: inert mass, 90 deg stepped tumble (a step every 6 frames), g -12 (heavier than real), dark shaded blocks bound by glowing seams that flash once and die, never glowing dust; the first 3 chunks to land kick dust (the draw-call budget, 6.11)"
+    "doc": "bible 4.2 earth = a spray of grit and 3-6 L chunks skidding along the floor; 2.2 Earth: inert mass, chunks of L voxels 3x3 small, 4x4 medium, 5x5 great (corners missing; 3 deep so a great cone keeps the 800-voxel budget), 90 deg stepped tumble (a step every 6 frames), g -12 (heavier than real), dark shaded blocks bound by glowing seams that flash once and die, never glowing dust; the first 3 chunks to land kick dust (the draw-call budget, 6.11); they land 60-95% down the cone and skid on, so they come to rest beside and past a wizard standing in it"
   },
   "burst.air": {
     "value": {
@@ -909,26 +909,26 @@
       "spin": 2.5,
       "cams": {
         "side": {
-          "side_m": 2.9,
-          "up_m": 2.5,
-          "back_m": 1.9,
+          "side_m": 3.4,
+          "up_m": 3.0,
+          "back_m": 0.9,
           "look_up_m": 0.7,
-          "look_k": 0.6,
+          "look_k": 0.5,
           "fov": 50.0
         },
         "tip": {
-          "side_m": 1.45,
+          "side_m": 1.75,
           "up_m": 0.35,
           "front_m": 0.3,
           "look_ahead_m": 0.15,
           "fov": 46
         },
         "video": {
-          "side_m": 3.2,
-          "up_m": 2.5,
-          "back_m": 2.2,
+          "side_m": 3.8,
+          "up_m": 2.9,
+          "back_m": 1.3,
           "look_up_m": 0.7,
-          "look_k": 0.6,
+          "look_k": 0.5,
           "fov": 50.0
         }
       },

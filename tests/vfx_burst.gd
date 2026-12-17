@@ -20,11 +20,14 @@ var names := {}                     # row -> the spell's name
 var _cap_layer: CanvasLayer = null
 var _cap_name: Label = null
 var _cap_sub: Label = null
+var _still_scale := 1.0             # (SLOWMO for the stills runs only from the cast on: the wait before it runs at speed)
 
 
 func _ready() -> void:
 	_bl = BurstFx.dict(BL)
 	super._ready()
+	_still_scale = director.feel.base_time_scale
+	_set_scale(1.0)
 	match scene:
 		"burst_matrix":
 			moments = _matrix()
@@ -130,7 +133,15 @@ func _breel() -> Array:
 
 # ------------------------------------------------------------------------------------------------ the run
 
+func _set_scale(k: float) -> void:
+	if video:
+		return
+	director.feel.base_time_scale = k
+	Engine.time_scale = k
+
+
 func _begin(m: Dictionary) -> void:
+	_set_scale(1.0)
 	super._begin(m)
 	_reset_props()
 	if _cap_name != null:
@@ -140,6 +151,7 @@ func _begin(m: Dictionary) -> void:
 
 func _play(m: Dictionary) -> void:
 	ms.played = true
+	_set_scale(_still_scale)
 	var p: Array = m.play
 	var fx := play(String(p[0]), "burst", int(p[1]), float(p[2]), String(p[3]), "body", p[4])
 	var cs := []

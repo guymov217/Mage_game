@@ -363,6 +363,9 @@ static func cone_cubes(sc: String, a: float, p: Dictionary, pl: Dictionary, seed
 			return _ice(a, p, pl, seed_, pal)
 		"telekinesis":
 			return _tk(a, p, pl, seed_, pal)
+		# TODO(blades): the Blades school is not in the toolkit on this base (no school data, palette or bolt yet), so it
+		# has no Burst. When it lands: a fan of thin edge-lit slashes from the wand tip (a "blades" plan + data block
+		# burst.blades, its own _blades() here), cutting what stands in the cone, no light, and a row in the lab's matrix.
 	return []
 
 
