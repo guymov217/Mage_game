@@ -7,9 +7,10 @@ extends StaticBody3D
 ##     ray) with no mask changed anywhere; friction ward.friction, bounce ward.bounce. It is not a Breakable: nothing
 ##     breaks it, and StructureHits' blasts are cut by it;
 ##   - seen, never invisible: the ward line (carved posts every ward.post_step_m with a faint inlaid glow, drawing only),
-##     the proximity shimmer (the lattice fades in under any wizard within ward.show_m: ward.near_alpha at 0.5 m), and
-##     ripples where something strikes it (a skin Area3D 0.3 m in front of each plane reports bodies arriving faster
-##     than ward.touch_min_mps; StructureHits reports blasts; `touched` is the one entry);
+##     the proximity shimmer (its veil fades in under any wizard within ward.show_m: ward.near_alpha at 0.5 m; the look
+##     is ward.style: 0 woven light, 1 leaded veil, 2 aurora script), and ripples where something strikes it (a skin
+##     Area3D 0.3 m in front of each plane reports bodies arriving faster than ward.touch_min_mps; StructureHits reports
+##     blasts; `touched` is the one entry); a plane is drawn only while something is near it;
 ##   - its sound: the "ward" grain set (harmonic, low, never a crack) by the hit's power.
 ## Planes: x0, x1 (west, east), z0, z1 (north, south), the lid at `lid`. Deterministic: its look is no part of play.
 
@@ -25,6 +26,8 @@ var drawn := false
 var touches := 0                   # every touch reported (tests)
 var wizards: Array = []            # what the shimmer follows (Node3D; the first four)
 var _mats: Array = []              # ShaderMaterial per plane
+var _shows: Array = []             # [MeshInstance3D, normal, a point of the plane] per plane: hidden while nothing is near
+var style := 0                     # the look (ward.style)
 var _rip: Array = []               # [pos, age, power] per slot
 var _rip_next := 0
 var _skin_last := {}               # body instance id -> ms of its last ripple
@@ -40,6 +43,7 @@ static func build(holder: Node3D, box: Dictionary, drawn_: bool) -> AcademyWard:
 	w.lid = float(box.get("lid", Tuning.f("ward.lid_m")))
 	w.floor_y = float(box.get("floor_y", -0.2))
 	w.drawn = drawn_
+	w.style = Tuning.i("ward.style")
 	w.collision_layer = VoxelPart.LAYER_WORLD | SpellLayers.LAYER_WARD
 	w.collision_mask = 0
 	var pm := PhysicsMaterial.new()
@@ -97,6 +101,11 @@ func _planes() -> void:
 		m.set_shader_parameter("ripple_s", Tuning.f("ward.ripple_s"))
 		m.set_shader_parameter("ripple_alpha", Tuning.f("ward.ripple_alpha"))
 		m.set_shader_parameter("ward_color", ward_color())
+		m.set_shader_parameter("deep_color", _rgb("ward.deep_rgb"))
+		m.set_shader_parameter("flare_color", _rgb("ward.flare_rgb"))
+		m.set_shader_parameter("style", style)
+		for k in ["depth_m", "drift_mps", "weave_m", "pane_m", "glyph_m"]:
+			m.set_shader_parameter(k, Tuning.f("ward." + k))
 		var mi := MeshInstance3D.new()
 		mi.name = "Shimmer_" + String(p[0])
 		var qm := QuadMesh.new()
@@ -115,13 +124,26 @@ func _planes() -> void:
 		mi.mesh = qm
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		mi.position = (p[1] as Vector3) + n * (Tuning.f("ward.thick_m") * 0.5 + 0.01)
+		mi.visible = false
 		add_child(mi)
 		_mats.append(m)
+		_shows.append([mi, n, mi.position])
+
+
+## The look: 0 woven light, 1 leaded veil, 2 aurora script (drawing only).
+func set_style(s: int) -> void:
+	style = s
+	for m: ShaderMaterial in _mats:
+		m.set_shader_parameter("style", s)
 
 
 ## The academy's brass-parchment (C* <= 25: never a school's colour; tested against every launch school).
 static func ward_color() -> Color:
-	var c: Array = Tuning.arr("ward.color_rgb")
+	return _rgb("ward.color_rgb")
+
+
+static func _rgb(key: String) -> Color:
+	var c: Array = Tuning.arr(key)
 	return Color(float(c[0]), float(c[1]), float(c[2]))
 
 
@@ -239,6 +261,23 @@ func _process(dt: float) -> void:
 		var p: Vector3 = r[0]
 		rp.append(Vector4(p.x, p.y, p.z, float(r[1]) if float(r[1]) <= Tuning.f("ward.ripple_s") else -1.0))
 		pw.append(float(r[2]))
+	# A plane is drawn only while a wizard is within show_m of it or a live ripple can reach it: nobody near, no cost.
+	var reach := Tuning.f("ward.ripple_mps") * Tuning.f("ward.ripple_s")
+	var show := Tuning.f("ward.show_m")
+	for e: Array in _shows:
+		var n: Vector3 = e[1]
+		var o: Vector3 = e[2]
+		var on := false
+		for v: Vector4 in wz:
+			if v.w > 0.5 and absf((Vector3(v.x, v.y, v.z) - o).dot(n)) < show:
+				on = true
+				break
+		if not on:
+			for r: Vector4 in rp:
+				if r.w >= 0.0 and absf((Vector3(r.x, r.y, r.z) - o).dot(n)) < reach:
+					on = true
+					break
+		(e[0] as MeshInstance3D).visible = on
 	for m: ShaderMaterial in _mats:
 		m.set_shader_parameter("wizards", wz)
 		m.set_shader_parameter("ripples", rp)

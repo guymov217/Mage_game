@@ -525,11 +525,88 @@ Three layers of reading, cheapest first:
 1. **The ward line (always visible):** a row of ward stones on the bedrock at the ward's foot and on the parapet line
    where it rises above walls: small carved posts every 2 m with a faint inlaid glow (emission <= 0.2 luma, the academy's
    brass-parchment hue). Once a wall is breached, a player sees the line before anything else beyond the breach.
-2. **Proximity shimmer:** the lattice (below) fades in when a wizard (any) is within `ward.show_m` (3.0 m) of a plane:
+2. **Proximity shimmer:** the veil (below) fades in when a wizard (any) is within `ward.show_m` (3.0 m) of a plane:
    alpha 0 at 3 m, `ward.near_alpha` (0.35) at 0.5 m, under the wizard's position (a soft disc of radius 2.5 m on the
    plane). The shader receives up to 4 wizard positions (uniform array).
 3. **Hit ripple:** a spell, a piece, a body hitting it starts a ripple ring at the contact: expanding at 6 m/s for 0.6 s,
-   peak alpha 0.6, a bright core at the contact for 3 frames (the impact frame), then a fading hexagonal afterimage. Up to
+   peak alpha 0.6, a bright core at the contact for 3 frames (the impact frame), then a fading wake behind the ring; the ring bends the pattern as it passes. Up to
+   8 ripples at once (uniform array, oldest replaced). Hits come from: the spell impact code (a missile's collider `is
+   AcademyWard` -> `ward.touched(at, power)`), and a skin Area3D 0.3 m in front of each plane (layer 0, mask BODY |
+   RUBBLE | WEAPON) whose `body_entered` reports bodies arriving faster than `ward.touch_min_mps` (1.5).
+
+The veil (shaders/academy_ward.gdshader, procedural, no textures; the honeycomb lattice it replaces read as flat and
+foreign to the academy). Three concept looks behind one switch, `ward.style`, for Guy to choose from (the bible's 6.5
+line on "large faint square cells" follows his choice):
+
+- **0 Woven light:** a loose tapestry of slubbed threads of light, warp and weft, wandering and fraying, over-under at
+  the crossings (the thread beneath dims), small carved rune knots (voxel-stepped) on about one crossing in seven; three
+  woven layers at three depths (0, 0.45 and 1 x `ward.depth_m`) that drift slowly apart (`ward.drift_mps`); a hit plucks
+  the threads (they brighten and bend with the ring). Thread spacing `ward.weave_m`.
+- **1 Leaded veil:** large irregular panes (`ward.pane_m`, taller than wide) of faint old glass (streaks, seeds) in a
+  hand-bent leading whose two edges catch the light (one more than the other, as the moon falls; brighter edge-on); most
+  panes hold an engraved sigil (rings, spokes, an inner polygon, dots; a lit lip on the engraving) turning slowly, seen
+  through the glass at a depth and shifted by the pane's own lean (refraction), its ghost and a soft glow deeper in; a
+  hit runs light along the leading with the ring.
+- **2 Aurora script:** a curtain of soft vertical folds and fine rays swaying slowly, lines of an original runic script
+  (a stem and one to three branches per glyph: bars, diagonals, hooks; voxel-stepped) rising through it at two depths,
+  in phrases with gaps between words, motes climbing; a hit makes the script flare and pushes it out with the ring.
+
+Common to all three: unshaded, blended by alpha (never an additive blob, albedo <= 1 so it never blooms), colours of
+C* <= 25: the academy's brass-parchment (`ward.color_rgb`) in front, a cool moon-grey (`ward.deep_rgb`, no green or lilac cast) for what lies deep,
+a warm ivory (`ward.flare_rgb`) only in the impact core and the brightest highlights. Depth is parallax (each layer's
+pattern is offset by the view: `uv + view_t * depth`), the deeper layers dimmer, cooler and softer, and a veil seen
+edge-on reads thicker (fresnel). Grain: nothing is perfectly even. The disc under a wizard has a ragged rim (its heart
+is the documented rule above). It must not read as any school: not the air school's pale streaks, not levitation's
+lilac, not ice shards (critic check plus a test that its colour and its deep colour are at least `ward.min_school_dE`
+(20, CIEDE2000) from every launch school's colour in data/schools.json). Its shape languages (threads, leading, script
+fixed to the wall, never moving with the camera) are used by no spell, and none is the player's Ward (a pane of square
+light tiles in front of the camera).
+
+Readability rule (tested):** what breaks through never looks like stone; what looks like stone never breaks through.
+Through-layers are wood (boards with visible gaps and joists seen from below) or ice (translucent, with the water's
+colour under it). Every through-layer node carries the meta `through` and its asset a `through_marker` visual (an edge
+trim: the wood's end grain, the ice's rim). There is no wooden floor in reach over bedrock, and no stone floor over a void.
+
+---
+
+## 9. The academy ward (the arena bound)
+
+Naming: the arena bound is `AcademyWard` everywhere in code and docs, never "Ward" alone: "Ward" is the player's shield
+spell (DESIGN "Ward", the empty hand), which goes out in the final test at 60 s. The academy ward NEVER goes out.
+
+### 9.1 Placement
+
+A closed box around the playable volume: four vertical planes and an optional lid (`ward.lid_m`: the courtyard is open to
+the sky, so its lid is at 12 m; the library's is above its vault). Each vertical plane stands BEHIND the outer wall AND
+the structure behind it (section 10): at `ward.behind_m` (>= 2.4 m) behind the outer wall's outer face. Nothing that can
+be broken stands outside the ward; what is outside is scenery (drawing only, unreachable by any spell or piece), and
+nothing inside rests on anything outside (validated: section 6.6).
+
+### 9.2 Collision
+
+One StaticBody3D, `collision_layer = LAYER_WORLD | SpellLayers.LAYER_WARD` (1 | 128), `collision_mask = 0`, thin boxes
+(0.2 m) per plane. Because it is on the WORLD layer, everything that meets the world meets it, with no mask change
+anywhere: a wizard's parts (and his ground ray), missiles (Weapons collide with WORLD: they stop and burst on it),
+rubble and falling blocks, the dead, the magister camera's ray (the camera never leaves the arena). It is not a
+Breakable: `Combat` and `StructureHits` ignore it (`is Breakable` is false). An area blast does not pass it (the query
+for Breakables beyond it is cut by a ray test from the blast centre to the candidate, ward layer only).
+
+Physics material: friction 0.4, bounce 0.25 (a magical give: a thrown wizard or block rebounds a little rather than
+stopping dead). A wizard slammed into it takes the blow Combat computes for any wall; the ward is not softer or harder
+than stone (no ring-out, no free hits).
+
+### 9.3 Seen, never invisible
+
+Three layers of reading, cheapest first:
+
+1. **The ward line (always visible):** a row of ward stones on the bedrock at the ward's foot and on the parapet line
+   where it rises above walls: small carved posts every 2 m with a faint inlaid glow (emission <= 0.2 luma, the academy's
+   brass-parchment hue). Once a wall is breached, a player sees the line before anything else beyond the breach.
+2. **Proximity shimmer:** the veil (below) fades in when a wizard (any) is within `ward.show_m` (3.0 m) of a plane:
+   alpha 0 at 3 m, `ward.near_alpha` (0.35) at 0.5 m, under the wizard's position (a soft disc of radius 2.5 m on the
+   plane). The shader receives up to 4 wizard positions (uniform array).
+3. **Hit ripple:** a spell, a piece, a body hitting it starts a ripple ring at the contact: expanding at 6 m/s for 0.6 s,
+   peak alpha 0.6, a bright core at the contact for 3 frames (the impact frame), then a fading wake behind the ring; the ring bends the pattern as it passes. Up to
    8 ripples at once (uniform array, oldest replaced). Hits come from: the spell impact code (a missile's collider `is
    AcademyWard` -> `ward.touched(at, power)`), and a skin Area3D 0.3 m in front of each plane (layer 0, mask BODY |
    RUBBLE | WEAPON) whose `body_entered` reports bodies arriving faster than `ward.touch_min_mps` (1.5).
@@ -546,8 +623,16 @@ Readability rule (tested): a wizard can never touch a ward plane that was invisi
 
 ### 9.4 Cost
 
-A handful of static boxes, 4-6 Area3D skins (pairs only with bodies near them), one shader on 4-5 large quads. The
-shader costs fill on the screen area it covers only when it is visible (alpha 0 pixels are discarded early).
+A handful of static boxes, 4-6 Area3D skins (pairs only with bodies near them), one shader on 4-5 large quads. A plane's
+quad is drawn only while a wizard is within `ward.show_m` of it or a live ripple can reach it (AcademyWard._process):
+nobody near, nothing drawn. When drawn, the shader computes its mask (4 wizards, 8 ripples) first and discards a pixel
+with nothing to show before any pattern work, so the pattern costs fill only inside the discs and ripples. No loop over
+many steps: the woven light is three layers of a few noise taps, the leaded veil a 2 x 9-cell pane search and three
+sigil evaluations, the aurora script two glyph lookups and a curtain. Measured on the software renderer (lavapipe, a
+ward quad filling a 960 x 540 frame, a wizard at 0.5 m, medians over 200 frames, interleaved): the old honeycomb cost
++92 ms over the empty frame, the mask alone (a plane drawn, nobody within its disc) +58 ms, woven light +202 ms (+235
+with two ripples), leaded veil +199 ms (+211), aurora script +176 ms (+183): about twice the honeycomb where the ward
+fills the screen, nothing where nobody is near. Software milliseconds are no GPU's; read them as ratios.
 
 ---
 

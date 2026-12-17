@@ -14,7 +14,8 @@ const KEYS := ["masonry.hp_ref_m3", "masonry.hp_scale_min", "masonry.hp_scale_ma
 	"debris.merge_every_s", "debris.merge_cell_m", "debris.merge_per_tick", "debris.merge_min", "debris.lod_far_m",
 	"debris.dust_head_alpha", "ward.behind_m", "ward.lid_m", "ward.lid_room_m", "ward.thick_m", "ward.show_m",
 	"ward.near_alpha", "ward.warn_m", "ward.touch_min_mps", "ward.ripple_mps", "ward.ripple_s", "ward.ripple_alpha",
-	"ward.min_school_dE", "ward.color_rgb", "ward.post_step_m", "ward.friction", "ward.bounce", "ward.full_power_Ns",
+	"ward.min_school_dE", "ward.color_rgb", "ward.post_step_m", "ward.friction", "ward.bounce", "ward.full_power_Ns", "ward.style", "ward.deep_rgb", "ward.flare_rgb",
+	"ward.depth_m", "ward.drift_mps", "ward.weave_m", "ward.pane_m", "ward.glyph_m",
 	"room.moon_energy", "room.ambient_energy", "room.torch_energy", "room.torch_range_m", "room.fill_energy",
 	"room.lantern_energy", "room.light_fade_s"]
 
@@ -120,6 +121,17 @@ func test_ward_colour() -> void:
 	at_least(n, 1, "launch schools compared")
 	at_least(worst, Tuning.f("ward.min_school_dE"), "the ward's colour against %s" % worst_s)
 	report("academy ward colour: nearest launch school %s at dE2000 %.1f" % [worst_s, worst])
+	# What lies deep in its veil keeps to the same rules (the impact core's ivory is the core: it may reach white).
+	var dc: Array = Tuning.arr("ward.deep_rgb")
+	var dw := Color(float(dc[0]), float(dc[1]), float(dc[2]))
+	var dl := _lab(dw)
+	at_most(sqrt(dl.y * dl.y + dl.z * dl.z), 25.0, "the ward's deep colour C*")
+	var dworst := 999.0
+	for sname in _launch(schools):
+		dworst = minf(dworst, de2000(dw, col.get(sname, Color.WHITE)))
+	at_least(dworst, Tuning.f("ward.min_school_dE"), "the ward's deep colour against the launch schools")
+	at_least(Tuning.i("ward.style"), 0, "the ward's look")
+	at_most(Tuning.i("ward.style"), 2, "the ward's look")
 
 
 ## The launch schools: every school but the academy's eleven (data/schools.json "family").

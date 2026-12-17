@@ -13,6 +13,9 @@ extends Node
 ##             the outer wall blasted open onto the corridor behind it (movie).
 ##   after     every break done, the rubble lying (heaps): a wizard crouched behind it, seen as his foe would (still).
 ##   ward      the academy ward: a wizard on the earth bank beside it, a block thrown at it, a bolt bursting on it (still).
+##   ward_concepts  the academy ward's look (WARD_STYLE=0|1|2, ward.style): four stills ward_c<style>_{wide,close,hit,
+##             oblique}: the ward line across the room with a wizard 1 m from it, a wizard touching it, a bolt's ripple
+##             at its peak, a view along the plane. Run with --fixed-fps 60 (the ripple's clock is the frame's).
 ## SHOT_DIR=dir for the stills. Prints the measured numbers.
 
 var room: DestructionRoom
@@ -43,7 +46,8 @@ func _ready() -> void:
 	var t0 := Time.get_ticks_usec()
 	room.build(not drawn)
 	var build_ms := (Time.get_ticks_usec() - t0) / 1000.0
-	room.spawn_duelists()
+	if not scene.begins_with("ward_"):
+		room.spawn_duelists()                  # the ward's looks need only the two wizards beside it (and the memory)
 	cam = room.cam
 	print("BUILD ms=%.0f mem_mb=%.0f nodes=%d batches=%d floating=%d" % [build_ms, OS.get_static_memory_usage() / 1048576.0, room.structure.size(), room.structure.draw.batches if room.structure.draw != null else 0, room.structure.graph.floating().size()])
 	match scene:
@@ -69,6 +73,8 @@ func _ready() -> void:
 			stills.append([25.5, "break_room_after"])
 			_cam(0.0, Vector3(0.3, 1.55, 3.6), Vector3(-0.6, 0.6, -2.6), 64.0)
 			plan.append([20.0, "hider", _hider])
+		"ward_concepts":
+			_plan_ward_concepts()
 		"ward":
 			end_t = 2.4
 			_plan_ward(0.8)
@@ -241,6 +247,34 @@ func _plan_ward(t0: float) -> void:
 	_bolt(t0 + 0.55, Vector3(5.8, 3.8, -1.0), Vector3(9.15, 4.9, 0.4), 160.0, 0.9, "ward_bolt")
 
 
+func _plan_ward_concepts() -> void:
+	var looks := [0, 1, 2]
+	if OS.get_environment("WARD_STYLE") != "":
+		looks = [int(OS.get_environment("WARD_STYLE"))]
+	end_t = 3.2
+	plan.append([0.05, "wizards_cd", func() -> void:
+		var c := Wizard.spawn(room, Vector3(8.95, 2.8, -0.4), Vector3(9.6, 2.8, -0.4), Color(0.29, 0.31, 0.39), 2, "earth", "Wizard C", "scholar")
+		var d := Wizard.spawn(room, Vector3(8.3, 2.8, 3.4), Vector3(8.3, 2.8, -3.0), Color(0.36, 0.27, 0.24), 3, "fire", "Wizard D", "adept")
+		room.wizards.append(c)
+		room.wizards.append(d)
+		room.ward.wizards = room.wizards])
+	# One build, every look: the style switches a few frames before each still; each look gets its own bolt.
+	var shots := [["wide", 0.45, 0.1, Vector3(1.8, 5.3, 1.2), Vector3(9.3, 3.7, 0.9), 74.0],
+		["close", 0.8, 0.1, Vector3(5.6, 3.7, -1.6), Vector3(9.3, 4.4, -0.6), 66.0],
+		["hit", 1.32, 0.5, Vector3(5.9, 3.9, -0.9), Vector3(9.3, 4.5, 1.1), 66.0],
+		["oblique", 2.9, 0.1, Vector3(8.55, 4.4, 6.2), Vector3(9.3, 3.9, -3.0), 70.0]]
+	for sh: Array in shots:
+		var t0 := float(sh[1])
+		_cam(t0 - 0.08, sh[3], sh[4], float(sh[5]))
+		for i in looks.size():
+			var st: int = looks[i]
+			var at := t0 + float(sh[2]) * i
+			plan.append([at - (0.2 if sh[0] == "hit" else 0.05), "look_%d" % st, func() -> void: room.ward.set_style(st)])
+			if sh[0] == "hit":
+				_bolt(at - 0.12, Vector3(5.4, 3.9, 0.2), Vector3(9.3, 4.7, 1.3), 160.0, 0.9, "ward_bolt_%d" % st)
+			stills.append([at, "ward_c%d_%s" % [st, sh[0]]])
+
+
 ## A wizard crouched behind the fallen column's rubble, his foe's view.
 func _hider() -> void:
 	var w := Wizard.spawn(room, Vector3(-0.2, 0.0, -1.6), Vector3(0.3, 0.0, 3.6), Color(0.29, 0.31, 0.39), 2, "earth", "Wizard C", "scholar")
@@ -295,7 +329,7 @@ func _process(_dt: float) -> void:
 		var first := 1e9
 		for s: Array in stills:
 			first = minf(first, float(s[0]))
-		RenderingServer.render_loop_enabled = t >= first - 0.25
+		RenderingServer.render_loop_enabled = t >= first - (0.04 if scene == "ward_concepts" else 0.25)
 	elif drawn and not RenderingServer.render_loop_enabled:
 		RenderingServer.render_loop_enabled = true
 	while cams.size() > 0 and t >= float(cams[0][0]):
