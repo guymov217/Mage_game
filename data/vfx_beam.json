@@ -822,7 +822,6 @@
    "contact": {
     "cycle_f": 10,
     "phases": 2,
-    "distort": "gust",
     "stream": [
      {
       "name": "dust",
@@ -855,7 +854,7 @@
     "decal_k": 0.45
    }
   },
-  "doc": "bible 4.3 air = a refraction tube with 2 spiral ribbons (the faintest beam: its push is shown at the contact by the target's robe and the dust); 2.2 air: thin ribbons round an empty centre, gust spirals (3 open arcs of 80 deg that turn as they run and open out, dashed; never a closed ring: CLAUDE.md air vs telekinesis, bible 2.2 and 3.2), mostly empty; the contact's distortion is the gust (vfx.distort.gust), cycling like the flower; contact.decal_k 0.45: the swept mark (its dust heaped at the rim) kept small under a held beam, so it never reads as a closed ring round the contact",
+  "doc": "bible 4.3 air = a refraction tube with 2 spiral ribbons (the faintest beam: its push is shown at the contact by the target's robe and the dust); 2.2 air: thin ribbons round an empty centre, gust spirals (3 open arcs of 80 deg that turn as they run and open out, dashed; never a closed ring: CLAUDE.md air vs telekinesis, bible 2.2 and 3.2), mostly empty; no distortion at the contact: the gust's refraction (fx_distort mode 3) shows its bent copy at full cover, and held at a beam's contact it drew a large pale loop (a closed shape, and a line air does not own); the push reads from the curling blow-out streaks, the dust and the target's robe; contact.decal_k 0.45: the swept mark (its dust heaped at the rim) kept small under a held beam, so it never reads as a closed ring round the contact",
   "impl": true
  },
  "vfx.beam.school.ice": {

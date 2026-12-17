@@ -190,7 +190,7 @@ func test_lost_contact_runs_on_and_a_long_beam_keeps_the_budget() -> void:
 
 func test_air_beam_never_draws_a_closed_ring() -> void:
 	# CLAUDE.md (air vs telekinesis) and bible 2.2: air is open shapes only. Its beam's gusts are 3 open arcs: round every
-	# station along the beam a wide angular gap stays open; the contact's distortion is the gust, never the ring.
+	# station along the beam a wide angular gap stays open; the contact draws no pressure ring.
 	var d := _director()
 	var fx := BeamFx.play(d, _opts("air"))
 	_run(d, 30)
@@ -213,5 +213,5 @@ func test_air_beam_never_draws_a_closed_ring() -> void:
 			gap = maxf(gap, float(angs[i]) - float(angs[i - 1]))
 		worst = minf(worst, gap)
 	at_least(rad_to_deg(worst), 30.0, "every gust leaves an open gap (smallest widest gap %.0f deg)" % rad_to_deg(worst))
-	eq(String((fx._sd.contact as Dictionary).distort), String(VfxData.school("air", "distort")), "the contact's distortion is air's own (the gust)")
+	check(String((fx._sd.contact as Dictionary).get("distort", "")) != "ring", "no pressure ring at the contact")
 	_free_director(d)
