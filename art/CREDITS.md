@@ -110,6 +110,11 @@ Every piece is played by real instruments, note by note from recorded samples
   violin, viola and cello sections, contrabass, harp, oboe, F horn, tenor trombone, tuba,
   trumpet, timpani.
 
+ElevenLabs Music (the ElevenLabs version of the theme and battle music, `art/music/eleven/`): **none yet.**
+On 2026-12-17 the API refused the Music endpoint with HTTP 402 `paid_plan_required` (free account), so no
+ElevenLabs music exists in the repo. Every request is logged in `art/music/eleven/requests.md`. Shipping
+ElevenLabs music requires a PAID ElevenLabs plan, which Guy has not confirmed.
+
 The Cyclops' scream and his raging (`cyclops_rage_*`, `cyclops_rampage_*`) are built by
 `tools/build_voices.py` from the same CC0 human and bear recordings as the other voices.
 
