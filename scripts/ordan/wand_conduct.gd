@@ -8,8 +8,9 @@ extends Node3D
 ## The motion goes through the physical arm only: Wizard.wand_mark's hand mark (Fighter.control's "main"/"off" x and y,
 ## Fighter.hand_target_local) is moved by mark() (solved so the tip, not the hand, goes where it is asked), never a mesh or
 ## a teleport; so a cracked or broken arm, a blow or a severed forearm act on it as on any other motion of that arm. Two
-## things in Fighter shaped it: a mark sent faster than 1.2 of his size a second is a sword's swing (the elbow locked, the
-## hand thrown out for 0.35 s), so shape() holds the wand hand's mark under aim.mark_max_speed_mps; and an elbow low and
+## things in Fighter shaped it: a mark that goes faster than 1.2 of his size a second over the world is a sword's swing (the
+## elbow locked, the hand thrown out for 0.35 s), so shape() holds the wand hand's mark under aim.mark_max_speed_mps and
+## body_yaw eases his turn back to the camera after a release (aim.settle_turn_deg_s); and an elbow low and
 ## across him is put out of his trunk aside (_elbow_clear) with the hand left a span short, so the figure is drawn a little
 ## up (aim.conduct_lift_m). Nothing of the stroke is read but the trace's own line (WandTrace.pts): the samples, their
 ## times and the glyph's place are untouched, and a bot's stroke (pen_to, no mouse) moves the wand the same way.
@@ -28,6 +29,7 @@ var trim := Vector2.ZERO           # added to the wand's mark while he draws: wh
 var hold := 1.0                    # 1; less while the wand strays more than aim.conduct_max_off_deg off the locked point
 var off_deg := 0.0                 # the wand's angle off the line to the locked point, last physics step (deg; 0: not drawing)
 var _mid := Vector3.ZERO           # the first soft step
+var live_t := 0.0                  # how long the thread has been shown for this trace (s): it fades in (trace.thread_fade_in_s)
 var centre_px := Vector2.ZERO      # the middle the tip's figure is drawn round (px from the crosshair): the glyph's box so
                                    # far, eased slowly (aim.conduct_centre_rate) so a glyph keeps its shape and a chain
                                    # drawn across the screen is brought back round the point
@@ -73,6 +75,7 @@ static func follow(w: Wizard, t: WandTrace) -> void:
 	w.conduct.hold = 1.0
 	w.conduct.centre_px = Vector2.ZERO
 	w.conduct.trim = Vector2.ZERO
+	w.conduct.live_t = 0.0
 
 
 func _ready() -> void:
@@ -162,8 +165,9 @@ func mark(m0: Dictionary, side: String) -> Dictionary:
 	var reach := (wpn.tip_world() - wizard.f.hand_world(side)).length()
 	var m := Vector2(float(m0.x), float(m0.y)) + trim
 	var goal := tip_at(m, side, reach) + Vector2(want.x, want.y)
-	var eps := 0.01
-	for i in 4:
+	var eps := Tuning.f("aim.conduct_solve_eps")
+	var lim_step := Tuning.f("aim.conduct_solve_step")
+	for i in Tuning.i("aim.conduct_solve_iters"):
 		var now := tip_at(m, side, reach)
 		var e := goal - now
 		if e.length() < 1e-4:
@@ -174,7 +178,8 @@ func mark(m0: Dictionary, side: String) -> Dictionary:
 		if absf(det) < 1e-6:
 			break
 		var dm := Vector2((e.x * jy.y - jy.x * e.y) / det, (jx.x * e.y - e.x * jx.y) / det)
-		m = Vector2(clampf(m.x + dm.limit_length(0.4).x, -1.2, 1.2), clampf(m.y + dm.limit_length(0.4).y, -0.5, 1.2))
+		dm = dm.limit_length(lim_step)
+		m = Vector2(clampf(m.x + dm.x, -1.2, 1.2), clampf(m.y + dm.y, -0.5, 1.2))
 	var out := m0.duplicate()
 	out.x = m.x
 	out.y = m.y
@@ -183,9 +188,10 @@ func mark(m0: Dictionary, side: String) -> Dictionary:
 
 ## What his arms are told this step (Wizard.drive_input), the wand hand's mark moved no faster than aim.mark_max_speed_mps
 ## (its place, Fighter.hand_target_local, in his own frame): Fighter takes a mark sent faster than 1.2 of his size a second
-## for a sword's swing, locks the elbow and throws the hand out to the end of a straight arm for 0.35 s (arm_drive.cpp
-## swing_hold) - a wand arm flung out at the lock and held out after the release, and the conducting's small figure turned
-## into a straight-armed sweep. Kept under it: the arm rises to the point, conducts and settles back as an arm, not a blade.
+## over the world for a sword's swing, locks the elbow and throws the hand out to the end of a straight arm for 0.35 s
+## (arm_drive.cpp swing_hold) - a wand arm flung out at the lock and held out after the release, and the conducting's small
+## figure turned into a straight-armed sweep. Kept under it: the arm rises to the point, conducts and settles back as an
+## arm, not a blade. (His body's turn carries the hand over the world as well: body_yaw eases that after a release.)
 var _mark_was: Variant = null      # the wand hand's mark sent the step before ([x, y]), and its key
 var _mark_key := ""
 func shape(inp: Dictionary, dt: float) -> Dictionary:
@@ -215,6 +221,32 @@ func shape(inp: Dictionary, dt: float) -> Dictionary:
 	mk.y = m.y
 	out[key] = mk
 	return out
+
+
+## His body's yaw this physics step (Wizard sets Fighter.yaw from it), `want` the way he is asked to face (Wizard.face_yaw:
+## the locked point while he draws, the camera's way after): as asked, but for aim.settle_turn_s after a stroke is let go or
+## cancelled, his turn from the locked point back to the camera's way goes no faster than aim.settle_turn_deg_s. Turned
+## back at once (aim.turn_rate_deg_s), the turn carried his wand hand over the world faster than Fighter's swing read
+## (1.2 of his size a second, the hand's mark measured in the world): the elbow locked, the hand thrown out to the end of
+## a straight arm and back in its stance only 0.8 s after the release (a left hand's Z or M, a cancel).
+var settle_t := 0.0                # the time left in which his turn back is eased (s)
+var _drew := false                 # a stroke was being drawn at the last body_yaw
+var _yaw_was: Variant = null
+func body_yaw(want: float, dt: float) -> float:
+	var drawing := drawing_trace() != null
+	if _drew and not drawing:
+		settle_t = Tuning.f("aim.settle_turn_s")
+	_drew = drawing
+	var now: float = want if _yaw_was == null else float(_yaw_was)
+	var rate := Tuning.f("aim.turn_rate_deg_s")
+	if settle_t > 0.0 and not drawing:
+		settle_t = maxf(0.0, settle_t - dt)
+		rate = Tuning.f("aim.settle_turn_deg_s")
+	else:
+		settle_t = 0.0
+	now = rotate_toward(now, want, deg_to_rad(rate) * dt)
+	_yaw_was = now
+	return now
 
 
 ## The tip's offset asked now, in his own frame (held back while the wand strays off the locked point).
@@ -255,6 +287,8 @@ static func aim_dir(m: Vector2) -> Vector3:
 
 
 func _physics_process(dt: float) -> void:
+	if trace != null and is_instance_valid(trace):
+		live_t += dt
 	var tr := drawing_trace()
 	if tr != null:
 		centre_px = centre_px.lerp(tr.box_centre(), clampf(dt * Tuning.f("aim.conduct_centre_rate"), 0.0, 1.0))
@@ -284,9 +318,9 @@ func _physics_process(dt: float) -> void:
 			trim += ((_mark_was as Vector2) - trim - lies) * Tuning.f("aim.trim_rate") * still * dt
 			trim = Vector2(clampf(trim.x, -lim, lim), clampf(trim.y, -lim, lim))
 		if off_deg > Tuning.f("aim.conduct_max_off_deg"):
-			hold = maxf(0.0, hold - dt / 0.15)
+			hold = maxf(0.0, hold - dt / Tuning.f("aim.conduct_hold_drop_s"))
 		else:
-			hold = minf(1.0, hold + dt / 0.6)
+			hold = minf(1.0, hold + dt / Tuning.f("aim.conduct_hold_back_s"))
 	else:
 		hold = 1.0
 		trim = trim.lerp(Vector2.ZERO, clampf(dt * Tuning.f("aim.trim_rate"), 0.0, 1.0))
@@ -310,14 +344,30 @@ func _show() -> void:
 	var c := thread_color()
 	var a := wizard.tip()
 	var b := trace.world_of(trace.pts[trace.pts.size() - 1])
-	var fade := trace.fade
-	_tint(_core_mat, c, 1.0, Tuning.f("trace.thread_energy"), fade, 0.8)
-	_tint(_halo_mat, c, Tuning.f("trace.halo_alpha"), Tuning.f("trace.thread_energy") * 0.7, fade, 1.6)
-	_tint(_glow_mat, c, 0.9, Tuning.f("trace.thread_energy"), fade, 1.4)
-	_lay(thread_core, a, b, Tuning.f("trace.thread_width_m"))
-	_lay(thread_halo, a, b, Tuning.f("trace.thread_halo_m"))
-	var r := Tuning.f("trace.tip_glow_m")
+	var fade := trace.fade * clampf(live_t / maxf(1e-4, Tuning.f("trace.thread_fade_in_s")), 0.0, 1.0)
+	var e := Tuning.f("trace.thread_energy")
+	_tint(_core_mat, c, 1.0, e, fade, Tuning.f("trace.thread_core_soft"))
+	_tint(_halo_mat, c, Tuning.f("trace.halo_alpha"), e * Tuning.f("trace.thread_halo_energy_k"), fade, Tuning.f("trace.thread_halo_soft"))
+	_tint(_glow_mat, c, Tuning.f("trace.tip_glow_alpha"), e, fade, Tuning.f("trace.tip_glow_soft"))
+	# Never thinner than a few pixels of the camera that sees it: the foe reads where the wand draws from a duel's 12 m.
+	var px := _px_at(a)
+	_lay(thread_core, a, b, maxf(Tuning.f("trace.thread_width_m"), px * Tuning.f("trace.thread_min_px")))
+	_lay(thread_halo, a, b, maxf(Tuning.f("trace.thread_halo_m"), px * Tuning.f("trace.thread_halo_min_px")))
+	var r := maxf(Tuning.f("trace.tip_glow_m"), px * Tuning.f("trace.tip_glow_min_px"))
 	tip_glow.global_transform = Transform3D(Basis.from_scale(Vector3(r, r, r)), a)
+
+
+## One pixel of the camera that draws this, at `p` (m; 0 without a camera, headless).
+func _px_at(p: Vector3) -> float:
+	var vp := get_viewport()
+	var cam := vp.get_camera_3d() if vp != null else null
+	if cam == null or cam.projection != Camera3D.PROJECTION_PERSPECTIVE:
+		return 0.0
+	var h := float(vp.get_visible_rect().size.y)
+	if h <= 0.0:
+		return 0.0
+	var d := maxf(0.0, -(cam.global_transform.affine_inverse() * p).z)
+	return 2.0 * d * tan(deg_to_rad(cam.fov) * 0.5) / h
 
 
 ## The trace's colour at its pen end (the line's own, a part's when it is cut in parts; grey once cancelled).

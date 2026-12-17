@@ -281,7 +281,7 @@ func _update_glow() -> void:
 func _physics_process(dt: float) -> void:
 	if f == null or not is_instance_valid(f) or f.torso == null:
 		return
-	f.yaw = face_yaw
+	f.yaw = conduct.body_yaw(face_yaw, dt) if conduct != null else face_yaw
 	var ws := wand_side()
 	# A left-hander's wand is his main weapon: Fighter's main side is his left (its marks, and the mirrored grip of a blade
 	# held from the left; with the right hand's grip the left wand sagged and shook on its way to the point).

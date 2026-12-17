@@ -464,14 +464,15 @@ func test_a_bot_draws_the_same_motion() -> void:
 	t.check(s0 == s1 and not g0.glyphs.is_empty(), "and its stroke reads the same (%s, %s)" % [s0, s1])
 
 
-## The ordan_magister probe's two strokes before the wand conducted (the M and the flick standing, then walking): the
-## second one's `caster` (his torso on the screen at the lock, as he walks) - the rest of both, point for point, is to stay.
-const PROBE_CASTER_WAS := "[695.867614746094,1336.46789550781]"
+## The ordan_magister probe's two strokes before the wand conducted (the M and the flick standing, then walking): their
+## `caster` (his torso on the screen at the lock: a physical arm moves his trunk a little, most as he walks) - the rest of
+## both, point for point, is to stay.
+const PROBE_CASTERS_WAS := ["[687.536315917969,1328.17272949219]", "[695.867614746094,1336.46789550781]"]
 
 ## Runs the conducting probe (tests/ordan_conducting.gd: ordan_magister's very strokes through the real mouse path, plus the
 ## conducting's CONDUCT lines) twice as its own process (as tools/gate.sh would run it): the two runs print the very same
 ## lines (deterministic); the strokes are the ones the probe drew before the wand conducted, point for point and time for
-## time (PROBE_STROKE_MD5 with the second stroke's caster as it was); and they read the same.
+## time (PROBE_STROKE_MD5 with the strokes' casters as they were); and they read the same.
 func test_the_probes_strokes_are_unchanged_and_every_run_is_the_same() -> void:
 	var outs := []
 	for i in 2:
@@ -488,22 +489,24 @@ func test_the_probes_strokes_are_unchanged_and_every_run_is_the_same() -> void:
 	t.eq(strokes.size(), 2, "two strokes")
 	if strokes.size() != 2:
 		return
-	var d1: Dictionary = JSON.parse_string((strokes[1] as String).substr(7))
-	var c_now := Vector2(float(d1.caster[0]), float(d1.caster[1]))
-	var c_was: Array = JSON.parse_string(PROBE_CASTER_WAS)
-	var shift := c_now.distance_to(Vector2(float(c_was[0]), float(c_was[1])))
-	var as_was := (strokes[0] as String) + "\n" + _caster_re().sub(strokes[1] as String, "\"caster\":" + PROBE_CASTER_WAS) + "\n"
-	print("   the strokes' md5 with the second's caster as it was: %s; the caster now %s, %.2f px from where it was" % [as_was.md5_text(), JSON.stringify(d1.caster), shift])
-	t.eq(as_was.md5_text(), PROBE_STROKE_MD5, "the same strokes as before the wand conducted, point for point and time for time")
-	t.check(shift < 4.0, "his torso on the screen at the walking lock within a few px of where it was (%.2f px)" % shift)
-	# And the stroke reads the same as it did with the caster where it was.
-	var st_now := Stroke.from_dict(d1)
-	var d_was := d1.duplicate(true)
-	d_was.caster = c_was
+	var as_was := ""
 	var rz := Recognizer.new()
-	var r_now := rz.recognize(st_now).to_dict()
-	var r_was := rz.recognize(Stroke.from_dict(d_was)).to_dict()
-	t.check(JSON.stringify(r_now) == JSON.stringify(r_was), "the walking stroke reads the very same (%s)" % JSON.stringify(r_now).left(120))
+	for i in 2:
+		var d: Dictionary = JSON.parse_string((strokes[i] as String).substr(7))
+		var c_now := Vector2(float(d.caster[0]), float(d.caster[1]))
+		var c_was: Array = JSON.parse_string(PROBE_CASTERS_WAS[i])
+		var shift := c_now.distance_to(Vector2(float(c_was[0]), float(c_was[1])))
+		as_was += _caster_re().sub(strokes[i] as String, "\"caster\":" + PROBE_CASTERS_WAS[i]) + "\n"
+		print("   stroke %d: the caster now %s, %.2f px from where it was" % [i, JSON.stringify(d.caster), shift])
+		t.check(shift < 4.0, "stroke %d: his torso on the screen at the lock within a few px of where it was (%.2f px)" % [i, shift])
+		# And the stroke reads the same as it did with the caster where it was.
+		var d_was := d.duplicate(true)
+		d_was.caster = c_was
+		var r_now := rz.recognize(Stroke.from_dict(d)).to_dict()
+		var r_was := rz.recognize(Stroke.from_dict(d_was)).to_dict()
+		t.check(JSON.stringify(r_now) == JSON.stringify(r_was), "stroke %d reads the very same (%s)" % [i, JSON.stringify(r_now).left(120)])
+	print("   the strokes' md5 with their casters as they were: %s" % as_was.md5_text())
+	t.eq(as_was.md5_text(), PROBE_STROKE_MD5, "the same strokes as before the wand conducted, point for point and time for time")
 
 static func _caster_re() -> RegEx:
 	var re := RegEx.new()
@@ -516,3 +519,56 @@ static func _lines(s: String) -> Array:
 		if l.begins_with("STROKE ") or l.begins_with("CONDUCT ") or l.begins_with("LOG "):
 			out.append(l.strip_edges(false, true))
 	return out
+
+
+
+## Released (a left hand's M) or cancelled mid-stroke (a right hand's), he turns back from the locked point to the camera's
+## way gently (WandConduct.body_yaw, aim.settle_turn_deg_s): his turn no longer carries the wand hand over the world fast
+## enough for Fighter's swing read (the arm thrown out on a straight arm and back only 0.8 s after: the verifier's left Z/M
+## and cancel). No swing is held after the release, the arm is back in its stance within half a second, and he does come
+## round to the camera's way.
+func test_released_or_cancelled_he_turns_back_gently_and_the_arm_is_not_thrown_out() -> void:
+	for case in ["left release", "right cancel"]:
+		var lefty: bool = case == "left release"
+		var c := _court(lefty)
+		await _steps(150)
+		var a: Wizard = c.wizards[0]
+		var ws := a.wand_side()
+		var rest_h := a.f.hand_world(ws) - a.f.torso.global_position
+		var rest_t := a.tip() - a.f.torso.global_position
+		if lefty:
+			await _draw_m(c, false, Callable(), PROBE_DELAY)
+		else:
+			_button(MOUSE_BUTTON_RIGHT, true)
+			await _frames(int(0.4 * Engine.physics_ticks_per_second))
+			for i in 40:
+				_motion(Vector2(5, -3))
+				await _frames(1)
+			c.caster.cancel()
+			_button(MOUSE_BUTTON_RIGHT, false)
+		var yaw_at := a.f.yaw
+		var swung := 0
+		var settle := -1.0
+		var max_rate := 0.0
+		var yaw_was := a.f.yaw
+		for i in 120:
+			await _frames(1)
+			swung += 1 if float(a.f.swing_hold[ws]) > 0.0 else 0
+			max_rate = maxf(max_rate, rad_to_deg(absf(angle_difference(yaw_was, a.f.yaw))) * Engine.physics_ticks_per_second)
+			yaw_was = a.f.yaw
+			var dh := (a.f.hand_world(ws) - a.f.torso.global_position).distance_to(rest_h)
+			var dt_ := (a.tip() - a.f.torso.global_position).distance_to(rest_t)
+			if dh < 0.04 and dt_ < 0.06:
+				if settle < 0.0:
+					settle = float(i + 1) / 120.0
+			else:
+				settle = -1.0
+		var turned := rad_to_deg(absf(angle_difference(yaw_at, a.f.yaw)))
+		var left := rad_to_deg(absf(angle_difference(a.f.yaw, a.face_yaw)))
+		print("   %s: turned back %.1f deg at most %.0f deg/s; swing held %d steps; settled %.3f s; %.2f deg from the camera's way after 1 s" % [case, turned, max_rate, swung, settle, left])
+		t.check(max_rate <= Tuning.f("aim.settle_turn_deg_s") + 1.0, "%s: turned back gently (%.0f deg/s)" % [case, max_rate])
+		t.check(swung == 0, "%s: no swing held after it (%d steps)" % [case, swung])
+		t.check(settle >= 0.0 and settle <= 0.5, "%s: the arm back in its stance within 0.5 s (%.3f s)" % [case, settle])
+		t.check(left < 0.5, "%s: and he is round to the camera's way (%.2f deg off)" % [case, left])
+		_done(c)
+		await _steps(5)
