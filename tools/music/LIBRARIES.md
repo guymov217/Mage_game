@@ -28,10 +28,21 @@ the mix is Guy's call.
 | `karoryfer/Karoryfer_Horse_Pulse_1000/` | Karoryfer Horse Pulse (bass tagelharpa, pizzicato) | zip sha256 `52157e83...46fa2e458` | 189 MB |
 | `karoryfer/Karoryfer_Gogodze_Phu_vol_II.v1.001/` | Karoryfer Gogodze Phu II (drum kit; not for orchestral use) | zip sha256 `3ff7728f...0496f7d49` | 475 MB |
 | `ganjo/` | ganjo by itsclipping (6-string banjo; CC0) | zip sha256 `94f3e91c...7b11488a1` | 26 MB |
-| `_zips/` | the release zips as downloaded | | 410 MB |
+| `karoryfer/dsmolken_double_bass/` | D. Smolken's Double Bass (1958 Otto Rubner bass; Karoryfer Samples) | git `c2985eb64710` (sfzinstruments) | 530 MB |
+| `iowa_mis/` | University of Iowa Musical Instrument Samples, pre-2012 mono sets: French horn, bassoon, tenor trombone, bass trombone, tuba, all dynamics. `aiff/` the scales as published, `<Instrument>/` the notes cut by `tools/music/iowa_mis.py`, `<Instrument>.json` its per-note report, `MIS.html` + `pages/` the terms page and instrument pages as fetched | zips sha256 (below) | 275 MB |
+| `_zips/` | the release zips as downloaded (`_zips/iowa_mis/` the five Iowa zips) | | 488 MB |
 
 Reproduce: `tools/music/fetch_samples.sh <folder>` (VSCO + VCSL folders in use) and
-`tools/music/fetch_samples_extra.sh <folder>` (War Tuba, Horse Pulse, Meatbass; sha256 / commit pinned, CC0 checked).
+`tools/music/fetch_samples_extra.sh <folder>` (War Tuba, Horse Pulse, Meatbass, Smolken bass: sha256 / commit pinned,
+CC0 checked; Iowa MIS: zips sha256-pinned, the live terms page checked for the "without restrictions" wording before
+anything is unpacked, then cut into notes; a fresh run reproduces the stash's horn WAVs bit for bit).
+
+Iowa zips (`https://theremin.music.uiowa.edu/sound%20files/MIS/...`), sha256:
+`Brass/frenchhorn/Horn.zip` 99c2cb783797c01cc7e22dc1385b0e1c6fd6432ca82a039259ecd29f6bc34242,
+`Woodwinds/bassoon/Bassoon.zip` 38db67cf7a5193b81de6179123d03784beded64d543235d68ebe9d75c160b001,
+`Brass/tenortrombone/TenorTrombone.zip` 175725e27f9e3a89efc5e6c4cd70ba3e07443afe47a09b89807ee8a1eb8e2020,
+`Brass/basstrombone/BassTrombone.zip` 9ecc59f0bab1c9001d5f5b0436aa0a95217805a9cdb376e78e723a7684b8cfd0,
+`Brass/tuba/tuba.zip` bc682e0bdc8289d833ed22e6695021e52086b76ad47ed9d8796030abd6681901.
 Headless SFZ renderer: `/home/user/work/tools/bin/sfizz_render` (section 6).
 
 ## 2. Licences (verified from the files themselves)
@@ -45,16 +56,40 @@ Headless SFZ renderer: `/home/user/work/tools/bin/sfizz_render` (section 6).
 | Karoryfer Horse Pulse | `LICENSE` in the git repo `sfzinstruments/Karoryfer.HorsePulse` = CC0 1.0 Universal (the zip has none) | `readme.txt`: "Royalty-free for all commercial and non-commercial use." |
 | Karoryfer Gogodze Phu II | `LICENSE` = CC0 1.0 Universal | |
 | ganjo | `LICENSE.md` = CC0 1.0 Universal | |
+| Karoryfer D. Smolken's Double Bass | `LICENSE` = CC0 1.0 Universal (git `c2985eb64710`) | `readme.txt`: "Royalty-free for all commercial and non-commercial use. Copyright 2013 D. Smolken." |
+| University of Iowa MIS | none: the terms are a statement on the MIS home page (below) | see 2.1 |
 | sfizz (tool, not content) | BSD-2-Clause | renders only; the output is ours |
 | pyroomacoustics (tool) | MIT | synthesized IRs are our own synthesis |
 
-Rejected or not reachable from this network (github.com git + release assets, raw.githubusercontent.com, pypi work;
-GitHub web pages and API, karoryfer.com, versilian-studios.com, theremin.music.uiowa.edu, freesound, archive.org,
-openair do not):
+### 2.1 University of Iowa MIS: the exact wording
+
+`https://theremin.music.uiowa.edu/MIS.html`, fetched 2026-12-17 18:41 UTC (server `Last-Modified: Sat, 23 Dec 2017
+19:17:37 GMT`; the page as fetched is kept in the stash as `iowa_mis/MIS.html`, sha256
+`231fe88b1b9ea6d8999e7671c904932045bd2edddec0e11a6b6f6f7a8a239874`), paragraph "Musical Instrument Samples":
+
+> The University of Iowa Musical Instrument Samples (MIS) are created by Lawrence Fritts, Director of the Electronic
+> Music Studios and Professor of Composition at the University of Iowa. Since 1997, these recordings have been freely
+> available on this website and may be downloaded and used for any projects, without restrictions.
+
+Verdict: unrestricted ("used for any projects, without restrictions"; no attribution, non-commercial or
+no-redistribution condition anywhere on the page or the instrument pages, which ask only for a donation and to be told
+about projects). Accepted under the rule (explicitly unrestricted), on Guy's allowing the host. It is a statement, not a
+formal licence: the build checks the saved page for the phrase (`omusic/samples.py` TERMS) and
+`fetch_samples_extra.sh` re-checks the live page and stops if the wording has changed. We credit it anyway
+(art/CREDITS.md). Recording data from the instrument pages: French horn, Jessica Wiskus, 27 July 1997; bassoon (Fox
+601), Max Wharton, 23 July 1997 ("With Vibrato"); tenor and bass trombone 27 July 1997; tuba (Mirafone 1865U CC),
+David Spies, November 2003; all in the anechoic chamber of the Wendell Johnson Speech and Hearing Center, one Neumann
+KM 84 (tuba: Earthworks) at 5 feet, 16-bit 44.1 kHz mono. The post-2012 "stereo" horn (ff only) is the same 1997 take
+with mid-side widening added in Pro Tools (the MIS post-2012 page says so): not taken.
+
+Rejected or not reachable from this network (github.com git + release assets, raw.githubusercontent.com, pypi,
+theremin.music.uiowa.edu and karoryfer.com work; GitHub web pages and API, shop.karoryfer.com, versilian-studios.com,
+freesound, archive.org, openair do not):
 
 | Candidate | Why not |
 |---|---|
-| University of Iowa MIS (horn, trombones, tuba, bassoon: chromatic, pp/mf/ff) | Host blocked here (theremin.music.uiowa.edu). The terms are a statement on the page, not a licence: announcements by its author describe the recordings as freely available "without any restrictions" / "There is no restriction on their use" (2004, 2012, per web search; the page itself could not be read). Also anechoic, mono-ish, noisy edits. It would be the only real fix for the horn gap: needs the host allowed AND Guy's OK on the wording. |
+| University of Iowa MIS tenor trombone, bass trombone, tuba | In the stash (licence fine, 2.1) but NOT indexed: not better than what we use (3, "Iowa MIS"). |
+| Iowa MIS post-2012 "stereo" sets | The same takes with mid-side widening added (processing, not a recording). |
 | Sonatina Symphonic Orchestra | CC Sampling Plus 1.0 (not CC0; restrictions) |
 | Ixox Flute | CC BY 4.0 (attribution) |
 | EMT-140 plate IRs (oramics/sampled) | CC BY |
@@ -62,7 +97,10 @@ openair do not):
 | G-Town Church Sampling Project | CC Sampling Plus 1.0 |
 | TinySOL / OrchideaSOL (chromatic horn) | CC BY 4.0, and on zenodo (blocked) |
 | Ethan Winer collection (bassoon with an E3, solo cello) | Listed as public domain by sfzinstruments, but no licence text in the repo and ethanwiner.com is not reachable: unverified, not downloaded. |
-| Karoryfer Bigcat Cello, D. Smolken Double Bass, Etherealwinds Harp II CE, VCSL Keys, Virtuosity Drums | CC0 per the sfzinstruments catalogue, but only on karoryfer.com / versilian-studios.com (blocked). Bigcat Cello (solo cello, many articulations) is the one worth asking for. |
+| Karoryfer **Bigcat Cello** | CC0 per the sfzinstruments catalogue (`data/sfz/instruments.yml` at sfzinstruments.github.io commit `cde59004c981`), download only at `shop.karoryfer.com/pages/free-karoryfer-x-bigcat-cello`. karoryfer.com (now allowed) is the label's band page with no samples; its sample links go to shop.karoryfer.com, which the proxy refuses (403, 2026-12-17). No GitHub mirror (the catalogue lists none; git names tried under sfzinstruments do not exist). Needs shop.karoryfer.com allowed; then check its LICENSE file is CC0 before use. |
+| Karoryfer String Cyborgs | CC0 (git mirror `sfzinstruments/karoryfer.string-cyborgs` exists), but a synthesizer built on bowed-string single cycles (its readme): not an orchestral string sound. Not taken. |
+| Other Karoryfer CC0 sets on GitHub (Fashionbass, Growlybass, Pastabass, Swagbass, Black And Blue Basses, Black And Green Guitars, Sneakybass) | Electric basses and guitars: nothing for an orchestral score. The rest (Emilyguitar, Bear Sax, Weresax, Squidpipes, 272 Merry Orks, Scarypiano, the drum kits) only on shop.karoryfer.com (blocked) and not orchestral either. |
+| Etherealwinds Harp II CE, VCSL Keys, Virtuosity Drums | CC0, only on versilian-studios.com (blocked). |
 | GM soundfonts (FluidR3, MuseScore General) | MIT-style notices, and MIDI-ish: against the brief. |
 
 ## 3. Inventory (measured)
@@ -134,6 +172,36 @@ set's SFZ key map and by measurement).
 | Cymbals, gongs, triangles, bell tree, mark tree, tambourines, shakers, anvil, etc. | | | | 1-5 | | |
 | Pianos (Steinway B, Kawai, Yamaha, Knight), harpsichords, TX81Z | ~1500 | | | | | not inventoried (not in the brief's palette) |
 
+### University of Iowa MIS (unrestricted, 2.1; mono 16-bit 44.1 kHz, anechoic; converted by `iowa_mis.py`)
+
+Each scale file was cut at its gaps (the run count must equal the note count or the whole file is left out), every
+note's pitch measured against its slot (within 0.6 st or left out), trimmed (3 ms before the attack to the end of the
+release at the take's noise + 3 dB), one gain per instrument so pp / mf / ff keep their recorded level relation (the
+MIS recorded every dynamic at one input level). Notes held less than 30 dB over the take's noise are left out. No EQ,
+no denoise, no stereo processing.
+
+| Instrument | Notes in | Range per dynamic | Step | Takes | Length | Noise | Left out |
+|---|---|---|---|---|---|---|---|
+| **French horn** (`ihorn_sus`) | 96 of 96 | ff Bb1-F5; mf Bb1-B2 + C4-F5; pp Bb1-B1 + C4-F5 (not recorded: pp C2-B3, mf C3-B3) | **1 (chromatic)** | 1 | 2.2-3.1 s (median 2.7; VSCO's 9.9) | take noise -67 to -80 dBFS; every note >= 32 dB over it | none |
+| **Bassoon** with vibrato (`ibassoon_sus`) | 121 of 122 | Bb1-D5 at pp, mf and ff (E3 at all three) | **1** | 1 | 1.8-2.6 s (median 2.2) | >= 32 dB | 1 (< 30 dB SNR) |
+| Tenor trombone | 74 of 99 | ff + mf E2-C5, pp only F4-C5 | 1 | 1 | 1.9-3.0 s | the pp/mf takes 22-28 dB over the noise | 25 (SNR) |
+| Bass trombone | 73 of 131 | ff C2-F4, mf C2-G4, pp C4-Bb4 | 1 | 1 | 1.9-3.0 s | | 3 files (runs != notes), 24 notes (SNR); one ff note clips in the source |
+| Tuba | 43 of 111 | ff C1-C4, mf E3-C4 | 1 | 1 | 1.4-1.8 s | the pp and most mf takes 17-29 dB over the noise | 3 files (runs != notes), 30 notes (SNR), 2 (pitch) |
+
+Measured details: horn tuning per note -50 to +42 cents from equal temperament (the engine plays each note from its
+measured pitch); layer spacing at the same note: ff - pp median 9.5 dB (7.6-18.8; at D4 16 dB, at D5 8.7 dB: the high
+pp is played loud), ff - mf 5.3 dB. 54 of the 96 horn notes hold a real recorded release (file ends > 30 dB under the
+body); the other 42 end at the MIS editor's fade. Spectral balance (1 s of held tone, from 0.3 s): horn C4 ff spectral
+centroid 628 Hz with the energy above 4 kHz at -29.6 dB of the total, VSCO horn C4 loudest layer 506 Hz / -62.7 dB
+(D3: 576 Hz / -34.3 dB against 482 Hz / -61.8 dB): the Iowa ff is a much brassier, brighter forte (anechoic, close,
+cuivre); Iowa mf C4 (454 Hz / -59.1 dB) and D5 (597 Hz / -60.8 dB) sit with VSCO's (D5 596 Hz / -54.0 dB). Mono and
+dry: the room and seat come from `omusic/space.py`. Whether that ff blends with the VSCO strings, and whether the
+anechoic sound is right once roomed, is Guy's ear.
+
+Not better than what we use (not indexed): Iowa tenor trombone (one take per note, pp unusable below F4) against VSCO
+OldTrombone (F2-G4, every tone, 5 layers, 3 RR); bass trombone (one take, pp only C4 up); tuba (in practice one layer,
+ff) against War Tuba (chromatic, 4 layers x 3 RR staccato) and VSCO tuba (3 layers).
+
 ### Karoryfer (CC0)
 
 | Instrument / articulation | Files | Range | Step | Vel layers | RR | Notes |
@@ -146,6 +214,8 @@ set's SFZ key map and by measurement).
 | Horse Pulse (bass tagelharpa pizz) | 448 | D2-F4 | 1 (chromatic) | pluck f / mp / p, nail | 6 / 4 / 2 / 4 | plucked folk-bass ostinato colour; + flams, FX |
 | Gogodze Phu II | | | | | | lo-fi drum kit: not for this score |
 | ganjo (CC0, itsclipping) | 61 | | | | | banjo: off style |
+| **Smolken bass arco** (`sbass_arco`) | 159 (+ noises, extras: not mapped) | C1-A4 (C1 Eb1 F1 G1 Bb1 C2 D2 F2 A2 C3 E3 G3 A3 C4 E4 A4) | 5 | **5** (pp p mf f ff; levels -21 / -16 / -11 / -7 / 0 dB) | 2 (up / down bow) | mono 44.1 kHz float, median 3.8 s; all hold a real release; names scientific (SFZ: `arco_c1` keycenter 24) |
+| **Smolken bass pizz** (`sbass_pizz`) | 129 | C1-A3 (C1 Eb1 G1 Bb1 D2 F2 A2 C3 E3 G3 A3) | 4 | 3 (p m f) | **4** (a-d) | mono, median 4.3 s |
 
 ## 4. The gaps the scores hit (notes shifted more than 2 semitones)
 
@@ -154,7 +224,7 @@ Measured over every note of theme + tail + both battle sets (all layers and stin
 | Instrument | Notes > 2 st | Worst | Where | Fix (measured after the fix) |
 |---|---|---|---|---|
 | horn_sus | 26 of 44 | 7 st (G4 from D5), A4 -5, F4 +5, E4 +4 | theme bars 29-36 (A3 climax), courtyard win (1) | see 4.1: 0 notes > 2 st |
-| bassoon_sus | 17 of 232 | E3 from G3, 3 st | courtyard b (8), library a/b (8), courtyard lose (1) | no CC0 bassoon E3 sustain exists in reach (VSCO sus and vib both jump C3-G3). Use bassoon **stac** (has E3) for short E3s, or give the E3s to clarinet chalumeau (D3/F3 samples, 1 st) or cello |
+| bassoon_sus | 17 of 232 | E3 from G3, 3 st | courtyard b (8), library a/b (8), courtyard lose (1) | the scores were re-voiced since (no bassoon E3 left). **Iowa bassoon** (`ibassoon_sus`, chromatic, E3 at pp/mf/ff): the 163 bassoon_sus notes of today's scores at max 1.13 st (an A1, below its Bb1), 1 over 1 st; on VSCO today max 2.0, 52 over 1 st |
 | tbn_sus | 4 of 52 | A3, 3 st | courtyard final | **VSCO OldTrombone Sustain** (F2-G4, every tone, 5 layers, 3 RR) + Tenor Trombone sus or War Tuba below F2: **0 > 2 st, max 1** |
 | horn_mute | 4 of 48 | A3, 3 st | theme bars 24-28 | open horn A3 (horn_sus has A3 in 4 layers), played p; or drop the mute for those bars |
 | tuba_sus | 4 of 4 | G1 from F1, 2.4 st | library final | **War Tuba** (chromatic F1-G3): 0 st |
@@ -196,6 +266,25 @@ Also from the critic's list, sample-side only:
   pitch by one trumpet at mp-mf (blends as the top of the horn sound) and/or violins; trombones (OldTrombone) under.
   If Guy wants the solo-horn colour at that height, the only routes are allowing theremin.music.uiowa.edu and
   accepting the Iowa wording, or a future licensed purchase.
+- **Update 2026-12-17: the gap is filled.** Guy allowed theremin.music.uiowa.edu; the Iowa MIS horn (wording 2.1) is
+  chromatic C4-F5 at pp, mf and ff. Measured through the real sampler (`tools/music/horn_coverage.py`: the theme's
+  horns part, bars 29-36, humanized and rendered alone, every note read back from the render log):
+
+  | Climax line (34 notes, 4 slurred phrases) | Max shift | <= 0.25 st | 0.5-1 st | > 1 st | Cap violations | Phrases with a source or layer flip |
+  |---|---|---|---|---|---|---|
+  | **at pitch (D4-D5, A3 pick-ups) on Iowa horn** | **1.00** | 32 | 2 | 0 | 0 | **0** (layers per phrase: pp, ff, mf, ff) |
+  | 8vb as written now (D3-D4) on Iowa horn | 1.08 | 32 | 1 | 1 | 0 | 0 |
+  | 8vb as written now on VSCO horn (today's render) | 2.08 | 18 | 9 | 7 | 0 | 0 |
+  | at pitch on VSCO horn | 7.00 | 7 | 0 | 27 | 20 | 1 |
+
+  The two shifted notes at pitch are the renderer's own phrase hysteresis (a slurred line stays on the recording it
+  is on when the next is within a semitone): C5 played by the B4 file (+1.00) in phrase 2, the second F4 by E4 (+0.86)
+  in phrase 3. One take per note, so a repeated note inside 1 s also falls back to a neighbour; no note of the climax
+  needs more than 1 semitone. The 8vb variant's 1.08 is the E3 file's own tuning (-8 cents) under a one-semitone
+  hysteresis step. Every note of every horns part in today's scores (112) has an Iowa recording within 0.16 st.
+  So the line can go back to the horns at pitch, on one source per phrase. The layer is chosen per phrase by its
+  dynamic (pp for the first phrase at the scored velocities 0.61-0.71): the composer sets the velocities for the timbre
+  wanted. Horn notes are 2.2-3.1 s; anything longer is extended by the sampler's looped body.
 - Renderer side (whatever the voicing): never pick a different source sample note-to-note inside a slur when the
   shift is small: keep one sample group per phrase segment (hysteresis), so timbre and vibrato stay continuous.
 
@@ -229,7 +318,9 @@ Voxengo is royalty-free use but proprietary and modelled; freesound is excluded)
 
 ## 7. Recommendations, in order
 
-1. Theme climax: re-voice the horns (4.1). Biggest audible fix; no new library needed.
+1. Theme climax: the horns can now play the line at pitch on the Iowa horn (`ihorn_sus`; 4.1: max shift 1.00 st, no
+   flip). Render it A/B against today's 8vb voicing for Guy; watch the Iowa ff's brightness (+33 dB above 4 kHz vs the
+   VSCO horn's loudest layer) against the spell band.
 2. Trombones: switch `tbn_sus` (and `tbn_stac` -> OldTrombone Short, 3 layers x 7 RR) to VSCO **OldTrombone**:
    5 layers, every tone, round-robins. Tenor Trombone sus stays only for Bb1-E2 (or War Tuba below F2).
 3. Tuba: **War Tuba** (chromatic, 4-layer x 3-RR staccato) for the library final's low strokes; VSCO tuba for long
@@ -237,7 +328,11 @@ Voxengo is royalty-free use but proprietary and modelled; freesound is excluded)
 4. Low strings: **Meatbass** pizz (4 x 4 RR) under the battle ostinati, arco for anything below E1.
 5. Library final drive: VSCO section spiccato + Meatbass pizz + **Horse Pulse** plucks + VCSL Timpani 2 strokes on
    the measured drum; Folk Harp (whole-tone sampled) instead of KSHarp where the harp is exposed.
-6. Bassoon E3: rewrite or reassign (section 4); no sample exists.
+6. Bassoon: `ibassoon_sus` (Iowa, chromatic, with vibrato) reaches every note of today's bassoon parts within 1.13 st
+   (VSCO: 52 notes over 1 st). Its vibrato differs from VSCO's bassoon: one source per piece, not mixed.
+   Bass: Smolken (`sbass_arco` 5 layers x 2 bows, `sbass_pizz` 3 x 4 RR) is sampled every 2-5 st, so it covers today's
+   bass notes worse than VSCO / Meatbass (pizz: 25 of 155 notes over 2 st); a second bass colour or an extra
+   round-robin source (`Part.rr_with`) for pizz ostinati on its recorded notes, not a replacement.
 7. Reverb: per-map synthesized rooms with pyroomacoustics (section 5).
-8. Ask Guy whether to allow theremin.music.uiowa.edu (Iowa MIS horn) and karoryfer.com (Bigcat Cello) for a later
-   round; until then, do not use them.
+8. Done: theremin.music.uiowa.edu (Iowa horn, bassoon; 2026-12-17). Still open: Bigcat Cello needs shop.karoryfer.com
+   allowed (karoryfer.com itself has no samples); until then it is not used.

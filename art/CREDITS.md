@@ -32,6 +32,20 @@ releases, round-robins, seating, simulated rooms). Same licence as the game.
     `4f0b065c...91fd88d9` (full sum in tools/music/LIBRARIES.md), CC0 1.0 (its LICENSE file).
   - The samples are not in the repo: `tools/music/fetch_samples.sh` and `fetch_samples_extra.sh` fetch exactly these
     sets at these commits / checksums (tools/music/LIBRARIES.md lists every set, its licence text and what it holds).
+- Added to the sample index on 2026-12-17 for the next renders (no shipped file uses them yet; when one does, it is
+  listed here with the folders it plays):
+  - Karoryfer Samples, **D. Smolken's Double Bass** (1958 Otto Rubner bass, played and mapped by D. Smolken; `arco`,
+    `pizz`), sfzinstruments git `c2985eb64710`, **CC0 1.0** (its LICENSE file; readme: "Royalty-free for all commercial
+    and non-commercial use. Copyright 2013 D. Smolken.").
+  - **University of Iowa Musical Instrument Samples** (MIS) by Lawrence Fritts, University of Iowa Electronic Music
+    Studios (https://theremin.music.uiowa.edu/MIS.html): French horn (Jessica Wiskus, 1997) and bassoon (Max Wharton,
+    1997), pre-2012 mono sets at pp, mf and ff, zips `Horn.zip` sha256 `99c2cb78...6bc34242` and `Bassoon.zip`
+    `38db67cf...4b8cfd0` (full sums in tools/music/LIBRARIES.md), cut into single notes by our
+    `tools/music/iowa_mis.py`. Not a CC0 licence but an unrestricted-use statement; the MIS page, fetched 2026-12-17
+    18:41 UTC (server Last-Modified 2017-12-23), says: "Since 1997, these recordings have been freely available on this
+    website and may be downloaded and used for any projects, without restrictions." The page is kept as fetched
+    (sha256 `231fe88b...a8a239874`) and the build refuses the set if the saved page lacks that wording. The tenor
+    trombone, bass trombone and tuba sets were fetched under the same terms but are not used.
 - Our own synthesis (`omusic/synth.py`): the stone chimes (modal lithophone, tuned like a real tuned bar) and the
   bowed drone of the theme.
 - Our own rooms (`omusic/space.py`): impulse responses computed for each map's room from its geometry and materials

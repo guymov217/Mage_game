@@ -131,6 +131,15 @@ class Bank:
         """(ref_db, {layer: dB re ref}) from the calibration: ref = the loudest layer's median body level."""
         if inst not in self.lv:
             ents = self.idx[inst]
+            if S.INSTR.get(inst, {}).get('level_common'):
+                # layers recorded over different ranges (Iowa horn: pp only from C4 up): compare the layers on the
+                # notes every layer has, or a high-only pp would measure louder than a full-range mf
+                sets = {}
+                for e in ents:
+                    sets.setdefault(e.get('layer', 0), set()).add(int(round(e['pitch'])))
+                common = set.intersection(*sets.values())
+                if len(common) >= 3:
+                    ents = [e for e in ents if int(round(e['pitch'])) in common]
             by = {}
             for e in ents:
                 by.setdefault(e.get('layer', 0), []).append(e['cal']['body'])

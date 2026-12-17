@@ -1,7 +1,10 @@
 """CC0 sample instruments: VSCO 2 Community Edition and the Versilian Community Sample Library (VCSL).
 
-Plus Karoryfer Lecolds' Meatbass (double bass) and War Tuba. All CC0 1.0 (each set's LICENSE file is checked at
-load). The samples are not in the repo: fetch them with tools/music/fetch_samples.sh and fetch_samples_extra.sh into a
+Plus Karoryfer Lecolds' Meatbass (double bass) and War Tuba and D. Smolken's Double Bass (Karoryfer Samples), all CC0
+1.0 (each set's LICENSE file is checked at load), and the University of Iowa Musical Instrument Samples (French horn,
+bassoon), whose terms are the statement on their page, "may be downloaded and used for any projects, without
+restrictions": the page as fetched is kept beside the samples (iowa_mis/MIS.html) and the phrase is checked at load
+(LIBRARIES.md section 2). The Iowa scales are cut into notes by tools/music/iowa_mis.py. The samples are not in the repo: fetch them with tools/music/fetch_samples.sh and fetch_samples_extra.sh into a
 folder of their own and point ORDAN_CC0_SAMPLES at it.
 
 Every sample's pitch is CHECKED, not trusted from its name: the libraries name octaves differently (VSCO's
@@ -32,9 +35,14 @@ VSCO = 'VSCO-2-CE'
 VCSL = 'VCSL'
 MEAT = 'karoryfer/meatbass'
 WTUBA = 'karoryfer/Karoryfer_War_Tuba_v1002/War_tuba'
+SMOLK = 'karoryfer/dsmolken_double_bass'
+IOWA = 'iowa_mis'
 PINNED = {VSCO: '440300901dfe9275fd84e0b7763af1f8443ae62e', VCSL: 'c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e',
-          MEAT: 'ac9e859564bd (sfzinstruments git)', WTUBA: 'zip sha256 4f0b065c...91fd88d9'}
-LC_NAMES = {MEAT, WTUBA}     # Karoryfer names: lowercase note first ('a0', 'bb1', 'eb2'), 'b' = flat
+          MEAT: 'ac9e859564bd (sfzinstruments git)', WTUBA: 'zip sha256 4f0b065c...91fd88d9',
+          SMOLK: 'c2985eb64710 (sfzinstruments git)', IOWA: 'zips sha256 in tools/music/fetch_samples_extra.sh'}
+LC_NAMES = {MEAT, WTUBA, SMOLK}   # Karoryfer names: lowercase note ('a0', 'bb1', 'eb2'), 'b' = flat
+# a set whose terms are a statement on a web page, not a LICENSE file: (saved page, the exact phrase that must be in it)
+TERMS = {IOWA: ('MIS.html', 'may be downloaded and used for any projects, without restrictions')}
 CAL_VERSION = 4
 
 # name -> definition. kind: 'sus' (held; released at the note end), 'short' (plays out; cut at note end + ring),
@@ -61,6 +69,9 @@ INSTR = {
     'vln_pizz': dict(lib=VSCO, dirs=['Strings/Violin Section/Pizz'], kind='short', ring=1.0, gain=0),
     'mbass_arco': dict(lib=MEAT, dirs=['Samples/arco'], kind='sus', release=0.4, gain=0),
     'mbass_pizz': dict(lib=MEAT, dirs=['Samples/pizz'], kind='short', ring=2.0, gain=0, exclude=r'perc\d'),
+    # D. Smolken's 1958 Otto Rubner double bass: arco 5 layers x up/down bow (C1-A4, every 2-5 st), pizz 3 x 4 RR
+    'sbass_arco': dict(lib=SMOLK, dirs=['arco'], kind='sus', release=0.4, gain=0),
+    'sbass_pizz': dict(lib=SMOLK, dirs=['pizz'], kind='short', ring=2.0, gain=0),
     'violin_solo': dict(lib=VSCO, dirs=['Strings/Solo Violin/Arco Vib'], kind='sus', release=0.3, gain=-2, even=True),
     'harp': dict(lib=VCSL, dirs=['Chordophones/Composite Chordophones/Concert Harp'], kind='short', ring=4.0, gain=0),
     'folk_harp': dict(lib=VCSL, dirs=['Chordophones/Composite Chordophones/Folk Harp'], kind='short', ring=3.0, gain=0),
@@ -77,6 +88,8 @@ INSTR = {
                       ring=1.0, gain=0),
     # winds
     'bassoon_sus': dict(lib=VSCO, dirs=['Woodwinds/Bassoon/sus'], kind='sus', release=0.18, gain=0),
+    # Iowa MIS bassoon (with vibrato): chromatic Bb1-D5, pp / mf / ff, mono, anechoic: has the E3 VSCO lacks
+    'ibassoon_sus': dict(lib=IOWA, dirs=['Bassoon'], kind='sus', release=0.18, gain=0, level_common=True),
     'bassoon_stac': dict(lib=VSCO, dirs=['Woodwinds/Bassoon/stac'], kind='short', ring=0.4, gain=0),
     'clarinet_sus': dict(lib=VSCO, dirs=['Woodwinds/Clarinet/susLong'], kind='sus', release=0.18, gain=0),
     'clarinet_stac': dict(lib=VSCO, dirs=['Woodwinds/Clarinet/stac'], kind='short', ring=0.35, gain=0),
@@ -91,6 +104,9 @@ INSTR = {
                      release=0.15, gain=0),
     # brass
     'horn_sus': dict(lib=VSCO, dirs=['Brass/F Horn/sus'], kind='sus', release=0.3, gain=0),
+    # Iowa MIS French horn: chromatic, ff Bb1-F5, mf Bb1-B2 + C4-F5, pp Bb1-B1 + C4-F5; mono, anechoic (the room
+    # comes from omusic.space). Fills VSCO's C4-D5 gap: the theme's climax line at pitch with no shift.
+    'ihorn_sus': dict(lib=IOWA, dirs=['Horn'], kind='sus', release=0.3, gain=0, level_common=True),
     'horn_mute': dict(lib=VSCO, dirs=['Brass/F Horn/mute'], kind='sus', release=0.25, gain=0),
     'horn_stac': dict(lib=VSCO, dirs=['Brass/F Horn/stac'], kind='short', ring=0.5, gain=0),
     'tbn_sus': dict(lib=VSCO, dirs=['Brass/Tenor Trombone/sus'], kind='sus', release=0.3, gain=0),
@@ -122,11 +138,16 @@ def _parse(fname, lc=False):
     stem = os.path.splitext(os.path.basename(fname))[0]
     note = None
     midi = None
-    if lc:   # Karoryfer: the first token is the note, lowercase, 'b' = flat ('bb1' = B-flat 1, 'b1' = B1)
-        g = _LC_RX.match(re.split(r'[_\s]', stem)[0])
-        if g:
-            midi = (12 * (int(g.group(3)) + 1) + NAMES[g.group(1).upper()] +
-                    {None: 0, 'b': -1, 's': 1, '#': 1}[g.group(2)])
+    ni = 0
+    if lc:   # Karoryfer: the first note-shaped token is the note, lowercase, 'b' = flat ('bb1' = B-flat 1, 'b1' = B1);
+        # it is the first token (Meatbass 'a0_vl1_up', War Tuba) or follows the articulation (Smolken 'arco_a2_f_up')
+        toks0 = re.split(r'[_\s]', stem)
+        for ni, t in enumerate(toks0[:2]):
+            g = _LC_RX.match(t)
+            if g:
+                midi = (12 * (int(g.group(3)) + 1) + NAMES[g.group(1).upper()] +
+                        {None: 0, 'b': -1, 's': 1, '#': 1}[g.group(2)])
+                break
     else:
         for g in _NOTE_RX.finditer(stem):
             note = g
@@ -134,7 +155,7 @@ def _parse(fname, lc=False):
             midi = 12 * (int(note.group(3)) + 1) + NAMES[note.group(1)] + {None: 0, '#': 1, 'b': -1}[note.group(2)]
     vel = None
     toks = re.split(r'[_\s]', stem)
-    for t in toks[1:] if lc else toks:
+    for t in toks[ni + 1:] if lc else toks:
         tl = t.lower()
         mv = re.fullmatch(r'(?:v|vl|dyn)(\d)', tl)
         if mv:
@@ -145,6 +166,9 @@ def _parse(fname, lc=False):
             mw = re.fullmatch(r'(mf|f|ff|p|pp)(\d)', tl)   # 'f1', 'mf1' (harp)
             if mw:
                 vel = _VEL_WORDS[mw.group(1)]
+            ms = re.fullmatch(r'(p|m|f)([a-d])', tl) if lc else None   # Smolken pizz: dynamic + take letter
+            if ms:
+                vel = {'p': 3, 'm': 5, 'f': 6}[ms.group(1)]
     return midi, vel
 
 
@@ -265,6 +289,12 @@ def _files(root, d):
 
 def check_licences(root, libs):
     for lib in libs:
+        if lib in TERMS:
+            page, phrase = TERMS[lib]
+            txt = re.sub(r'\s+', ' ', open(os.path.join(root, lib, page), encoding='latin-1').read())
+            if phrase not in txt:
+                raise SystemExit(f'{lib}: the saved terms page no longer says "{phrase}"')
+            continue
         lic = open(os.path.join(root, lib, 'LICENSE'), encoding='utf-8', errors='replace').read()
         if 'CC0 1.0' not in lic:
             raise SystemExit(f'{lib}: LICENSE is not CC0 1.0')

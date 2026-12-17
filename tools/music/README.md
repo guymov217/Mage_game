@@ -7,13 +7,15 @@ Two versions of every piece (docs/style/music_brief.md): ours (this folder) and 
 
 ```bash
 tools/music/fetch_samples.sh /some/empty/folder        # VSCO 2 CE + VCSL, only the folders used, pinned, CC0 checked
-tools/music/fetch_samples_extra.sh /some/empty/folder  # + Karoryfer War Tuba, Horse Pulse, Meatbass (LIBRARIES.md)
+tools/music/fetch_samples_extra.sh /some/empty/folder  # + Karoryfer War Tuba, Horse Pulse, Meatbass, Smolken bass;
+                                                        #   Iowa MIS horn/bassoon/brass (terms checked, cut by iowa_mis.py)
 export ORDAN_CC0_SAMPLES=/some/empty/folder
 export ORDAN_PREVIEW_DIR=/where/previews/go             # optional: all MP3 previews (else only the main ones)
 python3 tools/music/build_ours.py theme courtyard library   # ~1-5 min each; ~1.5 GB RAM peak for the theme
 python3 tools/music/write_music_json.py                 # data/music.json from the measurements
 python3 tools/music/score_check.py                      # key rule, final-test rule, spell window, motif intervals
 python3 tools/music/partmeter.py score.courtyard:layer_b    # balance helper: loudness of each part alone
+python3 tools/music/horn_coverage.py                    # theme climax horn: shift / layer / flip per phrase, swap table
 ```
 
 - `score/common.py` the Ordan motif (brief 3) as scale degrees, phrase helpers, `parry()` (enforced rests).
@@ -23,7 +25,10 @@ python3 tools/music/partmeter.py score.courtyard:layer_b    # balance helper: lo
   the courtyard's floor-drop hit) followed by the loop, and loops from bar 2 (`loop_offset` in data/music.json).
   The theme is 53 bars: bar 37 carries A3's ring-out, the loop is bars 38-53 (16 bars, two 8-bar tail variants).
 - `omusic/` the toolkit (engine 2, docs in each module):
-  - `samples` the instrument map (VSCO 2 CE, VCSL, Karoryfer Meatbass and War Tuba; LICENSE files checked); every
+  - `samples` the instrument map (VSCO 2 CE, VCSL, Karoryfer Meatbass, War Tuba and Smolken bass: LICENSE files
+    checked; Iowa MIS horn `ihorn_sus` and bassoon `ibassoon_sus`: the saved terms page checked for its "without
+    restrictions" wording; a set whose layers cover different ranges compares layer levels on their common notes,
+    `level_common`); every
     sample's pitch is measured, and every sample is calibrated once (body level, speaking time, attack end, where
     its recorded release starts and dies), cached in `$ORDAN_CC0_SAMPLES/.ordan_index2.json`.
   - `render` the sampler: no note shifted more than 2 semitones (a build error otherwise; re-voice the score or give
