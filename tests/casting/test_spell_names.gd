@@ -223,7 +223,7 @@ func test_word_order_and_agreement() -> void:
 		["fr", great, "Grande lance de feu"], ["fr", inverse, "Lance de feu inversée"], ["fr", pit, "Grande fosse de pierre"],
 		["es", inverse, "Lanza de fuego inversa"], ["it", fire_lance, "Lancia di fuoco"], ["pt_BR", great, "Grande lança de fogo"],
 		["tr", great, "Büyük Ateş Mızrağı"], ["tr", pit, "Büyük Taş Çukuru"],
-		["ja", great, "大いなる炎の槍"], ["ja", inverse, "炎の槍・反転"], ["zh_CN", great, "强效火焰之矛"], ["zh_TW", pit, "強效岩石深坑"],
+		["ja", great, "大いなる炎の槍"], ["ja", inverse, "炎の槍・反転"], ["zh_CN", great, "巨型火焰之矛"], ["zh_TW", pit, "巨型岩石深坑"],
 		["ko", great, "거대한 화염의 창"], ["ko", pair, "화염과 냉기의 창"], ["th", great, "มหาหอกเพลิง"], ["th", inverse, "หอกเพลิงพลิกกลับ"],
 	]
 	for w: Array in want:
