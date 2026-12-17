@@ -85,16 +85,15 @@ $G --headless --path . --script res://tests/run_suites.gd -- grammar
   -> release -> impact -> dissipation timing, value/colour contrast against the night academy, no muddy additive
   blobs, no flat placeholder look, sound in sync with the picture). Its findings are fixed and re-judged in a loop
   until it passes; what it could not pass is reported to Guy honestly.
-- SOUND EFFECTS FIT A VOXEL GAME, GROUNDED (Guy's order, corrected after he heard the first restyle: the heavily
-  processed "digital-crafted" version sounded "very weird and not good"). The model is how well-liked voxel games
-  sound: built from REAL recordings, game-polished - punchy clean transients, trimmed short tails, dry-ish with a short
-  room, layered (impact + body + real debris), lightly exaggerated weight, a satisfying crunch of real small pieces of
-  stone/wood/ice when things break, pitch/volume variations per take. FORBIDDEN on any effect: bit-crush or
-  sample-rate reduction, stepped/sample-and-hold amplitude, quantizing pitch to a scale, synthesized "tuned grains"
-  standing in for a real material, anything that sounds digital, metallic-ringy or toy-like. Magic (non-real) sounds
-  may be synthesized but must sound organic and musical, never like a chip or a beep. Every restyle is A/B'd against
-  the previous set and Guy's ear decides; measurement-only critics cannot pass a sound by themselves.
-  Human voices stay real (the quiet wordless mumble), only mixed to sit with the rest.
+- SOUND EFFECTS FIT A VOXEL GAME: STYLIZED, BETWEEN THE TWO MISSES (Guy's order). Two directions failed by his ear: the
+  heavily processed "digital-crafted" restyle sounded "very weird and not good" (synthetic tuned grains replacing matter,
+  scale-tuned pitch, machine timing, click onsets, bit-crush, stepped amplitude), and the plain real-recording set was "too
+  realistic for the game". The target is in between: built from real recordings, then clearly stylized for a voxel game -
+  short, dry, simple, chunky, punchy, a touch lo-fi in a charming way - at the STYLE LEVEL Guy picks by ear from the ladder
+  (docs/style/sound_style.md "style levels"; until he picks, nothing ships). FORBIDDEN at every level: tuned resonator grains
+  standing in for matter, pitch quantized to a scale, periodic machine timing, digital click onsets, bit-crush or
+  quantization noise, stepped/sample-and-hold amplitude, fizzing stacked saturation. Every restyle is A/B'd and Guy's ear
+  decides; measurement-only critics cannot pass a sound by themselves. Human voices stay real (the quiet wordless mumble).
 - Every new line of text a player can read comes with its translation in ALL languages in the same change (Guy's
   standing order; Wrecksmith's i18n workflow: i18n/catalog.json + i18n/<code>.json, Loc.t(), test_loc fails on any gap).
   Languages: en, zh_CN, ru, es, es_419, pt_BR, de, ja, fr, pl, ko, zh_TW, tr, it, uk, th (Steam's most played).
