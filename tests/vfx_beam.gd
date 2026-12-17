@@ -259,7 +259,8 @@ func _pose(c: Camera3D, which: String, m: Dictionary) -> void:
 			var bd: Vector3 = fx.beam_dir if fx != null else (at - caster.tip()).normalized()
 			var side := bd.cross(Vector3.UP)
 			side = side.normalized() if side.length() > 0.001 else Vector3.RIGHT
-			c.position = at - bd * float(cc.dist_m) + side * float(cc.side_m) + Vector3.UP * float(cc.up_m)
+			var sgn := float((cc.side_sign as Dictionary).get(String((m.play as Array)[4]), 1.0))
+			c.position = at - bd * float(cc.dist_m) + side * float(cc.side_m) * sgn + Vector3.UP * float(cc.up_m)
 			c.look_at(at + Vector3(0, float(cc.look_up_m), 0))
 			c.fov = float(cc.fov)
 		_:

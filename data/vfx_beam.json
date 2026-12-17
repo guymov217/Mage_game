@@ -1380,11 +1380,14 @@
      "fov": 56.0
     },
     "contact": {
-     "dist_m": 1.5,
-     "side_m": 1.5,
-     "up_m": 0.45,
+     "dist_m": 0.9,
+     "side_m": 2.0,
+     "up_m": 0.5,
      "look_up_m": 0.05,
-     "fov": 48.0
+     "fov": 46.0,
+     "side_sign": {
+      "stone": -1.0
+     }
     },
     "reel": {
      "eye": [
