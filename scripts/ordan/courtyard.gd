@@ -67,6 +67,7 @@ func build(headless_: bool) -> void:
 		var to_a := (spawns[0] as Marker3D).position - at
 		add_wood_screen(at, atan2(to_a.x, to_a.z))
 	_backdrop()
+	CourtyardDressing.dress(self, headless)
 	cam = Camera3D.new()
 	cam.name = "Overview"
 	cam.fov = 60.0

@@ -76,7 +76,7 @@ func test_two_strong_hits_fell_a_column_and_a_wall() -> void:
 		t.check(b.broken, "and falls at the second")
 	await _steps(2)
 	t.check(not is_instance_valid(c.columns[0]) and not is_instance_valid(c.low_walls[0]), "both are gone from the scene")
-	t.eq(Breakable.all.size(), 4, "the other four stand")
+	t.eq((c.columns + c.low_walls).filter(func(b): return is_instance_valid(b)).size(), 4, "the other four stand")
 	_done(c)
 
 func test_a_click_on_a_column_fells_it() -> void:

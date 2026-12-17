@@ -81,3 +81,4 @@ test_ordan_conducting
 test_verify_conduct
 test_ds_room
 test_map_library
+test_env_courtyard
