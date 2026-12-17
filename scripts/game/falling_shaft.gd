@@ -10,9 +10,12 @@ extends RigidBody3D
 ##   3. Where it lands (a knock of cover.topple_break_J once leaning cover.topple_land_deg) it breaks into 2-4 long pieces,
 ##      by height along the shaft (one per cover.topple_band_m), each a Breakable.Piece keeping the shaft's motion
 ##      (cover.topple_band_keep): they lie as a long fallen column, still and then fixed, cover a wizard can hide behind.
-##   4. A wizard it falls on takes one blunt blow per fall, its speed at the contact x cover.topple_hit_kg, held to
+##   4. A wizard it falls on is shoved by it (the shaft is on the weapon layer while it falls: his parts meet it both ways)
+##      and takes one blunt blow per fall, its speed at the contact x cover.topple_hit_kg, held to
 ##      cover.topple_hit_J_max, through HitQueue (SpellHits).
-## Deterministic (no draw of chance), and the same headless (Breakable.solid_rubble): the pieces are bodies, not a look.
+## No draw of chance, and the same headless (Breakable.solid_rubble): the pieces are bodies, not a look. The same fall
+## gives the same pieces in a fresh process; after other scenes have run, Jolt's body order can move where they rest by a
+## few millimetres, so a guest is told where the rubble lies (networked), never left to work it out.
 
 signal landed(shaft: FallingShaft, pieces: Array)
 
@@ -30,12 +33,16 @@ var tilt_deg := 0.0
 var split := false
 var bands: Array = []              # the pieces it broke into
 var crushed := {}                  # fighter instance id -> the blow it took (N s)
+var crush_raw := {}                # fighter instance id -> the blow before the cap (N s: speed at the contact x hit_kg)
 var land_J := 0.0                  # the knock that broke it
 var land_t := -1.0                 # when (s after it started to fall)
 var _chunks: Array = []            # {mi, cs, com (the piece's middle, prop frame), kg, y (its height on the prop)}
 var _com := Vector3.ZERO           # its middle, in the prop's frame
 var _prop_xf := Transform3D()      # the prop's frame
 var _holder: Node = null
+var _lv := Vector3.ZERO            # its motion at the end of the step before (a contact is reported after the solver met
+var _av := Vector3.ZERO            # it: the speed it struck with is the one before, not what is left of it)
+var _slow_t := 0.0                 # how long it has lain still, free of its stump (s)
 
 
 ## Breakable `b` (assembled) goes over from a blow `J` at `at` going `dir`. False when it cannot (too few pieces above the
@@ -107,7 +114,11 @@ static func fell(b: Breakable, at: Vector3, dir: Vector3, J: float) -> bool:
 	s.mass = kg
 	s.center_of_mass_mode = RigidBody3D.CENTER_OF_MASS_MODE_CUSTOM
 	s.center_of_mass = Vector3.ZERO
-	s.collision_layer = Breakable.LAYER_RUBBLE
+	# (On the weapon layer too while it falls: every part of a wizard has LAYER_WEAPON in its mask and none has
+	# LAYER_RUBBLE, so on the rubble layer alone the shaft met him one way, as a post of infinite mass: 2.2 t glanced off
+	# his head and he did not sway. Combat reads only Weapons and VoxelParts, so this is no blade; its bands, once it
+	# breaks, are rubble only again, as Wrecksmith's pieces are: they do not shove men.)
+	s.collision_layer = Breakable.LAYER_RUBBLE | VoxelPart.LAYER_WEAPON
 	s.collision_mask = VoxelPart.LAYER_WORLD | Breakable.LAYER_RUBBLE | VoxelPart.LAYER_BODY | VoxelPart.LAYER_WEAPON | VoxelPart.LAYER_CORPSE
 	s.continuous_cd = true
 	s.contact_monitor = true
@@ -184,14 +195,11 @@ static func _piece_setup(p: RigidBody3D, kg: float) -> void:
 	p.physics_material_override = pm
 
 
-## Counted with the loose pieces (Breakable.CAP: the oldest go first).
+## Counted with the loose pieces, marked "cover": over Breakable.CAP the oldest chips go, never these (Breakable.trim).
 static func _count(p: Node) -> void:
+	p.set_meta("cover", true)
 	Breakable.pieces.append(p)
-	var cap := Breakable.CAP_LOW if (Fx.current != null and Fx.current.quality == "low") else Breakable.CAP
-	while Breakable.pieces.size() > cap:
-		var old = Breakable.pieces.pop_front()
-		if is_instance_valid(old):
-			(old as Node).queue_free()
+	Breakable.trim()
 
 
 ## Piece `i` of the prop moves onto the shaft.
@@ -233,12 +241,16 @@ func _integrate_forces(state: PhysicsDirectBodyState3D) -> void:
 			state.angular_velocity = state.angular_velocity.normalized() * cap
 	if split:
 		return
+	var lv0 := _lv
+	var av0 := _av
+	_lv = state.linear_velocity
+	_av = state.angular_velocity
 	var land := false
 	for i in state.get_contact_count():
 		var col := state.get_contact_collider_object(i)
 		var cp := state.get_contact_collider_position(i)
 		if col is VoxelPart:
-			_crush(state, col as VoxelPart, cp)
+			_crush(state, col as VoxelPart, cp, lv0, av0)
 			continue
 		if col == stump:
 			continue
@@ -247,7 +259,11 @@ func _integrate_forces(state: PhysicsDirectBodyState3D) -> void:
 			land = true
 			land_J = maxf(land_J, imp)
 	# (Caught leaning on something, or lying with no knock hard enough: it breaks where it is.)
-	if not land and not hinged and ((tilt_deg > 80.0 and state.linear_velocity.length() < 0.3) or age > Tuning.f("cover.topple_max_s")):
+	if not hinged and state.linear_velocity.length() < 0.3 and state.angular_velocity.length() < 0.3:
+		_slow_t += dt
+	else:
+		_slow_t = 0.0
+	if not land and not hinged and ((tilt_deg > 80.0 and _slow_t > 0.0) or _slow_t > Tuning.f("cover.topple_rest_s") or age > Tuning.f("cover.topple_max_s")):
 		land = true
 	if land:
 		split = true
@@ -256,15 +272,23 @@ func _integrate_forces(state: PhysicsDirectBodyState3D) -> void:
 
 
 ## A wizard under it: one blow per fall, as hard as its speed there x cover.topple_hit_kg, held to cover.topple_hit_J_max.
-func _crush(state: PhysicsDirectBodyState3D, part: VoxelPart, at: Vector3) -> void:
+## (The speed at the contact is the faster of this step's and the step before's: the solver has already met him when the
+## contact is reported, and what is left of the shaft's speed there is a fraction of what struck.)
+func _crush(state: PhysicsDirectBodyState3D, part: VoxelPart, at: Vector3, lv0: Vector3, av0: Vector3) -> void:
 	var f = part.fighter
 	if not (f is Fighter) or not is_instance_valid(f) or crushed.has(f.get_instance_id()):
 		return
-	var v := state.linear_velocity + state.angular_velocity.cross(at - state.transform.origin)
-	var J := minf(v.length() * Tuning.f("cover.topple_hit_kg"), Tuning.f("cover.topple_hit_J_max"))
+	var r := at - state.transform.origin
+	var v := state.linear_velocity + state.angular_velocity.cross(r)
+	var v0 := lv0 + av0.cross(r)
+	if v0.length() > v.length():
+		v = v0
+	var raw := v.length() * Tuning.f("cover.topple_hit_kg")
+	var J := minf(raw, Tuning.f("cover.topple_hit_J_max"))
 	if J < Breakable.J_MIN:
 		return
 	crushed[f.get_instance_id()] = J
+	crush_raw[f.get_instance_id()] = raw
 	var ev := HitEvent.new()
 	ev.kind = "blunt"
 	ev.point = at
@@ -275,6 +299,10 @@ func _crush(state: PhysicsDirectBodyState3D, part: VoxelPart, at: Vector3) -> vo
 		HitQueue.current.push(ev, f, part, J, at)
 	else:
 		SpellHits.apply.call_deferred(ev, f, part, J, at)   # (not inside the physics step's own callback)
+	# (A column on him puts him on the ground: the shaft bends him under it, but its pieces, once it breaks, are rubble
+	# that does not press on a man, and his legs would stand him straight back up through them.)
+	if J >= Tuning.f("cover.topple_fell_J"):
+		(f as Fighter).fall.call_deferred(Tuning.f("cover.topple_down_s"), true)
 
 
 ## Where it landed: 2-4 pieces along it, by the pieces' heights on the column (the biggest gaps between them), each a
@@ -333,16 +361,36 @@ func _split() -> void:
 			cs.position = -bc
 		p.linear_velocity = (linear_velocity + angular_velocity.cross(p.global_position - global_position)) * keep
 		p.angular_velocity = angular_velocity * keep
+		# (Fixed where it lies cover.topple_settle_s after it lands, still or not: Breakable.Piece fixes a piece at 7 s of
+		# age. A band rocking against the stump or a chip under it never came to rest within that in one run of the gate.)
+		p.age = maxf(0.0, 7.0 - Tuning.f("cover.topple_settle_s"))
 		for o in bands:
 			p.add_collision_exception_with(o)
-		if is_instance_valid(stump):
-			p.add_collision_exception_with(stump)
+		# (Not with the stump any more: a band that came down across it rests on it, never in it.)
 		bands.append(p)
 		_count(p)
 	if not Breakable.quiet and Fx.current != null:
-		for p in bands:
-			var info: Dictionary = Breakable.KINDS.get(prop_kind, Breakable.KINDS.stone)
-			Fx.current.burst("dust", (p as Node3D).global_position, 26, Vector3.UP, 1.0, info.dust)
+		# Where it struck the ground, all along it: a low rolling cloud out from under it on both sides, and chips of
+		# its stone thrown out (a burst at the middle of each piece read as a few soft blobs).
+		var info: Dictionary = Breakable.KINDS.get(prop_kind, Breakable.KINDS.stone)
+		var side := xf.basis.y.cross(Vector3.UP)
+		side = side.normalized() if side.length() > 0.01 else Vector3.RIGHT
+		for grp: Array in groups:
+			if grp.is_empty():
+				continue
+			var y0 := INF
+			var y1 := -INF
+			for c in grp:
+				y0 = minf(y0, float(c.y))
+				y1 = maxf(y1, float(c.y))
+			var steps := maxi(1, int(ceilf((y1 - y0) / 0.45)))
+			for k in steps + 1:
+				var y := lerpf(y0, y1, float(k) / float(steps))
+				var at := xf * (Vector3(_com.x, y, _com.z) - _com)
+				at.y = minf(at.y, 0.25)
+				for sgn in [-1.0, 1.0]:
+					Fx.current.burst("dust", at, 9, (side * sgn + Vector3.UP * 0.35).normalized(), 1.4, info.dust)
+				Fx.current.burst("debris", at + Vector3.UP * 0.2, 7, Vector3.UP, 1.1, info.chip)
 		if Sfx != null:
 			Sfx.play("thud", global_position, 1.0)
 			Sfx.play(String((Breakable.KINDS.get(prop_kind, Breakable.KINDS.stone).snd as Array)[1]), global_position, 0.9)

@@ -1,5 +1,5 @@
 extends Node
-## Verifier probe for P3-1 (not in the gate): one strong blow low on a column (doc: cover breaks in TWO strong hits).
+## Verifier probe for P3-1 (in the gate): one strong blow low on a column (doc: cover breaks in TWO strong hits).
 
 var t
 

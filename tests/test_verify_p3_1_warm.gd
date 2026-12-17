@@ -1,5 +1,5 @@
 extends Node
-## Verifier probe for P3-1 (not in the gate): what the headless warm-up costs at build (fresh process, cold shapes).
+## Verifier probe for P3-1 (in the gate, a measurement only): what the headless warm-up costs at build (fresh process, cold shapes).
 
 var t
 

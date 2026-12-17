@@ -42,7 +42,8 @@ static func dir_of(ev: HitEvent) -> Vector3:
 
 ## Wrecksmith's hit dictionary for `ev` on `part` (Fighter.apply_hit's keys). `J` is the blow in N s (< 0: ev.momentum());
 ## `face` the point on the part (an area hit's; else ev.point).
-static func hit_dict(ev: HitEvent, part: VoxelPart, J := -1.0, face: Variant = null) -> Dictionary:
+## `sever` false: it may not sever even if ev.can_sever (HitQueue's merge of a blow that may not with one that may).
+static func hit_dict(ev: HitEvent, part: VoxelPart, J := -1.0, face: Variant = null, sever := true) -> Dictionary:
 	var type := String(TYPE_OF.get(ev.kind, "blunt"))
 	var at: Vector3 = face if face is Vector3 else ev.point
 	var dir := dir_of(ev)
@@ -58,7 +59,7 @@ static func hit_dict(ev: HitEvent, part: VoxelPart, J := -1.0, face: Variant = n
 		h["blast_r"] = float(crater[0]) + float(crater[1]) * power
 		h["blast_power"] = power
 		h["blast_radius"] = ev.radius_m
-	if not ev.can_sever:
+	if not ev.can_sever or not sever:
 		h["nosever"] = true   # (traps break but never sever; one spell severs at most one arm: Fighter.apply_hit)
 	return h
 
@@ -91,10 +92,10 @@ static func area(ev: HitEvent, f: Fighter) -> Array:
 
 ## The blow lands (Fighter.apply_hit) and then the element's side of it. Returns apply_hit's result, with "side": the
 ## element effects that took (["burn", "cold", "wet", "heat", "charge"]).
-static func apply(ev: HitEvent, f: Fighter, part: VoxelPart, J := -1.0, face: Variant = null) -> Dictionary:
+static func apply(ev: HitEvent, f: Fighter, part: VoxelPart, J := -1.0, face: Variant = null, sever := true) -> Dictionary:
 	if f == null or not is_instance_valid(f) or part == null or not is_instance_valid(part):
 		return {}
-	var h := hit_dict(ev, part, J, face)
+	var h := hit_dict(ev, part, J, face, sever)
 	var res: Dictionary = {}
 	if float(h.impulse) > 0.0:
 		res = f.apply_hit(part, h)
@@ -108,7 +109,7 @@ static func apply(ev: HitEvent, f: Fighter, part: VoxelPart, J := -1.0, face: Va
 ## The element's side of a hit on `part` at `at` (no blow): what the spell's matter does to the body it touches.
 static func element_side(ev: HitEvent, f: Fighter, part: VoxelPart, at: Vector3) -> Array:
 	var side := []
-	if part.severed and part.missing:
+	if part.severed or part.missing:   # (as `area`: what is off him or gone takes no element)
 		return side
 	var m := Matter.current
 	var heat := ev.heat

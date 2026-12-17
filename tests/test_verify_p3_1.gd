@@ -1,5 +1,5 @@
 extends Node
-## Independent verifier of task P3-1 (phase 3 foundations). Not part of tests/GATE.txt: run with
+## Independent verifier of task P3-1 (phase 3 foundations). In tests/GATE.txt since the fixes; alone:
 ##   $G --headless --fixed-fps 120 --path . -- --test test_verify_p3_1
 ## Checks the builder's claims from other angles than the builder's own suites: the topple from several directions,
 ## strengths and heights (on the columns and on the low walls), what the rubble does after (still, not sunk, not
@@ -192,8 +192,8 @@ func test_a_column_falling_on_a_wizard_hurts_but_does_not_pulp_him() -> void:
 		t.check(J <= Tuning.f("cover.topple_hit_J_max") + 0.001, "at %.1f m: the blow is capped (%.1f)" % [d, J])
 		t.check(w.f.alive, "at %.1f m: not killed outright by the column" % d)
 		if J > 0.0:
-			# (FINDING: the wizard's parts do not have LAYER_RUBBLE in their mask, so to the shaft he is a body of infinite
-			# mass: a 2.2 t column glances off his head and he does not even sway.)
+			# (FINDING, fixed: the wizard's parts did not have LAYER_RUBBLE in their mask, so to the shaft he was a body of
+			# infinite mass. The falling shaft is on LAYER_WEAPON too now, and a blow of cover.topple_fell_J puts him down.)
 			t.check(head_moved > 0.15 or w.f.down_timer > 0.0, "at %.1f m: a column that lands on him moves him (head moved %.3f m)" % [d, head_moved])
 		t.check(top_v < 12.0, "at %.1f m: not flung by the scripted hinge (peak torso %.1f m/s)" % [d, top_v])
 		w.queue_free()
