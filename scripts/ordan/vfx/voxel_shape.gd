@@ -240,31 +240,57 @@ static func _earth(size_m: float, mode: String, rng: RandomNumberGenerator, pal:
 				# shows only in the gaps between them)
 				if rng.randf() < float(look.chip):
 					continue
-				var c: Color = shades[rng.randi_range(0, 2)]
+				var c: Color = (shades[rng.randi_range(0, 2)] as Color).lerp(Color.html(String(look.lift_to)), float(look.lift) * (1.0 if j >= n - 1 else 0.6))
 				var off := Vector3(rng.randf_range(-1, 1), rng.randf_range(-1, 1), rng.randf_range(-1, 1)) * jit
 				var sz := v * float(look.block_fill) * rng.randf_range(1.0 - float(look.size_var), 1.0)
-				out.append(cube(Vector3(float(i) - half, float(j) - half, float(k) - half) * v + off, sz, c, 0.0, 1.0))
+				out.append(cube(Vector3(float(i) - half, float(j) - half, float(k) - half) * v + off, sz, c, float(look.block_emit), 1.0))
 	out.append(cube(Vector3.ZERO, v * (float(n) - float(look.seam_inset)), pal.color("earth", String(look.seam_layer)), float(look.seam_energy), 0.0))
 	return out
 
 
-## Air: two thin ribbons (S cubes) winding round an empty centre, and a thin ring at the nose; most of its box is empty.
+## Air: a vortex, never a ring (bible 2.2 air's shape is the spiral): `arms` thin ribbons (S cubes) winding round an
+## empty centre and tightening to a point at the nose, so the bolt reads as a drill of wind; most of its box is empty.
 static func _air(size_m: float, mode: String, rng: RandomNumberGenerator, pal: VfxPalette) -> Array:
 	var out := []
+	var sp := VfxData.dict("vfx.air.spiral")
 	var r := size_m * 0.5
 	var v := float(VfxData.arr("vfx.voxel_m")[0])
 	var length := size_m * (1.4 if mode == "travel" else 0.8)
-	var turns := 2.0 if mode == "travel" else 1.5
+	var turns := float(sp.body_turns) if mode == "travel" else float(sp.body_turns) * 0.75
+	var arms := int(sp.body_arms)
 	var ph := rng.randf() * TAU
 	var steps := int(length / v * 1.6)
-	for s in 2:
+	for s in arms:
 		for k in steps:
-			var z := (float(k) / float(steps) - 0.5) * length
-			var a := ph + float(s) * PI + TAU * turns * float(k) / float(steps)
-			var rk := r * (0.65 + 0.35 * float(k) / float(steps))
-			var c := pal.color("air", "body") if s == 0 else pal.color("air", "edge")
-			out.append(cube(Vector3(cos(a) * rk, sin(a) * rk, z).snapped(Vector3.ONE * v), v, c, 1.1, 0.0))
-	out.append_array(ring(r * 1.1, int(TAU * r * 1.1 / v), v, pal.color("air", "core"), 0.7, Vector3.BACK, Vector3(0, 0, -length * 0.5)))
+			var u := float(k) / float(steps)
+			var z := (u - 0.5) * length
+			var a := ph + float(s) * TAU / float(arms) + TAU * turns * u
+			# (wide at the tail, tightening to the nose: -Z is the aim, so u = 0 is the nose)
+			var rk := r * lerpf(float(sp.nose_k), 1.0, u)
+			var c := pal.color("air", "core") if (s == 0 and k % 3 == 0) else (pal.color("air", "body") if s == 0 else pal.color("air", "edge"))
+			out.append(cube(Vector3(cos(a) * rk, sin(a) * rk, z).snapped(Vector3.ONE * v), v, c, 1.2 if s == 0 else 0.9, 0.0))
+	# the nose: a bright point where the arms meet
+	out.append(cube(Vector3(0, 0, -length * 0.5 - v), v, pal.color("air", "core"), 1.6, 0.0))
+	return out
+
+
+## A flat spiral (log-like, in the plane facing `axis`): `arms` arms of cubes from r_in x `r` out to `r` over `turns`.
+## Air's release and impact gusts (the school's own shape, where other schools have rings).
+static func spiral(r: float, arms: int, turns: float, r_in: float, sz: float, c: Color, emit: float, axis := Vector3.BACK, c_tip := Color(0, 0, 0, 0)) -> Array:
+	var out := []
+	var up := Vector3.UP if absf(axis.normalized().y) < 0.95 else Vector3.FORWARD
+	var x := up.cross(axis).normalized()
+	var y := axis.normalized().cross(x).normalized()
+	for s in arms:
+		var len_ := TAU * turns * r * 0.6
+		var n := maxi(6, int(len_ / (sz * 0.8)))
+		for k in n:
+			var u := float(k) / float(n - 1)
+			var a := TAU * float(s) / float(arms) + TAU * turns * u
+			var rr := r * lerpf(r_in, 1.0, u * u * 0.4 + u * 0.6)
+			var col := c_tip if (c_tip.a > 0.0 and u > 0.8) else c
+			# (thin toward its inner end, a 2-cube head at the outer end: the gust leads with its edge)
+			out.append(cube((y * cos(a) + x * sin(a)) * rr, sz * (0.6 if u < 0.3 else 1.0), col, emit * (0.6 + 0.4 * u), 0.0))
 	return out
 
 
@@ -351,6 +377,10 @@ static func release_ring(school: String, r: float, pal: VfxPalette = null) -> Ar
 			for d: Vector3 in [Vector3.UP, Vector3.DOWN, Vector3.LEFT, Vector3.RIGHT]:
 				for s in 3:
 					out.append(cube(d * v * float(s + 1), v, pal.color("ice", "core"), 2.8, 0.0))
+		"air":
+			# (air never draws a circle: a gust spiral, its arms' outer ends white)
+			var sp := VfxData.dict("vfx.air.spiral")
+			out.append_array(spiral(r, int(sp.arms), float(sp.turns), float(sp.r_in), v, pal.color("air", "body"), 1.4, Vector3.BACK, pal.color("air", "core")))
 		"telekinesis":
 			out.append_array(ring(r, int(TAU * r / v), v, pal.color("telekinesis", "core"), 1.6))
 			out.append_array(ring(r * 0.6, int(TAU * r * 0.6 / v), v, pal.color("telekinesis", "body"), 1.0))

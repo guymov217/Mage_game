@@ -242,6 +242,11 @@ func _draw(a: float, step_n: int) -> void:
 				var e := 0.0
 				if school == "earth" and int(c.h) % int(cfg.dust_every) == 0:
 					col = VfxData.col("vfx.wound.flash_dust")
+				if school == "telekinesis":
+					# (the telekinetic press: concentric crush rings in the dent, its own warp language, not a blot)
+					var band := fmod(d * float(cfg.tk_bands), 1.0)
+					if band < float(cfg.tk_band_w):
+						col = col.darkened(float(cfg.tk_band_dark))
 				if school == "telekinesis" and d > float(cfg.rim_from) and t < float(cfg.rim_s):
 					col = pal.color("telekinesis", "body")
 					e = float(cfg.rim_energy)
@@ -263,4 +268,16 @@ func _draw(a: float, step_n: int) -> void:
 					continue
 				var col := VfxData.col("vfx.wound.cut_deep") if off < vs * 0.6 else VfxData.col("vfx.wound.cut_flesh")
 				cubes.append(VoxelShape.cube(c.lp, sz, col, 0.0, 1.0, 0.8))
+			# the gust's frayed edges: the cloth either side of the cut torn pale, ragged (every other cell)
+			for c: Dictionary in cells:
+				if not _alive(c):
+					continue
+				var rel := (c.lp as Vector3) - cl
+				var off := absf(rel.dot(along.cross(nl).normalized()))
+				var len_ := absf(rel.dot(along))
+				if off <= vs * float(cfg.width_vox) or off > vs * (float(cfg.width_vox) + float(cfg.fray_vox)) or len_ > radius * open * 0.9:
+					continue
+				if int(c.h) % 2 == 0:
+					continue
+				cubes.append(VoxelShape.cube(c.lp, sz, (c.c as Color).lerp(VfxData.col("vfx.wound.fray"), float(cfg.fray_k)), 0.0, 1.0))
 	shape.set_cubes(cubes)

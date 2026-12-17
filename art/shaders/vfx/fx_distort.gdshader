@@ -3,7 +3,7 @@
 // is never a visible boundary. Modes: 0 heat haze (rising stepped shimmer), 1 pressure ring (an expanding ring that pushes
 // outward), 2 telekinetic lens (swirl and pull; its heart darkens the world behind it, the only school that does).
 shader_type spatial;
-render_mode unshaded, cull_disabled, shadows_disabled, depth_draw_never;
+render_mode unshaded, cull_disabled, shadows_disabled, depth_draw_never, fog_disabled;
 
 uniform sampler2D screen_tex : hint_screen_texture, filter_linear_mipmap;
 uniform int mode = 0;
@@ -14,6 +14,7 @@ uniform float ring_w = 0.12;
 uniform float darken = 0.45;             // the lens heart: background x this (mode 2)
 instance uniform float fade = 1.0;
 uniform vec4 rim : source_color = vec4(0.0);
+uniform float ring_cover = 0.35;         // mode 1: how much of the bent copy shows (the copy never matches the frame's tone exactly)
 
 void vertex() {
 	// Face the camera (a billboard that keeps its world size).
@@ -50,4 +51,8 @@ void fragment() {
 	}
 	vec3 bg = textureLod(screen_tex, SCREEN_UV + off, 0.0).rgb;
 	ALBEDO = bg * dk + add;
+	// (the copy of the screen never matches the frame exactly (tone, glow): the quad shows only where it bends, fading
+	// to nothing round it, so it never reads as a grey disc or a reticle)
+	float cover = mode == 1 ? (1.0 - smoothstep(0.0, ring_w * 1.5, abs(r - ring_r))) : edge;
+	ALPHA = clamp(cover * fade * (mode == 1 ? ring_cover : 1.0), 0.0, 1.0);
 }

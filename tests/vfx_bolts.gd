@@ -31,6 +31,12 @@ func _ready() -> void:
 	process_priority = 60           # (after the director: a picture shows this frame's beat)
 	_bd = VfxData.dict(TILE)
 	video = scene == "reel" or scene == "feel"
+	# (the shots are posed per rendered frame, cut and shaken by hand: the camera must not be interpolated between ticks)
+	cam.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+	if video and OS.get_environment("SCALE3D") != "":
+		# (Movie Maker records at the project's window size; on a slow software renderer draw the 3D smaller and upscale)
+		get_viewport().scaling_3d_mode = Viewport.SCALING_3D_MODE_FSR
+		get_viewport().scaling_3d_scale = float(OS.get_environment("SCALE3D"))
 	wizards = [caster, dummy]
 	match scene:
 		"look":
@@ -320,6 +326,7 @@ func _video_step(m: Dictionary) -> void:
 		m["cam"] = m.cam2
 		m.erase("pose")
 		_pose(cam, String(m.cam), m)
+		print("CAM %s at frame %d: %s looking %s" % [m.cam, _frames, cam.global_position, -cam.global_basis.z])
 	if String(m.get("cut_in", "")) == "release_before" and not m.has("cut_done") and fx.f >= fx.fire_f - int(_bd.side_lead_frames):
 		m["cut_done"] = true
 		print("CUT in frame %d (%s)" % [_frames, m.name])
@@ -436,8 +443,9 @@ func _pose(c: Camera3D, which: String, m: Dictionary) -> void:
 			var cc: Dictionary = cams[which]
 			var chest := target_point("body")
 			var tip := caster.tip()
+			# (beside the target, a little toward the caster; the aim point leads the chest toward the incoming bolt)
 			eye = chest + Vector3(float(cc.side_m), float(cc.up_m), float(cc.front_m))
-			look = chest.lerp(tip, float(cc.toward_caster))
+			look = chest + (tip - chest).normalized() * float(cc.lead_m)
 			fov = float(cc.fov)
 		"shoulder":
 			# the caster's own magister camera: behind and above his shoulder, looking down the lane at his foe
@@ -465,3 +473,4 @@ func _pose(c: Camera3D, which: String, m: Dictionary) -> void:
 	c.position = eye
 	c.look_at(look)
 	c.fov = fov
+

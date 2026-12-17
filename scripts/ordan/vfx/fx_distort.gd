@@ -45,6 +45,7 @@ static func make(mode_: String, radius_m: float, life_s: float, rim := Color(0, 
 		m.set_shader_parameter("px", VfxData.f("vfx.distort.px"))
 		m.set_shader_parameter("darken", VfxData.f("vfx.distort.lens_darken"))
 		m.set_shader_parameter("rim", rim)
+		m.set_shader_parameter("ring_cover", VfxData.f("vfx.distort.ring_cover"))
 		_mats[key] = m
 	d.material_override = _mats[key]
 	var st: Dictionary = VfxData.dict("vfx.distort.strength")

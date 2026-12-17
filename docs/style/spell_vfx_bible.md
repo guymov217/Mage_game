@@ -159,7 +159,8 @@ failures to watch for. The palette is the one painted on the concept boards and 
 - **Charged orb:** a wobbling 0.22 m sphere of shaded blue with a white rim line on top; 1 drop forms at the bottom
   and falls every 0.25 s (the orb is heavy; it drips).
 - **Trail:** a droplet arc that falls below the line of travel; spray specks (S voxels, #8fc0ff) at the nose.
-- **Impact:** a crown splash: two heavy sheets fan sideways with white leading edges, 25-35 droplets on arcs that come
+- **Impact:** a crown splash: two heavy sheets fan sideways with ragged leading edges breaking into drops (never a clean
+  white rim: it read as a letter), 25-35 droplets on arcs that come
   down, a flat sheet that runs down a wall in 5-9 drip streaks (the decal). Puddle on the floor (Matter wet), which
   later feeds freeze and electrified water.
 - **Failure to watch:** water reading as ice (pale, static, glassy). Water is *dark, heavy and falling*, ice is
@@ -186,15 +187,19 @@ failures to watch for. The palette is the one painted on the concept boards and 
 
 - **Palette:** core #ffffff, body #e0f9ed, edge #9fc9bd (all emissive, thin), dust (from the surface).
 - **Shape:** two thin ribbons (1 S voxel wide) winding around an empty centre (a corkscrew of 2-3 turns per metre),
-  broken dashes along the travel, and pressure rings (thin ellipses) at release and impact. Most of the effect's area
+  broken dashes along the travel, and gust spirals (3 arms that turn as they open; bolt pass 2: never a closed circle,
+  which read as a reticle and as telekinesis at 12 m) at release and impact. Most of the effect's area
   is empty: coverage at most 25% of its bounding box.
 - **Motion:** fast; rings expand at 8 m/s and thin out; the twin spiral turns at 3 turns per second; no gravity.
 - **Distortion:** a bounded refraction tube around the travel line (strength 0.9 of the TK lens), and a refraction
   ring at impact. Low graphics: a second faint ribbon instead.
-- **Charged orb:** a tiny vortex: two spiral ribbons inside a thin ring, 0.25 m; refraction around it; almost no light.
-- **Impact:** 3 pressure rings flatten on the surface, 10 radial blow-out streaks, the surface's dust blown outward in
+- **Charged orb:** a tiny vortex: three spiral ribbons tightening to a point, no ring, 0.25 m; refraction around it
+  (shown faintly: the bent copy at 30%); almost no light.
+- **Impact:** 2 gust spirals flatten on the surface turning opposite ways, 10 blow-out streaks that curl 40 deg as they
+  run, the surface's dust blown outward in
   a ring; a swept-clean disc decal. On a body: robe flutter, the hat lifts (Wrecksmith's armour-plate rule: a hat flies
-  off a strong hit), and an air *blade* leaves one thin clean cut that opens onto red (2.2 shape: a line, not a hole).
+  off a strong hit), and an air *blade* leaves one clean cut that opens onto red (2.2 shape: a line, not a hole), its
+  cloth edges frayed pale either side so it reads at duel distance.
 - **Failure to watch:** air turning into a white glowing sun. Air is the faintest school in *energy* (lowest light,
   thinnest lines) even though its line colour is the palest.
 
@@ -381,7 +386,7 @@ The frame counts below are at 60 fps for a medium, uncharged cast. N is the rele
 | Beat | Frames | Size | What |
 | --- | --- | --- | --- |
 | Charge | 3.2 | orb 0.22 m | per school |
-| Release | N | pinpoint 0.10 m, ring 0.15 -> 0.40 m over N..N+6 | white pinpoint (gaussian, frame N only at full, half by N+2); the school's release ring facing the aim (fire/water/air: a thin ring; earth: a dust puff instead; ice: a hexagonal ring of facets and a 4-point star; TK: 2 ripple rings); a streak along the aim, 0.8 m, thinning over N..N+3 |
+| Release | N | pinpoint 0.10 m, ring 0.15 -> 0.40 m over N..N+6 | white pinpoint (gaussian, frame N only at full, half by N+2); the school's release ring facing the aim (fire/water: a thin ring; air: a 3-arm gust spiral that turns as it opens, never a circle (circles read as a reticle and as telekinesis at 12 m); earth: a dust puff instead; ice: a hexagonal ring of facets and a 4-point star; TK: 2 ripple rings); a streak along the aim, 0.8 m, thinning over N..N+3 |
 | | N+1..N+4 | | the body leaves the tip; the wand kicks 5 cm along the aim (polish item 18) |
 | Travel | 12 m at 22 m/s = 33 frames | body 0.45 m, trail 0.25 s of path, max 3 m | per school (2.2); the foe sees the nose first: the nose is the body's brightest part (except TK: the rim) |
 | Impact | I-1 | | the body squashes 30% against the surface (anticipation of the hit) |

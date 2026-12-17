@@ -509,3 +509,35 @@ func test_variants_and_ward_read() -> void:
 		at_least(modes.size(), 1, "%s has a wound surface" % sc)
 		for m: String in modes + ["flash"]:
 			check(VfxData.has("vfx.wound." + m) and VfxData.dict("vfx.wound." + m).has("life_s") or m == "flash", "wound mode %s has its numbers" % m)
+
+
+func test_air_never_draws_a_circle_and_water_never_a_clean_rim() -> void:
+	# Bolt pass 2 (the lead's notes): air's rings read as a reticle and as telekinesis at 12 m; water's white rim read as
+	# a letter. Air's release and its body are spirals (their cubes spread over many radii); telekinesis keeps its ring.
+	var spread := func(cubes: Array) -> float:
+		var lo := INF
+		var hi := 0.0
+		for c: Array in cubes:
+			var p := c[0] as Vector3
+			var r := Vector2(p.x, p.y).length()
+			lo = minf(lo, r)
+			hi = maxf(hi, r)
+		return (hi - lo) / maxf(hi, 0.0001)
+	at_least(float(spread.call(VoxelShape.release_ring("air", 1.0))), 0.5, "air's release gust spans radii (a spiral, not a ring)")
+	at_most(float(spread.call(VoxelShape.release_ring("telekinesis", 1.0))), 0.45, "telekinesis keeps its ring (outer and inner ripple)")
+	at_least(float(spread.call(VoxelShape.body("air", 0.45, "travel", VfxSeed.rng(3, "body", 0)))), 0.5, "the air bolt is a vortex tightening to its nose")
+	# Water: the splat lip has gaps and uneven radii (counted on the first frames, while the splat lives).
+	var radii := {}
+	var n := 0
+	for c: Array in HeroFx.impact("water", 2.0, 1.0, 11, Vector3(0, 0, -1)):
+		var p := c[0] as Vector3
+		if absf(p.y) > 0.0001 and Vector2(p.x, p.z).length() > 0.1:
+			radii[snappedf(Vector2(p.x, p.z).length(), 0.01)] = true
+			n += 1
+	at_least(radii.size(), 4, "water's lip breaks into drops at several radii (%d cubes)" % n)
+	# Earth's body glows faintly through its blocks and its seam (it read black in flight).
+	var lit := 0
+	for c: Array in VoxelShape.body("earth", 0.45, "travel", VfxSeed.rng(3, "body", 0)):
+		if float(c[3]) > 0.0:
+			lit += 1
+	at_least(lit, 10, "earth's blocks carry the charge's faint glow")

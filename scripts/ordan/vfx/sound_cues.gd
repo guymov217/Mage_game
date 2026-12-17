@@ -75,7 +75,7 @@ func _resolve(file: String, take: int) -> String:
 	if _cache.has(key):
 		return _cache[key]
 	var found := ""
-	for cand: String in ["%s/%s_%d.ogg" % [dir, file, take], "%s/%s_1.ogg" % [dir, file], "%s/%s.wav" % [dir, file], "%s/%s_%d.wav" % [dir, file, take]]:
+	for cand: String in ["%s/%s_%d.ogg" % [dir, file, take], "%s/%s_1.ogg" % [dir, file], "%s/%s.wav" % [dir, file], "%s/%s_%d.wav" % [dir, file, take], "%s/%s_1.wav" % [dir, file]]:
 		if ResourceLoader.exists(cand):
 			found = cand
 			break

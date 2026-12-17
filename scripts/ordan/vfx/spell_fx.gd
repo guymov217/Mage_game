@@ -488,14 +488,17 @@ func _release(ring_too: bool) -> void:
 		var rs := VoxelShape.new()
 		rs.set_cubes(VoxelShape.release_ring(school, 1.0, pal))
 		add_child(rs)
-		_part(rs, "ring", float(VfxData.dict("vfx.form.bolt.frames").ring) / FPS, {"r0": 0.15, "r1": VfxData.at("vfx.size.release_ring_m", size), "at": at + aim * 0.05, "axis": aim})
+		var rd := {"r0": 0.15, "r1": VfxData.at("vfx.size.release_ring_m", size), "at": at + aim * 0.05, "axis": aim}
+		if school == "air":
+			rd["spin"] = TAU * float(VfxData.dict("vfx.air.spiral").spin_turns)
+		_part(rs, "ring", float(VfxData.dict("vfx.form.bolt.frames").ring) / FPS, rd)
 		if school == "telekinesis":
 			var rs2 := VoxelShape.new()
 			rs2.set_cubes(VoxelShape.release_ring(school, 1.0, pal))
 			add_child(rs2)
 			_part(rs2, "ring", 9.0 / FPS, {"r0": 0.1, "r1": VfxData.at("vfx.size.release_ring_m", size) * 0.7, "at": at + aim * 0.12, "axis": aim})
 		if school == "air":
-			var dz := FxDistort.make("ring", VfxData.at("vfx.size.release_ring_m", size), 0.15, Color(0.88, 0.97, 0.93, 0.25), director.low_graphics)
+			var dz := FxDistort.make("ring", VfxData.at("vfx.size.release_ring_m", size), 0.15, Color(0.88, 0.97, 0.93, float(VfxData.dict("vfx.air.spiral").distort_tint_a)), director.low_graphics)
 			dz.position = at
 			dz.grow = VfxData.f("vfx.distort.ring_speed_mps") * 0.25
 			add_child(dz)
@@ -592,12 +595,16 @@ func _impact_school_extras(at: Vector3, n: Vector3, k: float) -> void:
 	var low := director.low_graphics
 	match school:
 		"air":
-			for r in 3:
+			# Gust spirals (air's shape), never concentric rings: 2 spirals that open and turn as they spread, the second
+			# a beat later and the other way round; the pressure distortion barely tinted.
+			var sp := VfxData.dict("vfx.air.spiral")
+			for r in 2:
 				var rs := VoxelShape.new()
-				rs.set_cubes(VoxelShape.ring(1.0, 40, float(VfxData.arr("vfx.voxel_m")[0]), pal.color("air", "body"), 1.0, Vector3.BACK))
+				rs.set_cubes(VoxelShape.spiral(1.0, int(sp.arms), float(sp.turns), float(sp.r_in), float(VfxData.arr("vfx.voxel_m")[0]), pal.color("air", "body"), 1.1, Vector3.BACK, pal.color("air", "core")))
 				add_child(rs)
-				_part(rs, "ring", (10.0 + 4.0 * float(r)) / FPS, {"r0": 0.1, "r1": (0.6 + 0.25 * float(r)) * k * VfxData.f("vfx.form.bolt.burst_m"), "at": at + n * (0.02 + 0.03 * float(r)), "axis": n, "delay": float(r) * 3.0 / FPS})
-			var dz := FxDistort.make("ring", 0.3, 0.3, Color(0.88, 0.97, 0.93, 0.2), low)
+				_part(rs, "ring", (12.0 + 5.0 * float(r)) / FPS, {"r0": 0.1, "r1": (0.55 + 0.3 * float(r)) * k * VfxData.f("vfx.form.bolt.burst_m"), "at": at + n * (0.02 + 0.03 * float(r)), "axis": n,
+					"delay": float(r) * 3.0 / FPS, "spin": TAU * float(sp.spin_turns) * (1.0 if r == 0 else -1.0), "roll": float(r) * 1.3})
+			var dz := FxDistort.make("ring", 0.3, 0.3, Color(0.88, 0.97, 0.93, float(sp.distort_tint_a)), low)
 			dz.position = at + n * 0.1
 			dz.grow = VfxData.f("vfx.distort.ring_speed_mps") * 0.4
 			add_child(dz)
@@ -1094,7 +1101,11 @@ func _animate_one(p: Dictionary) -> bool:
 			var at: Vector3 = d.at
 			if d.has("move"):
 				at += (d.move as Vector3) * u
-			s.transform = Transform3D(_basis_fwd(d.axis).scaled(Vector3(r, r, 1.0)), at)
+			var bs := _basis_fwd(d.axis)
+			if d.has("spin"):
+				# (a gust turns as it opens: about its own axis, easing out with the spread)
+				bs = bs * Basis(Vector3.BACK, float(d.get("roll", 0.0)) + float(d.spin) * (1.0 - (1.0 - u) * (1.0 - u)))
+			s.transform = Transform3D(bs.scaled(Vector3(r, r, 1.0)), at)
 			s.set_fade(1.0 - u, dim)
 			return a < life
 		"hero":
