@@ -113,11 +113,29 @@ func test_a_cut_artery_bleeds_him_and_he_dies_of_it() -> void:
 	var b0 := f.blood
 	await _steps(360)
 	t.check(f.blood < b0, "he loses blood (%.1f -> %.1f in 3 s)" % [b0, f.blood])
-	# (The rest of the way run short: what is left of his blood made little, he bleeds out as any man does.)
-	f.blood = minf(f.blood, 3.0)
+	# Then bled the whole way, nothing run short (Wrecksmith's test_bleed_out: a dozen blades into his limbs, the
+	# thighs and the upper arms, through the robe and the sleeves), and he dies of the blood he lost.
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 7
+	var limbs := []
+	for p in f.parts:
+		var pn := String(p.part_name)
+		if pn.begins_with("thigh") or pn.begins_with("upperArm"):
+			limbs.append(p)
+	for c in 12:
+		var part: VoxelPart = limbs[c % limbs.size()]
+		if part.severed or not f.alive:
+			continue
+		var side := Vector3(1.0, rng.randf_range(-0.2, 0.4), rng.randf_range(-0.4, 0.4)).normalized()
+		var at: Vector3 = part.global_position + PD.quat_of(part) * (side * part.half_ext * 0.95)
+		var dir := (part.global_position - at).normalized()
+		var axis := dir.cross(Vector3.UP).normalized()
+		f.apply_hit(part, {"impulse": 25.0, "type": "edge", "hardness": 0.9, "sharpness": 0.9, "point": at, "dir": dir, "axis": axis, "edge": dir, "heavy": 0.6})
 	var n := 0
-	while f.alive and n < 120 * 30:
+	while f.alive and n < 120 * 60:
 		await get_tree().physics_frame
 		n += 1
-	t.check(not f.alive and why.has("bleed"), "run dry, he dies of it (%.1f s, %s)" % [n / 120.0, why])
+	t.check(not f.alive and why.has("bleed"), "he bleeds to death, in %.1f s more (%s)" % [n / 120.0, why])
+	t.check(f.blood <= 0.0, "of the blood he lost (%.1f left), none of it run short by the test" % f.blood)
+	print("     bled out %.1f s after the dozen cuts (blood %.1f before the artery cut, %.1f left; %s)" % [n / 120.0, b0, f.blood, why])
 	_done(h)

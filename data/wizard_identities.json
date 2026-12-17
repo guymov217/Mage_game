@@ -51,12 +51,15 @@
           0.25
         ],
         "waist_y": 1.02,
-        "sleeve": 0.12,
-        "upper_sleeve": 0.058,
+        "sleeve": 0.15,
+        "upper_sleeve": 0.064,
         "folds": 7,
         "fold_depth": 0.03,
         "collar": 0.018,
-        "drape": 0.05
+        "drape": 0.05,
+        "sleeve_droop": 0.06,
+        "elbow_sleeve_k": 1.15,
+        "sleeve_cut": 0.07
       },
       "skin_hex": "#d8b49a",
       "robe_hex": "#4a4f63",
@@ -116,12 +119,15 @@
           0.27
         ],
         "waist_y": 1.04,
-        "sleeve": 0.13,
-        "upper_sleeve": 0.062,
+        "sleeve": 0.16,
+        "upper_sleeve": 0.068,
         "folds": 9,
         "fold_depth": 0.026,
         "collar": 0.02,
-        "drape": 0.056
+        "drape": 0.056,
+        "sleeve_droop": 0.065,
+        "elbow_sleeve_k": 1.15,
+        "sleeve_cut": 0.075
       },
       "skin_hex": "#b98d6a",
       "robe_hex": "#5b4a3f",
@@ -181,12 +187,15 @@
           0.28
         ],
         "waist_y": 1.04,
-        "sleeve": 0.14,
-        "upper_sleeve": 0.062,
+        "sleeve": 0.17,
+        "upper_sleeve": 0.068,
         "folds": 8,
         "fold_depth": 0.034,
         "collar": 0.024,
-        "drape": 0.06
+        "drape": 0.06,
+        "sleeve_droop": 0.07,
+        "elbow_sleeve_k": 1.15,
+        "sleeve_cut": 0.08
       },
       "skin_hex": "#8a5d40",
       "robe_hex": "#3f5446",
@@ -203,5 +212,11 @@
         "band_hex": "#9a6a3e"
       }
     }
+  },
+  "tailored_stance": {
+    "about": "The pose his robe's skirt is cut for: a wizard stands (Fighter.control, stance off) with each thigh swung forward this many degrees from hanging and each shin back as far (measured in the game: thighs 17.3-17.6, shins the same back). tools/gen_wizard_body.py hangs the skirt straight from the waist in that pose and gives each leg the share of it over that leg there, so standing he wears one loose skirt, not two trouser legs. tests/test_ordan_wizard_look.gd checks the game still stands so.",
+    "thigh_deg": 17.5,
+    "shin_deg": -17.5,
+    "tolerance_deg": 4.0
   }
 }

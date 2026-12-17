@@ -197,6 +197,12 @@ func test_low_graphics_with_no_forced_style_still_detailed() -> void:
 	Physique.forced = ""
 	Physique.dress(w.f)   # a redress by the setting (as an Options change would)
 	print("     redress with setting low, forced empty -> %s" % String(w.f.get_meta("physique", "")))
+	t.eq(String(w.f.get_meta("physique", "")), "human", "a redress by the low setting keeps him detailed")
+	Physique.dress(w.f, "strong")   # even asked for the blocks by name
+	t.eq(String(w.f.get_meta("physique", "")), "human", "a redress asking for strong keeps him detailed")
+	Physique.dress(w.f, "classic")
+	t.eq(String(w.f.get_meta("physique", "")), "human", "a redress asking for classic keeps him detailed")
+	t.check(w.f.torso.fine.has("cells") and (w.f.torso.fine.cells as PackedInt32Array).size() > 0, "and his trunk still has its fine cells")
 	Save.set_value("settings", {})
 	_done(h)
 

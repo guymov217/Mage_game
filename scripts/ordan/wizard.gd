@@ -12,9 +12,13 @@ extends Node3D
 ## The only look a wizard is drawn in (Physique.STYLES): the detailed one. Not a number, so not in tuning.
 const PHYSIQUE := "human"
 
-## The duelling stance (Fighter.control's arm targets): the wand hand forward and low, the empty hand held up and out.
-const STANCE_MAIN := Vector2(0.35, -0.1)
-const STANCE_OFF := Vector2(-0.5, -0.3)
+## The duelling stance (Fighter.control's arm marks, data/tuning.json wizard.stance_*): a wizard stands upright and calm,
+## the wand arm forward and low with the wand pointing ahead, the empty hand OPEN and low at his side, held a little
+## out from the robe (tucked: Fighter.hand_target_local's "tuck", not out in front of him as a boxer's guard).
+static func stance_input() -> Dictionary:
+	return {"main": {"x": Tuning.f("wizard.stance_main_x"), "y": Tuning.f("wizard.stance_main_y")},
+		"off": {"x": Tuning.f("wizard.stance_off_x"), "y": Tuning.f("wizard.stance_off_y"), "tuck": Tuning.f("wizard.stance_off_tuck")},
+		"mx": 0.0, "mz": 0.0}
 
 var f: Fighter
 var robe := Color(0.29, 0.31, 0.39)
@@ -24,9 +28,14 @@ var glow_color := Color(0.36, 0.89, 0.98)
 var face_yaw := 0.0
 var identity := "adept"        # who he is drawn as (data/wizard_identities.json, WizardLook)
 var hat: WizardHat             # his hat (WizardLook.dress)
+var hands := {}                # his hands drawn smooth with fingers over the forearms' cells (WizardLook.put_hands)
 var _tip_light: OmniLight3D
+var _wand: Weapon                # the wand he was given (kept when it leaves his hand: still drawn round)
+var _wand_draw: Node3D           # the wand drawn smooth and round over the weapon's voxels (never a stack of cubes)
+var _wand_len := -1              # how many of its voxels the drawing reaches (the run left from its foot)
 var _tip_orb: MeshInstance3D
 var _headless := true
+var _stance := {}                # his arm marks as he stands (stance_input), read once
 
 
 ## Combat (contacts, blows) and Fx (blood, sparks; silent when headless) once per scene, before any wizard is built.
@@ -62,6 +71,7 @@ static func spawn(holder: Node3D, at: Vector3, face_to: Vector3, robe_: Color, s
 	WizardLook.dress(w)
 	if Combat.current != null and not Combat.current.fighters.has(w.f):
 		Combat.current.fighters.append(w.f)
+	w._wand = w.f.weapons.get("R")
 	w._make_glow()
 	return w
 
@@ -79,12 +89,13 @@ static func school_color(id: String) -> Color:
 	return Color.WHITE
 
 
-## The wand: a thin oak rod, the grip at the bottom, a sapphire voxel at the tip (Weapon.tip_world is that voxel).
+## The wand: a thin oak rod, the grip at the bottom, a sapphire voxel at the tip (Weapon.tip_world is that voxel). These are
+## its body for the physics; it is DRAWN smooth (_update_wand): a round tapered rod, never the voxels' square stack.
 static func wand_design() -> Dictionary:
 	var vox := []
 	var n := Tuning.i("wizard.wand_voxels")
 	for y in n:
-		vox.append([0, y, 0, "wood", "grip" if y < 5 else "blunt"])
+		vox.append([0, y, 0, "wood", "grip" if y < Tuning.i("wizard.wand_grip_voxels") else "blunt"])
 	vox.append([0, n, 0, "sapphire", "blunt"])
 	return {"name": "Oak wand", "kind": "weapon", "twoHanded": false, "sharpness": 0.0, "voxels": vox}
 
@@ -92,6 +103,11 @@ static func wand_design() -> Dictionary:
 func _make_glow() -> void:
 	if _headless:
 		return
+	_wand_draw = Node3D.new()
+	_wand_draw.name = "WandDrawn"
+	_wand_draw.top_level = true
+	_wand_draw.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+	add_child(_wand_draw)
 	_tip_light = OmniLight3D.new()
 	_tip_light.light_color = glow_color
 	_tip_light.light_energy = Tuning.f("wizard.wand_glow_energy")
@@ -120,6 +136,99 @@ func _make_glow() -> void:
 	_update_glow()
 
 
+## The live voxels from the wand's foot up, unbroken (a wand snapped short is drawn short).
+static func wand_run(wpn: Weapon) -> int:
+	var n := 0
+	for i in wpn.vox.size():
+		if wpn.alive.size() > i and wpn.alive[i] == 0:
+			break
+		n += 1
+	return n
+
+
+## The round wand over `run` of the weapon's voxels (each `vs` across, the first centred on the origin, up its +y):
+## a tapered oak rod, a wrapped grip and a pommel at its foot, a brass ferrule under the crystal.
+static func wand_meshes(run: int, total: int, vs: float) -> Array:
+	var out: Array = []
+	if run <= 0:
+		return out
+	var foot := -vs * 0.5
+	var wood_top := (float(mini(run, total)) - 0.5) * vs
+	var length := float(total) * vs
+	var r0 := Tuning.f("wizard.wand_radius_grip_m")
+	var r1 := Tuning.f("wizard.wand_radius_tip_m")
+	var sides := Tuning.i("wizard.wand_sides")
+	var r_at := func(y: float) -> float: return lerpf(r0, r1, clampf((y - foot) / length, 0.0, 1.0))
+	var wood := Color.hex((Tuning.i("wizard.wand_wood_hex") << 8) | 0xff)
+	var grip := Color.hex((Tuning.i("wizard.wand_grip_hex") << 8) | 0xff)
+	var brass := Color.hex((Tuning.i("wizard.wand_cap_hex") << 8) | 0xff)
+	var shaft := CylinderMesh.new()
+	shaft.height = wood_top - foot
+	shaft.bottom_radius = r_at.call(foot)
+	shaft.top_radius = r_at.call(wood_top)
+	shaft.radial_segments = sides
+	shaft.rings = 1
+	out.append([shaft, Vector3(0.0, (foot + wood_top) * 0.5, 0.0), wood, 0.55])
+	var gtop := minf(wood_top, foot + length * Tuning.f("wizard.wand_grip_share"))
+	var gk := Tuning.f("wizard.wand_grip_k")
+	var gm := CylinderMesh.new()
+	gm.height = gtop - foot
+	gm.bottom_radius = r_at.call(foot) * gk
+	gm.top_radius = r_at.call(gtop) * gk
+	gm.radial_segments = sides
+	gm.rings = 1
+	out.append([gm, Vector3(0.0, (foot + gtop) * 0.5, 0.0), grip, 0.8])
+	var pom := SphereMesh.new()
+	pom.radius = r0 * gk * 1.05
+	pom.height = pom.radius * 2.0
+	pom.radial_segments = sides
+	pom.rings = sides / 2
+	out.append([pom, Vector3(0.0, foot, 0.0), brass, 0.35])
+	if run >= total:
+		var fe := CylinderMesh.new()
+		fe.height = vs * 0.6
+		fe.bottom_radius = r_at.call(wood_top) * 1.1
+		fe.top_radius = r_at.call(wood_top) * 1.5
+		fe.radial_segments = sides
+		fe.rings = 1
+		out.append([fe, Vector3(0.0, wood_top - vs * 0.1, 0.0), brass, 0.35])
+	if run > total:
+		# The crystal (the sapphire voxel): a small faceted bead, under the glow's orb while he holds it.
+		var cr := SphereMesh.new()
+		cr.radius = r1 * 1.8
+		cr.height = r1 * 4.0
+		cr.radial_segments = 6
+		cr.rings = 2
+		out.append([cr, Vector3(0.0, float(total) * vs, 0.0), Weapon.voxel_color("sapphire", "blunt"), 0.15])
+	return out
+
+
+func _update_wand() -> void:
+	if _wand_draw == null:
+		return
+	if _wand == null or not is_instance_valid(_wand) or not _wand.is_inside_tree():
+		_wand_draw.visible = false
+		return
+	if _wand.vis != null and _wand.vis.layers != 0:
+		_wand.vis.layers = 0   # (its voxels stay its body and its swing trail's; only the round wand is seen)
+	var run := wand_run(_wand)
+	if run != _wand_len:
+		_wand_len = run
+		for c in _wand_draw.get_children():
+			c.queue_free()
+		for m: Array in wand_meshes(run, _wand.vox.size() - 1, _wand.vs):
+			var mi := MeshInstance3D.new()
+			mi.mesh = m[0]
+			mi.position = m[1]
+			var mat := StandardMaterial3D.new()
+			mat.albedo_color = m[2]
+			mat.roughness = m[3]
+			mi.material_override = mat
+			_wand_draw.add_child(mi)
+	_wand_draw.visible = true
+	_wand_draw.global_transform = _wand.vis.global_transform if _wand.vis != null else _wand.global_transform
+
+
 ## Where the wand's tip is, in the world (the crystal voxel); the hand when the wand is gone.
 func tip() -> Vector3:
 	var wpn: Weapon = f.weapons.get("R") if f != null else null
@@ -144,8 +253,55 @@ func _physics_process(dt: float) -> void:
 	if f == null or not is_instance_valid(f) or f.torso == null:
 		return
 	f.yaw = face_yaw
-	f.control(dt, {"main": {"x": STANCE_MAIN.x, "y": STANCE_MAIN.y}, "off": {"x": STANCE_OFF.x, "y": STANCE_OFF.y}, "mx": 0.0, "mz": 0.0})
+	if _stance.is_empty():
+		_stance = stance_input()
+	_square_feet()
+	f.control(dt, _stance)
+
+
+## A wizard standing still sets his feet square under his hips, one at a time (Fighter._stance_feet's own step, with
+## no lead foot: a duellist's calm stand, not a boxer's step). A foot left a step out by how he landed or a shove is
+## stepped back under him, a few tries at most until he moves again. His robe's skirt is cut for this stand
+## (data/wizard_identities.json "tailored_stance"): with one foot ahead it opened down the middle.
+var _square_tries := {"L": 0, "R": 0}
+func _square_feet() -> void:
+	if f.state != "stand" or not f.alive or f.kick_timer > 0.0:
+		return
+	var hv := Vector2(f.torso.linear_velocity.x, f.torso.linear_velocity.z).length()
+	if hv > Tuning.f("wizard.square_feet_still_mps"):
+		_square_tries.L = 0
+		_square_tries.R = 0
+		return
+	var ft_l = f.feet.get("L")
+	var ft_r = f.feet.get("R")
+	if ft_l == null or ft_r == null or bool(ft_l.swing) or bool(ft_r.swing):
+		return
+	var yaw_q := Quaternion(Vector3.UP, f.yaw)
+	var off := Tuning.f("wizard.square_feet_off_m") * f.S
+	var worst := ""
+	var worst_d := off
+	for sd in ["L", "R"]:
+		var th: VoxelPart = f.by_name.get("thigh" + sd)
+		var sh: VoxelPart = f.by_name.get("shin" + sd)
+		if th == null or sh == null or th.severed or sh.severed or int(_square_tries[sd]) >= Tuning.i("wizard.square_feet_tries"):
+			continue
+		var nb: Vector3 = f.torso.global_position + yaw_q * Vector3(th.pa.x * 1.15, 0.0, 0.0)
+		var ftp: Dictionary = f.feet[sd]
+		var d := Vector2(ftp.anchor.x - nb.x, ftp.anchor.z - nb.z).length()
+		if d > worst_d:
+			worst_d = d
+			worst = sd
+	if worst == "":
+		return
+	var fw: Dictionary = f.feet[worst]
+	_square_tries[worst] = int(_square_tries[worst]) + 1
+	fw.swing = true
+	fw.from = fw.anchor
+	fw.s = 0.0
+	fw.half = int(floor(f.gait_phase / PI))
 
 
 func _process(_dt: float) -> void:
+	WizardLook.hands_live(self)
+	_update_wand()
 	_update_glow()

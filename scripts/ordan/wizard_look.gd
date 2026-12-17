@@ -18,13 +18,16 @@ extends RefCounted
 ##   prepare(w)         before Fighter.build: his own head (Physique.head_of reads it), his skin
 ##   build_of(w)        -> String   the FineBody build to draw him in (Fighter.build opts "build")
 ##   kit(w)             -> Array    Data.armor ids he wears (his hat's plates: Fighter._add_armor)
-##   dress(w)           after Fighter.build: his hat drawn
+##   dress(w)           after Fighter.build: his hat and his hands drawn
+##   hands_live(w)      each frame: a hand drawn only while the flesh it is drawn over is there
 
 const FILE := "res://data/wizard_identities.json"
 ## Palette slots of the wizard builds (tools/gen_wizard_body.py P_*: a cell's paint - 1) that take his robe's colour.
 const SLOT_ROBE := 1
 const SLOT_LINING := 2
 const LINING_K := 0.55        # (the generator's own: the lining is the robe this much as bright)
+const SLOT_INSIDE := 8
+const INSIDE_K := 0.42        # (the generator's own: the inside of a sleeve, in its shadow)
 const CLOTH_KIND := 8
 
 static var _data := {}
@@ -60,6 +63,8 @@ static func _id_of(w: Node) -> String:
 static func prepare(w: Node) -> void:
 	var fi: Fighter = w.get("f")
 	fi.set_meta("own_head", "wizard_" + _id_of(w))
+	# Locked to the detailed look (Physique.dress honours it on every redress: an Options change, low graphics).
+	fi.set_meta("physique_only", Wizard.PHYSIQUE)
 
 
 static func skin_of(w: Node) -> int:
@@ -72,6 +77,7 @@ static func build_of(w: Node) -> String:
 	var pal := {
 		SLOT_ROBE: [robe_.r, robe_.g, robe_.b, CLOTH_KIND, 0],
 		SLOT_LINING: [robe_.r * LINING_K, robe_.g * LINING_K, robe_.b * LINING_K, CLOTH_KIND, 0],
+		SLOT_INSIDE: [robe_.r * INSIDE_K, robe_.g * INSIDE_K, robe_.b * INSIDE_K, CLOTH_KIND, 0],
 	}
 	return FineBody.variant(_id_of(w), pal)
 
@@ -105,3 +111,95 @@ static func dress(w: Node) -> void:
 	var band := hex(String((identity(id).get("hat", {}) as Dictionary).get("band_hex", "#8f8a76")))
 	var h := WizardHat.put_on(w, id, hat_color(w), band)
 	w.set("hat", h)
+	w.set("hands", put_hands(w))
+
+
+## His hands drawn smooth, with fingers (the lead's review: hands with fingers, never mittens, no fist at rest): at a
+## fine cell (1.4 cm) a hand's fingers run together into a ball, so each hand is drawn over its forearm's cells as
+## the generator shaped it (the build's "hands": a palm, four fingers and a thumb, capsules in the forearm's frame;
+## the right hand's fingers round the wand, the left one open). The fine cells under it, a little slimmer, are its
+## flesh and bone (a wound, a burn, a cut-off hand are theirs). Drawing only. {side: MeshInstance3D}
+static func put_hands(w: Node) -> Dictionary:
+	var out := {}
+	var fi: Fighter = w.get("f")
+	if fi == null or DisplayServer.get_name() == "headless":
+		return out
+	var b: Dictionary = (FineBody.template().get("builds", {}) as Dictionary).get(_id_of(w), {})
+	var hd: Dictionary = b.get("hands", {})
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = hex(String(identity(_id_of(w)).get("skin_hex", "#d8b49a")))
+	mat.roughness = Tuning.f("wizard.hand_roughness")
+	var sides := Tuning.i("wizard.hand_sides")
+	for side in ["R", "L"]:
+		var fo: VoxelPart = fi.arm[side].fore
+		if fo == null or not hd.has(side):
+			continue
+		var st := SurfaceTool.new()
+		st.begin(Mesh.PRIMITIVE_TRIANGLES)
+		for c: Array in hd[side]:
+			var a := Vector3(c[0], c[1], c[2]) * fo.part_scale
+			var e := Vector3(c[3], c[4], c[5]) * fo.part_scale
+			var ra := float(c[6]) * fo.part_scale
+			var rb := float(c[7]) * fo.part_scale
+			_capsule(st, a, e, ra, rb, sides)
+		st.generate_normals()
+		var mi := MeshInstance3D.new()
+		mi.name = "Hand" + side
+		mi.mesh = st.commit()
+		mi.material_override = mat
+		mi.top_level = true
+		mi.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+		fo.add_child(mi)
+		fo.draw_with.append(mi)
+		mi.global_transform = fo.global_transform
+		mi.set_meta("hand_at", ((Vector3(hd[side][0][0], hd[side][0][1], hd[side][0][2]) + Vector3(hd[side][0][3], hd[side][0][4], hd[side][0][5])) * 0.5) * fo.part_scale)
+		out[side] = mi
+	return out
+
+
+## A tapered capsule from `a` (radius ra) to `b` (radius rb) into `st`: a cone's side and a ball at each end.
+static func _capsule(st: SurfaceTool, a: Vector3, b: Vector3, ra: float, rb: float, sides: int) -> void:
+	var ax := b - a
+	var ln := ax.length()
+	if ln < 1e-5:
+		return
+	var y := ax / ln
+	var basis := Basis(y.cross(Vector3.FORWARD if absf(y.dot(Vector3.FORWARD)) < 0.9 else Vector3.RIGHT).normalized(), y, Vector3.ZERO)
+	basis.z = basis.x.cross(y).normalized()
+	var cyl := CylinderMesh.new()
+	cyl.height = ln
+	cyl.bottom_radius = ra
+	cyl.top_radius = rb
+	cyl.radial_segments = sides
+	cyl.rings = 1
+	cyl.cap_top = false
+	cyl.cap_bottom = false
+	st.append_from(cyl, 0, Transform3D(basis, (a + b) * 0.5))
+	for e: Array in [[a, ra], [b, rb]]:
+		var sp := SphereMesh.new()
+		sp.radius = float(e[1])
+		sp.height = float(e[1]) * 2.0
+		sp.radial_segments = sides
+		sp.rings = maxi(4, sides / 2)
+		st.append_from(sp, 0, Transform3D(Basis(), e[0]))
+
+
+## Each frame: a hand drawn only while its forearm is there and the flesh under the hand is (a hand burnt or cut away
+## is the cells' own, never a drawn hand over nothing).
+static func hands_live(w: Node) -> void:
+	var hs: Dictionary = w.get("hands")
+	var fi: Fighter = w.get("f")
+	if hs.is_empty() or fi == null:
+		return
+	for side in hs:
+		var mi: MeshInstance3D = hs[side]
+		if not is_instance_valid(mi):
+			continue
+		var fo: VoxelPart = fi.arm[side].fore
+		var on := fo != null and is_instance_valid(fo) and not fo.missing and fo.is_inside_tree()
+		if on:
+			var at: Vector3 = mi.get_meta("hand_at")
+			var vox := fo.vf * fo.part_scale
+			var j := fo._cell(floori(at.x / vox + float(fo.grid.x) * 0.5), floori(at.y / vox + float(fo.grid.y) * 0.5), floori(at.z / vox + float(fo.grid.z) * 0.5))
+			on = j < 0 or fo.alive[j] != 0
+		mi.visible = on

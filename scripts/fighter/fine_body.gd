@@ -130,6 +130,8 @@ static func part_data(bn: String, part: String) -> Dictionary:
 			out = {"cells": PackedInt32Array(pd.cells), "sub": PackedInt32Array(pd.sub), "k": k, "rows": (pd.k as Array).size(), "na": int(template().get("na", 32)),
 				"palette": b.get("palette", []), "cloth": b.get("cloth", []), "lines": PackedInt32Array(pd.get("lines", [])),
 				"fit": PackedInt32Array(pd.get("fit", []))}
+			if pd.has("shell_max"):
+				out["shell_max"] = float(pd.shell_max)   # (Ordan: a wide sleeve's loose cloth, _shell_map)
 	_parsed[key] = out
 	return out
 
@@ -679,6 +681,10 @@ static func _shell_map(a: VoxelPart) -> Dictionary:
 				host_of[s] = String(pn)
 	var x0: Array = fa.get("xf0", fa.xf)
 	var out_d := SHELL_OUT * a.part_scale
+	# (Ordan, a wizard's wide sleeve: cloth hanging further than this off every collider of his is loose cloth,
+	# not skin on flesh; shelled, its boxes swung with the forearm into his own hips and the arm could not be
+	# held up. A blade passes through it and is struck where it meets the arm. None set: every skin is shelled.)
+	var out_max := float((fa.get("d", {}) as Dictionary).get("shell_max", INF)) * a.part_scale
 	var at := []
 	var host := PackedStringArray()
 	var bin_cells := []
@@ -692,7 +698,7 @@ static func _shell_map(a: VoxelPart) -> Dictionary:
 			d = minf(d, _box_away((nb[0] as Transform3D) * o, nb[1]))
 			if d < out_d:
 				break
-		if d < out_d:
+		if d < out_d or d > out_max:
 			continue
 		var hn := String(host_of.get(s, ""))
 		var bin := Vector3i(floori(o.x / va), floori(o.y / va), floori(o.z / va))

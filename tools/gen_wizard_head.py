@@ -194,19 +194,19 @@ def master(u, v, w):
     must = c3(u, v, w, (-4.0, -7.4, 12.2), (4.0, -7.4, 12.2), 1.1, 1.1)
     for sx in (-1, 1):
         must = smin(must, c3(u, v, w, (sx * 4.0, -7.4, 12.2), (sx * 4.2, -13.0, 10.6), 1.0, 0.9), 0.6)
-    chin = smin(e3(u, v, w, (0, -15.6, 8.6), (4.4, 3.4, 3.6)), e3(u, v, w, (0, -12.6, 9.6), (5.4, 3.2, 2.8)), 2.0)
-    chin = smax(chin, -e3(u, v, w, (0, -9.8, 12.0), (2.6, 1.4, 2.0)), 0.6)
-    # The braid: beads of hair one after the other down from the chin, a little forward then hanging, narrowing;
-    # the copper ring round it two thirds down.
+    # A full beard along the jaw from the ears' foot, filling the chin and falling in a wedge (the mouth left open),
+    # gathered at its point into one thick braid: a smooth tapering rope (its plaits are painted, colours()).
+    jaw = smin(e3(u, v, w, (0, -11.0, 3.2), (11.6, 8.6, 10.6)), e3(u, v, w, (0, -16.4, 8.4), (6.2, 5.2, 4.8)), 3.0)
+    jaw = np.maximum(jaw, np.maximum(v + 2.4, -w - 1.0))
+    wedge = c3(u, v, w, (0, -15.0, 9.0), (0, -22.5, 9.4), 6.0, 3.4)
+    chin = smin(jaw, wedge, 2.4)
+    chin = smax(chin, -e3(u, v, w, (0, -9.6, 12.2), (2.7, 1.5, 2.2)), 0.6)
+    pts = [(0.0, -21.0, 9.4), (0.2, -27.0, 9.6), (0.0, -33.0, 8.8), (-0.2, -39.0, 7.6), (0.0, -45.0, 6.4)]
+    rad = [3.2, 2.7, 2.3, 1.9, 1.5]
     braid = np.full(np.shape(u), 1e9)
-    n = 13
-    for i in range(n):
-        t = i / (n - 1.0)
-        cy = -17.5 - 30.0 * t
-        cz = 8.2 + 2.0 * math.sin(t * math.pi * 0.8) - 3.0 * t
-        rr = 2.6 - 1.2 * t
-        braid = np.minimum(braid, e3(u, v, w, (0.4 * math.sin(i * 2.1), cy, cz), (rr * 1.05, 1.9, rr)))
-    tuft = e3(u, v, w, (0, -49.5, 5.6), (1.6, 2.6, 1.6))
+    for i in range(len(pts) - 1):
+        braid = smin(braid, c3(u, v, w, pts[i], pts[i + 1], rad[i], rad[i + 1]), 0.8)
+    tuft = smin(e3(u, v, w, (0, -48.0, 6.0), (1.7, 3.0, 1.7)), e3(u, v, w, (0, -45.6, 6.3), (1.3, 1.0, 1.3)), 0.8)
     beard = np.minimum(np.minimum(must, chin), np.minimum(braid, tuft))
     ring_c = (0.0, -39.0, 6.4)
     copper = np.abs(e3(u, v, w, ring_c, (2.4, 1.0, 2.4)))   # (marked by colour: colours())
@@ -248,16 +248,27 @@ def colours(wid, f, u, v, w, skin_hex, noise):
         eye = (((u - sx * ex) / 2.3) ** 2 + ((v - ey) / 1.3) ** 2 < 1.0) & (w > 9.0)
         put(eye, (0.8, 0.78, 0.72), 0)
         ix = sx * (ex - 0.25 * sx)
-        iris = eye & (((u - ix) / 1.1) ** 2 + ((v - ey + 0.1) / 1.2) ** 2 < 1.0)
+        iris = eye & (((u - ix) / 0.95) ** 2 + ((v - ey + 0.1) / 1.05) ** 2 < 1.0)
         put(iris, hexrgb(lk["iris"]), 0)
-        put(iris & ((u - ix) ** 2 + (v - ey + 0.1) ** 2 < 0.36), (0.04, 0.035, 0.035), 0)
+        put(iris & ((u - ix) ** 2 + (v - ey + 0.1) ** 2 < 0.36), (0.06, 0.05, 0.05), 0)
         # The lids: the upper a dark line over the eye (its lashes), a fold of shade over it; under it a soft shade.
-        put((np.abs(v - (ey + 1.25)) < 0.5) & (np.abs(u - sx * ex) < 2.5) & (w > 9.5) & ~eye, skin * 0.32, 0)
+        put((np.abs(v - (ey + 1.2)) < 0.42) & (np.abs(u - sx * ex) < 2.4) & (w > 9.5) & ~eye, skin * 0.5, 0)
         put((np.abs(v - (ey + 2.1)) < 0.45) & (np.abs(u - sx * ex) < 2.4) & (w > 9.5) & ~eye, skin * 0.8, 0)
         put((np.abs(v - (ey - 1.6)) < 0.45) & (np.abs(u - sx * ex) < 2.2) & (w > 9.5) & ~eye, skin * (0.7 if wid == "master" else 0.85), 0)
         # The brows, a band over each eye in their own colour, rising a little to the outside.
         by = ey + 3.1 + (0.5 if wid == "master" else 0.0) + 0.12 * (np.abs(u) - ex)
         put((np.abs(v - by) < (0.85 if wid == "master" else 0.65)) & (np.abs(u - sx * (ex + 0.3 * sx)) < 3.0) & (w > 9.0), hexrgb(lk["brows"]), 2)
+    # Depth (the lead's review: faces flat): the eyes set in a soft shade of their sockets, light on the nose's
+    # ridge and the cheekbones, shade down the nose's sides and under it, under the lower lip and the cheekbones.
+    for sx in (-1, 1):
+        sock = (((u - sx * ex) / 3.6) ** 2 + ((v - ey - 0.3) / 2.6) ** 2 < 1.0) & (w > 8.5)
+        put(sock & ~(((u - sx * ex) / 2.3) ** 2 + ((v - ey) / 1.3) ** 2 < 1.0) & (np.abs(v - (ey + 1.2)) >= 0.42), skin * 0.8, 0, 0.97 + 0.05 * noise)
+        put((np.abs(u - sx * 8.2) < 2.4) & (np.abs(v - 0.6) < 1.1) & (w > 8.0), skin * 1.07, 0, 0.97 + 0.05 * noise)
+        put((np.abs(u - sx * 1.9) < 0.7) & (v < 2.5) & (v > -4.2) & (w > 11.0), skin * 0.84, 0)
+        put((np.abs(u - sx * 7.6) < 2.6) & (np.abs(v + 3.2) < 0.9) & (w > 7.0) & (w < 11.5), skin * 0.86, 0, 0.97 + 0.05 * noise)
+    put((np.abs(u) < 0.9) & (v < 3.0) & (v > -4.0) & (w > 12.0), skin * 1.08, 0)
+    put((np.abs(u) < 1.6) & (np.abs(v + 6.4) < 0.5) & (w > 10.5), skin * 0.72, 0)
+    put((np.abs(u) < 2.2) & (np.abs(v + 11.3) < 0.45) & (w > 10.0), skin * 0.78, 0)
     if wid == "master":
         # Lines: across the forehead, from the nose's wings down past the mouth, at the eyes' corners.
         for yy in (8.8, 10.6, 12.4):
@@ -278,14 +289,20 @@ def colours(wid, f, u, v, w, skin_hex, noise):
     if wid == "scholar":
         grey = (noise > 0.55) | (np.abs(u) > 12.0)
         put(hair_m & grey, hc * 1.6 + 0.1, 2, 0.9 + 0.15 * noise)
-    bstrand = 0.84 + 0.26 * ((np.floor(u * 1.1) % 2)) * (0.7 + 0.3 * noise)
+    # (strands combed down: soft stripes across, a shade darker in the beard's depth, not a speckle)
+    bstrand = 0.88 + 0.16 * (np.floor(u * 0.8 + 0.15 * v) % 3) / 2.0 + 0.04 * noise
     put(beard_m, bc, 2, bstrand)
     if wid == "scholar":
-        put(beard_m & (noise > 0.45), bc * 1.25, 2, 0.9 + 0.15 * noise)
+        # Greying: the grey comes in at the chin and the jaw's corners, darker under the lip and at the cheeks.
+        grey = np.clip((-v - 9.0) / 7.0, 0.0, 1.0) * 0.6 + np.clip((np.abs(u) - 7.0) / 4.0, 0.0, 1.0) * 0.4
+        col[beard_m] = (np.asarray(bc)[None, :] * (0.8 + 0.45 * grey[beard_m])[:, None]) * bstrand[beard_m][:, None]
     if wid == "master":
-        # The braid's plaits (a shade between each bead), and the copper ring.
-        plait = beard_m & (v < -17.0) & ((np.floor((v + 17.0) / 2.3) % 2) == 0)
-        put(plait, bc * 0.82, 2)
+        # The braid's plaits: chevrons down it (each plait laid over from the left, then from the right), a shade in
+        # each crossing; and the copper ring.
+        br = beard_m & (v < -21.0)
+        ch = np.floor((v + 0.9 * np.abs(u - 0.0) + 21.0) / 2.4) % 2
+        put(br & (ch == 0), bc * 0.86, 2)
+        put(br & (np.abs(u) < 0.45) & (v < -23.0), bc * 0.74, 2)
         rcen = f["ring"]
         put(beard_m & (np.abs(v - rcen[1]) < 1.3), (0.72, 0.42, 0.2), 4)
     put(brow_m & ~hair_m, rc, 2, 0.85 + 0.25 * noise)

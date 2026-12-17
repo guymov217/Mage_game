@@ -219,3 +219,46 @@ func test_the_same_wizard_is_built_the_same_each_time() -> void:
 	t.check(same, "the same cells, part by part")
 	t.check(String(a.f.build_pref) != String(_wizard(h, "adept", Vector3(-3, 0, 0)).f.build_pref), "and another identity is another build")
 	_done(h)
+
+## The angle (degrees) of a part's line from hanging straight down (its -y in the world).
+func _from_hanging(p: VoxelPart) -> float:
+	var dn := p.global_transform.basis.orthonormalized() * Vector3.DOWN
+	return rad_to_deg(acos(clampf(-dn.y, -1.0, 1.0)))
+
+## He stands as his robe is cut for (data/wizard_identities.json "tailored_stance": the skirt hangs straight from his
+## waist in that pose, tools/gen_wizard_body.py), his trunk upright and his wand arm up: a robe that pushes his own
+## body about (a wide sleeve's shells did: he leant back and his arms hung) fails here. His sleeves are wide: the
+## forearm's cloth stands out round it to near the sleeve's mouth as the identity has it.
+func test_he_stands_in_the_stance_his_robe_is_cut_for_in_wide_sleeves() -> void:
+	var tf := FileAccess.open(WizardLook.FILE, FileAccess.READ)
+	var parsed: Variant = JSON.parse_string(tf.get_as_text())
+	var st: Dictionary = (parsed as Dictionary).get("tailored_stance", {})
+	var tol := float(st.get("tolerance_deg", 4.0))
+	for id in WizardLook.identities():
+		var h := _court()
+		var w := _wizard(h, String(id))
+		await _steps(240)
+		var f := w.f
+		var lean := _from_hanging(f.torso)
+		var fore := _from_hanging(f.by_name.forearmR)
+		t.check(lean < 6.0, "%s: his trunk upright (%.1f degrees)" % [id, lean])
+		t.check(fore > 60.0, "%s: his wand arm up (forearm %.1f degrees from hanging)" % [id, fore])
+		for side in ["R", "L"]:
+			var th := _from_hanging(f.by_name["thigh" + side])
+			var sh := _from_hanging(f.by_name["shin" + side])
+			t.check(absf(th - absf(float(st.thigh_deg))) < tol and absf(sh - absf(float(st.shin_deg))) < tol,
+				"%s: thigh%s %.1f, shin %.1f degrees, as the skirt is cut for (%.1f, %.1f)" % [id, side, th, sh, absf(float(st.thigh_deg)), absf(float(st.shin_deg))])
+		# The sleeve's width, off the build: how far the forearm's cloth stands out round its line.
+		var p: VoxelPart = f.by_name.forearmR
+		var cells: PackedInt32Array = p.fine.cells
+		var vox := p.vf * p.part_scale
+		var fsz := vox / 2.0
+		var lo := -Vector3(p.grid) * vox * 0.5
+		var reach := 0.0
+		for s in cells.size() / FineBody.CELL:
+			var q := lo + (Vector3(cells[s * FineBody.CELL], cells[s * FineBody.CELL + 1], cells[s * FineBody.CELL + 2]) + Vector3.ONE * 0.5) * fsz
+			reach = maxf(reach, Vector2(q.x, q.z).length())
+		var mouth := float((WizardLook.identity(String(id)).get("robe", {}) as Dictionary).get("sleeve", 0.0)) * p.part_scale
+		t.check(reach > mouth * 0.75 and reach > 0.12 * p.part_scale, "%s: a wide sleeve (its cloth %.3f m off the arm's line; the mouth %.3f)" % [id, reach, mouth])
+		_done(h)
+		await _steps(2)

@@ -125,6 +125,10 @@ static func giant_of(f) -> String:
 static func dress(f, style := "", staged := false) -> void:
 	if style == "":
 		style = current()
+	# (Ordan: a fighter locked to one look, a wizard to "human", is drawn in it whatever the setting or the caller
+	# asks: never the blocks, not even on low graphics. WizardLook.prepare sets the lock before he is built.)
+	if f is Object and (f as Object).has_meta("physique_only"):
+		style = String((f as Object).get_meta("physique_only"))
 	if not applies(f, style):
 		# (A giant out of the new look: his own voxels again, as he always was drawn.)
 		if f is Fighter and not (f is Beast):

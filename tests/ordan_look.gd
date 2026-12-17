@@ -2,7 +2,7 @@ extends Node3D
 ## The wizard's look study (main.gd --probe ordan_look): the courtyard's night light, one identity at a time (or the
 ## wizard beside Wrecksmith's detailed gladiator), stills from set angles. Drawing only; nothing here is a test.
 ##   SHOT_DIR=dir   where the PNGs go (required)
-##   MODE=ident     ID=<identity>: look_<id>_front, _34, _side, _face, _back
+##   MODE=ident     ID=<identity>: look_<id>_front, _34, _side, _face, _back, _hands
 ##   MODE=vs        ID=<identity>: the wizard and a gladiator of the detailed look (build "hero") side by side: vs_front, vs_34
 ##   MODE=hat       ID=<identity>: a hard blow on the hat at 1.6 s; hat_before, hat_flying, hat_after
 ##   MODE=row       all identities in a row: row_front, row_far (20 m)
@@ -66,6 +66,7 @@ func _ready() -> void:
 				["look_%s_side" % ident, 2.1, Vector3(3.0, 0.15, 0.05), c3, 45.0],
 				["look_%s_back" % ident, 2.4, Vector3(-1.6, 0.4, -2.6), c3, 45.0],
 				["look_%s_face" % ident, 2.7, Vector3(0.55, 0.05, 1.05), head + Vector3(0, 0.08, 0), 40.0],
+				["look_%s_hands" % ident, 3.0, Vector3(0.2, 0.25, 1.6), AT + Vector3(0, 1.0, 0) + FWD * 0.2, 42.0],
 			]
 			if mode == "hat":
 				shots = [["hat_before", 1.5, Vector3(1.6, 0.4, 2.4), c3, 48.0], ["hat_flying", 1.75, Vector3(1.6, 0.4, 2.4), c3, 48.0], ["hat_after", 3.2, Vector3(1.6, 0.6, 2.8), c3 + Vector3(0, -0.3, 0), 55.0]]

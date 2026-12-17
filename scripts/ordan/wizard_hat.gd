@@ -63,17 +63,17 @@ func _draw(hat_d: Dictionary, felt: Color, band: Color) -> void:
 	var half := Vector3(p.grid) * vox * 0.5
 	var pivot := Vector3(0.0, half.y, 0.0)
 	var hs := FineBody.head_scale(String(f.get_meta("build", "")))
-	var sc := Vector3(1.06, 1.04, 1.04)
+	var sc := Vector3(Tuning.f("wizard.hat_scale_x"), Tuning.f("wizard.hat_scale_yz"), Tuning.f("wizard.hat_scale_yz"))
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
 	mm.use_colors = true
 	mm.use_custom_data = true
 	var bm := BoxMesh.new()
-	bm.size = Vector3.ONE * fsz * 1.04
+	bm.size = Vector3.ONE * fsz * Tuning.f("wizard.hat_cell_overlap")
 	bm.material = FineHead.material()
 	mm.mesh = bm
 	mm.instance_count = n
-	var cols := [felt, band, felt.darkened(0.18)]
+	var cols := [felt, band, felt.darkened(Tuning.f("wizard.hat_inner_darken"))]
 	var at := PackedInt32Array()
 	at.resize(n * 3)
 	var own := PackedColorArray()
@@ -108,7 +108,7 @@ func _draw(hat_d: Dictionary, felt: Color, band: Color) -> void:
 	mi.multimesh = mm
 	mi.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	mi.top_level = true
-	var ext := Vector3(half.x * 2.0, half.y * 5.0, half.z * 2.4)
+	var ext := Vector3(half.x * 2.0, half.y * Tuning.f("wizard.hat_box_height_k"), half.z * Tuning.f("wizard.hat_box_depth_k"))
 	mi.custom_aabb = AABB(-ext, ext * 2.0)
 	mm.custom_aabb = mi.custom_aabb
 	if skin != null:

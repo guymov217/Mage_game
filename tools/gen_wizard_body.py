@@ -39,12 +39,23 @@ CLOTH = 0.011        # the cloth's thickness over the fitted parts (m)
 SKIRT_LAP = 0.03     # how far each half of the skirt reaches past the middle onto the other's side (m)
 SKIRT_TRUNK_Y = 0.78  # the skirt's share on the trunk reaches down to here (m), lapping over the legs' share
 HEM_LIP = 0.1        # how far up into the skirt it is open at the hem (m): the legs inside it
-CUFF_LIP = 0.075     # and into a sleeve's bell at its mouth
-LINING = 0.012       # the open lip's cloth thickness
+CUFF_LIP = 0.11      # and into a sleeve's bell at its mouth
+SLEEVE_FLARE = 1.15  # how the bell widens from the elbow to the mouth (radius ~ along^this: nearly a cone)
+# A wide sleeve's cloth further than this off his colliders is loose cloth, not shelled (FineBody._shell_map
+# "shell_max"): shelled, the bell's boxes swung with the forearm into his own hips and his arms hung limp (the
+# stance probe: at 0.04 the trunk leant back 30 degrees and the wand arm dropped; at 0.03 he stands as before).
+SLEEVE_SHELL_MAX = 0.03
+# And the skirt over his legs is all loose cloth (none of it shelled): cut for the stance, the two legs' shares lap
+# over each other down the middle, and their shells, each inside the other leg's box, pushed his legs into a step
+# (one thigh at 9, the other at 24 degrees, where he stands at 17.5). A blow through the skirt strikes the leg in it.
+LEG_SHELL_MAX = 0.0
+KNEE_LAP = 0.03      # the thigh's and the shin's shares of the skirt reach this far past the knee onto each other (m)
+LINING = 0.036       # the open lip's cloth thickness (three fine cells: thinner, the fine look's evening of his skin (_box3) wipes it out)
 
 # The palette (FineBody: [r, g, b, kind, of the skin]); a cell's paint is its index + 1. Kinds: 8 cloth (matte,
 # the shader's wool), 2 leather. FineBody.variant puts each wizard's own colours in 1..5.
-P_SKIN, P_ROBE, P_LINING, P_TRIM, P_SASH, P_SHIRT, P_BOOT, P_SOLE = range(1, 9)
+P_SKIN, P_ROBE, P_LINING, P_TRIM, P_SASH, P_SHIRT, P_BOOT, P_SOLE, P_INSIDE = range(1, 10)
+INSIDE_K = 0.42      # the inside of a sleeve, in its shadow: the robe this much as bright (WizardLook.INSIDE_K)
 
 
 def hexrgb(h):
@@ -63,6 +74,7 @@ def palette(ident):
         hexrgb(ident["shirt_hex"]) + [8, 0],                    # the linen at the neck
         hexrgb(ident["boot_hex"]) + [2, 0],                     # soft boots
         [c * 0.6 for c in hexrgb(ident["boot_hex"])] + [2, 0],  # their soles
+        [c * INSIDE_K for c in robe] + [8, 0],                  # the inside of a sleeve (in its own shadow)
     ]
 
 
@@ -77,7 +89,7 @@ def torus_y(P, c, rx, rz, r):
 class Wizard(F.Man):
     """The wizard: his naked body (shapes) and, when `robed`, the robe over it (field)."""
 
-    def __init__(self, parts, ident, robed):
+    def __init__(self, parts, ident, robed, stance=None):
         B = dict(ident["build"])
         for k in ("chest", "waist", "hips", "upper", "fore", "thigh", "calf"):
             B[k] = tuple(B[k])
@@ -85,6 +97,11 @@ class Wizard(F.Man):
         B["delt"] = B["shoulder"]
         self.R = ident["robe"]
         self.robed = robed
+        # The stance his skirt is cut for (data/wizard_identities.json "tailored_stance"), and the part whose
+        # lattice is being drawn (part_cells): a leg's lattice point is taken to where it stands in that pose to
+        # read the skirt there, so the skirt hangs straight from his waist as he stands.
+        self.stance = stance or {"thigh_deg": 0.0, "shin_deg": 0.0}
+        self.pose = None
         # (No "kind": he is treated as a fighter is, his arms apart from his trunk outside the shoulder's round, his
         # skin evened; and Man does not thicken his limbs with muscle: _no_limb_k.)
         F.Man.__init__(self, parts, B, plain=True)
@@ -125,10 +142,10 @@ class Wizard(F.Man):
             add(up, "upper", cap(P, S, E, ua, ub))
             add(fo, "fore", cap(P, E, W, fa, fb))
             add(fo, "elbow", ell(P, E + np.array([0, 0.0, -fa * 0.5]), (0.024, 0.028, fa * 0.5)), "skin")
-            # A long hand closed round the wand (a scholar's, not a fist of knuckles).
-            fc = W + f * 0.05 + np.array([0, 0, 0.006])
-            add(fo, "fist", ell(P, fc, (0.036, 0.052, 0.043)), "skin")
-            add(fo, "thumb", cap(P, fc + np.array([-sx * 0.02, 0.018, 0.024]), fc + np.array([-sx * 0.004, -0.004, 0.038]), 0.011, 0.009), "skin")
+            # A hand with fingers, never a fist (CLAUDE.md, the lead's review: no fists at rest, no mittens): the
+            # right one holds the wand in its fingers as a conductor holds a baton, the left one hangs open.
+            for nm, d in self.hand_parts(P, sx):
+                add(fo, nm, d, "skin")
         for sx, side in ((-1, "R"), (1, "L")):
             Hj, K, A = self.Hj[sx], self.K[sx], self.A[sx]
             ta, tb = B["thigh"]
@@ -143,6 +160,108 @@ class Wizard(F.Man):
             add(sh, "shaft", cap(P, (sx * 0.11, 0.04, -0.01), (sx * 0.11, 0.17, -0.01), 0.042, 0.038), "skin")
         return out
 
+    # --- the hands: a palm, four fingers and a thumb -----------------------------------------------------------
+    # The hand hangs from the wrist along the forearm (f, down at rest), its palm toward his body (n), the thumb
+    # forward. The wand (the right hand's) runs on along the forearm's line through the hand point (Fighter
+    # HAND_POINT, 2 cm past the wrist), against the palm: the fingers wrap lightly round it and the thumb presses
+    # it from the front, a baton held in the fingers. The left hand is open, the fingers relaxed and a little apart.
+    FINGERS = ((0.024, 0.95), (0.008, 1.0), (-0.008, 0.95), (-0.023, 0.78))   # (forward of the palm's middle, length k)
+
+    def hand_bits(self, sx, k=1.0):
+        """The hand's bones as capsules: [(name, a, b, ra, rb)] in the body's frame at rest, their widths x k."""
+        W, E = self.W[sx], self.E[sx]
+        d = nrm(W - E)
+        n = np.array([-sx * 1.0, 0.0, 0.0])          # toward his body: the palm's side
+        fw = np.array([0.0, 0.0, 1.0])
+        hold = sx < 0
+        pc = W + d * 0.043 - n * 0.012
+        knuck = pc + d * 0.036
+        out = [("palm", pc - d * 0.03, pc + d * 0.03, 0.013 * k, 0.013 * k)]
+        out.append(("palm", pc - d * 0.03 + fw * 0.02, pc + d * 0.032 + fw * 0.024, 0.013 * k, 0.012 * k))
+        out.append(("palm", pc - d * 0.03 - fw * 0.018, pc + d * 0.03 - fw * 0.02, 0.013 * k, 0.012 * k))
+        a1, a2 = (math.radians(38.0), math.radians(95.0)) if hold else (math.radians(12.0), math.radians(30.0))
+        fan = 1.0 if hold else 1.7
+        for i, (zf, kl) in enumerate(self.FINGERS):
+            base = knuck + fw * zf
+            l1, l2 = 0.04 * kl, 0.03 * kl
+            dir1 = d * math.cos(a1) + n * math.sin(a1)
+            mid = base + dir1 * l1 + fw * zf * (fan - 1.0) * 0.6
+            dir2 = d * math.cos(a2) + n * math.sin(a2)
+            tip = mid + dir2 * l2 + fw * zf * (fan - 1.0) * 0.5
+            # (Slim enough that a groove of shade stays between two fingers side by side: drawn as thick as a real
+            # finger's 8 mm they ran together into a mitten.)
+            out.append(("finger%d" % i, base, mid, 0.0068 * k, 0.0062 * k))
+            out.append(("finger%d" % i, mid, tip, 0.0062 * k, 0.0054 * k))
+        tb = pc - d * 0.022 + fw * 0.03 + n * 0.002
+        if hold:
+            tt = W + d * 0.06 + fw * 0.012 + n * 0.012     # pressed on the wand's front
+        else:
+            tt = pc + d * 0.03 + fw * 0.05 + n * 0.016
+        tm = (tb + tt) * 0.5 + fw * 0.008
+        out.append(("thumb", tb, tm, 0.011 * k, 0.0095 * k))
+        out.append(("thumb", tm, tt, 0.0095 * k, 0.008 * k))
+        return out
+
+    # The fine cells hold the hand a little slimmer than it is drawn: at a fine cell (1.4 cm) the fingers run
+    # together, so the game draws the hand itself smooth over them (scripts/ordan/wizard_look.gd WizardLook.hands,
+    # from the build's "hands": these capsules, in the forearm's frame), the cells under it its flesh and bone.
+    HAND_CELLS_K = 0.6
+
+    def hands_drawn(self):
+        """{side: [[ax, ay, az, bx, by, bz, ra, rb], ...]}: the hand's capsules in its forearm's frame, for the game."""
+        out = {}
+        for sx, side in ((-1, "R"), (1, "L")):
+            fa = np.array(self.parts["forearm" + side]["pos"], float)
+            out[side] = [[round(float(v), 5) for v in list(a - fa) + list(b - fa) + [ra, rb]] for nm, a, b, ra, rb in self.hand_bits(sx)]
+        return out
+
+    def hand_parts(self, P, sx):
+        """The hand's shapes: the palm, and each finger and the thumb apart (kept apart: the grooves between them)."""
+        by = {}
+        for nm, a, b, ra, rb in self.hand_bits(sx, self.HAND_CELLS_K):
+            dd = cap(P, a, b, ra, rb)
+            by[nm] = dd if nm not in by else smin(by[nm], dd, 0.004)
+        palm = by.pop("palm")
+        return [("palm", palm)] + [(k, smin(v, palm, 0.006)) for k, v in by.items()]
+
+    def finger_grooves(self, P, sx):
+        """Where two fingers (or a finger and the thumb) meet: a dark line between them."""
+        ds = [cap(P, a, b, ra, rb) for nm, a, b, ra, rb in self.hand_bits(sx, self.HAND_CELLS_K) if nm != "palm"]
+        names = [nm for nm, a, b, ra, rb in self.hand_bits(sx, self.HAND_CELLS_K) if nm != "palm"]
+        per = {}
+        for nm, dd in zip(names, ds):
+            per[nm] = dd if nm not in per else np.minimum(per[nm], dd)
+        vals = np.stack(list(per.values()))
+        srt = np.sort(vals, axis=0)
+        return (srt[1] - srt[0] < FV * 0.7) & (srt[1] < FV * 0.9)
+
+    # --- the pose the skirt is cut for ------------------------------------------------------------------------
+    def _rx(self, deg):
+        a = math.radians(deg)
+        c, s_ = math.cos(a), math.sin(a)
+        # (Positive: the limb's lower end swung forward, +z.)
+        return np.array([[1.0, 0.0, 0.0], [0.0, c, s_], [0.0, -s_, c]])
+
+    def knee_in_stance(self, sx):
+        Hj, K = self.Hj[sx], self.K[sx]
+        return Hj + self._rx(self.stance["thigh_deg"]) @ (K - Hj)
+
+    def stance_q(self, P):
+        """Where the point P of the lattice being drawn (self.pose: a thigh's or a shin's, else his trunk's, which
+        stands as it is) stands when he takes the stance the skirt is cut for, in his trunk's frame."""
+        if self.pose is None or not (self.pose.startswith("thigh") or self.pose.startswith("shin")):
+            return P
+        sx = -1 if self.pose.endswith("R") else 1
+        X, Y, Z = P
+        if self.pose.startswith("thigh"):
+            piv, at, R = self.Hj[sx], self.Hj[sx], self._rx(self.stance["thigh_deg"])
+        else:
+            piv, at, R = self.K[sx], self.knee_in_stance(sx), self._rx(self.stance["shin_deg"])
+        dx, dy, dz = X - piv[0], Y - piv[1], Z - piv[2]
+        return (at[0] + R[0, 0] * dx + R[0, 1] * dy + R[0, 2] * dz,
+                at[1] + R[1, 0] * dx + R[1, 1] * dy + R[1, 2] * dz,
+                at[2] + R[2, 0] * dx + R[2, 1] * dy + R[2, 2] * dz)
+
     # --- the robe ----------------------------------------------------------------------------------------------
     def robe_parts(self, P, body, arm):
         """The robe over his body (`body`: his trunk and legs, `arm`: each arm, as Man.field has them), as the
@@ -156,26 +275,33 @@ class Wizard(F.Man):
         rb = body - CLOTH * (1.0 - bare)
         # The drape over the shoulders (sloped, the robe's own breadth, not a fighter's), and the chest's cloth.
         for sx in (-1, 1):
-            rb = smin(rb, cap(P, (sx * 0.03, 1.53, -0.02), (sx * 0.3, 1.44, -0.008), R["drape"], R["drape"] * 0.78), 0.05)
+            # (Carried on over the shoulder's ball and rounded down onto the arm: no corner where the sleeve meets it.)
+            rb = smin(rb, cap(P, (sx * 0.03, 1.53, -0.02), (sx * 0.3, 1.44, -0.008), R["drape"], R["drape"] * 0.95), 0.06)
+            rb = smin(rb, ell(P, (sx * 0.292, 1.4, -0.006), (R["drape"] * 1.5, R["drape"] * 1.5, R["drape"] * 1.4)), 0.05)
         rb = smin(rb, ell(P, (0, 1.27, -0.006), (B["chest"][0] + 0.03, 0.2, B["chest"][1] + 0.022)), 0.04)
-        # The skirt: from the waist, round the hips, flaring to the hem; folds down it, deeper toward the hem.
+        # The skirt: from the waist, round the hips, flaring to the hem; folds down it, deeper toward the hem. Read
+        # where the point stands in the stance the skirt is cut for (stance_q: a leg's lattice), so as he stands it
+        # hangs straight from his waist over both legs, one loose skirt.
+        Q = self.stance_q(P)
+        XQ, YQ, ZQ = Q
         hy = R["hem_y"]
         top = R["waist_y"]
-        t = np.clip((top - Y) / (top - hy), 0.0, 1.0)
-        ang = np.arctan2(Z, X)
+        t = np.clip((top - YQ) / (top - hy), 0.0, 1.0)
+        ang = np.arctan2(ZQ, XQ)
         fold = 1.0 + R["fold_depth"] * t * np.sin(R["folds"] * ang + 0.7) + 0.4 * R["fold_depth"] * t * np.sin(2 * R["folds"] * ang + 2.1)
         # (A-line from the waist: falling clear of the seat and the thighs, not clinging to them.)
         rx = (hw + 0.045 + (R["hem"][0] - hw - 0.045) * t ** 0.85) * fold
         rz = (hd + 0.065 + (R["hem"][1] - hd - 0.065) * t ** 0.85) * fold
         zc = -0.024 + 0.022 * t
-        q = np.sqrt((X / rx) ** 2 + ((Z - zc) / rz) ** 2)
+        q = np.sqrt((XQ / rx) ** 2 + ((ZQ - zc) / rz) ** 2)
         skirt = (q - 1.0) * np.minimum(rx, rz)
-        skirt = np.maximum(skirt, np.maximum(hy - Y, Y - (top + 0.08)))
+        skirt = np.maximum(skirt, np.maximum(hy - YQ, YQ - (top + 0.08)))
         # Open at the hem: a lip of cloth, and the legs inside it.
         inner = skirt + LINING
-        skirt = np.where(Y < hy + HEM_LIP, np.maximum(skirt, -inner), skirt)
-        legs = body + np.where(Y > hy + HEM_LIP + 0.02, 1.0, 0.0)   # (inside the lip: the legs as they are)
-        rb = np.minimum(smin(rb, np.where(Y < hy + HEM_LIP, 1.0, skirt), 0.03), np.minimum(np.where(Y < hy + HEM_LIP, skirt, 1.0), legs))
+        lipz = YQ < hy + HEM_LIP
+        skirt = np.where(lipz, np.maximum(skirt, -inner), skirt)
+        legs = body + np.where(YQ > hy + HEM_LIP + 0.02, 1.0, 0.0)   # (inside the lip: the legs as they are)
+        rb = np.minimum(smin(rb, np.where(lipz, 1.0, skirt), 0.03), np.minimum(np.where(lipz, skirt, 1.0), legs))
         # The rolled collar, higher behind the neck; the sash round the waist.
         coll = torus_y(P, (0, neck_y + 0.004 + 0.018 * np.clip(-Z / 0.06, 0.0, 1.0), -0.012), B["neck"] + 0.026, B["neck"] + 0.02, R["collar"])
         rb = np.minimum(rb, coll)
@@ -183,28 +309,48 @@ class Wizard(F.Man):
         sash = ell(P, (0, sash_y, -0.004 + 0.014 * B["belly"]), (B["waist"][0] + 0.03, 0.03, B["waist"][1] + 0.03))
         knot = cap(P, (0.05, sash_y - 0.01, B["waist"][1] + 0.02), (0.07, sash_y - 0.17, B["waist"][1] + 0.04), 0.016, 0.012)
         rb = smin(rb, np.minimum(sash, knot), 0.01)
-        # The sleeves: loose over the upper arm, a bell over the forearm open at its mouth (the hand out of it).
+        # The sleeves: wide from the shoulder (its top rounded into the drape, no corner), a round of cloth about the
+        # elbow (both the arm's parts draw it, so it stays whole as he bends it), then a wide bell over the forearm
+        # flaring most toward its open mouth and hanging behind the arm (below it as he holds the wand out), the
+        # hand coming out of its upper side.
         ra = {}
         bell = {}
         for sx in (-1, 1):
             S, E, W = self.S[sx], self.E[sx], self.W[sx]
+            u = nrm(E - S)
             f = nrm(W - E)
-            up = cap(P, S + nrm(E - S) * 0.09, E, R["upper_sleeve"] * 0.72, R["upper_sleeve"])
+            rs = R["upper_sleeve"]
+            re = rs * R["elbow_sleeve_k"]
+            rm = R["sleeve"]
+            elbow = np.sqrt((X - E[0]) ** 2 + (Y - E[1]) ** 2 + (Z - E[2]) ** 2) - re
+            # (Narrower at the shoulder, under the drape, and widening down the arm: a dropped, rounded shoulder.)
+            up = np.minimum(cap(P, S + u * 0.07, E, rs * 0.8, re), elbow)
             mouth = W - f * 0.004
-            b = cap(P, E, mouth, R["upper_sleeve"], R["sleeve"])
-            # (cut square across at the mouth: the cap's round end would close it)
-            along = (X - mouth[0]) * f[0] + (Y - mouth[1]) * f[1] + (Z - mouth[2]) * f[2]
-            b = np.maximum(b, along)
-            lip = along > -CUFF_LIP
-            b = np.where(lip, np.maximum(b, -(b + LINING)), b)
+            L = float(np.linalg.norm(mouth - E))
+            al = (X - E[0]) * f[0] + (Y - E[1]) * f[1] + (Z - E[2]) * f[2]
+            sb = np.clip(al / L, 0.0, 1.0)
+            dr = R["sleeve_droop"] * sb * sb      # (behind the arm as it hangs: -z of its rest)
+            cx_, cy_, cz_ = E[0] + f[0] * sb * L, E[1] + f[1] * sb * L, E[2] + f[2] * sb * L - dr
+            b = np.sqrt((X - cx_) ** 2 + (Y - cy_) ** 2 + (Z - cz_) ** 2) - (re + (rm - re) * sb ** SLEEVE_FLARE)
+            b = np.minimum(b, elbow)
+            # (cut across at the mouth, the round end would close it; cut slanting, the side that hangs (behind the
+            # arm as it hangs, below it as he holds the wand out) running on past the wrist, the top short of it)
+            along = al - L
+            bk = np.clip(-(Z - E[2]) / rm, -1.0, 1.0)
+            along_c = along - R["sleeve_cut"] * bk
+            lip = along_c > -CUFF_LIP
+            # (hollowed round its own line, then cut: hollowed after the cut, the cloth closed the mouth like a lid)
+            b_out = np.maximum(b, along_c)
+            b = np.maximum(np.where(lip, np.maximum(b, -(b + LINING)), b), along_c)
             hand = arm[sx] + np.where(along < -CUFF_LIP - 0.02, 1.0, 0.0)
             a = arm[sx] - CLOTH
             a = smin(a, up, 0.03)
             a = np.minimum(np.minimum(smin(a, np.where(lip, 1.0, b), 0.03), np.where(lip, b, 1.0)), hand)
-            # (the hand beyond the mouth is his own skin, not the cloth's thickness on it)
-            ra[sx] = np.where(along > 0.0, arm[sx], a)
-            bell[sx] = (b, along)
-        return rb, ra, {"skirt": skirt, "inner": inner, "t": t, "ang": ang, "coll": coll, "sash": sash, "knot": knot, "bell": bell}
+            # (the hand beyond the wrist is his own skin, not the cloth's thickness on it; the sleeve's hanging lip
+            # runs on under it)
+            ra[sx] = np.where(along > 0.0, np.minimum(arm[sx], np.where(lip, b, 1.0)), a)
+            bell[sx] = (b, along_c, re, along, b_out)
+        return rb, ra, {"skirt": skirt, "inner": inner, "t": t, "ang": ang, "coll": coll, "sash": sash, "knot": knot, "bell": bell, "Q": Q}
 
     def field(self, P):
         sh = self.shapes(P)
@@ -319,13 +465,30 @@ def part_cells(naked, robed, name, pdef):
     prof, K, keep = _naked_map(naked, name, pdef)
     g, pos, m, lo, n, (IX, IY, IZ), P = _lattice(pdef, MX)
     X, Y, Z = P
+    robed.pose = name
     d, first, gap, d1, sh, mine = F._own_cells(robed, name, P)
+    robed.pose = None
     rob = robed.robe
+    XQ, YQ, ZQ = rob["Q"]
     inside = d < 0.0
-    if name.startswith("thigh") or name.startswith("shin"):
-        # The skirt's two halves (each on its own leg) lap over each other down the middle, so no gap opens
-        # between them when he stands with his legs apart.
-        mine = mine | ((np.abs(X) < SKIRT_LAP) & (Y < robed.R["waist_y"] - 0.2) & (rob["skirt"] < 0.0) & (rob["skirt"] > -2.0 * FV))
+    leg = name.startswith("thigh") or name.startswith("shin")
+    if leg:
+        # His share of the skirt, read where it stands as he stands (stance_q): over his own side (the two
+        # halves lapping over each other down the middle, under the trim in front), the thigh from the hip to
+        # just past the knee, the shin from just above the knee to the hem. Standing, the shares meet where
+        # they are cut and he wears one skirt; walking, each moves with its leg.
+        sx = -1 if name.endswith("R") else 1
+        kq = robed.knee_in_stance(sx)[1]
+        in_skirt = rob["skirt"] < 0.0
+        band = (YQ >= kq - KNEE_LAP) if name.startswith("thigh") else (YQ < kq + KNEE_LAP)
+        own = in_skirt & (sx * XQ > -SKIRT_LAP) & band & (YQ < robed.R["waist_y"] - 0.1)
+        mine = (mine & ~in_skirt) | own
+    if "rm" in name:
+        # The round of cloth about the elbow, both the upper arm's and the forearm's (rob "bell": its radius), so the
+        # sleeve stays whole round the bend.
+        sx = -1 if name.endswith("R") else 1
+        E = robed.E[sx]
+        mine = mine | (np.sqrt((X - E[0]) ** 2 + (Y - E[1]) ** 2 + (Z - E[2]) ** 2) < rob["bell"][sx][2] + FV)
     if name == "torso":
         # And the skirt's top hangs from his trunk down a little past his hips (SKIRT_TRUNK_Y), over
         # the top of the legs' share of it: a thigh swung forward does not open a notch in the robe at the hip.
@@ -348,13 +511,15 @@ def part_cells(naked, robed, name, pdef):
     E = {sx: naked.E[sx] for sx in (-1, 1)}
     if name.startswith("forearm"):
         sx = -1 if name.endswith("R") else 1
-        b, along = rob["bell"][sx]
-        hand = along > -0.002
+        b, along, _re, wrist, b_out = rob["bell"][sx]
+        hand = (wrist > -0.002) & (b > 0.0)   # (past the wrist, and not the sleeve's hanging lip)
         paint[hand] = P_SKIN
-        # The lining inside the open mouth (the bell's inner face), the cuff's trim round its rim.
-        inner = (along > -CUFF_LIP) & (b > -LINING * 0.6) & ~hand & (np.abs(b + LINING) < FV * 1.2)
-        paint[inner] = P_LINING
-        paint[(along > -0.03) & (along <= 0.0) & ~inner & ~hand] = P_TRIM
+        # Inside the open mouth all is the sleeve's inside, in its own shadow: the bell's inner face and the cloth
+        # deep in it (what is not on its outer face). The cuff's trim a narrow band round the outside of the rim.
+        outer = b_out > -LINING * 0.5
+        inside = (along > -CUFF_LIP - 2.0 * FV) & ~outer & ~hand
+        paint[inside] = P_INSIDE
+        paint[(along > -0.022) & (along <= 0.0) & outer & ~hand] = P_TRIM
     if name == "torso" or name.startswith("upperArm"):
         neck = (Y > 1.475 + FV) & (np.sqrt(X * X + (Z + 0.01) ** 2) < naked.B["neck"] + 0.012)
         paint[neck] = P_SKIN
@@ -365,13 +530,14 @@ def part_cells(naked, robed, name, pdef):
         front = (Z > 0.02) & (np.abs(X) < FV * 1.6) & (Y < 1.36 + 2.2 * np.abs(X)) & (Y < 1.36)
         paint[front & ~vee] = P_TRIM
         paint[(np.minimum(rob["sash"], rob["knot"]) < FV * 0.8) & (Y < 1.2)] = P_SASH
-    if name.startswith("thigh") or name.startswith("shin") or name == "torso":
+    if leg or name == "torso":
+        # (The skirt's own colours read where it stands as he stands, as its shape is.)
         hy = robed.R["hem_y"]
         skirt_on = rob["skirt"] < FV * 0.9
-        paint[skirt_on & (Y < hy + 0.035) & (Y > hy - FV)] = P_TRIM
-        paint[skirt_on & (Z > 0.0) & (np.abs(X) < FV * 1.6) & (Y < 1.0)] = P_TRIM
-        lin = (Y < hy + HEM_LIP) & (np.abs(rob["inner"]) < FV * 1.2) & (Y > hy + FV * 0.5)
-        paint[lin & ~(Y < hy + 0.035)] = P_LINING
+        paint[skirt_on & (YQ < hy + 0.035) & (YQ > hy - FV)] = P_TRIM
+        paint[skirt_on & (ZQ > 0.0) & (np.abs(XQ) < FV * 1.6) & (YQ < 1.0)] = P_TRIM
+        lin = (YQ < hy + HEM_LIP) & (np.abs(rob["inner"]) < FV * 1.2) & (YQ > hy + FV * 0.5)
+        paint[lin & ~(YQ < hy + 0.035)] = P_LINING
         paint[(np.minimum(rob["sash"], rob["knot"]) < FV * 0.8) & (Y < 1.2) & (Y > 0.8)] = P_SASH
     if name.startswith("shin"):
         boot = (Y < 0.175) & (rob["skirt"] > FV)
@@ -387,6 +553,8 @@ def part_cells(naked, robed, name, pdef):
         v = 200 + 26 * fl * np.clip(ft * 1.6, 0.0, 1.0)
         shade[sk] = v[sk].astype(np.int32)
         shade[paint == P_LINING] = 168
+        if name.startswith("forearm"):
+            shade[(paint == P_INSIDE) & (rob["bell"][sx][1] < -CUFF_LIP * 0.5)] = 140   # (deeper in the sleeve, darker)
         trim = paint == P_TRIM
         stitch = ((np.floor(X / FV) + np.floor(Y / FV) + np.floor(Z / FV)) % 4 == 0)
         shade[trim & stitch] = 218
@@ -394,9 +562,20 @@ def part_cells(naked, robed, name, pdef):
         shade[(paint == P_ROBE) & (np.abs(Y - (R["waist_y"] - 0.035)) < FV * 0.8)] = 168
     q = SHADE_TONES[np.argmin(np.abs(shade[..., None] - SHADE_TONES[None, None, None, :]), axis=-1)]
     shade = np.where(paint == P_SKIN, 200, q).astype(np.int32)
+    if name.startswith("forearm"):
+        # (The lines between the fingers and the thumb: a shade, so the hand reads as fingers, not a mitten.)
+        shade[(paint == P_SKIN) & naked.finger_grooves(P, -1 if name.endswith("R") else 1)] = int(SHADE_TONES[np.argmin(np.abs(SHADE_TONES - 140))])
     # Corner shading against the whole of him.
+    # (Against what of him lies with this part as it moves: his trunk and legs for theirs, the arm for an arm's.
+    # Shaded against the whole of him at rest, a wide sleeve hanging by his hip left a dark patch on the skirt
+    # that stayed there when he raised his arm.)
+    body_own, arm_own = robed.own
+    if "rm" in name:
+        ins_ao = arm_own[-1 if name.endswith("R") else 1] < 0.0
+    else:
+        ins_ao = body_own < 0.0
     ao = np.zeros(X.shape, np.int64)
-    at = lambda dd: _shift(inside, (-dd[0], -dd[1], -dd[2]))
+    at = lambda dd: _shift(ins_ao, (-dd[0], -dd[1], -dd[2]))
     for fi, (fn, ua, va) in enumerate(AO_FACES):
         open_face = ~at(fn)
         for c in range(4):
@@ -436,6 +615,10 @@ def part_cells(naked, robed, name, pdef):
     sub = _sub(naked, name, pdef, K)
     out = {"lo": [int(m[0]), int(m[1]), int(m[2])], "cells": [int(v) for v in cells.reshape(-1)], "sub": [int(v) for v in sub.reshape(-1)],
            "prof": [[round(float(v), 4) for v in row] for row in prof], "k": [[round(float(v), 4) for v in row] for row in K]}
+    if name.startswith("forearm"):
+        out["shell_max"] = SLEEVE_SHELL_MAX
+    if leg:
+        out["shell_max"] = LEG_SHELL_MAX
     if keep is not None:
         out["keep"] = [[round(float(v), 4) for v in row] for row in keep[0]]
         out["keep_rows"] = [keep[1], keep[2]]
@@ -450,8 +633,8 @@ def main(out):
     for wid in ids["order"]:
         ident = ids["identities"][wid]
         naked = Wizard(parts, ident, False)
-        robed = Wizard(parts, ident, True)
-        bd = {"head": ident["build"]["head"], "wizard": True, "palette": palette(ident), "parts": {}}
+        robed = Wizard(parts, ident, True, ids["tailored_stance"])
+        bd = {"head": ident["build"]["head"], "wizard": True, "palette": palette(ident), "parts": {}, "hands": naked.hands_drawn()}
         counts = {}
         for p in parts:
             if p["name"] == "head":
