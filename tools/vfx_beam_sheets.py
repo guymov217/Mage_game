@@ -17,7 +17,8 @@ from PIL import Image, ImageDraw, ImageFont
 
 SCHOOLS = ["fire", "water", "earth", "air", "ice", "telekinesis"]   # bible 2.3 ladder order is not the point here: 2.1's
 TILE = (480, 270)
-LABEL_W = 250
+BUDGET = {}   # bible 6.11, as the lab wrote it from data/vfx_beam.json (vfx.beam.budget)
+LABEL_W = 340
 HEAD_H = 44
 BG = (14, 15, 20)
 INK = (236, 230, 216)
@@ -47,8 +48,10 @@ def sheet(tiles_dir, names, costs, cols, title, out_path):
         d.text((16, y + 14), names.get(s, s), fill=INK, font=font(FONT_B, 24))
         c = costs.get(s)
         if c:
-            lines = [f"{c.get('voxels_sustain', 0)} voxels held", f"(peak {c.get('voxels', 0)} with release)",
-                     f"{c.get('draws_sustain', 0)} draws held", f"{c.get('lights', 0)} light"]
+            lines = [f"held: {c.get('own_voxels_sustain', 0)} vox, {c.get('own_draws_sustain', 0)} draws",
+                     f"  (budget {BUDGET.get('voxels', '?')} / {BUDGET.get('draw_calls', '?')} / {BUDGET.get('lights', '?')} light)",
+                     f"+ release tails: {c.get('voxels_sustain', 0)} vox, {c.get('draws_sustain', 0)} draws",
+                     f"{c.get('lights_sustain', 0)} light at the contact"]
             for j, ln in enumerate(lines):
                 d.text((16, y + 54 + j * 24), ln, fill=DIM, font=font(FONT, 17))
         for i, (col, _) in enumerate(cols):
@@ -67,7 +70,9 @@ def main():
     costs = {}
     for fn in sorted(os.listdir(tiles_dir)):
         if fn.startswith("beam_costs") and fn.endswith(".json"):
-            costs.update(json.load(open(os.path.join(tiles_dir, fn))).get("schools", {}))
+            cj = json.load(open(os.path.join(tiles_dir, fn)))
+            costs.update(cj.get("schools", {}))
+            BUDGET.update({k: int(v) for k, v in cj.get("budget", {}).items()})
     sheet(tiles_dir, names, costs, [("strike", "strike (N+3)"), ("sustain", "sustain"), ("contact_stone", "contact flower"),
                                     ("release", "release (stop+4: far end first)")],
           "Beam (Ray): every MVP school, beat by beat", os.path.join(out_dir, "spell_beam_matrix.png"))

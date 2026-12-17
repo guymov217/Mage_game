@@ -1,5 +1,6 @@
 {
  "_about": "The BEAM form's numbers (docs/style/spell_vfx_bible.md 4.3, 6.11; DESIGN \"הסיומים: קרן\"), the same shape as data/vfx.json ({value, doc} or {value, impl: true}). Read by BeamFx (scripts/ordan/vfx/beam_fx.gd) with BeamFx.dat(). Frames are at 60 fps. Numbers the spell itself owns (beam.follow_deg_per_s, spell.radius_m.beam, spell.duration_s.beam, spell.size_radius) are read from data/tuning.json, never copied; the shared beam beats (vfx.form.beam.frames, flower_every_s) from data/vfx.json.",
+ "_todo_blades": "TODO Blades (the 7th MVP school, being designed): no beam look yet. The VFX toolkit (data/vfx.json palette, HeroFx, the school's light/decal) has no Blades entry on this branch, so vfx.beam.school.blades cannot be built; when the toolkit gains it, add vfx.beam.school.blades here (its look from the Blades design and lookdev, not invented here) and Blades to vfx.mvp_schools.",
  "vfx.beam.strike_mps": {
   "value": 120.0,
   "doc": "bible 4.3 Strike: the beam front shoots out at 120 m/s (12 m in 6 frames)"
@@ -35,8 +36,8 @@
   "doc": "bible 6.11 Beam: 400 live voxels, 5 draw calls, 1 light (at contact)"
  },
  "vfx.beam.tick_J_k": {
-  "value": 0.15,
-  "doc": "lab: the share of a medium bolt's momentum each 0.1 s contact tick delivers to the target",
+  "value": 0.1,
+  "doc": "lab: the share of a medium bolt's blow each 0.1 s contact tick delivers to the target (stone holds about 1.5 s under a held beam)",
   "impl": true
  },
  "vfx.beam.strike_J_k": {

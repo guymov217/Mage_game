@@ -144,8 +144,8 @@ func _ray(origin: Vector3, dir: Vector3, max_m: float) -> Dictionary:
 func _beam_struck(fx: SpellFx, at: Vector3, n: Vector3, J: float) -> void:
 	var bf := fx as BeamFx
 	var table := VfxData.dict("vfx.lab.hit_J")
-	var j_ref := VfxData.f("vfx.lab.bolt_kg") * float((Tuning.arr("spell.bolt_speed_mps"))[1])
-	var k := J / maxf(j_ref, 0.001)
+	# (a tick is vfx.beam.tick_J_k of a medium bolt's blow on that target: the share of the beam's own J it was given)
+	var k := J / maxf(bf.J, 0.001)
 	var col: Object = bf.contact.get("collider", null)
 	match String(bf.contact.get("surface", "none")):
 		"stone", "wood":
@@ -212,7 +212,7 @@ func _pose(c: Camera3D, which: String, m: Dictionary) -> void:
 			c.fov = float(cc.fov)
 		"contact":
 			var cc: Dictionary = cams.contact
-			var fx := _first_fx() as BeamFx
+			var fx := (_seg_fx if scene == "reel" and is_instance_valid(_seg_fx) else _first_fx()) as BeamFx
 			var at := target_point(String((m.play as Array)[4]))
 			if fx != null and bool(fx.contact.get("hit", false)):
 				at = fx.contact.point
@@ -333,7 +333,7 @@ func _reel_process(dt: float) -> void:
 	t += dt
 	_frames += 1
 	if _fdir != "":
-		RenderingServer.render_loop_enabled = _frames >= _resume_f
+		RenderingServer.render_loop_enabled = _frames >= _resume_f or _capturing
 	ward.step(dt)
 	_report()
 	if t < WARMUP_S:
@@ -417,4 +417,9 @@ func _shoot(tile: String, crop: bool) -> void:
 		# (the costs run: no pictures, the moments still play out beat by beat)
 		print("CAPTURE %s fx.f=%d" % [tile, _first_fx().f if _first_fx() != null else -1])
 		return
+	if scene == "reel":
+		# (the capture view shows the pose of the frame before: it is drawn once with the new pose, then taken)
+		_capturing = true
+		cap_vp.render_target_update_mode = SubViewport.UPDATE_ONCE
+		await RenderingServer.frame_post_draw
 	await super._shoot(tile, crop)

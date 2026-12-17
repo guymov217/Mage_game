@@ -152,3 +152,36 @@ func test_mana_running_out_thins_the_beam() -> void:
 	var mt: Dictionary = BeamFx.dat("vfx.beam.mana_thin")
 	near(last / maxf(full, 0.0001), float(mt.width), 0.06, "thinned to %.0f%% in its last frames" % (float(mt.width) * 100.0))
 	_free_director(d)
+
+
+## What it touched breaks (or the aim leaves it for open air): the front runs on at strike speed from where it was, never
+## jumps to the far end; and a long free beam keeps to the budget (its elements thin out past vfx.beam.elem.dense_m).
+func test_lost_contact_runs_on_and_a_long_beam_keeps_the_budget() -> void:
+	var budget: Dictionary = BeamFx.dat("vfx.beam.budget")
+	for sc: String in SCHOOLS:
+		var d := _director()
+		var gone_f := [0]
+		var wall := func(o: Vector3, dir: Vector3, max_m: float) -> Dictionary:
+			if gone_f[0] == 0:
+				return {"hit": true, "point": o + dir * 6.0, "normal": -dir, "surface": "stone", "collider": null}
+			return {"hit": false, "point": o + dir * max_m, "normal": -dir, "surface": "none", "collider": null}
+		var fx := BeamFx.play(d, _opts(sc, {"hold_s": 2.0, "contact_fn": wall}))
+		var step_max := float(BeamFx.dat("vfx.beam.strike_mps")) / 60.0
+		var last := -1.0
+		var worst_step := 0.0
+		var worst_vox := 0
+		for k in 150:
+			if fx.reached and gone_f[0] == 0 and fx.f > fx.reach_f + 20:
+				gone_f[0] = fx.f
+			d.step(DT)
+			if gone_f[0] > 0 and fx.f < fx.stop_f:
+				if last >= 0.0:
+					worst_step = maxf(worst_step, fx.front - last)
+				last = fx.front
+				if fx.f > gone_f[0] + 30:
+					worst_vox = maxi(worst_vox, int(fx.cost().own_voxels))
+		at_most(worst_step, step_max * 1.05, "%s: the front runs on at strike speed (%.2f m a frame at most)" % [sc, step_max])
+		at_least(last, 30.0, "%s: it reaches far out once free" % sc)
+		at_most(float(worst_vox), float(budget.voxels), "%s: a %.0f m free beam keeps to the budget" % [sc, last])
+		report("%s free beam %.1f m: %d voxels" % [sc, last, worst_vox])
+		_free_director(d)
