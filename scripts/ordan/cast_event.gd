@@ -19,6 +19,16 @@ var hand := Stroke.Hand.RIGHT      ## the hand that cast it
 var time := 0.0                    ## the caster's clock at the release (seconds, physics time)
 var name_local := ""               ## the name as the player reads it (SpellNames, his language); spec.name is the English key
 var recognize_us := 0              ## what reading the stroke cost (profiling)
+# step 7: what the cast cost him and did to him (ManaPool, CastBody)
+var mana_before := 0.0             ## his mana just before the release (the price is mana_before - mana_after, short of mana)
+var mana_after := 0.0
+var focus_before := 0.0
+var focus_after := 0.0
+var blood_debt := 0.0              ## the mana he did not have ("הטלה בחוב"): it bled from the casting arm
+var wound_bleed := 0.0             ## the bleed that debt opened on his casting forearm
+var wand_voxels_lost := 0          ## a backfire chipped the wand's tip
+var velocity := Vector3.ZERO       ## his trunk's velocity along the floor at the release (what a running cast carries)
+var stance := "standing"           ## the "עמידה" channel at the release (CastContext.STANDING / RUNNING / AIRBORNE)
 
 
 func school() -> String:
@@ -29,4 +39,6 @@ func to_dict() -> Dictionary:
 	return {"slot": slot, "spec": spec.to_dict() if spec != null else {}, "result": result.to_dict() if result != null else {},
 		"lock": [snappedf(lock_point.x, 0.001), snappedf(lock_point.y, 0.001), snappedf(lock_point.z, 0.001)],
 		"aim": [snappedf(aim_dir.x, 0.001), snappedf(aim_dir.y, 0.001), snappedf(aim_dir.z, 0.001)],
-		"hand": hand, "time": snappedf(time, 0.0001), "name_local": name_local}
+		"hand": hand, "time": snappedf(time, 0.0001), "name_local": name_local,
+		"mana": [snappedf(mana_before, 0.001), snappedf(mana_after, 0.001)], "focus": [snappedf(focus_before, 0.001), snappedf(focus_after, 0.001)],
+		"debt": snappedf(blood_debt, 0.001), "wand_lost": wand_voxels_lost, "stance": stance}

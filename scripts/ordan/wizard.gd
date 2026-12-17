@@ -82,6 +82,9 @@ static func spawn(holder: Node3D, at: Vector3, face_to: Vector3, robe_: Color, s
 	w.f.build(at, w.face_yaw, {"main": wand_design(), "off": "", "armor": WizardLook.kit(w)},
 		{"name": name_, "slot": slot, "team": slot, "bot": false, "team_color": robe_, "skin": WizardLook.skin_of(w), "build": WizardLook.build_of(w)})
 	WizardLook.dress(w)
+	# A broken arm still casts ("זרוע שבורה עדיין מטילה, עם העונש מטבלת הפציעות"): its hand keeps the wand, and the line
+	# shakes (Caster, CastBody); only a cut-off hand lets it fall.
+	w.f.grip_when_broken = true
 	if Combat.current != null and not Combat.current.fighters.has(w.f):
 		Combat.current.fighters.append(w.f)
 	w._wand = w.f.weapons.get("R")

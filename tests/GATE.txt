@@ -72,3 +72,4 @@ test_verify_wizard_body
 test_ordan_magister
 test_verify_step2
 test_ordan_casting
+test_ordan_mana

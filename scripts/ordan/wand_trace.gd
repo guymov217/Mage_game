@@ -26,6 +26,7 @@ var color := Color.WHITE          # the whole trace's colour (set_trace_color); 
 var part_starts: Array[int] = [0] # the index in pts where each part starts (a comma starts the next)
 var part_colors: Array[Color] = []
 var flash_k := 0.0                # the comma's blink: 1 at the flash, down to 0 over trace.comma_flash_s
+var part_ends: Array[Color] = []  # a part drawn as a run from its colour into this one (a mixture: set_part_gradient); alpha 0 = none
 
 var core: MeshInstance3D
 var halo: MeshInstance3D
@@ -92,6 +93,7 @@ func begin(w: Wizard, lock: Vector3, stroke: Stroke) -> void:
 	global_transform = Transform3D(Basis(up_dir.cross(normal), up_dir, normal), centre)
 	color = Color.hex((Tuning.i("trace.color_hex") << 8) | 0xff)
 	part_colors = [color]
+	part_ends = [Color(0, 0, 0, 0)]
 	_build_nodes()
 	for k in stroke.size():
 		add_point(stroke.points[k])
@@ -145,6 +147,7 @@ func set_trace_color(c: Color) -> void:
 	color = c
 	for i in part_colors.size():
 		part_colors[i] = c
+		part_ends[i] = Color(0, 0, 0, 0)
 	_rebuild()
 	_apply()
 
@@ -156,6 +159,7 @@ func mark_part() -> int:
 		return part_starts.size() - 1   # (nothing drawn since the last mark: the same part)
 	part_starts.append(pts.size())
 	part_colors.append(Color.hex((Tuning.i("trace.color_hex") << 8) | 0xff))
+	part_ends.append(Color(0, 0, 0, 0))
 	return part_starts.size() - 1
 
 
@@ -165,12 +169,39 @@ func part_count() -> int:
 
 ## Part `i`'s colour (its glyph's school, as read).
 func set_part_color(i: int, c: Color) -> void:
-	if i < 0 or i >= part_colors.size() or part_colors[i].is_equal_approx(c):
+	if i < 0 or i >= part_colors.size() or (part_colors[i].is_equal_approx(c) and part_ends[i].a <= 0.0):
 		return
 	part_colors[i] = c
+	part_ends[i] = Color(0, 0, 0, 0)
 	if part_colors.size() == 1:
 		color = c
 	_rebuild()
+
+
+## A mixture ("תערובת: יוצא צירוף של שני הסמלים הקרובים"): part `i` runs from colour `a` at its start into `b` at its end,
+## the two schools it was read between.
+func set_part_gradient(i: int, a: Color, b: Color) -> void:
+	if i < 0 or i >= part_colors.size():
+		return
+	part_colors[i] = a
+	part_ends[i] = Color(b.r, b.g, b.b, 1.0)
+	if part_colors.size() == 1:
+		color = a
+	_rebuild()
+
+
+## The colour the line has at its sample `k` (a gradient part's blend included).
+func line_color(k: int) -> Color:
+	var i := 0
+	for j in part_starts.size():
+		if k >= part_starts[j]:
+			i = j
+	if part_ends[i].a <= 0.0:
+		return part_colors[i]
+	var k0: int = part_starts[i]
+	var k1: int = (part_starts[i + 1] if i + 1 < part_starts.size() else pts.size()) - 1
+	var u := clampf(float(k - k0) / maxf(1.0, float(k1 - k0)), 0.0, 1.0)
+	return part_colors[i].lerp(Color(part_ends[i].r, part_ends[i].g, part_ends[i].b, 1.0), smoothstep(0.25, 0.75, u))
 
 
 func part_color(i: int) -> Color:
@@ -339,12 +370,9 @@ func _rebuild() -> void:
 		return
 	var local: Array = []
 	var cols := PackedColorArray()
-	var part := 0
 	for k in pts.size():
 		local.append(local_of(pts[k]))
-		while part + 1 < part_starts.size() and k >= part_starts[part + 1]:
-			part += 1
-		cols.append(part_colors[part] if part < part_colors.size() else color)
+		cols.append(line_color(k))
 	core.mesh = ribbon(local, Tuning.f("trace.width_m") * 0.5, cols)
 	halo.mesh = ribbon(local, Tuning.f("trace.halo_width_m") * 0.5, cols)
 	if sparks != null and not local.is_empty():

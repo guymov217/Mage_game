@@ -320,6 +320,7 @@ var pinned_arm := ""
 var thrown_t := 0.0
 var player := false              # a man's own fighter, his or a guest's (not a bot's)
 var sturdy_arms := false         # a player's arm cracks before it breaks (Match sets it, not at Extreme): see ARM_CRACK_GRACE
+var grip_when_broken := false     # a broken arm keeps what its hand holds (an Ordan wizard's wand: "זרוע שבורה עדיין מטילה")
 var struck_frame := -10          # the physics frame a foe's weapon last pressed on him (VoxelPart)
 var beast_frame := -10           # the physics frame a beast's body last struck him, not holding him (VoxelPart)
 var v_free := Vector3.ZERO       # his trunk's speed before it did
@@ -11690,7 +11691,7 @@ func _fracture(part: VoxelPart, lp: Vector3, J: float, res: Dictionary, level :=
 		if part == arm[side].upper or part == arm[side].fore:
 			if side == two_off() and two_handed:
 				_off_hand_off_haft()
-			elif weapons[side]:
+			elif weapons[side] and not grip_when_broken:
 				release(side)
 
 ## How much of the width of a limb's bone a thin cut across it has to take to be through it

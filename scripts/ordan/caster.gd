@@ -17,11 +17,32 @@ extends Node
 ##   spell's execution (build step 5). Until then the release shows a placeholder: a flash at the wand's tip in the school
 ##   colour (CastFlash, no damage) and the spell's name above the caster in the player's language (SpellLabel, SpellNames).
 ##   A cancelled stroke casts nothing (CasterInput greys its trace). An Echo with nothing to repeat `fizzles`.
-## Deterministic on the physics clock: the same strokes give the same specs (tests/test_ordan_casting.gd).
+## Build step 7 ("מאנה, ריכוז וסיכון", "כשל הטלה", "פציעות משנות את ההטלה", "הטלה מעבר לשרביט": עמידה, ביטול):
+##   MANA and FOCUS: his ManaPool steps on the physics clock (mana refills mana.regen_per_s from mana.regen_delay_s after a
+##   cast; focus refills while he is not drawing and drains while he is); the release pays the SpellSpec's cost. Short of
+##   mana the spell still goes out and the shortfall opens a bleeding wound on the casting forearm (blood.debt_*); at zero
+##   mana a small Burst is the spark, paid in focus (Grammar). A blow drains focus by its damage (focus.hit_*), a fall
+##   by focus.fall_drain; low focus shakes the line (CasterInput.tremor_frac).
+##   FAILURE by the reading's confidence (Recognizer + Grammar: clean / mixture / crumble / backfire): the placeholder shows
+##   it (CastFlash: a mixture in its two schools' colours, the trace too; a crumble small with falling crumbs; a backfire
+##   bursting back on his wand, which loses wand.backfire_voxels; a perfect cast a white ring).
+##   CANCEL: the middle button or Esc pays (1 - casting.cancel_mana_refund) of what the stroke drawn so far would have cost
+##   and casting.cancel_focus_cost focus ("הקסם מתבטל ו-30% מהמאנה חוזרים", "כל ביטול עולה ריכוז"); the wand lost from the
+##   hand costs nothing. `cancelled` tells what it cost.
+##   STANCE at the release (CastBody.stance: standing / running / airborne) and his velocity go to the grammar.
+##   INJURIES (CastBody): a cracked or broken casting arm shakes the line; a blow to the head makes the reading stricter
+##   for injury.head_hit_s; bleeding slows focus; burning costs focus. A cut-off wand hand drops the wand and the other
+##   hand catches it after casting.one_hand_catch_s (it casts from then on, as the off hand if it is); both hands gone:
+##   `hands_lost` (the round is lost) and no stroke begins.
+## The live game reads only the MVP's schools' symbols (data/schools.json mvp: "אסכולות: אש, מים, אדמה, אוויר, קרח,
+## טלקינזיס"), so a mixture is always of two of them.
+## Deterministic on the physics clock: the same strokes give the same specs (tests/test_ordan_casting.gd, test_ordan_mana.gd).
 
 signal cast(ev: CastEvent)
 signal fizzled(stroke: Stroke, lock_point: Vector3)
 signal live_read(part: int, reading: Dictionary)
+signal cancelled(stroke: Stroke, info: Dictionary)   ## {reason, mana_lost, focus_cost, estimate: SpellSpec or null}
+signal hands_lost(wizard: Wizard)                     ## both hands gone: he cannot cast, the round is his loss
 
 var wizard: Wizard
 var input: CasterInput
@@ -40,6 +61,14 @@ var live_reads := 0
 var live_us_total := 0
 var live_us_max := 0
 var last_reading: Dictionary = {}
+var symbols: Array = []             ## the symbols his strokes are read against (the MVP's schools')
+var last_cancel: Dictionary = {}
+var head_hit_until := -1.0          ## the clock until which a blow to his head makes the reading stricter
+var lost_hands := false
+var focus_hits := 0                 ## blows that cost him focus (tests)
+var velocity_avg := Vector3.ZERO   ## his velocity along the floor, smoothed over his gait (casting.velocity_avg_s)
+var _was_down := false
+var _catch_t := -1.0
 var _lead := ""
 var _lead_n := 0
 var _next_read := 0.0
@@ -56,6 +85,9 @@ static func attach(ci: CasterInput) -> Caster:
 	c.recognizer = Recognizer.new()
 	c.ctx = CastContext.new()
 	c.pool = ManaPool.new()
+	c.symbols = mvp_symbols()
+	if c.wizard.f != null:
+		c.wizard.f.hit_taken.connect(c._on_hit)
 	ci.stroke_started.connect(c._on_started)
 	ci.stroke_released.connect(c._on_released)
 	ci.stroke_cancelled.connect(c._on_cancelled)
@@ -63,10 +95,104 @@ static func attach(ci: CasterInput) -> Caster:
 	return c
 
 
+## The symbols of the MVP's schools (data/schools.json mvp), in the schools' order.
+static func mvp_symbols() -> Array:
+	var out: Array = []
+	var f := FileAccess.open("res://data/schools.json", FileAccess.READ)
+	var d: Variant = JSON.parse_string(f.get_as_text()) if f != null else null
+	if d is Dictionary:
+		for sc: Dictionary in d.get("schools", []):
+			if bool(sc.get("mvp", false)):
+				out.append(String(sc["symbol"]))
+	return out
+
+
+## What the recognizer is told about him now (the symbols he may draw, a ringing head).
+func read_opts() -> Dictionary:
+	var o := {}
+	if not symbols.is_empty():
+		o["symbols"] = symbols
+	if head_hit():
+		o["head_hit"] = true
+	return o
+
+
+func head_hit() -> bool:
+	return clock < head_hit_until
+
+
 func _physics_process(dt: float) -> void:
 	clock += dt
 	pool.drawing = input != null and input.drawing
+	pool.bleeding = CastBody.bleeding(wizard)
 	pool.step(dt)
+	if wizard == null or wizard.f == null:
+		return
+	# a fall costs focus once, as he goes down
+	var down: bool = wizard.f.state == "down"
+	if down and not _was_down:
+		pool.fall()
+	_was_down = down
+	velocity_avg = velocity_avg.lerp(CastBody.velocity(wizard), clampf(dt / maxf(Tuning.f("casting.velocity_avg_s"), 1e-3), 0.0, 1.0))
+	# the hand shakes the line: low focus, and the casting arm's bones (half of it filtered: "המזהה מסנן חצי מהרעד")
+	if input != null:
+		var side := CastBody.side_of(input.stroke.hand) if input.drawing and input.stroke != null else wizard.wand_side()
+		input.tremor_frac = (pool.tremor_amplitude() + CastBody.injury_tremor(wizard, side)) * (1.0 - Tuning.f("injury.tremor_filter"))
+	_hands(dt)
+
+
+## A cut-off wand hand: the wand fell; the hand that is left catches it after casting.one_hand_catch_s ("השרביט נופל
+## והקוסם תופס אותו ביד שנשארה תוך 0.5 שניות"). Both hands gone: he cannot cast and the round is lost.
+func _hands(dt: float) -> void:
+	var f := wizard.f
+	if not lost_hands and CastBody.hands_left(wizard) == 0:
+		lost_hands = true
+		if input != null:
+			input.can_cast = false
+			if input.drawing:
+				input.cancel("wand_lost")
+		hands_lost.emit(wizard)
+		return
+	if lost_hands or wizard.held_wand() != null:
+		_catch_t = -1.0
+		return
+	var w: Weapon = wizard._wand
+	if w == null or not is_instance_valid(w) or w.holder != null:
+		return
+	# it fell from a hand that is gone (cut off, or hanging by a strip: Fighter.hang lets go too)
+	if w.last_side == "" or CastBody.hand_there(wizard, w.last_side):
+		return
+	var keep := ""
+	for sd: String in ["R", "L"]:
+		if CastBody.hand_there(wizard, sd) and not f.arm_broken(sd) and f.weapons.get(sd) == null:
+			keep = sd
+	if keep == "":
+		return
+	if _catch_t < 0.0:
+		_catch_t = 0.0
+	_catch_t += dt
+	if _catch_t >= Tuning.f("casting.one_hand_catch_s"):
+		_catch_t = -1.0
+		if f.pick_up(keep, w):
+			for sd: String in f.fell_with_arm.keys():
+				if f.fell_with_arm[sd] == w:
+					f.fell_with_arm.erase(sd)
+
+
+
+## A blow landed on him: focus drains by how hard it was ("ריכוז ... פגיעות"); one to the head makes the reading
+## stricter for injury.head_hit_s ("מכה בראש: הקו מטושטש, והמזהה פחות סולח ל-15 שניות").
+func _on_hit(_f: Fighter, res: Dictionary) -> void:
+	var dmg := float(res.get("dmg", 0.0))
+	var removed: Array = res.get("removed", [])
+	if not (dmg > 0.0) and removed.is_empty() and not res.has("cracked") and not res.has("fractured"):
+		return
+	var rng := Tuning.arr("focus.hit_severity")
+	var sev := clampf(dmg / maxf(Tuning.f("focus.hit_ref_dmg"), 1e-6), float(rng[0]), float(rng[1]))
+	pool.hit(sev)
+	focus_hits += 1
+	if String(res.get("part_name", "")) == "head":
+		head_hit_until = clock + Tuning.f("injury.head_hit_s")
 
 
 func _process(_dt: float) -> void:
@@ -151,24 +277,57 @@ static func school_color(id: String) -> Color:
 	return Color.html(c) if c != "" else Color.WHITE
 
 
-func _on_cancelled(_s: Stroke, _lock: Vector3) -> void:
+## A dropped stroke: the doc's cancel (the middle button, or Esc) pays (1 - casting.cancel_mana_refund) of what the stroke
+## drawn so far would have cost and casting.cancel_focus_cost focus; a wand lost from the hand costs nothing.
+func _on_cancelled(s: Stroke, _lock: Vector3) -> void:
 	pool.drawing = false
+	var reason := input.cancel_reason if input != null else "button"
+	var info := {"reason": reason, "mana_lost": 0.0, "focus_cost": 0.0, "estimate": null, "time": clock}
+	if reason != "wand_lost":
+		var est := estimate(s)
+		var f0 := pool.focus
+		info["mana_lost"] = pool.cancel(est)
+		info["focus_cost"] = f0 - pool.focus
+		info["estimate"] = est
+	last_cancel = info
+	cancelled.emit(s, info)
+
+
+## What `s` would cast if it were released now (read and composed, nothing paid or remembered); null for nothing.
+func estimate(s: Stroke) -> SpellSpec:
+	if s == null or s.size() < 2:
+		return null
+	var r := recognizer.recognize(s, read_opts())
+	_fill_ctx(s, r)
+	pool.sync(ctx)
+	return Grammar.compose(r, ctx)
+
+
+func _fill_ctx(s: Stroke, _r: RecognitionResult) -> void:
+	ctx.now = clock
+	ctx.hand = s.hand
+	ctx.dominant_hand = s.dominant_hand
+	ctx.stance = CastBody.stance(wizard, velocity_avg)
+	ctx.caster_velocity = velocity_avg if ctx.stance == CastContext.RUNNING else Vector3.ZERO
+	ctx.burning = CastBody.burning(wizard)
+	ctx.bleeding = pool.bleeding
+	ctx.head_hit = head_hit()
 
 
 ## The release: the stroke is one cast.
 func _on_released(s: Stroke, lock: Vector3) -> void:
 	pool.drawing = false
 	var t0 := Time.get_ticks_usec()
-	var r := recognizer.recognize(s)
+	var r := recognizer.recognize(s, read_opts())
 	var us := Time.get_ticks_usec() - t0
 	var tip := wizard.tip()
 	var aim := lock - tip
 	aim = aim.normalized() if aim.length() > 0.01 else Vector3(sin(wizard.face_yaw), 0.0, cos(wizard.face_yaw))
-	ctx.now = clock
-	ctx.hand = s.hand
-	ctx.dominant_hand = s.dominant_hand
+	_fill_ctx(s, r)
 	ctx.aim_dir = aim
 	var repeated := ctx.last_result
+	var mana0 := pool.mana
+	var focus0 := pool.focus
 	var spec := Grammar.cast(r, ctx, pool)
 	if spec == null:
 		fizzled.emit(s, lock)
@@ -190,18 +349,29 @@ func _on_released(s: Stroke, lock: Vector3) -> void:
 	ev.time = clock
 	ev.recognize_us = us
 	ev.name_local = SpellNames.of(spec, language)
-	_final_colors(r)
+	ev.mana_before = mana0
+	ev.mana_after = pool.mana
+	ev.focus_before = focus0
+	ev.focus_after = pool.focus
+	ev.stance = ctx.stance
+	ev.velocity = ctx.caster_velocity
+	ev.blood_debt = spec.blood_debt
+	if spec.blood_debt > 0.0:
+		ev.wound_bleed = _debt_wound(s.hand, spec.blood_debt)
+	if bool(Grammar.extras(spec).get("wand_damage", false)):
+		ev.wand_voxels_lost = _chip_wand()
+	_final_colors(r, spec)
 	last_event = ev
 	events.append(ev)
 	if show_placeholder and wizard.get_parent() != null:
-		CastFlash.spawn(wizard.get_parent(), tip, spec.color, spec.size_class, aim)
+		CastFlash.spawn(wizard.get_parent(), tip, spec.color, spec.size_class, aim, flash_look(spec))
 		SpellLabel.spawn(wizard, ev.name_local, spec.color, language)
 	cast.emit(ev)
 
 
 ## The release shows what was read: each part of the trace in its glyph's colour (a part past the last glyph, the
-## ending after a charge, in the last glyph's).
-func _final_colors(r: RecognitionResult) -> void:
+## ending after a charge, in the last glyph's). A mixture's line runs from its school's colour into the runner-up's.
+func _final_colors(r: RecognitionResult, spec: SpellSpec = null) -> void:
 	var tr := input.last_trace
 	if tr == null or not is_instance_valid(tr) or r.glyphs.is_empty():
 		return
@@ -210,3 +380,58 @@ func _final_colors(r: RecognitionResult) -> void:
 		var sch := Grammar.school_of(g)
 		if sch != "":
 			tr.set_part_color(i, school_color(sch))
+	if spec != null and spec.quality == RecognitionResult.Quality.MIXTURE and spec.payload != "" and spec.payload != spec.subject:
+		tr.set_part_gradient(0, school_color(spec.subject), school_color(spec.payload))
+
+
+## How the placeholder flash shows the cast: the second school (a mixture's or a chain's payload), the quality, perfect.
+static func flash_look(spec: SpellSpec) -> Dictionary:
+	var look := {"quality": spec.quality, "perfect": spec.perfect}
+	if spec.payload != "" and spec.payload != spec.subject:
+		look["second"] = school_color(spec.payload)
+	return look
+
+
+## Casting in debt ("הטלה בחוב"): the shortfall opens a bleeding wound on the casting forearm, through Wrecksmith's own
+## bleeding (VoxelPart.bleed; it clots and drains his blood as any wound does). Returns the bleed opened.
+func _debt_wound(hand: int, debt: float) -> float:
+	var side := CastBody.side_of(hand)
+	if wizard.f == null or not wizard.f.arm.has(side):
+		return 0.0
+	var fore: VoxelPart = wizard.f.arm[side].fore
+	if fore == null or not is_instance_valid(fore) or fore.severed:
+		return 0.0
+	var b := debt * Tuning.f("blood.debt_bleed_per_mana")
+	fore.bleed += b
+	# the wound on the outside of the forearm (the alive voxel farthest out along its local x)
+	var lps := fore.local_positions()
+	var best := Vector3.ZERO
+	var bx := -INF
+	for i in lps.size():
+		if fore.alive[i] and lps[i].x > bx:
+			bx = lps[i].x
+			best = lps[i]
+	fore.wound(best, Tuning.f("blood.debt_wound_m"), "blood")
+	return b
+
+
+## A backfire ("תקלה בקצה השרביט: ... והשרביט מאבד ווקסלים"): the wand's tip loses wand.backfire_voxels, never below
+## wand.min_voxels. Returns how many came off.
+func _chip_wand() -> int:
+	var w := wizard.held_wand()
+	if w == null:
+		return 0
+	var n := mini(Tuning.i("wand.backfire_voxels"), w.alive_count() - Tuning.i("wand.min_voxels"))
+	var gone := 0
+	for k in maxi(n, 0):
+		var top := -1
+		var ty := -INF
+		for i in w.vox.size():
+			if w.alive[i] and float(w.vox[i][1]) > ty:
+				ty = float(w.vox[i][1])
+				top = i
+		if top < 0:
+			break
+		w.remove_voxels([top])
+		gone += 1
+	return gone
