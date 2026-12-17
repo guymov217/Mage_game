@@ -6,6 +6,8 @@ extends "res://tests/vfx_bolts.gd"
 ##   VFX_SCENE=burst_matrix  per school (and the spark floor), the four beats: tiles burst_<row>_<gather|release|body|tail>.png
 ##   VFX_SCENE=burst_sizes   a fire Burst small, medium and great: burst_size<0|1|2>_<release|body>.png
 ##   VFX_SCENE=burst_reel    (video) per school: the cast in real time, then again slowed; the spark; the three sizes
+##     (on a loaded machine record one clip per run, ONLY=fire_rt ... telekinesis_rt,spark, and join them with
+##     tools/vfx_burst_edit.py; the _slow and size clips are there for a longer cut)
 ## Every scene writes burst_names.json (the spells' names from the grammar's own builder) into SHOT_DIR.
 ## ONLY=fire,ice: just these moments (names start with one of them). CAP_W, CAP_H: the capture size. SKIP_EXISTING=1:
 ## tiles already in SHOT_DIR are not shot again (a re-run after an interrupted one).
