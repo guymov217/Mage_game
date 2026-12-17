@@ -23,11 +23,12 @@ SWITCH_FADE_MS = 4.0     # the engine's fade at a bar-synced layer switch (data/
 
 
 # the spell band's dip on the motif / pulse / colour buses (dB at 2.2 kHz, Q 0.7; omusic/mixbus.py): wide and gentle,
-# deeper in the final test (the densest layer), none in the stings (the round is over)
-SPELL_DIP = dict(a=-2.5, b=-3.0, prefinal=-2.5, final=-4.5, win=0.0, lose=0.0)
-# the final also opens a wider spell window (1.3 and 3 kHz on every stem): measured against the SFX reel, the 2.2 kHz
-# dip alone left 24-28 % of spell onsets hidden under the finals (check.spell_masking; target under 15 %)
-SPELL_WINDOW = dict(final=-5.0)
+# none in the stings (the round is over). Third fix round: the finals' extra -5 dB window at 1.3 and 3 kHz and their
+# -4.5 dB dip are gone (the critic measured the finals 20 dB under an orchestral balance at 2-8 kHz: muffled, a
+# notched "processed" sound). Room for the spells now comes from the arrangement and from the game's duck of the
+# Music bus under the SFX bus (brief 5.3; check.spell_masking(duck=check.DUCK) measures it).
+SPELL_DIP = dict(a=-2.5, b=-4.0, prefinal=-2.5, final=-4.0, win=0.0, lose=0.0)
+SPELL_WINDOW = {}
 
 
 def _first_bar(score):

@@ -149,28 +149,43 @@ def picture(x, path, title, marks=(), span=None):
 def notes_report(log, cap=2.0):
     """Per-note sampler choices (render.Bank.log) -> shift histogram, layer use, identical repeats, joins."""
     from collections import defaultdict
+    xpass = sum(1 for e in log if e.get('dup'))
+    log = [e for e in log if not e.get('dup')]     # the second take of a crossfaded phrase is not another note
     pitched = [e for e in log if e.get('shift') is not None and not e.get('synth') and e.get('kind') != 'perc']
     sh = np.array([abs(e['shift']) for e in pitched]) if pitched else np.zeros(1)
     r = dict(notes=len(log), pitched=len(pitched),
              shift_max=round(float(sh.max()), 2), shift_median=round(float(np.median(sh)), 2),
              shift_over_1=round(float(np.mean(sh > 1.0 + 1e-6)) * 100, 1),
              shift_over_2=round(float(np.mean(sh > cap + 0.3)) * 100, 1))
-    # identical file on a repeat of the same pitch by the same part within 2 s
-    last = {}
-    rep = same = 0
+    # identical file on a repeat of the same pitch by the same part within 2 s: counted against EVERY earlier note
+    # of that part on that pitch in the last 2 s (not only the one just before), over all notes and over attacked
+    # notes only (a legato join enters past the sample's attack, so the recognisable attack is not replayed)
+    hist = defaultdict(list)
+    rep = same = rep_att = same_att = 0
     per = defaultdict(lambda: [0, 0])
     for e in sorted([e for e in log if e.get('path')], key=lambda e: e['t']):
         k = (e.get('piece', ''), e['part'], e['p'] if isinstance(e['p'], str) else round(float(e['p'])))
-        if k in last and e['t'] - last[k][1] < 2.0:
+        recent = [(p_, t_) for p_, t_ in hist[k] if e['t'] - t_ < 2.0]
+        if recent:
             rep += 1
-            per[e['inst']][0] += 1
-            if last[k][0] == e['path']:
-                same += 1
-                per[e['inst']][1] += 1
-        last[k] = (e['path'], e['t'])
+            hit = any(p_ == e['path'] for p_, _ in recent)
+            same += hit
+            pk = f"{e.get('piece', '').split('_')[1] if '_' in e.get('piece', '') else e.get('piece', '')}:{e['part']}"
+            per[pk][0] += 1
+            per[pk][1] += hit
+            if not e.get('legato'):
+                rep_att += 1
+                same_att += hit
+        hist[k] = recent + [(e['path'], e['t'])]
     r['repeats_2s'] = rep
-    r['identical_repeats_pct'] = round(100.0 * same / max(1, rep), 1)
-    r['identical_by_inst'] = {k: f'{v[1]}/{v[0]}' for k, v in sorted(per.items()) if v[1]}
+    r['identical_within_2s_pct'] = round(100.0 * same / max(1, rep), 1)
+    r['identical_within_2s_attacked_pct'] = round(100.0 * same_att / max(1, rep_att), 1)
+    r['identical_by_part'] = {k: f'{v[1]}/{v[0]}' for k, v in sorted(per.items()) if v[1] and v[0] >= 4}
+    worst = [100.0 * v[1] / v[0] for v in per.values() if v[0] >= 8]
+    r['identical_worst_part_pct'] = round(max(worst), 1) if worst else 0.0
+    # soft layers pushed up: a note whose layer needed more than 3 dB of lift (the gate: under 5 %)
+    multi = [e for e in pitched if e.get('nlayers', 1) > 1 and e.get('resid') is not None]
+    r['soft_pushed_over_3db_pct'] = round(100.0 * np.mean([e['resid'] > 3.0 for e in multi]), 1) if multi else 0.0
     lay = defaultdict(lambda: defaultdict(int))
     for e in pitched:
         if e.get('nlayers', 1) > 1:
@@ -178,7 +193,7 @@ def notes_report(log, cap=2.0):
     r['layers'] = {k: dict(sorted(v.items())) for k, v in sorted(lay.items())}
     r['legato_joins'] = sum(1 for e in log if e.get('legato'))
     r['portamento'] = sum(1 for e in log if e.get('glide'))
-    r['layer_crossfades'] = sum(1 for e in log if e.get('xfade'))
+    r['layer_crossfades'] = sum(1 for e in log if e.get('xfade')) + xpass
     r['rr_substitutes'] = sum(1 for e in log if e.get('alt'))
     return r
 
@@ -207,9 +222,32 @@ def stereo(x):
     return dict(low_corr=round(c, 3), low_side_mid_db=round(float(sm), 1), lr_balance_db=round(float(bal), 2))
 
 
-def spell_masking(music, reel, offset=0):
+DUCK = dict(depth_db=4.0, threshold_db=-40.0, attack_s=0.010, release_s=0.250)
+
+
+def duck_gain(reel, depth_db=4.0, threshold_db=-40.0, attack_s=0.010, release_s=0.250):
+    """The game's music duck under spells (brief 5.3): the Music bus is lowered by depth_db while the SFX bus is
+    above threshold_db (10 ms RMS), with a one-pole 10 ms attack and 250 ms release. Returns a linear gain curve."""
+    s = reel.mean(axis=1) if reel.ndim > 1 else reel
+    w = int(0.01 * SR)
+    n = len(s) // w
+    lv = 10 * np.log10(np.mean(s[:n * w].reshape(n, w) ** 2, axis=1) + 1e-15)
+    want = np.where(lv > threshold_db, -depth_db, 0.0)
+    g = np.zeros(n)
+    aa, ar = np.exp(-0.01 / attack_s), np.exp(-0.01 / release_s)
+    cur = 0.0
+    for i in range(n):
+        a = aa if want[i] < cur else ar
+        cur = a * cur + (1 - a) * want[i]
+        g[i] = cur
+    gl = np.repeat(10 ** (g / 20), w)
+    return np.concatenate([gl, np.full(len(s) - len(gl), gl[-1] if len(gl) else 1.0)])
+
+
+def spell_masking(music, reel, offset=0, duck=None):
     """The critic's spell-masking measure: SFX reel events (1-4 kHz onsets) against the music looped under them.
-    Returns the music's 1-4 kHz band level (dB), the median event-to-music gap and the share of events hidden (< 0 dB)."""
+    Returns the music's 1-4 kHz band level (dB), the median event-to-music gap and the share of events hidden (< 0 dB).
+    duck: a dict of duck_gain() settings to measure the music as the game plays it under the sidechain duck."""
     sos = signal.butter(4, [1000, 4000], 'bandpass', fs=SR, output='sos')
     s = reel.mean(axis=1) if reel.ndim > 1 else reel
     sb = signal.sosfilt(sos, s)
@@ -225,8 +263,57 @@ def spell_masking(music, reel, offset=0):
     m = music.mean(axis=1)[offset:]
     reps = int(np.ceil(len(s) / len(m))) + 1
     mb = signal.sosfilt(sos, np.tile(m, reps)[:len(s)])
+    if duck:
+        mb = mb * duck_gain(reel, **duck)[:len(mb)]
     Md = 10 * np.log10(frames(mb) + 1e-15)
     snr = np.array([Ed[i:i + 2].max() - Md[i:i + 2].max() for i in on])
     return dict(band_1_4k_db=round(float(10 * np.log10(np.mean(mb ** 2) + 1e-20)), 1),
                 gap_median_db=round(float(np.median(snr)), 1), hidden_pct=round(float(np.mean(snr < 0)) * 100, 1),
                 events=len(on))
+
+
+def event_jumps(x, win=0.4, hop=0.1, back=1.0):
+    """Momentary loudness (win s RMS, hop s) against the mean power of the preceding `back` seconds: the largest
+    step (dB) and its time. A menu loop's gate: no event more than 4 dB over the second before it."""
+    lv = short_term(x, win, hop)
+    k = int(round(back / hop))
+    best, at = -99.0, 0.0
+    for i in range(k, len(lv)):
+        prev = 10 * np.log10(np.mean(10 ** (lv[i - k:i] / 10)))
+        if lv[i] - prev > best:
+            best, at = lv[i] - prev, i * hop + win / 2
+    return round(float(best), 1), round(float(at), 2)
+
+
+def bar_loudness(x, bar_s):
+    """Loudness of each bar (LUFS, pyloudnorm on the bar alone with a 400 ms gate)."""
+    meter = pyln.Meter(SR)
+    n = int(round(bar_s * SR))
+    return [round(meter.integrated_loudness(x[i:i + n].astype(np.float64)), 1) for i in range(0, len(x) - n + 1, n)]
+
+
+def grid_flux(x, bpm, bar_beats=4, accents=(), steps=16):
+    """How clearly the sixteenth grid reads: spectral flux (20-2000 Hz) on the grid points against between them,
+    and the mean flux of accented slots against the others."""
+    mono = x.mean(axis=1)
+    f, t, Z = signal.stft(mono, SR, nperseg=1024, noverlap=1024 - 240)
+    band = (f >= 20) & (f <= 2000)
+    mag = np.abs(Z[band])
+    fl = np.r_[0, np.sqrt((np.maximum(0, np.diff(mag, axis=1)) ** 2).sum(axis=0))]
+    step = 60.0 / bpm * bar_beats / steps
+    n = int(len(mono) / SR / step)
+    on, off, slot = [], [], {}
+    for i in range(n):
+        tt = i * step
+        j = np.searchsorted(t, tt)
+        a = fl[max(0, j - 1):j + 3].max()
+        jb = np.searchsorted(t, tt + step / 2)
+        on.append(a)
+        off.append(fl[max(0, jb - 1):jb + 2].max())
+        slot.setdefault(i % steps, []).append(a)
+    ratio = float(np.mean(on) / (np.mean(off) + 1e-12))
+    ref = np.mean(on) + 1e-12
+    acc = float(np.mean([np.mean(slot[k]) for k in accents]) / np.mean([np.mean(v) for k, v in slot.items()
+                                                                          if k not in accents])) if accents else 0.0
+    return dict(grid_ratio=round(ratio, 2), accent_ratio=round(acc, 2),
+                slots=[round(float(np.mean(slot[k]) / ref), 2) for k in sorted(slot)])

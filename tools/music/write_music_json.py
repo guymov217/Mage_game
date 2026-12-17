@@ -20,6 +20,17 @@ out = {'_about': 'Music files and the values the integration sets on each stream
                   'e.g. the final test\'s floor-drop hit) and then loops from loop_offset. switch_fade_ms: the fade at '
                   'a bar-synced layer switch. Two versions per piece: _own (ours) and _el (ElevenLabs, not '
                   'made yet: the API needs a paid plan). Guy chooses per piece. Built by tools/music/build_ours.py.',
+       'integration': {
+           'music_bus_reverb': False,
+           'music_bus_reverb_why': 'the files carry their own simulated room; a bus reverb reverberates them twice',
+           'duck_under_sfx': dict(depth_db=4.0, attack_ms=10.0, release_ms=250.0, sfx_threshold_db=-40.0,
+                                  how='Music bus AudioEffectCompressor with sidechain = SFX bus (or a scripted '
+                                      'volume ramp per spell/impact event); measured by check.spell_masking(duck=...)'),
+           'switch_fade': 'switch_fade_ms 4: AudioStreamInteractive fade_beats = 4 ms in beats (0.0085 at 128 BPM, '
+                          '0.0067 at 96 BPM) or FADE_DISABLED plus a 4 ms gain ramp',
+           'stems': 'an alternative set: all stems of a layer, or the full layer file, never both together (stems '
+                    'skip the master chain, so their sum is not sample-aligned with the full mix)',
+           'impl': True},
        'files': {}}
 t = rep['theme']
 out['files']['theme_own'] = dict(path='res://art/music/ours/theme_own.ogg', bpm=theme.BPM, bar_beats=4, beat_count=4 * t.get('bars', 45),

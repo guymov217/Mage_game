@@ -11,9 +11,12 @@ Per note:
   swell crossfades its layers with the swell, so the timbre opens as it grows.
 - Expression: inside a slurred phrase the note levels are joined by a continuous curve (a CC-like line moving over
   the last third of each note), and the tilt follows it.
-- Round-robins: the files of a cell rotate; a repeated note within 2 s never replays the file just heard: it takes
-  another round-robin, else the neighbouring sampled pitch (still within the cap), else the adjacent layer
-  (level-matched). Short notes also vary by ±0.5 dB and ±3 cents.
+- Layers: velocity chooses the timbre (Bank.pick_layer): the softest layer that needs at most PUSH_MAX (2.5 dB) of
+  lift; anything louder plays a louder layer pulled down, never a soft layer turned up.
+- Round-robins: a pool per note (its own takes, the same note's other layers that need no more than PUSH_MAX of lift,
+  a second section's takes (Part.rr_with), the neighbouring recorded notes in reach); the file this part has not
+  played on this pitch in the last 2 s plays, else the one heard longest ago. Short notes also vary by ±0.5 dB and
+  ±3 cents; drum strokes rotate through every take within 6 dB of the dynamic, ±1 dB and ±10 cents.
 - Onsets: a note starts early by its sample's measured speaking time (envelope at body - 10 dB, at most 250 ms), so
   slow-bowed strings land with the plucks instead of late.
 - Legato: the new note enters at its measured attack end (no second attack), the two notes cross at equal power
@@ -49,6 +52,9 @@ XF = {'strings': 0.075, 'winds': 0.04, 'brass': 0.05}
 STRING_FAM = {'violins', 'violin_solo', 'violas', 'cellos', 'basses'}
 BRASS_FAM = {'horns', 'trombones', 'tuba'}
 PORTA = {'violin_solo': 0.25, 'cello_sus': 0.15}
+PUSH_MAX = 2.5           # dB: a softer layer is never pushed up further than this; a louder layer is pulled down
+PERC_DETUNE = 10.0       # cents: each drum stroke is retuned by up to this much (no two hits identical)
+END_FADE_S = 0.008       # every note buffer ends with this fade, so nothing can stop in a single sample
 
 
 def reachable(group_pitch, pitch):
@@ -94,10 +100,14 @@ class Bank:
             self.raw_bytes -= y.nbytes
         return self.raw[path]
 
-    def shifted(self, ent, target):
-        """The sample resampled to 48 kHz and to the target pitch (MIDI float), and the time ratio (new / old)."""
-        key = (ent['path'], None if target is None else round(target, 3))
-        ratio = 1.0 if target is None or ent['pitch'] is None else 2 ** ((target - ent['pitch']) / 12)
+    def shifted(self, ent, target, cents=0.0):
+        """The sample resampled to 48 kHz and to the target pitch (MIDI float), and the time ratio (new / old).
+        cents: an unpitched sample (target None) retuned by this much."""
+        key = (ent['path'], None if target is None else round(target, 3), round(cents / 2) * 2)
+        if target is None or ent['pitch'] is None:
+            ratio = 2 ** ((round(cents / 2) * 2) / 1200)
+        else:
+            ratio = 2 ** ((target - ent['pitch']) / 12)
         if key in self.cache:
             self.cache.move_to_end(key)
             return self.cache[key], 1.0 / ratio
@@ -164,9 +174,33 @@ class Bank:
         _, ldb = self.levels(inst)
         return min(layers, key=lambda L: (abs(ldb[L] - target), -L))
 
+    def pick_layer(self, inst, layers, target):
+        """Velocity chooses the timbre: the softest recorded layer that needs at most PUSH_MAX dB of lift to reach
+        the dynamic; a louder dynamic gets the louder (harder, brighter) layer pulled down to level, never a soft
+        layer turned up (a soft sample made loud sounds louder, not harder: the MIDI-ish tell)."""
+        _, ldb = self.levels(inst)
+        ok = [L for L in layers if ldb[L] >= target - PUSH_MAX]
+        if ok:
+            return min(ok, key=lambda L: (ldb[L], -L))
+        return max(layers, key=lambda L: (ldb[L], L))
+
+    # ---- what this part has played on this pitch (the round-robin memory)
+    def _hist(self, part, pitch):
+        return self.rr.setdefault(('hist', part, pitch), {})
+
+    def _pick_fresh(self, part, pitch, pool, t):
+        """From a pool in order of preference: the first file this part has not played on this pitch in the last
+        REPEAT_S seconds; if every file has, the one heard longest ago."""
+        h = self._hist(part, pitch)
+        for c in pool:
+            if t - h.get(c[0]['path'], -1e9) >= REPEAT_S:
+                return c
+        return min(pool, key=lambda c: h.get(c[0]['path'], -1e9))
+
     # ---- choosing a sample
-    def choose(self, part, inst, pitch, target, t, phrase_layer=None, phrase_group=None):
-        """(entry, group_pitch, layer, alt) for a pitched note. alt names a round-robin substitute, if any."""
+    def choose(self, part, inst, pitch, target, t, phrase_layer=None, phrase_group=None, extra='', short=False):
+        """(entry, group_pitch, layer, alt, inst) for a pitched note. alt names a round-robin substitute, if any;
+        inst is the instrument whose file plays (the part's own, or its rr_with player)."""
         g = self.groups(inst)
         cands = sorted(g, key=lambda k: abs(k - pitch))
         near = [k for k in cands if reachable(k, pitch)]
@@ -183,37 +217,41 @@ class Bank:
                     grp = k
                     break
         layers = g[grp]
-        L = phrase_layer if phrase_layer in layers else self.nearest_layer(inst, list(layers), target)
+        L = phrase_layer if phrase_layer in layers else self.pick_layer(inst, list(layers), target)
         cell = layers[L]
         key = (part, inst, grp, L)
         i = self.rr.get(key, 0)
         self.rr[key] = i + 1
-        ent = cell[i % len(cell)]
-        alt = ''
-        last = self.rr.get(('last', part, round(pitch)))
-        if last and last[0] == ent['path'] and t - last[1] < REPEAT_S:
-            if len(cell) > 1:
-                ent = cell[(i + 1) % len(cell)]
-                self.rr[key] = i + 2
-                alt = 'rr'
+        # the round-robin pool, in order of preference: this note's own takes (rotating); for a note outside a
+        # slur also the same note's other dynamic layers that need no more than PUSH_MAX of lift (level-matched by
+        # the gain); then a second player's takes (Part.rr_with, e.g. violas with the cellos' spiccato); then the
+        # neighbouring recorded notes in reach (shift still within the cap), nearest first
+        _, ldb = self.levels(inst)
+        pool = [(cell[(i + j) % len(cell)], grp, L, '', inst) for j in range(len(cell))]
+        if phrase_layer is None:
+            pull = 12.0 if short else 9.0      # a pluck's louder take pulled down 12 dB is still a pluck
+            for L2 in sorted(layers, key=lambda x: abs(ldb[x] - ldb[L])):
+                if L2 != L and target - ldb[L2] <= PUSH_MAX and ldb[L2] - target <= pull:
+                    pool += [(e, grp, L2, 'layer', inst) for e in layers[L2]]
+        if extra:
+            g2 = self.groups(extra)
+            mine = []
+            for k in sorted((k for k in g2 if reachable(k, pitch)), key=lambda k: abs(k - pitch)):
+                L2 = self.pick_layer(extra, list(g2[k]), target)
+                mine += [(e, k, L2, 'player', extra) for e in g2[k][L2]]
+            if mine and abs(mine[0][1] - pitch) < abs(grp - pitch) - 0.5:
+                pool = mine + pool          # the second section has this note recorded nearer: it leads
             else:
-                others = [k for k in near if k != grp and L in g[k]]
-                if others:
-                    k = others[0]
-                    j = self.rr.get((part, inst, k, L, 'alt'), 0)
-                    self.rr[(part, inst, k, L, 'alt')] = j + 1
-                    ent = g[k][L][j % len(g[k][L])]
-                    grp = k
-                    alt = 'neighbour'
-                elif len(layers) > 1:
-                    _, ldb = self.levels(inst)
-                    L2 = min((x for x in layers if x != L), key=lambda x: abs(ldb[x] - ldb[L]))
-                    if abs(ldb[L2] - ldb[L]) <= 9.0:      # a neighbouring dynamic, level-matched; never pp for ff
-                        ent = layers[L2][0]
-                        L = L2
-                        alt = 'layer'
-        self.rr[('last', part, round(pitch))] = (ent['path'], t)
-        return ent, grp, L, alt
+                pool += mine
+        # neighbours: a short note may take any recorded note in reach (a third take only when the nearer ones were
+        # all heard in the last 2 s); inside a slur only a near one (the line's timbre stays put)
+        reach = PITCH_CAP + 0.3 if phrase_layer is None else 1.51
+        for k in sorted(near, key=lambda k: abs(k - pitch)):
+            if k != grp and L in g[k] and abs(k - pitch) <= max(reach, abs(grp - pitch) + 0.01):
+                pool += [(e, k, L, 'neighbour', inst) for e in g[k][L]]
+        ent, grp, L, alt, inst_used = self._pick_fresh(part, round(pitch), pool, t)
+        self._hist(part, round(pitch))[ent['path']] = t
+        return ent, grp, L, alt, inst_used
 
     def drop_caches(self):
         """Free the decoded and resampled audio (between pieces: little is shared, and the machine is shared)."""
@@ -227,27 +265,21 @@ class Bank:
         self.rr = {}
 
     def choose_perc(self, part, inst, stroke, target, t):
+        """A drum stroke: every recorded take of the articulation within 6 dB of the dynamic is in the pool (all
+        layers and round-robins), and the one this part played longest ago plays (so the same file never returns
+        on the same beat of every bar). Returns (entry, gain_db, alt)."""
         art, _, drum = stroke.partition(':')
         ents = [e for e in self.idx[inst] if e['art'] == art and (not drum or e['drum'].endswith(drum))]
         top = max(e['cal']['body'] for e in ents)
-        # the dynamic picks among the strokes by measured level; round-robins rotate among the near ones
         ents = sorted(ents, key=lambda e: e['path'])
         want = top + target
-        lvls = sorted({round(e['cal']['body'] / 3) for e in ents})
-        band = min(lvls, key=lambda b: abs(3 * b - want))
-        cell = [e for e in ents if round(e['cal']['body'] / 3) == band]
-        key = (part, inst, stroke, band)
-        i = self.rr.get(key, 0)
-        self.rr[key] = i + 1
-        ent = cell[i % len(cell)]
-        last = self.rr.get(('last', part, stroke))
-        alt = ''
-        if last and last[0] == ent['path'] and t - last[1] < REPEAT_S:
-            pool = [e for e in ents if e['path'] != ent['path']]
-            if pool:
-                ent = min(pool, key=lambda e: abs(e['cal']['body'] - want))
-                alt = 'neighbour'
-        self.rr[('last', part, stroke)] = (ent['path'], t)
+        pool = [e for e in ents if abs(e['cal']['body'] - want) <= 6.0]
+        if len(pool) < 3:
+            pool = sorted(ents, key=lambda e: abs(e['cal']['body'] - want))[:3]
+        h = self._hist(part, stroke)
+        ent = min(pool, key=lambda e: (h.get(e['path'], -1e9), abs(e['cal']['body'] - want)))
+        alt = 'rr' if h else ''
+        h[ent['path']] = t
         # level: the stroke sits at the dynamic (its recorded level brought to -20 dBFS + target); at most 12 dB of
         # correction, so a soft stroke stays a soft stroke
         g = -20.0 + target - ent['cal']['body']
@@ -450,9 +482,10 @@ def _sus_buffer(bank, d, ent, target_pitch, skip_s, hold_s, end, xf_in_s, xf_out
             w = int(0.04 * SR)
             gm = _env_rms(body, h, w) / _env_rms(y, r0 + w // 2, w)
             seg *= float(np.clip(gm, 10 ** (-12 / 20), 10 ** (12 / 20)))
-            if r1 < int(rel_end * SR):           # cut before it died: fade its last 80 ms
-                k = min(len(seg), int(0.08 * SR))
-                seg[-k:] *= _fade_out(k) ** 2
+            # its last 80 ms faded whether or not the file's release had died there (a file that ends while still
+            # sounding stopped in one sample: the theme's tick at 25.6 s)
+            k = min(len(seg) // 3, int(0.08 * SR))
+            seg[-k:] *= _fade_out(k) ** 2
             head = body[:h + xr]
             return _xf_join(head, seg, xr)
     rel = int((d.get('release', 0.3) if rel_s is None else rel_s) * SR)
@@ -464,8 +497,8 @@ def _sus_buffer(bank, d, ent, target_pitch, skip_s, hold_s, end, xf_in_s, xf_out
     return np.concatenate([out, seg])
 
 
-def _short_buffer(bank, ent, target_pitch, skip_s, keep_s):
-    y, tr = bank.shifted(ent, target_pitch)
+def _short_buffer(bank, ent, target_pitch, skip_s, keep_s, cents=0.0):
+    y, tr = bank.shifted(ent, target_pitch, cents)
     skip = min(int(skip_s * SR), max(0, len(y) - 2))
     keep = max(1, int(keep_s * SR))
     z = y[skip:skip + keep].copy()
@@ -511,6 +544,9 @@ def render_part(bank, part, tsec, total, rng, offset_s=0.0, min_start_s=0.0):
     def place(y, start_s, n_pan):
         y = _pan(y, pan if n_pan is None else n_pan, width)
         y *= g_part
+        k = min(len(y), int(END_FADE_S * SR))
+        if k > 1:
+            y[-k:] *= _fade_out(k)
         start = int(round(start_s * SR))
         a, b = max(0, start), min(total, start + len(y))
         if b > a:
@@ -548,9 +584,10 @@ def render_part(bank, part, tsec, total, rng, offset_s=0.0, min_start_s=0.0):
         if kind == 'perc':
             for n, (t0, t1), tg in zip(ph, times, targets):
                 ent, g, alt = bank.choose_perc(part.name, inst, n.p, tg, t0)
-                g += rng.uniform(-0.5, 0.5)
+                g += rng.uniform(-1.0, 1.0)
                 ring = d.get('ring', 1.0) if n.ring is None else n.ring
-                y = _short_buffer(bank, ent, None, n.off, (t1 - t0) + ring) * 10 ** (g / 20)
+                y = _short_buffer(bank, ent, None, n.off, (t1 - t0) + ring,
+                                  cents=rng.uniform(-PERC_DETUNE, PERC_DETUNE)) * 10 ** (g / 20)
                 sp = min(ent['cal']['speak'], SPEAK_MAX, max(0.0, t0 - min_start_s))
                 place(y, t0 - sp, n.pan)
                 bank.log.append(dict(piece=bank.piece, part=part.name, inst=inst, t=round(t0, 3), p=n.p,
@@ -560,146 +597,170 @@ def render_part(bank, part, tsec, total, rng, offset_s=0.0, min_start_s=0.0):
         # one layer and one source group for a slurred phrase; the layer nearest the phrase's middle dynamic
         _, ldb = bank.levels(inst)
         pl = None
-        if len(ph) > 1:
-            pl = min(ldb, key=lambda L: (abs(ldb[L] - float(np.median(targets))), -L))
-        pg = None
-        buf_start = None
-        pieces = []
-        curve_pts = []
-        for i, (n, (t0, t1), tg) in enumerate(zip(ph, times, targets)):
-            pitch = float(n.p)
-            short = kind != 'sus'
-            if short:
-                pitch += rng.uniform(-0.03, 0.03)    # ±3 cents: no two plucks are the same
-            ent, grp, L, alt = bank.choose(part.name, inst, pitch, tg, t0, pl, pg)
-            pg = grp if len(ph) > 1 else None
-            gdb, resid = bank.note_gain_db(inst, ent, tg)
-            c = ent['cal']
-            tr = 2 ** -((pitch - ent['pitch']) / 12)
-            leg_in = i > 0
-            leg_out = i < len(ph) - 1
-            sources = [(ent, gdb, resid, None)]
-            # section strings between two layers: both, at equal power
-            if (not leg_in and not leg_out and d.get('section') and kind == 'sus' and len(ldb) > 1 and not n.swell):
-                lays = sorted(ldb, key=lambda x: ldb[x])
-                lo = [x for x in lays if ldb[x] <= tg]
-                hi = [x for x in lays if ldb[x] > tg]
-                if lo and hi:
-                    a_, b_ = lo[-1], hi[0]
-                    pos = (tg - ldb[a_]) / (ldb[b_] - ldb[a_])
-                    if 0.25 <= pos <= 0.75 and a_ in bank.groups(inst)[grp] and b_ in bank.groups(inst)[grp]:
-                        ea = bank.groups(inst)[grp][a_][0]
-                        eb = bank.groups(inst)[grp][b_][0]
-                        ga, ra = bank.note_gain_db(inst, ea, tg)
-                        gb, rb = bank.note_gain_db(inst, eb, tg)
-                        sources = [(ea, ga, ra, np.cos(pos * np.pi / 2)), (eb, gb, rb, np.sin(pos * np.pi / 2))]
-            # a long swell: the layers cross with the swell (the timbre opens as it grows)
-            dur = t1 - t0
-            if kind == 'sus' and n.swell in ('swell', 'cresc', 'dim', 'arch') and dur >= 1.2 and len(ldb) > 1:
-                L_lo = bank.nearest_layer(inst, list(bank.groups(inst)[grp]), tg - 10)
-                if L_lo != L:
-                    e_lo = bank.groups(inst)[grp][L_lo][0]
-                    g_lo, r_lo = bank.note_gain_db(inst, e_lo, tg)
-                    sources = [(ent, gdb, resid, 'hi'), (e_lo, g_lo, r_lo, 'lo')]
-            if short:
-                ring = d.get('ring', 1.0) if n.ring is None else n.ring
-                y = None
-                for e_, g_, r_, w_ in sources:
-                    z = _short_buffer(bank, e_, pitch, n.off + rng.uniform(0, 0.002), dur + ring)
-                    z = _tilt(z * 10 ** ((g_ + rng.uniform(-0.5, 0.5)) / 20), float(np.clip(0.3 * r_, -3, 3)))
-                    y = z
-                sp = min(c['speak'] * tr, SPEAK_MAX, max(0.0, t0 - min_start_s))
-                place(y, t0 - sp, n.pan)
-            else:
-                if leg_in:
-                    start = t0 - xf / 2
-                    skip = float(np.clip(c['att'], 0.03, 0.35)) + n.off
-                    xin = xf
-                else:
+        if len(ph) > 1:      # the phrase's layer: chosen for its louder notes (75th percentile), so its peaks are
+            # not a soft layer pushed up, among the layers every note's nearest recording has (no flip mid-phrase)
+            gg = bank.groups(inst)
+            common = set(ldb)
+            for n in ph:
+                nr = [k for k in gg if reachable(k, float(n.p))]
+                if nr:
+                    common &= set(gg[min(nr, key=lambda k: abs(k - float(n.p)))])
+            pl = bank.pick_layer(inst, sorted(common or ldb), float(np.percentile(targets, 75)))
+        # section strings whose phrase dynamic lies between two recorded layers play both, crossfaded at equal power
+        # (a mezzo-forte section is neither the piano take turned up nor the forte take turned down)
+        passes = [(pl, 1.0)]
+        if pl is not None and kind == 'sus' and d.get('section'):
+            T = float(np.percentile(targets, 75))
+            lays = sorted(common or ldb, key=lambda x: ldb[x])
+            lo = [x for x in lays if ldb[x] <= T]
+            hi = [x for x in lays if ldb[x] > T]
+            if lo and hi:
+                a_, b_ = lo[-1], hi[0]
+                pos = (T - ldb[a_]) / (ldb[b_] - ldb[a_])
+                if 0.2 <= pos <= 0.8:
+                    passes = [(b_, np.sin(pos * np.pi / 2)), (a_, np.cos(pos * np.pi / 2))]
+        for pass_i, (pl, wmul) in enumerate(passes):
+            pg = None
+            buf_start = None
+            pieces = []
+            curve_pts = []
+            for i, (n, (t0, t1), tg) in enumerate(zip(ph, times, targets)):
+                pitch = float(n.p)
+                short = kind != 'sus'
+                if short:
+                    pitch += rng.uniform(-0.03, 0.03)    # ±3 cents: no two plucks are the same
+                extra = part.rr_with if short else ''
+                ent, grp, L, alt, ninst = bank.choose(part.name, inst, pitch, tg, t0, pl, pg, extra, short)
+                pg = grp if len(ph) > 1 else None
+                gdb, resid = bank.note_gain_db(ninst, ent, tg)
+                c = ent['cal']
+                tr = 2 ** -((pitch - ent['pitch']) / 12)
+                leg_in = i > 0
+                leg_out = i < len(ph) - 1
+                sources = [(ent, gdb, resid, None)]
+                # section strings between two layers: both, at equal power
+                if (not leg_in and not leg_out and d.get('section') and kind == 'sus' and len(ldb) > 1 and not n.swell):
+                    lays = sorted(ldb, key=lambda x: ldb[x])
+                    lo = [x for x in lays if ldb[x] <= tg]
+                    hi = [x for x in lays if ldb[x] > tg]
+                    if lo and hi:
+                        a_, b_ = lo[-1], hi[0]
+                        pos = (tg - ldb[a_]) / (ldb[b_] - ldb[a_])
+                        if 0.25 <= pos <= 0.75 and a_ in bank.groups(inst)[grp] and b_ in bank.groups(inst)[grp]:
+                            ea = bank.groups(inst)[grp][a_][0]
+                            eb = bank.groups(inst)[grp][b_][0]
+                            ga, ra = bank.note_gain_db(inst, ea, tg)
+                            gb, rb = bank.note_gain_db(inst, eb, tg)
+                            sources = [(ea, ga, ra, np.cos(pos * np.pi / 2)), (eb, gb, rb, np.sin(pos * np.pi / 2))]
+                # a long swell: the layers cross with the swell (the timbre opens as it grows)
+                dur = t1 - t0
+                if kind == 'sus' and n.swell in ('swell', 'cresc', 'dim', 'arch') and dur >= 1.2 and len(ldb) > 1:
+                    L_lo = bank.nearest_layer(inst, list(bank.groups(inst)[grp]), tg - 10)
+                    if L_lo != L:
+                        e_lo = bank.groups(inst)[grp][L_lo][0]
+                        g_lo, r_lo = bank.note_gain_db(inst, e_lo, tg)
+                        sources = [(ent, gdb, resid, 'hi'), (e_lo, g_lo, r_lo, 'lo')]
+                if short:
+                    ring = d.get('ring', 1.0) if n.ring is None else n.ring
+                    y = None
+                    for e_, g_, r_, w_ in sources:
+                        z = _short_buffer(bank, e_, pitch, n.off + rng.uniform(0, 0.002), dur + ring)
+                        # a loud layer pulled down is darkened a little; a short note is never brightened (no fizz)
+                        z = _tilt(z * 10 ** ((g_ + rng.uniform(-0.5, 0.5)) / 20), float(np.clip(0.3 * r_, -3, 0)))
+                        y = z
                     sp = min(c['speak'] * tr, SPEAK_MAX, max(0.0, t0 - min_start_s))
-                    start = t0 - sp
-                    skip = n.off
-                    xin = 0.0
-                glide = None
-                if leg_out:
-                    nt0 = times[i + 1][0]
-                    hold = (nt0 - xf / 2) - start
-                    endm = 'legato'
-                    interval = float(ph[i + 1].p) - float(n.p)
-                    if (porta and abs(interval) >= 3 and dur >= 0.3 and times[i + 1][1] - nt0 >= 0.25 and
-                            rng.random() < porta):
-                        gn = int(0.09 * SR)
-                        glide = (int(hold * SR) - gn, gn + int(xf * SR), 0.9 * interval)
-                elif n.rel is not None and n.rel >= 0.6:
-                    hold, endm = t1 - start, 'exp'
+                    place(y, t0 - sp, n.pan)
                 else:
-                    hold, endm = t1 - start, 'release'
-                y = None
-                for e_, g_, r_, w_ in sources:
-                    z = _sus_buffer(bank, d, e_, float(n.p), skip, hold, endm, xin, xf, n.rel, glide)
-                    z *= 10 ** (g_ / 20)
-                    if len(ph) == 1:
-                        z = _tilt(z, float(np.clip(0.3 * r_, -3, 3)))
-                    if w_ is not None and not isinstance(w_, str):
-                        z *= w_
-                    if isinstance(w_, str):
-                        sw = _swell_db(int(dur * SR), n.swell)
-                        cur = np.full(len(z), sw[-1])
-                        o = int((t0 - start) * SR)
-                        k = min(len(sw), len(z) - o)
-                        cur[:o] = sw[0]
-                        cur[o:o + k] = sw[:k]
-                        wx = np.clip((cur + 10) / 10, 0, 1)
-                        z *= (np.sin(wx * np.pi / 2) if w_ == 'hi' else np.cos(wx * np.pi / 2))[:, None]
-                    y = z if y is None else _add(y, z)
-                sw = _swell_db(int(dur * SR), n.swell)
-                if sw is not None and n.swell == 'lean' and len(ph) > 1:
-                    # inside a slur the player leans into the line, not into each note: no dip at the joins
-                    h = len(sw) // 2
                     if leg_in:
-                        sw[:h] = np.maximum(sw[:h], sw[h])
+                        start = t0 - xf / 2
+                        skip = float(np.clip(c['att'], 0.03, 0.35)) + n.off
+                        xin = xf
+                    else:
+                        sp = min(c['speak'] * tr, SPEAK_MAX, max(0.0, t0 - min_start_s))
+                        start = t0 - sp
+                        skip = n.off
+                        xin = 0.0
+                    glide = None
                     if leg_out:
-                        sw[h:] = np.maximum(sw[h:], sw[h])
-                if sw is not None:
-                    o = int(max(0.0, t0 - start) * SR)
-                    cur = np.full(len(y), sw[-1])
-                    cur[:o] = sw[0]
-                    k = min(len(sw), len(y) - o)
-                    cur[o:o + k] = sw[:k]
-                    y = y * (10 ** (cur / 20))[:, None]
-                if len(ph) == 1:
-                    place(y, start, n.pan)
-                else:
-                    if buf_start is None:
-                        buf_start = start
-                    pieces.append((start, y, n.pan, resid))
-                    curve_pts.append((t0, t1, resid))
-            bank.log.append(dict(piece=bank.piece, part=part.name, inst=inst, t=round(t0, 3), p=n.p,
-                                 path=ent['path'], shift=round(pitch - ent['pitch'], 3), layer=int(L),
-                                 nlayers=len(ldb), target=round(tg, 1), resid=round(resid, 1), alt=alt,
-                                 legato=leg_in, kind=kind, src=round(grp, 1), xfade=len(sources) > 1,
-                                 glide=bool(not short and leg_out and glide)))
-        if pieces:
-            # the phrase's expression: one continuous line through the notes' dynamics (moves over the last third
-            # of each note), driving level and tilt together
-            end = max(s + len(y) / SR for s, y, _, _ in pieces)
-            L_ = int((end - buf_start) * SR) + 1
-            tt = buf_start + np.arange(L_) / SR
-            xs, ys = [], []
-            for k, (a, b, r) in enumerate(curve_pts):
-                xs.append(a)
-                ys.append(r)
-                if k + 1 < len(curve_pts):
-                    xs.append(max(a + 0.01, b - max(0.12, (b - a) / 3)))
+                        nt0 = times[i + 1][0]
+                        hold = (nt0 - xf / 2) - start
+                        endm = 'legato'
+                        interval = float(ph[i + 1].p) - float(n.p)
+                        if (porta and abs(interval) >= 3 and dur >= 0.3 and times[i + 1][1] - nt0 >= 0.25 and
+                                rng.random() < porta):
+                            gn = int(0.09 * SR)
+                            glide = (int(hold * SR) - gn, gn + int(xf * SR), 0.9 * interval)
+                    elif n.rel is not None and n.rel >= 0.6:
+                        hold, endm = t1 - start, 'exp'
+                    else:
+                        hold, endm = t1 - start, 'release'
+                    y = None
+                    for e_, g_, r_, w_ in sources:
+                        z = _sus_buffer(bank, d, e_, float(n.p), skip, hold, endm, xin, xf, n.rel, glide)
+                        z *= 10 ** (g_ / 20)
+                        if len(ph) == 1:
+                            z = _tilt(z, float(np.clip(0.3 * r_, -3, 3)))
+                        if w_ is not None and not isinstance(w_, str):
+                            z *= w_
+                        if isinstance(w_, str):
+                            sw = _swell_db(int(dur * SR), n.swell)
+                            cur = np.full(len(z), sw[-1])
+                            o = int((t0 - start) * SR)
+                            k = min(len(sw), len(z) - o)
+                            cur[:o] = sw[0]
+                            cur[o:o + k] = sw[:k]
+                            wx = np.clip((cur + 10) / 10, 0, 1)
+                            z *= (np.sin(wx * np.pi / 2) if w_ == 'hi' else np.cos(wx * np.pi / 2))[:, None]
+                        y = z if y is None else _add(y, z)
+                    sw = _swell_db(int(dur * SR), n.swell)
+                    if sw is not None and n.swell == 'lean' and len(ph) > 1:
+                        # inside a slur the player leans into the line, not into each note: no dip at the joins
+                        h = len(sw) // 2
+                        if leg_in:
+                            sw[:h] = np.maximum(sw[:h], sw[h])
+                        if leg_out:
+                            sw[h:] = np.maximum(sw[h:], sw[h])
+                    if sw is not None:
+                        o = int(max(0.0, t0 - start) * SR)
+                        cur = np.full(len(y), sw[-1])
+                        cur[:o] = sw[0]
+                        k = min(len(sw), len(y) - o)
+                        cur[o:o + k] = sw[:k]
+                        y = y * (10 ** (cur / 20))[:, None]
+                    if len(ph) == 1:
+                        place(y, start, n.pan)
+                    else:
+                        if buf_start is None:
+                            buf_start = start
+                        pieces.append((start, y, n.pan, resid))
+                        curve_pts.append((t0, t1, resid))
+                bank.log.append(dict(piece=bank.piece, part=part.name, inst=ninst, t=round(t0, 3), p=n.p,
+                                     path=ent['path'], shift=round(pitch - ent['pitch'], 3), layer=int(L),
+                                     nlayers=len(bank.levels(ninst)[1]), target=round(tg, 1), resid=round(resid, 1), alt=alt,
+                                     legato=leg_in, kind=kind, src=round(grp, 1), xfade=len(sources) > 1 or pass_i > 0,
+                                     dup=pass_i > 0,
+                                     glide=bool(not short and leg_out and glide)))
+            if pieces:
+                # the phrase's expression: one continuous line through the notes' dynamics (moves over the last third
+                # of each note), driving level and tilt together
+                end = max(s + len(y) / SR for s, y, _, _ in pieces)
+                L_ = int((end - buf_start) * SR) + 1
+                tt = buf_start + np.arange(L_) / SR
+                xs, ys = [], []
+                for k, (a, b, r) in enumerate(curve_pts):
+                    xs.append(a)
                     ys.append(r)
-            cur = np.interp(tt, xs, ys)
-            buf = np.zeros((L_, 2), np.float32)
-            for s, y, _, r in pieces:   # each note already carries its own level: the line moves it toward the next
-                o = int(round((s - buf_start) * SR))
-                k = min(len(y), L_ - o)
-                buf[o:o + k] += y[:k] * (10 ** ((cur[o:o + k] - r) / 20))[:, None]
-            buf = _tilt_curve(buf, np.clip(0.3 * cur, -3, 3))
-            place(buf, buf_start, pieces[0][2])
+                    if k + 1 < len(curve_pts):
+                        xs.append(max(a + 0.01, b - max(0.12, (b - a) / 3)))
+                        ys.append(r)
+                cur = np.interp(tt, xs, ys)
+                buf = np.zeros((L_, 2), np.float32)
+                for s, y, _, r in pieces:   # each note already carries its own level: the line moves it toward the next
+                    o = int(round((s - buf_start) * SR))
+                    k = min(len(y), L_ - o)
+                    buf[o:o + k] += y[:k] * (10 ** ((cur[o:o + k] - r) / 20))[:, None]
+                buf = _tilt_curve(buf, np.clip(0.3 * cur, -3, 3))
+                place(buf * wmul, buf_start, pieces[0][2])
     return _finish(out, part, row)
 
 

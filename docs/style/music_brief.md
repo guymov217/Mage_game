@@ -170,10 +170,11 @@ lands on the tonic, as in the effects (sound_style.md, principle 12).
 ## 4. The main theme (title, menu, the academy hub)
 
 - **Use:** the title screen and the academy walk (the academy is the menu, DESIGN "האקדמיה כתפריט"). It plays
-  once from the top, then loops its tail (bars 38-45) for as long as the player walks the halls.
-- **Key, tempo, length:** D dorian, 75 BPM, 4/4, 45 bars = 2:24.0. Bar = 3.2 s = 153600 samples. Loop offset =
-  bar 38 = 118.4 s. (Bar 37 is the tail's first bar with the academy section's ring-out still sounding in the
-  hall; bars 38-45 are the tail loop starting from its second bar, so A3 never has to be cut off.)
+  once from the top, then loops its tail (bars 38-53) for as long as the player walks the halls.
+- **Key, tempo, length:** D dorian, 75 BPM, 4/4, 53 bars = 2:49.6. Bar = 3.2 s = 153600 samples. Loop offset =
+  bar 38 = 118.4 s; the loop is 16 bars = 51.2 s (two 8-bar variants, so a long stay in the hub does not hear the
+  same 25.6 s every half minute). (Bar 37 is the tail's first bar with the academy section's ring-out still
+  sounding in the hall; bars 38-53 are the tail loop starting from its second bar, so A3 never has to be cut off.)
 - **Emotional arc:** night and mystery, then a welcome, then the tension of the duel, then pride in the academy,
   then the night again (calm, inviting, loopable).
 
@@ -183,11 +184,12 @@ lands on the tonic, as in the effects (sound_style.md, principle 12).
 | A1 | 5-12 | 0:12.8 | the full motif (3.2), solo | nyckelharpa (bowed folk fiddle) over a plucked 3+3+2 dulcimer ostinato (D3 A3 D4 / D3 A3 E4 / D3 A3), pizz basses |
 | A2 | 13-20 | 0:38.4 | the motif answered: alto flute takes it, a bass clarinet counter-line in contrary motion, frame drum enters (3+3+2: hits on eighths 1, 4, 7) | alto flute, bass clarinet, bassoon bass, dulcimer, frame drum |
 | B: the duel | 21-28 | 1:04 | D aeolian (B to Bb): the stroke alone, tossed between two muted horns a bar apart like two duellists; col legno low strings drive 3+3+2; harmony Dm-Bb-Gm-Am | muted horns, low strings col legno, bassoons, frame drum, timpani (short D2/A2 strokes, no rolls) |
-| A3: the academy | 29-36 | 1:29.6 | back to dorian: the motif in full, horns and cellos in unison an octave apart; dulcimer runs eighths; violas fill the harmony 3.3; peak level | horns, cellos, violas, dulcimer, harp, bassoon, frame drum, timpani |
-| Tail (loop) | 37-45 | 1:55.2 | the night court again: drone, chimes, fragments (stroke, return) on the nyckelharpa (harmony Dm / C / Dm / G over the D pedal). Bar 37 carries A3's ring-out; the loop is bars 38-45 (the tail from its 2nd bar; bar 45 = its 1st bar again, so it leads back into bar 38) | nyckelharpa, lithophone, drone, harp |
+| A3: the academy | 29-36 | 1:29.6 | back to dorian: the motif in full, the violins at pitch (D4-D5) with horns and cellos in unison an octave below (D3-D4, the tenor unison), played forte; dulcimer runs eighths; violas fill the harmony 3.3 (bar 36: Csus4 under the motif's 4-3); contrabass arco on the roots; peak level | violins, horns, cellos, violas, contrabass, dulcimer, harp, bassoon, frame drum, timpani |
+| Tail (loop) | 37-53 | 1:55.2 | the night court again: drone, chimes, fragments (stroke, return, the stroke inverted and falling A4 D4 C4 D4) on the fiddle, in two 8-bar variants (Dm / C / Dm / G, then Dm / G / C / Am over the D pedal; the fragments in another order, the stones on other pitches). Bar 37 carries A3's ring-out; the loop is bars 38-53 (the tail from its 2nd bar; bar 53 = its 1st bar again, so it leads back into bar 38) | fiddle, lithophone, drone, harp, cello |
 
-The tail must loop seamlessly at a constant level: no fade, no final cadence; bar 44's last beat is the
-pickup (the flick) into bar 37.
+The tail must loop seamlessly at a constant level: no fade, no final cadence; bar 52's last beat is the
+pickup (the flick) into bar 37 (and bar 44's into bar 45). Gates on the mix: no bar more than about 4 LU from the
+next, no event more than 4 dB over the second before it.
 
 ## 5. Battle music: how it works in a round
 
@@ -240,9 +242,22 @@ pickup (the flick) into bar 37.
 
 Godot 4.7 has AudioStreamInteractive (clips with bar-synced transitions) and AudioStreamOggVorbis carries `bpm`,
 `beat_count` and `bar_beats`. Each layer is one OGG with those three values set from data/music.json (proposed,
-impl: true per CLAUDE.md "no magic numbers"); transitions are "next bar" except the round-end fade. A music bus
-with a sidechain compressor keyed by the SFX bus (2:1, attack 5 ms, release 300 ms, about -3 dB on heavy impacts)
-keeps the spells on top. Lab (6/8): `bpm` 72, `bar_beats` 2. Clock room (5/4): `bpm` 60, `bar_beats` 5.
+impl: true per CLAUDE.md "no magic numbers"); transitions are "next bar" except the round-end fade. Lab (6/8):
+`bpm` 72, `bar_beats` 2. Clock room (5/4): `bpm` 60, `bar_beats` 5.
+
+- **A dedicated Music bus without reverb.** Our files already carry their room (omusic/space.py); a reverb on the
+  Music bus would reverberate them twice and smear the spell band. (The current prototype's music.gd puts an
+  AudioEffectReverb on its Music bus: remove it for these files.)
+- **The duck under spells (required, the long-term fix for masking):** the Music bus is lowered about 4 dB while
+  the SFX bus plays a spell or impact, 10 ms attack, 250 ms release: an AudioEffectCompressor on the Music bus with
+  `sidechain` = the SFX bus (threshold about -40 dB on the SFX level, ratio high enough to reach 4 dB, attack
+  10 ms, release 250 ms), or the same as a scripted volume ramp on each spell event. check.spell_masking(duck=
+  check.DUCK) measures the music under exactly this duck against the SFX reel; the files are judged both ways.
+- **The bar-synced switch fade** (data/music.json `switch_fade_ms` 4): AudioStreamInteractive fades in beats:
+  `fade_beats` = 0.0085 at 128 BPM, 0.0067 at 96 BPM, or FADE_DISABLED plus a 4 ms gain ramp.
+- **Stems are an alternative set, never mixed with the full files:** they are rendered from the same performance
+  but leave the master's filters, compression and limiter out, so a stem sum is not sample-aligned with the full
+  mix (a few samples' lag, different lows). Use either the full layer files or all the stems of a layer.
 
 ## 6. The ten maps
 
@@ -295,6 +310,14 @@ every 4th bar). Link: the motif complete, in home key.
   F rubbing on an E); the cellos' neighbour note is the chord's third (`D,A,D,A, D,A,F,A,`), not the minor sixth
   (the low A-Bb semitone shudder is gone); timpani on chord tones (F2-D3). The lowered Bb stays in the Bb bars and
   the trombones' stroke.
+  Third fix round (composition critic: Dm | Bb | C | F was the stock epic minor loop, every chord in root position,
+  the bass moving roots each bar): the harmony moves over the tonic, Dm | Bb/D | C/E | Dm/F | Dm | Bb/D | C | Dm,
+  the contrabass and the War Tuba's held pedal on D2 D2 E2 F2 D2 D2 C2 D2 (no bIII, no root-position loop); the
+  trombones' line is unchanged (Bb-A over Bb/D, E-G over C/E, F over Dm/F, the F-E suspension over C) and now plays
+  on the louder trombone layers with a horn in unison under it (no EQ colouring); the spiccato step is the cello
+  and viola sections together in D3-C4 (no sixteenths below 150 Hz), hard accents on the 3+3+2 group starts
+  against soft short plain strokes (ring 0.08 s, under a sixteenth). The spell window comes from the game's duck
+  (5.3) and the arrangement, not from carving the mix.
 - **Stings:** win = `A,/C/ D A B` on harp, cello and dulcimer to D-A-E-B held 2 s; lose = `A,/C/ D A _B G F E` to
   D-A-Bb low (cello, bassoon, trombone pp).
 
@@ -317,7 +340,9 @@ climb one step per bar, a brushed frame drum like turning pages. Link: the motif
   cellos' lines and the cellos the bassoon's; the ladder climbs back down). Harmony implied by the voices: Gm | F | Gm | C | Dm | Gm | C | Gm (C major
   is G dorian's bright chord, as G major is D dorian's).
 - **Pre-final:** the ladder's last note alone, then silence (ours: a pp tasto G under it and the bassoon's flick
-  D F into the final test's downbeat). The final test file starts with a fresh bar 1 and loops from bar 2.
+  D F into the final test's downbeat, pp since the third fix round so the last beat stays a breath). The final
+  test file starts with a fresh bar 1 (plus, since the third fix round, the floor giving way: War Tuba and
+  contrabass G1 with timpani G2 on the downbeat, once) and loops from bar 2.
 - **Final test (G aeolian, E to Eb; the library burns):** stretto: the subject enters every bar (bassoon,
   cellos, bass recorder, trombone in turn), tremolo cellos and contrabass on G2/D3, trombone pedal G1-D2, timpani
   G2/D2 short strokes on 1 and the "and" of 3. Harmony Gm | Eb | Cm | D-minor (Dm, never D major) | Gm | Eb | F | Gm.
@@ -327,6 +352,15 @@ climb one step per bar, a brushed frame drum like turning pages. Link: the motif
   timpani strokes G2 / D3 on 1 and the "and" of 3, the brushed frame drum; the stretto entries (bassoon, cellos, old
   trombone, horn; the answer over D minor and F) detached, closing in to every half bar in bars 7-8. No tremolo, no
   held pedal. The final file starts with a fresh bar 1 and loops from bar 2.
+  Third fix round (composition critic: a 2-bar subject entering every bar on the same degree put each tail a
+  second against the next head; the tail's A sounded an unprepared tritone over Eb; timpani on G whatever the
+  chord): the harmony is the lament tetrachord Gm | F | Eb | Dm | Gm | F | Eb | Dm (each subject tail A C Bb lands on
+  F or D minor, each answer tail Eb G F on Eb or G minor); subject and answer alternate every bar (violas S G3,
+  horn A D3, old trombone S G2, cellos A D3, twice), each entry a fifth away in register from the last, and in
+  bars 7-8 two-note heads (violas) close in on the half bars; timpani tuned to each chord's root and fifth; the
+  ostinato (cello and viola spiccato as one line, each note on the section that has it recorded nearest) rings
+  0.09 s, under a sixteenth, its accents on the loud layer. No bassoon in the final (its CC0 set has nothing
+  between C3 and G3).
 - **Stings:** win = the subject's head in octaves ending on G-D-A-E (the open chord in G dorian; ours: G doubled in
   the mid register by cellos G3, a horn G3 + D4 and the harp, after the critic found the G weak there); lose = the
   subject inverted, ending on G-D-Eb low.
@@ -514,8 +548,11 @@ and part of what Guy chooses between.
   a recorded sample (a build error: the score is re-voiced instead); every sample is calibrated (level, speaking
   time, attack end, recorded release), so velocity is a dynamic in dB that picks the layer by its measured level
   (section strings crossfade two layers; long swells crossfade layers with the swell); one source and layer per
-  slurred phrase with a continuous expression line; round-robins plus substitutes so a repeat never replays the
-  file just heard; onsets aligned by each sample's speaking time; legato joins at the attack end with an
+  slurred phrase with a continuous expression line; velocity chooses the timbre (the softest layer that needs at
+  most 2.5 dB of lift; louder dynamics play a louder layer pulled down, never a soft layer turned up); a round-robin
+  pool per note (its takes, its other layers, a second section's takes, the neighbouring recorded notes) from which
+  the file this part has not played on this pitch in the last 2 s plays; drum strokes rotate every take of the
+  articulation within 6 dB, ±1 dB and ±10 cents; onsets aligned by each sample's speaking time; legato joins at the attack end with an
   equal-power crossfade and occasional portamento; natural releases from the file's own release; a seating plan
   (pan, width, row) for every section. Optional: write MIDI with mido for checking in a notation viewer.
 - **Our own synthesis** where no CC0 sample fits: the lithophone (modal synthesis, the slab undercut like a tuned
@@ -529,9 +566,10 @@ and part of what Guy chooses between.
   (theme 1.9 s, battle 1.2-1.3 s, about 10 dB under the room: a proposal past this RT rule, for Guy's ear;
   ORDAN_BLOOM=0 turns it off). No third-party IR unless it is CC0 and credited (none is reachable).
 - **Stem buses:** 30 Hz high-pass, low-mid clean-up, in battle a wide gentle dip at 2.2 kHz on the motif / pulse /
-  colour stems (the spell band, instead of low-passing the instruments; the finals add -5 dB at 1.3 and 3 kHz on
-  every stem, measured against the SFX reel), mono below 120 Hz, glue compression
-  (1.5:1, at most 1.5 dB).
+  colour stems (-2 to -3 dB; the spell band, instead of low-passing the instruments), mono below 120 Hz, glue
+  compression (1.5:1, at most 1.5 dB). No deeper carving: the finals' extra -5 dB window at 1.3 and 3 kHz was
+  removed (it left them about 20 dB under an orchestral balance at 2-8 kHz, a muffled, notched sound); the room
+  for the spells comes from the arrangement and from the game's duck (5.3).
 - **Mastering:** high-pass 35 Hz, mono below 120 Hz, gentle bus compression (2:1, 1-2 dB), loudness to target (pyloudnorm),
   true-peak limiter at -1 dBTP (4x oversampled check), 48 kHz.
 
@@ -580,7 +618,14 @@ The samples are not committed: only the rendered music is.
 - Energy above 8 kHz: -24 dB share or lower. Below 40 Hz: -30 dB or lower.
 - No event above 8 kHz louder than -30 dBFS (no cymbals).
 - Parry rests: at least one beat every 4 bars where the music's short-term loudness falls 10 LU or more (A; and
-  B except the final test).
+  B except the final test). Nothing is played into a rest (no pad under it): the rest is the room's own decay.
+- Spell masking (the critic's measure, check.spell_masking against the SFX reel): under 15 % of spell events hidden
+  and a median gap over 8 dB in every battle layer, measured both with and without the game's duck (5.3).
+  Status (third fix round, measured, not met in every layer): hidden % without / with the 4 dB duck - courtyard
+  A 20.6 / 15.5, B 22.2 / 18.0, final 33.5 / 27.3; library A 14.9 / 10.3, B 22.7 / 18.0, final 40.2 / 34.0. The
+  reel's quietest quarter of events peaks below -39 dB in 1-4 kHz, so under 15 % needs the music's band near
+  -40 dB, which only the old heavy spell-window EQ reached (the production critic heard it as muffled). The
+  natural spectrum was kept; a deeper duck (or a lower music bus in the final test) is the in-game lever. Guy decides.
 
 ### 9.3 The independent music critic
 

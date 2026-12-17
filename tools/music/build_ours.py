@@ -63,14 +63,16 @@ def build_theme(bank):
     from score import theme
     bar_s = 4 * 60 / theme.BPM
     nb = int(round(bar_s * SR))
-    n_loop = 8 * nb
+    TB = theme.TAIL_BARS
+    n_loop = TB * nb
+    n_bars = 37 + TB
     a = 36 * nb                                # bar 37 starts at 115.2 s
     loop_at = 37 * bar_s                       # the loop starts at bar 38: 118.4 s
     main = render_section(bank, theme.main(), 'theme', loop=False, tail_s=3.0, label='theme')
     tail = render_section(bank, theme.tail(), 'theme', loop=True, label='theme_tail')
     # A3 rings out naturally in the hall: bar 37 is the tail loop's first bar WITH the ring-out of bars 1-36 laid
-    # over it (3 s, room and releases, gone well inside the bar). Bars 38-45 are the tail loop rotated by one bar
-    # (its bars 2-8, then its bar 1 again), so the file loops from bar 38 onto a region that is exactly the folded
+    # over it (3 s, room and releases, gone well inside the bar). Bars 38-53 are the tail loop rotated by one bar
+    # (its bars 2-16, then its bar 1 again), so the file loops from bar 38 onto a region that is exactly the folded
     # tail: seamless, and nothing of A3 inside it.
     stems = {}
     for s in STEMS:
@@ -96,9 +98,13 @@ def build_theme(bank):
     REPORT['theme'] = check.report(mst)
     REPORT['theme']['loop_offset_s'] = loop_at
     REPORT['theme']['tail_loop'] = check.report(mst[la:], bar_s=bar_s, loop=True)
-    REPORT['theme']['bars'] = 45
+    tl = np.concatenate([mst[la:], mst[la:]])
+    REPORT['theme']['tail_loop']['bar_lufs'] = check.bar_loudness(mst[la:], bar_s)
+    REPORT['theme']['tail_loop']['max_jump_db_at'] = check.event_jumps(tl)
+    REPORT['theme']['bars'] = n_bars
     sec = {}
-    for name, b0, b1 in [('intro', 1, 5), ('A1', 5, 13), ('A2', 13, 21), ('B', 21, 29), ('A3', 29, 37), ('tail', 38, 46)]:
+    for name, b0, b1 in [('intro', 1, 5), ('A1', 5, 13), ('A2', 13, 21), ('B', 21, 29), ('A3', 29, 37),
+                         ('tail', 38, n_bars + 1)]:
         seg = mst[int((b0 - 1) * bar_s * SR): int((b1 - 1) * bar_s * SR)]
         sec[name] = round(master.loudness(seg), 1)
     REPORT['theme']['sections_lufs'] = sec
@@ -111,7 +117,8 @@ def build_theme(bank):
                   marks=[(b - 1) * bar_s for b in (5, 13, 21, 29, 37, 38)])
     x2 = np.concatenate([mst, mst[la:]])
     end = len(mst) / SR
-    check.picture(x2, os.path.join(SCREENS, 'music_ours_theme_seam.png'), 'Theme loop seam (144.0 s -> 118.4 s)',
+    check.picture(x2, os.path.join(SCREENS, 'music_ours_theme_seam.png'),
+                  f'Theme loop seam ({len(mst) / SR:.1f} s -> {loop_at:.1f} s)',
                   marks=[end], span=(end - 3, end + 3))
     save_wav(mst, 'theme_own.wav')
     print(json.dumps(REPORT["theme"], indent=1, default=float))
@@ -143,7 +150,8 @@ def main():
                     y, _ = sf.read(f, dtype='float32')
                     off = int(round(REPORT[p].get(layer, {}).get('loop_offset_s', 0) * SR))
                     REPORT[p][layer]['spell_masking'] = check.spell_masking(y, z, off)
-                    print(p, layer, REPORT[p][layer]['spell_masking'])
+                    REPORT[p][layer]['spell_masking_ducked'] = check.spell_masking(y, z, off, duck=check.DUCK)
+                    print(p, layer, REPORT[p][layer]['spell_masking'], 'ducked', REPORT[p][layer]['spell_masking_ducked'])
     rp = os.path.join(SCREENS, 'music_ours_report.json')
     old = json.load(open(rp)) if os.path.exists(rp) else {}
     old.update(REPORT)

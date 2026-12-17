@@ -91,6 +91,7 @@ def parry(score, bar_no, beat=4.0, beats=1.0, margin_s=0.22):
                 continue
             if n.t < t0 and n.t + n.d > t0 - margin:
                 n.d = max(0.2, t0 - margin - n.t)
+                n.rel = 0.15 if n.rel is None else min(n.rel, 0.15)   # a short release: nothing rings into it
             if n.t < t0:
                 room_s = (t0 - n.t - n.d) * score.spb
                 if n.ring is None or n.ring > room_s:

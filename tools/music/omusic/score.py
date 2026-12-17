@@ -41,6 +41,7 @@ class Part:
     seat: str = ''          # '' = the seating plan (seating.py); 'own' = keep this part's pan and width
     porta: float = None     # portamento chance on wide legato leaps (None = the instrument's default)
     alt: str = ''           # a second player for whole phrases this instrument cannot reach within 2 semitones
+    rr_with: str = ''       # short notes: a second section whose takes join the round-robin pool (cello + viola spic)
     notes: list = field(default_factory=list)
 
     def add(self, t, d, p, v=0.7, **kw):
