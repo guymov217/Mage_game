@@ -33,6 +33,8 @@ var press_tick := 0
 var cancel_t := -1.0
 var mix_t := -1.0
 var big_t := -1.0
+var mix_caption := ""
+var cancel_caption := ""
 
 const AIM_FROM := 0.5
 const AIM_TO := 1.4
@@ -123,7 +125,7 @@ static func _tick_of(at: float, hz: float) -> int:
 func _plan() -> void:
 	var fire := _synth(21, "M", "bolt", 0.3, 0.35)
 	var crooked := _crooked()
-	var water := _synth(22, "wave", "wall", 0.3, 0.35)
+	var water := _synth(22, "wave", "wall", 0.46, 0.35)   # large: the cancelled wave reaches past his hat
 	var big := _synth(24, "M", "bolt", 0.46, 0.35, {"charge_s": 0.5})
 	var lt := 1.8
 	casts.append({"lock_t": lt, "stroke": fire, "what": "a clean M, flick", "cancel_at": -1.0})
@@ -172,10 +174,10 @@ func _process(_dt: float) -> void:
 	if shot_dir != "" and not movie:
 		if mix_t > 0.0 and t >= mix_t + 0.1 and not done.has("shot_mix"):
 			done["shot_mix"] = true
-			await _snap("stage3_mixture", "A crooked triangle read at low confidence (0.49, the M close behind): a MIXTURE of ice and fire, flash and trace in both colours.", Rect2(620, 440, 360, 240))
-		if cancel_t > 0.0 and t >= cancel_t + 0.06 and not done.has("shot_cancel"):
+			await _snap("stage3_mixture", mix_caption, Rect2(620, 440, 360, 240))
+		if cancel_t > 0.0 and t >= cancel_t + 0.03 and not done.has("shot_cancel"):
 			done["shot_cancel"] = true
-			await _snap("stage3_cancel_grey", "A wave cancelled with the middle button: its trace turns grey and fades. 70% of its price and 10 focus paid.", Rect2(600, 440, 360, 240))
+			await _snap("stage3_cancel_grey", cancel_caption, Rect2(560, 400, 480, 300))
 		if big_t > 0.0 and t >= big_t + 0.35 and not done.has("shot_hud"):
 			done["shot_hud"] = true
 			await _snap("stage3_hud", "The HUD: mana (blue) and focus (gold), no text. The pale part is what the last cast took.", Rect2(0, 760, 420, 140))
@@ -235,6 +237,7 @@ func _on_cast(ev: CastEvent) -> void:
 	print("LOG t=%.2f CAST '%s' %s+%s %s quality %d conf %.2f (runner-up %s %.2f) mana %.1f -> %.1f cost %.2f debt %.2f" % [t, ev.spec.name, ev.spec.subject, ev.spec.payload, ev.spec.form, ev.spec.quality, g.confidence if g != null else 0.0, g.runner_up if g != null else "", g.runner_up_confidence if g != null else 0.0, ev.mana_before, ev.mana_after, ev.spec.mana_cost, ev.blood_debt])
 	if ev.spec.quality == RecognitionResult.Quality.MIXTURE and mix_t < 0.0:
 		mix_t = t
+		mix_caption = "A crooked glyph read as %s at low confidence (%.2f, %s nearest): a MIXTURE, '%s', flash and trace in both colours." % [g.symbol, g.confidence, g.runner_up, ev.name_local]
 	if cs.events.size() == 3:
 		big_t = t
 
@@ -242,6 +245,7 @@ func _on_cast(ev: CastEvent) -> void:
 func _on_cancel(_s: Stroke, info: Dictionary) -> void:
 	cancel_t = t
 	var est: SpellSpec = info.get("estimate")
+	cancel_caption = "A wave cancelled with the middle button: no spell, its trace turns grey and fades. %.1f mana (70%% of %.1f) and %.0f focus paid." % [float(info["mana_lost"]), est.mana_cost if est != null else 0.0, float(info["focus_cost"])]
 	print("LOG t=%.2f CANCEL (%s) would have been '%s' cost %.2f: mana lost %.2f, focus %.1f" % [t, info["reason"], est.name if est != null else "-", est.mana_cost if est != null else 0.0, float(info["mana_lost"]), float(info["focus_cost"])])
 
 
