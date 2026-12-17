@@ -45,6 +45,11 @@ $G --headless --path . --script res://tests/run_suites.gd -- grammar
   voxels, smooth rounded body) as an entirely NEW wizard character: a slender build of its own, original heads/faces,
   a loose cloth robe to the shins with wide sleeves, a tall pointed hat, boots. No bare muscled chest, sandals, loincloth
   or gladiator head. The look is drawing only: the voxels, organs and bones underneath stay Wrecksmith's (never hollow).
+- CLOTHES BREAK TOO (Guy's order): robe, loose sleeves and skirt, sash, hat and boots are their own breakable layer over the
+  body: a light or glancing hit tears, slits or holes cloth without a wound; loose cloth is cut off with no wound and falls as
+  light cloth pieces (local, capped, sleeping); fire burns the robe away before the skin (a wet robe resists); frozen cloth
+  shatters; soaked cloth darkens and hangs heavy. Under cloth: shirt, then skin, flesh and bone (never hollow). Cloth damage
+  must never read as a wound.
 - EVERYTHING IN A MAP BREAKS (Guy's order; DESIGN "החלטות על פיזיקה והרס"): no static, unbreakable dressing or
   structure. Props and furniture are Breakables; walls, columns, arches, stairs, balustrades, statues and fountains are
   built of masonry pieces (each its own Breakable, chunked by material); unsupported pieces fall (support graph); outer
