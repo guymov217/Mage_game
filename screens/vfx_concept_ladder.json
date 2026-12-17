@@ -1,0 +1,105 @@
+{
+ "ladder_swatch_Lstar": {
+  "fire": 72.6,
+  "water": 29.0,
+  "earth": 28.9,
+  "air": 95.9,
+  "ice": 84.3,
+  "telekinesis": 59.8
+ },
+ "ladder_rendered_Lstar": {
+  "fire": 85.4,
+  "water": 41.7,
+  "earth": 32.8,
+  "air": 64.7,
+  "ice": 73.1,
+  "telekinesis": 56.3
+ },
+ "modes": {
+  "normal": {
+   "swatch_min": [
+    19.6,
+    "air",
+    "ice"
+   ],
+   "rendered_min": [
+    13.9,
+    "air",
+    "ice"
+   ],
+   "with_refs_min": [
+    18.7,
+    "chalk (unread trace)",
+    "cancel grey"
+   ]
+  },
+  "deutan": {
+   "swatch_min": [
+    18.5,
+    "ice",
+    "telekinesis"
+   ],
+   "rendered_min": [
+    10.2,
+    "air",
+    "ice"
+   ],
+   "with_refs_min": [
+    12.8,
+    "ice",
+    "chalk (unread trace)"
+   ]
+  },
+  "protan": {
+   "swatch_min": [
+    17.8,
+    "air",
+    "ice"
+   ],
+   "rendered_min": [
+    10.3,
+    "air",
+    "ice"
+   ],
+   "with_refs_min": [
+    14.1,
+    "ice",
+    "chalk (unread trace)"
+   ]
+  },
+  "tritan": {
+   "swatch_min": [
+    17.9,
+    "air",
+    "ice"
+   ],
+   "rendered_min": [
+    18.0,
+    "air",
+    "ice"
+   ],
+   "with_refs_min": [
+    17.9,
+    "air",
+    "ice"
+   ]
+  },
+  "grey": {
+   "swatch_min": [
+    0.1,
+    "water",
+    "earth"
+   ],
+   "rendered_min": [
+    6.6,
+    "air",
+    "ice"
+   ],
+   "with_refs_min": [
+    0.1,
+    "water",
+    "earth"
+   ]
+  }
+ }
+}
