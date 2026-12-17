@@ -187,62 +187,90 @@ def layer_prefinal():
 
 
 F_HARM = ['Gm', 'Eb', 'Cm', 'Dm', 'Gm', 'Eb', 'F', 'Gm']
+# the cellos' spiccato ostinato: chord tones kept in D3-C4 (nothing on every sixteenth below 150 Hz, brief 5.2)
+F_OST = {'Gm': ('G3', 'D3', 'Bb3'), 'Eb': ('Eb3', 'Bb3', 'G3'), 'Cm': ('Eb3', 'G3', 'C4'), 'Dm': ('D3', 'A3', 'F3'),
+         'F': ('F3', 'C4', 'A3')}
+F_ROOT = {'Gm': 'G1', 'Eb': 'Eb2', 'Cm': 'C2', 'Dm': 'D2', 'F': 'F1'}
+# sixteenth pattern (index into F_OST): the copyist's dotted-eighth accents (0, 3, 6, 9, 12) across the 4/4 bar
+F_PAT = [0, 1, 2, 0, 1, 2, 0, 1, 2, 0, 1, 2, 0, 1, 2, 1]
+F_ACC = (0, 3, 6, 9, 12)
 
 
 def layer_final():
+    """The library burns (G aeolian, E to Eb). Second fix round: rewritten for drive (the brief's denser, driving
+    final test; the first pass was sustained and sparse, its tremolo and long pedals murky). A spiccato cello
+    ostinato in sixteenths with the copyist's dotted-eighth accents, contrabass spiccato quarters, a short War Tuba
+    stroke on each downbeat, short timpani strokes on 1 and the "and" of 3, the brushed frame drum; over it the
+    stretto: the subject enters every bar in turn (bassoon, cellos, old trombone, horn; the answer over D minor and
+    F), detached, and in bars 7-8 the entries close in to every half bar. Nothing is held longer than a subject note."""
     s = Score('Library final test: the library burns', BPM, 4, 8, seed=204)
-    # more intense, not more masking: every voice darker than in the first pass (the spell window 1-4 kHz)
     pres = ((2500, -3.0, 0.8),)
-    voices = [s.part('bassoon', 'bassoon_sus', 'motif', pan=-0.25, level=2.1, width=0.4, send=0.25, lp=3200, eq=pres),
-              s.part('cellos', 'cello_sus', 'motif', pan=0.3, level=-7.8, width=0.6, send=0.25, lp=3000, eq=pres),
-              s.part('bass_recorder', 'brec_sus', 'motif', pan=0.15, level=-9.2, width=0.4, send=0.3, lp=2200),
-              s.part('trombone', 'tbn_sus', 'motif', pan=-0.1, level=-3.2, width=0.5, send=0.3, eq=pres)]
-    octs = [0, -1, 0, -1]      # recorder and trombone entries an octave lower than the first pass (out of the window)
-    trem_c = s.part('cello_trem', 'cello_trem', 'pulse', pan=0.35, level=-6.7, send=0.25)
-    trem_b = s.part('bass_trem', 'bass_trem', 'low', pan=0.15, level=-1.2, send=0.25, lp=3000)
-    tuba = s.part('tuba', 'wtuba_sus', 'low', pan=0.0, level=4, send=0.3)   # War Tuba: recorded chromatically
-    tped = s.part('trombone_pedal', 'tbn_sus', 'low', pan=0.1, level=2.2, send=0.3)
-    timp = s.part('timpani', 'timpani', 'low', pan=-0.1, level=2, width=0.6, send=0.25, lp=3500, tight=0.3)
-    for i in range(8):
+    bsn = s.part('bassoon', 'bassoon_sus', 'motif', pan=-0.25, level=-0.5, width=0.4, send=0.25, eq=pres,
+                 alt='cello_sus')
+    cel = s.part('cellos', 'cello_sus', 'motif', pan=0.3, level=-2.5, width=0.6, send=0.25, eq=pres)
+    # the old trombone softly (a darker layer) and covered: alone it was the loudest voice in the spell band
+    tbn = s.part('trombone', 'otbn_sus', 'motif', pan=-0.1, level=2.0, width=0.5, send=0.3,
+                 eq=((1400, -3.0, 0.8), (2600, -6.0, 0.7)))
+    hrn = s.part('horn', 'horn_sus', 'motif', pan=-0.4, level=-1.5, width=0.5, send=0.35, eq=pres)
+    ost = s.part('cello_spic', 'cello_spic', 'pulse', pan=0.35, level=-2.5, send=0.2, eq=((2000, -5.0, 0.7),))
+    bs = s.part('bass_spic', 'bass_spic', 'low', pan=0.15, level=0.5, send=0.15)
+    tuba = s.part('tuba', 'wtuba_stac', 'low', pan=0.0, level=-1.5, send=0.25)
+    timp = s.part('timpani', 'timpani', 'low', pan=-0.1, level=1.3, width=0.6, send=0.25, tight=0.3)
+    drum = s.part('brush', 'frame_drum', 'pulse', pan=0.1, level=3.0, width=0.4, send=0.2, lp=5000)
+    for i, c in enumerate(F_HARM):
         b = i + 1
-        v = voices[i % 4]
-        if F_HARM[i] == 'Dm':    # over D minor the entry starts on D (the answer's shape), never on G
-            seq = ANSWER
-            o = octs[i % 4] - 1
-        else:
-            seq = SUBJECT
-            o = octs[i % 4]
-        line(v, cells(AEO, seq, bar(b), octave=o, flick=(i % 2 == 1), last=None), base=0.6 + 0.03 * (i % 2),
-             span=0.2, gap=0.05)
-        timp.add(bar(b), 0.5, 'G2', 0.62, grid=True, ring=0.5)
-        if b % 2 == 0:
-            timp.add(bar(b, 3.5), 0.5, 'D3', 0.48, ring=0.4)   # D3: no CC0 drum is tuned to D2
-    for b0 in (1, 3, 5, 7):     # tremolo pedal G2/D3, re-bowed every 2 bars (tails overlap)
-        trem_c.add(bar(b0), 8.2, 'D3', 0.55)
-        trem_c.add(bar(b0), 8.2, 'G2', 0.5)
-        trem_b.add(bar(b0), 8.2, 'G2', 0.5)
-        tuba.add(bar(b0), 7.6, 'G1', 0.5, swell='arch')
-        tped.add(bar(b0), 7.6, 'D2', 0.45, swell='arch')
+        ch = F_OST[c]
+        for k, ix in enumerate(F_PAT):
+            acc = k in F_ACC
+            ost.add(bar(b) + 0.25 * k, 0.25, ch[ix], 0.66 if acc else 0.42, ring=0.18)
+        r = F_ROOT[c]
+        for q in range(4):
+            bs.add(bar(b, 1 + q), 0.5, r, 0.72 if q in (0, 2) else 0.55, grid=(q == 0), ring=0.3)
+        tuba.add(bar(b), 0.5, r, 0.62, grid=True, ring=0.45)
+        if b in (4, 8):     # a pickup into the next phrase
+            tuba.add(bar(b, 4.5), 0.5, 'D2', 0.5, ring=0.3)
+        timp.add(bar(b), 0.5, 'G2', 0.62, grid=True, ring=0.3)
+        timp.add(bar(b, 3.5), 0.5, 'D3', 0.5, ring=0.25)
+        drum.add(bar(b), 0.5, 'Hit:L', 0.6, grid=True)
+        drum.add(bar(b, 2.5), 0.5, 'HitMuted:S', 0.42)
+        drum.add(bar(b, 4), 0.5, 'Hand:S', 0.36)
+        drum.add(bar(b, 4.5), 0.5, 'Hand:L', 0.3)
+    # the stretto: (bar, beat, voice, 'S'ubject / 'A'nswer, octave, cells): one entry every bar, then every half bar
+    head = 4
+    entries = [(1, 1, bsn, 'S', 0, None), (2, 1, cel, 'S', -1, None), (3, 1, tbn, 'S', -1, None),
+               (4, 1, hrn, 'A', -1, None), (5, 1, bsn, 'S', 0, None), (6, 1, cel, 'S', -1, None),
+               (7, 1, tbn, 'A', -1, None), (7, 3, bsn, 'A', -1, head), (8, 1, hrn, 'S', -1, None),
+               (8, 3, cel, 'S', -1, head)]
+    for k, (b0, bt, v, kind, o, n) in enumerate(entries):
+        seq = (SUBJECT if kind == 'S' else ANSWER)[:n] if n else (SUBJECT if kind == 'S' else ANSWER)
+        notes = cells(AEO, seq, bar(b0, bt), octave=o, flick=bool(n) or k % 2 == 1)
+        line(v, notes, base=(0.46 if v is tbn else 0.6) + (0.05 if b0 >= 7 else 0.0), span=0.2, gap=0.12)
     return s
 
 
 def sting_win():
+    """The subject's head in octaves landing on the open chord G-D-A-E. Second fix round: the critic found the G
+    weak in the mid register (the held chord was A and E over a G only in the bass), so the cellos double G3, a horn
+    holds G3 and D4, and the harp's spread puts G in each octave; E and A stay as the colour on top."""
     s = Score('Library win sting', BPM, 4, 3, seed=205)
     bsn = s.part('bassoon', 'bassoon_sus', 'motif', pan=-0.25, level=6.1, send=0.35)
     rec = s.part('bass_recorder', 'brec_sus', 'motif', pan=0.25, level=2.2, send=0.35)
     harp = s.part('harp', 'harp', 'colour', pan=0.3, level=0.6, send=0.4)
     cel = s.part('cellos', 'cello_sus', 'low', pan=0.3, level=5.4, send=0.35)
+    hn = s.part('horn', 'horn_sus', 'colour', pan=-0.4, level=1.8, send=0.45)
     bp = s.part('bass_pizz', 'bass_pizz', 'low', pan=0.1, level=15.5, send=0.3)
     head = notes_from([('G3', 0.75), ('D4', 0.25), ('E4', 0.75)], 0)
     line(bsn, head, base=0.6, span=0.1)
     line(rec, [(t, d, p + 12) for t, d, p in head], base=0.55, span=0.1)
     t = 1.75
-    for k, p in enumerate(['G2', 'D3', 'A3', 'E4', 'G4', 'D5']):
-        harp.add(t + 0.04 * k, 4, p, 0.6)
-    for p in ('G2', 'D3', 'A3'):
-        cel.add(t, 4.0, p, 0.5, swell='dim', rel=1.0)
-    bsn.add(t, 4.0, 'E4', 0.5, swell='dim', legato=True, rel=0.8)
-    rec.add(t, 4.0, 'A4', 0.45, swell='dim', rel=0.8)
+    for k, p in enumerate(['G2', 'D3', 'G3', 'A3', 'D4', 'E4', 'G4']):
+        harp.add(t + 0.04 * k, 4, p, 0.6 if p[0] == 'G' else 0.52)
+    for p, v in (('G2', 0.5), ('D3', 0.46), ('G3', 0.55)):
+        cel.add(t, 4.0, p, v, swell='dim', rel=1.0)
+    hn.add(t, 4.0, 'G3', 0.5, swell='dim', rel=0.9)
+    hn.add(t, 4.0, 'D4', 0.42, swell='dim', rel=0.9)
+    bsn.add(t, 4.0, 'E4', 0.44, swell='dim', legato=True, rel=0.8)
+    rec.add(t, 4.0, 'A4', 0.4, swell='dim', rel=0.8)
     bp.add(t, 2, 'G2', 0.6, ring=2.5)
     return s
 

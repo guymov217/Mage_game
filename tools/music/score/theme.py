@@ -252,7 +252,7 @@ def tail():
     s = Score('Ordan main theme tail (bars 37-44, loop)', BPM, 4, 8, seed=12)
     drone = s.part('drone', 'drone', 'low', pan=0.0, level=-13, width=0.8, send=0.25)
     cello = s.part('cello_pp', 'cello_sus', 'low', pan=0.3, level=-2.6, send=0.35)
-    chime = s.part('chime', 'lithophone', 'colour', pan=-0.25, level=1.6, send=0.55)
+    chime = s.part('chime', 'lithophone', 'colour', pan=-0.25, level=-0.4, send=0.55)
     fid = s.part('fiddle', 'violin_solo', 'motif', pan=-0.1, level=5.1, width=0.4, send=0.35)
     harp = s.part('harp', 'harp', 'colour', pan=0.35, level=0.9, send=0.4)
 
@@ -264,10 +264,12 @@ def tail():
     drone.add(0, loop_beats, 'A2', 0.45, grid=True)
     for n0, p in [(37, 'D3'), (39, 'C3'), (41, 'D3'), (43, 'B2')]:
         cello.add(b(n0), 7.5, p, 0.3, swell='swell')
-    chime.add(b(37), 4, 'D4', 0.38)     # the loop head: no louder than the other stones (critic: it jumped ~7 dB)
-    chime.add(b(39, 3), 4, 'A4', 0.4)
-    chime.add(b(41), 4, 'E5', 0.28)
-    chime.add(b(43, 3), 4, 'B4', 0.32)
+    # the stones sit 1-3 dB over the bed each (measured chime-alone against the rest, 400 ms windows): the loop
+    # head's D4 jumped about 7 dB (critic), then 5.4 dB, and the B4 6.8 dB where the harp has already decayed
+    chime.add(b(37), 4, 'D4', 0.22)
+    chime.add(b(39, 3), 4, 'A4', 0.55)
+    chime.add(b(41), 4, 'E5', 0.55)
+    chime.add(b(43, 3), 4, 'B4', 0.16)
     # fragments on the fiddle: the landing D, the stroke, the return, the inverted stroke, the flick into bar 37
     fid.add(b(37), 3, 'D4', 0.45, swell='dim')
     line(fid, realize(DOR, STROKE, b(38)), base=0.5, span=0.2)

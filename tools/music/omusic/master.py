@@ -133,24 +133,35 @@ def master_loop(loop, lufs, tp=-1.0, comp=True):
     return mid.astype(np.float32), gtot
 
 
-def master_entry_loop(entry, loop, lufs, tp=-1.0, comp=True):
+def master_entry_loop(entry, loop, lufs, tp=-1.0, comp=True, join_ms=30.0):
     """A loop with an entry bar: file = entry (one bar) + loop bars 2..N + loop bar 1; it loops from bar 2.
-    Processed on the timeline [loop][file][loop bars 2..N] so the compressor and limiter states at the file's
-    end match its loop region's start; loudness is set on the loop region. Returns (file, total gain)."""
+    Processed on one timeline [loop][loop][loop][entry][loop bars 2..N]: the loop region of the file is the middle
+    loop copy (mastered circularly, so the compressor, limiter and filter states at the file's end are exactly those
+    at its loop start: the seam is sample-continuous), rotated by one bar; the entry is the copy processed after a
+    loop (as it is heard after the pre-final). The entry's last join_ms are crossfaded into the mastered loop's bar
+    1 end, so the one-time join into bar 2 has no step either. Loudness is set on the loop. Returns (file, gain).
+    (Second fix round: the first version cut the loop region out of the timeline right after the entry, so the
+    entry-to-bar-2 splice transient sat in the loop's first sample and clicked at every loop seam.)"""
     n, ne = len(loop), len(entry)
-    body = np.concatenate([loop[ne:], loop[:ne]])
-    t = np.concatenate([loop, entry, body, loop[ne:]])
+    t = np.concatenate([loop, loop, loop, entry, loop[ne:]])
     t = mono_lows(highpass(t))
     if comp:
         t = compress(t)
-    a = n
     gtot = 1.0
+    k = max(1, int(join_ms / 1000 * SR))
+    ramp = np.linspace(0, 1, k, dtype=np.float32)[:, None]
+
+    def assemble(t):
+        mid = t[n:2 * n]
+        ent = t[3 * n:3 * n + ne].copy()
+        ent[-k:] = ent[-k:] * (1 - ramp) + mid[ne - k:ne] * ramp
+        return np.concatenate([ent, mid[ne:], mid[:ne]]), mid
     for _ in range(3):
-        f = t[a:a + ne + n]
-        g = 10 ** ((lufs - loudness(f[ne:])) / 20)
+        f, mid = assemble(t)
+        g = 10 ** ((lufs - loudness(mid)) / 20)
         gtot *= g
         t = limit(t * g, tp - 0.3)
-        f = t[a:a + ne + n]
-        if true_peak(f) <= tp and abs(loudness(f[ne:]) - lufs) < 0.15:
+        f, mid = assemble(t)
+        if true_peak(np.concatenate([f, f[ne:ne + 4800]])) <= tp and abs(loudness(mid) - lufs) < 0.15:
             break
-    return t[a:a + ne + n].astype(np.float32), gtot
+    return f.astype(np.float32), gtot

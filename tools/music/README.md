@@ -43,7 +43,9 @@ python3 tools/music/partmeter.py score.courtyard:layer_b    # balance helper: lo
     also a wider -5 dB window at 1.3 and 3 kHz on every stem), mono below 120 Hz, glue compression (1.5:1, at most 1.5 dB).
   - `synth` (lithophone, bowed drone, Karplus-Strong dulcimer), `build` (sections; loops are rendered once and their
     tails folded onto their head), `master` (35 Hz high-pass, mono lows, 2:1 bus compression, loudness,
-    4x-oversampled true-peak limiter; loops mastered circularly), `check` (loudness, bands, seams, and the quality
+    4x-oversampled true-peak limiter; loops mastered circularly; a loop with an entry bar keeps its circularly
+    mastered loop as the loop region and crossfades the entry's last 30 ms into it, so neither the seam nor the entry
+    join steps), `check` (loudness, bands, seams, and the quality
     gates: shift histogram, layer use, identical repeats, 1/3-octave balance, low-band correlation, left/right
     balance, spell masking against an SFX reel given as `ORDAN_SFX_REEL`).
   - `room` the first engine's synthesized room (its tail generator is reused for the bloom).

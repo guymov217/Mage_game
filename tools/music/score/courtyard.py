@@ -169,8 +169,14 @@ def layer_prefinal():
     return s
 
 
-FIN_HARM = ['Dm', 'Bb', 'Gm', 'Am', 'Dm', 'Bb', 'C', 'Dm']
-FIN_DEG = {'Dm': 1, 'Bb': 6, 'Gm': 4, 'Am': 5, 'C': 7}
+# Second fix round (critic: the E/Bb colour bordered on horror): bars 3-4 are C | F instead of Gm | Am, so the
+# trombones' return (E G | F) sits on chord tones (no G minor sixth, no F rubbing on the cellos' E), and the cellos'
+# neighbour note is the chord's third instead of the minor sixth (the low A-Bb semitone shudder is gone). The
+# lowered note Bb stays (the Bb bars and the trombones' stroke): dark, but on firm triads.
+FIN_HARM = ['Dm', 'Bb', 'C', 'F', 'Dm', 'Bb', 'C', 'Dm']
+FIN_DEG = {'Dm': 1, 'Bb': 6, 'Gm': 4, 'Am': 5, 'C': 7, 'F': 3}
+# timpani (A2-D3 region; the lowest CC0 drum is E2): the downbeat and the "and" of 2 on chord tones
+FIN_TIMP = {'Dm': ('D3', 'A2'), 'Bb': ('D3', 'F2'), 'C': ('G2', 'C3'), 'F': ('C3', 'F2')}
 # the fencer's step in sixteenths, 3+3+2 | 3+3+2: two strokes and a breath in each 3, one stroke in each 2
 STEP16 = [0, 1, 3, 4, 6, 8, 9, 11, 12, 14]
 GROUP_STARTS = (0, 3, 6, 8, 11, 14)
@@ -193,11 +199,11 @@ def layer_final():
     timp = s.part('timpani', 'timpani', 'low', pan=-0.1, level=1.9, width=0.6, send=0.25, lp=3000, tight=0.3)
     bs = s.part('bass_spic', 'bass_spic', 'low', pan=0.15, level=4, send=0.15)
     drum = s.part('frame_drum', 'frame_drum', 'pulse', pan=0.05, level=2.6, width=0.5, send=0.15, lp=5000)
-    roots1 = {'Dm': 'D2', 'Bb': 'Bb1', 'Gm': 'G1', 'Am': 'A1', 'C': 'C2'}   # D2: the solo bass has no D1
+    roots1 = {'Dm': 'D2', 'Bb': 'Bb1', 'Gm': 'G1', 'Am': 'A1', 'C': 'C2', 'F': 'F1'}   # D2: the solo bass has no D1
     for i, c in enumerate(FIN_HARM):
         b = i + 1
         dg = FIN_DEG[c]
-        pat = [dg, dg + 4, dg, dg + 4, dg, dg + 4, dg + 5, dg + 4]       # D A D A D A Bb A, by degree
+        pat = [dg, dg + 4, dg, dg + 4, dg, dg + 4, dg + 2, dg + 4]       # D A D A D A F A, by degree
         base = AEO.deg(dg, -1)
         shift = -12 if base > m('D3') else 0                              # keep the cellos' root in C3-D3 ... G2
         for k in STEP16:
@@ -209,9 +215,10 @@ def layer_final():
         r1 = roots1[c]
         for o in (0, 1.5, 3.0):
             bs.add(bar(b, 1 + o), 0.5, r1, 0.7 if o == 0 else 0.55, grid=(o == 0))
-        # timpani tuned A2 - D3 (the lowest recorded CC0 drum is E2: no D2 stroke without shifting)
-        timp.add(bar(b), 0.5, 'D3' if c in ('Dm', 'Bb', 'Gm') else 'A2', 0.62, grid=True, ring=0.5)
-        timp.add(bar(b, 2.5), 0.5, 'A2' if c != 'Am' else 'D3', 0.45, ring=0.4)
+        # timpani tuned F2 - D3 on chord tones (the lowest recorded CC0 drum is E2: no D2 stroke without shifting)
+        t1, t2 = FIN_TIMP[c]
+        timp.add(bar(b), 0.5, t1, 0.62, grid=True, ring=0.5)
+        timp.add(bar(b, 2.5), 0.5, t2, 0.45, ring=0.4)
         if b % 2 == 0:
             timp.add(bar(b, 4), 0.5, 'D3', 0.46, ring=0.35)
         drum.add(bar(b), 0.5, 'Hit:L', 0.64, grid=True)

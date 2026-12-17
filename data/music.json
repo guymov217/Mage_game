@@ -72,8 +72,8 @@
    "loop": true,
    "loop_offset": 1.875,
    "mode": "D aeolian",
-   "lufs": -17.0,
-   "true_peak": -3.22,
+   "lufs": -17.04,
+   "true_peak": -2.49,
    "source": "ours: score in code (tools/music/score/), CC0 samples (VSCO 2 CE, VCSL, Karoryfer Meatbass and War Tuba) + our own synthesis and simulated rooms; art/CREDITS.md",
    "impl": true,
    "stems": [
@@ -174,8 +174,8 @@
    "loop": true,
    "loop_offset": 2.5,
    "mode": "G aeolian",
-   "lufs": -17.01,
-   "true_peak": -1.3,
+   "lufs": -16.97,
+   "true_peak": -1.84,
    "source": "ours: score in code (tools/music/score/), CC0 samples (VSCO 2 CE, VCSL, Karoryfer Meatbass and War Tuba) + our own synthesis and simulated rooms; art/CREDITS.md",
    "impl": true,
    "stems": [
@@ -193,7 +193,7 @@
    "loop_offset": 0.0,
    "mode": "G dorian",
    "lufs": -18.0,
-   "true_peak": -2.51,
+   "true_peak": -3.11,
    "source": "ours: score in code (tools/music/score/), CC0 samples (VSCO 2 CE, VCSL, Karoryfer Meatbass and War Tuba) + our own synthesis and simulated rooms; art/CREDITS.md",
    "impl": true
   },

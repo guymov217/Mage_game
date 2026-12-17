@@ -83,8 +83,14 @@ def build(bank, mapid, env):
             ent_raw = mix(st1) + mix(hit)
             mst, g = master.master_entry_loop(ent_raw, loop_raw, TARGET[layer], -1.0)
             # stems with the same layout (entry bar: the layer's own bar 1 fresh; the one-shot in the low stem)
-            stems = {k: np.concatenate([st1[k] + (hit[k] if k in hit else 0), z[nb:], z[:nb]])
-                     for k, z in stems.items()}
+            kj = int(0.03 * SR)       # the entry's last 30 ms crossfade into the loop's bar-1 end (as the master)
+            rj = np.linspace(0, 1, kj, dtype=np.float32)[:, None]
+
+            def _entry(k, z):
+                e = st1[k] + (hit[k] if k in hit else 0)
+                e[-kj:] = e[-kj:] * (1 - rj) + z[nb - kj:nb] * rj
+                return e
+            stems = {k: np.concatenate([_entry(k, z), z[nb:], z[:nb]]) for k, z in stems.items()}
             offsets[layer] = nb
             r = check.report(mst[nb:], bar_s=bar_s, beats=4, loop=True)
             r['entry_first_sample'] = round(float(np.abs(mst[0]).max()), 5)

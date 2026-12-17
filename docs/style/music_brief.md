@@ -290,6 +290,11 @@ every 4th bar). Link: the motif complete, in home key.
   trombones' stroke covered (cup-mute colour by EQ); frame drum two strokes a bar; timpani on beat 4 every other
   bar. About 4 dB less energy at 1-4 kHz than the first pass. The floor-drop hit is the file's entry bar: the file
   is 9 bars (bar 1 = the layer's bar 1 played fresh plus the hit; bars 2-9 = the loop), loop_offset = bar 2.
+  Second fix round (critic: the E/Bb colour bordered on horror; keep it dark but heroic): harmony
+  Dm | Bb | C | F | Dm | Bb | C | Dm, so the trombones' return (E G | F) lies on chord tones (no G minor sixth, no
+  F rubbing on an E); the cellos' neighbour note is the chord's third (`D,A,D,A, D,A,F,A,`), not the minor sixth
+  (the low A-Bb semitone shudder is gone); timpani on chord tones (F2-D3). The lowered Bb stays in the Bb bars and
+  the trombones' stroke.
 - **Stings:** win = `A,/C/ D A B` on harp, cello and dulcimer to D-A-E-B held 2 s; lose = `A,/C/ D A _B G F E` to
   D-A-Bb low (cello, bassoon, trombone pp).
 
@@ -316,7 +321,14 @@ climb one step per bar, a brushed frame drum like turning pages. Link: the motif
 - **Final test (G aeolian, E to Eb; the library burns):** stretto: the subject enters every bar (bassoon,
   cellos, bass recorder, trombone in turn), tremolo cellos and contrabass on G2/D3, trombone pedal G1-D2, timpani
   G2/D2 short strokes on 1 and the "and" of 3. Harmony Gm | Eb | Cm | D-minor (Dm, never D major) | Gm | Eb | F | Gm.
-- **Stings:** win = the subject's head in octaves ending on G-D-A-E (the open chord in G dorian); lose = the
+  Our version (second fix round, rewritten for drive; the first pass was sustained and sparse, its tremolo and long
+  pedals murky): a spiccato cello ostinato in sixteenths with the copyist's dotted-eighth accents (D3-C4, nothing on
+  every sixteenth below 150 Hz), contrabass spiccato quarters, a short War Tuba stroke on each downbeat, short
+  timpani strokes G2 / D3 on 1 and the "and" of 3, the brushed frame drum; the stretto entries (bassoon, cellos, old
+  trombone, horn; the answer over D minor and F) detached, closing in to every half bar in bars 7-8. No tremolo, no
+  held pedal. The final file starts with a fresh bar 1 and loops from bar 2.
+- **Stings:** win = the subject's head in octaves ending on G-D-A-E (the open chord in G dorian; ours: G doubled in
+  the mid register by cellos G3, a horn G3 + D4 and the harp, after the critic found the G weak there); lose = the
   subject inverted, ending on G-D-Eb low.
 
 ### 6.3 Frozen Lake - "what holds, then breaks"
