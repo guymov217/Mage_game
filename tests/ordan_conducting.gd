@@ -52,21 +52,31 @@ func _process(dt: float) -> void:
 
 
 func _stills() -> void:
-	if t >= DRAW_1 + MID_M and not done.has("stage2b"):
-		done["stage2b"] = true
-		_snap(["stage2b_magister_conducting", "stage2b_side_conducting"])
-	if t >= DRAW_1 + MID_M + 0.4 and not done.has("quit"):
+	# The player's own view from behind at three moments of the M and its flick (the tip out to his wand's side on its
+	# right leg and the flick: from behind, his head and hat hide the wand while it is over the middle), the side-front
+	# view, and the foe's own magister camera at the duel's range (is the thread readable from there).
+	for m in STILLS:
+		if t >= DRAW_1 + float(m[0]) and not done.has(m[1]):
+			done[m[1]] = true
+			_snap(m[2])
+	if t >= DRAW_1 + 1.25 and not done.has("quit"):
 		done["quit"] = true
 		print("LOG stills done")
 		Physique.forced = ""
 		get_tree().quit(0)
 
+const STILLS := [[0.5, "s1", ["stage2b_magister_conducting", "stage2b_side_conducting", "stage2b_foe12_conducting"]],
+	[0.72, "s2", ["stage2b_magister_conducting_2"]], [1.0, "s3", ["stage2b_magister_conducting_3", "stage2b_foe12_conducting_3"]]]
+
 
 func _use(nm: String) -> void:
-	cam.overlay.get_parent().visible = nm == "" or nm == "stage2b_magister_conducting"
-	foe_cam.overlay.get_parent().visible = false
+	cam.overlay.get_parent().visible = nm == "" or nm.begins_with("stage2b_magister_conducting")
+	foe_cam.overlay.get_parent().visible = nm.begins_with("stage2b_foe12")
 	if nm == "stage2b_side_conducting":
 		front.current = true
+	elif nm.begins_with("stage2b_foe12"):
+		foe_cam.place(0.0)
+		foe_cam.current = true
 	elif movie:
 		front.current = true
 	else:
