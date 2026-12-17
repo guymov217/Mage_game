@@ -50,6 +50,8 @@ var slot := 0                    # his place in the duel (0: A, 1: B); the magis
 ## and the point the wand arm points at while a stroke is drawn (null: the calm stance).
 var move_world := Vector3.ZERO
 var aim_point: Variant = null
+## The hub's stride (docs/style/hud_hub.md B1: the Fighter's sprint pace, no fatigue): HubInput sets it while he walks the academy.
+var sprint := false
 var conduct: WandConduct      # his wand conducts the glyph while he draws (WandConduct: the hand's small motion, the thread)
 
 
@@ -303,6 +305,8 @@ func drive_input() -> Dictionary:
 	var local := Quaternion(Vector3.UP, f.yaw).inverse() * move_world
 	inp.mx = local.x
 	inp.mz = local.z
+	if sprint:
+		inp["sprint"] = true
 	if aim_point is Vector3:
 		var side := wand_side()
 		var mk := wand_mark(aim_point, side)

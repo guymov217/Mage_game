@@ -1,0 +1,127 @@
+{
+ "The Great Hall": [
+  "scripts/ordan/maps/academy_hub.gd:436"
+ ],
+ "The Library": [
+  "scripts/ordan/maps/academy_hub.gd:349",
+  "scripts/ordan/maps/academy_hub.gd:567"
+ ],
+ "The Lab Tower": [
+  "scripts/ordan/maps/academy_hub.gd:350",
+  "scripts/ordan/maps/academy_hub.gd:607"
+ ],
+ "The Wand House": [
+  "scripts/ordan/maps/academy_hub.gd:643"
+ ],
+ "The Practice Yard": [
+  "scripts/ordan/maps/academy_hub.gd:667"
+ ],
+ "The Tower of the Elements": [
+  "scripts/ordan/maps/academy_hub.gd:40"
+ ],
+ "The Tower of Forces": [
+  "scripts/ordan/maps/academy_hub.gd:41"
+ ],
+ "The Tower of the Mind": [
+  "scripts/ordan/maps/academy_hub.gd:42"
+ ],
+ "The Tower of Life and Death": [
+  "scripts/ordan/maps/academy_hub.gd:43"
+ ],
+ "The Tower of the Arcane": [
+  "scripts/ordan/maps/academy_hub.gd:44"
+ ],
+ "Duel": [
+  "scripts/ordan/maps/academy_hub.gd:502"
+ ],
+ "Ranked duel": [
+  "scripts/ordan/maps/academy_hub.gd:503"
+ ],
+ "Training against the academy": [
+  "scripts/ordan/maps/academy_hub.gd:504"
+ ],
+ "Step onto the circle to join the queue.": [
+  "scripts/ordan/maps/academy_hub.gd:436",
+  "scripts/ordan/maps/academy_hub.gd:502",
+  "scripts/ordan/maps/academy_hub.gd:504"
+ ],
+ "Opens after the first lesson and ten duels won.": [
+  "scripts/ordan/maps/academy_hub.gd:503"
+ ],
+ "The spellbook, the lessons and the recordings of your duels.": [
+  "scripts/ordan/maps/academy_hub.gd:349"
+ ],
+ "Not open yet.": [
+  "scripts/ordan/maps/academy_hub.gd:291",
+  "scripts/ordan/maps/academy_hub.gd:350"
+ ],
+ "Cast freely. What breaks, the academy repairs.": [
+  "scripts/ordan/maps/academy_hub.gd:667"
+ ],
+ "Open the book": [
+  "scripts/ordan/maps/academy_hub.gd:582"
+ ],
+ "Close the book": [
+  "scripts/ordan/hub/hub_ui.gd:223"
+ ],
+ "Read": [
+  "scripts/ordan/hub/hub_spot.gd:62",
+  "scripts/ordan/hub/hub_spot.gd:65",
+  "scripts/ordan/maps/academy_hub.gd:283",
+  "scripts/ordan/maps/academy_hub.gd:291",
+  "scripts/ordan/maps/academy_hub.gd:522"
+ ],
+ "Enter the duel": [
+  "scripts/ordan/hub/academy_session.gd:118",
+  "scripts/ordan/maps/academy_hub.gd:519",
+  "scripts/ordan/maps/academy_hub.gd:897"
+ ],
+ "The Spellbook": [
+  "scripts/ordan/hub/hub_ui.gd:194"
+ ],
+ "Every glyph you learn is written here: its strokes, its endings, and the spells you made with it.": [
+  "scripts/ordan/hub/hub_ui.gd:194"
+ ],
+ "Your first page": [
+  "scripts/ordan/hub/hub_ui.gd:195"
+ ],
+ "The book fills as you learn. Begin in the library's first lesson, then try what you learnt in the practice yard.": [
+  "scripts/ordan/hub/hub_ui.gd:195"
+ ],
+ "Resume": [
+  "scripts/ordan/hub/academy_session.gd:162"
+ ],
+ "Settings": [
+  "scripts/ordan/hub/academy_session.gd:163"
+ ],
+ "Leave the queue": [
+  "scripts/ordan/hub/academy_session.gd:165"
+ ],
+ "Arrive in the court": [
+  "scripts/ordan/hub/academy_session.gd:192"
+ ],
+ "Arrive in the great hall": [
+  "scripts/ordan/hub/academy_session.gd:192"
+ ],
+ "Forfeit": [
+  "scripts/ordan/hub/academy_session.gd:169"
+ ],
+ "Forfeit the duel": [
+  "scripts/ordan/hub/academy_session.gd:179"
+ ],
+ "Quit": [
+  "scripts/ordan/hub/academy_session.gd:170"
+ ],
+ "Language": [
+  "scripts/ordan/hub/academy_session.gd:172"
+ ],
+ "Back": [
+  "scripts/ordan/hub/academy_session.gd:173",
+  "scripts/ordan/hub/academy_session.gd:177",
+  "scripts/ordan/hub/academy_session.gd:180",
+  "scripts/ordan/hub/hub_ui.gd:343"
+ ],
+ "Select": [
+  "scripts/ordan/hub/hub_ui.gd:343"
+ ]
+}
