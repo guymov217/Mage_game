@@ -65,6 +65,10 @@ $G --headless --path . --script res://tests/run_suites.gd -- grammar
   travel, impact, hits on bodies, wounds, Ward, deflects, interactions, hitstop, camera, round end) get the most:
   a VFX bible (docs/style/spell_vfx_bible.md) per school and form, lookdev in the VFX lab before wiring, a panel of
   independent critics (read from the foe at 12 m and colour-blind, motion/timing, craft/material), several iterations.
+- HUD AND THE ACADEMY HUB GET REAL INVESTMENT (Guy's order), but never cluttered: no display that is not needed.
+  DESIGN "ממשק": no health bar (the body is read from the robe and the wounds), mana reads at the wand tip; show on
+  screen only what the player cannot read from the world (docs/style/hud_hub.md). The menu is the academy itself (the
+  hub): walk to the great hall to find a duel; library, lab, wand house, towers are places, not screens.
 - EFFECTS ARE A FIRST-CLASS DELIVERABLE (Guy's order): every visual effect (glyph trace, sparks, thread, casts,
   spells, impacts, fire, steam, ice, breaking, Ward, hitstop) and every sound effect gets real investment and an
   INDEPENDENT EFFECTS CRITIC before it ships: an agent that never built it, judging stills, frame sheets of the videos
