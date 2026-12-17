@@ -35,6 +35,7 @@
  "Animate": {"m": "ożywiony", "f": "ożywiona", "n": "ożywione", "c": "ożywiono"},
  "Feral": {"m": "dziki", "f": "dzika", "n": "dzikie", "c": "dziko"},
  "Chaos": {"post": "chaosu"},
+ "Razor": {"m": "tnący", "f": "tnąca", "n": "tnące", "c": "tnąco"},
  "Steam": {"m": "parowy", "f": "parowa", "n": "parowe", "c": "parowo"},
  "Freezing": {"m": "mroźny", "f": "mroźna", "n": "mroźne", "c": "mroźno"},
  "Charged": {"m": "elektryczny", "f": "elektryczna", "n": "elektryczne", "c": "elektro"},
@@ -49,6 +50,8 @@
  "Floating Water": {"post": "lewitującej wody"},
  "Conduction": {"m": "przewodzący", "f": "przewodząca", "n": "przewodzące", "c": "przewodząco"},
  "Blastfire": {"post": "wybuchowego ognia"},
+ "Searing": {"m": "palący", "f": "paląca", "n": "palące", "c": "paląco"},
+ "Frostbite": {"post": "odmrożenia"},
  "Great": {"m": "wielki", "f": "wielka", "n": "wielkie"},
  "Inverse": {"m": "odwrócony", "f": "odwrócona", "n": "odwrócone"}
 }

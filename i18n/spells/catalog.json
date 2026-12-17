@@ -216,6 +216,12 @@
    "data/interactions.json subject_adjectives.chaos"
   ]
  },
+ "Razor": {
+  "kind": "modifier",
+  "from": [
+   "data/interactions.json subject_adjectives.blades"
+  ]
+ },
  "Steam": {
   "kind": "modifier",
   "from": [
@@ -299,6 +305,18 @@
   "kind": "modifier",
   "from": [
    "data/interactions.json order_rules fire>air"
+  ]
+ },
+ "Searing": {
+  "kind": "modifier",
+  "from": [
+   "data/interactions.json pairs blades+fire"
+  ]
+ },
+ "Frostbite": {
+  "kind": "modifier",
+  "from": [
+   "data/interactions.json pairs blades+ice"
   ]
  },
  "Great": {

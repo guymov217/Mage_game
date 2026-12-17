@@ -35,6 +35,7 @@
  "Animate": {"m": "Animado", "f": "Animada"},
  "Feral": "Selvagem",
  "Chaos": "do Caos",
+ "Razor": "de Lâmina",
  "Steam": "de Vapor",
  "Freezing": "Congelante",
  "Charged": {"m": "Elétrico", "f": "Elétrica"},
@@ -49,6 +50,8 @@
  "Floating Water": "de Água Flutuante",
  "Conduction": "de Condução",
  "Blastfire": "de Fogo Explosivo",
+ "Searing": {"m": "Abrasador", "f": "Abrasadora"},
+ "Frostbite": "de Congelamento",
  "Great": "Grande",
  "Inverse": {"m": "Inverso", "f": "Inversa"}
 }

@@ -35,6 +35,7 @@
  "Animate": "생동",
  "Feral": "야수",
  "Chaos": "혼돈",
+ "Razor": "칼날",
  "Steam": "증기",
  "Freezing": "빙결",
  "Charged": "전류",
@@ -49,6 +50,8 @@
  "Floating Water": "부유수",
  "Conduction": "전도",
  "Blastfire": "폭렬",
+ "Searing": "작열",
+ "Frostbite": "동상",
  "Great": "거대한",
  "Inverse": "반전된"
 }

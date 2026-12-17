@@ -35,6 +35,7 @@
  "Animate": "Spuk",
  "Feral": "Bestien",
  "Chaos": "Chaos",
+ "Razor": "Klingen",
  "Steam": "Dampf",
  "Freezing": "Eis",
  "Charged": "Strom",
@@ -49,6 +50,8 @@
  "Floating Water": {"stem": "Schwebewasser", "hyphen": true},
  "Conduction": {"stem": "Leitstrom", "hyphen": true},
  "Blastfire": {"stem": "Sprengfeuer", "hyphen": true},
+ "Searing": {"stem": "Glutschnitt", "hyphen": true},
+ "Frostbite": {"stem": "Frostbiss", "hyphen": true},
  "Great": {"m": "großer", "f": "große", "n": "großes"},
  "Inverse": {"m": "umgekehrter", "f": "umgekehrte", "n": "umgekehrtes"}
 }

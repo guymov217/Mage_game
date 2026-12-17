@@ -34,6 +34,12 @@ const SAMPLES := [
 	["air", "", "beam", false, "", S.MEDIUM, "Wind Ray"],
 	["telekinesis", "", "burst", false, "", S.LARGE, "Great Mind-Hand Burst"],
 	["fire", "water", "bolt", true, "ice", S.LARGE, "Great Inverse Steam Frost Lance"],
+	# the blades (DESIGN "אסכולת הלהבים"): the adjective, its two named pairs and an unnamed reverse order
+	["blades", "", "bolt", false, "", S.MEDIUM, "Razor Lance"],
+	["blades", "", "bolt", true, "", S.MEDIUM, "Inverse Razor Lance"],
+	["blades", "fire", "bolt", false, "", S.MEDIUM, "Searing Lance"],
+	["blades", "ice", "wall", false, "", S.LARGE, "Great Frostbite Wall"],
+	["fire", "blades", "burst", false, "", S.MEDIUM, "Fire-Razor Burst"],
 ]
 
 
@@ -189,6 +195,7 @@ func test_the_sample_names_render_in_all_16_languages() -> void:
 				var left := _english_left(nm, String(s[6]), COGNATES.get(c, []))
 				check(left == "", "%s: no English word left in '%s' (%s)" % [c, nm, left])
 		report("%-6s %s" % [c, " | ".join(shown.slice(0, 6))])
+		report("%-6s %s" % [c, " | ".join(shown.slice(shown.size() - 5))])
 
 
 func test_every_name_renders_in_every_language() -> void:

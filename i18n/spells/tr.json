@@ -35,6 +35,7 @@
  "Animate": {"adj": "Canlanan"},
  "Feral": {"adj": "Vahşi"},
  "Chaos": "Kaos",
+ "Razor": "Bıçak",
  "Steam": "Buhar",
  "Freezing": {"adj": "Dondurucu"},
  "Charged": {"adj": "Elektrikli"},
@@ -49,6 +50,8 @@
  "Floating Water": "Süzülen Su",
  "Conduction": {"adj": "İletken"},
  "Blastfire": "Şok Ateşi",
+ "Searing": {"adj": "Kavurucu"},
+ "Frostbite": "Ayaz",
  "Great": "Büyük",
  "Inverse": "Ters"
 }

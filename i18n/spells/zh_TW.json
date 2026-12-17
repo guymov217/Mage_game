@@ -35,6 +35,7 @@
  "Animate": "活化",
  "Feral": "野獸",
  "Chaos": "混沌",
+ "Razor": "利刃",
  "Steam": "蒸汽",
  "Freezing": "冰封",
  "Charged": "電流",
@@ -49,6 +50,8 @@
  "Floating Water": "浮水",
  "Conduction": "傳導",
  "Blastfire": "爆炎",
+ "Searing": "灼刃",
+ "Frostbite": "霜刃",
  "Great": "強效",
  "Inverse": "·逆"
 }

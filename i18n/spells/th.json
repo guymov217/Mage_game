@@ -35,6 +35,7 @@
  "Animate": "คืนชีพ",
  "Feral": "อสูร",
  "Chaos": "โกลาหล",
+ "Razor": "คมดาบ",
  "Steam": "ไอน้ำ",
  "Freezing": "เยือกแข็ง",
  "Charged": "ไฟฟ้า",
@@ -49,6 +50,8 @@
  "Floating Water": "วารีลอยฟ้า",
  "Conduction": "ตัวนำ",
  "Blastfire": "เพลิงกัมปนาท",
+ "Searing": "แผดเผา",
+ "Frostbite": "หิมะกัด",
  "Great": "มหา",
  "Inverse": "พลิกกลับ"
 }
