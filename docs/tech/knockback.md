@@ -1,0 +1,274 @@
+# Knockback: every hit pushes, blasts throw
+
+Guy's order (CLAUDE.md, "EVERY HIT KNOCKS THE VICTIM BACK"; his words: "פגיעות בשחקן אמורות לגרום להדף בנפגע. תלוי בעוצמת הקסם,
+ובפיצוץ"). A spell that hits a wizard pushes his body physically: real impulses on the ragdoll parts of Wrecksmith's Fighter,
+never a teleport, never a canned animation. This file is the model, the numbers (every one in data/tuning.json `knockback.*`,
+`impl: true`, with its DESIGN section) and the plan. Behaviour lives in one new script (scripts/spells/knockback.gd) with the
+smallest hooks in the hit path; nothing in Fighter.apply_hit.
+
+DESIGN sources: the element table ("כל אלמנט הוא תכונה פיזיקלית": water "קהה חלש + הדף", air "הדף, ומעט חתך"), "הסדר קובע" (fire
+then air = "כדור אש שמתפוצץ לגל הדף"), the movement parameters (size, speed, charge x1..x2.5, "Perfect cast"), "עמידה" ("Burst
+מתחתיך מקפיץ אותך"), "הגנה והתחמקות" (Ward: "הדחיפה הפיזיקלית עוברת בחצי"; jump: "Bolt שפוגע בך באוויר מעיף אותך רחוק יותר"),
+"סיכוני איזון" ("נעילת יריב": 2 s immunity to control), "החלטות על פיזיקה והרס" (everything breaks), "גוף מווקסלים" (fall and rise).
+
+## 1. Today (main, measured)
+
+Probe: `tests/knockback_audit.gd` (not in the gate): `$G --headless --fixed-fps 120 --path . -- --probe knockback_audit`
+(`CASES=prefix,...` for a subset). One courtyard, one fresh wizard per case at spawn B, settled 1 s, one HitEvent built by hand
+(as the P3-1 suites do) through the real path (HitQueue.push / push_area -> SpellHits.apply -> Fighter.apply_hit), followed 3 s at
+120 Hz. Momenta are the grammar's (Grammar.compose: matter x v0 x power, a standing cast x1.15). The wizard weighs **59.3 kg**.
+Hit from -x toward +x at chest height; d = horizontal travel of his trunk; feet = of the shins' midpoint; "dv(mom)" = momentum / mass,
+what real momentum conservation alone would give.
+
+| case | J (N s) | dv(mom) | trunk peak m/s (h / up) | d at 0.25 / 1 / 3 s (m) | feet (m) | turn | stagger | states |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| small fire bolt (S, medium stroke) | 12.6 | 0.21 | 0.21 / 0 | 0 / 0 / 0 | 0 | 0 | 0.14 | stands |
+| medium fire bolt (M, fast) | 31.0 | 0.52 | 0.51 / 0 | 0.01 / 0 / 0 | 0 | 0 | 0.35 | stands |
+| great charged fire bolt (L, fast, x2.5) | 138.0 | 2.33 | 1.49 / 0.97 | 0.18 / 0.77 / 0.51 | 0.72 | 41 | 1.00 | down at 0.01 s, rising 1.52 s |
+| great charged earth bolt | 386.4 | 6.52 | 1.45 / 1.06 | 0.18 / 0.68 / 0.57 | 0.64 | 40 | 1.00 | the same as fire |
+| medium air bolt | 24.8 | 0.42 | 0.41 / 0 | 0 / 0 / 0 | 0 | 0 | 0.28 | stands |
+| medium fire bolt on the right shoulder | 31.0 | 0.52 | 0.51 / 0 | 0 / 0 / 0 | 0.01 | 4 | 0.25 | stands, does not turn |
+| medium fire bolt, in a jump | 31.0 | 0.52 | 1.17 / 3.26* | 0.25 / 0.59 / 0.60 | 0.51 | 3 | 0.35 | lands on his feet |
+| great charged fire bolt, in a jump | 138.0 | 2.33 | 2.71 / 3.24* | 0.31 / 1.14 / 1.25 | 1.24 | 179 | 1.00 | down, rising 1.52 s |
+| Burst M (24 N s, r 2.4 m) at 0.5 m | 24.0 | 0.40 | 0.62 / 0.44 | 0 / 0.02 / 0.01 | 0.01 | 4 | 1.00 | stands |
+| Burst M at 1.5 m | 24.0 | 0.40 | 0.18 / 0.43 | 0 / 0 / 0 | 0 | 1 | 0.43 | stands |
+| Burst M at 3.0 m (outside r) | 24.0 | - | 0 | 0 | 0 | 0 | 0 | untouched |
+| Burst L charged (106.7 N s, r 4.43 m) at 0.5 m | 106.7 | 1.80 | 1.55 / 0.08 | 0.12 / 0.61 / 0.62 | 0.16 | 166 | 1.00 | down, dead at 0.91 s |
+| Burst L charged at 1.5 m | 106.7 | 1.80 | 1.33 / 0.11 | 0.13 / 0.49 / 0.98 | 0.27 | 166 | 1.00 | down (stays: 350 hp of harm) |
+| Burst L charged at 3.0 m | 106.7 | 1.80 | 0.50 / 0.59 | 0 / 0 / 0.01 | 0.01 | 5 | 1.00 | stands |
+| Burst M at 0.5 m, in a jump | 24.0 | 0.40 | 0.91 / 3.27* | 0.20 / 0.46 / 0.47 | 0.42 | 2 | 1.00 | lands on his feet |
+
+(* the jump's own 4.3 m/s.) Burst powers are the thunder pot's 24 N s (Throwables.blast's default) and that scaled by the large
+size (3.2 / 1.8) and full charge (x2.5): the Burst executor (P3-2) is not on main and will set its own momentum.
+
+What this says:
+- **No spell pushes him except by accident.** The only push in the path is Wrecksmith's weapon-blow nudge in apply_hit
+  (fighter.gd ~10119: once per 0.3 s, `min(32, 0.8 J') x MS x S` N s on the trunk, horizontal, J' = 0.8 J), held by his
+  standing balance: a small or a medium bolt moves him 0 cm. A great bolt fells him only because its blow fills `stagger`
+  past 0.95 (apply_hit's `fall(1.5)`), and he drops where he stood (0.5-0.8 m).
+- **Momentum makes no difference above ~50 N s**: the great earth bolt (386 N s) and the great fire bolt (138) do the same,
+  because the nudge is capped at 32 N s.
+- **Blasts do not throw.** Each part gets its share as a blow, the nudge is per wizard per 0.3 s, so a Burst a step away moves
+  him 1-2 cm; a large charged Burst fells him (stagger) and kills him at 0.5 m by blast shock and wounds, while he travels 0.6 m.
+- **Air pushes less than fire** (it has less matter): the opposite of the element table.
+- **A shoulder hit does not turn him** (4 degrees). **In the air** he goes further only because nothing holds him (0.6 m).
+- **His standing balance eats horizontal impulses.** A sketch of the model on this body (the probe's `proto_*` cases: real
+  impulses on every part by mass, Wrecksmith's push-kick way: feet let off the sand, daze) gave, standing: 0.6 / 1.0 / 1.5 /
+  2.3 m/s of his centre of mass -> 0.00 / 0.06 / 0.07 / 0.11 m of travel. Felled first (Fighter.fall, forced) and pushed:
+  2.5 m/s -> 1.55 m, up at 2.9 s; 3.5 -> 2.1 m, up at 2.9 s; 5.5 (lift 0.6) -> 3.7 m, rising at 2.0 s; 8.0 -> 3.75 m.
+  So: the knockdown and the throw work with the body as it is; **the stagger step needs the body's own recovery step** (section 3);
+  and the throw distance saturates near 3.7 m (friction of the lying body and the down-state control: to find in the build).
+
+## 2. The model
+
+### 2.1 How hard: from the spell's momentum
+
+For a point hit (Bolt, Beam tick, Rune, wall touch, a falling piece a spell brought down):
+
+    P = gain_hit x J x school x perfect x air x ward              (N s, whole body)
+    J = the blow's N s (ev.momentum() = mass_kg x speed; HitQueue's merged J when blows merge)
+
+For a blast (ev.radius_m > 0: Burst, Nova, an exploding payload, a mixture's blast wave, fire-then-air's "גל הדף"):
+
+    P = gain_blast x ev.momentum() x school x perfect x air x ward x (1 - d / r)^blast_falloff_exp
+    d = distance from ev.point (the centre) to his trunk; r = ev.radius_m; nothing past r
+
+Then **dv = P / M** (M = the mass of his attached parts), soft-capped: above `dv_soft[0]` = 6 m/s only `dv_soft[1]` = 0.35 of the
+rest counts, never past `dv_soft[2]` = 8 m/s. dv picks the tier.
+
+Size, speed, charge and the channels already live in the momentum (grammar: mass from size and element, speed from the stroke and
+the size, power from charge x2.5 max, standing x1.15, crescendo, all under the x2 channel cap), so a bigger, faster, charged
+spell pushes more without a second rule. The perfect cast is the exception: `quality.perfect_power` is 1.0 (DESIGN gives only the
+discount, and "בדירוג, דיוק מעל 0.9 נותן הנחה ולא עוצמה"), so the push adds `perfect_push` = x1.15 **outside ranked only**.
+(Guy's rule says a perfect cast pushes more; DESIGN says ranked never gains power from accuracy. This keeps both; Guy decides.)
+
+| number | value | DESIGN section | why |
+| --- | --- | --- | --- |
+| knockback.gain_hit | 2.0 | "מה נלקח כמו שהוא": momentum sets the blow | real momentum moves a 59 kg wizard 0.2-0.5 m/s (table above): a game push needs about twice it, so a small bolt rocks and a great one throws |
+| knockback.gain_blast | 7.0 | "טעון = פיצוץ רחב", "גל הדף" | a blast's power lands on every part (Throwables.blast: ~15 shares of it), so per N s it pushes several times a missile |
+| knockback.blast_falloff_exp | 1.0 | "פיצוץ" | the push falls off linearly; the crater keeps SpellHits.area's 1.5 (a pressure wave pushes wider than it craters) |
+| knockback.school_push_k | 1.5 | element table "הדף" | school = 1 + 1.5 x abs(push) |
+| knockback.perfect_push | 1.15 | "דיוק: Perfect cast" + the rule | outside ranked |
+| knockback.air_k | 1.5 | "קפיצה" | in the air (Fighter.in_air) he flies further |
+| defense.ward_push | 0.5 | "Ward ... הדחיפה הפיזיקלית עוברת בחצי" | exists; a frontal hit while the Ward is held |
+| knockback.dv_soft | [6, 0.35, 8] | "בדיקת חורים" (caps) | nobody leaves the map; the arena ward stops him |
+
+### 2.2 Which way, and where
+
+- **Point hit:** along the spell's travel (SpellHits.dir_of: velocity, else into the surface), horizontal part kept, plus the
+  tier's lift (`tier_lift` = 0.1 / 0.1 / 0.25 / 0.6 up per unit of push for rock / stagger / knockdown / fly).
+- **Where it landed:** `point_share` = 25% of P lands **at the hit point on the struck part** (`apply_impulse` with the offset),
+  the rest on the body by mass. The off-centre share turns him: a hit high on the right shoulder spins him to the left and
+  tips him back; a hit on the head snaps it and rocks him more than a hit on the hip of the same J (the head's lever). The trunk's
+  turn from it is capped at `turn_max_radps` = 6 rad/s (Wrecksmith holds a weapon blow's to STRUCK_W 4).
+- **Blast:** every part is pushed by its mass, along the body's mean way out from the centre mixed `blast_spread` = 30% with the
+  part's own way out (limbs splay; a push alone never tears anything: tearing is apply_hit's), plus `blast_lift` = 0.2 on top of
+  the tier's lift and of the centre's own height (a Burst at his feet throws him up: "Burst מתחתיך מקפיץ אותך").
+
+### 2.3 Per-school push
+
+`school = 1 + school_push_k x abs(push)` with `push` = data/schools.json `element.push` of the HitEvent's school; when the executor
+sets `HitEvent.push` (section 6: the subject's push + the payload's push, sign = polarity), that wins, so **an air payload pushes**
+(fire then air: the fireball bursts into a blast wave and throws) and a **reversed air glyph pulls** (P < 0: toward the caster or
+into the centre; "ספירלה הפוכה = ואקום שמושך").
+
+| school | element.push | push factor | damage (hardness) | note |
+| --- | --- | --- | --- | --- |
+| air | 1.0 | x2.50 | 0.05 | "הדף": pushes far more than it hurts |
+| water | 0.5 | x1.75 | 0.15 | "קהה חלש + הדף"; "זרם לחץ שמפיל" |
+| earth | 0.3 | x1.45 | 0.7 | heavy: its momentum is already large |
+| fire, ice | 0.1 | x1.15 | 0.3, 0.9 | hurt more than they push |
+| telekinesis | 0.8 | x2.2, its own way (2.6) | 0.4 | grips and throws: not a gust |
+| arcane, sound | 0.6 | x1.9 | - | academy schools, when they come |
+
+### 2.4 Tiers
+
+dv of his centre of mass (`tier_dv` = [1.0, 2.5, 5.0] m/s):
+
+| tier | dv (m/s) | what the body does (all physics) | target, standing, 59 kg wizard |
+| --- | --- | --- | --- |
+| rock | < 1.0 | impulses on the parts (struck part's share at the point); he stays planted; apply_hit's stagger/flinch as today | trunk sways 3-15 cm and back within 0.4 s, feet stay, no step |
+| stagger | 1.0 - 2.5 | impulses on every part by mass; his feet let off the sand to step (Wrecksmith's push kick: `feet[side].swing`, `daze`, `jolt_t`) for `reel_s` = 0.6 s; his balance recovers with real steps | 1 step (up to 2 at the top): trunk 0.3-0.9 m back in 0.6 s, still standing, steady by 1.0 s |
+| knockdown | 2.5 - 5.0 | `Fighter.fall(down_s[0] = 1.4 s, force)`, then impulses on every part by mass with lift 0.25; he lands, lies, rises on Wrecksmith's own rise | off his feet at once, lands 1.0-2.5 m away within 0.6 s, rising at ~1.4 s, standing by ~3 s (measured 2.9 s) |
+| fly | >= 5.0 | the same with `down_s[1]` = 2.0 s and lift 0.6; `thrown_t` = `flight_s`, trunk continuous CD on; followed for what he hits | airborne 0.5-0.9 s, 3-7 m of travel (prototype: 3.7 m; to lengthen in the build), down 2 s, up by ~4 s |
+
+Telling the four apart is the point: a small bolt reads as a flinch, a medium one as a step back, a great one as a man taken off
+his feet. The audit's numbers after the build must land in the target column (tests in section 7).
+
+Guards:
+- **No juggling** (DESIGN "נעילת יריב": 2 s immunity after a control, `defense.cc_immunity_s`): for 2 s after he rises from a
+  knockdown or a throw, a push can still move him (impulses), but its tier is held to **stagger**. (apply_hit's own
+  stagger-past-0.95 fall stays: that is Wrecksmith's accumulated rocking, not the push.)
+- A push on a wizard already **down** moves the lying body (impulses by mass, no new fall timer past the current one); on one
+  **already flying**, adds, and his trunk speed stays under the cap.
+- apply_hit's own trunk nudge is **suppressed** for spell hits (Knockback sets `f.push_t` before apply_hit runs), so the total
+  push is the model's, not the model's plus Wrecksmith's.
+
+### 2.5 Predicted (59.3 kg, standing; momenta from the grammar)
+
+| spell | J or power (N s) | school | P (N s) | dv (m/s) | tier | in the air (x1.5) | through the Ward (x0.5) |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| small fire bolt | 12.6 | x1.15 | 29 | 0.49 | rock | 0.74 rock | 0.25 rock |
+| medium fire bolt | 31.0 | x1.15 | 71 | 1.20 | stagger | 1.81 stagger | 0.60 rock |
+| great charged fire bolt | 138.0 | x1.15 | 317 | 5.35 | fly | 6.71 fly | 2.68 knockdown |
+| small air bolt | 10.1 | x2.50 | 51 | 0.85 | rock | 1.28 stagger | 0.43 rock |
+| medium air bolt | 24.8 | x2.50 | 124 | 2.09 | stagger | 3.14 knockdown | 1.05 stagger |
+| great charged air bolt | 110.4 | x2.50 | 552 | 7.16 | fly | 8.00 fly | 4.65 knockdown |
+| medium ice bolt | 49.7 | x1.15 | 114 | 1.93 | stagger | 2.89 knockdown | 0.96 rock |
+| medium water bolt | 62.1 | x1.75 | 217 | 3.67 | knockdown | 5.50 fly | 1.83 stagger |
+| medium earth bolt | 86.9 | x1.45 | 252 | 4.25 | knockdown | 6.13 fly | 2.13 stagger |
+| great charged earth bolt | 386.4 | x1.45 | 1121 | 8.00 (cap) | fly | 8.00 fly | 7.21 fly |
+| Burst M (24, r 2.4) at 0.5 m | 24 | x1.15 | 153 | 2.58 | knockdown | 3.87 knockdown | (behind: no Ward) |
+| Burst M at 1.5 m | 24 | x1.15 | 72 | 1.22 | stagger | 1.83 stagger | |
+| Burst M at 3.0 m | 24 | - | 0 | 0 | none (outside r) | none | |
+| Burst L charged (106.7, r 4.43) at 0.5 m | 106.7 | x1.15 | 762 | 8.00 (cap) | fly | fly | |
+| Burst L charged at 1.5 m | 106.7 | x1.15 | 568 | 7.25 | fly | fly | |
+| Burst L charged at 3.0 m | 106.7 | x1.15 | 277 | 4.68 | knockdown | 6.35 fly | |
+
+(The Ward is a frontal plane: a blast reaches round it unless its centre is in front; DESIGN: "פיצוצי שטח עוברים מעליו או סביבו".
+The Ward is not on main: Knockback asks `Knockback.ward_k(f, dir)`, 1.0 until the Ward task wires `defense.ward_push` into it.)
+
+### 2.6 Telekinesis: its own terms
+
+TK never looks or acts like air (CLAUDE.md air vs telekinesis). Air is a gust: an instant shove, limbs splay (blast_spread),
+he tumbles, the dust scatters. A TK hit is a **grip, then a throw**:
+1. **Grip** (`tk_grip_s` = 0.35 s): every live part is driven (forces each physics step, toward one common velocity) up at
+   `tk_float_mps` = 0.8 m/s: he is lifted off his feet as one, held still, his spin damped. Fighter.fall(forced) at the grip's start.
+2. **Throw:** every part gets the same velocity change along the spell's way: dv from the same formula with TK's push (0.8 ->
+   x2.2 of its momentum's push), tier lift, no spread (the body goes as one piece, not flailing), then the flight rules.
+3. A **slam** (a TK spell aimed down, polarity "sink") drives him into the floor instead: the landing blow is the hurt.
+4. DESIGN "נעילת יריב": after a grip, 2 s immune to the next grip (defense.cc_immunity_s).
+The precedent is Wrecksmith's "telekinesis glove" (Social.MIND_*: hang, hurl at 19 m/s, landing_blow): its rules, scaled to the
+spell's momentum and capped as above (8 m/s, not 19-27).
+
+### 2.7 Dead bodies, severed parts, loose things
+
+- A **dead** wizard is pushed as a ragdoll: the same P, every part by mass, no tier logic (no fall timer, no rise).
+- A **severed part** struck directly: its own impulse, P x mass share, capped at `part_dv_max` = 12 m/s.
+- A **blast** pushes every severed part and loose rubble piece in its radius too (`loose_k` = x1.5 the dv a wizard there would
+  get, capped 12 m/s), in a fixed order (by distance, then position): "גפיים כרותות וגופות הן משאב" (they fly, they are ammunition).
+
+### 2.8 Thrown wizards hit things (everything breaks)
+
+Knockback keeps a node (one per courtyard, like HitQueue) that follows every wizard knocked down or thrown for `flight_s` = 1.5 s:
+- **Walls, columns, props, the wood screen** (any Breakable): when his trunk, moving faster than 3.5 m/s, meets one this step
+  (a shape cast along his velocity), the prop takes `Breakable.struck(at, impact_J_k x M x v_into, dir)` = 0.12 x 59 kg x speed
+  (6 m/s: 42 N s, past J_MIN 7, a wood screen's 140 hp in one, a stone wall chipped). The body's momentum is the physics' own.
+- **Another wizard**: Wrecksmith's Social.flying_hits rule: within 0.7 m, a blunt blow of `body_hit` = min(40, 4 x speed) N s on
+  his trunk, charged to the caster; the momentum exchange is the bodies' real contact.
+- **Landing** (the floor, a wall: his speed falls under half its peak, peak >= `impact_min_mps` 6 m/s): Wrecksmith's
+  `Social.landing_blow(drop)` = clamp(2.6 x drop, 8, 52) N s at `Social.landing_point` on the part that took it, through
+  apply_hit (blunt, may not sever), charged to the caster. Falls from height stay Wrecksmith's own (`Fighter._land_hard`).
+- **The arena bound**: the academy's ward stops him (his trunk has continuous collision while he flies, so he never tunnels);
+  the 8 m/s cap keeps any flight under ~7 m.
+
+### 2.9 Determinism and the network
+
+Deterministic: everything is computed in the physics step from the HitEvent and the victim's state (mass, in_air, Ward, cc
+guard), in HitQueue's fixed order; no RNG (Wrecksmith's kick sweep `randf()` is not used); parts in `f.parts` order; loose things
+sorted. The knockback is **gameplay**, so the host decides it (server-authoritative, DESIGN "מה עובר ברשת"). On the wire (when the
+spell net layer lands; it is not on main beyond NetMsg.HIT): the host already sends `NetMsg.HIT` (HitEvent.to_dict()); guests may
+replay it for an immediate local push, but the victim's state can differ on a guest, so the host adds one small message per pushed
+wizard: `{"f": fighter id, "P": [x, y, z] N s snapped to 0.1, "at": hit point snapped to 0.01, "tier": 0..3, "t": host time}`
+(about 40 bytes); the guest applies exactly that, and the body snapshots correct the rest. TK grips send their start and throw.
+Proposed `NetMsg.KNOCK = "knock"` (a contract change for the net task, not this one).
+
+## 3. Known risk: the stagger step
+
+Measured above: standing, his balance holds the trunk so hard that even 2.3 m/s moves him 11 cm, and at 2.5 m/s (felled) he goes
+1.55 m: a cliff where the stagger tier should be. The build must give the stagger tier a **real recovery step**: the impulse on
+every part plus the push-kick release (feet swing, daze) **and** the Fighter's own stepping told the push's way for `reel_s`
+(the gait's step toward where his centre of mass is going: what a man does to not fall, done by the legs' physics). If that cannot
+be had without touching Fighter, the smallest Fighter change is a `reel(dir, t)` that lets the ground ride follow the trunk
+instead of holding it, for t seconds; it is outside apply_hit, so it does not meet the sever / voxel-loss branches.
+The throw distance also saturates near 3.7 m in the prototype (5.5 and 8.0 m/s both): find what brakes the lying body (part
+friction, the down-state control) before tuning the fly tier.
+
+## 4. Today's harm, for the record
+
+Not this task's, noticed by the audit: a medium Burst (24 N s) at 0.5 m does 170 hp of harm summed over parts, and a large charged
+Burst kills at 0.5 m within a second (blast shock + wounds). For the Burst executor (P3-2) and the balance pass.
+
+## 5. Files and hooks
+
+| file | change |
+| --- | --- |
+| scripts/spells/knockback.gd (new, `class_name Knockback extends Node`) | the model (pure statics: `push_of(ev, J, state)`, `tier_of(dv)`, `school_k`, falloff, caps), the impulses (`on_hit(ev, f, part, J, at)`, `on_blast(ev, f)`, `blast_loose(ev, holder)`), TK grip/throw, `ward_k` hook, and the node: grips, flights, impacts, landings, cc guard, each physics step (priority after HitQueue) |
+| scripts/spells/spell_hits.gd | `SpellHits.apply`: one call before `f.apply_hit` for a point hit: `Knockback.on_hit(ev, f, part, J, at)` (it also sets `f.push_t` so apply_hit's nudge stays off) |
+| scripts/spells/hit_queue.gd | `push_area`: one call `Knockback.on_blast(ev, f)` (once per wizard per blast, all parts in the same step: the push is not spread over the queue's one-blow-a-step drain) |
+| scripts/ordan/courtyard.gd | `build`: `knock = Knockback.attach(self)` next to `HitQueue.attach` |
+| scripts/contracts/hit_event.gd | **contract change, needs the lead's OK**: one field `var push: float = NAN` (NAN: from the school's element.push) and `"push"` in to_dict, so the executor can pass the spell's push (subject + payload, polarity sign, perfect). Without it: the school's own push only (an air payload does not push more, no pull) |
+| data/tuning.json | `knockback.*` (added with this doc) |
+| scripts/fighter/fighter.gd | nothing (unless section 3 needs `reel`) |
+
+Branch etiquette: body/sever-anything works in apply_hit's sever side, body/voxel-loss in SpellHits.hit_dict and apply_hit. The
+hooks above are one line each, in SpellHits.apply (above apply_hit's call) and HitQueue.push_area: merge-friendly.
+
+## 6. The executors' side (P3-2..)
+
+A spell executor builds a HitEvent with `mass_kg` and `velocity` (momentum) as today, and sets `push` = `Knockback.push_scale(spec,
+ctx)`: `(1 + school_push_k x abs(spec.push)) x sign(spec.push) x (perfect_push if spec.perfect and not ranked else 1)`. A Burst,
+a Nova or an exploding payload sets `radius_m` and its centre in `point` and goes through `HitQueue.push_area` for every wizard in
+reach, then `Knockback.blast_loose(ev, holder)` once.
+
+## 7. Tests
+
+- Pure logic (tests/data/test_knockback_math.gd, run_suites): the formula on numbers (small / medium / great = rock / stagger /
+  fly for fire; air pushes x2.5 its momentum's; water x1.75), falloff monotone and 0 past r, soft cap and max, ward half, air
+  x1.5, perfect only outside ranked, tier thresholds, TK goes through its own path (never the air path), pull for a negative push.
+- Physics (tests/test_knockback.gd, in GATE.txt, run in chunks of at most 8 tests, one Godot at a time):
+  1. a small bolt rocks him: trunk 0.03-0.15 m, feet < 0.05 m, never down;
+  2. a medium bolt staggers him a step: 0.3-0.9 m, a foot moved >= 0.15 m, never down;
+  3. a great charged bolt throws him: down within 0.1 s, airborne >= 0.4 s, 3-7 m, rises later;
+  4. a Burst at 0.5 / 1.5 / 3 m: knockdown / stagger / nothing, each pushed away from the centre, lift > 0 close;
+  5. air vs fire of the same momentum: air's travel >= 2x fire's, air's harm < fire's;
+  6. in a jump he goes >= 1.4x further than standing for the same bolt;
+  7. a shoulder hit turns him >= 20 degrees, a centre hit < 8;
+  8. a thrown wizard breaks the wood screen and takes a landing blow; the dead are pushed as ragdolls; TK lifts before it throws;
+     the Ward halves; the cc guard holds the second push to a stagger; the same run twice gives the same numbers (2 decimals).
+  Plus the gate's existing suites in chunks (the hooks touch the hit path): test_inner_flesh, test_organs, test_brain,
+  test_arm_cracks, test_torn_off, test_bleed_out, test_landing, test_downs, test_breakable, and the P3-1 hit suites
+  (test_ordan_spell_hits, test_ordan_spell_never_hollow, test_verify_p3_1).
+- The audit probe re-run after the build: its table must land in section 2.4's targets; renders for Guy (one at a time):
+  small / medium / great bolt side by side, a Burst at three distances, a bolt in a jump, TK beside air, a wizard thrown into the
+  wood screen.
