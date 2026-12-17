@@ -1,0 +1,507 @@
+{
+ "doc": "docs/style/sound_style.md section 3: how the game plays the chunk grain bank (art/audio/sfx/chunk_*.wav). Made by tools/gen_sfx.py.",
+ "root": "D",
+ "scale": [
+  0,
+  3,
+  5,
+  7,
+  10
+ ],
+ "a4": 440.0,
+ "n": {
+  "formula": "N = clamp(round(k * F^exp), 1, max); F = voxels freed by the event, summed over sum_ms",
+  "exp": 0.6,
+  "max": 24,
+  "sum_ms": 50,
+  "window_ms": {
+   "formula": "T = min(cap, base + per_log2 * log2(1 + F))",
+   "base": 30,
+   "per_log2": 25,
+   "cap": 350
+  },
+  "onset": {
+   "formula": "t_i = T * (i / N)^curve, +-jitter of the local gap",
+   "curve": 1.6,
+   "jitter": 0.2,
+   "min_ioi_ms": 9
+  },
+  "grain0": "on the impact sample, the largest chunk",
+  "l_only_before": 0.4,
+  "db_per_grain_after_third": -1.5
+ },
+ "size_voxels": {
+  "s": [
+   1,
+   2
+  ],
+  "m": [
+   3,
+   12
+  ],
+  "l": [
+   13,
+   9999
+  ]
+ },
+ "size_mix_default": {
+  "l": 0.15,
+  "m": 0.35,
+  "s": 0.5
+ },
+ "note_choice": "from the physics' fragment masses: heavier chunks take lower notes of the size's set; no mass data: hash of the chunk id",
+ "pitch_scale": "2^(semitones/12) from the render note to the chosen note; never more than 6 semitones; no random detune",
+ "choke": {
+  "duck_db": -6,
+  "ramp_ms": 5,
+  "fast": "only when the inter-onset time is under 15 ms",
+  "always": "every new grain",
+  "never": "none"
+ },
+ "settle_knock": {
+  "min_speed_mps": 1.5,
+  "base_db": -8,
+  "db_per_speed_doubling": 6,
+  "max_db": 0,
+  "per_chunk_min_ms": 120,
+  "per_second_max": 20,
+  "stop_when_sleeping": true
+ },
+ "hitstop": "grain 0 plays at the impact; the others start when time resumes",
+ "voices": {
+  "per_event": 12,
+  "global": 24,
+  "steal": "oldest"
+ },
+ "bus": {
+  "reverb": "court",
+  "rt60_s": 0.4,
+  "wet_db": -21,
+  "pre_delay_ms": 1.5,
+  "early_ms": [
+   3.5,
+   6,
+   9,
+   13,
+   18
+  ],
+  "note": "the one bus with a room: the grain files are dry. The same tight court as the baked knocks (round 1): the room starts inside the knock, no slapback"
+ },
+ "baked_rule": "when a baked file plays for an event, the runtime adds only max(0, N(F) - n_baked) grains",
+ "grain_peak_dbfs": {
+  "l": -2.0,
+  "m": -6.0,
+  "s": -10.0
+ },
+ "materials": {
+  "stone": {
+   "k": 1.2,
+   "render": {
+    "l": "F3",
+    "m": "D4",
+    "s": "C5"
+   },
+   "notes": {
+    "l": [
+     "D3",
+     "F3",
+     "G3",
+     "A3"
+    ],
+    "m": [
+     "C4",
+     "D4",
+     "F4",
+     "G4"
+    ],
+    "s": [
+     "A4",
+     "C5",
+     "D5",
+     "F5"
+    ]
+   },
+   "choke": "fast",
+   "files": {
+    "s": [
+     "chunk_stone_s_1",
+     "chunk_stone_s_2",
+     "chunk_stone_s_3",
+     "chunk_stone_s_4"
+    ],
+    "m": [
+     "chunk_stone_m_1",
+     "chunk_stone_m_2",
+     "chunk_stone_m_3",
+     "chunk_stone_m_4"
+    ],
+    "l": [
+     "chunk_stone_l_1",
+     "chunk_stone_l_2",
+     "chunk_stone_l_3",
+     "chunk_stone_l_4"
+    ]
+   }
+  },
+  "marble": {
+   "k": 1.4,
+   "render": {
+    "l": "C4",
+    "m": "G4",
+    "s": "F5"
+   },
+   "notes": {
+    "l": [
+     "A3",
+     "C4",
+     "D4"
+    ],
+    "m": [
+     "F4",
+     "G4",
+     "A4",
+     "C5"
+    ],
+    "s": [
+     "D5",
+     "F5",
+     "G5",
+     "A5"
+    ]
+   },
+   "choke": "always",
+   "files": {
+    "s": [
+     "chunk_marble_s_1",
+     "chunk_marble_s_2",
+     "chunk_marble_s_3",
+     "chunk_marble_s_4"
+    ],
+    "m": [
+     "chunk_marble_m_1",
+     "chunk_marble_m_2",
+     "chunk_marble_m_3",
+     "chunk_marble_m_4"
+    ],
+    "l": [
+     "chunk_marble_l_1",
+     "chunk_marble_l_2",
+     "chunk_marble_l_3",
+     "chunk_marble_l_4"
+    ]
+   }
+  },
+  "wood": {
+   "k": 0.9,
+   "render": {
+    "l": "F3",
+    "m": "C4",
+    "s": "G4"
+   },
+   "notes": {
+    "l": [
+     "D3",
+     "F3",
+     "G3"
+    ],
+    "m": [
+     "A3",
+     "C4",
+     "D4"
+    ],
+    "s": [
+     "F4",
+     "G4",
+     "A4",
+     "C5"
+    ]
+   },
+   "choke": "fast",
+   "files": {
+    "s": [
+     "chunk_wood_s_1",
+     "chunk_wood_s_2",
+     "chunk_wood_s_3",
+     "chunk_wood_s_4"
+    ],
+    "m": [
+     "chunk_wood_m_1",
+     "chunk_wood_m_2",
+     "chunk_wood_m_3",
+     "chunk_wood_m_4"
+    ],
+    "l": [
+     "chunk_wood_l_1",
+     "chunk_wood_l_2",
+     "chunk_wood_l_3",
+     "chunk_wood_l_4"
+    ]
+   }
+  },
+  "ice": {
+   "k": 1.6,
+   "render": {
+    "l": "C6",
+    "m": "F6",
+    "s": "A6"
+   },
+   "notes": {
+    "l": [
+     "A5",
+     "C6",
+     "D6"
+    ],
+    "m": [
+     "D6",
+     "F6",
+     "G6",
+     "A6"
+    ],
+    "s": [
+     "G6",
+     "A6",
+     "C7",
+     "D7"
+    ]
+   },
+   "choke": "always",
+   "files": {
+    "s": [
+     "chunk_ice_s_1",
+     "chunk_ice_s_2",
+     "chunk_ice_s_3",
+     "chunk_ice_s_4"
+    ],
+    "m": [
+     "chunk_ice_m_1",
+     "chunk_ice_m_2",
+     "chunk_ice_m_3",
+     "chunk_ice_m_4"
+    ],
+    "l": [
+     "chunk_ice_l_1",
+     "chunk_ice_l_2",
+     "chunk_ice_l_3",
+     "chunk_ice_l_4"
+    ]
+   }
+  },
+  "bone": {
+   "k": 1.0,
+   "render": {
+    "l": "C4",
+    "m": "G4",
+    "s": "D5"
+   },
+   "notes": {
+    "l": [
+     "A3",
+     "C4",
+     "D4"
+    ],
+    "m": [
+     "F4",
+     "G4",
+     "A4"
+    ],
+    "s": [
+     "C5",
+     "D5",
+     "F5"
+    ]
+   },
+   "choke": "fast",
+   "files": {
+    "s": [
+     "chunk_bone_s_1",
+     "chunk_bone_s_2",
+     "chunk_bone_s_3",
+     "chunk_bone_s_4"
+    ],
+    "m": [
+     "chunk_bone_m_1",
+     "chunk_bone_m_2",
+     "chunk_bone_m_3",
+     "chunk_bone_m_4"
+    ],
+    "l": [
+     "chunk_bone_l_1",
+     "chunk_bone_l_2",
+     "chunk_bone_l_3",
+     "chunk_bone_l_4"
+    ]
+   }
+  },
+  "flesh": {
+   "k": 0.6,
+   "render": {
+    "l": "F2",
+    "m": "C3",
+    "s": "G3"
+   },
+   "notes": {
+    "l": [
+     "D2",
+     "F2",
+     "G2"
+    ],
+    "m": [
+     "A2",
+     "C3",
+     "D3"
+    ],
+    "s": [
+     "F3",
+     "G3",
+     "A3"
+    ]
+   },
+   "choke": "never",
+   "files": {
+    "s": [
+     "chunk_flesh_s_1",
+     "chunk_flesh_s_2",
+     "chunk_flesh_s_3",
+     "chunk_flesh_s_4"
+    ],
+    "m": [
+     "chunk_flesh_m_1",
+     "chunk_flesh_m_2",
+     "chunk_flesh_m_3",
+     "chunk_flesh_m_4"
+    ],
+    "l": [
+     "chunk_flesh_l_1",
+     "chunk_flesh_l_2",
+     "chunk_flesh_l_3",
+     "chunk_flesh_l_4"
+    ]
+   }
+  },
+  "ward": {
+   "k": 1.5,
+   "render": {
+    "l": "F4",
+    "m": "F5",
+    "s": "F6"
+   },
+   "notes": {
+    "l": [
+     "D4",
+     "F4",
+     "A4"
+    ],
+    "m": [
+     "D5",
+     "F5",
+     "A5"
+    ],
+    "s": [
+     "D6",
+     "F6",
+     "A6"
+    ]
+   },
+   "choke": "always",
+   "files": {
+    "s": [
+     "chunk_ward_s_1",
+     "chunk_ward_s_2",
+     "chunk_ward_s_3",
+     "chunk_ward_s_4"
+    ],
+    "m": [
+     "chunk_ward_m_1",
+     "chunk_ward_m_2",
+     "chunk_ward_m_3",
+     "chunk_ward_m_4"
+    ],
+    "l": [
+     "chunk_ward_l_1",
+     "chunk_ward_l_2",
+     "chunk_ward_l_3",
+     "chunk_ward_l_4"
+    ]
+   }
+  }
+ },
+ "events": {
+  "world_column_crack": {
+   "chunk": "baked",
+   "material": "stone",
+   "F": 30,
+   "n_baked": 9
+  },
+  "world_column_crash": {
+   "chunk": "baked",
+   "material": "stone",
+   "F": 150,
+   "n_baked": 24
+  },
+  "world_rubble": {
+   "chunk": "baked",
+   "material": "stone",
+   "F": 12,
+   "n_baked": 7
+  },
+  "world_wood_hit": {
+   "chunk": "baked",
+   "material": "wood",
+   "F": 8,
+   "n_baked": 3,
+   "note": "take 3 is the break take"
+  },
+  "cast_ward_crack": {
+   "chunk": "baked",
+   "material": "ward",
+   "F": 30,
+   "n_baked": 12
+  },
+  "cast_placeholder_impact": {
+   "chunk": "baked",
+   "material": "stone",
+   "F": 12,
+   "n_baked": 5
+  },
+  "body_flesh_hit": {
+   "chunk": "runtime",
+   "material": "flesh",
+   "n_baked": 0
+  },
+  "body_bone_crack": {
+   "chunk": "runtime",
+   "material": "bone",
+   "n_baked": 3
+  },
+  "body_sever": {
+   "chunk": "runtime",
+   "material": [
+    "flesh",
+    "bone"
+   ],
+   "n_baked": 2,
+   "after_hitstop": true
+  },
+  "body_cut": {
+   "chunk": "runtime",
+   "material": "flesh",
+   "n_baked": 0
+  },
+  "body_stab": {
+   "chunk": "runtime",
+   "material": "flesh",
+   "n_baked": 0
+  },
+  "voxel_break": {
+   "chunk": "runtime",
+   "material": "by the voxel's material",
+   "n_baked": 0,
+   "note": "breakables, ice, the Ward breaking, bodies: no baked file, the bank alone"
+  }
+ },
+ "missing_events_for_the_event_owner": [
+  "full-charge click (stone M on D4 + a D5 partial, 80 ms)",
+  "rhythm-chain cue (wood M knock climbing root/fifth/octave; the third adds the Ward M triad)",
+  "final-test cue (the Ward hum's 4-step power-down: D5 A4 F4 D4, 70 ms a step)"
+ ]
+}

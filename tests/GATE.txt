@@ -79,3 +79,4 @@ test_ordan_magister
 test_verify_step2
 test_ordan_conducting
 test_verify_conduct
+test_ds_room

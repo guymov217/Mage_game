@@ -4,7 +4,7 @@ extends SceneTree
 ##   godot --headless --path . --script res://tests/run_suites.gd -- recognizer   # suites whose file name contains "recognizer"
 ## Exit code 0 when everything passes. Deterministic: each suite gets seed(1234) before every test.
 
-const ROOTS := ["res://tests/casting", "res://tests/data"]
+const ROOTS := ["res://tests/casting", "res://tests/data", "res://tests/destruction"]
 
 
 func _init() -> void:
