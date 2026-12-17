@@ -14,7 +14,10 @@ written to art/voxel/lib_*.glb. All of it is our own code: no texture files, no 
     lib_bookcase (+_chunks)       a tall double-sided bookcase, cover (chunks: frame pieces and book rows, tagged _bk)
     lib_table (+_chunks)          a reading table with its desk, chairs pushed under, books, sheets, an unlit lantern
     lib_shelf_wall (+_chunks)     an aisle wall-shelf unit, three sections, a rolling ladder
-    lib_shelf_end (+_chunks)      an end-wall shelf with its ladder
+    lib_shelf_end (+_chunks)      an end-wall shelf with its ladder (calm books: beside the foe's backdrop)
+    lib_shelf_gallery (+_chunks)  the wall-shelf unit for the gallery level (calm books, fewer triangles)
+    lib_lectern (+_chunks)        the duel register on its lectern (illegible tallies)
+    lib_buckets (+_chunks)        a sand bucket and a water bucket by a door
     lib_balustrade (+_chunks)     a gallery balustrade (two bays between upper piers)
     lib_cart, lib_globe, lib_scroll_rack, lib_cabinet (+_chunks)    the aisle props that break
     lib_carrel, lib_desk          drawing only (the gallery's reading places, the librarian's desk)
@@ -47,24 +50,24 @@ OUT = G.OUT
 
 # ---- palette (sRGB albedo; docs/maps/great_library.md "Material language"). Nothing saturated.
 LIME = (0.45, 0.42, 0.38)          # warm grey limestone ashlar
-LIME_FLOOR = (0.46, 0.43, 0.39)
+LIME_FLOOR = (0.52, 0.49, 0.45)    # (lifted: the lane floor's median reads 0.16-0.20 lit, the bar's band)
 LIME_CALM = (0.31, 0.29, 0.265)    # the end-wall backdrop behind a spawn (darker, calmer)
 SLATE = (0.24, 0.24, 0.27)
 PLASTER = (0.50, 0.48, 0.44)
-OAK = (0.35, 0.24, 0.15)
-WALNUT = (0.25, 0.17, 0.11)
+OAK = (0.34, 0.255, 0.18)          # (wood a little greyer than nature: lit by candles it stays under the bar's saturation 0.45)
+WALNUT = (0.24, 0.178, 0.128)
 PARCH = (0.78, 0.72, 0.58)
 PAGE = (0.70, 0.645, 0.52)
-BRASS = (0.55, 0.42, 0.23)
+BRASS = (0.53, 0.43, 0.28)
 IRON = (0.12, 0.12, 0.13)
 LEAD = (0.30, 0.31, 0.33)
-LEATHER = (0.30, 0.20, 0.13)
+LEATHER = (0.30, 0.215, 0.155)
 INK = (0.08, 0.08, 0.10)
 CANDLE = (0.86, 0.82, 0.70)
 FLAME = (1.0, 0.70, 0.34)
 FLAME_CORE = (1.0, 0.86, 0.56)
 STARPANEL = (0.15, 0.17, 0.22)
-SPINES = [(0.36, 0.17, 0.15), (0.22, 0.27, 0.18), (0.17, 0.20, 0.30), (0.52, 0.40, 0.27), (0.30, 0.22, 0.16), (0.58, 0.53, 0.42)]
+SPINES = [(0.34, 0.19, 0.17), (0.22, 0.27, 0.19), (0.18, 0.205, 0.29), (0.50, 0.41, 0.30), (0.30, 0.225, 0.17), (0.58, 0.53, 0.42)]
 SPINE_W = [0.22, 0.16, 0.18, 0.16, 0.22, 0.06]
 GILT = (0.58, 0.48, 0.30)
 
@@ -78,6 +81,7 @@ CROWN = 12.0
 VR = (HZ * HZ + (CROWN - SPRING) ** 2) / (2 * (CROWN - SPRING))   # the vault's radius (a segment through (+-9, 8) and (0, 12))
 VC = CROWN - VR                    # its centre's height
 PIERS = [-9.0, -6.0, -3.0, 0.0, 3.0, 6.0, 9.0]
+TABLE_Z = 1.8                      # lib.table_z_m: A's table at (-3.4, +z), B's at (3.4, -z)
 WINDOWS = [-4.5, -1.5, 1.5, 4.5]
 PANELS = [-7.5, 7.5]
 
@@ -118,6 +122,9 @@ def shade_rgb(base, k):
 
 # ================================================================================================ books
 
+SIMPLE_BOOKS = [False]   # the gallery's shelves (seen from 5 m and more): a set of books one shade, no bands, none pushed in
+
+
 def book_run(s, x0, x1, y0, hmax, zf, depth, face, rng, folio=False, axis=0, mat="cloth"):
     """A shelf's row of books between x0 and x1 (along `axis`, 0 = x), standing on y0, at most hmax tall, their spines at
     the front plane zf facing `face` (+1: +z), `depth` deep. Sets of 3-12 of one colour and height, gaps, a leaning book,
@@ -153,8 +160,8 @@ def book_run(s, x0, x1, y0, hmax, zf, depth, face, rng, folio=False, axis=0, mat
             h = int(round(rng.uniform(0.21, 0.32) / vs))
         h = min(h, jmax)
         n = int(rng.integers(3, 13))
-        banded = rng.random() < 0.55
-        gilt = rng.random() < 0.45
+        banded = rng.random() < 0.55 and not SIMPLE_BOOKS[0]
+        gilt = rng.random() < 0.45 and not SIMPLE_BOOKS[0]
         thick = 2 if (folio or rng.random() < 0.25) and vs < 0.06 else 1
         if rng.random() < 0.02 * 3 and i + 6 < i1:
             # A lying stack: 3-4 books flat, each a layer of its own colour.
@@ -177,6 +184,9 @@ def book_run(s, x0, x1, y0, hmax, zf, depth, face, rng, folio=False, axis=0, mat
             push = int(rng.random() < 0.3)          # some books pushed in a voxel deeper
             lean = rng.random() < 0.04 and i + thick + 1 < i1
             c = base * (1.0 + 0.05 * (rng.random() - 0.5))
+            if SIMPLE_BOOKS[0]:
+                push = 0
+                c = base
             for t in range(thick):
                 for jj in range(hb):
                     sh = 0
@@ -229,7 +239,8 @@ def lib_floor(s):
     # Worn: lighter and smoother along the meridian and round the tables (soft, in two steps).
     wear = np.clip(1.0 - np.abs(Z) / 0.9, 0, 1) * (np.abs(X) < 5.4)
     for tx in (-3.4, 3.4):
-        d = np.maximum(np.abs(X - tx) - 0.5, 0) + np.maximum(np.abs(Z) - 1.4, 0)
+        tz = -np.sign(tx) * TABLE_Z
+        d = np.maximum(np.abs(X - tx) - 0.5, 0) + np.maximum(np.abs(Z - tz) - 1.4, 0)
         wear = np.maximum(wear, np.clip(1.0 - d / 0.7, 0, 1) * 0.8)
     wear = np.round(wear * 2) / 2
     rgb = rgb * (1.0 + 0.06 * wear)[..., None]
@@ -245,6 +256,11 @@ def lib_floor(s):
     band &= nave
     bsh = hash3(np.floor(Z / 0.6).astype(np.int64), np.floor(X).astype(np.int64), 0, 706)
     rgb[band] = np.array(SLATE) * (1.0 + 0.05 * (bsh[band] - 0.5))[:, None] * 1.25
+    # In the lane (|z| <= 3, the calm the bar asks for) the band is only a shade under the slab (within 0.04 luma),
+    # fading to the full slate over the next 0.6 m.
+    calm = np.clip((np.abs(Z) - 3.0) / 0.6, 0.0, 1.0)
+    slab = np.array(LIME_FLOOR) * 0.9
+    rgb[band] = rgb[band] * calm[band][:, None] + slab[None, :] * (1.0 - calm[band][:, None])
     mat = np.full(X.shape, V.MAT_ID["stone"], np.uint32)
     # The meridian (brass, 1 voxel) along z = 0, interrupted by the cistern; diamonds every 1.5 m; dials; bow bars.
     brass = np.zeros(X.shape, bool)
@@ -267,15 +283,23 @@ def lib_floor(s):
         u = Z * sx
         v = -dx * sx
         brass |= mark(u, v + 0.05, 0.14, 0.055) & (r < 0.45)
-        # The bow bar, 0.6 m across the meridian, in front of the dial.
-        brass |= (np.abs(X - sx * 4.85) < 0.035) & (np.abs(Z) < 0.3)
-    rgb[slate_disc] = np.array(SLATE) * 1.1
-    rgb[slate_disc & joint] = np.array(SLATE) * 1.1
-    rgb[brass] = np.array(BRASS)
+        # Two brass studs in front of the dial (never a bar across the meridian: no '+', a casting glyph).
+        for zz in (-0.22, 0.22):
+            brass |= np.sqrt((X - sx * 4.85) ** 2 + (Z - zz) ** 2) < 0.05
+    # The dial's field: a dressed limestone a step darker than the slabs (a marked rondel, not a hole), its brass bright.
+    rgb[slate_disc] = np.array(LIME_FLOOR) * 0.78
+    rgb[brass] = np.array(BRASS) * 1.2
+    # A repaired slab by each spawn (point-symmetric, behind the dial's left hand): newer stone, a touch paler and
+    # cleaner, flush, low contrast (where the duels wear the floor out).
+    for sx in (-1.0, 1.0):
+        cx, cz = sx * 7.2, sx * 1.2
+        rep_ = (np.abs(X - cx) < 0.6) & (np.abs(Z - cz) < 0.6)
+        rgb[rep_] = np.array(LIME_FLOOR) * 1.04
+        rgb[rep_ & ((np.abs(np.abs(X - cx) - 0.575) < 0.026) | (np.abs(np.abs(Z - cz) - 0.575) < 0.026))] = np.array(LIME_FLOOR) * 0.93
     mat[brass] = V.MAT_ID["bronze"]
     # An old ink stain by each table (point-symmetric), soft edged.
     for sx in (-1.0, 1.0):
-        cx, cz = sx * 3.05, sx * -1.75
+        cx, cz = sx * 3.05, -sx * (TABLE_Z + 1.75)
         d = np.sqrt((X - cx) ** 2 + ((Z - cz) * 1.4) ** 2) + 0.05 * vnoise(X, Z, 0, 0.12, 707)
         rgb[d < 0.16] = rgb[d < 0.16] * 0.62
         rgb[(d >= 0.16) & (d < 0.22)] *= 0.8
@@ -286,14 +310,15 @@ def lib_floor(s):
     a_rgb = np.array(LIME_FLOOR) * 0.8 * (1.0 + 0.08 * sh2[sid2])[..., None]
     a_rgb[dist2 < 0.05] *= 0.8
     rgb[aisle] = a_rgb[aisle]
-    # The runnels: x = 0 from z = +-1.3 to the catch basins; a slate kerb, an iron grate (bars along x every 10 cm).
+    # The runnels: x = 0 from z = +-3 (under the floor in the lane: out of the calm) to the catch basins; a limestone
+    # kerb, a mid-grey iron grate (bars along x every 10 cm), never a black line across the view.
     keep = np.ones(X.shape, bool)
-    run = (np.abs(X) < 0.2) & (np.abs(Z) > 1.25) & (np.abs(Z) < 8.2)
+    run = (np.abs(X) < 0.2) & (np.abs(Z) > 3.0) & (np.abs(Z) < 8.2)
     kerb = run & (np.abs(X) >= 0.15)
-    rgb[kerb] = np.array(SLATE) * 1.05
+    rgb[kerb] = np.array(LIME_FLOOR) * 0.75
     slot = run & (np.abs(X) < 0.15)
     bar = slot & (np.mod(np.floor(np.abs(Z) / s.vs).astype(np.int64), 2) == 0)
-    rgb[bar] = np.array(IRON) * 1.4
+    rgb[bar] = (0.33, 0.33, 0.34)
     mat[bar] = V.MAT_ID["iron"]
     keep &= ~(slot & ~bar)
     cells = (mat << 24) | pack("stone", rgb.reshape(-1, 3)).reshape(X.shape) & 0xFFFFFF
@@ -571,6 +596,14 @@ def lib_bookcase(s):
     for sx in (-1.0, 1.0):
         mk = mark(z, y - 1.9, 0.12, 0.05) & (np.abs(x - sx * (hx - 0.025)) < 0.026)
         s.carve(F(s, mk))
+    # A duel's old damage on the +x end: two lower boards replaced with paler new oak, and above them the scorch the
+    # fire left, faded to a soft brown-black where the old wood was kept (storytelling: duels are fought here).
+    endx = ends & (x > 0)
+    newp = endx & (y >= 0.25) & (y < 0.85) & (z > -0.05)
+    s.recolor(F(s, newp), G.planks("wood", shade_rgb(OAK, 1.32), along=1, width=0.2, var=0.04, seed=769, vs=0.05))
+    sc_d = np.sqrt(((z - 0.08) / 0.2) ** 2 + ((y - 1.05) / 0.4) ** 2) + 0.25 * vnoise(z, y, x, 0.1, 768)
+    s.recolor(F(s, endx & (sc_d < 0.75) & ~(F(s, (y >= 0.25) & (y < 0.85) & (z > -0.05)))), pack("wood", (0.11, 0.085, 0.07)))
+    s.recolor(F(s, endx & (sc_d >= 0.75) & (sc_d < 1.05) & ~(F(s, (y >= 0.25) & (y < 0.85) & (z > -0.05)))), pack("wood", shade_rgb(OAK, 0.6)))
     rng = np.random.default_rng(767)
     for face in (1, -1):
         for k, by in enumerate(CASE_BOARDS[:-1]):
@@ -739,11 +772,26 @@ def lib_shelf_wall(s):
     shelf_unit(s, [(-4.2, -1.65), (-1.35, 1.35), (1.65, 4.2)], 2.9, 0.45, 781, [0], rows)
 
 
+def lib_shelf_gallery(s):
+    """The same wall-shelf unit for the gallery level (seen from the nave floor, 5 m and more away, mostly through the
+    balustrade): each set of books one shade, no spine bands or gilt (a third fewer triangles)."""
+    SIMPLE_BOOKS[0] = True
+    try:
+        lib_shelf_wall(s)
+    finally:
+        SIMPLE_BOOKS[0] = False
+
+
 def lib_shelf_end(s):
-    """An end-wall shelf 2.9 m long, 3.2 m tall, 0.45 m deep, its front +z, with its ladder."""
+    """An end-wall shelf 2.9 m long, 3.2 m tall, 0.45 m deep, its front +z, with its ladder. It stands beside the
+    foe's backdrop (the end wall behind a spawn), so its books are calm: each set one shade, no bands or gilt."""
     G.PER_VOX[0] = True
     rows = [0.18, 0.62, 0.98, 1.34, 1.70, 2.06, 2.42, 2.78, 3.05]
-    shelf_unit(s, [(-1.45, 1.45)], 3.2, 0.45, 791, [0], rows)
+    SIMPLE_BOOKS[0] = True
+    try:
+        shelf_unit(s, [(-1.45, 1.45)], 3.2, 0.45, 791, [0], rows)
+    finally:
+        SIMPLE_BOOKS[0] = False
 
 
 def shelf_labels(s, nsec_edges, rows):
@@ -987,6 +1035,63 @@ def lib_cistern(s):
     s.put(s.seg_mask((1.2, 0.56, 0.0), (1.2, 0.56, 0.25), 0.02), pack("stone", shade_rgb(LIME, 0.9)))
 
 
+def lib_lectern(s):
+    """The duel register on its lectern (storytelling: duels are fought here, and since long ago): a walnut post on a
+    cross foot, a sloped oak desk (high at the back, -z), the register open on it, its two pages filled with illegible
+    tally strokes and dots in columns (never letters), a brass reading chain, a second, older volume on the shelf under
+    the desk. 0.6 x 0.5 m, 1.15 m tall; the reader stands on its +z side."""
+    x, y, z = s.grids()
+    G.PER_VOX[0] = True
+    s.put(F(s, (np.abs(x) < 0.04) & (np.abs(z) < 0.04) & (y < 0.95)), G.grain("wood", WALNUT, along=1, seed=891))
+    s.put(F(s, ((np.abs(x) < 0.28) & (np.abs(z) < 0.04) | (np.abs(z) < 0.22) & (np.abs(x) < 0.04)) & (y < 0.06)), pack("wood", shade_rgb(WALNUT, 0.9)))
+    s.put(F(s, (np.abs(x) < 0.2) & (np.abs(z) < 0.16) & (y >= 0.5) & (y < 0.54)), pack("wood", OAK))
+    for k in range(3):
+        s.put(F(s, (np.abs(x + 0.1 - 0.06 * k) < 0.025) & (np.abs(z) < 0.12) & (y >= 0.54) & (y < 0.8 - 0.04 * k)), pack("cloth", SPINES[(k * 2) % len(SPINES)]))
+    slope = 0.95 + (-z) * 0.55                  # the desk's top, rising toward -z
+    desk = (np.abs(x) < 0.3) & (np.abs(z) < 0.22) & (y >= slope - 0.05) & (y < slope)
+    s.put(F(s, desk), G.planks("wood", OAK, along=0, width=0.11, seed=892, vs=0.025))
+    s.put(F(s, (np.abs(x) < 0.3) & (z > 0.2) & (z < 0.24) & (y >= slope - 0.02) & (y < slope + 0.03)), pack("wood", WALNUT))
+    page = (np.abs(x) < 0.25) & (np.abs(z) < 0.17) & (y >= slope) & (y < slope + 0.025) & (np.abs(x) > 0.012)
+    s.put(F(s, page), pack("plaster", PAGE))
+    # The entries: short strokes in two columns per page, a dot after each (illegible, our own marks).
+    ix, iy, iz = ids(s)
+    row = np.floor((z + 0.15) / 0.035)
+    col = np.floor((np.abs(x) - 0.03) / 0.1)
+    h = hash3(row.astype(np.int64), (col + 7 * (x > 0)).astype(np.int64), 0, 893)
+    stroke = page & (np.mod((z + 0.15), 0.035) < 0.012) & (np.mod(np.abs(x) - 0.03, 0.1) < 0.05 + 0.03 * h) & (z < 0.14) & (z > -0.15)
+    s.recolor(F(s, stroke), pack("plaster", INK))
+    s.recolor(F(s, page & (np.abs(np.mod(np.abs(x) - 0.03, 0.1) - 0.085) < 0.0125) & (np.mod((z + 0.15), 0.035) < 0.012) & (z < 0.14)), pack("plaster", shade_rgb(INK, 2.5)))
+    s.put(F(s, (np.abs(x) < 0.012) & (np.abs(z) < 0.18) & (y >= slope) & (y < slope + 0.03)), pack("cloth", LEATHER))
+    s.put(s.seg_mask((0.29, slope_at(-0.15), -0.15), (0.32, 0.6, -0.05), 0.008), pack("bronze", BRASS))
+
+
+def slope_at(zz):
+    return 0.95 + (-zz) * 0.55
+
+
+def lib_buckets(s):
+    """By a door: the fire buckets (storytelling: duels burn things): an oak sand bucket with iron hoops, its sand
+    pale and dimpled, and a leather water bucket, darker, the water a black disc; a scoop leaning on them. 0.9 x 0.45 m,
+    0.45 m tall."""
+    x, y, z = s.grids()
+    G.PER_VOX[0] = True
+    for cx, leather in ((-0.22, False), (0.22, True)):
+        r = np.sqrt((x - cx) ** 2 + z ** 2)
+        rr = 0.17 + 0.02 * (y / 0.42)
+        wall = (r < rr) & (r >= rr - 0.035) & (y < 0.42)
+        bottom = (r < rr) & (y < 0.04)
+        if leather:
+            s.put(F(s, wall | bottom), pack("cloth", shade_rgb(LEATHER, 0.85)))
+            s.put(F(s, (r < rr - 0.03) & (y >= 0.33) & (y < 0.36)), pack("stone", (0.05, 0.07, 0.08)))
+        else:
+            s.put(F(s, wall | bottom), G.planks("wood", OAK, along=1, width=0.07, seed=901, vs=0.025))
+            s.put(F(s, (r < rr - 0.03) & (y >= 0.3) & (y < 0.36 - 0.03 * (np.sin(x * 40) * np.cos(z * 37) > 0.4))), pack("plaster", (0.62, 0.58, 0.5)))
+        for hy in (0.08, 0.34):
+            s.put(F(s, (r < rr + 0.012) & (r >= rr - 0.01) & (np.abs(y - hy) < 0.018)), pack("iron", IRON))
+        s.put(s.seg_mask((cx - 0.19, 0.42, 0.0), (cx + 0.19, 0.43, 0.12), 0.008), pack("iron", IRON))   # the bail, laid down
+    s.put(s.seg_mask((0.42, 0.02, 0.12), (0.3, 0.43, 0.14), 0.018), G.grain("wood", shade_rgb(OAK, 1.1), along=1, seed=902))
+
+
 def lib_basin(s):
     """A catch basin (in an aisle, against the outer wall): a stone trough 0.5 x 0.4 m, 0.4 m high, its water dark."""
     x, y, z = s.grids()
@@ -1158,6 +1263,7 @@ MODELS = {
     "lib_table": ((-0.55, 0.0, -1.45), (0.55, 1.1, 1.45), lib_table, 0.025),
     "lib_shelf_wall": ((-4.25, 0.0, -0.25), (4.25, 2.95, 1.25), lib_shelf_wall, 0.05),
     "lib_shelf_end": ((-1.5, 0.0, -0.25), (1.5, 3.25, 1.25), lib_shelf_end, 0.05),
+    "lib_shelf_gallery": ((-4.25, 0.0, -0.25), (4.25, 2.95, 1.25), lib_shelf_gallery, 0.05),
     "lib_balustrade": ((-4.3, 0.0, -0.15), (4.3, 1.0, 0.15), lib_balustrade, 0.05),
     "lib_cart": ((-0.55, 0.0, -0.3), (0.55, 1.0, 0.3), lib_cart, 0.025),
     "lib_globe": ((-0.42, 0.0, -0.42), (0.42, 0.95, 0.42), lib_globe, 0.025),
@@ -1167,6 +1273,8 @@ MODELS = {
     "lib_desk": ((-0.9, 0.0, -0.45), (0.9, 1.35, 0.45), lib_desk, 0.025),
     "lib_cistern": ((-1.6, 0.0, -1.6), (1.6, 0.6, 1.6), lib_cistern, 0.05),
     "lib_basin": ((-0.3, 0.0, -0.25), (0.3, 0.45, 0.25), lib_basin, 0.05),
+    "lib_lectern": ((-0.35, 0.0, -0.3), (0.35, 1.2, 0.3), lib_lectern, 0.0125),
+    "lib_buckets": ((-0.45, 0.0, -0.25), (0.45, 0.45, 0.25), lib_buckets, 0.025),
     "lib_spiral": ((-0.95, 0.0, -0.95), (0.95, 4.6, 0.95), lib_spiral, 0.05),
     "lib_chandelier": ((-1.0, -0.45, -1.0), (1.0, 4.9, 1.0), lib_chandelier, 0.025),
     "lib_sconce": ((-0.16, -0.2, 0.0), (0.16, 0.26, 0.18), lib_sconce, 0.0125),
@@ -1184,12 +1292,15 @@ CHUNKS = {
     "lib_bookcase": dict(labels=bookcase_labels, fresh=(0.62, 0.46, 0.30)),
     "lib_shelf_wall": dict(labels=lambda s: shelf_labels(s, [(-4.2, -1.65), (-1.35, 1.35), (1.65, 4.2)], SHELF_ROWS), fresh=(0.62, 0.46, 0.30)),
     "lib_shelf_end": dict(labels=lambda s: shelf_labels(s, [(-1.45, 1.45)], END_ROWS), fresh=(0.62, 0.46, 0.30)),
+    "lib_shelf_gallery": dict(labels=lambda s: shelf_labels(s, [(-4.2, -1.65), (-1.35, 1.35), (1.65, 4.2)], SHELF_ROWS), fresh=(0.62, 0.46, 0.30)),
     "lib_table": dict(k=12, seed=31, fresh=(0.66, 0.5, 0.33)),
     "lib_balustrade": dict(labels=lambda s: bins_labels(s, 0, [-4.3, -3.0, -1.75, -0.6, 0.6, 1.75, 3.0, 4.3]), fresh=(0.66, 0.5, 0.33)),
     "lib_cart": dict(k=8, seed=35, fresh=(0.66, 0.5, 0.33)),
     "lib_globe": dict(k=7, seed=37, fresh=(0.66, 0.5, 0.33)),
     "lib_scroll_rack": dict(k=9, seed=39, fresh=(0.66, 0.5, 0.33)),
     "lib_cabinet": dict(k=8, seed=41, fresh=(0.66, 0.5, 0.33)),
+    "lib_lectern": dict(k=6, seed=43, fresh=(0.66, 0.5, 0.33)),
+    "lib_buckets": dict(k=6, seed=47, fresh=(0.66, 0.5, 0.33)),
 }
 
 
@@ -1249,12 +1360,52 @@ def export_labeled(name, sc, lab, tags, fresh, amount=0.5, seed=1):
     return n
 
 
+# Faces no camera inside the hall ever sees, dropped at export: (axis, sign, plane) culls a face whose normal is
+# `sign` along `axis` when sign * its plane >= sign * plane (the backs of the wall shelves against the wall, the
+# outer faces of the outer walls, everything facing up above the vault's springing).
+CULL = {
+    "lib_shelf_wall": [(2, -1, -0.2)],
+    "lib_shelf_end": [(2, -1, -0.2)],
+    "lib_shelf_gallery": [(2, -1, -0.2)],
+    "lib_wall_side": [(2, -1, -HZ - 0.7), (1, 1, 8.5)],
+    "lib_wall_end": [(0, 1, HX + 0.7), (1, 1, 8.5)],
+    "lib_vault": [(1, 1, 8.5)],
+    "lib_arcade": [(1, 1, 8.5)],
+}
+# The per-voxel shading of stone, wood, iron and brass is snapped to steps of QUANT/255 per channel before meshing: the
+# grain and the weathering stay, and the greedy mesher merges the runs the snapping makes equal (about half the
+# triangles of a shelf). Book cloth and flames keep every shade.
+QUANT = 10
+
+
+def quantize(sc):
+    c = sc.c
+    m = c >> 24
+    sel = (c != 0) & (m != V.MAT_ID["cloth"]) & (m != V.MAT_ID["ember"])
+    q = lambda v: np.clip(np.round(v.astype(np.float32) / QUANT) * QUANT, 0, 255).astype(np.uint32)
+    r, g, b = q((c >> 16) & 255), q((c >> 8) & 255), q(c & 255)
+    sc.c[...] = np.where(sel, (m.astype(np.uint32) << 24) | (r << 16) | (g << 8) | b, c).astype(c.dtype)
+
+
+def export_culled(name, sc):
+    pos, nrm, col, ao = V.mesh(sc)
+    keep = np.ones(len(pos), bool)
+    for ax, sg, pl in CULL.get(name, []):
+        plane = pos[:, 0, ax]
+        keep &= ~((nrm[:, 0] == ax) & (nrm[:, 1] == sg) & (sg * plane >= sg * pl - 1e-4))
+    prims = V.primitives((pos[keep], nrm[keep], col[keep], ao[keep]))
+    meshes = {name: {m: arr for (g, m), arr in prims.items()}}
+    tris = V.write_glb(os.path.join(OUT, name + ".glb"), meshes, sc.vs)
+    print("%s.glb: %d triangles (%d faces culled)" % (name, tris, int((~keep).sum())))
+
+
 def build(name):
     lo, hi, fn, vs = MODELS[name]
     sc = V.Sculpt(vs, lo, hi)
     G.PER_VOX[0] = True
     fn(sc)
-    M.export(name, sc)
+    quantize(sc)
+    export_culled(name, sc)
     if name in CHUNKS:
         spec = dict(CHUNKS[name])
         if "labels" in spec:

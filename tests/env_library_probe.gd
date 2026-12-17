@@ -11,7 +11,13 @@ extends Node3D
 ##                  white-lit on black (val_<z>_AB_mask.png ...), for tools/lib_value_check.py
 ##   MOVIE=1        no stills: the flythrough (from the west door along the meridian, rising past the chandeliers to the
 ##                  gallery, turning to look down on the duel), 13 s, for --write-movie
-##   RENDERPERF=1   drawn: 60 frames from the overview, then 60 from A's magister view; prints RPERF wall-clock ms per
+##   STILLS=a,b     only those of the stills above, and also: lib_low (the lane at a man's knee height, from behind A),
+##                  lib_fire (A's magister view, B's fire trace drawn in the world), lib_ice (B's view, A's ice trace);
+##                  lib_break1/lib_break2 are taken from the foe's (B's) side of the struck bookcase
+##   SAME_ROBE=1    (with VALUE) both duellists in robe A's colour: the map's own fairness, robes aside
+##   COLLIDERS=file headless: writes every collider's box, the spawns, the cover, the water and the hazards as JSON (for
+##                  tools/lib_rules_sheet.py, the top-down rules sheet drawn from the real colliders)
+##   RENDERPERF=1   drawn: 120 frames each from the overview, A's and B's magister views; prints RPERF wall-clock ms per
 ##                  frame and the viewport's measured render time (cpu, gpu), for the lavapipe comparison with MAP=courtyard
 ##   PERF=1         headless: 600 physics ticks with both wizards after 1 s of settling; prints PERF mean / p99 (ms)
 ## Prints HASH (the bodies' state) and COUNTS at the end: two runs must print the same.
@@ -39,6 +45,36 @@ func _ready() -> void:
 	seed(11)
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	var headless := DisplayServer.get_name() == "headless"
+	if value_z != "":
+		value_list = Array(value_z.split(","))
+		if not _next_value():
+			print("VALUE all done")
+			get_tree().quit(0)
+			return
+	_make_lib(headless)
+	cam = lib.get("cam")
+	_counts()
+	if OS.get_environment("COLLIDERS") != "" and map == "library":
+		_dump_colliders(OS.get_environment("COLLIDERS"))
+		_end()
+
+
+## VALUE=-3,-1.5,0,1.5,3: the positions in turn, one process (the map rebuilt for each; a position whose four frames
+## are already in SHOT_DIR is skipped, so a run that was stopped resumes where it was).
+var value_list: Array = []
+
+func _next_value() -> bool:
+	while not value_list.is_empty():
+		var z := String(value_list.pop_front()).strip_edges()
+		var tag := z.replace(".", "p").replace("-", "m")
+		if FileAccess.file_exists(shot_dir.path_join("val_%s_BA_mask.png" % tag)):
+			continue
+		value_z = z
+		return true
+	return false
+
+
+func _make_lib(headless: bool) -> void:
 	var t0 := Time.get_ticks_usec()
 	if map == "courtyard":
 		var c := Courtyard.new()
@@ -46,6 +82,8 @@ func _ready() -> void:
 		c.build(headless)
 		lib = c
 	else:
+		# (memory on a shared machine: no chunk models warmed unless a still breaks something)
+		GreatLibrary.warm_chunks = movie or (value_z == "" and (stills_only == "" or "lib_break" in stills_only)) or perf
 		var g := GreatLibrary.new()
 		add_child(g)
 		g.build(headless)
@@ -54,10 +92,42 @@ func _ready() -> void:
 			var z := float(value_z)
 			(g.spawns[0] as Marker3D).position = Vector3(-6.0, 0.0, -z)
 			(g.spawns[1] as Marker3D).position = Vector3(6.0, 0.0, z)
+			if OS.get_environment("SAME_ROBE") == "1":
+				var ra := Color.hex(Tuning.i("look.robe_a_hex") << 8 | 0xff)
+				g.robe_override = [ra, ra]
 	print("BUILD %s %.1f ms" % [map, (Time.get_ticks_usec() - t0) / 1000.0])
 	lib.call("spawn_duelists")
-	cam = lib.get("cam")
-	_counts()
+
+
+func _dump_colliders(path: String) -> void:
+	var g := lib as GreatLibrary
+	var out := {"bodies": [], "spawns": [], "lane": [9.0, 3.0], "cam_r": 3.9}
+	for b in g.statics + g.props:
+		for cs in (b as Node).get_children():
+			if not (cs is CollisionShape3D):
+				continue
+			var s := (cs as CollisionShape3D).shape
+			var local := AABB()
+			if s is BoxShape3D:
+				local = AABB(-(s as BoxShape3D).size * 0.5, (s as BoxShape3D).size)
+			elif s is CylinderShape3D:
+				var r := (s as CylinderShape3D).radius
+				var h := (s as CylinderShape3D).height
+				local = AABB(Vector3(-r, -h * 0.5, -r), Vector3(r * 2.0, h, r * 2.0))
+			var ab := (cs as CollisionShape3D).global_transform * local
+			var kind := "static"
+			if b is Breakable:
+				kind = "cover" if g.cover.has(b) else "breakable"
+			out.bodies.append({"name": String((b as Node).name), "kind": kind, "structure": String(b.get_meta("structure", "")), "cyl": s is CylinderShape3D,
+				"min": [ab.position.x, ab.position.y, ab.position.z], "max": [ab.end.x, ab.end.y, ab.end.z],
+				"hazard": g.cases.has(b), "paper": String(b.get_meta("material", "")) == "paper"})
+	for m in g.spawns:
+		out.spawns.append([(m as Marker3D).position.x, (m as Marker3D).position.z])
+	out["water"] = [g.water.global_position.x, g.water.global_position.z, Tuning.f("lib.water_r_m")]
+	var f := FileAccess.open(path, FileAccess.WRITE)
+	f.store_string(JSON.stringify(out))
+	f.close()
+	print("COLLIDERS ", path, " ", out.bodies.size())
 
 
 func _counts() -> void:
@@ -79,9 +149,14 @@ func _counts() -> void:
 			brk += 1
 	var meshes := 0
 	var tris := 0
+	# (the triangle count copies every mesh's arrays: only when asked, or with RENDERPERF/COLLIDERS; it costs the
+	# drawn value and still runs hundreds of MB on a loaded machine)
+	var count_tris := OS.get_environment("TRIS") == "1" or rperf or OS.get_environment("COLLIDERS") != ""
 	for n in _all(lib):
 		if n is MeshInstance3D and (n as MeshInstance3D).mesh != null:
 			meshes += 1
+			if not count_tris:
+				continue
 			var m: Mesh = (n as MeshInstance3D).mesh
 			for s in m.get_surface_count():
 				var arr := m.surface_get_arrays(s)
@@ -136,7 +211,10 @@ func _render_perf() -> void:
 	if not rp.has("phase"):
 		RenderingServer.viewport_set_measure_render_time(vp, true)
 		rp = {"phase": 0, "n": 0, "t0": 0, "cpu": 0.0, "gpu": 0.0}
-		_pose(Vector3(-10.4, 6.6, 5.6) if map == "library" else Vector3(-9.0, 5.5, 9.5), Vector3(0.0, 0.6, -0.6), 64.0)
+		if map == "library":
+			_pose(GreatLibrary.OVERVIEW_EYE, GreatLibrary.OVERVIEW_LOOK, 64.0)
+		else:
+			_pose(Vector3(-9.0, 5.5, 9.5), Vector3(0.0, 0.6, -0.6), 64.0)
 	if t < 1.0:
 		return
 	if rp.n == 0:
@@ -144,14 +222,14 @@ func _render_perf() -> void:
 	rp.n += 1
 	rp.cpu += RenderingServer.viewport_get_measured_render_time_cpu(vp)
 	rp.gpu += RenderingServer.viewport_get_measured_render_time_gpu(vp)
-	if rp.n > 60:
-		var view := "overview" if rp.phase == 0 else "magisterA"
-		print("RPERF map=%s view=%s frames=60 wall=%.1f ms/frame render_cpu=%.2f ms render_gpu=%.2f ms" % [map, view, (now - rp.t0) / 1000.0 / 60.0, rp.cpu / 60.0, rp.gpu / 60.0])
-		if rp.phase == 1:
+	if rp.n > 120:
+		var view: String = ["overview", "magisterA", "magisterB"][rp.phase]
+		print("RPERF map=%s view=%s frames=120 wall=%.1f ms/frame render_cpu=%.2f ms render_gpu=%.2f ms" % [map, view, (now - rp.t0) / 1000.0 / 120.0, rp.cpu / 120.0, rp.gpu / 120.0])
+		if rp.phase == 2:
 			_end()
 			return
-		MagisterCam.attach(lib.get("wizards")[0], true)
-		rp.phase = 1
+		MagisterCam.attach(lib.get("wizards")[rp.phase], true)
+		rp.phase += 1
 		rp.n = 0
 		rp.cpu = 0.0
 		rp.gpu = 0.0
@@ -178,7 +256,8 @@ func _perf() -> void:
 const DUEL_EYE := Vector3(0.6, 3.1, 6.2)
 const DUEL_LOOK := Vector3(0.1, 0.9, -1.0)
 const SHOTS := [
-	["lib_wide", 1.5, Vector3(-10.4, 6.6, 5.6), Vector3(0.0, 0.6, -0.6), 64.0],
+	["lib_wide", 1.5, GreatLibrary.OVERVIEW_EYE, GreatLibrary.OVERVIEW_LOOK, 64.0],
+	["lib_low", 1.6, Vector3(-9.2, 0.75, 1.1), Vector3(6.0, 1.05, -0.4), 58.0],
 	["lib_duel", 1.8, DUEL_EYE, DUEL_LOOK, 62.0],
 	["lib_d_cistern", 2.9, Vector3(1.3, 0.95, 2.1), Vector3(0.0, 0.3, 0.0), 50.0],
 	["lib_d_case", 3.1, Vector3(-2.1, 1.5, -2.2), Vector3(-4.3, 1.2, -4.1), 52.0],
@@ -190,6 +269,45 @@ const SHOTS := [
 ## renders the waiting frames for nothing otherwise).
 var stills_only := OS.get_environment("STILLS")
 
+func _want(nm: String) -> bool:
+	return stills_only == "" or stills_only.split(",").has(nm)
+
+
+## A trace in the world, seen from the foe's magister view: k = 0: B draws an M (fire's glyph) at A, seen by A;
+## k = 1: A draws the triangle (ice's) at B, seen by B. Drawn and coloured as the recognizer's hook colours it
+## (data/schools.json), shot while the line is held (before the release), 0.5 s after it is complete.
+func _trace_shot(k: int, nm: String) -> void:
+	var w: Array = lib.get("wizards")
+	var caster: Wizard = w[1 - k]
+	var viewer: Wizard = w[k]
+	var mc := MagisterCam.attach(viewer, true)
+	var st := Stroke.new()
+	var c := Vector2(800, 450)
+	var corners: Array = [Vector2(-95, 105), Vector2(-95, -105), Vector2(0, 25), Vector2(95, -105), Vector2(95, 105)] if k == 0 \
+		else [Vector2(0, -115), Vector2(105, 85), Vector2(-105, 85), Vector2(0, -115)]
+	for i in corners.size() - 1:
+		var a: Vector2 = corners[i]
+		var b: Vector2 = corners[i + 1]
+		var n := int(a.distance_to(b) / 4.0)
+		for j in n:
+			st.points.append(c + a.lerp(b, float(j) / float(n)))
+			st.times.append(0.004 * st.points.size())
+	st.points.append(c + (corners[corners.size() - 1] as Vector2))
+	st.times.append(0.004 * st.points.size())
+	var lock := (viewer.f.torso.global_position if viewer.f != null and viewer.f.torso != null else viewer.global_position)
+	var tr := WandTrace.start(caster, lock, st)
+	var schools: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/schools.json"))
+	var col := "#ffffff"
+	for s in (schools.get("schools", []) as Array):
+		if String(s.get("id", "")) == ("fire" if k == 0 else "ice"):
+			col = String(s.get("color", col))
+	tr.set_trace_color(Color.html(col))
+	for i in 15:
+		await get_tree().process_frame
+	await _save(nm)
+	tr.queue_free()
+	mc.queue_free()
+
 func _stills() -> void:
 	if stills_only != "":
 		var nxt := 99.0
@@ -198,8 +316,15 @@ func _stills() -> void:
 				done[s[0]] = true
 			elif not done.has(s[0]):
 				nxt = minf(nxt, float(s[1]))
+		var later := false
+		if not done.has("magA") and (_want("lib_magA") or _want("lib_magB") or _want("lib_fire") or _want("lib_ice") or _want("lib_break1") or _want("lib_break2")):
+			nxt = minf(nxt, 2.1)
+			later = true
+		if not done.has("lib_break2") and (_want("lib_break1") or _want("lib_break2")):
+			nxt = minf(nxt, 3.5)
+			later = true
 		get_viewport().disable_3d = nxt - t > 0.3
-		if nxt > 98.0:
+		if nxt > 98.0 and not later:
 			_end()
 			return
 	for s in SHOTS:
@@ -213,12 +338,20 @@ func _stills() -> void:
 			return
 	if not done.has("magA") and t >= 2.1:
 		done["magA"] = true
-		var a := MagisterCam.attach(lib.get("wizards")[0], true)
-		await _settle_cam(a)
-		await _save("lib_magA")
-		var b := MagisterCam.attach(lib.get("wizards")[1], true)
-		await _settle_cam(b)
-		await _save("lib_magB")
+		get_viewport().disable_3d = false
+		for k in 2:
+			var nm: String = ["lib_magA", "lib_magB"][k]
+			if _want(nm):
+				var mc := MagisterCam.attach(lib.get("wizards")[k], true)
+				await _settle_cam(mc)
+				await _save(nm)
+				mc.queue_free()
+		for k in 2:
+			var nm2: String = ["lib_fire", "lib_ice"][k]
+			if _want(nm2):
+				await _trace_shot(k, nm2)
+		if not (_want("lib_break1") or _want("lib_break2")):
+			_end()
 		return
 	var case_: Breakable = (lib.get("cases") as Array)[0] if map == "library" else null
 	if case_ == null:
@@ -229,7 +362,8 @@ func _stills() -> void:
 		var dir := Vector3(0.25, 0, -1).normalized()
 		case_.struck(case_.global_position + Vector3(0.3, 1.3, 0.3), Tuning.f("cover.strong_hit_J"), dir)
 		print("STRIKE 1 hp=%.0f broken=%s lean=%s" % [case_.hp, case_.broken, str((lib.get("leaned") as Dictionary).get(case_, 0))])
-		_pose(Vector3(-1.2, 2.4, 0.6), Vector3(-4.5, 1.0, -4.4), 55.0)
+		# (from the foe's side, B's half of the nave, at a standing man's eye: what the other player sees of the hazard)
+		_pose(Vector3(1.8, 1.7, 0.4), Vector3(-4.5, 1.4, -4.4), 52.0)
 	if not done.has("lib_break1") and t >= 4.8:
 		done["lib_break1"] = true
 		await _save("lib_break1")
@@ -281,6 +415,17 @@ func _value() -> void:
 		await _save_keep(nm + "_mask")
 		_mask_off(hidden)
 		mc.queue_free()
+	if _next_value():
+		lib.queue_free()
+		Physique.forced = ""
+		for i in 3:
+			await get_tree().process_frame
+		_make_lib(false)
+		cam = lib.get("cam")
+		t = 0.0
+		done.erase("v")
+		busy = false
+		return
 	busy = false
 	_end()
 

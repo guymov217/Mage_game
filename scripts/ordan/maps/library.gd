@@ -9,11 +9,13 @@ extends Node3D
 ##
 ## The PvP rules ("כללי בניית מפות ל-PvP", tests/test_map_library.gd):
 ##   - a water source: the cistern's water, an Area3D in group "water_source", equidistant from both spawns;
-##   - 6 cover pieces (2 reading tables, 4 tall bookcases), Breakable "wood" x lib.cover_hp_mul: each survives one strong
+##   - 6 cover pieces (2 reading tables off the meridian, 4 tall bookcases), Breakable "wood" x lib.cover_hp_mul: each survives one strong
 ##     hit (cover.strong_hit_J) and falls on the second; a bookcase hit once LEANS away from the blow (its collider too),
 ##     trickles dust and creaks: the hazard marked in colour and sound (group "hazard");
 ##   - no hiding place: the aisles are closed by a 1 m stone parapet; only the cover hides a wizard;
-##   - an unbreakable stone floor everywhere a wizard walks (what looks like wood burns, what looks like stone does not);
+##   - the floor's top layer (cracks into craters) over bedrock that never breaks; walls, piers, parapets, stairs and the
+##     cistern are marked masonry and the wooden gallery floors a break-through layer (meta, _mark) for the structure
+##     system that converts them (everything in a map breaks; until it lands they are static);
 ##   - symmetric spawns 12 m apart (duel.spawn_distance_m); every collider and Breakable has its point-symmetric twin.
 ## Everything wooden is Breakable "wood" in group "flammable", meta "burn_mul" (lib.paper_burn_mul where it holds books
 ## or paper) for p3's PropFire. Book chunks are tagged `_bk`; 24 loose books are Marker3D in group "animatable_book".
@@ -21,7 +23,16 @@ extends Node3D
 ## glass, shafts, dust) is skipped.
 
 const SHADERS := "res://scripts/ordan/maps/"
+## Candle light, desaturated (HSV saturation about 0.28): lit stone and wood stay under the bar's 0.45 (gate 6), so a
+## fire trace still stands out against them. The key lamps are paler still.
+const CANDLE := Color(1.0, 0.85, 0.72)
+const KEY := Color(1.0, 0.88, 0.78)
 const MAP_LAYER := 2             # the map's drawing (visual layer 2); the wizards stay on layer 1
+
+## The overview (a high three-quarter from inside the south-west gallery corner, pitched about -15 degrees): the vault,
+## the galleries, the chandeliers and both spawns read as layers.
+const OVERVIEW_EYE := Vector3(-9.0, 4.8, 4.8)
+const OVERVIEW_LOOK := Vector3(1.0, 1.6, -1.5)
 
 var headless := true
 var spawns: Array = []           # Marker3D: A then B
@@ -48,6 +59,9 @@ var _chandeliers: Array = []
 var _creak_t := 0.0
 var _t := 0.0
 var _keys: Array = []         # OmniLight3D: the wizards' key lamps, -x then +x
+static var warm_chunks := true  # Breakable.warm for every chunked model at build (a probe that breaks nothing skips it)
+var robe_override: Array = []    # [Color, Color]: both robes given (the probe's fairness check dresses both alike)
+var masonry: Array = []          # StaticBody3D: the stone structure, marked for the structure system (docs: everything breaks)
 
 
 ## The library built under `parent`, with its two duellists and the player on the first.
@@ -93,16 +107,22 @@ func build(headless_: bool) -> void:
 	cam.name = "Overview"
 	cam.fov = 60.0
 	add_child(cam)
-	cam.position = Vector3(-10.0, 6.5, 8.0)
-	cam.look_at(Vector3(0.0, 1.0, 0.0))
+	cam.position = OVERVIEW_EYE
+	cam.look_at(OVERVIEW_LOOK)
 	cam.current = true
 
 
 func spawn_duelists() -> void:
 	var a: Marker3D = spawns[0]
 	var b: Marker3D = spawns[1]
-	wizards.append(Wizard.spawn(self, a.position, b.position, Color.hex(Tuning.i("look.robe_a_hex") << 8 | 0xff), 0, "ice", "Wizard A", "adept"))
-	wizards.append(Wizard.spawn(self, b.position, a.position, Color.hex(Tuning.i("look.robe_b_hex") << 8 | 0xff), 1, "fire", "Wizard B", "master"))
+	var ra := Color.hex(Tuning.i("look.robe_a_hex") << 8 | 0xff)
+	var rb := Color.hex(Tuning.i("look.robe_b_hex") << 8 | 0xff)
+	if robe_override.size() == 2:
+		ra = robe_override[0]
+		rb = robe_override[1]
+	wizards.append(Wizard.spawn(self, a.position, b.position, ra, 0, "ice", "Wizard A", "adept"))
+	wizards.append(Wizard.spawn(self, b.position, a.position, rb, 1, "fire", "Wizard B", "master"))
+	_key_energies([ra, rb])
 
 
 # ------------------------------------------------------------------------------------------------ light
@@ -113,7 +133,9 @@ func _light() -> void:
 	e.background_mode = Environment.BG_COLOR
 	e.background_color = Color(0.01, 0.012, 0.025)
 	e.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	e.ambient_light_color = Color(0.55, 0.5, 0.48)
+	# Cool ambient (Color(0.42, 0.47, 0.6)): what the candles do not reach goes blue, not brown (style guide: night blue,
+	# stone, candle light; magic the only saturated thing).
+	e.ambient_light_color = Color(0.42, 0.47, 0.6)
 	e.ambient_light_energy = Tuning.f("lib.ambient_energy")
 	e.tonemap_mode = Environment.TONE_MAPPER_FILMIC
 	e.tonemap_exposure = 1.1
@@ -122,7 +144,7 @@ func _light() -> void:
 	e.glow_bloom = 0.03
 	e.glow_hdr_threshold = 1.3
 	e.fog_enabled = true
-	e.fog_light_color = Color(0.09, 0.075, 0.06)
+	e.fog_light_color = Color(0.07, 0.07, 0.08)
 	e.fog_density = 0.012
 	e.fog_height = 5.0
 	e.fog_height_density = -0.06
@@ -131,10 +153,11 @@ func _light() -> void:
 	add_child(env_node)
 	var moon := DirectionalLight3D.new()
 	moon.name = "Moon"
-	moon.light_color = Color(0.6, 0.68, 1.0)
+	moon.light_color = Color(0.78, 0.83, 0.96)   # (nearly neutral: the window pools stay grey-blue, never lavender)
 	moon.light_energy = Tuning.f("lib.moon_energy")
 	moon.shadow_enabled = true
-	moon.light_angular_distance = 1.5
+	moon.light_angular_distance = Tuning.f("lib.moon_soft_deg")
+	moon.shadow_blur = 1.5
 	moon.directional_shadow_max_distance = 45.0
 	moon.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
 	# Shining from the -z side (the north clerestory) toward +z, perpendicular to the duel axis: fair to both duellists.
@@ -145,14 +168,15 @@ func _light() -> void:
 	var cy := Tuning.f("lib.chandelier_y_m")
 	var cx := Tuning.f("lib.chandelier_x_m")
 	for x in [0.0, -cx, cx]:
-		_omni("Chandelier", Vector3(x, cy - 0.15, 0.0), Color(1.0, 0.68, 0.38), Tuning.f("lib.chandelier_energy"), Tuning.f("lib.chandelier_range_m"), 1.1)
+		_omni("Chandelier", Vector3(x, cy - 0.15, 0.0), CANDLE, Tuning.f("lib.chandelier_energy"), Tuning.f("lib.chandelier_range_m"), 1.1)
+	# The eight pier sconces are emissive flames only; four shared fills light their pools (point- and mirror-symmetric).
 	var zf := Tuning.f("lib.nave_half_z_m")
-	for px in [-9.0, -3.0, 3.0, 9.0]:
+	for px in [-6.0, 6.0]:
 		for sz in [-1.0, 1.0]:
-			_omni("Sconce", Vector3(px, 2.3, sz * (zf + 0.2)), Color(1.0, 0.64, 0.34), Tuning.f("lib.sconce_energy"), Tuning.f("lib.sconce_range_m"), 1.4)
+			_omni("CandleFill", Vector3(px, 2.4, sz * (zf + 0.2)), CANDLE, Tuning.f("lib.fill_energy"), Tuning.f("lib.fill_range_m"), 1.3)
 	for sx in [-1.0, 1.0]:
 		for sz in [-1.0, 1.0]:
-			_omni("Lantern", Vector3(sx * 4.5, 2.7, sz * 7.9), Color(1.0, 0.62, 0.32), Tuning.f("lib.lantern_energy"), Tuning.f("lib.lantern_range_m"), 1.5)
+			_omni("Lantern", Vector3(sx * 4.5, 2.7, sz * 7.9), CANDLE, Tuning.f("lib.lantern_energy"), Tuning.f("lib.lantern_range_m"), 1.5)
 
 
 ## The wizards' key (docs/maps/great_library.md, gate 4's fallback; docs/style: readability before beauty): one soft
@@ -166,7 +190,7 @@ func _key_lights() -> void:
 	for sx in [-1.0, 1.0]:
 		var k := OmniLight3D.new()
 		k.name = "WizardKey"
-		k.light_color = Color(1.0, 0.82, 0.64)
+		k.light_color = KEY
 		k.light_energy = Tuning.f("lib.key_energy")
 		k.omni_range = Tuning.f("lib.key_range_m")
 		k.omni_attenuation = 1.0
@@ -177,6 +201,18 @@ func _key_lights() -> void:
 		add_child(k)
 		lights.append(k)
 		_keys.append(k)
+
+
+## Each key lamp's energy by its duellist's robe (lib.key_robe_comp): a darker robe gets a brighter key, so both foes
+## separate from the hall alike (gate 5, fair light). Called by spawn_duelists.
+func _key_energies(robes: Array) -> void:
+	var lum := []
+	for c: Color in robes:
+		lum.append(maxf(0.002, 0.2126 * c.srgb_to_linear().r + 0.7152 * c.srgb_to_linear().g + 0.0722 * c.srgb_to_linear().b))
+	var mean := (float(lum[0]) + float(lum[1])) * 0.5
+	for i in 2:
+		var k: OmniLight3D = _keys[0 if (spawns[i] as Marker3D).position.x < 0.0 else 1]
+		k.light_energy = Tuning.f("lib.key_energy") * pow(mean / float(lum[i]), Tuning.f("lib.key_robe_comp"))
 
 
 func _follow_keys() -> void:
@@ -226,6 +262,30 @@ func _omni(nm: String, at: Vector3, col: Color, energy: float, rng: float, att: 
 
 # ------------------------------------------------------------------------------------------------ the shell (static)
 
+## The structure, marked for the structure system (docs/DESIGN.md "החלטות על פיזיקה והרס": everything in a map breaks;
+## CLAUDE.md). Until that system lands (the lead's task "everything breaks") these are StaticBodies carrying what it needs:
+##   meta "structure": wall | pier | parapet | stair | cistern (masonry: each its own Breakable when converted, chunked by
+##                     "material"), floor_top (the floor's top layer: cracks into shallow craters), bedrock (never
+##                     breaks), gallery_floor (a marked layer: breaks through);
+##   meta "material": limestone | slate | oak; meta "outer": true on the outer walls (they open onto more structure; the
+##                     arena bound is then the academy's ward).
+func _mark(b: StaticBody3D, role: String, material: String) -> StaticBody3D:
+	b.set_meta("structure", role)
+	b.set_meta("material", material)
+	if role in ["wall", "pier", "parapet", "stair", "cistern"]:
+		b.set_meta("masonry", true)
+		masonry.append(b)
+	if role == "floor_top":
+		b.set_meta("breaks", "crater")
+	elif role == "gallery_floor":
+		b.set_meta("breaks", "through")
+	elif role == "bedrock":
+		b.set_meta("breaks", "never")
+	else:
+		b.set_meta("breaks", "masonry")
+	return b
+
+
 func _static(nm: String, shape: Shape3D, at: Vector3) -> StaticBody3D:
 	var b := StaticBody3D.new()
 	b.name = nm
@@ -243,7 +303,9 @@ func _static(nm: String, shape: Shape3D, at: Vector3) -> StaticBody3D:
 func _floor() -> void:
 	var sx := Tuning.f("lib.size_x_m")
 	var sz := Tuning.f("lib.size_z_m")
-	floor_body = _static("Floor", _box(Vector3(sx + 4.0, 1.0, sz + 4.0)), Vector3(0, -0.5, 0))
+	var top := Tuning.f("lib.floor_top_m")
+	floor_body = _mark(_static("Floor", _box(Vector3(sx + 4.0, top, sz + 4.0)), Vector3(0, -top * 0.5, 0)), "floor_top", "limestone")
+	_mark(_static("Bedrock", _box(Vector3(sx + 4.0, 1.0, sz + 4.0)), Vector3(0, -top - 0.5, 0)), "bedrock", "limestone")
 
 
 func _walls() -> void:
@@ -251,10 +313,11 @@ func _walls() -> void:
 	var hz := Tuning.f("lib.size_z_m") * 0.5
 	var t := Tuning.f("lib.wall_t_m")
 	var h := Tuning.f("lib.vault_y_m") + 0.4
-	_static("WallN", _box(Vector3(hx * 2.0 + t * 2.0, h, t)), Vector3(0, h * 0.5, -hz - t * 0.5))
-	_static("WallS", _box(Vector3(hx * 2.0 + t * 2.0, h, t)), Vector3(0, h * 0.5, hz + t * 0.5))
-	_static("WallE", _box(Vector3(t, h, hz * 2.0)), Vector3(hx + t * 0.5, h * 0.5, 0))
-	_static("WallW", _box(Vector3(t, h, hz * 2.0)), Vector3(-hx - t * 0.5, h * 0.5, 0))
+	for w in [_static("WallN", _box(Vector3(hx * 2.0 + t * 2.0, h, t)), Vector3(0, h * 0.5, -hz - t * 0.5)),
+			_static("WallS", _box(Vector3(hx * 2.0 + t * 2.0, h, t)), Vector3(0, h * 0.5, hz + t * 0.5)),
+			_static("WallE", _box(Vector3(t, h, hz * 2.0)), Vector3(hx + t * 0.5, h * 0.5, 0)),
+			_static("WallW", _box(Vector3(t, h, hz * 2.0)), Vector3(-hx - t * 0.5, h * 0.5, 0))]:
+		_mark(w, "wall", "limestone").set_meta("outer", true)
 
 
 const PIERS := [-9.0, -6.0, -3.0, 0.0, 3.0, 6.0, 9.0]
@@ -273,20 +336,20 @@ func _arcades() -> void:
 	var ph := Tuning.f("lib.parapet_h_m")
 	for sz in [-1.0, 1.0]:
 		for px in PIERS:
-			_static("Pier", _box(Vector3(_pier_hw(px) * 2.0, gy, 0.6)), Vector3(px, gy * 0.5, sz * az))
+			_mark(_static("Pier", _box(Vector3(_pier_hw(px) * 2.0, gy, 0.6)), Vector3(px, gy * 0.5, sz * az)), "pier", "limestone")
 		var edges := [-hx] + PIERS + [hx]
 		for k in edges.size() - 1:
 			var a: float = edges[k] + (0.0 if k == 0 else _pier_hw(edges[k]))
 			var b: float = edges[k + 1] - (0.0 if k == edges.size() - 2 else _pier_hw(edges[k + 1]))
-			_static("Parapet", _box(Vector3(b - a, ph, 0.3)), Vector3((a + b) * 0.5, ph * 0.5, sz * az))
-		_static("Gallery", _box(Vector3(hx * 2.0, 0.3, hz - az + 0.3)), Vector3(0, gy - 0.15, sz * (hz + az - 0.3) * 0.5))
+			_mark(_static("Parapet", _box(Vector3(b - a, ph, 0.3)), Vector3((a + b) * 0.5, ph * 0.5, sz * az)), "parapet", "limestone")
+		_mark(_static("Gallery", _box(Vector3(hx * 2.0, 0.3, hz - az + 0.3)), Vector3(0, gy - 0.15, sz * (hz + az - 0.3) * 0.5)), "gallery_floor", "oak")
 	for c in [Vector3(10.05, 0, -7.95), Vector3(-10.05, 0, 7.95), Vector3(-10.05, 0, -7.95), Vector3(10.05, 0, 7.95)]:
-		_static("Stair", _cyl(0.9, gy), c + Vector3(0, gy * 0.5, 0))
+		_mark(_static("Stair", _cyl(0.9, gy), c + Vector3(0, gy * 0.5, 0)), "stair", "limestone")
 
 
 func _cistern() -> void:
 	var r := Tuning.f("lib.cistern_r_m")
-	cistern = _static("Cistern", _cyl(r, 0.52), Vector3(0, 0.26, 0))
+	cistern = _mark(_static("Cistern", _cyl(r, 0.52), Vector3(0, 0.26, 0)), "cistern", "limestone")
 	water = Area3D.new()
 	water.name = "Water"
 	water.add_to_group("water_source")
@@ -317,8 +380,11 @@ func _wood(model: String, at: Vector3, yaw: float, shape: Shape3D, shape_at: Vec
 func _cover() -> void:
 	var hp := Tuning.f("lib.cover_hp_mul")
 	var tx := Tuning.f("lib.table_x_m")
+	var tz := Tuning.f("lib.table_z_m")
 	for sx in [-1.0, 1.0]:
-		var t := _wood("lib_table", Vector3(sx * tx, 0, 0), 0.0 if sx < 0.0 else PI, _box(Vector3(1.0, 1.0, 2.8)), Vector3(0, 0.5, 0), hp, true)
+		# Off the meridian (A's at +z, B's at -z): each foe stands whole in the other's view from the spawn; a wizard
+		# strafes behind his table to cover his legs (low cover; the bookcases are the full cover).
+		var t := _wood("lib_table", Vector3(sx * tx, 0, -sx * tz), 0.0 if sx < 0.0 else PI, _box(Vector3(1.0, 1.0, 2.8)), Vector3(0, 0.5, 0), hp, true)
 		t.name = "Table"
 		t.broke.connect(_on_table_broke)
 		tables.append(t)
@@ -331,8 +397,9 @@ func _cover() -> void:
 		c.hit.connect(_on_case_hit)
 		cases.append(c)
 		cover.append(c)
-	Breakable.warm("lib_table")
-	Breakable.warm("lib_bookcase")
+	if warm_chunks:
+		Breakable.warm("lib_table")
+		Breakable.warm("lib_bookcase")
 
 
 ## The galleries' balustrades, the aisle wall shelves (ground and gallery level) and the end-wall shelves.
@@ -348,23 +415,29 @@ func _shelves() -> void:
 	for y in [0.0, gy]:
 		for x in [-4.5, 4.5]:
 			for sz in [-1.0, 1.0]:
-				var s := _wood("lib_shelf_wall", Vector3(x * -sz, y, sz * (hz - 0.225)), 0.0 if sz < 0.0 else PI, _box(Vector3(8.4, 2.9, 0.45)), Vector3(0, 1.45, 0), Tuning.f("lib.shelf_hp_mul"), true)
+				# (the gallery's units are the calm-book variant: seen from 5 m and more, through the balustrade)
+				var s := _wood("lib_shelf_wall" if y == 0.0 else "lib_shelf_gallery", Vector3(x * -sz, y, sz * (hz - 0.225)), 0.0 if sz < 0.0 else PI, _box(Vector3(8.4, 2.9, 0.45)), Vector3(0, 1.45, 0), Tuning.f("lib.shelf_hp_mul"), true)
 				s.name = "WallShelf"
 	for z in [-4.85, 4.85]:
 		for sx in [1.0, -1.0]:
 			var e := _wood("lib_shelf_end", Vector3(sx * (hx - 0.225), 0, z * sx), -PI / 2.0 if sx > 0.0 else PI / 2.0, _box(Vector3(2.9, 3.2, 0.45)), Vector3(0, 1.6, 0), Tuning.f("lib.shelf_hp_mul"), true)
 			e.name = "EndShelf"
-	for m in ["lib_balustrade", "lib_shelf_wall", "lib_shelf_end"]:
-		Breakable.warm(m)
+	for m in ["lib_balustrade", "lib_shelf_wall", "lib_shelf_gallery", "lib_shelf_end"]:
+		if warm_chunks:
+			Breakable.warm(m)
 
 
 ## The aisle props that break (behind the parapet: out of a walking wizard's reach, hittable by spells over it), each
-## with its twin through the centre.
+## with its twin through the centre; and the duels' own traces (the bar's storytelling): the duel register on its
+## lectern in each aisle, a sand bucket and a water bucket by each door (outside the lane and the camera cylinders, under
+## 1 m in the nave). [model, at, collider size, holds paper, hit points key]
 const AISLE := [
-	["lib_cart", Vector3(-4.5, 0, -7.75), Vector3(1.0, 1.0, 0.5), true],
-	["lib_globe", Vector3(4.5, 0, -7.7), Vector3(0.8, 0.95, 0.8), false],
-	["lib_scroll_rack", Vector3(7.4, 0, -8.25), Vector3(1.0, 1.6, 0.45), true],
-	["lib_cabinet", Vector3(-1.6, 0, -8.2), Vector3(0.8, 1.35, 0.5), true],
+	["lib_cart", Vector3(-4.5, 0, -7.75), Vector3(1.0, 1.0, 0.5), true, "lib.prop_hp_mul"],
+	["lib_globe", Vector3(4.5, 0, -7.7), Vector3(0.8, 0.95, 0.8), false, "lib.prop_hp_mul"],
+	["lib_scroll_rack", Vector3(7.4, 0, -8.25), Vector3(1.0, 1.6, 0.45), true, "lib.prop_hp_mul"],
+	["lib_cabinet", Vector3(-1.6, 0, -8.2), Vector3(0.8, 1.35, 0.5), true, "lib.prop_hp_mul"],
+	["lib_lectern", Vector3(7.5, 0, -7.35), Vector3(0.6, 1.15, 0.5), true, "lib.story_hp_mul"],
+	["lib_buckets", Vector3(-10.5, 0, 2.5), Vector3(0.9, 0.45, 0.45), false, "lib.story_hp_mul"],
 ]
 
 func _aisles() -> void:
@@ -373,9 +446,10 @@ func _aisles() -> void:
 			var p: Vector3 = spec[1]
 			var at := Vector3(-p.x, p.y, -p.z) if twin else p
 			var sz: Vector3 = spec[2]
-			var b := _wood(String(spec[0]), at, PI if twin else 0.0, _box(sz), Vector3(0, sz.y * 0.5, 0), Tuning.f("lib.prop_hp_mul"), bool(spec[3]))
+			var b := _wood(String(spec[0]), at, PI if twin else 0.0, _box(sz), Vector3(0, sz.y * 0.5, 0), Tuning.f(String(spec[4])), bool(spec[3]))
 			b.name = String(spec[0]).substr(4).capitalize().replace(" ", "")
-			Breakable.warm(String(spec[0]))
+			if warm_chunks:
+				Breakable.warm(String(spec[0]))
 
 
 func _spawns() -> void:
@@ -456,9 +530,46 @@ func _on_case_hit(b: Breakable, _at: Vector3, J: float, dir: Vector3) -> void:
 	b.transform = b.transform * Transform3D(Basis(), pivot) * Transform3D(Basis(Vector3(1, 0, 0), ang), Vector3.ZERO) * Transform3D(Basis(), -pivot)
 	leaned[b] = side
 	b.add_to_group("hazard")
-	b.set_meta("hazard_color", Color(0.6, 0.46, 0.3))
+	b.set_meta("hazard_color", HAZARD_DUST)
 	b.set_meta("hazard_sound", "scrape")
 	b.set_meta("hazard", "leaning")
+	_slide_books(b, side)
+
+
+## Pale plaster-and-paper dust (value about 0.45 lit): the leaning bookcase's warning reads against the dark wood.
+const HAZARD_DUST := Color(0.74, 0.72, 0.68, 0.6)
+
+## A few books slide off the top shelf on the side it leans to and drop (drawn only: debris like the Breakable's own
+## pieces, in Breakable.pieces: capped, and they settle and sleep).
+func _slide_books(b: Breakable, side: float) -> void:
+	if headless or Breakable.quiet:
+		return
+	var n := Tuning.i("lib.hazard_books")
+	for k in n:
+		var piece := Breakable.Piece.new()
+		piece.collision_layer = Breakable.LAYER_RUBBLE
+		piece.collision_mask = VoxelPart.LAYER_WORLD | Breakable.LAYER_RUBBLE
+		piece.mass = 0.8
+		piece.linear_damp = 0.3
+		piece.angular_damp = 1.2
+		var cs := CollisionShape3D.new()
+		cs.shape = _box(Vector3(0.3, 0.08, 0.4))
+		cs.position = Vector3(0, 0.04, 0)
+		piece.add_child(cs)
+		var v := VoxelArt.make("lib_book_" + "abcde"[k % 5])
+		if v != null:
+			piece.add_child(v)
+		add_child(piece)
+		var local := Vector3(-0.7 + 0.7 * float(k), 2.45, side * 0.3)
+		piece.global_transform = b.global_transform * Transform3D(Basis(Vector3.UP, 0.4 * float(k)), local)
+		var out := b.global_transform.basis * Vector3(0, 0, side)
+		piece.linear_velocity = out.normalized() * (0.9 + 0.25 * float(k)) + Vector3(0, 0.4, 0)
+		piece.angular_velocity = Vector3(1.5 * side, 0.6 * float(k - 1), 0.0)
+		Breakable.pieces.append(piece)
+	while Breakable.pieces.size() > Breakable.CAP:
+		var old = Breakable.pieces.pop_front()
+		if is_instance_valid(old):
+			(old as Node).queue_free()
 
 
 # ------------------------------------------------------------------------------------------------ drawing
@@ -574,11 +685,11 @@ func _water() -> void:
 		rm.set_shader_parameter("alpha_", 1.0)
 		var strip := MeshInstance3D.new()
 		var pm := PlaneMesh.new()
-		pm.size = Vector2(0.3, 6.95)
+		pm.size = Vector2(0.3, 5.2)
 		pm.material = rm
 		strip.mesh = pm
 		strip.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		strip.position = Vector3(0, -0.035, sz * (1.25 + 6.95 * 0.5))
+		strip.position = Vector3(0, -0.035, sz * (3.0 + 5.2 * 0.5))
 		strip.rotation.y = 0.0 if sz > 0.0 else PI
 		dressing.add_child(strip)
 		# The trickle from the spout into the cistern: a thin falling ribbon.
@@ -627,7 +738,10 @@ func _atmosphere() -> void:
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		dressing.add_child(mi)
 		mi.transform = Transform3D(bas, centre)
-	for spec in [[Vector3(0, 4.5, -2.6), Vector3(6.0, 3.5, 2.2)], [Vector3(0, 4.0, 0), Vector3(2.5, 3.0, 2.5)]]:
+	# The motes: in the moon shafts (north of the lane) and in the central chandelier's pool, always above lib.dust_y0_m
+	# (over the wizards' heads: never specks round the foe that could read as embers), unshaded warm grey (luma <= 0.35).
+	var y0 := Tuning.f("lib.dust_y0_m")
+	for spec in [[Vector3(0, (y0 + 8.4) * 0.5, -5.2), Vector3(5.5, (8.4 - y0) * 0.5, 2.0)], [Vector3(0, (y0 + 6.8) * 0.5, 0), Vector3(2.5, (6.8 - y0) * 0.5, 2.5)]]:
 		var p := CPUParticles3D.new()
 		p.amount = Tuning.i("lib.dust_count")
 		p.lifetime = 14.0
@@ -648,7 +762,8 @@ func _atmosphere() -> void:
 		var mat := StandardMaterial3D.new()
 		mat.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
 		mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		mat.albedo_color = Color(0.85, 0.8, 0.7, 0.35)
+		mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		mat.albedo_color = Color(0.36, 0.35, 0.33, 0.5)
 		mat.roughness = 1.0
 		qm.material = mat
 		p.mesh = qm
@@ -681,7 +796,7 @@ func _process(dt: float) -> void:
 			if is_instance_valid(b) and not (b as Breakable).broken:
 				var top: Vector3 = (b as Breakable).global_transform * Vector3(0, 2.6, 0.0)
 				if Fx.current != null:
-					Fx.current.burst("dust", top, 10, Vector3.DOWN, 0.5, Color(0.6, 0.46, 0.3, 0.35))
+					Fx.current.burst("dust", top, Tuning.i("lib.hazard_dust_n"), Vector3.DOWN, 0.6, HAZARD_DUST)
 				if Sfx != null:
 					Sfx.play("scrape", top, 0.35)
 

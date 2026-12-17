@@ -1,7 +1,8 @@
 extends Node
 ## The Great Library (scripts/ordan/maps/library.gd; docs/DESIGN.md "המפות", "כללי בניית מפות ל-PvP";
 ## docs/maps/great_library.md; docs/style/environment_bar.md hard gates 1, 2, 3, 5, 10, 11). Every PvP map rule:
-## a water source equidistant from the spawns, 3+ cover each falling in two strong hits, an unbreakable floor, symmetric
+## a water source equidistant from the spawns, 3+ cover each falling in two strong hits, the floor's top layer over
+## bedrock and the masonry marked for the structure system (everything breaks), symmetric
 ## spawns 12 m apart facing each other, the lane and the camera cylinders clear, no hiding place behind anything but cover,
 ## point symmetry of every collider and Breakable, the weakened bookcase marked as a hazard (lean, colour, sound);
 ## that everything wooden is Wrecksmith's "wood" and flammable (paper faster); the 24 animatable books; the budgets;
@@ -117,32 +118,48 @@ func test_six_cover_pieces_each_falls_in_two_strong_hits() -> void:
 		t.check(b.broken, "%s falls at the second" % b.name)
 	_done(g)
 
-func test_the_floor_and_the_stone_do_not_break() -> void:
+func test_the_floor_cracks_over_bedrock_and_the_structure_is_masonry() -> void:
+	# docs/DESIGN.md "החלטות על פיזיקה והרס" (everything in a map breaks): the floor's top layer cracks into shallow
+	# craters over bedrock that never breaks; the wooden gallery floor is a marked layer that breaks through; walls,
+	# piers, parapets, stairs and the cistern are masonry. Until the structure system lands they are StaticBodies
+	# carrying the marks it converts (meta structure / material / breaks); this checks every one is marked.
 	var g := _lib()
 	await _steps(2)
-	t.check(not (g.floor_body is Breakable) and g.floor_body.collision_layer == VoxelPart.LAYER_WORLD, "the floor is a static world body, not a Breakable")
-	t.check(g.statics.all(func(s): return not (s is Breakable) and not s.is_in_group("flammable")), "the stone (walls, piers, parapet, gallery, stairs, cistern) neither breaks nor burns")
-	var before := {}
-	for b: Breakable in g.props:
-		before[b] = b.hp
+	var top := Tuning.f("lib.floor_top_m")
+	t.check(g.floor_body.get_meta("structure", "") == "floor_top" and g.floor_body.get_meta("breaks", "") == "crater", "the floor a wizard stands on is the top layer: it cracks into craters")
+	var fab := _aabb(g.floor_body.get_child(0))
+	t.check(absf(fab.end.y) < 0.001 and absf(fab.position.y + top) < 0.001, "the top layer is y -%.2f .. 0 (lib.floor_top_m)" % top)
+	var bed := g.statics.filter(func(b): return b.get_meta("structure", "") == "bedrock")
+	t.eq(bed.size(), 1, "one bedrock")
+	var bab := _aabb((bed[0] as Node).get_child(0))
+	t.check(not (bed[0] is Breakable) and bed[0].get_meta("breaks", "") == "never", "the bedrock never breaks")
+	t.check(absf(bab.end.y + top) < 0.001 and bab.position.x <= fab.position.x and bab.end.x >= fab.end.x and bab.position.z <= fab.position.z and bab.end.z >= fab.end.z, "it lies right under the whole top layer (no falling into the void)")
 	var space := get_viewport().world_3d.direct_space_state
 	var hits := 0
 	for x in [-8.0, 0.0, 8.0]:
-		for z in [-5.5, 0.0, 5.5]:
+		for z in [-5.5, 2.0, 5.5]:
 			var p := Vector3(x, 0.0, z)
-			if p.length() < 1.5:
-				p = Vector3(0.0, 0.0, 2.0)
-			var q := PhysicsRayQueryParameters3D.create(p + Vector3.UP * 0.2, p + Vector3.DOWN * 0.5, VoxelPart.LAYER_WORLD)
+			var q := PhysicsRayQueryParameters3D.create(p + Vector3(0, -top + 0.05, 0), p + Vector3.DOWN * 1.0, VoxelPart.LAYER_WORLD)
 			var hit := space.intersect_ray(q)
-			if not hit.is_empty() and hit.collider == g.floor_body:
+			if not hit.is_empty() and hit.collider == bed[0]:
 				hits += 1
-			# A blow four times the strong one, where a spell would hit the floor: nothing there to take it.
-			var col = hit.get("collider") if not hit.is_empty() else null
-			if col is Breakable:
-				(col as Breakable).struck(p, Tuning.f("cover.strong_hit_J") * 4.0, Vector3.DOWN)
-	t.eq(hits, 9, "all 9 sampled points are the unbreakable floor")
-	var same := g.props.all(func(b): return is_instance_valid(b) and absf(float(before[b]) - (b as Breakable).hp) < 0.001)
-	t.check(same, "no Breakable lost any hit points")
+	t.eq(hits, 9, "under the top layer, all 9 sampled points are bedrock")
+	var gal := g.statics.filter(func(b): return b.get_meta("structure", "") == "gallery_floor")
+	t.eq(gal.size(), 2, "two gallery floors")
+	t.check(gal.all(func(b): return b.get_meta("material", "") == "oak" and b.get_meta("breaks", "") == "through"), "the wooden gallery floors break through (a marked layer)")
+	var roles := {}
+	var unmarked := []
+	for b in g.statics:
+		var role := String(b.get_meta("structure", ""))
+		roles[role] = int(roles.get(role, 0)) + 1
+		if role in ["floor_top", "bedrock", "gallery_floor"]:
+			continue
+		if not (role in ["wall", "pier", "parapet", "stair", "cistern"]) or not b.get_meta("masonry", false) or b.get_meta("material", "") != "limestone":
+			unmarked.append("%s (%s)" % [b.name, role])
+	t.check(unmarked.is_empty(), "every other static is limestone masonry, ready for the structure system (%s)" % ", ".join(unmarked))
+	t.eq(g.masonry.size(), g.statics.size() - 4, "and listed in masonry (%s)" % str(roles))
+	t.check(g.statics.filter(func(b): return b.get_meta("outer", false)).size() == 4, "the four outer walls are marked outer (they open onto more structure)")
+	t.check(g.statics.all(func(s): return not s.is_in_group("flammable")), "the stone does not burn (the gallery floor joins the fire when it becomes a Breakable)")
 	_done(g)
 
 func test_the_spawns_are_twelve_metres_apart_and_face_each_other() -> void:
@@ -259,6 +276,44 @@ func test_the_drawing_keeps_out_of_the_lane_and_the_camera() -> void:
 	t.check(bad.is_empty(), "no drawing in the lane or the camera cylinders but the cover's and the cistern's (%s)" % "; ".join(bad.slice(0, 6)))
 	_done(g)
 
+func test_each_foe_is_seen_whole_from_the_other_spawn() -> void:
+	# The reading tables stand off the meridian (lib.table_z_m): from behind each spawn at the magister camera's height,
+	# the foe on the other spawn is seen from his shins to his hat (nothing of the map between).
+	var g := _lib()
+	await _steps(2)
+	var space := get_viewport().world_3d.direct_space_state
+	var blocked := []
+	for i in 2:
+		var me := (g.spawns[i] as Marker3D).position
+		var foe := (g.spawns[1 - i] as Marker3D).position
+		var back := (me - foe).normalized()
+		var eye := me + back * 3.4 + Vector3(0, 2.9, 0)
+		for y in [0.6, 1.0, 1.4, 1.8, 2.2]:
+			for side in [-0.3, 0.0, 0.3]:
+				var to := foe + Vector3(0, y, side)
+				var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(eye, to, VoxelPart.LAYER_WORLD))
+				if not hit.is_empty():
+					blocked.append("%s at y %.1f by %s" % ["B" if i == 0 else "A", y, (hit.collider as Node).name])
+	t.check(blocked.is_empty(), "nothing between (%s)" % ", ".join(blocked))
+	var tz := Tuning.f("lib.table_z_m")
+	t.check((g.tables[0] as Breakable).position.z > 0.0 and absf((g.tables[0] as Breakable).position.z - tz) < 0.01 and absf((g.tables[1] as Breakable).position.z + tz) < 0.01, "A's table at +z, B's at -z (point-symmetric)")
+	_done(g)
+
+func test_the_duels_leave_their_traces_outside_the_lane() -> void:
+	# The bar's storytelling: a duel register on a lectern in each aisle, fire buckets by each door; Breakables (all
+	# breaks), point-symmetric, outside the lane box and under 1 m where a wizard walks.
+	var g := _lib()
+	await _steps(1)
+	var lect := g.props.filter(func(b): return (b as Breakable).model == "lib_lectern")
+	var buck := g.props.filter(func(b): return (b as Breakable).model == "lib_buckets")
+	t.eq(lect.size(), 2, "two duel registers")
+	t.eq(buck.size(), 2, "two pairs of fire buckets")
+	for b: Breakable in lect + buck:
+		t.check(absf(b.position.z) > LANE_Z or absf(b.position.x) > LANE_X, "%s at %s is outside the lane" % [b.name, str(b.position)])
+	t.check(buck.all(func(b): return absf((b as Breakable).position.x) > 10.0), "the buckets stand by the doors")
+	t.check(lect.all(func(b): return absf((b as Breakable).position.z) > Tuning.f("lib.arcade_z_m")), "the registers stand in the aisles, behind the parapet")
+	_done(g)
+
 func test_a_struck_bookcase_leans_away_and_is_marked_as_a_hazard() -> void:
 	var g := _lib()
 	await _steps(2)
@@ -276,6 +331,9 @@ func test_a_struck_bookcase_leans_away_and_is_marked_as_a_hazard() -> void:
 	var hz := get_tree().get_nodes_in_group("hazard")
 	t.check(hz.has(c), "it is a hazard now")
 	t.check(hz.all(func(h): return h.has_meta("hazard_color") and h.has_meta("hazard_sound")), "every hazard is marked in colour and in sound")
+	var hc: Color = c.get_meta("hazard_color")
+	t.check(hc.get_luminance() >= 0.6 and hc.s < 0.15, "its warning dust is pale and neutral against the dark wood (%s)" % str(hc))
+	t.check(Tuning.i("lib.hazard_dust_n") >= 30 and Tuning.i("lib.hazard_books") >= 2, "a visible trickle (%d grains) and books sliding off (%d)" % [Tuning.i("lib.hazard_dust_n"), Tuning.i("lib.hazard_books")])
 	c.struck(c.global_position + Vector3(0, 1.3, 0), Tuning.f("cover.strong_hit_J"), dir)
 	t.check(c.broken, "and the second strong hit fells it")
 	_done(g)
@@ -288,7 +346,7 @@ func test_wood_is_wreck_smiths_wood_and_burns_paper_faster() -> void:
 	for b: Breakable in g.props:
 		t.check(b.kind == "wood" and b.is_in_group("flammable"), "%s is Wrecksmith's wood and flammable" % b.name)
 		t.check(absf(b.hp_max / float(wood.hp) - roundf(b.hp_max / float(wood.hp) * 100.0) / 100.0) < 0.01, "%s: its hit points are wood's times a multiplier" % b.name)
-	var shelves := g.props.filter(func(b): return (b as Breakable).model in ["lib_shelf_wall", "lib_shelf_end", "lib_bookcase"])
+	var shelves := g.props.filter(func(b): return (b as Breakable).model in ["lib_shelf_wall", "lib_shelf_gallery", "lib_shelf_end", "lib_bookcase"])
 	t.eq(shelves.size(), 16, "16 shelf units and bookcases")
 	t.check(shelves.all(func(b): return absf(float(b.get_meta("burn_mul")) - Tuning.f("lib.paper_burn_mul")) < 0.001 and b.get_meta("material") == "paper"), "everything holding books burns at the paper rate (lib.paper_burn_mul)")
 	t.check(Tuning.f("lib.paper_burn_mul") > 1.0, "paper burns faster than wood")
@@ -313,7 +371,7 @@ func test_twenty_four_animatable_books_and_book_chunks() -> void:
 	t.eq(lone, 0, "point-symmetric")
 	var floor_books := bk.filter(func(m): return m.get_meta("on") == "floor")
 	t.check(floor_books.all(func(m): return absf((m as Marker3D).global_position.z) > LANE_Z), "the books on the floor lie outside the lane")
-	for model in ["lib_bookcase", "lib_shelf_wall", "lib_shelf_end"]:
+	for model in ["lib_bookcase", "lib_shelf_wall", "lib_shelf_gallery", "lib_shelf_end"]:
 		var tpl := VoxelArt.make(model + "_chunks")
 		var n := 0
 		var bks := 0
