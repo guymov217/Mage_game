@@ -15,16 +15,18 @@ const PHYSIQUE := "human"
 ## The duelling stance (Fighter.control's arm marks, data/tuning.json wizard.stance_*): a wizard stands upright and calm,
 ## the wand arm forward and low with the wand pointing ahead, the empty hand OPEN and low at his side, held a little
 ## out from the robe (tucked: Fighter.hand_target_local's "tuck", not out in front of him as a boxer's guard).
-## `wand_side` "L" (a left-hander, the wand in his left hand): the mirror of it, the wand's mark on the left hand ("off")
-## and the empty hand's by his right side ("main"), so his wand is held ahead, never hanging at the floor.
-static func stance_input(wand_side_ := "R") -> Dictionary:
+## `wand_side` "L" (a left-hander, the wand in his left hand): the mirror of it, so his wand is held ahead, never hanging at
+## the floor. Each mark goes to the hand Fighter reads it for: "main" is `main_side`'s (Fighter.two_side, the left for a
+## left-hander: Wizard._physics_process), "off" the other's.
+static func stance_input(wand_side_ := "R", main_side := "R") -> Dictionary:
 	var wand := {"x": Tuning.f("wizard.stance_main_x"), "y": Tuning.f("wizard.stance_main_y")}
 	var empty := {"x": Tuning.f("wizard.stance_off_x"), "y": Tuning.f("wizard.stance_off_y"), "tuck": Tuning.f("wizard.stance_off_tuck")}
 	if wand_side_ == "L":
 		wand.x = -float(wand.x)
 		empty.x = -float(empty.x)
-		return {"main": empty, "off": wand, "mx": 0.0, "mz": 0.0}
-	return {"main": wand, "off": empty, "mx": 0.0, "mz": 0.0}
+	if wand_side_ == main_side:
+		return {"main": wand, "off": empty, "mx": 0.0, "mz": 0.0}
+	return {"main": empty, "off": wand, "mx": 0.0, "mz": 0.0}
 
 var f: Fighter
 var robe := Color(0.29, 0.31, 0.39)
@@ -49,6 +51,7 @@ var slot := 0                    # his place in the duel (0: A, 1: B); the magis
 ## and the point the wand arm points at while a stroke is drawn (null: the calm stance).
 var move_world := Vector3.ZERO
 var aim_point: Variant = null
+var conduct: WandConduct      # his wand conducts the glyph while he draws (WandConduct: the hand's small motion, the thread)
 
 
 ## Combat (contacts, blows) and Fx (blood, sparks; silent when headless) once per scene, before any wizard is built.
@@ -90,6 +93,7 @@ static func spawn(holder: Node3D, at: Vector3, face_to: Vector3, robe_: Color, s
 		Combat.current.fighters.append(w.f)
 	w._wand = w.f.weapons.get("R")
 	w._make_glow()
+	w.conduct = WandConduct.attach(w)
 	return w
 
 
@@ -293,13 +297,17 @@ func _update_glow() -> void:
 func _physics_process(dt: float) -> void:
 	if f == null or not is_instance_valid(f) or f.torso == null:
 		return
-	f.yaw = face_yaw
+	f.yaw = conduct.body_yaw(face_yaw, dt) if conduct != null else face_yaw
 	var ws := wand_side()
-	if _stance.is_empty() or ws != _stance_side:
-		_stance_side = ws
-		_stance = stance_input(ws)
+	# A left-hander's wand is his main weapon: Fighter's main side is his left (its marks, and the mirrored grip of a blade
+	# held from the left; with the right hand's grip the left wand sagged and shook on its way to the point).
+	if not f.two_handed and f.two_side != ws and f.weapons.get(ws) != null:
+		f.two_side = ws
+	if _stance.is_empty() or ws + f.two_side != _stance_side:
+		_stance_side = ws + f.two_side
+		_stance = stance_input(ws, f.two_side)
 	_square_feet()
-	f.control(dt, drive_input())
+	f.control(dt, conduct.shape(drive_input(), dt) if conduct != null else drive_input())
 
 
 ## What he is told this physics step (Fighter.control's input): the stance, the walk (move_world in his own frame) and,
@@ -313,7 +321,8 @@ func drive_input() -> Dictionary:
 	inp.mz = local.z
 	if aim_point is Vector3:
 		var side := wand_side()
-		inp["main" if side == "R" else "off"] = wand_mark(aim_point, side)
+		var mk := wand_mark(aim_point, side)
+		inp["main" if side == f.two_side else "off"] = conduct.mark(mk, side) if conduct != null else mk
 	return inp
 
 
@@ -324,29 +333,15 @@ func wand_side() -> String:
 	return "R"
 
 
-## The wand hand's mark (Fighter.hand_target_local's x and y) that puts the hand on the line from the shoulder to `at`,
-## aim.wand_reach ahead of the shoulder: the arm points the wand at the locked point (doc "היריב עדיין קורא את הקסם": "the
-## wand itself points at the locked point"). Inverts hand_target_local's x and its piecewise y; held to the range a calm arm
-## takes (not a low stoop, not over the head).
+## The wand hand's mark (Fighter.control's "main"/"off" x and y) that points the wand at `at`: the doc's cue ("היריב עדיין
+## קורא את הקסם": "the wand itself points at the locked point"). A held blade lies along the line its mark asks for
+## (Fighter's aim_dir: the mark's way out from the middle of the pane, a quarter turn at its edge), so the mark is that
+## line inverted, from where the hand is to `at`. (Step 2 put the hand on the line from the shoulder instead, and the
+## wand, lying along its mark, pointed 15-20 degrees off.) Held to the range a calm arm takes (not a low stoop, not over
+## the head). While he draws, WandConduct.mark moves it a little with the glyph.
 func wand_mark(at: Vector3, side := "R") -> Dictionary:
-	var S := f.S
-	var sh: Vector3 = f.shoulder[side]
-	var to: Vector3 = Quaternion(Vector3.UP, f.yaw).inverse() * (at - f.torso.global_position) - sh
-	to.z = maxf(to.z, 0.15)
-	var reach := Tuning.f("aim.wand_reach") * S
-	var x_l := to.x / to.z * reach
-	var y_l := to.y / to.z * reach
-	var side_k := 0.1 if side == "R" else -0.1
-	var hx := clampf(-(x_l - side_k * S) / (0.5 * S), -1.2, 1.2)   # (hand_target_local adds 0.1 S toward the hand's side)
-	var yy := y_l / S
-	var hy := 0.0
-	if yy >= -0.08:
-		hy = (yy + 0.08) / 0.42
-	elif yy >= -0.2:
-		hy = -(-0.08 - yy) / 0.3
-	else:
-		hy = -0.4 - (-0.2 - yy) / 0.4
-	return {"x": hx, "y": clampf(hy, -0.5, 1.2)}
+	var m := WandConduct.mark_of(Quaternion(Vector3.UP, f.yaw).inverse() * (at - f.hand_world(side)))
+	return {"x": m.x, "y": m.y}
 
 
 ## A wizard standing still sets his feet square under his hips, one at a time (Fighter._stance_feet's own step, with

@@ -404,7 +404,11 @@ func _go_out(ev: CastEvent) -> void:
 func _echo_preview(lock: Vector3) -> WandTrace:
 	if _last_stroke == null or wizard.get_parent() == null:
 		return null
-	var tr := WandTrace.start(wizard, lock, _last_stroke)
+	# (not WandTrace.start: nothing is being drawn, so the wand does not conduct it and no thread runs to a pen)
+	var tr := WandTrace.new()
+	tr.name = "EchoGlyph"
+	wizard.get_parent().add_child(tr)
+	tr.begin(wizard, lock, _last_stroke)
 	tr.centre_px = tr.box_centre()
 	tr.flash()
 	if _last_trace_result != null:

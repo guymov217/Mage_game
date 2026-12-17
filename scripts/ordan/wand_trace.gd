@@ -74,6 +74,7 @@ static func start(w: Wizard, lock: Vector3, stroke: Stroke) -> WandTrace:
 	t.name = "WandTrace"
 	w.get_parent().add_child(t)
 	t.begin(w, lock, stroke)
+	WandConduct.follow(w, t)   # (the wand conducts it: scripts/ordan/wand_conduct.gd)
 	return t
 
 
