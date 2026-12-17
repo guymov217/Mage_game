@@ -108,7 +108,8 @@ def main():
     pizzc = s.part('cello_pizz', 'cello_pizz', 'low', pan=0.3, level=2.4, send=0.25)
     flute = s.part('flute', 'flute_sus', 'motif', pan=0.2, level=4, width=0.4, send=0.3)
     clar = s.part('clarinet', 'clarinet_sus', 'motif', pan=-0.3, level=3.3, width=0.4, send=0.3)
-    bsn = s.part('bassoon', 'bassoon_sus', 'low', pan=-0.15, level=0.4, width=0.4, send=0.25)
+    # fifth round: the Iowa bassoon (every semitone Bb1-D5, three dynamics) in place of VSCO's (13 notes, 2 layers)
+    bsn = s.part('bassoon', 'ibassoon_sus', 'low', pan=-0.15, level=0.4, width=0.4, send=0.25)
     drum = s.part('frame_drum', 'frame_drum', 'pulse', pan=0.1, level=0.2, width=0.5, send=0.2)
     # the two duellists answer from either side of the stage (their own seats, not the horn section's)
     hm1 = s.part('horn_mute1', 'horn_mute', 'motif', pan=-0.5, level=-2.6, width=0.4, send=0.35, seat='own')
@@ -117,9 +118,13 @@ def main():
     bspic = s.part('bass_spic', 'bass_spic', 'low', pan=0.2, level=-2.6, send=0.2)
     bstac = s.part('bassoon_stac', 'bassoon_stac', 'pulse', pan=-0.2, level=1.5, send=0.2)
     timp = s.part('timpani', 'timpani', 'pulse', pan=-0.1, level=-0.4, width=0.6, send=0.3, tight=0.3)
-    horns = s.part('horns', 'horn_sus', 'motif', pan=-0.35, level=-4.2, width=0.5, send=0.35)
-    # the violins carry the line at pitch (D4-D5): the CC0 horn has no recording between C4 and D5, so the horns
-    # play the heroic tenor octave (D3-D4) with the cellos instead of being pitch-shifted 3-7 semitones
+    # fifth round: the horns play the climax AT PITCH (D4-D5, with the violins) on the University of Iowa horn
+    # (ihorn_sus: every semitone Bb1-F5 recorded, so the VSCO horn's C4-D5 gap no longer forces the line down an
+    # octave); a second horn keeps the heroic tenor unison with the cellos (D3-D4, Iowa too: max shift 1.08 st
+    # there against 2.08 on the VSCO horn). Iowa is mono, close and anechoic: the room comes from space.py
+    horns = s.part('horns', 'ihorn_sus', 'motif', pan=-0.35, level=-4.2, width=0.5, send=0.35)
+    horns_lo = s.part('horns_low', 'ihorn_sus', 'motif', pan=-0.25, level=-9.0, width=0.5, send=0.35)
+    # the violins carry the line at pitch (D4-D5) with the first horn
     # third fix round: played forte (velocity), the faders down by the same amount plus 1.5 dB (A3 measured 3.4 LU
     # over the whole theme: the loudest music in the game)
     violins = s.part('violins', 'vln_sus', 'motif', pan=-0.4, level=-4.9, width=0.7, send=0.3)
@@ -240,10 +245,21 @@ def main():
     line(violins, mot, base=0.82, span=0.22)
     # the horns breathe at the motif's phrase points (before the flicks, at the end of bar 4); the cellos and violins
     # carry the line through, so it never drops out
-    line(horns, breathe([(t, d, p - 12) for t, d, p in mot], [bar(29) + 7.5, bar(33), bar(29) + 23.5]),
-         base=0.66, span=0.3)
+    breaths = [bar(29) + 7.5, bar(33), bar(29) + 23.5]
+    # the first horn leaves the two flicks (A3 C4, sixteenths) to the violins and the second horn and enters on the
+    # D: Iowa recorded A3 only at ff, so a phrase holding it would be locked to the ff take, and the horn breathes
+    line(horns, breathe([n for n in mot if not (n[1] <= 0.25 and n[2] < m('D4'))], breaths), base=0.66, span=0.3)
+    line(horns_lo, breathe([(t, d, p - 12) for t, d, p in mot], breaths), base=0.66, span=0.3)
+    # fifth round: velocity chooses the horn's recorded dynamic per breath (one layer per slurred phrase): the
+    # first phrase mezzo-forte, the climb to the octave and its fall (bars 31-34) forte, the cadence (35-36)
+    # mezzo-forte again. The Iowa layers lie 4.7 dB (mf) and 8.6 dB (pp) under ff, so the scale VSCO's horn
+    # needed would put the opening phrase on the pp take
+    for pt in (horns, horns_lo):
+        for n in pt.notes:
+            loud = bar(31) - 0.5 <= n.t < bar(35) - 0.5
+            n.v = float(min(0.95, max(0.74, n.v + (0.14 if loud else 0.08))))
     line(cellos, [(t, d, p - 12) for t, d, p in mot], base=0.78, span=0.22)
-    for pt in (violins, horns, cellos):
+    for pt in (violins, horns, horns_lo, cellos):
         pt.notes[-1].rel = 1.1      # the last D decays into the breath (a hall, not a gate)
     h = harm_at(29)
     ostinato(dulc, 29, h, v=0.45, acc=0.12, runs=True, until=bar(36, 4))

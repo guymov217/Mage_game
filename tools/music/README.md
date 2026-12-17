@@ -15,7 +15,7 @@ python3 tools/music/build_ours.py theme courtyard library   # ~1-5 min each; ~1.
 python3 tools/music/write_music_json.py                 # data/music.json from the measurements
 python3 tools/music/score_check.py                      # key rule, final-test rule, spell window, motif intervals
 python3 tools/music/partmeter.py score.courtyard:layer_b    # balance helper: loudness of each part alone
-python3 tools/music/horn_coverage.py                    # theme climax horn: shift / layer / flip per phrase, swap table
+python3 tools/music/horn_coverage.py                    # theme climax horns as built (Iowa at pitch + tenor) vs VSCO
 ```
 
 - `score/common.py` the Ordan motif (brief 3) as scale degrees, phrase helpers, `parry()` (enforced rests).

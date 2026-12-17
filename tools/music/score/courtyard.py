@@ -41,14 +41,17 @@ def harm(start_bar=1, table=MOTIF_HARM):
 
 def layer_a():
     s = Score('Courtyard A: probing', BPM, 4, 8, seed=101)
-    bp = s.part('bass_pizz', 'bass_pizz', 'low', pan=0.15, level=2.4, send=0.2)
+    # fifth round: D. Smolken's double bass (Karoryfer, CC0; 4 takes per note) shares the pizz's round-robin pool
+    # (Part.rr_with): the same VSCO file within 2 s on the same pitch went from 10 of 17 repeats to none
+    bp = s.part('bass_pizz', 'bass_pizz', 'low', pan=0.15, level=2.4, send=0.2, rr_with='sbass_pizz')
     cp = s.part('cello_pizz', 'cello_pizz', 'low', pan=0.35, level=4.6, send=0.2)
     # fourth fix round: no low-pass on the plucks (a 2.6 kHz low-pass took their bite: a synth-patch sound); a gentle
     # high shelf keeps them out of the way instead
     ost = s.part('ostinato', 'strumstick', 'pulse', pan=-0.3, level=3, width=0.5, send=0.25,
                  eq=((4000, -3.0, 0.6, 'hs'),))
     pad = s.part('cello_tasto', 'cello_sus', 'low', pan=0.3, level=2.2, send=0.3)
-    bsn = s.part('bassoon', 'bassoon_sus', 'motif', pan=-0.15, level=3.2, width=0.4, send=0.3)
+    # fifth round: the Iowa bassoon (every semitone Bb1-D5; VSCO's has 13 notes, the F4 here was 2 st away)
+    bsn = s.part('bassoon', 'ibassoon_sus', 'motif', pan=-0.15, level=3.2, width=0.4, send=0.3)
     # the bass recorder 5 dB under the first passes: its augmented stroke (bars 5-7) was the hottest thing in the
     # spell band in layer A (game-fit critic); the bassoon carries the line, the recorder colours it
     rec = s.part('bass_recorder', 'brec_sus', 'motif', pan=0.1, level=-0.6, width=0.4, send=0.35)
@@ -121,11 +124,11 @@ def layer_b():
     # 2.3 kHz dipped: an octave up it carried more of the spell band than the motif)
     celc = s.part('cellos_counter', 'cello_sus', 'motif', pan=0.3, level=2.5, width=0.6, send=0.25,
                   eq=((2300, -4.0, 0.8), (6000, -3.0, 0.7, 'hs')))
-    # B': the motif passes to a horn (D3-D4, the horn's warm middle): the bassoon has no recorded note within
-    # 2 semitones of the motif's E3, the clarinet none near its A2 flick
-    bsn_m = s.part('horn_motif', 'horn_sus', 'motif', pan=-0.2, level=0, width=0.4, send=0.25,
+    # B': the motif passes to the bassoon (D3-D4), as the brief has it. Fifth round: the Iowa bassoon has the
+    # motif's E3 (VSCO's has nothing within 2 semitones of it, so the fourth round gave the line to a horn)
+    bsn_m = s.part('bassoon_motif', 'ibassoon_sus', 'motif', pan=-0.2, level=0, width=0.4, send=0.25,
                    eq=((2500, -2.0, 0.9),))
-    bp = s.part('bass_pizz', 'bass_pizz', 'low', pan=0.15, level=3.1, send=0.2)
+    bp = s.part('bass_pizz', 'bass_pizz', 'low', pan=0.15, level=3.1, send=0.2, rr_with='sbass_pizz')  # 5/27 -> 2/27
     hn = s.part('horn', 'horn_sus', 'colour', pan=-0.45, level=1.3, width=0.5, send=0.4)
     for half in (0, 8):
         h = harm(1 + half)
@@ -169,7 +172,7 @@ def layer_b():
     hn.add(bar(8, 3), 1, 'D3', 0.35, legato=True)
     hn.add(bar(12, 2), 1, 'D3', 0.33, swell='arch')     # B': the call comes down instead of up
     hn.add(bar(12, 3), 1, 'A2', 0.33, legato=True)
-    hn.add(bar(16, 1), 2, 'C3', 0.33, swell='arch')     # C3, not E3: no semitone under the horn motif's held F3
+    hn.add(bar(16, 1), 2, 'C3', 0.33, swell='arch')     # C3, not E3: no semitone under the motif's held F3
     hn.add(bar(16, 3), 1, 'D3', 0.33, legato=True)
     # a parry rest in every 4-bar block (brief 9.2): beat 4 of bars 4, 8, 12, 16 (bars 4 and 12 are the motif's
     # half-way breath); the pp low D that sat under the rests is gone (it filled them: 1.3-8.8 dB dips)
@@ -229,6 +232,9 @@ def layer_final():
     # the spell band in the final; a per-part dip instead of the old mix-wide spell-window EQ)
     tb = s.part('trombones', 'otbn_sus', 'motif', pan=-0.15, level=-17.0, width=0.5, send=0.3,
                 eq=((2300, -3.0, 0.8),))
+    # fifth round: tried on the Iowa horn (every semitone, max shift 1.1 st against 2.08), but the final's spell
+    # masking got worse (hidden 32.5 -> 34.0 %, median gap 4.0 -> 3.2 dB, even with a 3 kHz shelf): its close ff
+    # carries more 0.6-4 kHz than the VSCO horn. The VSCO horn stays here
     hn = s.part('horn', 'horn_sus', 'motif', pan=-0.4, level=-7.0, width=0.5, send=0.35, eq=((2300, -3.0, 0.8),))
     # the War Tuba's buzz darkened (its harmonics were the low stem's share of the spell band)
     ped = s.part('tuba_pedal', 'wtuba_sus', 'low', pan=0.05, level=-4.0, width=0.5, send=0.3,
@@ -321,7 +327,7 @@ def sting_win():
 def sting_lose():
     s = Score('Courtyard lose sting', BPM, 4, 3, seed=106)
     cel = s.part('cello', 'cello_sus', 'motif', pan=0.25, level=3.2, send=0.35)
-    bsn = s.part('bassoon', 'bassoon_sus', 'motif', pan=-0.2, level=4.5, send=0.35)
+    bsn = s.part('bassoon', 'ibassoon_sus', 'motif', pan=-0.2, level=4.5, send=0.35)
     tb = s.part('trombone', 'tbn_sus', 'low', pan=-0.1, level=7.3, send=0.35)
     low = s.part('cellos_low', 'cello_sus', 'low', pan=0.3, level=8.3, send=0.35)
     bp = s.part('bass', 'mbass_arco', 'low', pan=0.1, level=9.6, send=0.35)   # Meatbass arco: reaches D1
@@ -332,7 +338,9 @@ def sting_lose():
         notes.append((t, d, m(p)))
         t += d
     line(cel, notes, base=0.55, span=0.15)
-    line(bsn, [(a, d, p - 24) for a, d, p in notes], base=0.45, span=0.1)   # the bassoon's bottom (no E3)
+    # an octave under the cello (A2-E3; fifth round: the Iowa bassoon has the E3, the fourth round put the line two
+    # octaves down for VSCO's)
+    line(bsn, [(a, d, p - 12) for a, d, p in notes], base=0.45, span=0.1)
     # the dark chord: D-A-Bb, low, pp; held 2 s and let go over 1.5 s (a natural decay, not a cut)
     for p in ('D2', 'A2', 'Bb2'):
         low.add(t, 4.2, p, 0.4, swell='dim', rel=1.5)

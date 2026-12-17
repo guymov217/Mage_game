@@ -285,6 +285,24 @@ Also from the critic's list, sample-side only:
   So the line can go back to the horns at pitch, on one source per phrase. The layer is chosen per phrase by its
   dynamic (pp for the first phrase at the scored velocities 0.61-0.71): the composer sets the velocities for the timbre
   wanted. Horn notes are 2.2-3.1 s; anything longer is extended by the sampler's looped body.
+- **Fifth round (2026-12-17): used.** The theme's first horn plays the line at pitch on `ihorn_sus` (it leaves the
+  two sixteenth flicks to the violins and the second horn: Iowa recorded A3 at ff only, so a phrase holding it would
+  be locked to ff); a second horn on `ihorn_sus` keeps the tenor unison with the cellos. As built
+  (`horn_coverage.py`):
+
+  | Part (bars 29-36) | Notes | Max shift | <= 0.25 st | > 1 st | Cap violations | Layer per phrase | Flips |
+  |---|---|---|---|---|---|---|---|
+  | first horn, at pitch D4-D5, Iowa | 30 | 1.00 | 28 | 0 | 0 | mf, ff, ff, mf | 0 |
+  | second horn, D3-D4 (A2 flicks), Iowa | 34 | 1.08 | 32 | 1 | 0 | ff, ff, ff, ff (C3-B3: ff only) | 0 |
+  | the fourth round's horns, D3-D4, VSCO | 34 | 2.08 | 18 | 7 | 0 | layer 2 | 0 |
+
+  The horns' velocities were raised for the Iowa layers (mf lies 4.7 dB and pp 8.6 dB under ff; at the scored
+  0.61-0.71 the opening phrase took the pp take). In the mastered theme A3 measures -12.8 LUFS (fourth round -13.1);
+  its 1-4 kHz share is unchanged (-9.1 dB), 400 Hz 1.8 dB lower (the tenor line moved up), 630 Hz +0.5 dB.
+  Battle finals: the Iowa horn in place of VSCO's stretto horn (max shift 2.08 -> 1.1 st) made the spell masking
+  gate worse with every EQ tried (library final hidden 31.4 -> 33.0-35.6 %, ducked 21.1 -> 22.2-25.3 %; courtyard
+  final 32.5 -> 34.0 %), so the finals keep the VSCO horn. The courtyard's soft low horn calls (A2-D3 at about -18 dB)
+  stay on VSCO too: Iowa has only ff from C3 to B3.
 - Renderer side (whatever the voicing): never pick a different source sample note-to-note inside a slur when the
   shift is small: keep one sample group per phrase segment (hysteresis), so timbre and vibrato stay continuous.
 
@@ -318,9 +336,8 @@ Voxengo is royalty-free use but proprietary and modelled; freesound is excluded)
 
 ## 7. Recommendations, in order
 
-1. Theme climax: the horns can now play the line at pitch on the Iowa horn (`ihorn_sus`; 4.1: max shift 1.00 st, no
-   flip). Render it A/B against today's 8vb voicing for Guy; watch the Iowa ff's brightness (+33 dB above 4 kHz vs the
-   VSCO horn's loudest layer) against the spell band.
+1. Done (fifth round): the theme climax's first horn at pitch on the Iowa horn, a second Iowa horn in the tenor
+   octave (4.1); A/B preview for Guy. Iowa horn not used in the battle finals (spell masking worse, 4.1).
 2. Trombones: switch `tbn_sus` (and `tbn_stac` -> OldTrombone Short, 3 layers x 7 RR) to VSCO **OldTrombone**:
    5 layers, every tone, round-robins. Tenor Trombone sus stays only for Bb1-E2 (or War Tuba below F2).
 3. Tuba: **War Tuba** (chromatic, 4-layer x 3-RR staccato) for the library final's low strokes; VSCO tuba for long
@@ -328,11 +345,18 @@ Voxengo is royalty-free use but proprietary and modelled; freesound is excluded)
 4. Low strings: **Meatbass** pizz (4 x 4 RR) under the battle ostinati, arco for anything below E1.
 5. Library final drive: VSCO section spiccato + Meatbass pizz + **Horse Pulse** plucks + VCSL Timpani 2 strokes on
    the measured drum; Folk Harp (whole-tone sampled) instead of KSHarp where the harp is exposed.
-6. Bassoon: `ibassoon_sus` (Iowa, chromatic, with vibrato) reaches every note of today's bassoon parts within 1.13 st
-   (VSCO: 52 notes over 1 st). Its vibrato differs from VSCO's bassoon: one source per piece, not mixed.
-   Bass: Smolken (`sbass_arco` 5 layers x 2 bows, `sbass_pizz` 3 x 4 RR) is sampled every 2-5 st, so it covers today's
-   bass notes worse than VSCO / Meatbass (pizz: 25 of 155 notes over 2 st); a second bass colour or an extra
-   round-robin source (`Part.rr_with`) for pizz ostinati on its recorded notes, not a replacement.
+6. Done (fifth round): every sustained bassoon line is `ibassoon_sus` (VSCO's staccato bassoon stays in the theme),
+   and the lines the fourth round had moved for VSCO's missing E3 are back in their written octaves (library A
+   countersubject and episode bass, library B both scribes, library pre-final flick D3 F3, courtyard B' motif back on
+   the bassoon from the stand-in horn, courtyard lose sting an octave under the cello instead of two). Measured: the
+   library A loop's spell-band share -14.2 -> -18.0 dB and spell masking hidden 7.7 -> 4.1 %; courtyard B 27.8 ->
+   26.8 %; library B 18.0 -> 16.5 %; notes shifted over 1 st: courtyard 14.3 -> 12.0 %, library 22.4 -> 16.2 %, theme
+   27.8 -> 22.7 %.
+   Bass: Smolken's pizz joins the VSCO contrabass pizz's round-robin pool (`Part.rr_with='sbass_pizz'`) in
+   courtyard A and B and library B (courtyard A: the same file on the same pitch within 2 s 10 of 17 repeats -> 0;
+   courtyard B 5/27 -> 2/27; library B notes over 1 st 4 -> 2). Smolken arco is not used: sampled every 2-5 st, the
+   theme's contrabass G2 would be 2 st from it (VSCO SusNV: max 1.0 st).
 7. Reverb: per-map synthesized rooms with pyroomacoustics (section 5).
 8. Done: theremin.music.uiowa.edu (Iowa horn, bassoon; 2026-12-17). Still open: Bigcat Cello needs shop.karoryfer.com
-   allowed (karoryfer.com itself has no samples); until then it is not used.
+   allowed (karoryfer.com itself has no samples; the proxy refused shop.karoryfer.com again in the fifth round,
+   2026-12-17 19:00); until then the cello lines stay on the VSCO cello section.

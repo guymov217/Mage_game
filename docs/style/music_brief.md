@@ -184,7 +184,7 @@ lands on the tonic, as in the effects (sound_style.md, principle 12).
 | A1 | 5-12 | 0:12.8 | the full motif (3.2), solo | nyckelharpa (bowed folk fiddle) over a plucked 3+3+2 dulcimer ostinato (D3 A3 D4 / D3 A3 E4 / D3 A3), pizz basses |
 | A2 | 13-20 | 0:38.4 | the motif answered: alto flute takes it, a bass clarinet counter-line in contrary motion, frame drum enters (3+3+2: hits on eighths 1, 4, 7) | alto flute, bass clarinet, bassoon bass, dulcimer, frame drum |
 | B: the duel | 21-28 | 1:04 | D aeolian (B to Bb): the stroke alone, tossed between two muted horns a bar apart like two duellists; col legno low strings drive 3+3+2; harmony Dm-Bb-Gm-Am | muted horns, low strings col legno, bassoons, frame drum, timpani (short D2/A2 strokes, no rolls) |
-| A3: the academy | 29-36 | 1:29.6 | back to dorian: the motif in full, the violins at pitch (D4-D5) with horns and cellos in unison an octave below (D3-D4, the tenor unison), played forte; dulcimer runs eighths; violas fill the harmony 3.3 (bar 36: Csus4 under the motif's 4-3); contrabass arco on the roots; peak level | violins, horns, cellos, violas, contrabass, dulcimer, harp, bassoon, frame drum, timpani |
+| A3: the academy | 29-36 | 1:29.6 | back to dorian: the motif in full, the violins and the first horn at pitch (D4-D5), a second horn and the cellos in unison an octave below (D3-D4, the tenor unison), played forte (ours, fifth round: both horns on the University of Iowa horn, which has every semitone; the first horn leaves the two flicks to the others and plays its breaths mf, ff, ff, mf); dulcimer runs eighths; violas fill the harmony 3.3 (bar 36: Csus4 under the motif's 4-3); contrabass arco on the roots; peak level | violins, horns, cellos, violas, contrabass, dulcimer, harp, bassoon, frame drum, timpani |
 | Tail (loop) | 37-53 | 1:55.2 | the night court again: drone, chimes, fragments (stroke, return, the stroke inverted and falling A4 D4 C4 D4) on the fiddle, in two 8-bar variants (Dm / C / Dm / G, then Dm / G / C / Am over the D pedal; the fragments in another order, the stones on other pitches). Bar 37 carries A3's ring-out; the loop is bars 38-53 (the tail from its 2nd bar; bar 53 = its 1st bar again, so it leads back into bar 38) | fiddle, lithophone, drone, harp, cello |
 
 The tail must loop seamlessly at a constant level: no fade, no final cadence; bar 52's last beat is the
@@ -363,8 +363,8 @@ climb one step per bar, a brushed frame drum like turning pages. Link: the motif
   horn A D3, old trombone S G2, cellos A D3, twice), each entry a fifth away in register from the last, and in
   bars 7-8 two-note heads (violas) close in on the half bars; timpani tuned to each chord's root and fifth; the
   ostinato (cello and viola spiccato as one line, each note on the section that has it recorded nearest) rings
-  0.09 s, under a sixteenth, its accents on the loud layer. No bassoon in the final (its CC0 set has nothing
-  between C3 and G3).
+  0.09 s, under a sixteenth, its accents on the loud layer. No bassoon in the final (written when the VSCO set had
+  nothing between C3 and G3; the Iowa bassoon has, but the final's four entry voices were not re-scored).
 - **Stings:** win = the subject's head in octaves ending on G-D-A-E (the open chord in G dorian; ours: G doubled in
   the mid register by cellos G3, a horn G3 + D4 and the harp, after the critic found the G weak there); lose = the
   subject inverted, ending on G-D-Eb low.
@@ -593,6 +593,11 @@ and part of what Guy chooses between.
   psaltery, dan tranh zither, folk and concert harp, strumstick, harpsichords, upright and grand pianos, baroque
   recorders (soprano to bass), ocarina, kalimbas and mbiras, balafon, marimba, vibraphone, hand chimes, tubular
   bells, wine glasses (friction), frame drum, darbuka, slit drum, timpani, bass drums, gongs.
+- **More sets (fifth round, LIBRARIES.md):** the University of Iowa Musical Instrument Samples (French horn and
+  bassoon, every semitone at pp / mf / ff; an unrestricted-use statement, not CC0, quoted in LIBRARIES.md 2.1 and
+  art/CREDITS.md) and Karoryfer's D. Smolken Double Bass (CC0; its pizzicato takes join the contrabass pizz's
+  round-robin pool). The Iowa horn plays the theme's climax at pitch; the Iowa bassoon is every bassoon line (VSCO's
+  staccato bassoon stays), so the lines re-voiced around VSCO's missing E3 are back in their written octaves.
 - **Ideal to CC0 mapping:**
 
 | Ideal | Our version |

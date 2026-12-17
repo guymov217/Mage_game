@@ -2,11 +2,12 @@
 """Horn coverage over the theme's climax (A3, bars 29-36): which recording plays each note, how far it is shifted, and
 whether the source (instrument / library and dynamic layer) changes inside a slurred phrase.
 
-The theme's horns part is rendered alone through the real sampler (omusic.render.render_part, humanized as in the
-build), and every note's choice is read back from Bank.log. Variants:
-  at_pitch_iowa   the climax line at pitch (D4-D5, as the violins play it) on the Iowa MIS horn (ihorn_sus)
-  8vb_iowa        the horns as written now (an octave lower, D3-D4) on the Iowa horn
-  8vb_vsco        the horns as written now on the VSCO 2 CE horn (horn_sus): today's render
+Each horn part is rendered alone through the real sampler (omusic.render.render_part, humanized as in the build),
+and every note's choice is read back from Bank.log. Variants (fifth round: the score has the first horn at pitch
+and a second horn in the tenor octave, both on the Iowa horn):
+  at_pitch_iowa   the first horn as built: the climax line at pitch (D4-D5, with the violins) on ihorn_sus
+  8vb_iowa        the second horn as built: the tenor octave (D3-D4, with the cellos) on ihorn_sus
+  8vb_vsco        the tenor octave on the VSCO 2 CE horn (horn_sus): the fourth round's render
   at_pitch_vsco   the line at pitch on the VSCO horn: the C4-D5 gap (cap violations expected)
 Limits checked: largest shift <= 1 semitone, no source flip inside a phrase.
 
@@ -33,8 +34,8 @@ from score import courtyard, library, theme  # noqa: E402
 A3 = (theme.bar(29), theme.bar(37))
 
 
-def variant(score, inst, up):
-    horns = next(p for p in score.parts if p.name == 'horns')
+def variant(score, part_name, inst, up=0):
+    horns = next(p for p in score.parts if p.name == part_name)
     notes = [replace(n, p=n.p + up) for n in horns.notes if A3[0] <= n.t < A3[1]]
     return replace(horns, inst=inst, notes=notes)
 
@@ -71,7 +72,8 @@ def measure(bank, score, part):
         per.append(dict(phrase=i + 1, notes=len(es), pitches=' '.join(name(e['p']) for e in es),
                         layers=sorted(layers), sources=sorted(f'{a}:{b}' for a, b in srcs), flip=flip,
                         max_shift=round(max(abs(e['shift']) for e in es), 3),
-                        files=' '.join(os.path.basename(e['path']) for e in es)))
+                        files=' '.join(os.path.basename(e['path']) for e in es),
+                        dyn_db=f'{min(e["target"] for e in es):.1f}..{max(e["target"] for e in es):.1f}'))
     out['phrases_with_flip'] = flips
     out['per_phrase'] = per
     out['pass'] = bool(out['max_shift_st'] <= 1.0 and flips == 0 and not bank.violations)
@@ -124,15 +126,16 @@ def main():
     score = theme.main()
     bank = Bank()
     res = {}
-    for key, inst, up in [('at_pitch_iowa', 'ihorn_sus', 12), ('8vb_iowa', 'ihorn_sus', 0),
-                          ('8vb_vsco', 'horn_sus', 0), ('at_pitch_vsco', 'horn_sus', 12)]:
-        r = measure(bank, score, variant(score, inst, up))
+    for key, pname, inst in [('at_pitch_iowa', 'horns', 'ihorn_sus'), ('8vb_iowa', 'horns_low', 'ihorn_sus'),
+                             ('8vb_vsco', 'horns_low', 'horn_sus'), ('at_pitch_vsco', 'horns', 'horn_sus')]:
+        r = measure(bank, score, variant(score, pname, inst))
         res[key] = r
         print(f'{key:14s} {r["inst"]:10s} {r["range"]:8s} notes {r["notes"]:3d} phrases {r["phrases"]:2d}  max shift '
               f'{r["max_shift_st"]:5.2f} st  {r["shift_hist"]}  cap violations {r["cap_violations"]}  phrases with a '
               f'source/layer flip {r["phrases_with_flip"]}  {"PASS" if r["pass"] else "FAIL"}')
         for ph in r['per_phrase']:
             print(f'    phrase {ph["phrase"]}: {ph["pitches"]}  layers {ph["layers"]}  max {ph["max_shift"]} st'
+                  f'  dynamic {ph["dyn_db"]} dB'
                   f'{"  FLIP " + str(ph["sources"]) if ph["flip"] else ""}')
     print('every note the scores give an instrument, on the candidate set (nearest recording, any layer):')
     res['swaps'] = swap_table(bank)
