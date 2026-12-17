@@ -45,11 +45,12 @@ $G --headless --path . --script res://tests/run_suites.gd -- grammar
   voxels, smooth rounded body) as an entirely NEW wizard character: a slender build of its own, original heads/faces,
   a loose cloth robe to the shins with wide sleeves, a tall pointed hat, boots. No bare muscled chest, sandals, loincloth
   or gladiator head. The look is drawing only: the voxels, organs and bones underneath stay Wrecksmith's (never hollow).
-- No generative-AI assets in the game (Guy's decision): no AI-generated sound effects, voices, music or art (no
-  ElevenLabs or similar), so nothing needs crediting to an AI service and Steam's Content Survey has no pre-generated
-  AI content to declare. Sound comes from real CC0 / public-domain recordings (processed by our own tools, listed in
-  art/CREDITS.md) and procedural synthesis; wizard voices from real human recordings (as Wrecksmith's voices were),
-  never text-to-speech.
+- Sound sources (Guy's decision): HUMAN voices (wizards' breaths, efforts, pain, deaths) are never AI and never
+  text-to-speech: they are built by our own tools from real CC0 / public-domain human recordings (as Wrecksmith's were).
+  Non-human sound effects (spells, impacts, ambience) may come from CC0 recordings, our own synthesis, or ElevenLabs
+  sound generation, the latter ONLY under a paid ElevenLabs plan (commercial use, no attribution). Every file records
+  its source in art/CREDITS.md (ElevenLabs files: the prompt and date), so the licence and Steam's AI survey can be
+  answered exactly.
 - Every new line of text a player can read comes with its translation in ALL languages in the same change (Guy's
   standing order; Wrecksmith's i18n workflow: i18n/catalog.json + i18n/<code>.json, Loc.t(), test_loc fails on any gap).
   Languages: en, zh_CN, ru, es, es_419, pt_BR, de, ja, fr, pl, ko, zh_TW, tr, it, uk, th (Steam's most played).
