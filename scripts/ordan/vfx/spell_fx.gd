@@ -85,6 +85,7 @@ var _glyph_in: VoxelShape = null
 var _glyph_pts: Array = []          # [[world position, order along the stroke 0..1]]
 var _flatten := false               # the impact is on a Ward: the burst spreads along the pane (bible 4.1 "Ward")
 var hero_k := 1.0                   # the hero layers' size scale (this bolt's body over a medium bolt's)
+var burst: BurstFx = null           # form "burst": the cone (scripts/ordan/vfx/burst_fx.gd)
 
 
 func setup(d: VfxDirector, id_: int, o: Dictionary) -> void:
@@ -648,55 +649,12 @@ func _ice_spikes(r: RandomNumberGenerator) -> Array:
 
 # ------------------------------------------------------------------------------------------------ burst
 
+## The Burst form lives in its own file (bible 4.2, 8.2): BurstFx draws the gather, the release, the school's cone and
+## its tail, and strikes what stands in the cone.
 func _burst_frame(k: int) -> void:
-	if k == 1:
-		_spawn("gather", "gather", orb_pos(), aim, 1.0, "")
-	if k == fire_f:
-		_release(false)
-		phase = "impact"
-		var cone: Array = VfxData.arr("vfx.form.burst.cone")
-		var length := float(cone[0]) * float(Tuning.arr("spell.size_radius")[size])
-		var fr: Dictionary = VfxData.dict("vfx.form.burst.frames")
-		var v := length / (float(fr.front) / FPS)
-		var at := orb_pos()
-		for sp: Dictionary in FxRecipes.specs(school + ".impact", mult, pal, school, desat):
-			if bool(sp.get("world_up", false)):
-				continue
-			sp["spread"] = float(cone[1]) * 0.5
-			sp["speed"] = Vector2(v * 0.6, v)
-			sp["damping"] = maxf(float(sp.get("damping", 0.0)), 4.0)
-			sp["life"] = maxf(float(sp.life), float(fr.front + fr.hold) / FPS)
-			_spawn_spec(sp, "cone", at, aim, "", 0)
-		if school == "air" or school == "telekinesis":
-			for r in 3:
-				var rs := VoxelShape.new()
-				rs.set_cubes(VoxelShape.release_ring(school, 1.0, pal))
-				add_child(rs)
-				_part(rs, "ring", (8.0 + 3.0 * float(r)) / FPS, {"r0": 0.2, "r1": length * 0.5, "at": at, "axis": aim, "move": aim * length, "delay": float(r) * 3.0 / FPS})
-			var dz := FxDistort.make("ring" if school == "air" else "lens", 0.4, 0.3, pal.color(school, "core"), director.low_graphics)
-			dz.position = at + aim * length * 0.5
-			dz.grow = VfxData.f("vfx.distort.ring_speed_mps") * 0.3
-			add_child(dz)
-			_part(dz, "distort", 0.3, {})
-		var li: Dictionary = VfxData.school(school, "light")
-		director.lights.request("impact", pal.color(school, "light"), float(li.energy) * light_k * 1.4, float(li.range), at + aim * length * 0.4)
-		if (to - at).length() <= length + 0.3:
-			impact_f = fire_f + int(fr.front) / 2
-		else:
-			impact_f = -1
-		end_f = fire_f + int(fr.front) + int(fr.hold) + int(fr.dissipate)
-	if k == impact_f and impact_f > 0:
-		_beat("impact")
-		_cue("impact", to)
-		var sc := "impact_" + surface
-		if director.cues.cues.has(sc):
-			_cue(sc, to)
-		_spawn("surface." + surface, "surface", to, normal, mult, "")
-		if surface in ["stone", "wood", "floor"]:
-			director.decals.place(String(VfxData.school(school, "decal")), to, normal, 0.8, id)
-		director.feel.hit(J * 0.6, {"charge": charge})
-		if on_impact.is_valid():
-			on_impact.call(self, to, normal, J * 0.6)
+	if burst == null:
+		burst = BurstFx.new(self)
+	burst.frame(k)
 
 
 # ------------------------------------------------------------------------------------------------ beam
@@ -1122,6 +1080,9 @@ func _animate_one(p: Dictionary) -> bool:
 			s.scale = Vector3(1.0, floorf(g * 6.0) / 6.0 + 0.001, 1.0)
 			s.set_fade(clampf((life - age) / 0.5, 0.0, 1.0), dim)
 			return age < life
+		"call":
+			# (a part drawn by its form's own file: data.fn(age) -> false once spent)
+			return bool((d.fn as Callable).call(age))
 		"fade":
 			var u := clampf(age / life, 0.0, 1.0)
 			if p.node is FxRibbon:
