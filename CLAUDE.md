@@ -89,8 +89,9 @@ $G --headless --path . --script res://tests/run_suites.gd -- grammar
   heavily processed "digital-crafted" restyle sounded "very weird and not good" (synthetic tuned grains replacing matter,
   scale-tuned pitch, machine timing, click onsets, bit-crush, stepped amplitude), and the plain real-recording set was "too
   realistic for the game". The target is in between: built from real recordings, then clearly stylized for a voxel game -
-  short, dry, simple, chunky, punchy, a touch lo-fi in a charming way - at the STYLE LEVEL Guy picks by ear from the ladder
-  (docs/style/sound_style.md "style levels"; until he picks, nothing ships). FORBIDDEN at every level: tuned resonator grains
+  short, dry, simple, chunky, punchy, a touch lo-fi in a charming way - at the STYLE LEVEL Guy picked by ear from the ladder:
+  L1 "game-crisp" (docs/style/sound_style.md "style levels": half tails, almost dry, the main hit plus a few big real pieces, a
+  harder attack, a little low weight, band 70 Hz-10 kHz) for the whole effects set and the destruction chunk bursts. FORBIDDEN at every level: tuned resonator grains
   standing in for matter, pitch quantized to a scale, periodic machine timing, digital click onsets, bit-crush or
   quantization noise, stepped/sample-and-hold amplitude, fizzing stacked saturation. Every restyle is A/B'd and Guy's ear
   decides; measurement-only critics cannot pass a sound by themselves. Human voices stay real (the quiet wordless mumble).
