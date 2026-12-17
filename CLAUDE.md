@@ -80,11 +80,16 @@ $G --headless --path . --script res://tests/run_suites.gd -- grammar
   -> release -> impact -> dissipation timing, value/colour contrast against the night academy, no muddy additive
   blobs, no flat placeholder look, sound in sync with the picture). Its findings are fixed and re-judged in a loop
   until it passes; what it could not pass is reported to Guy honestly.
-- SOUND EFFECTS FIT A VOXEL GAME (Guy's order): not fully real-world. Stylized: punchy clean transients, short
-  controlled tails, a crunchy "made of pieces" character (breaking = many small tuned clicks/chunks by material), a
-  light touch of stepped/quantized texture, pitched variations, dry-ish with the courtyard's short stone room; never
-  chiptune, never cartoon. Real recordings and synthesis are raw material, processed to this style (docs/style/sound_style.md).
-  Human voices stay real (the quiet wordless mumble), only mixed to sit with this style.
+- SOUND EFFECTS FIT A VOXEL GAME, GROUNDED (Guy's order, corrected after he heard the first restyle: the heavily
+  processed "digital-crafted" version sounded "very weird and not good"). The model is how well-liked voxel games
+  sound: built from REAL recordings, game-polished - punchy clean transients, trimmed short tails, dry-ish with a short
+  room, layered (impact + body + real debris), lightly exaggerated weight, a satisfying crunch of real small pieces of
+  stone/wood/ice when things break, pitch/volume variations per take. FORBIDDEN on any effect: bit-crush or
+  sample-rate reduction, stepped/sample-and-hold amplitude, quantizing pitch to a scale, synthesized "tuned grains"
+  standing in for a real material, anything that sounds digital, metallic-ringy or toy-like. Magic (non-real) sounds
+  may be synthesized but must sound organic and musical, never like a chip or a beep. Every restyle is A/B'd against
+  the previous set and Guy's ear decides; measurement-only critics cannot pass a sound by themselves.
+  Human voices stay real (the quiet wordless mumble), only mixed to sit with the rest.
 - Every new line of text a player can read comes with its translation in ALL languages in the same change (Guy's
   standing order; Wrecksmith's i18n workflow: i18n/catalog.json + i18n/<code>.json, Loc.t(), test_loc fails on any gap).
   Languages: en, zh_CN, ru, es, es_419, pt_BR, de, ja, fr, pl, ko, zh_TW, tr, it, uk, th (Steam's most played).
