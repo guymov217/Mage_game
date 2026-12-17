@@ -339,7 +339,7 @@
     "dash": 0.55
    },
    "sheath": {
-    "width_k": 1.0,
+    "width_k": 0.6,
     "pattern": 1,
     "c_a": "core",
     "c_b": "accent",
@@ -865,7 +865,7 @@
     "dash": 1.0
    },
    "sheath": {
-    "width_k": 0.75,
+    "width_k": 0.5,
     "pattern": 4,
     "c_a": "edge",
     "c_b": "accent",

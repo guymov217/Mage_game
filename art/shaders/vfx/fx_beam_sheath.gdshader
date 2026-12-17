@@ -77,7 +77,8 @@ void fragment() {
 		// (the strand in front is brighter than the one behind: it reads as a corkscrew, not a zig-zag)
 		e = energy * (on1 > 0.5 ? (cos(ph) > 0.0 ? 1.0 : 0.55) : (cos(ph) < 0.0 ? 1.0 : 0.55));
 	} else if (pattern == 4) {
-		float line = step(0.78, mid) * step(mid, 0.93);
+		// (ice: two frost edges broken into facet-long pieces, crisp and still between flow steps; a rare glint inside)
+		float line = step(0.78, mid) * step(mid, 0.93) * step(0.38, h21(vec2(ia, vc > 0.5 ? 3.0 : 5.0)));
 		float glint = step(0.985, rs) * step(mid, 0.6);
 		on = max(line, glint);
 		col = glint > 0.5 ? c_c.rgb : c_a.rgb;

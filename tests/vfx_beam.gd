@@ -372,7 +372,7 @@ func _reel_process(dt: float) -> void:
 	t += dt
 	_frames += 1
 	if _fdir != "":
-		RenderingServer.render_loop_enabled = _frames >= _resume_f or _capturing
+		RenderingServer.render_loop_enabled = (_frames >= _resume_f and t >= WARMUP_S) or _capturing   # (the warm-up is not drawn)
 	ward.step(dt)
 	_report()
 	if t < WARMUP_S:
@@ -393,7 +393,8 @@ func _reel_process(dt: float) -> void:
 	if _seg_fx != null and is_instance_valid(_seg_fx):
 		_costs[_seg_fx.school] = _seg_fx.peak.duplicate()
 	if OS.get_environment("BEAM_DBG") != "" and _seg_fx != null and is_instance_valid(_seg_fx) and _frames % 3 == 0:
-		print("DBGC fr=%d f=%d hit=%s surf=%s pt=%s front=%.2f stone_broken=%s col=%s" % [_frames, _seg_fx.f, _seg_fx.contact.get("hit"), _seg_fx.contact.get("surface"), _seg_fx.contact.get("point"), _seg_fx.front, stone.broken if is_instance_valid(stone) else "gone", _seg_fx.contact.get("collider")])
+		# (BEAM_DBG=1: what the beam touches, every third frame)
+		print("CONTACT frame %d f=%d hit=%s on %s at %s front=%.2f" % [_frames, _seg_fx.f, _seg_fx.contact.get("hit"), _seg_fx.contact.get("surface"), _seg_fx.contact.get("point"), _seg_fx.front])
 	_reel_stills()
 
 
@@ -470,5 +471,5 @@ func _shoot(tile: String, crop: bool) -> void:
 		cap_vp.render_target_update_mode = SubViewport.UPDATE_ONCE
 		await RenderingServer.frame_post_draw
 	if OS.get_environment("BEAM_DBG") != "":
-		print("DBGSHOT %s cam=%s fwd=%s" % [tile, cap_cam.global_position, -cap_cam.global_basis.z])
+		print("SHOT %s cam=%s fwd=%s" % [tile, cap_cam.global_position, -cap_cam.global_basis.z])
 	await super._shoot(tile, crop)
