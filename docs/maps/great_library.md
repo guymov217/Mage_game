@@ -56,11 +56,11 @@ North (z = -9, the moon's side) at the top. P = pier, = parapet, | balustrade ab
  z=-6.9|   aisle (behind the parapet, not walkable in L1)                                       |
  z=-6.6|  P(-9)====P(-6)====P(-3)====P(0)====P(3)====P(6)====P(9)                              |
  z=-6.3|- - - - - - - - - - - - - - - - - nave edge - - - - - - - - - - - - - - - - - - - - - - -|
- z=-4.2|SH  [K -4.5,-4.2]                  : runnel :                  [K 4.5,-4.2]          SH|
+ z=-4.4|SH  [K -4.5,-4.4]                  : runnel :                  [K 4.5,-4.4]          SH|
  z=-3  |. . . . . . . . . . . . . . . . . lane . . . . . . . . . . . . . . . . . . . . . . . . .|
   DOOR |      (A) -6,0      [T]-3.4,0      (CISTERN 0,0)      [T]3.4,0      (B) 6,0           | DOOR
  x=-11 |. . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . | x=11
- z=+4.2|SH  [K -4.5,4.2]                   : runnel :                  [K 4.5,4.2]           SH|
+ z=+4.4|SH  [K -4.5,4.4]                   : runnel :                  [K 4.5,4.4]           SH|
  z=+6.3|- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -|
  z=+6.6|  P====P====P====P====P====P====P                                                       |
  z=+9  +================================ outer wall (windows, no moon) ===========================+
@@ -70,8 +70,9 @@ SH: end-wall shelves (flush). Chandeliers above (0, 7.2, 0) and (+-5.5, 7.2, 0).
 (z = +-1.3) under the parapet to the catch basins at (0, +-8.4).
 
 Lane: |x| <= 9, |z| <= 3, y 0.25..2.4: holds only the two tables, the cistern and the wizards (the bookcases stand at
-|z| 3.9..4.5, outside it). Camera cylinders r 3.9 around each spawn (y 1.5..4.2): clear (the tables are 1.0 m tall, the
-end wall is 5 m behind the spawn, the bookcases are 4.3 m from the spawn's axis).
+|z| 4.1..4.7, outside it). Camera cylinders r 3.9 around each spawn (y 1.5..4.2): clear (the tables are 1.0 m tall, the
+end wall is 5 m behind the spawn, the nearest bookcase corner (5.7, 4.1) is 4.11 m from the spawn's axis; do not move
+the cases closer than that). Behind each case 1.6 m of floor to the parapet: room for a wizard to take cover.
 
 ## The pieces
 
@@ -82,7 +83,7 @@ end wall is 5 m behind the spawn, the bookcases are 4.3 m from the spawn's axis)
   closed inkwell, loose sheets, a reading stone (a glass dome on a book: not glowing), a candle in a covered glass
   lantern that is NOT lit (no light source in the lane: the chandeliers light the tables). Chunks k = 12 (planks, desk
   lids, chairs, books, sheets). hp_mul 4.0.
-- **Tall bookcases** at (+-4.5, 0, +-4.2) (all four sign combinations), long axis along x: 2.4 x 0.6 x 2.7 m, double-sided,
+- **Tall bookcases** at (+-4.5, 0, +-4.4) (all four sign combinations), long axis along x: 2.4 x 0.6 x 2.7 m, double-sided,
   7 shelves 0.36 m apart, a plain cornice, end panels with the Ordan mark carved shallow; full of books (see Books).
   Chunks k = 16 (uprights, shelves, cornice, and book clusters as their own chunks). hp_mul 4.0. First strong hit:
   books burst from the struck face (book-cluster chunks fall), the case leans 3 degrees away from the blow (a static
@@ -227,7 +228,7 @@ surfaces under 0.45 luma near the lane; a fire trace core >= 0.85).
   lib_scroll_rack, lib_cabinet, lib_desk, lib_book_a..e, lib_shaft. Voxel 0.05 for props within 6 m of the lane, 0.1
   for walls and aisles, 0.25 for the vault.
 - data/tuning.json: a block of `lib.*` keys: lib.size_x_m 22, lib.size_z_m 18, lib.nave_half_z_m 6.3,
-  lib.gallery_y_m 3.6, lib.vault_y_m 12, lib.table_x_m 3.4, lib.case_x_m 4.5, lib.case_z_m 4.2, lib.cover_hp_mul 4.0,
+  lib.gallery_y_m 3.6, lib.vault_y_m 12, lib.table_x_m 3.4, lib.case_x_m 4.5, lib.case_z_m 4.4, lib.cover_hp_mul 4.0,
   lib.cistern_r_m 1.2, lib.water_y_m 0.35, lib.paper_burn_mul 2.5, lib.smoke_rise_m_s, lib.chandelier_y_m 7.2,
   lib.chandelier_x_m 5.5, lib.*_energy / _range_m for each light kind, lib.moon_pitch_deg -55, lib.moon_energy,
   lib.case_lean_deg 3. Doc "המפות" for the map's own numbers, "כללי בניית מפות ל-PvP" for the spawn distance (reuse
