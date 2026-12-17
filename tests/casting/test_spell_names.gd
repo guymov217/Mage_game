@@ -28,7 +28,7 @@ const SAMPLES := [
 	["water", "ice", "wall", false, "", S.LARGE, "Great Freezing Wall"],
 	["water", "earth", "rune", false, "", S.SMALL, "Mud Snare"],
 	["earth", "telekinesis", "beam", false, "", S.MEDIUM, "Hurled Stone Ray"],
-	["fire", "ice", "bolt", false, "", S.MEDIUM, "Fire-Frost Lance"],
+	["ice", "earth", "bolt", false, "", S.MEDIUM, "Frost-Stone Lance"],
 	["water", "", "wall", false, "", S.MEDIUM, "Water Wall"],
 	["ice", "", "rune", false, "", S.SMALL, "Frost Snare"],
 	["air", "", "beam", false, "", S.MEDIUM, "Wind Ray"],
@@ -39,7 +39,7 @@ const SAMPLES := [
 	["blades", "", "bolt", true, "", S.MEDIUM, "Inverse Razor Lance"],
 	["blades", "fire", "bolt", false, "", S.MEDIUM, "Searing Lance"],
 	["blades", "ice", "wall", false, "", S.LARGE, "Great Frostbite Wall"],
-	["fire", "blades", "burst", false, "", S.MEDIUM, "Fire-Razor Burst"],
+	["ice", "blades", "burst", false, "", S.MEDIUM, "Frost-Razor Burst"],
 ]
 
 
@@ -63,6 +63,9 @@ func _parts_from_data() -> Dictionary:
 		out[String(p["name"])] = "modifier"
 	for r: Dictionary in inter["order_rules"]:
 		out[String(r["name"])] = "modifier"
+	for m: Dictionary in inter["matrix"]:
+		if m.has("name"):
+			out[String(m["name"])] = "modifier"
 	for k: String in inter["size_words"]:
 		if not k.begins_with("_"):
 			out[String(inter["size_words"][k])] = "size"
@@ -224,14 +227,14 @@ func test_word_order_and_agreement() -> void:
 	var inverse := SAMPLES[3] as Array
 	var pair := SAMPLES[10] as Array
 	var want := [
-		["ru", great, "Великое огненное копьё"], ["ru", pit, "Великая каменная яма"], ["ru", pair, "Огненно-ледяное копьё"],
+		["ru", great, "Великое огненное копьё"], ["ru", pit, "Великая каменная яма"], ["ru", pair, "Ледяно-каменное копьё"],
 		["uk", great, "Великий вогняний спис"], ["pl", great, "Wielka ognista włócznia"], ["pl", pit, "Wielka kamienna jama"],
-		["de", great, "Große Feuerlanze"], ["de", pit, "Große Steingrube"], ["de", pair, "Feuer-Frost-Lanze"],
+		["de", great, "Große Feuerlanze"], ["de", pit, "Große Steingrube"], ["de", pair, "Frost-Stein-Lanze"],
 		["fr", great, "Grande lance de feu"], ["fr", inverse, "Lance de feu inversée"], ["fr", pit, "Grande fosse de pierre"],
 		["es", inverse, "Lanza de fuego inversa"], ["it", fire_lance, "Lancia di fuoco"], ["pt_BR", great, "Grande Lança de Fogo"],
 		["tr", great, "Büyük Ateş Mızrağı"], ["tr", pit, "Büyük Taş Çukuru"],
 		["ja", great, "大いなる炎の槍"], ["ja", inverse, "炎の槍・反転"], ["zh_CN", great, "强效火焰之矛"], ["zh_TW", pit, "強效岩石深坑"],
-		["ko", great, "거대한 화염의 창"], ["ko", pair, "화염과 냉기의 창"], ["th", great, "มหาหอกเพลิง"], ["th", inverse, "หอกเพลิงพลิกกลับ"],
+		["ko", great, "거대한 화염의 창"], ["ko", pair, "냉기와 암석의 창"], ["th", great, "มหาหอกเพลิง"], ["th", inverse, "หอกเพลิงพลิกกลับ"],
 	]
 	for w: Array in want:
 		eq(SpellNames.render(_parts(w[1]), String(w[0])), String(w[2]), String(w[0]))

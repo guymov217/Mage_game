@@ -49,6 +49,8 @@ extends RefCounted
 ##   channels_capped: bool   repeats: int   momentum: float (mass x the missile's whole speed, carried sideways part included)
 ##   summon: bool, max_summons: int, replaces_summons: int   topples_walls: int   beam_mana_per_s / beam_blood_per_s: float
 ##   combo_result / order_rule: text from data/interactions.json   cost_parts: every factor of the mana cost
+##   combo_kind: the matrix entry's kind (double | named | plain)   combo_tier: plain | control   combo_mvp: bool
+##   double: bool (a school then itself: power x combo.double_power)
 ##   spark_focus: the spark's focus price before burning   paid_in_blood: bool, blood_price: float (blood school)
 ##   payload2 / contact2: a read third glyph (see THIRD GLYPH)
 ##   name_parts: the parts of spec.name (name_parts()), for SpellNames.render in the player's language
@@ -65,6 +67,7 @@ static var _pairs: Array = []
 static var _order_rules: Array = []
 static var _adjectives: Dictionary = {}
 static var _size_words: Dictionary = {}    ## size class name -> the word before the spell name
+static var _matrix: Dictionary = {}        ## "subject>payload" -> data/interactions.json matrix entry (784, doubles included)
 
 
 # ---------------------------------------------------------------- data
@@ -94,6 +97,8 @@ static func _load() -> void:
 	_order_rules = idata.get("order_rules", [])
 	_adjectives = idata.get("subject_adjectives", {})
 	_size_words = idata.get("size_words", {})
+	for m: Dictionary in idata.get("matrix", []):
+		_matrix[_key(String(m["subject"]), String(m["payload"]))] = m
 
 
 static func school(id: String) -> Dictionary:
@@ -141,6 +146,43 @@ static func combo_of(subject: String, payload: String) -> Dictionary:
 		if String(p.get("order", "any")) == "any" and a == payload and b == subject:
 			return p
 	return {}
+
+
+static func _key(subject: String, payload: String) -> String:
+	return subject + ">" + payload
+
+
+## The combination matrix entry for subject (glyph 1, the body) then payload (glyph 2, the contact): data/interactions.json
+## "matrix" ("מטריצת השילובים"). Every ordered pair of two schools has one, a school then itself included (a double):
+##   kind: "double" | "named" | "plain"   name: the reaction's English part (named and double only)   mvp: bool
+##   tier: "plain" | "control"   result, mechanic, forms, counter, vfx, risk: what it does and how it reads
+## {} without a payload or for an unknown school.
+static func matrix_entry(subject: String, payload: String) -> Dictionary:
+	_load()
+	if subject == "" or payload == "":
+		return {}
+	return _matrix.get(_key(subject, payload), {})
+
+
+## How many entries the matrix has (28 x 28).
+static func matrix_size() -> int:
+	_load()
+	return _matrix.size()
+
+
+## The name a two-school spell's reaction carries, or "" for a plain pair: the order rule's, else the doc's pair (the
+## first 15), else the matrix's named reaction or double.
+static func reaction_name(subject: String, payload: String) -> String:
+	if payload == "":
+		return ""
+	var rule := order_entry(subject, payload)
+	if rule.has("name"):
+		return String(rule["name"])
+	if payload != subject:
+		var combo := combo_of(subject, payload)
+		if not combo.is_empty():
+			return String(combo["name"])
+	return String(matrix_entry(subject, payload).get("name", ""))
 
 
 ## The order rule for subject then payload (data/interactions.json "order_rules"), or {}.
@@ -361,6 +403,9 @@ static func compose(r: RecognitionResult, ctx: CastContext = null) -> SpellSpec:
 		base *= Tuning.f("blood.power")                    # "קסם חזק פי 1.5 שעולה בריאות": the school's own strength
 	if echo:
 		base *= Tuning.f("casting.echo_power")
+	var is_double := payload != "" and payload == subject
+	if is_double:
+		base *= Tuning.f("combo.double_power")              # a double: the school's signature one step further
 	if perfect and not ctx.ranked and not homing:
 		base *= Tuning.f("quality.perfect_power")      # ranked: a discount only, never power ("דיוק מעל 0.9 נותן הנחה ולא עוצמה")
 	var boosts := 1.0
@@ -531,9 +576,17 @@ static func compose(r: RecognitionResult, ctx: CastContext = null) -> SpellSpec:
 	spec.polarity = subj_g.polarity if subj_g != null else RecognitionResult.Polarity.NORMAL
 	spec.size_class = size
 	var combo := combo_of(subject, payload)
-	spec.combo = String(combo.get("name", ""))
+	var mx := matrix_entry(subject, payload)
+	spec.combo = String(combo.get("name", mx.get("name", "")))
 	if not combo.is_empty():
 		ex["combo_result"] = String(combo.get("result", ""))
+	elif mx.has("name"):
+		ex["combo_result"] = String(mx.get("result", ""))
+	if not mx.is_empty():
+		ex["combo_kind"] = String(mx.get("kind", "plain"))
+		ex["combo_tier"] = String(mx.get("tier", "plain"))
+		ex["combo_mvp"] = bool(mx.get("mvp", false))
+	ex["double"] = is_double
 	var rule := order_rule(subject, payload)
 	if rule != "":
 		ex["order_rule"] = rule
@@ -559,8 +612,9 @@ static func spell_name(subject: String, payload: String, form: String, reversed:
 
 ## The parts a spell name is made of, as English part keys (each one a line of i18n/spells/catalog.json):
 ##   size: "Great" or ""     inverse: bool ("Inverse ...": a reversed subject whose form has no reversed noun)
-##   main: the modifier: [one key] (a school adjective, a combo or an order rule name) or [subject adj, payload adj] (a pair
-##         with no name: "Fire-Frost")      main_kind: "school" | "combo" | "order" | "pair"
+##   main: the modifier: [one key] (a school adjective, a combo or an order rule name, a double's name) or [subject adj,
+##         payload adj] (a plain pair of the matrix: "Fire-Iron")
+##   main_kind: "school" (no payload) | "order" | "combo" (a named reaction) | "double" (a school then itself) | "pair"
 ##   third: a read third glyph's adjective or ""     noun: the form's noun ("Lance", or the reversed noun "Pit")
 static func name_parts(subject: String, payload: String, form: String, reversed: bool, third: String = "",
 		size: int = RecognitionResult.Size.MEDIUM) -> Dictionary:
@@ -571,19 +625,27 @@ static func name_parts(subject: String, payload: String, form: String, reversed:
 		noun = String(e["noun_reversed"])
 	var main: Array[String] = [adjective(subject)]
 	var kind := "school"
-	if payload != "" and payload != subject:
+	var size_word := size_word_of(size)
+	if payload != "":
+		# the matrix ("מטריצת השילובים"): an order rule's name, the doc's pair, a named reaction, a double, else both adjectives
 		var rule := order_entry(subject, payload)
-		var combo := combo_of(subject, payload)
+		var combo: Dictionary = combo_of(subject, payload) if payload != subject else {}
+		var mx := matrix_entry(subject, payload)
 		if rule.has("name"):
 			main = [String(rule["name"])]
 			kind = "order"
 		elif not combo.is_empty():
 			main = [String(combo["name"])]
 			kind = "combo"
-		else:
+		elif mx.has("name"):
+			main = [String(mx["name"])]
+			kind = "double" if payload == subject else "combo"
+			if not bool(mx.get("size_word", true)):
+				size_word = ""                  # Outsize: the scale cap is its size, the drawn size only its radius
+		elif payload != subject:
 			main = [adjective(subject), adjective(payload)]
 			kind = "pair"
-	return {"size": size_word_of(size), "inverse": reversed and not flipped_noun, "main": main, "main_kind": kind,
+	return {"size": size_word, "inverse": reversed and not flipped_noun, "main": main, "main_kind": kind,
 		"third": adjective(third) if third != "" else "", "noun": noun}
 
 
