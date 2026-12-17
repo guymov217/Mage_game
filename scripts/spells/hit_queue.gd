@@ -14,6 +14,12 @@ var _q: Array = []          # {ev, f, part, J, face, d, seq, fo}
 var _seq := 0
 var _order := {}            # fighter instance id -> the order it was first struck in
 var landed_n := 0           # blows landed in all (tests)
+## (Ordan, docs/tech/destruction.md section 14) The Breakable lane: area blows on masonry, tiles and props wait here and
+## land at most structure.hits_per_tick a step, nearest first (then pid): the same order on every peer.
+var _props: Array = []      # {b, at, J, dir, d, seq}
+var props_landed := 0
+var props_us := 0           # this step's Breakable lane's cost (the blows and the bursts they set off)
+var props_max_us := 0
 
 
 static func attach(holder: Node) -> HitQueue:
@@ -74,6 +80,43 @@ func push_area(ev: HitEvent, f: Fighter) -> int:
 
 func _physics_process(_dt: float) -> void:
 	drain()
+	drain_props()
+
+
+## A blow of `J` N s on Breakable `b` at `at` going `dir` (`d`: its distance from the blast, the order it lands in).
+func push_prop(b: Breakable, at: Vector3, J: float, dir: Vector3, d := 0.0) -> void:
+	if b == null or not is_instance_valid(b):
+		return
+	_props.append({"b": b, "at": at, "J": J, "dir": dir, "d": d, "seq": _seq})
+	_seq += 1
+
+
+func props_waiting() -> int:
+	return _props.size()
+
+
+## This step's share of the Breakable lane.
+func drain_props() -> void:
+	if _props.is_empty():
+		return
+	_props.sort_custom(func(a, b):
+		if a.d != b.d:
+			return a.d < b.d
+		if (a.b as Breakable).pid != (b.b as Breakable).pid:
+			return (a.b as Breakable).pid < (b.b as Breakable).pid
+		return a.seq < b.seq)
+	var t0 := Time.get_ticks_usec()
+	var per := Tuning.i("structure.hits_per_tick")
+	var n := 0
+	while n < per and not _props.is_empty():
+		var e: Dictionary = _props.pop_front()
+		if not is_instance_valid(e.b) or (e.b as Breakable).broken:
+			continue
+		(e.b as Breakable).struck(e.at, float(e.J), e.dir)
+		props_landed += 1
+		n += 1
+	props_us = Time.get_ticks_usec() - t0
+	props_max_us = maxi(props_max_us, props_us)
 
 
 ## Lands this step's share: for each wizard, its nearest waiting blows, up to spell.hit_queue_per_tick.

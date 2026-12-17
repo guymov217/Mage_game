@@ -3,6 +3,7 @@ extends Node
 ##   (no args)          the Academy courtyard (build step 1: a robed wizard stands, a click fells a column)
 ##   -- --test a,b,c    the physics gate: tests/runner.gd runs res://tests/test_*.gd whose names contain a, b or c
 ##   -- --probe name    res://tests/<name>.gd as a scene (shots, determinism hashes); quits 2 if it does not load
+##   ORDAN_MAP=destruction_room   the destruction test room (docs/tech/destruction.md section 17) instead of the courtyard
 ## Never builds Wrecksmith's Arena, Match, Hud or menus.
 
 func _ready() -> void:
@@ -27,5 +28,8 @@ func _ready() -> void:
 			get_tree().quit(2)
 			return
 		add_child(scr.new())
+		return
+	if OS.get_environment("ORDAN_MAP") == "destruction_room":
+		DestructionRoom.open(self, DisplayServer.get_name() == "headless")
 		return
 	Courtyard.open(self, DisplayServer.get_name() == "headless")

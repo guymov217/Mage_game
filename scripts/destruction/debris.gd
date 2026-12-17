@@ -1,0 +1,359 @@
+class_name Debris
+extends Node
+## The rubble's budgets (docs/tech/destruction.md section 7.3-7.4):
+##   - every rubble body (a chunk piece, a falling block, a shaft's band, a stump) is counted here (`count`);
+##   - LIVE (moving) bodies are at most debris.live_max: past it the OLDEST moving one is fixed where it is now, unless
+##     it is more than debris.air_fix_max_m above what is under it (never a block fixed in mid-air): then the next oldest;
+##   - LYING bodies are at most Breakable.CAP (CAP_LOW at low quality): the oldest sinks into the floor over
+##     debris.sink_s with a puff (never a pop);
+##   - every debris.merge_every_s, bodies at rest longer than debris.merge_after_s that share a debris.merge_cell_m cell
+##     (at least debris.merge_min of them) merge into a HEAP: one static body with their shapes and, drawn, one merged
+##     mesh; debris.merge_per_tick pieces a step. A heap counts as its pieces in CAP. `take` gives a piece back.
+## Without a map's Debris (Wrecksmith's arena, older tests) `count` is the old CAP and nothing else.
+
+static var current: Debris = null
+
+var live: Array = []        # moving bodies, oldest first
+var heaps: Array = []       # StaticBody3D
+var live_peak := 0          # the most moving at once after the budget (tests)
+var merged_n := 0
+var sunk_n := 0
+var _merge_t := 0.0
+var _merge_todo: Array = [] # [cell key, Array of pieces] waiting to merge
+var _sinking: Array = []    # {n, t, y0}
+var _clock := 0.0           # its own time (s): when each body was first seen lying
+var _lying_since := {}      # instance id -> _clock
+
+
+static func attach(holder: Node) -> Debris:
+	var d := Debris.new()
+	d.name = "Debris"
+	holder.add_child(d)
+	return d
+
+
+func _ready() -> void:
+	current = self
+	process_physics_priority = 13
+
+
+func _exit_tree() -> void:
+	if current == self:
+		current = null
+
+
+static func _cap() -> int:
+	return Breakable.CAP_LOW if (Fx.current != null and Fx.current.quality == "low") else Breakable.CAP
+
+
+## A new rubble body: counted with the pieces (CAP), and with the moving ones (the live budget).
+static func count(p: Node) -> void:
+	Breakable.pieces = Breakable.pieces.filter(func(x): return is_instance_valid(x))
+	Breakable.pieces.append(p)
+	var d := current if current != null and is_instance_valid(current) else null
+	if d != null and p is RigidBody3D and not (p as RigidBody3D).freeze:
+		d.live.append(p)
+		d._enforce_live()
+	while _lying_n() > _cap():
+		var old = Breakable.pieces.pop_front()
+		if not is_instance_valid(old):
+			continue
+		if d != null:
+			d._sink(old)
+		else:
+			(old as Node).queue_free()
+
+
+static func _lying_n() -> int:
+	var n := 0
+	for p in Breakable.pieces:
+		if is_instance_valid(p) and p.has_meta("heap_n"):
+			n += int(p.get_meta("heap_n"))
+		else:
+			n += 1
+	return n
+
+
+static func forget(p: Node) -> void:
+	if current != null and is_instance_valid(current):
+		current.live.erase(p)
+
+
+## Room for more moving bodies (a landing block bursts only then; else it lies whole).
+static func room() -> bool:
+	if current == null or not is_instance_valid(current):
+		return true
+	current._prune()
+	return current.live.size() < Tuning.i("debris.live_max")
+
+
+func _prune() -> void:
+	live = live.filter(func(p): return is_instance_valid(p) and p.is_inside_tree() and not (p as RigidBody3D).freeze and not (p as RigidBody3D).sleeping)
+
+
+func _enforce_live() -> void:
+	_prune()
+	var cap := Tuning.i("debris.live_max")
+	var i := 0
+	while live.size() > cap and i < live.size():
+		var p: RigidBody3D = live[i]
+		if _near_ground(p):
+			_fix(p)
+			live.remove_at(i)
+		else:
+			i += 1
+	live_peak = maxi(live_peak, live.size())
+
+
+## Within debris.air_fix_max_m of something under it (one ray, the world and the rubble).
+func _near_ground(p: RigidBody3D) -> bool:
+	if not p.is_inside_tree():
+		return false
+	var space := p.get_world_3d().direct_space_state
+	var half := 0.25
+	for c in p.get_children():
+		if c is CollisionShape3D and (c as CollisionShape3D).shape != null:
+			var r := (c as CollisionShape3D).shape.get_debug_mesh().get_aabb()
+			half = maxf(half, r.size.y * 0.5)
+			break
+	var from := p.global_position
+	var q := PhysicsRayQueryParameters3D.create(from, from - Vector3(0, half + Tuning.f("debris.air_fix_max_m"), 0))
+	q.collision_mask = VoxelPart.LAYER_WORLD | Breakable.LAYER_RUBBLE
+	q.exclude = [p.get_rid()]
+	return not space.intersect_ray(q).is_empty()
+
+
+func _fix(p: RigidBody3D) -> void:
+	p.freeze_mode = RigidBody3D.FREEZE_MODE_STATIC
+	p.freeze = true
+	p.linear_velocity = Vector3.ZERO
+	p.angular_velocity = Vector3.ZERO
+	p.set_physics_process(false)
+
+
+## The oldest lying body sinks away (drawn), or goes (headless).
+func _sink(n: Node) -> void:
+	sunk_n += 1
+	if Breakable.quiet or not (n is Node3D) or not (n as Node3D).is_inside_tree():
+		n.queue_free()
+		return
+	var nd := n as Node3D
+	if nd is RigidBody3D:
+		_fix(nd as RigidBody3D)
+	for c in nd.get_children():
+		if c is CollisionShape3D:
+			(c as CollisionShape3D).set_deferred("disabled", true)
+	if Fx.current != null and is_instance_valid(Fx.current):
+		Fx.current.burst("dust", nd.global_position, 6, Vector3.UP, 0.4, Color(0.55, 0.5, 0.44, 0.35))
+	_sinking.append({"n": nd, "t": 0.0, "y0": nd.global_position.y})
+
+
+func _physics_process(dt: float) -> void:
+	_clock += dt
+	_prune()
+	if live.size() > Tuning.i("debris.live_max"):
+		_enforce_live()
+	# Sinking.
+	if not _sinking.is_empty():
+		var keep := []
+		for s: Dictionary in _sinking:
+			var nd: Node3D = s.n
+			if not is_instance_valid(nd):
+				continue
+			s.t = float(s.t) + dt
+			var k := float(s.t) / Tuning.f("debris.sink_s")
+			if k >= 1.0:
+				nd.queue_free()
+				continue
+			nd.global_position.y = float(s.y0) - k * 0.5
+			keep.append(s)
+		_sinking = keep
+	# Merging into heaps.
+	_merge_t += dt
+	if _merge_t >= Tuning.f("debris.merge_every_s") and _merge_todo.is_empty():
+		_merge_t = 0.0
+		_plan_merge()
+	if not _merge_todo.is_empty():
+		_merge_step()
+
+
+## The cells whose old lying pieces merge, in a fixed order (cell keys, then the pieces' order in CAP).
+func _plan_merge() -> void:
+	var cell := Tuning.f("debris.merge_cell_m")
+	var after := Tuning.f("debris.merge_after_s")
+	var by := {}
+	var keys := []
+	for p in Breakable.pieces:
+		if not is_instance_valid(p) or not (p is RigidBody3D) or not (p as RigidBody3D).freeze or p.has_meta("heap_n"):
+			continue
+		var id: int = p.get_instance_id()
+		if not _lying_since.has(id):
+			_lying_since[id] = _clock
+			continue
+		if _clock - float(_lying_since[id]) < after:
+			continue
+		var at: Vector3 = (p as Node3D).global_position
+		var k := Vector2i(floori(at.x / cell), floori(at.z / cell))
+		if not by.has(k):
+			by[k] = []
+			keys.append(k)
+		(by[k] as Array).append(p)
+	keys.sort_custom(func(a: Vector2i, b: Vector2i) -> bool: return a.x < b.x or (a.x == b.x and a.y < b.y))
+	for k in keys:
+		if (by[k] as Array).size() >= Tuning.i("debris.merge_min"):
+			_merge_todo.append([k, by[k]])
+
+
+## Up to debris.merge_per_tick pieces of the first waiting cell move into its heap.
+func _merge_step() -> void:
+	var job: Array = _merge_todo[0]
+	var list: Array = job[1]
+	var heap := _heap_at(job[0])
+	var n := 0
+	while not list.is_empty() and n < Tuning.i("debris.merge_per_tick"):
+		var p = list.pop_front()
+		if is_instance_valid(p) and (p as RigidBody3D).freeze:
+			_into_heap(heap, p as RigidBody3D)
+			n += 1
+	if list.is_empty():
+		_merge_todo.pop_front()
+		_finish_heap(heap)
+
+
+func _heap_at(k: Vector2i) -> StaticBody3D:
+	for h: StaticBody3D in heaps:
+		if is_instance_valid(h) and h.get_meta("cell") == k:
+			return h
+	var h := StaticBody3D.new()
+	h.name = "Heap_%d_%d" % [k.x, k.y]
+	h.collision_layer = Breakable.LAYER_RUBBLE
+	h.collision_mask = 0
+	h.set_meta("cell", k)
+	h.set_meta("heap_n", 0)
+	h.set_meta("members", [])
+	h.add_to_group("heaps")
+	get_parent().add_child(h)
+	heaps.append(h)
+	Breakable.pieces.append(h)
+	return h
+
+
+## A piece's shapes and meshes move onto the heap (where they lay); the piece's body goes.
+func _into_heap(h: StaticBody3D, p: RigidBody3D) -> void:
+	var xf := p.global_transform
+	var rec := {"kind": p.get_meta("kind", ""), "litres": p.get_meta("litres", 0.0), "shapes": [], "draw": [], "xf": xf}
+	for c in p.get_children():
+		if c is CollisionShape3D:
+			var cs := CollisionShape3D.new()
+			cs.shape = (c as CollisionShape3D).shape
+			h.add_child(cs)
+			cs.global_transform = xf * (c as CollisionShape3D).transform
+			(rec.shapes as Array).append(cs)
+		elif c is MeshInstance3D:
+			var mi := c as MeshInstance3D
+			var mats := []
+			if mi.mesh != null:
+				for s in mi.mesh.get_surface_count():
+					var m: Material = mi.get_surface_override_material(s)
+					mats.append(m if m != null else mi.mesh.surface_get_material(s))
+			var mxf := mi.global_transform
+			(rec.draw as Array).append([mi.mesh, mats, mxf])
+			p.remove_child(mi)
+			h.add_child(mi)
+			mi.global_transform = mxf
+	(h.get_meta("members") as Array).append(rec)
+	h.set_meta("heap_n", int(h.get_meta("heap_n")) + 1)
+	Breakable.pieces.erase(p)
+	p.queue_free()
+	merged_n += 1
+
+
+## Drawn: the heap's members become one mesh per material (SurfaceTool), one draw call for the heap.
+func _finish_heap(h: StaticBody3D) -> void:
+	if Breakable.quiet or not is_instance_valid(h):
+		return
+	var by_mat := {}
+	var mats := {}
+	var inv := h.global_transform.affine_inverse()
+	for rec: Dictionary in (h.get_meta("members") as Array):
+		for dr: Array in (rec.draw as Array):
+			var mesh: Mesh = dr[0]
+			if mesh == null:
+				continue
+			for s in mesh.get_surface_count():
+				var m: Material = (dr[1] as Array)[s] if s < (dr[1] as Array).size() else null
+				var key := m.get_instance_id() if m != null else 0
+				if not by_mat.has(key):
+					var st := SurfaceTool.new()
+					st.begin(Mesh.PRIMITIVE_TRIANGLES)
+					by_mat[key] = st
+					mats[key] = m
+				(by_mat[key] as SurfaceTool).append_from(mesh, s, inv * (dr[2] as Transform3D))
+	for c in h.get_children():
+		if c is MeshInstance3D:
+			c.queue_free()
+	if by_mat.is_empty():
+		return
+	var am := ArrayMesh.new()
+	var keys := by_mat.keys()
+	keys.sort()
+	for key in keys:
+		(by_mat[key] as SurfaceTool).commit(am)
+		am.surface_set_material(am.get_surface_count() - 1, mats[key])
+	var out := MeshInstance3D.new()
+	out.name = "HeapMesh"
+	out.mesh = am
+	out.visibility_range_end = Tuning.f("debris.lod_far_m") * 2.4
+	h.add_child(out)
+
+
+## A heap piece is taken back out (struck by a blast, picked up): a body again where it lay, the heap without it.
+## Returns the body (frozen; the caller wakes it), or null.
+func take(h: StaticBody3D, index: int) -> RigidBody3D:
+	var members: Array = h.get_meta("members")
+	if index < 0 or index >= members.size():
+		return null
+	var rec: Dictionary = members[index]
+	members.remove_at(index)
+	h.set_meta("heap_n", int(h.get_meta("heap_n")) - 1)
+	var p := Breakable.Piece.new()
+	p.collision_layer = Breakable.LAYER_RUBBLE
+	p.collision_mask = VoxelPart.LAYER_WORLD | Breakable.LAYER_RUBBLE | VoxelPart.LAYER_BODY | VoxelPart.LAYER_WEAPON | VoxelPart.LAYER_CORPSE
+	p.continuous_cd = true
+	p.mass = maxf(0.3, float(rec.litres) * float(Breakable.KINDS.get(String(rec.kind), Breakable.KINDS.stone).density))
+	get_parent().add_child(p)
+	p.global_transform = rec.xf
+	for cs: CollisionShape3D in rec.shapes:
+		if is_instance_valid(cs):
+			var n := CollisionShape3D.new()
+			n.shape = cs.shape
+			p.add_child(n)
+			n.global_transform = cs.global_transform
+			cs.queue_free()
+	for dr: Array in (rec.draw as Array):
+		var mi := MeshInstance3D.new()
+		mi.mesh = dr[0]
+		for s in (dr[1] as Array).size():
+			if (dr[1] as Array)[s] != null:
+				mi.set_surface_override_material(s, (dr[1] as Array)[s])
+		p.add_child(mi)
+		mi.global_transform = dr[2]
+	p.set_meta("kind", rec.kind)
+	p.set_meta("litres", rec.litres)
+	p.add_to_group("ammo")
+	_finish_heap(h)
+	if int(h.get_meta("heap_n")) <= 0:
+		Breakable.pieces.erase(h)
+		heaps.erase(h)
+		h.queue_free()
+	Debris.count(p)
+	return p
+
+
+## Which member of heap `h` a shape index of it belongs to (-1: none).
+static func member_of(h: StaticBody3D, shape_owner: Node) -> int:
+	var members: Array = h.get_meta("members", [])
+	for i in members.size():
+		if ((members[i] as Dictionary).shapes as Array).has(shape_owner):
+			return i
+	return -1

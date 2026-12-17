@@ -1,6 +1,27 @@
 # Everything breaks: the destruction system (technical spec)
 
-Status: design spec, not built yet. Branch `maps/everything-breaks` (from `phase3/foundations`, a5921a1).
+Status: system and test room BUILT on `maps/everything-breaks` (from `phase3/foundations`, a5921a1); the courtyard and
+library conversions (sections 18-19) and the network sync (section 12) are not done yet.
+
+What was built (and where it differs from this spec):
+- scripts/destruction/: StructureGraph (pure logic), Structure (creak, queue, wake/burst budgets, events log),
+  Masonry (asset -> Breakables), MasonryDraw (one MultiMesh per model, 122 draw batches for 1371 blocks), FallingBlock,
+  Debris (live budget, CAP sink, heap merge), StructureHits (sphere query, ward cut, the HitQueue Breakable lane),
+  AcademyWard (+ shaders/academy_ward.gdshader), FloorLayer, ChunkSound (pre-mixed bursts from the sfx-voxel bank,
+  tools/gen_chunk_bursts.py), DustFx, Riders. Breakable, FallingShaft and HitQueue got the additive changes of 3.2.
+- The test room is scripts/ordan/destruction_room.gd (DestructionRoom; ORDAN_MAP=destruction_room), not under
+  scripts/ordan/maps/ (owned by the map workflows while this was built). Its asset: tools/gen_masonry_art.py ->
+  art/voxel/dr_room_blocks.json + dr_room_hulls.json (collision hulls precomputed: the room builds in ~0.7 s headless
+  instead of ~50 s of hulling voxel meshes at load).
+- Collision hull order: a masonry model's pieces are taken in name order (piece numbers match the `n` neighbour lists).
+  The older props (ac_*) keep their old order (StringName's sort, not by name), on which the courtyard's column falls
+  were tuned: their neighbour lists do not match their piece numbers (open, see section 21).
+- The ward's east/west planes stand 1.8 m behind the outer walls' faces (spec 2.4 m): the room's footprint.
+- Glass and earth have no grain sets of their own in the sfx-voxel bank yet: glass uses ice's, earth stone's.
+- Tests: tests/destruction/ (logic suites: support graph, the asset's layout, the data) and tests/test_ds_room.gd (the
+  physics gate: breach -> arch, column -> lintel, balustrade/statue/fountain, crater over bedrock and gallery through,
+  the ward, a sleeping room's cost, everything at once within the budgets, determinism). The probe:
+  `scripts/main.gd -- --probe destruction_room` (DR_SCENE=perf|overview|breach|all|after|ward).
 Source of truth: docs/DESIGN.md "החלטות על פיזיקה והרס" and "כללי בניית מפות ל-PvP" (Guy's order, main 6ab56e3), and
 CLAUDE.md "EVERYTHING IN A MAP BREAKS". This document says HOW; where it and DESIGN.md disagree, DESIGN.md wins and this
 document is fixed.
