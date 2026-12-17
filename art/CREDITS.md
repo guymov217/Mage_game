@@ -141,25 +141,35 @@ Through [lavenderdotpet/cc0-public-domain-sounds](https://github.com/lavenderdot
 at commit `f2b6264f9ab89fabc266914c3654685d68c5a39b` (its `LICENSE`: CC0 1.0 Universal):
 
 - rubberduck (OpenGameArt, published as CC0; covered by the repository's CC0 `LICENSE`):
-  - *75 CC0 breaking/falling/hit sfx*: `bfh1_rock_breaking_01/02/03` (the crash's and crack's breaks, rock pieces),
-    `bfh1_rock_falling_01`-`09` (rock pieces; the groan's low grind), `bfh1_rock_hit_01` (the crack's knock, stone
-    debris), `bfh1_hit_01/02/05/06/07/08` (the crash's and school impact's bodies and knocks, the Ward's low knock,
-    the chunk bursts' bodies), `bfh1_glass_hit_01` (the Ward crack's knock), `bfh1_glass_breaking_01`-`04/06`
-    (the Ward crack's break, glass pieces), `bfh1_glass_falling_01`-`04` (glass pieces: the Ward, ice and Ward bursts),
-    `bfh1_wood_breaking_01`-`04`, `bfh1_wood_falling_01/02` (wood burst pieces).
+  - *75 CC0 breaking/falling/hit sfx*: `bfh1_rock_breaking_01/02/03` (the crash's and crack's breaks, rock pieces,
+    the big stone bursts' mid-band break, a spark tick), `bfh1_rock_falling_01`-`09` (rock pieces; the groan's low
+    grind; `_08` a spark tick), `bfh1_rock_hit_01` (the crack's knock, stone debris), `bfh1_hit_01/02/03/05/06/07/08`
+    (the crash's and school impact's bodies and knocks - `_01`/`_03` the school impact's two knocks -, the Ward's low
+    knock, the ice shatter's knock), `bfh1_hit_01/02/06/08/10/12` (chunk burst bodies: stone, marble, Ward),
+    `bfh1_glass_hit_01/02`, `bfh1_glass_breaking_01`-`06`, `bfh1_glass_falling_01`-`04` (the Ward crack's knock,
+    break and glass pieces; slowed to 0.8, the ice bursts' pieces; `bfh1_glass_breaking_03` a spark tick),
+    `bfh1_wood_breaking_01`-`04`, `bfh1_wood_falling_01/02`, `bfh1_wood_hit_01/03` (wood burst pieces),
+    `bfh1_wood_hit_02` (wood hit 1's low thump).
   - *100 CC0 wood and metal SFX*: `wood_hit_03/08/04` (`world_wood_hit_*`), `wood_cracking_01`-`04` (bone snaps, the
     wood break's crack), `wood_falling_01`-`06`, `wood_breaking_01/02` (splinters, wood burst pieces).
-  - *80 CC0 RPG SFX*: `stones_01`-`04` (rubble, stone pieces, the steps' grit), `item_stone_01`-`04` (the lock's
-    tick, stone burst pieces), `item_wood_01`-`03` (splinters, wood burst pieces), `wood_01/02/04` (the lock's
-    knock), `item_gem_01`-`04` (sparks), `spell_fire_03/05/07` (the misfire's choked flame).
-  - *100 CC0 SFX #2*: `sfx100v2_stones_01`-`03` (the groan's grains, rubble 3, stone pieces), `sfx100v2_glass_01`-`03`
-    (ice and Ward burst pieces).
+  - *80 CC0 RPG SFX*: `stones_01`-`04` (rubble, stone, marble and Ward burst pieces, the steps' grit),
+    `item_stone_01`-`04` (the lock's tick, stone and marble burst pieces), `item_wood_01`-`03` (splinters, wood burst
+    pieces; `item_wood_02` lock 3's knock), `wood_02/05` (locks 1/2's knock), `item_gem_01`-`04`, `item_misc_02`
+    (spark ticks), `spell_fire_03/05/07` (the misfire's choked flame).
+  - *100 CC0 SFX #2*: `sfx100v2_stones_01`-`03` (the groan's grains, rubble 3, stone pieces), `sfx100v2_glass_01`-`06`
+    (the Ward bursts' own glass), `sfx100v2_wood_01`-`04` (wood burst pieces), `sfx100v2_hit_01/02` (marble burst
+    bodies).
 - Kenney, *Impact Sounds* (`kenney_impactsounds/License.txt`: CC0, kenney.nl): `impactPunch_medium_000`-`004` and
   `impactPunch_heavy_001`-`004` (the body hits' punches and bodies), `impactSoft_medium_000`-`004` (the stab's push,
-  the misfire's puff), `impactMining_001/003` (the crack's knock), `impactGlass_light_000/002/003/004` (sparks),
-  `impactWood_heavy_001` (the wood bursts' body).
+  the misfire's puff), `impactMining_001/003` (the crack's knock), `impactGlass_light_000`-`004` (Ward burst pieces),
+  `impactGlass_heavy_000`-`004` (the ice bursts' thunk, under the snow), `footstep_snow_000`-`004` (the ice bursts'
+  body; `_000` the ladder's ice shatter), `footstep_concrete_000`-`004` (stone burst bodies),
+  `impactPlate_heavy_000/001` (marble burst bodies), `impactGeneric_light_000/002/004` (Ward burst bodies),
+  `impactWood_light_000`-`004`, `impactWood_medium_000`-`004` (wood burst pieces), `impactWood_heavy_000`-`004`,
+  `impactPlank_medium_000` (wood burst bodies).
 - Kenney, *RPG Audio* (`kenney_rpgaudio/License.txt`: CC0): `footstep00/02/04/06` (`world_step_stone_07..10`),
-  `cloth2/3/4` (`world_robe_turn_*`), `dropLeather`, `cloth2` (the flesh hit's slap).
+  `cloth2/3/4` (`world_robe_turn_*`), `dropLeather`, `cloth2` (the flesh hit's slap), `knifeSlice`, `knifeSlice2`,
+  `dropLeather` (the stab's edge, its first 50 ms, high-passed).
 - Benjamin Burnes, *Micro Pack - Organic Wooshes* (its `_README.txt`: "public domain (Creative Commons 0)"):
   `Classic Swish 1/2/3` (`world_robe_sudden_*`, the cut, the cancel), `Slash`, `Swish 2`-`6` (sever, cut, cancel,
   the school cast), `Twirl Smol 2` (the school cast), `Gentle Swish` (the cancel, the bell's breath of air).
@@ -256,7 +266,8 @@ The stylization ladder for Guy's listening test (`docs/style/sound_style.md` sec
 `tools/sfx_grounded.py --src DIR --style` (deterministic: the same bytes every run). Guy picked L1; `_L1` is now
 made by the set's own builders (`--l1`, the section above: it is the game file, with the ladder's open findings
 fixed; the walk is the set's steps 08, 07, 09, 10), so its sources are listed there. `<event>_L0` is the panel's
-pick, copied unchanged from `audio/sfx_ab/`. `world_step_stone_seq_L0` is the pick's recipe applied to four
+pick, copied unchanged from `audio/sfx_ab/`. `<event>_L1_chosen` is the L1 take Guy chose, kept unchanged from
+commit `fdf22dd` (same sources and licence) for the chosen-vs-final comparison. `world_step_stone_seq_L0` is the pick's recipe applied to four
 takes. `_L1`-`_L3` are rebuilt from the same CC0 recordings as the picks (listed above) and from the CC0
 recordings below. There is no synthesis, no ElevenLabs, no AI and no text-to-speech. Every layer is a real
 recording that is cut, varispeeded, filtered and layered, with our own synthetic small-room tail. The folder

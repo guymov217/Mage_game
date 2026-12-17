@@ -2377,6 +2377,7 @@ def main():
             if made and not a.only:
                 print("reel %.1f s" % sfx_l1.set_reel(made, os.path.join(a.l1_reels, "sfx_l1_reel")))
                 print("before/after %.1f s" % sfx_l1.before_after_reel(src, orig, os.path.join(a.l1_reels, "sfx_l1_before_after")))
+                print("chosen vs final %.1f s" % sfx_l1.chosen_reel(os.path.join(a.l1_reels, "sfx_l1_chosen_vs_final")))
             if chunks:
                 print("chunks %.1f s" % sfx_l1.chunk_reel(chunks, os.path.join(a.l1_reels, "sfx_l1_chunks")))
         return

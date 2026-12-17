@@ -60,7 +60,8 @@ T100_OFFSET = {
     # new events (ladder only): from their grounded picks
     "cast_fire_impact": 2.0, "world_ice_shatter": 5.0,
 }
-LIM_L1 = 6.0  # the one limiter pass's budget for L1 one-shots (dB of gain reduction; section 10.2)
+LIM_L1 = 3.5  # the one limiter pass's budget for L1 one-shots (dB of gain reduction; section 10.2): at 6 dB the
+# crash and wood lost 3-4 dB of their hit over their body; a one-shot may sit up to ~1.5 LU under T100 instead
 LIM_REL = 0.03  # its release (s): with the 2 ms look-ahead, a smooth gain ride over the hit, never a clip
 TARGET = S.TARGET
 
@@ -110,6 +111,8 @@ def partial(x, lo=400, hi=8000, prom_db=12.0, act_db=35.0):
     stands prom_db or more above the median of the 31 bins around it (about 670 Hz). Returns (share, Hz, active
     frames) for the worst frequency in lo-hi. A recorded break measures 4-12% here; a partial that rings under
     the pieces measures 40-60%."""
+    if len(x) < 2048:
+        x = np.concatenate([x, np.zeros(2048 - len(x))])
     f, _, Z = signal.stft(x, SR, nperseg=2048, noverlap=1536, boundary=None)
     P = 10 * np.log10(np.abs(Z) ** 2 + 1e-20)
     E = 10 * np.log10((10 ** (P / 10)).sum(0) + 1e-20)
@@ -362,6 +365,7 @@ def column_crack(s, take):
     h = head(brk, 0.22, 0.08)
     knock = trim_take(src_load(s, kn, kr * j), end_db=-40, fade_ms=60)
     knock = S.tail_shelf(hp(lp(knock, 1200, 2), 60, 2), 0.1, -10, 150, 0.05)
+    knock = S.fade_after(align(knock, 0.0), 0.18, 0.06)  # impactMining_003's low second bump (take 3) never rings on
     knock = to_lead(knock, h, -4.0)
     pool = bigp(pool_of(s, STONES + ROCK[:4]), 12, skip=take)
     deb, ts = big_pieces(pool, 4, rng, 0.045, 0.25, (0.8, 1.0), lvl=(-4, -11))
@@ -371,13 +375,16 @@ def column_crack(s, take):
 
 
 GT = (12.0, 6.0)  # (dB over the 50 ms level, max cut): a lone grain that would set the peak
+GROAN_STOP = 0.25  # the last grain this long after the swell's peak (s): the grind alone carries the fall
 
 
 def column_groan(s, take):
     """Column groan (10.4): the stone straining before it goes. Real stone grains (6-20 ms pieces of
-    rubberduck's sfx100v2_stones_01-03 at 0.5, Hann-windowed, drawn at irregular stick-slip gaps; never
-    resonators) over a REAL low grind (rubberduck's bfh1_rock_falling_02/06 at 0.35, LP 350 Hz, +1 dB re the grains) in place of
-    the old synthetic sine mode; the swell peaks at 0.45-0.55 s, then the strain stops: 1.1-1.3 s in all."""
+    rubberduck's sfx100v2_stones_01-03 at 0.5, Hann-windowed, each at the swell's level with its own loudness
+    taken out, drawn at irregular stick-slip gaps until 0.25 s after the swell's peak; never resonators) over a
+    REAL low grind (rubberduck's bfh1_rock_falling_02/06 at 0.35, LP 350 Hz, its own impacts flattened by a smooth
+    60 ms level ride so it follows the swell, +1 dB re the grains) in place of the old synthetic sine mode; the
+    swell peaks at 0.45-0.55 s, then the strain stops."""
     rng = tk("column_groan", take)
     st = [src_load(s, "lav:" + V + "sfx100v2_stones_%02d.ogg" % i, 0.5) for i in (1, 2, 3)]
     L = 1.2 + 0.1 * (take - 1)
@@ -387,18 +394,26 @@ def column_groan(s, take):
     env = np.where(t < pk, np.sin(0.5 * np.pi * np.minimum(t, pk) / pk) ** 1.5, np.exp(-(t - pk) / 0.22))
     y = np.zeros(n)
     tt = 0.0
-    while tt < L - 0.05:
+    top = [rms_env(x, 10.0).max() for x in st]
+    while tt < min(L - 0.05, pk + GROAN_STOP):  # the strain stops: no grain after the swell has gone
         e = np.interp(tt, t, env)
         gl = int(rng.uniform(0.006, 0.02) * SR)
-        x = st[int(rng.integers(0, 3))]
-        a = int(rng.integers(0, len(x) - gl))
-        g = x[a:a + gl] * np.hanning(gl) * e * rng.uniform(0.3, 1.0)
+        k = int(rng.integers(0, 3))
+        x = st[k]
+        for _ in range(12):  # a slice where the stone sounds (never the recording's silence, lifted)
+            a = int(rng.integers(0, len(x) - gl))
+            if rms(x[a:a + gl]) > top[k] * db(-30):
+                break
+        # each grain at the swell's level (its own loudness taken out): a grain is never louder than the strain
+        g = x[a:a + gl] / (rms(x[a:a + gl]) + 1e-12) * np.hanning(gl) * e * rng.uniform(0.3, 1.0)
         i0 = int(tt * SR)
         y[i0:i0 + gl] += g[: n - i0]
         tt += rng.uniform(0.004, 0.018) * (1.6 - e)
     gr = src_load(s, "lav:" + B + "bfh1_rock_falling_%02d.ogg" % (2 if take == 1 else 6), 0.35)
     gr = lp(lp(gr[S.onset_index(gr):], 350, 2), 350, 2)[:n]
-    gr = np.concatenate([gr, np.zeros(n - len(gr))]) * env
+    gr = np.concatenate([gr, np.zeros(n - len(gr))])
+    ge = rms_env(gr, 60.0)
+    gr = gr / (ge + ge.max() * db(-12)) * env  # the recording's own falls flattened (a 60 ms ride): the swell is env's
     y = S.tame(lp(y, 2500, 2), over_db=GT[0], max_cut_db=GT[1])  # a lone grain that would set the peak, clip-gained
     y = y + gr * rms(y) / (rms(gr) + 1e-12) * db(1)  # the smooth grind carries the swell (its loudness)
     y[: int(0.02 * SR)] *= rc(int(0.02 * SR))
@@ -443,7 +458,10 @@ WOOD_ATK = 1.5  # the knock's spike was tamed 4 dB (clip_peak): +3 dB would put 
 def wood_hit(s, take):
     """Wood hit (10.5): the ladder's L1 chain on the original set's three real knocks (wood_hit_03, 08 - the
     ladder's take - and 04): HP 100, -4 dB at 190 Hz, +1.5 dB at 1.6 kHz, the spike tamed 4 dB, its steady
-    body partial notched; then the L1 stage. Take 3 is the break take (sound_chunks.json): the knock splits,
+    body partial notched; then the L1 stage. Take 1 (no weight of its own, a 1 kHz woodblock mode) gets that mode
+    notched deeper (two notches, up to -10 dB), a real low wood thump under it (bfh1_wood_hit_02, LP 400, -3 dB) and
+    LP 4.5 kHz; take 3's crack and splinters LP 5 kHz and its mix LP 4.5 kHz (the takes closer in colour).
+    Take 3 is the break take (sound_chunks.json): the knock splits,
     a real crack (wood_cracking_02's first 70 ms, -5 dB) and 4 different real splinters (wood_falling,
     wood_breaking, item_wood; rate 0.9-1.1) over 0.18 s."""
     f = ["wood_hit_03", "wood_hit_08", "wood_hit_04"][take - 1]
@@ -453,17 +471,21 @@ def wood_hit(s, take):
     y = peq(y, 190, -4.0, 0.8)
     y = peq(y, 1600, 1.5, 0.9)
     y = S.clip_peak(y, 4.0, 5.0)
-    y, _ = tame_partials(y, t0=0.02, thr=10.0, n=1, max_cut=6.0)
+    y, _ = tame_partials(y, t0=0.02, thr=10.0 if take != 1 else 8.0, n=1 if take != 1 else 2, max_cut=6.0 if take != 1 else 10.0)
     y = align(y, 0.002)
+    if take == 1:  # wood_hit_03 has no weight (nothing under 180 Hz): a real low wood thump under it
+        th = trim_take(src_load(s, "lav:" + B + "bfh1_wood_hit_02.ogg", jit(rng, 0.02)), end_db=-40, fade_ms=50)
+        th = S.tail_shelf(hp(lp(th, 400, 2), 60, 2), 0.08, -10, 150, 0.04)
+        y = lp(at(0, (0, y), (0, align(to_lead(th, y, -3.0), 0.002))), 4500, 2)
     if take != 3:
         return fin(y, "wood", TAIL0["world_wood_hit"], atk=WOOD_ATK)
     cr = trim_take(src_load(s, "lav:" + W + "wood_cracking_02.ogg", 0.95), end_db=-40, fade_ms=30)
-    cr = to_lead(head(hp(cr, 300, 2), 0.07, 0.03), y, -5.0)
+    cr = to_lead(head(lp(hp(cr, 300, 2), 5000, 2), 0.07, 0.03), y, -5.0)
     pool = bigp(pool_of(s, ["lav:" + W + "wood_falling_%02d.ogg" % i for i in (1, 2, 3, 4)] +
                         ["lav:" + W + "wood_breaking_01.ogg", "lav:" + R + "item_wood_01.ogg", "lav:" + R + "item_wood_02.ogg"]), 10)
     deb, ts = big_pieces(pool, 4, rng, 0.04, 0.18, (0.9, 1.1), lvl=(-3, -10))
-    deb = to_lead(hp(deb, 120, 2), y, -6.0)
-    y = at(0, (0, y), (0.004, cr), (0, deb))
+    deb = to_lead(lp(hp(deb, 120, 2), 5000, 2), y, -6.0)
+    y = lp(at(0, (0, y), (0.004, cr), (0, deb)), 4500, 2)
     return fin(y, "wood", TAIL0["world_wood_hit"], last_on=ts[-1], atk=WOOD_ATK)
 
 
@@ -490,11 +512,12 @@ def ring_add(out, x, i0):
     np.add.at(out, idx, x)
 
 
-def fire_loop(s, bed_key, L, xfade, start, name, count, gain, denoise_db=8.0):
+def fire_loop(s, bed_key, L, xfade, start, name, count, gain, denoise_db=8.0, lo=70, hi_shelf=None):
     """A fire loop at L1 (10.6): the real bed made to loop (equal-power crossfade), lightly denoised (its
     hiss floor down), band 70 Hz-10 kHz, with fewer, bigger real crackles scattered on an irregular
     (exponential) clock, each crisp (+3 dB over its first 6 ms) and a different piece from the last; a crackle
-    running over the end comes round to the start, so the loop stays seamless. Length unchanged."""
+    running over the end comes round to the start, so the loop stays seamless. Length unchanged. The torch's HP is
+    95 Hz (its bed was a rumble once denoised); the wood burn is shelved above 7 kHz (its hiss floor)."""
     bed = src_load(s, bed_key)
     bed = S.denoise(bed, denoise_db)
     loop = G.make_loop(bed, L, xfade, start)
@@ -518,7 +541,9 @@ def fire_loop(s, bed_key, L, xfade, start, name, count, gain, denoise_db=8.0):
         t += rng.exponential(L / count)
         k += 1
     # the 4th-order band filters see the loop's end before its start: run them on three laps, keep the middle
-    y3 = bfilt(bfilt(np.concatenate([out, out, out]), "high", 70), "low", 10000)
+    y3 = bfilt(bfilt(np.concatenate([out, out, out]), "high", lo), "low", 10000)
+    if hi_shelf:  # (Hz, dB): the bed's hiss floor down (wood burn: above 8 kHz at most -22 dB, 4.6)
+        y3 = shelf(y3, hi_shelf[0], hi_shelf[1])
     return y3[n:2 * n]
 
 
@@ -655,15 +680,19 @@ def cut(s, take):
 
 
 def stab(s, take):
-    """Stab (10.11): a short real punch (impactPunch_medium_000/003/004, LP 2.5 kHz) and a dull push (Kenney's
-    impactSoft_medium, LP 900, -3 dB, 8 ms late); no wet layer."""
+    """Stab (10.11): a short real punch (impactPunch_medium_000/003/004, LP 5 kHz), a real contact on it (Kenney's
+    knifeSlice / knifeSlice2 / dropLeather, its first 50 ms, HP 1.5 kHz, -7 dB: the blade's edge; the first build
+    was a 200 Hz thud) and a dull push (Kenney's impactSoft_medium, LP 900, -3 dB, 8 ms late); no wet layer."""
     rng = tk("stab", take)
     pun = trim_take(src_load(s, "lav:" + KI + "impactPunch_medium_%03d.ogg" % [0, 3, 4][take - 1], jit(rng, 0.03)),
                     end_db=-36, fade_ms=40)
-    pun = hp(lp(pun, 2500, 2), 80, 2)
+    pun = hp(lp(pun, 5000, 2), 80, 2)
+    ct = trim_take(src_load(s, "lav:" + KR + ["knifeSlice", "knifeSlice2", "dropLeather"][take - 1] + ".ogg", jit(rng, 0.03)),
+                   on_db=-14, end_db=-34, fade_ms=20, max_s=0.05)
+    ct = to_lead(hp(ct, 1500, 2), pun, -7.0)
     push = trim_take(src_load(s, "lav:" + KI + "impactSoft_medium_%03d.ogg" % [1, 2, 3][take - 1]), end_db=-34, fade_ms=40)
     push = S.tail_shelf(hp(lp(push, 900, 2), 70, 2), 0.08, -10, 150, 0.04)
-    y = at(0, (0, align(pun, 0.002)), (0.008, align(to_lead(push, pun, -3.0), 0.0)))
+    y = at(0, (0, align(pun, 0.002)), (0, align(ct, 0.0025)), (0.008, align(to_lead(push, pun, -3.0), 0.0)))
     return fin(y, "body", TAIL0["body_stab"], notch=BODY_NOTCH)
 
 
@@ -741,14 +770,15 @@ def robe(s, kind, take):
 
 # ---------------------------------------------------------------------------------------------
 # CASTING AND MAGIC (10.13), WARD (10.14), UI-LIKE CUES (10.16)
-LOCK = [("wood_02", "item_stone_02"), ("wood_01", "item_stone_03"), ("wood_04", "item_stone_04")]
+# takes 2/3: knocks with take 1's body (wood_01 / wood_04, the first build's, were thin ticks: centroid 4-5 kHz)
+LOCK = [("wood_02", "item_stone_02"), ("wood_05", "item_stone_03"), ("item_wood_02", "item_stone_04")]
 
 
 def lock(s, take):
     """Cast lock (10.16): the ladder's L1 (a dry real wood knock, rubberduck's wood_02, HP 250, with a small real
     stone tick, item_stone_02, HP 1.5 kHz / LP 6 kHz, -9 dB; LP 7 kHz, HP 200, -6 dB above 8 kHz; a 4 ms ease
-    so it rises in 1-3 ms). Takes 2/3: wood_01 + item_stone_03, wood_04 + item_stone_04, with a small
-    continuous rate variation."""
+    so it rises in 1-3 ms). Takes 2/3: rubberduck's wood_05 + item_stone_03, item_wood_02 + item_stone_04 (knocks
+    with take 1's body: centroids within 30% of take 1's), with a small continuous rate variation."""
     kn, tc = LOCK[take - 1]
     rng = tk("lock", take)
     rate = 1.0 if take == 1 else jit(rng, 0.04)
@@ -762,23 +792,33 @@ def lock(s, take):
     return fin(y, "cast", TAIL0["cast_lock"], ease_ms=4.0)
 
 
-SPARK = [("lav:" + KI + "impactGlass_light_000.ogg", 1.1), ("lav:" + R + "item_gem_01.ogg", 1.15),
-         ("lav:" + KI + "impactGlass_light_002.ogg", 1.2), ("lav:" + R + "item_gem_02.ogg", 1.1),
-         ("lav:" + KI + "impactGlass_light_003.ogg", 1.25), ("lav:" + R + "item_gem_03.ogg", 1.2),
-         ("lav:" + KI + "impactGlass_light_004.ogg", 1.15), ("lav:" + R + "item_gem_04.ogg", 1.05)]
+# eight noisy real ticks (no ping: the first build's Kenney impactGlass_light takes rang at one pitch each, 2.0-2.5
+# kHz, and a random stream of four pitches at ~12 a second is a little tune)
+SPARK = [("lav:" + B + "bfh1_glass_breaking_03.ogg", 0.8), ("lav:" + R + "item_gem_01.ogg", 1.15),
+         ("lav:" + R + "item_misc_02.ogg", 0.85), ("lav:" + R + "item_gem_02.ogg", 1.1),
+         ("lav:" + B + "bfh1_rock_falling_08.ogg", 1.0), ("lav:" + R + "item_gem_03.ogg", 1.2),
+         ("lav:" + B + "bfh1_rock_breaking_02.ogg", 1.05), ("lav:" + R + "item_gem_04.ogg", 1.05)]
+SPARK_PING = 0.2  # a tick's ping_share (after its HP) at most this: no pitch
 
 
 def spark(s, take):
-    """Spark (10.13): a real tiny glass or gem tick (Kenney impactGlass_light, rubberduck item_gem; one whole
-    piece, the first of its recording that fits) sped up 1.05-1.25 (continuous) so it is small, HP 2.5 kHz,
-    -8 dB above 8 kHz (no fizz), held to 45 ms; no room. Eight takes, eight different recordings' pieces."""
+    """Spark (10.13): a real tiny NOISY tick (rubberduck's glass-break fragments, gems, a small item and rock chips; one whole
+    piece, the first of its recording whose finished tick has a ping_share under 0.2: no pitch) at 0.8-1.2
+    (continuous; the glass fragments slowed to the gems' 4-6 kHz) so it is small, HP 2.5 kHz, -8 dB above 8 kHz (no fizz), held to 45 ms; no room. Eight takes,
+    eight different recordings' pieces."""
     key, rate = SPARK[take - 1]
     x = src_load(s, key, rate)
-    ps = S.cut_pieces(x, max_s=0.12, min_s=0.008)
-    p = ps[0] if ps else trim_take(x, end_db=-40, fade_ms=10)
-    y = shelf(hp(p, 2500, 2), 8000, -8.0)
-    y = S.fade_after(align(y, 0.001), 0.03, 0.015)[: int(0.047 * SR)]
+    def tick(p):
+        return S.fade_after(align(shelf(hp(p, 2500, 2), 8000, -8.0), 0.001), 0.03, 0.015)[: int(0.047 * SR)]
+    ys = [tick(q) for q in S.cut_pieces(x, max_s=0.12, min_s=0.008)]
+    ok = [y_ for y_ in ys if ping_share(y_) <= SPARK_PING and len(y_) >= int(0.025 * SR)]
+    y = ok[0] if ok else (ys[0] if ys else tick(trim_take(x, end_db=-40, fade_ms=10)))
     return fin(y, "spark", TAIL0["cast_spark"], weight=0.0, band=(2000, 10000), room=False, min_tail=25.0, ease_ms=1.0)
+
+
+# the bell (dB re the whoosh's loudest 10 ms, damped from s): takes 2/3's shorter whooshes held the bell in 39-46% of
+# their frames (take 1: 5%): there it is lowered and damped sooner, so every take is a glow going out, never a ding
+CANCEL_BELL = [(-14.0, 0.04), (-21.0, 0.02), (-21.0, 0.02)]
 
 
 def cancel(s, take):
@@ -788,6 +828,7 @@ def cancel(s, take):
     LP 3 kHz (4th order: at L1 the whoosh is short and the bell's 5.3 kHz partial would ring on alone), damped like a touched bell: 120 dB/s from 40 ms) at -14 dB: the trace's glow going out."""
     rng = tk("cancel", take)
     f = ["Gentle Swish", "Swish 5", "Classic Swish 3"][take - 1]
+    bdb, damp = CANCEL_BELL[take - 1]
     x = src_load(s, "lav:" + MP + f + ".wav", [0.85, 0.8, 0.9][take - 1] * jit(rng, 0.02))
     e = rms_env(x, 10.0)
     ip = int(np.argmax(e))
@@ -799,20 +840,21 @@ def cancel(s, take):
     y = hp(y, 150, 2)
     bell = src_load(s, "vc:" + HB + "HB_2.wav", 1.1)
     bell = bfilt(bell[max(0, S.onset_index(bell) - 40):], "low", 3000)  # its 5.3 kHz partial would ring alone
-    bell = bell * db(-np.maximum(0.0, np.arange(len(bell)) / SR - 0.04) * 120.0)
+    bell = bell * db(-np.maximum(0.0, np.arange(len(bell)) / SR - damp) * 120.0)
     bell = bell[: int(0.5 * SR)]
-    y = at(0, (0, y), (0.005, to_lead(bell, y, -14.0)))
+    y = at(0, (0, y), (0.005, to_lead(bell, y, bdb)))
     return fin(y, "cast", TAIL0["cast_cancel"], atk=0.0, min_tail=150.0, ease_ms=5.0)
 
 
 def misfire(s, take):
     """Misfire (10.13): real fizzle. A sputter of 6 DIFFERENT real campfire pops (SKrafft's crackles, from >= 3
-    of the 6 recordings) thinning out over 0.3 s on irregular gaps (first within 10 ms), a short real choked
+    of the 6 recordings, at 0.8-0.92, LP 6.5 kHz, -6 dB above 5 kHz) thinning out over 0.3 s on irregular gaps (first within 10 ms), a short real choked
     flame (rubberduck's spell_fire_03/05/07, its first 120 ms, LP 4 kHz, -8 dB) and a dull real puff at the
     end (Kenney's impactSoft_medium, LP 1.2 kHz, -4 dB, 0.2-0.26 s in). It sounds wrong by choking, never by
     detuning."""
     rng = tk("misfire", take)
-    pops, ts = big_pieces(crackles(s), 6, rng, 0.006, 0.30, (0.85, 1.1), lvl=(0, -9), widen=0.4)
+    pops, ts = big_pieces(crackles(s), 6, rng, 0.006, 0.30, (0.8, 0.92), lvl=(0, -9), widen=0.4)
+    pops = shelf(lp(pops, 6500, 2), 5000, -6.0)  # a choking flame, not a sparkler (>8 kHz at most -20 dB)
     fl = trim_take(src_load(s, "lav:" + R + "spell_fire_%02d.ogg" % [3, 5, 7][take - 1]), on_db=-24, end_db=-40, fade_ms=40)
     fl = head(lp(hp(fl, 300, 2), 4000, 2), 0.12, 0.05)
     puff = trim_take(src_load(s, "lav:" + KI + "impactSoft_medium_%03d.ogg" % [0, 2, 4][take - 1]), end_db=-34, fade_ms=40)
@@ -959,10 +1001,13 @@ def draw_shimmer(L=4.0):
     t = np.arange(n) / SR
     rng = G.rng_for("l1:draw_shimmer")
     x = np.zeros(n)
-    for f, a in [(1568, 1.0), (2352, 0.6), (3136, 0.55), (3920, 0.3), (4704, 0.25), (6272, 0.12)]:
+    # each doublet its own detune (whole cycles in 4 s, all different: the first build's common 1.25 Hz beat
+    # pulsed every 0.8 s); the loudest partials beat slowest and shallowest
+    for (f, a), det in zip([(1568, 1.0), (2352, 0.6), (3136, 0.55), (3920, 0.3), (4704, 0.25), (6272, 0.12)],
+                           [0.25, 0.5, 1.0, 0.75, 1.5, 1.25]):
         rate = qf(rng.uniform(0.25, 1.5), L)
         am = 0.6 + 0.4 * np.sin(2 * np.pi * rate * t + rng.uniform(0, 6.28))
-        x += a * am * (np.sin(2 * np.pi * qf(f, L) * t) + 0.7 * np.sin(2 * np.pi * qf(f + 1.25, L) * t + 1.0))
+        x += a * am * (np.sin(2 * np.pi * qf(f, L) * t) + 0.5 * np.sin(2 * np.pi * qf(f + det, L) * t + 1.0))
     nz = G.periodic_noise(n, rng, lambda f: ((f > 5000) & (f < 10000)) * 1.0)
     m = 0.6 + 0.4 * np.sin(2 * np.pi * qf(0.5, L) * t) * np.sin(2 * np.pi * qf(0.25, L) * t + 1.0)
     return x / 3 + 0.3 * nz * m
@@ -1108,8 +1153,8 @@ def set_spec(s):
         add("world_rubble_%d" % i, "world_rubble", lambda i=i: rubble(s, i))
     for i in (1, 2, 3):
         add("world_wood_hit_%d" % i, "world_wood_hit", lambda i=i: wood_hit(s, i))
-    add("world_wood_burn_loop", "world_wood_burn", lambda: fire_loop(s, "conq:hearth-loop-1", 16.0, 2.0, 0.5, "burn", 18, 0.8), True)
-    add("world_torch_loop", "world_torch", lambda: fire_loop(s, "conq:brazier-loop-1", 10.0, 1.5, 0.3, "torch", 9, 0.6), True)
+    add("world_wood_burn_loop", "world_wood_burn", lambda: fire_loop(s, "conq:hearth-loop-1", 16.0, 2.0, 0.5, "burn", 18, 0.8, hi_shelf=(7000, -5.0)), True)
+    add("world_torch_loop", "world_torch", lambda: fire_loop(s, "conq:brazier-loop-1", 10.0, 1.5, 0.3, "torch", 9, 0.6, lo=95), True)
     add("world_fountain_loop", "world_fountain", lambda: fountain(s), True)
     for i in (1, 2, 3):
         add("body_flesh_hit_%d" % i, "body_flesh_hit", lambda i=i: flesh_hit(s, i))
@@ -1173,110 +1218,374 @@ def build_set(s, only=None, out=SFX):
 CHUNK_MATS = ["ice", "marble", "stone", "ward", "wood"]
 CHUNK_SIZES = [4, 12, 40, 120, 400]
 CHUNK_TAKES = 2
-# per size: pieces (the main piece included), the span they land over (s), the pieces' base rate (smaller
-# is faster), the tail after the last piece (ms), the body's level re the main piece (dB, None: no body)
-CHUNK_SIZE = {4: (2, 0.035, 1.15, 50, None), 12: (3, 0.06, 1.05, 60, None), 40: (4, 0.09, 0.95, 70, -9.0),
-              120: (5, 0.12, 0.85, 80, -5.0), 400: (6, 0.15, 0.76, 90, -2.0)}
-# the 100 ms loudness of each burst: the breaks branch's bursts' (its mix balance), per material and size
-CHUNK_T100 = {
-    "stone": {4: -22.5, 12: -21.0, 40: -19.0, 120: -19.0, 400: -19.5},
-    "marble": {4: -20.5, 12: -19.5, 40: -14.5, 120: -14.0, 400: -16.0},
-    "wood": {4: -19.0, 12: -23.0, 40: -17.0, 120: -19.0, 400: -19.5},
-    "ice": {4: -18.0, 12: -18.5, 40: -17.0, 120: -17.5, 400 : -15.5},
-    "ward": {4: -23.0, 12: -21.5, 40: -17.0, 120: -18.0, 400: -16.0},
+# per size: pieces (the lead included; size 4: one or two), the span they land over (s, drawn 0.7-1.3x per
+# take), the pieces' base rate (smaller is a little faster), the tail after the last piece (ms), the body's
+# level re the lead piece (dB; None: no body layer: the lead itself is a piece with a body), the pieces' LP
+# (Hz; lower for bigger sizes: a bigger break is darker, its centroid falls with size), and the share of the material's pieces (ordered short -> long) the size draws from
+CHUNK_SIZE = {
+    4: dict(n=2, span=0.0, rate=1.06, after=55, body=None, lp=6000, win=(0.0, 0.55)),
+    12: dict(n=3, span=0.065, rate=1.0, after=60, body=-9.0, lp=5600, win=(0.15, 0.7)),
+    40: dict(n=4, span=0.095, rate=0.93, after=70, body=-5.0, lp=5200, win=(0.3, 0.85)),
+    120: dict(n=5, span=0.13, rate=0.86, after=80, body=-2.5, lp=4800, win=(0.45, 1.0)),
+    400: dict(n=6, span=0.17, rate=0.8, after=90, body=0.0, lp=4400, win=(0.5, 1.0)),
 }
-GLASS = ["lav:" + B + "bfh1_glass_falling_%02d.ogg" % i for i in (1, 2, 3, 4)] + \
-        ["lav:" + B + "bfh1_glass_breaking_%02d.ogg" % i for i in (1, 2, 3, 4, 6)] + \
-        ["lav:" + V + "sfx100v2_glass_%02d.ogg" % i for i in (1, 2, 3)]
+# the 100 ms loudness of each burst (LUFS-100 max): the breaks branch's bursts' (the mean of its two takes, the
+# mix balance ChunkSound was tuned with), made never to fall with size (a 12-voxel break is never quieter than a
+# 4-voxel one): a monotone fit of the breaks values, 400 at least 0.5 LU over 120 (10.17)
+CHUNK_T100 = {
+    "stone": {4: -22.5, 12: -21.0, 40: -19.5, 120: -19.0, 400: -18.5},
+    "marble": {4: -20.5, 12: -19.5, 40: -15.5, 120: -15.0, 400: -14.5},
+    "wood": {4: -21.5, 12: -20.5, 40: -19.0, 120: -18.5, 400: -18.0},
+    "ice": {4: -18.5, 12: -18.0, 40: -17.5, 120: -17.0, 400: -15.5},
+    "ward": {4: -23.0, 12: -21.5, 40: -18.0, 120: -17.5, 400: -16.0},
+}
+# the burst's spectrum, checked on every draw (10.17): energy share above 5.6 kHz at most HF, above 8 kHz at
+# most -15 dB, in the chunk band 180-1400 Hz at least MID, centroid at most 2x the breaks branch's burst's
+CHUNK_HF = {"ice": 0.30, "ward": 0.20, "stone": 0.15, "marble": 0.15, "wood": 0.15}
+CHUNK_MID = {"ice": 0.20, "ward": 0.20, "stone": 0.20, "marble": 0.20, "wood": 0.20}
+CHUNK_LIM = 5.0  # the bursts' limiter budget (dB): a dense handful's loudness is a sum; the one-shots keep LIM_L1
+CHUNK_STEP = 0.3  # the least rise (LU, loudest 100 ms) from one size to the next within a take
+CHUNK_BODY_S = {12: 0.1, 40: 0.15, 120: 0.2, 400: 0.25}  # the body is cut (a 50 ms fade) after this: a short tail
+# the breaks branch's bursts' centroids (Hz; measured on its art/audio/sfx @ f676ea8), per material, size, take
+CHUNK_REF_CENT = {
+    "ice": {4: (3066, 3224), 12: (3729, 3463), 40: (3899, 3252), 120: (3144, 3417), 400: (4321, 2900)},
+    "marble": {4: (1681, 1470), 12: (1964, 921), 40: (1002, 1005), 120: (850, 954), 400: (1085, 1078)},
+    "stone": {4: (946, 1229), 12: (830, 1341), 40: (868, 1027), 120: (994, 1120), 400: (964, 1475)},
+    "ward": {4: (1742, 2002), 12: (1820, 1778), 40: (1239, 1360), 120: (1416, 1247), 400: (1086, 1079)},
+    "wood": {4: (560, 437), 12: (911, 881), 40: (687, 731), 120: (665, 898), 400: (1006, 780)},
+}
+_BG = "lav:" + B + "bfh1_glass_"
 WOODP = ["lav:" + W + "wood_falling_%02d.ogg" % i for i in range(1, 7)] + \
         ["lav:" + W + "wood_breaking_%02d.ogg" % i for i in (1, 2)] + \
         ["lav:" + B + "bfh1_wood_breaking_%02d.ogg" % i for i in (1, 2, 3, 4)] + \
         ["lav:" + B + "bfh1_wood_falling_%02d.ogg" % i for i in (1, 2)] + \
         ["lav:" + R + "item_wood_%02d.ogg" % i for i in (1, 2, 3)]
-STONEP = ROCK + STONES + ["lav:" + R + "item_stone_%02d.ogg" % i for i in (1, 2, 3, 4)] + ["lav:" + B + "bfh1_rock_hit_01.ogg"]
+# (recording, its rate re the size's, its kind): "p" a debris piece, "l" a piece that may lead (it has a body)
+CHUNK_SRC = {
+    # rubberduck's rock falls and breaks, stones runs, item stones and rock hit (stone and marble share the
+    # recordings but never a piece: the pieces are dealt to the two materials alternately)
+    "rock": [(k, 1.0) for k in ROCK + STONES + ["lav:" + R + "item_stone_%02d.ogg" % i for i in (1, 2, 3, 4)] +
+             ["lav:" + B + "bfh1_rock_hit_01.ogg"]],
+    "wood": [(k, 1.0) for k in WOODP + ["lav:" + V + "sfx100v2_wood_%02d.ogg" % i for i in (1, 2, 3, 4)]] +
+            [("lav:" + KI + "impactWood_%s_%03d.ogg" % (w, i), 1.0) for w in ("light", "medium") for i in range(5)] +
+            [("lav:" + B + "bfh1_wood_hit_%02d.ogg" % i, 1.0) for i in (1, 3)],
+    # ice: rubberduck's glass falls, breaks and hits, slowed (thick ice, not a wine glass), and Kenney's real
+    # snow crunches; ward: its OWN glass (rubberduck's sfx100v2 glass, Kenney's light glass knocks) over real stones
+    "ice": [(_BG + "falling_%02d.ogg" % i, 0.8) for i in (1, 2, 3, 4)] + [(_BG + "breaking_%02d.ogg" % i, 0.8) for i in range(1, 7)] +
+           [(_BG + "hit_%02d.ogg" % i, 0.8) for i in (1, 2)],
+    "ward": [("lav:" + V + "sfx100v2_glass_%02d.ogg" % i, 0.85) for i in range(1, 7)] +
+            [("lav:" + KI + "impactGlass_light_%03d.ogg" % i, 0.9) for i in range(5)] + [(k, 0.9) for k in STONES + ROCK[:5]],
+}
+# the bodies (sizes 40-400; ice: every size): a real low hit of the material, a different recording per burst
+CHUNK_BODY = {
+    # stone: Kenney's real heavy steps on concrete (a block landing on stone: 290-390 Hz, 86% in the chunk band) and
+    # rubberduck's hit_02; marble: rubberduck's hits and Kenney's heavy plate impacts (a hard, brighter slab)
+    "stone": [("lav:" + KI + "footstep_concrete_%03d.ogg" % i, 800) for i in range(5)] + [("lav:" + B + "bfh1_hit_02.ogg", 450)],
+    "marble": [("lav:" + B + "bfh1_hit_08.ogg", 900), ("lav:" + V + "sfx100v2_hit_01.ogg", 1000), ("lav:" + KI + "impactPlate_heavy_000.ogg", 1000),
+               ("lav:" + V + "sfx100v2_hit_02.ogg", 1000), ("lav:" + KI + "impactPlate_heavy_001.ogg", 1000), ("lav:" + B + "bfh1_hit_01.ogg", 900)],
+    "wood": [("lav:" + KI + "impactWood_heavy_%03d.ogg" % i, 700) for i in range(5)] + [("lav:" + KI + "impactPlank_medium_000.ogg", 700)],
+    "ward": [("lav:" + B + "bfh1_hit_06.ogg", 600)] + [("lav:" + KI + "impactGeneric_light_%03d.ogg" % i, 900) for i in (0, 2, 4)] +
+            [("lav:" + B + "bfh1_hit_10.ogg", 700), ("lav:" + B + "bfh1_hit_12.ogg", 700)],
+    # ice: a real snow crunch with Kenney's thick glass thunk 4 dB under it (chunk_body; the medium glass knocks ring
+    # at one pitch: not used)
+    "ice": [("lav:" + KI + "footstep_snow_%03d.ogg" % i, 2500) for i in range(5)],
+}
+CHUNK_MIN_S = 0.055  # a piece is at least 55 ms to its -44 dB end: a chunk with a body, never a crumb
+CHUNK_RATE = {"stone": 0.8, "marble": 0.85, "wood": 1.0, "ice": 1.0, "ward": 1.0}  # the material's rate (x the size's)
+CHUNK_LP = {"stone": -1500, "marble": -1800, "wood": -500, "ice": 1500, "ward": 0}  # Hz re the size's LP (ice: its glass)
+CHUNK_PIECE_HF = {"ice": 0.97, "ward": 0.8, "stone": 0.75, "marble": 0.75, "wood": 0.75}  # a debris piece's own share above 5.6 kHz
+# a debris piece's own centroid at most (Hz, before its rate and LP): the bright clicks of a run are left to the
+# bigger events' clatter (ice: none, glass is bright; its glass is LP'd per size)
+CHUNK_MAX_USE = 3  # a piece is in at most this many of its material's 10 bursts (while the pool allows)
+CHUNK_PIECE_CENT = {"ice": 99999, "ward": 5000, "stone": 4500, "marble": 4800, "wood": 4000}
+CHUNK_ICE_BODY = {4: -3.0, 12: -3.0, 40: -3.0, 120: -2.0, 400: -1.0}  # ice's thick glass thunk / crunch under every size
+
+
+def spec_shares(x):
+    """(centroid Hz, share above 5.6 kHz, share above 8 kHz, share in 180-1400 Hz) of x's energy."""
+    X = np.abs(np.fft.rfft(x, 1 << 16)) ** 2
+    f = np.fft.rfftfreq(1 << 16, 1 / SR)
+    T = X.sum() + 1e-30
+    return float((X * f).sum() / T), float(X[f > 5600].sum() / T), float(X[f > 8000].sum() / T), \
+        float(X[(f > 180) & (f < 1400)].sum() / T)
+
+
+def ping_share(p):
+    """The share of a piece's energy after its first 8 ms within +-60 Hz of its strongest frequency: a piece
+    that holds more than 0.6 there is one pitch (a ping), left out of the debris (it would make a tune)."""
+    q = p[int(0.008 * SR):]
+    if len(q) < 256:
+        return 0.0
+    Y = np.abs(np.fft.rfft(q * np.hanning(len(q)), 1 << 15)) ** 2
+    f = np.fft.rfftfreq(1 << 15, 1 / SR)
+    i = int(np.argmax(Y))
+    return float(Y[(f > f[i] - 60) & (f < f[i] + 60)].sum() / (Y.sum() + 1e-30))
+
+
+class ChunkPool:
+    """A material's real pieces, each whole to its own decay (cut at 44 dB under its peak: no piece is chopped
+    while still sounding), with its recording, its rate re the size's, its length and spectrum; identical pieces
+    (two recordings that share a take) kept once; pieces that ping (ping_share > 0.6) left out."""
+    def __init__(self, items):
+        self.p, self.src, self.mult, self.cent, self.mid, self.hf = [], [], [], [], [], []
+        seen = set()
+        for p, src, mult in items:
+            c, hf, _, mid = spec_shares(p)
+            key = (len(p), round(c))
+            if key in seen or ping_share(p) > 0.6:
+                continue
+            seen.add(key)
+            self.p.append(p)
+            self.src.append(src)
+            self.mult.append(mult)
+            self.cent.append(c)
+            self.mid.append(mid)
+            self.hf.append(hf)
+        self.order = sorted(range(len(self.p)), key=lambda i: len(self.p[i]))  # short -> long
+
+    def __len__(self):
+        return len(self.p)
 
 
 def chunk_pool(s, mat):
-    """The material's real pieces, sorted from big to small (S.cut_pieces; a glass piece that rings is dropped at
-    -8 dB (ICE_RING), a wood piece at -5 dB, and wood pieces are held to 120 ms: small debris is short)."""
     k = ("chunkpool", mat)
     if k in _CACHE:
         return _CACHE[k]
-    if mat in ("stone", "marble"):
-        P = pool_of(s, STONEP)
-    elif mat == "wood":
-        P = pool_of(s, WOODP, max_s=0.12, max_ring_db=-5.0)
-    elif mat == "ice":
-        P = pool_of(s, GLASS, max_ring_db=ICE_RING)
-    else:  # ward: real glass over real stone
-        g = pool_of(s, GLASS, max_ring_db=ICE_RING)
-        st = pool_of(s, STONES)
-        P = S.Pool(list(g) + list(st), list(g.src) + list(st.src))
-    order = sorted(range(len(P)), key=lambda i: -len(P[i]) * rms(P[i][: int(0.03 * SR)]))
-    P = sub(P, order)
+    grp = "rock" if mat in ("stone", "marble") else mat
+    items = []
+    for key, mult in CHUNK_SRC[grp]:
+        for p in S.cut_pieces(src_load(s, key), max_s=0.6, min_s=CHUNK_MIN_S, end_db=-44.0, lead_db=-4.0):
+            items.append((p, name_of(key), mult))
+    P = ChunkPool(items)
+    if grp == "rock":  # stone and marble: the pieces dealt alternately (by length), so no piece is in both
+        for m, r in (("stone", 0), ("marble", 1)):
+            keep = [i for n_, i in enumerate(P.order) if n_ % 2 == r]
+            Q = ChunkPool([])
+            for i in keep:
+                for a in ("p", "src", "mult", "cent", "mid", "hf"):
+                    getattr(Q, a).append(getattr(P, a)[i])
+            Q.order = sorted(range(len(Q.p)), key=lambda j: len(Q.p[j]))
+            _CACHE[("chunkpool", m)] = Q
+        return _CACHE[k]
     _CACHE[k] = P
     return P
 
 
-def chunk_body(s, mat, rate):
-    """A burst's body for the big sizes: a real low hit of the material (LP, tail shelved)."""
-    key, f = {"stone": ("lav:" + B + "bfh1_hit_02.ogg", 450), "marble": ("lav:" + B + "bfh1_hit_08.ogg", 700),
-              "wood": ("lav:" + KI + "impactWood_heavy_001.ogg", 600), "ice": ("lav:" + B + "bfh1_hit_05.ogg", 600),
-              "ward": ("lav:" + B + "bfh1_hit_06.ogg", 500)}[mat]
-    b = trim_take(src_load(s, key, rate), end_db=-38, fade_ms=60)
-    return S.tail_shelf(hp(lp(b, f, 2), 60, 2), 0.08, -10, 150, 0.04)
+def burst_times(n, span, rng, min_gap=0.008):
+    """A burst's onsets (s, from 0): one piece; two pieces 15-60 ms apart (log-uniform); or n pieces over span
+    on log-normal gaps (sigma 0.6) widening as they settle, redrawn until the gaps are irregular (CV >= 0.35,
+    no two neighbours within 15% of each other: never a roll) and none under min_gap (8 ms: never a flam).
+    A draw that cannot be met raises (it is never kept silently)."""
+    if n == 1:
+        return [0.0]
+    if n == 2:
+        return [0.0, float(np.exp(rng.uniform(np.log(0.015), np.log(0.06))))]
+    for _ in range(2000):
+        g = np.exp(rng.normal(0.0, 0.6, n - 1)) * (1 + 0.3 * np.arange(n - 1))
+        g = g / g.sum() * span
+        nb = np.abs(np.diff(g)) / np.maximum(g[1:], g[:-1])
+        if g.min() >= min_gap and g.std() / g.mean() >= 0.35 and (len(nb) == 0 or nb.min() >= 0.15):
+            return [0.0] + list(np.cumsum(g))
+    raise ValueError("burst_times: no irregular draw of %d pieces over %.3f s" % (n, span))
 
 
-def chunk_burst(s, mat, size, take):
-    """One burst (10.17): `n` DIFFERENT real pieces of the material (the size's share of its pool: small events
-    draw from the small pieces, big ones from the biggest), from >= 3 recordings, on irregular log-normal gaps,
-    each its own continuous rate (the size's base rate x 0.94-1.06; marble 1.06x), levelled by its loudest 10 ms,
-    the first the loudest; big sizes add a real low body under the first piece. Marble: +2.5 dB at 3 kHz; ice:
-    HP 120, -4 dB above 9 kHz; ward: real glass over real stone with a soft synthetic bloom (detuned partials
-    falling, gone in about 0.1 s, -14 dB) from size 40. Dry (the ChunkSound bus has its room), band 70 Hz-10 kHz,
-    +3 dB on the first piece's attack; the tail stops 50-90 ms after the last piece (the end rule)."""
-    n, span, base, after, body_db = CHUNK_SIZE[size]
-    rng = G.rng_for("l1:chunk:%s:%d:%d" % (mat, size, take))
-    P = chunk_pool(s, mat)
-    # big events draw from the biggest third, small ones from the smaller pieces
-    m = len(P)
-    lo_, hi_ = {4: (0.45, 1.0), 12: (0.3, 0.85), 40: (0.15, 0.7), 120: (0.0, 0.55), 400: (0.0, 0.45)}[size]
-    part = sub(P, list(range(int(lo_ * m), max(int(lo_ * m) + n + 3, int(hi_ * m)))))
-    if len(set(part.src)) < 3:
-        part = P
-    r0 = base * (1.06 if mat == "marble" else 1.0) * (0.85 if mat in ("ice", "ward") else 1.0)
-    deb, ts = S.handful(part, n, rng, 0.002, span, (r0 * 0.94, r0 * 1.06), lvl=(0.0, -9.0), widen=0.3)
-    deb = hp(deb, 70, 2)
-    y = deb
-    if body_db is not None:
-        b = chunk_body(s, mat, rng.uniform(0.85, 0.95) * (1.1 if size == 120 else 1.0))
-        y = at(0, (0, y), (0.002, align(to_lead(b, deb, body_db), 0.0)))
-        y = S.soft_sat(y, 0.5) if mat in ("stone", "marble") and size == 400 else y
-    if mat == "marble":
-        y = peq(y, 3000, 2.5, 0.8)
+def chunk_body(s, mat, k, rate):
+    """The burst's body: the material's k-th real low hit (CHUNK_BODY), LP, tail shelved (ice: a snow crunch and a
+    thick glass thunk, Kenney's impactGlass_heavy, 4 dB under it)."""
+    key, f = CHUNK_BODY[mat][k % len(CHUNK_BODY[mat])]
+    b = trim_take(src_load(s, key, rate), end_db=-40, fade_ms=60)
     if mat == "ice":
-        y = shelf(hp(y, 120, 2), 9000, -4.0)
+        g = trim_take(src_load(s, "lav:" + KI + "impactGlass_heavy_%03d.ogg" % (k % 5), rate), end_db=-40, fade_ms=60)
+        b = at(0, (0, align(b, 0.002)), (0, align(to_lead(lp(g, 2000, 2), b, -4.0), 0.002)))
+    b, _ = tame_partials(lp(b, f, 2), t0=0.01, lo=150, hi=4000, thr=8.0, n=3, max_cut=10.0)  # a thunk, not a note
+    # HP 120 Hz (ice 180): the body sits in the chunk band, never a boom under it
+    return S.tail_shelf(hp(lp(b, f, 2), 180 if mat == "ice" else 120, 2), 0.08, -10, 150, 0.04), name_of(key)
+
+
+class ChunkDeal:
+    """Who used which piece (10.17): within a material no piece leads twice, the two takes of a size share no
+    piece, and each next pick prefers the pieces used least so far; the count per piece is reported."""
+    def __init__(self):
+        self.use, self.leads, self.size_used, self.body_k, self.cent = {}, set(), {}, {}, {}
+
+    def count(self, mat, i):
+        return self.use.get((mat, i), 0)
+
+
+def chunk_draw(s, mat, size, take, rng, deal):
+    """One draw of a burst (see chunk_burst). Returns (samples, onsets, picks)."""
+    c = CHUNK_SIZE[size]
+    P = chunk_pool(s, mat)
+    m = len(P)
+    lo_, hi_ = c["win"]
+    win = P.order[int(lo_ * m): max(int(lo_ * m) + 12, int(hi_ * m))]
+    taken = deal.size_used.get((mat, size), set())
+    n = c["n"] if size != 4 else (1 if rng.uniform() < 0.3 else 2)
+    perm = {i: float(rng.uniform()) for i in win}
+    free = [i for i in win if i not in taken] or list(win)
+    # the lead: a piece with a body (most of its energy in the chunk band; ice: a glass piece), never a lead before
+    glassy = mat == "ice"
+    lead_ok = [i for i in free if (mat, i) not in deal.leads and
+               ((P.src[i].startswith("bfh1_glass") and P.hf[i] < 0.9) if glassy else
+                (P.mid[i] >= 0.2 and P.cent[i] <= CHUNK_PIECE_CENT[mat]))]
+    if not lead_ok:
+        lead_ok = [i for i in free if (mat, i) not in deal.leads] or free
+    lead = sorted(lead_ok, key=lambda i: (deal.count(mat, i), -P.mid[i] if not glassy else P.hf[i], perm[i]))[
+        int(rng.integers(0, min(6, len(lead_ok))))]
+    picks, used_src = [lead], {P.src[lead]}
+    while len(picks) < n:
+        cand = [i for i in free if i not in picks and P.hf[i] < CHUNK_PIECE_HF[mat] and deal.count(mat, i) < CHUNK_MAX_USE] or \
+            [i for i in free if i not in picks and P.hf[i] < CHUNK_PIECE_HF[mat]] or \
+            [i for i in win if i not in picks and i not in taken] or [i for i in win if i not in picks]
+        # a new recording first, then the pieces used least, a bright piece (over CHUNK_PIECE_CENT: the clicks of a
+        # stone run) counted as used twice more, the darker pieces a little more likely
+        cand = sorted(cand, key=lambda i: (P.src[i] in used_src, deal.count(mat, i) + 2 * (P.cent[i] > CHUNK_PIECE_CENT[mat]),
+                                           perm[i] * (0.5 + P.cent[i] / 4000.0)))
+        if not cand:
+            raise ValueError("chunk %s %d: pool too small" % (mat, size))
+        picks.append(cand[0])
+        used_src.add(P.src[cand[0]])
+    if n >= 3 and len(used_src) < 3:
+        raise ValueError("chunk %s %d: fewer than 3 recordings" % (mat, size))
+    span = c["span"] * rng.uniform(0.7, 1.3)
+    ts = [0.002 + t for t in burst_times(n, span, rng)]
+    r0 = c["rate"] * CHUNK_RATE[mat]
+    parts = []
+    for k, (t, j) in enumerate(zip(ts, picks)):
+        pc = varispeed(P.p[j], r0 * P.mult[j] * rng.uniform(0.94, 1.06))
+        pc = lp(pc, c["lp"] + (CHUNK_LP[mat] if not P.src[j].startswith("footstep") else 0), 2)
+        pc = pc / (rms_env(pc, 10.0).max() + 1e-12)
+        gdb = 0.0 if k == 0 else min(-1.0, -2.0 - 7.0 * (k - 1) / max(1, n - 2) + rng.uniform(-2, 2))
+        parts.append((t, ease(pc, 2.0) * db(gdb)))
+    deb = hp(at(0, *parts), 70, 2)
+    y = deb
+    bdb = CHUNK_ICE_BODY[size] if mat == "ice" else c["body"]
+    body = None
+    if bdb is not None:
+        bk = deal.body_k.get(mat, 0)
+        b, body = chunk_body(s, mat, bk, rng.uniform(0.88, 1.0) * (0.9 if mat == "ice" else 1.0))
+        if size in CHUNK_BODY_S:
+            b = S.fade_after(align(b, 0.0), CHUNK_BODY_S[size], 0.05)
+        y = at(0, (0, y), (0.002, align(to_lead(b, parts[0][1], bdb), 0.0)))
+    if mat in ("stone", "marble") and size >= 120:
+        # the middle a big break has (400 Hz-1.4 kHz, between the body and the clatter): a real rock break's
+        # first 90 ms (bfh1_rock_breaking_01-03), band-passed, notched, -5 dB re the lead
+        f = "bfh1_rock_breaking_%02d" % (1 + (CHUNK_SIZES.index(size) * 2 + take + (mat == "marble")) % 3)
+        br = trim_take(src_load(s, "lav:" + B + f + ".ogg", rng.uniform(0.8, 0.92)), end_db=-46, fade_ms=60)
+        br, _ = tame_partials(bp(br, 300, 1500, 2), thr=8.0, n=3)
+        y = at(0, (0, y), (0.003, align(to_lead(head(br, 0.09, 0.05), parts[0][1], -5.0), 0.0)))
+    if mat in ("stone", "marble") and size == 400:
+        y = S.soft_sat(y, 0.5)
+    if mat == "marble":
+        y = peq(y, 2500, 1.5, 0.8)
+    if mat == "ice":
+        y = shelf(hp(y, 120, 2), 8000, -4.0)
     if mat == "ward":
-        y = shelf(hp(y, 100, 2), 9000, -3.0)
+        y = shelf(hp(y, 100, 2), 8000, -4.0)
         if size >= 40:
             f0 = rng.uniform(500, 560)
             bl = partials(0.3, [(f0, 1.0), (f0 * 1.62, 0.5), (f0 * 2.31, 0.3)], rng, glide=0.2, rise_s=0.006,
                           decay_s=0.05 + 0.02 * CHUNK_SIZES.index(size))
             y = at(0, (0, y), (0.003, to_lead(bl, deb, -14.0)))
-    y = fin(y, "chunk", 0.0, last_on=ts[-1], room=False, after=after, tail_frac=0.0)
-    return y, ts
+    y = fin(y, "chunk", 0.0, last_on=ts[-1], room=False, after=c["after"], tail_frac=0.0,
+            notch=dict(t0=0.02, thr=9.0, n=2, max_cut=8.0) if mat in ("ice", "ward") else None)
+    return y, ts, picks, body
+
+
+def chunk_check(y, mat, size, take, ts, other=None):
+    """The burst's measured faults (10.17): spectrum, centroid re the breaks burst and within an octave of the
+    size's other take (other: its centroid), the end (>= 50 ms after the last onset). [] when it passes."""
+    cen, hf, hf8, mid = spec_shares(y)
+    bad = []
+    if other and max(cen, other) / min(cen, other) > 2.0:
+        bad.append("cent %.0f vs the other take's %.0f" % (cen, other))
+    if hf > CHUNK_HF[mat]:
+        bad.append("hf %.0f%%" % (hf * 100))
+    if hf8 > db(-15) ** 2:
+        bad.append(">8k %.1f dB" % (10 * np.log10(hf8 + 1e-12)))
+    if mid < CHUNK_MID[mat]:
+        bad.append("mid %.0f%%" % (mid * 100))
+    if cen > 2.0 * CHUNK_REF_CENT[mat][size][take - 1]:
+        bad.append("cent %.0f" % cen)
+    if len(y) / SR < ts[-1] + 0.05:
+        bad.append("end %.0f ms after the last onset" % ((len(y) / SR - ts[-1]) * 1000))
+    return bad
+
+
+def chunk_burst(s, mat, size, take, deal):
+    """One burst (10.17): n DIFFERENT real pieces of the material (size 4: one or two), each whole to its own
+    decay, the lead a piece with a body (most of its energy in 180-1400 Hz; ice: a glass piece) that has never led
+    another burst of the material; small sizes draw the shorter pieces, big ones the longer, never the faint
+    crumbs; on irregular gaps (burst_times); each its own continuous rate (the size's base x the recording's x
+    0.94-1.06; marble 1.06x), LP at the size's frequency, levelled by its loudest 10 ms, the lead the loudest.
+    From size 40 a real low hit of the material under the lead (ice: a thick real glass thunk under every size);
+    stone/marble 120/400 a real rock break's middle band. Marble +2 dB at 3 kHz; ice HP 120, -4 dB above 8 kHz;
+    ward: its own glass over real stones, -4 dB above 8 kHz, a soft synthetic bloom from 40. Dry (the ChunkSound
+    bus has its room), band 70 Hz-10 kHz, +3 dB on the lead's attack; the end rule after the last piece.
+    Redrawn (up to 40 times) until chunk_check passes; the best draw is kept and reported otherwise."""
+    rng = G.rng_for("l1:chunk:%s:%d:%d" % (mat, size, take))
+    best = None
+    for k in range(40):
+        y, ts, picks, body = chunk_draw(s, mat, size, take, rng, deal)
+        bad = chunk_check(y, mat, size, take, ts, deal.cent.get((mat, size)))
+        if best is None or len(bad) < len(best[4]):
+            best = (y, ts, picks, body, bad, k)
+        if not bad:
+            break
+    y, ts, picks, body, bad, k = best
+    for i in picks:
+        deal.use[(mat, i)] = deal.count(mat, i) + 1
+    deal.leads.add((mat, picks[0]))
+    deal.cent[(mat, size)] = spec_shares(y)[0]
+    deal.size_used.setdefault((mat, size), set()).update(picks)
+    if body is not None:
+        deal.body_k[mat] = deal.body_k.get(mat, 0) + 1
+    return y, ts, picks, body, bad, k
 
 
 def build_chunks(s, out=SFX):
+    """Every burst, small sizes first (the leads with the most body go to the bursts that have no body layer), into
+    out; the deal's report."""
     made = []
+    deal = ChunkDeal()
+    res = {}
     for mat in CHUNK_MATS:
         for size in CHUNK_SIZES:
             for take in range(1, CHUNK_TAKES + 1):
-                y, ts = chunk_burst(s, mat, size, take)
-                y, gr = level_l1(seal(y), None, t_short=CHUNK_T100[mat][size], cap=99.0)
+                res[(mat, size, take)] = chunk_burst(s, mat, size, take, deal)
+    lev = {}
+    for key, r in res.items():
+        lev[key] = level_l1(seal(r[0]), None, max_gr=CHUNK_LIM, t_short=CHUNK_T100[key[0]][key[1]], cap=99.0)
+    # loudness rises with size within each take: a burst the limiter budget left under its target can sit below the
+    # next smaller one, so walking down the sizes each burst is turned down (gain only) to CHUNK_STEP under the next
+    # bigger one
+    for mat in CHUNK_MATS:
+        for take in range(1, CHUNK_TAKES + 1):
+            top = None
+            for size in reversed(CHUNK_SIZES):
+                y, gr = lev[(mat, size, take)]
+                if top is not None and k100(y) > top - CHUNK_STEP:
+                    y = y * db(top - CHUNK_STEP - k100(y))
+                    lev[(mat, size, take)] = (y, gr)
+                top = k100(y)
+    for mat in CHUNK_MATS:
+        for size in CHUNK_SIZES:
+            for take in range(1, CHUNK_TAKES + 1):
+                y, ts, picks, body, bad, k = res[(mat, size, take)]
+                y, gr = lev[(mat, size, take)]
                 y = write_wav(os.path.join(out, "chunk_burst_%s_%d_%d.wav" % (mat, size, take)), seal(y))
                 made.append((mat, size, take, y, gr, len(ts)))
-                print("  chunk_burst_%s_%d_%d %.3f s, %d pieces, GR %.1f" % (mat, size, take, len(y) / SR, len(ts), gr), flush=True)
+                P = chunk_pool(s, mat)
+                print("  chunk_burst_%s_%d_%d %.3f s, %d pieces (%s)%s, onsets %s ms, draw %d, GR %.1f%s" % (
+                    mat, size, take, len(y) / SR, len(ts), ", ".join(P.src[i] for i in picks),
+                    " + body " + body if body else "", "/".join("%.0f" % ((t - ts[0]) * 1000) for t in ts), k, gr,
+                    ("  CHECK: " + "; ".join(bad)) if bad else ""), flush=True)
+    for mat in CHUNK_MATS:
+        P = chunk_pool(s, mat)
+        cnt = [deal.count(mat, i) for i in range(len(P))]
+        print("  deal %-6s %d pieces from %d recordings; a piece is in at most %d of the material's %d bursts; "
+              "%d pieces used" % (mat, len(P), len(set(P.src)), max(cnt), len(CHUNK_SIZES) * CHUNK_TAKES,
+                                  sum(1 for v in cnt if v)), flush=True)
     return made
 
 
@@ -1401,6 +1710,22 @@ def set_reel(made, stem):
                 lines.append("%8.2f s  %-28s %s" % (t, stem_, "(loop, first 4 s)" if loop else "%.2f s" % (len(y) / SR)))
                 parts.append(y)
                 t += len(y) / SR
+            if g == "cast_spark" and by.get(g):
+                # the sparks as the game plays them while drawing: a random take every 80 ms +-50% (tuning.json
+                # sound.spark_tick_interval_s), 3 s, so the stream is heard, not only single ticks
+                rng = G.rng_for("reel:spark_stream")
+                ys = [y_ for _, _, y_, _ in by[g]]
+                st, tt = np.zeros(int(3.1 * SR)), 0.0
+                while tt < 3.0:
+                    y_ = ys[int(rng.integers(0, len(ys)))]
+                    i0 = int(tt * SR)
+                    st[i0:i0 + len(y_)] += y_[: len(st) - i0]
+                    tt += 0.08 * rng.uniform(0.5, 1.5)
+                parts.append(np.zeros(int(1.0 * SR)))
+                t += 1.0
+                lines.append("%8.2f s  %-28s %s" % (t, "(spark stream)", "3 s: random takes every 80 ms +-50%, as while drawing"))
+                parts.append(st)
+                t += len(st) / SR
     parts.append(np.zeros(int(1.0 * SR)))
     dur = _mp3(np.concatenate(parts), stem)
     with open(stem + ".txt", "w") as f:
@@ -1440,8 +1765,8 @@ def chunk_reel(made, stem):
         f.write("Ordan chunk bursts at L1 (%s.mp3, %.1f s): art/audio/sfx/chunk_burst_<mat>_<size>_<take>.wav from REAL recorded\n"
                 "debris (tools/sfx_grounded.py --chunks). Per material: sizes 4, 12, 40, 120, 400 (take 1), then the same run\n"
                 "again (take 2); 0.5 s between bursts, 1.2 s between the runs, 2.5 s between materials. Game loudness (as\n"
-                "written: the breaks branch's bursts' 100 ms loudness per material and size); the ChunkSound bus adds the\n"
-                "court room in the game, so they are dry here.\n" % (os.path.basename(stem), dur))
+                "written: the breaks branch's bursts' 100 ms loudness per material and size, made to rise with size within\n"
+                "each take); the ChunkSound bus adds the court room in the game, so they are dry here.\n" % (os.path.basename(stem), dur))
         f.write("\n".join(lines) + "\n")
     return dur
 
@@ -1484,5 +1809,42 @@ def before_after_reel(s, orig_dir, stem):
         f.write("Ordan SFX before/after (%s.mp3, %.1f s): the 8 style-ladder events, each: BEFORE (the original set's file),\n"
                 "0.8 s, AFTER (the final L1); 2 s between events. Each pair is matched on the mean of its loudest 400 ms and\n"
                 "loudest 100 ms and turned DOWN to the quieter, so louder never wins.\n" % (os.path.basename(stem), dur))
+        f.write("\n".join(lines) + "\n")
+    return dur
+
+
+def chosen_reel(stem):
+    """sfx_l1_chosen_vs_final: the 8 ladder events, each: the L1 Guy picked (the ladder as he heard it, git
+    fdf22dd, kept as art/audio/sfx_ladder/<event>_L1_chosen.wav), 0.8 s, the final L1 (= the game file); 2 s
+    between events; each pair matched on heard() and turned DOWN to the quieter, so the drift is heard, not the
+    level."""
+    parts, lines, t = [np.zeros(int(0.8 * SR))], [], 0.8
+    for k, (name, group, _) in enumerate(LADDER_L1):
+        chosen = G.load(os.path.join(S.LADDER, name + "_L1_chosen.wav"))
+        final = G.load(os.path.join(S.LADDER, name + "_L1.wav"))
+        ref = min(S.heard(chosen), S.heard(final))
+        if k:
+            parts.append(np.zeros(int(2.0 * SR)))
+            t += 2.0
+        lines.append("")
+        lines.append("event %d  %s" % (k + 1, name))
+        for lab, y, what in (("chosen", chosen, "the ladder's L1 as Guy picked it (fdf22dd)"), ("final", final, "the final L1")):
+            if lab == "final":
+                parts.append(np.zeros(int(0.8 * SR)))
+                t += 0.8
+            y = y * db(ref - S.heard(y))
+            c = spec_shares(y)[0]
+            lines.append("%8.2f s  %-6s %s  (%.2f s; centroid %.0f Hz; in the reel 100 ms %.1f LUFS)" % (
+                t, lab, what, len(y) / SR, c, k100(y)))
+            parts.append(y)
+            t += len(y) / SR
+    parts.append(np.zeros(int(1.0 * SR)))
+    dur = _mp3(np.concatenate(parts), stem)
+    with open(stem + ".txt", "w") as f:
+        f.write("Ordan SFX: the L1 Guy picked vs the final L1 (%s.mp3, %.1f s): the 8 style-ladder events, each: CHOSEN (the\n"
+                "ladder's L1 as heard on sfx_style_ladder, git fdf22dd), 0.8 s, FINAL (the game file after the findings were\n"
+                "fixed); 2 s between events. Each pair is matched on the mean of its loudest 400 ms and 100 ms and turned DOWN\n"
+                "to the quieter, so louder never wins: listen for drift in character (brightness, attack, length).\n"
+                % (os.path.basename(stem), dur))
         f.write("\n".join(lines) + "\n")
     return dur
