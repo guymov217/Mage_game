@@ -260,7 +260,7 @@ def level(x, target, loop=False, hp_after_limit=False, log=None):
         def trial(g):
             z, gc = limit(x * 10 ** (g / 20), gain_out=True)
             if hp_after_limit:  # the limiter's gain riding a low body puts sidebands under 45 Hz: taken off
-                z = hp(z, 50, 8)
+                z = hp_zp(z, 50, 8)
             return z, -20 * np.log10(gc.min() + 1e-12), lufs_m_max(z)
         g_tp = CEILING_DBTP - 0.3 - true_peak_db(x)  # the gain that just meets the ceiling unlimited
         lo, hi = g_tp - 0.5, g0
@@ -493,7 +493,7 @@ MAT = {
                  choke="fast", sat=True,
                  notes=dict(l=["A3", "C4", "D4"], m=["F4", "G4", "A4"], s=["C5", "D5", "F5"]),
                  render=dict(l="C4", m="G4", s="D5")),
-    "flesh": dict(k=0.6, ratios=[1, 1.5], gains=[0, -10], dec=dict(l=52, m=38, s=26), tick=None, tick_db=None,  # dec: guide 30/22/15 (~2.5 periods, no pitch); round 1: >= 4.5 periods
+    "flesh": dict(k=0.6, ratios=[1, 1.5], gains=[0, -10], dec=dict(l=26, m=22, s=15), tick=None, tick_db=None,  # round 2: back to the guide (round 1's 52/38/26 made 220 ms bass tones)
                   choke="never", sat=True, lp=1500,
                   notes=dict(l=["D2", "F2", "G2"], m=["A2", "C3", "D3"], s=["F3", "G3", "A3"]),
                   render=dict(l="F2", m="C3", s="G3")),
@@ -503,6 +503,10 @@ MAT = {
                  render=dict(l="F4", m="F5", s="F6")),
 }
 GRAIN_PEAK_DB = dict(l=-2.0, m=-6.0, s=-10.0)  # size is also level
+FLESH_SLAP_DB = dict(l=6.0, m=3.0, s=3.0)
+FLESH_KNOCK = 1.3
+GRAIN_HP_FAC = {("stone", "l"): (0.65, 4), ("wood", "l"): (0.65, 4), ("wood", "s"): (0.4, 4)}  # the grains' high-pass (x the note, poles); default (0.5, 4)
+FLESH_SLAP_DK = dict(l=(0.015, 0.025), m=(0.006, 0.010), s=(0.006, 0.010))  # the slap's decay time constant (s)  # the flesh's slap re its tone's peak (round 2: the slap is the flesh)
 
 
 def reson(x, f, t60_ms):
@@ -537,6 +541,40 @@ def peak_freq_file(x, f, span_cents=150):
         return None
     la, lb, lc = np.log(S[k - 1]), np.log(S[k]), np.log(S[k + 1])
     return (k + 0.5 * (la - lc) / (la - 2 * lb + lc)) * SR / n
+
+
+def peak_freq_body(x, f, span_cents=150):
+    """The body-weighted pitch (the critic's round-2 method): a Hann window over the grain from the end of
+    its 3 ms excitation to its last non-zero sample, zero-padded to 65536, the magnitude peak nearest f
+    (within span_cents), parabolic. A wide mode next to the fundamental (stone's 1.58 at 0 dB over a -6 dB
+    fundamental) leans this reading sharp, where the tail-weighted one reads the pole itself."""
+    nz = np.nonzero(np.abs(x) > 0)[0]
+    a = int(0.003 * SR)
+    if not len(nz) or nz[-1] <= a + 64:
+        return None
+    seg = x[a:nz[-1] + 1]
+    n = 65536
+    s = np.zeros(n)
+    s[:min(len(seg), n)] = (seg * np.hanning(len(seg)))[:n]
+    S = np.abs(np.fft.rfft(s)) + 1e-20
+    fr = np.fft.rfftfreq(n, 1 / SR)
+    idx = np.nonzero((fr >= f * 2 ** (-span_cents / 1200)) & (fr <= f * 2 ** (span_cents / 1200)))[0]
+    k = idx[np.argmax(S[idx])]
+    if k in (idx[0], idx[-1]):
+        return None
+    la, lb, lc = np.log(S[k - 1]), np.log(S[k]), np.log(S[k + 1])
+    return (k + 0.5 * (la - lc) / (la - 2 * lb + lc)) * SR / n
+
+
+def grain_cents(x, f):
+    """(tail-weighted, body-weighted, the mean of the two) cents re f; the grains are tuned on the mean
+    (round 2: tuning on the tail alone left stone, bone S and wood S 20-70 c sharp by the body)."""
+    pt, pb = peak_freq_file(x, f, 150), peak_freq_body(x, f, 150)
+    ct = None if pt is None else 1200 * np.log2(pt / f)
+    cb = None if pb is None else 1200 * np.log2(pb / f)
+    if ct is None:
+        return None, cb, None
+    return ct, cb, ct if cb is None else 0.5 * (ct + cb)
 
 
 def dominant_freq(x):
@@ -597,13 +635,16 @@ def _grain_len(mat, size, dec_scale):
     return max(min(int(SR * 4 * dec / 1000) + int(0.010 * SR), int(0.594 * SR)), int(0.05 * SR))
 
 
-def _grain_hp(y, f0, mat=None):
-    """Cleanup: nothing below 45 Hz may stay. A gentle 2-pole high-pass at half the fundamental (it
-    hardly rings, so it adds no low note of its own to the decay); flesh, whose notes sit near 45 Hz,
-    gets 4 poles at 0.6 x. It moves with pitch_scale, as the note does."""
-    if mat == "flesh":
-        return hp(y, max(45.0, 0.6 * f0), 4)
-    return hp(y, max(45.0, 0.5 * f0), 2)
+def _grain_hp(y, f0, mat=None, size=None):
+    """Cleanup: nothing below 45 Hz may stay. A 4-pole high-pass at 0.5 x the fundamental (0.65 x stone/wood L) (its own
+    ring sits under the note and dies with it); flesh 4 poles at the note. It moves with pitch_scale,
+    as the note does."""
+    if mat == "flesh":  # round 2: 4 poles at the note (the flesh is a padded slap, not a bass note; at 0.8 x
+        return hp(y, max(45.0, 1.0 * f0), 4)  # the L grains kept -36..-42 dB under 45 Hz by a 16384 Welch)
+    # round 2: 4 poles at 0.5 x, 0.65 x for stone L and wood L (2 poles at 0.5 x left stone L, wood and bone at -28..-36 dB under 45 Hz by
+    # the critic's Welch: short decays are wide, and a gentle HP kept their low skirt)
+    fac, order = GRAIN_HP_FAC.get((mat, size), (0.5, 4))
+    return hp(y, max(45.0, fac * f0), order)
 
 
 def _grain_stem(mat, size, f0, rng_state, dec_scale):
@@ -615,7 +656,7 @@ def _grain_stem(mat, size, f0, rng_state, dec_scale):
     y = reson(e, f0, M["dec"][size] * dec_scale)
     if M.get("lp"):
         y = filt(y, "low", M["lp"], 2)
-    return _grain_hp(y, f0, mat)
+    return _grain_hp(y, f0, mat, size)
 
 
 def _grain_raw(mat, size, f0, rng_state, dec_scale, tick_db, tick_band, sat, f_modes=None):
@@ -634,20 +675,34 @@ def _grain_raw(mat, size, f0, rng_state, dec_scale, tick_db, tick_band, sat, f_m
         y += reson(e, f, dec / (1 + 0.5 * i)) * 10 ** (g / 20)
     if M.get("lp"):
         y = filt(y, "low", M["lp"], 2)
-        # the flesh's LP takes the knock's edge off: a padded slap (noise, LP 2 kHz, decaying over 2-6 ms
-        # by take, 1 ms rise) gives it back (attack <= 1 ms) and makes the takes differ (a damped tone
-        # alone correlates 0.97 from take to take)
+        # round 2: the flesh's identity is a padded slap, not its pitch: noise band-passed 300-900 Hz,
+        # decaying over 3-6 ms by take (L 5-9), with a 0.3 ms click (1-4 kHz, -8 dB re the slap) on its
+        # front so the attack is under 1 ms; the slap sits at 0 dB re the tone on M/S and -3 dB on L
+        # (the takes also differ by it: a damped tone alone correlates 0.97 from take to take)
         trng = np.random.default_rng((rng_state * 2246822519 + 13) % (2 ** 32))
-        dk = trng.uniform(0.002, 0.006) if size != "l" else trng.uniform(0.004, 0.009)
-        nc = int(0.03 * SR)
+        dk = trng.uniform(*FLESH_SLAP_DK[size])
+        nc = int(0.04 * SR)
         tt = np.arange(nc) / SR
-        ck = trng.standard_normal(nc) * np.exp(-tt / dk) * np.minimum(1, tt / 0.0004)
-        ck = filt(np.concatenate([ck, np.zeros(64)]), "low", 2000, 2)
-        y[:len(ck)] += ck / (np.abs(ck).max() + 1e-12) * np.abs(y).max() * 10 ** (trng.uniform(-6, -3) / 20 if size != "l" else trng.uniform(-3, 0) / 20)
+        ck = bp(np.concatenate([trng.standard_normal(nc + 256)]), 300, 900, 2)[256:] * np.exp(-tt / dk) * np.minimum(1, tt / 0.0003)
+        ck /= np.abs(ck).max() + 1e-12
+        nk = max(4, int(0.0003 * SR))
+        clk = np.zeros(nc)
+        clk[:nk] = bp(trng.standard_normal(nk + 128), 1000, 4000, 2)[128:] * np.hanning(nk)
+        ck += clk / (np.abs(clk).max() + 1e-12) * 10 ** (-8 / 20)
+        # and one cycle of a 700-900 Hz knock on its first sample (no DC: a whole cycle), so the
+        # envelope peaks inside the first millisecond (a noise slap's envelope wanders for 2 ms)
+        fk = trng.uniform(*dict(l=(700, 900), m=(800, 1000), s=(1000, 1300))[size])
+        nkk = int(SR / fk)
+        ck[:nkk] += np.sin(2 * np.pi * fk * np.arange(nkk) / SR) * FLESH_KNOCK
+
+        sl_db = FLESH_SLAP_DB[size]
+        y[:nc] += ck[: len(y)] / (np.abs(ck).max() + 1e-12) * np.abs(y).max() * 10 ** ((sl_db + trng.uniform(-1, 0)) / 20)
     y /= np.abs(y).max() + 1e-12
     tb = tick_band if tick_band is not None else M["tick"]
     td = M["tick_db"] if tick_db is None else tick_db
-    if tb is not None:
+    if tb is not None and len(tb) == 3:  # (lo, hi, "fixed"): the band as given, not moved by take (round 2)
+        tb = (tb[0], tb[1])
+    elif tb is not None:
         tb = (tb[0] * tk["tick"], min(tb[1] * tk["tick"], 0.45 * SR))
         nt = int(0.0015 * SR)
         tkn = np.concatenate([rng.standard_normal(nt) * np.hanning(nt), np.zeros(64)])
@@ -655,7 +710,7 @@ def _grain_raw(mat, size, f0, rng_state, dec_scale, tick_db, tick_band, sat, f_m
         y[:len(tkn)] += tkn / (np.abs(tkn).max() + 1e-12) * 10 ** (td / 20)
     if sat:
         y = np.tanh(1.6 * y) / np.tanh(1.6)
-    y = _grain_hp(y, fm, mat)
+    y = _grain_hp(y, fm, mat, size)
     nf = int(0.010 * SR)
     y[-nf:] *= np.cos(np.linspace(0, np.pi / 2, nf)) ** 2
     # the end: once the ring is 66 dB down it is faded out over 3 ms to digital zero (what is left
@@ -681,16 +736,15 @@ def _tune(mat, size, target, state, dec_scale, tick_db, tick_band):
     for k in range(16):
         y = _grain_raw(mat, size, ff, state, dec_scale, tick_db, tick_band, M["sat"], f_modes=target)
         y = np.round(y / (np.abs(y).max() + 1e-12) * 10 ** (GRAIN_PEAK_DB[size] / 20) * 32767) / 32767  # as the 16-bit file
-        pf = peak_freq_file(y, target, 150)
-        if pf is None:
+        _, _, cc = grain_cents(y, target)
+        if cc is None:
             ff *= 2 ** (np.sin(k * 2.1) * 15 / 1200)  # nudge and look again
             continue
-        cc = 1200 * np.log2(pf / target)
         if best is None or abs(cc) < abs(best[1]):
             best = (ff, cc)
         if abs(cc) < 0.5:
             break
-        ff *= (target / pf) ** 0.9
+        ff *= 2 ** (-0.9 * cc / 1200)
     if best is None:
         return target, None, "file"
     return best[0], best[1], "file"
@@ -708,7 +762,7 @@ def grain(mat, size, note, rng, cents=0.0, dec_scale=1.0, tick_db=None, tick_ban
     f = target
     c = None
     how = None
-    if tune:
+    if tune and mat != "flesh":  # round 2: flesh is a no-tick LP slap with no pitch to hold (exempt from +-10 c)
         # an excitation that leaves the ring off the note, or something louder under it, is drawn
         # again (a take is only a seed)
         best = None
@@ -741,7 +795,8 @@ def chunk_window_ms(F):
 
 
 def chunk_burst(mat, F, rng, shift=0, level_db=0.0, tick_db=None, dec_scale=1.0, sizes=None, size_mix=(0.15, 0.35, 0.5),
-                cents=0.0, choke=None, first_size="l", window=(0.0, 1.0), last_ring=1.0, n=None, min_ioi=9.0, drop_db=1.5, after0_db=0.0):
+                cents=0.0, choke=None, first_size="l", window=(0.0, 1.0), last_ring=1.0, n=None, min_ioi=9.0, drop_db=1.5, after0_db=0.0,
+                tick0_db=None, choke_db=6.0, tick_band=None):
     """The chunk layer (section 3.3): N = clamp(round(k F^0.6), 1, 24) grains over T ms, crunch then
     trickle (onset i at T (i/N)^1.6, +-20% of the local gap, never closer than 9 ms), grain 0 the
     largest on the impact sample, L only in the first 40%, -1.5 dB per grain after the third, a new
@@ -773,12 +828,14 @@ def chunk_burst(mat, F, rng, shift=0, level_db=0.0, tick_db=None, dec_scale=1.0,
             note = step(note, shift)
         ds = dec_scale * (last_ring if i == N - 1 else 1.0)  # last_ring: the final piece rings out
         drop = drop_db * max(0, (i if not (last_ring > 1 and i == N - 1) else 3) - 2) + (after0_db if i else 0.0)
-        g = grain(mat, sz, note, rng, cents=cents, dec_scale=ds, tick_db=tick_db) * 10 ** (-drop / 20)
+        td = tick0_db if (i == 0 and tick0_db is not None) else tick_db
+        g = grain(mat, sz, note, rng, cents=cents, dec_scale=ds, tick_db=td, tick_band=tick_band) * 10 ** (-drop / 20)
         a = int(round(t / 1000 * SR))
         if i and (ch == "always" or (ch == "fast" and t - ts[i - 1] < 15.0)):
             r = int(0.005 * SR)
-            out[a:a + r] *= np.linspace(1.0, 0.5, r)[: len(out[a:a + r])]
-            out[a + r:] *= 0.5
+            dk = 10 ** (-choke_db / 20)
+            out[a:a + r] *= np.linspace(1.0, dk, r)[: len(out[a:a + r])]
+            out[a + r:] *= dk
         out[a:a + len(g)] += g[: len(out) - a]
         used.append((round(t, 1), sz, note))
     nz = np.nonzero(np.abs(out) > 1e-5)[0]
@@ -877,6 +934,15 @@ def hp(x, f, order=4):
     return signal.sosfilt(signal.butter(order, f, "high", fs=SR, output="sos"), x)
 
 
+def hp_zp(x, f, order=8):
+    """A zero-phase high-pass (forward-backward, order/2 poles each way, padded): it takes what is under f
+    without turning the phase of what is over it, so a peak the limiter set stays where it was (a causal
+    8-pole after the limiter lifted bone_crack_3's true peak 3.5 dB, which then came off its loudness)."""
+    p = int(0.1 * SR)
+    y = signal.sosfiltfilt(signal.butter(order // 2, f, "high", fs=SR, output="sos"), np.concatenate([np.zeros(p), x, np.zeros(p)]))
+    return y[p:p + len(x)]
+
+
 def lp(x, f, order=2):
     return signal.sosfilt(signal.butter(order, f, "low", fs=SR, output="sos"), x)
 
@@ -894,7 +960,7 @@ def saturate(x, drive_db=4.0, bias=0.0):
     return y - lp1(y, 15)
 
 
-def crush_layer(x, sr_c, bits, level_db, first_s=None, loop=False, log=None):
+def crush_layer(x, sr_c, bits, level_db, first_s=None, loop=False, log=None, lp_hz=9000):
     """The parallel crush layer (section 2.7), never on the main layer: a copy at 0.9 peak, held at
     sr_c with no anti-alias filter, quantised to `bits` with no dither, HP 150 / LP 9k, gated by the
     main layer's envelope (open within 24 dB of its peak, 10 ms fades), mixed level_db under it.
@@ -908,7 +974,7 @@ def crush_layer(x, sr_c, bits, level_db, first_s=None, loop=False, log=None):
     c = c[idx]
     q = 2 ** (bits - 1)
     c = np.round(c * q) / q
-    c = lp(hp(c, 150, 2), 9000, 2)
+    c = lp(hp(c, 150, 2), lp_hz, 2 if lp_hz >= 9000 else 4)
     env = np.abs(src)
     rel = np.exp(-1 / (0.010 * SR))
     fol = np.maximum(signal.lfilter([1 - rel], [1, -rel], env), env)
@@ -1186,12 +1252,13 @@ def v_draw_shimmer(L=4.0):
     for i in range(k):
         at_s = (i + rng.uniform(0.1, 0.9)) * L / k
         nt = ["D6", "F6", "A6"][int(rng.integers(0, 3))]
-        g = grain("ward", "s", nt, rng, dec_scale=rng.uniform(0.3, 0.8), tick_db=-14) * rng.uniform(0.4, 1.0)
+        g = grain("ward", "s", nt, rng, dec_scale=rng.uniform(0.3, 0.8), tick_db=-14, tick_band=(3000, 7000, "fixed")) * rng.uniform(0.4, 1.0)
         _circ_add(x, int(at_s * SR), g)
         notes.append(nt)
     meta = {"N": k}
-    x = _loop_fx(lambda y: shelf(hp(y, 120, 4), 8000, -4), x)
-    x = crush_layer(x, 16000, 9, -20, loop=True, log=meta)
+    # round 2: LP 7 kHz (4 poles) on the grains and on the crush layer: above 8 kHz only brief ticks
+    x = _loop_fx(lambda y: lp(shelf(hp(y, 120, 4), 8000, -4), 7000, 4), x)
+    x = crush_layer(x, 16000, 9, -20, loop=True, log=meta, lp_hz=7000)
     meta["notes"] = sorted(set(notes))
     return rotate_gap(x), meta  # round 1: grains now end in digital zero: the joint goes in the longest silence
 
@@ -1356,6 +1423,9 @@ def v_misfire(i):
 
 
 BELL_ROOT = {1: "D5", 2: "A5"}
+BELL_T60 = {1: 2.0, 2: 2.2}  # round 2: the beat (twin) needs margin over the 900 ms tail row
+BELL_OCT_DB = -3
+BELL_12_DB = -4
 
 
 def v_bell(i):
@@ -1368,9 +1438,13 @@ def v_bell(i):
     third = hz(step(r, 6))  # 6 scale steps up = the octave plus the minor third (F6 over D5, C7 over A5)
     # round 1: the partials' own decays (1.4 / 0.9 / 0.5 s) set a little stronger so the spectrogram
     # shows three slopes, not one sine; the marble S tick and a 1.5 ms 2-6 kHz click at -6 dB re the peak
-    body = tone(f, 1.6, ((1, 0, 1.7 if i == 1 else 1.9), (2, -4, 0.9), (3, -7, 0.5)), att=0.0015, rng=rng)  # 1.4 s in 5.1: its tail row needs >= 900 ms
+    body = tone(f, 1.6, ((1, 0, BELL_T60[i]), (2, BELL_OCT_DB, 0.9), (3, BELL_12_DB, 0.5)), att=0.0015, rng=rng)  # 1.4 s in 5.1: its tail row needs >= 900 ms
     tn = np.arange(len(body)) / SR
-    body += 10 ** (-11 / 20) * np.sin(2 * np.pi * third * tn) * np.exp(-6.9 * tn / 0.7)
+    # round 2: the minor-third colour partial dies clearly faster (0.35 s, was 0.7: one straight slope), and
+    # the fundamental has a twin 3 c above it (-5 dB): a slow beat of 1.0 Hz (D5) / 1.5 Hz (A5), so the
+    # tail breathes instead of hanging like a notification sine
+    body += 10 ** (-11 / 20) * np.sin(2 * np.pi * third * tn) * np.exp(-6.9 * tn / 0.35)
+    body += 10 ** (-5 / 20) * np.sin(2 * np.pi * f * 2 ** (3 / 1200) * tn + rng.uniform(0, 2 * np.pi)) * np.exp(-6.9 * tn / BELL_T60[i])
     tick = grain("marble", "s", r if r in MAT["marble"]["notes"]["s"] else "A5", rng, tick_db=0)
     click = hann_burst(0.0015, rng, band=(2000, 6000))
     x = at(1.6, (0, nrm(body) * 0.9), (0, nrm(tick) * (0.9 if i == 1 else 1.4)), (0, click * 0.9 * 10 ** (-6 / 20)))
@@ -1401,16 +1475,30 @@ def v_ward_crack(i):
     """A hit on the Ward: a bright tick, then a Ward-set chunk burst (F=30, choke always). The hum's
     6 dB duck for 150 ms is the game's (runtime). No long ring, no low hum."""
     rng = rng_for("vox:ward_crack%d" % i)
-    burst, ons, N, used = chunk_burst("ward", 30, rng, shift=TAKE_SHIFT[i], tick_db=6, size_mix=(0.0, 0.6, 0.4), first_size="m", dec_scale=0.6,
-                                      last_ring=1.0)
+    burst, ons, N, used = chunk_burst("ward", 30, rng, shift=WARD_SHIFT[i], tick_db=6, size_mix=WARD_MIX, first_size="m", dec_scale=0.6,
+                                      last_ring=1.0, tick_band=(3000, 8000, "fixed"))  # round 2: the table's 3-8 kHz, not moved by take
     tick = hann_burst(0.0015, rng, band=(3000, 8000))
     # the last shard rings out (an M grain under the last grain, 4x its decay, -10 dB): the tail is the
     # Ward's, the gaps before it stay dark
-    ring = grain("ward", "m", step(used[-1][2], 0) if used[-1][1] == "m" else step("F5", TAKE_SHIFT[i]), rng, dec_scale=4.0, tick_db=-20)
-    x = at(0.1, (0, nrm(burst) * 0.9), (0, tick * 0.7), (used[-1][0] / 1000, nrm(ring) * 0.9 * 10 ** (-10 / 20)))
+    ring = grain("ward", "m", step(used[-1][2], 0) if used[-1][1] == "m" else step("F5", WARD_SHIFT[i]), rng,
+                 dec_scale=WARD_RING_DEC.get(i, WARD_RING_DEC.get(0, 4.0)), tick_db=-20)
+    x = at(0.1, (0, nrm(burst) * 0.9), (0, tick * WARD_TICK), (used[-1][0] / 1000 + WARD_RING_LATE, nrm(ring) * 0.9 * 10 ** (WARD_RING_DB / 20)))
     meta = {"N": N, "F": 30, "grains": used}
-    x = finish(x, "cast", cap_s=0.88, log=meta, cut=(-40, 0.12), wet=-23, rt=0.55)
+    # round 2: -6 dB shelf at 8k; the brightness the ticks gave above 8 kHz now comes from +WARD_AIR_DB at 3-6 kHz
+    x = finish(x, "cast", cap_s=0.88, log=meta, cut=WARD_CUT, wet=-23, rt=0.55, shelf=(8000, -6), bite=(3000, 6000, WARD_AIR_DB[i]))
     return x, meta
+
+
+# round 2: the ticks louder and +4 dB at 3-6 kHz (the brightness the >8 kHz ticks gave, now under the 8k shelf);
+# takes step UP the Ward set (take 3 was one step down and dark: centroid 1340); the last shard -9 dB
+WARD_TICK = 1.0
+WARD_AIR_DB = {1: 5.0, 2: 4.0, 3: 4.0}
+WARD_MIX = (0.0, 0.6, 0.4)
+WARD_SHIFT = {1: 0, 2: 1, 3: 2}
+WARD_RING_DEC = {0: 4.0}
+WARD_RING_DB = -9.0
+WARD_CUT = (-40, 0.12)
+WARD_RING_LATE = 0.03  # the last shard rings out 30 ms after the last piece (tails were 281-294 ms, row 300-700)
 
 
 PH_ROOT = {1: "D4", 2: "F4"}
@@ -1486,27 +1574,69 @@ def v_column_crack(src, i):
     low = grain("stone", "l", "D2", rng, tick_db=-20)  # the stone L grain doubled an octave down
     x = at(0.4, (0, nrm(bite) * 0.7), (0, nrm(burst) * 0.9), (0, nrm(tick) * 0.6), (0, knock * 0.25), (0, nrm(low) * 0.3))
     meta = {"N": N, "F": 30, "grains": used}
-    x = finish(x, "stone", cap_s=0.98, log=meta, wet=-17, rt=0.5)
+    x = finish(x, "stone", cap_s=0.98, log=meta, wet=CRACK_WET, rt=0.5)
+    x = tame_first(x, CRACK_OVER_DB)  # round 2: the first spike no louder than the loudest piece after it
     return x, meta
+
+
+CRACK_WET = -20
+CRACK_OVER_DB = 0.0
+
+
+def tame_first(x, over_db=1.0, head_s=0.004, upto_s=0.3, ramp_s=0.004, hp_hz=55):
+    """Round 2: the impact's first spike (the layers all start on one sample) may stand at most over_db over
+    the loudest later piece: a gain dip held to 1 ms past the spike, then a 4 ms raised-cosine ramp back to
+    unity (a transient shaper on one spike; it leaves the pieces after it alone)."""
+    h = int(head_s * SR)
+    p0 = np.abs(x[:h]).max() + 1e-12
+    p1 = np.abs(x[h:int(upto_s * SR)]).max() + 1e-12
+    want = p1 * 10 ** (over_db / 20)
+    if p0 <= want:
+        return x
+    gmin = want / p0
+    k = int(np.argmax(np.abs(x[:h]))) + int(0.001 * SR)
+    r = int(ramp_s * SR)
+    g = np.ones(len(x))
+    g[:k] = gmin
+    g[k:k + r] = gmin + (1 - gmin) * (0.5 - 0.5 * np.cos(np.linspace(0, np.pi, r)))[: len(g[k:k + r])]
+    # the dip takes part of a one-sided spike and leaves its low part: the 8-pole high-pass again (without it
+    # a later high-pass put the spike's low part back on top: +3.5 dB true peak on bone_crack_3)
+    return hp_zp(x * g, hp_hz, 8)
+
+
+CRASH_N = 13  # the baked burst's grains (data/sound_chunks.json n_baked comes from the build's meta N)
+CRASH_TICK0_DB = -4.0
+CRASH_AFTER0_DB = 0.0
+CRASH_CHOKE_DB = 11.0
+CRASH_BODY_T60 = 0.06
+CRASH_OVER_DB = 0.0
+CRASH_DROP_DB = 0.15  # round 2: the pieces keep their level (0.8 dB a grain left the 400 ms window too thin to be louder than the crack)
+CRASH_BITE_DB = None
+CRASH_DEC = 1.0
+CRASH_WET = -28
 
 
 def v_column_crash(src, i):
     """The column landing: an impact with a short low body (stone L an octave down, a sine on D2, the
     first 60 ms of jmdh's body fall), the chunk burst at F=150 baked as 13 grains at least 13 ms apart
-    (choke always: a comb, not a wash; the runtime caps an event at 12 voices anyway), the recorded
-    bite ducked 12 dB after 30 ms, and a second wave of 5-8 settle knocks over 300-900 ms. The settle
+    (choke always, 11 dB: a comb, not a wash; the runtime adds up to 11 more under its 12-voice cap), the
+    recorded bite ducked 15 dB after 12 ms, and a second wave of 5-8 settle knocks over 300-900 ms. The settle
     is put in AFTER the levelling (meta "post_level"), each knock at -8..-14 dB re the impact's peak,
     so no limiter can lift it over the impact. No rumble: below 120 Hz it is gone 400 ms on."""
     rng = rng_for("vox:crash%d" % i)
     lav = os.path.join(src, "lav/75-cc0-breaking-falling-hit-sfx")
     f1, th = [("bfh1_rock_falling_03", "death-thud-big-1"), ("bfh1_rock_falling_01", "death-thud-big-3")][i - 1]
-    bite = _bite(load(os.path.join(lav, f1 + ".ogg"), 0.8), 0.07, atk=8.0, sus=-12.0, sus_from=0.012)
+    bite = _bite(load(os.path.join(lav, f1 + ".ogg"), 0.8), 0.07, atk=8.0, sus=-15.0, sus_from=0.012)  # round 2: -3 dB more
     thud = first_audible_trim(hp(denoise(load(_conq(src, th)), 12), 60, 4), -40)[: int(0.06 * SR)]
     thud = fade(shaper(thud, 6, -12, 0.015, onsets=[0.0]), 0.0005, 0.02)
     burst, ons, N, used = chunk_burst("stone", 150, rng, shift=TAKE_SHIFT[i], tick_db=0, size_mix=(0.3, 0.45, 0.25),
-                                      n=13, min_ioi=13.0, choke="always", drop_db=0.8, after0_db=3.0)  # a big break: big pieces
+                                      n=CRASH_N, min_ioi=13.0, choke="always", drop_db=CRASH_DROP_DB, after0_db=CRASH_AFTER0_DB,
+                                      tick0_db=CRASH_TICK0_DB, choke_db=CRASH_CHOKE_DB, dec_scale=CRASH_DEC)  # a big break: big pieces
+    # round 2: grain 0's tick 4 dB down (it stood 6-8 dB over every later piece: a 1 ms spike that set the
+    # crest, so the limiter cap left the file quiet); a new piece ducks the ring before it 11 dB (6 left a
+    # fog at 200 Hz-2 kHz); the D2 body 60 ms (was 100: one solid low block)
     t = np.arange(int(0.14 * SR)) / SR
-    body = np.sin(2 * np.pi * hz("D2") * t) * np.exp(-6.9 * t / 0.10) * np.minimum(1, t / 0.0015)
+    body = np.sin(2 * np.pi * hz("D2") * t) * np.exp(-6.9 * t / CRASH_BODY_T60) * np.minimum(1, t / 0.0015)
     low = grain("stone", "l", "D2", rng, tick_db=-20)
     parts = [(0, nrm(burst) * 1.0), (0, nrm(bite) * 0.4), (0, nrm(thud) * 0.25), (0, body * 0.45), (0, nrm(low) * 0.4)]
     k = int(rng.integers(5, 9))
@@ -1521,9 +1651,10 @@ def v_column_crash(src, i):
         settle.append((round(ts * 1000), sz, nt, round(lv, 1)))
     x = at(0.5, *parts)
     meta = {"N": N, "F": 150, "settle": settle, "grains": used}
-    x = finish(x, "stone", cap_s=1.48, log=meta, wet=-20, rt=0.6, cut=(-30, 0.08), hp8=80, tail_max=0.55,
-               bite=(1200, 3000, 3 if i == 1 else 6))
+    x = finish(x, "stone", cap_s=1.48, log=meta, wet=CRASH_WET, rt=0.6, cut=(-30, 0.08), hp8=80, tail_max=0.55,
+               bite=(1200, 3000, CRASH_BITE_DB if CRASH_BITE_DB is not None else (3 if i == 1 else 6)))
     # the settle wave: the same EQ (no saturation: each knock keeps its level), its own court, peaks re 1.0
+    x = tame_first(x, CRASH_OVER_DB)
     st = at(1.0, *sp)
     st = court(shelf(band_db(peq(hp(st, 200, 4), 250, -4, 1.0), 1200, 3000, 3), 9000, -5), -21, 0.4)
     st = st / (np.abs(st).max() + 1e-12) * max(10 ** (lv / 20) for *_, lv in settle)
@@ -1616,6 +1747,8 @@ def v_rubble(src, i):
         sz = "m" if (k < 3 and rng.random() < 0.6) else "s"
         nt = MAT["stone"]["notes"][sz][int(rng.integers(0, 4))]
         nt = step(nt, TAKE_SHIFT[i])
+        while any(u[1] == sz and u[2] == nt for u in used[-3:]):  # round 2: no knock repeats a recent one
+            nt = step(nt, 1)
         g = grain("stone", sz, nt, rng, tick_db=-2, dec_scale=0.8)
         lvl = 10 ** (-1.2 * k / 20) * (1.0 if k else 1.0)
         parts += [(o - ons[0], nrm(piece) * 0.55 * lvl), (o - ons[0], nrm(g) * 0.8 * lvl)]
@@ -1627,37 +1760,50 @@ def v_rubble(src, i):
 
 
 # --- WOOD (5.3) ---------------------------------------------------------------------------------
+WOOD_WET = -26  # round 2: the room's tail was the -30..-40 dB plateau
+WOOD_OVER_DB = 0.0
+WOOD_L = {1: 0.35, 2: 0.5, 3: 0.85}  # the L grain's level by take (F3/G3 sit under 200 Hz: the row wants <200 Hz <= -8 dB)
+
+
 def v_wood_hits(src):
-    """A wooden screen struck: rubberduck's wood hits, their first 50 ms (transient +6, sustain -9
-    after 30 ms), matched to one tone (one family), on a wood grain; take 3 breaks: the chunk burst
-    at F=8 and splinters (wood S grains, tick at 0 dB, 1.5-4 kHz)."""
+    """A wooden screen struck, made of pieces (round 2): the recording is only a 28 ms bite (rubberduck's
+    wood hits, transient +6, sustain -12 after 12 ms, matched to one tone), the body is a wood L grain with
+    a wood M grain 2 ms on (their lines carry the hit: F3/C4, G3/D4, D3/A3 by take), and 2-3 wood S
+    splinters follow 12-25 ms apart on every take; take 3 breaks: the chunk burst at F=8 and 4 splinters."""
     raw = []
     for f in ["wood_hit_03", "wood_hit_08", "wood_hit_04"]:
         x = load(os.path.join(src, "lav/100-CC0-wood-metal-SFX/%s.ogg" % f))
-        raw.append(_bite(x, 0.05, 6.0, -9.0, 0.03))
+        raw.append(_bite(x, 0.028, 6.0, -12.0, 0.012))
     ref = smooth_spec(raw)
     raw = [eq_match(x, ref, smooth_spec([x]), 9.0) for x in raw]
     out = []
     for i, bite in enumerate(raw, 1):
         rng = rng_for("vox:wood%d" % i)
-        nt = ["C4", "D4", "A3"][i - 1]
-        body = grain("wood", "m", nt, rng, tick_db=-3)
-        parts = [(0, nrm(bite) * [0.3, 0.8, 0.8][i - 1]), (0, nrm(body) * [0.9, 0.75, 0.7][i - 1])]
-        meta = {"notes": [nt]}
+        nl, nm = [("F3", "C4"), ("G3", "D4"), ("D3", "A3")][i - 1]
+        gl = grain("wood", "l", nl, rng, tick_db=-3)
+        gm = grain("wood", "m", nm, rng, tick_db=-3)
+        parts = [(0, nrm(bite) * [0.35, 0.45, 0.45][i - 1]), (0, nrm(gl) * WOOD_L[i]), (0.002, nrm(gm) * 0.7)]
+        meta = {"notes": [nl, nm]}
+        ons = [0.0]
         if i == 3:
-            burst, ons, N, used = chunk_burst("wood", 8, rng, tick_db=0, first_size="m")
+            burst, bons, N, used = chunk_burst("wood", 8, rng, tick_db=0, first_size="m")
             parts.append((0.004, nrm(burst) * 0.6))
-            spl, sts = [], []
-            for k in range(4):
-                ts = 0.035 + 0.028 * k + rng.uniform(0, 0.01)
-                sts.append(ts)
-                nt2 = MAT["wood"]["notes"]["s"][int(rng.integers(0, 4))]
-                g = grain("wood", "s", nt2, rng, tick_db=0, tick_band=(1500, 4000))
-                parts.append((ts, nrm(g) * 0.55 * 10 ** (-2 * k / 20)))
-                spl.append(nt2)
-            meta.update({"N": N, "F": 8, "grains": used, "splinters": spl, "design_ons": [0.0] + [0.004 + g[0] / 1000 for g in used] + sts})
+            meta.update({"N": N, "F": 8, "grains": used})
+            ons += [0.004 + g[0] / 1000 for g in used]
+        spl, ts = [], 0.0
+        for k in range(4 if i == 3 else [3, 2][i - 1]):
+            ts = (0.035 if i == 3 else 0.012) + (ts if k else 0.0) + (rng.uniform(0.012, 0.025) if k else rng.uniform(0.0, 0.004))
+            nt2 = MAT["wood"]["notes"]["s"][int(rng.integers(0, 4))]
+            if spl and nt2 == spl[-1]:
+                nt2 = step(nt2, 1)
+            g = grain("wood", "s", nt2, rng, tick_db=0, tick_band=(1500, 4000))
+            parts.append((ts, nrm(g) * 0.5 * 10 ** (-3 * k / 20)))
+            spl.append(nt2)
+            ons.append(ts)
+        meta.update({"splinters": spl, "design_ons": ons})
         x = at(0.3, *parts)
-        x = finish(x, "wood", cap_s=0.68, log=meta, hp=[100, 130, 100][i - 1])
+        x = finish(x, "wood", cap_s=0.68, log=meta, hp=[100, 130, 100][i - 1], wet=WOOD_WET)
+        x = tame_first(x, WOOD_OVER_DB)
         out.append((x, meta))
     return out
 
@@ -1724,7 +1870,7 @@ def _away_from_seam(rng, n, k, j, guard=0.05):
     return gs + int((j + rng.uniform(0.05, 0.95)) * (n - 2 * gs) / k)
 
 
-def _burn_loop(src, stem, L, xf, start, name, pop_rate, grain_rate, body_lp=800, body_hp=80):
+def _burn_loop(src, stem, L, xf, start, name, pop_rate, grain_rate, body_lp=800, body_hp=80, body_hp4=None):
     rng = rng_for("vox:" + name)
     bed = load(_conq(src, stem))
     bed = bp(bed, body_hp, body_lp, 4)  # the guide's 80-800 Hz breathing body (pops are counted on 2-5 kHz)
@@ -1735,6 +1881,8 @@ def _burn_loop(src, stem, L, xf, start, name, pop_rate, grain_rate, body_lp=800,
     body = smooth_transients(body, slow_s=0.15)
     # the envelope division leaves a little below 45 Hz
     body = _loop_fx(lambda y: hp(y, 60, 8), body)
+    if body_hp4:  # round 2 (the torch): the breathing body held over 150 Hz, 4 poles (no low drone under the duel)
+        body = _loop_fx(lambda y: hp(y, body_hp4, 4), body)
     n = len(body)
     t = np.arange(n) / SR
     breath = 10 ** ((3 * 0.6 * np.cos(2 * np.pi * qf(0.9, L) * t) + 3 * 0.4 * np.cos(2 * np.pi * qf(0.55, L) * t)) / 20)
@@ -1762,9 +1910,9 @@ def _burn_loop(src, stem, L, xf, start, name, pop_rate, grain_rate, body_lp=800,
 
 
 def v_torch(src):
-    """A torch on the wall: Nox_Sound's campfire bed kept only as a breathing body (80-800 Hz, AM
-    0.5-1.5 Hz, +-3 dB) and SKrafft's crackles cut into 3 ms pops (2-5 kHz), ~7 a second."""
-    return _burn_loop(src, "brazier-loop-1", 10.0, 1.5, 0.3, "torch", 7.0, 0.0)
+    """A torch on the wall: Nox_Sound's campfire bed kept only as a breathing body (round 2: 150-600 Hz,
+    4-pole HP at 150, so several torches never make a low bed; AM 0.5-1.5 Hz, +-3 dB) and SKrafft's crackles cut into 3 ms pops (2-5 kHz), ~7 a second."""
+    return _burn_loop(src, "brazier-loop-1", 10.0, 1.5, 0.3, "torch", 7.0, 0.0, body_lp=600, body_hp=150, body_hp4=150)
 
 
 def v_wood_burn(src):
@@ -1917,6 +2065,12 @@ def v_robe(src):
     return out
 
 
+BODY_OVER_DB = 2.0
+STAB_LV = (0.75, 0.45, 0.55)
+BONE_FM = (0.006, 0.7)
+SEVER_FM = (0.033, 0.9)
+
+
 # --- BODY (5.9) --------------------------------------------------------------------------------
 FLESH_NOTES = {1: ("F2", "C3"), 2: ("G2", "D3"), 3: ("D2", "A2")}
 
@@ -1934,17 +2088,20 @@ def v_flesh_hit(i):
     gl = grain("flesh", "l", l, rng)
     gm = grain("flesh", "m", m, rng)
     gs = grain("flesh", "s", sn, rng)
-    tt = np.arange(int(0.16 * SR)) / SR
-    thump = bp(rng.standard_normal(len(tt)), 250, 900, 2) * np.exp(-tt / 0.022) * np.minimum(1, tt / 0.001)
+    tt = np.arange(int(0.06 * SR)) / SR
+    # round 2: the noise thump (22 ms decay) read as a trimmed recording: now 7 ms, under the grains, and
+    # the flesh grains (each a padded slap with a short thump of its own) and a 3 ms knock carry the blow
+    thump = bp(rng.standard_normal(len(tt)), 250, 900, 2) * np.exp(-tt / 0.007) * np.minimum(1, tt / 0.001)
     knock = hann_burst(0.003, rng, lpf=2000, decay_s=0.004)
     slap = hann_burst(0.015, rng, band=(1500, 4000))
-    # the grains start 0 / 1.5 / 3 ms apart: three cosine-phase knocks on one sample made a 1-sample
-    # spike that the limiter then had to take (and the loudness with it)
-    x = at(0.2, (0, nrm(gl) * 0.3), (0.0015, nrm(gm) * 0.5), (0.003, nrm(gs) * 0.5), (0, nrm(thump) * 0.9), (0, knock * 0.3),
+    # the grains start 0 / 6 / 13 ms apart (round 2: pieces, not one lump; round 1 had 0 / 1.5 / 3)
+    x = at(0.2, (0, nrm(gl) * 0.8), (0.006, nrm(gm) * 0.7), (0.013, nrm(gs) * 0.6), (0, nrm(thump) * 0.35), (0, knock * 0.5),
            (0.001, slap * 10 ** (-10 / 20) * 0.7))
-    x = shaper(x, 6.0, -3.0, 0.06, onsets=[0.0])
-    meta = {"notes": [l, m, sn]}
-    x = finish(x, "body", cap_s=0.30, log=meta, cut=(-24, 0.04), hp8=70, sat=(5, 0.05))
+    x = shaper(x, 8.0, -8.0, 0.04, onsets=[0.0])  # the guide's transient +8, sustain -8 after 40 ms
+    meta = {"notes": [l, m, sn], "design_ons": [0.0, 0.006, 0.013]}
+    x = finish(x, "body", cap_s=0.30, log=meta, cut=(-24, 0.04), hp8=70, sat=(5, 0.05), crush=(8000, 8, -21, 0.10),
+               wet=-25)  # round 2: less room (its -30..-40 dB tail read as a recording's)
+    x = tame_first(x, BODY_OVER_DB)  # round 2: the layers' common first spike at most 2 dB over the pieces after it
     return x, meta
 
 
@@ -1979,10 +2136,11 @@ def v_bone_crack(i):
         parts.append((t0, nrm(g) * cracks[min(k, len(cracks) - 1)][2]))
         used.append(nt)
     fm = grain("flesh", "m", step("C3", TAKE_SHIFT[i]), rng)
-    parts.append((0, nrm(fm) * 0.4))
+    parts.append((BONE_FM[0], nrm(fm) * BONE_FM[1]))
     x = at(0.2, *parts)
     meta = {"N": len(ts), "notes": used, "design_ons": list(ts)}
     x = finish(x, "body", cap_s=0.34, log=meta, mud=(200, -6, 1.0), cut=(-24, 0.035), tail_max=0.28)
+    x = tame_first(x, BODY_OVER_DB)  # round 2: the layers' common first spike at most 2 dB over the pieces after it
     return x, meta
 
 
@@ -2002,7 +2160,7 @@ def v_sever(i):
     fm = grain("flesh", "m", step("C3", TAKE_SHIFT[i]), rng)
     bright = {1: 0.6, 2: 1.0, 3: 0.6}[i]
     x = at(0.2, (0, tick * 0.45 * bright), (0, nrm(knock) * 0.6), (0, sw * 0.3 * bright), (0, nrm(th) * 0.45),
-           (0.024, nrm(b1) * 1.0), (0.042, nrm(b2) * 0.8), (0.024, nrm(fm) * 0.45))
+           (0.024, nrm(b1) * 1.0), (0.042, nrm(b2) * 0.8), (SEVER_FM[0], nrm(fm) * SEVER_FM[1]))
     meta = {"N": 2, "notes": [nt, step("A4", TAKE_SHIFT[i]), step("D5", TAKE_SHIFT[i])], "design_ons": [0.0, 0.024, 0.042]}
     x = finish(x, "body", cap_s=0.44, log=meta, sat=(5, 0.05), hp8=80)
     return x, meta
@@ -2018,6 +2176,7 @@ def v_cut(i):
     x = at(0.12, (0, nrm(sl) * 0.9), (0.004, nrm(fs) * 0.55), (0, nrm(bt) * 10 ** (-10 / 20)))
     meta = {"notes": [step("G3", TAKE_SHIFT[i])]}
     x = finish(x, "body", cap_s=0.29, log=meta, shelf=(9000, -6), bite=(1500, 4000, 6 if i == 1 else 4))
+    x = tame_first(x, BODY_OVER_DB)  # round 2: the layers' common first spike at most 2 dB over the pieces after it
     return x, meta
 
 
@@ -2025,14 +2184,21 @@ def v_stab(i):
     """A stab: a 2 ms tick, a narrow flesh M grain, a short push (Wrecksmith's stab push, 300-900 Hz,
     40 ms)."""
     rng = rng_for("vox:stab%d" % i)
-    push = wreck_blow("stab", i)[: int(0.04 * SR)]
-    push = bp(push, 300, 900, 2) * np.sin(np.linspace(0, np.pi, int(0.04 * SR))) ** 0.5
+    # round 2: the push 22 ms (was 40: a smooth noise swell that read as a recording), a flesh S grain
+    # 9 ms on (the blade going in: a second piece) and a 3 ms knock
+    npu = int(0.022 * SR)
+    push = wreck_blow("stab", i)[:npu]
+    push = bp(push, 300, 900, 2) * np.sin(np.linspace(0, np.pi, npu)) ** 0.5
     tick = hann_burst(0.002, rng, band=(2000, 6000))
+    knock = hann_burst(0.003, rng, lpf=2000, decay_s=0.004)
     fm = grain("flesh", "m", step("C3", TAKE_SHIFT[i]), rng, dec_scale=0.8)
+    fs = grain("flesh", "s", step("G3", TAKE_SHIFT[i]), rng)
     bt = grain("bone", "s", step("C5", TAKE_SHIFT[i]), rng, tick_db=0)
-    x = at(0.15, (0, tick * 0.6), (0, nrm(fm) * 0.55), (0.002, nrm(push) * 0.65), (0.003, nrm(bt) * 0.45))
+    x = at(0.15, (0, tick * 0.6), (0.0015, nrm(fm) * STAB_LV[0]), (0, knock * 0.4), (0.002, nrm(push) * 0.4),
+           (0.004, nrm(bt) * STAB_LV[1]), (0.010, nrm(fs) * STAB_LV[2]))
     meta = {"notes": [step("C3", TAKE_SHIFT[i])]}
-    x = finish(x, "body", cap_s=0.44, log=meta, sat=(5, 0.05), hp8=62)
+    x = finish(x, "body", cap_s=0.44, log=meta, sat=(5, 0.05), hp8=62, wet=-23)  # round 2: less room
+    x = tame_first(x, BODY_OVER_DB)  # round 2: the layers' common first spike at most 2 dB over the pieces after it
     return x, meta
 
 
@@ -2063,20 +2229,65 @@ def build(src, only=None):
     os.makedirs(OUT, exist_ok=True)
     made = []  # (file, category, loop, samples, meta)
 
+    pending = {}  # one-shots wait for the other takes of their event: every take is levelled to one loudness
+
     def put(name, cat, xm, loop=False):
         if only and not any(o in name for o in only):
             return
         x, meta = xm() if callable(xm) else xm
-        y = level(x, TARGET[cat], loop, hp_after_limit=(cat == "world_column_crash"), log=meta)
-        if "post_level" in meta:  # a layer set re the levelled impact's peak (the crash's settle knocks)
-            _, st = meta.pop("post_level")
-            ipk = np.abs(y[: int(0.02 * SR)]).max()
-            y = seal(cutoff(mix((0, y), (0, st * ipk)), -200, 0.03, 1.47))
-            meta["lufs_short_db"] = round(float(TARGET[cat] - lufs_m_max(y)), 2)
+        if not loop:
+            pending.setdefault(cat, []).append((len(made), name, x, meta))
+            made.append(None)
+            return
+        y = level(x, TARGET[cat], loop, log=meta)
+        write(len(made), name, cat, loop, y, meta, append=True)
+
+    def write(idx, name, cat, loop, y, meta, append=False):
         y = np.clip(y, -1, 1)
         path = os.path.join(OUT, name + ".wav")
         sf.write(path, y, SR, subtype="PCM_16")
-        made.append((os.path.basename(path), cat, loop, y, meta))
+        row = (os.path.basename(path), cat, loop, y, meta)
+        if append:
+            made.append(row)
+        else:
+            made[idx] = row
+
+    def one(cat, x, meta, target):
+        y = level(x, target, False, hp_after_limit=(cat == "world_column_crash" or cat.startswith("body_")), log=meta)
+        if "post_level" in meta:  # a layer set re the levelled impact's peak (the crash's settle knocks)
+            st = meta["post_level"][1]
+            ipk = np.abs(y[: int(0.02 * SR)]).max()
+            y = seal(cutoff(mix((0, y), (0, st * ipk)), -200, 0.03, 1.47))
+        if cat.startswith("body_"):  # round 2: nothing under 45 Hz, as the very last stage (after the room and limiter)
+            y = seal(hp_zp(y, 55, 8)[: len(y) - int(0.005 * SR)])
+            if true_peak_db(y) > CEILING_DBTP:
+                y = y * 10 ** ((CEILING_DBTP - 0.05 - true_peak_db(y)) / 20)
+        return y
+
+    def flush():
+        """Round 2 (section 2.11, no lazy variation): the takes of one event are levelled together. Each is
+        levelled to the event's target (limiter at most MAX_GR_DB); where one take falls short, every take is
+        levelled again to what that take reaches, then trimmed by plain gain to the quietest take's LUFS-M, so
+        a random pick never jumps in loudness (spread <= 0.1 LU)."""
+        for cat, takes in pending.items():
+            ys = [one(cat, x, dict(meta), TARGET[cat]) for _, _, x, meta in takes]
+            got = [lufs_m_max(y) for y in ys]
+            common = min(got)
+            out = []
+            for (idx, name, x, meta), y, g in zip(takes, ys, got):
+                if g > common + 0.05:
+                    y = one(cat, x, meta, common)
+                else:
+                    y = one(cat, x, meta, TARGET[cat])
+                out.append((idx, name, x, meta, y))
+            got = [lufs_m_max(y) for *_, y in out]
+            common = min(got)
+            for (idx, name, x, meta, y), g in zip(out, got):
+                y = y * 10 ** ((common - g) / 20)
+                meta.pop("post_level", None)
+                meta["lufs_short_db"] = round(float(TARGET[cat] - lufs_m_max(y)), 2)
+                meta["event_lufs"] = round(float(common), 2)
+                write(idx, name, cat, False, y, meta)
 
     def lazy(fn, *a):
         return lambda: fn(*a)
@@ -2132,6 +2343,8 @@ def build(src, only=None):
         put("body_sever_%d" % i, "body_sever", lazy(v_sever, i))
         put("body_cut_%d" % i, "body_cut", lazy(v_cut, i))
         put("body_stab_%d" % i, "body_stab", lazy(v_stab, i))
+
+    flush()
 
     # the grain bank (new files): written at their peak level, not levelled
     if not only or any("chunk" in o for o in only):
@@ -2343,7 +2556,7 @@ def check(fname, cat, loop, x, meta, d):
         elif kind == "range":
             add("onsets", "%d" % d["n_ons"] + ("" if N is None else "/N%d" % N), ons[1] <= d["n_ons"] <= ons[2])
         elif kind == "break":
-            if "splinters" in meta:
+            if "N" in meta:  # round 2: every wood take has splinters; the break take is the one with a burst
                 add("onsets", "%d" % d["n_ons"], d["n_ons"] >= ons[1])
     if T.get("ratchet") and "ratchet_end" in meta:
         e = meta["ratchet_end"]
@@ -2357,11 +2570,14 @@ def check(fname, cat, loop, x, meta, d):
         add("seam 20ms", "%+.1f" % d["seam_20ms_db"], abs(d["seam_20ms_db"]) <= 1.5)
         add("seam jump", "%.1fx" % d["seam_jump_x"], d["seam_jump_x"] <= 3)
         add("seam 500ms", "%+.1f" % d["seam_500ms_db"], abs(d["seam_500ms_db"]) <= 3)
-    if cat == "chunk":
+    if cat == "chunk" and meta["mat"] == "flesh":
+        pass  # round 2: flesh carries no pitch (a padded slap over a 2.5-period thump): exempt from the +-10 c rule
+    elif cat == "chunk":
         tg = hz(meta["notes"][0])
-        pf = peak_freq_file(x, tg, 150)
-        fc = None if pf is None else 1200 * np.log2(pf / tg)
-        add("f0 c", "%s%+.0f (%.1f Hz)" % (meta["notes"][0], fc if fc is not None else 999, pf or 0), fc is not None and abs(fc) <= 10)
+        ct, cb, cm = grain_cents(x, tg)
+        f3 = lambda c: "?" if c is None else "%+.0f" % c
+        add("f0 c tail/body/mean", "%s %s/%s/%s" % (meta["notes"][0], f3(ct), f3(cb), f3(cm)),
+            cm is not None and abs(cm) <= 10 and ct is not None and abs(ct) <= 50 and (cb is None or abs(cb) <= 50))
         dm = dominant_freq(x)
         add("loudest", "%.0f Hz" % dm, dm >= tg * 2 ** (-25 / 1200))
     elif T.get("pitch") and meta.get("notes"):
@@ -2395,7 +2611,7 @@ def check(fname, cat, loop, x, meta, d):
             Sp = np.abs(np.fft.rfft(post * np.hanning(len(post)), 16384))
             Sb = np.abs(np.fft.rfft(pre_s * np.hanning(len(pre_s)), 16384)) if len(pre_s) > 16 else 0 * Sp
             gain = (Sp - Sb)[msk]
-            cand = np.nonzero(gain >= 0.35 * gain.max())[0]  # the lowest strong new peak: the fundamental
+            cand = np.nonzero(gain >= 0.3 * gain.max())[0]  # the lowest strong new peak: the fundamental (round 2: 0.3, was 0.35; cancel_3's A5 fundamental reads 0.34 of its octave)
             names.append(cents_off_scale(fr[msk][cand[0] + np.argmax(gain[cand[0]:cand[0] + 40])])[1])
         ok = all(midi(b) < midi(a) for a, b in zip(names, names[1:]))
         add("steps", "-".join(names), ok)
@@ -2405,9 +2621,9 @@ def check(fname, cat, loop, x, meta, d):
     # round 1: what the limiter did, the single hits' decay, the bursts' dark gaps, the room's flam
     if "limit_gr_db" in meta:
         add("limiter GR", "%.1f" % meta["limit_gr_db"], meta["limit_gr_db"] <= MAX_GR_DB + 0.05)
-    if row in SINGLE_HITS and not (row == "world_wood_hit" and "splinters" in meta):
+    if row in SINGLE_HITS and not (row == "world_wood_hit" and "N" in meta):
         add("+100ms", "%.1f" % d["env100"], d["env100"] <= -20)
-    if row in BURSTS or (row == "world_wood_hit" and "splinters" in meta):
+    if row in BURSTS or (row == "world_wood_hit" and "N" in meta):
         add("gap p20", "%.1f" % d["gap_p20"], d["gap_p20"] <= -38)
     if not loop and cat != "chunk" and d["n_ons"] >= 3:
         add("flam", "%.0f%%" % (100 * d["flam"]), d["flam"] <= 0.3)
@@ -2450,9 +2666,15 @@ MEASURE_NOTES = [
     "with every cycle of a tone under 1.4 kHz and counts one ringing note as a dozen onsets. 20 ms of silence is put "
     "before the file so an onset on sample 0 counts. Rise 3 dB, 6 ms apart, within 36 dB of the loudest frame.",
     "Envelope (attack, tail, swell): |hilbert| with the file zero-padded both sides (no wrap-around), 2 ms moving average.",
-    "<45 Hz share: 16384-point frames, centred, the file padded (a short file is not eaten by the window).",
-    "Grain pitch (chunk_*): the strongest peak within 150 cents of the target in a 65536-point Hann spectrum with the "
-    "file at the START of the window (the critic's method: it weights the tail), parabolic; must be within 10 cents. "
+    "<45 Hz share: 16384-point frames, centred, the file padded (a short file is not eaten by the window). Round 2: "
+    "body files end in an 8-pole 50 Hz high-pass AFTER the room and the limiter; the chunk files are also checked "
+    "with the critic's Welch (Hann, nperseg = min(len, 16384), half overlap) in the per-event notes.",
+    "Grain pitch (chunk_*), round 2: two readings, both 65536-point Hann spectra, the strongest peak within 150 cents "
+    "of the note, parabolic. 'tail': the file at the START of the window (weights the ring-out, i.e. the pole). "
+    "'body': the window over the grain from 3 ms (after the excitation) to its last non-zero sample (weights the "
+    "body). The grains are tuned so the MEAN of the two is on the note (within 10 c) and neither is more than 50 c "
+    "off. Stone (a 0 dB mode at 1.58 over a -6 dB fundamental) reads ~20-30 c sharp by the body and as much flat "
+    "by the tail; marble, ice and the Ward agree within 1 c. Flesh is exempt: a padded slap with no pitch to hold. "
     "'loudest' = the strongest peak above 60 Hz, which must not sit more than 25 cents under the note.",
     "Loop seams: '20ms' and '500ms' are RMS end/start in dB; 'jump' is the sample step across the joint over the "
     "median step where the loop sounds (plus 1 LSB).",
@@ -2460,6 +2682,11 @@ MEASURE_NOTES = [
     "than the 0.7 LU the guide allows ('crush LU' column).",
     "cast_placeholder_cast has no row of its own in section 6: checked against a derived row (attack <= 4 ms, length "
     "<= 700 ms, centroid 600-2500 Hz).",
+    "Levelling, round 2: the takes of one event are levelled TOGETHER to one LUFS-M (the 'Loudness per event' table: "
+    "spread <= 0.1 LU), the quietest take's reachable level where one falls short; the LUFS cell still checks the "
+    "guide's number. Before that: impacts whose layers all start on one sample get their first spike trimmed to "
+    "0 dB (crack, crash, wood) or +2 dB (body hits) over the loudest piece after it (tame_first), so the cap is "
+    "spent on the pieces, not on one 1 ms spike. "
     "Levelling: one-shots are set to their LUFS-M max target, but the -1 dBTP limiter may take at most 2 dB off "
     "(limiter GR column). Where the target needs more, the file stays quieter and the LUFS cell says how much it is "
     "short; it still counts as a failure. world_column_crash (-16 in the guide) is the worst case: its crest >= 16 "
@@ -2490,6 +2717,16 @@ def write_targets_md(rows, path):
     L += ["## By row of the section 6 table", "", "| row | files | pass |", "|---|---|---|"]
     L += ["| %s | %d | %d |" % (r, n, k) for r, (n, k) in by.items()]
     L += ["", "## How it was measured (where it differs from the letter of section 7)", ""] + ["- " + t for t in MEASURE_NOTES]
+    ev = {}
+    for fname, cat, d, res, fails, meta in rows:
+        if cat != "chunk" and not fname.endswith("_loop.wav"):
+            ev.setdefault(cat, []).append((fname[:-4], d["lufs"]))
+    L += ["", "## Loudness per event (round 2: every take of an event at one LUFS-M)", "",
+          "| event | guide | takes (LUFS-M max) | spread LU | short of the guide |", "|---|---|---|---|---|"]
+    for cat, tk in ev.items():
+        v = [l for _, l in tk]
+        L.append("| %s | %d | %s | %.2f | %.1f |" % (cat, GUIDE_TARGET[cat], " / ".join("%.1f" % l for l in v),
+                                                   max(v) - min(v), GUIDE_TARGET[cat] - min(v)))
     L += ["", "## Every file", "", "| file | result | measurements (value per check) | N |", "|---|---|---|---|"]
     for fname, cat, d, res, fails, meta in rows:
         cells = " · ".join(("**%s %s**" if not ok else "%s %s") % (l, v) for l, v, ok in res)
@@ -2502,7 +2739,17 @@ def write_targets_md(rows, path):
 
 
 # --- the chunk layer's data for the integration (data/sound_chunks.json) --------------------------
-def chunk_json():
+def baked_n(made):
+    """The grains each baked event's file actually holds: the build's meta N of the first take that has a
+    burst (round 2: the json said 24 for the crash, which bakes 13, so the runtime would have added none)."""
+    out = {}
+    for fname, cat, loop, _, meta in made:
+        if cat != "chunk" and "N" in meta and cat not in out:
+            out[cat] = int(meta["N"])
+    return out
+
+
+def chunk_json(made=None):
     mats = {}
     for m, M in MAT.items():
         mats[m] = {"k": M["k"], "render": M["render"], "notes": M["notes"], "choke": {"fast": "fast", "always": "always", "never": "never"}[M["choke"]],
@@ -2522,6 +2769,11 @@ def chunk_json():
         "voxel_break": {"chunk": "runtime", "material": "by the voxel's material", "n_baked": 0,
                         "note": "breakables, ice, the Ward breaking, bodies: no baked file, the bank alone"},
     }
+    if made:
+        bn = baked_n(made)
+        for ev, e in events.items():
+            if e["chunk"] == "baked" and ev in bn:
+                e["n_baked"] = bn[ev]
     return {
         "doc": "docs/style/sound_style.md section 3: how the game plays the chunk grain bank (art/audio/sfx/chunk_*.wav). Made by tools/gen_sfx.py.",
         "root": ROOT, "scale": SCALE, "a4": A4,
@@ -2540,6 +2792,7 @@ def chunk_json():
                          "per_chunk_min_ms": 120, "per_second_max": 20, "stop_when_sleeping": True},
         "hitstop": "grain 0 plays at the impact; the others start when time resumes",
         "voices": {"per_event": 12, "global": 24, "steal": "oldest"},
+        "take_pick": "random of the 4 takes, never the previous take played for the same material+size (no machine-gunning, section 2.11)",
         "bus": {"reverb": "court", "rt60_s": 0.4, "wet_db": -21, "pre_delay_ms": COURT_PRE_S * 1000, "early_ms": COURT_ER_MS,
                 "note": "the one bus with a room: the grain files are dry. The same tight court as the baked knocks (round 1): the room starts inside the knock, no slapback"},
         "baked_rule": "when a baked file plays for an event, the runtime adds only max(0, N(F) - n_baked) grains",
@@ -2769,7 +3022,12 @@ def main():
     report(made, a.targets)
     if not a.only:
         p = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "data", "sound_chunks.json")
-        json.dump(chunk_json(), open(p, "w"), indent=1)
+        cj = chunk_json(made)
+        bn = baked_n(made)
+        for ev, e in cj["events"].items():  # round 2: the json's n_baked is what the file holds
+            if e["chunk"] == "baked" and ev in bn:
+                assert e["n_baked"] == bn[ev], (ev, e["n_baked"], bn[ev])
+        json.dump(cj, open(p, "w"), indent=1)
         print("wrote", os.path.normpath(p))
     if a.reel:
         marks, dur = reel(made, a.reel)

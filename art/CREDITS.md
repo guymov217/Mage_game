@@ -137,7 +137,8 @@ space). The sources stay CC0 or ours; what is played is our processing of them.
 
 - `chunk_<stone|marble|wood|ice|bone|flesh|ward>_<s|m|l>_<1-4>` (84 files): the chunk layer's grains, a 2 ms
   noise-and-impulse excitation into 2-4 tuned resonators per material (section 3 of the guide), each on its
-  material's render note; `data/sound_chunks.json` says how the game plays them by freed-voxel count and size.
+  material's render note (the flesh grains: a padded 300-900 Hz noise slap with a one-cycle knock over a short
+  low thump); `data/sound_chunks.json` says how the game plays them by freed-voxel count and size.
 - `cast_draw_core_loop`, `cast_draw_shimmer_loop` (ward grains), `cast_draw_air_loop` (seamless noise),
   `cast_spark_*`, `cast_lock_*` (a marble grain and a root-fifth dyad), `cast_cancel_*` (ward grains stepping
   down), `cast_perfect_bell_*` (a tuned additive bell), `cast_misfire_*` (off-scale ward/marble grains, air
@@ -163,7 +164,7 @@ at commit `f2b6264f9ab89fabc266914c3654685d68c5a39b` (its `LICENSE`: CC0 1.0 Uni
   them; the packs are published as CC0): *75 CC0 breaking/falling/hit sfx* `bfh1_rock_breaking_01/02/03` →
   the 70 ms bite of `world_column_crack_*` (over a stone chunk burst); `bfh1_rock_falling_01/03` → the bite of
   `world_column_crash_*` (over a 13-grain stone burst and 5-8 settle knocks, all our own synthesis); *100 CC0 wood and metal SFX*
-  `wood_hit_03/08/04` → the bite of `world_wood_hit_*` (over wood grains); *100 CC0 SFX #2*
+  `wood_hit_03/08/04` → the 28 ms bite of `world_wood_hit_*` (over wood L/M grains and wood S splinters); *100 CC0 SFX #2*
   `sfx100v2_stones_01/02/03` → the friction layer of `world_column_groan_*` (under a ratchet of stone grains)
   and pieces of `world_rubble_3`; *80 CC0 RPG SFX* `stones_01`, `stones_04` → pieces of `world_rubble_1/2`
   (each piece cut to 18 ms and given a stone grain).
@@ -177,7 +178,7 @@ repository's own code is Apache-2.0, the recordings are CC0 as its `client/js/au
 - [Foley_Cloth_Movement_Jacket_96khz.wav](https://freesound.org/people/Nox_Sound/sounds/555307/) — Nox_Sound, CC0
   (`cloth-rustle-1..6` → `world_robe_move_*`, under `world_robe_sudden_*`).
 - [Ambiance_Campfire_Loop_Stereo.wav](https://freesound.org/people/Nox_Sound/sounds/558967/) — Nox_Sound, CC0
-  (`brazier-loop-1` → the breathing body of `world_torch_loop`, 200-800 Hz, its crackle smoothed out).
+  (`brazier-loop-1` → the breathing body of `world_torch_loop`, 150-600 Hz, its crackle smoothed out).
 - [Campfire (Position 1)](https://freesound.org/people/SKrafft/sounds/681366/) — SKrafft, CC0
   (`crackle-1..6` → 3 ms pops placed over `world_torch_loop` and `world_wood_burn_loop`).
 - [fire crackles](https://freesound.org/people/florianreichelt/sounds/563766/) — florianreichelt, CC0
@@ -190,7 +191,7 @@ repository's own code is Apache-2.0, the recordings are CC0 as its `client/js/au
   [558397](https://freesound.org/people/Gerent/sounds/558397/), [558398](https://freesound.org/people/Gerent/sounds/558398/))
   — Gerent, CC0 (`owl-1..3` → `world_owl_far_*`, set far back in the court).
 - [Body falling to floor.wav](https://freesound.org/people/jmdh/sounds/181177/) — jmdh, CC0
-  (`death-thud-big-1/3` → the first 120 ms of weight under `world_column_crash_*`).
+  (`death-thud-big-1/3` → the first 60 ms of weight under `world_column_crash_*`).
 
 Wrecksmith's `audio/clash` (steel) and `audio/pots` are not used by these effects: nothing in a wizard
 duel strikes steel on steel.

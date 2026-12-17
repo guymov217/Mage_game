@@ -73,6 +73,7 @@
   "global": 24,
   "steal": "oldest"
  },
+ "take_pick": "random of the 4 takes, never the previous take played for the same material+size (no machine-gunning, section 2.11)",
  "bus": {
   "reverb": "court",
   "rt60_s": 0.4,
@@ -436,7 +437,7 @@
    "chunk": "baked",
    "material": "stone",
    "F": 150,
-   "n_baked": 24
+   "n_baked": 13
   },
   "world_rubble": {
    "chunk": "baked",
