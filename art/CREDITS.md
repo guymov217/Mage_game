@@ -1,7 +1,38 @@
 # Art credits (Ordan)
 
 - `voxel/ac_*.glb`: the Academy courtyard kit (columns, low walls, fountain), made for Ordan by `tools/gen_ordan_art.py` (code only, no outside sources); same licence as the game.
+- `music/`: Ordan's music, see the two Music sections below.
 - `audio/` and `fonts/` come from WRECKSMITH (the physics layer Ordan is built on), with their licences below, carried over unchanged.
+
+## Music, our own version (`music/ours/`)
+
+Composed for Ordan as a score written in code (`tools/music/score/`: theme.py, courtyard.py, library.py, the motif
+in common.py) and rendered by our own sampler, room and mastering (`tools/music/omusic/`, `tools/music/build_ours.py`).
+No AI of any kind made any note or sound of these files. Built 2026-12-17. Same licence as the game.
+
+- `theme_own.ogg` (main theme, loops from 115.2 s), `courtyard_{a,b,prefinal,final,win,lose}_own.ogg`,
+  `library_{a,b,prefinal,final,win,lose}_own.ogg`, and their stems in `music/ours/stems/` (low, pulse, motif, colour).
+- Instrument samples, all **CC0 1.0** (public domain dedication; LICENSE files checked by `omusic/samples.py`):
+  - [VSCO 2 Community Edition](https://github.com/sgossner/VSCO-2-CE) by Versilian Studios, commit `440300901dfe`:
+    `Strings/Cello Section/{susvib,spic,pizzT,trem}`, `Strings/Solo Contrabass/{Pizz,Spic,SusNV,Trem}`,
+    `Strings/Viola Section/{susvib,spic}`, `Strings/Solo Violin/Arco Vib`, `Woodwinds/Bassoon/{sus,stac}`,
+    `Woodwinds/Clarinet/susLong`, `Woodwinds/Flute/susNV`, `Brass/F Horn/{sus,mute}`, `Brass/Tenor Trombone/sus`,
+    `Brass/Tuba/sus`.
+  - [Versilian Community Sample Library (VCSL)](https://github.com/sgossner/VCSL) by Versilian Studios, commit
+    `c1ea7bcc3c73`: `Chordophones/Composite Chordophones/{Concert Harp,Strumstick/Finger}`,
+    `Chordophones/Zithers/Upright Piano, Yamaha/Sustains`, `Aerophones/Edge-blown Aerophones/Baroque Bass Recorder/Sustain`,
+    `Membranophones/Struck Membranophones/{Frame Drum,Timpani 2/Hit}`, `Idiophones/Struck Idiophones/Marimba`.
+  - The samples are not in the repo: `tools/music/fetch_samples.sh` fetches exactly these folders at these commits.
+- Our own synthesis (`omusic/synth.py`): the stone chimes (modal lithophone) and the bowed drone of the theme.
+- Our own room (`omusic/room.py`, synthesized early reflections and tail; no outside impulse response).
+
+## Music, ElevenLabs version (`music/*_el.ogg`): not made yet
+
+The ElevenLabs half is blocked: the Music API answered HTTP 402 `paid_plan_required` ("Music API is not available
+for free users") on 2026-12-17, so nothing was generated. Shipping ElevenLabs music requires a PAID ElevenLabs plan
+(commercial use, no attribution); Guy has not confirmed one. When it is made, each file's entry here records:
+ElevenLabs Music, the endpoint, the model id sent, the exact composition plan (`tools/music/elevenlabs/<piece>.json`
+and its commit), the song id, the date and the plan tier.
 
 ## Fonts (`fonts/`)
 

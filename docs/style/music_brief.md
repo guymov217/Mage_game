@@ -568,6 +568,7 @@ screens/audio/). Also switch A to B to pre-final to final at bar lines and check
 | Path | What |
 |---|---|
 | art/music/theme_own.ogg, theme_el.ogg | main theme, plays once, loops from bar 37 (115.2 s) |
+| (our first pass) | our files live in art/music/ours/ (theme_own.ogg, <map>_<layer>_own.ogg, stems/); built by tools/music/build_ours.py |
 | art/music/<map>_a_own.ogg, _b_, _prefinal_, _final_, _win_, _lose_ | our battle set per map |
 | art/music/<map>_a_el.ogg, _b_, _prefinal_, _final_ | the ElevenLabs battle set per map |
 | art/music/sting_win_el.ogg, sting_lose_el.ogg | the ElevenLabs stings (all maps) |

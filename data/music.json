@@ -1,0 +1,221 @@
+{
+ "_about": "Music files and the values the integration sets on each stream (Godot AudioStreamOggVorbis bpm, bar_beats, beat_count, loop, loop_offset). Proposed by docs/style/music_brief.md 5.3; every value impl: true (chosen while building). Two versions per piece: _own (ours) and _el (ElevenLabs, not made yet: the API needs a paid plan). Guy chooses per piece. Built by tools/music/build_ours.py.",
+ "files": {
+  "theme_own": {
+   "path": "res://art/music/ours/theme_own.ogg",
+   "bpm": 75,
+   "bar_beats": 4,
+   "beat_count": 176,
+   "loop": true,
+   "loop_offset": 115.2,
+   "mode": "D dorian (B section D aeolian)",
+   "lufs": -16.0,
+   "true_peak": -1.66,
+   "source": "ours: score in code (tools/music/score/), CC0 samples (VSCO 2 CE, VCSL) + our own synthesis; art/CREDITS.md",
+   "impl": true
+  },
+  "courtyard_a_own": {
+   "path": "res://art/music/ours/courtyard_a_own.ogg",
+   "bpm": 128,
+   "bar_beats": 4,
+   "beat_count": 32,
+   "loop": true,
+   "loop_offset": 0.0,
+   "mode": "D dorian",
+   "lufs": -19.0,
+   "true_peak": -4.94,
+   "source": "ours: score in code (tools/music/score/), CC0 samples (VSCO 2 CE, VCSL) + our own synthesis; art/CREDITS.md",
+   "impl": true,
+   "stems": [
+    "res://art/music/ours/stems/courtyard_a_low_own.ogg",
+    "res://art/music/ours/stems/courtyard_a_pulse_own.ogg",
+    "res://art/music/ours/stems/courtyard_a_motif_own.ogg"
+   ]
+  },
+  "courtyard_b_own": {
+   "path": "res://art/music/ours/courtyard_b_own.ogg",
+   "bpm": 128,
+   "bar_beats": 4,
+   "beat_count": 32,
+   "loop": true,
+   "loop_offset": 0.0,
+   "mode": "D dorian",
+   "lufs": -18.0,
+   "true_peak": -5.62,
+   "source": "ours: score in code (tools/music/score/), CC0 samples (VSCO 2 CE, VCSL) + our own synthesis; art/CREDITS.md",
+   "impl": true,
+   "stems": [
+    "res://art/music/ours/stems/courtyard_b_low_own.ogg",
+    "res://art/music/ours/stems/courtyard_b_pulse_own.ogg",
+    "res://art/music/ours/stems/courtyard_b_motif_own.ogg",
+    "res://art/music/ours/stems/courtyard_b_colour_own.ogg"
+   ]
+  },
+  "courtyard_prefinal_own": {
+   "path": "res://art/music/ours/courtyard_prefinal_own.ogg",
+   "bpm": 128,
+   "bar_beats": 4,
+   "beat_count": 4,
+   "loop": false,
+   "loop_offset": 0.0,
+   "mode": "D dorian",
+   "lufs": -21.0,
+   "true_peak": -9.64,
+   "source": "ours: score in code (tools/music/score/), CC0 samples (VSCO 2 CE, VCSL) + our own synthesis; art/CREDITS.md",
+   "impl": true
+  },
+  "courtyard_final_own": {
+   "path": "res://art/music/ours/courtyard_final_own.ogg",
+   "bpm": 128,
+   "bar_beats": 4,
+   "beat_count": 32,
+   "loop": true,
+   "loop_offset": 0.0,
+   "mode": "D aeolian",
+   "lufs": -17.0,
+   "true_peak": -2.7,
+   "source": "ours: score in code (tools/music/score/), CC0 samples (VSCO 2 CE, VCSL) + our own synthesis; art/CREDITS.md",
+   "impl": true,
+   "stems": [
+    "res://art/music/ours/stems/courtyard_final_low_own.ogg",
+    "res://art/music/ours/stems/courtyard_final_pulse_own.ogg",
+    "res://art/music/ours/stems/courtyard_final_motif_own.ogg"
+   ]
+  },
+  "courtyard_win_own": {
+   "path": "res://art/music/ours/courtyard_win_own.ogg",
+   "bpm": 128,
+   "bar_beats": 4,
+   "beat_count": 0,
+   "loop": false,
+   "loop_offset": 0.0,
+   "mode": "D dorian",
+   "lufs": -18.0,
+   "true_peak": -2.06,
+   "source": "ours: score in code (tools/music/score/), CC0 samples (VSCO 2 CE, VCSL) + our own synthesis; art/CREDITS.md",
+   "impl": true
+  },
+  "courtyard_lose_own": {
+   "path": "res://art/music/ours/courtyard_lose_own.ogg",
+   "bpm": 128,
+   "bar_beats": 4,
+   "beat_count": 0,
+   "loop": false,
+   "loop_offset": 0.0,
+   "mode": "D aeolian",
+   "lufs": -18.0,
+   "true_peak": -5.58,
+   "source": "ours: score in code (tools/music/score/), CC0 samples (VSCO 2 CE, VCSL) + our own synthesis; art/CREDITS.md",
+   "impl": true
+  },
+  "courtyard_round": {
+   "b_latest_bar": 9,
+   "prefinal_bar": 32,
+   "final_bar": 33,
+   "timeout_bar": 49,
+   "bar_s": 1.875,
+   "impl": true
+  },
+  "library_a_own": {
+   "path": "res://art/music/ours/library_a_own.ogg",
+   "bpm": 96,
+   "bar_beats": 4,
+   "beat_count": 32,
+   "loop": true,
+   "loop_offset": 0.0,
+   "mode": "G dorian",
+   "lufs": -19.0,
+   "true_peak": -5.45,
+   "source": "ours: score in code (tools/music/score/), CC0 samples (VSCO 2 CE, VCSL) + our own synthesis; art/CREDITS.md",
+   "impl": true,
+   "stems": [
+    "res://art/music/ours/stems/library_a_low_own.ogg",
+    "res://art/music/ours/stems/library_a_pulse_own.ogg",
+    "res://art/music/ours/stems/library_a_motif_own.ogg"
+   ]
+  },
+  "library_b_own": {
+   "path": "res://art/music/ours/library_b_own.ogg",
+   "bpm": 96,
+   "bar_beats": 4,
+   "beat_count": 32,
+   "loop": true,
+   "loop_offset": 0.0,
+   "mode": "G dorian",
+   "lufs": -18.0,
+   "true_peak": -1.46,
+   "source": "ours: score in code (tools/music/score/), CC0 samples (VSCO 2 CE, VCSL) + our own synthesis; art/CREDITS.md",
+   "impl": true,
+   "stems": [
+    "res://art/music/ours/stems/library_b_low_own.ogg",
+    "res://art/music/ours/stems/library_b_pulse_own.ogg",
+    "res://art/music/ours/stems/library_b_motif_own.ogg"
+   ]
+  },
+  "library_prefinal_own": {
+   "path": "res://art/music/ours/library_prefinal_own.ogg",
+   "bpm": 96,
+   "bar_beats": 4,
+   "beat_count": 4,
+   "loop": false,
+   "loop_offset": 0.0,
+   "mode": "G dorian",
+   "lufs": -21.0,
+   "true_peak": -5.09,
+   "source": "ours: score in code (tools/music/score/), CC0 samples (VSCO 2 CE, VCSL) + our own synthesis; art/CREDITS.md",
+   "impl": true
+  },
+  "library_final_own": {
+   "path": "res://art/music/ours/library_final_own.ogg",
+   "bpm": 96,
+   "bar_beats": 4,
+   "beat_count": 32,
+   "loop": true,
+   "loop_offset": 0.0,
+   "mode": "G aeolian",
+   "lufs": -17.0,
+   "true_peak": -2.98,
+   "source": "ours: score in code (tools/music/score/), CC0 samples (VSCO 2 CE, VCSL) + our own synthesis; art/CREDITS.md",
+   "impl": true,
+   "stems": [
+    "res://art/music/ours/stems/library_final_low_own.ogg",
+    "res://art/music/ours/stems/library_final_pulse_own.ogg",
+    "res://art/music/ours/stems/library_final_motif_own.ogg"
+   ]
+  },
+  "library_win_own": {
+   "path": "res://art/music/ours/library_win_own.ogg",
+   "bpm": 96,
+   "bar_beats": 4,
+   "beat_count": 0,
+   "loop": false,
+   "loop_offset": 0.0,
+   "mode": "G dorian",
+   "lufs": -18.0,
+   "true_peak": -6.95,
+   "source": "ours: score in code (tools/music/score/), CC0 samples (VSCO 2 CE, VCSL) + our own synthesis; art/CREDITS.md",
+   "impl": true
+  },
+  "library_lose_own": {
+   "path": "res://art/music/ours/library_lose_own.ogg",
+   "bpm": 96,
+   "bar_beats": 4,
+   "beat_count": 0,
+   "loop": false,
+   "loop_offset": 0.0,
+   "mode": "G aeolian",
+   "lufs": -18.0,
+   "true_peak": -6.52,
+   "source": "ours: score in code (tools/music/score/), CC0 samples (VSCO 2 CE, VCSL) + our own synthesis; art/CREDITS.md",
+   "impl": true
+  },
+  "library_round": {
+   "b_latest_bar": 9,
+   "prefinal_bar": 24,
+   "final_bar": 25,
+   "timeout_bar": 37,
+   "bar_s": 2.5,
+   "impl": true
+  }
+ }
+}
