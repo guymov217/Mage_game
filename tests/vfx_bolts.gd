@@ -146,7 +146,7 @@ func _impacts() -> Array:
 		out.append({"name": sc + "_great", "setup": "dummy", "settle_s": float(_bd.settle_s),
 			"play": [sc, 2, float((VfxData.arr("vfx.charge.range"))[1]), "", "body", {}],
 			"caps": [{"beat": "impact", "after": 3, "cam": "body", "tile": "imp_%s_great_body" % sc},
-				{"beat": "impact", "after": 60, "cam": "body", "tile": "imp_%s_great_wound" % sc}]})
+				{"beat": "impact", "after": 60, "cam": "wound", "tile": "imp_%s_great_wound" % sc}]})
 	for v: Array in [["fire", "perfect"], ["fire", "crumble"], ["ice", "perfect"], ["ice", "crumble"]]:
 		out.append({"name": "%s_%s" % v, "setup": "stone", "settle_s": 0.1,
 			"play": [v[0], 1, 1.5, v[1], "stone", {"glyph_at": _glyph_at()}],
@@ -453,6 +453,15 @@ func _pose(c: Camera3D, which: String, m: Dictionary) -> void:
 			eye = mp[0]
 			look = mp[1]
 			fov = Tuning.f("camera.fov_deg")
+		"wound":
+			# (the aftermath: over his trunk wherever the blow has thrown him, so a great hit's wound is still seen)
+			var cc: Dictionary = cams.wound
+			var aim := target_point("body")
+			if dummy != null and is_instance_valid(dummy) and dummy.f != null and dummy.f.torso != null:
+				aim = dummy.f.torso.global_position
+			eye = aim + Vector3(float(cc.side_m), float(cc.up_m), float(cc.dist_m) * signf(caster.global_position.z - aim.z))
+			look = aim
+			fov = float(cc.fov)
 		"lineup":
 			var cc: Dictionary = cams.lineup
 			eye = Vector3(float(cc.x_m), float(cc.up_m), float(cc.z_m))
