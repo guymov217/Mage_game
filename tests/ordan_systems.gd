@@ -126,6 +126,11 @@ static func _tick_of(at: float, hz: float) -> int:
 
 
 func _plan() -> void:
+	if only == "stage3_cancel_grey":
+		# the cancel alone, first (a shorter run: the same wave, cancelled at the same point)
+		var w := _synth(22, "wave", "wall", 0.46, 0.35)
+		casts.append({"lock_t": 1.8, "stroke": w, "what": "a wave, cancelled half way", "cancel_at": 0.6})
+		return
 	var fire := _synth(21, "M", "bolt", 0.3, 0.35)
 	var crooked := _crooked()
 	var water := _synth(22, "wave", "wall", 0.46, 0.35)   # large: the cancelled wave reaches past his hat
