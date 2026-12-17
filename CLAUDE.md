@@ -98,6 +98,13 @@ $G --headless --path . --script res://tests/run_suites.gd -- grammar
   violet, held things float with a violet rim and a faint tether to the wand, slow grip-then-throw motion; on contact it grips and squeezes.
   Every VFX critic checks the pair side by side, unlabelled, in colour, greyscale, the three colour-blind modes and at 12 m: told apart by
   shape and motion alone.
+- MAPS FEEL ALIVE, BEAUTIFUL AND DETAILED (Guy's order): every map is a living place at night, not a set: things move on their own
+  (torch and candle flames, banners and cloth in the wind, fountain water, drifting leaves, embers and dust in light shafts, moths at
+  lanterns, birds or bats overhead, clouds over the moon, lit windows with passing silhouettes, the academy's own small magic: slow
+  floating lanterns, drifting runes, enchanted plants), rich detail (carving, trim, wear, cracks, moss, ivy, puddles, rugs, books,
+  clutter of a lived-in academy) and a composed, beautiful light (moon key, warm and cool pools, depth fog, a sky with stars). It stays
+  cheap (ambient life is pooled, LOD'd and sleeps off-screen), never clutters the 12 m duel lane or hides a wizard (wizards separate from
+  the background by value), and everything still breaks.
 - HUD AND THE ACADEMY HUB GET REAL INVESTMENT (Guy's order), but never cluttered: no display that is not needed.
   DESIGN "ממשק": no health bar (the body is read from the robe and the wounds), mana reads at the wand tip; show on
   screen only what the player cannot read from the world (docs/style/hud_hub.md). The menu is the academy itself (the
