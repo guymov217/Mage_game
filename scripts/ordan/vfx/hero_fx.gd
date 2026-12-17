@@ -320,9 +320,14 @@ static func impact(school: String, a: float, k: float, seed_: int, up_l: Vector3
 				var r := float(imp.r0_m) * k + spd * a * r0.randf_range(0.8, 1.2)
 				var L := float(imp.len_m) * k * r0.randf_range(0.7, 1.3)
 				# (each streak curls as it goes: the gust turns, so the burst reads as a swirl, never as a reticle's ticks)
+				# (in two bends, so a streak reads as a curl and never as a straight stick)
+				var dm := d.rotated(Vector3.UP, deg_to_rad(float(imp.swirl_deg)) * 0.5)
 				var d2 := d.rotated(Vector3.UP, deg_to_rad(float(imp.swirl_deg)))
-				_strip(out, d * r + Vector3.UP * lift, d2 * (r + L) + Vector3.UP * lift, v * 0.5, 1, 1, Vector3(-d.z, 0, d.x),
-					[[0.2, pal.color("air", "core"), float(imp.e_line) * 1.3], [1.0, pal.color("air", "body"), float(imp.e_line)]])
+				var pm := dm * (r + L * 0.5) + Vector3.UP * lift
+				_strip(out, d * r + Vector3.UP * lift, pm, v * 0.5, 1, 1, Vector3(-d.z, 0, d.x),
+					[[0.4, pal.color("air", "core"), float(imp.e_line) * 1.3], [1.0, pal.color("air", "body"), float(imp.e_line)]])
+				_strip(out, pm, d2 * (r + L) + Vector3.UP * lift, v * 0.5, 1, 1, Vector3(-dm.z, 0, dm.x),
+					[[1.0, pal.color("air", "body"), float(imp.e_line) * 0.7]])
 		"ice":
 			# A hexagonal star flash, then frost creep: 5 branches grow one 0.12 m segment every 4 frames (4 segments),
 			# branching at +-45 deg, with glints on their tips that flash for 6 frames.

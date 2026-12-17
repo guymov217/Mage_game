@@ -589,7 +589,8 @@ func test_orb_pattern_codes() -> void:
 	at_least(seam.size(), 12 * 3, "earth's orb: a seam line along its edges")
 	var ice := VoxelShape.body("ice", m, "orb", r, pal)
 	var sv := float(VfxData.arr("vfx.voxel_m")[0])
-	var glints := ice.filter(func(c: Array) -> bool: return (c[0] as Vector3).z < -m * 0.45 - sv * 0.5 and float(c[3]) >= 1.4)
+	var eg := float(((VfxData.dict("vfx.hero.ice") as Dictionary).release as Dictionary).e_glint) * float(VfxData.dict("vfx.body.ice").star_hold_k)
+	var glints := ice.filter(func(c: Array) -> bool: return (c[0] as Vector3).z < -m * 0.45 - sv * 0.5 and float(c[3]) >= eg * 0.5 - 0.001)
 	at_least(glints.size(), 16, "ice's orb: a 4-point star on its nose")
 	var tk := VoxelShape.body("telekinesis", m, "orb", r, pal)
 	var far := tk.filter(func(c: Array) -> bool: return (c[0] as Vector3).length() > m * 0.5 * 1.2)
@@ -646,3 +647,25 @@ func test_release_sound_lands_on_its_frame() -> void:
 	var gaps := str(VfxData.arr("vfx.sound.gaps"))
 	for sc: String in ["fire", "water", "air", "telekinesis"]:
 		check(gaps.contains(sc), "%s's release is listed as a gap for the sound work" % sc)
+
+
+## Fix round 1, second pass (measured from the foe's camera): no school's charged orb or body is a near-white ring or
+## crest. Telekinesis's rim is violet with a near-white voxel every `core_every`, and its lens adds a violet rim, not the
+## near-white core; water's crest and the ice star sit under the core rule's clipping energies.
+func test_ladder_bright_shares() -> void:
+	var pal := VfxPalette.get_default()
+	var r := RandomNumberGenerator.new()
+	r.seed = 11
+	var m := VfxData.at("vfx.size.orb_m", 1)
+	var tk := VoxelShape.body("telekinesis", m, "orb", r, pal)
+	var core := pal.color("telekinesis", "core")
+	var n_core := tk.filter(func(c: Array) -> bool: return (c[2] as Color).is_equal_approx(core)).size()
+	var te: Dictionary = VfxData.dict("vfx.body.telekinesis")
+	at_most(float(n_core) / float(maxi(1, tk.size())), 1.0 / float(te.core_every) + 0.01, "telekinesis's rim: near-white on at most every %dth voxel" % int(te.core_every))
+	check(String((VfxData.dict("vfx.distort.lens_rim") as Dictionary).layer) != "core", "the lens adds a coloured rim, not the near-white core")
+	at_most(float((VfxData.dict("vfx.body.water") as Dictionary).crest), 1.0, "water's crest under clipping energy")
+	var ice := VoxelShape.body("ice", m, "body", r, pal)
+	var top := 0.0
+	for c: Array in ice:
+		top = maxf(top, float(c[3]))
+	at_most(top, 2.0, "no ice voxel over 2.0 energy in flight (the held star and tip glints)")
