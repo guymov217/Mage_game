@@ -105,9 +105,10 @@ func test_beam_is_deterministic() -> void:
 		_run(d, 50)
 		var s := 0.0
 		for sh: VoxelShape in [fx._bshape, fx._cshape]:
-			for i in sh.count:
-				var p := sh.multimesh.get_instance_transform(i).origin
-				s += p.x * 1.3 + p.y * 2.1 + p.z * 0.7
+			for mm: MultiMesh in [sh.multimesh, sh.light.multimesh]:
+				for i in mm.instance_count:
+					var p := mm.get_instance_transform(i).origin
+					s += p.x * 1.3 + p.y * 2.1 + p.z * 0.7
 		sums.append([fx._bshape.count, fx._cshape.count, snappedf(s, 0.0001)])
 		_free_director(d)
 	eq(str(sums[0]), str(sums[1]), "same id, same cubes")
@@ -185,3 +186,32 @@ func test_lost_contact_runs_on_and_a_long_beam_keeps_the_budget() -> void:
 		at_most(float(worst_vox), float(budget.voxels), "%s: a %.0f m free beam keeps to the budget" % [sc, last])
 		report("%s free beam %.1f m: %d voxels" % [sc, last, worst_vox])
 		_free_director(d)
+
+
+func test_air_beam_never_draws_a_closed_ring() -> void:
+	# CLAUDE.md (air vs telekinesis) and bible 2.2: air is open shapes only. Its beam's gusts are 3 open arcs: round every
+	# station along the beam a wide angular gap stays open; the contact's distortion is the gust, never the ring.
+	var d := _director()
+	var fx := BeamFx.play(d, _opts("air"))
+	_run(d, 30)
+	var out := []
+	fx._elements(out, 8.0, 0.0, 0, Vector3.UP, 1.0)
+	var stations := {}
+	for c: Array in out:
+		var p := c[0] as Vector3
+		var key := int(roundf(p.z / float((fx._sd.body as Dictionary).pitch_m)))
+		if not stations.has(key):
+			stations[key] = []
+		(stations[key] as Array).append(atan2(p.y, p.x))
+	at_least(stations.size(), 3, "air draws gusts along the beam")
+	var worst := TAU
+	for key: int in stations:
+		var angs: Array = stations[key]
+		angs.sort()
+		var gap := TAU - float(angs[-1]) + float(angs[0])
+		for i in range(1, angs.size()):
+			gap = maxf(gap, float(angs[i]) - float(angs[i - 1]))
+		worst = minf(worst, gap)
+	at_least(rad_to_deg(worst), 30.0, "every gust leaves an open gap (smallest widest gap %.0f deg)" % rad_to_deg(worst))
+	eq(String((fx._sd.contact as Dictionary).distort), String(VfxData.school("air", "distort")), "the contact's distortion is air's own (the gust)")
+	_free_director(d)

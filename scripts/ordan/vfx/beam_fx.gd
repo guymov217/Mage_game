@@ -17,8 +17,10 @@ extends SpellFx
 ##              glints hang, dashes and ripples spread), then only the decals
 ## Layers and draw calls (bible 1.1, 6.11: 400 voxels, 5 draw calls, 1 light): the core rod (BoxMesh, fx_beam_rod.gdshader),
 ## the sheath (a strip facing the eye about the axis, fx_beam_sheath.gdshader), the body (VoxelShape: the school's elements
-## and every secondary along the beam, simulated on the CPU from seeded spawns, so a replay is the same), the contact
-## (VoxelShape: the flower and its secondaries), and for air and telekinesis one bounded distortion at the contact.
+## and every secondary along the beam, simulated on the CPU from seeded spawns, so a replay is the same) with the contact
+## (the flower and its secondaries, built in the contact's frame and drawn in the body's meshes), and for air and
+## telekinesis one bounded distortion at the contact. A VoxelShape draws twice (its matter mesh and its energy mesh), so
+## the held beam is 4 draws, 5 with the distortion (cost() counts them as drawn: shape_draws).
 ## Every number: data/vfx_beam.json (BeamFx.dat), the spell's own from data/tuning.json, the shared beats from data/vfx.json.
 ##   var fx := BeamFx.play(director, {"school": "fire", "from": tip, "to": point, "surface": "stone", "hold_s": 2.0,
 ##       "aim_fn": func(t): return crosshair, "contact_fn": func(o, d, max_m): return {hit, point, normal, surface}})
@@ -62,7 +64,8 @@ var _rod: MeshInstance3D = null
 var _sheath: MeshInstance3D = null
 var _sheath_im: ImmediateMesh = null
 var _bshape: VoxelShape = null
-var _cshape: VoxelShape = null
+var _cshape: VoxelShape = null     # the contact's frame (its cubes are drawn in _bshape's meshes)
+var _contact_n := 0
 var _dz: FxDistort = null
 var _cpu_body: Array = []          # particles along the beam (world): see _particle()
 var _cpu_contact: Array = []       # particles at the contact (world)
@@ -198,16 +201,25 @@ func shed() -> void:
 
 ## What this beam costs right now (bible 6.11): its live voxels (CPU cubes and any emitter it spawned), its draw calls
 ## (every visible mesh, shape and emitter) and its lights.
+## A VoxelShape's real draw calls: its matter mesh and its energy mesh each draw when they hold cubes, and fading energy
+## draws twice (its depth pass, then the additive pass: bible 1.4 "how the voxel shapes keep C1 and C4").
+static func shape_draws(s: VoxelShape) -> int:
+	if not s.visible:
+		return 0
+	return (1 if s.matter_count > 0 else 0) + ((2 if s.fading else 1) if s.light_count > 0 else 0)
+
+
 func cost() -> Dictionary:
 	var vox := 0
 	var draws := 0
-	for n: Variant in [_rod, _sheath, _bshape, _cshape, _dz]:
+	for n: Variant in [_rod, _sheath, _dz]:
 		if is_instance_valid(n) and (n as Node3D).visible:
 			draws += 1
+	for n: Variant in [_bshape, _cshape]:
+		if is_instance_valid(n) and (n as Node3D).visible:
+			draws += shape_draws(n as VoxelShape)
 	if is_instance_valid(_bshape):
 		vox += _bshape.count
-	if is_instance_valid(_cshape):
-		vox += _cshape.count
 	var extra_v := 0
 	var extra_d := 0
 	for p: Dictionary in parts:
@@ -216,13 +228,13 @@ func cost() -> Dictionary:
 			extra_d += 1
 		elif p.node is VoxelShape and p.node != _bshape and p.node != _cshape:
 			extra_v += (p.node as VoxelShape).count
-			extra_d += 1
+			extra_d += shape_draws(p.node as VoxelShape)
 		elif p.node is MeshInstance3D:
 			extra_d += 1
 	var lights := 1 if _contact_light > 0 and director.lights.alive(_contact_light) else 0
 	return {"voxels": vox + extra_v, "draws": draws + extra_d, "lights": lights + (1 if _light > 0 and director.lights.alive(_light) else 0),
-		"own_voxels": vox, "own_draws": draws, "body": _bshape.count if is_instance_valid(_bshape) else 0,
-		"contact": _cshape.count if is_instance_valid(_cshape) else 0}
+		"own_voxels": vox, "own_draws": draws, "body": (_bshape.count - _contact_n) if is_instance_valid(_bshape) else 0,
+		"contact": _contact_n}
 
 
 func _track(c: Dictionary) -> void:
@@ -454,8 +466,10 @@ func _first_contact(k: int) -> void:
 	if cd.has("distort"):
 		var mode := String(cd.distort)
 		var cyc := float(cd.cycle_f) / FPS * 2.0
-		_dz = FxDistort.make(mode, R * (0.9 if mode == "lens" else 0.5), cyc if mode == "ring" else 0.0, pal.color(school, "core"), director.low_graphics)
-		if mode == "ring":
+		var cyclic := mode == "ring" or mode == "gust"
+		var tint := Color(pal.color(school, "core"), float(VfxData.dict("vfx.air.spiral").distort_tint_a)) if mode == "gust" else pal.color(school, "core")
+		_dz = FxDistort.make(mode, R * (0.9 if mode == "lens" else 0.5), cyc if cyclic else 0.0, tint, director.low_graphics)
+		if cyclic:
 			_dz.grow = VfxData.f("vfx.distort.ring_speed_mps") * 0.25
 		add_child(_dz)
 		_dz.top_level = true
@@ -479,7 +493,10 @@ func _tick() -> void:
 func _place_decal(k: float) -> void:
 	if not (surface in ["stone", "wood", "floor"]):
 		return
-	director.decals.place(String(VfxData.school(school, "decal")), contact.point, contact.normal, k * (0.5 + 0.25 * float(size)), id)
+	# (a school's contact may keep its mark smaller than the bolt's: air's swept disc heaps its dust in a rim, and a held
+	# beam's mark grown to 1.4x read as a large closed loop round the contact)
+	var dk := float((_sd.contact as Dictionary).get("decal_k", 1.0))
+	director.decals.place(String(VfxData.school(school, "decal")), contact.point, contact.normal, k * dk * (0.5 + 0.25 * float(size)), id)
 	_decal_at = contact.point
 	_decal_t = t
 
@@ -837,11 +854,20 @@ func _beam_draw(eye: Vector3) -> void:
 	_elem_n = cubes.size()
 	var bcap := int(_caps().body) if t < st else int(float(_caps().body) * (1.0 + float(_caps().residue_share)))
 	_particles_cubes(_cpu_body, xf, cubes, bcap)
+	# the contact, drawn in the body's meshes (one matter and one energy draw for the whole beam: bible 6.11's 5 draws
+	# hold with the core, the sheath and air's or telekinesis' distortion; its cubes take the beam's frame)
+	_contact_n = 0
+	var cc := _contact_draw(eye, drain)
+	if not cc.is_empty():
+		var to_b: Transform3D = xf.affine_inverse() * (cc[1] as Transform3D)
+		for c: Array in cc[0]:
+			var q := c.duplicate()
+			q[0] = to_b * (c[0] as Vector3)
+			cubes.append(q)
+		_contact_n = (cc[0] as Array).size()
 	_bshape.transform = xf
 	_bshape.set_cubes(cubes)
 	_bshape.set_fade(1.0, dim)
-	# the contact
-	_contact_draw(eye, drain)
 
 
 ## Metres the school's body has scrolled along the beam since the click (ice steps: its segments move a whole pitch at a
@@ -970,23 +996,32 @@ func _elements(out: Array, L: float, fl: float, stp: int, up_l: Vector3, wk: flo
 						out.append(VoxelShape.cube(c0 + dv * v * float(mini(i, 1)), v, shades[(k + i) % 3], 0.0, 1.0))
 					if k % int(bd.seam_every) == 0:
 						out.append(VoxelShape.cube(c0 + Vector3(0, 0, v * 0.5), v * 0.5, pal.color("earth", "core"), float(bd.e_seam), 0.0))
-		"rings":
+		"gusts":
+			# (air's own shape along the beam: small gust spirals, 3 open arcs that turn as they run down the beam and
+			# open out, dashed; never a closed ring: a ring read as a reticle and as telekinesis at 12 m, bible 2.2)
 			var v := float(vm[0])
-			var n := int(bd.cells)
+			var n := int(bd.arms)
+			var cells := int(bd.cells_per_arm)
+			var arc := deg_to_rad(float(bd.arc_deg))
 			for k in range(k0, k1 + 1):
 				var s := float(k) * p + fl
 				if s < R or s > L:
 					continue
 				if _thin(k, s, out):
 					continue
-				# (a pressure ring: it widens and thins out as it runs down the beam)
 				var u := clampf(s / maxf(L, 0.001), 0.0, 1.0)
 				var rr := float(bd.r_k) * Rw * (0.7 + 0.5 * u)
-				for i in n:
-					if _hz(k, i, id) < 0.3 + 0.3 * u:
-						continue
-					var ang := TAU * float(i) / float(n)
-					out.append(VoxelShape.cube(Vector3(cos(ang) * rr, sin(ang) * rr, -s), v, pal.color("air", "body") if i % 2 == 0 else pal.color("air", "edge"), float(bd.e), 0.0))
+				var rot := TAU * (float(bd.spin_hz) * t + _hz(k, 1, id))
+				for j in n:
+					var a0 := rot + TAU * float(j) / float(n)
+					for i in cells:
+						var w := float(i) / float(maxi(cells - 1, 1))
+						if i < cells - 1 and _hz(k, j * cells + i, id + 3) < float(bd.gap):
+							continue
+						var ang := a0 + arc * w
+						var rad := rr * lerpf(float(bd.r_in_k), 1.0, w)
+						var c := pal.color("air", "core") if i == cells - 1 else (pal.color("air", "body") if i % 2 == 0 else pal.color("air", "edge"))
+						out.append(VoxelShape.cube(Vector3(cos(ang) * rad, sin(ang) * rad, -s - w * float(bd.lean_m)), v, c, float(bd.e) * (0.6 + 0.4 * w), 0.0))
 		"facets":
 			var e: Array = bd.e
 			var lv := float(vm[2]) * float(Tuning.arr("spell.size_radius")[size]) / float(Tuning.arr("spell.size_radius")[1]) * wk
@@ -1097,9 +1132,10 @@ static func coarsen(cubes: Array, cell: float) -> Array:
 ## The contact flower (bible 4.3): the school's bolt-impact hero shape, small and looped in overlapping phases (each phase
 ## appears over 2 frames and goes over 3: no pops), so the contact reads as a continuous small impact; ice instead grows
 ## its frost creep outward for as long as it is held (the frost crawls out). Plus its particles and the surface's.
-func _contact_draw(eye: Vector3, drain: float) -> void:
+## Returns [cubes, their frame] (empty once the contact node is gone).
+func _contact_draw(eye: Vector3, drain: float) -> Array:
 	if not is_instance_valid(_cshape):
-		return
+		return []
 	var at: Vector3 = contact.get("point", to)
 	var n: Vector3 = (contact.get("normal", -beam_dir) as Vector3).normalized()
 	var hb := _basis_up(n)
@@ -1132,7 +1168,7 @@ func _contact_draw(eye: Vector3, drain: float) -> void:
 					cubes.append(c)
 		if _dz != null:
 			_dz.position = at + n * 0.12
-			if String(cd.distort) == "ring":
+			if String(cd.distort) in ["ring", "gust"]:
 				var life := float(cd.cycle_f) / FPS * 2.0
 				_dz.t = fmod(t, life)
 				_dz._apply(_dz.t)
@@ -1145,6 +1181,4 @@ func _contact_draw(eye: Vector3, drain: float) -> void:
 		cubes.resize(ccap)
 	_particles_cubes(_cpu_contact, xf, cubes, ccap)
 	_cshape.transform = xf
-	_cshape.set_cubes(cubes)
-	_cshape.set_fade(1.0, dim)
-	_cshape.visible = cubes.size() > 0
+	return [cubes, xf]

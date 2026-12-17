@@ -434,7 +434,7 @@ func _reel_stills() -> void:
 		_pose(cap_cam, String(c.cam), m)
 		director.camera = cap_cam
 		fx._beam_draw(cap_cam.global_position if cap_cam.is_inside_tree() else cap_cam.position)
-		_shoot(tile, false)
+		_shoot(tile, "")
 		director.camera = cam
 		return
 
@@ -461,7 +461,7 @@ func _begin_seg(sc: String) -> void:
 	print("CUT in frame %d (%s) %s" % [_frames, sc, _names[sc]])
 
 
-func _shoot(tile: String, crop: bool) -> void:
+func _shoot(tile: String, crop: String) -> void:
 	if headless:
 		# (the costs run: no pictures, the moments still play out beat by beat)
 		print("CAPTURE %s fx.f=%d" % [tile, _first_fx().f if _first_fx() != null else -1])

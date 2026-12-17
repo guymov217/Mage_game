@@ -778,10 +778,16 @@
     "vox": 0
    },
    "body": {
-    "kind": "rings",
-    "pitch_m": 1.4,
-    "r_k": 0.75,
-    "cells": 18,
+    "kind": "gusts",
+    "pitch_m": 1.1,
+    "r_k": 0.8,
+    "arms": 3,
+    "cells_per_arm": 6,
+    "arc_deg": 80.0,
+    "r_in_k": 0.55,
+    "gap": 0.25,
+    "spin_hz": 0.6,
+    "lean_m": 0.12,
     "e": 1.0
    },
    "stream": [],
@@ -816,7 +822,7 @@
    "contact": {
     "cycle_f": 10,
     "phases": 2,
-    "distort": "ring",
+    "distort": "gust",
     "stream": [
      {
       "name": "dust",
@@ -845,10 +851,11 @@
       "emit": 0.0,
       "grow": 1.6
      }
-    ]
+    ],
+    "decal_k": 0.45
    }
   },
-  "doc": "bible 4.3 air = a refraction tube with 2 spiral ribbons (the faintest beam: its push is shown at the contact by the target's robe and the dust); 2.2 air: thin ribbons round an empty centre, pressure rings, mostly empty",
+  "doc": "bible 4.3 air = a refraction tube with 2 spiral ribbons (the faintest beam: its push is shown at the contact by the target's robe and the dust); 2.2 air: thin ribbons round an empty centre, gust spirals (3 open arcs of 80 deg that turn as they run and open out, dashed; never a closed ring: CLAUDE.md air vs telekinesis, bible 2.2 and 3.2), mostly empty; the contact's distortion is the gust (vfx.distort.gust), cycling like the flower; contact.decal_k 0.45: the swept mark (its dust heaped at the rim) kept small under a held beam, so it never reads as a closed ring round the contact",
   "impl": true
  },
  "vfx.beam.school.ice": {
