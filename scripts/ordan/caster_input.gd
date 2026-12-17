@@ -274,6 +274,7 @@ func _end_stroke(grey: bool) -> Stroke:
 	wizard.aim_point = null
 	if trace != null and is_instance_valid(trace):
 		if grey:
+			trace.dim = Tuning.f("trace.cancel_energy")   # (ash, not a glow: the shader lifts any colour to full energy)
 			trace.set_trace_color(Color.hex((Tuning.i("trace.cancel_hex") << 8) | 0xff))
 		trace.release()
 	trace = null

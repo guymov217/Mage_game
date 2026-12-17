@@ -23,6 +23,7 @@ var pts := PackedVector2Array()   # the pen's samples kept for the line (screen 
 var released := false
 var fade := 1.0                   # 1 while drawn and at the release, down to 0 over trace.fade_s, then freed
 var color := Color.WHITE          # the whole trace's colour (set_trace_color); parts may differ (part_colors)
+var dim := 1.0                    # brightness against a live trace (a cancelled one: trace.cancel_energy, grey ash)
 var part_starts: Array[int] = [0] # the index in pts where each part starts (a comma starts the next)
 var part_colors: Array[Color] = []
 var flash_k := 0.0                # the comma's blink: 1 at the flash, down to 0 over trace.comma_flash_s
@@ -307,7 +308,7 @@ func _build_nodes() -> void:
 func _apply() -> void:
 	if _core_mat == null:
 		return
-	var e := Tuning.f("trace.energy") * (1.0 + Tuning.f("trace.comma_flash_gain") * flash_k)
+	var e := Tuning.f("trace.energy") * (1.0 + Tuning.f("trace.comma_flash_gain") * flash_k) * dim
 	_core_mat.set_shader_parameter("tint", Color(1.0, 1.0, 1.0, 1.0))
 	_core_mat.set_shader_parameter("energy", e)
 	_core_mat.set_shader_parameter("fade", fade)

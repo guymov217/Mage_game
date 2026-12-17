@@ -253,7 +253,7 @@ func test_a_cancel_leaves_a_grey_trace_that_fades_and_costs_per_the_doc() -> voi
 		await _button(MOUSE_BUTTON_RIGHT, false)
 		await _frames(2)
 		t.check(cs.events.size() == n and not c.caster.drawing and c.caster.cancel_reason == way, "%s: the stroke is dropped, no spell" % way)
-		t.check(is_instance_valid(tr) and tr.released and _col_near(tr.part_color(0), grey) and _col_near(tr.line_color(tr.pts.size() - 1), grey), "%s: the trace turns grey (\"העקבה הופכת אפורה\")" % way)
+		t.check(is_instance_valid(tr) and tr.released and _col_near(tr.part_color(0), grey) and _col_near(tr.line_color(tr.pts.size() - 1), grey) and is_equal_approx(tr.dim, Tuning.f("trace.cancel_energy")) and tr.dim < 1.0, "%s: the trace turns grey and dull (\"העקבה הופכת אפורה\")" % way)
 		t.check(is_instance_valid(tr) and tr.get_parent() == c.wizards[0].get_parent() and tr.core.layers == 1, "%s: in the world, where the foe sees the feint" % way)
 		var info := cs.last_cancel
 		var est: SpellSpec = info.get("estimate")

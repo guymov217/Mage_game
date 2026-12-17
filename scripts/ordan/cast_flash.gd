@@ -228,18 +228,19 @@ func _pose(a: float) -> void:
 	if two():
 		# two orbs, one per school, turning round each other about the aim
 		var side := axis.cross(Vector3.UP if absf(axis.y) < 0.9 else Vector3.RIGHT).normalized()
-		var off := side.rotated(axis, a * 9.0) * r * 0.42
+		# (apart, barely whitened, under a faint halo: two orbs adding into one white blob would hide the mixture)
+		var off := side.rotated(axis, a * 9.0) * r * 0.62
 		core.position = off
 		core2.position = -off
-		core.scale = Vector3.ONE * r * 0.42
-		core2.scale = Vector3.ONE * r * 0.42
-		_core2_mat.albedo_color = Color(second.lerp(Color.WHITE, 0.35), fade)
-		_core_mat.albedo_color = Color(color.lerp(Color.WHITE, 0.35), fade)
+		core.scale = Vector3.ONE * r * 0.36
+		core2.scale = Vector3.ONE * r * 0.36
+		_core2_mat.albedo_color = Color(second.lerp(Color.WHITE, 0.1), fade)
+		_core_mat.albedo_color = Color(color.lerp(Color.WHITE, 0.1), fade)
 	else:
 		core.scale = Vector3.ONE * r * 0.55
 		_core_mat.albedo_color = Color(color.lerp(Color.WHITE, 0.45), fade)
 	var hc := color.lerp(second, 0.5) if two() else color
-	_halo_mat.albedo_color = Color(hc, 0.35 * fade)
+	_halo_mat.albedo_color = Color(hc, (0.12 if two() else 0.35) * fade)
 	light.light_energy = Tuning.f("cast_fx.light_energy") * fade
 	if ring != null:
 		var ru := clampf(u / 0.6, 0.0, 1.0)
