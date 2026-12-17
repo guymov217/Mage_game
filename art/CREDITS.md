@@ -119,3 +119,65 @@ The Cyclops' scream and his raging (`cyclops_rage_*`, `cyclops_rampage_*`) are b
   ([Google Fonts](https://fonts.google.com/specimen/Cinzel)). Used by `tools/make_capsules.py`
   and `tools/clip_overlays.py` for the store capsules and the clips' end card; not shipped with
   the game.
+
+## Wizard voices (`audio/wizard_voices/*.ogg`)
+
+The three wizards (adept, scholar, master) never speak a language: while drawing they murmur under their
+breath, and they breathe, strain, hurt and die. No AI voice, no text-to-speech: every sound is built by
+`tools/build_wizard_voices.py` from real recordings of men that are in the public domain or CC0. The tool
+re-pitches, cuts, re-sequences and shapes them (WORLD vocoder analysis/resynthesis via `pyworld`, Rubber Band
+with the formants kept, our own filters); it is deterministic (its own seeded RNG). The outputs carry no
+attribution requirement; they ship under the game's licence. `manifest.json` lists every file with its
+measured loudness, true peak, length, pitch and (for loops) the seam.
+
+**The mumble** (`<id>_mumble_NN`, `<id>_mumble_charged_NN`, `<id>_release_breath_NN`) is read speech from
+LibriVox (public domain), cut into syllables, shuffled across readers and languages (never two syllables
+that followed each other in a reading; some played backwards) so that no word of any language survives, then
+given a murmured prosody (phrases of 2-6 syllables, soft onsets, the pitch falling at the end, breathy,
+dark, close):
+
+- [rifs-is-free-speech/LibriVoxDansk](https://github.com/rifs-is-free-speech/LibriVoxDansk) @ `5d1059a6`
+  — LibriVox recordings of Danish tales, public domain; the dataset is CC0 (Anders Stendevad). Readers
+  (LibriVox volunteers, unnamed in the dataset): the reader of `skyggen`, `paradisets_have`,
+  `den_grimme_ælling`, `det_er_ganske_vist` (the adept); of `askepot` (the adept; the scholar's breaths);
+  of `hyrdinden_og_skorsteensfeieren`, `prindsessen_paa_ærten` (the master).
+- [vislupus/Bulgarian-TTS-dataset](https://github.com/vislupus/Bulgarian-TTS-dataset) @ `8f321553`
+  — LibriVox recordings, public domain (README): readers Euthymius (the scholar) and Georgi Stoychev (the master).
+- [heitorchang/fleursdumal_librivox](https://github.com/heitorchang/fleursdumal_librivox) @ `81961cf3`
+  — LibriVox "Les fleurs du mal" (LibriVox Volunteers; public domain in the USA, LibriVox page in the repo):
+  readers Rémi (poems 15, 113, 121, 137-139: the adept) and Frédéric Surget (poems 4, 30, 72: the scholar, the master).
+- [readbeyond/aeneas](https://github.com/readbeyond/aeneas) @ `4d200a05`, `aeneas/tests/res/example_jobs/example7/OEBPS/Resources/es.mp3`
+  — adapted from LibriVox, public domain (`aeneas/tests/res/LICENSE`): a Spanish reader (the scholar).
+
+**The breaths in** (`<id>_breath_in_NN`, and the breaths inside the strain, cold and burn sounds) are those
+readers' own breaths between sentences (same recordings as above).
+
+**The efforts** (`<id>_exhale_small|medium|large_NN`) and the **strain** loops (`<id>_strain_loop_NN`) are
+vowels of the same readers, chained and re-voiced ("hh", "hm", a firm "hh-uh"; a closed-mouth pressed hum),
+with their breaths.
+
+**Pain, burn, cold, a lost limb, death** use performed takes (none of the takes Wrecksmith's men are made of),
+each wizard one man's voice, re-pitched to his register with the formants kept, softened and held back:
+
+- the adept: Warfork's male player voice (`sounds/players/male`: pain25, dash_1, dash_2, wj_1, fall_1,
+  fall_2, death, falldeath), Team Forbidden LLC, CC0 (`warfork_assets_cc0.txt`);
+- the scholar: The Motion Monkey's Free Retro Arcade Sounds Pack v1.0.5, `Vocal` (Hit1-4, Hit6, Hit11, Hit24,
+  Death2, Death7-10), CC0 (its README);
+- the master: Freesound [human grunts 3](https://freesound.org/people/Halgrimm/sounds/218895/) (Halgrimm, CC0)
+  and [SFX_Voice_Grunts_Male_Close_MidLength_1.wav](https://freesound.org/people/aphexx_/sounds/347337/)
+  (aphexx_, CC0), as cut by hoffspot/conquest (`client/sounds/human-rough-attack-*`, `human-rough-death-2/3`);
+
+the first two by way of [lavenderdotpet/cc0-public-domain-sounds](https://github.com/lavenderdotpet/cc0-public-domain-sounds)
+@ `f2b6264f` (its LICENSE: CC0 1.0), the last of [hoffspot/conquest](https://github.com/hoffspot/conquest) @ `2720044b`
+(`scripts/sounds`: every cut CC0 or public domain, its source listed in `client/js/audio/recorded.js`).
+**Exhausted panting** (`<id>_pant_loop_NN`) is Freesound
+[Quick running breathing and panting.wav](https://freesound.org/people/Lashim/sounds/609482/) (Lashim, CC0;
+conquest's `breath-1..3` cuts), its throat scaled per wizard.
+
+Rebuild (the source checkouts side by side in one folder, named `lvdansk`, `bulgarian`, `fleurs`, `aeneas`,
+`cc0pool`, `conquest`; the Bulgarian and French repositories are large: a partial clone with only the files
+named above is enough):
+
+    pip install numpy scipy soundfile pyworld praat-parselmouth matplotlib   # and ffmpeg with librubberband
+    python3 tools/build_wizard_voices.py --src <sources>                     # -> art/audio/wizard_voices
+    python3 tools/build_wizard_voices.py --src x --reel reel.mp3 reel.png    # the listening reel
