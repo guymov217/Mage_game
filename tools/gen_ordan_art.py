@@ -8,6 +8,9 @@ centre, marble columns and arches). Voxel models for scripts/ordan/courtyard.gd,
     ac_wall_long/_short      the perimeter: a wall of blind arches on pilasters, with a cornice (unbreakable)
     ac_torch                 an iron cup on a bracket with a burning torch (the game puts a light at its flame)
     ac_tower, ac_hall        the Academy beyond the walls: dark towers and halls with candle-lit windows (backdrop only)
+    ac_wood_screen (+ _chunks)  a practice screen of dark library oak (Breakable "wood"), 2.4 x 1.8 m, that breaks into boards
+    sp_wall_stone (+ _chunks)   one 0.6 m segment of an earth spell's wall, rough conjured stone, 2.4 m (Breakable "stone")
+    sp_wall_ice (+ _chunks)     one 0.6 m segment of an ice spell's wall, clear blue ice, 2.4 m (Breakable "ice")
 
 Built on Wrecksmith's sculpting kit (tools/voxlib.py, tools/gen_voxel_art.py, tools/gen_map_art.py). Needs numpy, numba, scipy.
 
@@ -218,6 +221,144 @@ def ac_hall(s):
     s.put(_full(s, arch & front & ~lit), pack("stone", WINDOW_DARK))
 
 
+# ---- phase 3: the training screen and the spell walls (docs/style: library oak #5a3c24, brass; spells the only saturated colour)
+OAK = (0.353, 0.235, 0.141)
+OAK_DARK = (0.24, 0.155, 0.09)
+BRASS = (0.72, 0.56, 0.28)
+PAINT_PALE = (0.74, 0.68, 0.52)
+PAINT_RED = (0.46, 0.14, 0.11)
+EARTH = (0.58, 0.48, 0.37)
+EARTH_DARK = (0.34, 0.27, 0.2)
+ICE = (0.70, 0.88, 0.97)
+ICE_DEEP = (0.36, 0.62, 0.86)
+
+SCREEN_BOARD = 0.24     # the screen's boards, metres wide
+
+
+def _boards(base, seed):
+    """Vertical oak boards SCREEN_BOARD wide across x: each its own shade, the grain running up them in lanes that wander,
+    a dark seam between boards."""
+    def f(ix, iy, iz, x, y, z):
+        b = np.floor((x + 1.2) / SCREEN_BOARD)
+        bi = b.astype(np.int64)
+        c = tint(base, 0.12, hash3(bi, 0, 0, seed))
+        lane = ix + np.floor(vnoise(x * 0, y, b * 3.1, 0.3, seed + 3) * 2.0).astype(np.int64)
+        g = hash3(lane, 0, bi, seed + 1)
+        c = c * (1.0 - 0.16 * (g < 0.3) + 0.07 * (g > 0.85))[:, None]
+        c = c * tint((1, 1, 1), 0.03, hash3(ix, iy, iz, seed + 2))
+        seam = np.mod(x + 1.2, SCREEN_BOARD) < 0.035
+        c[seam] *= 0.55
+        return pack("wood", c)
+    return f
+
+
+def ac_wood_screen(s):
+    """A practice screen of the Academy's training yard: vertical boards of dark library oak in a frame of posts and rails
+    on two feet, two cross battens and a brace nailed with brass studs, and a faded painted target on its face (front +z).
+    2.4 m wide, 1.8 m high, 0.12 m thick; it stands on its own."""
+    x, y, z = s.grids()
+    ax = np.abs(x)
+    panel = (ax < 1.1) & (y >= 0.18) & (y < 1.72) & (np.abs(z) < 0.04)
+    s.put(_full(s, panel), _boards(OAK, 601))
+    frame = G.grain("wood", OAK_DARK, along=1, var=0.06, seed=602)
+    s.put(_full(s, (ax >= 1.1) & (ax < 1.2) & (y < 1.82) & (np.abs(z) < 0.06)), frame)                      # the posts
+    s.put(_full(s, (ax < 1.2) & (y >= 1.72) & (y < 1.82) & (np.abs(z) < 0.06)), G.grain("wood", OAK_DARK, along=0, var=0.06, seed=603))
+    s.put(_full(s, (ax < 1.1) & (y >= 0.1) & (y < 0.18) & (np.abs(z) < 0.05)), G.grain("wood", OAK_DARK, along=0, var=0.06, seed=604))
+    s.put(_full(s, (np.abs(ax - 1.15) < 0.07) & (y < 0.1) & (np.abs(z) < 0.22)), G.grain("wood", OAK_DARK, along=2, var=0.06, seed=605))  # the feet
+    # The battens across the face, and a brace between them (front, z 0.04..0.08).
+    front = (z >= 0.04) & (z < 0.08) & (ax < 1.1)
+    bat = front & ((np.abs(y - 0.5) < 0.05) | (np.abs(y - 1.4) < 0.05))
+    # (Two short braces in the outer bays, rising toward the middle: the painted target between them stays clear.)
+    brace = front & (np.abs(y - (0.55 + (1.0 - ax) * (1.35 - 0.55) / 0.5)) < 0.05) & (ax < 1.0) & (ax > 0.5)
+    s.put(_full(s, bat | brace), G.grain("wood", OAK_DARK, along=0, var=0.05, seed=606))
+    # The painted target: faded cream and crimson rings on the boards' face, centred between the battens.
+    r = np.sqrt(x * x + (y - 0.95) ** 2)
+    face = panel & (z > 0.0)
+    rings = (r < 0.38) & ~(bat | brace)
+    pale = rings & ((r < 0.09) | ((r >= 0.18) & (r < 0.27)))
+    red = rings & ~pale
+    wear = hash3(*np.indices(s.c.shape), 607) < 0.08
+    s.recolor(_full(s, face) & red & ~wear, pack("wood", PAINT_RED))
+    s.recolor(_full(s, face) & pale & ~wear, pack("wood", PAINT_PALE))
+    # Brass studs where the battens and the brace cross each board.
+    bc = (np.floor((x + 1.2) / SCREEN_BOARD) + 0.5) * SCREEN_BOARD - 1.2
+    stud = (np.abs(x - bc) < 0.03) & (z >= 0.08) & (z < 0.1) & (ax < 1.1)
+    stud = stud & ((np.abs(y - 0.5) < 0.025) | (np.abs(y - 1.4) < 0.025))
+    s.put(_full(s, stud), pack("bronze", BRASS))
+    s.put(_full(s, (ax >= 1.12) & (ax < 1.18) & (z >= 0.06) & (z < 0.08) & ((np.abs(y - 1.77) < 0.03) | (np.abs(y - 0.14) < 0.03))), pack("bronze", BRASS))
+
+
+def sp_wall_stone(s):
+    """One segment (0.6 m) of an earth spell's wall: rough stone heaved up out of the floor, rugged blocks of earthy brown
+    stone with dark cracks between them, a ragged top, a little wider at the foot. 2.4 m high (a lower wall stands sunk)."""
+    x, y, z = s.grids()
+    top = 2.4 - 0.16 * vnoise(x, 0 * x, z, 0.18, 611) - 0.06 * (np.abs(x) > 0.24)
+    half = 0.2 + 0.05 * (1.0 - y / 2.4) + 0.025 * (vnoise(x, y, z * 0, 0.2, 612) - 0.5)
+    body = (np.abs(x) < 0.3) & (np.abs(z) < half) & (y < top)
+    s.put(_full(s, body), G.ashlar("stone", EARTH, 0.3, 0.22, 0.2, seed=613, radial=False, vs=0.05, mortar=0.66))
+    crack = _full(s, body) & (hash3(*np.indices(s.c.shape), 614) < 0.04)
+    s.recolor(crack, pack("stone", EARTH_DARK))
+    # Rough-hewn: some blocks stand proud of the face and some are sunk (the outer voxel layer of a sunk block is gone).
+    within, jy, b, row = G.ashlar_joints(np.broadcast_to(x, s.c.shape), np.broadcast_to(y, s.c.shape), np.broadcast_to(z, s.c.shape) * 0, 0.3, 0.22, radial=False)
+    sunk = hash3(b.astype(np.int64), row.astype(np.int64), 0, 616) < 0.35
+    face = np.abs(np.broadcast_to(z, s.c.shape)) > np.broadcast_to(half, s.c.shape) - s.vs
+    s.carve(sunk & face & _full(s, body))
+    G.chip(s, _full(s, body & (y > 0.1)), 0.32, 0.26, 615, radial=False)
+
+
+def sp_wall_ice(s):
+    """One segment (0.6 m) of an ice spell's wall: a slab of clear blue ice, deeper blue inside and at its foot, pale at its
+    faces, its top broken into crystal points. 2.4 m high, 0.4 m thick."""
+    x, y, z = s.grids()
+    spike = 0.25 * np.abs(np.sin((x + 0.3) / 0.6 * math.pi * 2.0 + 0.7)) + 0.08 * vnoise(x, 0 * x, z, 0.08, 621)
+    body = (np.abs(x) < 0.3) & (np.abs(z) < 0.2 - 0.03 * (y / 2.4)) & (y < 2.15 + spike)
+    def col(ix, iy, iz, xx, yy, zz):
+        depth = np.minimum(0.3 - np.abs(xx), 0.2 - np.abs(zz)) / 0.2
+        k = np.clip(depth * 1.2 + 0.25 * (yy < 0.3), 0.0, 1.0)
+        c = np.asarray(ICE, np.float32)[None, :] * (1.0 - k[:, None]) + np.asarray(ICE_DEEP, np.float32)[None, :] * k[:, None]
+        c = c * tint((1, 1, 1), 0.05, hash3(ix, iy, iz, 622))
+        streak = hash3(ix, np.floor(yy / 0.3).astype(np.int64), iz, 623) < 0.06
+        c[streak] = np.minimum(c[streak] * 1.25, 1.0)
+        return pack("ice", c)
+    s.put(_full(s, body), col)
+
+
+def _screen_labels(sc):
+    """The screen broken along its boards: each board in two at a ragged height of its own, the battens and the paint with
+    the board behind them, each post with its foot, each rail in halves. (labels 1..n as gen_map_art.fracture's)"""
+    solid = sc.c != 0
+    x, y, z = sc.grids()
+    X = np.broadcast_to(x, sc.c.shape)
+    Y = np.broadcast_to(y, sc.c.shape)
+    lab = np.zeros(sc.c.shape, np.int32)
+    board = np.floor((X + 1.2) / SCREEN_BOARD).astype(np.int64)
+    nb = int(np.ceil(2.2 / SCREEN_BOARD)) + 1
+    rng = np.random.default_rng(631)
+    brk = rng.uniform(0.6, 1.25, nb + 2)
+    rag = (vnoise(X, Y * 0, X * 0, 0.06, 632) - 0.5) * 0.12
+    upper = Y > brk[np.clip(board, 0, nb + 1)] + rag
+    inner = np.abs(X) < 1.1
+    rail = (Y >= 1.72) | (Y < 0.18)
+    nxt = 1
+    for b in range(nb + 1):
+        for u in (False, True):
+            m = solid & inner & ~rail & (board == b) & (upper == u)
+            if m.any():
+                lab[m] = nxt
+                nxt += 1
+    for side in (-1.0, 1.0):
+        m = solid & ~inner & (X * side > 0)
+        lab[m] = nxt
+        nxt += 1
+    for top in (True, False):
+        for side in (-1.0, 1.0):
+            m = solid & inner & rail & ((Y >= 1.72) == top) & (X * side >= 0) & (lab == 0)
+            if m.any():
+                lab[m] = nxt
+                nxt += 1
+    return lab, nxt - 1
+
+
 MODELS = {
     # name: (lo, hi, builder, voxel size)
     "ac_column": ((-0.45, 0, -0.45), (0.45, 4.5, 0.45), ac_column, 0.05),
@@ -229,10 +370,16 @@ MODELS = {
     "ac_torch": ((-0.1, -0.1, 0.0), (0.1, 0.7, 0.35), ac_torch, 0.025),
     "ac_tower": ((-2.75, 0, -2.75), (2.75, 18.5, 2.75), ac_tower, 0.25),
     "ac_hall": ((-8.25, 0, -3.5), (8.25, 10.0, 3.5), ac_hall, 0.25),
+    "ac_wood_screen": ((-1.24, 0, -0.24), (1.24, 1.84, 0.24), ac_wood_screen, 0.02),
+    "sp_wall_stone": ((-0.32, 0, -0.27), (0.32, 2.45, 0.27), sp_wall_stone, 0.05),
+    "sp_wall_ice": ((-0.32, 0, -0.22), (0.32, 2.45, 0.22), sp_wall_ice, 0.05),
 }
 CHUNKS = {
     "ac_column": dict(k=16, seed=23, fresh=(0.92, 0.91, 0.88)),
     "ac_low_wall": dict(k=14, seed=25, fresh=(0.72, 0.72, 0.74)),
+    "ac_wood_screen": dict(k=22, seed=27, fresh=(0.62, 0.45, 0.28), labels=_screen_labels),
+    "sp_wall_stone": dict(k=8, seed=29, fresh=(0.62, 0.55, 0.46)),
+    "sp_wall_ice": dict(k=8, seed=31, fresh=(0.86, 0.95, 1.0), amount=0.3),
 }
 
 
@@ -243,7 +390,18 @@ def build(name):
     fn(sc)
     M.export(name, sc)
     if name in CHUNKS:
-        M.export_chunks(name + "_chunks", sc, **CHUNKS[name])
+        spec = dict(CHUNKS[name])
+        labels = spec.pop("labels", None)
+        if labels is None:
+            M.export_chunks(name + "_chunks", sc, **spec)
+        else:
+            # (Broken along its own lines, not at random: gen_map_art.fracture stood in for while the pieces are written.)
+            orig = M.fracture
+            M.fracture = lambda sc_, k, seed, warp=0.06: labels(sc_)
+            try:
+                M.export_chunks(name + "_chunks", sc, **spec)
+            finally:
+                M.fracture = orig
 
 
 if __name__ == "__main__":

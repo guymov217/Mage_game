@@ -28,6 +28,8 @@ const KINDS := {
 	"wood": {"hp": 140.0, "density": 0.6, "dust": Color(0.6, 0.46, 0.3, 0.35), "chip": Color(0.55, 0.38, 0.2), "snd": ["chop", "crunch"]},
 	"straw": {"hp": 56.0, "density": 0.15, "dust": Color(0.85, 0.72, 0.4, 0.4), "chip": Color(0.88, 0.75, 0.3), "snd": ["thump", "slap"]},
 	"clay": {"hp": 32.0, "density": 1.6, "dust": Color(0.78, 0.5, 0.35, 0.4), "chip": Color(0.8, 0.42, 0.25), "snd": ["shatter", "shatter"]},
+	# (Ordan: the ice of a spell wall. Light, brittle, it cracks and shatters; the wall that uses it sets its own hp_mul.)
+	"ice": {"hp": 240.0, "density": 0.92, "dust": Color(0.85, 0.93, 1.0, 0.45), "chip": Color(0.8, 0.92, 1.0), "snd": ["crack", "shatter"]},
 }
 
 static var all: Array = []        # every whole or part-broken prop of the scene
@@ -84,6 +86,12 @@ var _ep_frame := -99
 var _ep_peak := 0.0
 var _last_sound := -9.0          # (the clock's seconds: a sound is thinned out by it, and nothing else is)
 var _pieces_of: Node = null      # where the pieces are put (the map's holder)
+## (Ordan) A tall prop (a column) does not burst outward when it goes: it falls over whole on its stump and breaks where it
+## lands into a few long pieces that lie as cover (FallingShaft). Set per prop by whoever builds it (Courtyard).
+var topples := false
+## (Ordan) Its pieces exist even where nothing is drawn (a headless host, a test): the rubble is cover for every peer, not a
+## look. No dust and no sound when quiet; only the bodies. Set per prop (Courtyard), so Wrecksmith's own props are unchanged.
+var solid_rubble := false
 
 ## `shape` (at `shape_at`, in the prop's frame) is what a man runs into; `foot` is its entry in `obs` (removed when the prop is as good as gone).
 static func make(holder: Node3D, model_: String, kind_: String, at: Vector3, yaw: float, shape: Shape3D, shape_at: Vector3, obs_: Array, foot_: Dictionary, visuals: bool, hp_mul := 1.0) -> Breakable:
@@ -117,8 +125,10 @@ func _exit_tree() -> void:
 	all.erase(self)
 
 ## The pieces of a model made ready (read, and their shapes made) when the map is built, so that the first blow on it does not stall the fight.
-static func warm(model_: String) -> void:
-	if quiet or _shapes.has("%s:0" % model_):
+## `headless_too`: also when nothing is drawn (Ordan's solid rubble: the first fall on a headless host would cost the
+## shapes' making, some 0.6 s for a column, in one physics step).
+static func warm(model_: String, headless_too := false) -> void:
+	if (quiet and not headless_too) or _shapes.has("%s:0" % model_):
 		return
 	var tpl := VoxelArt.make(model_ + "_chunks")
 	if tpl == null:
@@ -223,7 +233,7 @@ func _show_blow(at: Vector3, J: float, dir: Vector3) -> void:
 		_sound(at, String((info.snd as Array)[0]), clampf(J / 40.0, 0.35, 0.9))
 		_last_sound = now
 	# The first blow swaps it for its pieces; each blow after takes off the ones nearest it (one to three, by the blow's weight, one more under 45 per cent of its hit points), and what they held up falls.
-	if not quiet and (_assembled or visual != null):
+	if (not quiet or solid_rubble) and (_assembled or visual != null or solid_rubble):
 		_assemble()
 		var n := 1 + int(J / 35.0)
 		if hp < hp_max * 0.45:
@@ -236,7 +246,16 @@ func collapse(at: Vector3, dir: Vector3, J: float) -> void:
 		return
 	broken = true
 	var info: Dictionary = KINDS.get(kind, KINDS.stone)
-	if _assembled or (not quiet and visual != null):
+	# (Ordan) A column goes over whole and breaks where it lands (FallingShaft); if it cannot (too few pieces), it bursts.
+	if topples and (solid_rubble or not quiet):
+		_assemble()
+		if FallingShaft.fell(self, at, dir, J):
+			_dust(at, dir, maxf(J, 40.0), 1.0)
+			_sound(at, String((info.snd as Array)[1]), clampf(J / 60.0, 0.6, 1.0))
+			_gone()
+			broke.emit(self)
+			return
+	if _assembled or (not quiet and visual != null) or solid_rubble:
 		_assemble()
 		var live := []
 		for i in _chunks.size():
@@ -366,6 +385,15 @@ func _let_fall(at: Vector3, dir: Vector3, J: float) -> void:
 	for i in _chunks.size():
 		if _chunks[i].alive and not held.has(i):
 			_release(i, at, dir, J * 0.25, 0.6)
+
+## (Ordan) A piece burnt through falls off where it is, barely pushed (PropFire: chunks charred past the end). What it held
+## up comes after it as usual.
+func burn_away(i: int) -> void:
+	if i < 0 or i >= _chunks.size() or not _chunks[i].alive:
+		return
+	var at: Vector3 = to_global(_chunks[i].c)
+	_release(i, at, Vector3.DOWN, J_MIN, 0.1)
+	_let_fall(at, Vector3.DOWN, J_MIN)
 
 ## One piece becomes a body of its own, thrown away from the blow.
 func _release(i: int, at: Vector3, dir: Vector3, J: float, spread: float) -> void:

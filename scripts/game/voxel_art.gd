@@ -23,6 +23,7 @@ const KINDS := {
 	"ember": [0.25, 0.9, 0.0, 0.2, 4.0, 1.0],
 	"glow": [0.02, 0.08, 0.0, 0.8, 0.0, 0.0],
 	"rust": [0.14, 0.96, 0.1, 0.22, 0.0, 0.0],   # iron gone to rust, bronze gone green: dull, rough
+	"ice": [0.03, 0.1, 0.0, 0.9, 0.22, 0.0],     # (Ordan) a spell's ice: glassy, a faint cold light of its own at night
 }
 
 static var _templates := {}
