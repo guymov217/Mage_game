@@ -352,3 +352,24 @@ real moving segment; never state written by hand; seeded; compare numbers)
   draw order). The hooks are a few lines each; merge them by hand and run the gate.
 - The blades school is named in the design's cut row but is not in phase3/foundations: ClothLayer reads hit kind,
   heat, wet and cold only, never a school, so the school plugs in through its hits and sweeps.
+
+## 9. As built (branch body/clothes)
+
+- **Code**: scripts/body/cloth_layout.gd (bits, buckets, loose strips sorted by bin and t, each strip's band line for
+  a cut's plane), cloth_surface.gd (state bytes = the shader's texture, linen under loose cloth), cloth_layer.gd (the
+  hook, the ops, elements, the slow step, pieces and flaps, caps), cloth_piece.gd, cloth_flap.gd; hooks in
+  Fighter.apply_hit / _land_hard, SpellHits.element_side and push, Matter.douse_part, FineBody (_expose, _cover,
+  shown), WizardHat (its cells' transforms), the courtyard; shaders/voxel_body.gdshader reads the state by INSTANCE_ID.
+- **Ops** are in the part's frame and replay byte for byte on another wizard (test_cloth_determinism):
+  ClothLayer.ops is what NetMsg.CLOTH should carry. The message itself is a contract change for the lead (not made
+  here): {t: "cloth", w: wizard slot, s: part index (15 the hat), op, q: sequence, args}.
+- **Flaps** hang from the top of their slit (a tongue of cloth) and swing with the part; a bottom-hinged flap lies on
+  him and does not read.
+- **Elements** meet the cloth where they touched his box nearest (a spell's contact lies outside the robe).
+- **Not done**: C8 rune plates (with the robe equipment design); acid; a burning piece lighting straw; the far-LOD
+  and severed-limb drawings do not show the cloth state yet (their own instance order: Risks above); the thaw back to
+  wet is tested only by its numbers (17 s at cloth.thaw_per_s).
+- **Cost** (GDScript, on a machine running many Godots at once; test_cloth_budget prints it with the machine's
+  stretch measured): a plain blow's cloth step is a few hundred µs; a blow that cuts off loose cloth or leaves a flap
+  about three times cloth.budget_hit_us; the slow step and uploads a few hundred µs a frame with two wizards burning.
+  test_cloth_budget is a timing suite and stays out of the gate.
