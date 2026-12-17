@@ -354,3 +354,168 @@ func _wand_angle(w: Weapon, at: Vector3) -> float:
 	var tip := w.tip_world()
 	var foot := w.global_transform * Vector3.ZERO
 	return rad_to_deg((tip - foot).normalized().angle_to((at - tip).normalized()))
+
+
+## (Verifier, step 2) A left-hander's wand is in his left hand: the left button draws, the trace is set from THAT wand's
+## tip, and the glow sits on it.
+func test_a_left_handed_wizard_draws_from_the_wand_in_his_left_hand() -> void:
+	var c := _court()
+	c.caster.dominant_hand = Stroke.Hand.LEFT
+	await _steps(90)
+	var a: Wizard = c.wizards[0]
+	var wl = a.f.weapons.get("L")
+	t.check(wl != null and a.f.weapons.get("R") == null, "the wand went to his left hand")
+	if wl == null:
+		_done(c)
+		return
+	var ltip: Vector3 = (wl as Weapon).tip_world()
+	t.check(ltip.y > a.f.torso.global_position.y - 0.3, "standing, he holds the left wand up ahead, not hanging at the floor (tip y %.2f)" % ltip.y)
+	t.check(a.tip().distance_to(ltip) < 0.01, "Wizard.tip() is the left wand's tip (%.3f m off)" % a.tip().distance_to(ltip))
+	t.check(a.held_wand() == wl, "the wand he holds is the left one")
+	await _button(MOUSE_BUTTON_RIGHT, true)
+	t.check(not c.caster.drawing, "the right button (his empty right hand) does not draw")
+	await _button(MOUSE_BUTTON_RIGHT, false)
+	await _button(MOUSE_BUTTON_LEFT, true)
+	t.check(c.caster.drawing and c.caster.stroke.hand == Stroke.Hand.LEFT, "the left button draws with the left hand")
+	var tr := c.caster.trace
+	var want := (wl as Weapon).tip_world() + tr.normal * Tuning.f("trace.distance_m")
+	var off := tr.global_position - want
+	off -= off.dot(Vector3.UP) * Vector3.UP   # (the glyph is lifted above the tip: trace.lift_m)
+	t.check(off.length() < 0.25, "the glyph is a metre in front of the LEFT wand (%.2f m across)" % off.length())
+	await _button(MOUSE_BUTTON_LEFT, false)
+	_done(c)
+
+
+## (Verifier, step 2) Cancelling is not casting: the middle button (and Esc, which lets the mouse go) drop the stroke
+## with stroke_cancelled, never stroke_released, and the trace greys as it fades.
+func test_the_middle_button_cancels_the_stroke_without_casting() -> void:
+	var c := _court()
+	await _steps(60)
+	var ci := c.caster
+	var rel := []
+	var can := []
+	ci.stroke_released.connect(func(s: Stroke, at: Vector3) -> void: rel.append(s))
+	ci.stroke_cancelled.connect(func(s: Stroke, at: Vector3) -> void: can.append(s))
+	await _button(MOUSE_BUTTON_RIGHT, true)
+	await _move(Vector2(30, -40))
+	var tr := ci.trace
+	await _button(MOUSE_BUTTON_MIDDLE, true)
+	t.check(not ci.drawing and not c.magister.frozen and not ci.rune.visible, "the middle button ends the stroke and frees the camera")
+	t.check(rel.is_empty() and can.size() == 1, "cancelled, not released (released %d, cancelled %d)" % [rel.size(), can.size()])
+	var grey := Color.hex((Tuning.i("trace.cancel_hex") << 8) | 0xff)
+	t.check(is_instance_valid(tr) and tr.color.is_equal_approx(grey), "the trace turns grey")
+	await _button(MOUSE_BUTTON_MIDDLE, false)
+	await _button(MOUSE_BUTTON_RIGHT, false)
+	t.check(rel.is_empty(), "the button coming up afterwards casts nothing")
+	# Esc's path (letting the mouse go) calls the same cancel.
+	await _button(MOUSE_BUTTON_RIGHT, true)
+	ci.cancel()
+	t.check(not ci.drawing and rel.is_empty() and can.size() == 2, "cancel() drops a stroke without releasing it")
+	await _button(MOUSE_BUTTON_RIGHT, false)
+	_done(c)
+
+
+## (Verifier, step 2) No wand, no stroke: the wand's forearm cut off mid-stroke drops the stroke (nothing to cast from),
+## and afterwards neither button draws (an empty hand is the Ward's, a later step).
+func test_the_wand_lost_mid_stroke_cancels_and_an_empty_hand_never_draws() -> void:
+	var c := _court()
+	await _steps(60)
+	var a: Wizard = c.wizards[0]
+	var ci := c.caster
+	var rel := []
+	var can := []
+	ci.stroke_released.connect(func(s: Stroke, at: Vector3) -> void: rel.append(s))
+	ci.stroke_cancelled.connect(func(s: Stroke, at: Vector3) -> void: can.append(s))
+	await _button(MOUSE_BUTTON_RIGHT, true)
+	await _move(Vector2(20, -20))
+	t.check(ci.drawing, "drawing")
+	# (Blasts on the forearm, as the verifier's test does, until it is off and the wand with it.)
+	var fo: VoxelPart = a.f.arm.R.fore
+	var k := 0
+	while a.f.weapons.get("R") != null and k < 16:
+		fo.hp = 1000.0
+		var side := (fo.global_position - a.f.torso.global_position)
+		side.y = 0.0
+		side = side.normalized().rotated(Vector3.UP, float(k) * 2.4)
+		var p := fo.global_position + side * (maxf(fo.half_ext.x, fo.half_ext.z) + 0.02)
+		a.f.apply_hit(fo, {"impulse": 30.0, "type": "blunt", "hardness": 0.6, "point": p, "dir": -side, "blast": p, "blast_r": 0.14, "blast_power": 40.0, "blast_radius": 1.0})
+		k += 1
+		await _steps(3)
+		if ci.drawing:
+			await _move(Vector2(3, 3))
+	t.check(a.f.weapons.get("R") == null, "the wand left his right hand")
+	await _steps(2)
+	t.check(not ci.drawing and not c.magister.frozen, "the stroke is dropped with the wand")
+	t.check(rel.is_empty() and can.size() == 1, "cancelled, not cast (released %d, cancelled %d)" % [rel.size(), can.size()])
+	await _button(MOUSE_BUTTON_RIGHT, false)
+	t.eq(ci.wand_hand(), -1, "no wand hand")
+	for b in [MOUSE_BUTTON_RIGHT, MOUSE_BUTTON_LEFT]:
+		await _button(b, true)
+		t.check(not ci.drawing, "with no wand, button %d draws nothing" % b)
+		await _button(b, false)
+	_done(c)
+
+
+## (Verifier, step 2) Fallen rubble is cover: the crosshair's ray stops on it, and so does the camera's ball.
+func test_fallen_rubble_blocks_the_lock_and_the_camera() -> void:
+	var c := _court()
+	await _steps(60)
+	var a: Wizard = c.wizards[0]
+	var b: Wizard = c.wizards[1]
+	var mid := (a.f.torso.global_position + b.f.torso.global_position) * 0.5
+	var box := StaticBody3D.new()
+	box.collision_layer = Breakable.LAYER_RUBBLE
+	box.collision_mask = 0
+	var cs := CollisionShape3D.new()
+	var bs := BoxShape3D.new()
+	bs.size = Vector3(1.0, 3.0, 3.0)
+	cs.shape = bs
+	box.add_child(cs)
+	c.add_child(box)
+	box.global_position = Vector3(mid.x, 1.5, mid.z)
+	await _steps(2)
+	var h := c.magister.aim_hit()
+	t.check(h.collider == box, "the lock ray stops on the rubble (%s)" % h.collider)
+	var from := mid - (b.f.torso.global_position - a.f.torso.global_position).normalized() * 2.0
+	from.y = 1.5
+	var k := c.magister.clear_k(from, from + (mid - from) * 2.0)
+	t.check(k < 0.6, "the camera's ball stops short of it (k %.2f)" % k)
+	box.queue_free()
+	_done(c)
+
+
+## (Verifier, step 2) Play clock: the samples the OS hands over in one frame are spread over that frame, in order, not
+## stamped all at once (the recognizer's speed and pauses read the times).
+func test_play_clock_spreads_a_frames_batch_of_samples_over_the_frame() -> void:
+	var c := Courtyard.open(self, true)
+	c.caster.frame_clock = false
+	await _steps(60)
+	await _button(MOUSE_BUTTON_RIGHT, true)
+	await _frames(2)
+	var s := c.caster.stroke
+	var n0 := s.size()
+	var t_prev := s.times[n0 - 1]
+	for i in 8:
+		var ev := InputEventMouseMotion.new()
+		ev.relative = Vector2(5, 0) * _win_k()
+		ev.position = Vector2(get_window().size) * 0.5
+		Input.parse_input_event(ev)
+	OS.delay_msec(4)
+	await _frames(2)
+	var n1 := s.size()
+	t.eq(n1 - n0, 8, "all 8 samples recorded")
+	var steps := []
+	var mono := true
+	for k in range(n0 + 1, n1):
+		steps.append(s.times[k] - (s.times[k - 1]))
+		if s.times[k] <= s.times[k - 1]:
+			mono = false
+	var lo: float = steps.min()
+	var hi: float = steps.max()
+	print("     8 samples in one frame: %.5f..%.5f s apart, spread %.5f s after the previous at %.5f" % [lo, hi, s.times[n1 - 1] - t_prev, t_prev])
+	t.check(mono and s.times[n0] > t_prev, "each later than the one before")
+	t.check(s.times[n1 - 1] - s.times[n0] > 0.001, "spread over the frame (%.5f s), not stamped at once" % (s.times[n1 - 1] - s.times[n0]))
+	t.check(hi - lo < 1e-4 + 0.05 * hi, "evenly")
+	await _button(MOUSE_BUTTON_RIGHT, false)
+	t.check(s.released_at >= s.times[n1 - 1], "released after the last")
+	_done(c)

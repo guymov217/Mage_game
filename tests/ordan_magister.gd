@@ -8,6 +8,7 @@ extends Node3D
 ##                  release) and, at that same paused moment, stage2_foe_view (from the foe's side, on his line of sight:
 ##                  he reads the M the right way round) and stage2_foe_magister (the foe's own magister camera, 12 m off)
 ##   MOVIE=1        no stills, the player's view only (for --write-movie), quits at 8 s
+##   LEFTY=1        the caster left-handed (his wand in his left hand, the left button draws): stills named stage2_lefty_*
 ## Prints LOG lines (times, the lock, the stroke) and the STROKE as JSON at each release.
 
 var court: Courtyard
@@ -20,6 +21,7 @@ var side_cam: Camera3D
 var t := 0.0
 var shot_dir := OS.get_environment("SHOT_DIR")
 var movie := OS.get_environment("MOVIE") == "1"
+var lefty := OS.get_environment("LEFTY") == "1"
 var done := {}
 var busy := false
 var pen_prev := Vector2.ZERO
@@ -58,6 +60,8 @@ func _ready() -> void:
 	ci = court.caster
 	ci.frame_clock = true
 	ci.capture_mouse = false
+	if lefty:
+		ci.dominant_hand = Stroke.Hand.LEFT
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE   # (xvfb has no mouse to capture: the probe is the mouse)
 	a = court.wizards[0]
 	b = court.wizards[1]
@@ -89,7 +93,7 @@ func _motion(rel_vp: Vector2) -> void:
 
 func _button(down: bool) -> void:
 	var ev := InputEventMouseButton.new()
-	ev.button_index = MOUSE_BUTTON_RIGHT
+	ev.button_index = MOUSE_BUTTON_LEFT if lefty else MOUSE_BUTTON_RIGHT
 	ev.pressed = down
 	ev.position = Vector2(get_window().size) * 0.5
 	Input.parse_input_event(ev)
@@ -215,7 +219,7 @@ func _snap(names: Array) -> void:
 			print("NO IMAGE ", nm)
 			continue
 		DirAccess.make_dir_recursive_absolute(shot_dir)
-		img.save_png(shot_dir.path_join(nm + ".png"))
+		img.save_png(shot_dir.path_join((nm.replace("stage2_", "stage2_lefty_") if lefty else nm) + ".png"))
 		print("SHOT %s t=%.2f" % [nm, t])
 	_use("")
 	get_tree().paused = false

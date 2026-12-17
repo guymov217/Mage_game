@@ -93,7 +93,9 @@ func pivot() -> Vector3:
 
 ## Where it wants to stand: behind and above the pivot, along the look.
 func wanted(p: Vector3) -> Vector3:
-	return p - look_dir() * Tuning.f("camera.distance_m") + Vector3.UP * Tuning.f("camera.height_m") + flat_right() * Tuning.f("camera.side_m")
+	# (out to his wand side: the right, a left-hander's left)
+	var side := -1.0 if wizard != null and wizard.wand_side() == "L" else 1.0
+	return p - look_dir() * Tuning.f("camera.distance_m") + Vector3.UP * Tuning.f("camera.height_m") + flat_right() * Tuning.f("camera.side_m") * side
 
 
 ## The wizard's own bodies (the camera's ball and the aim's ray pass through him).
@@ -121,7 +123,7 @@ func clear_k(from: Vector3, to: Vector3) -> float:
 	q.shape = sp
 	q.transform = Transform3D(Basis(), from)
 	q.motion = to - from
-	q.collision_mask = VoxelPart.LAYER_WORLD | VoxelPart.LAYER_BODY
+	q.collision_mask = VoxelPart.LAYER_WORLD | VoxelPart.LAYER_BODY | Breakable.LAYER_RUBBLE   # (fallen pieces are cover: never inside one)
 	q.exclude = own_rids()
 	var r := get_world_3d().direct_space_state.cast_motion(q)
 	if r.is_empty():
@@ -147,13 +149,13 @@ func _process(dt: float) -> void:
 		_ui.visible = current
 
 
-## The point under the crosshair: a ray from the camera through the middle of the screen against the world and the bodies
+## The point under the crosshair: a ray from the camera through the middle of the screen against the world, the bodies and fallen rubble (cover)
 ## (not his own), out to aim.max_range_m. {point, normal, collider (null: nothing hit, the point is on the ray at range)}.
 func aim_hit() -> Dictionary:
 	var from := global_position
 	var dir := -global_transform.basis.z
 	var to := from + dir * Tuning.f("aim.max_range_m")
-	var q := PhysicsRayQueryParameters3D.create(from, to, VoxelPart.LAYER_WORLD | VoxelPart.LAYER_BODY, own_rids())
+	var q := PhysicsRayQueryParameters3D.create(from, to, VoxelPart.LAYER_WORLD | VoxelPart.LAYER_BODY | Breakable.LAYER_RUBBLE, own_rids())
 	var hit := get_world_3d().direct_space_state.intersect_ray(q)
 	if hit.is_empty():
 		return {"point": to, "normal": -dir, "collider": null}

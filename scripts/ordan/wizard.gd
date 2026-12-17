@@ -15,10 +15,16 @@ const PHYSIQUE := "human"
 ## The duelling stance (Fighter.control's arm marks, data/tuning.json wizard.stance_*): a wizard stands upright and calm,
 ## the wand arm forward and low with the wand pointing ahead, the empty hand OPEN and low at his side, held a little
 ## out from the robe (tucked: Fighter.hand_target_local's "tuck", not out in front of him as a boxer's guard).
-static func stance_input() -> Dictionary:
-	return {"main": {"x": Tuning.f("wizard.stance_main_x"), "y": Tuning.f("wizard.stance_main_y")},
-		"off": {"x": Tuning.f("wizard.stance_off_x"), "y": Tuning.f("wizard.stance_off_y"), "tuck": Tuning.f("wizard.stance_off_tuck")},
-		"mx": 0.0, "mz": 0.0}
+## `wand_side` "L" (a left-hander, the wand in his left hand): the mirror of it, the wand's mark on the left hand ("off")
+## and the empty hand's by his right side ("main"), so his wand is held ahead, never hanging at the floor.
+static func stance_input(wand_side_ := "R") -> Dictionary:
+	var wand := {"x": Tuning.f("wizard.stance_main_x"), "y": Tuning.f("wizard.stance_main_y")}
+	var empty := {"x": Tuning.f("wizard.stance_off_x"), "y": Tuning.f("wizard.stance_off_y"), "tuck": Tuning.f("wizard.stance_off_tuck")}
+	if wand_side_ == "L":
+		wand.x = -float(wand.x)
+		empty.x = -float(empty.x)
+		return {"main": empty, "off": wand, "mx": 0.0, "mz": 0.0}
+	return {"main": wand, "off": empty, "mx": 0.0, "mz": 0.0}
 
 var f: Fighter
 var robe := Color(0.29, 0.31, 0.39)
@@ -35,7 +41,8 @@ var _wand_draw: Node3D           # the wand drawn smooth and round over the weap
 var _wand_len := -1              # how many of its voxels the drawing reaches (the run left from its foot)
 var _tip_orb: MeshInstance3D
 var _headless := true
-var _stance := {}                # his arm marks as he stands (stance_input), read once
+var _stance := {}                # his arm marks as he stands (stance_input), read once per wand hand
+var _stance_side := ""
 var slot := 0                    # his place in the duel (0: A, 1: B); the magister camera's caster-only layer is his slot's
 ## Driven by his player (CasterInput) or a bot: the way to walk, in the world, at most 1 long (scaled: 0.7 while drawing),
 ## and the point the wand arm points at while a stroke is drawn (null: the calm stance).
@@ -235,18 +242,30 @@ func _update_wand() -> void:
 	_wand_draw.global_transform = _wand.vis.global_transform if _wand.vis != null else _wand.global_transform
 
 
-## Where the wand's tip is, in the world (the crystal voxel); the hand when the wand is gone.
+## Where the wand's tip is, in the world (the crystal voxel), in whichever hand holds it (a left-hander's: his left);
+## that hand when the wand is gone.
 func tip() -> Vector3:
-	var wpn: Weapon = f.weapons.get("R") if f != null else null
+	if f == null:
+		return global_position
+	var side := wand_side()
+	var wpn: Weapon = f.weapons.get(side)
 	if wpn != null and is_instance_valid(wpn):
 		return wpn.tip_world()
-	return f.hand_world("R") if f != null else global_position
+	return f.hand_world(side)
+
+
+## The wand he holds (in either hand), or null.
+func held_wand() -> Weapon:
+	if f == null:
+		return null
+	var wpn: Weapon = f.weapons.get(wand_side())
+	return wpn if wpn != null and is_instance_valid(wpn) else null
 
 
 func _update_glow() -> void:
 	if _tip_light == null:
 		return
-	var has_wand: bool = f != null and f.weapons.get("R") != null and f.alive
+	var has_wand: bool = held_wand() != null and f.alive
 	_tip_light.visible = has_wand
 	_tip_orb.visible = has_wand
 	if has_wand:
@@ -259,8 +278,10 @@ func _physics_process(dt: float) -> void:
 	if f == null or not is_instance_valid(f) or f.torso == null:
 		return
 	f.yaw = face_yaw
-	if _stance.is_empty():
-		_stance = stance_input()
+	var ws := wand_side()
+	if _stance.is_empty() or ws != _stance_side:
+		_stance_side = ws
+		_stance = stance_input(ws)
 	_square_feet()
 	f.control(dt, drive_input())
 

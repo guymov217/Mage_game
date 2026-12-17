@@ -11,6 +11,10 @@ extends Node
 ##      wand arm points at the locked point.
 ##   4. Release: the stroke ends (released_at), `stroke_released` is emitted with it and the locked point (the recognizer
 ##      and the spell are another branch's), the camera turns again and the trace fades.
+##   Cancel (no spell): the middle button (the doc's cancel; its mana and focus are step 7's), Esc (letting the mouse go)
+##      or the wand leaving the drawing hand (cut off, knocked away): `stroke_cancelled` instead of `stroke_released`, and
+##      the trace turns grey as it fades (doc "ביטול": the grey trace shows the foe it was a feint).
+## An empty hand (no wand in it) does not draw: its button is the Ward's (a later step), never a stroke.
 ## WASD moves him relative to the camera; standing or walking he turns to face where the camera looks (aim.turn_rate).
 ## Settings: `dominant_hand` (where the wand is; a left-hander's wand goes to his left hand) and `swap_buttons`
 ## (accessibility: the left button is the right hand and back).
@@ -20,6 +24,7 @@ extends Node
 
 signal stroke_started(hand: int, lock_point: Vector3)
 signal stroke_released(stroke: Stroke, lock_point: Vector3)
+signal stroke_cancelled(stroke: Stroke, lock_point: Vector3)
 
 var wizard: Wizard
 var cam: MagisterCam
@@ -43,6 +48,10 @@ var keys := {"w": false, "a": false, "s": false, "d": false}
 var _clock := 0.0
 var _t0 := 0.0
 var _swapped := false
+## Play clock: the samples of the frame's event batch not yet spread over the frame (their first index; -1: none), and
+## the stroke time of the previous frame's dispatch (the batch's samples were moved between it and their own dispatch).
+var _batch_from := -1
+var _prev_dispatch := 0.0
 
 
 ## The player's input on `w`, seen through `c`.
@@ -63,14 +72,24 @@ func _ready() -> void:
 	_make_rune()
 
 
-## The wand's hand: where the wand is (a left-handed wizard's in his left hand).
+## The wand's hand: where the wand is (a left-handed wizard's in his left hand); -1 when neither hand holds one (his
+## buttons then draw nothing).
 func wand_hand() -> int:
 	if wizard != null and wizard.f != null:
 		if wizard.f.weapons.get("R") != null:
 			return Stroke.Hand.RIGHT
 		if wizard.f.weapons.get("L") != null:
 			return Stroke.Hand.LEFT
+		return -1
 	return dominant_hand
+
+
+## Whether hand `h` holds a wand now.
+func holds_wand(h: int) -> bool:
+	if wizard == null or wizard.f == null:
+		return false
+	var w = wizard.f.weapons.get("L" if h == Stroke.Hand.LEFT else "R")
+	return w != null and is_instance_valid(w)
 
 
 ## The hand a mouse button stands for: the left button the left hand, the right button the right (swapped in the settings).
@@ -94,7 +113,7 @@ func _input(ev: InputEvent) -> void:
 		return
 	if ev is InputEventKey and (ev as InputEventKey).pressed and (ev as InputEventKey).keycode == KEY_ESCAPE and capture_mouse:
 		if drawing:
-			release()
+			cancel()   # (letting the mouse go casts nothing)
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 		return
 	if ev is InputEventMouseMotion:
@@ -106,10 +125,15 @@ func _input(ev: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 	elif ev is InputEventMouseButton:
 		var mb := ev as InputEventMouseButton
+		if mb.button_index == MOUSE_BUTTON_MIDDLE:
+			if mb.pressed and drawing:
+				cancel()
+				get_viewport().set_input_as_handled()
+			return
 		if mb.button_index != MOUSE_BUTTON_LEFT and mb.button_index != MOUSE_BUTTON_RIGHT:
 			return
 		var h := hand_of_button(mb.button_index)
-		if mb.pressed and not drawing and h == wand_hand():
+		if mb.pressed and not drawing and h == wand_hand() and holds_wand(h):
 			begin(h)
 			get_viewport().set_input_as_handled()
 		elif not mb.pressed and drawing and stroke != null and h == stroke.hand:
@@ -139,6 +163,8 @@ func begin(h: int) -> void:
 	if wizard.f != null and wizard.f.torso != null and not cam.is_position_behind(wizard.f.torso.global_position):
 		stroke.caster_screen = cam.unproject_position(wizard.f.torso.global_position)
 	_t0 = now()
+	_batch_from = -1
+	_prev_dispatch = 0.0
 	pen = stroke.crosshair
 	stroke.add(pen, 0.0)
 	wizard.aim_point = lock_point
@@ -156,22 +182,69 @@ func pen_to(p: Vector2) -> void:
 	var vs := stroke.screen_size
 	pen = Vector2(clampf(p.x, 0.0, vs.x), clampf(p.y, 0.0, vs.y))
 	var t := maxf(now() - _t0, stroke.times[stroke.times.size() - 1])
+	if not frame_clock and _batch_from < 0:
+		_batch_from = stroke.size()
 	stroke.add(pen, t)
 	if trace != null and is_instance_valid(trace):
 		trace.add_point(pen)
 	cam.overlay.pen = pen
 
 
+## Play clock: the OS hands a frame's mouse samples over in one batch, all stamped at nearly the same instant; the
+## mouse moved them over the frame, so they are spread evenly from the previous frame's dispatch to their own (the
+## recognizer's speed and pauses read these times). A frame with no samples still moves the start of the next batch
+## on (a pause stays a pause). The physics clock (frame_clock: tests, probes, bots) stamps each sample itself.
+func _spread_batch() -> void:
+	if frame_clock or stroke == null:
+		return
+	var tb := now() - _t0
+	if _batch_from >= 0 and _batch_from < stroke.size():
+		var n := stroke.size() - _batch_from
+		var last := stroke.times[stroke.size() - 1]
+		var floor_t := stroke.times[_batch_from - 1] if _batch_from > 0 else 0.0
+		var ta := maxf(_prev_dispatch, floor_t)
+		if last > ta:
+			for j in n:
+				stroke.times[_batch_from + j] = ta + (last - ta) * float(j + 1) / float(n)
+		tb = maxf(tb, last)
+	_batch_from = -1
+	_prev_dispatch = tb
+
+
+func _process(_dt: float) -> void:
+	if drawing:
+		_spread_batch()
+
+
 ## The button came up: the stroke is done.
 func release() -> void:
 	if not drawing:
 		return
+	_spread_batch()
 	var last := stroke.times[stroke.times.size() - 1]
 	stroke.released_at = maxf(now() - _t0, last)
+	var s := _end_stroke(false)
+	stroke_released.emit(s, lock_point)
+
+
+## The stroke is dropped, no spell (the middle button, Esc, the wand lost from the drawing hand): the trace greys and fades.
+func cancel() -> void:
+	if not drawing:
+		return
+	_spread_batch()
+	var last := stroke.times[stroke.times.size() - 1]
+	stroke.released_at = maxf(now() - _t0, last)
+	var s := _end_stroke(true)
+	stroke_cancelled.emit(s, lock_point)
+
+
+func _end_stroke(grey: bool) -> Stroke:
 	drawing = false
 	cam.frozen = false
 	wizard.aim_point = null
 	if trace != null and is_instance_valid(trace):
+		if grey:
+			trace.set_trace_color(Color.hex((Tuning.i("trace.cancel_hex") << 8) | 0xff))
 		trace.release()
 	trace = null
 	rune.visible = false
@@ -180,7 +253,8 @@ func release() -> void:
 	last_stroke = stroke
 	var s := stroke
 	stroke = null
-	stroke_released.emit(s, lock_point)
+	_batch_from = -1
+	return s
 
 
 func _physics_process(dt: float) -> void:
@@ -192,6 +266,9 @@ func _physics_process(dt: float) -> void:
 		# A left-handed wizard holds his wand in his left hand.
 		if dominant_hand == Stroke.Hand.LEFT and wizard.f.weapons.get("R") != null and wizard.f.weapons.get("L") == null:
 			wizard.f.swap_hands()
+	# The wand left the drawing hand (cut off, knocked away): nothing to cast from, the stroke is dropped.
+	if drawing and stroke != null and not holds_wand(stroke.hand):
+		cancel()
 	var fwd := cam.flat_forward()
 	var right := cam.flat_right()
 	var v := fwd * (float(keys.w) - float(keys.s)) + right * (float(keys.d) - float(keys.a))
