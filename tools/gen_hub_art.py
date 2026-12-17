@@ -1338,6 +1338,7 @@ CHUNKS.update({
     "hub_door_leaf": dict(k=8, seed=81, fresh=(0.7, 0.55, 0.38)),
     "hub_plaque": dict(k=4, seed=82, fresh=(0.3, 0.3, 0.32)),
     "hub_bell": dict(k=4, seed=83, fresh=(0.5, 0.4, 0.25)),
+    "hub_seal": dict(k=3, seed=84, fresh=(0.6, 0.2, 0.15)),
 })
 for _e in EMBLEMS:
     CHUNKS["hub_banner_" + _e] = dict(k=6, seed=90 + EMBLEMS.index(_e), fresh=(0.3, 0.3, 0.4), amount=0.2)

@@ -47,7 +47,9 @@ func piece(model: String, kind: String, pos: Vector3, yaw: float, shape: Shape3D
 	if not is_nan(rot.x):
 		b.rotation = rot
 	b.name = model.trim_prefix("hub_").capitalize().replace(" ", "")
-	if not _models_warm.has(model):
+	# The practice yard's props are struck all the time: their pieces are made ready now. Everything else reads its
+	# pieces at its first blow (the whole academy's would hold ~50 MB of chunk meshes and their shapes in memory).
+	if zone == "yard" and not _models_warm.has(model):
 		_models_warm[model] = true
 		Breakable.warm(model)
 	if dress.is_valid():

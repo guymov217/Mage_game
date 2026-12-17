@@ -83,7 +83,7 @@ var auto_tol := 0.6
 
 
 ## The hub under `parent`, with the player's wizard at `arrive` ("court": the arrival rondel; "hall": inside the great
-## hall's doors; "dais_<mode>": on that dais, facing the arch, back from a duel).
+## hall's doors; "dais_<mode>": on that dais, facing the arch, back from a duel; "yard": in the practice yard).
 static func open(parent: Node, headless: bool, arrive := "court") -> AcademyHub:
 	var h := AcademyHub.new()
 	parent.add_child(h)
@@ -124,6 +124,9 @@ func spawn_player(arrive: String) -> void:
 	if arrive == "hall":
 		at = HubKit.at(0, 28.5, hall_floor_y)
 		look = HubKit.at(0, 48, hall_floor_y)
+	elif arrive == "yard":
+		at = HubKit.at(-19.0, -9.0)
+		look = HubKit.at(-23.0, -11.0)
 	elif arrive.begins_with("dais_") and daises.has(arrive.trim_prefix("dais_")):
 		at = (daises[arrive.trim_prefix("dais_")].pos as Vector3)
 		look = HubKit.at(0, 48, hall_floor_y)
@@ -133,7 +136,7 @@ func spawn_player(arrive: String) -> void:
 	caster.stroke_released.connect(_on_stroke)
 	if ward != null and wizard.f != null:
 		ward.watch = wizard.f.torso
-	_arrive_t = 3.0 if arrive == "court" else 0.0
+	_arrive_t = 2.0 if arrive == "court" else 0.0
 
 
 ## Where the player stands (his trunk; the spawn before he is built).
@@ -242,7 +245,7 @@ func _ground() -> void:
 	var pm := PlaneMesh.new()
 	pm.size = Vector2(400, 400)
 	var m := StandardMaterial3D.new()
-	m.albedo_color = Color(0.035, 0.045, 0.04)
+	m.albedo_color = Color(0.016, 0.02, 0.017)
 	m.roughness = 1.0
 	pm.material = m
 	mi.mesh = pm
@@ -340,7 +343,7 @@ func _court() -> void:
 	for spec in [[-10.6, 3.0, 1, 0], [-10.6, 14.0, 1, 0], [10.6, 3.0, -1, 0], [10.6, 14.0, -1, 0]]:
 		kit.piece("hub_bench", "wood", HubKit.at(spec[0], spec[1]), HubKit.yaw_to(spec[2], spec[3]), HubKit.box(Vector3(2.0, 0.46, 0.44)), Vector3(0, 0.23, 0))
 	# Lamp posts along the brass lines (to one side, never on the line).
-	for spec in [[1.4, 7.0], [1.4, 14.5], [-6.0, 2.6], [-8.6, 7.9], [6.0, 2.6], [8.6, 7.9], [-5.2, -0.6], [5.2, -0.6]]:
+	for spec in [[3.2, 13.0], [-3.2, 13.0], [-6.0, 2.6], [-8.6, 7.9], [6.0, 2.6], [8.6, 7.9], [-5.2, -0.6], [5.2, -0.6]]:
 		_lamp_post(spec[0], spec[1])
 	# Banners beside the library and lab doors; plaques at the door jambs.
 	for sy in [-1.0, 1.0]:
@@ -448,6 +451,10 @@ func _hall() -> void:
 		spill.look_at(HubKit.at(0, 20.0, 0.0))
 		lights.append(spill)
 		_lamp(self, HubKit.at(0, 26.4, h + 3.2), Color(1.0, 0.68, 0.4), 2.2, 9.0)
+		# Inside the doors: the hall's warm depth, seen from the court through the portal.
+		for sx in [-4.0, 4.0]:
+			_lamp(self, HubKit.at(sx, 30.5, h + 3.5), Color(1.0, 0.66, 0.38), 4.0, 11.0)
+		_lamp(self, HubKit.at(0, 38.0, h + 5.0), Color(1.0, 0.7, 0.42), 3.0, 14.0)
 	for py in [29.5, 37.5, 45.5, 53.5]:
 		for sx in [-12.6, 12.6]:
 			var dress := func(b: Breakable) -> void:
@@ -878,7 +885,7 @@ func _process(dt: float) -> void:
 	if arrival_shimmer != null and _arrive_t > 0.0:
 		_arrive_t = maxf(0.0, _arrive_t - dt)
 		var m := (arrival_shimmer.mesh as QuadMesh).material as ShaderMaterial
-		m.set_shader_parameter("strength", clampf(_arrive_t / 1.5, 0.0, 1.0))
+		m.set_shader_parameter("strength", 0.5 * clampf(_arrive_t / 2.0, 0.0, 1.0))
 	if magister != null and magister.overlay != null:
 		magister.overlay.visible = in_yard() and not book_open
 

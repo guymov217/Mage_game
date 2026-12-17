@@ -261,7 +261,7 @@
   "hub.moon_energy": {"value": 0.55, "impl": true, "doc": "האקדמיה כתפריט: the moon"},
   "hub.lamp_energy": {"value": 1.6, "impl": true, "doc": "האקדמיה כתפריט: a lamp post's light"},
   "hub.lamp_range_m": {"value": 7.0, "impl": true, "doc": "האקדמיה כתפריט: and its reach"},
-  "hub.hall_glow_energy": {"value": 4.0, "impl": true, "doc": "האקדמיה כתפריט / hud_hub.md B3: the warm pool spilling from the hall's open doors (the main sign)"},
+  "hub.hall_glow_energy": {"value": 6.0, "impl": true, "doc": "האקדמיה כתפריט / hud_hub.md B3: the warm pool spilling from the hall's open doors (the main sign)"},
   "hub.pad_deadzone": {"value": 0.2, "impl": true, "doc": "ממשק / hud_hub.md B8: a gamepad stick below this is at rest"},
   "hub.pad_look_px_s": {"value": 900.0, "impl": true, "doc": "ממשק: the right stick at full tilt turns the camera like this many mouse pixels a second"},
   "hub.brazier_energy": {"value": 2.4, "impl": true, "doc": "האקדמיה כתפריט: a brazier's light"},
