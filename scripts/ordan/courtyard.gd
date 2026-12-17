@@ -18,6 +18,7 @@ var spawns: Array = []           # Marker3D: A then B
 var wizards: Array = []          # Wizard
 var matter: Matter               # (phase 3) the state of matter: burning and stone run here (Fire.tick, Stone.tick)
 var hits: HitQueue               # (phase 3) spell blows, at most one Fighter.apply_hit per wizard per step
+var cloth: ClothLayer             # the clothes as their own breakable layer (docs/tech/clothes.md)
 var training := false            # (phase 3) the training variant: a wooden practice screen stands in the yard (never ranked)
 var screens: Array = []          # (phase 3) Breakable wooden screens (the training variant's, or put by tests and probes)
 var fountain: StaticBody3D
@@ -55,6 +56,7 @@ func build(headless_: bool) -> void:
 	Wizard.stage(self, headless)
 	matter = Matter.attach(self)
 	hits = HitQueue.attach(self)
+	cloth = ClothLayer.attach(self)
 	_light()
 	_floor()
 	_perimeter()

@@ -95,6 +95,8 @@ static func apply(ev: HitEvent, f: Fighter, part: VoxelPart, J := -1.0, face: Va
 	if f == null or not is_instance_valid(f) or part == null or not is_instance_valid(part):
 		return {}
 	var h := hit_dict(ev, part, J, face)
+	if ev.kind == "push" and ClothLayer.on():
+		h.impulse = float(h.impulse) * ClothLayer.push_k(f)   # (a soaked robe weighs him down: pushed less)
 	var res: Dictionary = {}
 	if float(h.impulse) > 0.0:
 		res = f.apply_hit(part, h)
@@ -115,7 +117,11 @@ static func element_side(ev: HitEvent, f: Fighter, part: VoxelPart, at: Vector3)
 	if ev.kind == "burn" and heat <= 0.0:
 		heat = 1.0
 	if heat > 0.0:
-		if not Fire.add_spot(part, "fire", Tuning.f("matter.burn_spot_s") * heat, at).is_empty():
+		# (The cloth burns before the skin: where his robe is whole and dry the fire takes it, ClothLayer; wet, it steams;
+		# where it is gone, the flesh, as before.)
+		if ClothLayer.ignite(f, part, at, heat):
+			side.append("burn")
+		elif not Fire.add_spot(part, "fire", Tuning.f("matter.burn_spot_s") * heat, at).is_empty():
 			side.append("burn")
 		if m != null:
 			m.add_part(part, "heat", heat)
@@ -128,12 +134,15 @@ static func element_side(ev: HitEvent, f: Fighter, part: VoxelPart, at: Vector3)
 		if f != null and is_instance_valid(f):
 			f.slow(t, Tuning.f("matter.chill_slow"))
 		side.append("cold")
+		ClothLayer.frost(f, part, at, k)
 		if m != null:
 			m.add_part(part, "cold", k)
 	if ev.wet > 0.0 and m != null:
 		m.wet_part(part, ev.wet)
+		ClothLayer.soak(f, part, at, ev.wet)
 		side.append("wet")
 	if absf(ev.charge_e) > 0.0 and m != null:
 		m.add_part(part, "charge", ev.charge_e)
+		ClothLayer.scorch(f, part, at, ev.charge_e)
 		side.append("charge")
 	return side

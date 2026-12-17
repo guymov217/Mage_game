@@ -132,6 +132,7 @@ func wet_part(part: VoxelPart, amount: float) -> void:
 ## The fire (and acid) on a part put out at once (Throwables.douse, throwables.gd:2042: the flames already in the air go
 ## with it, what burned cools to char). True when anything was burning.
 static func douse_part(p: VoxelPart) -> bool:
+	ClothLayer.douse(p)   # (the fire on his cloth there goes out too)
 	if p.spots.is_empty():
 		return false
 	var keep: Array = p.spots.filter(func(s): return s.kind != "fire" and s.kind != "acid")
