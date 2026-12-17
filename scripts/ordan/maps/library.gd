@@ -1,0 +1,696 @@
+class_name GreatLibrary
+extends Node3D
+## The Great Library, the second map (docs/DESIGN.md "המפות": wooden shelves and paper that burn fast, balconies and
+## ladders, books that can be animated; ranked; favours fire and animation. Art direction: docs/maps/great_library.md).
+## A tall reading hall at night: a stone nave between two arcades, wooden galleries of books over the aisles, a barrel
+## vault, the moon through the north clerestory, three iron chandeliers, a stone cistern of rainwater in the middle.
+## The same public face as Courtyard (open, build, spawn_duelists, play; spawns, wizards, water, cam, magister, caster,
+## cover, floor_body), so the wizards, the camera and the casting run in it unchanged.
+##
+## The PvP rules ("כללי בניית מפות ל-PvP", tests/test_map_library.gd):
+##   - a water source: the cistern's water, an Area3D in group "water_source", equidistant from both spawns;
+##   - 6 cover pieces (2 reading tables, 4 tall bookcases), Breakable "wood" x lib.cover_hp_mul: each survives one strong
+##     hit (cover.strong_hit_J) and falls on the second; a bookcase hit once LEANS away from the blow (its collider too),
+##     trickles dust and creaks: the hazard marked in colour and sound (group "hazard");
+##   - no hiding place: the aisles are closed by a 1 m stone parapet; only the cover hides a wizard;
+##   - an unbreakable stone floor everywhere a wizard walks (what looks like wood burns, what looks like stone does not);
+##   - symmetric spawns 12 m apart (duel.spawn_distance_m); every collider and Breakable has its point-symmetric twin.
+## Everything wooden is Breakable "wood" in group "flammable", meta "burn_mul" (lib.paper_burn_mul where it holds books
+## or paper) for p3's PropFire. Book chunks are tagged `_bk`; 24 loose books are Marker3D in group "animatable_book".
+## Headless builds the same colliders and Breakables in the same order; only drawing (models, lights' motion, water,
+## glass, shafts, dust) is skipped.
+
+const SHADERS := "res://scripts/ordan/maps/"
+const MAP_LAYER := 2             # the map's drawing (visual layer 2); the wizards stay on layer 1
+
+var headless := true
+var spawns: Array = []           # Marker3D: A then B
+var wizards: Array = []          # Wizard
+var water: Area3D
+var cistern: StaticBody3D
+var cam: Camera3D
+var floor_body: StaticBody3D
+var magister: MagisterCam
+var caster: CasterInput
+var debug_click := true
+var cover: Array = []            # Breakable: the 2 tables, then the 4 bookcases
+var tables: Array = []
+var cases: Array = []
+var props: Array = []            # every Breakable of the map, in build order (cover first)
+var statics: Array = []          # every StaticBody3D of the map that is not a Breakable
+var lights: Array = []           # Light3D (the moon first)
+var books: Array = []            # Marker3D, group "animatable_book"
+var emitters: Array = []         # CPUParticles3D (dust)
+var leaned := {}                 # bookcase -> the lean's sign (it leaned once)
+var dressing: Node3D             # all the drawing (null when headless)
+var _flicker: Array = []         # [light, base energy, phase]
+var _chandeliers: Array = []
+var _creak_t := 0.0
+var _t := 0.0
+
+
+## The library built under `parent`, with its two duellists and the player on the first.
+static func open(parent: Node, headless_: bool) -> GreatLibrary:
+	var g := GreatLibrary.new()
+	parent.add_child(g)
+	g.build(headless_)
+	g.spawn_duelists()
+	g.play()
+	return g
+
+
+func play() -> void:
+	magister = MagisterCam.attach(wizards[0], true)
+	caster = CasterInput.attach(wizards[0], magister)
+	debug_click = false
+
+
+func build(headless_: bool) -> void:
+	headless = headless_
+	name = "GreatLibrary"
+	Breakable.quiet = headless
+	Wizard.stage(self, headless)
+	if not headless:
+		dressing = Node3D.new()
+		dressing.name = "Dressing"
+		add_child(dressing)
+	_light()
+	_floor()
+	_walls()
+	_arcades()
+	_cistern()
+	_cover()
+	_shelves()
+	_aisles()
+	_spawns()
+	_loose_books()
+	if not headless:
+		_dressing()
+		_atmosphere()
+		_map_layer(self)
+	cam = Camera3D.new()
+	cam.name = "Overview"
+	cam.fov = 60.0
+	add_child(cam)
+	cam.position = Vector3(-10.0, 6.5, 8.0)
+	cam.look_at(Vector3(0.0, 1.0, 0.0))
+	cam.current = true
+
+
+func spawn_duelists() -> void:
+	var a: Marker3D = spawns[0]
+	var b: Marker3D = spawns[1]
+	wizards.append(Wizard.spawn(self, a.position, b.position, Color.hex(Tuning.i("look.robe_a_hex") << 8 | 0xff), 0, "ice", "Wizard A", "adept"))
+	wizards.append(Wizard.spawn(self, b.position, a.position, Color.hex(Tuning.i("look.robe_b_hex") << 8 | 0xff), 1, "fire", "Wizard B", "master"))
+
+
+# ------------------------------------------------------------------------------------------------ light
+
+func _light() -> void:
+	var env_node := WorldEnvironment.new()
+	var e := Environment.new()
+	e.background_mode = Environment.BG_COLOR
+	e.background_color = Color(0.01, 0.012, 0.025)
+	e.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	e.ambient_light_color = Color(0.55, 0.5, 0.48)
+	e.ambient_light_energy = Tuning.f("lib.ambient_energy")
+	e.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+	e.tonemap_exposure = 1.1
+	e.glow_enabled = true
+	e.glow_intensity = 0.6
+	e.glow_bloom = 0.03
+	e.glow_hdr_threshold = 1.3
+	e.fog_enabled = true
+	e.fog_light_color = Color(0.09, 0.075, 0.06)
+	e.fog_density = 0.012
+	e.fog_height = 5.0
+	e.fog_height_density = -0.06
+	e.fog_sky_affect = 0.0
+	env_node.environment = e
+	add_child(env_node)
+	var moon := DirectionalLight3D.new()
+	moon.name = "Moon"
+	moon.light_color = Color(0.6, 0.68, 1.0)
+	moon.light_energy = Tuning.f("lib.moon_energy")
+	moon.shadow_enabled = true
+	moon.light_angular_distance = 1.5
+	moon.directional_shadow_max_distance = 45.0
+	moon.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
+	# Shining from the -z side (the north clerestory) toward +z, perpendicular to the duel axis: fair to both duellists.
+	moon.rotation = Vector3(deg_to_rad(Tuning.f("lib.moon_pitch_deg")), PI, 0.0)
+	add_child(moon)
+	lights.append(moon)
+	_key_lights()
+	var cy := Tuning.f("lib.chandelier_y_m")
+	var cx := Tuning.f("lib.chandelier_x_m")
+	for x in [0.0, -cx, cx]:
+		_omni("Chandelier", Vector3(x, cy - 0.15, 0.0), Color(1.0, 0.68, 0.38), Tuning.f("lib.chandelier_energy"), Tuning.f("lib.chandelier_range_m"), 1.1)
+	var zf := Tuning.f("lib.nave_half_z_m")
+	for px in [-9.0, -3.0, 3.0, 9.0]:
+		for sz in [-1.0, 1.0]:
+			_omni("Sconce", Vector3(px, 2.3, sz * (zf + 0.2)), Color(1.0, 0.64, 0.34), Tuning.f("lib.sconce_energy"), Tuning.f("lib.sconce_range_m"), 1.4)
+	for sx in [-1.0, 1.0]:
+		for sz in [-1.0, 1.0]:
+			_omni("Lantern", Vector3(sx * 4.5, 2.7, sz * 7.9), Color(1.0, 0.62, 0.32), Tuning.f("lib.lantern_energy"), Tuning.f("lib.lantern_range_m"), 1.5)
+
+
+## The wizards' key (docs/maps/great_library.md, gate 4's fallback; docs/style: readability before beauty): one soft
+## lamp in front of each spawn, toward the centre, that lights ONLY what is on visual layer 1 (the wizards; the map's
+## drawing is on MAP_LAYER): the duellist on that spawn is lit on his front, the side his foe sees, and his own camera
+## behind him sees his back unlit. Point- and mirror-symmetric (fair); it reaches no further than the spawn's end of
+## the hall. No shadow.
+func _key_lights() -> void:
+	var half := Tuning.f("duel.spawn_distance_m") * 0.5
+	for sx in [-1.0, 1.0]:
+		var k := OmniLight3D.new()
+		k.name = "WizardKey"
+		k.light_color = Color(1.0, 0.82, 0.64)
+		k.light_energy = Tuning.f("lib.key_energy")
+		k.omni_range = Tuning.f("lib.key_range_m")
+		k.omni_attenuation = 1.0
+		k.light_cull_mask = 1
+		k.shadow_enabled = false
+		k.light_specular = 0.15
+		k.position = Vector3(sx * (half - Tuning.f("lib.key_ahead_m")), Tuning.f("lib.key_y_m"), 0.0)
+		add_child(k)
+		lights.append(k)
+
+
+## Everything the map draws on MAP_LAYER (not layer 1): the wizards' key lights pass it by.
+func _map_layer(n: Node) -> void:
+	if n is VisualInstance3D and not (n is Light3D):
+		(n as VisualInstance3D).layers = MAP_LAYER
+	for c in n.get_children():
+		_map_layer(c)
+
+
+func _omni(nm: String, at: Vector3, col: Color, energy: float, rng: float, att: float) -> OmniLight3D:
+	var l := OmniLight3D.new()
+	l.name = nm
+	l.light_color = col
+	l.light_energy = energy
+	l.omni_range = rng
+	l.omni_attenuation = att
+	l.shadow_enabled = false
+	l.position = at
+	add_child(l)
+	lights.append(l)
+	_flicker.append([l, energy, float(lights.size()) * 1.7])
+	return l
+
+
+# ------------------------------------------------------------------------------------------------ the shell (static)
+
+func _static(nm: String, shape: Shape3D, at: Vector3) -> StaticBody3D:
+	var b := StaticBody3D.new()
+	b.name = nm
+	b.collision_layer = VoxelPart.LAYER_WORLD
+	b.collision_mask = 0
+	var cs := CollisionShape3D.new()
+	cs.shape = shape
+	b.add_child(cs)
+	add_child(b)
+	b.position = at
+	statics.append(b)
+	return b
+
+
+func _floor() -> void:
+	var sx := Tuning.f("lib.size_x_m")
+	var sz := Tuning.f("lib.size_z_m")
+	floor_body = _static("Floor", _box(Vector3(sx + 4.0, 1.0, sz + 4.0)), Vector3(0, -0.5, 0))
+
+
+func _walls() -> void:
+	var hx := Tuning.f("lib.size_x_m") * 0.5
+	var hz := Tuning.f("lib.size_z_m") * 0.5
+	var t := Tuning.f("lib.wall_t_m")
+	var h := Tuning.f("lib.vault_y_m") + 0.4
+	_static("WallN", _box(Vector3(hx * 2.0 + t * 2.0, h, t)), Vector3(0, h * 0.5, -hz - t * 0.5))
+	_static("WallS", _box(Vector3(hx * 2.0 + t * 2.0, h, t)), Vector3(0, h * 0.5, hz + t * 0.5))
+	_static("WallE", _box(Vector3(t, h, hz * 2.0)), Vector3(hx + t * 0.5, h * 0.5, 0))
+	_static("WallW", _box(Vector3(t, h, hz * 2.0)), Vector3(-hx - t * 0.5, h * 0.5, 0))
+
+
+const PIERS := [-9.0, -6.0, -3.0, 0.0, 3.0, 6.0, 9.0]
+
+func _pier_hw(px: float) -> float:
+	return 0.6 if px == 0.0 else 0.3
+
+
+## Each arcade: piers (one box each, to the gallery), the parapet between them (one box per section, to the end walls),
+## the gallery floor over the aisle; and the spiral stairs in the aisle corners (decoration in this pass, but solid).
+func _arcades() -> void:
+	var hx := Tuning.f("lib.size_x_m") * 0.5
+	var hz := Tuning.f("lib.size_z_m") * 0.5
+	var az := Tuning.f("lib.arcade_z_m")
+	var gy := Tuning.f("lib.gallery_y_m")
+	var ph := Tuning.f("lib.parapet_h_m")
+	for sz in [-1.0, 1.0]:
+		for px in PIERS:
+			_static("Pier", _box(Vector3(_pier_hw(px) * 2.0, gy, 0.6)), Vector3(px, gy * 0.5, sz * az))
+		var edges := [-hx] + PIERS + [hx]
+		for k in edges.size() - 1:
+			var a: float = edges[k] + (0.0 if k == 0 else _pier_hw(edges[k]))
+			var b: float = edges[k + 1] - (0.0 if k == edges.size() - 2 else _pier_hw(edges[k + 1]))
+			_static("Parapet", _box(Vector3(b - a, ph, 0.3)), Vector3((a + b) * 0.5, ph * 0.5, sz * az))
+		_static("Gallery", _box(Vector3(hx * 2.0, 0.3, hz - az + 0.3)), Vector3(0, gy - 0.15, sz * (hz + az - 0.3) * 0.5))
+	for c in [Vector3(10.05, 0, -7.95), Vector3(-10.05, 0, 7.95), Vector3(-10.05, 0, -7.95), Vector3(10.05, 0, 7.95)]:
+		_static("Stair", _cyl(0.9, gy), c + Vector3(0, gy * 0.5, 0))
+
+
+func _cistern() -> void:
+	var r := Tuning.f("lib.cistern_r_m")
+	cistern = _static("Cistern", _cyl(r, 0.52), Vector3(0, 0.26, 0))
+	water = Area3D.new()
+	water.name = "Water"
+	water.add_to_group("water_source")
+	water.collision_layer = 0
+	water.collision_mask = VoxelPart.LAYER_BODY | VoxelPart.LAYER_WEAPON | VoxelPart.LAYER_DEBRIS
+	var wcs := CollisionShape3D.new()
+	wcs.shape = _cyl(Tuning.f("lib.water_r_m"), 0.35)
+	wcs.position = Vector3(0, Tuning.f("lib.water_y_m") - 0.175, 0)
+	water.add_child(wcs)
+	add_child(water)
+
+
+# ------------------------------------------------------------------------------------------------ what breaks and burns
+
+## A wooden Breakable of the map: group "flammable", its burn multiplier (paper burns fast), and its twin through the
+## centre made right after it by the callers (point symmetry).
+func _wood(model: String, at: Vector3, yaw: float, shape: Shape3D, shape_at: Vector3, hp_mul: float, paper: bool) -> Breakable:
+	var b := Breakable.make(self, model, "wood", at, yaw, shape, shape_at, [], {}, not headless, hp_mul)
+	b.add_to_group("flammable")
+	b.set_meta("burn_mul", Tuning.f("lib.paper_burn_mul") if paper else 1.0)
+	b.set_meta("material", "paper" if paper else "wood")
+	props.append(b)
+	if b.visual != null and not (model in ["lib_table", "lib_bookcase"]):
+		_no_shadow(b.visual)   # (out of the moon's way: the shadow passes skip them)
+	return b
+
+
+func _cover() -> void:
+	var hp := Tuning.f("lib.cover_hp_mul")
+	var tx := Tuning.f("lib.table_x_m")
+	for sx in [-1.0, 1.0]:
+		var t := _wood("lib_table", Vector3(sx * tx, 0, 0), 0.0 if sx < 0.0 else PI, _box(Vector3(1.0, 1.0, 2.8)), Vector3(0, 0.5, 0), hp, true)
+		t.name = "Table"
+		t.broke.connect(_on_table_broke)
+		tables.append(t)
+		cover.append(t)
+	var cx := Tuning.f("lib.case_x_m")
+	var cz := Tuning.f("lib.case_z_m")
+	for p in [Vector3(-cx, 0, -cz), Vector3(cx, 0, cz), Vector3(cx, 0, -cz), Vector3(-cx, 0, cz)]:
+		var c := _wood("lib_bookcase", p, 0.0 if p.z < 0.0 else PI, _box(Vector3(2.4, 2.7, 0.6)), Vector3(0, 1.35, 0), hp, true)
+		c.name = "Bookcase"
+		c.hit.connect(_on_case_hit)
+		cases.append(c)
+		cover.append(c)
+	Breakable.warm("lib_table")
+	Breakable.warm("lib_bookcase")
+
+
+## The galleries' balustrades, the aisle wall shelves (ground and gallery level) and the end-wall shelves.
+func _shelves() -> void:
+	var hz := Tuning.f("lib.size_z_m") * 0.5
+	var hx := Tuning.f("lib.size_x_m") * 0.5
+	var az := Tuning.f("lib.arcade_z_m")
+	var gy := Tuning.f("lib.gallery_y_m")
+	for x in [-4.5, 4.5]:
+		for sz in [-1.0, 1.0]:
+			var b := _wood("lib_balustrade", Vector3(x * -sz, gy, sz * az), 0.0 if sz < 0.0 else PI, _box(Vector3(8.5, 1.0, 0.2)), Vector3(0, 0.5, 0), Tuning.f("lib.balustrade_hp_mul"), false)
+			b.name = "Balustrade"
+	for y in [0.0, gy]:
+		for x in [-4.5, 4.5]:
+			for sz in [-1.0, 1.0]:
+				var s := _wood("lib_shelf_wall", Vector3(x * -sz, y, sz * (hz - 0.225)), 0.0 if sz < 0.0 else PI, _box(Vector3(8.4, 2.9, 0.45)), Vector3(0, 1.45, 0), Tuning.f("lib.shelf_hp_mul"), true)
+				s.name = "WallShelf"
+	for z in [-4.85, 4.85]:
+		for sx in [1.0, -1.0]:
+			var e := _wood("lib_shelf_end", Vector3(sx * (hx - 0.225), 0, z * sx), -PI / 2.0 if sx > 0.0 else PI / 2.0, _box(Vector3(2.9, 3.2, 0.45)), Vector3(0, 1.6, 0), Tuning.f("lib.shelf_hp_mul"), true)
+			e.name = "EndShelf"
+	for m in ["lib_balustrade", "lib_shelf_wall", "lib_shelf_end"]:
+		Breakable.warm(m)
+
+
+## The aisle props that break (behind the parapet: out of a walking wizard's reach, hittable by spells over it), each
+## with its twin through the centre.
+const AISLE := [
+	["lib_cart", Vector3(-4.5, 0, -7.75), Vector3(1.0, 1.0, 0.5), true],
+	["lib_globe", Vector3(4.5, 0, -7.7), Vector3(0.8, 0.95, 0.8), false],
+	["lib_scroll_rack", Vector3(7.4, 0, -8.25), Vector3(1.0, 1.6, 0.45), true],
+	["lib_cabinet", Vector3(-1.6, 0, -8.2), Vector3(0.8, 1.35, 0.5), true],
+]
+
+func _aisles() -> void:
+	for spec in AISLE:
+		for twin in [false, true]:
+			var p: Vector3 = spec[1]
+			var at := Vector3(-p.x, p.y, -p.z) if twin else p
+			var sz: Vector3 = spec[2]
+			var b := _wood(String(spec[0]), at, PI if twin else 0.0, _box(sz), Vector3(0, sz.y * 0.5, 0), Tuning.f("lib.prop_hp_mul"), bool(spec[3]))
+			b.name = String(spec[0]).substr(4).capitalize().replace(" ", "")
+			Breakable.warm(String(spec[0]))
+
+
+func _spawns() -> void:
+	var half := Tuning.f("duel.spawn_distance_m") * 0.5
+	for i in 2:
+		var m := Marker3D.new()
+		m.name = "Spawn" + ("A" if i == 0 else "B")
+		var x := -half if i == 0 else half
+		m.position = Vector3(x, 0, 0)
+		m.rotation.y = atan2(-x, 0.0)
+		add_child(m)
+		spawns.append(m)
+
+
+## The loose books (docs/DESIGN.md: books that can be animated; marked, not animated yet): 6 on each reading table's
+## desks, 2 at each bookcase's foot (on the floor, outside the lane), 2 on each aisle cart. Point-symmetric.
+func _loose_books() -> void:
+	var n := 0
+	var desk := [Vector3(0.2, 0, 0.0), Vector3(0.2, 0, 0.42), Vector3(0.2, 0, 0.86), Vector3(-0.2, 0, -0.0), Vector3(-0.2, 0, -0.45), Vector3(-0.2, 0, -0.9)]
+	for t: Breakable in tables:
+		for p: Vector3 in desk:
+			var slope := atan(1.0 / 1.6)
+			var y := 0.78 + (0.4 - absf(p.x)) / 1.6 + 0.005
+			var local := Transform3D(Basis(Vector3(0, 0, 1), slope * signf(p.x)), Vector3(p.x, y, p.z))
+			n = _book(n, t.transform * local, "table", t)
+	for c: Breakable in cases:
+		for dx in [-0.6, 0.6]:
+			var local := Transform3D(Basis(Vector3.UP, 0.4 * dx), Vector3(dx, 0.0, 0.66))
+			n = _book(n, c.transform * local, "floor", null)
+	for b in props:
+		if (b as Breakable).model == "lib_cart":
+			for dx in [-0.22, 0.22]:
+				n = _book(n, (b as Breakable).transform * Transform3D(Basis(Vector3.UP, 0.2 + dx), Vector3(dx, 0.95, 0.0)), "cart", b)
+
+
+func _book(n: int, xf: Transform3D, on: String, holder: Variant) -> int:
+	var m := Marker3D.new()
+	m.name = "Book%02d" % n
+	m.add_to_group("animatable_book")
+	var size := "folio" if n % 5 == 4 else "octavo"
+	m.set_meta("id", n)
+	m.set_meta("size", size)
+	m.set_meta("on", on)
+	if holder != null:
+		m.set_meta("holder", (holder as Breakable).pid)
+	add_child(m)
+	m.transform = xf
+	books.append(m)
+	if not headless:
+		var v := VoxelArt.make("lib_book_" + "abcde"[n % 5])
+		if v != null:
+			m.add_child(v)
+	return n + 1
+
+
+## A table broken: the books on it drop where they lay (to the floor), they stay animatable.
+func _on_table_broke(t: Breakable) -> void:
+	for m: Marker3D in books:
+		if is_instance_valid(m) and int(m.get_meta("holder", -1)) == t.pid:
+			var p := m.global_position
+			m.global_position = Vector3(p.x, 0.0, p.z)
+			m.rotation = Vector3(0, m.rotation.y, 0)
+			m.set_meta("on", "floor")
+
+
+## The first strong blow on a bookcase: it leans away from the blow by lib.case_lean_deg about its foot (the body and so
+## its collider), and from then on it is a hazard, marked for both players: it trickles dust and creaks every few
+## seconds until it falls.
+func _on_case_hit(b: Breakable, _at: Vector3, J: float, dir: Vector3) -> void:
+	if b.broken or leaned.has(b) or J < Tuning.f("cover.strong_hit_J") * 0.75:
+		return
+	var local_dir := b.global_transform.basis.inverse() * dir
+	var side := signf(local_dir.z)
+	if side == 0.0:
+		side = 1.0
+	var pivot := Vector3(0, 0, side * 0.3)
+	var ang := deg_to_rad(Tuning.f("lib.case_lean_deg")) * side
+	b.transform = b.transform * Transform3D(Basis(), pivot) * Transform3D(Basis(Vector3(1, 0, 0), ang), Vector3.ZERO) * Transform3D(Basis(), -pivot)
+	leaned[b] = side
+	b.add_to_group("hazard")
+	b.set_meta("hazard_color", Color(0.6, 0.46, 0.3))
+	b.set_meta("hazard_sound", "scrape")
+	b.set_meta("hazard", "leaning")
+
+
+# ------------------------------------------------------------------------------------------------ drawing
+
+## Only what stands in the moonlight casts the moon's shadow (the walls, the vault, the arcades, the cover, the cistern):
+## the shadow passes render far less. The candles' lights cast none.
+func _no_shadow(n: Node) -> void:
+	if n is GeometryInstance3D:
+		(n as GeometryInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	for c in n.get_children():
+		_no_shadow(c)
+
+
+func _place(model: String, at: Vector3, yaw := 0.0, parent: Node = null, shadow := false) -> Node3D:
+	var v := VoxelArt.make(model)
+	if v == null:
+		return null
+	if not shadow:
+		_no_shadow(v)
+	(parent if parent != null else dressing).add_child(v)
+	v.position = at
+	v.rotation.y = yaw
+	return v
+
+
+func _dressing() -> void:
+	_place("lib_floor", Vector3.ZERO)
+	_place("lib_wall_side", Vector3.ZERO, 0.0, null, true)
+	_place("lib_wall_side", Vector3.ZERO, PI, null, true)
+	_place("lib_wall_end", Vector3.ZERO, 0.0, null, true)
+	_place("lib_wall_end", Vector3.ZERO, PI, null, true)
+	_place("lib_arcade", Vector3.ZERO, 0.0, null, true)
+	_place("lib_arcade", Vector3.ZERO, PI, null, true)
+	_place("lib_vault", Vector3.ZERO, 0.0, null, true)
+	_place("lib_vault", Vector3.ZERO, PI, null, true)
+	var c := _place("lib_cistern", Vector3.ZERO, 0.0, null, true)
+	if c != null:
+		c.reparent(cistern, false)
+		c.position = Vector3(0, -0.26, 0)
+	for sz in [-1.0, 1.0]:
+		_place("lib_basin", Vector3(0, 0, sz * 8.4), 0.0 if sz < 0.0 else PI)
+	for p in [Vector3(10.05, 0, -7.95), Vector3(-10.05, 0, 7.95), Vector3(-10.05, 0, -7.95), Vector3(10.05, 0, 7.95)]:
+		_place("lib_spiral", p, atan2(-p.x, -p.z))
+	var cy := Tuning.f("lib.chandelier_y_m")
+	var cx := Tuning.f("lib.chandelier_x_m")
+	for x in [0.0, -cx, cx]:
+		var ch := _place("lib_chandelier", Vector3(x, cy, 0.0), x * 0.3)
+		_chandeliers.append(ch)
+	var zf := Tuning.f("lib.nave_half_z_m")
+	for px in [-9.0, -3.0, 3.0, 9.0]:
+		for sz in [-1.0, 1.0]:
+			_place("lib_sconce", Vector3(px, 2.25, sz * zf), 0.0 if sz < 0.0 else PI)
+	for sx in [-1.0, 1.0]:
+		for sz in [-1.0, 1.0]:
+			_place("lib_lantern", Vector3(sx * 4.5, 3.2, sz * 7.9))
+	var gy := Tuning.f("lib.gallery_y_m")
+	for p in [Vector3(-4.5, gy, -7.3), Vector3(4.5, gy, 7.3), Vector3(4.5, gy, -7.3), Vector3(-4.5, gy, 7.3)]:
+		_place("lib_carrel", p, PI if p.z < 0.0 else 0.0)
+	_place("lib_desk", Vector3(0.0, gy, -7.7), PI)
+	_glass()
+	_water()
+
+
+## The window glass (lib_glass.gdshader): the north clerestory lit by the moon, the south barely, the round windows over
+## the doors dark. No shadow: the moon comes through.
+func _glass() -> void:
+	var sh: Shader = load(SHADERS + "lib_glass.gdshader")
+	for wx in [-4.5, -1.5, 1.5, 4.5]:
+		for sz in [-1.0, 1.0]:
+			_glass_quad(sh, Vector3(wx, 9.8, sz * 9.45), Vector2(1.4, 3.6), 0.0 if sz < 0.0 else PI, 0, 0.42 if sz < 0.0 else 0.16)
+	for sx in [-1.0, 1.0]:
+		_glass_quad(sh, Vector3(sx * 11.45, 8.3, 0), Vector2(3.6, 3.6), -PI / 2.0 * sx, 1, 0.13)
+
+
+func _glass_quad(sh: Shader, at: Vector3, size: Vector2, yaw: float, shape: int, glow: float) -> void:
+	var mi := MeshInstance3D.new()
+	var q := QuadMesh.new()
+	q.size = size
+	var m := ShaderMaterial.new()
+	m.shader = sh
+	m.set_shader_parameter("size_m", size)
+	m.set_shader_parameter("shape", shape)
+	m.set_shader_parameter("glow", glow)
+	q.material = m
+	mi.mesh = q
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	dressing.add_child(mi)
+	mi.position = at
+	mi.rotation.y = yaw
+
+
+## The cistern's water, the runnels' water under their grates, the catch basins', the two trickles from the spouts.
+func _water() -> void:
+	var sh: Shader = load(SHADERS + "lib_water.gdshader")
+	var wm := ShaderMaterial.new()
+	wm.shader = sh
+	var disc := MeshInstance3D.new()
+	var cm := CylinderMesh.new()
+	cm.top_radius = Tuning.f("lib.water_r_m")
+	cm.bottom_radius = cm.top_radius
+	cm.height = 0.01
+	cm.radial_segments = 48
+	cm.material = wm
+	disc.mesh = cm
+	disc.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	disc.position = Vector3(0, Tuning.f("lib.water_y_m"), 0)
+	dressing.add_child(disc)
+	for sz in [-1.0, 1.0]:
+		var rm := ShaderMaterial.new()
+		rm.shader = sh
+		rm.set_shader_parameter("flow", 0.08)
+		rm.set_shader_parameter("scale_m", 0.2)
+		rm.set_shader_parameter("alpha_", 1.0)
+		var strip := MeshInstance3D.new()
+		var pm := PlaneMesh.new()
+		pm.size = Vector2(0.3, 6.95)
+		pm.material = rm
+		strip.mesh = pm
+		strip.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		strip.position = Vector3(0, -0.035, sz * (1.25 + 6.95 * 0.5))
+		strip.rotation.y = 0.0 if sz > 0.0 else PI
+		dressing.add_child(strip)
+		# The trickle from the spout into the cistern: a thin falling ribbon.
+		var tr := MeshInstance3D.new()
+		var qm := QuadMesh.new()
+		qm.size = Vector2(0.03, 0.16)
+		var tm := ShaderMaterial.new()
+		tm.shader = sh
+		tm.set_shader_parameter("flow", 1.2)
+		tm.set_shader_parameter("scale_m", 0.05)
+		tm.set_shader_parameter("alpha_", 0.55)
+		tm.set_shader_parameter("deep", Color(0.2, 0.26, 0.28))
+		qm.material = tm
+		tr.mesh = qm
+		tr.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		tr.position = Vector3(0, 0.43, sz * 1.03)
+		tr.rotation.y = PI / 2.0
+		dressing.add_child(tr)
+
+
+## Moon shafts (four slanted prisms from the north windows to their floor patches, lib_shaft.gdshader) and two dust
+## emitters (the shafts, the central chandelier's pool): soft, slow, warm-neutral, lit by what lights them.
+func _atmosphere() -> void:
+	var sh: Shader = load(SHADERS + "lib_shaft.gdshader")
+	var pitch := deg_to_rad(-Tuning.f("lib.moon_pitch_deg"))
+	var d := Vector3(0, -sin(pitch), cos(pitch))
+	var hz := Tuning.f("lib.size_z_m") * 0.5
+	var box := BoxMesh.new()
+	box.size = Vector3.ONE
+	for wx in [-4.5, -1.5, 1.5, 4.5]:
+		# The beam's box: across the window (x), up the window (y), along the moonlight (z) far enough to reach the floor
+		# from the window's top; the shader ends it at whatever is in front.
+		var w := 1.25
+		var hgt := 3.3
+		var y0 := 8.1
+		var reach := (y0 + hgt) / sin(pitch) + 0.5
+		var bas := Basis(Vector3(w, 0, 0), Vector3(0, hgt, 0), d * reach)
+		var centre := Vector3(wx, y0 + hgt * 0.5, -hz) + d * reach * 0.5
+		var mi := MeshInstance3D.new()
+		mi.name = "Shaft"
+		mi.mesh = box
+		var m := ShaderMaterial.new()
+		m.shader = sh
+		m.set_shader_parameter("strength", Tuning.f("lib.shaft_strength"))
+		mi.material_override = m
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		dressing.add_child(mi)
+		mi.transform = Transform3D(bas, centre)
+	for spec in [[Vector3(0, 4.5, -2.6), Vector3(6.0, 3.5, 2.2)], [Vector3(0, 4.0, 0), Vector3(2.5, 3.0, 2.5)]]:
+		var p := CPUParticles3D.new()
+		p.amount = Tuning.i("lib.dust_count")
+		p.lifetime = 14.0
+		p.preprocess = 14.0
+		p.fixed_fps = 30
+		p.randomness = 1.0
+		p.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
+		p.emission_box_extents = spec[1]
+		p.direction = Vector3(0, 1, 0)
+		p.spread = 180.0
+		p.gravity = Vector3(0, -0.004, 0)
+		p.initial_velocity_min = 0.01
+		p.initial_velocity_max = 0.035
+		p.scale_amount_min = 0.6
+		p.scale_amount_max = 1.4
+		var qm := QuadMesh.new()
+		qm.size = Vector2(0.018, 0.018)
+		var mat := StandardMaterial3D.new()
+		mat.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+		mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		mat.albedo_color = Color(0.85, 0.8, 0.7, 0.35)
+		mat.roughness = 1.0
+		qm.material = mat
+		p.mesh = qm
+		p.position = spec[0]
+		p.seed = 7 + emitters.size()
+		p.use_fixed_seed = true
+		dressing.add_child(p)
+		emitters.append(p)
+
+
+func _process(dt: float) -> void:
+	if headless:
+		return
+	_t += dt
+	var fl := Tuning.f("lib.flicker")
+	for f in _flicker:
+		var l: Light3D = f[0]
+		var ph: float = f[2]
+		l.light_energy = float(f[1]) * (1.0 + fl * (0.6 * sin(_t * 6.3 + ph) + 0.4 * sin(_t * 15.1 + ph * 2.3)))
+	for i in _chandeliers.size():
+		var ch: Node3D = _chandeliers[i]
+		if ch != null:
+			ch.rotation.y = float(i) * 0.3 + deg_to_rad(0.5) * sin(_t * TAU * 0.05 + i)
+	# The leaning bookcases: dust trickles from their cornice and they creak (the hazard, marked for both players).
+	_creak_t += dt
+	if _creak_t >= Tuning.f("lib.creak_every_s"):
+		_creak_t = 0.0
+		for b in leaned.keys():
+			if is_instance_valid(b) and not (b as Breakable).broken:
+				var top: Vector3 = (b as Breakable).global_transform * Vector3(0, 2.6, 0.0)
+				if Fx.current != null:
+					Fx.current.burst("dust", top, 10, Vector3.DOWN, 0.5, Color(0.6, 0.46, 0.3, 0.35))
+				if Sfx != null:
+					Sfx.play("scrape", top, 0.35)
+
+
+# ------------------------------------------------------------------------------------------------ the debug click
+
+func _unhandled_input(ev: InputEvent) -> void:
+	if debug_click and ev is InputEventMouseButton and ev.pressed and ev.button_index == MOUSE_BUTTON_LEFT:
+		var c := get_viewport().get_camera_3d()
+		if c != null:
+			click_at(c, (ev as InputEventMouseButton).position)
+
+
+func click_at(camera: Camera3D, mp: Vector2) -> Breakable:
+	var from := camera.project_ray_origin(mp)
+	var dir := camera.project_ray_normal(mp)
+	var q := PhysicsRayQueryParameters3D.create(from, from + dir * Tuning.f("debug.click_ray_m"), VoxelPart.LAYER_WORLD)
+	var hit := get_world_3d().direct_space_state.intersect_ray(q)
+	if hit.is_empty():
+		return null
+	var b = hit.get("collider")
+	if b is Breakable and is_instance_valid(b) and not (b as Breakable).broken:
+		(b as Breakable).struck(hit.position, Tuning.f("debug.click_J"), dir)
+		return b
+	return null
+
+
+static func _box(sz: Vector3) -> BoxShape3D:
+	var b := BoxShape3D.new()
+	b.size = sz
+	return b
+
+
+static func _cyl(r: float, h: float) -> CylinderShape3D:
+	var c := CylinderShape3D.new()
+	c.radius = r
+	c.height = h
+	return c
