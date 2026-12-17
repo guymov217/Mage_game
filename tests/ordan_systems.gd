@@ -73,8 +73,9 @@ func _synth(seed_v: int, symbol: String, ending: String, size: float, noise: flo
 	return syn.draw(spec)
 
 
-## The first seed of the sloppy hand whose M this recognizer reads as a MIXTURE of fire with ice (deterministic: the same
-## seeds, the same readings), so the crooked cast is the one the phase gate names.
+## The first seed of the sloppy hand whose M or triangle this recognizer reads as a MIXTURE of fire with ice, the other
+## symbol a real second reading (0.3 or more: a glyph truly between the two; deterministic: the same seeds, the same
+## readings), so the crooked cast is the one the phase gate names.
 func _crooked() -> Stroke:
 	var rec := Recognizer.new()
 	var fallback: Stroke = null
@@ -86,7 +87,7 @@ func _crooked() -> Stroke:
 			if r.quality != RecognitionResult.Quality.MIXTURE or g.runner_up == "" or g.runner_up == "square" or g.symbol == "square":
 				continue
 			print("LOG crooked %s: seed %d reads %s %.2f, runner-up %s %.2f" % [sym, sd, g.symbol, g.confidence, g.runner_up, g.runner_up_confidence])
-			if [g.symbol, g.runner_up] in [["M", "triangle"], ["triangle", "M"]]:
+			if [g.symbol, g.runner_up] in [["M", "triangle"], ["triangle", "M"]] and g.runner_up_confidence >= 0.3:
 				return st
 			if fallback == null:
 				fallback = st
