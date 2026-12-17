@@ -88,4 +88,5 @@ test_cloth_wet
 test_cloth_ice
 test_cloth_hat
 test_cloth_determinism
-test_cloth_budget
+test_cloth_readability
+# (test_cloth_budget: a timing suite, run alone on a quiet machine)

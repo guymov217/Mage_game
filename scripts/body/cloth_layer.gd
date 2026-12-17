@@ -88,19 +88,6 @@ func _exit_tree() -> void:
 	pieces.clear()
 
 
-## The clock the costs are measured by: wall time, or (cpu_clock, Linux) this thread's own time on the CPU, which a
-## shared machine's other work does not add to (the budget suite's measure).
-static var cpu_clock := false
-
-
-static func now_us() -> int:
-	if cpu_clock:
-		var fa := FileAccess.open("/proc/thread-self/schedstat", FileAccess.READ)
-		if fa != null:
-			return int(fa.get_line().get_slice(" ", 0)) / 1000
-	return Time.get_ticks_usec()
-
-
 static func on() -> bool:
 	return current != null and enabled and is_instance_valid(current)
 
@@ -198,7 +185,7 @@ static func _q3(v: Vector3) -> Vector3:
 ## A blow `hit` that landed on `part` of `f` (`res` what it did, `ctx` its numbers as apply_hit worked them: type, lp, ld,
 ## la, J, hardness, sharpness), split between the cloth and the flesh. The flesh's share is as it was; this is the cloth's.
 func on_hit(f: Fighter, part: VoxelPart, hit: Dictionary, res: Dictionary, ctx: Dictionary) -> void:
-	var t0 := ClothLayer.now_us()
+	var t0 := Time.get_ticks_usec()
 	var surf := surface(part)
 	var w := wizard_of(f)
 	var made := []
@@ -270,7 +257,7 @@ func on_hit(f: Fighter, part: VoxelPart, hit: Dictionary, res: Dictionary, ctx: 
 		opened += int(o.get("_opened", 0))
 		names.append(o.op)
 	res["cloth"] = {"ops": names, "opened": opened}
-	hit_us.append(ClothLayer.now_us() - t0)
+	hit_us.append(Time.get_ticks_usec() - t0)
 
 
 ## The way a slit runs on the cloth: along the blade (its axis), or across the blow where a spell's edge has no axis of
@@ -328,9 +315,9 @@ func _op(f: Fighter, surf: ClothSurface, kind: String, args: Dictionary) -> Dict
 	o["op"] = kind
 	o["q"] = ops.size()
 	ops.append(o.duplicate())
-	var t0 := ClothLayer.now_us()
+	var t0 := Time.get_ticks_usec()
 	o["_opened"] = apply_op(f, o)
-	var us := ClothLayer.now_us() - t0
+	var us := Time.get_ticks_usec() - t0
 	var st: Array = op_us.get(kind, [0, 0, 0])
 	op_us[kind] = [st[0] + 1, st[1] + us, maxi(st[2], us)]
 	return o
@@ -579,7 +566,7 @@ func _shatter(f: Fighter, surf: ClothSurface, o: Dictionary) -> int:
 static func sweep(f: Fighter, a: Vector3, b: Vector3, r: float, kind := "cut", heat := 0.0, edge := Vector3.ZERO) -> int:
 	if not on() or f == null or not is_instance_valid(f):
 		return 0
-	var t0 := ClothLayer.now_us()
+	var t0 := Time.get_ticks_usec()
 	var k := 0
 	var dir := (b - a).normalized() if a.distance_to(b) > 1e-5 else Vector3.DOWN
 	for p: VoxelPart in f.parts:
@@ -630,7 +617,7 @@ static func sweep(f: Fighter, a: Vector3, b: Vector3, r: float, kind := "cut", h
 				k += int(current._op(f, h, "hatcut", {"c": _q3(mid), "n": _q3(ha.cross(hl).normalized()), "wd": snappedf(maxf(r, h.lay.fsz), 0.0001)}).get("_opened", 0))
 			else:
 				k += int(current._op(f, h, "pierce", {"a": _q3(hinv * a), "b": _q3(hinv * b), "r": snappedf(r, 0.0001)}).get("_opened", 0))
-	current.sweep_us.append(ClothLayer.now_us() - t0)
+	current.sweep_us.append(Time.get_ticks_usec() - t0)
 	return k
 
 
@@ -905,7 +892,7 @@ static func push_k(f: Fighter) -> float:
 func _physics_process(dt: float) -> void:
 	if not _warm:
 		_prewarm()
-	var t0 := ClothLayer.now_us()
+	var t0 := Time.get_ticks_usec()
 	steps += 1
 	var every := 1.0 / maxf(1.0, Tuning.f("cloth.tick_hz"))
 	var due := 0
@@ -923,7 +910,7 @@ func _physics_process(dt: float) -> void:
 			_tick(s, every)
 	for s in gone:
 		surfaces.erase(s)
-	tick_us = ClothLayer.now_us() - t0
+	tick_us = Time.get_ticks_usec() - t0
 
 
 static func _busy(s: ClothSurface) -> bool:
@@ -1050,17 +1037,17 @@ func _front_out(s: ClothSurface, fr: Dictionary) -> void:
 # ------------------------------------------------------------------------------------------------ the drawing, each frame
 
 func _process(_dt: float) -> void:
-	var t0 := ClothLayer.now_us()
+	var t0 := Time.get_ticks_usec()
 	for s: ClothSurface in surfaces:
 		if not s.live():
 			continue
 		if s.lin_dirty:
 			s.linen_sync()
 		if s.dirty:
-			var u0 := ClothLayer.now_us()
+			var u0 := Time.get_ticks_usec()
 			s.upload()
-			upload_us.append(ClothLayer.now_us() - u0)
-	frame_us = ClothLayer.now_us() - t0
+			upload_us.append(Time.get_ticks_usec() - u0)
+	frame_us = Time.get_ticks_usec() - t0
 
 
 ## (FineBody: a voxel bared by a wound, covered again, or gone: the linen over it follows.)

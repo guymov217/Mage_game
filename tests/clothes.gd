@@ -31,6 +31,7 @@ var side := Vector3.RIGHT
 var cam_at := Vector3.ZERO
 var cam_look := Vector3.ZERO
 var log_t := 0.0
+var key: OmniLight3D
 
 const STILL := {"slit": 2.2, "sleeve": 1.3, "hem": 2.4, "burning": 2.6, "burnt": 7.0, "ice": 1.75, "wet": 2.0, "hat": 3.0, "deep": 1.6}
 
@@ -39,7 +40,7 @@ func _ready() -> void:
 	seed(7)
 	court = Courtyard.new()
 	add_child(court)
-	court.build(DisplayServer.get_name() == "headless")
+	_stage(DisplayServer.get_name() == "headless")
 	court.spawn_duelists()
 	cam = court.cam
 	w = court.wizards[1]
@@ -51,6 +52,33 @@ func _ready() -> void:
 	side = front.cross(Vector3.UP).normalized()
 
 
+## The courtyard's stage without its dressing (walls, fountain, columns, backdrop: a still close on a wizard does not show
+## them, and a drawn courtyard is more than a shared machine's memory holds beside the others): its light, its floor, the
+## spawns, the systems a blow goes through (Combat, Matter, HitQueue, ClothLayer), its camera.
+func _stage(headless_: bool) -> void:
+	court.headless = headless_
+	court.name = "Courtyard"
+	Breakable.quiet = headless_
+	Wizard.stage(court, headless_)
+	court.matter = Matter.attach(court)
+	court.hits = HitQueue.attach(court)
+	court.cloth = ClothLayer.attach(court)
+	court._light()
+	court._floor()
+	court._spawns()
+	court.cam = Camera3D.new()
+	court.cam.name = "Overview"
+	court.add_child(court.cam)
+	court.cam.current = true
+	# (A warm key light beside the camera: the night courtyard's fountain lamp is behind the stills.)
+	key = OmniLight3D.new()
+	key.light_color = Color(1.0, 0.86, 0.7)
+	key.light_energy = 1.6
+	key.omni_range = 6.0
+	key.shadow_enabled = true
+	court.add_child(key)
+
+
 ## The camera `d` m from `at` (world), from his front turned `turn` of the way to his side, `up` m above it.
 func _frame(at: Vector3, d: float, turn: float, up: float, fov := 40.0) -> void:
 	var way := (front * (1.0 - turn) + side * turn).normalized()
@@ -59,6 +87,7 @@ func _frame(at: Vector3, d: float, turn: float, up: float, fov := 40.0) -> void:
 	cam.global_position = cam_at
 	cam.look_at(cam_look)
 	cam.fov = fov
+	key.global_position = cam_at + side * 0.8 + Vector3(0, 0.9, 0)
 
 
 func _once(key: String, at_t: float) -> bool:
