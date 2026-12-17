@@ -1,0 +1,1152 @@
+class_name SpellFx
+extends Node3D
+## One played spell effect (bible 3, 4, 5): the five beats of a cast built from the toolkit's layers.
+##   core / body   VoxelShape (crisp school shapes: the charged orb, the travel body, the release pinpoint, rings, walls,
+##                 carved glyphs)
+##   secondaries   VoxelEmitter (FxRecipes per school and beat; the surface's own layer at impact)
+##   trail / beam  FxRibbon (the trail speaks)
+##   light         LightPool (budgeted, curved, value-capped)
+##   distortion    FxDistort (air, telekinesis, heat over great fire)
+##   decal         DecalPool
+##   sound         SoundCues, scheduled on the beat's own frame
+##   feel          FeelService (hitstop by the impact's energy, camera kick and trauma)
+## Forms: bolt (orb -> release N -> travel -> impact I -> tail), burst (gather -> cone), beam (orb -> strike -> sustain ->
+## retract), wall (orb -> comet -> rise row by row -> hold -> collapse), rune (orb -> dive -> carve row by row -> wait ->
+## trigger -> geyser). Variants: perfect, crumble, backfire, echo, mix:<school>.
+## Time: frames at 60 fps (bible units), counted from the effect's start; every beat fires exactly once, in order, however
+## the render rate or the slow-motion slices them. Positions move smoothly every render frame; textures step at 15 Hz.
+## World space: the director and this node sit at the origin, so children's local transforms are world transforms.
+
+const FPS := 60.0
+
+var director: VfxDirector
+var id := 0
+var school := "fire"
+var school2 := ""                  # a mixture's second school (trail and secondaries)
+var form := "bolt"
+var size := 1
+var charge := 1.0
+var variant := ""
+var surface := "stone"
+var from := Vector3.ZERO
+var to := Vector3.FORWARD
+var normal := Vector3.BACK
+var aim := Vector3.FORWARD
+var hold_frames := 24
+var on_impact: Callable
+var tip_fn: Callable
+var threat := false
+var J := 0.0
+var view := ""                     # "caster": the camera is the caster's (release kick); "victim": the target's
+var pal: VfxPalette
+
+var t := 0.0
+var f := 0                         # the last 60-fps frame processed
+var done := false
+var dim := 1.0
+var shed_count := 0               # times the governor took this effect's particles
+var beats := {}                    # name -> {f: effect frame, frame: director frame}
+var parts: Array = []              # {node, kind, t0, life, data}
+var _pending: Array = []           # delayed spawns: {at, key, beat, anchor, fwd, mult, follow}
+var phase := "charge"
+
+# derived
+var form_frames := 10
+var fire_f := 0
+var impact_f := 0
+var end_f := 0
+var speed := 22.0
+var body_m := 0.45
+var orb_m := 0.22
+var mult := 1.0                    # secondaries
+var light_k := 1.0
+var desat := 1.0
+var size_k := 1.0                  # variant size
+var _orb: VoxelShape = null
+var _fuse: VoxelShape = null
+var _body: VoxelShape = null
+var _pebbles: VoxelShape = null
+var _ribbons: Array = []
+var _lens: FxDistort = null
+var _light := -1
+var _contact_light := -1
+var _last_step := -1
+var _fuse_lit := -1
+var _wall: VoxelShape = null
+var _wall_rows := -1
+var _glyph: VoxelShape = null
+var _glyph_cells: Array = []
+var _glyph_n := -1
+var _t_formed := 0.0
+var _beam_tail := 1.0
+
+
+func setup(d: VfxDirector, id_: int, o: Dictionary) -> void:
+	director = d
+	id = id_
+	name = "SpellFx_%d" % id
+	pal = d.palette
+	school = String(o.get("school", "fire"))
+	form = String(o.get("form", "bolt"))
+	size = clampi(int(o.get("size", 1)), 0, 2)
+	var cr: Array = VfxData.arr("vfx.charge.range")
+	charge = clampf(float(o.get("charge", 1.0)), float(cr[0]), float(cr[1]))
+	variant = String(o.get("variant", ""))
+	surface = String(o.get("surface", "stone"))
+	from = o.get("from", Vector3(0, 1.4, 0))
+	to = o.get("to", from + Vector3(0, 0, -12))
+	aim = (to - from).normalized() if (to - from).length() > 0.001 else Vector3.FORWARD
+	normal = o.get("normal", -aim)
+	hold_frames = int(o.get("hold_frames", VfxData.i("vfx.form.bolt.hold_frames")))
+	hold_frames = mini(hold_frames, int(VfxData.f("vfx.orb.auto_fire_s") * FPS))
+	if o.has("on_impact"):
+		on_impact = o.on_impact
+	if o.has("tip"):
+		tip_fn = o.tip
+	threat = bool(o.get("threat", false))
+	view = String(o.get("view", ""))
+	if variant.begins_with("mix:"):
+		school2 = variant.substr(4)
+	var vv: Dictionary = VfxData.dict("vfx.variant")
+	if variant == "crumble":
+		size_k = float(vv.crumble.size)
+		desat = 1.0
+	elif variant == "echo":
+		size_k = float(vv.echo.size)
+	form_frames = int(VfxData.at("vfx.size.form_frames", size))
+	var ce := pow(charge, Tuning.f("spell.charge_radius_exp"))
+	body_m = VfxData.at("vfx.size.bolt_body_m", size) * ce * size_k
+	orb_m = VfxData.at("vfx.size.orb_m", size) * ce * size_k
+	speed = float(Tuning.arr("spell.bolt_speed_mps")[1]) * float(Tuning.arr("spell.size_speed")[size]) / pow(charge, Tuning.f("spell.charge_speed_exp"))
+	mult = FxRecipes.count_mult(size, charge) * (float(vv.echo.secondaries) if variant == "echo" else 1.0)
+	light_k = VfxData.at("vfx.size.light_mult", size) * sqrt(charge)
+	var mass := Tuning.f("spell.missile_mass_kg") * float(Tuning.arr("spell.size_mass")[size])
+	J = float(o.get("J", mass * speed))
+	fire_f = form_frames + hold_frames
+	if form == "burst":
+		fire_f = int(VfxData.dict("vfx.form.burst.frames").gather)
+	var tf := int(ceil((to - from).length() / speed * FPS))
+	impact_f = fire_f + maxi(1, tf)
+	director.governor.admit(id, "threat" if threat else "release", 0, 0, director.frame, threat)
+
+
+# ------------------------------------------------------------------------------------------------ the clock
+
+## One render frame: `dt` s of effect time (0 while a hitstop holds), `hold` the hitstop, `eye` the camera.
+func advance(dt: float, hold: bool, eye: Vector3) -> void:
+	if done:
+		return
+	for p: Dictionary in parts:
+		if p.node is VoxelEmitter:
+			(p.node as VoxelEmitter).step(dt, hold)
+	if hold:
+		return
+	t += dt
+	var nf := int(floorf(t * FPS + 0.0001))
+	while f < nf and not done:
+		f += 1
+		_frame(f)
+	_pending_spawns()
+	_continuous(dt, eye)
+	_animate_parts(dt)
+	if is_instance_valid(director):
+		var ne := 0
+		var nv := 0
+		for p: Dictionary in parts:
+			if p.node is VoxelEmitter:
+				ne += 1
+				nv += (p.node as VoxelEmitter).voxels
+		director.governor.set_load(id, ne, nv)
+		director.governor.set_aabb(id, AABB(to - Vector3.ONE, Vector3.ONE * 2.0) if phase != "charge" else AABB(from - Vector3.ONE * 0.5, Vector3.ONE))
+	if end_f > 0 and f >= end_f and parts.is_empty() and _pending.is_empty():
+		finish_now()
+
+
+func finish_now() -> void:
+	if done:
+		return
+	done = true
+	for h in [_light, _contact_light]:
+		if h > 0 and is_instance_valid(director):
+			director.lights.release(h)
+
+
+## The governor needed this effect's room for a higher one: its particles go (those alive and those still to come); the
+## body, ribbons, light, rings, decal and beats stay, so a missile in flight never vanishes. It is admitted again, empty,
+## at its present rank: what it spawns from now on asks for room like any other.
+func shed() -> void:
+	shed_count += 1
+	var k := 0
+	while k < parts.size():
+		var p: Dictionary = parts[k]
+		if p.node is VoxelEmitter:
+			_free(p.node)
+			parts.remove_at(k)
+			continue
+		k += 1
+	_pending.clear()
+	if is_instance_valid(director):
+		var kind := "threat" if threat and phase == "travel" else {"charge": "release", "travel": "travel", "impact": "impact", "tail": "tail"}.get(phase, "tail")
+		director.governor.admit(id, kind, 0, 0, director.frame, threat)
+
+
+func _beat(name_: String) -> void:
+	beats[name_] = {"f": f, "frame": director.frame if is_instance_valid(director) else 0}
+
+
+func beat_frame(name_: String) -> int:
+	return int((beats.get(name_, {}) as Dictionary).get("frame", -1))
+
+
+func _cue(cue: String, at: Vector3) -> void:
+	director.cues.schedule(cue, director.frame, at, id)
+
+
+func tip() -> Vector3:
+	if tip_fn.is_valid():
+		var v: Variant = tip_fn.call()
+		if v is Vector3:
+			return v
+	return from
+
+
+func orb_pos() -> Vector3:
+	return tip() + aim * (VfxData.f("vfx.orb.reach_m") + orb_m * 0.5)
+
+
+func _frame(k: int) -> void:
+	match form:
+		"burst":
+			_burst_frame(k)
+		"beam":
+			_charge_frame(k)
+			_beam_frame(k)
+		"wall":
+			_charge_frame(k)
+			_wall_frame(k)
+		"rune":
+			_charge_frame(k)
+			_rune_frame(k)
+		_:
+			_charge_frame(k)
+			_bolt_frame(k)
+
+
+# ------------------------------------------------------------------------------------------------ charge (draw, then aim)
+
+func _charge_frame(k: int) -> void:
+	if k == 1:
+		phase = "charge"
+		_spawn("gather", "gather", orb_pos(), aim, 1.0, "")
+		_orb = VoxelShape.new()
+		_orb.name = "Orb"
+		add_child(_orb)
+		_orb.scale = Vector3.ONE * 0.01
+		_fuse = VoxelShape.new()
+		_fuse.name = "Fuse"
+		add_child(_fuse)
+		var li: Dictionary = VfxData.school(school, "light")
+		var hl: Array = VfxData.arr("vfx.orb.hand_light")
+		_light = director.lights.request("orb", pal.color(school, "light"), float(li.energy) * float(hl[0]) * light_k * 1.6, float(hl[1]), orb_pos(),
+			{"flicker_hz": float(li.flicker_hz), "flicker_amp": float(li.flicker_amp)})
+	if k == form_frames:
+		_beat("orb")
+		_t_formed = t
+		_cue("orb_seat", orb_pos())
+		_spawn(school + ".orb", "orb", orb_pos(), aim, mult, "orb", true)
+		if school == "telekinesis":
+			_pebbles = VoxelShape.new()
+			add_child(_pebbles)
+			_lens = FxDistort.make("lens", orb_m * VfxData.f("vfx.distort.lens_radius_mult"), 0.0, pal.color(school, "core"), director.low_graphics)
+			add_child(_lens)
+		if variant == "perfect":
+			var pr := VoxelShape.new()
+			pr.set_cubes(VoxelShape.perfect_ring(1.0))
+			add_child(pr)
+			var rr: Array = VfxData.dict("vfx.variant").perfect.ring_m
+			_part(pr, "ring", 12.0 / FPS, {"r0": float(rr[0]), "r1": float(rr[1]), "at": orb_pos(), "axis": aim})
+			_cue("perfect", orb_pos())
+	if k == fire_f and _orb != null:
+		_orb_gone()
+
+
+func _orb_gone() -> void:
+	for n: Node in [_orb, _fuse, _pebbles]:
+		if n != null and is_instance_valid(n):
+			_free(n)
+	_orb = null
+	_fuse = null
+	_pebbles = null
+	if _lens != null and is_instance_valid(_lens) and form != "bolt":
+		_free(_lens)
+		_lens = null
+	_stop_follow("orb")
+
+
+func _orb_scale() -> float:
+	var ff := t * FPS
+	var pop: Array = VfxData.arr("vfx.orb.pop")
+	var pf: Array = VfxData.arr("vfx.orb.pop_frames")
+	if ff < float(form_frames):
+		return float(pop[0]) * ff / float(form_frames)
+	var a := ff - float(form_frames)
+	if a < float(pf[0]):
+		return lerpf(float(pop[0]), float(pop[1]), a / float(pf[0]))
+	if a < float(pf[0]) + float(pf[1]):
+		return lerpf(float(pop[1]), float(pop[2]), (a - float(pf[0])) / float(pf[1]))
+	return float(pop[2])
+
+
+func _update_orb(eye: Vector3) -> void:
+	if _orb == null:
+		return
+	var at := orb_pos()
+	var step := int(floorf(t * VfxData.f("vfx.texture_step_hz")))
+	if step != _last_step:
+		_last_step = step
+		var r := VfxSeed.rng(id, "orb_step", step)
+		_orb.set_cubes(VoxelShape.body(school, orb_m, "orb", r, pal))
+	var sc := _orb_scale()
+	var formed := t * FPS >= float(form_frames)
+	var since := maxf(0.0, t - _t_formed)
+	var auto_s := VfxData.f("vfx.orb.auto_fire_s")
+	var hz: Array = VfxData.arr("vfx.orb.pulse_hz")
+	var last := since > auto_s - VfxData.f("vfx.orb.fuse_last_s")
+	var levels := float(VfxData.i("vfx.orb.pulse_levels"))
+	var w := 0.5 + 0.5 * sin(TAU * float(hz[1] if last else hz[0]) * since)
+	var pulse := 0.85 + 0.3 * floorf(w * (levels - 1.0) + 0.5) / (levels - 1.0)
+	if variant == "perfect" and formed and since * FPS < float(VfxData.dict("vfx.variant").perfect.lift_frames):
+		pulse *= 1.3
+	var basis := _basis_fwd(aim)
+	if form == "beam":
+		basis = basis.scaled(Vector3(1, 1, 1.3))
+	if school == "earth":
+		basis = basis * Basis(Vector3.RIGHT, PI * 0.5 * floorf(t * FPS / 10.0))
+	elif school == "ice":
+		basis = basis * Basis(Vector3.FORWARD, PI * 0.25 * floorf(t * FPS / 15.0))
+	elif school == "water" or school == "fire":
+		basis = Basis.IDENTITY   # (fire rises and water drips: world up)
+	_orb.transform = Transform3D(basis.scaled(Vector3.ONE * maxf(sc, 0.01)), at)
+	_orb.set_fade(1.0, pulse * dim)
+	if _fuse != null and formed:
+		var frac := clampf(since / auto_s, 0.0, 1.0)
+		var lit := int(floorf(frac * float(VfxData.i("vfx.orb.fuse_voxels"))))
+		if lit != _fuse_lit:
+			_fuse_lit = lit
+			_fuse.set_cubes(VoxelShape.fuse(orb_m * 0.5 + 0.06, frac, pal.color(school, "core")))
+		_fuse.transform = Transform3D(_basis_fwd(aim), at)
+		_fuse.set_fade(1.0, 1.0)
+	if _pebbles != null:
+		var cubes := []
+		for k in 3:
+			var a := TAU * (0.5 * since + float(k) / 3.0)
+			cubes.append(VoxelShape.cube(Vector3(cos(a) * orb_m * 0.9, sin(a * 2.0) * 0.03, sin(a) * orb_m * 0.9), 0.04, Color(0.45, 0.43, 0.4), 0.0))
+		_pebbles.set_cubes(cubes)
+		_pebbles.position = at
+	if _lens != null and form != "bolt" or (_lens != null and phase == "charge"):
+		_lens.position = at
+	if _light > 0:
+		director.lights.move(_light, at)
+
+
+# ------------------------------------------------------------------------------------------------ bolt
+
+func _bolt_frame(k: int) -> void:
+	if k == fire_f:
+		if variant == "backfire":
+			_backfire()
+			return
+		_release(true)
+		phase = "travel"
+		director.governor.set_kind(id, "threat" if threat else "travel")
+		_body = VoxelShape.new()
+		_body.name = "Body"
+		add_child(_body)
+		var trail_school := school2 if school2 != "" else school
+		var rb := FxRibbon.make(trail_school, -1.0, id)
+		add_child(rb)
+		_ribbons.append(rb)
+		if school2 != "":
+			var rb2 := FxRibbon.make(school, -1.0, id + 1)
+			add_child(rb2)
+			_ribbons.append(rb2)
+		_spawn(trail_school + ".travel", "travel", from, aim, mult, "body", true)
+		var li: Dictionary = VfxData.school(school, "light")
+		if _light > 0:
+			director.lights.release(_light)
+		_light = director.lights.request("threat" if threat else "travel", pal.color(school, "light"), float(li.energy) * light_k, float(li.range), from,
+			{"flicker_hz": float(li.flicker_hz), "flicker_amp": float(li.flicker_amp)})
+		if school == "telekinesis" and _lens == null:
+			_lens = FxDistort.make("lens", body_m * 0.5 * VfxData.f("vfx.distort.lens_radius_mult"), 0.0, pal.color(school, "core"), director.low_graphics)
+			add_child(_lens)
+		elif school == "air":
+			_lens = FxDistort.make("ring", body_m * 0.7, 0.0, Color(0, 0, 0, 0), director.low_graphics)
+			add_child(_lens)
+	if variant == "backfire":
+		return
+	if k == impact_f - 1 and _body != null:
+		_body.scale = Vector3(1, 1, 1.0 - VfxData.f("vfx.form.bolt.squash"))
+	if k == impact_f:
+		_impact(to, normal, 1.0)
+		if _body != null:
+			_free(_body)
+			_body = null
+		if _lens != null:
+			_free(_lens)
+			_lens = null
+		_stop_follow("body")
+		if _light > 0:
+			director.lights.release(_light)
+			_light = -1
+		end_f = impact_f + int(VfxData.dict("vfx.form.bolt.frames").dissipate)
+
+
+## Release, frame N (bible 4.1): the white pinpoint (full on N, half by N+2), the school's release ring facing the aim, a
+## streak along it, the release secondaries, the light on its curve, the caster's kick, the sound on this very frame.
+func _release(ring_too: bool) -> void:
+	_beat("release")
+	var at := orb_pos()
+	_cue("release", at)
+	var pin := VoxelShape.new()
+	var v := float(VfxData.arr("vfx.voxel_m")[0])
+	var cubes := []
+	for p: Vector3 in VoxelShape.shell_cells(Vector3.ONE * 0.05 * (1.0 + 0.3 * float(size)), v):
+		cubes.append(VoxelShape.cube(p, v, pal.color(school, "core"), 4.0, 0.0))
+	pin.set_cubes(cubes)
+	pin.position = at
+	add_child(pin)
+	_part(pin, "flash", 4.0 / FPS, {})
+	if ring_too:
+		var rs := VoxelShape.new()
+		rs.set_cubes(VoxelShape.release_ring(school, 1.0, pal))
+		add_child(rs)
+		_part(rs, "ring", float(VfxData.dict("vfx.form.bolt.frames").ring) / FPS, {"r0": 0.15, "r1": VfxData.at("vfx.size.release_ring_m", size), "at": at + aim * 0.05, "axis": aim})
+		if school == "telekinesis":
+			var rs2 := VoxelShape.new()
+			rs2.set_cubes(VoxelShape.release_ring(school, 1.0, pal))
+			add_child(rs2)
+			_part(rs2, "ring", 9.0 / FPS, {"r0": 0.1, "r1": VfxData.at("vfx.size.release_ring_m", size) * 0.7, "at": at + aim * 0.12, "axis": aim})
+		if school == "air":
+			var dz := FxDistort.make("ring", VfxData.at("vfx.size.release_ring_m", size), 0.15, Color(0.88, 0.97, 0.93, 0.25), director.low_graphics)
+			dz.position = at
+			dz.grow = VfxData.f("vfx.distort.ring_speed_mps") * 0.25
+			add_child(dz)
+			_part(dz, "distort", 0.15, {})
+	# The streak: a short bright ribbon along the aim, thinning over 3 frames.
+	var st := FxRibbon.make(school, 0.06 + 0.02 * float(size), id + 7)
+	st.set_beam(true)
+	st.set_line(at + aim * VfxData.at("vfx.size.streak_m", size), at, 6)
+	add_child(st)
+	_part(st, "streak", float(VfxData.dict("vfx.form.bolt.frames").streak) / FPS, {})
+	_spawn(school + ".release", "release", at, aim, mult, "")
+	if variant == "crumble":
+		_spawn("fizzle", "crumble", at, aim, mult * float(VfxData.dict("vfx.variant").crumble.break_frac) * 2.0, "", false, float(VfxData.dict("vfx.variant").crumble.desat))
+	var li: Dictionary = VfxData.school(school, "light")
+	director.lights.request("release", pal.color(school, "light"), float(li.energy) * light_k * 1.5, float(li.range), at)
+	if view == "caster":
+		director.feel.release_kick(size, charge, form == "burst")
+
+
+func _backfire() -> void:
+	_beat("release")
+	var at := orb_pos()
+	_cue("misfire", at)
+	var bf: Dictionary = VfxData.dict("vfx.variant").backfire
+	_spawn(school + ".impact", "backfire", at, -aim, mult * float(bf.power), "")
+	_spawn("backfire_smoke", "backfire_smoke", at, -aim, 1.0, "")
+	var li: Dictionary = VfxData.school(school, "light")
+	director.lights.request("impact", pal.color(school, "light"), float(li.energy) * 0.8, float(li.range) * 0.7, at)
+	director.feel.add_trauma(float(VfxData.arr("vfx.cam.trauma_by_class")[2]))
+	_orb_gone()
+	end_f = fire_f + int(VfxData.dict("vfx.form.bolt.frames").dissipate)
+
+
+## Impact, peak frame I (bible 4.1): the core flash, the school's burst (and a mixture's second), the surface's own layer,
+## the light, the decal, the hitstop by its energy, the camera, the sound on this frame, and the real hit (on_impact: the
+## body and Breakable damage path).
+func _impact(at: Vector3, n: Vector3, scale_k: float) -> void:
+	_beat("impact")
+	phase = "impact"
+	director.governor.set_kind(id, "impact")
+	var k := scale_k * (float(VfxData.dict("vfx.variant").crumble.impact) if variant == "crumble" else 1.0)
+	_cue("impact", at)
+	var sc := "impact_" + surface
+	if director.cues.cues.has(sc):
+		_cue(sc, at)
+	var flash := VoxelShape.new()
+	var v := float(VfxData.arr("vfx.voxel_m")[1])
+	var cubes := []
+	for p: Vector3 in VoxelShape.shell_cells(Vector3.ONE * 0.15 * k * (1.0 + 0.4 * float(size)), v):
+		cubes.append(VoxelShape.cube(p, v, pal.color(school, "core"), 3.4, 0.0))
+	flash.set_cubes(cubes)
+	flash.position = at + n.normalized() * 0.08
+	add_child(flash)
+	_part(flash, "flash", 6.0 / FPS, {})
+	var m := mult * k
+	if school2 != "":
+		var split := float(VfxData.dict("vfx.variant").mixture.split)
+		_spawn(school + ".impact", "impact", at, n, m * split, "")
+		_spawn(school2 + ".impact", "impact2", at, n, m * (1.0 - split), "", false, 1.0, school2)
+	else:
+		_spawn(school + ".impact", "impact", at, n, m, "")
+	_spawn("surface." + surface, "surface", at, n, m, "")
+	_spawn(school + ".tail", "tail", at, n, m, "", false, 1.0, "", 6.0 / FPS)
+	_impact_school_extras(at, n, k)
+	var li: Dictionary = VfxData.school(school, "light")
+	director.lights.request("impact", pal.color(school, "light"), float(li.energy) * light_k * 1.6 * k, float(li.range) * (0.8 + 0.2 * float(size)), at + n.normalized() * 0.3,
+		{"flicker_hz": float(li.flicker_hz), "flicker_amp": float(li.flicker_amp)})
+	if surface in ["stone", "wood", "floor"]:
+		director.decals.place(String(VfxData.school(school, "decal")), at, n, VfxData.at("vfx.size.secondary_mult", size) * 0.6 + 0.4, id)
+	var flags := {"charge": charge, "great": size == 2 and charge >= VfxData.f("vfx.charge.hitstop_class_at")}
+	director.feel.hit(J * k, flags)
+	var klass := FeelService.klass_of(J * k, flags)
+	if view == "victim":
+		director.feel.victim_kick(klass, Vector3(aim.x, 0, aim.z))
+	else:
+		director.feel.impact_near(klass, director.eye_pos().distance_to(at))
+	if on_impact.is_valid():
+		on_impact.call(self, at, n, J * k)
+
+
+func _impact_school_extras(at: Vector3, n: Vector3, k: float) -> void:
+	var low := director.low_graphics
+	match school:
+		"air":
+			for r in 3:
+				var rs := VoxelShape.new()
+				rs.set_cubes(VoxelShape.ring(1.0, 40, float(VfxData.arr("vfx.voxel_m")[0]), pal.color("air", "body"), 1.0, Vector3.BACK))
+				add_child(rs)
+				_part(rs, "ring", (10.0 + 4.0 * float(r)) / FPS, {"r0": 0.1, "r1": (0.6 + 0.25 * float(r)) * k * VfxData.f("vfx.form.bolt.burst_m"), "at": at + n * (0.02 + 0.03 * float(r)), "axis": n, "delay": float(r) * 3.0 / FPS})
+			var dz := FxDistort.make("ring", 0.3, 0.3, Color(0.88, 0.97, 0.93, 0.2), low)
+			dz.position = at + n * 0.1
+			dz.grow = VfxData.f("vfx.distort.ring_speed_mps") * 0.4
+			add_child(dz)
+			_part(dz, "distort", 0.3, {})
+		"telekinesis":
+			for r in 2:
+				var rs := VoxelShape.new()
+				rs.set_cubes(VoxelShape.release_ring("telekinesis", 1.0, pal))
+				add_child(rs)
+				_part(rs, "ring", (18.0 + 6.0 * float(r)) / FPS, {"r0": 0.15, "r1": VfxData.f("vfx.distort.ripple_speed_mps") * (18.0 + 6.0 * float(r)) / FPS, "at": at + n * 0.03, "axis": n, "delay": float(r) * 6.0 / FPS})
+			var dz := FxDistort.make("lens", 0.5 * k, 0.45, pal.color("telekinesis", "core"), low)
+			dz.position = at + n * 0.1
+			add_child(dz)
+			_part(dz, "distort", 0.45, {})
+		"ice":
+			var spikes := VoxelShape.new()
+			spikes.set_cubes(_ice_spikes(VfxSeed.rng(id, "spikes")))
+			spikes.transform = Transform3D(_basis_up(n), at)
+			add_child(spikes)
+			_part(spikes, "spike", 2.0, {})
+		"fire":
+			if size == 2:
+				var dz := FxDistort.make("heat", 0.8, 1.2, Color(0, 0, 0, 0), low)
+				dz.position = at + Vector3.UP * 0.8
+				add_child(dz)
+				_part(dz, "distort", 1.2, {})
+
+
+## 3-5 short ice spikes growing out of the surface (local +Y = the surface normal).
+func _ice_spikes(r: RandomNumberGenerator) -> Array:
+	var out := []
+	var v := float(VfxData.arr("vfx.voxel_m")[1]) * 0.5
+	var n := r.randi_range(3, 5)
+	for s in n:
+		var a := TAU * float(s) / float(n) + r.randf() * 0.5
+		var base := Vector3(cos(a), 0, sin(a)) * r.randf_range(0.05, 0.22)
+		var lean := Vector3(cos(a), 0, sin(a)) * r.randf_range(0.2, 0.6)
+		var h := r.randi_range(4, 9)
+		for k in h:
+			var w := maxi(1, int(round(2.0 * (1.0 - float(k) / float(h)))))
+			var c := pal.color("ice", "accent") if k > h / 2 else pal.color("ice", "body")
+			var centre := base + (Vector3.UP + lean).normalized() * float(k) * v
+			for i in w:
+				for j in w:
+					out.append(VoxelShape.cube(centre + Vector3(float(i), 0, float(j)) * v, v, c, 0.45 if k < h - 1 else 2.5, 1.0))
+	return out
+
+
+# ------------------------------------------------------------------------------------------------ burst
+
+func _burst_frame(k: int) -> void:
+	if k == 1:
+		_spawn("gather", "gather", orb_pos(), aim, 1.0, "")
+	if k == fire_f:
+		_release(false)
+		phase = "impact"
+		var cone: Array = VfxData.arr("vfx.form.burst.cone")
+		var length := float(cone[0]) * float(Tuning.arr("spell.size_radius")[size])
+		var fr: Dictionary = VfxData.dict("vfx.form.burst.frames")
+		var v := length / (float(fr.front) / FPS)
+		var at := orb_pos()
+		for sp: Dictionary in FxRecipes.specs(school + ".impact", mult, pal, school, desat):
+			if bool(sp.get("world_up", false)):
+				continue
+			sp["spread"] = float(cone[1]) * 0.5
+			sp["speed"] = Vector2(v * 0.6, v)
+			sp["damping"] = maxf(float(sp.get("damping", 0.0)), 4.0)
+			sp["life"] = maxf(float(sp.life), float(fr.front + fr.hold) / FPS)
+			_spawn_spec(sp, "cone", at, aim, "", 0)
+		if school == "air" or school == "telekinesis":
+			for r in 3:
+				var rs := VoxelShape.new()
+				rs.set_cubes(VoxelShape.release_ring(school, 1.0, pal))
+				add_child(rs)
+				_part(rs, "ring", (8.0 + 3.0 * float(r)) / FPS, {"r0": 0.2, "r1": length * 0.5, "at": at, "axis": aim, "move": aim * length, "delay": float(r) * 3.0 / FPS})
+			var dz := FxDistort.make("ring" if school == "air" else "lens", 0.4, 0.3, pal.color(school, "core"), director.low_graphics)
+			dz.position = at + aim * length * 0.5
+			dz.grow = VfxData.f("vfx.distort.ring_speed_mps") * 0.3
+			add_child(dz)
+			_part(dz, "distort", 0.3, {})
+		var li: Dictionary = VfxData.school(school, "light")
+		director.lights.request("impact", pal.color(school, "light"), float(li.energy) * light_k * 1.4, float(li.range), at + aim * length * 0.4)
+		if (to - at).length() <= length + 0.3:
+			impact_f = fire_f + int(fr.front) / 2
+		else:
+			impact_f = -1
+		end_f = fire_f + int(fr.front) + int(fr.hold) + int(fr.dissipate)
+	if k == impact_f and impact_f > 0:
+		_beat("impact")
+		_cue("impact", to)
+		var sc := "impact_" + surface
+		if director.cues.cues.has(sc):
+			_cue(sc, to)
+		_spawn("surface." + surface, "surface", to, normal, mult, "")
+		if surface in ["stone", "wood", "floor"]:
+			director.decals.place(String(VfxData.school(school, "decal")), to, normal, 0.8, id)
+		director.feel.hit(J * 0.6, {"charge": charge})
+		if on_impact.is_valid():
+			on_impact.call(self, to, normal, J * 0.6)
+
+
+# ------------------------------------------------------------------------------------------------ beam
+
+func _beam_frame(k: int) -> void:
+	var fr: Dictionary = VfxData.dict("vfx.form.beam.frames")
+	var hold := int(VfxData.f("vfx.form.beam.hold_s") * FPS)
+	var reach_f := fire_f + int(fr.strike)
+	var stop_f := reach_f + hold
+	if k == fire_f:
+		_release(true)
+		phase = "travel"
+		var wm: Array = VfxData.arr("vfx.form.beam.width_m")
+		var sr := float(Tuning.arr("spell.size_radius")[size]) * pow(charge, Tuning.f("spell.charge_radius_exp"))
+		var body_rb := FxRibbon.make(school, float(wm[1]) * 2.0 * sr, id)
+		body_rb.set_beam(true)
+		add_child(body_rb)
+		var core_rb := FxRibbon.make(school, float(wm[0]) * 2.0 * sr, id + 3)
+		core_rb.set_beam(true)
+		core_rb.set_energy(3.0)
+		add_child(core_rb)
+		_ribbons = [body_rb, core_rb]
+		if _light > 0:
+			director.lights.release(_light)
+			_light = -1
+	if k == reach_f:
+		_beat("impact")
+		phase = "impact"
+		director.governor.set_kind(id, "impact")
+		_cue("impact", to)
+		var li: Dictionary = VfxData.school(school, "light")
+		_contact_light = director.lights.request("impact", pal.color(school, "light"), float(li.energy) * light_k * 1.4, float(li.range), to + normal * 0.3,
+			{"flicker_hz": float(li.flicker_hz), "flicker_amp": float(li.flicker_amp), "mult": 1.0})
+		director.feel.hit(J * 0.5, {"charge": charge})
+		if surface in ["stone", "wood", "floor"]:
+			director.decals.place(String(VfxData.school(school, "decal")), to, normal, 1.0, id)
+	var every := int(VfxData.f("vfx.form.beam.flower_every_s") * FPS)
+	if k >= reach_f and k < stop_f and (k - reach_f) % every == 0:
+		_spawn(school + ".impact", "flower", to, normal, mult / 3.0, "")
+		if (k - reach_f) % (every * 3) == 0:
+			_spawn("surface." + surface, "surface", to, normal, mult / 3.0, "")
+		if on_impact.is_valid():
+			on_impact.call(self, to, normal, J * 0.15)
+		if _contact_light > 0 and not director.lights.alive(_contact_light):
+			var li2: Dictionary = VfxData.school(school, "light")
+			_contact_light = director.lights.request("travel", pal.color(school, "light"), float(li2.energy) * light_k, float(li2.range), to + normal * 0.3)
+	if k == stop_f:
+		_spawn(school + ".impact", "final", to, normal, mult * 0.5, "")
+		_spawn(school + ".tail", "tail", to, normal, mult, "")
+		phase = "tail"
+		director.governor.set_kind(id, "tail")
+	if k == stop_f + int(fr.retract):
+		if _contact_light > 0:
+			director.lights.release(_contact_light)
+			_contact_light = -1
+		for rb: FxRibbon in _ribbons:
+			_part(rb, "fade", float(fr.dissipate) / FPS, {})
+		_ribbons = []
+		end_f = k + int(fr.dissipate)
+
+
+func _update_beam(eye: Vector3) -> void:
+	if form != "beam" or _ribbons.is_empty():
+		return
+	var fr: Dictionary = VfxData.dict("vfx.form.beam.frames")
+	var a := tip() + aim * 0.05
+	var ff := t * FPS
+	var front := clampf((ff - float(fire_f)) / float(fr.strike), 0.0, 1.0)
+	var stop_f := float(fire_f + int(fr.strike)) + VfxData.f("vfx.form.beam.hold_s") * FPS
+	var back := clampf((ff - stop_f) / float(fr.retract), 0.0, 1.0)
+	var head := a.lerp(to, front * (1.0 - back))   # (the far end retracts first, toward the wand)
+	var thin := 1.0 - 0.4 * back
+	for rb: FxRibbon in _ribbons:
+		rb.set_line(head, a, 10)
+		rb.scale = Vector3.ONE
+		rb.rebuild(eye)
+		rb.set_fade(thin * dim)
+	if _contact_light > 0:
+		director.lights.move(_contact_light, head + normal * 0.3)
+
+
+# ------------------------------------------------------------------------------------------------ wall
+
+func _wall_frame(k: int) -> void:
+	var fr: Dictionary = VfxData.dict("vfx.form.wall.frames")
+	var rise0 := fire_f + int(fr.arc)
+	var hold := int(VfxData.f("vfx.form.wall.hold_s") * FPS)
+	var fall0 := rise0 + int(fr.rise) + hold
+	if k == fire_f:
+		_release(false)
+		phase = "travel"
+		_body = VoxelShape.new()
+		_body.set_cubes(VoxelShape.body(school, orb_m, "orb", VfxSeed.rng(id, "comet"), pal))
+		add_child(_body)
+		var rb := FxRibbon.make(school, 0.08, id)
+		add_child(rb)
+		_ribbons = [rb]
+	if k == rise0:
+		_beat("impact")
+		phase = "impact"
+		if _body != null:
+			_free(_body)
+			_body = null
+		for rb: FxRibbon in _ribbons:
+			_part(rb, "fade", 0.2, {})
+		_ribbons = []
+		_cue("wall_rise", to)
+		_wall = VoxelShape.new()
+		_wall.name = "Wall"
+		add_child(_wall)
+		var fwd := Vector3(aim.x, 0, aim.z).normalized()
+		_wall.transform = Transform3D(_basis_fwd(fwd), Vector3(to.x, director.floor_y, to.z))
+		_spawn(school + ".impact", "skirt", Vector3(to.x, director.floor_y + 0.05, to.z), Vector3.UP, mult * 0.6, "")
+		var li: Dictionary = VfxData.school(school, "light")
+		_light = director.lights.request("travel", pal.color(school, "light"), float(li.energy) * light_k, float(li.range), to + Vector3.UP,
+			{"flicker_hz": float(li.flicker_hz), "flicker_amp": float(li.flicker_amp)})
+		if school == "air" or school == "telekinesis":
+			_lens = FxDistort.make("heat" if school == "air" else "lens", 1.1, 0.0, pal.color(school, "core"), director.low_graphics)
+			_lens.position = to + Vector3.UP * 0.95
+			add_child(_lens)
+	if k == fall0:
+		var c := Vector3(to.x, director.floor_y + 0.9, to.z)
+		_spawn(school + ".impact", "collapse", c, -Vector3(aim.x, 0, aim.z).normalized(), mult * 1.5, "")
+		_spawn(school + ".tail", "tail", Vector3(to.x, director.floor_y, to.z), Vector3.UP, mult, "")
+		phase = "tail"
+		director.governor.set_kind(id, "tail")
+	if k == fall0 + int(fr.collapse):
+		if _wall != null:
+			_free(_wall)
+			_wall = null
+		if _lens != null:
+			_free(_lens)
+			_lens = null
+		if _light > 0:
+			director.lights.release(_light)
+			_light = -1
+		end_f = k + 60
+
+
+func _update_wall(eye: Vector3) -> void:
+	if form != "wall":
+		return
+	var fr: Dictionary = VfxData.dict("vfx.form.wall.frames")
+	var ff := t * FPS
+	if _body != null:
+		var u := clampf((ff - float(fire_f)) / float(fr.arc), 0.0, 1.0)
+		var p := orb_pos().lerp(to, u) + Vector3.UP * sin(u * PI) * 0.8
+		_body.position = p
+		for rb: FxRibbon in _ribbons:
+			rb.push(p, t)
+			rb.rebuild(eye)
+	if _wall == null:
+		return
+	var rise0 := float(fire_f + int(fr.arc))
+	var fall0 := rise0 + float(fr.rise) + VfxData.f("vfx.form.wall.hold_s") * FPS
+	var sz: Array = VfxData.arr("vfx.form.wall.size_m")
+	var rows_total := 19
+	var up := clampf((ff - rise0) / float(fr.rise), 0.0, 1.0)
+	var down := clampf((ff - fall0) / float(fr.collapse), 0.0, 1.0)
+	var rows := int(round(float(rows_total) * up * (1.0 - down)))
+	var step := int(floorf(t * VfxData.f("vfx.texture_step_hz")))
+	if rows != _wall_rows or ((school == "fire" or school == "water" or school == "air") and step != _last_step):
+		_wall_rows = rows
+		_last_step = step
+		var length := float(sz[0]) * float(Tuning.arr("spell.size_radius")[size]) / float(Tuning.arr("spell.size_radius")[1])
+		_wall.set_cubes(wall_cubes(school, length, float(sz[1]), float(sz[2]), rows, rows_total, step, VfxSeed.rng(id, "wall", step), pal))
+	_wall.set_fade(1.0, dim)
+
+
+## A school's wall (bible 4.4), its lowest `rows` of `rows_total` risen; local frame: X along the wall, Y up, Z its depth.
+static func wall_cubes(sc: String, length: float, height: float, thick: float, rows: int, rows_total: int, step: int, r: RandomNumberGenerator, p: VfxPalette) -> Array:
+	var out := []
+	var v := height / float(rows_total)
+	var cols := int(length / v)
+	var depth := maxi(1, int(round(thick / v)))
+	for j in rows:
+		var y := (float(j) + 0.5) * v
+		for i in cols:
+			var x := (float(i) - float(cols - 1) * 0.5) * v
+			var top := j == rows - 1
+			match sc:
+				"fire":
+					var hmax := int(float(rows_total) * (0.55 + 0.45 * absf(sin(float(i) * 1.7 + float(step) * 0.9))))
+					if j > hmax or r.randf() < 0.35:
+						continue
+					var c := p.color("fire", "accent") if j < rows_total / 4 else (p.color("fire", "body") if j < hmax - 3 else p.color("fire", "edge"))
+					out.append(VoxelShape.cube(Vector3(x, y, 0), v, c, 1.7 if j < hmax - 3 else 1.0, 0.0))
+				"water":
+					var band := (j + step) % 5 == 0
+					var c := p.color("water", "core") if top else (p.color("water", "accent") if band else p.color("water", "body"))
+					out.append(VoxelShape.cube(Vector3(x, y, 0), v, c, 2.0 if top else (0.6 if band else 0.18), 1.0))
+				"earth":
+					for dk in depth:
+						var c: Color = [p.color("earth", "body"), p.color("earth", "accent"), p.color("earth", "edge")][r.randi_range(0, 2)]
+						out.append(VoxelShape.cube(Vector3(x, y, (float(dk) - float(depth - 1) * 0.5) * v), v * 0.9, c, 0.0, 1.0))
+					if i % 4 == 0 or j % 4 == 0:
+						out.append(VoxelShape.cube(Vector3(x, y, 0), v * 0.95, p.color("earth", "core"), 1.8, 0.0))
+				"air":
+					if i % 3 != 0 or (j + step * 2 + i) % 4 == 0:
+						continue
+					out.append(VoxelShape.cube(Vector3(x, y, 0), v * 0.5, p.color("air", "body"), 0.9, 0.0))
+				"ice":
+					var facet := (i + j) % 6 < 3
+					var edge := (i + j) % 6 == 0 or top
+					var c := p.color("ice", "edge") if edge else (p.color("ice", "accent") if facet else p.color("ice", "body"))
+					out.append(VoxelShape.cube(Vector3(x, y, 0), v, c, 0.55 if edge else (0.5 if facet else 0.3), 0.0 if edge else 1.0))
+					if r.randf() < 0.01:
+						out.append(VoxelShape.cube(Vector3(x, y, -v * 0.6), v * 0.5, p.color("ice", "core"), 3.0, 0.0))
+				_:
+					var frame_cell := i == 0 or i == cols - 1 or top or j == 0
+					if frame_cell:
+						out.append(VoxelShape.cube(Vector3(x, y, 0), v, p.color("telekinesis", "core") if (i + j) % 3 == 0 else p.color("telekinesis", "body"), 1.8, 0.0))
+	return out
+
+
+# ------------------------------------------------------------------------------------------------ rune
+
+func _rune_frame(k: int) -> void:
+	var fr: Dictionary = VfxData.dict("vfx.form.rune.frames")
+	var strike := fire_f + int(fr.dive)
+	var carved := strike + int(fr.carve)
+	var trig := carved + int(VfxData.f("vfx.form.rune.wait_s") * FPS)
+	var boom := trig + int(fr.trigger)
+	if k == fire_f:
+		_release(false)
+		phase = "travel"
+		_body = VoxelShape.new()
+		_body.set_cubes(VoxelShape.body(school, orb_m, "orb", VfxSeed.rng(id, "dive"), pal))
+		add_child(_body)
+		var rb := FxRibbon.make(school, 0.08, id)
+		add_child(rb)
+		_ribbons = [rb]
+	if k == strike:
+		if _body != null:
+			_free(_body)
+			_body = null
+		for rb: FxRibbon in _ribbons:
+			_part(rb, "fade", 0.2, {})
+		_ribbons = []
+		_cue("rune_carve", to)
+		_glyph_cells = VoxelShape.glyph_cells(school, VfxData.f("vfx.form.rune.glyph_m") * float(Tuning.arr("spell.size_radius")[size]) / float(Tuning.arr("spell.size_radius")[1]))
+		_glyph = VoxelShape.new()
+		_glyph.name = "Glyph"
+		_glyph.position = Vector3(to.x, director.floor_y, to.z)
+		add_child(_glyph)
+		_spawn("surface.stone", "carve", Vector3(to.x, director.floor_y + 0.02, to.z), Vector3.UP, 0.8, "")
+	if k == trig:
+		_beat("trigger")
+	if k == boom:
+		var at := Vector3(to.x, director.floor_y + 0.05, to.z)
+		surface = "floor"
+		var tmp := normal
+		normal = Vector3.UP
+		_spawn(school + ".release", "geyser_up", at, Vector3.UP, mult * 1.2, "")
+		_impact(at, Vector3.UP, 1.2)
+		normal = tmp
+		end_f = k + 120
+	if k == boom + 60 and _glyph != null:
+		_part(_glyph, "fade", 1.0, {})
+		_glyph = null
+
+
+func _update_rune() -> void:
+	if form != "rune":
+		return
+	var fr: Dictionary = VfxData.dict("vfx.form.rune.frames")
+	var ff := t * FPS
+	if _body != null:
+		var u := clampf((ff - float(fire_f)) / float(fr.dive), 0.0, 1.0)
+		_body.position = orb_pos().lerp(to, u * u)
+		for rb: FxRibbon in _ribbons:
+			rb.push(_body.position, t)
+			rb.rebuild(director.eye_pos())
+	if _glyph == null:
+		return
+	var strike := float(fire_f + int(fr.dive))
+	var carve := clampf((ff - strike) / float(fr.carve), 0.0, 1.0)
+	var n := int(floorf(carve * float(_glyph_cells.size())))
+	if n != _glyph_n:
+		_glyph_n = n
+		var v := float(VfxData.arr("vfx.voxel_m")[1])
+		var cubes := []
+		for k in n:
+			var c: Array = _glyph_cells[k]
+			cubes.append(VoxelShape.cube((c[0] as Vector3) + Vector3(0, 0.004, 0), v, pal.color(school, "body"), 1.6, 0.0))
+		_glyph.set_cubes(cubes)
+	var carved := strike + float(fr.carve)
+	var trig := carved + VfxData.f("vfx.form.rune.wait_s") * FPS
+	var e := 1.0
+	if ff >= carved and ff < trig:
+		var levels := float(VfxData.i("vfx.orb.pulse_levels"))
+		var w := 0.5 + 0.5 * sin(TAU * (ff - carved) / FPS / VfxData.f("vfx.form.rune.breathe_s"))
+		e = VfxData.f("vfx.form.rune.wait_energy") * (0.7 + 0.6 * floorf(w * (levels - 1.0) + 0.5) / (levels - 1.0))
+	elif ff >= trig:
+		e = clampf((ff - trig) / float(fr.trigger), 0.0, 1.0) * 2.0 + VfxData.f("vfx.form.rune.wait_energy")
+	_glyph.set_fade(1.0, e * dim)
+
+
+# ------------------------------------------------------------------------------------------------ every render frame
+
+func _continuous(_dt: float, eye: Vector3) -> void:
+	_update_orb(eye)
+	if form == "bolt" and _body != null:
+		var ff := t * FPS
+		var u := clampf((t - float(fire_f) / FPS) * speed / maxf((to - from).length(), 0.01), 0.0, 1.0)
+		var p := orb_pos().lerp(to, u) if ff < float(impact_f) else to
+		var step := int(floorf(t * VfxData.f("vfx.texture_step_hz")))
+		if step != _last_step or _body.count == 0:
+			_last_step = step
+			_body.set_cubes(VoxelShape.body(school, body_m, "travel", VfxSeed.rng(id, "body", step), pal))
+		var b := _basis_fwd(aim)
+		if school == "earth":
+			b = b * Basis(Vector3.RIGHT, -PI * 0.5 * floorf((ff - float(fire_f)) / float(VfxData.school("earth", "motion").rot_step_frames)))
+		var squash := _body.scale
+		_body.transform = Transform3D(b.scaled(squash if ff >= float(impact_f - 1) else Vector3.ONE), p)
+		_body.set_fade(1.0, dim * (1.15 if variant == "perfect" else 1.0))
+		_follow("body", p)
+		if _lens != null:
+			_lens.position = p
+		if _light > 0:
+			director.lights.move(_light, p)
+		for rb: FxRibbon in _ribbons:
+			rb.push(p, t)
+	else:
+		_follow("orb", orb_pos())
+	for rb: FxRibbon in _ribbons:
+		if form == "bolt":
+			if _body == null:
+				rb.age_out(t)
+			rb.rebuild(eye)
+			rb.set_fade(dim)
+	if form == "bolt" and _body == null and not _ribbons.is_empty() and phase != "travel":
+		var alive := _ribbons.filter(func(rb: FxRibbon) -> bool: return rb.pts.size() >= 2)
+		if alive.is_empty():
+			for rb: FxRibbon in _ribbons:
+				_free(rb)
+			_ribbons = []
+	_update_beam(eye)
+	_update_wall(eye)
+	_update_rune()
+
+
+# ------------------------------------------------------------------------------------------------ parts
+
+func _part(node: Node3D, kind: String, life: float, data: Dictionary) -> void:
+	parts.append({"node": node, "kind": kind, "t0": t, "life": life, "data": data})
+	if kind == "ring" or kind == "flash":
+		_animate_one(parts.back())
+
+
+var _dt := 0.0
+
+
+func _animate_parts(dt: float) -> void:
+	_dt = dt
+	var k := 0
+	while k < parts.size():
+		var p: Dictionary = parts[k]
+		if not is_instance_valid(p.node) or not _animate_one(p):
+			if is_instance_valid(p.node):
+				_free(p.node)
+			parts.remove_at(k)
+			continue
+		k += 1
+
+
+## Drives one part for its age; false once it is spent.
+func _animate_one(p: Dictionary) -> bool:
+	var age := t - float(p.t0)
+	var life := float(p.life)
+	var d: Dictionary = p.data
+	match String(p.kind):
+		"emitter":
+			var e: VoxelEmitter = p.node
+			return not e.finished()
+		"flash":
+			# full on its frame, half by +2 frames, gone by +4 (C1: an energy fade)
+			var s: VoxelShape = p.node
+			var fr := age * FPS
+			s.set_fade(pow(0.5, fr / 2.0) if fr < life * FPS else 0.0, dim)
+			s.scale = Vector3.ONE * (1.0 + 0.15 * fr)
+			return age < life
+		"ring":
+			var s: VoxelShape = p.node
+			var a := age - float(d.get("delay", 0.0))
+			if a < 0.0:
+				s.visible = false
+				return true
+			s.visible = true
+			var u := clampf(a / life, 0.0, 1.0)
+			var r := lerpf(float(d.r0), float(d.r1), 1.0 - (1.0 - u) * (1.0 - u))
+			var at: Vector3 = d.at
+			if d.has("move"):
+				at += (d.move as Vector3) * u
+			s.transform = Transform3D(_basis_fwd(d.axis).scaled(Vector3(r, r, 1.0)), at)
+			s.set_fade(1.0 - u, dim)
+			return a < life
+		"streak":
+			var rb: FxRibbon = p.node
+			var u := clampf(age / life, 0.0, 1.0)
+			rb.set_fade(1.0 - u)
+			rb.rebuild(director.eye_pos())
+			return age < life
+		"distort":
+			var dz: FxDistort = p.node
+			return dz.step(_dt)
+		"spike":
+			var s: VoxelShape = p.node
+			var g := clampf(age / 0.2, 0.0, 1.0)
+			s.scale = Vector3(1.0, floorf(g * 6.0) / 6.0 + 0.001, 1.0)
+			s.set_fade(clampf((life - age) / 0.5, 0.0, 1.0), dim)
+			return age < life
+		"fade":
+			var u := clampf(age / life, 0.0, 1.0)
+			if p.node is FxRibbon:
+				(p.node as FxRibbon).set_fade((1.0 - u) * dim)
+				if form == "bolt" or form == "wall" or form == "rune":
+					(p.node as FxRibbon).age_out(t)
+				(p.node as FxRibbon).rebuild(director.eye_pos())
+			elif p.node is VoxelShape:
+				(p.node as VoxelShape).set_fade(1.0 - u, dim)
+			return age < life
+	return age < life
+
+
+## Spawn a recipe's emitters at `anchor` facing `fwd` (-Z of the emitter = fwd unless the recipe keeps world axes).
+## follow: "orb" / "body" (a stream that rides it until it ends), or "".
+func _spawn(key: String, beat: String, anchor: Vector3, fwd: Vector3, m: float, follow: String, stream := false, desat_k := 1.0, sc := "", delay := 0.0) -> void:
+	var s := sc if sc != "" else school
+	if delay > 0.0:
+		_pending.append({"at": t + delay, "key": key, "beat": beat, "anchor": anchor, "fwd": fwd, "mult": m, "follow": follow, "school": s})
+		return
+	var sub := 0
+	for sp: Dictionary in FxRecipes.specs(key, m, pal, s, desat_k * desat):
+		if stream and not bool(sp.get("one_shot", true)) and not sp.has("emit_s"):
+			sp["emit_s"] = 1000.0   # (until the beat it rides ends)
+		var dl := float(sp.get("delay_s", 0.0))
+		if dl > 0.0:
+			_pending.append({"at": t + dl, "spec": sp, "beat": beat, "sub": sub, "anchor": anchor, "fwd": fwd, "follow": follow})
+		else:
+			_spawn_spec(sp, beat, anchor, fwd, follow, sub)
+		sub += 1
+
+
+func _spawn_spec(sp: Dictionary, beat: String, anchor: Vector3, fwd: Vector3, follow: String, sub: int) -> VoxelEmitter:
+	var world_up := bool(sp.get("world_up", false))
+	var b := Basis.IDENTITY if world_up else _basis_fwd(fwd)
+	var off: Vector3 = sp.get("offset", Vector3.ZERO)
+	var es := FxRecipes.emitter_spec(sp)
+	if bool(es.get("floor", false)):
+		es["floor_y"] = director.floor_y
+	var seed_ := VfxSeed.of(id, beat, sub)
+	var pl := VoxelEmitter.plan_of(es, seed_)
+	var adm := director.governor.grow(id, 1, int(pl.amount), director.frame)
+	for ev: int in adm.evict:
+		director.shed(ev)
+	if not bool(adm.ok):
+		return null
+	var vs := float(adm.scale) * (VfxData.f("vfx.budget.low_voxel_mult") if director.low_graphics else 1.0)
+	var e := VoxelEmitter.make(es, seed_, vs)
+	e.transform = Transform3D(b, anchor + b * off)
+	add_child(e)
+	if dim < 1.0:
+		e.set_dim(dim)
+	e.fire()
+	parts.append({"node": e, "kind": "emitter", "t0": t, "life": e.span, "data": {"follow": follow, "off": off, "basis": b}})
+	return e
+
+
+func _pending_spawns() -> void:
+	var k := 0
+	while k < _pending.size():
+		var p: Dictionary = _pending[k]
+		if t >= float(p.at):
+			if p.has("spec"):
+				_spawn_spec(p.spec, String(p.beat), p.anchor, p.fwd, String(p.follow), int(p.sub))
+			else:
+				_spawn(String(p.key), String(p.beat), p.anchor, p.fwd, float(p.mult), String(p.follow), false, 1.0, String(p.school))
+			_pending.remove_at(k)
+			continue
+		k += 1
+
+
+func _follow(what: String, at: Vector3) -> void:
+	for p: Dictionary in parts:
+		if p.kind == "emitter" and String(p.data.get("follow", "")) == what:
+			var e: VoxelEmitter = p.node
+			e.position = at + (p.data.basis as Basis) * (p.data.off as Vector3)
+
+
+func _stop_follow(what: String) -> void:
+	for p: Dictionary in parts:
+		if p.kind == "emitter" and String(p.data.get("follow", "")) == what:
+			var e: VoxelEmitter = p.node
+			if not e.one_shot:
+				e.emitting = false
+				e.span = e.age + e.lifetime
+			p.data.follow = ""
+
+
+func set_dim(d: float) -> void:
+	if is_equal_approx(d, dim):
+		return
+	dim = d
+	for p: Dictionary in parts:
+		if p.node is VoxelEmitter:
+			(p.node as VoxelEmitter).set_dim(d)
+
+
+## A basis whose -Z is `fwd` (+Y as close to up as it can be).
+static func _basis_fwd(fwd: Vector3) -> Basis:
+	var z := -fwd.normalized() if fwd.length() > 0.0001 else Vector3.BACK
+	var up := Vector3.UP if absf(z.y) < 0.98 else Vector3.FORWARD
+	var x := up.cross(z).normalized()
+	var y := z.cross(x).normalized()
+	return Basis(x, y, z)
+
+
+## A basis whose +Y is `n`.
+static func _basis_up(n: Vector3) -> Basis:
+	var y := n.normalized() if n.length() > 0.0001 else Vector3.UP
+	var ref := Vector3.FORWARD if absf(y.z) < 0.98 else Vector3.RIGHT
+	var x := ref.cross(y).normalized()
+	var z := x.cross(y).normalized()
+	return Basis(x, y, z)
+
+
+static func _free(n: Node) -> void:
+	if n == null or not is_instance_valid(n):
+		return
+	if n.get_parent() != null:
+		n.get_parent().remove_child(n)
+	n.free()   # (out of the tree first: freed at once, nothing left for a later frame)

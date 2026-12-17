@@ -1,0 +1,161 @@
+class_name VfxDirector
+extends Node3D
+## The one place spell effects are played from (bible 8.2 "fx_director"): it owns the light budget (LightPool), the decals
+## (DecalPool), the sound cue hooks (SoundCues), combat feel (FeelService: hitstop and camera) and the clutter governor,
+## counts rendered frames, and advances every live SpellFx once per frame in a fixed order (deterministic).
+##   var d := VfxDirector.attach(scene_root)
+##   d.play({"school": "fire", "form": "bolt", "size": 1, "charge": 1.0, "from": tip, "to": point, ...})
+## Frame order: feel (the hitstop counts down) -> effects advance (held while a hitstop freezes the peak) -> lights ->
+## decals -> sound cues (so a cue scheduled on an effect's beat plays on the same frame its picture changes) -> clutter.
+## Tests drive it by hand (manual = true; step(dt)) with no SceneTree.
+
+static var current: VfxDirector = null
+
+var low_graphics := false
+var manual := false
+var frame := 0
+var lights: LightPool
+var decals: DecalPool
+var cues: SoundCues
+var feel: FeelService
+var governor: ClutterGovernor
+var palette: VfxPalette
+var effects: Array = []            # SpellFx, in the order they were played
+var camera: Camera3D = null        # the eye ribbons face and shake applies to (null: the viewport's)
+var played := 0
+var history: Array = []            # the last effects that ended: {id, school, form, beats} (tests, the lab's report)
+const HISTORY_KEEP := 64
+var floor_y := 0.0
+var _next_id := 1
+
+
+static func attach(holder: Node, low_graphics_ := false) -> VfxDirector:
+	var d := VfxDirector.new(low_graphics_)
+	holder.add_child(d)
+	return d
+
+
+func _init(low_graphics_ := false) -> void:
+	name = "VfxDirector"
+	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF   # (drawn per rendered frame, not per physics tick)
+	low_graphics = low_graphics_
+	palette = VfxPalette.get_default()
+	lights = LightPool.new(low_graphics)
+	add_child(lights)
+	decals = DecalPool.new(low_graphics)
+	add_child(decals)
+	cues = SoundCues.new()
+	add_child(cues)
+	feel = FeelService.new()
+	add_child(feel)
+	governor = ClutterGovernor.new(low_graphics)
+	process_priority = 50   # (after the rigs and the bodies: effects read where things are this frame)
+
+
+func _enter_tree() -> void:
+	current = self
+
+
+func _exit_tree() -> void:
+	if current == self:
+		current = null
+
+
+## A new spell effect. opts (all optional but school/form): school, form (bolt, burst, beam, wall, rune), size (0..2),
+## charge (1..2.5), variant ("", perfect, crumble, backfire, echo, mix:<school>), from (the wand tip), to (the aim point),
+## normal (the surface's), surface (stone, wood, body, ward, floor, none), hold_frames (the orb's wait before it fires),
+## on_impact (Callable(fx, point, normal, J)), id (the spell's id: its seed), threat (aimed at the local player).
+func play(opts: Dictionary) -> SpellFx:
+	var fx := SpellFx.new()
+	var id := int(opts.get("id", _next_id))
+	_next_id = maxi(_next_id, id) + 1
+	fx.setup(self, id, opts)
+	add_child(fx)
+	effects.append(fx)
+	played += 1
+	return fx
+
+
+func _process(delta: float) -> void:
+	if not manual:
+		step(delta)
+
+
+## One rendered frame of `dt` seconds (game time: Engine.time_scale already in it).
+func step(dt: float) -> void:
+	frame += 1
+	feel.tick(dt)
+	var hold := feel.frozen
+	var eye := eye_pos()
+	for fx: SpellFx in effects.duplicate():
+		if is_instance_valid(fx):
+			fx.advance(0.0 if hold else dt, hold, eye)
+	var k := 0
+	while k < effects.size():
+		var fx: SpellFx = effects[k]
+		if not is_instance_valid(fx) or fx.done:
+			if is_instance_valid(fx):
+				history.append({"id": fx.id, "school": fx.school, "form": fx.form, "beats": fx.beats.duplicate(true)})
+				if history.size() > HISTORY_KEEP:
+					history.pop_front()
+				governor.release(fx.id)
+				_drop(fx)
+			effects.remove_at(k)
+			continue
+		k += 1
+	lights.tick(dt, hold)
+	decals.tick(dt)
+	cues.tick(frame)
+	if frame % 6 == 0:
+		var dims := governor.dims(frame)
+		for fx: SpellFx in effects:
+			fx.set_dim(float(dims.get(fx.id, 1.0)))
+
+
+## Where the viewer's eye is (ribbons face it).
+func eye_pos() -> Vector3:
+	var cam := camera
+	if cam == null and is_inside_tree():
+		cam = get_viewport().get_camera_3d()
+	if cam != null and is_instance_valid(cam) and cam.is_inside_tree():
+		return cam.global_position
+	return Vector3(0, 1.6, 6)
+
+
+## Ends an effect now (the governor evicted it, or the lab clears the stage).
+func kill(id: int) -> void:
+	for fx: SpellFx in effects:
+		if fx.id == id:
+			fx.finish_now()
+
+
+## The governor evicted an effect: it sheds its particles and keeps its body (SpellFx.shed).
+func shed(id: int) -> void:
+	for fx: SpellFx in effects:
+		if fx.id == id and is_instance_valid(fx) and not fx.done:
+			fx.shed()
+
+
+func clear() -> void:
+	for fx: SpellFx in effects:
+		if is_instance_valid(fx):
+			governor.release(fx.id)
+			_drop(fx)
+	effects.clear()
+	lights.clear()
+	decals.clear()
+	cues.clear()
+
+
+func live() -> int:
+	return effects.size()
+
+
+func _drop(n: Node) -> void:
+	if n.is_inside_tree():
+		n.get_parent().remove_child(n)
+		n.queue_free()
+	else:
+		if n.get_parent() != null:
+			n.get_parent().remove_child(n)
+		n.free()

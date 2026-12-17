@@ -1,0 +1,411 @@
+class_name VoxelShape
+extends MultiMeshInstance3D
+## A spell body rasterised on the effect-voxel grid (bible 1.2 "crisp shapes": tongues, slugs, blocks, spirals, shards and
+## lenses are stair-stepped cubes, never anti-aliased blobs). One shared material (fx_shape_voxel.gdshader); per cube its
+## colour, its emission (0 = shaded matter: earth, the water body, ice facets; > 0 = energy: cores, crests, seams, rims)
+## and whether it takes the world's bevel. The shape's fade is a per-node instance uniform (C1).
+## The rasterisers are static and deterministic: the same school, size, step and seed give the same cubes (tests compare).
+## Local frame: -Z is the way the spell travels (the nose), +Y is up.
+##   var cubes := VoxelShape.body("fire", 0.45, "travel", rng)
+##   shape.set_cubes(cubes)
+
+const SHADER := "res://art/shaders/vfx/fx_shape_voxel.gdshader"
+
+static var _mat: ShaderMaterial = null
+static var _mesh: BoxMesh = null
+
+var count := 0
+
+
+static func shared_material() -> ShaderMaterial:
+	if _mat == null:
+		_mat = ShaderMaterial.new()
+		_mat.shader = load(SHADER)
+		_mesh = BoxMesh.new()
+		_mesh.size = Vector3.ONE
+	return _mat
+
+
+func _init() -> void:
+	shared_material()
+	multimesh = MultiMesh.new()
+	multimesh.transform_format = MultiMesh.TRANSFORM_3D
+	multimesh.use_colors = true
+	multimesh.use_custom_data = true
+	multimesh.mesh = _mesh
+	material_override = _mat
+	cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+
+## cubes: [[pos: Vector3, size: float, colour: Color, emit: float, bevel: float], ...]
+func set_cubes(cubes: Array) -> void:
+	count = cubes.size()
+	multimesh.instance_count = count
+	for k in count:
+		var c: Array = cubes[k]
+		var sz := float(c[1])
+		multimesh.set_instance_transform(k, Transform3D(Basis.from_scale(Vector3(sz, sz, sz)), c[0]))
+		multimesh.set_instance_color(k, c[2])
+		multimesh.set_instance_custom_data(k, Color(float(c[3]), float(c[4]), 0.0, 0.0))
+
+
+func set_fade(f: float, energy := 1.0) -> void:
+	set_instance_shader_parameter("fade", clampf(f, 0.0, 1.0))
+	set_instance_shader_parameter("energy_mult", energy)
+
+
+# ------------------------------------------------------------------------------------------------ rasterisers
+
+## A cube: [pos, size, colour, emit, bevel].
+static func cube(p: Vector3, sz: float, c: Color, emit: float, bevel := 1.0) -> Array:
+	return [p, sz, c, emit, bevel]
+
+
+## The cells of an ellipsoid shell (radii `r`) on a grid of `vox`: only cells with an outside neighbour (a hollow shell is
+## all the eye sees; the voxel budget stays small).
+static func shell_cells(r: Vector3, vox: float) -> Array:
+	var out := []
+	var n := Vector3i(ceili(r.x / vox), ceili(r.y / vox), ceili(r.z / vox))
+	for i in range(-n.x, n.x + 1):
+		for j in range(-n.y, n.y + 1):
+			for k in range(-n.z, n.z + 1):
+				var p := Vector3(i, j, k) * vox
+				if not _inside(p, r):
+					continue
+				var edge := false
+				for d: Vector3 in [Vector3.RIGHT, Vector3.LEFT, Vector3.UP, Vector3.DOWN, Vector3.FORWARD, Vector3.BACK]:
+					if not _inside(p + d * vox, r):
+						edge = true
+						break
+				if edge:
+					out.append(p)
+	return out
+
+
+static func _inside(p: Vector3, r: Vector3) -> bool:
+	return (p.x * p.x) / (r.x * r.x) + (p.y * p.y) / (r.y * r.y) + (p.z * p.z) / (r.z * r.z) <= 1.0
+
+
+## A ring of `n` cubes of size `sz`, radius `r`, in the plane facing `axis` (local), starting at 12 o'clock and going
+## clockwise as seen from +axis.
+static func ring(r: float, n: int, sz: float, c: Color, emit: float, axis := Vector3.BACK, centre := Vector3.ZERO) -> Array:
+	var out := []
+	var up := Vector3.UP if absf(axis.normalized().y) < 0.95 else Vector3.FORWARD
+	var x := up.cross(axis).normalized()
+	var y := axis.normalized().cross(x).normalized()
+	for k in n:
+		var a := TAU * float(k) / float(n)
+		out.append(cube(centre + (y * cos(a) + x * sin(a)) * r, sz, c, emit, 0.0))
+	return out
+
+
+## The school's body. `size_m`: its visible diameter (bible 3.3); `mode`: "orb" (charged at the wand) or "travel";
+## `rng`: seeded per step (shapes that re-roll at 15 Hz pass a new step's rng).
+static func body(school: String, size_m: float, mode: String, rng: RandomNumberGenerator, pal: VfxPalette = null) -> Array:
+	if pal == null:
+		pal = VfxPalette.get_default()
+	match school:
+		"fire":
+			return _fire(size_m, mode, rng, pal)
+		"water":
+			return _water(size_m, mode, rng, pal)
+		"earth":
+			return _earth(size_m, mode, rng, pal)
+		"air":
+			return _air(size_m, mode, rng, pal)
+		"ice":
+			return _ice(size_m, mode, rng, pal)
+		"telekinesis":
+			return _tk(size_m, mode, rng, pal)
+	return _neutral(size_m, pal)
+
+
+static func _vox(size_m: float, across: float) -> float:
+	# The voxel a body is drawn in: its diameter cut into `across` cells, snapped to the effect sizes S/M/L.
+	var vm: Array = VfxData.arr("vfx.voxel_m")
+	var want := size_m / across
+	var best := float(vm[0])
+	for v in vm:
+		if absf(float(v) - want) < absf(best - want):
+			best = float(v)
+	return best
+
+
+static func _neutral(size_m: float, pal: VfxPalette) -> Array:
+	var out := []
+	var v := _vox(size_m, 8.0)
+	for p: Vector3 in shell_cells(Vector3.ONE * size_m * 0.5, v):
+		out.append(cube(p, v, VfxData.col("vfx.ref_chalk"), 1.0, 0.0))
+	return out
+
+
+## Fire: a hot core inside an orange body, and tall voxel tongues licking UP whatever the travel (fire rises), leaning back
+## from the way it goes; a short dark smoke wisp above the orb.
+static func _fire(size_m: float, mode: String, rng: RandomNumberGenerator, pal: VfxPalette) -> Array:
+	var out := []
+	var r := size_m * 0.5
+	var v := _vox(size_m, 9.0)
+	var core := pal.color("fire", "core")
+	var bodyc := pal.color("fire", "body")
+	var edge := pal.color("fire", "edge")
+	var accent := pal.color("fire", "accent")
+	for p: Vector3 in shell_cells(Vector3(r, r * 0.9, r * (1.25 if mode == "travel" else 1.0)), v):
+		var c := bodyc if p.y < r * 0.35 else edge.lerp(bodyc, 0.5)
+		out.append(cube(p, v, c, 1.6 if p.y < r * 0.35 else 1.2, 0.0))
+	for p: Vector3 in shell_cells(Vector3.ONE * r * 0.5, v):
+		out.append(cube(p + Vector3(0, -v * 0.5, 0), v, core, 3.2, 0.0))
+	var tongues := rng.randi_range(4, 5)
+	var lean := 0.35 if mode == "travel" else 0.08
+	for t in tongues:
+		var a := TAU * (float(t) + rng.randf() * 0.6) / float(tongues)
+		var base := Vector3(cos(a) * r * 0.55, r * 0.55, sin(a) * r * 0.55)
+		var h := rng.randi_range(3, 8) * (1.0 if mode == "orb" else 0.8)
+		var w := rng.randi_range(2, 4)
+		var hk := int(h)
+		for k in hk:
+			var wk := maxi(1, int(round(float(w) * (1.0 - float(k) / float(hk)))))
+			var c := accent if k < hk / 3 else (bodyc if k < 2 * hk / 3 else edge)
+			var e := 1.8 if k < hk / 3 else (1.3 if k < 2 * hk / 3 else 0.9)
+			var centre := base + Vector3(rng.randf_range(-0.5, 0.5) * v * 0.6, float(k) * v, float(k) * v * lean)
+			for i in wk:
+				for j in wk:
+					var off := Vector3((float(i) - float(wk - 1) * 0.5) * v, 0, (float(j) - float(wk - 1) * 0.5) * v)
+					out.append(cube((centre + off).snapped(Vector3.ONE * v * 0.5), v, c, e, 0.0))
+	if mode == "orb":
+		for k in 4:
+			out.append(cube(Vector3(rng.randf_range(-1, 1) * v, r + (6.0 + float(k) * 1.5) * v, 0), v * (1.0 + float(k) * 0.4), pal.color("fire", "matter"), 0.0))
+	return out
+
+
+## Water: a heavy dark slug (2.5:1 along the travel), the deep colour underneath, a white crest riding the upper leading
+## edge (emissive, >= 8% of the silhouette, bible 2.3), a few spray specks at the nose.
+static func _water(size_m: float, mode: String, rng: RandomNumberGenerator, pal: VfxPalette) -> Array:
+	var out := []
+	var r := size_m * 0.5
+	var v := _vox(size_m, 9.0)
+	var aspect := 2.5 if mode == "travel" else 1.0
+	var wob := 1.0 + rng.randf_range(-0.08, 0.08)
+	var rr := Vector3(r * wob * (0.8 if mode == "travel" else 1.0), r / wob * (0.75 if mode == "travel" else 1.0), r * aspect * 0.55 if mode == "travel" else r)
+	var bodyc := pal.color("water", "body")
+	var deep := pal.color("water", "edge")
+	var crest := pal.color("water", "core")
+	for p: Vector3 in shell_cells(rr, v):
+		var front := -p.z / rr.z
+		var top := p.y / rr.y
+		if top > 0.45 and (front > -0.15 or mode == "orb"):
+			out.append(cube(p, v, crest, 2.2, 0.0))
+		elif p.y < -rr.y * 0.4:
+			out.append(cube(p, v, deep, 0.0))
+		else:
+			# (the body is shaded matter, with a faint inner light so it is not a hole in the night)
+			out.append(cube(p, v, bodyc, 0.25 if top > 0.0 else 0.12, 1.0))
+	if mode == "travel":
+		for k in 5:
+			out.append(cube(Vector3(rng.randf_range(-rr.x, rr.x), rng.randf_range(-rr.y, rr.y), -rr.z - rng.randf_range(0.5, 3.0) * v), v * 0.5, pal.color("water", "accent"), 1.6, 0.0))
+	else:
+		out.append(cube(Vector3(0, -rr.y - v, 0), v * 0.8, bodyc, 0.25, 1.0))
+	return out
+
+
+## Earth: chunky blocks (n x n x n, corners missing so it is never a perfect cube) with gaps between them, and a glowing
+## seam core inside that shows only through the gaps: the magic is in the cracks. Shaded in three earth tones.
+static func _earth(size_m: float, mode: String, rng: RandomNumberGenerator, pal: VfxPalette) -> Array:
+	var out := []
+	var n := 3 if size_m < 0.36 else (4 if size_m < 0.56 else 5)
+	if mode == "orb":
+		n = 3
+	var v := size_m / float(n)
+	var shades := [pal.color("earth", "body"), pal.color("earth", "accent"), pal.color("earth", "edge")]
+	var half := float(n - 1) * 0.5
+	for i in n:
+		for j in n:
+			for k in n:
+				var corner := (i == 0 or i == n - 1) and (j == 0 or j == n - 1) and (k == 0 or k == n - 1)
+				if corner:
+					continue
+				var inner := i > 0 and i < n - 1 and j > 0 and j < n - 1 and k > 0 and k < n - 1
+				if inner:
+					continue
+				var c: Color = shades[rng.randi_range(0, 2)]
+				out.append(cube(Vector3(float(i) - half, float(j) - half, float(k) - half) * v, v * 0.86, c, 0.0, 1.0))
+	out.append(cube(Vector3.ZERO, v * (float(n) - 0.35), pal.color("earth", "core"), 2.4, 0.0))
+	return out
+
+
+## Air: two thin ribbons (S cubes) winding round an empty centre, and a thin ring at the nose; most of its box is empty.
+static func _air(size_m: float, mode: String, rng: RandomNumberGenerator, pal: VfxPalette) -> Array:
+	var out := []
+	var r := size_m * 0.5
+	var v := float(VfxData.arr("vfx.voxel_m")[0])
+	var length := size_m * (1.4 if mode == "travel" else 0.8)
+	var turns := 2.0 if mode == "travel" else 1.5
+	var ph := rng.randf() * TAU
+	var steps := int(length / v * 1.6)
+	for s in 2:
+		for k in steps:
+			var z := (float(k) / float(steps) - 0.5) * length
+			var a := ph + float(s) * PI + TAU * turns * float(k) / float(steps)
+			var rk := r * (0.65 + 0.35 * float(k) / float(steps))
+			var c := pal.color("air", "body") if s == 0 else pal.color("air", "edge")
+			out.append(cube(Vector3(cos(a) * rk, sin(a) * rk, z).snapped(Vector3.ONE * v), v, c, 1.1, 0.0))
+	out.append_array(ring(r * 1.1, int(TAU * r * 1.1 / v), v, pal.color("air", "core"), 0.7, Vector3.BACK, Vector3(0, 0, -length * 0.5)))
+	return out
+
+
+## Ice: an elongated faceted shard (length 3.5x width) pointed forward, two-tone (light upper facet, mid lower facet),
+## hard dark edge lines along its ridges, star glints on its tip and corners.
+static func _ice(size_m: float, mode: String, rng: RandomNumberGenerator, pal: VfxPalette) -> Array:
+	var out := []
+	var v := _vox(size_m, 9.0)
+	var w := size_m * 0.25            # (half width; the full length is 3.5 x the full width)
+	var h := w * 0.9
+	var length := w * 7.0
+	if mode == "orb":
+		w = size_m * 0.45
+		h = size_m * 0.5
+		length = size_m * 0.9
+	var nx := ceili(w / v)
+	var ny := ceili(h / v)
+	var nz := ceili(length * 0.5 / v)
+	var light := pal.color("ice", "accent")
+	var mid := pal.color("ice", "body")
+	var dark := pal.color("ice", "matter")
+	var edge := pal.color("ice", "edge")
+	var glint := pal.color("ice", "core")
+	for i in range(-nx, nx + 1):
+		for j in range(-ny, ny + 1):
+			for k in range(-nz, nz + 1):
+				var p := Vector3(i, j, k) * v
+				var d := absf(p.x) / w + absf(p.y) / h + absf(p.z) / (length * 0.5)
+				if d > 1.0 or d < 1.0 - 1.6 * v / w:
+					continue
+				var ridge := absf(p.x) < v * 0.6 or absf(p.y) < v * 0.6
+				var c := light if p.y > 0.0 else (mid if p.x < 0.0 else dark)
+				if ridge:
+					out.append(cube(p, v, edge, 0.55, 0.0))
+				else:
+					out.append(cube(p, v, c, 0.5 if p.y > 0.0 else 0.28, 1.0))
+	var tips := [Vector3(0, 0, -length * 0.5), Vector3(w, 0, 0), Vector3(-w, 0, 0), Vector3(0, h, 0)]
+	for t: Vector3 in tips:
+		if rng.randf() < 0.75 or t.z < 0.0:
+			for d: Vector3 in [Vector3.ZERO, Vector3.UP, Vector3.DOWN, Vector3.LEFT, Vector3.RIGHT]:
+				out.append(cube(t + d * v * 0.5, v * 0.5, glint, 3.0, 0.0))
+	return out
+
+
+## Telekinesis: a lens. A bright thin rim (the core colour on its front, the body round it), a faint outer halo ring,
+## and an EMPTY centre: the distortion darkens and bends the world there (the only school whose heart is darker).
+static func _tk(size_m: float, mode: String, rng: RandomNumberGenerator, pal: VfxPalette) -> Array:
+	var out := []
+	var r := size_m * 0.5
+	var v := float(VfxData.arr("vfx.voxel_m")[0])
+	var n := int(TAU * r / v)
+	for k in n:
+		var a := TAU * float(k) / float(n)
+		var p := Vector3(cos(a) * r, sin(a) * r, 0).snapped(Vector3.ONE * v)
+		out.append(cube(p, v, pal.color("telekinesis", "core") if k % 3 != 0 else pal.color("telekinesis", "body"), 2.0, 0.0))
+		out.append(cube(p * 0.88, v, pal.color("telekinesis", "body"), 1.3, 0.0))
+	var n2 := int(TAU * r * 1.4 / v)
+	for k in n2:
+		if k % 2 == 1:
+			continue
+		var a := TAU * float(k) / float(n2) + rng.randf() * 0.02
+		out.append(cube(Vector3(cos(a), sin(a), 0) * r * 1.4, v, pal.color("telekinesis", "edge"), 0.9, 0.0))
+	return out
+
+
+## The release ring of a school (bible 4.1: facing the aim; fire/water/air a thin ring; ice a hexagonal ring of facets and a
+## 4-point star; telekinesis 2 ripple rings; earth a dust puff instead, so no ring).
+static func release_ring(school: String, r: float, pal: VfxPalette = null) -> Array:
+	if pal == null:
+		pal = VfxPalette.get_default()
+	var v := float(VfxData.arr("vfx.voxel_m")[0])
+	var out := []
+	match school:
+		"earth":
+			return out
+		"ice":
+			for k in 6:
+				var a := TAU * float(k) / 6.0
+				var b := TAU * float(k + 1) / 6.0
+				for s in 4:
+					var t := float(s) / 4.0
+					var p := Vector3(cos(a), sin(a), 0).lerp(Vector3(cos(b), sin(b), 0), t) * r
+					out.append(cube(p, v, pal.color("ice", "accent"), 1.4, 0.0))
+			for d: Vector3 in [Vector3.UP, Vector3.DOWN, Vector3.LEFT, Vector3.RIGHT]:
+				for s in 3:
+					out.append(cube(d * v * float(s + 1), v, pal.color("ice", "core"), 2.8, 0.0))
+		"telekinesis":
+			out.append_array(ring(r, int(TAU * r / v), v, pal.color("telekinesis", "core"), 1.6))
+			out.append_array(ring(r * 0.6, int(TAU * r * 0.6 / v), v, pal.color("telekinesis", "body"), 1.0))
+		_:
+			var c := pal.color(school, "body")
+			out.append_array(ring(r, int(TAU * r / v), v, c, 1.4 if school != "water" else 1.0))
+	return out
+
+
+## The Perfect-cast ring (bible 5): a thin perfect white circle with 8 voxel beads on it, a shape no school uses.
+static func perfect_ring(r: float) -> Array:
+	var v := float(VfxData.arr("vfx.voxel_m")[0])
+	var out := ring(r, int(TAU * r / (v * 0.6)), v * 0.6, Color(1, 1, 1), 1.6)
+	out.append_array(ring(r, 8, v * 1.6, Color(1, 1, 1), 2.4))
+	return out
+
+
+## The fuse (bible 3.2): 24 S cubes round the orb, filled clockwise from 12 o'clock; `frac` of them lit.
+static func fuse(r: float, frac: float, c: Color) -> Array:
+	var n := VfxData.i("vfx.orb.fuse_voxels")
+	var v := float(VfxData.arr("vfx.voxel_m")[0])
+	var out := ring(r, n, v, c, 0.25)
+	var lit := int(floorf(frac * float(n) + 0.0001))
+	for k in mini(lit, n):
+		out[k][3] = 2.0
+	return out
+
+
+## A school glyph carved on the floor (Rune, bible 4.5), as floor cells (local XZ, centred), each tagged with its order
+## along the stroke (0..1) so the carve can grow one row at a time. [[pos, t], ...]
+static func glyph_cells(school: String, size_m: float) -> Array:
+	var v := float(VfxData.arr("vfx.voxel_m")[1])
+	var pts: Array = []
+	var h := size_m * 0.5
+	match school:
+		"fire":   # M
+			pts = [Vector2(-h, h), Vector2(-h, -h), Vector2(0, 0.1 * h), Vector2(h, -h), Vector2(h, h)]
+		"water":  # wave
+			for k in 13:
+				var x := -h + 2.0 * h * float(k) / 12.0
+				pts.append(Vector2(x, 0.45 * h * sin(float(k) / 12.0 * TAU * 1.5)))
+		"earth":  # square
+			pts = [Vector2(-h, -h), Vector2(h, -h), Vector2(h, h), Vector2(-h, h), Vector2(-h, -h)]
+		"air":    # spiral
+			for k in 25:
+				var a := float(k) / 24.0 * TAU * 1.75
+				var rr := h * (0.15 + 0.85 * float(k) / 24.0)
+				pts.append(Vector2(cos(a) * rr, sin(a) * rr))
+		"ice":    # triangle
+			pts = [Vector2(0, -h), Vector2(h, h * 0.8), Vector2(-h, h * 0.8), Vector2(0, -h)]
+		_:        # C
+			for k in 15:
+				var a := deg_to_rad(40.0 + 280.0 * float(k) / 14.0)
+				pts.append(Vector2(cos(a), sin(a)) * h)
+	var total := 0.0
+	for k in range(1, pts.size()):
+		total += (pts[k] as Vector2).distance_to(pts[k - 1])
+	var seen := {}
+	var out := []
+	var acc := 0.0
+	for k in range(1, pts.size()):
+		var a2: Vector2 = pts[k - 1]
+		var b2: Vector2 = pts[k]
+		var seg := a2.distance_to(b2)
+		var steps := maxi(1, int(ceil(seg / (v * 0.5))))
+		for s in steps + 1:
+			var p := a2.lerp(b2, float(s) / float(steps))
+			var cell := Vector2i(int(round(p.x / v)), int(round(p.y / v)))
+			if seen.has(cell):
+				continue
+			seen[cell] = true
+			out.append([Vector3(float(cell.x) * v, 0.0, float(cell.y) * v), (acc + seg * float(s) / float(steps)) / maxf(total, 0.001)])
+		acc += seg
+	return out
