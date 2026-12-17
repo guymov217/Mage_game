@@ -202,20 +202,24 @@ Through [lavenderdotpet/cc0-public-domain-sounds](https://github.com/lavenderdot
 at commit `f2b6264f9ab89fabc266914c3654685d68c5a39b` (its `LICENSE`: CC0 1.0 Universal):
 
 - rubberduck (OpenGameArt, published as CC0; covered by the repository's CC0 `LICENSE`):
-  *75 CC0 breaking/falling/hit sfx*: `bfh1_rock_falling_01/02/03` and `bfh1_breaking_03` (the column crash's
-  falls and impact), `bfh1_rock_falling_01`-`09` and `bfh1_rock_breaking_02/03` (cut into whole pieces: the
-  crash C chip layer), `bfh1_hit_02` (the crash's low thud; the fire impact C's hit), `bfh1_wood_hit_02` (wood
-  hit C's low knock), `bfh1_glass_hit_01` (the Ward crack's leading knock), `bfh1_glass_hit_02` (the ice
-  shatter's impact), `bfh1_glass_breaking_01/03` (the ice shatter's break, B/C), `bfh1_glass_breaking_02/06`
-  (the Ward crack's break, B/C), `bfh1_glass_falling_01-04` and `bfh1_glass_breaking_05/06` (cut into whole
+  *75 CC0 breaking/falling/hit sfx*: `bfh1_breaking_02` (the column crash's leading break), `bfh1_rock_breaking_01`
+  (crash C's leading break), `bfh1_breaking_03` (the crash's crumble behind the hit), `bfh1_rock_falling_01/02/03`
+  (the crash's falls), `bfh1_rock_falling_01`-`09` and `bfh1_rock_breaking_02/03` (cut into whole pieces: the
+  crash C chip layer), `bfh1_hit_02` and `bfh1_hit_08` (the crash's low body; `bfh1_hit_02` also the fire impact
+  C's hit), `bfh1_hit_07` (crash C's body), `bfh1_hit_01` (the fire impact's low knock), `bfh1_hit_06` (fire C's
+  second knock, the Ward crack's low knock), `bfh1_hit_05` (the ice shatter's low knock), `bfh1_wood_hit_02`
+  (wood hit C's low knock), `bfh1_glass_hit_01` (the Ward crack's leading knock), `bfh1_glass_hit_02` (the ice
+  shatter's glass hit), `bfh1_glass_breaking_05/03` (the ice shatter's break, B/C), `bfh1_glass_breaking_02/06`
+  (the Ward crack's break, B/C), `bfh1_glass_falling_01-04` and `bfh1_glass_breaking_06` (cut into whole
   pieces: glass debris), `bfh1_glass_falling_03` (the Ward crack's falling-glass run); *100 CC0 wood and metal
   SFX*: `wood_hit_08` (wood hit 2), `wood_cracking_01-04` (bone snaps); *80 CC0 RPG SFX*: `stones_01` (rubble),
-  `stones_01/02/03/04` (stone debris and settle), `spell_fire_06` (the fire whoomph and flame); *100 CC0 SFX #2*:
-  `sfx100v2_stones_03` (crash settle).
+  `stones_01/02/03/04` (stone debris and settle), `spell_fire_06` (the fire whoomph and flame), `spell_fire_02`
+  (fire C's whoomph and flame), `wood_02` and `item_stone_02` (cast lock C's knock and stone tick); *100 CC0
+  SFX #2*: `sfx100v2_stones_03` (crash settle).
 - Kenney, *Impact Sounds* (`kenney_impactsounds/License.txt`: CC0, kenney.nl): `impactPunch_medium_000/001`
   (the flesh hit's body, the bone crack's punch), `impactPunch_heavy_000/001` (flesh hit C's body, bone crack C's
-  punch), `impactSoft_heavy_000` (the fire impact's thump), `impactSoft_heavy_001` (the Ward crack's thump),
-  `impactSoft_heavy_002` (the ice shatter's thump), `footstep_snow_000` (the ice's crunch).
+  punch), `footstep_snow_000` (the ice's crunch). (The `impactSoft_heavy` thumps of the first round are no longer
+  used: they are close to pure low sines.)
 - Kenney, *RPG Audio* (`kenney_rpgaudio/License.txt`: CC0): `footstep02` (stone step 08, the original's take),
   `dropLeather` (the flesh hit's leather slap).
 
@@ -224,13 +228,11 @@ Through [hoffspot/conquest](https://github.com/hoffspot/conquest) at commit
 SOURCES):
 
 - [Face Punch, Body Impact, 4x](https://freesound.org/people/Kinoton/sounds/503277/) — Kinoton, CC0
-  (`crush-3` → the flesh hit's punch; `crush-1` → flesh hit C's punch).
+  (`crush-3` → the flesh hit's punch; `crush-1`, from its main hit → flesh hit C's punch).
 - [Campfire (Position 1)](https://freesound.org/people/SKrafft/sounds/681366/) — SKrafft, CC0 (`crackle-1`-`6`,
   cut into single pops → the fire impact's crackle).
-- [Body falling to floor.wav](https://freesound.org/people/jmdh/sounds/181177/) — jmdh, CC0 (`death-thud-big-1`,
-  slowed → the column crash's sub weight).
 
 [Versilian Community Sample Library](https://github.com/sgossner/VCSL) — Versilian Studios, CC0 (its `LICENSE`),
 at commit `c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e`: `Claves/Claves1_Hit_v2_rr1_Mid` (the cast lock's click),
-`Claves/Claves2_Hit_v2_rr1_Mid` (cast lock C's click), `Hand Bells, Nepalese/HB_1` (the cast lock's damped bell
-strike). The A/B/C listening reel has no marker sound between events (silence only).
+`Hand Bells, Nepalese/HB_1` (the cast lock's damped bell strike). The A/B/C listening reel has no marker sound
+between events (silence only).
