@@ -136,7 +136,7 @@ func spawn_player(arrive: String) -> void:
 	caster.stroke_released.connect(_on_stroke)
 	if ward != null and wizard.f != null:
 		ward.watch = wizard.f.torso
-	_arrive_t = 2.0 if arrive == "court" else 0.0
+	_arrive_t = 1.2 if arrive == "court" else 0.0
 
 
 ## Where the player stands (his trunk; the spawn before he is built).
@@ -885,7 +885,7 @@ func _process(dt: float) -> void:
 	if arrival_shimmer != null and _arrive_t > 0.0:
 		_arrive_t = maxf(0.0, _arrive_t - dt)
 		var m := (arrival_shimmer.mesh as QuadMesh).material as ShaderMaterial
-		m.set_shader_parameter("strength", 0.5 * clampf(_arrive_t / 2.0, 0.0, 1.0))
+		m.set_shader_parameter("strength", 0.35 * clampf(_arrive_t / 1.2, 0.0, 1.0))
 	if magister != null and magister.overlay != null:
 		magister.overlay.visible = in_yard() and not book_open
 

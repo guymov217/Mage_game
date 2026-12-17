@@ -40,6 +40,11 @@ const VIDEO_FPS := 30.0          # the render's --fixed-fps
 
 func _ready() -> void:
 	seed(11)
+	if OS.get_environment("MEMLOG") == "1":
+		var fa := FileAccess.open("/proc/self/status", FileAccess.READ)
+		for ln in fa.get_as_text().split("\n"):
+			if ln.begins_with("VmRSS"):
+				print("MEM ready-start ", ln)
 	# Lean on memory (the render machine is shared): smaller shadow atlases than the defaults.
 	get_viewport().positional_shadow_atlas_size = 2048
 	RenderingServer.directional_shadow_atlas_set_size(2048, true)
@@ -181,7 +186,7 @@ func _repair(dt: float) -> void:
 			hub.caster.release()
 			print("LOG %.2f released (%d samples)" % [t, stroke.points.size()])
 	# A stroke that did not read: the bolt by hand (the recognizer is not this probe's subject).
-	if t >= 2.4 and not done.has("fallback") and dummy_rec != null and not dummy_rec.hurt:
+	if t >= 2.4 and not done.has("fallback") and not done.has("broke") and dummy_rec != null and not dummy_rec.hurt:
 		done["fallback"] = true
 		print("LOG %.2f the stroke did not cast: the stand-in bolt by hand" % t)
 		hub.practice_bolt(dummy_rec.b.global_position + Vector3(0, 1.1, 0))
@@ -214,6 +219,19 @@ func _video_t() -> float:
 
 func _process(_dt: float) -> void:
 	_frames += 1
+	if OS.get_environment("MEMLOG") == "1" and _frames % 5 == 1:
+		var rss := ""
+		var fa := FileAccess.open("/proc/self/status", FileAccess.READ)
+		if fa != null:
+			for ln in fa.get_as_text().split("\n"):
+				if ln.begins_with("VmRSS") or ln.begins_with("VmHWM"):
+					rss += ln.replace("\t", " ").replace("  ", "") + " "
+		print(rss)
+		print("MEM f%d static=%dMB pipelines mesh=%d surface=%d draw=%d spec=%d" % [_frames, OS.get_static_memory_usage() / 1000000,
+			RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_PIPELINE_COMPILATIONS_MESH),
+			RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_PIPELINE_COMPILATIONS_SURFACE),
+			RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_PIPELINE_COMPILATIONS_DRAW),
+			RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_PIPELINE_COMPILATIONS_SPECIALIZATION)])
 	if frames_dir == "":
 		return
 	var vt := _video_t()
