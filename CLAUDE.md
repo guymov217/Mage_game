@@ -45,6 +45,11 @@ $G --headless --path . --script res://tests/run_suites.gd -- grammar
   voxels, smooth rounded body) as an entirely NEW wizard character: a slender build of its own, original heads/faces,
   a loose cloth robe to the shins with wide sleeves, a tall pointed hat, boots. No bare muscled chest, sandals, loincloth
   or gladiator head. The look is drawing only: the voxels, organs and bones underneath stay Wrecksmith's (never hollow).
+- No generative-AI assets in the game (Guy's decision): no AI-generated sound effects, voices, music or art (no
+  ElevenLabs or similar), so nothing needs crediting to an AI service and Steam's Content Survey has no pre-generated
+  AI content to declare. Sound comes from real CC0 / public-domain recordings (processed by our own tools, listed in
+  art/CREDITS.md) and procedural synthesis; wizard voices from real human recordings (as Wrecksmith's voices were),
+  never text-to-speech.
 - Every new line of text a player can read comes with its translation in ALL languages in the same change (Guy's
   standing order; Wrecksmith's i18n workflow: i18n/catalog.json + i18n/<code>.json, Loc.t(), test_loc fails on any gap).
   Languages: en, zh_CN, ru, es, es_419, pt_BR, de, ja, fr, pl, ko, zh_TW, tr, it, uk, th (Steam's most played).
