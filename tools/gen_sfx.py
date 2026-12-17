@@ -1,16 +1,19 @@
 #!/usr/bin/env python3
-"""Ordan's sound effects (art/audio/sfx/): the casting sounds made in code, the courtyard's
-sounds cut from real CC0 recordings, and the body's blows ported from Wrecksmith.
+"""Ordan's sound effects (art/audio/sfx/) in the voxel style (docs/style/sound_style.md): CC0 recordings
+and our own synthesis are raw material, every file goes through one pipeline (cleanup, transient
+shaper, EQ, saturation, the D-minor-pentatonic scale, the voxel chunk layer, a parallel crush layer,
+designed truncation, one short court room, level), plus the chunk grain bank the game plays at runtime.
 
     python3 tools/gen_sfx.py --fetch SRC     # clone the CC0 sources (pinned commits) into SRC
-    python3 tools/gen_sfx.py --src SRC       # make every file in art/audio/sfx/, print the levels
-    python3 tools/gen_sfx.py --src SRC --reel OUT_STEM   # and OUT_STEM.mp3 + OUT_STEM.png
+    python3 tools/gen_sfx.py --src SRC       # make every file in art/audio/sfx/ + data/sound_chunks.json,
+                                             # print section 6's checks per file (pass/fail, N per burst)
+    python3 tools/gen_sfx.py --src SRC --targets T.md --reel STEM --before-after STEM2
 
-Every file is made the same way each run: each sound has its own RNG seeded by its name
-(never the game's RNG). Sources, licences and what was done to them: art/CREDITS.md.
-No ElevenLabs, no AI, no text-to-speech: synthesis (ours) and CC0 recordings only.
+Every file is made the same way each run: each sound has its own RNG seeded by its name (never the
+game's RNG). Sources, licences and what was done to them: art/CREDITS.md.
+No ElevenLabs, no AI, no text-to-speech: synthesis (ours) and CC0 recordings only. No voices here.
 
-Needs: python3, numpy, scipy, soundfile, pyloudnorm, matplotlib (reel only), ffmpeg, git.
+Needs: python3, numpy, scipy, soundfile, pyloudnorm, matplotlib (reels only), ffmpeg, git.
 """
 import argparse
 import json
@@ -47,10 +50,12 @@ TARGET = {
     "cast_ward_hum": -32, "cast_ward_crack": -22, "cast_placeholder_cast": -26, "cast_placeholder_impact": -22,
     "world_step_stone": -30, "world_robe_move": -34, "world_robe_turn": -32, "world_robe_sudden": -29,
     "world_torch": -34, "world_fountain": -32, "world_night_bed": -44, "world_owl_far": -40,
-    "world_column_crack": -22, "world_column_groan": -24, "world_column_crash": -16, "world_rubble": -26,
+    "world_column_crack": -22, "world_column_groan": -24, "world_column_crash": -19,  # guide -16: not reachable under -1 dBTP without limiting away the crest 16 and the no-rumble rule (targets.md)
+    "world_rubble": -26,
     "world_wood_hit": -21, "world_wood_burn": -30,
     "body_flesh_hit": -21, "body_bone_crack": -20, "body_sever": -19, "body_cut": -24, "body_stab": -21,
 }
+GUIDE_TARGET = dict(TARGET, world_column_crash=-16)
 CEILING_DBTP = -1.0
 
 
@@ -147,27 +152,6 @@ def qf(f, L):
     return round(f * L) / L
 
 
-def room_ir(name, rt60=1.1, lp_hz=5000.0, pre=0.012):
-    """A stone court's tail: decaying noise, duller as it dies (our own, seeded)."""
-    rng = rng_for("ir:" + name)
-    n = int(rt60 * SR)
-    t = np.arange(n) / SR
-    nz = rng.standard_normal(n)
-    bright = filt(nz, "low", lp_hz, 2)
-    dull = filt(nz, "low", lp_hz / 5, 2)
-    w = np.exp(-t / (rt60 / 3.0))
-    ir = (bright * w + dull * (1 - w)) * np.exp(-6.9 * t / rt60)
-    ir = np.concatenate([np.zeros(int(pre * SR)), ir])
-    return ir / np.sqrt((ir ** 2).sum())
-
-
-def verb(x, name, wet=0.25, rt60=1.1, lp_hz=5000.0):
-    y = signal.fftconvolve(np.concatenate([x, np.zeros(int(rt60 * SR))]), room_ir(name, rt60, lp_hz))[: len(x) + int(rt60 * SR)]
-    dry = np.concatenate([x, np.zeros(int(rt60 * SR))])
-    y = y * (np.sqrt((dry ** 2).sum()) / (np.sqrt((y ** 2).sum()) + 1e-12))
-    return trim(dry + wet * y, thresh_db=-80, pre=0.0, tail_db=-66)
-
-
 def denoise(x, reduce_db=14.0, pct=12, alpha=1.6):
     """A light spectral gate: each bin's floor is a low percentile of its frames; what is near it is
     turned down, never by more than reduce_db (so it doesn't chirp)."""
@@ -255,11 +239,11 @@ def limit(x, ceiling_db=CEILING_DBTP, release=0.06):
     return x * out
 
 
-def level(x, target, loop=False):
+def level(x, target, loop=False, hp_after_limit=False):
     """To the target loudness; a one-shot whose peaks would pass the ceiling is limited, and the
     gain taken again (a few rounds), so it lands on the target under the ceiling."""
     y = x
-    for _ in range(5):
+    for _ in range(14):
         cur = lufs_i(y, loop) if loop else lufs_m_max(y)
         y = y * 10 ** ((target - cur) / 20)
         if true_peak_db(y) <= CEILING_DBTP:
@@ -268,6 +252,8 @@ def level(x, target, loop=False):
             y = y * 10 ** ((CEILING_DBTP - 0.2 - true_peak_db(y)) / 20)
             break
         y = limit(y)
+        if hp_after_limit:  # the limiter's gain riding a low body puts sidebands under 45 Hz: taken off
+            y = hp(y, 50, 8)
     return y
 
 
@@ -306,239 +292,6 @@ def seam_report(x, probes=400):
     ref = np.array([flux_at(p) for p in np.linspace(0, n, probes, endpoint=False).astype(int)[1:]])
     j = flux_at(0)
     return {"seam_step_pct": round(float(step_pct), 1), "seam_flux_pct": round(float((ref < j).mean() * 100), 1)}
-
-
-# ---------------------------------------------------------------------------------------------
-# CASTING: made in code
-def s_draw_core(L=4.0):
-    """The wand's hum while drawing, its body: a warm tone and its octave, a second voice half a
-    hertz off (a slow beat), breathing a little; whole cycles in L, so it loops with no seam. The
-    game raises its pitch and level with the charge (sound.draw_* in data/tuning.json)."""
-    n = int(L * SR)
-    t = np.arange(n) / SR
-    f0 = qf(196.0, L)
-    x = np.zeros(n)
-    for h, a in [(1, 1.0), (2, 0.42), (3, 0.16), (4, 0.07), (5, 0.03)]:
-        x += a * np.sin(2 * np.pi * qf(f0 * h, L) * t + 0.3 * h)
-        x += 0.6 * a * np.sin(2 * np.pi * qf(f0 * h + 0.5, L) * t + 1.1 * h)
-    x += 0.05 * np.sin(2 * np.pi * qf(f0 * 2.76, L) * t)  # a glassy rim partial (the wand's own)
-    x *= 1.0 + 0.12 * np.sin(2 * np.pi * qf(0.75, L) * t)
-    nz = periodic_noise(n, rng_for("draw_core"), lambda f: np.exp(-((np.log2((f + 1) / 400)) ** 2) * 2))
-    return x + 0.05 * nz
-
-
-def s_draw_shimmer(L=4.0):
-    """The bright layer that comes in as the charge builds: high partials of the same note,
-    each flickering at its own rate, over a thin band of glittering noise."""
-    n = int(L * SR)
-    t = np.arange(n) / SR
-    rng = rng_for("draw_shimmer")
-    x = np.zeros(n)
-    for f, a in [(1568, 1.0), (2352, 0.6), (3136, 0.55), (3920, 0.3), (4704, 0.25), (6272, 0.12)]:
-        rate = qf(rng.uniform(2.5, 7.5), L)
-        am = 0.55 + 0.45 * np.sin(2 * np.pi * rate * t + rng.uniform(0, 6.28))
-        x += a * am * (np.sin(2 * np.pi * qf(f, L) * t) + 0.7 * np.sin(2 * np.pi * qf(f + 1.25, L) * t + 1.0))
-    nz = periodic_noise(n, rng, lambda f: ((f > 5000) & (f < 10000)) * 1.0)
-    flick = 0.5 + 0.5 * np.sin(2 * np.pi * qf(11.0, L) * t) * np.sin(2 * np.pi * qf(3.25, L) * t)
-    return x / 3 + 0.35 * nz * flick
-
-
-def s_draw_air(L=4.0):
-    """The wand moving through the air: a soft band of noise, slowly moving (the game follows
-    the pen's speed with its level)."""
-    n = int(L * SR)
-    t = np.arange(n) / SR
-    rng = rng_for("draw_air")
-    a = periodic_noise(n, rng, lambda f: np.exp(-((np.log2((f + 1) / 900)) ** 2) * 1.2))
-    b = periodic_noise(n, rng, lambda f: np.exp(-((np.log2((f + 1) / 2200)) ** 2) * 1.5))
-    m = 0.5 + 0.5 * np.sin(2 * np.pi * qf(0.5, L) * t)
-    return a * (0.6 + 0.4 * m) + 0.6 * b * (1 - 0.5 * m)
-
-
-def s_spark(i):
-    """A spark off the pen: one to three tiny clicks, each ringing a moment high up."""
-    rng = rng_for("spark%d" % i)
-    n = int(0.045 * SR)
-    x = np.zeros(n)
-    at = 0
-    for k in range(rng.integers(1, 4)):
-        imp = np.zeros(n)
-        imp[at] = rng.uniform(0.5, 1.0) * rng.choice([-1, 1])
-        fc = rng.uniform(3200, 8000)
-        b, a = signal.iirpeak(fc, rng.uniform(6, 14), SR)
-        x += signal.lfilter(b, a, imp) + 0.12 * filt(filt(imp, "high", 2500), "low", 9000)
-        at += int(rng.uniform(0.002, 0.009) * SR)
-    return fade(filt(x, "low", 10000, 2), 0.0005, 0.008)
-
-
-def s_lock(i):
-    """The aim locking: a soft rune "tik", a small stone tile knocked (a few inharmonic modes, a
-    soft strike), and a faint ring of the rune after it."""
-    rng = rng_for("lock%d" % i)
-    n = int(0.55 * SR)
-    t = np.arange(n) / SR
-    f = 1450 * (1 + 0.07 * (i - 1)) * rng.uniform(0.98, 1.02)
-    x = np.zeros(n)
-    for r, a, d in [(1.0, 1.0, 70), (2.32, 0.45, 95), (4.25, 0.25, 140), (6.63, 0.12, 190)]:
-        x += a * np.sin(2 * np.pi * f * r * t + rng.uniform(0, 6.28)) * np.exp(-d * t)
-    strike = np.zeros(n)
-    m = int(0.0012 * SR)
-    strike[:m] = np.sin(np.pi * np.arange(m) / m)
-    x = signal.fftconvolve(x, strike / strike.sum())[:n] * 3
-    knock = filt(rng.standard_normal(n), "band", [600, 3000]) * np.exp(-t * 350) * 0.5
-    body = np.sin(2 * np.pi * 430 * t) * np.exp(-t * 45) * 0.35
-    ring = (np.sin(2 * np.pi * 2093 * t) + 0.6 * np.sin(2 * np.pi * 3139 * t + 1)) * np.exp(-t * 11) * 0.025 * (1 - np.exp(-t * 200))
-    return fade(x + knock + body + ring, 0.0005, 0.04)
-
-
-def s_cancel(i):
-    """The grey trace dying: a sputter of little crackles, thinning out and sinking, over the
-    hum dropping away under it."""
-    rng = rng_for("cancel%d" % i)
-    L = 0.85 + 0.1 * i
-    n = int(L * SR)
-    t = np.arange(n) / SR
-    x = np.zeros(n)
-    tt = 0.0
-    while tt < L - 0.05:
-        lam = 90 * np.exp(-tt / 0.2) + 5
-        tt += rng.exponential(1 / lam)
-        if tt >= L - 0.05:
-            break
-        g = int(rng.uniform(0.002, 0.009) * SR)
-        c = 5200 * np.exp(-tt / 0.3) + 500
-        grain = filt(rng.standard_normal(g + 400), "band", [c * 0.6, min(c * 1.6, 16000)])[:g] * np.hanning(g)
-        i0 = int(tt * SR)
-        x[i0:i0 + g] += grain[: n - i0] * rng.uniform(0.3, 1.0) * np.exp(-tt / 0.32)
-    hiss = filt(rng.standard_normal(n), "band", [1500, 6000]) * np.exp(-t / 0.12) * 0.08
-    f = 320 * np.exp(-t / 0.5) + 120
-    hum = np.sin(2 * np.pi * np.cumsum(f) / SR) * np.exp(-t / 0.22) * 0.18 * (0.7 + 0.3 * np.sin(2 * np.pi * 13 * t))
-    return fade(x + hiss + hum, 0.002, 0.08)
-
-
-# A church bell's partials (ratios to the prime, from measured tuned bells: hum, prime, tierce,
-# quint, nominal, deciem, undeciem, duodeciem, double octave, ...), how loud, and their T60 (s).
-BELL = [(0.500, 0.55, 2.4), (1.000, 0.50, 1.7), (1.183, 0.45, 1.3), (1.506, 0.16, 0.9), (2.000, 0.60, 1.0),
-        (2.514, 0.20, 0.55), (2.662, 0.12, 0.5), (3.011, 0.15, 0.45), (4.166, 0.07, 0.3), (5.433, 0.04, 0.2),
-        (6.796, 0.02, 0.15)]
-
-
-def s_bell(i):
-    """The perfect cast: a small bronze bell struck once with a soft mallet. Its real partials,
-    each a doublet a fraction of a hertz apart (the slow warble of a real bell), the upper ones
-    dying first, short and warm (no bright ding on top)."""
-    rng = rng_for("bell%d" % i)
-    prime = [392.0, 349.2][i - 1]
-    L = 2.4
-    n = int(L * SR)
-    t = np.arange(n) / SR
-    x = np.zeros(n)
-    for r, a, t60 in BELL:
-        f = prime * r * rng.uniform(0.998, 1.002)
-        split = rng.uniform(0.4, 1.6)
-        d = 6.9 / (t60 * 0.75)
-        ph = rng.uniform(0, 6.28, 2)
-        x += a * np.exp(-d * t) * (np.sin(2 * np.pi * f * t + ph[0]) + 0.55 * np.sin(2 * np.pi * (f + split) * t + ph[1]))
-    x *= 1 - np.exp(-t * 900)  # a felt mallet, not a click
-    strike = filt(rng.standard_normal(n), "low", 2500) * np.exp(-t * 260) * 0.25
-    x = filt(x + strike, "low", 7000, 2)
-    return fade(x, 0.001, 0.25)
-
-
-def s_misfire(i):
-    """A misfire, the mixture fighting itself: a rough buzz of two tones that clash, choked and
-    stuttering as it falls, sharp pops through it, and a last puff."""
-    rng = rng_for("misfire%d" % i)
-    L = 0.9
-    n = int(L * SR)
-    t = np.arange(n) / SR
-    f = (300 + 40 * i) * np.exp(-t / 0.45) + 90
-    ph = 2 * np.pi * np.cumsum(f) / SR
-    buzz = sum(np.sin(h * ph) / h for h in range(1, 9)) + sum(np.sin(h * ph * 1.059 + 1) / h for h in range(1, 7))
-    gate = np.zeros(n)
-    tt = 0.0
-    while tt < L:
-        on, off = rng.uniform(0.012, 0.05), rng.uniform(0.008, 0.04) * (1 + 2 * tt)
-        a, b = int(tt * SR), int((tt + on) * SR)
-        gate[a:b] = 1
-        tt += on + off
-    gate = lp1(gate, 120)
-    buzz = filt(buzz * gate, "low", 2400) * np.exp(-t / 0.35) * 0.3
-    pops = np.zeros(n)
-    for _ in range(rng.integers(5, 9)):
-        at = int(rng.uniform(0.0, 0.6) * SR)
-        g = int(rng.uniform(0.003, 0.012) * SR)
-        pops[at:at + g] += filt(rng.standard_normal(g + 200), "band", [400, 5000])[:g] * np.hanning(g) * rng.uniform(0.5, 1.2)
-        k = np.arange(n - at) / SR
-        pops[at:] += np.sin(2 * np.pi * rng.uniform(90, 150) * k) * np.exp(-k * 40) * 0.25
-    puff = mix((0.55 + 0.05 * i, filt(rng.standard_normal(int(0.25 * SR)), "low", 1400) * np.hanning(int(0.25 * SR)) * 0.35))
-    return fade(mix((0, buzz), (0, pops), (0, puff)), 0.001, 0.06)
-
-
-def s_ward_hum(L=6.0):
-    """The Ward held: a low glassy membrane, its fundamental and octave with a few inharmonic glass
-    modes breathing slowly over it, a faint high shimmer. Whole cycles in L: a seamless loop."""
-    n = int(L * SR)
-    t = np.arange(n) / SR
-    f0 = qf(98.0, L)
-    x = np.sin(2 * np.pi * f0 * t) + 0.5 * np.sin(2 * np.pi * qf(2 * f0, L) * t + 0.4)
-    for r, a, rate in [(2.76, 0.25, 0.5), (5.40, 0.12, 1 / 3), (8.93, 0.07, 0.5 + 1 / 6)]:
-        x += a * (0.6 + 0.4 * np.sin(2 * np.pi * qf(rate, L) * t)) * (
-            np.sin(2 * np.pi * qf(f0 * r, L) * t) + np.sin(2 * np.pi * qf(f0 * r + 0.5, L) * t + 2))
-    x += 0.05 * np.sin(2 * np.pi * qf(2205, L) * t) * (0.5 + 0.5 * np.sin(2 * np.pi * qf(4.5, L) * t))
-    x *= 1 + 0.1 * np.sin(2 * np.pi * qf(0.5, L) * t)
-    nz = periodic_noise(n, rng_for("ward_hum"), lambda f: ((f > 150) & (f < 700)) * 1.0)
-    return x + 0.08 * nz
-
-
-def s_ward_crack(i):
-    """The Ward breaking: a sharp crack, a spray of glassy pings, a knock under it, and the hum's
-    own partials sliding down and dying as it falls apart."""
-    rng = rng_for("ward_crack%d" % i)
-    L = 1.5
-    n = int(L * SR)
-    t = np.arange(n) / SR
-    crack = filt(rng.standard_normal(n), "high", 1200) * np.exp(-t * 300) * 0.9
-    pings = np.zeros(n)
-    for _ in range(rng.integers(24, 40)):
-        at = rng.exponential(0.06)
-        if at > 0.5:
-            continue
-        k = int(at * SR)
-        u = t[: n - k]
-        f = rng.uniform(2000, 8500)
-        pings[k:] += (np.sin(2 * np.pi * f * u) + 0.4 * np.sin(2 * np.pi * f * 2.71 * u)) * np.exp(-u * rng.uniform(35, 90)) * rng.uniform(0.1, 0.4) * np.exp(-at * 4)
-    knock = np.sin(2 * np.pi * np.cumsum(70 + 40 * np.exp(-t * 30)) / SR) * np.exp(-t * 14) * 0.6
-    glide = 1 - 0.3 * (1 - np.exp(-t * 2.5))
-    fall = sum(a * np.sin(2 * np.pi * np.cumsum(98 * r * glide) / SR) for r, a in [(2.76, 0.4), (5.4, 0.25), (8.93, 0.15)])
-    fall *= np.exp(-t * 3.2) * (1 - np.exp(-t * 60)) * 0.35
-    return fade(crack + pings + knock + fall, 0.0005, 0.2)
-
-
-def s_ph_cast(i):
-    """A placeholder cast (until each school has its own): air pushed out from the wand, a soft
-    tone rising through it. Neutral, quiet."""
-    rng = rng_for("phcast%d" % i)
-    L = 0.6
-    n = int(L * SR)
-    t = np.arange(n) / SR
-    env = np.sin(np.pi * np.clip(t / L, 0, 1)) ** 1.5
-    nz = rng.standard_normal(n)
-    p = np.clip(t / L, 0, 1)  # the band rising with the push: a low band giving way to a high one
-    y = filt(nz, "band", [300, 900]) * (1 - p) + filt(nz, "band", [900, 2600]) * p
-    tone = np.sin(2 * np.pi * np.cumsum(330 * (1 + 0.5 * t / L) * (1 + 0.05 * (i - 1))) / SR) * 0.12
-    return fade((y * 0.9 + tone) * env, 0.003, 0.05)
-
-
-def s_ph_impact(i):
-    """A placeholder impact: a soft deep knock and a puff of air, the court answering."""
-    rng = rng_for("phimp%d" % i)
-    L = 0.5
-    n = int(L * SR)
-    t = np.arange(n) / SR
-    knock = np.sin(2 * np.pi * np.cumsum((55 + 30 * np.exp(-t * 25)) * (1 + 0.08 * (i - 1))) / SR) * np.exp(-t * 13)
-    puff = filt(rng.standard_normal(n), "low", 2200) * np.exp(-t * 28) * 0.8
-    return verb(fade(knock + puff, 0.001, 0.05), "phimp", 0.18, 1.0)
 
 
 # ---------------------------------------------------------------------------------------------
@@ -592,14 +345,6 @@ def wreck_blow(kind, take):
     return s * BLOWS_PEAK[kind] / (np.abs(s).max() + 1e-12)
 
 
-def b_sever(take):
-    """A limb taken off: Wrecksmith's chop with the bone's crunch under it (as its lodge_fx
-    pairs them), the crunch a moment late."""
-    c = wreck_blow("chop", take)
-    k = wreck_blow("crunch", take) * 0.8
-    return mix((0, c), (0.012, k))
-
-
 # ---------------------------------------------------------------------------------------------
 # WORLD: real CC0 recordings, cut and treated
 def w_steps(src):
@@ -642,137 +387,6 @@ def w_robe(src):
     return out
 
 
-def w_torch(src):
-    """A torch on the wall: Nox_Sound's small campfire (conquest's brazier bed, to 11 kHz) made to
-    loop, with SKrafft's close campfire crackles (full band) scattered through it on a circle (a
-    crackle that runs over the end comes round to the start: the loop stays seamless)."""
-    bed = load(_conq(src, "brazier-loop-1"))
-    L = 10.0
-    loop = make_loop(bed, L, 1.5, 0.3)
-    return sprinkle(src, loop, "torch", 14, 0.5)
-
-
-def sprinkle(src, loop, name, count, gain):
-    rng = rng_for("sprinkle:" + name)
-    cr = [trim(filt(denoise(filt(load(_conq(src, "crackle-%d" % i)), "high", 300), 30, 30, 2.5), "low", 11000, 4), tail_db=-50, fade_out=0.02) for i in range(1, 7)]
-    n = len(loop)
-    out = loop.copy()
-    rms = np.sqrt((loop ** 2).mean())
-    for _ in range(count):
-        c = cr[rng.integers(0, 6)] * rng.uniform(0.3, 1.0)
-        c = c * rms * gain / (np.sqrt((c ** 2).mean()) + 1e-12)
-        at = rng.integers(0, n)
-        idx = (at + np.arange(len(c))) % n
-        np.add.at(out, idx, c)
-    return out
-
-
-def w_fountain(src):
-    """The courtyard fountain: Nox_Sound's calm stream (water trickling over stones) made into a
-    20 s loop, a little of its low rush taken off (a basin, not a river)."""
-    x = load(_conq(src, "stream-loop-1"))
-    x = filt(x, "high", 180, 2)
-    return make_loop(x, 20.0, 2.0, 1.0)
-
-
-def w_night(src):
-    """The night court: felix.blume's wind over dry grass, far off (only its low part left, and
-    that softened), a 28 s loop. Nothing else: the owl calls apart (world_owl_far_*)."""
-    x = load(_conq(src, "wind-open-1"))
-    x = filt(filt(x, "low", 1600, 2), "high", 70, 2)
-    return make_loop(x, 28.0, 3.0, 0.5)
-
-
-def w_owl(src):
-    """A far owl (Gerent's tawny hoots via conquest's cuts): low-passed and set back in the court."""
-    out = []
-    for i in (1, 2, 3):
-        x = load(_conq(src, "owl-%d" % i))
-        x = denoise(filt(x, "low", 2200, 2), 14)
-        x = trim(x, tail_db=-50)
-        out.append(verb(x, "owl", 0.55, 1.6, 2500))
-    return out
-
-
-def w_column(src):
-    lav = os.path.join(src, "lav/75-cc0-breaking-falling-hit-sfx")
-    out = {}
-    # crack: rubberduck's rock breaking, slowed (a bigger stone, a lower crack), a stony knock
-    # under it (our own), the court's tail
-    cr = []
-    for k, (f, sp) in enumerate([("bfh1_rock_breaking_02", 0.72), ("bfh1_rock_breaking_03", 0.66), ("bfh1_rock_breaking_01", 0.75)]):
-        x = load(os.path.join(lav, f + ".ogg"), sp) * 0.5
-        x = trim(filt(x, "high", 50), tail_db=-55)
-        n = len(x)
-        t = np.arange(n) / SR
-        knock = np.sin(2 * np.pi * np.cumsum(95 + 60 * np.exp(-t * 40)) / SR) * np.exp(-t * 16) * np.sqrt((x ** 2).mean()) * 2.5
-        cr.append(verb(x + knock, "column", 0.3, 1.3))
-    out["crack"] = cr
-    # groan: grains of real stone (rubberduck's stones, taken apart into 6-20 ms pieces, an octave
-    # down) dragged in a stick-slip rhythm, with the column's low mode excited by the slips
-    gr = []
-    st = [load(os.path.join(src, "lav/100-cc0-sfx-2/sfx100v2_stones_0%d.ogg" % i), 0.5) for i in (1, 2, 3)]
-    for k in (1, 2):
-        rng = rng_for("groan%d" % k)
-        L = 2.6
-        n = int(L * SR)
-        t = np.arange(n) / SR
-        y = np.zeros(n)
-        tt = 0.0
-        while tt < L - 0.1:
-            env = np.sin(np.pi * tt / L) ** 0.7
-            gl = int(rng.uniform(0.006, 0.02) * SR)
-            s = st[rng.integers(0, 3)]
-            a = rng.integers(0, len(s) - gl)
-            g = s[a:a + gl] * np.hanning(gl) * env * rng.uniform(0.3, 1.0)
-            i0 = int(tt * SR)
-            y[i0:i0 + gl] += g[: n - i0]
-            tt += rng.uniform(0.004, 0.018) * (1.6 - env)
-        slip = lp1(np.abs(y), 30)
-        f = 62 * (1 + 0.15 * np.sin(2 * np.pi * 0.4 * t + k))
-        mode = np.sin(2 * np.pi * np.cumsum(f) / SR) * slip * 6 + np.sin(2 * np.pi * np.cumsum(f * 2.3) / SR) * slip * 2
-        y = filt(y, "low", 2500, 2) + mode
-        gr.append(verb(fade(y, 0.15, 0.4), "column", 0.35, 1.4, 3000))
-    out["groan"] = gr
-    # crash: the column landing: rubberduck's falling rocks halved in speed (an octave down, twice
-    # as long), jmdh's body falling to the floor under it (slowed), a low boom of the ground (our own),
-    # the court's tail
-    cs = []
-    for k, (f1, f2, th) in enumerate([("bfh1_rock_falling_03", "bfh1_rock_falling_01", "death-thud-big-1"),
-                                      ("bfh1_rock_falling_01", "bfh1_rock_falling_05", "death-thud-big-3")]):
-        a = trim(load(os.path.join(lav, f1 + ".ogg"), 0.5) * 0.5, tail_db=-55)
-        b = trim(load(os.path.join(lav, f2 + ".ogg"), 0.62) * 0.5, tail_db=-55)
-        h = trim(denoise(load(_conq(src, th), 0.8), 12), tail_db=-50)
-        n = int(0.9 * SR)
-        t = np.arange(n) / SR
-        boom = np.sin(2 * np.pi * np.cumsum(48 + 30 * np.exp(-t * 18)) / SR) * np.exp(-t * 6) * (1 - np.exp(-t * 300))
-        ra = np.sqrt((a ** 2).mean())
-        y = mix((0, a), (0.06, b * 0.7), (0, h * ra / (np.sqrt((h ** 2).mean()) + 1e-12) * 1.2), (0, boom * ra * 2.2))
-        cs.append(verb(filt(y, "high", 32, 2), "column", 0.35, 1.6))
-    out["crash"] = cs
-    # rubble settling: rubberduck's stones, a touch slower, quieter, a short tail
-    rb = []
-    for f, sp in [("80-CC0-RPG-SFX/stones_01", 0.85), ("80-CC0-RPG-SFX/stones_04", 0.8), ("100-cc0-sfx-2/sfx100v2_stones_03", 0.8)]:
-        x = trim(load(os.path.join(src, "lav", f + ".ogg"), sp) * 0.5, tail_db=-55)
-        rb.append(verb(x, "column", 0.25, 1.0))
-    out["rubble"] = rb
-    return out
-
-
-def w_wood(src):
-    """A wooden screen struck: rubberduck's wood hits (their cut-off ends given a natural decay
-    and the court's tail). Burning: florianreichelt's fire crackles (conquest's hearth bed) made to
-    loop, with SKrafft's crackles scattered on it."""
-    hits = []
-    for f in ["wood_hit_03", "wood_hit_08", "wood_hit_04"]:
-        x = load(os.path.join(src, "lav/100-CC0-wood-metal-SFX/%s.ogg" % f)) * 0.5
-        x = trim(filt(x, "high", 60), tail_db=-55, fade_out=0.06)
-        hits.append(verb(x, "wood", 0.22, 0.9))
-    bed = load(_conq(src, "hearth-loop-1"))
-    burn = sprinkle(src, make_loop(bed, 16.0, 2.0, 0.5), "burn", 26, 0.7)
-    return hits, burn
-
-
 def _conq(src, stem):
     d = os.path.join(src, CS)
     for f in os.listdir(d):
@@ -781,80 +395,1970 @@ def _conq(src, stem):
     raise FileNotFoundError(stem)
 
 
-# ---------------------------------------------------------------------------------------------
-def build(src):
-    os.makedirs(OUT, exist_ok=True)
-    made = []  # (file, category, loop, samples)
 
-    def put(name, cat, x, loop=False, ogg=False):
-        y = level(x, TARGET[cat], loop)
-        path = os.path.join(OUT, name + (".ogg" if ogg else ".wav"))
-        if ogg:
-            sf.write(path, y.astype(np.float32), SR, format="OGG", subtype="VORBIS")
+# =============================================================================================
+# THE VOXEL STAGE (docs/style/sound_style.md, CLAUDE.md "SOUND EFFECTS FIT A VOXEL GAME")
+# Recordings and synthesis are raw material; every file goes through the same pipeline:
+# cleanup -> transient shaper -> EQ -> saturation -> (scale) -> chunk layer -> parallel crush layer
+# -> truncation and designed fade -> the court room -> level.
+# =============================================================================================
+from scipy.ndimage import uniform_filter1d
+
+# One key for the whole game. Every note name below is written in D minor pentatonic; ROOT
+# transposes all of them at once (e.g. ROOT = "E" moves every tonal layer and grain up 2 semitones).
+ROOT = "D"
+SCALE = [0, 3, 5, 7, 10]  # minor pentatonic, semitones above the root
+A4 = 440.0
+_PC = {"C": 0, "C#": 1, "D": 2, "D#": 3, "E": 4, "F": 5, "F#": 6, "G": 7, "G#": 8, "A": 9, "A#": 10, "B": 11}
+TRANSPOSE = _PC[ROOT] - _PC["D"]
+_NAMES = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"]
+
+
+def midi(name):
+    pc, octv = (name[:2], name[2:]) if name[1:2] == "#" else (name[:1], name[1:])
+    return 12 * (int(octv) + 1) + _PC[pc]
+
+
+def hz(name, cents=0.0):
+    """A note name (written in D) to Hz in the game's key."""
+    return A4 * 2 ** ((midi(name) + TRANSPOSE - 69) / 12 + cents / 1200)
+
+
+def _scale_midis():
+    root = _PC["D"]
+    return [m for m in range(24, 110) if (m - root) % 12 in SCALE]
+
+
+def step(name, k):
+    """The note k scale steps above (k < 0: below) a scale note."""
+    ms = _scale_midis()
+    i = ms.index(midi(name)) + k
+    m = ms[max(0, min(len(ms) - 1, i))]
+    return _NAMES[m % 12] + str(m // 12 - 1)
+
+
+def cents_off_scale(f):
+    """Cents from the nearest note of the game's scale (in its key)."""
+    m = 69 + 12 * np.log2(f / A4) - TRANSPOSE
+    best = min(_scale_midis(), key=lambda s: abs(s - m))
+    return (m - best) * 100, _NAMES[best % 12] + str(best // 12 - 1)
+
+
+# --- the chunk grain (section 3.1) ------------------------------------------------------------
+# size by freed voxels: S 1-2, M 3-12, L 13+. notes: each size's set; render: the note its grain files
+# are made at. ratios/gains: the modes; dec: T60 of the fundamental (ms) by size; tick: band (Hz) and
+# level re the grain's peak; k: chunk count factor; choke: how a new grain ducks the ring before it.
+MAT = {
+    "stone": dict(k=1.2, ratios=[1, 1.58, 2.31], gains=[-6, 0, -4], dec=dict(l=40, m=25, s=14), tick=(1000, 4000), tick_db=-4,
+                  choke="fast", sat=True,
+                  notes=dict(l=["D3", "F3", "G3", "A3"], m=["C4", "D4", "F4", "G4"], s=["A4", "C5", "D5", "F5"]),
+                  render=dict(l="F3", m="D4", s="C5")),
+    "marble": dict(k=1.4, ratios=[1, 2.76, 5.40], gains=[0, -4, -9], dec=dict(l=70, m=45, s=25), tick=(2000, 6000), tick_db=-3,
+                   choke="always", sat=True,
+                   notes=dict(l=["A3", "C4", "D4"], m=["F4", "G4", "A4", "C5"], s=["D5", "F5", "G5", "A5"]),
+                   render=dict(l="C4", m="G4", s="F5")),
+    "wood": dict(k=0.9, ratios=[1, 2.0, 3.1], gains=[0, -8, -14], dec=dict(l=35, m=18, s=9), tick=(600, 2500), tick_db=-6,
+                 choke="fast", sat=True,
+                 notes=dict(l=["D3", "F3", "G3"], m=["A3", "C4", "D4"], s=["F4", "G4", "A4", "C5"]),
+                 render=dict(l="F3", m="C4", s="G4")),
+    "ice": dict(k=1.6, ratios=[1, 2.76, 5.40], gains=[0, -3, -6], dec=dict(l=120, m=70, s=40), tick=(4000, 10000), tick_db=-2,
+                choke="always", sat=False,
+                notes=dict(l=["A5", "C6", "D6"], m=["D6", "F6", "G6", "A6"], s=["G6", "A6", "C7", "D7"]),
+                render=dict(l="C6", m="F6", s="A6")),
+    "bone": dict(k=1.0, ratios=[1, 2.4], gains=[0, -6], dec=dict(l=14, m=9, s=6), tick=(1500, 5000), tick_db=0,
+                 choke="fast", sat=True,
+                 notes=dict(l=["A3", "C4", "D4"], m=["F4", "G4", "A4"], s=["C5", "D5", "F5"]),
+                 render=dict(l="C4", m="G4", s="D5")),
+    "flesh": dict(k=0.6, ratios=[1, 1.5], gains=[0, -10], dec=dict(l=30, m=22, s=15), tick=None, tick_db=None,
+                  choke="never", sat=True, lp=1500,
+                  notes=dict(l=["D2", "F2", "G2"], m=["A2", "C3", "D3"], s=["F3", "G3", "A3"]),
+                  render=dict(l="F2", m="C3", s="G3")),
+    "ward": dict(k=1.5, ratios=[1, 2, 3], gains=[0, -6, -10], dec=dict(l=150, m=90, s=50), tick=(3000, 8000), tick_db=-6,
+                 choke="always", sat=False,
+                 notes=dict(l=["D4", "F4", "A4"], m=["D5", "F5", "A5"], s=["D6", "F6", "A6"]),
+                 render=dict(l="F4", m="F5", s="F6")),
+}
+GRAIN_PEAK_DB = dict(l=-2.0, m=-6.0, s=-10.0)  # size is also level
+
+
+def reson(x, f, t60_ms):
+    """A two-pole mode in cosine phase (it starts at its peak: a knock, not a swell), unity gain at
+    resonance, its magnitude peak placed on f (the pole angle pre-warped so a short, wide mode still
+    peaks on its note), ringing down 60 dB in t60_ms."""
+    r = np.exp(-6.9 / (t60_ms / 1000 * SR))
+    wp = 2 * np.pi * f / SR
+    c = np.clip(np.cos(wp) * 2 * r / (1 + r * r), -1, 1)
+    w = np.arccos(c)
+    b = [1.0, -r * np.cos(w)]
+    a = [1.0, -2 * r * np.cos(w), r * r]
+    z = np.exp(-1j * wp)
+    g = abs((b[0] + b[1] * z) / (a[0] + a[1] * z + a[2] * z * z))
+    return signal.lfilter(b, a, x) / g
+
+
+def peak_freq_near(x, f, span_cents=70):
+    """The magnitude peak nearest f (within span_cents) of a short stem centred in a 16384-sample
+    Hann window, parabolic-interpolated on the log magnitude (section 7's pitch method)."""
+    n = 16384
+    seg = np.zeros(n)
+    m = min(len(x), n)
+    a = (n - m) // 2
+    seg[a:a + m] = x[:m]
+    S = np.abs(np.fft.rfft(seg * np.hanning(n))) + 1e-12
+    fr = np.fft.rfftfreq(n, 1 / SR)
+    lo, hi = f * 2 ** (-span_cents / 1200), f * 2 ** (span_cents / 1200)
+    idx = np.nonzero((fr >= lo) & (fr <= hi))[0]
+    if len(idx) < 3:
+        return None
+    k = idx[np.argmax(S[idx])]
+    if k in (idx[0], idx[-1]):
+        return None  # a shoulder, not a peak
+    la, lb, lc = np.log(S[k - 1]), np.log(S[k]), np.log(S[k + 1])
+    p = 0.5 * (la - lc) / (la - 2 * lb + lc)
+    return (k + p) * SR / n
+
+
+def _excite(L, rng_state):
+    rng = np.random.default_rng(rng_state)
+    b = int(0.002 * SR)
+    e = np.zeros(L)
+    nz = rng.standard_normal(b) * np.hanning(b)
+    e[:b] = nz / np.sqrt((nz ** 2).sum())  # noise and impulse 1 : 1 in energy
+    e[0] += 1.0
+    return e, rng
+
+
+def _grain_len(mat, size, dec_scale):
+    dec = MAT[mat]["dec"][size] * dec_scale
+    return max(min(int(SR * 4 * dec / 1000) + int(0.010 * SR), int(0.594 * SR)), int(0.05 * SR))
+
+
+def _grain_hp(y, f0):
+    """Cleanup: an 8-pole high-pass at 0.75 x the fundamental (never under 55 Hz): a short, wide mode's
+    skirt runs down to DC, and nothing below 45 Hz may stay. It moves with pitch_scale, as the note does."""
+    return hp(y, max(55.0, 0.75 * f0), 8)
+
+
+def _grain_stem(mat, size, f0, rng_state, dec_scale):
+    """The fundamental mode alone, through the same excitation and filters (the grain's pitch stem)."""
+    M = MAT[mat]
+    e, _ = _excite(_grain_len(mat, size, dec_scale), rng_state)
+    y = reson(e, f0, M["dec"][size] * dec_scale)
+    if M.get("lp"):
+        y = filt(y, "low", M["lp"], 2)
+    return _grain_hp(y, f0)
+
+
+def _grain_raw(mat, size, f0, rng_state, dec_scale, tick_db, tick_band, sat, f_modes=None):
+    M = MAT[mat]
+    dec = M["dec"][size] * dec_scale
+    L = _grain_len(mat, size, dec_scale)
+    e, rng = _excite(L, rng_state)
+    y = np.zeros(L)
+    fm = f_modes or f0
+    for i, (r, g) in enumerate(zip(M["ratios"], M["gains"])):
+        f = f0 if i == 0 else fm * r
+        if f >= 16000:
+            continue
+        y += reson(e, f, dec / (1 + 0.5 * i)) * 10 ** (g / 20)
+    if M.get("lp"):
+        y = filt(y, "low", M["lp"], 2)
+    y /= np.abs(y).max() + 1e-12
+    tb = tick_band if tick_band is not None else M["tick"]
+    td = M["tick_db"] if tick_db is None else tick_db
+    if tb is not None:
+        nt = int(0.0015 * SR)
+        tk = np.concatenate([rng.standard_normal(nt) * np.hanning(nt), np.zeros(64)])
+        tk = filt(tk, "band", tb)
+        y[:len(tk)] += tk / (np.abs(tk).max() + 1e-12) * 10 ** (td / 20)
+    if sat:
+        y = np.tanh(1.6 * y) / np.tanh(1.6)
+    y = _grain_hp(y, fm)
+    nf = int(0.010 * SR)
+    y[-nf:] *= np.cos(np.linspace(0, np.pi / 2, nf)) ** 2
+    return y
+
+
+GRAIN_TUNING = {}
+
+
+def _tune(mat, size, target, state, dec_scale, tick_db, tick_band):
+    M = MAT[mat]
+    best = None
+    ff = target
+    for k in range(10):
+        y = _grain_raw(mat, size, ff, state, dec_scale, tick_db, tick_band, M["sat"], f_modes=target)
+        pf = peak_freq_near(y, target, 150)
+        if pf is None:
+            ff *= 2 ** (np.sin(k * 2.1) * 15 / 1200)  # nudge and look again
+            continue
+        cc = 1200 * np.log2(pf / target)
+        if best is None or abs(cc) < abs(best[1]):
+            best = (ff, cc)
+        if abs(cc) < 0.5:
+            break
+        ff *= (target / pf) ** 0.9
+    if best is not None and abs(best[1]) <= 10:
+        return best[0], best[1], "file"
+    f, c = target, None
+    for _ in range(8):
+        pf = peak_freq_near(_grain_stem(mat, size, f, state, dec_scale), target, 150)
+        if pf is None:
+            return f, None, "stem"
+        c = 1200 * np.log2(pf / target)
+        if abs(c) < 0.5:
+            break
+        f *= (target / pf) ** 0.8
+    return f, c, "stem"  # (mat, size, note, seed) -> the stem's measured cents after tuning (for the report)
+
+
+def grain(mat, size, note, rng, cents=0.0, dec_scale=1.0, tick_db=None, tick_band=None, tune=True):
+    """One freed piece (section 3.1): a 2 ms noise burst plus an impulse into the material's tuned
+    modes, a 1.5 ms tick, tanh (not on ice or the Ward), a cos^2 fade; peak by size. Tuned like a bar:
+    the fundamental mode's measured peak (its stem, through the same excitation and filters) is
+    brought onto the note; the other modes sit at their ratios to the note."""
+    M = MAT[mat]
+    target = hz(note, cents) if isinstance(note, str) else float(note)
+    state = int(rng.integers(0, 2 ** 31))
+    f = target
+    c = None
+    how = None
+    if tune:
+        # the grain's own spectral peak on the note when it has one; else the fundamental's stem; an
+        # excitation that leaves neither on the note is drawn again (a take is only a seed)
+        for attempt in range(4):
+            f, c, how = _tune(mat, size, target, state, dec_scale, tick_db, tick_band)
+            if c is not None and abs(c) <= 10:
+                break
+            state = int(rng.integers(0, 2 ** 31))
+        GRAIN_TUNING[(mat, size, str(note), state)] = (how, c)
+    y = _grain_raw(mat, size, f, state, dec_scale, tick_db, tick_band, M["sat"], f_modes=target)
+    g = y * 10 ** (GRAIN_PEAK_DB[size] / 20) / (np.abs(y).max() + 1e-12)
+    grain.last = (state, f, c, how if tune else None)
+    return g
+
+
+def chunk_count(mat, F):
+    return int(np.clip(round(MAT[mat]["k"] * F ** 0.6), 1, 24))
+
+
+def chunk_window_ms(F):
+    return min(350.0, 30 + 25 * np.log2(1 + F))
+
+
+def chunk_burst(mat, F, rng, shift=0, level_db=0.0, tick_db=None, dec_scale=1.0, sizes=None, size_mix=(0.15, 0.35, 0.5),
+                cents=0.0, choke=None, first_size="l", window=(0.0, 1.0), last_ring=1.0):
+    """The chunk layer (section 3.3): N = clamp(round(k F^0.6), 1, 24) grains over T ms, crunch then
+    trickle (onset i at T (i/N)^1.6, +-20% of the local gap, never closer than 9 ms), grain 0 the
+    largest on the impact sample, L only in the first 40%, -1.5 dB per grain after the third, a new
+    grain choking the ring before it by 6 dB over 5 ms (ringing materials). Notes from the material's
+    sets, all moved `shift` scale steps (takes differ by steps). Returns (signal, onsets_s, N)."""
+    M = MAT[mat]
+    N = chunk_count(mat, F)
+    T = chunk_window_ms(F)
+    ts = [T * (i / N) ** 1.6 for i in range(N)]
+    ts = [0.0] + [ts[i] + rng.uniform(-0.2, 0.2) * (ts[i] - ts[i - 1]) for i in range(1, N)]
+    ts = sorted(ts)
+    for i in range(1, N):
+        ts[i] = max(ts[i], ts[i - 1] + 9.0)
+    ch = choke or M["choke"]
+    out = np.zeros(int(SR * (ts[-1] / 1000 + 0.65)))
+    used = []
+    for i, t in enumerate(ts):
+        if sizes is not None:
+            sz = sizes[i % len(sizes)]
+        elif i == 0:
+            sz = first_size
         else:
-            sf.write(path, y, SR, subtype="PCM_16")
-        made.append((os.path.basename(path), cat, loop, y))
+            u = rng.random()
+            sz = "l" if u < size_mix[0] else ("m" if u < size_mix[0] + size_mix[1] else "s")
+            if sz == "l" and t > 0.4 * T:
+                sz = "m"
+        note = M["notes"][sz][int(rng.integers(0, len(M["notes"][sz])))]
+        if shift:
+            note = step(note, shift)
+        ds = dec_scale * (last_ring if i == N - 1 else 1.0)  # last_ring: the final piece rings out
+        drop = 1.5 * max(0, (i if not (last_ring > 1 and i == N - 1) else 3) - 2)
+        g = grain(mat, sz, note, rng, cents=cents, dec_scale=ds, tick_db=tick_db) * 10 ** (-drop / 20)
+        a = int(round(t / 1000 * SR))
+        if i and (ch == "always" or (ch == "fast" and t - ts[i - 1] < 15.0)):
+            r = int(0.005 * SR)
+            out[a:a + r] *= np.linspace(1.0, 0.5, r)[: len(out[a:a + r])]
+            out[a + r:] *= 0.5
+        out[a:a + len(g)] += g[: len(out) - a]
+        used.append((round(t, 1), sz, note))
+    nz = np.nonzero(np.abs(out) > 1e-5)[0]
+    out = out[: nz[-1] + 1] * 10 ** (level_db / 20)
+    return out, [t / 1000 for t, _, _ in used], N, used
 
-    # casting (ours)
-    put("cast_draw_core_loop", "cast_draw_core", s_draw_core(), loop=True)
-    put("cast_draw_shimmer_loop", "cast_draw_shimmer", s_draw_shimmer(), loop=True)
-    put("cast_draw_air_loop", "cast_draw_air", s_draw_air(), loop=True)
-    for i in range(1, 9):
-        put("cast_spark_%d" % i, "cast_spark", s_spark(i))
-    for i in range(1, 4):
-        put("cast_lock_%d" % i, "cast_lock", s_lock(i))
-        put("cast_cancel_%d" % i, "cast_cancel", s_cancel(i))
-        put("cast_misfire_%d" % i, "cast_misfire", s_misfire(i))
-        put("cast_ward_crack_%d" % i, "cast_ward_crack", s_ward_crack(i))
-    for i in (1, 2):
-        put("cast_perfect_bell_%d" % i, "cast_perfect_bell", s_bell(i))
-        put("cast_placeholder_cast_%d" % i, "cast_placeholder_cast", s_ph_cast(i))
-        put("cast_placeholder_impact_%d" % i, "cast_placeholder_impact", s_ph_impact(i))
-    put("cast_ward_hum_loop", "cast_ward_hum", s_ward_hum(), loop=True)
 
-    # world (CC0 recordings)
-    for i, x in enumerate(w_steps(src), 1):
-        put("world_step_stone_%02d" % i, "world_step_stone", x)
-    for kind, xs in w_robe(src).items():
-        for i, x in enumerate(xs, 1):
-            put("world_robe_%s_%d" % (kind, i), "world_robe_" + kind, x)
-    put("world_torch_loop", "world_torch", w_torch(src), loop=True)
-    put("world_fountain_loop", "world_fountain", w_fountain(src), loop=True)
-    put("world_night_bed_loop", "world_night_bed", w_night(src), loop=True)
-    for i, x in enumerate(w_owl(src), 1):
-        put("world_owl_far_%d" % i, "world_owl_far", x)
-    for kind, xs in w_column(src).items():
-        key = {"crack": "world_column_crack", "groan": "world_column_groan", "crash": "world_column_crash", "rubble": "world_rubble"}[kind]
-        for i, x in enumerate(xs, 1):
-            put("%s_%d" % (key, i), key, x)
-    hits, burn = w_wood(src)
-    for i, x in enumerate(hits, 1):
-        put("world_wood_hit_%d" % i, "world_wood_hit", x)
-    put("world_wood_burn_loop", "world_wood_burn", burn, loop=True)
+# --- pipeline stages (section 2) ---------------------------------------------------------------
+def env2ms(x):
+    """|analytic signal| smoothed over 2 ms. Zero-padded both sides first: the FFT's Hilbert transform
+    wraps round, and an unpadded loud start would leak into the end of the envelope."""
+    if len(x) < SR * 40:
+        p = min(len(x), int(0.5 * SR)) + 1024
+        e = np.abs(signal.hilbert(np.concatenate([np.zeros(p), x, np.zeros(p)])))[p:p + len(x)]
+    else:
+        e = np.abs(x)
+    return uniform_filter1d(e, max(1, int(0.002 * SR)))
 
-    # body (Wrecksmith's, ported)
+
+def detect_onsets(x, rise_db=3.0, min_gap_s=0.006, floor_db=36.0, win=192):
+    """Section 7's onset detector, as run here: RMS every 64 samples (1.45 ms), each over the last
+    `win` samples (4.4 ms; a 64-sample RMS ripples with every cycle of a tone under 1.4 kHz and counts a
+    ringing note as a dozen onsets), with 20 ms of silence before the file (an onset on sample 0 counts);
+    peaks of the frame-to-frame rise of at least rise_db, at least min_gap_s apart, in frames within
+    floor_db of the loudest. Returns seconds."""
+    h = 64
+    pre = int(0.02 * SR)
+    xx = np.concatenate([np.zeros(pre), x])
+    c = np.concatenate([np.zeros(win), np.cumsum(xx ** 2)])
+    e = np.sqrt(np.maximum(c[win:] - c[:-win], 0) / win)  # RMS of the `win` samples ending at each sample
+    r = 20 * np.log10(e[::h] + 1e-12)
+    if len(r) < 3:
+        return []
+    d = np.diff(r)
+    dist = int(np.ceil(min_gap_s / (h / SR)))
+    pk, _ = signal.find_peaks(d, height=rise_db, distance=max(1, dist))
+    keep = [p for p in pk if r[p + 1] >= r.max() - floor_db]
+    return [max(0.0, ((p + 1) * h - pre) / SR) for p in keep]
+
+
+def shaper(x, atk_db=6.0, sus_db=-6.0, sus_from=0.04, onsets=None, atk_len=0.003):
+    """Transient shaper: +atk_db over the first atk_len of each onset, sus_db from sus_from after it
+    (a 20 ms ramp), the gain smoothed over 0.5 ms (no steps)."""
+    if onsets is None:
+        onsets = detect_onsets(x)
+    n = len(x)
+    on = sorted(set(max(0, int((o - 0.001) * SR)) for o in onsets))
+    if not on or on[0] > 0:
+        on = [0] + on if not on else on
+    on = on + [n]
+    g = np.zeros(n)
+    for a, b in zip(on[:-1], on[1:]):
+        s = np.arange(b - a) / SR
+        g[a:b] = np.where(s < atk_len + 0.001, atk_db, 0.0) + sus_db * np.clip((s - sus_from) / 0.02, 0, 1)
+    g = uniform_filter1d(g, max(1, int(0.0005 * SR)))
+    return x * 10 ** (g / 20)
+
+
+def _biquad(kind, f0, gain_db=0.0, q=0.707):
+    A = 10 ** (gain_db / 40)
+    w = 2 * np.pi * f0 / SR
+    cw, sw = np.cos(w), np.sin(w)
+    if kind == "peak":
+        al = sw / (2 * q)
+        b = [1 + al * A, -2 * cw, 1 - al * A]
+        a = [1 + al / A, -2 * cw, 1 - al / A]
+    else:
+        al = sw / 2 * np.sqrt(2.0)
+        sA = 2 * np.sqrt(A) * al
+        if kind == "high":
+            b = [A * ((A + 1) + (A - 1) * cw + sA), -2 * A * ((A - 1) + (A + 1) * cw), A * ((A + 1) + (A - 1) * cw - sA)]
+            a = [(A + 1) - (A - 1) * cw + sA, 2 * ((A - 1) - (A + 1) * cw), (A + 1) - (A - 1) * cw - sA]
+        else:
+            b = [A * ((A + 1) - (A - 1) * cw + sA), 2 * A * ((A - 1) - (A + 1) * cw), A * ((A + 1) - (A - 1) * cw - sA)]
+            a = [(A + 1) + (A - 1) * cw + sA, -2 * ((A - 1) + (A + 1) * cw), (A + 1) + (A - 1) * cw - sA]
+    return np.array(b) / a[0], np.array(a) / a[0]
+
+
+def peq(x, f0, gain_db, q=1.0):
+    b, a = _biquad("peak", f0, gain_db, q)
+    return signal.lfilter(b, a, x)
+
+
+def band_db(x, lo, hi, gain_db):
+    """A bell over lo-hi (centre their geometric mean, Q from the width)."""
+    fc = np.sqrt(lo * hi)
+    return peq(x, fc, gain_db, fc / (hi - lo))
+
+
+def shelf(x, f0, gain_db, kind="high"):
+    b, a = _biquad(kind, f0, gain_db)
+    return signal.lfilter(b, a, x)
+
+
+def hp(x, f, order=4):
+    return signal.sosfilt(signal.butter(order, f, "high", fs=SR, output="sos"), x)
+
+
+def lp(x, f, order=2):
+    return signal.sosfilt(signal.butter(order, f, "low", fs=SR, output="sos"), x)
+
+
+def bp(x, lo, hi, order=2):
+    return signal.sosfilt(signal.butter(order, [lo, hi], "bandpass", fs=SR, output="sos"), x)
+
+
+def saturate(x, drive_db=4.0, bias=0.0):
+    """Soft tanh on the main layer: drive into tanh, gain back to unity (small signals unchanged),
+    a little bias for even harmonics, the DC it makes taken off."""
+    pk = np.abs(x).max() + 1e-12
+    d = 10 ** (drive_db / 20)
+    y = (np.tanh(d * x / pk + bias) - np.tanh(bias)) / (d * (1 - np.tanh(bias) ** 2)) * pk
+    return y - lp1(y, 15)
+
+
+def crush_layer(x, sr_c, bits, level_db, first_s=None, loop=False, log=None):
+    """The parallel crush layer (section 2.7), never on the main layer: a copy at 0.9 peak, held at
+    sr_c with no anti-alias filter, quantised to `bits` with no dither, HP 150 / LP 9k, gated by the
+    main layer's envelope (open within 24 dB of its peak, 10 ms fades), mixed level_db under it.
+    A loop is processed as if it had always been playing (three copies, the middle one kept)."""
+    n = len(x)
+    src = np.concatenate([x, x, x]) if loop else x
+    pk = np.abs(src).max() + 1e-12
+    c = src / pk * 0.9
+    k = np.floor(np.arange(len(c)) * sr_c / SR)
+    idx = np.minimum(np.round(k * SR / sr_c).astype(int), len(c) - 1)
+    c = c[idx]
+    q = 2 ** (bits - 1)
+    c = np.round(c * q) / q
+    c = lp(hp(c, 150, 2), 9000, 2)
+    env = np.abs(src)
+    rel = np.exp(-1 / (0.010 * SR))
+    fol = np.maximum(signal.lfilter([1 - rel], [1, -rel], env), env)
+    fol = uniform_filter1d(fol, int(0.003 * SR))
+    gate = (fol >= pk * 10 ** (-24 / 20)).astype(float)
+    if first_s is not None and not loop:
+        gate[int(first_s * SR):] = 0
+    gate = uniform_filter1d(gate, int(0.010 * SR))
+    y = c * gate * (pk / 0.9) * 10 ** (level_db / 20)
+    if loop:
+        y = y[n:2 * n]
+    out = x + y
+    if log is not None:
+        log["crush_lu"] = (lufs_i(out, True) - lufs_i(x, True)) if loop else (lufs_m_max(out) - lufs_m_max(x))
+        log["crush_hi_db"] = band_share(y, 8000, 22050, ref=out)
+    return out
+
+
+def band_share(x, lo, hi, ref=None):
+    f, _, S = signal.spectrogram(x, SR, nperseg=1024, noverlap=768)
+    P = S.sum(axis=1)
+    if ref is not None:
+        _, _, Sr = signal.spectrogram(ref, SR, nperseg=1024, noverlap=768)
+        tot = Sr.sum()
+    else:
+        tot = P.sum()
+    m = (f >= lo) & (f < hi)
+    return 10 * np.log10(P[m].sum() / (tot + 1e-20) + 1e-20)
+
+
+def cutoff(x, cut_db=-24.0, fade_s=0.06, cap_s=None):
+    """Truncation (section 2.8): from where the dry envelope last stands at cut_db re its peak, a
+    raised-cosine fade of fade_s to digital zero; a hard cap with the same fade."""
+    env = env2ms(x)
+    pk = env.max() + 1e-12
+    above = np.nonzero(env >= pk * 10 ** (cut_db / 20))[0]
+    a = above[-1] if len(above) else len(x)
+    nf = int(fade_s * SR)
+    if cap_s is not None:
+        a = min(a, int(cap_s * SR) - nf)
+    a = max(a, 1)
+    y = x[: a + nf].copy()
+    m = len(y) - a
+    y[a:] *= 0.5 + 0.5 * np.cos(np.linspace(0, np.pi, m))
+    return y
+
+
+def court_ir(rt60=0.45):
+    """The court room (section 2.9), our own: 10 ms pre-delay, early reflections at 7/11/17/23/31 ms
+    (-8..-16 dB, LP 5 kHz), a diffuse tail of RT60 rt60, LP 4.5 kHz and HP 220 Hz on the return."""
+    rng = rng_for("court:%.2f" % rt60)
+    pre = 0.010
+    n = int((pre + 0.04 + rt60) * SR)
+    t = np.arange(n) / SR
+    er = np.zeros(n)
+    for ms, db in [(7, -8), (11, -10), (17, -12), (23, -14), (31, -16)]:
+        er[int((pre + ms / 1000) * SR)] += 10 ** (db / 20) * (1 if ms % 2 else -1)
+    er = lp(er, 5000, 2)
+    u = t - pre - 0.004
+    z = hp(lp(rng.standard_normal(n), 4500, 2), 220, 2)
+    z = z / (np.abs(signal.hilbert(z)) + 0.2 * np.abs(z).mean())  # an even decay: no grains in the tail that read as hits
+    tail = z * np.exp(-6.9 * np.maximum(u, 0) / rt60) * np.clip(u / 0.02, 0, 1)
+    tail = lp(tail, 6000, 2)
+    tail *= np.sqrt(2.0 * (er ** 2).sum() / ((tail ** 2).sum() + 1e-12))
+    ir = hp(lp(er + tail, 4500, 2), 220, 2)
+    return ir / np.sqrt((ir ** 2).sum())
+
+
+def court(x, wet_db=-15.0, rt60=0.45):
+    """The only reverb: the court, wet_db re the dry, its tail cut 600 ms after the dry ends (100 ms fade)."""
+    ir = court_ir(rt60)
+    n = len(x) + int(0.6 * SR)
+    wet = signal.fftconvolve(np.concatenate([x, np.zeros(n - len(x))]), ir)[:n] * 10 ** (wet_db / 20)
+    y = np.concatenate([x, np.zeros(n - len(x))]) + wet
+    nf = int(0.1 * SR)
+    y[-nf:] *= 0.5 + 0.5 * np.cos(np.linspace(0, np.pi, nf))
+    env = env2ms(y)
+    keep = np.nonzero(env > env.max() * 10 ** (-80 / 20))[0]
+    return y[: keep[-1] + 1] if len(keep) else y
+
+
+# per-category processing (sections 5.x): HP, mud bell, bite band, high shelf, LP, saturation, crush
+# (sr, bits, level dB, gated to the first s or None), cut level and fade, room wet and RT60
+PROFILE = {
+    "stone": dict(hp=45, mud=(250, -4, 1.0), bite=(1200, 2500, 3), shelf=(9000, -5), sat=(4, 0.05),
+                  crush=(11025, 8, -18, 0.15), cut=(-24, 0.06), wet=-15, rt=0.45),
+    "marble": dict(hp=45, mud=(250, -4, 1.0), bite=(2000, 4000, 3), shelf=(9000, -5), sat=(4, 0.05),
+                   crush=(11025, 8, -18, 0.15), cut=(-24, 0.06), wet=-15, rt=0.45),
+    "wood": dict(hp=60, mud=(300, -3, 1.0), bite=(700, 1500, 3), shelf=(8000, -5), sat=(4, 0.0),
+                 crush=(11025, 8, -20, 0.10), cut=(-24, 0.05), wet=-15, rt=0.45),
+    "ice": dict(hp=200, bite=(3000, 5000, 2), shelf=(10000, -4), crush=(22050, 10, -20, None), cut=(-30, 0.08), wet=-15, rt=0.45),
+    "water": dict(hp=80, shelf=(7000, -6), crush=(16000, 10, -22, None), cut=(-24, 0.06), wet=-15, rt=0.45),
+    "fire": dict(hp=50, mud=(250, -3, 1.0), shelf=(7000, -6), sat=(5, 0.0), crush=(11025, 8, -18, None), cut=(-24, 0.08), wet=-15, rt=0.45),
+    "air": dict(hp=150, shelf=(8000, -6), crush=(16000, 9, -22, None), cut=(-24, 0.06), wet=-18, rt=0.45),
+    "cast": dict(hp=120, bite=(2000, 3000, 2), shelf=(8000, -4), crush=(22050, 10, -20, None), cut=(-24, 0.06), wet=-18, rt=0.45),
+    "ui": dict(hp=120, bite=(2000, 3000, 2), shelf=(8000, -4), crush=(22050, 10, -18, None), cut=(-24, 0.06), wet=-18, rt=0.45),
+    "body": dict(hp=50, mud=(200, -5, 1.2), bite=(800, 2000, 3), shelf=(9000, -4), sat=(4, 0.05),
+                 crush=(8000, 8, -20, 0.10), cut=(-24, 0.05), wet=-15, rt=0.45),
+    "step": dict(hp=80, mud=(212, -5, 1.4), bite=(1500, 3000, 3), shelf=(9000, -3), sat=(3, 0.03),
+                 crush=(11025, 8, -22, None), cut=(-24, 0.04), wet=-15, rt=0.45),
+    "cloth": dict(hp=250, lpf=7000, cut=(-24, 0.06), wet=-18, rt=0.45),
+}
+
+
+def finish(x, prof, cap_s=None, log=None, crush=True, room=True, post_sat=None, **over):
+    """EQ, saturation, the crush layer, truncation, the court, the cap: the tail of the pipeline."""
+    P = dict(PROFILE[prof])
+    P.update(over)
+    y = hp(x, P.get("hp", 45), 4)
+    if P.get("mud"):
+        f, g, q = P["mud"]
+        y = peq(y, f, g, q)
+    if P.get("bite"):
+        lo, hi, g = P["bite"]
+        y = band_db(y, lo, hi, g)
+    if P.get("shelf"):
+        y = shelf(y, P["shelf"][0], P["shelf"][1])
+    if P.get("lpf"):
+        y = lp(y, P["lpf"], 4)
+    if P.get("sat"):
+        y = saturate(y, *P["sat"])
+    if post_sat is not None:  # parts kept clean of the saturation (its bias turns a click's envelope into a low pulse)
+        y = mix((0, y), (0, hp(post_sat, P.get("hp", 45), 4)))
+    spec = crush if isinstance(crush, tuple) else (P.get("crush") if crush else None)
+    if spec:
+        sr_c, bits, lvl, first = spec
+        y = crush_layer(y, sr_c, bits, lvl, first, log=log)
+    y = hp(y, P.get("hp8", 55), 8)  # nothing below 45 Hz (section 6, every file)
+    cut_db, fade_s = P["cut"]
+    cap = None if cap_s is None else cap_s - 0.006  # seal() adds 5 ms of zero
+    y = cutoff(y, cut_db, fade_s, cap)
+    if room:
+        y = court(y, P["wet"], P["rt"])
+    if cap is not None and len(y) > int(cap * SR):
+        y = cutoff(y, -200, 0.03, cap)
+    if P.get("tail_max"):  # truncation measured from the peak: the room may not outlast the hit
+        ip = int(np.argmax(env2ms(y)))
+        end = ip + int(P["tail_max"] * SR)
+        if len(y) > end:
+            nf = int(0.025 * SR)
+            y = y[:end].copy()
+            y[-nf:] *= 0.5 + 0.5 * np.cos(np.linspace(0, np.pi, nf))
+    return seal(y)
+
+
+def seal(y):
+    """The file's end: a 6 ms fade into 5 ms of digital zero."""
+    nf = int(0.006 * SR)
+    y = y.copy()
+    y[-nf:] *= np.cos(np.linspace(0, np.pi / 2, nf)) ** 2
+    return np.concatenate([y, np.zeros(int(0.005 * SR))])
+
+
+def first_audible_trim(x, db=-40.0, pre_s=0.0005):
+    """Cleanup: start the file at its event (first sample above db re peak, minus pre_s)."""
+    pk = np.abs(x).max() + 1e-12
+    on = int(np.argmax(np.abs(x) >= pk * 10 ** (db / 20)))
+    return x[max(0, on - int(pre_s * SR)):]
+
+
+def at(n_s, *parts):
+    """Mix (time_s, signal) parts into a buffer of at least n_s seconds."""
+    n = max([int(n_s * SR)] + [int(round(t * SR)) + len(p) for t, p in parts])
+    out = np.zeros(n)
+    for t, p in parts:
+        i = int(round(t * SR))
+        out[i:i + len(p)] += p
+    return out
+
+
+def nrm(x, peak=1.0):
+    return x * peak / (np.abs(x).max() + 1e-12)
+
+
+def hann_burst(n_s, rng, band=None, lpf=None, decay_s=None):
+    n = max(8, int(n_s * SR))
+    z = rng.standard_normal(n + 256)
+    if band:
+        z = bp(z, band[0], band[1], 2)
+    if lpf:
+        z = lp(z, lpf, 2)
+    z = z[256:]
+    if decay_s:
+        z = z * np.exp(-np.arange(n) / SR / decay_s) * np.minimum(1, np.arange(n) / (0.0003 * SR))
+    else:
+        z = z * np.hanning(n)
+    return nrm(z)
+
+
+def tone(f, dur, partials=((1, 0.0, None),), t60=0.3, stretch_c=3.0, att=0.001, rng=None):
+    """A crafted harmonic tone: partials (ratio, gain dB, T60 or None for the tone's), each stretched
+    +stretch_c cents per partial above the first, an att-second onset ramp."""
+    n = int(dur * SR)
+    t = np.arange(n) / SR
+    y = np.zeros(n)
+    for k, (r, g, tt) in enumerate(partials):
+        fk = f * r * 2 ** (stretch_c * k / 1200) if float(r).is_integer() else f * r
+        if fk >= 16000:
+            continue
+        ph = rng.uniform(0, 2 * np.pi) if rng is not None else 0.0
+        y += 10 ** (g / 20) * np.sin(2 * np.pi * fk * t + ph) * np.exp(-6.9 * t / (tt or t60))
+    na = max(1, int(att * SR))
+    y[:na] *= np.sin(np.linspace(0, np.pi / 2, na)) ** 2
+    return y
+
+
+def stepped_am(n, rate, levels, depth_db, rng, L=None):
+    """Sample-and-hold amplitude steps (the stepped texture): `rate` steps per second on `levels`
+    levels across depth_db, 2.5 ms edges; periodic over n samples when L (s) holds whole steps."""
+    nst = int(round(rate * n / SR))
+    vals = rng.integers(0, levels, nst) / (levels - 1) * depth_db - depth_db / 2
+    idx = (np.arange(n) * nst // n)
+    g = vals[idx]
+    k = int(0.0025 * SR)
+    gg = np.concatenate([g[-k:], g, g[:k]])
+    g = uniform_filter1d(gg, k)[k:-k]
+    return 10 ** (g / 20)
+
+# =============================================================================================
+# RECIPES (section 5). Each returns (signal, meta); meta carries the grain count N of any burst,
+# the notes it used, and the crush layer's measured cost, for the report.
+# =============================================================================================
+TAKE_SHIFT = {1: 0, 2: 1, 3: -1, 4: 2}  # takes differ by scale steps, never by random detune
+
+
+def _loop_fx(fn, x):
+    """Apply a causal filter chain to a loop as if it had always been playing (no seam transient)."""
+    n = len(x)
+    return fn(np.concatenate([x, x, x]))[n:2 * n]
+
+
+def _circ_add(buf, at_i, g):
+    idx = (at_i + np.arange(len(g))) % len(buf)
+    np.add.at(buf, idx, g)
+
+
+# --- CASTING (5.1) -----------------------------------------------------------------------------
+def v_draw_core(L=4.0):
+    """The drawing hum's body: a two-partial drone on the root (D4; the game sets the school's root
+    and the charge steps with pitch_scale), stepped by a sample-and-hold AM (8 levels, 12 steps a
+    second, 2 dB deep); whole cycles and whole steps in L, so it loops with no seam."""
+    n = int(L * SR)
+    t = np.arange(n) / SR
+    f0 = hz("D4")
+    x = np.sin(2 * np.pi * qf(f0, L) * t) + 10 ** (-5 / 20) * np.sin(2 * np.pi * qf(2 * f0 * 2 ** (3 / 1200), L) * t + 0.7)
+    x *= stepped_am(n, 12, 8, 2.0, rng_for("vox:draw_core"))
+    meta = {}
+    def fx(y):
+        y = hp(y, 120, 4)
+        y = band_db(y, 2000, 3000, 2)
+        return shelf(y, 8000, -4)
+    x = _loop_fx(fx, x)
+    x = crush_layer(x, 22050, 10, -20, loop=True, log=meta)
+    meta["notes"] = ["D4", "D5"]
+    return x, meta
+
+
+def v_draw_shimmer(L=4.0):
+    """The bright layer of the charge: Ward-set S grains (D6 F6 A6), pure partials ringing 15-40 ms,
+    about 12 a second, placed round the loop (one that runs over the end comes round to the start)."""
+    n = int(L * SR)
+    rng = rng_for("vox:draw_shimmer")
+    x = np.zeros(n)
+    k = int(12 * L)
+    notes = []
+    for i in range(k):
+        at_s = (i + rng.uniform(0.1, 0.9)) * L / k
+        nt = ["D6", "F6", "A6"][int(rng.integers(0, 3))]
+        g = grain("ward", "s", nt, rng, dec_scale=rng.uniform(0.3, 0.8), tick_db=-14) * rng.uniform(0.4, 1.0)
+        _circ_add(x, int(at_s * SR), g)
+        notes.append(nt)
+    meta = {"N": k}
+    x = _loop_fx(lambda y: shelf(hp(y, 120, 4), 8000, -4), x)
+    x = crush_layer(x, 16000, 9, -20, loop=True, log=meta)
+    meta["notes"] = sorted(set(notes))
+    return x, meta
+
+
+def rotate_quiet(x, search=None):
+    """A seamless loop turned (np.roll: still seamless) to start where its sample step is smallest
+    and the 20 ms either side of the joint match: a quiet joint for engines that restart the file."""
+    n = len(x)
+    k20 = int(0.02 * SR)
+    typ = np.median(np.abs(np.diff(x))) + 1e-12
+    c = np.concatenate([np.zeros(1), np.cumsum(x ** 2)])
+    best = None
+    for k in range(k20, n - k20, 37 if search is None else search):
+        j = abs(x[k] - x[k - 1]) / typ
+        a = (c[k] - c[k - k20]) / k20
+        b = (c[k + k20] - c[k]) / k20
+        sc = j + 2.0 * abs(10 * np.log10((a + 1e-20) / (b + 1e-20)))
+        if best is None or sc < best[0]:
+            best = (sc, k)
+    return np.roll(x, -best[1])
+
+
+def v_draw_air(L=4.0):
+    """The wand through the air: noise band-passed 0.8-3 kHz (seamless, made in the frequency
+    domain), stepped at 16 Hz (8 levels, 3 dB), breathing slowly."""
+    n = int(L * SR)
+    t = np.arange(n) / SR
+    rng = rng_for("vox:draw_air")
+    a = periodic_noise(n, rng, lambda f: ((f > 800) & (f < 3000)) * 1.0 + ((f >= 3000) & (f < 4500)) * 0.3)
+    a *= stepped_am(n, 16, 8, 3.0, rng) * (0.75 + 0.25 * np.cos(2 * np.pi * qf(0.5, L) * t))
+    meta = {}
+    a = _loop_fx(lambda y: shelf(hp(y, 150, 4), 8000, -6), a)
+    a = crush_layer(a, 16000, 9, -22, loop=True, log=meta)
+    return rotate_quiet(a), meta
+
+
+SPARK_NOTES = {1: ["D6"], 2: ["F6"], 3: ["A6"], 4: ["D6", "F6"], 5: ["F6", "A6"], 6: ["A6", "F6"], 7: ["F6"], 8: ["D6", "A6"]}
+
+
+def v_spark(i):
+    """A spark off the pen (30-60 ms): a tick and one or two pure partials on the Ward's S notes."""
+    rng = rng_for("vox:spark%d" % i)
+    notes = SPARK_NOTES[i]
+    parts = [(0, hann_burst(0.002, rng, band=(3000, 7500)) * (1.5 if len(notes) == 1 else 2.6))]
+    for k, nt in enumerate(notes):
+        f = hz(nt)
+        part = tone(f, 0.06, ((1, -6, None), (2, -2, None), (3, 0, None), (4, -4, None)), t60=rng.uniform(0.024, 0.03), att=0.0004, rng=rng)
+        parts.append((0.0 + k * rng.uniform(0.004, 0.008), part * (0.4 if k else 0.7)))
+    x = at(0.06, *parts)
+    meta = {"notes": notes}
+    x = finish(x, "cast", cap_s=0.058, log=meta, cut=(-30, 0.012), room=False)
+    return x, meta
+
+
+LOCK_DYADS = {1: ("D5", "A5"), 2: ("F5", "C6"), 3: ("A4", "D5")}
+
+
+def v_lock(i):
+    """The seat clicking into place: a marble M grain (G4) and a harmonic dyad of root and fifth,
+    struck together (attack under 2 ms), 150-300 ms."""
+    rng = rng_for("vox:lock%d" % i)
+    a, b = LOCK_DYADS[i]
+    knock = grain("marble", "m", "G4", rng, tick_db=0)
+    dy = tone(hz(a), 0.5, ((1, -1, None), (2, 0, None), (3, -2, None), (4, -6, None)), t60=0.32, att=0.0008, rng=rng) + \
+        tone(hz(b), 0.5, ((1, -3, None), (2, -6, None), (3, -12, None)), t60=0.28, att=0.0008, rng=rng)
+    x = at(0.5, (0, nrm(knock) * 0.9), (0, nrm(dy) * 0.8))
+    meta = {"notes": [a, b]}
+    x = finish(x, "ui", cap_s=0.4, log=meta, cut=(-26, 0.06), crush=(22050, 10, -21, None), bite=(2000, 3000, 4 if i != 3 else 7))
+    return x, meta
+
+
+CANCEL_STEPS = {1: ["A5", "G5", "F5", "D5"], 2: ["D6", "C6", "A5", "G5", "F5"], 3: ["C6", "A5", "G5", "F5"]}
+
+
+def v_cancel(i):
+    """Unbuilding: Ward grains stepping DOWN the scale, 30-40 ms apart, over a 60 ms air puff."""
+    rng = rng_for("vox:cancel%d" % i)
+    notes = CANCEL_STEPS[i]
+    parts = [(0, hann_burst(0.06, rng, band=(500, 2000)) * 0.25)]
+    tt = 0.0
+    out = None
+    for k, nt in enumerate(notes):
+        g = grain("ward", "m", nt, rng, dec_scale=0.9, tick_db=-2) * 10 ** (-0.5 * k / 20)
+        parts.append((tt, g))
+        tt += rng.uniform(0.030, 0.040)
+    # choke always: each new grain ducks the ring before it by 6 dB over 5 ms
+    n = max(int(round(t * SR)) + len(p) for t, p in parts)
+    out = np.zeros(n)
+    out[: len(parts[0][1])] += parts[0][1] * np.abs(parts[1][1]).max()
+    for k, (t, g) in enumerate(parts[1:]):
+        a0 = int(round(t * SR))
+        if k:
+            r = int(0.005 * SR)
+            out[a0:a0 + r] *= np.linspace(1, 0.5, r)
+            out[a0 + r:] *= 0.5
+        out[a0:a0 + len(g)] += g
+    meta = {"notes": notes, "N": len(notes)}
+    x = finish(out, "cast", cap_s=0.45, log=meta, crush=(22050, 10, -21.5, None))
+    return x, meta
+
+
+MISFIRE_NOTES = {1: ["A5", "F5", "G5", "D5", "F5", "C5"], 2: ["C6", "A5", "D6", "G5", "A5", "F5"],
+                 3: ["G5", "D5", "F5", "C5", "D5", "A4"]}
+
+
+def v_misfire(i):
+    """It sounds wrong, but crafted: a sputter of grains a quarter-tone OFF the scale (+50 cents),
+    each with a little puff, stalling, the last a dull stone M knock. Saturation +6 dB (the fizzle)."""
+    rng = rng_for("vox:misfire%d" % i)
+    notes = MISFIRE_NOTES[i]
+    parts = []
+    gaps = [rng.uniform(0.026, 0.050) * (1 + 0.1 * k) for k in range(len(notes))]
+    gaps = [g * 0.24 / sum(gaps) for g in gaps]  # stalling; the dull knock always lands at ~0.24 s
+    tt = 0.002
+    for k, nt in enumerate(notes):
+        mat = "marble" if k % 2 else "ward"
+        g = grain(mat, "s" if mat == "marble" else "m", nt, rng, cents=50, dec_scale=0.5) * (1.0 if k == 0 else rng.uniform(0.45, 0.85))
+        puff = hann_burst(rng.uniform(0.006, 0.012), rng, band=(400, 3000)) * 0.25
+        parts += [(tt, g), (tt, puff)]
+        tt += gaps[k]
+    knock = grain("stone", "m", step("D4", TAKE_SHIFT[i]), rng, cents=50, dec_scale=2.0)
+    knock = lp(knock, 2200, 2)
+    parts.append((tt, nrm(knock) * 0.4))
+    x = saturate(at(0.6, *parts), 6.0, 0.03)  # the fizzle: +6 dB into tanh (this effect only)
+    sp = hann_burst(0.0015, rng, band=(2000, 6000)) * np.abs(x).max() * 1.1  # the sputter's first spit leads
+    x[int(0.002 * SR):int(0.002 * SR) + len(sp)] += sp
+    meta = {"notes": [n + "+50c" for n in notes], "N": len(notes) + 1}
+    x = finish(x, "cast", cap_s=0.6, log=meta, cut=(-32, 0.08), tail_max=0.43)
+    return x, meta
+
+
+BELL_ROOT = {1: "D5", 2: "A5"}
+
+
+def v_bell(i):
+    """The perfect cast: a clean tuned bell (root, octave, twelfth; T60 1.4/0.9/0.5 s) with a
+    minor-third partial on the scale (F6 over D5) for the colour, a marble S tick at the onset;
+    no church hum, no warble. Tail ends in a 300 ms fade."""
+    rng = rng_for("vox:bell%d" % i)
+    r = BELL_ROOT[i]
+    f = hz(r)
+    third = hz(step(r, 6))  # 6 scale steps up = the octave plus the minor third (F6 over D5, C7 over A5)
+    t1 = 1.6 if i == 1 else 1.9  # the higher bell rings a little longer, to the same -40 dB point
+    body = tone(f, 1.6, ((1, 0, t1), (2, -6, 0.9), (3, -10, 0.5)), att=0.0015, rng=rng)
+    tn = np.arange(len(body)) / SR
+    body += 10 ** (-14 / 20) * np.sin(2 * np.pi * third * tn) * np.exp(-6.9 * tn / 0.7)
+    tick = grain("marble", "s", r if r in MAT["marble"]["notes"]["s"] else "A5", rng, tick_db=0)
+    x = at(1.6, (0, nrm(body) * 0.9), (0, nrm(tick) * 1.6))
+    meta = {"notes": [r, step(r, 5), step(r, 6)]}
+    x = finish(x, "cast", cap_s=1.85, log=meta, cut=(-200, 0.30), crush=(22050, 10, -21.5, None))
+    return x, meta
+
+
+def v_ward_hum(L=6.0):
+    """The Ward held: a harmonic drone of D3 + A3 + D4 (partials 1-4, slightly stretched), stepped AM
+    (8 levels, 12 a second, 3 dB deep); whole cycles and steps in L: a seamless loop."""
+    n = int(L * SR)
+    t = np.arange(n) / SR
+    x = np.zeros(n)
+    for nt, g in [("D3", 0.0), ("A3", -4.0), ("D4", -7.0)]:
+        f = hz(nt)
+        for k, pg in enumerate([0, -6, -12, -18]):
+            fk = qf(f * (k + 1) * 2 ** (3 * k / 1200), L)
+            x += 10 ** ((g + pg) / 20) * np.sin(2 * np.pi * fk * t + 0.9 * k + g)
+    x *= stepped_am(n, 12, 8, 3.0, rng_for("vox:ward_hum"))
+    meta = {"notes": ["D3", "A3", "D4"]}
+    x = _loop_fx(lambda y: shelf(band_db(hp(y, 60, 4), 2000, 3000, 2), 8000, -4), x)
+    x = crush_layer(x, 16000, 9, -20, loop=True, log=meta)
+    return x, meta
+
+
+def v_ward_crack(i):
+    """A hit on the Ward: a bright tick, then a Ward-set chunk burst (F=30, choke always). The hum's
+    6 dB duck for 150 ms is the game's (runtime). No long ring, no low hum."""
+    rng = rng_for("vox:ward_crack%d" % i)
+    burst, ons, N, used = chunk_burst("ward", 30, rng, shift=TAKE_SHIFT[i], tick_db=6, size_mix=(0.05, 0.55, 0.4), first_size="m",
+                                      last_ring=3.0)
+    tick = hann_burst(0.0015, rng, band=(3000, 8000))
+    x = at(0.1, (0, nrm(burst) * 0.9), (0, tick * 0.7))
+    meta = {"N": N, "F": 30, "grains": used}
+    x = finish(x, "cast", cap_s=0.88, log=meta, cut=(-40, 0.12))
+    return x, meta
+
+
+PH_ROOT = {1: "D4", 2: "F4"}
+
+
+def v_ph_cast(i):
+    """Placeholder release (until each school has its own): a 3 ms tick, a stepped swell of a
+    harmonic tone climbing two scale steps (stacked blocks, 40 ms each, 25 ms glides), and an air
+    swish (noise 0.8-3 kHz, one arc, stepped at 16 Hz)."""
+    rng = rng_for("vox:phcast%d" % i)
+    r = PH_ROOT[i]
+    notes = [r, step(r, 1), step(r, 2)]
+    L = 0.42
+    n = int(L * SR)
+    t = np.arange(n) / SR
+    # stepped pitch with 25 ms glides between scale notes
+    fs = np.array([hz(nt) for nt in notes])
+    seg = np.clip(t / 0.045, 0, 2)
+    k = np.floor(seg).astype(int)
+    frac = np.clip((seg - k) * 0.045 / 0.025, 0, 1)
+    f = fs[np.minimum(k, 2)] * (fs[np.minimum(k + 1, 2)] / fs[np.minimum(k, 2)]) ** (0.5 - 0.5 * np.cos(np.pi * frac))
+    ph = 2 * np.pi * np.cumsum(f) / SR
+    tonal = np.sin(ph) + 0.4 * np.sin(2 * ph + 0.5) + 0.15 * np.sin(3 * ph + 1.0)
+    lvl = np.minimum(1.0, 0.45 + 0.275 * np.floor(t / 0.045))  # level in steps, too
+    lvl = uniform_filter1d(lvl, int(0.004 * SR)) * np.exp(-np.maximum(0, t - 0.13) / 0.08)
+    tonal *= lvl
+    sw = rng.standard_normal(n + 512)
+    sw = bp(sw, 800, 3000, 2)[512:]
+    arc = np.sin(np.pi * np.clip(t / 0.30, 0, 1)) ** 2
+    sw *= arc * stepped_am(n, 16, 8, 4.0, rng)
+    tick = hann_burst(0.003, rng, band=(2000, 6000))
+    x = at(L, (0, nrm(tonal) * 0.7), (0, nrm(sw) * 0.45), (0, tick * 0.8))
+    meta = {"notes": notes}
+    x = finish(x, "cast", cap_s=0.6, log=meta, crush=(22050, 10, -21.5, None))
+    return x, meta
+
+
+def v_ph_impact(i):
+    """Placeholder impact: a short low knock, the hit material's chunks (stone, F=12) and a
+    100 ms harmonic flash of the root. 1 s or less."""
+    rng = rng_for("vox:phimp%d" % i)
+    r = PH_ROOT[i]
+    burst, ons, N, used = chunk_burst("stone", 12, rng, shift=TAKE_SHIFT[i])
+    t = np.arange(int(0.12 * SR)) / SR
+    knock = np.sin(2 * np.pi * hz("D2") * 2 * t) * np.exp(-6.9 * t / 0.06) * np.minimum(1, t / 0.001)
+    flash = tone(hz(step(r, 5)), 0.14, ((1, 0, None), (2, -5, None), (3, -10, None)), t60=0.1, att=0.002, rng=rng)
+    x = at(0.2, (0, nrm(burst) * 0.85), (0, knock * 0.6), (0.004, nrm(flash) * 0.45))
+    meta = {"N": N, "F": 12, "grains": used, "notes": [step(r, 5)]}
+    x = finish(x, "stone", cap_s=0.95, log=meta, crush=(11025, 8, -21, 0.15))
+    return x, meta
+
+
+# --- STONE AND MARBLE (5.2) ---------------------------------------------------------------------
+def _bite(x, keep_s=0.07, atk=8.0, sus=-10.0, sus_from=0.04):
+    """A recording's first keep_s from its event, transient-shaped, faded (cleanup + shaper)."""
+    x = first_audible_trim(hp(x, 40, 4), -40)
+    x = x[: int(keep_s * SR)]
+    x = shaper(x, atk, sus, sus_from, onsets=[0.0])
+    return fade(x, 0.0003, 0.012)
+
+
+def v_column_crack(src, i):
+    """A sharp crack tick (marble S), the stone chunk burst at F=30 and a short low knock, over the
+    first 70 ms of rubberduck's rock break (transient-shaped). 1 s or less."""
+    rng = rng_for("vox:crack%d" % i)
+    lav = os.path.join(src, "lav/75-cc0-breaking-falling-hit-sfx")
+    f, sp = [("bfh1_rock_breaking_02", 0.85), ("bfh1_rock_breaking_03", 0.8), ("bfh1_rock_breaking_01", 0.9)][i - 1]
+    bite = _bite(denoise(load(os.path.join(lav, f + ".ogg"), sp), 10), 0.07)
+    burst, ons, N, used = chunk_burst("stone", 30, rng, shift=TAKE_SHIFT[i], tick_db=0, size_mix=(0.1, 0.35, 0.55))
+    tick = grain("marble", "s", step("F5", TAKE_SHIFT[i]), rng, tick_db=2)
+    t = np.arange(int(0.1 * SR)) / SR
+    knock = np.sin(2 * np.pi * hz("D2") * t) * np.exp(-6.9 * t / 0.04) * np.minimum(1, t / 0.001)
+    low = grain("stone", "l", "D2", rng, tick_db=-20)  # the stone L grain doubled an octave down
+    x = at(0.4, (0, nrm(bite) * 0.7), (0, nrm(burst) * 0.9), (0, nrm(tick) * 0.6), (0, knock * 0.25), (0, nrm(low) * 0.3))
+    meta = {"N": N, "F": 30, "grains": used}
+    x = finish(x, "stone", cap_s=0.98, log=meta)
+    return x, meta
+
+
+def v_column_crash(src, i):
+    """The column landing: an impact with a 120 ms low body (stone L an octave down, a sine on D2,
+    the first 120 ms of jmdh's body fall), the chunk burst at F=150 (24 grains), and a second wave
+    of settle knocks over 300-900 ms. No rumble: below 120 Hz it is gone 400 ms after the impact."""
+    rng = rng_for("vox:crash%d" % i)
+    lav = os.path.join(src, "lav/75-cc0-breaking-falling-hit-sfx")
+    f1, th = [("bfh1_rock_falling_03", "death-thud-big-1"), ("bfh1_rock_falling_01", "death-thud-big-3")][i - 1]
+    bite = _bite(load(os.path.join(lav, f1 + ".ogg"), 0.8), 0.08)
+    thud = first_audible_trim(hp(denoise(load(_conq(src, th)), 12), 60, 4), -40)[: int(0.12 * SR)]
+    thud = fade(shaper(thud, 6, -10, 0.05, onsets=[0.0]), 0.0005, 0.04)
+    burst, ons, N, used = chunk_burst("stone", 150, rng, shift=TAKE_SHIFT[i], tick_db=0, size_mix=(0.12, 0.33, 0.55))
+    t = np.arange(int(0.14 * SR)) / SR
+    body = np.sin(2 * np.pi * hz("D2") * t) * np.exp(-6.9 * t / 0.12) * np.minimum(1, t / 0.0015)
+    low = grain("stone", "l", "D2", rng, tick_db=-20)
+    parts = [(0, nrm(burst) * 0.55), (0, nrm(bite) * 0.85), (0, nrm(thud) * 0.35), (0, body * 0.35), (0, nrm(low) * 0.4)]
+    k = int(rng.integers(5, 9))
+    settle, sp = [], []
+    for j in range(k):
+        ts = 0.30 + 0.32 * (j + rng.uniform(0.1, 0.9)) / k
+        sz = "m" if rng.random() < 0.5 else "s"
+        nt = MAT["stone"]["notes"][sz][int(rng.integers(0, 4))]
+        g = hp(grain("stone", sz, nt, rng, tick_db=0), 160, 4)  # the settle has no low end (5.2)
+        lv = rng.uniform(-16, -11) - 2.0 * j / k
+        sp.append((ts, nrm(g) * 10 ** (lv / 20)))
+        settle.append((round(ts * 1000), sz, nt, round(lv, 1)))
+    x = at(1.0, *parts)
+    pk = np.abs(x).max()
+    st = at(len(x) / SR, *sp) * pk
+    meta = {"N": N, "F": 150, "settle": settle, "grains": used}
+    x = finish(x, "stone", cap_s=1.48, log=meta, wet=-12, rt=0.8, cut=(-30, 0.08), hp8=80, tail_max=0.86,
+               post_sat=st[: len(x)], bite=(1200, 3000, 3 if i == 1 else 6))
+    return x, meta
+
+
+def v_column_groan(src, i):
+    """The anticipation: a stepped ratchet of stone S/M grains accelerating from 12 to 30 a second,
+    stepping DOWN the stone sets one scale step every ~200 ms, over a friction layer of rubberduck's
+    stones (6-20 ms pieces, band-passed 150-600 Hz, stepped at 20 Hz) 12 dB under. Peak at the end."""
+    rng = rng_for("vox:groan%d" % i)
+    L = [1.6, 1.4][i - 1]
+    stepdur = [0.2, 0.175][i - 1]
+    start = ["C5", "D5"][i - 1]
+    tt, times = 0.0, []
+    while tt < L:
+        times.append(tt)
+        rate = 12 + 18 * (tt / L) ** 1.3
+        tt += 1.0 / rate * rng.uniform(0.85, 1.15)
+    parts, used = [], []
+    for k, t0 in enumerate(times):
+        nt = step(start, -int(t0 / stepdur))
+        sz = "s" if midi(nt) >= midi("A4") else "m"
+        lvl = -14 + 8 * min(1.0, t0 / 0.4) + 6 * (t0 / L)  # a swell to -6 dB by ~0.35 s, then up to the end
+        g = grain("stone", sz, nt, rng, tick_db=-6)
+        parts.append((t0, nrm(g) * 10 ** (lvl / 20)))
+        used.append(nt)
+    rat = at(L + 0.1, *parts)
+    # friction: real stone, taken apart into pieces, band 150-600, stepped
+    st = [load(os.path.join(src, "lav/100-cc0-sfx-2/sfx100v2_stones_0%d.ogg" % j), 0.5) for j in (1, 2, 3)]
+    n = len(rat)
+    fr = np.zeros(n)
+    t2 = 0.0
+    while t2 < L:
+        gl = int(rng.uniform(0.006, 0.02) * SR)
+        s = st[int(rng.integers(0, 3))]
+        a0 = int(rng.integers(0, len(s) - gl))
+        i0 = int(t2 * SR)
+        g = s[a0:a0 + gl] * np.hanning(gl)
+        fr[i0:i0 + gl] += g[: n - i0]
+        t2 += rng.uniform(0.004, 0.012)
+    fr = bp(fr, 150, 600, 2) * stepped_am(n, 20, 8, 6.0, rng)
+    tt = np.arange(n) / SR
+    fr *= np.clip(tt / 0.4, 0, 1) * (tt < L)
+    rms = lambda y: np.sqrt((y ** 2).mean()) + 1e-12
+    x = rat + fr * rms(rat) / rms(fr) * 10 ** (-12 / 20)
+    meta = {"N": len(times), "notes": sorted(set(used), key=midi, reverse=True), "ratchet_end": times[-1]}
+    x = finish(x, "stone", cap_s=1.98, log=meta, crush=(11025, 8, -19, None))
+    return x, meta
+
+
+def v_rubble(src, i):
+    """Settling rubble: rubberduck's stones, but only their pieces: each detected knock of the
+    recording kept for 18 ms (the gravel between them dropped) with a stone S/M grain on it."""
+    rng = rng_for("vox:rubble%d" % i)
+    f, sp = [("80-CC0-RPG-SFX/stones_01", 0.85), ("80-CC0-RPG-SFX/stones_04", 0.8), ("100-cc0-sfx-2/sfx100v2_stones_03", 0.8)][i - 1]
+    x = first_audible_trim(hp(load(os.path.join(src, "lav", f + ".ogg"), sp), 60, 4), -40)
+    ons = [o for o in detect_onsets(x, 4.0, 0.03, 30.0) if o < 0.95]
+    env = env2ms(x)
+    ons = sorted(sorted(ons, key=lambda o: -env[int(o * SR):int(o * SR) + int(0.01 * SR)].max())[:12])
+    if len(ons) < 7:
+        extra = [ons[-1] + 0.07 * (k + 1) for k in range(7 - len(ons))]
+        ons = ons + extra
+    parts, used = [], []
+    for k, o in enumerate(ons):
+        a0 = max(0, int((o - 0.0015) * SR))
+        piece = pad_to(x[a0:a0 + int(0.018 * SR)].copy(), int(0.018 * SR))
+        piece *= np.exp(-np.arange(len(piece)) / SR / 0.006)
+        piece = fade(piece, 0.0005, 0.004)
+        pl = np.abs(piece).max() + 1e-9
+        sz = "m" if (k < 3 and rng.random() < 0.6) else "s"
+        nt = MAT["stone"]["notes"][sz][int(rng.integers(0, 4))]
+        nt = step(nt, TAKE_SHIFT[i])
+        g = grain("stone", sz, nt, rng, tick_db=-2)
+        lvl = 10 ** (-1.2 * k / 20) * (1.0 if k else 1.0)
+        parts += [(o - ons[0], nrm(piece) * 0.55 * lvl), (o - ons[0], nrm(g) * 0.8 * lvl)]
+        used.append((round((o - ons[0]) * 1000), sz, nt))
+    y = at(0.5, *parts)
+    meta = {"N": len(ons), "grains": used}
+    y = finish(y, "stone", cap_s=0.98, log=meta, bite=(1500, 3000, 3), mud=(250, -6, 1.0))
+    return y, meta
+
+
+# --- WOOD (5.3) ---------------------------------------------------------------------------------
+def v_wood_hits(src):
+    """A wooden screen struck: rubberduck's wood hits, their first 50 ms (transient +6, sustain -9
+    after 30 ms), matched to one tone (one family), on a wood grain; take 3 breaks: the chunk burst
+    at F=8 and splinters (wood S grains, tick at 0 dB, 1.5-4 kHz)."""
+    raw = []
+    for f in ["wood_hit_03", "wood_hit_08", "wood_hit_04"]:
+        x = load(os.path.join(src, "lav/100-CC0-wood-metal-SFX/%s.ogg" % f))
+        raw.append(_bite(x, 0.05, 6.0, -9.0, 0.03))
+    ref = smooth_spec(raw)
+    raw = [eq_match(x, ref, smooth_spec([x]), 9.0) for x in raw]
+    out = []
+    for i, bite in enumerate(raw, 1):
+        rng = rng_for("vox:wood%d" % i)
+        nt = ["C4", "D4", "A3"][i - 1]
+        body = grain("wood", "m", nt, rng, tick_db=-3)
+        parts = [(0, nrm(bite) * [0.65, 0.8, 0.8][i - 1]), (0, nrm(body) * [0.9, 0.75, 0.7][i - 1])]
+        meta = {"notes": [nt]}
+        if i == 3:
+            burst, ons, N, used = chunk_burst("wood", 8, rng, tick_db=0, first_size="m")
+            parts.append((0.004, nrm(burst) * 0.6))
+            spl = []
+            for k in range(4):
+                ts = 0.035 + 0.028 * k + rng.uniform(0, 0.01)
+                nt2 = MAT["wood"]["notes"]["s"][int(rng.integers(0, 4))]
+                g = grain("wood", "s", nt2, rng, tick_db=0, tick_band=(1500, 4000))
+                parts.append((ts, nrm(g) * 0.55 * 10 ** (-2 * k / 20)))
+                spl.append(nt2)
+            meta.update({"N": N, "F": 8, "grains": used, "splinters": spl})
+        x = at(0.3, *parts)
+        x = finish(x, "wood", cap_s=0.68, log=meta)
+        out.append((x, meta))
+    return out
+
+
+# --- FIRE (5.6) and WATER (5.5) loops ------------------------------------------------------------
+def _pop_pieces(src):
+    """Pieces of SKrafft's campfire crackles: each detected pop, 3 ms, band-passed 2-5 kHz."""
+    out = []
+    for j in range(1, 7):
+        x = hp(load(_conq(src, "crackle-%d" % j)), 300, 2)
+        for o in detect_onsets(x, 6.0, 0.02, 24.0)[:12]:
+            a0 = max(0, int((o - 0.0005) * SR))
+            p = bp(x[a0:a0 + int(0.006 * SR)], 2000, 5000, 2)[: int(0.003 * SR)]
+            if len(p) > 16 and np.abs(p).max() > 0:
+                out.append(nrm(p * np.hanning(len(p)) ** 0.5))
+    return out
+
+
+def smooth_transients(x, fast_s=0.002, slow_s=0.06, loop=True, floor=0.15):
+    """Take the crackle out of a recorded bed (it becomes a breathing body; the pops are placed
+    apart, as pieces): the analytic (Hilbert) envelope replaced by its slow_s average. A loop is
+    treated as circular; a one-shot is padded so its ends do not wrap. (fast_s: kept for callers.)"""
+    pad = 0 if loop else int(0.1 * SR)
+    xx = np.concatenate([np.zeros(pad), x, np.zeros(pad)])
+    e = np.abs(signal.hilbert(xx))
+    slow = uniform_filter1d(e, max(1, int(slow_s * SR)), mode="wrap" if loop else "constant")
+    y = xx / (e + floor * (e.mean() + 1e-12)) * slow  # the floor keeps the troughs from turning into spikes
+    return y[pad: pad + len(x)]
+
+
+def make_loop_at_best(x, length_s, xfade_s, start_s, search_s=0.25):
+    """make_loop, its start moved (within search_s) to where the joint is least noticeable: the
+    sample step across it (re the typical step) and the 20 ms levels either side of it."""
+    n, xf, k20 = int(length_s * SR), int(xfade_s * SR), int(0.02 * SR)
+    th = np.linspace(0, np.pi / 2, xf)[:k20]
+    r = lambda y: np.sqrt((y ** 2).mean()) + 1e-12
+    best = None
+    for k in range(0, int(search_s * SR), 11):
+        s0 = int(start_s * SR) + k
+        if s0 + n + xf > len(x):
+            break
+        head = x[s0:s0 + k20] * np.sin(th) + x[s0 + n:s0 + n + k20] * np.cos(th)
+        tail = x[s0 + n - k20:s0 + n]
+        typ = np.median(np.abs(np.diff(tail))) + 1e-9
+        score = abs(head[0] - tail[-1]) / typ + 2.0 * abs(20 * np.log10(r(tail) / r(head)))
+        if best is None or score < best[0]:
+            best = (score, s0)
+    return make_loop(x, length_s, xfade_s, best[1] / SR)
+
+
+def flatten_loop(x, win_s=1.0, amount=0.85):
+    """Even out a recorded bed's slow level drift round the loop (circular RMS over win_s), so the
+    designed motion is the only motion and the loop's two ends match."""
+    n = len(x)
+    w = int(win_s * SR)
+    p = uniform_filter1d(x ** 2, w, mode="wrap")
+    g = (np.mean(p) / (p + 1e-20)) ** (amount / 2)
+    return x * uniform_filter1d(g, int(0.25 * SR), mode="wrap")
+
+
+def _away_from_seam(rng, n, k, j, guard=0.05):
+    """Event j of k spread round a loop of n samples, never within `guard` s of the joint."""
+    gs = int(guard * SR)
+    return gs + int((j + rng.uniform(0.05, 0.95)) * (n - 2 * gs) / k)
+
+
+def _burn_loop(src, stem, L, xf, start, name, pop_rate, grain_rate, body_lp=800, body_hp=110):
+    rng = rng_for("vox:" + name)
+    bed = load(_conq(src, stem))
+    bed = bp(bed, body_hp, body_lp, 4)  # 80 in the guide: below ~110 Hz the body's single cycles read as onsets
+    bed = denoise(bed, 10)
+    body = flatten_loop(make_loop_at_best(bed, L, xf, start))
+    # the EQ first, then the envelope smoothed (a filter after it would put the ripple back)
+    body = _loop_fx(lambda y: hp(shelf(peq(hp(y, 50, 4), 250, -3, 1.0), 7000, -6), 55, 8), body)
+    body = smooth_transients(body, slow_s=0.15)
+    # the envelope division leaves a little below 45 Hz
+    body = _loop_fx(lambda y: hp(y, 60, 8), body)
+    n = len(body)
+    t = np.arange(n) / SR
+    breath = 10 ** ((3 * 0.6 * np.cos(2 * np.pi * qf(0.9, L) * t) + 3 * 0.4 * np.cos(2 * np.pi * qf(0.55, L) * t)) / 20)
+    body = body * breath
+    pops = _pop_pieces(src)
+    pl = np.zeros(n)
+    k = int(pop_rate * L)
+    for j in range(k):
+        p = pops[int(rng.integers(0, len(pops)))] * 10 ** (rng.uniform(-10, 0) / 20)
+        _circ_add(pl, _away_from_seam(rng, n, k, j), p)
+    gr = np.zeros(n)
+    kg = int(grain_rate * L)
+    for j in range(kg):
+        nt = MAT["wood"]["notes"]["s"][int(rng.integers(0, 4))]
+        g = grain("wood", "s", nt, rng, tick_db=0) * 10 ** (rng.uniform(-6, 0) / 20)
+        _circ_add(gr, _away_from_seam(rng, n, kg, j), g)
+    rms = lambda y: np.sqrt((y ** 2).mean()) + 1e-12
+    x = body * 0.6 + pl / (np.abs(pl).max() + 1e-12) * rms(body) * (9.0 if not kg else 7.0)
+    if kg:
+        x += gr / (np.abs(gr).max() + 1e-12) * rms(body) * 7.0
+    meta = {"pops": k, "pops_per_s": pop_rate, "grains": kg}
+    x = crush_layer(x, 11025, 8, -21, loop=True, log=meta)
+    return x, meta
+
+
+def v_torch(src):
+    """A torch on the wall: Nox_Sound's campfire bed kept only as a breathing body (200-800 Hz, AM
+    0.5-1.5 Hz, +-3 dB) and SKrafft's crackles cut into 3 ms pops (2-5 kHz), ~4 a second."""
+    return _burn_loop(src, "brazier-loop-1", 10.0, 1.5, 0.3, "torch", 4.0, 0.0, body_hp=200)
+
+
+def v_wood_burn(src):
+    """Burning wood: florianreichelt's fire as the breathing body, pops ~8 a second, and wood S
+    grains about once a second (the char cracking)."""
+    return _burn_loop(src, "hearth-loop-1", 16.0, 2.0, 0.5, "burn", 8.0, 1.2)
+
+
+def droplet(rng, f_start, f_end, dur, decay):
+    n = int((dur + decay * 3) * SR)
+    t = np.arange(n) / SR
+    s = np.clip(t / dur, 0, 1)
+    f = f_start * (f_end / f_start) ** (0.5 - 0.5 * np.cos(np.pi * s))
+    y = np.sin(2 * np.pi * np.cumsum(f) / SR) * np.exp(-np.maximum(0, t - dur * 0.5) / decay)
+    y *= np.minimum(1, t / 0.0008)
+    return y
+
+
+DROP_NOTES = ["F5", "G5", "A5", "C6", "D6", "F6", "G6", "A6"]
+
+
+def v_fountain(src):
+    """The fountain: Nox_Sound's stream kept only as a low burble (150-900 Hz, a slow 0.3 Hz
+    motion), and droplets (a sine rising from one scale note to the next, 8-20 ms) 4-10 a second in
+    a seeded pattern that never repeats inside the 20 s loop."""
+    rng = rng_for("vox:fountain")
+    L = 20.0
+    x = load(_conq(src, "stream-loop-1"))
+    x = bp(x, 150, 900, 4)
+    bed = smooth_transients(flatten_loop(make_loop_at_best(x, L, 2.0, 1.0)), 0.003, 0.08)
+    n = len(bed)
+    t = np.arange(n) / SR
+    bed = bed * 10 ** (2.5 * np.cos(2 * np.pi * qf(0.3, L) * t) / 20)
+    dr = np.zeros(n)
+    tt = 0.0
+    k = 0
+    while True:
+        tt += rng.uniform(0.07, 0.2)
+        if tt > L - 0.15:
+            break
+        a = int(rng.integers(0, len(DROP_NOTES) - 1))
+        jump = 1 if rng.random() < 0.6 else 2
+        b = min(len(DROP_NOTES) - 1, a + jump)
+        d = droplet(rng, hz(DROP_NOTES[a]), hz(DROP_NOTES[b]), rng.uniform(0.008, 0.02), rng.uniform(0.01, 0.025))
+        _circ_add(dr, int(tt * SR), d * 10 ** (rng.uniform(-12, 0) / 20))
+        k += 1
+    rms = lambda y: np.sqrt((y ** 2).mean()) + 1e-12
+    y = bed + dr / (np.abs(dr).max() + 1e-12) * rms(bed) * 6.0
+    meta = {"drops": k, "drops_per_s": round(k / L, 1)}
+    y = _loop_fx(lambda z: shelf(hp(z, 80, 4), 7000, -6), y)
+    y = crush_layer(y, 16000, 10, -22, loop=True, log=meta)
+    return y, meta
+
+
+def v_night(src):
+    """The night court: felix.blume's wind kept only as a low tonal wind (120-900 Hz, two resonant
+    peaks on D3 and A3, Q 6, +6 dB), moving slowly (0.07-0.15 Hz); nothing above 4 kHz."""
+    L = 28.0
+    x = load(_conq(src, "wind-open-1"))
+    x = bp(x, 120, 900, 4)
+    x = lp(x, 1500, 4)
+    x = peq(peq(x, hz("D3"), 6, 6), hz("A3"), 6, 6)
+    bed = flatten_loop(make_loop_at_best(x, L, 3.0, 0.5), 2.0, 0.7)
+    n = len(bed)
+    t = np.arange(n) / SR
+    mv = 2.0 * np.cos(2 * np.pi * qf(0.107, L) * t) + 1.5 * np.cos(2 * np.pi * qf(0.071, L) * t)
+    bed = bed * 10 ** (mv / 20)
+    return bed, {"notes": ["D3", "A3"]}
+
+
+def v_owl(src):
+    """The far owl (Gerent's tawny hoots) kept natural: band 250-2500, LP 2.2 kHz, the court's far
+    setting (RT60 0.6 s, wet -12 dB) in place of the old 1.6 s room."""
+    out = []
     for i in (1, 2, 3):
-        put("body_flesh_hit_%d" % i, "body_flesh_hit", wreck_blow("thud", i))
-        put("body_bone_crack_%d" % i, "body_bone_crack", wreck_blow("crunch", i))
-        put("body_sever_%d" % i, "body_sever", b_sever(i))
-        put("body_cut_%d" % i, "body_cut", wreck_blow("slash", i))
-        put("body_stab_%d" % i, "body_stab", wreck_blow("stab", i))
+        x = load(_conq(src, "owl-%d" % i))
+        x = denoise(lp(bp(x, 250, 2500, 2), 2200, 2), 14)
+        x = trim(x, tail_db=-50)
+        y = cutoff(x, -40, 0.08)
+        y = seal(court(y, -12, 0.6))
+        out.append((y, {}))
+    return out
+
+
+# --- FOOTSTEPS AND CLOTH (5.10) --------------------------------------------------------------------
+STEP_NOTES = ["A4", "C5", "D5"]
+
+
+def v_steps(src):
+    """A small tuned heel knock on stone: each CC0 step from its heel (its loudest transient), 120 ms
+    of it decaying from 6 ms on (tau 12 ms: one knock, not a scrape), transient +9 dB, a stone S grain (A4/C5/D5 by take) 6 dB under it, a scuff 12 dB under."""
+    out = []
+    for i, x in enumerate(w_steps(src), 1):
+        rng = rng_for("vox:step%d" % i)
+        x = hp(x, 40, 4)
+        env = env2ms(x)
+        pk = int(np.argmax(env))
+        if pk > int(0.03 * SR):  # the heel comes first: start at the main transient
+            x = x[max(0, pk - int(0.004 * SR)):]
+        x = first_audible_trim(x, -30)[: int(0.12 * SR)]
+        x = fade(x, 0.0003, 0.03)
+        tt = np.arange(len(x)) / SR  # one knock: the recording's later scrapes and toe slaps folded under the heel
+        x = x * np.exp(-np.maximum(0, tt - 0.006) / 0.012)
+        nt = STEP_NOTES[(i - 1) % 3]
+        g = grain("stone", "s", nt, rng, tick_db=-2)
+        sc = hann_burst(0.03, rng, band=(1000, 3000))
+        y = at(0.15, (0, nrm(x)), (0, nrm(g) * 10 ** (-6 / 20)), (0.012, sc * 10 ** (-12 / 20)))
+        y = shaper(y, 9.0, -6.0, 0.035, onsets=[0.0])  # the heel first: +9 dB over its first 3 ms
+        meta = {"notes": [nt]}
+        y = finish(y, "step", cap_s=0.215, log=meta, cut=(-22, 0.035), hp=95, tail_max=0.115)
+        out.append((y, meta))
+    return out
+
+
+def v_robe(src):
+    """The robe: the CC0 cloth (HP 250, LP 7 kHz), shaped into a single arc (a 15-60 ms swell, 50-65 ms of rise, to its
+    loudest moment, then a designed fall), no second bump; "sudden" adds a 1 ms snap tick."""
+    raw = w_robe(src)
+    out = {}
+    for kind, xs in raw.items():
+        lst = []
+        for i, x in enumerate(xs, 1):
+            rng = rng_for("vox:robe:%s%d" % (kind, i))
+            x = smooth_transients(lp(hp(x, 250, 4), 7000, 4), 0.002, 0.15, loop=False, floor=1e-3)
+            env = env2ms(x)
+            pk = int(np.argmax(uniform_filter1d(env, int(0.03 * SR))))
+            rise = rng.uniform(0.05, 0.065) if kind != "sudden" else rng.uniform(0.05, 0.058)
+            a0 = max(0, pk - int(rise * SR))
+            seg = x[a0:]
+            nr = pk - a0
+            t = np.arange(len(seg)) / SR
+            w = np.ones(len(seg))
+            w[:nr] = np.sin(np.linspace(0, np.pi / 2, max(1, nr))) ** 2
+            fall = 0.022 if kind != "sudden" else 0.014
+            w[nr:] = np.exp(-(t[nr:] - t[nr]) / fall)
+            y = seg * w
+            parts = [(0, nrm(y))]
+            if kind == "sudden":
+                parts.append((nr / SR, hann_burst(0.001, rng, band=(2000, 6000)) * 0.45))
+            y = at(0.1, *parts)
+            y = finish(y, "cloth", cap_s=0.44 if kind != "sudden" else 0.34, cut=(-30, 0.04), tail_max=0.135)
+            lst.append((y, {}))
+        out[kind] = lst
+    return out
+
+
+# --- BODY (5.9) --------------------------------------------------------------------------------
+FLESH_NOTES = {1: ("F2", "C3"), 2: ("G2", "D3"), 3: ("D2", "A2")}
+
+
+def v_flesh_hit(i):
+    """A heavy padded blow on a figure made of pieces: a flesh L grain with an M grain over it, a 3 ms
+    knock (LP 2 kHz), the robe's muted slap (1.5-4 kHz, 15 ms, -10 dB); transient +8, sustain -8 after
+    40 ms. The runtime adds the flesh chunks for the voxels actually freed."""
+    rng = rng_for("vox:flesh%d" % i)
+    l, m = FLESH_NOTES[i]
+    gl = grain("flesh", "l", l, rng)
+    gm = grain("flesh", "m", m, rng)
+    knock = hann_burst(0.003, rng, lpf=2000, decay_s=0.004)
+    slap = hann_burst(0.015, rng, band=(1500, 4000))
+    x = at(0.2, (0, nrm(gl) * (0.45 if i == 1 else 0.55)), (0, nrm(gm) * 0.55), (0, knock * 0.4), (0.001, slap * 10 ** (-10 / 20) * 0.7))
+    x = shaper(x, 6.0, -8.0, 0.04, onsets=[0.0])
+    meta = {"notes": [l, m]}
+    x = finish(x, "body", cap_s=0.30, log=meta, cut=(-24, 0.04), hp8=70, sat=(5, 0.05))
+    return x, meta
+
+
+def _crunch_times(take):
+    """Wrecksmith's crunch: the same RNG sequence as wreck_blow("crunch") gives its crack times."""
+    rng = rng_for("blow:%s:%d" % ("crunch", take))
+    n = int(SR * BLOWS_LEN["crunch"])
+    rng.uniform(-1, 1, n)
+    rng.uniform(20, 34), rng.uniform(0, 2 * np.pi)
+    cracks, tc = [], 0.004
+    for _ in range(rng.integers(4, 8)):
+        cracks.append((tc, rng.uniform(0.0025, 0.005), rng.uniform(0.55, 1.0) * np.exp(-tc * 8)))
+        tc += rng.uniform(0.008, 0.03)
+    return cracks
+
+
+def v_bone_crack(i):
+    """Bones snap in tuned dry clicks: Wrecksmith's crunch kept as its crack timing, each crack now a
+    bone grain (S/M, tick 0 dB) 12-25 ms apart, over a flesh M grain."""
+    rng = rng_for("vox:bone%d" % i)
+    cracks = _crunch_times(i)
+    ts, tt = [], 0.0
+    for k in range(min(6, max(3, len(cracks)))):
+        ts.append(tt)
+        gap = cracks[k][0] - cracks[k - 1][0] if 0 < k < len(cracks) else 0.018
+        tt += float(np.clip(gap, 0.012, 0.025))
+    parts, used = [], []
+    for k, t0 in enumerate(ts):
+        sz = "m" if k < 2 else "s"
+        nt = step(MAT["bone"]["notes"][sz][int(rng.integers(0, 3))], TAKE_SHIFT[i])
+        g = grain("bone", sz, nt, rng, tick_db=0)
+        parts.append((t0, nrm(g) * cracks[min(k, len(cracks) - 1)][2]))
+        used.append(nt)
+    fm = grain("flesh", "m", step("C3", TAKE_SHIFT[i]), rng)
+    parts.append((0, nrm(fm) * 0.4))
+    x = at(0.2, *parts)
+    meta = {"N": len(ts), "notes": used}
+    x = finish(x, "body", cap_s=0.34, log=meta, mud=(200, -6, 1.0), cut=(-24, 0.035), tail_max=0.28)
+    return x, meta
+
+
+def v_sever(i):
+    """A limb taken off: the chop (a 2 ms bright tick, a wood-like M knock on bone notes, a 30 ms
+    slice swish at 3-6 kHz, Wrecksmith's chop thwack 6 dB under), then two bone grains and a flesh M
+    grain baked in (the rest of the flesh + bone burst plays at runtime, after hitstop)."""
+    rng = rng_for("vox:sever%d" % i)
+    nt = step("G4", TAKE_SHIFT[i])
+    knock = grain("wood", "m", nt, rng, tick_db=0)
+    tick = hann_burst(0.002, rng, band=(3000, 8000))
+    sw = hann_burst(0.03, rng, band=(3000, 6000))
+    th = wreck_blow("chop", i)[: int(0.05 * SR)]
+    th = fade(bp(th, 600, 2500, 2), 0.0003, 0.02)
+    b1 = grain("bone", "m", step("A4", TAKE_SHIFT[i]), rng, tick_db=0)
+    b2 = grain("bone", "s", step("D5", TAKE_SHIFT[i]), rng, tick_db=0)
+    fm = grain("flesh", "m", step("C3", TAKE_SHIFT[i]), rng)
+    bright = 0.6 if i == 1 else 1.0
+    x = at(0.2, (0, tick * 0.45 * bright), (0, nrm(knock) * 0.6), (0, sw * 0.3 * bright), (0, nrm(th) * 0.45),
+           (0.024, nrm(b1) * 1.0), (0.042, nrm(b2) * 0.8), (0.024, nrm(fm) * 0.45))
+    meta = {"N": 2, "notes": [nt, step("A4", TAKE_SHIFT[i]), step("D5", TAKE_SHIFT[i])]}
+    x = finish(x, "body", cap_s=0.44, log=meta, sat=(5, 0.05), hp8=80)
+    return x, meta
+
+
+def v_cut(i):
+    """A cut: Wrecksmith's slash as a 40 ms slice swish, a flesh S grain, a bone S tick 10 dB under."""
+    rng = rng_for("vox:cut%d" % i)
+    sl = wreck_blow("slash", i)[int(0.002 * SR): int(0.042 * SR)]  # from its full level: Wrecksmith's 2 ms ramp is the soft part
+    sl = sl * np.cos(np.linspace(0, np.pi / 2, len(sl))) ** 1.5
+    fs = grain("flesh", "s", step("G3", TAKE_SHIFT[i]), rng)
+    bt = grain("bone", "s", step("D5", TAKE_SHIFT[i]), rng, tick_db=0)
+    x = at(0.12, (0, nrm(sl) * 0.9), (0.004, nrm(fs) * 0.55), (0, nrm(bt) * 10 ** (-10 / 20)))
+    meta = {"notes": [step("G3", TAKE_SHIFT[i])]}
+    x = finish(x, "body", cap_s=0.29, log=meta, shelf=(9000, -6), bite=(1500, 4000, 6 if i == 1 else 4))
+    return x, meta
+
+
+def v_stab(i):
+    """A stab: a 2 ms tick, a narrow flesh M grain, a short push (Wrecksmith's stab push, 300-900 Hz,
+    40 ms)."""
+    rng = rng_for("vox:stab%d" % i)
+    push = wreck_blow("stab", i)[: int(0.04 * SR)]
+    push = bp(push, 300, 900, 2) * np.sin(np.linspace(0, np.pi, int(0.04 * SR))) ** 0.5
+    tick = hann_burst(0.002, rng, band=(2000, 6000))
+    fm = grain("flesh", "m", step("C3", TAKE_SHIFT[i]), rng, dec_scale=0.8)
+    bt = grain("bone", "s", step("C5", TAKE_SHIFT[i]), rng, tick_db=0)
+    x = at(0.15, (0, tick * 0.6), (0, nrm(fm) * 0.55), (0.002, nrm(push) * 0.65), (0.003, nrm(bt) * 0.45))
+    meta = {"notes": [step("C3", TAKE_SHIFT[i])]}
+    x = finish(x, "body", cap_s=0.44, log=meta, sat=(5, 0.05), hp8=62)
+    return x, meta
+
+
+# --- THE GRAIN BANK (3.5) ------------------------------------------------------------------------
+def v_grain_bank():
+    """7 materials x 3 sizes x 4 takes at each set's render note; takes differ by excitation seed.
+    No room on these (the game's chunk bus has the matching court)."""
+    out = []
+    for mat in ["stone", "marble", "wood", "ice", "bone", "flesh", "ward"]:
+        for sz in ["s", "m", "l"]:
+            for k in range(1, 5):
+                rng = rng_for("vox:grain:%s:%s:%d" % (mat, sz, k))
+                g = grain(mat, sz, MAT[mat]["render"][sz], rng)
+                tuned_c, how = grain.last[2], grain.last[3]
+                g = np.concatenate([g, np.zeros(int(0.005 * SR))])
+                out.append(("chunk_%s_%s_%d" % (mat, sz, k), mat, sz, g,
+                            {"notes": [MAT[mat]["render"][sz]], "tuned_c": tuned_c, "tuned_on": how}))
+    return out
+
+# =============================================================================================
+# BUILD, MEASURE (section 7), REPORT (section 6), CHUNK DATA, REELS
+# =============================================================================================
+LOOPS = {"cast_draw_core", "cast_draw_shimmer", "cast_draw_air", "cast_ward_hum", "world_torch", "world_fountain",
+         "world_night_bed", "world_wood_burn"}
+
+
+def build(src, only=None):
+    os.makedirs(OUT, exist_ok=True)
+    made = []  # (file, category, loop, samples, meta)
+
+    def put(name, cat, xm, loop=False):
+        if only and not any(o in name for o in only):
+            return
+        x, meta = xm() if callable(xm) else xm
+        y = level(x, TARGET[cat], loop, hp_after_limit=(cat == "world_column_crash"))
+        y = np.clip(y, -1, 1)
+        path = os.path.join(OUT, name + ".wav")
+        sf.write(path, y, SR, subtype="PCM_16")
+        made.append((os.path.basename(path), cat, loop, y, meta))
+
+    def lazy(fn, *a):
+        return lambda: fn(*a)
+
+    # casting (ours), in the old order (the reels keep it)
+    put("cast_draw_core_loop", "cast_draw_core", lazy(v_draw_core), loop=True)
+    put("cast_draw_shimmer_loop", "cast_draw_shimmer", lazy(v_draw_shimmer), loop=True)
+    put("cast_draw_air_loop", "cast_draw_air", lazy(v_draw_air), loop=True)
+    for i in range(1, 9):
+        put("cast_spark_%d" % i, "cast_spark", lazy(v_spark, i))
+    for i in range(1, 4):
+        put("cast_lock_%d" % i, "cast_lock", lazy(v_lock, i))
+        put("cast_cancel_%d" % i, "cast_cancel", lazy(v_cancel, i))
+        put("cast_misfire_%d" % i, "cast_misfire", lazy(v_misfire, i))
+        put("cast_ward_crack_%d" % i, "cast_ward_crack", lazy(v_ward_crack, i))
+    for i in (1, 2):
+        put("cast_perfect_bell_%d" % i, "cast_perfect_bell", lazy(v_bell, i))
+        put("cast_placeholder_cast_%d" % i, "cast_placeholder_cast", lazy(v_ph_cast, i))
+        put("cast_placeholder_impact_%d" % i, "cast_placeholder_impact", lazy(v_ph_impact, i))
+    put("cast_ward_hum_loop", "cast_ward_hum", lazy(v_ward_hum), loop=True)
+
+    # world (CC0 recordings as raw material)
+    if not only or any("step" in o for o in only):
+        for i, xm in enumerate(v_steps(src), 1):
+            put("world_step_stone_%02d" % i, "world_step_stone", xm)
+    if not only or any("robe" in o for o in only):
+        for kind, xs in v_robe(src).items():
+            for i, xm in enumerate(xs, 1):
+                put("world_robe_%s_%d" % (kind, i), "world_robe_" + kind, xm)
+    put("world_torch_loop", "world_torch", lazy(v_torch, src), loop=True)
+    put("world_fountain_loop", "world_fountain", lazy(v_fountain, src), loop=True)
+    put("world_night_bed_loop", "world_night_bed", lazy(v_night, src), loop=True)
+    if not only or any("owl" in o for o in only):
+        for i, xm in enumerate(v_owl(src), 1):
+            put("world_owl_far_%d" % i, "world_owl_far", xm)
+    for i in (1, 2, 3):
+        put("world_column_crack_%d" % i, "world_column_crack", lazy(v_column_crack, src, i))
+    for i in (1, 2):
+        put("world_column_groan_%d" % i, "world_column_groan", lazy(v_column_groan, src, i))
+    for i in (1, 2):
+        put("world_column_crash_%d" % i, "world_column_crash", lazy(v_column_crash, src, i))
+    for i in (1, 2, 3):
+        put("world_rubble_%d" % i, "world_rubble", lazy(v_rubble, src, i))
+    if not only or any("wood" in o for o in only):
+        for i, xm in enumerate(v_wood_hits(src), 1):
+            put("world_wood_hit_%d" % i, "world_wood_hit", xm)
+    put("world_wood_burn_loop", "world_wood_burn", lazy(v_wood_burn, src), loop=True)
+
+    # body (synthesis after Wrecksmith's blows)
+    for i in (1, 2, 3):
+        put("body_flesh_hit_%d" % i, "body_flesh_hit", lazy(v_flesh_hit, i))
+        put("body_bone_crack_%d" % i, "body_bone_crack", lazy(v_bone_crack, i))
+        put("body_sever_%d" % i, "body_sever", lazy(v_sever, i))
+        put("body_cut_%d" % i, "body_cut", lazy(v_cut, i))
+        put("body_stab_%d" % i, "body_stab", lazy(v_stab, i))
+
+    # the grain bank (new files): written at their peak level, not levelled
+    if not only or any("chunk" in o for o in only):
+        for name, mat, sz, g, meta in v_grain_bank():
+            sf.write(os.path.join(OUT, name + ".wav"), g, SR, subtype="PCM_16")
+            meta.update({"mat": mat, "size": sz})
+            made.append((name + ".wav", "chunk", False, g, meta))
     return made
 
 
-def report(made):
-    """Measured from the files as written (decoded back), not from what was meant."""
+# --- the critic's numbers (section 6) ----------------------------------------------------------
+T6 = {
+    "world_column_crack": dict(att=3, tail=(250, 600), cap=1000, crest=(18, 26), cent=(900, 2200), bands={"lt200": -6, "gt8k": -18}, ons=("frac", 0.7, 6, 0.3)),
+    "world_column_crash": dict(att=4, tail=(500, 900), cap=1500, crest=(16, 24), cent=(500, 1500), bands={"gt8k": -18}, low_gone=0.4, ons=("min", 12, 0.6)),
+    "world_column_groan": dict(swell=(200, 600), tail=(0, 400), cap=2000, crest=(14, 22), cent=(400, 1200), bands={"gt8k": -20}, ratchet=12),
+    "world_rubble": dict(att=3, tail=(300, 700), cap=1000, crest=(18, 26), cent=(900, 2500), bands={"lt200": -8}, ons=("range", 6, 14)),
+    "world_wood_hit": dict(att=2, tail=(150, 400), cap=700, crest=(18, 24), cent=(700, 1800), bands={"lt200": -8, "gt8k": -18}, ons=("break", 5)),
+    "body_flesh_hit": dict(att=4, tail=(120, 300), cap=350, crest=(14, 22), cent=(300, 900), bands={"lt200": -3}, ons=("min", 1, None)),
+    "body_bone_crack": dict(att=2, tail=(120, 300), cap=350, crest=(16, 24), cent=(900, 2500), bands={"lt200": -6}, ons=("min", 3, None)),
+    "body_sever": dict(att=3, tail=(150, 350), cap=450, crest=(16, 24), cent=(600, 1800), bands={"lt200": -5}, ons=("min", 2, None)),
+    "body_stab": dict(att=3, tail=(150, 350), cap=450, crest=(16, 24), cent=(600, 1800), bands={"lt200": -5}),
+    "body_cut": dict(att=2, tail=(100, 250), cap=300, crest=(18, 24), cent=(1000, 2500), bands={"gt8k": -16}),
+    "world_step_stone": dict(att=3, tail=(80, 180), cap=220, crest=(16, 22), cent=(500, 1400), bands={"lt200": -6}, ons=("range", 1, 2)),
+    "world_robe": dict(swell=(15, 60), tail=(0, 150), cap=450, crest=(14, 22), cent=(600, 2000), bands={"gt8k": -18, "lt200": -8}),
+    "cast_spark": dict(att=1, tail=(0, 40), cap=60, crest=(18, 26), cent=(3000, 6000), bands={"gt8k": -10}, ons=("range", 1, 1), pitch=10),
+    "cast_lock": dict(att=2, tail=(150, 300), cap=400, crest=(16, 24), cent=(900, 2500), pitch=10, ons=("range", 1, 1)),
+    "cast_cancel": dict(att=3, tail=(200, 400), cap=450, crest=(16, 24), cent=(1000, 3000), ons=("range", 3, 5), falling=True),
+    "cast_misfire": dict(first_onset=10, tail=(200, 450), cap=600, crest=(16, 26), cent=(700, 2000), ons=("range", 5, 9), off_scale=50),
+    "cast_perfect_bell": dict(att=3, tail=(900, 1600), cap=1900, crest=(12, 20), cent=(700, 1800), pitch=10, ons=("range", 1, 1)),
+    "cast_ward_crack": dict(att=1.5, tail=(300, 700), cap=900, crest=(18, 26), cent=(1500, 3500), bands={"lt200": -12}, ons=("frac", 0.5, 1, None)),
+    "cast_placeholder_impact": dict(att=4, cap=1000, cent=(400, 99999)),
+    "cast_placeholder_cast": dict(att=4, cap=700, cent=(600, 2500)),  # derived: 5.1 "school casts" (no table row)
+    "loop_tonal": dict(seam=True, pitch=10),
+    "loop_air": dict(seam=True),
+    "world_night_bed": dict(seam=True, bands={"gt4k": -30}),
+    "loop_fire": dict(seam=True, crest_min=14, cent=(500, 1800), bands={"gt6k": -20}, rate=(3, 12)),
+    "world_fountain": dict(seam=True, crest_min=14, cent=(500, 1800), bands={"gt6k": -20}, rate=(4, 10)),
+    "world_owl_far": dict(),
+    "chunk": dict(att=1, len=(50, 600), crest_min=14, pitch=10, peak=True),
+}
+
+
+def row_of(fname, cat):
+    if cat == "chunk":
+        return "chunk"
+    if cat.startswith("world_robe"):
+        return "world_robe"
+    if cat in ("cast_draw_core", "cast_ward_hum"):
+        return "loop_tonal"
+    if cat in ("cast_draw_shimmer", "cast_draw_air"):
+        return "loop_air"
+    if cat in ("world_torch", "world_wood_burn"):
+        return "loop_fire"
+    return cat
+
+
+def measure(x, loop=False):
+    n = len(x)
+    env = env2ms(x)
+    pk = env.max() + 1e-12
+    ipk = int(np.argmax(env))
+    i10 = int(np.argmax(env >= 0.1 * pk))
+    j = i10
+    while j < n - 1 and not (env[j] >= 0.5 * pk and env[j] >= env[j - 1] and env[j] >= env[j + 1]):
+        j += 1
+    above = np.nonzero(env >= pk * 0.01)[0]
+    a = max(0, ipk - int(0.05 * SR))
+    b = min(n, ipk + int(0.25 * SR))
+    xpk = np.abs(x).max() + 1e-12
+    crest = 20 * np.log10(xpk / (np.sqrt((x[a:b] ** 2).mean()) + 1e-12))
+    f, tt, S = signal.spectrogram(x, SR, nperseg=min(1024, n), noverlap=min(1024, n) * 3 // 4)
+    P = S.sum(axis=1)
+    tot = P.sum() + 1e-20
+    def sh(lo, hi):
+        m = (f >= lo) & (f < hi)
+        return 10 * np.log10(P[m].sum() / tot + 1e-20)
+    ons = detect_onsets(x)
+    # below 45 Hz needs finer bins than 43 Hz: 16384-sample Hann frames (75% overlap); a short file sits
+    # in the middle half of one frame zero-padded around it (so the window never eats its attack)
+    if n <= 16384:
+        nf = int(2 ** np.ceil(np.log2(max(32768, 2 * n))))
+        padl = (nf - n) // 2
+        fr8 = np.concatenate([np.zeros(padl), x, np.zeros(nf - n - padl)])[None, :]
+    else:
+        nf = 16384
+        xx = np.concatenate([np.zeros(nf // 2), x, np.zeros(nf // 2)])
+        fr8 = np.lib.stride_tricks.sliding_window_view(xx, nf)[:: nf // 4]
+    P8 = (np.abs(np.fft.rfft(fr8 * np.hanning(nf), axis=1)) ** 2).sum(axis=0)
+    f8 = np.fft.rfftfreq(nf, 1 / SR)
+    lt45 = 10 * np.log10(P8[f8 < 45].sum() / (P8.sum() + 1e-20) + 1e-20)
+    d = dict(dur=n / SR * 1000, att=(j - i10) / SR * 1000, tail=(above[-1] - ipk) / SR * 1000, pk_ms=ipk / SR * 1000,
+             crest=crest, cent=(f * P).sum() / tot, lt45=lt45, lt120=sh(0, 120), lt200=sh(0, 200),
+             mid=sh(200, 2000), hi=sh(2000, 8000), gt4k=sh(4000, 30000), gt6k=sh(6000, 30000), gt8k=sh(8000, 30000),
+             gt10k=sh(10000, 30000), ons=ons, n_ons=len(ons),
+             lufs=lufs_i(x, True) if loop else lufs_m_max(x), tp=true_peak_db(x),
+             first_ms=int(np.argmax(np.abs(x) >= xpk * 0.01)) / SR * 1000,
+             last5=20 * np.log10(np.abs(x[-int(0.005 * SR):]).max() + 1e-12),
+             peak_dbfs=20 * np.log10(xpk))
+    # below 120 Hz after the impact (for the crash): the band's level 400 ms on, re its loudest frame
+    m = f < 120
+    lo_t = S[m].sum(axis=0)
+    imp = tt[int(np.argmax(S.sum(axis=0)))]
+    late = lo_t[tt >= imp + 0.4]
+    d["low_late_db"] = 10 * np.log10((late.max() if len(late) else 0) / (lo_t.max() + 1e-20) + 1e-20)
+    if loop:
+        r = lambda y: np.sqrt((y ** 2).mean()) + 1e-12
+        k20, k500 = int(0.02 * SR), int(0.5 * SR)
+        d["seam_20ms_db"] = 20 * np.log10(r(x[-k20:]) / r(x[:k20]))
+        dx = np.abs(np.diff(x))
+        snd = np.abs(x[1:]) > np.abs(x).max() * 1e-3  # median over where the loop sounds (a sparse loop is mostly silence)
+        d["seam_jump_x"] = abs(x[0] - x[-1]) / (np.median(dx[snd]) + 1.0 / 32768)
+        d["seam_500ms_db"] = 20 * np.log10(r(x[-k500:]) / r(x[:k500]))
+        d["rate_per_s"] = len(ons) / (n / SR)
+    return d
+
+
+def pitch_checks(x, notes, tol, offset_c=0.0, onset=0.0):
+    """Each declared note: its measured peak (16384-sample FFT from the onset) within tol cents."""
+    a0 = int(onset * SR)
+    seg = x[a0:a0 + 16384]
+    res = []
+    for nt in notes:
+        c0 = 0.0
+        if nt.endswith("+50c"):
+            nt, c0 = nt[:-4], 50.0
+        f = hz(nt, c0)
+        pf = peak_freq_near(seg, f, 60)
+        if pf is None:
+            res.append((nt, None))
+        else:
+            res.append((nt, 1200 * np.log2(pf / f)))
+    return res
+
+
+def check(fname, cat, loop, x, meta, d):
+    row = row_of(fname, cat)
+    T = T6.get(row, {})
+    out = []  # (label, value str, ok)
+    def add(lbl, val, ok):
+        out.append((lbl, val, bool(ok)))
+    if "att" in T:
+        add("att", "%.1f" % d["att"], d["att"] <= T["att"])
+    if "swell" in T:
+        lo, hi = T["swell"]
+        add("swell", "%.0f" % d["att"], lo <= d["att"] <= hi)
+    if "first_onset" in T:
+        fo = d["ons"][0] * 1000 if d["ons"] else 999
+        add("1st onset", "%.1f" % fo, fo <= T["first_onset"])
+    if "tail" in T:
+        lo, hi = T["tail"]
+        add("tail", "%.0f" % d["tail"], lo <= d["tail"] <= hi)
+    if "cap" in T:
+        cap = T["cap"] if not fname.startswith("world_robe_sudden") else 350
+        add("len", "%.0f" % d["dur"], d["dur"] <= cap)
+    if "len" in T:
+        add("len", "%.0f" % d["dur"], T["len"][0] <= d["dur"] <= T["len"][1])
+    if "crest" in T:
+        lo, hi = T["crest"]
+        add("crest", "%.1f" % d["crest"], lo <= d["crest"] <= hi)
+    if "crest_min" in T:
+        add("crest", "%.1f" % d["crest"], d["crest"] >= T["crest_min"])
+    if "cent" in T:
+        lo, hi = T["cent"]
+        add("cent", "%.0f" % d["cent"], lo <= d["cent"] <= hi)
+    for k, v in T.get("bands", {}).items():
+        add(k, "%.1f" % d[k], d[k] <= v)
+    if "low_gone" in T:
+        add("<120 @+400ms", "%.0f" % d["low_late_db"], d["low_late_db"] <= -40)
+    ons = T.get("ons")
+    N = meta.get("N")
+    if ons:
+        kind = ons[0]
+        if kind == "frac":
+            win = ons[3]
+            cnt = len([o for o in d["ons"] if win is None or o <= win])
+            need = max(ons[2], int(np.ceil(ons[1] * (N or 0))))
+            add("onsets", "%d/N%s" % (cnt, N), cnt >= need)
+        elif kind == "min":
+            win = ons[2]
+            cnt = len([o for o in d["ons"] if win is None or o <= win])
+            add("onsets", "%d" % cnt + ("" if N is None else "/N%d" % N), cnt >= ons[1])
+        elif kind == "range":
+            add("onsets", "%d" % d["n_ons"] + ("" if N is None else "/N%d" % N), ons[1] <= d["n_ons"] <= ons[2])
+        elif kind == "break":
+            if "splinters" in meta:
+                add("onsets", "%d" % d["n_ons"], d["n_ons"] >= ons[1])
+    if T.get("ratchet") and "ratchet_end" in meta:
+        e = meta["ratchet_end"]
+        cnt = len([o for o in d["ons"] if e - 0.5 <= o <= e])
+        add("ratchet/s", "%d" % (cnt * 2), cnt * 2 >= T["ratchet"])
+    if "rate" in T:
+        lo, hi = T["rate"]
+        add("events/s", "%.1f" % d["rate_per_s"], lo <= d["rate_per_s"] <= hi)
+    if T.get("seam"):
+        add("seam 20ms", "%+.1f" % d["seam_20ms_db"], abs(d["seam_20ms_db"]) <= 1.5)
+        add("seam jump", "%.1fx" % d["seam_jump_x"], d["seam_jump_x"] <= 3)
+        add("seam 500ms", "%+.1f" % d["seam_500ms_db"], abs(d["seam_500ms_db"]) <= 3)
+    if cat == "chunk":
+        res = pitch_checks(x, meta["notes"], 10)
+        fc = res[0][1]
+        if meta.get("tuned_on") == "file":
+            add("f0 c (file)", "%s%+.0f" % (meta["notes"][0], fc if fc is not None else 999), fc is not None and abs(fc) <= 10)
+        else:
+            sc = meta.get("tuned_c")
+            add("f0 c (stem; file peak is a shoulder)", "%s%s" % (meta["notes"][0], "?" if sc is None else "%+.0f" % sc),
+                sc is not None and abs(sc) <= 10)
+    elif T.get("pitch") and meta.get("notes"):
+        tol = T["pitch"] if cat != "chunk" else 10
+        on = d["ons"][0] if (d["ons"] and not loop) else 0.0
+        res = pitch_checks(x, meta["notes"], tol, onset=max(0.0, on - 0.002) if not loop else 0.0)
+        worst = max([abs(c) if c is not None else 999 for _, c in res])
+        add("pitch c", ",".join("%s%s" % (nt, "?" if c is None else "%+.0f" % c) for nt, c in res), worst <= tol)
+    if T.get("off_scale"):
+        # each grain's measured pitch must sit ~+50 c off the scale (wrongness on purpose)
+        offs = []
+        for o in d["ons"][:-1]:
+            seg = x[int(o * SR):int(o * SR) + int(0.03 * SR)]
+            S = np.abs(np.fft.rfft(seg * np.hanning(len(seg)), 16384))
+            fr = np.fft.rfftfreq(16384, 1 / SR)
+            msk = (fr > 300) & (fr < 3000)
+            fpk = fr[msk][np.argmax(S[msk])]
+            c, _ = cents_off_scale(fpk)
+            offs.append(abs(c))
+        med = float(np.median(offs)) if offs else 0
+        add("off-scale c", "%.0f" % med, abs(med - 50) <= 20)
+    if T.get("falling"):
+        # the note each onset brings: the largest spectral GAIN from the 20 ms before it to the 25 ms after
+        names = []
+        fr = np.fft.rfftfreq(16384, 1 / SR)
+        msk = (fr > 300) & (fr < 2500)
+        for o in d["ons"]:
+            a0 = int(o * SR)
+            pre_s = x[max(0, a0 - int(0.02 * SR)):a0]
+            post = x[a0 + int(0.002 * SR):a0 + int(0.027 * SR)]
+            Sp = np.abs(np.fft.rfft(post * np.hanning(len(post)), 16384))
+            Sb = np.abs(np.fft.rfft(pre_s * np.hanning(len(pre_s)), 16384)) if len(pre_s) > 16 else 0 * Sp
+            gain = (Sp - Sb)[msk]
+            cand = np.nonzero(gain >= 0.35 * gain.max())[0]  # the lowest strong new peak: the fundamental
+            names.append(cents_off_scale(fr[msk][cand[0] + np.argmax(gain[cand[0]:cand[0] + 40])])[1])
+        ok = all(midi(b) < midi(a) for a, b in zip(names, names[1:]))
+        add("steps", "-".join(names), ok)
+    if T.get("peak"):
+        tgt = GRAIN_PEAK_DB[meta["size"]]
+        add("peak dBFS", "%.1f" % d["peak_dbfs"], abs(d["peak_dbfs"] - tgt) <= 0.5)
+    # every file
+    if cat != "chunk":
+        tgt = GUIDE_TARGET[cat]  # the table checks the guide's number, even where the build aims elsewhere
+        add("LUFS", "%.1f" % d["lufs"], abs(d["lufs"] - tgt) <= 0.5)
+    add("dBTP", "%.1f" % d["tp"], d["tp"] <= -1.0 + 0.05 or cat == "chunk")
+    if not loop:
+        add("start", "%.1f" % d["first_ms"], d["first_ms"] <= (30 if row in ("world_column_groan", "world_robe", "cast_placeholder_cast", "world_owl_far") else 5))
+        add("end", "%.0f" % d["last5"], d["last5"] <= -60)
+    add("<45Hz", "%.0f" % d["lt45"], d["lt45"] <= -40)
+    if "crush_lu" in meta:
+        add("crush LU", "%+.2f" % meta["crush_lu"], meta["crush_lu"] <= 0.7)
+        add("crush>8k", "%.0f" % meta["crush_hi_db"], meta["crush_hi_db"] <= -26)
+    return out
+
+
+def report(made, md=None):
     rows = []
-    for fname, cat, loop, _ in made:
-        x, sr = sf.read(os.path.join(OUT, fname))
+    for fname, cat, loop, _, meta in made:
+        x, _ = sf.read(os.path.join(OUT, fname))
         x = x.astype(np.float64)
-        row = {"file": fname, "cat": cat, "loop": loop, "dur_s": round(len(x) / SR, 3),
-               "lufs": round(lufs_i(x, True) if loop else lufs_m_max(x), 1), "target": TARGET[cat],
-               "dbtp": round(true_peak_db(x), 2), "clipped": int((np.abs(x) >= 0.999).sum())}
-        if loop:
-            row.update(seam_report(x))
-        rows.append(row)
+        d = measure(x, loop)
+        res = check(fname, cat, loop, x, meta, d)
+        fails = [r for r in res if not r[2]]
+        rows.append((fname, cat, d, res, fails, meta))
+        print("%-30s %s  %s%s%s" % (fname, "PASS" if not fails else "FAIL", " ".join("%s=%s" % (l, v) for l, v, ok in res),
+                                   ("  N=%s" % meta["N"]) if "N" in meta else "",
+                                   ("  <<" + ", ".join(l for l, v, ok in fails)) if fails else ""))
+    if md:
+        write_targets_md(rows, md)
     return rows
+
+
+MEASURE_NOTES = [
+    "Onsets: RMS every 64 samples (1.45 ms) over the last 192 samples (4.4 ms), not 64: a 64-sample RMS ripples "
+    "with every cycle of a tone under 1.4 kHz and counts one ringing note as a dozen onsets. 20 ms of silence is put "
+    "before the file so an onset on sample 0 counts. Rise 3 dB, 6 ms apart, within 36 dB of the loudest frame.",
+    "Envelope (attack, tail, swell): |hilbert| with the file zero-padded both sides (no wrap-around), 2 ms moving average.",
+    "<45 Hz share: 16384-point frames, centred, the file padded (a short file is not eaten by the window).",
+    "Grain pitch (chunk_*): the strongest peak within 150 cents of the target in a 16384-point spectrum of the file; "
+    "where that peak is only a shoulder (low flesh grains under their LP 1.5 kHz) the stem's pitch is shown with '?', "
+    "and counted as a failure.",
+    "Loop seams: '20ms' and '500ms' are RMS end/start in dB; 'jump' is the sample step across the joint over the "
+    "median step where the loop sounds (plus 1 LSB).",
+    "Crush layer: mixed at -21/-21.5 dB (inside the guide's -22..-14 range) where the default -18/-20 alone added more "
+    "than the 0.7 LU the guide allows ('crush LU' column).",
+    "cast_placeholder_cast has no row of its own in section 6: checked against a derived row (attack <= 4 ms, length "
+    "<= 700 ms, centroid 600-2500 Hz).",
+    "world_column_crash: the build levels it to -19 LUFS-M max, not the guide's -16; the table still checks -16 and "
+    "fails it. At -16 the -1 dBTP limiter takes 5-6 dB off the impact: the crest falls to 13-14 (target 16-24) and the "
+    "low band 400 ms on rises to -33..-35 dB (target: gone, read as <= -40 dB).",
+    "Body one-shots and steps: where a file's tail would outlast its row, it is truncated 115-860 ms after its peak "
+    "with a 25 ms raised-cosine fade (the guide's truncation, measured from the peak).",
+]
+
+
+def write_targets_md(rows, path):
+    npass = sum(1 for r in rows if not r[4])
+    L = ["# Voxel-style SFX: every file against docs/style/sound_style.md section 6", "",
+         "Measured from the files as written (section 7 methods; tools/gen_sfx.py `report`). %d of %d files pass every check." % (npass, len(rows)),
+         "", "A failed value is in **bold**. N = grains in the file's burst (the build's count).", "",
+         ]
+    by = {}
+    for fname, cat, d, res, fails, meta in rows:
+        r = row_of(fname, cat)
+        b = by.setdefault(r, [0, 0])
+        b[0] += 1
+        b[1] += 0 if fails else 1
+    L += ["## By row of the section 6 table", "", "| row | files | pass |", "|---|---|---|"]
+    L += ["| %s | %d | %d |" % (r, n, k) for r, (n, k) in by.items()]
+    L += ["", "## How it was measured (where it differs from the letter of section 7)", ""] + ["- " + t for t in MEASURE_NOTES]
+    L += ["", "## Every file", "", "| file | result | measurements (value per check) | N |", "|---|---|---|---|"]
+    for fname, cat, d, res, fails, meta in rows:
+        cells = " · ".join(("**%s %s**" if not ok else "%s %s") % (l, v) for l, v, ok in res)
+        L.append("| %s | %s | %s | %s |" % (fname[:-4], "PASS" if not fails else "FAIL (%d)" % len(fails), cells, meta.get("N", "")))
+    L += ["", "## Failures", ""]
+    for fname, cat, d, res, fails, meta in rows:
+        if fails:
+            L.append("- %s: %s" % (fname[:-4], ", ".join("%s %s" % (l, v) for l, v, ok in fails)))
+    open(path, "w").write("\n".join(L) + "\n")
+
+
+# --- the chunk layer's data for the integration (data/sound_chunks.json) --------------------------
+def chunk_json():
+    mats = {}
+    for m, M in MAT.items():
+        mats[m] = {"k": M["k"], "render": M["render"], "notes": M["notes"], "choke": {"fast": "fast", "always": "always", "never": "never"}[M["choke"]],
+                   "files": {sz: ["chunk_%s_%s_%d" % (m, sz, k) for k in range(1, 5)] for sz in ("s", "m", "l")}}
+    events = {
+        "world_column_crack": {"chunk": "baked", "material": "stone", "F": 30, "n_baked": chunk_count("stone", 30)},
+        "world_column_crash": {"chunk": "baked", "material": "stone", "F": 150, "n_baked": chunk_count("stone", 150)},
+        "world_rubble": {"chunk": "baked", "material": "stone", "F": 12, "n_baked": 7},
+        "world_wood_hit": {"chunk": "baked", "material": "wood", "F": 8, "n_baked": chunk_count("wood", 8), "note": "take 3 is the break take"},
+        "cast_ward_crack": {"chunk": "baked", "material": "ward", "F": 30, "n_baked": chunk_count("ward", 30)},
+        "cast_placeholder_impact": {"chunk": "baked", "material": "stone", "F": 12, "n_baked": chunk_count("stone", 12)},
+        "body_flesh_hit": {"chunk": "runtime", "material": "flesh", "n_baked": 0},
+        "body_bone_crack": {"chunk": "runtime", "material": "bone", "n_baked": 3},
+        "body_sever": {"chunk": "runtime", "material": ["flesh", "bone"], "n_baked": 2, "after_hitstop": True},
+        "body_cut": {"chunk": "runtime", "material": "flesh", "n_baked": 0},
+        "body_stab": {"chunk": "runtime", "material": "flesh", "n_baked": 0},
+        "voxel_break": {"chunk": "runtime", "material": "by the voxel's material", "n_baked": 0,
+                        "note": "breakables, ice, the Ward breaking, bodies: no baked file, the bank alone"},
+    }
+    return {
+        "doc": "docs/style/sound_style.md section 3: how the game plays the chunk grain bank (art/audio/sfx/chunk_*.wav). Made by tools/gen_sfx.py.",
+        "root": ROOT, "scale": SCALE, "a4": A4,
+        "n": {"formula": "N = clamp(round(k * F^exp), 1, max); F = voxels freed by the event, summed over sum_ms",
+              "exp": 0.6, "max": 24, "sum_ms": 50,
+              "window_ms": {"formula": "T = min(cap, base + per_log2 * log2(1 + F))", "base": 30, "per_log2": 25, "cap": 350},
+              "onset": {"formula": "t_i = T * (i / N)^curve, +-jitter of the local gap", "curve": 1.6, "jitter": 0.2, "min_ioi_ms": 9},
+              "grain0": "on the impact sample, the largest chunk",
+              "l_only_before": 0.4, "db_per_grain_after_third": -1.5},
+        "size_voxels": {"s": [1, 2], "m": [3, 12], "l": [13, 9999]},
+        "size_mix_default": {"l": 0.15, "m": 0.35, "s": 0.5},
+        "note_choice": "from the physics' fragment masses: heavier chunks take lower notes of the size's set; no mass data: hash of the chunk id",
+        "pitch_scale": "2^(semitones/12) from the render note to the chosen note; never more than 6 semitones; no random detune",
+        "choke": {"duck_db": -6, "ramp_ms": 5, "fast": "only when the inter-onset time is under 15 ms", "always": "every new grain", "never": "none"},
+        "settle_knock": {"min_speed_mps": 1.5, "base_db": -8, "db_per_speed_doubling": 6, "max_db": 0,
+                         "per_chunk_min_ms": 120, "per_second_max": 20, "stop_when_sleeping": True},
+        "hitstop": "grain 0 plays at the impact; the others start when time resumes",
+        "voices": {"per_event": 12, "global": 24, "steal": "oldest"},
+        "bus": {"reverb": "court", "rt60_s": 0.45, "wet_db": -15, "note": "the one bus with a room: the grain files are dry"},
+        "baked_rule": "when a baked file plays for an event, the runtime adds only max(0, N(F) - n_baked) grains",
+        "grain_peak_dbfs": GRAIN_PEAK_DB,
+        "materials": mats,
+        "events": events,
+        "missing_events_for_the_event_owner": ["full-charge click (stone M on D4 + a D5 partial, 80 ms)",
+                                                "rhythm-chain cue (wood M knock climbing root/fifth/octave; the third adds the Ward M triad)",
+                                                "final-test cue (the Ward hum's 4-step power-down: D5 A4 F4 D4, 70 ms a step)"],
+    }
+
+
+# --- the runtime chunk layer, simulated from the grain FILES (for the reels) ------------------------
+def runtime_burst(mat, F, seed, size_mix=(0.15, 0.35, 0.5)):
+    """What the game will do with data/sound_chunks.json: N grains from the bank files, each pitched to
+    its note by pitch_scale (varispeed), timed, levelled and choked by the rule, on the chunk bus court."""
+    rng = np.random.default_rng(seed)
+    M = MAT[mat]
+    N = chunk_count(mat, F)
+    T = chunk_window_ms(F)
+    ts = [T * (i / N) ** 1.6 for i in range(N)]
+    ts = [0.0] + [ts[i] + rng.uniform(-0.2, 0.2) * (ts[i] - ts[i - 1]) for i in range(1, N)]
+    ts = sorted(ts)
+    for i in range(1, N):
+        ts[i] = max(ts[i], ts[i - 1] + 9.0)
+    out = np.zeros(int(SR * (ts[-1] / 1000 + 0.7)))
+    last_take = {}
+    for i, t in enumerate(ts):
+        if i == 0:
+            sz = "l"
+        else:
+            u = rng.random()
+            sz = "l" if u < size_mix[0] else ("m" if u < size_mix[0] + size_mix[1] else "s")
+            if sz == "l" and t > 0.4 * T:
+                sz = "m"
+        take = int(rng.integers(1, 5))
+        if take == last_take.get(sz):
+            take = take % 4 + 1
+        last_take[sz] = take
+        g, _ = sf.read(os.path.join(OUT, "chunk_%s_%s_%d.wav" % (mat, sz, take)))
+        note = M["notes"][sz][int(rng.integers(0, len(M["notes"][sz])))]
+        ps = 2 ** ((midi(note) - midi(M["render"][sz])) / 12)
+        pos = np.arange(0, len(g) - 1, ps)
+        g = np.interp(pos, np.arange(len(g)), g) * 10 ** (-1.5 * max(0, i - 2) / 20)
+        a = int(round(t / 1000 * SR))
+        if i and (M["choke"] == "always" or (M["choke"] == "fast" and t - ts[i - 1] < 15)):
+            r = int(0.005 * SR)
+            out[a:a + r] *= np.linspace(1, 0.5, r)
+            out[a + r:] *= 0.5
+        out[a:a + len(g)] += g[: len(out) - a]
+    out = court(out, -15, 0.45)
+    return out / (np.abs(out).max() + 1e-12) * 0.8, N
 
 
 def fetch(src):
@@ -872,74 +2376,20 @@ def fetch(src):
         subprocess.run(["git", "-C", p, "checkout", "-q", sha, "--"] + paths, check=True)
 
 
+
 # ---------------------------------------------------------------------------------------------
-# The reel: every effect in turn, grouped, with short gaps; and its labelled spectrogram
-def reel(made, stem):
+# The reels: every effect in the old reel's order (grouped, short gaps) plus the chunk layer driven
+# the way the game will drive it; a labelled spectrogram; and the before/after reel.
+def _spectro_rows(x, marks, png, title, row_s=30.0):
     import matplotlib
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
-    groups = [("CASTING (synthesised)", "cast_"), ("COURTYARD (CC0 recordings)", "world_"), ("BODY (Wrecksmith's blows)", "body_")]
-    parts, marks, t = [], [], 0.0
-    gap, ggap = 0.35, 1.2
-    def add(x, label=None):
-        nonlocal t
-        if label:
-            marks.append((t, label))
-        parts.append(x)
-        t += len(x) / SR
-    # the draw: the three layers driven as the game will (the charge rising over 3 s)
-    core = sf.read(os.path.join(OUT, "cast_draw_core_loop.wav"))[0]
-    shim = sf.read(os.path.join(OUT, "cast_draw_shimmer_loop.wav"))[0]
-    air = sf.read(os.path.join(OUT, "cast_draw_air_loop.wav"))[0]
-    tun = DRAW_TUNING
-    n = int(3.5 * SR)
-    ch = np.clip(np.arange(n) / (3.0 * SR), 0, 1)
-    pitch = tun["sound.draw_pitch_min"] + (tun["sound.draw_pitch_max"] - tun["sound.draw_pitch_min"]) * ch
-    pos = np.cumsum(pitch)  # a varispeed read of the loop, as AudioStreamPlayer.pitch_scale does
-    def read(loop, pos):
-        i = pos.astype(int) % len(loop)
-        fr = pos - np.floor(pos)
-        return loop[i] * (1 - fr) + loop[(i + 1) % len(loop)] * fr
-    db = lambda a, b: 10 ** ((a + (b - a) * ch) / 20)
-    speed = 0.5 + 0.5 * np.sin(2 * np.pi * 0.9 * np.arange(n) / SR) ** 2
-    demo = read(core, pos) * db(tun["sound.draw_core_db_min"], tun["sound.draw_core_db_max"]) + \
-        read(shim, pos) * db(tun["sound.draw_shimmer_db_min"], tun["sound.draw_shimmer_db_max"]) + \
-        read(air, np.cumsum(np.ones(n))) * 10 ** ((tun["sound.draw_air_db_min"] + (tun["sound.draw_air_db_max"] - tun["sound.draw_air_db_min"]) * speed) / 20)
-    sp = [sf.read(os.path.join(OUT, "cast_spark_%d.wav" % (k % 8 + 1)))[0] for k in range(40)]
-    rng = rng_for("reel")
-    for k, s in enumerate(sp):
-        at = int((0.1 + k * 0.08 + rng.uniform(0, 0.03)) * SR)
-        if at + len(s) < n:
-            demo[at:at + len(s)] += s
-    demo = fade(demo, 0.05, 0.15)
-    for title, pre in groups:
-        add(np.zeros(int(ggap * SR)), title)
-        if pre == "cast_":
-            add(demo, "draw: hum rising with the charge + sparks")
-            add(np.zeros(int(gap * SR)))
-        for fname, cat, loop, y in made:
-            if not fname.startswith(pre) or fname.startswith("cast_draw"):
-                continue
-            if loop:
-                y = np.concatenate([y, y])[: int(min(len(y) * 2, 8.0 * SR))]
-                y = fade(y, 0.3, 0.6)
-            label = fname.rsplit(".", 1)[0]
-            add(y, label)
-            add(np.zeros(int(gap * SR)))
-    x = np.concatenate(parts)
-    wav = stem + ".wav"
-    sf.write(wav, x, SR, subtype="PCM_16")
-    subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", wav, "-codec:a", "libmp3lame", "-q:a", "2", stem + ".mp3"], check=True)
-    os.remove(wav)
-    # spectrogram, in rows of 30 s, each sound labelled where it starts
-    row_s = 30.0
     rows = int(np.ceil(len(x) / SR / row_s))
     fig, axs = plt.subplots(rows, 1, figsize=(26, 2.6 * rows), squeeze=False)
     for r in range(rows):
         ax = axs[r, 0]
         a, b = int(r * row_s * SR), int(min(len(x), (r + 1) * row_s * SR))
-        seg = x[a:b]
-        f, tt, S = signal.spectrogram(seg, SR, nperseg=1024, noverlap=768)
+        f, tt, S = signal.spectrogram(x[a:b], SR, nperseg=1024, noverlap=768)
         ax.pcolormesh(tt + r * row_s, f / 1000, 10 * np.log10(S + 1e-14), vmin=-125, vmax=-35, cmap="magma", shading="auto")
         ax.set_xlim(r * row_s, (r + 1) * row_s)
         ax.set_ylim(0, 16)
@@ -951,13 +2401,118 @@ def reel(made, stem):
                 ax.text(mt + 0.05, 15.5 - (k % 4) * 1.6 if not big else 15.5, lab, color="cyan" if big else "white",
                         fontsize=11 if big else 6.5, va="top", fontweight="bold" if big else "normal")
     axs[-1, 0].set_xlabel("seconds")
-    fig.suptitle("Ordan sound effects reel (art/audio/sfx): spectrogram, 0-16 kHz", fontsize=14)
+    fig.suptitle(title, fontsize=14)
     plt.tight_layout()
-    plt.savefig(stem + ".png", dpi=60)
+    plt.savefig(png, dpi=60)
+    plt.close(fig)
+
+
+def _mp3(x, stem):
+    wav = stem + ".wav"
+    sf.write(wav, x, SR, subtype="PCM_16")
+    subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", wav, "-codec:a", "libmp3lame", "-q:a", "2", stem + ".mp3"], check=True)
+    os.remove(wav)
+
+
+def draw_demo():
+    """The draw as the game drives it (section 4): the charge in 8 buckets, each setting the loops'
+    pitch_scale to the next pentatonic step (25 ms glide), the level rising -12 -> 0 dB, each step
+    setting one Ward S grain at -18 dB like a block on a stack; sparks over it; ends on the octave."""
+    core = sf.read(os.path.join(OUT, "cast_draw_core_loop.wav"))[0]
+    shim = sf.read(os.path.join(OUT, "cast_draw_shimmer_loop.wav"))[0]
+    air = sf.read(os.path.join(OUT, "cast_draw_air_loop.wav"))[0]
+    n = int(3.4 * SR)
+    t = np.arange(n) / SR
+    offs = [0, 3, 5, 7, 10, 12, 15, 17]
+    bucket = np.minimum(7, (t / 3.0 * 8).astype(int))
+    semis = np.array(offs, float)[bucket]
+    k = int(0.025 * SR)
+    semis = uniform_filter1d(semis, k)
+    pitch = 2 ** (semis / 12)
+    pos = np.cumsum(pitch)
+    def read(loop, p):
+        i = p.astype(int) % len(loop)
+        fr = p - np.floor(p)
+        return loop[i] * (1 - fr) + loop[(i + 1) % len(loop)] * fr
+    ch = np.clip(t / 3.0, 0, 1)
+    gain = 10 ** ((-12 + 12 * ch) / 20)
+    speed = 0.5 + 0.5 * np.sin(2 * np.pi * 0.9 * t) ** 2
+    demo = (read(core, pos) + read(shim, pos) * ch) * gain + read(air, np.arange(n).astype(float)) * speed * 0.7
+    rng = rng_for("reel:draw")
+    for b in range(8):
+        g, _ = sf.read(os.path.join(OUT, "chunk_ward_s_%d.wav" % (b % 4 + 1)))
+        ps = 2 ** ((midi(step("D5", min(b, 7))) - midi("F6")) / 12) * 2
+        g = np.interp(np.arange(0, len(g) - 1, ps), np.arange(len(g)), g) * 10 ** (-18 / 20) * 4
+        a = int(b * 3.0 / 8 * SR)
+        demo[a:a + len(g)] += g[: n - a]
+    for j in range(36):
+        s, _ = sf.read(os.path.join(OUT, "cast_spark_%d.wav" % (j % 8 + 1)))
+        a = int((0.1 + j * 0.085 + rng.uniform(0, 0.03)) * SR)
+        if a + len(s) < n:
+            demo[a:a + len(s)] += s * 1.5
+    return fade(demo, 0.05, 0.15)
+
+
+def reel(made, stem):
+    groups = [("CASTING (synthesised, voxel style)", "cast_"), ("COURTYARD (CC0 recordings as raw material)", "world_"),
+              ("BODY (synthesis after Wrecksmith's blows)", "body_")]
+    parts, marks, t = [], [], 0.0
+    gap, ggap = 0.35, 1.2
+    def add(x, label=None):
+        nonlocal t
+        if label:
+            marks.append((t, label))
+        parts.append(x)
+        t += len(x) / SR
+    for title, pre in groups:
+        add(np.zeros(int(ggap * SR)), title)
+        if pre == "cast_":
+            add(draw_demo() * 0.8, "draw: stepped charge rise + block grains + sparks")
+            add(np.zeros(int(gap * SR)))
+        for fname, cat, loop, y, meta in made:
+            if not fname.startswith(pre) or fname.startswith("cast_draw"):
+                continue
+            if loop:
+                y = np.concatenate([y, y])[: int(min(len(y) * 2, 8.0 * SR))]
+                y = fade(y, 0.3, 0.6)
+            add(y, fname.rsplit(".", 1)[0])
+            add(np.zeros(int(gap * SR)))
+    # the chunk layer (new): runtime bursts from the bank at 5, 30 and 150 voxels freed
+    add(np.zeros(int(ggap * SR)), "CHUNK LAYER (runtime, from the grain bank)")
+    lv = 10 ** ((-22 - 0) / 20)
+    for mat in ["stone", "marble", "wood", "ice", "bone", "flesh", "ward"]:
+        for F in (5, 30, 150):
+            b, N = runtime_burst(mat, F, zlib.crc32(("reel:%s:%d" % (mat, F)).encode()))
+            b = level(b, -20 if F == 150 else (-22 if F == 30 else -25))
+            add(b, "%s F=%d N=%d" % (mat, F, N))
+            add(np.zeros(int(gap * SR)))
+    x = np.concatenate(parts)
+    _mp3(x, stem)
+    _spectro_rows(x, marks, stem + ".png", "Ordan sound effects, voxel style (art/audio/sfx): spectrogram, 0-16 kHz")
     return marks, len(x) / SR
 
 
-DRAW_TUNING = {}
+BEFORE_AFTER = ["world_column_crash_1", "world_column_crack_1", "world_rubble_1", "body_flesh_hit_1", "body_bone_crack_1",
+                "cast_lock_1", "cast_perfect_bell_1", "cast_ward_crack_1"]
+
+
+def before_after(stem, old_rev="1446ef8"):
+    """For each key effect: the old file (git old_rev), 0.4 s, the new one; 1 s between effects."""
+    root = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
+    parts, marks, t = [], [], 0.0
+    for name in BEFORE_AFTER:
+        raw = subprocess.run(["git", "-C", root, "show", "%s:art/audio/sfx/%s.wav" % (old_rev, name)], capture_output=True, check=True).stdout
+        import io
+        old, _ = sf.read(io.BytesIO(raw))
+        new, _ = sf.read(os.path.join(OUT, name + ".wav"))
+        for lab, y, g in [("old " + name, old, 0.4), ("NEW " + name, new, 1.0)]:
+            marks.append((t, lab if lab.startswith("old") else lab.lower().replace("new ", "new: ")))
+            parts += [y, np.zeros(int(g * SR))]
+            t += len(y) / SR + g
+    x = np.concatenate(parts)
+    _mp3(x, stem)
+    _spectro_rows(x, marks, stem + ".png", "Before / after (old 1446ef8, then the voxel style)", row_s=20.0)
+    return t
 
 
 def main():
@@ -965,24 +2520,24 @@ def main():
     ap.add_argument("--fetch")
     ap.add_argument("--src")
     ap.add_argument("--reel")
-    ap.add_argument("--levels", help="write the measured table as JSON here")
+    ap.add_argument("--before-after")
+    ap.add_argument("--targets", help="write the section 6 table (markdown) here")
+    ap.add_argument("--only", nargs="*", help="build only files whose names contain one of these")
     a = ap.parse_args()
     if a.fetch:
         fetch(a.fetch)
         return
-    tun = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "data", "tuning.json")))
-    DRAW_TUNING.update({k: v["value"] for k, v in tun.items() if k.startswith("sound.")})
-    made = build(a.src)
-    rows = report(made)
-    for r in rows:
-        print("%-34s %-24s %6.2fs %6.1f (%4d) %6.2f dBTP clip %d %s" % (
-            r["file"], r["cat"], r["dur_s"], r["lufs"], r["target"], r["dbtp"], r["clipped"],
-            ("seam step-pct %.1f flux-pct %.1f" % (r["seam_step_pct"], r["seam_flux_pct"])) if r["loop"] else ""))
-    if a.levels:
-        json.dump(rows, open(a.levels, "w"), indent=1)
+    made = build(a.src, a.only)
+    report(made, a.targets)
+    if not a.only:
+        p = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "data", "sound_chunks.json")
+        json.dump(chunk_json(), open(p, "w"), indent=1)
+        print("wrote", os.path.normpath(p))
     if a.reel:
         marks, dur = reel(made, a.reel)
         print("reel", a.reel, "%.1f s" % dur)
+    if a.before_after:
+        print("before/after", a.before_after, "%.1f s" % before_after(a.before_after))
 
 
 if __name__ == "__main__":

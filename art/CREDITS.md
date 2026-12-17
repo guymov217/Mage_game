@@ -125,63 +125,72 @@ The Cyclops' scream and his raging (`cyclops_rage_*`, `cyclops_rampage_*`) are b
 Made by `tools/gen_sfx.py` (`--fetch DIR` clones the sources below at their pinned commits, `--src DIR`
 makes every file; each sound has its own RNG seeded by its name, so every run makes the same bytes). No
 ElevenLabs, no AI, no text-to-speech, no voices. Every file is levelled to its category's loudness under
-a -1 dBTP ceiling (the targets are in the tool).
+a -1 dBTP ceiling (the targets are in the tool and in docs/style/sound_style.md section 6).
+
+**Every effect is processed to the voxel style** (docs/style/sound_style.md): the tool's voxel stage takes the
+raw recording or synthesis below through cleanup, a transient shaper, EQ, saturation, tuning to D minor
+pentatonic, the chunk layer (our tuned grains), a parallel sample-and-hold / bit-reduction layer, truncation
+and the court room (our own synthetic impulse response: early reflections and an even noise tail, no recorded
+space). The sources stay CC0 or ours; what is played is our processing of them.
 
 **Synthesised for this game** (no recording, no outside source; same licence as the game):
 
-- `cast_draw_core_loop`, `cast_draw_shimmer_loop`, `cast_draw_air_loop`: the wand's drawing hum in three
-  layers (a warm tone, a bright shimmer, the air), seamless loops the game drives with the charge and the
-  pen's speed (`sound.draw_*` in `data/tuning.json`).
-- `cast_spark_*` (the pen's spark ticks), `cast_lock_*` (the rune "tik" when the aim locks), `cast_cancel_*`
-  (the grey trace dying), `cast_perfect_bell_*` (an additive bell on a church bell's measured partials),
-  `cast_misfire_*` (a mixture sputtering), `cast_ward_hum_loop`, `cast_ward_crack_*`,
-  `cast_placeholder_cast_*` and `cast_placeholder_impact_*` (neutral stand-ins until each school has its own).
-- `body_flesh_hit_*`, `body_bone_crack_*`, `body_sever_*`, `body_cut_*`, `body_stab_*`: WRECKSMITH's own blow
-  sounds (`scripts/autoload/sfx.gd`, `_blow_sound`: thud, crunch, chop + crunch, slash, stab; voxel_arena
-  8e4855d), the same recipe ported to numpy, kept to Wrecksmith's 11 kHz top. Made in code there and here.
+- `chunk_<stone|marble|wood|ice|bone|flesh|ward>_<s|m|l>_<1-4>` (84 files): the chunk layer's grains, a 2 ms
+  noise-and-impulse excitation into 2-4 tuned resonators per material (section 3 of the guide), each on its
+  material's render note; `data/sound_chunks.json` says how the game plays them by freed-voxel count and size.
+- `cast_draw_core_loop`, `cast_draw_shimmer_loop` (ward grains), `cast_draw_air_loop` (seamless noise),
+  `cast_spark_*`, `cast_lock_*` (a marble grain and a root-fifth dyad), `cast_cancel_*` (ward grains stepping
+  down), `cast_perfect_bell_*` (a tuned additive bell), `cast_misfire_*` (off-scale ward/marble grains, air
+  puffs and a stone knock), `cast_ward_hum_loop`, `cast_ward_crack_*` (a ward chunk burst),
+  `cast_placeholder_cast_*` and `cast_placeholder_impact_*` (a stone burst and a harmonic flash).
+- The grains, ticks, knocks and tonal partials inside every other file below.
+- `body_flesh_hit_*`, `body_bone_crack_*`, `body_sever_*`, `body_cut_*`, `body_stab_*`: flesh and bone grains,
+  with short pieces of WRECKSMITH's own synthesised blow sounds (`scripts/autoload/sfx.gd`, `_blow_sound`:
+  crunch crack times, the chop thwack, the slash swish, the stab push; voxel_arena 8e4855d) ported to numpy.
+  Made in code there and here.
 
-**From CC0 recordings** (cut, cleaned, layered and levelled by the tool; the outputs are CC0):
+**From CC0 recordings** (cut, cleaned, layered under our grains and processed by the tool; the outputs are CC0):
 
 Through [lavenderdotpet/cc0-public-domain-sounds](https://github.com/lavenderdotpet/cc0-public-domain-sounds)
 at commit `f2b6264f9ab89fabc266914c3654685d68c5a39b` (its `LICENSE`: CC0 1.0 Universal):
 
 - Kenney, *RPG Audio* (`kenney_rpgaudio/License.txt`: CC0, kenney.nl): `footstep00/02/04/06` →
-  `world_step_stone_07..10` (their tone matched to Nox_Sound's, their click softened); `cloth1/2/3` →
-  `world_robe_turn_*`.
+  `world_step_stone_07..10` (the heel only, under a stone S grain); `cloth1/2/3` → `world_robe_turn_*`
+  (shaped into one arc).
 - Benjamin Burnes, *Micro Pack - Organic Wooshes* (its `_README.txt`: "public domain (Creative Commons 0)"):
-  `Classic Swish 1/2/3` → `world_robe_sudden_*` (with Nox_Sound's cloth under them).
+  `Classic Swish 1/2/3` → `world_robe_sudden_*` (with Nox_Sound's cloth under them, one arc and a snap tick).
 - rubberduck (OpenGameArt; the mirror carries no pack licence file, the repository's CC0 `LICENSE` covers
   them; the packs are published as CC0): *75 CC0 breaking/falling/hit sfx* `bfh1_rock_breaking_01/02/03` →
-  `world_column_crack_*` (slowed, a stony knock of ours under them); `bfh1_rock_falling_01/03/05` →
-  `world_column_crash_*` (half speed); *100 CC0 wood and metal SFX* `wood_hit_03/08/04` → `world_wood_hit_*`
-  (a natural decay and the court's tail added); *100 CC0 SFX #2* `sfx100v2_stones_01/02/03` → grains of
-  `world_column_groan_*` (an octave down, in a stick-slip drag, with the column's low mode of ours) and
-  `world_rubble_3`; *80 CC0 RPG SFX* `stones_01`, `stones_04` → `world_rubble_1/2`.
+  the 70 ms bite of `world_column_crack_*` (over a stone chunk burst); `bfh1_rock_falling_01/03` → the bite of
+  `world_column_crash_*` (over a 24-grain stone burst and settle knocks); *100 CC0 wood and metal SFX*
+  `wood_hit_03/08/04` → the bite of `world_wood_hit_*` (over wood grains); *100 CC0 SFX #2*
+  `sfx100v2_stones_01/02/03` → the friction layer of `world_column_groan_*` (under a ratchet of stone grains)
+  and pieces of `world_rubble_3`; *80 CC0 RPG SFX* `stones_01`, `stones_04` → pieces of `world_rubble_1/2`
+  (each piece cut to 18 ms and given a stone grain).
 
 Through [hoffspot/conquest](https://github.com/hoffspot/conquest) at commit
 `2720044b4eb113e56b311a2500928f2be429150b`, its cuts in `client/sounds` (as Wrecksmith's voices; the
 repository's own code is Apache-2.0, the recordings are CC0 as its `client/js/audio/recorded.js` SOURCES list):
 
 - [Footsteps_Mountain_Boots_Rock_Walk_Sequence_Mono.wav](https://freesound.org/s/558472/) — Nox_Sound, CC0
-  (`step-stone-1..6` → `world_step_stone_01..06`, lightly denoised).
+  (`step-stone-1..6` → the heel of `world_step_stone_01..06`, under a stone S grain).
 - [Foley_Cloth_Movement_Jacket_96khz.wav](https://freesound.org/people/Nox_Sound/sounds/555307/) — Nox_Sound, CC0
   (`cloth-rustle-1..6` → `world_robe_move_*`, under `world_robe_sudden_*`).
 - [Ambiance_Campfire_Loop_Stereo.wav](https://freesound.org/people/Nox_Sound/sounds/558967/) — Nox_Sound, CC0
-  (`brazier-loop-1` → `world_torch_loop`).
+  (`brazier-loop-1` → the breathing body of `world_torch_loop`, 200-800 Hz, its crackle smoothed out).
 - [Campfire (Position 1)](https://freesound.org/people/SKrafft/sounds/681366/) — SKrafft, CC0
-  (`crackle-1..6`, scattered over `world_torch_loop` and `world_wood_burn_loop`).
+  (`crackle-1..6` → 3 ms pops placed over `world_torch_loop` and `world_wood_burn_loop`).
 - [fire crackles](https://freesound.org/people/florianreichelt/sounds/563766/) — florianreichelt, CC0
-  (`hearth-loop-1` → `world_wood_burn_loop`).
+  (`hearth-loop-1` → the breathing body of `world_wood_burn_loop`, with wood grains for the char).
 - [Ambiance_Stream_Calm_Loop_Stereo.wav](https://freesound.org/people/Nox_Sound/sounds/548373/) — Nox_Sound, CC0
-  (`stream-loop-1` → `world_fountain_loop`).
+  (`stream-loop-1` → the low burble of `world_fountain_loop`; the droplets are ours, on scale notes).
 - [Dry grass rustling in the wind, in the desert of Chile.](https://freesound.org/people/felix.blume/sounds/146436/)
-  — felix.blume, CC0 (`wind-open-1` → `world_night_bed_loop`, only its low part, far off).
+  — felix.blume, CC0 (`wind-open-1` → `world_night_bed_loop`, only its low part, with resonances on D3 and A3).
 - owl_hooting_000102_0145S3 ([558396](https://freesound.org/people/Gerent/sounds/558396/),
   [558397](https://freesound.org/people/Gerent/sounds/558397/), [558398](https://freesound.org/people/Gerent/sounds/558398/))
-  — Gerent, CC0 (`owl-1..3` → `world_owl_far_*`, set far back).
+  — Gerent, CC0 (`owl-1..3` → `world_owl_far_*`, set far back in the court).
 - [Body falling to floor.wav](https://freesound.org/people/jmdh/sounds/181177/) — jmdh, CC0
-  (`death-thud-big-1/3` → the weight under `world_column_crash_*`, slowed).
+  (`death-thud-big-1/3` → the first 120 ms of weight under `world_column_crash_*`).
 
-The courts' tails (`verb` in the tool) are our own synthetic impulse response, not a recorded one.
 Wrecksmith's `audio/clash` (steel) and `audio/pots` are not used by these effects: nothing in a wizard
 duel strikes steel on steel.
