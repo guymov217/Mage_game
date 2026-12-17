@@ -50,8 +50,19 @@ static func hit_dict(ev: HitEvent, part: VoxelPart, J := -1.0, face: Variant = n
 	if ev.radius_m > 0.0 and part != null:
 		var away := at - ev.point
 		dir = away.normalized() if away.length() > 0.001 else dir
-	var h := {"impulse": (ev.momentum() if J < 0.0 else J), "type": type, "hardness": hardness_of(ev.school),
-		"sharpness": sharpness_of(ev.school, type), "point": at, "dir": dir, "axis": dir, "crush": 0.0, "heavy": 0.0}
+	var hard := hardness_of(ev.school)
+	var axis := dir
+	var h := {}
+	if type == "edge":
+		# A cut is a blade's: its plane holds the edge line and the way it moves (Fighter.apply_hit's n = axis x dir), as a
+		# Wrecksmith weapon hands it (Combat: axis = the blade's line, edge = the way the edge faces), so a part comes off
+		# along the line the spell actually cut, at any angle. And no school's matter is too soft to cut: air's blade cuts
+		# (docs/DESIGN.md "להב רוח = חתך"; CLAUDE.md: no school may forbid a part from coming off).
+		axis = edge_line(ev, dir)
+		hard = maxf(hard, Tuning.f("spell.cut_hardness_min"))
+		h["edge"] = dir
+	h.merge({"impulse": (ev.momentum() if J < 0.0 else J), "type": type, "hardness": hard,
+		"sharpness": sharpness_of(ev.school, type), "point": at, "dir": dir, "axis": axis, "crush": 0.0, "heavy": 0.0}, false)
 	if ev.radius_m > 0.0:
 		var power := ev.momentum()
 		var crater: Array = Tuning.arr("spell.blast_crater_m")
@@ -60,8 +71,27 @@ static func hit_dict(ev: HitEvent, part: VoxelPart, J := -1.0, face: Variant = n
 		h["blast_power"] = power
 		h["blast_radius"] = ev.radius_m
 	if not ev.can_sever or not sever:
-		h["nosever"] = true   # (traps break but never sever; one spell severs at most one arm: Fighter.apply_hit)
+		h["nosever"] = true   # (traps break but never sever; one spell severs at most one part: Fighter.apply_hit)
 	return h
+
+
+## A cut's edge line (world, square to `dir`): the HitEvent's own, else level and across the way it flies (a blade spun
+## flat), else, flying straight up or down, across the world's X (the plane then holds X and the fall).
+static func edge_line(ev: HitEvent, dir: Vector3) -> Vector3:
+	var e := ev.edge - dir * ev.edge.dot(dir)
+	if e.length() > 0.001:
+		return e.normalized()
+	e = dir.cross(Vector3.UP)
+	if e.length() < 0.1:
+		e = Vector3.RIGHT - dir * dir.x
+	return e.normalized()
+
+
+## Whether `ev` has severed a part already (DESIGN "קסם אחד כורת לכל היותר זרוע אחת", every part now): then its other
+## blows, on this wizard or another, may break but not take off. Kept on the event object itself (its meta, never a field of
+## the contract): one Burst's event is queued for many parts and wizards, and goes when the spell does.
+static func severed_once(ev: HitEvent) -> bool:
+	return ev.has_meta(&"severed_part")
 
 
 ## Each part of `f` an area hit reaches, with its share of the blow: [{part, face, J, d}], strongest first. The share falls
@@ -95,10 +125,12 @@ static func area(ev: HitEvent, f: Fighter) -> Array:
 static func apply(ev: HitEvent, f: Fighter, part: VoxelPart, J := -1.0, face: Variant = null, sever := true) -> Dictionary:
 	if f == null or not is_instance_valid(f) or part == null or not is_instance_valid(part):
 		return {}
-	var h := hit_dict(ev, part, J, face, sever)
+	var h := hit_dict(ev, part, J, face, sever and not severed_once(ev))
 	var res: Dictionary = {}
 	if float(h.impulse) > 0.0:
 		res = f.apply_hit(part, h)
+		if not (res.get("severed", []) as Array).is_empty():
+			ev.set_meta(&"severed_part", String((res.severed as Array)[0].part_name))   # (one spell, one part: severed_once)
 		if ev.radius_m > 0.0 and f.alive and (part == f.torso or part == f.head) and float(h.impulse) >= Tuning.f("spell.blast_shock_min_J"):
 			f.blast_shock(part, float(h.impulse))   # (the shock goes through the trunk and the skull: Throwables.blast)
 	var at: Vector3 = h.point

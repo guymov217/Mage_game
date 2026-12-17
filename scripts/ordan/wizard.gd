@@ -80,6 +80,7 @@ static func spawn(holder: Node3D, at: Vector3, face_to: Vector3, robe_: Color, s
 	var d := face_to - at
 	w.face_yaw = atan2(d.x, d.z)
 	w.f = Fighter.new()
+	w.f.sever_rules = sever_rules()
 	WizardLook.prepare(w)
 	w.add_child(w.f)
 	w.f.build(at, w.face_yaw, {"main": wand_design(), "off": "", "armor": WizardLook.kit(w)},
@@ -91,6 +92,15 @@ static func spawn(holder: Node3D, at: Vector3, face_to: Vector3, robe_: Color, s
 	w._make_glow()
 	w.conduct = WandConduct.attach(w)
 	return w
+
+
+## Fighter.sever_rules for a wizard (data/tuning.json "wizard.*"): every part of him comes off, the head included, from any
+## angle, in two stages (CLAUDE.md, Guy's order; DESIGN "כריתה דורשת שני שלבים").
+static func sever_rules() -> Dictionary:
+	return {"stage_lost_share": Tuning.f("wizard.sever_stage_lost_share"), "neck_band_m": Tuning.f("wizard.neck_band_m"),
+		"neck_trunk_m": Tuning.f("wizard.neck_trunk_m"), "neck_r_m": Tuning.f("wizard.neck_r_m"),
+		"neck_hp_share": Tuning.f("wizard.neck_hp_share"), "end_min_share": Tuning.f("wizard.end_min_share"),
+		"legs_drop": Tuning.i("wizard.legs_drop") != 0}
 
 
 ## The colour of a school (data/schools.json), for the wand's glow.

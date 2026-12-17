@@ -18,6 +18,7 @@ var spawns: Array = []           # Marker3D: A then B
 var wizards: Array = []          # Wizard
 var matter: Matter               # (phase 3) the state of matter: burning and stone run here (Fire.tick, Stone.tick)
 var hits: HitQueue               # (phase 3) spell blows, at most one Fighter.apply_hit per wizard per step
+var rules: RoundRules            # a round's end by the body: a head off (decap), both hands off, death (RoundRules)
 var training := false            # (phase 3) the training variant: a wooden practice screen stands in the yard (never ranked)
 var screens: Array = []          # (phase 3) Breakable wooden screens (the training variant's, or put by tests and probes)
 var fountain: StaticBody3D
@@ -55,6 +56,7 @@ func build(headless_: bool) -> void:
 	Wizard.stage(self, headless)
 	matter = Matter.attach(self)
 	hits = HitQueue.attach(self)
+	rules = RoundRules.attach(self)
 	_light()
 	_floor()
 	_perimeter()
@@ -82,6 +84,8 @@ func spawn_duelists() -> void:
 	var b: Marker3D = spawns[1]
 	wizards.append(Wizard.spawn(self, a.position, b.position, Color.hex(Tuning.i("look.robe_a_hex") << 8 | 0xff), 0, "ice", "Wizard A", "adept"))
 	wizards.append(Wizard.spawn(self, b.position, a.position, Color.hex(Tuning.i("look.robe_b_hex") << 8 | 0xff), 1, "fire", "Wizard B", "master"))
+	for w: Wizard in wizards:
+		rules.watch(w)
 
 
 # ------------------------------------------------------------------------------------------------ light

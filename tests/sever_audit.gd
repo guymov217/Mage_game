@@ -1,11 +1,11 @@
 extends Node
-## SEVER AUDIT (a probe, not a gate suite). Guy's order (CLAUDE.md): EVERY BODY PART CAN BE CUT AND SEVERED, HEAD INCLUDED,
+## SEVER AUDIT (a probe, not a gate suite; the gate's is test_ordan_sever_any). Guy's order (CLAUDE.md): EVERY BODY PART CAN BE CUT AND SEVERED, HEAD INCLUDED,
 ## FROM ANY ANGLE, as in Wrecksmith, onto flesh, bone and blood at both ends. This measures what the wizard body does TODAY,
 ## headless, for each part (head at the neck, upper arm, forearm, hand = the forearm's far end past the wrist, thigh, shin,
 ## foot = the shin's far end past the ankle; both sides), each cut angle (across from the side, oblique 30 and 60 degrees,
 ## along from above and from below, across from behind) and each kind of hit:
-##   ice     a cutting HitEvent (kind "cut", school ice) through SpellHits.apply: the spell path as it is
-##   air     the same through the air school (an air blade)
+##   ice     a cutting HitEvent (kind "cut", school ice, its edge line in HitEvent.edge) through SpellHits.apply
+##   air     the same through the air school (an air blade: spell.cut_hardness_min)
 ##   edge    the same blow given straight to Fighter.apply_hit with "axis" = the spell's edge line (what a Wrecksmith weapon
 ##           hands it: the cut plane holds the edge and the blow's direction) - the physics layer's own answer
 ##   blunt   a heavy crush (kind "blunt", school earth) through SpellHits.apply
@@ -147,6 +147,10 @@ func _station(p: VoxelPart, slot: String, A: Vector3) -> Array:
 			hi = maxf(hi, tt)
 	if slot in ["upper", "fore", "thigh", "shin"]:
 		return [lo + 0.5 * (hi - lo), lo, hi]
+	if slot == "head":
+		return [lo + 1.0 * vfs, lo, hi]   # (the neck: the head's row 1, the middle of wizard.neck_band_m)
+	if slot in ["hand", "foot"]:
+		return [lo + 0.7 * (hi - lo), lo, hi]   # (the wrist, the ankle: 70% of the way from the joint)
 	var rng := [0.0, 0.45] if slot == "head" else [0.55, 0.9]
 	var rows := {}
 	for i in lps.size():
@@ -258,6 +262,8 @@ func _hit_dict_for(kind: String, p: VoxelPart, at_w: Vector3, v_w: Vector3, e_w:
 	ev.velocity = v_w * SPEED
 	ev.mass_kg = J / SPEED
 	ev.can_sever = can_sever
+	if kind in ["ice", "air"]:
+		ev.edge = e_w   # (the spell's own edge line: HitEvent.edge)
 	return [ev, SpellHits.hit_dict(ev, p)]
 
 
@@ -333,6 +339,12 @@ func _strike(kind: String, s: Dictionary, J: float, keep := true, can_sever := t
 	s.blows = int(s.blows) + 1
 	if res.has("sever_held"):
 		s.held = int(s.held) + 1
+	if OS.get_cmdline_user_args().has("dbg"):
+		var nrm := 0
+		for r: Dictionary in (res.get("removed", []) as Array):
+			if r.get("part") == p:
+				nrm += (r.indices as Array).size()
+		print("AUDIT dbgblow %s%s b=%d removed=%d alive=%d thin=%.2f hanging=%s frac=%d stage=%s held=%s" % [s.slot, s.side, int(s.blows), nrm, p.alive_count, p.thin_ratio(), str(p.hanging), p.fracture, str(res.get("stage_one", false)), str(res.has("sever_held"))])
 	if res.get("artery", false):
 		s.artery = true
 	# (The blade's own slot: apply_hit's first "removed" entry on this part; the lumps it cut loose come after it.)
