@@ -23,6 +23,8 @@ var _seg_start := 0
 var _seg_fx: BeamFx = null
 var _last_body_t := -100.0
 var _last_wound_t := -100.0
+var _last_blow_t := -100.0
+var _blow_col: Object = null
 var _reel_schools: Array = []
 var _reel_caps: Array = []
 ## FRAMES_DIR: the reel writes its frames as PNGs there instead of through --write-movie, and a run that was cut short
@@ -37,6 +39,7 @@ func _ready() -> void:
 		scene = "matrix"
 	super._ready()
 	_bl = BeamFx.dat(BEAM)
+	_back_wall()
 	for sc: String in VfxData.arr("vfx.mvp_schools"):
 		_names[sc] = Grammar.spell_name(sc, "", "beam", false, "", RecognitionResult.Size.MEDIUM)
 	match scene:
@@ -70,6 +73,23 @@ func _ready() -> void:
 		var fa := FileAccess.open(shot_dir.path_join("beam_names.json"), FileAccess.WRITE)
 		fa.store_string(JSON.stringify(_names, " "))
 	print("VFX BEAM scene=%s moments=%d names=%s" % [scene, moments.size(), _names])
+
+
+## The Academy's wall behind the targets is drawn by the lab with no body: a beam swept between the targets must stop on
+## it (the stage's wall art stands there), so the beam lab gives it one (stone), the same in headless runs.
+func _back_wall() -> void:
+	var bw: Dictionary = _bl.back_wall
+	var body := StaticBody3D.new()
+	body.name = "BackWall"
+	body.collision_layer = VoxelPart.LAYER_WORLD
+	body.collision_mask = 0
+	var cs := CollisionShape3D.new()
+	var bs := BoxShape3D.new()
+	bs.size = Vector3(float(bw.width_m), float(bw.height_m), float(bw.depth_m))
+	cs.shape = bs
+	body.add_child(cs)
+	body.position = Vector3(0, float(bw.height_m) * 0.5, float(_st.target_z) - float(bw.behind_m))
+	add_child(body)
 
 
 # ------------------------------------------------------------------------------------------------ the stills
@@ -111,6 +131,8 @@ func play_beam(school: String, target: String, extra := {}) -> BeamFx:
 	opts.merge(extra, true)
 	_last_body_t = -100.0
 	_last_wound_t = -100.0
+	_last_blow_t = -100.0
+	_blow_col = null
 	return BeamFx.play(director, opts)
 
 
@@ -126,11 +148,20 @@ func _ray(origin: Vector3, dir: Vector3, max_m: float) -> Dictionary:
 				ex.append((p as CollisionObject3D).get_rid())
 	q.exclude = ex
 	var hit := space.intersect_ray(q)
+	for _i in int(_bl.ray_skips):
+		# (loose chips and splinters flying through the beam do not stop it: it goes on to what they broke off)
+		if hit.is_empty() or not (hit.collider is RigidBody3D) or hit.collider is VoxelPart:
+			break
+		ex.append((hit.collider as CollisionObject3D).get_rid())
+		q.exclude = ex
+		hit = space.intersect_ray(q)
 	if hit.is_empty():
 		return {"hit": false, "point": origin + dir * max_m, "normal": -dir, "surface": "none", "collider": null}
 	var col: Object = hit.collider
 	var surf := "floor"
-	if col is Breakable:
+	if col is Node and (col as Node).name == "BackWall":
+		surf = "stone"
+	elif col is Breakable:
 		surf = String((col as Breakable).kind)
 		if surf != "wood":
 			surf = "stone"
@@ -149,6 +180,14 @@ func _beam_struck(fx: SpellFx, at: Vector3, n: Vector3, J: float) -> void:
 	var col: Object = bf.contact.get("collider", null)
 	match String(bf.contact.get("surface", "none")):
 		"stone", "wood":
+			# (a held beam chips its target once every blow_every_s, not every tick: a blow knocks a chunk out, and a
+			# chunk a tick would drill a hole the beam then shines through)
+			if col != _blow_col:
+				_blow_col = col
+				_last_blow_t = t
+			if t - _last_blow_t < float(_bl.blow_every_s):
+				return
+			_last_blow_t = t
 			if col is Breakable and is_instance_valid(col) and not (col as Breakable).broken:
 				(col as Breakable).struck(at, float(table.get(String(bf.contact.surface), 40.0)) * k, bf.beam_dir)
 		"body":
@@ -353,6 +392,8 @@ func _reel_process(dt: float) -> void:
 	director.feel._apply_camera()
 	if _seg_fx != null and is_instance_valid(_seg_fx):
 		_costs[_seg_fx.school] = _seg_fx.peak.duplicate()
+	if OS.get_environment("BEAM_DBG") != "" and _seg_fx != null and is_instance_valid(_seg_fx) and _frames % 3 == 0:
+		print("DBGC fr=%d f=%d hit=%s surf=%s pt=%s front=%.2f stone_broken=%s col=%s" % [_frames, _seg_fx.f, _seg_fx.contact.get("hit"), _seg_fx.contact.get("surface"), _seg_fx.contact.get("point"), _seg_fx.front, stone.broken if is_instance_valid(stone) else "gone", _seg_fx.contact.get("collider")])
 	_reel_stills()
 
 
@@ -374,6 +415,12 @@ func _reel_stills() -> void:
 			"stop":
 				base = fx.stop_f
 		if base < 0 or fx.f < base + int(c.after):
+			return
+		if c.has("surface") and not (bool(fx.contact.get("hit", false)) and String(fx.contact.get("surface", "")) == String(c.surface)):
+			# (a contact still waits for the beam to be on its surface: the sweep may be between targets)
+			if fx.f > base + int(c.after) + int(_bl.cap_wait_f):
+				c.done = true
+				print("MISSED %s: the beam was not on %s" % [String(c.tile), String(c.surface)])
 			return
 		c.done = true
 		var tile := "beam_%s_%s" % [fx.school, String(c.tile)]
@@ -422,4 +469,6 @@ func _shoot(tile: String, crop: bool) -> void:
 		_capturing = true
 		cap_vp.render_target_update_mode = SubViewport.UPDATE_ONCE
 		await RenderingServer.frame_post_draw
+	if OS.get_environment("BEAM_DBG") != "":
+		print("DBGSHOT %s cam=%s fwd=%s" % [tile, cap_cam.global_position, -cap_cam.global_basis.z])
 	await super._shoot(tile, crop)

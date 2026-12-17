@@ -1380,9 +1380,9 @@
      "fov": 56.0
     },
     "contact": {
-     "dist_m": 2.0,
-     "side_m": 1.1,
-     "up_m": 0.35,
+     "dist_m": 1.5,
+     "side_m": 1.5,
+     "up_m": 0.45,
      "look_up_m": 0.05,
      "fov": 48.0
     },
@@ -1417,7 +1417,8 @@
      "beat": "impact",
      "after": 16,
      "cam": "contact",
-     "tile": "contact_stone"
+     "tile": "contact_stone",
+     "surface": "stone"
     },
     {
      "beat": "impact",
@@ -1429,13 +1430,15 @@
      "beat": "impact",
      "after": 66,
      "cam": "contact",
-     "tile": "contact_wood"
+     "tile": "contact_wood",
+     "surface": "wood"
     },
     {
      "beat": "stop",
      "after": -6,
      "cam": "contact",
-     "tile": "contact_body"
+     "tile": "contact_body",
+     "surface": "body"
     },
     {
      "beat": "stop",
@@ -1443,9 +1446,18 @@
      "cam": "wide",
      "tile": "release"
     }
-   ]
+   ],
+   "cap_wait_f": 40,
+   "ray_skips": 6,
+   "blow_every_s": 0.6,
+   "back_wall": {
+    "behind_m": 3.5,
+    "width_m": 28.0,
+    "height_m": 3.0,
+    "depth_m": 0.6
+   }
   },
-  "doc": "lab: the beam lab's stage, cameras, holds and the reel's sweep across stone, wood and the dummy (follows the aim within beam.follow_deg_per_s)",
+  "doc": "lab: the beam lab's stage, cameras, holds and the reel's sweep across stone, wood and the dummy (follows the aim within beam.follow_deg_per_s); a Breakable takes a blow every blow_every_s; the ray skips up to ray_skips loose chips; a contact still waits up to cap_wait_f frames for its surface; back_wall: a body for the stage's wall art (vfx_lab.gd sets it 3.5 m behind the targets), so a beam swept between targets stops on it",
   "impl": true
  },
  "vfx.beam.flower_cell_m": {
