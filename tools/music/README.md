@@ -7,6 +7,7 @@ Two versions of every piece (docs/style/music_brief.md): ours (this folder) and 
 
 ```bash
 tools/music/fetch_samples.sh /some/empty/folder        # VSCO 2 CE + VCSL, only the folders used, pinned, CC0 checked
+tools/music/fetch_samples_extra.sh /some/empty/folder  # + Karoryfer War Tuba, Horse Pulse, Meatbass (LIBRARIES.md)
 export ORDAN_CC0_SAMPLES=/some/empty/folder
 export ORDAN_PREVIEW_DIR=/where/previews/go             # optional: all MP3 previews (else only the main ones)
 python3 tools/music/build_ours.py theme courtyard library   # ~1-5 min each; ~1.5 GB RAM peak for the theme
@@ -30,3 +31,6 @@ python3 tools/music/partmeter.py score.courtyard:layer_b    # balance helper: lo
   2:1 bus compression, loudness, 4x-oversampled true-peak limiter; loops mastered circularly), `check`.
 - Outputs: `art/music/ours/*_own.ogg` (OGG q5, 48 kHz) and `stems/` (q4); `screens/audio/` the theme and the two
   round demos (MP3 320k), spectrogram pictures, seam pictures and `music_ours_report.json`.
+
+Which CC0 sets exist, what they measure (ranges, layers, round-robins, gaps), licences, the horn gap and sfizz:
+`LIBRARIES.md` (measured with `sample_inventory.py`).

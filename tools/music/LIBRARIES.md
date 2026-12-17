@@ -1,0 +1,243 @@
+# Sample libraries for our own music
+
+Which recorded instruments our own music may use, what each set really contains (measured, not taken from the file
+names), where the gaps are, and what fixes the critic's open items. Checked 2026-12-17.
+
+Rule (CLAUDE.md): only CC0, public domain or explicitly unrestricted recordings, plus our own synthesis. No AI.
+Every set used in a render gets its line in art/CREDITS.md (set, author, commit or zip sha256, licence).
+
+Measurements: `tools/music/sample_inventory.py` (every file's pitch measured with `omusic.samples.measure_pitch`; the
+folder's octave convention is the majority offset; velocity layers and round-robins from the names). "Step" is the
+largest distance between two neighbouring sampled pitches: a note can need up to half of it as a pitch shift. Limit
+for a natural sound: shift of 2 semitones or less (the brief's rule).
+
+Agents cannot hear. Everything below is measurement, score analysis and licence text. Whether a set sounds right in
+the mix is Guy's call.
+
+## 1. The stash
+
+`/home/user/work/samples_cc0/` (shared; outside the repo; nothing in it may be deleted):
+
+| Folder | What | Pinned | Size |
+|---|---|---|---|
+| `VSCO-2-CE/` | VSCO 2 Community Edition, now the FULL set (sparse checkout disabled) | git `440300901dfe` (master) | 3.0 GB |
+| `VSCO-2-CE-sfz/` | VSCO's own SFZ maps (75 files, `SFZ` branch) + links to the samples | git `6dd651d55dde` (SFZ) | 1 MB |
+| `VCSL/` | Versilian Community Sample Library, now the FULL set (4231 wav) | git `c1ea7bcc3c73` | 5.8 GB |
+| `karoryfer/meatbass/` | Karoryfer Meatbass (double bass, arco + pizz) | git `ac9e859564bd` (sfzinstruments) | 284 MB |
+| `karoryfer/Karoryfer_War_Tuba_v1002/` | Karoryfer War Tuba | zip sha256 `4f0b065c...91fd88d9` | 138 MB |
+| `karoryfer/Karoryfer_Horse_Pulse_1000/` | Karoryfer Horse Pulse (bass tagelharpa, pizzicato) | zip sha256 `52157e83...46fa2e458` | 189 MB |
+| `karoryfer/Karoryfer_Gogodze_Phu_vol_II.v1.001/` | Karoryfer Gogodze Phu II (drum kit; not for orchestral use) | zip sha256 `3ff7728f...0496f7d49` | 475 MB |
+| `ganjo/` | ganjo by itsclipping (6-string banjo; CC0) | zip sha256 `94f3e91c...7b11488a1` | 26 MB |
+| `_zips/` | the release zips as downloaded | | 410 MB |
+
+Reproduce: `tools/music/fetch_samples.sh <folder>` (VSCO + VCSL folders in use) and
+`tools/music/fetch_samples_extra.sh <folder>` (War Tuba, Horse Pulse, Meatbass; sha256 / commit pinned, CC0 checked).
+Headless SFZ renderer: `/home/user/work/tools/bin/sfizz_render` (section 6).
+
+## 2. Licences (verified from the files themselves)
+
+| Set | Licence file | Quote |
+|---|---|---|
+| VSCO 2 CE | `LICENSE` = CC0 1.0 Universal (full legal code) | `Readme.txt`: "You are permitted to use these samples for ANY purpose. We ask that you do not sell the samples directly ... Please provide credit to Versilian Studios/Sam Gossner". The asks are requests, not conditions; the LICENSE is CC0. We credit them anyway. |
+| VCSL | `LICENSE` = CC0 1.0 Universal | `README.md`: "This collection is under a Creative Commons 0 license. Essentially it's Public Domain- you can do whatever you want with these sounds (even make commercial software), no royalties, no credit, no special terms." |
+| Karoryfer Meatbass | `LICENSE` = CC0 1.0 Universal | `readme.txt`: "This instrument is open source, and you can do whatever you want with it ... Royalty-free for all commercial and non-commercial use." |
+| Karoryfer War Tuba | `LICENSE` (in the zip) = CC0 1.0 Universal | `readme.txt`: "Royalty-free for all commercial and non-commercial use. Copyright 2017 Karoryfer Lecolds." |
+| Karoryfer Horse Pulse | `LICENSE` in the git repo `sfzinstruments/Karoryfer.HorsePulse` = CC0 1.0 Universal (the zip has none) | `readme.txt`: "Royalty-free for all commercial and non-commercial use." |
+| Karoryfer Gogodze Phu II | `LICENSE` = CC0 1.0 Universal | |
+| ganjo | `LICENSE.md` = CC0 1.0 Universal | |
+| sfizz (tool, not content) | BSD-2-Clause | renders only; the output is ours |
+| pyroomacoustics (tool) | MIT | synthesized IRs are our own synthesis |
+
+Rejected or not reachable from this network (github.com git + release assets, raw.githubusercontent.com, pypi work;
+GitHub web pages and API, karoryfer.com, versilian-studios.com, theremin.music.uiowa.edu, freesound, archive.org,
+openair do not):
+
+| Candidate | Why not |
+|---|---|
+| University of Iowa MIS (horn, trombones, tuba, bassoon: chromatic, pp/mf/ff) | Host blocked here (theremin.music.uiowa.edu). The terms are a statement on the page, not a licence: announcements by its author describe the recordings as freely available "without any restrictions" / "There is no restriction on their use" (2004, 2012, per web search; the page itself could not be read). Also anechoic, mono-ish, noisy edits. It would be the only real fix for the horn gap: needs the host allowed AND Guy's OK on the wording. |
+| Sonatina Symphonic Orchestra | CC Sampling Plus 1.0 (not CC0; restrictions) |
+| Ixox Flute | CC BY 4.0 (attribution) |
+| EMT-140 plate IRs (oramics/sampled) | CC BY |
+| Voxengo free IRs (oramics/sampled, `IR/Voxengo/LICENSE.txt`) | "Permission is granted to anyone to use these impulse files royalty-free for any purpose, including commercial usage", but copyright reserved and redistribution restricted; modelled, not measured. Usable to render, never to ship; not needed (section 5). |
+| G-Town Church Sampling Project | CC Sampling Plus 1.0 |
+| TinySOL / OrchideaSOL (chromatic horn) | CC BY 4.0, and on zenodo (blocked) |
+| Ethan Winer collection (bassoon with an E3, solo cello) | Listed as public domain by sfzinstruments, but no licence text in the repo and ethanwiner.com is not reachable: unverified, not downloaded. |
+| Karoryfer Bigcat Cello, D. Smolken Double Bass, Etherealwinds Harp II CE, VCSL Keys, Virtuosity Drums | CC0 per the sfzinstruments catalogue, but only on karoryfer.com / versilian-studios.com (blocked). Bigcat Cello (solo cello, many articulations) is the one worth asking for. |
+| GM soundfonts (FluidR3, MuseScore General) | MIT-style notices, and MIDI-ish: against the brief. |
+
+## 3. Inventory (measured)
+
+Sampled pitches are actual (scientific) pitch. VSCO's orchestral folders and VCSL name octaves one lower than
+scientific; Karoryfer War Tuba names one lower; Horse Pulse one higher; Meatbass as written (checked against each
+set's SFZ key map and by measurement).
+
+### VSCO 2 CE (all stereo 44.1 kHz)
+
+| Instrument / articulation | Files | Range | Step (st) | Vel layers | RR | Gaps > 4 st |
+|---|---|---|---|---|---|---|
+| F Horn sus | 29 | A1-F5 | **14** | 4 (top two notes: 1) | 1 | **C4-D5** |
+| F Horn stac | 54 | A1-F5 | **14** | 3 | 2 | **C4-D5** |
+| F Horn mute | 17 | Bb2-F5 | 7 | 3 | 1 | Bb2-Eb3, F3-C4, Eb4-Ab4 |
+| OldTrombone Sustain | 127 | F2-G4 | **2** | **5** | 3 | none |
+| OldTrombone Short | 191 | F2-F4 | 2 | 3 | 7 | none |
+| OldTrombone Vibrato / Buzz / Fall | 23 / 25 / 22 | Bb2-F4 / F2-D4 / G2-B3 | 2 | 1-2 | 2-3 | none |
+| Tenor Trombone sus | 31 | Bb1-F4 | 7 | 3 | 1 | F2-Bb2, F3-C4 |
+| Tenor Trombone stac / vib | 56 / 12 | Bb1-F4 / F2-Eb4 | 7 / 3 | 4 / 1 | 2 | stac: every fourth/fifth |
+| Trumpet sus / susvib | 20 / 22 | F3-C6 | 4 | 2 / 2 | 1 | none |
+| Trumpet stac | 66 | F3-C6 | 4 | 3 | 2 | none |
+| Trumpet straight / harmon mute sus | 16 / 16 | Bb3-A5 | 5 | 2 | 1 | D4-G4 / Eb4-Ab4 |
+| Tuba sus | 23 | F1-D4 | 5 | 3 | 1 | every fourth |
+| Tuba stac | 64 | Bb1-D4 | 5 | 2 | 4 | every fourth |
+| Violin Section susVib / Trem | 22 / 21 | G3-D6 | 4 | 2 | 1 | none (susVib: ~210 ms slow onset, pre-roll needed) |
+| Violin Section Spic / Pizz | 44 / 44 | G3-D6 | 4 | 2 | 2 | none |
+| Viola Section susvib / spic / pizz / trem | 26 / 48 / 46 / 24 | C3-D6 | 4 | 2 | 1-2 | none |
+| Cello Section susvib / spic / pizzT / trem | 27 / 52 / 52 / 25 | C2-F5 | 4 | 2 | 1-2 | none |
+| Solo Contrabass SusNV / SusVib / Spic / Pizz | 28 / 26 / 42 / 40 | E1-B3 | 4 | 2 | 1-2 | none |
+| Solo Contrabass Trem | 16 | E1-B3 | 8 | 2 | 1 | Ab2-E3 |
+| Solo Violin Arco Vib / spic / Pizz / Trem | 30 / 60 / 44 / 27 | G3-C7 | 4-7 | 2 | 1-2 | Pizz A5-E6 |
+| Harp (KSHarp) | 23 | E1-F7 | 4 | 1 per note | 1 | none |
+| Bassoon sus | 25 | Bb1-Eb5 | 7 | 2 | 1 | **C3-G3**, G3-C4, Eb4-Ab4 |
+| Bassoon vib / stac | 21 / 46 | G2-C5 / Bb1-C5 | 7 / 5 | 2 | 2 | vib C3-G3; stac has E3 |
+| Clarinet susLong / stac | 33 / 64 | D3-F#6 | 5 | 3 | 1-2 | every fourth |
+| Oboe Sus / Vib / Stacc | 18 / 18 / 51 | Bb3-F6 | 5 | 2-3 | 1-2 | every fourth |
+| Flute susNV / susvib / expvib / stac | 19 / 13 / 14 / 48 | C4-C7 | 5 | 1-4 | 1-2 | every fourth |
+| Piccolo Sus / Stac | 5 / 5 | G5-G7 | 7-9 | 1 | 1 | thin |
+| Timpani hits / rolls | 28 / 10 | 5 drums | | 3 | 2 | |
+| Glock, Xylo, Marimba (VSCO) | 6 / 8 / 10 | | 7 | 1 | 1 | every fifth: avoid; VCSL has better |
+| Keys: Organ, Upright Piano, Upright Nr1 | 64 / 69 / 79 | | | 3 | 2 | |
+| VSCO 1 Percussion, Miscellania | ~700 | | | | | drums, cymbals, gong, triangles, tambourines, log drum, FX |
+
+### VCSL (CC0; mostly 44.1 or 48 kHz stereo; "pitch fidelity first, few RR" by design)
+
+| Instrument / articulation | Files | Range | Step | Vel layers | RR | Notes |
+|---|---|---|---|---|---|---|
+| Folk Harp (EWHarp = Etherealwinds) | 58 | C2-Ab6 | **2** | 2 | 1 | whole-tone sampled: best harp |
+| Concert Harp (KSHarp) | 45 | F1-F7 | 4 | 2 (mf, f) | 1 | |
+| Psaltery LongBow / Pluck / Spiccato | 11 each | Bb4-F#6 | 2 | 1 | 1 | high only |
+| Strumstick (finger) | 57 | D3-A5 | 2 | 3 | 1 | |
+| Dan Tranh Normal / Vibrato / Tremolo / Gliss | 48 / 32 / 16 / 12 | B2-B5 | 3 | 3 | 1 | mono |
+| Baroque recorders: bass / tenor / alto / soprano | 12-15 per art. | F3-E5 / C4-C6 / F4-E6 / C5-C7 | 2-3 | 1 | 1 | Sustain, SusVib, Staccato |
+| Ocarina small / typical | 10-21 | A4-C7 | 2-3 | 1 | 1 | |
+| Renaissance organ 8' / 4' / Full | 27 each | C2-E7 | 2 | 1 | 1 | |
+| Pipe organ quiet / loud (+ pedal) | 21 / 21 / 11 / 11 | C1-C7 | 3 | 1 | 1 | |
+| Tenor Saxophone, Saxello | 46 / 16 | Ab2-E6 | 2-6 | 2 | 1 | off style |
+| Hand Chimes | 19 | C4-C7 | 3 | 1 | 1 | good "stone bell" colour |
+| Tubular Bells 1 / 2 | 18 / 22 | C5-F6 | 2 | 2-5 | 1 | |
+| Vibraphone soft / hard / bowed | 22 / 22 / 6 | F3-E6 | 4 (bowed 7) | 2 | 1 | |
+| Glockenspiel, Xylophone, Marimba, Balafon | 16-30 | | 5-7 | 2-3 | 1 | every fourth/fifth: shifts up to 3.5 st |
+| Kalimbas, mbiras, nyunga nyunga | 15-27 | | 2-5 | 1 | 2 | |
+| Wine glasses | 16 | Eb5-D6 | 4 | 1 | 1 | |
+| Timpani 1 (Hit 30, Roll 10) | | | | 3 | 2-4 | |
+| Timpani 2 Hit | 204 | 34 drum tunings, D2-G3 | ~1 | 3 | 2 | dense: no pitch shift needed if the tuning is measured right |
+| Frame Drum (large, small) | 18 | | | 2-3 | 2 | hit, muted hit, hand |
+| Bass drums, toms, darbuka, conga, bongos, cajon, snares | 6-39 each | | | 2-8 | 1-2 | |
+| Cymbals, gongs, triangles, bell tree, mark tree, tambourines, shakers, anvil, etc. | | | | 1-5 | | |
+| Pianos (Steinway B, Kawai, Yamaha, Knight), harpsichords, TX81Z | ~1500 | | | | | not inventoried (not in the brief's palette) |
+
+### Karoryfer (CC0)
+
+| Instrument / articulation | Files | Range | Step | Vel layers | RR | Notes |
+|---|---|---|---|---|---|---|
+| Meatbass arco (5-layer map) | 170 | A0-A4 | 3 | **5** | 2 (up/down bow) | mono; samples end at ~-38 dB (not for long holds) |
+| Meatbass arco_looped | 102 | A0-A4 | 3 | 3 | 2 | loop points in the files: infinite sustain via sfizz |
+| Meatbass pizz | 264 | A0-C4 | 3 | 4 | **4** | mono; reaches below the VSCO bass (E1) |
+| War Tuba sustain | 27 | F1-G3 | **1 (chromatic)** | 1 (dynamics by CC1 EQ in its SFZ) | 1 | mono, 2 mics (condenser, dynamic); folk-band tuba, close |
+| War Tuba staccato / staccatissimo | 324 / 324 | F1-G3 | 1 | 4 / 3 | 3 / 4 | stac samples cut at 1.2 s (end ~-27 dB: fade them) |
+| Horse Pulse (bass tagelharpa pizz) | 448 | D2-F4 | 1 (chromatic) | pluck f / mp / p, nail | 6 / 4 / 2 / 4 | plucked folk-bass ostinato colour; + flams, FX |
+| Gogodze Phu II | | | | | | lo-fi drum kit: not for this score |
+| ganjo (CC0, itsclipping) | 61 | | | | | banjo: off style |
+
+## 4. The gaps the scores hit (notes shifted more than 2 semitones)
+
+Measured over every note of theme + tail + both battle sets (all layers and stings), against the current index:
+
+| Instrument | Notes > 2 st | Worst | Where | Fix (measured after the fix) |
+|---|---|---|---|---|
+| horn_sus | 26 of 44 | 7 st (G4 from D5), A4 -5, F4 +5, E4 +4 | theme bars 29-36 (A3 climax), courtyard win (1) | see 4.1: 0 notes > 2 st |
+| bassoon_sus | 17 of 232 | E3 from G3, 3 st | courtyard b (8), library a/b (8), courtyard lose (1) | no CC0 bassoon E3 sustain exists in reach (VSCO sus and vib both jump C3-G3). Use bassoon **stac** (has E3) for short E3s, or give the E3s to clarinet chalumeau (D3/F3 samples, 1 st) or cello |
+| tbn_sus | 4 of 52 | A3, 3 st | courtyard final | **VSCO OldTrombone Sustain** (F2-G4, every tone, 5 layers, 3 RR) + Tenor Trombone sus or War Tuba below F2: **0 > 2 st, max 1** |
+| horn_mute | 4 of 48 | A3, 3 st | theme bars 24-28 | open horn A3 (horn_sus has A3 in 4 layers), played p; or drop the mute for those bars |
+| tuba_sus | 4 of 4 | G1 from F1, 2.4 st | library final | **War Tuba** (chromatic F1-G3): 0 st |
+| bass_sus | 1 of 2 | D1 (below E1, the VSCO bass's lowest) | courtyard lose | **Meatbass arco** (C1, Eb1 samples; 5 layers): 1 st |
+| violin_solo | 4 of 49 | D5, exactly 2 st | theme, tail | inside the limit; Violin Section susVib has no D5 either |
+| all others | 0 | | | |
+
+Also from the critic's list, sample-side only:
+- Library final, rewrite for drive: plucked / spiccato ostinato from VSCO Violin/Viola/Cello Section spic (2 layers,
+  2 RR, every 2-4 st), Meatbass pizz (4 layers x 4 RR), Horse Pulse (6 RR plucks: a folk colour no orchestra library
+  has), Concert/Folk Harp; short timpani strokes from VCSL Timpani 2 (34 tunings: pick the drum whose measured
+  pitch is the note, no shifting; the "murky tuning" is more likely the index's 55-200 Hz principal-partial guess
+  than the recordings: check the strongest partial against the 1 : 1.5 : 2 timpani series per drum).
+- Library win sting, weak mid-register G: the instruments that have a real G3/G4 sample: Violin Section (G3),
+  Cello Section (G2, G4 via 4-st grid), Trumpet sus (G4), OldTrombone (G2, G3), Folk Harp (whole tones), Hand Chimes.
+- Theme tail chime jump (+7 dB at bar 45) is a level problem, not a sample problem.
+
+### 4.1 The horn gap (C4-D5): what exists and the answer
+
+- VSCO 2 CE F Horn sus/stac has nothing between C4 and D5, and D5/F5 exist only in the softest layer. VSCO's own SFZ
+  map confirms it: `MOHorn_sus_C3_v4_1.wav` (C4) is stretched up to F#4 and `MOHorn_sus_D4_v1_1.wav` (D5) down to G4.
+- No CC0 / public-domain / unrestricted French horn that fills it is reachable: VCSL has no brass at all; Karoryfer
+  has no horn; Iowa MIS (the real fix) is blocked here and its terms are a statement, not a licence; SSO, TinySOL,
+  Philharmonia, Ixox are attribution or restricted licences.
+- Muted horn has Eb4, Ab4, Bb4 but it is another timbre: mixing it into an open-horn line would be the same
+  "timbre flips inside a phrase" the critic heard.
+- Answer: re-voice, not pitch-shift (natural sound, no processing tricks). The theme's climax line D4-D5
+  (bars 29-36), checked note by note:
+
+  | Voicing of the climax line | Max shift | Notes > 2 st |
+  |---|---|---|
+  | as written on VSCO horn (now) | 7 | 20 of 34 |
+  | **horns 8vb (D3-D4) on VSCO horn sus, 4 layers** | 2 | 0 |
+  | **line at pitch on VSCO Trumpet sus + susvib** (F4 from susvib) | 2 | 0 |
+  | line at pitch on VSCO Violin Section susVib | 2 | 0 |
+  | line 8vb on VSCO OldTrombone Sustain (5 layers, 3 RR) | 1 | 0 |
+
+  Recommended: horns in unison an octave lower (the brass "heroic tenor" register, full 4-layer horn), doubled at
+  pitch by one trumpet at mp-mf (blends as the top of the horn sound) and/or violins; trombones (OldTrombone) under.
+  If Guy wants the solo-horn colour at that height, the only routes are allowing theremin.music.uiowa.edu and
+  accepting the Iowa wording, or a future licensed purchase.
+- Renderer side (whatever the voicing): never pick a different source sample note-to-note inside a slur when the
+  shift is small: keep one sample group per phrase segment (hysteresis), so timbre and vibrato stay continuous.
+
+## 5. Room / convolution reverb
+
+No measured hall, church or stone-room IR under CC0 is reachable (OpenAIR is CC BY and blocked; EMT plate is CC BY;
+Voxengo is royalty-free use but proprietary and modelled; freesound is excluded). Our own synthesis is allowed, so:
+
+- `pyroomacoustics` 0.11.0 (MIT, on PyPI, installed here): image-source + ray-tracing room simulation with
+  frequency-dependent absorption, scattering and air absorption. Test: 30 x 20 x 14 m stone hall, absorption 0.12,
+  stereo pair 20 cm apart, 48 kHz: RT60 3.75 s, computed in 2.4 s. A shoebox courtyard (open ceiling = absorption
+  1.0 above), a library (wood + books absorption) and a hall per map can be generated in code, seeded, with real
+  early reflections and pre-delay from the geometry. The IRs are our synthesis (CREDITS: "synthesized with
+  pyroomacoustics, MIT").
+- Keep `omusic/room.py` for the late tail if it already measures well; use the simulated early reflections for depth
+  (instruments placed at stage positions: one IR per seat, which also gives the stereo image).
+
+## 6. sfizz (SFZ renderer), headless
+
+- Not in Ubuntu 24.04's apt, not on PyPI. Built from source: `github.com/sfztools/sfizz` commit `5cd3693` with
+  `cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DSFIZZ_JACK=OFF -DSFIZZ_RENDER=ON -DSFIZZ_SHARED=OFF
+  -DENABLE_LTO=OFF` (dependencies come from GitHub through CPM; ~15 min on 8 cores). Binary copied to
+  `/home/user/work/tools/bin/sfizz_render` (needs only libstdc++/libc).
+- Works headless: `sfizz_render --sfz X.sfz --midi in.mid --wav out.wav -s 48000 --use-eot`. Tested with War Tuba
+  `2-solo-poly.sfz` and Meatbass `03_arco_5vel.sfz` (Karoryfer's backslash paths load fine) and VSCO's
+  `FHornSus.sfz`: ~2 s each for a 5 s phrase.
+- Use it where an instrument's behaviour lives in its SFZ: Meatbass `arco_looped` (loop points), War Tuba sustain
+  (CC1-driven dynamics/EQ), legato maps, round-robin sequencing. Everything else can stay in `omusic/render.py`,
+  which already does measured pitch, layers and round-robins. Mixing both needs one MIDI export per part from the
+  score; stems come back as WAV into the same mix bus.
+
+## 7. Recommendations, in order
+
+1. Theme climax: re-voice the horns (4.1). Biggest audible fix; no new library needed.
+2. Trombones: switch `tbn_sus` (and `tbn_stac` -> OldTrombone Short, 3 layers x 7 RR) to VSCO **OldTrombone**:
+   5 layers, every tone, round-robins. Tenor Trombone sus stays only for Bb1-E2 (or War Tuba below F2).
+3. Tuba: **War Tuba** (chromatic, 4-layer x 3-RR staccato) for the library final's low strokes; VSCO tuba for long
+   held notes if War Tuba's single-layer sustain sounds too folk.
+4. Low strings: **Meatbass** pizz (4 x 4 RR) under the battle ostinati, arco for anything below E1.
+5. Library final drive: VSCO section spiccato + Meatbass pizz + **Horse Pulse** plucks + VCSL Timpani 2 strokes on
+   the measured drum; Folk Harp (whole-tone sampled) instead of KSHarp where the harp is exposed.
+6. Bassoon E3: rewrite or reassign (section 4); no sample exists.
+7. Reverb: per-map synthesized rooms with pyroomacoustics (section 5).
+8. Ask Guy whether to allow theremin.music.uiowa.edu (Iowa MIS horn) and karoryfer.com (Bigcat Cello) for a later
+   round; until then, do not use them.
