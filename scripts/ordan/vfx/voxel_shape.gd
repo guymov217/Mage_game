@@ -420,16 +420,17 @@ static func _ice(size_m: float, mode: String, rng: RandomNumberGenerator, pal: V
 		var hr: Dictionary = (VfxData.dict("vfx.hero.ice") as Dictionary).release
 		var sv := float(VfxData.arr("vfx.voxel_m")[0])
 		var arm := int(round(float(hr.star_m) / sv))
-		out.append(cube(Vector3(0, 0, -length * 0.5 - sv), sv * 1.4, glint, float(hr.e_glint), 0.0))
+		var eg := float(hr.e_glint) * float(VfxData.dict("vfx.body.ice").star_hold_k)
+		out.append(cube(Vector3(0, 0, -length * 0.5 - sv), sv * 1.4, glint, eg, 0.0))
 		for d: Vector3 in [Vector3.UP, Vector3.DOWN, Vector3.LEFT, Vector3.RIGHT]:
 			for q in arm:
 				var sz := sv * (1.0 if q < arm - 1 else 0.6)
-				out.append(cube(Vector3(0, 0, -length * 0.5 - sv) + d * sv * float(q + 1), sz, glint, float(hr.e_glint) * (1.0 - 0.5 * float(q) / float(arm)), 0.0))
+				out.append(cube(Vector3(0, 0, -length * 0.5 - sv) + d * sv * float(q + 1), sz, glint, eg * (1.0 - 0.5 * float(q) / float(arm)), 0.0))
 	var tips := [Vector3(0, 0, -length * 0.5), Vector3(w, 0, 0), Vector3(-w, 0, 0), Vector3(0, h, 0)]
 	for t: Vector3 in tips:
 		if rng.randf() < 0.75 or t.z < 0.0:
 			for d: Vector3 in [Vector3.ZERO, Vector3.UP, Vector3.DOWN, Vector3.LEFT, Vector3.RIGHT]:
-				out.append(cube(t + d * v * 0.5, v * 0.5, glint, 3.0, 0.0))
+				out.append(cube(t + d * v * 0.5, v * 0.5, glint, float(VfxData.dict("vfx.body.ice").tip_glint), 0.0))
 	return out
 
 
@@ -444,7 +445,8 @@ static func _tk(size_m: float, mode: String, rng: RandomNumberGenerator, pal: Vf
 	for k in n:
 		var a := TAU * float(k) / float(n)
 		var p := Vector3(cos(a) * r, sin(a) * r, 0).snapped(Vector3.ONE * v)
-		out.append(cube(p, v, pal.color("telekinesis", "core") if k % 3 != 0 else pal.color("telekinesis", "body"), float(te.rim), 0.0))
+		# (violet rim with every `core_every`-th voxel near-white: a white rim sat 25 L* over telekinesis's step, fix round 1)
+		out.append(cube(p, v, pal.color("telekinesis", "core") if k % int(te.core_every) == 0 else pal.color("telekinesis", "body"), float(te.rim), 0.0))
 		out.append(cube(p * 0.88, v, pal.color("telekinesis", "body"), float(te.inner), 0.0))
 	if mode == "orb":
 		# (the charged orb: the rim alone, no outer halo; with the halo its bright area was 3-5x every other orb's)

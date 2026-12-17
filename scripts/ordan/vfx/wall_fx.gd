@@ -273,7 +273,7 @@ func _land() -> void:
 			fx.add_child(dz)
 			distort.append(dz)
 	elif school == "telekinesis":
-		var dz := FxDistort.make("lens", 0.1, 0.0, fx.pal.color(school, "core"), fx.director.low_graphics)
+		var dz := FxDistort.make("lens", 0.1, 0.0, fx._lens_rim(school), fx.director.low_graphics)
 		fx.add_child(dz)
 		distort.append(dz)
 

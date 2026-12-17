@@ -274,7 +274,7 @@ func _charge_frame(k: int) -> void:
 		if school == "telekinesis":
 			_pebbles = VoxelShape.new()
 			add_child(_pebbles)
-			_lens = FxDistort.make("lens", orb_m * VfxData.f("vfx.distort.lens_radius_mult"), 0.0, pal.color(school, "core"), director.low_graphics)
+			_lens = FxDistort.make("lens", orb_m * VfxData.f("vfx.distort.lens_radius_mult"), 0.0, _lens_rim(school), director.low_graphics)
 			add_child(_lens)
 		if variant == "perfect":
 			var pr := VoxelShape.new()
@@ -455,7 +455,7 @@ func _bolt_frame(k: int) -> void:
 		_light = director.lights.request("threat" if threat else "travel", pal.color(school, "light"), float(li.energy) * light_k, float(li.range), from,
 			{"flicker_hz": float(li.flicker_hz), "flicker_amp": float(li.flicker_amp)})
 		if school == "telekinesis" and _lens == null:
-			_lens = FxDistort.make("lens", body_m * 0.5 * VfxData.f("vfx.distort.lens_radius_mult"), 0.0, pal.color(school, "core"), director.low_graphics)
+			_lens = FxDistort.make("lens", body_m * 0.5 * VfxData.f("vfx.distort.lens_radius_mult"), 0.0, _lens_rim(school), director.low_graphics)
 			add_child(_lens)
 		elif school == "air":
 			_lens = FxDistort.make(String(VfxData.school("air", "distort")), body_m * 0.7, 0.0, Color(0, 0, 0, 0), director.low_graphics)
@@ -608,6 +608,16 @@ func _impact(at: Vector3, n: Vector3, scale_k: float) -> void:
 		on_impact.call(self, at, n, J * k)
 
 
+## The rim a lens distortion adds (bible 2.2 telekinesis: a dark lens with a bright rim): the school's `vfx.distort.lens_rim`
+## layer at its alpha. Fix round 1: the near-white core at full alpha drew a white ring round every telekinesis orb and bolt
+## (its median 25 L* over its step 54); the voxel rim already carries the bright accent.
+func _lens_rim(sc: String) -> Color:
+	var lr: Dictionary = VfxData.dict("vfx.distort.lens_rim")
+	var c := pal.color(sc, String(lr.layer))
+	c.a = float(lr.alpha)
+	return c
+
+
 func _impact_school_extras(at: Vector3, n: Vector3, k: float) -> void:
 	var low := director.low_graphics
 	match school:
@@ -632,7 +642,7 @@ func _impact_school_extras(at: Vector3, n: Vector3, k: float) -> void:
 				rs.set_cubes(VoxelShape.release_ring("telekinesis", 1.0, pal))
 				add_child(rs)
 				_part(rs, "ring", (18.0 + 6.0 * float(r)) / FPS, {"r0": 0.15, "r1": VfxData.f("vfx.distort.ripple_speed_mps") * (18.0 + 6.0 * float(r)) / FPS, "at": at + n * 0.03, "axis": n, "delay": float(r) * 6.0 / FPS})
-			var dz := FxDistort.make("lens", 0.5 * k, 0.45, pal.color("telekinesis", "core"), low)
+			var dz := FxDistort.make("lens", 0.5 * k, 0.45, _lens_rim("telekinesis"), low)
 			dz.position = at + n * 0.1
 			add_child(dz)
 			_part(dz, "distort", 0.45, {})
@@ -697,7 +707,7 @@ func _burst_frame(k: int) -> void:
 				rs.set_cubes(VoxelShape.release_ring(school, 1.0, pal))
 				add_child(rs)
 				_part(rs, "ring", (8.0 + 3.0 * float(r)) / FPS, {"r0": 0.2, "r1": length * 0.5, "at": at, "axis": aim, "move": aim * length, "delay": float(r) * 3.0 / FPS})
-			var dz := FxDistort.make(String(VfxData.school("air", "distort")) if school == "air" else "lens", 0.4, 0.3, pal.color(school, "core"), director.low_graphics)
+			var dz := FxDistort.make(String(VfxData.school("air", "distort")) if school == "air" else "lens", 0.4, 0.3, _lens_rim(school), director.low_graphics)
 			dz.position = at + aim * length * 0.5
 			dz.grow = VfxData.f("vfx.distort.ring_speed_mps") * 0.3
 			add_child(dz)
