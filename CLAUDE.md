@@ -40,6 +40,11 @@ $G --headless --path . --script res://tests/run_suites.gd -- grammar
   (that crack, break and sever), and internal organs (brain, heart, lungs, guts...). A cut, burn or shatter must open
   onto flesh and bone, exactly as in Wrecksmith. The physics-layer port keeps the inner-flesh / organ / bone suites
   (test_inner_flesh, test_organs, test_brain, test_arm_cracks, test_torn_off, test_bleed_out...) passing on the wizard body.
+- EVERY BODY PART CAN BE CUT AND SEVERED, HEAD INCLUDED, FROM ANY ANGLE (Guy's order: "as in Wrecksmith"): hands, forearms, upper
+  arms, feet, shins, thighs and the head come off when the damage is enough, along the line the blow or spell actually cut (any angle,
+  partial cuts that leave a part hanging included), onto flesh, bone and blood at both ends (never hollow). A severed head is death (the
+  round ends). DESIGN's guards stay unless Guy changes them: severing takes two stages (broken or deep-cut first, then off), one spell
+  severs at most one part, map traps break but never sever. No school or form may forbid a part from coming off.
 - Wizards are never blocky and never look like gladiators (Guy's standing order): no Physique "classic"/"strong" cubes.
   They use the tech of Wrecksmith's new detailed gladiator (Physique "human": FineBody / FineHead / FineSmooth, half-size
   voxels, smooth rounded body) as an entirely NEW wizard character: a slender build of its own, original heads/faces,
