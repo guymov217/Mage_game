@@ -24,6 +24,7 @@ var perimeter: Array = []        # StaticBody3D
 var magister: MagisterCam        # the player's camera on the first wizard (build step 2; null until play())
 var caster: CasterInput          # and his mouse and keys
 var debug_click := true          # build step 1's click on a column (off once a player draws with the buttons)
+var sound: SoundDirector         # the courtyard's sound (SoundDirector; null when sound is off)
 
 
 ## The default scene (main.gd): the courtyard built under `parent`, with its two duellists.
@@ -63,6 +64,7 @@ func build(headless_: bool) -> void:
 	cam.position = Vector3(-9.0, 5.5, 9.5)
 	cam.look_at(Vector3(0.0, 1.0, 0.0))
 	cam.current = true
+	sound = SoundDirector.attach(self)
 
 
 ## The two duellists on their spawns, in the two robes of the style guide.

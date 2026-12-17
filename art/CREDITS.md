@@ -247,3 +247,11 @@ repository's own code is Apache-2.0, the recordings are CC0 as its `client/js/au
 The courts' tails (`verb` in the tool) are our own synthetic impulse response, not a recorded one.
 Wrecksmith's `audio/clash` (steel) and `audio/pots` are not used by these effects: nothing in a wizard
 duel strikes steel on steel.
+
+## How the game plays them (`data/sounds.json`)
+
+`data/sounds.json` names, for every sound event of the courtyard, which of the files above it plays (and how loud, on
+which bus, where). It adds no file of its own. Slots still empty (one cast and one impact sound per school, the music)
+are marked `pending` there with how they are to be made; whatever fills them is credited here first, ElevenLabs files
+with their prompt and date. The courtyard's stone (two early slaps and a short tail on the Voices and SFX buses) is
+Godot's own delay and reverb effects (`default_bus_layout.tres`), not a recording.
