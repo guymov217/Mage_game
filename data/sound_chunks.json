@@ -75,9 +75,17 @@
  },
  "bus": {
   "reverb": "court",
-  "rt60_s": 0.45,
-  "wet_db": -15,
-  "note": "the one bus with a room: the grain files are dry"
+  "rt60_s": 0.4,
+  "wet_db": -21,
+  "pre_delay_ms": 1.5,
+  "early_ms": [
+   3.5,
+   6,
+   9,
+   13,
+   18
+  ],
+  "note": "the one bus with a room: the grain files are dry. The same tight court as the baked knocks (round 1): the room starts inside the knock, no slapback"
  },
  "baked_rule": "when a baked file plays for an event, the runtime adds only max(0, N(F) - n_baked) grains",
  "grain_peak_dbfs": {

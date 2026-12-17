@@ -162,7 +162,7 @@ at commit `f2b6264f9ab89fabc266914c3654685d68c5a39b` (its `LICENSE`: CC0 1.0 Uni
 - rubberduck (OpenGameArt; the mirror carries no pack licence file, the repository's CC0 `LICENSE` covers
   them; the packs are published as CC0): *75 CC0 breaking/falling/hit sfx* `bfh1_rock_breaking_01/02/03` →
   the 70 ms bite of `world_column_crack_*` (over a stone chunk burst); `bfh1_rock_falling_01/03` → the bite of
-  `world_column_crash_*` (over a 24-grain stone burst and settle knocks); *100 CC0 wood and metal SFX*
+  `world_column_crash_*` (over a 13-grain stone burst and 5-8 settle knocks, all our own synthesis); *100 CC0 wood and metal SFX*
   `wood_hit_03/08/04` → the bite of `world_wood_hit_*` (over wood grains); *100 CC0 SFX #2*
   `sfx100v2_stones_01/02/03` → the friction layer of `world_column_groan_*` (under a ratchet of stone grains)
   and pieces of `world_rubble_3`; *80 CC0 RPG SFX* `stones_01`, `stones_04` → pieces of `world_rubble_1/2`
