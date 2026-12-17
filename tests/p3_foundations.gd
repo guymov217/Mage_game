@@ -36,14 +36,13 @@ func _ready() -> void:
 	col = court.columns[0]
 	match scene:
 		"topple", "cover":
-			court.spawn_duelists()
+			# (No duelists: they stand out of these shots, and each fine wizard is memory a loaded machine does not have.)
 			if scene == "topple":
 				# (Side on to the fall, from the north wall: nothing between the camera and the column, the fountain behind.)
 				_pose(Vector3(-1.25, 2.05, -7.7), Vector3(-1.25, 1.75, -3.5), 60.0)
 			else:
 				_pose(Vector3(-2.4, 1.2, 1.6), Vector3(-1.6, 0.55, -4.4), 46.0)
 		"screen":
-			court.spawn_duelists()
 			var sp: Array = Tuning.arr("court.training_screen_at")
 			var at := Vector3(float(sp[0]), 0.0, float(sp[2]))
 			# Three segments of an earth wall to its left and of an ice wall to its right (as a Wall spell lays them, 0.6 m each).
@@ -54,7 +53,8 @@ func _ready() -> void:
 			Wizard.spawn(court, at + Vector3(-1.75, 0, 1.25), Vector3(0.0, 0.0, -0.75), Color(0.29, 0.31, 0.39), 2, "earth", "Wizard C", "scholar")
 			_pose(Vector3(0.0, 1.45, -0.75), Vector3(0.0, 1.05, -4.9), 68.0)
 		"fire":
-			court.spawn_duelists()
+			var sa: Marker3D = court.spawns[0]
+			court.wizards.append(Wizard.spawn(court, sa.position, (court.spawns[1] as Marker3D).position, Color.hex(Tuning.i("look.robe_a_hex") << 8 | 0xff), 0, "ice", "Wizard A", "adept"))
 			# (Wizard A, the blue robe: the burn's black, red and bone read against it; B's red robe hid the flesh.)
 			var a: Wizard = court.wizards[0]
 			var ap := a.f.torso.global_position

@@ -14,8 +14,8 @@ extends RigidBody3D
 ##      and takes one blunt blow per fall, its speed at the contact x cover.topple_hit_kg, held to
 ##      cover.topple_hit_J_max, through HitQueue (SpellHits).
 ## No draw of chance, and the same headless (Breakable.solid_rubble): the pieces are bodies, not a look. The same fall
-## gives the same pieces in a fresh process; after other scenes have run, Jolt's body order can move where they rest by a
-## few millimetres, so a guest is told where the rubble lies (networked), never left to work it out.
+## gives the same pieces in a fresh process and after other suites have run (the gate). Still, a guest is told where the
+## rubble lies (networked), never left to work it out: Jolt is not promised to agree across machines.
 
 signal landed(shaft: FallingShaft, pieces: Array)
 
