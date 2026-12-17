@@ -84,6 +84,7 @@ over, tallest crooked); the smooth fine skin; the master's braid and ring; the m
 | A17 | Materials | Everything is wool (kind 8) or leather (kind 2): the shirt, the trim, the sash and the robe are all the same matte material, so nothing separates but hue. |
 | A18 | Identity | At 12 m the three differ by hat and robe hue only; behind, adept and master are alike but for the hat. |
 | A19 | Value structure | The face is darker than the robe's trim in torch light (the trim is the brightest thing on him): the eye goes to the trim stripe, not the face. |
+| A20 | Hat and face | In torch light the brim puts the whole face in shadow from the brow down (the face close-ups): the eyes, the one place a duellist looks, are the darkest part of the head. The plan lifts the face's lit planes (4.1), keeps brims at most the head's width plus a hand, tilts the hat back a few degrees on the head, and gives the skin a faint warm bounce under the brim (paint, not light). |
 
 ## 3. Principles (what good stylized voxel character art does)
 
