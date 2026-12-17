@@ -1,0 +1,592 @@
+class_name Grammar
+extends RefCounted
+## THE SPELL GRAMMAR (docs/DESIGN.md "דקדוק הקסמים"): a spell is a sentence. Grammar.compose(RecognitionResult, CastContext)
+## turns what the recognizer read into a SpellSpec:
+##   subject  = glyph 1's school: the BODY of the spell and how it moves (mass, speed, width, damage kind)
+##   payload  = glyph 2's school: what happens ON CONTACT (its heat / wet / charge / push, a blast)   -> order matters
+##   verb     = the ending (form): burst, bolt, beam, wall, nova, rune, raise, imbue
+##   adverbs  = size, speed, charge, dots (copies), loops (duration / bounces), polarity (push-pull, hot-cold, rise-sink), arc
+## then the casting itself: quality (clean / mixture / crumble / backfire, "כשל הטלה"), perfect, the channels outside the
+## stroke (stance, rhythm, siphon, seal R; capped at casting.channel_power_cap), and the price ("עלות קסם": mana, focus,
+## repeat tax, spark floor, blood debt).
+##
+## Every number comes from data/tuning.json; schools, endings and interactions from data/*.json.
+## Pure and deterministic: no nodes, no randomness. The host runs it on the stroke it re-recognized.
+##
+## Things the SpellSpec contract has no field for travel as Object metadata (Grammar.extras(spec)): launch direction,
+## carried velocity, body/contact split, discovery, wand damage, crescendo, spark, cost breakdown. See EXTRAS below.
+##
+## Physics semantics of the numbers it writes:
+##   power     total strength multiplier (charge x copy split x quality x echo x school x channels, capped) for heat,
+##             push, area.
+##   mass_kg   per copy; for a Bolt momentum (mass_kg x the missile's speed) = missile_mass_kg x (mass_floor + subject mass)
+##             x size_mass x bolt speed of the stroke x homing.speed x power. Size, charge and heavy elements slow the
+##             missile, and the mass absorbs that, so "a large charged fireball is heavy and SLOW" while its momentum still
+##             grows with power. A running caster's carried speed is a channel: it raises the momentum, and the channels
+##             together stay under casting.channel_power_cap for momentum as for power (past the cap the mass gives way,
+##             the missile keeps its speed). Static forms: matter mass x power.
+##   speed_mps Bolt: missile speed along the aim (a running caster's forward speed included; the sideways part is
+##             extras.carry_lateral); Raise: how fast the pillar rises (launches who stands on it); other forms 0.
+##   push      > 0 pushes / lifts, < 0 pulls / sinks. heat -1 freezes .. +1 ignites (a reversed glyph flips heat and push).
+##
+## THIRD GLYPH ("הסדר קובע": allowed only after mastering the first two): read only when the stroke has a payload and
+## both its subject and payload schools are in ctx.mastered. Then it is a second payload: its element joins the contact
+## (extras.payload2 / contact2), it pays mana.payload_cost again, and its adjective joins the name. Unread, it changes
+## nothing: its school and its dots (inside its line) are ignored. Loops always count: they sit between the last symbol and
+## the ending, where the doc measures them ("לולאות נספרות כמתאם רק בקטע שבין הסמל לסיום").
+##
+## Inputs are sanitized: a NaN / negative time or accuracy from a broken (or lying) stroke reads as 0, never as NaN.
+
+## EXTRAS keys (Grammar.extras(spec)):
+##   launch: "forward" | "low" (crouching: along the floor) | "diagonal_down" (airborne)
+##   lift_caster: bool (airborne Burst under you lifts you)      carry_velocity: Vector3 (running: the caster's velocity;
+##   speed_mps already includes its component along aim_dir, carry_lateral is the rest)
+##   body / contact: {heat, wet, charge, push} split of the subject and the payload; contact also has school
+##   intended_form: the drawn ending (a backfire goes out as a burst at the wand tip)
+##   discovery: bool (MIXTURE)   wand_damage: bool (BACKFIRE: the wand loses voxels)   echo, crescendo, spark: bool
+##   channels: product of every boost before the cap (stance, rhythm, siphon, and a running caster's carry factor)
+##   power_channels: the boosts on power only   carry: running's momentum factor (missile speed / speed without running)
+##   channels_capped: bool   repeats: int   momentum: float (mass x the missile's whole speed, carried sideways part included)
+##   summon: bool, max_summons: int, replaces_summons: int   topples_walls: int   beam_mana_per_s / beam_blood_per_s: float
+##   combo_result / order_rule: text from data/interactions.json   cost_parts: every factor of the mana cost
+##   spark_focus: the spark's focus price before burning   paid_in_blood: bool, blood_price: float (blood school)
+##   payload2 / contact2: a read third glyph (see THIRD GLYPH)
+
+const FALLBACK_SCHOOL := "arcane"   ## an unreadable stroke backfires as raw force (empty hands cast "only a weak Arcane burst")
+const META := "grammar"
+const FORMS: Array[String] = ["burst", "bolt", "beam", "wall", "nova", "rune", "raise", "imbue"]
+
+static var _loaded := false
+static var _schools: Dictionary = {}       ## id -> school entry
+static var _by_symbol: Dictionary = {}     ## glyph symbol -> school id
+static var _endings: Dictionary = {}       ## id -> ending entry
+static var _pairs: Array = []
+static var _order_rules: Array = []
+static var _adjectives: Dictionary = {}
+static var _size_words: Dictionary = {}    ## size class name -> the word before the spell name
+
+
+# ---------------------------------------------------------------- data
+
+static func _json(path: String) -> Dictionary:
+	var f := FileAccess.open(path, FileAccess.READ)
+	if f == null:
+		push_error("Grammar: %s missing" % path)
+		return {}
+	var parsed: Variant = JSON.parse_string(f.get_as_text())
+	return parsed if parsed is Dictionary else {}
+
+
+static func _load() -> void:
+	if _loaded:
+		return
+	_loaded = true
+	var sd := _json("res://data/schools.json")
+	for s: Dictionary in sd.get("schools", []):
+		_schools[String(s["id"])] = s
+		_by_symbol[String(s["symbol"])] = String(s["id"])
+	var ed := _json("res://data/endings.json")
+	for e: Dictionary in ed.get("endings", []):
+		_endings[String(e["id"])] = e
+	var idata := _json("res://data/interactions.json")
+	_pairs = idata.get("pairs", [])
+	_order_rules = idata.get("order_rules", [])
+	_adjectives = idata.get("subject_adjectives", {})
+	_size_words = idata.get("size_words", {})
+
+
+static func school(id: String) -> Dictionary:
+	_load()
+	return _schools.get(id, {})
+
+
+static func ending(id: String) -> Dictionary:
+	_load()
+	return _endings.get(id, {})
+
+
+static func school_for_symbol(symbol: String) -> String:
+	_load()
+	return String(_by_symbol.get(symbol, ""))
+
+
+## The school a glyph belongs to: its own school field, else looked up from its symbol.
+static func school_of(g: RecognitionResult.Glyph) -> String:
+	if g == null:
+		return ""
+	_load()
+	if g.school != "" and _schools.has(g.school):
+		return g.school
+	return school_for_symbol(g.symbol)
+
+
+## Element properties with every key present (missing = 0).
+static func element(id: String) -> Dictionary:
+	var e: Dictionary = school(id).get("element", {})
+	return {"heat": float(e.get("heat", 0.0)), "wet": float(e.get("wet", 0.0)), "charge": float(e.get("charge", 0.0)),
+		"mass": float(e.get("mass", 0.0)), "push": float(e.get("push", 0.0))}
+
+
+## The interaction entry for a subject + payload pair (data/interactions.json "pairs"), or {}.
+static func combo_of(subject: String, payload: String) -> Dictionary:
+	_load()
+	if subject == "" or payload == "":
+		return {}
+	for p: Dictionary in _pairs:
+		var a := String(p["a"])
+		var b := String(p["b"])
+		if a == subject and b == payload:
+			return p
+		if String(p.get("order", "any")) == "any" and a == payload and b == subject:
+			return p
+	return {}
+
+
+## The order rule for subject then payload (data/interactions.json "order_rules"), or {}.
+static func order_entry(subject: String, payload: String) -> Dictionary:
+	_load()
+	for o: Dictionary in _order_rules:
+		if String(o["subject"]) == subject and String(o["payload"]) == payload:
+			return o
+	return {}
+
+
+static func order_rule(subject: String, payload: String) -> String:
+	return String(order_entry(subject, payload).get("result", ""))
+
+
+## A number read from the stroke: NaN (a broken or lying client stroke) reads as `fallback`.
+static func _num(x: float, fallback: float = 0.0) -> float:
+	return fallback if is_nan(x) else x
+
+
+## The stroke's drawing time in seconds, never negative or NaN.
+static func stroke_duration(r: RecognitionResult) -> float:
+	if r == null:
+		return 0.0
+	return maxf(0.0, _num(r.duration_s))
+
+
+static func adjective(id: String) -> String:
+	_load()
+	return String(_adjectives.get(id, id.capitalize()))
+
+
+## The metadata the contract has no field for (see EXTRAS above). Empty for a spec the grammar did not make.
+static func extras(spec: SpellSpec) -> Dictionary:
+	if spec == null or not spec.has_meta(META):
+		return {}
+	return spec.get_meta(META)
+
+
+# ---------------------------------------------------------------- quality ("כשל הטלה")
+
+## The band for an accuracy (shared with the recognizer so both read the doc's table the same way).
+## 0.45..0.65 needs a close second symbol to mix with; without one there is nothing to mix and it crumbles
+## ("מתחת לסף יוצאת תערובת או תקלה, אף פעם לא כלום").
+static func quality_band(accuracy: float, close_second: bool) -> int:
+	if accuracy >= Tuning.f("quality.clean_min"):
+		return RecognitionResult.Quality.CLEAN
+	if accuracy >= Tuning.f("quality.mixture_min"):
+		return RecognitionResult.Quality.MIXTURE if close_second else RecognitionResult.Quality.CRUMBLE
+	if accuracy >= Tuning.f("quality.crumble_min"):
+		return RecognitionResult.Quality.CRUMBLE
+	return RecognitionResult.Quality.BACKFIRE
+
+
+static func has_close_second(g: RecognitionResult.Glyph) -> bool:
+	return g != null and g.runner_up != "" and g.confidence - g.runner_up_confidence <= Tuning.f("quality.mixture_close_gap")
+
+
+## The accuracy the grammar judges by: the recognizer's, minus the head-hit penalty while the head rings.
+static func effective_accuracy(r: RecognitionResult, ctx: CastContext) -> float:
+	var acc := _num(r.accuracy)
+	if ctx != null and ctx.head_hit:
+		acc -= Tuning.f("quality.head_hit_penalty")
+	return acc
+
+
+## The recognizer's quality is trusted; the context can only make it worse (a head hit re-bands the lowered accuracy).
+static func judge_quality(r: RecognitionResult, ctx: CastContext) -> int:
+	if r.glyphs.is_empty() or school_of(r.subject()) == "":
+		return RecognitionResult.Quality.BACKFIRE
+	var q := clampi(r.quality, RecognitionResult.Quality.CLEAN, RecognitionResult.Quality.BACKFIRE)
+	if ctx != null and ctx.head_hit:
+		q = maxi(q, quality_band(effective_accuracy(r, ctx), has_close_second(r.subject())))
+	return q
+
+
+## Perfect cast: the recognizer said so, the cast is clean, and the (head-hit lowered) accuracy is ABOVE the threshold of
+## the mode ("מעל 0.85 (בדירוג 0.9)": quality.perfect_min, ranked quality.perfect_min_ranked; exactly 0.85 is not above).
+static func judge_perfect(r: RecognitionResult, ctx: CastContext, quality: int) -> bool:
+	if not r.perfect or quality != RecognitionResult.Quality.CLEAN:
+		return false
+	var ranked := ctx != null and ctx.ranked
+	return effective_accuracy(r, ctx) > Tuning.f("quality.perfect_min_ranked" if ranked else "quality.perfect_min")
+
+
+## How far the hold went toward a full charge, 0..1 (NaN reads as no hold).
+static func _charge_t(r: RecognitionResult) -> float:
+	return clampf(_num(r.charge_s) / maxf(Tuning.f("casting.full_charge_s"), 1e-6), 0.0, 1.0)
+
+
+static func charge_of(r: RecognitionResult) -> float:
+	return 1.0 + (Tuning.f("casting.charge_power_max") - 1.0) * _charge_t(r)
+
+
+## The charge factor in the cost: 1 .. mana.charge_cost_max over the same hold (see the cost anchors in the report).
+static func charge_cost_of(r: RecognitionResult) -> float:
+	return 1.0 + (Tuning.f("mana.charge_cost_max") - 1.0) * _charge_t(r)
+
+
+static func _size_entry(key: String, size: int) -> float:
+	var a := Tuning.arr(key)
+	return float(a[clampi(size, 0, a.size() - 1)])
+
+
+# ---------------------------------------------------------------- compose
+
+## RecognitionResult + CastContext -> SpellSpec. Returns null only when there is nothing to cast: an Echo with no spell
+## to repeat, or a second Echo in a row ("אי אפשר להטיל שני Echo ברצף").
+static func compose(r: RecognitionResult, ctx: CastContext = null) -> SpellSpec:
+	_load()
+	if r == null:
+		return null
+	if ctx == null:
+		ctx = CastContext.new()
+	var src := r
+	var echo := false
+	if r.echo:
+		if ctx.last_result == null or ctx.last_was_echo:
+			return null
+		src = ctx.last_result
+		echo = true
+
+	var spec := SpellSpec.new()
+	var ex: Dictionary = {"echo": echo}
+	var homing := ctx.homing and not echo        # Echo never takes a seal
+
+	# --- the casting: quality and perfect
+	var quality := judge_quality(src, ctx)
+	var perfect := judge_perfect(src, ctx, quality)
+
+	# --- subject and payload (ORDER MATTERS: the first glyph is the body, the second what happens on contact)
+	var subj_g := src.subject()
+	var pay_g := src.payload()
+	var subject := school_of(subj_g)
+	if subject == "":
+		subject = FALLBACK_SCHOOL
+	var payload := school_of(pay_g)
+	var drawn_payload := payload != ""
+	var payload_glyph_polarity := pay_g.polarity if pay_g != null else RecognitionResult.Polarity.NORMAL
+	# a third glyph only after mastering the first two ("סמל שלישי מותר רק אחרי שליטה בשני הראשונים"; see THIRD GLYPH)
+	var third_g: RecognitionResult.Glyph = src.glyphs[2] if src.glyphs.size() > 2 else null
+	var third := ""
+	if third_g != null and drawn_payload and ctx.mastered.has(school_of(subj_g)) and ctx.mastered.has(payload):
+		third = school_of(third_g)
+	if quality == RecognitionResult.Quality.MIXTURE and subj_g != null:
+		# the two closest symbols combine: subject + its runner-up (a drawn payload is displaced), and it is a discovery
+		var ru := school_for_symbol(subj_g.runner_up)
+		if ru != "" and ru != subject:
+			payload = ru
+			payload_glyph_polarity = RecognitionResult.Polarity.NORMAL
+		ex["discovery"] = true
+	var arcane_payload := payload == "arcane" or third == "arcane"
+	if arcane_payload and quality == RecognitionResult.Quality.BACKFIRE:
+		quality = RecognitionResult.Quality.CRUMBLE        # Arcane as payload stabilizes: it never backfires
+	var backfire := quality == RecognitionResult.Quality.BACKFIRE
+	var blood := bool(school(subject).get("casts_with_blood", false))   # "הטלה בדם במקום במאנה"
+
+	# --- verb (form)
+	var intended := src.ending if _endings.has(src.ending) else "burst"
+	var form := "burst" if backfire else intended          # a backfire explodes at the wand tip
+	ex["intended_form"] = intended
+
+	# --- adverbs. Dots sit inside a glyph's line: only glyphs the grammar reads bring them. Loops sit between the last
+	# symbol and the ending ("לולאות נספרות כמתאם רק בקטע שבין הסמל לסיום"): they always count.
+	var size := clampi(src.size_class, RecognitionResult.Size.SMALL, RecognitionResult.Size.LARGE)
+	var charge := charge_of(src)
+	var loops := 0
+	var dots := 0
+	for k in src.glyphs.size():
+		var g := src.glyphs[k]
+		loops += maxi(g.loops, 0)
+		if (k < 2 and school_of(g) != "") or (k == 2 and third != ""):
+			dots += maxi(g.dots, 0)
+	var copies := clampi(1 + dots, 1, Tuning.i("casting.max_copies"))
+	if intended == "wall":
+		copies = mini(copies, Tuning.i("duel.max_walls"))
+	var subj_flip := -1.0 if subj_g != null and subj_g.polarity != RecognitionResult.Polarity.NORMAL else 1.0
+	var pay_flip := -1.0 if payload_glyph_polarity != RecognitionResult.Polarity.NORMAL else 1.0
+	var third_flip := -1.0 if third != "" and third_g.polarity != RecognitionResult.Polarity.NORMAL else 1.0
+
+	# --- what it does to the world: body (subject) + contact (payload, and a read third glyph); a reversed glyph flips
+	# heat and push
+	var e1 := element(subject)
+	var e2 := element(payload)
+	var e3 := element(third)
+	var body := {"heat": e1["heat"] * subj_flip, "wet": e1["wet"], "charge": e1["charge"], "push": e1["push"] * subj_flip}
+	var contact := {"school": payload, "heat": e2["heat"] * pay_flip, "wet": e2["wet"], "charge": e2["charge"], "push": e2["push"] * pay_flip}
+	var contact2 := {"school": third, "heat": e3["heat"] * third_flip, "wet": e3["wet"], "charge": e3["charge"], "push": e3["push"] * third_flip}
+	ex["body"] = body
+	ex["contact"] = contact
+	if third != "":
+		ex["payload2"] = third
+		ex["contact2"] = contact2
+	spec.heat = clampf(float(body["heat"]) + float(contact["heat"]) + float(contact2["heat"]), -1.0, 1.0)
+	spec.wet = clampf(float(body["wet"]) + float(contact["wet"]) + float(contact2["wet"]), 0.0, 1.0)
+	spec.charge_e = clampf(float(body["charge"]) + float(contact["charge"]) + float(contact2["charge"]), -1.0, 1.0)
+	spec.push = float(body["push"]) + float(contact["push"]) + float(contact2["push"])
+	var dmg := String(school(subject).get("damage", "blunt"))
+	for p: String in [payload, third]:
+		if dmg == "none" and p != "":
+			dmg = String(school(p).get("damage", "none"))
+	spec.damage_kind = dmg
+
+	# --- power: the stroke's own strength, then the channels outside the stroke (capped), then the penalties
+	var base := charge
+	if copies > 1:
+		base *= Tuning.f("casting.dot_copy_power")
+	if quality == RecognitionResult.Quality.CRUMBLE:
+		base *= Tuning.f("quality.crumble_power")
+	elif backfire:
+		base *= Tuning.f("quality.backfire_power")
+	if arcane_payload:
+		base *= Tuning.f("spell.arcane_payload_power")
+	if blood:
+		base *= Tuning.f("blood.power")                    # "קסם חזק פי 1.5 שעולה בריאות": the school's own strength
+	if echo:
+		base *= Tuning.f("casting.echo_power")
+	if perfect and not ctx.ranked and not homing:
+		base *= Tuning.f("quality.perfect_power")      # ranked: a discount only, never power ("דיוק מעל 0.9 נותן הנחה ולא עוצמה")
+	var boosts := 1.0
+	if ctx.stance == CastContext.STANDING:
+		boosts *= Tuning.f("casting.standing_power")
+	var crescendo := not echo and not homing and ctx.crescendo_due(subject, ctx.now - stroke_duration(r))
+	if crescendo:
+		boosts *= Tuning.f("casting.crescendo_power")
+	if ctx.siphon:
+		boosts *= Tuning.f("casting.siphon_volume")
+	var cap := Tuning.f("casting.channel_power_cap")
+	var homing_k := Tuning.f("homing.power") if homing else 1.0
+	ex["power_channels"] = boosts
+	ex["crescendo"] = crescendo
+	var power := base * minf(boosts, cap) * homing_k
+	spec.power = power
+	spec.charge = charge
+
+	# --- geometry and time
+	var radius := Tuning.f("spell.radius_m." + form) * _size_entry("spell.size_radius", size)
+	radius *= 1.0 + absf(float(body["push"])) * Tuning.f("spell.subject_push_width")
+	radius *= 1.0 + absf(float(contact["push"])) * Tuning.f("spell.payload_push_blast")
+	radius *= 1.0 + absf(float(contact2["push"])) * Tuning.f("spell.payload_push_blast")
+	radius *= pow(charge, Tuning.f("spell.charge_radius_exp"))
+	spec.radius_m = radius
+	spec.duration_s = Tuning.f("spell.duration_s." + form) * (1.0 + Tuning.f("casting.loops_duration_step") * float(loops))
+	spec.bounces = loops if form == "bolt" else 0
+	spec.copies = copies
+	spec.spread_deg = Tuning.f("spell.copy_spread_deg") if copies > 1 else 0.0
+	spec.arc = src.arc
+
+	# --- body physics: speed, mass, momentum. Running is a channel ("רץ: הקליע מקבל את התנע שלך"): the missile keeps the
+	# caster's speed, and the momentum obeys the same cap as the power ("תקרה אחת לכל הקסם"; "ערימת מתאמים").
+	var matter := Tuning.f("spell.missile_mass_kg") * (Tuning.f("spell.mass_floor") + float(e1["mass"])) * _size_entry("spell.size_mass", size)
+	var speed := 0.0
+	var mass := matter * power
+	var channels := boosts
+	var momentum := 0.0
+	if form == "bolt":
+		var v0 := _size_entry("spell.bolt_speed_mps", src.speed_class)
+		var hs := Tuning.f("homing.speed") if homing else 1.0
+		var slow := _size_entry("spell.size_speed", size) * pow(charge, -Tuning.f("spell.charge_speed_exp")) / (1.0 + float(e1["mass"]) * Tuning.f("spell.mass_speed_drag"))
+		var speed0 := v0 * hs * slow
+		speed = speed0
+		mass = matter * v0 * hs * power / maxf(speed0, 1e-6)
+		momentum = mass * speed0
+		if ctx.stance == CastContext.RUNNING:
+			var vel := ctx.caster_velocity if ctx.caster_velocity.is_finite() else Vector3.ZERO
+			var aim_in := ctx.aim_dir if ctx.aim_dir.is_finite() else Vector3.ZERO
+			var fwd := vel.length()
+			var lateral := Vector3.ZERO
+			if not aim_in.is_zero_approx():
+				var aim := aim_in.normalized()
+				fwd = vel.dot(aim)
+				lateral = vel - aim * fwd
+			speed = maxf(0.0, speed0 + fwd)
+			var vmag := sqrt(speed * speed + lateral.length_squared())
+			var carry := vmag / maxf(speed0, 1e-6)
+			channels = boosts * maxf(carry, 1.0)
+			# carried speed boosts with the other channels up to the cap; running away from the aim only slows it
+			momentum = matter * v0 * hs * base * homing_k * minf(channels, cap) * minf(carry, 1.0)
+			if vmag > 1e-6:
+				mass = momentum / vmag
+			ex["carry"] = carry
+			ex["carry_velocity"] = vel
+			ex["carry_lateral"] = lateral
+	elif form == "raise":
+		speed = Tuning.f("spell.raise_speed_mps")
+		momentum = mass * speed
+	spec.speed_mps = speed
+	spec.mass_kg = mass
+	ex["momentum"] = momentum
+	ex["channels"] = channels
+	ex["channels_capped"] = channels > cap
+
+	# --- stance: where it leaves the wand
+	var launch := "forward"
+	if ctx.stance == CastContext.CROUCHING:
+		launch = "low"
+	elif ctx.stance == CastContext.AIRBORNE:
+		launch = "diagonal_down"
+	ex["launch"] = launch
+	ex["lift_caster"] = ctx.stance == CastContext.AIRBORNE and form == "burst"
+
+	# --- world caps ("בדיקת חורים": walls, summons)
+	if form == "wall":
+		ex["topples_walls"] = maxi(0, ctx.active_walls + copies - Tuning.i("duel.max_walls"))
+	if form == "raise" and bool(school(subject).get("summons", false)):
+		ex["summon"] = true
+		ex["max_summons"] = Tuning.i("duel.max_summons")
+		ex["replaces_summons"] = maxi(0, ctx.active_summons + copies - Tuning.i("duel.max_summons"))
+
+	# --- cost ("עלות קסם")
+	var parts: Dictionary = {}
+	parts["base"] = float(school(subject).get("base_cost", 12.0))
+	parts["size"] = _size_entry("mana.size_cost", size)
+	parts["charge"] = charge_cost_of(src)
+	parts["copies"] = float(copies)
+	parts["payload"] = Tuning.f("mana.payload_cost") if drawn_payload else 1.0
+	parts["payload2"] = Tuning.f("mana.payload_cost") if third != "" else 1.0
+	parts["perfect"] = Tuning.f("quality.perfect_cost") if perfect and not homing else 1.0
+	parts["form"] = float(ending(intended).get("cost", 1.0))
+	var reps := ctx.repeats(subject, intended)
+	ex["repeats"] = reps
+	parts["repeat"] = pow(1.0 + Tuning.f("mana.repeat_tax"), float(reps))
+	parts["water"] = Tuning.f("mana.in_water_cost") if ctx.stance == CastContext.IN_WATER and subject == "water" else 1.0
+	parts["siphon"] = Tuning.f("casting.siphon_mana") if ctx.siphon else 1.0
+	parts["echo"] = Tuning.f("mana.echo_cost") if echo else 1.0
+	var cost := 1.0
+	for k: String in parts:
+		cost *= float(parts[k])
+	ex["cost_parts"] = parts
+
+	# focus: drawing drains it live (ManaPool.step); burning makes every non-water/ice spell cost focus.burning_extra more
+	# focus, the drawing and the spark's price alike ("בוער: כל קסם שאינו מים או קרח עולה 20% יותר ריכוז")
+	var mana_now := _num(ctx.mana)
+	var burning := ctx.burning and subject != "water" and subject != "ice"
+	var focus_k := 1.0 + Tuning.f("focus.burning_extra") if burning else 1.0
+	var focus_cost := 0.0
+	if burning:
+		focus_cost += Tuning.f("focus.burning_extra") * stroke_duration(r) * Tuning.f("focus.drain_drawing_per_s")
+	# the spark floor: at zero mana a small Burst is always castable, paid in focus ("רצפה של ניצוץ: גם במאנה אפס").
+	# With mana left, the debt rule applies instead ("הטלה בחוב"). Its focus price carries the burst's own factors
+	# (charge, copies, repeat tax...), so spamming sparks is no cheaper than spamming bursts ("ספאם של Burst").
+	var spark := not blood and size == RecognitionResult.Size.SMALL and intended == "burst" and not drawn_payload \
+		and mana_now < Tuning.f("mana.spark_below") and mana_now < cost
+	ex["spark"] = spark
+	ex["paid_in_blood"] = blood
+	if spark:
+		var ratio := 1.0
+		for k: String in parts:
+			if not (k in ["base", "size", "form", "payload", "payload2"]):
+				ratio *= float(parts[k])
+		var spark_focus := Tuning.f("focus.spark_cost") * ratio
+		ex["spark_focus"] = spark_focus
+		focus_cost += spark_focus * focus_k
+		spec.mana_cost = 0.0
+		spec.blood_debt = 0.0
+	elif blood:
+		# the blood school casts in debt on purpose and pays less for it: the whole price is blood, none of it mana
+		var price := cost * Tuning.f("blood.debt_rate")
+		ex["blood_price"] = price
+		spec.mana_cost = 0.0
+		spec.blood_debt = price
+	else:
+		spec.mana_cost = cost
+		spec.blood_debt = maxf(0.0, cost - maxf(mana_now, 0.0))   # cast in debt: the shortfall bleeds from the casting arm
+	spec.focus_cost = focus_cost
+	if intended == "beam":
+		if blood:
+			ex["beam_blood_per_s"] = float(ex["blood_price"]) * Tuning.f("beam.drain_cost_per_s")
+			ex["beam_mana_per_s"] = 0.0
+		else:
+			ex["beam_mana_per_s"] = cost * Tuning.f("beam.drain_cost_per_s")
+
+	# --- the casting outcome
+	spec.quality = quality
+	spec.perfect = perfect
+	spec.backfire = backfire
+	ex["wand_damage"] = backfire
+	spec.homing = homing
+	spec.hand = ctx.hand
+
+	# --- identity: parts, name, colour
+	spec.subject = subject
+	spec.payload = payload
+	spec.form = form
+	spec.polarity = subj_g.polarity if subj_g != null else RecognitionResult.Polarity.NORMAL
+	spec.size_class = size
+	var combo := combo_of(subject, payload)
+	spec.combo = String(combo.get("name", ""))
+	if not combo.is_empty():
+		ex["combo_result"] = String(combo.get("result", ""))
+	var rule := order_rule(subject, payload)
+	if rule != "":
+		ex["order_rule"] = rule
+	spec.name = spell_name(subject, payload, form, subj_flip < 0.0, third, size)
+	spec.color = Color.html(String(school(subject).get("color", "#ffffff")))
+	spec.set_meta(META, ex)
+	return spec
+
+
+## "Steam Lance": the combo word (or the subject's adjective, "-payload adjective" when the pair has no name) + the
+## form's noun. When the doc makes the two orders different spells, the order rule's name wins ("Firestorm Burst" for air
+## then fire, "Blastfire Burst" for fire then air: "הסדר קובע"). A read third glyph adds its adjective ("Charged Fire
+## Lance"). A reversed subject takes the form's noun_reversed if it has one ("Stone Pit"), else "Inverse ...". A size
+## class with a size word (data/interactions.json size_words) leads the name: a large M flicked is a "Great Fire Lance".
+static func spell_name(subject: String, payload: String, form: String, reversed: bool, third: String = "",
+		size: int = RecognitionResult.Size.MEDIUM) -> String:
+	var e := ending(form)
+	var noun := String(e.get("noun", form.capitalize()))
+	var flipped_noun := reversed and e.has("noun_reversed")
+	if flipped_noun:
+		noun = String(e["noun_reversed"])
+	var words := adjective(subject)
+	if payload != "" and payload != subject:
+		var rule := order_entry(subject, payload)
+		var combo := combo_of(subject, payload)
+		if rule.has("name"):
+			words = String(rule["name"])
+		elif not combo.is_empty():
+			words = String(combo["name"])
+		else:
+			words = "%s-%s" % [adjective(subject), adjective(payload)]
+	if third != "":
+		words += " " + adjective(third)
+	var n := "%s %s" % [words, noun]
+	if reversed and not flipped_noun:
+		n = "Inverse " + n
+	var size_word := size_word_of(size)
+	if size_word != "":
+		n = "%s %s" % [size_word, n]
+	return n
+
+
+## The word a size class puts before the spell name ("" for none): data/interactions.json size_words.
+static func size_word_of(size: int) -> String:
+	_load()
+	var key: String = RecognitionResult.Size.keys()[clampi(size, 0, RecognitionResult.Size.size() - 1)]
+	return String(_size_words.get(key, ""))
+
+
+## Compose, pay and remember in one step (what the host does at release). pool may be null (no resources tracked).
+static func cast(r: RecognitionResult, ctx: CastContext, pool: ManaPool = null) -> SpellSpec:
+	if pool != null:
+		pool.sync(ctx)
+	var spec := compose(r, ctx)
+	if spec == null:
+		return null
+	if pool != null:
+		pool.spend(spec)
+	ctx.record(spec, r)
+	return spec
