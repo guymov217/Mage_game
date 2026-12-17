@@ -252,8 +252,9 @@ at commit `f2b6264f9ab89fabc266914c3654685d68c5a39b` (CC0 1.0):
 
 - rubberduck, *80 CC0 RPG SFX*: `item_stone_01` and `stones_01`-`03` (stone block clacks, with the column
   crash's `bfh1_rock_falling_01/04/07` and `bfh1_rock_hit_01` from *75 CC0 breaking/falling/hit sfx*);
-  `item_wood_01`-`03`, `wood_03` and `wood_05` (the wood clicks of the wooden blocks); `item_stone_03/04`
-  (the stone tick in the ice blocks).
-- Kenney, *Impact Sounds* (CC0): `impactWood_light_000`-`004` and `impactWood_medium_000`-`004` (the
-  wooden-block knocks), `impactGlass_medium_000`-`004` (the thick glass knocks of the ice blocks).
+  `item_wood_01`-`03`, `wood_01`, `wood_02`, `wood_04` and `wood_05` (the wooden-block thocks: dry real wood
+  knocks over themselves at a bigger size); `item_stone_02`-`04` (small stones landing as the fire impact's
+  embers).
+- *75 CC0 breaking/falling/hit sfx* (same pack): `bfh1_glass_falling_01`-`04`, `bfh1_glass_breaking_01`-`04`
+  and `bfh1_glass_breaking_06` (the ice pieces: noisy real glass pieces, the ones that ring left out).
 - Kenney, *RPG Audio* (CC0): `footstep00`, `footstep05` and `footstep01` (the walk's other three steps).
