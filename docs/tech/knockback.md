@@ -3,8 +3,9 @@
 Guy's order (CLAUDE.md, "EVERY HIT KNOCKS THE VICTIM BACK"; his words: "פגיעות בשחקן אמורות לגרום להדף בנפגע. תלוי בעוצמת הקסם,
 ובפיצוץ"). A spell that hits a wizard pushes his body physically: real impulses on the ragdoll parts of Wrecksmith's Fighter,
 never a teleport, never a canned animation. This file is the model, the numbers (every one in data/tuning.json `knockback.*`,
-`impl: true`, with its DESIGN section) and the plan. Behaviour lives in one new script (scripts/spells/knockback.gd) with the
-smallest hooks in the hit path; nothing in Fighter.apply_hit.
+`impl: true`, with its DESIGN section), the plan (sections 1-7, written before the build) and what was built and measured
+(section 8: where the build differs from the plan, section 8 wins). Behaviour lives in scripts/spells/knockback.gd (the bodies)
+and scripts/spells/knockback_model.gd (the numbers) with the smallest hooks in the hit path; nothing in Fighter.apply_hit.
 
 DESIGN sources: the element table ("כל אלמנט הוא תכונה פיזיקלית": water "קהה חלש + הדף", air "הדף, ומעט חתך"), "הסדר קובע" (fire
 then air = "כדור אש שמתפוצץ לגל הדף"), the movement parameters (size, speed, charge x1..x2.5, "Perfect cast"), "עמידה" ("Burst
@@ -272,3 +273,92 @@ reach, then `Knockback.blast_loose(ev, holder)` once.
 - The audit probe re-run after the build: its table must land in section 2.4's targets; renders for Guy (one at a time):
   small / medium / great bolt side by side, a Burst at three distances, a bolt in a jump, TK beside air, a wizard thrown into the
   wood screen.
+
+## 8. Built (branch combat/knockback) and measured
+
+### 8.1 What changed
+
+| file | change |
+| --- | --- |
+| scripts/spells/knockback_model.gd (new, `KnockbackModel`) | the numbers alone (school_k, push_scale, event_k, hit_P, blast_P, soft_dv, tier_of): the pure-logic suite runs it with no scene |
+| scripts/spells/knockback.gd (new, `Knockback extends Node`) | on_hit / on_blast / blast_loose, the tiers, the point share and turn, TK grip and throw, the Ward hook (`Knockback.ward_check`), and the node (one per courtyard): grips, flights, props and wizards struck, landings, the no-juggling guard |
+| scripts/spells/spell_hits.gd | one line in `apply`, before `f.apply_hit`: `Knockback.on_hit(ev, f, part, h.impulse, h.point)` |
+| scripts/spells/hit_queue.gd | one line in `push_area`: `Knockback.on_blast(ev, f)` |
+| scripts/ordan/courtyard.gd | `knock = Knockback.attach(self)` next to HitQueue |
+| scripts/fighter/fighter.gd | **`reel(v, t, turn)`** (section 3's fallback, outside apply_hit): 4 vars, the function, 4 lines in `control` (his locomotion goes with the push for `t`, easing to nothing; the gait steps by his speed) and 2 in the upright balance (an off-centre push turns his trunk and he comes back). Inactive unless Knockback calls it |
+| scripts/contracts/hit_event.gd | **contract change (the lead's OK needed)**: `var push: float = 0.0` and `"push"` in to_dict. 0 = the school's own push (not NAN as planned: JSON-safe on the wire); else the executor's `Knockback.push_scale(spec.push, spec.perfect, ranked)` (payload push, < 0 pulls, perfect outside ranked) |
+| data/tuning.json | knockback.* (section 2) plus `rock_reel_s` 0.25, `turn_max_rad` 0.5, `loose_ref_kg` 60; `impact_J_k` 0.12 -> 0.15 |
+| docs/DESIGN.md | the rule in "החלטות על פיזיקה והרס", the element table's push factors, the Ward and jump rows, fire-then-air's blast wave ("החלטה של גיא") |
+
+### 8.2 How the build differs from the plan
+
+- **The 3.7 m "saturation" was the courtyard's wall**, not the body: the audit pushed from spawn B (x = 6) toward +x, and the
+  east wall is at x = 10. On open ground (the audit and the tests now use x = 6 along +z: 13 m clear) the throw goes 4.7 m for the
+  great fire bolt and 8.4 m at the 8 m/s cap; the wall stops anything past it (tested: never outside the courtyard).
+- **Stagger: `Fighter.reel`** (the cliff of section 3). Impulses alone are eaten by his standing balance; with reel his feet go
+  with the push for reel_s (0.6 s), easing to nothing, and he steps back on his own legs: 1.20 m/s -> 0.41 m, 2.09 m/s -> 0.69 m,
+  standing.
+- **Rock: a short reel (rock_reel_s 0.25 s) with the feet planted**: impulses alone moved him 1 cm; with it the trunk sways 9 cm
+  and he squares his feet under it (Wizard._square_feet moves them up to 8 cm).
+- **Turn**: the point share goes into the trunk at the hit point (on a limb: the lever from the trunk's middle), and its yaw
+  speed (from the trunk's own inverse inertia) x half reel_s, held to turn_max_rad, is given to his balance as a turn that comes
+  back: a medium bolt on the right shoulder turns him 26 degrees, on the chest 4.
+- **Lift cap** counts his own rise: the push may not take his trunk past vy_max (4.5 m/s) up, a jump's speed included (a great
+  bolt in a jump threw him over the 4 m wall before this).
+- **Not-spell hits are not pushed by Knockback**: a HitEvent with no school (a falling column, rubble, a map trap) is a body
+  that pushes him by its real contact, as missiles do, and keeps Wrecksmith's own blow nudge in apply_hit (pushing again
+  counted it twice, and moved test_verify_p3_1's column case off its mark). Blasts push whatever their school.
+- **Wizard on wizard**: a sphere about the flying trunk (ahead by two steps) on the bodies' layer; the one met is struck
+  (min(40, 4 x speed) N s, blunt, may not sever), taken off his feet (Wrecksmith's flying_hits) and pushed with half the flier's
+  momentum through the same push.
+- **impact_J_k 0.15** (0.12 planned): a body thrown at 5 m/s breaks the wood screen (140 hp), at 7.5 m/s a marble column (450).
+- **Telekinesis** grips for every tier (lifted 0.8 m/s, held still), then throws the whole body as one piece; gripped again
+  within its 2 s it only throws.
+
+### 8.3 Measured (tests/knockback_audit.gd, the same cases as section 1, open ground)
+
+| case | J (N s) | push dv (m/s) | tier | trunk peak (m) | d at 0.25 / 1 / 3 s (m) | feet (m) | in the air (s) | turn (deg) | states |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| small fire bolt | 12.6 | 0.491 | rock | 0.09 | 0.08/0.08/0.09 | 0.08 | 0.00 | 0 | [] |
+| medium fire bolt | 31.0 | 1.204 | stagger | 0.41 | 0.25/0.41/0.41 | 0.41 | 0.00 | 4 | [] |
+| great charged fire bolt | 138.0 | 5.352 | fly | 4.68 | 1.34/4.62/4.21 | 4.60 | 0.61 | 180 | [down@0.01, rising@2.02] |
+| great charged earth bolt | 386.4 | 8.0 | fly | 8.44 | 2.00/7.12/8.10 | 8.35 | 0.89 | 180 | [down@0.01, rising@2.02] |
+| medium air bolt | 24.8 | 2.094 | stagger | 0.69 | 0.44/0.69/0.69 | 0.69 | 0.00 | 4 | [] |
+| medium fire bolt, right shoulder | 31.0 | 1.204 | stagger | 0.41 | 0.25/0.41/0.40 | 0.40 | 0.00 | 26 | [] |
+| great charged fire bolt, in a jump | 138.0 | 6.71 | fly | 8.47 | 1.85/6.62/8.47 | 8.88 | 1.14 | 168 | [down@0.01, rising@2.02] |
+| medium fire bolt, in a jump | 31.0 | 1.806 | stagger | 1.54 | 0.61/1.53/1.50 | 1.41 | 0.63 | 6 | [] |
+| Burst M at 0.5 m | 24.0 | 2.579 | knockdown | 1.75 | 0.65/1.75/1.20 | 1.33 | 0.00 | 66 | [rising@1.41, stand@2.91] |
+| Burst M at 1.5 m | 24.0 | 1.222 | stagger | 0.41 | 0.25/0.41/0.41 | 0.40 | 0.00 | 4 | [] |
+| Burst M at 3.0 m | 24.0 | 0 | none (outside r) | 0.00 | 0.00/0.00/0.00 | 0.00 | 0.00 | 0 | [] |
+| Burst L charged at 0.5 m | 106.7 | 8.0 | fly | 6.43 | 2.04/6.42/6.43 | 5.54 | 0.48 | 180 | [dead@1.43] |
+| Burst L charged at 1.5 m | 106.7 | 7.252 | fly | 6.16 | 1.87/6.10/6.16 | 5.33 | 0.51 | 175 | [] |
+| Burst L charged at 3.0 m | 106.7 | 4.674 | knockdown | 3.29 | 1.18/3.29/2.74 | 2.89 | 0.00 | 179 | [rising@1.41, stand@2.91] |
+| Burst M at 0.5 m, in a jump | 24.0 | 3.869 | knockdown | 5.21 | 1.08/3.96/4.70 | 4.46 | 1.05 | 179 | [rising@1.41, stand@2.91] |
+
+Against section 2.4's targets: rock 9 cm (3-15) and he squares his feet under it; stagger 0.41 / 0.69 m (0.3-0.9) standing;
+knockdown (Burst M at 0.5 m) 1.75 m, rising at 1.41 s, standing at 2.91 s (1.0-2.5 m, ~3 s); fly 4.7 m (great fire), 8.4 m at
+the cap (great earth: the target said 3-7 m; the cap is 8 m/s, so the most is ~8.5 m of an 18 m courtyard, and the walls stop
+him), 0.6-0.9 s in the air, rising at 2.02 s. In the air: a medium bolt 1.54 m against 0.41 standing (x3.7), a great one 8.5
+against 4.7 (x1.8, the cap). Harm is unchanged by the push except where a landing or a wall adds Wrecksmith's own blows (the
+Burst L kill at 0.5 m is the blast's shock and wounds, as on main: section 4).
+
+### 8.4 Tests
+
+- tests/data/test_knockback_math.gd (run_suites, 4 tests): the formula on numbers (small / medium / great fire = rock / stagger /
+  fly at 0.49 / 1.20 / 5.35 m/s), size and charge raise it, school factors and "air and water push more than their damage",
+  the executor's factor, pull, perfect only outside ranked, falloff monotone and 0 at and past r, soft cap, Ward half, air x1.5,
+  the thresholds.
+- tests/test_ordan_knockback.gd (gate, 7 tests): the three tiers on the body (rock 3-15 cm feet < 12 cm never down; stagger
+  0.3-0.9 m, feet stepped, standing; fly down within 0.1 s, >= 0.4 s airborne, 3-9 m, rises; the push grows with momentum),
+  airborne further (x1.4 at least; measured x3.7), a Burst at 0.5 / 1.5 / 3 m (knockdown 1.77 m / stagger 0.41 m / nothing,
+  away from the centre), air / water / fire of the same momentum (air 1.24 m 16.4 hp, water 0.60 m 18.1 hp, fire 0.41 m 20.6
+  hp), Ward half (dv x0.5, 0.10 m), shoulder turn (26 vs 4 degrees), thrown into the wood screen breaks it, the caps (8 m/s, up
+  <= 4.5 + the jump's, inside the courtyard), the dead pushed as ragdolls, TK lifts before it throws, no juggling, the same push
+  every run, a flier knocks over the wizard he meets.
+
+### 8.5 On the wire (no net code: the spell net layer is not on main)
+
+The host decides every push (Knockback runs where HitQueue runs). What a guest needs, per pushed wizard: the proposed
+`NetMsg.KNOCK = "knock"` `{"f": fighter id, "P": [x, y, z] (the whole-body push, N s, 0.1), "at": hit point (0.01), "tier": 0..3,
+"turn": rad (0.001), "t": host time}` (about 40 bytes), plus one `{"f", "grip": true, "t"}` at a TK grip's start; props a flier
+breaks already go as the map's own messages (Breakable "mapb"), landing blows as hits. HitEvent.push rides in HitEvent.to_dict.

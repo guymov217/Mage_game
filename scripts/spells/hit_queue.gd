@@ -64,6 +64,7 @@ func push(ev: HitEvent, f: Fighter, part: VoxelPart, J := -1.0, face: Variant = 
 
 ## Every part an area HitEvent reaches on `f` (SpellHits.area), queued.
 func push_area(ev: HitEvent, f: Fighter) -> int:
+	Knockback.on_blast(ev, f)   # (the blast throws him away from its centre, all of him this step: docs/tech/knockback.md)
 	var n := 0
 	for a: Dictionary in SpellHits.area(ev, f):
 		push(ev, f, a.part, float(a.J), a.face)

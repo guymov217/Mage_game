@@ -382,13 +382,16 @@
   "knockback.part_dv_max": {"value": 12.0, "impl": true, "doc": "בדיקת חורים (cap): the most speed a push gives one part, a limb or a severed piece (m/s) (docs/tech/knockback.md)"},
   "knockback.point_share": {"value": 0.25, "impl": true, "doc": "הדף (a hit high on the shoulder turns him): this share of a point hit's push lands at the hit point on the struck part, the rest on the body by mass (docs/tech/knockback.md)"},
   "knockback.turn_max_radps": {"value": 6.0, "impl": true, "doc": "הדף: the most turn a push puts into his trunk (rad/s; Wrecksmith STRUCK_W is 4 for a blow) (docs/tech/knockback.md)"},
+  "knockback.turn_max_rad": {"value": 0.5, "impl": true, "doc": "הדף (a hit high on the shoulder turns him): standing, the most an off-centre hit turns his trunk (rad) before his balance brings him back (Fighter.reel; the turn is its point share's yaw speed x half of reel_s) (docs/tech/knockback.md)"},
   "knockback.down_s": {"value": [1.4, 2.0], "impl": true, "doc": "גוף מווקסלים (נפילה וקימה): how long a knockdown / a throw keeps him down before he rises (Fighter.fall) (docs/tech/knockback.md)"},
   "knockback.reel_s": {"value": 0.6, "impl": true, "doc": "הדף: a stagger lets his feet off the sand to step for this long (Wrecksmith's push kick: Combat, feet swing + daze) (docs/tech/knockback.md)"},
+  "knockback.rock_reel_s": {"value": 0.25, "impl": true, "doc": "הדף: a rock lets his hips go with the push this long, his feet planted (Fighter.reel), so he sways 3-15 cm and comes back over his feet (docs/tech/knockback.md)"},
   "knockback.flight_s": {"value": 1.5, "impl": true, "doc": "החלטות על פיזיקה והרס: a wizard knocked down or thrown is followed this long for what he hits (thrown_t) (docs/tech/knockback.md)"},
   "knockback.impact_min_mps": {"value": 6.0, "impl": true, "doc": "פציעות משפיעות: a flight counts as a landing on a wall, a prop, a wizard or the floor from this peak speed (Wrecksmith Social.flying_hits: 6) (docs/tech/knockback.md)"},
-  "knockback.impact_J_k": {"value": 0.12, "impl": true, "doc": "כל דבר במפה נשבר: a thrown wizard strikes a Breakable with this x his mass x his speed into it (N s) (docs/tech/knockback.md)"},
+  "knockback.impact_J_k": {"value": 0.15, "impl": true, "doc": "כל דבר במפה נשבר: a thrown wizard strikes a Breakable with this x his mass x his speed into it (N s): at 5 m/s a wood screen breaks (140 hp), at 7.5 m/s a marble column (450) (docs/tech/knockback.md)"},
   "knockback.body_hit": {"value": [4.0, 40.0], "impl": true, "doc": "החלטות על פיזיקה והרס: a thrown wizard landing on another: a blow of first x speed, at most second (N s; Wrecksmith Social.flying_hits) (docs/tech/knockback.md)"},
   "knockback.loose_k": {"value": 1.5, "impl": true, "doc": "גפיים כרותות וגופות הן משאב: a severed part or loose rubble in a blast gets this x the speed a wizard there would (light things fly further), capped by part_dv_max (docs/tech/knockback.md)"},
   "knockback.tk_grip_s": {"value": 0.35, "impl": true, "doc": "טלקינזיס (CLAUDE.md: grips then throws): a telekinetic hit holds him this long (s), lifted and still, before the throw (docs/tech/knockback.md)"},
+  "knockback.loose_ref_kg": {"value": 60.0, "impl": true, "doc": "גפיים כרותות וגופות הן משאב: a severed part or loose rubble in a blast gets loose_k x the speed a wizard of this mass would get there (a wizard weighs 59.3 kg) (docs/tech/knockback.md)"},
   "knockback.tk_float_mps": {"value": 0.8, "impl": true, "doc": "טלקינזיס: how fast the grip lifts him off his feet while it holds (m/s) (docs/tech/knockback.md)"}
 }

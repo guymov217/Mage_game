@@ -32,7 +32,7 @@ func _ready() -> void:
 		["bolt_great_earth", "bolt", "earth", 1.4 * 3.2 * 30.0 * 2.875, 0.0, 0.0, "torso", false],
 		["bolt_medium_air", "bolt", "air", 0.4 * 1.8 * 30.0 * 1.15, 0.0, 0.0, "torso", false],
 		["bolt_medium_shoulder", "bolt", "fire", 0.5 * 1.8 * 30.0 * 1.15, 0.0, 0.0, "upper_r", false],
-		["bolt_great_air_jump", "bolt", "fire", 0.5 * 3.2 * 30.0 * 2.875, 0.0, 0.0, "torso", true],
+		["bolt_great_jump", "bolt", "fire", 0.5 * 3.2 * 30.0 * 2.875, 0.0, 0.0, "torso", true],
 		["bolt_medium_jump", "bolt", "fire", 0.5 * 1.8 * 30.0 * 1.15, 0.0, 0.0, "torso", true],
 		["burst_m_0.5", "blast", "fire", 24.0, 2.4, 0.5, "", false],
 		["burst_m_1.5", "blast", "fire", 24.0, 2.4, 1.5, "", false],
@@ -81,8 +81,9 @@ func _run() -> void:
 
 func _case(c: Array) -> void:
 	seed(11)
-	var spawn: Vector3 = (court.spawns[1] as Marker3D).position
-	var foe: Vector3 = (court.spawns[0] as Marker3D).position
+	# (Clear ground ahead of the push: 13 m of open courtyard along +z at x = 6, no column, wall or fountain in the way.)
+	var spawn := Vector3(6.0, 0.0, -5.5)
+	var foe := Vector3(6.0, 0.0, -20.0)
 	var w := Wizard.spawn(court, spawn, foe, Color(0.4, 0.2, 0.2), 1, "fire", "Victim", "adept")
 	var f := w.f
 	await _steps(SETTLE_STEPS)
@@ -100,14 +101,14 @@ func _case(c: Array) -> void:
 	var feet0 := _feet(f)
 	var fwd0 := tor.global_transform.basis.z
 	var air_y := p0.y
-	# The hit: from the foe's side (-x toward +x), at chest height.
+	# The hit: from the foe's side (-z toward +z), at chest height.
 	var ev := HitEvent.new()
 	ev.school = c[2]
 	var el: Dictionary = Grammar.element(ev.school)
 	ev.heat = 0.0   # (the element's side is not measured here: no fire spot to slow the run)
 	ev.kind = "blunt"
 	var J: float = c[3]
-	var dir := Vector3(1, 0, 0)
+	var dir := Vector3(0, 0, 1)
 	if c[1] == "proto":
 		_proto(f, float(c[3]), mass)
 	elif c[1] == "bolt":
@@ -120,7 +121,7 @@ func _case(c: Array) -> void:
 		landed = 0
 		court.hits.push(ev, f, part)
 	else:
-		var centre := Vector3(tor.global_position.x - float(c[5]), tor.global_position.y, tor.global_position.z)
+		var centre := Vector3(tor.global_position.x, tor.global_position.y, tor.global_position.z - float(c[5]))
 		ev.point = centre
 		ev.radius_m = c[4]
 		ev.velocity = dir * 12.0
@@ -137,6 +138,8 @@ func _case(c: Array) -> void:
 	var yaw_max := 0.0
 	var d_025 := 0.0
 	var d_1 := 0.0
+	var d_peak := 0.0
+	var air_s := 0.0
 	var n := int(FOLLOW_S * 120.0)
 	for i in n:
 		await get_tree().physics_frame
@@ -153,6 +156,13 @@ func _case(c: Array) -> void:
 			states.append("%s@%.2f" % [f.state, float(i + 1) / 120.0])
 			last_state = f.state
 		var dh := Vector2(tor.global_position.x - p0.x, tor.global_position.z - p0.z).length()
+		d_peak = maxf(d_peak, dh)
+		var low := INF
+		for q: VoxelPart in f.parts:
+			if is_instance_valid(q) and not q.severed:
+				low = minf(low, q.global_position.y - q.half_ext.length())
+		if low > 0.05:
+			air_s += 1.0 / 120.0
 		if i + 1 == 30:
 			d_025 = dh
 		if i + 1 == 120:
@@ -163,8 +173,10 @@ func _case(c: Array) -> void:
 		"peak_h_mps": snappedf(peak_h, 0.01), "peak_up_mps": snappedf(peak_v, 0.01), "rise_m": snappedf(top - (air_y if airborne else p0.y), 0.01),
 		"d_0.25": snappedf(d_025, 0.01), "d_1": snappedf(d_1, 0.01), "d_3": snappedf(Vector2(p1.x - p0.x, p1.z - p0.z).length(), 0.01),
 		"feet_d_3": snappedf(Vector2(feet1.x - feet0.x, feet1.z - feet0.z).length(), 0.01), "yaw_deg": snappedf(yaw_max, 0.1),
-		"stagger_max": snappedf(stagger_max, 0.01), "states": states, "dmg": snappedf(dmg, 0.1), "landed": landed, "alive": f.alive}
+		"stagger_max": snappedf(stagger_max, 0.01), "d_peak": snappedf(d_peak, 0.01), "air_s": snappedf(air_s, 0.01),
+		"tier": (Knockback.TIER_NAMES[int(court.knock.record[-1].tier)] if not court.knock.record.is_empty() and court.knock.record[-1].f == f else "-"), "states": states, "dmg": snappedf(dmg, 0.1), "landed": landed, "alive": f.alive}
 	out.append(r)
+	print("KB %-22s %-9s dv=%s peak=%.2f air=%.2f" % [c[0], r.tier, str(court.knock.record[-1].dv) if not court.knock.record.is_empty() else "-", d_peak, air_s])
 	print("KB %-22s J=%6.1f  dv(mom)=%.2f  peak_h=%.2f up=%.2f rise=%.2f  d(.25/1/3)=%.2f/%.2f/%.2f feet=%.2f yaw=%.0f stagger=%.2f states=%s dmg=%.1f" % [
 		c[0], J, float(r.dv_mom), peak_h, peak_v, float(r.rise_m), d_025, d_1, float(r["d_3"]), float(r.feet_d_3), yaw_max, stagger_max, states, dmg])
 	if Combat.current != null:
@@ -177,7 +189,7 @@ func _proto(f: Fighter, dv: float, mass: float) -> void:
 	dmg = 0.0
 	landed = 0
 	f.push_t = 0.3
-	var dir := Vector3(1, 0, 0)
+	var dir := Vector3(0, 0, 1)
 	if dv < 2.5:
 		# Standing (Wrecksmith's push kick, Combat: the whole of him goes back with it, his feet let off the sand to stumble):
 		# every part by its mass, a little lift; a stagger also swings his feet (he steps), a rock does not.

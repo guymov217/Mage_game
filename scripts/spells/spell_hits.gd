@@ -98,6 +98,7 @@ static func apply(ev: HitEvent, f: Fighter, part: VoxelPart, J := -1.0, face: Va
 	var h := hit_dict(ev, part, J, face, sever)
 	var res: Dictionary = {}
 	if float(h.impulse) > 0.0:
+		Knockback.on_hit(ev, f, part, float(h.impulse), h.point)   # (every hit pushes him: docs/tech/knockback.md; blasts: HitQueue.push_area)
 		res = f.apply_hit(part, h)
 		if ev.radius_m > 0.0 and f.alive and (part == f.torso or part == f.head) and float(h.impulse) >= Tuning.f("spell.blast_shock_min_J"):
 			f.blast_shock(part, float(h.impulse))   # (the shock goes through the trunk and the skull: Throwables.blast)

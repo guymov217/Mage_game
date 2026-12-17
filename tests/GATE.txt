@@ -67,6 +67,7 @@ test_ordan_courtyard
 test_ordan_column_topple
 test_ordan_spell_hits
 test_ordan_spell_never_hollow
+test_ordan_knockback
 test_verify_p3_1
 test_verify_p3_1_foot
 test_verify_p3_1_warm
