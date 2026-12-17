@@ -413,3 +413,29 @@ func _run_det() -> Array:
 	_done(c)
 	await _frames(5)
 	return out
+
+
+## A cancel right after the press, the pen barely moved (what the recognizer reads as an Echo): what does it cost?
+func test_v_cancel_before_drawing_anything() -> void:
+	var c := _court()
+	await _frames(60)
+	var cs := c.casting
+	var p := cs.pool
+	var ev := await _cast(c, stroke("M", "bolt", 0.4, 0.4, 4747))
+	t.check(ev != null, "a Great fire bolt (%.2f mana)" % (ev.spec.mana_cost if ev != null else 0.0))
+	await _frames(240)
+	p.mana = Tuning.f("mana.max")
+	await _button(MOUSE_BUTTON_RIGHT, true)
+	_motion(Vector2(2, 1))
+	await _frames(2)
+	_motion(Vector2(1, 2))
+	await _frames(2)
+	var m0 := p.mana
+	await _button(MOUSE_BUTTON_MIDDLE, true)
+	await _button(MOUSE_BUTTON_MIDDLE, false)
+	await _button(MOUSE_BUTTON_RIGHT, false)
+	await _frames(2)
+	var est: SpellSpec = cs.last_cancel.get("estimate")
+	print("   cancel after a 3 px wiggle: estimate %s (%.2f mana, echo %s), mana lost %.2f" % [est.name if est != null else "-", est.mana_cost if est != null else 0.0, str(bool(Grammar.extras(est).get("echo", false))) if est != null else "-", m0 - p.mana])
+	t.check(m0 - p.mana < 1.0, "a cancel before anything was drawn costs (almost) no mana (%.2f)" % (m0 - p.mana))
+	_done(c)
