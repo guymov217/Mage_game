@@ -302,7 +302,8 @@
   "trace.comma_flash_gain": {"value": 1.6, "impl": true, "doc": "פרמטרי התנועה: שרשור: the line's brightness at the blink, x (1 + this)"},
 
   "casting.live_read_s": {"value": 0.08, "impl": true, "doc": "מהלך הטלה (\"כשהמזהה בטוח מעל 60%, הקו נצבע\"): the live reading (Recognizer.live, ~0.6 ms) runs at most this often while drawing, and only when the pen has moved"},
-  "casting.live_stable_reads": {"value": 2, "impl": true, "doc": "מהלך הטלה: the trace takes a school's colour after this many live readings in a row lead with it above casting.color_confidence (a half-drawn square that reads as a wave for one frame does not flash blue)"},
+  "casting.live_stable_reads": {"value": 2, "impl": true, "doc": "מהלך הטלה: the trace takes a school's colour after this many live readings in a row lead with it above casting.color_confidence (a half-drawn square that reads as a wave for one frame does not flash blue), or at once above casting.live_sure_confidence"},
+  "casting.live_sure_confidence": {"value": 0.8, "impl": true, "doc": "מהלך הטלה: a live reading this sure colours the trace at once (a quick M is read only as its last leg is drawn: two readings would come after the release)"},
   "casting.live_min_len_frac": {"value": 0.1, "impl": true, "doc": "מהלך הטלה: a part shorter than this (pen path, x the screen height) is not read live yet"},
   "casting.live_tail_straightness": {"value": 0.93, "impl": true, "doc": "מהלך הטלה / הסיומים: a part that runs this straight (chord / path length) is a flick, not yet a glyph: it keeps the previous part's colour (an ending after a charge is the glyph's own)"},
 

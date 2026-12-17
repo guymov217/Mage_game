@@ -5,7 +5,8 @@ extends Node
 ## draw through the same signals).
 ##   While drawing (stroke_started .. release): every casting.live_read_s, when the pen has moved, Recognizer.live() reads
 ##   the part drawn since the last comma (~0.6 ms). Once the same school leads casting.live_stable_reads times in a row above
-##   casting.color_confidence, the trace's current part takes that school's colour (data/schools.json); white-gold before.
+##   casting.color_confidence (or once above casting.live_sure_confidence), the trace's current part takes that school's
+##   colour (data/schools.json); white-gold before.
 ##   The trace is in the world: the foe sees the same colour. A stop of casting.comma_pause_s blinks the line (trace.flash)
 ##   and starts a new part (the next glyph of a chain, or the ending after a charge): a chain reads in two colours; a part
 ##   that is still a straight flick keeps the previous part's colour (an ending is its glyph's own).
@@ -138,7 +139,8 @@ func _live() -> void:
 			_lead_n = 1
 	else:
 		_lead_n = 0
-	if _lead_n >= Tuning.i("casting.live_stable_reads") and part_schools[part] != _lead:
+	var sure := _lead_n >= 1 and float(r.get("confidence", 0.0)) >= Tuning.f("casting.live_sure_confidence")
+	if (_lead_n >= Tuning.i("casting.live_stable_reads") or sure) and part_schools[part] != _lead:
 		part_schools[part] = _lead
 		tr.set_part_color(part, school_color(_lead))
 
