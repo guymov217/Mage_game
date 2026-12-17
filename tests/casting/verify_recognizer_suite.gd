@@ -17,9 +17,9 @@ extends OrdanTest
 ## Deterministic: one seeded RandomNumberGenerator per test.
 
 const SCREEN := Vector2(1600, 900)
-const MVP := ["M", "wave", "square", "spiral", "triangle", "C"]
+const MVP := ["M", "wave", "square", "spiral", "triangle", "C", "barb"]
 const LAUNCH := ["M", "wave", "square", "spiral", "triangle", "Z", "C", "omega", "horseshoe", "eye", "crescent", "star",
-	"heart", "drop", "infinity", "hourglass"]
+	"heart", "drop", "infinity", "hourglass", "barb"]
 const MVP_ENDINGS := ["burst", "bolt", "beam", "wall", "rune"]
 const MODES := ["frame60", "frame144", "motion60"]
 
@@ -115,6 +115,16 @@ func _skeleton(sym: String) -> Dictionary:
 			for k in 17:
 				var t2 := TAU * float(k) / 16.0
 				c.append([0.5 + 0.5 * sin(t2), 0.5 - 0.27 * sin(2.0 * t2), 1 if k == 0 or k == 16 else 0])
+		"barb":
+			# cut and barb: a long rising cut from the bottom-right curving up to a point at the top-left (the belly
+			# toward the top-right, deeper or flatter), then a short sharp barb back down-right into its hollow
+			var bow := rng.randf_range(0.08, 0.2)
+			for k in 7:
+				var t5 := float(k) / 6.0
+				c.append([1.0 - t5 + bow * sin(PI * t5), 1.0 - t5 - bow * sin(PI * t5), 1 if k == 0 or k == 6 else 0])
+			var blen := rng.randf_range(0.47, 0.67)
+			var bang := deg_to_rad(41.0 + rng.randf_range(-12.0, 12.0))
+			c.append([blen * cos(bang), blen * sin(bang), 1])
 		_:
 			push_error("verify: no skeleton for " + sym)
 	var pts := PackedVector2Array()
@@ -623,7 +633,7 @@ func test_a2_noise_sensitivity() -> void:
 func test_b_launch_symbols_top1_glyph_only() -> void:
 	rng.seed = 7002
 	var r := _rec()
-	report("(2) all 16 launch symbols, top-1, glyph only (burst), 60 drawings each:")
+	report("(2) all %d launch symbols, top-1, glyph only (burst), 60 drawings each:" % LAUNCH.size())
 	var tot := 0
 	for sym: String in LAUNCH:
 		var ok := 0
@@ -637,7 +647,7 @@ func test_b_launch_symbols_top1_glyph_only() -> void:
 				conf[got] = int(conf.get(got, 0)) + 1
 		tot += ok
 		report("    %-9s %5.1f%%  %s" % [sym, 100.0 * ok / 60.0, _top(conf)])
-	report("    all 16: %.1f%%" % (100.0 * tot / (60.0 * LAUNCH.size())))
+	report("    all %d: %.1f%%" % [LAUNCH.size(), 100.0 * tot / (60.0 * LAUNCH.size())])
 
 
 func test_c_pair_gaps_independent() -> void:
@@ -681,7 +691,7 @@ func test_c_pair_gaps_independent() -> void:
 func test_d_endings() -> void:
 	rng.seed = 7004
 	var r := _rec()
-	report("(4) endings on the independent hand, 6 MVP symbols x 20 each:")
+	report("(4) endings on the independent hand, %d MVP symbols x 20 each:" % MVP.size())
 	for e: String in MVP_ENDINGS + ["raise"]:
 		var ok := 0
 		var sym_ok := 0
@@ -714,7 +724,7 @@ func test_e_dots_commas_charge() -> void:
 		var sym_ok := 0
 		var got_hist: Dictionary = {}
 		for i in 60:
-			var sym: String = MVP[i % 6]
+			var sym: String = MVP[i % MVP.size()]
 			var e: String = ["burst", "bolt", "wall"][i % 3]
 			var res := r.recognize(_draw({"symbol": sym, "ending": e, "dots": nd}))
 			var dg := res.glyphs[0].dots if not res.glyphs.is_empty() else -1
@@ -729,10 +739,10 @@ func test_e_dots_commas_charge() -> void:
 	var cok := 0
 	var cfail: Array = []
 	for i in 60:
-		var a: String = MVP[i % 6]
-		var b: String = MVP[(i * 5 + 1) % 6]
+		var a: String = MVP[i % MVP.size()]
+		var b: String = MVP[(i * 5 + 1) % MVP.size()]
 		if a == b:
-			b = MVP[(i + 2) % 6]
+			b = MVP[(i + 2) % MVP.size()]
 		var e2: String = ["burst", "bolt", "wall", "rune"][i % 4]
 		var res2 := r.recognize(_draw({"symbols": [a, b], "ending": e2, "size": rng.randf_range(0.17, 0.3)}))
 		var got: Array = []
@@ -750,7 +760,7 @@ func test_e_dots_commas_charge() -> void:
 		var errs: Array = []
 		for i in 40:
 			var hold := rng.randf_range(0.5, 1.0)
-			var res3 := r.recognize(_draw({"symbol": MVP[i % 6], "ending": e3, "charge_s": hold}))
+			var res3 := r.recognize(_draw({"symbol": MVP[i % MVP.size()], "ending": e3, "charge_s": hold}))
 			var expect := minf(hold, Tuning.f("casting.full_charge_s"))
 			if res3.ending == e3 and absf(res3.charge_s - expect) <= 0.15:
 				hok += 1
@@ -762,7 +772,7 @@ func test_e_dots_commas_charge() -> void:
 	var bmiss: Dictionary = {}
 	for i in 40:
 		var bh := rng.randf_range(0.5, 1.0)
-		var res4 := r.recognize(_draw({"symbol": MVP[i % 6], "ending": "beam", "beam_s": bh}))
+		var res4 := r.recognize(_draw({"symbol": MVP[i % MVP.size()], "ending": "beam", "beam_s": bh}))
 		if res4.ending == "beam" and absf(res4.beam_hold_s - bh) <= 0.15:
 			bok += 1
 		else:
@@ -784,7 +794,7 @@ func test_f_size_and_speed() -> void:
 	for i in 90:
 		var sz: float = [rng.randf_range(0.07, 0.13), rng.randf_range(0.18, 0.31), rng.randf_range(0.4, 0.6)][i % 3]
 		var e: String = ["burst", "bolt", "wall"][i % 3]
-		var st := _draw({"symbol": MVP[i % 6], "ending": e, "size": sz})
+		var st := _draw({"symbol": MVP[i % MVP.size()], "ending": e, "size": sz})
 		var res := r.recognize(st)
 		var gd: float = meta["glyph_diag"]
 		var want := 0 if gd < 0.15 else (1 if gd <= 0.35 else 2)
@@ -888,7 +898,7 @@ func test_h_extreme_sizes() -> void:
 		var echo := 0
 		var bad := 0
 		for i in 36:
-			var sym: String = MVP[i % 6]
+			var sym: String = MVP[i % MVP.size()]
 			var res := r.recognize(_draw({"symbol": sym, "ending": "burst", "size": sz, "center": SCREEN * 0.5}))
 			if res.echo:
 				echo += 1
@@ -968,7 +978,7 @@ func test_i_degenerate_inputs() -> void:
 	var same := 0
 	var same_drop := 0
 	for i in 40:
-		var st2 := _draw({"symbol": MVP[i % 6], "ending": MVP_ENDINGS[i % 5], "mode": "frame144"})
+		var st2 := _draw({"symbol": MVP[i % MVP.size()], "ending": MVP_ENDINGS[i % 5], "mode": "frame144"})
 		var dup := Stroke.new()
 		dup.screen_size = st2.screen_size
 		dup.crosshair = st2.crosshair
@@ -1005,7 +1015,7 @@ func test_j_long_strokes() -> void:
 		var ok_end := 0
 		var ng: Dictionary = {}
 		for i in 24:
-			var sym: String = MVP[i % 6]
+			var sym: String = MVP[i % MVP.size()]
 			var g := _glyph_px(sym, 0.3, rng.randf() < 0.5)
 			var gp: PackedVector2Array = g["pts"]
 			var len_px: float = g["len_px"]
@@ -1026,7 +1036,7 @@ func test_j_long_strokes() -> void:
 		var dok := 0
 		var dok_f := 0
 		for i in 24:
-			var sym2: String = MVP[i % 6]
+			var sym2: String = MVP[i % MVP.size()]
 			var g2 := _glyph_px(sym2, 0.3, false)
 			var spd: float = (float(g2["len_px"]) / 900.0) / secs2
 			var st2 := _draw({"symbol": sym2, "ending": "burst", "size": 0.3, "dots": 1, "dot_s": 0.22, "speed": spd, "mode": "frame60"})
@@ -1039,8 +1049,8 @@ func test_j_long_strokes() -> void:
 	var cok := 0
 	var cok_f := 0
 	for i in 24:
-		var a: String = MVP[i % 6]
-		var b: String = MVP[(i + 1) % 6]
+		var a: String = MVP[i % MVP.size()]
+		var b: String = MVP[(i + 1) % MVP.size()]
 		var st3 := _draw({"symbols": [a, b], "ending": "bolt", "size": 0.25, "speed": 0.35, "comma_s": 0.5, "mode": "frame60"})
 		var g3: Array = []
 		for gg in r.recognize(st3).glyphs:
@@ -1068,7 +1078,7 @@ func test_k_net_round_trip_odd_screens() -> void:
 		var ok_sym := 0
 		var diffs: Array = []
 		for i in 30:
-			var sym: String = MVP[i % 6]
+			var sym: String = MVP[i % MVP.size()]
 			var e: String = MVP_ENDINGS[i % 5]
 			var st := _draw({"symbol": sym, "ending": e, "screen": sc, "size": rng.randf_range(0.17, 0.32)})
 			var a := r.recognize(st)
@@ -1136,7 +1146,7 @@ func test_m_timing() -> void:
 	var r := _rec()
 	var strokes: Array = []
 	for i in 160:
-		strokes.append(_draw({"symbol": LAUNCH[i % 16], "ending": MVP_ENDINGS[i % 5]}))
+		strokes.append(_draw({"symbol": LAUNCH[i % LAUNCH.size()], "ending": MVP_ENDINGS[i % 5]}))
 	for k in 10:
 		r.recognize(strokes[k])
 	var ms: Array = []
@@ -1171,7 +1181,7 @@ func test_n_one_pixel_twitch_in_the_final_hold() -> void:
 			var changed: Dictionary = {}
 			var by_mode: Dictionary = {}
 			for i in 36:
-				var sym: String = MVP[i % 6]
+				var sym: String = MVP[i % MVP.size()]
 				var mode: String = ["frame60", "motion60", "frame144"][i % 3]
 				var spec := {"symbol": sym, "ending": e, "mode": mode, "hold_jitter": 0.0, "size": 0.25}
 				if e == "beam":

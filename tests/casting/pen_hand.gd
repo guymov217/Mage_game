@@ -22,7 +22,7 @@ extends RefCounted
 ## last: what the last draw() drew ({glyph_pts: PackedVector2Array (px, last glyph), hz, motion}).
 
 const LAUNCH := ["M", "wave", "square", "spiral", "triangle", "Z", "C", "omega", "horseshoe", "eye", "crescent", "star",
-	"heart", "drop", "infinity", "hourglass"]
+	"heart", "drop", "infinity", "hourglass", "barb"]
 const SIM_HZ := 1000.0
 
 var rng := RandomNumberGenerator.new()
@@ -174,6 +174,20 @@ func _sketch(sym: String) -> Dictionary:
 			var w := _u(0.6, 0.95)
 			v = [[Vector2(0, 0), true], [Vector2(w, 0), true], [Vector2(_n(0.04), 1), true], [Vector2(w + _n(0.04), 1), true]]
 			closed = true
+		"barb":
+			# a long curved cut rising from the bottom-right to a point at the top-left (sometimes nearly straight, sometimes
+			# deep), and a short barb flicked back down-right into its hollow
+			var deep := _u(0.1, 0.3)
+			var tip := Vector2(_n(0.03), _n(0.03))
+			v = [[Vector2(1.0 + _n(0.03), 1.0 + _n(0.03)), true]]
+			for k in range(1, 10):
+				var t := float(k) / 10.0
+				var p := Vector2(1.0, 1.0).lerp(tip, t) + Vector2(1, -1).normalized() * deep * sin(PI * t)
+				v.append([p, false])
+			v.append([tip, true])
+			var ang := deg_to_rad(41.0 + _n(8.0))
+			var blen := _u(0.45, 0.69)
+			v.append([tip + Vector2(cos(ang), sin(ang)) * blen, true])
 		_:
 			push_error("pen_hand: no sketch for " + sym)
 	return {"v": v, "closed": closed}

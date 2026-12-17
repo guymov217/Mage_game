@@ -4,7 +4,7 @@ extends OrdanTest
 ## read by Recognizer.recognize, as a bot or a player casts.
 ##   (a) structure: every launch symbol's own shape does not contradict itself; the confusable pairs contradict each
 ##       other (spiral/eye, hourglass/Z, omega/horseshoe), and a plain circle contradicts the cornered symbols
-##   (b) all 16 launch symbols >= quality.recognition_target top-1 on the pen hand (100 drawings each, MVP endings),
+##   (b) all launch symbols (17 with the blades) >= quality.recognition_target top-1 on the pen hand (100 drawings each, MVP endings),
 ##       and each confusable pair confused at most PAIR_MAX times either way
 ##   (c) confidence: correct readings CLEAN >= CLEAN_CORRECT_MIN; misreads mostly below CLEAN; reliability reported
 ##       (confidence bins -> observed accuracy)
@@ -99,8 +99,8 @@ func test_b_pen_hand_symbols() -> void:
 		tot += int(ok.get(sym, 0))
 		at_least(acc, target, "%s top-1 on the pen hand" % sym)
 		line += "%s %.0f%%  " % [sym, 100.0 * acc]
-	report("(b) pen hand, 16 launch symbols x %d (MVP endings): %s" % [DRAWINGS, line])
-	report("(b) all 16: %.1f%%; confusions %s" % [100.0 * tot / float(rows.size()), str(conf)])
+	report("(b) pen hand, %d launch symbols x %d (MVP endings): %s" % [GlyphBank.launch_symbols().size(), DRAWINGS, line])
+	report("(b) all %d: %.1f%%; confusions %s" % [GlyphBank.launch_symbols().size(), 100.0 * tot / float(rows.size()), str(conf)])
 	for pair: Array in PAIRS:
 		for k in 2:
 			var key2: String = "%s>%s" % [pair[k], pair[1 - k]]
