@@ -1,0 +1,104 @@
+class_name HitQueue
+extends Node
+## Spell blows on wizards wait here and land at most spell.hit_queue_per_tick (1) per wizard per physics step (phase-3 plan:
+## Fighter.apply_hit costs 2.6-3 ms on a limb and 14 ms on the first blow to a trunk, so a Burst's ten parts in one step
+## would cost 30 ms and more of a 8.33 ms step). Blows on the same part while they wait are one blow (their N s added in
+## quadrature, the nearer one's point and direction kept); each wizard's nearest wait first; the order is the same every run
+## (wizards by when they were first struck, then distance, then when they were queued). One per courtyard (Courtyard.build).
+
+signal landed(ev: HitEvent, f: Fighter, part: VoxelPart, res: Dictionary)
+
+static var current: HitQueue = null
+
+var _q: Array = []          # {ev, f, part, J, face, d, seq, fo, sever}
+var _seq := 0
+var _order := {}            # fighter instance id -> the order it was first struck in
+var landed_n := 0           # blows landed in all (tests)
+
+
+static func attach(holder: Node) -> HitQueue:
+	var q := HitQueue.new()
+	q.name = "HitQueue"
+	holder.add_child(q)
+	return q
+
+
+func _ready() -> void:
+	current = self
+	process_physics_priority = 10   # (after Combat's contacts of the step)
+
+
+func _exit_tree() -> void:
+	if current == self:
+		current = null
+
+
+func size() -> int:
+	return _q.size()
+
+
+## A blow of `J` N s (< 0: ev.momentum()) from `ev` on `part` of `f`, at `face` (an area hit's point on the part; else ev.point).
+func push(ev: HitEvent, f: Fighter, part: VoxelPart, J := -1.0, face: Variant = null) -> void:
+	if f == null or part == null or not is_instance_valid(f) or not is_instance_valid(part):
+		return
+	var j := ev.momentum() if J < 0.0 else J
+	var at: Vector3 = face if face is Vector3 else ev.point
+	var d := at.distance_to(ev.point) if ev.radius_m > 0.0 else 0.0
+	for e: Dictionary in _q:
+		if e.part == part and e.f == f:
+			e.J = sqrt(float(e.J) * float(e.J) + j * j)
+			if d < float(e.d):
+				e.d = d
+				e.face = face
+				e.ev = ev
+			# (May it sever: only if every blow merged here may. Kept on the entry, never written into a HitEvent: one
+			# Burst's event is queued for many parts and wizards.)
+			e.sever = bool(e.sever) and ev.can_sever
+			return
+	var fid := f.get_instance_id()
+	if not _order.has(fid):
+		_order[fid] = _order.size()
+	_q.append({"ev": ev, "f": f, "part": part, "J": j, "face": face, "d": d, "seq": _seq, "fo": int(_order[fid]), "sever": ev.can_sever})
+	_seq += 1
+
+
+## Every part an area HitEvent reaches on `f` (SpellHits.area), queued.
+func push_area(ev: HitEvent, f: Fighter) -> int:
+	var n := 0
+	for a: Dictionary in SpellHits.area(ev, f):
+		push(ev, f, a.part, float(a.J), a.face)
+		n += 1
+	return n
+
+
+func _physics_process(_dt: float) -> void:
+	drain()
+
+
+## Lands this step's share: for each wizard, its nearest waiting blows, up to spell.hit_queue_per_tick.
+func drain() -> void:
+	if _q.is_empty():
+		return
+	var per := maxi(1, Tuning.i("spell.hit_queue_per_tick"))
+	_q.sort_custom(func(a, b):
+		if a.fo != b.fo:
+			return a.fo < b.fo
+		if a.d != b.d:
+			return a.d < b.d
+		return a.seq < b.seq)
+	var count := {}
+	var wait := []
+	for e: Dictionary in _q:
+		if not is_instance_valid(e.f) or not is_instance_valid(e.part) or (e.part as VoxelPart).severed:
+			continue
+		var fid: int = (e.f as Fighter).get_instance_id()
+		if int(count.get(fid, 0)) >= per:
+			wait.append(e)
+			continue
+		count[fid] = int(count.get(fid, 0)) + 1
+		var res := SpellHits.apply(e.ev, e.f, e.part, float(e.J), e.face, bool(e.sever))
+		landed_n += 1
+		landed.emit(e.ev, e.f, e.part, res)
+	_q = wait
+	if _q.is_empty():
+		_order.clear()   # (nothing waits: the next blows are ordered afresh, and the map does not grow with every wizard struck)
