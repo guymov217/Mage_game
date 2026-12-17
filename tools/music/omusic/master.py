@@ -121,3 +121,26 @@ def master_loop(loop, lufs, tp=-1.0, comp=True):
         if true_peak(np.concatenate([mid, mid[:4800]])) <= tp and abs(loudness(mid) - lufs) < 0.15:
             break
     return mid.astype(np.float32), gtot
+
+
+def master_entry_loop(entry, loop, lufs, tp=-1.0, comp=True):
+    """A loop with an entry bar: file = entry (one bar) + loop bars 2..N + loop bar 1; it loops from bar 2.
+    Processed on the timeline [loop][file][loop bars 2..N] so the compressor and limiter states at the file's
+    end match its loop region's start; loudness is set on the loop region. Returns (file, total gain)."""
+    n, ne = len(loop), len(entry)
+    body = np.concatenate([loop[ne:], loop[:ne]])
+    t = np.concatenate([loop, entry, body, loop[ne:]])
+    t = highpass(t)
+    if comp:
+        t = compress(t)
+    a = n
+    gtot = 1.0
+    for _ in range(3):
+        f = t[a:a + ne + n]
+        g = 10 ** ((lufs - loudness(f[ne:])) / 20)
+        gtot *= g
+        t = limit(t * g, tp - 0.3)
+        f = t[a:a + ne + n]
+        if true_peak(f) <= tp and abs(loudness(f[ne:]) - lufs) < 0.15:
+            break
+    return t[a:a + ne + n].astype(np.float32), gtot

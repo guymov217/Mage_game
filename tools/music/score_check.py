@@ -46,8 +46,8 @@ def check_set(label, score, mode, sustained_beats=0.5, window=False):
 # the motif (3.4): interval sequence of its first 8 notes
 mot = common.realize(Mode('D4', 'dorian'), common.MOTIF, 0)
 iv = [b[2] - a[2] for a, b in zip(mot[:8], mot[1:8])]
-print('motif first intervals:', iv, '(brief: +7 +2 -2 -2 -3 +1)')
-if iv[:6] != [7, 2, -2, -2, -3, 1]:
+print('motif first intervals:', iv, '(brief: +7 +2 -2 -5 +3 -2)')
+if iv[:6] != [7, 2, -2, -5, 3, -2]:
     fails.append(f'motif intervals {iv[:6]} differ from the brief')
 
 check_set('theme main (A sections, dorian)', theme.main(), Mode('D4', 'dorian'))

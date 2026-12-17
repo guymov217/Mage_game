@@ -20,3 +20,11 @@ exists in this folder, and no credits were spent.
 To unblock: Guy upgrades the ElevenLabs account to a paid plan (any paid tier that includes the Music API and
 commercial use) and says so. Then the pieces are generated once each from the exact bodies in
 `tools/music/elevenlabs/*.json` (see `docs/style/music_brief.md` section 7), and each request is logged here.
+
+### Plan changes after the first critic round (no requests made)
+
+- The win and lose stings are now one pair per map, in that map's key and tempo (`sting_win_<map>.json`,
+  `sting_lose_<map>.json`): the earlier shared pair (D dorian, 75 BPM) would have been out of key and tempo on the
+  library (G dorian, 96 BPM) and most other maps.
+- After generation, every loop is trimmed and folded to exact bars (courtyard 90000, library 120000 samples per
+  bar), then put through the same seam test, 1-4 kHz masking test and pitch-set check as our own version.

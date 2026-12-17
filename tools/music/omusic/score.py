@@ -22,6 +22,7 @@ class Note:
     pan: float = None   # override the part's pan
     grid: bool = False  # grid-critical (low hits): never humanized
     off: float = 0.0    # extra start offset into the sample (s)
+    rel: float = None   # held notes: release length (s), overriding the instrument's (a long natural decay)
 
 
 @dataclass
@@ -36,6 +37,7 @@ class Part:
     hp: float = 0.0         # high-pass Hz (0 = off)
     lp: float = 0.0         # low-pass Hz (0 = off)
     tight: float = 1.0      # humanize scale (0 = robot, 1 = the default ±8 ms / ±6 vel)
+    eq: tuple = ()          # peaking filters ((hz, dB, Q), ...): e.g. a presence cut to keep the spell window clear
     notes: list = field(default_factory=list)
 
     def add(self, t, d, p, v=0.7, **kw):

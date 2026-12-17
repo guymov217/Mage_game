@@ -46,8 +46,12 @@ def chunk(name, ms, styles, neg_extra=(), directions="", adherence="high"):
     }
 
 
+MAPS = []   # (piece, bpm, key_a, key_f): each map's stings are made in its own key and tempo
+
+
 def battle(piece, bpm, beats, beat_ms, key_a, key_f, sec_bars, end_bars, loop_bars,
            first, a_dir, b_styles, b_dir, f_styles, f_dir, end_dir, prompt):
+    MAPS.append((piece, bpm, key_a, key_f))
     bar_ms = beats * beat_ms
     sec_ms = sec_bars * bar_ms
     end_ms = max(3000, end_bars * bar_ms)
@@ -352,30 +356,30 @@ PIECES.append(battle(
     "braams, no celesta, no synths, no chiptune.",
 ))
 
-# ---- Round-end stings, shared by every map in the ElevenLabs set ----
-for name, styles, direction, prompt in [
-    ("sting_win",
-     ["instrumental", "D dorian", "75 BPM", "short victory sting", "plucked dulcimer and "
-      "cellos", "rising fifth then the bright sixth", "open luminous final chord",
-      "handcrafted", "great production quality"],
-     "a quick rising flourish that lands on a bright open chord and rings briefly",
-     "Instrumental 6-second victory sting for a wizard duel, D dorian: a quick plucked rising "
-     "flourish on dulcimer and cellos, a leap up a fifth to the bright sixth, landing on an "
-     "open luminous chord that rings briefly. No vocals, no cymbals, no trailer hit, no "
-     "fanfare cliché, no synths."),
-    ("sting_lose",
-     ["instrumental", "D minor", "75 BPM", "short defeat sting", "low cellos and bassoon",
-      "falling line", "dark unresolved final chord", "handcrafted", "great production quality"],
-     "the same flourish turned downward, ending on a dark unresolved low chord",
-     "Instrumental 6-second defeat sting for a wizard duel, D minor: the flourish turned "
-     "downward on low cellos and bassoon, ending on a dark unresolved low chord with the flat "
-     "sixth. No vocals, no cymbals, no trailer hit, no comedy trombone, no synths."),
-]:
-    PIECES.append((name, {
-        "composition_plan": {"chunks": [chunk("Sting", 6000, styles, NEG, direction)]},
-        "prompt": prompt,
-        "music_length_ms": 6000,
-    }))
+# ---- Round-end stings: one pair per map, in that map's key and tempo (a shared pair would be out of key and
+# tempo on most maps: the library is G dorian at 96 BPM, the courtyard D dorian at 128) ----
+for piece, bpm, key_a, key_f in MAPS:
+    for name, styles, direction, prompt in [
+        ("sting_win_" + piece,
+         ["instrumental", key_a, "%g BPM" % bpm, "short victory sting", "plucked dulcimer and cellos",
+          "rising fifth then the sixth", "open luminous final chord", "handcrafted", "great production quality"],
+         "a quick rising flourish that lands on a bright open chord and rings briefly",
+         "Instrumental 6-second victory sting for a wizard duel, %s, %g BPM: a quick plucked rising flourish on "
+         "dulcimer and cellos, a leap up a fifth to the sixth, landing on an open luminous chord on the tonic that "
+         "rings briefly. No vocals, no cymbals, no trailer hit, no fanfare cliche, no synths." % (key_a, bpm)),
+        ("sting_lose_" + piece,
+         ["instrumental", key_f, "%g BPM" % bpm, "short defeat sting", "low cellos and bassoon",
+          "falling line", "dark unresolved final chord", "handcrafted", "great production quality"],
+         "the same flourish turned downward, ending on a dark unresolved low chord",
+         "Instrumental 6-second defeat sting for a wizard duel, %s, %g BPM: the flourish turned downward on low "
+         "cellos and bassoon, ending on a dark unresolved low chord on the tonic with the flat sixth. No vocals, "
+         "no cymbals, no trailer hit, no comedy trombone, no synths." % (key_f, bpm)),
+    ]:
+        PIECES.append((name, {
+            "composition_plan": {"chunks": [chunk("Sting", 6000, styles, NEG, direction)]},
+            "prompt": prompt,
+            "music_length_ms": 6000,
+        }))
 
 
 def main():

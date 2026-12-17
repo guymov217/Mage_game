@@ -62,46 +62,56 @@ def build_theme(bank):
     from score import theme
     ir = room.make_ir(rt60=0.85, seed=3)
     bar_s = 4 * 60 / theme.BPM
-    loop_at = 36 * bar_s                       # 115.2 s
-    n_loop = int(round(8 * bar_s * SR))
-    a = int(round(loop_at * SR))
+    nb = int(round(bar_s * SR))
+    n_loop = 8 * nb
+    a = 36 * nb                                # bar 37 starts at 115.2 s
+    loop_at = 37 * bar_s                       # the loop starts at bar 38: 118.4 s
     main = render_section(bank, theme.main(), ir, loop=False, tail_s=3.0)
     tail = render_section(bank, theme.tail(), ir, loop=True)
-    # bar 36 ends on beat 3 and beat 4 is a breath: the room's ring-out of A3 fades over that beat and is gone at
-    # 115.2 s, so nothing of A3 is baked into the loop region (the loop region is exactly the folded tail loop)
-    fade = int(0.6 * SR)
+    # A3 rings out naturally in the hall: bar 37 is the tail loop's first bar WITH the ring-out of bars 1-36 laid
+    # over it (3 s, room and releases, gone well inside the bar). Bars 38-45 are the tail loop rotated by one bar
+    # (its bars 2-8, then its bar 1 again), so the file loops from bar 38 onto a region that is exactly the folded
+    # tail: seamless, and nothing of A3 inside it.
     stems = {}
     for s in STEMS:
-        y = main[s][:a].copy()
-        y[a - fade:] *= np.cos(np.linspace(0, np.pi / 2, fade))[:, None] ** 2
-        stems[s] = np.concatenate([y, tail[s]])
+        ring = main[s][a:].copy()
+        k = min(len(ring), nb)
+        ring = ring[:k]
+        fo = int(0.4 * SR)                     # a safety fade at the ring-out's very end (it is below -60 dB there)
+        ring[-fo:] *= np.cos(np.linspace(0, np.pi / 2, fo))[:, None] ** 2
+        seg = np.concatenate([tail[s], tail[s][:nb]])
+        seg[:k] += ring
+        stems[s] = np.concatenate([main[s][:a], seg])
     y = mix(stems)
     del stems, main, tail
     import gc
     gc.collect()
     # master with the loop's continuation appended, so the limiter/compressor state at the end matches the loop head
-    ext = np.concatenate([y, y[a:a + n_loop]])
+    la = a + nb
+    ext = np.concatenate([y, y[la:la + n_loop]])
     mst = master.master(ext, -16.0, -1.0)[:len(y)]
     trim = -16.0 - master.loudness(mst)          # the appended copy shifted the integrated value: trim down only
     if trim < 0:
         mst = mst * 10 ** (trim / 20)
     REPORT['theme'] = check.report(mst)
     REPORT['theme']['loop_offset_s'] = loop_at
-    REPORT['theme']['tail_loop'] = check.report(mst[a:], bar_s=bar_s, loop=True)
+    REPORT['theme']['tail_loop'] = check.report(mst[la:], bar_s=bar_s, loop=True)
+    REPORT['theme']['bars'] = 45
     sec = {}
-    for name, b0, b1 in [('intro', 1, 5), ('A1', 5, 13), ('A2', 13, 21), ('B', 21, 29), ('A3', 29, 37), ('tail', 37, 45)]:
+    for name, b0, b1 in [('intro', 1, 5), ('A1', 5, 13), ('A2', 13, 21), ('B', 21, 29), ('A3', 29, 37), ('tail', 38, 46)]:
         seg = mst[int((b0 - 1) * bar_s * SR): int((b1 - 1) * bar_s * SR)]
         sec[name] = round(master.loudness(seg), 1)
     REPORT['theme']['sections_lufs'] = sec
     ogg(mst, os.path.join(OUT, 'theme_own.ogg'))
     mp3(mst, 'music_ours_theme.mp3', repo=True)
     # preview of the loop working: the whole piece, then the tail looped once more
-    mp3(np.concatenate([mst, mst[a:]]), 'music_ours_theme_with_loop.mp3')
-    check.picture(mst, os.path.join(SCREENS, 'music_ours_theme.png'), 'Main theme (ours): sections at bars 5, 13, 21, 29, 37',
-                  marks=[(b - 1) * bar_s for b in (5, 13, 21, 29, 37)])
-    x2 = np.concatenate([mst, mst[a:]])
+    mp3(np.concatenate([mst, mst[la:]]), 'music_ours_theme_with_loop.mp3')
+    check.picture(mst, os.path.join(SCREENS, 'music_ours_theme.png'),
+                  'Main theme (ours): sections at bars 5, 13, 21, 29, 37; loop from bar 38',
+                  marks=[(b - 1) * bar_s for b in (5, 13, 21, 29, 37, 38)])
+    x2 = np.concatenate([mst, mst[la:]])
     end = len(mst) / SR
-    check.picture(x2, os.path.join(SCREENS, 'music_ours_theme_seam.png'), 'Theme loop seam (140.8 s -> 115.2 s)',
+    check.picture(x2, os.path.join(SCREENS, 'music_ours_theme_seam.png'), 'Theme loop seam (144.0 s -> 118.4 s)',
                   marks=[end], span=(end - 3, end + 3))
     save_wav(mst, 'theme_own.wav')
     print(json.dumps(REPORT["theme"], indent=1, default=float))

@@ -9,7 +9,7 @@ Two versions of every piece (docs/style/music_brief.md): ours (this folder) and 
 tools/music/fetch_samples.sh /some/empty/folder        # VSCO 2 CE + VCSL, only the folders used, pinned, CC0 checked
 export ORDAN_CC0_SAMPLES=/some/empty/folder
 export ORDAN_PREVIEW_DIR=/where/previews/go             # optional: all MP3 previews (else only the main ones)
-python3 tools/music/build_ours.py theme courtyard library   # ~3-6 min each; ~2.5 GB RAM peak for the theme
+python3 tools/music/build_ours.py theme courtyard library   # ~1-5 min each; ~1.5 GB RAM peak for the theme
 python3 tools/music/write_music_json.py                 # data/music.json from the measurements
 python3 tools/music/score_check.py                      # key rule, final-test rule, spell window, motif intervals
 python3 tools/music/partmeter.py score.courtyard:layer_b    # balance helper: loudness of each part alone
@@ -18,6 +18,9 @@ python3 tools/music/partmeter.py score.courtyard:layer_b    # balance helper: lo
 - `score/common.py` the Ordan motif (brief 3) as scale degrees, phrase helpers, `parry()` (enforced rests).
 - `score/theme.py`, `score/courtyard.py`, `score/library.py` the pieces; `score/battle.py` builds a map's set
   (loops a / b / final, pre-final bar, win / lose stings, stems, a 90 s round demo, pictures, measurements).
+  A layer listed in the map's `ENTRY` gets an entry bar: the file is its bar 1 played fresh (plus a one-shot, e.g.
+  the courtyard's floor-drop hit) followed by the loop, and loops from bar 2 (`loop_offset` in data/music.json).
+  The theme is 45 bars: bar 37 carries A3's ring-out, the loop is bars 38-45.
 - `omusic/` the toolkit: `notes` (modes; a mode lacking the effects' D F G A C is refused), `score` (notes, parts,
   seeded humanize ±8 ms / ±0.06 velocity, grid notes untouched), `samples` (instrument map; every sample's pitch is
   measured, not trusted from its name), `render` (nearest sample by pitch and velocity layer, round-robins,

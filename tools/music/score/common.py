@@ -3,6 +3,10 @@
 The motif is written as scale degrees (1 = the mode's tonic in the octave given; -2 = degree 5 an octave below;
 0 = degree 7 below; 8 = the tonic an octave up) and lengths in eighths, so each map quotes it by degree in its own
 mode (3.4): in D dorian D A B A; in G dorian G D E D; in D aeolian D A Bb A.
+
+Originality (3.4): the return goes down to the second and lifts to the fourth before it stops on the third
+(D A B A | E G F), and bar 7 leaps to the octave (D A B d A | F E D). The earlier draft's 1-5-6-5-4-3-2-1 shape
+(D A B A G F E D) was the contour of a famous nursery tune (+7 +2 -2 -2 -2); no 5 consecutive intervals of it remain.
 """
 import sys
 import os
@@ -13,15 +17,15 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..'))
 # (degree, eighths), 8 bars of 4/4
 FLICK = [(-2, 0.5), (0, 0.5)]
 STROKE = [(1, 3), (5, 1), (6, 3), (5, 1)]
-RETURN = [(4, 2), (2, 2), (3, 3)]
+RETURN = [(2, 2), (4, 2), (3, 3)]
 MOTIF = [
     (1, 3), (5, 1), (6, 3), (5, 1),
-    (4, 2), (2, 2), (3, 3), (-2, 0.5), (0, 0.5),
+    (2, 2), (4, 2), (3, 3), (-2, 0.5), (0, 0.5),
     (1, 3), (5, 1), (6, 3), (7, 1),
     (8, 3), (7, 1), (5, 4),
     (8, 2), (5, 2), (4, 2), (3, 1), (2, 1),
     (3, 2), (1, 2), (2, 3), (-2, 0.5), (0, 0.5),
-    (1, 3), (5, 1), (6, 2), (5, 1), (4, 1),
+    (1, 3), (5, 1), (6, 2), (8, 1), (5, 1),
     (3, 2), (2, 2), (1, 4),
 ]
 assert abs(sum(d for _, d in MOTIF) - 64) < 1e-9

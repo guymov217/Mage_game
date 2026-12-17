@@ -119,7 +119,7 @@ chromatic passing note shorter than an eighth note is allowed.
 |---|---|---|---|
 | **Flick** | A3 C4 → D4 (two quick notes into a downbeat) | the wand's flick before a stroke | pickups, stings, the bow cue |
 | **Stroke** | D4 A4 B4 A4 (up a fifth, lean on the dorian sixth, fall back) | a glyph drawn in one line | the head of every quote |
-| **Return** | G4 E4 F4 (falls and stops on the third, unresolved) | the question | answers, endings |
+| **Return** | E4 G4 F4 (falls to the second, lifts to the fourth, stops on the third, unresolved) | the question | answers, endings |
 
 ### 3.2 The full motif (8 bars, ABC notation)
 
@@ -130,13 +130,18 @@ M:4/4
 L:1/8
 Q:1/4=75
 K:Ddor
-D3 A B3 A | G2 E2 F3 A,/C/ | D3 A B3 c | d3 c A4 |
-d2 A2 G2 F E | F2 D2 E3 A,/C/ | D3 A B2 A G | F2 E2 D4 |]
+D3 A B3 A | E2 G2 F3 A,/C/ | D3 A B3 c | d3 c A4 |
+d2 A2 G2 F E | F2 D2 E3 A,/C/ | D3 A B2 d A | F2 E2 D4 |]
 ```
 
-As note names (durations in eighths): D4(3) A4(1) B4(3) A4(1) | G4(2) E4(2) F4(3) A3(½) C4(½) | D4(3) A4(1)
+As note names (durations in eighths): D4(3) A4(1) B4(3) A4(1) | E4(2) G4(2) F4(3) A3(½) C4(½) | D4(3) A4(1)
 B4(3) C5(1) | D5(3) C5(1) A4(4) | D5(2) A4(2) G4(2) F4(1) E4(1) | F4(2) D4(2) E4(3) A3(½) C4(½) | D4(3) A4(1)
-B4(2) A4(1) G4(1) | F4(2) E4(2) D4(4).
+B4(2) D5(1) A4(1) | F4(2) E4(2) D4(4).
+
+Revised in the first fix round (critic, originality): the first draft's return was G4 E4 F4 and bar 7 was
+D A B A G | F E D, so the line read 1-5-6-5-4-3-2-1 once the repeated notes are taken out: the contour of a famous
+nursery tune (+7 +2 -2 -2 -2). The return now goes down to the second and lifts (E G F), and bar 7 leaps to the
+octave (D A B d A). No five consecutive intervals of that tune remain anywhere in the scores.
 
 Shape: stroke and return (ends open on F); the stroke again, higher, to the octave; the stroke turned upside
 down (falling fifth from D5) to a half-close on E; the stroke once more and the first resolution to D. Success
@@ -146,7 +151,7 @@ lands on the tonic, as in the effects (sound_style.md, principle 12).
 
 | Bar | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 |
 |---|---|---|---|---|---|---|---|---|
-| Chord | Dm (6th on top) | Csus4 to C | Dm | F | G (the dorian IV) | Dm to Am | G | C to Dm |
+| Chord | Dm (6th on top) | C to Csus4 (the return hangs on F) | Dm | F | G (the dorian IV) | Dm to Am | G | C to Dm |
 | Final-test version (B to Bb) | Dm | C | Dm | F | Gm | Dm to Am | Gm | Bb to Dm |
 
 ### 3.4 Transformations (how each map quotes it)
@@ -157,17 +162,18 @@ lands on the tonic, as in the effects (sound_style.md, principle 12).
 - **Augmentation** (twice as slow, low brass in final tests), **diminution** (the flick and stroke as a fast
   ostinato), **inversion** (falling fifth; the upside-down hall), **canon and fugato** (the library), **stretto**
   (the library's final test), **fragmentation** (stroke alone as a call; graveyard, lake).
-- **Originality check** (the critic does it, section 9.3): the first 8 notes' interval sequence (+7 +2 -2 -2 -3
-  +1) and the 4/4 dotted rhythm must not match five or more consecutive intervals of any widely known film, TV or
+- **Originality check** (the critic does it, section 9.3): the first 8 notes' interval sequence (+7 +2 -2 -5 +3
+  -2) and the 4/4 dotted rhythm must not match five or more consecutive intervals of any widely known film, TV or
   game theme, folk song or hymn. It is not in triple time and has no chromatic notes, unlike the best-known
   wizard-school theme.
 
 ## 4. The main theme (title, menu, the academy hub)
 
 - **Use:** the title screen and the academy walk (the academy is the menu, DESIGN "האקדמיה כתפריט"). It plays
-  once from the top, then loops its tail (bars 37-44) for as long as the player walks the halls.
-- **Key, tempo, length:** D dorian, 75 BPM, 4/4, 44 bars = 2:20.8. Bar = 3.2 s = 153600 samples. Loop offset =
-  bar 37 = 115.2 s.
+  once from the top, then loops its tail (bars 38-45) for as long as the player walks the halls.
+- **Key, tempo, length:** D dorian, 75 BPM, 4/4, 45 bars = 2:24.0. Bar = 3.2 s = 153600 samples. Loop offset =
+  bar 38 = 118.4 s. (Bar 37 is the tail's first bar with the academy section's ring-out still sounding in the
+  hall; bars 38-45 are the tail loop starting from its second bar, so A3 never has to be cut off.)
 - **Emotional arc:** night and mystery, then a welcome, then the tension of the duel, then pride in the academy,
   then the night again (calm, inviting, loopable).
 
@@ -178,7 +184,7 @@ lands on the tonic, as in the effects (sound_style.md, principle 12).
 | A2 | 13-20 | 0:38.4 | the motif answered: alto flute takes it, a bass clarinet counter-line in contrary motion, frame drum enters (3+3+2: hits on eighths 1, 4, 7) | alto flute, bass clarinet, bassoon bass, dulcimer, frame drum |
 | B: the duel | 21-28 | 1:04 | D aeolian (B to Bb): the stroke alone, tossed between two muted horns a bar apart like two duellists; col legno low strings drive 3+3+2; harmony Dm-Bb-Gm-Am | muted horns, low strings col legno, bassoons, frame drum, timpani (short D2/A2 strokes, no rolls) |
 | A3: the academy | 29-36 | 1:29.6 | back to dorian: the motif in full, horns and cellos in unison an octave apart; dulcimer runs eighths; violas fill the harmony 3.3; peak level | horns, cellos, violas, dulcimer, harp, bassoon, frame drum, timpani |
-| Tail (loop) | 37-44 | 1:55.2 | the night court again: drone, chimes, fragments (stroke, return) on the nyckelharpa; bar 44 leads into bar 37 (harmony Dm / C / Dm / G over the D pedal) | nyckelharpa, lithophone, drone, harp |
+| Tail (loop) | 37-45 | 1:55.2 | the night court again: drone, chimes, fragments (stroke, return) on the nyckelharpa (harmony Dm / C / Dm / G over the D pedal). Bar 37 carries A3's ring-out; the loop is bars 38-45 (the tail from its 2nd bar; bar 45 = its 1st bar again, so it leads back into bar 38) | nyckelharpa, lithophone, drone, harp |
 
 The tail must loop seamlessly at a constant level: no fade, no final cadence; bar 44's last beat is the
 pickup (the flick) into bar 37.
@@ -245,8 +251,8 @@ All layers per map share tempo, tonic and the bar grid. "A, B to final" gives th
 
 | Map | Tempo, meter | Bar (s / samples) | Bars to 60 s | Loop | Mode (A, B to final) | B at the latest |
 |---|---|---|---|---|---|---|
-| Duel Courtyard | 128, 4/4 (A half-time) | 1.875 / 90000 | 32 | 8 bars = 15 s | D dorian to D aeolian (B to Bb) | bar 9 (15 s) |
-| Great Library | 96, 4/4 | 2.5 / 120000 | 24 | 8 bars = 20 s | G dorian to G aeolian (E to Eb) | bar 9 (20 s) |
+| Duel Courtyard | 128, 4/4 (A half-time) | 1.875 / 90000 | 32 | 8 bars = 15 s (ours: B 16 bars, B + B') | D dorian to D aeolian (B to Bb) | bar 9 (15 s) |
+| Great Library | 96, 4/4 | 2.5 / 120000 | 24 | 8 bars = 20 s (ours: B 16 bars, B + B') | G dorian to G aeolian (E to Eb) | bar 9 (20 s) |
 | Frozen Lake | 64, 4/4 (16ths alive) | 3.75 / 180000 | 16 | 4 bars = 15 s | A aeolian to A phrygian (B to Bb) | bar 5 (15 s) |
 | Alchemy Lab | 6/8, dotted quarter 72 | 1.667 / 80000 | 36 | 12 bars = 20 s | C mixolydian to C dorian (E to Eb) | bar 13 (20 s) |
 | Greenhouse | 120, 4/4 | 2.0 / 96000 | 30 | 10 bars = 20 s | F lydian to F ionian (B to Bb) | bar 11 (20 s) |
@@ -271,10 +277,19 @@ every 4th bar). Link: the motif complete, in home key.
 - **Layer B (full-time, 8 bars):** frame drum on the step (eighths 1, 4, 7; a soft ghost on 8); cellos
   spiccato eighths on D3-A3; the full motif (3.2) one octave down in the cellos (D3 register), bassoon
   counter-line in contrary motion; a soft horn A2 to D3 in bars 4 and 8. Harmony 3.3. Parry rest bar 8 only.
-- **Pre-final (1 bar):** pizz D2 on beat 1, the plucked ostinato's first 4 eighths, beats 3-4 silent.
+  Our version (first fix round): B is 16 bars, B + B' (B': the voices exchange, the motif in the bassoon and the
+  counter-line in the cellos, the horn calls turned round), so the 45 s of B in a round never repeat verbatim; the
+  parry rests (bars 8 and 16) keep a pp low D and the room under them instead of blacking out.
+- **Pre-final (1 bar):** pizz D2 on beat 1, the plucked ostinato's first 4 eighths, beats 3-4 silent (ours: a pp
+  sul tasto low D holds the breath under it).
 - **Final test (D aeolian, 8 bars):** violas and cellos spiccato sixteenths `D,A,D,A, D,A,_B,A,` (B-flat now);
   tenor and bass trombones play the stroke in augmentation `D4 A4 | _B6 A2` (D3 register); timpani D2/A2 short
   strokes on the step; contrabass an octave lower than in B. Harmony Dm | Bb | Gm | Am | Dm | Bb | C | Dm. No rests.
+  Our version (first fix round, more intense but not more masking): the cellos' sixteenths in an uneven 3+3+2
+  grouping with rests, the violas only marking the step in eighths, both dark (low-passed, presence cut); the
+  trombones' stroke covered (cup-mute colour by EQ); frame drum two strokes a bar; timpani on beat 4 every other
+  bar. About 4 dB less energy at 1-4 kHz than the first pass. The floor-drop hit is the file's entry bar: the file
+  is 9 bars (bar 1 = the layer's bar 1 played fresh plus the hit; bars 2-9 = the loop), loop_offset = bar 2.
 - **Stings:** win = `A,/C/ D A B` on harp, cello and dulcimer to D-A-E-B held 2 s; lose = `A,/C/ D A _B G F E` to
   D-A-Bb low (cello, bassoon, trombone pp).
 
@@ -284,17 +299,20 @@ Wooden shelves, paper that burns fast, balconies and ladders, animated books. Ch
 suspense, nervous; then fire. Twist: a fugato on the motif (scholars copying each other), ladder figures that
 climb one step per bar, a brushed frame drum like turning pages. Link: the motif as a fugue subject.
 
-- **Subject** (K:Gdor, so every B is B-flat; bassoon, 2 bars): `G,3 D E3 D | C2 A,2 B,3 D,/F,/` (degrees
-  1-5-6-5 | 4-2-3, then the flick into the next entry). **Answer** (tonal, at the fifth, staying in the mode; bass
-  recorder): `D3 A B3 A | G2 E2 F3 A,/C/` (degrees 5-2-3-2 | 1-6-7: D A Bb A | G E F).
-- **Layer A (8 bars):** subject (bars 1-2), answer (bars 3-4) over a staccato low piano/pizz pedal `G,,2 z2 D,,2
+- **Subject** (K:Gdor, so every B is B-flat; bassoon, 2 bars): `G,3 D E3 D | A,2 C2 B,3 D,/F,/` (degrees
+  1-5-6-5 | 2-4-3, then the flick into the next entry). **Answer** (tonal, at the fifth, staying in the mode; bass
+  recorder): `D3 A B3 A | E2 G2 F3 A,/C/` (degrees 5-2-3-2 | 6-1-7: D A Bb A | E G F).
+- **Layer A (8 bars):** subject (bars 1-2), answer (bars 3-4) over a staccato low harp/pizz pedal `G,,2 z2 D,,2
   z2`; brushed frame drum on 2 and 4, very soft; bars 5-8 free counterpoint of the two voices; parry rests bars 4
   and 8.
 - **Layer B (8 bars):** a third voice (cellos) enters with the subject at bar 1; the ladder: pizzicato
-  contrabass and cello climb `G, A, _B, C D E F G` one note per bar, one octave below the subject; low marimba
-  (C2-C3 range) ticks dotted eighths. Harmony implied by the voices: Gm | F | Gm | C | Dm | Gm | C | Gm (C major
+  contrabass and cello climb `G, A, _B, C D E F G` one note per bar, one octave below the subject; a plucked low
+  harp (C2-C3 range) ticks dotted eighths (ours: not marimba, whose tuned wood knocks sat too close to this map's
+  wood-hit and bookshelf effects). Ours is 16 bars, B + B' (the scribes swap desks: the bassoon copies the
+  cellos' lines and the cellos the bassoon's; the ladder climbs back down). Harmony implied by the voices: Gm | F | Gm | C | Dm | Gm | C | Gm (C major
   is G dorian's bright chord, as G major is D dorian's).
-- **Pre-final:** the ladder's last note alone, then silence.
+- **Pre-final:** the ladder's last note alone, then silence (ours: a pp tasto G under it and the bassoon's flick
+  D F into the final test's downbeat). The final test file starts with a fresh bar 1 and loops from bar 2.
 - **Final test (G aeolian, E to Eb; the library burns):** stretto: the subject enters every bar (bassoon,
   cellos, bass recorder, trombone in turn), tremolo cellos and contrabass on G2/D3, trombone pedal G1-D2, timpani
   G2/D2 short strokes on 1 and the "and" of 3. Harmony Gm | Eb | Cm | D-minor (Dm, never D major) | Gm | Eb | F | Gm.
@@ -455,7 +473,7 @@ Ending; tempo and key named in every chunk; each section 30-40 s so an exact loo
 | upside_hall | 128, D dorian to D minor | 16 bars, 30 s | disorienting, mirror counterpoint, melody and its upside-down inversion together, contrary motion, reversed swells | relentless, contrary-motion sixteenths, low trombones |
 | clock_room | 60 in 5/4, G mixolydian to G dorian | 8 bars, 40 s | 5/4, interlocking mechanical ostinati, gears of 3, 4 and 5 notes, low harpsichord, plucked psaltery, pendulum bass | gears at double speed, low trombones on downbeats |
 | abyss_bridge | 96, A phrygian to A locrian | 12 bars, 30 s | vast depth, vertigo, deep tuba and contrabass pedal, echo canon between left and right, harp and psaltery | the floor drops, driving low strings, low trombones |
-| sting_win / sting_lose | 75, D dorian / D minor | 6 s | quick rising flourish to an open luminous chord / the flourish turned downward to a dark unresolved low chord | - |
+| sting_win_<map> / sting_lose_<map> | each map's own tempo and key (its A key / its final-test key) | 6 s | quick rising flourish to an open luminous chord / the flourish turned downward to a dark unresolved low chord | - |
 
 The ElevenLabs model takes words, not notes: its pieces will have their own melodies, described to match the
 motif's shape (a leap of a fifth leaning on the sixth). That is the honest difference between the two versions,
@@ -482,8 +500,9 @@ and part of what Guy chooses between.
 - **Renderer:** our own numpy sampler (tools/music/render.py): picks the nearest sample by pitch and velocity
   layer, round-robins, pitch-shifts at most ±2 semitones (resampling), envelopes per articulation, equal-power pan.
   Optional: write MIDI with mido for checking in a notation viewer.
-- **Our own synthesis** where no CC0 sample fits: the lithophone (modal synthesis with stone ratios; tuned to
-  the scale, the theme only), drones (additive, slow bow-noise, gentle formant), the reversed swells (reversed
+- **Our own synthesis** where no CC0 sample fits: the lithophone (modal synthesis, the slab undercut like a tuned
+  bar so its overtones sit at 3x and 6x, in key on every note, with a 0.2 s trace of the stone's own 2.756x mode;
+  the theme only), drones (additive, slow bow-noise, gentle formant), the reversed swells (reversed
   samples), and Karplus-Strong for a dulcimer if the psaltery samples do not serve.
 - **Room:** our own synthesized room (early reflections plus a short noise-shaped tail), RT60 0.7-0.9 s for the
   theme and most maps, 1.2 s for the graveyard and the abyss, about 0.5 s for the library. No third-party IR
@@ -567,11 +586,11 @@ screens/audio/). Also switch A to B to pre-final to final at bar lines and check
 
 | Path | What |
 |---|---|
-| art/music/theme_own.ogg, theme_el.ogg | main theme, plays once, loops from bar 37 (115.2 s) |
+| art/music/theme_own.ogg, theme_el.ogg | main theme, plays once, loops its tail (ours: from bar 38, 118.4 s) |
 | (our first pass) | our files live in art/music/ours/ (theme_own.ogg, <map>_<layer>_own.ogg, stems/); built by tools/music/build_ours.py |
 | art/music/<map>_a_own.ogg, _b_, _prefinal_, _final_, _win_, _lose_ | our battle set per map |
 | art/music/<map>_a_el.ogg, _b_, _prefinal_, _final_ | the ElevenLabs battle set per map |
-| art/music/sting_win_el.ogg, sting_lose_el.ogg | the ElevenLabs stings (all maps) |
+| art/music/sting_win_<map>_el.ogg, sting_lose_<map>_el.ogg | the ElevenLabs stings, one pair per map in its key and tempo |
 | data/music.json (proposed) | per file: bpm, bar_beats, beat_count, loop offset, mode, LUFS, source |
 | tools/music/ | el_plans.py and elevenlabs/*.json (done), score/, render.py, master.py, check.py |
 | screens/audio/ | MP3 previews, spectrograms and seam images, and a choice page for Guy |

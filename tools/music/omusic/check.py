@@ -123,8 +123,10 @@ def picture(x, path, title, marks=(), span=None):
     step = max(1, len(mono) // 20000)
     ax[0].plot(t[::step], mono[::step], lw=0.4, color='#335')
     ax[0].set_ylim(-1, 1)
-    f, tt, Z = signal.stft(mono, SR, nperseg=2048, noverlap=1536)
-    db = 20 * np.log10(np.abs(Z) + 1e-9)
+    hop = max(512, len(mono) // 3000)          # long pieces: a coarser hop keeps the picture's memory bounded
+    f, tt, Z = signal.stft(mono, SR, nperseg=2048, noverlap=max(0, 2048 - hop))
+    db = (20 * np.log10(np.abs(Z) + 1e-9)).astype(np.float32)
+    del Z
     ax[1].pcolormesh(t0 + tt, f, db, vmin=db.max() - 90, vmax=db.max(), shading='auto', cmap='magma')
     ax[1].set_yscale('symlog', linthresh=200)
     ax[1].set_ylim(30, 20000)

@@ -41,7 +41,7 @@ INSTR = {
     'viola_spic': dict(lib=VSCO, dirs=['Strings/Viola Section/spic'], kind='short', ring=0.45, gain=0),
     'viola_sus': dict(lib=VSCO, dirs=['Strings/Viola Section/susvib'], kind='sus', release=0.35, gain=0),
     'viola_pizz': dict(lib=VSCO, dirs=['Strings/Viola Section/pizz'], kind='short', ring=1.2, gain=0),
-    'violin_solo': dict(lib=VSCO, dirs=['Strings/Solo Violin/Arco Vib'], kind='sus', release=0.3, gain=-2),
+    'violin_solo': dict(lib=VSCO, dirs=['Strings/Solo Violin/Arco Vib'], kind='sus', release=0.3, gain=-2, even=True),
     'harp': dict(lib=VCSL, dirs=['Chordophones/Composite Chordophones/Concert Harp'], kind='short', ring=4.0, gain=0),
     'folk_harp': dict(lib=VCSL, dirs=['Chordophones/Composite Chordophones/Folk Harp'], kind='short', ring=3.0, gain=0),
     'psaltery_bow': dict(lib=VCSL, dirs=['Chordophones/Zithers/Psaltery, Bowed and Plucked/LongBow'], kind='sus',

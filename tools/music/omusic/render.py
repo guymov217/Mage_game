@@ -59,6 +59,25 @@ class Bank:
             self.norm[inst] = 10 ** (-20 / 20) / float(np.median(rms))
         return self.norm[inst]
 
+    def _body_rms(self, path):
+        x, sr = self._raw(path)
+        seg = x[int(0.08 * sr):int(0.7 * sr)]
+        return float(np.sqrt(np.mean(seg ** 2)) + 1e-9)
+
+    def even_gain(self, inst, ent, vel, vel_range=18.0):
+        """Instruments marked even=True (a sparse solo set: a few pitches, two layers ~18 dB apart): every note is
+        set to one level curve, the top layer's median body level minus vel_range * (1 - vel) dB, whatever sample
+        plays it. A weak take (an open string) no longer drops out, and crossing from the p to the f layer no
+        longer jumps 14 dB. Clipped to ±18 dB of the sample's own level."""
+        key = ('even', inst)
+        if key not in self.norm:
+            top = max(e['vrank'] for e in self.idx[inst])
+            ents = [e for e in self.idx[inst] if e['vrank'] == top]
+            self.norm[key] = float(np.median([self._body_rms(e['path']) for e in ents]))
+        want = self.norm[key] * 10 ** (-vel_range * (1 - vel) / 20)
+        g = want / self._body_rms(ent['path'])
+        return float(np.clip(g, 10 ** (-18 / 20), 10 ** (18 / 20)))
+
     def pick(self, inst, pitch, vel, key):
         ents = self.idx[inst]
         if isinstance(pitch, str):   # percussion stroke 'Hit:L', 'HitMuted:S', 'Hand:L'
@@ -109,6 +128,8 @@ def _swell(n, kind):
         db = -8 + 8 * np.sin(np.pi * x)
     elif kind == 'fp':
         db = np.where(x < 0.08, 0, -9 + 4 * x)
+    elif kind == 'lean':    # a player leaning into a held note and easing off: -4 dB at both ends, full in the middle
+        db = -4 * (1 - np.sin(np.pi * x))
     elif kind == 'swell':   # p < f > p over a long note
         db = -12 + 12 * np.sin(np.pi * x) ** 1.5
     else:
@@ -151,13 +172,17 @@ def render_part(bank, part, spb, total, rng, offset_beats=0.0):
                 y[:fi] *= np.linspace(0, 1, fi)[:, None]
             kind = d['kind']
             if kind == 'sus':
-                need = int((dur + d['release']) * SR)
+                need = int((dur + (d['release'] if n.rel is None else n.rel)) * SR)
                 if need > len(y) - int(0.3 * SR):
                     y = _extend(y, need)
                 hold = int(dur * SR)
-                rel = int(d['release'] * SR)
+                rel = int((d['release'] if n.rel is None else n.rel) * SR)
                 env = np.ones(len(y), np.float32)
-                env[hold:hold + rel] = np.cos(np.linspace(0, np.pi / 2, len(env[hold:hold + rel]))) ** 2
+                if n.rel is not None and n.rel >= 0.6:
+                    # a long natural decay: exponential (straight in dB), -60 dB at the release's end
+                    env[hold:hold + rel] = np.exp(-6.91 * np.linspace(0, 1, len(env[hold:hold + rel])))
+                else:
+                    env[hold:hold + rel] = np.cos(np.linspace(0, np.pi / 2, len(env[hold:hold + rel]))) ** 2
                 env[hold + rel:] = 0
                 y = (y * env[:, None])[:hold + rel]
             else:
@@ -166,8 +191,12 @@ def render_part(bank, part, spb, total, rng, offset_beats=0.0):
                 fade = min(keep, int(0.06 * SR))
                 y = y[:keep]
                 y[keep - fade:] *= np.linspace(1, 0, fade)[:, None] ** 2
-            # velocity inside the layer: ±6 dB around the layer's own level
-            y = y * 10 ** (np.clip(8 * (n.v - ent['vrank']), -6, 6) / 20)
+            if d.get('even'):
+                # one continuous velocity curve across the layers (the layer picks the timbre only)
+                y = y * bank.even_gain(part.inst, ent, n.v, d.get('vel_range', 18.0))
+            else:
+                # velocity inside the layer: ±6 dB around the layer's own level
+                y = y * 10 ** (np.clip(8 * (n.v - ent['vrank']), -6, 6) / 20)
         sw = _swell(int(dur * SR), n.swell)
         if not np.isscalar(sw):
             k = min(len(sw), len(y))
@@ -187,7 +216,19 @@ def render_part(bank, part, spb, total, rng, offset_beats=0.0):
     if part.lp:
         sos = signal.butter(2, part.lp, 'lowpass', fs=SR, output='sos')
         out = signal.sosfilt(sos, out, axis=0).astype(np.float32)
+    for f0, gdb, q in part.eq:
+        out = signal.lfilter(*_peaking(f0, gdb, q), out, axis=0).astype(np.float32)
     return out
+
+
+def _peaking(f0, gain_db, q):
+    """RBJ peaking biquad (b, a)."""
+    A = 10 ** (gain_db / 40)
+    w = 2 * np.pi * f0 / SR
+    al = np.sin(w) / (2 * q)
+    b = np.array([1 + al * A, -2 * np.cos(w), 1 - al * A])
+    a = np.array([1 + al / A, -2 * np.cos(w), 1 - al / A])
+    return b / a[0], a / a[0]
 
 
 def _extend(y, need):

@@ -1,24 +1,25 @@
-"""Main theme (brief section 4): D dorian, 75 BPM, 4/4, 44 bars = 140.8 s; loops its tail, bars 37-44, from 115.2 s.
+"""Main theme (brief section 4): D dorian, 75 BPM, 4/4, 45 bars = 144.0 s; loops from bar 38 (118.4 s).
 
 Sections: intro (1-4) night court; A1 (5-12) the motif on the bowed folk fiddle over the 3+3+2 plucked ostinato;
 A2 (13-20) the motif on low flute, a chalumeau clarinet counter-line in contrary motion, frame drum enters;
 B (21-28) D aeolian, the stroke tossed between two muted horns like two duellists over driving low strings;
 A3 (29-36) the academy: horns and cellos in octaves, plucked runs, violas fill the harmony, a breath at the end;
-tail (37-44) the night court again: drone, stone chimes, fragments; seamless loop.
+tail (37-45) the night court again: drone, stone chimes, fragments. Bar 37 carries A3's ring-out; bars 38-45 are the
+tail loop from its 2nd bar (build_ours.py), so the file loops from bar 38 without cutting A3 short.
 
 Two Scores: main() = bars 1-36 (rendered linear), tail() = bars 37-44 (rendered as a folded loop).
 """
 from omusic.notes import Mode, m
 from omusic.score import Score
 
-from .common import MOTIF, STROKE, RETURN, realize, line
+from .common import MOTIF, STROKE, RETURN, realize, line, phrase_vel
 
 BPM = 75
 DOR = Mode('D4', 'dorian')
 AEO = Mode('D4', 'aeolian')
 
 # harmony under the motif (3.3): per bar, (beat offset, chord)
-MOTIF_HARM = [[(0, 'Dm6')], [(0, 'Csus4'), (2, 'C')], [(0, 'Dm')], [(0, 'F')],
+MOTIF_HARM = [[(0, 'Dm6')], [(0, 'C'), (2, 'Csus4')], [(0, 'Dm')], [(0, 'F')],
               [(0, 'G')], [(0, 'Dm'), (2, 'Am')], [(0, 'G')], [(0, 'C'), (2, 'Dm')]]
 ROOT = {'Dm6': 'D', 'Dm': 'D', 'Csus4': 'C', 'C': 'C', 'F': 'F', 'G': 'G', 'Am': 'A', 'Bb': 'Bb', 'Gm': 'G'}
 # the plucked ostinato's two moving notes per chord (over the D3-A3 pedal): eighths 3 and 6 of the 3+3+2
@@ -63,6 +64,22 @@ def ostinato(part, start_bar, harm, v=0.5, acc=0.15, ring=0.55, pedal=('D3', 'A3
             part.add(tt, 0.5, p, vv, ring=ring)
 
 
+def sung(part, notes, phrase_beats=8, base=0.55, span=0.25, lean_beats=1.0):
+    """A solo line played, not typed: one velocity arch per 2-bar phrase (the player breathes per phrase, not per
+    8 bars), and every held note leans in and eases off ('lean' swell), legato inside a phrase."""
+    groups = {}
+    for n in notes:
+        groups.setdefault(int(n[0] // phrase_beats), []).append(n)
+    for g in sorted(groups):
+        ns = groups[g]
+        vs = phrase_vel(ns, base, span)
+        prev_end = None
+        for (t, d, p), v in zip(ns, vs):
+            lg = prev_end is not None and abs(prev_end - t) < 1e-6
+            part.add(t, d, p, v, legato=lg, swell='lean' if d >= lean_beats else '')
+            prev_end = t + d
+
+
 def main():
     s = Score('Ordan main theme (bars 1-36)', BPM, 4, 36, seed=11)
 
@@ -71,7 +88,9 @@ def main():
     dbass = s.part('bass_tasto', 'bass_sus', 'low', pan=0.15, level=-2, send=0.3, lp=700)
     chime = s.part('chime', 'lithophone', 'colour', pan=-0.25, level=-12, send=0.55)
     fharp = s.part('harp', 'harp', 'colour', pan=0.35, level=-9, send=0.35)
-    fid = s.part('fiddle', 'violin_solo', 'motif', pan=-0.1, level=7, width=0.4, send=0.3)
+    fid = s.part('fiddle', 'violin_solo', 'motif', pan=-0.1, level=2.5, width=0.4, send=0.3)
+    # a section viola doubles the fiddle in A1 well underneath: it carries the line between the solo samples
+    vdbl = s.part('viola_double', 'viola_sus', 'motif', pan=0.05, level=4, width=0.5, send=0.35, lp=2500)
     dulc = s.part('dulcimer', 'strumstick', 'pulse', pan=0.3, level=-8, width=0.5, send=0.25, lp=5000)
     pizzb = s.part('bass_pizz', 'bass_pizz', 'low', pan=0.2, level=-7, send=0.25)
     pizzc = s.part('cello_pizz', 'cello_pizz', 'low', pan=0.3, level=-9, send=0.25)
@@ -103,7 +122,8 @@ def main():
 
     # ---- A1 (5-12): the motif on the fiddle; plucked 3+3+2 ostinato; pizz basses
     mot = realize(DOR, MOTIF, bar(5))
-    line(fid, mot, base=0.55, span=0.25)
+    sung(fid, mot, base=0.58, span=0.3)
+    sung(vdbl, mot, base=0.42, span=0.15)
     h = harm_at(5)
     ostinato(dulc, 5, h, v=0.42)
     for t, d, c in h:
@@ -183,6 +203,8 @@ def main():
     mot[-1] = (mot[-1][0], 1.0, mot[-1][2])          # the last D: a breath before the night returns
     line(horns, mot, base=0.62, span=0.3)
     line(cellos, [(t, d, p - 12) for t, d, p in mot], base=0.62, span=0.3)
+    horns.notes[-1].rel = 1.1       # the last D decays into the breath (a hall, not a gate)
+    cellos.notes[-1].rel = 1.1
     h = harm_at(29)
     ostinato(dulc, 29, h, v=0.45, acc=0.12, runs=True, until=bar(36, 4))
     for t, d, c in h:
@@ -193,7 +215,7 @@ def main():
             dd = d
         vo = VIOLA[c]
         for k, p in enumerate(vo):
-            violas.add(t + 0.03 * k, dd - 0.05, p, 0.45, legato=False)
+            violas.add(t + 0.03 * k, dd - 0.05, p, 0.45, legato=False, rel=1.0 if end_bar else None)
         r = m(BASS[ROOT[c]])
         for k, (o, dd2) in enumerate([(0, 1.5), (1.5, 1.5), (3.0, 1.0)]):
             if o < d and t + o < bar(36, 4):
@@ -214,7 +236,7 @@ def main():
             drum.add(bar(b, 3), 0.5, 'Hit:L', 0.6)
         if b in (29, 31, 33, 35):
             timp.add(bar(b), 1, 'D2' if b != 33 else 'A2', 0.62, grid=True, ring=1.2)
-    timp.add(bar(36, 3), 1, 'D2', 0.55, grid=True, ring=0.6)
+    timp.add(bar(36, 3), 1, 'D2', 0.55, grid=True, ring=1.4)
     return s
 
 
@@ -224,7 +246,7 @@ def tail():
     drone = s.part('drone', 'drone', 'low', pan=0.0, level=-13, width=0.8, send=0.25)
     cello = s.part('cello_pp', 'cello_sus', 'low', pan=0.3, level=-8, send=0.35, lp=900)
     chime = s.part('chime', 'lithophone', 'colour', pan=-0.25, level=-12, send=0.55)
-    fid = s.part('fiddle', 'violin_solo', 'motif', pan=-0.1, level=5, width=0.4, send=0.35)
+    fid = s.part('fiddle', 'violin_solo', 'motif', pan=-0.1, level=1.5, width=0.4, send=0.35)
     harp = s.part('harp', 'harp', 'colour', pan=0.35, level=-11, send=0.4)
 
     def b(n, beat=1.0):

@@ -1,6 +1,8 @@
 """Our own instruments, where no CC0 sample fits.
 
-lithophone  tuned stone slab: modal synthesis on free-free bar ratios, a felt-mallet strike (the theme only)
+lithophone  tuned stone slab: modal synthesis, the slab undercut like a tuned bar so its overtones sit at 3x and 6x
+            (a twelfth and two octaves plus a fifth: in key on every note); a trace of the untuned free-free
+            mode (2.756x) dies within 0.2 s and gives the stone its knock; a felt-mallet strike (the theme only)
 drone       a bowed drone (hurdy-gurdy-like): additive harmonics with slow bow-pressure motion, bow noise,
             a gentle body formant; low-passed so it never enters the spell window
 dulcimer    a damped hammered string: Karplus-Strong with two slightly detuned courses
@@ -31,9 +33,9 @@ def lithophone(midi, dur, vel, rng):
     f0 = hz(midi)
     n = int(SR * max(dur, 2.8))
     t = np.arange(n) / SR
-    ratios = [1.0, 2.756, 5.404, 8.933]
-    amps = [1.0, 0.42 * (0.5 + vel), 0.16 * (0.4 + vel), 0.05 * vel]
-    decays = [2.4, 0.9, 0.35, 0.15]
+    ratios = [1.0, 3.0, 6.0, 2.756]
+    amps = [1.0, 0.30 * (0.5 + vel), 0.08 * (0.4 + vel), 0.08 * vel]
+    decays = [2.4, 0.7, 0.25, 0.18]
     out = np.zeros((n, 2), np.float32)
     for ch in range(2):
         y = np.zeros(n)

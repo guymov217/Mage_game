@@ -2,16 +2,16 @@
  "composition_plan": {
   "chunks": [
    {
-    "text": "[Sting]\n{the same flourish turned downward, ending on a dark unresolved low chord}",
+    "text": "[Sting]\n{a quick rising flourish that lands on a bright open chord and rings briefly}",
     "duration_ms": 6000,
     "positive_styles": [
      "instrumental",
-     "D minor",
-     "75 BPM",
-     "short defeat sting",
-     "low cellos and bassoon",
-     "falling line",
-     "dark unresolved final chord",
+     "A phrygian",
+     "96 BPM",
+     "short victory sting",
+     "plucked dulcimer and cellos",
+     "rising fifth then the sixth",
+     "open luminous final chord",
      "handcrafted",
      "great production quality"
     ],
@@ -58,6 +58,6 @@
    }
   ]
  },
- "prompt": "Instrumental 6-second defeat sting for a wizard duel, D minor: the flourish turned downward on low cellos and bassoon, ending on a dark unresolved low chord with the flat sixth. No vocals, no cymbals, no trailer hit, no comedy trombone, no synths.",
+ "prompt": "Instrumental 6-second victory sting for a wizard duel, A phrygian, 96 BPM: a quick plucked rising flourish on dulcimer and cellos, a leap up a fifth to the sixth, landing on an open luminous chord on the tonic that rings briefly. No vocals, no cymbals, no trailer hit, no fanfare cliche, no synths.",
  "music_length_ms": 6000
 }

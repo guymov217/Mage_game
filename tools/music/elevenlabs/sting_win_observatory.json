@@ -6,11 +6,11 @@
     "duration_ms": 6000,
     "positive_styles": [
      "instrumental",
-     "D dorian",
-     "75 BPM",
+     "B flat lydian",
+     "120 BPM",
      "short victory sting",
      "plucked dulcimer and cellos",
-     "rising fifth then the bright sixth",
+     "rising fifth then the sixth",
      "open luminous final chord",
      "handcrafted",
      "great production quality"
@@ -58,6 +58,6 @@
    }
   ]
  },
- "prompt": "Instrumental 6-second victory sting for a wizard duel, D dorian: a quick plucked rising flourish on dulcimer and cellos, a leap up a fifth to the bright sixth, landing on an open luminous chord that rings briefly. No vocals, no cymbals, no trailer hit, no fanfare clich\u00e9, no synths.",
+ "prompt": "Instrumental 6-second victory sting for a wizard duel, B flat lydian, 120 BPM: a quick plucked rising flourish on dulcimer and cellos, a leap up a fifth to the sixth, landing on an open luminous chord on the tonic that rings briefly. No vocals, no cymbals, no trailer hit, no fanfare cliche, no synths.",
  "music_length_ms": 6000
 }
