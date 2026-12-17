@@ -10,6 +10,7 @@ extends Node3D
 ## fades; 70% of its price and 10 focus paid); a large charged M (a big price); then the mana refilling.
 ##   SHOT_DIR=dir   stage3_mixture.png, stage3_cancel_grey.png, stage3_hud.png (each with an enlarged inset and an
 ##                  English caption)
+##   ONLY=name      (with SHOT_DIR) quits once that still is taken
 ##   MOVIE=1        the player's view for --write-movie, quits at END_T
 ## Prints LOG lines (each cast: name, quality, confidence, mana before / after; the cancel's price).
 
@@ -22,6 +23,7 @@ var b: Wizard
 var t := 0.0
 var shot_dir := OS.get_environment("SHOT_DIR")
 var movie := OS.get_environment("MOVIE") == "1"
+var only := OS.get_environment("ONLY")     ## (with SHOT_DIR) one still's name, e.g. stage3_cancel_grey: that still only, then quit
 var done := {}
 var busy := false
 var casts: Array = []      # {lock_t, stroke, what, cancel_at (share of the samples, or -1)}
@@ -182,6 +184,9 @@ func _process(_dt: float) -> void:
 		if big_t > 0.0 and t >= big_t + 0.35 and not done.has("shot_hud"):
 			done["shot_hud"] = true
 			await _snap("stage3_hud", "The HUD: mana (blue) and focus (gold), no text. The pale part is what the last cast took.", Rect2(0, 760, 420, 140))
+	if only != "" and done.has("shot_" + only.trim_prefix("stage3_").replace("cancel_grey", "cancel").replace("mixture", "mix")) and not busy and not done.has("end"):
+		done["end"] = true
+		get_tree().quit(0)
 	if t >= END_T and not done.has("end"):
 		done["end"] = true
 		print("LOG end t=%.2f casts=%d mana %.1f focus %.1f" % [t, cs.events.size(), cs.pool.mana, cs.pool.focus])

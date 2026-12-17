@@ -236,6 +236,23 @@ func flash() -> void:
 	_apply()
 
 
+## A cancelled stroke turns to ash ("ביטול": "העקבה הופכת אפורה ונעלמת"): the line and its last sparks dull grey `c` at
+## `energy` of a live line's brightness (additive light, so grey is a dim, uncoloured line), then it fades as released.
+func ash(c: Color, energy: float) -> void:
+	dim = energy
+	if sparks != null:
+		var g := Gradient.new()
+		g.set_color(0, Color(c.r, c.g, c.b, 0.7))
+		g.set_color(1, Color(c.r, c.g, c.b, 0.0))
+		sparks.color_ramp = g
+		var sm: StandardMaterial3D = null
+		if sparks.mesh is QuadMesh:
+			sm = (sparks.mesh as QuadMesh).material as StandardMaterial3D
+		if sm != null:
+			sm.albedo_color = Color(energy, energy, energy, 1.0)
+	set_trace_color(c)
+
+
 ## The button came up: the line stops growing and fades out in trace.fade_s.
 func release() -> void:
 	released = true

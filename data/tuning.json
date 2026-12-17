@@ -368,7 +368,7 @@
   "trace.head_hit_blur_hot": {"value": 0.7, "impl": true, "doc": "פציעות משנות את ההטלה: מכה בראש (הקו מטושטש): the white-hot centre of the line loses this share"},
   "trace.color_hex": {"value": 16770736, "impl": true, "doc": "היריב עדיין קורא את הקסם: white-gold until the glyph's school (its colour) is known (WandTrace.set_trace_color)"},
   "trace.cancel_hex": {"value": 9081241, "impl": true, "doc": "ביטול: \"העקבה הופכת אפורה ונעלמת\": a cancelled stroke's trace turns this grey as it fades"},
-  "trace.cancel_energy": {"value": 0.3, "impl": true, "doc": "ביטול: \"העקבה הופכת אפורה ונעלמת\": a cancelled trace's brightness against a live one (grey ash, not a glow)"},
+  "trace.cancel_energy": {"value": 0.15, "impl": true, "doc": "ביטול: \"העקבה הופכת אפורה ונעלמת\": a cancelled trace's brightness against a live one, its sparks too (grey ash, not a glow; additive light through the sRGB curve: 0.3 still read as a pale white line)"},
   "trace.fade_s": {"value": 0.4, "impl": true, "doc": "כוון, ואז צייר: after the release the line fades out in this long, then is gone"},
   "trace.min_step_px": {"value": 1.5, "impl": true, "doc": "היריב עדיין קורא את הקסם: a pen sample closer than this to the last (px at 900 high) adds no point to the line"},
   "trace.follow_rate": {"value": 10.0, "impl": true, "doc": "היריב עדיין קורא את הקסם: the glyph's plane follows the wizard as he walks (share of the way a second; the line does not shake with the wand)"},
