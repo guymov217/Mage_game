@@ -176,7 +176,7 @@ func _process(_dt: float) -> void:
 		if mix_t > 0.0 and t >= mix_t + 0.1 and not done.has("shot_mix"):
 			done["shot_mix"] = true
 			await _snap("stage3_mixture", mix_caption, Rect2(620, 440, 360, 240))
-		if cancel_t > 0.0 and t >= cancel_t + 0.03 and not done.has("shot_cancel"):
+		if cancel_t > 0.0 and t >= cancel_t + 0.1 and not done.has("shot_cancel"):
 			done["shot_cancel"] = true
 			await _snap("stage3_cancel_grey", cancel_caption, Rect2(560, 400, 480, 300))
 		if big_t > 0.0 and t >= big_t + 0.35 and not done.has("shot_hud"):

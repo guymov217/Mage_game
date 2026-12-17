@@ -327,7 +327,9 @@ func _apply() -> void:
 	_core_mat.set_shader_parameter("soft", 0.6 + Tuning.f("trace.head_hit_blur_soft") * blur)
 	_core_mat.set_shader_parameter("sat", Tuning.f("trace.saturation"))
 	_halo_mat.set_shader_parameter("sat", Tuning.f("trace.saturation"))
-	_core_mat.set_shader_parameter("hot", Tuning.f("trace.hot_core") * (1.0 + Tuning.f("trace.comma_flash_gain") * flash_k) * (1.0 - Tuning.f("trace.head_hit_blur_hot") * blur))
+	# (a cancelled line is ash: no white-hot centre, only its dull grey, "העקבה הופכת אפורה")
+	var hot_k := 1.0 if dim >= 1.0 else 0.0
+	_core_mat.set_shader_parameter("hot", Tuning.f("trace.hot_core") * (1.0 + Tuning.f("trace.comma_flash_gain") * flash_k) * (1.0 - Tuning.f("trace.head_hit_blur_hot") * blur) * hot_k)
 	_halo_mat.set_shader_parameter("tint", Color(1.0, 1.0, 1.0, Tuning.f("trace.halo_alpha")))
 	_halo_mat.set_shader_parameter("energy", e * 0.9)
 	_halo_mat.set_shader_parameter("fade", fade)
