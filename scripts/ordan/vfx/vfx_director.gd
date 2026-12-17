@@ -26,6 +26,7 @@ var played := 0
 var history: Array = []            # the last effects that ended: {id, school, form, beats} (tests, the lab's report)
 const HISTORY_KEEP := 64
 var floor_y := 0.0
+var overlays: Array = []           # BodyOverlay: hit flashes and wound surfaces riding struck parts
 var _next_id := 1
 
 
@@ -76,6 +77,19 @@ func play(opts: Dictionary) -> SpellFx:
 	return fx
 
 
+## A spell struck a wizard's part (the HitEvent path: P3-2 wires it from the hit; the lab calls it from its own): the hit
+## flash over the struck voxels (bible 6.3) and the school's wound surface (6.4: embers round the burn, rime, the stuck
+## shard, the wet robe, the bruise, the clean cut). Drawing only: the wound itself is the damage path's.
+func body_hit(fx: SpellFx, part: VoxelPart, at: Vector3, n: Vector3) -> void:
+	if part == null or not is_instance_valid(part):
+		return
+	var modes: Array = ["flash"] + ((VfxData.dict("vfx.wound.modes")).get(fx.school, []) as Array)
+	for m: String in modes:
+		var o := BodyOverlay.make(part, at, n, m, fx.school, fx.hero_k * fx.size_k, VfxSeed.of(fx.id, "body_" + m), fx.aim)
+		add_child(o)
+		overlays.append(o)
+
+
 func _process(delta: float) -> void:
 	if not manual:
 		step(delta)
@@ -103,6 +117,15 @@ func step(dt: float) -> void:
 			effects.remove_at(k)
 			continue
 		k += 1
+	var j := 0
+	while j < overlays.size():
+		var o: BodyOverlay = overlays[j]
+		if not is_instance_valid(o) or not o.step(0.0 if hold else dt):
+			if is_instance_valid(o):
+				_drop(o)
+			overlays.remove_at(j)
+			continue
+		j += 1
 	lights.tick(dt, hold)
 	decals.tick(dt)
 	cues.tick(frame)
@@ -142,6 +165,10 @@ func clear() -> void:
 			governor.release(fx.id)
 			_drop(fx)
 	effects.clear()
+	for o: BodyOverlay in overlays:
+		if is_instance_valid(o):
+			_drop(o)
+	overlays.clear()
 	lights.clear()
 	decals.clear()
 	cues.clear()

@@ -52,12 +52,19 @@ func _fire(p: Dictionary, frame: int) -> void:
 	var played := false
 	var path := ""
 	if file != "":
-		path = _resolve(file, take)
+		# (the voxel sound set's own name first, then the files that stand in for it until it lands: "alt")
+		for cand: String in [file] + (info.get("alt", []) as Array):
+			path = _resolve(cand, take)
+			if path != "":
+				break
 		if path == "":
 			if not gaps.has(file):
 				gaps[file] = p.cue
 		elif not muted:
-			played = _play(path, p.pos, float(info.get("db", 0.0)))
+			# (a take's natural variation: a little pitch and level either way, from the effect's seed; deterministic)
+			var vary := float(info.get("vary", 0.0))
+			var h := float(VfxSeed.fnv("cue|%d|%s" % [int(p.seed), p.cue]) % 2001) / 1000.0 - 1.0
+			played = _play(path, p.pos, float(info.get("db", 0.0)) + h * vary * 20.0, float(info.get("pitch", 1.0)) * (1.0 + h * vary))
 	fired.append({"cue": p.cue, "frame": frame, "want": int(p.frame), "file": path, "played": played})
 	if fired.size() > FIRED_KEEP:
 		fired = fired.slice(fired.size() - FIRED_KEEP / 2)
@@ -76,7 +83,7 @@ func _resolve(file: String, take: int) -> String:
 	return found
 
 
-func _play(path: String, pos: Vector3, db: float) -> bool:
+func _play(path: String, pos: Vector3, db: float, pitch := 1.0) -> bool:
 	if not is_inside_tree():
 		return false
 	var st: AudioStream = load(path)
@@ -97,6 +104,7 @@ func _play(path: String, pos: Vector3, db: float) -> bool:
 			_players.append(pl)
 	pl.stream = st
 	pl.volume_db = db
+	pl.pitch_scale = pitch
 	pl.global_position = pos
 	pl.play()
 	return true

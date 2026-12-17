@@ -163,7 +163,10 @@ func target_point(target: String) -> Vector3:
 			return Vector3(float(_st.wood_x), float(ay.wood), tz + 0.08)
 		"body":
 			if dummy != null and is_instance_valid(dummy.f) and dummy.f.torso != null:
-				return dummy.f.torso.global_position + Vector3(0, 0, 0.12)
+				# (on the robe over the chest, the side that faces the caster: the burst plays on cloth, not inside him)
+				var tp := dummy.f.torso
+				var toward := Vector3(0.0, 0.0, 1.0)
+				return tp.global_position + toward * (tp.half_ext.z + float(ay.get("body_out", 0.04))) + Vector3(0, float(ay.get("body_up", 0.08)), 0)
 			return Vector3(float(_st.body_x), float(ay.body), tz)
 		"ward":
 			return ward.global_position if ward.is_inside_tree() else ward.position
@@ -291,6 +294,7 @@ func _hit_body(fx: SpellFx, at: Vector3, J: float) -> void:
 	d = d.normalized() if d.length() > 0.01 else -fx.aim
 	var face := best.global_position + d * (maxf(best.half_ext.x, best.half_ext.z) + 0.01)
 	HitQueue.current.push(ev, dummy.f, best, J, face)
+	director.body_hit(fx, best, at, -fx.aim)
 
 
 # ------------------------------------------------------------------------------------------------ the overview

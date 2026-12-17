@@ -413,3 +413,99 @@ func _run_decal_life(d: VfxDirector) -> void:
 		longest = maxf(longest, float(kd.life_s))
 	for k in int((longest + 1.0) / (1.0 / 30.0)):
 		d.step(1.0 / 30.0)
+
+
+# ------------------------------------------------------------------------------------------------ the bolt's beats
+
+func test_bolt_hero_shapes_per_school() -> void:
+	# Release and impact draw the school's own crisp shape (never a round flash), deterministically, fading by the
+	# C1 cap, the impact brightest on its peak frame I (bible 4.1, 1.4, 8.5).
+	var cap := VfxData.f("vfx.fade_max_drop")
+	for sc: String in SCHOOLS:
+		for beat: String in ["release", "impact"]:
+			var a0 := HeroFx.release(sc, 0.0, 1.0, 77) if beat == "release" else HeroFx.impact(sc, 0.0, 1.0, 77, Vector3(0, 0, -1))
+			var a1 := HeroFx.release(sc, 0.0, 1.0, 77) if beat == "release" else HeroFx.impact(sc, 0.0, 1.0, 77, Vector3(0, 0, -1))
+			at_least(a0.size(), 4, "%s %s draws a shape on its first frame" % [sc, beat])
+			eq(str(a0), str(a1), "%s %s: the same seed, the same cubes" % [sc, beat])
+			var prev := 1.0
+			var life := HeroFx.life(sc, beat)
+			for f in int(life) + 2:
+				var fv := HeroFx.fade(sc, beat, float(f))
+				at_most(fv, prev, "%s %s fade never rises (frame %d)" % [sc, beat, f])
+				at_most(prev - fv, cap + 0.0001, "%s %s fade drops at most %.0f%% a frame (frame %d)" % [sc, beat, cap * 100.0, f])
+				prev = fv
+			eq(HeroFx.fade(sc, beat, life), 0.0, "%s %s has faded out by the end of its life" % [sc, beat])
+		var peak := 0.0
+		for c: Array in HeroFx.impact(sc, 0.0, 1.0, 5, Vector3(0, 0, -1)):
+			peak = maxf(peak, float(c[3]))
+		for f in range(1, int(HeroFx.life(sc, "impact"))):
+			var e := 0.0
+			for c: Array in HeroFx.impact(sc, float(f), 1.0, 5, Vector3(0, 0, -1)):
+				e = maxf(e, float(c[3]))
+			at_most(e * HeroFx.fade(sc, "impact", float(f)), peak + 0.0001, "%s: no impact frame outshines the peak I (frame %d)" % [sc, f])
+	# Fire climbs: on a wall (normal +Z, world up = +Y of the world = local -Z of the impact frame here) its petals lean up it.
+	var up_l := Vector3(0, 0, -1)
+	var ys := 0.0
+	for c: Array in HeroFx.impact("fire", 14.0, 1.0, 3, up_l):
+		ys += (c[0] as Vector3).dot(up_l)
+	check(ys > 0.0, "fire's petals climb the wall (%.2f)" % ys)
+	# Ice's frost creep grows in steps: one segment per 4 frames.
+	# (compared once the star flash and the core have gone, so only the creep is counted)
+	check(HeroFx.impact("ice", 13.0, 1.0, 3, up_l).size() > HeroFx.impact("ice", 5.0, 1.0, 3, up_l).size(), "frost creeps outward")
+
+
+func test_glyph_pours_into_the_orb() -> void:
+	# Bible 3.2: the drawn glyph collapses into the wand tip, the last of it arriving on the orb's forming frame.
+	var d := _director()
+	var o := _opts("fire", "bolt", 1)
+	o["glyph_at"] = Vector3(0.2, 1.45, -0.75)
+	var fx := d.play(o)
+	d.step(DT)
+	check(fx._glyph_in != null and fx._glyph_in.count > 20, "the glyph is drawn on frame 1 (%d cells)" % (fx._glyph_in.count if fx._glyph_in != null else 0))
+	var first := fx._glyph_in.count if fx._glyph_in != null else 0
+	while fx.f < fx.form_frames - 2:
+		d.step(DT)
+	check(fx._glyph_in != null and fx._glyph_in.count < first, "cells pour in as the stroke order reaches them")
+	while fx.f < fx.form_frames + 1:
+		d.step(DT)
+	check(fx._glyph_in == null or fx._glyph_in.count == 0, "the glyph is gone into the orb by its forming frame")
+	check(fx.beats.has("orb"), "the orb formed")
+	_free_director(d)
+
+
+func test_variants_and_ward_read() -> void:
+	# Perfect: a white pin-line on the nose for the spell's whole life; Ward: the burst spreads along the pane.
+	var counts := {}
+	for v: String in ["", "perfect"]:
+		var d := _director()
+		var o := _opts("ice", "bolt", 1)
+		o["variant"] = v
+		o["id"] = 4242
+		var fx := d.play(o)
+		while not fx.beats.has("release"):
+			d.step(DT)
+		d.step(DT)
+		counts[v] = fx._body.count if fx._body != null else 0
+		_free_director(d)
+	eq(int(counts["perfect"]) - int(counts[""]), int(VfxData.dict("vfx.variant").perfect.pin_vox), "the Perfect pin-line rides the nose")
+	var d2 := _director()
+	var o2 := _opts("fire", "bolt", 1)
+	o2["surface"] = "ward"
+	var fx2 := d2.play(o2)
+	while not fx2.beats.has("impact"):
+		d2.step(DT)
+	var flat := 0
+	var spread := VfxData.f("vfx.ward.flatten_spread_deg")
+	for p: Dictionary in fx2.parts:
+		if p.node is VoxelEmitter:
+			var pm := (p.node as VoxelEmitter).process_material as ShaderMaterial
+			if pm != null and float(pm.get_shader_parameter("spread_deg")) >= spread - 0.01:
+				flat += 1
+	at_least(flat, 1, "the impact on a Ward spreads along the pane")
+	_free_director(d2)
+	# Every school names its wound surface, and each mode has its numbers.
+	for sc: String in SCHOOLS:
+		var modes: Array = (VfxData.dict("vfx.wound.modes") as Dictionary).get(sc, [])
+		at_least(modes.size(), 1, "%s has a wound surface" % sc)
+		for m: String in modes + ["flash"]:
+			check(VfxData.has("vfx.wound." + m) and VfxData.dict("vfx.wound." + m).has("life_s") or m == "flash", "wound mode %s has its numbers" % m)

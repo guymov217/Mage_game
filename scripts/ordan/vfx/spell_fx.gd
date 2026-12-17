@@ -79,6 +79,12 @@ var _glyph_cells: Array = []
 var _glyph_n := -1
 var _t_formed := 0.0
 var _beam_tail := 1.0
+var glyph_at: Variant = null        # where the drawn glyph hangs (world): it pours into the wand tip (bible 3.2 frames 2-10)
+var glyph_m := 0.8
+var _glyph_in: VoxelShape = null
+var _glyph_pts: Array = []          # [[world position, order along the stroke 0..1]]
+var _flatten := false               # the impact is on a Ward: the burst spreads along the pane (bible 4.1 "Ward")
+var hero_k := 1.0                   # the hero layers' size scale (this bolt's body over a medium bolt's)
 
 
 func setup(d: VfxDirector, id_: int, o: Dictionary) -> void:
@@ -105,6 +111,8 @@ func setup(d: VfxDirector, id_: int, o: Dictionary) -> void:
 		tip_fn = o.tip
 	threat = bool(o.get("threat", false))
 	view = String(o.get("view", ""))
+	glyph_at = o.get("glyph_at", null)
+	glyph_m = float(o.get("glyph_m", VfxData.dict("vfx.glyph").size_m))
 	if variant.begins_with("mix:"):
 		school2 = variant.substr(4)
 	var vv: Dictionary = VfxData.dict("vfx.variant")
@@ -117,6 +125,7 @@ func setup(d: VfxDirector, id_: int, o: Dictionary) -> void:
 	var ce := pow(charge, Tuning.f("spell.charge_radius_exp"))
 	body_m = VfxData.at("vfx.size.bolt_body_m", size) * ce * size_k
 	orb_m = VfxData.at("vfx.size.orb_m", size) * ce * size_k
+	hero_k = body_m / VfxData.at("vfx.size.bolt_body_m", 1)
 	speed = float(Tuning.arr("spell.bolt_speed_mps")[1]) * float(Tuning.arr("spell.size_speed")[size]) / pow(charge, Tuning.f("spell.charge_speed_exp"))
 	mult = FxRecipes.count_mult(size, charge) * (float(vv.echo.secondaries) if variant == "echo" else 1.0)
 	light_k = VfxData.at("vfx.size.light_mult", size) * sqrt(charge)
@@ -199,7 +208,8 @@ func beat_frame(name_: String) -> int:
 
 
 func _cue(cue: String, at: Vector3) -> void:
-	director.cues.schedule(cue, director.frame, at, id)
+	var own := cue + "_" + school
+	director.cues.schedule(own if cue == "release" and director.cues.cues.has(own) else cue, director.frame, at, id)
 
 
 func tip() -> Vector3:
@@ -249,6 +259,8 @@ func _charge_frame(k: int) -> void:
 		var hl: Array = VfxData.arr("vfx.orb.hand_light")
 		_light = director.lights.request("orb", pal.color(school, "light"), float(li.energy) * float(hl[0]) * light_k * 1.6, float(hl[1]), orb_pos(),
 			{"flicker_hz": float(li.flicker_hz), "flicker_amp": float(li.flicker_amp)})
+		if glyph_at is Vector3:
+			_glyph_build()
 	if k == form_frames:
 		_beat("orb")
 		_t_formed = t
@@ -268,6 +280,48 @@ func _charge_frame(k: int) -> void:
 			_cue("perfect", orb_pos())
 	if k == fire_f and _orb != null:
 		_orb_gone()
+
+
+## The drawn glyph, in the air where it was drawn, facing the caster (its plane square to the aim), as cells to pour.
+func _glyph_build() -> void:
+	var b := _basis_fwd(Vector3(aim.x, 0.0, aim.z) if Vector2(aim.x, aim.z).length() > 0.1 else aim)
+	_glyph_pts = []
+	for c: Array in VoxelShape.glyph_cells(school, glyph_m):
+		var lp: Vector3 = c[0]
+		# (glyph_cells lies on the floor, x right and z down the page; stood up here: x right, -z up)
+		_glyph_pts.append([(glyph_at as Vector3) + b.x * lp.x - b.y * lp.z, float(c[1])])
+	_glyph_in = VoxelShape.new()
+	_glyph_in.name = "GlyphIn"
+	add_child(_glyph_in)
+
+
+## The glyph collapses into the tip (bible 3.2): its reveal frame at double energy, then each cell pours in, in the order
+## it was drawn, easing in (it accelerates into the tip), the last arriving on the orb's forming frame.
+func _update_glyph() -> void:
+	if _glyph_in == null:
+		return
+	var g: Dictionary = VfxData.dict("vfx.glyph")
+	var ff := t * FPS
+	var start := float(g.pour_start)
+	var stagger := float(g.stagger_frames)
+	var pour := maxf(1.0, float(form_frames) - start - stagger)
+	var to_p := orb_pos()
+	var v := float(VfxData.arr("vfx.voxel_m")[int(g.voxel)])
+	var cubes := []
+	var core := pal.color(school, "core")
+	var body_c := pal.color(school, "body") if school != "water" and school != "earth" else pal.color(school, "core")
+	for pt: Array in _glyph_pts:
+		var u := clampf((ff - start - float(pt[1]) * stagger) / pour, 0.0, 1.0)
+		if u >= 1.0:
+			continue
+		var e := float(g.reveal_energy) if ff < float(g.reveal_frames) else float(g.energy) * (1.0 + float(g.gain) * u)
+		var p: Vector3 = (pt[0] as Vector3).lerp(to_p, u * u)
+		cubes.append(VoxelShape.cube(p, v * (1.0 - float(g.shrink) * u), body_c.lerp(core, u), e, 0.0))
+	_glyph_in.set_cubes(cubes)
+	_glyph_in.set_fade(1.0, dim)
+	if cubes.is_empty() and ff > float(form_frames):
+		_free(_glyph_in)
+		_glyph_in = null
 
 
 func _orb_gone() -> void:
@@ -298,6 +352,7 @@ func _orb_scale() -> float:
 
 
 func _update_orb(eye: Vector3) -> void:
+	_update_glyph()
 	if _orb == null:
 		return
 	var at := orb_pos()
@@ -326,6 +381,12 @@ func _update_orb(eye: Vector3) -> void:
 		basis = basis * Basis(Vector3.FORWARD, PI * 0.25 * floorf(t * FPS / 15.0))
 	elif school == "water" or school == "fire":
 		basis = Basis.IDENTITY   # (fire rises and water drips: world up)
+	if variant == "crumble" and formed:
+		# (a weak cast: the orb wobbles off its seat and its shape shudders, re-rolled at the texture rate)
+		var wr := VfxSeed.rng(id, "wobble", step)
+		var wb: float = VfxData.dict("vfx.variant").crumble.wobble
+		at += Vector3(wr.randf_range(-1, 1), wr.randf_range(-1, 1), wr.randf_range(-1, 1)) * orb_m * wb
+		basis = basis.scaled(Vector3(1.0 + wr.randf_range(-wb, wb), 1.0 + wr.randf_range(-wb, wb), 1.0))
 	_orb.transform = Transform3D(basis.scaled(Vector3.ONE * maxf(sc, 0.01)), at)
 	_orb.set_fade(1.0, pulse * dim)
 	if _fuse != null and formed:
@@ -417,6 +478,12 @@ func _release(ring_too: bool) -> void:
 	pin.position = at
 	add_child(pin)
 	_part(pin, "flash", float(fr.frames) / FPS, {})
+	var hr := VoxelShape.new()
+	hr.name = "HeroRelease"
+	add_child(hr)
+	_part(hr, "hero", HeroFx.life(school, "release") / FPS, {"beat": "release", "at": at, "basis": _basis_fwd(aim), "k": hero_k, "seed": VfxSeed.of(id, "hero_release")})
+	if variant == "crumble":
+		_cue("crumble", at)
 	if ring_too:
 		var rs := VoxelShape.new()
 		rs.set_cubes(VoxelShape.release_ring(school, 1.0, pal))
@@ -471,26 +538,37 @@ func _impact(at: Vector3, n: Vector3, scale_k: float) -> void:
 	director.governor.set_kind(id, "impact")
 	var k := scale_k * (float(VfxData.dict("vfx.variant").crumble.impact) if variant == "crumble" else 1.0)
 	_cue("impact", at)
-	var sc := "impact_" + surface
-	if director.cues.cues.has(sc):
-		_cue(sc, at)
-	var flash := VoxelShape.new()
-	var v := float(VfxData.arr("vfx.voxel_m")[1])
-	var cubes := []
-	var fi := VfxData.dict("vfx.flash.impact")
-	for p: Vector3 in VoxelShape.shell_cells(Vector3.ONE * float(fi.radius_m) * k * (1.0 + float(fi.size_k) * float(size)), v):
-		cubes.append(VoxelShape.cube(p, v, pal.color(school, "core"), float(fi.energy), 0.0))
-	flash.set_cubes(cubes)
-	flash.position = at + n.normalized() * float(fi.lift_m)
-	add_child(flash)
-	_part(flash, "flash", float(fi.frames) / FPS, {})
-	var m := mult * k
+	for sc: String in ["impact_" + surface, "impact_%s_%s" % [school, surface], "impact_" + school]:
+		if director.cues.cues.has(sc):
+			_cue(sc, at)
+	# The core flattens on the surface on frame I and the school's hero shape takes over (bible 4.1; never a round flash).
+	var hi := VoxelShape.new()
+	hi.name = "HeroImpact"
+	add_child(hi)
+	var hb := _basis_up(n)
+	_part(hi, "hero", HeroFx.life(school, "impact") / FPS, {"beat": "impact", "at": at + n.normalized() * 0.01, "basis": hb, "k": hero_k * k,
+		"seed": VfxSeed.of(id, "hero_impact"), "up": hb.inverse() * Vector3.UP, "surface": surface})
 	if school2 != "":
+		var hi2 := VoxelShape.new()
+		add_child(hi2)
+		_part(hi2, "hero", HeroFx.life(school2, "impact") / FPS, {"beat": "impact", "school": school2, "at": at + n.normalized() * 0.02, "basis": hb,
+			"k": hero_k * k * (1.0 - float(VfxData.dict("vfx.variant").mixture.split)), "seed": VfxSeed.of(id, "hero_impact2"), "up": hb.inverse() * Vector3.UP, "surface": surface})
+	var m := mult * k
+	_flatten = surface == "ward"
+	if _flatten:
+		# On a Ward the burst spreads along the pane, never through it, and half of it comes back off the pane.
+		var back := aim - 2.0 * aim.dot(n.normalized()) * n.normalized()
+		_spawn(school + ".impact", "impact", at, n, m * 0.5, "")
+		_flatten = false
+		_spawn(school + ".impact", "deflect", at, back, m * 0.5, "")
+	elif school2 != "":
 		var split := float(VfxData.dict("vfx.variant").mixture.split)
 		_spawn(school + ".impact", "impact", at, n, m * split, "")
 		_spawn(school2 + ".impact", "impact2", at, n, m * (1.0 - split), "", false, 1.0, school2)
 	else:
 		_spawn(school + ".impact", "impact", at, n, m, "")
+	if surface == "body":
+		_spawn(school + ".body", "body", at, n, m, "")
 	_spawn("surface." + surface, "surface", at, n, m, "")
 	_spawn(school + ".tail", "tail", at, n, m, "", false, 1.0, "", 6.0 / FPS)
 	_impact_school_extras(at, n, k)
@@ -928,7 +1006,10 @@ func _continuous(_dt: float, eye: Vector3) -> void:
 		var step := int(floorf(t * VfxData.f("vfx.texture_step_hz")))
 		if step != _last_step or _body.count == 0:
 			_last_step = step
-			_body.set_cubes(VoxelShape.body(school, body_m, "travel", VfxSeed.rng(id, "body", step), pal))
+			var bc := VoxelShape.body(school, body_m, "travel", VfxSeed.rng(id, "body", step), pal)
+			if variant == "perfect":
+				bc.append_array(_pin_line(bc))
+			_body.set_cubes(bc)
 		var b := _basis_fwd(aim)
 		if school == "earth":
 			b = b * Basis(Vector3.RIGHT, -PI * 0.5 * floorf((ff - float(fire_f)) / float(VfxData.school("earth", "motion").rot_step_frames)))
@@ -965,7 +1046,7 @@ func _continuous(_dt: float, eye: Vector3) -> void:
 
 func _part(node: Node3D, kind: String, life: float, data: Dictionary) -> void:
 	parts.append({"node": node, "kind": kind, "t0": t, "life": life, "data": data})
-	if kind == "ring" or kind == "flash":
+	if kind == "ring" or kind == "flash" or kind == "hero":
 		_animate_one(parts.back())
 
 
@@ -1016,6 +1097,16 @@ func _animate_one(p: Dictionary) -> bool:
 			s.transform = Transform3D(_basis_fwd(d.axis).scaled(Vector3(r, r, 1.0)), at)
 			s.set_fade(1.0 - u, dim)
 			return a < life
+		"hero":
+			var s: VoxelShape = p.node
+			var a := age * FPS
+			var sc := String(d.get("school", school))
+			var cubes := HeroFx.release(sc, a, float(d.k), int(d.seed), pal) if String(d.beat) == "release" else \
+				HeroFx.impact(sc, a, float(d.k), int(d.seed), d.get("up", Vector3.UP), pal, String(d.get("surface", "stone")))
+			s.set_cubes(cubes)
+			s.transform = Transform3D(d.basis, d.at)
+			s.set_fade(HeroFx.fade(sc, String(d.beat), a), dim)
+			return age < life
 		"streak":
 			var rb: FxRibbon = p.node
 			var u := clampf(age / life, 0.0, 1.0)
@@ -1068,6 +1159,8 @@ func _spawn_spec(sp: Dictionary, beat: String, anchor: Vector3, fwd: Vector3, fo
 	var b := Basis.IDENTITY if world_up else _basis_fwd(fwd)
 	var off: Vector3 = sp.get("offset", Vector3.ZERO)
 	var es := FxRecipes.emitter_spec(sp)
+	if _flatten and not world_up:
+		es["spread"] = maxf(float(es.get("spread", 30.0)), VfxData.f("vfx.ward.flatten_spread_deg"))
 	if bool(es.get("floor", false)):
 		es["floor_y"] = director.floor_y
 	var seed_ := VfxSeed.of(id, beat, sub)
@@ -1126,6 +1219,19 @@ func set_dim(d: float) -> void:
 	for p: Dictionary in parts:
 		if p.node is VoxelEmitter:
 			(p.node as VoxelEmitter).set_dim(d)
+
+
+## The Perfect cast's mark for the spell's whole life (bible 5): a 1-voxel white pin-line ahead of the body's nose.
+func _pin_line(cubes: Array) -> Array:
+	var nose := 0.0
+	for c: Array in cubes:
+		nose = minf(nose, (c[0] as Vector3).z)
+	var pv: Dictionary = VfxData.dict("vfx.variant").perfect
+	var v := float(VfxData.arr("vfx.voxel_m")[0])
+	var out := []
+	for k in int(pv.pin_vox):
+		out.append(VoxelShape.cube(Vector3(0, 0, nose - float(k + 1) * v), v, Color.WHITE, float(pv.pin_energy), 0.0))
+	return out
 
 
 ## A basis whose -Z is `fwd` (+Y as close to up as it can be).

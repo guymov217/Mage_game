@@ -37,7 +37,7 @@ func _init() -> void:
 	cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 
-## cubes: [[pos: Vector3, size: float, colour: Color, emit: float, bevel: float], ...]
+## cubes: [[pos: Vector3, size: float, colour: Color, emit: float, bevel: float, (sheen: float)], ...]
 func set_cubes(cubes: Array) -> void:
 	count = cubes.size()
 	multimesh.instance_count = count
@@ -46,7 +46,7 @@ func set_cubes(cubes: Array) -> void:
 		var sz := float(c[1])
 		multimesh.set_instance_transform(k, Transform3D(Basis.from_scale(Vector3(sz, sz, sz)), c[0]))
 		multimesh.set_instance_color(k, c[2])
-		multimesh.set_instance_custom_data(k, Color(float(c[3]), float(c[4]), 0.0, 0.0))
+		multimesh.set_instance_custom_data(k, Color(float(c[3]), float(c[4]), float(c[5]) if c.size() > 5 else 0.0, 0.0))
 
 
 func set_fade(f: float, energy := 1.0) -> void:
@@ -56,9 +56,9 @@ func set_fade(f: float, energy := 1.0) -> void:
 
 # ------------------------------------------------------------------------------------------------ rasterisers
 
-## A cube: [pos, size, colour, emit, bevel].
-static func cube(p: Vector3, sz: float, c: Color, emit: float, bevel := 1.0) -> Array:
-	return [p, sz, c, emit, bevel]
+## A cube: [pos, size, colour, emit, bevel, sheen] (sheen: wet or icy gloss on shaded matter, 0..1).
+static func cube(p: Vector3, sz: float, c: Color, emit: float, bevel := 1.0, sheen := 0.0) -> Array:
+	return [p, sz, c, emit, bevel, sheen]
 
 
 ## The cells of an ellipsoid shell (radii `r`) on a grid of `vox`: only cells with an outside neighbour (a hollow shell is
@@ -149,12 +149,20 @@ static func _fire(size_m: float, mode: String, rng: RandomNumberGenerator, pal: 
 	var bodyc := pal.color("fire", "body")
 	var edge := pal.color("fire", "edge")
 	var accent := pal.color("fire", "accent")
+	var look := VfxData.dict("vfx.body.fire")
+	var te: Array = look.tongue_energy
 	for p: Vector3 in shell_cells(Vector3(r, r * 0.9, r * (1.25 if mode == "travel" else 1.0)), v):
-		var c := bodyc if p.y < r * 0.35 else edge.lerp(bodyc, 0.5)
-		out.append(cube(p, v, c, 1.6 if p.y < r * 0.35 else 1.2, 0.0))
-	for p: Vector3 in shell_cells(Vector3.ONE * r * 0.5, v):
-		out.append(cube(p + Vector3(0, -v * 0.5, 0), v, core, 3.2, 0.0))
-	var tongues := rng.randi_range(4, 5)
+		# (bright bottom, darker top: fire's pattern; the body stays orange, only the core goes white. Each cell's shade
+		# is jittered (re-rolled at 15 Hz with the shape) so the surface flickers instead of reading as a smooth egg)
+		var hgt := clampf(0.5 + 0.5 * p.y / r + rng.randf_range(-1.0, 1.0) * float(look.flicker), 0.0, 1.0)
+		var c := bodyc.lerp(edge, hgt)
+		if hgt < float(look.accent_below):
+			c = accent
+		out.append(cube(p, v, c, lerpf(float(look.shell_lo), float(look.shell_hi), hgt), 0.0))
+	for p: Vector3 in shell_cells(Vector3.ONE * r * float(look.core_k), v):
+		out.append(cube(p + Vector3(0, -v * 0.5, 0), v, core, float(look.core), 0.0))
+	var tg: Array = look.tongues
+	var tongues := rng.randi_range(int(tg[0]), int(tg[1]))
 	var lean := 0.35 if mode == "travel" else 0.08
 	for t in tongues:
 		var a := TAU * (float(t) + rng.randf() * 0.6) / float(tongues)
@@ -165,7 +173,7 @@ static func _fire(size_m: float, mode: String, rng: RandomNumberGenerator, pal: 
 		for k in hk:
 			var wk := maxi(1, int(round(float(w) * (1.0 - float(k) / float(hk)))))
 			var c := accent if k < hk / 3 else (bodyc if k < 2 * hk / 3 else edge)
-			var e := 1.8 if k < hk / 3 else (1.3 if k < 2 * hk / 3 else 0.9)
+			var e := float(te[0]) if k < hk / 3 else (float(te[1]) if k < 2 * hk / 3 else float(te[2]))
 			var centre := base + Vector3(rng.randf_range(-0.5, 0.5) * v * 0.6, float(k) * v, float(k) * v * lean)
 			for i in wk:
 				for j in wk:
@@ -218,6 +226,7 @@ static func _earth(size_m: float, mode: String, rng: RandomNumberGenerator, pal:
 	var shades := [pal.color("earth", "body"), pal.color("earth", "accent"), pal.color("earth", "edge")]
 	var look := VfxData.dict("vfx.body.earth")
 	var half := float(n - 1) * 0.5
+	var jit := float(look.jitter) * v
 	for i in n:
 		for j in n:
 			for k in n:
@@ -227,9 +236,15 @@ static func _earth(size_m: float, mode: String, rng: RandomNumberGenerator, pal:
 				var inner := i > 0 and i < n - 1 and j > 0 and j < n - 1 and k > 0 and k < n - 1
 				if inner:
 					continue
+				# (a rough boulder of shaded stone blocks, each nudged and sized a little differently; the warm seam
+				# shows only in the gaps between them)
+				if rng.randf() < float(look.chip):
+					continue
 				var c: Color = shades[rng.randi_range(0, 2)]
-				out.append(cube(Vector3(float(i) - half, float(j) - half, float(k) - half) * v, v * float(look.block_fill), c, float(look.block_energy), 1.0))
-	out.append(cube(Vector3.ZERO, v * (float(n) - 0.35), pal.color("earth", String(look.seam_layer)), float(look.seam_energy), 0.0))
+				var off := Vector3(rng.randf_range(-1, 1), rng.randf_range(-1, 1), rng.randf_range(-1, 1)) * jit
+				var sz := v * float(look.block_fill) * rng.randf_range(1.0 - float(look.size_var), 1.0)
+				out.append(cube(Vector3(float(i) - half, float(j) - half, float(k) - half) * v + off, sz, c, 0.0, 1.0))
+	out.append(cube(Vector3.ZERO, v * (float(n) - float(look.seam_inset)), pal.color("earth", String(look.seam_layer)), float(look.seam_energy), 0.0))
 	return out
 
 
@@ -357,10 +372,11 @@ static func perfect_ring(r: float) -> Array:
 static func fuse(r: float, frac: float, c: Color) -> Array:
 	var n := VfxData.i("vfx.orb.fuse_voxels")
 	var v := float(VfxData.arr("vfx.voxel_m")[0])
-	var out := ring(r, n, v, c, 0.25)
+	var fz: Dictionary = VfxData.dict("vfx.orb.fuse_look")
+	var out := ring(r, n, v, c, float(fz.unlit))
 	var lit := int(floorf(frac * float(n) + 0.0001))
 	for k in mini(lit, n):
-		out[k][3] = 2.0
+		out[k][3] = float(fz.lit)
 	return out
 
 
