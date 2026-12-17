@@ -224,7 +224,7 @@ surfaces under 0.45 luma near the lane; a fire trace core >= 0.85).
 - `tools/gen_env_art.py`: lib_floor, lib_wall_side (outer wall with windows and wall shelves, ground and gallery),
   lib_wall_end, lib_arcade (piers, parapet, arches, gallery floor), lib_balustrade (+chunks), lib_vault, lib_bookcase
   (+chunks, book clusters as chunks), lib_table (+chunks), lib_cistern, lib_runnel, lib_chandelier, lib_sconce,
-  lib_lantern, lib_ladder (+chunks), lib_shelf_wall (+chunks), lib_spiral, lib_carrel, lib_cart, lib_globe,
+  lib_lantern, lib_ladder (merged into the shelf models and their chunks), lib_shelf_wall (+chunks), lib_spiral, lib_carrel, lib_cart, lib_globe,
   lib_scroll_rack, lib_cabinet, lib_desk, lib_book_a..e, lib_shaft. Voxel 0.05 for props within 6 m of the lane, 0.1
   for walls and aisles, 0.25 for the vault.
 - data/tuning.json: a block of `lib.*` keys: lib.size_x_m 22, lib.size_z_m 18, lib.nave_half_z_m 6.3,
