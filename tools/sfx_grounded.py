@@ -8,6 +8,10 @@
     python3 tools/sfx_grounded.py --src SRC --style [N ...] [--ladder STEM]
                                    # the style levels (docs/style/sound_style.md, "Style levels"), default
                                    # 0-3, into art/audio/sfx_ladder/<event>_L<n>.wav (+ the ladder reel)
+    python3 tools/sfx_grounded.py --src SRC --l1 [--only STEM ...]  # THE SET at L1 (Guy's pick, section 10):
+                                   # every art/audio/sfx/*.wav and the ladder's L1, tools/sfx_l1.py
+    python3 tools/sfx_grounded.py --src SRC --chunks                # art/audio/sfx/chunk_burst_*.wav at L1
+    python3 tools/sfx_grounded.py --src SRC --l1 --chunks --l1-reels DIR   # and the listening reels into DIR
 
 A is the original take (sound/sfx @ 1446ef8, art/audio/sfx/, unchanged). B is the guide's grounded
 polish, moderate. C is a second grounded option, a real choice rather than B with a few dB moved: another
@@ -2199,7 +2203,10 @@ def build_ladder(src, levels=(0, 1, 2, 3), only=None):
             tail0 = tail_ms_of(step_take(src, 0, 0))
         files = {}
         for lv in levels:
-            if lv == 0:
+            if lv == 1:  # L1 is the set's level now: the same builders as the game files (tools/sfx_l1.py)
+                import sfx_l1
+                y, gr = sfx_l1.ladder_l1(src, name)
+            elif lv == 0:
                 y, gr = (l0, 0.0) if pick else (seal(fn(src, 0, tail0)), 0.0)
             elif name == "world_step_stone_seq":
                 y, gr = seal(fn(src, lv, tail0)), 0.0
@@ -2328,6 +2335,10 @@ def main():
     ap.add_argument("--measure", nargs="*")
     ap.add_argument("--style", nargs="*", type=int, help="style levels 0-3 (the ladder), into art/audio/sfx_ladder")
     ap.add_argument("--ladder", help="STEM: the style-ladder reel STEM.mp3/.txt/.png (with --style)")
+    ap.add_argument("--l1", action="store_true", help="every art/audio/sfx file and the ladder's L1, at L1 (section 10)")
+    ap.add_argument("--chunks", action="store_true", help="art/audio/sfx/chunk_burst_<mat>_<size>_<take>.wav at L1")
+    ap.add_argument("--l1-reels", help="DIR: sfx_l1_reel / sfx_l1_chunks / sfx_l1_before_after (.mp3 + .txt) into DIR")
+    ap.add_argument("--orig-rev", default="1446ef8", help="the commit whose art/audio/sfx is the 'before' of the reel")
     a = ap.parse_args()
     if a.fetch:
         fetch(a.fetch)
@@ -2339,6 +2350,36 @@ def main():
             print(fmt_row(os.path.basename(p), "", m, {}, 0.0))
         return
     src = Src(a.src, a.vcsl)
+    if a.l1 or a.chunks:
+        import tempfile
+        import sfx_l1
+        orig = None
+        if a.l1_reels:  # the original set, from git, before this build overwrites it
+            orig = tempfile.mkdtemp(prefix="sfx_orig_")
+            for f in sorted(os.listdir(SFX)):
+                if f.endswith(".wav") and not f.startswith("chunk_"):
+                    with open(os.path.join(orig, f), "wb") as fo:
+                        fo.write(subprocess.run(["git", "-C", ROOT, "show", "%s:art/audio/sfx/%s" % (a.orig_rev, f)],
+                                                capture_output=True, check=True).stdout)
+        made, chunks = [], []
+        if a.l1:
+            made = sfx_l1.build_set(src, a.only)
+            if not a.only:
+                sfx_l1.build_ladder_l1(src)
+            for stem, group, loop, y, gr in made:
+                print(sfx_l1.row(stem, group, y, gr, loop))
+        if a.chunks:
+            chunks = sfx_l1.build_chunks(src)
+            for mat, size, take, y, gr, n in chunks:
+                print(sfx_l1.row("chunk_burst_%s_%d_%d" % (mat, size, take), None, y, gr) + "  pieces %d" % n)
+        if a.l1_reels:
+            os.makedirs(a.l1_reels, exist_ok=True)
+            if made and not a.only:
+                print("reel %.1f s" % sfx_l1.set_reel(made, os.path.join(a.l1_reels, "sfx_l1_reel")))
+                print("before/after %.1f s" % sfx_l1.before_after_reel(src, orig, os.path.join(a.l1_reels, "sfx_l1_before_after")))
+            if chunks:
+                print("chunks %.1f s" % sfx_l1.chunk_reel(chunks, os.path.join(a.l1_reels, "sfx_l1_chunks")))
+        return
     if a.style is not None:
         made = build_ladder(src, tuple(a.style) or (0, 1, 2, 3), a.only)
         for name, group, tgt, tail0, files, _ in made:

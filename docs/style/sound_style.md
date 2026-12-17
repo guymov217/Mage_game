@@ -12,6 +12,11 @@ a short dry court room, layers (impact + body + real debris), a little extra wei
 real small pieces when things break, and natural variation between takes. The blocky look comes from the art.
 The audio does not have to sound "blocky" too.
 
+**Guy's pick: L1 "game-crisp".** After the grounded set Guy found the effects "too realistic for the game", so a
+style ladder (section 9) was built and he picked **L1 "game-crisp"** by ear for the whole effects set and the
+destruction chunk bursts. Section 10 is the L1 recipe per category and is binding for every effect; where it gives
+another number than sections 2-6 (tails, room, loudness window, limiter budget), section 10 wins.
+
 **Base.** The original set (sound/sfx @ 1446ef8) is the starting point. Its recordings stay the core. This pass
 fixes its real weaknesses: long wet rooms, rumble and mud, sub-tone body hits, boomy steps, hiss beds, and beepy
 casting cues. It does not add a texture effect on top.
@@ -278,7 +283,8 @@ recordings.
 - Periodic or clamped timing in debris, crackle or sputter.
 - Identical fixed lengths with designed fades for a whole category.
 - Long baked rooms (RT60 above 0.8 s, except the Library hall at 0.8 s), rumble tails, and hiss beds.
-- Stacked saturation, or stacked limiter passes (more than 2 dB of gain reduction).
+- Stacked saturation, or stacked limiter passes (one pass only; at most 2 dB of gain reduction at L0, 6 dB at L1 with a
+  2 ms look-ahead and 30 ms release, section 10.2).
 - Gore realism (squelch, splatter, tearing).
 - ElevenLabs, any AI generation, text-to-speech.
 
@@ -313,7 +319,8 @@ at 4x oversampling.
 | Loops / beds | - | - | length kept | as now | as now | beds ≤ -30 (>6 kHz); fire, fountain ≤ -22 |
 
 Every file: sample 0 and the last 5 ms below -60 dBFS; true peak ≤ -1 dBTP; limiter gain reduction ≤ 2 dB;
-LUFS within 1 LU of `TARGET`. Loop seams: first and last 20 ms RMS within ±1.5 dB, wrap step ≤ 1.5x the median.
+LUFS within 1 LU of `TARGET`. (The L1 set, section 10, replaces the lengths, tails and rooms of this table by section 10.1's and the
+loudness rule by 10.2: one-shots on their loudest 100 ms, one limiter pass of at most 6 dB.) Loop seams: first and last 20 ms RMS within ±1.5 dB, wrap step ≤ 1.5x the median.
 
 ## 7. Naturalness checks (a sound that fails any of these is not ready, whatever its numbers)
 
@@ -424,7 +431,7 @@ are in the table above. "Toy-like" in section 5 means boings, squeaks, xylophone
 these appear at any level. L3's small-block character is the closest the ladder comes, and Guy's ear decides
 whether it is too close.
 
-**Loudness.** Each file is levelled to its game target (LUFS-M max, a 400 ms window) with one limiter pass of at
+**Loudness** (the ladder as Guy heard it; the set at L1 uses section 10.2). Each file is levelled to its game target (LUFS-M max, a 400 ms window) with one limiter pass of at
 most 2 dB (L3, the compressed level: 4 dB). A level much shorter than 400 ms holds less energy in that window at
 the same peak, so it can stay under its target; the reel `.txt` lists which ones. The attack boost is not the knob
 that buys this back (a boosted spike only lowers the reachable level); a denser body or a bigger limiter budget
@@ -436,3 +443,242 @@ same small difference either way, and the reel `.txt` lists both numbers per lev
 **Footsteps** are judged as a walk: four different real takes (Kenney RPG footstep02, the pick, plus 00, 05
 and 01), each built with the pick's recipe, spaced 512, 491 and 538 ms apart, with the feet at 0, -1.3, -0.4
 and -1.6 dB. Steps are rhythmic by nature, so section 7.4's gap check does not apply to the walk.
+
+## 10. The set at L1 "game-crisp" (Guy's pick)
+
+**Guy's decision.** From the style ladder (`sfx_style_ladder.mp3`, section 9) Guy picked **L1 "game-crisp"** by ear
+for the whole effects set and for the destruction system's chunk bursts. Every effect is rebuilt at L1 from real
+recordings; magic may layer our own synthesis over real matter. The builder is `tools/sfx_l1.py`, run through
+the grounded tool (same sources, same pinned commits):
+
+    python3 tools/sfx_grounded.py --src SRC --l1        # every art/audio/sfx/*.wav, and art/audio/sfx_ladder/*_L1.wav
+    python3 tools/sfx_grounded.py --src SRC --chunks    # art/audio/sfx/chunk_burst_<mat>_<size>_<take>.wav
+    python3 tools/sfx_grounded.py --src SRC --l1 --chunks --l1-reels DIR   # + sfx_l1_reel / _chunks / _before_after
+
+File names, take counts and loop lengths are kept, so the game code does not change. Every file has its own RNG
+seeded by its name: a run writes the same bytes (checked by md5 on two runs). The ladder's `<event>_L1.wav` is
+now built by the same builders as the game files (it IS the game file; the walk is four of the set's steps).
+
+### 10.1 The L1 stage (every one-shot, in this order)
+
+1. The event's own layers (sections 10.4-10.14): the main hit plus 4-5 **different** big real pieces, drawn from
+   at least 3 recordings, levelled by their loudest 10 ms, the first the loudest, on log-normal (irregular) gaps;
+   no chip beds, no long falls, no settle debris.
+2. Where needed, the mix's steady partials notched (10.3).
+3. +2 dB at 110 Hz (Q 0.8): a little weight. Off for cloth, sparks, bells and the owl.
+4. +3 dB over the first ~6 ms of the attack (a smooth bump that keeps the 1-5 ms rise). Off for cloth, swells,
+   the owl; +1.5 dB for wood knocks (10.5).
+5. The band: HP 70 Hz / LP 10 kHz, 4th order (cloth 120 Hz-10 kHz, sparks 2-10 kHz, the owl 150 Hz-3 kHz).
+6. The almost-dry court: RT60 0.25 s, wet -24 dB (the far owl: RT60 0.4 s at -14 dB; sparks and chunk bursts:
+   none, the ChunkSound bus has its own court).
+7. The tail shortened to **0.5x** the grounded take's (a smooth exponential decay), never before the last piece
+   has landed and had 70 ms of its own decay; a single hit keeps at least 60 ms.
+8. The end rule: the file ends where it is 50 dB under its peak AND 30 dB under its last sound's own peak.
+9. A 2 ms raised-cosine ease on the first onset (the lock 4 ms); every file starts and ends at digital zero.
+10. Levelled by 10.2 with ONE limiter pass.
+
+Every rate change is a continuous varispeed (takes differ by small continuous rate and level draws, never a note);
+there is no bit-depth or sample-rate reduction, no stepped amplitude, no tuned resonator standing in for matter, and
+at most one soft saturation stage, on a body or whoomph layer only (the crash body, the fire whoomph, the biggest
+stone/marble bursts).
+
+### 10.2 Loudness: short events are levelled on their loudest 100 ms
+
+**The finding.** Levelled on the 400 ms window (LUFS-M max), the short L1 files sat under their game targets (the
+ladder: crash -6.1 LU, wood -2.8, ice -2.6, flesh -1.6): a 0.2 s knock holds less energy in 400 ms at the same
+peak, and the game would have played them quieter than the long files they replace.
+
+**The rule.** A one-shot is levelled so its **loudest 100 ms** (K-weighted, "LUFS-100 max") reaches its category's
+short target **T100 = TARGET + the original set's own 100 ms - 400 ms difference** (measured on art/audio/sfx @
+1446ef8, the balance the game was mixed with, rounded to 0.5 dB), never above TARGET + 0.5 LU on the 400 ms window.
+Over the 100-200 ms an impact is heard, the L1 file is then as loud as the file it replaces; on 400 ms it measures
+lower, by design. Loops keep their LUFS-I targets (never limited).
+
+| Category | TARGET (400 ms) | +offset | T100 |
+|---|---|---|---|
+| Column crash | -16 | +2.5 | -13.5 |
+| Column crack / groan | -22 / -24 | +4.0 / +3.0 | -18 / -21 |
+| Rubble | -26 | +5.5 | -20.5 |
+| Wood hit | -21 | +6.0 | -15 |
+| Flesh hit, bone crack, sever, cut, stab | -21, -20, -19, -24, -21 | +6.0 | -15, -14, -13, -18, -15 |
+| Stone step | -30 | +6.0 | -24 |
+| Robe move / turn / sudden | -34 / -32 / -29 | +5.0 / +4.0 / +4.0 | -29 / -28 / -25 |
+| Spark, lock | -40, -30 | +6.0 | -34, -24 |
+| Cancel, misfire | -29, -26 | +3.0 | -26, -23 |
+| Perfect bell | -24 | +4.0 | -20 |
+| School cast / impact (placeholders) | -26 / -22 | +2.0 / +5.5 | -24 / -16.5 |
+| Ward crack | -22 | +5.5 | -16.5 |
+| Far owl | -40 | +3.5 | -36.5 |
+| Fire impact, ice shatter (new; from their grounded picks) | -22 | +2.0 / +5.0 | -20 / -17 |
+| Chunk bursts | - | - | the breaks branch's own bursts' 100 ms loudness, per material and size (their mix balance) |
+
+**The limiter.** ONE pass, at most **6 dB** of gain reduction, on the 4x-oversampled true peak, 2 ms look-ahead and
+30 ms release: a smooth gain ride over the hit, never a clip and never a second pass. The attack boost is **not**
+the knob for loudness (a boosted spike only lowers what the limiter lets the level reach), and neither is
+saturation. Where an event could not reach T100, its body was made denser (the crash: a body that holds its first
+100 ms, 10.4) or its boost lowered where the limiter would only take it back (wood, 10.5); a later piece that would
+reach the hit's peak is clip-gained 4 dB under it first, so the hit stays the loudest moment.
+
+**Result.** Every one-shot of the set is within 1 LU of its T100 except wood hit 2 (-1.1; the crash, -6.1 on the
+ladder, is now -0.2 / -0.8). The chunk bursts are within 0.5 LU of theirs except marble 40 take 1 (-2.4) and marble
+120 take 2 (-2.0), whose dense real stones already spend the 6 dB limiter budget. The reel `sfx_l1_reel` plays the
+set as the game does.
+
+### 10.3 The steady-partial check (a partial ringing under the pieces)
+
+Removing the beds exposes what they covered. The check: 46 ms frames (2048, hop 512) within 35 dB of the loudest;
+per frequency (a bin and its two neighbours), the share of frames where it stands 12 dB or more above the median of
+the 31 bins around it (about 670 Hz), worst frequency in 400 Hz-8 kHz. A recorded break measures 4-12%; a partial
+that rings under the pieces 40-60%. **Matter at L1 stays under about 25%** unless the material rings by nature (a
+wooden knock's own mode, glass and ice up to 300 ms). The fix is a static notch on the layer that carries it
+(`tame_partials`: each peak 9 dB or more over the median of the 61 bins around it in the layer's spectrum after its
+attack, cut by its prominence - 3 dB, at most 10 dB, Q 6) or a shorter layer, never a gate.
+
+| Event | Ladder L1 | Final L1 | Fix |
+|---|---|---|---|
+| Column crash | 51% @ 2.35 kHz | 8% | the break layer (bfh1_rock_breaking_01) kept 120 ms (60 ms fade), its partials notched |
+| Fire impact | 21% @ 2.26 kHz | 8% | spell_fire_02's whistle (2.83 kHz at speed) notched at the source, so whoomph and flame lose it |
+| Ice shatter | 67% @ 3.0 kHz | 28% | the glass hit damped from 15 ms at 200 dB/s, the break's partials notched, pieces that ring left out at -8 dB |
+| Wood hit 2 | 33% @ 1.77 kHz | 17% | its steady body partial notched (-6 dB at most) |
+| Bone crack 1 / stab 3 / cut 3 | 50% / 56% / 64% | 8% / 22% / 9% | the punch's own body resonance notched on the body events' mixes |
+| Cancel | 92% @ 5.3 kHz | (magic) | the hand bell LP 3 kHz, 4th order: it is a bell by design (judged by ear) |
+
+Not counted: magic tones (the perfect bell, the cancel's bell, the school bloom, the Ward), the owl's call, a wood
+knock's own mode (world_wood_hit_1: 83%, the original 96%), and files under 60 ms (sparks: one or two frames).
+
+### 10.4 Stone and marble (columns, walls, statues, rubble, floors, earth spells)
+
+- **Crash** (`world_column_crash_1/2`): a real rock break's crack (bfh1_rock_breaking_01 at 0.55 / 03 at 0.6), kept
+  120-130 ms and notched (10.3), over a heavy real body (bfh1_hit_02 LP 400 + bfh1_hit_01 LP 900 / hit_07 + hit_01;
+  its one soft stage, level with the break, take 2 +2 dB) and 5 different big real rock pieces (rock_falling 01-09,
+  rock_breaking 02/03, rate 0.7-0.85) over 0.4 s; -3 dB at 240 Hz. 0.6 s (was 3.2-3.5 s); centroid 400-900 Hz.
+- **Crack**: the real rock break's first 220 ms, notched, over a REAL rock knock (bfh1_rock_hit_01, Kenney
+  impactMining; the old synthetic sine knock is gone) at -4 dB, then 4 big real stones over 0.25 s. 0.4-0.6 s.
+- **Groan**: real stone grains (6-20 ms pieces of three stone recordings, stick-slip gaps, never resonators) over a
+  REAL low grind (rock_falling at 0.35, LP 350; the old sine mode is gone), a swell to 0.45-0.55 s, then it stops.
+- **Rubble**: the run's main stone and 4 different big real stones of the other runs (0.8-0.95), redrawn until the
+  timing measures irregular. 0.25-0.3 s.
+- **Marble** (when its events exist, and in the bursts): the stone recipe 1.06x faster with +2.5 dB at 3 kHz.
+- **Earth spells** (to build): the crash recipe at the spell's size, the body from the same real hits.
+
+### 10.5 Wood (doors, beams, benches, wood hits, burning wood)
+
+The original's three real knocks (wood_hit_03/08/04): HP 100, -4 dB at 190 Hz, +1.5 dB at 1.6 kHz, the spike tamed
+4 dB, its steady body partial notched, then L1 with **+1.5 dB** on the attack (the tame took out 4 dB; +3 dB would
+put it back and the limiter take it again). Take 3 is the break take: the knock splits (a real crack, wood_cracking_02,
+-5 dB) and 4 real splinters (wood_falling, wood_breaking, item_wood) over 0.18 s. Burning wood: 10.6's fire loop.
+Doors, beams, benches (to build): the same chain on a bigger real knock, with splinters only when it breaks.
+
+### 10.6 Fire (fire spells, torches, burning wood, scorch)
+
+- **Loops** (`world_torch_loop` 10 s, `world_wood_burn_loop` 16 s; length unchanged): the real bed made to loop,
+  lightly denoised, band 70 Hz-10 kHz (filtered on three laps, the middle kept: no seam), with fewer, bigger real
+  campfire crackles (SKrafft's) on an irregular (exponential) clock, each crisp (+3 dB over 6 ms) and different from
+  the last; a crackle that runs over the end comes round to the start.
+- **Fire impact** (ladder event, no game file yet): the real whoomph (spell_fire_02 at 0.8, LP 700, its one soft
+  stage), heavy real hits, the flame -12 dB, 4 big real pops and 1 stone ember; the recording's whistle notched (10.3).
+  0.5 s.
+- **Misfire** (casting, 10.11) is the fire that chokes.
+
+### 10.7 Ice
+
+The glass break pitched down (bfh1_glass_breaking_05 at 0.8, its first 150 ms, notched) with the real glass hit as
+one onset (damped from 15 ms, 200 dB/s), a real low knock (bfh1_hit_05, +1 dB), 4 big real glass pieces (none that
+rings at -8 dB), a little real snow (-14 dB); HP 120, -4 dB above 9 kHz. 0.25 s. Ice spells, freezing, ice walls and
+frozen bodies (to build) take this recipe at their size; a freeze is the same pieces, softer, without the knock.
+
+### 10.8 Water (to build)
+
+Real splashes and drips (CC0), the main splash plus 3-4 different real drops on irregular gaps, HP 120, no fizz
+above 8 kHz (-4 dB shelf), the L1 stage. The fountain loop (20 s, length unchanged) is Nox_Sound's calm stream as
+before, shelved -5 dB above 6 kHz, band 70 Hz-10 kHz.
+
+### 10.9 Air (to build)
+
+A real whoosh (the Micro Pack swishes) cut to start 30-60 ms before its loudest moment, band 300 Hz-7 kHz, no weight
+boost, no attack boost (a swish swells), the almost-dry court, the tail halved. Gusts: a real wind slice (felix.blume)
+with a smooth swell, never a noise-gate shape.
+
+### 10.10 Telekinesis (to build)
+
+Grab and hold are magic (10.11's organic synthesis over a real low air band); bend and throw are matter: the object's
+own real material at L1 (stone 10.4, wood 10.5) plus a real whoosh for the throw.
+
+### 10.11 Body hits, bones, sever, stab, cut (weighty, not gory)
+
+- **Flesh hit**: a real punch (Kinoton's crush-3 / Vrymaa's punch-2 / Kinoton's crush-4) over Kenney's
+  impactPunch_medium (LP 400, -3.5 dB, tail shelved) and a real leather/cloth slap (HP 1 kHz, -11 dB); -3 dB at 250 Hz.
+  (crush-1, the old take 3, rose over 9 ms once its room was gone: a push, not a hit.)
+- **Bone crack**: 2-3 real dry snaps (whole wood_cracking pieces at 1.12-1.3, different recordings) at irregular gaps
+  over a real punch; -6 dB above 6 kHz.
+- **Sever**: a real blade whoosh into the blow, a heavy real punch and a real snap 12-20 ms late. **Cut**: a real slash
+  whoosh and a light real punch on the contact. **Stab**: a short real punch and a dull real push 8 ms late.
+- All body mixes get their steady partials notched (10.3). No wet layers. 0.13-0.21 s.
+
+### 10.12 Footsteps and cloth
+
+- **Stone steps** (10 takes): the original's real takes (Nox_Sound 01-06, Kenney 07-10), each on the ladder's step
+  recipe: its double hit ducked so the heel leads, HP 100, -5 dB at 240 Hz, LP 5.5 kHz, +2.5 dB at 3 kHz, a little
+  real grit, +1.5 dB on the heel; then L1. 0.1-0.15 s.
+- **Robe** (move, turn, sudden; 3 takes each): the original's real cloth, lightly denoised; L1 halves its tail and
+  keeps it almost dry, with no attack boost and no added weight (cloth has no hit), band 120 Hz-10 kHz. Turn take 3 is
+  Kenney's cloth4 (cloth1's first 0.4 s, all L1 keeps of it, were four rustles at a machine rhythm, gap CV 0.08).
+
+### 10.13 Casting and school casts/impacts
+
+- **Draw loops** (4 s, length unchanged): the hum (our synthesis, as before), the shimmer rebuilt (its 11 Hz flicker
+  is gone: partials swelling at 0.25-1.5 Hz), the air from a real wind recording; band 70 Hz-10 kHz, no room.
+- **Spark**: one real tiny glass or gem tick per take (8 recordings), sped 1.05-1.25, HP 2.5 kHz, 45 ms, no room.
+- **Cancel**: a real whoosh whose filter closes, over a real hand bell (VCSL) damped like a touched bell, -14 dB.
+- **Misfire**: real fizzle: 6 different real campfire pops thinning out, a choked real flame, a dull real puff.
+- **School cast** (placeholder): a real whoosh leaving the wand with a soft synthetic bloom rising through it (detuned
+  doublets, slow drift, -10 dB). **School impact** (placeholder): a real hit and knock, 4 big real stones and a short
+  bloom falling 15% (-14 dB). Each school's own cast and impact (to build) keeps this shape: real matter of its
+  element (10.4-10.10) + its own bloom, at L1.
+
+### 10.14 Ward
+
+- **Hum loop** (6 s): the low glassy membrane (our synthesis), every motion slow and smooth (0.17-0.5 Hz).
+- **Crack**: an organic magical shatter over real glass: a real glass knock leads, a real glass break pitched down
+  (its first 150 ms, notched), a short real low knock, 4 big real glass pieces, and the Ward's own hum partials as
+  soft detuned doublets sliding down 25% and gone in 0.25 s (-13 dB). Take 3's knock sits 3 dB under the break's
+  loudest 10 ms (its break has a soft lead-in).
+
+### 10.15 Ambience
+
+Loops keep their length and seam; L1 applies to their one-shot elements and room only. The night bed is felix.blume's
+far wind (28 s) as before. The far owl (Gerent's tawny owl) gets the L1 far room (RT60 0.4 s, -14 dB: half the
+grounded far room) and half its tail.
+
+### 10.16 UI-like cues
+
+- **Lock**: a dry real wood knock with a small real stone tick (-9 dB), 0.13 s, rising in 1-3 ms (a 4 ms ease).
+- **Perfect bell**: a real Nepalese hand bell (VCSL) under a soft partial bed on its own two strongest partials
+  (detuned doublets, -15 dB) and a breath of real air, damped from 0.25 s: 0.8-1.0 s (was 2.4 s).
+- Rhythm chain, round start, warnings (to build): a real knock or bell at L1, never a beep, never a scale.
+
+### 10.17 Chunk bursts (destruction)
+
+`art/audio/sfx/chunk_burst_<mat>_<size>_<take>.wav`: materials ice, marble, stone, ward, wood; sizes 4, 12, 40, 120,
+400; 2 takes each (the breaks branch's names and take counts: ChunkSound plays them unchanged). Each is n DIFFERENT
+real recorded debris pieces (from at least 3 recordings, never one twice) on irregular log-normal gaps, each its own
+continuous rate, levelled by its loudest 10 ms, the first the loudest; dry (the ChunkSound bus adds the court);
+band 70 Hz-10 kHz with +3 dB on the first attack; the tail stops 50-90 ms after the last piece. No grains, no tuning.
+
+| Size | Pieces | Span | Rate | Tail after the last | Body |
+|---|---|---|---|---|---|
+| 4 | 2 | 35 ms | 1.15 | 50 ms | - |
+| 12 | 3 | 60 ms | 1.05 | 60 ms | - |
+| 40 | 4 | 90 ms | 0.95 | 70 ms | a real low hit, -9 dB |
+| 120 | 5 | 120 ms | 0.85 | 80 ms | -5 dB |
+| 400 | 6 | 150 ms | 0.76 | 90 ms | -2 dB (stone/marble: its one 0.5 dB soft stage) |
+
+Small events draw from the smaller pieces of the material's pool, big ones from the biggest. **Stone**: rubberduck's
+rock falls and breaks, stones runs, item stones, rock hit. **Marble**: the same stones 1.06x, +2.5 dB at 3 kHz.
+**Wood**: real wood falls, breaks and item knocks (held to 120 ms; a piece that rings at -5 dB is left out). **Ice**:
+real glass falls and breaks at 0.85x (a piece that rings at -8 dB is left out), HP 120, -4 dB above 9 kHz. **Ward**: an
+organic magical shatter: real glass over real stone, and from size 40 a soft synthetic bloom (detuned partials falling
+20%, gone in about 0.1 s, -14 dB). Each burst is levelled to the breaks branch's own burst's 100 ms loudness (the mix
+balance the destruction system was tuned with). Lengths 0.05-0.35 s, comparable to the breaks branch's 0.06-0.31 s.
+The breaks branch's other chunk files (`chunk_<mat>_<s|m|l>_<n>` grains and `chunk_groan_*`) come from the abandoned
+grain bank and are not rebuilt here.
