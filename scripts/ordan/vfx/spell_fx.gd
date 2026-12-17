@@ -410,12 +410,13 @@ func _release(ring_too: bool) -> void:
 	var pin := VoxelShape.new()
 	var v := float(VfxData.arr("vfx.voxel_m")[0])
 	var cubes := []
-	for p: Vector3 in VoxelShape.shell_cells(Vector3.ONE * 0.05 * (1.0 + 0.3 * float(size)), v):
-		cubes.append(VoxelShape.cube(p, v, pal.color(school, "core"), 4.0, 0.0))
+	var fr := VfxData.dict("vfx.flash.release")
+	for p: Vector3 in VoxelShape.shell_cells(Vector3.ONE * float(fr.radius_m) * (1.0 + float(fr.size_k) * float(size)), v):
+		cubes.append(VoxelShape.cube(p, v, pal.color(school, "core"), float(fr.energy), 0.0))
 	pin.set_cubes(cubes)
 	pin.position = at
 	add_child(pin)
-	_part(pin, "flash", 4.0 / FPS, {})
+	_part(pin, "flash", float(fr.frames) / FPS, {})
 	if ring_too:
 		var rs := VoxelShape.new()
 		rs.set_cubes(VoxelShape.release_ring(school, 1.0, pal))
@@ -476,12 +477,13 @@ func _impact(at: Vector3, n: Vector3, scale_k: float) -> void:
 	var flash := VoxelShape.new()
 	var v := float(VfxData.arr("vfx.voxel_m")[1])
 	var cubes := []
-	for p: Vector3 in VoxelShape.shell_cells(Vector3.ONE * 0.15 * k * (1.0 + 0.4 * float(size)), v):
-		cubes.append(VoxelShape.cube(p, v, pal.color(school, "core"), 3.4, 0.0))
+	var fi := VfxData.dict("vfx.flash.impact")
+	for p: Vector3 in VoxelShape.shell_cells(Vector3.ONE * float(fi.radius_m) * k * (1.0 + float(fi.size_k) * float(size)), v):
+		cubes.append(VoxelShape.cube(p, v, pal.color(school, "core"), float(fi.energy), 0.0))
 	flash.set_cubes(cubes)
-	flash.position = at + n.normalized() * 0.08
+	flash.position = at + n.normalized() * float(fi.lift_m)
 	add_child(flash)
-	_part(flash, "flash", 6.0 / FPS, {})
+	_part(flash, "flash", float(fi.frames) / FPS, {})
 	var m := mult * k
 	if school2 != "":
 		var split := float(VfxData.dict("vfx.variant").mixture.split)
@@ -997,7 +999,7 @@ func _animate_one(p: Dictionary) -> bool:
 			var s: VoxelShape = p.node
 			var fr := age * FPS
 			s.set_fade(pow(0.5, fr / 2.0) if fr < life * FPS else 0.0, dim)
-			s.scale = Vector3.ONE * (1.0 + 0.15 * fr)
+			s.scale = Vector3.ONE * (1.0 + float(VfxData.dict("vfx.flash.impact").grow) * fr)
 			return age < life
 		"ring":
 			var s: VoxelShape = p.node

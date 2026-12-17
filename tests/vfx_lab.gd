@@ -30,6 +30,9 @@ var scene := OS.get_environment("VFX_SCENE")
 var tiles: Array = []              # [name, Image]
 var _shots: Array = []
 var _shot_t := 0.0
+var _posed := -1                   # the moment the camera has gone to, waiting for its picture
+var _posed_at := 0
+var _frames := 0                   # rendered (processed) frames
 var _state: Array = []             # per moment: {started, fx: Array, captured}
 var _capturing := false
 var _dump_n := 0
@@ -38,6 +41,8 @@ var _seen := 0
 var _st: Dictionary = {}
 
 const WARMUP_S := 1.0               # (the wizards settle on their feet before the first spell)
+const POSE_FRAMES := 2             # (rendered frames between posing the camera and taking the picture)
+const POSE_AHEAD_F := 4            # (the same, in the effects' 60 fps frames at the lab's 30 fps)
 const STAGGER_S := 0.3             # (the moments overlap: each starts this long after the one before)
 const PLAY_MAX_S := 12.0
 
@@ -163,10 +168,19 @@ func target_point(target: String) -> Vector3:
 		"ward":
 			return ward.global_position if ward.is_inside_tree() else ward.position
 		"floor":
-			return Vector3(0.0, float(ay.floor), tz + 3.0)
+			return Vector3(0.0, float(ay.floor), float(_st.caster_z) - float(_st.rune_m))
 		"caster":
 			return caster.tip()
+		"foe":
+			# (a bolt at the foe's eye passes just under it)
+			return foe_eye() + Vector3(0, -float(ay.under_eye), -2.0)
 	return Vector3(0.0, float(ay.body), tz - 2.0)
+
+
+## The foe camera: a step in front of the dummy's face (his eyes, 12 m from the caster), looking back at him.
+func foe_eye() -> Vector3:
+	var c: Dictionary = (VfxData.dict("vfx.lab.cams")).foe
+	return Vector3(float(_st.body_x), float(c.up_m), float(_st.target_z) + float(c.front_m))
 
 
 func _surface_of(target: String) -> String:
@@ -185,7 +199,7 @@ func _camera(which: String, target: String) -> void:
 	match which:
 		"foe":
 			var c: Dictionary = cams.foe
-			eye = Vector3(aim.x * 0.5, float(c.up_m), tz - 0.6)
+			eye = foe_eye()
 			look = Vector3(0, float(c.up_m) - 0.2, cz)
 			fov = float(c.fov)
 		"side":
@@ -197,7 +211,8 @@ func _camera(which: String, target: String) -> void:
 			var c: Dictionary = cams.close
 			# (in front of what it looks at: toward the caster for a target, toward the targets for the caster's wand)
 			var toward := -1.0 if target == "caster" else 1.0
-			eye = aim + Vector3(float(c.side_m), float(c.up_m), float(c.dist_m) * toward * (0.6 if target == "caster" else 1.0))
+			var outward := -1.0 if aim.x < -0.1 else 1.0     # (away from the lane the spells come down)
+			eye = aim + Vector3(float(c.side_m) * outward, float(c.up_m), float(c.dist_m) * toward * (0.6 if target == "caster" else 1.0))
 			fov = float(c.fov)
 		_:
 			var c: Dictionary = cams.caster
@@ -281,22 +296,23 @@ func _hit_body(fx: SpellFx, at: Vector3, J: float) -> void:
 # ------------------------------------------------------------------------------------------------ the overview
 
 ## The nine moments of the contact sheet: [name, camera, camera target, plays, when to capture].
-## plays: [school, form, size, charge, variant, target, extra]; capture: [play index, beat ("" = the effect's frame), frames after].
+## plays: [school, form, size, charge, variant, target, extra]; capture: [play index, beat ("" = the effect's frame), frames after];
+## a sixth entry: the moment that must be taken before this one starts (its spells would cross that picture).
 func _overview() -> Array:
 	var lanes := []
 	var schools: Array = VfxData.arr("vfx.mvp_schools")
 	for i in schools.size():
 		lanes.append([schools[i], "bolt", 1, 1.0, "", "lane%d" % i, {}])
 	return [
-		["rune", "caster", "floor", [["air", "rune", 1, 1.0, "", "floor", {}]], [0, "trigger", 8]],
-		["orb", "close", "caster", [["fire", "bolt", 2, 2.0, "", "stone", {"hold_frames": 90}]], [0, "orb", 30]],
+		["rune", "side", "floor", [["air", "rune", 1, 1.0, "", "floor", {}]], [0, "trigger", 8]],
+		["orb", "close", "caster", [["fire", "bolt", 2, 2.0, "", "none", {"hold_frames": 44}]], [0, "orb", 30]],
 		["flight", "side", "none", lanes, [0, "release", 14]],
-		["foe", "foe", "none", [["water", "bolt", 2, 1.6, "", "none", {"threat": true, "view": "victim"}]], [0, "release", 26]],
-		["earth_stone", "close", "stone", [["earth", "bolt", 2, 2.0, "", "stone", {}]], [0, "impact", 3]],
+		["foe", "foe", "none", [["water", "bolt", 2, 1.6, "", "foe", {"threat": true, "view": "victim"}]], [0, "release", 26]],
+		["earth_stone", "close", "stone", [["earth", "bolt", 2, 2.0, "", "stone", {}]], [0, "impact", 9]],
 		["fire_wood", "close", "wood", [["fire", "bolt", 1, 1.5, "", "wood", {}]], [0, "impact", 4]],
-		["ice_body", "close", "body", [["ice", "bolt", 1, 1.5, "", "body", {}]], [0, "impact", 2]],
-		["tk_ward", "close", "ward", [["telekinesis", "bolt", 1, 1.5, "", "ward", {}]], [0, "impact", 3]],
-		["beam", "side", "stone", [["fire", "beam", 1, 1.0, "", "stone", {}]], [0, "", 40]],
+		["ice_body", "close", "body", [["ice", "bolt", 1, 1.5, "", "body", {}]], [0, "impact", 7]],
+		["tk_ward", "close", "ward", [["telekinesis", "bolt", 1, 1.5, "", "ward", {}]], [0, "impact", 6]],
+		["beam", "side", "stone", [["fire", "beam", 1, 1.0, "", "stone", {}]], [0, "", 56], "earth_stone"],
 	]
 
 
@@ -320,7 +336,7 @@ func _start_shot(k: int) -> void:
 	print("SHOT %s at %.2f s" % [s[0], t])
 
 
-func _due(k: int) -> bool:
+func _due(k: int, ahead := 0) -> bool:
 	var s: Array = _shots[k]
 	var c: Array = s[4]
 	var fxs: Array = _state[k].fx
@@ -332,10 +348,10 @@ func _due(k: int) -> bool:
 		return true
 	var beat := String(c[1])
 	if beat == "":
-		return fx.f >= int(c[2])
+		return fx.f >= int(c[2]) - ahead
 	if not fx.beats.has(beat):
 		return false
-	return fx.f >= int((fx.beats[beat] as Dictionary).f) + int(c[2])
+	return fx.f >= int((fx.beats[beat] as Dictionary).f) + int(c[2]) - ahead
 
 
 func _capture(nm: String) -> void:
@@ -373,6 +389,7 @@ func _sheet() -> void:
 
 func _process(dt: float) -> void:
 	t += dt
+	_frames += 1
 	ward.step(dt)
 	_report()
 	if _capturing:
@@ -391,24 +408,34 @@ func _process(dt: float) -> void:
 	var left := 0
 	for k in _shots.size():
 		var st: Dictionary = _state[k]
-		if not st.started and t - _shot_t >= STAGGER_S * float(k):
+		var wait := String(_shots[k][5]) if (_shots[k] as Array).size() > 5 else ""
+		var free: bool = wait == "" or _state[_shots.map(func(x: Array) -> String: return String(x[0])).find(wait)].captured
+		if not st.started and t - _shot_t >= STAGGER_S * float(k) and free:
 			_start_shot(k)
 		if not st.captured:
 			left += 1
 	if left == 0:
 		_finish()
 		return
-	# One capture a frame: the camera goes to the moment's place on the frame it is drawn.
-	for k in _shots.size():
-		var st: Dictionary = _state[k]
-		if st.started and not st.captured and _due(k):
-			st.captured = true
-			var s: Array = _shots[k]
-			_camera(String(s[1]), String(s[2]) if String(s[2]) != "none" else "body")
+	# One moment at a time: the camera goes to its place a little ahead (the renderer draws a frame behind the scene),
+	# and the picture is taken POSE_FRAMES rendered frames later, when the moment itself is on the screen.
+	if _posed >= 0:
+		if _frames >= _posed_at + POSE_FRAMES:
+			var s: Array = _shots[_posed]
+			(_state[_posed] as Dictionary).captured = true
+			_posed = -1
 			if not headless:
 				_capture(String(s[0]))
 			else:
 				print("CAPTURE %s at %.2f s" % [s[0], t])
+		return
+	for k in _shots.size():
+		var st: Dictionary = _state[k]
+		if st.started and not st.captured and _due(k, POSE_AHEAD_F):
+			var s: Array = _shots[k]
+			_camera(String(s[1]), String(s[2]) if String(s[2]) != "none" else "body")
+			_posed = k
+			_posed_at = _frames
 			break
 
 

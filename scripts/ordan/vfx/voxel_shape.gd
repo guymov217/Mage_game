@@ -216,6 +216,7 @@ static func _earth(size_m: float, mode: String, rng: RandomNumberGenerator, pal:
 		n = 3
 	var v := size_m / float(n)
 	var shades := [pal.color("earth", "body"), pal.color("earth", "accent"), pal.color("earth", "edge")]
+	var look := VfxData.dict("vfx.body.earth")
 	var half := float(n - 1) * 0.5
 	for i in n:
 		for j in n:
@@ -227,8 +228,8 @@ static func _earth(size_m: float, mode: String, rng: RandomNumberGenerator, pal:
 				if inner:
 					continue
 				var c: Color = shades[rng.randi_range(0, 2)]
-				out.append(cube(Vector3(float(i) - half, float(j) - half, float(k) - half) * v, v * 0.86, c, 0.0, 1.0))
-	out.append(cube(Vector3.ZERO, v * (float(n) - 0.35), pal.color("earth", "core"), 2.4, 0.0))
+				out.append(cube(Vector3(float(i) - half, float(j) - half, float(k) - half) * v, v * float(look.block_fill), c, float(look.block_energy), 1.0))
+	out.append(cube(Vector3.ZERO, v * (float(n) - 0.35), pal.color("earth", String(look.seam_layer)), float(look.seam_energy), 0.0))
 	return out
 
 
