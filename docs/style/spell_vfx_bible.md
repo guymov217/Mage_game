@@ -294,7 +294,7 @@ chroma > 30 and L* > 25; median L* / share over L* 95, at the charge and at flig
 | Fire | 70 / 12% | 66 / 9% | shell and tongues lifted (it was 54) |
 | Ice | 71 / 18% | 81 / 37% | held star glint at 0.55 of the release star, tip glints 1.8 |
 | Air | 61 / 0% | 57 / 1% | line energies about halved, 3 open gust arcs (it was 80 / 28%) |
-| Telekinesis | see the boards | see the boards | violet rim with a near-white voxel every 3rd, violet lens rim (it was 78-80 / 16-26%) |
+| Telekinesis | 49 / 0% | 55 / 1% | violet rim with a near-white voxel every 3rd, violet lens rim (it was 78-80 / 16-26%) |
 | Water | 63 / 0% | 92 / 1% | crest 2.2 -> 0.85, release lip 2.2 -> 1.4 (it was 22-74% over 95) |
 | Earth | 80 / 0% | 89 / 0% | unchanged: only its gold seams pass the bright-pixel mask; its dark blocks carry its step |
 
@@ -303,7 +303,10 @@ orange (the failure to watch is the yellow-white blob), and saturated orange can
 1.5 wins: fire sits at 64-70, still the brightest *energy* body in flight, with the white kept to its core. Ice keeps
 its star glint as the pattern code the readability critic asked for, so its share over 95 stays above the 5% core rule
 in flight; the star is small (a 4-point cross 0.12 m across) and its median is 81 against 74. The dark schools (water,
-earth) are measured here on their bright accents only, which is why they read above their steps.
+earth) are measured here on their bright accents only, which is why they read above their steps. Air (57) and
+telekinesis (55) now share a grey value in flight; they differ in outline (3 open turning arcs and thin lines against a
+closed violet ring round a darkened heart) and in motion (2.2), as the rule for shared steps asks, and by CIEDE2000 22
+under deutan.
 
 ### 2.4 The other 21 schools (one line each, so the language scales)
 
