@@ -13,6 +13,7 @@ func _init() -> void:
 	var sloppy := float(a[5]) if a.size() > 5 else 1.0
 	var syms: Array = GlyphBank.launch_symbols()
 	var rec := Recognizer.new()
+	rec.debug = true
 	var kn := OS.get_environment("QKNOBS").split(",", false)
 	if kn.size() >= 4:
 		rec.q.max_starts = int(kn[0])

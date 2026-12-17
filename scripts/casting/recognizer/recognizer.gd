@@ -59,6 +59,9 @@ const LIVE_SHORTLIST := 3
 var symbols: Array = []
 var q: QPointRecognizer
 var last_debug: Dictionary = {}
+## Fill last_debug with readable strings (cut hypotheses, structure features): tools set it; off in play (the strings
+## cost ~0.1 ms a stroke).
+var debug := false
 ## The geometry of the last recognize(): {glyphs: [PackedVector2Array per glyph], tail: PackedVector2Array (the ending
 ## tail, empty for a burst)} in screen px, for tools (the glyph lab draws the cut).
 var last_parts: Dictionary = {}
@@ -108,6 +111,7 @@ var _tail_curve: float
 var _closing_pen: float
 var _closing_cue: float
 var _skip_margin: float
+var _lead_cue: float
 
 
 ## A player's calibration drawing of `symbol` (doc "כיול"), as an extra template of THIS recognizer only: the shared
@@ -193,6 +197,7 @@ func _init(symbol_set: Array = []) -> void:
 	_closing_pen = Tuning.f("ending.closing_tail_penalty")
 	_closing_cue = Tuning.f("ending.closing_cue")
 	_skip_margin = Tuning.f("casting.search_skip_margin")
+	_lead_cue = Tuning.f("ending.lead_cue")
 
 
 # =====================================================================================================================
@@ -440,10 +445,10 @@ func _glyph(pts: PackedVector2Array, sr: Dictionary, syms: Array, opts: Dictiona
 	var gap := minf(gap_r, float(sr.get("cut_gap", 1.0)))
 	if gap < _ambiguity:
 		conf = maxf(0.0, conf - _ambiguity_slope * (_ambiguity - maxf(gap, 0.0)))
-	if not last_debug.has("gaps"):
+	if debug and not last_debug.has("gaps"):
 		last_debug["gaps"] = "%.4f;%.4f;%.4f" % [float(sr.get("score", 0.0)), gap_r, float(sr.get("cut_gap", 1.0))]
 	g.confidence = conf
-	if not last_debug.has("feat") and sr.has("feat"):
+	if debug and not last_debug.has("feat") and sr.has("feat"):
 		last_debug["feat"] = GlyphStructure.describe(sr["feat"]) + " pen=" + str(sr.get("penalty", {}))
 		last_debug["raw"] = float(sr.get("score", 0.0))
 	var dots := 0
@@ -496,24 +501,13 @@ func _final_part(f: StrokeFeatures, k0: int, k1: int, stroke: Stroke, syms: Arra
 	var total: float = P["len"]
 	var n := pts.size()
 	var inner_stops := f.stops_in(k0, k1)
-	# --- burst: the whole part is the glyph
+	# --- burst: the whole part is the glyph (read below, after the strongest cut when there is one: _burst)
 	# (modifier loops at the end are taken off only when that matches clearly better: a glyph's own loops stay)
-	var sr0 := _search(pts, syms, opts, strict)
-	var best := {"kind": "burst", "cut": n - 1, "score": float(sr0["score"]), "sr": sr0, "ending": "burst", "p": 1.0,
-		"charge": 0.0, "dir": Vector2.ZERO, "gpts": pts, "loops": 0}
 	var burst_loops := _strip_loops(pts, _bbox(pts).size.length())
-	if int(burst_loops["loops"]) > 0:
-		var srl := _search(burst_loops["pts"], syms, opts, strict)
-		if float(srl["score"]) > float(sr0["score"]) + LOOP_KEEP_MARGIN:
-			best["sr"] = srl
-			best["score"] = float(srl["score"])
-			best["gpts"] = burst_loops["pts"]
-			best["loops"] = burst_loops["loops"]
-	var conf0 := float(best["score"])
 	# a part that ends where it began is a closed glyph drawn whole: cutting off its closing line needs more evidence
 	var closed_whole := pts[n - 1].distance_to(pts[0]) < CLOSED_END_FRAC * _bbox(pts).size.length()
 	if n < 6 or total <= 0.0:
-		return _finish_final(best, f, k0, k1, inner_stops, syms, opts, strict)
+		return _finish_final(_burst(pts, burst_loops, syms, opts, strict, 0.0), f, k0, k1, inner_stops, syms, opts, strict)
 	# --- candidate cuts
 	var cands: Array = []
 	var corners := _corners(pts, cum, total)
@@ -606,10 +600,34 @@ func _final_part(f: StrokeFeatures, k0: int, k1: int, stroke: Stroke, syms: Arra
 		hyps.append({"kind": c["kind"], "cut": ci3, "ending": cl["ending"], "p": p, "cue": cue, "charge": float(c.get("stop", 0.0)),
 			"dir": cl.get("dir", Vector2.ZERO), "gpts": gpts, "closes": c["kind"] != "nova" and _tail_closes(tpts, gpts, gbox, cl["ending"] != "wall")})
 	if hyps.is_empty():
-		return _finish_final(best, f, k0, k1, inner_stops, syms, opts, strict)
+		return _finish_final(_burst(pts, burst_loops, syms, opts, strict, 0.0), f, k0, k1, inner_stops, syms, opts, strict)
 	# --- shapes: hypotheses by cue; a hypothesis only matters if it can beat the best so far, which sets $Q's threshold
 	# (early abandoning makes a hopeless hypothesis cheap). Cuts within 3% of the length of a stronger cue are the same cut.
 	hyps.sort_custom(func(x: Dictionary, y: Dictionary) -> bool: return float(x["cue"]) > float(y["cue"]))
+	# the strongest cut first when something marks it (a stop, a speed-up, a closing loop: cue >= ending.lead_cue): the
+	# whole part then only matters if it reads within ending.min_gain (+ the cut's no-cue gain) of that cut, which is the
+	# whole part's $Q threshold, so a part spoiled by its flick is not matched in full (speed; the choice is the same:
+	# below that bar the cut wins whatever the whole part's exact score)
+	var lead_sr := {}
+	var lead_pts := PackedVector2Array()
+	var lead_loops := 0
+	var floor0 := 0.0
+	if float((hyps[0] as Dictionary)["cue"]) >= _lead_cue:
+		var hy0: Dictionary = hyps[0]
+		lead_pts = hy0["gpts"]
+		var lp0 := _strip_loops(lead_pts, _bbox(lead_pts).size.length())
+		if int(lp0["loops"]) > 0:
+			lead_pts = lp0["pts"]
+			lead_loops = lp0["loops"]
+		lead_sr = _search(lead_pts, syms, opts, strict)
+		if lead_sr["label"] != "":
+			floor0 = maxf(0.0, float(lead_sr["score"]) + _hyp_bonus(hy0) - _min_gain - _hyp_extra(hy0, closed_whole) - 1e-4)
+	var best := _burst(pts, burst_loops, syms, opts, strict, floor0)
+	var sr0: Dictionary = best["sr"]
+	# below the bar its exact score is not known: the bar stands for it (an upper bound) and it cannot win
+	var conf0 := float(best["score"]) if sr0["label"] != "" else floor0
+	if sr0["label"] == "":
+		best["score"] = -1.0
 	var dbg: Array = []
 	var tried: Array = []
 	var alts := {}
@@ -617,6 +635,8 @@ func _final_part(f: StrokeFeatures, k0: int, k1: int, stroke: Stroke, syms: Arra
 		_note_alt(alts, sr0["label"], conf0)
 		if String(sr0.get("runner_up", "")) != "":
 			_note_alt(alts, sr0["runner_up"], float(sr0["runner_up_score"]))
+	elif sr0.has("near_label"):
+		_note_alt(alts, sr0["near_label"], float(sr0["near_score"]))
 	for hi in hyps.size():
 		var hy: Dictionary = hyps[hi]
 		var dup := false
@@ -627,19 +647,22 @@ func _final_part(f: StrokeFeatures, k0: int, k1: int, stroke: Stroke, syms: Arra
 		if dup:
 			continue
 		tried.append(int(hy["cut"]))
-		var bonus := _bias * float(hy["cue"])
-		if hy["closes"]:
-			bonus -= _closing_pen
-		var extra := (1.0 - float(hy["cue"])) * _nocue_gain
-		if closed_whole and hy["kind"] != "nova" and hy["kind"] != "stop":
-			extra += _nocue_gain
+		var bonus := _hyp_bonus(hy)
+		var extra := _hyp_extra(hy, closed_whole)
 		var need := maxf(float(best["score"]), conf0 + _min_gain + extra) - bonus
 		# modifier loops between the glyph and the flick are matched without them (checked again for the winner below)
 		var mpts: PackedVector2Array = hy["gpts"]
-		var lp := _strip_loops(mpts, _bbox(mpts).size.length())
-		if int(lp["loops"]) > 0:
-			mpts = lp["pts"]
-		var sr := _search(mpts, syms, opts, strict, [], -1, need)
+		var lp := {"loops": 0}
+		var sr: Dictionary
+		if hi == 0 and not lead_sr.is_empty():
+			mpts = lead_pts
+			lp["loops"] = lead_loops
+			sr = lead_sr
+		else:
+			lp = _strip_loops(mpts, _bbox(mpts).size.length())
+			if int(lp["loops"]) > 0:
+				mpts = lp["pts"]
+			sr = _search(mpts, syms, opts, strict, [], -1, need)
 		var sc := float(sr["score"]) + bonus
 		# every reading this cut came near (its symbol, runner-up, or the closest below the bar): a different symbol
 		# from another cut close to the winner makes the reading ambiguous (_glyph)
@@ -649,12 +672,16 @@ func _final_part(f: StrokeFeatures, k0: int, k1: int, stroke: Stroke, syms: Arra
 				_note_alt(alts, sr["runner_up"], float(sr["runner_up_score"]) + bonus)
 		elif sr.has("near_label"):
 			_note_alt(alts, sr["near_label"], float(sr["near_score"]) + bonus)
-		dbg.append("%s@%.2f %s cue=%.2f%s %s=%.3f" % [hy["kind"], cum[int(hy["cut"])] / total, hy["ending"], hy["cue"], " closes" if hy["closes"] else "", sr["label"], sr["score"]])
+		if debug:
+			dbg.append("%s@%.2f %s cue=%.2f%s %s=%.3f" % [hy["kind"], cum[int(hy["cut"])] / total, hy["ending"], hy["cue"], " closes" if hy["closes"] else "", sr["label"], sr["score"]])
 		if sr["label"] != "" and sc > float(best["score"]) and sc >= conf0 + _min_gain + extra:
+			if debug:
+				last_debug["win_rank"] = tried.size()
 			best = {"kind": hy["kind"], "cut": hy["cut"], "score": sc, "sr": sr, "ending": hy["ending"], "p": hy["p"],
 				"charge": hy["charge"], "dir": hy["dir"], "gpts": mpts, "loops": lp["loops"], "raw": hy["gpts"]}
-	last_debug["hyps"] = dbg
-	last_debug["burst"] = "%s=%.3f %s" % [sr0["label"], conf0, GlyphStructure.describe(sr0.get("feat", PackedFloat32Array()))]
+	if debug:
+		last_debug["hyps"] = dbg
+		last_debug["burst"] = "%s=%.3f %s" % [sr0["label"], conf0, GlyphStructure.describe(sr0.get("feat", PackedFloat32Array()))]
 	# the closest reading of another symbol from any cut: its gap to the winner (the winner's own runner-up is _glyph's)
 	var win: String = (best["sr"] as Dictionary).get("label", "")
 	var alt_sc := -INF
@@ -692,6 +719,40 @@ static func _half_bend(t: PackedVector2Array) -> float:
 	if a.length_squared() < 1e-9 or b.length_squared() < 1e-9:
 		return 0.0
 	return rad_to_deg(a.angle_to(b))
+
+
+## The whole part as the glyph (no ending): its reading, and without the small loops at its end when that matches
+## clearly better. min_score > 0: only a reading at or above it counts (sr.label is "" below it).
+func _burst(pts: PackedVector2Array, burst_loops: Dictionary, syms: Array, opts: Dictionary, strict: float, min_score: float) -> Dictionary:
+	var sr0 := _search(pts, syms, opts, strict, [], -1, min_score)
+	var best := {"kind": "burst", "cut": pts.size() - 1, "score": float(sr0["score"]), "sr": sr0, "ending": "burst", "p": 1.0,
+		"charge": 0.0, "dir": Vector2.ZERO, "gpts": pts, "loops": 0}
+	if int(burst_loops["loops"]) > 0:
+		var srl := _search(burst_loops["pts"], syms, opts, strict, [], -1, maxf(min_score, float(sr0["score"]) + LOOP_KEEP_MARGIN))
+		if srl["label"] != "" and float(srl["score"]) > float(sr0["score"]) + LOOP_KEEP_MARGIN:
+			best["sr"] = srl
+			best["score"] = float(srl["score"])
+			best["gpts"] = burst_loops["pts"]
+			best["loops"] = burst_loops["loops"]
+	return best
+
+
+## How much a cut's cue adds to its glyph's score (ending.bias x cue), less ending.closing_tail_penalty when its tail
+## closes the glyph.
+func _hyp_bonus(hy: Dictionary) -> float:
+	var bonus := _bias * float(hy["cue"])
+	if hy["closes"]:
+		bonus -= _closing_pen
+	return bonus
+
+
+## The gain a cut needs beyond ending.min_gain: ending.nocue_gain x how little marks it, and once more when the part is
+## a closed glyph drawn whole (unless a stop or a closing loop marks the cut).
+func _hyp_extra(hy: Dictionary, closed_whole: bool) -> float:
+	var extra := (1.0 - float(hy["cue"])) * _nocue_gain
+	if closed_whole and hy["kind"] != "nova" and hy["kind"] != "stop":
+		extra += _nocue_gain
+	return extra
 
 
 static func _note_alt(alts: Dictionary, label: String, sc: float) -> void:

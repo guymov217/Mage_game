@@ -91,6 +91,7 @@
   "ending.tail_curve_deg": {"value": 17, "impl": true, "doc": "הסיומים: צורת הקסם (a flick is straight: a tail whose first and second halves (chords) turn this much against each other is a curve, the glyph's own line (a spiral's outer turn swinging out: 15-25 deg), not an ending; drawn flicks of four kinds turned <= 14.4 deg on the builder's dev set)"},
   "ending.closing_tail_penalty": {"value": 0.15, "impl": true, "doc": "איך מזהים סמל: הזנב מזוהה בנפרד (a cut whose tail comes back through the glyph's start (the glyph's own closing line: an hourglass cut after its Z) scores this much less)"},
   "ending.closing_cue": {"value": 0.6, "impl": true, "doc": "איך מזהים סמל: הזנב מזוהה בנפרד (how strongly the line coming back to its own start marks where a flick begins: a closed glyph (an hourglass) ends there; 0..1 like the other cues)"},
+  "ending.lead_cue": {"value": 0.6, "impl": true, "doc": "איך מזהים סמל: הזנב מזוהה בנפרד (speed: a cut this strongly marked (a stop, a speed-up, a closing loop) is read first, and the whole part only down to the bar where it could still beat that cut; the choice is the same, a part spoiled by its flick is no longer matched in full)"},
 
   "quality.clean_min": {"value": 0.65, "doc": "כשל הטלה"},
   "quality.mixture_min": {"value": 0.45, "doc": "כשל הטלה"},

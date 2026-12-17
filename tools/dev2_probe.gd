@@ -16,11 +16,23 @@ func _init() -> void:
 	var show_all := a.size() > 5 and a[5] == "all"
 	var people := Hand.make_people(20, ps)
 	var rec := Recognizer.new()
+	rec.debug = true
+	# speed knobs for experiments (env): Q_PER_LABEL, Q_SHORTLIST, Q_MAX_STARTS, Q_RUNNER_STARTS
+	if OS.has_environment("Q_PER_LABEL"):
+		rec.q.per_label = int(OS.get_environment("Q_PER_LABEL"))
+	if OS.has_environment("Q_SHORTLIST"):
+		rec.q.shortlist = int(OS.get_environment("Q_SHORTLIST"))
+	if OS.has_environment("Q_MAX_STARTS"):
+		rec.q.max_starts = int(OS.get_environment("Q_MAX_STARTS"))
+	if OS.has_environment("Q_RUNNER_STARTS"):
+		rec.q.runner_starts = int(OS.get_environment("Q_RUNNER_STARTS"))
+	var quiet := OS.has_environment("QUIET")
 	var charge := float(a[6]) if a.size() > 6 else 0.0
 	var syms: Array = Hand.SYMS16 if which == "all" else [which]
 	var tot := 0
 	var ok := 0
 	var us := 0
+	var ranks := {}
 	for s: String in syms:
 		var good := 0
 		for j in n:
@@ -32,6 +44,10 @@ func _init() -> void:
 			var d: Dictionary = Hand.draw(people[j % 20], spec, sd)
 			var r := rec.recognize(d["stroke"])
 			us += rec.last_us
+			var wr: int = rec.last_debug.get("win_rank", 0)
+			ranks[wr] = int(ranks.get(wr, 0)) + 1
+			if wr >= 3:
+				print("RANK%d %s seed %d right=%s" % [wr, s, sd, str(r.subject().symbol == s and r.ending == ending)])
 			var g := r.subject()
 			var read: Array = []
 			for x in r.glyphs:
@@ -41,8 +57,11 @@ func _init() -> void:
 			if right:
 				ok += 1
 				good += 1
-			if not right or show_all:
+			if (not right or show_all) and not quiet:
 				print("%s p%d seed %d -> %s %s %.3f q%d run=%s %.3f end=%s cut=%s | %s | %s | %s" % [s, j % 20, sd, str(read), g.symbol, g.confidence, r.quality, g.runner_up, g.runner_up_confidence, r.ending, rec.last_debug.get("cut", ""), rec.last_debug.get("burst", ""), rec.last_debug.get("feat", ""), str(rec.last_debug.get("hyps", []))])
-		print("== %s %d/%d" % [s, good, n])
-	print("TOTAL %d/%d  mean %.2f ms" % [ok, tot, float(us) / tot / 1000.0])
+		if not quiet:
+			print("== %s %d/%d" % [s, good, n])
+	print("winner rank among searched cuts (0 = no cut): ", ranks)
+	print("TOTAL %d/%d  mean %.2f ms  per stroke: searches %.2f pruned %.2f matches %.1f greedy %.1f inner %.0f" % [ok, tot, float(us) / tot / 1000.0,
+		float(rec.stats_searches) / tot, float(rec.stats_pruned) / tot, float(rec.q.stats_matches) / tot, float(rec.q.stats_cloud_calls) / tot, float(rec.q.stats_inner) / tot])
 	quit()

@@ -13,6 +13,7 @@ func _init() -> void:
 	var img := Image.create(cell * cols, cell * int(ceil(specs.size() / float(cols))), false, Image.FORMAT_RGB8)
 	img.fill(Color.WHITE)
 	var rec := Recognizer.new()
+	rec.debug = true
 	for i in specs.size():
 		var f: Array = String(specs[i]).split(":")
 		var spec := {"syms": String(f[0]).split("+"), "ending": f[1]}

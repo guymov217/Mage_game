@@ -7,6 +7,7 @@ func _init() -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = int(a[1])
 	var rec := Recognizer.new()
+	rec.debug = true
 	var lines: PackedStringArray = ["hand,sym,ending,i,got,conf,raw,runner,runner_conf,quality,us,got_ending,feat,gaps"]
 	for kind: String in ["circle", "ellipse", "scribble", "smooth_scribble"]:
 		for i in n:

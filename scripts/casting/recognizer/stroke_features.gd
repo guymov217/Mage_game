@@ -33,6 +33,7 @@ var empty: bool = true
 var pause_speed: float = 0.04
 var twitch_frac: float = 0.006
 var pause_rel: float = 0.2
+var _paths: Dictionary = {}    ## path() results by range
 
 
 func _init(s: Stroke, pause_speed_frac: float = -1.0) -> void:
@@ -174,8 +175,12 @@ func _absorb_twitches() -> void:
 				moving[j] = 0
 
 
-## The moving samples of [k0, k1]: {pts, ts, vs, ks, cum (arc length px), len}
+## The moving samples of [k0, k1]: {pts, ts, vs, ks, cum (arc length px), len}. Kept per range: the recognizer asks
+## for the same range several times; callers must not change the arrays.
 func path(k0: int, k1: int) -> Dictionary:
+	var key := k0 * 1048576 + k1
+	if _paths.has(key):
+		return _paths[key]
 	var pts := PackedVector2Array()
 	var ts := PackedFloat32Array()
 	var vs := PackedFloat32Array()
@@ -192,7 +197,9 @@ func path(k0: int, k1: int) -> Dictionary:
 		vs.append(v[k])
 		ks.append(k)
 		cum.append(acc)
-	return {"pts": pts, "ts": ts, "vs": vs, "ks": ks, "cum": cum, "len": acc}
+	var out := {"pts": pts, "ts": ts, "vs": vs, "ks": ks, "cum": cum, "len": acc}
+	_paths[key] = out
+	return out
 
 
 ## Mean speed over the moving samples of [k0, k1], screen heights per second.

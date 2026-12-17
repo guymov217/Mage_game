@@ -17,7 +17,7 @@ extends RefCounted
 ##   F_FOOT    the stronger of the two end corners (a horseshoe has none; an omega cut short by a flick still has one)
 ##   F_LOOPGAP the best-closed full turn: over every stretch of line that turns a full 360 degrees one way, the gap
 ##             between its ends over the stretch's own bbox diagonal, the smallest (a circle closes its turn, a C never
-##             completes one; 1 when no stretch turns 360)
+##             completes one; 1 when no stretch turns 360, or when the line turns so much that C is ruled out anyway)
 ##   F_OUTER   the sharpest turn (chords to +-2 points) where the line is at least OUTER_FRAC of its largest distance from
 ##             the centroid (a square's corners, an eye's lens tips; a circle turns ~23 deg there); on a closed line
 ##             (F_CLOSE < CLOSED_FRAC) also round the join, so a corner where it starts and ends counts too (F_PEAK
@@ -207,7 +207,8 @@ static func features(p: PackedVector2Array) -> PackedFloat32Array:
 	f[F_DIP] = dip / maxf(maxf(mx.x - mn.x, mx.y - mn.y), 1e-9)
 	f[F_PEAK] = outer / maxf(2.0 * tabs / float(n - 2), 1.0)
 	f[F_PEAK_MID] = outer_mid / maxf(2.0 * tabs / float(n - 2), 1.0)
-	# does it cross itself (non-neighbouring segments)? the first crossing answers it (segment boxes first)
+	# does it cross itself (non-neighbouring segments)? segments sorted by their left end and swept left to right: only
+	# segments whose x ranges overlap are tested (box first), the first crossing answers it
 	var slx := PackedFloat32Array()
 	var shx := PackedFloat32Array()
 	var sly := PackedFloat32Array()
@@ -216,6 +217,8 @@ static func features(p: PackedVector2Array) -> PackedFloat32Array:
 	shx.resize(n - 1)
 	sly.resize(n - 1)
 	shy.resize(n - 1)
+	var keys := PackedInt64Array()
+	keys.resize(n - 1)
 	for i in n - 1:
 		var u0 := p[i]
 		var u1 := p[i + 1]
@@ -231,14 +234,20 @@ static func features(p: PackedVector2Array) -> PackedFloat32Array:
 		else:
 			sly[i] = u1.y
 			shy[i] = u0.y
+		# sort key: the left end (fixed point, the cloud spans about [-1, 1]) and the segment index in the low 6 bits
+		keys[i] = (int(floor((slx[i] + 4.0) * 1048576.0)) << 6) | i
+	keys.sort()
 	var cross := 0
-	for i in n - 1:
-		var lox := slx[i]
+	for a in n - 1:
+		var i: int = keys[a] & 63
 		var hix := shx[i]
 		var loy := sly[i]
 		var hiy := shy[i]
-		for j in range(i + 2, n - 1):
-			if shx[j] < lox or slx[j] > hix or shy[j] < loy or sly[j] > hiy:
+		for b in range(a + 1, n - 1):
+			var j: int = keys[b] & 63
+			if slx[j] > hix:
+				break
+			if j == i + 1 or j == i - 1 or shy[j] < loy or sly[j] > hiy:
 				continue
 			var a0 := p[i]
 			var da := p[i + 1] - a0
@@ -253,9 +262,10 @@ static func features(p: PackedVector2Array) -> PackedFloat32Array:
 		if cross > 0:
 			break
 	f[F_CROSS] = cross
-	# the best-closed full turn
+	# the best-closed full turn (only C reads it, and only when its turning does not already rule C out: a line turning
+	# more than structure.c_turn_deg's far end, a spiral, an eye, is left at 1)
 	var best := 1.0
-	if tabs >= 360.0:
+	if tabs >= 360.0 and _ramp("c_turn_deg", absf(tsum)) < 1.0:
 		for i in range(1, n - 2):
 			var acc := 0.0
 			var j2 := i
