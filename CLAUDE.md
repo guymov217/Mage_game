@@ -69,6 +69,10 @@ $G --headless --path . --script res://tests/run_suites.gd -- grammar
   DESIGN "ממשק": no health bar (the body is read from the robe and the wounds), mana reads at the wand tip; show on
   screen only what the player cannot read from the world (docs/style/hud_hub.md). The menu is the academy itself (the
   hub): walk to the great hall to find a duel; library, lab, wand house, towers are places, not screens.
+- MUSIC SOUND QUALITY IS HIGH (Guy's order): our own music must sound produced, not MIDI-ish: the best verified CC0 /
+  unrestricted sample sets (VSCO 2 CE, VCSL, Karoryfer CC0 sets...), velocity layers and round-robins, real articulations
+  and legato, human timing, a real mix (convolution reverb, EQ, bus compression, stereo image, mastering to the brief's
+  loudness), judged by an independent audio-engineer critic against professional game soundtracks, looped until it passes.
 - EFFECTS ARE A FIRST-CLASS DELIVERABLE (Guy's order): every visual effect (glyph trace, sparks, thread, casts,
   spells, impacts, fire, steam, ice, breaking, Ward, hitstop) and every sound effect gets real investment and an
   INDEPENDENT EFFECTS CRITIC before it ships: an agent that never built it, judging stills, frame sheets of the videos
