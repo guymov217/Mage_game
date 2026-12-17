@@ -1,0 +1,154 @@
+extends OrdanTest
+## The BEAM form (scripts/ordan/vfx/beam_fx.gd, data/vfx_beam.json, bible 4.3 and 6.11), headless and by hand (the director
+## stepped frame by frame, no SceneTree): its data is complete and documented; every MVP school's Ray plays its beats on
+## their frames (strike at 120 m/s, the first contact, the stop, the retract, the end); it stays inside the Beam's budget
+## (400 voxels, 5 draw calls, 1 light) while it is held; it is deterministic; it follows the aim no faster than
+## beam.follow_deg_per_s; the mana running out thins it to 60%; the far end retracts first.
+
+const SCHOOLS := ["fire", "water", "earth", "air", "ice", "telekinesis"]
+const DT := 1.0 / 60.0
+
+
+func _director() -> VfxDirector:
+	var d := VfxDirector.new()
+	d.manual = true
+	d.feel.drive_time_scale = false
+	return d
+
+
+func _free_director(d: VfxDirector) -> void:
+	d.clear()
+	d.free()
+
+
+func _opts(sc: String, extra := {}) -> Dictionary:
+	var o := {"school": sc, "size": 1, "charge": 1.0, "from": Vector3(0, 1.4, 6.0), "to": Vector3(0, 1.3, -6.0),
+		"normal": Vector3(0, 0, 1), "surface": "stone", "id": 4242, "hold_frames": 6, "hold_s": 1.0}
+	o.merge(extra, true)
+	return o
+
+
+func _run(d: VfxDirector, frames: int) -> void:
+	for k in frames:
+		d.step(DT)
+
+
+func test_beam_data_is_complete_and_documented() -> void:
+	var keys := BeamFx.keys()
+	at_least(keys.size(), 15, "beam entries")
+	for k: String in keys:
+		var e := BeamFx.entry(k)
+		check(e.has("value"), "%s has a value" % k)
+		check(String(e.get("doc", "")) != "", "%s has its doc" % k)
+	for sc: String in SCHOOLS:
+		var sd := BeamFx.school_data(sc)
+		for part: String in ["flow_mps", "rod", "sheath", "body", "stream", "residue", "contact"]:
+			check(sd.has(part), "%s beam has %s" % [sc, part])
+	var b: Dictionary = BeamFx.dat("vfx.beam.budget")
+	eq(int(b.voxels), 400, "bible 6.11 beam voxels")
+	eq(int(b.draw_calls), 5, "bible 6.11 beam draw calls")
+	eq(int(b.lights), 1, "bible 6.11 beam lights")
+	var cap: Dictionary = BeamFx.dat("vfx.beam.cap")
+	at_most(float(cap.body) + float(cap.contact), float(b.voxels), "the caps add up to the budget")
+
+
+func test_every_school_plays_its_beats_within_budget() -> void:
+	var budget: Dictionary = BeamFx.dat("vfx.beam.budget")
+	for sc: String in SCHOOLS:
+		var d := _director()
+		var fx := BeamFx.play(d, _opts(sc))
+		var fire_f := fx.fire_f
+		var stop_f := fx.stop_f
+		var worst := {"voxels": 0, "draws": 0, "lights": 0}
+		var fronts := []
+		var beats := {}
+		var dist := 0.0
+		var ended := false
+		for k in 420:
+			d.step(DT)
+			if not is_instance_valid(fx) or fx.done:
+				ended = true
+				break
+			beats = fx.beats.duplicate(true)
+			dist = fx._dist()
+			if fx.reached and fx.f < stop_f and fx.f > fx.reach_f + 18:
+				var c := fx.cost()
+				worst.voxels = maxi(int(worst.voxels), int(c.own_voxels))
+				worst.draws = maxi(int(worst.draws), int(c.own_draws))
+				worst.lights = maxi(int(worst.lights), int(c.lights))
+			if fx.f > stop_f:
+				fronts.append(fx.front)
+		check(beats.has("release") and beats.has("impact") and beats.has("stop"), "%s has release, impact, stop: %s" % [sc, beats.keys()])
+		var strike := int((beats.get("impact", {"f": -1}) as Dictionary).f) - fire_f
+		var want := int(ceil(dist / float(BeamFx.dat("vfx.beam.strike_mps")) * 60.0))
+		check(absi(strike - want) <= 1, "%s strikes in %d frames (12 m at 120 m/s: %d)" % [sc, strike, want])
+		eq(int((beats.get("stop", {"f": -1}) as Dictionary).f), fire_f + 60, "%s stops when the button comes up" % sc)
+		at_most(float(worst.voxels), float(budget.voxels), "%s held voxels" % sc)
+		at_most(float(worst.draws), float(budget.draw_calls), "%s held draw calls" % sc)
+		at_most(float(worst.lights), float(budget.lights), "%s held lights" % sc)
+		at_least(float(worst.voxels), 60.0, "%s draws a body" % sc)
+		var mono := true
+		for i in range(1, fronts.size()):
+			if float(fronts[i]) > float(fronts[i - 1]) + 0.0001:
+				mono = false
+		check(mono, "%s retracts monotonically" % sc)
+		check(ended, "%s ends" % sc)
+		report("%s strike=%d f held voxels=%d draws=%d lights=%d" % [sc, strike, int(worst.voxels), int(worst.draws), int(worst.lights)])
+		_free_director(d)
+
+
+func test_beam_is_deterministic() -> void:
+	var sums := []
+	for run in 2:
+		var d := _director()
+		var fx := BeamFx.play(d, _opts("fire"))
+		_run(d, 50)
+		var s := 0.0
+		for sh: VoxelShape in [fx._bshape, fx._cshape]:
+			for i in sh.count:
+				var p := sh.multimesh.get_instance_transform(i).origin
+				s += p.x * 1.3 + p.y * 2.1 + p.z * 0.7
+		sums.append([fx._bshape.count, fx._cshape.count, snappedf(s, 0.0001)])
+		_free_director(d)
+	eq(str(sums[0]), str(sums[1]), "same id, same cubes")
+
+
+func test_beam_follows_the_aim_within_its_rate() -> void:
+	var d := _director()
+	var swing := func(tt: float) -> Vector3: return Vector3(-6.0 if tt > 0.5 else 0.0, 1.3, -6.0)
+	var fx := BeamFx.play(d, _opts("ice", {"hold_s": 2.0, "aim_fn": swing}))
+	var cap := deg_to_rad(Tuning.f("beam.follow_deg_per_s")) / 60.0
+	var last := fx.beam_dir
+	var worst := 0.0
+	var turned := 0.0
+	for k in 110:
+		d.step(DT)
+		if fx.f > fx.fire_f:
+			var a := last.angle_to(fx.beam_dir)
+			worst = maxf(worst, a)
+			turned += a
+		last = fx.beam_dir
+	at_most(worst, cap + 0.0001, "turns at most follow_deg_per_s per frame")
+	at_least(turned, deg_to_rad(20.0), "it does turn toward the new aim")
+	_free_director(d)
+
+
+func test_mana_running_out_thins_the_beam() -> void:
+	var d := _director()
+	var fx := BeamFx.play(d, _opts("water", {"hold_s": 2.0, "mana_s": 1.0}))
+	check(fx.mana_limited, "mana shorter than the hold")
+	eq(fx.stop_f, fx.fire_f + 60, "the beam stops when the mana is gone")
+	var full := 0.0
+	var last := 0.0
+	for k in 200:
+		d.step(DT)
+		if not is_instance_valid(fx):
+			break
+		if fx._rod != null and is_instance_valid(fx._rod) and fx.f < fx.stop_f:
+			var w := fx._rod.transform.basis.x.length()
+			if fx.f == fx.fire_f + 30:
+				full = w
+			last = w
+	var mt: Dictionary = BeamFx.dat("vfx.beam.mana_thin")
+	near(last / maxf(full, 0.0001), float(mt.width), 0.06, "thinned to %.0f%% in its last frames" % (float(mt.width) * 100.0))
+	_free_director(d)

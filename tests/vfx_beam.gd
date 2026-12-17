@@ -1,0 +1,420 @@
+extends "res://tests/vfx_bolts.gd"
+## The BEAM lab (main.gd -- --probe vfx_beam; bible 4.3, 8.2): every MVP school's Ray on the VFX lab's stage (a real caster
+## whose wand arm follows the beam, stone and wood Breakables and a real dummy wizard that take every 0.1 s tick through
+## their own damage paths). The contact is a real ray into the world, so the beam stops on whatever it meets.
+##   VFX_SCENE=matrix   (stills) per school: the strike, the sustain and the release from the side, the contact flower on
+##                      stone close up; then the contact on wood and on the dummy: beam_<school>_<what>.png in SHOT_DIR, and
+##                      beam_names.json (the game's names) and beam_costs.json (measured cost per school)
+##   VFX_SCENE=reel     (video) per school, reel_s each: charge, strike on stone, the beam follows the aim across the wood
+##                      to the dummy, then the button comes up (or, for some schools, the mana runs out: the beam thins and
+##                      the wand's glow flickers down), the retract and the dissipation; captioned with the spell's name
+##   VFX_SCENE=costs    (headless) the matrix run without pictures: prints COST lines per school
+## Names come from the grammar (Grammar.spell_name: school adjective + the form's noun), never written here.
+
+const BEAM := "vfx.beam.lab"
+
+var _bl: Dictionary = {}
+var _names := {}
+var _costs := {}
+var _caption: Label = null
+var _sub: Label = null
+var _seg := -1
+var _seg_start := 0
+var _seg_fx: BeamFx = null
+var _last_body_t := -100.0
+var _last_wound_t := -100.0
+var _reel_schools: Array = []
+var _reel_caps: Array = []
+## FRAMES_DIR: the reel writes its frames as PNGs there instead of through --write-movie, and a run that was cut short
+## resumes: frames already on disk are simulated without drawing (the lab is seeded), drawing restarts at the first gap.
+var _fdir := OS.get_environment("FRAMES_DIR")
+var _resume_f := 0
+
+
+func _ready() -> void:
+	var wanted := scene
+	if wanted == "costs":
+		scene = "matrix"
+	super._ready()
+	_bl = BeamFx.dat(BEAM)
+	for sc: String in VfxData.arr("vfx.mvp_schools"):
+		_names[sc] = Grammar.spell_name(sc, "", "beam", false, "", RecognitionResult.Size.MEDIUM)
+	match scene:
+		"matrix":
+			moments = _matrix()
+		"reel":
+			moments = []
+			_make_captions()
+			if shot_dir != "":
+				_make_capture()
+				director.camera = cam
+			if _fdir != "":
+				# (from the last frame on disk: it may be half written, so it is drawn again)
+				_resume_f = _last_frame_on_disk()
+				RenderingServer.frame_post_draw.connect(_save_frame)
+				print("RESUME at frame %d" % _resume_f)
+			_reel_schools = []
+			for sc: String in VfxData.arr("vfx.mvp_schools"):
+				if OS.get_environment("ONLY") == "" or (OS.get_environment("ONLY").split(",") as Array).has(sc):
+					_reel_schools.append(sc)
+	var only := OS.get_environment("ONLY")
+	if only != "" and scene == "matrix":
+		var keep := []
+		for m: Dictionary in moments:
+			for o: String in only.split(","):
+				if String(m.name).begins_with(o):
+					keep.append(m)
+					break
+		moments = keep
+	if shot_dir != "":
+		var fa := FileAccess.open(shot_dir.path_join("beam_names.json"), FileAccess.WRITE)
+		fa.store_string(JSON.stringify(_names, " "))
+	print("VFX BEAM scene=%s moments=%d names=%s" % [scene, moments.size(), _names])
+
+
+# ------------------------------------------------------------------------------------------------ the stills
+
+func _matrix() -> Array:
+	var out := []
+	var ca := int(_bl.contact_after_f)
+	for sc: String in VfxData.arr("vfx.mvp_schools"):
+		out.append({"name": sc + "_stone", "setup": "stone", "settle_s": 0.1,
+			"play": [sc, 1, 1.0, "", "stone", {"hold_s": float(_bl.still_hold_s)}],
+			"caps": [{"beat": "release", "after": 3, "cam": "strike", "tile": "beam_%s_strike" % sc},
+				{"beat": "impact", "after": ca, "cam": "wide", "tile": "beam_%s_sustain" % sc},
+				{"beat": "impact", "after": ca + 6, "cam": "contact", "tile": "beam_%s_contact_stone" % sc},
+				{"beat": "stop", "after": 4, "cam": "wide", "tile": "beam_%s_release" % sc}]})
+		out.append({"name": sc + "_wood", "setup": "", "settle_s": 0.1,
+			"play": [sc, 1, 1.0, "", "wood", {"hold_s": float(_bl.still_hold_s)}],
+			"caps": [{"beat": "impact", "after": ca, "cam": "contact", "tile": "beam_%s_contact_wood" % sc}]})
+		out.append({"name": sc + "_body", "setup": "dummy", "settle_s": float(_bl.settle_s),
+			"play": [sc, 1, 1.0, "", "body", {"hold_s": float(_bl.still_hold_s)}],
+			"caps": [{"beat": "impact", "after": ca, "cam": "contact", "tile": "beam_%s_contact_body" % sc}]})
+	return out
+
+
+func _play(m: Dictionary) -> void:
+	ms.played = true
+	var p: Array = m.play
+	ms.fx = [play_beam(String(p[0]), String(p[4]), p[5])]
+
+
+## One Ray from the caster's wand at `target`; `extra` overrides (hold_s, mana_s, aim_fn...).
+func play_beam(school: String, target: String, extra := {}) -> BeamFx:
+	var to := target_point(target)
+	caster.aim_point = to
+	var opts := {"school": school, "form": "beam", "size": 1, "charge": 1.0, "from": caster.tip(), "to": to,
+		"surface": _surface_of(target), "tip": caster.tip, "hold_frames": int(_bl.hold_frames),
+		"aim_fn": func(_t: float) -> Vector3: return to,
+		"contact_fn": _ray,
+		"on_impact": _beam_struck}
+	opts.merge(extra, true)
+	_last_body_t = -100.0
+	_last_wound_t = -100.0
+	return BeamFx.play(director, opts)
+
+
+## The world under the beam: a ray from its origin; the surface is what it meets (a Breakable's kind, a wizard's part,
+## the floor). The caster's own body never stops his beam.
+func _ray(origin: Vector3, dir: Vector3, max_m: float) -> Dictionary:
+	var space := get_world_3d().direct_space_state
+	var q := PhysicsRayQueryParameters3D.create(origin, origin + dir * max_m)
+	var ex: Array[RID] = []
+	if caster != null and caster.f != null:
+		for p in caster.f.parts:
+			if p is CollisionObject3D and is_instance_valid(p):
+				ex.append((p as CollisionObject3D).get_rid())
+	q.exclude = ex
+	var hit := space.intersect_ray(q)
+	if hit.is_empty():
+		return {"hit": false, "point": origin + dir * max_m, "normal": -dir, "surface": "none", "collider": null}
+	var col: Object = hit.collider
+	var surf := "floor"
+	if col is Breakable:
+		surf = String((col as Breakable).kind)
+		if surf != "wood":
+			surf = "stone"
+	elif col is VoxelPart:
+		surf = "body"
+	return {"hit": true, "point": hit.position, "normal": hit.normal, "surface": surf, "collider": col}
+
+
+## Every 0.1 s tick: the thing under the contact takes it through its own path (stone and wood: Breakable.struck; the
+## dummy: a HitEvent through HitQueue, at most every body_every_s, and the wound surface every wound_every_s).
+func _beam_struck(fx: SpellFx, at: Vector3, n: Vector3, J: float) -> void:
+	var bf := fx as BeamFx
+	var table := VfxData.dict("vfx.lab.hit_J")
+	var j_ref := VfxData.f("vfx.lab.bolt_kg") * float((Tuning.arr("spell.bolt_speed_mps"))[1])
+	var k := J / maxf(j_ref, 0.001)
+	var col: Object = bf.contact.get("collider", null)
+	match String(bf.contact.get("surface", "none")):
+		"stone", "wood":
+			if col is Breakable and is_instance_valid(col) and not (col as Breakable).broken:
+				(col as Breakable).struck(at, float(table.get(String(bf.contact.surface), 40.0)) * k, bf.beam_dir)
+		"body":
+			if t - _last_body_t >= float(_bl.body_every_s):
+				_last_body_t = t
+				_hit_body_beam(bf, at, float(table.body) * k * float(_bl.body_every_s) / VfxData.f("vfx.form.beam.flower_every_s"))
+
+
+func _hit_body_beam(fx: BeamFx, at: Vector3, J: float) -> void:
+	if dummy == null or dummy.f == null or HitQueue.current == null:
+		return
+	var best: VoxelPart = null
+	var bd := INF
+	for p in dummy.f.parts:
+		var vp := p as VoxelPart
+		if vp == null or not is_instance_valid(vp):
+			continue
+		var d := vp.global_position.distance_to(at)
+		if d < bd:
+			bd = d
+			best = vp
+	if best == null:
+		return
+	var ev := HitEvent.new()
+	ev.kind = {"fire": "burn", "ice": "stab", "air": "cut", "telekinesis": "push"}.get(fx.school, "blunt")
+	ev.school = fx.school
+	ev.spell_name = String(_names.get(fx.school, ""))
+	ev.point = at
+	ev.normal = -fx.beam_dir
+	ev.velocity = fx.beam_dir * fx.speed
+	ev.mass_kg = J / maxf(fx.speed, 0.001)
+	var el: Dictionary = Grammar.element(fx.school)
+	ev.heat = float(el.heat)
+	ev.wet = float(el.wet)
+	ev.charge_e = float(el.charge)
+	HitQueue.current.push(ev, dummy.f, best, J, at)
+	if t - _last_wound_t >= float(_bl.wound_every_s):
+		_last_wound_t = t
+		director.body_hit(fx, best, at, -fx.beam_dir)
+
+
+func _surface_of(target: String) -> String:
+	return {"stone": "stone", "wood": "wood", "body": "body", "floor": "floor"}.get(target, "none")
+
+
+func _pose(c: Camera3D, which: String, m: Dictionary) -> void:
+	var cams: Dictionary = _bl.cams
+	match which:
+		"wide", "strike", "reel":
+			var cc: Dictionary = cams[which]
+			var e: Array = cc.eye
+			var l: Array = cc.look
+			var eye := Vector3(float(e[0]), float(e[1]), float(e[2]))
+			var look := Vector3(float(l[0]), float(l[1]), float(l[2]))
+			if which != "reel" and m.has("play"):
+				# (the wide shots look along the lane toward the struck target)
+				var tp := target_point(String((m.play as Array)[4]))
+				look.x = lerpf(look.x, tp.x, 0.35)
+			c.position = eye
+			c.look_at(look)
+			c.fov = float(cc.fov)
+		"contact":
+			var cc: Dictionary = cams.contact
+			var fx := _first_fx() as BeamFx
+			var at := target_point(String((m.play as Array)[4]))
+			if fx != null and bool(fx.contact.get("hit", false)):
+				at = fx.contact.point
+			# (beside the beam, a step back along it from the contact: the beam comes in past the camera's shoulder)
+			var bd: Vector3 = fx.beam_dir if fx != null else (at - caster.tip()).normalized()
+			var side := bd.cross(Vector3.UP)
+			side = side.normalized() if side.length() > 0.001 else Vector3.RIGHT
+			c.position = at - bd * float(cc.dist_m) + side * float(cc.side_m) + Vector3.UP * float(cc.up_m)
+			c.look_at(at + Vector3(0, float(cc.look_up_m), 0))
+			c.fov = float(cc.fov)
+		_:
+			super._pose(c, which, m)
+
+
+func _process(dt: float) -> void:
+	_aim_arm()
+	if scene == "reel":
+		_reel_process(dt)
+		return
+	super._process(dt)
+
+
+## The caster's wand arm points down the beam (or at the orb's aim while it charges).
+func _aim_arm() -> void:
+	for v: Variant in director.effects:
+		if v is BeamFx and is_instance_valid(v) and not (v as BeamFx).done:
+			var bf := v as BeamFx
+			caster.aim_point = caster.tip() + bf.beam_dir * 8.0
+			return
+
+
+func _end_moment() -> void:
+	var fx := _first_fx() as BeamFx
+	if fx != null:
+		_note_cost(fx)
+	super._end_moment()
+
+
+func _note_cost(fx: BeamFx) -> void:
+	var prev: Dictionary = _costs.get(fx.school, {})
+	var p := fx.peak.duplicate()
+	for k: String in prev:
+		p[k] = maxi(int(p.get(k, 0)), int(prev[k]))
+	_costs[fx.school] = p
+	print("COST %s %s" % [fx.school, JSON.stringify(p)])
+
+
+func _done() -> void:
+	if shot_dir != "":
+		# (one file per run: a run may cover one school; the sheets tool merges them)
+		var tag := OS.get_environment("ONLY").replace(",", "_") if OS.get_environment("ONLY") != "" else "all"
+		var fa := FileAccess.open(shot_dir.path_join("beam_costs_%s.json" % tag), FileAccess.WRITE)
+		fa.store_string(JSON.stringify({"budget": BeamFx.dat("vfx.beam.budget"), "schools": _costs}, " "))
+	super._done()
+
+
+# ------------------------------------------------------------------------------------------------ the reel
+
+func _make_captions() -> void:
+	var cl := CanvasLayer.new()
+	add_child(cl)
+	var cp: Dictionary = _bl.caption
+	_caption = Label.new()
+	_caption.add_theme_font_size_override("font_size", int(cp.size_px))
+	_caption.add_theme_color_override("font_color", Color(0.96, 0.93, 0.86))
+	_caption.add_theme_color_override("font_outline_color", Color(0, 0, 0))
+	_caption.add_theme_constant_override("outline_size", 8)
+	_caption.position = Vector2(float(cp.margin_px), float(cp.margin_px))
+	cl.add_child(_caption)
+	_sub = Label.new()
+	_sub.add_theme_font_size_override("font_size", int(cp.sub_px))
+	_sub.add_theme_color_override("font_color", Color(0.75, 0.78, 0.85))
+	_sub.add_theme_color_override("font_outline_color", Color(0, 0, 0))
+	_sub.add_theme_constant_override("outline_size", 6)
+	_sub.position = Vector2(float(cp.margin_px), float(cp.margin_px) + float(cp.size_px) * 1.3)
+	cl.add_child(_sub)
+
+
+## The sweep: on the stone, then across to the wood, then to the dummy (bible 4.3: the beam follows the aim within
+## beam.follow_deg_per_s). `tt`: the effect's time; `fire_s`: when it fired.
+func _sweep_at(tt: float, fire_s: float) -> Vector3:
+	var sw: Dictionary = _bl.sweep
+	var pts: Array = []
+	for tg: String in sw.targets:
+		pts.append(target_point(tg))
+	var a := tt - fire_s - float(sw.start_hold_s)
+	if a <= 0.0:
+		return pts[0]
+	var leg := float(sw.move_s) + float(sw.mid_hold_s)
+	for i in range(1, pts.size()):
+		if a < leg:
+			var u := clampf(a / float(sw.move_s), 0.0, 1.0)
+			u = u * u * (3.0 - 2.0 * u)
+			return (pts[i - 1] as Vector3).lerp(pts[i], u)
+		a -= leg
+	return pts.back()
+
+
+func _last_frame_on_disk() -> int:
+	var last := -1
+	for fn: String in DirAccess.get_files_at(_fdir):
+		if fn.begins_with("f_") and fn.ends_with(".png"):
+			last = maxi(last, int(fn.substr(2, 5)))
+	return maxi(last, 0)
+
+
+func _save_frame() -> void:
+	if _seg < 0 or _frames < _resume_f or not RenderingServer.render_loop_enabled:
+		return
+	var img := get_viewport().get_texture().get_image()
+	img.convert(Image.FORMAT_RGB8)
+	img.save_png(_fdir.path_join("f_%05d.png" % _frames))
+	if _frames % 10 == 0:
+		print("FRAME %d" % _frames)
+
+
+func _reel_process(dt: float) -> void:
+	t += dt
+	_frames += 1
+	if _fdir != "":
+		RenderingServer.render_loop_enabled = _frames >= _resume_f
+	ward.step(dt)
+	_report()
+	if t < WARMUP_S:
+		return
+	var schools: Array = _reel_schools
+	var seg_frames := int(round(float(_bl.reel_s) * float(_bl.movie_fps)))   # (--fixed-fps: a rendered frame is 1 / movie_fps s)
+	if _seg < 0 or _frames - _seg_start >= seg_frames:
+		if _seg >= 0:
+			print("COST %s %s" % [String(schools[_seg]), JSON.stringify(_costs.get(String(schools[_seg]), {}))])
+		_seg += 1
+		if _seg >= schools.size():
+			print("CUT out frame %d" % _frames)
+			_done()
+			return
+		_begin_seg(String(schools[_seg]))
+	_pose(cam, "reel", {})
+	director.feel._apply_camera()
+	if _seg_fx != null and is_instance_valid(_seg_fx):
+		_costs[_seg_fx.school] = _seg_fx.peak.duplicate()
+	_reel_stills()
+
+
+## The matrix's stills, taken from the reel's own run (one render per school gives the video and every tile): each when
+## the effect reaches its frame (60-fps frames from the beam's own beats), through the capture viewport.
+func _reel_stills() -> void:
+	if cap_vp == null or _capturing or _seg_fx == null or not is_instance_valid(_seg_fx):
+		return
+	var fx := _seg_fx
+	for c: Dictionary in _reel_caps:
+		if bool(c.get("done", false)):
+			continue
+		var base := -1
+		match String(c.beat):
+			"release":
+				base = fx.fire_f
+			"impact":
+				base = fx.reach_f
+			"stop":
+				base = fx.stop_f
+		if base < 0 or fx.f < base + int(c.after):
+			return
+		c.done = true
+		var tile := "beam_%s_%s" % [fx.school, String(c.tile)]
+		if not RenderingServer.render_loop_enabled:
+			if FileAccess.file_exists(shot_dir.path_join(tile + ".png")):
+				return
+			RenderingServer.render_loop_enabled = true   # (a still the cut-short run never took: draw this one frame)
+		var m := {"play": [fx.school, 1, 1.0, "", String(fx.contact.get("surface", "stone")), {}]}
+		_pose(cap_cam, String(c.cam), m)
+		director.camera = cap_cam
+		fx._beam_draw(cap_cam.global_position if cap_cam.is_inside_tree() else cap_cam.position)
+		_shoot(tile, false)
+		director.camera = cam
+		return
+
+
+func _begin_seg(sc: String) -> void:
+	director.clear()
+	_reset_stone()
+	_respawn_dummy()
+	Engine.time_scale = 1.0
+	_seg_start = _frames
+	var mana_out := (_bl.reel_mana_schools as Array).has(sc)
+	var extra := {"hold_s": float(_bl.reel_hold_s), "hold_frames": int(_bl.hold_frames)}
+	if mana_out:
+		extra["mana_s"] = float(_bl.reel_mana_s)
+		extra["hold_s"] = float(_bl.reel_hold_s) + 1.0
+	var fire_s := float(VfxData.at("vfx.size.form_frames", 1) + int(_bl.hold_frames)) / 60.0
+	extra["aim_fn"] = func(tt: float) -> Vector3: return _sweep_at(tt, fire_s)
+	_seg_fx = play_beam(sc, "stone", extra)
+	_reel_caps = []
+	for c: Dictionary in _bl.reel_caps:
+		_reel_caps.append(c.duplicate())
+	_caption.text = String(_names[sc])
+	_sub.text = "beam: the mana runs out" if mana_out else "beam: the button comes up"
+	print("CUT in frame %d (%s) %s" % [_frames, sc, _names[sc]])
+
+
+func _shoot(tile: String, crop: bool) -> void:
+	if headless:
+		# (the costs run: no pictures, the moments still play out beat by beat)
+		print("CAPTURE %s fx.f=%d" % [tile, _first_fx().f if _first_fx() != null else -1])
+		return
+	await super._shoot(tile, crop)

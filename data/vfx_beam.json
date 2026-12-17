@@ -1,0 +1,1455 @@
+{
+ "_about": "The BEAM form's numbers (docs/style/spell_vfx_bible.md 4.3, 6.11; DESIGN \"הסיומים: קרן\"), the same shape as data/vfx.json ({value, doc} or {value, impl: true}). Read by BeamFx (scripts/ordan/vfx/beam_fx.gd) with BeamFx.dat(). Frames are at 60 fps. Numbers the spell itself owns (beam.follow_deg_per_s, spell.radius_m.beam, spell.duration_s.beam, spell.size_radius) are read from data/tuning.json, never copied; the shared beam beats (vfx.form.beam.frames, flower_every_s) from data/vfx.json.",
+ "vfx.beam.strike_mps": {
+  "value": 120.0,
+  "doc": "bible 4.3 Strike: the beam front shoots out at 120 m/s (12 m in 6 frames)"
+ },
+ "vfx.beam.core_m": {
+  "value": 0.08,
+  "doc": "bible 4.3 Sustain: core 0.08 m (x the size class, like the body)"
+ },
+ "vfx.beam.max_m": {
+  "value": 40.0,
+  "doc": "lab/game: the longest reach of a beam that hits nothing (it ends in a fading free tip)",
+  "impl": true
+ },
+ "vfx.beam.final_burst": {
+  "value": 0.5,
+  "doc": "bible 4.3 Release: the contact flower gets a final burst at 50%"
+ },
+ "vfx.beam.mana_thin": {
+  "value": {
+   "last_s": 0.3,
+   "width": 0.6,
+   "flicker_hz": 12.0,
+   "nub_low": 0.25
+  },
+  "doc": "bible 4.3: the beam thins to 60% in its last 0.3 s of mana; the orb's glow at the wand flickers down as mana runs out (flicker and floor: impl)"
+ },
+ "vfx.beam.budget": {
+  "value": {
+   "voxels": 400,
+   "draw_calls": 5,
+   "lights": 1
+  },
+  "doc": "bible 6.11 Beam: 400 live voxels, 5 draw calls, 1 light (at contact)"
+ },
+ "vfx.beam.tick_J_k": {
+  "value": 0.15,
+  "doc": "lab: the share of a medium bolt's momentum each 0.1 s contact tick delivers to the target",
+  "impl": true
+ },
+ "vfx.beam.strike_J_k": {
+  "value": 0.5,
+  "doc": "lab: the first contact's share of a medium bolt's momentum (its hitstop class)",
+  "impl": true
+ },
+ "vfx.beam.fade_frames": {
+  "value": 3,
+  "doc": "bible 1.4 C4: what a beam owns appears or vanishes over 2-4 frames (scale or energy)"
+ },
+ "vfx.beam.strike_pin": {
+  "value": {
+   "radius_m": 0.06,
+   "energy": 4.0,
+   "frames": 3
+  },
+  "doc": "bible 4.3 Strike: the release pinpoint rides the beam's front; on first contact it flattens and the flower starts",
+  "impl": true
+ },
+ "vfx.beam.nub": {
+  "value": {
+   "radius_m": 0.045,
+   "energy": 2.6,
+   "pulse_hz": 2.0,
+   "levels": 8,
+   "voxel": 1
+  },
+  "doc": "bible 3.2 / 4.3: the orb stays at the wand as a small seated glow while the beam runs (pulse quantised to 8 levels)",
+  "impl": true
+ },
+ "vfx.beam.decal_regrow_s": {
+  "value": 0.9,
+  "doc": "bible 1.1 Decal: a held beam leaves a second, larger mark where it ground on (impl: after this long on one spot)",
+  "impl": true
+ },
+ "vfx.beam.decal_move_m": {
+  "value": 0.35,
+  "doc": "lab: a moved contact leaves a new mark once it is this far from the last (the beam's scar along a sweep)",
+  "impl": true
+ },
+ "vfx.beam.cap": {
+  "value": {
+   "body": 250,
+   "contact": 150,
+   "residue_share": 0.6
+  },
+  "doc": "bible 6.11: how the 400-voxel budget is split between the beam's body and its contact; residue may use this share of the body cap",
+  "impl": true
+ },
+ "vfx.beam.elem": {
+  "value": {
+   "dense_m": 12.0,
+   "share": 0.9
+  },
+  "doc": "bible 6.11: the beam's elements fit the 400-voxel budget at the duel's 12 m; beyond dense_m every second, beyond twice that every fourth; at most this share of the body cap",
+  "impl": true
+ },
+ "vfx.beam.flower_k": {
+  "value": 0.55,
+  "doc": "bible 4.3: the contact flower is a continuous SMALL impact: the bolt impact's hero shape at this scale",
+  "impl": true
+ },
+ "vfx.beam.school.fire": {
+  "value": {
+   "flow_mps": 6.0,
+   "flow_step": 0,
+   "rod": {
+    "width_k": 0.8,
+    "pattern": 0,
+    "c_in": "core",
+    "c_out": "body",
+    "energy": 1.7,
+    "matter": 0,
+    "dash": 1.0
+   },
+   "sheath": {
+    "width_k": 0.55,
+    "pattern": 0,
+    "c_a": "body",
+    "c_b": "edge",
+    "c_c": "accent",
+    "energy": 1.9,
+    "cover": 0.38,
+    "vox": 1
+   },
+   "body": {
+    "kind": "tongues",
+    "pitch_m": 0.36,
+    "root_k": 0.32,
+    "len_k": [
+     0.45,
+     1.0
+    ],
+    "up_bias": 0.55,
+    "lean": 0.4,
+    "below_k": 0.45,
+    "width_vox": 2,
+    "e": [
+     2.0,
+     1.3,
+     0.8
+    ],
+    "voxel": 2
+   },
+   "stream": [
+    {
+     "name": "embers",
+     "rate_m": 3.2,
+     "life": [
+      0.45,
+      0.9
+     ],
+     "speed": [
+      0.6,
+      1.6
+     ],
+     "dir": "up",
+     "spread_deg": 50,
+     "gravity": 0.9,
+     "damp": 2.0,
+     "flow_k": 0.5,
+     "from_k": 0.6,
+     "mix": [
+      0.2,
+      0.8,
+      0.0
+     ],
+     "colors": [
+      "body",
+      "edge",
+      "accent"
+     ],
+     "emit": 2.2
+    },
+    {
+     "name": "smoke",
+     "rate_m": 1.0,
+     "life": [
+      0.8,
+      1.2
+     ],
+     "speed": [
+      0.4,
+      0.7
+     ],
+     "dir": "up",
+     "spread_deg": 25,
+     "gravity": 0.3,
+     "damp": 0.5,
+     "flow_k": 0.2,
+     "from_k": 1.0,
+     "mix": [
+      0.0,
+      0.3,
+      0.7
+     ],
+     "colors": [
+      "matter"
+     ],
+     "emit": 0.0,
+     "grow": 2.0
+    }
+   ],
+   "residue": [
+    {
+     "name": "embers",
+     "per_m": 2.2,
+     "life": [
+      0.35,
+      0.8
+     ],
+     "speed": [
+      0.4,
+      1.4
+     ],
+     "dir": "up",
+     "spread_deg": 60,
+     "gravity": 0.9,
+     "damp": 2.0,
+     "mix": [
+      0.3,
+      0.7,
+      0.0
+     ],
+     "colors": [
+      "body",
+      "edge",
+      "accent"
+     ],
+     "emit": 2.0
+    },
+    {
+     "name": "smoke",
+     "per_m": 1.0,
+     "life": [
+      0.6,
+      1.0
+     ],
+     "speed": [
+      0.4,
+      0.7
+     ],
+     "dir": "up",
+     "spread_deg": 20,
+     "gravity": 0.3,
+     "damp": 0.5,
+     "mix": [
+      0.0,
+      0.3,
+      0.7
+     ],
+     "colors": [
+      "matter"
+     ],
+     "emit": 0.0,
+     "grow": 2.0
+    }
+   ],
+   "contact": {
+    "cycle_f": 14,
+    "phases": 2,
+    "stream": [
+     {
+      "name": "petal_embers",
+      "rate": 70,
+      "life": [
+       0.25,
+       0.6
+      ],
+      "speed": [
+       1.5,
+       3.5
+      ],
+      "dir": "normal",
+      "spread_deg": 75,
+      "gravity": 2.5,
+      "damp": 3.0,
+      "mix": [
+       0.3,
+       0.7,
+       0.0
+      ],
+      "colors": [
+       "accent",
+       "body",
+       "edge"
+      ],
+      "emit": 2.4
+     },
+     {
+      "name": "smoke",
+      "rate": 9,
+      "life": [
+       0.7,
+       1.1
+      ],
+      "speed": [
+       0.4,
+       0.8
+      ],
+      "dir": "up",
+      "spread_deg": 25,
+      "gravity": 0.5,
+      "damp": 0.8,
+      "mix": [
+       0.0,
+       0.2,
+       0.8
+      ],
+      "colors": [
+       "matter"
+      ],
+      "emit": 0.0,
+      "grow": 2.0,
+      "lift_m": 0.25
+     }
+    ],
+    "k": 0.8
+   },
+   "linger_wood_s": 2.5
+  },
+  "doc": "bible 4.3 fire = a roaring stream of tongues streaming forward, embers peeling off upward; 2.2 fire: tongues rise, bright bottom / dark smoke top; on wood a burning spot that keeps a small flame",
+  "impl": true
+ },
+ "vfx.beam.school.water": {
+  "value": {
+   "flow_mps": 10.0,
+   "flow_step": 0,
+   "rod": {
+    "width_k": 2.0,
+    "pattern": 1,
+    "c_in": "body",
+    "c_out": "edge",
+    "energy": 0.0,
+    "matter": 1,
+    "crest": "core",
+    "crest_e": 2.4,
+    "dash": 0.55
+   },
+   "sheath": {
+    "width_k": 1.0,
+    "pattern": 1,
+    "c_a": "core",
+    "c_b": "accent",
+    "c_c": "body",
+    "energy": 2.2,
+    "cover": 0.6,
+    "vox": 0
+   },
+   "body": {
+    "kind": "slugs",
+    "pitch_m": 0.32,
+    "r_k": 0.3,
+    "wobble_hz": 3.0,
+    "wobble": 0.08,
+    "crest_every": 2,
+    "e_crest": 2.2
+   },
+   "stream": [
+    {
+     "name": "spray",
+     "rate_m": 3.0,
+     "life": [
+      0.25,
+      0.5
+     ],
+     "speed": [
+      0.8,
+      2.2
+     ],
+     "dir": "out",
+     "spread_deg": 40,
+     "gravity": -9.8,
+     "damp": 0.6,
+     "flow_k": 0.6,
+     "from_k": 0.55,
+     "mix": [
+      0.8,
+      0.2,
+      0.0
+     ],
+     "colors": [
+      "accent",
+      "core"
+     ],
+     "emit": 1.3
+    },
+    {
+     "name": "drops",
+     "rate_m": 1.6,
+     "life": [
+      0.35,
+      0.6
+     ],
+     "speed": [
+      0.2,
+      0.8
+     ],
+     "dir": "down",
+     "spread_deg": 35,
+     "gravity": -9.8,
+     "damp": 0.2,
+     "flow_k": 0.5,
+     "from_k": 0.4,
+     "mix": [
+      0.2,
+      0.7,
+      0.1
+     ],
+     "colors": [
+      "body",
+      "edge"
+     ],
+     "emit": 0.0,
+     "sheen": 1.0,
+     "floor": true
+    }
+   ],
+   "residue": [
+    {
+     "name": "drops",
+     "per_m": 3.2,
+     "life": [
+      0.35,
+      0.6
+     ],
+     "speed": [
+      0.1,
+      0.6
+     ],
+     "dir": "down",
+     "spread_deg": 40,
+     "gravity": -9.8,
+     "damp": 0.2,
+     "mix": [
+      0.3,
+      0.6,
+      0.1
+     ],
+     "colors": [
+      "body",
+      "edge"
+     ],
+     "emit": 0.0,
+     "sheen": 1.0,
+     "floor": true
+    },
+    {
+     "name": "spray",
+     "per_m": 1.2,
+     "life": [
+      0.2,
+      0.4
+     ],
+     "speed": [
+      0.3,
+      1.0
+     ],
+     "dir": "out",
+     "spread_deg": 60,
+     "gravity": -9.8,
+     "damp": 0.5,
+     "mix": [
+      1.0,
+      0.0,
+      0.0
+     ],
+     "colors": [
+      "core",
+      "accent"
+     ],
+     "emit": 1.2
+    }
+   ],
+   "contact": {
+    "cycle_f": 12,
+    "phases": 2,
+    "stream": [
+     {
+      "name": "splash",
+      "rate": 75,
+      "life": [
+       0.3,
+       0.6
+      ],
+      "speed": [
+       1.5,
+       3.2
+      ],
+      "dir": "normal",
+      "spread_deg": 70,
+      "gravity": -9.8,
+      "damp": 0.4,
+      "mix": [
+       0.2,
+       0.6,
+       0.2
+      ],
+      "colors": [
+       "body",
+       "edge"
+      ],
+      "emit": 0.0,
+      "sheen": 1.0,
+      "floor": true
+     },
+     {
+      "name": "crest",
+      "rate": 40,
+      "life": [
+       0.2,
+       0.4
+      ],
+      "speed": [
+       2.0,
+       4.0
+      ],
+      "dir": "normal",
+      "spread_deg": 80,
+      "gravity": -9.8,
+      "damp": 0.4,
+      "mix": [
+       0.8,
+       0.2,
+       0.0
+      ],
+      "colors": [
+       "core",
+       "accent"
+      ],
+      "emit": 2.0
+     }
+    ]
+   }
+  },
+  "doc": "bible 4.3 water = a pressure jet: a tight dark-blue core with a white sheath and spray along it, a heavy splash at the contact; 2.2 water is dark, heavy and falling (drops live at most 0.6 s); 1.3 its crest >= 8% at L* 85",
+  "impl": true
+ },
+ "vfx.beam.school.earth": {
+  "value": {
+   "flow_mps": 5.0,
+   "flow_step": 0,
+   "rod": {
+    "width_k": 0.4,
+    "pattern": 2,
+    "c_in": "core",
+    "c_out": "core",
+    "energy": 2.4,
+    "matter": 0,
+    "dash": 0.6
+   },
+   "sheath": {
+    "width_k": 0.7,
+    "pattern": 2,
+    "c_a": "body",
+    "c_b": "accent",
+    "c_c": "core",
+    "energy": 0.15,
+    "cover": 0.4,
+    "vox": 1
+   },
+   "body": {
+    "kind": "pebbles",
+    "pitch_m": 0.15,
+    "r_k": 0.42,
+    "seam_every": 3,
+    "e_seam": 2.4,
+    "rot_step_frames": 6,
+    "big_share": 0.35
+   },
+   "stream": [
+    {
+     "name": "grit",
+     "rate_m": 2.4,
+     "life": [
+      0.3,
+      0.6
+     ],
+     "speed": [
+      0.2,
+      0.9
+     ],
+     "dir": "down",
+     "spread_deg": 50,
+     "gravity": -12.0,
+     "damp": 0.2,
+     "flow_k": 0.4,
+     "from_k": 0.5,
+     "mix": [
+      0.3,
+      0.7,
+      0.0
+     ],
+     "colors": [
+      "body",
+      "accent",
+      "edge"
+     ],
+     "emit": 0.0,
+     "bevel": 1.0,
+     "floor": true
+    },
+    {
+     "name": "dust",
+     "rate_m": 0.7,
+     "life": [
+      0.6,
+      1.0
+     ],
+     "speed": [
+      0.1,
+      0.3
+     ],
+     "dir": "out",
+     "spread_deg": 70,
+     "gravity": -0.3,
+     "damp": 2.0,
+     "flow_k": 0.2,
+     "from_k": 0.6,
+     "mix": [
+      0.0,
+      0.3,
+      0.7
+     ],
+     "colors": [
+      "#5c574f",
+      "#6d6658"
+     ],
+     "emit": 0.0,
+     "grow": 1.8
+    }
+   ],
+   "residue": [
+    {
+     "name": "grit",
+     "per_m": 3.0,
+     "life": [
+      0.3,
+      0.6
+     ],
+     "speed": [
+      0.1,
+      0.6
+     ],
+     "dir": "down",
+     "spread_deg": 50,
+     "gravity": -12.0,
+     "damp": 0.2,
+     "mix": [
+      0.3,
+      0.6,
+      0.1
+     ],
+     "colors": [
+      "body",
+      "accent",
+      "edge"
+     ],
+     "emit": 0.0,
+     "bevel": 1.0,
+     "floor": true
+    },
+    {
+     "name": "dust",
+     "per_m": 1.0,
+     "life": [
+      0.6,
+      1.0
+     ],
+     "speed": [
+      0.05,
+      0.25
+     ],
+     "dir": "out",
+     "spread_deg": 80,
+     "gravity": -0.3,
+     "damp": 2.0,
+     "mix": [
+      0.0,
+      0.3,
+      0.7
+     ],
+     "colors": [
+      "#5c574f",
+      "#6d6658"
+     ],
+     "emit": 0.0,
+     "grow": 1.8
+    }
+   ],
+   "contact": {
+    "cycle_f": 10,
+    "phases": 2,
+    "stream": [
+     {
+      "name": "sparks",
+      "rate": 80,
+      "life": [
+       0.15,
+       0.32
+      ],
+      "speed": [
+       2.5,
+       5.5
+      ],
+      "dir": "normal",
+      "spread_deg": 80,
+      "gravity": -12.0,
+      "damp": 0.5,
+      "mix": [
+       1.0,
+       0.0,
+       0.0
+      ],
+      "colors": [
+       "core",
+       "#fff4dc"
+      ],
+      "emit": 3.0,
+      "floor": true
+     },
+     {
+      "name": "dust",
+      "rate": 18,
+      "life": [
+       0.6,
+       1.0
+      ],
+      "speed": [
+       0.4,
+       1.0
+      ],
+      "dir": "tangent",
+      "spread_deg": 30,
+      "gravity": -0.3,
+      "damp": 2.5,
+      "mix": [
+       0.0,
+       0.3,
+       0.7
+      ],
+      "colors": [
+       "#5c574f",
+       "#6d6658"
+      ],
+      "emit": 0.0,
+      "grow": 1.8
+     }
+    ]
+   }
+  },
+  "doc": "bible 4.3 earth = a stream of grit and pebbles in a tight line, the contact grinds (sparks of stone, dust); 2.2 earth: shaded blocks bound by glowing seams, 90-degree stepped tumble, dust darker than the moonlit stone",
+  "impl": true
+ },
+ "vfx.beam.school.air": {
+  "value": {
+   "flow_mps": 16.0,
+   "flow_step": 0,
+   "rod": {
+    "width_k": 0.3,
+    "pattern": 3,
+    "c_in": "core",
+    "c_out": "body",
+    "energy": 1.0,
+    "matter": 0,
+    "dash": 0.45
+   },
+   "sheath": {
+    "width_k": 1.2,
+    "pattern": 3,
+    "c_a": "body",
+    "c_b": "edge",
+    "c_c": "core",
+    "energy": 1.1,
+    "cover": 1.0,
+    "turns_m": 1.6,
+    "vox": 0
+   },
+   "body": {
+    "kind": "rings",
+    "pitch_m": 1.4,
+    "r_k": 0.75,
+    "cells": 18,
+    "e": 1.0
+   },
+   "stream": [],
+   "residue": [
+    {
+     "name": "dashes",
+     "per_m": 2.4,
+     "life": [
+      0.2,
+      0.45
+     ],
+     "speed": [
+      1.5,
+      3.5
+     ],
+     "dir": "out",
+     "spread_deg": 20,
+     "gravity": 0.0,
+     "damp": 3.0,
+     "mix": [
+      1.0,
+      0.0,
+      0.0
+     ],
+     "colors": [
+      "body",
+      "edge"
+     ],
+     "emit": 1.0
+    }
+   ],
+   "contact": {
+    "cycle_f": 10,
+    "phases": 2,
+    "distort": "ring",
+    "stream": [
+     {
+      "name": "dust",
+      "rate": 45,
+      "life": [
+       0.35,
+       0.7
+      ],
+      "speed": [
+       2.0,
+       4.0
+      ],
+      "dir": "tangent",
+      "spread_deg": 25,
+      "gravity": -0.2,
+      "damp": 2.0,
+      "mix": [
+       0.0,
+       0.5,
+       0.5
+      ],
+      "colors": [
+       "#8d8170",
+       "#6d6658"
+      ],
+      "emit": 0.0,
+      "grow": 1.6
+     }
+    ]
+   }
+  },
+  "doc": "bible 4.3 air = a refraction tube with 2 spiral ribbons (the faintest beam: its push is shown at the contact by the target's robe and the dust); 2.2 air: thin ribbons round an empty centre, pressure rings, mostly empty",
+  "impl": true
+ },
+ "vfx.beam.school.ice": {
+  "value": {
+   "flow_mps": 1.8,
+   "flow_step": 4,
+   "rod": {
+    "width_k": 0.6,
+    "pattern": 4,
+    "c_in": "core",
+    "c_out": "accent",
+    "energy": 1.4,
+    "matter": 0,
+    "dash": 1.0
+   },
+   "sheath": {
+    "width_k": 0.75,
+    "pattern": 4,
+    "c_a": "edge",
+    "c_b": "accent",
+    "c_c": "core",
+    "energy": 0.9,
+    "cover": 1.0,
+    "vox": 0
+   },
+   "body": {
+    "kind": "facets",
+    "pitch_m": 0.15,
+    "seg_k": [
+     1.0,
+     0.75
+    ],
+    "ridge_every": 4,
+    "glint_every_s": 0.12,
+    "glint_frames": 6,
+    "glint_hang_s": 0.4,
+    "e": [
+     0.5,
+     0.28,
+     0.55,
+     3.0
+    ]
+   },
+   "stream": [
+    {
+     "name": "vapour",
+     "rate_m": 0.9,
+     "life": [
+      0.6,
+      1.0
+     ],
+     "speed": [
+      0.05,
+      0.2
+     ],
+     "dir": "down",
+     "spread_deg": 40,
+     "gravity": -0.6,
+     "damp": 1.0,
+     "flow_k": 0.0,
+     "from_k": 0.5,
+     "mix": [
+      0.5,
+      0.5,
+      0.0
+     ],
+     "colors": [
+      "accent",
+      "#e6f8ff"
+     ],
+     "emit": 0.0,
+     "grow": 1.5
+    }
+   ],
+   "residue": [
+    {
+     "name": "glints",
+     "per_m": 1.4,
+     "life": [
+      0.4,
+      0.55
+     ],
+     "speed": [
+      0.0,
+      0.05
+     ],
+     "dir": "out",
+     "spread_deg": 90,
+     "gravity": 0.0,
+     "damp": 4.0,
+     "mix": [
+      1.0,
+      0.0,
+      0.0
+     ],
+     "colors": [
+      "core"
+     ],
+     "emit": 3.0,
+     "star": true
+    },
+    {
+     "name": "vapour",
+     "per_m": 1.2,
+     "life": [
+      0.6,
+      1.0
+     ],
+     "speed": [
+      0.05,
+      0.2
+     ],
+     "dir": "down",
+     "spread_deg": 40,
+     "gravity": -0.6,
+     "damp": 1.0,
+     "mix": [
+      0.5,
+      0.5,
+      0.0
+     ],
+     "colors": [
+      "accent",
+      "#e6f8ff"
+     ],
+     "emit": 0.0,
+     "grow": 1.5
+    },
+    {
+     "name": "shards",
+     "per_m": 1.0,
+     "life": [
+      0.35,
+      0.6
+     ],
+     "speed": [
+      0.2,
+      0.6
+     ],
+     "dir": "down",
+     "spread_deg": 50,
+     "gravity": -9.8,
+     "damp": 0.2,
+     "mix": [
+      0.4,
+      0.6,
+      0.0
+     ],
+     "colors": [
+      "accent",
+      "body",
+      "matter"
+     ],
+     "emit": 0.0,
+     "bevel": 1.0,
+     "sheen": 0.8,
+     "floor": true
+    }
+   ],
+   "contact": {
+    "cycle_f": 0,
+    "phases": 1,
+    "grow_s": 2.0,
+    "grow_k": 2.2,
+    "stream": [
+     {
+      "name": "shards",
+      "rate": 30,
+      "life": [
+       0.3,
+       0.55
+      ],
+      "speed": [
+       1.2,
+       2.6
+      ],
+      "dir": "normal",
+      "spread_deg": 70,
+      "gravity": -9.8,
+      "damp": 0.3,
+      "mix": [
+       0.5,
+       0.5,
+       0.0
+      ],
+      "colors": [
+       "accent",
+       "body",
+       "matter"
+      ],
+      "emit": 0.0,
+      "bevel": 1.0,
+      "sheen": 0.8,
+      "floor": true
+     },
+     {
+      "name": "glints",
+      "rate": 12,
+      "life": [
+       0.35,
+       0.45
+      ],
+      "speed": [
+       0.0,
+       0.2
+      ],
+      "dir": "normal",
+      "spread_deg": 80,
+      "gravity": 0.0,
+      "damp": 4.0,
+      "mix": [
+       1.0,
+       0.0,
+       0.0
+      ],
+      "colors": [
+       "core"
+      ],
+      "emit": 3.0,
+      "star": true
+     }
+    ]
+   }
+  },
+  "doc": "bible 4.3 ice = a beam of white-blue facet segments (0.1 m) that freeze where they touch (frost crawls out from the contact); 2.2 ice: still, crisp, straight; two-tone facets, hard dark edges, star glints that hang 0.4 s, vapour sinks",
+  "impl": true
+ },
+ "vfx.beam.school.telekinesis": {
+  "value": {
+   "flow_mps": -3.0,
+   "flow_step": 0,
+   "rod": {
+    "width_k": 0.45,
+    "pattern": 5,
+    "c_in": "core",
+    "c_out": "body",
+    "energy": 1.5,
+    "matter": 0,
+    "dash": 0.7
+   },
+   "sheath": {
+    "width_k": 1.0,
+    "pattern": 5,
+    "c_a": "body",
+    "c_b": "edge",
+    "c_c": "core",
+    "energy": 1.2,
+    "cover": 1.0,
+    "vox": 0
+   },
+   "body": {
+    "kind": "lens_rings",
+    "pitch_m": 1.3,
+    "r_k": 0.62,
+    "cells": 16,
+    "inner_k": 0.86,
+    "e": [
+     2.0,
+     1.3
+    ]
+   },
+   "stream": [],
+   "residue": [
+    {
+     "name": "ripples",
+     "per_m": 0.8,
+     "life": [
+      0.35,
+      0.5
+     ],
+     "speed": [
+      0.0,
+      0.0
+     ],
+     "dir": "out",
+     "spread_deg": 0,
+     "gravity": 0.0,
+     "damp": 0.0,
+     "mix": [
+      1.0,
+      0.0,
+      0.0
+     ],
+     "colors": [
+      "core",
+      "body"
+     ],
+     "emit": 1.6,
+     "ring": true
+    },
+    {
+     "name": "motes",
+     "per_m": 1.0,
+     "life": [
+      0.4,
+      0.8
+     ],
+     "speed": [
+      0.05,
+      0.2
+     ],
+     "dir": "out",
+     "spread_deg": 90,
+     "gravity": 0.0,
+     "damp": 1.0,
+     "mix": [
+      0.6,
+      0.4,
+      0.0
+     ],
+     "colors": [
+      "accent",
+      "body"
+     ],
+     "emit": 1.4
+    }
+   ],
+   "contact": {
+    "cycle_f": 14,
+    "phases": 1,
+    "distort": "lens",
+    "stream": [
+     {
+      "name": "lifted",
+      "rate": 10,
+      "life": [
+       0.8,
+       1.2
+      ],
+      "speed": [
+       0.3,
+       0.7
+      ],
+      "dir": "normal",
+      "spread_deg": 60,
+      "gravity": 0.0,
+      "damp": 1.5,
+      "mix": [
+       0.0,
+       0.6,
+       0.4
+      ],
+      "colors": [
+       "surface"
+      ],
+      "emit": 0.0,
+      "bevel": 1.0,
+      "orbit": 0.5,
+      "underglow": "body"
+     }
+    ]
+   }
+  },
+  "doc": "bible 4.3 TK = a chain of lens rings along the beam that pulls (the target slides toward or away, the rings flow in that direction); 2.2 telekinesis: dark heart, bright rim, ripples at a constant 3 m/s, lifted things orbit and hang",
+  "impl": true
+ },
+ "vfx.beam.surface": {
+  "value": {
+   "stone": {
+    "rate": 40,
+    "life": [
+     0.5,
+     0.9
+    ],
+    "speed": [
+     1.5,
+     3.5
+    ],
+    "dir": "normal",
+    "spread_deg": 60,
+    "gravity": -9.8,
+    "damp": 0.3,
+    "mix": [
+     0.5,
+     0.5,
+     0.0
+    ],
+    "colors": [
+     "#9e9380",
+     "#857c6c"
+    ],
+    "emit": 0.0,
+    "bevel": 1.0,
+    "floor": true
+   },
+   "wood": {
+    "rate": 34,
+    "life": [
+     0.5,
+     0.9
+    ],
+    "speed": [
+     1.8,
+     4.0
+    ],
+    "dir": "normal",
+    "spread_deg": 65,
+    "gravity": -9.8,
+    "damp": 0.3,
+    "mix": [
+     0.7,
+     0.3,
+     0.0
+    ],
+    "colors": [
+     "#8c6136",
+     "#6e4a28",
+     "#b08850"
+    ],
+    "emit": 0.0,
+    "bevel": 1.0,
+    "floor": true,
+    "splinter": true
+   },
+   "body": {
+    "rate": 16,
+    "life": [
+     0.4,
+     0.7
+    ],
+    "speed": [
+     0.6,
+     1.6
+    ],
+    "dir": "normal",
+    "spread_deg": 55,
+    "gravity": -9.8,
+    "damp": 0.3,
+    "mix": [
+     0.6,
+     0.4,
+     0.0
+    ],
+    "colors": [
+     "#7a2018",
+     "#a8392c"
+    ],
+    "emit": 0.0,
+    "sheen": 0.7,
+    "floor": true
+   },
+   "floor": {
+    "rate": 30,
+    "life": [
+     0.5,
+     0.9
+    ],
+    "speed": [
+     1.2,
+     3.0
+    ],
+    "dir": "normal",
+    "spread_deg": 60,
+    "gravity": -9.8,
+    "damp": 0.3,
+    "mix": [
+     0.5,
+     0.5,
+     0.0
+    ],
+    "colors": [
+     "#4a5068",
+     "#3a3f52"
+    ],
+    "emit": 0.0,
+    "bevel": 1.0,
+    "floor": true
+   },
+   "none": {}
+  },
+  "doc": "bible 4.1 impact by surface (the beam's contact takes the same layers, continuous): stone chips, wood splinters, on a body blood beads (or glowing dust) and no dust; colours = the bolt's surface recipes",
+  "impl": true
+ },
+ "vfx.beam.lab": {
+  "value": {
+   "cap_px": [
+    960,
+    540
+   ],
+   "settle_s": 0.8,
+   "hold_frames": 14,
+   "still_hold_s": 1.1,
+   "reel_s": 4.0,
+   "reel_hold_s": 2.1,
+   "reel_mana_s": 2.1,
+   "reel_mana_schools": [
+    "water",
+    "earth",
+    "air"
+   ],
+   "contact_after_f": 30,
+   "body_every_s": 0.3,
+   "wound_every_s": 0.6,
+   "sweep": {
+    "start_hold_s": 0.45,
+    "move_s": 0.45,
+    "mid_hold_s": 0.35,
+    "targets": [
+     "stone",
+     "wood",
+     "body"
+    ]
+   },
+   "cams": {
+    "wide": {
+     "eye": [
+      4.6,
+      2.2,
+      8.8
+     ],
+     "look": [
+      -1.4,
+      1.2,
+      -2.0
+     ],
+     "fov": 58.0
+    },
+    "strike": {
+     "eye": [
+      3.0,
+      1.9,
+      8.4
+     ],
+     "look": [
+      -1.2,
+      1.4,
+      0.6
+     ],
+     "fov": 56.0
+    },
+    "contact": {
+     "dist_m": 2.0,
+     "side_m": 1.1,
+     "up_m": 0.35,
+     "look_up_m": 0.05,
+     "fov": 48.0
+    },
+    "reel": {
+     "eye": [
+      5.0,
+      2.3,
+      8.6
+     ],
+     "look": [
+      -1.3,
+      1.15,
+      -2.4
+     ],
+     "fov": 60.0
+    }
+   },
+   "caption": {
+    "size_px": 46,
+    "sub_px": 24,
+    "margin_px": 36
+   },
+   "movie_fps": 30,
+   "reel_caps": [
+    {
+     "beat": "release",
+     "after": 3,
+     "cam": "strike",
+     "tile": "strike"
+    },
+    {
+     "beat": "impact",
+     "after": 16,
+     "cam": "contact",
+     "tile": "contact_stone"
+    },
+    {
+     "beat": "impact",
+     "after": 40,
+     "cam": "wide",
+     "tile": "sustain"
+    },
+    {
+     "beat": "impact",
+     "after": 66,
+     "cam": "contact",
+     "tile": "contact_wood"
+    },
+    {
+     "beat": "stop",
+     "after": -6,
+     "cam": "contact",
+     "tile": "contact_body"
+    },
+    {
+     "beat": "stop",
+     "after": 4,
+     "cam": "wide",
+     "tile": "release"
+    }
+   ]
+  },
+  "doc": "lab: the beam lab's stage, cameras, holds and the reel's sweep across stone, wood and the dummy (follows the aim within beam.follow_deg_per_s)",
+  "impl": true
+ },
+ "vfx.beam.flower_cell_m": {
+  "value": 0.05,
+  "doc": "bible 6.11 / 1.2: the looped contact flower redraws the bolt's hero impact on a coarser grid (M cells, the brightest cube of each cell kept: crests, seams and glints survive) so a continuous small impact fits the beam's 400 voxels",
+  "impl": true
+ }
+}
