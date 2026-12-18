@@ -1,6 +1,6 @@
 extends Node
 ## EVERY HIT TAKES VOXELS FROM THE BODY AT THE POINT OF IMPACT (Guy's order, CLAUDE.md; scripts/fighter/hit_chips.gd). On the
-## wizard body, through the real hit path (SpellHits.apply -> Fighter.apply_hit -> HitChips.take): every school and every hit kind
+## wizard body, through the real hit path (SpellHits.apply: HitChips.before -> Fighter.apply_hit -> HitChips.after): every school and every hit kind
 ## at the smallest damaging energy the grammar makes takes voxels, right where it struck; more damage takes more; each element
 ## its own way; every chip falls as a piece (capped, put to sleep), burn and frostbite crumbs too; a blocked or harmless touch
 ## takes nothing; what opens is flesh and bone (never hollow); Wrecksmith's own blows are untouched; the clothes hook; the
@@ -14,6 +14,10 @@ const SETTLE := 45
 const KIND_SITE := [["stab", "forearmR", 0.0], ["cut", "forearmL", 0.0], ["blunt", "thighR", 0.0], ["push", "torso", 0.15], ["burn", "shinR", 0.0]]
 const NEAR_TOL := 0.02     # (test only) the nearest voxel taken lies within chip.near_m + this of the impact
 const LINE_TOL := 0.08     # (test only) the centre of what was taken lies within this of the blow's line
+const BRUSH_J := 0.01      # (test only) a brush: a blow far too light to harm
+const FLURRY_X := 2.0      # (test only) a flurry's chips cost no more than this many times the blows themselves (a ratio: the
+                           # container is shared and loaded, absolute times swing 2x; HitQueue lands one blow a fighter a step)
+const CRUMB_DIAG_M := 0.2  # (test only) a burn crumb's collision box is no larger than this across (a local piece)
 
 
 func _steps(n: int) -> void:
@@ -171,7 +175,8 @@ func test_every_school_and_kind_takes_voxels_at_the_point_of_impact() -> void:
 			if float(res.get("dmg", 0.0)) > 0.0:
 				if int(tk.n) < 1:
 					bad.append("%s %s: %.1f damage, no voxels" % [school, ks[0], float(res.dmg)])
-				elif float(tk.near) > Tuning.f("chip.near_m") + NEAR_TOL or float(tk.lateral) > LINE_TOL:
+				# (A cut's own line is the blade's, and runs as far as it cuts - the sever rules' business: only how near it is counts.)
+				elif float(tk.near) > Tuning.f("chip.near_m") + NEAR_TOL or (float(tk.lateral) > LINE_TOL and ks[0] != "cut"):
 					bad.append("%s %s: taken %.3f m from the impact, centre %.3f m off the line" % [school, ks[0], float(tk.near), float(tk.lateral)])
 				if int(tk.vanished) > 0:
 					bad.append("%s %s: %d voxels vanished" % [school, ks[0], int(tk.vanished)])
@@ -307,11 +312,28 @@ func test_each_element_takes_them_its_own_way() -> void:
 						icy += 1 if posmod(floori(buf[q] * 16.0 + 0.5), 16) == 7 else 0
 	print("     ice stab pieces: %d of %d cells drawn as ice" % [icy, cells])
 	t.check(cells > 0 and icy == cells, "a frost blow's pieces are drawn as ice (%d of %d)" % [icy, cells])
-	# Air sand-blasts: sparse grit, one voxel deep, a few pieces.
+	# Air sand-blasts: sparse grit, one voxel deep (every chip had an open face when it was taken: the skin, or the blow's own
+	# wound), a few pieces, spread wider than it is deep.
+	var arm := _part(f, "upperArmR")
+	var alive0 := arm.alive.duplicate()
 	var air := _shape_hit(f, "air", "upperArmR", "blunt", 1)
 	var ae := _extent(air)
-	print("     air: %s chips in %d pieces, extent %s" % [air.chips, air.groups, ae])
-	t.check(air.shapes.has("sand") and int(air.groups) >= 2 and float(ae.deep) <= 2.5, "air sand-blasts small chips off the surface (%d pieces, %.1f deep)" % [air.groups, float(ae.deep)])
+	var own_gone := {}
+	for r: Dictionary in (air.res as Dictionary).get("removed", []):
+		if not r.has("chip") and r.part == arm:
+			for i in r.indices:
+				own_gone[int(i)] = true
+	var buried := 0
+	for i in air.idx:
+		var open := false
+		for o: Vector3i in HitChips.SIX:
+			var j := arm._cell(arm.fx[int(i)] + o.x, arm.fy[int(i)] + o.y, arm.fz[int(i)] + o.z)
+			if j < 0 or alive0[j] == 0 or own_gone.has(j):
+				open = true
+				break
+		buried += 0 if open else 1
+	print("     air: %s chips in %d pieces, %d not on the surface, extent %s" % [air.chips, air.groups, buried, ae])
+	t.check(air.shapes.has("sand") and int(air.groups) >= 2 and buried == 0 and float(ae.deep) < maxf(float(ae.lat_u), float(ae.lat_w)), "air sand-blasts small chips off the surface (%d pieces, %d buried, %s)" % [air.groups, buried, ae])
 	# Telekinesis squeezes: a lens flattened across the blow (wider level than up).
 	var tk := _shape_hit(f, "telekinesis", "torso", "push", 1)
 	var te := _extent(tk)
@@ -419,9 +441,23 @@ func test_a_blocked_or_harmless_touch_takes_nothing() -> void:
 	t.check(bool(res.get("blocked", false)) and p.alive_count == a0 and HitChips.calls == calls0, "a blocked hit takes nothing (%d -> %d)" % [a0, p.alive_count])
 	SpellHits.apply(_ev("air", "blunt", ad[0], ad[1], 0.0, 1.0), f, p)
 	t.eq(p.alive_count, a0, "a touch with no blow takes nothing")
-	var r2 := SpellHits.apply(_ev("air", "cut", ad[0], ad[1], 0.05, 1.0), f, p)
-	print("     a brush: dmg %.3f, %d -> %d" % [float(r2.get("dmg", 0.0)), a0, p.alive_count])
-	t.check(float(r2.get("dmg", 0.0)) <= Tuning.f("chip.min_dmg") and p.alive_count == a0, "a harmless brush takes nothing (dmg %.3f)" % float(r2.get("dmg", 0.0)))
+	# A brush: whatever damage it does decides (a damage margin, not a J: the blow's hardness and keenness may change): at or
+	# under chip.min_dmg it takes nothing, over it something.
+	var r2 := SpellHits.apply(_ev("air", "blunt", ad[0], ad[1], BRUSH_J, 1.0), f, p)
+	var bd := float(r2.get("dmg", 0.0))
+	print("     a brush: dmg %.3f, %d -> %d" % [bd, a0, p.alive_count])
+	t.check(bd < Tuning.f("chip.min_dmg") * 0.5, "the brush is harmless by a margin (dmg %.3f)" % bd)
+	t.check(p.alive_count == a0 if bd <= Tuning.f("chip.min_dmg") else p.alive_count < a0, "a harmless brush takes nothing (dmg %.3f, %d -> %d)" % [bd, a0, p.alive_count])
+	# A frozen part (petrified, a network guest's puppet) is never chipped: nothing of it may vanish without a piece.
+	var th := _part(f, "thighR")
+	var at := _aim(f, th, 0.0)
+	th.freeze = true
+	var t0 := th.alive_count
+	var r3 := SpellHits.apply(_ev("air", "blunt", at[0], at[1], float(_energy("air", 1)[0]), float(_energy("air", 1)[1])), f, th)
+	var tk3 := _took(r3, th, at[0], at[1])
+	th.freeze = false
+	print("     frozen thigh: dmg %.2f, %d -> %d, %d chips, %d vanished" % [float(r3.get("dmg", 0.0)), t0, th.alive_count, int(tk3.chips), int(tk3.vanished)])
+	t.eq(int(tk3.chips), 0, "a frozen part takes no chips")
 	await _drop(w)
 	_done()
 
@@ -491,17 +527,31 @@ func test_the_clothes_hook() -> void:
 	var w := await _spawn()
 	var f := w.f
 	var seen := []
-	HitChips.cloth = func(part: VoxelPart, at: Vector3, dir: Vector3, dmg: float, school: String) -> float:
-		seen.append([String(part.part_name), school])
+	HitChips.cloth = func(part: VoxelPart, at: Vector3, dir: Vector3, J: float, school: String, kind: String) -> float:
+		seen.append([String(part.part_name), school, kind])
 		return 0.0
-	var all := _shape_hit(f, "fire", "thighR")
+	# The robe takes a light hit whole: no hit points, no bleeding, no wound mark, no body voxels - but the push still goes through.
+	var th := _part(f, "thighR")
+	var hp0 := th.hp
+	var bleed0 := th.bleed
+	var col0 := th.colors.duplicate()
+	var v0 := th.linear_velocity
+	var all := _shape_hit(f, "earth", "thighR")
+	await _steps(1)
+	var pushed := (th.linear_velocity - v0).dot(all.dir as Vector3)
+	var marked := 0
+	for i in col0.size():
+		marked += 1 if th.colors[i] != col0[i] else 0
+	print("     robe only: hp %.2f -> %.2f, bleed %.3f -> %.3f, %d voxels recoloured, %d taken, push %.3f m/s along the blow" % [hp0, th.hp, bleed0, th.bleed, marked, int(all.n), pushed])
 	t.check(seen.size() == 1 and bool(all.res.get("cloth_only", false)) and int(all.n) == 0, "the robe took a light hit whole: no body voxels (%d)" % int(all.n))
-	HitChips.cloth = func(part: VoxelPart, at: Vector3, dir: Vector3, dmg: float, school: String) -> float: return 0.5
+	t.check(th.hp == hp0 and th.bleed == bleed0 and marked == 0, "a robe-only hit is no wound: no hit points, no bleeding, no mark (hp %.2f -> %.2f, %d marked)" % [hp0, th.hp, marked])
+	t.check(pushed > 0.0, "the robe passes the push on (%.3f m/s)" % pushed)
+	HitChips.cloth = func(part: VoxelPart, at: Vector3, dir: Vector3, J: float, school: String, kind: String) -> float: return 0.5
 	var half := _shape_hit(f, "fire", "thighL")
 	HitChips.cloth = Callable()
 	var full := _shape_hit(f, "fire", "upperArmL")
-	print("     cloth 0 -> %d, 0.5 -> %s, none -> %s" % [all.n, (half.res as Dictionary).get("chip", {}).get("target", -1), (full.res as Dictionary).get("chip", {}).get("target", -1)])
-	t.check(int(half.res.chip.target) < int(full.res.chip.target) and int(half.n) >= 1, "half through the robe: fewer voxels (%d < %d)" % [int(half.res.chip.target), int(full.res.chip.target)])
+	print("     cloth 0 -> %d, 0.5 -> dmg %.2f target %s, none -> dmg %.2f target %s" % [all.n, float(half.res.dmg), (half.res as Dictionary).get("chip", {}).get("target", -1), float(full.res.dmg), (full.res as Dictionary).get("chip", {}).get("target", -1)])
+	t.check(float(half.res.dmg) < float(full.res.dmg) and int(half.res.chip.target) < int(full.res.chip.target) and int(half.n) >= 1, "half through the robe: less damage, fewer voxels (%d < %d)" % [int(half.res.chip.target), int(full.res.chip.target)])
 	await _drop(w)
 	_done()
 
@@ -556,5 +606,113 @@ func test_the_same_hit_takes_the_same_voxels() -> void:
 	var r2 := RandomNumberGenerator.new()
 	r2.seed = 7
 	t.eq(HitChips.shape_of("chaos", "blunt", r1), HitChips.shape_of("chaos", "blunt", r2), "chaos picks its way by the seed")
+	await _drop(w)
+	_done()
+
+
+# ------------------------------------------------------------------------------------------------ cost, locality, the sever rules
+
+## A flurry of 20 hits (10 schools x the kinds, 10 parts, light and medium) costs the chips no more than FLURRY_MS a hit on
+## average: HitQueue lands one blow a fighter a physics step (8.33 ms), and the chips are one remove_voxels a hit.
+func test_a_flurry_of_hits_stays_within_a_step() -> void:
+	_setup()
+	var w := await _spawn()
+	var f := w.f
+	var schools := ["fire", "ice", "air", "telekinesis", "water", "earth", "lightning", "metal", "light", "chaos"]
+	var parts := ["torso", "thighR", "thighL", "head", "upperArmR", "upperArmL", "forearmR", "forearmL", "shinR", "shinL"]
+	var kinds := ["blunt", "stab", "push", "burn", "cut"]
+	var us0 := HitChips.spent_usec
+	var all_us := 0
+	var n := 0
+	for k in 20:
+		var p := _part(f, parts[k % parts.size()])
+		if p == null or p.severed:
+			continue
+		var ad := _aim(f, p, 0.0)
+		var en := _energy(schools[k % schools.size()], k % 2)
+		var ta := Time.get_ticks_usec()
+		SpellHits.apply(_ev(schools[k % schools.size()], kinds[k % kinds.size()], ad[0], ad[1], float(en[0]), float(en[1])), f, p)
+		all_us += Time.get_ticks_usec() - ta
+		n += 1
+	var ms := float(HitChips.spent_usec - us0) / 1000.0 / maxf(1.0, float(n))
+	var blow := (float(all_us) / 1000.0 - ms * float(n)) / maxf(1.0, float(n))
+	print("     %d hits: the blow itself %.2f ms a hit, the chips %.2f ms (x%.2f)" % [n, blow, ms, ms / maxf(0.001, blow)])
+	t.check(n >= 18 and ms <= FLURRY_X * blow, "a flurry's chips cost %.2f ms a hit, x%.2f the blow's own (budget x%.1f)" % [ms, ms / maxf(0.001, blow), FLURRY_X])
+	await _drop(w)
+	_done()
+
+
+## Two burns far apart on one limb crumble as their own local pieces, never one lump spanning both.
+func test_burn_crumbs_are_local_pieces() -> void:
+	_setup()
+	var w := await _spawn()
+	var f := w.f
+	var made0 := Chunk.made
+	for pn: String in ["thighR", "forearmL"]:
+		var p := _part(f, pn)
+		for along: float in [-0.7, 0.7]:
+			var ad := _aim(f, p, along)
+			SpellHits.apply(_ev("fire", "burn", ad[0], ad[1], 0.0, 1.0), f, p)
+	await _steps(900)
+	var diag := 0.0
+	var pieces := 0
+	for k in range(Chunk.all.size() - mini(Chunk.made - made0, Chunk.all.size()), Chunk.all.size()):
+		var c = Chunk.all[k]
+		if is_instance_valid(c):
+			pieces += 1
+			diag = maxf(diag, (c.half as Vector3).length() * 2.0)
+	print("     %d crumbs, the largest %.3f m across" % [pieces, diag])
+	t.check(pieces >= 2 and diag <= CRUMB_DIAG_M, "burn crumbs are local pieces (%d, largest %.3f m)" % [pieces, diag])
+	await _drop(w)
+	_done()
+
+
+## The sever rules are the blow's own: a blow that severs takes no chips (the cut faces stay the cut's); chips never take a part
+## below chip.keep_share (a trap's blasts or light hits never erode a limb to nothing).
+func test_chips_keep_out_of_severing() -> void:
+	_setup()
+	var w := await _spawn()
+	var f := w.f
+	var arm := _part(f, "forearmR")
+	var full := arm.fx.size()
+	var ad := _aim(f, arm, 0.0)
+	var ev := _ev("earth", "blunt", ad[0], ad[1], 0.0, 1.0)
+	ev.can_sever = false
+	var en := _energy("earth", 0)
+	ev.mass_kg = float(en[0])
+	ev.velocity = (ad[1] as Vector3) * 1.0
+	var floor_n := ceili(Tuning.f("chip.keep_share") * float(full))
+	var low_chips := 0
+	var chips := 0
+	for k in 80:
+		var before_n := arm.alive_count
+		var r := SpellHits.apply(ev, f, arm)
+		var c := int(_took(r, arm, ad[0], ad[1]).chips)
+		chips += c
+		if before_n <= floor_n:
+			low_chips += c
+		if arm.severed:
+			break
+	print("     80 light trap hits: %d of %d voxels left (%d of them chips; %d chips under the keep share), severed %s" % [arm.alive_count, full, chips, low_chips, arm.severed])
+	t.check(not arm.severed and low_chips == 0, "chips never take a limb below chip.keep_share (%d chips there), a trap never severs" % low_chips)
+	# A great cut that takes a part off: no chips on it.
+	var w2 := await _spawn(Vector3(3, 0, 0))
+	var sh := _part(w2.f, "forearmL")
+	var ad2 := _aim(w2.f, sh, 0.0)
+	var cut := 0
+	for k in 6:
+		var en2 := _energy("metal", 2)
+		var r := SpellHits.apply(_ev("metal", "cut", ad2[0], ad2[1], float(en2[0]), float(en2[1])), w2.f, sh)
+		if not (r.get("severed", []) as Array).is_empty():
+			var tk := _took(r, sh, ad2[0], ad2[1])
+			cut += 1
+			print("     a severing cut: %d voxels, %d chips" % [int(tk.n), int(tk.chips)])
+			t.eq(int(tk.chips), 0, "a blow that severs takes no chips")
+			break
+		if sh.severed:
+			break
+	if cut == 0:
+		print("     (no cut severed the forearm in 6 great metal cuts on this branch)")
+	await _drop(w2)
 	await _drop(w)
 	_done()

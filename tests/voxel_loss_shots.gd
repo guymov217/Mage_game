@@ -14,6 +14,7 @@ var shot_dir := OS.get_environment("SHOT_DIR")
 var label: Label
 var key: OmniLight3D
 
+const LANE_CLEAR_M := 1.8   # (render only) the duel lane's distance beyond the fountain's basin
 const SCHOOL_KIND := {"burn": "burn", "blunt": "blunt", "push": "push", "stab": "stab", "cut": "cut"}
 
 
@@ -100,6 +101,7 @@ func _hit(f: Fighter, p: VoxelPart, school: String, kind: String, at: Vector3, d
 	ev.charge_e = float(el.charge)
 	_flash(at, Color(String(Grammar.school(school).get("color", "#ffffff"))))
 	var res := SpellHits.apply(ev, f, p)
+	print("hitframe %d %s %s" % [Engine.get_frames_drawn(), school, kind])
 	var n := 0
 	var chips := 0
 	for r: Dictionary in res.get("removed", []):
@@ -114,33 +116,16 @@ func _hit(f: Fighter, p: VoxelPart, school: String, kind: String, at: Vector3, d
 	return {"J": float(en[0]), "dmg": float(res.get("dmg", 0.0)), "n": n, "chips": chips, "shape": String((res.get("chip", {}) as Dictionary).get("shape", "-"))}
 
 
-## A brief flash of the school's colour at the contact (there is no missile to see yet).
-func _flash(at: Vector3, c: Color) -> void:
-	var m := MeshInstance3D.new()
-	var s := SphereMesh.new()
-	s.radius = 0.035
-	s.height = 0.07
-	m.mesh = s
-	var mat := StandardMaterial3D.new()
-	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	mat.albedo_color = c
-	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	mat.albedo_color.a = 0.7
-	m.material_override = mat
-	add_child(m)
-	m.global_position = at
-	var l := OmniLight3D.new()
-	l.light_color = c
-	l.light_energy = 2.0
-	l.omni_range = 0.6
-	m.add_child(l)
-	get_tree().create_timer(0.06, true, true).timeout.connect(m.queue_free)
+## (No flash at the contact: the impact's own dust in the school's colour marks it, and nothing hides the voxels coming off.)
+func _flash(_at: Vector3, _c: Color) -> void:
+	pass
 
 
-func _close(at: Vector3, dir: Vector3, dist := 0.42, fov := 34.0) -> void:
+func _close(at: Vector3, dir: Vector3, dist := 0.42, fov := 34.0, below := 0.0) -> void:
 	var side := dir.cross(Vector3.UP).normalized()
-	cam.global_position = at - dir * dist + side * dist * 0.55 + Vector3(0, dist * 0.35, 0)
-	cam.look_at(at)
+	var look := at - Vector3(0, below, 0)
+	cam.global_position = look - dir * dist + side * dist * 0.55 + Vector3(0, dist * 0.35, 0)
+	cam.look_at(look)
 	cam.fov = fov
 	key.global_position = cam.global_position + Vector3(0, 0.3, 0)
 
@@ -177,6 +162,17 @@ func _sheet() -> void:
 			_close(sp.global_transform * (spots[k][1] as Vector3), (sp.global_transform.basis.orthonormalized() * (spots[k][2] as Vector3)).normalized())
 			await _frames(2)
 			get_viewport().get_texture().get_image().save_png(shot_dir.path_join("sheet_%s_%d.png" % [school, k]))
+		# The medium hit from where the duel camera stands (12 m plus the camera behind its wizard), at its field of view (the tile is cropped round it at full size: as the foe sees it).
+		var s1: VoxelPart = spots[1][0]
+		var at1: Vector3 = s1.global_transform * (spots[1][1] as Vector3)
+		var d1: Vector3 = (s1.global_transform.basis.orthonormalized() * (spots[1][2] as Vector3)).normalized()
+		key.light_energy = 0.0
+		cam.fov = Tuning.f("camera.fov_deg")
+		cam.global_position = at1 - d1 * (Tuning.f("duel.spawn_distance_m") + Tuning.f("camera.distance_m")) + Vector3(0, Tuning.f("camera.height_m"), 0)
+		cam.look_at(at1)
+		await _frames(2)
+		get_viewport().get_texture().get_image().save_png(shot_dir.path_join("sheet_%s_far.png" % school))
+		key.light_energy = 0.55
 		for w in ws:
 			w.queue_free()
 		# (Pieces of this school's hits go with it: the next school's tiles show only its own.)
@@ -198,15 +194,15 @@ func _sheet() -> void:
 
 # ------------------------------------------------------------------------------------------------ video
 
-const SHOW := [   # school, kind, part, along, side, energy, caption
-	["fire", "burn", "torso", 0.35, 0.35, 1, "FIRE: chars and crumbles"],
-	["ice", "blunt", "thighL", 0.1, 0.0, 0, "FROST: shatters to ice chips"],
-	["lightning", "blunt", "upperArmL", 0.0, 0.0, 1, "LIGHTNING: pits the entry and the exit"],
-	["air", "blunt", "thighR", 0.1, 0.0, 1, "AIR: sand-blasts fine grit"],
-	["telekinesis", "push", "torso", -0.3, -0.25, 1, "TELEKINESIS: squeezes them out"],
-	["earth", "blunt", "torso", 0.05, 0.3, 0, "STONE: a crater"],
-	["water", "blunt", "shinR", 0.2, 0.0, 0, "WATER: erodes a dark scoop"],
-	["metal", "cut", "upperArmR", 0.0, 0.0, 1, "AN EDGE: slices"],
+const SHOW := [   # school, kind, part, along, side, energy, caption, view (front / side: both faces of a limb in frame)
+	["fire", "burn", "torso", 0.35, 0.35, 1, "FIRE: chars black, an ember edge, smoke", "front"],
+	["ice", "blunt", "thighL", 0.1, 0.0, 1, "FROST: shatters to blue-white ice chips", "front"],
+	["lightning", "blunt", "forearmR", 0.0, 0.0, 1, "LIGHTNING: a scorched pit in, a smaller one out", "side"],
+	["air", "blunt", "thighR", 0.1, 0.0, 1, "AIR: an open scatter of grit, blown downwind", "front"],
+	["telekinesis", "push", "torso", -0.3, -0.25, 1, "TELEKINESIS: a closed dent, violet lip, squeezed out slowly", "front"],
+	["earth", "blunt", "torso", 0.05, 0.3, 2, "STONE: a ragged bowl, bruised rim", "front"],
+	["water", "blunt", "upperArmR", 0.0, 0.0, 1, "WATER: erodes a dark wet scoop", "front"],
+	["metal", "cut", "upperArmL", 0.0, 0.0, 1, "AN EDGE: slices", "front"],
 ]
 
 
@@ -232,7 +228,8 @@ func _video_slow() -> void:
 		var f: Fighter = w.f
 		var p := _part(f, sh[2])
 		var ad := _aim(f, p, float(sh[3]), float(sh[4]))
-		_close(ad[0], ad[1], 0.55, 36.0)
+		var view: Vector3 = ad[1] if sh[7] == "front" else (ad[1] as Vector3).cross(Vector3.UP).normalized() * -1.0
+		_close(ad[0], view, 0.8, 38.0, 0.18)
 		label.text = "%s   (slow motion x4)" % sh[6]
 		await _frames(10)
 		var r := _hit(f, p, sh[0], sh[1], ad[0], ad[1], int(sh[5]))
@@ -240,9 +237,9 @@ func _video_slow() -> void:
 		# (The camera keeps the impact in frame as the blow moves him: the impact in the part's own frame.)
 		var lp: Vector3 = p.global_transform.affine_inverse() * (ad[0] as Vector3)
 		var at0: Vector3 = ad[0]
-		for k in 50:
+		for k in 64:
 			var at: Vector3 = p.global_transform * lp if is_instance_valid(p) else at0
-			_close(at, ad[1], 0.55, 36.0)
+			_close(at, view, 0.8, 38.0, 0.18)
 			await _frames(1)
 		w.queue_free()
 		for c in Chunk.all.duplicate():
@@ -260,19 +257,22 @@ func _fresh(i: int) -> Wizard:
 
 
 ## The duel camera (behind and above wizard A, as the player sees it), the same hits on B in real time.
+## (The pair stands in a clear lane beside the fountain, 12 m apart: nothing in front of the foe.)
 func _video_duel() -> void:
-	court.spawn_duelists()
-	var a: Wizard = court.wizards[0]
-	var b: Wizard = court.wizards[1]
+	var half := Tuning.f("duel.spawn_distance_m") * 0.5
+	var z := Tuning.f("court.fountain_r_m") + LANE_CLEAR_M
+	var a: Wizard = Wizard.spawn(court, Vector3(-half, 0, z), Vector3(half, 0, z), Color.hex(Tuning.i("look.robe_a_hex") << 8 | 0xff), 0, "ice", "Wizard A", "adept")
+	var b: Wizard = Wizard.spawn(court, Vector3(half, 0, z), Vector3(-half, 0, z), Color.hex(Tuning.i("look.robe_b_hex") << 8 | 0xff), 1, "fire", "Wizard B", "master")
 	MagisterCam.attach(a, true)
 	key.light_energy = 0.0
-	label.text = "Duel camera, real time"
+	label.text = "Duel camera, real time, 12 m"
 	await _frames(25)
 	for sh: Array in SHOW:
 		var f := b.f
 		var p := _part(f, sh[2])
 		var ad := _aim(f, p, float(sh[3]) * 0.5, -float(sh[4]))
+		label.text = "Duel camera, 12 m, real time:  %s" % String(sh[6]).split(":")[0]
 		var r := _hit(f, p, sh[0], sh[1], ad[0], ad[1], int(sh[5]))
 		print("duel: %s %s dmg %.1f voxels %d" % [sh[0], sh[2], r.dmg, r.n])
-		await _frames(18)
+		await _frames(30)
 	await _frames(30)

@@ -10178,8 +10178,6 @@ func apply_hit(part: VoxelPart, hit: Dictionary) -> Dictionary:
 		fall(3.0)
 	if stagger > 0.95 and J >= 22.0 * maxf(1.0, S * 0.8) * float(mods.get("footing", 1.0)) and state == "stand" and not steady:
 		fall(1.5 / float(mods.get("footing", 1.0)))
-	if hit.has("chip") and not detached:   # (Ordan: every hit takes voxels at the point of impact, by its damage: HitChips)
-		remove = HitChips.take(self, part, hit, lp, ld, dmg, type, remove, res)
 	if remove.is_empty() and not detached and J > 3.0:
 		var bruise := type == "blunt"
 		part.wound(lp, (minf(0.13, 0.05 + J * 0.003) if bruise else V * 1.6) * S, "bruise" if bruise else "blood")
