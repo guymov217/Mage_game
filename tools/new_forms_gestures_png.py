@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 import math, numpy as np, matplotlib
 # docs/DESIGN.md "שלוש צורות חדשות": draws the 8 endings and the 3 new ones (the last 20% of the stroke) for Guy.
-# Usage: python3 tools/new_forms_gestures_png.py out.png
+# Usage: python3 tools/new_forms_gestures_png.py out.png  (rows 1-2: the endings; row 3: neighbours; row 4: after a down-ending
+# symbol, and the academy card of the four loops at the end of a stroke)
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 from matplotlib.patches import FancyArrowPatch, Rectangle, Ellipse
@@ -29,9 +30,11 @@ nv = arc((0.0, 0.55), 0.95, 0.95, -60, 330); tails["nova"] = np.vstack([seg(S, n
 tails["rune"] = seg(S, S + P(-90, 0.65))
 tails["raise"] = seg(S, S + P(90, 0.65))
 o = S + P(15, 0.5); tails["imbue"] = seg(S, o, o + (CASTER - o) / np.linalg.norm(CASTER - o) * 0.5)
-d = S + P(-70, 0.28); tails["mark"] = seg(S, d, d + P(55, 0.55))
-tip = S + P(25, 0.75); c = tip + P(25 + 90, 0.16)
-lp = arc(c, 0.16, 0.16, 25 - 90, 25 - 90 + 370); tails["tether"] = np.vstack([seg(S, tip), lp])
+d = S + P(-55, 0.26); tails["mark"] = seg(S, d, d + P(50, 0.55))
+tip = S + P(25, 0.75); u = np.array([math.cos(math.radians(25)), math.sin(math.radians(25))]); v = np.array([-u[1], u[0]])
+tt = np.linspace(-math.pi / 2, -math.pi / 2 + math.radians(370), 60)
+lp = np.array([tip + u * 0.2 * (1 + np.sin(t)) + v * 0.11 * np.cos(t) for t in tt])   # a quick-mouse teardrop
+tails["tether"] = np.vstack([seg(S, tip), lp])
 ring = arc((0.0, -0.32), 0.62, 0.2, 75, 75 - 375)
 tails["orbit"] = np.vstack([seg(S, ring[0], n=8), ring])
 INFO = [
@@ -43,12 +46,12 @@ INFO = [
  ("rune", "Rune (Snare)", "sharp stab down", False),
  ("raise", "Raise (Rising)", "sharp lift up", False),
  ("imbue", "Imbue (Mantle)", "hook back DOWN\ntoward the caster", False),
- ("mark", "NEW  Mark", "tick: dip down,\nthen rise up (dip ~half the rise)", True),
- ("tether", "NEW  Tether", "lasso: straight lead,\nthen a small loop at its tip", True),
+ ("mark", "NEW  Mark", "tick: dip down, rise up\n(either side; dip ~half the rise)", True),
+ ("tether", "NEW  Tether", "lasso: a flick, then a small\nloop at its tip (round or teardrop)", True),
  ("orbit", "NEW  Orbit", "flat ring UNDER the symbol\n(a planet's ring)", True),
 ]
-fig = plt.figure(figsize=(22, 13.2), facecolor="#14161d")
-fig.suptitle("ORDAN endings: the last 20% of the stroke decides the form.  The 8 existing + 3 new (gold).",
+fig = plt.figure(figsize=(22, 17.4), facecolor="#14161d")
+fig.suptitle("ORDAN endings: what follows the symbol decides the form.  The 8 existing + 3 new (gold).",
              color="#f2f2f2", fontsize=20, y=0.985)
 OLD, NEW, GLC = "#7ec8ff", "#ffd24a", "#8a8f9c"
 def panel(ax, key, title, sub, new):
@@ -69,38 +72,52 @@ def panel(ax, key, title, sub, new):
     if key == "imbue":
         ax.plot(*CASTER, marker="^", color="#c9c9c9", ms=13); ax.text(CASTER[0] + 0.12, CASTER[1] - 0.05, "caster", color="#c9c9c9", fontsize=11)
     if key == "mark":
-        ax.text(d[0] - 0.75, d[1] - 0.25, "corner >= 90\u00b0", color=col, fontsize=11)
+        ax.text(-1.25, -0.8, "corner = the lowest point\nturn >= 60\u00b0, rise 25-70\u00b0", color=col, fontsize=11)
     if key == "tether":
-        ax.text(-0.6, -0.55, "lead >= 0.22 x glyph diagonal", color=col, fontsize=11)
+        ax.text(-1.25, -0.75, "lead starts at a corner,\na stop or a speed-up;\nloop <= 0.45 x the glyph", color=col, fontsize=11)
     if key == "orbit":
-        ax.text(-1.25, -1.32, "flat (h <= 0.5 w), wide (>= 0.7 x glyph)", color=col, fontsize=11)
+        ax.text(-1.25, -1.36, "flat (h <= 0.5 w),\nwide (>= 0.75 x glyph)", color=col, fontsize=11)
     ax.set_title(title, color=col if new else "#e6e6e6", fontsize=17, pad=6, fontweight="bold" if new else "normal")
     ax.text(0.03, 0.97, sub, transform=ax.transAxes, va="top", color="#d0d4de", fontsize=12)
-gs = fig.add_gridspec(3, 6, left=0.015, right=0.985, top=0.93, bottom=0.02, hspace=0.25, wspace=0.06)
+gs = fig.add_gridspec(4, 6, left=0.015, right=0.985, top=0.945, bottom=0.015, hspace=0.25, wspace=0.06)
 slots = [(0, 0), (0, 1), (0, 2), (0, 3), (0, 4), (0, 5), (1, 0), (1, 1)]
 for (key, title, sub, new), (r, cc) in zip(INFO[:8], slots):
     panel(fig.add_subplot(gs[r, cc]), key, title, sub, new)
 for (key, title, sub, new), cc in zip(INFO[8:], [2, 3, 4]):
     panel(fig.add_subplot(gs[1, cc]), key, title, sub, new)
 ax = fig.add_subplot(gs[1, 5]); ax.set_facecolor("#14161d"); ax.axis("off")
-ax.text(0.02, 0.95, "Grey: the symbol (here the C).\nBlue: an existing ending.\nGold: a new ending.\nArrow: where the pen ends.\nThe foe reads all of it in the\nworld trace: a tick, a lasso\nand a flat ring do not look\nlike any of the eight.\n\nPrototype, 400 synthetic hand\nstrokes each: mark 99.5%,\ntether 96.2%, orbit 99.5% read\nright; no old ending was ever\nread as a new one.\nBottom row: neighbours to\nnever be mistaken for.", color="#e6e6e6", fontsize=13, va="top")
+ax.text(0.02, 0.97, "Grey: the symbol (here the C).\nBlue: an existing ending.\nGold: a new ending.\nArrow: where the pen ends.\n\nPrototype, 300 synthetic strokes\nper case after the real symbols:\nnatural ticks 88-94%, ticks with\na pause at the corner 97%,\nlassos 88-92%, orbit 97-99%;\nthe old endings 82-97% in the\nsame model. No old ending was\never read as a new one.\nRow 3: neighbours to never be\nmistaken for. Row 4: after a\nsymbol that ends DOWN, and\nthe four loops at the end.", color="#e6e6e6", fontsize=13, va="top")
 # row 3: the neighbours each new gesture must not be mistaken for
-def mini(ax, segs, title, sub, ok):
+def mini(ax, segs, title, sub, ok, glyph=None, dots=()):
     ax.set_facecolor("#1d2029"); ax.set_xlim(-1.35, 1.45); ax.set_ylim(-1.45, 1.75); ax.set_aspect("equal"); ax.set_xticks([]); ax.set_yticks([])
     for sp in ax.spines.values(): sp.set_color("#3a3f4c")
-    ax.plot(GL[:, 0], GL[:, 1], color=GLC, lw=5, solid_capstyle="round")
+    g = GL if glyph is None else glyph
+    ax.plot(g[:, 0], g[:, 1], color=GLC, lw=5, solid_capstyle="round")
     for tl, col in segs:
         ax.plot(tl[:, 0], tl[:, 1], color=col, lw=5, solid_capstyle="round")
         a, b = tl[-4], tl[-1]; ax.add_patch(FancyArrowPatch(a, b + (b - a) * 0.8, arrowstyle="-|>", mutation_scale=30, color=col, lw=0))
+    for p, col in dots:
+        ax.plot(*p, "o", ms=16, mfc="none", mec=col, mew=3); ax.text(p[0] - 0.75, p[1] - 0.35, "pause", color=col, fontsize=12)
     ax.set_title(title, color="#e6e6e6", fontsize=15); ax.text(0.03, 0.97, sub, transform=ax.transAxes, va="top", color=ok, fontsize=12)
 dd = S + P(-80, 0.06)
-mini(fig.add_subplot(gs[2, 0]), [(seg(S, dd, dd + P(85, 0.6)), OLD)], "Raise with a tiny dip", "dip < 0.3 x the rise:\nstill RAISE", OLD)
-mini(fig.add_subplot(gs[2, 1]), [(tails["mark"], NEW)], "Mark", "dip >= 0.3 x the rise,\nthen it rises: MARK", NEW)
+mini(fig.add_subplot(gs[2, 0]), [(seg(S, dd, dd + P(85, 0.6)), OLD)], "Raise with a tiny dip", "dip < 0.3 x the rise, or a rise\nsteeper than 70\u00b0: still RAISE", OLD)
+mini(fig.add_subplot(gs[2, 1]), [(tails["mark"], NEW)], "Mark", "dip >= 0.3 x the rise,\nthen a leaning rise: MARK", NEW)
 o2 = S + P(15, 0.5)
 mini(fig.add_subplot(gs[2, 2]), [(seg(S, o2, o2 + (CASTER - o2) / np.linalg.norm(CASTER - o2) * 0.5), OLD)], "Imbue vs Mark", "up then back DOWN to you:\nIMBUE (mirror of the tick)", OLD)
 ml = arc(S + np.array([0.0, 0.12]), 0.1, 0.1, -90, 270)
 mini(fig.add_subplot(gs[2, 3]), [(np.vstack([ml, seg(ml[-1], ml[-1] + P(30, 0.7))]), OLD)], "Loops, then a flick", "small loop BEFORE the flick:\nduration loops + BOLT", OLD)
 mini(fig.add_subplot(gs[2, 4]), [(tails["tether"], NEW)], "Tether", "loop AFTER the flick,\nat its tip: TETHER", NEW)
 mini(fig.add_subplot(gs[2, 5]), [(tails["nova"], OLD), (tails["orbit"], NEW)], "Nova vs Orbit", "round, around the symbol: NOVA\nflat, under it: ORBIT", "#e6e6e6")
+# row 4: after a symbol that ends going DOWN (fire's M), and the four loops at the end of a stroke
+MG = seg(np.array([-0.55, 0.0]), np.array([-0.45, 1.1]), np.array([0.0, 0.35]), np.array([0.45, 1.1]), np.array([0.55, 0.0]))
+ME = MG[-1]
+mt = ME + P(-60, 0.12); tick_m = seg(ME, mt, mt + P(50, 0.55))
+mini(fig.add_subplot(gs[3, 0]), [(tick_m, NEW)], "M, pause, tick", "M ends going DOWN: pause,\nthen tick: MARK", NEW, glyph=MG, dots=[(ME, NEW)])
+mini(fig.add_subplot(gs[3, 1]), [(seg(ME, ME + P(50, 0.7)), OLD)], "M, flick up", "no pause: stays BOLT\n(never a mark: no lost damage)", OLD, glyph=MG)
+zl = arc(S + P(-90, 0.13), 0.13, 0.13, 90, 450)
+mini(fig.add_subplot(gs[3, 2]), [(zl, OLD)], "Loop at the symbol's end", "no flick before it:\nduration loop on a BURST", OLD)
+mini(fig.add_subplot(gs[3, 3]), [(tails["tether"], NEW)], "Flick + small loop", "<= 0.45 x the glyph,\nat the flick's tip: TETHER", NEW)
+mini(fig.add_subplot(gs[3, 4]), [(tails["orbit"], NEW)], "Flat wide ring under", ">= 0.75 x the glyph, starts\njust under it: ORBIT", NEW)
+mini(fig.add_subplot(gs[3, 5]), [(tails["nova"], OLD)], "Circle around", "holds the symbol:\nNOVA", OLD)
 fig.savefig(OUT, dpi=80, facecolor=fig.get_facecolor())
 print("ok", OUT)

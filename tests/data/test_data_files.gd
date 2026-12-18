@@ -94,7 +94,7 @@ func test_new_forms() -> void:
 	var ends: Dictionary = {}
 	for e: Dictionary in _json("res://data/endings.json")["endings"]:
 		ends[e["id"]] = e
-	var want := {"mark": ["Mark", 0.8], "tether": ["Tether", 1.1], "orbit": ["Orbit", 1.3]}
+	var want := {"mark": ["Mark", 1.0], "tether": ["Tether", 1.1], "orbit": ["Orbit", 1.3]}
 	for id: String in want:
 		check(ends.has(id), "%s ending" % id)
 		var e: Dictionary = ends.get(id, {})
@@ -120,6 +120,15 @@ func test_new_forms() -> void:
 			check(per.has(sid), "%s: %s" % [f, sid])
 			for fld: String in fields[f]:
 				check((per.get(sid, {}) as Dictionary).has(fld), "%s.%s.%s" % [f, sid, fld])
+	# a Tether always pulls (every school at least tether.min_school_pull), a leash and never a lock
+	for sid: String in schools:
+		var t: Dictionary = (forms["tether"]["schools"] as Dictionary).get(sid, {})
+		check(float(t.get("pull", 0.0)) >= Tuning.f("tether.min_school_pull") - 1e-6, "tether.%s pulls" % sid)
+	check(Tuning.f("tether.rigid_max_s") <= Tuning.f("defense.cc_immunity_s"), "a rigid cord is a short control")
+	check(Tuning.f("tether.tk_lift_max_s") <= Tuning.f("tether.rigid_max_s"), "telekinesis lifts briefly")
+	eq(int(Tuning.f("tether.max_foes_per_cast")), 1, "one cast holds one foe")
+	for f: String in ["mark", "tether", "orbit"]:
+		check((forms[f].get("rules", []) as Array).size() > 0, "%s: the rules every school keeps" % f)
 	near(Tuning.f("mark.detonate_mult"), 2.0, 1e-6, "a mark doubles (about x2)")
 	check(Tuning.f("mark.detonate_mult") <= Tuning.f("casting.channel_power_cap"), "the mark stays inside the channel cap")
 	eq(Tuning.arr("orbit.bodies"), [3.0, 4.0, 5.0], "3-5 orbiting bodies")
