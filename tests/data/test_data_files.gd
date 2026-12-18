@@ -86,3 +86,47 @@ func test_blades_school() -> void:
 	eq(Tuning.arr("blades.cut_depth_cm"), [2.0, 5.0, 10.0], "cut depth by size")
 	eq(Tuning.arr("blades.bleed"), [0.3, 1.0, 2.5], "bleed by size")
 	eq(Tuning.arr("blades.clot_s"), [6.0, 20.0, -1.0], "clotting by size (a great blade's cut does not clot)")
+
+
+func test_new_forms() -> void:
+	# docs/DESIGN.md "שלוש צורות חדשות: סימן, קשירה, מסלול" (Guy's decision): three designed endings, not MVP, every
+	# school's behaviour per form, the numbers in tuning and the nouns in the name catalog.
+	var ends: Dictionary = {}
+	for e: Dictionary in _json("res://data/endings.json")["endings"]:
+		ends[e["id"]] = e
+	var want := {"mark": ["Mark", 0.8], "tether": ["Tether", 1.1], "orbit": ["Orbit", 1.3]}
+	for id: String in want:
+		check(ends.has(id), "%s ending" % id)
+		var e: Dictionary = ends.get(id, {})
+		eq(String(e.get("noun", "")), String(want[id][0]), "%s noun" % id)
+		near(float(e.get("cost", 0.0)), float(want[id][1]), 1e-6, "%s cost" % id)
+		check(not e.get("mvp", true), "%s is not MVP" % id)
+		eq(String(e.get("status", "")), "designed", "%s: designed, not built yet" % id)
+		for v: Variant in (e.get("gesture", {}) as Dictionary).values():
+			var k := str(v)
+			if k.begins_with("ending.") or k.begins_with("casting."):
+				check(Tuning.keys().has(k), "%s gesture threshold %s in tuning" % [id, k])
+	eq(String(ends["tether"].get("noun_reversed", "")), "Brace", "a reversed tether is a Brace")
+	var schools: Array = []
+	for s: Dictionary in _json("res://data/schools.json")["schools"]:
+		schools.append(s["id"])
+	var forms: Dictionary = _json("res://data/interactions.json")["forms"]
+	var fields := {"mark": ["sigil", "detonate", "clear"], "tether": ["cord", "pull", "break", "reel", "cut_by"],
+		"orbit": ["bodies", "intercept", "intercept_does", "strike"]}
+	for f: String in fields:
+		var per: Dictionary = forms[f]["schools"]
+		eq(per.size(), 28, "%s: every school" % f)
+		for sid: String in schools:
+			check(per.has(sid), "%s: %s" % [f, sid])
+			for fld: String in fields[f]:
+				check((per.get(sid, {}) as Dictionary).has(fld), "%s.%s.%s" % [f, sid, fld])
+	near(Tuning.f("mark.detonate_mult"), 2.0, 1e-6, "a mark doubles (about x2)")
+	check(Tuning.f("mark.detonate_mult") <= Tuning.f("casting.channel_power_cap"), "the mark stays inside the channel cap")
+	eq(Tuning.arr("orbit.bodies"), [3.0, 4.0, 5.0], "3-5 orbiting bodies")
+	check(Tuning.f("tether.min_length_m") > 0.0, "a tether is a leash, never a lock")
+	for k: String in ["spell.radius_m.mark", "spell.radius_m.tether", "spell.radius_m.orbit", "spell.duration_s.mark",
+			"spell.duration_s.tether", "spell.duration_s.orbit"]:
+		check(Tuning.keys().has(k), k)
+	var cat: Dictionary = _json("res://i18n/spells/catalog.json")
+	for n: String in ["Mark", "Tether", "Brace", "Orbit"]:
+		check(cat.has(n), "catalog noun %s" % n)

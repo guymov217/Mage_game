@@ -54,6 +54,30 @@
    "data/endings.json imbue.noun"
   ]
  },
+ "Mark": {
+  "kind": "noun",
+  "from": [
+   "data/endings.json mark.noun"
+  ]
+ },
+ "Tether": {
+  "kind": "noun",
+  "from": [
+   "data/endings.json tether.noun"
+  ]
+ },
+ "Brace": {
+  "kind": "noun",
+  "from": [
+   "data/endings.json tether.noun_reversed"
+  ]
+ },
+ "Orbit": {
+  "kind": "noun",
+  "from": [
+   "data/endings.json orbit.noun"
+  ]
+ },
  "Fire": {
   "kind": "modifier",
   "from": [
