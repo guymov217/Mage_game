@@ -82,3 +82,5 @@ test_verify_conduct
 test_ds_room
 test_map_library
 test_env_courtyard
+test_court_breaks
+test_lib_breaks

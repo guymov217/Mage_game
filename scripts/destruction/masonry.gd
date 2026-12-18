@@ -16,7 +16,8 @@ static func load_asset(name_: String) -> Dictionary:
 	return d if d is Dictionary else {}
 
 
-static func place(holder: Node3D, name_: String, s: Structure, drawn: bool) -> Dictionary:
+## `xf` moves the whole asset (a sliced map asset is made in its map's frame: identity).
+static func place(holder: Node3D, name_: String, s: Structure, drawn: bool, xf := Transform3D.IDENTITY) -> Dictionary:
 	var asset := load_asset(name_)
 	if asset.is_empty():
 		push_error("Masonry: no asset %s" % name_)
@@ -42,6 +43,8 @@ static func place(holder: Node3D, name_: String, s: Structure, drawn: bool) -> D
 	for _i in stack_names.size():
 		stack_lists.append([])
 	var hp_ref := Tuning.f("masonry.hp_ref_m3")
+	var celled := asset.has("cells")
+	var yaw0 := xf.basis.get_euler().y
 	var ids := []
 	var by_tag := {}
 	for bd: Dictionary in blocks:
@@ -55,6 +58,15 @@ static func place(holder: Node3D, name_: String, s: Structure, drawn: bool) -> D
 				bs.size = _v3(sh.size)
 				shape = bs
 				at = _v3(sh.get("at", [0, 0, 0]))
+			"prism":
+				# (A floor tile that does not fill its box: a flat-topped prism over its footprint, tools/slice_map_art.py.)
+				var pts := PackedVector3Array()
+				var fl: Array = sh.points
+				for i in range(0, fl.size() - 2, 3):
+					pts.append(Vector3(float(fl[i]), float(fl[i + 1]), float(fl[i + 2])))
+				var cp := ConvexPolygonShape3D.new()
+				cp.points = pts
+				shape = cp
 			"cyl":
 				var cy := CylinderShape3D.new()
 				cy.radius = float(sh.r)
@@ -64,13 +76,13 @@ static func place(holder: Node3D, name_: String, s: Structure, drawn: bool) -> D
 				shape = MasonryDraw.convex(model)
 		var vol_m3 := float(bd.litres) / 1000.0
 		var hp_mul := clampf(vol_m3 / hp_ref, Tuning.f("masonry.hp_scale_min"), Tuning.f("masonry.hp_scale_max")) * float(bd.get("hp_mul", 1.0))
-		var b := Breakable.make(holder, model, String(bd.kind), _v3(bd.pos), float(bd.yaw), shape, at, [], {}, false, hp_mul)
+		var b := Breakable.make(holder, model, String(bd.kind), xf * _v3(bd.pos), float(bd.yaw) + yaw0, shape, at, [], {}, false, hp_mul)
 		b.solid_rubble = true
 		b.masonry = true
 		b.family = String(bd.family)
 		b.litres_total = float(bd.litres)
 		var wb: Array = bd.aabb
-		var world_box := AABB(Vector3(wb[0], wb[1], wb[2]), Vector3(float(wb[3]) - float(wb[0]), float(wb[4]) - float(wb[1]), float(wb[5]) - float(wb[2])))
+		var world_box := xf * AABB(Vector3(wb[0], wb[1], wb[2]), Vector3(float(wb[3]) - float(wb[0]), float(wb[4]) - float(wb[1]), float(wb[5]) - float(wb[2])))
 		b.local_box = b.global_transform.affine_inverse() * world_box
 		if bool(bd.get("through", false)):
 			b.set_meta("through", true)
@@ -96,7 +108,7 @@ static func place(holder: Node3D, name_: String, s: Structure, drawn: bool) -> D
 		if not by_tag.has(tag):
 			by_tag[tag] = []
 		(by_tag[tag] as Array).append(id)
-		if drawn and s.draw != null:
+		if drawn and s.draw != null and not celled:
 			s.draw.add(id, model, b.global_transform)
 	for gk in (asset.get("groups", {}) as Dictionary):
 		var g: Dictionary = asset.groups[gk]
@@ -116,6 +128,12 @@ static func place(holder: Node3D, name_: String, s: Structure, drawn: bool) -> D
 			return ya < yb or (ya == yb and a < b))
 		s.stacks.append(PackedInt32Array(l))
 	if drawn and s.draw != null:
+		if celled:
+			for c: Dictionary in asset.cells:
+				var cid := []
+				for i in c.blocks:
+					cid.append(int(ids[int(i)]))
+				s.draw.add_cell(String(c.model), cid, xf)
 		s.draw.build()
 	asset["ids"] = ids
 	asset["by_tag"] = by_tag

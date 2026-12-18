@@ -29,8 +29,16 @@ func test_the_layout_floor_perimeter_fountain_and_cover() -> void:
 	var marble := c.columns.all(func(b): return b.kind == "marble" and b.model == "ac_column")
 	var stone := c.low_walls.all(func(b): return b.kind == "stone" and b.model == "ac_low_wall")
 	t.check(marble and stone, "marble columns and stone walls of the academy kit")
-	t.check(not (c.floor_body is Breakable) and not (c.fountain is Breakable) and c.perimeter.size() == 4 and c.perimeter.all(func(p): return not (p is Breakable)), "the floor, the fountain and the perimeter are not breakable")
-	t.check(c.floor_body.collision_layer == VoxelPart.LAYER_WORLD and c.fountain.collision_layer == VoxelPart.LAYER_WORLD, "they are world (men stand on and against them)")
+	# Everything breaks (docs/tech/destruction.md section 18): under the flagstones only the bedrock, around it all the ward;
+	# the walls, the floor's top, the fountain and the founders are the structure's sleeping Breakables.
+	t.check(c.floor_body is FloorLayer and c.floor_body.collision_layer == VoxelPart.LAYER_WORLD, "the floor's bottom is the bedrock (world: men stand on it once the stones above are gone)")
+	t.check(c.perimeter.size() == 4 and c.perimeter.all(func(p): return not (p is CollisionObject3D)), "the perimeter is frames only: its walls are blocks")
+	for tg in ["floor", "north_wall", "south_wall", "east_wall", "west_wall", "fountain", "founder_carto", "founder_scribe"]:
+		var ids: Array = c.ids(tg)
+		t.check(ids.size() > 0 and ids.all(func(n): return c.block(n) != null and c.block(n).collision_layer & VoxelPart.LAYER_WORLD != 0), "%s: %d Breakable blocks on the world layer" % [tg, ids.size()])
+	var statics := c.find_children("*", "StaticBody3D", true, false).filter(func(n): return not (n is Breakable) and not (n is FloorLayer) and not (n is AcademyWard) and not (n.get_parent() is Debris) and not n.has_meta("heap_n"))
+	t.eq(statics.size(), 0, "no other static body in the map (%s)" % [statics.map(func(n): return String(n.name))])
+	t.check(c.ward != null and c.ward.x0 < -10.6 and c.ward.x1 > 10.6 and c.ward.z0 < -9.95 and c.ward.z1 > 9.95, "the academy's ward stands behind the walls")
 	t.check(c.fountain.position.length() < 0.01, "the fountain is in the middle")
 	var water := get_tree().get_nodes_in_group("water_source")
 	t.check(water.size() == 1 and water[0] == c.water, "the fountain's water is the water source (%d)" % water.size())

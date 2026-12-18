@@ -2,7 +2,7 @@ extends Node
 ## The Duel Courtyard's dressing pass (scripts/ordan/maps/courtyard_dressing.gd; docs/maps/courtyard_dressing.md "Tests";
 ## docs/style/environment_bar.md hard gates 1, 2, 3, 5, 10, 11): the dressing never touches the duel. The lane between the
 ## spawns is clear at chest height, the magister camera's orbit is clear, the cover is the same six pieces where they were,
-## nothing new has a physics body but the founders' plinths and the intended destructibles, the lights are within budget and
+## nothing new has a physics body but the intended destructibles (the founders are the structure's blocks), the lights are within budget and
 ## symmetric, the moon lies across the duel axis, a headless build has exactly the drawn build's colliders, and the
 ## stage-1 probe's physics comes out the same with and without the dressing.
 
@@ -88,7 +88,8 @@ func test_the_lane_is_clear_at_chest_height() -> void:
 			var q := PhysicsRayQueryParameters3D.create(Vector3(-6.0, y, z), Vector3(6.0, y, z), VoxelPart.LAYER_WORLD)
 			var hit := space.intersect_ray(q)
 			var what = hit.get("collider")
-			t.check(hit.is_empty() or c.columns.has(what) or c.low_walls.has(what) or what == c.fountain, "chest-height line at z=%.1f y=%.1f meets only cover or the fountain (%s)" % [z, y, what])
+			var kerb: bool = what is Breakable and c.ids("fountain").has((what as Breakable).node)
+			t.check(hit.is_empty() or c.columns.has(what) or c.low_walls.has(what) or kerb, "chest-height line at z=%.1f y=%.1f meets only cover or the fountain (%s)" % [z, y, what])
 	_done(c)
 
 func test_the_camera_orbit_is_clear() -> void:
@@ -146,7 +147,7 @@ func test_cover_is_unchanged_and_only_intended_bodies_are_added() -> void:
 		elif b is StaticBody3D:
 			stat += 1
 	t.eq(brk, 10, "ten dressing Breakables (2 benches, 2 notice boards, 2 lecterns, 4 urns)")
-	t.eq(stat, 2, "two static founders' plinths")
+	t.eq(stat, 0, "no static body (the founders' plinths and statues are the structure's blocks: they break)")
 	t.check(brk <= Tuning.i("env.max_breakables") and shapes <= Tuning.i("env.max_static_shapes"), "within the budgets (%d Breakables, %d shapes)" % [brk, shapes])
 	# Their twins under the half turn.
 	var twins := 0

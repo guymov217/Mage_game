@@ -147,9 +147,9 @@ func test_the_camera_stops_short_of_walls_and_bodies() -> void:
 	var b: Wizard = c.wizards[1]
 	await _steps(30)
 	var cam := c.magister
-	# The perimeter's west wall is 0.6 m behind his back once he is put by it facing east.
+	# The perimeter's west wall is 0.6 m behind his back once he is put by it facing east (2 m off the door's recess).
 	var wall_x := -Tuning.f("court.size_x_m") * 0.5
-	a.f.teleport(Vector3(wall_x + 0.9, 0.0, 0.0), true)
+	a.f.teleport(Vector3(wall_x + 0.9, 0.0, -2.0), true)
 	await _steps(30)
 	cam.yaw = PI * 0.5
 	cam.pitch = 0.0

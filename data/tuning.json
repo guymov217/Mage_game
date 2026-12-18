@@ -267,6 +267,8 @@
   "court.torch_energy": {"value": 2.6, "impl": true, "doc": "חצר הדו-קרבות: each torch's light"},
   "court.torch_range_m": {"value": 7.5, "impl": true, "doc": "חצר הדו-קרבות: each torch's reach"},
   "court.torch_y_m": {"value": 2.1, "impl": true, "doc": "חצר הדו-קרבות: the torches' mounting height on the pilasters"},
+  "court.bedrock_y_m": {"value": -0.1, "impl": true, "doc": "החלטות על פיזיקה והרס: the courtyard's bedrock top: its flagstones (the sliced env floor, 0.1 m thick) lie on it"},
+  "lib.bedrock_y_m": {"value": -0.05, "impl": true, "doc": "החלטות על פיזיקה והרס: the library's bedrock top: its flagstones (the sliced lib floor, 0.05 m thick) lie on it"},
   "court.fountain_lamp_energy": {"value": 1.2, "impl": true, "doc": "חצר הדו-קרבות: the warm light over the fountain"},
   "court.training_screen_at": {"value": [0.0, 0.0, -4.6], "impl": true, "doc": "חצר הדו-קרבות / מבחני האקדמיה: the training variant's wooden practice screen stands here, its painted face toward the first wizard (never in the ranked courtyard)"},
   "lib.size_x_m": {"value": 22, "impl": true, "doc": "המפות: the Great Library's interior along the duel axis (x)"},

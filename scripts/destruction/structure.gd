@@ -71,6 +71,9 @@ static func attach(holder: Node, drawn_: bool) -> Structure:
 	if drawn_:
 		s.draw = MasonryDraw.new()
 		s.draw.name = "MasonryDraw"
+		s.draw.block_of = func(m: int) -> Breakable:
+			var b = s.blocks[m] if m >= 0 and m < s.blocks.size() else null
+			return b if b is Breakable and is_instance_valid(b) else null
 		holder.add_child(s.draw)
 	return s
 

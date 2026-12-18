@@ -1,8 +1,8 @@
 extends Node
 ## The Great Library (scripts/ordan/maps/library.gd; docs/DESIGN.md "המפות", "כללי בניית מפות ל-PvP";
 ## docs/maps/great_library.md; docs/style/environment_bar.md hard gates 1, 2, 3, 5, 10, 11). Every PvP map rule:
-## a water source equidistant from the spawns, 3+ cover each falling in two strong hits, the floor's top layer over
-## bedrock and the masonry marked for the structure system (everything breaks), symmetric
+## a water source equidistant from the spawns, 3+ cover each falling in two strong hits, the hall built of the structure's
+## sleeping blocks over bedrock (everything breaks; tests/test_lib_breaks.gd breaks it), symmetric
 ## spawns 12 m apart facing each other, the lane and the camera cylinders clear, no hiding place behind anything but cover,
 ## point symmetry of every collider and Breakable, the weakened bookcase marked as a hazard (lean, colour, sound);
 ## that everything wooden is Wrecksmith's "wood" and flammable (paper faster); the 24 animatable books; the budgets;
@@ -32,6 +32,10 @@ func _done(g: GreatLibrary) -> void:
 	g.queue_free()
 	Physique.forced = ""
 	Breakable.quiet = false
+
+## A structure block's world box.
+func _block_box(b: Breakable) -> AABB:
+	return b.global_transform * b.local_box
 
 ## Each collision body of the map (statics and Breakables): [body, world centre of its shape, a size key, kind].
 func _bodies(g: GreatLibrary) -> Array:
@@ -118,48 +122,42 @@ func test_six_cover_pieces_each_falls_in_two_strong_hits() -> void:
 		t.check(b.broken, "%s falls at the second" % b.name)
 	_done(g)
 
-func test_the_floor_cracks_over_bedrock_and_the_structure_is_masonry() -> void:
-	# docs/DESIGN.md "החלטות על פיזיקה והרס" (everything in a map breaks): the floor's top layer cracks into shallow
-	# craters over bedrock that never breaks; the wooden gallery floor is a marked layer that breaks through; walls,
-	# piers, parapets, stairs and the cistern are masonry. Until the structure system lands they are StaticBodies
-	# carrying the marks it converts (meta structure / material / breaks); this checks every one is marked.
+func test_the_hall_is_built_of_blocks_over_bedrock() -> void:
+	# docs/DESIGN.md "החלטות על פיזיקה והרס" (everything in a map breaks): the flagstones, walls, arcades and galleries,
+	# vaults, stairs and the cistern's kerb are the structure's Breakable blocks (lib_hall) on the world layer; under the
+	# flagstones the bedrock never breaks; nothing else is static.
 	var g := _lib()
 	await _steps(2)
-	var top := Tuning.f("lib.floor_top_m")
-	t.check(g.floor_body.get_meta("structure", "") == "floor_top" and g.floor_body.get_meta("breaks", "") == "crater", "the floor a wizard stands on is the top layer: it cracks into craters")
-	var fab := _aabb(g.floor_body.get_child(0))
-	t.check(absf(fab.end.y) < 0.001 and absf(fab.position.y + top) < 0.001, "the top layer is y -%.2f .. 0 (lib.floor_top_m)" % top)
-	var bed := g.statics.filter(func(b): return b.get_meta("structure", "") == "bedrock")
-	t.eq(bed.size(), 1, "one bedrock")
-	var bab := _aabb((bed[0] as Node).get_child(0))
-	t.check(not (bed[0] is Breakable) and bed[0].get_meta("breaks", "") == "never", "the bedrock never breaks")
-	t.check(absf(bab.end.y + top) < 0.001 and bab.position.x <= fab.position.x and bab.end.x >= fab.end.x and bab.position.z <= fab.position.z and bab.end.z >= fab.end.z, "it lies right under the whole top layer (no falling into the void)")
+	t.check(g.floor_body is FloorLayer and g.floor_body.collision_layer == VoxelPart.LAYER_WORLD, "the bedrock is a FloorLayer on the world layer")
+	t.eq(g.statics, [g.floor_body], "and it is the map's only static")
+	var bed := Tuning.f("lib.bedrock_y_m")
+	t.check(absf((g.floor_body as FloorLayer).top_y - bed) < 0.001, "its top at lib.bedrock_y_m (%.2f)" % bed)
+	for tag in ["floor", "north_wall", "south_wall", "east_wall", "west_wall", "north_arcade", "south_arcade", "north_vault", "south_vault", "cistern", "spiral_0", "spiral_1", "spiral_2", "spiral_3"]:
+		var n := 0
+		var bad := 0
+		for id in g.ids(tag):
+			var b := g.block(id)
+			if b == null:
+				bad += 1
+				continue
+			n += 1
+			if b.collision_layer != VoxelPart.LAYER_WORLD:
+				bad += 1
+		t.check(n >= 20 and bad == 0, "%s: %d Breakable blocks on the world layer (%d wrong)" % [tag, n, bad])
+	t.check(g.masonry.size() <= Tuning.i("structure.max_nodes"), "the hall within structure.max_nodes (%d)" % g.masonry.size())
+	t.eq(Array(g.structure.graph.floating()), [], "every block held at build")
 	var space := get_viewport().world_3d.direct_space_state
-	var hits := 0
-	for x in [-8.0, 0.0, 8.0]:
+	var flag := 0
+	for x in [-8.0, 3.0, 8.0]:
 		for z in [-5.5, 2.0, 5.5]:
 			var p := Vector3(x, 0.0, z)
-			var q := PhysicsRayQueryParameters3D.create(p + Vector3(0, -top + 0.05, 0), p + Vector3.DOWN * 1.0, VoxelPart.LAYER_WORLD)
-			var hit := space.intersect_ray(q)
-			if not hit.is_empty() and hit.collider == bed[0]:
-				hits += 1
-	t.eq(hits, 9, "under the top layer, all 9 sampled points are bedrock")
-	var gal := g.statics.filter(func(b): return b.get_meta("structure", "") == "gallery_floor")
-	t.eq(gal.size(), 2, "two gallery floors")
-	t.check(gal.all(func(b): return b.get_meta("material", "") == "oak" and b.get_meta("breaks", "") == "through"), "the wooden gallery floors break through (a marked layer)")
-	var roles := {}
-	var unmarked := []
-	for b in g.statics:
-		var role := String(b.get_meta("structure", ""))
-		roles[role] = int(roles.get(role, 0)) + 1
-		if role in ["floor_top", "bedrock", "gallery_floor"]:
-			continue
-		if not (role in ["wall", "pier", "parapet", "stair", "cistern"]) or not b.get_meta("masonry", false) or b.get_meta("material", "") != "limestone":
-			unmarked.append("%s (%s)" % [b.name, role])
-	t.check(unmarked.is_empty(), "every other static is limestone masonry, ready for the structure system (%s)" % ", ".join(unmarked))
-	t.eq(g.masonry.size(), g.statics.size() - 4, "and listed in masonry (%s)" % str(roles))
-	t.check(g.statics.filter(func(b): return b.get_meta("outer", false)).size() == 4, "the four outer walls are marked outer (they open onto more structure)")
-	t.check(g.statics.all(func(s): return not s.is_in_group("flammable")), "the stone does not burn (the gallery floor joins the fire when it becomes a Breakable)")
+			var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(p + Vector3.UP * 0.5, p + Vector3.DOWN * 1.0, VoxelPart.LAYER_WORLD))
+			if not hit.is_empty() and hit.collider is Breakable and g.ids("floor").has(int((hit.collider as Breakable).node)) and absf((hit.position as Vector3).y) < 0.03:
+				flag += 1
+	t.eq(flag, 9, "a wizard stands on flagstones at y = 0 at all 9 sampled points")
+	var wd: Dictionary = g.asset.get("ward", {})
+	t.check(g.ward != null and float(wd.x0) < -11.8 and float(wd.x1) > 11.8 and float(wd.z0) < -9.8 and float(wd.z1) > 9.8, "the academy's ward stands behind the walls")
+	t.check(g.masonry.all(func(b): return not (b as Node).is_in_group("flammable") or (b as Breakable).kind == "wood"), "the stone does not burn")
 	_done(g)
 
 func test_the_spawns_are_twelve_metres_apart_and_face_each_other() -> void:
@@ -190,7 +188,16 @@ func test_every_collider_and_breakable_has_its_point_symmetric_twin() -> void:
 		if not found:
 			lone.append("%s %s %s" % [(e[0] as Node).name, str(c), e[2]])
 	t.check(lone.is_empty(), "every shape has its twin through the centre (missing: %s)" % ", ".join(lone))
-	t.check(bodies.size() > 40, "and there are shapes to check (%d)" % bodies.size())
+	t.check(bodies.size() > 30, "and there are shapes to check (%d)" % bodies.size())
+	var pairs := [["north_wall", "south_wall"], ["east_wall", "west_wall"], ["north_arcade", "south_arcade"], ["north_vault", "south_vault"], ["spiral_0", "spiral_1"], ["spiral_2", "spiral_3"]]
+	for pr in pairs:
+		var va := 0.0
+		var vb := 0.0
+		for id in g.ids(pr[0]):
+			va += _block_box(g.block(id)).get_volume()
+		for id in g.ids(pr[1]):
+			vb += _block_box(g.block(id)).get_volume()
+		t.check(absf(va - vb) < 0.1 * maxf(va, vb), "%s and %s are twins (their blocks' bulk %.1f vs %.1f m3)" % [pr[0], pr[1], va, vb])
 	# The lights near the lane: symmetric under the point AND the x mirror (the moon across the duel axis).
 	var pos := []
 	for l in g.lights:
@@ -212,7 +219,7 @@ func test_the_lane_and_the_camera_cylinders_are_clear() -> void:
 	var g := _lib()
 	await _steps(1)
 	var allowed := g.cover.duplicate()
-	allowed.append(g.cistern)
+	var kerb := g.ids("cistern")
 	var bad := []
 	var sps := [(g.spawns[0] as Marker3D).position, (g.spawns[1] as Marker3D).position]
 	for b in g.statics + g.props:
@@ -228,6 +235,16 @@ func test_the_lane_and_the_camera_cylinders_are_clear() -> void:
 			for sp: Vector3 in sps:
 				if _in_cam(ab, sp) and not g.cover.has(b):
 					bad.append("camera: %s %s" % [(b as Node).name, str(ab)])
+	# The structure's blocks: flagstones lie flush (y <= 0), the cistern's kerb may stand in the lane.
+	for b: Breakable in g.masonry:
+		var ab := _block_box(b)
+		if ab.end.y <= 0.02:
+			continue
+		if _in_lane(ab) and not kerb.has(b.node):
+			bad.append("lane: %s %s" % [b.name, str(ab)])
+		for sp: Vector3 in sps:
+			if _in_cam(ab, sp):
+				bad.append("camera: %s %s" % [b.name, str(ab)])
 	t.check(bad.is_empty(), "nothing but cover and the cistern in the lane box, nothing but cover in the camera cylinders (%s)" % "; ".join(bad))
 	# No hiding place: anything a wizard can stand behind in the walkable nave is cover, under 1 m, or flush with a wall.
 	var nave := Tuning.f("lib.nave_half_z_m")
@@ -242,6 +259,11 @@ func test_the_lane_and_the_camera_cylinders_are_clear() -> void:
 				var in_nave := ab.position.z < nave - 0.05 and ab.end.z > -nave + 0.05 and ab.position.x < 10.5 and ab.end.x > -10.5
 				if in_nave and ab.end.y > 1.0 and ab.position.y < 1.8:
 					hide.append("%s %s" % [(b as Node).name, str(ab)])
+	for b: Breakable in g.masonry:
+		var ab := _block_box(b)
+		var in_nave := ab.position.z < nave - 0.05 and ab.end.z > -nave + 0.05 and ab.position.x < 10.5 and ab.end.x > -10.5
+		if in_nave and ab.end.y > 1.0 and ab.position.y < 1.8:
+			hide.append("%s %s" % [b.name, str(ab)])
 	t.check(hide.is_empty(), "no tall thing in the nave but cover (%s)" % "; ".join(hide))
 	_done(g)
 
@@ -254,10 +276,14 @@ func test_the_drawing_keeps_out_of_the_lane_and_the_camera() -> void:
 	_mesh_aabbs(g, meshes)
 	t.check(meshes.size() > 60, "the drawing is there (%d meshes)" % meshes.size())
 	var owners := []
-	for b in g.cover + [g.cistern]:
+	for b in g.cover:
 		for cs in (b as Node).get_children():
 			if cs is CollisionShape3D:
 				owners.append(_aabb(cs).grow(0.1))
+	var kerb := AABB()
+	for id in g.ids("cistern"):
+		kerb = _block_box(g.block(id)) if kerb.size == Vector3.ZERO else kerb.merge(_block_box(g.block(id)))
+	owners.append(kerb.grow(0.1))
 	var sps := [(g.spawns[0] as Marker3D).position, (g.spawns[1] as Marker3D).position]
 	var bad := []
 	for e in meshes:
@@ -413,7 +439,8 @@ func test_budgets() -> void:
 		if n is RigidBody3D:
 			rigid += 1
 	t.eq(rigid, 0, "no rigid body at rest in the built map")
-	print("   LIB_COUNTS lights=%d shadowed=%d shapes=%d breakables=%d emitters=%d particles=%d" % [omni, shadowed, shapes, g.props.size(), g.emitters.size(), alive])
+	t.check(g.masonry.size() <= Tuning.i("structure.max_nodes"), "structure blocks: %d (<= structure.max_nodes)" % g.masonry.size())
+	print("   LIB_COUNTS lights=%d shadowed=%d shapes=%d breakables=%d emitters=%d particles=%d blocks=%d" % [omni, shadowed, shapes, g.props.size(), g.emitters.size(), alive, g.masonry.size()])
 	_done(g)
 
 func _all(n: Node) -> Array:
@@ -430,6 +457,9 @@ func _signature(g: GreatLibrary) -> String:
 		s += "%s|%s|%.3f,%.3f,%.3f|%s;" % [(b as Breakable).model if b is Breakable else b.get_class(), e[3], c.x, c.y, c.z, e[2]]
 	for b: Breakable in g.props:
 		s += "%d:%s:%.1f;" % [b.pid - (g.props[0] as Breakable).pid, b.model, b.hp_max]
+	for b: Breakable in g.masonry:
+		var c := b.global_position
+		s += "%d:%s:%s:%.3f,%.3f,%.3f;" % [b.node, b.model, b.kind, c.x, c.y, c.z]
 	return s
 
 func test_deterministic_and_headless_builds_the_same_world() -> void:

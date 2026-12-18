@@ -17,7 +17,7 @@ extends Node3D
 ##   SAME_ROBE=1    (with VALUE) both duellists in robe A's colour: the map's own fairness, robes aside
 ##   COLLIDERS=file headless: writes every collider's box, the spawns, the cover, the water and the hazards as JSON (for
 ##                  tools/lib_rules_sheet.py, the top-down rules sheet drawn from the real colliders)
-##   RENDERPERF=1   drawn: 120 frames each from the overview, A's and B's magister views; prints RPERF wall-clock ms per
+##   RENDERPERF=1   drawn: 120 frames (RPERF_N) each from the overview, A's and B's magister views; prints RPERF wall-clock ms per
 ##                  frame and the viewport's measured render time (cpu, gpu), for the lavapipe comparison with MAP=courtyard
 ##   PERF=1         headless: 600 physics ticks with both wizards after 1 s of settling; prints PERF mean / p99 (ms)
 ## Prints HASH (the bodies' state) and COUNTS at the end: two runs must print the same.
@@ -30,6 +30,7 @@ var movie := OS.get_environment("MOVIE") == "1"
 var perf := OS.get_environment("PERF") == "1"
 var rperf := OS.get_environment("RENDERPERF") == "1"
 var rp := {}
+var rperf_n := int(OS.get_environment("RPERF_N")) if OS.get_environment("RPERF_N") != "" else 120   # (frames per view)
 var value_z := OS.get_environment("VALUE")
 var map := OS.get_environment("MAP") if OS.get_environment("MAP") != "" else "library"
 var done := {}
@@ -222,9 +223,9 @@ func _render_perf() -> void:
 	rp.n += 1
 	rp.cpu += RenderingServer.viewport_get_measured_render_time_cpu(vp)
 	rp.gpu += RenderingServer.viewport_get_measured_render_time_gpu(vp)
-	if rp.n > 120:
+	if rp.n > rperf_n:
 		var view: String = ["overview", "magisterA", "magisterB"][rp.phase]
-		print("RPERF map=%s view=%s frames=120 wall=%.1f ms/frame render_cpu=%.2f ms render_gpu=%.2f ms" % [map, view, (now - rp.t0) / 1000.0 / 120.0, rp.cpu / 120.0, rp.gpu / 120.0])
+		print("RPERF map=%s view=%s frames=%d wall=%.1f ms/frame render_cpu=%.2f ms render_gpu=%.2f ms" % [map, view, rperf_n, (now - rp.t0) / 1000.0 / rperf_n, rp.cpu / rperf_n, rp.gpu / rperf_n])
 		if rp.phase == 2:
 			_end()
 			return

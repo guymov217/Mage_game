@@ -13,9 +13,10 @@ extends Node3D
 ##     hit (cover.strong_hit_J) and falls on the second; a bookcase hit once LEANS away from the blow (its collider too),
 ##     trickles dust and creaks: the hazard marked in colour and sound (group "hazard");
 ##   - no hiding place: the aisles are closed by a 1 m stone parapet; only the cover hides a wizard;
-##   - the floor's top layer (cracks into craters) over bedrock that never breaks; walls, piers, parapets, stairs and the
-##     cistern are marked masonry and the wooden gallery floors a break-through layer (meta, _mark) for the structure
-##     system that converts them (everything in a map breaks; until it lands they are static);
+##   - everything breaks (docs/tech/destruction.md): the hall's stone - flagstones, walls, piers, parapets, arcades, the
+##     galleries, the vaults, the spiral stairs and the cistern's kerb - is the structure asset "lib_hall"
+##     (tools/slice_map_art.py: the approved art sliced into sleeping Breakable blocks in one support graph), over the
+##     bedrock (FloorLayer, never breaks: a crater is one flagstone deep); the arena bound is the academy's ward;
 ##   - symmetric spawns 12 m apart (duel.spawn_distance_m); every collider and Breakable has its point-symmetric twin.
 ## Everything wooden is Breakable "wood" in group "flammable", meta "burn_mul" (lib.paper_burn_mul where it holds books
 ## or paper) for p3's PropFire. Book chunks are tagged `_bk`; 24 loose books are Marker3D in group "animatable_book".
@@ -38,9 +39,9 @@ var headless := true
 var spawns: Array = []           # Marker3D: A then B
 var wizards: Array = []          # Wizard
 var water: Area3D
-var cistern: StaticBody3D
+var cistern: Node3D              # the cistern's water holder (its kerb stones are the structure's "cistern" element)
 var cam: Camera3D
-var floor_body: StaticBody3D
+var floor_body: StaticBody3D     # the bedrock (FloorLayer)
 var magister: MagisterCam
 var caster: CasterInput
 var debug_click := true
@@ -48,7 +49,7 @@ var cover: Array = []            # Breakable: the 2 tables, then the 4 bookcases
 var tables: Array = []
 var cases: Array = []
 var props: Array = []            # every Breakable of the map, in build order (cover first)
-var statics: Array = []          # every StaticBody3D of the map that is not a Breakable
+var statics: Array = []          # every StaticBody3D of the map that is not a Breakable (the bedrock only)
 var lights: Array = []           # Light3D (the moon first)
 var books: Array = []            # Marker3D, group "animatable_book"
 var emitters: Array = []         # CPUParticles3D (dust)
@@ -56,12 +57,19 @@ var leaned := {}                 # bookcase -> the lean's sign (it leaned once)
 var dressing: Node3D             # all the drawing (null when headless)
 var _flicker: Array = []         # [light, base energy, phase]
 var _chandeliers: Array = []
+var _sconces: Array = []         # Node3D: the pier sconces (riders on their pier stones)
+var _riding: Array = []          # [Node3D, anchor point, element tags, light name or ""]: the rest of the drawn dressing,
+                                 # riders on the block that holds it (everything breaks: nothing floats when its stone goes)
 var _creak_t := 0.0
 var _t := 0.0
 var _keys: Array = []         # OmniLight3D: the wizards' key lamps, -x then +x
 static var warm_chunks := true  # Breakable.warm for every chunked model at build (a probe that breaks nothing skips it)
 var robe_override: Array = []    # [Color, Color]: both robes given (the probe's fairness check dresses both alike)
-var masonry: Array = []          # StaticBody3D: the stone structure, marked for the structure system (docs: everything breaks)
+var masonry: Array = []          # Breakable: the structure's blocks, in node order
+var structure: Structure
+var asset: Dictionary
+var ward: AcademyWard
+const ASSET := "lib_hall"
 
 
 ## The library built under `parent`, with its two duellists and the player on the first.
@@ -91,8 +99,7 @@ func build(headless_: bool) -> void:
 		add_child(dressing)
 	_light()
 	_floor()
-	_walls()
-	_arcades()
+	_structure()
 	_cistern()
 	_cover()
 	_shelves()
@@ -101,6 +108,7 @@ func build(headless_: bool) -> void:
 	_loose_books()
 	if not headless:
 		_dressing()
+		_sconce_riders()
 		_atmosphere()
 		_map_layer(self)
 	cam = Camera3D.new()
@@ -260,96 +268,76 @@ func _omni(nm: String, at: Vector3, col: Color, energy: float, rng: float, att: 
 	return l
 
 
-# ------------------------------------------------------------------------------------------------ the shell (static)
+# ------------------------------------------------------------------------------------------------ the shell (it breaks)
 
-## The structure, marked for the structure system (docs/DESIGN.md "החלטות על פיזיקה והרס": everything in a map breaks;
-## CLAUDE.md). Until that system lands (the lead's task "everything breaks") these are StaticBodies carrying what it needs:
-##   meta "structure": wall | pier | parapet | stair | cistern (masonry: each its own Breakable when converted, chunked by
-##                     "material"), floor_top (the floor's top layer: cracks into shallow craters), bedrock (never
-##                     breaks), gallery_floor (a marked layer: breaks through);
-##   meta "material": limestone | slate | oak; meta "outer": true on the outer walls (they open onto more structure; the
-##                     arena bound is then the academy's ward).
-func _mark(b: StaticBody3D, role: String, material: String) -> StaticBody3D:
-	b.set_meta("structure", role)
-	b.set_meta("material", material)
-	if role in ["wall", "pier", "parapet", "stair", "cistern"]:
-		b.set_meta("masonry", true)
-		masonry.append(b)
-	if role == "floor_top":
-		b.set_meta("breaks", "crater")
-	elif role == "gallery_floor":
-		b.set_meta("breaks", "through")
-	elif role == "bedrock":
-		b.set_meta("breaks", "never")
-	else:
-		b.set_meta("breaks", "masonry")
-	return b
-
-
-func _static(nm: String, shape: Shape3D, at: Vector3) -> StaticBody3D:
-	var b := StaticBody3D.new()
-	b.name = nm
-	b.collision_layer = VoxelPart.LAYER_WORLD
-	b.collision_mask = 0
-	var cs := CollisionShape3D.new()
-	cs.shape = shape
-	b.add_child(cs)
-	add_child(b)
-	b.position = at
-	statics.append(b)
-	return b
-
-
+## The bedrock under the whole ward (never breaks; a crater is at most one flagstone deep). The flagstones are the
+## structure's "floor" element.
 func _floor() -> void:
-	var sx := Tuning.f("lib.size_x_m")
-	var sz := Tuning.f("lib.size_z_m")
-	var top := Tuning.f("lib.floor_top_m")
-	floor_body = _mark(_static("Floor", _box(Vector3(sx + 4.0, top, sz + 4.0)), Vector3(0, -top * 0.5, 0)), "floor_top", "limestone")
-	_mark(_static("Bedrock", _box(Vector3(sx + 4.0, 1.0, sz + 4.0)), Vector3(0, -top - 0.5, 0)), "bedrock", "limestone")
+	var wd: Dictionary = (Masonry.load_asset(ASSET) as Dictionary).get("ward", {})
+	var top := Tuning.f("lib.bedrock_y_m")
+	var r := Rect2(float(wd.get("x0", -12.6)) - 1.0, float(wd.get("z0", -10.6)) - 1.0, 0.0, 0.0)
+	r.end = Vector2(float(wd.get("x1", 12.6)) + 1.0, float(wd.get("z1", 10.6)) + 1.0)
+	floor_body = FloorLayer.build(self, r, top, not headless)
+	floor_body.name = "Floor"
+	floor_body.set_meta("structure", "bedrock")
+	floor_body.set_meta("breaks", "never")
+	statics.append(floor_body)
 
 
-func _walls() -> void:
-	var hx := Tuning.f("lib.size_x_m") * 0.5
-	var hz := Tuning.f("lib.size_z_m") * 0.5
-	var t := Tuning.f("lib.wall_t_m")
-	var h := Tuning.f("lib.vault_y_m") + 0.4
-	for w in [_static("WallN", _box(Vector3(hx * 2.0 + t * 2.0, h, t)), Vector3(0, h * 0.5, -hz - t * 0.5)),
-			_static("WallS", _box(Vector3(hx * 2.0 + t * 2.0, h, t)), Vector3(0, h * 0.5, hz + t * 0.5)),
-			_static("WallE", _box(Vector3(t, h, hz * 2.0)), Vector3(hx + t * 0.5, h * 0.5, 0)),
-			_static("WallW", _box(Vector3(t, h, hz * 2.0)), Vector3(-hx - t * 0.5, h * 0.5, 0))]:
-		_mark(w, "wall", "limestone").set_meta("outer", true)
+## The hall's structure (docs/tech/destruction.md section 18): every flagstone, wall stone, pier, parapet, arcade and
+## gallery stone, vault course, stair step and kerb stone, sleeping in one support graph; the academy's ward around it.
+func _structure() -> void:
+	structure = Structure.attach(self, not headless)
+	asset = Masonry.place(self, ASSET, structure, not headless)
+	var floating := structure.finalize()
+	if not floating.is_empty():
+		push_error("GreatLibrary: %d blocks float at build" % floating.size())
+	for b in structure.blocks:
+		if b is Breakable:
+			masonry.append(b)
+	var wd: Dictionary = (asset.get("ward", {}) as Dictionary).duplicate()
+	wd["floor_y"] = Tuning.f("lib.bedrock_y_m")
+	ward = AcademyWard.build(self, wd, not headless)
 
 
-const PIERS := [-9.0, -6.0, -3.0, 0.0, 3.0, 6.0, 9.0]
+## The node ids of an element ("floor", "north_wall", "north_arcade", "north_vault", "cistern", "spiral_0", ...).
+func ids(tag: String) -> Array:
+	var out := []
+	for i in (asset.get("elements", {}) as Dictionary).get(tag, []):
+		out.append(int((asset.ids as Array)[int(i)]))
+	return out
 
-func _pier_hw(px: float) -> float:
-	return 0.6 if px == 0.0 else 0.3
+
+## The Breakable of node `n` (null once gone).
+func block(n: int) -> Breakable:
+	if structure == null or n < 0 or n >= structure.blocks.size():
+		return null
+	var b = structure.blocks[n]
+	return b if b is Breakable and is_instance_valid(b) else null
 
 
-## Each arcade: piers (one box each, to the gallery), the parapet between them (one box per section, to the end walls),
-## the gallery floor over the aisle; and the spiral stairs in the aisle corners (decoration in this pass, but solid).
-func _arcades() -> void:
-	var hx := Tuning.f("lib.size_x_m") * 0.5
-	var hz := Tuning.f("lib.size_z_m") * 0.5
-	var az := Tuning.f("lib.arcade_z_m")
-	var gy := Tuning.f("lib.gallery_y_m")
-	var ph := Tuning.f("lib.parapet_h_m")
-	for sz in [-1.0, 1.0]:
-		for px in PIERS:
-			_mark(_static("Pier", _box(Vector3(_pier_hw(px) * 2.0, gy, 0.6)), Vector3(px, gy * 0.5, sz * az)), "pier", "limestone")
-		var edges := [-hx] + PIERS + [hx]
-		for k in edges.size() - 1:
-			var a: float = edges[k] + (0.0 if k == 0 else _pier_hw(edges[k]))
-			var b: float = edges[k + 1] - (0.0 if k == edges.size() - 2 else _pier_hw(edges[k + 1]))
-			_mark(_static("Parapet", _box(Vector3(b - a, ph, 0.3)), Vector3((a + b) * 0.5, ph * 0.5, sz * az)), "parapet", "limestone")
-		_mark(_static("Gallery", _box(Vector3(hx * 2.0, 0.3, hz - az + 0.3)), Vector3(0, gy - 0.15, sz * (hz + az - 0.3) * 0.5)), "gallery_floor", "oak")
-	for c in [Vector3(10.05, 0, -7.95), Vector3(-10.05, 0, 7.95), Vector3(-10.05, 0, -7.95), Vector3(10.05, 0, 7.95)]:
-		_mark(_static("Stair", _cyl(0.9, gy), c + Vector3(0, gy * 0.5, 0)), "stair", "limestone")
+## The block at (or nearest) `p` among `tags`' blocks (a rider's anchor).
+func block_at(p: Vector3, tags: Array) -> Breakable:
+	var best: Breakable = null
+	var bd := INF
+	for tg in tags:
+		for n in ids(tg):
+			var b := block(n)
+			if b == null:
+				continue
+			var box: AABB = b.global_transform * b.local_box
+			var d := 0.0 if box.grow(0.02).has_point(p) else box.get_center().distance_to(p)
+			if d < bd or (d == bd and best != null and b.node < best.node):
+				bd = d
+				best = b
+	return best
 
 
 func _cistern() -> void:
-	var r := Tuning.f("lib.cistern_r_m")
-	cistern = _mark(_static("Cistern", _cyl(r, 0.52), Vector3(0, 0.26, 0)), "cistern", "limestone")
+	# (The kerb and the spouts are the structure's "cistern" element: its stones break. This holds the water.)
+	cistern = Node3D.new()
+	cistern.name = "Cistern"
+	add_child(cistern)
 	water = Area3D.new()
 	water.name = "Water"
 	water.add_to_group("water_source")
@@ -596,41 +584,76 @@ func _place(model: String, at: Vector3, yaw := 0.0, parent: Node = null, shadow 
 
 
 func _dressing() -> void:
-	_place("lib_floor", Vector3.ZERO)
-	_place("lib_wall_side", Vector3.ZERO, 0.0, null, true)
-	_place("lib_wall_side", Vector3.ZERO, PI, null, true)
-	_place("lib_wall_end", Vector3.ZERO, 0.0, null, true)
-	_place("lib_wall_end", Vector3.ZERO, PI, null, true)
-	_place("lib_arcade", Vector3.ZERO, 0.0, null, true)
-	_place("lib_arcade", Vector3.ZERO, PI, null, true)
-	_place("lib_vault", Vector3.ZERO, 0.0, null, true)
-	_place("lib_vault", Vector3.ZERO, PI, null, true)
-	var c := _place("lib_cistern", Vector3.ZERO, 0.0, null, true)
-	if c != null:
-		c.reparent(cistern, false)
-		c.position = Vector3(0, -0.26, 0)
+	# (The floor, walls, arcades, vaults, cistern and spiral stairs are the structure's blocks, sliced from their art.)
+	var gy := Tuning.f("lib.gallery_y_m")
 	for sz in [-1.0, 1.0]:
-		_place("lib_basin", Vector3(0, 0, sz * 8.4), 0.0 if sz < 0.0 else PI)
-	for p in [Vector3(10.05, 0, -7.95), Vector3(-10.05, 0, 7.95), Vector3(-10.05, 0, -7.95), Vector3(10.05, 0, 7.95)]:
-		_place("lib_spiral", p, atan2(-p.x, -p.z))
+		var bs := _place("lib_basin", Vector3(0, 0, sz * 8.4), 0.0 if sz < 0.0 else PI)
+		_riding.append([bs, Vector3(0, -0.03, sz * 8.4), ["floor"], ""])
 	var cy := Tuning.f("lib.chandelier_y_m")
 	var cx := Tuning.f("lib.chandelier_x_m")
 	for x in [0.0, -cx, cx]:
 		var ch := _place("lib_chandelier", Vector3(x, cy, 0.0), x * 0.3)
 		_chandeliers.append(ch)
+		# (hung from the crown of the vault over it: the vault stone nearest the chain's top)
+		_riding.append([ch, Vector3(x, Tuning.f("lib.vault_y_m"), 0.0), ["north_vault", "south_vault"], "Chandelier"])
 	var zf := Tuning.f("lib.nave_half_z_m")
 	for px in [-9.0, -3.0, 3.0, 9.0]:
 		for sz in [-1.0, 1.0]:
-			_place("lib_sconce", Vector3(px, 2.25, sz * zf), 0.0 if sz < 0.0 else PI)
+			var sc := _place("lib_sconce", Vector3(px, 2.25, sz * zf), 0.0 if sz < 0.0 else PI)
+			if sc != null:
+				_sconces.append(sc)
 	for sx in [-1.0, 1.0]:
 		for sz in [-1.0, 1.0]:
-			_place("lib_lantern", Vector3(sx * 4.5, 3.2, sz * 7.9))
-	var gy := Tuning.f("lib.gallery_y_m")
+			var ln := _place("lib_lantern", Vector3(sx * 4.5, 3.2, sz * 7.9))
+			_riding.append([ln, Vector3(sx * 4.5, gy - 0.1, sz * 7.9), ["north_arcade", "south_arcade"], "Lantern"])
 	for p in [Vector3(-4.5, gy, -7.3), Vector3(4.5, gy, 7.3), Vector3(4.5, gy, -7.3), Vector3(-4.5, gy, 7.3)]:
-		_place("lib_carrel", p, PI if p.z < 0.0 else 0.0)
-	_place("lib_desk", Vector3(0.0, gy, -7.7), PI)
+		var cr := _place("lib_carrel", p, PI if p.z < 0.0 else 0.0)
+		_riding.append([cr, p - Vector3(0, 0.1, 0), ["north_arcade", "south_arcade"], ""])
+	var dk := _place("lib_desk", Vector3(0.0, gy, -7.7), PI)
+	_riding.append([dk, Vector3(0.0, gy - 0.1, -7.7), ["north_arcade"], ""])
 	_glass()
 	_water()
+
+
+## The sconces ride on the pier stones behind them (docs/tech/destruction.md 5.3 "Rider"): when the stone falls its
+## sconce goes with it, when it bursts the flame goes out.
+func _sconce_riders() -> void:
+	for sc: Node3D in _sconces:
+		var back := sc.global_position + Vector3(0, 0, signf(sc.global_position.z) * 0.25)
+		var b := block_at(back, ["north_arcade", "south_arcade"])
+		if b != null:
+			var xf := sc.global_transform
+			sc.get_parent().remove_child(sc)
+			b.add_child(sc)
+			sc.global_transform = xf
+			var list: Array = b.get_meta("riders", [])
+			list.append(sc)
+			b.set_meta("riders", list)
+	# The basins on their flagstones, the chandeliers from the vault, the lanterns under the galleries, the carrels and the
+	# desk on the gallery stones; a chandelier's or a lantern's own light rides with it (it fades when its stone bursts).
+	for r: Array in _riding:
+		var n := r[0] as Node3D
+		if n == null:
+			continue
+		var b := block_at(r[1], r[2])
+		if b == null:
+			continue
+		if String(r[3]) != "":
+			for l in lights:
+				if l is OmniLight3D and is_instance_valid(l) and String((l as Node).name).begins_with(String(r[3])) \
+						and Vector2((l as Node3D).global_position.x - n.global_position.x, (l as Node3D).global_position.z - n.global_position.z).length() < 0.3 \
+						and absf((l as Node3D).global_position.y - n.global_position.y) < 1.0:
+					var lx := (l as Node3D).global_transform
+					(l as Node).get_parent().remove_child(l)
+					n.add_child(l)
+					(l as Node3D).global_transform = lx
+		var xf := n.global_transform
+		n.get_parent().remove_child(n)
+		b.add_child(n)
+		n.global_transform = xf
+		var list: Array = b.get_meta("riders", [])
+		list.append(n)
+		b.set_meta("riders", list)
 
 
 ## The window glass (lib_glass.gdshader): the north clerestory lit by the moon, the south barely, the round windows over
@@ -781,13 +804,16 @@ func _process(dt: float) -> void:
 	_follow_keys()
 	var fl := Tuning.f("lib.flicker")
 	for f in _flicker:
+		if not is_instance_valid(f[0]):
+			continue   # (a rider's light, gone with its stone)
 		var l: Light3D = f[0]
 		var ph: float = f[2]
 		l.light_energy = float(f[1]) * (1.0 + fl * (0.6 * sin(_t * 6.3 + ph) + 0.4 * sin(_t * 15.1 + ph * 2.3)))
 	for i in _chandeliers.size():
-		var ch: Node3D = _chandeliers[i]
-		if ch != null:
-			ch.rotation.y = float(i) * 0.3 + deg_to_rad(0.5) * sin(_t * TAU * 0.05 + i)
+		var ch = _chandeliers[i]
+		# (it turns slowly on its chain while it hangs from its vault stone; fallen, it is the falling body's)
+		if ch != null and is_instance_valid(ch) and (ch as Node).get_parent() is Breakable:
+			(ch as Node3D).global_rotation = Vector3(0.0, float(i) * 0.3 + deg_to_rad(0.5) * sin(_t * TAU * 0.05 + i), 0.0)
 	# The leaning bookcases: dust trickles from their cornice and they creak (the hazard, marked for both players).
 	_creak_t += dt
 	if _creak_t >= Tuning.f("lib.creak_every_s"):

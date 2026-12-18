@@ -3,10 +3,10 @@ extends RefCounted
 ## The Duel Courtyard's dressing pass (docs/maps/courtyard_dressing.md; judged against docs/style/environment_bar.md): a
 ## lived-in night academy around the duel that never competes with it. Called once from Courtyard.build() after its own
 ## props (so every Breakable here gets its pid after the courtyard's).
-##   Headless: only what has collision: the two founders' plinths (one static box each) and the ten Breakables (benches,
-##   notice boards, register lecterns, urns), in a fixed order, the same as in a drawn build.
-##   Drawn: also the art (tools/gen_env_art.py, art/voxel/env_*): the floor, the walls with their gate, windows, door and ivy,
-##   the banners, the skyline in three layers; the sky shader, the moon re-aimed across the duel axis, the haze, the water,
+##   Headless: only what has collision: the ten Breakables (benches, notice boards, register lecterns, urns), in a fixed
+##   order, the same as in a drawn build. (The floor, walls, fountain and founders are the courtyard's structure, sliced from
+##   the env art: everything breaks.)
+##   Drawn: also the banners, the skyline in three layers; the sky shader, the moon re-aimed across the duel axis, the haze, the water,
 ##   the gate spills, the torch flicker. The old visuals it replaces (ac_floor, ac_wall_*, ac_tower, ac_hall) are hidden;
 ##   their colliders, the torches and the cover are untouched.
 ## Numbers: data/tuning.json env.* (impl).
@@ -96,30 +96,17 @@ static func _props(c: Courtyard, root: Node3D, headless: bool) -> void:
 		bs.size = spec[5]
 		var kind := String(spec[1])
 		if kind == "":
-			var body := StaticBody3D.new()
-			body.name = "Founder_" + String(spec[0]).trim_prefix("env_statue_")
-			body.collision_layer = VoxelPart.LAYER_WORLD
-			body.collision_mask = 0
-			var cs := CollisionShape3D.new()
-			cs.shape = bs
-			cs.position = spec[6]
-			body.add_child(cs)
-			root.add_child(body)
-			body.transform = tr
-			if not headless:
-				var v := make(String(spec[0]))
-				if v != null:
-					body.add_child(v)
-		else:
-			var b := Breakable.make(root, String(spec[0]), kind, tr.origin, tr.basis.get_euler().y, bs, spec[6], [], {}, not headless, 1.0)
-			b.name = "Dressing_" + String(spec[0]).trim_prefix("env_")
-			if kind == "wood":
-				b.add_to_group("flammable")
-			if b.visual != null:
-				_env_materials(b.visual)
-			if not warmed.has(spec[0]):
-				warmed[spec[0]] = true
-				Breakable.warm(String(spec[0]))
+			# (The founders and their plinths are masonry now: the structure's founder_* elements, sliced from this art.)
+			continue
+		var b := Breakable.make(root, String(spec[0]), kind, tr.origin, tr.basis.get_euler().y, bs, spec[6], [], {}, not headless, 1.0)
+		b.name = "Dressing_" + String(spec[0]).trim_prefix("env_")
+		if kind == "wood":
+			b.add_to_group("flammable")
+		if b.visual != null:
+			_env_materials(b.visual)
+		if not warmed.has(spec[0]):
+			warmed[spec[0]] = true
+			Breakable.warm(String(spec[0]))
 
 
 # ------------------------------------------------------------------------------------------------ the art
@@ -210,19 +197,16 @@ static func _put(root: Node3D, model: String, at: Vector3, yaw: float) -> Node3D
 static func _art(c: Courtyard, root: Node3D) -> void:
 	var sx := Tuning.f("court.size_x_m") * 0.5
 	var sz := Tuning.f("court.size_z_m") * 0.5
-	_put(root, "env_floor", Vector3.ZERO, 0.0)
-	# The walls on the perimeter's frames (the inner face at the model's z = 0, its front +z inward).
-	for p: StaticBody3D in c.perimeter:
-		var side := absf(p.position.z) > 0.1
-		for m in (["env_wall_side", "env_wall_side_top"] if side else ["env_wall_end", "env_wall_end_top"]):
-			_put(root, m, p.position, p.rotation.y)
+	# (The floor, the walls with their tops, the fountain and the founders are no longer drawn here: they are the
+	# courtyard's structure, sliced from these same models into Breakables (tools/slice_map_art.py, Courtyard._structure).)
 	# The banners on the end walls (z = +-5 along each), swaying.
 	var k := 0
-	for p: StaticBody3D in c.perimeter:
+	for p: Node3D in c.perimeter:
 		if absf(p.position.z) > 0.1:
 			continue
 		for lx in [-5.0, 5.0]:
 			var b := Node3D.new()
+			b.name = "Banner%d" % k   # (Courtyard._torch_riders hangs it on the wall stone behind it)
 			root.add_child(b)
 			b.transform = p.transform * Transform3D(Basis(), Vector3(lx, 0, 0))
 			var v := make("env_banner")
@@ -370,7 +354,7 @@ static func _stream_point(radial: Vector3, t: float, wy: float) -> Vector3:
 
 static func _lights(c: Courtyard, root: Node3D) -> void:
 	var torches: Array = []
-	for p: StaticBody3D in c.perimeter:
+	for p: Node3D in c.perimeter:
 		var end_wall := absf(p.position.z) < 0.1
 		for l in p.find_children("*", "OmniLight3D", true, false):
 			var ol := l as OmniLight3D

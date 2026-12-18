@@ -13,6 +13,13 @@ var _xf := {}                  # node id -> its transform (world)
 var _out := {}                 # node id -> true once unbatched
 var _pending := {}             # model -> Array of [node id, xf]
 var batches := 0
+## (Sliced map assets, tools/slice_map_art.py) Every block is its own model, so intact blocks are drawn by DRAW CELLS: one
+## mesh per few square metres of wall or floor, the sliced art itself. On the first change of a block of a cell the cell
+## is hidden and each of its intact blocks draws itself (its whole mesh), so nothing is ever drawn twice or missing.
+var _cell_of := {}             # node id -> cell index
+var _cells: Array = []         # [MeshInstance3D, Array of node ids, expanded]
+var block_of: Callable         # node id -> its Breakable (or null): set by Structure
+var cells_open := 0
 
 
 ## A model's whole mesh and its materials (VoxelArt's shader per surface), read once.
@@ -115,11 +122,58 @@ func build() -> void:
 	_pending.clear()
 
 
+## A draw cell of a sliced asset: `model` (e.g. "ac_court_e03:cell0007", in the map's frame, moved by `xf`) draws the
+## intact blocks `ids` (node ids).
+func add_cell(model: String, ids: Array, xf: Transform3D) -> void:
+	var n := VoxelArt.make(model)
+	if n == null:
+		return
+	var mis := n.find_children("*", "MeshInstance3D", true, false)
+	if mis.is_empty():
+		n.free()
+		return
+	var mi := mis[0] as MeshInstance3D
+	mi.get_parent().remove_child(mi)
+	n.free()
+	mi.name = "Cell%d" % _cells.size()
+	add_child(mi)
+	mi.transform = xf
+	for id in ids:
+		_cell_of[int(id)] = _cells.size()
+	_cells.append([mi, ids, false])
+	batches += 1
+
+
+## The cell of node `n` (if it has one) gives way to its blocks, each drawn by itself; `n` itself gets no mesh.
+func _open_cell(n: int) -> void:
+	if not _cell_of.has(n):
+		return
+	var c: Array = _cells[int(_cell_of[n])]
+	if bool(c[2]):
+		return
+	c[2] = true
+	cells_open += 1
+	(c[0] as MeshInstance3D).visible = false
+	for id in c[1]:
+		var m := int(id)
+		if m == n or _out.has(m):
+			continue
+		_out[m] = true
+		var b: Breakable = block_of.call(m) if block_of.is_valid() else null
+		if b != null and is_instance_valid(b) and not b._assembled and not is_instance_valid(b.visual):
+			var mi := whole_mesh(b.model)
+			if mi != null:
+				mi.layers = (c[0] as MeshInstance3D).layers
+				b.add_child(mi)
+				b.visual = mi
+
+
 ## Node `n`'s instance hidden; its Breakable draws itself from now (its whole mesh, unless already in pieces).
 func unbatch(n: int, b: Breakable) -> void:
 	if _out.has(n):
 		return
 	_out[n] = true
+	_open_cell(n)
 	hide_block(n)
 	if b != null and is_instance_valid(b) and not b._assembled and not is_instance_valid(b.visual):
 		var mi := whole_mesh(b.model)
@@ -129,6 +183,7 @@ func unbatch(n: int, b: Breakable) -> void:
 
 
 func hide_block(n: int) -> void:
+	_open_cell(n)
 	if not _of.has(n):
 		return
 	var e: Array = _of[n]

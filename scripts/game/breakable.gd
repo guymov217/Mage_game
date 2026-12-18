@@ -140,9 +140,11 @@ static func make(holder: Node3D, model_: String, kind_: String, at: Vector3, yaw
 	cs.position = shape_at
 	b.add_child(cs)
 	b.whole_shape = cs
-	holder.add_child(b)
+	# (Put in its place before it enters the world: a static body added at the origin and moved after was met there by
+	# every query until the next physics step (a man's first step stood on what was under the tiles).)
 	b.position = at
 	b.rotation.y = yaw
+	holder.add_child(b)
 	b._pieces_of = holder
 	if visuals:
 		b.visual = VoxelArt.make(model_)
