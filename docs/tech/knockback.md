@@ -131,7 +131,7 @@ dv of his centre of mass (`tier_dv` = [1.0, 2.5, 5.0] m/s):
 | rock | < 1.0 | impulses on the parts (struck part's share at the point); he stays planted; apply_hit's stagger/flinch as today | trunk sways 3-15 cm and back within 0.4 s, feet stay, no step |
 | stagger | 1.0 - 2.5 | impulses on every part by mass; his feet let off the sand to step (Wrecksmith's push kick: `feet[side].swing`, `daze`, `jolt_t`) for `reel_s` = 0.6 s; his balance recovers with real steps | 1 step (up to 2 at the top): trunk 0.3-0.9 m back in 0.6 s, still standing, steady by 1.0 s |
 | knockdown | 2.5 - 5.0 | `Fighter.fall(down_s[0] = 1.4 s, force)`, then impulses on every part by mass with lift 0.25; he lands, lies, rises on Wrecksmith's own rise | off his feet at once, lands 1.0-2.5 m away within 0.6 s, rising at ~1.4 s, standing by ~3 s (measured 2.9 s) |
-| fly | >= 5.0 | the same with `down_s[1]` = 2.0 s and lift 0.6; `thrown_t` = `flight_s`, trunk continuous CD on; followed for what he hits | airborne 0.5-0.9 s, 3-7 m of travel (prototype: 3.7 m; to lengthen in the build), down 2 s, up by ~4 s |
+| fly | >= 5.0 | the same with `down_s[1]` = 2.0 s and lift 0.6; `thrown_t` = `flight_s`, trunk continuous CD on; followed for what he hits | airborne 0.5-0.9 s, 3-7 m of travel (measured after the build, 8.3: 4.7 m for a great fire bolt, 8.4 m at the 8 m/s cap; the prototype's 3.7 m was the courtyard's wall, 8.2), down 2 s, up by ~4 s |
 
 Telling the four apart is the point: a small bolt reads as a flinch, a medium one as a step back, a great one as a man taken off
 his feet. The audit's numbers after the build must land in the target column (tests in section 7).
@@ -218,39 +218,79 @@ Proposed `NetMsg.KNOCK = "knock"` (a contract change for the net task, not this 
 
 A rune's burst is a hit from the glyph under the stepper (DESIGN "הרונות: כל רונה אחרת"; data/runes.json):
 
-    P = gain_hit x rune.burst_J[size] x power x k x payload_k x (air_k in the air) x ward
+    P = gain_hit x rune.burst_J[size] x power x k x payload_k x (air_k in the air) x rune_ward_k
 
 `rune.burst_J` = 20 / 40 / 80 N s at power 1 (small / medium / great); power is the grammar's (charge up to x2.5, standing x1.15,
-blood x1.5, chaos x1.5). `k` (`knock.k`) is the RUNE's own push factor, not the school's: it is set from what the rune physically does
-(`knock.why`): the massless runes push least (blades 0.93, psychic 0.95, illusion 0.97, light 0.99), the mass and force runes most
-(water 1.88, earth 1.95, telekinesis 2.10, air 2.45), and no two runes' k x school power are within `rune.k_min_gap` (0.02). With a
-payload, `payload_k` = 1 + knockback.school_push_k x combo.payload_share x |payload element.push| (x knockback.perfect_push for a
-perfect cast outside ranked), so a water or air payload pushes harder. The tier is `tier_of(soft_dv(P / M))` as for every hit; the
-table's tiers (a plain cast, standing foe, no Ward) are checked against this model at power 1.0 and 1.15 by tests/data/test_runes_data.gd,
-and every great rune reaches at least knockdown (the standing rule: great hits knock you off your feet).
+blood x1.5, chaos x1.5 on the push and the damage only, never on a duration). `k` (`knock.k`) is the RUNE's own push factor, not the
+school's: it is set from what the rune physically does (`knock.why`). With a payload, `payload_k` = 1 + knockback.school_push_k x
+combo.payload_share x |payload element.push| (x knockback.perfect_push for a perfect cast outside ranked), so a water or air payload
+pushes harder; a payload whose mass the subject destroys (water into fire: steam) adds nothing (`push_lost`). The tier is
+`tier_of(soft_dv(P / M))` as for every hit; the table's tiers (a plain cast, standing foe, no Ward) are checked against this model at
+power 1.0 and 1.15 by tests/data/test_runes_data.gd, and every great rune reaches at least knockdown.
 
-Where the push goes is the rune's `knock.dir`, an impulse spec in runes.json `dirs` (never a mechanic's name):
+**Strength.** With one k a rune can only have four tier profiles (a k between them would change tier between a plain and a standing
+cast): rock / stagger / knockdown (k 0.93-1.29: 13 runes, the massless ones and the holds), stagger / stagger / knockdown (1.48-1.61: 6,
+the pulls and shakes, blood's 1.00 x 1.5 among them), stagger / knockdown / fly (1.85-3.22: 7, the mass, force and throw runes),
+knockdown / fly / fly (3.71 up: air, 3.80). None holds half the runes. A 15% gap between every pair of neighbours would need k from
+0.93 to ~35, far past the 8 m/s cap, so the gap is required where it can be felt as "the same push": two runes whose pushes are alike
+(the same vec, sign of lift and when) must land in different body zones (`vocab.zones`: feet, legs, trunk, head, hand, whole), differ in
+k x school power by `rune.k_min_ratio` (1.15), and at some size land `rune.travel_gap_m` (0.15 m) apart in travel or rise, predicted
+from the measured travel per dv (`knockback.travel_measured`, the [dv, m] points of 8.3) and rise = (dv x lift, capped)^2 / 2g. Three
+classes are shared: straight up (fire at the hem, water at the soles, animation at the shoulders: 0.16-0.61 m apart), up and out
+(earth at the soles, air on the whole body, size at the trunk, light at the head: 0.18-3.5 m), flat out (arcane at the knees, sound at
+the chest: 0.73 m). (This replaces `rune.k_min_gap` = 0.02, a 2% difference nobody feels.)
+
+Where the push goes is the rune's `knock.dir`, an impulse spec in runes.json `dirs` (never a mechanic's name; every rune its own):
 
 | field | values | meaning |
 | --- | --- | --- |
-| vec | up, down, from_centre, to_centre, to_caster, from_caster, caster_aim, own_step, against_step, across_step, to_conductor, hand_to_glyph | the unit direction in the floor plane, before lift; `fallback` where it can be undefined (on the centre, standing still, no conductor) |
-| lift | -1 .. 1 | the vertical share of the impulse; it replaces `knockback.tier_lift` for a rune (1 = all up, -1 = all down, 0 = flat) |
-| at | soles, ankles, shins, hem, knees, hips, trunk, chest, shoulders, head, wand_hand, gripped_ankle, whole | where the impulse lands (`point_share` there, the rest on every part as for a point hit; `whole` = every part alike, as a blast) |
+| vec | up, down, from_centre, to_centre, to_caster, from_caster, caster_aim, own_step, against_step, across_step, ring_tangent, to_conductor, hand_to_glyph | the unit direction in the floor plane, before lift; `fallback` where it can be undefined (on the centre, standing still, no conductor) |
+| lift | -1 .. 1 | the sine of the push's elevation: vertical speed dv x lift, floor speed dv x sqrt(1 - lift^2); it replaces `knockback.tier_lift` for a rune (1 = all up, -1 = all down, 0 = flat) |
+| at | soles, ankles, gripped_ankle (feet); shins, knees, hem (legs); hips, trunk, chest, shoulders (trunk); head; wand_hand; whole | where the impulse lands (`point_share` there, the rest on every part as for a point hit; `whole` = every part alike, as a blast) |
 | when | burst, release, status, exit | at the burst; when the hold ends or is broken (ice, telekinesis); spread over the status (levitation's float, nature's drag); at the exit portal (space) |
 
 `knock.push_s` > 0 spreads the push over that long (fire's pillar 0.6 s, water's jet 0.3, blood's thread 0.5, gravity 0.5, alchemy's skid
-0.4, the serpent's thrash 0.6); 0 is one impulse. No dir "pushes nothing": blades' ring closes from all sides, the sideways shares cancel,
-and what is applied is the rise of the blades at the shins (`fold`: up at the shins, no travel). Ice stores its burst and applies it at
-release (`shatter_out`); an outside knockdown or fly tears him free first and the stored push is lost. Telekinesis's `hang_throw` lifts
-by the gripped ankle (the grip of 2.6, `knockback.tk_float_mps`) for the hang, then throws as one piece at release.
+0.4, the serpent's thrash 0.6); 0 is one impulse. The dirs a player would confuse are opposite in physics: life's `trip` pushes against
+his step at the ankles (the feet stop, the trunk pitches forward: face down) and alchemy's `skid` along his step at the soles (the feet
+shoot ahead: on his back); necromancy's `down` buckles the knees where he stands, blades' `shear` carries the shins along the spinning
+ring's tangent (he turns up to `twist_deg` 90 degrees and drops toward the cut leg); arcane's `ring_out` is flat at the knees (the legs go
+out, he falls toward the glyph) and sound's `away` flat at the chest (the trunk goes, he falls away from it). Ice stores its burst and
+applies it at release (`shatter_out`); an outside knockdown or fly tears him free first and the stored push is lost.
 
-Statuses are `control` (shares `defense.cc_immunity_s`, at most `rune.control_max_s` = 1.5 s, at most one per rune) or `mark`. The Ward:
-judged by where the burst comes from (the glyph below), so it halves a rune only when raised and pitched at least `rune.ward_pitch_deg` =
-45 degrees down; then what the rune leaves lasts `rune.ward_status_k` = 0.5 as long. A pushing payload (|push| >= `rune.payload_blast_push`
-0.5) also bursts: `blast_P` at combo.payload_share on every other body in the circle. A caster has at most `rune.max_waiting` = 2 runes
-waiting; none is carved within `rune.ledge_clear_m` = 4 m of a drop deeper than `rune.ledge_drop_m` = 1 m, and forced movement (nature's
-drag, animation's dance) stops at a ledge, so a rune never throws anyone off the map. The 2 s control immunity and the no-juggling guard
-apply as for any hit. Not built yet: this is the design the executor follows.
+**Air's lift.** `knockback.vy_max` (4.5 m/s) caps every push's rise (about 1.03 m of trunk), so a straight-up rune could never be "the
+one that throws you high". The air rune alone has its own cap, `rune.air_vy_max` = 6.5 m/s, and launches at lift 0.8 (53 degrees): small /
+medium / great rise 0.21 / 0.86 / 1.83 m, a charged great 2.09 m and a charged medium 2.09 m (charge matters most below the soft cap). Trunk
+~1 m + 2.2 m + the head's 0.6 m stays under the arena's 4 m walls. No other rune rises past 1.03 m (water's geyser at its cap); space's
+drop is 1.0-1.5 m and telekinesis's hang 0.28 m.
+
+**Telekinesis.** `hang_throw` lifts by the gripped ankle at `knockback.tk_float_mps` for `knockback.tk_grip_s` (the grip of 2.6): 0.8 x
+0.35 = 0.28 m (`hang_m`), holds him still to the end of `hung` (0.8 s, the grip counted), then throws as one piece at release. A hit on him
+during the hang ends it: the hand lets go, the throw is lost, and the hit pushes him as anyone in the air (x air_k): never both.
+
+**Ledges.** A great, charged, chaos or payload rune reaches the 8 m/s cap (8.4 m measured, 8.3), plus a circle up to 3.08 m wide; no
+clearance short of ~11.5 m would hold that. So every body a rune moves (its push and throw, a payload's blast wave, nature's drag,
+animation's steering, space's exit portal) is followed for `knockback.flight_s` and stopped at a ledge (a drop deeper than
+`rune.ledge_drop_m` = 1 m) by a lip of the academy's ward `rune.ledge_lip_m` = 0.3 m inside the edge, as the arena bound stops him (he
+strikes it, a landing blow, and drops on the floor side; Knockback's flights already follow thrown wizards). `rune.ledge_clear_m` = 4 m
+keeps the glyph back from a ledge so that no circle reaches over it. The test takes every rune's furthest throw (great, x2.5 charge, x1.15
+standing, x1.15 perfect, x1.5 chaos, x1.5 in the air, an air payload) through `knockback.travel_measured` and requires the lip when it
+passes the clearance (it does: 11.5 m for metal's wide circle).
+
+**Statuses** are `control` (shares `defense.cc_immunity_s`, at most `rune.control_max_s` = 1.5 s with the whole helpless window counted,
+at most one per rune, each taking a different set of capabilities, `takes`: step, stand, dodge, turn, draw, ward, wand, left_right,
+cast_speed, spell_size, target, sight, presence; only ice holds him in place and lets him act) or `mark` (takes nothing). Lightning's
+paralysis (0.3 s, everything, broken by any hit) is shorter than the fastest bolt's flight across duel range (12 m / 30 m/s = 0.4 s); metal's
+wand flies back to his hand inside the 1.5 s (`wand_return_s` 0.2).
+
+**The Ward against a rune** is judged by where the burst comes from (the glyph below), not by the way the push travels:
+`Knockback.rune_ward_k(f, pitch)` = `defense.ward_push` when his Ward is raised and his view is pitched at least `rune.ward_pitch_deg` =
+45 degrees down, else 1; then what the rune leaves lasts `rune.ward_status_k` = 0.5 as long. It is a separate hook from `ward_k(f, dir)`
+(which since 381f09c judges a blast by the way it pushes), because the pulling runes (blood to the caster, shadow and gravity into the
+centre, metal toward the glyph) push sideways or inward while the force rises from under him: judged by the push's way, a Ward raised
+against the caster would stop a pull from a glyph behind him, and a Ward aimed at the glyph would not stop a push along the floor. A
+pushing payload (|push| >= `rune.payload_blast_push` 0.5) also bursts: `blast_P` at combo.payload_share on every other body in the
+circle. A caster has at most `rune.max_waiting` = 2 runes waiting. The 2 s control immunity and the no-juggling guard apply as for any
+hit. Not built yet: this is the design the executor follows (section 5 lists its hooks; section 7 its body tests).
 
 ## 3. Known risk: the stagger step
 
@@ -261,7 +301,7 @@ every part plus the push-kick release (feet swing, daze) **and** the Fighter's o
 be had without touching Fighter, the smallest Fighter change is a `reel(dir, t)` that lets the ground ride follow the trunk
 instead of holding it, for t seconds; it is outside apply_hit, so it does not meet the sever / voxel-loss branches.
 The throw distance also saturates near 3.7 m in the prototype (5.5 and 8.0 m/s both): find what brakes the lying body (part
-friction, the down-state control) before tuning the fly tier.
+friction, the down-state control) before tuning the fly tier. (Resolved in 8.2: it was the courtyard's east wall, not the body.)
 
 ## 4. Today's harm, for the record
 
@@ -279,6 +319,7 @@ Burst kills at 0.5 m within a second (blast shock + wounds). For the Burst execu
 | scripts/contracts/hit_event.gd | **contract change, needs the lead's OK**: one field `var push: float = NAN` (NAN: from the school's element.push) and `"push"` in to_dict, so the executor can pass the spell's push (subject + payload, polarity sign, perfect). Without it: the school's own push only (an air payload does not push more, no pull) |
 | data/tuning.json | `knockback.*` (added with this doc) |
 | scripts/fighter/fighter.gd | nothing (unless section 3 needs `reel`) |
+| scripts/spells/knockback.gd (runes, with the rune executor) | `rune_ward_k(f, pitch)`: the Ward against a rune, judged by the glyph below and his view's pitch (2.10), not `ward_k(f, dir)`; `rune_push(f, rune, P, glyph, ctx)`: the dir spec (vec, lift as a sine, at, when) as impulses, `rune.air_vy_max` for air alone; the ledge lip (`rune.ledge_lip_m`) on every flight a rune starts |
 
 Branch etiquette: body/sever-anything works in apply_hit's sever side, body/voxel-loss in SpellHits.hit_dict and apply_hit. The
 hooks above are one line each, in SpellHits.apply (above apply_hit's call) and HitQueue.push_area: merge-friendly.
@@ -308,6 +349,11 @@ reach, then `Knockback.blast_loose(ev, holder)` once.
   Plus the gate's existing suites in chunks (the hooks touch the hit path): test_inner_flesh, test_organs, test_brain,
   test_arm_cracks, test_torn_off, test_bleed_out, test_landing, test_downs, test_breakable, and the P3-1 hit suites
   (test_ordan_spell_hits, test_ordan_spell_never_hollow, test_verify_p3_1).
+- Runes on the body (gate, with the rune executor; not built yet): trip pitches the trunk forward along his step (face down) and skid
+  backward (on his back) for the same k; necromancy's down drops the trunk at least 0.3 m with under 0.2 m of travel; blades' shear turns
+  the trunk at least 45 degrees with under 0.3 m of travel; arcane's ring_out and sound's away topple him opposite ways; a great air rune
+  lifts the trunk >= 1.6 m and no other rune past 1.1 m; a rune throw at the cap toward a chasm stops at the lip; the hung foe struck
+  mid-hang is not thrown afterwards.
 - The audit probe re-run after the build: its table must land in section 2.4's targets; renders for Guy (one at a time):
   small / medium / great bolt side by side, a Burst at three distances, a bolt in a jump, TK beside air, a wizard thrown into the
   wood screen.
