@@ -535,6 +535,13 @@ func _video(dt: float) -> void:
 	if _rt >= _slow_until and sub != null and sub.text.ends_with("  (slow motion)"):
 		sub.text = sub.text.trim_suffix("  (slow motion)")
 	var w: Wizard = wizards[0]
+	# (The last cut done: quit once its hold is over. Checked first: below, the next frame went on filming the last cut,
+	# and a movie never ended until its timeout killed it.)
+	if _end_at >= 0.0:
+		if t >= _end_at:
+			Physique.forced = ""
+			get_tree().quit(0)
+		return
 	var only := OS.get_environment("PHASE")   # (one cut of VIDEO only, on a whole wizard: the video made in pieces, for the memory)
 	if only != "" and _phase < 0:
 		_phase = int(only) - 1
