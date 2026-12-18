@@ -613,7 +613,7 @@ static func spell_name(subject: String, payload: String, form: String, reversed:
 ## The parts a spell name is made of, as English part keys (each one a line of i18n/spells/catalog.json):
 ##   size: "Great" or ""     inverse: bool ("Inverse ...": a reversed subject whose form has no reversed noun)
 ##   main: the modifier: [one key] (a school adjective, a combo or an order rule name, a double's name) or [subject adj,
-##         payload adj] (a plain pair of the matrix: "Fire-Iron")
+##         payload adj] (a plain pair of the matrix: "Fire-Shock")
 ##   main_kind: "school" (no payload) | "order" | "combo" (a named reaction) | "double" (a school then itself) | "pair"
 ##   third: a read third glyph's adjective or ""     noun: the form's noun ("Lance", or the reversed noun "Pit")
 static func name_parts(subject: String, payload: String, form: String, reversed: bool, third: String = "",

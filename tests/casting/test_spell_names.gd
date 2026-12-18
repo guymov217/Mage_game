@@ -31,7 +31,7 @@ const SAMPLES := [
 	["water", "ice", "wall", false, "", S.LARGE, "Great Freezing Wall"],
 	["water", "earth", "rune", false, "", S.SMALL, "Mud Snare"],
 	["earth", "telekinesis", "beam", false, "", S.MEDIUM, "Hurled Stone Ray"],
-	["ice", "earth", "bolt", false, "", S.MEDIUM, "Frost-Stone Lance"],
+	["blades", "water", "bolt", false, "", S.MEDIUM, "Razor-Water Lance"],
 	["water", "", "wall", false, "", S.MEDIUM, "Water Wall"],
 	["ice", "", "rune", false, "", S.SMALL, "Frost Snare"],
 	["air", "", "beam", false, "", S.MEDIUM, "Wind Ray"],
@@ -270,7 +270,9 @@ func test_word_order_and_agreement() -> void:
 	var great := SAMPLES[1] as Array
 	var pit := SAMPLES[2] as Array
 	var inverse := SAMPLES[3] as Array
-	var pair := SAMPLES[10] as Array
+	# a plain pair's combining forms (two school adjectives): the parts the matrix gives a plain pair, built directly since
+	# frost then stone became the reaction Hailstone in the second pass of "מטריצת השילובים"
+	var pair := {"size": "", "inverse": false, "main": ["Frost", "Stone"], "main_kind": "pair", "third": "", "noun": "Lance"}
 	var want := [
 		["ru", great, "Великое огненное копьё"], ["ru", pit, "Великая каменная яма"], ["ru", pair, "Ледяно-каменное копьё"],
 		["uk", great, "Великий вогняний спис"], ["pl", great, "Wielka ognista włócznia"], ["pl", pit, "Wielka kamienna jama"],
@@ -282,7 +284,8 @@ func test_word_order_and_agreement() -> void:
 		["ko", great, "거대한 화염의 창"], ["ko", pair, "냉기와 암석의 창"], ["th", great, "มหาหอกเพลิง"], ["th", inverse, "หอกเพลิงพลิกกลับ"],
 	]
 	for w: Array in want:
-		eq(SpellNames.render(_parts(w[1]), String(w[0])), String(w[2]), String(w[0]))
+		var parts: Dictionary = w[1] if w[1] is Dictionary else _parts(w[1])
+		eq(SpellNames.render(parts, String(w[0])), String(w[2]), String(w[0]))
 	# Korean particle by the last syllable: 와 after a vowel (증기와), 과 after a final consonant (화염과)
 	eq(SpellNames.render(Grammar.name_parts("water", "ice", "bolt", false, "", S.MEDIUM), "ko"), "빙결의 창", "ko combo")
 	check(SpellNames._final_consonant("화염") and not SpellNames._final_consonant("증기"), "ko final consonant")
