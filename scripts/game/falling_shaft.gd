@@ -291,6 +291,7 @@ func _crush(state: PhysicsDirectBodyState3D, part: VoxelPart, at: Vector3, lv0: 
 	crush_raw[f.get_instance_id()] = raw
 	var ev := HitEvent.new()
 	ev.kind = "blunt"
+	ev.can_sever = false   # (the map's own falling stone is no player's spell: it breaks, it never severs, DESIGN "מלכודות במפות לא כורתות")
 	ev.point = at
 	ev.velocity = v
 	ev.mass_kg = J / maxf(v.length(), 0.001)

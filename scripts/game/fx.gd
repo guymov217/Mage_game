@@ -42,6 +42,14 @@ func _init(headless_ := false) -> void:
 ## there and then: 30 ms and more each. (Kept from then on, as they were: _process_mats,
 ## _draw_meshes, _textures.)
 static var _warm := false
+## (Ordan) The blood a cut throws, as a wizard's game draws it (Wizard.stage sets these before the first is drawn; 1, 0,
+## none: Wrecksmith's): its drops this many times their size (no bigger than his fine voxels: drops the size of his
+## coarse voxels streamed out as strings of beads), lifted by this much of their own colour as light, and this red when
+## they leave him (dull brown-orange under the torches, they read as dirt from 12 m).
+const BLOOD_KINDS := ["blood", "spurt", "stream", "drip"]
+static var blood_drop_k := 1.0
+static var blood_glow := 0.0
+static var blood_red := Color(0, 0, 0, 0)
 static func warm() -> void:
 	if _warm:
 		return
@@ -224,6 +232,8 @@ static func _process_mat(kind: String) -> ParticleProcessMaterial:
 		pm.scale_curve = ct2
 	var g := Gradient.new()
 	var col: Color = k.color
+	if kind in BLOOD_KINDS and blood_red.a > 0.0:
+		col = Color(blood_red.r, blood_red.g, blood_red.b, col.a)
 	g.set_color(0, col)
 	g.set_color(1, Color(col.r, col.g, col.b, 0.0) if kind != "blood" else Color(col.r * 0.6, 0, 0, 0.8))
 	if kind == "blastfire":
@@ -312,10 +322,10 @@ static func _draw_mesh(kind: String) -> Mesh:
 		# Little voxels: blood, sparks, embers, fire, poison, chips and confetti fly as cubes,
 		# the glowing ones lit in their own colour as it changes.
 		mesh = BoxMesh.new()
-		(mesh as BoxMesh).size = Vector3.ONE * k.size[0]
+		(mesh as BoxMesh).size = Vector3.ONE * k.size[0] * (blood_drop_k if kind in BLOOD_KINDS else 1.0)
 		var vm := ShaderMaterial.new()
 		vm.shader = load("res://shaders/voxel_particle.gdshader")
-		vm.set_shader_parameter("emit", float(k.get("emit", 0.0)))
+		vm.set_shader_parameter("emit", float(k.get("emit", blood_glow if kind in BLOOD_KINDS else 0.0)))
 		vm.set_shader_parameter("roughness", 0.3 if kind in ["blood", "drip", "acid", "poison", "poisondrip"] else 0.6)
 		mesh.material = vm
 		_draw_meshes[kind] = mesh

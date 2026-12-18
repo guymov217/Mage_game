@@ -3,11 +3,13 @@ extends Node3D
 ## (HitEvent kind "cut" with its edge line, through SpellHits.apply) on wizards in the courtyard at night.
 ##   SHOT_DIR=dir   where the PNGs go (required for MODE=sheet)
 ##   MODE=sheet     ANG=across|obl30|behind: three wizards in a row lose the seven parts (hand at the wrist, forearm, upper
-##                  arm, foot at the ankle, shin, thigh, head at the neck); then a still of each, framed on both ends (the
-##                  stump on him and the piece on the ground): sever_<ang>_<part>.png
-##   MODE=video     one wizard: a hand at the wrist (oblique), the other forearm (level), a leg at the thigh (from behind),
-##                  the head at the neck (oblique), each cut drawn as a pale blade sweeping along its line, the camera close,
-##                  a caption per cut; run with --write-movie.
+##                  arm, foot at the ankle, shin, thigh, head at the neck); then three stills of each: both ends (the
+##                  stump on him, his skirt put aside for a leg's; the piece on the ground) and the cut edge on, the blade's
+##                  plane drawn across the piece's cut face as a pale line: sever_<ang>_<part>_{stump,piece,profile}.png. ANG also takes
+##                  oblN / upN / tiltN / front (as test_ordan_sever_any).
+##   MODE=video     one wizard, each of the seven parts in turn (VIDEO: angles of their own; the head standing), each cut drawn
+##                  as a pale blade sweeping along its line, the camera close and kept out of him and above the floor, a
+##                  caption per cut; run with --write-movie.
 ##   PHASE=k        (MODE=video) only cut k of the video (0 also shows the title card), on a whole wizard: the video is
 ##                  rendered in pieces and joined, for the memory.
 ##   GROUPS=0146,23,5 (MODE=sheet) the SHEET rows each wizard loses (several to a wizard, never two of one limb)
@@ -31,12 +33,20 @@ const FWD := Vector3(1.0, 0.0, 0.0)
 const RIGHT := Vector3(0.0, 0.0, -1.0)
 const SLOW := 0.3        # (the video: the moment a part comes off, played this slow for SLOW_S seconds of the movie)
 const SLOW_S := 1.6
+const CAM_MIN := 0.7     # (the sheet: no camera nearer a cut face than this, m: closer, it sat inside his shin)
+const PROFILE_DIST := 0.7
+const ROBE_OFF_M := 0.03    # (the sheet: his trunk's cloth further than this off its box, below his waist, is his skirt)   # (the sheet: the edge-on still of a cut, from this far, m)
+const PROFILE_LINE_M := 0.36   # (and the line of the plane drawn across it, this long)
+const CAM_CLEAR := 0.8   # (the video: the camera keeps this far (m, level) from his trunk's middle, never inside him)
+const CAM_FLOOR := 0.45  # (and this high over the floor)
 const LIFT := 0.35       # (the sheet: how high his held trunk is lifted for the photos)
 const SPEED := 22.0
 const J := 60.0
 const SHEET := [["hand", "L"], ["fore", "R"], ["upper", "L"], ["foot", "R"], ["shin", "L"], ["thigh", "R"], ["head", ""]]
 const VIDEO := [["hand", "L", "obl30", "A hand off at the wrist - an oblique cut"], ["fore", "R", "across", "A forearm off - a level cut"],
-	["thigh", "L", "behind", "A leg off at the thigh - a cut from behind"], ["head", "", "obl30", "The head off at the neck - an oblique cut: death, the round ends"]]
+	["upper", "L", "obl45", "An arm off above the elbow - a steep cut"], ["foot", "R", "across", "A foot off at the ankle - a level cut"],
+	["shin", "L", "obl30", "A leg off below the knee - an oblique cut"], ["thigh", "L", "behind", "A leg off at the thigh - a cut from behind"],
+	["head", "", "tilt30", "The head off at the neck - a slanted cut, standing: death, the round ends"]]
 
 
 func _ready() -> void:
@@ -144,12 +154,21 @@ func _setup(f: Fighter, slot: String, side: String, a: String) -> Dictionary:
 			c += lps[i]
 			n += 1
 	c /= float(maxi(1, n))
+	# (As test_ordan_sever_any._ve: "oblN" the way slants N degrees down, "upN" up; "tiltN" the edge tilted N degrees down to
+	# his front; "behind" / "front" from his back / his front.)
 	var v: Vector3 = S
 	var e: Vector3 = F
-	if a == "obl30":
-		v = (S * cos(deg_to_rad(30.0)) + dn * sin(deg_to_rad(30.0))).normalized()
+	if a.begins_with("obl") or a.begins_with("up"):
+		var r := deg_to_rad(float(a.trim_prefix("obl").trim_prefix("up")))
+		v = (S * cos(r) + dn * sin(r) * (1.0 if a.begins_with("obl") else -1.0)).normalized()
+	elif a.begins_with("tilt"):
+		var r := deg_to_rad(float(a.trim_prefix("tilt")))
+		e = (F * cos(r) + dn * sin(r)).normalized()
 	elif a == "behind":
 		v = F
+		e = S
+	elif a == "front":
+		v = -F
 		e = S
 	var np := e.cross(v).normalized()
 	var best := INF
@@ -192,7 +211,14 @@ func _strike(s: Dictionary) -> Dictionary:
 		s.off = s.blows
 		# (The plane the spell cut along, kept in the host's frame for the stump and in the piece's for its face: _shots.)
 		if host != null and is_instance_valid(host):
-			s.np_host = host.global_transform.basis.orthonormalized().inverse() * np_w
+			var hinv := host.global_transform.basis.orthonormalized().inverse()
+			s.np_host = hinv * np_w
+			s.e_host = hinv * (w[2] as Vector3)
+			s.v_host = hinv * (w[1] as Vector3)
+			s.at_host = host.global_transform.affine_inverse() * (w[0] as Vector3)
+			if p.has_meta("cut_face"):
+				var cf: Vector3 = host.global_transform * (p.get_meta("cut_face") as Vector3)
+				print("PLANE %s%s face %.3f m off the blade's plane" % [s.slot, s.side, absf((cf - (w[0] as Vector3)).dot(np_w))])
 		s.np_part = (s.e as Vector3).cross(s.v as Vector3).normalized()
 	return res
 
@@ -271,22 +297,31 @@ func _physics_process(dt: float) -> void:
 
 
 func _shots() -> void:
+	# (The stills: the blood in the air and dripping off him put away first, so the drops do not stand over the cut faces;
+	# the stains stay. The video shows the blood fly.)
+	for ps in find_children("*", "GPUParticles3D", true, false):
+		(ps as GPUParticles3D).visible = false
 	for s: Dictionary in cases:
 		var nm := "sever_%s_%s%s" % [ang, s.slot, s.side]
 		var f: Fighter = s.f
 		var faces := _faces(s)
 		var dist := 0.85 if s.slot in ["hand", "foot"] else (1.0 if s.slot in ["fore", "head"] else (1.2 if s.slot in ["upper", "shin"] else 1.5))
-		for k in 2:
+		# (A leg's stump is under his skirt: the skirt is put out of the way for its stills, and back after.)
+		var hid := _robe_off(f) if s.slot in ["foot", "shin", "thigh"] else []
+		for k in 3:
+			if k == 2:
+				await _profile(s, nm)
+				continue
 			var fc: Array = faces[k]
 			# (A three-quarter view onto the cut face, the part's shape beside it: the face, and the piece whole.)
 			var d := ((fc[1] as Vector3).normalized() + FWD * 0.7 + RIGHT * 0.35).normalized()
 			var look: Vector3 = fc[0]
 			if k == 1:
 				look = look.lerp(_centre(s.p), 0.4)
-			var dk := dist
+			var dk := maxf(CAM_MIN, dist * 0.7) if k == 0 else dist   # (the stump on him: closer, it was a speck by his side)
 			if k == 0 and (fc[1] as Vector3).normalized().y < -0.3:
 				# (A stump facing down - under the sleeve or the skirt - is seen from beneath it, close in.)
-				dk = clampf((look.y - 0.12) / 0.95, 0.3, dist)
+				dk = clampf((look.y - 0.12) / 0.95, CAM_MIN, dist)
 			var lo_y := (0.12 - look.y) / dk   # (the camera stays above the floor)
 			if d.y < lo_y:
 				d.y = lo_y
@@ -301,6 +336,8 @@ func _shots() -> void:
 			var img := get_viewport().get_texture().get_image()
 			if img != null and shot_dir != "":
 				img.save_png(shot_dir.path_join(nm + ("_stump" if k == 0 else "_piece") + ".png"))
+		for hp: Array in hid:
+			FineBody.show_cells(hp[0], hp[1], true)
 		print("SHOT %s off=%d blows=%d state=%s" % [nm, int(s.off), int(s.blows), f.state])
 	# (The row as a whole, from the front and above.)
 	var mid := AT + Vector3(0, 0.9, 0)
@@ -312,6 +349,65 @@ func _shots() -> void:
 		im.save_png(shot_dir.path_join("sever_%s_row_%s.png" % [ang, OS.get_environment("ONLY").replace(",", "")]))
 	Physique.forced = ""
 	get_tree().quit(0)
+
+
+## His loose robe below the waist (the skirt's shares on his trunk and his legs) not drawn, for a still of a leg's stump:
+## [[part, the cells put away]] to draw again (only those that were drawn).
+func _robe_off(f: Fighter) -> Array:
+	var out := []
+	for pn in ["torso", "thighL", "thighR", "shinL", "shinR"]:
+		var a: VoxelPart = f.torso if pn == "torso" else f.by_name.get(pn)
+		if a == null or not is_instance_valid(a) or a.severed:
+			continue
+		var gone: Dictionary = a.fine.get("gone", {})
+		var cells := []
+		var x0: Array = a.fine.get("xf0", a.fine.get("xf", []))
+		for c in FineBody.loose_cloth(a, ROBE_OFF_M if pn == "torso" else -1.0):
+			# (The trunk's: only its skirt, below his waist, not the robe over his chest and back.)
+			if not gone.has(c) and (pn != "torso" or a.to_global((x0[c] as Transform3D).origin).y < f.torso.global_position.y):
+				cells.append(c)
+		FineBody.show_cells(a, cells, false)
+		out.append([a, cells])
+		print("ROBE OFF %s: %d fine voxels" % [pn, cells.size()])
+	return out
+
+
+## The cut seen edge on (the sheet's third still of a part): the piece that came off, laid on the floor, seen along the
+## blade's edge line (square to the limb and to the blade's way), the plane the spell cut along drawn across it as a thin
+## pale line through its cut face (seen edge on, a plane is a line): the cut face lies on it, at whatever angle the blow
+## came. (On him the stump is under his sleeve or his skirt; the piece lies clear.)
+func _profile(s: Dictionary, nm: String) -> void:
+	var p: VoxelPart = s.p
+	var pb := p.global_transform.basis.orthonormalized()
+	var e: Vector3 = (pb * (s.e as Vector3)).normalized()
+	var v: Vector3 = (pb * (s.v as Vector3)).normalized()
+	var n: Vector3 = e.cross(v).normalized()
+	var at: Vector3 = (_faces(s)[1] as Array)[0]
+	# (From the side of the edge line nearer the row's camera, a touch above the floor.)
+	var from := e if e.dot(FWD) >= 0.0 else -e
+	from.y = maxf(from.y, 0.15)
+	from = from.normalized()
+	if (at + from * PROFILE_DIST).y < 0.12:
+		from.y += (0.12 - (at + from * PROFILE_DIST).y) / PROFILE_DIST
+		from = from.normalized()
+	var line := MeshInstance3D.new()
+	var bm := BoxMesh.new()
+	bm.size = Vector3(PROFILE_LINE_M, 0.004, 0.01)
+	line.mesh = bm
+	var m := StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.albedo_color = Color(0.55, 0.95, 1.0)
+	line.material_override = m
+	add_child(line)
+	line.global_transform = Transform3D(Basis(v, n, e), at)
+	_frame_on(at, from, PROFILE_DIST, 0.0, 0.0)
+	key.position = at + (cam.position - at).normalized() * 1.8 + Vector3(0, 1.0, 0)
+	for q in 4:
+		await RenderingServer.frame_post_draw
+	var img := get_viewport().get_texture().get_image()
+	if img != null and shot_dir != "":
+		img.save_png(shot_dir.path_join(nm + "_profile.png"))
+	line.queue_free()
 
 
 ## The middle of a part's live voxels (world).
@@ -469,11 +565,37 @@ func _video(dt: float) -> void:
 	var ends := _ends(s)
 	var wv := _world(s)
 	var front: Vector3 = w.f.torso.global_transform.basis.orthonormalized() * Vector3(0, 0, 1)
-	var from := (front * 0.8 - (wv[1] as Vector3) * 0.7 + Vector3.UP * 0.45)
+	# (From his front and the limb's outer side, against the blade's way and a little above: square on, a cut from
+	# behind was watched from straight above, the robe and his arms in the way.)
+	var out: Vector3 = p.global_position - w.f.torso.global_position
+	out.y = 0.0
+	out = out.normalized() if out.length() > 0.05 else w.f.torso.global_transform.basis.orthonormalized() * Vector3(1, 0, 0)
+	var way: Vector3 = wv[1]
+	way.y = 0.0
+	var from := front * 0.7 + out * 0.6 - way * 0.35 + Vector3.UP * (0.15 if s.slot in ["thigh", "shin", "foot"] else 0.35)
 	var dist := 1.7 if s.slot == "thigh" else 1.15
 	if p.severed:
-		var mid: Vector3 = ((ends[0] as Vector3) + (ends[1] as Vector3)) * 0.5
-		_frame_on(mid, from, maxf(dist, (ends[0] as Vector3).distance_to(ends[1]) * 1.5 + 0.4), 2.5, dt)
+		# (Off: the camera stays on the side it watched the cut from, steps back as the piece leaves the stump so both stay
+		# in frame, and keeps above the floor and out of him: it followed the middle of the two ends into his trunk and,
+		# with the head rolling away, under the floor.)
+		if not _sweep.has("cam0"):
+			_sweep["cam0"] = cam.position
+		var e0: Vector3 = ends[0]
+		var e1: Vector3 = ends[1]
+		var mid := e0.lerp(e1, 0.5)
+		var side: Vector3 = (_sweep.cam0 as Vector3) - e0
+		side.y = maxf(side.y, 0.25 * side.length())
+		var want := e0 + side.normalized() * clampf(e0.distance_to(e1) * 1.4 + 0.8, dist, 3.4)
+		var trunk: Vector3 = w.f.torso.global_position
+		var off := want - trunk
+		off.y = 0.0
+		if off.length() < CAM_CLEAR:
+			want += off.normalized() * (CAM_CLEAR - off.length()) if off.length() > 0.001 else front * CAM_CLEAR
+		want.y = maxf(want.y, CAM_FLOOR)
+		cam.position = cam.position.lerp(want, 1.0 - exp(-2.0 * dt / maxf(0.05, Engine.time_scale)))
+		if cam.position.distance_to(mid) > 0.05:
+			cam.look_at(mid)
+		key.position = cam.position + Vector3(0, 0.6, 0) + (mid - cam.position) * 0.3
 	else:
 		_frame_on(wv[0], from, dist, 4.0, dt)
 	# A blow every 0.9 s: the blade sweeps in along its line for 0.3 s and lands.

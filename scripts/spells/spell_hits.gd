@@ -89,7 +89,8 @@ static func edge_line(ev: HitEvent, dir: Vector3) -> Vector3:
 
 ## Whether `ev` has severed a part already (DESIGN "קסם אחד כורת לכל היותר זרוע אחת", every part now): then its other
 ## blows, on this wizard or another, may break but not take off. Kept on the event object itself (its meta, never a field of
-## the contract): one Burst's event is queued for many parts and wizards, and goes when the spell does.
+## the contract: "severed_part", and "touched", the parts it has struck): one Burst's event is queued for many parts and
+## wizards, and goes when the spell does.
 static func severed_once(ev: HitEvent) -> bool:
 	return ev.has_meta(&"severed_part")
 
@@ -125,17 +126,71 @@ static func area(ev: HitEvent, f: Fighter) -> Array:
 static func apply(ev: HitEvent, f: Fighter, part: VoxelPart, J := -1.0, face: Variant = null, sever := true) -> Dictionary:
 	if f == null or not is_instance_valid(f) or part == null or not is_instance_valid(part):
 		return {}
-	var h := hit_dict(ev, part, J, face, sever and not severed_once(ev))
+	# (One spell is one blow on each part it reaches: a Burst's several shares on one part, or its blow on a part it has already
+	# struck, do not make the first stage and the second of the two (DESIGN "כריתה דורשת שני שלבים"): what it struck once it
+	# may not take off.)
+	var touched: Dictionary = ev.get_meta(&"touched", {})
+	var key := part.get_instance_id()
+	var h := hit_dict(ev, part, J, face, sever and not severed_once(ev) and not touched.has(key))
+	touched[key] = true
+	ev.set_meta(&"touched", touched)
 	var res: Dictionary = {}
 	if float(h.impulse) > 0.0:
 		res = f.apply_hit(part, h)
 		if not (res.get("severed", []) as Array).is_empty():
 			ev.set_meta(&"severed_part", String((res.severed as Array)[0].part_name))   # (one spell, one part: severed_once)
+			if not f.sever_rules.is_empty():
+				send_off((res.severed as Array)[0], h)
 		if ev.radius_m > 0.0 and f.alive and (part == f.torso or part == f.head) and float(h.impulse) >= Tuning.f("spell.blast_shock_min_J"):
 			f.blast_shock(part, float(h.impulse))   # (the shock goes through the trunk and the skull: Throwables.blast)
 	var at: Vector3 = h.point
 	res["side"] = element_side(ev, f, part, at)
 	return res
+
+
+## A part a spell has just taken off a wizard leaves along the blow's way (wizard.sever_push_mps, a little out from him and
+## up) turning about the blade's edge line (wizard.sever_spin_rps), so a gap opens between it and the stump within a few
+## frames and it lands clear of him, not in a heap under him (read from 12 m).
+static func send_off(p: Variant, h: Dictionary) -> void:
+	if not (p is VoxelPart) or not is_instance_valid(p):
+		return
+	var part := p as VoxelPart
+	var way: Vector3 = (h.get("dir", Vector3.ZERO) as Vector3)
+	way.y = maxf(way.y, 0.0)
+	var out: Vector3 = part.global_position - (part.parent_part.global_position if part.parent_part != null and is_instance_valid(part.parent_part) else part.global_position)
+	out.y = 0.0
+	var go := way.normalized() + (out.normalized() * 0.5 if out.length() > 0.001 else Vector3.ZERO) + Vector3.UP * 0.35
+	part.linear_velocity += go.normalized() * Tuning.f("wizard.sever_push_mps")
+	var ax: Vector3 = h.get("axis", Vector3.ZERO)
+	if ax.length() > 0.001:
+		part.angular_velocity += ax.normalized() * Tuning.f("wizard.sever_spin_rps") * TAU
+	_cut_flash(part, h)
+
+
+## A bright line along the blade's edge where a part came off, for a frame or two (wizard.cut_flash_s): the moment it
+## goes reads at 12 m. Drawing only (none in a game with no screen).
+static func _cut_flash(part: VoxelPart, h: Dictionary) -> void:
+	if Fx.current == null or Fx.current.headless or not part.is_inside_tree():
+		return
+	var ax: Vector3 = h.get("axis", Vector3.ZERO)
+	var way: Vector3 = h.get("dir", Vector3.ZERO)
+	if ax.length() < 0.001 or way.length() < 0.001:
+		return
+	ax = ax.normalized()
+	way = (way - ax * way.dot(ax)).normalized()
+	var mi := MeshInstance3D.new()
+	var bm := BoxMesh.new()
+	var ln := Tuning.f("wizard.cut_flash_m")
+	bm.size = Vector3(ln, 0.006, 0.006)
+	mi.mesh = bm
+	var m := StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.albedo_color = Color(1.0, 0.93, 0.88)
+	mi.material_override = m
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	Fx.current.add_child(mi)
+	mi.global_transform = Transform3D(Basis(ax, way.cross(ax).normalized(), way), h.get("point", part.global_position))
+	part.get_tree().create_timer(Tuning.f("wizard.cut_flash_s"), true, true).timeout.connect(mi.queue_free)
 
 
 ## The element's side of a hit on `part` at `at` (no blow): what the spell's matter does to the body it touches.

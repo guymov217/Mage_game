@@ -634,6 +634,38 @@ static func parted(c: VoxelPart) -> void:
 			_guest_set(c, m2[j], false)
 	shells_due(c)
 
+## (Ordan) A leg cut off a robed wizard: the loose skirt it drew (cloth further than its build's shell_max off its box,
+## FineBody._shell_map) is not carried off with it as a rigid block of robe - the skirt tears there, its share on the
+## leg left behind (not drawn); the fitted cloth round the leg goes with the leg. Drawing only (CLAUDE.md: cloth damage
+## never reads as a wound; the skirt is cloth, not a box). Returns how many fine voxels were let go.
+static func skirt_tears(c: VoxelPart) -> int:
+	var loose := loose_cloth(c)
+	if not loose.is_empty():
+		_guest_set(c, loose, false)
+	return loose.size()
+
+## (Ordan) The fine voxels of part `c`'s drawing that hang further than `out_m` (m; < 0: its build's shell_max) off its
+## box: a wizard's loose cloth (his skirt, a wide sleeve), not skin on flesh. Empty where the build has no shell_max.
+static func loose_cloth(c: VoxelPart, out_m := -1.0) -> Array:
+	var fa: Dictionary = c.fine
+	var loose := []
+	if fa.is_empty() or not fa.has("xf"):
+		return loose
+	var mx := out_m * c.part_scale if out_m >= 0.0 else float((fa.get("d", {}) as Dictionary).get("shell_max", INF)) * c.part_scale
+	if mx == INF:
+		return loose
+	var over: PackedInt32Array = fa.get("over", PackedInt32Array())
+	var x0: Array = fa.get("xf0", fa.xf)
+	for s in over:
+		if _box_away((x0[s] as Transform3D).origin, c.half_ext) > mx:
+			loose.append(s)
+	return loose
+
+## (Ordan) Fine voxels `cells` of part `a` drawn (`there`) or not: the show probes' stills put a wizard's robe out of the
+## way of a cut face for a photo, and back (the drawing only).
+static func show_cells(a: VoxelPart, cells: Array, there: bool) -> void:
+	_guest_set(a, cells, there)
+
 ## --- Shells: colliders where the skin is --------------------------------------------------------------
 ## A man's sculpt stands out of the boxes his parts are made of: the deltoids and the trapezius, the
 ## slope from his neck to his shoulder, are drawn four to nine centimetres outside every collider he

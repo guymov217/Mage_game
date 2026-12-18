@@ -474,9 +474,15 @@ void fragment() {
 		c = mix(c, c * 1.22 + vec3(0.025), hone * 0.6);
 	}
 	if (inward > 0.5) {
-		// (Skin seen from inside him: the flesh, in its fibres. inner_flesh.)
-		c = to_linear(vec3(0.72, 0.08, 0.065)) * (0.85 + 0.3 * seed);
-		k = 9;
+		if (k == 1 || k == 2) {
+			// (A robe's, a sleeve's, a boot's or the hat's cloth seen from inside: its own dark lining, never flesh - a cut
+			// sleeve's cuff read as a ring of raw meat. Cloth damage never reads as a wound: CLAUDE.md.)
+			c *= 0.3 + 0.08 * seed;
+		} else {
+			// (Skin seen from inside him: the flesh, in its fibres. inner_flesh.)
+			c = to_linear(vec3(0.72, 0.08, 0.065)) * (0.85 + 0.3 * seed);
+			k = 9;
+		}
 	}
 	ALBEDO = c;
 	ROUGHNESS = clamp(ROUGH[k] + 0.08 * (seed - 0.5) - 0.1 * hone, 0.02, 1.0);
@@ -503,7 +509,7 @@ void fragment() {
 			EMISSION += max(vec3(0.0), WOUND_RED_FLOOR - c) * bare_glow;
 		}
 	}
-	if (inward > 0.5) {
+	if (inward > 0.5 && k == 9) {
 		EMISSION += c * inner_flesh;
 	}
 	if (k == 0) {
