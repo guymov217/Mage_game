@@ -199,9 +199,10 @@
    "earth": 1.5,
    "air": 1.0,
    "ice": 0.45,
-   "telekinesis": 0.6
+   "telekinesis": 0.6,
+   "mps": 4.0
   },
-  "doc": "bible 4.5 / CLAUDE.md every hit knocks back: the burst is an area HitEvent of the trigger radius under the feet; its momentum (N s) x the school's (earth's spikes the hardest; ice grips more than it strikes); its point this far under the floor, so the push goes up",
+  "doc": "bible 4.5 / CLAUDE.md every hit knocks back: the burst is an area HitEvent of the trigger radius under the feet; its momentum (N s) x the school's (earth's spikes the hardest; ice grips more than it strikes); its point this far under the floor, so the push goes up; mps: the burst's speed at the contact (momentum J = mass x mps, the HitEvent's velocity straight up)",
   "impl": true
  },
  "rune.fps_step": {
@@ -214,7 +215,7 @@
    "inner": 5,
    "ring_k": [
     0.25,
-    0.7
+    0.92
    ],
    "h_k": [
     0.45,
@@ -249,11 +250,10 @@
  },
  "rune.water": {
   "value": {
-   "col_r_k": 0.26,
+   "col_r_k": 0.3,
    "rise": 7,
    "hold": 3,
    "crest_rows": 2,
-   "band_every": 5,
    "band_speed": 2,
    "wobble": 0.08,
    "wobble_hz": 3.0,
@@ -271,17 +271,23 @@
    ],
    "e_band": 0.55,
    "e_crest": 1.25,
-   "e_splash": 1.1
+   "e_splash": 1.1,
+   "flare_k": [
+    0.75,
+    1.4
+   ],
+   "rag": 0.35,
+   "foam": 0.14
   },
-  "doc": "bible 4.5 water = a geyser that falls back (2.2 water: a heavy dark body with a white crest, everything falls at g -9.8, never a clean white rim): the column shoots up in 7 frames, its crest breaks into a ragged crown of sheets, the column falls back under gravity and splashes in broken arcs",
+  "doc": "bible 4.5 water = a geyser that falls back (2.2 water: a heavy dark body with a white crest, everything falls at g -9.8, never a clean white rim): the column shoots up in 7 frames, its crest breaks into a ragged crown of sheets, the column falls back under gravity and splashes in broken arcs; the jet flares from flare_k[0] to [1] x its radius as it climbs, its skin ragged (rag), foam streaks (foam: the share of blocks) ride up it band_speed rows a step",
   "impl": true
  },
  "rune.earth": {
   "value": {
    "spikes": 7,
    "ring_k": [
-    0.2,
-    0.75
+    0.25,
+    0.95
    ],
    "rows": [
     7,
@@ -299,9 +305,13 @@
    "flash_frames": 2,
    "flash_k": 2.5,
    "block_fill": 0.94,
-   "jitter": 0.12
+   "jitter": 0.12,
+   "seam_k": [
+    1.05,
+    0.9
+   ]
   },
-  "doc": "bible 4.5 earth = spikes of stone (2.2 earth: dark shaded blocks bound by glowing seams, 90 deg stepped, heavy): each spike rises one voxel row a frame, its seams flash once (2 frames), it stands, then sinks back row by row as it crumbles",
+  "doc": "bible 4.5 earth = spikes of stone (2.2 earth: dark shaded blocks bound by glowing seams, 90 deg stepped, heavy): each spike rises one voxel row a frame, its seams flash once (2 frames), it stands, then sinks back row by row as it crumbles; the seam core is seam_k x L (3-wide rows, 2-wide rows): only the gaps show it",
   "impl": true
  },
  "rune.air": {
@@ -335,7 +345,7 @@
    "centre": 3,
    "ring_k": [
     0.25,
-    0.8
+    0.92
    ],
    "rows": [
     4,
@@ -1403,11 +1413,11 @@
     1600,
     900
    ],
-   "lift_air_Ns": 9.0,
-   "lift_air_out_Ns": 1.5,
-   "float_tk_g_k": 1.08,
+   "lift_air_Ns": 24.0,
+   "lift_air_out_Ns": 4.0,
+   "float_tk_g_k": 1.12,
    "float_tk_s": 0.7,
-   "lift_tk_Ns": 3.0,
+   "lift_tk_Ns": 8.0,
    "caps": {
     "carve": [
      "strike",
@@ -1427,7 +1437,7 @@
     ],
     "aftermath": [
      "burst",
-     150
+     230
     ]
    },
    "burst_cap": {
@@ -1440,11 +1450,11 @@
    },
    "cams": {
     "rq": {
-     "side_m": 2.9,
-     "up_m": 2.1,
-     "front_m": 2.4,
-     "look_up_m": 0.65,
-     "fov": 52.0
+     "side_m": 1.9,
+     "up_m": 1.75,
+     "front_m": 2.0,
+     "look_up_m": 0.55,
+     "fov": 50.0
     },
     "rq_wide": {
      "side_m": 5.2,
@@ -1466,7 +1476,7 @@
     "bottom_px": 40
    }
   },
-  "doc": "lab: the Rune lab's stage (the rune 5 m in front of the caster on his aim; the foe, the dummy wizard, walks onto it from beyond and trips it), its stills' beats, cameras and captions; the burst's push on him is the area HitEvent (rune.hit), plus the lab's stand-in for the launch and the lift until P3-2 and the knockback work wire the spell's own (air: an upward impulse; telekinesis: gravity held off his parts while the lens holds)",
+  "doc": "lab: the Rune lab's stage (the rune 5 m in front of the caster on his aim; the foe, the dummy wizard, walks onto it from beyond and trips it), its stills' beats, cameras and captions; the burst's push on him is the area HitEvent (rune.hit), plus the lab's stand-in for the launch and the lift until P3-2 and the knockback work wire the spell's own (per body part: air an upward and outward impulse in N s; telekinesis a smaller one, then gravity held off his parts x float_tk_g_k while the lens holds)",
   "impl": true
  }
 }

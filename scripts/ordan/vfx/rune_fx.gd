@@ -1155,18 +1155,23 @@ static func _water_d(p: Dictionary, S: Dictionary, pal: VfxPalette) -> Dictionar
 	var rc := R * float(W.col_r_k)
 	var rows := int(top / L)
 	var eb: Array = W.e_body
+	var flare: Array = W.flare_k
 	for j in rows:
 		var wob := 1.0 + float(W.wobble) * sin(TAU * float(W.wobble_hz) * a / FPS + float(j) * 0.7)
-		var r := rc * wob
+		# (narrow where it leaves the floor, flaring as it climbs: a jet, not a pole)
+		var r := rc * wob * lerpf(float(flare[0]), float(flare[1]), float(j) / maxf(float(rows), 1.0))
 		var cnt := maxi(6, int(TAU * r / L))
 		var crest := j >= rows - int(W.crest_rows)
-		var band := (j - step * int(W.band_speed)) % int(W.band_every) == 0
 		for k in cnt:
 			var ang := TAU * (float(k) + 0.5 * float(j % 2)) / float(cnt)
-			var q := Vector3(cos(ang) * r, (float(j) + 0.5) * L, sin(ang) * r).snapped(Vector3.ONE * M * 0.5)
+			# (a ragged skin: every block sits in or out a little, so the column never draws a clean cylinder)
+			var rr := r * (1.0 + float(W.rag) * (_h(k, j, sd + 7) - 0.5))
+			var q := Vector3(cos(ang) * rr, (float(j) + 0.5) * L, sin(ang) * rr).snapped(Vector3.ONE * M * 0.5)
+			# (white water: streaks of foam riding up the jet, band_speed rows a step; never whole rings)
+			var foam := _h(k, j - step * int(W.band_speed), sd + 9) < float(W.foam)
 			if crest:
 				solid.append(_cube(q, L, pal.color("water", "core"), float(W.e_crest), 0.0))
-			elif band:
+			elif foam:
 				solid.append(_cube(q, L, pal.color("water", "accent"), float(W.e_band), 0.0))
 			else:
 				solid.append(_cube(q, L, pal.color("water", "body") if j > rows / 2 else pal.color("water", "edge"), float(eb[0]) if j > rows / 2 else float(eb[1]), 1.0, 0.5))
@@ -1251,8 +1256,10 @@ static func _earth_d(p: Dictionary, S: Dictionary, pal: VfxPalette) -> Dictionar
 					var sz := L * float(E.block_fill) * (1.0 - float(E.jitter) * hh)
 					solid.append(_cube(c0 + off, sz, shades[int(hh * 2.999)], 0.0, 1.0))
 			if w > 1 and j % int(E.seam_every) == int(E.seam_every) - 1:
-				# (the seam: a glowing core inside the row, seen only through the gaps between its blocks)
-				solid.append(_cube(c0, float(w) * L * 0.9, seam, float(E.seam_e) * (float(E.flash_k) if flash else 1.0), 0.0))
+				# (the seam: a glowing core inside the row, seen only through the thin gaps between its blocks: no bigger than
+				# the row's middle, or it would show whole through the cut-off corners)
+				var sk: Array = E.seam_k
+				solid.append(_cube(c0, L * float(sk[0] if w == 3 else sk[1]), seam, float(E.seam_e) * (float(E.flash_k) if flash else 1.0), 0.0))
 			elif w == 1 and j == now - 1 and flash:
 				solid.append(_cube(c0 + Vector3.UP * L * 0.55, L * 0.5, seam, float(E.seam_e) * float(E.flash_k), 0.0))
 	return {"solid": solid, "glow": []}
