@@ -86,6 +86,11 @@ var _glyph_pts: Array = []          # [[world position, order along the stroke 0
 var _flatten := false               # the impact is on a Ward: the burst spreads along the pane (bible 4.1 "Ward")
 var hero_k := 1.0                   # the hero layers' size scale (this bolt's body over a medium bolt's)
 var wall: WallFx = null             # form "wall": the barrier (scripts/ordan/vfx/wall_fx.gd)
+## (Wall, bible 4.4 / 4.1) what a surface the missile was stopped on does to its secondaries: (spec, key) -> spec. A wall
+## dresses the blow's dust and chunks in its own matter (foam spray on water, frost chips on ice) and caps their life;
+## unset, the secondaries are the school's own.
+var dress := Callable()
+var impact_light_k := 1.0           # (the surface's cap on the impact light: a glassy ice wall takes it locally)
 var fuse_color := Color.WHITE       # the fuse's colour (the school's edge: tests read it)
 
 
@@ -593,7 +598,7 @@ func _impact(at: Vector3, n: Vector3, scale_k: float) -> void:
 	_spawn(school + ".tail", "tail", at, n, m, "", false, 1.0, "", 6.0 / FPS)
 	_impact_school_extras(at, n, k)
 	var li: Dictionary = VfxData.school(school, "light")
-	director.lights.request("impact", pal.color(school, "light"), float(li.energy) * light_k * 1.6 * k, float(li.range) * (0.8 + 0.2 * float(size)), at + n.normalized() * 0.3,
+	director.lights.request("impact", pal.color(school, "light"), float(li.energy) * light_k * 1.6 * k * impact_light_k, float(li.range) * (0.8 + 0.2 * float(size)), at + n.normalized() * 0.3,
 		{"flicker_hz": float(li.flicker_hz), "flicker_amp": float(li.flicker_amp)})
 	if surface in ["stone", "wood", "floor"]:
 		director.decals.place(String(VfxData.school(school, "decal")), at, n, VfxData.at("vfx.size.secondary_mult", size) * 0.6 + 0.4, id)
@@ -830,10 +835,12 @@ func _update_wall(eye: Vector3) -> void:
 
 ## (Wall, bible 4.4: water, earth and ice stop a missile on their face) This missile stops at `at`: its impact plays there,
 ## on that surface, on the frame it gets there (the line it flies is the same, only shorter).
-func stop_at(at: Vector3, n: Vector3, surface_: String) -> void:
+func stop_at(at: Vector3, n: Vector3, surface_: String, dress_ := Callable(), light_k_ := 1.0) -> void:
 	to = at
 	normal = n
 	surface = surface_
+	dress = dress_
+	impact_light_k = light_k_
 	impact_f = fire_f + maxi(1, int(ceil((to - from).length() / speed * FPS)))
 
 
@@ -1097,7 +1104,8 @@ func _spawn(key: String, beat: String, anchor: Vector3, fwd: Vector3, m: float, 
 		_pending.append({"at": t + delay, "key": key, "beat": beat, "anchor": anchor, "fwd": fwd, "mult": m, "follow": follow, "school": s})
 		return
 	var sub := 0
-	for sp: Dictionary in FxRecipes.specs(key, m, pal, s, desat_k * desat):
+	for sp0: Dictionary in FxRecipes.specs(key, m, pal, s, desat_k * desat):
+		var sp: Dictionary = dress.call(sp0, key) if dress.is_valid() else sp0
 		if stream and not bool(sp.get("one_shot", true)) and not sp.has("emit_s"):
 			sp["emit_s"] = 1000.0   # (until the beat it rides ends)
 		var dl := float(sp.get("delay_s", 0.0))

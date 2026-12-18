@@ -33,7 +33,15 @@ const GAME_FX := "res://scripts/game/fx.gd"
 # no wall. When it lands: a fence of standing edge-lit blades (thin S-voxel slats, no light) that cuts what crosses it
 # and breaks into falling blades; a "blades" branch in draw(), its data block wall.blades and a row in the lab.
 
+## Seed salts (named, so two decals or two drops of one wall never share a variant).
+const SALT_DECAL := 10
+const SALT_WET := 7
+const SALT_DROP := 11
+## Wall-local axes of the wave and the blow (-Z the face the foe sees, bible 4.4 frame above).
+const FWD_L := Vector3(0, 0, -1)
+
 static var _table: Dictionary = {}
+static var _fill_mats := {}         # (earth) the stone's voxel material with its fill lift, per source tag
 
 var fx: SpellFx
 var school := "fire"
@@ -45,8 +53,8 @@ var rise0 := 0
 var rise_end := 0
 var expire_f := 0
 var break_f := -1
-var hp := 100.0
-var hp_max := 100.0
+var hp := 0.0                       # (set from wall.hp in _init)
+var hp_max := 0.0
 var state := 0
 var state_f := 0
 var hits: Array = []                # {f, x, y, z (the struck face's side), J, school}
@@ -74,6 +82,9 @@ var _shattered := false
 var _pinched := false
 var _seed := 0
 var _dt := 0.0
+var _rubble: Array = []             # (earth, ice) the Breakable pieces the blows knocked off this wall
+var _glow: Array = []               # (earth) seam cubes riding the broken chunks: {piece, local}
+var _break_x := 0.0                 # (water) where along the wall the collapse starts (the last blow, or the middle)
 
 
 func _init(owner: SpellFx) -> void:
@@ -204,9 +215,19 @@ func frame(k: int) -> void:
 		if school == "ice" and a == int(dict("wall.ice").race_frames):
 			_shatter()
 		if school == "earth" and a == int(dict("wall.earth").seam_flash_frames):
-			# (the seams flash once, 2 frames, then the stone comes apart into its chunks)
+			# (the seams flash once, 2 frames, then the stone comes apart into its chunks; the seams ride the chunks they
+			# split, still glowing, and cool in steps as they fall)
 			var E := dict("wall.earth")
-			_collapse_segments(float(E.break_J) if _by_hit else float(E.expire_J), _bdir if _by_hit else Vector3.DOWN)
+			var seams := earth_seam_points(P, {"seed": _seed, "segs": _seg_bases()})
+			var fresh := _collapse_segments(float(E.break_J) if _by_hit else float(E.expire_J), _bdir if _by_hit else Vector3.DOWN)
+			_attach_glow(seams, fresh)
+		if school == "water" and a == int(P.collapse_f) / 2:
+			# (the wave lands: the wet floor it leaves, along its front, wash_m forward; the decal outlives the effect)
+			var Wp: Dictionary = dict("wall.water").puddle
+			var wz := float(dict("wall.water").wash_m)
+			for q in int(Wp.decals):
+				var xk := (float(q) + 0.5) / float(Wp.decals) - 0.5
+				fx.director.decals.place("wet", origin + basis * Vector3(xk * float(P.L), 0.0, -wz * 0.5), Vector3.UP, float(Wp.decal_k), fx.id + SALT_WET * (q + 1))
 		if school == "telekinesis" and a == int(P.collapse_f):
 			_pinch()
 		if a == int(P.collapse_f):
@@ -248,7 +269,7 @@ func _land() -> void:
 		SpellFx._free(comet)
 		comet = null
 	if comet_rb != null:
-		fx._part(comet_rb, "fade", 0.2, {})
+		fx._part(comet_rb, "fade", float(dict("wall.comet").fade_s), {})
 		comet_rb.set_meta("wall_own", true)
 		comet_rb = null
 	fx._cue("wall_rise", origin)
@@ -260,16 +281,17 @@ func _land() -> void:
 		set(nm, s)
 	if school == "earth" or school == "ice":
 		_make_segments()
-	_emit(school + ".skirt", "skirt", Vector3(0, 0.03, 0), fwd, 1.0, "")
+	_emit(school + ".skirt", "skirt", Vector3(0, f("wall.skirt_y_m"), 0), fwd, 1.0, "")
 	var dc := dict("wall.decal")
-	for x: float in dc.at_x:
-		fx.director.decals.place(String(dc[school]), origin + basis.x * x * float(P.L) / 2.4, Vector3.UP, float(dc.size_k), fx.id + int(x * 10.0))
+	var ak: Array = dc.at_k
+	for q in ak.size():
+		fx.director.decals.place(String(dc[school]), origin + basis.x * float(ak[q]) * float(P.L), Vector3.UP, float(dc.size_k), fx.id + SALT_DECAL * (q + 1))
 	var li: Dictionary = VfxData.school(school, "light")
 	if light > 0:
 		fx.director.lights.release(light)
 	light_e = float(li.energy) * fx.light_k * f("wall.light_k")
 	light = fx.director.lights.request("travel", fx.pal.color(school, "light"), light_e, float(li.range),
-		origin + Vector3.UP * float(P.H) * 0.5 - fwd * 0.5, {"flicker_hz": float(li.flicker_hz), "flicker_amp": float(li.flicker_amp)})
+		_light_rest(), {"flicker_hz": float(li.flicker_hz), "flicker_amp": float(li.flicker_amp)})
 	if school == "air":
 		var A := dict("wall.air")
 		for sx: float in [-1.0, 1.0]:
@@ -278,7 +300,7 @@ func _land() -> void:
 			fx.add_child(dz)
 			distort.append(dz)
 	elif school == "telekinesis":
-		var dz := FxDistort.make("lens", 0.1, 0.0, fx._lens_rim(school), fx.director.low_graphics)
+		var dz := FxDistort.make("lens", float(dict("wall.telekinesis").lens_r0_m), 0.0, fx._lens_rim(school), fx.director.low_graphics)
 		fx.add_child(dz)
 		distort.append(dz)
 
@@ -290,6 +312,57 @@ func _risen() -> void:
 	_emit(school + ".idle", "idle", Vector3.ZERO, fwd, 1.0, "wall_idle")
 
 
+## Where the wall's one light rests (bible 6.11): behind its middle, or (earth) on the foe's side, lighting the stone he sees.
+func _light_rest() -> Vector3:
+	var lt := dict("wall.light")
+	var fr: Dictionary = lt.front
+	var mid := origin + Vector3.UP * float(P.H) * 0.5
+	return mid + fwd * float(fr[school]) if fr.has(school) else mid - fwd * float(lt.back_m)
+
+
+## What this wall does to the secondaries of a blow it takes (or a missile it burns or drops): spx.dress (bible 4.1 / 4.4).
+func dresser() -> Callable:
+	return dress_spec.bind(school)
+
+
+## A blow's spec dressed in the wall's matter: dust drifts down and shrinks away inside the impact beat, chunks are capped.
+static func dress_spec(sp: Dictionary, _key: String, sc: String) -> Dictionary:
+	if not bool(sp.get("matter", false)):
+		return sp
+	var D := dict("wall.dress")
+	var w: Dictionary = D.get(sc, {})
+	var out := sp.duplicate()
+	var g: Vector3 = sp.get("gravity", Vector3(0, -9.8, 0))
+	var dust := g.y > float(D.heavy_g)
+	var cols: Array = w.get("dust" if dust else "chunk", [])
+	if not cols.is_empty():
+		out["colors"] = cols.map(func(c: String) -> Color: return Color.html(c))
+	out["hero"] = 1.0
+	out["life_var"] = float(D.life_var)
+	if float(w.get("sheen", 0.0)) > 0.0:
+		out["sheen"] = float(w.sheen)
+	if dust:
+		out["life"] = minf(float(sp.get("life", 1.0)), float(D.dust_life_s))
+		out["gravity"] = Vector3(g.x, float(D.dust_gravity_y), g.z)
+		out["damping"] = maxf(float(sp.get("damping", 0.0)), float(D.dust_damping))
+		out["shrink"] = float(D.shrink)
+		out["grow_s"] = minf(float(sp.get("grow_s", 0.05)), float(out.life) * (1.0 - float(D.shrink)))
+		out["spin"] = Vector2.ZERO
+	else:
+		out["life"] = minf(float(sp.get("life", 1.0)), float(D.chunk_life_s))
+		if w.has("chunk_mix"):
+			var cm: Array = w.chunk_mix
+			out["mix"] = Vector3(float(cm[0]), float(cm[1]), float(cm[2]))
+		out["shrink"] = maxf(float(sp.get("shrink", 0.25)), float(D.shrink) * 0.5)
+	if out.has("emit_s"):
+		out["emit_s"] = minf(float(out.emit_s), float(D.dust_life_s))
+	return out
+
+
+static func dress_light_k(sc: String) -> float:
+	return float((dict("wall.dress").get(sc, {}) as Dictionary).get("light_k", 1.0))
+
+
 ## Expired (6 s) or broken (its durability gone): the school's own end, 30 frames (bible 4.4).
 func start_break(by_hit: bool, dir: Vector3) -> void:
 	if break_f >= 0 or rows <= 0:
@@ -297,6 +370,7 @@ func start_break(by_hit: bool, dir: Vector3) -> void:
 	break_f = fx.f
 	_by_hit = by_hit
 	_bdir = dir
+	_break_x = float((hits.back() as Dictionary).x) if by_hit and not hits.is_empty() else 0.0
 	fx._beat("break")
 	fx.phase = "tail"
 	fx._stop_follow("wall_idle")
@@ -313,14 +387,29 @@ func start_break(by_hit: bool, dir: Vector3) -> void:
 	# (air's three gust spirals are drawn with the wall's own cubes, _air_spirals: one mesh, inside its draw calls)
 
 
+## The crack web has run over the whole face: the slab shatters into crisp shards (the wall's own cubes, _ice_shards), the
+## Breakable slab goes with it (a shattered ice wall is no cover: it melts), and the melt leaves the wet floor.
 func _shatter() -> void:
 	_shattered = true
 	fx._beat("shatter")
 	var I := dict("wall.ice")
 	_emit("ice.collapse", "collapse", Vector3.ZERO, _bdir if _bdir.length() > 0.01 else fwd, 1.0, "")
-	_collapse_segments(float(I.shatter_J), _bdir if _bdir.length() > 0.01 else fwd)
-	for x: float in dict("wall.decal").at_x:
-		fx.director.decals.place("wet", origin + basis.x * x * float(P.L) / 2.4, Vector3.UP, 1.0, fx.id + 7 + int(x * 10.0))
+	for sg: Variant in segs:
+		if is_instance_valid(sg) and not sg.broken:
+			sg.broken = true
+			sg._gone()
+	segs = []
+	# (the chips the blows knocked off shatter with it: the burst of shards covers the frame they go)
+	var B: Variant = load(BREAKABLE) if not _rubble.is_empty() else null
+	for pc: Variant in _rubble:
+		if is_instance_valid(pc):
+			(B.pieces as Array).erase(pc)
+			(pc as Node).queue_free()
+	_rubble = []
+	var mt: Dictionary = I.melt
+	for q in int(mt.decals):
+		var xk := (float(q) + 0.5) / float(mt.decals) - 0.5
+		fx.director.decals.place("wet", origin + basis.x * xk * float(P.L), Vector3.UP, float(mt.decal_k), fx.id + SALT_WET * (q + 1))
 	if fx.director.cues.cues.has("impact_ice"):
 		fx._cue("impact_ice", origin + Vector3.UP)
 
@@ -330,13 +419,22 @@ func _pinch() -> void:
 	_pinched = true
 	var c := origin + Vector3.UP * float(P.H) * 0.5
 	_emit("telekinesis.collapse", "pinch", Vector3.ZERO, fwd, 1.0, "")
-	for r in 2:
+	_tk_rings(c, -fwd, float((dict("wall.telekinesis").ring as Dictionary).base_f), true)
+
+
+## Ripple rings (bible 4.4 telekinesis): n of them, each base_f + step_f x its index frames long, growing at the ripple
+## speed, the next delay_f later. `own`: the wall's (the pinch), else the blow's (counted on the impact).
+func _tk_rings(at: Vector3, axis: Vector3, base_f: float, own: bool) -> void:
+	var rg: Dictionary = dict("wall.telekinesis").ring
+	for r in int(rg.n):
 		var rs := VoxelShape.new()
 		rs.set_cubes(VoxelShape.release_ring("telekinesis", 1.0, fx.pal))
 		fx.add_child(rs)
-		rs.set_meta("wall_own", true)
-		fx._part(rs, "ring", (18.0 + 6.0 * float(r)) / FPS, {"r0": 0.1, "r1": VfxData.f("vfx.distort.ripple_speed_mps") * (18.0 + 6.0 * float(r)) / FPS,
-			"at": c, "axis": -fwd, "delay": float(r) * 6.0 / FPS})
+		if own:
+			rs.set_meta("wall_own", true)
+		var fr := base_f + float(rg.step_f) * float(r)
+		fx._part(rs, "ring", fr / FPS, {"r0": float(rg.r0_m), "r1": VfxData.f("vfx.distort.ripple_speed_mps") * fr / FPS,
+			"at": at, "axis": axis, "delay": float(r) * float(rg.delay_f) / FPS})
 
 
 func _collapsed() -> void:
@@ -371,7 +469,7 @@ func hit(at: Vector3, J: float, src: String, dir: Vector3) -> void:
 		fx._beat("damaged%d" % state)
 	_emit(school + ".hit", "hit%d" % hits.size(), lp + Vector3(0, 0, face * float(P.T) * 0.5), -dir, 1.0, "", true)
 	if light > 0:
-		fx.director.lights.move(light, at - dir.normalized() * 0.3)
+		fx.director.lights.move(light, at - dir.normalized() * float(dict("wall.light").hit_offset_m))
 	match school:
 		"earth", "ice":
 			var D := dict("wall." + school)
@@ -385,20 +483,21 @@ func hit(at: Vector3, J: float, src: String, dir: Vector3) -> void:
 						best = s
 			if best != null:
 				var seg: Variant = best
+				var B: Variant = load(BREAKABLE)
+				var before: int = (B.pieces as Array).size()
 				_voxel_dust_only(func() -> void: seg.struck(at, float(D.chip_J), dir))
+				# (what a blow knocks off is the wall's: ice takes it with it when it shatters)
+				_rubble.append_array((B.pieces as Array).slice(before))
 		"air":
 			var sp := VfxData.dict("vfx.air.spiral")
+			var hr: Dictionary = dict("wall.air").hit_ring
 			var rs := VoxelShape.new()
 			rs.set_cubes(VoxelShape.spiral(1.0, int(sp.arms), float(sp.turns), float(sp.r_in), float(VfxData.arr("vfx.voxel_m")[0]), fx.pal.color("air", "body"), float(VfxData.dict("vfx.body.air").impact_spiral), Vector3.BACK, fx.pal.color("air", "core")))
 			fx.add_child(rs)
-			fx._part(rs, "ring", 14.0 / FPS, {"r0": 0.1, "r1": 0.6, "at": at - dir.normalized() * 0.05, "axis": -dir.normalized(), "spin": TAU * float(sp.spin_turns)})
+			fx._part(rs, "ring", float(hr.frames) / FPS, {"r0": float(hr.r0_m), "r1": float(hr.r1_m), "at": at - dir.normalized() * float(hr.at_m), "axis": -dir.normalized(), "spin": TAU * float(sp.spin_turns)})
 		"telekinesis":
-			for r in 2:
-				var rs := VoxelShape.new()
-				rs.set_cubes(VoxelShape.release_ring("telekinesis", 1.0, fx.pal))
-				fx.add_child(rs)
-				fx._part(rs, "ring", (16.0 + 6.0 * float(r)) / FPS, {"r0": 0.1, "r1": VfxData.f("vfx.distort.ripple_speed_mps") * (16.0 + 6.0 * float(r)) / FPS,
-					"at": at - dir.normalized() * 0.04, "axis": -dir.normalized(), "delay": float(r) * 6.0 / FPS})
+			var rg: Dictionary = dict("wall.telekinesis").ring
+			_tk_rings(at - dir.normalized() * float(rg.hit_at_m), -dir.normalized(), float(rg.hit_base_f), false)
 	# (the hit's sprays and rings are the blow's impact: they count on the impact's budget, bible 6.11, not the wall's)
 	if hp <= 0.0:
 		start_break(true, dir.normalized())
@@ -435,8 +534,11 @@ func watch(m: SpellFx) -> void:
 	if c.is_empty() or not bool(c.inside):
 		return
 	if school in ["water", "earth", "ice"]:
-		m.stop_at(c.at, c.n, "stone" if school == "earth" else "none")
+		m.stop_at(c.at, c.n, "stone" if school == "earth" else "none", dresser(), dress_light_k(school))
 		return
+	if school == "fire":
+		# (a missile that passes a fire wall burns: wherever it strikes, its dust is smoke, its chunks charred, bible 4.4)
+		m.dress = dresser()
 	missiles.append({"fx": m, "done": false, "c": c})
 
 
@@ -467,7 +569,7 @@ func _watch_missiles() -> void:
 				s.name = "CaughtFire"
 				fx.add_child(s)
 				carried.append({"fx": m, "shape": s, "k": float(M.fire_catch_k) * m.body_m})
-				fx._spawn("fire.travel", "caught", p, m.aim, fx.mult * 0.6, "caught", true)
+				fx._spawn("fire.travel", "caught", p, m.aim, fx.mult * float(M.fire_trail_k), "caught", true)
 			"air", "telekinesis":
 				var d := m.hand_over()
 				var s := VoxelShape.new()
@@ -500,7 +602,7 @@ func _move_missiles(dt: float, eye: Vector3) -> void:
 			continue
 		var p := m._body.position
 		s.set_cubes(VoxelShape.body("fire", float(c.k), "travel", VfxSeed.rng(fx.id, "caught", step), fx.pal))
-		s.transform = Transform3D(SpellFx._basis_fwd(m.aim), p + Vector3.UP * m.body_m * 0.2)
+		s.transform = Transform3D(SpellFx._basis_fwd(m.aim), p + Vector3.UP * m.body_m * float(M.fire_lift_k))
 		s.set_fade(1.0, fx.dim)
 		fx._follow("caught", p)
 	for d: Dictionary in diverted.duplicate():
@@ -525,11 +627,14 @@ func _move_missiles(dt: float, eye: Vector3) -> void:
 				v = v.normalized() * float(d.speed) * float(M.tk_exit_k)
 			else:
 				v += Vector3.DOWN * float(M.tk_gravity) * dt
-			if (d.pos as Vector3).y + v.y * dt <= fx.director.floor_y + 0.02:
-				var at := Vector3((d.pos as Vector3).x, fx.director.floor_y + 0.02, (d.pos as Vector3).z)
+			if (d.pos as Vector3).y + v.y * dt <= fx.director.floor_y + float(M.floor_m):
+				var at := Vector3((d.pos as Vector3).x, fx.director.floor_y + float(M.floor_m), (d.pos as Vector3).z)
 				var sc := String(d.school)
+				var keep := fx.dress
+				fx.dress = dresser()
 				fx._spawn(sc + ".impact", "tk_drop", at, Vector3.UP, fx.mult * float(M.tk_impact_k), "", false, 1.0, sc)
-				fx.director.decals.place(String(VfxData.school(sc, "decal")), at, Vector3.UP, 0.6, fx.id + 11)
+				fx.dress = keep
+				fx.director.decals.place(String(VfxData.school(sc, "decal")), at, Vector3.UP, float(M.drop_decal_k), fx.id + SALT_DROP)
 				if fx.director.cues.cues.has("impact_floor"):
 					fx._cue("impact_floor", at)
 				gone = true
@@ -537,13 +642,13 @@ func _move_missiles(dt: float, eye: Vector3) -> void:
 		d.pos = (d.pos as Vector3) + v * dt
 		if gone:
 			SpellFx._free(s)
-			fx._part(rb, "fade", 0.2, {})
+			fx._part(rb, "fade", float(M.fade_frames) / FPS, {})
 			diverted.erase(d)
 			continue
 		var bc := VoxelShape.body(String(d.school), float(d.body_m), "travel", VfxSeed.rng(int(d.id), "body", step), fx.pal)
 		if String(d.mode) == "telekinesis" and int(d.stage) == 0:
 			# (gripped: a violet rim round it while the pane holds it)
-			bc.append_array(VoxelShape.ring(float(d.body_m) * 0.75, 16, float(VfxData.arr("vfx.voxel_m")[0]), fx.pal.color("telekinesis", "body"), float(dict("wall.telekinesis").e_rim), Vector3.BACK))
+			bc.append_array(VoxelShape.ring(float(d.body_m) * float(M.tk_rim_k), int(M.tk_rim_n), float(VfxData.arr("vfx.voxel_m")[0]), fx.pal.color("telekinesis", "body"), float(dict("wall.telekinesis").e_rim), Vector3.BACK))
 		s.set_cubes(bc)
 		s.transform = Transform3D(SpellFx._basis_fwd(v), d.pos)
 		if String(d.mode) != "air" or float(d.age) <= float(M.air_life_s):
@@ -573,6 +678,8 @@ func _make_segments() -> void:
 		var b: Node3D = B.make(holder, String(D.model), String(D.kind), origin + basis.x * x + Vector3.DOWN * float(D.art_h_m), yaw,
 			shape, Vector3(0, float(box[1]) * 0.5, 0), [], {}, not bool(B.quiet) and holder.is_inside_tree(), float(D.hp_mul))
 		b.set_meta("wall_x", x)
+		if school == "earth":
+			_fill_lift(b, float(D.fill_emission))
 		segs.append(b)
 
 
@@ -584,21 +691,97 @@ func seg_base(k: int, r: int) -> float:
 	return float(rk) * float(P.v) - float(D.art_h_m)
 
 
-func _collapse_segments(J: float, dir: Vector3) -> void:
+## The segments come apart into their Breakable chunks; -> the chunks that fall (what stood sunk in the floor is freed).
+func _collapse_segments(J: float, dir: Vector3) -> Array:
 	if segs.is_empty():
-		return
+		return []
 	var B: Variant = load(BREAKABLE)
 	var before: int = (B.pieces as Array).size()
+	var back := f("wall.break_back_m")
 	for s: Variant in segs:
 		if is_instance_valid(s) and not s.broken:
-			_voxel_dust_only(func() -> void: s.collapse(s.position + Vector3.UP * float(P.H) * 0.5 + (Vector3.ZERO if dir.y < -0.5 else -dir * 0.2), dir, J))
+			_voxel_dust_only(func() -> void: s.collapse(s.position + Vector3.UP * float(P.H) * 0.5 + (Vector3.ZERO if dir.y < -0.5 else -dir * back), dir, J))
 	# (the part of the wall that stood sunk in the floor stays in the ground: only what stood above it falls)
 	var fresh: Array = (B.pieces as Array).slice(before)
+	var out := []
 	for pc: Variant in fresh:
 		if is_instance_valid(pc) and (pc as Node3D).position.y < fx.director.floor_y - float(P.v):
 			(B.pieces as Array).erase(pc)
 			(pc as Node).queue_free()
+		elif is_instance_valid(pc):
+			if school == "earth":
+				_fill_lift(pc, float(dict("wall.earth").fill_emission))
+			out.append(pc)
 	segs = []
+	return out
+
+
+## (earth) Each glowing seam point is carried by the chunk nearest it (at most glow.per_piece on one), in its own frame.
+func _attach_glow(seams: Array, pieces_: Array) -> void:
+	_glow = []
+	if pieces_.is_empty():
+		return
+	var G: Dictionary = dict("wall.earth").glow
+	var used := {}
+	for lp: Vector3 in seams:
+		var wp := origin + basis * lp
+		var best: Node3D = null
+		var bd := INF
+		for pc: Node3D in pieces_:
+			if not is_instance_valid(pc) or int(used.get(pc.get_instance_id(), 0)) >= int(G.per_piece):
+				continue
+			var d := pc.global_position.distance_squared_to(wp)
+			if d < bd:
+				bd = d
+				best = pc
+		if best == null:
+			continue
+		used[best.get_instance_id()] = int(used.get(best.get_instance_id(), 0)) + 1
+		_glow.append({"piece": best, "local": best.global_transform.affine_inverse() * wp})
+
+
+## (earth) The seam cubes on the falling chunks, wall-local, for break frame `a`: hot at first, cooling in steps (never
+## a fade-out pop: the last step is a dim ember that the next frame leaves).
+func _glow_cubes(a: float) -> Array:
+	var out := []
+	var G: Dictionary = dict("wall.earth").glow
+	if _glow.is_empty() or a < 0.0:
+		return out
+	var k := (a - float(dict("wall.earth").seam_flash_frames)) / float(G.frames)
+	if k < 0.0 or k >= 1.0:
+		return out
+	var st := floorf(k * float(G.steps)) / float(G.steps - 1)
+	var ee: Array = G.e
+	var e := lerpf(float(ee[0]), float(ee[1]), st)
+	var c := fx.pal.color("earth", "core").lerp(Color.html(String(G.cool)), st)
+	var inv := basis.inverse()
+	for gl: Dictionary in _glow:
+		var pc: Variant = gl.piece
+		if not is_instance_valid(pc):
+			continue
+		var wp: Vector3 = (pc as Node3D).global_transform * (gl.local as Vector3)
+		out.append(_cube(inv * (wp - origin), float(P.vm) * float(G.size_k), c, e, 0.0))
+	return out
+
+
+## (earth) Lift the conjured stone's key and fill (fix round 1: nearly black in the night, only the seams read): its voxel
+## material takes a small emission of its own colour, so the blocks (and the chunks they break into, which keep their
+## meshes) read against the floor. One copy of the material per source, shared by every earth wall.
+static func _fill_lift(n: Node, k: float) -> void:
+	for c: Node in n.get_children():
+		_fill_lift(c, k)
+	if n is MeshInstance3D:
+		var mi := n as MeshInstance3D
+		for i in mi.get_surface_override_material_count():
+			var m := mi.get_surface_override_material(i) as ShaderMaterial
+			if m == null:
+				continue
+			var key := "%d|%s" % [m.get_instance_id(), k]
+			if not _fill_mats.has(key):
+				var m2 := m.duplicate() as ShaderMaterial
+				m2.set_shader_parameter("emission", k)
+				_fill_mats[key] = m2
+			mi.set_surface_override_material(i, _fill_mats[key])
 
 
 ## Run a Breakable's blow with the game's soft-sprite dust held back: the chips and chunks are the Breakable's own (real
@@ -634,8 +817,9 @@ func update(eye: Vector3, dt: float) -> void:
 		var pv := dict("wall.preview")
 		var lv := float(pv.levels)
 		var w := 0.5 + 0.5 * sin(TAU * float(pv.pulse_hz) * fx.t)
-		preview.transform = Transform3D(basis, origin + Vector3.UP * 0.006)
-		preview.set_fade(1.0, float(pv.energy) * (0.75 + 0.5 * floorf(w * (lv - 1.0) + 0.5) / (lv - 1.0)))
+		preview.transform = Transform3D(basis, origin + Vector3.UP * float(pv.lift_m))
+		var pr: Array = pv.pulse_k
+		preview.set_fade(1.0, float(pv.energy) * lerpf(float(pr[0]), float(pr[1]), floorf(w * (lv - 1.0) + 0.5) / (lv - 1.0)))
 	if comet != null:
 		var cm := dict("wall.comet")
 		var u := clampf((ff - float(fx.fire_f)) / (float(rise0 - fx.fire_f)), 0.0, 1.0)
@@ -669,13 +853,15 @@ func update(eye: Vector3, dt: float) -> void:
 	var hk := ""
 	for h: Dictionary in hits:
 		hk += "%d," % mini(int(ff) - int(h.f), 120)
-	var key := "%d|%d|%d|%d|%s|%d|%d" % [rows, step, state, a, hk, mini(int(ff) - state_f, 120), int(_tail_u(ff) * 4.0)]
+	var gl := _glow_cubes(float(a)) if break_f >= 0 else []
+	var key := "%d|%d|%d|%d|%s|%d|%d|%d" % [rows, step, state, a, hk, mini(int(ff) - state_f, 120), int(_tail_u(ff) * 4.0), int(ff) if not gl.is_empty() else 0]
 	if key != _key:
 		_key = key
 		var S := {"rows": rows, "step": step, "t": float(step) / f("wall.texture_step_hz"), "state": state, "state_age": ff - float(state_f),
 			"a": float(a), "seed": _seed, "hits": _hits_now(ff), "bdir": basis.inverse() * _bdir, "by_hit": _by_hit, "tail": _tail_u(ff),
-			"segs": _seg_bases(), "shattered": _shattered}
+			"segs": _seg_bases(), "shattered": _shattered, "break_x": _break_x}
 		var d := draw(school, P, S, fx.pal)
+		(d.over as Array).append_array(gl)
 		body.set_cubes(d.body)
 		over.set_cubes(d.over)
 		skirt.set_cubes(d.skirt)
@@ -686,7 +872,7 @@ func update(eye: Vector3, dt: float) -> void:
 		"fire":
 			var F := dict("wall.fire")
 			var w := 0.5 + 0.5 * sin(TAU * float(F.flicker_hz) * float(step) / f("wall.texture_step_hz"))
-			e = 1.0 + float(F.flicker_amp) * (floorf(w * 7.0 + 0.5) / 7.0 - 0.5)
+			e = 1.0 + float(F.flicker_amp) * (floorf(w * float(F.flicker_levels) + 0.5) / float(F.flicker_levels) - 0.5)
 		"earth", "ice", "telekinesis":
 			e = breathe(fx.t)
 	body.set_fade(1.0, e * fx.dim)
@@ -712,12 +898,15 @@ func update(eye: Vector3, dt: float) -> void:
 		# (one light per wall, bible 6.11: it flares at the struck point for a few frames, then settles back on the wall's
 		# middle; through the collapse it dies with the wall, an energy fade, never a pop)
 		var fl := 1.0
-		var at := origin + Vector3.UP * float(P.H) * 0.5 - fwd * 0.5
+		var at := _light_rest()
+		# (the hit flare: the school's light x hit_light_k at the struck point; on ice the glassy face throws it back, so
+		# its extra is scaled by the dress's light_k and the flare stays local, fix round 1)
+		var flare := 1.0 + (f("wall.hit_light_k") - 1.0) * dress_light_k(school)
 		if not hits.is_empty() and ff - float((hits.back() as Dictionary).f) < f("wall.flash_frames"):
-			fl = f("wall.hit_light_k")
+			fl = flare
 			at = fx.director.lights.slots[fx.director.lights._find(light)].pos if fx.director.lights._find(light) >= 0 else at
 		var bu := clampf(float(a) / float(P.collapse_f), 0.0, 1.0) if break_f >= 0 else 0.0
-		fx.director.lights.set_energy(light, light_e * fl * (1.0 - bu) * (1.0 - bu) + (light_e * (f("wall.hit_light_k") - 1.0) if break_f >= 0 and a < int(f("wall.flash_frames")) else 0.0))
+		fx.director.lights.set_energy(light, light_e * fl * (1.0 - bu) * (1.0 - bu) + (light_e * (flare - 1.0) if break_f >= 0 and a < int(f("wall.flash_frames")) else 0.0))
 		fx.director.lights.move(light, at)
 
 
@@ -736,11 +925,11 @@ func _seg_bases() -> Array:
 
 
 ## How far the dissipation's sinking has gone (0 until the last of the tail, then to 1): what the wall leaves on the floor
-## (rubble, the puddle) sinks away in steps before the effect ends, never pops.
+## (the heaved stones, the frost creep, the pebbles) sinks away in steps before the effect ends, never pops.
 func _tail_u(ff: float) -> float:
 	if fx.end_f <= 0:
 		return 0.0
-	var sink := float(dict("wall.water").puddle_sink_frames)
+	var sink := f("wall.tail_sink_frames")
 	return clampf((ff - (float(fx.end_f) - sink)) / sink, 0.0, 1.0)
 
 
@@ -896,7 +1085,7 @@ static func _fire_d(p: Dictionary, S: Dictionary, pal: VfxPalette) -> Dictionary
 	var hits: Array = S.hits
 	var risen := int(S.rows) >= int(p.rows)
 	for i in n:
-		var bx := -L * 0.5 + (float(i) + 0.5) * L / float(n) + r.randf_range(-0.3, 0.3) * L / float(n)
+		var bx := -L * 0.5 + (float(i) + 0.5) * L / float(n) + r.randf_range(-float(F.x_jitter), float(F.x_jitter)) * L / float(n)
 		var h := H * r.randf_range(float(F.h[0]), float(F.h[1])) * hk
 		var w := float(r.randi_range(int(F.w_vox[0]), int(F.w_vox[1]))) * vm
 		var lean := r.randf_range(-float(F.lean_m), float(F.lean_m))
@@ -978,122 +1167,317 @@ static func _in_fire_hole(x: float, y: float, hits: Array, F: Dictionary) -> boo
 
 static func _water_d(p: Dictionary, S: Dictionary, pal: VfxPalette) -> Dictionary:
 	var W := dict("wall.water")
+	if float(S.a) >= 0.0:
+		return _water_break(p, S, pal, W)
 	var body := []
 	var L := float(p.L)
 	var H := float(p.H)
 	var v := float(p.v)
 	var vm := float(p.vm)
 	var st := int(S.state)
-	var u := _break_u(p, S)
+	var t := float(S.t)
 	var y_top := float(S.rows) * v
 	var core := pal.color("water", "core")
 	var accent := pal.color("water", "accent")
 	var bodyc := pal.color("water", "body")
 	var deep := pal.color("water", "edge")
-	if u >= 1.0:
-		# The puddle the wave leaves, 1 m forward: flat dark water (shaded, wet) with a few bright glints; it sinks away.
-		var pa := float(S.a) - float(p.collapse_f)
-		var sink := clampf((pa - float(W.puddle_frames)) / float(W.puddle_sink_frames), 0.0, 1.0)
-		sink = maxf(sink, float(S.get("tail", 0.0)))
-		if sink >= 1.0:
-			return {"body": [], "over": [], "skirt": []}
-		var pm: Array = W.puddle_m
-		var cz := -float(W.wash_m)
-		var ax := L * 0.5 + float(pm[0]) * 0.3
-		var nx := int(ceil(ax / v))
-		var nz := int(ceil(float(pm[1]) / v))
-		for i in range(-nx, nx + 1):
-			for k in range(-nz, nz + 1):
-				var x := float(i) * v
-				var z := cz + float(k) * v
-				var q := (x / ax) * (x / ax) + ((z - cz) / float(pm[1])) * ((z - cz) / float(pm[1]))
-				if q > 1.0 - 0.25 * _h(i, k, 5):
-					continue
-				var y := -v * 0.4 - floorf(sink * 4.0) / 4.0 * v * 0.6
-				var glint := _h(i, k, 9) < 0.04
-				body.append(_cube(Vector3(x, y, z), v, accent if glint else bodyc, 0.5 if glint else 0.0, 1.0, 1.0))
-		return {"body": body, "over": [], "skirt": []}
-	var hh := H * pow(1.0 - u, 1.5)
-	var wash := float(W.wash_m) * u
-	var lean := float(W.lean_m) * u
-	var top := minf(y_top, hh)
-	var holes := []
-	var hr := _rng(int(S.seed), "holes")
-	for q in int((W.state_holes as Array)[st]):
-		holes.append(Vector3(hr.randf_range(-0.4, 0.4) * L, hr.randf_range(0.3, 0.8) * H, float((W.state_hole_r_m as Array)[st]) * hr.randf_range(0.8, 1.2)))
+	var holes := _water_holes(p, S, W)
 	var hits: Array = S.hits
 	var cols := int(p.cols)
-	var strip := int((W.state_strip_every as Array)[st])
 	var nr := int(p.rows)
-	for j in nr:
-		var y := (float(j) + 0.5) * v
-		if y > top:
-			break
-		for i in cols:
-			var x := (float(i) + 0.5) * v - L * 0.5
-			if (i == 0 or i == cols - 1) and sin(TAU * float(W.wobble_hz) * float(S.t) + float(j) * 0.9 + float(i)) < 0.0:
+	var thin := float((W.state_thin as Array)[st])
+	var sr: Array = W.streak_rows
+	var sg: Array = W.streak_gap_rows
+	var sm: Array = W.streak_mps
+	var drips := []
+	for i in cols:
+		var x := (float(i) + 0.5) * v - L * 0.5
+		var run := i / int(W.ribbon_w)
+		var ribbon := bodyc if run % 2 == 0 else bodyc.lerp(deep, float(W.ribbon_mix))
+		# (this column's falling streak: its own speed, length and gap; the rows it has fallen, quantised to the row)
+		var slen := int(lerpf(float(sr[0]), float(sr[1]) + 0.99, _h(i, 1, 81)))
+		var per := slen + int(lerpf(float(sg[0]), float(sg[1]) + 0.99, _h(i, 2, 81)))
+		var off := int(floorf(t * lerpf(float(sm[0]), float(sm[1]), _h(i, 0, 81)) / v)) + int(_h(i, 3, 81) * float(per))
+		for j in nr:
+			var y := (float(j) + 0.5) * v
+			if y > y_top:
+				break
+			if (i == 0 or i == cols - 1) and sin(TAU * float(W.wobble_hz) * t + float(j) * float(W.wobble_k) + float(i)) < 0.0:
 				continue
-			if strip > 0 and i % strip == 1:
+			# (damage thins the flow: cells torn out of the falling water, in 2x2 clumps that fall with it)
+			if thin > 0.0 and _h(i / 2, (j + off) / 2, 84) < thin:
 				continue
 			var rim := false
 			var cut := false
-			for hl: Vector3 in holes:
-				var d := Vector2(x - hl.x, y - hl.y).length()
-				if d < hl.z:
+			for hl: Array in holes:
+				var hr := _rag_r(float(hl[2]), x - float(hl[0]), y - float(hl[1]), int(hl[3]), int(S.step), float(W.hole_rag))
+				var d := Vector2(x - float(hl[0]), y - float(hl[1])).length()
+				if d < hr:
 					cut = true
-				elif d < hl.z + v:
+				elif d < hr + v:
 					rim = true
 			for h: Dictionary in hits:
 				var age := float(h.age)
 				if age > float(W.hit_frames):
 					continue
 				var r0 := float(W.hit_hole_r_m)
+				var hr := _rag_r(r0, x - float(h.x), y - float(h.y), 90 + int(h.i), int(S.step), float(W.hole_rag))
 				var d := Vector2(x - float(h.x), y - float(h.y)).length()
 				# (the hole refills from above: its upper edge comes down as the sheet falls into it)
 				var ceil_y := float(h.y) + r0 - 2.0 * r0 * age / float(W.hit_frames)
-				if d < r0 and y < ceil_y:
+				if d < hr and y < ceil_y:
 					cut = true
-				elif d < r0 + v and y < ceil_y + v:
+				elif d < hr + v and y < ceil_y + v:
 					rim = true
 			if cut:
 				continue
-			var z := -lean * (y / H) - wash
-			# (the bands fall as broken streaks: each run of streak_w columns drifts its own rows and some runs skip a band,
-			# so the sheet reads as water falling, never as stripes; the runs alternate darker and paler ribbons)
-			var run := i / int(W.streak_w)
-			var drift := int(floorf(_h(run, 0, 81) * float(W.band_drift) + 0.5))
-			var band := (j + int(S.step) + drift) % int(W.band_every) == 0 and _h(run, (j + int(S.step) + drift) / int(W.band_every), 82) >= float(W.band_skip)
-			var col := bodyc if run % 2 == 0 else bodyc.lerp(deep, 0.5)
+			var q := posmod(j + off, per)
+			var col := ribbon
 			var e := 0.0
 			if rim:
-				col = accent
-				e = float(W.rim_e)
-			elif band:
-				col = accent
-				e = float(W.e_band)
+				# (a torn edge: broken foam, re-rolled at the texture step, lighter water between; never a clean outline)
+				var fr := _h(i, j, int(S.step) / 2 + 300)
+				if fr < float(W.rim_foam_p):
+					col = core
+					e = float(W.foam_e)
+				elif fr < float(W.rim_foam_p) + float(W.rim_light_p):
+					col = ribbon.lerp(accent, float(W.streak_mix))
+					e = float(W.e_streak)
+			elif q < slen:
+				col = ribbon.lerp(accent, float(W.streak_mix))
+				e = float(W.e_streak)
+				if q == 0 and _h(i, (j + off) / per, 83) < float(W.sparkle_p):
+					# (a falling drop's sparkle at the streak's leading edge)
+					col = core
+					e = float(W.e_sparkle)
 			elif j < int(W.deep_rows):
 				col = deep
 			if _front(y, p, S) > 1.0:
 				col = core
 				e = float(W.e_lip)
-			body.append(_cube(Vector3(x, y, z), v, col, e, 1.0 if e <= 0.0 else 0.0, 1.0))
-	# The foam lip: three rows of M voxels riding the top, white and ragged (water's bright accent, bible 2.3).
+			body.append(_cube(Vector3(x, y, 0.0), v, col, e, 1.0 if e <= 0.0 else 0.0, 1.0))
+	# Drips running down from the lower edge of each torn hole (M voxels in front of the sheet).
+	for hl: Array in holes:
+		var y0 := float(hl[1]) - float(hl[2])
+		for k in int(W.drips):
+			var dx := snappedf(float(hl[0]) + (float(k) - float(int(W.drips) - 1) * 0.5) * v * float(W.drip_gap_k), vm)
+			var run_m := float(W.drip_rows) * v
+			var dy := fposmod(t * float(W.drip_mps) + _h(int(hl[3]), k, 87) * run_m, run_m)
+			for q in 2:
+				var y := y0 - dy - float(q) * vm
+				if y > vm and y < y_top:
+					body.append(_cube(Vector3(dx, y, -v * 0.5 - vm * 0.5), vm, core if q == 0 else accent, float(W.foam_e) * (1.0 - 0.4 * float(q)), 0.0))
+	# The foam lip: rows of M voxels riding the top, white and ragged (water's bright accent, bible 2.3).
+	var top := y_top
 	if top > v:
 		var nl := int(round(L / vm))
 		for i in nl:
 			if _h(i, st, 21) < float((W.lip_break as Array)[st]):
 				continue
 			var x := (float(i) + 0.5) * vm - L * 0.5
-			for q in 3:
+			for q in int(W.lip_rows):
 				var jy := (_h(i, int(S.step), q) - 0.5) * 2.0 * float(W.lip_jitter_m)
 				var y := top - vm * (float(q) - 0.5) + jy
-				body.append(_cube(Vector3(x, y, -lean - wash + vm * 0.5), vm, core, float(W.e_lip) * (1.0 - 0.25 * float(q)), 0.0))
+				body.append(_cube(Vector3(x, y, vm * 0.5), vm, core, float(W.e_lip) * (1.0 - float(W.lip_fall_k) * float(q)), 0.0))
+	# (the splash skirt rides in the sheet's own shape: two draws for all of it, bible 6.11)
+	body.append_array(_water_skirt(p, S, pal, W, 1.0))
 	return {"body": body, "over": [], "skirt": []}
+
+
+## (water) The torn holes of the damage state: [x, y, r, id], placed once per wall (seeded).
+static func _water_holes(p: Dictionary, S: Dictionary, W: Dictionary) -> Array:
+	var out := []
+	var st := int(S.state)
+	var hr := _rng(int(S.seed), "holes")
+	var yk: Array = W.hole_y_k
+	var rj: Array = W.hole_r_jitter
+	for q in int((W.state_holes as Array)[st]):
+		out.append([hr.randf_range(-float(W.hole_x_k), float(W.hole_x_k)) * float(p.L), hr.randf_range(float(yk[0]), float(yk[1])) * float(p.H),
+			float((W.state_hole_r_m as Array)[st]) * hr.randf_range(float(rj[0]), float(rj[1])), q])
+	return out
+
+
+## A ragged radius: `r` varied by direction (8 sectors, re-rolled at the texture step) by up to +-rag/2: torn water, never
+## a clean glyph outline.
+static func _rag_r(r: float, dx: float, dy: float, id: int, step: int, rag: float) -> float:
+	var ns := int(dict("wall.water").rag_sectors)
+	var sector := int(floorf((atan2(dy, dx) + PI) / TAU * float(ns))) % ns
+	return r * (1.0 + rag * (_h(id, sector, step / 2) - 0.5))
+
+
+## (water) The splash-and-drip skirt at the foot: white foam along both faces and spray voxels hopping up and falling back
+## (g = -9.8), droplets shaded, foam specks emissive. k: how much of it is left (the collapse takes it).
+static func _water_skirt(p: Dictionary, S: Dictionary, pal: VfxPalette, W: Dictionary, k: float) -> Array:
+	var out := []
+	if int(S.rows) <= 0 or k <= 0.0:
+		return out
+	var K: Dictionary = W.skirt
+	var v := float(p.v)
+	var vm := float(p.vm)
+	var L := float(p.L)
+	var t := float(S.t)
+	var core := pal.color("water", "core")
+	var accent := pal.color("water", "accent")
+	var g := float(W.g)
+	var nf := int(round(L / v))
+	for side: float in [-1.0, 1.0]:
+		for i in nf:
+			for r in int(K.foam_rows):
+				if _h(i, int(S.step) + r * 13, 91 + int(side)) > k * float(K.foam_keep):
+					continue
+				var x := (float(i) + _h(i, int(S.step) + r, 94)) * v - L * 0.5
+				var z := side * (v * 0.5 + float(K.foam_out_m) * _h(i, r, 92 + int(side)))
+				out.append(_cube(Vector3(x, vm * (0.5 + float(r)), z), vm, core, float(K.e_foam), 0.0))
+	var su: Array = K.spray_up_mps
+	var so: Array = K.spray_out_mps
+	var per := float(K.spray_period_s)
+	for n in int(round(float(K.spray) * k)):
+		var side := -1.0 if n % 2 == 0 else 1.0
+		var tau := fposmod(t + _h(n, 0, 93) * per, per)
+		var vy := lerpf(float(su[0]), float(su[1]), _h(n, 1, 93))
+		var y := vy * tau - 0.5 * g * tau * tau
+		if y <= 0.0:
+			continue
+		var x := (_h(n, 2, 93) - 0.5) * L
+		var z := side * (v * 0.5 + lerpf(float(so[0]), float(so[1]), _h(n, 3, 93)) * tau)
+		var foam := n % 3 == 0
+		out.append(_cube(Vector3(snappedf(x, vm * 0.5), y, z), vm, core if foam else accent, float(K.e_foam) if foam else 0.0, 0.0 if foam else 1.0, 1.0))
+	return out
+
+
+## (water) The collapse (bible 4.4, fix round 1): column by column from where it broke, each column slumps forward while
+## its top rows curl over as a breaking foam lip, shedding droplets; the front washes wash_m forward; the columns that
+## have landed lay the puddle film and foam, which thin out over the next beat (the wet decal stays: WallFx.frame()).
+static func _water_break(p: Dictionary, S: Dictionary, pal: VfxPalette, W: Dictionary) -> Dictionary:
+	var body := []
+	var L := float(p.L)
+	var H := float(p.H)
+	var v := float(p.v)
+	var vm := float(p.vm)
+	var cf := float(p.collapse_f)
+	var a := float(S.a)
+	var u := a / cf
+	var core := pal.color("water", "core")
+	var accent := pal.color("water", "accent")
+	var bodyc := pal.color("water", "body")
+	var cols := int(p.cols)
+	var nr := int(p.rows)
+	var wash := float(W.wash_m)
+	var bx := float(S.get("break_x", 0.0))
+	var t := float(S.t)
+	var landed := []
+	var ct: Array = W.curl_turn
+	var du: Array = W.drop_up_mps
+	var df: Array = W.drop_fwd_mps
+	for i in cols:
+		var x := (float(i) + 0.5) * v - L * 0.5
+		var d0 := float(W.col_delay) * clampf(absf(x - bx) / L * 2.0, 0.0, 1.0) * (0.85 + 0.15 * _h(i, 0, 86))
+		var c := clampf((u - d0) / float(W.col_share), 0.0, 1.0)
+		landed.append(c)
+		var ribbon := bodyc if (i / int(W.ribbon_w)) % 2 == 0 else bodyc.lerp(pal.color("water", "edge"), float(W.ribbon_mix))
+		# droplets: every drop_every-th column throws one off its curling crest once the curl has formed (drop_at),
+		# forward and up, falling at g; a drop that reaches the floor has joined the wash
+		if i % int(W.drop_every) == 0 and c >= float(W.drop_at):
+			var tau := (u - d0 - float(W.drop_at) * float(W.col_share)) * cf / FPS
+			var tip0 := _water_curl(float(W.drop_at), nr, v, W)
+			var vy := lerpf(float(du[0]), float(du[1]), _h(i, 1, 87))
+			var vf := lerpf(float(df[0]), float(df[1]), _h(i, 2, 87))
+			var y := tip0.y + vy * tau - 0.5 * float(W.g) * tau * tau
+			if y > vm * 0.5:
+				var foam := _h(i, 3, 87) < 0.5
+				body.append(_cube(Vector3(snappedf(x, vm * 0.5), y, tip0.x - vf * tau), vm, core if foam else accent, float(W.foam_e) if foam else 0.0, 0.0 if foam else 1.0, 1.0))
+		if c >= 1.0:
+			continue
+		# the surge: the wash running forward along the floor (two rows, a foam front), thinning from the back at the end
+		var sl := float(W.wash_m) * (1.0 - (1.0 - c) * (1.0 - c))
+		var ns := int(sl / v)
+		var thin0 := int(float(ns) * clampf((c - float(W.surge_thin_from)) / (1.0 - float(W.surge_thin_from)), 0.0, 1.0))
+		for k in range(thin0, ns + 1):
+			var z := -float(k) * v
+			for r in int(W.surge_rows):
+				if r > 0 and k > ns / 2:
+					continue
+				var front := k == ns
+				body.append(_cube(Vector3(x, (float(r) + 0.5) * v, z), v, core if front else (accent if r > 0 else ribbon), float(W.foam_e) if front else 0.0, 0.0 if front else 1.0, 1.0))
+		# the standing water falls straight down (it shrinks; it does not tip like a board) ...
+		var stand := int(floorf(float(nr) * pow(1.0 - c, float(W.slump_pow))))
+		if stand <= 0:
+			continue
+		var nc := mini(int(W.curl_rows), stand)
+		for j in stand - nc:
+			var y := (float(j) + 0.5) * v
+			body.append(_cube(Vector3(x, y, -float(W.stand_lean_m) * c * float(j) / float(stand)), v, ribbon, 0.0, 1.0, 1.0))
+		# ... and its top rows curl over forward as a breaking lip, foam at the tip
+		var pos := Vector2(-float(W.stand_lean_m) * c, (float(stand - nc) + 0.5) * v)
+		var turn := lerpf(float(ct[0]), float(ct[1]), c) * PI
+		for k in nc:
+			var ph := turn * (float(k) + 1.0) / float(nc)
+			pos += Vector2(-sin(ph), cos(ph)) * v
+			var tip := k >= nc - 2
+			var col := core if tip else (accent if k >= nc / 2 else ribbon)
+			body.append(_cube(Vector3(x, maxf(pos.y, v * 0.5), pos.x), v if not tip else vm * 1.5, col, float(W.e_lip) * (1.0 - 0.5 * c) if tip else 0.0, 0.0 if tip else 1.0, 1.0))
+	# (one shape for the whole collapse: the wall keeps inside its six draw calls with the break's emitters, bible 6.11)
+	body.append_array(_water_puddle(p, S, pal, W, landed, a - cf))
+	body.append_array(_water_skirt(p, S, pal, W, 1.0 - clampf(u * 2.0, 0.0, 1.0)))
+	return {"body": body, "over": [], "skirt": []}
+
+
+## (water) Where a column's curl tip is at progress c: (z, y) wall-local (the droplets leave from it).
+static func _water_curl(c: float, nr: int, v: float, W: Dictionary) -> Vector2:
+	var stand := int(floorf(float(nr) * pow(1.0 - c, float(W.slump_pow))))
+	var nc := mini(int(W.curl_rows), stand)
+	var ct: Array = W.curl_turn
+	var pos := Vector2(-float(W.stand_lean_m) * c, (float(stand - nc) + 0.5) * v)
+	var turn := lerpf(float(ct[0]), float(ct[1]), c) * PI
+	for k in nc:
+		var ph := turn * (float(k) + 1.0) / float(nc)
+		pos += Vector2(-sin(ph), cos(ph)) * v
+	return pos
+
+
+## (water) What the wave leaves: a shaded low-saturation film (flush with the floor, ragged, where the columns landed) and
+## foam specks over it, both thinning out over their 30 frames after the collapse. `pa`: frames after the collapse (<0
+## during it). `landed`: each column's progress.
+static func _water_puddle(p: Dictionary, S: Dictionary, pal: VfxPalette, W: Dictionary, landed: Array, pa: float) -> Array:
+	var out := []
+	var Pd: Dictionary = W.puddle
+	var v := float(p.v)
+	var vm := float(p.vm)
+	var L := float(p.L)
+	var fk := clampf(pa / float(Pd.film_frames), 0.0, 1.0)
+	var ok := clampf(pa / float(Pd.foam_frames), 0.0, 1.0)
+	if fk >= 1.0 and ok >= 1.0:
+		return out
+	var film := pal.color("water", "body").lerp(Color(0.2, 0.22, 0.25), float(Pd.film_sat))
+	var fm: Array = Pd.film_m
+	var cz := -float(W.wash_m) * 0.55
+	var cols := landed.size()
+	for i in cols:
+		if float(landed[i]) < 0.5:
+			continue
+		var x := (float(i) + 0.5) * v - L * 0.5
+		var nz := int(ceil(float(fm[1]) / v))
+		for k in range(-nz, nz + 1):
+			var z := cz + float(k) * v
+			var q := (x / (float(fm[0]))) * (x / float(fm[0])) * 4.0 + ((z - cz) / float(fm[1])) * ((z - cz) / float(fm[1]))
+			if q > 1.0 - float(Pd.film_rag) * _h(i, k, 95):
+				continue
+			if _h(i, k, 96) < fk:
+				continue
+			out.append(_cube(Vector3(x, -v * 0.5 + float(Pd.film_top_m), z), v, film, 0.0, 1.0, 1.0))
+	for n in int(Pd.foam):
+		var i := int(_h(n, 0, 97) * float(cols - 1))
+		if float(landed[i]) < 0.6 or _h(n, 1, 97) < ok:
+			continue
+		var x := (float(i) + 0.5) * v - L * 0.5 + (_h(n, 2, 97) - 0.5) * v
+		var z := cz + (_h(n, 3, 97) - 0.5) * 2.0 * float(fm[1])
+		out.append(_cube(Vector3(snappedf(x, vm * 0.5), vm * 0.3, snappedf(z, vm * 0.5)), vm, pal.color("water", "core"), float(Pd.foam_e) * (1.0 - ok), 0.0))
+	return out
 
 
 ## Earth: the Breakable segments carry the stone; this draws their glowing seams (a jagged vertical seam and branches on
 ## the foe's face per segment, the joints on the caster's), the glowing cracks the hits open, and the heaved floor round
-## the base.
+## the base. (Once it breaks, the seams ride the chunks: WallFx._glow_cubes.)
 static func _earth_d(p: Dictionary, S: Dictionary, pal: VfxPalette) -> Dictionary:
 	var E := dict("wall.earth")
 	var over := []
@@ -1109,62 +1493,83 @@ static func _earth_d(p: Dictionary, S: Dictionary, pal: VfxPalette) -> Dictionar
 		if a >= float(E.seam_flash_frames):
 			bases = []
 		e_seam = float(E.seam_flash_e)
-	var seg_m := float(E.seg_m)
-	var n := bases.size()
-	var half: Array = E.half_m
-	for k in n:
-		var yb := float(bases[k])
-		var xc := (float(k) + 0.5) * seg_m - float(n) * seg_m * 0.5
-		var r := _rng(int(S.seed), "seam", k)
-		# the foe's face: one jagged seam up the segment and its branches
-		var x := xc + r.randf_range(-0.12, 0.12)
-		var ny := int(float(E.art_h_m) / vm)
-		var path := []
-		for j in ny:
-			var yr := (float(j) + 0.5) * vm
-			if _h(k, j, 31) < 0.3:
-				x = clampf(x + (vm if _h(k, j, 32) < 0.5 else -vm), xc - seg_m * 0.4, xc + seg_m * 0.4)
-			path.append(Vector2(x, yr))
-		for q in int(E.branches):
-			var j0 := r.randi_range(4, ny - 6)
-			var sgn := 1.0 if r.randf() < 0.5 else -1.0
-			var bp: Vector2 = path[j0]
-			for s in r.randi_range(int(E.branch_vox[0]), int(E.branch_vox[1])):
-				bp += Vector2(sgn * vm, vm if _h(k, s + q * 7, 33) < 0.3 else 0.0)
-				path.append(bp)
-		for pt: Vector2 in path:
-			var y := yb + pt.y
-			if y < 0.0 or y > float(p.H) + 0.6:
-				continue
-			var hz := float(half[0]) + float(half[1]) * (1.0 - pt.y / float(E.art_h_m))
-			over.append(_cube(Vector3(pt.x, y, -hz - vm * 0.3), vm * 0.9, seam, e_seam, 0.0))
-		# the caster's face: the joint to the next segment
-		if k < n - 1:
+	if not bases.is_empty():
+		for lp: Vector3 in earth_seam_points(p, {"seed": S.seed, "segs": bases}):
+			over.append(_cube(lp, vm * 0.9, seam, e_seam, 0.0))
+		# the caster's face: the joints between the segments
+		var seg_m := float(E.seg_m)
+		var n := bases.size()
+		var half: Array = E.half_m
+		for k in n - 1:
+			var yb := float(bases[k])
+			var xc := (float(k) + 0.5) * seg_m - float(n) * seg_m * 0.5
 			for j in int(float(E.art_h_m) / v):
 				var y := yb + (float(j) + 0.5) * v
 				if y < 0.0:
 					continue
 				var hz := float(half[0]) + float(half[1]) * (1.0 - (y - yb) / float(E.art_h_m))
 				over.append(_cube(Vector3(xc + seg_m * 0.5, y, hz + vm * 0.3), vm * 0.8, seam, e_seam, 0.0))
-	if not bases.is_empty():
 		over.append_array(_cracks(S, E, pal.color("earth", "core"), vm, false, false, p))
 	# The heaved floor: shaded lumps of stone along both faces, the floor broken where the wall came up; they sink away
 	# with the rest at the end.
 	if int(S.rows) > 0:
 		var cols := int(p.cols) + 2
 		var sink := floorf(float(S.get("tail", 0.0)) * 4.0) / 4.0 * v
-		var stones := [pal.color("earth", "body"), pal.color("earth", "accent"), Color("#5f5b55"), Color("#6f6b64")]
+		var hv: Dictionary = E.heave
+		var stones := [pal.color("earth", "body"), pal.color("earth", "accent")]
+		for c: String in hv.greys:
+			stones.append(Color.html(c))
 		for side: float in [-1.0, 1.0]:
 			for i in cols:
-				if _h(i, int(side), 41) < 0.4:
+				if _h(i, int(side), 41) < float(hv.skip):
 					continue
 				var x := (float(i) + 0.5) * v - (L + 2.0 * v) * 0.5
-				var z := side * (float(p.T) * 0.5 + v * (0.6 + 0.8 * _h(i, int(side), 42)))
-				var c: Color = stones[int(_h(i, int(side), 43) * 3.99)]
-				skirt.append(_cube(Vector3(x, v * 0.15 - sink, z), v, c, 0.0, 1.0))
-				if _h(i, int(side), 44) < 0.25:
-					skirt.append(_cube(Vector3(x + v * 0.25, v * 0.65 - sink, z - side * v * 0.2), v * 0.7, c.darkened(0.1), 0.0, 1.0))
+				var z := side * (float(p.T) * 0.5 + v * lerpf(float(hv.out_k[0]), float(hv.out_k[1]), _h(i, int(side), 42)))
+				var c: Color = stones[int(_h(i, int(side), 43) * (float(stones.size()) - 0.01))]
+				skirt.append(_cube(Vector3(x, v * float(hv.y_k) - sink, z), v, c, 0.0, 1.0))
+				if _h(i, int(side), 44) < float(hv.second_p):
+					skirt.append(_cube(Vector3(x + v * 0.25, v * (float(hv.y_k) + 0.5) - sink, z - side * v * 0.2), v * float(hv.second_k), c.darkened(float(hv.second_dark)), 0.0, 1.0))
 	return {"body": [], "over": over, "skirt": skirt}
+
+
+## (earth) The glowing seams on the foe's face, wall-local: one jagged seam up each segment (it steps a voxel sideways
+## at seam_turn_p of its rows) and its branches. S: seed, segs (segment bases).
+static func earth_seam_points(p: Dictionary, S: Dictionary) -> Array:
+	var E := dict("wall.earth")
+	var out := []
+	var vm := float(p.vm)
+	var bases: Array = S.segs
+	var seg_m := float(E.seg_m)
+	var n := bases.size()
+	var half: Array = E.half_m
+	var sx := float(E.seam_x_m)
+	for k in n:
+		var yb := float(bases[k])
+		var xc := (float(k) + 0.5) * seg_m - float(n) * seg_m * 0.5
+		var r := _rng(int(S.seed), "seam", k)
+		var x := xc + r.randf_range(-sx, sx)
+		var ny := int(float(E.art_h_m) / vm)
+		var path := []
+		for j in ny:
+			var yr := (float(j) + 0.5) * vm
+			if _h(k, j, 31) < float(E.seam_turn_p):
+				x = clampf(x + (vm if _h(k, j, 32) < 0.5 else -vm), xc - seg_m * 0.4, xc + seg_m * 0.4)
+			path.append(Vector2(x, yr))
+		var bv: Array = E.branch_vox
+		for q in int(E.branches):
+			var j0 := r.randi_range(int(E.branch_from_vox), ny - int(E.branch_to_top_vox))
+			var sgn := 1.0 if r.randf() < 0.5 else -1.0
+			var bp: Vector2 = path[j0]
+			for st in r.randi_range(int(bv[0]), int(bv[1])):
+				bp += Vector2(sgn * vm, vm if _h(k, st + q * 7, 33) < float(E.seam_turn_p) else 0.0)
+				path.append(bp)
+		for pt: Vector2 in path:
+			var y := yb + pt.y
+			if y < 0.0 or y > float(p.H) + float(E.seam_above_m):
+				continue
+			var hz := float(half[0]) + float(half[1]) * (1.0 - pt.y / float(E.art_h_m))
+			out.append(Vector3(pt.x, y, -hz - vm * 0.3))
+	return out
 
 
 ## Crack lines from the hits on a Breakable wall (earth: glowing, turning; ice: white, straight): stepped polylines of M
@@ -1234,6 +1639,13 @@ static func _air_d(p: Dictionary, S: Dictionary, pal: VfxPalette) -> Dictionary:
 	var core := pal.color("air", "core")
 	var hits: Array = S.hits
 	var t := float(S.t)
+	# (damage: gaps that ride up the flow and ripple, the streaks bending round them; most of the curtain stays)
+	var gaps := []
+	var gr: Array = A.gap_r_m
+	for q in int((A.state_gaps as Array)[st]):
+		var gy := fposmod(_h(q, 0, 55) * H + t * float(A.gap_rise_mps), H)
+		var gx := (_h(q, 1, 55) - 0.5) * L * 0.8 + sin(t * TAU * float(A.sway_hz) + float(q)) * float(A.gap_wobble_m)
+		gaps.append(Vector3(gx, gy, float(gr[mini(st - 1, gr.size() - 1)]) * (0.8 + 0.4 * _h(q, 2, 55))))
 	for c in nc:
 		if _h(c, st, 51) > float((A.state_keep as Array)[st]):
 			continue
@@ -1258,6 +1670,16 @@ static func _air_d(p: Dictionary, S: Dictionary, pal: VfxPalette) -> Dictionary:
 				var dd := Vector2(x - float(h.x), y - float(h.y)).length()
 				if dd < float(A.bend_r_m):
 					x += signf(x - float(h.x) + 0.001) * float(A.bend_m) * (1.0 - dd / float(A.bend_r_m)) * (1.0 - age / float(A.hit_frames))
+			var gone := false
+			for gp: Vector3 in gaps:
+				var dd := Vector2(x - gp.x, y - gp.y).length()
+				if dd < gp.z:
+					gone = true
+					break
+				if dd < gp.z + float(A.gap_bend_m) * 2.0:
+					x += signf(x - gp.x + 0.001) * float(A.gap_bend_m) * (1.0 - (dd - gp.z) / (float(A.gap_bend_m) * 2.0))
+			if gone:
+				continue
 			var yy := y
 			if u > 0.0:
 				x *= 1.0 + u * float(A.burst_k)
@@ -1269,9 +1691,11 @@ static func _air_d(p: Dictionary, S: Dictionary, pal: VfxPalette) -> Dictionary:
 
 
 ## The air wall disperses as 3 gust spirals (bible 4.4 "rings", drawn as air's own open spirals): each opens from the
-## wall's middle, turning as it spreads, the next a few frames later and the other way round, and thins out cube by cube
-## as it goes (energy leaves by thinning, never a pop). They start once the curtain's refraction has shrunk away
-## (wall.air_haze_out_frames), so the wall stays inside its draw calls (bible 6.11). Wall-local, deterministic.
+## wall's middle, turning as it spreads, the next a few frames later and the other way round. Each voxel is drawn as a
+## short streak of S cubes along its motion (never larger than an M voxel, however wide the spiral) and shrinks to nothing
+## over its own last frames, the ends staggered, so the gust thins away and nothing pops (fix round 1). They start once
+## the curtain's refraction has shrunk away (wall.air_haze_out_frames), so the wall stays inside its draw calls (bible
+## 6.11). Wall-local, deterministic.
 static func _air_spirals(p: Dictionary, S: Dictionary, pal: VfxPalette) -> Array:
 	var out := []
 	if float(S.a) < 0.0:
@@ -1279,26 +1703,44 @@ static func _air_spirals(p: Dictionary, S: Dictionary, pal: VfxPalette) -> Array
 	var A := dict("wall.air")
 	var sp := VfxData.dict("vfx.air.spiral")
 	var vs := float(VfxData.arr("vfx.voxel_m")[1])
-	var r1: Array = A.spiral_r_m
 	var unit := VoxelShape.spiral(1.0, int(sp.arms), float(sp.turns), float(sp.r_in), vs, pal.color("air", "body"),
 		float(VfxData.dict("vfx.body.air").impact_spiral), Vector3.BACK, pal.color("air", "core"))
+	var shrink := float(A.spiral_shrink_frames)
+	var vmax := float(A.spiral_vox_m)
 	for i in int(A.spirals):
 		var a := float(S.a) - f("wall.air_haze_out_frames") - float(i) * float(A.spiral_gap_frames)
 		var life := float(p.collapse_f) + float(A.spiral_life_step_frames) * float(i)
 		if a < 0.0 or a >= life:
 			continue
-		var u := a / life
-		var ease := 1.0 - (1.0 - u) * (1.0 - u)
-		var r := lerpf(float(r1[0]), float(r1[1]) * (1.0 + float(A.spiral_r_step) * float(i)), ease)
-		var bs := SpellFx._basis_fwd(Vector3.BACK if i % 2 == 0 else Vector3.FORWARD)
-		bs = bs * Basis(Vector3.BACK, float(A.spiral_roll) * float(i) + TAU * float(sp.spin_turns) * (1.0 if i % 2 == 0 else -1.0) * ease)
-		var at := Vector3(0.0, float(p.H) * 0.5, float(A.spiral_z_step_m) * (float(i) - 1.0))
-		for k in unit.size():
-			if _h(i, k, 61) >= 1.0 - u:
+		var x0 := _air_spiral_xf(p, A, sp, i, a, life)
+		var x1 := _air_spiral_xf(p, A, sp, i, maxf(a - 1.0, 0.0), life)
+		for k in range(0, unit.size(), int(A.spiral_stride)):
+			var end := life * (1.0 - float(A.spiral_end_spread) * _h(i, k, 61))
+			var sf := clampf(floorf(end - a) / shrink, 0.0, 1.0)
+			if sf <= 0.0:
 				continue
 			var c: Array = unit[k]
-			out.append(_cube(at + bs * ((c[0] as Vector3) * Vector3(r, r, 1.0)), float(c[1]) * r, c[2], float(c[3]), 0.0))
+			var lp := c[0] as Vector3
+			var pa: Vector3 = x0 * lp
+			var mv: Vector3 = pa - x1 * lp
+			var sz := minf(float(c[1]) * float(x0.basis.get_scale().x), vmax) * sf
+			var dirv := mv.normalized() if mv.length() > 0.0001 else Vector3.ZERO
+			for q in int(A.spiral_streak) if (k / int(A.spiral_stride)) % 2 == 0 else 1:
+				# (the streak trails behind along the motion, each cube smaller: a voxel line, never a growing block)
+				out.append(_cube(pa - dirv * sz * float(q), sz * pow(float(A.spiral_streak_k), float(q)), c[2], float(c[3]), 0.0))
 	return out
+
+
+## (air) One gust spiral's frame at frame `a` of its `life`: its radius (eased open), its turn, its place.
+static func _air_spiral_xf(p: Dictionary, A: Dictionary, sp: Dictionary, i: int, a: float, life: float) -> Transform3D:
+	var r1: Array = A.spiral_r_m
+	var u := a / life
+	var ease := 1.0 - (1.0 - u) * (1.0 - u)
+	var r := lerpf(float(r1[0]), float(r1[1]) * (1.0 + float(A.spiral_r_step) * float(i)), ease)
+	var bs := SpellFx._basis_fwd(Vector3.BACK if i % 2 == 0 else Vector3.FORWARD)
+	bs = bs * Basis(Vector3.BACK, float(A.spiral_roll) * float(i) + TAU * float(sp.spin_turns) * (1.0 if i % 2 == 0 else -1.0) * ease)
+	var at := Vector3(0.0, float(p.H) * 0.5, float(A.spiral_z_step_m) * (float(i) - 1.0))
+	return Transform3D(bs * Basis.from_scale(Vector3(r, r, 1.0)), at)
 
 
 ## Ice: the Breakable segments carry the slab; this draws the hard edge lines at its joints, the star glints, the white
@@ -1369,7 +1811,106 @@ static func _ice_d(p: Dictionary, S: Dictionary, pal: VfxPalette) -> Dictionary:
 				for q in 2:
 					pos += Vector2(cos(ang), sin(ang)) * vm
 					skirt.append(_cube(Vector3(pos.x, vm * 0.1 - sink, pos.y), vm, acc, 0.35, 0.0))
+	if a >= float(I.race_frames):
+		# (shattered: the shards, the melt and the frost creep in one shape, inside the wall's six draw calls, bible 6.11)
+		var sh := _ice_shards(p, S, pal, I)
+		sh.append_array(skirt)
+		return {"body": sh, "over": over, "skirt": []}
 	return {"body": [], "over": over, "skirt": skirt}
+
+
+## (ice) The shatter (bible 4.4 "crisp shards", fix round 1): the slab bursts into many angular slivers, 0.1-0.3 m (2-6 M
+## voxels, one or two wide), two-tone shaded facets with an emissive edge at the tip and a glint now and then; they fly out
+## from both faces (more along the blow), tumble in 45-degree steps, bounce once, slide and lie; then, over the tail beat,
+## they melt in steps (losing voxels from the end, never a pop) while a cold film of melt water spreads under them and
+## dries (the wet decal stays: WallFx._shatter). Wall-local, deterministic (seeded, analytic motion).
+static func _ice_shards(p: Dictionary, S: Dictionary, pal: VfxPalette, I: Dictionary) -> Array:
+	var out := []
+	var a := float(S.a) - float(I.race_frames)
+	if float(S.a) < 0.0 or a < 0.0:
+		return out
+	var Sh: Dictionary = I.shards
+	var Mt: Dictionary = I.melt
+	var L := float(p.L)
+	var H := float(p.H)
+	var T := float(p.T)
+	var vm := float(p.vm)
+	var v := float(p.v)
+	var g := float(Sh.g)
+	var tau := a / FPS
+	var mk := clampf((float(S.a) - float(p.collapse_f)) / float(Mt.frames), 0.0, 1.0)
+	var left := 1.0 - floorf(mk * float(Mt.steps)) / float(Mt.steps)
+	if left <= 0.0:
+		return out
+	var facet_a := pal.color("ice", "accent")
+	var facet_b := facet_a.lerp(pal.color("ice", "matter"), float(Sh.facet_mid))
+	var core := pal.color("ice", "core")
+	var bd: Vector3 = S.get("bdir", Vector3.ZERO)
+	var lean := signf(bd.z) if bool(S.get("by_hit", false)) and absf(bd.z) > 0.1 else 0.0
+	var r := _rng(int(S.seed), "shards")
+	var sp: Array = Sh.speed_mps
+	var up: Array = Sh.up_mps
+	var lv: Array = Sh.len_vox
+	var wv: Array = Sh.w_vox
+	var step_r := deg_to_rad(float(Sh.turn_deg))
+	for k in int(Sh.n):
+		var p0 := Vector3(r.randf_range(-0.5, 0.5) * L, r.randf_range(0.05, 0.95) * H, r.randf_range(-0.5, 0.5) * T)
+		var side := -1.0 if r.randf() < 0.5 + 0.25 * lean else 1.0
+		var spd := r.randf_range(float(sp[0]), float(sp[1]))
+		var vh := Vector3((p0.x / L) * spd + r.randf_range(-0.3, 0.3) * spd, 0.0, side * spd * r.randf_range(0.5, 1.0))
+		var vy := r.randf_range(float(up[0]), float(up[1]))
+		var n := r.randi_range(int(lv[0]), int(lv[1]))
+		var w := r.randi_range(int(wv[0]), int(wv[1]))
+		var yaw := r.randf() * TAU
+		var pitch0 := r.randi_range(0, 7)
+		# (ballistic, one bounce, a slide, then still)
+		var t1 := (vy + sqrt(vy * vy + 2.0 * g * p0.y)) / g
+		var pos: Vector3
+		var air := true
+		if tau <= t1:
+			pos = p0 + vh * tau + Vector3(0, vy * tau - 0.5 * g * tau * tau, 0)
+		else:
+			var vy2 := (g * t1 - vy) * float(Sh.bounce)
+			var t2 := 2.0 * vy2 / g
+			var dt := minf(tau - t1, t2)
+			var land := p0 + vh * t1
+			land.y = 0.0
+			pos = land + vh * float(Sh.slide) * dt + Vector3(0, vy2 * dt - 0.5 * g * dt * dt, 0)
+			air = tau - t1 < t2
+		var steps := int(floorf(minf(tau, t1) * FPS / float(Sh.turn_step_frames)))
+		var pitch := (float(pitch0) + float(steps)) * step_r if air else 0.0
+		var dir := Vector3(cos(pitch) * cos(yaw), sin(pitch), cos(pitch) * sin(yaw))
+		var perp := Vector3(-sin(yaw), 0.0, cos(yaw))
+		var nn := int(ceil(float(n) * left))
+		var glint := _h(k, int(a / float(Sh.glint_frames)), 64) < float(Sh.glint_p)
+		for q in nn:
+			var c := pos + dir * (float(q) - float(n - 1) * 0.5) * vm
+			c.y = maxf(c.y, vm * 0.5)
+			var tip := q == nn - 1
+			if tip:
+				out.append(_cube(c, vm, core, float(Sh.e_glint) if glint else float(Sh.e_edge), 0.0))
+			else:
+				out.append(_cube(c, vm, facet_a if (q + k) % 2 == 0 else facet_b, 0.0, 1.0, float(Sh.sheen)))
+			if w > 1 and q < nn / 2:
+				var c2 := c + perp * vm
+				c2.y = maxf(c2.y, vm * 0.5)
+				out.append(_cube(c2, vm, facet_b if (q + k) % 2 == 0 else facet_a, 0.0, 1.0, float(Sh.sheen)))
+	# the melt water: a cold, low-saturation film under the fallen shards, spreading then drying, ragged, in steps
+	if mk > 0.0:
+		var film := pal.color("ice", "matter").lerp(Color(0.22, 0.25, 0.28), float((dict("wall.water").puddle as Dictionary).film_sat))
+		var fm: Array = Mt.film_m
+		var cover := sin(PI * floorf(mk * float(Mt.steps) + 1.0) / float(Mt.steps + 1))
+		var nx := int(ceil(float(fm[0]) / v))
+		var nz := int(ceil(float(fm[1]) / v))
+		for i in range(-nx, nx + 1):
+			for kz in range(-nz, nz + 1):
+				var x := float(i) * v
+				var z := float(kz) * v
+				var q := (x / float(fm[0])) * (x / float(fm[0])) + (z / float(fm[1])) * (z / float(fm[1]))
+				if q > 1.0 - float(Mt.film_rag) * _h(i, kz, 65) or _h(i, kz, 66) > cover:
+					continue
+				out.append(_cube(Vector3(x, -v * 0.5 + vm * 0.15, z), v, film, 0.0, 1.0, 1.0))
+	return out
 
 
 ## The iris's opening at u (1 open, 0 shut).
@@ -1404,7 +1945,7 @@ static func _tk_d(p: Dictionary, S: Dictionary, pal: VfxPalette) -> Dictionary:
 		# (the pinch: a bright point for a few frames, then nothing: the ring and the sparks carry it out)
 		if float(S.a) - float(p.collapse_f) < float(T.pin_frames):
 			for d: Vector3 in [Vector3.ZERO, Vector3.RIGHT, Vector3.LEFT, Vector3.UP, Vector3.DOWN]:
-				body.append(_cube(Vector3(0, cy, 0) + d * vm, vm, core, 3.0, 0.0))
+				body.append(_cube(Vector3(0, cy, 0) + d * vm, vm, core, float(T.pin_e), 0.0))
 		return {"body": body, "over": [], "skirt": _pebbles(p, S, pal, T, cy)}
 	# The frame (and the faint halo frame outside it): closed, bright beads, gaps and warping as it is damaged.
 	var gap := float((T.state_gap as Array)[st])

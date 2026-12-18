@@ -8,8 +8,13 @@ extends "res://tests/vfx_bolts.gd"
 ##                          from the foe's side)
 ##   VFX_SCENE=wall_lineup  the six walls side by side, risen, from the foe's own magister camera 12 m away:
 ##                          wall_lineup.png
-##   VFX_SCENE=wall_reel    (video) per school 5 s: raised, struck three times, broken; captioned with the spells' names
-##                          (on a loaded machine one clip per run, ONLY=fire ... telekinesis, joined by tools/vfx_wall_edit.py)
+##   VFX_SCENE=wall_reel    (video) per school about 5 s: raised, struck three times, broken; captioned with the spells'
+##                          names; each clip ends wall.lab.cut.after_s after its break's last exit (the wall's tail, every
+##                          emitter, the bolts' dust) and holds hold_s on the clean floor (on a loaded machine one clip per
+##                          run, ONLY=fire ... telekinesis, joined by tools/vfx_wall_edit.py)
+##   VFX_SCENE=wall_sheet   (debug) per school a frame sheet of the hold and the break: sheet_<school>_<beat>_<frame>.png
+## Every scene stands on the night academy (wall.lab.academy: the courtyard's sky, its arcaded wall with torches behind the
+## caster, halls and towers beyond), so a wall's value is read against the setting, not a void.
 ## Every scene writes wall_names.json (the names from the grammar's own builder) into SHOT_DIR, and prints per wall a
 ## COST line (its peak cubes, voxels, draw calls, the emissive area at the foe's 12 m).
 ## ONLY=fire,ice: just these moments. SKIP_EXISTING=1: tiles already in SHOT_DIR are not shot again.
@@ -26,6 +31,8 @@ var _cap_sub: Label = null
 var _still_scale := 1.0
 var _walls: Array = []              # every wall SpellFx of the moment
 var _shots_done := 0
+var _fresh_dummy := false           # (the foe stood up in _ready serves the first moment)
+var _backdrop: Array = []           # the night academy's nodes (wall.lab.academy)
 
 
 func _ready() -> void:
@@ -44,6 +51,8 @@ func _ready() -> void:
 			moments = _matrix()
 		"wall_lineup":
 			moments = _wlineup()
+		"wall_sheet":
+			moments = _wsheet()
 		"wall_reel":
 			moments = _wreel()
 			video = true
@@ -72,8 +81,75 @@ func _ready() -> void:
 			if todo or not m.has("caps"):
 				left.append(m)
 		moments = left
+	_academy()
+	_respawn_dummy()
+	if scene == "wall_lineup" and caster != null:
+		# (the lineup's walls are cast from behind each, 4.5 m back: the lab's one caster would stand inside one of them)
+		caster.visible = false
 	_write_names()
 	print("VFX WALL scene=%s moments=%d video=%s" % [scene, moments.size(), video])
+
+
+## The night academy behind the walls (the Duelling Courtyard's own kit and sky, scripts/ordan/courtyard.gd).
+func _academy() -> void:
+	if headless or OS.get_environment("NO_ACADEMY") != "":
+		return
+	var ac: Dictionary = _wl.academy
+	var sk: Dictionary = ac.sky
+	for c: Node in get_children() if OS.get_environment("NO_SKY") == "" else []:
+		if c is WorldEnvironment:
+			var e := (c as WorldEnvironment).environment
+			var sky := Sky.new()
+			var sm := ProceduralSkyMaterial.new()
+			sm.sky_top_color = Color.html(String(sk.top))
+			sm.sky_horizon_color = Color.html(String(sk.horizon))
+			sm.ground_bottom_color = Color.html(String(sk.ground))
+			sm.ground_horizon_color = Color.html(String(sk.horizon))
+			sky.sky_material = sm
+			e.background_mode = Environment.BG_SKY
+			e.sky = sky
+	# (the backdrop draws on its own render layer, which the lab's torch does not light: on the software renderer the
+	# torch's light pairing with the backdrop crashed the capture when the dummy was respawned)
+	var layer := int(ac.layer)
+	for c: Node in get_children():
+		if c is OmniLight3D:
+			(c as OmniLight3D).light_cull_mask &= ~(1 << (layer - 1))
+	var wz := float(_st.caster_z) + float(ac.wall_back_m)
+	var wall := VoxelArt.make("ac_wall_long") if OS.get_environment("NO_BACKWALL") == "" else null
+	if wall != null:
+		wall.position = Vector3(0, 0, wz)
+		wall.rotation.y = PI
+		add_child(wall)
+		_backdrop.append(wall)
+	for tx: float in ac.torch_x_m if OS.get_environment("NO_TORCH") == "" else []:
+		var t := VoxelArt.make("ac_torch")
+		var mount := Node3D.new()
+		add_child(mount)
+		mount.position = Vector3(tx, Tuning.f("court.torch_y_m"), wz - float(ac.torch_out_m))
+		mount.rotation.y = PI
+		_backdrop.append(mount)
+		if t != null:
+			mount.add_child(t)
+		# (no light of their own: on the software renderer one more omni light in the lab's scenario crashed the
+		# capture; the lab's own torch stands in for them)
+	for spec: Array in ac.far if OS.get_environment("NO_FAR") == "" else []:
+		var v := VoxelArt.make(String(spec[0]))
+		if v == null:
+			continue
+		add_child(v)
+		_backdrop.append(v)
+		var at: Array = spec[1]
+		v.position = Vector3(float(at[0]), float(at[1]), wz + float(at[2]))
+		v.rotation.y = float(spec[2])
+	for n: Node in _backdrop:
+		_on_layer(n, layer)
+
+
+func _on_layer(n: Node, layer: int) -> void:
+	if n is VisualInstance3D:
+		(n as VisualInstance3D).layers = 1 << (layer - 1)
+	for c: Node in n.get_children():
+		_on_layer(c, layer)
 
 
 # ------------------------------------------------------------------------------------------------ names
@@ -114,6 +190,20 @@ func _wlineup() -> Array:
 		"caps": [{"beat": "risen", "after": int(_wl.lineup.after_risen), "cam": "wfoe", "tile": "wall_lineup"}], "linger_s": 0.1}]
 
 
+## (debug) The hold and the break frame by frame, per school (VFX_SCENE=wall_sheet): the motion the video shows, as stills.
+func _wsheet() -> Array:
+	var out := []
+	var sh: Dictionary = _wl.sheet
+	for sc: String in VfxData.arr("vfx.mvp_schools"):
+		var caps := []
+		for k: int in sh.hold:
+			caps.append({"beat": "risen", "after": int(_wl.caps.hold) + k, "cam": "three_q", "tile": "sheet_%s_hold_%02d" % [sc, k]})
+		for k: int in sh["break"]:
+			caps.append({"beat": "break", "after": k, "cam": "three_q", "tile": "sheet_%s_break_%02d" % [sc, k]})
+		out.append({"name": sc, "setup": "dummy", "settle_s": float(_wl.settle_s), "school": sc, "shots": true, "caps": caps, "linger_s": 0.1})
+	return out
+
+
 func _wreel() -> Array:
 	var out := []
 	var shot := spell_name(String(_wl.shot_school), "bolt", int(_wl.shot_size))
@@ -146,6 +236,12 @@ func _begin(m: Dictionary) -> void:
 	_set_scale(1.0)
 	_clear_rubble()
 	_shots_done = 0
+	if not _fresh_dummy and String(m.get("setup", "")) == "dummy":
+		# (the first moment's foe was stood up before the first frame was drawn: respawning a wizard the renderer has
+		# already paired with the lights crashed the software renderer once the academy stood behind him)
+		_fresh_dummy = true
+		m = m.duplicate()
+		m.erase("setup")
 	super._begin(m)
 	if _cap_name != null:
 		_cap_name.text = String(m.get("title", ""))
@@ -173,8 +269,15 @@ func _play_walls() -> Array:
 	var pitch := L + float(lu.gap_m)
 	var eye := foe_eye()
 	var z := eye.z + float(lu.dist_m)
+	# (the foe's own body stands in the middle of his view: the row parts round his sightline by foe_gap_m, so no wall
+	# hides behind him; fix round 1)
+	var tp := dummy.f.torso.global_position if dummy != null and dummy.f != null and dummy.f.torso != null else Vector3(float(_wl.foe_x), 0.0, float(_st.target_z))
+	var xc := eye.x + (tp.x - eye.x) * (z - eye.z) / maxf(tp.z - eye.z, 0.01)
+	var half := schools.size() / 2
 	for i in schools.size():
-		var x := (float(i) - float(schools.size() - 1) * 0.5) * pitch
+		var side := -1.0 if i < half else 1.0
+		var kk := float(half - 1 - i) if i < half else float(i - half)
+		var x := xc + side * (float(lu.foe_gap_m) * 0.5 + L * 0.5 + kk * pitch)
 		var to := Vector3(x, 0.0, z)
 		var from := to + Vector3(0.0, caster.tip().y, float(_wl.wall_m))
 		fxs.append(director.play({"school": schools[i], "form": "wall", "size": 1, "charge": 1.0, "from": from, "to": to,
@@ -218,13 +321,23 @@ func _process(dt: float) -> void:
 	super._process(dt)
 
 
+## (video) The clip runs until its break's exits are all gone (the wall's tail and every part it threw, the bolts and
+## their dust: no live effect), then cut.after_s more, then hold_s on the clean floor (fix round 1: every break's ending
+## shown, no dead tails); end_frames is only a safety cap.
 func _over() -> bool:
 	if not video:
 		return super._over()
 	if not bool(ms.played):
 		return false
 	var fx := _first_fx()
-	return fx == null or fx.done or fx.f >= int(_wl.end_frames)
+	var clear := (fx == null or fx.done) and director.live() == 0
+	if clear or (fx != null and fx.f >= int(_wl.end_frames)):
+		if float(ms.t_end) < 0.0:
+			ms.t_end = t
+			print("EXITS done frame %d (%s)" % [_frames, moments[mi].name])
+		var cu: Dictionary = _wl.cut
+		return t - float(ms.t_end) >= float(cu.after_s) + float(cu.hold_s)
+	return false
 
 
 func _end_moment() -> void:
