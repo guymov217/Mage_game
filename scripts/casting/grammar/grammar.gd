@@ -4,7 +4,8 @@ extends RefCounted
 ## turns what the recognizer read into a SpellSpec:
 ##   subject  = glyph 1's school: the BODY of the spell and how it moves (mass, speed, width, damage kind)
 ##   payload  = glyph 2's school: what happens ON CONTACT (its heat / wet / charge / push, a blast)   -> order matters
-##   verb     = the ending (form): burst, bolt, beam, wall, nova, rune, raise, imbue
+##   verb     = the ending (form): burst, bolt, beam, wall, nova, rune, raise, imbue, and the three designed forms mark,
+##              tether, orbit (DESIGN "שלוש צורות חדשות: סימן, קשירה, מסלול"; their numbers in extras mark / tether / orbit)
 ##   adverbs  = size, speed, charge, dots (copies), loops (duration / bounces), polarity (push-pull, hot-cold, rise-sink), arc
 ## then the casting itself: quality (clean / mixture / crumble / backfire, "כשל הטלה"), perfect, the channels outside the
 ## stroke (stance, rhythm, siphon, seal R; capped at casting.channel_power_cap), and the price ("עלות קסם": mana, focus,
@@ -54,10 +55,19 @@ extends RefCounted
 ##   spark_focus: the spark's focus price before burning   paid_in_blood: bool, blood_price: float (blood school)
 ##   payload2 / contact2: a read third glyph (see THIRD GLYPH)
 ##   name_parts: the parts of spec.name (name_parts()), for SpellNames.render in the player's language
+##   mark / tether / orbit: the designed forms' numbers (form_extras(); DESIGN "המתאמים בשלוש הצורות", "המספרים"):
+##     mark   {darts, dart_power, detonate_mult, detonate_cap, control, control_cost, speed_mps, max_per_target,
+##             max_per_caster, radius_m, flipped}  (no damage of its own: mass_kg 0; its detonation is the hit)
+##     tether {cords, pull_n, break_n, max_length_m, min_length_m, reel_mps, head_speed_mps, head_power, brace,
+##             max_held_foes, copy_cords_hold_foes, second_end_s, short_hold_max_s, rigid_max_s}
+##     orbit  {bodies, total_power, body_power, ring_radius_m, height_m, rev_per_s, control, regen_mult,
+##             intercept_reach_m, strike_reach_m, strike_interval_s, flipped}
 
 const FALLBACK_SCHOOL := "arcane"   ## an unreadable stroke backfires as raw force (empty hands cast "only a weak Arcane burst")
 const META := "grammar"
-const FORMS: Array[String] = ["burst", "bolt", "beam", "wall", "nova", "rune", "raise", "imbue"]
+const FORMS: Array[String] = ["burst", "bolt", "beam", "wall", "nova", "rune", "raise", "imbue", "mark", "tether", "orbit"]
+## The designed forms (data/endings.json status: designed): the grammar composes them, the spell runtime is to come.
+const DESIGNED_FORMS: Array[String] = ["mark", "tether", "orbit"]
 
 static var _loaded := false
 static var _schools: Dictionary = {}       ## id -> school entry
@@ -68,6 +78,7 @@ static var _order_rules: Array = []
 static var _adjectives: Dictionary = {}
 static var _size_words: Dictionary = {}    ## size class name -> the word before the spell name
 static var _matrix: Dictionary = {}        ## "subject>payload" -> data/interactions.json matrix entry (784, doubles included)
+static var _forms: Dictionary = {}         ## data/interactions.json "forms": mark / tether / orbit per school
 
 
 # ---------------------------------------------------------------- data
@@ -99,6 +110,14 @@ static func _load() -> void:
 	_size_words = idata.get("size_words", {})
 	for m: Dictionary in idata.get("matrix", []):
 		_matrix[_key(String(m["subject"]), String(m["payload"]))] = m
+	_forms = idata.get("forms", {})
+
+
+## What a designed form does in a school (data/interactions.json forms.<form>.schools.<school>), or {}.
+static func form_school(form: String, school_id: String) -> Dictionary:
+	_load()
+	var f: Dictionary = _forms.get(form, {})
+	return (f.get("schools", {}) as Dictionary).get(school_id, {})
 
 
 static func school(id: String) -> Dictionary:
@@ -391,8 +410,8 @@ static func compose(r: RecognitionResult, ctx: CastContext = null) -> SpellSpec:
 
 	# --- power: the stroke's own strength, then the channels outside the stroke (capped), then the penalties
 	var base := charge
-	if copies > 1:
-		base *= Tuning.f("casting.dot_copy_power")
+	if copies > 1 and intended != "orbit":
+		base *= Tuning.f("casting.dot_copy_power")      # an orbit's dots are more bodies at the same total power
 	if quality == RecognitionResult.Quality.CRUMBLE:
 		base *= Tuning.f("quality.crumble_power")
 	elif backfire:
@@ -434,8 +453,8 @@ static func compose(r: RecognitionResult, ctx: CastContext = null) -> SpellSpec:
 	spec.duration_s = Tuning.f("spell.duration_s." + form) * (1.0 + Tuning.f("casting.loops_duration_step") * float(loops))
 	spec.bounces = loops if form == "bolt" else 0
 	spec.copies = copies
-	spec.spread_deg = Tuning.f("spell.copy_spread_deg") if copies > 1 else 0.0
-	spec.arc = src.arc
+	spec.spread_deg = Tuning.f("spell.copy_spread_deg") if copies > 1 and form != "orbit" else 0.0
+	spec.arc = src.arc and form != "orbit"                 # an orbit is not shot
 
 	# --- body physics: speed, mass, momentum. Running is a channel ("רץ: הקליע מקבל את התנע שלך"): the missile keeps the
 	# caster's speed, and the momentum obeys the same cap as the power ("תקרה אחת לכל הקסם"; "ערימת מתאמים").
@@ -475,6 +494,13 @@ static func compose(r: RecognitionResult, ctx: CastContext = null) -> SpellSpec:
 	elif form == "raise":
 		speed = Tuning.f("spell.raise_speed_mps")
 		momentum = mass * speed
+	elif form == "mark":
+		# the sigil dart flies at mark.speed x the Bolt speed and lands with no push and no voxel taken: the mark is no
+		# hit, its detonation is (DESIGN "סימן: בלי נזק")
+		speed = _size_entry("spell.bolt_speed_mps", src.speed_class) * Tuning.f("mark.speed")
+		mass = 0.0
+	elif form == "tether":
+		speed = _size_entry("spell.bolt_speed_mps", src.speed_class) * Tuning.f("tether.head_speed")
 	spec.speed_mps = speed
 	spec.mass_kg = mass
 	ex["momentum"] = momentum
@@ -508,6 +534,8 @@ static func compose(r: RecognitionResult, ctx: CastContext = null) -> SpellSpec:
 	parts["payload2"] = Tuning.f("mana.payload_cost") if third != "" else 1.0
 	parts["perfect"] = Tuning.f("quality.perfect_cost") if perfect and not homing else 1.0
 	parts["form"] = float(ending(intended).get("cost", 1.0))
+	if intended == "orbit" and bool(form_school("orbit", subject).get("control", false)):
+		parts["control"] = Tuning.f("combo.tier_cost_control")   # bodies that control cost the control tier
 	var reps := ctx.repeats(subject, intended)
 	ex["repeats"] = reps
 	parts["repeat"] = pow(1.0 + Tuning.f("mana.repeat_tax"), float(reps))
@@ -561,6 +589,10 @@ static func compose(r: RecognitionResult, ctx: CastContext = null) -> SpellSpec:
 		else:
 			ex["beam_mana_per_s"] = cost * Tuning.f("beam.drain_cost_per_s")
 
+	# --- the designed forms' own numbers (a backfire is a burst: none)
+	if DESIGNED_FORMS.has(form):
+		ex[form] = form_extras(form, subject, size, charge, copies, power, subj_flip < 0.0, cost if not spark else 0.0, speed)
+
 	# --- the casting outcome
 	spec.quality = quality
 	spec.perfect = perfect
@@ -596,6 +628,53 @@ static func compose(r: RecognitionResult, ctx: CastContext = null) -> SpellSpec:
 	spec.color = Color.html(String(school(subject).get("color", "#ffffff")))
 	spec.set_meta(META, ex)
 	return spec
+
+
+## The designed forms' numbers (DESIGN "שלוש צורות חדשות", "המתאמים בשלוש הצורות", "המספרים"; data/tuning.json mark.*,
+## tether.*, orbit.*; data/interactions.json forms). size: the size class; charge: the charge multiplier; copies: 1 + dots;
+## power: the spell's power (copies already split for mark and tether); flipped: a reversed subject; cast_cost: the mana
+## the cast paid (a mark's control detonation costs a share of it then); speed_mps: the dart's or the head's speed.
+static func form_extras(form: String, subject: String, size: int, charge: float, copies: int, power: float, flipped: bool,
+		cast_cost: float, speed_mps: float = 0.0) -> Dictionary:
+	var fs := form_school(form, subject)
+	var si := clampi(size, RecognitionResult.Size.SMALL, RecognitionResult.Size.LARGE)
+	match form:
+		"mark":
+			var control := bool(fs.get("control", false))
+			return {"darts": copies, "dart_power": power, "detonate_mult": Tuning.f("mark.detonate_mult"),
+				# the detonation is a channel: with the hitting spell's own channels it stays under the one ceiling
+				"detonate_cap": Tuning.f("casting.channel_power_cap"),
+				"control": control,
+				"control_cost": (Tuning.f("combo.tier_cost_control") - 1.0) * cast_cost if control else 0.0,
+				"speed_mps": speed_mps,
+				"max_per_target": Tuning.i("mark.max_per_target"), "max_per_caster": Tuning.i("mark.max_per_caster"),
+				"radius_m": Tuning.f("spell.radius_m.mark") * _size_entry("spell.size_radius", si), "flipped": flipped}
+		"tether":
+			var copy_k := Tuning.f("casting.dot_copy_power") if copies > 1 else 1.0
+			var pull_k := maxf(float(fs.get("pull", 1.0)), Tuning.f("tether.min_school_pull"))
+			return {"cords": copies,
+				"pull_n": float((Tuning.value("tether.pull_N") as Array)[si]) * charge * pull_k * copy_k,
+				"break_n": float((Tuning.value("tether.break_N") as Array)[si]) * charge * float(fs.get("break", 1.0)) * copy_k,
+				"max_length_m": float((Tuning.value("tether.max_length_m") as Array)[si]),
+				"min_length_m": Tuning.f("tether.min_length_m"),
+				"reel_mps": Tuning.f("tether.reel_mps") * float(fs.get("reel", 1.0)),
+				"head_speed_mps": speed_mps,
+				"head_power": Tuning.f("tether.head_power") * power,
+				"brace": flipped,                                   # the reversed noun: a strut that pushes the ends apart
+				"max_held_foes": Tuning.i("tether.max_held_foes_per_cast"), "copy_cords_hold_foes": false,
+				"second_end_s": Tuning.f("tether.second_end_s"), "short_hold_max_s": Tuning.f("tether.short_hold_max_s"),
+				"rigid_max_s": Tuning.f("tether.rigid_max_s")}
+		"orbit":
+			var bodies_a: Array = Tuning.value("orbit.bodies")
+			var bodies := int(bodies_a[clampi(copies - 1, 0, bodies_a.size() - 1)])
+			var total := Tuning.f("orbit.total_power") * power
+			return {"bodies": bodies, "total_power": total, "body_power": total / float(bodies),
+				"ring_radius_m": float((Tuning.value("orbit.ring_radius_m") as Array)[si]), "height_m": Tuning.f("orbit.height_m"),
+				"rev_per_s": Tuning.f("orbit.rev_per_s"), "control": bool(fs.get("control", false)),
+				"regen_mult": Tuning.f("orbit.regen_mult"), "intercept_reach_m": Tuning.f("orbit.intercept_reach_m"),
+				"strike_reach_m": Tuning.f("orbit.strike_reach_m"), "strike_interval_s": Tuning.f("orbit.strike_interval_s"),
+				"flipped": flipped}
+	return {}
 
 
 ## "Steam Lance": the combo word (or the subject's adjective, "-payload adjective" when the pair has no name) + the

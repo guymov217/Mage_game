@@ -101,7 +101,7 @@ func test_new_forms() -> void:
 		eq(String(e.get("noun", "")), String(want[id][0]), "%s noun" % id)
 		near(float(e.get("cost", 0.0)), float(want[id][1]), 1e-6, "%s cost" % id)
 		check(not e.get("mvp", true), "%s is not MVP" % id)
-		eq(String(e.get("status", "")), "designed", "%s: designed, not built yet" % id)
+		eq(String(e.get("status", "")), "designed", "%s: designed, not played by the spell runtime yet" % id)
 		for v: Variant in (e.get("gesture", {}) as Dictionary).values():
 			var k := str(v)
 			if k.begins_with("ending.") or k.begins_with("casting."):
