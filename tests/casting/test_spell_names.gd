@@ -225,6 +225,9 @@ func test_word_order_and_agreement() -> void:
 		["tr", great, "Büyük Ateş Mızrağı"], ["tr", pit, "Büyük Taş Çukuru"],
 		["ja", great, "大いなる炎の槍"], ["ja", inverse, "炎の槍・反転"], ["zh_CN", great, "巨型火焰之矛"], ["zh_TW", pit, "巨型岩石深坑"],
 		["ko", great, "거대한 화염의 창"], ["ko", pair, "화염과 냉기의 창"], ["th", great, "มหาหอกเพลิง"], ["th", inverse, "หอกเพลิงพลิกกลับ"],
+		# a pair that shares its preposition says it once (pair_shared); French repeats it, as French does
+		["es", pair, "Lanza de fuego y escarcha"], ["es_419", pair, "Lanza de fuego y escarcha"], ["it", pair, "Lancia di fuoco e gelo"],
+		["pt_BR", pair, "Lança de fogo e geada"], ["fr", pair, "Lance de feu et de givre"],
 	]
 	for w: Array in want:
 		eq(SpellNames.render(_parts(w[1]), String(w[0])), String(w[2]), String(w[0]))

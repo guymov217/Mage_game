@@ -242,13 +242,21 @@ static func _join_pre(pre: Array, r: Dictionary) -> String:
 	return out
 
 
+## The modifiers after the noun, each with its joiner. A pair that shares its preposition says it once
+## (rule "pair_shared": "de " -> "de viento y piedra", not "de viento y de piedra").
 static func _join_plain(ms: Array, r: Dictionary) -> String:
+	var shared := String(r.get("pair_shared", ""))
 	var out := ""
 	for i in ms.size():
 		var m: Dictionary = ms[i]
+		var text := String(m["text"])
 		if i > 0:
-			out += _pair_join(r) if String(m["join"]) == "" else String(m["join"])
-		out += String(m["text"])
+			var j := _pair_join(r) if String(m["join"]) == "" else String(m["join"])
+			if shared != "" and j == _pair_join(r) and text.begins_with(shared) \
+					and String((ms[i - 1] as Dictionary)["text"]).begins_with(shared):
+				text = text.substr(shared.length())
+			out += j
+		out += text
 	return out
 
 
