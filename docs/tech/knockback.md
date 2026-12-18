@@ -374,3 +374,6 @@ breaks already go as the map's own messages (Breakable "mapb"), landing blows as
   through the wood screen, a Burst between two wizards throws both apart, the same medium bolt standing and in mid-air, the same
   great bolt with and without the Ward), one camera a run (CAM=0 duel camera, CAM=1 side camera; SEG=n one segment a run), put side
   by side with ffmpeg. The orb is a stand-in for the spell (the executors and their VFX are P3-2).
+- The film's side camera goes up and wider for the two-wizard segments (mid-air, Ward) so the near wizard does not hide the far
+  one. Deliverables: knockback.mp4 (22.8 s, duel camera | side camera, six labelled segments) and knockback_sheet.png (a strip
+  of eight frames from -0.13 s to +2 s about the hit for each of rock, stagger, fly into the wood screen, Burst, mid-air, Ward).

@@ -74,6 +74,14 @@ func _aim(z: float) -> void:
 	c1.look_at(Vector3(LINE_X, 0.95, z))
 
 
+## Two wizards side by side on the line: the side camera goes up and wider so the near one does not hide the far one.
+func _side_high(z: float) -> void:
+	var c1: Camera3D = cams[1]
+	c1.fov = 58.0
+	c1.position = Vector3(9.6, 3.4, z)
+	c1.look_at(Vector3(LINE_X - 0.4, 0.6, z))
+
+
 func _say(text: String) -> void:
 	print("FILM say %d %s" % [Engine.get_process_frames(), text.replace("\n", " ")])
 	for l: Label in labels:
@@ -239,6 +247,7 @@ func _seg_jump() -> void:
 	var s := _wiz(Vector3(LINE_X + 0.9, 0, VICTIM_Z))
 	var j := _wiz(Vector3(LINE_X - 0.9, 0, VICTIM_Z))
 	_aim(VICTIM_Z + 0.9)
+	_side_high(VICTIM_Z + 0.9)
 	_say("The same medium bolt: standing (left / near)\nand in mid-air (right / far): flies further")
 	await _secs(0.8)
 	var wj: Wizard = j.get_parent()
@@ -272,6 +281,7 @@ func _seg_ward() -> void:
 	extra.append(pane)
 	Knockback.ward_check = func(f: Fighter, _dir: Vector3) -> bool: return is_same(f, w)
 	_aim(VICTIM_Z + 1.8)
+	_side_high(VICTIM_Z + 1.8)
 	_say("The same great bolt: no Ward (left / near) flies,\nthe Ward (right / far) lets half through")
 	await _secs(0.8)
 	_bolt(o, o.torso, 0.5 * 3.2 * 30.0 * 2.875, "fire", 0.16)
