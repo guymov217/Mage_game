@@ -188,9 +188,8 @@ func _measure(L: Dictionary) -> Dictionary:
 		return r
 	var rel := int(m.release_tick)
 	var p0 := b - 1 if rel < 0 else rel - 1   # (the tick before the push)
-	var p1 := mini(com.size() - 1, p0 + 3)
 	var vs: Array = m.shinv if tr.school == "blades" else m.vcom
-	var dv: Vector3 = (vs[p1] as Vector3) - (vs[p0] as Vector3)
+	var dv := _push_dv(vs, p0, float((tr.row.knock as Dictionary).get("push_s", 0.0)) if rel < 0 else 0.0, _vertical(tr.spec))
 	r.push = dv
 	r.push_mps = snappedf(dv.length(), 0.01)
 	var c0: Vector3 = com[b - 1]   # (rise, travel and turn from where he stood at the burst: a hold's lift counts)
@@ -233,6 +232,33 @@ func _measure(L: Dictionary) -> Dictionary:
 	r.want = _expected(tr, f, way)
 	r.angle = snappedf(rad_to_deg(dv.normalized().angle_to(r.want)), 0.1) if dv.length() > 0.01 else 180.0
 	return r
+
+
+## The push the body took from tick `p0`: over 3 ticks for one impulse; for a push spread over `push_s` (fire's pillar, water's
+## jet, both straight up) the change of velocity at the tick inside the spread (+ 6 ticks) where it is largest along `along`
+## (the column's way), since a 3-tick window catches only its first sliver.
+static func _push_dv(vs: Array, p0: int, push_s: float, along := Vector3.ZERO) -> Vector3:
+	if push_s <= 0.0:
+		return (vs[mini(vs.size() - 1, p0 + 3)] as Vector3) - (vs[p0] as Vector3)
+	var best := Vector3.ZERO
+	var best_k := -INF
+	for i in range(p0 + 1, mini(vs.size(), p0 + int(round(push_s * 120.0)) + 7)):
+		var d: Vector3 = (vs[i] as Vector3) - (vs[p0] as Vector3)
+		var k := d.dot(along) if along != Vector3.ZERO else d.length()
+		if k > best_k:
+			best_k = k
+			best = d
+	return best
+
+
+## A straight up or down dir's way (ZERO for the others).
+static func _vertical(spec: Dictionary) -> Vector3:
+	match String(spec.get("vec", "")):
+		"up":
+			return Vector3.UP
+		"down":
+			return Vector3.DOWN
+	return Vector3.ZERO
 
 
 func _line(r: Dictionary) -> String:

@@ -201,9 +201,10 @@ func _measure() -> Dictionary:
 	var b := int(fm.burst_pf) - int(fm.trip_pf)
 	var p0 := (int(fm.release_pf) - int(fm.trip_pf) if int(fm.release_pf) >= 0 else b) - 1
 	p0 = clampi(p0, 0, com.size() - 1)
-	var p1 := mini(com.size() - 1, p0 + 3)
 	var vs: Array = fm.shinv if trap.school == "blades" else fm.vcom
-	var dv: Vector3 = (vs[p1] as Vector3) - (vs[p0] as Vector3)
+	var spread := float((trap.row.knock as Dictionary).get("push_s", 0.0)) if int(fm.release_pf) < 0 else 0.0
+	var tr_t: GDScript = load("res://tests/test_ordan_runes.gd")
+	var dv: Vector3 = tr_t._push_dv(vs, p0, spread, tr_t._vertical(trap.spec))
 	var bb := clampi(b - 1, 0, com.size() - 1)
 	var c0: Vector3 = com[bb]
 	var peak := 0.0
