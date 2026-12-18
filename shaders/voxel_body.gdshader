@@ -65,6 +65,8 @@ instance uniform float bare_glow = 0.0;   // a beast's wound (FineBody._wound_mm
 // it was the dark underside of his skin, and he read as hollow (the owner). It is drawn as the
 // flesh, lit in the shade as the wound is.
 instance uniform float inner_flesh = 0.0;
+// (Ordan: 2 added to it on a wizard's parts - no instance uniform is left to spare - and his robe's cloth, kind 8 in his
+// fine look, is cloth seen from inside as well, its dark lining, not a beast's hide over its flesh.)
 const vec3 WOUND_RED_FLOOR = vec3(0.16, 0.012, 0.009);   // (linear: the least red a wound's flesh shows by in the shade, times bare_glow)
 const float BRUISE_GLOW = 0.7;   // how much of its own colour a bruise shows by in the deepest shade
 // A knee or an elbow under the smooth skin (Fighter._bend_drawing): the two parts that meet there
@@ -473,8 +475,9 @@ void fragment() {
 		hone *= (k == 3 || k == 4 || k == 7) ? 1.0 : 0.35;
 		c = mix(c, c * 1.22 + vec3(0.025), hone * 0.6);
 	}
+	float lining8 = step(1.5, inner_flesh);
 	if (inward > 0.5) {
-		if (k == 1 || k == 2) {
+		if (k == 1 || k == 2 || (k == 8 && lining8 > 0.5)) {
 			// (A robe's, a sleeve's, a boot's or the hat's cloth seen from inside: its own dark lining, never flesh - a cut
 			// sleeve's cuff read as a ring of raw meat. Cloth damage never reads as a wound: CLAUDE.md.)
 			c *= 0.3 + 0.08 * seed;
@@ -510,7 +513,7 @@ void fragment() {
 		}
 	}
 	if (inward > 0.5 && k == 9) {
-		EMISSION += c * inner_flesh;
+		EMISSION += c * (inner_flesh - 2.0 * lining8);
 	}
 	if (k == 0) {
 		// Skin: light through the thin edges, warm.

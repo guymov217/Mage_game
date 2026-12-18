@@ -1634,10 +1634,22 @@ static func _color(p: VoxelPart, s: int, j: int) -> Color:
 		if t > 0.0 and _near(b0.lerp(VoxelPart.SMEAR, t), p.colors[j]):
 			var bl := BLOOD.srgb_to_linear()
 			var own: Color = (fine.own as PackedColorArray)[s]
+			# (Ordan: a wizard's robe over the voxel soaks dark, it is not dyed blood red - a cut sleeve lay on the floor as a
+			# ring of red. CLAUDE.md: cloth damage never reads as a wound.)
+			if p.cloth_soak_reach > 0.0 and _cloth_cell(p, s):
+				return own.darkened(0.55 * t).lerp(Color(bl.r * k, bl.g * k, bl.b * k).linear_to_srgb(), 0.15 * t)
 			return own.lerp(Color(bl.r * k, bl.g * k, bl.b * k).linear_to_srgb(), t)
 		var c := p.colors[j].srgb_to_linear()
 		return Color(c.r * k, c.g * k, c.b * k).linear_to_srgb()
 	return (fine.own as PackedColorArray)[s]
+
+## (Ordan) Whether fine voxel `s` of part `p` is painted as cloth (its build palette's kind 8: a wizard's robe).
+static func _cloth_cell(p: VoxelPart, s: int) -> bool:
+	var paint: int = (p.fine.cells as PackedInt32Array)[s * CELL + 8]
+	if paint & OWN_COLOUR:
+		return ((paint >> 24) & 63) == 8
+	var pal: Array = (p.fine.get("d", {}) as Dictionary).get("palette", [])
+	return paint > 0 and paint <= pal.size() and int(pal[paint - 1][3]) == 8
 
 static func _near(a: Color, b: Color) -> bool:
 	return absf(a.r - b.r) + absf(a.g - b.g) + absf(a.b - b.b) < 0.03
@@ -1904,7 +1916,8 @@ static func inner_flesh_on(p: VoxelPart) -> void:
 	for k in ["mi", "far_mi", "jaw_mi"]:
 		var o = p.fine.get(k)
 		if o != null and is_instance_valid(o):
-			(o as GeometryInstance3D).set_instance_shader_parameter("inner_flesh", INNER_FLESH)
+			# (Ordan, a wizard's part: his robe's cloth seen from inside is its lining, voxel_body.gdshader: 2 added.)
+			(o as GeometryInstance3D).set_instance_shader_parameter("inner_flesh", INNER_FLESH + (2.0 if p.cloth_soak_reach > 0.0 else 0.0))
 	# (A trunk wounded: up its neck what is seen is the underside of the head's skin as well.)
 	if p.parent_part == null and p.get_parent() != null:
 		for q in p.get_parent().get_children():
@@ -2352,7 +2365,7 @@ static func dangle_on(p: VoxelPart) -> void:
 	fine.far_mm = far
 	fine.far_mi = mi
 	if fine.get("inner_on", false):
-		mi.set_instance_shader_parameter("inner_flesh", INNER_FLESH)
+		mi.set_instance_shader_parameter("inner_flesh", INNER_FLESH + (2.0 if p.cloth_soak_reach > 0.0 else 0.0))
 	fine.far_slot = fslot
 	fine.rows = rows
 	fine.ix = ix
