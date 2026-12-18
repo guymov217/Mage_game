@@ -105,6 +105,9 @@ $G --headless --path . --script res://tests/run_suites.gd -- grammar
   clutter of a lived-in academy) and a composed, beautiful light (moon key, warm and cool pools, depth fog, a sky with stars). It stays
   cheap (ambient life is pooled, LOD'd and sleeps off-screen), never clutters the 12 m duel lane or hides a wizard (wizards separate from
   the background by value), and everything still breaks.
+- EVERY RUNE IS DIFFERENT (Guy's order): each school's Rune (Snare) does its own thing when triggered (its own mechanic and
+  status, not a recoloured burst) and its KNOCKBACK depends on the rune's type (direction and tier per school, through the
+  knockback model, scaled by size/charge/perfect). Traps still never sever. Design: DESIGN "הרונות: כל רונה אחרת", data/runes.json.
 - GUY'S READ AND FEEL DECISIONS (18 Dec): the foe sees a drawn glyph at no less than 15% of his screen height at 12 m (his
   presentation scales up; the recognizer, mana and physics never change); a waiting rune is visible at every range (faint past
   8 m, never hidden); networked duels have NO hitstop at all (offline modes keep it); the Ward stays neutral warm white #f3ead2
