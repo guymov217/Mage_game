@@ -56,6 +56,8 @@ extends RefCounted
 ##   triangle   its corners do not stand out (F_PEAK, structure.triangle_peak; a drop's point is one soft corner), or
 ##              it has no second corner (F_SECOND, structure.triangle_second_deg)
 ##   drop       it has a second corner (F_SECOND, structure.drop_second_deg)
+##   barb       the line turns far more than one arc and one point (F_ABS, structure.barb_turn_deg): a cut and barb turns
+##              ~210-390 deg in all, a scribble 600 and more (an open curve with one point attracts scribbles otherwise)
 ##   structure.cornered symbols: no sharp outer corner (F_OUTER and F_PEAK both low: structure.corner_outer_deg,
 ##              structure.corner_peak)
 ##   structure.closed symbols: the line ends far from its start (F_CLOSE, structure.closed_open)
@@ -337,6 +339,8 @@ static func contradictions(f: PackedFloat32Array, labels: Array) -> Dictionary:
 				p = maxf(_ramp("triangle_peak", f[F_PEAK]), _ramp("triangle_second_deg", f[F_SECOND]))
 			"drop":
 				p = _ramp("drop_second_deg", f[F_SECOND])
+			"barb":
+				p = _ramp("barb_turn_deg", f[F_ABS])
 		if cornered.has(label):
 			p = maxf(p, p_corner)
 		if closed.has(label):

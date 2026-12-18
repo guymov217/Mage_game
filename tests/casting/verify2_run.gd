@@ -41,7 +41,7 @@ func _init() -> void:
 	print("load ", _loadavg())
 	var t0 := Time.get_ticks_msec()
 	if "sym16" in sections:
-		_sym_set("sym16", Hand.SYMS16, 100, SEED_SYM16)
+		_sym_set("sym16", Hand.LAUNCH_SYMS, 100, SEED_SYM16)
 	if "mvp2" in sections:
 		_sym_set("mvp2", Hand.MVP, 100, SEED_MVP2)
 	if "endings" in sections:
@@ -132,28 +132,28 @@ func _one(set_name: String, spec: Dictionary, person: int, seed_v: int) -> Dicti
 func _sym_set(set_name: String, syms: Array, n: int, base: int) -> void:
 	for si in syms.size():
 		for j in n:
-			_one(set_name, {"syms": [syms[si]], "ending": "burst"}, j % 20, base + Hand.SYMS16.find(syms[si]) * 1000 + j)
+			_one(set_name, {"syms": [syms[si]], "ending": "burst"}, j % 20, base + Hand.LAUNCH_SYMS.find(syms[si]) * 1000 + j)
 
 
 func _endings() -> void:
 	for ei in MVP_ENDINGS.size():
-		for si in Hand.SYMS16.size():
+		for si in Hand.LAUNCH_SYMS.size():
 			for j in 10:
-				_one("endings", {"syms": [Hand.SYMS16[si]], "ending": MVP_ENDINGS[ei]}, (si * 7 + j * 3 + ei) % 20, SEED_END + ei * 100000 + si * 100 + j)
+				_one("endings", {"syms": [Hand.LAUNCH_SYMS[si]], "ending": MVP_ENDINGS[ei]}, (si * 7 + j * 3 + ei) % 20, SEED_END + ei * 100000 + si * 100 + j)
 	for ei in OTHER_ENDINGS.size():
-		for si in Hand.SYMS16.size():
+		for si in Hand.LAUNCH_SYMS.size():
 			for j in 5:
-				_one("endings_x", {"syms": [Hand.SYMS16[si]], "ending": OTHER_ENDINGS[ei]}, (si * 7 + j * 3 + ei) % 20, SEED_END + (ei + 10) * 100000 + si * 100 + j)
+				_one("endings_x", {"syms": [Hand.LAUNCH_SYMS[si]], "ending": OTHER_ENDINGS[ei]}, (si * 7 + j * 3 + ei) % 20, SEED_END + (ei + 10) * 100000 + si * 100 + j)
 
 
 func _charge() -> void:
 	var ends: Array[String] = ["burst", "bolt", "wall", "rune"]
-	for si in Hand.SYMS16.size():
+	for si in Hand.LAUNCH_SYMS.size():
 		for j in 8:
 			var rng := RandomNumberGenerator.new()
 			rng.seed = SEED_CHARGE + si * 100 + j
 			var ch := rng.randf_range(0.5, 1.3)
-			_one("charge", {"syms": [Hand.SYMS16[si]], "ending": ends[j % 4], "charge": ch}, (si * 3 + j) % 20, SEED_CHARGE + si * 100 + j)
+			_one("charge", {"syms": [Hand.LAUNCH_SYMS[si]], "ending": ends[j % 4], "charge": ch}, (si * 3 + j) % 20, SEED_CHARGE + si * 100 + j)
 
 
 func _beam() -> void:
@@ -168,12 +168,12 @@ func _chain() -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = SEED_CHAIN
 	for j in 120:
-		var s1: String = Hand.MVP[rng.randi_range(0, 5)]
-		var s2: String = Hand.MVP[rng.randi_range(0, 5)] if j < 80 else Hand.SYMS16[rng.randi_range(0, 15)]
+		var s1: String = Hand.MVP[rng.randi_range(0, Hand.MVP.size() - 1)]
+		var s2: String = Hand.MVP[rng.randi_range(0, Hand.MVP.size() - 1)] if j < 80 else Hand.LAUNCH_SYMS[rng.randi_range(0, Hand.LAUNCH_SYMS.size() - 1)]
 		var e: String = MVP_ENDINGS[rng.randi_range(0, 4)]
 		_one("chain2", {"syms": [s1, s2], "ending": e}, j % 20, SEED_CHAIN + 1000 + j)
 	for j in 30:
-		var t: Array = [Hand.MVP[rng.randi_range(0, 5)], Hand.MVP[rng.randi_range(0, 5)], Hand.MVP[rng.randi_range(0, 5)]]
+		var t: Array = [Hand.MVP[rng.randi_range(0, Hand.MVP.size() - 1)], Hand.MVP[rng.randi_range(0, Hand.MVP.size() - 1)], Hand.MVP[rng.randi_range(0, Hand.MVP.size() - 1)]]
 		_one("chain3", {"syms": t, "ending": MVP_ENDINGS[rng.randi_range(0, 4)]}, (j * 3) % 20, SEED_CHAIN + 5000 + j)
 
 
@@ -207,7 +207,7 @@ func _timing() -> void:
 	var la0 := _loadavg()
 	for si in 16:
 		for j in 20:
-			var d: Dictionary = Hand.draw(people[j], {"syms": [Hand.SYMS16[si]], "ending": MVP_ENDINGS[j % 5]}, SEED_SYM16 + si * 1000 + 500 + j)
+			var d: Dictionary = Hand.draw(people[j], {"syms": [Hand.LAUNCH_SYMS[si]], "ending": MVP_ENDINGS[j % 5]}, SEED_SYM16 + si * 1000 + 500 + j)
 			var st: Stroke = d["stroke"]
 			var t := Time.get_ticks_usec()
 			rec.recognize(st)
