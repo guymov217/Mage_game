@@ -3,7 +3,7 @@ extends Node3D
 ##   MODE=sheet  every school, a light / medium / heavy bolt on a wizard's chest (three wizards a school, the grammar's
 ##               small-slow, medium and large-fast-charged bolts), a close-up of each impact 0.4 s after: SHOT_DIR/sheet_<school>_<k>.png
 ##               and SHOT_DIR/sheet.tsv (school, energy, kind, J, damage, voxels, chips, shape). Quits when done.
-##   MODE=video  slow-motion close hits (fire, frost, lightning, air, telekinesis, stone, water, an edge), then the same hits at
+##   MODE=video  (PART=slow | duel: one half) slow-motion close hits (fire, frost, lightning, air, telekinesis, stone, water, an edge), then the same hits at
 ##               the duel camera in real time. For --write-movie (quits at the end).
 ## Hits are HitEvents built by hand through SpellHits.apply (no missile executor yet: P3-2); a small flash marks the contact.
 
@@ -211,13 +211,25 @@ const SHOW := [   # school, kind, part, along, side, energy, caption
 
 
 func _video() -> void:
-	court.spawn_duelists()
-	var a: Wizard = court.wizards[0]
-	var b: Wizard = court.wizards[1]
+	# PART=slow / duel draws one half (lavapipe is slow: the halves are written as two movies and joined); else both.
+	var part := OS.get_environment("PART")
+	if part != "duel":
+		await _video_slow()
+	if part != "slow":
+		await _video_duel()
+	get_tree().quit(0)
+
+
+## The close-ups: a fresh wizard a hit, so one element's wound and flames never hide the next. (At most two wizards live:
+## the next one is set down a few metres off while this one is hit, and this one goes, with his pieces, once his shot is over.)
+func _video_slow() -> void:
+	var w: Wizard = _fresh(0)
 	await _frames(20)
 	Engine.time_scale = 0.25
-	for sh: Array in SHOW:
-		var f := b.f
+	for i in SHOW.size():
+		var sh: Array = SHOW[i]
+		var nxt: Wizard = _fresh(i + 1) if i + 1 < SHOW.size() else null
+		var f: Fighter = w.f
 		var p := _part(f, sh[2])
 		var ad := _aim(f, p, float(sh[3]), float(sh[4]))
 		_close(ad[0], ad[1], 0.55, 36.0)
@@ -228,21 +240,39 @@ func _video() -> void:
 		# (The camera keeps the impact in frame as the blow moves him: the impact in the part's own frame.)
 		var lp: Vector3 = p.global_transform.affine_inverse() * (ad[0] as Vector3)
 		var at0: Vector3 = ad[0]
-		for i in 50:
+		for k in 50:
 			var at: Vector3 = p.global_transform * lp if is_instance_valid(p) else at0
 			_close(at, ad[1], 0.55, 36.0)
 			await _frames(1)
+		w.queue_free()
+		for c in Chunk.all.duplicate():
+			if is_instance_valid(c):
+				c.queue_free()
+		w = nxt
 	Engine.time_scale = 1.0
-	# The duel camera (behind and above wizard A, as the player sees it), the same hits on B in real time.
+	await _frames(2)
+
+
+## The i-th close-up's wizard, in a row along the courtyard's side (out of the fountain and the columns).
+func _fresh(i: int) -> Wizard:
+	var x := -6.0 + 3.0 * (i % 5)
+	return Wizard.spawn(court, Vector3(x, 0, 5.5), Vector3(x, 0, 0), Color.hex(Tuning.i("look.robe_b_hex") << 8 | 0xff), 2 + i % 2, "fire", "W", "adept")
+
+
+## The duel camera (behind and above wizard A, as the player sees it), the same hits on B in real time.
+func _video_duel() -> void:
+	court.spawn_duelists()
+	var a: Wizard = court.wizards[0]
+	var b: Wizard = court.wizards[1]
 	MagisterCam.attach(a, true)
 	key.light_energy = 0.0
 	label.text = "Duel camera, real time"
-	await _frames(15)
+	await _frames(25)
 	for sh: Array in SHOW:
 		var f := b.f
 		var p := _part(f, sh[2])
 		var ad := _aim(f, p, float(sh[3]) * 0.5, -float(sh[4]))
-		_hit(f, p, sh[0], sh[1], ad[0], ad[1], int(sh[5]))
+		var r := _hit(f, p, sh[0], sh[1], ad[0], ad[1], int(sh[5]))
+		print("duel: %s %s dmg %.1f voxels %d" % [sh[0], sh[2], r.dmg, r.n])
 		await _frames(18)
 	await _frames(30)
-	get_tree().quit(0)
