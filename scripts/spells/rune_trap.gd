@@ -150,12 +150,52 @@ static func carve(holder: Node, sc: String, at: Vector3, size_ := 1, power_ := 1
 	return r
 
 
+## Plays this rune through `spell_fx` (a SpellFx of form "rune": its RuneFx, bible 4.5): the effect stops waiting on its own
+## clock (rune_auto false), it trips when the trap trips (the 0.1 s warning beat), and its burst frame lands the trap's
+## burst (on_impact), so the picture and the push are the same frame. The holds' looks follow the mechanic: ice's frost
+## crown shatters on the frame the root frees him, telekinesis's lens rises as high as the hand lifts him and lets go
+## when it throws (RuneFx P.mech, set at the burst from the hold the victim actually got).
+func attach_fx(spell_fx: Object) -> void:
+	fx = spell_fx
+	if fx == null:
+		return
+	fx.set_meta("rune_auto", false)
+	fx.set("on_impact", on_fx_burst)
+	if _placeholder != null:
+		_placeholder.queue_free()
+		_placeholder = null
+
+
+## The burst's look takes the hold the victim got (ice: the root's frames; telekinesis: the grip's rise, the hang, its height).
+func _sync_fx(hold_s: float) -> void:
+	if fx == null or not is_instance_valid(fx) or fx.get("rune") == null:
+		return
+	var r: Object = fx.rune
+	var fps := float(RuneFx.FPS)
+	var mech := {}
+	if school == "ice":
+		mech["ice_hold_f"] = int(round(hold_s * fps))
+	elif school == "telekinesis" and hold_s > 0.0:
+		var T := RuneFx.dict("rune.telekinesis")
+		var hang_m := float((row.get("params", {}) as Dictionary).get("hang_m", 0.0))
+		var rise_s := minf(Tuning.f("knockback.tk_grip_s"), hang_m / maxf(Tuning.f("knockback.tk_float_mps"), 0.001))
+		var rise_f := maxi(1, int(round(rise_s * fps)) - int(T.open))
+		mech["tk_rise_f"] = rise_f
+		mech["tk_hold_f"] = maxi(0, int(round(hold_s * fps)) - int(T.open) - rise_f)
+		mech["tk_lift_m"] = hang_m
+	if mech.is_empty():
+		return
+	(r.P as Dictionary)["mech"] = mech
+	if int(r.burst_f) >= 0:
+		r.life_f = RuneFx.burst_life(school, r.P, r.grips_possible())
+
+
 func _ready() -> void:
 	process_physics_priority = 9   # (before HitQueue drains the step's blows and Knockback follows the step's pushes)
 	if Knockback.current != null and is_instance_valid(Knockback.current):
 		Knockback.current.pushed.connect(_on_pushed)
 	if fx == null and DisplayServer.get_name() != "headless":
-		_make_placeholder()
+		_make_placeholder()   # (attach_fx takes it away again when a RuneFx plays this rune)
 
 
 func _exit_tree() -> void:
@@ -342,6 +382,8 @@ func _strike(f: Fighter) -> Dictionary:
 	var when := String(spec.get("when", "burst"))
 	var push_s := float(kn.get("push_s", 0.0))
 	rec["when"] = when
+	if f == victim:
+		_sync_fx(hold_s)
 	if when == "release" and hold_s > 0.0:
 		_hold(f, P, hold_s)
 		rec["hold_s"] = hold_s

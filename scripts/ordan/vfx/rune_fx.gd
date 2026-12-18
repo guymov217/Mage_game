@@ -160,6 +160,31 @@ static func params(size: int) -> Dictionary:
 		"dive": int(fr.dive), "burst": int(fr.burst)}
 
 
+## The ice and telekinesis burst timings for this rune: the data's (rune.ice / rune.telekinesis), with what the rune's own
+## mechanic set in `p` (RuneTrap.attach_fx: p.mech = {ice_hold_f, tk_rise_f, tk_hold_f, tk_lift_m}) so the crown shatters
+## and the lens lets go on the frame the trap releases him, and the lens rises as high as the hand lifts him.
+static func _ice_t(p: Dictionary) -> Dictionary:
+	var I := dict("rune.ice")
+	var m: Dictionary = p.get("mech", {})
+	if not m.has("ice_hold_f"):
+		return I
+	I = I.duplicate()
+	I["mech_hold_f"] = int(m.ice_hold_f)
+	return I
+
+
+static func _tk_t(p: Dictionary) -> Dictionary:
+	var T := dict("rune.telekinesis")
+	var m: Dictionary = p.get("mech", {})
+	if not m.has("tk_hold_f"):
+		return T
+	T = T.duplicate()
+	T["rise"] = int(m.tk_rise_f)
+	T["hold"] = int(m.tk_hold_f)
+	T["lift_m"] = float(m.tk_lift_m)
+	return T
+
+
 ## A cheap deterministic hash of three ints in 0..1 (per cube: no strings in the inner loops).
 static func _h(a: int, b: int, c: int) -> float:
 	var x := (a * 73856093) ^ (b * 19349663) ^ (c * 83492791)
@@ -760,13 +785,15 @@ static func burst_life(sc: String, p: Dictionary, gripped := false) -> int:
 			var A := dict("rune.air")
 			return int(A.rise) + int(A.hold) + int(A.out)
 		"ice":
-			var I := dict("rune.ice")
+			var I := _ice_t(p)
 			var hold := int(I.centre_rows[1]) * int(I.grow_every) + int(I.hold)
-			if gripped:
+			if gripped and I.has("mech_hold_f"):
+				hold = int(I.mech_hold_f)   # (the trap's root: the crown shatters on the frame it frees him)
+			elif gripped:
 				hold = maxi(hold, int(round(Tuning.f("matter.chill_s") * FPS)))
 			return hold + int(I.shatter)
 		"telekinesis":
-			var T := dict("rune.telekinesis")
+			var T := _tk_t(p)
 			return int(T.open) + int(T.rise) + int(T.hold) + int(T.drop) + int(T.ripple_life)
 	return int(p.burst)
 
@@ -913,7 +940,7 @@ func _update_burst(ff: float, step: int, dt: float) -> void:
 		fx.director.lights.set_energy(light, light_e * c)
 		fx.director.lights.move(light, C + Vector3.UP * (lift_y(a) + 0.5))
 	if lens != null:
-		var T := dict("rune.telekinesis")
+		var T := _tk_t(P)
 		var y := lift_y(a)
 		var r := float(P.R) * float(T.rim_k) * lerpf(float(T.r0_k), 1.0, _ease_out(a / float(T.open)))
 		var drop0 := float(T.open) + float(T.rise) + float(T.hold)
@@ -925,7 +952,7 @@ func _update_burst(ff: float, step: int, dt: float) -> void:
 		if gone > 0.0 and not _drop_spawned:
 			_drop_spawned = true
 			_emit("rune.recipe.telekinesis.drop", "rune_drop", Vector3(0, 0.02, 0), fx.mult, "")
-	if school == "ice" and not _shatter_spawned and a >= float(life_f - int(dict("rune.ice").shatter)):
+	if school == "ice" and not _shatter_spawned and a >= float(life_f - int(_ice_t(P).shatter)):
 		_shatter_spawned = true
 		_emit("rune.recipe.ice.shatter", "rune_shatter", Vector3.ZERO, fx.mult, "")
 
@@ -934,11 +961,11 @@ func _update_burst(ff: float, step: int, dt: float) -> void:
 func lift_y(a: float) -> float:
 	if school != "telekinesis":
 		return 0.0
-	return lens_y(a)
+	return lens_y(a, P)
 
 
-static func lens_y(a: float) -> float:
-	var T := dict("rune.telekinesis")
+static func lens_y(a: float, p: Dictionary = {}) -> float:
+	var T := _tk_t(p)
 	var lift := float(T.lift_m)
 	var r0 := float(T.open)
 	var r1 := r0 + float(T.rise)
@@ -958,7 +985,7 @@ static func lens_y(a: float) -> float:
 func holding() -> bool:
 	if school != "telekinesis" or burst_f < 0 or after_f > 0:
 		return false
-	var T := dict("rune.telekinesis")
+	var T := _tk_t(P)
 	var a := fx.t * FPS - float(burst_f)
 	return a >= float(T.open) and a < float(T.open) + float(T.rise) + float(T.hold)
 
@@ -1321,7 +1348,7 @@ static func _air_d(p: Dictionary, S: Dictionary, pal: VfxPalette) -> Dictionary:
 ## each gripped foot; star glints flash as each shard completes; at the end it all shatters (shrinks out in quarter steps
 ## while the shatter's crisp pieces fly).
 static func _ice_d(p: Dictionary, S: Dictionary, pal: VfxPalette) -> Dictionary:
-	var I := dict("rune.ice")
+	var I := _ice_t(p)
 	var solid := []
 	var glow := []
 	var a := float(S.a)
@@ -1407,14 +1434,14 @@ static func _ice_d(p: Dictionary, S: Dictionary, pal: VfxPalette) -> Dictionary:
 ## floor, then rises with the floor's stones orbiting under it (each with a violet underglow), hangs, and lets them drop;
 ## two ripples run out along the floor at a constant speed.
 static func _tk_d(p: Dictionary, S: Dictionary, pal: VfxPalette) -> Dictionary:
-	var T := dict("rune.telekinesis")
+	var T := _tk_t(p)
 	var solid := []
 	var glow := []
 	var a := float(S.a)
 	var sd := int(S.seed)
 	var R := float(p.R)
 	var M := float(p.M)
-	var y := lens_y(a)
+	var y := lens_y(a, p)
 	var rr := R * float(T.rim_k) * lerpf(float(T.r0_k), 1.0, _ease_out(a / float(T.open)))
 	var drop0 := float(T.open) + float(T.rise) + float(T.hold)
 	var gone := clampf((a - drop0) / float(T.drop), 0.0, 1.0)

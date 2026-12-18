@@ -1,0 +1,229 @@
+extends "res://tests/vfx_rune.gd"
+## Runes film for Guy ("תוודא שכל רונה עושה השפעה אחרת, וגם שיהיה הדף תלוי בסוג הרונה"): the 7 MVP runes IN PLAY, one after
+## another on the VFX lab's stage. Not in the gate. Per school: the caster carves a medium rune 5 m in front of him (its RuneFx,
+## bible 4.5; the blades have no RuneFx yet: RuneTrap's placeholder ring), the dummy wizard walks onto it from beyond, his
+## foot trips it, and the RuneTrap does the rest: its blows on the legs through HitQueue (can_sever false), its statuses,
+## its hold, and its own push through Knockback (data/runes.json) on the burst's own frame (RuneTrap.attach_fx). Seen from
+## the side, wide enough for the whole flight; captioned with the rune's game name, what it does, and after the push the
+## numbers measured on his body (push m/s, rise, tier, hold), measured as tests/test_ordan_runes.gd measures them.
+##   VK_ICD_FILENAMES=/opt/lavapipe/lvp_icd.json xvfb-run -a -s "-screen 0 1600x900x24" $G --path . --resolution 1600x900 \
+##     --fixed-fps 30 --write-movie runes.avi -- --probe runes_film
+## Prints: CUT in/out (the edit), SHEET <school> <i> <frame> (the contact sheet's 8 frames, from the step to 2 s after, on
+## the physics clock: the feel's hitstop does not shift them), MEASURE <school> {json}. ONLY=fire,ice: just these.
+
+const FILM := ["fire", "water", "earth", "air", "ice", "telekinesis", "blades"]
+const WHAT := {
+	"fire": "a pillar of fire climbs the robe: a small upward shove, and he burns",
+	"water": "a geyser lifts him on its column and drops him soaked",
+	"earth": "a crown of stone spikes heaves him up and away",
+	"air": "an open gust launches him up and out, higher than any other rune",
+	"ice": "frost roots his boots for 1.5 s, then the crown shatters outward",
+	"telekinesis": "a hidden hand hangs him by one ankle, then throws him along the caster's aim",
+	"blades": "a spinning ring of blades bites the shins and twists him on the spot: a limp, never a cut-off",
+}
+const SHEET_S := [0.0, 0.15, 0.35, 0.6, 0.9, 1.25, 1.65, 2.0]
+const AFTER_S := 2.6          # the clip runs on this long after the step (after the release for ice and telekinesis: 1.4)
+const AFTER_REL_S := 1.4
+const SIDE := {"x_m": 8.0, "up_m": 1.3, "back_m": -1.3, "look_up_m": 0.8, "fov": 50.0}
+const PHYS_HZ := 120.0
+
+var trap: RuneTrap = null
+var fm := {}                  # this clip: {trip_pf, burst_pf, release_pf, com, vcom, shinv, yaw, sheet_i, legs0, down}
+
+
+func _ready() -> void:
+	scene = "rune_reel"
+	super._ready()
+	Knockback.attach(self)
+
+
+func _rreel() -> Array:
+	var out := []
+	for sc: String in FILM:
+		out.append({"name": sc, "setup": "dummy", "settle_s": float(_rl.settle_s), "school": sc, "cam": "side", "cut_in": "play",
+			"title": spell_name(sc, "rune", 1), "sub": String(WHAT[sc])})
+	return out
+
+
+func _pose(c: Camera3D, which: String, m: Dictionary) -> void:
+	if which != "side":
+		super._pose(c, which, m)
+		return
+	var o := rune_at()
+	var eye := o + Vector3(float(SIDE.x_m), float(SIDE.up_m), float(SIDE.back_m))
+	var look := o + Vector3(0.0, float(SIDE.look_up_m), float(SIDE.back_m))
+	if not m.has("pose"):
+		m["pose"] = [Transform3D(Basis.looking_at(look - eye, Vector3.UP), eye), float(SIDE.fov)]
+	c.transform = m.pose[0]
+	c.fov = float(m.pose[1])
+	director.feel._apply_camera()
+
+
+func _begin(m: Dictionary) -> void:
+	super._begin(m)
+	trap = null
+	fm = {"trip_pf": -1, "burst_pf": -1, "release_pf": -1, "com": [], "vcom": [], "shinv": [], "yaw": [], "sheet_i": 0, "down": false,
+		"play_pf": -1, "said": false}
+
+
+func _play(m: Dictionary) -> void:
+	ms.played = true
+	var sc := String(m.school)
+	var at := rune_at()
+	var aim := at - caster.f.torso.global_position
+	aim.y = 0.0
+	var fx: SpellFx = null
+	if sc in RuneFx.SCHOOLS:
+		fx = play(sc, "rune", 1, 1.0, "", "rune", {"hold_frames": int(_rl.hold_frames), "surface": "stone"})
+		fx.set_meta("rune_auto", false)
+		ms.fx = [fx]
+	else:
+		ms.fx = []
+	trap = RuneTrap.carve(self, sc, at, 1, 1.0, caster.f, aim)
+	trap.keep = true
+	var d := dummy
+	var c := caster
+	trap.foes_fn = func() -> Array: return [c.f, d.f]
+	if fx != null:
+		trap.attach_fx(fx)
+	fm.play_pf = Engine.get_physics_frames()
+	fm.legs0 = _legs_alive(dummy.f)
+	trap.tripped.connect(func(_t, _f): fm.trip_pf = Engine.get_physics_frames())
+	trap.burst.connect(func(_t, _i): fm.burst_pf = Engine.get_physics_frames())
+	trap.released.connect(func(_t, _f, _i): fm.release_pf = Engine.get_physics_frames())
+	print("CUT in frame %d (%s)" % [_frames, m.name])
+
+
+## The dummy walks onto the rune once it is carved (the RuneFx's carve; the placeholder's at once) and stops when it trips.
+func _walk() -> void:
+	if dummy == null or not is_instance_valid(dummy) or trap == null:
+		return
+	var carved := true
+	var r: RuneFx = ms.get("rune")
+	if r != null:
+		carved = r.carved_f > 0 and _fx_f() >= r.carved_f + int(round(float(_rl.walk_after_carved_s) * SpellFx.FPS))
+	elif _first_fx() != null:
+		carved = false
+	else:
+		carved = Engine.get_physics_frames() - int(fm.play_pf) >= int(PHYS_HZ * 0.6)
+	var go := carved and trap.state == "wait"
+	dummy.move_world = (Vector3(0.0, 0.0, 1.0) * float(_rl.walk)) if go else Vector3.ZERO
+
+
+## No stand-in lift: the trap pushes. Per physics tick after the step: the measures (as the gate suite takes them).
+func _physics_process(_dt: float) -> void:
+	if trap == null or dummy == null or not is_instance_valid(dummy) or int(fm.trip_pf) < 0:
+		return
+	var f := dummy.f
+	(fm.com as Array).append(_com(f))
+	(fm.vcom as Array).append(_vcom(f.parts))
+	(fm.shinv as Array).append(_vcom(RuneTrap.shins_of(f)))
+	(fm.yaw as Array).append(atan2(f.torso.global_transform.basis.z.x, f.torso.global_transform.basis.z.z))
+	if int(fm.burst_pf) >= 0 and f.state == "down":
+		fm.down = true
+
+
+func _process(dt: float) -> void:
+	super._process(dt)
+	if trap == null or int(fm.trip_pf) < 0:
+		return
+	var since := float(Engine.get_physics_frames() - int(fm.trip_pf)) / PHYS_HZ
+	var i := int(fm.sheet_i)
+	if i < SHEET_S.size() and since >= float(SHEET_S[i]) - 0.0001:
+		print("SHEET %s %d %d %.3f" % [trap.school, i, _frames, since])
+		fm.sheet_i = i + 1
+	var push_pf := int(fm.release_pf) if String(trap.spec.get("when", "")) == "release" else int(fm.burst_pf)
+	if not bool(fm.said) and push_pf >= 0 and Engine.get_physics_frames() - push_pf >= int(PHYS_HZ * 0.6):
+		fm.said = true
+		var mz := _measure()
+		_cap_sub.text = "%s\nmeasured: push %.2f m/s, rise %.2f m, %s%s" % [String(WHAT[trap.school]), float(mz.push_mps), float(mz.rise),
+			String(mz.tier_name), (", held %.2f s" % float(mz.hold)) if float(mz.hold) > 0.0 else ""]
+
+
+func _over() -> bool:
+	if not bool(ms.played) or trap == null:
+		return false
+	if int(fm.trip_pf) < 0:
+		return Engine.get_physics_frames() - int(fm.play_pf) > int(PHYS_HZ * 12.0)
+	var now := Engine.get_physics_frames()
+	if String(trap.spec.get("when", "")) == "release":
+		return int(fm.release_pf) >= 0 and now - int(fm.release_pf) >= int(PHYS_HZ * AFTER_REL_S) and now - int(fm.trip_pf) >= int(PHYS_HZ * AFTER_S)
+	return now - int(fm.trip_pf) >= int(PHYS_HZ * AFTER_S)
+
+
+func _end_moment() -> void:
+	if trap != null:
+		print("MEASURE %s %s" % [trap.school, JSON.stringify(_measure())])
+	super._end_moment()
+	if trap != null and is_instance_valid(trap):
+		trap.queue_free()
+	trap = null
+
+
+# ------------------------------------------------------------------------------------------------ the measures
+
+func _com(f: Fighter) -> Vector3:
+	var s := Vector3.ZERO
+	var m := 0.0
+	for q: VoxelPart in f.parts:
+		if is_instance_valid(q) and not q.severed:
+			s += q.global_position * q.mass
+			m += q.mass
+	return s / maxf(m, 0.001)
+
+
+func _vcom(parts: Array) -> Vector3:
+	var s := Vector3.ZERO
+	var m := 0.0
+	for q in parts:
+		if is_instance_valid(q) and not (q as VoxelPart).severed:
+			s += (q as VoxelPart).linear_velocity * (q as VoxelPart).mass
+			m += (q as VoxelPart).mass
+	return s / maxf(m, 0.001)
+
+
+func _legs_alive(f: Fighter) -> int:
+	var n := 0
+	for nm in ["shinL", "shinR", "thighL", "thighR"]:
+		var p: VoxelPart = f.by_name.get(nm)
+		if p != null:
+			n += p.alive_count
+	return n
+
+
+## The push the body took (its centre of mass's change of velocity over the push; the blades': the shins'), its rise from
+## where he stood at the burst, travel, turn, tier, hold, statuses, leg voxels off, severed.
+func _measure() -> Dictionary:
+	var com: Array = fm.com
+	var out := {"school": trap.school, "tripped": int(fm.trip_pf) >= 0}
+	if int(fm.burst_pf) < 0 or com.size() < 4:
+		return out
+	var b := int(fm.burst_pf) - int(fm.trip_pf)
+	var p0 := (int(fm.release_pf) - int(fm.trip_pf) if int(fm.release_pf) >= 0 else b) - 1
+	p0 = clampi(p0, 0, com.size() - 1)
+	var p1 := mini(com.size() - 1, p0 + 3)
+	var vs: Array = fm.shinv if trap.school == "blades" else fm.vcom
+	var dv: Vector3 = (vs[p1] as Vector3) - (vs[p0] as Vector3)
+	var bb := clampi(b - 1, 0, com.size() - 1)
+	var c0: Vector3 = com[bb]
+	var peak := 0.0
+	var turn := 0.0
+	var y0 := float((fm.yaw as Array)[bb])
+	for i in range(bb, com.size()):
+		peak = maxf(peak, (com[i] as Vector3).y - c0.y)
+		turn = maxf(turn, absf(rad_to_deg(wrapf(float((fm.yaw as Array)[i]) - y0, -PI, PI))))
+	var c1: Vector3 = com[com.size() - 1]
+	var body: Dictionary = (trap.record.get("bodies", [{}]) as Array)[0]
+	var tier := int(body.get("tier", -1))
+	var hold := 0.0
+	var rels: Array = trap.record.get("releases", [])
+	if not rels.is_empty():
+		hold = float(rels[0].t)
+		if (rels[0].plan as Dictionary).has("tier"):
+			tier = int(rels[0].plan.tier)
+	out.merge({"push_mps": snappedf(dv.length(), 0.01), "push": [snappedf(dv.x, 0.01), snappedf(dv.y, 0.01), snappedf(dv.z, 0.01)],
+		"rise": snappedf(peak, 0.01), "travel": snappedf(Vector2(c1.x - c0.x, c1.z - c0.z).length(), 0.01), "turn": snappedf(turn, 1.0),
+		"tier": tier, "tier_name": KnockbackModel.TIER_NAMES[maxi(0, tier)], "hold": snappedf(hold, 0.01), "down": bool(fm.down),
+		"statuses": body.get("statuses", []), "P": float(body.get("P", 0.0)), "lost": int(fm.get("legs0", 0)) - _legs_alive(dummy.f),
+		"severed": dummy.f.parts.any(func(q): return is_instance_valid(q) and (q as VoxelPart).severed)}, true)
+	return out
