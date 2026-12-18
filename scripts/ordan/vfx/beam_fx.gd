@@ -682,12 +682,22 @@ func _emit_contact(k: int) -> void:
 		si += 1
 		if cnt <= 0:
 			continue
+		if (sp.get("skip_on", []) as Array).has(surface):
+			continue
 		var r := VfxSeed.rng(id, "contact_" + String(sp.name), k)
 		var dir_k := String(sp.dir)
 		var lift := float(sp.get("lift_m", 0.0))
 		var bu := _basis_up(n)
+		# (arms: the stream leaves along `n` open sectors of arc_deg that turn at spin_hz, each particle curled by swirl;
+		# air's dust blown out round the whole contact settled into a closed ring a metre wide: bible 2.2 air is open arcs)
+		var arms: Dictionary = sp.get("arms", {})
+		var t0 := t
 		_spawn_cpu(_cpu_contact, cap, sp, cnt, r, func(_i: int, rg: RandomNumberGenerator) -> Array:
-			var tang := (bu.x * cos(rg.randf() * TAU) + bu.z * sin(rg.randf() * TAU))
+			var ang := rg.randf() * TAU
+			if not arms.is_empty():
+				var na := maxi(1, int(arms.n))
+				ang = TAU * (float(rg.randi_range(0, na - 1)) / float(na) + float(arms.spin_hz) * t0) + deg_to_rad(float(arms.arc_deg)) * rg.randf()
+			var tang := bu.x * cos(ang) + bu.z * sin(ang)
 			tang = tang.normalized() if tang.length() > 0.001 else bu.x
 			var base := n
 			if dir_k == "up":
@@ -695,6 +705,8 @@ func _emit_contact(k: int) -> void:
 			elif dir_k == "tangent":
 				base = (tang + n * 0.25).normalized()
 			var p := at + n * (0.03 + lift) + tang * rg.randf_range(0.0, R * 0.35)
+			if not arms.is_empty():
+				return [p, base, n.cross(tang).normalized() * float(arms.swirl_mps)]
 			return [p, base])
 
 
@@ -1160,12 +1172,32 @@ func _contact_draw(eye: Vector3, drain: float) -> Array:
 				var a := fmod(aa, cyc)
 				var nth := int(floorf(aa / cyc))
 				var env := minf(1.0, a / 2.0) * minf(1.0, (cyc - a) / 3.0)
+				# (energy dims as env^2 AND thins in quarter steps, like VoxelShape's own fade: a phase's energy cubes
+				# dimmed alone stayed full size as dull lit cubes, and air's faint curls drew a pale loop round the contact)
+				var envq := ceilf(env * 4.0) / 4.0
 				for c: Array in coarsen(HeroFx.impact(school, a, kf, VfxSeed.of(id, "flower", nth * ph + i), up_l, pal, surface), cell):
 					if float(c[3]) > 0.0:
 						c[3] = float(c[3]) * env * env
-					else:
-						c[1] = float(c[1]) * env
-					cubes.append(c)
+					c[1] = float(c[1]) * envq
+					if envq > 0.0:
+						cubes.append(c)
+		var fa: Dictionary = cd.get("arms", {})
+		if not fa.is_empty():
+			# (air: the flower keeps only its gust's open sectors, turning; the looped pinwheel of curls, small and in two
+			# overlapping phases, closed into a solid pale ring round the contact: bible 2.2 air is open arcs, never a ring)
+			var na := maxi(1, int(fa.n))
+			var sec := TAU / float(na)
+			var arc := deg_to_rad(float(fa.arc_deg))
+			var rot := TAU * float(fa.spin_hz) * t
+			var kept := []
+			for c: Array in cubes:
+				var lp: Vector3 = c[0]
+				if Vector2(lp.x, lp.z).length() < float(fa.keep_r_m):
+					kept.append(c)
+					continue
+				if fposmod(atan2(lp.z, lp.x) - rot, sec) < arc:
+					kept.append(c)
+			cubes = kept
 		if _dz != null:
 			_dz.position = at + n * 0.12
 			if String(cd.distort) in ["ring", "gust"]:

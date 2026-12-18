@@ -822,6 +822,14 @@
    "contact": {
     "cycle_f": 10,
     "phases": 2,
+    "k": 0.6,
+    "arms": {
+     "n": 3,
+     "arc_deg": 80.0,
+     "spin_hz": 0.6,
+     "keep_r_m": 0.06,
+     "ring_band_m": 0.1
+    },
     "stream": [
      {
       "name": "dust",
@@ -831,8 +839,8 @@
        0.7
       ],
       "speed": [
-       2.0,
-       4.0
+       1.2,
+       2.4
       ],
       "dir": "tangent",
       "spread_deg": 25,
@@ -848,13 +856,22 @@
        "#6d6658"
       ],
       "emit": 0.0,
-      "grow": 1.6
+      "grow": 1.6,
+      "arms": {
+       "n": 3,
+       "arc_deg": 80.0,
+       "spin_hz": 0.6,
+       "swirl_mps": 1.2
+      },
+      "skip_on": [
+       "body"
+      ]
      }
     ],
     "decal_k": 0.45
    }
   },
-  "doc": "bible 4.3 air = a refraction tube with 2 spiral ribbons (the faintest beam: its push is shown at the contact by the target's robe and the dust); 2.2 air: thin ribbons round an empty centre, gust spirals (3 open arcs of 80 deg that turn as they run and open out, dashed; never a closed ring: CLAUDE.md air vs telekinesis, bible 2.2 and 3.2), mostly empty; no distortion at the contact: the gust's refraction (fx_distort mode 3) shows its bent copy at full cover, and held at a beam's contact it drew a large pale loop (a closed shape, and a line air does not own); the push reads from the curling blow-out streaks, the dust and the target's robe; contact.decal_k 0.45: the swept mark (its dust heaped at the rim) kept small under a held beam, so it never reads as a closed ring round the contact",
+  "doc": "bible 4.3 air = a refraction tube with 2 spiral ribbons (the faintest beam: its push is shown at the contact by the target's robe and the dust); 2.2 air: thin ribbons round an empty centre, gust spirals (3 open arcs of 80 deg that turn as they run and open out, dashed; never a closed ring: CLAUDE.md air vs telekinesis, bible 2.2 and 3.2), mostly empty; the contact's dust leaves along the gust's 3 open 80-degree arms turning at its 0.6 Hz and curls (swirl_mps), slower so it stays within ~0.7 m: blown out round the whole contact at 2-4 m/s it settled into a closed ring a metre wide round stone and wood (the large pale loop of the earlier stills); none on a body (bible 4.1: no dust on a body); no distortion at the contact: the gust's refraction (fx_distort mode 3) shows its bent copy at full cover, and held at a beam's contact it drew a large pale loop (a closed shape, and a line air does not own); the push reads from the curling blow-out streaks, the dust and the target's robe; contact.decal_k 0.45: the swept mark (its dust heaped at the rim) kept small under a held beam, so it never reads as a closed ring round the contact; contact.k 0.6: the looped flower's curls run 0.13 m a frame for 10 frames, so at full size their dim outer ends reached ~0.9 m and drew a pale spiral loop round the contact; at 0.6 they stay within ~0.55 m; contact.arms: the flower keeps only the gust's 3 open 80-degree sectors (turning at the gust's 0.6 Hz; its heart within keep_r_m stays): small and in two overlapping phases, the pinwheel of curls closed into a solid pale ring; arms.ring_band_m 0.1: the test reads a ring as a closed loop at one distance from the contact (0.1 m bands, a voxel-cell and a half), so the dust turning out along the arms (a spiral, open at every radius) is not mistaken for one",
   "impl": true
  },
  "vfx.beam.school.ice": {

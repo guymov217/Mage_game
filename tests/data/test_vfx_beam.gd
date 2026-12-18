@@ -215,3 +215,45 @@ func test_air_beam_never_draws_a_closed_ring() -> void:
 	at_least(rad_to_deg(worst), 30.0, "every gust leaves an open gap (smallest widest gap %.0f deg)" % rad_to_deg(worst))
 	check(String((fx._sd.contact as Dictionary).get("distort", "")) != "ring", "no pressure ring at the contact")
 	_free_director(d)
+
+
+func test_air_contact_flower_stays_open() -> void:
+	# Bible 2.2 (air is open arcs, never a ring) and 4.3 (the contact flower): held, air's looped flower keeps only the
+	# gust's open sectors and its dust leaves along the same turning arms, so at every distance from the contact (a ring is
+	# a closed loop at one radius: bands of ring_band_m) a wide angular gap stays open on every frame, on every surface.
+	var band := float((BeamFx.school_data("air").contact as Dictionary).arms.get("ring_band_m", 0.1))
+	for surf: String in ["stone", "wood", "body"]:
+		var d := _director()
+		var fx := BeamFx.play(d, _opts("air", {"hold_s": 2.0, "surface": surf}))
+		var arms: Dictionary = (fx._sd.contact as Dictionary).arms
+		var worst := TAU
+		var frames := 0
+		for k in 110:
+			d.step(DT)
+			if not fx.reached or k % 3 != 0:
+				continue
+			var res: Array = fx._contact_draw(Vector3(4, 2, 0), 0.0)
+			if res.is_empty():
+				continue
+			var bands := {}
+			for c: Array in res[0]:
+				var lp: Vector3 = c[0]
+				var rr := Vector2(lp.x, lp.z).length()
+				if rr >= float(arms.keep_r_m):
+					var b := int(rr / band)
+					if not bands.has(b):
+						bands[b] = []
+					(bands[b] as Array).append(atan2(lp.z, lp.x))
+			frames += 1
+			for b: int in bands:
+				var angs: Array = bands[b]
+				if angs.size() < 4:
+					continue
+				angs.sort()
+				var gap := TAU - float(angs[-1]) + float(angs[0])
+				for i in range(1, angs.size()):
+					gap = maxf(gap, float(angs[i]) - float(angs[i - 1]))
+				worst = minf(worst, gap)
+		at_least(frames, 5, "the held air beam draws its flower on %s" % surf)
+		at_least(rad_to_deg(worst), 30.0, "on %s every ring round the contact stays open (smallest widest gap %.0f deg)" % [surf, rad_to_deg(worst)])
+		_free_director(d)
