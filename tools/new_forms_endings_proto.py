@@ -14,6 +14,7 @@ probability SPEEDUP_P), and the other 27 symbols competing. It is evidence for t
 the recorded-stroke tests of the chapter are the gate.
 
 Usage: python3 tools/new_forms_endings_proto.py [N per case, default 300] [mark_dip_kink_deg override]
+       PROTO_ONLY=<part of a case name> runs only those cases; PROTO_PER_SYMBOL=<N> runs the per-symbol tick gate.
 Coordinates: y UP (math). The caster is below the symbol."""
 import json, math, os, sys
 import numpy as np
@@ -33,6 +34,11 @@ T = dict(straight=0.85, bow=tv("ending.tail_max_bow"), tail_min=tv("ending.tail_
          mark_ratio=tv("ending.mark_dip_ratio"), mark_dip_max_ratio=tv("ending.mark_dip_max_ratio"),
          mark_dip_min=tv("ending.mark_dip_min_frac"), mark_dip_max=tv("ending.mark_dip_max_frac"),
          mark_size=tv("ending.mark_max_size_frac"), mark_kink=tv("ending.mark_dip_kink_deg"),
+         mark_turn_max=tv("ending.mark_turn_max_deg"), mark_turn_max_steep=tv("ending.mark_turn_max_steep_deg"),
+         mark_steep=tv("ending.mark_steep_rise_deg"), mark_cap_rise=tv("ending.mark_turn_cap_rise_deg"), pre_dir_frac=tv("ending.mark_pre_dir_frac"),
+         down_frac=tv("ending.down_end_frac"), down_deg=tv("ending.down_end_deg"),
+         nova_loop_round=tv("ending.nova_loop_roundness"), nova_stretch=tv("ending.nova_loop_stretch_max"),
+         nova_margin=tv("ending.nova_enclose_margin_frac"),
          teth_sweep=tv("ending.tether_loop_sweep_deg"), teth_loop_min=tv("ending.tether_loop_min_frac"),
          teth_loop_max=tv("ending.tether_loop_max_frac"), teth_loop_abs=tv("ending.tether_loop_max_abs_frac"),
          teth_aspect=tv("ending.tether_loop_min_aspect"), teth_tip=tv("ending.tether_tip_frac"),
@@ -40,9 +46,9 @@ T = dict(straight=0.85, bow=tv("ending.tail_max_bow"), tail_min=tv("ending.tail_
          orb_sweep=tv("ending.orbit_sweep_deg"), orb_aspect=tv("ending.orbit_max_aspect"), orb_width=tv("ending.orbit_min_width_frac"),
          orb_below=tv("ending.orbit_below_frac"), orb_lead=tv("ending.orbit_lead_max_frac"), orb_enclose=tv("ending.orbit_max_enclose_frac"))
 if len(sys.argv) > 2: T["mark_kink"] = float(sys.argv[2])
-NOVA_ASPECT_MAX = 3.0   # proposed: nova roundness is measured in the symbol's frame, stretched by its aspect up to this
-PRE_DIR_FRAC = 0.1   # the kink is measured against the symbol's last 0.1 diagonal
-CUR_SYM_DOWN = False
+PRE_DIR_FRAC = T["pre_dir_frac"]   # the kink is measured against the glyph's last 0.1 diagonal
+OWN_LEG = os.environ.get("PROTO_NO_OWN_LEG") is None   # the dip is the symbol's own leg when the symbol reads better with it
+LEG_MARGIN = float(os.environ.get("PROTO_LEG_MARGIN", "0.05"))   # the symbol must read this much better WITH the dip (to the tick's corner) for the dip to count as its own leg, not a tick's (0 = strictest)
 CORNER_MARK = True   # the bottom-corner rule (a tick read from the cut at its corner); off = the rules without it
 SPEEDUP_P = 0.7      # share of flicks that start faster than the symbol (the only speed the model knows)
 _G = json.load(open(os.path.join(ROOT, "data", "glyphs.json")))["symbols"]
@@ -50,7 +56,8 @@ def _tpl(t): a = np.array(t, float).reshape(-1, 2); a[:, 1] = -a[:, 1]; return a
 TEMPL = {s: [_tpl(t) for t in e["templates"]] for s, e in _G.items()}
 def end_dir(s):
     t = TEMPL[s][0]; n = len(t); v = t[-1] - t[int(n * 0.88)]; return math.degrees(math.atan2(v[1], v[0]))
-# symbols whose last 12% runs downward (more than 25 deg below the horizontal): a tick's dip can melt into it
+# symbols whose canonical drawing (templates[0]) ends going down: only used to pick test strokes. The reader decides
+# down-ending from the stroke itself (down_end below), so reversed and mirrored drawings count too
 DOWN = sorted(s for s in TEMPL if -155 <= end_dir(s) <= -25)
 OTHER = sorted(s for s in TEMPL if s not in DOWN)
 STRAIGHT_END = ["Z", "T", "plus", "two_bars", "Y", "horseshoe", "M"]
@@ -77,6 +84,10 @@ def inpoly(pts, poly):
     c = ((y1 > y) != (y2 > y)) & (x < (x2 - x1) * (y - y1) / (y2 - y1 + 1e-12) + x1)
     return (c.sum(1) % 2) == 1
 def enclosed(loop, glyph): return float(np.mean(inpoly(glyph[::3], loop)))
+def enclosed_margin(loop, glyph, m):
+    """Enclosed, or within m of the loop's line (a loop that hugs a flat symbol touches it)."""
+    g = glyph[::3]; lp = dens(loop, 160); d = np.sqrt(((g[:, None] - lp[None]) ** 2).sum(2)).min(1)
+    return float(np.mean(inpoly(g, loop) | (d <= m)))
 def bend(p):
     s = cum(p); L = s[-1]; span = 0.15 * L; m = 0
     for i in range(len(p)):
@@ -102,6 +113,12 @@ def turn_at(p, s, i, w):
     a = p[np.searchsorted(s, max(0.0, s[i] - w))]; b = p[min(len(p) - 1, np.searchsorted(s, s[i] + w))]
     if np.linalg.norm(p[i] - a) < 1e-9 or np.linalg.norm(b - p[i]) < 1e-9: return 0.0
     return turn(p[i] - a, b - p[i])
+
+def down_end(glyph):
+    """The stroke being read ends going down: the glyph's last ending.down_end_frac of its length, before the cut, runs
+    more than ending.down_end_deg below the horizontal."""
+    gs = cum(glyph); k = int(np.searchsorted(gs, gs[-1] * (1 - T["down_frac"]))); v = glyph[-1] - glyph[min(k, len(glyph) - 2)]
+    return -180 + T["down_deg"] <= ang(v) <= -T["down_deg"]
 
 # ---------------- the stand-in for $Q ----------------
 def _norm(p):
@@ -137,7 +154,7 @@ class Ctx:
         self.glyph = glyph; mn, mx = glyph.min(0), glyph.max(0); self.mn, self.mx = mn, mx
         self.g = float(np.linalg.norm(mx - mn)); self.gw = mx[0] - mn[0]; self.c = (mn + mx) / 2
         self.pre_dir = pre_dir; self.stop = stop; self.speed = speed; self.corner = corner
-        self.caster = np.array([self.c[0], mn[1] - 3 * self.g]); self.sym_down = CUR_SYM_DOWN
+        self.caster = np.array([self.c[0], mn[1] - 3 * self.g]); self.sym_down = down_end(glyph)
 
 def mark_ok(tail, cx, need_cue=True):
     """The tick: its corner is the LOWEST point of the tail; the dip has its own cue (a kink against the symbol's last
@@ -148,13 +165,19 @@ def mark_ok(tail, cx, need_cue=True):
     if not (bow(tail[:apex + 1]) <= 2 * T["bow"] and bow(tail[apex:]) <= 2 * T["bow"]): return False
     if np.linalg.norm(tail.max(0) - tail.min(0)) > T["mark_size"] * g: return False
     ra = ang(b); rises = T["mark_rise"] <= ra <= T["mark_rise_max"] or 180 - T["mark_rise_max"] <= ra <= 180 - T["mark_rise"]
-    if not (rises and turn(a, b) >= T["mark_turn"] and turn(a, np.array([0, -1])) <= T["mark_dip_cone"]): return False
+    elev = ra if ra <= 90 else 180 - ra
+    # a Raise wind-up turns 160-180: the caps apply only to a rise a Raise could have (inside its cone)
+    tmax = T["mark_turn_max_steep"] if elev > T["mark_steep"] else T["mark_turn_max"] if elev > T["mark_cap_rise"] else 180
+    tn = turn(a, b)
+    if not (rises and T["mark_turn"] <= tn <= tmax and turn(a, np.array([0, -1])) <= T["mark_dip_cone"]): return False
     if not (T["mark_ratio"] * lb <= la <= T["mark_dip_max_ratio"] * lb and T["mark_dip_min"] * g <= la <= T["mark_dip_max"] * g): return False
     if lb < T["tail_min"] * g: return False
-    # the dip's own cue: a stop where it starts, or a kink against the symbol's last direction. After a symbol that
-    # itself ends going down (DOWN) only the stop counts: its last leg starts with a kink of its own
+    # the dip's own cue: a stop (or a closing modifier loop) where it starts, a kink against the glyph's last direction,
+    # or a speed-up. After a stroke that itself ends going down (down_end) only the stop counts: its last leg starts
+    # with a kink of its own and the dip continues it
     kink = cx.pre_dir is not None and turn(cx.pre_dir, a) >= T["mark_kink"] and not cx.sym_down
-    if need_cue and not (cx.stop or kink): return False
+    speed = cx.speed and not cx.sym_down
+    if need_cue and not (cx.stop or kink or speed): return False
     return True
 
 def classify(tail, cx, kind):
@@ -164,15 +187,13 @@ def classify(tail, cx, kind):
     if arc < 1e-6: return "burst"
     if kind == "loop":
         if sweep(tail, cx.c) >= T["nova_sweep"]:
-            # roundness as the recognizer measures it (past the loop's first fifth, about its own centre), OR the same in the
-            # symbol's frame (the loop stretched by the symbol's box aspect, up to NOVA_ASPECT_MAX), so a loop that hugs
-            # a flat symbol is round enough
-            gw, gh = max(cx.mx[0] - cx.mn[0], 1e-6), max(cx.mx[1] - cx.mn[1], 1e-6)
-            k = min(gw / gh, NOVA_ASPECT_MAX) if gw > gh else 1.0; ky = 1.0 if gw > gh else min(gh / gw, NOVA_ASPECT_MAX)
-            q = tail[len(tail) // 5:]
-            q2 = q * np.array([1.0, k]) if gw > gh else q * np.array([ky, 1.0])
-            def rnd(z): r = np.linalg.norm(z - z.mean(0), axis=1); return (r.max() - r.min()) / r.mean()
-            if min(rnd(q), rnd(q2)) <= T["nova_round"] and enclosed(tail, cx.glyph) >= T["nova_enclose"]: return "nova"
+            # the new rule: roundness on the CLOSING LOOP only (from the final-loop cut), in its own box frame (its short
+            # axis stretched to the long one, up to ending.nova_loop_stretch_max), and enclosure with a margin
+            kl = final_loop(tail, 340); q = tail[kl:] if kl > 0 else tail
+            w_, h_ = np.maximum(q.max(0) - q.min(0), 1e-6); st = min(max(w_, h_) / min(w_, h_), T["nova_stretch"])
+            q2 = (q - q.mean(0)) * (np.array([1.0, st]) if w_ > h_ else np.array([st, 1.0]))
+            r = np.linalg.norm(q2 - q2.mean(0), axis=1); rnd = (r.max() - r.min()) / r.mean()
+            if rnd <= T["nova_loop_round"] and enclosed_margin(tail, cx.glyph, T["nova_margin"] * g) >= T["nova_enclose"]: return "nova"
         k = loop_start(tail, T["orb_sweep"])
         if k >= 0:
             ring = tail[k:]; mn, mx = ring.min(0), ring.max(0); w, h = mx - mn; c = (mn + mx) / 2
@@ -224,7 +245,6 @@ def strip_modifier_loop(p, g):
 
 def read(pts, sym, events):
     """pts: the whole stroke (symbol + ending); events: {index: ('stop', s) | ('speed',)} at points of pts."""
-    global CUR_SYM_DOWN; CUR_SYM_DOWN = sym in DOWN     # the symbol read before the cut (here: the one drawn)
     p = np.asarray(pts, float); s = cum(p); L = s[-1]; w = 0.03 * L
     idx_ev = {}
     for i, e in events.items(): idx_ev[i] = e
@@ -268,12 +288,21 @@ def read(pts, sym, events):
     best = ("burst", base, None)
     def cue_at(i):
         near = [idx_ev[j] for j in idx_ev if abs(j - i) <= 2]
-        stop = any(e[0] == "stop" and e[1] >= T["dot_pause"] for e in near); speed = any(e[0] == "speed" for e in near)
+        stop = any((e[0] == "stop" and e[1] >= T["dot_pause"]) or e[0] == "loop" for e in near); speed = any(e[0] == "speed" for e in near)
         corner_cue = min(1.0, max(0.0, (turns[i] - T["corner"] * 0.5) / 60.0))
         return stop, speed, (1.0 if stop else min(1.0, T["speed_w"] * (1.0 if speed else 0.0) + (1 - T["speed_w"]) * corner_cue))
     hyps = []
+    def glyph_of(i):
+        """The glyph before cut i; a modifier loop that closes at the cut (its closing is the cue) is stripped, up to 2."""
+        gl = p[:i + 1]
+        if any(idx_ev[j][0] == "loop" for j in idx_ev if abs(j - i) <= 2):
+            for _ in range(2):
+                gd = float(np.linalg.norm(gl.max(0) - gl.min(0))); g2 = strip_modifier_loop(gl, gd)
+                if len(g2) == len(gl): break
+                gl = g2
+        return gl
     for (i, kind) in cands:
-        glyph = p[:i + 1]; tail = p[i:]
+        glyph = glyph_of(i); tail = p[i:]
         if arclen(glyph) < (0.4 if kind == "flick" else 0.15) * L: continue
         pre = pre_dir(glyph)
         stop, speed, cue = cue_at(i)
@@ -285,8 +314,14 @@ def read(pts, sym, events):
             # it with the rise; the tick takes the stronger of the two cues (a stop at the corner is no charge, no dot)
             j = corner_mark(p, s, i, turns, cue_at)
             if j is not None: hyps[-1] = ("mark", j, max(cue, cue_at(j)[2]))   # the tick replaces the flick at its corner
+    def own_leg(j):
+        """After a down-ending stroke, the dip from cut j is the symbol's own last stroke when the symbol reads at least as
+        well WITH it (up to the tick's corner) as without it; then only a stop (or a closing loop) marks the dip."""
+        apex = j + int(np.argmin(p[j:, 1]))
+        return qscore(p[:apex + 1], sym) >= qscore(glyph_of(j), sym) + LEG_MARGIN
+    hyps = [(e, i, cue) for (e, i, cue) in hyps if not (e == "mark" and OWN_LEG and not cue_at(i)[0] and own_leg(i))]
     for e, i, cue in hyps:
-        sc = qscore(p[:i + 1], sym)
+        sc = qscore(glyph_of(i), sym)
         if sc < T["glyph_min"]: continue        # what is left of the symbol must still read as it
         total = sc + T["bias"] * cue
         if total >= base + T["min_gain"] + (1 - cue) * T["nocue"] and (best[2] is None or total > best[1]):
@@ -325,17 +360,24 @@ def arcpts(c, rx, ry, t0, sgn, sweep_deg, n=40, u=None):
     tt = np.linspace(0, math.radians(sweep_deg), n); u = np.array([1.0, 0.0]) if u is None else u; v = np.array([-u[1], u[0]])
     return np.array([c + rx * math.cos(t0 + sgn * t) * u + ry * math.sin(t0 + sgn * t) * v for t in tt])
 
-def draw(sym, rng):
+def draw(sym, rng, rev=False):
     t = TEMPL[sym][int(rng.integers(5, 20))]
+    if rev: t = t[::-1]
     k = rng.uniform(0.9, 1.1); rot = math.radians(rng.uniform(-6, 6)); R = np.array([[math.cos(rot), -math.sin(rot)], [math.sin(rot), math.cos(rot)]])
     g = (t - t.mean(0)) @ R.T * k
     g = wobble(g, rng, arclen(g) * 0.006)
     mn, mx = g.min(0), g.max(0); return g, float(np.linalg.norm(mx - mn)), mn, mx
 
-def stroke(sym, tail_fn, rng, cue_stop=None, events_extra=None):
-    """Symbol + tail. The tail starts with a speed-up (SPEEDUP_P) or a stop (cue_stop seconds)."""
-    g, gd, mn, mx = draw(sym, rng)
+def stroke(sym, tail_fn, rng, cue_stop=None, events_extra=None, rev=False, loops=0):
+    """Symbol (+ loops duration loops) + tail. The tail starts with a speed-up (SPEEDUP_P) or a stop (cue_stop seconds);
+    after modifier loops it starts where the last loop closes (the closing is its cue)."""
+    g, gd, mn, mx = draw(sym, rng, rev)
     s = g[-1]; edir = ang(g[-1] - g[int(len(g) * 0.9)])
+    if loops:
+        r = gd * rng.uniform(0.07, 0.12); sgn = rng.choice([-1, 1])
+        lp = arcpts(s + P(edir + 90 * sgn, r), r, r * rng.uniform(0.75, 1.0), math.radians(edir - 90 * sgn), sgn, 360 * loops + rng.uniform(0, 20), 30 * loops)
+        lp = wobble(lp, rng, r * 0.08); lp = lp - lp[0] + s
+        g = np.vstack([g, lp[1:]]); s = g[-1]; edir = ang(g[-1] - g[-4]); cue_stop = None
     tail, ev = tail_fn(s, gd, mn, mx, edir, rng)
     tail = np.asarray(tail, float); c0 = cum(tail); fr = {off: c0[off] / c0[-1] for off in (ev or {})}
     amp = float(np.linalg.norm(tail.max(0) - tail.min(0))) * rng.uniform(0.01, 0.035)   # wobble: 1-3.5% of the movement's size
@@ -345,7 +387,8 @@ def stroke(sym, tail_fn, rng, cue_stop=None, events_extra=None):
     n0 = len(g) - 1
     global LAST_N0; LAST_N0 = n0
     events = {}
-    if cue_stop is not None: events[n0] = ("stop", cue_stop)
+    if loops: events[n0] = ("loop",)
+    elif cue_stop is not None: events[n0] = ("stop", cue_stop)
     elif rng.random() < SPEEDUP_P: events[n0] = ("speed",)
     for off, e in (ev or {}).items(): events[n0 + int(round(fr[off] * (len(tail) - 1)))] = e   # wobble() resamples evenly
     return pts, events
@@ -399,6 +442,20 @@ def t_tick_natural(side):
         if side < 0: da = -180 - da; ra = 180 - ra
         d = s + P(da, R * rng.uniform(0.4, 0.6)); return seg(s, d, d + P(ra, R)), {}
     return f
+def t_tick_range(dip_lo, dip_hi, rise_lo, rise_hi):
+    """A tick of either hand: the dip dip_lo-dip_hi deg below the horizontal, the rise rise_lo-rise_hi above it."""
+    def f(s, g, mn, mx, ed, rng):
+        R = g * rng.uniform(0.3, 0.5); da = -rng.uniform(dip_lo, dip_hi); ra = rng.uniform(rise_lo, rise_hi)
+        if rng.random() < 0.5: da = -180 - da; ra = 180 - ra
+        d = s + P(da, R * rng.uniform(0.4, 0.6)); return seg(s, d, d + P(ra, R)), {}
+    return f
+def t_lasso_two_loops(s, g, mn, mx, ed, rng):
+    """A lasso whose tip has two loops (a player who wants a longer cord): Tether + one duration loop."""
+    a = rng.uniform(-60, 80); L = g * rng.uniform(0.3, 0.55); tip = s + P(a, L); r = g * rng.uniform(0.07, 0.12)
+    sgn = rng.choice([-1, 1]); u = np.array([math.cos(math.radians(a)), math.sin(math.radians(a))])
+    lp = arcpts(tip, r, r * rng.uniform(0.7, 1.0), -math.pi / 2, sgn, rng.uniform(690, 740), 60, u=np.array([-u[1], u[0]]) * sgn)
+    lp = lp - lp[0] + tip
+    return np.vstack([seg(s, tip), lp]), {}
 def t_tick_stop_corner(s, g, mn, mx, ed, rng):
     R = g * rng.uniform(0.3, 0.5); side = rng.choice([-1, 1]); da = rng.uniform(-75, -40); ra = rng.uniform(35, 65)
     if side < 0: da = -180 - da; ra = 180 - ra
@@ -427,7 +484,7 @@ def t_orbit(s, g, mn, mx, ed, rng):
     ring = arcpts(np.array([cx, cy]), w, h, t0, sgn, rng.uniform(340, 400), 50)
     return np.vstack([seg(s, ring[0], n=6), ring]), {}
 
-CASES = [  # (name, symbols, tail, expected, stop at the tail's start (s) or None, required share)
+CASES = [  # (name, symbols, tail, expected, stop at the tail's start (s) or None[, options: rev, loops])
     ("bolt", "all", t_bolt, "bolt", None), ("bolt + end curl", "all", t_bolt_curl, "!tether", None),
     ("wall", "all", t_wall, "wall", None), ("rune", "all", t_rune, "rune", None), ("raise", "all", t_raise, "raise", None),
     ("raise, dip 0.03-0.08", "all", t_raise_dip(0.03, 0.08), "raise", None), ("raise, dip 0.08-0.15", "all", t_raise_dip(0.08, 0.15), "raise", None),
@@ -440,23 +497,56 @@ CASES = [  # (name, symbols, tail, expected, stop at the tail's start (s) or Non
     ("tether, round loop", "all", t_lasso(-60, 80, 0.7, 1.0), "tether", None), ("tether, teardrop loop", "all", t_lasso(-180, 180, 0.35, 0.55), "tether", None),
     ("tether, 8 directions", "all", t_lasso8, "tether", None), ("lasso down, orbit-size loop", "all", t_down_lasso_wide, "!tether", None),
     ("orbit", "all", t_orbit, "orbit", None), ("orbit under a flat symbol", "flat", t_orbit, "orbit", None),
+    # fix round 2: the wider tick, the stroke-based down end, reversed glyphs, modifier loops before the new endings
+    ("tick, both hands, dip 15-65, rise 35-80", "other", t_tick_range(15, 65, 35, 80), "mark", None),
+    ("steep tick, dip 30-60, rise 65-80", "other", t_tick_range(30, 60, 65, 80), "mark", None),
+    ("flat dip 15-30, rise 35-65", "other", t_tick_range(15, 30, 35, 65), "mark", None),
+    ("tick after a down end, pause, rise 35-80", "down", t_tick_range(30, 60, 35, 80), "mark", 0.2),
+    ("reversed glyph + bolt up", "all", t_bolt_up, "!mark", None, {"rev": True}),
+    ("reversed glyph + bolt, any way", "all", t_bolt, "!mark", None, {"rev": True}),
+    ("reversed glyph + raise", "all", t_raise, "!mark", None, {"rev": True}),
+    ("reversed glyph, pause, tick", "all", t_tick_range(15, 65, 35, 80), "mark", 0.2, {"rev": True}),
+    ("raise after a down end, dip 0.08-0.15", "down", t_raise_dip(0.08, 0.15), "!mark", None),
+    ("1-2 duration loops, then tick", "all", t_tick_range(15, 65, 35, 80), "mark", None, {"loops": True}),
+    ("1-2 duration loops, then lasso", "all", t_lasso(-60, 80, 0.7, 1.0), "tether", None, {"loops": True}),
+    ("1-2 duration loops, then ring", "all", t_orbit, "orbit", None, {"loops": True}),
+    ("lasso with two loops at its tip", "all", t_lasso_two_loops, "tether", None),
 ]
 LABELS = ["bolt", "wall", "rune", "raise", "imbue", "nova", "mark", "tether", "orbit", "burst"]
 def run(N, seed=7, out=sys.stdout):
     rng = np.random.default_rng(seed); res = {}
     sets = {"all": sorted(TEMPL), "other": OTHER, "down": DOWN, "straight": STRAIGHT_END, "flat": FLAT}
-    print("%-32s" % "drawn", " ".join("%6s" % l for l in LABELS), "  read right", file=out)
-    for name, which, fn, want, stop in CASES:
+    print("%-42s" % "drawn", " ".join("%6s" % l for l in LABELS), "  read right", file=out)
+    only = os.environ.get("PROTO_ONLY")
+    for case in CASES:
+        name, which, fn, want, stop = case[:5]; opt = case[5] if len(case) > 5 else {}
+        if only and only not in name: continue
         cnt = {l: 0 for l in LABELS}
         for i in range(N):
             sym = sets[which][int(rng.integers(0, len(sets[which])))]
-            pts, ev = stroke(sym, fn, rng, cue_stop=stop)
+            nl = int(rng.integers(1, 3)) if opt.get("loops") else 0
+            pts, ev = stroke(sym, fn, rng, cue_stop=stop, rev=opt.get("rev", False), loops=nl)
             cnt[read(pts, sym, ev)] += 1
         ok = (N - cnt[want[1:]]) if want.startswith("!") else cnt[want]
         res[name] = (cnt, ok / N)
-        print("%-32s" % name, " ".join("%6d" % cnt[l] for l in LABELS), "  %.1f%%" % (100 * ok / N), file=out, flush=True)
+        print("%-42s" % name, " ".join("%6d" % cnt[l] for l in LABELS), "  %.1f%%" % (100 * ok / N), file=out, flush=True)
     return res
 
+def per_symbol(N, seed=11, out=sys.stdout):
+    """The 95% gate is per launch symbol, not an average: a tick of either hand (dip 15-65, rise 35-80) after each
+    symbol, with a 0.2 s pause after the ones whose drawing ends going down."""
+    rng = np.random.default_rng(seed); fn = t_tick_range(15, 65, 35, 80); worst = []
+    print("\nper symbol, tick (either hand, dip 15-65, rise 35-80), N=%d each:" % N, file=out)
+    for sym in sorted(TEMPL):
+        ok = 0
+        for i in range(N):
+            pts, ev = stroke(sym, fn, rng, cue_stop=0.2 if sym in DOWN else None)
+            ok += read(pts, sym, ev) == "mark"
+        worst.append((ok / N, sym)); print("  %-12s %5.1f%%%s" % (sym, 100 * ok / N, "  (pause)" if sym in DOWN else ""), file=out, flush=True)
+    worst.sort(); print("  lowest:", ", ".join("%s %.0f%%" % (s, 100 * v) for v, s in worst[:5]), file=out)
+
 if __name__ == "__main__":
-    print("down-ending symbols:", ", ".join(DOWN))
-    run(int(sys.argv[1]) if len(sys.argv) > 1 else 300)
+    print("down-ending symbols (canonical drawing):", ", ".join(DOWN))
+    n = int(sys.argv[1]) if len(sys.argv) > 1 else 300
+    if os.environ.get("PROTO_PER_SYMBOL"): per_symbol(int(os.environ["PROTO_PER_SYMBOL"]))
+    else: run(n)

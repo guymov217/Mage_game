@@ -126,9 +126,16 @@ func test_new_forms() -> void:
 		check(float(t.get("pull", 0.0)) >= Tuning.f("tether.min_school_pull") - 1e-6, "tether.%s pulls" % sid)
 	check(Tuning.f("tether.rigid_max_s") <= Tuning.f("defense.cc_immunity_s"), "a rigid cord is a short control")
 	check(Tuning.f("tether.tk_lift_max_s") <= Tuning.f("tether.rigid_max_s"), "telekinesis lifts briefly")
-	eq(int(Tuning.f("tether.max_foes_per_cast")), 1, "one cast holds one foe")
+	eq(int(Tuning.f("tether.max_held_foes_per_cast")), 2, "one cast holds two foes at most (main cord only)")
+	check(Tuning.f("tether.short_hold_max_s") < Tuning.f("spell.duration_s.tether"), "a cord never holds a foe short for its whole time")
+	check(Tuning.f("tether.second_end_s") >= 1.5 - 1e-6, "the second click has time (measured from the anchor)")
 	for f: String in ["mark", "tether", "orbit"]:
 		check((forms[f].get("rules", []) as Array).size() > 0, "%s: the rules every school keeps" % f)
+	# every orbit body that stuns, staggers, blinds, roots, lifts or slows is a control (Tether + Orbit is no stun-lock),
+	# and the levitation mark's weightlessness is a control
+	for sid: String in ["lightning", "levitation", "psychic", "shadow", "time", "gravity", "sound", "nature", "light", "beasts"]:
+		check(bool(((forms["orbit"]["schools"] as Dictionary).get(sid, {}) as Dictionary).get("control", false)), "orbit.%s controls" % sid)
+	check(bool(((forms["mark"]["schools"] as Dictionary).get("levitation", {}) as Dictionary).get("control", false)), "the levitation mark controls")
 	near(Tuning.f("mark.detonate_mult"), 2.0, 1e-6, "a mark doubles (about x2)")
 	check(Tuning.f("mark.detonate_mult") <= Tuning.f("casting.channel_power_cap"), "the mark stays inside the channel cap")
 	eq(Tuning.arr("orbit.bodies"), [3.0, 4.0, 5.0], "3-5 orbiting bodies")
