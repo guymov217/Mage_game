@@ -146,7 +146,7 @@
    "low": 0.7,
    "high": 1.3
   },
-  "doc": "bible 4.5 wait: breathing (quantised, 8 levels, period 2 s) between low and high x the wait energy; readable by both players within 8 m, faint beyond (energy x far_k by 12 m; bible 10 Q1 is open)"
+  "doc": "bible 4.5 wait: breathing (quantised, 8 levels, period 2 s) between low and high x the wait energy; readable by both players within 8 m, faint beyond (energy x far_k by 12 m) and never hidden at any range (Guy, bible 10.1)"
  },
  "rune.trigger": {
   "value": {
@@ -1457,11 +1457,11 @@
      "fov": 50.0
     },
     "rq_wide": {
-     "side_m": 5.2,
-     "up_m": 2.6,
-     "front_m": -0.6,
-     "look_up_m": 0.75,
-     "look_back_m": 1.9,
+     "side_m": 6.2,
+     "up_m": 2.9,
+     "front_m": -0.2,
+     "look_up_m": 0.8,
+     "look_back_m": 1.2,
      "fov": 52.0
     },
     "foe8": {

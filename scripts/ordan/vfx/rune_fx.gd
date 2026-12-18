@@ -1007,6 +1007,9 @@ func _measure(ph: String) -> void:
 		em = float(cells.size()) * float(P.cell) * float(P.cell) * VfxData.f("vfx.form.rune.wait_energy")
 	var lights := 1 if light > 0 and fx.director.lights.alive(light) else 0
 	var decals := 1 if decal != null and not handed else 0
+	if ph == "after":
+		# (the aftermath is two pooled decals: the glyph handed over and the school's scorch under it; bible 4.5, 6.10)
+		decals = int(decal != null) + int(after_f > 0)
 	var pk: Dictionary = peak[ph]
 	pk.cubes = maxi(int(pk.cubes), cubes)
 	pk.voxels = maxi(int(pk.voxels), voxels)

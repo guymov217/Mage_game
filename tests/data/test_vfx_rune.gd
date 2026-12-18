@@ -122,6 +122,7 @@ func test_wait_breathes_and_reads_near() -> void:
 	at_most(seen.size(), 8, "never more than 8 levels")
 	var near_e := fx.rune.decal.emission_energy
 	var em: Dictionary = RuneFx.dict("rune.emission")
+	at_least(float(RuneFx.dict("rune.wait").far_k), 0.1, "faint past 8 m but never hidden at any range (Guy, bible 10.1)")
 	at_most(near_e, float(em.line) * float(em.fire) * VfxData.f("vfx.form.rune.wait_energy") * float(RuneFx.dict("rune.wait").high) + 0.001, "15% energy while it waits")
 	_free_director(d)
 
@@ -189,6 +190,8 @@ func test_budgets_per_beat() -> void:
 		at_most(float(b.voxels), 600, "%s: the burst within a bolt impact's 600 voxels" % sc)
 		at_most(float(b.draws), 6, "%s: the burst within 6 draws" % sc)
 		at_most(float(b.lights), 1, "%s: one light" % sc)
+		at_most(float(r.peak.after.decals), 2, "%s: the aftermath, the glyph and the scorch in the pool" % sc)
+		eq(int(r.peak.after.lights), 0, "%s: the aftermath, no light" % sc)
 		report("COST %s carve %s | wait %s | burst %s | overdraw wait %.3f%% burst %.2f%%" % [sc, r.peak.carve, w, b,
 			RuneFx.overdraw_pct(float(w.emissive_m2)), RuneFx.overdraw_pct(float(b.emissive_m2))])
 		_free_director(d)
