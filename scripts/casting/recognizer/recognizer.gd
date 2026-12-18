@@ -105,6 +105,7 @@ var _loop_turn: float
 var _loop_max: float
 var _ambiguity: float
 var _ambiguity_slope: float
+var _mixture_floor: float
 var _structure_w: float
 var _tail_bend: float
 var _tail_curve: float
@@ -191,6 +192,7 @@ func _init(symbol_set: Array = []) -> void:
 	_loop_max = Tuning.f("casting.loop_max_frac")
 	_ambiguity = Tuning.f("casting.ambiguity_gap")
 	_ambiguity_slope = Tuning.f("casting.ambiguity_slope")
+	_mixture_floor = Tuning.f("quality.mixture_min")
 	_structure_w = Tuning.f("casting.structure_weight")
 	_tail_bend = Tuning.f("ending.tail_bend_deg")
 	_tail_curve = Tuning.f("ending.tail_curve_deg")
@@ -316,7 +318,7 @@ func recognize(stroke: Stroke, opts: Dictionary = {}) -> RecognitionResult:
 	res.tremor = f.tremor_of(f.first_k, f.last_k, max_diag)
 	# --- quality, accuracy, perfect ----------------------------------------------------------------------------------
 	var subj: RecognitionResult.Glyph = res.glyphs[0]
-	_quality(res, subj, stroke, opts)
+	_quality(res, subj, stroke, opts, glyph_paths[0], syms, strict)
 	if px_back != 1.0:
 		for g in res.glyphs:
 			g.bbox = Rect2(g.bbox.position * px_back, g.bbox.size * px_back)
@@ -443,8 +445,20 @@ func _glyph(pts: PackedVector2Array, sr: Dictionary, syms: Array, opts: Dictiona
 		if label != String(sr.get("label", "")):
 			gap_r = conf - g.runner_up_confidence
 	var gap := minf(gap_r, float(sr.get("cut_gap", 1.0)))
+	# the penalty takes an ambiguous reading down INTO the mixture band and no further ("0.45 עד 0.65, ושני סמלים קרובים:
+	# תערובת"; "מתחת ל-0.45 הקסם מתפורר"): a near tie of two well-drawn symbols is their mixture, never a crumble or a
+	# backfire of the one that happened to rank first. The runner-up is judged on the same scale (the same penalty, the
+	# same floor) and never above the symbol read, so the reading and its runner-up are never inverted.
+	var raw := conf
+	var ru_raw := g.runner_up_confidence
 	if gap < _ambiguity:
-		conf = maxf(0.0, conf - _ambiguity_slope * (_ambiguity - maxf(gap, 0.0)))
+		var pen := _ambiguity_slope * (_ambiguity - maxf(gap, 0.0))
+		conf = maxf(raw - pen, minf(raw, _mixture_floor))
+		if g.runner_up != "":
+			g.runner_up_confidence = maxf(ru_raw - pen, minf(ru_raw, _mixture_floor))
+	conf = maxf(conf, 0.0)
+	if g.runner_up != "":
+		g.runner_up_confidence = clampf(g.runner_up_confidence, 0.0, conf)
 	if debug and not last_debug.has("gaps"):
 		last_debug["gaps"] = "%.4f;%.4f;%.4f" % [float(sr.get("score", 0.0)), gap_r, float(sr.get("cut_gap", 1.0))]
 	g.confidence = conf
@@ -1298,7 +1312,12 @@ func _strip_loops(pts: PackedVector2Array, gdiag: float) -> Dictionary:
 # =====================================================================================================================
 # quality
 
-func _quality(res: RecognitionResult, subj: RecognitionResult.Glyph, stroke: Stroke, opts: Dictionary) -> void:
+## The doc's table ("כשל הטלה") on the subject's confidence: clean above quality.clean_min; in the mixture band the two
+## closest symbols combine (the reading and its runner-up: a reading in the band always gets one, the nearest other
+## symbol it may draw, so a crooked drawing mixes as the phase gate asks, "ציור עקום מוציא תערובת"); below
+## quality.mixture_min it crumbles ("מתחת ל-0.45 הקסם מתפורר"); below quality.crumble_min it backfires.
+func _quality(res: RecognitionResult, subj: RecognitionResult.Glyph, stroke: Stroke, opts: Dictionary,
+		subj_pts: PackedVector2Array = PackedVector2Array(), syms: Array = [], strict: float = 1.0) -> void:
 	var conf := subj.confidence
 	var clean := Tuning.f("quality.clean_min")
 	var mixture := Tuning.f("quality.mixture_min")
@@ -1313,11 +1332,31 @@ func _quality(res: RecognitionResult, subj: RecognitionResult.Glyph, stroke: Str
 		clean *= sc
 		mixture *= sc
 		crumble *= sc
+	if conf < clean and subj.runner_up == "" and subj_pts.size() >= 2:
+		# no runner-up came out of the search that read it (a restricted or per-label search): the nearest other symbol
+		var others: Array = []
+		for sym: String in syms:
+			if sym != subj.symbol:
+				others.append(sym)
+		if not others.is_empty():
+			var sr := _search(subj_pts, others, opts, strict)
+			if String(sr.get("label", "")) != "":
+				subj.runner_up = sr["label"]
+				subj.runner_up_confidence = clampf(float(sr.get("score", 0.0)), 0.0, conf)
+			else:
+				# every other symbol's structure rules it out (no score above 0): the nearest by shape alone, at 0
+				var ch := q.chamfers(QPointRecognizer.make_cloud(subj_pts), others, true)
+				var best_d := INF
+				for key: String in ch.keys():
+					var lab := key.trim_suffix("~")
+					if others.has(lab) and float(ch[key]) < best_d:
+						best_d = float(ch[key])
+						subj.runner_up = lab
+				subj.runner_up_confidence = 0.0
 	if conf >= clean:
 		res.quality = RecognitionResult.Quality.CLEAN
 	elif conf >= mixture:
-		var close := subj.runner_up != "" and subj.runner_up_confidence >= conf - Tuning.f("quality.mixture_close_gap")
-		res.quality = RecognitionResult.Quality.MIXTURE if close else RecognitionResult.Quality.CRUMBLE
+		res.quality = RecognitionResult.Quality.MIXTURE if subj.runner_up != "" else RecognitionResult.Quality.CRUMBLE
 	elif conf >= crumble:
 		res.quality = RecognitionResult.Quality.CRUMBLE
 	else:

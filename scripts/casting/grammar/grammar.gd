@@ -51,6 +51,7 @@ extends RefCounted
 ##   combo_result / order_rule: text from data/interactions.json   cost_parts: every factor of the mana cost
 ##   spark_focus: the spark's focus price before burning   paid_in_blood: bool, blood_price: float (blood school)
 ##   payload2 / contact2: a read third glyph (see THIRD GLYPH)
+##   name_parts: the parts of spec.name (name_parts()), for SpellNames.render in the player's language
 
 const FALLBACK_SCHOOL := "arcane"   ## an unreadable stroke backfires as raw force (empty hands cast "only a weak Arcane burst")
 const META := "grammar"
@@ -181,9 +182,11 @@ static func extras(spec: SpellSpec) -> Dictionary:
 
 # ---------------------------------------------------------------- quality ("כשל הטלה")
 
-## The band for an accuracy (shared with the recognizer so both read the doc's table the same way).
-## 0.45..0.65 needs a close second symbol to mix with; without one there is nothing to mix and it crumbles
-## ("מתחת לסף יוצאת תערובת או תקלה, אף פעם לא כלום").
+## The band for an accuracy (shared with the recognizer so both read the doc's table the same way, "כשל הטלה").
+## 0.45..0.65 is a mixture of the two closest symbols: the reading and its runner-up (the recognizer gives every reading
+## in the band one, the nearest other symbol); only a reading with no other symbol at all (a caster who knows one
+## symbol) has nothing to mix with and crumbles. Below 0.45 it crumbles ("מתחת ל-0.45 הקסם מתפורר"), below 0.3 it
+## backfires ("ורק מתחת ל-0.3 יש תקלה").
 static func quality_band(accuracy: float, close_second: bool) -> int:
 	if accuracy >= Tuning.f("quality.clean_min"):
 		return RecognitionResult.Quality.CLEAN
@@ -194,8 +197,9 @@ static func quality_band(accuracy: float, close_second: bool) -> int:
 	return RecognitionResult.Quality.BACKFIRE
 
 
+## The reading has a second symbol to mix with: its runner-up, the closest other symbol ("שני הסמלים הקרובים").
 static func has_close_second(g: RecognitionResult.Glyph) -> bool:
-	return g != null and g.runner_up != "" and g.confidence - g.runner_up_confidence <= Tuning.f("quality.mixture_close_gap")
+	return g != null and g.runner_up != "" and g.runner_up != g.symbol
 
 
 ## The accuracy the grammar judges by: the recognizer's, minus the head-hit penalty while the head rings.
@@ -533,7 +537,9 @@ static func compose(r: RecognitionResult, ctx: CastContext = null) -> SpellSpec:
 	var rule := order_rule(subject, payload)
 	if rule != "":
 		ex["order_rule"] = rule
-	spec.name = spell_name(subject, payload, form, subj_flip < 0.0, third, size)
+	var nparts := name_parts(subject, payload, form, subj_flip < 0.0, third, size)
+	spec.name = name_from_parts(nparts)
+	ex["name_parts"] = nparts
 	spec.color = Color.html(String(school(subject).get("color", "#ffffff")))
 	spec.set_meta(META, ex)
 	return spec
@@ -544,31 +550,53 @@ static func compose(r: RecognitionResult, ctx: CastContext = null) -> SpellSpec:
 ## then fire, "Blastfire Burst" for fire then air: "הסדר קובע"). A read third glyph adds its adjective ("Charged Fire
 ## Lance"). A reversed subject takes the form's noun_reversed if it has one ("Stone Pit"), else "Inverse ...". A size
 ## class with a size word (data/interactions.json size_words) leads the name: a large M flicked is a "Great Fire Lance".
+## This English name is the canonical key (grimoire, net, logs); the player reads it in his language through
+## SpellNames.render(name_parts(...)), built from the same translated parts ("שמות קסמים מתורגמים מהחלקים").
 static func spell_name(subject: String, payload: String, form: String, reversed: bool, third: String = "",
 		size: int = RecognitionResult.Size.MEDIUM) -> String:
+	return name_from_parts(name_parts(subject, payload, form, reversed, third, size))
+
+
+## The parts a spell name is made of, as English part keys (each one a line of i18n/spells/catalog.json):
+##   size: "Great" or ""     inverse: bool ("Inverse ...": a reversed subject whose form has no reversed noun)
+##   main: the modifier: [one key] (a school adjective, a combo or an order rule name) or [subject adj, payload adj] (a pair
+##         with no name: "Fire-Frost")      main_kind: "school" | "combo" | "order" | "pair"
+##   third: a read third glyph's adjective or ""     noun: the form's noun ("Lance", or the reversed noun "Pit")
+static func name_parts(subject: String, payload: String, form: String, reversed: bool, third: String = "",
+		size: int = RecognitionResult.Size.MEDIUM) -> Dictionary:
 	var e := ending(form)
 	var noun := String(e.get("noun", form.capitalize()))
 	var flipped_noun := reversed and e.has("noun_reversed")
 	if flipped_noun:
 		noun = String(e["noun_reversed"])
-	var words := adjective(subject)
+	var main: Array[String] = [adjective(subject)]
+	var kind := "school"
 	if payload != "" and payload != subject:
 		var rule := order_entry(subject, payload)
 		var combo := combo_of(subject, payload)
 		if rule.has("name"):
-			words = String(rule["name"])
+			main = [String(rule["name"])]
+			kind = "order"
 		elif not combo.is_empty():
-			words = String(combo["name"])
+			main = [String(combo["name"])]
+			kind = "combo"
 		else:
-			words = "%s-%s" % [adjective(subject), adjective(payload)]
-	if third != "":
-		words += " " + adjective(third)
-	var n := "%s %s" % [words, noun]
-	if reversed and not flipped_noun:
+			main = [adjective(subject), adjective(payload)]
+			kind = "pair"
+	return {"size": size_word_of(size), "inverse": reversed and not flipped_noun, "main": main, "main_kind": kind,
+		"third": adjective(third) if third != "" else "", "noun": noun}
+
+
+## The canonical English name of a parts dictionary (name_parts).
+static func name_from_parts(p: Dictionary) -> String:
+	var words := "-".join(PackedStringArray(p["main"]))
+	if String(p.get("third", "")) != "":
+		words += " " + String(p["third"])
+	var n := "%s %s" % [words, String(p["noun"])]
+	if bool(p.get("inverse", false)):
 		n = "Inverse " + n
-	var size_word := size_word_of(size)
-	if size_word != "":
-		n = "%s %s" % [size_word, n]
+	if String(p.get("size", "")) != "":
+		n = "%s %s" % [String(p["size"]), n]
 	return n
 
 
