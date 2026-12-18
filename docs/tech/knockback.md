@@ -362,3 +362,15 @@ The host decides every push (Knockback runs where HitQueue runs). What a guest n
 `NetMsg.KNOCK = "knock"` `{"f": fighter id, "P": [x, y, z] (the whole-body push, N s, 0.1), "at": hit point (0.01), "tier": 0..3,
 "turn": rad (0.001), "t": host time}` (about 40 bytes), plus one `{"f", "grip": true, "t"}` at a TK grip's start; props a flier
 breaks already go as the map's own messages (Breakable "mapb"), landing blows as hits. HitEvent.push rides in HitEvent.to_dict.
+
+### 8.6 Checks and the film
+
+- The Ward's hook gets the way the push travels for a blast too (`ward_k(f, a)`, `a` from the centre to him), the same as for a
+  point hit (the spell's travel): a blast in front of a warded wizard is taken by his Ward and passes half.
+- Pure-logic suites 94/94 (test_knockback_math 4); the physics gate in 10 chunks of at most 8 suites, one Godot at a time: 521 ok,
+  0 failed (test_ordan_knockback 7/7; the hit-path suites inner_flesh, organs, brain, arm_cracks, torn_off, bleed_out, landing,
+  downs, breakable and the P3-1 hit suites among them).
+- tests/knockback_film.gd (not in the gate): six labelled segments (small bolt rocks, medium staggers, great charged bolt throws him
+  through the wood screen, a Burst between two wizards throws both apart, the same medium bolt standing and in mid-air, the same
+  great bolt with and without the Ward), one camera a run (CAM=0 duel camera, CAM=1 side camera; SEG=n one segment a run), put side
+  by side with ffmpeg. The orb is a stand-in for the spell (the executors and their VFX are P3-2).

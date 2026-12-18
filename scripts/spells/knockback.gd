@@ -222,7 +222,7 @@ static func _blast(k: Knockback, ev: HitEvent, f: Fighter) -> void:
 	if ek < 0.0:
 		a = -a
 	var airborne := f.alive and f.in_air()
-	var P := absf(blast_P(ev.momentum(), ek, d, ev.radius_m, airborne, ward_k(f, -a)))
+	var P := absf(blast_P(ev.momentum(), ek, d, ev.radius_m, airborne, ward_k(f, a)))
 	if P <= 0.0:
 		return
 	if ev.school == "telekinesis" and f.alive:

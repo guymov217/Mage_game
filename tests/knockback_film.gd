@@ -1,12 +1,12 @@
 extends Node3D
-## Knockback film for Guy (docs/tech/knockback.md): every hit pushes, blasts throw. Not in the gate. Two panes side by side,
-## the duel camera (over the caster's shoulder, left) and a side camera (right), labelled; HitEvents built by hand through the real
+## Knockback film for Guy (docs/tech/knockback.md): every hit pushes, blasts throw. Not in the gate. The duel camera (over
+## the caster's shoulder, CAM=0) or the side camera (CAM=1), one a run, labelled, put side by side with ffmpeg; HitEvents built by hand through the real
 ## path (HitQueue -> SpellHits.apply -> Knockback + Fighter.apply_hit; push_area for the Burst), with a plain glowing orb
 ## standing in for the spell (the spell executors and their VFX are P3-2).
-##   VK_ICD_FILENAMES=/opt/lavapipe/lvp_icd.json xvfb-run -a -s "-screen 0 1920x1080x24" $G --path . --fixed-fps 30 \
-##     --write-movie knockback.avi -- --probe knockback_film
-##   (The movie takes the project's viewport size: an override.cfg with display/window/size/viewport_width=1920 and
-##   viewport_height=540 gives the two 960x540 panes.)
+##   CAM=0 VK_ICD_FILENAMES=/opt/lavapipe/lvp_icd.json xvfb-run -a -s "-screen 0 1600x900x24" $G --path . --fixed-fps 30 \
+##     --write-movie duel.avi -- --probe knockback_film          (then CAM=1 side.avi; ffmpeg hstack)
+##   (The movie takes the project's viewport size: an override.cfg with display/window/size/viewport_width=960 and
+##   viewport_height=540 renders the 960x540 panes.)
 ## SEG=n plays only segment n (0..5).
 
 const PANE := Vector2i(960, 540)
@@ -19,6 +19,7 @@ var caster: Wizard
 var cams: Array = []
 var labels: Array = []
 var only := OS.get_environment("SEG")
+var which := int(OS.get_environment("CAM")) if OS.get_environment("CAM") != "" else 0
 var victims: Array = []
 var extra: Array = []
 
@@ -34,41 +35,30 @@ func _ready() -> void:
 
 
 func _panes() -> void:
-	# (Two panes side by side, each a SubViewport on the one world: the duel camera on the left, the side camera on the right.
-	# No camera in the root viewport: it draws only the panes.)
+	# (One camera a run, CAM=0 the duel camera, CAM=1 the side camera: two panes in one run did not fit in memory beside the
+	# other jobs. The two runs are the same physics step for step; ffmpeg puts them side by side.)
 	var layer := CanvasLayer.new()
 	add_child(layer)
-	var box := HBoxContainer.new()
-	box.add_theme_constant_override("separation", 0)
-	layer.add_child(box)
 	for i in 2:
-		var cont := SubViewportContainer.new()
-		cont.custom_minimum_size = Vector2(PANE)
-		cont.stretch = true
-		box.add_child(cont)
-		var vp := SubViewport.new()
-		vp.size = PANE
-		vp.world_3d = get_viewport().world_3d
-		cont.add_child(vp)
 		var cam := Camera3D.new()
-		cam.current = true
-		vp.add_child(cam)
+		add_child(cam)
 		cams.append(cam)
-		var lab := Label.new()
-		lab.position = Vector2(18 + i * PANE.x, 12)
-		lab.add_theme_font_size_override("font_size", 24)
-		lab.add_theme_color_override("font_color", Color(1, 0.95, 0.8))
-		lab.add_theme_color_override("font_outline_color", Color(0, 0, 0))
-		lab.add_theme_constant_override("outline_size", 8)
-		layer.add_child(lab)
-		labels.append(lab)
-		var tag := Label.new()
-		tag.position = Vector2((i + 1) * PANE.x - 170, PANE.y - 36)
-		tag.text = "duel camera" if i == 0 else "side camera"
-		tag.add_theme_font_size_override("font_size", 18)
-		tag.add_theme_color_override("font_outline_color", Color(0, 0, 0))
-		tag.add_theme_constant_override("outline_size", 6)
-		layer.add_child(tag)
+	(cams[which] as Camera3D).current = true
+	var lab := Label.new()
+	lab.position = Vector2(18, 12)
+	lab.add_theme_font_size_override("font_size", 24)
+	lab.add_theme_color_override("font_color", Color(1, 0.95, 0.8))
+	lab.add_theme_color_override("font_outline_color", Color(0, 0, 0))
+	lab.add_theme_constant_override("outline_size", 8)
+	layer.add_child(lab)
+	labels.append(lab)
+	var tag := Label.new()
+	tag.position = Vector2(PANE.x - 170, PANE.y - 36)
+	tag.text = "duel camera" if which == 0 else "side camera"
+	tag.add_theme_font_size_override("font_size", 18)
+	tag.add_theme_color_override("font_outline_color", Color(0, 0, 0))
+	tag.add_theme_constant_override("outline_size", 6)
+	layer.add_child(tag)
 	(cams[0] as Camera3D).fov = 34.0
 	(cams[1] as Camera3D).fov = 46.0
 	_aim(VICTIM_Z + 1.5)
@@ -85,6 +75,7 @@ func _aim(z: float) -> void:
 
 
 func _say(text: String) -> void:
+	print("FILM say %d %s" % [Engine.get_process_frames(), text.replace("\n", " ")])
 	for l: Label in labels:
 		l.text = text
 
@@ -163,6 +154,7 @@ func _land(f: Fighter, part: VoxelPart, J: float, school: String, dir: Vector3) 
 	ev.mass_kg = J / 22.0
 	ev.point = part.global_position - dir * (maxf(part.half_ext.x, part.half_ext.z) + 0.01)
 	court.hits.push(ev, f, part)
+	print("FILM land %d" % Engine.get_process_frames())
 
 
 func _run() -> void:
@@ -210,8 +202,10 @@ func _seg_burst() -> void:
 	var b := _wiz(Vector3(LINE_X + 0.65, 0, VICTIM_Z + 1.0))
 	(cams[1] as Camera3D).position = Vector3(LINE_X, 2.6, VICTIM_Z + 1.0 + 5.0)
 	(cams[1] as Camera3D).look_at(Vector3(LINE_X, 0.7, VICTIM_Z + 1.0))
-	(cams[0] as Camera3D).position = CASTER + Vector3(0.55, 2.2, -0.9)
-	(cams[0] as Camera3D).look_at(Vector3(LINE_X, 0.8, VICTIM_Z + 1.0))
+	(cams[0] as Camera3D).position = CASTER + Vector3(0.9, 2.4, -1.6)
+	(cams[0] as Camera3D).look_at(Vector3(LINE_X, 0.7, VICTIM_Z + 1.0))
+	(cams[0] as Camera3D).fov = 60.0
+	(cams[1] as Camera3D).fov = 62.0
 	_say("A Burst between two wizards:\nboth thrown away from its centre")
 	await _secs(0.8)
 	var centre := Vector3(LINE_X, 0.9, VICTIM_Z + 1.0)
@@ -226,6 +220,7 @@ func _seg_burst() -> void:
 	ev.mass_kg = 40.0 / 12.0
 	court.hits.push_area(ev, a)
 	court.hits.push_area(ev, b)
+	print("FILM land %d" % Engine.get_process_frames())
 	for i in 30:
 		var k := float(i + 1) / 30.0
 		orb.scale = Vector3.ONE * (1.0 + 10.0 * k)
@@ -234,6 +229,8 @@ func _seg_burst() -> void:
 		await get_tree().physics_frame
 	orb.queue_free()
 	await _secs(3.0)
+	(cams[0] as Camera3D).fov = 34.0
+	(cams[1] as Camera3D).fov = 46.0
 	_aim(VICTIM_Z + 1.5)
 
 
