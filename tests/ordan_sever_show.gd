@@ -2,7 +2,7 @@ extends Node3D
 ## Deliverables for EVERY BODY PART CAN BE CUT AND SEVERED (main.gd --probe ordan_sever_show; drawing, not a test). Spell cuts
 ## (HitEvent kind "cut" with its edge line, through SpellHits.apply) on wizards in the courtyard at night.
 ##   SHOT_DIR=dir   where the PNGs go (required for MODE=sheet)
-##   MODE=sheet     ANG=across|obl30|behind: seven wizards in a row, each loses one part (hand at the wrist, forearm, upper
+##   MODE=sheet     ANG=across|obl30|behind: three wizards in a row lose the seven parts (hand at the wrist, forearm, upper
 ##                  arm, foot at the ankle, shin, thigh, head at the neck); then a still of each, framed on both ends (the
 ##                  stump on him and the piece on the ground): sever_<ang>_<part>.png
 ##   MODE=video     one wizard: a hand at the wrist (oblique), the other forearm (level), a leg at the thigh (from behind),
@@ -10,7 +10,8 @@ extends Node3D
 ##                  a caption per cut; run with --write-movie.
 ##   PHASE=k        (MODE=video) only cut k of the video (0 also shows the title card), on a whole wizard: the video is
 ##                  rendered in pieces and joined, for the memory.
-##   ONLY=i,j       (MODE=sheet) only those parts of the row, for the memory.
+##   GROUPS=0146,23,5 (MODE=sheet) the SHEET rows each wizard loses (several to a wizard, never two of one limb)
+##   ONLY=k         (MODE=sheet) only the k-th wizard of GROUPS, for the memory.
 
 var court: Courtyard
 var cam: Camera3D
@@ -28,6 +29,9 @@ var sub: Label
 const AT := Vector3(-7.0, 0.0, 0.0)
 const FWD := Vector3(1.0, 0.0, 0.0)
 const RIGHT := Vector3(0.0, 0.0, -1.0)
+const SLOW := 0.3        # (the video: the moment a part comes off, played this slow for SLOW_S seconds of the movie)
+const SLOW_S := 1.6
+const LIFT := 0.35       # (the sheet: how high his held trunk is lifted for the photos)
 const SPEED := 22.0
 const J := 60.0
 const SHEET := [["hand", "L"], ["fore", "R"], ["upper", "L"], ["foot", "R"], ["shin", "L"], ["thigh", "R"], ["head", ""]]
@@ -46,7 +50,7 @@ func _ready() -> void:
 	cam.fov = 40.0
 	key = OmniLight3D.new()
 	key.light_color = Color(1.0, 0.96, 0.9)
-	key.light_energy = 1.6
+	key.light_energy = 1.0
 	key.omni_range = 5.0
 	add_child(key)
 	if mode == "video":
@@ -56,12 +60,21 @@ func _ready() -> void:
 		caption = _label(cl, 40, Vector2(60, 40))
 		sub = _label(cl, 28, Vector2(60, 100))
 	else:
-		var only := OS.get_environment("ONLY")   # (e.g. "0,1,2": some of SHEET, for the memory)
-		for i in SHEET.size():
-			if only == "" or (only.split(",") as Array).has(str(i)):
-				_rows.append(i)
+		# (Several parts to a wizard, never two of one limb: three wizards hold the seven, for the memory. GROUPS=0146,23,5:
+		# the SHEET rows each wizard loses; ONLY=k: only the k-th wizard of them.)
+		var groups := OS.get_environment("GROUPS")
+		if groups == "":
+			groups = "0146,23,5"
+		var only := OS.get_environment("ONLY")
+		var gs := groups.split(",")
+		for g in gs.size():
+			if only == "" or (only.split(",") as Array).has(str(g)):
+				var rows := []
+				for ch in gs[g]:
+					rows.append(int(ch))
+				_rows.append(rows)
 		for k in _rows.size():
-			wizards.append(_wizard(AT + RIGHT * ((float(k) - 0.5 * float(_rows.size() - 1)) * 2.6), _rows[k]))
+			wizards.append(_wizard(AT + RIGHT * ((float(k) - 0.5 * float(_rows.size() - 1)) * 2.6), k))
 
 
 func _label(cl: CanvasLayer, size: int, at: Vector2) -> Label:
@@ -171,10 +184,16 @@ func _strike(s: Dictionary) -> Dictionary:
 	ev.velocity = (w[1] as Vector3) * SPEED
 	ev.edge = w[2]
 	ev.mass_kg = J / SPEED
+	var host: VoxelPart = s.host
+	var np_w: Vector3 = (w[2] as Vector3).cross(w[1]).normalized()
 	var res := SpellHits.apply(ev, f, p)
 	s.blows = int(s.blows) + 1
 	if p.severed and int(s.off) < 0:
 		s.off = s.blows
+		# (The plane the spell cut along, kept in the host's frame for the stump and in the piece's for its face: _shots.)
+		if host != null and is_instance_valid(host):
+			s.np_host = host.global_transform.basis.orthonormalized().inverse() * np_w
+		s.np_part = (s.e as Vector3).cross(s.v as Vector3).normalized()
 	return res
 
 
@@ -182,7 +201,9 @@ func _strike(s: Dictionary) -> Dictionary:
 func _ends(s: Dictionary) -> Array:
 	var p: VoxelPart = s.p
 	var host: VoxelPart = s.host
-	var stump: Vector3 = host.global_transform * host.anchor_point(p) if host != null and is_instance_valid(host) else p.global_position
+	var stump: Vector3 = p.global_position
+	if host != null and is_instance_valid(host):
+		stump = host.global_transform * (p.get_meta("cut_face") if p.has_meta("cut_face") else host.anchor_point(p))
 	var piece := Vector3.ZERO
 	var n := 0
 	var lps := p.local_positions()
@@ -211,9 +232,20 @@ func _physics_process(dt: float) -> void:
 	if mode == "video":
 		_video(dt)
 		return
+	# (The sheet holds each trunk still once he stands, so both ends face the camera and none lies under him: a photo, not a
+	# fight; the video shows him fall.)
+	if not done.has("pin") and t >= 1.2:
+		done["pin"] = true
+		for w: Wizard in wizards:
+			w.f.torso.freeze = true
 	if cases.is_empty() and t >= 1.4:
 		for k in _rows.size():
-			cases.append(_setup((wizards[k] as Wizard).f, SHEET[_rows[k]][0], SHEET[_rows[k]][1], ang))
+			var j := 0
+			for r: int in _rows[k]:
+				var cs := _setup((wizards[k] as Wizard).f, SHEET[r][0], SHEET[r][1], ang)
+				cs["spot"] = (float(j) - 0.5 * float((_rows[k] as Array).size() - 1)) * 0.5   # (where its piece is laid: _lay_out)
+				cases.append(cs)
+				j += 1
 		print("CUT start t=%.2f" % t)
 	if not cases.is_empty() and t >= _next_blow and not done.has("cut"):
 		_next_blow = t + 0.12
@@ -225,7 +257,15 @@ func _physics_process(dt: float) -> void:
 		if not any:
 			done["cut"] = t
 			print("CUT done t=%.2f" % t)
-	if done.has("cut") and not done.has("shots") and t >= float(done.cut) + 2.5:
+	if done.has("cut") and not done.has("staged") and t >= float(done.cut) + 1.2:
+		done["staged"] = t
+		# (He is lifted off the floor, his trunk still held, so a leg's stump hangs clear of it and can be seen from beneath.)
+		for w: Wizard in wizards:
+			w.f.torso.global_position += Vector3.UP * LIFT
+		for s: Dictionary in cases:
+			if (s.p as VoxelPart).severed:
+				_lay_out(s)
+	if done.has("staged") and not done.has("shots") and t >= float(done.staged) + 0.8:
 		done["shots"] = true
 		_shots()
 
@@ -233,22 +273,131 @@ func _physics_process(dt: float) -> void:
 func _shots() -> void:
 	for s: Dictionary in cases:
 		var nm := "sever_%s_%s%s" % [ang, s.slot, s.side]
-		var ends := _ends(s)
-		var mid: Vector3 = ((ends[0] as Vector3) + (ends[1] as Vector3)) * 0.5
-		var sep: float = (ends[0] as Vector3).distance_to(ends[1])
 		var f: Fighter = s.f
-		var front: Vector3 = f.torso.global_transform.basis.orthonormalized() * Vector3(0, 0, 1)
-		front.y = 0.0
-		front = front.normalized() if front.length() > 0.1 else FWD
-		_frame_on(mid, front * 0.9 + Vector3.UP * 0.75 + (FWD.cross(Vector3.UP)) * 0.25, maxf(1.35, sep * 1.7 + 0.6), 0.0, 0.0)
-		for k in 3:
-			await RenderingServer.frame_post_draw
-		var img := get_viewport().get_texture().get_image()
-		if img != null and shot_dir != "":
-			img.save_png(shot_dir.path_join(nm + ".png"))
-		print("SHOT %s off=%d blows=%d sep=%.2f state=%s" % [nm, int(s.off), int(s.blows), sep, f.state])
+		var faces := _faces(s)
+		var dist := 0.85 if s.slot in ["hand", "foot"] else (1.0 if s.slot in ["fore", "head"] else (1.2 if s.slot in ["upper", "shin"] else 1.5))
+		for k in 2:
+			var fc: Array = faces[k]
+			# (A three-quarter view onto the cut face, the part's shape beside it: the face, and the piece whole.)
+			var d := ((fc[1] as Vector3).normalized() + FWD * 0.7 + RIGHT * 0.35).normalized()
+			var look: Vector3 = fc[0]
+			if k == 1:
+				look = look.lerp(_centre(s.p), 0.4)
+			var dk := dist
+			if k == 0 and (fc[1] as Vector3).normalized().y < -0.3:
+				# (A stump facing down - under the sleeve or the skirt - is seen from beneath it, close in.)
+				dk = clampf((look.y - 0.12) / 0.95, 0.3, dist)
+			var lo_y := (0.12 - look.y) / dk   # (the camera stays above the floor)
+			if d.y < lo_y:
+				d.y = lo_y
+				d = d.normalized()
+			_frame_on(look, d, dk, 0.0, 0.0)
+			# (The sheet's key light stands back and above, soft: close in, the white bone bloomed.)
+			key.position = look + (cam.position - look).normalized() * 1.8 + Vector3(0, 1.0, 0)
+			key.light_energy = 0.8
+			key.omni_range = 6.0
+			for q in 4:
+				await RenderingServer.frame_post_draw
+			var img := get_viewport().get_texture().get_image()
+			if img != null and shot_dir != "":
+				img.save_png(shot_dir.path_join(nm + ("_stump" if k == 0 else "_piece") + ".png"))
+		print("SHOT %s off=%d blows=%d state=%s" % [nm, int(s.off), int(s.blows), f.state])
+	# (The row as a whole, from the front and above.)
+	var mid := AT + Vector3(0, 0.9, 0)
+	_frame_on(mid, FWD * 1.0 + Vector3.UP * 0.55, 2.6 * float(cases.size()) * 0.62 + 2.0, 0.0, 0.0)
+	for q in 4:
+		await RenderingServer.frame_post_draw
+	var im := get_viewport().get_texture().get_image()
+	if im != null and shot_dir != "":
+		im.save_png(shot_dir.path_join("sever_%s_row_%s.png" % [ang, OS.get_environment("ONLY").replace(",", "")]))
 	Physique.forced = ""
 	get_tree().quit(0)
+
+
+## The middle of a part's live voxels (world).
+func _centre(p: VoxelPart) -> Vector3:
+	var lps := p.local_positions()
+	var c := Vector3.ZERO
+	var n := 0
+	for i in lps.size():
+		if p.alive[i]:
+			c += lps[i]
+			n += 1
+	return p.global_transform * (c / float(maxi(1, n)))
+
+
+## The piece laid on the floor in front of him, its cut face up and turned to the camera (the sheet: under his robe, or under
+## him, it could not be seen); held there. A thigh's shin goes with it, as it hangs on it.
+func _lay_out(s: Dictionary) -> void:
+	var p: VoxelPart = s.p
+	var f: Fighter = s.f
+	var faces := _faces(s)
+	var n_now: Vector3 = (faces[1][1] as Vector3).normalized()
+	var want := (Vector3.UP + FWD * 0.55).normalized()
+	var q := Quaternion(n_now, want)
+	var pieces := [p]
+	var k := 0
+	while k < pieces.size():
+		for ch in (pieces[k] as VoxelPart).child_parts:
+			if is_instance_valid(ch) and not pieces.has(ch):
+				pieces.append(ch)
+		k += 1
+	var face_w: Vector3 = faces[1][0]
+	var spot: Vector3 = f.torso.global_position * Vector3(1, 0, 1) + FWD * 0.75 + RIGHT * float(s.get("spot", 0.0))
+	var T := Transform3D(Basis(q), Vector3.ZERO)
+	T = Transform3D(Basis.IDENTITY, spot) * T * Transform3D(Basis.IDENTITY, -face_w)
+	var lo := INF
+	for b: VoxelPart in pieces:
+		var nt: Transform3D = T * b.global_transform
+		var lps := b.local_positions()
+		for i in lps.size():
+			if b.alive[i]:
+				lo = minf(lo, (nt * (lps[i] as Vector3)).y)
+	T = Transform3D(Basis.IDENTITY, Vector3(0, 0.02 - lo, 0)) * T
+	for b: VoxelPart in pieces:
+		b.freeze = true
+		b.linear_velocity = Vector3.ZERO
+		b.angular_velocity = Vector3.ZERO
+		b.global_transform = T * b.global_transform
+
+
+## Both cut faces of a severed case, world: [[the stump's face (on him), its outward normal], [the piece's face, its outward
+## normal]]. The stump's is where it bleeds from (the part's "cut_face", in the host's frame); the piece's is the middle of
+## its voxels nearest the plane the spell cut along.
+func _faces(s: Dictionary) -> Array:
+	var p: VoxelPart = s.p
+	var host: VoxelPart = s.host
+	var hb := host.global_transform.basis.orthonormalized()
+	var at_h: Vector3 = p.get_meta("cut_face") if p.has_meta("cut_face") else host.anchor_point(p)
+	var stump: Vector3 = host.global_transform * at_h
+	var n_h: Vector3 = hb * (s.get("np_host", Vector3.UP) as Vector3)
+	if n_h.dot(stump - host.global_transform * host.ca) < 0.0:
+		n_h = -n_h
+	var vfs := p.vf * p.part_scale
+	var lps := p.local_positions()
+	var np: Vector3 = s.get("np_part", Vector3.UP)
+	var c: Vector3 = (s.lp as Vector3) + (s.v as Vector3) * 0.5 * vfs
+	var cen := Vector3.ZERO
+	var n := 0
+	for i in lps.size():
+		if p.alive[i]:
+			cen += lps[i]
+			n += 1
+	cen /= float(maxi(1, n))
+	if np.dot(cen - c) > 0.0:
+		np = -np   # (outward: away from the piece's middle)
+	var face := Vector3.ZERO
+	var m := 0
+	var lo := INF
+	for i in lps.size():
+		if p.alive[i]:
+			lo = minf(lo, -((lps[i] as Vector3) - c).dot(np))
+	for i in lps.size():
+		if p.alive[i] and -((lps[i] as Vector3) - c).dot(np) < lo + 2.0 * vfs:
+			face += lps[i]
+			m += 1
+	face = p.global_transform * (face / float(maxi(1, m)))
+	return [[stump, n_h], [face, p.global_transform.basis.orthonormalized() * np]]
 
 
 # ------------------------------------------------------------------------------------------------ the video
@@ -278,9 +427,17 @@ func _blade_mesh() -> MeshInstance3D:
 	return mi
 
 
+var _rt := 0.0           # (real, the movie's, time: t runs slow in the slow motion)
+var _slow_until := -1.0
+
+
 func _video(dt: float) -> void:
 	if _blade == null:
 		_blade = _blade_mesh()
+	_rt += dt / maxf(0.01, Engine.time_scale)
+	Engine.time_scale = SLOW if _rt < _slow_until else 1.0
+	if _rt >= _slow_until and sub != null and sub.text.ends_with("  (slow motion)"):
+		sub.text = sub.text.trim_suffix("  (slow motion)")
 	var w: Wizard = wizards[0]
 	var only := OS.get_environment("PHASE")   # (one cut of VIDEO only, on a whole wizard: the video made in pieces, for the memory)
 	if only != "" and _phase < 0:
@@ -341,7 +498,9 @@ func _video(dt: float) -> void:
 				sub.text = "cut %d: %s" % [int(s.blows), what]
 				print("VIDEO t=%.2f %s%s cut %d: %s" % [t, s.slot, s.side, int(s.blows), what])
 				if p.severed:
-					sub.text += " - flesh and bone at both ends" + (" - he is dead" if s.slot == "head" else "")
+					sub.text += " - flesh and bone at both ends" + (" - he is dead, the round is over" if s.slot == "head" else "") + "  (slow motion)"
+					_slow_until = _rt + SLOW_S
+					Engine.time_scale = SLOW
 					_hold = t + (3.6 if s.slot == "head" else 2.4)
 	if int(s.blows) >= 10 and _hold < 0.0:
 		_hold = t + 1.0
