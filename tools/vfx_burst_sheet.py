@@ -46,16 +46,24 @@ def matrix(tiles, out):
             ("release", "release + front: N+%d" % int(lab["release_after"])),
             ("body", "cone body: N+%d (held at 70%%)" % int(lab["body_after"])),
             ("tail", "tail: N+%d" % int(lab["tail_after"]))]
-    rows = [(sc, names[sc], sc) for sc in SCHOOLS] + [("spark", names["spark"], "spark floor: zero mana, 50% size, no light")]
+    rows = [(sc, names[sc], sc) for sc in SCHOOLS] + [("spark", names["spark"], "spark floor: zero mana, 50% size, no light"),
+                                                      ("blades", "Blades", "no spell name yet: the school is\nnot in the grammar")]
     sheet = Image.new("RGB", (lw + tw * len(cols), top + hh + th * len(rows)), BG)
     d = ImageDraw.Draw(sheet)
-    d.text((16, 14), "BURST (bible 4.2): the short cone in front of the caster, every MVP school, on a dummy wizard and props", fill=INK, font=_font("Cinzel.ttf", 28))
+    d.text((16, 14), "BURST (bible 4.2): the short cone in front of the caster, every MVP school, on a dummy wizard and props, in the courtyard", fill=INK, font=_font("Cinzel.ttf", 28))
     for i, (_, label) in enumerate(cols):
         d.text((lw + i * tw + 10, top + 10), label, fill=DIM, font=_font("AlegreyaSans-Medium.ttf", 21))
     for j, (key, name, note) in enumerate(rows):
         y = top + hh + j * th
         d.text((14, y + th // 2 - 34), name, fill=INK, font=_font("Cinzel.ttf", 25))
         d.multiline_text((14, y + th // 2 + 4), note.replace(": ", ":\n", 1), fill=DIM, font=_font("AlegreyaSans-Regular.ttf", 18))
+        if key == "blades":
+            # (the 7th MVP school is still being designed: its row says so instead of hiding the gap)
+            d.rectangle((lw, y + 8, lw + tw * len(cols) - 8, y + th - 8), outline=(90, 86, 80), width=2)
+            d.text((lw + 40, y + th // 2 - 40), "Blades: pending lookdev", fill=INK, font=_font("Cinzel.ttf", 34))
+            d.text((lw + 40, y + th // 2 + 10), "the school is still being designed; its Burst (a fan of thin edge-lit slashes from the wand tip) lands with it in the VFX toolkit (TODO(blades) in burst_fx.gd)",
+                   fill=DIM, font=_font("AlegreyaSans-Regular.ttf", 21))
+            continue
         for i, (beat, _) in enumerate(cols):
             sheet.paste(_tile(os.path.join(tiles, "burst_%s_%s.png" % (key, beat)), tw, th), (lw + i * tw, y))
     sheet.save(out)
