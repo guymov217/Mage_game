@@ -216,21 +216,41 @@ Proposed `NetMsg.KNOCK = "knock"` (a contract change for the net task, not this 
 
 ### 2.10 Runes: each its own push (Guy: "שיהיה הדף תלוי בסוג הרונה")
 
-A rune's burst is a point hit from the glyph under the stepper (DESIGN "הרונות: כל רונה אחרת"; data/runes.json):
+A rune's burst is a hit from the glyph under the stepper (DESIGN "הרונות: כל רונה אחרת"; data/runes.json):
 
-    P = gain_hit x rune.burst_J[size] x power x school_k x knock.push_scale x (air_k in the air) x ward
+    P = gain_hit x rune.burst_J[size] x power x k x payload_k x (air_k in the air) x ward
 
 `rune.burst_J` = 20 / 40 / 80 N s at power 1 (small / medium / great); power is the grammar's (charge up to x2.5, standing x1.15,
-blood x1.5, chaos x1.5); with a payload `school_k` is the spell's own push factor (`push_scale(spec.push, perfect)`), so a water or air
-payload pushes harder and perfect pushes x1.15 outside ranked. The tier is `tier_of(soft_dv(P / M))` as for every hit; the table's tiers
-(a plain cast, standing foe, no Ward) are checked against this model at power 1.0 and 1.15 by tests/data/test_runes_data.gd.
-Only the DIRECTION is the rune's own (`knock.dir`): up, up_away, away, pull_in, aim, to_caster, spin, turn, hold, none, down, sink,
-lift_drop, float, fall, hang_throw (telekinesis: the grip-then-throw of 2.6 by one ankle, hang 0.5 s), back, trip, leash, side, thrash,
-rolled (chaos). `hold` (ice) and `none` (blades) still apply P (every hit pushes) but the body only rocks: the feet are frozen / the
-ring closes from all sides. The Ward: judged by where the burst comes from (the glyph below), so it halves a rune only when raised
-and pitched at least `rune.ward_pitch_deg` = 45 degrees down; then the status lasts `rune.ward_status_k` = 0.5 as long. A pushing
-payload (|push| >= `rune.payload_blast_push` 0.5) also bursts: `blast_P` at combo.payload_share on every other body in the circle.
-The 2 s control immunity and the no-juggling guard apply as for any hit. Not built yet: this is the design the executor follows.
+blood x1.5, chaos x1.5). `k` (`knock.k`) is the RUNE's own push factor, not the school's: it is set from what the rune physically does
+(`knock.why`): the massless runes push least (blades 0.93, psychic 0.95, illusion 0.97, light 0.99), the mass and force runes most
+(water 1.88, earth 1.95, telekinesis 2.10, air 2.45), and no two runes' k x school power are within `rune.k_min_gap` (0.02). With a
+payload, `payload_k` = 1 + knockback.school_push_k x combo.payload_share x |payload element.push| (x knockback.perfect_push for a
+perfect cast outside ranked), so a water or air payload pushes harder. The tier is `tier_of(soft_dv(P / M))` as for every hit; the
+table's tiers (a plain cast, standing foe, no Ward) are checked against this model at power 1.0 and 1.15 by tests/data/test_runes_data.gd,
+and every great rune reaches at least knockdown (the standing rule: great hits knock you off your feet).
+
+Where the push goes is the rune's `knock.dir`, an impulse spec in runes.json `dirs` (never a mechanic's name):
+
+| field | values | meaning |
+| --- | --- | --- |
+| vec | up, down, from_centre, to_centre, to_caster, from_caster, caster_aim, own_step, against_step, across_step, to_conductor, hand_to_glyph | the unit direction in the floor plane, before lift; `fallback` where it can be undefined (on the centre, standing still, no conductor) |
+| lift | -1 .. 1 | the vertical share of the impulse; it replaces `knockback.tier_lift` for a rune (1 = all up, -1 = all down, 0 = flat) |
+| at | soles, ankles, shins, hem, knees, hips, trunk, chest, shoulders, head, wand_hand, gripped_ankle, whole | where the impulse lands (`point_share` there, the rest on every part as for a point hit; `whole` = every part alike, as a blast) |
+| when | burst, release, status, exit | at the burst; when the hold ends or is broken (ice, telekinesis); spread over the status (levitation's float, nature's drag); at the exit portal (space) |
+
+`knock.push_s` > 0 spreads the push over that long (fire's pillar 0.6 s, water's jet 0.3, blood's thread 0.5, gravity 0.5, alchemy's skid
+0.4, the serpent's thrash 0.6); 0 is one impulse. No dir "pushes nothing": blades' ring closes from all sides, the sideways shares cancel,
+and what is applied is the rise of the blades at the shins (`fold`: up at the shins, no travel). Ice stores its burst and applies it at
+release (`shatter_out`); an outside knockdown or fly tears him free first and the stored push is lost. Telekinesis's `hang_throw` lifts
+by the gripped ankle (the grip of 2.6, `knockback.tk_float_mps`) for the hang, then throws as one piece at release.
+
+Statuses are `control` (shares `defense.cc_immunity_s`, at most `rune.control_max_s` = 1.5 s, at most one per rune) or `mark`. The Ward:
+judged by where the burst comes from (the glyph below), so it halves a rune only when raised and pitched at least `rune.ward_pitch_deg` =
+45 degrees down; then what the rune leaves lasts `rune.ward_status_k` = 0.5 as long. A pushing payload (|push| >= `rune.payload_blast_push`
+0.5) also bursts: `blast_P` at combo.payload_share on every other body in the circle. A caster has at most `rune.max_waiting` = 2 runes
+waiting; none is carved within `rune.ledge_clear_m` = 4 m of a drop deeper than `rune.ledge_drop_m` = 1 m, and forced movement (nature's
+drag, animation's dance) stops at a ledge, so a rune never throws anyone off the map. The 2 s control immunity and the no-juggling guard
+apply as for any hit. Not built yet: this is the design the executor follows.
 
 ## 3. Known risk: the stagger step
 
