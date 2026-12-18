@@ -497,7 +497,7 @@ like an iris.
 | Aim | 3.2 | circle = trigger radius 1.0 m x size | the ground circle preview |
 | Release | N..N+8 | | the orb dives from the wand to the point (8 frames) and strikes the floor |
 | Carve | N+8..N+20 | glyph 0.8 m | the school glyph is carved one voxel row at a time: floor voxels darken, a glowing line runs in the cut; chips fly from the cut |
-| Wait | up to 15 s | | the carved glyph at 15% energy, breathing (quantised, 8 levels, period 2 s); readable by both players within 8 m, faint beyond |
+| Wait | up to 15 s | | the carved glyph at 15% energy, breathing (quantised, 8 levels, period 2 s); visible to both players at every range (Guy, 18 Dec): readable within 8 m, faint beyond but never hidden |
 | Trigger | T..T+6 | | the glyph lights from its centre outward in 6 frames (the warning beat: 0.1 s) |
 | Burst | T+6 | radius 1.0 m x size, up to 2 m tall | the school's burst *upward*, like a geyser: fire = a pillar of tongues; water = a geyser that falls back; earth = spikes of stone; air = a vertical gust ring that launches; ice = a frost bloom that grips the feet; TK = a lens that lifts |
 | Aftermath | | | the carved glyph stays as a decal (burned, wet, frosted) for 10 s |
@@ -545,9 +545,9 @@ like an iris.
   I freeze too, then release with their full velocity (it reads as a "snap"). The camera shake, the sound and the
   UI keep running.
 - **How:** offline (practice, the lab, the academy tests) by `Engine.time_scale` dipping to 0.05 for the hitstop and
-  back over 2 frames. In a networked duel, hitstop is presentation-only: the simulation continues, the renderer holds
-  the two fighters' last poses and the effect, then catches up over the next 80 ms (an ease-out). Hitstop never
-  delays input and never changes physics.
+  back over 2 frames. **In a networked duel there is no hitstop at all** (Guy, 18 Dec): the hit
+  reads through the flash, the camera kick and shake, the sound and the body's own reaction. Offline only (practice,
+  the lab, the academy tests, a local duel). Hitstop never delays input and never changes physics.
 - **Stacking:** a second hitstop within 150 ms extends the first to its own length, never adds.
 
 ### 6.2 Camera: kick and shake
@@ -657,6 +657,7 @@ At fov 62° on a 900-high screen that is **48.6 px per metre** (58 px/m at 1080p
 | Impact school burst (small) | 1.2 m | 58 px |
 | Wall | 2.4 x 1.9 m | 117 x 92 px |
 | Rune (carved glyph) | 0.8 m | 39 px on the floor (foreshortened) |
+| The caster's drawn glyph (trace) | 15% of the foe's screen height (Guy, 18 Dec) | 135 px (about 2.8 m at this range); the foe's presentation scales up to it |
 
 - Silhouette first: at 12 m, each school must be named from the **shape** of its travel body alone in a 0.5 s look
   (tongues, slug, block, twin spiral, shard, lens). The concept board's release row is the reference.
@@ -823,13 +824,23 @@ What the boards showed, and what this bible changed because of it:
 - The boards are paintings, not renders: their glow, light and refraction are approximations. The gate numbers must
   be re-measured on engine renders in the lab before any school's look is signed off.
 
-## 10. Open questions for Guy
+## 10. Guy's decisions (18 Dec 2026; these were the open questions)
 
-1. **Rune visibility.** Should a waiting rune be faintly visible to the foe at every range (fair, as written in 4.5), or
-   only within a few metres (a real trap)?
-2. **Ward colour.** The Ward is neutral warm white here (it is the hand's, not a school's). Should it take the colour of
-   the last school cast, like the wand?
-3. **Hitstop in online duels** is presentation-only (6.1). Is that acceptable, or should ranked duels have no hitstop
-   at all?
-4. **Blood or glowing dust** stays the existing toggle; the wound colours in 6.4 are for blood. The dust variant uses
-   the school's accent colour at 40% energy.
+1. **Rune visibility: at every range.** A waiting rune is visible to the foe at any distance: readable within 8 m,
+   faint beyond, never hidden (4.5).
+2. **Ward colour: neutral warm white, chosen by the lead at Guy's request.** The Ward stays #f3ead2 with its brighter
+   frame (6.5). It never takes the last school's colour: a violet Ward would read as a telekinesis spell and a blue one
+   as water, and the Ward is the hand's, not a spell's. Only the tiles at a hit flash the attacker's colour (4 frames).
+3. **Hitstop in online duels: none.** Networked duels have no hitstop, not even presentation-only (6.1). Offline modes
+   keep it.
+4. **Glowing dust colours, chosen by the lead at Guy's request.** With the blood toggle off, a wound sheds fine dust
+   motes in the colour of the school that made it, at 40% energy, the accent where the school has one (water's crest
+   #bfe4ff, earth's seam gold, ice's glint, fire's ember orange, air's pale line, telekinesis violet). A wound with no
+   school (a fall, debris, a crush, a trap's raw stone) sheds the Ward's warm white #f3ead2 at 30%. Wounds, stumps and
+   cut faces keep their shapes and their inner layers (never hollow); only the colours change, and the dust variant
+   still passes the 2.3 gate.
+5. **The foe's read of a drawn glyph: at least 15% of the screen height** (Guy chose the lead's recommendation). From
+   the foe's own magister camera at the 12 m duel distance a drawn glyph must cover at least 15% of his screen height
+   (135 px at 900p, 162 px at 1080p; about 2.8 m at 48.6 px/m), drawn as the caster's trace in the school's colour.
+   The world glyph stays as drawn for the caster; only the foe's presentation of it scales up to the 15% floor, so the
+   recognizer, the mana and the physics never change.
