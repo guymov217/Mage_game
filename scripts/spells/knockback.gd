@@ -616,7 +616,7 @@ static func _puff(p: Vector3) -> void:
 	if fx_ == null or fx_.headless:
 		return
 	var c: Array = Tuning.arr("knockback.dust_rgba")
-	fx_.burst("dust", p, Tuning.i("knockback.dust_n"), Vector3.UP, 0.5, Color(float(c[0]), float(c[1]), float(c[2]), float(c[3])))
+	fx_.burst("dust", p, Tuning.i("knockback.dust_n"), Vector3.UP, 0.35, Color(float(c[0]), float(c[1]), float(c[2]), float(c[3])))
 
 
 ## A wizard knocked down or thrown, followed for flight_s: what he flies into breaks, a wizard he meets is struck and

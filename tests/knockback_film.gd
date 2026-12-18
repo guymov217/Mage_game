@@ -163,7 +163,7 @@ func _aim(z: float) -> void:
 	var c0: Camera3D = cams[0]
 	c0.fov = 34.0
 	c0.position = CASTER + Vector3(0.55, 1.95, -0.9)
-	c0.look_at(Vector3(LINE_X, 0.9, z + 1.0))
+	c0.look_at(Vector3(LINE_X, 0.7, z + 1.0))
 	var c1: Camera3D = cams[1]
 	c1.fov = 46.0
 	c1.position = Vector3(9.4, 1.45, z)
