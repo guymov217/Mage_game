@@ -34,6 +34,7 @@ func _ready() -> void:
 	for key: String in director.yard.caster.keys:
 		director.yard.caster.keys[key] = false
 	director.guard_button = 0
+	director.squeezing = false
 	get_tree().paused = true
 
 

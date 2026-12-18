@@ -115,7 +115,10 @@ func test_nosever_turns_a_sever_into_a_broken_bone() -> void:
 	for k in 2:
 		# (The same wizard in a fresh courtyard each time: A, the spell that may sever; B, the trap that may not.)
 		seed(41)
+		# As in runner.gd, keep the old scenario until the viewport detaches.
+		var previous_world := get_tree().root.world_3d
 		get_tree().root.world_3d = World3D.new()
+		previous_world = null
 		var c := Courtyard.open(self, true)
 		await _steps(60)
 		var w: Wizard = c.wizards[0]
@@ -159,7 +162,10 @@ func test_the_hit_queue_lands_one_blow_per_wizard_per_step_nearest_first() -> vo
 	var orders := []
 	for run in 2:
 		seed(31)
+		# As in runner.gd, keep the old scenario until the viewport detaches.
+		var previous_world := get_tree().root.world_3d
 		get_tree().root.world_3d = World3D.new()
+		previous_world = null
 		var c := Courtyard.open(self, true)
 		await _steps(60)
 		var q := c.hits

@@ -124,7 +124,8 @@ func test_files_parse_and_design_sections() -> void:
 
 func test_no_bare_numbers() -> void:
 	for path: String in FILES + ["res://data/creatures/encounters.json", "res://data/creatures/boss_ai.json",
-			"res://data/creatures/creature_ai.json", "res://data/creatures/creature_spells.json"]:
+			"res://data/creatures/creature_ai.json", "res://data/creatures/creature_spells.json",
+			"res://data/creatures/joints.json", "res://data/creatures/fold_map.json"]:
 		var bad: Array[String] = []
 		var table: Variant = _json(path)
 		check(table is Dictionary, "%s parses" % path)

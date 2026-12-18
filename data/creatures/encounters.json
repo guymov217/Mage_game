@@ -1092,6 +1092,36 @@
    "value": 3.25,
    "doc": "הבסטיארי הקסום / כללים לכל היצורים",
    "impl": true
+  },
+  "hold_s": {
+   "value": 3.0,
+   "doc": "Hand of Jupiter",
+   "impl": false
+  },
+  "grip_range": {
+   "value": 12.0,
+   "doc": "Hand of Jupiter",
+   "impl": false
+  },
+  "throw_mps": {
+   "value": 19.0,
+   "doc": "Hand of Jupiter",
+   "impl": false
+  },
+  "hold_distance": {
+   "value": 1.4,
+   "doc": "הבסטיארי הקסום / קיפולית / טלקינזיס",
+   "impl": true
+  },
+  "squeeze_paper_rate": {
+   "value": 180,
+   "doc": "הבסטיארי הקסום / קיפולית / טלקינזיס",
+   "impl": true
+  },
+  "squeeze_tick": {
+   "value": 0.1,
+   "doc": "הבסטיארי הקסום / קיפולית / טלקינזיס",
+   "impl": true
   }
  }
 }

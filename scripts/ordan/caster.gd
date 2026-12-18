@@ -221,6 +221,7 @@ func _on_started(_hand: int, _lock: Vector3) -> void:
 	_lead_n = 0
 	_next_read = 0.0
 	_read_size = 0
+	last_reading = {}  # No live glyph until this stroke has been recognized.
 	_paused = false
 	pool.begin_draw()
 	SpellLabel.clear(wizard)   # the last spell's name goes as the next stroke begins

@@ -14,9 +14,12 @@ var wizard: Wizard
 var caster: Caster
 var projectiles
 var active: Array[Creature] = []
+var fallen: Array[Creature] = []
+var last_cast: CastEvent
 var history: Array[String] = []
 var clock := 0.0
 var room := 0
+var mixed := false
 var finished := false
 var victory := false
 var status := ""
@@ -24,7 +27,11 @@ var status_until := 0.0
 var ward_strength := 0.0
 var broken_until := 0.0
 var guard_button := 0
+var held: Creature
+var squeezing := false
+var _toss := false
 var _view
+var _audio
 var _effects := {}
 var _pending: Array[CastEvent] = []
 var _next_id := 1
@@ -62,7 +69,7 @@ static func index_of(id: String) -> int:
 	return -1
 
 
-static func open(parent: Node, index: int, headless: bool) -> CreatureDirector:
+static func open(parent: Node, index: int, headless: bool, mixed_chapter := false) -> CreatureDirector:
 	var c := Courtyard.new()
 	c.trial_room = true
 	parent.add_child(c)
@@ -73,6 +80,7 @@ static func open(parent: Node, index: int, headless: bool) -> CreatureDirector:
 	var d := CreatureDirector.new()
 	d.name = "CreatureDirector"
 	d.room = wrapi(index, 0, encounters().size())
+	d.mixed = mixed_chapter and encounters()[d.room].id == "foldling_crane"
 	d.yard = c
 	d.wizard = c.wizards[0]
 	d.caster = c.casting
@@ -87,8 +95,11 @@ func _begin(start: Vector3) -> void:
 	projectiles = Spells.new()
 	projectiles.director = self
 	add_child(projectiles)
+	yard.magister.creature_ray = projectiles.raycast
 	caster.cast.connect(_cast)
 	if not yard.headless:
+		_audio = preload("res://scripts/creatures/trial_audio.gd").new()
+		add_child(_audio)
 		_view = Presentation.new()
 		_view.d = self
 		add_child(_view)
@@ -96,9 +107,15 @@ func _begin(start: Vector3) -> void:
 	var key: String = row.id
 	var cfg: Dictionary = _profiles[key]
 	var first := start + Vector3.RIGHT * float(cfg.distance)
-	if key == "ink_drops":
-		for i in Tuning.i("creature.cap_per_wizard"):
-			spawn(key, first + Vector3((i % 2) * 0.55, 0.09, (i - 2.5) * 0.67))
+	if key == "ink_drops" or mixed:
+		var ink: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/creatures/ink_drops.json"))
+		var drops := int(ink.trial.room_count.value[int(mixed)])
+		for i in drops:
+			spawn("ink_drops", first + Vector3((i % 2) * 0.55, 0.09, (i - (drops - 1) * 0.5) * 0.67))
+		if mixed:
+			var paper: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/creatures/folding.json"))
+			for i in int(paper.trial.room_count.value[1]):
+				spawn(key, first + Vector3(0.0, cfg.lift, 2.8 * (i * 2 - 1)))
 	elif key == "glyph_moth":
 		for i in 3:
 			spawn(key, first + Vector3(i * 0.3, cfg.lift + i * 0.24, (i - 1) * 1.3))
@@ -109,6 +126,8 @@ func _begin(start: Vector3) -> void:
 	var target := first if key != "ink_drops" else first + Vector3.UP * 0.15
 	if key == "glyph_moth":
 		target.y = cfg.lift
+	elif mixed:
+		target.y = 0.25
 	# Account for the camera shoulder offset and the height above the pivot.
 	# Dolly distance cancels out because it runs along the sight line.
 	var cam := yard.magister
@@ -145,8 +164,7 @@ func spawn(cid: String, center: Vector3, model_key: String = "") -> Creature:
 	add_child(a)
 	a.setup(self, cid, _next_id, _profiles[cid].duplicate(), center, key)
 	var facing := player() - center
-	a.torso.global_rotation.y = atan2(facing.x, facing.z)
-	a.torso.reset_physics_interpolation()
+	a.set_pose(Transform3D(Basis(Vector3.UP, atan2(facing.x, facing.z)), center))
 	_next_id += 1
 	active.append(a)
 	_ai(a).enter(a)
@@ -157,21 +175,27 @@ func defeat(a: Creature, reward: bool = true) -> void:
 	if not is_instance_valid(a) or not active.has(a):
 		return
 	active.erase(a)
+	if a == held:
+		release_grip()
 	if reward:
+		cue(a, "death")
 		_rewards[a.cid] = true
 		if _view:
 			_view.collect(a.pos(), a.cid, a.cfg.boss)
 		a.collapse()
-	a.alive = false
-	a.queue_free()
+		fallen.append(a)
+	else:
+		a.alive = false
+		a.queue_free()
 
 
 func _finish(won: bool) -> void:
 	finished = true
 	victory = won
+	release_grip()
 	guard_button = 0
 	cancel()
-	yard.caster.can_cast = false
+	yard.caster.can_cast = won
 	projectiles.clear()
 	_effects.clear()
 	_statuses(0.0)
@@ -185,7 +209,15 @@ func _finish(won: bool) -> void:
 
 
 func _physics_process(dt: float) -> void:
-	if not _started or finished:
+	if not _started:
+		return
+	for dead: Creature in fallen.duplicate():
+		if dead.death_age >= Creature.PIECE_SECONDS or dead.visual.cell_count() == 0 or not dead.visual.visible:
+			fallen.erase(dead)
+			dead.queue_free()
+	if finished:
+		if victory:
+			projectiles.advance(dt)
 		return
 	clock += dt
 	if not wizard.f.alive or yard.lost_slot == 0 or player().y < -3.0:
@@ -210,6 +242,8 @@ func _physics_process(dt: float) -> void:
 					ai.fire(a)
 			if a.alive:
 				ai.tick(a, dt)
+		if held == a and not Chapter.gripping(a):
+			release_grip()
 		if a.alive and is_instance_valid(a.visual):
 			a.visual.animate(a, dt)
 	if active.is_empty():
@@ -217,13 +251,16 @@ func _physics_process(dt: float) -> void:
 
 
 func _cast(ev: CastEvent) -> void:
-	if not finished and ev.spec != null:
+	if finished and victory and ev.spec != null:
+		projectiles.launch(ev)
+	elif not finished and ev.spec != null:
 		_pending.append(ev)
 
 
 func _dispatch(ev: CastEvent) -> void:
 	var s := ev.spec
 	if not s.backfire and s.quality != RecognitionResult.Quality.CRUMBLE:
+		last_cast = ev
 		history.append(s.subject)
 		if history.size() > 3:
 			history.pop_front()
@@ -233,17 +270,74 @@ func _dispatch(ev: CastEvent) -> void:
 	projectiles.launch(ev)
 
 
-func impact(a: Creature, school: String, form: String, power: float, at: Vector3, direction: Vector3, payload: String = "") -> void:
-	if not is_instance_valid(a) or not a.alive or not active.has(a):
+# The contact has already been swept against the exact voxel. Use the same
+# HitEvent and weapon blow as a wizard, then resolve the puzzle in this step
+# before a projectile can hit a part that the first strike just tore off.
+func impact(a: Creature, school: String, form: String, power: float, at: Vector3, direction: Vector3,
+		payload: String = "", part: String = "", spell_id: int = 0, spell: SpellSpec = null, speed := 0.0) -> void:
+	if not is_instance_valid(a) or not (active.has(a) or fallen.has(a)):
 		return
-	var j := float(_balance.spell_impulse) * power
+	a.last_part = part if part != "" else a.part_at(at)
+	a.last_spell_id = spell_id
+	var body := a.body_for(a.last_part)
+	var ev := HitEvent.new()
+	ev.point = at
+	ev.school = school
+	ev.part = a.last_part
+	ev.normal = -direction.normalized()
+	ev.time = clock
+	ev.mass_kg = 1.0
+	ev.velocity = -ev.normal * float(_balance.spell_impulse) * power
+	if spell:
+		ev.kind = spell.damage_kind
+		ev.heat = spell.heat
+		ev.wet = spell.wet
+		ev.charge_e = spell.charge_e
+		if speed > 0.0 and spell.mass_kg > 0.0:
+			ev.mass_kg = spell.mass_kg
+			ev.velocity = -ev.normal * speed
+	elif school == "blades":
+		ev.kind = "cut"
+	var j := ev.momentum()
 	if school in ["air", "water", "telekinesis"]:
 		j *= float(_balance.push_multiplier)
-	a.chip(at, direction.normalized(), j, school)
-	if a.alive:
-		_ai(a).hit(a, school, form, power, at, direction, payload)
-	if a.alive and a.visual.cell_count() == 0:
+	if school == "air" and (a.model_id == "foldling_sheet" or a.cid == "ink_drops"):
+		j *= float(a.memory.spec.schools.air.push_mult)
+	var bounce: bool = school == "earth" and a.model_id == "foldling_box" and a.memory.get("chunk_hit", false)
+	var previous := int(a.memory.get("stage", 0)) if a.boss else 0
+	if a.alive and (bounce or (a.boss and Boss.protects(a, school, at, payload))):
+		a.kick(-ev.normal * j)
+		a.last_cells.clear()
+	else:
+		var hit := SpellHits.hit_dict(ev, body, j)
+		hit.school = school
+		hit.section = a.last_part
+		if ev.kind == "cut":
+			hit.axis = Vector3.UP.cross(direction)
+		a.apply_hit(body,hit)
+		if body.alive_count > 0 and spell:
+			if ev.wet > 0.0:
+				yard.matter.wet_part(body,ev.wet)
+			if not is_zero_approx(ev.heat):
+				yard.matter.add_part(body,"heat" if ev.heat > 0.0 else "cold",absf(ev.heat))
+			if not is_zero_approx(ev.charge_e):
+				yard.matter.add_part(body,"charge",ev.charge_e)
+	if not a.alive:
+		return
+	_ai(a).hit(a, school, form, power, at, direction, payload)
+	if a.alive and a.cid not in ["ink_drops","foldling_crane"]:
+		cue(a, "weakness" if a.boss and previous != int(a.memory.get("stage", 0)) else "hit")
+	if a.alive and not a.boss and a.visual.cell_count() == 0:
 		defeat(a)
+
+
+func pool_hit(a: Creature, pool: Area3D, school: String, payload: String, at: Vector3) -> void:
+	if is_instance_valid(a) and active.has(a) and a.alive:
+		Boss.pool_hit(a, pool, school, payload, at)
+
+
+func shoot_from(a: Creature, origin: Vector3, school: String, at: Vector3, power := 1.0, payload := "") -> void:
+	projectiles.hostile_from(a, origin, school, at, power, payload)
 
 
 func shoot(a: Creature, school: String, at: Vector3, power: float = 1.0) -> void:
@@ -254,7 +348,17 @@ func strike(a: Creature, school: String, power: float = 1.0) -> void:
 	strike_at(a.pos(), school, power)
 
 
-func strike_at(origin: Vector3, school: String, power: float) -> void:
+func paper_cut(a: Creature, power: float) -> void:
+	var side := wizard.wand_side()
+	if not wizard.f.arm.has(side):
+		return
+	var target: VoxelPart = wizard.f.arm[side].fore
+	if not is_instance_valid(target) or target.severed:
+		return
+	strike_at(a.pos(), "air", power, "", target)
+
+
+func strike_at(origin: Vector3, school: String, power: float, payload := "", target: VoxelPart = null) -> void:
 	if finished or not wizard.f.alive:
 		return
 	var delta := player() - origin
@@ -268,18 +372,23 @@ func strike_at(origin: Vector3, school: String, power: float) -> void:
 		flash(player() - incoming, Color("83e8ff"))
 		return
 	var ev := HitEvent.new()
-	ev.point = player() - incoming * 0.12
+	var paper := target != null
+	if target == null:
+		target = wizard.f.torso
+	ev.point = wizard.f.hand_world(wizard.wand_side()) if paper else target.global_position - incoming * 0.12
 	ev.velocity = incoming * force
 	ev.normal = -incoming
 	ev.mass_kg = 1.0
 	ev.school = school
 	ev.kind = "push" if school in ["water","air","telekinesis"] else "blunt"
+	if paper:
+		ev.kind = "cut"
 	ev.can_sever = false
-	ev.heat = 0.6 if school == "fire" else (-0.45 if school == "ice" else 0.0)
-	ev.charge_e = 0.5 if school == "lightning" else 0.0
-	ev.wet = 0.8 if school == "water" else 0.0
+	ev.heat = 0.6 if "fire" in [school, payload] else (-0.45 if "ice" in [school, payload] else 0.0)
+	ev.charge_e = 0.5 if "lightning" in [school, payload] else 0.0
+	ev.wet = 0.8 if "water" in [school, payload] else 0.0
 	ev.time = clock
-	yard.hits.push(ev, wizard.f, wizard.f.torso)
+	yard.hits.push(ev, wizard.f, target)
 	flash(ev.point, Wizard.school_color(school))
 
 
@@ -313,10 +422,15 @@ func note(text: String, args: Array = []) -> void:
 	status_until = clock + float(_balance.notice_s)
 
 
+func cue(a: Creature, key: String) -> void:
+	if _audio:
+		_audio.play(a, key)
+
+
 func warn(a: Creature, seconds: float = 0.0) -> void:
 	a.telegraph = maxf(0.3, seconds if seconds > 0.0 else float(a.cfg.windup))
-	if _view:
-		_view.signal_attack(a)
+	if a.cid not in ["ink_drops","foldling_crane"]:
+		cue(a, "windup")
 
 
 func flash(at: Vector3, color: Color, size: float = 0.3) -> void:
@@ -358,6 +472,7 @@ func warded() -> bool:
 
 
 func _statuses(dt: float) -> void:
+	yard.caster.trial_tremor = _amount("tremor")
 	caster.ink_penalty = _amount("ink")
 	caster.leech_penalty = _amount("leech")
 	if not warded() and clock >= broken_until:
@@ -370,11 +485,33 @@ func _statuses(dt: float) -> void:
 		cancel()
 
 
+func grip(a: Creature) -> bool:
+	if hand().distance_to(a.pos()) > float(_balance.grip_range):
+		return false
+	release_grip()
+	held = a
+	a.memory.next_squeeze = a.age
+	return true
+
+
+func release_grip() -> void:
+	if is_instance_valid(held):
+		held.torso.gravity_scale = 1.0
+	held = null
+	squeezing = false
+	_toss = false
+
+
 func _input(event: InputEvent) -> void:
 	if finished or not _started:
 		return
 	if event is InputEventKey and event.keycode == KEY_ESCAPE:
 		guard_button = 0
+		squeezing = false
+	if event is InputEventKey and is_instance_valid(held) and not event.echo:
+		match event.keycode:
+			KEY_Q: squeezing = event.pressed
+			KEY_E: _toss = event.pressed or _toss
 	if event is InputEventMouseButton and event.button_index in [MOUSE_BUTTON_LEFT,MOUSE_BUTTON_RIGHT]:
 		if event.pressed and not drawing() and yard.caster.swap_t < 0.0 and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 			if yard.caster.hand_of_button(event.button_index) != yard.caster.wand_hand():

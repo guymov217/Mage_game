@@ -34,6 +34,7 @@ signal stroke_cancelled(stroke: Stroke, lock_point: Vector3)
 
 var wizard: Wizard
 var cam: MagisterCam
+var trial_tremor := 0.0
 var trial_walk := 1.0
 var trial_guard := false
 var dominant_hand := Stroke.Hand.RIGHT
@@ -212,8 +213,8 @@ func pen_to(p: Vector2) -> void:
 		_batch_from = stroke.size()
 	# the hand shakes the line, not the cursor (the shake never walks the pen away)
 	var at := pen
-	if tremor_frac > 0.0:
-		var o := tremor.offset(t, tremor_frac * vs.y)
+	if tremor_frac + trial_tremor > 0.0:
+		var o := tremor.offset(t, (tremor_frac + trial_tremor) * vs.y)
 		at = Vector2(clampf(pen.x + o.x, 0.0, vs.x), clampf(pen.y + o.y, 0.0, vs.y))
 	stroke.add(at, t)
 	if trace != null and is_instance_valid(trace):

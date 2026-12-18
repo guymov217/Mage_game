@@ -57,7 +57,7 @@ func stop_passing(b: PhysicsBody3D) -> void:
 
 ## `voxels` are what VoxelPart.remove_voxels returned ({p: world position, color}).
 ## `part` may also be a Weapon: a piece that broke off it.
-static func spawn(part: Node3D, voxels: Array, dir: Vector3, hold: Node3D = null, hold_at := Vector3.ZERO, hold_for := 2.0) -> Chunk:
+static func spawn(part: Node3D, voxels: Array, dir: Vector3, hold: Node3D = null, hold_at := Vector3.ZERO, hold_for := 2.0, spin := Vector3.INF) -> Chunk:
 	if voxels.is_empty() or not is_instance_valid(part) or not part.is_inside_tree() or part.mm == null:
 		return null
 	var wpn := part is Weapon
@@ -186,7 +186,7 @@ static func spawn(part: Node3D, voxels: Array, dir: Vector3, hold: Node3D = null
 		host.add_child(ch)
 		ch.global_transform = Transform3D(Basis(q), c)
 		ch.linear_velocity = part.velocity_at(c) + dir * 1.5 + Vector3(0, 0.8, 0)
-		ch.angular_velocity = Vector3(randf() - 0.5, randf() - 0.5, randf() - 0.5) * 8.0
+		ch.angular_velocity = spin if spin.is_finite() else Vector3(randf() - 0.5, randf() - 0.5, randf() - 0.5) * 8.0
 		ch.collision_layer = 0
 		ch._come_clear(0)
 	all.append(ch)

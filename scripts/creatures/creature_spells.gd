@@ -4,6 +4,7 @@ extends Node3D
 ## Each cast retains its own SpellSpec. Several projectiles can be airborne while
 ## the player is already drawing a different school.
 
+const Trace := preload("res://scripts/creatures/creature_trace.gd")
 const COVER := VoxelPart.LAYER_WORLD | Breakable.LAYER_RUBBLE
 const BODIES := COVER | VoxelPart.LAYER_BODY
 const SOLID := ["earth", "ice", "metal", "blades", "nature", "life", "necromancy", "magnetism"]
@@ -18,6 +19,8 @@ var _fields: Array[Dictionary] = []
 var _debris: Array[Dictionary] = []
 var _probe := SphereShape3D.new()
 var _epoch := 0
+var _spell_id := 0
+var _events: Dictionary = {}
 
 
 func _ready() -> void:
@@ -29,6 +32,7 @@ func _ready() -> void:
 func clear() -> void:
 	_epoch += 1
 	_casts.clear()
+	_events.clear()
 	_shots.clear()
 	_fields.clear()
 	# Includes small spell fragments lodged on a moving body outside this subtree.
@@ -58,14 +62,28 @@ func launch(ev: CastEvent) -> void:
 
 
 func hostile(a: Creature, school: String, at: Vector3, power: float) -> void:
+	if is_instance_valid(a):
+		hostile_from(a, a.pos(), school, at, power)
+
+
+func hostile_from(a: Creature, origin: Vector3, school: String, at: Vector3, power: float = 1.0,
+		payload: String = "") -> void:
 	if not is_instance_valid(a) or not a.alive:
 		return
-	var origin := a.pos()
 	var direction := origin.direction_to(at)
 	if direction.is_zero_approx():
 		direction = Vector3.FORWARD
 	_shot(origin, direction * float(_cfg.hostile_speed), float(_cfg.hostile_radius),
-			school, power, null, _parts(a))
+			school, power, null, _parts(a), 0.0, true, payload)
+
+
+func event_for(spell_id: int) -> CastEvent:
+	return _events.get(spell_id)
+
+
+func replay(a: Creature, ev: CastEvent, at: Vector3, origin := Vector3.INF) -> void:
+	if is_instance_valid(a) and a.alive and ev != null and ev.spec != null:
+		_execute(ev, a, at, origin)
 
 
 func advance(dt: float) -> void:
@@ -91,41 +109,61 @@ func advance(dt: float) -> void:
 		if expired:
 			_dispose(field.visual)
 			_fields.erase(field)
+	var loads := {}
 	for i in range(_debris.size() - 1, -1, -1):
 		var piece: Dictionary = _debris[i]
 		piece.life -= dt
+		if piece.has("actor") and not _follow_shard(piece):
+			piece.life = 0.0
 		if piece.life <= 0.0 or not is_instance_valid(piece.node):
 			_release_piece(piece)
 			_debris.remove_at(i)
+		elif piece.has("actor"):
+			loads[piece.body] = float(loads.get(piece.body,0.0)) + float(piece.kg)
+	# A fold or drop merge rebuilds dry masses even when the torso is reused.
+	for body in loads:
+		var kg := float(body.material_kg) + float(loads[body])
+		if not is_equal_approx(body.mass,kg):
+			body.mass = kg
 
 
-func _execute(ev: CastEvent) -> void:
+func _execute(ev: CastEvent, source: Creature = null, target := Vector3.ZERO, origin := Vector3.INF) -> void:
 	var spec := ev.spec
+	var enemy := source != null
+	var tip := origin if origin.is_finite() else (source.pos() if enemy else ev.tip)
 	if spec.backfire:
-		director.strike_at(ev.tip, spec.subject, spec.power)
+		if not enemy:
+			director.strike_at(tip, spec.subject, spec.power, spec.payload)
 		return
+	_spell_id += 1
+	if not enemy:
+		_events[_spell_id] = ev
 	var generation := _epoch
+	var focus := target if enemy else ev.lock_point
+	var axis := tip.direction_to(target) if enemy else ev.aim_dir
+	var shooter: Fighter = source if enemy else director.wizard.f
 	for i in spec.copies:
 		var offset := spec.spread_deg * (float(i) - (spec.copies - 1) * 0.5)
-		var aim := ev.aim_dir.rotated(Vector3.UP, deg_to_rad(offset)).normalized()
-		var distance := ev.tip.distance_to(ev.lock_point)
+		var aim := axis.rotated(Vector3.UP, deg_to_rad(offset)).normalized()
+		var distance := tip.distance_to(focus)
 		match spec.form:
 			"bolt":
-				var velocity: Vector3 = aim * spec.speed_mps + Grammar.extras(spec).get("carry_lateral", Vector3.ZERO)
+				var carry: Vector3 = Grammar.extras(spec).get("carry_lateral", Vector3.ZERO)
+				var velocity: Vector3 = aim * spec.speed_mps + (carry.rotated(Vector3.UP,PI) if enemy else carry)
 				var g := 0.0
 				if spec.arc:
 					g = float(_cfg.arc_gravity)
 					velocity.y += 0.5 * g * distance / maxf(spec.speed_mps, 0.1)
 				var r := spec.radius_m * float(_cfg.bolt_core)
-				_shot(ev.tip, velocity, r, spec.subject, spec.power, spec, _parts(director.wizard.f), g)
+				_shot(tip, velocity, r, spec.subject, spec.power, spec, _parts(shooter), g, enemy, spec.payload)
 			"burst":
-				_burst(ev.tip, aim, spec)
+				_burst(tip, aim, spec, source)
 			"beam", "nova", "imbue":
-				_field(spec, ev.tip, aim)
+				_field(spec, tip, aim, source, origin)
 			"wall", "raise", "rune":
 				# Only place on this side of the first obstruction.
-				var dest := ev.tip + aim * distance
-				var hit := _ray(ev.tip, dest)
+				var dest := tip + aim * distance
+				var hit := _ray(tip, dest)
 				if not hit.is_empty():
 					dest = hit.position
 				var foot := Vector3(dest.x, 0.0, dest.z)
@@ -134,7 +172,7 @@ func _execute(ev: CastEvent) -> void:
 					facing = Vector3.FORWARD
 				if spec.form != "rune":
 					foot -= facing * (SEGMENT.z * 0.5)
-				_field(spec, foot, facing)
+				_field(spec, foot, facing, source)
 		if generation != _epoch:
 			return
 
@@ -155,41 +193,97 @@ func _ray(start: Vector3, finish: Vector3, mask: int = COVER, skip: Array[RID] =
 	return get_world_3d().direct_space_state.intersect_ray(query)
 
 
-## The motion test alone ignores initial overlap. Test both ends of the safe
-## travel interval, not just the centre line, even for a fast shot at a small drop.
-func _sweep(start: Vector3, delta: Vector3, radius: float, skip: Array[RID], enemy: bool) -> Dictionary:
+## The camera lock and both moving and sustained spells use the same trace.
+## Keep wizard limbs and masonry in Jolt. Creature proxies are replaced by
+## a sweep through only the live cells of each articulated mesh.
+func raycast(start: Vector3, finish: Vector3) -> Dictionary:
+	return _sweep(start, finish-start, 0.0, [], false)
+
+
+func _sweep(start: Vector3, delta: Vector3, radius: float, skip: Array, enemy: bool) -> Dictionary:
+	if delta.is_zero_approx():
+		return {}
+	var targets: Array = director.active.duplicate()
+	targets.append_array(director.fallen)
+	var ignored: Array[RID] = []
+	ignored.assign(skip)
+	for a: Creature in targets:
+		if is_instance_valid(a):
+			ignored.append_array(_parts(a))
+	for f in _fields:
+		if f.enemy == enemy and f.has("curtain"):
+			ignored.append(f.curtain.get_rid())
+	var hit := _world_hit(start,delta,radius,ignored,enemy)
+	var limit := float(hit.get("fraction",1.0))
+	for a: Creature in targets:
+		if not is_instance_valid(a) or a.is_queued_for_deletion() or skip.has(a.torso.get_rid()):
+			continue
+		if a.alive and a.cid == "ink_whale" and a.memory.get("mode","") != "breach":
+			continue
+		var local := Trace.actor(a,start,delta,radius,limit)
+		if not local.is_empty() and (hit.is_empty() or local.fraction < limit):
+			hit = local
+			limit = hit.fraction
+	return hit
+
+
+func _world_hit(start: Vector3, delta: Vector3, radius: float, skip: Array[RID], enemy: bool) -> Dictionary:
+	var mask := (BODIES if enemy else COVER) | SpellLayers.LAYER_SPELL
 	var world := get_world_3d().direct_space_state
 	var query := PhysicsShapeQueryParameters3D.new()
-	_probe.radius = radius
-	query.shape = _probe
-	query.transform = Transform3D(Basis.IDENTITY, start)
-	query.exclude = skip
-	query.collision_mask = BODIES | (SpellLayers.LAYER_SPELL if enemy else 0)
-	query.collide_with_areas = enemy
-	var info := world.get_rest_info(query)
-	if info.is_empty():
-		query.motion = delta
-		var ranges := world.cast_motion(query)
-		if ranges.size() < 2 or ranges[0] >= 1.0:
-			return {}
-		query.motion = Vector3.ZERO
-		query.transform = Transform3D(Basis.IDENTITY, start + delta * ranges[1])
-		query.margin = 0.004
-		info = world.get_rest_info(query)
-	if not info.is_empty():
-		return {"collider": instance_from_id(info.collider_id), "position": info.point, "normal": info.normal}
-	# At grazing incidence floating point tolerances can leave no rest contact.
-	return _ray(start, start + delta, BODIES, skip)
+	query.collision_mask = mask
+	query.collide_with_areas = true
+	if radius > 0.0:
+		_probe.radius = radius
+		query.shape = _probe
+	while true:
+		var hit := {}
+		if radius > 0.0:
+			query.transform = Transform3D(Basis.IDENTITY, start)
+			query.motion = Vector3.ZERO
+			query.margin = 0.0
+			query.exclude = skip
+			# cast_motion ignores starting overlaps.
+			var fraction := 0.0
+			var info := world.get_rest_info(query)
+			if info.is_empty():
+				query.motion = delta
+				var times := world.cast_motion(query)
+				if times.size() < 2 or times[0] >= 1.0:
+					return {}
+				query.motion = Vector3.ZERO
+				fraction = times[1]
+				query.transform = Transform3D(Basis.IDENTITY, start + delta * fraction)
+				query.margin = 0.0001
+				info = world.get_rest_info(query)
+			if not info.is_empty():
+				hit = {"collider":instance_from_id(info.collider_id), "position":info.point,
+						"normal":info.normal,"fraction":fraction,"rid":info.rid}
+		if hit.is_empty():
+			var ray := PhysicsRayQueryParameters3D.create(start, start+delta, mask, skip)
+			ray.collide_with_areas = true
+			ray.hit_from_inside = true
+			hit = world.intersect_ray(ray)
+			if hit.is_empty():
+				return {}
+			hit.fraction = start.distance_to(hit.position)/delta.length()
+		if not enemy or not hit.collider is Area3D or not hit.collider.has_meta("pool_owner"):
+			return hit
+		# A whale can shoot from a pool without catching its own attack.
+		skip.append(hit.rid)
+	return {}
 
 
 func _shot(origin: Vector3, velocity: Vector3, radius: float, school: String, power: float,
-		spec: SpellSpec, ignored: Array[RID], gravity := 0.0) -> void:
+		spec: SpellSpec, ignored: Array[RID], gravity := 0.0, enemy := false, payload := "") -> void:
 	var root := _anchor(origin)
 	var color := Caster.school_color(school)
-	_missile_art(root, radius, school, color, spec == null)
+	_missile_art(root, radius, school, color, enemy)
+	if not payload.is_empty() and not director.yard.headless:
+		_box(root, Vector3.BACK*radius, Vector3.ONE*radius, Caster.school_color(payload), 2.5)
 	_look(root, velocity)
 	var target = null
-	if spec != null and spec.homing:
+	if spec != null and spec.homing and not enemy:
 		var best := 0.6
 		for a: Creature in director.active:
 			var alignment := velocity.normalized().dot(origin.direction_to(a.pos()))
@@ -197,7 +291,7 @@ func _shot(origin: Vector3, velocity: Vector3, radius: float, school: String, po
 				best = alignment
 				target = a
 	_shots.append({"pos": origin, "v": velocity, "radius": radius, "school": school, "power": power,
-			"spec": spec, "exclude": ignored, "target": target, "gravity": gravity, "visual": root,
+			"spec": spec, "id": _spell_id, "enemy":enemy, "payload": payload, "exclude": ignored, "target": target, "gravity": gravity, "visual": root,
 			"color": color, "left": Tuning.f("aim.max_range_m"), "bounces": spec.bounces if spec != null else 0})
 
 
@@ -210,11 +304,13 @@ func _turn(current: Vector3, toward: Vector3, step: float) -> Vector3:
 
 func _travel(s: Dictionary, dt: float) -> bool:
 	var spec: SpellSpec = s.spec
-	var enemy := spec == null
+	var enemy: bool = s.enemy
 	var v: Vector3 = s.v
 	var start: Vector3 = s.pos
 	if is_instance_valid(s.target) and s.target.alive:
 		v = _turn(v, s.target.pos() - start, float(_cfg.homing_turn) * dt)
+	if enemy and spec != null and spec.homing:
+		v = _turn(v, director.player() - start, float(_cfg.homing_turn)*dt)
 	if not enemy and director.has_effect("gravity"):
 		for a: Creature in director.active:
 			if a.cid == "star_grain":
@@ -240,14 +336,27 @@ func _travel(s: Dictionary, dt: float) -> bool:
 	director.flash(p, s.color, s.radius * 1.65)
 	if body is VoxelPart:
 		if enemy and body.fighter == director.wizard.f:
-			director.strike_at(start, s.school, s.power)
+			director.strike_at(start, s.school, s.power, s.payload)
 		elif not enemy and body.fighter is Creature:
-			_contact(body.fighter, spec, spec.power, p, direction)
+			if _contact(body.fighter, spec, spec.power, p, direction, s.id, hit, v.length()):
+				# A folded box returns the intact stone on the actual face normal.
+				if normal.is_zero_approx() or normal.dot(direction) >= 0.0:
+					normal = -direction
+				s.v = v.bounce(normal) * float(_cfg.box_restitution)
+				s.pos = p + normal * (float(s.radius) + 0.002)
+				s.visual.global_position = s.pos
+				_look(s.visual, s.v)
+				s.enemy = true
+				s.exclude = _parts(hit.actor)
+				s.target = null
+				s.bounces = 0
+				return false
 		return true
 	if body is Area3D:
+		_pool(body, spec, p)
 		return true
 	_cover(body, p, direction, s.school, s.power)
-	if not enemy and int(s.bounces) > 0 and normal.length_squared() > 0.8:
+	if int(s.bounces) > 0 and normal.length_squared() > 0.8:
 		s.bounces -= 1
 		s.v = v.bounce(normal.normalized())
 		s.pos = p + normal * (float(s.radius) + 0.012)
@@ -255,6 +364,13 @@ func _travel(s: Dictionary, dt: float) -> bool:
 	if s.school in SOLID or s.school in FLUID:
 		_scatter(s.school, p, normal)
 	return true
+
+
+func _pool(area: Area3D, spec: SpellSpec, p: Vector3) -> void:
+	if area.has_meta("pool_owner") and spec != null:
+		var whale = area.get_meta("pool_owner")
+		if is_instance_valid(whale) and whale.alive:
+			director.pool_hit(whale, area, spec.subject, spec.payload, p)
 
 
 func _cover(body, at: Vector3, direction: Vector3, school: String, power: float) -> void:
@@ -267,41 +383,75 @@ func _cover(body, at: Vector3, direction: Vector3, school: String, power: float)
 		body.apply_impulse(direction * 4.0 * power, at - body.global_position)
 
 
-func _contact(a: Creature, spec: SpellSpec, power: float, p: Vector3, direction: Vector3) -> void:
-	if not is_instance_valid(a) or not a.alive:
-		return
-	if spec.subject in SOLID:
-		if spec.subject != "earth" or spec.size_class == RecognitionResult.Size.SMALL or spec.form == "burst":
-			_lodge(a.torso, p, spec.subject)
-		else:
+func _contact(a: Creature, spec: SpellSpec, power: float, p: Vector3, direction: Vector3,
+		cast_id: int, hit: Dictionary, speed := 0.0) -> bool:
+	if not is_instance_valid(a) or (not a.alive and not director.fallen.has(a)):
+		return false
+	var part: String = hit.get("part", "")
+	var chunk := spec.subject == "earth" and spec.form == "bolt" and spec.size_class == RecognitionResult.Size.LARGE
+	var rebound := chunk and a.alive and a.model_id == "foldling_box"
+	var ink := spec.subject == "earth" and a.cid == "ink_drops"
+	a.memory.chunk_hit = chunk
+	if spec.subject in SOLID and spec.form in ["bolt", "burst", "beam"] and not ink:
+		if chunk and not rebound:
 			_scatter(spec.subject, p, -direction)
+		elif not rebound:
+			_lodge(a, a.body_for(part), p, spec, part)
 	elif spec.subject in FLUID:
 		_scatter(spec.subject, p, -direction)
-	director.impact(a, spec.subject, spec.form, power, p, direction, spec.payload)
+	director.impact(a, spec.subject, spec.form, power, p, direction, spec.payload, part, cast_id, spec, speed)
+	# A drop scatters synchronously. Its original actor keeps the largest
+	# portion, potentially with an entirely new cell grid and rigid bodies.
+	if ink:
+		if is_instance_valid(a) and a.alive:
+			_lodge(a, a.torso, p, spec, part)
+		else:
+			_scatter(spec.subject, p, -direction)
+	return rebound
 
 
-func _burst(tip: Vector3, aim: Vector3, spec: SpellSpec) -> void:
+func _burst(tip: Vector3, aim: Vector3, spec: SpellSpec, source: Creature = null) -> void:
 	var angle := deg_to_rad(float(_cfg.cone_degrees))
 	var reach := spec.radius_m
 	var generation := _epoch
-	for a: Creature in director.active.duplicate():
-		if not is_instance_valid(a) or not a.alive:
+	var targets: Array = director.active.duplicate()
+	targets.append_array(director.fallen)
+	if source != null:
+		var diff: Vector3 = director.player() - tip
+		if diff.length() <= reach and diff.normalized().dot(aim) >= cos(angle):
+			var hit := _sweep(tip, diff, 0.0, _parts(source), true)
+			if hit.get("collider") is VoxelPart and hit.collider.fighter == director.wizard.f:
+				director.strike_at(tip, spec.subject, spec.power, spec.payload)
+		targets.clear()
+	for a: Creature in targets:
+		if not is_instance_valid(a) or a.is_queued_for_deletion():
 			continue
 		var diff := a.pos() - tip
 		var radius := float(a.cfg.radius)
 		var near := maxf(0.0, diff.length() - radius)
 		if near > reach or (diff.dot(aim) + radius < diff.length() * cos(angle)):
 			continue
-		var dir := diff.normalized()
-		var contact := tip + dir * near
-		if not _ray(tip, contact).is_empty():
-			continue
-		_contact(a, spec, spec.power * (1.0 - 0.35 * near / reach), contact, dir)
-		if generation != _epoch:
-			return
-	var cover := _ray(tip, tip + aim * reach)
-	if not cover.is_empty():
-		_cover(cover.collider, cover.position, aim, spec.subject, spec.power)
+		# Shoot the closest visible part of each target in the cone. A nearer
+		# wall or body occludes that sample, never damage through solid cover.
+		var towards: Array[Vector3] = [aim, diff.normalized()]
+		for body: VoxelPart in a.parts:
+			towards.append(tip.direction_to(body.global_position))
+		for dir in towards:
+			if dir.dot(aim) < cos(angle):
+				continue
+			var hit := _sweep(tip, dir*reach, 0.0, [], false)
+			if hit.get("actor") != a:
+				continue
+			_contact(a, spec, spec.power*(1.0-0.35*float(hit.fraction)),hit.position,dir,_spell_id,hit)
+			if generation != _epoch:
+				return
+			break
+	var cover := _sweep(tip, aim*reach, 0.0, _parts(source) if source else [], source != null)
+	if not cover.is_empty() and not cover.has("actor"):
+		if cover.collider is Area3D:
+			_pool(cover.collider, spec, cover.position)
+		elif not cover.collider is VoxelPart:
+			_cover(cover.collider, cover.position, aim, spec.subject, spec.power)
 	if not director.yard.headless:
 		var axis := aim.cross(Vector3.UP if absf(aim.y) < 0.9 else Vector3.RIGHT).normalized()
 		for i in 7:
@@ -311,16 +461,16 @@ func _burst(tip: Vector3, aim: Vector3, spec: SpellSpec) -> void:
 			director.flash(tip.lerp(end, 0.73), spec.color, 0.12)
 
 
-func _field(spec: SpellSpec, at: Vector3, axis: Vector3) -> void:
+func _field(spec: SpellSpec, at: Vector3, axis: Vector3, source: Creature = null, origin := Vector3.INF) -> void:
 	var root := _anchor(at)
 	var kind := spec.form
-	var field := {"visual": root, "spec": spec, "axis": axis, "next": 0.0,
-			"life": spec.duration_s, "center": at, "panels": [], "reach": spec.radius_m}
+	var field := {"id": _spell_id, "enemy": source != null, "source": source, "visual": root, "spec": spec, "axis": axis, "next": 0.0,
+			"origin": origin, "life": spec.duration_s, "center": at, "panels": [], "reach": spec.radius_m}
 	if kind in ["wall", "raise", "rune"]:
 		var cap := int(_cfg.rune_cap) if kind == "rune" else Tuning.i("duel.max_walls")
 		var same: Array[Dictionary] = []
 		for prev in _fields:
-			if prev.spec.form == kind:
+			if prev.spec.form == kind and prev.enemy == field.enemy:
 				same.append(prev)
 		if same.size() >= cap:
 			_dispose(same.front().visual)
@@ -360,6 +510,7 @@ func _wall(field: Dictionary) -> void:
 	else:
 		# A curtain intercepts projectiles but lets actors cross its live field.
 		var curtain := Area3D.new()
+		field.curtain = curtain
 		curtain.collision_layer = SpellLayers.LAYER_SPELL
 		curtain.collision_mask = 0
 		var shape := CollisionShape3D.new()
@@ -382,7 +533,9 @@ func _field_step(field: Dictionary, dt: float) -> bool:
 	if spec.form == "beam":
 		return _beam(field, dt)
 	if spec.form in ["nova", "imbue"]:
-		field.center = director.player()
+		if field.enemy and not is_instance_valid(field.source):
+			return true
+		field.center = field.source.pos() if field.enemy else director.player()
 		field.visual.global_position = field.center
 		field.visual.rotate_y(dt * 1.8)
 	if field.next > 0.0:
@@ -392,19 +545,23 @@ func _field_step(field: Dictionary, dt: float) -> bool:
 	var fired := false
 	var axis: Vector3 = field.axis
 	var right := Vector3.UP.cross(axis)
-	for a: Creature in director.active.duplicate():
-		if not is_instance_valid(a) or not a.alive:
+	var targets: Array = [null] if field.enemy else director.active.duplicate()
+	for a: Creature in targets:
+		if not field.enemy and (not is_instance_valid(a) or not a.alive):
 			continue
-		var pos := a.pos()
+		if not field.enemy and a.cid == "ink_whale" and a.memory.get("mode","") != "breach":
+			continue
+		var pos: Vector3 = director.player() if field.enemy else a.pos()
 		var diff := pos - center
-		var radius := float(a.cfg.radius)
+		var radius := 0.28 if field.enemy else float(a.cfg.radius)
+		var height := 1.1 if field.enemy else 0.5 * a.extent.y
 		var direction := diff.normalized()
 		var power := spec.power
 		match spec.form:
 			"wall", "raise":
 				if absf(diff.dot(axis)) > SEGMENT.z * 0.5 + radius or absf(diff.dot(right)) > field.reach + radius:
 					continue
-				if diff.y - a.extent.y * 0.5 > SEGMENT.y:
+				if diff.y - height > SEGMENT.y:
 					continue
 				if not field.panels.is_empty():
 					var idx := clampi(floori((diff.dot(right) + float(field.reach)) / SEGMENT.x), 0, field.panels.size()-1)
@@ -415,7 +572,7 @@ func _field_step(field: Dictionary, dt: float) -> bool:
 					direction = Vector3.UP
 				power *= float(_cfg.beam_power)
 			"rune":
-				if Vector2(diff.x, diff.z).length() > spec.radius_m + radius or diff.y - 0.5 * a.extent.y > 0.14:
+				if Vector2(diff.x, diff.z).length() > spec.radius_m + radius or diff.y - height > 0.14:
 					continue
 				if not _ray(center + Vector3.UP * 0.1, pos).is_empty():
 					continue
@@ -428,7 +585,20 @@ func _field_step(field: Dictionary, dt: float) -> bool:
 				if diff.length() > spec.radius_m + radius or not _ray(center, pos).is_empty():
 					continue
 				power *= float(_cfg.beam_power)
-		_contact(a, spec, power, pos - direction * radius, direction)
+		if field.enemy:
+			director.strike_at(center, spec.subject, power, spec.payload)
+		else:
+			var origin := center
+			if spec.form in ["wall","raise"]:
+				origin += right * clampf(diff.dot(right),-field.reach,field.reach)
+				origin.y = clampf(pos.y,0.0,SEGMENT.y)
+			var ray := pos - origin
+			if ray.is_zero_approx():
+				ray = axis
+			var contact := Trace.actor(a,origin,ray.normalized()*(ray.length()+radius),0.0)
+			if contact.is_empty():
+				continue
+			_contact(a, spec, power, contact.position, direction, field.id, contact)
 		if generation != _epoch:
 			return true
 	if fired:
@@ -441,15 +611,25 @@ func _field_step(field: Dictionary, dt: float) -> bool:
 
 func _beam(field: Dictionary, dt: float) -> bool:
 	var spec: SpellSpec = field.spec
-	if director.drawing() or director.warded() or director.caster.pool.mana <= 0.0:
-		return true
-	var per_second := float(Grammar.extras(spec).get("beam_mana_per_s", spec.mana_cost))
-	director.drain(per_second * dt / spec.copies)
-	var start: Vector3 = director.hand()
-	var axis := _turn(field.axis, director.aim(), deg_to_rad(Tuning.f("beam.follow_deg_per_s")) * dt)
+	var enemy: bool = field.enemy
+	if enemy:
+		if not is_instance_valid(field.source) or not field.source.alive:
+			return true
+	else:
+		if director.drawing() or director.warded() or director.caster.pool.mana <= 0.0:
+			return true
+		var per_second := float(Grammar.extras(spec).get("beam_mana_per_s", spec.mana_cost))
+		director.drain(per_second * dt / spec.copies)
+	var start: Vector3 = field.source.pos() if enemy else director.hand()
+	if field.origin.is_finite():
+		start = field.origin
+	var focus: Vector3 = director.player() if enemy else director.yard.magister.aim_hit().point
+	var toward := start.direction_to(focus)
+	var axis := _turn(field.axis, toward, deg_to_rad(Tuning.f("beam.follow_deg_per_s")) * dt)
 	field.axis = axis
 	var travel := axis * Tuning.f("aim.max_range_m")
-	var hit := _sweep(start, travel, spec.radius_m, _parts(director.wizard.f), false)
+	var skip: Array = _parts(field.source) if enemy else []
+	var hit := _sweep(start, travel, spec.radius_m * float(_cfg.beam_core), skip, enemy)
 	var p: Vector3 = hit.get("position", start + travel)
 	var visual: Node3D = field.visual
 	visual.global_position = start
@@ -460,25 +640,85 @@ func _beam(field: Dictionary, dt: float) -> bool:
 		var body = hit.collider
 		var power := spec.power * float(_cfg.beam_power)
 		director.flash(p, spec.color, spec.radius_m)
-		if body is VoxelPart and body.fighter is Creature:
-			_contact(body.fighter, spec, power, p, axis)
+		if body is VoxelPart:
+			if enemy and body.fighter == director.wizard.f:
+				director.strike_at(start, spec.subject, power, spec.payload)
+			elif not enemy and body.fighter is Creature:
+				_contact(body.fighter, spec, power, p, axis, field.id, hit)
+		elif body is Area3D:
+			_pool(body, spec, p)
 		else:
 			_cover(body, p, axis, spec.subject, power)
 	return field.life <= 0.0
 
 
-## Small stones and shards lodge in the rigid body. Their weight leaves with
-## the chip. Larger pieces ricochet and settle on the floor with continuous CCD.
-func _lodge(part: VoxelPart, at: Vector3, school: String) -> void:
+## The stone belongs to the struck joint, not the scene or the torso.
+## Carry it by persistent page coordinates if the paper changes form.
+func _lodge(a: Creature, body: VoxelPart, at: Vector3, spec: SpellSpec, part: String) -> void:
 	var node := Node3D.new()
-	part.add_child(node)
+	add_child(node)
 	node.global_position = at
-	var load_kg := minf(part.mass * 0.12, 0.16)
-	part.mass += load_kg
-	_debris.append({"node": node, "body": part, "kg": load_kg, "life": _cfg.fragment_s})
+	var kg := float(_cfg.gravel_kg)
+	if spec.form == "bolt":
+		kg = float(_cfg.shard_kg[clampi(spec.size_class,0,2)])
+	var earth := spec.subject == "earth"
+	if earth:
+		a.memory.load_kg = float(a.memory.get("load_kg",0.0)) + kg
+	body.mass += kg
+	var entry := {"node":node, "body":body,"kg":kg,"actor":a,"earth":earth,
+			"model":a.model_id, "part":part, "school":spec.subject,
+			"cell":Vector3i(-1,-1,-1),"life":float(_cfg.fragment_s),"paper_id":-1}
+	if earth and a.cid in ["ink_drops","foldling_crane"]:
+		entry.life = INF
+	_debris.append(entry)
 	if not director.yard.headless:
-		_box(node, Vector3.ZERO, Vector3(0.10, 0.15, 0.08), Caster.school_color(school), 0.18)
+		var sz := pow(kg/float(_cfg.gravel_kg),1.0/3.0)
+		_box(node, Vector3.ZERO, Vector3(0.07,0.10,0.055)*sz, Caster.school_color(spec.subject),0.18)
 		node.rotate_x(0.42)
+
+
+func transfer_load(consumed: Creature, survivor: Creature) -> void:
+	for piece in _debris:
+		if piece.get("actor") != consumed:
+			continue
+		if piece.earth:
+			survivor.memory.load_kg = float(survivor.memory.get("load_kg",0.0)) + float(piece.kg)
+			consumed.memory.load_kg = maxf(0.0,float(consumed.memory.get("load_kg",0.0)) - float(piece.kg))
+		piece.actor = survivor
+		piece.cell = Vector3i(-1,-1,-1)
+		piece.body = survivor.torso
+		piece.body.mass += float(piece.kg)
+
+
+func _follow_shard(piece: Dictionary) -> bool:
+	if not is_instance_valid(piece.actor) or piece.actor.is_queued_for_deletion() or not is_instance_valid(piece.node):
+		return false
+	var a: Creature = piece.actor
+	var art = a.visual
+	var paper := a.model_id.begins_with("foldling_")
+	var cell: Vector3i = piece.cell
+	if cell.x < 0 or (a.cid == "ink_drops" and piece.model != a.model_id):
+		# Resolve after chip() so it lies in a surviving torn edge.
+		cell = a._nearest(piece.node.global_position, piece.part)
+		if not art.cells.has(cell):
+			cell = a._nearest(piece.node.global_position)
+		if not art.cells.has(cell):
+			return false
+		if paper:
+			piece.paper_id = art.paper_id(cell)
+		piece.cell = cell
+	elif paper:
+		cell = art.paper_key(piece.paper_id)
+	if not art.cells.has(cell):
+		_scatter(piece.school,piece.node.global_position,Vector3.UP)
+		return false
+	var body := a.body_for(art.part_name_at(cell))
+	if is_instance_valid(piece.body) and piece.body != body and piece.model == a.model_id:
+		piece.body.mass = maxf(0.001, maxf(piece.body.material_kg, piece.body.mass - piece.kg))
+	piece.model = a.model_id
+	piece.body = body
+	piece.node.global_position = a.torso.to_global(art.posed_point(cell))
+	return true
 
 
 func _scatter(school: String, at: Vector3, normal: Vector3) -> void:
@@ -506,7 +746,10 @@ func _scatter(school: String, at: Vector3, normal: Vector3) -> void:
 func _release_piece(piece: Dictionary) -> void:
 	if is_instance_valid(piece.get("body")):
 		# Refolding or merging may already have reset the body to its dry mass.
-		piece.body.mass = maxf(piece.body.nominal_mass, piece.body.mass - piece.kg)
+		piece.body.mass = maxf(0.001, maxf(piece.body.material_kg, piece.body.mass - piece.kg))
+	if is_instance_valid(piece.get("actor")) and piece.earth:
+		var memory: Dictionary = piece.actor.memory
+		memory.load_kg = maxf(0.0,float(memory.get("load_kg",0.0))-float(piece.kg))
 	_dispose(piece.node)
 
 

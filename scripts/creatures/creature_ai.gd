@@ -7,7 +7,11 @@ const TUNING_PATH := "res://data/creatures/creature_ai.json"
 # In the order of the actual stones in rune_snake.glb, starting just behind the jaw.
 const LINKS := ["fire", "water", "telekinesis", "earth", "psychic", "ice", "lightning", "necromancy", "metal", "air"]
 const LINK_TINT := ["ff8533", "439aff", "d775ff", "ffd079", "ff7ccf", "60eeff", "fff24a", "64ff9a", "ade7ff", "b6ffdf"]
+const FACETS := ["west", "east", "blue", "rear_spike", "lower", "crown", "violet"]
+const AMBER := Color("ff9c13")
+const PULSED_FORMS := ["beam", "nova", "imbue", "wall", "raise"]
 static var _t: Dictionary = {}
+static var _meshes: Dictionary = {}
 
 
 static func enter(a: Creature) -> void:
@@ -16,6 +20,8 @@ static func enter(a: Creature) -> void:
 		for key: String in raw:
 			if not key.begins_with("_"):
 				_t[key] = raw[key].value
+		for art: Dictionary in JSON.parse_string(FileAccess.get_file_as_string(Creature.CATALOG)):
+			_meshes[art.id] = art.parts
 	var s: Dictionary = a.memory
 	match a.cid:
 		"glyph_moth":
@@ -30,9 +36,12 @@ static func enter(a: Creature) -> void:
 			s.leap_until = -1.0
 		"rune_snake":
 			s.link = 0
-			s.split = false
+			s.first = 0
+			s.head = "head"
 		"alchemy_toad":
 			s.meals = []
+			s.mixture = []
+			s.potion_tint = AMBER
 		"root_lurker":
 			s.snared_until = -1.0
 		"living_bell":
@@ -52,9 +61,33 @@ static func _ready_to_warn(a: Creature) -> bool:
 
 
 static func _break_attack(a: Creature, duration: float) -> void:
+	a.director.cue(a, "weakness")
 	a.telegraph = 0.0
 	a.stagger = maxf(a.stagger, duration)
 	a.next_attack = a.age + duration + float(a.cfg.interval)
+
+
+# Take aim at the beginning of the tell. Sidestepping a visible warning works
+# even against return fire and a charge already headed for the wand.
+static func _aim(a: Creature, at: Vector3, duration: float = 0.0) -> void:
+	a.memory.target = at
+	a.director.warn(a, duration)
+
+
+static func _once(a: Creature, form: String) -> bool:
+	var s: Dictionary = a.memory
+	if a.last_spell_id > 0:
+		var ids: Dictionary = s.get("counted", {})
+		if ids.has(a.last_spell_id):
+			return false
+		ids[a.last_spell_id] = true
+		s.counted = ids
+	elif form in PULSED_FORMS:
+		# Direct contacts (physics probes, traps) need not have an event id.
+		if s.has("pulse_counted"):
+			return false
+		s.pulse_counted = true
+	return true
 
 
 static func tick(a: Creature, dt: float) -> void:
@@ -89,29 +122,45 @@ static func tick(a: Creature, dt: float) -> void:
 		"rune_snake":
 			goal += offset.normalized() * 3.0 + Vector3.UP.cross(offset.normalized()) * sin(2.0 * t)
 			if ready and distance <= reach:
-				d.warn(a)
-				d.flash(a.pos() + Vector3.UP * 0.6, Color(LINK_TINT[int(s.link)]))
+				s.link = _next_link(a, int(s.link))
+				if int(s.link) < 0:
+					d.defeat(a)
+					return
+				_aim(a, p)
+				d.flash(a.part_target("stone_" + LINKS[int(s.link)]), Color(LINK_TINT[int(s.link)]))
 		"alchemy_toad", "mirror_shard":
 			# Separate hops, with a stationary landing that opens an aiming window.
 			var shard: bool = a.cid == "mirror_shard"
+			if not shard:
+				_digest(a)
 			var beat: float = fposmod(t, 1.0 if shard else 1.7)
 			if a.telegraph > 0.0 or beat > 0.62:
 				goal = a.pos()
 			else:
 				goal += _orbit(t * (1.4 if shard else 0.6), 3.0)
 				if float(s.get("hop_after", 0.0)) <= a.age:
-					a.kick(Vector3.UP * float(a.cfg.mass) * (2.8 if shard else 2.25))
+					a.kick(Vector3.UP * a.total_mass() * (2.8 if shard else 2.25))
 					s.hop_after = a.age + 0.85
-			if shard and ready and distance < 1.7:
-				d.warn(a)
+			if shard and ready and distance < float(_t.mirror_lunge):
+				_aim(a, p)
 		"root_lurker":
+			if not a.active_part("snare"):
+				_release(a)
+				d.defeat(a)
+				return
 			if a.age < float(s.snared_until):
-				_drag(a, offset, dt)
+				_drag(a, dt)
 				goal = a.pos()
+			elif s.has("mount"):
+				_release(a)
 			elif a.telegraph > 0.0:
 				goal = a.pos()
 			elif ready and distance <= reach:
-				d.warn(a)
+				var limb := _ankle(a)
+				if limb != null:
+					s.ankle = limb
+					_aim(a, limb.global_position)
+					d.flash(limb.global_position, Color("8ed73d"))
 		"living_bell":
 			# Remain suspended from the same point and swing as the clapper rises.
 			goal = a.home
@@ -124,7 +173,7 @@ static func tick(a: Creature, dt: float) -> void:
 			goal += _orbit(t * 0.76, 3.6)
 			height += sin(t * 3.0) * 0.18
 			if ready and distance <= reach:
-				d.warn(a)
+				_aim(a, p)
 		"star_grain":
 			if s.thrown:
 				d.defeat(a)
@@ -170,46 +219,116 @@ static func _leech(a: Creature, dt: float) -> void:
 		if not s.attached and gap < float(_t.leech_latch_radius):
 			s.attached = true
 			s.side = side
+			if CastBody.hand_there(d.wizard, side):
+				var forearm: VoxelPart = d.wizard.f.arm[side].fore
+				var latch := PinJoint3D.new()
+				a.add_child(latch)
+				latch.global_position = arm
+				latch.node_a = latch.get_path_to(a.body_for("sucker"))
+				latch.node_b = latch.get_path_to(forearm)
+				s.latch = latch
 			d.note("Leech! Swap hands or raise Ward.")
 		if s.attached:
 			if d.warded():
+				_unlatch(a)
 				d.defeat(a)
 				return
-			if side != s.side or gap > 1.5 or not CastBody.hand_there(d.wizard, side):
-				s.attached = false
-				s.leap_until = -1.0
-				a.kick(((a.pos() - p).normalized() * 3.0 + Vector3.UP) * float(a.cfg.mass))
-				_break_attack(a, 1.4)
+			if side != s.side or gap > float(_t.leech_break_distance) or not CastBody.hand_there(d.wizard, side):
+				_unlatch(a)
+				a.kick(((a.pos() - p).normalized() * float(_t.leech_impulse) + Vector3.UP) * a.total_mass())
+				_break_attack(a, float(_t.leech_shake_stun))
 				return
 			d.drain(float(_t.leech_drain) * dt)
-			d.disrupt("leech", 0.14, float(_t.leech_penalty))
-		a.seek(arm, speed * 2.5, dt)
+			d.disrupt("leech", float(_t.leech_cling), float(_t.leech_penalty))
+		if not s.attached:
+			a.seek(s.get("target", arm), speed * 2.5, dt)
 		return
 	p.y = 0.0
 	a.seek(p, speed, dt)
 	if _ready_to_warn(a) and gap <= float(a.cfg.reach):
-		d.warn(a)
+		_aim(a, arm)
 
 
-static func _drag(a: Creature, toward: Vector3, dt: float) -> void:
+static func _unlatch(a: Creature) -> void:
+	var s: Dictionary = a.memory
+	if is_instance_valid(s.get("latch")):
+		s.latch.queue_free()
+		s.erase("latch")
+	if s.attached:
+		a.director.disrupt("leech", 0.0)
+	s.attached = false
+	s.leap_until = -1.0
+
+
+static func _ankle(a: Creature) -> VoxelPart:
+	var f: Fighter = a.director.wizard.f
+	var limb: VoxelPart = null
+	for side in ["L", "R"]:
+		var shin: VoxelPart = f.by_name.get("shin" + side)
+		if not is_instance_valid(shin) or shin.severed or shin.hanging or shin.missing:
+			continue
+		if limb == null or shin.global_position.distance_to(a.pos()) < limb.global_position.distance_to(a.pos()):
+			limb = shin
+	return limb
+
+
+static func _release(a: Creature) -> void:
+	var s: Dictionary = a.memory
+	s.snared_until = -1.0
+	a.director.disrupt("root", 0.0)
+	if is_instance_valid(s.get("vine")):
+		s.vine.queue_free()
+	s.erase("vine")
+	s.erase("ankle")
+	s.erase("mount")
+
+
+static func _drag(a: Creature, dt: float) -> void:
 	var d = a.director
-	if d.warded() or CastBody.stance(d.wizard) == CastContext.AIRBORNE:
-		a.memory.snared_until = -1.0
-		d.disrupt("root", 0.0)
+	var s: Dictionary = a.memory
+	var limb: VoxelPart = s.get("ankle")
+	if not is_instance_valid(limb) or limb.severed or limb.hanging or limb.missing or d.warded() or CastBody.stance(d.wizard) == CastContext.AIRBORNE:
+		_release(a)
 		return
-	d.disrupt("root", 0.14)
+	var start := a.torso.to_global(s.mount)
+	var end := limb.global_position - limb.global_basis.y * limb.half_ext.y * 0.64
+	if start.distance_to(end) > float(a.cfg.reach) or not _clear(a, start, end):
+		_release(a)
+		return
+	d.disrupt("root", float(_t.root_grip))
+	var toward := start - end
 	toward.y = 0.0
-	if toward.length() > float(a.cfg.radius) and d.wizard.f != null:
-		var body: VoxelPart = d.wizard.f.torso
-		if is_instance_valid(body):
-			body.apply_central_impulse(toward.normalized() * body.mass * float(_t.root_pull) * dt)
+	if toward.length() > float(a.cfg.radius):
+		var pull := toward.normalized() * limb.mass * float(_t.root_pull) * dt
+		limb.apply_impulse(pull, end - limb.global_position)
+		a.kick(-pull)
+	# The binding follows the two live anchors, and breaks behind solid cover.
+	if not d.yard.headless and start.distance_squared_to(end) > 0.0001:
+		var vine: MeshInstance3D = s.get("vine")
+		if vine == null:
+			vine = MeshInstance3D.new()
+			var box := BoxMesh.new()
+			var bark := StandardMaterial3D.new()
+			bark.albedo_color = Color("6e9737")
+			box.material = bark
+			vine.mesh = box
+			a.add_child(vine)
+			s.vine = vine
+		vine.global_position = start.lerp(end, 0.5)
+		vine.look_at(end, Vector3.RIGHT if absf(start.direction_to(end).y) > 0.99 else Vector3.UP)
+		vine.scale = Vector3(0.065, 0.065, start.distance_to(end))
+
+
+static func _clear(a: Creature, start: Vector3, end: Vector3) -> bool:
+	var query := PhysicsRayQueryParameters3D.create(start, end, VoxelPart.LAYER_WORLD | Breakable.LAYER_RUBBLE)
+	return a.get_world_3d().direct_space_state.intersect_ray(query).is_empty()
 
 
 static func fire(a: Creature) -> void:
 	var d = a.director
 	var s: Dictionary = a.memory
-	var target: Vector3 = d.player()
-	var distance: float = a.pos().distance_to(target)
+	var target: Vector3 = s.get("target", d.player())
+	var distance: float = a.pos().distance_to(d.player())
 	var nearby: bool = distance <= float(a.cfg.reach)
 	a.next_attack = a.age + float(a.cfg.interval)
 	match a.cid:
@@ -221,36 +340,50 @@ static func fire(a: Creature) -> void:
 			a.next_attack = a.age
 		"wandering_echo":
 			if nearby and s.has("stored"):
-				d.shoot(a, s.stored, target, s.strength)
+				if s.echo != null:
+					d.projectiles.replay(a, s.echo, target)
+				else:
+					d.shoot_from(a, a.part_target("arc"), s.stored, target, s.strength, s.payload)
 			s.erase("stored")
+			s.erase("echo")
 		"mana_leech":
 			if nearby:
 				s.leap_until = a.age + float(_t.leech_leap)
-				a.kick(((d.hand() - a.pos()).normalized() * 3.0 + Vector3.UP * 3.0) * float(a.cfg.mass))
+				a.kick(((target - a.pos()).normalized() + Vector3.UP) * a.total_mass() * float(_t.leech_impulse))
 		"rune_snake":
-			if nearby:
-				d.shoot(a, LINKS[int(s.link)], target)
-				s.link = (int(s.link) + 1) % LINKS.size()
+			var index: int = s.link
+			var stone: String = "stone_" + LINKS[index]
+			if nearby and a.active_part(stone):
+				d.shoot_from(a, a.part_target(stone), LINKS[index], target)
+			s.link = _next_link(a, index + 1)
 		"alchemy_toad":
-			if nearby and s.has("stored"):
-				# The amber flask adds a second, fiery payload.
-				d.shoot(a, s.stored, target, s.strength)
-				d.shoot(a, "fire", target + Vector3.UP * 0.22, 0.5)
+			_digest(a)
+			if nearby and s.has("stored") and not s.meals.is_empty() and a.active_part("head"):
+				d.shoot_from(a, a.part_target("head"), s.stored, target, s.strength, s.payload)
 			s.erase("stored")
 		"mirror_shard":
 			if s.has("stored"):
 				if nearby:
-					d.shoot(a, s.stored, target, s.strength)
-					if int(s.facets) > 1:
-						d.shoot(a, s.stored, target + Vector3.RIGHT * 0.45, 0.5)
+					var source := a.part_target(s.facet)
+					if s.reflection != null:
+						d.projectiles.replay(a, s.reflection, target, source)
+					else:
+						d.shoot_from(a, source, s.stored, target, s.strength, s.payload)
 				s.erase("stored")
-			elif distance < 1.7:
-				d.strike(a, "ice", 0.65)
+				s.erase("reflection")
+			elif distance < float(_t.mirror_lunge):
+				d.strike(a, "ice", float(_t.mirror_impact))
 		"root_lurker":
-			if nearby and not d.warded() and CastBody.stance(d.wizard) != CastContext.AIRBORNE:
-				s.snared_until = a.age + float(_t.root_duration)
-				d.flash(target - Vector3.UP * 0.8, Color("8ed73d"))
-				d.strike(a, "nature", 0.5)
+			var limb: VoxelPart = s.get("ankle")
+			if not is_instance_valid(limb) or not nearby or not a.active_part("snare"):
+				return
+			if target.distance_to(limb.global_position) > float(_t.root_dodge):
+				return
+			s.snared_until = a.age + float(_t.root_duration)
+			s.mount = a.torso.to_local(a.part_target("root_fan"))
+			_drag(a, 0.0)
+			if float(s.snared_until) > a.age:
+				d.flash(limb.global_position, Color("8ed73d"))
 		"living_bell":
 			a.next_attack = a.age + float(_t.bell_interval) - float(a.cfg.windup)
 			d.flash(a.pos(), Color("ffe09d"), 1.25)
@@ -262,7 +395,7 @@ static func fire(a: Creature) -> void:
 		"lantern_eater":
 			if nearby:
 				d.disrupt("dark", float(_t.blackout))
-				d.shoot(a, "shadow", target, 0.75)
+				d.shoot_from(a, a.part_target("cowl"), "shadow", target, float(_t.eater_strength))
 		"star_grain":
 			if nearby:
 				d.disrupt("gravity", float(_t.gravity_pulse))
@@ -281,33 +414,34 @@ static func cast(a: Creature, school: String, _form: String, power: float, aim: 
 			s.line = 0.0
 			a.telegraph = 0.0
 			if "light" in [school, payload]:
+				d.cue(a, "weakness")
 				s.lured = a.age + float(_t.moth_lure)
 				s.lure = a.pos().move_toward(aim, 4.0)
 				d.flash(s.lure, Color("fff6e0"))
 		"wandering_echo":
 			if a.pos().distance_to(d.player()) <= float(a.cfg.reach):
 				s.stored = school
+				s.echo = d.last_cast
 				s.strength = power
 				a.telegraph = 0.0 # The new stroke supersedes a pending replay.
-				d.warn(a, float(_t.echo_delay))
+				s.payload = payload
+				_aim(a, d.player(), float(_t.echo_delay))
 		"root_lurker":
 			if "levitation" in [school, payload] and float(s.snared_until) > a.age:
-				d.disrupt("root", 0.0)
-				s.snared_until = -1.0
-				_break_attack(a, 1.2)
+				_release(a)
+				_break_attack(a, float(_t.root_release))
 
 
 static func hit(a: Creature, school: String, form: String, power: float, at: Vector3, _direction: Vector3, payload: String) -> void:
 	var d = a.director
 	var s: Dictionary = a.memory
 	var pair: Array = [school, payload]
-	if a.cid in ["alchemy_toad", "living_bell", "lantern_eater"] and form in ["beam", "nova", "imbue", "wall", "raise"]:
-		if s.has("pulse_counted"):
-			return
-		s.pulse_counted = true
+	var part: String = a.last_part if a.last_part != "" else a.part_at(at)
+	if a.cid in ["alchemy_toad", "living_bell", "lantern_eater"] and not _once(a, form):
+		return
 	match a.cid:
 		"glyph_moth":
-			if "air" in pair or s.short or a.age < float(s.lured) or a.lost_fraction() > 0.35:
+			if "air" in pair or s.short or a.age < float(s.lured) or a.lost_fraction() > float(_t.moth_breakage):
 				d.defeat(a)
 			else:
 				d.note("Disperse with Air or use a short glyph.")
@@ -317,69 +451,35 @@ static func hit(a: Creature, school: String, form: String, power: float, at: Vec
 			else:
 				d.note("Silence it with Sound or cancel a nearby stroke.")
 		"mana_leech":
-			if "fire" in pair or (s.attached and d.warded()) or a.lost_fraction() > 0.4:
+			var crushed: bool = s.attached and d.warded()
+			_unlatch(a)
+			if "fire" in pair or crushed or a.lost_fraction() > float(_t.leech_breakage):
 				d.defeat(a)
 			else:
-				s.attached = false
-				s.leap_until = -1.0
-				_break_attack(a, 1.0)
+				_break_attack(a, float(_t.leech_shake_stun))
 		"rune_snake":
-			# The first engraved stone is Fire. Deliberately aim for the raised head.
-			var height: float = (at.y - a.pos().y) / maxf(a.extent.y, 0.01)
-			if height >= float(_t.snake_head) and "water" in pair:
-				d.defeat(a)
-			elif absf(height) < float(_t.snake_head) and not s.split:
-				var across: Vector3 = a.torso.global_basis.x
-				var other: Creature = d.spawn("rune_snake", a.pos() + across * a.extent.x)
-				if other != null:
-					other.memory.split = true
-					other.memory.link = LINKS.size() / 2
-					s.split = true
-					a.kick(-across * float(a.cfg.mass))
-					other.kick(across * float(other.cfg.mass))
-				d.note("Aim high! Water counters the first Fire rune.")
-			else:
-				d.note("Water to the head.")
+			_snake_hit(a, part, pair)
 		"alchemy_toad":
-			var meals: Array = s.meals
-			while not meals.is_empty() and a.age - float(meals.front()) > float(_t.toad_window):
-				meals.pop_front()
-			meals.append(a.age)
-			if meals.size() >= int(_t.toad_capacity):
-				d.flash(a.pos(), Color("ffb637"), 1.2)
-				d.defeat(a)
-			else:
-				s.stored = school
-				s.strength = power
-				if a.telegraph <= 0.0:
-					d.warn(a)
-				d.note("Flask %d/%d. Keep casting!", [meals.size(), int(_t.toad_capacity)])
+			_swallow(a, school, power)
 		"mirror_shard":
-			if "earth" in pair or "sound" in pair:
-				d.defeat(a)
-			elif form == "beam" or "light" in pair:
-				s.stored = school
-				s.strength = power
-				s.facets = int(s.get("facets", 0)) + 1
-				if a.telegraph <= 0.0:
-					d.warn(a)
-					d.note("Reflection! Shatter with Earth or Sound.")
-			else:
-				d.note("Break the mirror with Earth or Sound.")
+			_mirror_hit(a, part, form, school, payload, power)
 		"root_lurker":
-			if "fire" in pair or form == "bolt":
-				s.snared_until = -1.0
-				d.disrupt("root", 0.0)
+			if "fire" in pair or (form == "bolt" and part == "snare"):
+				_release(a)
+				a.sever_piece("snare")
 				d.defeat(a)
 			else:
 				d.note("Use Fire or sever the stalk with a Bolt.")
 		"living_bell":
 			if a.age < float(s.get("frozen_until", -1.0)):
 				d.defeat(a)
-			elif "ice" in pair:
+			elif "ice" in pair and part == "clapper":
 				s.frozen_until = a.age + float(_t.bell_frozen)
 				_break_attack(a, float(_t.bell_frozen))
+				d.flash(a.part_target("clapper"), Caster.school_color("ice"))
 				d.note("Clapper frozen. Strike again!")
+			elif not a.active_part("clapper"):
+				d.defeat(a)
 			else:
 				d.note("Freeze the clapper with Ice.")
 		"lantern_eater":
@@ -401,8 +501,190 @@ static func hit(a: Creature, school: String, form: String, power: float, at: Vec
 				d.defeat(a)
 			elif "telekinesis" in pair:
 				d.disrupt("gravity", 0.0)
-				a.kick(((a.pos() - d.player()).normalized() * 6.0 + Vector3.UP * 2.0) * float(a.cfg.mass))
+				a.kick(((a.pos() - d.player()).normalized() * float(_t.grain_throw) + Vector3.UP * 2.0) * a.total_mass())
 				s.thrown = true
-				_break_attack(a, 0.65)
+				_break_attack(a, float(_t.grain_flight))
 			else:
 				d.note("Throw with Telekinesis or unravel with Arcane.")
+
+
+## Both actors start in the same pose and keep disjoint subsets of the damaged
+## cells. Empty or previously torn cells are never supplied by the new mesh.
+static func _divide(a: Creature, moving: Array, axis: Vector3) -> Creature:
+	var d = a.director
+	if d.active.size() >= Tuning.i("creature.cap_arena"):
+		return null
+	var retained: Array = []
+	var released: Array = []
+	for part: String in _meshes[a.model_id]:
+		if part in moving:
+			released.append(part)
+		else:
+			retained.append(part)
+	var other: Creature = d.spawn(a.cid, a.pos())
+	if not is_instance_valid(other):
+		return null
+	other.set_pose(a.torso.global_transform)
+	other.erase_cells(a.missing_keys())
+	other.keep_only(released)
+	if other.visual.cell_count() <= 0:
+		d.defeat(other, false)
+		return null
+	var drift := a.torso.linear_velocity
+	a.keep_only(retained)
+	for b: VoxelPart in other.parts:
+		if is_instance_valid(b):
+			b.linear_velocity = drift
+	# Equal and opposite impulses, including unequal pieces.
+	var m1 := a.total_mass()
+	var m2 := other.total_mass()
+	var impulse := axis.normalized() * (m1 * m2 / maxf(m1 + m2, 0.001)) * float(_t.split_speed)
+	a.kick(-impulse)
+	other.kick(impulse)
+	_break_attack(a, float(_t.split_delay))
+	_break_attack(other, float(_t.split_delay))
+	return other
+
+
+static func _next_link(a: Creature, start: int) -> int:
+	for n in LINKS.size():
+		var i := posmod(start + n, LINKS.size())
+		if a.active_part("stone_" + LINKS[i]):
+			return i
+	return -1
+
+
+static func _snake_head(a: Creature) -> bool:
+	var s: Dictionary = a.memory
+	s.first = _next_link(a, 0)
+	if int(s.first) < 0:
+		a.director.defeat(a)
+		return false
+	# A severed tail leads with its first surviving rune, not a second jaw.
+	s.head = "head" if a.active_part("head") else "stone_" + LINKS[int(s.first)]
+	s.link = _next_link(a, int(s.link))
+	return true
+
+
+static func _counter(index: int) -> String:
+	return str(Grammar.school(LINKS[index]).counter)
+
+
+static func _snake_hit(a: Creature, part: String, pair: Array) -> void:
+	var d = a.director
+	var s: Dictionary = a.memory
+	var hit_head: bool = part == s.head or (s.head == "head" and part == "jaw")
+	if hit_head and _counter(int(s.first)) in pair:
+		d.defeat(a)
+		return
+	if not _snake_head(a):
+		return
+	# A connector belongs to the gap just before its numbered stone. Striking
+	# a stone cuts immediately behind it, preserving the damaged stone itself.
+	var cut := -1
+	if part.begins_with("joint_"):
+		cut = int(part.right(2))
+	elif part.begins_with("stone_"):
+		cut = LINKS.find(part.trim_prefix("stone_")) + 1
+	if not hit_head and cut > 0:
+		var left := 0
+		var right := 0
+		var tail: Array = ["rattle"]
+		for i in LINKS.size():
+			var stone: String = "stone_" + LINKS[i]
+			if i >= cut:
+				tail.append(stone)
+				tail.append("joint_%02d" % i)
+			if a.active_part(stone):
+				if i < cut:
+					left += 1
+				else:
+					right += 1
+		if mini(left, right) >= int(_t.snake_min_links):
+			var other := _divide(a, tail, a.torso.global_basis.x)
+			if other != null:
+				if not _snake_head(a):
+					return
+				if _snake_head(other):
+					s = other.memory
+					d.flash(other.part_target(s.head), Color(LINK_TINT[int(s.first)]))
+	# Reveal the actual first stone and its counter after the cut.
+	d.note("Head: %s. Counter with %s.", [d.glyph(LINKS[int(s.first)]), d.glyph(_counter(int(s.first)))])
+
+
+static func _mirror_hit(a: Creature, part: String, form: String, school: String, payload: String, power: float) -> void:
+	var d = a.director
+	var s: Dictionary = a.memory
+	if "earth" in [school, payload] or "sound" in [school, payload]:
+		d.defeat(a)
+		return
+	if not _once(a, form):
+		return
+	if form == "beam" or "light" in [school, payload]:
+		s.stored = school
+		s.payload = payload
+		s.strength = power
+		s.facet = part
+		s.reflection = a.director.projectiles.event_for(a.last_spell_id) if a.last_spell_id > 0 else null
+		_aim(a, d.player())
+		d.note("Reflection! Shatter with Earth or Sound.")
+		return
+	# Kinetic impacts detach the struck facet. Each large fragment can now
+	# redirect incoming light from its own position, even after the core falls.
+	if not s.get("fragment", false) and a.active_part("violet"):
+		var piece := part if part in FACETS and part != "violet" and a.active_part(part) else ""
+		if piece.is_empty():
+			for candidate: String in FACETS:
+				if candidate != "violet" and a.active_part(candidate):
+					piece = candidate
+					break
+		if not piece.is_empty():
+			var outward := a.part_target(piece) - a.part_target("violet")
+			var fragment := _divide(a, [piece], outward)
+			if fragment != null:
+				fragment.memory.fragment = true
+				fragment.memory.facet = piece
+	d.note("Break the mirror with Earth or Sound.")
+
+
+static func _digest(a: Creature) -> void:
+	var s: Dictionary = a.memory
+	while not s.meals.is_empty() and a.age - float(s.meals.front()) > float(_t.toad_window):
+		s.meals.pop_front()
+		s.mixture.pop_front()
+	if s.meals.is_empty():
+		s.potion_tint = AMBER
+
+
+static func _swallow(a: Creature, school: String, power: float) -> void:
+	_digest(a)
+	var d = a.director
+	var s: Dictionary = a.memory
+	s.meals.append(a.age)
+	# The amber base starts fiery. Each subsequent spell mixes with the last
+	# school still in the jar. A single aimed shot carries the resulting pair.
+	s.payload = "fire" if s.mixture.is_empty() else s.mixture.back()
+	s.mixture.append(school)
+	s.potion_tint = Caster.school_color(school).lerp(Caster.school_color(s.payload), 0.4)
+	var jar := a.part_target("jar")
+	d.flash(jar, s.potion_tint, 0.4)
+	if s.meals.size() >= int(_t.toad_capacity):
+		a.telegraph = 0.0
+		d.flash(jar, AMBER, float(_t.toad_burst_radius))
+		if a.active_part("jar"):
+			a.sever_piece("jar")
+		for body: VoxelPart in d.wizard.f.parts:
+			if not is_instance_valid(body) or body.missing:
+				continue
+			var delta := body.global_position - jar
+			var force := 1.0 - delta.length() / float(_t.toad_burst_radius)
+			if force > 0.0 and _clear(a, jar, body.global_position):
+				body.apply_central_impulse(delta.normalized() * force * float(_t.toad_burst_speed) * body.mass)
+		d.defeat(a)
+		return
+	if s.meals.size() == int(_t.toad_capacity) - 1:
+		d.cue(a, "weakness")
+	s.stored = school
+	s.strength = power * float(_t.toad_mixture_gain)
+	_aim(a, d.player())
+	d.note("Flask %d/%d. Keep casting!", [s.meals.size(), int(_t.toad_capacity)])

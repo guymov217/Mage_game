@@ -38,17 +38,17 @@ func _ready() -> void:
 	var trial_flag := args.find("--trials")
 	if trial_flag >= 0:
 		var id := args[trial_flag + 1] if trial_flag + 1 < args.size() else "ink_drops"
-		var idx := CreatureDirector.index_of(id)
+		var idx := CreatureDirector.index_of("foldling_crane" if id == "ink_and_paper" else id)
 		if idx == -1:
 			push_error("Unknown trial " + id)
 			get_tree().quit(2)
 			return
-		_open(idx)
+		_open(idx, id == "ink_and_paper")
 	else:
 		_open(-1)
 
 
-func _open(index: int) -> void:
+func _open(index: int, mixed := false) -> void:
 	# Dispose the previous court before attaching the new world's Combat,
 	# Matter and HitQueue singletons. No queued missile or wound crosses rooms.
 	_trial = null
@@ -56,7 +56,7 @@ func _open(index: int) -> void:
 		_court.free()
 	var headless := DisplayServer.get_name() == "headless"
 	if index >= 0:
-		_trial = CreatureDirector.open(self,index,headless)
+		_trial = CreatureDirector.open(self,index,headless,mixed)
 		_court = _trial.yard
 	else:
 		_court = Courtyard.open(self,headless)
@@ -81,6 +81,7 @@ func _unhandled_key_input(ev: InputEvent) -> void:
 	if _changing or not is_instance_valid(_court) or not ev is InputEventKey or not ev.pressed or ev.echo:
 		return
 	var next := -1
+	var mixed := false
 	if ev.keycode == KEY_B or ev.physical_keycode == KEY_B:
 		next = 0 if _trial == null else -1
 	elif _trial != null:
@@ -97,15 +98,16 @@ func _unhandled_key_input(ev: InputEvent) -> void:
 				return
 			KEY_PAGEUP: step = -1
 			KEY_PAGEDOWN: step = 1
-			KEY_HOME: step = 0
+			KEY_HOME: mixed = _trial.mixed
 			KEY_ENTER, KEY_KP_ENTER:
 				if not _trial.finished:
 					return
-				step = int(_trial.victory)
+				mixed = _trial.mixed if not _trial.victory else (not _trial.mixed and _trial.room == CreatureDirector.index_of("foldling_crane"))
+				step = int(_trial.victory and not mixed)
 			_: return
 		next = wrapi(_trial.room+step,0,CreatureDirector.encounters().size())
 	else:
 		return
 	_changing = true
 	get_viewport().set_input_as_handled()
-	_open.call_deferred(next)
+	_open.call_deferred(next, mixed)

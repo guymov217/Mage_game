@@ -486,12 +486,6 @@
    "scripts/creatures/"
   ]
  },
- "Hit with Ice or Fire at each breach. Seal all but one ink pool.": {
-  "kind": "notice",
-  "from": [
-   "scripts/creatures/"
-  ]
- },
  "Short strokes evade the swarm. Douse the lantern with Water.": {
   "kind": "notice",
   "from": [
@@ -558,12 +552,6 @@
    "scripts/creatures/"
   ]
  },
- "Ice or Fire seals the pool under the whale.": {
-  "kind": "notice",
-  "from": [
-   "scripts/creatures/"
-  ]
- },
  "Douse the flame with Water.": {
   "kind": "notice",
   "from": [
@@ -595,30 +583,6 @@
   ]
  },
  "Mirror: %s. Counter with %s.  %d/%d": {
-  "kind": "notice",
-  "from": [
-   "scripts/creatures/"
-  ]
- },
- "Too late. Let the storm cool again.": {
-  "kind": "notice",
-  "from": [
-   "scripts/creatures/"
-  ]
- },
- "Storm starved! Hit it with Water and Fire in quick succession.": {
-  "kind": "notice",
-  "from": [
-   "scripts/creatures/"
-  ]
- },
- "Now Fire!": {
-  "kind": "notice",
-  "from": [
-   "scripts/creatures/"
-  ]
- },
- "Now Water!": {
   "kind": "notice",
   "from": [
    "scripts/creatures/"
@@ -658,6 +622,30 @@
   "kind": "label",
   "from": [
    "scripts/creatures/trial_index.gd"
+  ]
+ },
+ "Storm starved! Chain Water and Fire in one spell.": {
+  "kind": "notice",
+  "from": [
+   "scripts/creatures/boss_ai.gd"
+  ]
+ },
+ "Head: %s. Counter with %s.": {
+  "kind": "notice",
+  "from": [
+   "scripts/creatures/creature_ai.gd"
+  ]
+ },
+ "Seal the ink pools with Ice or Fire. Leave one open.": {
+  "kind": "notice",
+  "from": [
+   "scripts/creatures/boss_ai.gd"
+  ]
+ },
+ "Q  Squeeze     ·     E  Throw": {
+  "kind": "notice",
+  "from": [
+   "scripts/creatures/trial_view.gd"
   ]
  }
 }

@@ -18,10 +18,10 @@ func _room() -> CreatureDirector:
 	return d
 
 
-func _draw(d: CreatureDirector, glyph: String, ending: String, aim: Vector3) -> void:
+func _draw(d: CreatureDirector, glyph: String, ending: String, aim: Vector3, size := 0.25) -> void:
 	var input := d.yard.caster
 	var synth := StrokeSynth.new(hash(glyph + ending) & 0xffff)
-	var drawn := synth.draw({"symbol": glyph, "ending": ending, "noise": 0.6, "size": 0.25,
+	var drawn := synth.draw({"symbol": glyph, "ending": ending, "noise": 0.2, "size": size,
 			"events": true, "hz": 120, "screen": get_viewport().get_visible_rect().size})
 	var count := d.caster.events.size()
 	input.begin(input.wand_hand())
@@ -32,7 +32,7 @@ func _draw(d: CreatureDirector, glyph: String, ending: String, aim: Vector3) -> 
 	for i in range(1, drawn.size()):
 		while input.stroke_time() < drawn.times[i]:
 			await _steps(1)
-		input.pen_to(drawn.points[i])
+		input.pen_to(input.stroke.crosshair + drawn.points[i] - drawn.points[0])
 	while input.stroke_time() < drawn.released_at:
 		await _steps(1)
 	input.release()
@@ -41,6 +41,7 @@ func _draw(d: CreatureDirector, glyph: String, ending: String, aim: Vector3) -> 
 		var spec: SpellSpec = d.caster.events.back().spec
 		t.eq(spec.form, ending, "recognizer read the drawn ending")
 		t.check(not spec.backfire, "clean release")
+		t.check(spec.quality != RecognitionResult.Quality.CRUMBLE, "the release survived recognition")
 
 
 func test_drawn_bolt_travels_before_one_contact() -> void:
@@ -82,3 +83,188 @@ func test_stone_wall_intercepts_spells_both_ways() -> void:
 	t.check(panels.all(func(b): return not is_instance_valid(b)), "clearing a trial removes all spell cover")
 	d.yard.queue_free()
 	Physique.forced = ""
+
+
+func test_pixel_contact_holes_and_moving_parts() -> void:
+	var d := _room()
+	await _steps(3)
+	var a := d.active[0]
+	# Translate and rotate the living flask independently of the compound
+	# locomotion proxy. Aim directly through a real cell at its new pose.
+	var i: int = a.visual._names.find("jar")
+	var mesh: MeshInstance3D = a.visual._parts[i]
+	var old := mesh.global_transform
+	mesh.global_transform = Transform3D(Basis(Vector3.UP, 0.7), old.origin + Vector3.UP*3.0)
+	var target := a.part_target("jar")
+	var start := target + Vector3.BACK*1.0
+	var finish := target + Vector3.FORWARD*1.0
+	var ray: Dictionary = d.projectiles.raycast(start,finish)
+	if not t.check(ray.get("part","") == "jar", "rotated flask intercepts the crosshair above its original position"):
+		return
+	t.check(ray.collider == a.body_for("jar"), "the actual articulated body takes the impact")
+	t.check(a.visual.cells.has(ray.cell), "the intersection is on a surviving voxel")
+	var missile: Dictionary = d.projectiles._sweep(start, finish-start, 0.02, [], false)
+	t.eq(missile.get("part",""),"jar","a swept bolt catches the same moving flask")
+	t.check(missile.fraction < ray.fraction, "the sphere makes contact before its centre")
+	# Bore a tunnel in the actual cell dictionary and physics body.
+	var tunnel := []
+	for cell: Vector3i in a.visual.cells:
+		if a.visual.part_name_at(cell) != "jar":
+			continue
+		var point := a.torso.to_global(a.visual.posed_point(cell))
+		if Vector2(point.x-target.x,point.y-target.y).length() < 0.085:
+			tunnel.append(cell)
+	a.erase_cells(tunnel)
+	t.check(d.projectiles.raycast(start,finish).is_empty(), "a ray passes through the open tunnel")
+	t.check(d.projectiles._sweep(start,finish-start,0.02,[],false).is_empty(), "a small bolt fits through the opening")
+	mesh.global_transform = old
+	d.yard.queue_free()
+
+
+func test_fallen_parts_still_take_drawn_spells() -> void:
+	var d := _room()
+	await _steps(24)
+	var toad := d.active[0]
+	d.defeat(toad)
+	await _steps(85)
+	t.check(d.victory and d.fallen.has(toad), "the cleared room retains breakable remains")
+	var before: int = toad.visual.cell_count()
+	await _draw(d, "M", "bolt", toad.part_target("jar"))
+	await _steps(96)
+	t.check(toad.visual.cell_count() < before, "a real bolt contacts the settled remains")
+	t.check(d.active.is_empty() and d.victory, "shooting the remains never restarts combat")
+	d.yard.queue_free()
+
+
+func test_echoed_wall_and_flying_bolt_keep_the_cast() -> void:
+	var d := _room()
+	await _steps(15)
+	var toad := d.active[0]
+	await _draw(d, "M", "bolt", toad.pos())
+	await _steps(4)
+	d.projectiles.replay(toad, d.last_cast, d.player())
+	var flight: Dictionary = d.projectiles._shots.back()
+	t.check(flight.enemy and flight.spec == d.last_cast.spec, "mirror replay preserves the original composed spell")
+	var expected := toad.pos().direction_to(d.player()) * d.last_cast.spec.speed_mps
+	expected.y += 0.5 * flight.gravity * toad.pos().distance_to(d.player()) / d.last_cast.spec.speed_mps
+	t.check(expected.is_equal_approx(flight.v), "a reflected bolt retains stroke velocity and arc")
+	d.projectiles.clear()
+	await _draw(d, "square", "wall", toad.pos().lerp(d.player(),0.5))
+	await _steps(2)
+	d.projectiles.replay(toad,d.last_cast,d.player().lerp(toad.pos(),0.7))
+	if not t.check(not d.projectiles._fields.is_empty(), "replayed wall is still present"):
+		return
+	var reflected: Dictionary = d.projectiles._fields.back()
+	t.check(reflected.enemy and reflected.spec.form == "wall", "the reflected wall is a field owned by the creature")
+	d.yard.queue_free()
+
+
+func test_folded_sheet_and_independent_knot_are_traceable() -> void:
+	var d := CreatureDirector.open(self, CreatureDirector.index_of("foldling_crane"), true)
+	var a := d.active[0]
+	a.stagger = 12.0
+	await _steps(3)
+	var v = a.visual
+	a.memory.fold_target = "foldling_frog"
+	a.memory.fold_start = a.age
+	a.memory.fold_steps = 2
+	v.animate(a, 1.0/120)
+	var sheet = v._paper
+	t.check(not sheet.positions.is_empty(), "the moving cells replace the resting mesh")
+	var cell: Vector3i = v.paper_key(920)
+	var paper: Vector3 = a.torso.to_global(v.posed_point(cell))
+	var point: Vector3 = sheet._rune.to_global(sheet._knot_point(127))
+	var ray := Vector3.UP*0.005
+	var page: Dictionary = d.projectiles.raycast(paper-ray,paper+ray)
+	t.check(page.get("actor") == a and page.get("part") != "knot", "the moving sheet catches a ray")
+	var knot: Dictionary = d.projectiles.raycast(point-ray,point+ray)
+	t.eq(knot.get("part",""), "knot", "the six-cubed knot catches a shot separately")
+	v.damage_knot(v.knot_center(), 1.0)
+	knot = d.projectiles.raycast(point-ray,point+ray)
+	t.check(knot.get("part") != "knot", "the punched-out knot no longer blocks spells")
+	d.yard.queue_free()
+
+
+func test_cast_stone_lodges_and_releases_with_the_cell() -> void:
+	var d := _room()
+	await _steps(30)
+	var toad := d.active[0]
+	await _draw(d, "square", "bolt", toad.pos())
+	await _steps(92)
+	t.eq(d.history, ["earth"], "the glyph was an earth bolt")
+	var kg := float(toad.memory.get("load_kg", 0.0))
+	if not t.check(kg > 0.0 and not d.projectiles._debris.is_empty(), "earth adds its carried mass"):
+		d.yard.queue_free()
+		return
+	var piece: Dictionary = d.projectiles._debris.front()
+	t.check(piece.body.mass > piece.body.material_kg, "weight is on the struck joint")
+	t.check(toad.visual.cells.has(piece.cell), "the fragment is bound to a surviving cell")
+	t.check(d.projectiles.event_for(toad.last_spell_id) == d.last_cast, "the impact keeps the actual cast")
+	toad.erase_cells([piece.cell])
+	await _steps(2)
+	t.check(float(toad.memory.load_kg) < kg, "a cut frees the attached weight")
+	t.check(is_equal_approx(piece.body.mass, piece.body.material_kg), "the original body loses the stone")
+	d.yard.queue_free()
+
+
+func test_box_reflects_a_drawn_chunk() -> void:
+	var d := _room()
+	var a := d.spawn("foldling_crane", d.player()+Vector3.RIGHT*3.0, "foldling_box")
+	a.stagger = 12.0
+	await _steps(30)
+	await _draw(d, "square", "bolt", a.pos(), 0.39)
+	await _steps(2)
+	t.eq(d.history, ["earth"], "the glyph was a stone")
+	t.eq(d.last_cast.spec.size_class, RecognitionResult.Size.LARGE, "large enough to rebound")
+	var reflected := false
+	for i in 75:
+		if d.projectiles._shots.is_empty():
+			break
+		var flight: Dictionary = d.projectiles._shots.front()
+		if flight.enemy:
+			t.check(flight.spec == d.last_cast.spec, "the same stone survived impact")
+			t.check(flight.v.dot(d.last_cast.aim_dir) < 0.0, "it is now flying back from the face")
+			reflected = true
+			break
+		await _steps(1)
+	t.check(reflected, "a folded box reflects the stone")
+	d.yard.queue_free()
+
+
+func test_drop_carries_stone_through_split_and_resize() -> void:
+	var d := _room()
+	var a := d.spawn("ink_drops", d.player()+Vector3.RIGHT*3.0, "great_ink_drop")
+	a.stagger = 12.0
+	a.torso.freeze = true
+	await _steps(30)
+	await _draw(d, "square", "bolt", a.pos(), 0.39)
+	await _steps(66)
+	t.check(a.memory.units < a.memory.spec.body.max_units, "the drop split around the chunk")
+	var load_kg := float(a.memory.get("load_kg",0.0))
+	t.check(load_kg > 0.0, "the largest survivor holds the chunk")
+	CreatureDirector.Chapter._ink_size(a,1)
+	await _steps(3)
+	var ink := a.torso as Creature.Core
+	t.check(is_equal_approx(ink.mass, ink.material_kg + load_kg), "a smaller shape still carries that mass")
+	CreatureDirector.Chapter._ink_size(a,3)
+	await _steps(3)
+	t.check(is_equal_approx(ink.mass, ink.material_kg + load_kg), "a larger shape carries it exactly once")
+	d.yard.queue_free()
+
+
+func test_drawn_beam_stops_at_the_first_visible_part() -> void:
+	var d := _room()
+	await _steps(30)
+	var a := d.active[0]
+	await _draw(d, "M", "beam", a.pos())
+	await _steps(2)
+	if not t.check(not d.projectiles._fields.is_empty(), "the held spell has a beam"):
+		return
+	var field: Dictionary = d.projectiles._fields.front()
+	t.eq(a.last_spell_id, field.id, "the first beam pulse reaches the aimed body")
+	t.check(a.visual._names.has(a.last_part), "the beam selected an actual GLB part")
+	t.check(field.visual.scale.z < d.hand().distance_to(a.pos()), "the visible beam ends at the front surface")
+	var before: float = d.caster.pool.mana
+	await _steps(6)
+	t.check(d.caster.pool.mana < before, "a sustained beam spends mana continuously")
+	d.yard.queue_free()

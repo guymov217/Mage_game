@@ -1,0 +1,614 @@
+{
+ "_about": "Academy anatomy. Every unlisted mesh belongs to its root. Each entry in bodies is an independent articulated VoxelPart. Parent defaults to root, pivot to the midpoint between the two part origins. Axes are in model coordinates.",
+ "models": {
+  "ink_drop": {
+   "root": "body",
+   "bodies": {}
+  },
+  "great_ink_drop": {
+   "root": "body",
+   "bodies": {}
+  },
+  "ink_drops": {
+   "root": "merged",
+   "bodies": {}
+  },
+  "foldling_crane": {
+   "root": "body",
+   "bodies": {
+    "wing_l": {
+     "axis": "z",
+     "pivot": "body"
+    },
+    "wing_r": {
+     "axis": "z",
+     "pivot": "body"
+    },
+    "neck_head": {
+     "axis": "x"
+    },
+    "tail": {
+     "axis": "x"
+    }
+   }
+  },
+  "foldling_frog": {
+   "root": "body",
+   "bodies": {
+    "hind_l": {
+     "axis": "x"
+    },
+    "fore_l": {
+     "axis": "x"
+    },
+    "hind_r": {
+     "axis": "x"
+    },
+    "fore_r": {
+     "axis": "x"
+    },
+    "head": {
+     "axis": "x"
+    }
+   }
+  },
+  "foldling_box": {
+   "root": "block",
+   "bodies": {}
+  },
+  "foldling_sheet": {
+   "root": "panel_a",
+   "bodies": {
+    "panel_b": {
+     "axis": "y"
+    },
+    "panel_c": {
+     "axis": "x"
+    },
+    "panel_d": {
+     "axis": "y",
+     "parent": "panel_c"
+    }
+   }
+  },
+  "glyph_moth": {
+   "root": "ruff",
+   "bodies": {
+    "forewing_left": {
+     "axis": "y",
+     "pivot": "ruff"
+    },
+    "forewing_right": {
+     "axis": "y",
+     "pivot": "ruff"
+    },
+    "hindwing_left": {
+     "axis": "y",
+     "pivot": "ruff"
+    },
+    "hindwing_right": {
+     "axis": "y",
+     "pivot": "ruff"
+    }
+   }
+  },
+  "wandering_echo": {
+   "root": "arc",
+   "bodies": {
+    "afterimage": {
+     "axis": "z",
+     "include": [
+      "rebound"
+     ]
+    },
+    "curl": {
+     "axis": "z",
+     "include": [
+      "edge"
+     ]
+    }
+   }
+  },
+  "mana_leech": {
+   "root": "ring_09",
+   "bodies": {
+    "ring_00": {
+     "axis": "z",
+     "parent": "ring_03",
+     "include": [
+      "ring_01",
+      "ring_02",
+      "sucker",
+      "mana_stream"
+     ]
+    },
+    "ring_03": {
+     "axis": "z",
+     "parent": "ring_06",
+     "include": [
+      "ring_04",
+      "ring_05"
+     ]
+    },
+    "ring_06": {
+     "axis": "z",
+     "parent": "ring_09",
+     "include": [
+      "ring_07",
+      "ring_08"
+     ]
+    },
+    "ring_12": {
+     "axis": "z",
+     "parent": "ring_09",
+     "include": [
+      "ring_13",
+      "ring_14"
+     ]
+    },
+    "ring_15": {
+     "axis": "z",
+     "parent": "ring_12",
+     "include": [
+      "ring_16",
+      "ring_17"
+     ]
+    },
+    "ring_18": {
+     "axis": "z",
+     "parent": "ring_15",
+     "include": [
+      "ring_19",
+      "ring_20"
+     ]
+    }
+   }
+  },
+  "rune_snake": {
+   "root": "stone_psychic",
+   "bodies": {
+    "stone_fire": {
+     "axis": "z",
+     "parent": "stone_water",
+     "include": [
+      "joint_01"
+     ],
+     "pivot": "joint_01"
+    },
+    "stone_water": {
+     "axis": "z",
+     "parent": "stone_telekinesis",
+     "include": [
+      "joint_02"
+     ],
+     "pivot": "joint_02"
+    },
+    "stone_telekinesis": {
+     "axis": "z",
+     "parent": "stone_earth",
+     "include": [
+      "joint_03"
+     ],
+     "pivot": "joint_03"
+    },
+    "stone_earth": {
+     "axis": "z",
+     "parent": "stone_psychic",
+     "include": [
+      "joint_04"
+     ],
+     "pivot": "joint_04"
+    },
+    "stone_ice": {
+     "axis": "z",
+     "parent": "stone_psychic",
+     "include": [
+      "joint_05"
+     ],
+     "pivot": "joint_05"
+    },
+    "stone_lightning": {
+     "axis": "z",
+     "parent": "stone_ice",
+     "include": [
+      "joint_06"
+     ],
+     "pivot": "joint_06"
+    },
+    "stone_necromancy": {
+     "axis": "z",
+     "parent": "stone_lightning",
+     "include": [
+      "joint_07"
+     ],
+     "pivot": "joint_07"
+    },
+    "stone_metal": {
+     "axis": "z",
+     "parent": "stone_necromancy",
+     "include": [
+      "joint_08"
+     ],
+     "pivot": "joint_08"
+    },
+    "stone_air": {
+     "axis": "z",
+     "parent": "stone_metal",
+     "include": [
+      "joint_09"
+     ],
+     "pivot": "joint_09"
+    },
+    "head": {
+     "axis": "z",
+     "parent": "stone_fire",
+     "include": [
+      "joint_00"
+     ],
+     "pivot": "joint_00"
+    },
+    "jaw": {
+     "axis": "x",
+     "parent": "head",
+     "include": [
+      "tongue"
+     ]
+    },
+    "rattle": {
+     "axis": "y",
+     "parent": "stone_air"
+    }
+   }
+  },
+  "alchemy_toad": {
+   "root": "body",
+   "bodies": {
+    "haunch_left": {
+     "axis": "x"
+    },
+    "arm_left": {
+     "axis": "x"
+    },
+    "haunch_right": {
+     "axis": "x"
+    },
+    "arm_right": {
+     "axis": "x"
+    },
+    "head": {
+     "axis": "x",
+     "include": [
+      "eye_left",
+      "eye_right"
+     ]
+    }
+   }
+  },
+  "mirror_shard": {
+   "root": "violet",
+   "bodies": {
+    "rear_spike": {
+     "axis": "y"
+    },
+    "west": {
+     "axis": "y"
+    },
+    "east": {
+     "axis": "y"
+    },
+    "lower": {
+     "axis": "y"
+    },
+    "blue": {
+     "axis": "y"
+    },
+    "crown": {
+     "axis": "y"
+    }
+   }
+  },
+  "root_lurker": {
+   "root": "root_fan",
+   "bodies": {
+    "snare": {
+     "axis": "x",
+     "include": [
+      "thorns",
+      "shoots"
+     ],
+     "pivot": "root_fan"
+    }
+   }
+  },
+  "living_bell": {
+   "root": "yoke",
+   "bodies": {
+    "shell": {
+     "axis": "z",
+     "pivot": "yoke"
+    },
+    "clapper": {
+     "axis": "z",
+     "parent": "shell",
+     "pivot": "yoke"
+    },
+    "pennant": {
+     "axis": "x"
+    }
+   }
+  },
+  "lantern_eater": {
+   "root": "cowl",
+   "bodies": {
+    "cloak": {
+     "axis": "x",
+     "include": [
+      "cloak_mid",
+      "hem",
+      "billow",
+      "tail_back"
+     ],
+     "pivot": "cowl"
+    },
+    "reaching": {
+     "axis": "z",
+     "include": [
+      "tongue"
+     ]
+    },
+    "shroud": {
+     "axis": "x",
+     "include": [
+      "shroud_lip",
+      "scarf_back"
+     ],
+     "pivot": "cowl"
+    },
+    "snuffed_lantern": {
+     "axis": "z"
+    }
+   }
+  },
+  "star_grain": {
+   "root": "sun",
+   "bodies": {
+    "orbit_0": {
+     "axis": "y",
+     "include": [
+      "point_0",
+      "point_1",
+      "point_2"
+     ],
+     "pivot": "sun"
+    },
+    "orbit_1": {
+     "axis": "y",
+     "include": [
+      "point_3",
+      "point_4",
+      "point_5"
+     ],
+     "pivot": "sun"
+    },
+    "orbit_2": {
+     "axis": "y",
+     "include": [
+      "point_6",
+      "point_7",
+      "point_8"
+     ],
+     "pivot": "sun"
+    }
+   }
+  },
+  "open_tome": {
+   "root": "spine",
+   "bodies": {
+    "left_binding": {
+     "axis": "page",
+     "include": [
+      "left_pages"
+     ],
+     "pivot": "spine"
+    },
+    "left_turning_leaf": {
+     "axis": "page",
+     "pivot": "spine"
+    },
+    "right_binding": {
+     "axis": "page",
+     "include": [
+      "right_pages"
+     ],
+     "pivot": "spine"
+    },
+    "right_turning_leaf": {
+     "axis": "page",
+     "pivot": "spine"
+    },
+    "bookmark": {
+     "axis": "z"
+    }
+   }
+  },
+  "forgotten_lecturer": {
+   "root": "mantle",
+   "bodies": {
+    "head": {
+     "axis": "x",
+     "include": [
+      "mortarboard",
+      "beard"
+     ]
+    },
+    "sleeve_left": {
+     "axis": "z",
+     "include": [
+      "notes"
+     ]
+    },
+    "sleeve_right": {
+     "axis": "z",
+     "include": [
+      "pointer"
+     ]
+    }
+   }
+  },
+  "ink_whale": {
+   "root": "whale",
+   "bodies": {
+    "fin_near": {
+     "axis": "x"
+    },
+    "fin_far": {
+     "axis": "x"
+    },
+    "dorsal": {
+     "axis": "z"
+    }
+   }
+  },
+  "moth_mother": {
+   "root": "lantern",
+   "bodies": {
+    "moth_00": {
+     "axis": "y",
+     "pivot": "lantern"
+    },
+    "moth_01": {
+     "axis": "y",
+     "pivot": "lantern"
+    },
+    "moth_02": {
+     "axis": "y",
+     "pivot": "lantern"
+    },
+    "moth_03": {
+     "axis": "y",
+     "pivot": "lantern"
+    },
+    "moth_04": {
+     "axis": "y",
+     "pivot": "lantern"
+    },
+    "moth_05": {
+     "axis": "y",
+     "pivot": "lantern"
+    },
+    "moth_06": {
+     "axis": "y",
+     "pivot": "lantern"
+    },
+    "moth_07": {
+     "axis": "y",
+     "pivot": "lantern"
+    }
+   }
+  },
+  "mirror_double": {
+   "root": "mantle",
+   "bodies": {
+    "arm_l": {
+     "axis": "z",
+     "pivot": "pauldron_l"
+    },
+    "boot_l": {
+     "axis": "x"
+    },
+    "arm_r": {
+     "axis": "z",
+     "include": [
+      "staff",
+      "staff_gem"
+     ],
+     "pivot": "pauldron_r"
+    },
+    "boot_r": {
+     "axis": "x"
+    },
+    "mask": {
+     "axis": "y",
+     "include": [
+      "crown",
+      "brim",
+      "hat_gem"
+     ]
+    }
+   }
+  },
+  "pot_heart": {
+   "root": "trunk",
+   "bodies": {
+    "glass_pot": {
+     "axis": "z",
+     "include": [
+      "heart",
+      "hanging_chain"
+     ],
+     "pivot": "hanging_chain"
+    },
+    "canopy": {
+     "axis": "z",
+     "include": [
+      "bough"
+     ]
+    }
+   }
+  },
+  "devouring_cloud": {
+   "root": "thunderheads",
+   "bodies": {
+    "vortex": {
+     "axis": "z",
+     "pivot": "vortex"
+    },
+    "bolt": {
+     "axis": "x"
+    }
+   }
+  }
+ },
+ "tuning": {
+  "kp": {
+   "value": 42.0,
+   "impl": true,
+   "doc": "הבסטיארי הקסום / גוף: angular error gain, reciprocal seconds"
+  },
+  "kd": {
+   "value": 0.18,
+   "impl": true,
+   "doc": "הבסטיארי הקסום / גוף: relative angular speed damping"
+  },
+  "limit": {
+   "value": 1.3,
+   "impl": true,
+   "doc": "הבסטיארי הקסום / גוף: hinge range either side of rest in radians"
+  },
+  "max_speed": {
+   "value": 36.0,
+   "impl": true,
+   "doc": "הבסטיארי הקסום / גוף: motor speed cap, radians per second"
+  },
+  "accel": {
+   "value": 2800.0,
+   "impl": true,
+   "doc": "הבסטיארי הקסום / גוף: motor angular acceleration cap, radians per second squared"
+  },
+  "moth_kp": {
+   "value": 84.0,
+   "impl": true,
+   "doc": "הבסטיארי הקסום / גוף: fast wing error gain"
+  },
+  "paper_kp": {
+   "value": 22.0,
+   "impl": true,
+   "doc": "הבסטיארי הקסום / גוף: soft panel error gain"
+  },
+  "snake_limit": {
+   "value": 0.32,
+   "impl": true,
+   "doc": "הבסטיארי הקסום / גוף: short chain joint twist limit in radians"
+  }
+ }
+}

@@ -16,6 +16,8 @@ var _ward: MeshInstance3D
 var _ink_cfg := {}
 var _ink_left := 0.0
 var _next_drip := 0.0
+var _bead: BoxMesh
+var _pigment: Color
 
 static func strings() -> Dictionary:
 	var lang := SpellNames.current_code()
@@ -64,24 +66,32 @@ func _show_ink() -> void:
 	if _ink_cfg.is_empty():
 		var raw: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/creatures/ink_drops.json"))
 		_ink_cfg = raw.disrupt
+		_pigment = Color(raw.look.palette.trace_blot)
+		_bead = BoxMesh.new()
+		_bead.size = Vector3(0.035, 0.057, 0.035)
+		var mat := StandardMaterial3D.new()
+		mat.albedo_color = Color(raw.look.palette.body)
+		mat.roughness = 0.16
+		_bead.material = mat
 	_ink_left = clampf(d.effect_left("ink") / Tuning.f("creature.ink.accuracy_s"), 0.0, 1.0)
-	var trace: WandTrace = d.yard.caster.trace
+	var trace: WandTrace = d.yard.caster.last_trace
 	if is_instance_valid(trace):
 		var lengths: Array = _ink_cfg.trace_blot_len_m.value
-		trace.set_ink_blot(Vector3(_ink_cfg.trace_blot_every_m.value, lengths[0] * _ink_left, lengths[1] * _ink_left) if _ink_left > 0.0 else Vector3.ZERO)
-	if _ink_left <= 0.0 or d.clock < _next_drip:
+		var blot := Vector3(_ink_cfg.trace_blot_every_m.value, lengths[0] * _ink_left, lengths[1] * _ink_left)
+		trace.set_ink_blot(blot if _ink_left > 0.0 else Vector3.ZERO, _pigment)
+	if _ink_left <= 0.0:
+		_next_drip = 0.0
+		return
+	if d.clock < _next_drip or d.wizard.held_wand() == null:
 		return
 	_next_drip = d.clock + float(_ink_cfg.wand_drip_s.value)
 	var drip := MeshInstance3D.new()
-	var bead := BoxMesh.new()
-	bead.size = Vector3(0.035, 0.057, 0.035)
-	var mat := StandardMaterial3D.new()
-	mat.albedo_color = Color("141936")
-	mat.roughness = 0.16
-	bead.material = mat
-	drip.mesh = bead
+	drip.mesh = _bead
+	drip.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	d.add_child(drip)
-	drip.global_position = d.hand()
+	# Even with full mana the bead starts entirely below the reading light.
+	drip.global_position = d.hand() - Vector3.UP * (Tuning.f("wizard.wand_orb_radius_m") + _bead.size.y * 0.5)
+	drip.reset_physics_interpolation()
 	var fall := sqrt(2.0 * maxf(0.0, drip.global_position.y) / float(ProjectSettings.get_setting("physics/3d/default_gravity")))
 	var tween := drip.create_tween()
 	tween.tween_property(drip, "global_position:y", 0.008, fall).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
@@ -147,13 +157,15 @@ func _paint() -> void:
 	_ui.draw_rect(Rect2(top, Vector2(3,86)), GOLD)
 	_label("%s   /   %02d     ·     %02d / %02d" % [word("Academy trials"),int(row.stats.chapter.value),d.room+1,d.encounters().size()],top+Vector2(18,29),19,GOLD)
 	var title := word(d.label_for(row.id))
-	if d.active.size() == 1 and row.id == "foldling_crane":
+	if d.mixed:
+		title = word("Ink Drops") + " + " + word("Foldling")
+	elif d.active.size() == 1 and row.id == "foldling_crane":
 		title += "  ·  " + word(String(d.active[0].model_id).trim_prefix("foldling_").capitalize())
 	elif d.active.size() == 1 and row.id == "ink_drops":
 		title = word("Great Ink Drop" if d.active[0].model_id == "great_ink_drop" else "Ink Drop")
 	elif d.active.size() > 1:
 		title += "  ×%d" % d.active.size()
-	_label(title,top+Vector2(18,65),28)
+	_label(title,top+Vector2(12,65),28,WHITE,306)
 	var keys := "Tab   ·   %s      PgUp / PgDn   ·   %s / %s      Home   ·   %s      B   ·   %s" % [word("Bestiary"),word("Previous"),word("Next"),word("Retry"),word("Return")]
 	_label(keys,Vector2(28,size.y-28),18,WHITE,size.x-56)
 	if d.finished:
@@ -163,12 +175,15 @@ func _paint() -> void:
 		_label("Enter   ·   "+word("Next" if d.victory else "Retry"),Vector2(x,size.y*0.35+98),21,WHITE,460)
 	else:
 		var note: String = d.status if d.status_until > d.clock else word(row.lesson)
+		if is_instance_valid(d.held):
+			note = word("Q  Squeeze     ·     E  Throw")
 		_label(note, Vector2(0, size.y-82),22,GOLD if d.status_until > d.clock else WHITE,size.x)
 		var right := size.x - 28
-		var n: int = row.hints.size()
+		var hints: Array = ["fire", "earth", "air", "water"] if d.mixed else row.hints
+		var n: int = hints.size()
 		_ui.draw_rect(Rect2(right-116*n,26,116*n,107),INK)
 		for i in n:
-			_icon(row.hints[i], Vector2(right-116*n+116*i+58,63))
+			_icon(hints[i], Vector2(right-116*n+116*i+58,63))
 		var left_hand: bool = d.yard.caster.wand_hand() == Stroke.Hand.LEFT
 		_label("%s   %s      ·      %s   %s" % ["LMB" if left_hand else "RMB",word("Draw"),"RMB" if left_hand else "LMB",word("Ward")],Vector2(right-332,162),18,MINT,332)
 		if d.warded() or d.ward_strength < Tuning.f("defense.ward_durability"):
@@ -190,10 +205,6 @@ func _paint() -> void:
 func collect(at: Vector3, _id: String, boss: bool) -> void:
 	_reward_marks.append({"t":Time.get_ticks_msec(),"pos":d.yard.magister.unproject_position(at),"boss":boss})
 	_cue(at,880 if boss else 660,0.4)
-
-
-func signal_attack(a: Creature) -> void:
-	_cue(a.pos(), 180 if a.cfg.boss else 320, 0.28)
 
 
 func spark(at: Vector3, color: Color, size: float) -> void:

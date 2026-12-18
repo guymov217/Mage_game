@@ -79,6 +79,25 @@ func test_trial_keys_and_room_cleanup() -> void:
 	await get_tree().physics_frame
 	t.check(entry._trial.finished and entry._trial.victory, "clearing the room permits advancement")
 	await _change(entry, KEY_ENTER, 1)
+	for actor: Creature in entry._trial.active.duplicate():
+		entry._trial.defeat(actor,false)
+	await get_tree().physics_frame
+	await _change(entry, KEY_ENTER, 1)
+	t.check(entry._trial.mixed, "after the crane comes the combined chapter-one encounter")
+	var drops := 0
+	var paper := 0
+	for actor: Creature in entry._trial.active:
+		drops += int(actor.cid == "ink_drops")
+		paper += int(actor.cid == "foldling_crane")
+	t.eq(drops,8,"mixed trial has eight independent drops")
+	t.eq(paper,2,"two independent Foldlings")
+	await _change(entry, KEY_HOME, 1)
+	t.check(entry._trial.mixed, "Home keeps the combined encounter")
+	for actor: Creature in entry._trial.active.duplicate():
+		entry._trial.defeat(actor,false)
+	await get_tree().physics_frame
+	await _change(entry, KEY_ENTER, 2)
+	t.check(not entry._trial.mixed, "victory proceeds to chapter two")
 	await _change(entry, KEY_B, -1)
 	t.eq(entry._court.wizards.size(), 2, "the normal duel was rebuilt")
 	entry.free()

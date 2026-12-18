@@ -62,6 +62,10 @@ func test_foldling_air_opens_a_persistent_sheet_and_fire_finishes_it() -> void:
 	await _step(0.1)
 	t.eq(a.model_id, "foldling_crane", "the first Foldling starts in flight")
 	d.impact(a, "air", "bolt", 1.0, a.pos(), Vector3.RIGHT)
+	for stage in range(1,5):
+		await _step(0.05 if stage == 1 else 0.10)
+		t.eq(a.memory.fold_steps, stage, "one crease step per tenth of a second")
+	await _step(0.08)
 	t.eq(a.model_id, "foldling_sheet", "air opens the folds")
 	t.check(a.lost_fraction() > 0.0, "damage survives the change of shape")
 	await _step(0.4)
@@ -123,3 +127,126 @@ func test_ward_faces_splashes_and_water_rinses_the_wand() -> void:
 	await _step(0.05)
 	t.check(d.history.has("water"), "a drawn water spell left the wand")
 	t.eq(d.caster.ink_penalty, 0.0, "the water washed the ink off immediately")
+
+
+func test_knot_is_a_separate_wound_across_the_four_air_steps() -> void:
+	var d := CreatureDirector.open(self, CreatureDirector.index_of("foldling_crane"), true)
+	var a: Creature = d.active.front()
+	await _step(0.1)
+	var first := a.part_target("knot")
+	d.impact(a,"air","bolt",0.5,first,Vector3.UP,"","knot")
+	t.eq(a.visual.knot_remaining(),158,"a 9.6 cm bolt cuts 58 cells from the 6x6x6 rune")
+	t.check(a.alive,"the first direct hit is survivable")
+	var holes: Dictionary = a.visual.paper_holes()
+	await _step(0.5)
+	t.eq(a.model_id,"foldling_sheet","air exposes the page")
+	t.eq(a.visual.paper_holes(),holes,"no cut heals and no extra hole is invented")
+	t.eq(a.visual.knot_remaining(),158,"the same damaged seal is visible on the open sheet")
+	d.impact(a,"ice","bolt",0.5,a.part_target("knot"),Vector3.RIGHT,"","knot")
+	t.eq(a.visual.knot_remaining(),100,"the second hit opens a further 58 cells")
+	await _step(0.05)
+	t.check(d.finished and d.victory,"a second direct bolt of any school takes the knot below half")
+
+
+func test_water_quenches_a_fire_and_the_next_fire_drives_off_the_water() -> void:
+	var d := CreatureDirector.open(self, CreatureDirector.index_of("foldling_crane"), true)
+	var a: Creature = d.active.front()
+	await _step(0.1)
+	d.impact(a,"fire","bolt",0.2,a.part_target("wing_l"),Vector3.UP,"","wing_l")
+	t.check(not a.memory.burning.is_empty(),"dry paper carries a glowing rim")
+	d.impact(a,"water","bolt",0.2,a.pos(),Vector3.RIGHT)
+	await _step(0.5)
+	t.eq(a.model_id,"foldling_sheet","a soaked crane cannot keep its folds")
+	t.check(a.memory.burning.is_empty() and a.memory.wet>a.age+5.0,"water quenches the fire for six seconds")
+	d.impact(a,"fire","bolt",0.2,a.pos(),Vector3.RIGHT)
+	await _step(0.2)
+	t.check(a.memory.burning.is_empty() and a.memory.wet<a.age,"one shot evaporates the water without restarting the fire")
+
+
+func test_damage_locks_flight_and_the_page_chooses_another_shape() -> void:
+	var d := CreatureDirector.open(self, CreatureDirector.index_of("foldling_crane"), true)
+	var a: Creature = d.active.front()
+	await _step(0.1)
+	d.impact(a,"air","bolt",0.1,a.pos(),Vector3.RIGHT)
+	await _step(0.5)
+	var wing := []
+	for id in 1200:
+		if CreatureDirector.Chapter.Fold.part("foldling_crane",id) == "wing_l":
+			var k: Vector3i = a.visual.paper_key(id)
+			if k.x>=0:
+				wing.append(k)
+			if wing.size()==150:
+				break
+	a.erase_cells(wing)
+	await _step(2.7)
+	t.eq(a.model_id,"foldling_sheet","full three second forced exposure")
+	await _step(1.0)
+	t.check(a.model_id in ["foldling_frog","foldling_box"],"a missing half-wing skips the crane")
+
+
+func test_grip_crumples_a_crane_then_it_takes_two_seconds_to_open() -> void:
+	var d := CreatureDirector.open(self, CreatureDirector.index_of("foldling_crane"), true)
+	var a: Creature = d.active.front()
+	await _step(0.1)
+	d.impact(a,"telekinesis","bolt",0.1,a.pos(),Vector3.RIGHT)
+	var m: Dictionary = a.memory
+	t.check(is_equal_approx(m.grip_end-m.grip_start,0.4),"a crane needs four tenths to crumple")
+	t.check(is_equal_approx(m.crumpled-m.grip_end,3.0),"the paper ball is inert for three seconds")
+	await _step(3.5)
+	t.check(m.open_until>a.age+1.8 and m.fold_target=="foldling_sheet","reopening takes two seconds")
+	await _step(2.0)
+	t.eq(a.model_id,"foldling_sheet","grip releases to a crumpled page")
+	t.eq(m.grip_end,0.0,"no stale grip on a later fold")
+
+
+func test_direct_wing_cut_grounds_the_crane_and_ice_holds_its_form() -> void:
+	var d := CreatureDirector.open(self, CreatureDirector.index_of("foldling_crane"), true)
+	var a: Creature = d.active.front()
+	await _step(0.1)
+	d.impact(a,"ice","bolt",0.2,a.part_target("wing_r"),Vector3.DOWN,"","wing_r")
+	t.check(a.memory.fallen,"wing damage grounds a crane")
+	t.check(is_equal_approx(a.memory.locked-a.age,4.0),"ice holds the pose for four seconds")
+	var landed := false
+	for frame in ceili(1.3*Engine.physics_ticks_per_second):
+		await get_tree().physics_frame
+		landed = landed or a.pos().y < a.extent.y
+	t.check(landed and a.model_id=="foldling_crane","it drops while still frozen")
+	await _step(3.5)
+	t.eq(a.model_id,"foldling_frog","the thawed wing-shot crane lands as a frog")
+
+
+func test_box_tumbles_and_suffocates_an_unfed_flame() -> void:
+	var d := CreatureDirector.open(self, CreatureDirector.index_of("foldling_crane"), true)
+	var a: Creature = d.active.front()
+	await _step(0.1)
+	CreatureDirector.Chapter._fold(a,"foldling_box")
+	await _step(0.1)
+	t.eq(a.memory.fold_steps,0,"voluntary folds give a warning before the first crease")
+	await _step(0.5)
+	t.eq(a.model_id,"foldling_box","a complete fold leaves twelve plies")
+	var at := a.part_target("block")
+	d.impact(a,"fire","bolt",0.1,at,Vector3.UP)
+	t.check(not a.memory.burning.is_empty(),"a spark catches on the box surface")
+	await _step(0.5)
+	t.check(a.memory.roll>=0.95 and a.memory.roll<1.2,"one quarter turn each half-second")
+	await _step(1.2)
+	t.check(a.alive and a.memory.burning.is_empty(),"an unfed box fire goes out after 1.5 seconds")
+
+
+func test_a_flame_crossing_a_crease_consumes_the_thinner_wing_first() -> void:
+	var d := CreatureDirector.open(self, CreatureDirector.index_of("foldling_crane"), true)
+	var a: Creature = d.active.front()
+	await _step(0.1)
+	a.memory.ready = a.age+2.5
+	# Columns nine and ten share a crease. A single ember lights an edge
+	# spanning both, so their rates must be independent in the same tick.
+	var wing := 9+12*40
+	var body := wing+1
+	t.eq(CreatureDirector.Chapter.Fold.part(a.model_id,wing),"wing_l","two-ply side")
+	t.eq(CreatureDirector.Chapter.Fold.part(a.model_id,body),"body","four-ply side")
+	CreatureDirector.Chapter._ignite(a,[wing])
+	await _step(0.32)
+	t.check(a.visual.paper_key(wing).x<0,"the two-ply row has fallen away at 0.35 m/s")
+	t.check(a.visual.paper_key(body).x>=0,"the adjacent four-ply row is still charred")
+	await _step(0.15)
+	t.check(a.visual.paper_key(body).x<0,"the body row burns through at 0.15 m/s")

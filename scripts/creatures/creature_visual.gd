@@ -2,6 +2,8 @@ extends Node3D
 ## Physical cells and animated rigid sections share one rest-space coordinate system.
 ## All offsets below are cosmetic. Only the director advances time.
 
+const InkSurface := preload("res://scripts/creatures/ink_surface.gd")
+const FoldlingSurface := preload("res://scripts/creatures/foldling_surface.gd")
 const ART := "res://art/creatures/"
 const NEIGHBORS := [Vector3i.LEFT, Vector3i.RIGHT, Vector3i.UP, Vector3i.DOWN, Vector3i.FORWARD, Vector3i.BACK]
 const SURFACE := """
@@ -14,27 +16,83 @@ uniform float metal;
 uniform float gloss;
 uniform float luminous;
 instance uniform vec4 effects;
+instance uniform vec4 potion;
+instance uniform vec4 ink;
 varying vec3 cell;
 void vertex() {
     cell = (VERTEX + origin) / unit_m - NORMAL * 0.125;
+    if (ink.w > 0.0) {
+        vec3 centered = VERTEX + origin;
+        centered.y *= 1.0 - 0.99*ink.w;
+        centered.xz = mix(centered.xz, vec2(float(dims.x),float(dims.z))*unit_m*0.5, ink.w*ink.w);
+        VERTEX = centered-origin;
+    }
 }
 void fragment() {
     ivec3 p = clamp(ivec3(floor(cell)),ivec3(0),dims-ivec3(1));
     int i = p.x + dims.x*(p.y + dims.y*p.z);
-    if (texelFetch(removed_map,ivec2(i%1024,i/1024),0).r > 0.5) { discard; }
-    vec3 base = COLOR.rgb;
+    float mark = texelFetch(removed_map,ivec2(i%1024,i/1024),0).r;
+    if (mark > 0.9) { discard; }
+    vec3 base = mix(COLOR.rgb, potion.rgb, potion.a * 0.75);
+    float heat = 0.0;
+    if (mark > 0.65) {
+        base = vec3(0.023,0.018,0.014);
+    } else if (mark > 0.45) {
+        base = vec3(1.0,0.32,0.027);
+        heat = 1.0;
+    } else if (mark > 0.25) {
+        base = vec3(0.337,0.287,0.195);
+    } else if (mark > 0.05) {
+        base = vec3(0.863,0.807,0.672);
+    }
     if (effects.z > 0.0) {
         base = mix(base, vec3(0.036,0.072,0.16), effects.z * 0.8);
     } else if (effects.z < 0.0) {
         base = mix(base, vec3(0.024,0.019,0.016), -effects.z * 0.88);
     }
+    if (effects.w < 0.0 && luminous > 0.0) {
+        base = vec3(0.17,0.15,0.14);
+    }
     ALBEDO = base;
     METALLIC = metal;
     ROUGHNESS = effects.z < 0.0 ? 0.94 : gloss;
     float edge = pow(1.0-max(0.0,dot(VIEW,NORMAL)),2.5);
-    EMISSION = base * luminous * effects.w
+    EMISSION = base * (mark > 0.0 ? heat : luminous * max(0.0, effects.w))
         + vec3(1.0,0.24,0.035) * (0.14+edge*1.15) * effects.x
         + vec3(0.64,0.81,1.0) * (effects.y+max(0.0,effects.z)*edge*0.7);
+    if (ink.x > 0.0) {
+        vec3 q = vec3(p);
+        float grain = fract(sin(dot(q,vec3(2.1,1.4,3.9)))*491.7);
+        if (effects.z > 0.5) {
+            float rime = smoothstep(0.38,0.83,edge + grain*0.25 + 0.17*NORMAL.y);
+            ALBEDO = mix(vec3(0.033,0.063,0.156),vec3(0.58,0.92,1.0),rime);
+            EMISSION = vec3(0.52,0.9,1.0)*(0.5*rime+0.33*luminous);
+            ROUGHNESS = 0.09;
+        } else if (effects.z < -0.5) {
+            // Matte crust and fractured seams, authored in sRGB (#2a2622 and #4a4038).
+            vec3 crust = OUTPUT_IS_SRGB ? vec3(0.165,0.149,0.133) : vec3(0.023,0.019,0.016);
+            vec3 fissure = OUTPUT_IS_SRGB ? vec3(0.29,0.251,0.22) : vec3(0.068,0.051,0.04);
+            float seam = fract((cell.x+cell.z*0.73+sin(cell.y*1.5)+sin(cell.z))*0.36);
+            float crack = smoothstep(0.77,0.88,seam);
+            ALBEDO = mix(crust,fissure,crack+grain*0.10);
+            EMISSION = vec3(0.0);
+            ROUGHNESS = 0.98;
+        } else {
+            // The six-unit source has six strokes. Reveal one more per merge.
+            float angle = atan(q.x + 0.50001 - float(dims.x)*0.5, q.z+0.5-float(dims.z)*0.5);
+            float stroke = mod(floor(angle*0.95493+0.5),6.0);
+            if (dims.x==11 && luminous>0.0 && stroke>=ink.x) {
+                ALBEDO = vec3(0.007,0.010,0.037);
+                EMISSION = vec3(0.0);
+                ROUGHNESS = 0.18;
+            }
+            if (luminous < 0.5) {
+                ALBEDO = mix(ALBEDO,vec3(0.025,0.050,0.188),ink.y);
+            }
+            EMISSION += vec3(0.49,0.08,0.97)*ink.z*edge;
+        }
+        EMISSION *= 1.0-ink.w;
+    }
 }
 """
 static var _shader: Shader
@@ -60,7 +118,8 @@ var _texture: ImageTexture
 var _flash := 0.0
 var _release := 0.0
 var _warning := false
-var _fold_time := 0.0
+var _paper: FoldlingSurface
+var _ink: InkSurface
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_PREDELETE:
@@ -78,7 +137,19 @@ func load_art(key: String, extent: Vector3) -> void:
 	var folding := _model.begins_with("foldling_") and key.begins_with("foldling_")
 	if not folding:
 		_holes.clear()
-	_fold_time = 0.22 if folding else 0.0
+	if _ink:
+		_ink.release()
+		_ink = null
+	if key in ["ink_drop","great_ink_drop","ink_drops"]:
+		_ink = InkSurface.new(self)
+	if key.begins_with("foldling_"):
+		if not _paper:
+			_paper = FoldlingSurface.new()
+			add_child(_paper)
+	elif _paper:
+		remove_child(_paper)
+		_paper.queue_free()
+		_paper = null
 	_unbind_surfaces()
 	for old in _parts:
 		remove_child(old)
@@ -102,6 +173,8 @@ func load_art(key: String, extent: Vector3) -> void:
 	var info: Dictionary = _catalog[key]
 	_names.assign(info.parts)
 	voxel_m = float(info.voxel_m)
+	if _paper:
+		_paper.bind_form(key, voxel_m)
 	var raw := FileAccess.get_file_as_bytes(ART + "voxels/" + key + ".vox")
 	# export_models.py emits a single SIZE, XYZI and RGBA, in that order.
 	_dims = Vector3i(raw.decode_u32(32), raw.decode_u32(40), raw.decode_u32(36))
@@ -117,10 +190,14 @@ func load_art(key: String, extent: Vector3) -> void:
 		var b := 60 + 4*i
 		var grid := Vector3i(raw[b], raw[b+2], _dims.z-1-raw[b+1])
 		_slots[grid] = i
-		if _holes.has(i):
+		var id := _paper.ids[i] if _paper else i
+		if _paper:
+			_paper.keys[id] = grid
+		if _holes.has(id):
 			_mark(grid)
 		else:
 			cells[grid] = palette[raw[b+3]-1]
+	_write_marks()
 	_texture = ImageTexture.create_from_image(_image)
 	var scene: PackedScene = load(ART + "models/" + key + ".glb")
 	var root := scene.instantiate()
@@ -151,6 +228,16 @@ func load_art(key: String, extent: Vector3) -> void:
 	transform = Transform3D.IDENTITY
 	_flash = 0.0
 
+func stain(world_point: Vector3, normal: Vector3, size: float) -> void:
+	if _ink:
+		_ink.stain(world_point,normal,size)
+
+
+func spill(radius: float) -> void:
+	if _ink:
+		_ink.spill(radius)
+
+
 func cell_count() -> int:
 	return cells.size()
 
@@ -163,6 +250,95 @@ func _mark(p: Vector3i) -> void:
 func _center(p: Vector3i) -> Vector3:
 	return (Vector3(p) + Vector3.ONE*0.5)*voxel_m - _extent*0.5
 
+func part_name_at(p: Vector3i) -> String:
+	return _names[_ids[_slots[p]]] if _slots.has(p) else ""
+
+
+func posed_point(p: Vector3i) -> Vector3:
+	if not _slots.has(p):
+		return transform * _center(p)
+	if _paper and not _paper.positions.is_empty():
+		return transform * _paper.positions[paper_id(p)]
+	var i := _ids[_slots[p]]
+	return transform * (_parts[i].transform * (_center(p)-_rest[i]))
+
+
+func paper_id(p: Vector3i) -> int:
+	return _paper.ids[_slots[p]] if _paper and _slots.has(p) else -1
+
+
+func paper_key(id: int) -> Vector3i:
+	if _paper and id>=0 and id<_paper.keys.size():
+		var p := _paper.keys[id]
+		if cells.has(p):
+			return p
+	return FoldlingSurface.MISSING
+
+
+func paper_holes() -> Dictionary:
+	return _holes.duplicate() if _paper else {}
+
+
+func _write_marks() -> void:
+	if not _paper:
+		return
+	for id: int in _paper.damage:
+		var p := paper_key(id)
+		if p == FoldlingSurface.MISSING:
+			continue
+		var i := p.x + _dims.x * (p.y + _dims.y * p.z)
+		_image.set_pixel(i%1024, i/1024, Color(FoldlingSurface.MARKS[_paper.damage[id]],0,0))
+
+
+func mark_paper(ids, kind: String) -> void:
+	if not _paper:
+		return
+	_paper.mark(ids,kind)
+	if kind=="clear":
+		for id: int in ids:
+			var p := paper_key(id)
+			if p != FoldlingSurface.MISSING:
+				var i := p.x + _dims.x * (p.y + _dims.y * p.z)
+				_image.set_pixel(i%1024, i/1024, Color.BLACK)
+	_write_marks()
+	_texture.update(_image)
+	if not _rim.is_empty():
+		_close_faces()
+
+
+func clear_embers() -> void:
+	if _paper:
+		_paper.clear_embers()
+		_write_marks()
+		_texture.update(_image)
+		_close_faces()
+
+
+func knot_center() -> Vector3:
+	return transform * _paper.center() if _paper else Vector3.ZERO
+
+
+func knot_remaining() -> int:
+	return _paper.remaining() if _paper else 0
+
+
+func knot_loss() -> float:
+	return 1.0 - float(knot_remaining())/FoldlingSurface.KNOT_COUNT if _paper else 0.0
+
+
+func damage_knot(local_at: Vector3, radius: float) -> int:
+	return _paper.damage_knot(transform.affine_inverse()*local_at,radius) if _paper else 0
+
+
+func fade_knot() -> void:
+	if _paper:
+		if _paper._crush<0:
+			_paper.step(self,{},0.0)
+		_paper.fade()
+		for part in _parts:
+			part.set_instance_shader_parameter("effects",Vector4(0.0,0.0,0.0,-1.0))
+
+
 func carve(local_at: Vector3, radius: float) -> int:
 	removed.clear()
 	if cells.is_empty():
@@ -172,12 +348,13 @@ func carve(local_at: Vector3, radius: float) -> int:
 	var posed: Array[Transform3D] = []
 	for i in _parts.size():
 		posed.append(transform * _parts[i].transform.translated_local(-_rest[i]))
+	var folding := _paper != null and not _paper.positions.is_empty()
 	var nearest := Vector3i.ZERO
 	var best := INF
 	var limit := radius * radius
 	for p: Vector3i in cells:
 		var i := _ids[_slots[p]]
-		var d := local_at.distance_squared_to(posed[i] * _center(p))
+		var d := local_at.distance_squared_to(posed_point(p) if folding else posed[i] * _center(p))
 		if d < best:
 			nearest = p
 			best = d
@@ -185,14 +362,28 @@ func carve(local_at: Vector3, radius: float) -> int:
 			removed.append(p)
 	# A hit on the rigid proxy can land in the gap between two actual fragments.
 	if removed.is_empty():
-		var center := posed[_ids[_slots[nearest]]] * _center(nearest)
+		var center := posed_point(nearest)
 		for p: Vector3i in cells:
-			if center.distance_squared_to(posed[_ids[_slots[p]]] * _center(p)) <= limit:
+			if center.distance_squared_to(posed_point(p) if folding else posed[_ids[_slots[p]]] * _center(p)) <= limit:
 				removed.append(p)
-	for p in removed:
-		_holes[_slots[p]] = true
+	return remove_keys(removed)
+
+
+func remove_keys(keys: Array) -> int:
+	removed = []
+	for p: Vector3i in keys:
+		if not cells.has(p):
+			continue
+		var id := paper_id(p) if _paper else _slots[p]
+		_holes[id] = true
+		if _paper:
+			_paper.tear(id)
+		removed.append(p)
 		cells.erase(p)
 		_mark(p)
+	if removed.is_empty():
+		return 0
+	_write_marks()
 	_texture.update(_image)
 	_close_faces()
 	_flash = 0.32
@@ -231,7 +422,10 @@ func _close_faces() -> void:
 		for j in groups[id].size():
 			var p: Vector3i = groups[id][j]
 			cap.multimesh.set_instance_transform(j, Transform3D(Basis.IDENTITY, _center(p)-_rest[id]))
-			cap.multimesh.set_instance_color(j,cells[p].srgb_to_linear().darkened(0.18))
+			var tint := cells[p]
+			if _paper:
+				tint = FoldlingSurface.INKS.get(_paper.damage.get(paper_id(p),""),tint)
+			cap.multimesh.set_instance_color(j,tint.srgb_to_linear().darkened(0.18))
 
 func _pivot(id: String) -> Vector3:
 	var i := _names.find(id)
@@ -252,28 +446,26 @@ func animate(a, dt: float) -> void:
 	_warning = charging
 	_release = move_toward(_release,0.0,dt*4.5)
 	_flash = move_toward(_flash,0.0,dt*2.6)
-	_fold_time = maxf(0.0,_fold_time-dt)
 	var fire := _release*_release
 	var frozen := 1.0 if state == "frozen" else (-1.0 if state == "dried" else 0.0)
 	var breath := 1.0 + 0.13*sin(t*3.0)
 	var rot := Vector3(-wind*0.09+fire*0.2,0.0,0.0)
 	var stretch := Vector3.ONE
 	var rise := 0.0
-	var fold := 0.0
 	var h := _extent.y
 	if a.stagger > 0.0:
 		rot.z += 0.06*sin(t*24.0)
 	if _model.begins_with("foldling_"):
+		breath = 0.3
 		if mem.get("fold_target","") != "":
-			fold = clampf(1.0-(float(mem.fold_at)-age)/0.4,0.0,1.0)
-		fold = maxf(fold,_fold_time/0.22)
-		rot.y += fold*1.18
-		stretch.x *= 1.0-0.55*fold
-		stretch.z *= 1.0-0.25*fold
+			breath = 1.0
+		if float(mem.get("wet",0.0))>age:
+			frozen = -0.25
 		if float(mem.get("burn_until",0.0))>age:
 			wind = maxf(wind,0.35 + 0.14*sin(t*19.0))
 	match _model:
 		"ink_drop", "great_ink_drop", "ink_drops":
+			_ink.step(a,dt,state)
 			# Compress before springing and ripple for 0.4 s upon landing.
 			breath = 0.6 + 0.04 * roundf(3.5*sin(t*TAU/2.4))
 			var hop := float(mem.get("hop",0.0))-age
@@ -287,15 +479,33 @@ func animate(a, dt: float) -> void:
 				squash = 0.25*(1.0-hop/0.12)
 			elif landed<0.4:
 				squash = 0.13*sin(3.0*TAU*landed)*(1.0-landed/0.4)
+			match state:
+				"pooled":
+					squash = 0.28
+					breath *= 0.42
+				"regather":
+					var wave := _ink.gather_wave()
+					squash = 0.21*wave
+					breath = 0.65 + 0.75*wave
+				"merge","gather":
+					breath += 0.31+0.12*sin(t*14.0)
+				"coil":
+					breath += wind
+				"held":
+					squash = -0.27+0.06*sin(age*15)
 			if frozen != 0.0:
 				squash = 0.0
 			stretch = Vector3(1.0+0.56*squash,1.0-squash,1.0+0.56*squash)
-			if state == "gather":
+			if state in ["gather","merge"]:
 				stretch.z *= 1.26
+			var volume_scale := 1.0
 			if _model == "great_ink_drop":
-				stretch *= pow(float(mem.get("units",6))/6.0, 1.0/3.0)
-			rot.x = 0.0
-			rise = (stretch.y-1.0)*h*0.5
+				volume_scale = pow(maxf(1.0,float(mem.get("units",6)))/6.0,1.0/3.0)
+			rot.x = -0.18*wind if state=="coil" else 0.0
+			# Shift only for the cosmetic compression, never for the physical size.
+			if state not in ["held","leap"]:
+				rise = (stretch.y-1.0)*h*volume_scale*0.5
+			stretch *= volume_scale
 		"foldling_crane", "glyph_moth":
 			rot.z = 0.13*sin(t*4.0)
 			rot.x += 0.065*cos(t*7.0)
@@ -356,16 +566,16 @@ func animate(a, dt: float) -> void:
 			"foldling_crane":
 				if id.begins_with("wing"):
 					pivot = _pivot("body")
-					axis.z = side*(0.57*sin(t*8.3) - 0.19 + 0.44*wind - 0.65*fire + 0.65*fold)
+					axis.z = side*(0.57*sin(t*TAU*3.0) - 0.19 + 0.44*wind - 0.65*fire)
 				elif id == "neck_head":
 					pivot = _pivot("body")
-					axis.x = 0.08*cos(t*8.3) + fire*0.28
+					axis.x = 0.08*cos(t*TAU*3.0) + fire*0.28
 				elif id == "tail":
-					axis.x = -0.13*cos(t*8.3)
+					axis.x = -0.13*cos(t*TAU*3.0)
 			"foldling_sheet":
 				pivot = Vector3.ZERO
-				axis.y = side*(0.24*sin(t*6) + fold*1.15)
-				axis.x = signf(p.y)*fold*0.9
+				axis.y = side*0.24*sin(t*6)
+				axis.x = signf(p.y)*0.09*sin(t*4)
 			"foldling_frog":
 				if id.begins_with("hind"):
 					axis.x = -wind*0.35+0.5*fire
@@ -401,6 +611,8 @@ func animate(a, dt: float) -> void:
 				if id.begins_with("eye"):
 					size.y = 1.0-0.9*pow(maxf(0.0,cos(t*2.8)),150.0)
 				elif id=="jar":
+					var tint: Color = mem.get("potion_tint", Color.TRANSPARENT)
+					node.set_instance_shader_parameter("potion",Vector4(tint.r,tint.g,tint.b,tint.a))
 					size *= 1.0+0.04*sin(6*t)+0.055*float(mem.get("meals",[]).size())
 				elif id=="charm":
 					axis.z = 0.19*sin(5*t)
@@ -498,3 +710,7 @@ func animate(a, dt: float) -> void:
 		var basis_delta := Basis.from_euler(axis).scaled_local(size)
 		node.transform = Transform3D(basis_delta, pivot + basis_delta*(p-pivot) + offset)
 		node.set_instance_shader_parameter("effects",Vector4(wind+fire,_flash,frozen,glint))
+	if a is Object and a.has_method("drive_joints"):
+		a.drive_joints(dt)
+	if _paper:
+		_paper.step(self,mem,age)
