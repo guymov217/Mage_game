@@ -49,6 +49,7 @@ uniform float fade = 1.0;
 uniform float soft = 1.0;
 uniform float hot = 0.0;
 uniform float sat = 1.0;
+uniform vec3 ink_blot = vec3(0.0);
 varying vec3 part_col;
 void vertex() {
 	part_col = COLOR.rgb;
@@ -62,6 +63,12 @@ void fragment() {
 	vec3 cs = pow(max(part_col, vec3(0.0)), vec3(sat));
 	float m = max(max(cs.r, cs.g), max(cs.b, 0.02));
 	ALBEDO = cs * tint.rgb * energy / sqrt(m) + vec3(hot) * pow(clamp(across, 0.0, 1.0), 8.0);
+	if (ink_blot.x > 0.0) {
+		float t = UV.x / ink_blot.x;
+		float width = mix(ink_blot.y, ink_blot.z, fract(floor(t) * 0.618034));
+		float dist = abs(fract(t) - 0.5) * ink_blot.x - width * 0.5;
+		a *= smoothstep(-0.003, 0.003, dist);
+	}
 	ALPHA = clamp(a * tint.a * fade, 0.0, 1.0);
 }
 """
@@ -334,6 +341,14 @@ func _build_nodes() -> void:
 	_apply()
 
 
+## Ink interrupts the light along the ribbon's arc length. The original pen
+## samples stay intact for the recognizer, which applies the accuracy penalty.
+func set_ink_blot(blot: Vector3) -> void:
+	if _core_mat != null:
+		_core_mat.set_shader_parameter("ink_blot", blot)
+		_halo_mat.set_shader_parameter("ink_blot", blot)
+
+
 func _apply() -> void:
 	if _core_mat == null:
 		return
@@ -364,6 +379,7 @@ static func ribbon(points: Array, half_w: float, colors: PackedColorArray = Pack
 	var uvs := PackedVector2Array()
 	var cols := PackedColorArray()
 	var idx := PackedInt32Array()
+	var u := 0.0
 	for i in n:
 		var p: Vector3 = points[i]
 		var d_in := (p - (points[i - 1] as Vector3)) if i > 0 else ((points[1] as Vector3) - p)
@@ -378,7 +394,8 @@ static func ribbon(points: Array, half_w: float, colors: PackedColorArray = Pack
 		var off := Vector3(miter.x, miter.y, 0.0) * half_w * len_k
 		verts.append(p - off)
 		verts.append(p + off)
-		var u := float(i) / float(n - 1)
+		if i > 0:
+			u += d_in.length()
 		uvs.append(Vector2(u, 0.0))
 		uvs.append(Vector2(u, 1.0))
 		var c := colors[i] if i < colors.size() else Color.WHITE

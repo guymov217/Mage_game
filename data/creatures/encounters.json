@@ -1,0 +1,1097 @@
+{
+ "_about": "Academy trials in chapter order. SI units. Lift and distance are center height and start range. Zero lift means grounded. See DESIGN, מבחני האקדמיה and הבסטיארי הקסום.",
+ "encounters": [
+  {
+   "id": "ink_drops",
+   "boss": false,
+   "hints": [
+    "fire",
+    "water",
+    "earth"
+   ],
+   "lesson": "Scatter the swarm. Dry the ink with fire or wash it away.",
+   "stats": {
+    "chapter": {
+     "value": 1,
+     "doc": "הבסטיארי הקסום / יצורים",
+     "impl": false
+    },
+    "mass": {
+     "value": 1.2,
+     "doc": "הבסטיארי הקסום / יצורים",
+     "impl": true
+    },
+    "speed": {
+     "value": 1.7,
+     "doc": "הבסטיארי הקסום / יצורים",
+     "impl": true
+    },
+    "lift": {
+     "value": 0,
+     "doc": "הבסטיארי הקסום / יצורים",
+     "impl": true
+    },
+    "interval": {
+     "value": 2.2,
+     "doc": "הבסטיארי הקסום / יצורים",
+     "impl": true
+    },
+    "reach": {
+     "value": 1.6,
+     "doc": "הבסטיארי הקסום / יצורים",
+     "impl": true
+    },
+    "windup": {
+     "value": 0.55,
+     "doc": "הבסטיארי הקסום / יצורים",
+     "impl": true
+    },
+    "distance": {
+     "value": 5,
+     "doc": "הבסטיארי הקסום / יצורים",
+     "impl": true
+    },
+    "radius": {
+     "value": 0.12,
+     "doc": "הבסטיארי הקסום / יצורים",
+     "impl": true
+    }
+   }
+  },
+  {
+   "id": "foldling_crane",
+   "boss": false,
+   "hints": [
+    "air",
+    "fire",
+    "ice"
+   ],
+   "lesson": "Blow the page open with air. Burn the exposed sheet.",
+   "stats": {
+    "chapter": {
+     "value": 1,
+     "doc": "הבסטיארי הקסום / יצורים",
+     "impl": false
+    },
+    "mass": {
+     "value": 1.8,
+     "doc": "הבסטיארי הקסום / יצורים",
+     "impl": true
+    },
+    "speed": {
+     "value": 3.5,
+     "doc": "הבסטיארי הקסום / יצורים",
+     "impl": true
+    },
+    "lift": {
+     "value": 3.5,
+     "doc": "הבסטיארי הקסום / יצורים",
+     "impl": true
+    },
+    "interval": {
+     "value": 2.8,
+     "doc": "הבסטיארי הקסום / יצורים",
+     "impl": true
+    },
+    "reach": {
+     "value": 4,
+     "doc": "הבסטיארי הקסום / יצורים",
+     "impl": true
+    },
+    "windup": {
+     "value": 0.62,
+     "doc": "הבסטיארי הקסום / יצורים",
+     "impl": true
+    },
+    "distance": {
+     "value": 6,
+     "doc": "הבסטיארי הקסום / יצורים",
+     "impl": true
+    },
+    "radius": {
+     "value": 0.7,
+     "doc": "הבסטיארי הקסום / יצורים",
+     "impl": true
+    }
+   }
+  },
+  {
+   "id": "root_lurker",
+   "boss": false,
+   "hints": [
+    "fire",
+    "levitation"
+   ],
+   "lesson": "Fire cuts through roots. Levitate to escape their grip.",
+   "stats": {
+    "chapter": {
+     "value": 2,
+     "doc": "הבסטיארי הקסום / יצורים",
+     "impl": false
+    },
+    "mass": {
+     "value": 36,
+     "doc": "הבסטיארי הקסום / יצורים",
+     "impl": true
+    },
+    "speed": {
+     "value": 1.5,
+     "doc": "הבסטיארי הקסום / יצורים",
+     "impl": true
+    },
+    "lift": {
+     "value": 0,
+     "doc": "הבסטיארי הקסום / יצורים",
+     "impl": true
+    },
+    "interval": {
+     "value": 3,
+     "doc": "הבסטיארי הקסום / יצורים",
+     "impl": true
+    },
+    "reach": {
+     "value": 4.5,
+     "doc": "הבסטיארי הקסום / יצורים",
+     "impl": true
+    },
+    "windup": {
+     "value": 0.73,
+     "doc": "הבסטיארי הקסום / יצורים",
+     "impl": true
+    },
+    "distance": {
+     "value": 5,
+     "doc": "הבסטיארי הקסום / יצורים",
+     "impl": true
+    },
+    "radius": {
+     "value": 0.98,
+     "doc": "הבסטיארי הקסום / יצורים",
+     "impl": true
+    }
+   }
+  },
+  {
+   "id": "pot_heart",
+   "boss": true,
+   "hints": [
+    "telekinesis",
+    "earth",
+    "fire"
+   ],
+   "lesson": "Lift a root, break the glass, then strike the heart.",
+   "stats": {
+    "chapter": {
+     "value": 2,
+     "doc": "הבסטיארי הקסום / בוסים",
+     "impl": false
+    },
+    "mass": {
+     "value": 300,
+     "doc": "הבסטיארי הקסום / בוסים",
+     "impl": true
+    },
+    "speed": {
+     "value": 0,
+     "doc": "הבסטיארי הקסום / בוסים",
+     "impl": true
+    },
+    "lift": {
+     "value": 0,
+     "doc": "הבסטיארי הקסום / בוסים",
+     "impl": true
+    },
+    "interval": {
+     "value": 4.8,
+     "doc": "הבסטיארי הקסום / בוסים",
+     "impl": true
+    },
+    "reach": {
+     "value": 13,
+     "doc": "הבסטיארי הקסום / בוסים",
+     "impl": true
+    },
+    "windup": {
+     "value": 0.93,
+     "doc": "הבסטיארי הקסום / בוסים",
+     "impl": true
+    },
+    "distance": {
+     "value": 10,
+     "doc": "הבסטיארי הקסום / בוסים",
+     "impl": true
+    },
+    "radius": {
+     "value": 3.263,
+     "doc": "הבסטיארי הקסום / בוסים",
+     "impl": true
+    }
+   }
+  },
+  {
+   "id": "mirror_shard",
+   "boss": false,
+   "hints": [
+    "earth",
+    "sound"
+   ],
+   "lesson": "Earth and sound shatter glass. Watch your reflections.",
+   "stats": {
+    "chapter": {
+     "value": 3,
+     "doc": "הבסטיארי הקסום / יצורים",
+     "impl": false
+    },
+    "mass": {
+     "value": 9,
+     "doc": "הבסטיארי הקסום / יצורים",
+     "impl": true
+    },
+    "speed": {
+     "value": 2.1,
+     "doc": "הבסטיארי הקסום / יצורים",
+     "impl": true
+    },
+    "lift": {
+     "value": 1.4,
+     "doc": "הבסטיארי הקסום / יצורים",
+     "impl": true
+    },
+    "interval": {
+     "value": 3,
+     "doc": "הבסטיארי הקסום / יצורים",
+     "impl": true
+    },
+    "reach": {
+     "value": 8,
+     "doc": "הבסטיארי הקסום / יצורים",
+     "impl": true
+    },
+    "windup": {
+     "value": 0.6,
+     "doc": "הבסטיארי הקסום / יצורים",
+     "impl": true
+    },
+    "distance": {
+     "value": 6,
+     "doc": "הבסטיארי הקסום / יצורים",
+     "impl": true
+    },
+    "radius": {
+     "value": 0.636,
+     "doc": "הבסטיארי הקסום / יצורים",
+     "impl": true
+    }
+   }
+  },
+  {
+   "id": "devouring_cloud",
+   "boss": true,
+   "hints": [
+    "water",
+    "fire"
+   ],
+   "lesson": "Starve the storm, then combine water and fire.",
+   "stats": {
+    "chapter": {
+     "value": 3,
+     "doc": "הבסטיארי הקסום / בוסים",
+     "impl": false
+    },
+    "mass": {
+     "value": 135,
+     "doc": "הבסטיארי הקסום / בוסים",
+     "impl": true
+    },
+    "speed": {
+     "value": 1.3,
+     "doc": "הבסטיארי הקסום / בוסים",
+     "impl": true
+    },
+    "lift": {
+     "value": 4.9,
+     "doc": "הבסטיארי הקסום / בוסים",
+     "impl": true
+    },
+    "interval": {
+     "value": 4,
+     "doc": "הבסטיארי הקסום / בוסים",
+     "impl": true
+    },
+    "reach": {
+     "value": 13,
+     "doc": "הבסטיארי הקסום / בוסים",
+     "impl": true
+    },
+    "windup": {
+     "value": 0.81,
+     "doc": "הבסטיארי הקסום / בוסים",
+     "impl": true
+    },
+    "distance": {
+     "value": 10,
+     "doc": "הבסטיארי הקסום / בוסים",
+     "impl": true
+    },
+    "radius": {
+     "value": 4.002,
+     "doc": "הבסטיארי הקסום / בוסים",
+     "impl": true
+    }
+   }
+  },
+  {
+   "id": "rune_snake",
+   "boss": false,
+   "hints": [
+    "water",
+    "fire",
+    "earth"
+   ],
+   "lesson": "Counter the first stone. A hit to the middle divides the chain.",
+   "stats": {
+    "chapter": {
+     "value": 4,
+     "doc": "הבסטיארי הקסום / יצורים",
+     "impl": false
+    },
+    "mass": {
+     "value": 21,
+     "doc": "הבסטיארי הקסום / יצורים",
+     "impl": true
+    },
+    "speed": {
+     "value": 2,
+     "doc": "הבסטיארי הקסום / יצורים",
+     "impl": true
+    },
+    "lift": {
+     "value": 1.34,
+     "doc": "הבסטיארי הקסום / יצורים",
+     "impl": true
+    },
+    "interval": {
+     "value": 3,
+     "doc": "הבסטיארי הקסום / יצורים",
+     "impl": true
+    },
+    "reach": {
+     "value": 8,
+     "doc": "הבסטיארי הקסום / יצורים",
+     "impl": true
+    },
+    "windup": {
+     "value": 0.55,
+     "doc": "הבסטיארי הקסום / יצורים",
+     "impl": true
+    },
+    "distance": {
+     "value": 6,
+     "doc": "הבסטיארי הקסום / יצורים",
+     "impl": true
+    },
+    "radius": {
+     "value": 0.7,
+     "doc": "הבסטיארי הקסום / יצורים",
+     "impl": true
+    }
+   }
+  },
+  {
+   "id": "star_grain",
+   "boss": false,
+   "hints": [
+    "arcane",
+    "telekinesis"
+   ],
+   "lesson": "Arcane breaks the orbit. Telekinesis throws the stars.",
+   "stats": {
+    "chapter": {
+     "value": 4,
+     "doc": "הבסטיארי הקסום / יצורים",
+     "impl": false
+    },
+    "mass": {
+     "value": 2,
+     "doc": "הבסטיארי הקסום / יצורים",
+     "impl": true
+    },
+    "speed": {
+     "value": 2.1,
+     "doc": "הבסטיארי הקסום / יצורים",
+     "impl": true
+    },
+    "lift": {
+     "value": 1.65,
+     "doc": "הבסטיארי הקסום / יצורים",
+     "impl": true
+    },
+    "interval": {
+     "value": 3.4,
+     "doc": "הבסטיארי הקסום / יצורים",
+     "impl": true
+    },
+    "reach": {
+     "value": 9,
+     "doc": "הבסטיארי הקסום / יצורים",
+     "impl": true
+    },
+    "windup": {
+     "value": 0.72,
+     "doc": "הבסטיארי הקסום / יצורים",
+     "impl": true
+    },
+    "distance": {
+     "value": 6,
+     "doc": "הבסטיארי הקסום / יצורים",
+     "impl": true
+    },
+    "radius": {
+     "value": 0.469,
+     "doc": "הבסטיארי הקסום / יצורים",
+     "impl": true
+    }
+   }
+  },
+  {
+   "id": "open_tome",
+   "boss": true,
+   "hints": [
+    "fire",
+    "earth"
+   ],
+   "lesson": "Burn the bookmark before striking the cover.",
+   "stats": {
+    "chapter": {
+     "value": 4,
+     "doc": "הבסטיארי הקסום / בוסים",
+     "impl": false
+    },
+    "mass": {
+     "value": 200,
+     "doc": "הבסטיארי הקסום / בוסים",
+     "impl": true
+    },
+    "speed": {
+     "value": 0.85,
+     "doc": "הבסטיארי הקסום / בוסים",
+     "impl": true
+    },
+    "lift": {
+     "value": 3.5,
+     "doc": "הבסטיארי הקסום / בוסים",
+     "impl": true
+    },
+    "interval": {
+     "value": 4.6,
+     "doc": "הבסטיארי הקסום / בוסים",
+     "impl": true
+    },
+    "reach": {
+     "value": 12,
+     "doc": "הבסטיארי הקסום / בוסים",
+     "impl": true
+    },
+    "windup": {
+     "value": 0.93,
+     "doc": "הבסטיארי הקסום / בוסים",
+     "impl": true
+    },
+    "distance": {
+     "value": 10,
+     "doc": "הבסטיארי הקסום / בוסים",
+     "impl": true
+    },
+    "radius": {
+     "value": 3.228,
+     "doc": "הבסטיארי הקסום / בוסים",
+     "impl": true
+    }
+   }
+  },
+  {
+   "id": "mana_leech",
+   "boss": false,
+   "hints": [
+    "fire"
+   ],
+   "lesson": "Change hands, raise your ward or burn the leech.",
+   "stats": {
+    "chapter": {
+     "value": 5,
+     "doc": "הבסטיארי הקסום / יצורים",
+     "impl": false
+    },
+    "mass": {
+     "value": 0.7,
+     "doc": "הבסטיארי הקסום / יצורים",
+     "impl": true
+    },
+    "speed": {
+     "value": 2.4,
+     "doc": "הבסטיארי הקסום / יצורים",
+     "impl": true
+    },
+    "lift": {
+     "value": 0,
+     "doc": "הבסטיארי הקסום / יצורים",
+     "impl": true
+    },
+    "interval": {
+     "value": 2.6,
+     "doc": "הבסטיארי הקסום / יצורים",
+     "impl": true
+    },
+    "reach": {
+     "value": 3.7,
+     "doc": "הבסטיארי הקסום / יצורים",
+     "impl": true
+    },
+    "windup": {
+     "value": 0.65,
+     "doc": "הבסטיארי הקסום / יצורים",
+     "impl": true
+    },
+    "distance": {
+     "value": 4,
+     "doc": "הבסטיארי הקסום / יצורים",
+     "impl": true
+    },
+    "radius": {
+     "value": 0.204,
+     "doc": "הבסטיארי הקסום / יצורים",
+     "impl": true
+    }
+   }
+  },
+  {
+   "id": "lantern_eater",
+   "boss": false,
+   "hints": [
+    "light",
+    "fire"
+   ],
+   "lesson": "Light reveals the outline. Strike while it is stunned.",
+   "stats": {
+    "chapter": {
+     "value": 5,
+     "doc": "הבסטיארי הקסום / יצורים",
+     "impl": false
+    },
+    "mass": {
+     "value": 16,
+     "doc": "הבסטיארי הקסום / יצורים",
+     "impl": true
+    },
+    "speed": {
+     "value": 2,
+     "doc": "הבסטיארי הקסום / יצורים",
+     "impl": true
+    },
+    "lift": {
+     "value": 1.24,
+     "doc": "הבסטיארי הקסום / יצורים",
+     "impl": true
+    },
+    "interval": {
+     "value": 3.7,
+     "doc": "הבסטיארי הקסום / יצורים",
+     "impl": true
+    },
+    "reach": {
+     "value": 7,
+     "doc": "הבסטיארי הקסום / יצורים",
+     "impl": true
+    },
+    "windup": {
+     "value": 0.78,
+     "doc": "הבסטיארי הקסום / יצורים",
+     "impl": true
+    },
+    "distance": {
+     "value": 6,
+     "doc": "הבסטיארי הקסום / יצורים",
+     "impl": true
+    },
+    "radius": {
+     "value": 0.944,
+     "doc": "הבסטיארי הקסום / יצורים",
+     "impl": true
+    }
+   }
+  },
+  {
+   "id": "ink_whale",
+   "boss": true,
+   "hints": [
+    "ice",
+    "fire",
+    "earth"
+   ],
+   "lesson": "Seal the ink pools with frost or flame. Watch the last opening.",
+   "stats": {
+    "chapter": {
+     "value": 5,
+     "doc": "הבסטיארי הקסום / בוסים",
+     "impl": false
+    },
+    "mass": {
+     "value": 400,
+     "doc": "הבסטיארי הקסום / בוסים",
+     "impl": true
+    },
+    "speed": {
+     "value": 2,
+     "doc": "הבסטיארי הקסום / בוסים",
+     "impl": true
+    },
+    "lift": {
+     "value": 4.54,
+     "doc": "הבסטיארי הקסום / בוסים",
+     "impl": true
+    },
+    "interval": {
+     "value": 4.8,
+     "doc": "הבסטיארי הקסום / בוסים",
+     "impl": true
+    },
+    "reach": {
+     "value": 14,
+     "doc": "הבסטיארי הקסום / בוסים",
+     "impl": true
+    },
+    "windup": {
+     "value": 0.95,
+     "doc": "הבסטיארי הקסום / בוסים",
+     "impl": true
+    },
+    "distance": {
+     "value": 10,
+     "doc": "הבסטיארי הקסום / בוסים",
+     "impl": true
+    },
+    "radius": {
+     "value": 4.371,
+     "doc": "הבסטיארי הקסום / בוסים",
+     "impl": true
+    }
+   }
+  },
+  {
+   "id": "glyph_moth",
+   "boss": false,
+   "hints": [
+    "air",
+    "light",
+    "fire"
+   ],
+   "lesson": "Draw short symbols or scatter the moths with air.",
+   "stats": {
+    "chapter": {
+     "value": 6,
+     "doc": "הבסטיארי הקסום / יצורים",
+     "impl": false
+    },
+    "mass": {
+     "value": 0.18,
+     "doc": "הבסטיארי הקסום / יצורים",
+     "impl": true
+    },
+    "speed": {
+     "value": 2.8,
+     "doc": "הבסטיארי הקסום / יצורים",
+     "impl": true
+    },
+    "lift": {
+     "value": 1.6,
+     "doc": "הבסטיארי הקסום / יצורים",
+     "impl": true
+    },
+    "interval": {
+     "value": 2.2,
+     "doc": "הבסטיארי הקסום / יצורים",
+     "impl": true
+    },
+    "reach": {
+     "value": 4,
+     "doc": "הבסטיארי הקסום / יצורים",
+     "impl": true
+    },
+    "windup": {
+     "value": 0.42,
+     "doc": "הבסטיארי הקסום / יצורים",
+     "impl": true
+    },
+    "distance": {
+     "value": 4,
+     "doc": "הבסטיארי הקסום / יצורים",
+     "impl": true
+    },
+    "radius": {
+     "value": 0.182,
+     "doc": "הבסטיארי הקסום / יצורים",
+     "impl": true
+    }
+   }
+  },
+  {
+   "id": "moth_mother",
+   "boss": true,
+   "hints": [
+    "water",
+    "air"
+   ],
+   "lesson": "Use a short water glyph to put out the lantern.",
+   "stats": {
+    "chapter": {
+     "value": 6,
+     "doc": "הבסטיארי הקסום / בוסים",
+     "impl": false
+    },
+    "mass": {
+     "value": 85,
+     "doc": "הבסטיארי הקסום / בוסים",
+     "impl": true
+    },
+    "speed": {
+     "value": 1.3,
+     "doc": "הבסטיארי הקסום / בוסים",
+     "impl": true
+    },
+    "lift": {
+     "value": 3.23,
+     "doc": "הבסטיארי הקסום / בוסים",
+     "impl": true
+    },
+    "interval": {
+     "value": 4.7,
+     "doc": "הבסטיארי הקסום / בוסים",
+     "impl": true
+    },
+    "reach": {
+     "value": 13,
+     "doc": "הבסטיארי הקסום / בוסים",
+     "impl": true
+    },
+    "windup": {
+     "value": 0.9,
+     "doc": "הבסטיארי הקסום / בוסים",
+     "impl": true
+    },
+    "distance": {
+     "value": 9,
+     "doc": "הבסטיארי הקסום / בוסים",
+     "impl": true
+    },
+    "radius": {
+     "value": 2.31,
+     "doc": "הבסטיארי הקסום / בוסים",
+     "impl": true
+    }
+   }
+  },
+  {
+   "id": "wandering_echo",
+   "boss": false,
+   "hints": [
+    "sound"
+   ],
+   "lesson": "Silence the echo with sound or cancel a spell close to it.",
+   "stats": {
+    "chapter": {
+     "value": 7,
+     "doc": "הבסטיארי הקסום / יצורים",
+     "impl": false
+    },
+    "mass": {
+     "value": 3,
+     "doc": "הבסטיארי הקסום / יצורים",
+     "impl": true
+    },
+    "speed": {
+     "value": 1.2,
+     "doc": "הבסטיארי הקסום / יצורים",
+     "impl": true
+    },
+    "lift": {
+     "value": 1.62,
+     "doc": "הבסטיארי הקסום / יצורים",
+     "impl": true
+    },
+    "interval": {
+     "value": 2.8,
+     "doc": "הבסטיארי הקסום / יצורים",
+     "impl": true
+    },
+    "reach": {
+     "value": 10,
+     "doc": "הבסטיארי הקסום / יצורים",
+     "impl": true
+    },
+    "windup": {
+     "value": 0.52,
+     "doc": "הבסטיארי הקסום / יצורים",
+     "impl": true
+    },
+    "distance": {
+     "value": 6,
+     "doc": "הבסטיארי הקסום / יצורים",
+     "impl": true
+    },
+    "radius": {
+     "value": 0.767,
+     "doc": "הבסטיארי הקסום / יצורים",
+     "impl": true
+    }
+   }
+  },
+  {
+   "id": "alchemy_toad",
+   "boss": false,
+   "hints": [
+    "fire",
+    "earth",
+    "air"
+   ],
+   "lesson": "Land three spells in quick succession to overload the potion.",
+   "stats": {
+    "chapter": {
+     "value": 7,
+     "doc": "הבסטיארי הקסום / יצורים",
+     "impl": false
+    },
+    "mass": {
+     "value": 31,
+     "doc": "הבסטיארי הקסום / יצורים",
+     "impl": true
+    },
+    "speed": {
+     "value": 1.9,
+     "doc": "הבסטיארי הקסום / יצורים",
+     "impl": true
+    },
+    "lift": {
+     "value": 0,
+     "doc": "הבסטיארי הקסום / יצורים",
+     "impl": true
+    },
+    "interval": {
+     "value": 2.8,
+     "doc": "הבסטיארי הקסום / יצורים",
+     "impl": true
+    },
+    "reach": {
+     "value": 8,
+     "doc": "הבסטיארי הקסום / יצורים",
+     "impl": true
+    },
+    "windup": {
+     "value": 0.65,
+     "doc": "הבסטיארי הקסום / יצורים",
+     "impl": true
+    },
+    "distance": {
+     "value": 5,
+     "doc": "הבסטיארי הקסום / יצורים",
+     "impl": true
+    },
+    "radius": {
+     "value": 0.725,
+     "doc": "הבסטיארי הקסום / יצורים",
+     "impl": true
+    }
+   }
+  },
+  {
+   "id": "mirror_double",
+   "boss": true,
+   "hints": [
+    "fire",
+    "water",
+    "ice"
+   ],
+   "lesson": "Counter the spells in the reflection. Change your rhythm.",
+   "stats": {
+    "chapter": {
+     "value": 7,
+     "doc": "הבסטיארי הקסום / בוסים",
+     "impl": false
+    },
+    "mass": {
+     "value": 65,
+     "doc": "הבסטיארי הקסום / בוסים",
+     "impl": true
+    },
+    "speed": {
+     "value": 2.1,
+     "doc": "הבסטיארי הקסום / בוסים",
+     "impl": true
+    },
+    "lift": {
+     "value": 0,
+     "doc": "הבסטיארי הקסום / בוסים",
+     "impl": true
+    },
+    "interval": {
+     "value": 3.2,
+     "doc": "הבסטיארי הקסום / בוסים",
+     "impl": true
+    },
+    "reach": {
+     "value": 12,
+     "doc": "הבסטיארי הקסום / בוסים",
+     "impl": true
+    },
+    "windup": {
+     "value": 0.72,
+     "doc": "הבסטיארי הקסום / בוסים",
+     "impl": true
+    },
+    "distance": {
+     "value": 7,
+     "doc": "הבסטיארי הקסום / בוסים",
+     "impl": true
+    },
+    "radius": {
+     "value": 1.022,
+     "doc": "הבסטיארי הקסום / בוסים",
+     "impl": true
+    }
+   }
+  },
+  {
+   "id": "living_bell",
+   "boss": false,
+   "hints": [
+    "ice",
+    "earth"
+   ],
+   "lesson": "Freeze the clapper, then strike between rings.",
+   "stats": {
+    "chapter": {
+     "value": 8,
+     "doc": "הבסטיארי הקסום / יצורים",
+     "impl": false
+    },
+    "mass": {
+     "value": 80,
+     "doc": "הבסטיארי הקסום / יצורים",
+     "impl": true
+    },
+    "speed": {
+     "value": 0,
+     "doc": "הבסטיארי הקסום / יצורים",
+     "impl": true
+    },
+    "lift": {
+     "value": 2.75,
+     "doc": "הבסטיארי הקסום / יצורים",
+     "impl": true
+    },
+    "interval": {
+     "value": 4,
+     "doc": "הבסטיארי הקסום / יצורים",
+     "impl": true
+    },
+    "reach": {
+     "value": 8,
+     "doc": "הבסטיארי הקסום / יצורים",
+     "impl": true
+    },
+    "windup": {
+     "value": 0.7,
+     "doc": "הבסטיארי הקסום / יצורים",
+     "impl": true
+    },
+    "distance": {
+     "value": 6,
+     "doc": "הבסטיארי הקסום / יצורים",
+     "impl": true
+    },
+    "radius": {
+     "value": 1.591,
+     "doc": "הבסטיארי הקסום / יצורים",
+     "impl": true
+    }
+   }
+  },
+  {
+   "id": "forgotten_lecturer",
+   "boss": true,
+   "hints": [
+    "fire",
+    "earth"
+   ],
+   "lesson": "Complete the symbol on the board before your teacher.",
+   "stats": {
+    "chapter": {
+     "value": 8,
+     "doc": "הבסטיארי הקסום / בוסים",
+     "impl": false
+    },
+    "mass": {
+     "value": 40,
+     "doc": "הבסטיארי הקסום / בוסים",
+     "impl": true
+    },
+    "speed": {
+     "value": 0.5,
+     "doc": "הבסטיארי הקסום / בוסים",
+     "impl": true
+    },
+    "lift": {
+     "value": 1.7,
+     "doc": "הבסטיארי הקסום / בוסים",
+     "impl": true
+    },
+    "interval": {
+     "value": 5.25,
+     "doc": "הבסטיארי הקסום / בוסים",
+     "impl": true
+    },
+    "reach": {
+     "value": 13,
+     "doc": "הבסטיארי הקסום / בוסים",
+     "impl": true
+    },
+    "windup": {
+     "value": 1.55,
+     "doc": "הבסטיארי הקסום / בוסים",
+     "impl": true
+    },
+    "distance": {
+     "value": 8,
+     "doc": "הבסטיארי הקסום / בוסים",
+     "impl": true
+    },
+    "radius": {
+     "value": 1.74,
+     "doc": "הבסטיארי הקסום / בוסים",
+     "impl": true
+    }
+   }
+  }
+ ],
+ "balance": {
+  "spell_impulse": {
+   "value": 12,
+   "doc": "הבסטיארי הקסום / כללים לכל היצורים",
+   "impl": true
+  },
+  "enemy_impulse": {
+   "value": 24,
+   "doc": "הבסטיארי הקסום / כללים לכל היצורים",
+   "impl": true
+  },
+  "push_multiplier": {
+   "value": 1.6,
+   "doc": "הבסטיארי הקסום / כללים לכל היצורים",
+   "impl": true
+  },
+  "notice_s": {
+   "value": 3.25,
+   "doc": "הבסטיארי הקסום / כללים לכל היצורים",
+   "impl": true
+  }
+ }
+}

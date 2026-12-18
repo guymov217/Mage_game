@@ -1,0 +1,22 @@
+{
+  "_about": "Ordinary bestiary behaviors. All durations in seconds, positions in meters. Base locomotion speeds and attack profiles belong to the director.",
+  "moth_line": {"value": 1.0, "doc":"הבסטיארי הקסום: עש סמלים"},
+  "moth_lure": {"value": 3.0, "doc":"הבסטיארי הקסום: עש סמלים", "impl":true},
+  "echo_delay": {"value":1.0, "doc":"הבסטיארי הקסום: הד תועה"},
+  "echo_cancel_radius": {"value":7.0, "doc":"הבסטיארי הקסום: הד תועה", "impl":true},
+  "leech_drain": {"value":3.0, "doc":"הבסטיארי הקסום: עלוקת מאנה"},
+  "leech_penalty": {"value":0.20, "doc":"הבסטיארי הקסום: עלוקת מאנה"},
+  "leech_leap": {"value":0.55, "doc":"הבסטיארי הקסום: עלוקת מאנה", "impl":true},
+  "leech_latch_radius": {"value":0.65, "doc":"הבסטיארי הקסום: עלוקת מאנה", "impl":true},
+  "snake_head": {"value":0.18, "doc":"הבסטיארי הקסום: נחש רונות (height above center as a fraction of the full model)", "impl":true},
+  "toad_capacity": {"value":3, "doc":"הבסטיארי הקסום: קרפדת אלכימיה"},
+  "toad_window": {"value":6.0, "doc":"הבסטיארי הקסום: קרפדת אלכימיה", "impl":true},
+  "root_duration": {"value":2.0, "doc":"הבסטיארי הקסום: אורב שורשים", "impl":true},
+  "root_pull": {"value":5.0, "doc":"הבסטיארי הקסום: אורב שורשים (m/s² horizontal pull)", "impl":true},
+  "bell_interval": {"value":4.0, "doc":"הבסטיארי הקסום: פעמון חי"},
+  "bell_radius": {"value":8.0, "doc":"הבסטיארי הקסום: פעמון חי"},
+  "bell_frozen": {"value":5.0, "doc":"הבסטיארי הקסום: פעמון חי", "impl":true},
+  "blackout": {"value":3.2, "doc":"הבסטיארי הקסום: אוכל פנסים", "impl":true},
+  "exposure": {"value":4.0, "doc":"הבסטיארי הקסום: אוכל פנסים", "impl":true},
+  "gravity_pulse": {"value":3.0, "doc":"הבסטיארי הקסום: גרגר כוכבים", "impl":true}
+}

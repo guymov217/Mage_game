@@ -123,10 +123,13 @@ func test_files_parse_and_design_sections() -> void:
 
 
 func test_no_bare_numbers() -> void:
-	for i in FILES.size():
+	for path: String in FILES + ["res://data/creatures/encounters.json", "res://data/creatures/boss_ai.json",
+			"res://data/creatures/creature_ai.json", "res://data/creatures/creature_spells.json"]:
 		var bad: Array[String] = []
-		_bare(_creature(i), "", bad)
-		check(bad.is_empty(), "%s: numbers without {value, doc}: %s" % [FILES[i], ", ".join(bad)])
+		var table: Variant = _json(path)
+		check(table is Dictionary, "%s parses" % path)
+		_bare(table, "", bad)
+		check(bad.is_empty(), "%s: numbers without {value, doc}: %s" % [path, ", ".join(bad)])
 
 
 func test_every_mvp_school_and_form_answered() -> void:
@@ -287,9 +290,34 @@ func test_names_in_16_languages() -> void:
 	for i in FILES.size():
 		for k: String in (_creature(i).get("names", {}) as Dictionary).keys():
 			names.append(String(_creature(i)["names"][k]))
-	eq(names.size(), 8, "creature and form names")
+	eq(names.size(), 8, "chapter one creature and form names")
+	var models: Array = _json("res://art/creatures/catalog.json")
+	for model: Dictionary in models:
+		# The existing chapter-one keys cover every drop and Foldling form.
+		if model.id in ["ink_drops", "great_ink_drop", "ink_drop"] or String(model.id).begins_with("foldling_"):
+			continue
+		names.append(model.en)
+	eq(names.size(), 25, "all 19 encounters and chapter one variants")
+	names.append_array(["Academy trials", "Retry", "Next", "Previous", "Clear", "Return", "Defeat", "Draw", "Ward", "Bestiary", "Start"])
+	eq(names.size(), 36, "creature and trial labels")
 	var cat: Dictionary = _json("res://i18n/creatures/catalog.json")
 	var listed: Array = cat.keys().filter(func(k: String) -> bool: return not k.begins_with("_"))
+	var trials: Array = _json("res://data/creatures/encounters.json").encounters
+	eq(trials.size(), 19, "nineteen trials")
+	var unique := {}
+	var bosses := 0
+	for row: Dictionary in trials:
+		unique[row.id] = true
+		bosses += int(row.boss)
+		names.append(row.lesson)
+		for k: String in row.hints:
+			if not names.has(k.capitalize()):
+				names.append(k.capitalize())
+	eq(unique.size(), 19, "unique encounter ids")
+	eq(bosses, 7, "seven bosses")
+	for key: String in listed:
+		if cat[key].kind == "notice":
+			names.append(key)
 	for n in names:
 		check(cat.has(n), "catalog has \"%s\"" % n)
 		check(not _hebrew(n), "\"%s\" is not Hebrew" % n)
@@ -305,5 +333,16 @@ func test_names_in_16_languages() -> void:
 		if not check(lex is Dictionary, "%s parses" % path):
 			continue
 		for n in names:
-			check(String((lex as Dictionary).get(n, "")) != "", "%s: \"%s\"" % [c, n])
+			var translation := String((lex as Dictionary).get(n, ""))
+			check(translation != "", "%s: missing %s" % [c, n])
+			if n.contains("%") or translation.contains("%"):
+				eq(_arguments(translation), _arguments(n), "%s format arguments: %s" % [c, n])
 		eq((lex as Dictionary).size(), names.size(), "%s carries no stray names" % c)
+
+
+func _arguments(message: String) -> String:
+	var args := ""
+	for i in message.length():
+		if message[i] == "%":
+			args += message.substr(i, 2)
+	return args

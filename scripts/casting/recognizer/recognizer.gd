@@ -1318,7 +1318,8 @@ func _strip_loops(pts: PackedVector2Array, gdiag: float) -> Dictionary:
 ## quality.mixture_min it crumbles ("מתחת ל-0.45 הקסם מתפורר"); below quality.crumble_min it backfires.
 func _quality(res: RecognitionResult, subj: RecognitionResult.Glyph, stroke: Stroke, opts: Dictionary,
 		subj_pts: PackedVector2Array = PackedVector2Array(), syms: Array = [], strict: float = 1.0) -> void:
-	var conf := subj.confidence
+	# The ink stain subtracts a fixed amount. A leech weighs the whole arm down.
+	var conf := maxf(0.0, subj.confidence * (1.0 - float(opts.get("leech", 0.0))) - float(opts.get("ink", 0.0)))
 	var clean := Tuning.f("quality.clean_min")
 	var mixture := Tuning.f("quality.mixture_min")
 	var crumble := Tuning.f("quality.crumble_min")

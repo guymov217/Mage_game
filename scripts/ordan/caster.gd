@@ -67,6 +67,8 @@ var symbols: Array = []             ## the symbols his strokes are read against 
 var last_cancel: Dictionary = {}
 var head_hit_until := -1.0          ## the clock until which a blow to his head makes the reading stricter
 var lost_hands := false
+var ink_penalty := 0.0
+var leech_penalty := 0.0
 var focus_hits := 0                 ## blows that cost him focus (tests)
 var velocity_avg := Vector3.ZERO   ## his velocity along the floor, smoothed over his gait (casting.velocity_avg_s)
 var _was_down := false
@@ -115,6 +117,9 @@ static func mvp_symbols() -> Array:
 ## What the recognizer is told about him now (the symbols he may draw, a ringing head).
 func read_opts() -> Dictionary:
 	var o := {}
+	if ink_penalty > 0.0 or leech_penalty > 0.0:
+		o["ink"] = ink_penalty
+		o["leech"] = leech_penalty
 	if not symbols.is_empty():
 		o["symbols"] = symbols
 	if head_hit():

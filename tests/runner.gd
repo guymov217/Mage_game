@@ -30,7 +30,11 @@ func run(only: String) -> void:
 			# order it worked them in, and a test's fight came out one way after one set of tests
 			# and another way after a different set (a change to one beast's test failed another
 			# beast's, and a fight between two men, further on).
+			# Keep the old scenario alive until the viewport has detached it.
+			# In Godot 4.7 the setter can otherwise release the last reference early.
+			var previous_world := get_tree().root.world_3d
 			get_tree().root.world_3d = World3D.new()
+			previous_world = null
 			# Each test draws the same random numbers every run (Godot seeds its generator afresh
 			# at start-up): a blow's chips, a bot's whims and a wound's wander are the same each
 			# time, so a test passes or fails the same way, and a failure can be run again.

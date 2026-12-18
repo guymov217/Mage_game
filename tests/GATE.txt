@@ -83,3 +83,9 @@ test_ordan_casting
 test_ordan_mana
 test_verify_phase2
 test_ordan_phase2_fixes
+test_trial_bodies
+test_trial_bosses
+test_trial_chapter
+test_trial_entry
+test_trial_ordinary
+test_trial_spells
