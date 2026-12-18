@@ -123,7 +123,10 @@ func test_a_strong_hit_topples_a_column_whole_and_it_lies_as_cover() -> void:
 	# And the camera's ball (MagisterCam.clear_k) stops short of it.
 	var k := c.magister.clear_k(Vector3(mid.x, 0.4, mid.z + 3.0), Vector3(mid.x, 0.4, mid.z - 3.0))
 	t.check(k < 0.6, "the camera's ball stops on it (k %.2f)" % k)
-	# Control: the same ray at the other column's foot side, with no fallen column between, reaches the wizard.
+	# Control: the same ray with the fallen pieces taken out of it reaches the wizard (it was aimed at him).
+	var q2 := PhysicsRayQueryParameters3D.create(from, aim + (aim - from).normalized() * 0.5, VoxelPart.LAYER_WORLD | VoxelPart.LAYER_BODY | Breakable.LAYER_RUBBLE, alive.map(func(p): return (p as CollisionObject3D).get_rid()))
+	var hit2: Dictionary = c.get_world_3d().direct_space_state.intersect_ray(q2)
+	t.check(not hit2.is_empty() and hit2.collider is VoxelPart and (hit2.collider as VoxelPart).fighter == w.f, "control: without the fallen pieces the same ray reaches him (%s)" % [hit2.get("collider")])
 	w.queue_free()
 	_done(c)
 
@@ -143,6 +146,49 @@ func test_a_wizard_it_falls_on_takes_one_capped_blow() -> void:
 	var J := float(r.crushed.get(w.f.get_instance_id(), 0.0))
 	t.check(J > 0.0 and J <= Tuning.f("cover.topple_hit_J_max") + 0.001, "one blow, held to cover.topple_hit_J_max (%.1f N s)" % J)
 	t.eq(landed.size(), 1, "it landed once, through HitQueue")
+	_done(c)
+
+
+## (Verifier P3-1: the cap was never reached, the shaft met the wizard as a post of infinite mass and its speed was read
+## after the solver had stopped it.) The top of the shaft on a wizard 3.3 m out strikes harder than the cap: the blow is
+## held to it, lands once, he is put on the ground and pushed, and he lives.
+func test_the_top_of_a_column_strikes_hard_held_to_the_cap() -> void:
+	var c := Courtyard.open(self, true)
+	await _steps(2)
+	var col: Breakable = c.columns[0]
+	var at := col.global_position + FALL * 3.3
+	var w := Wizard.spawn(c, at, at + Vector3(0, 0, 5), Color(0.3, 0.3, 0.4), 2, "earth", "Wizard C", "adept")
+	await _steps(90)
+	var head0: Vector3 = w.f.head.global_position
+	var low := head0.y
+	var went_down := false
+	var landed := []
+	c.hits.landed.connect(func(ev: HitEvent, f: Fighter, part: VoxelPart, res: Dictionary) -> void: if f == w.f: landed.append(part.part_name))
+	var hit_at := col.global_position + Vector3(0, 1.5, 0) - FALL * 0.3
+	col.struck(hit_at, Tuning.f("cover.strong_hit_J"), FALL)
+	col.struck(hit_at, Tuning.f("cover.strong_hit_J"), FALL)
+	var shaft: FallingShaft = null
+	for ch in c.get_children():
+		if ch is FallingShaft:
+			shaft = ch
+	t.check(shaft != null, "it goes over")
+	var raw := 0.0
+	var J := 0.0
+	for s in 480:
+		await _steps(1)
+		low = minf(low, w.f.head.global_position.y)
+		went_down = went_down or w.f.state == "down"
+		if is_instance_valid(shaft):
+			raw = float(shaft.crush_raw.get(w.f.get_instance_id(), raw))
+			J = float(shaft.crushed.get(w.f.get_instance_id(), J))
+	var cap := Tuning.f("cover.topple_hit_J_max")
+	print("     top of the shaft at 3.3 m: %.1f N s before the cap, %.1f landed on %s; head down to %.2f m (from %.2f); put down %s; blood %.0f" % [raw, J, landed, low, head0.y, went_down, w.f.blood])
+	t.check(raw > cap, "the top strikes harder than the cap (%.1f > %.1f N s)" % [raw, cap])
+	t.check(absf(J - cap) < 0.001, "the blow is held to the cap (%.1f)" % J)
+	t.eq(landed.size(), 1, "one blow, through HitQueue")
+	t.check(went_down, "it puts him on the ground")
+	t.check(low < head0.y - 0.4, "it bends him down under it (head %.2f -> %.2f m)" % [head0.y, low])
+	t.check(w.f.alive, "he lives")
 	_done(c)
 
 

@@ -19,6 +19,7 @@ var charge_e: float = 0.0
 var target_path: NodePath = NodePath()   ## the body part or prop hit, if any
 var part: String = ""              ## body part name ("arm_r_lower", "head"...) when a wizard is hit
 var can_sever: bool = true         ## traps break but never sever; one spell severs at most one arm
+var push: float = 0.0              ## knockback factor (Knockback.push_scale of SpellSpec.push, perfect; < 0 pulls); 0: the school's own
 var time: float = 0.0              ## host time (for the 150 ms rewind checks)
 
 
@@ -29,4 +30,4 @@ func momentum() -> float:
 func to_dict() -> Dictionary:
 	return {"caster": caster_id, "spell": spell_name, "school": school, "kind": kind, "point": [point.x, point.y, point.z],
 		"normal": [normal.x, normal.y, normal.z], "vel": [velocity.x, velocity.y, velocity.z], "mass": mass_kg, "radius": radius_m,
-		"heat": heat, "wet": wet, "charge": charge_e, "target": String(target_path), "part": part, "sever": can_sever, "t": time}
+		"heat": heat, "wet": wet, "charge": charge_e, "target": String(target_path), "part": part, "sever": can_sever, "push": push, "t": time}

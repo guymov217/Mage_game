@@ -318,6 +318,15 @@ var holding = null              # {side, target (entity), part, joint, t, extra,
 var grabbed_by: Node = null
 var pinned_arm := ""
 var thrown_t := 0.0
+var reel_v := Vector3.ZERO       # (ORDAN, Knockback's stagger) the way and speed his feet go with a push for reel_t, easing to nothing
+var reel_t := 0.0
+var reel_s := 0.0
+var reel_turn := 0.0             # (and how far it turns his trunk, rad, given and taken back over reel_t: a hit on the shoulder)
+var reel_tilt := Vector3.ZERO    # (and how far it leans his trunk back, world axis x rad, given in a fifth of reel_tilt_s and taken back)
+var reel_tilt_t := 0.0
+var reel_tilt_s := 0.0
+var arm_slack_t := 0.0           # (ORDAN, Knockback) his arms go slack (arm_slack_k of their strength) this long, the last arm_slack_back s coming back
+var arm_slack_back := 0.0
 var player := false              # a man's own fighter, his or a guest's (not a bot's)
 var sturdy_arms := false         # a player's arm cracks before it breaks (Match sets it, not at Extreme): see ARM_CRACK_GRACE
 var struck_frame := -10          # the physics frame a foe's weapon last pressed on him (VoxelPart)
@@ -5035,6 +5044,12 @@ func control(dt: float, inp_in: Dictionary) -> void:
 		if front > -INF and front < -0.45 * S:
 			var hold := clampf((-front - 0.45 * S) / (0.25 * S), 0.0, 1.0)
 			move_world -= mdir * move_world.dot(mdir) * hold
+	if reel_t > 0.0:
+		reel_t = maxf(0.0, reel_t - dt)
+		if standing and not rising:
+			move_world = reel_v * (reel_t / maxf(reel_s, 0.001))   # (a push's stagger: his feet go with it: reel)
+	reel_tilt_t = maxf(0.0, reel_tilt_t - dt)
+	arm_slack_t = maxf(0.0, arm_slack_t - dt)
 	if grounded and standing:
 		# He moves himself by pushing off the sand: with no foot down there is next to nothing to push on.
 		var accel := (2.5 + 18.5 * minf(1, planted)) * stand_f * float(mods.accel) * (0.55 + 0.45 * heavy)
@@ -5106,6 +5121,8 @@ func control(dt: float, inp_in: Dictionary) -> void:
 			var sway := 7.0 if one_leg else 1.0
 			lean = Quaternion(Vector3(0, 0, 1), 0.01 * sway * sin(time * 0.6 * sqrt(sway) + slot * 2)) * Quaternion(Vector3(1, 0, 0), 0.012 * sway * sin(time * 0.9 * sqrt(sway) + slot)) * lean
 		var twist := jab_twist
+		if reel_t > 0.0 and reel_turn != 0.0:
+			twist += reel_turn * sin(PI * (1.0 - reel_t / maxf(reel_s, 0.001)))   # (an off-centre push turns him and he comes back: reel)
 		if stance_k > 0.0:
 			twist += _stance_twist()
 		# (How fast that turn is meant to go, for the drive below: held to the turn alone, the
@@ -5122,6 +5139,8 @@ func control(dt: float, inp_in: Dictionary) -> void:
 		else:
 			twist_two = 0.0
 		var desired_q := yaw_q * Quaternion(UP, twist) * lean
+		if reel_tilt_t > 0.0 and not rising and reel_tilt.length() > 0.001:
+			desired_q = Quaternion(reel_tilt.normalized(), reel_tilt.length() * _tilt_env()) * desired_q   # (a push leans him back and he comes upright: reel)
 		if rising and rise_q0 != null:
 			desired_q = (rise_q0 as Quaternion).normalized().slerp(desired_q.normalized(), e1)
 		var err := PD.rot_error(desired_q, t_rot)
@@ -6807,6 +6826,8 @@ func _drive_arm(side: String, inp: Dictionary, live: bool, power: bool, stam_f: 
 	var af_now := af if upper.frozen_until <= 0.0 and fore.frozen_until <= 0.0 else -1.0
 	if fore.flinch_t > 0.0 or upper.flinch_t > 0.0:
 		af *= 0.6
+	if arm_slack_t > 0.0:
+		af *= _slack_k()   # (pushed: the arms go slack and trail the trunk)
 	# Caught by that arm: it cannot swing until it is wrenched free.
 	if pinned_arm == side and is_instance_valid(grabbed_by):
 		af *= 0.12
@@ -9424,6 +9445,35 @@ func _lie_to_face(t_rot: Quaternion, dt: float) -> void:
 ## less (user: every punch must really be felt by the one who takes it).
 func daze(t: float) -> void:
 	daze_t = maxf(daze_t, t)
+
+## Staggered by a push (ORDAN: Knockback's stagger tier): for `t` seconds his feet go with it, at `v` (horizontal, m/s)
+## easing to nothing, instead of holding him where he stood: he steps back on his own legs (the gait steps by his speed).
+## `turn` (rad, + to his left): how far an off-centre hit turns his trunk on its way, given and taken back in that time.
+## `tilt` (world axis x rad): how far it leans his trunk back, reached in a fifth of `tilt_time` and taken back by its end.
+func reel(v: Vector3, t: float, turn := 0.0, tilt := Vector3.ZERO, tilt_time := 0.0) -> void:
+	reel_v = Vector3(v.x, 0.0, v.z)
+	reel_t = t
+	reel_s = t
+	reel_turn = turn
+	reel_tilt = tilt
+	reel_tilt_t = tilt_time if tilt.length() > 0.0 else 0.0
+	reel_tilt_s = tilt_time
+
+func _tilt_env() -> float:
+	var u := 1.0 - reel_tilt_t / maxf(reel_tilt_s, 0.001)
+	if u < 0.2:
+		return sin(0.5 * PI * u / 0.2)
+	return 0.5 * (1.0 + cos(PI * (u - 0.2) / 0.8))
+
+## His arms go slack (pushed: ORDAN Knockback): `k` of their strength for `hold` s, back to all of it over `back` s.
+var arm_slack_k := 1.0
+func slack_arms(hold: float, back: float, k: float) -> void:
+	arm_slack_t = maxf(arm_slack_t, hold + back)
+	arm_slack_back = back
+	arm_slack_k = k
+
+func _slack_k() -> float:
+	return lerpf(1.0, arm_slack_k, clampf(arm_slack_t / maxf(arm_slack_back, 0.001), 0.0, 1.0))
 
 static var trace_falls := false   # (probes: who put him down)
 var fall_stack := []

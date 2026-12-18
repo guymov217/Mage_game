@@ -137,9 +137,9 @@ static func warm(model_: String, headless_too := false) -> void:
 	var by := {}
 	for ch in tpl.get_children():
 		if ch is MeshInstance3D:
-			names.append(ch.name)
-			by[ch.name] = ch
-	names.sort()
+			names.append(String(ch.name))
+			by[String(ch.name)] = ch
+	names.sort()   # (as Strings: a StringName sorts by where it is interned, not by its letters; see _assemble)
 	for i in names.size():
 		_shapes["%s:%d" % [model_, i]] = _shape_of(by[names[i]] as MeshInstance3D)
 	tpl.free()
@@ -311,7 +311,11 @@ func _assemble() -> void:
 	var named := {}
 	for ch in _root.get_children():
 		if ch is MeshInstance3D:
-			named[ch.name] = ch
+			named[String(ch.name)] = ch
+	# (Ordan fix: by the names' letters, as Strings. A node's name is a StringName, and an Array of StringNames sorts by
+	# where each was interned, not by its letters: the pieces came in an order that depended on what the process had done
+	# before (the same fall landed 0.9 m apart after other tests), and piece i was not the piece the "n" neighbours of the
+	# chunk names count by, so what held what up (_let_fall) was read wrong.)
 	var names: Array = named.keys()
 	names.sort()
 	for nm in names:
@@ -361,15 +365,43 @@ func _chip(at: Vector3, dir: Vector3, J: float, n: int) -> void:
 	for i in _chunks.size():
 		if _chunks[i].alive:
 			order.append([(_chunks[i].c as Vector3).distance_to(local), i])
-	order.sort_custom(func(a, b): return a[0] < b[0])
-	for k in mini(n, order.size()):
-		_release(int(order[k][1]), at, dir, J, 0.7)
+	order.sort_custom(func(a, b): return a[0] < b[0] or (a[0] == b[0] and a[1] < b[1]))
+	if topples:
+		# (Ordan) A column is not undercut by one blow (DESIGN "כל מחסה נשבר בשתי פגיעות חזקות"): a chip never takes a
+		# piece the rest stands on (the foot, or the last drum that carries the shaft); the next nearest goes instead. The
+		# column goes over when its hit points are gone (collapse: FallingShaft).
+		var took := 0
+		for k in order.size():
+			if took >= n:
+				break
+			var i := int(order[k][1])
+			_chunks[i].alive = false
+			var keystone := not _unheld().is_empty()
+			_chunks[i].alive = true
+			if keystone:
+				continue
+			_release(i, at, dir, J, 0.7)
+			took += 1
+	else:
+		for k in mini(n, order.size()):
+			_release(int(order[k][1]), at, dir, J, 0.7)
 	_let_fall(at, dir, J)
 	if _alive_count() <= maxi(1, _chunks.size() / 5):
 		collapse(at, dir, J)
 
 ## Pieces that no longer reach the ground through the pieces that are left fall.
 func _let_fall(at: Vector3, dir: Vector3, J: float) -> void:
+	var loose := _unheld()
+	# (Ordan) A column whose shaft has lost what held it (two pieces and more at once) does not come down as loose
+	# drums: it goes over whole from what is left (collapse -> FallingShaft).
+	if topples and not broken and loose.size() >= 2:
+		collapse(at, dir, J)
+		return
+	for i in loose:
+		_release(i, at, dir, J * 0.25, 0.6)
+
+## The live pieces that no longer reach the ground through the live pieces (the chunks' "n" neighbours), in order.
+func _unheld() -> Array:
 	var held := {}
 	var queue := []
 	for i in _chunks.size():
@@ -382,9 +414,11 @@ func _let_fall(at: Vector3, dir: Vector3, J: float) -> void:
 			if j < _chunks.size() and _chunks[j].alive and not held.has(j):
 				held[j] = true
 				queue.append(j)
+	var out := []
 	for i in _chunks.size():
 		if _chunks[i].alive and not held.has(i):
-			_release(i, at, dir, J * 0.25, 0.6)
+			out.append(i)
+	return out
 
 ## (Ordan) A piece burnt through falls off where it is, barely pushed (PropFire: chunks charred past the end). What it held
 ## up comes after it as usual.
@@ -443,9 +477,20 @@ func _release(i: int, at: Vector3, dir: Vector3, J: float, spread: float) -> voi
 	piece.linear_velocity = v
 	piece.angular_velocity = Vector3(rng.randf() - 0.5, rng.randf() - 0.5, rng.randf() - 0.5) * 9.0 * spread
 	pieces.append(piece)
+	trim()
+
+## Over the cap (CAP, CAP_LOW on low quality), the oldest pieces go. (Ordan) Never a piece marked "cover" (a fallen
+## column's stump and long pieces, FallingShaft): they are the cover the fight is played around, a few per column, and
+## the chips go before them.
+static func trim() -> void:
 	var cap := CAP_LOW if (Fx.current != null and Fx.current.quality == "low") else CAP
-	while pieces.size() > cap:
-		var old = pieces.pop_front()
+	var k := 0
+	while pieces.size() > cap and k < pieces.size():
+		var old = pieces[k]
+		if is_instance_valid(old) and (old as Node).has_meta("cover"):
+			k += 1
+			continue
+		pieces.remove_at(k)
 		if is_instance_valid(old):
 			(old as Node).queue_free()
 

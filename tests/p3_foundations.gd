@@ -1,7 +1,7 @@
 extends Node3D
 ## Phase 3, task P3-1's probe (main.gd -- --probe p3_foundations), drawn (not headless). SCENE picks what it shows:
 ##   SCENE=topple  a column struck at 1.0 s and 1.6 s (cover.strong_hit_J): it goes over whole on its stump, lands and
-##                 breaks into long pieces; the camera from the side of its fall. For --write-movie (quits at 9 s).
+##                 breaks into long pieces; the camera from the side of its fall. For --write-movie (quits at 6.5 s).
 ##   SCENE=cover   the same fall, then a wizard crouched behind the fallen column, seen as his foe would (still at 6.5 s).
 ##   SCENE=screen  the training courtyard: the wooden practice screen, and a short earth wall and ice wall of spell-wall
 ##                 segments either side of it (still at 2 s).
@@ -36,23 +36,29 @@ func _ready() -> void:
 	col = court.columns[0]
 	match scene:
 		"topple", "cover":
-			court.spawn_duelists()
+			# (No duelists: they stand out of these shots, and each fine wizard is memory a loaded machine does not have.)
 			if scene == "topple":
-				_pose(Vector3(-1.2, 1.45, 3.6), Vector3(-1.4, 1.15, -3.5), 58.0)
+				# (Side on to the fall, from the north wall: nothing between the camera and the column, the fountain behind.)
+				_pose(Vector3(-1.25, 2.05, -7.7), Vector3(-1.25, 1.75, -3.5), 60.0)
 			else:
 				_pose(Vector3(-2.4, 1.2, 1.6), Vector3(-1.6, 0.55, -4.4), 46.0)
 		"screen":
-			court.spawn_duelists()
 			var sp: Array = Tuning.arr("court.training_screen_at")
 			var at := Vector3(float(sp[0]), 0.0, float(sp[2]))
 			# Three segments of an earth wall to its left and of an ice wall to its right (as a Wall spell lays them, 0.6 m each).
 			for k in 3:
 				Breakable.make(court, "sp_wall_stone", "stone", at + Vector3(-2.65 + 0.6 * k, 0, -0.3), 0.0, Courtyard._box(Vector3(0.6, 2.4, 0.45)), Vector3(0, 1.2, 0), [], {}, true)
 				Breakable.make(court, "sp_wall_ice", "ice", at + Vector3(1.45 + 0.6 * k, 0, -0.3), 0.0, Courtyard._box(Vector3(0.6, 2.4, 0.4)), Vector3(0, 1.2, 0), [], {}, true)
+			# A wizard for scale, in front of the earth wall.
+			Wizard.spawn(court, at + Vector3(-1.75, 0, 1.25), Vector3(0.0, 0.0, -0.75), Color(0.29, 0.31, 0.39), 2, "earth", "Wizard C", "scholar")
 			_pose(Vector3(0.0, 1.45, -0.75), Vector3(0.0, 1.05, -4.9), 68.0)
 		"fire":
-			court.spawn_duelists()
-			_pose(Vector3(4.6, 1.45, -1.2), Vector3(5.85, 1.25, 0.0), 40.0)
+			var sa: Marker3D = court.spawns[0]
+			court.wizards.append(Wizard.spawn(court, sa.position, (court.spawns[1] as Marker3D).position, Color.hex(Tuning.i("look.robe_a_hex") << 8 | 0xff), 0, "ice", "Wizard A", "adept"))
+			# (Wizard A, the blue robe: the burn's black, red and bone read against it; B's red robe hid the flesh.)
+			var a: Wizard = court.wizards[0]
+			var ap := a.f.torso.global_position
+			_pose(ap + Vector3(0.55, 0.3, 1.75), ap + Vector3(0.25, 0.05, 0.0), 42.0)   # (from his right side: the wand arm across the frame, not at the lens)
 
 
 func _pose(at: Vector3, look: Vector3, fov: float) -> void:
@@ -71,7 +77,7 @@ func _physics_process(dt: float) -> void:
 	if t - log_t >= 1.0:
 		log_t = t
 		print("T %.1f matter_us=%d fire_ticks=%d pieces=%d" % [t, court.matter.last_us, court.matter.fire_ticks, Breakable.pieces.size()])
-	var end := {"topple": 9.0, "cover": 7.0, "screen": 2.4, "fire": 11.0}
+	var end := {"topple": 6.5, "cover": 7.0, "screen": 2.4, "fire": 11.0}
 	if t >= float(end.get(scene, 3.0)):
 		Physique.forced = ""
 		get_tree().quit(0)
@@ -111,7 +117,7 @@ func _topple_tick() -> void:
 
 
 func _fire_tick() -> void:
-	var b: Wizard = court.wizards[1]
+	var b: Wizard = court.wizards[0]
 	var f := b.f
 	for s in 6:
 		var at_t := 1.0 + float(s)

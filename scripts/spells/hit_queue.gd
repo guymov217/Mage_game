@@ -10,7 +10,7 @@ signal landed(ev: HitEvent, f: Fighter, part: VoxelPart, res: Dictionary)
 
 static var current: HitQueue = null
 
-var _q: Array = []          # {ev, f, part, J, face, d, seq, fo}
+var _q: Array = []          # {ev, f, part, J, face, d, seq, fo, sever}
 var _seq := 0
 var _order := {}            # fighter instance id -> the order it was first struck in
 var landed_n := 0           # blows landed in all (tests)
@@ -50,21 +50,21 @@ func push(ev: HitEvent, f: Fighter, part: VoxelPart, J := -1.0, face: Variant = 
 			if d < float(e.d):
 				e.d = d
 				e.face = face
-				var keep_sever: bool = (e.ev as HitEvent).can_sever and ev.can_sever
 				e.ev = ev
-				ev.can_sever = keep_sever
-			elif not ev.can_sever:
-				(e.ev as HitEvent).can_sever = false
+			# (May it sever: only if every blow merged here may. Kept on the entry, never written into a HitEvent: one
+			# Burst's event is queued for many parts and wizards.)
+			e.sever = bool(e.sever) and ev.can_sever
 			return
 	var fid := f.get_instance_id()
 	if not _order.has(fid):
 		_order[fid] = _order.size()
-	_q.append({"ev": ev, "f": f, "part": part, "J": j, "face": face, "d": d, "seq": _seq, "fo": int(_order[fid])})
+	_q.append({"ev": ev, "f": f, "part": part, "J": j, "face": face, "d": d, "seq": _seq, "fo": int(_order[fid]), "sever": ev.can_sever})
 	_seq += 1
 
 
 ## Every part an area HitEvent reaches on `f` (SpellHits.area), queued.
 func push_area(ev: HitEvent, f: Fighter) -> int:
+	Knockback.on_blast(ev, f)   # (the blast throws him away from its centre, all of him this step: docs/tech/knockback.md)
 	var n := 0
 	for a: Dictionary in SpellHits.area(ev, f):
 		push(ev, f, a.part, float(a.J), a.face)
@@ -97,7 +97,9 @@ func drain() -> void:
 			wait.append(e)
 			continue
 		count[fid] = int(count.get(fid, 0)) + 1
-		var res := SpellHits.apply(e.ev, e.f, e.part, float(e.J), e.face)
+		var res := SpellHits.apply(e.ev, e.f, e.part, float(e.J), e.face, bool(e.sever))
 		landed_n += 1
 		landed.emit(e.ev, e.f, e.part, res)
 	_q = wait
+	if _q.is_empty():
+		_order.clear()   # (nothing waits: the next blows are ordered afresh, and the map does not grow with every wizard struck)

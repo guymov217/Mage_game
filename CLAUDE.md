@@ -40,11 +40,87 @@ $G --headless --path . --script res://tests/run_suites.gd -- grammar
   (that crack, break and sever), and internal organs (brain, heart, lungs, guts...). A cut, burn or shatter must open
   onto flesh and bone, exactly as in Wrecksmith. The physics-layer port keeps the inner-flesh / organ / bone suites
   (test_inner_flesh, test_organs, test_brain, test_arm_cracks, test_torn_off, test_bleed_out...) passing on the wizard body.
+- EVERY BODY PART CAN BE CUT AND SEVERED, HEAD INCLUDED, FROM ANY ANGLE (Guy's order: "as in Wrecksmith"): hands, forearms, upper
+  arms, feet, shins, thighs and the head come off when the damage is enough, along the line the blow or spell actually cut (any angle,
+  partial cuts that leave a part hanging included), onto flesh, bone and blood at both ends (never hollow). A severed head is death (the
+  round ends). DESIGN's guards stay unless Guy changes them: severing takes two stages (broken or deep-cut first, then off), one spell
+  severs at most one part, map traps break but never sever. No school or form may forbid a part from coming off.
+- EVERY HIT TAKES VOXELS FROM THE BODY AT THE POINT OF IMPACT (Guy's order): any blow a wizard takes - every school, form, size and
+  mix, missiles, areas, beams, runes, walls, falling debris and map traps - can knock voxels off the body right where it landed, scaled by
+  the damage (a light hit chips a few surface voxels, a heavy one craters into flesh and bone). No harmful hit leaves the body whole:
+  each element takes them its own way (fire chars and crumbles them, frost shatters them, lightning pits the entry and exit, air
+  sand-blasts small chips, telekinesis squeezes them out, a blunt blow craters, an edge slices). Lost voxels fall as real pieces (local,
+  capped, sleeping), never vanish. Where the hit lands on cloth the robe holes first and the voxels under it go only when the damage
+  reaches through (clothes rule). Never hollow: what opens shows flesh, bone and blood.
+- EVERY HIT KNOCKS THE VICTIM BACK, BY THE SPELL'S POWER AND BY BLASTS (Guy's order): a spell that hits a wizard pushes his body
+  physically (real impulses on the ragdoll parts, never a teleport or a canned animation), scaled by the spell's momentum: its size,
+  charge and a perfect cast push more; a blast (Burst, Nova, an exploding payload, a mixture's blast wave) throws everyone in its radius
+  away from its centre, falling off with distance. Small hits rock him, medium ones stagger him a step, great ones and close blasts
+  knock him off his feet and send him flying (further in the air, DESIGN "קפיצה"); the push follows the hit's direction and where it
+  landed (a hit high on the shoulder turns him). Pushing schools (air, water, an air payload) push harder than their damage; telekinesis
+  grips and throws on its own terms. The Ward lets half the push through (defense.ward_push). Thrown wizards hit walls, props and each
+  other and break things (everything breaks), deterministic and networked as gameplay.
 - Wizards are never blocky and never look like gladiators (Guy's standing order): no Physique "classic"/"strong" cubes.
   They use the tech of Wrecksmith's new detailed gladiator (Physique "human": FineBody / FineHead / FineSmooth, half-size
   voxels, smooth rounded body) as an entirely NEW wizard character: a slender build of its own, original heads/faces,
   a loose cloth robe to the shins with wide sleeves, a tall pointed hat, boots. No bare muscled chest, sandals, loincloth
   or gladiator head. The look is drawing only: the voxels, organs and bones underneath stay Wrecksmith's (never hollow).
+- CLOTHES BREAK TOO (Guy's order): robe, loose sleeves and skirt, sash, hat and boots are their own breakable layer over the
+  body: a light or glancing hit tears, slits or holes cloth without a wound; loose cloth is cut off with no wound and falls as
+  light cloth pieces (local, capped, sleeping); fire burns the robe away before the skin (a wet robe resists); frozen cloth
+  shatters; soaked cloth darkens and hangs heavy. Under cloth: shirt, then skin, flesh and bone (never hollow). Cloth damage
+  must never read as a wound.
+- EVERYTHING IN A MAP BREAKS (Guy's order; DESIGN "החלטות על פיזיקה והרס"): no static, unbreakable dressing or
+  structure. Props and furniture are Breakables; walls, columns, arches, stairs, balustrades, statues and fountains are
+  built of masonry pieces (each its own Breakable, chunked by material); unsupported pieces fall (support graph); outer
+  walls break onto more structure behind them; the arena bound is the academy's ward (a transparent barrier that shimmers
+  when approached or hit), never an invisible wall; the floor's top layer cracks into shallow craters over unbreakable
+  bedrock (marked layers - ice, wooden bridge, wooden gallery floor - break through). Everything sleeps (costs nothing)
+  until hit; the 220-piece cap and debris sleeping/merging hold; only gameplay-sized pieces are networked.
+- Sound sources (Guy's decision): HUMAN voices (wizards' breaths, efforts, pain, deaths) are never AI and never
+  text-to-speech: they are built by our own tools from real CC0 / public-domain human recordings (as Wrecksmith's were).
+  Non-human sound effects (spells, impacts, ambience) and the game's MUSIC may come from CC0 recordings, our own
+  synthesis, or ElevenLabs (sound generation / music), the latter ONLY under a paid ElevenLabs plan (commercial use,
+  no attribution). ElevenLabs is used for nothing else. Every file records
+  its source in art/CREDITS.md (ElevenLabs files: the prompt and date), so the licence and Steam's AI survey can be
+  answered exactly.
+- SPELL AND COMBAT VISUALS ARE THE TOP PRIORITY (Guy's order: casting and fighting are the main mechanic; he means the
+  VISUAL effects first). When
+  time or budget must be split, the look, motion, feel and readability of spells and fights (casting, charged orb,
+  travel, impact, hits on bodies, wounds, Ward, deflects, interactions, hitstop, camera, round end) get the most:
+  a VFX bible (docs/style/spell_vfx_bible.md) per school and form, lookdev in the VFX lab before wiring, a panel of
+  independent critics (read from the foe at 12 m and colour-blind, motion/timing, craft/material), several iterations.
+- AIR AND TELEKINESIS NEVER LOOK ALIKE (Guy's order), in any form, size or mix: AIR is OPEN shapes only (broken, curved, dashed
+  streaks and spiral swirls along the travel, never a closed ring or a dark core), pale grey-white, unsaturated, no glow or light, carrying dust
+  and grit, fast and gusty; things scatter and bend away. TELEKINESIS is CLOSED shapes (a lens or ring with a dark warped heart), saturated
+  violet, held things float with a violet rim and a faint tether to the wand, slow grip-then-throw motion; on contact it grips and squeezes.
+  Every VFX critic checks the pair side by side, unlabelled, in colour, greyscale, the three colour-blind modes and at 12 m: told apart by
+  shape and motion alone.
+- HUD AND THE ACADEMY HUB GET REAL INVESTMENT (Guy's order), but never cluttered: no display that is not needed.
+  DESIGN "ממשק": no health bar (the body is read from the robe and the wounds), mana reads at the wand tip; show on
+  screen only what the player cannot read from the world (docs/style/hud_hub.md). The menu is the academy itself (the
+  hub): walk to the great hall to find a duel; library, lab, wand house, towers are places, not screens.
+- MUSIC SOUND QUALITY IS HIGH (Guy's order): our own music must sound produced, not MIDI-ish: the best verified CC0 /
+  unrestricted sample sets (VSCO 2 CE, VCSL, Karoryfer CC0 sets...), velocity layers and round-robins, real articulations
+  and legato, human timing, a real mix (convolution reverb, EQ, bus compression, stereo image, mastering to the brief's
+  loudness), judged by an independent audio-engineer critic against professional game soundtracks, looped until it passes.
+- EFFECTS ARE A FIRST-CLASS DELIVERABLE (Guy's order): every visual effect (glyph trace, sparks, thread, casts,
+  spells, impacts, fire, steam, ice, breaking, Ward, hitstop) and every sound effect gets real investment and an
+  INDEPENDENT EFFECTS CRITIC before it ships: an agent that never built it, judging stills, frame sheets of the videos
+  and audio spectrograms against docs/style/effects_bar.md (readable in 0.5 s, shape language per school, anticipation
+  -> release -> impact -> dissipation timing, value/colour contrast against the night academy, no muddy additive
+  blobs, no flat placeholder look, sound in sync with the picture). Its findings are fixed and re-judged in a loop
+  until it passes; what it could not pass is reported to Guy honestly.
+- SOUND EFFECTS FIT A VOXEL GAME: STYLIZED, BETWEEN THE TWO MISSES (Guy's order). Two directions failed by his ear: the
+  heavily processed "digital-crafted" restyle sounded "very weird and not good" (synthetic tuned grains replacing matter,
+  scale-tuned pitch, machine timing, click onsets, bit-crush, stepped amplitude), and the plain real-recording set was "too
+  realistic for the game". The target is in between: built from real recordings, then clearly stylized for a voxel game -
+  short, dry, simple, chunky, punchy, a touch lo-fi in a charming way - at the STYLE LEVEL Guy picked by ear from the ladder:
+  L1 "game-crisp" (docs/style/sound_style.md "style levels": half tails, almost dry, the main hit plus a few big real pieces, a
+  harder attack, a little low weight, band 70 Hz-10 kHz) for the whole effects set and the destruction chunk bursts. FORBIDDEN at every level: tuned resonator grains
+  standing in for matter, pitch quantized to a scale, periodic machine timing, digital click onsets, bit-crush or
+  quantization noise, stepped/sample-and-hold amplitude, fizzing stacked saturation. Every restyle is A/B'd and Guy's ear
+  decides; measurement-only critics cannot pass a sound by themselves. Human voices stay real (the quiet wordless mumble).
 - Every new line of text a player can read comes with its translation in ALL languages in the same change (Guy's
   standing order; Wrecksmith's i18n workflow: i18n/catalog.json + i18n/<code>.json, Loc.t(), test_loc fails on any gap).
   Languages: en, zh_CN, ru, es, es_419, pt_BR, de, ja, fr, pl, ko, zh_TW, tr, it, uk, th (Steam's most played).
