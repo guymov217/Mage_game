@@ -209,7 +209,8 @@ func test_cost_formula_factors() -> void:
 	var burst := Grammar.compose(Ex.result([Ex.glyph("M", "fire")], "burst", S.SMALL), _ctx())
 	near(burst.mana_cost, base * float(Grammar.ending("burst")["cost"]), 1e-4, "form cost")
 	var with_payload := Grammar.compose(Ex.result([Ex.glyph("M", "fire"), Ex.glyph("wave", "water")], "bolt", S.SMALL), _ctx())
-	near(with_payload.mana_cost, base * 1.4, 1e-4, "payload x1.4")
+	var steam_tier := float(Grammar.extras(with_payload)["cost_parts"]["tier"])
+	near(with_payload.mana_cost, base * 1.4 * steam_tier, 1e-4, "payload x1.4 (x the pair's tier, rule 11)")
 	eq(with_payload.combo, "Steam", "fire + water = steam")
 	eq(with_payload.name, "Steam Lance", "the doc's own example name")
 
@@ -299,7 +300,26 @@ func test_order_matters() -> void:
 	var fb := Grammar.compose(Ex.result([Ex.glyph("M", "fire"), Ex.glyph("spiral", "air")], "bolt"), _ctx())
 	var ab := Grammar.compose(Ex.result([Ex.glyph("spiral", "air"), Ex.glyph("M", "fire")], "bolt"), _ctx())
 	check(fb.mass_kg > ab.mass_kg, "a fireball has more body than a gust")
-	check(fb.mana_cost > ab.mana_cost, "the subject's base cost decides (fire 12 vs air 9)")
+	near(float(_ex(fb)["cost_parts"]["base"]), 12.0, 1e-6, "rule 11: fire then air pays fire's base (the dearer)")
+	near(float(_ex(ab)["cost_parts"]["base"]), 12.0, 1e-6, "rule 11: air then fire pays fire's base too, never air's 9")
+
+
+## DESIGN "מטריצת השילובים" rule 11 (approved by Guy): the base is the dearest drawn school; a control-tier reaction
+## pays combo.tier_cost_control; a plain one pays nothing more.
+func test_combo_cost_rule11() -> void:
+	for pair: Array in [["air", "time"], ["time", "air"], ["water", "earth"], ["earth", "water"], ["fire", "ice"]]:
+		var a := String(pair[0])
+		var b := String(pair[1])
+		var spec := Grammar.compose(Ex.result([Ex.glyph(String(Grammar.school(a)["symbol"]), a), Ex.glyph(String(Grammar.school(b)["symbol"]), b)], "bolt", S.SMALL), _ctx())
+		var parts: Dictionary = _ex(spec)["cost_parts"]
+		var dear := maxf(float(Grammar.school(a)["base_cost"]), float(Grammar.school(b)["base_cost"]))
+		near(float(parts["base"]), dear, 1e-6, "%s then %s: the base is the dearer school's" % [a, b])
+		var tier := String(Grammar.matrix_entry(a, b).get("tier", "plain"))
+		var want := Tuning.f("combo.tier_cost_control") if tier == "control" else 1.0
+		near(float(parts["tier"]), want, 1e-6, "%s then %s: tier %s" % [a, b, tier])
+	var solo := Grammar.compose(Ex.result([Ex.glyph("spiral", "air")], "bolt", S.SMALL), _ctx())
+	near(float(_ex(solo)["cost_parts"]["tier"]), 1.0, 1e-6, "a single school pays no tier")
+	near(float(_ex(solo)["cost_parts"]["base"]), 9.0, 1e-6, "a single air bolt keeps air's own base")
 
 
 func test_polarity_flips() -> void:

@@ -500,7 +500,16 @@ static func compose(r: RecognitionResult, ctx: CastContext = null) -> SpellSpec:
 
 	# --- cost ("עלות קסם")
 	var parts: Dictionary = {}
-	parts["base"] = float(school(subject).get("base_cost", 12.0))
+	# combination cost (DESIGN "מטריצת השילובים" rule 11, approved by Guy): the base is the dearest of the drawn schools,
+	# so a cheap subject never carries a dear payload at its own price; a control-tier reaction pays combo.tier_cost_control
+	var base_cost := float(school(subject).get("base_cost", 12.0))
+	if drawn_payload:
+		base_cost = maxf(base_cost, float(school(payload).get("base_cost", 12.0)))
+	if third != "":
+		base_cost = maxf(base_cost, float(school(third).get("base_cost", 12.0)))
+	parts["base"] = base_cost
+	var cost_mx: Dictionary = matrix_entry(subject, payload) if drawn_payload else {}
+	parts["tier"] = Tuning.f("combo.tier_cost_control") if String(cost_mx.get("tier", "plain")) == "control" else 1.0
 	parts["size"] = _size_entry("mana.size_cost", size)
 	parts["charge"] = charge_cost_of(src)
 	parts["copies"] = float(copies)
