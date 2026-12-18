@@ -86,6 +86,7 @@ var _glyph_pts: Array = []          # [[world position, order along the stroke 0
 var _flatten := false               # the impact is on a Ward: the burst spreads along the pane (bible 4.1 "Ward")
 var hero_k := 1.0                   # the hero layers' size scale (this bolt's body over a medium bolt's)
 var fuse_color := Color.WHITE       # the fuse's colour (the school's edge: tests read it)
+var rune: RuneFx = null             # form "rune": the trap (scripts/ordan/vfx/rune_fx.gd)
 
 
 func setup(d: VfxDirector, id_: int, o: Dictionary) -> void:
@@ -179,6 +180,9 @@ func finish_now() -> void:
 	for h in [_light, _contact_light]:
 		if h > 0 and is_instance_valid(director):
 			director.lights.release(h)
+	if rune != null:
+		# (a rune cut short: its light and a glyph decal not yet the pool's go with it)
+		rune.dispose()
 
 
 ## The governor needed this effect's room for a higher one: its particles go (those alive and those still to come); the
@@ -944,85 +948,18 @@ static func wall_cubes(sc: String, length: float, height: float, thick: float, r
 
 # ------------------------------------------------------------------------------------------------ rune
 
+## The Rune form lives in its own file (bible 4.5, 8.2): RuneFx draws the aim circle, the dive, the carve, the breathing
+## wait, the trigger's warning beat, the school's burst upward and the aftermath decal.
 func _rune_frame(k: int) -> void:
-	var fr: Dictionary = VfxData.dict("vfx.form.rune.frames")
-	var strike := fire_f + int(fr.dive)
-	var carved := strike + int(fr.carve)
-	var trig := carved + int(VfxData.f("vfx.form.rune.wait_s") * FPS)
-	var boom := trig + int(fr.trigger)
-	if k == fire_f:
-		_release(false)
-		phase = "travel"
-		_body = VoxelShape.new()
-		_body.set_cubes(VoxelShape.body(school, orb_m, "orb", VfxSeed.rng(id, "dive"), pal))
-		add_child(_body)
-		var rb := FxRibbon.make(school, 0.08, id)
-		add_child(rb)
-		_ribbons = [rb]
-	if k == strike:
-		if _body != null:
-			_free(_body)
-			_body = null
-		for rb: FxRibbon in _ribbons:
-			_part(rb, "fade", 0.2, {})
-		_ribbons = []
-		_cue("rune_carve", to)
-		_glyph_cells = VoxelShape.glyph_cells(school, VfxData.f("vfx.form.rune.glyph_m") * float(Tuning.arr("spell.size_radius")[size]) / float(Tuning.arr("spell.size_radius")[1]))
-		_glyph = VoxelShape.new()
-		_glyph.name = "Glyph"
-		_glyph.position = Vector3(to.x, director.floor_y, to.z)
-		add_child(_glyph)
-		_spawn("surface.stone", "carve", Vector3(to.x, director.floor_y + 0.02, to.z), Vector3.UP, 0.8, "")
-	if k == trig:
-		_beat("trigger")
-	if k == boom:
-		var at := Vector3(to.x, director.floor_y + 0.05, to.z)
-		surface = "floor"
-		var tmp := normal
-		normal = Vector3.UP
-		_spawn(school + ".release", "geyser_up", at, Vector3.UP, mult * 1.2, "")
-		_impact(at, Vector3.UP, 1.2)
-		normal = tmp
-		end_f = k + 120
-	if k == boom + 60 and _glyph != null:
-		_part(_glyph, "fade", 1.0, {})
-		_glyph = null
+	if rune == null:
+		rune = RuneFx.new(self)
+	rune.frame(k)
 
 
-func _update_rune() -> void:
-	if form != "rune":
+func _update_rune(eye: Vector3, dt: float) -> void:
+	if form != "rune" or rune == null:
 		return
-	var fr: Dictionary = VfxData.dict("vfx.form.rune.frames")
-	var ff := t * FPS
-	if _body != null:
-		var u := clampf((ff - float(fire_f)) / float(fr.dive), 0.0, 1.0)
-		_body.position = orb_pos().lerp(to, u * u)
-		for rb: FxRibbon in _ribbons:
-			rb.push(_body.position, t)
-			rb.rebuild(director.eye_pos())
-	if _glyph == null:
-		return
-	var strike := float(fire_f + int(fr.dive))
-	var carve := clampf((ff - strike) / float(fr.carve), 0.0, 1.0)
-	var n := int(floorf(carve * float(_glyph_cells.size())))
-	if n != _glyph_n:
-		_glyph_n = n
-		var v := float(VfxData.arr("vfx.voxel_m")[1])
-		var cubes := []
-		for k in n:
-			var c: Array = _glyph_cells[k]
-			cubes.append(VoxelShape.cube((c[0] as Vector3) + Vector3(0, 0.004, 0), v, pal.color(school, "body"), 1.6, 0.0))
-		_glyph.set_cubes(cubes)
-	var carved := strike + float(fr.carve)
-	var trig := carved + VfxData.f("vfx.form.rune.wait_s") * FPS
-	var e := 1.0
-	if ff >= carved and ff < trig:
-		var levels := float(VfxData.i("vfx.orb.pulse_levels"))
-		var w := 0.5 + 0.5 * sin(TAU * (ff - carved) / FPS / VfxData.f("vfx.form.rune.breathe_s"))
-		e = VfxData.f("vfx.form.rune.wait_energy") * (0.7 + 0.6 * floorf(w * (levels - 1.0) + 0.5) / (levels - 1.0))
-	elif ff >= trig:
-		e = clampf((ff - trig) / float(fr.trigger), 0.0, 1.0) * 2.0 + VfxData.f("vfx.form.rune.wait_energy")
-	_glyph.set_fade(1.0, e * dim)
+	rune.update(eye, dt)
 
 
 # ------------------------------------------------------------------------------------------------ every render frame
@@ -1069,7 +1006,7 @@ func _continuous(_dt: float, eye: Vector3) -> void:
 			_ribbons = []
 	_update_beam(eye)
 	_update_wall(eye)
-	_update_rune()
+	_update_rune(eye, _dt)
 
 
 # ------------------------------------------------------------------------------------------------ parts
