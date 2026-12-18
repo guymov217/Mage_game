@@ -1,0 +1,183 @@
+{
+ "_about": "Ink Drops, the first creature of academy trial chapter 1 (docs/DESIGN.md \"הבסטיארי הקסום\", subsection \"טיפות דיו: העיצוב המלא\"). A swarm of ink drops that escaped the library's books: they are drawn to a wand's light line, merge into a great drop, and a splash on the wand dirties the line (accuracy -0.1 for 5 s, data/tuning.json creature.ink.*). Every number is {value, doc, impl?}: doc = the DESIGN section, impl = chosen in design (Guy can change it), never a bare number. Sizes in m, speeds in m/s, times in s, masses in kg, colours sRGB hex. A 'unit' is one small drop's worth of ink (its voxels and mass): a great drop of n units is n merged drops. Built on Wrecksmith's systems only (Fighter, VoxelPart, HitQueue, Matter, Fire): body plan, motion and AI are Ordan's own (no Beast, nothing under scripts/beast/). Checked by tests/data/test_creatures_data.gd.",
+ "id": "ink_drops",
+ "design_section": "טיפות דיו: העיצוב המלא",
+ "doc": "הבסטיארי הקסום: טיפות דיו",
+ "names": {"swarm": "Ink Drops", "one": "Ink Drop", "great": "Great Ink Drop"},
+ "chapter": {"value": 1, "doc": "מבחני האקדמיה: הצד ה-PvE (פרק 1: טיפות דיו וקיפוליות)"},
+ "teaches": ["fire", "earth", "bolt", "burst"],
+ "disrupts": "accuracy",
+
+ "look": {
+  "origin": "ink that ran out of the library's open books; each drop still carries one gilded letter-stroke from the page it left",
+  "silhouette": "a low glossy dome, wider than tall, with one bright gilded stroke riding its skin; a great drop is a taller dome with as many strokes as drops merged in it (the count reads its size)",
+  "original": "not a slime: no face, no eyes, no mouth, no bounce-ball; matter that behaves like ink (it beads, bridges, runs down walls, dries, stains) and is lit like ink (deep blue-black gloss)",
+  "voxel_m": {"value": 0.04, "impl": true, "doc": "הבסטיארי הקסום: טיפות דיו (body voxel: the wizard's fine scale, crisp bevelled cubes, never FineBody smoothing)"},
+  "small_dims_vox": {"value": [6, 4, 6], "impl": true, "doc": "הבסטיארי הקסום: טיפות דיו (a small drop: 0.24 x 0.16 x 0.24 m dome)"},
+  "great_scale_exp": {"value": 0.3333, "impl": true, "doc": "הבסטיארי הקסום: טיפות דיו (a great drop of n units is n^(1/3) times a small one in every axis: volume adds)"},
+  "palette": {
+   "body": "#141936",
+   "sheen": "#2c3a78",
+   "heart": "#070914",
+   "stroke": "#ead9a0",
+   "stain": "#1b2140",
+   "dried": "#2a2622",
+   "dried_crack": "#4a4038",
+   "frozen": "#33476e",
+   "frozen_rime": "#c9f6ff",
+   "diluted": "#2c3f78",
+   "trace_blot": "#10142c"
+  },
+  "material": "body and sheen: shaded glossy matter (voxel kind 7, glossy); heart: shaded, darker; stroke: emissive (energy 0.6, quantised breathing 8 levels, period 2.4 s); dried: matte (kind 2) with crack lines; frozen: glossy dark with an emissive rime edge",
+  "stroke_cover": {"value": 0.1, "impl": true, "doc": "בייבל ה-VFX 1.3: יצור כהה נושא הדגשה בהירה על 8% לפחות מהצללית (the gilded stroke covers this share of the drop's silhouette from the duel camera)"},
+  "stroke_lstar_min": {"value": 85, "doc": "בייבל ה-VFX 1.3: הדגשה פולטת מגיעה ל-L* 85"},
+  "read_12m_px_per_m": {"value": 48.6, "doc": "בייבל ה-VFX 6.9: הקריאה של היריב מ-12 מטר (48.6 px per metre at 900p)"},
+  "read_min_px": {"value": 10, "impl": true, "doc": "הבסטיארי הקסום: כללים לכל היצורים (the smallest creature is at least this many pixels wide at 12 m)"},
+  "wobble": "drawing only: a squash-stretch on the part's drawn scale (25% squash before a hop, 15% stretch in the air, a 3 Hz jiggle for 0.4 s on landing); physics stays one rigid body"
+ },
+
+ "body": {
+  "plan": "one VoxelPart per drop (a great drop is one part rebuilt from the union of the merged drops' voxels); Creature extends Fighter, kind \"creature\"; torso = head = the drop",
+  "inside": "ink all through (never hollow): every voxel is ink; a heart of denser, darker heart-ink at the bottom centre (2x2x2 in a small drop, growing with the merge up to 4x3x4) that keeps the drop together; a cut opens onto ink, never flesh, bone or blood",
+  "wound_fluid": "inkspurt (a new VoxelPart.POURS entry: inkspurt -> inkstream -> inkdrip): ink pours and drips from a wound, staining what it lands on",
+  "small_voxels": {"value": 84, "impl": true, "doc": "הבסטיארי הקסום: טיפות דיו (voxels in the 6x4x6 dome)"},
+  "heart_small_vox": {"value": [2, 2, 2], "impl": true, "doc": "הבסטיארי הקסום: טיפות דיו (גוף: לב של דיו סמיך)"},
+  "heart_max_vox": {"value": [4, 3, 4], "impl": true, "doc": "הבסטיארי הקסום: טיפות דיו (the heart of a 6-unit great drop)"},
+  "unit_mass_kg": {"value": 1.2, "impl": true, "doc": "הבסטיארי הקסום: טיפות דיו (one unit of ink; a great drop of n units weighs n times this)"},
+  "max_units": {"value": 6, "impl": true, "doc": "הבסטיארי הקסום: טיפות דיו (a great drop holds at most 6 drops: 0.44 m wide, 7.2 kg)"},
+  "alive_min_share": {"value": 0.4, "impl": true, "doc": "הבסטיארי הקסום: טיפות דיו (נזק: a drop lives while it keeps this share of its ink and its heart)"},
+  "piece_min_share": {"value": 0.6, "impl": true, "doc": "הבסטיארי הקסום: טיפות דיו (פיצול: a split-off lump of at least this share of a unit becomes a new drop; smaller lumps splat as stains)"}
+ },
+
+ "motion": {
+  "hop_period_s": {"value": [0.5, 0.8], "impl": true, "doc": "הבסטיארי הקסום: טיפות דיו (תנועה: small / great drop, one hop each)"},
+  "hop_len_m": {"value": [0.5, 0.7], "impl": true, "doc": "הבסטיארי הקסום: טיפות דיו (תנועה: small / great)"},
+  "hop_height_m": {"value": [0.12, 0.18], "impl": true, "doc": "הבסטיארי הקסום: טיפות דיו (תנועה)"},
+  "light_pull_mult": {"value": 1.6, "impl": true, "doc": "הבסטיארי הקסום: טיפות דיו (AI: נמשכות לקו האור: speed while a wizard within light_pull_m is drawing)"},
+  "light_pull_m": {"value": 10.0, "impl": true, "doc": "הבסטיארי הקסום: טיפות דיו (AI)"},
+  "climb_mps": {"value": 0.4, "impl": true, "doc": "הבסטיארי הקסום: טיפות דיו (ink runs up walls and over cover, slowly)"},
+  "moves": "hop-slides by real impulses on the part (squash, spring, land, jiggle); climbs walls and cover by an adhesion impulse; never teleports"
+ },
+
+ "states": [
+  {"id": "pooled", "what": "flat and still, strokes dim: waiting in a spill until a wizard comes within 8 m"},
+  {"id": "seek", "what": "hop-slides toward its target (the drawing wizard first, else the nearest caster)"},
+  {"id": "gather", "what": "two or more drops within merge range lean toward each other and draw an ink bridge between them (the merge telegraph)"},
+  {"id": "merge", "what": "the drops roll into one great drop over merge_s: a vulnerable moment (a hit splits both and stuns them)"},
+  {"id": "coil", "what": "the attack telegraph: the drop squashes, rises on its far side, and its strokes climb to its top and brighten"},
+  {"id": "leap", "what": "a ballistic arc at the wand hand as it was when the leap started"},
+  {"id": "splash", "what": "the drop bursts on what it hit: on the wand or the wand hand it inks the caster"},
+  {"id": "regather", "what": "after a miss, a split or a splat: the ink pulls back into a drop (stunned, cannot merge)"},
+  {"id": "dried", "what": "fire: a matte cracked crust, cannot move or merge; crumbles by itself or shatters on the next hit"},
+  {"id": "frozen", "what": "ice: frozen solid to the floor; a blunt hit shatters it"},
+  {"id": "diluted", "what": "water: paler, slower; under alive_min_share it dissolves into a stain"},
+  {"id": "held", "what": "telekinesis: held as a wobbling sphere; can be squeezed or thrown"},
+  {"id": "dead", "what": "stain, crumbs or ink-ice shards; its stroke rises and flies to the bestiary"}
+ ],
+
+ "ai": {
+  "wants": "the light line: ink wants to fill a drawn stroke. A drop seeks the wizard who is drawing (within light_pull_m), else the nearest caster (DESIGN \"יצורי מבחני האקדמיה ובוטים: רודפים כרגיל\"), and merges with its neighbours on the way",
+  "wake_m": {"value": 8.0, "impl": true, "doc": "הבסטיארי הקסום: טיפות דיו (AI: a pooled spill wakes when a wizard comes this close)"},
+  "merge_seek_m": {"value": 1.5, "impl": true, "doc": "הבסטיארי הקסום: טיפות דיו (מיזוג: a drop drifts toward a neighbour this close)"},
+  "merge_touch_m": {"value": 0.6, "impl": true, "doc": "הבסטיארי הקסום: טיפות דיו (מיזוג: centres this close start the merge)"},
+  "merge_s": {"value": 0.5, "impl": true, "doc": "הבסטיארי הקסום: טיפות דיו (מיזוג: the roll-together; the telegraph bridge shows 0.3 s before it)"},
+  "merge_telegraph_s": {"value": 0.3, "impl": true, "doc": "הבסטיארי הקסום: טיפות דיו (מיזוג: the ink bridge)"},
+  "merge_cooldown_s": {"value": 3.0, "impl": true, "doc": "הבסטיארי הקסום: טיפות דיו (פיצול: a split drop cannot merge for this long)"},
+  "avoid": "fire and water: a drop turns away from a burning spot, a fire wall or a puddle within 1.5 m (ink fears heat and water), so a fire wall pens the swarm",
+  "avoid_m": {"value": 1.5, "impl": true, "doc": "הבסטיארי הקסום: טיפות דיו (AI: מתרחקות מאש וממים)"},
+  "step_order": "CreatureDirector steps the swarm in spawn-id order at 120 Hz; every random choice draws from an RNG seeded by (room seed, creature id, beat)"
+ },
+
+ "attacks": {
+  "leap_splash": {
+   "what": "coil, then leap at the wand hand (the wand, the hand, the forearm) where it was when the coil began; a miss splats on the floor and regathers",
+   "range_m": {"value": [2.5, 3.5], "impl": true, "doc": "הבסטיארי הקסום: טיפות דיו (התקפה: small / great)"},
+   "telegraph_s": {"value": [0.45, 0.7], "impl": true, "doc": "הבסטיארי הקסום: טיפות דיו (התקפה: the coil, small / great)"},
+   "leap_mps": {"value": 6.0, "impl": true, "doc": "הבסטיארי הקסום: טיפות דיו (התקפה)"},
+   "splash_radius_m": {"value": [0.25, 0.6], "impl": true, "doc": "הבסטיארי הקסום: טיפות דיו (התקפה: small / great; a great drop's splash is hard to keep the wand out of)"},
+   "miss_splat_share": {"value": 0.2, "impl": true, "doc": "הבסטיארי הקסום: טיפות דיו (התקפה: a missed leap leaves this share of the drop on the floor as a stain)"},
+   "regather_s": {"value": [1.2, 1.5], "impl": true, "doc": "הבסטיארי הקסום: טיפות דיו (after a miss / after a great drop's splash)"},
+   "great_spend_units": {"value": 1, "impl": true, "doc": "הבסטיארי הקסום: טיפות דיו (a great drop spends one unit per splash and drops the rest at his feet to regather; a small drop is spent)"},
+   "ward_cost": {"value": [8, 20], "impl": true, "doc": "הגנה והתחמקות: Ward (a splash on the Ward costs this much durability, small / great; the ink runs down the pane)"},
+   "dodge": "a side step of 1 m, a dash, lowering or moving the wand hand during the coil, a Ward from the front, or killing it in the coil"
+  }
+ },
+
+ "disrupt": {
+  "what": "a splash on the wand or the wand hand inks the caster: accuracy minus creature.ink.accuracy_minus for creature.ink.accuracy_s (DESIGN), the light line drawn with dark blots",
+  "accuracy_minus_key": "creature.ink.accuracy_minus",
+  "accuracy_s_key": "creature.ink.accuracy_s",
+  "stack": "refresh",
+  "stack_doc": "a second splash refreshes the 5 s, never adds: the penalty is at most 0.1 from ink, however many drops (default chosen in design; open question for Guy)",
+  "hook": "CastAfflictions on the Caster -> CastContext.accuracy_penalty -> Grammar.effective_accuracy and judge_quality re-band (like the head-hit penalty)",
+  "body_splash": "a splash anywhere else stains the robe (cloth darkens x0.5 and turns ink-blue, drips) and pushes like a fluid splash; no accuracy penalty",
+  "wash": "any water on the wand or the wand hand (a water spell's splash, a fountain, dipping the wand in a puddle) ends the ink at once",
+  "trace_blot_every_m": {"value": 0.12, "impl": true, "doc": "הבסטיארי הקסום: טיפות דיו (שיבוש: a blot in the light line every this much arc length)"},
+  "trace_blot_len_m": {"value": [0.04, 0.08], "impl": true, "doc": "הבסטיארי הקסום: טיפות דיו (שיבוש: each blot cuts this much of the core light; blots shrink to nothing over the 5 s: the line is the timer)"},
+  "wand_drip_s": {"value": 0.4, "impl": true, "doc": "הבסטיארי הקסום: טיפות דיו (שיבוש: an ink drop falls from the wand tip this often while inked)"},
+  "read": "the blots are in the world, so the foe sees them too; the mana glow at the wand tip is never covered"
+ },
+
+ "damage": {
+  "rule": "every hit takes voxels at the point of impact (the lost ink splats as stains); a blow over split_j splits the drop through loose_lumps: lumps of piece_min_share or more become new drops (regather, merge cooldown), smaller ones splat",
+  "split_j": {"value": 6.0, "impl": true, "doc": "הבסטיארי הקסום: טיפות דיו (נזק: blow energy that splits a great drop)"},
+  "wall_splat_mps": {"value": 4.0, "impl": true, "doc": "הבסטיארי הקסום: טיפות דיו (נזק: a drop thrown into a wall faster than this splats half its ink)"},
+  "wall_splat_share": {"value": 0.5, "impl": true, "doc": "הבסטיארי הקסום: טיפות דיו (נזק)"},
+  "never_severs": "a drop has no limbs; nothing of a wizard is severed by a drop",
+  "hits_to_kill": "a small drop: one Bolt of any MVP school, or one Burst that has it in its cone; a 6-unit great drop: three small Bolts (each splits off and splats some) or one large fire Bolt (it dries 5 units and the rest splits)"
+ },
+
+ "schools": {
+  "fire": {"does": "dries: the ink turns to a matte cracked crust (dried) that cannot move or merge; it crumbles to crumbs by itself after crumble_s, or shatters into crumbs on the next hit", "beat": "fire dries them to crumbs (DESIGN)", "units": {"value": [2, 3, 5], "impl": true, "doc": "הבסטיארי הקסום: טיפות דיו (אש: ink units one fire hit dries, small / medium / large; charge multiplies)"}, "crumble_s": {"value": 4.0, "impl": true, "doc": "הבסטיארי הקסום: טיפות דיו (אש)"}},
+  "water": {"does": "washes and dilutes: each water hit washes units of ink out as a pale stain; the drop turns paler and slower (10% per fifth lost) and dissolves under alive_min_share; water on the wand ends the ink", "beat": "water washes them (DESIGN)", "units": {"value": [1.0, 1.5, 2.5], "impl": true, "doc": "הבסטיארי הקסום: טיפות דיו (מים: ink units one water hit washes out)"}},
+  "earth": {"does": "scatters: a stone chunk splits a great drop into 2-4 drops flung 1.5-3 m away (regather, merge cooldown) and comes to rest inside the biggest piece (solid matter: it lodges in the ink, never passes); a small drop bursts around the stone (dead). Grit lodges in the ink: each piece splats 0.3 units and weighs the drop (-10% hop, at most -50%)", "beat": "scatter before they merge (DESIGN)", "split_pieces": {"value": [2, 4], "impl": true, "doc": "הבסטיארי הקסום: טיפות דיו (אדמה)"}, "fling_m": {"value": [1.5, 3.0], "impl": true, "doc": "הבסטיארי הקסום: טיפות דיו (אדמה)"}},
+  "air": {"does": "blows: pushes drops three times as far as a body (light), breaks a merge in progress, sprays 0.2 units off a small drop, and blows a leaping drop off its arc; it kills only by throwing drops into walls", "push_mult": {"value": 3.0, "impl": true, "doc": "הבסטיארי הקסום: טיפות דיו (אוויר)"}},
+  "ice": {"does": "freezes: frozen solid to the floor (frozen) for thaw_s; a blunt hit (stone, a kick, a telekinetic slam) shatters a frozen drop into ink-ice shards that melt into stains; an ice shard lodges in the ink (solid) and freezes it around itself", "units": {"value": [2, 3, 5], "impl": true, "doc": "הבסטיארי הקסום: טיפות דיו (קרח: units one ice hit freezes)"}, "thaw_s": {"value": 4.0, "impl": true, "doc": "הבסטיארי הקסום: טיפות דיו (קרח)"}},
+  "telekinesis": {"does": "holds a drop of up to max_units as a wobbling sphere with a violet rim; a squeeze spurts ink out; a throw splashes it where it lands (thrown at a foe's wand it inks him)", "squeeze_units_per_s": {"value": 1.6, "impl": true, "doc": "הבסטיארי הקסום: טיפות דיו (טלקינזיס)"}}
+ },
+
+ "spell_forms": {
+  "bolt": {"does": "one drop: a small drop dies, a great drop splits (earth), dries (fire), freezes (ice) or is washed (water); the tool for the great drop"},
+  "burst": {"does": "every drop in the cone at once: the scatter tool, best before they merge (fire dries each by its size units, earth sprays grit that splats and pushes them apart)"},
+  "wall": {"does": "a wall stops leaps (a drop that leaps into it splats on it and runs down); drops crawl over an earth or ice wall slowly; a fire wall pens them (they avoid it, and those that cross dry); a water wall washes them"},
+  "beam": {"does": "a held stream: fire dries 3 units a second along it, water washes, earth grinds; sweeping it across a swarm cuts them down before they merge"},
+  "rune": {"does": "drops trigger runes: a fire rune dries the swarm crossing it, an earth rune's spikes fling them apart, an ice rune freezes them in a ring"}
+ },
+
+ "death": {
+  "leaves": "stains on the floor and walls (a decal that fades over its last 2 s), dried crumbs (real pieces: local, capped, sleeping), or ink-ice shards that melt into stains; the drop's gilded stroke rises 0.6 m and flies to the wizard's bestiary book",
+  "stain_s": {"value": 20.0, "impl": true, "doc": "בייבל ה-VFX 1.1: מדבקה (decal) 8-20 שניות"},
+  "crumbs": {"value": [6, 10], "impl": true, "doc": "הבסטיארי הקסום: טיפות דיו (מוות: crumbs per unit, under the 220-piece cap)"},
+  "stroke_rise_m": {"value": 0.6, "impl": true, "doc": "הבסטיארי הקסום: טיפות דיו (מוות)"},
+  "stroke_fade_s": {"value": 0.8, "impl": true, "doc": "הבסטיארי הקסום: טיפות דיו (מוות: C1, energy fades, not alpha)"}
+ },
+
+ "sounds": {
+  "style": "L1 game-crisp (docs/style/sound_style.md): built from CC0 real recordings (wet ink, a quill on parchment) then stylized, or our own synthesis; no ElevenLabs; short, dry, chunky; every source in art/CREDITS.md",
+  "hop": "a soft wet plip, low-mid, dry",
+  "merge": "a thick glorp with a falling pitch and a slight swell",
+  "coil": "a rising suck-slurp across the telegraph, ending sharp",
+  "splash_wand": "a crisp splat with a quick pen-scrape grain on top (the line is dirtied)",
+  "splash_other": "the splat alone",
+  "dry": "a short sizzle that ends in a dry crackle",
+  "crumble": "a dry flake crunch",
+  "freeze": "a tight glassy tick",
+  "shatter": "a small brittle break with a dull core",
+  "wash": "a wet rinse fizz",
+  "death": "a soft quill-scratch flourish as the stroke rises"
+ },
+
+ "trial": {
+  "spawn": "a toppled inkwell or an open book spills; the spill rises into drops over spawn_s (the spawn telegraph)",
+  "spawn_s": {"value": 1.2, "impl": true, "doc": "הבסטיארי הקסום: טיפות דיו (מבחן)"},
+  "room_count": {"value": [6, 8], "impl": true, "doc": "הבסטיארי הקסום: טיפות דיו (מבחן: drops per room in chapter 1)"}
+ },
+
+ "pvp": {
+  "summoned": "not a Beasts summon at launch (DESIGN lists moth, Foldling, rune snake); in deathmatch and co-op waves it enters as a creature; if ever summoned, each drop counts toward the cap and a great drop counts once",
+  "counts_as": {"value": 1, "doc": "סיכוני איזון: זימון יתר (one drop or one great drop = one creature)"},
+  "cap_per_wizard_key": "creature.cap_per_wizard",
+  "cap_arena_key": "creature.cap_arena",
+  "fair": "the penalty is fixed and refreshes (never stacks), the coil is a readable telegraph, the blots are seen by both players, water ends it at once; a drop never inks the wizard who summoned or threw it within 0.5 s of the throw"
+ }
+}

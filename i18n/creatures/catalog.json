@@ -1,0 +1,51 @@
+{
+ "_about": "Every English creature name and creature-form name a player can read (the bestiary book, the trial rooms) (docs/DESIGN.md \"הבסטיארי הקסום\"; CLAUDE.md: every line a player reads comes with its translation in all 16 languages). Each language's words are in i18n/creatures/<code>.json; English is the key itself. tests/data/test_creatures_data.gd fails when a name in data/creatures/*.json is missing here or in any language, or when a language file carries Hebrew.",
+ "Ink Drops": {
+  "kind": "name",
+  "from": [
+   "data/creatures/ink_drops.json names.swarm"
+  ]
+ },
+ "Ink Drop": {
+  "kind": "name",
+  "from": [
+   "data/creatures/ink_drops.json names.one"
+  ]
+ },
+ "Great Ink Drop": {
+  "kind": "name",
+  "from": [
+   "data/creatures/ink_drops.json names.great"
+  ]
+ },
+ "Foldling": {
+  "kind": "name",
+  "from": [
+   "data/creatures/folding.json names.one"
+  ]
+ },
+ "Crane": {
+  "kind": "name",
+  "from": [
+   "data/creatures/folding.json names.crane"
+  ]
+ },
+ "Frog": {
+  "kind": "name",
+  "from": [
+   "data/creatures/folding.json names.frog"
+  ]
+ },
+ "Box": {
+  "kind": "name",
+  "from": [
+   "data/creatures/folding.json names.box"
+  ]
+ },
+ "Sheet": {
+  "kind": "name",
+  "from": [
+   "data/creatures/folding.json names.sheet"
+  ]
+ }
+}
