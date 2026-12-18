@@ -282,6 +282,116 @@
    "value": 0.4,
    "doc": "החלטות על פיזיקה והרס: חומר של קסם הוא מוצק (a soaked patch at least this wide (19 px at 12 m): the robe's value x0.6 with a sheen)",
    "impl": true
+  },
+  "sweep.radius_k": {
+   "value": 0.4,
+   "doc": "החלטות על פיזיקה והרס: חומר של קסם הוא מוצק (the sweep sphere's radius as a share of the piece's longest size (a long shard is swept by a sphere of its thickness, not its length))",
+   "impl": true
+  },
+  "sweep.radius_min_m": {
+   "value": 0.006,
+   "doc": "החלטות על פיזיקה והרס: חומר של קסם הוא מוצק (the smallest sweep radius (grit): small enough that it never touches what it passes beside)",
+   "impl": true
+  },
+  "sweep.radius_max_m": {
+   "value": 0.12,
+   "doc": "החלטות על פיזיקה והרס: חומר של קסם הוא מוצק (the largest sweep radius (a big chunk))",
+   "impl": true
+  },
+  "fly.gravity": {
+   "value": 9.8,
+   "doc": "החלטות על פיזיקה והרס: חומר של קסם הוא מוצק (a piece's fall (m/s²) unless its form gives its own (a Burst's plan))",
+   "impl": true
+  },
+  "fly.life_max_s": {
+   "value": 3.0,
+   "doc": "החלטות על פיזיקה והרס: חומר של קסם הוא מוצק (a flying piece that met nothing in this long is spent and falls as loose matter)",
+   "impl": true
+  },
+  "loose.glance_keep": {
+   "value": 0.7,
+   "doc": "החלטות על פיזיקה והרס: חומר של קסם הוא מוצק (a glancing piece keeps this share of its speed along the surface)",
+   "impl": true
+  },
+  "loose.ground_vy": {
+   "value": 1.0,
+   "doc": "החלטות על פיזיקה והרס: חומר של קסם הוא מוצק (a piece that meets the floor slower than this (m/s, up) stays on it and skids)",
+   "impl": true
+  },
+  "loose.ground_probe_m": {
+   "value": 0.05,
+   "doc": "החלטות על פיזיקה והרס: חומר של קסם הוא מוצק (how far under a skidding piece the floor is looked for (where it ends, the piece falls))",
+   "impl": true
+  },
+  "loose.rest_mps": {
+   "value": 0.15,
+   "doc": "החלטות על פיזיקה והרס: חומר של קסם הוא מוצק (a skidding piece slower than this lies still)",
+   "impl": true
+  },
+  "loose.rest_keep_s": {
+   "value": 6.0,
+   "doc": "החלטות על פיזיקה והרס: חומר של קסם הוא מוצק (a piece at rest (rubble, a stone at his feet) lies this long before it crumbles away (melting ice: its own melt_s; past deflect.loose_cap the oldest go first))",
+   "impl": true
+  },
+  "loose.fade_s": {
+   "value": 0.6,
+   "doc": "החלטות על פיזיקה והרס: חומר של קסם הוא מוצק (how long a piece takes to crumble, melt or work away when it goes (no pops: bible C4))",
+   "impl": true
+  },
+  "lodge.knock_grace_s": {
+   "value": 0.35,
+   "doc": "החלטות על פיזיקה והרס: חומר של קסם הוא מוצק (the blow that lodged a piece (and its knockback) never shakes it out: a knock counts only this long after it lodged)",
+   "impl": true
+  },
+  "lodge.melt_out_s": {
+   "value": 0.5,
+   "doc": "החלטות על פיזיקה והרס: חומר של קסם הוא מוצק (a lodged piece that melts or works out shrinks away over this long)",
+   "impl": true
+  },
+  "lodge.melt_wet": {
+   "value": 0.15,
+   "doc": "החלטות על פיזיקה והרס: חומר של קסם הוא מוצק (the wet mark a melted ice piece leaves on its part (Matter wet))",
+   "impl": true
+  },
+  "lodge.snap_fall_mps": {
+   "value": 0.6,
+   "doc": "החלטות על פיזיקה והרס: חומר של קסם הוא מוצק (the broken-off rest of a snapped piece falls from him at this speed along its travel)",
+   "impl": true
+  },
+  "lodge.voxel_check_steps": {
+   "value": 12,
+   "doc": "החלטות על פיזיקה והרס: חומר של קסם הוא מוצק (a lodged piece looks this often (physics steps) whether the voxels it sits in are still there)",
+   "impl": true
+  },
+  "lodge.voxel_check_m": {
+   "value": 0.06,
+   "doc": "החלטות על פיזיקה והרס: חומר של קסם הוא מוצק (and finds them within this of its tip (a crater under it deeper than this: it falls out))",
+   "impl": true
+  },
+  "splash.neighbour_share": {
+   "value": 0.5,
+   "doc": "החלטות על פיזיקה והרס: חומר של קסם הוא מוצק (the struck part's neighbours (parent and children) take this share of splash.part_share)",
+   "impl": true
+  },
+  "deflect.stop_max_mps": {
+   "value": 2.0,
+   "doc": "החלטות על פיזיקה והרס: חומר של קסם הוא מוצק (a piece that stops dead on a body or a wall keeps at most deflect.stop_share of its speed and never more than this (m/s): it drops at his feet, it is not thrown back across the yard)",
+   "impl": true
+  },
+  "loose.lift_probe_m": {
+   "value": 0.6,
+   "doc": "החלטות על פיזיקה והרס: חומר של קסם הוא מוצק (a piece that falls out of a part lying on the floor is put on top of the floor: looked for this far above it)",
+   "impl": true
+  },
+  "fly.lost_below_m": {
+   "value": -10.0,
+   "doc": "החלטות על פיזיקה והרס: חומר של קסם הוא מוצק (a piece below this height has left the world and is forgotten)",
+   "impl": true
+  },
+  "sweep.spent_keep": {
+   "value": 512,
+   "doc": "החלטות על פיזיקה והרס: חומר של קסם הוא מוצק (bookkeeping: the last pieces gone are kept this many for tests and probes to read what a cast did; nothing is drawn or swept)",
+   "impl": true
   }
  },
  "schools": {
@@ -2184,47 +2294,59 @@
  "forms": {
   "bolt": {
    "contact": "sweep",
-   "how": "the missile body sweeps its path (a sphere cast of its radius each physics step); the first contact is the hit, at the real point and tick, and the body resolves there (lodge, deflect, splash). It never flies on past, and never plays its impact at a stale point frozen at the cast."
+   "how": "the missile body sweeps its path (a sphere cast of its radius each physics step); the first contact is the hit, at the real point and tick, and the body resolves there (lodge, deflect, splash). It never flies on past, and never plays its impact at a stale point frozen at the cast.",
+   "sever": true,
+   "sever_doc": "a Bolt's blow may sever as any spell's (CLAUDE.md: no form may forbid a part from coming off; one spell severs at most one part); the piece lodged in him never severs"
   },
   "burst": {
    "contact": "plan_sweep",
-   "how": "the cone's solid pieces keep their seeded analytic paths until their own sweep meets a body, a wall or rubble; there the piece leaves its path and resolves. The plan's landing and resting distances are cut at the first body (chunks stop at his shins and pile at his feet, never rest past him). Energy schools keep the cone's area blow; for matter schools the blow is the pieces' own, merged per fighter per frame, capped at the cast."
+   "how": "the cone's solid pieces keep their seeded analytic paths until their own sweep meets a body, a wall or rubble; there the piece leaves its path and resolves. The plan's landing and resting distances are cut at the first body (chunks stop at his shins and pile at his feet, never rest past him). Energy schools keep the cone's area blow; for matter schools the blow is the pieces' own, merged per fighter per frame, capped at the cast.",
+   "sever": false
   },
   "beam": {
    "contact": "ray",
-   "how": "the stream already stops on the first body (a ray each frame); its matter now resolves at the contact: pebbles and shards lodge up to the part cap, the rest piles at his feet; fluids splash and soak."
+   "how": "the stream already stops on the first body (a ray each frame); its matter now resolves at the contact: pebbles and shards lodge up to the part cap, the rest piles at his feet; fluids splash and soak.",
+   "sever": false
   },
   "wall": {
    "contact": "rigid",
-   "how": "break pieces are real loose pieces (Breakable.Piece, RUBBLE, masking BODY) and now strike: a piece faster than 3 m/s on a wizard is one blow per piece per fighter (FallingShaft's pattern). A water wall's wash stops at his front and splits round him."
+   "how": "break pieces are real loose pieces (Breakable.Piece, RUBBLE, masking BODY) and now strike: a piece faster than 3 m/s on a wizard is one blow per piece per fighter (FallingShaft's pattern). A water wall's wash stops at his front and splits round him.",
+   "sever": false
   },
   "rune": {
    "contact": "rising",
-   "how": "the school's spikes and hands are anchored: growth halts at the first body it meets, the growth's momentum (upward) is the blow, and a sharp tip may snap and lodge. can_sever is always false (traps never sever)."
+   "how": "the school's spikes and hands are anchored: growth halts at the first body it meets, the growth's momentum (upward) is the blow, and a sharp tip may snap and lodge. can_sever is always false (traps never sever).",
+   "sever": false
   },
   "nova": {
    "contact": "ring_cut",
-   "how": "the ring is cut per target at his footprint: blocks under him heave beneath his soles and lift him (he rides the heave), they never jut up through his legs; crown shards and thrown stones resolve per piece."
+   "how": "the ring is cut per target at his footprint: blocks under him heave beneath his soles and lift him (he rides the heave), they never jut up through his legs; crown shards and thrown stones resolve per piece.",
+   "sever": false
   },
   "raise": {
    "contact": "rigid",
-   "how": "a pillar or summon is a body: a pillar rising under a wizard lifts or throws him from below, it never grows through him; a summon collides as a creature body."
+   "how": "a pillar or summon is a body: a pillar rising under a wizard lifts or throws him from below, it never grows through him; a summon collides as a creature body.",
+   "sever": false
   },
   "imbue": {
    "contact": "held",
-   "how": "the imbued hand, wand or item strikes as its matter (stone fist = a stone chunk blow; an ice crust sheds shards that may lodge; a thorn sleeve lodges thorns in whoever strikes or grabs him)."
+   "how": "the imbued hand, wand or item strikes as its matter (stone fist = a stone chunk blow; an ice crust sheds shards that may lodge; a thorn sleeve lodges thorns in whoever strikes or grabs him).",
+   "sever": false
   },
   "mark": {
    "contact": "stick",
-   "how": "the dart is the school's matter (a stone tack, an ice needle, a steel pin, a bone splinter, a thorn, a blood drop) and sticks at the surface it meets: no blow, no voxels (Guy: the mark is not a hit). Its detonation is the hit."
+   "how": "the dart is the school's matter (a stone tack, an ice needle, a steel pin, a bone splinter, a thorn, a blood drop) and sticks at the surface it meets: no blow, no voxels (Guy: the mark is not a hit). Its detonation is the hit.",
+   "sever": false
   },
   "tether": {
    "contact": "cord",
-   "how": "a physical cord (stone chain, frozen rope, iron chain, razor wire, vertebrae, vine, root, water) is a solid rope: a body across it catches it and the cord drapes and presses, never cuts through (razor wire cuts shallow, never severs). A sharp head's bite (tether.head_power) lodges as a hook."
+   "how": "a physical cord (stone chain, frozen rope, iron chain, razor wire, vertebrae, vine, root, water) is a solid rope: a body across it catches it and the cord drapes and presses, never cuts through (razor wire cuts shallow, never severs). A sharp head's bite (tether.head_power) lodges as a hook.",
+   "sever": false
   },
   "orbit": {
    "contact": "sweep",
-   "how": "each orbit body is a solid piece: its strike resolves by its material and spends the body; the ring sits outside the caster's body, so it never passes through him either."
+   "how": "each orbit body is a solid piece: its strike resolves by its material and spends the body; the ring sits outside the caster's body, so it never passes through him either.",
+   "sever": false
   }
  },
  "alchemy_targets": {

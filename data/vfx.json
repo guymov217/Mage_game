@@ -351,5 +351,6 @@
   "vfx.lab.foe_m": {"value": 12.0, "doc": "duel distance: the foe camera at 12 m (duel.spawn_distance_m)"},
   "vfx.lab.slowmo": {"value": 0.25, "doc": "bible 8.2 SLOWMO=0.25 (Engine.time_scale for frame detail)"},
   "vfx.lab.hit_J": {"value": {"stone": 80.0, "wood": 40.0, "body": 18.0, "ward": 30.0}, "doc": "lab: the blow each target takes from a medium bolt (N s); cover.strong_hit_J 60 for a strong hit", "impl": true},
-  "vfx.lab.bolt_kg": {"value": 0.8, "doc": "lab: a medium bolt's mass (spell.missile_mass_kg x size)", "impl": true}
+  "vfx.lab.bolt_kg": {"value": 0.8, "doc": "lab: a medium bolt's mass (spell.missile_mass_kg x size)", "impl": true},
+  "vfx.form.bolt.solid": {"value": {"schools": ["earth", "ice", "water"], "mats": {"earth": "stone_chunk", "ice": "ice_shard", "water": "water"}, "flakes": 5, "flake_mat": "stone_shard", "flake_m": [0.05, 0.09], "flake_share": 0.2, "flake_thin": 0.3, "thick_k": {"earth": 0.8, "ice": 0.35, "water": 0.8}, "flake_jit": 0.6, "spread_m": 0.06, "back_m": 0.06, "fan_k": 0.0}, "doc": "החלטות על פיזיקה והרס: חומר של קסם הוא מוצק (forms.bolt: a Bolt of matter is a solid piece swept every physics step; earth's chunk sheds flakes (flake_share of its mass) that go on with its speed and lodge, ice's shard snaps and its tip lodges, water's blob splashes)", "impl": true}
 }

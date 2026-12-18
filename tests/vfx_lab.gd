@@ -22,6 +22,7 @@ var dummy: Wizard
 var stone: Breakable
 var wood: Breakable
 var ward: WardFx
+var solid: SolidPieces
 var cam: Camera3D
 var t := 0.0
 var shot_dir := OS.get_environment("SHOT_DIR")
@@ -74,6 +75,10 @@ func _stage() -> void:
 	Wizard.stage(self, headless)
 	Matter.attach(self)
 	HitQueue.attach(self)
+	Knockback.attach(self)          # (every hit pushes him: the real hit path, docs/tech/knockback.md)
+	solid = SolidPieces.attach(self)  # (spell matter is solid: docs/DESIGN.md "חומר של קסם הוא מוצק")
+	if not headless:
+		SolidDraw.attach(self, solid)
 	var lt := VfxData.dict("vfx.lab.light")
 	var env_node := WorldEnvironment.new()
 	var e := Environment.new()
@@ -237,7 +242,7 @@ func play(school: String, form := "bolt", size := 1, charge := 1.0, variant := "
 	caster.aim_point = to
 	var from := caster.tip()
 	var opts := {"school": school, "form": form, "size": size, "charge": charge, "variant": variant, "from": from, "to": to,
-		"surface": _surface_of(target), "tip": caster.tip, "view": "caster",
+		"surface": _surface_of(target), "tip": caster.tip, "view": "caster", "caster_fighter": caster.f,
 		"on_impact": func(fx: SpellFx, at: Vector3, n: Vector3, J: float) -> void: _struck(fx, target, at, n, J)}
 	opts.merge(extra, true)
 	return director.play(opts)

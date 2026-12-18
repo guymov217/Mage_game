@@ -49,6 +49,10 @@ var peak_cubes := 0                 # (the budget's measure: the most cubes the 
 var _decal_done := false
 var _released := false
 var _cubes: Array = []
+var solid := false                  # the cone's matter is solid pieces (SolidPieces in the scene and a matter school)
+var pieces: Array = []              # SolidPieces.Piece of this cast
+var cut_n := 0                      # (the most cubes cut at a body in one frame: probes)
+var _lands := 0
 
 
 # ------------------------------------------------------------------------------------------------ data
@@ -648,6 +652,8 @@ static func _earth(a: float, p: Dictionary, pl: Dictionary, seed_: int, pal: Vfx
 		var cl := float(E.cross_m) * sqrt(float(p.k)) * ck
 		for d: Vector3 in [Vector3.RIGHT, Vector3.LEFT, Vector3.UP, Vector3.DOWN]:
 			HeroFx._strip(out, Vector3.ZERO, d * cl, vox(0), 2, 1, Vector3.BACK, [[1.0, seam, float(E.flash_energy) * ck]])
+	if bool(p.get("solid", false)):
+		return out   # (the chunks and grit are solid pieces: SolidPieces sweeps them, SolidDraw draws them)
 	for c: Dictionary in pl.chunks:
 		var d := dir(float(c.th), 0.0)
 		var across := Vector3(-d.z, 0.0, d.x).normalized()
@@ -822,6 +828,75 @@ static func shard_cubes(hv: int, v: float, len_k: float, glint: float, pal: VfxP
 	return out
 
 
+## One earth chunk of the plan in its own frame (centre 0, the cone's axes): the shell of shaded blocks with the glowing
+## seam line and core, as _earth draws it in flight (its first look; SolidDraw draws it as a solid piece).
+static func chunk_cubes(c: Dictionary, v: float, pal: VfxPalette) -> Array:
+	var E := dict("burst.earth")
+	var cols := [pal.color("earth", "body"), pal.color("earth", "accent"), pal.color("earth", "edge")]
+	var seam := pal.color("earth", "core")
+	var cells: Array = c.cells
+	var nx := int(cells[0])
+	var ny := int(cells[1])
+	var nz := int(cells[2])
+	var r := RandomNumberGenerator.new()
+	r.seed = int(c.seed)
+	var out := []
+	var jit := float(E.block_jit) * v
+	for i in nx:
+		for j in ny:
+			for kk in nz:
+				var corner := (i == 0 or i == nx - 1) and (j == 0 or j == ny - 1) and (kk == 0 or kk == nz - 1)
+				var inner := i > 0 and i < nx - 1 and j > 0 and j < ny - 1 and kk > 0 and kk < nz - 1
+				var off := Vector3(r.randf_range(-1, 1), r.randf_range(-1, 1), r.randf_range(-1, 1)) * jit
+				var ci := r.randi_range(0, 2)
+				if corner or inner or (c.removed as Array).has(Vector3i(i, j, kk)):
+					continue
+				r.randf()   # (the crumble order _earth draws here: the same stream)
+				var lp := Vector3(float(i) - float(nx - 1) * 0.5, float(j) - float(ny - 1) * 0.5, float(kk) - float(nz - 1) * 0.5) * v
+				if i == nx / 2 and (j == ny / 2 or kk == 0 or kk == nz - 1):
+					out.append(VoxelShape.cube(lp, v, seam, float(E.seam_skid_energy), 0.0))
+				else:
+					out.append(VoxelShape.cube(lp + off, v * float(E.block_fill), cols[ci], 0.0, 1.0))
+	out.append(VoxelShape.cube(Vector3.ZERO, v * (float(mini(nx, mini(ny, nz))) - float(E.seam_inset)), seam, float(E.seam_skid_energy), 0.0))
+	return out
+
+
+## A stone pebble or flake (earth's grit, data burst.solid.earth) in its own frame, -Z its point: a flake is a short line of
+## the finest voxels, a pebble a knot of one to three; shaded stone in the school's two greys and a dark edge.
+static func grit_cubes(size_m: float, flake: bool, seed_: int, pal: VfxPalette) -> Array:
+	var r := RandomNumberGenerator.new()
+	r.seed = seed_
+	var sv := vox(0)
+	var cols := [pal.color("earth", "body"), pal.color("earth", "accent"), pal.color("earth", "edge")]
+	var out := []
+	var n := maxi(1, int(round(size_m / sv)))
+	if flake:
+		for i in n:
+			var z := (float(i) - float(n - 1) * 0.5) * sv
+			out.append(VoxelShape.cube(Vector3(0.0, 0.0, z), sv, cols[2] if i == 0 else cols[i % 2], 0.0, 1.0))
+			if i > 0 and i < n - 1:
+				out.append(VoxelShape.cube(Vector3(sv, 0.0, z), sv, cols[(i + 1) % 2], 0.0, 1.0))
+	else:
+		for i in mini(n, 3):
+			var o := Vector3(float(i % 2), float(i / 2), 0.0) * sv - Vector3.ONE * sv * (0.5 if mini(n, 3) > 1 else 0.0)
+			out.append(VoxelShape.cube(o, sv, cols[r.randi_range(0, 2)], 0.0, 1.0))
+	return out
+
+
+## A water blob (the sheet's solid share, data burst.solid.water) in its own frame: a knot of glossy water voxels, a white
+## fleck of foam on its front.
+static func blob_cubes(size_m: float, pal: VfxPalette) -> Array:
+	var sv := vox(1)
+	var n := maxi(1, int(round(size_m / sv)))
+	var out := []
+	for i in n:
+		for j in n:
+			var o := Vector3(float(i) - float(n - 1) * 0.5, float(j) - float(n - 1) * 0.5, 0.0) * sv
+			out.append(VoxelShape.cube(o, sv, pal.color("water", "body") if (i + j) % 2 == 0 else pal.color("water", "edge"), 0.0, 1.0, float(dict("burst.water").sheen)))
+	out.append(VoxelShape.cube(Vector3(0.0, 0.0, -sv * 0.5), sv * 0.5, pal.color("water", "core"), float(dict("burst.water").e_foam), 0.0))
+	return out
+
+
 static func _ice(a: float, p: Dictionary, pl: Dictionary, seed_: int, pal: VfxPalette) -> Array:
 	var I := dict("burst.ice")
 	var out := []
@@ -830,6 +905,8 @@ static func _ice(a: float, p: Dictionary, pl: Dictionary, seed_: int, pal: VfxPa
 	var sv := vox(int(_per_size(I.shard_vox, p)))
 	var hv := int(_per_size(I.half_vox, p))
 	var u0 := float(I.dissolve_from)
+	if bool(p.get("solid", false)):
+		return out   # (the shards are solid pieces: SolidPieces sweeps them, SolidDraw draws them)
 	for si in (pl.shards as Array).size():
 		var s: Dictionary = pl.shards[si]
 		var d := dir(float(s.th), float(s.ph))
@@ -1053,6 +1130,8 @@ func _release() -> void:
 	tip = fx.tip() + aim * VfxData.f("vfx.orb.reach_m")
 	P.fl = fx.director.floor_y - tip.y
 	plan = make_plan(school, P, fx.id)
+	solid = solid_on()
+	P["solid"] = solid
 	fx._cue("release", tip)
 	_released = true
 	shape.transform = Transform3D(basis, tip)
@@ -1083,10 +1162,12 @@ func _release() -> void:
 				{"flicker_hz": float(li.flicker_hz), "flicker_amp": float(li.flicker_amp)})
 	if fx.view == "caster":
 		fx.director.feel.release_kick(fx.size, fx.charge, true)
-	events = events_of(school, P, plan)
+	events = [] if solid else events_of(school, P, plan)
 	for e: Dictionary in events:
 		e["done"] = false
 	_contacts()
+	if solid:
+		_spawn_pieces()
 	fx.end_f = N + int(ceil(float(plan.end)))
 
 
@@ -1127,6 +1208,8 @@ func _secondaries() -> void:
 ## Who is struck: the SpellFx's own target, then the caller's contacts (meta "burst_contacts").
 func _contacts() -> void:
 	contacts = []
+	if solid:
+		return   # (solid matter: what stands in the cone is struck by the pieces that reach it, where and when they do)
 	var aim := -basis.z
 	var H := dict("burst.hit")
 	var add := func(at: Vector3, surface: String, cb: Callable, main: bool) -> void:
@@ -1202,6 +1285,175 @@ func _decal() -> void:
 	fx.director.decals.place(kind, at, Vector3.UP, float(P.L) * float(D.size_k) / size_m, fx.id)
 
 
+# ------------------------------------------------------------------------------------------------ solid matter
+
+## The cone's matter is solid when the scene sweeps pieces (SolidPieces) and the school throws matter (burst.solid.schools:
+## earth, ice, water). Without it (the headless effect suites: no physics world) the cone keeps its drawn plan and strikes
+## what stands in it when the front gets there.
+func solid_on() -> bool:
+	var sp := SolidPieces.current
+	return sp != null and is_instance_valid(sp) and sp.is_inside_tree() and school in (dict("burst.solid").schools as Array) and not is_spark()
+
+
+## The plan's matter as solid pieces (bible 4.2's paths, data burst.solid): earth's chunks (slammed down on the plan's arc,
+## skidding on the plan's skid where they land) and its grit (pebbles and flakes); ice's shards (out along the plan's lines,
+## easing to the plan's reach, hanging, then falling); water's blobs (the sheet's mass: they splash). The cast's blows
+## together are capped at the cone's momentum; the pieces share its mass by size.
+func _spawn_pieces() -> void:
+	var sp := SolidPieces.current
+	var S := dict("burst.solid")
+	var cap := fx.J * float(dict("burst.hit").J_k)
+	sp.set_cast_cap(fx.id, cap)
+	var mass := cap / float(S.v_ref_mps)
+	var specs := []
+	var T := float(P.front_f) / FPS
+	match school:
+		"earth":
+			var E := dict("burst.earth")
+			var cv := vox(int(_per_size(E.chunk_vox, P)))
+			var g := -float(E.gravity)
+			for c: Dictionary in plan.chunks:
+				var d := dir(float(c.th), 0.0)
+				var across := Vector3(-d.z, 0.0, d.x).normalized()
+				var cells: Array = c.cells
+				var size := float(maxi(int(cells[0]), maxi(int(cells[1]), int(cells[2])))) * cv
+				specs.append({"mat": "stone_chunk", "size_m": size, "w": pow(size, 2.0) * size, "leading": "flat",
+					"pos": tip, "vel": basis * (d * float(c.vx) + Vector3.UP * float(c.vy)), "basis": basis, "g": g,
+					"skid_v": float(c.sh), "skid_a": float(c.mu), "spin_axis": basis * across * float(c.spin),
+					"spin_every": float(E.rot_step_frames) / FPS, "cubes": chunk_cubes(c, cv, fx.pal)})
+			var G: Dictionary = S.earth
+			var r := _rng(fx.id, "grit")
+			for kind: String in ["pebble", "flake"]:
+				for i in int(_per_size(G[kind + "s"], P)):
+					var th := float(P.half) * float(G.spread_k) * r.randf_range(-1.0, 1.0)
+					var ph := deg_to_rad(_rr(r, G.elev_deg))
+					var size := _rr(r, G[kind + "_m"])
+					var d := dir(th, ph)
+					var mat := "stone_pebble" if kind == "pebble" else "stone_shard"
+					# (grit weighs what stone of its size weighs: a flake is a sliver, flake_thin of its length each way)
+					var vol := pow(size, 2.0) * size * (pow(float(G.flake_thin), 2.0) if kind == "flake" else 1.0)
+					specs.append({"mat": mat, "size_m": size, "thick_m": size * (float(G.flake_thin) if kind == "flake" else 1.0), "kg": vol * float(SolidMatter.material(mat).density),
+						"leading": "point", "pos": tip, "vel": basis * d * _rr(r, G.speed), "basis": basis * SpellFx._basis_fwd(d),
+						"g": float(G.g), "cubes": grit_cubes(size, kind == "flake", r.randi(), fx.pal)})
+		"ice":
+			var I := dict("burst.ice")
+			var sv := vox(int(_per_size(I.shard_vox, P)))
+			var hv := int(_per_size(I.half_vox, P))
+			for sh: Dictionary in plan.shards:
+				var d := dir(float(sh.th), float(sh.ph))
+				var length := 2.0 * float(hv) * sv * float(I.aspect) * float(sh.len_k)
+				var v0 := 2.0 * float(sh.D) / T
+				specs.append({"mat": "ice_shard", "size_m": length, "thick_m": float(hv) * sv, "w": length * pow(2.0 * float(hv) * sv, 2.0), "leading": "point",
+					"pos": tip, "vel": basis * d * v0, "basis": basis * SpellFx._basis_fwd(d), "drag": v0 / float(sh.D),
+					"g_after": float(sh.drop) / FPS, "g": -float(I.gravity), "cubes": shard_cubes(hv, sv, float(sh.len_k), 0.0, fx.pal)})
+		"water":
+			var W := dict("burst.water")
+			var B: Dictionary = S.water
+			var every := maxi(1, int(B.every))
+			for di in (plan.drops as Array).size():
+				if di % every != 0:
+					continue
+				var dp: Dictionary = plan.drops[di]
+				var d := dir(float(dp.th), deg_to_rad(float(W.elev_deg)))
+				var size := float(B.blob_m)
+				var v0 := 2.0 * float(dp.D) * float(W.fly_k) / T
+				specs.append({"mat": "water", "size_m": size, "w": pow(size, 2.0) * size, "leading": "flat", "pos": tip + Vector3.UP * float(dp.dy),
+					"vel": basis * d * v0, "basis": basis, "drag": v0 / float(dp.D), "g_after": T, "g": -float(W.gravity),
+					"cubes": blob_cubes(size, fx.pal)})
+	# The chunks, shards and blobs share what the cast's mass leaves after its grit, by their size.
+	var wsum := 0.0
+	var left := mass
+	for o: Dictionary in specs:
+		if o.has("kg"):
+			left -= float(o.kg)
+		else:
+			wsum += float(o.w)
+	left = maxf(left, mass * float(S.min_share))
+	var caster: Fighter = null
+	var cw: Variant = fx.get_meta("caster_fighter") if fx.has_meta("caster_fighter") else null
+	if cw is Fighter:
+		caster = cw
+	for o: Dictionary in specs:
+		o["mass_kg"] = float(o.kg) if o.has("kg") else left * float(o.w) / maxf(wsum, 1e-6)
+		o["school"] = school
+		o["form"] = "burst"
+		o["cast"] = fx.id
+		o["caster"] = caster
+		o["owner_id"] = fx.id
+		o["on_contact"] = _on_piece
+		pieces.append(sp.spawn(o))
+
+
+## A piece of this cast met something: the first piece on a body is the cone's impact (its beat, the hitstop by the cone's
+## momentum, the victim's kick, the sound, the school's body burst at that point); the first landings of chunks and shards
+## on the floor raise the plan's dust and shatter puffs (burst.<school>.land_dust_max / shatter_max).
+func _on_piece(p: SolidPieces.Piece, info: Dictionary) -> void:
+	if fx == null or not is_instance_valid(fx) or fx.done:
+		return
+	var at: Vector3 = info.at
+	var n: Vector3 = info.normal
+	var m := fx.mult
+	if bool(info.body) and bool(info.first):
+		var H := dict("burst.hit")
+		if hits == 0:
+			fx._beat("impact")
+			fx.director.governor.set_kind(fx.id, "impact")
+			var J := fx.J * float(H.J_k)
+			fx.director.feel.hit(J, {"charge": fx.charge})
+			var klass := FeelService.klass_of(J, {"charge": fx.charge})
+			if fx.view == "victim":
+				fx.director.feel.victim_kick(klass, Vector3(-n.x, 0, -n.z))
+			fx._cue("impact", at)
+			if fx.director.cues.cues.has("impact_body"):
+				fx._cue("impact_body", at)
+			fx._spawn(school + ".body", "burst_body", at, n, m * float(H.spawn_k), "")
+		hits += 1
+		return
+	if bool(info.floor) and bool(info.first):
+		var kind := "earth_land" if p.mat == "stone_chunk" else ("ice_shatter" if p.mat == "ice_shard" else "")
+		if kind == "":
+			return
+		var most := int(dict("burst.earth").land_dust_max) if kind == "earth_land" else int(dict("burst.ice").shatter_max)
+		if _lands >= most:
+			return
+		_lands += 1
+		var sub := (value("burst.recipe." + school) as Array).size() + _lands
+		for raw: Dictionary in value("burst.recipe." + kind):
+			fx._spawn_spec(FxRecipes.to_spec(raw, m, fx.pal, school, fx.desat), "burst_" + kind, at, Vector3.UP, "", sub)
+
+
+## The cone's drawn matter (the water sheet, its drops and crowns) ends at the first body in its way: nothing drawn goes on
+## past a wizard (cone-local cubes behind a body's front, within his width and height, are left out). Every frame: he moves.
+func cut_at_bodies(cubes: Array) -> Array:
+	var S := dict("burst.solid")
+	var inv := basis.inverse()
+	var blocks := []
+	for f: Fighter in SolidPieces.fighters():
+		if f.torso == null or not is_instance_valid(f.torso):
+			continue
+		var q := inv * (f.torso.global_position - tip)
+		var along := -q.z
+		if along <= 0.0:
+			continue
+		var top := (f.head.global_position.y if f.head != null and is_instance_valid(f.head) else f.torso.global_position.y) + float(S.head_up_m) - tip.y
+		blocks.append({"d": along - float(S.body_front_m), "th": atan2(q.x, along), "w": atan(float(S.body_half_m) / along), "top": top})
+	if blocks.is_empty():
+		return cubes
+	var out := []
+	for c: Array in cubes:
+		var lp: Vector3 = c[0]
+		var d := -lp.z
+		var keep_it := true
+		for b: Dictionary in blocks:
+			if d > float(b.d) and lp.y < float(b.top) and absf(atan2(lp.x, maxf(d, 1e-3)) - float(b.th)) < float(b.w):
+				keep_it = false
+				break
+		if keep_it:
+			out.append(c)
+	cut_n = maxi(cut_n, cubes.size() - out.size())
+	return out
+
+
 # ------------------------------------------------------------------------------------------------ per rendered frame
 
 func _a() -> float:
@@ -1222,6 +1474,8 @@ func _draw_shape(_age: float) -> bool:
 		shape.set_cubes([])
 		return false
 	_cubes = cone_cubes(school, a, P, plan, fx.id, fx.pal)
+	if solid:
+		_cubes = cut_at_bodies(_cubes)
 	peak_cubes = maxi(peak_cubes, _cubes.size())
 	shape.set_cubes(_cubes + pin_cubes(school, a, fx.size, is_spark(), fx.pal))
 	# (every energy is already on its own curve: the envelope, the per-piece dissolve)

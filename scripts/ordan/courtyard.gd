@@ -19,6 +19,7 @@ var wizards: Array = []          # Wizard
 var matter: Matter               # (phase 3) the state of matter: burning and stone run here (Fire.tick, Stone.tick)
 var hits: HitQueue               # (phase 3) spell blows, at most one Fighter.apply_hit per wizard per step
 var knock: Knockback             # every hit pushes, blasts throw; thrown wizards followed (docs/tech/knockback.md)
+var solid: SolidPieces           # spell matter is solid: its pieces swept, lodged, dropped (docs/DESIGN.md "חומר של קסם הוא מוצק")
 var training := false            # (phase 3) the training variant: a wooden practice screen stands in the yard (never ranked)
 var screens: Array = []          # (phase 3) Breakable wooden screens (the training variant's, or put by tests and probes)
 var fountain: StaticBody3D
@@ -74,6 +75,9 @@ func build(headless_: bool) -> void:
 	matter = Matter.attach(self)
 	hits = HitQueue.attach(self)
 	knock = Knockback.attach(self)
+	solid = SolidPieces.attach(self)
+	if not headless:
+		SolidDraw.attach(self, solid)
 	_light()
 	_floor()
 	_perimeter()
