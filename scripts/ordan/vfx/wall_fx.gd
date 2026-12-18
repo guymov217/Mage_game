@@ -64,8 +64,8 @@ var missiles: Array = []            # {fx, done}
 var carried: Array = []             # {fx, shape}
 var diverted: Array = []            # {mode, school, shape, rb, pos, vel, age, body_m, J, stage}
 var rows := 0
-var peak := {"cubes": 0, "voxels": 0, "draws": 0, "emissive_m2": 0.0}
-var now := {"cubes": 0, "voxels": 0, "draws": 0}   # (the last frame measured)
+var peak := {"cubes": 0, "voxels": 0, "draws": 0, "hit_draws": 0, "emissive_m2": 0.0}
+var now := {"cubes": 0, "voxels": 0, "draws": 0, "hit_draws": 0}   # (the last frame measured)
 var _key := ""
 var _fire_at := Vector3.ZERO
 var _bdir := Vector3.ZERO
@@ -237,6 +237,10 @@ func _fire() -> void:
 
 ## N+8: the comet strikes the floor; the wall begins to rise with its skirt.
 func _land() -> void:
+	# (what the cast left in the air, the release at the wand, is the cast's: bible 6.11 counts it on the orb's budget)
+	for p: Dictionary in fx.parts:
+		if is_instance_valid(p.node):
+			(p.node as Node).set_meta("wall_cast", true)
 	fx._beat("impact")
 	fx.phase = "impact"
 	fx.director.governor.set_kind(fx.id, "impact")
@@ -245,6 +249,7 @@ func _land() -> void:
 		comet = null
 	if comet_rb != null:
 		fx._part(comet_rb, "fade", 0.2, {})
+		comet_rb.set_meta("wall_own", true)
 		comet_rb = null
 	fx._cue("wall_rise", origin)
 	for nm: String in ["body", "over", "skirt"]:
@@ -305,18 +310,7 @@ func start_break(by_hit: bool, dir: Vector3) -> void:
 			_emit(school + ".collapse", "collapse", Vector3.ZERO, fwd if school == "water" else away, 1.0, "")
 		"earth":
 			_emit("earth.collapse", "collapse", Vector3.ZERO, fwd, 1.0, "")
-	if school == "air":
-		var A := dict("wall.air")
-		var sp := VfxData.dict("vfx.air.spiral")
-		var vs := float(VfxData.arr("vfx.voxel_m")[1])
-		var r1: Array = A.spiral_r_m
-		for i in int(A.spirals):
-			var rs := VoxelShape.new()
-			rs.set_cubes(VoxelShape.spiral(1.0, int(sp.arms), float(sp.turns), float(sp.r_in), vs, fx.pal.color("air", "body"), float(VfxData.dict("vfx.body.air").impact_spiral), Vector3.BACK, fx.pal.color("air", "core")))
-			fx.add_child(rs)
-			fx._part(rs, "ring", (P.collapse_f + 6.0 * float(i)) / FPS, {"r0": float(r1[0]), "r1": float(r1[1]) * (1.0 + 0.25 * float(i)),
-				"at": c + basis.z * (0.05 * float(i) - 0.05), "axis": -fwd if i % 2 == 0 else fwd, "delay": float(i) * float(A.spiral_gap_frames) / FPS,
-				"spin": TAU * float(sp.spin_turns) * (1.0 if i % 2 == 0 else -1.0), "roll": float(i) * 1.1})
+	# (air's three gust spirals are drawn with the wall's own cubes, _air_spirals: one mesh, inside its draw calls)
 
 
 func _shatter() -> void:
@@ -340,6 +334,7 @@ func _pinch() -> void:
 		var rs := VoxelShape.new()
 		rs.set_cubes(VoxelShape.release_ring("telekinesis", 1.0, fx.pal))
 		fx.add_child(rs)
+		rs.set_meta("wall_own", true)
 		fx._part(rs, "ring", (18.0 + 6.0 * float(r)) / FPS, {"r0": 0.1, "r1": VfxData.f("vfx.distort.ripple_speed_mps") * (18.0 + 6.0 * float(r)) / FPS,
 			"at": c, "axis": -fwd, "delay": float(r) * 6.0 / FPS})
 
@@ -404,6 +399,7 @@ func hit(at: Vector3, J: float, src: String, dir: Vector3) -> void:
 				fx.add_child(rs)
 				fx._part(rs, "ring", (16.0 + 6.0 * float(r)) / FPS, {"r0": 0.1, "r1": VfxData.f("vfx.distort.ripple_speed_mps") * (16.0 + 6.0 * float(r)) / FPS,
 					"at": at - dir.normalized() * 0.04, "axis": -dir.normalized(), "delay": float(r) * 6.0 / FPS})
+	# (the hit's sprays and rings are the blow's impact: they count on the impact's budget, bible 6.11, not the wall's)
 	if hp <= 0.0:
 		start_break(true, dir.normalized())
 
@@ -660,6 +656,16 @@ func update(eye: Vector3, dt: float) -> void:
 	rows = clampi(int(ceil((ff - float(rise0)) / float(P.rise_f) * float(P.rows) - 0.001)), 0, int(P.rows))
 	var step := int(floorf(fx.t * f("wall.texture_step_hz")))
 	var a := int(floorf(ff)) - break_f if break_f >= 0 else -1
+	if school == "air" and break_f >= 0 and not distort.is_empty():
+		# (the curtain's refraction goes with the curtain: it shrinks to nothing over the break's first frames, so the
+		# three gust spirals take its draw calls, bible 6.11; a shrinking haze has no edge, so nothing pops)
+		var u := clampf(float(a) / f("wall.air_haze_out_frames"), 0.0, 1.0)
+		for dz: FxDistort in distort:
+			dz.radius = maxf(float(dict("wall.air").distort_r_m) * (1.0 - u), 0.01)
+		if u >= 1.0:
+			for dz: FxDistort in distort:
+				SpellFx._free(dz)
+			distort = []
 	var hk := ""
 	for h: Dictionary in hits:
 		hk += "%d," % mini(int(ff) - int(h.f), 120)
@@ -753,15 +759,25 @@ func _measure(d: Dictionary) -> void:
 		if s != null:
 			# (a shape is two draws when it holds both: its matter and its energy are separate meshes)
 			dr += int((s as VoxelShape).matter_count > 0) + int((s as VoxelShape).light_count > 0)
+	# (bible 6.11: the wall's own draws are its meshes, its skirt, idle and break emitters and rings and its distortion; a
+	# blow's sprays and rings, and what the wall does to a missile it lets through, carries or diverts, are that impact's,
+	# counted apart on the "Bolt impact" row; the cast's release before the landing is the orb's)
+	var hd := carried.size() + diverted.size() * 2
 	for p: Dictionary in fx.parts:
-		dr += 1
+		if not is_instance_valid(p.node) or (p.node as Node).has_meta("wall_cast"):
+			continue
+		if (p.node as Node).has_meta("wall_own"):
+			dr += 1
+		else:
+			hd += 1
 		if p.node is VoxelEmitter:
 			nv += (p.node as VoxelEmitter).voxels
-	dr += distort.size() + carried.size() + diverted.size() * 2
-	now = {"cubes": n, "voxels": nv, "draws": dr}
+	dr += distort.size()
+	now = {"cubes": n, "voxels": nv, "draws": dr, "hit_draws": hd}
 	peak.cubes = maxi(int(peak.cubes), n)
 	peak.voxels = maxi(int(peak.voxels), nv)
 	peak.draws = maxi(int(peak.draws), dr)
+	peak.hit_draws = maxi(int(peak.hit_draws), hd)
 	peak.emissive_m2 = maxf(float(peak.emissive_m2), em)
 
 
@@ -786,7 +802,9 @@ func _emit(key: String, beat: String, at_local: Vector3, dir: Vector3, m: float,
 			sp["floor_y"] = fx.director.floor_y
 		# (the box emitters lie along the wall: their frame is the wall's; a hit's sprays face back at the blow)
 		var fd := dir if dir.length() > 0.01 else fwd
-		fx._spawn_spec(sp, "wall_" + beat, origin + basis * at_local, fd, follow, sub)
+		var e := fx._spawn_spec(sp, "wall_" + beat, origin + basis * at_local, fd, follow, sub)
+		if e != null and not sub_by_hit:
+			e.set_meta("wall_own", true)
 		sub += 1
 
 
@@ -1203,8 +1221,9 @@ static func _air_d(p: Dictionary, S: Dictionary, pal: VfxPalette) -> Dictionary:
 	var vm := float(p.vm)
 	var st := int(S.state)
 	var u := _break_u(p, S)
+	var over := _air_spirals(p, S, pal)
 	if u >= 1.0:
-		return {"body": [], "over": [], "skirt": []}
+		return {"body": [], "over": over, "skirt": []}
 	var y_top := float(S.rows) * float(p.v)
 	var cm := float(A.col_m)
 	var nc := int(round(L / cm))
@@ -1246,7 +1265,40 @@ static func _air_d(p: Dictionary, S: Dictionary, pal: VfxPalette) -> Dictionary:
 			var head := s > dash - vm * 1.5
 			body.append(_cube(Vector3(snappedf(x, vm * 0.5), yy, z), vm, core if head else (bodyc if j % 3 != 0 else edge),
 				(float(A.e_head) if head else float(A.e_line)) * _front(y, p, S), 0.0))
-	return {"body": body, "over": [], "skirt": []}
+	return {"body": body, "over": over, "skirt": []}
+
+
+## The air wall disperses as 3 gust spirals (bible 4.4 "rings", drawn as air's own open spirals): each opens from the
+## wall's middle, turning as it spreads, the next a few frames later and the other way round, and thins out cube by cube
+## as it goes (energy leaves by thinning, never a pop). They start once the curtain's refraction has shrunk away
+## (wall.air_haze_out_frames), so the wall stays inside its draw calls (bible 6.11). Wall-local, deterministic.
+static func _air_spirals(p: Dictionary, S: Dictionary, pal: VfxPalette) -> Array:
+	var out := []
+	if float(S.a) < 0.0:
+		return out
+	var A := dict("wall.air")
+	var sp := VfxData.dict("vfx.air.spiral")
+	var vs := float(VfxData.arr("vfx.voxel_m")[1])
+	var r1: Array = A.spiral_r_m
+	var unit := VoxelShape.spiral(1.0, int(sp.arms), float(sp.turns), float(sp.r_in), vs, pal.color("air", "body"),
+		float(VfxData.dict("vfx.body.air").impact_spiral), Vector3.BACK, pal.color("air", "core"))
+	for i in int(A.spirals):
+		var a := float(S.a) - f("wall.air_haze_out_frames") - float(i) * float(A.spiral_gap_frames)
+		var life := float(p.collapse_f) + float(A.spiral_life_step_frames) * float(i)
+		if a < 0.0 or a >= life:
+			continue
+		var u := a / life
+		var ease := 1.0 - (1.0 - u) * (1.0 - u)
+		var r := lerpf(float(r1[0]), float(r1[1]) * (1.0 + float(A.spiral_r_step) * float(i)), ease)
+		var bs := SpellFx._basis_fwd(Vector3.BACK if i % 2 == 0 else Vector3.FORWARD)
+		bs = bs * Basis(Vector3.BACK, float(A.spiral_roll) * float(i) + TAU * float(sp.spin_turns) * (1.0 if i % 2 == 0 else -1.0) * ease)
+		var at := Vector3(0.0, float(p.H) * 0.5, float(A.spiral_z_step_m) * (float(i) - 1.0))
+		for k in unit.size():
+			if _h(i, k, 61) >= 1.0 - u:
+				continue
+			var c: Array = unit[k]
+			out.append(_cube(at + bs * ((c[0] as Vector3) * Vector3(r, r, 1.0)), float(c[1]) * r, c[2], float(c[3]), 0.0))
+	return out
 
 
 ## Ice: the Breakable segments carry the slab; this draws the hard edge lines at its joints, the star glints, the white

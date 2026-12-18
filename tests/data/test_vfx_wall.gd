@@ -276,7 +276,7 @@ func _measure(sc: String) -> Dictionary:
 			hold_dc = maxi(hold_dc, int(w.now.draws))
 		if d.live() == 0:
 			break
-	var out := {"cubes": w.peak.cubes, "voxels": w.peak.voxels, "draws": w.peak.draws, "hold_draws": hold_dc, "lights": peak_l,
+	var out := {"cubes": w.peak.cubes, "voxels": w.peak.voxels, "draws": w.peak.draws, "hit_draws": w.peak.hit_draws, "hold_draws": hold_dc, "lights": peak_l,
 		"overdraw_pct": WallFx.overdraw_pct(float(w.peak.emissive_m2))}
 	_free_director(d)
 	return out
@@ -290,6 +290,8 @@ func test_budgets_per_school() -> void:
 			at_most(m.voxels, 800, "%s: within 800 live voxels (%s)" % [sc, m])
 		at_most(m.lights, 1, "%s: its one light (%s)" % [sc, m])
 		at_most(m.hold_draws, 6, "%s: six draw calls while it holds (%s)" % [sc, m])
+		at_most(m.draws, 6, "%s: six draw calls of its own at every beat, the break included (%s)" % [sc, m])
+		at_most(m.hit_draws, 6, "%s: a blow's reaction inside the impact's six draw calls (%s)" % [sc, m])
 		at_most(m.overdraw_pct, 4.0, "%s: additive overdraw within 4%% at 12 m (%s)" % [sc, m])
-		lines.append("%s cubes %d voxels %d draws %d (hold %d) lights %d overdraw %.2f%%" % [sc, m.cubes, m.voxels, m.draws, m.hold_draws, m.lights, m.overdraw_pct])
+		lines.append("%s cubes %d voxels %d draws %d (hold %d, blows %d) lights %d overdraw %.2f%%" % [sc, m.cubes, m.voxels, m.draws, m.hold_draws, m.hit_draws, m.lights, m.overdraw_pct])
 	report("wall budgets (peak per wall, three blows and the break): " + "; ".join(lines))
