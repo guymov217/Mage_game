@@ -19,7 +19,9 @@ extends RefCounted
 ## are bit-identical). Never double-counted: what the blow already took within chip.near_m of the impact counts toward the floor.
 ## Never hollow: the chips are taken from the outside in (layer by layer from the open surface), so what opens is the flesh and
 ## the bone under it; organ voxels (brain, heart...) are never chipped (they stay under Wrecksmith's own caps). Every chip falls
-## as a real piece (Chunk.spawn: local, under Chunk's cap, put to sleep when still); none vanishes.
+## as a real piece (Chunk.spawn: local, under Chunk's cap, put to sleep when still); none vanishes. The element marks the blow's
+## own wound too, even where it took enough by itself: the voxels it cut and the rim round them take the shape's tint, and every
+## piece the blow knocked off is drawn the element's way (finish: frost shards as ice, fire crumbs as char).
 ##
 ## THE CLOTHES HOOK (task "clothes break too", not on main yet): `HitChips.cloth` is a Callable
 ##     cloth.call(part: VoxelPart, at: Vector3 (world), dir: Vector3, dmg: float, school: String) -> float
@@ -88,6 +90,8 @@ static func take(f: Fighter, part: VoxelPart, hit: Dictionary, lp: Vector3, ld: 
 		return remove
 	var at: Vector3 = entry[0]
 	var exit: Vector3 = entry[1]
+	# The element marks the blow's own wound too (frost-white shards, charred crumbs...), even where it took enough itself.
+	_colour(part, remove, sp)
 	# Never double-counted: what the blow itself took at the impact counts toward the floor.
 	var near := Tuning.f("chip.near_m")
 	var lps := part.local_positions()
@@ -286,30 +290,7 @@ static func _split(part: VoxelPart, idx: Array, at: Vector3, ld: Vector3, la: Ve
 ## One group of chips off the body: coloured the element's way (the rim round it too), taken (Wrecksmith's remove_voxels:
 ## blood smeared where the shape bleeds), and dropped as a piece moving the shape's way.
 static func _drop(f: Fighter, part: VoxelPart, idx: Array, outward: Vector3, dir_w: Vector3, sp: Dictionary, res: Dictionary, shape: String) -> void:
-	var tint := _tint(String(sp.get("tint", "none")))
-	var tk := float(sp.get("tint_k", 0.0))
-	var rk := float(sp.get("rim_k", 0.0))
-	var touched := []
-	if tint.a > 0.0 and tk > 0.0:
-		for i in idx:
-			part.colors[i] = _mix(part.colors[i], tint, tk)
-			touched.append(i)
-	if tint.a > 0.0 and rk > 0.0:
-		var vfs := part.vf * part.part_scale
-		var lps := part.local_positions()
-		var c := Vector3.ZERO
-		for i in idx:
-			c += lps[i]
-		c /= float(idx.size())
-		var mine := {}
-		for i in idx:
-			mine[i] = true
-		for j in part.voxels_within(c, vfs * (2.0 + pow(float(idx.size()), 1.0 / 3.0))):
-			if not mine.has(j):
-				part.colors[j] = _mix(part.colors[j], tint, rk * (0.5 if part.bone[j] != 0 else 1.0))
-				touched.append(j)
-	if not touched.is_empty():
-		part.refresh_colors(touched)
+	_colour(part, idx, sp)
 	var vox := part.remove_voxels(idx, bool(sp.get("blood", true)))
 	var piece: Chunk = null
 	if not part.freeze and not vox.is_empty():
@@ -319,6 +300,38 @@ static func _drop(f: Fighter, part: VoxelPart, idx: Array, outward: Vector3, dir
 			var out_w := (basis * outward).normalized()
 			piece.linear_velocity = part.velocity_at(piece.global_position) + out_w * float(sp.get("out", 0.5)) + dir_w * float(sp.get("blow", 0.5)) + Vector3(0, 0.4, 0)
 	res.removed.append({"part": part, "indices": idx, "voxels": vox, "chunk": piece != null, "chip": shape})
+
+
+## `idx` (about to come off) and the rim round them coloured the element's way (chip.shapes.<shape>.tint / tint_k / rim_k).
+static func _colour(part: VoxelPart, idx: Array, sp: Dictionary) -> void:
+	var tint := _tint(String(sp.get("tint", "none")))
+	if idx.is_empty() or tint.a <= 0.0:
+		return
+	var tk := float(sp.get("tint_k", 0.0))
+	var rk := float(sp.get("rim_k", 0.0))
+	var touched := []
+	var lps := part.local_positions()
+	var mine := {}
+	var c := Vector3.ZERO
+	for i in idx:
+		if int(i) < 0 or int(i) >= lps.size() or part.alive[int(i)] == 0:
+			continue
+		mine[int(i)] = true
+		c += lps[int(i)]
+		if tk > 0.0:
+			part.colors[int(i)] = _mix(part.colors[int(i)], tint, tk)
+			touched.append(int(i))
+	if mine.is_empty():
+		return
+	if rk > 0.0:
+		var vfs := part.vf * part.part_scale
+		c /= float(mine.size())
+		for j in part.voxels_within(c, vfs * (Tuning.f("chip.rim_vox") + Tuning.f("chip.rim_per_cbrt") * pow(float(mine.size()), 1.0 / 3.0))):
+			if not mine.has(j):
+				part.colors[j] = _mix(part.colors[j], tint, rk * (0.5 if part.bone[j] != 0 else 1.0))
+				touched.append(j)
+	if not touched.is_empty():
+		part.refresh_colors(touched)
 
 
 static func _tint(name: String) -> Color:
@@ -366,6 +379,54 @@ static func rescue(res: Dictionary, dir_w: Vector3) -> int:
 		if Chunk.spawn(part, r.voxels, dir_w) != null:
 			r.chunk = true
 			n += 1
+	return n
+
+
+## SpellHits.apply, after the blow: every piece the blow knocked off this time (Chunk.made from `made0`: the chips, the blow's
+## own wound, what it let go) comes off the element's way: the shape's piece_k of its tint mixed in, and drawn as piece_kind
+## (frost: 7, ice - glassy, no wet flesh glow; fire, lightning, light, rot, time: 8, dry and matte), so a frost blow's shards read as
+## ice and a fire blow's crumbs as char, however deep the blow cut on its own. Only the look of the pieces (their voxels, weight and
+## the body are as they were). Returns how many pieces it finished.
+static func finish(res: Dictionary, made0: int) -> int:
+	var ci: Dictionary = res.get("chip", {})
+	var shape := String(ci.get("shape", ""))
+	if not on or shape == "" or Chunk.made <= made0:
+		return 0
+	var sp: Dictionary = (Tuning.value("chip.shapes") as Dictionary).get(shape, {})
+	var tint := _tint(String(sp.get("tint", "none")))
+	var pk := float(sp.get("piece_k", 0.0))
+	var kind := int(sp.get("piece_kind", -1))
+	if tint.a <= 0.0 or (pk <= 0.0 and kind < 0):
+		return 0
+	var fresh := mini(Chunk.made - made0, Chunk.all.size())
+	var n := 0
+	for k in range(Chunk.all.size() - fresh, Chunk.all.size()):
+		var ch = Chunk.all[k]
+		if not is_instance_valid(ch):
+			continue
+		for c in (ch as Node).get_children():
+			if not (c is MultiMeshInstance3D) or (c as MultiMeshInstance3D).multimesh == null:
+				continue
+			# (Through the buffer, as Chunk.spawn wrote it: 12 numbers of transform, then 4 of colour, then 4 of what it is.)
+			var mm := (c as MultiMeshInstance3D).multimesh
+			var buf := mm.buffer
+			var stride := 12 + (4 if mm.use_colors else 0) + (4 if mm.use_custom_data else 0)
+			if mm.instance_count <= 0 or buf.size() < stride * mm.instance_count:
+				continue
+			for i in mm.instance_count:
+				var o := i * stride + 12
+				if pk > 0.0 and mm.use_colors:
+					var col := _mix(Color(buf[o], buf[o + 1], buf[o + 2], buf[o + 3]), tint, pk)
+					buf[o] = col.r
+					buf[o + 1] = col.g
+					buf[o + 2] = col.b
+				if kind >= 0 and mm.use_custom_data:
+					var q := o + (4 if mm.use_colors else 0)
+					if buf[q + 3] > 0.5:
+						var kc := floori(buf[q] * 16.0 + 0.5)
+						buf[q] = float(kc - posmod(kc, 16) + kind) / 16.0
+			mm.buffer = buf
+		n += 1
 	return n
 
 

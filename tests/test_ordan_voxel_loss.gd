@@ -276,6 +276,37 @@ func test_each_element_takes_them_its_own_way() -> void:
 		pale += 1 if (v.color as Color).b > 0.55 and (v.color as Color).get_luminance() > 0.5 else 0
 	print("     ice: %s chips in %d pieces, %d frosted" % [ice.chips, ice.groups, pale])
 	t.check(ice.shapes.has("shatter") and int(ice.groups) >= 2 and pale * 2 >= int(ice.chips), "frost shatters them to ice chips (%d shards, %d of %d frosted)" % [ice.groups, pale, ice.chips])
+	# The element marks the blow's own wound too: a medium frost stab cuts deep enough itself (no chips added), and what it
+	# took still comes off frosted.
+	var ist := _shape_hit(f, "ice", "torso", "stab", 1)
+	var own := 0
+	var own_pale := 0
+	for r: Dictionary in (ist.res as Dictionary).get("removed", []):
+		if r.has("chip"):
+			continue
+		for v: Dictionary in r.voxels:
+			own += 1
+			own_pale += 1 if (v.color as Color).b > 0.55 and (v.color as Color).get_luminance() > 0.5 else 0
+	print("     ice stab: %d of the blow's own voxels, %d frosted" % [own, own_pale])
+	t.check(own > 0 and own_pale * 2 >= own, "the blow's own wound comes off frosted too (%d of %d)" % [own_pale, own])
+	# ...and its pieces are drawn as ice (HitChips.finish: chip.shapes.shatter.piece_kind), not as wet flesh.
+	var made0 := Chunk.made
+	_shape_hit(f, "ice", "thighR", "stab", 1)
+	var icy := 0
+	var cells := 0
+	for k in range(Chunk.all.size() - mini(Chunk.made - made0, Chunk.all.size()), Chunk.all.size()):
+		for c in (Chunk.all[k] as Node).get_children():
+			if c is MultiMeshInstance3D and (c as MultiMeshInstance3D).multimesh.use_custom_data:
+				var mm := (c as MultiMeshInstance3D).multimesh
+				var buf := mm.buffer
+				var stride := 12 + (4 if mm.use_colors else 0) + 4
+				for i in mini(mm.instance_count, buf.size() / stride):
+					var q := i * stride + 12 + (4 if mm.use_colors else 0)
+					if buf[q + 3] > 0.5:
+						cells += 1
+						icy += 1 if posmod(floori(buf[q] * 16.0 + 0.5), 16) == 7 else 0
+	print("     ice stab pieces: %d of %d cells drawn as ice" % [icy, cells])
+	t.check(cells > 0 and icy == cells, "a frost blow's pieces are drawn as ice (%d of %d)" % [icy, cells])
 	# Air sand-blasts: sparse grit, one voxel deep, a few pieces.
 	var air := _shape_hit(f, "air", "upperArmR", "blunt", 1)
 	var ae := _extent(air)

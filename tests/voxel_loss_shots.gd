@@ -32,7 +32,7 @@ func _ready() -> void:
 	label.add_theme_constant_override("outline_size", 8)
 	cl.add_child(label)
 	key = OmniLight3D.new()
-	key.light_energy = 1.6
+	key.light_energy = 0.55
 	key.omni_range = 3.0
 	add_child(key)
 	if mode == "video":
@@ -155,6 +155,8 @@ func _sheet() -> void:
 		var school: String = s.id
 		if only != "" and not only.split(",").has(school):
 			continue
+		if FileAccess.file_exists(shot_dir.path_join("sheet_%s_2.png" % school)):
+			continue   # (resumable: a school already drawn is kept)
 		var kind := String(SCHOOL_KIND.get(String(s.get("damage", "blunt")), "blunt"))
 		var ws := []
 		for k in 3:
@@ -166,11 +168,13 @@ func _sheet() -> void:
 			var p := f.torso
 			var ad := _aim(f, p, 0.35, 0.3)
 			var r := _hit(f, p, school, kind, ad[0], ad[1], k)
-			spots.append(ad)
+			# (The impact in the part's own frame: the wizard sways and staggers before the close-up.)
+			spots.append([p, p.global_transform.affine_inverse() * (ad[0] as Vector3), p.global_transform.basis.orthonormalized().inverse() * (ad[1] as Vector3)])
 			out.append("%s\t%s\t%s\t%.1f\t%.1f\t%d\t%d\t%s" % [school, ["light", "medium", "heavy"][k], kind, r.J, r.dmg, r.n, r.chips, r.shape])
 		await _frames(12)
 		for k in 3:
-			_close(spots[k][0], spots[k][1])
+			var sp: VoxelPart = spots[k][0]
+			_close(sp.global_transform * (spots[k][1] as Vector3), (sp.global_transform.basis.orthonormalized() * (spots[k][2] as Vector3)).normalized())
 			await _frames(2)
 			get_viewport().get_texture().get_image().save_png(shot_dir.path_join("sheet_%s_%d.png" % [school, k]))
 		for w in ws:
@@ -181,9 +185,14 @@ func _sheet() -> void:
 				c.queue_free()
 		await _frames(2)
 		print("sheet: ", school)
-	var fa := FileAccess.open(shot_dir.path_join("sheet.tsv"), FileAccess.WRITE)
-	fa.store_string("\n".join(out) + "\n")
-	fa.close()
+		# (Each school's rows are written as soon as it is drawn: the sheet can be drawn in several runs.)
+		var path := shot_dir.path_join("sheet.tsv")
+		var fresh := not FileAccess.file_exists(path)
+		var fa := FileAccess.open(path, FileAccess.READ_WRITE if not fresh else FileAccess.WRITE)
+		fa.seek_end()
+		fa.store_string("\n".join(out.slice(1 if not fresh else 0)) + "\n")
+		fa.close()
+		out = [out[0]]
 	get_tree().quit(0)
 
 
@@ -216,7 +225,13 @@ func _video() -> void:
 		await _frames(10)
 		var r := _hit(f, p, sh[0], sh[1], ad[0], ad[1], int(sh[5]))
 		print("video: %s %s J %.1f dmg %.1f voxels %d chips %d %s" % [sh[0], sh[2], r.J, r.dmg, r.n, r.chips, r.shape])
-		await _frames(50)
+		# (The camera keeps the impact in frame as the blow moves him: the impact in the part's own frame.)
+		var lp: Vector3 = p.global_transform.affine_inverse() * (ad[0] as Vector3)
+		var at0: Vector3 = ad[0]
+		for i in 50:
+			var at: Vector3 = p.global_transform * lp if is_instance_valid(p) else at0
+			_close(at, ad[1], 0.55, 36.0)
+			await _frames(1)
 	Engine.time_scale = 1.0
 	# The duel camera (behind and above wizard A, as the player sees it), the same hits on B in real time.
 	MagisterCam.attach(a, true)
