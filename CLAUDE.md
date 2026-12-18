@@ -105,6 +105,11 @@ $G --headless --path . --script res://tests/run_suites.gd -- grammar
   clutter of a lived-in academy) and a composed, beautiful light (moon key, warm and cool pools, depth fog, a sky with stars). It stays
   cheap (ambient life is pooled, LOD'd and sleeps off-screen), never clutters the 12 m duel lane or hides a wizard (wizards separate from
   the background by value), and everything still breaks.
+- GUY'S READ AND FEEL DECISIONS (18 Dec): the foe sees a drawn glyph at no less than 15% of his screen height at 12 m (his
+  presentation scales up; the recognizer, mana and physics never change); a waiting rune is visible at every range (faint past
+  8 m, never hidden); networked duels have NO hitstop at all (offline modes keep it); the Ward stays neutral warm white #f3ead2
+  (never a school colour); glowing-dust mode colours wound dust by the school that made it (accent, 40% energy), warm white for
+  wounds with no school. Details: docs/style/spell_vfx_bible.md section 10.
 - HUD AND THE ACADEMY HUB GET REAL INVESTMENT (Guy's order), but never cluttered: no display that is not needed.
   DESIGN "ממשק": no health bar (the body is read from the robe and the wounds), mana reads at the wand tip; show on
   screen only what the player cannot read from the world (docs/style/hud_hub.md). The menu is the academy itself (the
