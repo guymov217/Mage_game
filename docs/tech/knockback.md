@@ -462,3 +462,45 @@ breaks already go as the map's own messages (Breakable "mapb"), landing blows as
 - The film's side camera goes up and wider for the two-wizard segments (mid-air, Ward) so the near wizard does not hide the far
   one. Deliverables: knockback.mp4 (22.8 s, duel camera | side camera, six labelled segments) and knockback_sheet.png (a strip
   of eight frames from -0.13 s to +2 s about the hit for each of rock, stagger, fly into the wood screen, Burst, mid-air, Ward).
+
+## 9. Runes in play (branch combat/runes)
+
+Guy's order: "תוודא שכל רונה עושה השפעה אחרת, וגם שיהיה הדף תלוי בסוג הרונה". The design is section 2.10 and data/runes.json;
+the build is `scripts/spells/rune_trap.gd` (RuneTrap, one node per rune):
+
+- **wait**: up to `spell.duration_s.rune`; a FOE's foot (the lower end of a shin) inside the trigger radius and within `rune.step_h_m`
+  of the glyph trips it (the caster and his side never do; a foot over it in a jump does not). Fighters by slot, no RNG.
+- **warn**: `rune.warning_s` (the 0.1 s beat); with a RuneFx the burst lands on the effect's own burst frame (`attach_fx`: the
+  SpellFx's on_impact is the trap's burst), so the picture and the push are one frame.
+- **burst**: every body with a foot in the circle takes the rune: one blow per shin caught (`rune.leg_J[size]` x power, the school's
+  damage kind, `can_sever = false`) through HitQueue -> SpellHits -> Fighter.apply_hit (voxels off the feet and shins, never a part
+  off; the blades' depth capped at medium's blow), its statuses (one control at most, `rune.control_max_s`, the control immunity; a
+  Ward aimed down `rune.ward_status_k` as long), and its own push through `Knockback.rune_push` (the dir spec, k, `push_s`, the
+  zone share). The blows' own push is switched off (`Knockback.own_push`): the rune's push is the rune's.
+- **holds**: ice pins each shin where it stood for the root (1.5 s), then the crown shatters out low at the shins; telekinesis hangs him
+  by the gripped ankle (lifted `hang_m` in `tk_grip_s`, held still to 0.8 s), then throws him as one piece along the caster's carve aim.
+  An outside knockdown tears the root (no push); a hit on the hung foe drops him (the throw is lost).
+- **the look follows the mechanic**: `RuneFx.P.mech` (set by the trap at the burst from the hold he actually got): ice's frost crown
+  shatters on the frame the root frees him; the telekinesis lens rises as high as the hand lifts him and lets go as it throws. The
+  blades have no RuneFx yet (bible 4.5's TODO): the trap draws a placeholder ring that is seen at every range, and a ring of pale
+  blades at the burst.
+
+Measured (tests/test_ordan_runes.gd, in the gate; a dummy wizard walks onto a medium rune on open ground, plain cast; push = the
+change of his centre of mass's speed over the push, the blades' of his shins; a spread push over its spread, along the column):
+
+| rune | push m/s | off its dir | rise m | travel m | turn | tier | hold s | leaves | leg voxels off |
+|---|---|---|---|---|---|---|---|---|---|
+| fire (pillar) | 0.46 | 13 deg | 0.12 | 0.03 | 3 deg | stagger | - | burning | 40 |
+| water (geyser) | 2.11 | 1 deg | 0.40 | 0.17 | 28 deg | knockdown | - | soaked | 22 |
+| earth (spikes) | 3.20 | 4 deg | 0.16 | 1.89 | 122 deg | knockdown | - | spikes_stand | 16 |
+| air (launch) | 4.91 | 7 deg | 0.61 | 3.44 | 75 deg | fly | - | airborne | 16 |
+| ice (root) | 1.61 | 5 deg | 0.06 | 0.50 | 5 deg | stagger | 1.51 | rooted | 77 |
+| telekinesis (hang, throw) | 3.28 | 4 deg | 0.33 | 2.34 | 104 deg | knockdown | 0.81 | hung | 15 |
+| blades (ring) | 7.25 (shins) | 6 deg | 0.08 | 0.41 | 48 deg | stagger | - | limp | 239 |
+
+Nothing severed in any run. Small < medium < great for every school (push; the blades by the turn: 33 / 46 / 180 deg), the small and
+great tiers are the table's; a Ward aimed down takes earth from 3.20 to 2.24 m/s (a tier lower) and halves ice's root (1.51 -> 0.76 s);
+the caster walks over his own glyph and it waits, the foe after him trips it; two runs in fresh worlds give the same numbers.
+The film: tests/runes_film.gd (not in the gate; the 7 runes in play from the side, captioned with the numbers measured on his body).
+Not built: the other 21 schools' own mechanics (portals, glass, the mirrored control...): they take their blows, statuses and push
+from the dir spec only; the spell executor that carves a rune from a drawn glyph (P3-2); payload runes.
