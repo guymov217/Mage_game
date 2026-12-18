@@ -48,14 +48,34 @@ static func soft_dv(dv: float) -> float:
 	return -a if dv < 0.0 else a
 
 
-## ROCK, STAGGER, DOWN or FLY for a push of |dv| m/s (knockback.tier_dv).
-static func tier_of(dv: float) -> int:
+## ROCK, STAGGER, DOWN or FLY for a push of |dv| m/s (knockback.tier_dv; a point hit knocks down from
+## knockback.hit_down_dv when `point`: a blast sweeps the whole of him, a bolt lands on one place).
+static func tier_of(dv: float, point := false) -> int:
 	var t: Array = Tuning.arr("knockback.tier_dv")
 	var a := absf(dv)
 	if a < float(t[0]):
 		return ROCK
-	if a < float(t[1]):
+	if a < (Tuning.f("knockback.hit_down_dv") if point else float(t[1])):
 		return STAGGER
 	if a < float(t[2]):
 		return DOWN
 	return FLY
+
+
+## The tier of a push of `dv_raw` m/s (P / M, before the soft cap) with school factor `k` (fairness, docs/tech/knockback.md
+## 2.4): only the spell's own momentum knocks him down. The tier of what fire's factor (knockback.tier_ref_k) would have done
+## standing; the school's extra push and the jump's air_k carry him further (dv) and may lift that tier one step, never a
+## stagger to a knockdown (a rock to a stagger, a knockdown to a throw).
+static func tier_for(dv_raw: float, k: float, airborne := false, point := false) -> int:
+	var base := tier_of(soft_dv(absf(dv_raw) * minf(1.0, Tuning.f("knockback.tier_ref_k") / maxf(absf(k), 0.001)) / (Tuning.f("knockback.air_k") if airborne else 1.0)), point)
+	var full := tier_of(soft_dv(dv_raw), point)
+	if full <= base or base == STAGGER:
+		return base
+	return base + 1
+
+
+## A stagger's push is held to knockback.stagger_dv_max (x air_k in the air): a step or two, never a slide across the yard.
+static func tier_cap(dv: float, tier: int, airborne := false) -> float:
+	if tier != STAGGER:
+		return dv
+	return minf(dv, Tuning.f("knockback.stagger_dv_max") * (Tuning.f("knockback.air_k") if airborne else 1.0))
