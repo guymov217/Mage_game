@@ -214,6 +214,24 @@ wizard: `{"f": fighter id, "P": [x, y, z] N s snapped to 0.1, "at": hit point sn
 (about 40 bytes); the guest applies exactly that, and the body snapshots correct the rest. TK grips send their start and throw.
 Proposed `NetMsg.KNOCK = "knock"` (a contract change for the net task, not this one).
 
+### 2.10 Runes: each its own push (Guy: "שיהיה הדף תלוי בסוג הרונה")
+
+A rune's burst is a point hit from the glyph under the stepper (DESIGN "הרונות: כל רונה אחרת"; data/runes.json):
+
+    P = gain_hit x rune.burst_J[size] x power x school_k x knock.push_scale x (air_k in the air) x ward
+
+`rune.burst_J` = 20 / 40 / 80 N s at power 1 (small / medium / great); power is the grammar's (charge up to x2.5, standing x1.15,
+blood x1.5, chaos x1.5); with a payload `school_k` is the spell's own push factor (`push_scale(spec.push, perfect)`), so a water or air
+payload pushes harder and perfect pushes x1.15 outside ranked. The tier is `tier_of(soft_dv(P / M))` as for every hit; the table's tiers
+(a plain cast, standing foe, no Ward) are checked against this model at power 1.0 and 1.15 by tests/data/test_runes_data.gd.
+Only the DIRECTION is the rune's own (`knock.dir`): up, up_away, away, pull_in, aim, to_caster, spin, turn, hold, none, down, sink,
+lift_drop, float, fall, hang_throw (telekinesis: the grip-then-throw of 2.6 by one ankle, hang 0.5 s), back, trip, leash, side, thrash,
+rolled (chaos). `hold` (ice) and `none` (blades) still apply P (every hit pushes) but the body only rocks: the feet are frozen / the
+ring closes from all sides. The Ward: judged by where the burst comes from (the glyph below), so it halves a rune only when raised
+and pitched at least `rune.ward_pitch_deg` = 45 degrees down; then the status lasts `rune.ward_status_k` = 0.5 as long. A pushing
+payload (|push| >= `rune.payload_blast_push` 0.5) also bursts: `blast_P` at combo.payload_share on every other body in the circle.
+The 2 s control immunity and the no-juggling guard apply as for any hit. Not built yet: this is the design the executor follows.
+
 ## 3. Known risk: the stagger step
 
 Measured above: standing, his balance holds the trunk so hard that even 2.3 m/s moves him 11 cm, and at 2.5 m/s (felled) he goes
