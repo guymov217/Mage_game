@@ -17,6 +17,7 @@ static func attach(holder: Node, pieces: SolidPieces) -> SolidDraw:
 	d.name = "SolidDraw"
 	d.src = pieces
 	d.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+	d.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF   # (it draws the interpolated places itself, per frame)
 	holder.add_child(d)
 	return d
 
