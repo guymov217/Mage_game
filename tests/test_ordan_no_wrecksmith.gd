@@ -1,6 +1,6 @@
 extends Node
-## What the player sees is Ordan, never Wrecksmith: the default scene (main.gd -> Courtyard.open) builds no Arena, Match, Hud,
-## menu, beast or crowd and plays no crowd murmur; no Wrecksmith art is in the project (art/voxel holds only Ordan's ac_* kit and sp_* spell walls;
+## What the player sees is Ordan, never Wrecksmith: the default scene (main.gd -> Courtyard.open) builds no Arena, Match, Hud
+## (Ordan's own OrdanHud, the mana and focus bars, is allowed), menu, beast or crowd and plays no crowd murmur; no Wrecksmith art is in the project (art/voxel holds only Ordan's ac_* kit and sp_* spell walls;
 ## no sky, textures, splash or icon) and none is loaded; the project is called Ordan and has no boot splash.
 
 var t
@@ -21,6 +21,8 @@ func test_the_default_scene_builds_nothing_of_wrecksmith() -> void:
 	_all(get_tree().root, nodes)
 	var bad := []
 	for n in nodes:
+		if n is OrdanHud:
+			continue   # (Ordan's own textless mana and focus bars, the doc's HUD: not Wrecksmith's arena Hud)
 		if n is Arena or n is Match or n is Beast or n is ArenaMap or n is Spectacle:
 			bad.append(n.name)
 			continue

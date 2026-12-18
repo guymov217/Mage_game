@@ -80,3 +80,7 @@ test_ordan_magister
 test_verify_step2
 test_ordan_conducting
 test_verify_conduct
+test_ordan_casting
+test_ordan_mana
+test_verify_phase2
+test_ordan_phase2_fixes
