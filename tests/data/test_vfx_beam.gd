@@ -2,7 +2,7 @@ extends OrdanTest
 ## The BEAM form (scripts/ordan/vfx/beam_fx.gd, data/vfx_beam.json, bible 4.3 and 6.11), headless and by hand (the director
 ## stepped frame by frame, no SceneTree): its data is complete and documented; every MVP school's Ray plays its beats on
 ## their frames (strike at 120 m/s, the first contact, the stop, the retract, the end); it stays inside the Beam's budget
-## (400 voxels, 5 draw calls, 1 light) while it is held; it is deterministic; it follows the aim no faster than
+## (400 voxels, 5 draw calls, 1 light) from its strike to its end, 10% under while held; it is deterministic; it follows the aim no faster than
 ## beam.follow_deg_per_s; the mana running out thins it to 60%; the far end retracts first.
 
 const SCHOOLS := ["fire", "water", "earth", "air", "ice", "telekinesis"]
@@ -60,6 +60,7 @@ func test_every_school_plays_its_beats_within_budget() -> void:
 		var fire_f := fx.fire_f
 		var stop_f := fx.stop_f
 		var worst := {"voxels": 0, "draws": 0, "lights": 0}
+		var all := {"voxels": 0, "draws": 0}
 		var fronts := []
 		var beats := {}
 		var dist := 0.0
@@ -71,10 +72,13 @@ func test_every_school_plays_its_beats_within_budget() -> void:
 				break
 			beats = fx.beats.duplicate(true)
 			dist = fx._dist()
+			var c := fx.cost()
+			if fx.f >= fire_f:
+				all.voxels = maxi(int(all.voxels), int(c.voxels))
+				all.draws = maxi(int(all.draws), int(c.draws))
 			if fx.reached and fx.f < stop_f and fx.f > fx.reach_f + 18:
-				var c := fx.cost()
-				worst.voxels = maxi(int(worst.voxels), int(c.own_voxels))
-				worst.draws = maxi(int(worst.draws), int(c.own_draws))
+				worst.voxels = maxi(int(worst.voxels), int(c.voxels))
+				worst.draws = maxi(int(worst.draws), int(c.draws))
 				worst.lights = maxi(int(worst.lights), int(c.lights))
 			if fx.f > stop_f:
 				fronts.append(fx.front)
@@ -83,7 +87,9 @@ func test_every_school_plays_its_beats_within_budget() -> void:
 		var want := int(ceil(dist / float(BeamFx.dat("vfx.beam.strike_mps")) * 60.0))
 		check(absi(strike - want) <= 1, "%s strikes in %d frames (12 m at 120 m/s: %d)" % [sc, strike, want])
 		eq(int((beats.get("stop", {"f": -1}) as Dictionary).f), fire_f + 60, "%s stops when the button comes up" % sc)
-		at_most(float(worst.voxels), float(budget.voxels), "%s held voxels" % sc)
+		at_most(float(worst.voxels), float(budget.voxels) * 0.9, "%s held voxels (10%% under the ceiling)" % sc)
+		at_most(float(all.voxels), float(budget.voxels), "%s voxels from the strike to the end (release tails included)" % sc)
+		at_most(float(all.draws), float(budget.draw_calls), "%s draw calls from the strike to the end" % sc)
 		at_most(float(worst.draws), float(budget.draw_calls), "%s held draw calls" % sc)
 		at_most(float(worst.lights), float(budget.lights), "%s held lights" % sc)
 		at_least(float(worst.voxels), 60.0, "%s draws a body" % sc)
@@ -93,7 +99,7 @@ func test_every_school_plays_its_beats_within_budget() -> void:
 				mono = false
 		check(mono, "%s retracts monotonically" % sc)
 		check(ended, "%s ends" % sc)
-		report("%s strike=%d f held voxels=%d draws=%d lights=%d" % [sc, strike, int(worst.voxels), int(worst.draws), int(worst.lights)])
+		report("%s strike=%d f held voxels=%d draws=%d lights=%d; strike to end %d voxels %d draws" % [sc, strike, int(worst.voxels), int(worst.draws), int(worst.lights), int(all.voxels), int(all.draws)])
 		_free_director(d)
 
 
@@ -104,12 +110,12 @@ func test_beam_is_deterministic() -> void:
 		var fx := BeamFx.play(d, _opts("fire"))
 		_run(d, 50)
 		var s := 0.0
-		for sh: VoxelShape in [fx._bshape, fx._cshape]:
-			for mm: MultiMesh in [sh.multimesh, sh.light.multimesh]:
-				for i in mm.instance_count:
-					var p := mm.get_instance_transform(i).origin
-					s += p.x * 1.3 + p.y * 2.1 + p.z * 0.7
-		sums.append([fx._bshape.count, fx._cshape.count, snappedf(s, 0.0001)])
+		var sh: VoxelShape = fx._bshape
+		for mm: MultiMesh in [sh.multimesh, sh.light.multimesh]:
+			for i in mm.instance_count:
+				var p := mm.get_instance_transform(i).origin
+				s += p.x * 1.3 + p.y * 2.1 + p.z * 0.7
+		sums.append([fx._bshape.count, fx._contact_n, snappedf(s, 0.0001)])
 		_free_director(d)
 	eq(str(sums[0]), str(sums[1]), "same id, same cubes")
 
@@ -188,33 +194,83 @@ func test_lost_contact_runs_on_and_a_long_beam_keeps_the_budget() -> void:
 		_free_director(d)
 
 
-func test_air_beam_never_draws_a_closed_ring() -> void:
-	# CLAUDE.md (air vs telekinesis) and bible 2.2: air is open shapes only. Its beam's gusts are 3 open arcs: round every
-	# station along the beam a wide angular gap stays open; the contact draws no pressure ring.
+func test_air_and_telekinesis_beams_differ() -> void:
+	# CLAUDE.md (air vs telekinesis distinct in every form), bible 2.2 / 2.3 / 4.3 (beam fix round 1): air has no core rod,
+	# only a refraction tube and exactly two thin open ribbons (no closed ring, no gusts braided along the beam); telekinesis
+	# has no core either, but a chain of bright rims, each round a dark heart (the only school that darkens what is inside).
 	var d := _director()
-	var fx := BeamFx.play(d, _opts("air"))
+	var air := BeamFx.play(d, _opts("air"))
+	var tk := BeamFx.play(d, _opts("telekinesis", {"id": 4343}))
 	_run(d, 30)
+	check(air._rod == null and tk._rod == null, "neither air nor telekinesis draws a white core rod")
+	eq(String((air._sd.sheath as Dictionary).mode), "helix", "air's sheath is its ribbons")
+	check(air._tube != null, "air draws its refraction tube")
 	var out := []
-	fx._elements(out, 8.0, 0.0, 0, Vector3.UP, 1.0)
-	var stations := {}
-	for c: Array in out:
-		var p := c[0] as Vector3
-		var key := int(roundf(p.z / float((fx._sd.body as Dictionary).pitch_m)))
-		if not stations.has(key):
-			stations[key] = []
-		(stations[key] as Array).append(atan2(p.y, p.x))
-	at_least(stations.size(), 3, "air draws gusts along the beam")
-	var worst := TAU
-	for key: int in stations:
-		var angs: Array = stations[key]
-		angs.sort()
-		var gap := TAU - float(angs[-1]) + float(angs[0])
-		for i in range(1, angs.size()):
-			gap = maxf(gap, float(angs[i]) - float(angs[i - 1]))
-		worst = minf(worst, gap)
-	at_least(rad_to_deg(worst), 30.0, "every gust leaves an open gap (smallest widest gap %.0f deg)" % rad_to_deg(worst))
-	check(String((fx._sd.contact as Dictionary).get("distort", "")) != "ring", "no pressure ring at the contact")
+	air._elements(out, 8.0, 0.0, 0, Vector3.UP, 1.0)
+	eq(out.size(), 0, "air draws nothing else along the beam (two ribbons, mostly empty)")
+	check(tk._heart != null and tk._heart.visible, "telekinesis draws its dark hearts")
+	var rims := []
+	tk._elements(rims, 8.0, 0.0, 0, Vector3.UP, 1.0)
+	at_least(rims.size(), 16, "telekinesis draws its rims")
+	check(String((air._sd.contact as Dictionary).get("distort", "")) != "ring", "no pressure ring at air's contact")
 	_free_director(d)
+
+
+func test_earth_is_matter_and_no_body_clips() -> void:
+	# Bible 1.3 / 2.2 (beam fix round 1): earth's beam is dark bevelled pebbles with gold seams only (no glowing core);
+	# water's is a shaded dark-blue mass whose emissive crest stays a small share; every body energy goes through the knee.
+	var d := _director()
+	var earth := BeamFx.play(d, _opts("earth"))
+	var water := BeamFx.play(d, _opts("water", {"id": 4444}))
+	_run(d, 30)
+	check(earth._rod == null, "earth has no glowing core")
+	var out := []
+	earth._elements(out, 8.0, 0.0, 0, Vector3.UP, 1.0)
+	var matter := 0
+	var seam := 0
+	for c: Array in out:
+		if float(c[4]) > 0.0:
+			matter += 1
+		else:
+			seam += 1
+			at_most(float(c[1]), float(VfxData.arr("vfx.voxel_m")[0]) + 0.0001, "an earth seam is 1 S voxel")
+	at_least(float(matter), float(seam) * 0.5, "earth's beam is mostly dark pebbles (%d pebble cubes, %d seam voxels)" % [matter, seam])
+	var w := []
+	water._elements(w, 8.0, 0.0, 0, Vector3.UP, 1.0)
+	var crest := 0
+	var sizes := {}
+	for c: Array in w:
+		sizes[snappedf(float(c[1]), 0.001)] = true
+		if float(c[4]) <= 0.0:
+			crest += 1
+	at_most(float(crest), float(w.size()) * 0.3, "water's crest cubes are a small share of its mass")
+	at_least(float(sizes.size()), 3.0, "water's droplets come in three sizes")
+	at_most(BeamFx.knee(100.0), float(BeamFx.dat("vfx.beam.knee")) + 0.0001, "the knee caps a body's energy")
+	_free_director(d)
+
+
+func test_no_bare_numbers_in_beam_fx() -> void:
+	# CLAUDE.md (no magic numbers), beam fix round 1: every number of the beam's look is in data/vfx_beam.json (or the
+	# shared data/vfx.json, data/tuning.json). beam_fx.gd may only hold the arithmetic's own literals (halves, the
+	# smoothstep's 3, quarter steps, guards against a zero).
+	var allow := ["0.0", "1.0", "2.0", "0.5", "3.0", "4.0", "0.25", "0.01", "0.001", "0.0001", "0.00001", "0.000001", "0.999"]
+	var src := FileAccess.get_file_as_string("res://scripts/ordan/vfx/beam_fx.gd")
+	var re := RegEx.new()
+	re.compile("(?<![\\w.])\\d+\\.\\d+")
+	var bad := []
+	var ln := 0
+	for line: String in src.split("\n"):
+		ln += 1
+		var code := line
+		var hash := code.find("#")
+		if hash >= 0:
+			code = code.substr(0, hash)
+		if code.strip_edges().begins_with("##"):
+			continue
+		for m: RegExMatch in re.search_all(code):
+			if not allow.has(m.get_string()):
+				bad.append("%d: %s" % [ln, m.get_string()])
+	eq(bad.size(), 0, "bare numbers in beam_fx.gd: %s" % [bad])
 
 
 func test_air_contact_flower_stays_open() -> void:

@@ -2,12 +2,17 @@ extends "res://tests/vfx_bolts.gd"
 ## The BEAM lab (main.gd -- --probe vfx_beam; bible 4.3, 8.2): every MVP school's Ray on the VFX lab's stage (a real caster
 ## whose wand arm follows the beam, stone and wood Breakables and a real dummy wizard that take every 0.1 s tick through
 ## their own damage paths). The contact is a real ray into the world, so the beam stops on whatever it meets.
-##   VFX_SCENE=matrix   (stills) per school: the strike, the sustain and the release from the side, the contact flower on
-##                      stone close up; then the contact on wood and on the dummy: beam_<school>_<what>.png in SHOT_DIR, and
-##                      beam_names.json (the game's names) and beam_costs.json (measured cost per school)
-##   VFX_SCENE=reel     (video) per school, reel_s each: charge, strike on stone, the beam follows the aim across the wood
-##                      to the dummy, then the button comes up (or, for some schools, the mana runs out: the beam thins and
-##                      the wand's glow flickers down), the retract and the dissipation; captioned with the spell's name
+##   VFX_SCENE=matrix   (stills, quick) per school, a Ray at the dummy: the same tiles as the reel's (reel_caps) but the
+##                      contacts, from one held beam: beam_<school>_<what>.png in SHOT_DIR, beam_names.json (the game's
+##                      names), beam_costs_<run>.json (measured cost) and beam_ladder_<run>.json (the gate, below)
+##   VFX_SCENE=reel     (video) per school: foe_s of the foe's own view (his magister camera: the charge, the strike coming
+##                      at him, the beam on his chest), then the side view: the beam follows the aim from the dummy across
+##                      the wood to the stone, then the button comes up (or, for some schools, the mana runs out: the beam
+##                      thins and the wand's glow flickers down), the retract and tail_s of dissipation; captioned with the
+##                      spell's name. Its stills (the matrix and contact sheets) come from the same run.
+## The gate (bible 1.1, 2.3; vfx.beam.gate): on the sustain still from the lab camera and from the foe's, the beam's own
+## pixels (changed from the reference frame without it, and inside the bible's mask) are measured: median L* and the share
+## over L* 95. A sustain frame over 5% fails the run (GATE FAIL, exit 1).
 ##   VFX_SCENE=costs    (headless) the matrix run without pictures: prints COST lines per school
 ## Names come from the grammar (Grammar.spell_name: school adjective + the form's noun), never written here.
 
@@ -31,6 +36,8 @@ var _reel_caps: Array = []
 ## resumes: frames already on disk are simulated without drawing (the lab is seeded), drawing restarts at the first gap.
 var _fdir := OS.get_environment("FRAMES_DIR")
 var _resume_f := 0
+var _ladder := {}                  # school -> {tile: {med_L, over95, n}}
+var _gate_fail := false
 
 
 func _ready() -> void:
@@ -96,21 +103,26 @@ func _back_wall() -> void:
 
 func _matrix() -> Array:
 	var out := []
-	var ca := int(_bl.contact_after_f)
 	for sc: String in VfxData.arr("vfx.mvp_schools"):
-		out.append({"name": sc + "_stone", "setup": "stone", "settle_s": 0.1,
-			"play": [sc, 1, 1.0, "", "stone", {"hold_s": float(_bl.still_hold_s)}],
-			"caps": [{"beat": "release", "after": 3, "cam": "strike", "tile": "beam_%s_strike" % sc},
-				{"beat": "impact", "after": ca, "cam": "wide", "tile": "beam_%s_sustain" % sc},
-				{"beat": "impact", "after": ca + 6, "cam": "contact", "tile": "beam_%s_contact_stone" % sc},
-				{"beat": "stop", "after": 4, "cam": "wide", "tile": "beam_%s_release" % sc}]})
-		out.append({"name": sc + "_wood", "setup": "", "settle_s": 0.1,
-			"play": [sc, 1, 1.0, "", "wood", {"hold_s": float(_bl.still_hold_s)}],
-			"caps": [{"beat": "impact", "after": ca, "cam": "contact", "tile": "beam_%s_contact_wood" % sc}]})
+		var caps := []
+		for c: Dictionary in _bl.reel_caps:
+			if c.has("surface"):
+				continue
+			var q := c.duplicate()
+			q["beat"] = "" if String(c.beat) == "start" else String(c.beat)
+			q["tile"] = "beam_%s_%s" % [sc, String(c.tile)]
+			caps.append(q)
+		caps.append({"beat": "impact", "after": int(_bl.contact_after_f), "cam": "contact", "tile": "beam_%s_contact_body" % sc})
+		caps.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return _cap_order(a) < _cap_order(b))
 		out.append({"name": sc + "_body", "setup": "dummy", "settle_s": float(_bl.settle_s),
-			"play": [sc, 1, 1.0, "", "body", {"hold_s": float(_bl.still_hold_s)}],
-			"caps": [{"beat": "impact", "after": ca, "cam": "contact", "tile": "beam_%s_contact_body" % sc}]})
+			"play": [sc, 1, 1.0, "", "body", {"hold_s": float(_bl.still_hold_s)}], "caps": caps})
 	return out
+
+
+## A still's place in time for ordering (the beats in their order, then its frames after it).
+func _cap_order(c: Dictionary) -> int:
+	var rank := {"": 0, "start": 0, "release": 1, "impact": 2, "stop": 3}
+	return int(rank.get(String(c.beat), 0)) * 1000 + int(c.after)
 
 
 func _play(m: Dictionary) -> void:
@@ -275,12 +287,13 @@ func _process(dt: float) -> void:
 	super._process(dt)
 
 
-## The caster's wand arm points down the beam (or at the orb's aim while it charges).
+## The caster's casting pose: his wand arm raised and held along the aim for the whole beam (the hand on the line from his
+## shoulder to what the beam touches, so the wand points down the beam), or at the orb's aim while it charges.
 func _aim_arm() -> void:
 	for v: Variant in director.effects:
 		if v is BeamFx and is_instance_valid(v) and not (v as BeamFx).done:
 			var bf := v as BeamFx
-			caster.aim_point = caster.tip() + bf.beam_dir * 8.0
+			caster.aim_point = bf.to
 			return
 
 
@@ -306,7 +319,13 @@ func _done() -> void:
 		var tag := OS.get_environment("ONLY").replace(",", "_") if OS.get_environment("ONLY") != "" else "all"
 		var fa := FileAccess.open(shot_dir.path_join("beam_costs_%s.json" % tag), FileAccess.WRITE)
 		fa.store_string(JSON.stringify({"budget": BeamFx.dat("vfx.beam.budget"), "schools": _costs}, " "))
+		var fl := FileAccess.open(shot_dir.path_join("beam_ladder_%s.json" % tag), FileAccess.WRITE)
+		fl.store_string(JSON.stringify({"gate": BeamFx.dat("vfx.beam.gate"), "schools": _ladder}, " "))
+	var failed := _gate_fail
 	super._done()
+	if failed:
+		print("GATE FAIL: a sustain frame has more than %.0f%% of the beam's pixels over L* 95 (bible 1.1)" % (float((BeamFx.dat("vfx.beam.gate") as Dictionary).over95_max) * 100.0))
+		get_tree().quit(1)
 
 
 # ------------------------------------------------------------------------------------------------ the reel
@@ -331,7 +350,7 @@ func _make_captions() -> void:
 	cl.add_child(_sub)
 
 
-## The sweep: on the stone, then across to the wood, then to the dummy (bible 4.3: the beam follows the aim within
+## The sweep: on the dummy (the foe's view looks at it coming), then across the wood to the stone (bible 4.3: the beam follows the aim within
 ## beam.follow_deg_per_s). `tt`: the effect's time; `fire_s`: when it fired.
 func _sweep_at(tt: float, fire_s: float) -> Vector3:
 	var sw: Dictionary = _bl.sweep
@@ -379,8 +398,7 @@ func _reel_process(dt: float) -> void:
 	if t < WARMUP_S:
 		return
 	var schools: Array = _reel_schools
-	var seg_frames := int(round(float(_bl.reel_s) * float(_bl.movie_fps)))   # (--fixed-fps: a rendered frame is 1 / movie_fps s)
-	if _seg < 0 or _frames - _seg_start >= seg_frames:
+	if _seg < 0 or _seg_over():
 		if _seg >= 0:
 			print("COST %s %s" % [String(schools[_seg]), JSON.stringify(_costs.get(String(schools[_seg]), {}))])
 		_seg += 1
@@ -389,7 +407,10 @@ func _reel_process(dt: float) -> void:
 			_done()
 			return
 		_begin_seg(String(schools[_seg]))
-	_pose(cam, "reel", {})
+	# (the foe's own view first: the charge, the strike coming at him and the beam on his chest; then the side view)
+	var foe := float(_frames - _seg_start) < float(_bl.foe_s) * float(_bl.movie_fps)
+	_pose(cam, "victim" if foe else "reel", {})
+	_sub.text = _sub_text(foe)
 	director.feel._apply_camera()
 	if _seg_fx != null and is_instance_valid(_seg_fx):
 		_costs[_seg_fx.school] = _seg_fx.peak.duplicate()
@@ -397,6 +418,23 @@ func _reel_process(dt: float) -> void:
 		# (BEAM_DBG=1: what the beam touches, every third frame)
 		print("CONTACT frame %d f=%d hit=%s on %s at %s front=%.2f" % [_frames, _seg_fx.f, _seg_fx.contact.get("hit"), _seg_fx.contact.get("surface"), _seg_fx.contact.get("point"), _seg_fx.front])
 	_reel_stills()
+
+
+## A segment ends tail_s after the beam has retracted into the wand (the dissipation plays; no dead time after it).
+func _seg_over() -> bool:
+	if _seg_fx == null or not is_instance_valid(_seg_fx) or _seg_fx.done:
+		return true
+	var ret := int(VfxData.dict("vfx.form.beam.frames").retract)
+	return _seg_fx.f >= _seg_fx.stop_f + ret + int(round(float(_bl.tail_s) * 60.0))
+
+
+var _mana_out := false
+
+
+func _sub_text(foe: bool) -> String:
+	if foe:
+		return "the foe's view, 12 m"
+	return "beam: the mana runs out" if _mana_out else "beam: the button comes up"
 
 
 ## The matrix's stills, taken from the reel's own run (one render per school gives the video and every tile): each when
@@ -410,6 +448,8 @@ func _reel_stills() -> void:
 			continue
 		var base := -1
 		match String(c.beat):
+			"start":
+				base = 0
 			"release":
 				base = fx.fire_f
 			"impact":
@@ -430,11 +470,12 @@ func _reel_stills() -> void:
 			if FileAccess.file_exists(shot_dir.path_join(tile + ".png")):
 				return
 			RenderingServer.render_loop_enabled = true   # (a still the cut-short run never took: draw this one frame)
-		var m := {"play": [fx.school, 1, 1.0, "", String(fx.contact.get("surface", "stone")), {}]}
+		var look := String(_bl.wide_look) if String(c.cam) == "wide" else String(fx.contact.get("surface", "stone"))
+		var m := {"play": [fx.school, 1, 1.0, "", look, {}]}
 		_pose(cap_cam, String(c.cam), m)
 		director.camera = cap_cam
 		fx._beam_draw(cap_cam.global_position if cap_cam.is_inside_tree() else cap_cam.position)
-		_shoot(tile, "")
+		_shoot(tile, String(c.get("crop", "")))
 		director.camera = cam
 		return
 
@@ -445,19 +486,19 @@ func _begin_seg(sc: String) -> void:
 	_respawn_dummy()
 	Engine.time_scale = 1.0
 	_seg_start = _frames
-	var mana_out := (_bl.reel_mana_schools as Array).has(sc)
+	_mana_out = (_bl.reel_mana_schools as Array).has(sc)
 	var extra := {"hold_s": float(_bl.reel_hold_s), "hold_frames": int(_bl.hold_frames)}
-	if mana_out:
+	if _mana_out:
 		extra["mana_s"] = float(_bl.reel_mana_s)
-		extra["hold_s"] = float(_bl.reel_hold_s) + 1.0
+		extra["hold_s"] = Tuning.f("spell.duration_s.beam")
 	var fire_s := float(VfxData.at("vfx.size.form_frames", 1) + int(_bl.hold_frames)) / 60.0
 	extra["aim_fn"] = func(tt: float) -> Vector3: return _sweep_at(tt, fire_s)
-	_seg_fx = play_beam(sc, "stone", extra)
+	_seg_fx = play_beam(sc, String((_bl.sweep as Dictionary).targets[0]), extra)
 	_reel_caps = []
 	for c: Dictionary in _bl.reel_caps:
 		_reel_caps.append(c.duplicate())
 	_caption.text = String(_names[sc])
-	_sub.text = "beam: the mana runs out" if mana_out else "beam: the button comes up"
+	_sub.text = _sub_text(true)
 	print("CUT in frame %d (%s) %s" % [_frames, sc, _names[sc]])
 
 
@@ -466,11 +507,101 @@ func _shoot(tile: String, crop: String) -> void:
 		# (the costs run: no pictures, the moments still play out beat by beat)
 		print("CAPTURE %s fx.f=%d" % [tile, _first_fx().f if _first_fx() != null else -1])
 		return
-	if scene == "reel":
+	# (a SubViewport left at UPDATE_ONCE after its one draw ignores a second UPDATE_ONCE: two stills on following frames
+	# would get the first one's picture; DISABLED first makes every request a change)
+	cap_vp.render_target_update_mode = SubViewport.UPDATE_DISABLED
+	if not headless:
 		# (the capture view shows the pose of the frame before: it is drawn once with the new pose, then taken)
 		_capturing = true
 		cap_vp.render_target_update_mode = SubViewport.UPDATE_ONCE
 		await RenderingServer.frame_post_draw
+		cap_vp.render_target_update_mode = SubViewport.UPDATE_DISABLED
 	if OS.get_environment("BEAM_DBG") != "":
 		print("SHOT %s cam=%s fwd=%s" % [tile, cap_cam.global_position, -cap_cam.global_basis.z])
-	await super._shoot(tile, crop)
+	var fx := (_seg_fx if scene == "reel" else _first_fx()) as BeamFx
+	var centre := Vector2.ZERO
+	if fx != null and tile.contains("_foe_"):
+		# (the foe's crop: 1:1 pixels round the middle of the beam as he sees it, wand to contact)
+		centre = (cap_cam.unproject_position(fx.tip()) + cap_cam.unproject_position(fx.to)) * 0.5
+	await super._shoot(tile, "")
+	if shot_dir == "":
+		return
+	if tile.contains("_foe_") and fx != null:
+		var img := Image.load_from_file(shot_dir.path_join(tile + ".png"))
+		if img != null:
+			var cp: Array = _bl.crop_px
+			var w := int(cp[0])
+			var h := int(cp[1])
+			var x := clampi(int(centre.x) - w / 2, 0, img.get_width() - w)
+			var y := clampi(int(centre.y) - h / 2, 0, img.get_height() - h)
+			img.get_region(Rect2i(x, y, w, h)).save_png(shot_dir.path_join(tile + "_crop.png"))
+	for pair: Array in [["_foe_sustain", "_foe_ref"], ["_sustain", "_ref"]]:
+		if tile.ends_with(String(pair[0])):
+			_measure(tile, tile.trim_suffix(String(pair[0])) + String(pair[1]), fx)
+			break
+
+
+## The gate on a sustain still (bible 1.1, 2.3; vfx.beam.gate): the beam's own pixels, those changed from the reference
+## frame without it by more than diff_min and inside the bible's mask (L* > mask_L, or chroma > mask_C with L* > mask_C_L);
+## their median L* and the share over L* 95. Over over95_max fails the run.
+func _measure(tile: String, ref_tile: String, fx: BeamFx) -> void:
+	var a := Image.load_from_file(shot_dir.path_join(tile + ".png"))
+	var b := Image.load_from_file(shot_dir.path_join(ref_tile + ".png"))
+	if a == null or b == null or a.get_size() != b.get_size():
+		print("LADDER %s: no reference %s" % [tile, ref_tile])
+		return
+	var res := ladder(a, b, BeamFx.dat("vfx.beam.gate"))
+	var sc := fx.school if fx != null else tile
+	if not _ladder.has(sc):
+		_ladder[sc] = {}
+	(_ladder[sc] as Dictionary)[tile] = res
+	var g: Dictionary = BeamFx.dat("vfx.beam.gate")
+	var bad := float(res.over95) > float(g.over95_max)
+	if bad:
+		_gate_fail = true
+	print("LADDER %s med_L=%.1f over95=%.1f%% px=%d %s" % [tile, float(res.med_L), float(res.over95) * 100.0, int(res.n), "FAIL" if bad else "ok"])
+
+
+static func _lin(c: float) -> float:
+	return c / 12.92 if c <= 0.04045 else pow((c + 0.055) / 1.055, 2.4)
+
+
+static func _lab_f(x: float) -> float:
+	return pow(x, 1.0 / 3.0) if x > 0.008856 else 7.787 * x + 16.0 / 116.0
+
+
+## CIELAB (D65) of an sRGB colour.
+static func lab_of(c: Color) -> Vector3:
+	var r := _lin(c.r)
+	var gg := _lin(c.g)
+	var bb := _lin(c.b)
+	var x := (r * 0.4124 + gg * 0.3576 + bb * 0.1805) / 0.95047
+	var y := r * 0.2126 + gg * 0.7152 + bb * 0.0722
+	var z := (r * 0.0193 + gg * 0.1192 + bb * 0.9505) / 1.08883
+	var fx := _lab_f(x)
+	var fy := _lab_f(y)
+	var fz := _lab_f(z)
+	return Vector3(116.0 * fy - 16.0, 500.0 * (fx - fy), 200.0 * (fy - fz))
+
+
+static func ladder(img: Image, ref: Image, g: Dictionary) -> Dictionary:
+	var ls: PackedFloat32Array = []
+	var dmin := float(g.diff_min) / 255.0
+	for y in img.get_height():
+		for x in img.get_width():
+			var c := img.get_pixel(x, y)
+			var r := ref.get_pixel(x, y)
+			if absf(c.r - r.r) + absf(c.g - r.g) + absf(c.b - r.b) <= dmin:
+				continue
+			var lab := lab_of(c)
+			var ch := Vector2(lab.y, lab.z).length()
+			if lab.x > float(g.mask_L) or (ch > float(g.mask_C) and lab.x > float(g.mask_C_L)):
+				ls.append(lab.x)
+	if ls.is_empty():
+		return {"med_L": 0.0, "over95": 0.0, "n": 0}
+	ls.sort()
+	var over := 0
+	for l in ls:
+		if l > 95.0:
+			over += 1
+	return {"med_L": ls[ls.size() / 2], "over95": float(over) / float(ls.size()), "n": ls.size()}

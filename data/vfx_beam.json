@@ -7,7 +7,7 @@
  },
  "vfx.beam.core_m": {
   "value": 0.08,
-  "doc": "bible 4.3 Sustain: core 0.08 m (x the size class, like the body)"
+  "doc": "bible 4.3 Sustain: core 0.08 m; bible 1.1: only the core reaches white, so it keeps the bible's width at every size (beam fix round 1: the white rod was 0.12-0.24 m and dominated five of six beams)"
  },
  "vfx.beam.max_m": {
   "value": 40.0,
@@ -23,7 +23,8 @@
    "last_s": 0.3,
    "width": 0.6,
    "flicker_hz": 12.0,
-   "nub_low": 0.25
+   "nub_low": 0.25,
+   "flick_low": 0.5
   },
   "doc": "bible 4.3: the beam thins to 60% in its last 0.3 s of mana; the orb's glow at the wand flickers down as mana runs out (flicker and floor: impl)"
  },
@@ -60,13 +61,16 @@
  },
  "vfx.beam.nub": {
   "value": {
-   "radius_m": 0.045,
-   "energy": 2.6,
+   "radius_m": 0.03,
+   "energy": 1.0,
    "pulse_hz": 2.0,
    "levels": 8,
-   "voxel": 1
+   "voxel": 1,
+   "pulse_lo": 0.85,
+   "pulse_span": 0.3,
+   "size_grow": 0.3
   },
-  "doc": "bible 3.2 / 4.3: the orb stays at the wand as a small seated glow while the beam runs (pulse quantised to 8 levels)",
+  "doc": "bible 3.2 / 4.3: the orb stays at the wand as a small seated glow while the beam runs (pulse quantised to 8 levels, between pulse_lo and pulse_lo + pulse_span of its energy; size_grow more per size class); small and under the knee, so it is not a white pinpoint",
   "impl": true
  },
  "vfx.beam.decal_regrow_s": {
@@ -81,11 +85,13 @@
  },
  "vfx.beam.cap": {
   "value": {
-   "body": 250,
-   "contact": 150,
+   "body": 215,
+   "contact": 135,
+   "release_body": 250,
+   "release_contact": 150,
    "residue_share": 0.6
   },
-  "doc": "bible 6.11: how the 400-voxel budget is split between the beam's body and its contact; residue may use this share of the body cap",
+  "doc": "bible 6.11 Beam: 400 live voxels. Held, the body (its elements, the release and particles) and the contact share 350, about 10% under the ceiling; from the stop (the final burst and the residue) 250 + 150 = 400 at most",
   "impl": true
  },
  "vfx.beam.elem": {
@@ -106,23 +112,34 @@
    "flow_mps": 6.0,
    "flow_step": 0,
    "rod": {
-    "width_k": 0.8,
-    "pattern": 0,
+    "on": true,
+    "width_k": 1.0,
     "c_in": "core",
     "c_out": "body",
-    "energy": 1.7,
+    "energy": 1.3,
+    "energy_strike": 2.2,
+    "centre_k": 1.6,
     "matter": 0,
-    "dash": 1.0
+    "dash": 1.0,
+    "jitter": 0.35
    },
    "sheath": {
-    "width_k": 0.55,
+    "on": true,
+    "mode": "strip",
+    "width_k": 0.5,
     "pattern": 0,
     "c_a": "body",
     "c_b": "edge",
-    "c_c": "accent",
-    "energy": 1.9,
+    "c_c": "body",
+    "energy": 1.1,
     "cover": 0.38,
-    "vox": 1
+    "vox": 1,
+    "pk": [
+     0.85,
+     0.35,
+     0.7,
+     0.6
+    ]
    },
    "body": {
     "kind": "tongues",
@@ -136,12 +153,29 @@
     "lean": 0.4,
     "below_k": 0.45,
     "width_vox": 2,
-    "e": [
-     2.0,
-     1.3,
-     0.8
+    "voxel": 2,
+    "ramp": [
+     [
+      0.2,
+      "accent",
+      1.2
+     ],
+     [
+      0.65,
+      "body",
+      1.6
+     ],
+     [
+      1.0,
+      "edge",
+      1.0
+     ]
     ],
-    "voxel": 2
+    "below_share": 0.3,
+    "below_spread": 1.6,
+    "top_spread": 2.4,
+    "below_up_k": 0.4,
+    "tip_jitter_vox": 1.0
    },
    "stream": [
     {
@@ -286,7 +320,7 @@
        "body",
        "edge"
       ],
-      "emit": 2.4
+      "emit": 1.6
      },
      {
       "name": "smoke",
@@ -318,7 +352,10 @@
     ],
     "k": 0.8
    },
-   "linger_wood_s": 2.5
+   "linger_wood_s": 2.5,
+   "release": {
+    "count": 14
+   }
   },
   "doc": "bible 4.3 fire = a roaring stream of tongues streaming forward, embers peeling off upward; 2.2 fire: tongues rise, bright bottom / dark smoke top; on wood a burning spot that keeps a small flame",
   "impl": true
@@ -328,34 +365,64 @@
    "flow_mps": 10.0,
    "flow_step": 0,
    "rod": {
-    "width_k": 2.0,
-    "pattern": 1,
-    "c_in": "body",
-    "c_out": "edge",
-    "energy": 0.0,
-    "matter": 1,
+    "on": true,
+    "width_k": 0.6,
+    "c_in": "edge",
+    "c_out": "body",
     "crest": "core",
-    "crest_e": 2.4,
-    "dash": 0.55
+    "crest_e": 0.4,
+    "crest_cover": 0.25,
+    "energy": 0.0,
+    "energy_strike": 0.0,
+    "centre_k": 1.0,
+    "matter": 1,
+    "dash": 0.85,
+    "jitter": 0.35
    },
    "sheath": {
-    "width_k": 0.6,
+    "on": true,
+    "mode": "strip",
+    "width_k": 0.8,
     "pattern": 1,
     "c_a": "core",
-    "c_b": "accent",
+    "c_b": "edge",
     "c_c": "body",
-    "energy": 2.2,
-    "cover": 0.6,
-    "vox": 0
+    "energy": 1.7,
+    "cover": 0.85,
+    "vox": 1,
+    "pk": [
+     0.8,
+     0.14,
+     0.55,
+     0.8
+    ]
    },
    "body": {
     "kind": "slugs",
-    "pitch_m": 0.32,
-    "r_k": 0.3,
-    "wobble_hz": 3.0,
-    "wobble": 0.08,
+    "pitch_m": 0.3,
+    "n": [
+     2,
+     4
+    ],
+    "r_k": 0.72,
+    "mix": [
+     0.3,
+     0.45,
+     0.25
+    ],
+    "along_jitter": 0.5,
+    "e_body": 1.3,
+    "e_deep": 0.9,
     "crest_every": 2,
-    "e_crest": 2.2
+    "crest_n": [
+     1,
+     2
+    ],
+    "e_crest": 0.6,
+    "foam_share": 0.15,
+    "e_foam": 0.4,
+    "wobble_hz": 3.0,
+    "wobble": 0.08
    },
    "stream": [
     {
@@ -381,10 +448,9 @@
       0.0
      ],
      "colors": [
-      "accent",
-      "core"
+      "accent"
      ],
-     "emit": 1.3
+     "emit": 0.6
     },
     {
      "name": "drops",
@@ -467,10 +533,9 @@
       0.0
      ],
      "colors": [
-      "core",
       "accent"
      ],
-     "emit": 1.2
+     "emit": 0.6
     }
    ],
    "contact": {
@@ -479,59 +544,74 @@
     "stream": [
      {
       "name": "splash",
-      "rate": 75,
+      "rate": 70,
       "life": [
        0.3,
        0.6
       ],
       "speed": [
-       1.5,
-       3.2
+       1.8,
+       3.6
       ],
-      "dir": "normal",
-      "spread_deg": 70,
+      "dir": "fan",
+      "spread_deg": 30,
       "gravity": -9.8,
       "damp": 0.4,
       "mix": [
-       0.2,
-       0.6,
-       0.2
+       0.3,
+       0.45,
+       0.25
       ],
       "colors": [
        "body",
-       "edge"
+       "edge",
+       "body"
       ],
       "emit": 0.0,
       "sheen": 1.0,
       "floor": true
      },
      {
-      "name": "crest",
-      "rate": 40,
+      "name": "foam",
+      "rate": 24,
       "life": [
        0.2,
-       0.4
+       0.45
       ],
       "speed": [
-       2.0,
-       4.0
+       1.5,
+       3.0
       ],
       "dir": "normal",
-      "spread_deg": 80,
+      "spread_deg": 70,
       "gravity": -9.8,
       "damp": 0.4,
       "mix": [
-       0.8,
-       0.2,
+       0.6,
+       0.4,
        0.0
       ],
       "colors": [
-       "core",
-       "accent"
+       "accent",
+       "core"
       ],
-      "emit": 2.0
+      "emit": 0.5
      }
-    ]
+    ],
+    "crest_arc": {
+     "arc_deg": 240.0,
+     "r0_k": 0.3,
+     "r1_k": 1.3,
+     "cells": 18,
+     "e": 0.6,
+     "voxel": 1,
+     "lift_m": 0.04,
+     "color": "accent"
+    },
+    "decal_k": 1.3
+   },
+   "release": {
+    "count": 14
    }
   },
   "doc": "bible 4.3 water = a pressure jet: a tight dark-blue core with a white sheath and spray along it, a heavy splash at the contact; 2.2 water is dark, heavy and falling (drops live at most 0.6 s); 1.3 its crest >= 8% at L* 85",
@@ -542,32 +622,44 @@
    "flow_mps": 5.0,
    "flow_step": 0,
    "rod": {
-    "width_k": 0.4,
-    "pattern": 2,
-    "c_in": "core",
-    "c_out": "core",
-    "energy": 2.4,
-    "matter": 0,
-    "dash": 0.6
+    "on": false
    },
    "sheath": {
-    "width_k": 0.7,
+    "on": true,
+    "mode": "strip",
+    "width_k": 0.55,
     "pattern": 2,
     "c_a": "body",
-    "c_b": "accent",
+    "c_b": "edge",
     "c_c": "core",
-    "energy": 0.15,
-    "cover": 0.4,
-    "vox": 1
+    "energy": 0.45,
+    "cover": 0.3,
+    "vox": 1,
+    "pk": [
+     0.6,
+     0.008,
+     1.0,
+     0.0
+    ]
    },
    "body": {
     "kind": "pebbles",
-    "pitch_m": 0.15,
+    "pitch_m": 0.17,
     "r_k": 0.42,
-    "seam_every": 3,
-    "e_seam": 2.4,
+    "big_share": 0.55,
     "rot_step_frames": 6,
-    "big_share": 0.35
+    "e_body": 1.0,
+    "seam_cells": 3,
+    "e_seam": 0.75,
+    "shades": [
+     "body",
+     "accent",
+     "edge"
+    ],
+    "chunk_n": [
+     2,
+     3
+    ]
    },
    "stream": [
     {
@@ -695,7 +787,7 @@
     "stream": [
      {
       "name": "sparks",
-      "rate": 80,
+      "rate": 50,
       "life": [
        0.15,
        0.32
@@ -715,9 +807,9 @@
       ],
       "colors": [
        "core",
-       "#fff4dc"
+       "accent"
       ],
-      "emit": 3.0,
+      "emit": 0.9,
       "floor": true
      },
      {
@@ -747,7 +839,11 @@
       "emit": 0.0,
       "grow": 1.8
      }
-    ]
+    ],
+    "emit_cap": 0.6
+   },
+   "release": {
+    "count": 14
    }
   },
   "doc": "bible 4.3 earth = a stream of grit and pebbles in a tight line, the contact grinds (sparks of stone, dust); 2.2 earth: shaded blocks bound by glowing seams, 90-degree stepped tumble, dust darker than the moonlit stone",
@@ -758,37 +854,33 @@
    "flow_mps": 16.0,
    "flow_step": 0,
    "rod": {
-    "width_k": 0.3,
-    "pattern": 3,
-    "c_in": "core",
-    "c_out": "body",
-    "energy": 1.0,
-    "matter": 0,
-    "dash": 0.45
+    "on": false
    },
    "sheath": {
-    "width_k": 1.2,
-    "pattern": 3,
+    "on": true,
+    "mode": "helix",
+    "ribbon_m": 0.03,
+    "r_k": 0.6,
+    "turns_m": 1.2,
+    "spin_hz": 3.0,
+    "step_m": 0.05,
+    "pattern": 6,
     "c_a": "body",
     "c_b": "edge",
     "c_c": "core",
-    "energy": 1.1,
+    "energy": 0.9,
     "cover": 1.0,
-    "turns_m": 1.6,
-    "vox": 0
+    "vox": 0,
+    "pk": [
+     0.22,
+     0.65,
+     0.6,
+     0.0
+    ]
    },
    "body": {
-    "kind": "gusts",
-    "pitch_m": 1.1,
-    "r_k": 0.8,
-    "arms": 3,
-    "cells_per_arm": 6,
-    "arc_deg": 80.0,
-    "r_in_k": 0.55,
-    "gap": 0.25,
-    "spin_hz": 0.6,
-    "lean_m": 0.12,
-    "e": 1.0
+    "kind": "none",
+    "pitch_m": 1.0
    },
    "stream": [],
    "residue": [
@@ -868,7 +960,26 @@
       ]
      }
     ],
-    "decal_k": 0.45
+    "decal_k": 0.45,
+    "spiral": {
+     "arms": 3,
+     "turns": 0.35,
+     "r_in": 0.3,
+     "r0_k": 0.35,
+     "r1_k": 1.1,
+     "e": 0.8,
+     "voxel": 0,
+     "phases": 1
+    }
+   },
+   "tube": {
+    "on": true,
+    "r_k": 0.85,
+    "ring_m": 0.25,
+    "ring_share": 0.6
+   },
+   "release": {
+    "count": 10
    }
   },
   "doc": "bible 4.3 air = a refraction tube with 2 spiral ribbons (the faintest beam: its push is shown at the contact by the target's robe and the dust); 2.2 air: thin ribbons round an empty centre, gust spirals (3 open arcs of 80 deg that turn as they run and open out, dashed; never a closed ring: CLAUDE.md air vs telekinesis, bible 2.2 and 3.2), mostly empty; the contact's dust leaves along the gust's 3 open 80-degree arms turning at its 0.6 Hz and curls (swirl_mps), slower so it stays within ~0.7 m: blown out round the whole contact at 2-4 m/s it settled into a closed ring a metre wide round stone and wood (the large pale loop of the earlier stills); none on a body (bible 4.1: no dust on a body); no distortion at the contact: the gust's refraction (fx_distort mode 3) shows its bent copy at full cover, and held at a beam's contact it drew a large pale loop (a closed shape, and a line air does not own); the push reads from the curling blow-out streaks, the dust and the target's robe; contact.decal_k 0.45: the swept mark (its dust heaped at the rim) kept small under a held beam, so it never reads as a closed ring round the contact; contact.k 0.6: the looped flower's curls run 0.13 m a frame for 10 frames, so at full size their dim outer ends reached ~0.9 m and drew a pale spiral loop round the contact; at 0.6 they stay within ~0.55 m; contact.arms: the flower keeps only the gust's 3 open 80-degree sectors (turning at the gust's 0.6 Hz; its heart within keep_r_m stays): small and in two overlapping phases, the pinwheel of curls closed into a solid pale ring; arms.ring_band_m 0.1: the test reads a ring as a closed loop at one distance from the contact (0.1 m bands, a voxel-cell and a half), so the dust turning out along the arms (a spiral, open at every radius) is not mistaken for one",
@@ -879,41 +990,55 @@
    "flow_mps": 1.8,
    "flow_step": 4,
    "rod": {
-    "width_k": 0.6,
-    "pattern": 4,
+    "on": true,
+    "width_k": 0.5,
     "c_in": "core",
     "c_out": "accent",
-    "energy": 1.4,
+    "energy": 0.8,
+    "energy_strike": 1.8,
+    "centre_k": 1.0,
     "matter": 0,
-    "dash": 1.0
+    "dash": 1.0,
+    "jitter": 0.0
    },
    "sheath": {
-    "width_k": 0.5,
+    "on": true,
+    "mode": "strip",
+    "width_k": 0.42,
     "pattern": 4,
     "c_a": "edge",
     "c_b": "accent",
     "c_c": "core",
-    "energy": 0.9,
+    "energy": 0.55,
     "cover": 1.0,
-    "vox": 0
+    "vox": 0,
+    "pk": [
+     0.13,
+     0.18,
+     1.0,
+     0.006
+    ],
+    "glint_e": 1.8,
+    "edge_cover": 0.7
    },
    "body": {
     "kind": "facets",
-    "pitch_m": 0.15,
-    "seg_k": [
-     1.0,
-     0.75
+    "pitch_m": 0.13,
+    "shard_vox": 2,
+    "cap_vox": 1,
+    "cap_up_k": 0.35,
+    "cap_fwd_k": 0.25,
+    "e": [
+     0.42,
+     0.5,
+     1.6
     ],
-    "ridge_every": 4,
+    "sheen": 0.8,
     "glint_every_s": 0.12,
     "glint_frames": 6,
     "glint_hang_s": 0.4,
-    "e": [
-     0.5,
-     0.28,
-     0.55,
-     3.0
-    ]
+    "glint_share": 0.25,
+    "glint_hang_k": 0.35
    },
    "stream": [
     {
@@ -1093,7 +1218,22 @@
       "emit": 3.0,
       "star": true
      }
-    ]
+    ],
+    "frost": {
+     "branches": 5,
+     "seg_m": 0.12,
+     "step_f": 4,
+     "max_seg": 8,
+     "branch_deg": 45.0,
+     "branch_share": 0.35,
+     "voxel": 1,
+     "e": 0.45,
+     "e_edge": 0.2,
+     "tip_glint_e": 1.6
+    }
+   },
+   "release": {
+    "count": 12
    }
   },
   "doc": "bible 4.3 ice = a beam of white-blue facet segments (0.1 m) that freeze where they touch (frost crawls out from the contact); 2.2 ice: still, crisp, straight; two-tone facets, hard dark edges, star glints that hang 0.4 s, vapour sinks",
@@ -1101,37 +1241,26 @@
  },
  "vfx.beam.school.telekinesis": {
   "value": {
-   "flow_mps": -3.0,
+   "flow_mps": 3.0,
    "flow_step": 0,
    "rod": {
-    "width_k": 0.45,
-    "pattern": 5,
-    "c_in": "core",
-    "c_out": "body",
-    "energy": 1.5,
-    "matter": 0,
-    "dash": 0.7
+    "on": false
    },
    "sheath": {
-    "width_k": 1.0,
-    "pattern": 5,
-    "c_a": "body",
-    "c_b": "edge",
-    "c_c": "core",
-    "energy": 1.2,
-    "cover": 1.0,
-    "vox": 0
+    "on": false
    },
    "body": {
     "kind": "lens_rings",
-    "pitch_m": 1.3,
-    "r_k": 0.62,
+    "pitch_m": 1.0,
+    "r_k": 0.55,
     "cells": 16,
     "inner_k": 0.86,
+    "white_every": 4,
     "e": [
-     2.0,
-     1.3
-    ]
+     1.0,
+     0.7
+    ],
+    "cell_k": 1.4
    },
    "stream": [],
    "residue": [
@@ -1223,6 +1352,17 @@
       "underglow": "body"
      }
     ]
+   },
+   "lens": {
+    "on": true,
+    "inner_k": 0.9,
+    "segments": 12,
+    "bands": 4,
+    "tint": "edge",
+    "tint_a": 0.3
+   },
+   "release": {
+    "count": 10
    }
   },
   "doc": "bible 4.3 TK = a chain of lens rings along the beam that pulls (the target slides toward or away, the rings flow in that direction); 2.2 telekinesis: dark heart, bright rim, ripples at a constant 3 m/s, lifted things orbit and hang",
@@ -1354,9 +1494,8 @@
    "settle_s": 0.8,
    "hold_frames": 14,
    "still_hold_s": 1.1,
-   "reel_s": 4.0,
-   "reel_hold_s": 2.1,
-   "reel_mana_s": 2.1,
+   "reel_hold_s": 2.4,
+   "reel_mana_s": 2.4,
    "reel_mana_schools": [
     "water",
     "earth",
@@ -1366,13 +1505,13 @@
    "body_every_s": 0.3,
    "wound_every_s": 0.6,
    "sweep": {
-    "start_hold_s": 0.45,
+    "start_hold_s": 0.75,
     "move_s": 0.45,
     "mid_hold_s": 0.35,
     "targets": [
-     "stone",
+     "body",
      "wood",
-     "body"
+     "stone"
     ]
    },
    "cams": {
@@ -1434,6 +1573,32 @@
    "movie_fps": 30,
    "reel_caps": [
     {
+     "beat": "start",
+     "after": 1,
+     "cam": "wide",
+     "tile": "ref"
+    },
+    {
+     "beat": "start",
+     "after": 4,
+     "cam": "victim",
+     "tile": "foe_ref",
+     "crop": "beam"
+    },
+    {
+     "beat": "release",
+     "after": -8,
+     "cam": "strike",
+     "tile": "charge"
+    },
+    {
+     "beat": "release",
+     "after": 2,
+     "cam": "victim",
+     "tile": "foe_strike",
+     "crop": "beam"
+    },
+    {
      "beat": "release",
      "after": 3,
      "cam": "strike",
@@ -1441,34 +1606,43 @@
     },
     {
      "beat": "impact",
-     "after": 16,
+     "after": 14,
      "cam": "contact",
-     "tile": "contact_stone",
-     "surface": "stone"
+     "tile": "contact_body",
+     "surface": "body"
     },
     {
      "beat": "impact",
-     "after": 40,
+     "after": 20,
+     "cam": "victim",
+     "tile": "foe_sustain",
+     "crop": "beam",
+     "ladder": "foe_ref"
+    },
+    {
+     "beat": "impact",
+     "after": 26,
      "cam": "wide",
-     "tile": "sustain"
+     "tile": "sustain",
+     "ladder": "ref"
     },
     {
      "beat": "impact",
-     "after": 66,
+     "after": 72,
      "cam": "contact",
      "tile": "contact_wood",
      "surface": "wood"
     },
     {
      "beat": "stop",
-     "after": -6,
+     "after": -10,
      "cam": "contact",
-     "tile": "contact_body",
-     "surface": "body"
+     "tile": "contact_stone",
+     "surface": "stone"
     },
     {
      "beat": "stop",
-     "after": 4,
+     "after": 2,
      "cam": "wide",
      "tile": "release"
     }
@@ -1481,14 +1655,179 @@
     "width_m": 28.0,
     "height_m": 3.0,
     "depth_m": 0.6
-   }
+   },
+   "foe_s": 1.0,
+   "tail_s": 0.6,
+   "wide_look": "wood",
+   "crop_px": [
+    480,
+    270
+   ]
   },
-  "doc": "lab: the beam lab's stage, cameras, holds and the reel's sweep across stone, wood and the dummy (follows the aim within beam.follow_deg_per_s); a Breakable takes a blow every blow_every_s; the ray skips up to ray_skips loose chips; a contact still waits up to cap_wait_f frames for its surface; back_wall: a body for the stage's wall art (vfx_lab.gd sets it 3.5 m behind the targets), so a beam swept between targets stops on it",
+  "doc": "lab: the beam lab's stage, cameras, holds and the reel. Each school's segment: foe_s of the foe's own view (his magister camera: the charge, the strike coming at him, the beam on his chest), then the side view as the beam follows the aim (within beam.follow_deg_per_s) from the dummy across the wood to the stone, the release, and tail_s of dissipation. Stills (reel_caps) come from the same run: a reference frame without the beam from each measuring camera (ref, foe_ref) so the lab can measure the beam's own pixels (vfx.beam.gate); foe tiles are also cropped 1:1 (crop_px) round the beam; wide stills look toward wide_look. A Breakable takes a blow every blow_every_s; the ray skips up to ray_skips loose chips; a contact still waits up to cap_wait_f frames for its surface; back_wall: a body for the stage's wall art (vfx_lab.gd sets it 3.5 m behind the targets), so a beam swept between targets stops on it",
   "impl": true
  },
  "vfx.beam.flower_cell_m": {
   "value": 0.05,
   "doc": "bible 6.11 / 1.2: the looped contact flower redraws the bolt's hero impact on a coarser grid (M cells, the brightest cube of each cell kept: crests, seams and glints survive) so a continuous small impact fits the beam's 400 voxels",
+  "impl": true
+ },
+ "vfx.beam.knee": {
+  "value": 1.0,
+  "doc": "bible 1.5: the body is tone-mapped with a soft knee knee x (1 - exp(-E / knee)): its colour stays saturated and only the core whitens (beam fix round 1: the bodies clipped to white, 20-60% of the beam over L* 95); the ceiling of the knee"
+ },
+ "vfx.beam.rod_settle_f": {
+  "value": 8,
+  "doc": "bible 1.1 Core: the core peaks on the strike (the beam's frame I, its first contact) and settles to its held energy over these 60-fps frames",
+  "impl": true
+ },
+ "vfx.beam.collar": {
+  "value": {
+   "radius_m": 0.03,
+   "cells": 10,
+   "energy": 1.1,
+   "voxel": 0
+  },
+  "doc": "bible 3.2 / 4.3: the beam is rooted at the orb's place (the tip + vfx.orb.reach_m): a short bright collar of S voxels round the wand tip, in the school's body colour (beam fix round 1: the beam started from a floating white pinpoint 0.3 m in front of the wand)",
+  "impl": true
+ },
+ "vfx.beam.contact_light": {
+  "value": {
+   "offset_m": 0.3,
+   "final_k": 1.6
+  },
+  "doc": "bible 4.3: the light rides the contact point, offset_m off the surface along its normal; on the release's final burst it flares to final_k of the held light (x the burst's 50%)",
+  "impl": true
+ },
+ "vfx.beam.decal": {
+  "value": {
+   "base": 0.5,
+   "per_size": 0.25,
+   "first": 1.0,
+   "moved": 0.8,
+   "regrown": 1.4
+  },
+  "doc": "bible 1.1 Decal: the beam's mark is base + per_size x the size class (m), x first on the strike, moved where a sweep leaves a new mark, regrown where it ground on one spot",
+  "impl": true
+ },
+ "vfx.beam.retract": {
+  "value": {
+   "ease_share": 0.5,
+   "pin_radius_m": 0.04,
+   "pin_energy": 1.4
+  },
+  "doc": "bible 4.3 Release: the beam retracts toward the wand over 8 frames, the far end first (its ease: this share smoothstep, the rest linear, so the front leaves at once and keeps moving); the shrinking front carries a small pinpoint so the retract reads at 30 fps (beam fix round 1)",
+  "impl": true
+ },
+ "vfx.beam.distort": {
+  "value": {
+   "lens_r_k": 0.9,
+   "ring_r_k": 0.5,
+   "grow_k": 0.25,
+   "cycle_k": 2.0,
+   "lift_m": 0.12
+  },
+  "doc": "bible 1.1 Distortion at the contact (telekinesis's lens): its radius as a share of the body's (lens_r_k; ring modes ring_r_k), a ring's growth as a share of vfx.distort.ring_speed_mps, a cycle of cycle_k flower cycles, lifted lift_m off the surface",
+  "impl": true
+ },
+ "vfx.beam.track": {
+  "value": {
+   "after_strikes": 3
+  },
+  "doc": "bible 6.11: the held (steady) cost is measured from this many strike lengths after the first contact (the strike's own peak is over) until the stop",
+  "impl": true
+ },
+ "vfx.beam.size_mix_default": {
+  "value": [
+   0.6,
+   0.3,
+   0.1
+  ],
+  "doc": "bible 1.2: a burst of secondaries uses at least three sizes, for example 60% S, 30% M, 10% L hero pieces"
+ },
+ "vfx.beam.spawn": {
+  "value": {
+   "stream_flatten": 0.6,
+   "stream_r": [
+    0.6,
+    1.0
+   ],
+   "contact_spread_k": 0.35,
+   "contact_lift_m": 0.03,
+   "tangent_lift": 0.25,
+   "residue_r_k": 0.5,
+   "fan_up": 0.45,
+   "fan_out": 1.0
+  },
+  "doc": "bible 4.3 / 1.2: where the beam's secondaries are born: along the beam on a shell stream_r x the body radius (up and down streams flattened sideways by stream_flatten), at the contact within contact_spread_k x the radius and contact_lift_m off the surface (a tangent stream lifted by tangent_lift); the residue within residue_r_k x the radius; water's splash fan leaves at fan_out along the surface and fan_up off it",
+  "impl": true
+ },
+ "vfx.beam.particle": {
+  "value": {
+   "shrink_from_u": 0.85,
+   "min_fade_f": 6,
+   "ripple_r0_k": 0.4,
+   "ripple_cells": 12,
+   "star_k": 0.7,
+   "underglow_e": 1.4
+  },
+  "doc": "bible 1.4 C4 / 1.2: a particle shrinks out over the last (1 - shrink_from_u) of its life and fades over at least min_fade_f frames; a telekinesis ripple starts at ripple_r0_k x the radius in ripple_cells cubes; a star glint's arms at star_k of its centre; a lifted stone's violet underglow at underglow_e",
+  "impl": true
+ },
+ "vfx.beam.flower_env": {
+  "value": {
+   "in_f": 2,
+   "out_f": 3
+  },
+  "doc": "bible 1.4 C4: every looped phase of the contact flower appears over in_f frames and goes over out_f (2-4 frames, never a pop)"
+ },
+ "vfx.beam.release": {
+  "value": {
+   "pin_k": 1.0,
+   "ring_k": 1.0,
+   "hero_k": 0.7,
+   "count": 14,
+   "light_k": 1.5,
+   "ring_r0_m": 0.15,
+   "ring_ahead_m": 0.05
+  },
+  "doc": "bible 4.3 Strike / 4.1 Release N: the beam's own release at the wand, drawn in the beam's body meshes so it counts in the beam's 400 voxels and 5 draws (beam fix round 1: the shared release's own meshes put the strike at 6 draws): the white pinpoint (x pin_k of vfx.flash.release), the school's release ring (x ring_k), the school's hero release shape (x hero_k), and count secondaries from the school's residue",
+  "impl": true
+ },
+ "vfx.beam.final": {
+  "value": {
+   "bolt_secondaries": 30
+  },
+  "doc": "bible 4.3 Release: the contact flower's final burst at 50% (vfx.beam.final_burst): half of a bolt impact's secondaries (bible 2.2: 20-30 per school), spawned as the beam's own particles with the school's hero impact, in the body's meshes (beam fix round 1: the final burst's own meshes put the release at 6 draws and 435 voxels)",
+  "impl": true
+ },
+ "vfx.beam.gate": {
+  "value": {
+   "over95_max": 0.05,
+   "diff_min": 60,
+   "mask_L": 45.0,
+   "mask_C": 30.0,
+   "mask_C_L": 25.0
+  },
+  "doc": "bible 1.1 Core (at most 5% of the effect's pixels over L* 95 outside frames N and I) and 2.3 (the effect's own pixels: changed from the frame without it by more than diff_min in RGB sum, and L* > mask_L or chroma > mask_C with L* > mask_C_L): the beam lab measures a sustain frame and fails over over95_max (beam fix round 1)"
+ },
+ "vfx.beam.orb_stretch": {
+  "value": 1.3,
+  "doc": "bible 4.3 Charge: the orb, elongated 1.3x along the aim"
+ },
+ "vfx.beam.orb_world_up": {
+  "value": [
+   "fire",
+   "water"
+  ],
+  "doc": "bible 2.2 / 3.2: SpellFx keeps these schools' orbs on world up (fire rises, water drips) and so does not stretch them; the beam stretches them along the aim itself (bible 4.3 Charge, for every school)",
+  "impl": true
+ },
+ "vfx.beam.strip": {
+  "value": {
+   "segments": 6
+  },
+  "doc": "bible 4.3: the sheath strip turns to face the eye in this many pieces along the beam (it stays square to the view on a long beam)",
   "impl": true
  }
 }

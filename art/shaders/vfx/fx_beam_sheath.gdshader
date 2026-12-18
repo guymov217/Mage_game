@@ -1,11 +1,17 @@
-// Ordan beam sheath (BeamFx, scripts/ordan/vfx/beam_fx.gd; bible 4.3): the school's continuous texture around the core, on a
-// strip that turns to face the eye about the beam's axis (so it is never a flat card seen edge-on), cut on the
-// effect-voxel grid: every cell is drawn opaque or discarded, so its edges stair-step and nothing is a soft additive smear
-// (bible 1.2, 1.5). The pattern runs along the beam at the school's flow, on the effect's own clock (no TIME): replays match.
-// UV.x = metres from the wand; UV.y = 0..1 across.
-// Patterns: 0 fire tongues (bright inside, red edges, flicker), 1 water's white sheath (broken crest lines on both edges and
-// spray specks), 2 earth grit (sparse dark cells, rare seam sparks), 3 air twin strands (a corkscrew seen from the side,
-// dashed), 4 ice hard edge lines and star glints (still), 5 telekinesis braid (two strands crossing, bright where they meet).
+// Ordan beam sheath (BeamFx, scripts/ordan/vfx/beam_fx.gd; bible 4.3): the school's continuous texture round the core, on a
+// strip that turns to face the eye about the beam's axis (so it is never a flat card seen edge-on), or, for air, on two
+// thin helical ribbons (mode "helix": UV.y < 0.5 is the first strand, >= 0.5 the second). It is cut on the effect-voxel
+// grid: every cell is drawn opaque or discarded, so its edges stair-step and nothing is a soft additive smear (bible 1.2,
+// 1.5). The pattern runs along the beam at the school's flow, on the effect's own clock (no TIME): replays match.
+// UV.x = metres from the wand; UV.y = 0..1 across. Energies go through the soft knee knee x (1 - exp(-E / knee)) (1.5).
+// Every pattern's numbers come from data/vfx_beam.json (the school's sheath.pk, four values per pattern, named there):
+//   0 fire tongues: pk = (falloff across, inner band, mid band, outer energy share); inner and mid in the body colour
+//   1 water body: pk = (fill across, crest band from the top, crest cover, crest energy): a shaded-dark blue mass in two
+//     tones (c_c body, c_b deep) at `energy`, its crest a broken strip of c_a on its UPPER edge only (up_side)
+//   2 earth grit: pk = (falloff across, spark share, spark energy, -): sparse dark cells, rare seam sparks in c_c
+//   4 ice: pk = (facet length m, edge band from the rim, cut width in cells, glint share): dark edge lines on both rims and
+//     a dark cut line across every facet length, rare glints in c_c
+//   6 air ribbon: pk = (dash period m, dash share, back strand energy share, -): the two strands dashed
 shader_type spatial;
 render_mode unshaded, cull_disabled, shadows_disabled;
 
@@ -15,18 +21,26 @@ uniform vec4 c_b : source_color = vec4(1.0);
 uniform vec4 c_c : source_color = vec4(1.0);
 uniform float vox = 0.025;
 uniform float cover = 1.0;
-uniform float turns_m = 1.6;
+uniform vec4 pk = vec4(0.0);
+uniform float knee = 0.0;
+uniform float glint_e = 3.0;            // pattern 4: a glint's energy
+uniform float edge_cover = 0.7;         // pattern 4: the share of facet lengths whose rim line is drawn
 instance uniform float width_m = 0.3;
 instance uniform float flow = 0.0;
 instance uniform float tstep = 0.0;
 instance uniform float energy = 1.0;
 instance uniform float fade = 1.0;
 instance uniform float seed = 0.0;
+instance uniform float up_side = 1.0;    // +1: the UV.y = 1 edge is the upper one; -1: the UV.y = 0 edge is
 
 float h21(vec2 p) {
 	p = fract(p * vec2(123.34, 456.21) + seed);
 	p += dot(p, p + 45.32);
 	return fract(p.x * p.y);
+}
+
+float soft(float e) {
+	return knee > 0.0 ? knee * (1.0 - exp(-e / knee)) : e;
 }
 
 void fragment() {
@@ -43,58 +57,48 @@ void fragment() {
 	vec3 col = c_a.rgb;
 	float e = energy;
 	if (pattern == 0) {
-		on = step(r, cover * (1.0 - mid * 0.85));
-		col = mid < 0.35 ? c_c.rgb : (mid < 0.7 ? c_a.rgb : c_b.rgb);
-		e = energy * (mid < 0.35 ? 1.2 : (mid < 0.7 ? 1.0 : 0.7));
+		on = step(r, cover * (1.0 - mid * pk.x));
+		col = mid < pk.z ? c_a.rgb : c_b.rgb;
+		e = energy * (mid < pk.y ? 1.0 : pk.w);
 	} else if (pattern == 1) {
-		float edge = step(0.72, mid);
-		float dashv = step(fract(along / 0.3 + rs * 0.2), cover);
-		on = edge * dashv;
-		col = vc > 0.5 ? c_a.rgb : c_b.rgb;
-		if (edge < 0.5 && rs > 0.965 && mid > 0.35) {
+		float vu = up_side > 0.0 ? vc : 1.0 - vc;          // 0 at the lower edge, 1 at the upper
+		float body = step(mid, pk.x) * step(r, cover);
+		on = body;
+		col = rs < 0.5 ? c_c.rgb : c_b.rgb;
+		if (vu < 0.5) {
+			col = c_b.rgb;                                    // the underside in the deep tone (bible 1.2 bevel)
+		}
+		float crest = step(1.0 - pk.y, vu) * step(h21(vec2(ia, 17.0) + tstep * 0.173), pk.z);
+		if (crest > 0.5) {
 			on = 1.0;
-			col = c_b.rgb;
-			e = energy * 0.7;
+			col = c_a.rgb;
+			e = pk.w;
 		}
 	} else if (pattern == 2) {
-		on = step(r, cover * (1.0 - mid * 0.6));
+		on = step(r, cover * (1.0 - mid * pk.x));
 		col = rs < 0.5 ? c_a.rgb : c_b.rgb;
-		e = energy;
-		if (rs > 0.985) {
+		if (rs > 1.0 - pk.y) {
 			col = c_c.rgb;
-			e = 2.0;
+			e = pk.z;
 			on = 1.0;
 		}
-	} else if (pattern == 3) {
-		float ph = 6.2831853 * (along * turns_m);
-		float s1 = 0.5 + 0.42 * sin(ph);
-		float s2 = 0.5 + 0.42 * sin(ph + 3.14159);
-		float on1 = step(abs(vc - s1), 0.6 / n_across);
-		float on2 = step(abs(vc - s2), 0.6 / n_across);
-		float dashv = step(fract(along / 0.22), 0.6);
-		on = max(on1, on2) * dashv * cover;
-		col = on1 > 0.5 ? c_a.rgb : c_b.rgb;
-		// (the strand in front is brighter than the one behind: it reads as a corkscrew, not a zig-zag)
-		e = energy * (on1 > 0.5 ? (cos(ph) > 0.0 ? 1.0 : 0.55) : (cos(ph) < 0.0 ? 1.0 : 0.55));
 	} else if (pattern == 4) {
-		// (ice: two frost edges broken into facet-long pieces, crisp and still between flow steps; a rare glint inside)
-		float line = step(0.78, mid) * step(mid, 0.93) * step(0.38, h21(vec2(ia, vc > 0.5 ? 3.0 : 5.0)));
-		float glint = step(0.985, rs) * step(mid, 0.6);
-		on = max(line, glint);
+		float seg = floor(along / pk.x);
+		float in_seg = along - seg * pk.x;
+		float cut = step(in_seg, vox * pk.z) * step(mid, 1.0 - pk.y);
+		float edge = step(1.0 - pk.y, mid) * step(h21(vec2(seg, vc > 0.5 ? 3.0 : 5.0)), edge_cover);
+		float glint = step(1.0 - pk.w, rs) * step(mid, 0.5);
+		on = max(max(edge, cut), glint);
 		col = glint > 0.5 ? c_c.rgb : c_a.rgb;
-		e = glint > 0.5 ? energy * 3.0 : energy;
-	} else {
-		float ph = 6.2831853 * (along * 0.9);
-		float s1 = 0.5 + 0.34 * sin(ph);
-		float s2 = 0.5 - 0.34 * sin(ph);
-		float on1 = step(abs(vc - s1), 0.7 / n_across);
-		float on2 = step(abs(vc - s2), 0.7 / n_across);
-		on = max(on1, on2) * cover;
-		col = (abs(s1 - s2) < 0.12) ? c_c.rgb : (on1 > 0.5 ? c_a.rgb : c_b.rgb);
-		e = energy * ((abs(s1 - s2) < 0.12) ? 1.8 : 1.0);
+		e = glint > 0.5 ? glint_e : energy;
+	} else if (pattern == 6) {
+		bool first = UV.y < 0.5;
+		on = step(fract((along + (first ? 0.0 : pk.x * 0.5)) / pk.x), pk.y);
+		col = first ? c_a.rgb : c_b.rgb;
+		e = energy * (first ? 1.0 : pk.z);
 	}
 	if (on < 0.5) {
 		discard;
 	}
-	ALBEDO = col * max(e, 0.0) * fade * fade;
+	ALBEDO = col * soft(max(e, 0.0)) * fade * fade;
 }
