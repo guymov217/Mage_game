@@ -247,6 +247,7 @@ Where the push goes is the rune's `knock.dir`, an impulse spec in runes.json `di
 | vec | up, down, from_centre, to_centre, to_caster, from_caster, caster_aim, own_step, against_step, across_step, ring_tangent, to_conductor, hand_to_glyph | the unit direction in the floor plane, before lift; `fallback` where it can be undefined (on the centre, standing still, no conductor) |
 | lift | -1 .. 1 | the sine of the push's elevation: vertical speed dv x lift, floor speed dv x sqrt(1 - lift^2); it replaces `knockback.tier_lift` for a rune (1 = all up, -1 = all down, 0 = flat) |
 | at | soles, ankles, gripped_ankle (feet); shins, knees, hem (legs); hips, trunk, chest, shoulders (trunk); head; wand_hand; whole | where the impulse lands (`point_share` there, the rest on every part as for a point hit; `whole` = every part alike, as a blast) |
+| share | 0 .. 1 (optional) | the part of the push that lands on the `at` zone's parts on top of their mass share (`rune.at_share` 0.35 when absent); the blades' shear puts all of it on the shins (1.0), so the ring turns the legs and never carries the man |
 | when | burst, release, status, exit | at the burst; when the hold ends or is broken (ice, telekinesis); spread over the status (levitation's float, nature's drag); at the exit portal (space) |
 
 `knock.push_s` > 0 spreads the push over that long (fire's pillar 0.6 s, water's jet 0.3, blood's thread 0.5, gravity 0.5, alchemy's skid
