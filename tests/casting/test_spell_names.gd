@@ -15,7 +15,8 @@ const COGNATES := {"fr": ["lance", "nova", "magma", "blizzard"], "it": ["nova", 
 	"pl": [], "tr": ["nova", "magma"]}
 ## The matrix's reaction names that are the same word in the language (DESIGN "מטריצת השילובים").
 const REACTION_COGNATES := {"de": ["meteor"], "es": ["eclipse"], "es_419": ["eclipse"], "pt_BR": ["bronze", "eclipse"],
-	"fr": ["bronze", "cascade", "conduction", "cyclone", "glacier", "mirage", "torrent"]}
+	"fr": ["boomerang", "bronze", "cascade", "conduction", "cyclone", "glacier", "lotus", "mirage", "torrent", "transfusion"],
+	"tr": ["gong"]}
 const S := RecognitionResult.Size
 
 ## The names every language must show without a gap (the task's sample and the MVP combos).
@@ -123,6 +124,12 @@ func test_every_language_has_a_rule_and_every_part() -> void:
 		for k: String in lex:
 			if not cat.has(k):
 				bad.append("%s (not a part)" % k)
+		if bool(r.get("pair_gen", false)):
+			# an unnamed pair keeps its order through the school's genitive (SpellNames._keep_pair_order)
+			for k: String in _json("res://data/interactions.json")["subject_adjectives"].values():
+				var se: Variant = lex.get(k, null)
+				if se is Dictionary and (se as Dictionary).has("m") and String((se as Dictionary).get("gen", "")).strip_edges() == "":
+					bad.append("%s (no genitive (gen) for a mixed pair)" % k)
 		check(missing.is_empty(), "%s: every one of the %d parts is translated (%d are not: %s)" % [c, cat.size(), missing.size(), ", ".join(missing.slice(0, 4))])
 		check(bad.is_empty(), "%s: every entry has the forms its rule needs (%s)" % [c, ", ".join(bad.slice(0, 4))])
 
@@ -223,6 +230,27 @@ func test_every_name_renders_in_every_language() -> void:
 		check(gaps.is_empty(), "%s: all %d names render whole (%d do not: %s)" % [c, n, gaps.size(), ", ".join(gaps.slice(0, 3))])
 
 
+func test_every_ordered_pair_reads_differently_in_every_language() -> void:
+	# Every one of the 784 combinations is its own spell ("מטריצת השילובים", Guy's decision: every combination unique; the
+	# order matters): two different English names never read the same in a language, so no order and no reaction is lost
+	# in translation (Russian Fire-Chaos and Chaos-Fire: копьё огня и хаоса, копьё хаоса и огня).
+	var ids: Array = []
+	for s: Dictionary in _json("res://data/schools.json")["schools"]:
+		ids.append(String(s["id"]))
+	for c: String in LANGS:
+		var seen := {}
+		var clash: Array = []
+		for subj: String in ids:
+			for pay: String in [""] + ids:
+				var p := Grammar.name_parts(subj, pay, "bolt", false, "", S.MEDIUM)
+				var en := SpellNames.render(p, "en")
+				var nm := SpellNames.render(p, c)
+				if seen.has(nm) and String(seen[nm]) != en:
+					clash.append("%s = %s = %s" % [seen[nm], en, nm])
+				seen[nm] = en
+		check(clash.is_empty(), "%s: every combination reads as its own name (%d clash: %s)" % [c, clash.size(), ", ".join(clash.slice(0, 3))])
+
+
 func test_every_reaction_name_reads_in_every_language() -> void:
 	# Every named reaction and double of the matrix (data/interactions.json "matrix", DESIGN "מטריצת השילובים") in every
 	# form, plain and reversed-large with a third glyph: no gap, no Hebrew, no stray space, no Latin letter in a non-Latin
@@ -286,6 +314,13 @@ func test_word_order_and_agreement() -> void:
 	for w: Array in want:
 		var parts: Dictionary = w[1] if w[1] is Dictionary else _parts(w[1])
 		eq(SpellNames.render(parts, String(w[0])), String(w[2]), String(w[0]))
+	# a mixed pair keeps the order rule's order (pair_gen): both schools after the noun, the adjective one as a genitive
+	var fire_chaos := {"size": "", "inverse": false, "main": ["Fire", "Chaos"], "main_kind": "pair", "third": "", "noun": "Lance"}
+	var chaos_fire := {"size": "", "inverse": false, "main": ["Chaos", "Fire"], "main_kind": "pair", "third": "", "noun": "Lance"}
+	eq(SpellNames.render(fire_chaos, "ru"), "Копьё огня и хаоса", "ru fire then chaos")
+	eq(SpellNames.render(chaos_fire, "ru"), "Копьё хаоса и огня", "ru chaos then fire")
+	eq(SpellNames.render(chaos_fire, "uk"), "Спис хаосу і вогню", "uk chaos then fire")
+	eq(SpellNames.render(fire_chaos, "pl"), "Włócznia ognia i chaosu", "pl fire then chaos")
 	# Korean particle by the last syllable: 와 after a vowel (증기와), 과 after a final consonant (화염과)
 	eq(SpellNames.render(Grammar.name_parts("water", "ice", "bolt", false, "", S.MEDIUM), "ko"), "빙결의 창", "ko combo")
 	check(SpellNames._final_consonant("화염") and not SpellNames._final_consonant("증기"), "ko final consonant")
