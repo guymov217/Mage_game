@@ -1,17 +1,21 @@
 extends "res://tests/vfx_bolts.gd"
 ## The RUNE lab (main.gd -- --probe vfx_rune; bible 8.2, 4.5): every MVP school's Snare (the Rune form) cast by a real
-## wizard on the VFX lab's stage onto the floor 5 m in front of him; the foe (the dummy wizard) stands beyond it and, once
-## it is carved, walks onto it: his foot trips it and the school's burst goes up under him. Stills come from the bolt lab's
-## off-screen capture viewport; the video is the window under --write-movie, with CUT markers for the edit.
-##   VFX_SCENE=rune_matrix  per school the five beats: rune_<school>_<carve|wait|trigger|burst|aftermath>.png
-##   VFX_SCENE=rune_reel    (video) per school 5 s: carved, waiting, tripped, burst, aftermath; captioned with the spell's
-##                          name (on a loaded machine one clip per run, ONLY=fire ... telekinesis, joined by
-##                          tools/vfx_rune_edit.py)
+## wizard on the VFX lab's stage, dressed as the night academy (sky, halls and towers beyond the wall, columns, torches).
+## The foe (the dummy wizard) stands on his duel spawn 12 m from the caster; the rune is carved 1.5 m in front of him; it
+## waits a full breath (~2 s), then he steps onto it: his foot trips it and the school's burst goes up under him. Stills
+## come from the bolt lab's off-screen capture viewport; the video is the window under --write-movie, with CUT markers.
+##   VFX_SCENE=rune_matrix  per school: rune_<school>_<carve|wait|trigger|burst|aftermath> (the 3/4 lab view) and the
+##                          read: foe_wait, foe_burst (the foe's own eye), wait_8m (8 m off), caster_wait (the caster's
+##                          magister camera, ~14 m); a GLYPH line per still: the glyph's size on the screen
+##   VFX_SCENE=rune_reel    (video) per school ~6 s: over the caster's shoulder the cast, carve and wait; cut to the foe's
+##                          own camera for the end of the wait, the trigger, the burst (hitstop, his camera's kick and
+##                          shake, his body's reaction) and the aftermath; captioned with the spell's name (one clip per
+##                          run, ONLY=fire ... telekinesis, joined by tools/vfx_rune_edit.py)
 ## Every scene writes rune_names.json (the names from the grammar's own builder) into SHOT_DIR, and prints per rune a COST
 ## line (its peak cubes, voxels, draw calls, lights, decals per beat; the overdraw at the foe's 12 m).
 ## ONLY=fire,ice: just these moments. SKIP_EXISTING=1: tiles already in SHOT_DIR are not shot again.
-## The burst's blow is an area HitEvent through HitQueue (the game's path). The launch (air) and the lift (telekinesis) are
-## the lab's stand-in until P3-2 and the knockback work wire the spell's own: rune.lab lift_*.
+## The burst's blow is an area HitEvent through HitQueue (the game's path). The body's reaction (the launch, the lift, the
+## heave, the recoil) is the lab's stand-in until P3-2 and the knockback work wire the spell's own: rune.lab react.
 
 const RL := "rune.lab"
 
@@ -25,7 +29,13 @@ var _still_scale := 1.0
 
 func _ready() -> void:
 	_rl = RuneFx.dict(RL)
+	# (the dressing goes in BEFORE the lab's stage and wizards: added after them, Godot 4.7.2's light/geometry pairing
+	# loses track of them and the renderer crashes at the first respawn ("indexing did not unpair geometries from light"))
+	if DisplayServer.get_name() != "headless" and OS.get_environment("NO_DRESS") == "":
+		_dress()
 	super._ready()
+	if not headless and OS.get_environment("NO_DRESS") == "":
+		_sky()
 	_still_scale = director.feel.base_time_scale
 	_set_scale(1.0)
 	# (the targets row is not this lab's: only the two wizards and the rune between them)
@@ -94,10 +104,10 @@ func _matrix() -> Array:
 	var bc: Dictionary = _rl.burst_cap
 	for sc: String in VfxData.arr("vfx.mvp_schools"):
 		var caps := []
-		for beat: String in ["carve", "wait", "trigger", "burst", "aftermath"]:
+		for beat: String in cp:
 			var c: Array = cp[beat]
-			var after := int(bc[sc]) if beat == "burst" else int(c[1])
-			caps.append({"beat": String(c[0]), "after": after, "cam": "rq", "tile": "rune_%s_%s" % [sc, beat]})
+			var after := int(c[1]) + (int(bc[sc]) if String(c[0]) == "burst" and beat != "aftermath" else 0)
+			caps.append({"beat": String(c[0]), "after": after, "cam": String(c[2]), "tile": "rune_%s_%s" % [sc, beat]})
 		out.append({"name": sc, "setup": "dummy", "settle_s": float(_rl.settle_s), "school": sc, "caps": caps, "linger_s": 0.1})
 	return out
 
@@ -105,8 +115,8 @@ func _matrix() -> Array:
 func _rreel() -> Array:
 	var out := []
 	for sc: String in VfxData.arr("vfx.mvp_schools"):
-		out.append({"name": sc, "setup": "dummy", "settle_s": float(_rl.settle_s), "school": sc, "cam": "rq_wide",
-			"cut_in": "play", "title": spell_name(sc, "rune", 1), "sub": ""})
+		out.append({"name": sc, "setup": "dummy", "settle_s": float(_rl.settle_s), "school": sc, "cam": "rshoulder",
+			"cut_in": "play", "title": spell_name(sc, "rune", 1), "sub": String((_rl.labels as Dictionary).rshoulder)})
 	return out
 
 
@@ -119,8 +129,13 @@ func _set_scale(k: float) -> void:
 	Engine.time_scale = k
 
 
+## The foe on his duel spawn (duel.spawn_distance_m from the caster), the rune foe_start_m in front of him.
+func foe_at() -> Vector3:
+	return Vector3(float(_rl.foe_x), 0.0, float(_st.caster_z) - Tuning.f("duel.spawn_distance_m"))
+
+
 func rune_at() -> Vector3:
-	return Vector3(0.0, 0.0, float(_st.caster_z) - float(_rl.rune_m))
+	return foe_at() + Vector3(0.0, 0.0, float(_rl.foe_start_m))
 
 
 func target_point(target: String) -> Vector3:
@@ -137,6 +152,8 @@ func _begin(m: Dictionary) -> void:
 	ms["last_f"] = -1
 	ms["last_df"] = 0
 	ms["lifted"] = false
+	ms["react_t"] = -1.0
+	ms["cut"] = false
 	if _cap_name != null:
 		_cap_name.text = String(m.get("title", ""))
 		_cap_sub.text = String(m.get("sub", ""))
@@ -219,28 +236,36 @@ func _physics_process(dt: float) -> void:
 		var vp := p as VoxelPart
 		if vp != null and is_instance_valid(vp) and not vp.severed:
 			parts.append(vp)
-	if not bool(ms.lifted):
-		# (the lab's stand-in for the launch and the lift, per body part: P3-2 and the knockback work wire the spell's own)
-		ms.lifted = true
-		var up := 0.0
-		var out := 0.0
-		match r.school:
-			"air":
-				up = float(_rl.lift_air_Ns)
-				out = float(_rl.lift_air_out_Ns)
-			"telekinesis":
-				up = float(_rl.lift_tk_Ns)
+	# (the lab's stand-in for the body's reaction, per body part, against his support spring: P3-2 and the knockback work
+	# wire the spell's own. Held for `s` seconds after the burst: air and telekinesis raise him, water and earth heave him,
+	# fire makes him recoil, ice barely moves him)
+	var rc: Dictionary = (_rl.react as Dictionary).get(r.school, {})
+	if float(ms.react_t) < 0.0:
+		ms.react_t = 0.0
+		ms["y0"] = dummy.f.torso.global_position.y
+		ms["ymax"] = ms.y0
+		# (a launch or a lift takes him off his feet first: standing, his legs' support spring holds the trunk at its height)
+		if float(rc.get("fall_s", 0.0)) > 0.0:
+			dummy.f.fall(float(rc.fall_s), true)
+	ms.react_t = float(ms.react_t) + dt
+	ms.ymax = maxf(float(ms.ymax), dummy.f.torso.global_position.y)
+	if float(ms.react_t) <= float(rc.get("s", 0.0)):
 		for vp: VoxelPart in parts:
 			var away := vp.global_position - r.C
 			away.y = 0.0
 			away = away.normalized() if away.length() > 0.01 else Vector3.ZERO
-			if up > 0.0 or out > 0.0:
-				vp.apply_central_impulse(Vector3.UP * up + away * out)
-		print("LIFT %s parts=%d mass=%.1f up=%.1f" % [r.school, parts.size(), parts.reduce(func(acc: float, v: VoxelPart) -> float: return acc + v.mass, 0.0), up])
+			vp.apply_central_force((Vector3.UP * float(rc.up) + away * float(rc.out)) * vp.mass)
+	elif not bool(ms.lifted) and float(ms.react_t) > float(rc.get("s", 0.0)) + float(_rl.react_watch_s):
+		ms.lifted = true
+		print("REACT %s up=%.0f out=%.0f for %.2f s: the trunk rose %.2f m" % [r.school, float(rc.up), float(rc.out), float(rc.s), float(ms.ymax) - float(ms.y0)])
 	if r.school == "telekinesis" and r.holding():
 		var g := float(ProjectSettings.get_setting("physics/3d/default_gravity"))
+		# (held at lift_m over where his trunk stood: a damped spring on every part, his weight carried)
+		var ft: Dictionary = _rl.float_tk
+		var tr: VoxelPart = dummy.f.torso
+		var a := g + float(ft.k) * (float(ms.y0) + float(ft.lift_m) - tr.global_position.y) - float(ft.c) * tr.linear_velocity.y
 		for vp: VoxelPart in parts:
-			vp.apply_central_force(Vector3.UP * vp.mass * g * float(_rl.float_tk_g_k))
+			vp.apply_central_force(Vector3.UP * vp.mass * a)
 
 
 ## The foe walks onto the rune once it is carved, and stops when it trips.
@@ -290,7 +315,10 @@ func _over() -> bool:
 		return false
 	if not video:
 		return super._over()
-	return _fx_f() >= int(_rl.end_frames)
+	var r: RuneFx = ms.get("rune")
+	if r == null or r.burst_f <= 0:
+		return false
+	return _fx_f() >= r.burst_f + RuneFx.burst_life(r.school, r.P, not r.grips.is_empty()) + int(_rl.after_hold_frames)
 
 
 func _end_moment() -> void:
@@ -322,9 +350,8 @@ func _respawn_dummy() -> void:
 		dummy.get_parent().remove_child(dummy)
 		dummy.queue_free()
 	var cz := float(_st.caster_z)
-	var x := float(_rl.foe_x)
-	var z := rune_at().z - float(_rl.foe_start_m)
-	dummy = Wizard.spawn(self, Vector3(x, 0, z), Vector3(x, 0, cz), Color.hex(Tuning.i("look.robe_b_hex") << 8 | 0xff), 1, "ice", "Dummy", "scholar")
+	var at := foe_at()
+	dummy = Wizard.spawn(self, at, Vector3(at.x, 0, cz), Color.hex(Tuning.i("look.robe_b_hex") << 8 | 0xff), 1, "ice", "Dummy", "scholar")
 	quiet_wand(dummy)
 	wizards = [caster, dummy]
 
@@ -332,15 +359,59 @@ func _respawn_dummy() -> void:
 # ------------------------------------------------------------------------------------------------ cameras and captions
 
 func _pose(c: Camera3D, which: String, m: Dictionary) -> void:
-	if not which in ["rq", "rq_wide"]:
+	if not which in ["rq", "rq_wide", "rshoulder", "rfoe", "foe_eye", "eye_8m", "caster_mag"]:
 		super._pose(c, which, m)
 		return
-	var cc: Dictionary = (_rl.cams as Dictionary)[which]
+	var cams: Dictionary = _rl.cams
 	var o := rune_at()
-	# (three-quarters from the caster's side of the rune, his wand side: the glyph reads upright for him)
-	var eye := o + Vector3(float(cc.side_m), float(cc.up_m), float(cc.front_m))
-	var look := o + Vector3(0, float(cc.look_up_m), float(cc.get("look_back_m", 0.0)))
-	var fov := float(cc.fov)
+	var eye := Vector3.ZERO
+	var look := Vector3.ZERO
+	var fov := Tuning.f("camera.fov_deg")
+	if dummy != null and is_instance_valid(dummy) and not video:
+		# (the foe's own eye: his body is where the camera stands, so it is not drawn for that picture)
+		dummy.visible = which != "foe_eye"
+	match which:
+		"rq", "rq_wide":
+			var cc: Dictionary = cams[which]
+			# (three-quarters from the caster's side of the rune, his wand side: the glyph reads upright for him)
+			eye = o + Vector3(float(cc.side_m), float(cc.up_m), float(cc.front_m))
+			look = o + Vector3(0, float(cc.look_up_m), float(cc.get("look_back_m", 0.0)))
+			fov = float(cc.fov)
+		"rshoulder":
+			# over the caster's wand shoulder, a long lens down the lane: the rune ~13% of the frame's width
+			var cc: Dictionary = cams.rshoulder
+			var cp := caster.global_position
+			eye = Vector3(cp.x + float(cc.side_m), float(cc.up_m), cp.z + float(cc.back_m))
+			look = o + Vector3(0, float(cc.look_up_m), 0)
+			fov = float(cc.fov)
+		"rfoe":
+			# the foe's own magister camera as the game places it (behind and above him, looking at his foe)
+			var mp := magister_pose(dummy, caster.global_position)
+			eye = mp[0]
+			look = mp[1]
+		"foe_eye":
+			# the foe's eye where he stands (1.6 m), looking at the caster, pitched down to hold the rune in front of him
+			var cc: Dictionary = cams.foe_eye
+			var at := foe_at()
+			eye = Vector3(at.x, float(cc.eye_h_m), at.z)
+			var flat := Vector3(caster.global_position.x - at.x, 0.0, caster.global_position.z - at.z).normalized()
+			var pitch := deg_to_rad(float(cc.pitch_deg))
+			look = eye + flat * cos(pitch) + Vector3.UP * sin(pitch)
+			fov = float(cc.fov)
+		"eye_8m":
+			# an eye 1.6 m high, 8 m from the rune on the caster's line (bible 4.5: readable within 8 m; 8 m beyond the
+			# rune on the foe's side is behind the academy wall)
+			var cc: Dictionary = cams.eye_8m
+			var back := (caster.global_position - o)
+			back.y = 0.0
+			eye = o + back.normalized() * float(cc.dist_m) + Vector3.UP * float(cc.eye_h_m)
+			look = o
+			fov = float(cc.fov)
+		"caster_mag":
+			# the caster's own magister camera (the player's view): the rune ~14 m from it
+			var mp := magister_pose(caster, dummy.global_position if dummy != null and is_instance_valid(dummy) else o)
+			eye = mp[0]
+			look = mp[1]
 	if c == cam and video:
 		if not m.has("pose"):
 			m["pose"] = [Transform3D(Basis.looking_at(look - eye, Vector3.UP), eye), fov]
@@ -351,6 +422,99 @@ func _pose(c: Camera3D, which: String, m: Dictionary) -> void:
 	c.position = eye
 	c.look_at(look)
 	c.fov = fov
+
+
+## The video's cut: from the caster's shoulder to the foe's own camera, cut_foe_after_s into the wait. From here the
+## camera is the victim's: the burst kicks and shakes it (bible 6.2).
+func _video_step(m: Dictionary) -> void:
+	var r: RuneFx = ms.get("rune")
+	if r != null and not bool(ms.cut) and r.carved_f > 0 and _fx_f() >= r.carved_f + int(round(float(_rl.cut_foe_after_s) * SpellFx.FPS)):
+		ms.cut = true
+		m["cam"] = "rfoe"
+		m.erase("pose")
+		_pose(cam, "rfoe", m)
+		var fx := _first_fx()
+		if fx != null:
+			fx.view = "victim"
+		_cap_sub.text = String((_rl.labels as Dictionary).rfoe)
+		print("CAM rfoe at frame %d" % _frames)
+	super._video_step(m)
+
+
+## The glyph's size on the screen of a still (bible 4.5 readable within 8 m; 10.1: a drawn glyph at 15% of the foe's
+## screen height): its cells' extent projected through the capture camera.
+func _shoot(tile: String, crop: String) -> void:
+	var r: RuneFx = ms.get("rune")
+	if r != null and cap_cam != null and not r.cells.is_empty():
+		var lo := Vector2(INF, INF)
+		var hi := Vector2(-INF, -INF)
+		var cell := float(r.P.cell)
+		for c: Dictionary in r.cells:
+			var q: Vector2 = c.p
+			for d: Vector2 in [Vector2(-0.5, -0.5), Vector2(0.5, 0.5), Vector2(-0.5, 0.5), Vector2(0.5, -0.5)]:
+				var w := r.C + r.basis * Vector3(q.x + d.x * cell, 0.0, q.y + d.y * cell)
+				if cap_cam.is_position_behind(w):
+					continue
+				var s := cap_cam.unproject_position(w)
+				lo = Vector2(minf(lo.x, s.x), minf(lo.y, s.y))
+				hi = Vector2(maxf(hi.x, s.x), maxf(hi.y, s.y))
+		var h := float(cap_vp.size.y)
+		print("GLYPH %s w=%d px h=%d px (%.1f%% of the screen height, %.1f%% of its width) at %.1f m" % [tile, int(hi.x - lo.x), int(hi.y - lo.y),
+			100.0 * (hi.y - lo.y) / h, 100.0 * (hi.x - lo.x) / float(cap_vp.size.x), cap_cam.global_position.distance_to(r.C)])
+	await super._shoot(tile, crop)
+
+
+# ------------------------------------------------------------------------------------------------ the set
+
+## The night academy round the lab's stage (bible 8.2: shot in the academy, not a bare floor): a night sky, halls and
+## towers beyond the wall, marble columns by the lane (drawing only), torches on the wall's pilasters.
+func _dress() -> void:
+	var st: Dictionary = _rl.set
+	for pr: Array in st.props:
+		var v := VoxelArt.make(String(pr[0]))
+		if v == null:
+			continue
+		add_child(v)
+		var p: Array = pr[1]
+		v.position = Vector3(float(p[0]), float(p[1]), float(p[2]))
+		v.rotation.y = float(pr[2])
+	for cl: Array in st.columns:
+		var v := VoxelArt.make("ac_column")
+		if v != null:
+			add_child(v)
+			v.position = Vector3(float(cl[0]), 0.0, float(cl[1]))
+	var wz := float(VfxData.dict(STAGE).target_z) - float(st.wall_back_m)
+	for x: float in st.torch_x:
+		for sgn: float in [-1.0, 1.0]:
+			var mount := Node3D.new()
+			add_child(mount)
+			mount.position = Vector3(x * sgn, Tuning.f("court.torch_y_m"), wz + float(st.torch_out_m))
+			var t := VoxelArt.make("ac_torch")
+			if t != null:
+				mount.add_child(t)
+			var l := OmniLight3D.new()
+			l.light_color = Color(String(st.torch_color))
+			l.light_energy = Tuning.f("court.torch_energy")
+			l.omni_range = Tuning.f("court.torch_range_m")
+			l.position = Vector3(0, float(st.torch_light_up_m), float(st.torch_light_out_m))
+			mount.add_child(l)
+
+
+## The night sky over the academy (on the lab's own environment, made by the lab's stage).
+func _sky() -> void:
+	var st: Dictionary = _rl.set
+	for n: Node in get_children():
+		if n is WorldEnvironment:
+			var e: Environment = (n as WorldEnvironment).environment
+			var sky := Sky.new()
+			var sm := ProceduralSkyMaterial.new()
+			sm.sky_top_color = Color(String(st.sky_top))
+			sm.sky_horizon_color = Color(String(st.sky_horizon))
+			sm.ground_bottom_color = Color(String(st.ground_bottom))
+			sm.ground_horizon_color = Color(String(st.ground_horizon))
+			sky.sky_material = sm
+			e.background_mode = Environment.BG_SKY
+			e.sky = sky
 
 
 ## The video's caption: the rune's game name.

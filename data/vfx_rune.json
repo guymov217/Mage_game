@@ -76,7 +76,7 @@
   "value": {
    "line": 2.6,
    "fresh": 5.0,
-   "trigger": 4.2,
+   "trigger": 5.6,
    "fire": 1.0,
    "water": 1.25,
    "earth": 1.15,
@@ -84,7 +84,7 @@
    "ice": 0.9,
    "telekinesis": 1.1
   },
-  "doc": "bible 1.3 / 2.3 the decal's emission: the carved line at full (x the school's step: air the faintest school in energy), the fresh cut at the cutter, the trigger's lit cells; the wait shows it at vfx.form.rune.wait_energy (15%)",
+  "doc": "bible 1.3 / 2.3 the decal's emission: the carved line at full (x the school's step: air the faintest school in energy), the fresh cut at the cutter, the trigger's lit cells; the wait shows it at vfx.form.rune.wait_energy (15%); the trigger (5.6) above the fresh cut (5.0): the 0.1 s warning is the rune's brightest moment before the burst (critic fix)",
   "impl": true
  },
  "rune.hot_frames": {
@@ -120,7 +120,7 @@
    "flash_m": 0.14,
    "flash_frames": 4,
    "light_k": 1.2,
-   "chips_k": 0.6,
+   "chips_k": 1.0,
    "trauma_class": 1
   },
   "doc": "bible 4.5 release: the orb strikes the floor: a flat white pinpoint on the floor (full on the frame, half by +2), the floor's own chips, a short light; the carve's light then rides the cutter",
@@ -137,6 +137,43 @@
   "doc": "bible 4.5 carve: the cutter, the orb become a white-hot point running along the stroke as it was drawn, a 4-point spark round it; its chips and sparks fly from the cut",
   "impl": true
  },
+ "rune.head_star": {
+  "value": {
+   "step_k": 1.2,
+   "shrink": 0.3,
+   "mix": 0.4,
+   "e": [
+    0.7,
+    0.25
+   ]
+  },
+  "doc": "bible 4.5 carve: the cutter's 4-point spark: its arms step out 1.2 cells apiece, each a size smaller (x(1-0.3 s)), cooling toward the line colour (mix per step) and dimmer (energy x e[0] - e[1] per step)"
+ },
+ "rune.chips": {
+  "value": {
+   "every": 2,
+   "strike_n": 10,
+   "out_mps": [
+    1.6,
+    2.5
+   ],
+   "up_mps": [
+    1.3,
+    1.7
+   ],
+   "life_s": 0.9,
+   "shrink_s": 0.5,
+   "bounce": 0.25,
+   "lift_m": 0.02,
+   "size": 1,
+   "colors": [
+    "#9e9380",
+    "#857c6c",
+    "#6d665a"
+   ]
+  },
+  "doc": "bible 4.5 carve: chips fly from the cut (critic fix: a heap of chips sat on the waiting glyph for the whole wait). Drawn by the rune itself (deterministic, one matter draw): one chip every 2nd cell as the cutter reaches it and 10 at the strike, each one cell (vfx.voxel_m[size], M 5 cm), thrown OUT from the glyph's centre through its cell at 1.6-2.5 m/s and up at 1.3-1.7 m/s, so it lands 0.5-0.9 m from its cell (0.3 m and more outside the glyph's box), bounces once (0.25), lies, and shrinks out in quarter steps over the last 0.5 s of its 0.9 s: none is left 1 s after the carve. Colours: the floor's own stone chips (vfx.recipe.surface.floor)"
+ },
  "rune.wait": {
   "value": {
    "near_m": 8.0,
@@ -151,9 +188,12 @@
  "rune.trigger": {
   "value": {
    "light_k": 0.35,
-   "ring_k": 0.1
+   "ring_k": 0.1,
+   "core_mix": 1.0,
+   "rim_cells": 1,
+   "rim_out": 1.15
   },
-  "doc": "bible 4.5 trigger: the warning beat (0.1 s): the glyph lights from its centre outward in 6 frames (vfx.form.rune.frames.trigger); the burst's light rises under it to light_k; the lit front leads by ring_k of the radius",
+  "doc": "bible 4.5 trigger: the warning beat (0.1 s): the glyph lights from its centre outward in 6 frames (vfx.form.rune.frames.trigger) to the school's core at full (core_mix 1.0, at the trigger emission: above the carve's hot line), a 1-cell bright rim ring running at the front out to rim_out x the glyph's reach; the lit front leads by ring_k; the burst's light rises under it to light_k",
   "impl": true
  },
  "rune.burst_light": {
@@ -165,6 +205,21 @@
   },
   "doc": "bible 1.1 / 6.11 one light per rune burst: the school's light x k, up over `attack` frames, then an exponential decay (fire's pillar burns longer); air none (bible 2.1)",
   "impl": true
+ },
+ "rune.light_up": {
+  "value": {
+   "strike_m": 0.3,
+   "trigger_m": 0.4,
+   "burst_m": 0.5,
+   "carve_m": 0.2,
+   "air_distort_m": 0.35,
+   "air_grow_k": 0.25,
+   "air_tint": [
+    "body",
+    1.0
+   ]
+  },
+  "doc": "bible 1.1 / 6.11 the rune's one light stands this high over the floor (strike, trigger, burst; the cutter's rides it), so it lights the burst and the foe's legs, not a hot spot on the floor; air's gust ring (bible 2.2: distortion, no light) rises from this height growing at vfx.distort.ring_speed_mps x air_grow_k, tinted by its palette layer"
  },
  "rune.aftermath_s": {
   "value": 10.0,
@@ -181,6 +236,126 @@
   },
   "doc": "bible 2.1 decal left behind: fire's ember specks glow 3 s; earth's seams, ice's glints and telekinesis's crush ring die sooner",
   "impl": true
+ },
+ "rune.after": {
+  "value": {
+   "fire": {
+    "cut": [
+     "matter",
+     0.45,
+     1.0
+    ],
+    "soot": [
+     "matter",
+     0.3,
+     0.45
+    ],
+    "soot_p": 0.45,
+    "ember_p": 0.35,
+    "ember_accent_p": 0.4,
+    "ember_inset": 4
+   },
+   "water": {
+    "cut": [
+     "edge",
+     0.42,
+     1.0
+    ],
+    "spill": [
+     "edge",
+     0.35,
+     0.42
+    ],
+    "spill_p": 0.55,
+    "spill_cells": 2
+   },
+   "earth": {
+    "cut": [
+     "edge",
+     0.25,
+     1.0
+    ],
+    "crack": [
+     "edge",
+     0.12,
+     0.85
+    ],
+    "rubble": [
+     "matter",
+     1.0,
+     1.0
+    ],
+    "crack_p": 0.16,
+    "crack_len": [
+     2,
+     6
+    ],
+    "rubble_p": 0.2,
+    "seam": [
+     "core",
+     0.5
+    ],
+    "seam_inset": 3
+   },
+   "air": {
+    "cut": [
+     "matter",
+     1.1,
+     1.0
+    ],
+    "rim_a_k": 0.6,
+    "dust": [
+     "matter",
+     0.45,
+     0.5
+    ],
+    "dust_p": 0.5
+   },
+   "ice": {
+    "cut": [
+     "accent",
+     1.06,
+     1.0
+    ],
+    "rime": [
+     "accent",
+     1.0,
+     0.7
+    ],
+    "rime_p": 0.4,
+    "rime_len": [
+     1,
+     4
+    ],
+    "glint_p": 0.12,
+    "glint_inset": 4
+   },
+   "telekinesis": {
+    "cut": [
+     "edge",
+     0.25,
+     1.0
+    ],
+    "ring": [
+     "edge",
+     0.18,
+     0.55
+    ],
+    "rings": [
+     0.45,
+     0.75,
+     1.0
+    ],
+    "dash": 3,
+    "glow": [
+     "body",
+     0.8
+    ],
+    "glow_below": 0.5,
+    "glow_inset": 4
+   }
+  },
+  "doc": "bible 2.1 decal left behind / 2.3 ladder (critic fix: no literal colour): every aftermath colour is a palette layer of the school's own (VfxPalette, so the colour-vision gate's palette carries it) x a value factor, at an alpha: [layer, value_k, alpha]; emission [layer, k]. fire: the char and its soot ring, ember specks in the cut (glow 3 s); water: the wet cut and its ragged spill 2 cells out; earth: stepped radial cracks from 16% of the cut cells, their seams glowing a moment, rubble specks; air: swept pale, the dust heaped at the box's rim; ice: rime crystals off 40% of the cells at +-45 deg, glints in 12%; telekinesis: dashed crush rings at these shares of the box, the inner one glowing violet a moment. p = the share of cells (a seeded hash under it), inset = the speck's inset as px/inset"
  },
  "rune.expire": {
   "value": {
@@ -200,9 +375,15 @@
    "air": 1.0,
    "ice": 0.45,
    "telekinesis": 0.6,
-   "mps": 4.0
+   "mps": 4.0,
+   "min_klass": 2,
+   "victim_dir": [
+    0,
+    0,
+    -1
+   ]
   },
-  "doc": "bible 4.5 / CLAUDE.md every hit knocks back: the burst is an area HitEvent of the trigger radius under the feet; its momentum (N s) x the school's (earth's spikes the hardest; ice grips more than it strikes); its point this far under the floor, so the push goes up; mps: the burst's speed at the contact (momentum J = mass x mps, the HitEvent's velocity straight up)",
+  "doc": "bible 4.5 / CLAUDE.md every hit knocks back: the burst is an area HitEvent of the trigger radius under the feet; its momentum (N s) x the school's (earth's spikes the hardest; ice grips more than it strikes); its point this far under the floor, so the push goes up; mps: the burst's speed at the contact (momentum J = mass x mps, the HitEvent's velocity straight up); the burst lands offline at least as a solid hit (min_klass 2: a 40 ms hitstop, bible 6.1, for the feel only, the HitEvent's J unchanged), and the victim's own camera kicks up and shakes (6.2, victim_dir: from below, in his camera's frame)",
   "impl": true
  },
  "rune.fps_step": {
@@ -218,7 +399,7 @@
     0.92
    ],
    "h_k": [
-    0.45,
+    0.55,
     1.0
    ],
    "inner_h_k": [
@@ -227,60 +408,121 @@
    ],
    "rise": 5,
    "hold": 16,
-   "sink": 14,
-   "core_h_k": 0.32,
+   "sink": 20,
+   "sink_ease": 2.0,
+   "inner_r_var": [
+    0.5,
+    1.0
+   ],
+   "outer_r_var": [
+    0.8,
+    1.0
+   ],
+   "inner_turn": 0.4,
+   "wide": [
+    0.12,
+    0.55
+   ],
+   "bands": [
+    0.15,
+    0.45,
+    0.75
+   ],
+   "band_layers": [
+    "body",
+    "accent",
+    "body",
+    "edge"
+   ],
+   "e": [
+    1.5,
+    1.9,
+    1.6,
+    0.9
+   ],
+   "core_h_k": 0.12,
    "core_w": 2,
-   "base_rows": 3,
+   "core_e": 2.25,
    "tip_k": 0.65,
    "lean_in": 0.18,
    "wobble": 0.6,
-   "e": [
-    2.6,
-    2.0,
-    1.1
-   ],
-   "core_e": 3.4,
-   "smoke": 14,
-   "smoke_rise_mps": 0.6,
+   "wob_step": 1.7,
+   "wob_tongue": 2.3,
+   "snap_k": 0.5,
+   "smoke_every": 6,
+   "smoke_life": 24,
+   "smoke_v0_mps": 1.6,
+   "smoke_damp": 2.5,
+   "smoke_grow": 0.8,
+   "smoke_from": 0.3,
    "flicker_amp": 0.2,
    "flicker_hz": 10.0
   },
-  "doc": "bible 4.5 fire = a pillar of tongues (2.2 fire: tall stepped tongues leaning up, a white core only at the base, bright bottom, dark smoke on top, flicker 8-12 Hz on 8 levels): rises in 5 frames, burns, then sinks into the floor row by row and leaves smoke; L cubes, M at the tips",
-  "impl": true
+  "doc": "bible 4.5 fire = a pillar of tongues (2.2 fire: stepped tongues, a white core only at the base, dark smoke on top, flicker 8-12 Hz on 8 levels). Critic fix: each tongue is widest and brightest at about 30% of its height (2 cells between `wide`), one cell below and above, its bands body -> accent -> body -> edge up it (bands: the height shares) and pointed in M at the tip; energy capped so the base keeps its cube edges (core 2.25 = 1.5 x the body's 1.5, never 3x), the core 2 cells wide over the bottom 12% only. Rises in 5 frames, burns 16, then each tongue shortens from the top over 20 frames (eased: slow first). Smoke puffs leave the outer tongues' tips every 6 frames at 1.6 m/s up (damped, growing), live 24 frames, shrink out in quarter steps; wob_step/wob_tongue the stepped sway's phases"
  },
  "rune.water": {
   "value": {
    "col_r_k": 0.3,
    "rise": 7,
    "hold": 3,
-   "crest_rows": 2,
-   "band_speed": 2,
-   "wobble": 0.08,
+   "taper": [
+    1.0,
+    0.6
+   ],
+   "wobble": 0.1,
    "wobble_hz": 3.0,
+   "row_phase": 0.7,
+   "row_off_k": 0.45,
+   "rag": 0.3,
+   "band_speed": 2,
+   "foam": 0.12,
+   "body_lift": 0.45,
+   "e_body": 0.35,
+   "e_band": 0.55,
+   "strip_deg": 55.0,
+   "strip_lift": 0.75,
+   "e_strip": 0.7,
+   "tongues": 4,
+   "tongue_rows": 4,
+   "crest_rows": 2,
+   "e_crest": 0.7,
    "crown_rings": 3,
+   "crown_gap": 3,
    "crown_n": 22,
+   "crown_skip": 0.3,
    "crown_out_mps": 1.6,
-   "crown_up_mps": 1.2,
-   "crown_gap": 0.3,
+   "crown_up_mps": 2.0,
+   "crown_out_var": [
+    0.7,
+    1.3
+   ],
+   "crown_up_var": [
+    0.7,
+    1.2
+   ],
+   "crown_lead_p": 0.45,
+   "drop_every": 3,
+   "drop_out_mps": [
+    0.8,
+    1.7
+   ],
+   "drop_up_mps": [
+    0.2,
+    0.9
+   ],
+   "drop_land_frames": 8,
+   "splash_s": 0.45,
    "splash_mps": 2.2,
    "splash_arcs": 7,
    "splash_arc_frac": 0.09,
-   "e_body": [
-    0.25,
-    0.12
-   ],
-   "e_band": 0.55,
-   "e_crest": 1.25,
-   "e_splash": 1.1,
-   "flare_k": [
-    0.75,
+   "splash_var": [
+    0.6,
     1.4
    ],
-   "rag": 0.35,
-   "foam": 0.14
+   "e_splash": 1.0,
+   "tail_s": 0.55
   },
-  "doc": "bible 4.5 water = a geyser that falls back (2.2 water: a heavy dark body with a white crest, everything falls at g -9.8, never a clean white rim): the column shoots up in 7 frames, its crest breaks into a ragged crown of sheets, the column falls back under gravity and splashes in broken arcs; the jet flares from flare_k[0] to [1] x its radius as it climbs, its skin ragged (rag), foam streaks (foam: the share of blocks) ride up it band_speed rows a step",
-  "impl": true
+  "doc": "bible 4.5 water = a geyser that falls back (2.2 water: a heavy body with a crest, everything falls at g, never a clean white rim). Critic fix: the jet tapers (taper: radius x1.0 at the floor to x0.6 at the top) and every row wobbles and shifts (row_off_k cells) so the silhouette is ragged; its body lifted body_lift of the way to the accent (mid-blue, L* 45-55 rendered) with a brighter strip on the side facing the eye (strip_deg either side); the crest the core at 0.7 (pale cyan, never clipped white) broken into 4 tongues up to 4 rows proud. The crown rides the rising head and is thrown only at the peak (2 m/s up); falling, the top drops row by row and every released row breaks into droplets (every 3rd cell) that arc out and down under g to the floor and go out over 8 frames as they land; the splash where the column lands runs 0.45 s; tail_s: the last droplets' and the splash's time after the fall"
  },
  "rune.earth": {
   "value": {
@@ -290,9 +532,12 @@
     0.95
    ],
    "rows": [
-    7,
-    16
+    8,
+    14
    ],
+   "h_var": 0.3,
+   "centre_r_k": 0.3,
+   "centre_lean_k": 0.3,
    "lean_deg": [
     6.0,
     24.0
@@ -300,44 +545,75 @@
    "rise_per_frame": 1,
    "hold": 26,
    "sink_every": 2,
-   "seam_every": 3,
-   "seam_e": 1.9,
-   "flash_frames": 2,
-   "flash_k": 2.5,
+   "wide_at": [
+    0.45,
+    0.8
+   ],
    "block_fill": 0.94,
    "jitter": 0.12,
+   "albedo": [
+    [
+     "matter",
+     1.0
+    ],
+    [
+     "matter",
+     1.12
+    ],
+    [
+     "accent",
+     1.3
+    ]
+   ],
+   "base": [
+    "edge",
+    0.85
+   ],
+   "top_k": 1.2,
+   "flash_frames": 2,
+   "flash_e": 2.4,
    "seam_k": [
     1.05,
     0.9
-   ]
+   ],
+   "seam_every": 3
   },
-  "doc": "bible 4.5 earth = spikes of stone (2.2 earth: dark shaded blocks bound by glowing seams, 90 deg stepped, heavy): each spike rises one voxel row a frame, its seams flash once (2 frames), it stands, then sinks back row by row as it crumbles; the seam core is seam_k x L (3-wide rows, 2-wide rows): only the gaps show it",
-  "impl": true
+  "doc": "bible 4.5 earth = spikes of stone (2.2 earth: heavy shaded blocks, 90 deg stepped). Critic fix: matter, shaded by the key light: the albedo the school's warm grey-brown (palette matter and accent x value_k: L* 35-50), each column's top block lighter (top_k), a darker base ring of one row (base); no lasting glow: the seams inside a spike flash only on its eruption frame (flash_frames, flash_e), the floor's cracks keep their short glow (rune.after.earth). Wide: 3 cells to 45% of the height, 2 to 80%, then 1; heights x(1 +- 0.3) seeded; each rises one row a frame, stands 26 frames, sinks a row every 2"
  },
  "rune.air": {
   "value": {
-   "arms": 3,
-   "turns": 1.2,
-   "arc_turns": 0.75,
    "rise": 8,
    "hold": 10,
    "out": 18,
-   "r0_k": 0.3,
-   "r1_k": 1.05,
-   "spin_rps": 1.2,
-   "dash_every": 4,
-   "e_arm": 0.75,
-   "e_edge": 0.45,
-   "e_tip": 1.0,
-   "streaks": 10,
-   "streak_len": 4,
-   "streak_mps": 7.0,
-   "e_streak": 0.6,
+   "streaks": 9,
+   "streak_cells": [
+    3,
+    6
+   ],
+   "streak_r_k": [
+    0.3,
+    0.95
+   ],
+   "streak_rise_mps": [
+    5.0,
+    8.0
+   ],
+   "streak_spin_rps": [
+    0.9,
+    1.8
+   ],
+   "streak_start": [
+    0,
+    10
+   ],
+   "fade_top_m": 0.3,
+   "value_k": 0.7,
+   "e_head": 0.7,
+   "e_tail": 0.3,
    "distort_k": 0.8,
    "distort_s": 0.4
   },
-  "doc": "bible 4.5 air = a vertical gust that launches (2.2 air: open turning spiral arms, never a closed ring, thin pale lines, mostly empty, no light): three open gust arms climb in a turning spiral to the burst's height, open out and thin away; fast rising streaks; the floor's dust is blown out; refraction at the floor",
-  "impl": true
+  "doc": "bible 4.5 air = a vertical gust that launches (2.2 air: thin streaks and distortion, mostly empty, no light; the faintest school). Critic fix (no closed helix of beads): 9 short broken streaks, 3-6 cells long and one wide, each climbing its own spiral (radius 0.3-0.95 R, 5-8 m/s up, 0.9-1.8 turns/s, starting 0-10 frames after the launch) and drawn back along its own path (stretched along its velocity), the head brightest; their colour the air body at value_k 0.7 (about 70% of ice's core: air stays the faintest); they thin away over the top 0.3 m and over the `out` frames; the distortion ring rises at the launch frame (distort_k x R, distort_s s)"
  },
  "rune.ice": {
   "value": {
@@ -355,22 +631,51 @@
     7,
     11
    ],
+   "centre_r_k": 0.12,
+   "centre_lean_k": 0.4,
    "lean_deg": [
     18.0,
     40.0
    ],
+   "row_k": 0.8,
+   "wide_at": 0.55,
    "grow_every": 2,
    "hold": 70,
-   "shatter": 8,
+   "shatter": 18,
+   "chunks": [
+    3,
+    6
+   ],
+   "chunk_out_mps": [
+    0.5,
+    1.3
+   ],
+   "chunk_up_mps": [
+    0.3,
+    1.0
+   ],
+   "bounce": 0.3,
+   "glint_break": 2,
+   "shrink_frames": 6,
    "creep_branches": 6,
+   "creep_r_k": 0.35,
    "creep_seg_m": 0.12,
    "creep_every": 4,
    "creep_segs": 4,
    "creep_fork_deg": 45.0,
+   "twig_e_k": 0.8,
    "grip_r_m": 0.11,
    "grip_rows": 5,
    "grip_grow": 6,
+   "grip_taper": 0.08,
+   "grip_light_every": 3,
    "glint_frames": 6,
+   "glint_m": [
+    0.6,
+    0.4
+   ],
+   "glint_side_k": 0.6,
+   "tip_up_k": 0.6,
    "e_edge": 0.55,
    "e_face": [
     0.5,
@@ -379,8 +684,7 @@
    "e_glint": 2.6,
    "e_creep": 0.9
   },
-  "doc": "bible 4.5 ice = a frost bloom that grips the feet (2.2 ice: few sharp two-tone facets with hard dark edge lines, star glints, frost creep one 0.12 m segment per 4 frames, branching +-45 deg; still and crisp): shards grow out of the glyph a row every 2 frames, rime creeps out over the floor, a crust of ice closes round each foot in the radius and holds him (matter.chill_s, the joints locked by the hit's cold), then the bloom shatters into crisp pieces",
-  "impl": true
+  "doc": "bible 4.5 ice = a frost bloom that grips the feet (2.2 ice: few sharp two-tone facets with hard dark edge lines, star glints, frost creep one 0.12 m segment per 4 frames, branching +-45 deg; still and crisp). Critic fix (it popped in 2 frames): it breaks over 18 frames: each shard splits into 3-6 seeded chunks (by rows) that tip out (0.5-1.3 m/s) and fall under g, bounce once at 0.3, glint for 2 frames on the break, and shrink out in quarter steps over the last 6 frames; the creep and the crust shrink with them; then the frost-star decal alone"
  },
  "rune.telekinesis": {
   "value": {
@@ -396,71 +700,56 @@
    "e_rim": 1.55,
    "e_inner": 0.8,
    "ripples": 2,
-   "ripple_gap": 8,
-   "ripple_life": 36,
+   "ripple_gap": 6,
    "ripple_every": 2,
    "e_ripple": 0.9,
+   "shock_k": 1.25,
+   "shock_e_k": 0.3,
    "pebbles": 10,
+   "pebble_r_k": 0.75,
+   "pebble_r": [
+    0.3,
+    1.0
+   ],
+   "pebble_h": [
+    0.45,
+    0.85
+   ],
+   "pebble_sz": [
+    0.8,
+    1.6
+   ],
+   "pebble_orbit_var": [
+    0.6,
+    1.0
+   ],
+   "pebble": [
+    "matter",
+    1.0
+   ],
+   "pebble_alt": [
+    "matter",
+    1.22
+   ],
+   "under_k": 0.7,
+   "end_frames": 8,
    "orbit_rps": 0.5,
    "e_under": 1.1,
-   "lens_k": 0.75
+   "lens_k": 0.75,
+   "lens_r0_m": 0.1,
+   "lens_up_m": 0.05
   },
-  "doc": "bible 4.5 telekinesis = a lens that lifts (2.2 telekinesis: a closed lens with a bright violet rim and a dark warped heart, ripples at a constant 3 m/s, held things orbit at 0.5 turn/s and hang with a violet underglow, slow and smooth): the lens opens on the floor, rises with what stands on it and the floor's own stones, hangs, then lets them drop",
-  "impl": true
- },
- "rune.recipe.carve": {
-  "value": [
-   {
-    "amount": 22,
-    "life": 0.6,
-    "one_shot": false,
-    "matter": true,
-    "extents": [
-     0.02,
-     0.01,
-     0.02
-    ],
-    "direction": [
-     0,
-     1,
-     0
-    ],
-    "spread": 55,
-    "speed": [
-     1.2,
-     2.8
-    ],
-    "gravity": [
-     0,
-     -9.8,
-     0
-    ],
-    "colors": [
-     "#9e9380",
-     "#857c6c",
-     "#6d665a"
-    ],
-    "mix": [
-     0.5,
-     0.45,
-     0.05
-    ],
-    "floor": true,
-    "bounce": 0.2,
-    "rot_step_deg": 90.0,
-    "rot_step_s": 0.1,
-    "world_up": true
-   }
-  ],
-  "doc": "bible 4.5 carve: chips fly from the cut (the floor's own stone chips, Breakable chip colours, S and M, bouncing on the floor, 90 deg stepped tumble)",
-  "impl": true
+  "doc": "bible 4.5 telekinesis = a lens that lifts (2.2 telekinesis: a closed lens with a bright violet rim and a dark warped heart, ripples at a constant 3 m/s, held things orbit at 0.5 turn/s). Critic fix (its rings drew a hit area 2x the real one): the floor ripples run out at 3 m/s from the lens's rim and stop AT the trigger radius (1.0 m x size); one shockwave ring alone goes on to shock_k 1.25 x R at 30% of their energy and is gone before the lift ends. The floor's stones (palette matter) orbit under the lens with a violet underglow and drop with it"
  },
  "rune.recipe.strike": {
   "value": [
    {
-    "amount": 12,
-    "life": 0.9,
+    "amount": 10,
+    "life": 0.6,
+    "life_var": 0.12,
     "matter": true,
+    "shape": 3,
+    "surface": true,
     "extents": [
      0.08,
      0.02,
@@ -471,11 +760,12 @@
      1,
      0
     ],
-    "spread": 85,
+    "spread": 8,
     "speed": [
-     0.4,
-     1.2
+     0.1,
+     0.3
     ],
+    "radial": 2.6,
     "gravity": [
      0,
      -0.3,
@@ -488,10 +778,10 @@
     ],
     "mix": [
      0.0,
-     0.4,
-     0.6
+     1.0,
+     0.0
     ],
-    "grow_s": 0.25,
+    "grow_s": 0.15,
     "shrink": 0.5,
     "spin": [
      0.0,
@@ -500,8 +790,7 @@
     "world_up": true
    }
   ],
-  "doc": "bible 4.1 surface stone: the strike's shaded dust ring hugging the floor, darker than the moonlit stone, never self-lit",
-  "impl": true
+  "doc": "bible 4.1 surface stone: the strike's shaded dust ring hugging the floor, darker than the moonlit stone, never self-lit; a ring thrown OUT (radial 2.6 m/s, damping 3: it settles 0.8-0.9 m from the point, clear of the glyph) and gone in 0.7 s"
  },
  "rune.recipe.trigger": {
   "value": [
@@ -1401,43 +1690,60 @@
   "value": {
    "settle_s": 0.6,
    "hold_frames": 14,
-   "rune_m": 5.0,
    "foe_x": 0.0,
-   "foe_start_m": 2.4,
+   "foe_start_m": 1.5,
    "walk": 0.9,
-   "walk_after_carved_s": 0.35,
-   "stop_past_m": 0.0,
-   "end_frames": 300,
+   "walk_after_carved_s": 2.1,
    "px_per_m": 48.6,
    "screen_px": [
     1600,
     900
    ],
-   "lift_air_Ns": 24.0,
-   "lift_air_out_Ns": 4.0,
-   "float_tk_g_k": 1.12,
-   "float_tk_s": 0.7,
-   "lift_tk_Ns": 8.0,
    "caps": {
     "carve": [
      "strike",
-     7
+     7,
+     "rq"
     ],
     "wait": [
      "carved",
-     24
+     30,
+     "rq"
+    ],
+    "foe_wait": [
+     "carved",
+     60,
+     "foe_eye"
+    ],
+    "wait_8m": [
+     "carved",
+     70,
+     "eye_8m"
+    ],
+    "caster_wait": [
+     "carved",
+     80,
+     "caster_mag"
     ],
     "trigger": [
      "trigger",
-     4
+     4,
+     "rq"
     ],
     "burst": [
      "burst",
-     10
+     0,
+     "rq"
+    ],
+    "foe_burst": [
+     "burst",
+     2,
+     "foe_eye"
     ],
     "aftermath": [
      "burst",
-     230
+     230,
+     "rq"
     ]
    },
    "burst_cap": {
@@ -1464,8 +1770,22 @@
      "look_back_m": 1.2,
      "fov": 52.0
     },
-    "foe8": {
-     "dist_m": 8.0
+    "rshoulder": {
+     "side_m": 0.6,
+     "up_m": 1.95,
+     "back_m": 1.2,
+     "look_up_m": 0.45,
+     "fov": 17.0
+    },
+    "foe_eye": {
+     "eye_h_m": 1.6,
+     "pitch_deg": -24.0,
+     "fov": 62.0
+    },
+    "eye_8m": {
+     "dist_m": 8.0,
+     "eye_h_m": 1.6,
+     "fov": 62.0
     }
    },
    "caption": {
@@ -1474,9 +1794,135 @@
     "sub_font": "res://art/fonts/AlegreyaSans-Regular.ttf",
     "sub_size": 22,
     "bottom_px": 40
+   },
+   "after_hold_frames": 50,
+   "cut_foe_after_s": 1.2,
+   "react": {
+    "fire": {
+     "up": 0.0,
+     "out": 30.0,
+     "s": 0.12
+    },
+    "water": {
+     "up": 55.0,
+     "out": 12.0,
+     "s": 0.25
+    },
+    "earth": {
+     "up": 45.0,
+     "out": 35.0,
+     "s": 0.12
+    },
+    "air": {
+     "up": 24.0,
+     "out": 18.0,
+     "s": 0.15,
+     "fall_s": 1.2
+    },
+    "ice": {
+     "up": 0.0,
+     "out": 12.0,
+     "s": 0.06
+    },
+    "telekinesis": {
+     "up": 0.0,
+     "out": 0.0,
+     "s": 0.15,
+     "fall_s": 1.6
+    }
+   },
+   "labels": {
+    "rshoulder": "over the caster's shoulder",
+    "rfoe": "the foe's own camera (12 m from the caster)"
+   },
+   "set": {
+    "sky_top": "#03050d",
+    "sky_horizon": "#0f1324",
+    "ground_bottom": "#020305",
+    "ground_horizon": "#0f1324",
+    "props": [
+     [
+      "ac_hall",
+      [
+       2.0,
+       0.0,
+       -17.0
+      ],
+      0.0
+     ],
+     [
+      "ac_tower",
+      [
+       -13.0,
+       0.0,
+       -15.0
+      ],
+      0.3
+     ],
+     [
+      "ac_tower",
+      [
+       14.0,
+       0.0,
+       -13.5
+      ],
+      1.2
+     ],
+     [
+      "ac_hall",
+      [
+       -17.5,
+       0.0,
+       -2.0
+      ],
+      1.5708
+     ],
+     [
+      "ac_hall",
+      [
+       17.5,
+       0.0,
+       1.0
+      ],
+      -1.5708
+     ]
+    ],
+    "columns": [
+     [
+      -3.4,
+      -1.5
+     ],
+     [
+      3.4,
+      -1.5
+     ],
+     [
+      -3.4,
+      3.5
+     ],
+     [
+      3.4,
+      3.5
+     ]
+    ],
+    "torch_x": [
+     3.75,
+     8.75
+    ],
+    "torch_out_m": 0.12,
+    "torch_light_up_m": 0.5,
+    "torch_light_out_m": 0.3,
+    "torch_color": "#ff9e4d",
+    "wall_back_m": 3.5
+   },
+   "react_watch_s": 0.5,
+   "float_tk": {
+    "lift_m": 0.4,
+    "k": 40.0,
+    "c": 11.0
    }
   },
-  "doc": "lab: the Rune lab's stage (the rune 5 m in front of the caster on his aim; the foe, the dummy wizard, walks onto it from beyond and trips it), its stills' beats, cameras and captions; the burst's push on him is the area HitEvent (rune.hit), plus the lab's stand-in for the launch and the lift until P3-2 and the knockback work wire the spell's own (per body part: air an upward and outward impulse in N s; telekinesis a smaller one, then gravity held off his parts x float_tk_g_k while the lens holds)",
+  "doc": "lab: the Rune lab's stage. The foe (the dummy wizard) stands on his duel spawn, duel.spawn_distance_m (12 m) from the caster; the rune is carved foe_start_m (1.5 m) in front of him on the caster's aim; it waits ~2.1 s (a full 2 s breath) and he steps onto it and trips it. Stills per beat (caps: [beat, frames after, camera]): rq the 3/4 lab view; foe_eye the foe's eye (1.6 m high, where he stands, pitched down to hold the rune and the caster; the dummy hidden for it); eye_8m an eye 1.6 m high 8 m from the rune on the caster's line (bible 4.5: readable within 8 m); caster_mag the caster's own magister camera (the rune ~14 m from it). The reel: over the caster's shoulder (rshoulder: a long lens, the rune ~13% of the frame's width), cut cut_foe_after_s into the wait to the foe's own magister camera for the trigger and the burst (his kick and shake, bible 6.2). The body's reaction until the knockback work lands (bible 6.1/6.4 stand-in): for s seconds after the burst every body part takes an extra up and outward acceleration (m/s2) against his support spring: air and telekinesis raise him 0.3-0.5 m (fall_s: off his feet first, Fighter.fall, so the accelerations lift the whole body), water and earth heave him, fire makes him recoil, ice barely moves him (the crust grips his boots); telekinesis lifts and holds him lift_m over where he stood while the lens holds (float_tk: a damped spring, k per s2 and c per s, his weight carried). set: the night academy round the lab (sky, halls and towers beyond the wall, columns by the lane, torches on the wall) react_watch_s: how long after the reaction's push the lab keeps measuring the trunk's rise (the REACT print).",
   "impl": true
  }
 }
