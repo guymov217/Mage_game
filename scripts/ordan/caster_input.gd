@@ -34,6 +34,9 @@ signal stroke_cancelled(stroke: Stroke, lock_point: Vector3)
 
 var wizard: Wizard
 var cam: MagisterCam
+var trial_tremor := 0.0
+var trial_walk := 1.0
+var trial_guard := false
 var dominant_hand := Stroke.Hand.RIGHT
 var swap_buttons := false
 ## The mouse is captured in play (Esc lets it go, a click takes it back without casting); off in probes and headless.
@@ -153,7 +156,7 @@ func _input(ev: InputEvent) -> void:
 		if mb.button_index != MOUSE_BUTTON_LEFT and mb.button_index != MOUSE_BUTTON_RIGHT:
 			return
 		var h := hand_of_button(mb.button_index)
-		if mb.pressed and not drawing and can_cast and swap_t < 0.0 and h == wand_hand() and holds_wand(h):
+		if mb.pressed and not drawing and can_cast and not trial_guard and swap_t < 0.0 and h == wand_hand() and holds_wand(h):
 			begin(h)
 			get_viewport().set_input_as_handled()
 		elif not mb.pressed and drawing and stroke != null and h == stroke.hand:
@@ -210,8 +213,8 @@ func pen_to(p: Vector2) -> void:
 		_batch_from = stroke.size()
 	# the hand shakes the line, not the cursor (the shake never walks the pen away)
 	var at := pen
-	if tremor_frac > 0.0:
-		var o := tremor.offset(t, tremor_frac * vs.y)
+	if tremor_frac + trial_tremor > 0.0:
+		var o := tremor.offset(t, (tremor_frac + trial_tremor) * vs.y)
 		at = Vector2(clampf(pen.x + o.x, 0.0, vs.x), clampf(pen.y + o.y, 0.0, vs.y))
 	stroke.add(at, t)
 	if trace != null and is_instance_valid(trace):
@@ -312,7 +315,7 @@ func _physics_process(dt: float) -> void:
 		v = v.normalized()
 	if drawing:
 		v *= Tuning.f("casting.walk_speed_while_drawing")
-	wizard.move_world = v
+	wizard.move_world = v * trial_walk
 	# He faces where the camera looks; drawing, the locked point.
 	var want := cam.yaw
 	if drawing and wizard.f.torso != null:
@@ -326,7 +329,7 @@ func _physics_process(dt: float) -> void:
 ## באמצע ציור"), not to a hand that is gone. A broken arm may give it up (that is what J is for: "אפשר לעבור ליד השנייה").
 ## Returns whether the swap began.
 func swap_hand() -> bool:
-	if drawing or swap_t >= 0.0 or wizard == null or wizard.f == null:
+	if trial_guard or drawing or swap_t >= 0.0 or wizard == null or wizard.f == null:
 		return false
 	var from := wand_hand()
 	if from < 0:

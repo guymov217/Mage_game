@@ -33,6 +33,14 @@ static var _materials := {}
 ## its pieces in ac_court_e03_chunks.glb (named without the block's prefix); "...:cell0007" a draw cell of _cells.glb.
 static var _files := {}
 
+## Templates are parentless Nodes, unlike their in-world copies. Keep them
+## between rooms, then free them before the renderer shuts down.
+static func _release_templates() -> void:
+	for template: Node3D in _templates.values():
+		template.free()
+	_templates.clear()
+	_materials.clear()
+
 ## A material by its surface name ("stone@10": stone, 10 cm voxels).
 static func material(tag: String) -> ShaderMaterial:
 	if _materials.has(tag):
@@ -67,6 +75,10 @@ static func make(name_: String) -> Node3D:
 		t = _load(name_)
 		if t == null:
 			return null
+		if _templates.is_empty():
+			var tree := Engine.get_main_loop() as SceneTree
+			if tree != null:
+				tree.root.tree_exiting.connect(_release_templates, Object.CONNECT_ONE_SHOT)
 		_templates[name_] = t
 	return t.duplicate()
 

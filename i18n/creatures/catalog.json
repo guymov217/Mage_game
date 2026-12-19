@@ -1,0 +1,651 @@
+{
+ "_about": "Every English creature name and creature-form name a player can read (the bestiary book, the trial rooms) (docs/DESIGN.md \"הבסטיארי הקסום\"; CLAUDE.md: every line a player reads comes with its translation in all 16 languages). Each language's words are in i18n/creatures/<code>.json; English is the key itself. tests/data/test_creatures_data.gd fails when a name in data/creatures/*.json is missing here or in any language, or when a language file carries Hebrew.",
+ "Ink Drops": {
+  "kind": "name",
+  "from": [
+   "data/creatures/ink_drops.json names.swarm"
+  ]
+ },
+ "Ink Drop": {
+  "kind": "name",
+  "from": [
+   "data/creatures/ink_drops.json names.one"
+  ]
+ },
+ "Great Ink Drop": {
+  "kind": "name",
+  "from": [
+   "data/creatures/ink_drops.json names.great"
+  ]
+ },
+ "Foldling": {
+  "kind": "name",
+  "from": [
+   "data/creatures/folding.json names.one"
+  ]
+ },
+ "Crane": {
+  "kind": "name",
+  "from": [
+   "data/creatures/folding.json names.crane"
+  ]
+ },
+ "Frog": {
+  "kind": "name",
+  "from": [
+   "data/creatures/folding.json names.frog"
+  ]
+ },
+ "Box": {
+  "kind": "name",
+  "from": [
+   "data/creatures/folding.json names.box"
+  ]
+ },
+ "Sheet": {
+  "kind": "name",
+  "from": [
+   "data/creatures/folding.json names.sheet"
+  ]
+ },
+ "Glyph Moth": {
+  "kind": "name",
+  "from": [
+   "art/creatures/catalog.json glyph_moth"
+  ]
+ },
+ "Wandering Echo": {
+  "kind": "name",
+  "from": [
+   "art/creatures/catalog.json wandering_echo"
+  ]
+ },
+ "Mana Leech": {
+  "kind": "name",
+  "from": [
+   "art/creatures/catalog.json mana_leech"
+  ]
+ },
+ "Rune Snake": {
+  "kind": "name",
+  "from": [
+   "art/creatures/catalog.json rune_snake"
+  ]
+ },
+ "Alchemy Toad": {
+  "kind": "name",
+  "from": [
+   "art/creatures/catalog.json alchemy_toad"
+  ]
+ },
+ "Mirror Shard": {
+  "kind": "name",
+  "from": [
+   "art/creatures/catalog.json mirror_shard"
+  ]
+ },
+ "Root Lurker": {
+  "kind": "name",
+  "from": [
+   "art/creatures/catalog.json root_lurker"
+  ]
+ },
+ "Living Bell": {
+  "kind": "name",
+  "from": [
+   "art/creatures/catalog.json living_bell"
+  ]
+ },
+ "Lantern Eater": {
+  "kind": "name",
+  "from": [
+   "art/creatures/catalog.json lantern_eater"
+  ]
+ },
+ "Star Grain": {
+  "kind": "name",
+  "from": [
+   "art/creatures/catalog.json star_grain"
+  ]
+ },
+ "The Open Tome": {
+  "kind": "name",
+  "from": [
+   "art/creatures/catalog.json open_tome"
+  ]
+ },
+ "The Forgotten Lecturer": {
+  "kind": "name",
+  "from": [
+   "art/creatures/catalog.json forgotten_lecturer"
+  ]
+ },
+ "Ink Whale": {
+  "kind": "name",
+  "from": [
+   "art/creatures/catalog.json ink_whale"
+  ]
+ },
+ "Mother of Moths": {
+  "kind": "name",
+  "from": [
+   "art/creatures/catalog.json moth_mother"
+  ]
+ },
+ "Mirror Double": {
+  "kind": "name",
+  "from": [
+   "art/creatures/catalog.json mirror_double"
+  ]
+ },
+ "Heart of the Pot": {
+  "kind": "name",
+  "from": [
+   "art/creatures/catalog.json pot_heart"
+  ]
+ },
+ "Devouring Cloud": {
+  "kind": "name",
+  "from": [
+   "art/creatures/catalog.json devouring_cloud"
+  ]
+ },
+ "Academy trials": {
+  "kind": "ui",
+  "from": [
+   "scripts/creatures/trial_view.gd"
+  ]
+ },
+ "Retry": {
+  "kind": "ui",
+  "from": [
+   "scripts/creatures/trial_view.gd"
+  ]
+ },
+ "Next": {
+  "kind": "ui",
+  "from": [
+   "scripts/creatures/trial_view.gd"
+  ]
+ },
+ "Previous": {
+  "kind": "ui",
+  "from": [
+   "scripts/creatures/trial_view.gd"
+  ]
+ },
+ "Clear": {
+  "kind": "ui",
+  "from": [
+   "scripts/creatures/trial_view.gd"
+  ]
+ },
+ "Return": {
+  "kind": "ui",
+  "from": [
+   "scripts/creatures/trial_view.gd"
+  ]
+ },
+ "Defeat": {
+  "kind": "ui",
+  "from": [
+   "scripts/creatures/trial_view.gd"
+  ]
+ },
+ "Draw": {
+  "kind": "ui",
+  "from": [
+   "scripts/creatures/trial_view.gd"
+  ]
+ },
+ "Ward": {
+  "kind": "ui",
+  "from": [
+   "scripts/creatures/trial_view.gd"
+  ]
+ },
+ "Scatter the swarm. Dry the ink with fire or wash it away.": {
+  "kind": "lesson",
+  "from": [
+   "data/creatures/encounters.json"
+  ]
+ },
+ "Fire": {
+  "kind": "school",
+  "from": [
+   "data/creatures/encounters.json"
+  ]
+ },
+ "Water": {
+  "kind": "school",
+  "from": [
+   "data/creatures/encounters.json"
+  ]
+ },
+ "Earth": {
+  "kind": "school",
+  "from": [
+   "data/creatures/encounters.json"
+  ]
+ },
+ "Blow the page open with air. Burn the exposed sheet.": {
+  "kind": "lesson",
+  "from": [
+   "data/creatures/encounters.json"
+  ]
+ },
+ "Air": {
+  "kind": "school",
+  "from": [
+   "data/creatures/encounters.json"
+  ]
+ },
+ "Ice": {
+  "kind": "school",
+  "from": [
+   "data/creatures/encounters.json"
+  ]
+ },
+ "Fire cuts through roots. Levitate to escape their grip.": {
+  "kind": "lesson",
+  "from": [
+   "data/creatures/encounters.json"
+  ]
+ },
+ "Levitation": {
+  "kind": "school",
+  "from": [
+   "data/creatures/encounters.json"
+  ]
+ },
+ "Lift a root, break the glass, then strike the heart.": {
+  "kind": "lesson",
+  "from": [
+   "data/creatures/encounters.json"
+  ]
+ },
+ "Telekinesis": {
+  "kind": "school",
+  "from": [
+   "data/creatures/encounters.json"
+  ]
+ },
+ "Earth and sound shatter glass. Watch your reflections.": {
+  "kind": "lesson",
+  "from": [
+   "data/creatures/encounters.json"
+  ]
+ },
+ "Sound": {
+  "kind": "school",
+  "from": [
+   "data/creatures/encounters.json"
+  ]
+ },
+ "Starve the storm, then combine water and fire.": {
+  "kind": "lesson",
+  "from": [
+   "data/creatures/encounters.json"
+  ]
+ },
+ "Counter the first stone. A hit to the middle divides the chain.": {
+  "kind": "lesson",
+  "from": [
+   "data/creatures/encounters.json"
+  ]
+ },
+ "Arcane breaks the orbit. Telekinesis throws the stars.": {
+  "kind": "lesson",
+  "from": [
+   "data/creatures/encounters.json"
+  ]
+ },
+ "Arcane": {
+  "kind": "school",
+  "from": [
+   "data/creatures/encounters.json"
+  ]
+ },
+ "Burn the bookmark before striking the cover.": {
+  "kind": "lesson",
+  "from": [
+   "data/creatures/encounters.json"
+  ]
+ },
+ "Change hands, raise your ward or burn the leech.": {
+  "kind": "lesson",
+  "from": [
+   "data/creatures/encounters.json"
+  ]
+ },
+ "Light reveals the outline. Strike while it is stunned.": {
+  "kind": "lesson",
+  "from": [
+   "data/creatures/encounters.json"
+  ]
+ },
+ "Light": {
+  "kind": "school",
+  "from": [
+   "data/creatures/encounters.json"
+  ]
+ },
+ "Seal the ink pools with frost or flame. Watch the last opening.": {
+  "kind": "lesson",
+  "from": [
+   "data/creatures/encounters.json"
+  ]
+ },
+ "Draw short symbols or scatter the moths with air.": {
+  "kind": "lesson",
+  "from": [
+   "data/creatures/encounters.json"
+  ]
+ },
+ "Use a short water glyph to put out the lantern.": {
+  "kind": "lesson",
+  "from": [
+   "data/creatures/encounters.json"
+  ]
+ },
+ "Silence the echo with sound or cancel a spell close to it.": {
+  "kind": "lesson",
+  "from": [
+   "data/creatures/encounters.json"
+  ]
+ },
+ "Land three spells in quick succession to overload the potion.": {
+  "kind": "lesson",
+  "from": [
+   "data/creatures/encounters.json"
+  ]
+ },
+ "Counter the spells in the reflection. Change your rhythm.": {
+  "kind": "lesson",
+  "from": [
+   "data/creatures/encounters.json"
+  ]
+ },
+ "Freeze the clapper, then strike between rings.": {
+  "kind": "lesson",
+  "from": [
+   "data/creatures/encounters.json"
+  ]
+ },
+ "Complete the symbol on the board before your teacher.": {
+  "kind": "lesson",
+  "from": [
+   "data/creatures/encounters.json"
+  ]
+ },
+ "Leech! Swap hands or raise Ward.": {
+  "kind": "notice",
+  "from": [
+   "scripts/creatures/"
+  ]
+ },
+ "Moth bite! Draw a shorter glyph.": {
+  "kind": "notice",
+  "from": [
+   "scripts/creatures/"
+  ]
+ },
+ "Ring! Cast between chimes.": {
+  "kind": "notice",
+  "from": [
+   "scripts/creatures/"
+  ]
+ },
+ "Disperse with Air or use a short glyph.": {
+  "kind": "notice",
+  "from": [
+   "scripts/creatures/"
+  ]
+ },
+ "Silence it with Sound or cancel a nearby stroke.": {
+  "kind": "notice",
+  "from": [
+   "scripts/creatures/"
+  ]
+ },
+ "Aim high! Water counters the first Fire rune.": {
+  "kind": "notice",
+  "from": [
+   "scripts/creatures/"
+  ]
+ },
+ "Water to the head.": {
+  "kind": "notice",
+  "from": [
+   "scripts/creatures/"
+  ]
+ },
+ "Flask %d/%d. Keep casting!": {
+  "kind": "notice",
+  "from": [
+   "scripts/creatures/"
+  ]
+ },
+ "Reflection! Shatter with Earth or Sound.": {
+  "kind": "notice",
+  "from": [
+   "scripts/creatures/"
+  ]
+ },
+ "Break the mirror with Earth or Sound.": {
+  "kind": "notice",
+  "from": [
+   "scripts/creatures/"
+  ]
+ },
+ "Use Fire or sever the stalk with a Bolt.": {
+  "kind": "notice",
+  "from": [
+   "scripts/creatures/"
+  ]
+ },
+ "Clapper frozen. Strike again!": {
+  "kind": "notice",
+  "from": [
+   "scripts/creatures/"
+  ]
+ },
+ "Freeze the clapper with Ice.": {
+  "kind": "notice",
+  "from": [
+   "scripts/creatures/"
+  ]
+ },
+ "Exposed! Strike before the light fades.": {
+  "kind": "notice",
+  "from": [
+   "scripts/creatures/"
+  ]
+ },
+ "Expose the shadow with Light.": {
+  "kind": "notice",
+  "from": [
+   "scripts/creatures/"
+  ]
+ },
+ "Throw with Telekinesis or unravel with Arcane.": {
+  "kind": "notice",
+  "from": [
+   "scripts/creatures/"
+  ]
+ },
+ "Burn the red bookmark with Fire, then strike the cover.": {
+  "kind": "notice",
+  "from": [
+   "scripts/creatures/"
+  ]
+ },
+ "Copy the glowing glyph before the lecturer finishes it.": {
+  "kind": "notice",
+  "from": [
+   "scripts/creatures/"
+  ]
+ },
+ "Short strokes evade the swarm. Douse the lantern with Water.": {
+  "kind": "notice",
+  "from": [
+   "scripts/creatures/"
+  ]
+ },
+ "Lift a root with Telekinesis, then shatter the glass.": {
+  "kind": "notice",
+  "from": [
+   "scripts/creatures/"
+  ]
+ },
+ "Stop feeding the storm. Wait for its core to cool.": {
+  "kind": "notice",
+  "from": [
+   "scripts/creatures/"
+  ]
+ },
+ "Moths ate the line. Cast a quick Water spell.": {
+  "kind": "notice",
+  "from": [
+   "scripts/creatures/"
+  ]
+ },
+ "Copy %s before the chalk stops!  %d/%d": {
+  "kind": "notice",
+  "from": [
+   "scripts/creatures/"
+  ]
+ },
+ "Wrong glyph. Dodge the returning spell!": {
+  "kind": "notice",
+  "from": [
+   "scripts/creatures/"
+  ]
+ },
+ "Spell stolen! Watch the next glyph.": {
+  "kind": "notice",
+  "from": [
+   "scripts/creatures/"
+  ]
+ },
+ "Bookmark burned. Strike the exposed cover!": {
+  "kind": "notice",
+  "from": [
+   "scripts/creatures/"
+  ]
+ },
+ "Fire burns the bookmark.": {
+  "kind": "notice",
+  "from": [
+   "scripts/creatures/"
+  ]
+ },
+ "One exit left. Strike the whale!": {
+  "kind": "notice",
+  "from": [
+   "scripts/creatures/"
+  ]
+ },
+ "Seal one more pool with Ice or Fire.": {
+  "kind": "notice",
+  "from": [
+   "scripts/creatures/"
+  ]
+ },
+ "Douse the flame with Water.": {
+  "kind": "notice",
+  "from": [
+   "scripts/creatures/"
+  ]
+ },
+ "Root lifted. Break the glass with Earth or Ice.": {
+  "kind": "notice",
+  "from": [
+   "scripts/creatures/"
+  ]
+ },
+ "Lift a root with Telekinesis first.": {
+  "kind": "notice",
+  "from": [
+   "scripts/creatures/"
+  ]
+ },
+ "Glass shattered. Strike the exposed heart!": {
+  "kind": "notice",
+  "from": [
+   "scripts/creatures/"
+  ]
+ },
+ "Break the glass with Earth or Ice.": {
+  "kind": "notice",
+  "from": [
+   "scripts/creatures/"
+  ]
+ },
+ "Mirror: %s. Counter with %s.  %d/%d": {
+  "kind": "notice",
+  "from": [
+   "scripts/creatures/"
+  ]
+ },
+ "It fed on your spell. Stop casting until the storm cools.": {
+  "kind": "notice",
+  "from": [
+   "scripts/creatures/"
+  ]
+ },
+ "Bridge page! Stay between the gold lines.": {
+  "kind": "notice",
+  "from": [
+   "scripts/creatures/"
+  ]
+ },
+ "Lava page! Step aside.": {
+  "kind": "notice",
+  "from": [
+   "scripts/creatures/"
+  ]
+ },
+ "Flood page! Step aside.": {
+  "kind": "notice",
+  "from": [
+   "scripts/creatures/"
+  ]
+ },
+ "Bestiary": {
+  "kind": "label",
+  "from": [
+   "scripts/creatures/trial_index.gd"
+  ]
+ },
+ "Start": {
+  "kind": "label",
+  "from": [
+   "scripts/creatures/trial_index.gd"
+  ]
+ },
+ "Storm starved! Chain Water and Fire in one spell.": {
+  "kind": "notice",
+  "from": [
+   "scripts/creatures/boss_ai.gd"
+  ]
+ },
+ "Head: %s. Counter with %s.": {
+  "kind": "notice",
+  "from": [
+   "scripts/creatures/creature_ai.gd"
+  ]
+ },
+ "Seal the ink pools with Ice or Fire. Leave one open.": {
+  "kind": "notice",
+  "from": [
+   "scripts/creatures/boss_ai.gd"
+  ]
+ },
+ "Q  Squeeze     ·     E  Throw": {
+  "kind": "notice",
+  "from": [
+   "scripts/creatures/trial_view.gd"
+  ]
+ }
+}

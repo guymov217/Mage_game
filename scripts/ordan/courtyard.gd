@@ -16,6 +16,7 @@ extends Node3D
 ## Never creates an Arena, a Match, a Hud or a menu, and plays no crowd.
 
 var headless := true
+var trial_room := false # An open practice lane for the academy encounters, including the six-metre tome.
 var columns: Array = []          # Breakable
 var low_walls: Array = []        # Breakable
 var spawns: Array = []           # Marker3D: A then B
@@ -94,7 +95,8 @@ func build(headless_: bool) -> void:
 	_floor()
 	_structure()
 	_perimeter()
-	_fountain()
+	if not trial_room:
+		_fountain()
 	_cover()
 	_spawns()
 	if training:
@@ -164,6 +166,15 @@ func _light() -> void:
 	moon.shadow_enabled = true
 	moon.rotation = Vector3(deg_to_rad(-48.0), deg_to_rad(-35.0), 0.0)
 	add_child(moon)
+	if trial_room:
+		# The open lane has no pale fountain to pick out the wizard's silhouette.
+		e.ambient_light_energy = Tuning.f("court.trial_ambient_energy")
+		var fill := DirectionalLight3D.new()
+		fill.name = "TrialLanterns"
+		fill.light_color = Color("ffe1b0")
+		fill.light_energy = Tuning.f("court.trial_fill_energy")
+		fill.rotation_degrees = Vector3(-27, -124, 0)
+		add_child(fill)
 	var lamp := OmniLight3D.new()
 	lamp.name = "FountainLamp"
 	lamp.light_color = Color(1.0, 0.72, 0.42)
@@ -405,7 +416,7 @@ func _fountain() -> void:
 
 func _cover() -> void:
 	var cx := Tuning.f("court.column_x_m")
-	var cz := Tuning.f("court.column_z_m")
+	var cz := Tuning.f("court.trial_column_z_m" if trial_room else "court.column_z_m")
 	for sx in [-1.0, 1.0]:
 		for sz in [-1.0, 1.0]:
 			var c := Breakable.make(self, "ac_column", "marble", Vector3(sx * cx, 0, sz * cz), 0.0, _cyl(0.32, 4.5), Vector3(0, 2.25, 0), [], {}, not headless, Tuning.f("cover.column_hp_mul"))
@@ -414,6 +425,9 @@ func _cover() -> void:
 			c.topples = 4.5 / 0.64 >= Tuning.f("cover.topple_ratio")
 			c.solid_rubble = true
 			columns.append(c)
+	Breakable.warm("ac_column", true)
+	if trial_room:
+		return
 	var wx := Tuning.f("court.low_wall_x_m")
 	for sx in [-1.0, 1.0]:
 		var w := Breakable.make(self, "ac_low_wall", "stone", Vector3(sx * wx, 0, 0), PI / 2.0, _box(Vector3(3.1, 0.92, 0.6)), Vector3(0, 0.46, 0), [], {}, not headless, Tuning.f("cover.wall_hp_mul"))
@@ -422,7 +436,6 @@ func _cover() -> void:
 		w.solid_rubble = true
 		low_walls.append(w)
 	# (Headless too: the rubble is cover on the host, and a cold first fall costs ~0.6 s of shape making in one step.)
-	Breakable.warm("ac_column", true)
 	Breakable.warm("ac_low_wall", true)
 
 

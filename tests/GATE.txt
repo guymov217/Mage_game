@@ -109,3 +109,15 @@ test_cloth_hat
 test_cloth_determinism
 test_cloth_readability
 # (test_cloth_budget: a timing suite, run alone on a quiet machine)
+test_trial_audio
+test_trial_bodies
+test_trial_bosses
+test_trial_chapter
+test_trial_disassembly
+test_trial_entry
+test_trial_fold_map
+test_trial_foldling_surface
+test_trial_ink_trace
+test_trial_joints
+test_trial_ordinary
+test_trial_spells

@@ -242,6 +242,10 @@
   "duel.max_walls": {"value": 2, "doc": "בדיקת חורים: הסתגרות מאחורי חומות"},
   "duel.max_summons": {"value": 2, "doc": "בדיקת חורים: זימונים בלי גבול"},
   "duel.loose_pieces_cap": {"value": 220, "doc": "החלטות על פיזיקה והרס"},
+  "creature.ink.accuracy_minus": {"value": 0.1, "doc": "הבסטיארי הקסום: טיפות דיו (התזה על השרביט מלכלכת את קו האור, והדיוק יורד ב-0.1)"},
+  "creature.ink.accuracy_s": {"value": 5.0, "doc": "הבסטיארי הקסום: טיפות דיו (למשך 5 שניות; התזה נוספת מרעננת את הזמן ולא מוסיפה)"},
+  "creature.cap_per_wizard": {"value": 6, "doc": "סיכוני איזון: זימון יתר (תקרה של 6 יצורים לקוסם)"},
+  "creature.cap_arena": {"value": 24, "doc": "סיכוני איזון: זימון יתר (24 בזירה; יצור חדש מעבר לתקרה מפרק את הישן ביותר)"},
 
   "feel.hitstop_ms": {"value": [40, 60], "doc": "היד מרגישה את הקסם"},
 
@@ -368,6 +372,9 @@
   "court.size_z_m": {"value": 16, "impl": true, "doc": "חצר הדו-קרבות: the courtyard's inner depth (z)"},
   "court.wall_h_m": {"value": 4.0, "impl": true, "doc": "חצר הדו-קרבות: the perimeter's height"},
   "court.column_x_m": {"value": 3.0, "impl": true, "doc": "חצר הדו-קרבות: columns at (+-x, +-z)"},
+  "court.trial_column_z_m": {"value": 6.4, "impl": true, "doc": "מבחני האקדמיה: side cover outside the bosses' central lane"},
+  "court.trial_ambient_energy": {"value": 0.74, "impl": true, "doc": "מבחני האקדמיה: open practice lane, cool sky fill"},
+  "court.trial_fill_energy": {"value": 0.72, "impl": true, "doc": "מבחני האקדמיה: warm light on the wizard and creatures"},
   "court.column_z_m": {"value": 3.5, "impl": true, "doc": "חצר הדו-קרבות: columns at (+-x, +-z)"},
   "court.low_wall_x_m": {"value": 3.5, "impl": true, "doc": "חצר הדו-קרבות: the two low walls at (+-x, 0), across the line between the spawns"},
   "court.fountain_r_m": {"value": 1.4, "impl": true, "doc": "חצר הדו-קרבות: the fountain basin's radius"},

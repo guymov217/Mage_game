@@ -1,0 +1,17 @@
+{
+  "hostile_speed": {"value": 8.5, "doc": "הבסטיארי הקסום: dodgeable returned spells, metres per second", "impl": true},
+  "hostile_radius": {"value": 0.145, "doc": "הבסטיארי הקסום: swept enemy shot radius in metres", "impl": true},
+  "arc_gravity": {"value": 9.81, "doc": "דקדוק הקסמים: gravity of a lob in metres per second squared", "impl": true},
+  "homing_turn": {"value": 1.55, "doc": "קסמים עוקבים: maximum angular tracking speed in radians per second", "impl": true},
+  "star_pull": {"value": 16.0, "doc": "הבסטיארי הקסום: star grain lateral acceleration at two metres", "impl": true},
+  "bolt_core": {"value": 0.34, "doc": "הסיומים: fraction of contact radius occupied by the Bolt body", "impl": true},
+  "box_restitution": {"value": 0.76, "doc": "קיפולית: speed retained when a stone chunk bounces off folded plies", "impl": true},
+  "beam_core": {"value": 0.18, "doc": "הסיומים: visible core radius as a share of the beam width", "impl": true},
+  "gravel_kg": {"value": 0.08, "doc": "הבסטיארי הקסום: carried weight per contact with Earth grit", "impl": true},
+  "shard_kg": {"value": [0.16, 0.34, 0.46], "doc": "הבסטיארי הקסום: stone/shard mass in kg by cast size", "impl": true},
+  "cone_degrees": {"value": 49.0, "doc": "הסיומים: Burst half-angle in degrees", "impl": true},
+  "pulse_s": {"value": 0.33, "doc": "הבסטיארי הקסום: held beam, field and aura impact interval in seconds", "impl": true},
+  "beam_power": {"value": 0.44, "doc": "הסיומים: fraction of cast power per sustained contact", "impl": true},
+  "rune_cap": {"value": 4, "doc": "הסיומים: active traps per trial wizard", "impl": true},
+  "fragment_s": {"value": 3.0, "doc": "הבסטיארי הקסום: lodged and loose spell matter lifetime in seconds", "impl": true}
+}

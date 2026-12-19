@@ -15,6 +15,7 @@ const CASTER_LAYER_FIRST := 18
 const ALL_LAYERS := 0xFFFFF
 
 var wizard: Wizard
+var creature_ray: Callable
 var yaw := 0.0                  # where it looks, round the vertical (the wizard's convention: forward = (sin, 0, cos))
 var pitch := 0.0                # and up (+) or down (-), radians
 var frozen := false             # a stroke is being drawn: the mouse does not turn it
@@ -156,7 +157,7 @@ func aim_hit() -> Dictionary:
 	var dir := -global_transform.basis.z
 	var to := from + dir * Tuning.f("aim.max_range_m")
 	var q := PhysicsRayQueryParameters3D.create(from, to, VoxelPart.LAYER_WORLD | VoxelPart.LAYER_BODY | Breakable.LAYER_RUBBLE, own_rids())
-	var hit := get_world_3d().direct_space_state.intersect_ray(q)
+	var hit: Dictionary = creature_ray.call(from, to) if creature_ray.is_valid() else get_world_3d().direct_space_state.intersect_ray(q)
 	if hit.is_empty():
 		return {"point": to, "normal": -dir, "collider": null}
 	return {"point": hit.position, "normal": hit.normal, "collider": hit.collider}

@@ -2,11 +2,20 @@ extends Node
 ## Ordan's entry point (scenes/main.tscn).
 ##   (no args)          the Academy courtyard (build step 1: a robed wizard stands, a click fells a column);
 ##                      ORDAN_MAP=library: the Great Library instead (also scenes/library.tscn)
+##   -- --trials [id]   single-player Academy trials. B switches between the trials and the home room (the courtyard,
+##                      or the ORDAN_MAP room)
 ##   -- --test a,b,c    the physics gate: tests/runner.gd runs res://tests/test_*.gd whose names contain a, b or c
 ##   -- --probe name    res://tests/<name>.gd as a scene (shots, determinism hashes); quits 2 if it does not load
 ##   ORDAN_MAP=destruction_room   the destruction test room (docs/tech/destruction.md section 17) instead of the courtyard
 ##   -- --hub           the academy hub (AcademySession: walk to the great hall to find a duel)
 ## Never builds Wrecksmith's Arena, Match, Hud or menus.
+
+const TrialIndex = preload("res://scripts/creatures/trial_index.gd")
+const TrialView = preload("res://scripts/creatures/trial_view.gd")
+var _court: Courtyard
+var _map: Node3D                # the ORDAN_MAP room (DestructionRoom or GreatLibrary) when it is the home room
+var _trial: CreatureDirector
+var _changing := false
 
 func _ready() -> void:
 	var args := OS.get_cmdline_user_args()
@@ -31,13 +40,90 @@ func _ready() -> void:
 			return
 		add_child(scr.new())
 		return
-	if args.has("--hub"):
+	if args.has("--hub"):   # the academy hub owns its scenes and keys (AcademySession); B does not switch to the trials there
 		AcademySession.start(self, DisplayServer.get_name() == "headless")
 		return
-	if OS.get_environment("ORDAN_MAP") == "destruction_room":
-		DestructionRoom.open(self, DisplayServer.get_name() == "headless")
+	var trial_flag := args.find("--trials")
+	if trial_flag >= 0:
+		var id := args[trial_flag + 1] if trial_flag + 1 < args.size() else "ink_drops"
+		var idx := CreatureDirector.index_of("foldling_crane" if id == "ink_and_paper" else id)
+		if idx == -1:
+			push_error("Unknown trial " + id)
+			get_tree().quit(2)
+			return
+		_open(idx, id == "ink_and_paper")
+	else:
+		_open(-1)
+
+
+func _open(index: int, mixed := false) -> void:
+	# Dispose the previous court before attaching the new world's Combat,
+	# Matter and HitQueue singletons. No queued missile or wound crosses rooms.
+	_trial = null
+	if is_instance_valid(_court):
+		_court.free()
+	if is_instance_valid(_map):
+		_map.free()
+	_court = null
+	_map = null
+	var headless := DisplayServer.get_name() == "headless"
+	if index >= 0:
+		_trial = CreatureDirector.open(self,index,headless,mixed)
+		_court = _trial.yard
+	elif OS.get_environment("ORDAN_MAP") == "destruction_room":
+		_map = DestructionRoom.open(self, headless)
+	elif OS.get_environment("ORDAN_MAP") == "library":   # the Great Library (scripts/ordan/maps/library.gd); the courtyard stays the default
+		_map = GreatLibrary.open(self, headless)
+	else:
+		_court = Courtyard.open(self,headless)
+		if not headless:
+			var prompt := Label.new()
+			prompt.text = "B   ·   " + str(TrialView.strings().get("Academy trials","Academy trials"))
+			prompt.add_theme_font_override("font",OrdanFonts.name_font())
+			prompt.add_theme_font_size_override("font_size",21)
+			prompt.add_theme_constant_override("outline_size",5)
+			prompt.add_theme_color_override("font_color",Color("eace94"))
+			prompt.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+			_court.hud.add_child(prompt)
+			prompt.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+			prompt.offset_left = -460
+			prompt.offset_right = -28
+			prompt.offset_top = 24
+			prompt.offset_bottom = 60
+	_changing = false
+
+
+func _unhandled_key_input(ev: InputEvent) -> void:
+	if _changing or not (is_instance_valid(_court) or is_instance_valid(_map)) or not ev is InputEventKey or not ev.pressed or ev.echo:
 		return
-	if OS.get_environment("ORDAN_MAP") == "library":   # the Great Library (scripts/ordan/maps/library.gd); the courtyard stays the default
-		GreatLibrary.open(self, DisplayServer.get_name() == "headless")
+	var next := -1
+	var mixed := false
+	if ev.keycode == KEY_B or ev.physical_keycode == KEY_B:
+		next = 0 if _trial == null else -1
+	elif _trial != null:
+		var step := 0
+		match ev.keycode:
+			KEY_TAB:
+				if _trial.drawing():
+					return
+				var book := TrialIndex.new()
+				book.director = _trial
+				book.chosen.connect(_open, CONNECT_DEFERRED)
+				add_child(book)
+				get_viewport().set_input_as_handled()
+				return
+			KEY_PAGEUP: step = -1
+			KEY_PAGEDOWN: step = 1
+			KEY_HOME: mixed = _trial.mixed
+			KEY_ENTER, KEY_KP_ENTER:
+				if not _trial.finished:
+					return
+				mixed = _trial.mixed if not _trial.victory else (not _trial.mixed and _trial.room == CreatureDirector.index_of("foldling_crane"))
+				step = int(_trial.victory and not mixed)
+			_: return
+		next = wrapi(_trial.room+step,0,CreatureDirector.encounters().size())
+	else:
 		return
-	Courtyard.open(self, DisplayServer.get_name() == "headless")
+	_changing = true
+	get_viewport().set_input_as_handled()
+	_open.call_deferred(next, mixed)
