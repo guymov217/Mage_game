@@ -1775,7 +1775,7 @@
      "up_m": 1.95,
      "back_m": 1.2,
      "look_up_m": 0.45,
-     "fov": 17.0
+     "fov": 32.0
     },
     "foe_eye": {
      "eye_h_m": 1.6,
@@ -1796,7 +1796,6 @@
     "bottom_px": 40
    },
    "after_hold_frames": 50,
-   "cut_foe_after_s": 1.2,
    "react": {
     "fire": {
      "up": 0.0,
@@ -1833,7 +1832,7 @@
    },
    "labels": {
     "rshoulder": "over the caster's shoulder",
-    "rfoe": "the foe's own camera (12 m from the caster)"
+    "foe_eye": "the foe's eye (12 m from the caster)"
    },
    "set": {
     "sky_top": "#03050d",
@@ -1920,9 +1919,10 @@
     "lift_m": 0.4,
     "k": 40.0,
     "c": 11.0
-   }
+   },
+   "pov_s": 2.0
   },
-  "doc": "lab: the Rune lab's stage. The foe (the dummy wizard) stands on his duel spawn, duel.spawn_distance_m (12 m) from the caster; the rune is carved foe_start_m (1.5 m) in front of him on the caster's aim; it waits ~2.1 s (a full 2 s breath) and he steps onto it and trips it. Stills per beat (caps: [beat, frames after, camera]): rq the 3/4 lab view; foe_eye the foe's eye (1.6 m high, where he stands, pitched down to hold the rune and the caster; the dummy hidden for it); eye_8m an eye 1.6 m high 8 m from the rune on the caster's line (bible 4.5: readable within 8 m); caster_mag the caster's own magister camera (the rune ~14 m from it). The reel: over the caster's shoulder (rshoulder: a long lens, the rune ~13% of the frame's width), cut cut_foe_after_s into the wait to the foe's own magister camera for the trigger and the burst (his kick and shake, bible 6.2). The body's reaction until the knockback work lands (bible 6.1/6.4 stand-in): for s seconds after the burst every body part takes an extra up and outward acceleration (m/s2) against his support spring: air and telekinesis raise him 0.3-0.5 m (fall_s: off his feet first, Fighter.fall, so the accelerations lift the whole body), water and earth heave him, fire makes him recoil, ice barely moves him (the crust grips his boots); telekinesis lifts and holds him lift_m over where he stood while the lens holds (float_tk: a damped spring, k per s2 and c per s, his weight carried). set: the night academy round the lab (sky, halls and towers beyond the wall, columns by the lane, torches on the wall) react_watch_s: how long after the reaction's push the lab keeps measuring the trunk's rise (the REACT print).",
+  "doc": "lab: the Rune lab's stage. The foe (the dummy wizard) stands on his duel spawn, duel.spawn_distance_m (12 m) from the caster; the rune is carved foe_start_m (1.5 m) in front of him on the caster's aim; it waits ~2.1 s (a full 2 s breath) and he steps onto it and trips it. Stills per beat (caps: [beat, frames after, camera]): rq the 3/4 lab view; foe_eye the foe's eye (1.6 m high, where he stands, pitched down to hold the rune and the caster; the dummy hidden for it); eye_8m an eye 1.6 m high 8 m from the rune on the caster's line (bible 4.5: readable within 8 m); caster_mag the caster's own magister camera (the rune ~14 m from it). The reel: over the caster's shoulder (rshoulder: a long lens, the rune ~15% of the frame's width) for the carve, the wait and the foe's walk; at the trigger a pov_s insert from the foe's eye (the foe_eye pose, his body not drawn; his camera kicked and shaken, bible 6.2); then back over the caster's shoulder for his reaction and the aftermath. The body's reaction until the knockback work lands (bible 6.1/6.4 stand-in): for s seconds after the burst every body part takes an extra up and outward acceleration (m/s2) against his support spring: air and telekinesis raise him 0.3-0.5 m (fall_s: off his feet first, Fighter.fall, so the accelerations lift the whole body), water and earth heave him, fire makes him recoil, ice barely moves him (the crust grips his boots); telekinesis lifts and holds him lift_m over where he stood while the lens holds (float_tk: a damped spring, k per s2 and c per s, his weight carried). set: the night academy round the lab (sky, halls and towers beyond the wall, columns by the lane, torches on the wall) react_watch_s: how long after the reaction's push the lab keeps measuring the trunk's rise (the REACT print).",
   "impl": true
  }
 }

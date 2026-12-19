@@ -7,10 +7,10 @@ extends "res://tests/vfx_bolts.gd"
 ##   VFX_SCENE=rune_matrix  per school: rune_<school>_<carve|wait|trigger|burst|aftermath> (the 3/4 lab view) and the
 ##                          read: foe_wait, foe_burst (the foe's own eye), wait_8m (8 m off), caster_wait (the caster's
 ##                          magister camera, ~14 m); a GLYPH line per still: the glyph's size on the screen
-##   VFX_SCENE=rune_reel    (video) per school ~6 s: over the caster's shoulder the cast, carve and wait; cut to the foe's
-##                          own camera for the end of the wait, the trigger, the burst (hitstop, his camera's kick and
-##                          shake, his body's reaction) and the aftermath; captioned with the spell's name (one clip per
-##                          run, ONLY=fire ... telekinesis, joined by tools/vfx_rune_edit.py)
+##   VFX_SCENE=rune_reel    (video) per school ~6 s: over the caster's shoulder the cast, carve, wait and the foe's walk;
+##                          a 2 s insert from the foe's eye for the trigger and the burst (hitstop, his camera's kick and
+##                          shake); back over the shoulder for his body's reaction and the aftermath; captioned with the
+##                          spell's name (one clip per run, ONLY=fire ... telekinesis, joined by tools/vfx_rune_edit.py)
 ## Every scene writes rune_names.json (the names from the grammar's own builder) into SHOT_DIR, and prints per rune a COST
 ## line (its peak cubes, voxels, draw calls, lights, decals per beat; the overdraw at the foe's 12 m).
 ## ONLY=fire,ice: just these moments. SKIP_EXISTING=1: tiles already in SHOT_DIR are not shot again.
@@ -359,7 +359,7 @@ func _respawn_dummy() -> void:
 # ------------------------------------------------------------------------------------------------ cameras and captions
 
 func _pose(c: Camera3D, which: String, m: Dictionary) -> void:
-	if not which in ["rq", "rq_wide", "rshoulder", "rfoe", "foe_eye", "eye_8m", "caster_mag"]:
+	if not which in ["rq", "rq_wide", "rshoulder", "foe_eye", "eye_8m", "caster_mag"]:
 		super._pose(c, which, m)
 		return
 	var cams: Dictionary = _rl.cams
@@ -378,17 +378,12 @@ func _pose(c: Camera3D, which: String, m: Dictionary) -> void:
 			look = o + Vector3(0, float(cc.look_up_m), float(cc.get("look_back_m", 0.0)))
 			fov = float(cc.fov)
 		"rshoulder":
-			# over the caster's wand shoulder, a long lens down the lane: the rune ~13% of the frame's width
+			# over the caster's wand shoulder, a long lens down the lane: the rune ~15% of the frame's width
 			var cc: Dictionary = cams.rshoulder
 			var cp := caster.global_position
 			eye = Vector3(cp.x + float(cc.side_m), float(cc.up_m), cp.z + float(cc.back_m))
 			look = o + Vector3(0, float(cc.look_up_m), 0)
 			fov = float(cc.fov)
-		"rfoe":
-			# the foe's own magister camera as the game places it (behind and above him, looking at his foe)
-			var mp := magister_pose(dummy, caster.global_position)
-			eye = mp[0]
-			look = mp[1]
 		"foe_eye":
 			# the foe's eye where he stands (1.6 m), looking at the caster, pitched down to hold the rune in front of him
 			var cc: Dictionary = cams.foe_eye
@@ -424,20 +419,31 @@ func _pose(c: Camera3D, which: String, m: Dictionary) -> void:
 	c.fov = fov
 
 
-## The video's cut: from the caster's shoulder to the foe's own camera, cut_foe_after_s into the wait. From here the
-## camera is the victim's: the burst kicks and shakes it (bible 6.2).
+## The video's cuts: over the caster's shoulder (the carve, the wait, the foe walking onto it), then the foe's POV insert
+## from the trigger for pov_s (his eye 1.6 m high where he stood, his body not drawn: the trigger's flare and the burst
+## in his face, his camera kicked and shaken, bible 6.2), then back over the caster's shoulder for his reaction and the
+## aftermath.
 func _video_step(m: Dictionary) -> void:
 	var r: RuneFx = ms.get("rune")
-	if r != null and not bool(ms.cut) and r.carved_f > 0 and _fx_f() >= r.carved_f + int(round(float(_rl.cut_foe_after_s) * SpellFx.FPS)):
+	var fx := _first_fx()
+	if r != null and not bool(ms.cut) and r.trig_f > 0:
 		ms.cut = true
-		m["cam"] = "rfoe"
+		m["cam"] = "foe_eye"
 		m.erase("pose")
-		_pose(cam, "rfoe", m)
-		var fx := _first_fx()
+		dummy.visible = false
 		if fx != null:
 			fx.view = "victim"
-		_cap_sub.text = String((_rl.labels as Dictionary).rfoe)
-		print("CAM rfoe at frame %d" % _frames)
+		_cap_sub.text = String((_rl.labels as Dictionary).foe_eye)
+		print("CAM foe_eye at frame %d" % _frames)
+	elif r != null and bool(ms.cut) and not bool(ms.get("back", false)) and _fx_f() >= r.trig_f + int(round(float(_rl.pov_s) * SpellFx.FPS)):
+		ms.back = true
+		m["cam"] = "rshoulder"
+		m.erase("pose")
+		dummy.visible = true
+		if fx != null:
+			fx.view = ""
+		_cap_sub.text = String((_rl.labels as Dictionary).rshoulder)
+		print("CAM rshoulder at frame %d" % _frames)
 	super._video_step(m)
 
 
