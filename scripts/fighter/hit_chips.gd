@@ -517,10 +517,17 @@ static func _mark(part: VoxelPart, gone: Array, sp: Dictionary) -> void:
 	var edge_k := float(sp.get("edge_k", 0.0))
 	var tint := _tint(String(sp.get("tint", "none")))
 	var wall_k := float(sp.get("wall_k", 0.0))
+	# The rings out from the opening: the edge (one ring, when the shape has one: fire's ember), the lip (chip.rim_rings), the walls.
+	var plan := []
+	if edge.a > 0.0 and edge_k > 0.0:
+		plan.append([edge, edge_k])
+	for k in Tuning.i("chip.rim_rings"):
+		plan.append([rim, rim_k])
+	if wall_k > 0.0 and tint.a > 0.0:
+		plan.append([tint, wall_k])
 	var seen := {}
 	for i in gone:
 		seen[int(i)] = true
-	var rings := []
 	var front := gone.duplicate()
 	var gx := part.grid.x
 	var gy := part.grid.y
@@ -529,10 +536,12 @@ static func _mark(part: VoxelPart, gone: Array, sp: Dictionary) -> void:
 	var al := part.alive
 	var nf := part.fx.size()
 	var pfx := part.fx
-	var pbone := part.bone
 	var pfy := part.fy
 	var pfz := part.fz
-	for ring in Tuning.i("chip.rim_rings") + (1 if wall_k > 0.0 and tint.a > 0.0 else 0):
+	var pbone := part.bone
+	var ft: Dictionary = part.fine.get("tint", {}) if not part.fine.is_empty() else {}
+	var touched := []
+	for ring in plan.size():
 		var nxt := []
 		for i in front:
 			var ii := int(i)
@@ -551,22 +560,12 @@ static func _mark(part: VoxelPart, gone: Array, sp: Dictionary) -> void:
 				if j >= 0 and al[j] != 0 and not seen.has(j):
 					seen[j] = true
 					nxt.append(j)
-		rings.append(nxt)
 		front = nxt
-	var ft: Dictionary = part.fine.get("tint", {}) if not part.fine.is_empty() else {}
-	var touched := []
-	for ring in rings.size():
-		var col := rim
-		var k := rim_k
-		if ring == 0 and edge.a > 0.0 and edge_k > 0.0:
-			col = edge
-			k = edge_k
-		elif ring >= Tuning.i("chip.rim_rings"):
-			col = tint
-			k = wall_k
+		var col: Color = plan[ring][0]
+		var k: float = plan[ring][1]
 		if col.a <= 0.0 or k <= 0.0:
 			continue
-		for j in rings[ring]:
+		for j in nxt:
 			# (Bone keeps more of its own ivory: it shows in the wound.)
 			var kk := k * (0.5 if pbone[j] != 0 else 1.0)
 			part.colors[j] = _mix(part.colors[j], col, kk)
@@ -609,11 +608,9 @@ static func _dim(f: Fighter) -> void:
 			continue
 		var fine: Dictionary = (p as VoxelPart).fine
 		var mi = fine.get("wmi")
-		if mi != null and is_instance_valid(mi) and fine.get("dimmed") != mi:
-			fine["dimmed"] = mi
+		if mi != null and is_instance_valid(mi):
 			(mi as GeometryInstance3D).set_instance_shader_parameter("bare_glow", g)
-		if fine.get("inner_on", false) and not fine.get("inner_dim", false):
-			fine["inner_dim"] = true
+		if fine.get("inner_on", false):
 			for k in ["mi", "far_mi", "jaw_mi"]:
 				var o = fine.get(k)
 				if o != null and is_instance_valid(o):
@@ -739,6 +736,8 @@ static func crumbs(out: Dictionary, dt: float) -> int:
 		if not is_instance_valid(p) or (r.voxels as Array).is_empty():
 			continue
 		var part := p as VoxelPart
+		if part.fighter is Fighter:
+			_dim(part.fighter as Fighter)   # (a burn's wound is drawn as dim as a blow's)
 		var lps := part.local_positions()
 		var id: int = (p as Object).get_instance_id()
 		for v: Dictionary in r.voxels:

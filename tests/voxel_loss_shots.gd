@@ -15,6 +15,7 @@ var label: Label
 var key: OmniLight3D
 
 const LANE_CLEAR_M := 1.8   # (render only) the duel lane's distance beyond the fountain's basin
+const FAR_STAND_M := 4.0    # (render only) where the far tile's camera stands (its view narrowed to the duel distance's)
 const SCHOOL_KIND := {"burn": "burn", "blunt": "blunt", "push": "push", "stab": "stab", "cut": "cut"}
 
 
@@ -156,7 +157,7 @@ func _sheet() -> void:
 			# (The impact in the part's own frame: the wizard sways and staggers before the close-up.)
 			spots.append([p, p.global_transform.affine_inverse() * (ad[0] as Vector3), p.global_transform.basis.orthonormalized().inverse() * (ad[1] as Vector3)])
 			out.append("%s\t%s\t%s\t%.1f\t%.1f\t%d\t%d\t%s" % [school, ["light", "medium", "heavy"][k], kind, r.J, r.dmg, r.n, r.chips, r.shape])
-		await _frames(12)
+		await _frames(18)
 		for k in 3:
 			var sp: VoxelPart = spots[k][0]
 			_close(sp.global_transform * (spots[k][1] as Vector3), (sp.global_transform.basis.orthonormalized() * (spots[k][2] as Vector3)).normalized())
@@ -167,8 +168,11 @@ func _sheet() -> void:
 		var at1: Vector3 = s1.global_transform * (spots[1][1] as Vector3)
 		var d1: Vector3 = (s1.global_transform.basis.orthonormalized() * (spots[1][2] as Vector3)).normalized()
 		key.light_energy = 0.0
-		cam.fov = Tuning.f("camera.fov_deg")
-		cam.global_position = at1 - d1 * (Tuning.f("duel.spawn_distance_m") + Tuning.f("camera.distance_m")) + Vector3(0, Tuning.f("camera.height_m"), 0)
+		# (From FAR_STAND_M, its field of view narrowed so the wizard is as many pixels as from the duel camera's distance: the
+		# courtyard's walls stand nearer than that behind the sheet's wizards.)
+		var true_d := Tuning.f("duel.spawn_distance_m") + Tuning.f("camera.distance_m")
+		cam.fov = rad_to_deg(2.0 * atan(tan(deg_to_rad(Tuning.f("camera.fov_deg")) * 0.5) * FAR_STAND_M / true_d))
+		cam.global_position = at1 - d1 * FAR_STAND_M + Vector3(0, Tuning.f("camera.height_m") * FAR_STAND_M / true_d, 0)
 		cam.look_at(at1)
 		await _frames(2)
 		get_viewport().get_texture().get_image().save_png(shot_dir.path_join("sheet_%s_far.png" % school))
