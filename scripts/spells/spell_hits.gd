@@ -8,8 +8,8 @@ extends RefCounted
 ##   burn (or heat > 0)  Fire.add_spot "fire" at the contact (Fire.tick, run by Matter, chars the robe, then the flesh, to bone)
 ##   cold (heat < 0)     VoxelPart.frozen_until + a "frost" spot + Fighter.slow (the sapphire's rule, match.gd:4546)
 ##   wet, heat, charge   written into Matter on the part (Matter owns what they do together: douse, steam, freeze...)
-## Every blow carries a "chip" block: the voxels it takes at the point of impact, by its damage, the element's way (HitChips,
-## hooked in Fighter.apply_hit; Guy's order "every hit takes voxels"), and what Wrecksmith let go without a piece falls as one.
+## Every blow carries a "chip" block: the voxels it takes at the point of impact, by its damage, the element's way (HitChips:
+## before the blow the clothes' share, after it the chips; Guy's order "every hit takes voxels"; Fighter is not touched).
 ## Missiles are not hit here: they are Weapons and Combat computes their blows (task P3-2).
 ## Area hits (ev.radius_m > 0): ev.point is the centre; `area` gives each part its share as Throwables.blast does, and the
 ## blows go through HitQueue (at most one Fighter.apply_hit per fighter per physics step).
@@ -54,27 +54,14 @@ static func hit_dict(ev: HitEvent, part: VoxelPart, J := -1.0, face: Variant = n
 		dir = away.normalized() if away.length() > 0.001 else dir
 	var h := {"impulse": (ev.momentum() if J < 0.0 else J), "type": type, "hardness": hardness_of(ev.school),
 		"sharpness": sharpness_of(ev.school, type), "point": at, "dir": dir, "axis": dir, "crush": 0.0, "heavy": 0.0}
-	# Every hit takes voxels at the point of impact, by its damage, the element's way (HitChips; Guy's order). Only Ordan's
-	# blows carry this block: Wrecksmith's own never do.
-	h["chip"] = {"school": ev.school, "kind": ev.kind, "area": ev.radius_m > 0.0}
-	if type == "edge":
-		# A spell's edge is a blade across its flight (its line square to the way it moves, level), as long as the blow is
-		# strong (spell.cut_reach_m each way) and as thin as spell.cut_width_m: the cut opens where it struck. (With its line
-		# along the flight the cut's plane fell back on the part's own x, and it ran the length of the limb, far from the hit.)
-		var ax := dir.cross(Vector3.UP)
-		if ax.length() < 0.1:
-			ax = dir.cross(Vector3.RIGHT)
-		h["axis"] = ax.normalized()
-		var cr: Array = Tuning.arr("spell.cut_reach_m")
-		var reach := clampf(float(cr[0]) + float(cr[1]) * float(h.impulse), float(cr[0]), float(cr[2]))
-		h["blade"] = Vector3(Tuning.f("spell.cut_width_m"), reach, reach)
 	if ev.radius_m > 0.0:
 		var power := ev.momentum()
 		var crater: Array = Tuning.arr("spell.blast_crater_m")
 		h["blast"] = ev.point
-		h["blast_r"] = minf(float(crater[0]) + float(crater[1]) * power, Tuning.f("spell.blast_crater_max_m"))
+		h["blast_r"] = float(crater[0]) + float(crater[1]) * power
 		h["blast_power"] = power
 		h["blast_radius"] = ev.radius_m
+	h["chip"] = {"school": ev.school, "kind": ev.kind, "area": ev.radius_m > 0.0}   # (only Ordan's blows: HitChips)
 	if not ev.can_sever or not sever:
 		h["nosever"] = true   # (traps break but never sever; one spell severs at most one arm: Fighter.apply_hit)
 	return h
@@ -113,16 +100,15 @@ static func apply(ev: HitEvent, f: Fighter, part: VoxelPart, J := -1.0, face: Va
 		return {}
 	var h := hit_dict(ev, part, J, face, sever)
 	var res: Dictionary = {}
+	HitChips.before(f, part, h)   # (the clothes' share of the blow first: HitChips)
 	if float(h.impulse) > 0.0:
 		Knockback.on_hit(ev, f, part, float(h.impulse), h.point)   # (every hit pushes him: docs/tech/knockback.md; blasts: HitQueue.push_area)
-		var made0 := Chunk.made
 		res = f.apply_hit(part, h)
-		HitChips.rescue(res, h.dir)   # (a lump let go without a piece falls as one: nothing of him vanishes)
-		HitChips.finish(res, made0)   # (the pieces come off the element's way: frost shards read as ice, fire crumbs as char)
 		if ev.radius_m > 0.0 and f.alive and (part == f.torso or part == f.head) and float(h.impulse) >= Tuning.f("spell.blast_shock_min_J"):
 			f.blast_shock(part, float(h.impulse))   # (the shock goes through the trunk and the skull: Throwables.blast)
 	var at: Vector3 = h.point
 	res["side"] = element_side(ev, f, part, at)
+	HitChips.after(f, part, h, res)   # (every hit takes voxels at the point of impact, the element's way: HitChips)
 	return res
 
 
