@@ -765,6 +765,15 @@ static func crumbs(out: Dictionary, dt: float) -> int:
 	return made
 
 
+## (Tests and probes: back to the start - chipping on, no clothes hook, no crumbs waiting, no crumb pieces to spare - so a run's
+## result never depends on what ran before it.)
+static func reset() -> void:
+	on = true
+	cloth = Callable()
+	_tokens = 0.0
+	_pending.clear()
+
+
 ## (Tests: crumbs still waiting for a piece.)
 static func pending_voxels() -> int:
 	var n := 0
