@@ -140,6 +140,27 @@ func _build_menu(vs: Vector2) -> void:
 	var ids := menu_ids()
 	var gap := Tuning.f("title.menu_gap_px") * k()
 	var cy := vs.y * Tuning.f("title.menu_y_k")
+	# A soft pool of shade behind the words (no edge, never a panel: title_and_maker.md 2.3): the court's brass inlay
+	# and the lamps run under them in every shot, and the words stay the brightest thing there.
+	var pool := TextureRect.new()
+	pool.name = "MenuShade"
+	var g := Gradient.new()
+	g.set_color(0, Color(NIGHT, Tuning.f("title.menu_shade_a")))
+	g.set_color(1, Color(NIGHT, 0.0))
+	var gt := GradientTexture2D.new()
+	gt.gradient = g
+	gt.fill = GradientTexture2D.FILL_RADIAL
+	gt.fill_from = Vector2(0.5, 0.5)
+	gt.fill_to = Vector2(1.0, 0.5)
+	gt.width = 256
+	gt.height = 128
+	pool.texture = gt
+	pool.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	pool.stretch_mode = TextureRect.STRETCH_SCALE
+	pool.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	pool.size = Vector2(Tuning.f("title.menu_shade_w_px"), gap * float(ids.size()) * 1.7) * Vector2(k(), 1.0)
+	pool.position = Vector2(vs.x * 0.5 - pool.size.x * 0.5, cy - pool.size.y * 0.5)
+	root.add_child(pool)
 	for i in ids.size():
 		var id: String = ids[i]
 		var text := Loc.t(_label_for(id))

@@ -101,3 +101,4 @@ test_cloth_readability
 # (test_cloth_budget: a timing suite, run alone on a quiet machine)
 test_title_screen
 test_wizard_maker
+test_ordan_hub

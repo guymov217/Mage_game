@@ -224,6 +224,9 @@ func rebuild_now() -> void:
 		return
 	hub.respawn_player(look, "maker", false)
 	built_key = key
+	# (The wand's school light would tint the robe: his colours are judged in the room's own light, 5.2.)
+	if hub.wizard != null:
+		hub.wizard.tip_light_off = true
 	_exclude.clear()
 	if hub.wizard != null:
 		_collect(hub.wizard)
@@ -278,6 +281,8 @@ func cancel(force := false) -> void:
 
 
 func close() -> void:
+	if hub != null and is_instance_valid(hub) and hub.wizard != null and is_instance_valid(hub.wizard):
+		hub.wizard.tip_light_off = false
 	if cam != null and is_instance_valid(cam):
 		cam.current = false
 		cam.queue_free()

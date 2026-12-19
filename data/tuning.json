@@ -610,8 +610,10 @@
   "title.groove_hex": {"value": 15127464, "impl": true, "doc": "האקדמיה כתפריט: the logo's groove light #e6d3a8 (never a school colour, never the Ward)"},
   "title.groove_energy": {"value": 0.9, "impl": true, "doc": "האקדמיה כתפריט: the logo groove's emission (title_and_maker.md 2.2)"},
   "title.logo_fill": {"value": 0.25, "impl": true, "doc": "האקדמיה כתפריט: the warm fill on the logo's stone (title_and_maker.md 2.2: the groove carries the light, the stone stays stone)"},
-  "title.menu_outline_px": {"value": 6.0, "impl": true, "doc": "האקדמיה כתפריט: the menu words' soft dark edge, px at 900 high (title_and_maker.md 2.3)"},
-  "title.menu_outline_a": {"value": 0.55, "impl": true, "doc": "האקדמיה כתפריט: that edge's opacity"},
+  "title.menu_outline_px": {"value": 8.0, "impl": true, "doc": "האקדמיה כתפריט: the menu words' soft dark edge, px at 900 high (title_and_maker.md 2.3)"},
+  "title.menu_outline_a": {"value": 0.7, "impl": true, "doc": "האקדמיה כתפריט: that edge's opacity"},
+  "title.menu_shade_a": {"value": 0.55, "impl": true, "doc": "האקדמיה כתפריט: the soft shade behind the title's menu words, at its middle (title_and_maker.md 2.3; no edge, not a panel)"},
+  "title.menu_shade_w_px": {"value": 620.0, "impl": true, "doc": "האקדמיה כתפריט: that shade's width, px at 900 high"},
   "maker.panel_k": {"value": 0.3, "impl": true, "doc": "האקדמיה כתפריט: the maker's column, a share of the screen's width (title_and_maker.md 5.1)"},
   "maker.panel_min_px": {"value": 400.0, "impl": true, "doc": "האקדמיה כתפריט: the maker's column at least, px at 900 high (480 at 1080)"},
   "maker.panel_max_px": {"value": 533.0, "impl": true, "doc": "האקדמיה כתפריט: the maker's column at most, px at 900 high (640 at 1080)"},
@@ -641,5 +643,6 @@
   "robing.dais_h_m": {"value": 0.12, "impl": true, "doc": "האקדמיה כתפריט: the robing dais's height (title_and_maker.md 3.2)"},
   "robing.mirror_roughness": {"value": 0.15, "impl": true, "doc": "האקדמיה כתפריט: the mirror glass's roughness: a dim reflection (title_and_maker.md 3.2)"},
   "robing.sconce_energy": {"value": 0.6, "impl": true, "doc": "האקדמיה כתפריט: the two candle sconces at the mirror (title_and_maker.md 3.2)"},
-  "robing.dais_lamp_energy": {"value": 1.6, "impl": true, "doc": "האקדמיה כתפריט: the one warm shadowed lamp over the dais (title_and_maker.md 3.2)"}
+  "robing.dais_lamp_energy": {"value": 1.6, "impl": true, "doc": "האקדמיה כתפריט: the one warm shadowed lamp over the dais (title_and_maker.md 3.2)"},
+  "robing.front_lamp_energy": {"value": 1.0, "impl": true, "doc": "האקדמיה כתפריט: the fitting light by the robing room's door, lighting the dais from the front (title_and_maker.md 3.2)"}
 }

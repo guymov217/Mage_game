@@ -40,6 +40,7 @@ var wand_wood := Color(-1, -1, -1)   # his wand's drawn wood (his look's; < 0: t
 var hat: WizardHat             # his hat (WizardLook.dress)
 var hands := {}                # his hands drawn smooth with fingers over the forearms' cells (WizardLook.put_hands)
 var _tip_light: OmniLight3D
+var tip_light_off := false     # the wand's light out (the maker's preview: his colours judged in the room's light only)
 var mana_glow := 1.0                 ## the share of the wand-tip glow his mana gives (set_mana_glow)
 var _wand: Weapon                # the wand he was given (kept when it leaves his hand: still drawn round)
 var _wand_draw: Node3D           # the wand drawn smooth and round over the weapon's voxels (never a stack of cubes)
@@ -301,7 +302,7 @@ func _update_glow() -> void:
 	if _tip_light == null:
 		return
 	var has_wand: bool = held_wand() != null and f.alive
-	_tip_light.visible = has_wand
+	_tip_light.visible = has_wand and not tip_light_off
 	_tip_orb.visible = has_wand
 	if has_wand:
 		var p := tip()

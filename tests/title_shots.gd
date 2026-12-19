@@ -218,4 +218,4 @@ func _film() -> void:
 		var f := get_viewport().gui_get_focus_owner()
 		if f is Button:
 			(f as Button).pressed.emit())                       # Quit to the title
-	a.call(60.0, _quit)
+	a.call(58.5, _quit)

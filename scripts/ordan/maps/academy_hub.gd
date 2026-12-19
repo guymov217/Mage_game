@@ -763,6 +763,9 @@ func _robing_room() -> void:
 		# The one shadowed lamp, over the dais (hud_hub.md B10's budget), and the window's warm glow from outside.
 		_lamp(self, HubKit.at(ROBING_DAIS.x, ROBING_DAIS.y, 3.3), Color(1.0, 0.76, 0.5), Tuning.f("robing.dais_lamp_energy"), 5.5, true)
 		_lamp(self, HubKit.at(ROBING_X.y - 1.5, ROBING_Y.y + 0.9, 2.4), Color(1.0, 0.66, 0.36), 0.8, 4.0)
+		# The fitting light: a warm lamp high by the door that lights the dais from the front (the robe's own colour
+		# reads in the mirror and the maker's view, not the moon's blue ambient), unshadowed.
+		_lamp(self, HubKit.at(ROBING_X.x + 1.2, ROBING_DAIS.y, 2.9), Color(1.0, 0.82, 0.62), Tuning.f("robing.front_lamp_energy"), 5.0)
 		var probe := ReflectionProbe.new()
 		probe.name = "RobingProbe"
 		probe.update_mode = ReflectionProbe.UPDATE_ONCE
