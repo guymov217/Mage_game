@@ -991,10 +991,10 @@
    "flow_step": 4,
    "rod": {
     "on": true,
-    "width_k": 0.5,
+    "width_k": 0.3,
     "c_in": "core",
     "c_out": "accent",
-    "energy": 0.8,
+    "energy": 0.5,
     "energy_strike": 1.8,
     "centre_k": 1.0,
     "matter": 0,
@@ -1004,16 +1004,16 @@
    "sheath": {
     "on": true,
     "mode": "strip",
-    "width_k": 0.42,
+    "width_k": 0.3,
     "pattern": 4,
     "c_a": "edge",
     "c_b": "accent",
     "c_c": "core",
-    "energy": 0.55,
+    "energy": 0.22,
     "cover": 1.0,
     "vox": 0,
     "pk": [
-     0.13,
+     0.15,
      0.18,
      1.0,
      0.006
@@ -1023,13 +1023,13 @@
    },
    "body": {
     "kind": "facets",
-    "pitch_m": 0.13,
+    "pitch_m": 0.15,
     "shard_vox": 2,
     "cap_vox": 1,
     "cap_up_k": 0.35,
     "cap_fwd_k": 0.25,
     "e": [
-     1.1,
+     0.95,
      0.9,
      1.6
     ],
@@ -1236,7 +1236,7 @@
     "count": 12
    }
   },
-  "doc": "bible 4.3 ice = a beam of white-blue facet segments (0.1 m) that freeze where they touch (frost crawls out from the contact); 2.2 ice: still, crisp, straight; two-tone facets, hard dark edges, star glints that hang 0.4 s, vapour sinks; beam fix round 2 (the ladder, bible 2.3 step 2 = L* 74 +-4): the frost beam measured L* 57-66 (lab camera, sustain), the grey step of air (62-66) and telekinesis (58): the facets' energy body.e[0] 0.42 -> 1.1 lifts it to L* 72 with 0.3% over L* 95; the accent cap body.e[1] 0.5 -> 0.9 only (at 1.1 the pale caps clipped: 5.7% over 95)",
+  "doc": "bible 4.3 ice = a beam of white-blue facet segments (0.1 m) that freeze where they touch (frost crawls out from the contact); 2.2 ice: still, crisp, straight; two-tone facets, hard dark edges, star glints that hang 0.4 s, vapour sinks; beam fix round 2 (the ladder, bible 2.3 step 2 = L* 74 +-4): the frost beam measured L* 57-66 (lab camera, sustain), the grey step of air (62-66) and telekinesis (58): the facets' energy body.e[0] 0.42 -> 1.1 lifts it to L* 72 with 0.3% over L* 95; the accent cap body.e[1] 0.5 -> 0.9 only (at 1.1 the pale caps clipped: 5.7% over 95); beam fix round 3 (the critic: a smooth continuous laser with faint dashes beside it): the rod drawn over the shards read as one cyan bar, so rod.width_k 0.5 -> 0.3 and its energy 0.8 -> 0.5 (a thin core); the shards' pitch 0.13 -> 0.15 m (sheath.pk[0] with it) so a 0.05 m dark gap cuts every 0.1 m shard; the sheath hugs the shards (width_k 0.42 -> 0.3) and its rim and cut lines go dark (energy 0.55 -> 0.22: at 0.55 the edge colour glowed mid cyan and drew hollow wire boxes round the rod); with the rod thinner the shards carry the beam and it measured L* 78.9 (over the step's 78), so body.e[0] 1.1 -> 0.95",
   "impl": true
  },
  "vfx.beam.school.telekinesis": {
@@ -1662,9 +1662,13 @@
    "crop_px": [
     480,
     270
+   ],
+   "crop_tip_at": [
+    0.5,
+    0.22
    ]
   },
-  "doc": "lab: the beam lab's stage, cameras, holds and the reel. Each school's segment: foe_s of the foe's own view (his magister camera: the charge, the strike coming at him, the beam on his chest), then the side view as the beam follows the aim (within beam.follow_deg_per_s) from the dummy across the wood to the stone, the release, and tail_s of dissipation. Stills (reel_caps) come from the same run: a reference frame without the beam from each measuring camera (ref, foe_ref) so the lab can measure the beam's own pixels (vfx.beam.gate); foe tiles are also cropped 1:1 (crop_px) round the beam; wide stills look toward wide_look. A Breakable takes a blow every blow_every_s; the ray skips up to ray_skips loose chips; a contact still waits up to cap_wait_f frames for its surface; back_wall: a body for the stage's wall art (vfx_lab.gd sets it 3.5 m behind the targets), so a beam swept between targets stops on it",
+  "doc": "lab: the beam lab's stage, cameras, holds and the reel. Each school's segment: foe_s of the foe's own view (his magister camera: the charge, the strike coming at him, the beam on his chest), then the side view as the beam follows the aim (within beam.follow_deg_per_s) from the dummy across the wood to the stone, the release, and tail_s of dissipation. Stills (reel_caps) come from the same run: a reference frame without the beam from each measuring camera (ref, foe_ref) so the lab can measure the beam's own pixels (vfx.beam.gate); foe tiles are also cropped 1:1 (crop_px) with the caster's wand tip at crop_tip_at of the window (x, y as fractions: the caster near the top, the beam running down to the foe's own shoulders below; beam fix round 3: centred on the beam's midpoint the window fell off his screen's edge, and for earth onto the stone block beside him); wide stills look toward wide_look. A Breakable takes a blow every blow_every_s; the ray skips up to ray_skips loose chips; a contact still waits up to cap_wait_f frames for its surface; back_wall: a body for the stage's wall art (vfx_lab.gd sets it 3.5 m behind the targets), so a beam swept between targets stops on it",
   "impl": true
  },
  "vfx.beam.flower_cell_m": {

@@ -520,11 +520,18 @@ func _shoot(tile: String, crop: String) -> void:
 	if OS.get_environment("BEAM_DBG") != "":
 		print("SHOT %s cam=%s fwd=%s" % [tile, cap_cam.global_position, -cap_cam.global_basis.z])
 	var fx := (_seg_fx if scene == "reel" else _first_fx()) as BeamFx
+	await super._shoot(tile, "")
 	var centre := Vector2.ZERO
 	if fx != null and tile.contains("_foe_"):
-		# (the foe's crop: 1:1 pixels round the middle of the beam as he sees it, wand to contact)
-		centre = (cap_cam.unproject_position(fx.tip()) + cap_cam.unproject_position(fx.to)) * 0.5
-	await super._shoot(tile, "")
+		# (the foe's crop: 1:1 pixels from the caster's wand down the beam to his own shoulders. Beam fix round 3: centred
+		# on the beam's midpoint the window fell off his screen's edge (the contact is right in front of his camera) and,
+		# for earth, onto the stone block beside him; it was also projected before super._shoot had put the capture
+		# camera on him, through the previous still's camera. The wand tip at crop_tip_at of the window frames the
+		# caster, the beam and him)
+		var cp0: Array = _bl.crop_px
+		var at: Array = _bl.crop_tip_at
+		var tip_px := cap_cam.unproject_position(fx.tip())
+		centre = tip_px + Vector2((0.5 - float(at[0])) * float(cp0[0]), (0.5 - float(at[1])) * float(cp0[1]))
 	if shot_dir == "":
 		return
 	if tile.contains("_foe_") and fx != null:
@@ -532,8 +539,8 @@ func _shoot(tile: String, crop: String) -> void:
 		if tile.ends_with("_foe_strike"):
 			_foe_centre = centre
 		elif tile.ends_with("_foe_sustain") and _foe_centre != Vector2.ZERO:
-			# (beam fix round 2: the projected midpoint put the sustain crop on the empty sky; his camera and the beam's two
-			# ends are the strike's (the sweep holds on him), so the sustain is cropped in the strike's window)
+			# (beam fix round 2: his camera and the caster are where they were at the strike (the sweep holds on him), so
+			# the sustain is cropped in the strike's window and the two foe columns frame the same place)
 			centre = _foe_centre
 		if img != null:
 			var cp: Array = _bl.crop_px
