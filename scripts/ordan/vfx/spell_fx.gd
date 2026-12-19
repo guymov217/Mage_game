@@ -88,6 +88,12 @@ var hero_k := 1.0                   # the hero layers' size scale (this bolt's b
 var burst: BurstFx = null           # form "burst": the cone (scripts/ordan/vfx/burst_fx.gd)
 var piece: SolidPieces.Piece = null  # a Bolt of matter (earth, ice, water): its missile is a solid piece, swept every step
 var solid_hit := {}                  # and where it first met something (the contact SolidPieces reported)
+var wall: WallFx = null             # form "wall": the barrier (scripts/ordan/vfx/wall_fx.gd)
+## (Wall, bible 4.4 / 4.1) what a surface the missile was stopped on does to its secondaries: (spec, key) -> spec. A wall
+## dresses the blow's dust and chunks in its own matter (foam spray on water, frost chips on ice) and caps their life;
+## unset, the secondaries are the school's own.
+var dress := Callable()
+var impact_light_k := 1.0           # (the surface's cap on the impact light: a glassy ice wall takes it locally)
 var fuse_color := Color.WHITE       # the fuse's colour (the school's edge: tests read it)
 var rune: RuneFx = null             # form "rune": the trap (scripts/ordan/vfx/rune_fx.gd)
 
@@ -188,6 +194,9 @@ func finish_now() -> void:
 	if rune != null:
 		# (a rune cut short: its light and a glyph decal not yet the pool's go with it)
 		rune.dispose()
+	if wall != null:
+		# (a wall cut short: its light and any segments still standing go with it)
+		wall.dispose()
 
 
 ## The governor needed this effect's room for a higher one: its particles go (those alive and those still to come); the
@@ -692,7 +701,7 @@ func _impact(at: Vector3, n: Vector3, scale_k: float) -> void:
 	_spawn(school + ".tail", "tail", at, n, m, "", false, 1.0, "", 6.0 / FPS)
 	_impact_school_extras(at, n, k)
 	var li: Dictionary = VfxData.school(school, "light")
-	director.lights.request("impact", pal.color(school, "light"), float(li.energy) * light_k * 1.6 * k, float(li.range) * (0.8 + 0.2 * float(size)), at + n.normalized() * 0.3,
+	director.lights.request("impact", pal.color(school, "light"), float(li.energy) * light_k * 1.6 * k * impact_light_k, float(li.range) * (0.8 + 0.2 * float(size)), at + n.normalized() * 0.3,
 		{"flicker_hz": float(li.flicker_hz), "flicker_amp": float(li.flicker_amp)})
 	if surface in ["stone", "wood", "floor"]:
 		director.decals.place(String(VfxData.school(school, "decal")), at, n, VfxData.at("vfx.size.secondary_mult", size) * 0.6 + 0.4, id)
@@ -870,135 +879,50 @@ func _update_beam(eye: Vector3) -> void:
 
 # ------------------------------------------------------------------------------------------------ wall
 
+## The Wall form lives in its own file (bible 4.4, 8.2): WallFx draws the aim preview, the comet, the stepped rise and
+## its skirt, the school's idle, the hit reactions and damage states, and the school's expire / break.
 func _wall_frame(k: int) -> void:
-	var fr: Dictionary = VfxData.dict("vfx.form.wall.frames")
-	var rise0 := fire_f + int(fr.arc)
-	var hold := int(VfxData.f("vfx.form.wall.hold_s") * FPS)
-	var fall0 := rise0 + int(fr.rise) + hold
-	if k == fire_f:
-		_release(false)
-		phase = "travel"
-		_body = VoxelShape.new()
-		_body.set_cubes(VoxelShape.body(school, orb_m, "orb", VfxSeed.rng(id, "comet"), pal))
-		add_child(_body)
-		var rb := FxRibbon.make(school, 0.08, id)
-		add_child(rb)
-		_ribbons = [rb]
-	if k == rise0:
-		_beat("impact")
-		phase = "impact"
-		if _body != null:
-			_free(_body)
-			_body = null
-		for rb: FxRibbon in _ribbons:
-			_part(rb, "fade", 0.2, {})
-		_ribbons = []
-		_cue("wall_rise", to)
-		_wall = VoxelShape.new()
-		_wall.name = "Wall"
-		add_child(_wall)
-		var fwd := Vector3(aim.x, 0, aim.z).normalized()
-		_wall.transform = Transform3D(_basis_fwd(fwd), Vector3(to.x, director.floor_y, to.z))
-		_spawn(school + ".impact", "skirt", Vector3(to.x, director.floor_y + 0.05, to.z), Vector3.UP, mult * 0.6, "")
-		var li: Dictionary = VfxData.school(school, "light")
-		_light = director.lights.request("travel", pal.color(school, "light"), float(li.energy) * light_k, float(li.range), to + Vector3.UP,
-			{"flicker_hz": float(li.flicker_hz), "flicker_amp": float(li.flicker_amp)})
-		if school == "air" or school == "telekinesis":
-			_lens = FxDistort.make("heat" if school == "air" else "lens", 1.1, 0.0, _lens_rim(school), director.low_graphics)
-			_lens.position = to + Vector3.UP * 0.95
-			add_child(_lens)
-	if k == fall0:
-		var c := Vector3(to.x, director.floor_y + 0.9, to.z)
-		_spawn(school + ".impact", "collapse", c, -Vector3(aim.x, 0, aim.z).normalized(), mult * 1.5, "")
-		_spawn(school + ".tail", "tail", Vector3(to.x, director.floor_y, to.z), Vector3.UP, mult, "")
-		phase = "tail"
-		director.governor.set_kind(id, "tail")
-	if k == fall0 + int(fr.collapse):
-		if _wall != null:
-			_free(_wall)
-			_wall = null
-		if _lens != null:
-			_free(_lens)
-			_lens = null
-		if _light > 0:
-			director.lights.release(_light)
-			_light = -1
-		end_f = k + 60
+	if wall == null:
+		wall = WallFx.new(self)
+	wall.frame(k)
 
 
 func _update_wall(eye: Vector3) -> void:
-	if form != "wall":
+	if form != "wall" or wall == null:
 		return
-	var fr: Dictionary = VfxData.dict("vfx.form.wall.frames")
-	var ff := t * FPS
+	wall.update(eye, _dt)
+
+
+## (Wall, bible 4.4: water, earth and ice stop a missile on their face) This missile stops at `at`: its impact plays there,
+## on that surface, on the frame it gets there (the line it flies is the same, only shorter).
+func stop_at(at: Vector3, n: Vector3, surface_: String, dress_ := Callable(), light_k_ := 1.0) -> void:
+	to = at
+	normal = n
+	surface = surface_
+	dress = dress_
+	impact_light_k = light_k_
+	impact_f = fire_f + maxi(1, int(ceil((to - from).length() / speed * FPS)))
+
+
+## (Wall, bible 4.4: air deflects a missile, telekinesis slows and bends it) Hand the missile over: its body, lens, light
+## and travel stream stop here and it never strikes; the wall draws what becomes of it.
+## -> {school, body_m, at, aim, speed, J, id}
+func hand_over() -> Dictionary:
+	var at := _body.position if _body != null and is_instance_valid(_body) else to
+	var out := {"school": school, "body_m": body_m, "at": at, "aim": aim, "speed": speed, "J": J, "id": id}
 	if _body != null:
-		var u := clampf((ff - float(fire_f)) / float(fr.arc), 0.0, 1.0)
-		var p := orb_pos().lerp(to, u) + Vector3.UP * sin(u * PI) * 0.8
-		_body.position = p
-		for rb: FxRibbon in _ribbons:
-			rb.push(p, t)
-			rb.rebuild(eye)
-	if _wall == null:
-		return
-	var rise0 := float(fire_f + int(fr.arc))
-	var fall0 := rise0 + float(fr.rise) + VfxData.f("vfx.form.wall.hold_s") * FPS
-	var sz: Array = VfxData.arr("vfx.form.wall.size_m")
-	var rows_total := 19
-	var up := clampf((ff - rise0) / float(fr.rise), 0.0, 1.0)
-	var down := clampf((ff - fall0) / float(fr.collapse), 0.0, 1.0)
-	var rows := int(round(float(rows_total) * up * (1.0 - down)))
-	var step := int(floorf(t * VfxData.f("vfx.texture_step_hz")))
-	if rows != _wall_rows or ((school == "fire" or school == "water" or school == "air") and step != _last_step):
-		_wall_rows = rows
-		_last_step = step
-		var length := float(sz[0]) * float(Tuning.arr("spell.size_radius")[size]) / float(Tuning.arr("spell.size_radius")[1])
-		_wall.set_cubes(wall_cubes(school, length, float(sz[1]), float(sz[2]), rows, rows_total, step, VfxSeed.rng(id, "wall", step), pal))
-	_wall.set_fade(1.0, dim)
-
-
-## A school's wall (bible 4.4), its lowest `rows` of `rows_total` risen; local frame: X along the wall, Y up, Z its depth.
-static func wall_cubes(sc: String, length: float, height: float, thick: float, rows: int, rows_total: int, step: int, r: RandomNumberGenerator, p: VfxPalette) -> Array:
-	var out := []
-	var v := height / float(rows_total)
-	var cols := int(length / v)
-	var depth := maxi(1, int(round(thick / v)))
-	for j in rows:
-		var y := (float(j) + 0.5) * v
-		for i in cols:
-			var x := (float(i) - float(cols - 1) * 0.5) * v
-			var top := j == rows - 1
-			match sc:
-				"fire":
-					var hmax := int(float(rows_total) * (0.55 + 0.45 * absf(sin(float(i) * 1.7 + float(step) * 0.9))))
-					if j > hmax or r.randf() < 0.35:
-						continue
-					var c := p.color("fire", "accent") if j < rows_total / 4 else (p.color("fire", "body") if j < hmax - 3 else p.color("fire", "edge"))
-					out.append(VoxelShape.cube(Vector3(x, y, 0), v, c, 1.7 if j < hmax - 3 else 1.0, 0.0))
-				"water":
-					var band := (j + step) % 5 == 0
-					var c := p.color("water", "core") if top else (p.color("water", "accent") if band else p.color("water", "body"))
-					out.append(VoxelShape.cube(Vector3(x, y, 0), v, c, 2.0 if top else (0.6 if band else 0.18), 1.0))
-				"earth":
-					for dk in depth:
-						var c: Color = [p.color("earth", "body"), p.color("earth", "accent"), p.color("earth", "edge")][r.randi_range(0, 2)]
-						out.append(VoxelShape.cube(Vector3(x, y, (float(dk) - float(depth - 1) * 0.5) * v), v * 0.9, c, 0.0, 1.0))
-					if i % 4 == 0 or j % 4 == 0:
-						out.append(VoxelShape.cube(Vector3(x, y, 0), v * 0.95, p.color("earth", "core"), 1.8, 0.0))
-				"air":
-					if i % 3 != 0 or (j + step * 2 + i) % 4 == 0:
-						continue
-					out.append(VoxelShape.cube(Vector3(x, y, 0), v * 0.5, p.color("air", "body"), 0.9, 0.0))
-				"ice":
-					var facet := (i + j) % 6 < 3
-					var edge := (i + j) % 6 == 0 or top
-					var c := p.color("ice", "edge") if edge else (p.color("ice", "accent") if facet else p.color("ice", "body"))
-					out.append(VoxelShape.cube(Vector3(x, y, 0), v, c, 0.55 if edge else (0.5 if facet else 0.3), 0.0 if edge else 1.0))
-					if r.randf() < 0.01:
-						out.append(VoxelShape.cube(Vector3(x, y, -v * 0.6), v * 0.5, p.color("ice", "core"), 3.0, 0.0))
-				_:
-					var frame_cell := i == 0 or i == cols - 1 or top or j == 0
-					if frame_cell:
-						out.append(VoxelShape.cube(Vector3(x, y, 0), v, p.color("telekinesis", "core") if (i + j) % 3 == 0 else p.color("telekinesis", "body"), 1.8, 0.0))
+		_free(_body)
+		_body = null
+	if _lens != null:
+		_free(_lens)
+		_lens = null
+	_stop_follow("body")
+	if _light > 0:
+		director.lights.release(_light)
+		_light = -1
+	impact_f = -1
+	phase = "tail"
+	end_f = f + int(VfxData.dict("vfx.form.bolt.frames").dissipate)
 	return out
 
 
@@ -1175,7 +1099,8 @@ func _spawn(key: String, beat: String, anchor: Vector3, fwd: Vector3, m: float, 
 		_pending.append({"at": t + delay, "key": key, "beat": beat, "anchor": anchor, "fwd": fwd, "mult": m, "follow": follow, "school": s})
 		return
 	var sub := 0
-	for sp: Dictionary in FxRecipes.specs(key, m, pal, s, desat_k * desat):
+	for sp0: Dictionary in FxRecipes.specs(key, m, pal, s, desat_k * desat):
+		var sp: Dictionary = dress.call(sp0, key) if dress.is_valid() else sp0
 		if stream and not bool(sp.get("one_shot", true)) and not sp.has("emit_s"):
 			sp["emit_s"] = 1000.0   # (until the beat it rides ends)
 		var dl := float(sp.get("delay_s", 0.0))
