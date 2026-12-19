@@ -51,7 +51,7 @@ var trace: WandTrace              # the trace of the stroke being drawn (and fad
 var last_trace: WandTrace
 var rune: Sprite3D                # the caster-only rune on the locked point
 var keys := {"w": false, "a": false, "s": false, "d": false}
-var cancel_reason := ""           # why the last stroke was dropped: "button" | "esc" | "wand_lost"
+var cancel_reason := ""           # why the last stroke was dropped: "button" | "esc" | "wand_lost" | "held" (a rune's control)
 var tremor_frac := 0.0            # the hand's shake on the line, RMS per axis in screen heights (the Caster sets it)
 var tremor_seed := 0              # the match's seed for the hand's shake (with his slot and the stroke's count)
 var tremor := HandTremor.new()
@@ -153,7 +153,7 @@ func _input(ev: InputEvent) -> void:
 		if mb.button_index != MOUSE_BUTTON_LEFT and mb.button_index != MOUSE_BUTTON_RIGHT:
 			return
 		var h := hand_of_button(mb.button_index)
-		if mb.pressed and not drawing and can_cast and swap_t < 0.0 and h == wand_hand() and holds_wand(h):
+		if mb.pressed and not drawing and can_begin(h):
 			begin(h)
 			get_viewport().set_input_as_handled()
 		elif not mb.pressed and drawing and stroke != null and h == stroke.hand:
@@ -169,8 +169,21 @@ func _input(ev: InputEvent) -> void:
 			swap_hand()
 
 
-## Lock and start drawing with hand `h`.
+## Whether a stroke may begin with hand `h` now: he can cast, the wand is in that hand and not on its way to the other, and
+## no rune's control takes his drawing (data/runes.json statuses "takes": telekinesis's hang, DESIGN rules 9 and 14).
+func can_begin(h: int) -> bool:
+	return can_cast and swap_t < 0.0 and h == wand_hand() and holds_wand(h) and not held_from("draw")
+
+
+## Whether a rune's control on him takes `what` now (RuneTrap.takes: "draw", "turn", "step"...).
+func held_from(what: String) -> bool:
+	return wizard != null and wizard.f != null and RuneTrap.takes(wizard.f).has(what)
+
+
+## Lock and start drawing with hand `h` (refused while a rune's control takes his drawing: can_begin).
 func begin(h: int) -> void:
+	if held_from("draw"):
+		return
 	var hit := cam.aim_hit()
 	lock_point = hit.point
 	lock_normal = hit.normal
@@ -300,6 +313,9 @@ func _physics_process(dt: float) -> void:
 	# The wand left the drawing hand (cut off, knocked away): nothing to cast from, the stroke is dropped.
 	if drawing and stroke != null and not holds_wand(stroke.hand):
 		cancel("wand_lost")
+	# Caught by a rune that takes his drawing (telekinesis's hang): the stroke is dropped, nothing chosen, no price.
+	if drawing and held_from("draw"):
+		cancel("held")
 	if swap_t >= 0.0:
 		swap_t += dt
 		if swap_t >= Tuning.f("casting.hand_swap_s"):
@@ -319,7 +335,8 @@ func _physics_process(dt: float) -> void:
 		var d := lock_point - wizard.f.torso.global_position
 		if Vector2(d.x, d.z).length() > 0.3:
 			want = atan2(d.x, d.z)
-	wizard.face_yaw = rotate_toward(wizard.face_yaw, want, deg_to_rad(Tuning.f("aim.turn_rate_deg_s")) * dt)
+	if not held_from("turn"):   # (a rune's control that takes his turning: Wizard holds his facing)
+		wizard.face_yaw = rotate_toward(wizard.face_yaw, want, deg_to_rad(Tuning.f("aim.turn_rate_deg_s")) * dt)
 
 
 ## J: the wand goes over to the other hand ("J מחליף ידיים"), in casting.hand_swap_s; not while drawing ("אי אפשר להחליף

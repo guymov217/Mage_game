@@ -327,6 +327,12 @@ static func _push(k: Knockback, f: Fighter, P: float, way: Vector3, centre: Vect
 		# further than a stagger and never fells him again.
 		tier = STAGGER
 		dv = minf(dv, KnockbackModel.tier_cap(float(Tuning.arr("knockback.tier_dv")[1]) * Tuning.f("knockback.tier_edge_k"), STAGGER, airborne))
+	if live:
+		# A man an ice rune roots (DESIGN "פגיעה ביריב שנעוץ בקרח"): a knockdown or more tears him free a tier lower.
+		var torn := RuneTrap.tear_root(f, tier, dv, airborne)
+		if not torn.is_empty():
+			tier = int(torn.tier)
+			dv = float(torn.dv)
 	var lying := held and (f.state == "down" or f.state == "rising")
 	if lying:
 		# On the floor or getting up: no more than lying_k x a rock's push, no lift, and no pitch (a man halfway up, pitched, could not stand and
@@ -503,6 +509,11 @@ static func rune_push(f: Fighter, P: float, way: Vector3, lift: float, zone: Arr
 	if tier > STAGGER and guarded(f):
 		tier = STAGGER
 		dv = minf(dv, KnockbackModel.tier_cap(float(Tuning.arr("knockback.tier_dv")[1]) * Tuning.f("knockback.tier_edge_k"), STAGGER))
+	if f.alive:
+		var torn := RuneTrap.tear_root(f, tier, dv)   # (another rune's push on a rooted man: as _push)
+		if not torn.is_empty():
+			tier = int(torn.tier)
+			dv = float(torn.dv)
 	var flat := Vector3(way.x, 0.0, way.z)
 	flat = flat.normalized() if flat.length() > 0.001 else Vector3.ZERO
 	var l := clampf(lift, -1.0, 1.0)

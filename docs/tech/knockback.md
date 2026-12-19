@@ -260,8 +260,10 @@ his step at the ankles (the feet stop, the trunk pitches forward: face down) and
 shoot ahead: on his back); necromancy's `down` buckles the knees where he stands, blades' `shear` carries the shins along the spinning
 ring's tangent (he turns up to `twist_deg` 90 degrees and drops toward the cut leg); arcane's `ring_out` is flat at the knees (the legs go
 out, he falls toward the glyph) and sound's `away` flat at the chest (the trunk goes, he falls away from it). Ice stores its burst and
-applies it at release (`shatter_out`); an outside knockdown or fly tears him free first, and the stored push still lands on the frame
-he is torn free (fix round 2: DESIGN's "every rune pushes"; it was lost before).
+applies it at release (`shatter_out`); an outside knockdown or fly tears him free first and lands one tier lower (its speed held under
+that tier's top: `RuneTrap.tear_root`, called inside `_push` and `rune_push` before the push lands), and the crown's stored push is lost
+(DESIGN "פגיעה ביריב שנעוץ בקרח"; fix round 5: rounds 2-4 let the outside push land whole and added the crown's, so being frozen made
+the hit worse).
 
 **Air's lift.** `knockback.vy_max` (4.5 m/s) caps every push's rise (about 1.03 m of trunk), so a straight-up rune could never be "the
 one that throws you high". The air rune alone has its own cap, `rune.air_vy_max` = 6.5 m/s, and launches at lift 0.8 (53 degrees): small /
@@ -809,8 +811,8 @@ the build is `scripts/spells/rune_trap.gd` (RuneTrap, one node per rune):
   foe who keeps walking stays rooted (his feet stray 0.04 m, his trunk 0.02 m); then the crown shatters out low at the shins.
   Telekinesis hangs him by the gripped ankle (lifted `hang_m` 0.45 m over `hang_rise_s` 0.45 s, turning slowly, held to 0.8 s), then
   throws him as one piece along the caster's carve aim; a throw below DOWN stands him back up first. An outside knockdown tears the
-  root, and the crown still shatters out (the push lands, as DESIGN's rule "every rune pushes" asks); a hit on the hung foe drops
-  him (the throw is lost).
+  root and lands a tier lower; the crown shatters with no push of its own (fix round 5); a hit on the hung foe drops him (the throw is
+  lost).
 - **the waiting glyph**: whenever there is a screen, RuneTrap draws a lit glyph for every school (`rune.look`: a segmented ring and
   bars, the air's dashed and unlit, the others lit): it breathes while it waits, fades with distance to `far_floor` (never hidden),
   goes white-hot and shrinks in the warning beat, and fades out `spent_s` after it fires. Its range is checked on the render

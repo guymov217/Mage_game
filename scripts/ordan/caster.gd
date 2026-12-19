@@ -288,12 +288,13 @@ static func school_color(id: String) -> Color:
 
 
 ## A dropped stroke: the doc's cancel (the middle button, or Esc) pays (1 - casting.cancel_mana_refund) of what the stroke
-## drawn so far would have cost and casting.cancel_focus_cost focus; a wand lost from the hand costs nothing.
+## drawn so far would have cost and casting.cancel_focus_cost focus; a wand lost from the hand, or a rune's control that takes
+## his drawing ("held"), costs nothing.
 func _on_cancelled(s: Stroke, _lock: Vector3) -> void:
 	pool.drawing = false
 	var reason := input.cancel_reason if input != null else "button"
 	var info := {"reason": reason, "mana_lost": 0.0, "focus_cost": 0.0, "estimate": null, "time": clock}
-	if reason != "wand_lost":
+	if reason != "wand_lost" and reason != "held":   # (a lost wand or a rune's hold drops it: nothing was chosen, no price)
 		var est := estimate(s)
 		var f0 := pool.focus
 		info["mana_lost"] = pool.cancel(est)

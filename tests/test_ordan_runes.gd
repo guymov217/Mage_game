@@ -19,6 +19,7 @@ const AFTER_S := 3.0           # followed this long after the push (the hold's e
 const STAGGER_STEP_M := 0.15   # a stagger's step: his feet move at least this (tests/test_ordan_knockback.gd's medium bolt)
 const ROOT_STRAY_M := 0.1      # ice's root: a walking foe's feet stay this close to where it froze them
 const DIR_DEG := 25.0          # a push within this of its dir spec
+const TEAR_DV := 4.0           # the outside push that tears ice's root: this many m/s of his mass from the side (a knockdown)
 
 var _stage: Node3D = null
 var _caster: Wizard = null
@@ -97,7 +98,7 @@ func _round(specs: Array) -> Array:
 		tr.keep = true
 		L["trap"] = tr
 		L["m"] = {"burst_tick": -1, "release_tick": -1, "push_tick": -1, "com": [], "vcom": [], "shinv": [], "yaw": [], "feet": [], "zone_vy": [],
-			"down": false, "down_after": false, "legs0": _legs_alive(L.f), "chunks0": Chunk.made}
+			"down": false, "down_after": false, "legs0": _legs_alive(L.f), "chunks0": Chunk.made, "fire_spot": false, "wet": 0.0, "leg_func": 1.0}
 		var Lr: Dictionary = L
 		tr.burst.connect(func(_t, _i): Lr.m.burst_tick = (Lr.m.com as Array).size())
 		tr.released.connect(func(_t, _f, _i): Lr.m.release_tick = (Lr.m.com as Array).size())
@@ -120,8 +121,20 @@ func _round(specs: Array) -> Array:
 			if tr.state != "wait" and not (bool((L.sp as Dictionary).get("keep_walking", false)) and int(m.release_tick) < 0):
 				(L.w as Wizard).move_world = Vector3.ZERO   # (he stops when it trips; keep_walking: he walks on through the hold)
 			if (L.sp as Dictionary).has("tear_at") and int(m.burst_tick) >= 0 and (m.com as Array).size() - int(m.burst_tick) == int(float(L.sp.tear_at) * 120.0):
-				# (an outside knockdown lands on the rooted man: a blast's push from the side)
-				Knockback._push(Knockback.current, f, Knockback.body_mass(f) * 4.0, Vector3(1, 0, 0), Vector3.ZERO, null, f.torso.global_position, false, null)
+				# (an outside knockdown lands on the rooted man: a push from the side, TEAR_DV m/s of his mass)
+				var n0 := Knockback.current.record.size()
+				m["tear_com0"] = _com(f)
+				Knockback._push(Knockback.current, f, Knockback.body_mass(f) * TEAR_DV, Vector3(1, 0, 0), Vector3.ZERO, null, f.torso.global_position, false, null)
+				if Knockback.current.record.size() > n0:
+					m["tear_push"] = (Knockback.current.record.back() as Dictionary).duplicate()
+			if int(m.burst_tick) >= 0:
+				# (what the body keeps of the rune: a fire spot on him, Matter's wet, the cut shins' own leg function)
+				if Fire.is_burning(f):
+					m.fire_spot = true
+				if Matter.current != null and is_instance_valid(Matter.current):
+					for sh in RuneTrap.shins_of(f):
+						m.wet = maxf(float(m.wet), float(Matter.current.read(sh).wet))
+				m.leg_func = minf(float(m.leg_func), minf(f.leg_func("L"), f.leg_func("R")))
 			(m.com as Array).append(_com(f))
 			(m.vcom as Array).append(_vcom(f, f.parts))
 			(m.shinv as Array).append(_vcom(f, RuneTrap.shins_of(f)))
@@ -282,6 +295,12 @@ func _measure(L: Dictionary) -> Dictionary:
 		if pl.has("tier"):
 			r.tier = int(pl.tier)
 	r.lost = int(m.legs0) - _legs_alive(f)
+	r.fire_spot = bool(m.fire_spot)
+	r.wet = snappedf(float(m.wet), 0.01)
+	r.leg_func = snappedf(float(m.leg_func), 0.01)
+	if m.has("tear_push"):
+		r.tear_push = m.tear_push
+		r.tear_travel = snappedf(Vector2(c1.x - (m.tear_com0 as Vector3).x, c1.z - (m.tear_com0 as Vector3).z).length(), 0.01)
 	r.severed = f.parts.any(func(q): return is_instance_valid(q) and (q as VoxelPart).severed)
 	# The pieces that came off him: the heaviest and the most voxels in one (Chunk.spawn; never a slab, never a limb).
 	var heavy := 0.0
@@ -389,6 +408,17 @@ func test_every_rune_its_own_effect_and_push() -> void:
 		t.check(absf(float(by.ice.hold) - 1.5) <= 0.02, "ice: the boots frozen 1.5 s, then the crown shatters out (%.2f s)" % by.ice.hold)
 		t.check(float(by.ice.get("hold_stray", 9.0)) <= ROOT_STRAY_M, "ice: walking on through the root, his feet stay within %.2f m of where it froze them (%.3f m; trunk %.3f m)" % [ROOT_STRAY_M, by.ice.get("hold_stray", -1.0), by.ice.get("hold_com_stray", -1.0)])
 		t.check(float(by.ice.travel) < 0.9, "ice: rooted, he goes no further than a stagger after (%.2f m)" % by.ice.travel)
+	# What each leaves is the body's own effect, not only a name the trap keeps: fire's spot burns on him, water wets him
+	# through (Matter), the blades' cut shin works less (Fighter.leg_func).
+	if by.has("fire"):
+		t.check(bool(by.fire.fire_spot), "fire: a fire spot burns on him (Fire.is_burning)")
+	if by.has("water"):
+		t.check(float(by.water.wet) >= Tuning.f("matter.douse_wet"), "water: Matter's wet on his shins (%.2f)" % by.water.wet)
+	if by.has("blades"):
+		t.check(float(by.blades.leg_func) < 1.0, "blades: the cut shin works less (leg function %.2f)" % by.blades.leg_func)
+	for sc in by:
+		if sc != "fire":
+			t.check(not bool(by[sc].fire_spot), "%s: sets nothing alight" % sc)
 	if by.has("telekinesis"):
 		t.check(absf(float(by.telekinesis.hold) - 0.8) <= 0.02, "telekinesis: hung 0.8 s, then thrown (%.2f s)" % by.telekinesis.hold)
 		t.check(float(by.telekinesis.rise) >= 0.4, "telekinesis: lifted clearly off the floor by the ankle (%.2f m)" % by.telekinesis.rise)
@@ -502,6 +532,18 @@ func test_push_grows_with_size() -> void:
 			t.check(why == "", "%s size %d: the body does what its tier says (%s)" % [sc, r.size, why if why != "" else "ok"])
 		# Voxels taken grow with the damage: a bigger rune never takes fewer.
 		t.check(int(s.lost) <= int(g.lost), "%s: voxels off at small <= at great (%d / %d / %d)" % [sc, s.lost, m.lost, g.lost])
+	# Ice's blow is a light stab, surface frost (DESIGN): fewer voxels than earth's heavy blunt heave at every size.
+	for size in 3:
+		var ic: Dictionary = res["ice%d" % size]
+		var ea: Dictionary = res["earth%d" % size]
+		if bool(ic.tripped) and bool(ea.tripped):
+			t.check(int(ic.lost) > 0 and int(ic.lost) < int(ea.lost), "size %d: ice's frost chips fewer voxels than earth's heave (%d < %d)" % [size, ic.lost, ea.lost])
+	# The geyser lifts him at most its params.lift_m (a great one about that much; DESIGN's water row).
+	var lift_m := float(RuneTrap.row_of("water").params.lift_m)
+	var wg: Dictionary = res["water2"]
+	if bool(wg.tripped):
+		t.check(float(wg.rise) <= lift_m + 0.05 and float(wg.rise) >= 0.6 * lift_m, "a great geyser lifts him about lift_m (%.2f m, lift_m %.2f)" % [wg.rise, lift_m])
+		t.check(float(res["water0"].rise) < float(res["water1"].rise) and float(res["water1"].rise) < float(wg.rise), "the geyser lifts higher with size (%.2f / %.2f / %.2f m)" % [res["water0"].rise, res["water1"].rise, wg.rise])
 
 
 ## A Ward raised and aimed down (DESIGN rule 8): half the push (defense.ward_push) and what it leaves half as long
@@ -598,18 +640,27 @@ func test_a_dodge_in_the_warning_beat_lets_it_through() -> void:
 	t.check(int(rs[2].bodies) == 1 and int(rs[2].lost) > 0, "the plain lane beside it is caught (%d bodies, %d voxels)" % [rs[2].bodies, rs[2].get("lost", 0)])
 
 
-## Ice: a knockdown from outside tears the root (params.tear_free_tier) and the crown still shatters out with its stored push
-## (DESIGN's ice row, data/runes.json: "when the root ends or is broken it shatters outward").
-func test_a_torn_root_still_shatters_out() -> void:
-	if _skip("test_a_torn_root_still_shatters_out"):
+## Ice (DESIGN "פגיעה ביריב שנעוץ בקרח"): an outside knockdown or more tears the root (params.tear_free_tier) and lands one tier
+## lower (params.tear_tier_drop: the ice ate part of it); the crown shatters with no push of its own (the stored push is lost).
+## The same push on a free man lands its full tier. A plain lane beside it is held its 1.5 s and then pushed by the crown.
+func test_a_torn_root_lands_a_tier_lower() -> void:
+	if _skip("test_a_torn_root_lands_a_tier_lower"):
 		return
 	var rs := await _round([{"school": "ice", "size": 1, "tear_at": 0.5}, {"school": "ice", "size": 1}])
 	await _done()
 	for r: Dictionary in rs:
-		print("   %s  [released: %s after %.2f s, its push %.2f m/s]" % [_line(r), r.get("why", "-"), r.get("hold", -1.0), r.get("release_dv", -1.0)])
+		print("   %s  [released: %s after %.2f s, its push %.2f m/s; outside push %s]" % [_line(r), r.get("why", "-"), r.get("hold", -1.0), r.get("release_dv", -1.0), r.get("tear_push", {}).get("tier", "-")])
+	var free_tier := KnockbackModel.tier_for(TEAR_DV, Tuning.f("knockback.tier_ref_k"), false, true)
+	var drop := int(RuneTrap.row_of("ice").params.tear_tier_drop)
+	t.check(free_tier >= int(RuneTrap.row_of("ice").params.tear_free_tier), "the outside push is a knockdown or more on a free man (%s)" % KnockbackModel.TIER_NAMES[free_tier])
 	t.eq(String(rs[0].get("why", "")), "torn", "an outside knockdown tears the root")
 	t.check(float(rs[0].hold) < 1.0, "torn early (%.2f s)" % rs[0].hold)
-	t.check(float(rs[0].get("release_dv", 0.0)) > 0.0 and absf(float(rs[0].release_dv) - float(rs[1].get("release_dv", 0.0))) < 0.01, "the crown shatters out with the stored push either way (%.2f vs %.2f m/s)" % [rs[0].get("release_dv", 0.0), rs[1].get("release_dv", 0.0)])
+	var tp: Dictionary = rs[0].get("tear_push", {})
+	t.eq(int(tp.get("tier", -1)), free_tier - drop, "torn free a tier lower than the same push on a free man (%s, free: %s)" % [KnockbackModel.TIER_NAMES[maxi(0, int(tp.get("tier", 0)))], KnockbackModel.TIER_NAMES[free_tier]])
+	t.check(float(tp.get("dv", 99.0)) < float(Tuning.arr("knockback.tier_dv")[free_tier - drop]), "its speed held under that tier's top (%.2f m/s)" % float(tp.get("dv", -1.0)))
+	t.check(float(rs[0].get("release_dv", -1.0)) == 0.0, "the crown's stored push is lost when torn (%.2f m/s)" % float(rs[0].get("release_dv", -1.0)))
+	t.check(free_tier - drop >= KnockbackModel.DOWN or not bool(rs[0].down_after), "a stagger after the tear leaves him on his feet")
+	t.check(float(rs[1].get("release_dv", 0.0)) > 0.0 and String(rs[1].get("why", "")) == "time", "held its time, the crown shatters out with its push (%.2f m/s)" % float(rs[1].get("release_dv", 0.0)))
 
 
 ## DESIGN rule 13, the ledge rule: a glyph aimed 2 m from a 2 m drop is carved back along the line to its caster until no edge
@@ -699,6 +750,185 @@ func test_the_puddle_and_the_spikes_stay_on_the_floor() -> void:
 	var left := Breakable.all.filter(func(b): return is_instance_valid(b) and String((b as Breakable).name).begins_with("RuneSpike") and not (b as Breakable).broken)
 	t.check(not water.in_puddle(wf) and absf(float(wf.mods.get("accel", 1.0)) - 1.0) < 0.001, "the puddle dries: his grip is his own (x%.2f)" % float(wf.mods.get("accel", 1.0)))
 	t.check(left.is_empty(), "the spikes crumble after their time (%d left)" % left.size())
+	await _done()
+
+
+## DESIGN rule 3 and rule 10: the burst catches the caster's side too, at rune.ally_k of its harm, and every hit takes voxels:
+## an ally standing with a foot in the circle loses voxels, fewer than the foe who stepped on it (a medium earth rune).
+func test_an_ally_in_the_circle_takes_voxels_too() -> void:
+	if _skip("test_an_ally_in_the_circle_takes_voxels_too"):
+		return
+	_stage = _make_stage()
+	var me := Wizard.spawn(_stage, Vector3(0, 0, -10), Vector3(0, 0, 10), Color(0.3, 0.3, 0.5), 0, "earth", "Caster", "adept")
+	var ally := Wizard.spawn(_stage, Vector3(1.6, 0, 0.0), Vector3(1.6, 0, 10), Color(0.3, 0.3, 0.5), 1, "fire", "Ally", "adept")
+	var foe := Wizard.spawn(_stage, Vector3(-0.4, 0, START_Z), Vector3(-0.4, 0, 10), Color(0.5, 0.25, 0.2), 2, "ice", "Foe", "adept")
+	me.f.team = 1
+	ally.f.team = 1
+	foe.f.team = 2
+	await _steps(120)
+	var R := RuneTrap.radius_of("earth", 1)
+	# (the glyph under the ally's left foot only, its centre R - 0.15 m to his left; he stands still on it)
+	var feet := RuneTrap.feet_of(ally.f)
+	var inner: Vector3 = feet[0] if (feet[0] as Vector3).x < (feet[1] as Vector3).x else feet[1]
+	var c := Vector3(inner.x - R + 0.15, 0.0, inner.z)
+	var tr := RuneTrap.carve(_stage, "earth", c, 1, 1.0, me.f, Vector3(0, 0, 1))
+	tr.keep = true
+	var lost0 := {"ally": _legs_alive(ally.f), "foe": _legs_alive(foe.f)}
+	await _steps(30)
+	t.eq(tr.state, "wait", "the ally's foot in the circle does not trip it (rule 2)")
+	foe.move_world = Vector3(0, 0, WALK)
+	for i in 900:
+		await get_tree().physics_frame
+		if tr.state != "wait":
+			foe.move_world = Vector3.ZERO
+		if tr.state == "after" and tr._pending.is_empty() and i > 400:
+			break
+	var bodies: Array = tr.record.get("bodies", [])
+	var rec_ally := {}
+	for b: Dictionary in bodies:
+		if b.f == ally.f:
+			rec_ally = b
+	var la := int(lost0.ally) - _legs_alive(ally.f)
+	var lf := int(lost0.foe) - _legs_alive(foe.f)
+	print("   earth/1: %d bodies; ally caught %s (blows %d): %d leg voxels off; foe %d" % [bodies.size(), not rec_ally.is_empty(), int(rec_ally.get("blows", 0)), la, lf])
+	t.check(bodies.size() == 2 and bool(rec_ally.get("ally", false)), "the burst catches the foe and the ally standing in it")
+	t.check(la > 0, "the ally loses voxels too (%d): every hit takes voxels" % la)
+	t.check(la < lf, "fewer than the foe (%d < %d): rune.ally_k of the harm" % [la, lf])
+	t.check(not ally.f.parts.any(func(q): return is_instance_valid(q) and (q as VoxelPart).severed), "nothing severed off the ally")
+	await _done()
+
+
+## Blades: the ring turns him toward the cut leg (DESIGN's blades row: "אל הרגל החתוכה"): a foe with only his left foot in the
+## ring turns toward his left, one with only his right foot toward his right.
+func test_the_blades_turn_him_toward_the_cut_leg() -> void:
+	if _skip("test_the_blades_turn_him_toward_the_cut_leg"):
+		return
+	_stage = _make_stage()
+	var caster := Wizard.spawn(_stage, Vector3(0, 0, -12), Vector3(0, 0, 10), Color(0.3, 0.3, 0.5), 0, "fire", "Caster", "adept")
+	var ws := []
+	for i in 2:
+		ws.append(Wizard.spawn(_stage, Vector3(-4.0 + 8.0 * float(i), 0, 0), Vector3(-4.0 + 8.0 * float(i), 0, 10), Color(0.5, 0.25, 0.2), i + 1, "ice", "Dummy%d" % i, "adept"))
+	await _steps(120)
+	var R := RuneTrap.radius_of("blades", 1)
+	var traps := []
+	var yaw0 := []
+	for i in 2:
+		var f: Fighter = (ws[i] as Wizard).f
+		var side := "L" if i == 0 else "R"
+		var sh: VoxelPart = f.by_name.get("shin" + side)
+		var foot: Vector3 = sh.global_transform * Vector3(0.0, -sh.half_ext.y, 0.0)
+		var out := Vector3(foot.x - f.torso.global_position.x, 0.0, foot.z - f.torso.global_position.z).normalized()
+		# (the ring's centre out past this foot, R - 0.12 m from it: only this foot is in the ring)
+		var tr := RuneTrap.carve(_stage, "blades", Vector3(foot.x, 0.0, foot.z) + out * (R - 0.12), 1, 1.0, caster.f, Vector3(0, 0, 1))
+		tr.keep = true
+		traps.append(tr)
+		yaw0.append(_yaw(f))
+	var peak := [0.0, 0.0]
+	for k in 240:
+		await get_tree().physics_frame
+		for i in 2:
+			var d := wrapf(_yaw((ws[i] as Wizard).f) - float(yaw0[i]), -PI, PI)
+			if absf(d) > absf(float(peak[i])):
+				peak[i] = d
+	for i in 2:
+		var f: Fighter = (ws[i] as Wizard).f
+		var tr: RuneTrap = traps[i]
+		var side := "L" if i == 0 else "R"
+		var sh: VoxelPart = f.by_name.get("shin" + side)
+		var to_leg := Vector3(sh.global_position.x - f.torso.global_position.x, 0.0, sh.global_position.z - f.torso.global_position.z)
+		# (turning by +a swings the heading toward (cos yaw, 0, -sin yaw): the leg's side tells which way is toward it)
+		var toward := signf(to_leg.dot(Vector3(cos(float(yaw0[i])), 0.0, -sin(float(yaw0[i])))))
+		print("   blades, only the %s foot in the ring: cut leg %s, turned %.0f deg (toward the leg is %s), twist %.0f deg" % [side, tr.record.get("twist_leg", "-"),
+			rad_to_deg(float(peak[i])), "+" if toward > 0.0 else "-", float(tr.record.get("twist_deg", 0.0))])
+		t.eq(String(tr.record.get("twist_leg", "")), "shin" + side, "the %s shin is the cut leg" % side)
+		t.check(signf(float(peak[i])) == toward and absf(rad_to_deg(float(peak[i]))) >= 15.0, "%s foot caught: he turns toward that leg (%.0f deg)" % [side, rad_to_deg(float(peak[i]))])
+	await _done()
+
+
+## DESIGN rules 9 and 14: telekinesis's hang takes his step, dodge, turn and drawing: hung, the wizard cannot begin a stroke
+## (CasterInput.can_begin, begin) and his facing is held however the camera turns; once the hang is over he draws again.
+func test_hung_he_cannot_draw_or_turn() -> void:
+	if _skip("test_hung_he_cannot_draw_or_turn"):
+		return
+	_stage = _make_stage()
+	var caster := Wizard.spawn(_stage, Vector3(0, 0, -12), Vector3(0, 0, 10), Color(0.3, 0.3, 0.5), 0, "fire", "Caster", "adept")
+	var w := Wizard.spawn(_stage, Vector3(0, 0, 0), Vector3(0, 0, 10), Color(0.5, 0.25, 0.2), 1, "ice", "Foe", "adept")
+	var cam := MagisterCam.attach(w, true)
+	var ci := CasterInput.attach(w, cam)
+	ci.capture_mouse = false
+	ci.frame_clock = true
+	await _steps(120)
+	var h := ci.wand_hand()
+	t.check(ci.can_begin(h), "free, he may begin a stroke")
+	var feet := RuneTrap.feet_of(w.f)
+	var tr := RuneTrap.carve(_stage, "telekinesis", Vector3((feet[0] as Vector3).x, 0.0, (feet[0] as Vector3).z), 1, 1.0, caster.f, Vector3(0, 0, 1))
+	tr.keep = true
+	var seen_hung := false
+	var began := false
+	var yaw_h := NAN
+	var yaw_drift := 0.0
+	for i in 300:
+		await get_tree().physics_frame
+		if RuneTrap.takes(w.f).has("draw"):
+			seen_hung = true
+			if ci.can_begin(h):
+				began = true
+			ci.begin(h)
+			if ci.drawing:
+				began = true
+				ci.cancel()
+			cam.yaw += 0.05   # (the player swings the camera round: he would turn to face it)
+			if is_nan(yaw_h):
+				yaw_h = w.face_yaw
+			yaw_drift = maxf(yaw_drift, absf(wrapf(w.face_yaw - yaw_h, -PI, PI)))
+		elif seen_hung:
+			break
+	print("   hung: seen %s, a stroke began %s, his facing moved %.1f deg while the camera turned" % [seen_hung, began, rad_to_deg(yaw_drift)])
+	t.check(seen_hung, "the telekinesis rune hung him (takes %s)" % [RuneTrap.data().statuses.hung.takes])
+	t.check(not began, "hung, no stroke begins (can_begin false, begin refused)")
+	t.check(yaw_drift < 0.01, "hung, his facing is held (%.2f deg)" % rad_to_deg(yaw_drift))
+	await _steps(30)
+	t.check(ci.can_begin(h), "the hang over, he may draw again")
+	ci.queue_free()
+	await _done()
+
+
+## DESIGN rule 2 (everything breaks): a heavy blow that craters the floor under a waiting glyph breaks it: the rune goes out
+## without bursting and a later step does not trip it. A light blow on the same floor leaves it waiting.
+func test_a_crater_through_the_glyph_puts_it_out() -> void:
+	if _skip("test_a_crater_through_the_glyph_puts_it_out"):
+		return
+	_stage = _make_stage()
+	var caster := Wizard.spawn(_stage, Vector3(0, 0, -12), Vector3(0, 0, 10), Color(0.3, 0.3, 0.5), 0, "fire", "Caster", "adept")
+	var w := Wizard.spawn(_stage, Vector3(0, 0, START_Z), Vector3(0, 0, 10), Color(0.5, 0.25, 0.2), 1, "ice", "Foe", "adept")
+	await _steps(60)
+	var tr := RuneTrap.carve(_stage, "earth", Vector3(0, 0, 0), 1, 1.0, caster.f, Vector3(0, 0, 1))
+	tr.keep = true
+	# (a floor slab under the glyph, a Breakable as the academy's floor tiles are: struck by a blow, it calls RuneTrap.floor_struck)
+	var bs := BoxShape3D.new()
+	bs.size = Vector3(1.0, 0.1, 1.0)
+	var slab := Breakable.make(_stage, "floor_tile", "stone", Vector3(0.6, -0.05, 0.3), 0.0, bs, Vector3.ZERO, [], {}, false)
+	var light := Tuning.f("rune.glyph_break_J") * 0.5
+	slab.struck(Vector3(0.5, 0.0, 0.2), light, Vector3.DOWN)
+	await _steps(2)
+	t.eq(tr.state, "wait", "a light blow (%.0f N s) leaves the glyph waiting" % light)
+	slab.struck(Vector3(0.5, 0.0, 0.2), Tuning.f("rune.glyph_break_J") + 1.0, Vector3.DOWN)
+	await _steps(2)
+	print("   a %.0f N s blow on the floor in the circle: rune %s (%s)" % [Tuning.f("rune.glyph_break_J") + 1.0, tr.state, tr.record.get("put_out", "-")])
+	t.eq(tr.state, "expired", "a heavy blow on the floor in its circle breaks the glyph")
+	t.eq(String(tr.record.get("put_out", "")), "crater", "put out by the crater")
+	t.check(not RuneTrap.waiting.has(tr), "no longer waiting")
+	var tripped := {}
+	tr.tripped.connect(func(_t, f): tripped["f"] = f)
+	w.move_world = Vector3(0, 0, WALK)
+	var crossed := false
+	for i in 600:
+		await get_tree().physics_frame
+		for p: Vector3 in RuneTrap.feet_of(w.f):
+			if Vector2(p.x, p.z).length() < 0.4:
+				crossed = true
+	w.move_world = Vector3.ZERO
+	t.check(crossed and not tripped.has("f") and tr.record.get("bodies", []).is_empty(), "a later step over it trips nothing (crossed %s)" % crossed)
 	await _done()
 
 

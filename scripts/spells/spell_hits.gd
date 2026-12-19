@@ -59,6 +59,10 @@ static func hit_dict(ev: HitEvent, part: VoxelPart, J := -1.0, face: Variant = n
 		h["blast_r"] = float(crater[0]) + float(crater[1]) * power
 		h["blast_power"] = power
 		h["blast_radius"] = ev.radius_m
+	if ev.has_meta("depth_k"):
+		h["chunk"] = float(ev.get_meta("depth_k"))   # (a surface blow: how deep it bites, x Fighter.apply_hit's own depth; ice's frost)
+	if ev.has_meta("wsz"):
+		h["wsz"] = float(ev.get_meta("wsz"))   # (how wide its point is, Fighter.apply_hit's weapon size: frost chips, not a spike)
 	if not ev.can_sever or not sever:
 		h["nosever"] = true   # (traps break but never sever; one spell severs at most one arm: Fighter.apply_hit)
 	return h

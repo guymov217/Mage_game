@@ -122,7 +122,7 @@
       "lift": 0.15,
       "at": "shins",
       "when": "release",
-      "rule": "flat out from the centre, low at the shins, when the root ends or is broken: the stored burst",
+      "rule": "flat out from the centre, low at the shins, when the root ends on its time: the stored burst (torn free first by an outside push, it is lost)",
       "fallback": "on the centre: back along his own heading"
     },
     "hang_throw": {
@@ -561,7 +561,7 @@
         "tier_small": "stagger",
         "tier_medium": "knockdown",
         "tier_great": "fly",
-        "why": "a column of water carries mass and pushes harder than it hurts (water's x1.75): a hard jet up the soles held 0.3 s that lifts him about lift_m (knockback.vy_max caps it), then the column falls away and drops him; a great geyser throws him clear of it"
+        "why": "a column of water carries mass and pushes harder than it hurts (water's x1.75): a hard jet up the soles held 0.3 s that lifts him at most lift_m (a great one about that: the column's cap, under knockback.vy_max), then the column falls away and drops him; a great geyser throws him clear of it"
       },
       "radius_scale": 0.9,
       "params": {
@@ -660,7 +660,7 @@
         "tier_small": "rock",
         "tier_medium": "stagger",
         "tier_great": "knockdown",
-        "why": "ice holds before it pushes: the bloom stores the burst in the frost crown, and when the root ends or is broken it shatters outward low at the shins, so a great one throws him down as he is freed"
+        "why": "ice holds before it pushes: the bloom stores the burst in the frost crown, and when the root ends on its time it shatters outward low at the shins, so a great one throws him down as he is freed; an outside knockdown that tears him free first lands a tier lower (tear_tier_drop) and the stored push is lost (DESIGN: פגיעה ביריב שנעוץ בקרח)"
       },
       "radius_scale": 1.1,
       "params": {

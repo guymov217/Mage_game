@@ -34,6 +34,7 @@ var beard := false
 var school := "ice"
 var glow_color := Color(0.36, 0.89, 0.98)
 var face_yaw := 0.0
+var _held_yaw := NAN              # his facing while a rune's control takes his turning (NAN: free)
 var identity := "adept"        # who he is drawn as (data/wizard_identities.json, WizardLook)
 var hat: WizardHat             # his hat (WizardLook.dress)
 var hands := {}                # his hands drawn smooth with fingers over the forearms' cells (WizardLook.put_hands)
@@ -297,6 +298,14 @@ func _update_glow() -> void:
 func _physics_process(dt: float) -> void:
 	if f == null or not is_instance_valid(f) or f.torso == null:
 		return
+	# A rune's control that takes his turning (telekinesis's hang: data/runes.json statuses "takes"): his facing is held
+	# where it was when it caught him, whoever asks it to turn (the player's camera, a bot).
+	if RuneTrap.takes(f).has("turn"):
+		if is_nan(_held_yaw):
+			_held_yaw = face_yaw
+		face_yaw = _held_yaw
+	else:
+		_held_yaw = NAN
 	f.yaw = conduct.body_yaw(face_yaw, dt) if conduct != null else face_yaw
 	var ws := wand_side()
 	# A left-hander's wand is his main weapon: Fighter's main side is his left (its marks, and the mirrored grip of a blade

@@ -692,3 +692,19 @@ func test_numbers_are_documented() -> void:
 			"rune.travel_gap_m", "rune.air_vy_max", "knockback.travel_measured", "combo.payload_share", "chaos.power"]:
 		check(Tuning.keys().has(k), "tuning %s" % k)
 	check(not Tuning.keys().has("rune.k_min_gap"), "rune.k_min_gap (a 2% gap nobody feels) is gone")
+
+
+## Every param of the 7 built runes (RuneTrap.MVP) is read by the code that plays them (scripts/spells/rune_trap.gd, which also
+## hands the effect its look: fire's pillar height): a number in data/runes.json no code reads would be a design presented as
+## built. The 21 academy runes' own mechanics are not built yet, so their params are design only.
+func test_built_runes_read_their_params() -> void:
+	var src := ""
+	for path in ["res://scripts/spells/rune_trap.gd"]:
+		var f := FileAccess.open(path, FileAccess.READ)
+		check(f != null, "%s readable" % path)
+		if f != null:
+			src += f.get_as_text()
+	var runes := _runes()
+	for id: String in ["fire", "water", "earth", "air", "ice", "telekinesis", "blades"]:
+		for k: String in (runes[id].get("params", {}) as Dictionary):
+			check(src.contains("\"%s\"" % k) or src.contains(".%s" % k), "%s.params.%s is read by RuneTrap" % [id, k])
