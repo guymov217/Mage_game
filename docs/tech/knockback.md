@@ -124,6 +124,8 @@ into the centre; "ספירלה הפוכה = ואקום שמושך").
 
 ### 2.4 Tiers
 
+(Fix round 1 changed the tier rule, the caps, the lift and the down times: section 9 is current where it differs.)
+
 dv of his centre of mass (`tier_dv` = [1.0, 2.5, 5.0] m/s):
 
 | tier | dv (m/s) | what the body does (all physics) | target, standing, 59 kg wizard |
@@ -146,6 +148,8 @@ Guards:
   push is the model's, not the model's plus Wrecksmith's.
 
 ### 2.5 Predicted (59.3 kg, standing; momenta from the grammar)
+
+(As built before fix round 1. The current table is 9.2.)
 
 | spell | J or power (N s) | school | P (N s) | dv (m/s) | tier | in the air (x1.5) | through the Ward (x0.5) |
 | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -463,7 +467,168 @@ breaks already go as the map's own messages (Breakable "mapb"), landing blows as
   one. Deliverables: knockback.mp4 (22.8 s, duel camera | side camera, six labelled segments) and knockback_sheet.png (a strip
   of eight frames from -0.13 s to +2 s about the hit for each of rock, stagger, fly into the wood screen, Burst, mid-air, Ward).
 
-## 9. Runes in play (branch combat/runes)
+## 9. Fix round 1 (the critics' findings)
+
+### 9.1 What changed
+
+- **Caps on the result, not on each push** (`Knockback._cap`). Each push asks how fast his centre of mass already goes: the
+  parts' momenta, plus what earlier pushes added in the same physics frame (an impulse shows in `linear_velocity` only after the
+  step integrates; the old `_lift_cap` read the stale value, so four Bursts in one step each added the full lift). The new push is
+  held so that his speed across the ground stays at or under `dv_soft[2]` and his rise at or under `vy_max`. A second guard: what
+  pushes have added lately is a sum that fades with `knockback.cap_window_s` (1 s time constant), and the next push gets only
+  `dv_soft[2]` less that sum. Bolts every two steps on a man pinned to a wall no longer drive him through it or up it. A push on
+  a wizard already thrown and in the air counts `knockback.flier_k` (0.5). Every part of a thrown wizard (not only the trunk) gets
+  continuous collision while he flies. `dv_soft` is now [5.5, 0.35, 7.0] (was [6, 0.35, 8]): the great earth bolt's throw was
+  8.4 m, above the 3-7 m target.
+- **He folds at the hit** (`Knockback._weights`, `_spin`). The push is no longer the same velocity on every part. Across the
+  ground, a part's share goes with its height, from `height_k[0]` (0.6) at his lowest part to `height_k[1]` (1.35) at his head,
+  and the arms take `arm_k` (0.6) of their height's share, so they trail. The lift goes mostly to the hips and trunk
+  (`lift_k` = [0.3, 1.0]). Each share is renormalised so that the parts' momenta still sum to M x v. The trunk is pitched back
+  about the axis square to the push (`pitch_radps` = [4, 4, 6, 9.5] rad/s by tier). The fly's lift went from 0.6 to 0.45
+  (`tier_lift`); the arc comes from the pitch and the trunk's lift.
+- **Rock is an upper-body flinch**. The share at the hit point is `rock_point_share` (0.6) for a rock (0.25 above). The head
+  takes `head_snap` (0.08) of a rock's or a stagger's push. Standing, `Fighter.reel` now also leans his trunk back by `tilt_deg`
+  (24 deg rock, 26 deg stagger) about the same axis, reached in a fifth of `tilt_s` (0.45 s) and taken back by its end. The
+  balance controller follows it about halfway: about 12 deg at the trunk.
+- **Stagger reads from the caster's view**: the trunk leans back, the head snaps, the arms go slack
+  (`Fighter.slack_arms`: `arm_slack` = 30% of their strength while he reels, then back to full over 0.3 s), and the forearms flare
+  out sideways (`arm_flare_mps`, the two cancel). The feet slide with dust (bible 6.4): a puff at each foot every
+  `dust_every_s` (0.2 s) while he reels, about 3 per foot. The dust is drawing only (`Fx.burst("dust")`, colour `dust_rgba`).
+  Knockdown and fly slack the arms for 0.3 s, back over 0.3 s.
+- **Fairness**. `KnockbackModel.tier_for` works out the tier the push would have had with fire's push (`tier_ref_k` = 1.15)
+  while standing. The school's extra push and the jump's `air_k` still carry him further. They can lift that tier one step
+  (rock to stagger, knockdown to fly), but never a stagger to a knockdown. A point hit knocks down only from `hit_down_dv`
+  (3.5 m/s). A blast still knocks down from `tier_dv[1]` (2.5), since a blast sweeps all of him. A stagger's push is held to
+  `stagger_dv_max` (2.6 m/s, x1.5 in the air): a step or two, never a slide. `down_s` is now [1.2, 1.4] (was [1.4, 2.0]).
+  Result: no uncharged medium bolt of any school knocks him down through knockback, standing or in a jump.
+- **Air against telekinesis**. An air bolt splays his limbs from the hit point (`air_splay` = 0.6 of a blast's spread): things
+  scatter. Telekinesis is unchanged: a grip, a lift and a hold, then the whole body thrown as one piece.
+- **Loose pieces** (his hat and plates, Wrecksmith's plate rule through `Chunk.spawn`): within 1.5 m of a thrown wizard they are
+  held to `loose_cap` = [1.3 x his push across the ground, 3 m/s up], so they fall near him.
+- **Sound**: each push plays Wrecksmith's body blow (`Sfx` "thump" for rock and stagger, "thud" for knockdown and fly), at a
+  level by tier (`sound_gain`). Landings and bodies meeting play "thud". The Breakables keep their own break sounds.
+- Thrown wizards strike props from the trunk and from the head (pitched back, his head and shoulders lead into what he meets).
+
+### 9.2 Predicted (59.3 kg; KnockbackModel, docs numbers)
+
+| spell | J (N s) | school | standing | in the air | through the Ward |
+| --- | --- | --- | --- | --- | --- |
+| small fire bolt | 12.6 | x1.15 | 0.49 rock | 0.73 rock | 0.24 rock |
+| medium fire bolt | 31.0 | x1.15 | 1.20 stagger | 1.80 stagger | 0.60 rock |
+| great charged fire bolt | 138.0 | x1.15 | 5.35 fly | 6.39 fly | 2.60 stagger |
+| small air bolt | 10.1 | x2.50 | 0.85 rock | 1.28 stagger | 0.43 rock |
+| medium air bolt | 24.8 | x2.50 | 2.09 stagger | 3.14 stagger | 1.05 stagger |
+| great charged air bolt | 110.4 | x2.50 | 6.83 fly | 7.00 fly | 2.60 stagger |
+| medium ice bolt | 49.7 | x1.15 | 1.93 stagger | 2.89 stagger | 0.96 rock |
+| medium water bolt | 62.1 | x1.75 | 2.60 stagger | 3.90 stagger | 1.83 stagger |
+| medium earth bolt | 86.9 | x1.45 | 2.60 stagger | 3.90 stagger | 2.12 stagger |
+| great charged earth bolt | 386.4 | x1.45 | 7.00 fly (cap) | 7.00 fly | 6.88 fly |
+| Burst M (24, r 2.4) at 0.5 / 1.5 m | | x1.15 | 2.58 knockdown / 1.22 stagger | 3.87 knockdown / 1.83 stagger | |
+| Burst L charged (106.7, r 4.43) at 0.5 / 1.5 / 3 m | | x1.15 | 7.00 fly / 6.93 fly / 4.68 knockdown | 7.00 / 7.00 / 6.03 fly | |
+
+(dv in m/s after the caps.)
+
+**Not knockback's:** a medium earth bolt (87 N s) and the third of three medium water bolts in a row still put him down
+through `Fighter.apply_hit`'s own rule. That rule is Wrecksmith's accumulated stagger: past 0.95, a blow of 22 N s or more
+fells him (`fall(1.5)`). It comes from the blow's damage, not the push, and it is on main. The fairness of heavy
+medium bolts on that side belongs to the balance pass and the earth executor.
+
+### 9.3 Measured (tests/test_ordan_knockback.gd, open ground)
+
+- **Rock** (small fire bolt): trunk 9 cm, feet 8 cm, head up to 25 cm, trunk lean 11.8 deg (the bar: head at least 10 cm and
+  the trunk at least 8 deg, from the duel camera).
+- **Stagger** (medium fire bolt): 0.38-0.41 m, trunk lean 16 deg, head 0.55 m, at least 4 dust puffs.
+- **Great charged fire bolt**:
+  - trunk lean 31 deg at 0.15 s; at 0.3 s his head has gone 2.1 m, his feet 1.0 m;
+  - 0.6 s in the air, 3.1-3.7 m of travel;
+  - standing again within 3 s (Wrecksmith's rise after `down_s[1]` = 1.4 s).
+  - Thrown into the wood screen at 2.2 m, he breaks it (J 46 N s).
+- **Caps** (each case below):
+
+| case | trunk speed across the ground | outcome |
+| --- | --- | --- |
+| four Bursts in one step | at most 6.6 m/s | |
+| two large charged Bursts in one step | 5.9 m/s | |
+| three great bolts 0.15 s apart on a flier | 5.3, then 6.9, then 7.0 m/s | |
+| a great earth bolt every two steps for 1 s at the east wall | 7.5 m/s | every part stays at x <= 9.93 and y <= 3.1 |
+
+  In every case, every attached part stays inside the courtyard and below its 4 m wall.
+- **Fairness**: three medium water bolts 1.5 s apart give three staggers (one fall, at the third, is apply_hit's own; see 9.2).
+  A medium air bolt and a medium water bolt in a jump are staggers.
+- **Unchanged**: the mid-air bolt (1.52 m against 0.41 m standing), the Burst at three distances, air and water against fire,
+  the Ward halving, and the shoulder turn (27 deg against 4).
+
+### 9.4 Hitstop, the camera kick and the victim's camera (the film)
+
+FeelService (bible 6.1, 6.2) is on the VFX branch only, so it is not merged here. The film (`tests/knockback_film.gd`) loads it
+when `res://scripts/ordan/vfx/feel_service.gd` is in the build. The deliverable was rendered on a copy of this branch with
+`feel_service.gd`, `vfx_data.gd`, `vfx_seed.gd` and `data/vfx.json` from the VFX clone, in OFFLINE mode.
+
+- The stop's class comes from the hit's momentum.
+- The stop starts on `Knockback.pushed`, in the physics step that put the impulses on the parts, so the stop releases them at
+  full speed.
+- The duel camera gets the caster's release kick.
+- The victim's own camera gets a kick away from the hit by tier: 0.5 deg for rock and stagger, 1.0 for knockdown, 1.5 for a
+  throw, with FeelService's 2 deg clamp. It also gets trauma.
+
+The victim's camera sits over his shoulder toward his foe. It follows his head with smoothing (time constant 1/6 s). Its way is
+fixed per segment, it looks at a point, it never spins with him, and its roll stays 0 (only FeelService's shake rolls, at most
+0.3 deg).
+
+Online there is no hitstop (Guy's decision in the bible), so the push and the kick alone must sell the hit. That is what the
+rock flinch and the stagger lean are for.
+
+The film (`knockback.mp4`) is a 2x2 grid: the duel camera (the caster's), the side camera, the victim's own camera, and a
+legend pane with each segment's pushes and impacts as the film logged them. The sound is from the duel run. There are ten
+segments:
+
+1. rock
+2. stagger
+3. the great charged bolt into the wood screen
+4. a Burst between two wizards
+5. mid-air: side by side across the side camera, square to the push, a chalk line at each start and ticks every 0.5 m, held
+   on the end positions
+6. the Ward
+7. air beside telekinesis at the same momentum (110 N s)
+8. the shoulder against the chest
+9. a great earth bolt throwing him across into the low stone wall
+10. a great bolt throwing him into another wizard
+
+Deliverables (fix round 1): knockback.mp4, 37.9 s, 1920x1080 (the 2x2 grid, each pane 960x540, 30 fps), H.264 with AAC sound;
+the three cameras are three runs of the same script, and their push, impact and landing logs are identical (the same
+frames, the same numbers). knockback_sheet.png, 2560x3680: for each segment with a push, a duel row and a side row of eight
+frames from -0.13 s to +2 s about its first push.
+
+### 9.5 Checks
+
+- Pure-logic suites: test_knockback_math 5/5 (`run_suites` 95/95).
+- The physics gate in 11 chunks of at most 8 suites (each suite once: the runner's filter matches by substring, so suites
+  whose names contain another's go in the same chunk), one Godot at a time: 513 ok, 0 failed. test_ordan_knockback is 9/9;
+  GATE.min is now 513.
+- Two pitfalls hit on the way, both outside the code:
+  - An `override.cfg` left in the clone by an earlier film render set a 960x540 viewport. That moved the conducting probe's
+    caster on screen by 600 px and failed test_ordan_conducting. The gate's own override.cfg fixes it; that file is
+    git-ignored.
+  - The runner counts a test as ok when a SCRIPT ERROR stops it partway. The screen test hit one: a broken Breakable can be
+    freed, so it now records the prop's instance id.
+
+### 9.6 On the wire
+
+Unchanged from 8.5. The host decides the push (`NetMsg.KNOCK` {f, P, at, tier, t}). The fold, the lean, the arm slack and the
+dust follow on every peer from the same tier and direction. The dust and the kick are presentation only. The cap's state (what
+was added lately) lives on the host.
+
+### 9.7 Open, for others
+
+- **Severed pieces through walls** (not knockback's). In the critics' probes a forearm severed at t = 0 by a large charged
+  Burst's wounds (after `blast_loose` had run, so knockback never pushed it) went straight through the perimeter wall at
+  y ~ 2 m at a steady 5 m/s, and in another run through the floor. Every attached part and the trunk stayed inside. This is the
+  collision of severed or blown pieces, on main: for the body/sever-anything and body/voxel-loss owners. A severed piece should
+  keep the world in its collision mask, and continuous collision while it is fast.
+- **For Guy**: can a wizard who is down (knocked down or thrown, about 1.2-1.4 s plus the rise) raise the Ward or cast?
+  Knockback does not decide it and the casting side has no rule for it yet; it is his decision.
+
+## 10. Runes in play (branch combat/runes)
 
 Guy's order: "תוודא שכל רונה עושה השפעה אחרת, וגם שיהיה הדף תלוי בסוג הרונה". The design is section 2.10 and data/runes.json;
 the build is `scripts/spells/rune_trap.gd` (RuneTrap, one node per rune):

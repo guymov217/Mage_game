@@ -9,6 +9,10 @@ func _dv(J: float, school: String, air := false, ward := 1.0) -> float:
 	return KnockbackModel.soft_dv(KnockbackModel.hit_P(J, KnockbackModel.school_k(school), air, ward) / M)
 
 
+func _raw(J: float, school: String, air := false) -> float:
+	return KnockbackModel.hit_P(J, KnockbackModel.school_k(school), air) / M
+
+
 func _hardness(school: String) -> float:
 	return float((Grammar.school(school).get("element", {}) as Dictionary).get("hardness", 0.3))
 
@@ -24,7 +28,7 @@ func test_push_grows_with_momentum_and_tiers_follow() -> void:
 	near(small, 0.49, 0.01, "small fire bolt dv (doc 2.5)")
 	near(medium, 1.20, 0.01, "medium fire bolt dv")
 	near(great, 5.35, 0.01, "great charged fire bolt dv")
-	eq(KnockbackModel.tier_of(_dv(62.1, "water")), KnockbackModel.DOWN, "a medium water bolt knocks him down")
+	eq(KnockbackModel.tier_for(_raw(62.1, "water"), 1.75, false, true), KnockbackModel.STAGGER, "a medium water bolt staggers him (the school pushes further, not a tier higher)")
 	# Size and charge are in the momentum: the same speed, more matter or more power, more push.
 	check(_dv(0.5 * 3.2 * 30.0, "fire") > _dv(0.5 * 1.8 * 30.0, "fire"), "a bigger spell pushes more")
 	check(_dv(0.5 * 1.8 * 30.0 * 2.5, "fire") > _dv(0.5 * 1.8 * 30.0, "fire"), "a charged spell pushes more")
@@ -69,7 +73,7 @@ func test_blast_falloff() -> void:
 func test_caps_ward_air() -> void:
 	var s: Array = Tuning.arr("knockback.dv_soft")
 	near(KnockbackModel.soft_dv(3.0), 3.0, 1e-6, "under the soft cap: as it is")
-	near(KnockbackModel.soft_dv(7.0), float(s[0]) + float(s[1]), 1e-6, "past it: only a share counts")
+	near(KnockbackModel.soft_dv(float(s[0]) + 1.0), float(s[0]) + float(s[1]), 1e-6, "past it: only a share counts")
 	near(KnockbackModel.soft_dv(100.0), float(s[2]), 1e-6, "never past the cap")
 	near(KnockbackModel.soft_dv(-100.0), -float(s[2]), 1e-6, "a pull too")
 	near(_dv(1000.0, "earth"), float(s[2]), 1e-6, "a great earth bolt hits the cap")
@@ -79,3 +83,23 @@ func test_caps_ward_air() -> void:
 	eq([KnockbackModel.tier_of(0.0), KnockbackModel.tier_of(float(t[0])), KnockbackModel.tier_of(float(t[1])), KnockbackModel.tier_of(float(t[2]))],
 		[KnockbackModel.ROCK, KnockbackModel.STAGGER, KnockbackModel.DOWN, KnockbackModel.FLY], "the tier thresholds")
 	eq(KnockbackModel.tier_of(-6.0), KnockbackModel.FLY, "a pull's tier by its size")
+
+
+## Fairness (docs/tech/knockback.md 2.4): only the spell's own momentum knocks him down. An uncharged medium bolt of any school
+## is a stagger, standing or in a jump; the school's extra push and the jump carry him further within it (and may lift a rock
+## to a stagger); a great charged bolt still throws, a close Burst still knocks down; a stagger's push is held to a step or two.
+func test_tiers_are_fair() -> void:
+	var P := func(J: float, s: String, air := false) -> int:
+		return KnockbackModel.tier_for(_raw(J, s, air), KnockbackModel.school_k(s), air, true)
+	for c in [[31.0, "fire"], [24.8, "air"], [49.7, "ice"], [62.1, "water"], [86.9, "earth"]]:
+		eq(P.call(float(c[0]), String(c[1])), KnockbackModel.STAGGER, "a medium %s bolt standing: a stagger" % c[1])
+		eq(P.call(float(c[0]), String(c[1]), true), KnockbackModel.STAGGER, "a medium %s bolt in a jump: a stagger (further)" % c[1])
+	eq(P.call(10.1, "air"), KnockbackModel.ROCK, "a small air bolt standing: a rock")
+	eq(P.call(10.1, "air", true), KnockbackModel.STAGGER, "a small air bolt in the air: a stagger (the school lifts a rock)")
+	eq(P.call(138.0, "fire"), KnockbackModel.FLY, "a great charged fire bolt still throws")
+	eq(P.call(110.4, "air"), KnockbackModel.FLY, "a great charged air bolt still throws (a knockdown's momentum, lifted one step by the school)")
+	eq(P.call(10.1 * 2.0, "water"), KnockbackModel.STAGGER, "the school never lifts a stagger to a knockdown")
+	var burst := KnockbackModel.blast_P(24.0, 1.15, 0.5, 2.4) / M
+	eq(KnockbackModel.tier_for(burst, 1.15, false, false), KnockbackModel.DOWN, "a Burst at 0.5 m still knocks him down (a blast sweeps all of him)")
+	near(KnockbackModel.tier_cap(_dv(62.1, "water"), KnockbackModel.STAGGER), Tuning.f("knockback.stagger_dv_max"), 1e-6, "a stagger's push is held to a step or two")
+	near(KnockbackModel.tier_cap(5.0, KnockbackModel.FLY), 5.0, 1e-6, "a throw's is not")

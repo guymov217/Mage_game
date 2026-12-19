@@ -5,11 +5,16 @@ extends Node
 ## teleport or a canned animation. How hard comes from the spell's momentum (HitEvent.momentum(): mass x speed, so size, speed
 ## and charge are already in it), the school's push (data/schools.json element.push, or HitEvent.push when the executor sets
 ## it: the payload's push, a reversed glyph's pull, a perfect cast), in the air (x knockback.air_k) and through the Ward
-## (defense.ward_push). The push's speed of his centre of mass picks the tier:
-##   rock      (< tier_dv[0])  impulses on the parts; his standing balance takes it: he sways, feet planted
-##   stagger   (< tier_dv[1])  impulses + Fighter.reel: his feet go with the push for reel_s, he steps back on his own legs
+## (defense.ward_push). The push's speed of his centre of mass picks the tier (KnockbackModel.tier_for: the school's extra
+## push over tier_ref_k and the jump's air_k carry him further and lift the tier at most one step, never a stagger to a
+## knockdown; a point hit knocks down from hit_down_dv, a blast from tier_dv[1]):
+##   rock      (< tier_dv[0])  his upper body flinches (a large point share, the head's snap, Fighter.reel's lean), feet planted
+##   stagger                   + Fighter.reel: his feet go with the push for reel_s, he steps back on his own legs, the trunk
+##                             leans back, the arms slack and flare, the feet slide with dust
 ##   knockdown (< tier_dv[2])  Fighter.fall(down_s[0]) then impulses with lift: he lands, lies, rises on Wrecksmith's own rise
-##   fly       (>= tier_dv[2]) the same with down_s[1] and more lift, followed in flight
+##   fly       (>= tier_dv[2]) the same with down_s[1], followed in flight
+## The push folds him at the hit: the higher a part the more of it, the lift on hips and trunk, the trunk pitched back.
+## The caps hold on the result (_cap): pushes in one step, or on a man already flying, never add past dv_soft[2] / vy_max.
 ## A blast (ev.radius_m > 0) pushes every body in its radius away from its centre, falling off with distance (limbs splay).
 ## Telekinesis grips (lifts him off his feet, still) and then throws him as one piece: never a gust (CLAUDE.md air vs
 ## telekinesis). The dead and severed parts are pushed as ragdolls. A wizard knocked down or thrown is followed (one node per
@@ -51,6 +56,8 @@ var grip_guard := {}  # fighter instance id -> clock until which he cannot be gr
 var record: Array = []   # the last pushes (tests): {f, P, dv, tier, dir, blast, tk}
 var hits: Array = []  # what thrown wizards struck (tests): {f, what, J}
 var _loose_ev: Array = []   # the blasts whose loose pieces were pushed (weak: their ids), once each
+var dusts: Array = []       # staggers whose feet slide with dust: {f, t, next}
+var puffs := 0              # dust puffs made (tests)
 
 
 static func attach(holder: Node) -> Knockback:
@@ -123,15 +130,6 @@ static func body_mass(f: Fighter) -> float:
 		if is_instance_valid(p) and not p.severed:
 			m += p.mass
 	return m
-
-
-## The upward speed a push may add: his trunk never rises faster than knockback.vy_max after it (a jump's own rise counts:
-## nobody is thrown over the arena's wall).
-static func _lift_cap(f: Fighter, vy: float) -> float:
-	if vy <= 0.0:
-		return vy
-	var now := f.torso.linear_velocity.y if f.torso != null and is_instance_valid(f.torso) else 0.0
-	return clampf(Tuning.f("knockback.vy_max") - maxf(0.0, now), 0.0, vy)
 
 
 # ------------------------------------------------------------------------------------------------ the hooks
@@ -250,18 +248,29 @@ static func _blast(k: Knockback, ev: HitEvent, f: Fighter) -> void:
 
 
 ## Pushes `f` with `P` N s along `way` (unit; for a blast the body's way out from `centre`, limbs splaying from it).
+## The push is his centre of mass's speed change `v` (capped as a result, _cap), dealt out over the parts so that it folds him
+## at the hit (docs/tech/knockback.md 2.2): the higher a part, the more of it (knockback.height_k: the feet least, the head
+## most), the arms less than their height (they trail: knockback.arm_k), the lift on the hips and trunk more than the shins
+## (knockback.lift_k), every share renormalised so that the parts' momenta sum to M x v; the struck part takes its point share
+## at the point (a rock's is larger: the upper body flinches), the head its snap; the trunk is pitched back about the axis
+## square to the push (knockback.pitch_radps) and, standing, Fighter.reel leans it back and brings it upright again.
 static func _push(k: Knockback, f: Fighter, P: float, way: Vector3, centre: Vector3, part: VoxelPart, at: Vector3, blast: bool, ev: HitEvent) -> void:
 	var M := body_mass(f)
 	if M <= 0.0:
 		return
-	var dv := absf(soft_dv(P / M))
-	var tier := tier_of(dv)
 	var fid := f.get_instance_id()
+	var airborne := f.alive and f.in_air()
+	if k != null and airborne and k.flights.has(fid):
+		P *= Tuning.f("knockback.flier_k")   # (already thrown and flying: a further push takes less of him)
+	var dv := absf(soft_dv(P / M))
+	var sk := absf(event_k(ev)) if ev != null else Tuning.f("knockback.tier_ref_k")
+	var tier := KnockbackModel.tier_for(P / M, sk, airborne, not blast)
+	dv = KnockbackModel.tier_cap(dv, tier, airborne)
 	if k != null and tier > STAGGER and float(k.guard.get(fid, -1.0)) > k.clock:
 		# No juggling (DESIGN "נעילת יריב", defense.cc_immunity_s): risen from a knockdown a moment ago, a push moves him, no
 		# further than a stagger.
 		tier = STAGGER
-		dv = minf(dv, float(Tuning.arr("knockback.tier_dv")[1]) * 0.99)
+		dv = minf(dv, KnockbackModel.tier_cap(float(Tuning.arr("knockback.tier_dv")[1]) * 0.99, STAGGER, airborne))
 	var lifts: Array = Tuning.arr("knockback.tier_lift")
 	var lift := float(lifts[tier])
 	var hfrac := 1.0
@@ -274,8 +283,7 @@ static func _push(k: Knockback, f: Fighter, P: float, way: Vector3, centre: Vect
 		hdir = way   # (a hit straight down or up: along it, the floor takes what goes into it)
 		hfrac = 1.0
 		lift = 0.0
-	var v := hdir * dv * hfrac + Vector3.UP * dv * lift
-	v.y = _lift_cap(f, v.y)
+	var v := _cap(f, hdir * dv * hfrac + Vector3.UP * dv * lift)
 	var live := f.alive
 	var down := live and (f.state == "down")
 	if live and not down and tier >= DOWN:
@@ -284,19 +292,30 @@ static func _push(k: Knockback, f: Fighter, P: float, way: Vector3, centre: Vect
 		f.fall(float(Tuning.arr("knockback.down_s")[0]), true)
 	f.push_t = maxf(f.push_t, 0.3)   # (Fighter.apply_hit's own trunk nudge stays off: the push is this one)
 	var turn := 0.0
-	var share := 0.0 if blast or part == null or not is_instance_valid(part) or part.severed else Tuning.f("knockback.point_share")
+	var on_point := not blast and part != null and is_instance_valid(part) and not part.severed
+	var share := 0.0
+	if on_point:
+		share = Tuning.f("knockback.rock_point_share") if tier == ROCK else Tuning.f("knockback.point_share")
+	var snap := Tuning.f("knockback.head_snap") if tier <= STAGGER and live and f.head != null and is_instance_valid(f.head) and not f.head.severed else 0.0
 	var spread := Tuning.f("knockback.blast_spread") if blast else 0.0
+	if not blast and ev != null and ev.school == "air":
+		spread = Tuning.f("knockback.blast_spread") * Tuning.f("knockback.air_splay")   # (a gust: his limbs splay from the hit)
+		centre = at
 	var pmax := Tuning.f("knockback.part_dv_max")
+	var vh := Vector3(v.x, 0.0, v.z)
 	var vlen := v.length()
-	for q: VoxelPart in f.parts:
-		if not is_instance_valid(q) or q.severed:
-			continue
-		var vq := v
+	var w := _weights(f)
+	var rest := 1.0 - share - snap
+	for i in w.size():
+		var q: VoxelPart = w[i][0]
+		var vq := vh * float(w[i][1]) + Vector3.UP * v.y * float(w[i][2])
 		if spread > 0.0:
 			var out := q.global_position - centre
 			out = out.normalized() if out.length() > 0.001 else Vector3.UP
-			vq = (v * (1.0 - spread) + out * vlen * spread)
-		q.apply_central_impulse(vq * q.mass * (1.0 - share))
+			vq = vq * (1.0 - spread) + out * vlen * spread
+		q.apply_central_impulse(vq * q.mass * rest)
+	if snap > 0.0:
+		f.head.apply_central_impulse(vh * M * snap)   # (the head snaps with the hit)
 	if share > 0.0:
 		# The share at the hit point turns him (a hit high on the shoulder): the struck part takes it at the point, held to
 		# what a part may take.
@@ -313,25 +332,43 @@ static func _push(k: Knockback, f: Fighter, P: float, way: Vector3, centre: Vect
 		if st != null:
 			var dw: Vector3 = st.inverse_inertia_tensor * (at - on.global_position).cross(Jp)
 			turn = clampf(dw.y * Tuning.f("knockback.reel_s") * 0.5, -Tuning.f("knockback.turn_max_rad"), Tuning.f("knockback.turn_max_rad"))
-		var w := f.torso.angular_velocity
-		var wmax := Tuning.f("knockback.turn_max_radps")
-		if w.length() > wmax:
-			f.torso.angular_velocity = w * (wmax / w.length())
-	if live and not down and f.state == "stand":
+	# The trunk pitches back about the axis square to the push (the chest goes with it, the legs are swept under him).
+	var axis := Vector3.UP.cross(vh.normalized()) if vh.length() > 0.05 else Vector3.ZERO
+	if axis.length() > 0.5 and f.torso != null and is_instance_valid(f.torso) and not f.torso.severed:
+		var pr := float(Tuning.arr("knockback.pitch_radps")[tier]) * minf(1.0, vh.length() / maxf(0.001, dv))
+		_spin(f.torso, axis.normalized() * pr)
+	var wt := f.torso.angular_velocity
+	var wmax := Tuning.f("knockback.turn_max_radps")
+	if wt.length() > wmax and tier <= STAGGER:
+		f.torso.angular_velocity = wt * (wmax / wt.length())
+	if live and not down and f.state == "stand" and tier <= STAGGER:
 		f.jolt_t = f.time
+		var tilts: Array = Tuning.arr("knockback.tilt_deg")
+		var tilt := axis.normalized() * deg_to_rad(float(tilts[tier])) if axis.length() > 0.5 else Vector3.ZERO
 		if tier == ROCK:
-			# A rock: his hips go with it a moment, his feet planted (his balance brings him back over them: a sway).
-			f.reel(Vector3(v.x, 0.0, v.z), Tuning.f("knockback.rock_reel_s"), turn)
-		elif tier == STAGGER:
-			# His feet go with the push for reel_s: he steps back on his own legs (Fighter.reel), the planted feet let off.
-			f.reel(Vector3(v.x, 0.0, v.z), Tuning.f("knockback.reel_s"), turn)
+			# A rock: his hips go with it a moment, his feet planted, his upper body flinches back and comes upright again.
+			f.reel(vh, Tuning.f("knockback.rock_reel_s"), turn, tilt, Tuning.f("knockback.tilt_s"))
+		else:
+			# His feet go with the push for reel_s: he steps back on his own legs (Fighter.reel), the planted feet let off; his
+			# trunk leans back, his head snaps, his arms go slack and trail.
+			f.reel(vh, Tuning.f("knockback.reel_s"), turn, tilt, Tuning.f("knockback.tilt_s"))
 			for side in f.feet:
 				if f.feet[side] != null:
 					f.feet[side].swing = true
+			var sl: Array = Tuning.arr("knockback.arm_slack")
+			f.slack_arms(Tuning.f("knockback.reel_s"), float(sl[2]), float(sl[0]))
+			_flare(f, vh.normalized())
+			if k != null:
+				k.dusts.append({"f": f, "t": Tuning.f("knockback.reel_s"), "next": 0.0})
 	if live and tier >= DOWN:
-		f.torso.continuous_cd = true   # (thrown, he never goes through a wall: the arena's bound stops him)
+		var sl2: Array = Tuning.arr("knockback.arm_slack")
+		f.slack_arms(float(sl2[1]), float(sl2[2]), float(sl2[0]))
+		for q: VoxelPart in f.parts:
+			if is_instance_valid(q) and not q.severed:
+				q.continuous_cd = true   # (thrown, no part of him goes through a wall: the arena's bound stops him)
 	var info := {"P": snappedf(P, 0.01), "dv": snappedf(dv, 0.001), "tier": tier, "dir": v.normalized(), "at": at, "blast": blast, "tk": false, "turn": snappedf(turn, 0.001),
-		"school": ev.school if ev != null else ""}
+		"school": ev.school if ev != null else "", "v": v}
+	_sound(f, tier, at)
 	if k != null:
 		k._note(f, info, tier >= DOWN and live)
 	elif live and tier >= DOWN:
@@ -431,6 +468,125 @@ static func rune_push_part(f: Fighter, plan: Dictionary, frac: float) -> void:
 		q.apply_central_impulse(vq * q.mass * frac)
 
 
+## The parts' shares of a push: [[part, horizontal factor, lift factor]], live parts in f.parts order, each factor
+## renormalised so that sum(m x factor) = the live mass (the push's total momentum is kept). By height between his lowest
+## and highest part (lying, the same for all).
+static func _weights(f: Fighter) -> Array:
+	var live := []
+	var ylo := INF
+	var yhi := -INF
+	for q: VoxelPart in f.parts:
+		if is_instance_valid(q) and not q.severed:
+			live.append(q)
+			ylo = minf(ylo, q.global_position.y)
+			yhi = maxf(yhi, q.global_position.y)
+	var hk: Array = Tuning.arr("knockback.height_k")
+	var lk: Array = Tuning.arr("knockback.lift_k")
+	var armk := Tuning.f("knockback.arm_k")
+	var arms := []
+	for side in f.arm:
+		var a: Dictionary = f.arm[side]
+		arms.append(a.get("upper"))
+		arms.append(a.get("fore"))
+	var span := yhi - ylo
+	var out := []
+	var sh := 0.0
+	var sv := 0.0
+	var m := 0.0
+	for q: VoxelPart in live:
+		var t := clampf((q.global_position.y - ylo) / span, 0.0, 1.0) if span > 0.6 * f.S else 0.5
+		var fh := lerpf(float(hk[0]), float(hk[1]), t)
+		if arms.has(q):
+			fh *= armk
+		var fv := lerpf(float(lk[0]), float(lk[1]), clampf(1.0 - absf(t - 0.55) / 0.45, 0.0, 1.0))
+		out.append([q, fh, fv])
+		sh += q.mass * fh
+		sv += q.mass * fv
+		m += q.mass
+	for e: Array in out:
+		e[1] = float(e[1]) * m / maxf(sh, 1e-6)
+		e[2] = float(e[2]) * m / maxf(sv, 1e-6)
+	return out
+
+
+## Adds `dw` (rad/s, world) to `b`'s spin by a torque impulse through its own inertia.
+static func _spin(b: RigidBody3D, dw: Vector3) -> void:
+	var st := PhysicsServer3D.body_get_direct_state(b.get_rid())
+	if st == null:
+		return
+	var inv: Basis = st.inverse_inertia_tensor
+	if absf(inv.determinant()) < 1e-12:
+		return
+	b.apply_torque_impulse(inv.inverse() * dw)
+
+
+## A stagger: the forearms flare out sideways from the push a moment (each away from his middle, square to the push: they
+## cancel), the arms slack behind it (Fighter.slack_arms).
+static func _flare(f: Fighter, hdir: Vector3) -> void:
+	var fl := Tuning.f("knockback.arm_flare_mps")
+	for side in f.arm:
+		var fo: VoxelPart = (f.arm[side] as Dictionary).get("fore")
+		if fo == null or not is_instance_valid(fo) or fo.severed:
+			continue
+		var off := fo.global_position - f.torso.global_position
+		off = Vector3(off.x, 0.0, off.z)
+		off -= hdir * off.dot(hdir)
+		if off.length() > 0.02:
+			fo.apply_central_impulse(off.normalized() * fl * fo.mass)
+
+
+## The result capped, not each push (several in one step, or more on a man already flying, never add past the caps): his
+## centre of mass's speed now (the parts' momenta, plus what pushes have added this physics frame and the step has not yet
+## integrated) plus `v` is held to dv_soft[2] across the ground and vy_max up; and what pushes have added to him lately (a
+## sum that fades with knockback.cap_window_s, the time constant) leaves only dv_soft[2] less it for the next (bolts every
+## few steps on a man pinned to a wall do not drive him through it or up it). Returns what may be added.
+static var _added := {}   # fighter instance id -> [physics frame, Vector3 added that frame, |dv| added lately (fading)]
+static func _cap(f: Fighter, v: Vector3) -> Vector3:
+	var fid := f.get_instance_id()
+	var frame := Engine.get_physics_frames()
+	var rec: Array = _added.get(fid, [frame, Vector3.ZERO, 0.0])
+	var added: Vector3 = rec[1] if int(rec[0]) == frame else Vector3.ZERO
+	var lately := float(rec[2]) * exp(-float(frame - int(rec[0])) / (Tuning.f("knockback.cap_window_s") * Engine.physics_ticks_per_second))
+	var now := com_velocity(f) + added
+	var cap_h := float(Tuning.arr("knockback.dv_soft")[2])
+	var h_now := Vector2(now.x, now.z)
+	var h_new := h_now + Vector2(v.x, v.z)
+	var lim := maxf(cap_h, h_now.length())
+	if h_new.length() > lim:
+		h_new = h_new * (lim / h_new.length())
+	var dh := h_new - h_now
+	var vy := v.y
+	if vy > 0.0:
+		vy = clampf(Tuning.f("knockback.vy_max") - maxf(0.0, now.y), 0.0, vy)
+	var out := Vector3(dh.x, vy, dh.y)
+	var room := maxf(0.0, cap_h - lately)
+	if out.length() > room:
+		out = out * (room / out.length())
+	if _added.size() > 64:
+		for key in _added.keys():
+			if frame - int((_added[key] as Array)[0]) > 1200:
+				_added.erase(key)
+	_added[fid] = [frame, added + out, lately + out.length()]
+	return out
+
+
+## His centre of mass's velocity (the live parts' momenta over their mass).
+static func com_velocity(f: Fighter) -> Vector3:
+	var p := Vector3.ZERO
+	var m := 0.0
+	for q: VoxelPart in f.parts:
+		if is_instance_valid(q) and not q.severed:
+			p += q.linear_velocity * q.mass
+			m += q.mass
+	return p / m if m > 0.0 else Vector3.ZERO
+
+
+## The push's sound at the hit (Wrecksmith's body blow: Sfx "thump"; a throw "thud"), louder by tier.
+static func _sound(f: Fighter, tier: int, at: Vector3) -> void:
+	var g: Array = Tuning.arr("knockback.sound_gain")
+	Sfx.play("thud" if tier >= DOWN else "thump", at if at != Vector3.ZERO else f.torso.global_position, float(g[tier]))
+
+
 func _note(f: Fighter, info: Dictionary, follow: bool) -> void:
 	var fid := f.get_instance_id()
 	record.append(info.merged({"f": f}))
@@ -440,9 +596,10 @@ func _note(f: Fighter, info: Dictionary, follow: bool) -> void:
 		f.thrown_t = maxf(f.thrown_t, Tuning.f("knockback.flight_s"))
 		var fl: Dictionary = flights.get(fid, {})
 		if fl.is_empty():
-			flights[fid] = {"f": f, "t": Tuning.f("knockback.flight_s"), "peak": 0.0, "v": Vector3.ZERO, "struck": {}}
+			flights[fid] = {"f": f, "t": Tuning.f("knockback.flight_s"), "peak": 0.0, "v": Vector3.ZERO, "struck": {}, "dv": float(info.dv), "tamed": {}}
 		else:
 			fl.t = Tuning.f("knockback.flight_s")
+			fl.dv = maxf(float(fl.get("dv", 0.0)), float(info.dv))
 		downs[fid] = f
 	pushed.emit(f, info)
 
@@ -458,14 +615,15 @@ static func _grip(k: Knockback, f: Fighter, P: float, way: Vector3, part: VoxelP
 		return
 	var fid := f.get_instance_id()
 	var dv := absf(soft_dv(P / M))
-	var tier := tier_of(dv)
+	var airborne := f.alive and f.in_air()
+	var tier := KnockbackModel.tier_for(P / M, school_k("telekinesis"), airborne, true)
+	dv = KnockbackModel.tier_cap(dv, tier, airborne)
 	if k != null and tier > STAGGER and float(k.guard.get(fid, -1.0)) > k.clock:
 		tier = STAGGER
-		dv = minf(dv, float(Tuning.arr("knockback.tier_dv")[1]) * 0.99)
+		dv = minf(dv, KnockbackModel.tier_cap(float(Tuning.arr("knockback.tier_dv")[1]) * 0.99, STAGGER, airborne))
 	var flat := Vector3(way.x, 0.0, way.z)
 	var hdir := flat.normalized() if flat.length() > 0.001 else way
 	var v := hdir * dv + Vector3.UP * dv * float(Tuning.arr("knockback.tier_lift")[tier])
-	v.y = _lift_cap(f, v.y)
 	f.push_t = maxf(f.push_t, 0.3)
 	var info := {"P": snappedf(P, 0.01), "dv": snappedf(dv, 0.001), "tier": tier, "dir": v.normalized(), "at": at, "blast": false, "tk": true, "school": "telekinesis"}
 	var can_grip := k != null and float(k.grip_guard.get(fid, -1.0)) <= k.clock
@@ -485,13 +643,15 @@ static func _throw(k: Knockback, f: Fighter, v: Vector3, info: Dictionary) -> vo
 	var tier: int = info.tier
 	if f.alive and f.state == "stand" and tier >= DOWN:
 		f.fall(float(Tuning.arr("knockback.down_s")[0 if tier == DOWN else 1]), true)
+	v = _cap(f, v)   # (on top of the grip's own lift: the caps hold on the result)
 	for q: VoxelPart in f.parts:
 		if is_instance_valid(q) and not q.severed:
 			q.apply_central_impulse(v * q.mass)
+			q.continuous_cd = true
 	f.push_t = maxf(f.push_t, 0.3)
 	if f.alive and f.state == "stand" and tier == STAGGER:
 		f.reel(Vector3(v.x, 0.0, v.z), Tuning.f("knockback.reel_s"))
-	f.torso.continuous_cd = true
+	_sound(f, tier, f.torso.global_position)
 	if k != null:
 		k._note(f, info, f.alive and (tier >= DOWN or f.state == "down"))
 
@@ -533,6 +693,40 @@ func _physics_process(dt: float) -> void:
 	_grips(dt)
 	_flights(dt)
 	_guards()
+	_dusts(dt)
+
+
+## A stagger's feet slide with dust (bible 6.4: "the feet slide with dust"): a puff at each foot every dust_every_s while
+## he reels (Stone.dust_at's floor dust, drawing only: nothing here feeds back into physics).
+func _dusts(dt: float) -> void:
+	if dusts.is_empty():
+		return
+	var keep := []
+	for d: Dictionary in dusts:
+		var fo: Variant = d.f
+		if not is_instance_valid(fo):
+			continue
+		var f: Fighter = fo
+		d.t = float(d.t) - dt
+		d.next = float(d.next) - dt
+		if float(d.next) <= 0.0:
+			d.next = Tuning.f("knockback.dust_every_s")
+			for nm in ["shinL", "shinR"]:
+				var sh: VoxelPart = f.by_name.get(nm)
+				if sh != null and is_instance_valid(sh) and not sh.severed and sh.global_position.y < 0.6 * f.S:
+					puffs += 1
+					_puff(Vector3(sh.global_position.x, 0.03, sh.global_position.z))
+		if float(d.t) > 0.0:
+			keep.append(d)
+	dusts = keep
+
+
+static func _puff(p: Vector3) -> void:
+	var fx_ = Fx.current
+	if fx_ == null or fx_.headless:
+		return
+	var c: Array = Tuning.arr("knockback.dust_rgba")
+	fx_.burst("dust", p, Tuning.i("knockback.dust_n"), Vector3.UP, 0.35, Color(float(c[0]), float(c[1]), float(c[2]), float(c[3])))
 
 
 ## A wizard knocked down or thrown, followed for flight_s: what he flies into breaks, a wizard he meets is struck and
@@ -562,24 +756,57 @@ func _flights(dt: float) -> void:
 			_land(f, float(fl.peak) - speed, before)
 		if speed > 1.0:
 			fl.v = vel
+		_tame_loose(f, fl)
 		if float(fl.t) <= 0.0:
-			if is_instance_valid(tor):
-				tor.continuous_cd = false
+			for q: VoxelPart in f.parts:
+				if is_instance_valid(q):
+					q.continuous_cd = false
 			flights.erase(fid)
 
 
+## What comes off a thrown wizard as he goes (his hat, plates, chips: Wrecksmith's plate rule, Chunk.spawn, which gives a
+## piece its part's speed and more) is held to loose_cap[0] x his push across the ground and loose_cap[1] up: it falls near
+## him, it does not sail off over the torches. Pieces within 1.5 m of his trunk, each once.
+func _tame_loose(f: Fighter, fl: Dictionary) -> void:
+	if Chunk.all.is_empty():
+		return
+	var lc: Array = Tuning.arr("knockback.loose_cap")
+	var hmax := maxf(1.0, float(lc[0]) * float(fl.get("dv", 0.0)))
+	var tamed: Dictionary = fl.tamed
+	var c0 := f.torso.global_position
+	for ch in Chunk.all:
+		if not (ch is RigidBody3D) or not is_instance_valid(ch) or tamed.has((ch as Object).get_instance_id()):
+			continue
+		var b := ch as RigidBody3D
+		if b.global_position.distance_to(c0) > 1.5 * f.S:
+			continue
+		tamed[b.get_instance_id()] = true
+		var v := b.linear_velocity
+		var h := Vector2(v.x, v.z)
+		if h.length() > hmax:
+			h = h * (hmax / h.length())
+		b.linear_velocity = Vector3(h.x, minf(v.y, float(lc[1])), h.y)
+
+
 func _strike_props(f: Fighter, fl: Dictionary, vel: Vector3, before: Vector3) -> void:
+	# (About his trunk and his head, ahead along his flight: pitched back, his head and shoulders lead into what he meets.)
 	var space := f.torso.get_world_3d().direct_space_state
-	var sph := SphereShape3D.new()
-	sph.radius = 0.45 * f.S
-	var q := PhysicsShapeQueryParameters3D.new()
-	q.shape = sph
-	q.collision_mask = VoxelPart.LAYER_WORLD
 	var ahead := vel * (1.0 / float(Engine.physics_ticks_per_second)) * 2.0
-	q.transform = Transform3D(Basis.IDENTITY, f.torso.global_position + ahead)
+	var found := []
+	for pr in [[f.torso, 0.45], [f.head, 0.3]]:
+		var pt: VoxelPart = pr[0]
+		if pt == null or not is_instance_valid(pt) or pt.severed:
+			continue
+		var sph := SphereShape3D.new()
+		sph.radius = float(pr[1]) * f.S
+		var q := PhysicsShapeQueryParameters3D.new()
+		q.shape = sph
+		q.collision_mask = VoxelPart.LAYER_WORLD
+		q.transform = Transform3D(Basis.IDENTITY, pt.global_position + ahead)
+		found.append_array(space.intersect_shape(q, 8))
 	var M := body_mass(f)
 	var sp := maxf(vel.length(), before.length())
-	for r: Dictionary in space.intersect_shape(q, 8):
+	for r: Dictionary in found:
 		var b = r.get("collider")
 		if not (b is Breakable) or (b as Breakable).broken or (fl.struck as Dictionary).has((b as Breakable).get_instance_id()):
 			continue
@@ -587,7 +814,7 @@ func _strike_props(f: Fighter, fl: Dictionary, vel: Vector3, before: Vector3) ->
 		var J := Tuning.f("knockback.impact_J_k") * M * sp
 		var at := f.torso.global_position + vel.normalized() * 0.3 * f.S
 		(b as Breakable).struck(at, J, vel.normalized())
-		hits.append({"f": f, "what": b, "J": J})
+		hits.append({"f": f, "what": b, "J": J, "id": (b as Breakable).get_instance_id(), "prop": true})
 		impact.emit(f, b, J)
 
 
@@ -624,6 +851,7 @@ func _strike_wizards(f: Fighter, fl: Dictionary, vel: Vector3) -> void:
 			downs[of.get_instance_id()] = of
 		_push(self, of, 0.5 * body_mass(f) * sp, dir, Vector3.ZERO, null, of.torso.global_position, false, null)
 		hits.append({"f": f, "what": of, "J": J})
+		Sfx.play("thud", of.torso.global_position, clampf(J / 40.0, 0.3, 1.0))   # (two bodies meet)
 		impact.emit(f, of, J)
 
 
@@ -639,6 +867,7 @@ func _land(f: Fighter, drop: float, pv: Vector3) -> void:
 		var point := Social.landing_point(part, dir)
 		f.apply_hit(part, {"impulse": J * float(pk[1]), "type": "blunt", "hardness": 0.6, "sharpness": 0.0, "point": point, "dir": dir, "nosever": true})
 	hits.append({"f": f, "what": null, "J": J})
+	Sfx.play("thud", f.torso.global_position, clampf(J / 40.0, 0.3, 1.0))   # (the landing)
 	impact.emit(f, null, J)
 
 
