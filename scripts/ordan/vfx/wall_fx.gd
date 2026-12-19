@@ -143,6 +143,16 @@ static func dict(key: String) -> Dictionary:
 	return v if v is Dictionary else {}
 
 
+## One number of wall.draw (the drawing's voxel-native offsets and steps).
+static func f_draw(key: String) -> float:
+	return float(dict("wall.draw")[key])
+
+
+## One school's part of wall.draw.
+static func _draw_d(sc: String) -> Dictionary:
+	return dict("wall.draw")[sc]
+
+
 static func arr(key: String) -> Array:
 	var v: Variant = value(key)
 	return v if v is Array else []
@@ -333,7 +343,7 @@ static func dress_spec(sp: Dictionary, _key: String, sc: String) -> Dictionary:
 	var D := dict("wall.dress")
 	var w: Dictionary = D.get(sc, {})
 	var out := sp.duplicate()
-	var g: Vector3 = sp.get("gravity", Vector3(0, -9.8, 0))
+	var g: Vector3 = sp.get("gravity", Vector3(0, -9.8, 0))   # (VoxelEmitter's own default)
 	var dust := g.y > float(D.heavy_g)
 	var cols: Array = w.get("dust" if dust else "chunk", [])
 	if not cols.is_empty():
@@ -354,7 +364,7 @@ static func dress_spec(sp: Dictionary, _key: String, sc: String) -> Dictionary:
 		if w.has("chunk_mix"):
 			var cm: Array = w.chunk_mix
 			out["mix"] = Vector3(float(cm[0]), float(cm[1]), float(cm[2]))
-		out["shrink"] = maxf(float(sp.get("shrink", 0.25)), float(D.shrink) * float(D.chunk_shrink_k))
+		out["shrink"] = maxf(float(sp.get("shrink", 0.25)), float(D.shrink) * float(D.chunk_shrink_k))   # (0.25: VoxelEmitter's default)
 	if out.has("emit_s"):
 		out["emit_s"] = minf(float(out.emit_s), float(D.dust_life_s))
 	return out
@@ -597,7 +607,7 @@ func _watch_missiles() -> void:
 		var at: Vector3 = e.c.at
 		# (it meets the face before the next frame is drawn: the hand-over starts exactly on the face, never past it)
 		var ahead := (at - p).dot(m.aim)
-		if ahead > m.speed * maxf(_dt, 1.0 / FPS) * 1.05:
+		if ahead > m.speed * maxf(_dt, 1.0 / FPS) * f_draw("hand_over_k"):
 			continue
 		e.done = true
 		if break_f >= 0 or rows <= 0 or (e.c.local as Vector3).y > float(rows) * float(P.v):
@@ -892,10 +902,11 @@ func update(eye: Vector3, dt: float) -> void:
 				SpellFx._free(dz)
 			distort = []
 	var hk := ""
+	var cap := int(f_draw("key_age_cap_f"))
 	for h: Dictionary in hits:
-		hk += "%d," % mini(int(ff) - int(h.f), 120)
+		hk += "%d," % mini(int(ff) - int(h.f), cap)
 	var gl := _glow_cubes(float(a)) if break_f >= 0 else []
-	var key := "%d|%d|%d|%d|%s|%d|%d|%d" % [rows, step, state, a, hk, mini(int(ff) - state_f, 120), int(_tail_u(ff) * 4.0), int(ff) if not gl.is_empty() else 0]
+	var key := "%d|%d|%d|%d|%s|%d|%d|%d" % [rows, step, state, a, hk, mini(int(ff) - state_f, cap), int(_tail_u(ff) * f_draw("sink_levels")), int(ff) if not gl.is_empty() else 0]
 	if key != _key:
 		_key = key
 		var S := {"rows": rows, "step": step, "t": float(step) / f("wall.texture_step_hz"), "state": state, "state_age": ff - float(state_f),
@@ -1115,7 +1126,8 @@ static func _fire_d(p: Dictionary, S: Dictionary, pal: VfxPalette) -> Dictionary
 	if u >= 1.0:
 		return {"body": [], "over": [], "skirt": []}
 	# (it collapses down into the floor in steps of a tenth)
-	var hk := float((F.state_h as Array)[st]) * (1.0 - floorf(u * 10.0) / 10.0)
+	var cl := float(_draw_d("fire").collapse_levels)
+	var hk := float((F.state_h as Array)[st]) * (1.0 - floorf(u * cl) / cl)
 	var r := _rng(int(S.seed), "fire", int(S.step))
 	var n := maxi(2, int(round(L * float(F.tongues_per_m))))
 	var core := pal.color("fire", "core")
@@ -1175,7 +1187,7 @@ static func _fire_d(p: Dictionary, S: Dictionary, pal: VfxPalette) -> Dictionary
 			var ns := int(F.smoke_per_tongue) * int((F.state_smoke as Array)[st])
 			for q in ns:
 				var cyc := float(F.smoke_cycle_m)
-				var y := h + float(F.smoke_above_m) + fposmod(float(S.t) * float(F.smoke_rise_mps) + float(q) * cyc / float(ns) + float(i) * 0.17, cyc)
+				var y := h + float(F.smoke_above_m) + fposmod(float(S.t) * float(F.smoke_rise_mps) + float(q) * cyc / float(ns) + float(i) * float(_draw_d("fire").smoke_phase_m), cyc)
 				# (a puff of M voxels that grows as it climbs and drifts with the tongue's lean)
 				var sv: Array = F.smoke_vox
 				var gk := fposmod(y - h, cyc) / cyc
@@ -1446,7 +1458,6 @@ static func _water_break(p: Dictionary, S: Dictionary, pal: VfxPalette, W: Dicti
 		var d0 := float(W.col_delay) * clampf(absf(x - bx) / L * 2.0, 0.0, 1.0) * (1.0 - float(W.col_jitter) * (1.0 - _h(i, 0, 86)))
 		var c := clampf((u - d0) / float(W.col_share), 0.0, 1.0)
 		landed.append(c)
-		var ribbon := bodyc if (i / int(W.ribbon_w)) % 2 == 0 else bodyc.lerp(pal.color("water", "edge"), float(W.ribbon_mix))
 		# droplets: every drop_every-th column throws one off its curling crest once the curl has formed (drop_at),
 		# forward and up, falling at g; a drop that reaches the floor has joined the wash
 		if i % int(W.drop_every) == 0 and c >= float(W.drop_at):
@@ -1460,17 +1471,27 @@ static func _water_break(p: Dictionary, S: Dictionary, pal: VfxPalette, W: Dicti
 				body.append(_cube(Vector3(snappedf(x, vm * 0.5), y, tip0.x - vf * tau), vm, core if foam else accent, float(W.foam_e) if foam else 0.0, 0.0 if foam else 1.0, 1.0))
 		if c >= 1.0:
 			continue
-		# the surge: the wash running forward along the floor (two rows, a foam front), thinning from the back at the end
+		# the surge: the wash running forward along the floor, thinning from the back at the end. Never a slab: a ragged
+		# front of foam (each column a cell ahead or behind, surge_rag_vox), a low, wet, low-saturation run of water behind
+		# it with lighter streaks (surge_sat toward the puddle's grey, surge_streak_p), and only broken foam cells riding
+		# on top near the front (surge_top_p), its back edge ragged too
 		var sl := float(W.wash_m) * (1.0 - (1.0 - c) * (1.0 - c))
-		var ns := int(sl / v)
+		var rag := int(W.surge_rag_vox)
+		var ns := maxi(0, int(sl / v) - (rag if _h(i, 0, 88) < 0.5 else 0))
 		var thin0 := int(float(ns) * clampf((c - float(W.surge_thin_from)) / (1.0 - float(W.surge_thin_from)), 0.0, 1.0))
+		thin0 = mini(ns, thin0 + (rag if _h(i, 1, 88) < 0.5 else 0))
+		var wet := bodyc.lerp(Color.html(String((W.puddle as Dictionary).film_grey)), float(W.surge_sat))
+		var wet_hi := wet.lerp(accent, float(W.streak_mix))
 		for k in range(thin0, ns + 1):
 			var z := -float(k) * v
 			for r in int(W.surge_rows):
-				if r > 0 and k > ns / 2:
-					continue
 				var front := k == ns
-				body.append(_cube(Vector3(x, (float(r) + 0.5) * v, z), v, core if front else (accent if r > 0 else ribbon), float(W.foam_e) if front else 0.0, 0.0 if front else 1.0, 1.0))
+				if r > 0 and (k <= ns / 2 or (not front and _h(i, k, 89) >= float(W.surge_top_p))):
+					continue
+				var col := wet_hi if _h(i, k + int(S.step), 90) < float(W.surge_streak_p) else wet
+				if r > 0:
+					col = accent.lerp(core, float(W.curl_foam_mix))
+				body.append(_cube(Vector3(x, (float(r) + 0.5) * v, z), v, core if front else col, float(W.foam_e) if front else 0.0, 0.0 if front else 1.0, 1.0))
 		# the standing water falls straight down (it shrinks; it does not tip like a board) ...
 		var stand := int(floorf(float(nr) * pow(1.0 - c, float(W.slump_pow))))
 		if stand <= 0:
@@ -1579,7 +1600,7 @@ static func _earth_d(p: Dictionary, S: Dictionary, pal: VfxPalette) -> Dictionar
 		e_seam = float(E.seam_flash_e)
 	if not bases.is_empty():
 		for lp: Vector3 in earth_seam_points(p, {"seed": S.seed, "segs": bases}):
-			over.append(_cube(lp, vm * 0.9, seam, e_seam, 0.0))
+			over.append(_cube(lp, vm * f_draw("seam_k"), seam, e_seam, 0.0))
 		# the caster's face: the joints between the segments
 		var seg_m := float(E.seg_m)
 		var n := bases.size()
@@ -1592,13 +1613,13 @@ static func _earth_d(p: Dictionary, S: Dictionary, pal: VfxPalette) -> Dictionar
 				if y < 0.0:
 					continue
 				var hz := float(half[0]) + float(half[1]) * (1.0 - (y - yb) / float(E.art_h_m))
-				over.append(_cube(Vector3(xc + seg_m * 0.5, y, hz + vm * 0.3), vm * 0.8, seam, e_seam, 0.0))
+				over.append(_cube(Vector3(xc + seg_m * 0.5, y, hz + vm * f_draw("joint_out_vox")), vm * f_draw("joint_k"), seam, e_seam, 0.0))
 		over.append_array(_cracks(S, E, pal.color("earth", "core"), vm, false, false, p))
 	# The heaved floor: shaded lumps of stone along both faces, the floor broken where the wall came up; they sink away
 	# with the rest at the end.
 	if int(S.rows) > 0:
 		var cols := int(p.cols) + 2
-		var sink := floorf(float(S.get("tail", 0.0)) * 4.0) / 4.0 * v
+		var sink := floorf(float(S.get("tail", 0.0)) * f_draw("sink_levels")) / f_draw("sink_levels") * v
 		var hv: Dictionary = E.heave
 		var stones := [pal.color("earth", "body"), pal.color("earth", "accent")]
 		for c: String in hv.greys:
@@ -1637,7 +1658,7 @@ static func earth_seam_points(p: Dictionary, S: Dictionary) -> Array:
 		for j in ny:
 			var yr := (float(j) + 0.5) * vm
 			if _h(k, j, 31) < float(E.seam_turn_p):
-				x = clampf(x + (vm if _h(k, j, 32) < 0.5 else -vm), xc - seg_m * 0.4, xc + seg_m * 0.4)
+				x = clampf(x + (vm if _h(k, j, 32) < 0.5 else -vm), xc - seg_m * f_draw("seam_wander_k"), xc + seg_m * f_draw("seam_wander_k"))
 			path.append(Vector2(x, yr))
 		var bv: Array = E.branch_vox
 		for q in int(E.branches):
@@ -1652,7 +1673,7 @@ static func earth_seam_points(p: Dictionary, S: Dictionary) -> Array:
 			if y < 0.0 or y > float(p.H) + float(E.seam_above_m):
 				continue
 			var hz := float(half[0]) + float(half[1]) * (1.0 - pt.y / float(E.art_h_m))
-			out.append(Vector3(pt.x, y, -hz - vm * 0.3))
+			out.append(Vector3(pt.x, y, -hz - vm * f_draw("joint_out_vox")))
 	return out
 
 
@@ -1860,15 +1881,17 @@ static func _ice_d(p: Dictionary, S: Dictionary, pal: VfxPalette) -> Dictionary:
 					continue
 				var hz := float(half[0]) + float(half[1]) * (y - yb) / float(I.art_h_m)
 				for side: float in [-1.0, 1.0]:
-					over.append(_cube(Vector3(xc + seg_m * 0.5, y, side * (hz + vm * 0.25)), vm * 0.8, edge, float(I.edge_e), 0.0))
+					over.append(_cube(Vector3(xc + seg_m * 0.5, y, side * (hz + vm * f_draw("ice_edge_out_vox"))), vm * f_draw("joint_k"), edge, float(I.edge_e), 0.0))
 	if n > 0:
 		# glints: star crosses on the faces, each flashing 6 frames, then hanging dim for 0.4 s
 		var gr := _rng(int(S.seed), "glints")
 		var t := float(S.t)
 		var sv := float(VfxData.arr("vfx.voxel_m")[0])
+		var Di := _draw_d("ice")
+		var gy_m: Array = Di.glint_y_m
 		for g in int(I.glints):
-			var gx := gr.randf_range(-0.45, 0.45) * float(p.L)
-			var gy := gr.randf_range(0.3, 1.8)
+			var gx := gr.randf_range(-float(Di.glint_x_k), float(Di.glint_x_k)) * float(p.L)
+			var gy := gr.randf_range(float(gy_m[0]), float(gy_m[1]))
 			var gz := (-1.0 if g % 3 != 2 else 1.0) * (float(half[0]) + vm * 0.5)
 			if gy > float(S.rows) * v:
 				continue
@@ -1886,19 +1909,21 @@ static func _ice_d(p: Dictionary, S: Dictionary, pal: VfxPalette) -> Dictionary:
 	# frost creeping over the floor at the foot: stepped branches of rime, out from both faces (they sink with the rest)
 	if int(S.rows) > 0:
 		var fr := _rng(int(S.seed), "frost")
-		var grow := mini(int(S.rows) / 3 + 1, 6)
-		var sink := floorf(float(S.get("tail", 0.0)) * 4.0) / 4.0 * vm
+		var Fr: Dictionary = _draw_d("ice").frost
+		var grow := mini(int(S.rows) / int(Fr.rows_per_step) + 1, int(Fr.steps))
+		var sink := floorf(float(S.get("tail", 0.0)) * f_draw("sink_levels")) / f_draw("sink_levels") * vm
 		var acc := pal.color("ice", "accent")
-		for b in 10:
+		var aj := float(Fr.aim_jitter_rad)
+		for b in int(Fr.branches):
 			var side := -1.0 if b % 2 == 0 else 1.0
 			var pos := Vector2(fr.randf_range(-0.5, 0.5) * float(p.L), side * float(p.T) * 0.5)
-			var ang := PI * 0.5 * side + fr.randf_range(-0.6, 0.6)
+			var ang := PI * 0.5 * side + fr.randf_range(-aj, aj)
 			for s in grow:
-				if fr.randf() < 0.4:
-					ang += PI * 0.25 * (1.0 if fr.randf() < 0.5 else -1.0)
+				if fr.randf() < float(Fr.turn_p):
+					ang += deg_to_rad(float(Fr.turn_deg)) * (1.0 if fr.randf() < 0.5 else -1.0)
 				for q in 2:
 					pos += Vector2(cos(ang), sin(ang)) * vm
-					skirt.append(_cube(Vector3(pos.x, vm * 0.1 - sink, pos.y), vm, acc, 0.35, 0.0))
+					skirt.append(_cube(Vector3(pos.x, vm * float(Fr.y_vox) - sink, pos.y), vm, acc, float(Fr.e), 0.0))
 	if a >= float(I.race_frames):
 		# (shattered: the shards, the melt and the frost creep in one shape, inside the wall's six draw calls, bible 6.11)
 		var sh := _ice_shards(p, S, pal, I)
@@ -1934,7 +1959,11 @@ static func _ice_shards(p: Dictionary, S: Dictionary, pal: VfxPalette, I: Dictio
 	var facet_b := facet_a.lerp(pal.color("ice", "matter"), float(Sh.facet_mid))
 	var core := pal.color("ice", "core")
 	var bd: Vector3 = S.get("bdir", Vector3.ZERO)
-	var lean := signf(bd.z) if bool(S.get("by_hit", false)) and absf(bd.z) > 0.1 else 0.0
+	var Di := _draw_d("ice")
+	var yk: Array = Di.shard_y_k
+	var ok_: Array = Di.shard_out_k
+	var xj := float(Di.shard_x_jitter_k)
+	var lean := signf(bd.z) if bool(S.get("by_hit", false)) and absf(bd.z) > float(Di.shard_lean_min) else 0.0
 	var r := _rng(int(S.seed), "shards")
 	var sp: Array = Sh.speed_mps
 	var up: Array = Sh.up_mps
@@ -1942,10 +1971,10 @@ static func _ice_shards(p: Dictionary, S: Dictionary, pal: VfxPalette, I: Dictio
 	var wv: Array = Sh.w_vox
 	var step_r := deg_to_rad(float(Sh.turn_deg))
 	for k in int(Sh.n):
-		var p0 := Vector3(r.randf_range(-0.5, 0.5) * L, r.randf_range(0.05, 0.95) * H, r.randf_range(-0.5, 0.5) * T)
-		var side := -1.0 if r.randf() < 0.5 + 0.25 * lean else 1.0
+		var p0 := Vector3(r.randf_range(-0.5, 0.5) * L, r.randf_range(float(yk[0]), float(yk[1])) * H, r.randf_range(-0.5, 0.5) * T)
+		var side := -1.0 if r.randf() < 0.5 + float(Di.shard_lean_bias) * lean else 1.0
 		var spd := r.randf_range(float(sp[0]), float(sp[1]))
-		var vh := Vector3((p0.x / L) * spd + r.randf_range(-0.3, 0.3) * spd, 0.0, side * spd * r.randf_range(0.5, 1.0))
+		var vh := Vector3((p0.x / L) * spd + r.randf_range(-xj, xj) * spd, 0.0, side * spd * r.randf_range(float(ok_[0]), float(ok_[1])))
 		var vy := r.randf_range(float(up[0]), float(up[1]))
 		var n := r.randi_range(int(lv[0]), int(lv[1]))
 		var w := r.randi_range(int(wv[0]), int(wv[1]))
@@ -1985,7 +2014,8 @@ static func _ice_shards(p: Dictionary, S: Dictionary, pal: VfxPalette, I: Dictio
 				out.append(_cube(c2, vm, facet_b if (q + k) % 2 == 0 else facet_a, 0.0, 1.0, float(Sh.sheen)))
 	# the melt water: a cold, low-saturation film under the fallen shards, spreading then drying, ragged, in steps
 	if mk > 0.0:
-		var film := pal.color("ice", "matter").lerp(Color(0.22, 0.25, 0.28), float((dict("wall.water").puddle as Dictionary).film_sat))
+		var fg: Array = _draw_d("ice").film_grey
+		var film := pal.color("ice", "matter").lerp(Color(float(fg[0]), float(fg[1]), float(fg[2])), float((dict("wall.water").puddle as Dictionary).film_sat))
 		var fm: Array = Mt.film_m
 		var cover := sin(PI * floorf(mk * float(Mt.steps) + 1.0) / float(Mt.steps + 1))
 		var nx := int(ceil(float(fm[0]) / v))
@@ -2038,6 +2068,7 @@ static func _tk_d(p: Dictionary, S: Dictionary, pal: VfxPalette) -> Dictionary:
 	# The frame (and the faint halo frame outside it): closed, bright beads, gaps and warping as it is damaged.
 	var gap := float((T.state_gap as Array)[st])
 	var warp := int((T.state_warp_vox as Array)[st])
+	var ctol := float(_draw_d("telekinesis").corner_tol_vox)
 	var k := 0
 	for ring in 2:
 		var ex := hx + (float(T.halo_m) if ring == 1 else 0.0)
@@ -2061,7 +2092,7 @@ static func _tk_d(p: Dictionary, S: Dictionary, pal: VfxPalette) -> Dictionary:
 			var off := 0.0
 			if warp > 0:
 				off = float(warp) * vm * (1.0 if _h(q / 4, fl, 62) < 0.5 else -1.0)
-			var corner := absf(absf(pt.x) - ex * shrink) < vm * 0.6 and absf(absf(pt.y) - ey * shrink) < vm * 0.6
+			var corner := absf(absf(pt.x) - ex * shrink) < vm * ctol and absf(absf(pt.y) - ey * shrink) < vm * ctol
 			var bead := ring == 0 and (q % int(T.bead_every) == 0 or corner)
 			var c := edge if ring == 1 else (core if bead else rim)
 			var e := float(T.e_halo) if ring == 1 else (float(T.e_bead) if bead else float(T.e_rim))
@@ -2071,7 +2102,7 @@ static func _tk_d(p: Dictionary, S: Dictionary, pal: VfxPalette) -> Dictionary:
 		var nr := int(T.ripples)
 		for q in nr:
 			var s := fposmod(t * float(T.ripple_mps) + float(q) / float(nr), 1.0)
-			if s < 0.08:
+			if s < float(_draw_d("telekinesis").ripple_from):
 				continue
 			var ex := hx * s
 			var ey := hy * s
@@ -2081,10 +2112,10 @@ static func _tk_d(p: Dictionary, S: Dictionary, pal: VfxPalette) -> Dictionary:
 			var e := float(T.e_ripple) * (1.0 - s) * (1.0 - s)
 			for i in nx + 1:
 				for sy: float in [-1.0, 1.0]:
-					over.append(_cube(Vector3(-ex + float(i) * sp, cy + sy * ey, 0.0), vm * 0.8, rim, e, 0.0))
+					over.append(_cube(Vector3(-ex + float(i) * sp, cy + sy * ey, 0.0), vm * f_draw("joint_k"), rim, e, 0.0))
 			for j in range(1, ny):
 				for sx: float in [-1.0, 1.0]:
-					over.append(_cube(Vector3(sx * ex, cy - ey + float(j) * sp, 0.0), vm * 0.8, rim, e, 0.0))
+					over.append(_cube(Vector3(sx * ex, cy - ey + float(j) * sp, 0.0), vm * f_draw("joint_k"), rim, e, 0.0))
 	else:
 		# The iris: an 8-sided opening shrinking and turning, each blade's edge running on from its corner to the frame.
 		var nb := int(T.iris_blades)
@@ -2123,18 +2154,24 @@ static func _pebbles(p: Dictionary, S: Dictionary, pal: VfxPalette, T: Dictionar
 	var t := float(S.t)
 	var a := float(S.a)
 	var py: Array = T.pebble_y
-	var greys := [Color("#5d5a55"), Color("#77736b"), Color("#6a665f")]
+	var Dt := _draw_d("telekinesis")
+	var greys := []
+	for c: String in Dt.pebble_greys:
+		greys.append(Color(c))
+	var span := float(Dt.pebble_span_k)
+	var orb: Array = Dt.pebble_orbit_m
+	var lv := f_draw("sink_levels")
 	for i in int(T.pebbles):
-		var bx := -L * 0.45 + (float(i) + 0.5) * L * 0.9 / float(T.pebbles) + (_h(i, 0, 71) - 0.5) * 0.15
+		var bx := -L * span * 0.5 + (float(i) + 0.5) * L * span / float(T.pebbles) + (_h(i, 0, 71) - 0.5) * float(Dt.pebble_x_jitter_m)
 		var y0 := lerpf(float(py[0]), float(py[1]), _h(i, 0, 72))
 		var ph := TAU * (float(T.pebble_orbit_hz) * t + _h(i, 0, 73))
-		var sz := float(VfxData.arr("vfx.voxel_m")[2]) if _h(i, 0, 74) < 0.3 else vm
-		var pos := Vector3(bx + cos(ph) * 0.05, y0 + sin(ph * 2.0) * 0.025, (_h(i, 0, 75) - 0.5) * 0.3 + sin(ph) * 0.05)
+		var sz := float(VfxData.arr("vfx.voxel_m")[2]) if _h(i, 0, 74) < float(Dt.pebble_big_p) else vm
+		var pos := Vector3(bx + cos(ph) * float(orb[0]), y0 + sin(ph * 2.0) * float(orb[1]), (_h(i, 0, 75) - 0.5) * float(Dt.pebble_depth_m) + sin(ph) * float(orb[0]))
 		if a >= 0.0:
-			var drop := 0.5 * 9.8 * pow(a / FPS, 2.0)
+			var drop := 0.5 * float(Dt.pebble_g) * pow(a / FPS, 2.0)
 			pos.y = maxf(sz * 0.5, pos.y - drop)
-		pos.y -= floorf(float(S.get("tail", 0.0)) * 4.0) / 4.0 * sz
-		out.append(_cube(pos, sz, greys[i % 3], 0.0, 1.0))
+		pos.y -= floorf(float(S.get("tail", 0.0)) * lv) / lv * sz
+		out.append(_cube(pos, sz, greys[i % greys.size()], 0.0, 1.0))
 		if a < 0.0:
 			out.append(_cube(pos + Vector3(0, -sz * 0.5 - sv, 0), sv, pal.color("telekinesis", "body"), float(T.underglow_e), 0.0))
 	return out
