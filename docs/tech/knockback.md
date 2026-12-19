@@ -527,3 +527,13 @@ segments:
 Unchanged from 8.5. The host decides the push (`NetMsg.KNOCK` {f, P, at, tier, t}). The fold, the lean, the arm slack and the
 dust follow on every peer from the same tier and direction. The dust and the kick are presentation only. The cap's state (what
 was added lately) lives on the host.
+
+### 9.7 Open, for others
+
+- **Severed pieces through walls** (not knockback's). In the critics' probes a forearm severed at t = 0 by a large charged
+  Burst's wounds (after `blast_loose` had run, so knockback never pushed it) went straight through the perimeter wall at
+  y ~ 2 m at a steady 5 m/s, and in another run through the floor. Every attached part and the trunk stayed inside. This is the
+  collision of severed or blown pieces, on main: for the body/sever-anything and body/voxel-loss owners. A severed piece should
+  keep the world in its collision mask, and continuous collision while it is fast.
+- **For Guy**: can a wizard who is down (knocked down or thrown, about 1.2-1.4 s plus the rise) raise the Ward or cast?
+  Knockback does not decide it and the casting side has no rule for it yet; it is his decision.
