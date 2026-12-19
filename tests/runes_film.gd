@@ -55,6 +55,16 @@ func _ready() -> void:
 		lamps.append(o)
 
 
+## The film's own stage (film.rune_m, film.foe_back_m): the rune 5 m in front of the caster, the foe 2.4 m beyond it, so he
+## walks onto it (the lab's stage puts him on his 12 m spawn 1.5 m from the glyph: inside earth's and ice's circles).
+func foe_at() -> Vector3:
+	return rune_at() - Vector3(0.0, 0.0, float(_rl.film.foe_back_m))
+
+
+func rune_at() -> Vector3:
+	return Vector3(float(_rl.foe_x), 0.0, float(_st.caster_z) - float(_rl.film.rune_m))
+
+
 func _rreel() -> Array:
 	var out := []
 	for sc: String in FILM:
@@ -109,6 +119,7 @@ func _play(m: Dictionary) -> void:
 	trap.foes_fn = func() -> Array: return [c.f, d.f]
 	if fx != null:
 		trap.attach_fx(fx)
+	get_viewport().disable_3d = false   # (the lab draws no 3D before a take's CUT in)
 	fm.play_pf = Engine.get_physics_frames()
 	fm.legs0 = _legs_alive(dummy.f)
 	trap.tripped.connect(func(_t, _f): fm.trip_pf = Engine.get_physics_frames())

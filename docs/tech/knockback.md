@@ -864,3 +864,31 @@ next, so it does not show; Fighter's spring is not the runes' to change.
 The film: tests/runes_film.gd (not in the gate; the 7 runes in play from the side, captioned with the numbers measured on his body).
 Not built: the other 21 schools' own mechanics (portals, glass, the mirrored control...): they take their blows, statuses and push
 from the dir spec only; the spell executor that carves a rune from a drawn glyph (P3-2); payload runes.
+
+### 11.x Fix round 4 (the re-issued findings, 19 Dec evening)
+
+The findings list was re-issued in full. Its code findings (rule 4's empty burst, ice's root against a walking foe and its torn
+release, the ledge rule, the puddle and the standing spikes, the zones, tiers checked on the body at every size and under the
+Ward, the status clock, the literals) were already fixed in fix rounds 1-3 above; re-checked here on the merged build
+(gate test_compile, test_ordan_runes, test_ordan_knockback: 24 ok, 0 failed; run_suites 164 ok). What this round did:
+- Merged origin/combat/knockback (09d5223: GATE.min 555) and origin/vfx/form-rune up to f5e8faf (the Rune critic's fix round
+  1: chips thrown clear of the glyph, water's tapered mid-blue jet with a lit strip and droplets, earth's palette stone, ice's
+  shatter, telekinesis rings at the trigger radius, the night academy set). Conflicts kept both sides: fire's sheath on a body
+  over the critic's tongue shape, water's skin_gap before the lit strip, the critic's stone for earth (stone_rgb / stone_mix
+  gone), the trap's telekinesis times with the critic's end_frames. Its WIP tip (3986efa: lab test and editor) is not taken.
+- tests/runes_film.gd after the merge: the lab now draws no 3D before a take's CUT in, so the film turns it on in its own
+  _play; and the lab's stage moved the foe to his 12 m spawn with the rune 1.5 m from him (earth's and ice's circles were
+  under his feet at the carve: tripped at once), so the film keeps its own stage (rune.lab film.rune_m 5, foe_back_m 2.4).
+- The film re-shot on the merged build (7 clips, 1600x900 at 30 fps, H.264 yuv420p, 40 s; the night academy set): every
+  waiting glyph lit in its own colour and clear of chips, the white-hot tell on the step, fire's sheath on his robe and a
+  burning hem after, water's broken light jet lifting him 0.38 m before he falls, earth's stone spikes on his feet and the
+  standing crown, air's open gust throwing him out of the frame, ice's crown on his boots then the shatter and a step,
+  telekinesis lifting him 0.50 m in the violet rings and throwing him, the razor ring closing on his shins and turning him
+  48 deg (no piece of him leaves; the glyph goes out after it fires). Measured on his body in the film (push m/s, rise m,
+  travel m, tier): fire 0.56 / 0.07 / 0.48 stagger; water 2.15 / 0.38 / 0.17 knockdown; earth 3.26 / 0.13 / 1.65 knockdown;
+  air 5.03 / 0.53 / 2.88 fly; ice 1.60 / 0.06 / 0.53 stagger, hold 1.51 s; telekinesis 3.33 / 0.50 / 2.25 knockdown, hold
+  0.81 s; blades 1.26 / 0.07 / 0.43 stagger. Nothing severed.
+- Open: the walking ice step in the film took only 2 leg voxels (79 standing in the gate): the frost's blows land where the
+  boot is at the burst and a boot in mid-stride takes the edge of it. The boots do not dip on the tell (no sink beat: moving
+  the feet into the floor would fight the support spring); the tell is the glyph's flash and close-in. Air's throw leaves the
+  side camera's frame.
