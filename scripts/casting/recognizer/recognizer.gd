@@ -39,7 +39,17 @@ extends RefCounted
 ## stroke.dominant_hand), head_hit (bool), accessibility (bool), gamepad (bool), ranked (bool), full_resolution (bool:
 ## read every raw sample instead of the network form, Stroke.to_net's 64 points).
 
-const ENDING_IDS := ["burst", "bolt", "beam", "wall", "nova", "rune", "raise", "imbue"]
+const ENDING_IDS := ["burst", "bolt", "beam", "wall", "nova", "rune", "raise", "imbue", "mark", "tether", "orbit"]
+## The three designed endings (docs/DESIGN.md "שלוש צורות חדשות: סימן, קשירה, מסלול", "סמלי הסיום"):
+##   mark    a tick: a short straight dip, its corner the tail's lowest point, then a diagonal rise (_mark_of). The dip
+##           needs its own cue where it starts (a stop, a closing modifier loop, a speed-up, or a kink against the
+##           glyph's last direction); after a glyph that ends going down (ends_going_down) only the stop or the loop.
+##   tether  a lasso: a straight lead with a cue at its start, one small loop at its tip (_tether_of); a second loop at
+##           the tip is one duration loop more.
+##   orbit   a flat wide ring just under the glyph, holding almost none of it (_orbit_of).
+## They have cuts of their own: the tick's dip start (the straight run before the straight rise), the lasso's lead
+## start (back from the end to where the final loop starts, then to the start of the straight run before it), the
+## ring's start (the final loop). A long stop at a tick's corner is neither a comma nor a charge (_tick_corner_stop).
 ## Loops at the end of a glyph are modifier loops only if taking them off improves the match by more than this
 ## (score): otherwise they are the glyph's own (the eye's pupil, a spiral's turn). Matcher tolerance, not gameplay.
 const LOOP_KEEP_MARGIN := 0.02
@@ -59,6 +69,15 @@ const LIVE_SHORTLIST := 3
 var symbols: Array = []
 var q: QPointRecognizer
 var last_debug: Dictionary = {}
+## Loop-walk geometry (shape-reading constants): a final loop's start is where the smoothed tangent stops turning more
+## than LOOP_CURVE_DEG over LOOP_CURVE_STEPS samples; a closing loop must turn NOVA_FINAL_LOOP_DEG to be measured alone.
+const LOOP_CURVE_DEG := 12.0
+const LOOP_CURVE_STEPS := 4
+const NOVA_FINAL_LOOP_DEG := 340.0
+const TICK_SEARCH_FRAC := 0.4  ## a tick's corner is looked for in the stroke's last this share of length
+const RUN_TURN_DEG := 22.0  ## a straight run (a lead, a dip, a rise) turns less than this per chord
+const TICK_STOP_NEAR_FRAC := 0.05  ## a stop this near (x the glyph's diagonal) a tick's dip start is its cue
+const RUN_CHORD_FRAC := 0.03  ## a run's direction chords span at least this x the part's size
 ## Fill last_debug with readable strings (cut hypotheses, structure features): tools set it; off in play (the strings
 ## cost ~0.1 ms a stroke).
 var debug := false
@@ -113,6 +132,41 @@ var _closing_pen: float
 var _closing_cue: float
 var _skip_margin: float
 var _lead_cue: float
+var _mark_turn_min: float
+var _mark_turn_max: float
+var _mark_turn_max_steep: float
+var _mark_steep_rise: float
+var _mark_cap_rise: float
+var _mark_pre_dir: float
+var _mark_dip_cone: float
+var _mark_rise_min: float
+var _mark_rise_max: float
+var _mark_dip_ratio: float
+var _mark_dip_max_ratio: float
+var _mark_dip_min: float
+var _mark_dip_max: float
+var _mark_kink: float
+var _mark_size: float
+var _mark_own_leg: float
+var _teth_sweep: float
+var _teth_loop_min: float
+var _teth_loop_max: float
+var _teth_loop_abs: float
+var _teth_aspect: float
+var _teth_tip: float
+var _teth_core: float
+var _orb_sweep: float
+var _orb_aspect: float
+var _orb_width: float
+var _orb_width_gp: float
+var _orb_below: float
+var _orb_lead: float
+var _orb_enclose: float
+var _nova_loop_round: float
+var _nova_stretch: float
+var _nova_margin: float
+var _why_tag := ""        ## debug: the cut kind being classified
+var _gamepad := false     ## the stroke being read was drawn with a stick (opts.gamepad): the lasso's and ring's sizes
 
 
 ## A player's calibration drawing of `symbol` (doc "כיול"), as an extra template of THIS recognizer only: the shared
@@ -200,6 +254,39 @@ func _init(symbol_set: Array = []) -> void:
 	_closing_cue = Tuning.f("ending.closing_cue")
 	_skip_margin = Tuning.f("casting.search_skip_margin")
 	_lead_cue = Tuning.f("ending.lead_cue")
+	_mark_turn_min = Tuning.f("ending.mark_turn_min_deg")
+	_mark_turn_max = Tuning.f("ending.mark_turn_max_deg")
+	_mark_turn_max_steep = Tuning.f("ending.mark_turn_max_steep_deg")
+	_mark_steep_rise = Tuning.f("ending.mark_steep_rise_deg")
+	_mark_cap_rise = Tuning.f("ending.mark_turn_cap_rise_deg")
+	_mark_pre_dir = Tuning.f("ending.mark_pre_dir_frac")
+	_mark_dip_cone = Tuning.f("ending.mark_dip_cone_deg")
+	_mark_rise_min = Tuning.f("ending.mark_rise_min_deg")
+	_mark_rise_max = Tuning.f("ending.mark_rise_max_deg")
+	_mark_dip_ratio = Tuning.f("ending.mark_dip_ratio")
+	_mark_dip_max_ratio = Tuning.f("ending.mark_dip_max_ratio")
+	_mark_dip_min = Tuning.f("ending.mark_dip_min_frac")
+	_mark_dip_max = Tuning.f("ending.mark_dip_max_frac")
+	_mark_kink = Tuning.f("ending.mark_dip_kink_deg")
+	_mark_size = Tuning.f("ending.mark_max_size_frac")
+	_mark_own_leg = Tuning.f("ending.mark_own_leg_margin")
+	_teth_sweep = Tuning.f("ending.tether_loop_sweep_deg")
+	_teth_loop_min = Tuning.f("ending.tether_loop_min_frac")
+	_teth_loop_max = Tuning.f("ending.tether_loop_max_frac")
+	_teth_loop_abs = Tuning.f("ending.tether_loop_max_abs_frac")
+	_teth_aspect = Tuning.f("ending.tether_loop_min_aspect")
+	_teth_tip = Tuning.f("ending.tether_tip_frac")
+	_teth_core = Tuning.f("ending.tether_lead_core")
+	_orb_sweep = Tuning.f("ending.orbit_sweep_deg")
+	_orb_aspect = Tuning.f("ending.orbit_max_aspect")
+	_orb_width = Tuning.f("ending.orbit_min_width_frac")
+	_orb_width_gp = Tuning.f("ending.orbit_min_width_gamepad_frac")
+	_orb_below = Tuning.f("ending.orbit_below_frac")
+	_orb_lead = Tuning.f("ending.orbit_lead_max_frac")
+	_orb_enclose = Tuning.f("ending.orbit_max_enclose_frac")
+	_nova_loop_round = Tuning.f("ending.nova_loop_roundness")
+	_nova_stretch = Tuning.f("ending.nova_loop_stretch_max")
+	_nova_margin = Tuning.f("ending.nova_enclose_margin_frac")
 
 
 # =====================================================================================================================
@@ -235,6 +322,7 @@ func recognize(stroke: Stroke, opts: Dictionary = {}) -> RecognitionResult:
 		else:
 			stroke = _scaled(stroke, 1.0 / px_back)
 	var f := StrokeFeatures.new(stroke)
+	_gamepad = bool(opts.get("gamepad", false))
 	res.duration_s = stroke.duration()
 	last_parts = {"glyphs": [], "tail": PackedVector2Array()}
 	if f.empty or f.max_excursion < _echo_frac or f.last_k < f.first_k:
@@ -262,6 +350,13 @@ func recognize(stroke: Stroke, opts: Dictionary = {}) -> RecognitionResult:
 				continue
 		merged.append(st.duplicate())
 	long_stops = merged
+	# a long stop at a tick's corner (the hand rests at the bottom of the tick) is neither a comma nor a charge: the
+	# part goes on through it, and the tick is read from its dip's start ("עצירה בפינה התחתונה של וי")
+	if not long_stops.is_empty():
+		var ls: Dictionary = long_stops[long_stops.size() - 1]
+		var ls_from: int = f.first_k if long_stops.size() == 1 else int((long_stops[long_stops.size() - 2] as Dictionary)["k1"]) + 1
+		if _tick_corner_stop(f, ls_from, ls, stroke):
+			long_stops.pop_back()
 	var charge_stop: Dictionary = {}
 	if not long_stops.is_empty():
 		var last_stop: Dictionary = long_stops[long_stops.size() - 1]
@@ -512,7 +607,7 @@ func _final_with_charge(f: StrokeFeatures, k0: int, k1: int, stop: Dictionary, s
 			use_pts = lp["pts"]
 			loops = lp["loops"]
 	var g := _glyph(use_pts, sr, syms, opts, strict, f.stops_in(k0, k1), 0)
-	g.loops = loops
+	g.loops = loops + int(cl.get("loops", 0))
 	last_debug["cut"] = "charge_stop"
 	return {"glyph": g, "glyph_pts": use_pts, "tail_pts": tpts if not cl.is_empty() else PackedVector2Array(), "ending": ending,
 		"ending_conf": float(cl.get("p", 0.5)) if not cl.is_empty() else 1.0,
@@ -579,6 +674,10 @@ func _final_part(f: StrokeFeatures, k0: int, k1: int, stroke: Stroke, syms: Arra
 		cands.append({"cut": back, "kind": "closing"})
 	var fixed_i := _index_at(cum, total * (1.0 - _tail_frac))
 	cands.append({"cut": fixed_i, "kind": "fixed"})
+	# the designed endings' own cuts (a tail longer than the usual flick: a lasso, a ring under the glyph)
+	for nc: Dictionary in _form_cuts(pts):
+		if cum[int(nc["cut"])] >= 0.15 * total and int(nc["cut"]) < n - 3:
+			cands.append(nc)
 	for nv: int in _nova_cut(pts, cum, total):
 		cands.append({"cut": nv, "kind": "nova"})
 	# --- classify every tail
@@ -605,7 +704,10 @@ func _final_part(f: StrokeFeatures, k0: int, k1: int, stroke: Stroke, syms: Arra
 			if not _encloses(tpts, gpts) or not _clears(tpts, gbox):
 				continue
 		else:
-			cl = _classify_tail(tpts, gpts, gbox, stroke.caster_screen)
+			_why_tag = "%s@%d" % [c["kind"], ci3]
+			cl = _classify_tail(tpts, gpts, gbox, stroke.caster_screen, {"stop": c["kind"] == "stop",
+				"loop": int(_strip_loops(gpts, gbox.size.length())["loops"]) > 0,
+				"vs": vs.slice(ci3), "glyph_speed": glyph_speed})
 		if cl.is_empty():
 			continue
 		# the cue that a flick starts here: a stop (charge), a speed jump, a corner, a closing loop
@@ -615,17 +717,34 @@ func _final_part(f: StrokeFeatures, k0: int, k1: int, stroke: Stroke, syms: Arra
 			cue = 1.0
 		elif c["kind"] == "closing":
 			cue = _closing_cue
-		var tail_speed := _mean(vs, ci3 + 1, n - 1)
+		# a lasso's speed-up is its lead's (the loop at its tip is drawn slower)
+		var tail_end := n - 1 if not cl.has("lead_end") else ci3 + int(cl["lead_end"])
+		var tail_speed := _mean(vs, ci3 + 1, tail_end)
 		var speed_cue := 0.0
 		if glyph_speed > 0.0:
 			speed_cue = clampf((tail_speed / glyph_speed - 1.0) / maxf(_jump - 1.0, 0.05), 0.0, 1.0)
-		var corner_cue := clampf((absf(_turn_at(corners, ci3)) - _corner * 0.5) / 60.0, 0.0, 1.0)
+		# a tick's or a lasso's own kink against the glyph's last direction is its corner
+		var corner_cue := clampf((maxf(absf(_turn_at(corners, ci3)), float(cl.get("kink", 0.0))) - _corner * 0.5) / 60.0, 0.0, 1.0)
 		cue = maxf(cue, minf(1.0, _speed_w * speed_cue + (1.0 - _speed_w) * corner_cue))
 		if cl["ending"] == "imbue":
 			cue = maxf(cue, 1.0 - _speed_w)
+		if cl.has("cue_floor"):
+			cue = maxf(cue, float(cl["cue_floor"]))
+		if cl.get("cue_loop", false):
+			cue = maxf(cue, _closing_cue)
+		var stop_cue: bool = c["kind"] == "stop"
+		if cl["ending"] == "mark":
+			# a stop at the tick's corner: the tick takes the stronger of its two cues (the stop is no charge, no dot)
+			var apex_i := ci3 + int(cl["apex"])
+			for st2: Dictionary in inner_stops:
+				var si := _index_after(ks, int(st2["k1"]))
+				if absi(si - apex_i) <= 3:
+					cue = 1.0
 		var p := clampf(0.5 * cue + 0.25 * float(cl.get("straight", 1.0)) + 0.25 * float(cl.get("len", 1.0)), 0.0, 1.0)
 		hyps.append({"kind": c["kind"], "cut": ci3, "ending": cl["ending"], "p": p, "cue": cue, "charge": float(c.get("stop", 0.0)),
-			"dir": cl.get("dir", Vector2.ZERO), "gpts": gpts, "closes": c["kind"] != "nova" and _tail_closes(tpts, gpts, gbox, cl["ending"] != "wall")})
+			"dir": cl.get("dir", Vector2.ZERO), "gpts": gpts, "closes": c["kind"] != "nova" and cl["ending"] != "orbit" and _tail_closes(tpts, gpts, gbox, cl["ending"] != "wall"),
+			"xloops": int(cl.get("loops", 0)), "apex": ci3 + int(cl.get("apex", 0)), "stop_cue": stop_cue})
+	_tick_pass(hyps, pts, cum, total, syms, opts, strict)
 	if hyps.is_empty():
 		return _finish_final(_burst(pts, burst_loops, syms, opts, strict, 0.0), f, k0, k1, inner_stops, syms, opts, strict)
 	# --- shapes: hypotheses by cue; a hypothesis only matters if it can beat the best so far, which sets $Q's threshold
@@ -705,7 +824,7 @@ func _final_part(f: StrokeFeatures, k0: int, k1: int, stroke: Stroke, syms: Arra
 			if debug:
 				last_debug["win_rank"] = tried.size()
 			best = {"kind": hy["kind"], "cut": hy["cut"], "score": sc, "sr": sr, "ending": hy["ending"], "p": hy["p"],
-				"charge": hy["charge"], "dir": hy["dir"], "gpts": mpts, "loops": lp["loops"], "raw": hy["gpts"]}
+				"charge": hy["charge"], "dir": hy["dir"], "gpts": mpts, "loops": lp["loops"], "raw": hy["gpts"], "xloops": hy["xloops"]}
 	if debug:
 		last_debug["hyps"] = dbg
 		last_debug["burst"] = "%s=%.3f %s" % [sr0["label"], conf0, GlyphStructure.describe(sr0.get("feat", PackedFloat32Array()))]
@@ -725,6 +844,45 @@ func _final_part(f: StrokeFeatures, k0: int, k1: int, stroke: Stroke, syms: Arra
 			best["gpts"] = best["raw"]
 			best["loops"] = 0
 	return _finish_final(best, f, k0, k1, inner_stops, syms, opts, strict)
+
+
+## The ticks among the hypotheses (docs/DESIGN.md "סמלי הסיום: סימן"):
+## - the guard ("השמירה"): a dip the symbol reads better WITH, by ending.mark_own_leg_margin, up to the tick's corner
+##   (its own last stroke: a question mark's stem, an M's last leg) is the symbol's, not a tick's, unless a stop or a
+##   closing modifier loop marks where it starts. Such a tick is dropped.
+## - a tick that stands replaces the flick read at its corner ("a cut at the tick's corner ... is read as the tick from
+##   the dip's start"): the Bolt / Raise / Beam cuts within its corner are dropped.
+func _tick_pass(hyps: Array, pts: PackedVector2Array, cum: PackedFloat32Array, total: float, syms: Array, opts: Dictionary, strict: float) -> void:
+	var dead: Dictionary = {}
+	var corners: Array = []
+	for hi in hyps.size():
+		var hy: Dictionary = hyps[hi]
+		if hy["ending"] != "mark":
+			continue
+		if not hy["stop_cue"]:
+			var gp: PackedVector2Array = hy["gpts"]
+			var lp := _strip_loops(gp, _bbox(gp).size.length())
+			if int(lp["loops"]) > 0:
+				gp = lp["pts"]
+			var sr := _search(gp, syms, opts, strict)
+			if sr["label"] != "":
+				var leg := _search(pts.slice(0, int(hy["apex"]) + 1), syms, opts, strict, [sr["label"]], -1, float(sr["score"]) + _mark_own_leg)
+				if leg["label"] != "" and float(leg["score"]) >= float(sr["score"]) + _mark_own_leg:
+					dead[hi] = true
+					if debug:
+						last_debug["guard"] = "%s@%.2f: the dip is the symbol's own leg (%s %.3f -> %.3f)" % [hy["kind"], cum[int(hy["cut"])] / total, sr["label"], sr["score"], leg["score"]]
+					continue
+		corners.append(int(hy["apex"]))
+	for hi in hyps.size():
+		var hy: Dictionary = hyps[hi]
+		if not (hy["ending"] in ["bolt", "raise", "beam"]):
+			continue
+		for ap: int in corners:
+			if absf(cum[int(hy["cut"])] - cum[ap]) <= 0.04 * total:
+				dead[hi] = true
+	for hi in range(hyps.size() - 1, -1, -1):
+		if dead.has(hi):
+			hyps.remove_at(hi)
 
 
 ## The angle between a tail's first-half and second-half chords (signed, degrees): a flick is straight (drawn flicks
@@ -801,7 +959,7 @@ func _finish_final(best: Dictionary, f: StrokeFeatures, k0: int, k1: int, inner_
 		if int(st["k1"]) < cut_k - 1:
 			stops_g.append(st)
 	var g := _glyph(gpts, sr, syms, opts, strict, stops_g, 0)
-	g.loops = loops
+	g.loops = loops + int(best.get("xloops", 0))
 	last_debug["cut"] = best["kind"]
 	var tail_pts := PackedVector2Array()
 	if best["kind"] != "burst":
@@ -935,8 +1093,10 @@ func _is_tail_only(after: Dictionary, before: Dictionary, stroke: Stroke) -> boo
 # tails
 
 ## Classify a tail by its geometry (data/endings.json rules). {} = not an ending.
-## Returns {ending, straight 0..1, len 0..1, dir}
-func _classify_tail(tail: PackedVector2Array, glyph: PackedVector2Array, gbox: Rect2, caster: Vector2) -> Dictionary:
+## cue: what marks the cut ({stop, loop: a closing modifier loop, glyph_speed, vs: the tail's pen speeds}); empty = the
+## tail follows a long stop (the stop is its cue).
+## Returns {ending, straight 0..1, len 0..1, dir} (+ mark: apex; tether: lead_end, loops; orbit: cue_floor)
+func _classify_tail(tail: PackedVector2Array, glyph: PackedVector2Array, gbox: Rect2, caster: Vector2, cue: Dictionary = {}) -> Dictionary:
 	if tail.size() < 2:
 		return {}
 	var gdiag := maxf(gbox.size.length(), 1.0)
@@ -944,6 +1104,16 @@ func _classify_tail(tail: PackedVector2Array, glyph: PackedVector2Array, gbox: R
 	var arc := GlyphShapes.length(tail)
 	if arc <= 0.0:
 		return {}
+	var after_stop := cue.is_empty() or bool(cue.get("stop", false))
+	# a tail that ends in a closed loop: a ring under the glyph (orbit) or a lasso (tether); else it goes on below (a
+	# small curl at a flick's end is no loop)
+	if tail.size() >= 8 and _final_loop(tail, minf(_teth_sweep, _orb_sweep)) >= 0:
+		var orb := _orbit_of(tail, glyph, gbox)
+		if not orb.is_empty():
+			return orb
+		var teth := _tether_of(tail, glyph, gdiag, cue, after_stop)
+		if not teth.is_empty():
+			return teth
 	var straight := chord.length() / arc
 	# hook: out along the first direction, then back (imbue)
 	var d0 := (tail[mini(tail.size() - 1, maxi(2, tail.size() / 5))] - tail[0])
@@ -970,6 +1140,10 @@ func _classify_tail(tail: PackedVector2Array, glyph: PackedVector2Array, gbox: R
 				var aim := rad_to_deg(absf(b_vec.angle_to(to_caster)))
 				if aim <= _imbue_aim:
 					return {"ending": "imbue", "straight": 1.0, "len": clampf(b_vec.length() / (0.5 * gdiag), 0.0, 1.0), "dir": b_vec.normalized()}
+	# the tick (mark): after the hook, before the straight flicks
+	var mk := _mark_of(tail, glyph, gdiag, cue, after_stop)
+	if not mk.is_empty():
+		return mk
 	if straight < _straight or _bow_of(tail) > _bow:
 		return {}
 	# a flick is one straight stroke: a corner inside it means the tail still holds the glyph's own last line (an
@@ -995,6 +1169,395 @@ func _classify_tail(tail: PackedVector2Array, glyph: PackedVector2Array, gbox: R
 		return {}
 	return {"ending": ending, "straight": clampf((straight - _straight) / maxf(1.0 - _straight, 0.01) * 1.5, 0.0, 1.0),
 		"len": clampf(length / (0.5 * gdiag), 0.0, 1.0), "dir": chord.normalized()}
+
+
+# --- the designed endings (mark, tether, orbit) ------------------------------------------------------------------
+
+## Does a drawn glyph end going down (screen y down)? Its last ending.down_end_frac of length runs more than
+## ending.down_end_deg below the horizontal. Decided from the stroke as drawn, never from a list of symbols, so a reversed
+## or mirrored glyph counts as it ends (StrokeSynth uses the same rule to teach the stop before a tick).
+static func ends_going_down(glyph: PackedVector2Array) -> bool:
+	var n := glyph.size()
+	if n < 3:
+		return false
+	var total := GlyphShapes.length(glyph)
+	var want := total * Tuning.f("ending.down_end_frac")
+	var acc := 0.0
+	var k := n - 1
+	while k > 0 and acc < want:
+		acc += glyph[k].distance_to(glyph[k - 1])
+		k -= 1
+	var v := glyph[n - 1] - glyph[k]
+	if v.length_squared() < 1e-9:
+		return false
+	var below := rad_to_deg(atan2(v.y, absf(v.x)))
+	return below > Tuning.f("ending.down_end_deg")
+
+
+## The unwrapped direction (degrees) of a path's smoothed tangent (central differences p[k+1] - p[k-1]), one per point.
+static func _tangent_angles(pts: PackedVector2Array) -> PackedFloat32Array:
+	var n := pts.size()
+	var out := PackedFloat32Array()
+	out.resize(n)
+	var prev := 0.0
+	var have := false
+	for k in n:
+		var d := pts[mini(n - 1, k + 1)] - pts[maxi(0, k - 1)]
+		if d.length_squared() > 1e-6:
+			var a := rad_to_deg(d.angle())
+			if have:
+				a = prev + wrapf(a - prev, -180.0, 180.0)
+			prev = a
+			have = true
+		out[k] = prev
+	# points before the first real direction take it
+	var first := 0
+	while first < n - 1 and (pts[mini(n - 1, first + 1)] - pts[maxi(0, first - 1)]).length_squared() <= 1e-6:
+		first += 1
+	for k in first:
+		out[k] = out[first]
+	return out
+
+
+## The last index from which the path turns at least `need` degrees (net, signed) to its end: walking back from the
+## end. -1 if it never does.
+static func _final_loop(pts: PackedVector2Array, need: float) -> int:
+	var a := _tangent_angles(pts)
+	var n := a.size()
+	if n < 4:
+		return -1
+	var last := a[n - 1]
+	for k in range(n - 2, -1, -1):
+		if absf(last - a[k]) >= need:
+			return k
+	return -1
+
+
+## Where the final loop begins: from the point where its turning reaches `need`, back while the pen still curves.
+static func _loop_start(pts: PackedVector2Array, need: float) -> int:
+	var k := _final_loop(pts, need)
+	if k < 0:
+		return -1
+	var a := _tangent_angles(pts)
+	var j := k
+	while j > LOOP_CURVE_STEPS and absf(a[j] - a[j - LOOP_CURVE_STEPS]) > LOOP_CURVE_DEG:
+		j -= 1
+	return j
+
+
+## The designed endings' own cuts on a final part: the lasso's lead start, the ring's start (and the cut before its
+## lead), the tick's dip start. [{cut, kind}]
+func _form_cuts(pts: PackedVector2Array) -> Array:
+	var out: Array = []
+	var n := pts.size()
+	if n < 8:
+		return out
+	var kl := _loop_start(pts, _teth_sweep)
+	if kl > 3:
+		var j := _run_back(pts, kl)
+		if j > 0:
+			out.append({"cut": j, "kind": "lasso"})
+			if j + 2 < kl:
+				out.append({"cut": j + 2, "kind": "lasso"})
+		out.append({"cut": kl, "kind": "loop"})
+	if debug:
+		last_debug["lasso_cut"] = "%d -> %d of %d" % [kl, _run_back(pts, kl) if kl > 3 else -1, n]
+	var ko := _loop_start(pts, _orb_sweep)
+	if ko > 3 and ko != kl:
+		out.append({"cut": ko, "kind": "loop"})
+		var j2 := _run_back(pts, ko)
+		if j2 > 0:
+			out.append({"cut": j2, "kind": "loop"})
+	# the tick: the straight rise that ends the stroke, the straight dip before it; its corner: the start of the stroke's last straight run (the rise), or the lowest point of the stroke's last
+	# TICK_SEARCH_FRAC of length (a rise whose start the run-back misses, as after a modifier loop's closing)
+	var total := GlyphShapes.length(pts)
+	var acc := 0.0
+	var low := -1
+	for k in range(n - 2, 0, -1):
+		acc += pts[k + 1].distance_to(pts[k])
+		if acc > TICK_SEARCH_FRAC * total:
+			break
+		if k < n - 3 and (low < 0 or pts[k].y > pts[low].y):
+			low = k
+	var seen := {}
+	for r0: int in [_run_back(pts, n - 1), low]:
+		if r0 <= 2 or seen.has(r0) or pts[r0].y - pts[n - 1].y <= 0.25 * pts[r0].distance_to(pts[n - 1]):
+			continue
+		seen[r0] = true
+		var d0 := _run_back(pts, r0)
+		if d0 > 0:
+			for c: int in [d0, d0 + 1, d0 - 1]:
+				if c > 0 and c < r0 - 1:
+					out.append({"cut": c, "kind": "tick"})
+	return out
+
+
+## Back from index `ia` while the pen keeps going the way it came into ia (each 3-sample step within RUN_TURN_DEG of
+## the run's last direction): the start of the straight run that ends there. Unlike _straight_run_before it stops at a
+## reversal (a lead flicked straight back along the glyph's last line is a run of its own). -1 if none.
+func _run_back(pts: PackedVector2Array, ia: int) -> int:
+	if ia < 4:
+		return -1
+	# chords span at least 3 samples and RUN_CHORD_FRAC of the part's size, so the dense jitter of a slowing pen (into a
+	# stop or a corner) does not read as a turn
+	var minlen := RUN_CHORD_FRAC * _bbox(pts.slice(0, ia + 1)).size.length()
+	var ib := _chord_back(pts, ia, minlen)
+	if ib < 0:
+		return -1
+	var dr := pts[ia] - pts[ib]
+	if dr.length_squared() < 1e-6:
+		return -1
+	var start := ia - 2
+	var j := ia
+	while j > 3:
+		var jb := _chord_back(pts, j, minlen)
+		if jb < 0:
+			break
+		var d := pts[j] - pts[jb]
+		if d.length_squared() > 1e-6 and rad_to_deg(absf(d.angle_to(dr))) > RUN_TURN_DEG:
+			break
+		# the last chord still on the run's line: the run starts at its back end
+		start = mini(start, jb)
+		j -= 1
+	return start
+
+
+## The index of the first point at least 3 samples and minlen back from j along the line (-1 when none).
+static func _chord_back(pts: PackedVector2Array, j: int, minlen: float) -> int:
+	var k := j - 3
+	while k >= 0:
+		if pts[j].distance_to(pts[k]) >= minlen:
+			return k
+		k -= 1
+	return -1
+
+
+## A ring under the glyph (orbit): the final loop (turning >= ending.orbit_sweep_deg) is flat (height / width <=
+## ending.orbit_max_aspect), wide (>= ending.orbit_min_width_frac x the glyph's diagonal; gamepad
+## ending.orbit_min_width_gamepad_frac), its centre >= ending.orbit_below_frac x the diagonal below the glyph's centre, it
+## starts within ending.orbit_lead_max_frac x the diagonal below the glyph's box and holds <= ending.orbit_max_enclose_frac
+## of the glyph's points.
+func _orbit_of(tail: PackedVector2Array, glyph: PackedVector2Array, gbox: Rect2) -> Dictionary:
+	var k := _loop_start(tail, _orb_sweep)
+	if k < 0 or tail.size() - k < 6:
+		return _why_not("orbit", "no ring")
+	var ring := tail.slice(k)
+	var rb := _bbox(ring)
+	var gdiag := maxf(gbox.size.length(), 1.0)
+	var w := rb.size.x
+	if w < (_orb_width_gp if _gamepad else _orb_width) * gdiag or rb.size.y > _orb_aspect * w:
+		return _why_not("orbit", "width %.2f aspect %.2f" % [w / gdiag, rb.size.y / maxf(w, 1e-6)])
+	if rb.get_center().y < gbox.get_center().y + _orb_below * gdiag:
+		return _why_not("orbit", "below %.2f" % ((rb.get_center().y - gbox.get_center().y) / gdiag))
+	if ring[0].y > gbox.end.y + _orb_lead * gdiag:
+		return _why_not("orbit", "lead %.2f" % ((ring[0].y - gbox.end.y) / gdiag))
+	if _enclosed_frac(ring, glyph, 0.0) > _orb_enclose:
+		return _why_not("orbit", "encloses %.2f" % _enclosed_frac(ring, glyph, 0.0))
+	return {"ending": "orbit", "straight": 1.0, "len": 1.0, "dir": Vector2.ZERO, "cue_floor": _closing_cue}
+
+
+## A lasso (tether): a straight lead (its first ending.tether_lead_core share runs >= ending.tail_straightness, bow <= 2 x
+## ending.tail_max_bow, length >= ending.tail_min_frac x the glyph's diagonal) whose start has a cue (a stop, a closing
+## modifier loop, a speed-up >= ending.speed_jump, or a corner >= ending.corner_deg), then one closed loop (turning >=
+## ending.tether_loop_sweep_deg) at its tip: widest side between ending.tether_loop_min_frac x the diagonal (gamepad: x
+## casting.gamepad_threshold_scale) and min(ending.tether_loop_max_frac x the lead, ending.tether_loop_max_abs_frac x the
+## diagonal), short / long side >= ending.tether_loop_min_aspect, its centre >= ending.tether_tip_frac x the lead from
+## the lead's start. A loop that turns a further 360 deg is one duration loop more (loops: 1).
+func _tether_of(tail: PackedVector2Array, glyph: PackedVector2Array, gdiag: float, cue: Dictionary, after_stop: bool) -> Dictionary:
+	var k := _loop_start(tail, _teth_sweep)
+	if k <= 3:
+		return _why_not("tether", "if k <= 3:")
+	var lead := tail.slice(0, k + 1)
+	var loop := tail.slice(k)
+	var L := lead[lead.size() - 1].distance_to(lead[0])
+	if L < _tail_min * gdiag:
+		return _why_not("tether", "lead %.2f" % (L / gdiag))
+	# the lead's core (its first ending.tether_lead_core of length): straight and not bowed
+	var larc := GlyphShapes.length(lead)
+	var acc := 0.0
+	var ce := lead.size() - 1
+	for i in range(1, lead.size()):
+		acc += lead[i].distance_to(lead[i - 1])
+		if acc >= _teth_core * larc:
+			ce = i
+			break
+	var core := lead.slice(0, maxi(ce, 2) + 1)
+	var carc := GlyphShapes.length(core)
+	if carc <= 0.0 or core[core.size() - 1].distance_to(core[0]) / carc < _straight or _bow_of(core) > 2.0 * _bow:
+		return _why_not("tether", "core straight %.2f bow %.2f" % [core[core.size() - 1].distance_to(core[0]) / maxf(carc, 1e-6), _bow_of(core)])
+	var lb := _bbox(loop)
+	var dl := maxf(lb.size.x, lb.size.y)
+	var asp := minf(lb.size.x, lb.size.y) / maxf(dl, 1e-6)
+	var lmin := _teth_loop_min * gdiag * (Tuning.f("casting.gamepad_threshold_scale") if _gamepad else 1.0)
+	if dl < lmin or dl > minf(_teth_loop_max * L, _teth_loop_abs * gdiag) or asp < _teth_aspect:
+		return _why_not("tether", "loop %.2f (min %.2f max %.2f) asp %.2f L %.2f" % [dl / gdiag, lmin / gdiag, minf(_teth_loop_max * L, _teth_loop_abs * gdiag) / gdiag, asp, L / gdiag])
+	var lc := Vector2.ZERO
+	for p in loop:
+		lc += p
+	lc /= float(loop.size())
+	if lc.distance_to(lead[0]) < _teth_tip * L:
+		return _why_not("tether", "if lc.distance_to(lead[0]) < _teth_tip * L:")
+	# the cue at the lead's start
+	var ok := after_stop or bool(cue.get("loop", false))
+	var kink := _turn_into(glyph, lead[mini(lead.size() - 1, 3)] - lead[0], gdiag)
+	if not ok:
+		ok = kink >= _corner
+	if not ok:
+		ok = _speed_ratio(cue, 0, k) >= _jump
+	if not ok:
+		return _why_not("tether", "no cue kink %.0f speed %.2f" % [kink, _speed_ratio(cue, 0, k)])
+	var a := _tangent_angles(loop)
+	var extra := 1 if absf(a[a.size() - 1] - a[0]) >= _teth_sweep + 360.0 else 0
+	return {"ending": "tether", "straight": 1.0, "len": clampf(L / (0.5 * gdiag), 0.0, 1.0), "dir": (lead[lead.size() - 1] - lead[0]).normalized(),
+		"lead_end": k, "loops": extra, "cue_loop": bool(cue.get("loop", false)), "kink": kink}
+
+
+## A tick (mark): its corner is the tail's lowest point; dip (cut to corner) and rise (corner to end) are straight (bow <=
+## 2 x ending.tail_max_bow); the turn between them is ending.mark_turn_min_deg .. ending.mark_turn_max_deg
+## (ending.mark_turn_max_steep_deg when the rise is steeper than ending.mark_steep_rise_deg; no cap below
+## ending.mark_turn_cap_rise_deg, where no Raise can be); the dip runs within ending.mark_dip_cone_deg of straight down,
+## is ending.mark_dip_ratio .. ending.mark_dip_max_ratio x the rise and ending.mark_dip_min_frac .. ending.mark_dip_max_frac
+## x the glyph's diagonal; the rise climbs ending.mark_rise_min_deg .. ending.mark_rise_max_deg either side and is >=
+## ending.tail_min_frac x the diagonal; the tick is <= ending.mark_max_size_frac x the diagonal. The dip's own cue: a stop,
+## a closing modifier loop, a speed-up >= ending.speed_jump or a kink >= ending.mark_dip_kink_deg against the glyph's
+## last ending.mark_pre_dir_frac x its diagonal; after a glyph that ends going down only the stop or the loop.
+func _mark_of(tail: PackedVector2Array, glyph: PackedVector2Array, gdiag: float, cue: Dictionary, after_stop: bool) -> Dictionary:
+	var n := tail.size()
+	if n < 6:
+		return _why_not("mark", "if n < 6:")
+	var apex := 0
+	for k in n:
+		if tail[k].y > tail[apex].y:
+			apex = k
+	if apex <= 1 or apex >= n - 2:
+		return _why_not("mark", "if apex <= 1 or apex >= n - 2:")
+	var a := tail[apex] - tail[0]
+	var b := tail[n - 1] - tail[apex]
+	var la := a.length()
+	var lb := b.length()
+	if la < 1e-6 or lb < 1e-6:
+		return _why_not("mark", "if la < 1e-6 or lb < 1e-6:")
+	if _bbox(tail).size.length() > _mark_size * gdiag:
+		return _why_not("mark", "if _bbox(tail).size.length() > _mark_size * gdiag:")
+	if lb < _tail_min * gdiag or la < _mark_dip_min * gdiag or la > _mark_dip_max * gdiag:
+		return _why_not("mark", "lengths la=%.2f lb=%.2f (x g)" % [la / gdiag, lb / gdiag])
+	if la < _mark_dip_ratio * lb or la > _mark_dip_max_ratio * lb:
+		return _why_not("mark", "ratio la/lb=%.2f" % (la / lb))
+	var ra := rad_to_deg(atan2(-b.y, b.x))
+	if not ((ra >= _mark_rise_min and ra <= _mark_rise_max) or (ra >= 180.0 - _mark_rise_max and ra <= 180.0 - _mark_rise_min)):
+		return _why_not("mark", "rise %.0f" % ra)
+	var elev := ra if ra <= 90.0 else 180.0 - ra
+	var tmax := 180.0
+	if elev > _mark_steep_rise:
+		tmax = _mark_turn_max_steep
+	elif elev > _mark_cap_rise:
+		tmax = _mark_turn_max
+	var tn := rad_to_deg(absf(a.angle_to(b)))
+	if tn < _mark_turn_min or tn > tmax:
+		return _why_not("mark", "turn %.0f (max %.0f)" % [tn, tmax])
+	if rad_to_deg(absf(a.angle_to(Vector2.DOWN))) > _mark_dip_cone:
+		return _why_not("mark", "dip cone %.0f" % rad_to_deg(absf(a.angle_to(Vector2.DOWN))))
+	if _bow_of(tail.slice(0, apex + 1)) > 2.0 * _bow or _bow_of(tail.slice(apex)) > 2.0 * _bow:
+		return _why_not("mark", "bow %.2f %.2f" % [_bow_of(tail.slice(0, apex + 1)), _bow_of(tail.slice(apex))])
+	# the dip"s own cue
+	var ok := after_stop or bool(cue.get("loop", false))
+	if not ok and not ends_going_down(glyph):
+		ok = _turn_into(glyph, a, gdiag) >= _mark_kink or _speed_ratio(cue, 0, n - 1) >= _jump
+	if not ok:
+		return _why_not("mark", "no cue (down end %s, kink %.0f, speed %.2f)" % [ends_going_down(glyph), _turn_into(glyph, a, gdiag), _speed_ratio(cue, 0, n - 1)])
+	return {"ending": "mark", "straight": 1.0, "len": clampf(lb / (0.5 * gdiag), 0.0, 1.0), "dir": b.normalized(), "apex": apex,
+		"cue_loop": bool(cue.get("loop", false)), "kink": _turn_into(glyph, a, gdiag)}
+
+
+## Debug only: note why a tail is not a designed ending (last_debug["why"]), and return {}.
+func _why_not(ending: String, why: String) -> Dictionary:
+	if debug:
+		if not last_debug.has("why"):
+			last_debug["why"] = []
+		(last_debug["why"] as Array).append("%s %s: %s" % [_why_tag, ending, why])
+	return {}
+
+
+## The turn (degrees) from the glyph's last direction (over its last ending.mark_pre_dir_frac x its diagonal) into d.
+func _turn_into(glyph: PackedVector2Array, d: Vector2, gdiag: float) -> float:
+	var n := glyph.size()
+	if n < 2 or d.length_squared() < 1e-9:
+		return 0.0
+	var want := _mark_pre_dir * gdiag
+	var acc := 0.0
+	var k := n - 1
+	while k > 0 and acc < want:
+		acc += glyph[k].distance_to(glyph[k - 1])
+		k -= 1
+	var pre := glyph[n - 1] - glyph[k]
+	if pre.length_squared() < 1e-9:
+		return 0.0
+	return rad_to_deg(absf(pre.angle_to(d)))
+
+
+## The tail's peak pen speed over [a, b] (its own indices) over the glyph's median speed: a flick's speed-up (a short
+## lead has few samples, and the speed window blurs them into the slower glyph and loop around it); 0 when unknown.
+static func _speed_ratio(cue: Dictionary, a: int, b: int) -> float:
+	var gs: float = float(cue.get("glyph_speed", 0.0))
+	if gs <= 0.0 or not cue.has("vs"):
+		return 0.0
+	var vs: PackedFloat32Array = cue["vs"]
+	var m := 0.0
+	for k in range(maxi(0, a), mini(vs.size() - 1, b) + 1):
+		m = maxf(m, vs[k])
+	return m / gs
+
+
+## Fraction of the glyph's points inside the closed loop, a point within margin px of the loop's line counting too.
+func _enclosed_frac(loop: PackedVector2Array, glyph: PackedVector2Array, margin: float) -> float:
+	if loop.size() < 3 or glyph.is_empty():
+		return 0.0
+	var inside := 0
+	var count := 0
+	var step := maxi(1, glyph.size() / 40)
+	for k in range(0, glyph.size(), step):
+		count += 1
+		var q := glyph[k]
+		if Geometry2D.is_point_in_polygon(q, loop):
+			inside += 1
+		elif margin > 0.0:
+			for j in loop.size() - 1:
+				if Geometry2D.get_closest_point_to_segment(q, loop[j], loop[j + 1]).distance_to(q) <= margin:
+					inside += 1
+					break
+	return float(inside) / float(maxi(1, count))
+
+
+## A long stop at a tick's corner: what follows it is a straight upward flick, and what comes before it ends in a straight
+## dip that makes a tick with it (with the dip's own cue). Then the stop is neither a comma nor a charge.
+func _tick_corner_stop(f: StrokeFeatures, from_k: int, st: Dictionary, stroke: Stroke) -> bool:
+	var before := f.path(from_k, int(st["k0"]) - 1)
+	var after := f.path(int(st["k1"]) + 1, f.last_k)
+	var bp: PackedVector2Array = before["pts"]
+	var ap: PackedVector2Array = after["pts"]
+	if bp.size() < 8 or ap.size() < 3:
+		return false
+	var rise := ap[ap.size() - 1] - ap[0]
+	if rise.y >= 0.0 or _bow_of(ap) > 2.0 * _bow:
+		return false
+	var d0 := _run_back(bp, bp.size() - 1)
+	if d0 <= 2:
+		return false
+	var glyph := bp.slice(0, d0 + 1)
+	var tail := bp.slice(d0)
+	tail.append_array(ap)
+	var gbox := _bbox(glyph)
+	var vs: PackedFloat32Array = before["vs"]
+	var cum: PackedFloat32Array = before["cum"]
+	var stop_at_dip := false
+	var ks: PackedInt32Array = before["ks"]
+	for s2: Dictionary in f.stops_in(from_k, int(st["k0"]) - 1):
+		var si := _index_after(ks, int(s2["k1"]))
+		if absi(si - d0) <= 3 or bp[si].distance_to(bp[d0]) <= TICK_STOP_NEAR_FRAC * gbox.size.length():
+			stop_at_dip = true
+	var cue := {"stop": stop_at_dip, "loop": int(_strip_loops(glyph, gbox.size.length())["loops"]) > 0,
+		"glyph_speed": _median_speed(vs, cum, float(before["len"]) * 0.6), "vs": vs.slice(d0)}
+	return not _mark_of(tail, glyph, maxf(gbox.size.length(), 1.0), cue, stop_at_dip).is_empty()
 
 
 ## The sharpest turn inside a polyline: the angle between the chords to the points TAIL_BEND_SPAN of its length back
@@ -1220,24 +1783,42 @@ func _nova_cut(pts: PackedVector2Array, cum: PackedFloat32Array, total: float) -
 		k_full = k2
 		k_more = k2
 	if absf(rad_to_deg(acc)) < _nova_sweep or k_full <= n / 5:
+		if debug:
+			last_debug["nova_why"] = "sweep %.0f k_full %d of %d" % [absf(rad_to_deg(acc)), k_full, n]
 		return []
 	k2 = k_full
-	# a loop around the glyph keeps its distance (a spiral's own outer turns keep growing away from the centre)
-	var lc := Vector2.ZERO
-	for k in range(k2, n):
-		lc += pts[k]
-	lc /= float(n - k2)
+	# a loop around the glyph keeps its distance (a spiral's own outer turns keep growing away from the centre). The
+	# roundness is measured on the closing loop alone (its last NOVA_FINAL_LOOP_DEG of turning: not the lead into it), in
+	# its own box frame (the short axis stretched to the long one, up to ending.nova_loop_stretch_max), so the flat loop
+	# that wraps a flat glyph is round there ("Nova שטוח")
+	var q := pts.slice(k2)
+	var kq := _final_loop(q, NOVA_FINAL_LOOP_DEG)
+	if kq > 0:
+		q = q.slice(kq)
+	if q.size() < 6:
+		return []
+	var qb := _bbox(q)
+	var qw := maxf(qb.size.x, 1e-6)
+	var qh := maxf(qb.size.y, 1e-6)
+	var stretch := minf(maxf(qw, qh) / minf(qw, qh), _nova_stretch)
+	var sx := 1.0 if qw >= qh else stretch
+	var sy := stretch if qw >= qh else 1.0
+	var qc := Vector2.ZERO
+	for p in q:
+		qc += p
+	qc /= float(q.size())
 	var r_min := INF
 	var r_max := 0.0
 	var r_sum := 0.0
-	var k_from := k2 + (n - k2) / 5   # the pen is still reaching out at the start of the loop
-	for k in range(k_from, n):
-		var rr := pts[k].distance_to(lc)
+	for p in q:
+		var rr := Vector2((p.x - qc.x) * sx, (p.y - qc.y) * sy).length()
 		r_min = minf(r_min, rr)
 		r_max = maxf(r_max, rr)
 		r_sum += rr
-	var r_mean := r_sum / float(maxi(1, n - k_from))
-	if r_mean <= 0.0 or (r_max - r_min) / r_mean > _nova_round:
+	var r_mean := r_sum / float(q.size())
+	if r_mean <= 0.0 or (r_max - r_min) / r_mean > _nova_loop_round:
+		if debug:
+			last_debug["nova_why"] = "round %.2f stretch %.2f" % [(r_max - r_min) / maxf(r_mean, 1e-6), stretch]
 		return []
 	var out := [k_full]
 	if k_more < k_full - 2 and k_more > n / 5:
@@ -1257,17 +1838,12 @@ func _clears(loop: PackedVector2Array, gbox: Rect2) -> bool:
 	return true
 
 
+## A loop around the glyph holds >= ending.nova_enclose_frac of its points, a point within ending.nova_enclose_margin_frac
+## x the glyph's diagonal of the loop's line counting as held (a loop that hugs a flat glyph touches it).
 func _encloses(loop: PackedVector2Array, glyph: PackedVector2Array) -> bool:
 	if loop.size() < 3 or glyph.is_empty():
 		return false
-	var inside := 0
-	var step := maxi(1, glyph.size() / 40)
-	var count := 0
-	for k in range(0, glyph.size(), step):
-		count += 1
-		if Geometry2D.is_point_in_polygon(glyph[k], loop):
-			inside += 1
-	return float(inside) >= _nova_enclose * float(count)
+	return _enclosed_frac(loop, glyph, _nova_margin * _bbox(glyph).size.length()) >= _nova_enclose
 
 
 ## Small closed loops at the end of a glyph (the modifier, not the glyph's own). {pts (the glyph without them), loops}

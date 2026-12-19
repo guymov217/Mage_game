@@ -54,6 +54,30 @@
    "data/endings.json imbue.noun"
   ]
  },
+ "Mark": {
+  "kind": "noun",
+  "from": [
+   "data/endings.json mark.noun"
+  ]
+ },
+ "Tether": {
+  "kind": "noun",
+  "from": [
+   "data/endings.json tether.noun"
+  ]
+ },
+ "Brace": {
+  "kind": "noun",
+  "from": [
+   "data/endings.json tether.noun_reversed"
+  ]
+ },
+ "Orbit": {
+  "kind": "noun",
+  "from": [
+   "data/endings.json orbit.noun"
+  ]
+ },
  "Fire": {
   "kind": "modifier",
   "from": [
@@ -216,6 +240,12 @@
    "data/interactions.json subject_adjectives.chaos"
   ]
  },
+ "Razor": {
+  "kind": "modifier",
+  "from": [
+   "data/interactions.json subject_adjectives.blades"
+  ]
+ },
  "Steam": {
   "kind": "modifier",
   "from": [
@@ -300,6 +330,348 @@
   "from": [
    "data/interactions.json order_rules fire>air"
   ]
+ },
+ "Searing": {
+  "kind": "modifier",
+  "from": [
+   "data/interactions.json pairs blades+fire"
+  ]
+ },
+ "Frostbite": {
+  "kind": "modifier",
+  "from": [
+   "data/interactions.json pairs blades+ice"
+  ]
+ },
+ "Inferno": {
+  "kind": "modifier",
+  "from": [
+   "data/interactions.json matrix fire>fire"
+  ],
+  "note": "fire then fire: a white-hot fire, hotter than any plain flame"
+ },
+ "Thaw": {
+  "kind": "modifier",
+  "from": [
+   "data/interactions.json matrix fire>ice",
+   "data/interactions.json matrix ice>fire"
+  ],
+  "note": "fire with ice: ice melting at once into scalding water (a phase change, not a water spell)"
+ },
+ "Cinder": {
+  "kind": "modifier",
+  "from": [
+   "data/interactions.json matrix fire>blades"
+  ],
+  "note": "fire then blades: a fireball breaking into burning blade shards"
+ },
+ "Furnace": {
+  "kind": "modifier",
+  "from": [
+   "data/interactions.json matrix fire>gravity",
+   "data/interactions.json matrix gravity>fire"
+  ],
+  "note": "fire with gravity: a gravity well with a burning core that drags things into the heat"
+ },
+ "Molten Bronze": {
+  "kind": "modifier",
+  "from": [
+   "data/interactions.json matrix fire>alchemy",
+   "data/interactions.json matrix alchemy>fire"
+  ],
+  "note": "fire with alchemy: stone or metal turned to boiling bronze that runs and sets"
+ },
+ "Wildfire": {
+  "kind": "modifier",
+  "from": [
+   "data/interactions.json matrix fire>nature",
+   "data/interactions.json matrix nature>fire"
+  ],
+  "note": "fire with nature: fire racing along roots, grass and vines"
+ },
+ "Torrent": {
+  "kind": "modifier",
+  "from": [
+   "data/interactions.json matrix water>water"
+  ],
+  "note": "water then water: a knock-down flood"
+ },
+ "Spindrift": {
+  "kind": "modifier",
+  "from": [
+   "data/interactions.json matrix water>air",
+   "data/interactions.json matrix air>water"
+  ],
+  "note": "water with air: wind-blown sea spray that soaks and shoves"
+ },
+ "Jetcut": {
+  "kind": "modifier",
+  "from": [
+   "data/interactions.json matrix water>blades"
+  ],
+  "note": "water then blades: a thin high-pressure water jet that cuts, even stone"
+ },
+ "Grove": {
+  "kind": "modifier",
+  "from": [
+   "data/interactions.json matrix water>nature",
+   "data/interactions.json matrix nature>water"
+  ],
+  "note": "water with nature: a small wood of young trees that springs up at once"
+ },
+ "Landslide": {
+  "kind": "modifier",
+  "from": [
+   "data/interactions.json matrix earth>earth"
+  ],
+  "note": "earth then earth: a rolling wave of rubble"
+ },
+ "Flint": {
+  "kind": "modifier",
+  "from": [
+   "data/interactions.json matrix earth>blades"
+  ],
+  "note": "earth then blades: a rock bursting into sharp flint chips that spark on metal"
+ },
+ "Grit": {
+  "kind": "modifier",
+  "from": [
+   "data/interactions.json matrix air>earth"
+  ],
+  "note": "air then earth: wind full of sand and gravel that blinds and scours"
+ },
+ "Cyclone": {
+  "kind": "modifier",
+  "from": [
+   "data/interactions.json matrix air>air"
+  ],
+  "note": "air then air: a whirling vortex that lifts and flings"
+ },
+ "Glacier": {
+  "kind": "modifier",
+  "from": [
+   "data/interactions.json matrix ice>ice"
+  ],
+  "note": "ice then ice: a thick ice shell that locks limbs"
+ },
+ "Splinter": {
+  "kind": "modifier",
+  "from": [
+   "data/interactions.json matrix ice>sound",
+   "data/interactions.json matrix sound>ice"
+  ],
+  "note": "sound with ice: frost burst into flying ice shards by a sound pulse"
+ },
+ "Fork": {
+  "kind": "modifier",
+  "from": [
+   "data/interactions.json matrix lightning>lightning"
+  ],
+  "note": "lightning then lightning: forked lightning that branches to more targets"
+ },
+ "Vise": {
+  "kind": "modifier",
+  "from": [
+   "data/interactions.json matrix telekinesis>telekinesis"
+  ],
+  "note": "telekinesis then telekinesis: an invisible grip that crushes (the tool)"
+ },
+ "Talons": {
+  "kind": "modifier",
+  "from": [
+   "data/interactions.json matrix telekinesis>blades"
+  ],
+  "note": "telekinesis then blades: an invisible claw that pins and rakes three cuts"
+ },
+ "Skyward": {
+  "kind": "modifier",
+  "from": [
+   "data/interactions.json matrix levitation>levitation"
+  ],
+  "note": "levitation then levitation: a zero-gravity bubble; everything rises together"
+ },
+ "Lodestone": {
+  "kind": "modifier",
+  "from": [
+   "data/interactions.json matrix metal>metal"
+  ],
+  "note": "metal then metal: a natural magnet that pulls every metal piece and wand"
+ },
+ "Maze": {
+  "kind": "modifier",
+  "from": [
+   "data/interactions.json matrix psychic>psychic"
+  ],
+  "note": "psychic then psychic: a mind trap; left is right and up is down"
+ },
+ "Eclipse": {
+  "kind": "modifier",
+  "from": [
+   "data/interactions.json matrix shadow>shadow"
+  ],
+  "note": "shadow then shadow: a dome of darkness that hides everything inside"
+ },
+ "Ossuary": {
+  "kind": "modifier",
+  "from": [
+   "data/interactions.json matrix necromancy>necromancy"
+  ],
+  "note": "necromancy then necromancy: a cage of bones built around the foe"
+ },
+ "Corpse Bloom": {
+  "kind": "modifier",
+  "from": [
+   "data/interactions.json matrix necromancy>nature",
+   "data/interactions.json matrix nature>necromancy"
+  ],
+  "note": "necromancy with nature: corpses bursting into poisonous flowers"
+ },
+ "Renewal": {
+  "kind": "modifier",
+  "from": [
+   "data/interactions.json matrix life>life"
+  ],
+  "note": "life then life: healing that closes cuts and mends a bone"
+ },
+ "Bloodlet": {
+  "kind": "modifier",
+  "from": [
+   "data/interactions.json matrix blood>blood"
+  ],
+  "note": "blood then blood: every open wound bleeds again at once"
+ },
+ "Prime": {
+  "kind": "modifier",
+  "from": [
+   "data/interactions.json matrix arcane>arcane"
+  ],
+  "note": "arcane then arcane: pure, undiluted force that ignores resistances"
+ },
+ "Stillness": {
+  "kind": "modifier",
+  "from": [
+   "data/interactions.json matrix time>time"
+  ],
+  "note": "time then time: time stopped for half a second"
+ },
+ "Hook": {
+  "kind": "modifier",
+  "from": [
+   "data/interactions.json matrix blades>telekinesis"
+  ],
+  "note": "blades then telekinesis: a blade that lodges and yanks the limb to the caster"
+ },
+ "Thresher": {
+  "kind": "modifier",
+  "from": [
+   "data/interactions.json matrix blades>blades"
+  ],
+  "note": "blades then blades: a cluster of small blades whirling and recutting one spot"
+ },
+ "Meteor": {
+  "kind": "modifier",
+  "from": [
+   "data/interactions.json matrix gravity>earth"
+  ],
+  "note": "gravity then earth: a rock falling from the sky"
+ },
+ "Singularity": {
+  "kind": "modifier",
+  "from": [
+   "data/interactions.json matrix gravity>gravity"
+  ],
+  "note": "gravity then gravity: a point that crushes everything it pulls into a ball"
+ },
+ "Cascade": {
+  "kind": "modifier",
+  "from": [
+   "data/interactions.json matrix space>water"
+  ],
+  "note": "space then water: a waterfall pouring from a portal in the ceiling"
+ },
+ "Fold": {
+  "kind": "modifier",
+  "from": [
+   "data/interactions.json matrix space>space"
+  ],
+  "note": "space then space: the caster steps through a fold in space between two portals"
+ },
+ "Glaze": {
+  "kind": "modifier",
+  "from": [
+   "data/interactions.json matrix alchemy>ice"
+  ],
+  "note": "alchemy then ice: a surface turned to slick glass"
+ },
+ "Reforge": {
+  "kind": "modifier",
+  "from": [
+   "data/interactions.json matrix alchemy>alchemy"
+  ],
+  "note": "alchemy then alchemy: a whole layer of armour and wand remade into another material"
+ },
+ "Outsize": {
+  "kind": "modifier",
+  "from": [
+   "data/interactions.json matrix size>size"
+  ],
+  "note": "size then size: a spell NAME, not a size word; it makes the foe as large as the rules allow (or tiny, reversed)"
+ },
+ "Mirage": {
+  "kind": "modifier",
+  "from": [
+   "data/interactions.json matrix illusion>illusion"
+  ],
+  "note": "illusion then illusion: decoys of the caster"
+ },
+ "Resonance": {
+  "kind": "modifier",
+  "from": [
+   "data/interactions.json matrix sound>sound"
+  ],
+  "note": "sound then sound: a ringing that shatters glass and ice and silences"
+ },
+ "Bramble": {
+  "kind": "modifier",
+  "from": [
+   "data/interactions.json matrix nature>nature"
+  ],
+  "note": "nature then nature: a carpet of thorny runners"
+ },
+ "Prism": {
+  "kind": "modifier",
+  "from": [
+   "data/interactions.json matrix light>ice"
+  ],
+  "note": "light then ice: an ice crystal that splits a ray into three"
+ },
+ "Dazzle": {
+  "kind": "modifier",
+  "from": [
+   "data/interactions.json matrix light>light"
+  ],
+  "note": "light then light: a blinding flash that reveals everything hidden"
+ },
+ "Uproar": {
+  "kind": "modifier",
+  "from": [
+   "data/interactions.json matrix animation>animation"
+  ],
+  "note": "animation then animation: every small object in the room attacks"
+ },
+ "Swarm": {
+  "kind": "modifier",
+  "from": [
+   "data/interactions.json matrix beasts>beasts"
+  ],
+  "note": "beasts then beasts: a cloud of biting moths"
+ },
+ "Bedlam": {
+  "kind": "modifier",
+  "from": [
+   "data/interactions.json matrix chaos>chaos"
+  ],
+  "note": "chaos then chaos: total disorder; both glyphs random"
  },
  "Great": {
   "kind": "size",

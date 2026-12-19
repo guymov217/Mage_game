@@ -78,10 +78,10 @@ func test_named_pairs_blades_first() -> void:
 
 
 func test_order_matters_blades_second() -> void:
-	# fire then blades is another spell (a fireball bursting into burning blade shards), not the Searing cut
+	# fire then blades is another spell (a fireball bursting into burning blade shards: Cinder), not the Searing cut
 	var fire_blades := _cast([Ex.glyph("M", "fire"), _blade()], "bolt")
-	eq(fire_blades.combo, "", "fire then blades has no pair name")
-	eq(fire_blades.name, "Fire-Razor Lance", "the two adjectives")
+	eq(fire_blades.combo, "Cinder", "fire then blades is its own reaction (מטריצת השילובים)")
+	eq(fire_blades.name, "Cinder Lance", "its own name, not Searing")
 	eq(fire_blades.subject, "fire", "the body is the fireball")
 	eq(fire_blades.payload, "blades", "the blades are what happens on contact")
 	eq(fire_blades.damage_kind, "burn", "the body's damage")
@@ -93,7 +93,7 @@ func test_order_matters_blades_second() -> void:
 	# a body that deals no damage of its own takes the blades' cut
 	eq(_cast([Ex.glyph("omega", "levitation"), _blade()], "bolt").damage_kind, "cut", "levitation then blades cuts")
 	var water_blades := _cast([Ex.glyph("wave", "water"), _blade()], "beam")
-	eq(water_blades.name, "Water-Razor Ray", "the water knife")
+	eq(water_blades.name, "Jetcut Ray", "the water knife (מטריצת השילובים: Jetcut)")
 
 
 func test_reaping_blade_pulls() -> void:
@@ -149,7 +149,7 @@ func test_drawn_named_pairs_and_sizes() -> void:
 	var cases := [
 		{"spec": {"symbols": ["barb", "M"], "ending": "bolt"}, "name": "Searing Lance"},
 		{"spec": {"symbols": ["barb", "triangle"], "ending": "bolt"}, "name": "Frostbite Lance"},
-		{"spec": {"symbols": ["M", "barb"], "ending": "bolt"}, "name": "Fire-Razor Lance"},
+		{"spec": {"symbols": ["M", "barb"], "ending": "bolt"}, "name": "Cinder Lance"},
 		{"spec": {"symbol": "barb", "ending": "bolt", "size": 0.5}, "name": "Great Razor Lance"},
 		{"spec": {"symbol": "barb", "ending": "wall", "size": 0.1}, "name": "Razor Wall"},
 	]
