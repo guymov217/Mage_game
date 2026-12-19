@@ -169,7 +169,10 @@ func fly() -> void:
 	shape.shape = cyl
 	shape.position = Vector3(0.0, head.half_ext.y + cyl.height * 0.5, 0.0) if head != null and is_instance_valid(head) else Vector3.ZERO
 	body_.add_child(shape)
-	var world := get_tree().current_scene if get_tree().current_scene != null else get_tree().root
+	# (Into the scene that holds him - the courtyard, the arena - and so gone with it: left at the tree's root, a hat
+	# outlived its round, lay at the next round's wizard's feet and moved him; the same blows came out a voxel apart.)
+	var w := get_parent()
+	var world: Node = w.get_parent() if w != null and w.get_parent() != null else (get_tree().current_scene if get_tree().current_scene != null else get_tree().root)
 	world.add_child(body_)
 	body_.global_transform = Transform3D(at.basis.orthonormalized(), at.origin)
 	mi.get_parent().remove_child(mi)

@@ -85,6 +85,10 @@ static func organ_at(part: String, x: int, y: int, z: int) -> int:
 	elif part == "head":
 		if x >= 2 and x <= 7 and y >= 6 and y <= 9 and z >= 2 and z <= 7:
 			return BRAIN
+		# The top of the spine up his neck to the skull, a little behind its middle: a neck cut through opens onto bone at
+		# both ends, the head's and the stump's (CLAUDE.md: never hollow; every part, the head included, comes off).
+		if x >= 4 and x <= 5 and y >= 1 and y <= 4 and z >= 3 and z <= 4:
+			return SPINE
 	return NONE
 
 ## The big vessels near the skin, where a cut bleeds out in seconds and spurts with every beat:

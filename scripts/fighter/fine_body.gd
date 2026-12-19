@@ -634,6 +634,38 @@ static func parted(c: VoxelPart) -> void:
 			_guest_set(c, m2[j], false)
 	shells_due(c)
 
+## (Ordan) A leg cut off a robed wizard: the loose skirt it drew (cloth further than its build's shell_max off its box,
+## FineBody._shell_map) is not carried off with it as a rigid block of robe - the skirt tears there, its share on the
+## leg left behind (not drawn); the fitted cloth round the leg goes with the leg. Drawing only (CLAUDE.md: cloth damage
+## never reads as a wound; the skirt is cloth, not a box). Returns how many fine voxels were let go.
+static func skirt_tears(c: VoxelPart) -> int:
+	var loose := loose_cloth(c)
+	if not loose.is_empty():
+		_guest_set(c, loose, false)
+	return loose.size()
+
+## (Ordan) The fine voxels of part `c`'s drawing that hang further than `out_m` (m; < 0: its build's shell_max) off its
+## box: a wizard's loose cloth (his skirt, a wide sleeve), not skin on flesh. Empty where the build has no shell_max.
+static func loose_cloth(c: VoxelPart, out_m := -1.0) -> Array:
+	var fa: Dictionary = c.fine
+	var loose := []
+	if fa.is_empty() or not fa.has("xf"):
+		return loose
+	var mx := out_m * c.part_scale if out_m >= 0.0 else float((fa.get("d", {}) as Dictionary).get("shell_max", INF)) * c.part_scale
+	if mx == INF:
+		return loose
+	var over: PackedInt32Array = fa.get("over", PackedInt32Array())
+	var x0: Array = fa.get("xf0", fa.xf)
+	for s in over:
+		if _box_away((x0[s] as Transform3D).origin, c.half_ext) > mx:
+			loose.append(s)
+	return loose
+
+## (Ordan) Fine voxels `cells` of part `a` drawn (`there`) or not: the show probes' stills put a wizard's robe out of the
+## way of a cut face for a photo, and back (the drawing only).
+static func show_cells(a: VoxelPart, cells: Array, there: bool) -> void:
+	_guest_set(a, cells, there)
+
 ## --- Shells: colliders where the skin is --------------------------------------------------------------
 ## A man's sculpt stands out of the boxes his parts are made of: the deltoids and the trapezius, the
 ## slope from his neck to his shoulder, are drawn four to nine centimetres outside every collider he
@@ -1602,10 +1634,27 @@ static func _color(p: VoxelPart, s: int, j: int) -> Color:
 		if t > 0.0 and _near(b0.lerp(VoxelPart.SMEAR, t), p.colors[j]):
 			var bl := BLOOD.srgb_to_linear()
 			var own: Color = (fine.own as PackedColorArray)[s]
+			# (Ordan: a wizard's robe over the voxel soaks dark, it is not dyed blood red - a cut sleeve lay on the floor as a
+			# ring of red. CLAUDE.md: cloth damage never reads as a wound.)
+			if p.cloth_soak_reach > 0.0 and _cloth_cell(p, s):
+				# (Its own hue kept, only darker: lerped toward the blood, a blue sleeve soaked read as a brown leather cuff.)
+				return own.darkened(0.5 * t).lerp(Color(bl.r * k, bl.g * k, bl.b * k).linear_to_srgb(), 0.04 * t)
 			return own.lerp(Color(bl.r * k, bl.g * k, bl.b * k).linear_to_srgb(), t)
 		var c := p.colors[j].srgb_to_linear()
 		return Color(c.r * k, c.g * k, c.b * k).linear_to_srgb()
 	return (fine.own as PackedColorArray)[s]
+
+## (Ordan) Whether part `p` is a wizard's limb, whose loose robe (sleeve, skirt) shows its lining from inside.
+static func lined(p: VoxelPart) -> bool:
+	return p.cloth_soak_reach > 0.0 and p.parent_part != null and not String(p.part_name).to_lower().ends_with("head")
+
+## (Ordan) Whether fine voxel `s` of part `p` is painted as cloth (its build palette's kind 8: a wizard's robe).
+static func _cloth_cell(p: VoxelPart, s: int) -> bool:
+	var paint: int = (p.fine.cells as PackedInt32Array)[s * CELL + 8]
+	if paint & OWN_COLOUR:
+		return ((paint >> 24) & 63) == 8
+	var pal: Array = (p.fine.get("d", {}) as Dictionary).get("palette", [])
+	return paint > 0 and paint <= pal.size() and int(pal[paint - 1][3]) == 8
 
 static func _near(a: Color, b: Color) -> bool:
 	return absf(a.r - b.r) + absf(a.g - b.g) + absf(a.b - b.b) < 0.03
@@ -1872,7 +1921,10 @@ static func inner_flesh_on(p: VoxelPart) -> void:
 	for k in ["mi", "far_mi", "jaw_mi"]:
 		var o = p.fine.get(k)
 		if o != null and is_instance_valid(o):
-			(o as GeometryInstance3D).set_instance_shader_parameter("inner_flesh", INNER_FLESH)
+			# (Ordan, a wizard's limb: his loose sleeve's and skirt's cloth seen from inside is its lining, voxel_body.gdshader: 2
+			# added. Not his trunk's: the robe there is fitted over him, the collar round his neck - cut through, it opens onto
+			# the flesh under it; with the lining his neck's stump read as a black trench, hollow.)
+			(o as GeometryInstance3D).set_instance_shader_parameter("inner_flesh", INNER_FLESH + (2.0 if lined(p) else 0.0))
 	# (A trunk wounded: up its neck what is seen is the underside of the head's skin as well.)
 	if p.parent_part == null and p.get_parent() != null:
 		for q in p.get_parent().get_children():
@@ -2325,7 +2377,7 @@ static func dangle_on(p: VoxelPart) -> void:
 	fine.far_mm = far
 	fine.far_mi = mi
 	if fine.get("inner_on", false):
-		mi.set_instance_shader_parameter("inner_flesh", INNER_FLESH)
+		mi.set_instance_shader_parameter("inner_flesh", INNER_FLESH + (2.0 if lined(p) else 0.0))
 	fine.far_slot = fslot
 	fine.rows = rows
 	fine.ix = ix

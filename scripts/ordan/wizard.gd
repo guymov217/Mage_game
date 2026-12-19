@@ -59,6 +59,10 @@ var conduct: WandConduct      # his wand conducts the glyph while he draws (Wand
 static func stage(holder: Node, headless: bool) -> void:
 	if Combat.current == null or not is_instance_valid(Combat.current) or not Combat.current.is_inside_tree():
 		holder.add_child(Combat.new())
+	# (The blood a cut throws: drops no bigger than his fine voxels, brighter red, a touch lit, read at 12 m: Fx. Set before
+	# Fx is made - it makes its meshes and materials as it starts, with the values of the time - and made again if it was.)
+	var br := Tuning.arr("wizard.blood_red")
+	Fx.set_blood(Tuning.f("wizard.blood_drop_k"), Tuning.f("wizard.blood_glow"), Color(float(br[0]), float(br[1]), float(br[2])))
 	if Fx.current == null or not is_instance_valid(Fx.current) or not Fx.current.is_inside_tree():
 		holder.add_child(Fx.new(headless))
 	Physique.forced = PHYSIQUE
@@ -81,6 +85,7 @@ static func spawn(holder: Node3D, at: Vector3, face_to: Vector3, robe_: Color, s
 	var d := face_to - at
 	w.face_yaw = atan2(d.x, d.z)
 	w.f = Fighter.new()
+	w.f.sever_rules = sever_rules()
 	WizardLook.prepare(w)
 	w.add_child(w.f)
 	w.f.build(at, w.face_yaw, {"main": wand_design(), "off": "", "armor": WizardLook.kit(w)},
@@ -89,12 +94,26 @@ static func spawn(holder: Node3D, at: Vector3, face_to: Vector3, robe_: Color, s
 	# A broken arm still casts ("זרוע שבורה עדיין מטילה, עם העונש מטבלת הפציעות"): its hand keeps the wand, and the line
 	# shakes (Caster, CastBody); only a cut-off hand lets it fall.
 	w.f.grip_when_broken = true
+	for p: VoxelPart in w.f.parts:
+		p.cloth_soak_reach = Tuning.f("wizard.cloth_soak_reach")
+	w.f.head.blood_reach_k = Tuning.f("wizard.head_blood_reach")
 	if Combat.current != null and not Combat.current.fighters.has(w.f):
 		Combat.current.fighters.append(w.f)
 	w._wand = w.f.weapons.get("R")
 	w._make_glow()
 	w.conduct = WandConduct.attach(w)
 	return w
+
+
+## Fighter.sever_rules for a wizard (data/tuning.json "wizard.*"): every part of him comes off, the head included, from any
+## angle, in two stages (CLAUDE.md, Guy's order; DESIGN "כריתה דורשת שני שלבים").
+static func sever_rules() -> Dictionary:
+	return {"stage_lost_share": Tuning.f("wizard.sever_stage_lost_share"), "neck_band_m": Tuning.f("wizard.neck_band_m"),
+		"neck_trunk_m": Tuning.f("wizard.neck_trunk_m"), "neck_r_m": Tuning.f("wizard.neck_r_m"),
+		"neck_hp_share": Tuning.f("wizard.neck_hp_share"), "end_min_share": Tuning.f("wizard.end_min_share"),
+		"end_gone_share": Tuning.f("wizard.end_gone_share"), "stage_window": Tuning.f("wizard.sever_stage_window"),
+		"neck_tilt_max": Tuning.f("wizard.neck_tilt_max_deg"), "blast_keep_share": Tuning.f("wizard.blast_keep_share"),
+		"legs_drop": Tuning.i("wizard.legs_drop") != 0}
 
 
 ## The colour of a school (data/schools.json), for the wand's glow.

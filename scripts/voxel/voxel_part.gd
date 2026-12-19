@@ -2527,7 +2527,15 @@ func update_blood(dt: float, beat: float) -> void:
 
 ## Paint a wound: blood soaks in around cuts, bruises darken under blunt blows (and swell, unless
 ## `swell` is false: round a hole, where the hole is what shows).
+## (Ordan) Blood on cloth and leather voxels (a robe, a boot) soaks them dark in blots near the wound (this share of the wound's reach; 0: off, dyed blood
+## red as Wrecksmith's men are) instead of dyeing them: set on a wizard's parts (Wizard.spawn, wizard.cloth_soak_reach).
+var cloth_soak_reach := 0.0
+## (Ordan) And blood on this part reaches this share as far (a wizard's head: a neck cut's blood stained the back of his
+## hair solid red, a red cap; the stain stays at the cut. 1: Wrecksmith's reach).
+var blood_reach_k := 1.0
 func wound(lp: Vector3, r: float, kind := "blood", swell := true) -> int:
+	if kind == "blood":
+		r *= blood_reach_k
 	var target := BRUISE if kind == "bruise" else (DUST if kind == "dust" else SMEAR)
 	var mx := 0.55 if kind == "bruise" else (0.5 if kind == "dust" else 0.9)
 	var touched := []
@@ -2536,6 +2544,15 @@ func wound(lp: Vector3, r: float, kind := "blood", swell := true) -> int:
 		var d := lps[i].distance_to(lp)
 		var k := mx * pow(1.0 - d / r, 0.6)
 		if k < 0.08:
+			continue
+		if kind == "blood" and cloth_soak_reach > 0.0 and kinds.size() == fx.size() and (kinds[i] == 1 or kinds[i] == 2):
+			# Cloth and leather soak, they are not dyed (CLAUDE.md: cloth damage never reads as a wound): its own colour darkened, in blots
+			# (a hash of the voxel, the same every run), only a touch of the blood's red, and only near the cut.
+			var blot := float((i * 2654435761) % 1000) / 1000.0
+			if d > r * cloth_soak_reach or blot < 0.3:
+				continue
+			colors[i] = colors[i].lerp(colors[i].darkened(0.6).lerp(SMEAR, 0.25), k * (0.5 + 0.5 * blot))
+			touched.append(i)
 			continue
 		colors[i] = colors[i].lerp(target, k)
 		touched.append(i)
