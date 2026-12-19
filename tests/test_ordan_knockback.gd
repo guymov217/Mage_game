@@ -455,13 +455,21 @@ func test_no_juggling() -> void:
 	await _gone(j)
 	# A moment after he stands (0.5 s, under cc_immunity_s): still guarded.
 	var r := await _wiz(c, OPEN)
+	r.mods["unstoppable"] = true   # (as above: Wrecksmith's own rise can stall and fall again, by the tests run before)
 	_bolt(c, r, r.torso, 100.0, "fire")
 	var up_at := -1
-	for i in 960:
+	var rst := []
+	var rwas := ""
+	for i in 1920:
 		await get_tree().physics_frame
+		r.blood = maxf(r.blood, 80.0)
+		if r.state != rwas:
+			rst.append("%s %.2f" % [r.state, i / 120.0])
+			rwas = r.state
 		if i > 30 and r.state == "stand":
 			up_at = i
 			break
+	print("   knockback guard after he stands: %s" % [rst])
 	await _steps(60)
 	_bolt(c, r, r.torso, 120.0, "water")
 	await _steps(3)

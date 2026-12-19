@@ -740,7 +740,18 @@ was added lately) lives on the host.
 
 - `run_suites`: 109 tests, 0 failed.
 - test_ordan_knockback: 13/13.
-- The physics gate: see the commit message and 10.6 (chunks of at most 8 suites, one Godot at a time).
+- The physics gate, on this branch with main merged (86318f0): 84 suites in 11 chunks of at most 8, one Godot at a time:
+  545 unique tests, 545 ok, 0 failed. `GATE.min` is 555: counted the way main's 542 was (the full gate in 4 chunks, where
+  the runner's prefix filter runs test_verify_p3_1's `_foot` and `_warm` suites twice), that is 542 + the 13 here. The
+  default 3-chunk run counts 545 (main's own would count 532 against its 542: the count depends on the split, not on us).
+- Two tests failed only in one order of suites (column_topple, spell_hits, spell_never_hollow, knockback, verify_p3_1) and
+  pass alone. Both are made robust in the test, with no change to the game:
+  - `test_verify_p3_1` (column on a wizard, 1.6 m): it read "moved or still down" 5 s on, and in that order he had been
+    put down and had risen where he stood (head 0.073 m off). It now also counts "put down at some point", which is
+    what its own comment says the column does (`cover.topple_fell_J`). Knockback has no part in it: the column's blow is
+    on no push record.
+  - `test_no_juggling`, the "risen a moment ago" part: he did not stand within 8 s. It now turns his unforced falls off
+    as the first part does and waits up to 16 s. In that order he stood at 10.6 s: see the stalled rise in 10.6.
 
 ### 10.5 On the wire
 
@@ -757,7 +768,11 @@ guest needs only `NetMsg.KNOCK` (8.5) and the grip's start. `knock_push` is host
 - **Wrecksmith's own rise can stall after a great throw.** In one test order he stood bent over (trunk tilt 1.0-1.6 rad)
   until his rise ran out, fell again, and rose a second time. It happens with no hit while he rises, so it is not the
   push. The juggling test turns his unforced falls off (`mods.unstoppable`; every fall Knockback makes is forced) so that
-  it tests the push alone. This is for the Fighter's owner.
+  it tests the push alone. This is for the Fighter's owner. Measured in the gate order above (a great fire bolt, J 100):
+  his rise began at 1.21 s; at 3.0 s his trunk was at standing height (1.1 m) but bent 0.87 rad, and it bent on to
+  1.83 rad by 10 s (rise_t 1, rise_stall cycling) before he came upright at 10.6 s. Nothing lay on him (his own wand
+  0.7 m off). With his unforced falls on, Wrecksmith's restart (fall 0.4 after 3 x RISE_STALL) puts him down and up
+  again, so a thrown man can take far longer than `down_s` to stand. A gameplay cost to look at before balance.
 - **FeelService** (hitstop and kicks) is film-only. It is in the VFX branch's build and not on main.
 - **`HitEvent.push`** waits for the lead's OK (10.1, item 6).
 
