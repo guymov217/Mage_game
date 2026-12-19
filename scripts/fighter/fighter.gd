@@ -11131,6 +11131,30 @@ func _neck_through(before: int) -> PackedInt32Array:
 			out.append(i)
 	return out
 
+## (Ordan) His head off: the trunk's voxels at the root of his neck (its top rows within neck_stump_r_m of the head's joint
+## `at`, trunk-local) drawn bared, as deep in him as they lie (FineBody.bare: the flesh, the top of the spine - drawn up the
+## neck's line, FineBody.neck_spine: the trunk's own spine runs at his back - the skin's cut lips round them). What the head's box covered of his trunk was seen from inside, all one flat red lid as wide as the
+## head (the inner flesh drawn on the underside of his skin), with no neck and no bone in it: it read as hollow.
+func _neck_stump(tor: VoxelPart, at: Vector3) -> void:
+	if tor == null or not is_instance_valid(tor) or tor.fine.is_empty() or not tor.fine.has("code"):
+		return
+	var r := float(sever_rules.get("neck_stump_r_m", 0.0))
+	var deep := 2.0 * tor.vf * tor.part_scale
+	var lps := tor.local_positions()
+	var al := tor.alive
+	var list := PackedInt32Array()
+	for i in lps.size():
+		if al[i] == 0:
+			continue
+		var q: Vector3 = lps[i] - at
+		if q.y < -deep or Vector2(q.x, q.z).length() > r:
+			continue
+		list.append(i)
+	# (The top of his spine runs on up the middle of it, a little behind the neck's line, as the head's own does: drawn as
+	# bone in the cells round that line, FineBody.neck_spine.)
+	tor.fine["neck_spine"] = [at + Vector3(0.0, 0.0, -float(sever_rules.get("neck_spine_back_m", 0.0))), float(sever_rules.get("neck_spine_r_m", 0.0)), at.y - deep]
+	FineBody.bare(tor, list)
+
 ## (Ordan) Whether his hand on `side` is off: cut off at the wrist (the forearm's end: _limb_end) or with the arm above it,
 ## or gone to nothing at the forearm's end without being cut off (burnt away; a blast that may not sever never leaves it at
 ## nothing, _blast_spare, so a trap alone never ends a round by his hands).
@@ -11543,6 +11567,9 @@ func detach_limb(part: VoxelPart, res: Dictionary, bloodless := false) -> void:
 		# (A head that left with all it had, or pulped, leaves his neck an empty tube of clean skin; the blood from it soaks the flesh and the skin round the base of it: NECK_SOAK.)
 		if part == head and get("kind") != "beast":
 			part.parent_part.wound(at, NECK_SOAK * V * S, "blood", false)
+		# (Ordan) His neck's stump on the trunk opens onto the flesh round the top of his spine, never a lid: _neck_stump.
+		if part == head and not sever_rules.is_empty():
+			_neck_stump(part.parent_part, part.pa)
 	for side in arm:
 		if pieces.has(arm[side].fore) and weapons[side]:
 			release(side)

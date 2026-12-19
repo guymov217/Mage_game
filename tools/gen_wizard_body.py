@@ -56,6 +56,13 @@ LINING = 0.036       # the open lip's cloth thickness (three fine cells: thinner
 # the shader's wool), 2 leather. FineBody.variant puts each wizard's own colours in 1..5.
 P_SKIN, P_ROBE, P_LINING, P_TRIM, P_SASH, P_SHIRT, P_BOOT, P_SOLE, P_INSIDE = range(1, 10)
 INSIDE_K = 0.42      # the inside of a sleeve, in its shadow: the robe this much as bright (WizardLook.INSIDE_K)
+# How deep the skin and then the fat under it go (fine cells, on the naked wizard): the voxel's own flesh, organ or bone
+# from there in (`sub`). The gladiator's were 1 and 2.2: on a wizard's slender limbs (a forearm about 2.8 cm across its
+# radius) that was skin and fat all through - a cut forearm, shin or thigh opened onto a cream cap of fat round a block
+# of bone, no red flesh (the sever critic: cut faces read as flat cream caps). Thin skin and fat now, as a man's: the
+# flesh and the bones inside them (CLAUDE.md: never hollow; a cut opens onto flesh, bone and blood).
+SKIN_DEPTH = 0.35
+FAT_DEPTH = 0.75
 
 
 def hexrgb(h):
@@ -446,7 +453,7 @@ def _sub(naked, name, pdef, K):
             r = np.sqrt((MP[0] - piv[0]) ** 2 + (MP[1] - piv[1]) ** 2 + (MP[2] - piv[2]) ** 2)
             mine2 |= r < jr
     depth = -d2
-    code = np.where((d2 < 0) & mine2, np.where(depth < FV, 1, np.where(depth < 2.2 * FV, 2, 3)), np.where(d2 < 0, 3, 0))
+    code = np.where((d2 < 0) & mine2, np.where(depth < SKIN_DEPTH * FV, 1, np.where(depth < FAT_DEPTH * FV, 2, 3)), np.where(d2 < 0, 3, 0))
     sub = np.zeros(tuple(g), np.int64)
     for a in range(RES):
         for b in range(RES):
