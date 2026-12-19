@@ -458,6 +458,91 @@ def _sub(naked, name, pdef, K):
 
 SHADE_TONES = np.array([112, 140, 168, 200, 218, 232])
 
+# The clothes as their own breakable layer (docs/DESIGN.md "הגוף והבגדים"; docs/tech/clothes.md 2.1): one int a cell, "cl".
+#   bits 0..2   class: 0 not cloth (skin, the shirt's V), 1 tight robe, 2 loose robe, 3 boot (leather), 4 trim/collar, 5 sash
+#   bits 3..6   region: 0 none, 1 bell R, 2 bell L, 3 skirt R share, 4 skirt L share, 5 skirt top (trunk), 6 hem lip,
+#               7 sash tail, 8 collar, 9 chest/back, 10 shoulder, 11 arm, 12 boot shaft, 13 boot foot, 14 leg below the hem
+#   bits 7..11  bin: the cell's angle round its region's hang axis, CLOTH_BINS of the round (skirt: round his body's
+#               vertical as he stands; a bell: round the forearm's line)
+#   bits 12..19 t: the hang coordinate 0..255 (skirt: waist 0, hem 255; a bell: elbow 0, mouth 255; a sash tail: knot 0)
+#   bits 20..24 gap: how far the cell is off the naked body, in fine cells (0..31)
+# Loose cloth (class 2) is a skirt's, a bell's or a sash tail's cell hanging at least LOOSE_GAP fine cells off him: no
+# flesh under it, so a blow through it cuts it clean with no wound.
+CLOTH_BINS = 32
+LOOSE_GAP = 2
+R_BELL = {-1: 1, 1: 2}
+R_SKIRT = {-1: 3, 1: 4}
+R_SKIRT_TOP, R_HEM, R_TAIL, R_COLLAR, R_CHEST, R_SHOULDER, R_UPPER, R_SHAFT, R_FOOT, R_LEG = 5, 6, 7, 8, 9, 10, 11, 12, 13, 14
+
+
+def cloth_bits(naked, robed, name, P, paint, dn):
+    X, Y, Z = P
+    rob = robed.robe
+    R = robed.R
+    gap = np.clip(np.round(dn / FV), 0, 31).astype(np.int64)
+    cls = np.zeros(X.shape, np.int64)
+    reg = np.zeros(X.shape, np.int64)
+    t = np.zeros(X.shape, np.float64)
+    ang = np.zeros(X.shape, np.float64)
+    clothy = (paint == P_ROBE) | (paint == P_LINING) | (paint == P_INSIDE)
+    cls[clothy] = 1
+    cls[paint == P_TRIM] = 4
+    cls[paint == P_SASH] = 5
+    cls[(paint == P_BOOT) | (paint == P_SOLE)] = 3
+    loose_ok = np.zeros(X.shape, bool)
+    leg = name.startswith("thigh") or name.startswith("shin")
+    if leg or name == "torso":
+        sk = (rob["skirt"] < FV * 0.9) & (rob["Q"][1] < R["waist_y"] - 0.08) & (cls != 3) & (cls != 5)
+        sx = -1 if name.endswith("R") else 1
+        reg[sk] = R_SKIRT[sx] if leg else R_SKIRT_TOP
+        reg[sk & (rob["Q"][1] < R["hem_y"] + HEM_LIP) & (np.abs(rob["inner"]) < FV * 1.2)] = R_HEM
+        t[sk] = rob["t"][sk]
+        ang[sk] = rob["ang"][sk]
+        loose_ok |= sk
+    if name.startswith("forearm"):
+        sx = -1 if name.endswith("R") else 1
+        E, W = robed.E[sx], robed.W[sx]
+        f = nrm(W - E)
+        L = float(np.linalg.norm((W - f * 0.004) - E))
+        al = (X - E[0]) * f[0] + (Y - E[1]) * f[1] + (Z - E[2]) * f[2]
+        sb = np.clip(al / L, 0.0, 1.0)
+        b, along_c, re, along, b_out = rob["bell"][sx]
+        bell = (cls != 0) & (along < 0.02)
+        reg[bell] = R_BELL[sx]
+        t[bell] = sb[bell]
+        # (Round the forearm's line: from his front, +z, turning toward his back.)
+        u = nrm(np.cross(f, np.array([1.0, 0.0, 0.0])))
+        v = np.cross(f, u)
+        dx, dy, dz = X - E[0], Y - E[1], Z - E[2]
+        ang[bell] = np.arctan2(dx * v[0] + dy * v[1] + dz * v[2], dx * u[0] + dy * u[1] + dz * u[2])[bell]
+        loose_ok |= bell
+    if name == "torso":
+        sash_y = R["waist_y"]
+        a = np.array([0.05, sash_y - 0.01, naked.B["waist"][1] + 0.02])
+        e = np.array([0.07, sash_y - 0.17, naked.B["waist"][1] + 0.04])
+        ax = e - a
+        ln = float(np.linalg.norm(ax))
+        tt = ((X - a[0]) * ax[0] + (Y - a[1]) * ax[1] + (Z - a[2]) * ax[2]) / (ln * ln)
+        tail = (rob["knot"] < FV * 0.8) & (tt > 0.15) & (paint == P_SASH)
+        reg[tail] = R_TAIL
+        t[tail] = np.clip(tt[tail], 0.0, 1.0)
+        loose_ok |= tail
+        rest = (reg == 0) & (cls != 0)
+        reg[rest & (rob["coll"] < FV * 0.8)] = R_COLLAR
+        reg[rest & (rob["coll"] >= FV * 0.8) & (np.abs(X) > 0.16) & (Y > 1.3)] = R_SHOULDER
+        reg[(reg == 0) & (cls != 0)] = R_CHEST
+    if name.startswith("upperArm") or name.startswith("forearm"):
+        reg[(reg == 0) & (cls != 0)] = R_UPPER
+    if name.startswith("shin"):
+        reg[cls == 3] = np.where(Y[cls == 3] < 0.075, R_FOOT, R_SHAFT)
+    if leg:
+        reg[(reg == 0) & (cls != 0)] = R_LEG
+    loose = loose_ok & (gap >= LOOSE_GAP) & (cls != 0) & (cls != 3)
+    cls[loose] = 2
+    b = np.clip(np.floor((ang + math.pi) / (2.0 * math.pi) * CLOTH_BINS).astype(np.int64), 0, CLOTH_BINS - 1)
+    tq = np.clip(np.round(t * 255.0), 0, 255).astype(np.int64)
+    return cls | (reg << 3) | (b << 7) | (tq << 12) | (gap << 20)
+
 
 def part_cells(naked, robed, name, pdef):
     """The part's skin cells (the robed wizard's outside), each over the body voxel under it, its shade, its
@@ -612,8 +697,10 @@ def part_cells(naked, robed, name, pdef):
             cx[miss], cy[miss], cz[miss] = nn[:, 0], nn[:, 1], nn[:, 2]
     idx = np.argwhere(skin)
     cells = np.stack([idx[:, 0] - m[0], idx[:, 1] - m[1], idx[:, 2] - m[2], cx, cy, cz, shade[skin], ao[skin], paint[skin]], 1).astype(np.int64)
+    cl = cloth_bits(naked, robed, name, P, paint, dn)[skin]
     sub = _sub(naked, name, pdef, K)
     out = {"lo": [int(m[0]), int(m[1]), int(m[2])], "cells": [int(v) for v in cells.reshape(-1)], "sub": [int(v) for v in sub.reshape(-1)],
+           "cl": [int(v) for v in cl],
            "prof": [[round(float(v), 4) for v in row] for row in prof], "k": [[round(float(v), 4) for v in row] for row in K]}
     if name.startswith("forearm"):
         out["shell_max"] = SLEEVE_SHELL_MAX

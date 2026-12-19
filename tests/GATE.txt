@@ -83,3 +83,19 @@ test_ordan_casting
 test_ordan_mana
 test_verify_phase2
 test_ordan_phase2_fixes
+# Clothes as their own breakable layer (docs/tech/clothes.md 7)
+test_cloth_layout
+test_cloth_light_hits
+test_cloth_wound_framed
+test_cloth_no_damage_change
+test_cloth_never_hollow
+test_cloth_loose_cutoff
+test_cloth_pieces
+test_cloth_flaps
+test_cloth_fire
+test_cloth_wet
+test_cloth_ice
+test_cloth_hat
+test_cloth_determinism
+test_cloth_readability
+# (test_cloth_budget: a timing suite, run alone on a quiet machine)
