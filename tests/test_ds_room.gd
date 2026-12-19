@@ -21,6 +21,10 @@ func _secs(s: float) -> void:
 
 
 func _room() -> DestructionRoom:
+	# (A suite run before this one in the same process (test_court_breaks, test_lib_breaks) leaves its freed rubble heaps in
+	# Breakable.pieces: Debris's heaps are StaticBody3D, not Breakable pieces, and nothing takes them out when their map is
+	# freed. Only the live ones are this room's.)
+	Breakable.pieces = Breakable.pieces.filter(func(x): return is_instance_valid(x))
 	var r := DestructionRoom.open(self, true)
 	await _steps(2)
 	return r
