@@ -140,9 +140,11 @@ static func make(holder: Node3D, model_: String, kind_: String, at: Vector3, yaw
 	cs.position = shape_at
 	b.add_child(cs)
 	b.whole_shape = cs
-	holder.add_child(b)
+	# (Put in its place before it enters the world: a static body added at the origin and moved after was met there by
+	# every query until the next physics step (a man's first step stood on what was under the tiles).)
 	b.position = at
 	b.rotation.y = yaw
+	holder.add_child(b)
 	b._pieces_of = holder
 	if visuals:
 		b.visual = VoxelArt.make(model_)
@@ -160,10 +162,16 @@ func _exit_tree() -> void:
 static func warm(model_: String, headless_too := false) -> void:
 	if (quiet and not headless_too) or _shapes.has("%s:0" % model_):
 		return
+	var hp: Array = (hulls[model_] as Dictionary).get("chunks", []) if hulls.has(model_) else []
+	if not hp.is_empty():
+		# (Its pieces' hulls were made beforehand: the shapes come from them, and the pieces' meshes are read only when
+		# a block of it first breaks. A map holds every model's shapes, not every model's pieces.)
+		for i in hp.size():
+			_shapes["%s:%d" % [model_, i]] = shape_of_points(hp[i]) if (hp[i] as Array).size() >= 12 else null
+		return
 	var t := template(model_)
 	if t.is_empty():
 		return
-	var hp: Array = (hulls[model_] as Dictionary).get("chunks", []) if hulls.has(model_) else []
 	for i in (t.names as Array).size():
 		if i < hp.size() and (hp[i] as Array).size() >= 12:
 			_shapes["%s:%d" % [model_, i]] = shape_of_points(hp[i])

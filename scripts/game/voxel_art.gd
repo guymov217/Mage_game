@@ -28,12 +28,22 @@ const KINDS := {
 
 static var _templates := {}
 static var _materials := {}
+## (Ordan) A sliced map asset's files (tools/slice_map_art.py), read once: file -> {node name: node}, and for its pieces
+## file -> {block: [piece nodes]}. A model "ac_court_e03:b0042" is node b0042 of ac_court_e03_blocks.glb; "...:b0042_chunks"
+## its pieces in ac_court_e03_chunks.glb (named without the block's prefix); "...:cell0007" a draw cell of _cells.glb.
+static var _files := {}
 
 ## A material by its surface name ("stone@10": stone, 10 cm voxels).
 static func material(tag: String) -> ShaderMaterial:
 	if _materials.has(tag):
 		return _materials[tag]
 	var kind := tag.get_slice("@", 0)
+	if not KINDS.has(kind) and CourtyardDressing.ENV_KINDS.has(kind):
+		# (Ordan) the environment's own surfaces (slate, brass, glass, puddle, leaf, lamp...) wherever they are drawn: a
+		# sliced wall block, its pieces, a prop.
+		var em := CourtyardDressing.env_material(tag)
+		_materials[tag] = em
+		return em
 	var cm := float(tag.get_slice("@", 1)) if tag.contains("@") else 10.0
 	var k: Array = KINDS.get(kind, KINDS.stone)
 	var m := ShaderMaterial.new()
@@ -72,6 +82,8 @@ static func meshes(name_: String) -> Array:
 	return out
 
 static func _load(name_: String) -> Node3D:
+	if name_.contains(":"):
+		return _load_part(name_)
 	var path := DIR + name_ + ".glb"
 	var root: Node3D = null
 	if ResourceLoader.exists(path):
@@ -97,6 +109,42 @@ static func _load(name_: String) -> Node3D:
 		# Voxel silhouettes do not survive mesh simplification; keep the full model.
 		mi.lod_bias = 128.0
 	return root
+
+## (Ordan) A part of a sliced asset (see _files): a Node3D holding copies of the part's nodes.
+static func _load_part(name_: String) -> Node3D:
+	var asset := name_.get_slice(":", 0)
+	var node := name_.get_slice(":", 1)
+	var pieces := node.ends_with("_chunks")
+	var file := asset + ("_chunks" if pieces else ("_cells" if node.begins_with("cell") else "_blocks"))
+	if not _files.has(file):
+		var whole := _load(file)
+		var idx := {}
+		var by_block := {}
+		if whole != null:
+			for ch in whole.get_children():
+				var nm := String(ch.name)
+				idx[nm] = ch
+				if file.ends_with("_chunks"):
+					var b := nm.get_slice("_", 0)
+					if not by_block.has(b):
+						by_block[b] = []
+					(by_block[b] as Array).append(ch)
+		_files[file] = {"root": whole, "idx": idx, "by": by_block}
+	var f: Dictionary = _files[file]
+	var root := Node3D.new()
+	root.name = name_.replace(":", "_")
+	if pieces:
+		for ch in (f.by as Dictionary).get(node.trim_suffix("_chunks"), []):
+			var d := (ch as Node).duplicate()
+			d.name = String(ch.name).substr(String(ch.name).find("_") + 1)
+			root.add_child(d)
+	elif (f.idx as Dictionary).has(node):
+		root.add_child(((f.idx as Dictionary)[node] as Node).duplicate())
+	if root.get_child_count() == 0:
+		root.free()
+		return null
+	return root
+
 
 static func _mesh_instances(n: Node) -> Array:
 	var out := []

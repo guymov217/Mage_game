@@ -1,7 +1,8 @@
 # Everything breaks: the destruction system (technical spec)
 
-Status: system and test room BUILT on `maps/everything-breaks` (from `phase3/foundations`, a5921a1); the courtyard and
-library conversions (sections 18-19) and the network sync (section 12) are not done yet.
+Status: system and test room BUILT on `maps/everything-breaks` (from `phase3/foundations`, a5921a1). The courtyard and
+library conversions (sections 18-19) are DONE on `maps/alive` in a first pass (below, "18-19 as built"); the network
+sync (section 12) is not done yet.
 
 What was built (and where it differs from this spec):
 - scripts/destruction/: StructureGraph (pure logic), Structure (creak, queue, wake/burst budgets, events log),
@@ -1009,6 +1010,36 @@ Estimate: about 3000 nodes (outer walls 2 x 22 m x 12 m: about 700 with the 1 m 
 500; piers 14 x 16 = 224; parapets 120; arcade arches 150; vault ribs and panels 300; floor 470; galleries 150;
 balustrades 12; props 40). At the budget's edge: if over, the upper wall zone's blocks become 1.0 x 1.0 x 0.8 single
 wythe and the vault panels 2 x 2 m. The library's test_map_rules and test_env_library change as for the courtyard.
+
+### 18-19 as built (maps/alive, first pass)
+
+`tools/slice_map_art.py court|library` slices the approved art per element (no redrawing): a cut plan per element
+(staggered courses for walls, slab joints for floors, polar sectors for the fountain and cistern, levels for statues, a
+grid for the vaults), split by material and by connected component, tiny lumps merged; support links on a 0.1 m world
+grid (rests_on, then side or above `hangs_from`; a block with neither is anchored `grounded` and reported by the tool).
+It writes `art/voxel/<asset>_eNN_{blocks,chunks,cells}.glb`, `<asset>_blocks.json` and `<asset>_hulls.json`; the
+models are `<asset>_eNN:bNNNN` (VoxelArt reads one node of the element's file). Drawing: the intact structure is drawn
+as merged CELLS (2-4 m, `cells` in the asset); a cell is replaced by its blocks' own meshes the first time any of its
+blocks changes (MasonryDraw.add_cell / _open_cell), so a whole map is about 200-300 draw calls asleep.
+
+- Floors: a flagstone is ONE block whatever its materials (an inlay or a worn top split off as its own block gave two
+  colliders on one spot, and a foot on them stood on whichever the solver met first); its collider is its box, or, where
+  its footprint does not fill the box (the fountain apron's ring stones, the slabs bitten by the apron), a flat-topped
+  prism over the footprint's hull (`"type": "prism"`). Under the duel lane no two flagstone colliders overlap and none is
+  missing (checked by rasterising the asset: 0 % doubled, 0 % gaps off the apron; about 2 % doubled on the apron).
+- Breakable.make places a body before it enters the tree: added at the origin and moved after, the 2000-odd sleeping
+  blocks stood at the origin for every query until the next physics step, and a wizard's first step found the bedrock
+  under his soles instead of the flagstones (his stance was yanked 10 cm down, and a draw came out differently in the
+  first and in a later courtyard of one process).
+- Courtyard (`ac_court`): 2152 blocks (floor, 4 walls and their tops, the fountain, the two founders), 182 cells,
+  bedrock at `court.bedrock_y_m`, the ward from the asset. Not done from the table above: the rooms band, the
+  columns' drums and the low walls' courses (they stay one Breakable each, as before), doors as hanging leaves; 125
+  blocks anchored (the tool found nothing under or beside them: mostly ivy and plant patches on the wall tops).
+- Library (`lib_hall`): 2495 blocks (floor, 4 outer walls, 2 arcades with their galleries, 2 vaults, the cistern's kerb,
+  4 spiral stairs), 310 cells, bedrock at `lib.bedrock_y_m`. Not done: the rooms band, the chandeliers as riders of the
+  vault (they hang in place), the shelves and balustrades as `hangs_from` (they are props that stay where they are),
+  the basins and the lanterns (drawing only); 261 blocks anchored (mostly vault courses: the vault's own grid cut does
+  not find the course below at the 0.1 m grid). The pier sconces ride their pier stones.
 
 ---
 

@@ -19,9 +19,10 @@ func _done(c: Node) -> void:
 	Physique.forced = ""
 
 
-## The courtyard's floor height (top of the floor's collider): what a piece must never sink below.
+## The courtyard's floor height (top of a flagstone in the open, off the walls and the cover): what a piece must never
+## sink below.
 func _floor_top(c: Courtyard) -> float:
-	var q := PhysicsRayQueryParameters3D.create(Vector3(0.3, 5, 8.7), Vector3(0.3, -5, 8.7), VoxelPart.LAYER_WORLD)
+	var q := PhysicsRayQueryParameters3D.create(Vector3(0.3, 5, 5.0), Vector3(0.3, -5, 5.0), VoxelPart.LAYER_WORLD)
 	var h: Dictionary = c.get_world_3d().direct_space_state.intersect_ray(q)
 	return float((h.position as Vector3).y) if not h.is_empty() else 0.0
 

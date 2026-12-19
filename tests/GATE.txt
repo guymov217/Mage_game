@@ -89,3 +89,7 @@ test_ordan_phase2_fixes
 test_solid_matter
 test_ordan_sever_any
 test_ds_room
+test_map_library
+test_env_courtyard
+test_court_breaks
+test_lib_breaks

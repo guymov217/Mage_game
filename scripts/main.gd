@@ -1,6 +1,7 @@
 extends Node
 ## Ordan's entry point (scenes/main.tscn).
-##   (no args)          the Academy courtyard (build step 1: a robed wizard stands, a click fells a column)
+##   (no args)          the Academy courtyard (build step 1: a robed wizard stands, a click fells a column);
+##                      ORDAN_MAP=library: the Great Library instead (also scenes/library.tscn)
 ##   -- --test a,b,c    the physics gate: tests/runner.gd runs res://tests/test_*.gd whose names contain a, b or c
 ##   -- --probe name    res://tests/<name>.gd as a scene (shots, determinism hashes); quits 2 if it does not load
 ##   ORDAN_MAP=destruction_room   the destruction test room (docs/tech/destruction.md section 17) instead of the courtyard
@@ -31,5 +32,8 @@ func _ready() -> void:
 		return
 	if OS.get_environment("ORDAN_MAP") == "destruction_room":
 		DestructionRoom.open(self, DisplayServer.get_name() == "headless")
+		return
+	if OS.get_environment("ORDAN_MAP") == "library":   # the Great Library (scripts/ordan/maps/library.gd); the courtyard stays the default
+		GreatLibrary.open(self, DisplayServer.get_name() == "headless")
 		return
 	Courtyard.open(self, DisplayServer.get_name() == "headless")

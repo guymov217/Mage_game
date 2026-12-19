@@ -46,8 +46,11 @@ func _ready() -> void:
 	var t0 := Time.get_ticks_usec()
 	room.build(not drawn)
 	var build_ms := (Time.get_ticks_usec() - t0) / 1000.0
-	if not scene.begins_with("ward_"):
-		room.spawn_duelists()                  # the ward's looks need only the two wizards beside it (and the memory)
+	# The ward's looks need only the two wizards beside it (and the memory). (The movies of the breaks need no duelists
+	# either: two whole wizard bodies are a third of the drawn probe's memory, and the software renderer's runs were
+	# killed for memory on a shared machine.)
+	if not scene.begins_with("ward_") and not (drawn and scene in ["breach", "all"]):
+		room.spawn_duelists()
 	cam = room.cam
 	print("BUILD ms=%.0f mem_mb=%.0f nodes=%d batches=%d floating=%d" % [build_ms, OS.get_static_memory_usage() / 1048576.0, room.structure.size(), room.structure.draw.batches if room.structure.draw != null else 0, room.structure.graph.floating().size()])
 	match scene:
@@ -60,11 +63,11 @@ func _ready() -> void:
 			stills.append([0.6, "break_room_overview"])
 			_cam(0.0, Vector3(4.6, 6.4, 8.6), Vector3(-1.2, 1.0, -1.8), 62.0)
 		"breach":
-			end_t = 11.0
+			end_t = 9.0
 			_plan_breach(1.2)
 			_cam(0.0, Vector3(0.6, 1.9, 3.2), Vector3(-3.5, 1.7, -1.5), 60.0)
 		"all":
-			end_t = 11.6
+			end_t = 10.6
 			_plan_all(0.6, true)
 		"after":
 			end_t = 26.0
@@ -80,6 +83,11 @@ func _ready() -> void:
 			_plan_ward(0.8)
 			stills.append([1.62, "break_room_ward"])
 			_cam(0.0, Vector3(5.6, 3.7, -1.6), Vector3(9.3, 4.4, -0.6), 66.0)
+	# A movie made in pieces (DR_FROM, DR_TO, seconds): the run is the same every time (seeded, the physics
+	# deterministic), so each piece runs from the start without drawing until DR_FROM and stops at DR_TO; the pieces'
+	# frames are joined afterwards (the software renderer on a shared machine could not finish a whole movie in one go).
+	if OS.get_environment("DR_TO") != "":
+		end_t = minf(end_t, float(OS.get_environment("DR_TO")))
 	plan.sort_custom(func(a, b): return float(a[0]) < float(b[0]))
 	cams.sort_custom(func(a, b): return float(a[0]) < float(b[0]))
 	t_prev = Time.get_ticks_usec()
@@ -170,6 +178,8 @@ func _plan_breach(t0: float) -> void:
 ## The other breaks, one after another (montage: each with its camera, the blow 0.35 s after the cut).
 func _plan_all(t0: float, cut: bool) -> void:
 	var T := t0
+	# (The montage holds each beat a little shorter than the full run: one movie of about ten seconds.)
+	var k := 0.8 if cut else 1.0
 	var src := Vector3(1.2, 1.4, 4.2)
 	# Columns: C1's second drum struck twice (two strong hits, the cover rule); the lintel and frieze follow.
 	var c1: Array = room.ids("C1")
@@ -180,35 +190,35 @@ func _plan_all(t0: float, cut: bool) -> void:
 	_bolt(T, src, _face(drum2, Vector3(0, 0, 1)) + Vector3(0.05, 0, 0.02), strong, 0.3, "column1")
 	_bolt(T + 0.45, src, _face(drum2, Vector3(0, 0, 1)) + Vector3(-0.05, 0.05, 0.02), strong, 0.3, "column2")
 	plan.append([T - 0.01, "phase_all", func() -> void: phase = "all"])
-	T += 2.3
+	T += 2.3 * k
 	# The stair's balustrade: three balusters under one rail segment snap, the rail falls.
 	var bal: Array = room.ids("balusters")
 	if cut:
 		_cam(T - 0.35, Vector3(2.4, 1.3, 3.4), Vector3(4.6, 0.8, 1.6), 58.0)
 	for j in 3:
 		_bolt(T + 0.22 * j, src, _face(int(bal[j]), Vector3(-1, 0, 0)) + Vector3(-0.04, 0, 0), 60.0, 0.22, "baluster%d" % j)
-	T += 1.5
+	T += 1.5 * k
 	# The statue: its plinth's die broken, the statue goes over whole and breaks where it lands.
 	var die: Array = room.ids("plinth_die")
 	if cut:
 		_cam(T - 0.35, Vector3(-2.6, 1.5, 5.2), Vector3(-5.5, 1.0, 2.6), 58.0)
 	_bolt(T, Vector3(-2.0, 1.2, 4.6), _face(int(die[0]), Vector3(1, 0, 0)) + Vector3(0.05, 0, 0), 130.0, 0.5, "statue")
-	T += 1.7
+	T += 1.7 * k
 	# The fountain: a basin segment cracked; the water spills into a pool.
 	if cut:
 		_cam(T - 0.35, Vector3(1.6, 1.6, 5.0), Vector3(1.25, 0.3, 2.4), 56.0)
 	_bolt(T, Vector3(1.0, 1.0, 5.0), Vector3(1.25, 0.35, 3.35), 110.0, 0.45, "fountain")
-	T += 1.4
+	T += 1.4 * k
 	# The floor: a big blast (4 strong hits) on the tiles: a crater one tile deep over the bedrock.
 	if cut:
 		_cam(T - 0.35, Vector3(-3.4, 2.4, 6.2), Vector3(-2.0, 0.0, 2.3), 58.0)
 	_bolt(T, Vector3(-1.0, 1.8, 4.8), Vector3(-2.2, 0.05, 2.0), strong * 4.0, 1.6, "floor")
-	T += 1.4
+	T += 1.4 * k
 	# The gallery: a bolt bursting on its boards breaks through the wooden floor; the bench and the lantern fall.
 	if cut:
 		_cam(T - 0.35, Vector3(-1.4, 2.0, 0.9), Vector3(-5.2, 2.6, -3.6), 62.0)
 	_bolt(T, Vector3(-1.5, 3.6, 0.8), Vector3(-5.0, 3.05, -3.3), 140.0, 1.2, "gallery")
-	T += 1.5
+	T += 1.5 * k
 	# The outer wall: a heavy blast opens it onto the corridor behind (its floor, its cross wall, its ceiling slabs).
 	if cut:
 		_cam(T - 0.35, Vector3(1.8, 1.7, 0.6), Vector3(1.4, 1.6, -5.5), 66.0)
@@ -325,7 +335,9 @@ func _process(_dt: float) -> void:
 		print("FRAME %d t=%.2f usec=%d mem_mb=%.0f prims=%d draws=%d" % [Engine.get_process_frames(), t, Time.get_ticks_usec(), OS.get_static_memory_usage() / 1048576.0, RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME), RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME)])
 	# A scene that only takes stills (no movie) draws nothing until just before its first still: drawing every frame
 	# of a long fall on the software renderer took minutes a frame's worth for nothing.
-	if drawn and OS.get_environment("DR_MOVIE") == "" and not stills.is_empty():
+	if drawn and OS.get_environment("DR_FROM") != "":
+		RenderingServer.render_loop_enabled = t >= float(OS.get_environment("DR_FROM")) - 0.1
+	elif drawn and OS.get_environment("DR_MOVIE") == "" and not stills.is_empty():
 		var first := 1e9
 		for s: Array in stills:
 			first = minf(first, float(s[0]))
