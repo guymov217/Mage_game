@@ -11,7 +11,8 @@ so the sound stays in sync across the joins.
 
   python3 tools/vfx_rune_edit.py SEGDIR OUT.mp4 FPS clip [clip ...]
 
-A clip is a school's run (both takes) or one take: <school> (TAKE=shoulder, or both) and <school>_pov (TAKE=pov).
+A clip is a school's run (both takes) or one take: <school> (TAKE=shoulder, or both) and <school>_pov (TAKE=pov), or a
+chunk of one (RANGE=a:b): <clip>_c<k>. A clip's kept parts are its CUT in ... CUT out pairs (the first out after an in).
 """
 import re
 import subprocess
@@ -19,22 +20,32 @@ import sys
 
 FONT = "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf"
 RATE = 48000
+# (the lab prints its processed-frame count; the movie's frame drawn after the n-th process call is frame n - 1, so a
+# CUT line's n is the movie's frame n - 1: the first frame drawn with the 3D on after a CUT in, the first one off after
+# a CUT out)
+LAG = 1
 
 
 def main() -> None:
     seg, out, fps = sys.argv[1], sys.argv[2], int(sys.argv[3])
     inputs, chains, labels = [], [], []
     clips = sys.argv[4:]
-    schools = list(dict.fromkeys(c.removesuffix("_pov") for c in clips))
+    base = lambda c: re.sub(r"(_pov)?(_c\d+)?$", "", c)
+    schools = list(dict.fromkeys(base(c) for c in clips))
     k = 0
     for name in clips:
-        i = schools.index(name.removesuffix("_pov"))
+        i = schools.index(base(name))
         log = open(f"{seg}/{name}.log").read()
-        ins = [int(x) for x in re.findall(r"CUT in frame (\d+)", log)]
-        outs = [int(x) for x in re.findall(r"CUT out frame (\d+)", log)]
+        pairs, a = [], None
+        for kind, n in re.findall(r"^CUT (in|out) frame (\d+)", log, re.M):
+            if kind == "in" and a is None:
+                a = int(n)
+            elif kind == "out" and a is not None:
+                pairs.append((a - LAG, int(n) - LAG))
+                a = None
         tf = f"{seg}/_{name}_label.txt"
         open(tf, "w").write(f"Rune form  {i + 1}/{len(schools)}")
-        for a, b in zip(ins, outs):
+        for a, b in pairs:
             inputs += ["-i", f"{seg}/{name}.avi"]
             s0 = round(a / fps * RATE)
             s1 = s0 + round((b - a) / fps * RATE)

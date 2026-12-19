@@ -29,6 +29,9 @@ var _cap_layer: CanvasLayer = null
 var _cap_name: Label = null
 var _cap_sub: Label = null
 var _still_scale := 1.0
+var _on_air := false            # (video) the take is on: its frames are kept
+var _drawn := false             # (video) the 3D is drawn this frame (on the air and inside RANGE)
+var _range: Array = []          # RANGE=a:b: draw only the movie's frames a..b-1, then quit (a take in chunks)
 
 
 func _ready() -> void:
@@ -57,10 +60,14 @@ func _ready() -> void:
 			if cap_vp != null:
 				cap_vp.queue_free()
 				cap_vp = null
-			# (nothing before a take's CUT in is kept: the 3D is drawn from there on (_play, _video_step))
+			# (nothing before a take's CUT in is kept: the 3D is drawn from there on (_play, _video_step, _air))
+			_on_air = false
 			get_viewport().disable_3d = true
 			director.camera = cam
 			_captions()
+	var rg := OS.get_environment("RANGE")
+	if rg != "":
+		_range = [int(rg.get_slice(":", 0)), int(rg.get_slice(":", 1))]
 	# TAKE=shoulder or TAKE=pov: one take of the reel per run (shorter runs on a loaded machine)
 	var take := OS.get_environment("TAKE")
 	if take != "":
@@ -170,7 +177,7 @@ func _begin(m: Dictionary) -> void:
 	if video:
 		# (the foe's-eye replay: his body is where the camera stands; its run-up is simulated but not drawn)
 		var pov := bool(m.get("pov", false))
-		get_viewport().disable_3d = true
+		_on_air = false
 		if dummy != null and is_instance_valid(dummy):
 			dummy.visible = not pov
 	if _cap_name != null:
@@ -190,8 +197,7 @@ func _play(m: Dictionary) -> void:
 		fx.view = "victim"
 	ms.fx = [fx]
 	if String(m.get("cut_in", "")) == "play":
-		get_viewport().disable_3d = false
-		print("CUT in frame %d (%s)" % [_frames, m.name])
+		_on_air = true
 
 
 ## The foe's two feet (the lower ends of his shins): what trips the rune.
@@ -245,6 +251,25 @@ func _process(dt: float) -> void:
 			ms.last_df = director.frame
 		_walk()
 	super._process(dt)
+	if video:
+		_air()
+
+
+## The video's kept frames: drawn (the 3D on) only while a take is on the air and inside RANGE; every switch is a CUT
+## line for the edit. RANGE renders one chunk of a take: the run is seeded and its physics fixed-step, so chunks rendered
+## by separate runs join frame for frame (a run killed on a loaded machine loses one chunk, not the take).
+func _air() -> void:
+	var inside := _range.is_empty() or (_frames >= int(_range[0]) and _frames < int(_range[1]))
+	var drawn := _on_air and inside
+	if drawn != _drawn:
+		_drawn = drawn
+		var nm := String(moments[mi].name) if mi >= 0 and mi < moments.size() else ""
+		print("CUT %s frame %d (%s)" % ["in" if drawn else "out", _frames, nm])
+	get_viewport().disable_3d = not drawn
+	if not _range.is_empty() and _frames >= int(_range[1]):
+		print("DONE vfx_bolts chunk %d:%d frames=%d" % [int(_range[0]), int(_range[1]), _frames])
+		set_process(false)
+		get_tree().quit(0)
 
 
 func _physics_process(dt: float) -> void:
@@ -451,8 +476,7 @@ func _video_step(m: Dictionary) -> void:
 		var walking := dummy != null and is_instance_valid(dummy) and dummy.move_world.length() > 0.0
 		if walking or r.trig_f > 0:
 			ms.cut = true
-			get_viewport().disable_3d = false
-			print("CUT in frame %d (%s)" % [_frames, m.name])
+			_on_air = true
 	super._video_step(m)
 
 
