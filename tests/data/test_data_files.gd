@@ -106,7 +106,7 @@ func test_new_forms() -> void:
 			var k := str(v)
 			if k.begins_with("ending.") or k.begins_with("casting."):
 				check(Tuning.keys().has(k), "%s gesture threshold %s in tuning" % [id, k])
-	eq(String(ends["tether"].get("noun_reversed", "")), "Brace", "a reversed tether is a Brace")
+	eq(String(ends["tether"].get("noun_reversed", "")), "Strut", "a reversed tether is a Strut")
 	var schools: Array = []
 	for s: Dictionary in _json("res://data/schools.json")["schools"]:
 		schools.append(s["id"])
@@ -144,5 +144,5 @@ func test_new_forms() -> void:
 			"spell.duration_s.tether", "spell.duration_s.orbit"]:
 		check(Tuning.keys().has(k), k)
 	var cat: Dictionary = _json("res://i18n/spells/catalog.json")
-	for n: String in ["Mark", "Tether", "Brace", "Orbit"]:
+	for n: String in ["Mark", "Tether", "Strut", "Orbit"]:
 		check(cat.has(n), "catalog noun %s" % n)

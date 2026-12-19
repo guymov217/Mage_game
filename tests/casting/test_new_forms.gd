@@ -42,7 +42,7 @@ const NAME_CASES := [
 	["earth", "", "orbit", false, S.LARGE],
 ]
 const NAME_TABLE := {
-	"en": ["Fire Mark", "Frost Tether", "Stone Orbit", "Steam Mark", "Frost Brace", "Great Stone Orbit"],
+	"en": ["Fire Mark", "Frost Tether", "Stone Orbit", "Steam Mark", "Frost Strut", "Great Stone Orbit"],
 	"zh_CN": ["火焰印记", "冰霜之索", "岩石卫星", "蒸汽印记", "冰霜支柱", "强效岩石卫星"],
 	"ru": ["Огненная метка", "Ледяная привязь", "Каменная орбита", "Паровая метка", "Ледяная распорка", "Великая каменная орбита"],
 	"es": ["Marca de fuego", "Amarra de escarcha", "Órbita de piedra", "Marca de vapor", "Puntal de escarcha", "Gran órbita de piedra"],
@@ -315,7 +315,7 @@ func test_d_grammar_extras() -> void:
 	eq(int((Grammar.extras(m3)["mark"] as Dictionary)["darts"]), 3, "two dots, three darts")
 	near(m3.power, m.power * Tuning.f("casting.dot_copy_power"), 1e-6, "each dart at 0.6")
 	near(float(Grammar.extras(m)["cost_parts"]["form"]), 1.0, 1e-6, "Mark costs 1.0")
-	# Tether: pull and break by size and charge, the reversed noun is the Brace, cords by the dots
+	# Tether: pull and break by size and charge, the reversed noun is the Strut, cords by the dots
 	var t := Grammar.compose(_result("wave", "tether"), _ctx())
 	var tx: Dictionary = Grammar.extras(t)["tether"]
 	var pull_k := maxf(float(Grammar.form_school("tether", "water").get("pull", 1.0)), Tuning.f("tether.min_school_pull"))
@@ -324,8 +324,8 @@ func test_d_grammar_extras() -> void:
 	var tl := Grammar.compose(_result("wave", "tether", S.LARGE), _ctx())
 	check(float((Grammar.extras(tl)["tether"] as Dictionary)["pull_n"]) > float(tx["pull_n"]), "a large lasso pulls harder")
 	var tb := Grammar.compose(_result("triangle", "tether", S.MEDIUM, 0, true), _ctx())
-	check(bool((Grammar.extras(tb)["tether"] as Dictionary)["brace"]), "reversed: a Brace")
-	eq(tb.name, "Frost Brace", "the reversed noun")
+	check(bool((Grammar.extras(tb)["tether"] as Dictionary)["brace"]), "reversed: a Strut")
+	eq(tb.name, "Frost Strut", "the reversed noun")
 	var t2 := Grammar.compose(_result("wave", "tether", S.MEDIUM, 1), _ctx())
 	var t2x: Dictionary = Grammar.extras(t2)["tether"]
 	eq(int(t2x["cords"]), 2, "a dot, two cords")
