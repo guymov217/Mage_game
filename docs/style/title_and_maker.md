@@ -870,3 +870,35 @@ Each step ends with its tests green, the gate green and its stills.
 7. **Network** (7.3) once the lead adds `NetMsg.LOOK`. Test 8.3 (peers). Render 7.
 8. **Critics** (8.10), the presets and swatch sheets (renders 4, 5), the fix loop, then the report to Guy with the
    music choice (2.6) asked plainly.
+
+---
+
+## 11. As built (v1, branch ui/title-and-maker)
+
+What the first build does differently from the sections above, and why. Everything else is as written.
+
+- **Catalogue v1** (data/wizard_options.json, tools/gen_wizard_options.py): the shapes the wizard generator has today:
+  3 frames (Lean, Soft, Spare = the adept, scholar and master builds), 3 faces (Young, Broad, Elder) with their own
+  hair, beard and brows, 3 hats (Tall cone, Folded tip, Crooked). Every colour row is as specified (robe 24, trim
+  12, lining 8, sash 10, boots 6, skin 10, hair 12, iris 6, wood 6), checked by CIEDE2000 against the 27 schools and
+  the Ward. Two swatches moved to pass their own rules: copper trim #9a6a40 (C* 34.3), skin s9 #5a3a2a (clear of the
+  wound red). Waiting for the generator: the 12 frame x cut builds, women's faces (so the Witch preset is the
+  Wanderer for now), separate hair styles and beards, the cell-mask options (hood, mantle, accessories: the Items
+  section), droop, grey ranks, spectacles, wand tips. The maker's sections are Body, Face, Hair, Robe, Hat, Wand, Name.
+- **The preview** rebuilds the real wizard on every change (0.12 s after the last one), colours too; the in-place
+  repaint and the cross-fade are later work. The swatch rows step with Left/Right (no in-grid 2D navigation yet). The
+  flourish and the Foe's view are not built yet.
+- **The robing room** sits at plan x 13..19, y -1.9..2.0 (the section 3.1 rectangle ran into the wand house's path and
+  the lab tower), its door in the court's east wall at y 0.5. In the maker the wizard stands on the dais facing the
+  room (the camera stands in the room's open length; the mirror shows his back); the camera keeps the frame's height
+  whatever the walls allow (a short ray, the field of view following).
+- **Title -> Start** fades to the dais (no camera flight yet); the mirror's [E] fades to it the same way.
+- **Pause > Quit** reads "Quit to the title" (the title's own Quit exits the program), so neither is ambiguous in
+  any language.
+- **Music**: the theme is `title.theme` = art/audio/music/menu.ogg until Guy picks the Ordan theme (one tuning value).
+  It carries on into the academy, fades out into a duel and back on return.
+- **The wire**: `NetMsg.LOOK` is added to the contract (to be confirmed by the lead), with `LookNet.pack / unpack`
+  (cleaned by `LookData.clean`) and `LookNet.send_mine` on Apply; the receiving side waits for Ordan's online duel.
+- **Fonts**: HubFonts shares one SystemFont per list and weight across every language's face (one per language
+  each loading the CJK files grew past 2 GB with the maker's 16 languages). Bundling Noto CJK and Noto Thai Looped is
+  still the shipping plan; this machine resolves every name through WenQuanYi Zen Hei and Loma.

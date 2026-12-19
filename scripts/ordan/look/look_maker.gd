@@ -751,10 +751,10 @@ func handle_input(ev: InputEvent) -> bool:
 		var m := ev as InputEventMouseButton
 		var in_view := m.position.x > panel_x + panel_w + 8.0
 		if m.button_index == MOUSE_BUTTON_WHEEL_UP and m.pressed and in_view:
-			zoom = clampf(zoom * 0.9, 0.35, 1.6)
+			zoom = clampf(zoom * Tuning.f("maker.wheel_k"), Tuning.f("maker.zoom_min"), Tuning.f("maker.zoom_max"))
 			return true
 		if m.button_index == MOUSE_BUTTON_WHEEL_DOWN and m.pressed and in_view:
-			zoom = clampf(zoom / 0.9, 0.35, 1.6)
+			zoom = clampf(zoom / Tuning.f("maker.wheel_k"), Tuning.f("maker.zoom_min"), Tuning.f("maker.zoom_max"))
 			return true
 		if m.button_index == MOUSE_BUTTON_LEFT:
 			if m.pressed and in_view:
@@ -765,7 +765,7 @@ func handle_input(ev: InputEvent) -> bool:
 				return true
 		return false
 	if ev is InputEventMouseMotion and _drag:
-		yaw -= (ev as InputEventMouseMotion).relative.x * 0.01
+		yaw -= (ev as InputEventMouseMotion).relative.x * Tuning.f("maker.drag_rad_px")
 		return true
 	return false
 
@@ -872,7 +872,7 @@ func _process(dt: float) -> void:
 			_idle_t = 0.0
 		var tz := Input.get_joy_axis(0, JOY_AXIS_TRIGGER_RIGHT) - Input.get_joy_axis(0, JOY_AXIS_TRIGGER_LEFT)
 		if absf(tz) > 0.2:
-			zoom = clampf(zoom * (1.0 - tz * dt), 0.35, 1.6)
+			zoom = clampf(zoom * (1.0 - tz * dt), Tuning.f("maker.zoom_min"), Tuning.f("maker.zoom_max"))
 			_idle_t = 0.0
 		if _idle_t > Tuning.f("maker.idle_s") and not _drag:
 			yaw += deg_to_rad(Tuning.f("maker.idle_turn_dps")) * dt
