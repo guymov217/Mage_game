@@ -104,8 +104,7 @@ func _material() -> void:
 	mat.set_shader_parameter("cloth_on", true)
 	mat.set_shader_parameter("cloth_tex", tex)
 	var robe := _robe_colour()
-	var inside_k := WizardLook.INSIDE_K
-	mat.set_shader_parameter("cloth_inside", Color(robe.r * inside_k, robe.g * inside_k, robe.b * inside_k))
+	mat.set_shader_parameter("cloth_inside", _inside_colour(robe))
 	mat.set_shader_parameter("cloth_linen", linen_colour())
 	mat.set_shader_parameter("cloth_thread", robe.lerp(Color(1, 1, 1), Tuning.f("cloth.thread_light")))
 	mat.set_shader_parameter("cloth_char", Fire.CHAR)
@@ -127,6 +126,18 @@ func _robe_colour() -> Color:
 		var e: Array = pal[WizardLook.SLOT_ROBE]
 		return Color(float(e[0]), float(e[1]), float(e[2]))
 	return Color(0.3, 0.3, 0.35)
+
+
+## The inside of the cloth (the faces seen through a hole, a sleeve's mouth, the hem's lip): the build's inside slot
+## (the look's lining graded darker inward, docs/style/title_and_maker.md 4.6; an identity's: its robe x INSIDE_K).
+func _inside_colour(robe: Color) -> Color:
+	var inside_k := WizardLook.INSIDE_K
+	if hat == null:
+		var pal: Array = (p.fine.d as Dictionary).get("palette", [])
+		if pal.size() > WizardLook.SLOT_INSIDE:
+			var e: Array = pal[WizardLook.SLOT_INSIDE]
+			return Color(float(e[0]), float(e[1]), float(e[2]))
+	return Color(robe.r * inside_k, robe.g * inside_k, robe.b * inside_k)
 
 
 ## The linen under the robe here: his shirt (the build's shirt slot) on the trunk and arms, the trousers (the shirt

@@ -116,6 +116,8 @@ static func build(f, p: VoxelPart, on := true, hs := 1.0, giant := "", staged :=
 	var fsz := vox / float(res)
 	var look := _look(f, p)
 	look["smooth"] = giant == "" and FineSmooth.skinned()   # (his face's lines drawn on it: _face_tone)
+	# Ordan: a wizard's head in the colours of his look (WizardLook.head_tint: skin, hair, beard, brows, iris by role).
+	var tint: Dictionary = (f as Node).get_meta("head_tint", {}) if f is Node and giant != "" else {}
 	# The head's own voxels: those wholly inside the fine head drawn as they are, the rest not.
 	var keep := {}
 	for k in t.keep:
@@ -185,7 +187,7 @@ static func build(f, p: VoxelPart, on := true, hs := 1.0, giant := "", staged :=
 			if not of.has(j):
 				of[j] = []
 			of[j].append(s)
-		own[s] = _color(c, look) if c.size() < 12 else _giant_color(c)
+		own[s] = _color(c, look) if c.size() < 12 else _giant_color(c, tint)
 		# (The face's own cells, by where they sit on it: what the pieces and the moods draw on. Not
 		# his hair's, over his brow.)
 		if int(c[3]) != HAIR and (int(c[3]) != SKIN or float(c[2]) > 25.0):
@@ -552,11 +554,56 @@ static func _beard_on(bits: int, beard: int) -> bool:
 			return (bits & (JAW | CHIN)) != 0 and (bits & LIP_TOP) == 0
 	return false
 
-## A giant's fine voxel: its own colour, a shade of its own.
-static func _giant_color(c: Array) -> Color:
+## A giant's fine voxel: its own colour, a shade of its own. `tint` (Ordan's wizard heads, WizardLook.head_tint):
+## the head's baked colour moved by role to the look's, keeping each cell's own shade (its strands, its marks).
+static func _giant_color(c: Array, tint := {}) -> Color:
 	var rgb := int(c[10])
 	var grain := 1.0 + (float(hash(Vector3i(int(c[0]), int(c[1]), int(c[2]))) % 1000) / 1000.0 - 0.5) * 0.06
-	return Color(clampf(float((rgb >> 16) & 255) / 255.0 * grain, 0.0, 1.0), clampf(float((rgb >> 8) & 255) / 255.0 * grain, 0.0, 1.0), clampf(float(rgb & 255) / 255.0 * grain, 0.0, 1.0))
+	var col := Color(float((rgb >> 16) & 255) / 255.0, float((rgb >> 8) & 255) / 255.0, float(rgb & 255) / 255.0)
+	if not tint.is_empty():
+		col = retint(col, int(c[11]) if c.size() > 11 else 0, float(c[1]), tint)
+	return Color(clampf(col.r * grain, 0.0, 1.0), clampf(col.g * grain, 0.0, 1.0), clampf(col.b * grain, 0.0, 1.0))
+
+## A wizard head's baked cell colour `col` (its kind `knd`: 0 skin and its marks, 2 hair, beard and brows; its fine row
+## `y`) in the look's colours: `tint` holds pairs "<role>_from" / "<role>_to" (skin, hair, beard, brows, iris) and
+## "beard_below" (the fine row under which hair is his beard). A cell is moved by the role whose colour it is a shade of
+## (the same ratio in each channel): its shade kept, its colour the look's. Eye whites, pupils and rings stay.
+static func retint(col: Color, knd: int, y: float, tint: Dictionary) -> Color:
+	if knd == 0:
+		var iris_from: Color = tint.get("iris_from", Color(-1, -1, -1))
+		if absf(col.r - iris_from.r) + absf(col.g - iris_from.g) + absf(col.b - iris_from.b) < 0.03:
+			return tint.get("iris_to", col)
+		return _moved(col, tint.get("skin_from", col), tint.get("skin_to", col), 0.22)
+	if knd == 2:
+		var roles: Array = ["hair", "brows", "beard"] if y >= float(tint.get("beard_below", -INF)) else ["beard", "brows", "hair"]
+		var best := ""
+		var bd := INF
+		for r: String in roles:
+			var fr: Color = tint.get(r + "_from", Color(-1, -1, -1))
+			if fr.r < 0.0:
+				continue
+			var d := _ratio_spread(col, fr)
+			if d < bd - 0.02:
+				bd = d
+				best = r
+		if best != "":
+			return _moved(col, tint.get(best + "_from", col), tint.get(best + "_to", col), 9.0)
+	return col
+
+static func _ratio_spread(col: Color, base: Color) -> float:
+	var q := Vector3(col.r / maxf(base.r, 0.02), col.g / maxf(base.g, 0.02), col.b / maxf(base.b, 0.02))
+	var m := (q.x + q.y + q.z) / 3.0
+	return (absf(q.x - m) + absf(q.y - m) + absf(q.z - m)) / maxf(m, 0.05)
+
+## `col` a shade of `from` (its channel ratios within `spread`) -> the same shade of `to`.
+static func _moved(col: Color, from: Color, to: Color, spread: float) -> Color:
+	if _ratio_spread(col, from) > spread:
+		return col
+	var k := (col.r + col.g + col.b) / maxf(from.r + from.g + from.b, 0.03)
+	var q := Vector3(col.r / maxf(from.r, 0.02), col.g / maxf(from.g, 0.02), col.b / maxf(from.b, 0.02))
+	# (A shade keeps its tint against the base, a lip's red, the scholar's grey: half its own ratio, half the mean.)
+	var r := q.lerp(Vector3(k, k, k), 0.5)
+	return Color(clampf(to.r * r.x, 0.0, 1.0), clampf(to.g * r.y, 0.0, 1.0), clampf(to.b * r.z, 0.0, 1.0))
 
 ## A fine voxel's own colour in his look (before the face's pieces and his moods).
 static func _color(c: Array, look: Dictionary) -> Color:

@@ -123,5 +123,165 @@
  ],
  "Select": [
   "scripts/ordan/hub/hub_ui.gd:343"
+ ],
+ "Start": [
+  "scripts/ordan/title/title_screen.gd:119"
+ ],
+ "Continue": [
+  "scripts/ordan/title/title_screen.gd:119"
+ ],
+ "Body": [
+  "scripts/ordan/look/look_maker.gd:23"
+ ],
+ "Face": [
+  "scripts/ordan/look/look_maker.gd:24"
+ ],
+ "Hair": [
+  "scripts/ordan/look/look_maker.gd:25"
+ ],
+ "Robe": [
+  "scripts/ordan/look/look_maker.gd:26"
+ ],
+ "Hat": [
+  "scripts/ordan/look/look_maker.gd:27"
+ ],
+ "Wand": [
+  "scripts/ordan/look/look_maker.gd:28"
+ ],
+ "Name": [
+  "scripts/ordan/look/look_maker.gd:29"
+ ],
+ "Frame": [
+  "scripts/ordan/look/look_maker.gd:23"
+ ],
+ "Skin": [
+  "scripts/ordan/look/look_maker.gd:23"
+ ],
+ "Eye colour": [
+  "scripts/ordan/look/look_maker.gd:24"
+ ],
+ "Hair colour": [
+  "scripts/ordan/look/look_maker.gd:25"
+ ],
+ "Beard colour": [
+  "scripts/ordan/look/look_maker.gd:25"
+ ],
+ "Trim": [
+  "scripts/ordan/look/look_maker.gd:26"
+ ],
+ "Lining": [
+  "scripts/ordan/look/look_maker.gd:26"
+ ],
+ "Sash": [
+  "scripts/ordan/look/look_maker.gd:26"
+ ],
+ "Boots": [
+  "scripts/ordan/look/look_maker.gd:26"
+ ],
+ "Hat colour": [
+  "scripts/ordan/look/look_maker.gd:27"
+ ],
+ "Band colour": [
+  "scripts/ordan/look/look_maker.gd:27"
+ ],
+ "Wood": [
+  "scripts/ordan/look/look_maker.gd:28"
+ ],
+ "Randomise": [
+  "scripts/ordan/look/look_maker.gd:142"
+ ],
+ "Undo": [
+  "scripts/ordan/look/look_maker.gd:142"
+ ],
+ "Apply": [
+  "scripts/ordan/look/look_maker.gd:142"
+ ],
+ "Cancel": [
+  "scripts/ordan/look/look_maker.gd:142"
+ ],
+ "Done": [
+  "scripts/ordan/look/look_maker.gd:142"
+ ],
+ "Presets": [
+  "scripts/ordan/look/look_maker.gd:541"
+ ],
+ "The Robing Room": [
+  "scripts/ordan/look/look_maker.gd:338",
+  "scripts/ordan/maps/academy_hub.gd:396"
+ ],
+ "You can change your look at any time in the Robing Room.": [
+  "scripts/ordan/look/look_maker.gd:4",
+  "scripts/ordan/look/look_maker.gd:380"
+ ],
+ "Leave without applying?": [
+  "scripts/ordan/look/look_maker.gd:46",
+  "scripts/ordan/look/look_maker.gd:267",
+  "scripts/ordan/look/look_maker.gd:598"
+ ],
+ "Yes": [
+  "scripts/ordan/look/look_maker.gd:602"
+ ],
+ "No": [
+  "scripts/ordan/look/look_maker.gd:602"
+ ],
+ "Leave the duel? It counts as a loss.": [
+  "scripts/ordan/hub/academy_session.gd:418"
+ ],
+ "Arrive where I left": [
+  "scripts/ordan/hub/academy_session.gd:427"
+ ],
+ "Change your look": [
+  "scripts/ordan/maps/academy_hub.gd:760"
+ ],
+ "Change your robe, your hat and your face. It costs nothing.": [
+  "scripts/ordan/maps/academy_hub.gd:396"
+ ],
+ "Lean": [
+  "data/wizard_options.json:47"
+ ],
+ "Soft": [
+  "data/wizard_options.json:52"
+ ],
+ "Spare": [
+  "data/wizard_options.json:57"
+ ],
+ "Young": [
+  "data/wizard_options.json:64"
+ ],
+ "Broad": [
+  "data/wizard_options.json:76"
+ ],
+ "Elder": [
+  "data/wizard_options.json:88"
+ ],
+ "Tall cone": [
+  "data/wizard_options.json:102"
+ ],
+ "Folded tip": [
+  "data/wizard_options.json:107"
+ ],
+ "Crooked": [
+  "data/wizard_options.json:112"
+ ],
+ "Apprentice": [
+  "data/wizard_options.json:576"
+ ],
+ "Scholar": [
+  "data/wizard_options.json:599"
+ ],
+ "Old master": [
+  "data/wizard_options.json:622"
+ ],
+ "Duellist": [
+  "data/wizard_options.json:645"
+ ],
+ "Hermit": [
+  "data/wizard_options.json:668"
+ ],
+ "Wanderer": [
+  "data/wizard_options.json:691"
+ ],
+ "Quit to the title": [
+  "scripts/ordan/hub/academy_session.gd:402"
  ]
 }

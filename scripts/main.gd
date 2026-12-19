@@ -1,6 +1,10 @@
 extends Node
-## Ordan's entry point (scenes/main.tscn).
-##   (no args)          the Academy courtyard (build step 1: a robed wizard stands, a click fells a column)
+## Ordan's entry point (scenes/main.tscn; docs/style/title_and_maker.md 1.4).
+##   (no args)          the boot flow: the title over the academy (the first run: the language, the title, the maker)
+##   -- --duel          the Duelling Courtyard directly (a robed wizard stands, a click fells a column), the saved look
+##   -- --title         the title, even on a first-run save (a fresh test save: probes)
+##   -- --maker         the robing room with the maker open, the default look (a fresh test save: probes)
+##   -- --first-run     the whole first-run flow on a throwaway save (user://first_run_save.json, never the player's)
 ##   -- --test a,b,c    the physics gate: tests/runner.gd runs res://tests/test_*.gd whose names contain a, b or c
 ##   -- --probe name    res://tests/<name>.gd as a scene (shots, determinism hashes); quits 2 if it does not load
 ##   -- --hub           the academy hub (AcademySession: walk to the great hall to find a duel)
@@ -29,7 +33,20 @@ func _ready() -> void:
 			return
 		add_child(scr.new())
 		return
-	if args.has("--hub"):
-		AcademySession.start(self, DisplayServer.get_name() == "headless")
+	var headless := DisplayServer.get_name() == "headless"
+	if args.has("--duel"):
+		Courtyard.open(self, headless)
 		return
-	Courtyard.open(self, DisplayServer.get_name() == "headless")
+	if args.has("--hub"):
+		AcademySession.start(self, headless)
+		return
+	if args.has("--title"):
+		AcademySession.start(self, headless, "title")
+		return
+	if args.has("--maker"):
+		AcademySession.start(self, headless, "maker")
+		return
+	if args.has("--first-run"):
+		AcademySession.start(self, headless, "first_run")
+		return
+	AcademySession.start(self, headless, "boot")

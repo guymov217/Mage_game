@@ -61,11 +61,19 @@ static func line_k(code := "") -> float:
 	return 1.2 if c == "th" else 1.0
 
 
+## One SystemFont per list and weight, shared by every language's face (each loads the system's font files: a CJK
+## file is tens of MB, and a face per language each with its own copies grew past 2 GB with the maker's 16 languages).
+static var _sys := {}
+
 static func _system(names: Array, bold: bool) -> SystemFont:
+	var key := "%s:%s" % [",".join(PackedStringArray(names)), bold]
+	if _sys.has(key):
+		return _sys[key]
 	var sf := SystemFont.new()
 	sf.font_names = PackedStringArray(names)
 	sf.font_weight = 700 if bold else 500
 	sf.allow_system_fallback = true
+	_sys[key] = sf
 	return sf
 
 

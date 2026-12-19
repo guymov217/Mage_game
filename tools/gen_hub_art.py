@@ -201,16 +201,22 @@ def emblem(name, u, v, s=0.3):
     if name == "meta":       # a hexagon in a double line with a dot in the centre
         h = np.maximum(np.abs(u) * math.sqrt(3) / 2 + np.abs(v) * 0.5, np.abs(v))
         return (np.abs(h - 0.8) < 0.07) | (np.abs(h - 0.6) < 0.07) | (u * u + v * v < 0.18 ** 2)
+    if name == "robe":       # a robe seen from the front, filled: shoulders, sleeves out, the skirt widening to the hem
+        body = (np.abs(u) < 0.28 + 0.32 * np.clip((0.35 - v) / 1.2, 0, 1)) & (v > -0.85) & (v < 0.55)
+        sleeves = (np.abs(v - 0.28 + 0.35 * (np.abs(u) - 0.3)) < 0.16) & (np.abs(u) < 0.92) & (np.abs(u) > 0.2)
+        collar = (u * u + (v - 0.6) ** 2 < 0.13 ** 2)
+        return (body | sleeves) & ~collar
     raise ValueError(name)
 
 
-EMBLEMS = ["academy", "book", "flask", "wand", "wands", "elements", "forces", "mind", "lifedeath", "meta"]
+EMBLEMS = ["academy", "book", "flask", "wand", "wands", "elements", "forces", "mind", "lifedeath", "meta", "robe"]
 
 
 # ====================================================================== walls (4 m bays, 0.8 m thick, centred on z = 0)
 
-def _bay(s, h, seed, cornice=False, plinth=True):
+def _bay(s, h, seed, cornice=False, plinth=True, width=BAY):
     x, y, z = s.grids()
+    BAY = width  # noqa: N806 (the bay's own width: the robing room's 3 m bays)
     body = (np.abs(x) < BAY / 2) & (np.abs(z) < THICK / 2) & (y < h)
     s.put(F(s, body), rgb("stone", stone_fn(STONE, 0.8, 0.4, seed, damp=0.8 if plinth else 0.0, moss=0.5 if plinth else 0.0,
                                          grime_top=h if cornice else None)))
@@ -1083,7 +1089,7 @@ def _floor_put(s, layer, c, mat_of, keep=None):
 
 # The court's doors as the brass lines see them (plan metres): the arrival rondel at (0, 0) to each threshold.
 COURT_LINES = [((0, 0), (0, 19.0), "academy"), ((0, 0), (-13.0, 8.0), "book"), ((0, 0), (13.0, 8.0), "flask"),
-               ((0, 0), (-10.0, -3.0), "wands"), ((0, 0), (10.0, -3.0), "wand")]
+               ((0, 0), (-10.0, -3.0), "wands"), ((0, 0), (10.0, -3.0), "wand"), ((0, 0), (12.6, 0.4), "robe")]
 
 
 def hub_floor_court(s):
@@ -1222,6 +1228,253 @@ def hub_grounds(s):
 
 # ====================================================================== the list
 
+
+
+# ====================================================================== the robing room (docs/style/title_and_maker.md 3)
+# A small stone room off the court's east wall (door at plan (12.5, 0.4)): 3 m bays, a pitched roof, a plank floor; a
+# three-leaf mirror with brass fittings, a round robing dais, the cloth wall (bolts in the maker's actual robe swatches),
+# a robe rack, a hat stand, a wand rack, a cutting table. Every piece a Breakable (the academy repairs it).
+
+ROOM_BAY = 3.0
+
+
+def _options():
+    import json
+    return json.load(open(os.path.join(os.path.dirname(__file__), "..", "data", "wizard_options.json")))
+
+
+def _hexc(h):
+    h = h.lstrip("#")
+    return tuple(int(h[i:i + 2], 16) / 255.0 for i in (0, 2, 4))
+
+
+def hub_wall_r3(s):
+    """A plain 3 m bay of the robing room (5 m, a plinth course)."""
+    _bay(s, 5.0, 2601, width=ROOM_BAY)
+
+
+def hub_wall_r3_lit(s):
+    """A 3 m bay of the robing room with its tall window lit warm from inside (the cloth bolts' colours against it)."""
+    _bay(s, 5.0, 2611, width=ROOM_BAY)
+    _window(s, 1.3, 3.5, 0.55, True, 2612)
+
+
+def hub_robing_roof(s):
+    """The robing room's roof: two slate slopes (35 degrees) over a 6.2 x 4.6 m plan, ridge along x, an east gable of
+    stone; dark oak tie beams under it (seen from inside)."""
+    x, y, z = s.grids()
+    pitch = math.tan(math.radians(35.0))
+    half = 2.35
+    ridge = half * pitch
+    top = ridge - np.abs(z) * pitch
+    slope = (np.abs(x) < 3.15) & (np.abs(z) < half + 0.25) & (y < top + 0.3) & (y >= top - 0.05)
+    s.put(F(s, slope), rgb("stone", lambda X, Y, Z, i, j, k: shade(SLATE, 0.9 + 0.2 * hash3(np.floor(X / 0.3).astype(np.int64), np.floor(np.abs(Z) / 0.22).astype(np.int64), 0, 2621))))
+    gable = (np.abs(x - 2.9) < 0.25) & (y < top) & (y >= 0.0)
+    s.put(F(s, gable), rgb("stone", stone_fn(STONE, 0.8, 0.4, 2622, along="z")))
+    for bx in (-1.6, 0.0, 1.6):
+        s.put(F(s, (np.abs(x - bx) < 0.09) & (np.abs(z) < half) & (np.abs(y - 0.1) < 0.1)), G.grain("wood", OAK_DARK, along=2, seed=2623))
+        s.put(F(s, (np.abs(x - bx) < 0.07) & (np.abs(z) < 0.07) & (y >= 0.1) & (y < ridge)), G.grain("wood", OAK_DARK, along=1, seed=2624))
+
+
+def hub_floor_robing(s):
+    """The robing room's floor (game frame: plan x 12.9..19, y -1.6..1.7): warm oak planks, a worn round patch where the
+    dais turns, a dark rug before the mirror."""
+    X, Z, PX, PY = _plan_grid(s)
+    ny = s.c.shape[1]
+    plank = np.floor(PY / 0.22)
+    seam = np.mod(PY, 0.22) < 0.02
+    hb = hash3(plank.astype(np.int64), np.floor((PX + hash3(plank.astype(np.int64), 0, 0, 2631) * 2.0) / 1.8).astype(np.int64), 0, 2632)
+    c = np.asarray(OAK, np.float32)[None, None, :] * (0.85 + 0.3 * hb)[..., None]
+    c[seam] *= 0.55
+    mat = np.full(X.shape, 3, np.int32)
+    rug = (np.abs(PX - 16.4) < 1.5) & (np.abs(PY) < 1.0)
+    rc = np.asarray((0.30, 0.13, 0.11), np.float32)
+    c[rug] = rc * (0.9 + 0.1 * np.cos(PX[rug] * 30.0))[:, None]
+    border = rug & ((np.abs(np.abs(PX - 16.4) - 1.35) < 0.06) | (np.abs(np.abs(PY) - 0.85) < 0.06))
+    c[border] = np.asarray(PARCH, np.float32) * 0.7
+    mat[rug] = 4
+    _floor_put(s, ny - 1, c, mat)
+
+
+def hub_mirror(s):
+    """The tall three-leaf mirror (2.4 m), facing +z: a carved dark-oak frame round each leaf, the side leaves turned in
+    20 degrees, silvered glass with age spots, brass hinges, brass corner plates and a brass crest (brass: it can be used).
+    The glass itself is drawn by the game over these cells (a dim reflection)."""
+    x, y, z = s.grids()
+    for k, (cx, ang) in enumerate(((0.0, 0.0), (-0.86, 20.0), (0.86, -20.0))):
+        a = math.radians(ang)
+        u = (x - cx) * math.cos(a) - z * math.sin(a)
+        w = (x - cx) * math.sin(a) + z * math.cos(a)
+        hw = 0.42 if k == 0 else 0.4
+        h = 2.4 if k == 0 else 2.15
+        arch = h - 0.18 + 0.18 * np.sqrt(np.clip(1.0 - (u / hw) ** 2, 0, 1))
+        leaf = (np.abs(u) < hw) & (y >= 0.08) & (y < arch) & (np.abs(w) < 0.05)
+        inner = (np.abs(u) < hw - 0.07) & (y >= 0.2) & (y < arch - 0.08)
+        s.put(F(s, leaf & ~inner), G.grain("wood", OAK_DARK, along=1, seed=2641 + k))
+        carve = leaf & ~inner & (np.mod(np.floor(y / 0.05) + np.floor(u / 0.05), 3) == 0) & (w > 0.03)
+        s.recolor(F(s, carve), pack("wood", np.asarray(OAK_DARK, np.float32) * 0.7))
+
+        def glass(X, Y, Z, i, j, kk, cx=cx):
+            spot = vnoise(X * 3.0, Y * 3.0, 0.0, 1.0, 2650 + k)
+            c = shade((0.42, 0.45, 0.48), 0.9 + 0.12 * np.cos(Y * 5.0 + X * 2.0))
+            c[spot > 0.78] = np.asarray((0.30, 0.29, 0.25), np.float32)
+            return c
+        s.put(F(s, inner & (np.abs(w) < 0.02)), rgb("iron", glass))
+        for cy in (0.25, h - 0.35):
+            for su in (-1, 1):
+                s.put(F(s, (np.abs(u - su * (hw - 0.05)) < 0.05) & (np.abs(y - cy) < 0.05) & (w > 0.0) & (w < 0.07)), pack("bronze", BRASS))
+        s.put(F(s, (np.abs(u) < hw + 0.02) & (y < 0.1) & (np.abs(w) < 0.1)), G.grain("wood", OAK_DARK, along=0, seed=2660 + k))
+    for su in (-1, 1):
+        for hy in (0.5, 1.2, 1.9):
+            s.put(F(s, (np.abs(x - su * 0.44) < 0.03) & (np.abs(y - hy) < 0.07) & (np.abs(z) < 0.05)), pack("bronze", BRASS))
+    crest = (x * x + (y - 2.5) ** 2 < 0.11 ** 2) & (np.abs(z) < 0.04)
+    s.put(F(s, crest), pack("bronze", BRASS))
+    mk = ordan_mark(x, y - 2.5, r=0.06, w=0.02, stem=0.09, dia=0.025) & (z >= 0.02) & (z < 0.05)
+    s.recolor(F(s, mk & crest), pack("bronze", BRASS_DARK))
+
+
+def hub_robing_dais(s):
+    """The robing dais: a low round oak turntable 1.6 m across, 0.12 m high, on a stone step; a brass ring at its edge and
+    a brass compass of eight dots (it turns with the preview)."""
+    x, y, z = s.grids()
+    d = np.sqrt(x * x + z * z)
+    ang = np.arctan2(x, z)
+    s.put(F(s, (d < 0.86) & (y < 0.04)), pack("stone", STONE_DARK))
+    top = (d < 0.8) & (y >= 0.04) & (y < 0.12)
+    s.put(F(s, top), rgb("wood", lambda X, Y, Z, i, j, k: shade(OAK, 0.86 + 0.28 * hash3(np.floor((X + 1.0) / 0.16).astype(np.int64), 0, 0, 2671))))
+    s.put(F(s, top & (np.abs(d - 0.74) < 0.035)), pack("bronze", BRASS))
+    for kk in range(8):
+        a = kk * math.pi / 4
+        s.put(F(s, ((x - math.sin(a) * 0.6) ** 2 + (z - math.cos(a) * 0.6) ** 2 < 0.03 ** 2) & (y >= 0.1) & (y < 0.125)), pack("bronze", BRASS_DARK))
+
+
+def hub_cloth_shelf(s):
+    """The cloth wall: an oak shelving 2.8 m wide, 2.4 m tall, 0.45 deep (back at z = 0), four shelves of folded cloth
+    bolts in the maker's robe swatches (data/wizard_options.json: the choices are on the shelves), a few in trim and
+    lining colours on top, a spool rack of threads."""
+    x, y, z = s.grids()
+    frame = (np.abs(x) < 1.4) & (z >= 0.0) & (z < 0.45) & (y < 2.4)
+    inner = (np.abs(x) < 1.33) & (z >= 0.03) & (y >= 0.1) & (y < 2.32)
+    s.put(F(s, frame & ~inner), G.grain("wood", OAK_DARK, along=1, seed=2681))
+    opt = _options()
+    robes = [_hexc(e["hex"]) for e in opt["swatches"]["robe"]]
+    lin = [_hexc(e["hex"]) for e in opt["swatches"]["lining"] + opt["swatches"]["trim"]]
+    rng = np.random.default_rng(2682)
+    for k in range(4):
+        y0 = 0.1 + k * 0.56
+        s.put(F(s, (np.abs(x) < 1.33) & (z >= 0.03) & (z < 0.45) & (y >= y0 - 0.035) & (y < y0)), G.grain("wood", OAK_DARK, along=0, seed=2683 + k))
+        cols = robes[k * 6:(k + 1) * 6] if k < 4 else lin
+        bx = -1.28
+        for c in cols:
+            w = 0.38
+            stack = rng.integers(2, 4)
+            for j in range(stack):
+                h = 0.1
+                yb = y0 + j * h
+                bolt = (x >= bx) & (x < bx + w) & (z >= 0.06) & (z < 0.41) & (y >= yb) & (y < yb + h - 0.008)
+                cc = np.asarray(c, np.float32) * (0.92 + 0.08 * j)
+
+                def fold(X, Y, Z, i, jj, kk, cc=cc, yb=yb):
+                    lip = np.mod(Y - yb, 0.05) < 0.008
+                    out = np.tile(cc, (len(X), 1))
+                    out[lip] *= 0.72
+                    return out
+                s.put(F(s, bolt), rgb("cloth", fold))
+            bx += w + 0.045
+    for k in range(10):
+        c = lin[k % len(lin)]
+        sx = -1.2 + k * 0.26
+        s.put(F(s, (np.sqrt((x - sx) ** 2 + (z - 0.24) ** 2) < 0.06) & (y >= 2.4) & (y < 2.52)), pack("cloth", c))
+        s.put(F(s, (np.sqrt((x - sx) ** 2 + (z - 0.24) ** 2) < 0.075) & ((np.abs(y - 2.4) < 0.01) | (np.abs(y - 2.52) < 0.01))), G.grain("wood", OAK, along=0, seed=2690))
+
+
+def hub_robe_rack(s):
+    """A robe rack: an oak rail on two feet, three robes hanging from wooden hangers (slate, brick and moss: three of the
+    swatches), their sleeves falling, hems at 0.35 m. The game sways them a little."""
+    x, y, z = s.grids()
+    for sx in (-0.95, 0.95):
+        s.put(s.seg_mask((sx, 0.0, -0.25), (sx, 0.0, 0.25), 0.03), G.grain("wood", OAK_DARK, along=2, seed=2701))
+        s.put(s.seg_mask((sx, 0.0, 0.0), (sx, 1.85, 0.0), 0.03), G.grain("wood", OAK_DARK, along=1, seed=2702))
+    s.put(s.seg_mask((-0.98, 1.85, 0.0), (0.98, 1.85, 0.0), 0.025), G.grain("wood", OAK_DARK, along=0, seed=2703))
+    opt = {e["id"]: _hexc(e["hex"]) for e in _options()["swatches"]["robe"]}
+    for k, (cx, rid) in enumerate(((-0.55, "slate"), (0.0, "brick"), (0.55, "moss"))):
+        col = np.asarray(opt[rid], np.float32)
+        s.put(s.seg_mask((cx - 0.2, 1.72, 0.0), (cx + 0.2, 1.72, 0.0), 0.015), G.grain("wood", OAK, along=0, seed=2704))
+        s.put(s.seg_mask((cx, 1.72, 0.0), (cx, 1.85, 0.0), 0.008), pack("iron", IRON))
+        yy = y
+        wdt = 0.17 + 0.12 * np.clip((1.7 - yy) / 1.35, 0, 1)
+        body = (np.abs(x - cx) < wdt) & (yy >= 0.35) & (yy < 1.72) & (np.abs(z) < 0.06 + 0.02 * np.clip((1.7 - yy) / 1.35, 0, 1))
+        fold = np.cos((x - cx) * 40.0)
+        s.put(F(s, body), rgb("cloth", lambda X, Y, Z, i, j, kk, col=col, cx=cx: shade(col, 0.86 + 0.12 * np.cos((X - cx) * 40.0))))
+        for sx in (-1, 1):
+            s.put(s.seg_mask((cx + sx * 0.16, 1.62, 0.0), (cx + sx * 0.24, 1.0, 0.0), 0.06), pack("cloth", col * 0.92))
+        s.put(F(s, body & (yy < 0.4)), pack("cloth", col * 0.75))
+        s.put(F(s, (np.abs(x - cx) < 0.2) & (np.abs(yy - 1.02) < 0.03) & (np.abs(z) < 0.09)), pack("cloth", (0.18, 0.19, 0.25)))
+
+
+def hub_hat_stand(s):
+    """A hat stand: a turned oak post 1.9 m on a tripod, five pegs, three tall pointed hats hung on them (cone, folded
+    tip, crooked: the maker's hat shapes) in dark felts."""
+    x, y, z = s.grids()
+    for kk in range(3):
+        a = kk * 2 * math.pi / 3
+        s.put(s.seg_mask((math.sin(a) * 0.3, 0.0, math.cos(a) * 0.3), (0, 0.2, 0), 0.025), G.grain("wood", OAK_DARK, along=1, seed=2711))
+    s.put(F(s, (np.sqrt(x * x + z * z) < 0.035 + 0.01 * np.cos(y * 12.0)) & (y < 1.9)), G.grain("wood", OAK_DARK, along=1, seed=2712))
+    felts = [(0.21, 0.22, 0.26), (0.26, 0.2, 0.16), (0.17, 0.23, 0.19)]
+    for kk, (a, h, bend) in enumerate(((0.3, 0.5, 0.03), (2.4, 0.45, 0.14), (4.4, 0.58, 0.2))):
+        px, pz = math.sin(a) * 0.12, math.cos(a) * 0.12
+        s.put(s.seg_mask((0, 1.5 + 0.1 * kk, 0), (px * 1.6, 1.55 + 0.1 * kk, pz * 1.6), 0.015), G.grain("wood", OAK, along=1, seed=2713))
+        bx, by, bz = px * 2.3, 1.42 + 0.1 * kk, pz * 2.3
+        d = np.sqrt((x - bx) ** 2 + (z - bz) ** 2)
+        brim = (d < 0.2) & (np.abs(y - by) < 0.012)
+        t = np.clip((y - by) / h, 0, 1)
+        ax = bx - bend * t * t * math.sin(a)
+        az = bz - bend * t * t * math.cos(a)
+        cone = (np.sqrt((x - ax) ** 2 + (z - az) ** 2) < 0.11 * (1.0 - t) ** 0.85 + 0.008) & (y >= by) & (y < by + h)
+        s.put(F(s, brim | cone), pack("cloth", felts[kk]))
+        s.put(F(s, cone & (y < by + 0.05)), pack("cloth", (0.56, 0.54, 0.46)))
+
+
+def hub_wand_rack(s):
+    """A wand rack on the wall (back at z = 0): an oak board with six wands in pegs, one of each wood the maker offers
+    (ash, oak, walnut, yew, blackthorn, birch), each with a brass ferrule; a small drawer under them."""
+    x, y, z = s.grids()
+    s.put(F(s, (np.abs(x) < 0.5) & (y >= 1.1) & (y < 1.55) & (z >= 0.0) & (z < 0.04)), G.grain("wood", OAK_DARK, along=0, seed=2721))
+    woods = [_hexc(e["hex"]) for e in _options()["swatches"]["wood"]]
+    for kk, c in enumerate(woods):
+        wy = 1.18 + kk * 0.065
+        s.put(s.seg_mask((-0.42, wy, 0.07), (0.38, wy, 0.07), 0.009), pack("wood", c))
+        s.put(s.seg_mask((0.38, wy, 0.07), (0.42, wy, 0.07), 0.011), pack("bronze", BRASS))
+        for px in (-0.3, 0.25):
+            s.put(F(s, (np.abs(x - px) < 0.012) & (np.abs(y - (wy - 0.02)) < 0.008) & (z >= 0.0) & (z < 0.09)), pack("wood", OAK_DARK))
+    s.put(F(s, (np.abs(x) < 0.5) & (y >= 0.95) & (y < 1.1) & (z >= 0.0) & (z < 0.22)), G.grain("wood", OAK_DARK, along=0, seed=2722))
+    s.put(F(s, (np.abs(x) < 0.05) & (np.abs(y - 1.02) < 0.015) & (z >= 0.22) & (z < 0.24)), pack("bronze", BRASS))
+
+
+def hub_cutting_table(s):
+    """The cutting table (1.8 x 0.8 m): oak top on turned legs; a half-cut length of cloth with a chalk line, shears, a
+    pin cushion, a measuring tape hanging off its edge, a candle lamp in a brass dish (the game lights it)."""
+    x, y, z = s.grids()
+    s.put(F(s, (np.abs(x) < 0.9) & (np.abs(z) < 0.4) & (y >= 0.82) & (y < 0.88)), G.grain("wood", OAK, along=0, seed=2731))
+    for sx in (-0.8, 0.8):
+        for sz in (-0.3, 0.3):
+            s.put(F(s, (np.sqrt((x - sx) ** 2 + (z - sz) ** 2) < 0.045 + 0.01 * np.cos(y * 18.0)) & (y < 0.82)), G.grain("wood", OAK_DARK, along=1, seed=2732))
+    s.put(F(s, (np.abs(x) < 0.85) & (np.abs(z) < 0.38) & (y >= 0.78) & (y < 0.82) & ((np.abs(np.abs(x) - 0.82) < 0.03) | (np.abs(np.abs(z) - 0.35) < 0.03))), G.grain("wood", OAK_DARK, along=0, seed=2733))
+    cloth = (x > -0.55) & (x < 0.35) & (np.abs(z + 0.02 * np.sin(x * 6)) < 0.3) & (y >= 0.88) & (y < 0.9)
+    s.put(F(s, cloth), pack("cloth", _hexc("#30574f")))
+    s.put(F(s, cloth & (np.abs(z - 0.1 - 0.15 * x) < 0.008)), pack("plaster", CHALK))
+    for blade in ((0.45, 0.05, 0.7, 0.12), (0.45, 0.05, 0.7, -0.02)):
+        s.put(s.seg_mask((blade[0], 0.895, blade[1]), (blade[2], 0.895, blade[3]), 0.008), pack("iron", (0.55, 0.56, 0.58)))
+    for ring in ((0.4, 0.13), (0.4, -0.03)):
+        s.put(F(s, (np.abs(np.sqrt((x - ring[0]) ** 2 + (z - ring[1]) ** 2) - 0.03) < 0.008) & (np.abs(y - 0.895) < 0.008)), pack("iron", IRON))
+    s.put(F(s, ((x + 0.7) ** 2 + (z + 0.25) ** 2 + ((y - 0.9) * 1.6) ** 2 < 0.06 ** 2) & (y >= 0.88)), pack("cloth", (0.42, 0.13, 0.12)))
+    tape = (np.abs(x - 0.2) < 0.012) & (np.abs(z - 0.4) < 0.006) & (y >= 0.45) & (y < 0.88)
+    s.put(F(s, tape), rgb("plaster", lambda X, Y, Z, i, j, k: np.where((np.mod(np.floor(Y / 0.02), 2) == 0)[:, None], np.asarray((0.85, 0.75, 0.45), np.float32), np.asarray((0.2, 0.17, 0.12), np.float32))))
+    dish = (np.sqrt((x + 0.7) ** 2 + (z - 0.2) ** 2) < 0.07) & (y >= 0.88) & (y < 0.9)
+    s.put(F(s, dish), pack("bronze", BRASS))
+    s.put(F(s, (np.sqrt((x + 0.7) ** 2 + (z - 0.2) ** 2) < 0.022) & (y >= 0.9) & (y < 1.02)), pack("plaster", CANDLE))
+
+
 def _w(h=5.0, half=BAY / 2 + 0.05, d=THICK / 2 + 0.2):
     return ((-half, 0, -d), (half, h, d))
 
@@ -1285,6 +1538,17 @@ MODELS = {
     "hub_floor_vest": ((-21.0, -0.1, -14.0), (-13.0, 0.0, -2.0), hub_floor_vest, 0.05),
     "hub_floor_pass": ((13.0, -0.1, -10.0), (17.0, 0.0, -6.0), hub_floor_pass, 0.1),
     "hub_grounds": ((-48.0, -0.27, -84.0), (36.0, -0.02, 34.0), hub_grounds, 0.25),
+    "hub_wall_r3": (*_w(half=ROOM_BAY / 2 + 0.05), hub_wall_r3, 0.1),
+    "hub_wall_r3_lit": (*_w(half=ROOM_BAY / 2 + 0.05), hub_wall_r3_lit, 0.1),
+    "hub_robing_roof": ((-3.4, -0.1, -2.7), (3.4, 2.1, 2.7), hub_robing_roof, 0.1),
+    "hub_floor_robing": ((12.9, -0.1, -1.7), (19.0, 0.0, 1.6), hub_floor_robing, 0.05),
+    "hub_mirror": ((-1.3, 0, -0.5), (1.3, 2.65, 0.5), hub_mirror, 0.02),
+    "hub_robing_dais": ((-0.9, 0, -0.9), (0.9, 0.13, 0.9), hub_robing_dais, 0.02),
+    "hub_cloth_shelf": ((-1.45, 0, 0.0), (1.45, 2.55, 0.5), hub_cloth_shelf, 0.025),
+    "hub_robe_rack": ((-1.05, 0, -0.35), (1.05, 1.9, 0.35), hub_robe_rack, 0.025),
+    "hub_hat_stand": ((-0.45, 0, -0.45), (0.45, 2.25, 0.45), hub_hat_stand, 0.02),
+    "hub_wand_rack": ((-0.55, 0.9, 0.0), (0.55, 1.6, 0.25), hub_wand_rack, 0.01),
+    "hub_cutting_table": ((-0.95, 0, -0.45), (0.95, 1.05, 0.45), hub_cutting_table, 0.02),
 }
 MODELS.update(_tower_models())
 for _e in EMBLEMS:
@@ -1339,10 +1603,20 @@ CHUNKS.update({
     "hub_plaque": dict(k=4, seed=82, fresh=(0.3, 0.3, 0.32)),
     "hub_bell": dict(k=4, seed=83, fresh=(0.5, 0.4, 0.25)),
     "hub_seal": dict(k=3, seed=84, fresh=(0.6, 0.2, 0.15)),
+    "hub_wall_r3": dict(_WALL_CHUNKS, seed=2801),
+    "hub_wall_r3_lit": dict(_WALL_CHUNKS, seed=2802),
+    "hub_robing_roof": dict(k=10, seed=2803, fresh=(0.3, 0.3, 0.34)),
+    "hub_mirror": dict(k=10, seed=2804, fresh=(0.7, 0.55, 0.38)),
+    "hub_robing_dais": dict(k=6, seed=2805, fresh=(0.7, 0.55, 0.38)),
+    "hub_cloth_shelf": dict(k=10, seed=2806, fresh=(0.7, 0.55, 0.38)),
+    "hub_robe_rack": dict(k=8, seed=2807, fresh=(0.7, 0.55, 0.38), amount=0.3),
+    "hub_hat_stand": dict(k=6, seed=2808, fresh=(0.7, 0.55, 0.38)),
+    "hub_wand_rack": dict(k=6, seed=2809, fresh=(0.7, 0.55, 0.38)),
+    "hub_cutting_table": dict(k=8, seed=2810, fresh=(0.7, 0.55, 0.38)),
 })
 for _e in EMBLEMS:
     CHUNKS["hub_banner_" + _e] = dict(k=6, seed=90 + EMBLEMS.index(_e), fresh=(0.3, 0.3, 0.4), amount=0.2)
-FLOORS = {"hub_floor_court", "hub_floor_hall", "hub_floor_yard", "hub_floor_vest", "hub_floor_pass", "hub_grounds"}
+FLOORS = {"hub_floor_robing", "hub_floor_court", "hub_floor_hall", "hub_floor_yard", "hub_floor_vest", "hub_floor_pass", "hub_grounds"}
 
 
 def build(name):

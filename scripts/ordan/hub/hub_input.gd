@@ -43,6 +43,13 @@ func _input(ev: InputEvent) -> void:
 	var start := ev is InputEventJoypadButton and (ev as InputEventJoypadButton).pressed and (ev as InputEventJoypadButton).button_index == JOY_BUTTON_START
 	var back := ev is InputEventJoypadButton and (ev as InputEventJoypadButton).pressed and (ev as InputEventJoypadButton).button_index == JOY_BUTTON_B
 	var use := _is_use(ev)
+	# The title or the maker (the session's overlay) holds everything while it is up (the pause pages over the title's
+	# Settings excepted: they fall through to the pause below). What it does not use goes to the Controls.
+	var ov: Node = session.get("overlay")
+	if ov != null and is_instance_valid(ov) and not (ui != null and ui.paused):
+		if bool(ov.call("handle_input", ev)):
+			get_viewport().set_input_as_handled()
+		return
 	# The pause overlay holds everything while it is open.
 	if ui != null and ui.paused:
 		if esc or start or back:
@@ -120,7 +127,8 @@ func _physics_process(dt: float) -> void:
 	var w: Wizard = s.get("wizard") if s is AcademyHub else null
 	var caster := _caster()
 	var ui := _ui()
-	var blocked := (ui != null and ui.paused) or (s is AcademyHub and (s as AcademyHub).book_open)
+	var ov: Node = session.get("overlay")
+	var blocked := (ui != null and ui.paused) or (s is AcademyHub and (s as AcademyHub).book_open) or (ov != null and is_instance_valid(ov))
 	if blocked:
 		if caster != null:
 			for key in caster.keys:

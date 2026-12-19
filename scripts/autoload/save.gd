@@ -10,8 +10,13 @@ func _ready() -> void:
 	# The tests and probes play on a save of their own, fresh each run: never on the player's
 	# campaign, and never on what an earlier run left (armour one test bought was worn in the next).
 	var args := OS.get_cmdline_user_args()
-	if args.has("--test") or args.has("--probe"):
+	if args.has("--test") or args.has("--probe") or args.has("--title") or args.has("--maker"):
 		path = "user://test_save.json"
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
+		return
+	# The first-run flow on a throwaway save, new each time (docs/style/title_and_maker.md 1.4): never the player's.
+	if args.has("--first-run"):
+		path = "user://first_run_save.json"
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
 		return
 	# A friend who is not there (Friends, FriendPilot: a game the host's opens to try a room with) plays on a save of his own,

@@ -4,10 +4,13 @@ extends OrdanTest
 ## holds no Hebrew. The academy's scripts: every player-facing literal is a catalog line.
 
 ## Where the academy's player-facing lines are written.
-const HUB_SOURCES := ["res://scripts/ordan/hub", "res://scripts/ordan/maps/academy_hub.gd"]
+const HUB_SOURCES := ["res://scripts/ordan/hub", "res://scripts/ordan/maps/academy_hub.gd", "res://scripts/ordan/title",
+	"res://scripts/ordan/look"]
 ## Literals in those scripts that are not lines a player reads: node names, key caps, ids.
 const NOT_LINES := ["A", "B", "E", "F", "Esc", "Moon", "Bedrock", "Lectern", "HallPortal", "ArrivalArch", "WardPlane",
-	"AcademyHub", "AcademySession", "AcademyWard", "PracticeBolt", "HubRepair", "BookCam", "MagisterUI", "Wizard"]
+	"AcademyHub", "AcademySession", "AcademyWard", "PracticeBolt", "HubRepair", "BookCam", "MagisterUI", "Wizard",
+	"TitleScreen", "TitleCam", "TitleLogo", "Theme", "LookMaker", "MakerCam", "Column", "NameEdit", "RobingDais",
+	"RobingProbe", "Aldric", "Venn", "Net"]
 ## Scripts that hold no player lines (font family names).
 const NOT_LINE_FILES := ["hub_fonts.gd"]
 ## Steam's 16 most played languages (scripts/autoload/loc.gd LANGS), English first.

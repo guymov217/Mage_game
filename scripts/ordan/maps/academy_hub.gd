@@ -36,6 +36,25 @@ const LAB_DOOR := Vector2(12.5, 8.5)
 const WAND_DOOR := Vector2(16.5, -5.0)
 const YARD_GATE := Vector2(-15.0, -7.0)
 const LECTERN := Vector2(-17.0, 8.5)
+## The robing room (docs/style/title_and_maker.md 3): a small room off the court's east wall, its door in the east wall's
+## bay at y 0.5; the mirror on its east wall, the robing dais before it. Its walls x 13..19, y -2.3..2.4 (clear of the
+## lab tower's ring to the north-east and of the wand house's approach to the south).
+const ROBING_DOOR := Vector2(12.5, 0.5)
+const ROBING_X := Vector2(13.0, 19.0)
+const ROBING_Y := Vector2(-1.9, 2.0)          # the south and north walls' lines
+const ROBING_DAIS := Vector2(16.5, 0.1)
+const MIRROR := Vector2(17.95, 0.1)
+const PATH_TO_ROBING := [Vector2(0, 0), Vector2(12.0, 0.5), Vector2(14.6, 0.3)]
+const PATH_TO_MIRROR := [Vector2(14.6, 0.3), Vector2(16.5, 0.1)]
+## The named arrival points (title_and_maker.md 1.3): where Continue puts him, saved as hub_place when he passes within
+## robing.place_m of one. [plan position, plan point he faces, floor height (the hall's podium)].
+const ARRIVALS := {
+	"court": [Vector2(0, 0), Vector2(0, 25), 0.0],
+	"hall": [Vector2(0, 28.5), Vector2(0, 48), 0.96],
+	"yard": [Vector2(-19.0, -9.0), Vector2(-23.0, -11.0), 0.0],
+	"library": [Vector2(-15.0, 8.5), Vector2(-17.0, 8.5), 0.0],
+	"robing": [Vector2(13.6, 0.5), Vector2(17.95, 0.3), 0.0],
+}
 const TOWERS := [
 	["elements", Vector2(-32, 46), "The Tower of the Elements"],
 	["forces", Vector2(-24, 70), "The Tower of Forces"],
@@ -49,6 +68,7 @@ const PATH_TO_DAIS := [Vector2(0, 0), Vector2(0, 19.0), Vector2(0, 26.0), Vector
 
 signal duel_requested(mode: String)
 signal book_toggled(open: bool)
+signal maker_requested                 # [E] at the robing room's mirror (AcademySession opens the maker)
 
 var visuals := true
 var kit: HubKit
@@ -84,11 +104,13 @@ var auto_tol := 0.6
 
 ## The hub under `parent`, with the player's wizard at `arrive` ("court": the arrival rondel; "hall": inside the great
 ## hall's doors; "dais_<mode>": on that dais, facing the arch, back from a duel; "yard": in the practice yard).
-static func open(parent: Node, headless: bool, arrive := "court") -> AcademyHub:
+## `spawn` false: the academy with no player wizard (the title's backdrop); `look`: the player's look (LookData).
+static func open(parent: Node, headless: bool, arrive := "court", spawn := true, look := {}) -> AcademyHub:
 	var h := AcademyHub.new()
 	parent.add_child(h)
 	h.build(not headless)
-	h.spawn_player(arrive)
+	if spawn:
+		h.spawn_player(arrive, look)
 	return h
 
 
@@ -111,6 +133,7 @@ func build(visuals_: bool) -> void:
 	_library()
 	_lab()
 	_wand_house()
+	_robing_room()
 	_yard()
 	_towers()
 	ward = HubWard.make(self, WARD.position.x, WARD.end.x, WARD.position.y, WARD.end.y, visuals)
@@ -118,25 +141,44 @@ func build(visuals_: bool) -> void:
 
 # ================================================================================================ the player
 
-func spawn_player(arrive: String) -> void:
+## `look_` (LookData): the player's look ({}: the default look, the apprentice). `arrive` also takes the named arrival
+## points of ARRIVALS ("library", "robing"), "dais_robing" (on the robing dais, facing the mirror) and "maker" (on the
+## dais facing the room: the maker's stage).
+## `controls` false: the wizard alone, no camera and no keys (the maker's stage: its own camera turns around him).
+func spawn_player(arrive: String, look_ := {}, controls := true) -> void:
 	var at := HubKit.at(0, 0)
 	var look := HubKit.at(0, 25)
-	if arrive == "hall":
-		at = HubKit.at(0, 28.5, hall_floor_y)
-		look = HubKit.at(0, 48, hall_floor_y)
-	elif arrive == "yard":
-		at = HubKit.at(-19.0, -9.0)
-		look = HubKit.at(-23.0, -11.0)
+	if ARRIVALS.has(arrive):
+		var a: Array = ARRIVALS[arrive]
+		at = HubKit.at((a[0] as Vector2).x, (a[0] as Vector2).y, float(a[2]))
+		look = HubKit.at((a[1] as Vector2).x, (a[1] as Vector2).y, float(a[2]))
+	elif arrive == "dais_robing":
+		at = HubKit.at(ROBING_DAIS.x, ROBING_DAIS.y, Tuning.f("robing.dais_h_m"))
+		look = HubKit.at(MIRROR.x, MIRROR.y)
+	elif arrive == "maker":
+		# The maker's stage: on the dais, his back to the mirror, facing the room (the maker's camera stands in the
+		# room's open length, where a full-body view fits; the mirror shows his back).
+		at = HubKit.at(ROBING_DAIS.x, ROBING_DAIS.y, Tuning.f("robing.dais_h_m"))
+		look = HubKit.at(ROBING_X.x, ROBING_DAIS.y)
 	elif arrive.begins_with("dais_") and daises.has(arrive.trim_prefix("dais_")):
 		at = (daises[arrive.trim_prefix("dais_")].pos as Vector3)
 		look = HubKit.at(0, 48, hall_floor_y)
-	wizard = Wizard.spawn(self, at, look, Color.hex(Tuning.i("look.robe_a_hex") << 8 | 0xff), 0, "ice", "Wizard", "adept")
+	var l: Dictionary = LookData.clean(look_) if not look_.is_empty() else LookData.default_look()
+	wizard = Wizard.spawn(self, at, look, LookData.color("robe", String(l.robe)), 0, "ice", String(l.name).replace(" ", "_"), "adept", l)
+	if ward != null and wizard.f != null:
+		ward.watch = wizard.f.torso
+	_arrive_t = 1.2 if arrive == "court" and controls else 0.0
+	if controls:
+		attach_controls()
+
+
+## The player's camera and keys on his wizard (after the maker: he walks off the dais in the look he chose).
+func attach_controls() -> void:
+	if wizard == null or caster != null:
+		return
 	magister = MagisterCam.attach(wizard, true)
 	caster = CasterInput.attach(wizard, magister)
 	caster.stroke_released.connect(_on_stroke)
-	if ward != null and wizard.f != null:
-		ward.watch = wizard.f.torso
-	_arrive_t = 1.2 if arrive == "court" else 0.0
 
 
 ## Where the player stands (his trunk; the spawn before he is built).
@@ -235,7 +277,7 @@ func _ground() -> void:
 	bed.add_child(pod)
 	if not visuals:
 		return
-	for spec in [["hub_grounds", 0.0], ["hub_floor_court", 0.0], ["hub_floor_yard", 0.0], ["hub_floor_vest", 0.0], ["hub_floor_pass", 0.0], ["hub_floor_hall", hall_floor_y]]:
+	for spec in [["hub_grounds", 0.0], ["hub_floor_court", 0.0], ["hub_floor_robing", 0.0], ["hub_floor_yard", 0.0], ["hub_floor_vest", 0.0], ["hub_floor_pass", 0.0], ["hub_floor_hall", hall_floor_y]]:
 		var v := VoxelArt.make(String(spec[0]))
 		if v != null:
 			bed.add_child(v)
@@ -327,7 +369,7 @@ func _court() -> void:
 		var door := absf(py - LIBRARY_DOOR.y) < 0.1
 		_bay("hub_door_wall" if door else "hub_wall", x0, py, -1, 0)
 		_bay("hub_wall_top", x0, py, -1, 0, 5.0)
-		_bay("hub_door_wall" if door else "hub_wall", x1, py, 1, 0)
+		_bay("hub_door_wall" if door or absf(py - ROBING_DOOR.y) < 0.1 else "hub_wall", x1, py, 1, 0)
 		_bay("hub_wall_top", x1, py, 1, 0, 5.0)
 	# North: a bay and a pier each side of the steps.
 	for sx in [-1.0, 1.0]:
@@ -351,6 +393,8 @@ func _court() -> void:
 		_banner("flask", x1 - 0.4, LAB_DOOR.y + sy * 3.1, -1, 0)
 	_plaque(x0 + 0.4, LIBRARY_DOOR.y - 1.75, 1, 0, "The Library", "The spellbook, the lessons and the recordings of your duels.")
 	_plaque(x1 - 0.4, LAB_DOOR.y - 1.75, -1, 0, "The Lab Tower", "Not open yet.")
+	_plaque(x1 - 0.4, ROBING_DOOR.y - 1.75, -1, 0, "The Robing Room", "Change your robe, your hat and your face. It costs nothing.")
+	_banner("robe", x1 - 0.4, ROBING_DOOR.y + 2.9, -1, 0)
 	_banner("wands", -10.0, y0 + 0.4, 0, 1)
 	_banner("wand", 10.0, y0 + 0.4, 0, 1)
 
@@ -651,6 +695,118 @@ func _wand_house() -> void:
 	_banner("wand", WAND_DOOR.x + 4.0, y1 + 0.4, 0, 1)
 	if visuals:
 		_lamp(self, HubKit.at(24.5, -4.2, 1.8), Color(1.0, 0.45, 0.18), 0.9, 4.5)
+
+
+# ================================================================================================ the robing room
+
+## The robing room (docs/style/title_and_maker.md 3): 3 m bays round a 6 x 4 m room off the court's east door, a pitched
+## slate roof, an oak floor; the three-leaf mirror (the place's use: [E] Change your look), the robing dais before it, the
+## cloth wall (bolts in the maker's robe swatches), a robe rack, a hat stand, a wand rack, a cutting table. Every piece a
+## Breakable the academy repairs. Lit like the academy: the window's warm light, two candle sconces at the mirror and one
+## warm shadowed lamp over the dais, so the look is judged in the academy's own light.
+var robing_pieces: Array = []     # the room's Breakables (the overlap test)
+var mirror_spot: HubSpot
+var robing_dais: Breakable
+
+
+func _robing_room() -> void:
+	var before := kit.placed.size()
+	var xa := ROBING_X.x + 1.5
+	var xb := ROBING_X.y - 1.5
+	_bay("hub_wall_r3", xa, ROBING_Y.y, 0, 1)
+	_bay("hub_wall_r3_lit", xb, ROBING_Y.y, 0, 1)
+	_bay("hub_wall_r3", xa, ROBING_Y.x, 0, -1)
+	_bay("hub_wall_r3", xb, ROBING_Y.x, 0, -1)
+	_bay("hub_wall_r3", ROBING_X.y - 0.4, (ROBING_Y.x + ROBING_Y.y) * 0.5, 1, 0)
+	var half := (ROBING_Y.y - ROBING_Y.x) * 0.5 + 0.4
+	var rise := (half - 0.1) * tan(deg_to_rad(35.0))
+	var cx := (ROBING_X.x + ROBING_X.y) * 0.5
+	var cy := (ROBING_Y.x + ROBING_Y.y) * 0.5
+	var roof := HubKit.hull([Vector3(-3.0, 0, -half), Vector3(3.0, 0, -half), Vector3(-3.0, 0, half), Vector3(3.0, 0, half), Vector3(-3.0, rise, 0), Vector3(3.0, rise, 0)])
+	kit.piece("hub_robing_roof", "stone", HubKit.at(cx, cy, 5.0), 0.0, roof, Vector3.ZERO, Callable(), Vector3(NAN, 0, 0), 2.0)
+	# The mirror: its glass drawn over its cells (a dim reflection: a probe updated once, never a second camera).
+	var mirror_dress := func(b: Breakable) -> void:
+		if not visuals:
+			return
+		for leaf: Array in [[0.0, 0.0, 0.7, 2.0], [-0.86, 20.0, 0.66, 1.75], [0.86, -20.0, 0.66, 1.75]]:
+			var mi := MeshInstance3D.new()
+			var q := QuadMesh.new()
+			q.size = Vector2(float(leaf[2]), float(leaf[3]))
+			var m := StandardMaterial3D.new()
+			m.albedo_color = Color(0.55, 0.57, 0.6)
+			m.metallic = 1.0
+			m.roughness = Tuning.f("robing.mirror_roughness")
+			q.material = m
+			mi.mesh = q
+			mi.position = Vector3(float(leaf[0]), 0.2 + float(leaf[3]) * 0.5, 0.025)
+			mi.rotation = Vector3(0, deg_to_rad(float(leaf[1])), 0)
+			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			b.add_child(mi)
+		for side in [-1.0, 1.0]:
+			_lamp(b, Vector3(side * 1.25, 1.95, 0.35), Color(1.0, 0.7, 0.42), Tuning.f("robing.sconce_energy"), 3.5)
+			HubKit.flame(b, Vector3(side * 1.25, 1.95, 0.35), 0.02, Color(1.0, 0.75, 0.4))
+	kit.piece("hub_mirror", "wood", HubKit.at(MIRROR.x, MIRROR.y), HubKit.yaw_to(-1, 0), HubKit.box(Vector3(2.4, 2.5, 0.3)), Vector3(0, 1.25, 0), mirror_dress, Vector3(NAN, 0, 0), 0.8)
+	robing_dais = kit.piece("hub_robing_dais", "wood", HubKit.at(ROBING_DAIS.x, ROBING_DAIS.y), 0.0, HubKit.cyl(0.8, Tuning.f("robing.dais_h_m")), Vector3(0, Tuning.f("robing.dais_h_m") * 0.5, 0), Callable(), Vector3(NAN, 0, 0), 1.5)
+	robing_dais.name = "RobingDais"
+	kit.piece("hub_cloth_shelf", "wood", HubKit.at(14.6, ROBING_Y.y - 0.42), HubKit.yaw_to(0, -1), HubKit.box(Vector3(2.8, 2.4, 0.45)), Vector3(0, 1.2, 0.22))
+	kit.piece("hub_wand_rack", "wood", HubKit.at(16.75, ROBING_Y.y - 0.42), HubKit.yaw_to(0, -1), HubKit.box(Vector3(1.0, 0.6, 0.22)), Vector3(0, 1.25, 0.11), Callable(), Vector3(NAN, 0, 0), 0.4)
+	kit.piece("hub_robe_rack", "wood", HubKit.at(14.2, ROBING_Y.x + 0.75), HubKit.yaw_to(0, 1), HubKit.box(Vector3(2.0, 1.85, 0.5)), Vector3(0, 0.93, 0), Callable(), Vector3(NAN, 0, 0), 0.5)
+	var table_dress := func(b: Breakable) -> void:
+		if visuals:
+			HubKit.flame(b, Vector3(-0.7, 1.05, 0.2), 0.02, Color(1.0, 0.75, 0.4))
+	kit.piece("hub_cutting_table", "wood", HubKit.at(16.9, ROBING_Y.x + 0.83), HubKit.yaw_to(0, 1), HubKit.box(Vector3(1.8, 0.88, 0.8)), Vector3(0, 0.44, 0), table_dress, Vector3(NAN, 0, 0), 0.6)
+	kit.piece("hub_hat_stand", "wood", HubKit.at(13.45, -0.35), 0.0, HubKit.cyl(0.25, 1.9), Vector3(0, 0.95, 0), Callable(), Vector3(NAN, 0, 0), 0.4)
+	robing_pieces = kit.placed.slice(before)
+	mirror_spot = HubSpot.make(self, HubKit.at(MIRROR.x - 0.35, MIRROR.y, 1.5), "use", "Change your look", "", "", 0.9, func() -> void: maker_requested.emit())
+	spots.append(mirror_spot)
+	if visuals:
+		# The one shadowed lamp, over the dais (hud_hub.md B10's budget), and the window's warm glow from outside.
+		_lamp(self, HubKit.at(ROBING_DAIS.x, ROBING_DAIS.y, 3.3), Color(1.0, 0.76, 0.5), Tuning.f("robing.dais_lamp_energy"), 5.5, true)
+		_lamp(self, HubKit.at(ROBING_X.y - 1.5, ROBING_Y.y + 0.9, 2.4), Color(1.0, 0.66, 0.36), 0.8, 4.0)
+		var probe := ReflectionProbe.new()
+		probe.name = "RobingProbe"
+		probe.update_mode = ReflectionProbe.UPDATE_ONCE
+		probe.size = Vector3(ROBING_X.y - ROBING_X.x, 5.0, ROBING_Y.y - ROBING_Y.x)
+		probe.position = HubKit.at(cx, cy, 2.5)
+		probe.interior = true
+		add_child(probe)
+
+
+## The arrival point he stands within robing.place_m of, or "" (the hub saves it as hub_place: Continue's "last place").
+func place_near() -> String:
+	var p := player_plan()
+	for id: String in ARRIVALS:
+		var a: Array = ARRIVALS[id]
+		if p.distance_to(a[0] as Vector2) <= Tuning.f("robing.place_m"):
+			return id
+	return ""
+
+
+## The robing dais's top, in the world (the maker's stage).
+func dais_top() -> Vector3:
+	return HubKit.at(ROBING_DAIS.x, ROBING_DAIS.y, Tuning.f("robing.dais_h_m"))
+
+
+## The player's wizard again, in `look_` (the maker: each change is the real wizard rebuilt), at `arrive`.
+func respawn_player(look_: Dictionary, arrive := "dais_robing", controls := true) -> void:
+	drop_player()
+	spawn_player(arrive, look_, controls)
+
+
+## No player wizard (the title shows the academy without him).
+func drop_player() -> void:
+	if wizard != null and is_instance_valid(wizard):
+		if Combat.current != null and Combat.current.fighters.has(wizard.f):
+			Combat.current.fighters.erase(wizard.f)
+		remove_child(wizard)
+		wizard.queue_free()
+	wizard = null
+	for n: Node in [magister, caster]:
+		if n != null and is_instance_valid(n):
+			remove_child(n)
+			n.queue_free()
+	magister = null
+	caster = null
 
 
 # ================================================================================================ the practice yard

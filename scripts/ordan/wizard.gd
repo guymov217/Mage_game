@@ -34,7 +34,9 @@ var beard := false
 var school := "ice"
 var glow_color := Color(0.36, 0.89, 0.98)
 var face_yaw := 0.0
-var identity := "adept"        # who he is drawn as (data/wizard_identities.json, WizardLook)
+var identity := "adept"        # the build he is drawn in (data/wizard_identities.json: his look's frame, WizardLook)
+var look := {}                 # what he looks like (LookData: the look the player designed, or his identity's preset)
+var wand_wood := Color(-1, -1, -1)   # his wand's drawn wood (his look's; < 0: the tuning's oak)
 var hat: WizardHat             # his hat (WizardLook.dress)
 var hands := {}                # his hands drawn smooth with fingers over the forearms' cells (WizardLook.put_hands)
 var _tip_light: OmniLight3D
@@ -68,12 +70,23 @@ static func stage(holder: Node, headless: bool) -> void:
 
 ## A wizard standing at `at`, facing `face_to`, drawn as `identity_` (WizardLook: the adept, the scholar, the master) in a
 ## robe of colour `robe_`, wand glowing in `school_`'s colour.
-static func spawn(holder: Node3D, at: Vector3, face_to: Vector3, robe_: Color, slot: int, school_ := "ice", name_ := "Wizard", identity_ := "adept") -> Wizard:
+## `look_` (LookData, docs/style/title_and_maker.md): the look the player designed; empty: the identity's preset, in
+## the robe colour `robe_` (bots and tests). A look given draws its own robe and leaves `robe_` unread.
+static func spawn(holder: Node3D, at: Vector3, face_to: Vector3, robe_: Color, slot: int, school_ := "ice", name_ := "Wizard", identity_ := "adept", look_ := {}) -> Wizard:
 	Physique.forced = PHYSIQUE
 	var w := Wizard.new()
 	w.robe = robe_
-	w.identity = identity_
-	w.beard = identity_ != "adept"
+	if look_.is_empty():
+		# (The identity as it always was drawn: its build, head, hat and baked colours, the robe given.)
+		w.look = {}
+		w.identity = identity_
+		w.beard = identity_ != "adept"
+	else:
+		w.look = LookData.clean(look_)
+		w.robe = LookData.color("robe", String(w.look.robe))
+		w.identity = LookData.build_id(w.look)
+		w.beard = LookData.head_id(w.look) != "adept"
+		w.wand_wood = LookData.color("wood", String(w.look.wood))
 	w.school = school_
 	w.glow_color = school_color(school_)
 	w._headless = DisplayServer.get_name() == "headless"
@@ -86,7 +99,7 @@ static func spawn(holder: Node3D, at: Vector3, face_to: Vector3, robe_: Color, s
 	WizardLook.prepare(w)
 	w.add_child(w.f)
 	w.f.build(at, w.face_yaw, {"main": wand_design(), "off": "", "armor": WizardLook.kit(w)},
-		{"name": name_, "slot": slot, "team": slot, "bot": false, "team_color": robe_, "skin": WizardLook.skin_of(w), "build": WizardLook.build_of(w)})
+		{"name": name_, "slot": slot, "team": slot, "bot": false, "team_color": w.robe, "skin": WizardLook.skin_of(w), "build": WizardLook.build_of(w)})
 	WizardLook.dress(w)
 	# A broken arm still casts ("זרוע שבורה עדיין מטילה, עם העונש מטבלת הפציעות"): its hand keeps the wand, and the line
 	# shakes (Caster, CastBody); only a cut-off hand lets it fall.
@@ -171,7 +184,7 @@ static func wand_run(wpn: Weapon) -> int:
 
 ## The round wand over `run` of the weapon's voxels (each `vs` across, the first centred on the origin, up its +y):
 ## a tapered oak rod, a wrapped grip and a pommel at its foot, a brass ferrule under the crystal.
-static func wand_meshes(run: int, total: int, vs: float) -> Array:
+static func wand_meshes(run: int, total: int, vs: float, wood_ := Color(-1, -1, -1)) -> Array:
 	var out: Array = []
 	if run <= 0:
 		return out
@@ -182,7 +195,7 @@ static func wand_meshes(run: int, total: int, vs: float) -> Array:
 	var r1 := Tuning.f("wizard.wand_radius_tip_m")
 	var sides := Tuning.i("wizard.wand_sides")
 	var r_at := func(y: float) -> float: return lerpf(r0, r1, clampf((y - foot) / length, 0.0, 1.0))
-	var wood := Color.hex((Tuning.i("wizard.wand_wood_hex") << 8) | 0xff)
+	var wood := Color.hex((Tuning.i("wizard.wand_wood_hex") << 8) | 0xff) if wood_.r < 0.0 else wood_
 	var grip := Color.hex((Tuning.i("wizard.wand_grip_hex") << 8) | 0xff)
 	var brass := Color.hex((Tuning.i("wizard.wand_cap_hex") << 8) | 0xff)
 	var shaft := CylinderMesh.new()
@@ -239,7 +252,7 @@ func _update_wand() -> void:
 		_wand_len = run
 		for c in _wand_draw.get_children():
 			c.queue_free()
-		for m: Array in wand_meshes(run, _wand.vox.size() - 1, _wand.vs):
+		for m: Array in wand_meshes(run, _wand.vox.size() - 1, _wand.vs, wand_wood):
 			var mi := MeshInstance3D.new()
 			mi.mesh = m[0]
 			mi.position = m[1]

@@ -13,6 +13,9 @@ const HIT := "hit"         ## host -> all: HitEvent.to_dict()
 const WARD := "ward"       ## client -> host: {t, hand, up: bool}; host -> all: durability
 const DODGE := "dodge"     ## client -> host: {t, dir: [x,z]}
 const STATE := "state"     ## host -> all (30 Hz, the kill-cam rate): wizard bodies, mana/focus, big debris only
+const LOOK := "look"       ## client -> host on joining a room or a hub instance and on every Apply: {t, w: slot, look: LookData};
+                           ##   host -> all at a match start (both duellists') and when someone joins a hub instance. Every
+                           ##   look is cleaned on arrival (LookData.clean: ids only, unknown keys dropped, <= 2048 bytes).
 const ROUND := "round"     ## host -> all: {t, phase: "bow"|"fight"|"final_test"|"over", round, score, winner, reason}
 
 const MAX_STROKE_POINTS := 64

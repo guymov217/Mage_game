@@ -27,6 +27,11 @@ const SLOT_ROBE := 1
 const SLOT_LINING := 2
 const LINING_K := 0.55        # (the generator's own: the lining is the robe this much as bright)
 const SLOT_INSIDE := 8
+const SLOT_TRIM := 3
+const SLOT_SASH := 4
+const SLOT_BOOT := 6
+const SLOT_BOOT_SOLE := 7
+const LEATHER_KIND := 2
 const INSIDE_K := 0.42        # (the generator's own: the inside of a sleeve, in its shadow)
 const CLOTH_KIND := 8
 
@@ -59,27 +64,106 @@ static func _id_of(w: Node) -> String:
 	return id if identity(id).size() > 0 else String(identities()[0])
 
 
+## The preset an identity is (the maker's presets: data/wizard_options.json).
+const PRESETS := {"adept": "apprentice", "scholar": "scholar", "master": "old_master"}
+
+
+static func preset_of(identity_: String) -> String:
+	return String(PRESETS.get(identity_, "apprentice"))
+
+
+## His designed look (LookData), or {} for a wizard drawn as his identity always was (bots, tests).
+static func look_of(w: Node) -> Dictionary:
+	var l: Variant = w.get("look")
+	return l if l is Dictionary else {}
+
+
+## The head file he wears (data/fine_head_wizard_<id>.json): his look's face, or his identity's.
+static func head_of(w: Node) -> String:
+	var l := look_of(w)
+	return LookData.head_id(l) if not l.is_empty() else _id_of(w)
+
+
+## The hat he wears: his look's, or his identity's.
+static func hat_of(w: Node) -> String:
+	var l := look_of(w)
+	return LookData.hat_id(l) if not l.is_empty() else _id_of(w)
+
+
 ## His own head, and his skin's colour, set before his body is built (Fighter.build reads both).
 static func prepare(w: Node) -> void:
 	var fi: Fighter = w.get("f")
-	fi.set_meta("own_head", "wizard_" + _id_of(w))
+	fi.set_meta("own_head", "wizard_" + head_of(w))
 	# Locked to the detailed look (Physique.dress honours it on every redress: an Options change, low graphics).
 	fi.set_meta("physique_only", Wizard.PHYSIQUE)
+	var tint := head_tint(look_of(w))
+	if not tint.is_empty():
+		fi.set_meta("head_tint", tint)
+
+
+## The head's cells moved from the face's own colours to the look's (FineHead.retint), {} for an identity's own.
+static func head_tint(l: Dictionary) -> Dictionary:
+	if l.is_empty():
+		return {}
+	var base := LookData.face_base(l)
+	if base.is_empty():
+		return {}
+	var hair := LookData.color("hair_c", String(l.hair_c), l)
+	var beard := LookData.color("beard_c", String(l.beard_c), l)
+	return {"skin_from": hex(String(base.skin)), "skin_to": LookData.color("skin", String(l.skin)),
+		"hair_from": hex(String(base.hair)), "hair_to": hair,
+		"beard_from": hex(String(base.beard)), "beard_to": beard,
+		"brows_from": hex(String(base.brows)), "brows_to": hair.darkened(Tuning.f("look.brow_darken")),
+		"iris_from": hex(String(base.iris)), "iris_to": LookData.color("iris", String(l.iris)),
+		"beard_below": Tuning.f("look.beard_row")}
+
+
+static func skin_color(w: Node) -> Color:
+	var l := look_of(w)
+	if not l.is_empty():
+		return LookData.color("skin", String(l.skin))
+	return hex(String(identity(_id_of(w)).get("skin_hex", "#d8b49a")))
 
 
 static func skin_of(w: Node) -> int:
-	return int(hex(String(identity(_id_of(w)).get("skin_hex", "#d8b49a"))).to_rgba32() >> 8)
+	return int(skin_color(w).to_rgba32() >> 8)
 
 
-## The build he is drawn in: his identity's, in his robe's colour (w.robe).
+## The build he is drawn in: his identity's, in his robe's colour (w.robe); a designed look's palette whole (robe, its
+## lining inside, trim, sash, boots: every colour a palette slot, so the clothes layer tears, burns and soaks them).
 static func build_of(w: Node) -> String:
 	var robe_: Color = w.get("robe")
-	var pal := {
+	var l := look_of(w)
+	if l.is_empty():
+		var pal := {
+			SLOT_ROBE: [robe_.r, robe_.g, robe_.b, CLOTH_KIND, 0],
+			SLOT_LINING: [robe_.r * LINING_K, robe_.g * LINING_K, robe_.b * LINING_K, CLOTH_KIND, 0],
+			SLOT_INSIDE: [robe_.r * INSIDE_K, robe_.g * INSIDE_K, robe_.b * INSIDE_K, CLOTH_KIND, 0],
+		}
+		return FineBody.variant(_id_of(w), pal)
+	return FineBody.variant(_id_of(w), look_palette(l))
+
+
+## A designed look's palette slots (tools/gen_wizard_body.py P_*): the lining swatch is the inside of the cloth, graded
+## darker inward (spec 4.6: x look.lining_lip_k at the lip, x look.lining_deep_k deep in a sleeve).
+static func look_palette(l: Dictionary) -> Dictionary:
+	var robe_ := LookData.color("robe", String(l.robe))
+	var lin := LookData.color("lining", String(l.lining))
+	var trim := LookData.color("trim", String(l.trim))
+	var sash := LookData.color("sash", String(l.sash))
+	var boots := LookData.color("boots", String(l.boots))
+	var lip := Tuning.f("look.lining_lip_k")
+	var deep := Tuning.f("look.lining_deep_k")
+	var sole := Tuning.f("look.boot_sole_k")
+	return {
 		SLOT_ROBE: [robe_.r, robe_.g, robe_.b, CLOTH_KIND, 0],
-		SLOT_LINING: [robe_.r * LINING_K, robe_.g * LINING_K, robe_.b * LINING_K, CLOTH_KIND, 0],
-		SLOT_INSIDE: [robe_.r * INSIDE_K, robe_.g * INSIDE_K, robe_.b * INSIDE_K, CLOTH_KIND, 0],
+		SLOT_LINING: [lin.r * lip, lin.g * lip, lin.b * lip, CLOTH_KIND, 0],
+		SLOT_TRIM: [trim.r, trim.g, trim.b, CLOTH_KIND, 0],
+		SLOT_SASH: [sash.r, sash.g, sash.b, CLOTH_KIND, 0],
+		SLOT_BOOT: [boots.r, boots.g, boots.b, LEATHER_KIND, 0],
+		SLOT_BOOT_SOLE: [boots.r * sole, boots.g * sole, boots.b * sole, LEATHER_KIND, 0],
+		SLOT_INSIDE: [lin.r * deep, lin.g * deep, lin.b * deep, CLOTH_KIND, 0],
 	}
-	return FineBody.variant(_id_of(w), pal)
 
 
 static func hat_id(id: String) -> String:
@@ -89,7 +173,7 @@ static func hat_id(id: String) -> String:
 ## His hat's plates, put in Data.armor once (the head's coarse cells it covers: tools/gen_wizard_head.py "plates").
 ## A hat_ piece: cosmetic (Fighter._cosmetic: it stops nothing, weighs nothing), but knocked off by a blow as a plate is.
 static func kit(w: Node) -> Array:
-	var id := _id_of(w)
+	var id := hat_of(w)
 	var hid := hat_id(id)
 	if not Data.armor.has(hid):
 		var t := FineHead.giant_template("wizard_" + id)
@@ -103,13 +187,21 @@ static func kit(w: Node) -> Array:
 ## The hat's felt: the robe's colour, darker (docs/style: the hat is the robe's).
 static func hat_color(w: Node) -> Color:
 	var robe_: Color = w.get("robe")
+	var l := look_of(w)
+	if not l.is_empty():
+		robe_ = LookData.color("felt", String(l.felt), l)
 	return robe_.darkened(Tuning.f("wizard.hat_darken"))
 
 
+static func band_color(w: Node) -> Color:
+	var l := look_of(w)
+	if not l.is_empty():
+		return LookData.color("band", String(l.band), l)
+	return hex(String((identity(_id_of(w)).get("hat", {}) as Dictionary).get("band_hex", "#8f8a76")))
+
+
 static func dress(w: Node) -> void:
-	var id := _id_of(w)
-	var band := hex(String((identity(id).get("hat", {}) as Dictionary).get("band_hex", "#8f8a76")))
-	var h := WizardHat.put_on(w, id, hat_color(w), band)
+	var h := WizardHat.put_on(w, hat_of(w), hat_color(w), band_color(w))
 	w.set("hat", h)
 	w.set("hands", put_hands(w))
 
@@ -127,7 +219,7 @@ static func put_hands(w: Node) -> Dictionary:
 	var b: Dictionary = (FineBody.template().get("builds", {}) as Dictionary).get(_id_of(w), {})
 	var hd: Dictionary = b.get("hands", {})
 	var mat := StandardMaterial3D.new()
-	mat.albedo_color = hex(String(identity(_id_of(w)).get("skin_hex", "#d8b49a")))
+	mat.albedo_color = skin_color(w)
 	mat.roughness = Tuning.f("wizard.hand_roughness")
 	var sides := Tuning.i("wizard.hand_sides")
 	for side in ["R", "L"]:

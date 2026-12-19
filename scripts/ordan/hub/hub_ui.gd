@@ -299,8 +299,9 @@ func fade_to(alpha: float, s: float) -> Tween:
 
 # ================================================================================================ the pause overlay
 
-## Open the pause overlay with `list` ([id, label (catalog key or a language's own name)]).
-func open_pause(list: Array, which := "main") -> void:
+## Open the pause overlay with `list` ([id, label (catalog key or a language's own name)]); `heading` (a catalog key):
+## one line above the column (a question: "Leave the duel? It counts as a loss.").
+func open_pause(list: Array, which := "main", heading := "") -> void:
 	close_pause()
 	paused = true
 	menu = which
@@ -331,6 +332,9 @@ func open_pause(list: Array, which := "main") -> void:
 	col.position = Vector2(vs.x * 0.04 + colw * 0.12, vs.y * 0.2)
 	col.size = Vector2(colw * 0.76, 0)
 	root.add_child(col)
+	if heading != "":
+		var hl := _label(Loc.t(heading), Tuning.f("hub.menu_px"), INK, true, colw * 0.76)
+		col.add_child(hl)
 	var first: Button = null
 	for it in list:
 		var b := _menu_button(String(it[1]), String(it[0]), colw * 0.76)

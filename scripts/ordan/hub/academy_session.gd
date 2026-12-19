@@ -4,6 +4,9 @@ extends Node
 ## found in its great hall, and back. It owns the screen layer (HubUI) and the academy's keys (HubInput) and swaps the
 ## scene under them: the hub (AcademyHub) or the duel (the Duelling Courtyard, a local duel against the academy's
 ## stand-in until matchmaking and bots exist). The pause overlay works in both.
+## The boot flow (docs/style/title_and_maker.md 1): the first run (no "look" in the save) goes LANGUAGE -> TITLE[Start]
+## -> MAKER (the robing room) -> COURT; later runs TITLE[Continue] -> the last place. Pause > Quit comes back to the
+## title (a duel asks first and forfeits). The title and the maker are its `overlay`: HubInput hands them the keys.
 
 var headless := true
 var scene: Node3D                # AcademyHub or Courtyard
@@ -15,14 +18,36 @@ var focus: HubSpot
 var card_for: HubSpot            # the spot whose card is up
 var _card_forced := false
 var _busy := false
+var boot := "hub"                # how it opened: "hub", "boot", "title", "maker", "first_run"
+var state := ""                  # "language", "title", "maker", "hub", "duel"
+var first_run := false
+var overlay: Node                # TitleScreen or LookMaker while one is up (HubInput hands it the keys)
+var title: TitleScreen
+var maker: LookMaker
+var theme: ThemePlayer
+var _place_t := 0.0
 
 
-static func start(parent: Node, headless_: bool) -> AcademySession:
+## `boot_`: "hub" (straight into the academy: --hub), "boot" (the boot flow: no arguments), "title" (the title even on
+## a first-run save: --title), "maker" (the robing room with the maker open: --maker), "first_run" (--first-run).
+static func start(parent: Node, headless_: bool, boot_ := "hub") -> AcademySession:
 	var s := AcademySession.new()
 	s.name = "AcademySession"
 	s.headless = headless_
+	s.boot = boot_
 	parent.add_child(s)
 	return s
+
+
+## The player's look: the save's (cleaned, migrated), or the default (nothing written: 1.1).
+static func saved_look() -> Dictionary:
+	var v: Variant = Save.get_value("look", null)
+	return LookData.migrate(v) if v is Dictionary else LookData.default_look()
+
+
+## The first run is decided by one thing: the save has no "look" (1.1).
+static func is_first_run() -> bool:
+	return not (Save.get_value("look", null) is Dictionary)
 
 
 func _ready() -> void:
@@ -33,23 +58,216 @@ func _ready() -> void:
 	input = HubInput.new()
 	input.session = self
 	add_child(input)
-	var arrive := "court"
+	if boot != "hub":
+		ui.fade_to(0.0, Tuning.f("title.hub_fade_s"))     # (the black opening onto the academy: 1.5)
+	match boot:
+		"boot":
+			first_run = is_first_run()
+			open_title(first_run)
+		"first_run":
+			first_run = true
+			open_title(true)
+		"title":
+			first_run = is_first_run()
+			open_title(false)
+		"maker":
+			first_run = false
+			_hub_bare()
+			open_maker(false)
+		_:
+			open_hub(arrive_place())
+
+
+## Where Continue (and --hub) arrives: the pause's "Arrive" choice; "left" (the default) is the saved last place.
+static func arrive_place() -> String:
 	var st = Save.get_value("settings", {})
-	if st is Dictionary and str(st.get("arrive", "court")) == "hall":
-		arrive = "hall"
-	open_hub(arrive)
+	var pick := str(st.get("arrive", "left")) if st is Dictionary else "left"
+	if pick == "court" or pick == "hall":
+		return pick
+	var place := str(Save.get_value("hub_place", "court"))
+	return place if AcademyHub.ARRIVALS.has(place) else "court"
 
 
 func open_hub(arrive: String) -> void:
 	_drop_scene()
-	var hub := AcademyHub.open(self, headless, arrive)
+	var hub := AcademyHub.open(self, headless, arrive, true, saved_look())
+	_wire_hub(hub)
+	state = "hub"
+
+
+func _wire_hub(hub: AcademyHub) -> void:
 	hub.ui = ui
 	hub.duel_requested.connect(_to_duel)
 	hub.book_toggled.connect(_on_book)
+	hub.maker_requested.connect(_on_mirror)
 	scene = hub
 	in_hub = true
 	move_child(input, -1)
 	move_child(ui, -1)
+
+
+## The academy with no player wizard (the title's backdrop, the maker's room before he is built).
+func _hub_bare() -> AcademyHub:
+	if scene is AcademyHub and is_instance_valid(scene):
+		(scene as AcademyHub).drop_player()
+		return scene as AcademyHub
+	_drop_scene()
+	var hub := AcademyHub.open(self, headless, "court", false)
+	_wire_hub(hub)
+	return hub
+
+
+# ================================================================================================ the title (1, 2)
+
+## The title over the live academy; `language_first`: the language pick before it (the first run only).
+func open_title(language_first: bool) -> void:
+	_close_overlay()
+	var hub := _hub_bare()
+	hub.leave_queue()
+	ui.show_prompt("")
+	ui.show_card("", "")
+	if theme == null or not is_instance_valid(theme):
+		theme = ThemePlayer.make(self)
+	title = TitleScreen.make(self, hub, first_run, language_first)
+	title.chosen.connect(_on_title)
+	title.language_chosen.connect(_on_language)
+	overlay = title
+	state = "language" if language_first else "title"
+	if not headless:
+		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+
+
+func _on_language(code: String) -> void:
+	var st = Save.get_value("settings", {})
+	var d: Dictionary = st if st is Dictionary else {}
+	d["language"] = code
+	Save.set_value("settings", d)
+	Loc.apply(code)
+	state = "title"
+	if title != null:
+		title.show_title()
+
+
+func _on_title(id: String) -> void:
+	match id:
+		"start":
+			_title_to_maker()
+		"continue":
+			_title_to_hub()
+		"settings":
+			title.settings_opened()
+			open_pause("settings")
+		"quit":
+			# Back to the title (1.1): in the hub at once; a duel asks first and counts as a loss.
+			if in_hub:
+				ui.close_pause()
+				quit_to_title()
+			else:
+				open_pause("quit_duel")
+		"quit_yes":
+			ui.close_pause()
+			quit_to_title()
+
+
+func _title_to_maker() -> void:
+	if _busy:
+		return
+	_busy = true
+	await ui.fade_to(1.0, Tuning.f("hub.fade_s")).finished
+	_close_overlay()
+	open_maker(true)
+	ui.fade_to(0.0, Tuning.f("hub.fade_s"))
+	_busy = false
+
+
+func _title_to_hub() -> void:
+	if _busy:
+		return
+	_busy = true
+	if theme != null and is_instance_valid(theme):
+		theme.duck()
+	await ui.fade_to(1.0, Tuning.f("hub.fade_s")).finished
+	_close_overlay()
+	var hub := scene as AcademyHub
+	hub.spawn_player(arrive_place(), saved_look())
+	state = "hub"
+	if not headless:
+		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+	ui.fade_to(0.0, Tuning.f("hub.fade_s"))
+	_busy = false
+
+
+func _close_overlay() -> void:
+	if title != null and is_instance_valid(title):
+		title.close()
+	title = null
+	if maker != null and is_instance_valid(maker):
+		maker.close()
+	maker = null
+	overlay = null
+
+
+# ================================================================================================ the maker (5)
+
+## The maker on the robing dais: the player's wizard rebuilt there in his look; `first` = the first run (Done only).
+func open_maker(first: bool) -> void:
+	var hub := scene as AcademyHub
+	ui.show_prompt("")
+	ui.show_card("", "")
+	maker = LookMaker.make(self, hub, saved_look(), first)
+	maker.applied.connect(_on_applied)
+	maker.cancelled.connect(_on_cancelled)
+	overlay = maker
+	state = "maker"
+
+
+## [E] at the mirror: a short fade, then the maker on the dais.
+func _on_mirror() -> void:
+	if _busy or overlay != null:
+		return
+	_busy = true
+	await ui.fade_to(1.0, Tuning.f("hub.fade_s") * 0.5).finished
+	open_maker(false)
+	ui.fade_to(0.0, Tuning.f("hub.fade_s") * 0.5)
+	_busy = false
+
+
+func _on_applied(look: Dictionary) -> void:
+	Save.set_value("look", look)
+	LookNet.send_mine(0, look)
+	maker = null
+	overlay = null
+	var hub := scene as AcademyHub
+	if first_run:
+		# Done: the arrival in the court (the arch's shimmer), in the look he made.
+		first_run = false
+		_busy = true
+		await ui.fade_to(1.0, Tuning.f("hub.fade_s")).finished
+		if theme != null and is_instance_valid(theme):
+			theme.duck()
+		hub.respawn_player(look, "court")
+		Save.set_value("hub_place", "court")
+		ui.fade_to(0.0, Tuning.f("hub.fade_s"))
+		_busy = false
+	else:
+		hub.attach_controls()
+	state = "hub"
+	if not headless:
+		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+
+
+func _on_cancelled() -> void:
+	var hub := scene as AcademyHub
+	var look := saved_look()
+	maker = null
+	overlay = null
+	if hub.wizard == null or not is_instance_valid(hub.wizard) or LookData.build_key(hub.wizard.look) != LookData.build_key(look):
+		hub.respawn_player(look, "dais_robing")
+	else:
+		hub.attach_controls()
+	state = "hub"
+	if not headless:
+		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
 
 func _drop_scene() -> void:
@@ -87,9 +305,18 @@ func use() -> void:
 
 
 func _process(_dt: float) -> void:
-	if not in_hub or scene == null or not is_instance_valid(scene) or ui.paused:
+	if not in_hub or scene == null or not is_instance_valid(scene) or ui.paused or overlay != null:
 		return
 	var hub := scene as AcademyHub
+	if hub.wizard == null:
+		return
+	# The last place (1.3): saved when he passes an arrival point.
+	_place_t -= _dt
+	if _place_t <= 0.0:
+		_place_t = 0.5
+		var place := hub.place_near()
+		if place != "" and place != str(Save.get_value("hub_place", "")):
+			Save.set_value("hub_place", place)
 	if hub.book_open:
 		return
 	var s := hub.pick_spot()
@@ -132,10 +359,13 @@ func _to_duel(mode: String) -> void:
 	_busy = true
 	duel_mode = mode
 	Sfx.ui("whoosh", 0.4)
+	if theme != null and is_instance_valid(theme):
+		theme.fade(false, Tuning.f("hub.fade_s"))
 	await ui.fade_to(1.0, Tuning.f("hub.fade_s")).finished
 	_drop_scene()
 	scene = Courtyard.open(self, headless)
 	in_hub = false
+	state = "duel"
 	move_child(input, -1)
 	move_child(ui, -1)
 	ui.fade_to(0.0, Tuning.f("hub.fade_s"))
@@ -149,6 +379,8 @@ func back_to_academy() -> void:
 	_busy = true
 	await ui.fade_to(1.0, Tuning.f("hub.fade_s")).finished
 	open_hub("dais_" + duel_mode if duel_mode != "" else "court")
+	if theme != null and is_instance_valid(theme):
+		theme.fade(true, Tuning.f("hub.fade_s"))
 	ui.fade_to(0.0, Tuning.f("hub.fade_s"))
 	_busy = false
 
@@ -167,9 +399,12 @@ func open_pause(which := "main") -> void:
 				list.append(["arrive", _arrive_label()])
 			else:
 				list.append(["forfeit", "Forfeit"])
-			list.append(["quit", "Quit"])
+			list.append(["quit", "Quit to the title"])
 		"settings":
 			list.append(["language", "Language"])
+			list.append(["back", "Back"])
+		"quit_duel":
+			list.append(["quit_yes", "Forfeit the duel"])
 			list.append(["back", "Back"])
 		"language":
 			for l in Loc.LANGS:
@@ -180,7 +415,7 @@ func open_pause(which := "main") -> void:
 			list.append(["back", "Back"])
 	if not ui.pause_action.is_connected(_on_pause):
 		ui.pause_action.connect(_on_pause)
-	ui.open_pause(list, which)
+	ui.open_pause(list, which, "Leave the duel? It counts as a loss." if which == "quit_duel" else "")
 	ui.show_prompt("")
 	if not headless:
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
@@ -188,8 +423,8 @@ func open_pause(which := "main") -> void:
 
 func _arrive_label() -> String:
 	var st = Save.get_value("settings", {})
-	var hall: bool = st is Dictionary and str(st.get("arrive", "court")) == "hall"
-	return "Arrive in the great hall" if hall else "Arrive in the court"
+	var pick := str(st.get("arrive", "left")) if st is Dictionary else "left"
+	return {"hall": "Arrive in the great hall", "court": "Arrive in the court"}.get(pick, "Arrive where I left")
 
 
 func pause_back() -> void:
@@ -197,12 +432,17 @@ func pause_back() -> void:
 		close_pause()
 	elif ui.menu == "language":
 		open_pause("settings")
+	elif ui.menu == "settings" and title != null and is_instance_valid(title):
+		close_pause()
 	else:
 		open_pause("main")
 
 
 func close_pause() -> void:
 	ui.close_pause()
+	if title != null and is_instance_valid(title):
+		title.settings_closed()      # (the title's Settings: back to its menu, the mouse stays)
+		return
 	if not headless:
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
@@ -231,9 +471,10 @@ func _on_pause(id: String) -> void:
 				(scene as AcademyHub).leave_queue()
 			close_pause()
 		"arrive":
+			# Three-way (1.3): where I left -> the court -> the great hall -> where I left.
 			var st = Save.get_value("settings", {})
 			var d: Dictionary = st if st is Dictionary else {}
-			d["arrive"] = "court" if str(d.get("arrive", "court")) == "hall" else "hall"
+			d["arrive"] = {"left": "court", "court": "hall", "hall": "left"}.get(str(d.get("arrive", "left")), "left")
 			Save.set_value("settings", d)
 			open_pause("main")
 		"forfeit":
@@ -242,4 +483,33 @@ func _on_pause(id: String) -> void:
 			close_pause()
 			back_to_academy()
 		"quit":
-			get_tree().quit()
+			# Back to the title (1.1): in the hub at once; a duel asks first and counts as a loss.
+			if in_hub:
+				ui.close_pause()
+				quit_to_title()
+			else:
+				open_pause("quit_duel")
+		"quit_yes":
+			ui.close_pause()
+			quit_to_title()
+
+
+## Pause > Quit: the title again. From the hub, the same live academy (his place saved, his wizard gone); from a duel,
+## a forfeit and the academy rebuilt behind a fade.
+func quit_to_title() -> void:
+	if _busy:
+		return
+	_busy = true
+	if in_hub and scene is AcademyHub:
+		var place := (scene as AcademyHub).place_near()
+		if place != "":
+			Save.set_value("hub_place", place)
+	else:
+		await ui.fade_to(1.0, Tuning.f("hub.fade_s")).finished
+		_drop_scene()
+		ui.fade_to(0.0, Tuning.f("hub.fade_s"))
+	first_run = is_first_run()
+	open_title(false)
+	if theme != null and is_instance_valid(theme) and not theme.playing:
+		theme.fade(true, Tuning.f("title.theme_fade_s"))
+	_busy = false
