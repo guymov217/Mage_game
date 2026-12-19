@@ -15,7 +15,11 @@ extends Node
 ##   first blow takes off nothing (stage one), a cut or a blast (a fire Burst by the forearm: shreds held on, the next spell's
 ##   blast takes it off); deep-cut is measured where the blow lands;
 ## - a trap (can_sever false) never takes off the head, a forearm or a hand, however often it cuts; its blasts never blow a
-##   forearm to nothing; a hand blown away counts as lost;
+##   forearm, nor the hand at its end, to nothing; its fire never takes off a limb a player struck before; its blasts at both
+##   wrists never end the round; the second stage is a blow (one Burst on two forearms struck before takes one at most,
+##   then or later);
+## - the head comes off at the 70-degree limit of the neck slant (wizard.neck_tilt_max_deg) tilted front to back, and at 65
+##   slanting down (steeper down, the plane through his neck runs up through his skull: it splits the head, DESIGN's envelope);
 ## - the same blows in two courtyards come out the same, voxel for voxel.
 
 var t
@@ -155,7 +159,7 @@ func _ev(s: Dictionary, jj: float, can_sever := true) -> HitEvent:
 	ev.school = "ice"
 	ev.point = p.global_transform * (s.lp as Vector3)
 	ev.velocity = (b * (s.v as Vector3)) * SPEED
-	ev.edge = b * (s.e as Vector3)
+	SpellHits.set_edge(ev, b * (s.e as Vector3))
 	ev.mass_kg = jj / SPEED
 	ev.can_sever = can_sever
 	return ev
@@ -291,7 +295,7 @@ func test_every_part_off_at_three_angles_along_the_cut_onto_flesh_and_bone() -> 
 ## The head at the neck, at slants the three-angle test does not try (the plane tilted front to back, steep slants down and
 ## up, from the front): off within MAXB, never on the first blow, the cut along the blow, bone at both ends, he is dead and
 ## his neck bleeds. Two wizards a courtyard, one slant each.
-const HEAD_SLANTS := ["tilt30", "tilt45", "tilt60", "obl45", "obl50", "obl60", "up30", "up60", "front", "obl20"]
+const HEAD_SLANTS := ["tilt30", "tilt45", "tilt60", "obl45", "obl50", "obl60", "up30", "up60", "front", "obl20", "obl65", "tilt70"]
 func test_head_off_at_any_slant() -> void:
 	var k := 0
 	while k < HEAD_SLANTS.size():
@@ -345,7 +349,7 @@ func test_head_off_is_death_and_ends_the_round() -> void:
 	ev.school = "ice"
 	ev.point = at
 	ev.velocity = (hb * Vector3(1, 0, 0)) * SPEED
-	ev.edge = hb * Vector3(0, 0, 1)
+	SpellHits.set_edge(ev, hb * Vector3(0, 0, 1))
 	ev.mass_kg = J / SPEED
 	var res := SpellHits.apply(ev, fa, tor)
 	t.eq(String(res.get("part_name", "")), "head", "a cut at his neck from the trunk's side cuts his neck")
@@ -392,12 +396,14 @@ func test_one_spell_severs_one_part_and_one_blow_none() -> void:
 			var b := p.global_transform.basis.orthonormalized()
 			ev.point = p.global_transform * (s.lp as Vector3)
 			ev.velocity = (b * (s.v as Vector3)) * SPEED
-			ev.edge = b * (s.e as Vector3)
+			SpellHits.set_edge(ev, b * (s.e as Vector3))
 			p.hp = 1000.0
 			c.hits.push(ev, f, p)
 		await _steps(10)
 		counts.append(int((cs[0].p as VoxelPart).severed) + int((cs[1].p as VoxelPart).severed))
-	t.eq(counts, [1, 2], "one spell takes off one part of two ready to come off; two spells take both")
+	await _steps(120)
+	counts.append(int((c.wizards[0] as Wizard).f.by_name["forearmL"].severed) + int((c.wizards[0] as Wizard).f.by_name["forearmR"].severed))
+	t.eq(counts, [1, 2, 1], "one spell takes off one part of two ready to come off (and the other stays on after it); two spells take both")
 	# One huge first blow on a whole part takes nothing off: the first stage only.
 	var fa := (c.wizards[0] as Wizard).f
 	for slot in [["thigh", "R"], ["head", ""]]:
@@ -442,8 +448,34 @@ func test_one_spell_severs_one_part_and_one_blow_none() -> void:
 		c.hits.push_area(ev, fa)
 		await _steps(60)
 		if k == 0:
-			t.check(not fo.severed and fo.alive_count > 0, "one blast leaves the forearm on him, in shreds (%d of %d voxels, severed %s, upper %s, stage_two %s)" % [fo.alive_count, fo.fx.size(), str(fo.severed), str((fa.by_name["upperArmR"] as VoxelPart).severed), str(fo.has_meta("stage_two"))])
+			t.check(not fo.severed and fo.alive_count > 0, "one blast leaves the forearm on him, in shreds (%d of %d voxels, severed %s, upper %s)" % [fo.alive_count, fo.fx.size(), str(fo.severed), str((fa.by_name["upperArmR"] as VoxelPart).severed)])
 	t.check(fo.severed, "the next spell's blast takes it off")
+	await _close(c)
+	# The second stage is a blow, not a licence a part keeps: two forearms each struck past the first stage before (a cut,
+	# then a tap), one fire Burst on both: one comes off by it, and the other does not come off on its own after it (the
+	# joint check, the fire eating on) with no blow of its own.
+	c = await _open(73)
+	fa = (c.wizards[0] as Wizard).f
+	var two := [_setup(fa, "fore", "L", "across"), _setup(fa, "fore", "R", "across")]
+	for s: Dictionary in two:
+		_strike(s, 30.0)
+	await _steps(GAP)
+	for s: Dictionary in two:
+		_strike(s, 4.0)
+	await _steps(GAP)
+	var fl2: VoxelPart = two[0].p
+	var fr2: VoxelPart = two[1].p
+	var fwd: Vector3 = fa.torso.global_transform.basis.z.normalized()
+	var burst := HitEvent.new()
+	burst.kind = "blunt"
+	burst.school = "fire"
+	burst.point = (fl2.global_position + fr2.global_position) * 0.5 + fwd * 0.25
+	burst.velocity = -fwd * SPEED
+	burst.mass_kg = 400.0 / SPEED
+	burst.radius_m = 1.6
+	c.hits.push_area(burst, fa)
+	await _steps(200)
+	t.check(int(fl2.severed) + int(fr2.severed) <= 1, "one Burst on two forearms struck before takes off one at most, then or later (L %s R %s)" % [str(fl2.severed), str(fr2.severed)])
 	await _close(c)
 
 
@@ -460,7 +492,7 @@ func test_traps_never_sever() -> void:
 	t.check((cs[1].p as VoxelPart).fracture >= 1 and (cs[2].p as VoxelPart).fracture >= 1, "a trap breaks: the forearms' bones are broken")
 	await _close(c)
 	# A trap's blast right on a forearm, again and again: never severed, never blown to nothing (shreds of it stay on him);
-	# a hand blown away so counts as lost all the same (Fighter.hand_off), with no sever.
+	# its far end, the hand, is never blown away to nothing (Fighter._blast_spare): a trap never leaves him a hand short.
 	c = await _open(61)
 	f = (c.wizards[0] as Wizard).f
 	var fo: VoxelPart = f.by_name["forearmR"]
@@ -476,7 +508,53 @@ func test_traps_never_sever() -> void:
 		SpellHits.apply(ev, f, fo, 300.0, fo.global_position)
 		await _steps(GAP)
 	t.check(not fo.severed and fo.alive_count >= int(Tuning.f("wizard.blast_keep_share") * fo.fx.size()), "a trap's blasts never blow a forearm off nor to nothing (%d of %d left)" % [fo.alive_count, fo.fx.size()])
-	t.check(f.hand_off("R") == f._end_gone(fo), "a hand blown away by a trap is lost, though nothing was severed (hand gone %s)" % str(f._end_gone(fo)))
+	t.check(not f._end_gone(fo), "a trap's blasts never blow his hand away to nothing (%d of %d left)" % [fo.alive_count, fo.fx.size()])
+	await _close(c)
+	# A trap's FIRE blasts on a forearm a player struck past the first stage before: burnt, never taken off (not by the burn,
+	# nor by the joint check after it).
+	c = await _open(71)
+	f = (c.wizards[0] as Wizard).f
+	var sf := _setup(f, "fore", "R", "across")
+	_strike(sf, 30.0)
+	await _steps(GAP)
+	_strike(sf, 4.0)
+	await _steps(GAP)
+	fo = sf.p
+	for k in 3:
+		var ev := HitEvent.new()
+		ev.kind = "blunt"
+		ev.school = "fire"
+		ev.point = fo.global_position
+		ev.velocity = Vector3.DOWN * SPEED
+		ev.mass_kg = 300.0 / SPEED
+		ev.radius_m = 0.6
+		ev.heat = 1.0
+		ev.can_sever = false
+		SpellHits.apply(ev, f, fo, 300.0, fo.global_position)
+		await _steps(GAP)
+	await _steps(400)
+	t.check(not fo.severed, "a trap's fire on a forearm struck before never takes it off (%d of %d left)" % [fo.alive_count, fo.fx.size()])
+	await _close(c)
+	# A trap's blasts at both his wrists: his hands are broken, not gone, and the round goes on.
+	c = await _open(77)
+	f = (c.wizards[0] as Wizard).f
+	for sd in ["L", "R"]:
+		var fw: VoxelPart = f.by_name["forearm" + sd]
+		var sw := _setup(f, "hand", sd, "across")
+		var at: Vector3 = fw.global_transform * (sw.c as Vector3)
+		for k in 3:
+			var ev := HitEvent.new()
+			ev.kind = "blunt"
+			ev.school = "fire"
+			ev.point = at
+			ev.velocity = Vector3.DOWN * SPEED
+			ev.mass_kg = 300.0 / SPEED
+			ev.radius_m = 0.6
+			ev.can_sever = false
+			SpellHits.apply(ev, f, fw, 300.0, at)
+			await _steps(GAP)
+	await _steps(150)
+	t.check(not f.hand_off("L") and not f.hand_off("R") and not c.rules.over, "a trap's blasts at both hands do not end the round (hands off %s %s, over %s %s)" % [str(f.hand_off("L")), str(f.hand_off("R")), str(c.rules.over), c.rules.cause])
 	await _close(c)
 
 
@@ -504,3 +582,18 @@ func test_same_blows_same_cuts() -> void:
 		runs.append(trace)
 		await _close(c)
 	t.eq(runs[2], runs[1], "the same cuts in two courtyards take the same voxels, blow by blow")
+
+
+## The blood's look a wizard's game sets (wizard.blood_drop_k, blood_red) reaches the drops drawn, even when Fx made its
+## meshes and materials before (a game with a screen makes them as Fx starts, Fx.warm).
+func test_blood_look_reaches_the_drawing() -> void:
+	Fx.set_blood(1.0, 0.0, Color(0, 0, 0, 0))
+	Fx.warm()
+	var c := await _open(13)
+	var mesh := Fx._draw_mesh("blood")
+	var want: float = float((Fx.KINDS["blood"]["size"] as Array)[0]) * Tuning.f("wizard.blood_drop_k")
+	t.check(mesh is BoxMesh and absf((mesh as BoxMesh).size.x - want) < 1e-5, "the blood drops drawn at the wizard's size (%s, want %.4f)" % [str((mesh as BoxMesh).size if mesh is BoxMesh else mesh), want])
+	var br := Tuning.arr("wizard.blood_red")
+	var g := (Fx._process_mat("blood").color_ramp as GradientTexture1D).gradient if Fx._process_mat("blood").color_ramp is GradientTexture1D else null
+	t.check(g != null and absf(g.get_color(0).r - float(br[0])) < 1e-3, "the blood thrown is the wizard's red")
+	await _close(c)

@@ -4,7 +4,7 @@ extends Node
 ## headless, for each part (head at the neck, upper arm, forearm, hand = the forearm's far end past the wrist, thigh, shin,
 ## foot = the shin's far end past the ankle; both sides), each cut angle (across from the side, oblique 30 and 60 degrees,
 ## along from above and from below, across from behind) and each kind of hit:
-##   ice     a cutting HitEvent (kind "cut", school ice, its edge line in HitEvent.edge) through SpellHits.apply
+##   ice     a cutting HitEvent (kind "cut", school ice, its edge line in the event's meta: SpellHits.set_edge) through SpellHits.apply
 ##   air     the same through the air school (an air blade: spell.cut_hardness_min)
 ##   edge    the same blow given straight to Fighter.apply_hit with "axis" = the spell's edge line (what a Wrecksmith weapon
 ##           hands it: the cut plane holds the edge and the blow's direction) - the physics layer's own answer
@@ -263,7 +263,7 @@ func _hit_dict_for(kind: String, p: VoxelPart, at_w: Vector3, v_w: Vector3, e_w:
 	ev.mass_kg = J / SPEED
 	ev.can_sever = can_sever
 	if kind in ["ice", "air"]:
-		ev.edge = e_w   # (the spell's own edge line: HitEvent.edge)
+		SpellHits.set_edge(ev, e_w)   # (the spell's own edge line: SpellHits.set_edge)
 	return [ev, SpellHits.hit_dict(ev, p)]
 
 

@@ -50,6 +50,24 @@ const BLOOD_KINDS := ["blood", "spurt", "stream", "drip"]
 static var blood_drop_k := 1.0
 static var blood_glow := 0.0
 static var blood_red := Color(0, 0, 0, 0)
+## (Ordan) Set the blood's look (blood_drop_k, blood_glow, blood_red) and let go of what was made of it before (warm() makes
+## every kind's mesh and material once, with the values of the time: set after it, they were never drawn). Made again now
+## if the rest is warm already.
+static func set_blood(drop_k: float, glow: float, red: Color) -> void:
+	if is_equal_approx(drop_k, blood_drop_k) and is_equal_approx(glow, blood_glow) and red.is_equal_approx(blood_red):
+		return
+	blood_drop_k = drop_k
+	blood_glow = glow
+	blood_red = red
+	for kind in BLOOD_KINDS:
+		_draw_meshes.erase(kind)
+		_process_mats.erase(kind)
+		if _warm:
+			_process_mat(kind).get_rid()
+			var mesh := _draw_mesh(kind)
+			if mesh is PrimitiveMesh and (mesh as PrimitiveMesh).material != null:
+				(mesh as PrimitiveMesh).material.get_rid()
+
 static func warm() -> void:
 	if _warm:
 		return

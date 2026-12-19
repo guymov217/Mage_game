@@ -75,10 +75,21 @@ static func hit_dict(ev: HitEvent, part: VoxelPart, J := -1.0, face: Variant = n
 	return h
 
 
-## A cut's edge line (world, square to `dir`): the HitEvent's own, else level and across the way it flies (a blade spun
-## flat), else, flying straight up or down, across the world's X (the plane then holds X and the fall).
+## A cut's edge line (world): the line of the blade that made it, which with the way it flies holds the cut's plane. Kept
+## on the event object (its meta "edge", as "severed_part" and "touched" are), never a field of the HitEvent contract: the
+## host works the hit out, so it need not go over the wire. ZERO (or none): across the way it flies (edge_line).
+static func set_edge(ev: HitEvent, e: Vector3) -> void:
+	ev.set_meta(&"edge", e)
+
+static func edge_of(ev: HitEvent) -> Vector3:
+	return ev.get_meta(&"edge", Vector3.ZERO)
+
+
+## A cut's edge line (world, square to `dir`): the HitEvent's own (edge_of), else level and across the way it flies (a blade
+## spun flat), else, flying straight up or down, across the world's X (the plane then holds X and the fall).
 static func edge_line(ev: HitEvent, dir: Vector3) -> Vector3:
-	var e := ev.edge - dir * ev.edge.dot(dir)
+	var e0 := edge_of(ev)
+	var e := e0 - dir * e0.dot(dir)
 	if e.length() > 0.001:
 		return e.normalized()
 	e = dir.cross(Vector3.UP)

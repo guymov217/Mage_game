@@ -9681,14 +9681,16 @@ func apply_hit(part: VoxelPart, hit: Dictionary) -> Dictionary:
 	# (A weapon's: the teeth of a bite are where they close, already in the limb.)
 	if not detached and hit.get("weapon", false):
 		lp = _to_flesh(part, lp, ld, V * S * 1.2, V * S * 3.0)
+	# (Ordan) A spell's blade that comes down the gash an earlier one opened goes on from its floor, as a sword's edge does in a
+	# cut already made: met where it stopped last time, a steep cut through the side of the head stopped in the air, short of
+	# the neck, the blades after it cutting nothing (_blade_to_flesh).
+	elif not detached and not sever_rules.is_empty() and type == "edge":
+		lp = _blade_to_flesh(part, lp, ld)
 	# (Ordan) Severing takes two stages (DESIGN "כריתה דורשת שני שלבים", every part now): what this blow would take off
 	# comes off only if the part was broken, hanging or deep-cut where this blow lands before it (_stage_one); else it is
 	# held on (_hold_on). A blast is no exception: one that blows a whole limb to shreds leaves it on him, broken, for the
 	# next blow to take off.
 	var stage_ok := sever_rules.is_empty() or detached or _stage_one(part, lp)
-	# (A player's blow on a part past the first stage: from now on what is torn or burnt off it may come off, _torn_off.)
-	if not sever_rules.is_empty() and stage_ok and not detached and not bool(hit.get("nosever", false)):
-		part.set_meta("stage_two", true)
 	# A blast (a thunder pot, powder, Vulcan's fire) meets the armour on the whole side of him turned
 	# to it, not at one spot: every plate there is worn by it as hard as it was where the plate sits,
 	# and blown off worn through; right against it they all go (user: the pots did no harm to armour,
@@ -10295,7 +10297,10 @@ func apply_hit(part: VoxelPart, hit: Dictionary) -> Dictionary:
 		_nosever = {"lp": lp, "J": J} if bool(hit.get("nosever", false)) or not stage_ok else {}
 		if not stage_ok:
 			res.stage_one = true   # (the first of the two stages: what would come off is held on, broken)
+		# (Ordan: what comes off him comes off by this blow, while it is worked out, and by no other time: _sever_ok.)
+		_sever_ok = _nosever.is_empty()
 		break_loose(part, res, hit.dir, detached)
+		_sever_ok = false
 		_nosever = {}
 		if part != torso and part.integrity < SHED_BELOW:
 			shed_armor(part, hit.dir)
@@ -10751,6 +10756,12 @@ func _check_flaps(res: Dictionary) -> void:
 ## left on a thin strip hangs; a head that comes off whole (comes_off_whole) cut through across
 ## it falls as it was, the cut in it.
 var _nosever := {}   # (Ordan) set while a "nosever" blow is worked out: {lp, J} of the blow (apply_hit)
+## (Ordan) True only while a blow that may sever is worked out (apply_hit: a player's blow past the first stage, not a trap's,
+## not a spell's that has taken a part off already). The second stage is a blow, not a licence a part keeps: nothing comes
+## off a wizard between blows - not by the joint check (_check_joints: a joint blown or burnt away), not by fire eating a
+## limb to shreds (_torn_off), not by a strip tearing as it swings (_tear_off). What would come off so hangs on him until
+## the next such blow takes it (DESIGN "כריתה דורשת שני שלבים"; one spell severs at most one part; traps never sever).
+var _sever_ok := false
 func break_loose(part: VoxelPart, res: Dictionary, dir: Vector3, detached := false) -> void:
 	if not _nosever.is_empty():
 		_hold_on(part, res, dir, detached)
@@ -10887,6 +10898,24 @@ func _stage_one(part: VoxelPart, lp: Vector3) -> bool:
 			lost += 1
 	return float(lost) >= float(sever_rules.get("stage_lost_share", 0.0)) * float(part.fx.size()) / layers
 
+## (Ordan) `lp` moved along the blade's way `ld` to just before the first live voxel within half a voxel of that line (a
+## gash's floor), if that is more than a voxel in: else as it was.
+func _blade_to_flesh(part: VoxelPart, lp: Vector3, ld: Vector3) -> Vector3:
+	var vfs := part.vf * part.part_scale
+	var lps := part.local_positions()
+	var al := part.alive
+	var best := INF
+	for i in lps.size():
+		if al[i] == 0:
+			continue
+		var d: Vector3 = lps[i] - lp
+		var along := d.dot(ld)
+		if along < -0.5 * vfs or along >= best:
+			continue
+		if (d - ld * along).length_squared() <= 0.36 * vfs * vfs:
+			best = along
+	return lp + ld * (best - vfs * 0.5) if best != INF and best > vfs else lp
+
 ## Whether head-local `lp` is in his neck: the head's rows within neck_band_m of its joint.
 func _in_neck_band(lp: Vector3) -> bool:
 	var ax: int = head._root_axis()[0]
@@ -10924,18 +10953,71 @@ func _limb_end(part: VoxelPart, lump: PackedInt32Array) -> bool:
 			return true
 	return false
 
-## (Ordan) A blast's crater `remove` on limb `part` that may not come off by it (stage one, or a trap's): the voxels farthest
-## from the blast's point `bp` are spared until blast_keep_share of the limb is left (fewer than _torn_off's TORN_LEFT,
-## so a player's next blast tears the shreds off).
+## (Ordan) A blast's crater `remove` on limb `part` that may not come off by it (stage one, or a trap's): voxels are spared
+## until blast_keep_share of the limb is left (fewer than _torn_off's TORN_LEFT, so a player's next blast tears the shreds
+## off). Spared first: the limb's far end (the hand of a forearm, the foot of a shin: _end_gone's layers), so a blast that
+## may not sever never leaves him a hand or a foot short - that is a sever by another name, and both hands lost end the
+## round (DESIGN: a trap breaks, it never severs, and never ends a round by itself); then its bone (the broken shaft it hangs
+## by); then the voxels farthest from the blast's point `bp`.
 func _blast_spare(part: VoxelPart, remove: Array, bp: Vector3) -> Array:
 	var keep := ceili(float(sever_rules.get("blast_keep_share", 0.0)) * float(part.fx.size()))
 	var over := keep - (part.alive_count - remove.size())
-	if over <= 0:
+	var lose_end := _end_lost(part, remove)
+	if over <= 0 and not lose_end:
 		return remove
+	if lose_end:
+		over = maxi(over, ceili(0.5 * float(keep)))   # (a hand's worth of it, not one voxel)
 	var lps := part.local_positions()
+	var endk := _end_layers(part)
+	var rank := func(i: int) -> int:
+		return 0 if _in_end(part, i, endk) else (1 if part.bone[i] else 2)
 	var by := remove.duplicate()
-	by.sort_custom(func(x, y): return (lps[x] - bp).length_squared() < (lps[y] - bp).length_squared())
-	return by.slice(0, maxi(0, by.size() - over))
+	by.sort_custom(func(x, y):
+		var rx: int = rank.call(x)
+		var ry: int = rank.call(y)
+		if rx != ry:
+			return rx > ry
+		return (lps[x] - bp).length_squared() < (lps[y] - bp).length_squared())
+	# (The last `over` of `by` are spared: the end first. At least one of the end's voxels is, if the crater has them all.)
+	var cut := maxi(0, by.size() - over)
+	while _end_lost(part, by.slice(0, cut)) and cut > 0:
+		cut -= 1
+	return by.slice(0, cut)
+
+## (Ordan) The far-end layers of limb `p` that are its hand or foot: [axis, from-root flag, layer count k] (_end_gone).
+func _end_layers(p: VoxelPart) -> Array:
+	if p.def.get("ca") == null:
+		return []
+	var ra: Array = p._root_axis()
+	var ax: int = ra[0]
+	var n: int = [p.grid.x, p.grid.y, p.grid.z][ax]
+	return [ax, bool(ra[1]), n, maxi(1, ceili(float(sever_rules.get("end_gone_share", 0.25)) * float(n)))]
+
+func _in_end(p: VoxelPart, i: int, e: Array) -> bool:
+	if e.is_empty():
+		return false
+	var c: int = p.fx[i] if int(e[0]) == 0 else (p.fy[i] if int(e[0]) == 1 else p.fz[i])
+	return (c < int(e[3])) if bool(e[1]) else (c >= int(e[2]) - int(e[3]))
+
+## (Ordan) Whether taking `remove` off limb `p` leaves nothing of its far end (the hand, the foot) where some is left now.
+func _end_lost(p: VoxelPart, remove: Array) -> bool:
+	if p == torso or p == head:
+		return false
+	var e := _end_layers(p)
+	if e.is_empty():
+		return false
+	var gone := {}
+	for i in remove:
+		gone[int(i)] = true
+	var had := false
+	var al := p.alive
+	for i in al.size():
+		if al[i] == 0 or not _in_end(p, i, e):
+			continue
+		had = true
+		if not gone.has(i):
+			return false
+	return had
 
 ## (Ordan) Whether a cut at head-local `lp` with plane normal `n` (edge x way) goes across his neck wherever it landed on
 ## the head: its plane passes through the neck's core (the middle of the neck band, on the neck's line) and is tilted no
@@ -10948,7 +11030,9 @@ func _through_neck(lp: Vector3, n: Vector3) -> bool:
 	var ax: int = head._root_axis()[0]
 	var A := Vector3.ZERO
 	A[ax] = 1.0
-	if absf(n.dot(A)) < cos(deg_to_rad(float(sever_rules.get("neck_tilt_max", 70.0)))):
+	# (The limit itself is in: a slant of exactly neck_tilt_max is across the neck whichever way the blade came, its plane
+	# built from the blade's line and way in floats a hair either side of it.)
+	if absf(n.dot(A)) < cos(deg_to_rad(float(sever_rules.get("neck_tilt_max", 70.0)) + 0.25)):
 		return false
 	var band := float(sever_rules.get("neck_band_m", 0.0))
 	var c: Vector3 = head.ca + A * (band * 0.5 + head.vf * head.part_scale * 0.5)
@@ -11048,8 +11132,8 @@ func _neck_through(before: int) -> PackedInt32Array:
 	return out
 
 ## (Ordan) Whether his hand on `side` is off: cut off at the wrist (the forearm's end: _limb_end) or with the arm above it,
-## or gone without being cut off: blown or burnt away to nothing at the forearm's end while held on him (a trap's blast,
-## _hold_on: lost, though it was never severed and counts as no sever).
+## or gone to nothing at the forearm's end without being cut off (burnt away; a blast that may not sever never leaves it at
+## nothing, _blast_spare, so a trap alone never ends a round by his hands).
 func hand_off(side: String) -> bool:
 	if not arm.has(side):
 		return true
@@ -11094,9 +11178,9 @@ static var torn_off_on := true
 func _torn_off(part: VoxelPart) -> bool:
 	if not torn_off_on or part == torso or part == head or part.severed or part.missing or part.prosthetic != "" or part.parent_part == null or not part.has_meta("torn_ok"):
 		return false
-	# (Ordan: two stages: shreds a blast or a fire left of a limb that was whole come off only by a player's blow on it after
-	# that (apply_hit's "stage_two"), never by the fire eating on or the same blast: DESIGN "כריתה דורשת שני שלבים".)
-	if not sever_rules.is_empty() and not part.has_meta("stage_two"):
+	# (Ordan: two stages: shreds a blast or a fire left of a limb come off only while a blow that may sever is worked out on
+	# him (_sever_ok), never by the fire eating on, nor a trap's fire: DESIGN "כריתה דורשת שני שלבים".)
+	if not sever_rules.is_empty() and not _sever_ok:
 		return false
 	return float(part.alive_count) <= TORN_LEFT * float(part.fx.size())
 
@@ -11143,9 +11227,9 @@ func _drop_unheld(part: VoxelPart, res: Dictionary) -> void:
 		return
 	for ch in part.child_parts.duplicate():
 		if is_instance_valid(ch) and not ch.severed and not ch.missing and not part.holds_child(ch):
-			# (Ordan: a limb whose joint one blast blew away still hangs on him by the shreds of it, until a blow on it past the
-			# first stage: two stages, DESIGN "כריתה דורשת שני שלבים".)
-			if not sever_rules.is_empty() and not ch.has_meta("stage_two"):
+			# (Ordan: a limb whose joint was blown or burnt away still hangs on him by the shreds of it, until a blow that may
+			# sever (_sever_ok) - and that blow takes off one part, no more: DESIGN "כריתה דורשת שני שלבים".)
+			if not sever_rules.is_empty() and (not _sever_ok or not (res.get("severed", []) as Array).is_empty()):
 				continue
 			var all := PackedInt32Array()
 			for i in ch.fx.size():
@@ -11286,7 +11370,7 @@ func _tear_off(part: VoxelPart) -> void:
 	if tl == null:
 		return
 	# (Ordan: a limb one blow left hanging by a strip does not tear itself off swinging: the next blow takes it, two stages.)
-	if not sever_rules.is_empty() and not part.has_meta("stage_two"):
+	if not sever_rules.is_empty() and not _sever_ok:
 		return
 	var strip := []
 	for i in part.fx.size():

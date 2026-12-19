@@ -1637,11 +1637,16 @@ static func _color(p: VoxelPart, s: int, j: int) -> Color:
 			# (Ordan: a wizard's robe over the voxel soaks dark, it is not dyed blood red - a cut sleeve lay on the floor as a
 			# ring of red. CLAUDE.md: cloth damage never reads as a wound.)
 			if p.cloth_soak_reach > 0.0 and _cloth_cell(p, s):
-				return own.darkened(0.55 * t).lerp(Color(bl.r * k, bl.g * k, bl.b * k).linear_to_srgb(), 0.15 * t)
+				# (Its own hue kept, only darker: lerped toward the blood, a blue sleeve soaked read as a brown leather cuff.)
+				return own.darkened(0.5 * t).lerp(Color(bl.r * k, bl.g * k, bl.b * k).linear_to_srgb(), 0.04 * t)
 			return own.lerp(Color(bl.r * k, bl.g * k, bl.b * k).linear_to_srgb(), t)
 		var c := p.colors[j].srgb_to_linear()
 		return Color(c.r * k, c.g * k, c.b * k).linear_to_srgb()
 	return (fine.own as PackedColorArray)[s]
+
+## (Ordan) Whether part `p` is a wizard's limb, whose loose robe (sleeve, skirt) shows its lining from inside.
+static func lined(p: VoxelPart) -> bool:
+	return p.cloth_soak_reach > 0.0 and p.parent_part != null and not String(p.part_name).to_lower().ends_with("head")
 
 ## (Ordan) Whether fine voxel `s` of part `p` is painted as cloth (its build palette's kind 8: a wizard's robe).
 static func _cloth_cell(p: VoxelPart, s: int) -> bool:
@@ -1916,8 +1921,10 @@ static func inner_flesh_on(p: VoxelPart) -> void:
 	for k in ["mi", "far_mi", "jaw_mi"]:
 		var o = p.fine.get(k)
 		if o != null and is_instance_valid(o):
-			# (Ordan, a wizard's part: his robe's cloth seen from inside is its lining, voxel_body.gdshader: 2 added.)
-			(o as GeometryInstance3D).set_instance_shader_parameter("inner_flesh", INNER_FLESH + (2.0 if p.cloth_soak_reach > 0.0 else 0.0))
+			# (Ordan, a wizard's limb: his loose sleeve's and skirt's cloth seen from inside is its lining, voxel_body.gdshader: 2
+			# added. Not his trunk's: the robe there is fitted over him, the collar round his neck - cut through, it opens onto
+			# the flesh under it; with the lining his neck's stump read as a black trench, hollow.)
+			(o as GeometryInstance3D).set_instance_shader_parameter("inner_flesh", INNER_FLESH + (2.0 if lined(p) else 0.0))
 	# (A trunk wounded: up its neck what is seen is the underside of the head's skin as well.)
 	if p.parent_part == null and p.get_parent() != null:
 		for q in p.get_parent().get_children():
@@ -2365,7 +2372,7 @@ static func dangle_on(p: VoxelPart) -> void:
 	fine.far_mm = far
 	fine.far_mi = mi
 	if fine.get("inner_on", false):
-		mi.set_instance_shader_parameter("inner_flesh", INNER_FLESH + (2.0 if p.cloth_soak_reach > 0.0 else 0.0))
+		mi.set_instance_shader_parameter("inner_flesh", INNER_FLESH + (2.0 if lined(p) else 0.0))
 	fine.far_slot = fslot
 	fine.rows = rows
 	fine.ix = ix

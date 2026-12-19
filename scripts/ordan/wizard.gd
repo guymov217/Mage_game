@@ -58,14 +58,13 @@ var conduct: WandConduct      # his wand conducts the glyph while he draws (Wand
 static func stage(holder: Node, headless: bool) -> void:
 	if Combat.current == null or not is_instance_valid(Combat.current) or not Combat.current.is_inside_tree():
 		holder.add_child(Combat.new())
+	# (The blood a cut throws: drops no bigger than his fine voxels, brighter red, a touch lit, read at 12 m: Fx. Set before
+	# Fx is made - it makes its meshes and materials as it starts, with the values of the time - and made again if it was.)
+	var br := Tuning.arr("wizard.blood_red")
+	Fx.set_blood(Tuning.f("wizard.blood_drop_k"), Tuning.f("wizard.blood_glow"), Color(float(br[0]), float(br[1]), float(br[2])))
 	if Fx.current == null or not is_instance_valid(Fx.current) or not Fx.current.is_inside_tree():
 		holder.add_child(Fx.new(headless))
 	Physique.forced = PHYSIQUE
-	# (The blood a cut throws: drops no bigger than his fine voxels, brighter red, a touch lit, read at 12 m: Fx.)
-	Fx.blood_drop_k = Tuning.f("wizard.blood_drop_k")
-	Fx.blood_glow = Tuning.f("wizard.blood_glow")
-	var br := Tuning.arr("wizard.blood_red")
-	Fx.blood_red = Color(float(br[0]), float(br[1]), float(br[2]))
 
 
 ## A wizard standing at `at`, facing `face_to`, drawn as `identity_` (WizardLook: the adept, the scholar, the master) in a

@@ -201,7 +201,7 @@ func _strike(s: Dictionary) -> Dictionary:
 	ev.school = "ice"
 	ev.point = w[0]
 	ev.velocity = (w[1] as Vector3) * SPEED
-	ev.edge = w[2]
+	SpellHits.set_edge(ev, w[2])
 	ev.mass_kg = J / SPEED
 	var host: VoxelPart = s.host
 	var np_w: Vector3 = (w[2] as Vector3).cross(w[1]).normalized()
@@ -306,8 +306,11 @@ func _shots() -> void:
 		var f: Fighter = s.f
 		var faces := _faces(s)
 		var dist := 0.85 if s.slot in ["hand", "foot"] else (1.0 if s.slot in ["fore", "head"] else (1.2 if s.slot in ["upper", "shin"] else 1.5))
-		# (A leg's stump is under his skirt: the skirt is put out of the way for its stills, and back after.)
-		var hid := _robe_off(f) if s.slot in ["foot", "shin", "thigh"] else []
+		# (A leg's stump is under his skirt, an arm's under his sleeve: that cloth is put out of the way for its stills, and back
+		# after. Every other piece on the ground is put out of sight while this part's are taken: the severed head stood in
+		# front of a forearm's edge-on still, and three wizards' pieces lay in one pile.)
+		var hid := _robe_off(f) if s.slot in ["foot", "shin", "thigh"] else (_sleeve_off(f, s.side) if s.slot in ["hand", "fore", "upper"] else [])
+		var others := _others_hidden(s)
 		for k in 3:
 			if k == 2:
 				await _profile(s, nm)
@@ -326,6 +329,7 @@ func _shots() -> void:
 			if d.y < lo_y:
 				d.y = lo_y
 				d = d.normalized()
+			d = _clear_view(look, d, dk, s, k == 1)
 			_frame_on(look, d, dk, 0.0, 0.0)
 			# (The sheet's key light stands back and above, soft: close in, the white bone bloomed.)
 			key.position = look + (cam.position - look).normalized() * 1.8 + Vector3(0, 1.0, 0)
@@ -338,6 +342,8 @@ func _shots() -> void:
 				img.save_png(shot_dir.path_join(nm + ("_stump" if k == 0 else "_piece") + ".png"))
 		for hp: Array in hid:
 			FineBody.show_cells(hp[0], hp[1], true)
+		for o: Node3D in others:
+			o.visible = true
 		print("SHOT %s off=%d blows=%d state=%s" % [nm, int(s.off), int(s.blows), f.state])
 	# (The row as a whole, from the front and above.)
 	var mid := AT + Vector3(0, 0.9, 0)
@@ -349,6 +355,89 @@ func _shots() -> void:
 		im.save_png(shot_dir.path_join("sever_%s_row_%s.png" % [ang, OS.get_environment("ONLY").replace(",", "")]))
 	Physique.forced = ""
 	get_tree().quit(0)
+
+
+## The loose sleeve (cloth further than its build's shell_max off the box) of his arm on `side`, not drawn, for a still of
+## an arm's stump: [[part, the cells put away]], as _robe_off.
+func _sleeve_off(f: Fighter, side: String) -> Array:
+	var out := []
+	for pn in ["upperArm" + side, "forearm" + side]:
+		var a: VoxelPart = f.by_name.get(pn)
+		if a == null or not is_instance_valid(a) or a.severed or a.fine.is_empty():
+			continue
+		var gone: Dictionary = a.fine.get("gone", {})
+		var cells := []
+		for c in FineBody.loose_cloth(a):
+			if not gone.has(c):
+				cells.append(c)
+		FineBody.show_cells(a, cells, false)
+		out.append([a, cells])
+	return out
+
+
+## Every other case's piece (and what hangs on it) and every loose lump on the ground put out of sight for case `s`'s
+## stills: the Node3Ds hidden, to show again.
+func _others_hidden(s: Dictionary) -> Array:
+	var mine := {}
+	var q := [s.p]
+	while not q.is_empty():
+		var b: VoxelPart = q.pop_back()
+		mine[b] = true
+		for ch in b.child_parts:
+			if is_instance_valid(ch) and not mine.has(ch):
+				q.append(ch)
+	var out := []
+	for o: Dictionary in cases:
+		var p: VoxelPart = o.p
+		if o == s or not p.severed:
+			continue
+		var stack := [p]
+		while not stack.is_empty():
+			var b: VoxelPart = stack.pop_back()
+			if mine.has(b) or not b.visible:
+				continue
+			b.visible = false
+			out.append(b)
+			for ch in b.child_parts:
+				if is_instance_valid(ch):
+					stack.append(ch)
+	for ch in find_children("*", "Node3D", true, false):
+		if ch is Chunk and (ch as Node3D).visible:
+			(ch as Node3D).visible = false
+			out.append(ch)
+	return out
+
+
+## A way `d` (from `look`) for the camera at `dist` with nothing but the case's own part, its host or his trunk between it
+## and the cut face (a physics ray, from the camera to the face): else turned round him in steps (and up) until there is
+## (the sheet: the level foot's stump was filmed from inside his other leg). `piece`: the piece's face (only the piece may
+## be hit).
+func _clear_view(look: Vector3, d: Vector3, dist: float, s: Dictionary, piece: bool) -> Vector3:
+	var ok := {}
+	ok[(s.p as VoxelPart).get_rid()] = true
+	if not piece:
+		var host: VoxelPart = s.host
+		if host != null and is_instance_valid(host):
+			ok[host.get_rid()] = true
+	var space := get_world_3d().direct_space_state
+	var ex: Array[RID] = []
+	for b in find_children("*", "CollisionObject3D", true, false):
+		if not (b as Node3D).is_visible_in_tree():
+			ex.append((b as CollisionObject3D).get_rid())
+	for turn in [0.0, 30.0, -30.0, 60.0, -60.0, 90.0, -90.0, 130.0, -130.0, 180.0]:
+		for up in [0.0, 0.35]:
+			var w := d.rotated(Vector3.UP, deg_to_rad(turn))
+			w.y += up
+			w = w.normalized()
+			var from := look + w * dist
+			if from.y < 0.1:
+				continue
+			var rq := PhysicsRayQueryParameters3D.create(from, look - w * 0.02)
+			rq.exclude = ex
+			var hit := space.intersect_ray(rq)
+			if hit.is_empty() or ok.has((hit.collider as CollisionObject3D).get_rid()) or (hit.position as Vector3).distance_to(look) < 0.06:
+				return w
+	return d
 
 
 ## His loose robe below the waist (the skirt's shares on his trunk and his legs) not drawn, for a still of a leg's stump:
@@ -506,6 +595,48 @@ var _hold := -1.0
 var _end_at := -1.0
 
 
+## The head off (the video): the round's end is held on both cut ends. The fall followed first (as every part's); then the
+## stump on his shoulders, seen down along its cut (flesh round the top of the spine); then the head where it lies, its cut
+## face toward the camera (from low and to the side, if it lies face down), blood pooling at its neck. False: not yet.
+func _head_hold(s: Dictionary, w: Wizard, dt: float) -> bool:
+	if not _sweep.has("sev_rt"):
+		_sweep["sev_rt"] = _rt
+	var since := _rt - float(_sweep.sev_rt)
+	if since < 2.0:
+		return false
+	var fc := _faces(s)
+	if not _sweep.has("pool") and Fx.current != null:
+		_sweep["pool"] = true
+		var hf: Vector3 = (fc[1] as Array)[0]
+		Fx.current.pool(Vector3(hf.x, 0.01, hf.z), 0.22)
+		Fx.current.blood_at(Vector3(hf.x, 0.01, hf.z), 0.3)
+	var look: Vector3
+	var from: Vector3
+	var dist := 0.75
+	if since < 3.5:
+		look = (fc[0] as Array)[0]
+		var n: Vector3 = (fc[0] as Array)[1]
+		var front: Vector3 = w.f.torso.global_transform.basis.orthonormalized() * Vector3(0, 0, 1)
+		from = (n.normalized() + front * 0.45 + Vector3.UP * 0.3).normalized()
+		caption.text = "Both ends: the stump on his shoulders"
+	else:
+		look = (fc[1] as Array)[0]
+		var n: Vector3 = (fc[1] as Array)[1]
+		from = n.normalized()
+		if from.y < 0.2:
+			# (Lying cut face down or on its side: from low and to the side, onto the rim of the cut.)
+			from.y = 0.0
+			from = (from.normalized() if from.length() > 0.1 else Vector3(1, 0, 0)) + Vector3.UP * 0.35
+			from = from.normalized()
+		dist = 0.6
+		caption.text = "Both ends: the head, cut face up - flesh and the top of the spine"
+	if (look + from * dist).y < 0.12:
+		from.y += (0.12 - (look + from * dist).y) / dist
+		from = from.normalized()
+	_frame_on(look, from, dist, 5.0 / maxf(0.05, Engine.time_scale), dt)
+	return true
+
+
 func _blade_mesh() -> MeshInstance3D:
 	var mi := MeshInstance3D.new()
 	var bm := BoxMesh.new()
@@ -580,8 +711,10 @@ func _video(dt: float) -> void:
 	var way: Vector3 = wv[1]
 	way.y = 0.0
 	var from := front * 0.7 + out * 0.6 - way * 0.35 + Vector3.UP * (0.15 if s.slot in ["thigh", "shin", "foot"] else 0.35)
-	var dist := 1.7 if s.slot == "thigh" else 1.15
-	if p.severed:
+	var dist := 1.7 if s.slot == "thigh" else (1.5 if s.slot in ["foot", "shin"] else 1.15)
+	if p.severed and s.slot == "head" and _head_hold(s, w, dt):
+		pass
+	elif p.severed:
 		# (Off: the camera stays on the side it watched the cut from, steps back as the piece leaves the stump so both stay
 		# in frame, and keeps above the floor and out of him: it followed the middle of the two ends into his trunk and,
 		# with the head rolling away, under the floor.)
@@ -592,7 +725,16 @@ func _video(dt: float) -> void:
 		var mid := e0.lerp(e1, 0.5)
 		var side: Vector3 = (_sweep.cam0 as Vector3) - e0
 		side.y = maxf(side.y, 0.25 * side.length())
-		var want := e0 + side.normalized() * clampf(e0.distance_to(e1) * 1.4 + 0.8, dist, 3.4)
+		# (Both ends kept inside the frame: the camera backs off while either is near its edge - a forearm landed half out of the
+		# bottom of it.)
+		var vp := get_viewport().get_visible_rect().size
+		var edge := false
+		for e: Vector3 in [e0, e1]:
+			var sp := cam.unproject_position(e)
+			if cam.is_position_behind(e) or sp.x < vp.x * 0.1 or sp.x > vp.x * 0.9 or sp.y < vp.y * 0.12 or sp.y > vp.y * 0.85:
+				edge = true
+		_sweep["extra"] = minf(2.0, float(_sweep.get("extra", 0.0)) + (1.2 * dt / maxf(0.05, Engine.time_scale) if edge else 0.0))
+		var want := e0 + side.normalized() * (clampf(e0.distance_to(e1) * 1.4 + 0.8, dist, 3.4) + float(_sweep.extra))
 		var trunk: Vector3 = w.f.torso.global_position
 		var off := want - trunk
 		off.y = 0.0
@@ -630,6 +772,6 @@ func _video(dt: float) -> void:
 					sub.text += " - flesh and bone at both ends" + (" - he is dead, the round is over" if s.slot == "head" else "") + "  (slow motion)"
 					_slow_until = _rt + SLOW_S
 					Engine.time_scale = SLOW
-					_hold = t + (3.6 if s.slot == "head" else 2.4)
+					_hold = t + (4.4 if s.slot == "head" else 2.4)
 	if int(s.blows) >= 10 and _hold < 0.0:
 		_hold = t + 1.0
