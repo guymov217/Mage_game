@@ -1029,8 +1029,8 @@
     "cap_up_k": 0.35,
     "cap_fwd_k": 0.25,
     "e": [
-     0.95,
-     0.9,
+     0.75,
+     0.75,
      1.6
     ],
     "sheen": 0.8,
@@ -1236,7 +1236,7 @@
     "count": 12
    }
   },
-  "doc": "bible 4.3 ice = a beam of white-blue facet segments (0.1 m) that freeze where they touch (frost crawls out from the contact); 2.2 ice: still, crisp, straight; two-tone facets, hard dark edges, star glints that hang 0.4 s, vapour sinks; beam fix round 2 (the ladder, bible 2.3 step 2 = L* 74 +-4): the frost beam measured L* 57-66 (lab camera, sustain), the grey step of air (62-66) and telekinesis (58): the facets' energy body.e[0] 0.42 -> 1.1 lifts it to L* 72 with 0.3% over L* 95; the accent cap body.e[1] 0.5 -> 0.9 only (at 1.1 the pale caps clipped: 5.7% over 95); beam fix round 3 (the critic: a smooth continuous laser with faint dashes beside it): the rod drawn over the shards read as one cyan bar, so rod.width_k 0.5 -> 0.3 and its energy 0.8 -> 0.5 (a thin core); the shards' pitch 0.13 -> 0.15 m (sheath.pk[0] with it) so a 0.05 m dark gap cuts every 0.1 m shard; the sheath hugs the shards (width_k 0.42 -> 0.3) and its rim and cut lines go dark (energy 0.55 -> 0.22: at 0.55 the edge colour glowed mid cyan and drew hollow wire boxes round the rod); with the rod thinner the shards carry the beam and it measured L* 78.9 (over the step's 78), so body.e[0] 1.1 -> 0.95",
+  "doc": "bible 4.3 ice = a beam of white-blue facet segments (0.1 m) that freeze where they touch (frost crawls out from the contact); 2.2 ice: still, crisp, straight; two-tone facets, hard dark edges, star glints that hang 0.4 s, vapour sinks; beam fix round 2 (the ladder, bible 2.3 step 2 = L* 74 +-4): the frost beam measured L* 57-66 (lab camera, sustain), the grey step of air (62-66) and telekinesis (58): the facets' energy body.e[0] 0.42 -> 1.1 lifts it to L* 72 with 0.3% over L* 95; the accent cap body.e[1] 0.5 -> 0.9 only (at 1.1 the pale caps clipped: 5.7% over 95); beam fix round 3 (the critic: a smooth continuous laser with faint dashes beside it): the rod drawn over the shards read as one cyan bar, so rod.width_k 0.5 -> 0.3 and its energy 0.8 -> 0.5 (a thin core); the shards' pitch 0.13 -> 0.15 m (sheath.pk[0] with it) so a 0.05 m dark gap cuts every 0.1 m shard; the sheath hugs the shards (width_k 0.42 -> 0.3) and its rim and cut lines go dark (energy 0.55 -> 0.22: at 0.55 the edge colour glowed mid cyan and drew hollow wire boxes round the rod); with the rod thinner the shards carry the beam and it measured L* 78.9 (over the step's 78), so body.e[0] 1.1 -> 0.75 and the cap e[1] 0.9 -> 0.75 (at 0.95 / 0.9 the reel's lab still measured 79.2)",
   "impl": true
  },
  "vfx.beam.school.telekinesis": {
