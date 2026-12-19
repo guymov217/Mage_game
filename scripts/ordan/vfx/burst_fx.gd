@@ -862,12 +862,14 @@ static func chunk_cubes(c: Dictionary, v: float, pal: VfxPalette) -> Array:
 
 
 ## A stone pebble or flake (earth's grit, data burst.solid.earth) in its own frame, -Z its point: a flake is a short line of
-## the finest voxels, a pebble a knot of one to three; shaded stone in the school's two greys and a dark edge.
+## the finest voxels, a pebble a knot of one to three; shaded stone in the school's stone grey, a step lighter
+## (burst.solid.earth.grit_light: a pebble in a dark robe must read) and a dark edge.
 static func grit_cubes(size_m: float, flake: bool, seed_: int, pal: VfxPalette) -> Array:
 	var r := RandomNumberGenerator.new()
 	r.seed = seed_
 	var sv := vox(0)
-	var cols := [pal.color("earth", "body"), pal.color("earth", "accent"), pal.color("earth", "edge")]
+	var stone := pal.color("earth", "matter")
+	var cols := [stone, stone.lightened(float((dict("burst.solid").earth as Dictionary).grit_light)), pal.color("earth", "edge")]
 	var out := []
 	var n := maxi(1, int(round(size_m / sv)))
 	if flake:
@@ -1180,7 +1182,13 @@ func _secondaries() -> void:
 	var aim := -basis.z
 	var sub := 0
 	for raw: Dictionary in value("burst.recipe." + school):
+		if solid and bool(raw.get("solid_skip", false)):
+			# (matter flung along the cone (earth's grit spray, water's specks and drops): with solid matter those are
+			# the swept pieces themselves; drawn particles would fly on through a body, so they are not drawn)
+			sub += 1
+			continue
 		var sp := FxRecipes.to_spec(raw, m, fx.pal, school, fx.desat)
+		sp.erase("solid_skip")
 		if sp.has("speed") and not bool(raw.get("world_up", false)):
 			sp["speed"] = (sp.speed as Vector2) * float(P.k)
 		var at := tip

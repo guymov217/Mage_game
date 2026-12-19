@@ -392,6 +392,11 @@
    "value": 512,
    "doc": "החלטות על פיזיקה והרס: חומר של קסם הוא מוצק (bookkeeping: the last pieces gone are kept this many for tests and probes to read what a cast did; nothing is drawn or swept)",
    "impl": true
+  },
+  "draw.cool_s": {
+   "value": 0.5,
+   "doc": "החלטות על פיזיקה והרס: חומר של קסם הוא מוצק (drawing: a piece's glowing cubes (a chunk's seam and core, a shard's glint) cool over this long after its first contact and are then plain matter of its own darkest colour: what lodges in him or lies at his feet reads as stone or ice, not as a spell still flying)",
+   "impl": true
   }
  },
  "schools": {

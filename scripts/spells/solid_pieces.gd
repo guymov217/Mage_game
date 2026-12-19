@@ -55,6 +55,7 @@ class Piece:
 	var state := FLY
 	var ground := false
 	var hits := 0                    # blows it made (only ever 0 or 1)
+	var hit_age := -1.0              # its age at its first contact (< 0: none yet; SolidDraw cools its glow from then, draw.cool_s)
 	var contacts := 0
 	var outcome := ""
 	var part: VoxelPart = null
@@ -352,6 +353,8 @@ func _contact(p: Piece, hit: Dictionary, dt: float) -> void:
 	var at: Vector3 = hit.point
 	p.contacts += 1
 	stats.contacts += 1
+	if p.hit_age < 0.0:
+		p.hit_age = p.age
 	var part := col as VoxelPart
 	var body := part != null and part.fighter is Fighter and is_instance_valid(part.fighter)
 	var pv := Vector3.ZERO
@@ -569,6 +572,7 @@ func _lodge(p: Piece, part: VoxelPart, at: Vector3, dir: Vector3, res: Dictionar
 				"mass_kg": p.mass_kg * rest_len / p.size_m, "pos": at - dir * (tip - p.depth + rest_len * 0.5 + p.radius),
 				"vel": dir * rf("lodge.snap_fall_mps") + Vector3.UP * 0.0, "basis": p.basis, "cubes": p.cubes, "leading": p.leading})
 			q.hits = 1
+			q.hit_age = 0.0
 			q.state = LOOSE
 			# (its drawing: the original's from the break back; the piece's own z runs tail +S/2 .. point -S/2)
 			q.cut = Vector2(-p.size_m * 0.5 + tip, p.size_m * 0.5)
@@ -744,6 +748,7 @@ func _shatter(p: Piece, at: Vector3, n: Vector3, speed: float, res: Dictionary) 
 		var q := spawn({"mat": into, "school": p.school, "form": p.form, "cast": p.cast, "size_m": s, "mass_kg": p.mass_kg / float(k),
 			"pos": at + n * (p.radius + 0.01) + d * 0.02, "vel": d * v, "cubes": p.cubes, "leading": p.leading})
 		q.hits = 1
+		q.hit_age = 0.0
 		q.state = LOOSE
 		q.draw_s = s / maxf(p.size_m, 0.001)
 		q.outcome = "shard"

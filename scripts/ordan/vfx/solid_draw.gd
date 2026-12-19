@@ -10,6 +10,8 @@ extends VoxelShape
 var src: SolidPieces = null
 var drawn := 0                      # cubes drawn last frame (budget probes)
 var drawn_lodged := 0
+var cool_s := maxf(0.01, float(SolidMatter.rule("draw.cool_s")))
+var _dark := {}                     # piece id -> the darkest of its matter colours
 
 
 static func attach(holder: Node, pieces: SolidPieces) -> SolidDraw:
@@ -24,6 +26,24 @@ static func attach(holder: Node, pieces: SolidPieces) -> SolidDraw:
 
 func _process(_dt: float) -> void:
 	redraw()
+
+
+## The darkest of a piece's own matter colours (what its glowing cubes cool to), by piece id (its look never changes).
+func darkest(p: SolidPieces.Piece) -> Color:
+	if _dark.has(p.id):
+		return _dark[p.id]
+	var best := Color(0.2, 0.2, 0.2)
+	var lum := INF
+	for c: Array in p.cubes:
+		if float(c[3]) <= 0.0:
+			var col: Color = c[2]
+			if col.get_luminance() < lum:
+				lum = col.get_luminance()
+				best = col
+	if _dark.size() > 512:
+		_dark.clear()
+	_dark[p.id] = best
+	return best
 
 
 func redraw() -> void:
@@ -44,6 +64,9 @@ func redraw() -> void:
 			continue
 		var x := src.world_xform(p, true)
 		var k := p.draw_s * (p.fade if p.fade < 1.0 else 1.0)
+		# (after its first contact its glow cools, draw.cool_s: then its glowing cubes are matter of its darkest colour)
+		var u := clampf((p.age - p.hit_age) / cool_s, 0.0, 1.0) if p.hit_age >= 0.0 else 0.0
+		var dark := darkest(p) if u > 0.0 else Color.BLACK
 		for c: Array in p.cubes:
 			var lp: Vector3 = c[0]
 			if lp.z < p.cut.x or lp.z > p.cut.y:
@@ -52,6 +75,13 @@ func redraw() -> void:
 			var row := c.duplicate()
 			row[0] = x * (lp * k)
 			row[1] = float(c[1]) * k
+			if u > 0.0 and float(c[3]) > 0.0:
+				if u >= 1.0:
+					row[2] = dark
+					row[3] = 0.0
+					row[4] = 1.0
+				else:
+					row[3] = float(c[3]) * (1.0 - u)
 			out.append(row)
 	drawn = out.size()
 	set_cubes(out)
