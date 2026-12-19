@@ -303,6 +303,14 @@ func drive_input() -> Dictionary:
 	var local := Quaternion(Vector3.UP, f.yaw).inverse() * move_world
 	inp.mx = local.x
 	inp.mz = local.z
+	# What a rune's control takes from him (data/runes.json statuses: takes): ice's root takes his step and his dodge.
+	var taken := RuneTrap.takes(f)
+	if taken.has("step"):
+		inp.mx = 0.0
+		inp.mz = 0.0
+	if taken.has("dodge"):
+		inp.erase("jump")
+		inp.erase("dash")
 	if aim_point is Vector3:
 		var side := wand_side()
 		var mk := wand_mark(aim_point, side)

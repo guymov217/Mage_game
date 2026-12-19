@@ -16,6 +16,9 @@ const LANE_DX := 8.0
 const START_Z := -2.4          # the dummy starts here and walks +z onto the glyph at z = 0
 const WALK := 0.9              # (the VFX rune lab's walk: data/vfx_rune.json rune.lab.walk)
 const AFTER_S := 3.0           # followed this long after the push (the hold's end for ice and telekinesis)
+const STAGGER_STEP_M := 0.15   # a stagger's step: his feet move at least this (tests/test_ordan_knockback.gd's medium bolt)
+const ROOT_STRAY_M := 0.1      # ice's root: a walking foe's feet stay this close to where it froze them
+const DIR_DEG := 25.0          # a push within this of its dir spec
 
 var _stage: Node3D = null
 var _caster: Wizard = null
@@ -56,7 +59,7 @@ func _make_stage() -> Node3D:
 
 func _done() -> void:
 	Knockback.rune_ward_check = Callable()
-	RuneTrap.waiting.clear()
+	RuneTrap.reset()
 	if _stage != null:
 		_stage.queue_free()
 	_stage = null
@@ -93,10 +96,15 @@ func _round(specs: Array) -> Array:
 		tr.caster = _caster.f
 		tr.keep = true
 		L["trap"] = tr
-		L["m"] = {"burst_tick": -1, "release_tick": -1, "com": [], "vcom": [], "shinv": [], "yaw": [], "down": false, "legs0": _legs_alive(L.f)}
+		L["m"] = {"burst_tick": -1, "release_tick": -1, "push_tick": -1, "com": [], "vcom": [], "shinv": [], "yaw": [], "feet": [], "zone_vy": [],
+			"down": false, "down_after": false, "legs0": _legs_alive(L.f), "chunks0": Chunk.made}
 		var Lr: Dictionary = L
 		tr.burst.connect(func(_t, _i): Lr.m.burst_tick = (Lr.m.com as Array).size())
 		tr.released.connect(func(_t, _f, _i): Lr.m.release_tick = (Lr.m.com as Array).size())
+		tr.pushed.connect(func(_t, _f, _r): Lr.m.push_tick = (Lr.m.com as Array).size())
+		if bool(sp.get("dodge", false)):
+			# (he dashes out of the circle inside the warning beat: every part of him 3 m aside, as RuneTrap's rule 4 asks)
+			tr.tripped.connect(func(_t, f): (f as Fighter).teleport((f as Fighter).torso.global_position + Vector3(3.0, 0.0, 0.0)))
 		if not bool(sp.get("stand", false)):
 			(L.w as Wizard).move_world = Vector3(0, 0, WALK)
 	var ticks := 0
@@ -108,24 +116,37 @@ func _round(specs: Array) -> Array:
 		for L: Dictionary in lanes:
 			var f: Fighter = L.f
 			var tr: RuneTrap = L.trap
-			if tr.state != "wait":
-				(L.w as Wizard).move_world = Vector3.ZERO
 			var m: Dictionary = L.m
+			if tr.state != "wait" and not (bool((L.sp as Dictionary).get("keep_walking", false)) and int(m.release_tick) < 0):
+				(L.w as Wizard).move_world = Vector3.ZERO   # (he stops when it trips; keep_walking: he walks on through the hold)
+			if (L.sp as Dictionary).has("tear_at") and int(m.burst_tick) >= 0 and (m.com as Array).size() - int(m.burst_tick) == int(float(L.sp.tear_at) * 120.0):
+				# (an outside knockdown lands on the rooted man: a blast's push from the side)
+				Knockback._push(Knockback.current, f, Knockback.body_mass(f) * 4.0, Vector3(1, 0, 0), Vector3.ZERO, null, f.torso.global_position, false, null)
 			(m.com as Array).append(_com(f))
 			(m.vcom as Array).append(_vcom(f, f.parts))
 			(m.shinv as Array).append(_vcom(f, RuneTrap.shins_of(f)))
 			(m.yaw as Array).append(_yaw(f))
+			(m.feet as Array).append(RuneTrap.feet_of(f))
+			var zp: Array = tr.zone_parts(f)
+			(m.zone_vy as Array).append([_vcom(f, zp).y, f.torso.linear_velocity.y, _vcom(f, f.parts).y])
 			if OS.get_environment("RUNES_DEBUG") != "" and tr.school == "telekinesis" and int(m.burst_tick) >= 0 and (m.com as Array).size() % 12 == 0:
 				print("   TK t%d torso %.3f com %.3f shins %s state %s" % [(m.com as Array).size() - int(m.burst_tick), f.torso.global_position.y, _com(f).y, RuneTrap.feet_of(f), f.state])
 			if int(m.burst_tick) >= 0 and f.state == "down" and not bool(m.down):
 				m.down = true
 				m["down_s"] = float((m.com as Array).size() - int(m.burst_tick)) / 120.0
+			var after_t := int(m.release_tick) if int(m.release_tick) >= 0 else int(m.push_tick)
+			if after_t >= 0 and f.state == "down" and not (String(tr.spec.get("when", "")) == "release" and int(m.release_tick) < 0):
+				m.down_after = true   # (down after the push: a hang's own drop does not count)
 				if OS.get_environment("RUNES_DEBUG") != "":
 					print("   DOWN %s: %s" % [tr.school, f.fall_stack])
 			var end_tick := int(m.burst_tick)
 			if int(m.release_tick) >= 0:
 				end_tick = int(m.release_tick)
-			if end_tick < 0 or (m.com as Array).size() - end_tick < int(AFTER_S * 120.0) or (tr.state == "hold") or (String(tr.spec.get("when", "")) == "release" and int(m.release_tick) < 0):
+			if bool(tr.record.get("empty", false)):
+				end_tick = int(m.burst_tick)
+			elif end_tick < 0 or (m.com as Array).size() - end_tick < int(AFTER_S * 120.0) or (tr.state == "hold") or (String(tr.spec.get("when", "")) == "release" and int(m.release_tick) < 0):
+				all_done = false
+			if end_tick >= 0 and (m.com as Array).size() - end_tick < int(AFTER_S * 120.0):
 				all_done = false
 		if all_done:
 			break
@@ -183,13 +204,18 @@ func _measure(L: Dictionary) -> Dictionary:
 	var m: Dictionary = L.m
 	var com: Array = m.com
 	var b := int(m.burst_tick)
-	var r := {"school": tr.school, "size": tr.size, "tripped": b >= 0}
-	if b < 1:
+	var r := {"school": tr.school, "size": tr.size, "tripped": b >= 0, "empty": bool(tr.record.get("empty", false))}
+	var bodies: Array = tr.record.get("bodies", [])
+	r.bodies = bodies.size()
+	if b < 1 or bodies.is_empty():
 		return r
 	var rel := int(m.release_tick)
-	var p0 := b - 1 if rel < 0 else rel - 1   # (the tick before the push)
-	var vs: Array = m.shinv if tr.school == "blades" else m.vcom
+	var pt := int(m.push_tick) if int(m.push_tick) >= 1 else b
+	var p0 := pt - 1 if rel < 0 else rel - 1   # (the tick before the push: its blows have landed by then)
+	var vs: Array = m.vcom
 	var dv := _push_dv(vs, p0, float((tr.row.knock as Dictionary).get("push_s", 0.0)) if rel < 0 else 0.0, _vertical(tr.spec))
+	if OS.get_environment("RUNES_DEBUG") != "":
+		print("   %s/%d vcom around the push (p0 %d, burst %d): %s" % [tr.school, tr.size, p0, b, vs.slice(maxi(0, p0 - 1), p0 + 6)])
 	r.push = dv
 	r.push_mps = snappedf(dv.length(), 0.01)
 	var c0: Vector3 = com[b - 1]   # (rise, travel and turn from where he stood at the burst: a hold's lift counts)
@@ -204,8 +230,45 @@ func _measure(L: Dictionary) -> Dictionary:
 	r.travel = snappedf(Vector2(c1.x - c0.x, c1.z - c0.z).length(), 0.01)
 	r.turn = snappedf(turn, 1.0)
 	r.down = bool(m.down)
+	r.down_after = bool(m.down_after)
 	r.down_s = snappedf(float(m.get("down_s", -1.0)), 0.01)
-	var body: Dictionary = (tr.record.get("bodies", [{}]) as Array)[0]
+	# How far his feet stepped from where they stood at the push, in the 1.2 s after it (a stagger's step).
+	var fp := p0 if rel < 0 else rel - 1
+	var feet: Array = m.feet
+	var fstep := 0.0
+	if fp >= 0 and fp < feet.size():
+		var f0: Array = feet[fp]
+		for i in range(fp, mini(feet.size(), fp + 144)):
+			var fi: Array = feet[i]
+			for k in mini(f0.size(), fi.size()):
+				fstep = maxf(fstep, Vector2((fi[k] as Vector3).x - (f0[k] as Vector3).x, (fi[k] as Vector3).z - (f0[k] as Vector3).z).length())
+	r.feet_step = snappedf(fstep, 0.01)
+	# The hold: how far his feet and trunk strayed from where the root pinned them (push tick to release).
+	if rel >= 0 and pt >= 1 and pt < feet.size():
+		var h0: Array = feet[pt]
+		var stray := 0.0
+		for i in range(pt, mini(rel, feet.size())):
+			var fi: Array = feet[i]
+			for k in mini(h0.size(), fi.size()):
+				stray = maxf(stray, Vector2((fi[k] as Vector3).x - (h0[k] as Vector3).x, (fi[k] as Vector3).z - (h0[k] as Vector3).z).length())
+		r.hold_stray = snappedf(stray, 0.001)
+		var t0: Vector3 = com[pt]
+		var tmax := 0.0
+		for i in range(pt, mini(rel, com.size())):
+			tmax = maxf(tmax, Vector2((com[i] as Vector3).x - t0.x, (com[i] as Vector3).z - t0.z).length())
+		r.hold_com_stray = snappedf(tmax, 0.001)
+	# The column's zone: how far his zone's rise leads his trunk's in the first half of a spread push (fire's hem, water's soles).
+	var zv: Array = m.zone_vy
+	var lead := 0.0
+	var push_s := float((tr.row.knock as Dictionary).get("push_s", 0.0))
+	if rel < 0 and push_s > 0.0:
+		var n := 0
+		for i in range(pt, mini(zv.size(), pt + int(push_s * 60.0))):
+			lead += float(zv[i][0]) - float(zv[i][1])
+			n += 1
+		lead /= maxf(1.0, float(n))
+	r.zone_lead = snappedf(lead, 0.01)
+	var body: Dictionary = bodies[0]
 	r.statuses = body.get("statuses", [])
 	r.ward = bool(body.get("ward", false))
 	r.tier = int(body.get("tier", -1))
@@ -213,12 +276,27 @@ func _measure(L: Dictionary) -> Dictionary:
 	var rels: Array = tr.record.get("releases", [])
 	if not rels.is_empty():
 		r.hold = snappedf(float(rels[0].t), 0.01)
+		r.why = String(rels[0].why)
 		var pl: Dictionary = rels[0].plan
+		r.release_dv = float(pl.get("dv", 0.0))
 		if pl.has("tier"):
 			r.tier = int(pl.tier)
 	r.lost = int(m.legs0) - _legs_alive(f)
 	r.severed = f.parts.any(func(q): return is_instance_valid(q) and (q as VoxelPart).severed)
-	# The expected direction: the rune's way, resolved for where he stood at the burst.
+	# The pieces that came off him: the heaviest and the most voxels in one (Chunk.spawn; never a slab, never a limb).
+	var heavy := 0.0
+	var most := 0
+	for c in Chunk.all:
+		if is_instance_valid(c) and (c as Chunk).get_child_count() > 0:
+			var cp := (c as Chunk).global_position
+			var near_him := Vector2(cp.x - tr.global_position.x, cp.z - tr.global_position.z).length() < LANE_DX * 0.5
+			var mmi := (c as Chunk).get_child(0) as MultiMeshInstance3D
+			if near_him and mmi != null and mmi.multimesh != null:
+				heavy = maxf(heavy, (c as Chunk).mass)
+				most = maxi(most, mmi.multimesh.instance_count)
+	r.chunk_kg = snappedf(heavy, 0.001)
+	r.chunk_vox = most
+	# The expected direction: the rune's way, resolved for where he stood at the push.
 	var way := Vector3.ZERO
 	var tp: Vector3 = com[p0]
 	var ctr := tr.global_position
@@ -234,12 +312,14 @@ func _measure(L: Dictionary) -> Dictionary:
 	return r
 
 
-## The push the body took from tick `p0`: over 3 ticks for one impulse; for a push spread over `push_s` (fire's pillar, water's
+## The push the body took from tick `p0`: over the one tick it lands on for one impulse; for a push spread over `push_s` (fire's pillar, water's
 ## jet, both straight up) the change of velocity at the tick inside the spread (+ 6 ticks) where it is largest along `along`
 ## (the column's way), since a 3-tick window catches only its first sliver.
 static func _push_dv(vs: Array, p0: int, push_s: float, along := Vector3.ZERO) -> Vector3:
 	if push_s <= 0.0:
-		return (vs[mini(vs.size() - 1, p0 + 3)] as Vector3) - (vs[p0] as Vector3)
+		# (one impulse: the step it lands on. A man left standing has his support spring take the lift back on the next step,
+		# so a window of several steps measured a stagger's heave as flat)
+		return (vs[mini(vs.size() - 1, p0 + 1)] as Vector3) - (vs[p0] as Vector3)
 	var best := Vector3.ZERO
 	var best_k := -INF
 	for i in range(p0 + 1, mini(vs.size(), p0 + int(round(push_s * 120.0)) + 7)):
@@ -264,9 +344,11 @@ static func _vertical(spec: Dictionary) -> Vector3:
 func _line(r: Dictionary) -> String:
 	if not bool(r.get("tripped", false)):
 		return "%s/%d: NOT TRIPPED" % [r.school, r.size]
-	return "%-11s size %d: push %.2f m/s at %.0f deg off its dir, rise %.2f m, travel %.2f m, turn %.0f deg, tier %s%s, hold %.2f s, %s, %d leg voxels off%s" % [
-		r.school, r.size, r.push_mps, r.angle, r.rise, r.travel, r.turn, KnockbackModel.TIER_NAMES[maxi(0, int(r.tier))], (" (down at %.2f s)" % r.down_s) if r.down else "",
-		r.hold, r.statuses, r.lost, " SEVERED" if r.severed else ""]
+	if int(r.get("bodies", 0)) == 0:
+		return "%s/%d: tripped, burst EMPTY" % [r.school, r.size]
+	return "%-11s size %d: push %.2f m/s at %.0f deg off its dir, rise %.2f m, travel %.2f m, feet stepped %.2f m, turn %.0f deg, tier %s%s, hold %.2f s, %s, %d leg voxels off (largest piece %d voxels, %.3f kg)%s" % [
+		r.school, r.size, r.push_mps, r.angle, r.rise, r.travel, r.feet_step, r.turn, KnockbackModel.TIER_NAMES[maxi(0, int(r.tier))], (" (down at %.2f s)" % r.down_s) if r.down else "",
+		r.hold, r.statuses, r.lost, r.chunk_vox, r.chunk_kg, " SEVERED" if r.severed else ""]
 
 
 # ------------------------------------------------------------------------------------------------ the tests
@@ -278,53 +360,83 @@ func test_every_rune_its_own_effect_and_push() -> void:
 		return
 	var specs := []
 	for sc in MVP:
-		specs.append({"school": sc, "size": 1})
+		# (ice: he keeps walking through the hold; the root must hold his feet against his own step)
+		specs.append({"school": sc, "size": 1, "keep_walking": sc == "ice"})
 	var rs := await _round(specs)
 	await _done()
 	print("   runes, medium, plain cast, standing foe walking onto it:")
 	for r: Dictionary in rs:
-		print("   " + _line(r))
+		print("   " + _line(r) + ("  [zone lead %.2f m/s]" % r.zone_lead if r.has("zone_lead") and float(r.zone_lead) != 0.0 else ""))
 	var by := {}
 	for r: Dictionary in rs:
 		by[r.school] = r
-		t.check(bool(r.tripped), "%s: his step trips it" % r.school)
-		if not bool(r.tripped):
+		t.check(bool(r.tripped) and int(r.bodies) == 1, "%s: his step trips it and the burst catches him" % r.school)
+		if not bool(r.tripped) or int(r.bodies) == 0:
 			continue
 		var row := RuneTrap.row_of(String(r.school))
 		var kn: Dictionary = row.knock
-		t.check(float(r.angle) <= 25.0, "%s: pushed along its dir '%s' (%.1f deg off)" % [r.school, kn.dir, r.angle])
+		t.check(float(r.angle) <= DIR_DEG, "%s: pushed along its dir '%s' (%.1f deg off)" % [r.school, kn.dir, r.angle])
 		t.eq(KnockbackModel.TIER_NAMES[int(r.tier)], String(kn.tier_medium), "%s: the medium tier is the table's" % r.school)
-		if int(r.tier) >= KnockbackModel.DOWN:
-			t.check(bool(r.down), "%s: a %s takes him off his feet" % [r.school, KnockbackModel.TIER_NAMES[int(r.tier)]])
-		var want_st := (row.statuses as Array).map(func(s): return String(s.id))
-		t.eq(r.statuses, want_st, "%s: it leaves %s" % [r.school, want_st])
+		var why := _tier_body(r)
+		t.check(why == "", "%s: the body does what its tier says (%s)" % [r.school, why if why != "" else "ok"])
+		var want_st := _on_him(row)
+		t.eq(r.statuses, want_st, "%s: it leaves %s on him" % [r.school, want_st])
 		t.check(int(r.lost) > 0, "%s: voxels off his legs and feet (%d)" % [r.school, r.lost])
 		t.check(not bool(r.severed), "%s: nothing severed (traps never sever)" % r.school)
-	# The holds: ice roots him its 1.5 s, telekinesis hangs him its 0.8 s, then they push.
+	# The holds: ice roots him its 1.5 s while he keeps walking, telekinesis hangs him its 0.8 s, then they push.
 	if by.has("ice"):
+		print("   ice, walking on through the root: feet strayed %.3f m, trunk %.3f m" % [by.ice.get("hold_stray", -1.0), by.ice.get("hold_com_stray", -1.0)])
 		t.check(absf(float(by.ice.hold) - 1.5) <= 0.02, "ice: the boots frozen 1.5 s, then the crown shatters out (%.2f s)" % by.ice.hold)
+		t.check(float(by.ice.get("hold_stray", 9.0)) <= ROOT_STRAY_M, "ice: walking on through the root, his feet stay within %.2f m of where it froze them (%.3f m; trunk %.3f m)" % [ROOT_STRAY_M, by.ice.get("hold_stray", -1.0), by.ice.get("hold_com_stray", -1.0)])
 		t.check(float(by.ice.travel) < 0.9, "ice: rooted, he goes no further than a stagger after (%.2f m)" % by.ice.travel)
 	if by.has("telekinesis"):
 		t.check(absf(float(by.telekinesis.hold) - 0.8) <= 0.02, "telekinesis: hung 0.8 s, then thrown (%.2f s)" % by.telekinesis.hold)
-		t.check(float(by.telekinesis.rise) >= 0.2, "telekinesis: lifted by the ankle (%.2f m)" % by.telekinesis.rise)
+		t.check(float(by.telekinesis.rise) >= 0.4, "telekinesis: lifted clearly off the floor by the ankle (%.2f m)" % by.telekinesis.rise)
 		t.check((by.telekinesis.push as Vector3).z > 0.5, "telekinesis: thrown along the caster's aim (+z, %s)" % [by.telekinesis.push])
 	if by.has("blades"):
 		t.check(float(by.blades.turn) >= 30.0 and float(by.blades.travel) < 0.5, "blades: turns him on the spot (%.0f deg, %.2f m)" % [by.blades.turn, by.blades.travel])
+		t.check(float(by.blades.push_mps) <= 1.5, "blades: a stumble, his centre of mass under 1.5 m/s (%.2f)" % by.blades.push_mps)
+		t.check(int(by.blades.chunk_vox) <= Tuning.i("blades.rune_piece_max"), "blades: no piece bigger than %d voxels leaves his legs (%d, %.3f kg): never a slab of the leg" % [Tuning.i("blades.rune_piece_max"), by.blades.chunk_vox, by.blades.chunk_kg])
 	if by.has("air"):
 		for sc in by:
 			if sc != "air":
 				t.check(float(by.air.rise) > float(by[sc].rise), "air launches higher than %s (%.2f > %.2f)" % [sc, by.air.rise, by[sc].rise])
 	if by.has("fire") and by.has("water"):
 		t.check(float(by.water.rise) - float(by.fire.rise) >= 0.15, "water's geyser lifts him higher than fire's pillar (%.2f vs %.2f)" % [by.water.rise, by.fire.rise])
+		# DESIGN rule 3: two pushes alike land in different body zones: water lifts by the soles (his feet lead his trunk),
+		# fire by the hem and the legs in the robe.
+		t.check(float(by.water.zone_lead) > float(by.fire.zone_lead) + 0.1, "water lifts from the soles, fire from the hem: the zone leads his trunk by %.2f vs %.2f m/s" % [by.water.zone_lead, by.fire.zone_lead])
 	# Pairwise: no two the same in what the body does.
 	for i in rs.size():
 		for j in range(i + 1, rs.size()):
 			var a: Dictionary = rs[i]
 			var b: Dictionary = rs[j]
-			if not bool(a.tripped) or not bool(b.tripped):
+			if not bool(a.tripped) or not bool(b.tripped) or int(a.bodies) == 0 or int(b.bodies) == 0:
 				continue
 			var why := _differ(a, b)
 			t.check(why != "", "%s and %s differ in what they do to him (%s)" % [a.school, b.school, why if why != "" else "nothing measured"])
+
+
+## What a rune leaves on HIM (statuses "on": "floor" are the floor's: earth's standing spikes).
+func _on_him(row: Dictionary) -> Array:
+	var st: Dictionary = RuneTrap.data().statuses
+	return (row.statuses as Array).filter(func(s): return String((st.get(String(s.id), {}) as Dictionary).get("on", "")) != "floor").map(func(s): return String(s.id))
+
+
+## The body against the tier the model gave (empty: it agrees): a rock never takes him down; a stagger steps him (his feet
+## move STAGGER_STEP_M) and leaves him standing; a knockdown or a throw takes him off his feet.
+func _tier_body(r: Dictionary) -> String:
+	var tier := int(r.tier)
+	if tier == KnockbackModel.ROCK and bool(r.down_after):
+		return "a rock took him down"
+	if tier == KnockbackModel.STAGGER:
+		if bool(r.down_after):
+			return "a stagger took him down"
+		if float(r.feet_step) < STAGGER_STEP_M:
+			return "a stagger without a step (feet %.2f m)" % r.feet_step
+	if tier >= KnockbackModel.DOWN and not bool(r.down):
+		return "a %s left him on his feet" % KnockbackModel.TIER_NAMES[tier]
+	return ""
 
 
 ## What tells two measured runes apart (empty: nothing).
@@ -382,6 +494,14 @@ func test_push_grows_with_size() -> void:
 		t.check(int(s.tier) <= int(m.tier) and int(m.tier) <= int(g.tier) and int(g.tier) >= KnockbackModel.DOWN, "%s: tiers %s / %s / %s, great knocks down" % [sc, s.tier, m.tier, g.tier])
 		var kn: Dictionary = RuneTrap.row_of(sc).knock
 		t.eq([KnockbackModel.TIER_NAMES[int(s.tier)], KnockbackModel.TIER_NAMES[int(g.tier)]], [kn.tier_small, kn.tier_great], "%s: small and great tiers are the table's" % sc)
+		# The knockback depends on the rune at every size, not at medium only: its own direction, and the body does what the
+		# tier says (Guy: "שיהיה הדף תלוי בסוג הרונה").
+		for r: Dictionary in [s, m, g]:
+			t.check(float(r.angle) <= DIR_DEG, "%s size %d: pushed along its dir (%.1f deg off)" % [sc, r.size, r.angle])
+			var why := _tier_body(r)
+			t.check(why == "", "%s size %d: the body does what its tier says (%s)" % [sc, r.size, why if why != "" else "ok"])
+		# Voxels taken grow with the damage: a bigger rune never takes fewer.
+		t.check(int(s.lost) <= int(g.lost), "%s: voxels off at small <= at great (%d / %d / %d)" % [sc, s.lost, m.lost, g.lost])
 
 
 ## A Ward raised and aimed down (DESIGN rule 8): half the push (defense.ward_push) and what it leaves half as long
@@ -399,6 +519,8 @@ func test_ward_aimed_down_halves_it() -> void:
 	t.check(is_equal_approx(Knockback.rune_ward_k(null, 50.0), Tuning.f("defense.ward_push")) and Knockback.rune_ward_k(null, 30.0) == 1.0, "only pitched at least rune.ward_pitch_deg down")
 	t.check(int(rs[1].tier) < int(rs[0].tier), "a tier lower (%s vs %s; %.0f N s halved)" % [rs[1].tier, rs[0].tier, ep])
 	t.check(absf(float(rs[3].hold) - 0.5 * float(rs[2].hold)) <= 0.02, "ice's root half as long under the Ward (%.2f vs %.2f s)" % [rs[3].hold, rs[2].hold])
+	for r: Dictionary in rs:
+		t.check(float(r.angle) <= DIR_DEG, "%s%s: pushed along its dir (%.1f deg off)" % [r.school, " under the Ward" if r.ward else "", r.angle])
 
 
 ## The caster walks over his own rune: it waits (DESIGN rule 2); a foe after him trips it.
@@ -460,3 +582,147 @@ func test_deterministic() -> void:
 			continue
 		t.check(int(a.tier) == int(b.tier) and a.statuses == b.statuses and absf(float(a.hold) - float(b.hold)) <= 0.01, "%s: the same tier, statuses and hold" % MVP[i])
 		t.check(absf(float(a.push_mps) - float(b.push_mps)) <= 0.1 and absf(float(a.rise) - float(b.rise)) <= 0.03, "%s: the same push and rise (%.2f/%.2f m/s, %.2f/%.2f m)" % [MVP[i], a.push_mps, b.push_mps, a.rise, b.rise])
+
+
+## DESIGN rule 4: a dash or a leap started inside the warning beat lets the burst through him, and the rune ends empty. Here
+## the stepper is moved 3 m out of the circle on the trip (a dash), beside a plain lane.
+func test_a_dodge_in_the_warning_beat_lets_it_through() -> void:
+	if _skip("test_a_dodge_in_the_warning_beat_lets_it_through"):
+		return
+	var rs := await _round([{"school": "earth", "size": 1, "dodge": true}, {"school": "air", "size": 1, "dodge": true}, {"school": "earth", "size": 1}])
+	await _done()
+	for r: Dictionary in rs:
+		print("   " + _line(r))
+	for i in 2:
+		t.check(bool(rs[i].tripped) and bool(rs[i].empty) and int(rs[i].bodies) == 0, "%s: he dashed out in the warning beat, the burst caught nobody" % rs[i].school)
+	t.check(int(rs[2].bodies) == 1 and int(rs[2].lost) > 0, "the plain lane beside it is caught (%d bodies, %d voxels)" % [rs[2].bodies, rs[2].get("lost", 0)])
+
+
+## Ice: a knockdown from outside tears the root (params.tear_free_tier) and the crown still shatters out with its stored push
+## (DESIGN's ice row, data/runes.json: "when the root ends or is broken it shatters outward").
+func test_a_torn_root_still_shatters_out() -> void:
+	if _skip("test_a_torn_root_still_shatters_out"):
+		return
+	var rs := await _round([{"school": "ice", "size": 1, "tear_at": 0.5}, {"school": "ice", "size": 1}])
+	await _done()
+	for r: Dictionary in rs:
+		print("   %s  [released: %s after %.2f s, its push %.2f m/s]" % [_line(r), r.get("why", "-"), r.get("hold", -1.0), r.get("release_dv", -1.0)])
+	t.eq(String(rs[0].get("why", "")), "torn", "an outside knockdown tears the root")
+	t.check(float(rs[0].hold) < 1.0, "torn early (%.2f s)" % rs[0].hold)
+	t.check(float(rs[0].get("release_dv", 0.0)) > 0.0 and absf(float(rs[0].release_dv) - float(rs[1].get("release_dv", 0.0))) < 0.01, "the crown shatters out with the stored push either way (%.2f vs %.2f m/s)" % [rs[0].get("release_dv", 0.0), rs[1].get("release_dv", 0.0)])
+
+
+## DESIGN rule 13, the ledge rule: a glyph aimed 2 m from a 2 m drop is carved back along the line to its caster until no edge
+## is within rune.ledge_clear_m; a great air rune (the furthest throw) then launches its stepper at the edge, and the lip
+## (rune.ledge_lip_m) stops his trunk on the floor side.
+func test_no_rune_throws_anyone_off_the_map() -> void:
+	if _skip("test_no_rune_throws_anyone_off_the_map"):
+		return
+	_stage = Node3D.new()
+	_stage.name = "LedgeStage"
+	add_child(_stage)
+	Breakable.quiet = true
+	Wizard.stage(_stage, true)
+	Matter.attach(_stage)
+	HitQueue.attach(_stage)
+	Knockback.attach(_stage)
+	var edge := 3.0
+	for spec in [[Vector3(-30.0 + edge * 0.5, -0.5, 0.0), Vector3(60.0 + edge, 1.0, 30.0)], [Vector3(edge + 15.0, -2.5, 0.0), Vector3(30.0, 1.0, 30.0)]]:
+		var fl := StaticBody3D.new()
+		fl.collision_layer = VoxelPart.LAYER_WORLD
+		fl.collision_mask = 0
+		var cs := CollisionShape3D.new()
+		var bs := BoxShape3D.new()
+		bs.size = spec[1]
+		cs.shape = bs
+		fl.add_child(cs)
+		_stage.add_child(fl)
+		fl.position = spec[0]
+	var caster := Wizard.spawn(_stage, Vector3(-12, 0, 0), Vector3(10, 0, 0), Color(0.3, 0.3, 0.5), 0, "fire", "Caster", "adept")
+	await _steps(30)
+	var tr := RuneTrap.carve(_stage, "air", Vector3(edge - 2.0, 0, 0), 2, 1.0, caster.f, Vector3(1, 0, 0))
+	tr.keep = true
+	var gx := tr.global_position.x
+	t.check(gx <= edge - Tuning.f("rune.ledge_clear_m") + 0.01 and absf(tr.global_position.z) < 0.01, "carved back along the line to the caster: %.2f m from the edge (aimed 2 m from it)" % (edge - gx))
+	# (he comes onto it from the edge's side, walking back toward the caster: the gust throws him out from its centre, at the edge)
+	var w := Wizard.spawn(_stage, Vector3(gx + 2.4, 0, 0), Vector3(gx - 10.0, 0, 0), Color(0.5, 0.25, 0.2), 1, "ice", "Dummy", "adept")
+	await _steps(90)
+	w.move_world = Vector3(-WALK, 0, 0)
+	var max_x := -INF
+	var min_y := INF
+	for i in 900:
+		await get_tree().physics_frame
+		if tr.state != "wait":
+			w.move_world = Vector3.ZERO
+		max_x = maxf(max_x, w.f.torso.global_position.x)
+		min_y = minf(min_y, w.f.torso.global_position.y)
+	var bodies: Array = tr.record.get("bodies", [])
+	print("   great air rune carved %.2f m back, stepper's trunk reached x %.2f (edge %.1f), lowest %.2f m, lip stops %d" % [float(tr.record.get("ledge_back_m", 0.0)), max_x, edge, min_y, int(tr.record.get("lip_stops", 0))])
+	t.check(bodies.size() == 1 and int((bodies[0] as Dictionary).tier) == KnockbackModel.FLY, "the great air rune launched him")
+	t.check(max_x < edge and min_y > -0.5, "his trunk never crossed the ledge (x %.2f < %.1f, lowest %.2f m)" % [max_x, edge, min_y])
+	t.check(int(tr.record.get("lip_stops", 0)) > 0, "the lip stopped him (without it the throw carries past the edge)")
+	await _done()
+
+
+## What stays on the floor: water's puddle (slick: his grip x puddle_friction while a foot is in it; it keeps soaking him, wet
+## on his shins; gone after puddle_s) and earth's crown of standing spikes (Breakables, cover; none inside a body, none across
+## the heave's way; standing for spikes_stand's time, then crumbling). Spikes_stand is the floor's, never on him.
+func test_the_puddle_and_the_spikes_stay_on_the_floor() -> void:
+	if _skip("test_the_puddle_and_the_spikes_stay_on_the_floor"):
+		return
+	var rs := await _round([{"school": "water", "size": 1, "stand": true}, {"school": "earth", "size": 1}])
+	t.check(int(rs[0].bodies) == 1 and int(rs[1].bodies) == 1, "both caught")
+	var water: RuneTrap = null
+	var earth: RuneTrap = null
+	for tr in _stage.get_children().filter(func(n): return n is RuneTrap):
+		if (tr as RuneTrap).school == "water":
+			water = tr
+		elif (tr as RuneTrap).school == "earth":
+			earth = tr
+	var spikes := Breakable.all.filter(func(b): return is_instance_valid(b) and String((b as Breakable).name).begins_with("RuneSpike") and not (b as Breakable).broken)
+	print("   earth: %d spikes standing (params.spikes %d), water puddle %s" % [spikes.size(), int(RuneTrap.row_of("earth").params.spikes), water._puddle])
+	t.check(spikes.size() >= 3 and spikes.size() <= int(RuneTrap.row_of("earth").params.spikes), "earth leaves a crown of standing spikes (%d)" % spikes.size())
+	t.check(not RuneTrap.has_status((water.record.bodies[0] as Dictionary).f, "spikes_stand") and not RuneTrap.has_status((earth.record.bodies[0] as Dictionary).f, "spikes_stand"), "the spikes are the floor's, never a status on him")
+	# The water lane's man lies in the puddle (a knockdown, a short drop): his feet slip and he keeps soaking.
+	var wf: Fighter = (water.record.bodies[0] as Dictionary).f
+	var slick := water.in_puddle(wf)
+	var accel := float(wf.mods.get("accel", 1.0))
+	var wet := 0.0
+	for sh in RuneTrap.shins_of(wf):
+		wet = maxf(wet, float(Matter.current.read(sh).wet))
+	print("   water: in the puddle %s, grip x%.2f, shins wet %.2f, soaked %.1f s left" % [slick, accel, wet, float(RuneTrap.statuses(wf).get("soaked", 0.0))])
+	t.check(slick and absf(accel - float(RuneTrap.row_of("water").params.puddle_friction)) < 0.001, "his feet slip in the puddle (grip x%.2f)" % accel)
+	t.check(wet >= Tuning.f("matter.douse_wet"), "soaked: Matter's wet on his shins (%.2f)" % wet)
+	# After puddle_s and spikes_stand's time the floor is clear and his grip is his own again.
+	var wait_s := maxf(float(RuneTrap.row_of("water").params.puddle_s), 5.0) + 0.5
+	await _steps(int(wait_s * 120.0))
+	var left := Breakable.all.filter(func(b): return is_instance_valid(b) and String((b as Breakable).name).begins_with("RuneSpike") and not (b as Breakable).broken)
+	t.check(not water.in_puddle(wf) and absf(float(wf.mods.get("accel", 1.0)) - 1.0) < 0.001, "the puddle dries: his grip is his own (x%.2f)" % float(wf.mods.get("accel", 1.0)))
+	t.check(left.is_empty(), "the spikes crumble after their time (%d left)" % left.size())
+	await _done()
+
+
+## With no Knockback in the scene the runes keep their own clock: it moves once a physics frame however many runes are alive,
+## and a new stage clears what they left (RuneTrap.reset).
+func test_the_status_clock_runs_once_a_frame() -> void:
+	if _skip("test_the_status_clock_runs_once_a_frame"):
+		return
+	var s := Node3D.new()
+	add_child(s)
+	RuneTrap.reset()
+	var traps := []
+	for i in 3:
+		var tr := RuneTrap.carve(s, "fire", Vector3(float(i) * 6.0, 0, 0), 1, 1.0, null, Vector3(0, 0, 1))
+		tr.foes_fn = func() -> Array: return []
+		traps.append(tr)
+	var c0 := RuneTrap.clock()
+	await _steps(120)
+	var ran := RuneTrap.clock() - c0
+	print("   3 runes alive, no Knockback: the clock ran %.3f s in 120 steps" % ran)
+	t.check(absf(ran - 1.0) < 0.02, "the clock runs at one second a second with 3 runes alive (%.3f)" % ran)
+	RuneTrap._status[12345] = {"rooted": 99.0}
+	RuneTrap._cc_until[12345] = 99.0
+	RuneTrap.reset()
+	t.check(RuneTrap._status.is_empty() and RuneTrap._cc_until.is_empty(), "a new stage clears the statuses and the control immunity")
+	s.queue_free()
+	await _steps(2)

@@ -130,7 +130,7 @@
       "lift": 0.35,
       "at": "gripped_ankle",
       "when": "release",
-      "rule": "the grip lifts him by the gripped ankle (knockback.tk_float_mps for knockback.tk_grip_s: hang_m) and holds him still to the end of the hang, then throws him in the caster's carve aim as one piece, no splay; a hit during the hang ends it and the throw is lost"
+      "rule": "the grip lifts him by the gripped ankle hang_m in hang_rise_s, turning slowly (hang_turn_dps) and holds him still to the end of the hang, then throws him in the caster's carve aim as one piece, no splay; a hit during the hang ends it and the throw is lost"
     },
     "to_conductor": {
       "vec": "to_conductor",
@@ -204,7 +204,6 @@
       "lift": 0.0,
       "at": "shins",
       "when": "burst",
-      "share": 1.0,
       "rule": "along the ring's tangent at the shins, in the ring's spin: the blades carry the shins sideways, he turns about himself (up to twist_deg) and drops toward the cut leg",
       "fallback": "on the centre: across his facing, the ring's way"
     },
@@ -313,7 +312,8 @@
     "spikes_stand": {
       "class": "mark",
       "family": "cover",
-      "what": "the spikes stand around the glyph as broken cover and ammunition (on the floor, not on him)"
+      "what": "the spikes stand around the glyph as broken cover and ammunition (on the floor, not on him)",
+      "on": "floor"
     },
     "airborne": {
       "class": "mark",
@@ -567,7 +567,8 @@
       "params": {
         "lift_m": 1.0,
         "puddle_s": 6.0,
-        "puddle_friction": 0.3
+        "puddle_friction": 0.3,
+        "puddle_wet_per_s": 0.5
       },
       "can_sever": false,
       "counter": "ice on the glyph freezes the geyser to a stump; fire boils it to a steam puff that lifts nothing; dry off before a lightning foe",
@@ -597,7 +598,17 @@
       "radius_scale": 1.1,
       "params": {
         "spikes": 7,
-        "spike_h_m": 1.2
+        "spike_h_m": 1.2,
+        "spike_base_m": 0.13,
+        "spike_ring_k": 0.9,
+        "spike_clear_m": 0.3,
+        "spike_tilt_deg": 18.0,
+        "spike_hp_mul": 0.5,
+        "spike_rgb": [
+          0.58,
+          0.5,
+          0.42
+        ]
       },
       "can_sever": false,
       "counter": "jump or float over it; a heavy blunt hit or arcane on the glyph breaks the slab first; the spikes are cover for you too",
@@ -622,7 +633,7 @@
         "tier_small": "knockdown",
         "tier_medium": "fly",
         "tier_great": "fly",
-        "why": "the pushing school (x2.5): one fast gust under every part at once, limbs splayed, up and out at 53 degrees, and no hold; the only push allowed past knockback.vy_max (rune.air_vy_max): a great one launches his trunk about 1.8 m (2.1 m charged), the highest throw of any rune, and even a small one takes him off his feet"
+        "why": "the pushing school (x2.5): one fast gust under every part at once, limbs splayed, up and out at 53 degrees, and no hold; the only push allowed past knockback.vy_max (rune.air_vy_max): a great one launches his trunk about 1.6 m (the push's soft cap, knockback.dv_soft, holds a charged one there too), the highest throw of any rune, and even a small one takes him off his feet"
       },
       "radius_scale": 0.8,
       "params": {},
@@ -679,11 +690,13 @@
         "tier_small": "stagger",
         "tier_medium": "knockdown",
         "tier_great": "fly",
-        "why": "telekinesis grips and throws on its own terms: no push at the burst; the hand lifts him by one ankle hang_m in the grip's knockback.tk_grip_s, holds him still to the end of the 0.8 s hang, then throws him as one piece, a third of it up, in the caster's carve aim; a hit during the hang drops him and the throw is lost (never the throw and an air hit both)"
+        "why": "telekinesis grips and throws on its own terms: no push at the burst; the hand lifts him by one ankle hang_m in hang_rise_s (feet dangling, turning slowly at hang_turn_dps), holds him still to the end of the 0.8 s hang, then throws him as one piece, a third of it up, in the caster's carve aim; a hit during the hang drops him and the throw is lost (never the throw and an air hit both)"
       },
       "radius_scale": 0.7,
       "params": {
-        "hang_m": 0.28
+        "hang_m": 0.45,
+        "hang_rise_s": 0.45,
+        "hang_turn_dps": 40.0
       },
       "can_sever": false,
       "counter": "arcane breaks the hand; blades (Imbue or Burst) cut any grip; a hit on him during the hang drops him before the throw; the 2 s control immunity",
@@ -1067,8 +1080,8 @@
       "params": {
         "drop_m": [
           1.0,
-          1.25,
-          1.5
+          1.2,
+          1.4
         ],
         "exit_m": 2.5
       },

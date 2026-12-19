@@ -429,8 +429,10 @@ func test_holds_and_free_bolts() -> void:
 	var runes := _runes()
 	var cap := Tuning.f("rune.control_max_s")
 	# Telekinesis: the grip reaches the hang height in its own time; the whole helpless window is the status, inside the cap.
-	near(float(runes["telekinesis"]["params"]["hang_m"]), Tuning.f("knockback.tk_float_mps") * Tuning.f("knockback.tk_grip_s"), 0.01, "telekinesis: the grip lifts him to hang_m in tk_grip_s")
+	var tkp: Dictionary = runes["telekinesis"]["params"]
 	var hung := _status_s("telekinesis", "hung")
+	check(float(tkp["hang_rise_s"]) > 0.0 and float(tkp["hang_rise_s"]) < hung, "telekinesis: the hand lifts him to hang_m in hang_rise_s, inside the hang")
+	at_most(float(tkp["hang_m"]) / float(tkp["hang_rise_s"]), Tuning.f("rune.air_vy_max") * 0.25, "telekinesis: a slow lift (grip then throw), never air's gust")
 	at_least(hung, Tuning.f("knockback.tk_grip_s"), "telekinesis: the hang counts the grip")
 	at_most(hung, cap, "telekinesis: grip and hang inside rune.control_max_s")
 	# Lightning: the lock is shorter than the fastest bolt's flight across duel range, so a bolt fired at the trigger meets a Ward.
