@@ -88,6 +88,7 @@ var hero_k := 1.0                   # the hero layers' size scale (this bolt's b
 var burst: BurstFx = null           # form "burst": the cone (scripts/ordan/vfx/burst_fx.gd)
 var piece: SolidPieces.Piece = null  # a Bolt of matter (earth, ice, water): its missile is a solid piece, swept every step
 var solid_hit := {}                  # and where it first met something (the contact SolidPieces reported)
+var fuse_color := Color.WHITE       # the fuse's colour (the school's edge: tests read it)
 
 
 func setup(d: VfxDirector, id_: int, o: Dictionary) -> void:
@@ -274,7 +275,7 @@ func _charge_frame(k: int) -> void:
 		if school == "telekinesis":
 			_pebbles = VoxelShape.new()
 			add_child(_pebbles)
-			_lens = FxDistort.make("lens", orb_m * VfxData.f("vfx.distort.lens_radius_mult"), 0.0, pal.color(school, "core"), director.low_graphics)
+			_lens = FxDistort.make("lens", orb_m * VfxData.f("vfx.distort.lens_radius_mult"), 0.0, _lens_rim(school), director.low_graphics)
 			add_child(_lens)
 		if variant == "perfect":
 			var pr := VoxelShape.new()
@@ -330,6 +331,16 @@ func _update_glyph() -> void:
 
 
 func _orb_gone() -> void:
+	# (the orb's own secondaries go with it on the release frame N, which may cut (C4): left to live out their 0.5-1.2 s
+	# they hung at the wand as an orb-sized remnant in the school's colour for 40+ frames after the bolt had gone)
+	var k := 0
+	while k < parts.size():
+		var p: Dictionary = parts[k]
+		if p.kind == "emitter" and String(p.data.get("follow", "")) == "orb" and is_instance_valid(p.node):
+			_free(p.node)
+			parts.remove_at(k)
+			continue
+		k += 1
 	for n: Node in [_orb, _fuse, _pebbles]:
 		if n != null and is_instance_valid(n):
 			_free(n)
@@ -393,13 +404,15 @@ func _update_orb(eye: Vector3) -> void:
 		at += Vector3(wr.randf_range(-1, 1), wr.randf_range(-1, 1), wr.randf_range(-1, 1)) * orb_m * wb
 		basis = basis.scaled(Vector3(1.0 + wr.randf_range(-wb, wb), 1.0 + wr.randf_range(-wb, wb), 1.0))
 	_orb.transform = Transform3D(basis.scaled(Vector3.ONE * maxf(sc, 0.01)), at)
-	_orb.set_fade(1.0, pulse * dim)
+	_orb.set_fade(1.0, pulse * dim * float((VfxData.dict("vfx.orb.school_energy") as Dictionary).get(school, 1.0)))
 	if _fuse != null and formed:
 		var frac := clampf(since / auto_s, 0.0, 1.0)
 		var lit := int(floorf(frac * float(VfxData.i("vfx.orb.fuse_voxels"))))
 		if lit != _fuse_lit:
 			_fuse_lit = lit
-			_fuse.set_cubes(VoxelShape.fuse(orb_m * 0.5 + 0.06, frac, pal.color(school, "core")))
+			# (the school's edge colour, under the orb's own step: the fuse is a clock, never the brightest shape there)
+			fuse_color = pal.color(school, "edge")
+			_fuse.set_cubes(VoxelShape.fuse(orb_m * 0.5 + 0.06, frac, fuse_color))
 		_fuse.transform = Transform3D(_basis_fwd(aim), at)
 		_fuse.set_fade(1.0, 1.0)
 	if _pebbles != null:
@@ -443,10 +456,10 @@ func _bolt_frame(k: int) -> void:
 		_light = director.lights.request("threat" if threat else "travel", pal.color(school, "light"), float(li.energy) * light_k, float(li.range), from,
 			{"flicker_hz": float(li.flicker_hz), "flicker_amp": float(li.flicker_amp)})
 		if school == "telekinesis" and _lens == null:
-			_lens = FxDistort.make("lens", body_m * 0.5 * VfxData.f("vfx.distort.lens_radius_mult"), 0.0, pal.color(school, "core"), director.low_graphics)
+			_lens = FxDistort.make("lens", body_m * 0.5 * VfxData.f("vfx.distort.lens_radius_mult"), 0.0, _lens_rim(school), director.low_graphics)
 			add_child(_lens)
 		elif school == "air":
-			_lens = FxDistort.make("ring", body_m * 0.7, 0.0, Color(0, 0, 0, 0), director.low_graphics)
+			_lens = FxDistort.make(String(VfxData.school("air", "distort")), body_m * 0.7, 0.0, Color(0, 0, 0, 0), director.low_graphics)
 			add_child(_lens)
 		_solid_bolt()
 	if variant == "backfire":
@@ -587,14 +600,17 @@ func _release(ring_too: bool) -> void:
 		var rs := VoxelShape.new()
 		rs.set_cubes(VoxelShape.release_ring(school, 1.0, pal))
 		add_child(rs)
-		_part(rs, "ring", float(VfxData.dict("vfx.form.bolt.frames").ring) / FPS, {"r0": 0.15, "r1": VfxData.at("vfx.size.release_ring_m", size), "at": at + aim * 0.05, "axis": aim})
+		var rd := {"r0": 0.15, "r1": VfxData.at("vfx.size.release_ring_m", size), "at": at + aim * 0.05, "axis": aim}
+		if school == "air":
+			rd["spin"] = TAU * float(VfxData.dict("vfx.air.spiral").spin_turns)
+		_part(rs, "ring", float(VfxData.dict("vfx.form.bolt.frames").ring) / FPS, rd)
 		if school == "telekinesis":
 			var rs2 := VoxelShape.new()
 			rs2.set_cubes(VoxelShape.release_ring(school, 1.0, pal))
 			add_child(rs2)
 			_part(rs2, "ring", 9.0 / FPS, {"r0": 0.1, "r1": VfxData.at("vfx.size.release_ring_m", size) * 0.7, "at": at + aim * 0.12, "axis": aim})
 		if school == "air":
-			var dz := FxDistort.make("ring", VfxData.at("vfx.size.release_ring_m", size), 0.15, Color(0.88, 0.97, 0.93, 0.25), director.low_graphics)
+			var dz := FxDistort.make(String(VfxData.school("air", "distort")), VfxData.at("vfx.size.release_ring_m", size), 0.15, Color(0.88, 0.97, 0.93, float(VfxData.dict("vfx.air.spiral").distort_tint_a)), director.low_graphics)
 			dz.position = at
 			dz.grow = VfxData.f("vfx.distort.ring_speed_mps") * 0.25
 			add_child(dz)
@@ -687,16 +703,30 @@ func _impact(at: Vector3, n: Vector3, scale_k: float) -> void:
 		on_impact.call(self, at, n, J * k)
 
 
+## The rim a lens distortion adds (bible 2.2 telekinesis: a dark lens with a bright rim): the school's `vfx.distort.lens_rim`
+## layer at its alpha. Fix round 1: the near-white core at full alpha drew a white ring round every telekinesis orb and bolt
+## (its median 25 L* over its step 54); the voxel rim already carries the bright accent.
+func _lens_rim(sc: String) -> Color:
+	var lr: Dictionary = VfxData.dict("vfx.distort.lens_rim")
+	var c := pal.color(sc, String(lr.layer))
+	c.a = float(lr.alpha)
+	return c
+
+
 func _impact_school_extras(at: Vector3, n: Vector3, k: float) -> void:
 	var low := director.low_graphics
 	match school:
 		"air":
-			for r in 3:
+			# Gust spirals (air's shape), never concentric rings: 2 spirals that open and turn as they spread, the second
+			# a beat later and the other way round; the pressure distortion barely tinted.
+			var sp := VfxData.dict("vfx.air.spiral")
+			for r in 2:
 				var rs := VoxelShape.new()
-				rs.set_cubes(VoxelShape.ring(1.0, 40, float(VfxData.arr("vfx.voxel_m")[0]), pal.color("air", "body"), 1.0, Vector3.BACK))
+				rs.set_cubes(VoxelShape.spiral(1.0, int(sp.arms), float(sp.turns), float(sp.r_in), float(VfxData.arr("vfx.voxel_m")[0]), pal.color("air", "body"), float(VfxData.dict("vfx.body.air").impact_spiral), Vector3.BACK, pal.color("air", "core")))
 				add_child(rs)
-				_part(rs, "ring", (10.0 + 4.0 * float(r)) / FPS, {"r0": 0.1, "r1": (0.6 + 0.25 * float(r)) * k * VfxData.f("vfx.form.bolt.burst_m"), "at": at + n * (0.02 + 0.03 * float(r)), "axis": n, "delay": float(r) * 3.0 / FPS})
-			var dz := FxDistort.make("ring", 0.3, 0.3, Color(0.88, 0.97, 0.93, 0.2), low)
+				_part(rs, "ring", (12.0 + 5.0 * float(r)) / FPS, {"r0": 0.1, "r1": (0.55 + 0.3 * float(r)) * k * VfxData.f("vfx.form.bolt.burst_m"), "at": at + n * (0.02 + 0.03 * float(r)), "axis": n,
+					"delay": float(r) * 3.0 / FPS, "spin": TAU * float(sp.spin_turns) * (1.0 if r == 0 else -1.0), "roll": float(r) * 1.3})
+			var dz := FxDistort.make(String(VfxData.school("air", "distort")), 0.3, 0.3, Color(0.88, 0.97, 0.93, float(sp.distort_tint_a)), low)
 			dz.position = at + n * 0.1
 			dz.grow = VfxData.f("vfx.distort.ring_speed_mps") * 0.4
 			add_child(dz)
@@ -707,7 +737,7 @@ func _impact_school_extras(at: Vector3, n: Vector3, k: float) -> void:
 				rs.set_cubes(VoxelShape.release_ring("telekinesis", 1.0, pal))
 				add_child(rs)
 				_part(rs, "ring", (18.0 + 6.0 * float(r)) / FPS, {"r0": 0.15, "r1": VfxData.f("vfx.distort.ripple_speed_mps") * (18.0 + 6.0 * float(r)) / FPS, "at": at + n * 0.03, "axis": n, "delay": float(r) * 6.0 / FPS})
-			var dz := FxDistort.make("lens", 0.5 * k, 0.45, pal.color("telekinesis", "core"), low)
+			var dz := FxDistort.make("lens", 0.5 * k, 0.45, _lens_rim("telekinesis"), low)
 			dz.position = at + n * 0.1
 			add_child(dz)
 			_part(dz, "distort", 0.45, {})
@@ -870,7 +900,7 @@ func _wall_frame(k: int) -> void:
 		_light = director.lights.request("travel", pal.color(school, "light"), float(li.energy) * light_k, float(li.range), to + Vector3.UP,
 			{"flicker_hz": float(li.flicker_hz), "flicker_amp": float(li.flicker_amp)})
 		if school == "air" or school == "telekinesis":
-			_lens = FxDistort.make("heat" if school == "air" else "lens", 1.1, 0.0, pal.color(school, "core"), director.low_graphics)
+			_lens = FxDistort.make("heat" if school == "air" else "lens", 1.1, 0.0, _lens_rim(school), director.low_graphics)
 			_lens.position = to + Vector3.UP * 0.95
 			add_child(_lens)
 	if k == fall0:
@@ -1152,7 +1182,11 @@ func _animate_one(p: Dictionary) -> bool:
 			var at: Vector3 = d.at
 			if d.has("move"):
 				at += (d.move as Vector3) * u
-			s.transform = Transform3D(_basis_fwd(d.axis).scaled(Vector3(r, r, 1.0)), at)
+			var bs := _basis_fwd(d.axis)
+			if d.has("spin"):
+				# (a gust turns as it opens: about its own axis, easing out with the spread)
+				bs = bs * Basis(Vector3.BACK, float(d.get("roll", 0.0)) + float(d.spin) * (1.0 - (1.0 - u) * (1.0 - u)))
+			s.transform = Transform3D(bs.scaled(Vector3(r, r, 1.0)), at)
 			s.set_fade(1.0 - u, dim)
 			return a < life
 		"hero":

@@ -261,14 +261,28 @@ static func impact(school: String, a: float, k: float, seed_: int, up_l: Vector3
 						var p := od * rr + down * sag * u + Vector3.UP * lift
 						var lead := j >= n - 1
 						if lead:
-							out.append(VoxelShape.cube(p.snapped(Vector3.ONE * v * 0.5), v, pal.color("water", "core"), float(imp.e_crest), 0.0))
+							# (the crest breaks into drops: a ragged edge, some drops flung a cell or two past it)
+							var hh := VfxSeed.fnv("wl|%d|%d|%d" % [seed_, s, c])
+							if hh % 2 == 0:
+								out.append(VoxelShape.cube(p.snapped(Vector3.ONE * v * 0.5), v, pal.color("water", "core") if hh % 3 == 0 else pal.color("water", "accent"), float(imp.e_crest), 0.0))
+							var fly := float(1 + hh % 3) * v * (0.5 + grow)
+							var q := p + od * fly + down * sag * 0.3
+							out.append(VoxelShape.cube(q.snapped(Vector3.ONE * v * 0.5), v * float(imp.drop_k), pal.color("water", "accent") if hh % 2 == 0 else pal.color("water", "core"), float(imp.e_crest) * 0.7, 0.0))
 						else:
 							out.append(VoxelShape.cube(p.snapped(Vector3.ONE * v * 0.5), v, pal.color("water", "body") if u > 0.35 else pal.color("water", "edge"), float(imp.e_body), 1.0))
 			# The flat splat: a dark disc with a white rim, spreading for its first frames.
 			if a < float(imp.splat_frames):
 				var rr := (float(imp.splat_r0_m) + float(imp.splat_grow_m) * a) * k
 				_disc(out, rr, v, pal.color("water", "body"), float(imp.e_body), lift * 0.5)
-				_disc(out, rr + v, v, pal.color("water", "core"), float(imp.e_crest) * 0.8, lift, true)
+				# (never a clean white ring: a broken lip of drops at uneven radii, re-rolled at 15 Hz)
+				var nr := maxi(8, int(TAU * (rr + v) / v))
+				for i in nr:
+					if rs.randf() < float(imp.rim_gap):
+						continue
+					var ang := TAU * (float(i) + rs.randf() * 0.5) / float(nr)
+					var rad := rr + v * (1.0 + rs.randf() * float(imp.rim_jitter_vox))
+					out.append(VoxelShape.cube(Vector3(cos(ang) * rad, lift + rs.randf() * v, sin(ang) * rad).snapped(Vector3.ONE * v * 0.5), v * (0.5 if rs.randf() < 0.5 else 1.0),
+						pal.color("water", "core") if rs.randf() < 0.6 else pal.color("water", "accent"), float(imp.e_crest) * 0.7, 0.0))
 		"earth":
 			# The seams flash once as a stepped crack star along the surface (2 frames bright), then die to dark cracks.
 			var n := r0.randi_range(int((imp.cracks as Array)[0]), int((imp.cracks as Array)[1]))
@@ -305,8 +319,15 @@ static func impact(school: String, a: float, k: float, seed_: int, up_l: Vector3
 				var d := Vector3(cos(ang), 0, sin(ang))
 				var r := float(imp.r0_m) * k + spd * a * r0.randf_range(0.8, 1.2)
 				var L := float(imp.len_m) * k * r0.randf_range(0.7, 1.3)
-				_strip(out, d * r + Vector3.UP * lift, d * (r + L) + Vector3.UP * lift, v * 0.5, 1, 1, Vector3(-d.z, 0, d.x),
-					[[0.2, pal.color("air", "core"), float(imp.e_line) * 1.3], [1.0, pal.color("air", "body"), float(imp.e_line)]])
+				# (each streak curls as it goes: the gust turns, so the burst reads as a swirl, never as a reticle's ticks)
+				# (in two bends, so a streak reads as a curl and never as a straight stick)
+				var dm := d.rotated(Vector3.UP, deg_to_rad(float(imp.swirl_deg)) * 0.5)
+				var d2 := d.rotated(Vector3.UP, deg_to_rad(float(imp.swirl_deg)))
+				var pm := dm * (r + L * 0.5) + Vector3.UP * lift
+				_strip(out, d * r + Vector3.UP * lift, pm, v * 0.5, 1, 1, Vector3(-d.z, 0, d.x),
+					[[0.4, pal.color("air", "core"), float(imp.e_line) * 1.3], [1.0, pal.color("air", "body"), float(imp.e_line)]])
+				_strip(out, pm, d2 * (r + L) + Vector3.UP * lift, v * 0.5, 1, 1, Vector3(-dm.z, 0, dm.x),
+					[[1.0, pal.color("air", "body"), float(imp.e_line) * 0.7]])
 		"ice":
 			# A hexagonal star flash, then frost creep: 5 branches grow one 0.12 m segment every 4 frames (4 segments),
 			# branching at +-45 deg, with glints on their tips that flash for 6 frames.

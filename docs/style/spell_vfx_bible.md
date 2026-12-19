@@ -92,6 +92,13 @@ The most common failure in spell art is making everything glow. In Ordan:
   core.
 - **C4. No pops.** Everything appears or vanishes over 2-4 frames (scale or energy), except the release frame N and
   the impact peak frame I, which are allowed to cut in (they are the punctuation).
+- **How the voxel shapes keep C1 and C4** (fix round 1). A solid emissive cube whose energy fades is a dark cube: the
+  first bolts left grey release squares and black Perfect rings and petals over the target. So every VoxelShape draws
+  its *energy* cubes (emissive, unbevelled) solid only while the shape is at full strength; once it fades they go
+  additive (a depth pass, then `blend_add` with `energy x f^2`), so a spent pinpoint, ring, petal or seam fades to
+  nothing. Its *matter* cubes (shaded or bevelled) shrink out about their centres in quarter steps over the last half
+  of the fade. The orb's own secondaries end on the release frame N (which may cut), so nothing orb-sized hangs at the
+  wand after the bolt leaves.
 
 ### 1.5 Glow
 
@@ -117,7 +124,7 @@ debris they show is the Breakable / Matter debris, which already has its own det
 | --- | --- | --- | --- | --- | --- | --- |
 | Glyph | M | wave | square | spiral | triangle | C |
 | Identity hue (schools.json) | #f37c1b | #1049c1 | #86643f | #e0f9ed | #5de4fa | #c765f7 |
-| **Shape language** | Licking tongues that rise, embers, dark smoke above | Heavy arcs, sheets that tear into droplets, a white crest | Chunky blocks bound by glowing seams, grit, grey dust | Thin curling ribbons (a twin spiral), pressure rings, see-through | Sharp two-tone facets, shards, hard dark edges, star glints, frost creep | Warped space: a dark lens with a bright rim, concentric ripples, lifted debris |
+| **Shape language** | Licking tongues that rise, embers, dark smoke above | Heavy arcs, sheets that tear into droplets, a white crest | Chunky blocks bound by glowing seams, grit, grey dust | Thin curling ribbons (a twin spiral), pressure gusts (3 open arcs that turn, never a closed ring), see-through | Sharp two-tone facets, shards, hard dark edges, star glints, frost creep | Warped space: a dark lens with a bright rim, concentric ripples, lifted debris |
 | **Motion signature** | Up and outward; flicker at 8-12 Hz; tongues curl back from travel and climb walls on impact | Heavy and ballistic; everything falls (g = -9.8); sloshes, never floats | Inert mass; 90° stepped tumble; falls fast (g = -12, heavier than real for weight) | Fast, thin, spinning; no gravity; rings expand and thin out | Still and crisp; straight lines; the cold sinks (vapour g = -0.6); glints hang 0.4 s | Smooth, slow, uncanny; things orbit and hang (g = 0); ripples expand at constant speed |
 | **Material** | Emissive body, dark shaded smoke | Shaded dark body, emissive crest and foam | Shaded dark blocks, emissive seams, shaded dust | Emissive thin lines + refraction | Shaded facets (two tones) + emissive edges and glints | Darkened refraction lens + emissive rim |
 | **Ladder step** (rendered median L*, 2.3) | **84** | **42** | **32** | **64** | **74** | **54** |
@@ -159,7 +166,8 @@ failures to watch for. The palette is the one painted on the concept boards and 
 - **Charged orb:** a wobbling 0.22 m sphere of shaded blue with a white rim line on top; 1 drop forms at the bottom
   and falls every 0.25 s (the orb is heavy; it drips).
 - **Trail:** a droplet arc that falls below the line of travel; spray specks (S voxels, #8fc0ff) at the nose.
-- **Impact:** a crown splash: two heavy sheets fan sideways with white leading edges, 25-35 droplets on arcs that come
+- **Impact:** a crown splash: two heavy sheets fan sideways with ragged leading edges breaking into drops (never a clean
+  white rim: it read as a letter), 25-35 droplets on arcs that come
   down, a flat sheet that runs down a wall in 5-9 drip streaks (the decal). Puddle on the floor (Matter wet), which
   later feeds freeze and electrified water.
 - **Failure to watch:** water reading as ice (pale, static, glassy). Water is *dark, heavy and falling*, ice is
@@ -186,15 +194,19 @@ failures to watch for. The palette is the one painted on the concept boards and 
 
 - **Palette:** core #ffffff, body #e0f9ed, edge #9fc9bd (all emissive, thin), dust (from the surface).
 - **Shape:** two thin ribbons (1 S voxel wide) winding around an empty centre (a corkscrew of 2-3 turns per metre),
-  broken dashes along the travel, and pressure rings (thin ellipses) at release and impact. Most of the effect's area
+  broken dashes along the travel, and gust spirals (3 arms that turn as they open; bolt pass 2: never a closed circle,
+  which read as a reticle and as telekinesis at 12 m) at release and impact. Most of the effect's area
   is empty: coverage at most 25% of its bounding box.
 - **Motion:** fast; rings expand at 8 m/s and thin out; the twin spiral turns at 3 turns per second; no gravity.
 - **Distortion:** a bounded refraction tube around the travel line (strength 0.9 of the TK lens), and a refraction
   ring at impact. Low graphics: a second faint ribbon instead.
-- **Charged orb:** a tiny vortex: two spiral ribbons inside a thin ring, 0.25 m; refraction around it; almost no light.
-- **Impact:** 3 pressure rings flatten on the surface, 10 radial blow-out streaks, the surface's dust blown outward in
+- **Charged orb:** a tiny vortex: three spiral ribbons tightening to a point, no ring, 0.25 m; refraction around it
+  (shown faintly: the bent copy at 30%); almost no light.
+- **Impact:** 2 gust spirals flatten on the surface turning opposite ways, 10 blow-out streaks that curl 40 deg as they
+  run, the surface's dust blown outward in
   a ring; a swept-clean disc decal. On a body: robe flutter, the hat lifts (Wrecksmith's armour-plate rule: a hat flies
-  off a strong hit), and an air *blade* leaves one thin clean cut that opens onto red (2.2 shape: a line, not a hole).
+  off a strong hit), and an air *blade* leaves one clean cut that opens onto red (2.2 shape: a line, not a hole), its
+  cloth edges frayed pale either side so it reads at duel distance.
 - **Failure to watch:** air turning into a white glowing sun. Air is the faintest school in *energy* (lowest light,
   thinnest lines) even though its line colour is the palest.
 
@@ -273,6 +285,28 @@ Rules that follow from the ladder:
 - Telekinesis is the only school that darkens the world inside it. No other school may use a dark-centred lens.
 - Any new school (2.4) gets a ladder step, a pattern, and passes the gate against all MVP schools before it ships.
   Where two launch schools must share a step, their patterns must differ in *both* outline and motion.
+
+**Fix round 1, measured in the engine** from the foe's own magister camera (1600x900, the bolt's own pixels: L* > 45, or
+chroma > 30 and L* > 25; median L* / share over L* 95, at the charge and at flight +26):
+
+| School | Charged | Flight +26 | What changed |
+| --- | --- | --- | --- |
+| Fire | 70 / 12% | 66 / 9% | shell and tongues lifted (it was 54) |
+| Ice | 71 / 18% | 81 / 37% | held star glint at 0.55 of the release star, tip glints 1.8 |
+| Air | 61 / 0% | 57 / 1% | line energies about halved, 3 open gust arcs (it was 80 / 28%) |
+| Telekinesis | 49 / 0% | 55 / 1% | violet rim with a near-white voxel every 3rd, violet lens rim (it was 78-80 / 16-26%) |
+| Water | 63 / 0% | 92 / 1% | crest 2.2 -> 0.85, release lip 2.2 -> 1.4 (it was 22-74% over 95) |
+| Earth | 80 / 0% | 89 / 0% | unchanged: only its gold seams pass the bright-pixel mask; its dark blocks carry its step |
+
+How the conflicts were resolved: fire's target 84 is the top of the ladder, but rule 1.5 keeps its body saturated
+orange (the failure to watch is the yellow-white blob), and saturated orange cannot render above about L* 74. The bible's
+1.5 wins: fire sits at 64-70, still the brightest *energy* body in flight, with the white kept to its core. Ice keeps
+its star glint as the pattern code the readability critic asked for, so its share over 95 stays above the 5% core rule
+in flight; the star is small (a 4-point cross 0.12 m across) and its median is 81 against 74. The dark schools (water,
+earth) are measured here on their bright accents only, which is why they read above their steps. Air (57) and
+telekinesis (55) now share a grey value in flight; they differ in outline (3 open turning arcs and thin lines against a
+closed violet ring round a darkened heart) and in motion (2.2), as the rule for shared steps asks, and by CIEDE2000 22
+under deutan.
 
 ### 2.4 The other 21 schools (one line each, so the language scales)
 
@@ -381,7 +415,7 @@ The frame counts below are at 60 fps for a medium, uncharged cast. N is the rele
 | Beat | Frames | Size | What |
 | --- | --- | --- | --- |
 | Charge | 3.2 | orb 0.22 m | per school |
-| Release | N | pinpoint 0.10 m, ring 0.15 -> 0.40 m over N..N+6 | white pinpoint (gaussian, frame N only at full, half by N+2); the school's release ring facing the aim (fire/water/air: a thin ring; earth: a dust puff instead; ice: a hexagonal ring of facets and a 4-point star; TK: 2 ripple rings); a streak along the aim, 0.8 m, thinning over N..N+3 |
+| Release | N | pinpoint 0.10 m, ring 0.15 -> 0.40 m over N..N+6 | white pinpoint (gaussian, frame N only at full, half by N+2); the school's release ring facing the aim (fire/water: a thin ring; air: a 3-arm gust spiral that turns as it opens, never a circle (circles read as a reticle and as telekinesis at 12 m); earth: a dust puff instead; ice: a hexagonal ring of facets and a 4-point star; TK: 2 ripple rings); a streak along the aim, 0.8 m, thinning over N..N+3 |
 | | N+1..N+4 | | the body leaves the tip; the wand kicks 5 cm along the aim (polish item 18) |
 | Travel | 12 m at 22 m/s = 33 frames | body 0.45 m, trail 0.25 s of path, max 3 m | per school (2.2); the foe sees the nose first: the nose is the body's brightest part (except TK: the rim) |
 | Impact | I-1 | | the body squashes 30% against the surface (anticipation of the hit) |
@@ -463,7 +497,7 @@ like an iris.
 | Aim | 3.2 | circle = trigger radius 1.0 m x size | the ground circle preview |
 | Release | N..N+8 | | the orb dives from the wand to the point (8 frames) and strikes the floor |
 | Carve | N+8..N+20 | glyph 0.8 m | the school glyph is carved one voxel row at a time: floor voxels darken, a glowing line runs in the cut; chips fly from the cut |
-| Wait | up to 15 s | | the carved glyph at 15% energy, breathing (quantised, 8 levels, period 2 s); readable by both players within 8 m, faint beyond |
+| Wait | up to 15 s | | the carved glyph at 15% energy, breathing (quantised, 8 levels, period 2 s); visible to both players at every range (Guy, 18 Dec): readable within 8 m, faint beyond but never hidden |
 | Trigger | T..T+6 | | the glyph lights from its centre outward in 6 frames (the warning beat: 0.1 s) |
 | Burst | T+6 | radius 1.0 m x size, up to 2 m tall | the school's burst *upward*, like a geyser: fire = a pillar of tongues; water = a geyser that falls back; earth = spikes of stone; air = a vertical gust ring that launches; ice = a frost bloom that grips the feet; TK = a lens that lifts |
 | Aftermath | | | the carved glyph stays as a decal (burned, wet, frosted) for 10 s |
@@ -511,9 +545,9 @@ like an iris.
   I freeze too, then release with their full velocity (it reads as a "snap"). The camera shake, the sound and the
   UI keep running.
 - **How:** offline (practice, the lab, the academy tests) by `Engine.time_scale` dipping to 0.05 for the hitstop and
-  back over 2 frames. In a networked duel, hitstop is presentation-only: the simulation continues, the renderer holds
-  the two fighters' last poses and the effect, then catches up over the next 80 ms (an ease-out). Hitstop never
-  delays input and never changes physics.
+  back over 2 frames. **In a networked duel there is no hitstop at all** (Guy, 18 Dec): the hit
+  reads through the flash, the camera kick and shake, the sound and the body's own reaction. Offline only (practice,
+  the lab, the academy tests, a local duel). Hitstop never delays input and never changes physics.
 - **Stacking:** a second hitstop within 150 ms extends the first to its own length, never adds.
 
 ### 6.2 Camera: kick and shake
@@ -623,10 +657,18 @@ At fov 62° on a 900-high screen that is **48.6 px per metre** (58 px/m at 1080p
 | Impact school burst (small) | 1.2 m | 58 px |
 | Wall | 2.4 x 1.9 m | 117 x 92 px |
 | Rune (carved glyph) | 0.8 m | 39 px on the floor (foreshortened) |
+| The caster's drawn glyph (trace) | 15% of the foe's screen height (Guy, 18 Dec) | 135 px (about 2.8 m at this range); the foe's presentation scales up to it |
 
 - Silhouette first: at 12 m, each school must be named from the **shape** of its travel body alone in a 0.5 s look
   (tongues, slug, block, twin spiral, shard, lens). The concept board's release row is the reference.
 - The wand points to its aim while charged; the orb's light on the caster's face says "something is coming".
+- Every foe-view picture is taken from the foe's own magister camera as the game places it (tuning `camera.*`: pivot
+  at his head, 3.4 m back along his look, 1.05 m up, 0.3 m to his wand side, pitch -6 deg, fov 62), never from a
+  camera at his eyes (fix round 1: that showed every effect about 44% too large).
+- The charged orb carries its school's pattern code at orb scale: fire bright and tongued, water's crest bar, earth a
+  dark block framed by a 1-voxel seam line on every edge, air only its 3 arms as lines round an empty middle, ice its
+  4-point star glint, telekinesis its rim alone (no halo). The fuse is drawn in the school's edge colour under the
+  orb's step, so it is a clock, never the shared bright shape (fix round 1).
 - Nothing of the caster's own effects covers the foe's view of the incoming threat: the caster's own trail and release
   draw at 60% energy inside a 0.3 m screen-space circle around the crosshair while an enemy missile is on screen.
 
@@ -782,13 +824,23 @@ What the boards showed, and what this bible changed because of it:
 - The boards are paintings, not renders: their glow, light and refraction are approximations. The gate numbers must
   be re-measured on engine renders in the lab before any school's look is signed off.
 
-## 10. Open questions for Guy
+## 10. Guy's decisions (18 Dec 2026; these were the open questions)
 
-1. **Rune visibility.** Should a waiting rune be faintly visible to the foe at every range (fair, as written in 4.5), or
-   only within a few metres (a real trap)?
-2. **Ward colour.** The Ward is neutral warm white here (it is the hand's, not a school's). Should it take the colour of
-   the last school cast, like the wand?
-3. **Hitstop in online duels** is presentation-only (6.1). Is that acceptable, or should ranked duels have no hitstop
-   at all?
-4. **Blood or glowing dust** stays the existing toggle; the wound colours in 6.4 are for blood. The dust variant uses
-   the school's accent colour at 40% energy.
+1. **Rune visibility: at every range.** A waiting rune is visible to the foe at any distance: readable within 8 m,
+   faint beyond, never hidden (4.5).
+2. **Ward colour: neutral warm white, chosen by the lead at Guy's request.** The Ward stays #f3ead2 with its brighter
+   frame (6.5). It never takes the last school's colour: a violet Ward would read as a telekinesis spell and a blue one
+   as water, and the Ward is the hand's, not a spell's. Only the tiles at a hit flash the attacker's colour (4 frames).
+3. **Hitstop in online duels: none.** Networked duels have no hitstop, not even presentation-only (6.1). Offline modes
+   keep it.
+4. **Glowing dust colours, chosen by the lead at Guy's request.** With the blood toggle off, a wound sheds fine dust
+   motes in the colour of the school that made it, at 40% energy, the accent where the school has one (water's crest
+   #bfe4ff, earth's seam gold, ice's glint, fire's ember orange, air's pale line, telekinesis violet). A wound with no
+   school (a fall, debris, a crush, a trap's raw stone) sheds the Ward's warm white #f3ead2 at 30%. Wounds, stumps and
+   cut faces keep their shapes and their inner layers (never hollow); only the colours change, and the dust variant
+   still passes the 2.3 gate.
+5. **The foe's read of a drawn glyph: at least 15% of the screen height** (Guy chose the lead's recommendation). From
+   the foe's own magister camera at the 12 m duel distance a drawn glyph must cover at least 15% of his screen height
+   (135 px at 900p, 162 px at 1080p; about 2.8 m at 48.6 px/m), drawn as the caster's trace in the school's colour.
+   The world glyph stays as drawn for the caster; only the foe's presentation of it scales up to the 15% floor, so the
+   recognizer, the mana and the physics never change.
