@@ -8,6 +8,10 @@ extends Node
 
 const TrialIndex = preload("res://scripts/creatures/trial_index.gd")
 const TrialView = preload("res://scripts/creatures/trial_view.gd")
+# The "B · Academy trials" prompt at the top right of the courtyard (UI layout, not gameplay).
+const TRIAL_PROMPT_FONT := 21
+const TRIAL_PROMPT_OUTLINE := 5
+const TRIAL_PROMPT_BOX := Rect2(-460, 24, 432, 36)   # offsets from the top-right corner
 var _court: Courtyard
 var _trial: CreatureDirector
 var _changing := false
@@ -64,16 +68,16 @@ func _open(index: int, mixed := false) -> void:
 			var prompt := Label.new()
 			prompt.text = "B   ·   " + str(TrialView.strings().get("Academy trials","Academy trials"))
 			prompt.add_theme_font_override("font",OrdanFonts.name_font())
-			prompt.add_theme_font_size_override("font_size",21)
-			prompt.add_theme_constant_override("outline_size",5)
-			prompt.add_theme_color_override("font_color",Color("eace94"))
+			prompt.add_theme_font_size_override("font_size",TRIAL_PROMPT_FONT)
+			prompt.add_theme_constant_override("outline_size",TRIAL_PROMPT_OUTLINE)
+			prompt.add_theme_color_override("font_color",TrialView.GOLD)
 			prompt.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 			_court.hud.add_child(prompt)
 			prompt.set_anchors_preset(Control.PRESET_TOP_RIGHT)
-			prompt.offset_left = -460
-			prompt.offset_right = -28
-			prompt.offset_top = 24
-			prompt.offset_bottom = 60
+			prompt.offset_left = TRIAL_PROMPT_BOX.position.x
+			prompt.offset_right = TRIAL_PROMPT_BOX.end.x
+			prompt.offset_top = TRIAL_PROMPT_BOX.position.y
+			prompt.offset_bottom = TRIAL_PROMPT_BOX.end.y
 	_changing = false
 
 

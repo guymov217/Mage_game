@@ -1073,6 +1073,15 @@
   }
  ],
  "balance": {
+  "guarded_chip_share": {"value": 0.3, "doc": "הבסטיארי הקסום / כללים לכל היצורים: share of a blow that chips a boss puzzle part the wrong answer strikes (the rest pushes)", "impl": true},
+  "guarded_floor": {"value": 0.75, "doc": "הבסטיארי הקסום / כללים לכל היצורים: share of a boss puzzle part's cells that wrong answers can never take", "impl": true},
+  "hostile_mass_kg": {"value": 1.0, "doc": "הבסטיארי הקסום / כללים לכל היצורים: effective mass of a creature attack with no spell of its own; momentum = mass x enemy_impulse x power", "impl": true},
+  "strike_inset_m": {"value": 0.12, "doc": "הבסטיארי הקסום / כללים לכל היצורים: an attack that starts inside the wizard lands this far in front of the struck part", "impl": true},
+  "strike_ray_tries": {"value": 6, "doc": "הבסטיארי הקסום / כללים לכל היצורים: bodies a strike ray may pass (other creatures, loose parts) before it finds the wizard", "impl": true},
+  "hostile_heat": {"value": 0.6, "doc": "הבסטיארי הקסום / כללים לכל היצורים: heat a fire attack adds", "impl": true},
+  "hostile_cold": {"value": -0.45, "doc": "הבסטיארי הקסום / כללים לכל היצורים: heat an ice attack adds", "impl": true},
+  "hostile_charge": {"value": 0.5, "doc": "הבסטיארי הקסום / כללים לכל היצורים: charge a lightning attack adds", "impl": true},
+  "hostile_wet": {"value": 0.8, "doc": "הבסטיארי הקסום / כללים לכל היצורים: wetness a water attack adds", "impl": true},
   "spell_impulse": {
    "value": 12,
    "doc": "הבסטיארי הקסום / כללים לכל היצורים",

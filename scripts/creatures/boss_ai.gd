@@ -217,7 +217,7 @@ static func fire(a: Creature) -> void:
 				d.shoot_from(a, _board(a).origin, m.lesson, target)
 			m.lesson = ""
 		"ink_whale":
-			d.shoot(a, "water", target, 1.25)
+			d.shoot(a, "water", target, float(_rules.whale_shot_power))
 			if m.pools.size() > 1:
 				_dive(a)
 		"moth_mother":
@@ -228,7 +228,7 @@ static func fire(a: Creature) -> void:
 			else:
 				d.shoot(a, m.copied, target)
 			if not m.queue.is_empty():
-				a.next_attack = a.age + 0.3
+				a.next_attack = a.age + float(_rules.double_chain_s)
 		"pot_heart":
 			_grow(a)
 			d.shoot(a, "earth", target)
@@ -252,7 +252,7 @@ static func cast(a: Creature, school: String, _form: String, _power: float, _aim
 	if school != m.lesson:
 		m.wrong_spell = d.last_cast
 		d.note("Wrong glyph. Dodge the returning spell!")
-		a.telegraph = minf(a.telegraph, 0.45)
+		a.telegraph = minf(a.telegraph, float(_rules.lecturer_wrong_telegraph_s))
 		return
 	# The copy leaves the player's wand paid for by the lecturer. A wrong
 	# copy instead travels back with its original form and payload.
@@ -261,9 +261,9 @@ static func cast(a: Creature, school: String, _form: String, _power: float, _aim
 		d.caster.pool.mana = minf(Tuning.f("mana.max"), d.caster.pool.mana + maxf(0.0, paid))
 	m.lesson = ""
 	m.stage = int(m.stage) + 1
-	d.flash(a.pos(), COOL, 0.85)
+	d.flash(a.pos(), COOL, float(_rules.lecturer_flash_m))
 	a.telegraph = 0.0
-	a.next_attack = a.age + 1.15
+	a.next_attack = a.age + float(_rules.lecturer_rest_s)
 	_clear_marks(a)
 	if int(m.stage) >= int(_rules.chalk_rounds):
 		d.defeat(a)

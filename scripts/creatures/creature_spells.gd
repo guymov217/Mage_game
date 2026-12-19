@@ -9,7 +9,7 @@ const COVER := VoxelPart.LAYER_WORLD | Breakable.LAYER_RUBBLE
 const BODIES := COVER | VoxelPart.LAYER_BODY
 const SOLID := ["earth", "ice", "metal", "blades", "nature", "life", "necromancy", "magnetism"]
 const FLUID := ["water", "blood"]
-const SEGMENT := Vector3(0.60, 2.4, 0.45) # sp_wall_stone/ice kit, tests/p3_foundations.gd
+static var SEGMENT := Vector3.ZERO # a Wall panel (creature_spells.json wall_segment_m)
 
 var director
 var _cfg: Dictionary = {}
@@ -26,7 +26,10 @@ var _events: Dictionary = {}
 func _ready() -> void:
 	var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/creatures/creature_spells.json"))
 	for key in data:
-		_cfg[key] = data[key].value
+		if data[key] is Dictionary:
+			_cfg[key] = data[key].value
+	var seg: Array = _cfg.wall_segment_m
+	SEGMENT = Vector3(seg[0], seg[1], seg[2])
 
 
 func clear() -> void:
@@ -258,7 +261,7 @@ func _world_hit(start: Vector3, delta: Vector3, radius: float, skip: Array[RID],
 				info = world.get_rest_info(query)
 			if not info.is_empty():
 				hit = {"collider":instance_from_id(info.collider_id), "position":info.point,
-						"normal":info.normal,"fraction":fraction,"rid":info.rid}
+						"normal":info.normal,"fraction":fraction,"rid":info.rid,"shape":info.shape}
 		if hit.is_empty():
 			var ray := PhysicsRayQueryParameters3D.create(start, start+delta, mask, skip)
 			ray.collide_with_areas = true
@@ -336,7 +339,10 @@ func _travel(s: Dictionary, dt: float) -> bool:
 	director.flash(p, s.color, s.radius * 1.65)
 	if body is VoxelPart:
 		if enemy and body.fighter == director.wizard.f:
-			director.strike_at(start, s.school, s.power, s.payload)
+			_strike_wizard(start, s.school, s.power, s.payload, hit, v, spec)
+		elif enemy and body.fighter is Creature:
+			# A stray hostile shot hits the creature in its way like any spell would.
+			_stray(hit, s.school, s.power, s.payload, direction, v.length())
 		elif not enemy and body.fighter is Creature:
 			if _contact(body.fighter, spec, spec.power, p, direction, s.id, hit, v.length()):
 				# A folded box returns the intact stone on the actual face normal.
@@ -375,12 +381,71 @@ func _pool(area: Area3D, spec: SpellSpec, p: Vector3) -> void:
 
 func _cover(body, at: Vector3, direction: Vector3, school: String, power: float) -> void:
 	if body is Breakable and not body.broken:
-		var factor := 0.85 if school in SOLID else 0.48
+		var share: Dictionary = _cfg.cover_share
+		var factor := float(share.solid) if school in SOLID else float(share.other)
 		if school == "fire" and body.kind in ["wood", "ice"]:
-			factor = 1.0
+			factor = float(share.fire_on_wood_ice)
 		body.struck(at, Tuning.f("cover.strong_hit_J") * factor * power, direction)
 	elif body is RigidBody3D and not body.freeze:
-		body.apply_impulse(direction * 4.0 * power, at - body.global_position)
+		body.apply_impulse(direction * float(_cfg.loose_push_Ns) * power, at - body.global_position)
+
+
+## A creature's attack touched the wizard where the sweep met him. As on a creature, solid
+## matter never passes through or vanishes: a shard or small stone lodges in the struck part,
+## a great chunk (or anything the Ward stops) bounces off in pieces, and fluids splash.
+func _strike_wizard(origin: Vector3, school: String, power: float, payload: String, hit: Dictionary,
+		velocity: Vector3, spec: SpellSpec) -> void:
+	var landed: bool = director.strike_at(origin, school, power, payload, null, hit, velocity, spec)
+	if not hit.has("position"):
+		return
+	var p: Vector3 = hit.position
+	var travel := velocity if not velocity.is_zero_approx() else p - origin
+	var normal: Vector3 = hit.get("normal", Vector3.ZERO)
+	if normal.is_zero_approx() or normal.dot(travel) > 0.0:
+		normal = -travel.normalized()
+	var chunk := spec != null and spec.form == "bolt" and spec.size_class == RecognitionResult.Size.LARGE
+	if school in SOLID:
+		if chunk or not landed:
+			_scatter(school, p, normal)
+		else:
+			var part: VoxelPart = director._host_of(hit.collider, int(hit.get("shape", -1)))
+			var kg := float(_cfg.shard_kg[clampi(spec.size_class, 0, 2)]) if spec != null else float(_cfg.hostile_shard_kg)
+			_lodge_wizard(part, p, school, kg)
+	elif school in FLUID:
+		_scatter(school, p, normal)
+
+
+## A hostile shot that meets another creature instead of the wizard hits it as matter does.
+func _stray(hit: Dictionary, school: String, power: float, payload: String, direction: Vector3, speed: float) -> void:
+	var other = hit.get("actor")
+	if not other is Creature or not is_instance_valid(other):
+		return
+	if school in SOLID:
+		_scatter(school, hit.position, -direction)
+	director.impact(other, school, "bolt", power, hit.position, direction, payload, hit.get("part", ""), 0, null, speed)
+
+
+## A shard stuck in the wizard rides the struck part (a child of its body) until it falls away.
+func _lodge_wizard(part: VoxelPart, at: Vector3, school: String, kg: float) -> void:
+	if not is_instance_valid(part):
+		return
+	var node := Node3D.new()
+	part.add_child(node)
+	node.global_position = at
+	_debris.append({"node": node, "body": null, "kg": kg, "life": float(_cfg.fragment_s), "wizard": part})
+	if not director.yard.headless:
+		var sz := pow(kg / float(_cfg.gravel_kg), 1.0 / 3.0)
+		var dims: Array = _cfg.lodged_size_m
+		_box(node, Vector3.ZERO, Vector3(dims[0], dims[1], dims[2]) * sz, Caster.school_color(school), float(_cfg.lodged_glow))
+		node.rotate_x(float(_cfg.lodged_tilt_rad))
+
+
+func lodged_on_wizard() -> int:
+	var n := 0
+	for piece in _debris:
+		if piece.has("wizard") and is_instance_valid(piece.node):
+			n += 1
+	return n
 
 
 func _contact(a: Creature, spec: SpellSpec, power: float, p: Vector3, direction: Vector3,
@@ -421,7 +486,7 @@ func _burst(tip: Vector3, aim: Vector3, spec: SpellSpec, source: Creature = null
 		if diff.length() <= reach and diff.normalized().dot(aim) >= cos(angle):
 			var hit := _sweep(tip, diff, 0.0, _parts(source), true)
 			if hit.get("collider") is VoxelPart and hit.collider.fighter == director.wizard.f:
-				director.strike_at(tip, spec.subject, spec.power, spec.payload)
+				_strike_wizard(tip, spec.subject, spec.power, spec.payload, hit, Vector3.ZERO, spec)
 		targets.clear()
 	for a: Creature in targets:
 		if not is_instance_valid(a) or a.is_queued_for_deletion():
@@ -442,7 +507,7 @@ func _burst(tip: Vector3, aim: Vector3, spec: SpellSpec, source: Creature = null
 			var hit := _sweep(tip, dir*reach, 0.0, [], false)
 			if hit.get("actor") != a:
 				continue
-			_contact(a, spec, spec.power*(1.0-0.35*float(hit.fraction)),hit.position,dir,_spell_id,hit)
+			_contact(a, spec, spec.power*(1.0-float(_cfg.burst_falloff)*float(hit.fraction)),hit.position,dir,_spell_id,hit)
 			if generation != _epoch:
 				return
 			break
@@ -500,7 +565,7 @@ func _wall(field: Dictionary) -> void:
 	field.reach = 0.5 * panels * SEGMENT.x
 	if solid:
 		var kind := "ice" if spec.subject == "ice" else "stone"
-		var sz := Vector3(SEGMENT.x, SEGMENT.y, 0.40 if kind == "ice" else SEGMENT.z)
+		var sz := Vector3(SEGMENT.x, SEGMENT.y, float(_cfg.ice_wall_depth_m) if kind == "ice" else SEGMENT.z)
 		for i in panels:
 			var x := (float(i) - (panels - 1) * 0.5) * SEGMENT.x
 			var wall := Breakable.make(root, "sp_wall_" + kind, kind, Vector3.RIGHT * x, 0.0,
@@ -553,8 +618,8 @@ func _field_step(field: Dictionary, dt: float) -> bool:
 			continue
 		var pos: Vector3 = director.player() if field.enemy else a.pos()
 		var diff := pos - center
-		var radius := 0.28 if field.enemy else float(a.cfg.radius)
-		var height := 1.1 if field.enemy else 0.5 * a.extent.y
+		var radius := float(_cfg.wizard_field_radius_m) if field.enemy else float(a.cfg.radius)
+		var height := float(_cfg.wizard_field_height_m) if field.enemy else 0.5 * a.extent.y
 		var direction := diff.normalized()
 		var power := spec.power
 		match spec.form:
@@ -642,7 +707,9 @@ func _beam(field: Dictionary, dt: float) -> bool:
 		director.flash(p, spec.color, spec.radius_m)
 		if body is VoxelPart:
 			if enemy and body.fighter == director.wizard.f:
-				director.strike_at(start, spec.subject, power, spec.payload)
+				_strike_wizard(start, spec.subject, power, spec.payload, hit, Vector3.ZERO, spec)
+			elif enemy and body.fighter is Creature:
+				_stray(hit, spec.subject, power, spec.payload, axis, 0.0)
 			elif not enemy and body.fighter is Creature:
 				_contact(body.fighter, spec, power, p, axis, field.id, hit)
 		elif body is Area3D:
@@ -673,8 +740,9 @@ func _lodge(a: Creature, body: VoxelPart, at: Vector3, spec: SpellSpec, part: St
 	_debris.append(entry)
 	if not director.yard.headless:
 		var sz := pow(kg/float(_cfg.gravel_kg),1.0/3.0)
-		_box(node, Vector3.ZERO, Vector3(0.07,0.10,0.055)*sz, Caster.school_color(spec.subject),0.18)
-		node.rotate_x(0.42)
+		var dims: Array = _cfg.lodged_size_m
+		_box(node, Vector3.ZERO, Vector3(dims[0], dims[1], dims[2])*sz, Caster.school_color(spec.subject),float(_cfg.lodged_glow))
+		node.rotate_x(float(_cfg.lodged_tilt_rad))
 
 
 func transfer_load(consumed: Creature, survivor: Creature) -> void:
@@ -724,10 +792,12 @@ func _follow_shard(piece: Dictionary) -> bool:
 func _scatter(school: String, at: Vector3, normal: Vector3) -> void:
 	var fluid := school in FLUID
 	var side := normal.cross(Vector3.UP if absf(normal.y) < 0.9 else Vector3.RIGHT).normalized()
-	for i in (4 if fluid else 2):
+	var kind := "fluid" if fluid else "solid"
+	var speeds: Array = _cfg.scatter_speed_mps
+	for i in int(_cfg.scatter_count[kind]):
 		var shard := RigidBody3D.new()
-		var size := 0.038 if fluid else 0.09
-		shard.mass = 0.01 if fluid else 0.17
+		var size := float(_cfg.scatter_size_m[kind])
+		shard.mass = float(_cfg.scatter_kg[kind])
 		shard.collision_layer = VoxelPart.LAYER_DEBRIS
 		shard.collision_mask = BODIES
 		shard.continuous_cd = true
@@ -736,11 +806,11 @@ func _scatter(school: String, at: Vector3, normal: Vector3) -> void:
 		shard.add_child(shape)
 		add_child(shard)
 		shard.global_position = at + normal * size
-		shard.linear_velocity = normal * 1.8 + side * (1.0 if i%2 else -1.0) + Vector3.UP * (0.6 * i)
+		shard.linear_velocity = normal * float(speeds[0]) + side * float(speeds[1]) * (1.0 if i%2 else -1.0) + Vector3.UP * (float(speeds[2]) * i)
 		shard.angular_velocity = Vector3(2, 3, -4)
 		if not director.yard.headless:
 			_box(shard, Vector3.ZERO, Vector3.ONE * size, Caster.school_color(school), 0.15)
-		_debris.append({"node": shard, "life": 0.52 if fluid else _cfg.fragment_s})
+		_debris.append({"node": shard, "life": float(_cfg.drop_s) if fluid else float(_cfg.fragment_s)})
 
 
 func _release_piece(piece: Dictionary) -> void:

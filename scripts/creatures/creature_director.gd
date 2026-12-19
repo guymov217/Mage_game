@@ -305,9 +305,20 @@ func impact(a: Creature, school: String, form: String, power: float, at: Vector3
 		j *= float(a.memory.spec.schools.air.push_mult)
 	var bounce: bool = school == "earth" and a.model_id == "foldling_box" and a.memory.get("chunk_hit", false)
 	var previous := int(a.memory.get("stage", 0)) if a.boss else 0
-	if a.alive and (bounce or (a.boss and Boss.protects(a, school, at, payload))):
+	if a.alive and bounce:
 		a.kick(-ev.normal * j)
 		a.last_cells.clear()
+	elif a.alive and a.boss and Boss.protects(a, school, at, payload):
+		# A puzzle part the wrong answer strikes still loses surface voxels where it was hit
+		# (every hit takes voxels), at a share of the blow, never below its guarded floor and
+		# never detached: only the puzzle's own solution breaks it open (Creature.chip).
+		var share := float(_balance.guarded_chip_share)
+		a.kick(-ev.normal * j * (1.0 - share))
+		var chipped := SpellHits.hit_dict(ev, body, j * share)
+		chipped.school = school
+		chipped.section = a.last_part
+		chipped.guarded = true
+		a.apply_hit(body, chipped)
 	else:
 		var hit := SpellHits.hit_dict(ev, body, j)
 		hit.school = school
@@ -358,11 +369,19 @@ func paper_cut(a: Creature, power: float) -> void:
 	strike_at(a.pos(), "air", power, "", target)
 
 
-func strike_at(origin: Vector3, school: String, power: float, payload := "", target: VoxelPart = null) -> void:
+## A creature's attack reaches the wizard. `hit` is the swept contact (collider, position, shape)
+## when the attack arrived as matter; otherwise the first of his parts on the line from `origin`
+## (only `target`, when one is given) is found here, so the blow lands, takes voxels and pushes
+## where it touched him. `velocity` and `spec` give the momentum of a real spell (mass x speed).
+func strike_at(origin: Vector3, school: String, power: float, payload := "", target: VoxelPart = null,
+		hit := {}, velocity := Vector3.ZERO, spec: SpellSpec = null) -> bool:
 	if finished or not wizard.f.alive:
-		return
-	var delta := player() - origin
-	var incoming := delta.normalized() if delta.length() > 0.001 else -aim()
+		return false
+	var contact := _contact_on_wizard(origin, target, hit)
+	var part: VoxelPart = contact.part
+	var at: Vector3 = contact.point
+	var travel := velocity if not velocity.is_zero_approx() else at - origin
+	var incoming := travel.normalized() if travel.length() > 0.001 else -aim()
 	var force := float(_balance.enemy_impulse) * power
 	if warded() and incoming.dot(aim()) < 0.0:
 		ward_strength = maxf(0.0, ward_strength - float(Tuning.arr("defense.ward_bolt_damage")[0]) * power)
@@ -370,26 +389,74 @@ func strike_at(origin: Vector3, school: String, power: float, payload := "", tar
 			broken_until = clock + Tuning.f("defense.ward_broken_s")
 		wizard.f.torso.apply_central_impulse(incoming * force * Tuning.f("defense.ward_push"))
 		flash(player() - incoming, Color("83e8ff"))
-		return
+		return false
 	var ev := HitEvent.new()
-	var paper := target != null
-	if target == null:
-		target = wizard.f.torso
-	ev.point = wizard.f.hand_world(wizard.wand_side()) if paper else target.global_position - incoming * 0.12
+	ev.point = at
+	ev.part = String(part.part_name)
 	ev.velocity = incoming * force
 	ev.normal = -incoming
-	ev.mass_kg = 1.0
+	ev.mass_kg = float(_balance.hostile_mass_kg)
+	if spec != null and spec.mass_kg > 0.0 and velocity.length() > 0.0:
+		ev.mass_kg = spec.mass_kg
+		ev.velocity = velocity
 	ev.school = school
 	ev.kind = "push" if school in ["water","air","telekinesis"] else "blunt"
-	if paper:
+	if spec != null and not spec.damage_kind.is_empty():
+		ev.kind = spec.damage_kind
+	if target != null:
 		ev.kind = "cut"
-	ev.can_sever = false
-	ev.heat = 0.6 if "fire" in [school, payload] else (-0.45 if "ice" in [school, payload] else 0.0)
-	ev.charge_e = 0.5 if "lightning" in [school, payload] else 0.0
-	ev.wet = 0.8 if "water" in [school, payload] else 0.0
+	# A creature's blow may sever like any spell (two stages, one part a spell; HitQueue keeps the guards).
+	ev.can_sever = true
+	ev.heat = float(_balance.hostile_heat) if "fire" in [school, payload] else (float(_balance.hostile_cold) if "ice" in [school, payload] else 0.0)
+	ev.charge_e = float(_balance.hostile_charge) if "lightning" in [school, payload] else 0.0
+	ev.wet = float(_balance.hostile_wet) if "water" in [school, payload] else 0.0
+	if spec != null:
+		ev.heat = spec.heat if not is_zero_approx(spec.heat) else ev.heat
+		ev.wet = maxf(ev.wet, spec.wet)
+		ev.charge_e = maxf(ev.charge_e, spec.charge_e)
 	ev.time = clock
-	yard.hits.push(ev, wizard.f, target)
+	yard.hits.push(ev, wizard.f, part)
 	flash(ev.point, Wizard.school_color(school))
+	return true
+
+
+## The wizard's part an attack from `origin` touches first, and the point on it.
+func _contact_on_wizard(origin: Vector3, target: VoxelPart, hit: Dictionary) -> Dictionary:
+	var collider = hit.get("collider")
+	if target == null and collider is VoxelPart and collider.fighter == wizard.f and hit.has("position"):
+		return {"part": _host_of(collider, int(hit.get("shape", -1))), "point": hit.position}
+	var goal: VoxelPart = target if target != null else wizard.f.torso
+	var space := get_world_3d().direct_space_state
+	var skip: Array[RID] = []
+	for a: Creature in active:
+		if is_instance_valid(a):
+			for p in a.parts:
+				if is_instance_valid(p) and p is CollisionObject3D:
+					skip.append(p.get_rid())
+	var start := origin
+	var finish := goal.global_position
+	if start.distance_to(finish) > 0.001:
+		for i in int(_balance.strike_ray_tries):
+			var query := PhysicsRayQueryParameters3D.create(start, finish, VoxelPart.LAYER_BODY, skip)
+			var found := space.intersect_ray(query)
+			if found.is_empty():
+				break
+			var body = found.collider
+			if body is VoxelPart and body.fighter == wizard.f:
+				var part := _host_of(body, int(found.get("shape", -1)))
+				if target == null or part == target:
+					return {"part": part, "point": found.position}
+			skip.append(found.rid)
+	# The attack began inside him (a backfire at the wand, a bite from within reach): the near face of the goal.
+	var into := start.direction_to(finish) if start.distance_to(finish) > 0.001 else -aim()
+	var point := wizard.f.hand_world(wizard.wand_side()) if target != null else finish - into * float(_balance.strike_inset_m)
+	return {"part": goal, "point": point}
+
+
+func _host_of(part: VoxelPart, shape: int) -> VoxelPart:
+	if shape >= 0 and not part.skin_shapes.is_empty():
+		return part.host_part(shape)
+	return part
 
 
 func player() -> Vector3:
