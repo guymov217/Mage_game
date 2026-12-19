@@ -450,7 +450,7 @@ func _make_capture() -> void:
 	director.camera = cap_cam
 
 
-func _shoot(tile: String, crop: bool) -> void:
+func _shoot(tile: String, crop: String) -> void:
 	if matte_vp == null or not (tile.ends_with("_release") or tile.ends_with("_body")):
 		await super._shoot(tile, crop)
 		return
