@@ -74,6 +74,7 @@ func build(headless_: bool) -> void:
 	matter = Matter.attach(self)
 	hits = HitQueue.attach(self)
 	knock = Knockback.attach(self)
+	Fx.lit_dust = true   # (Ordan's dust is shaded, never glowing: spell_vfx_bible 2.1)
 	_light()
 	_floor()
 	_perimeter()
