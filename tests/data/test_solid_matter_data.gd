@@ -69,7 +69,9 @@ func test_file_parses_and_is_documented() -> void:
 func test_every_school_is_classified() -> void:
 	var schools: Dictionary = _d()["schools"]
 	var ids := _school_ids()
-	eq(ids.size(), 27, "27 schools in data/schools.json")
+	# (A pending school that has landed in data/schools.json, as the blades have with the runes, counts on top of the 27.)
+	var landed := PENDING_SCHOOLS.filter(func(p: String) -> bool: return ids.has(p)).size()
+	eq(ids.size(), 27 + landed, "27 schools in data/schools.json (+%d pending school(s) landed)" % landed)
 	for id: String in ids + PENDING_SCHOOLS:
 		check(schools.has(id), "%s is classified" % id)
 	for id: String in schools:
