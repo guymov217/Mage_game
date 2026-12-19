@@ -1965,11 +1965,19 @@ static func bare(p: VoxelPart, voxels: PackedInt32Array) -> void:
 		return
 	var code: PackedInt32Array = p.fine.code
 	var out := PackedInt32Array()
+	var had := PackedInt32Array()
 	for i in voxels:
-		if not (p.fine.wound as Dictionary).has(i) and code[i] != 0:
+		if (p.fine.wound as Dictionary).has(i):
+			had.append(i)
+		elif code[i] != 0:
 			_expose(p, i, false)
 			out.append(i)
 	_wounds(p, out, 0)
+	# (Those the cut had bared already drawn again, in their new colours: the top of his spine in them, neck_spine - left as
+	# they were, the cells of flesh over the middle of it drew it speckled.)
+	if p.fine.get("wmm") != null:
+		for i in had:
+			_write_wound_glow(p, i, true)
 	_crater_glow(p)
 
 ## Voxel `i` no longer bared (put back, or gone itself): its cells taken away, its box as before.
@@ -2010,7 +2018,7 @@ static func wound_color(p: VoxelPart, i: int, k: int, code: int) -> Color:
 		blood = _toward(base, p.colors[i], VoxelPart.SMEAR)
 	var c := _layer(p, i, k, code, h)
 	# (Bone keeps its ivory under the blood: it shows in the cut.)
-	c = c.lerp(BLOOD, blood * (1.0 if code == 1 else (0.2 if (p.kinds[i] == 6 and not bone_flesh(p, i, k)) or (code == 3 and neck_spine(p, i, k)) else 0.5)))
+	c = c.lerp(BLOOD, blood * (1.0 if code == 1 else (0.2 if (p.kinds[i] == 6 and not bone_flesh(p, i, k)) or (code >= 2 and neck_spine(p, i, k)) else 0.5)))
 	# The lips of the cut (the skin it opened): fresh blood along them, darker in spots.
 	if code == 1:
 		c = c.lerp(FRESH if h > 0.3 else CLOT, 0.7 + 0.2 * h)
@@ -2025,6 +2033,8 @@ static func _toward(a: Color, b: Color, t: Color) -> float:
 
 static func _layer(p: VoxelPart, i: int, k: int, code: int, h: float) -> Color:
 	var fine: Dictionary = p.fine
+	if code >= 2 and neck_spine(p, i, k):
+		return BONE.darkened(0.08 * h)   # (Ordan: the top of his spine in his neck's stump, whatever the voxel is: neck_spine)
 	match code:
 		1:
 			var sk: Color = fine.sk
@@ -2042,8 +2052,6 @@ static func _layer(p: VoxelPart, i: int, k: int, code: int, h: float) -> Color:
 		var stripe := 0.86 if ((k & 1) + ((k >> 2) & 1)) % 2 == 0 else 1.05
 		return Color(MUSCLE.r * stripe * (0.92 + 0.16 * h), MUSCLE.g * stripe * (0.9 + 0.2 * h), MUSCLE.b * stripe * (0.9 + 0.2 * h))
 	var own := p.colors[i]
-	if neck_spine(p, i, k):
-		return BONE.darkened(0.08 * h)   # (Ordan: the top of his spine in his neck's stump, neck_spine)
 	if kind == 6 and bone_flesh(p, i, k):
 		# (Ordan: the flesh round a wizard's limb's bones, bone_flesh.)
 		var st6 := 0.86 if ((k & 1) + ((k >> 2) & 1)) % 2 == 0 else 1.05
@@ -2702,7 +2710,9 @@ static func _bone_flesh_buf(p: VoxelPart, buf: PackedFloat32Array) -> PackedFloa
 ## bared, within the radius of that line, drawn as bone (the trunk's own spine runs at his back, behind the neck).
 static func neck_spine(p: VoxelPart, i: int, k: int) -> bool:
 	var ns = p.fine.get("neck_spine")
-	if ns == null or int((p.fine.code as PackedInt32Array)[i] >> (2 * k)) & 3 != 3:
+	# (Any cell in him, fat-coded as well: the top rows at the root of his neck are near his skin, and their fat cells over
+	# the spine drew it speckled red, the bone under them.)
+	if ns == null or int((p.fine.code as PackedInt32Array)[i] >> (2 * k)) & 3 < 2:
 		return false
 	var at := p.local_positions()[i] + (Vector3(float(k & 1), float((k >> 1) & 1), float((k >> 2) & 1)) - Vector3(0.5, 0.5, 0.5)) * float(p.fine.fsz)
 	var q: Vector3 = at - (ns[0] as Vector3)

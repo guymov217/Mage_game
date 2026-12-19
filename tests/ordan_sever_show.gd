@@ -311,6 +311,59 @@ func _shots() -> void:
 		# front of a forearm's edge-on still, and three wizards' pieces lay in one pile.)
 		var hid := _robe_off(f) if s.slot in ["foot", "shin", "thigh"] else (_sleeve_off(f, s.side) if s.slot in ["hand", "fore", "upper"] else [])
 		var others := _others_hidden(s)
+		if OS.get_environment("DUMP") != "" and s.slot == "head":
+			var tor: VoxelPart = f.torso
+			var wm = tor.fine.get("wmm")
+			var at: Vector3 = (s.p as VoxelPart).pa
+			print("DUMP at ", at, " wmm ", wm != null, " ns ", tor.fine.get("neck_spine"))
+			if wm != null:
+				var mm: MultiMesh = wm
+				var kinds := {}
+				print("DUMP vis ", mm.visible_instance_count, " wound ", (tor.fine.wound as Dictionary).size())
+				for j in mm.visible_instance_count:
+					var tr := mm.get_instance_transform(j)
+					if tr.basis.get_scale().length() < 1e-4:
+						continue
+					var lp := tr.origin
+					var q := lp - at
+					if Vector2(q.x, q.z).length() > 0.1 or q.y < -0.08:
+						continue
+					var kd := roundi(mm.get_instance_custom_data(j).r * 16.0)
+					var key := "%d y%.2f r%.2f" % [kd, snappedf(q.y, 0.0125), snappedf(Vector2(q.x, q.z + 0.0275).length(), 0.0125)]
+					kinds[key] = int(kinds.get(key, 0)) + 1
+				var c6 := Color(0, 0, 0)
+				var n6 := 0
+				for j in mm.visible_instance_count:
+					if roundi(mm.get_instance_custom_data(j).r * 16.0) == 6:
+						c6 += mm.get_instance_color(j)
+						n6 += 1
+				print("DUMP c6 ", c6 / maxf(1.0, float(n6)), " n ", n6)
+				var inv := {}
+				for vi in (tor.fine.wound as Dictionary):
+					inv[int(tor.fine.wound[vi])] = vi
+				for j in mm.visible_instance_count:
+					var o3 := mm.get_instance_transform(j).origin - at
+					if Vector2(o3.x, o3.z + 0.0275).length() < 0.019 and o3.y > -0.02 and roundi(mm.get_instance_custom_data(j).r * 16.0) == 9:
+						var vi: int = inv.get(j / 8, -1)
+						var kk2 := j % 8
+						var pos := tor.local_positions()[vi] + (Vector3(float(kk2 & 1), float((kk2 >> 1) & 1), float((kk2 >> 2) & 1)) - Vector3(0.5, 0.5, 0.5)) * float(tor.fine.fsz)
+						print("DUMP f9 j%d v%d k%d code%d ns%s kind%d drawn%s pred%s" % [j, vi, kk2, ((tor.fine.code as PackedInt32Array)[vi] >> (2 * kk2)) & 3, str(FineBody.neck_spine(tor, vi, kk2)), tor.kinds[vi], str(o3 + at), str(pos)])
+				var gone: Dictionary = tor.fine.get("gone", {})
+				var par: PackedInt32Array = tor.fine.par
+				var xf0: Array = tor.fine.get("xf0", tor.fine.xf)
+				var cl: PackedInt32Array = tor.fine.cells
+				for sidx in xf0.size():
+					if gone.has(sidx) or par[sidx] < 0 or tor.alive[par[sidx]] == 0:
+						continue
+					var q2: Vector3 = (xf0[sidx] as Transform3D).origin - at
+					if Vector2(q2.x, q2.z).length() > 0.12 or q2.y < -0.06:
+						continue
+					var key2 := "shell paint%d y%.2f r%.2f" % [cl[sidx * 9 + 8] & 0xFF, snappedf(q2.y, 0.0125), snappedf(Vector2(q2.x, q2.z).length(), 0.0125)]
+					kinds[key2] = int(kinds.get(key2, 0)) + 1
+				var ks := kinds.keys()
+				ks.sort()
+				for kk in ks:
+					print("DUMP ", kk, " ", kinds[kk])
 		for k in 3:
 			if k == 2:
 				await _profile(s, nm)
