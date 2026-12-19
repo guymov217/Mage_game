@@ -60,25 +60,30 @@ func test_rises_one_row_a_frame_with_its_beats() -> void:
 		fx.set_meta("wall_hold_s", 1.0)
 		var seen := []
 		var steps := 0
-		while steps < 200:
+		var w: WallFx = null
+		var fire_f := fx.fire_f
+		# (the wall's effect ends with its break since fix round 2: stop stepping once it is freed)
+		while steps < 200 and is_instance_valid(fx):
 			d.step(DT)
 			steps += 1
-			if fx.wall != null and fx.f >= fx.wall.rise0 and fx.f <= fx.wall.rise_end:
-				seen.append(fx.wall.rows)
-		var w: WallFx = fx.wall
+			if is_instance_valid(fx) and fx.wall != null:
+				w = fx.wall
+				if fx.f >= w.rise0 and fx.f <= w.rise_end:
+					seen.append(w.rows)
 		check(w != null, "%s: a WallFx draws the wall" % sc)
 		if w == null:
 			_free_director(d)
 			continue
-		eq(w.rise0 - fx.fire_f, int(VfxData.dict("vfx.form.wall.frames").arc), "%s: the comet takes 8 frames" % sc)
+		eq(w.rise0 - fire_f, int(VfxData.dict("vfx.form.wall.frames").arc), "%s: the comet takes 8 frames" % sc)
 		eq(w.rise_end - w.rise0, 18, "%s: the rise takes 18 frames" % sc)
 		eq(int(seen.back()), 19, "%s: fully risen" % sc)
 		var mono := true
 		for i in range(1, seen.size()):
 			mono = mono and int(seen[i]) >= int(seen[i - 1]) and int(seen[i]) - int(seen[i - 1]) <= 2
 		check(mono, "%s: it rises a row (or two) a frame, never jumps: %s" % [sc, seen])
+		var bt: Dictionary = fx.beats if is_instance_valid(fx) else d.history.back().beats
 		for b: String in ["orb", "release", "impact", "risen"]:
-			check(is_instance_valid(fx) and fx.beats.has(b), "%s: beat %s" % [sc, b])
+			check(bt.has(b), "%s: beat %s" % [sc, b])
 		while d.live() > 0 and steps < 900:
 			d.step(DT)
 			steps += 1
