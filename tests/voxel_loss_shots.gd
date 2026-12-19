@@ -14,7 +14,7 @@ var shot_dir := OS.get_environment("SHOT_DIR")
 var label: Label
 var key: OmniLight3D
 
-const LANE_CLEAR_M := 1.8   # (render only) the duel lane's distance beyond the fountain's basin
+const LANE_CLEAR_M := 2.0   # (render only) the duel lane's distance beyond the columns' row (clear of the columns and the fountain)
 const FAR_STAND_M := 4.0    # (render only) where the far tile's camera stands (its view widened to the duel distance's)
 const DUEL_VIEW_H := 900.0  # (render only) the duel's frame height in pixels (the deliverables' 1600x900): the far tile has its pixels a metre
 const SCHOOL_KIND := {"burn": "burn", "blunt": "blunt", "push": "push", "stab": "stab", "cut": "cut"}
@@ -268,10 +268,10 @@ func _fresh(i: int) -> Wizard:
 
 
 ## The duel camera (behind and above wizard A, as the player sees it), the same hits on B in real time.
-## (The pair stands in a clear lane beside the fountain, 12 m apart: nothing in front of the foe.)
+## (The pair stands in a clear lane beyond the columns' row, 12 m apart: nothing between the camera and the foe.)
 func _video_duel() -> void:
 	var half := Tuning.f("duel.spawn_distance_m") * 0.5
-	var z := Tuning.f("court.fountain_r_m") + LANE_CLEAR_M
+	var z := Tuning.f("court.column_z_m") + LANE_CLEAR_M
 	var a: Wizard = Wizard.spawn(court, Vector3(-half, 0, z), Vector3(half, 0, z), Color.hex(Tuning.i("look.robe_a_hex") << 8 | 0xff), 0, "ice", "Wizard A", "adept")
 	var b: Wizard = Wizard.spawn(court, Vector3(half, 0, z), Vector3(-half, 0, z), Color.hex(Tuning.i("look.robe_b_hex") << 8 | 0xff), 1, "fire", "Wizard B", "master")
 	MagisterCam.attach(a, true)
