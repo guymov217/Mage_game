@@ -248,9 +248,10 @@
    "smoke": 14,
    "smoke_rise_mps": 0.6,
    "flicker_amp": 0.2,
-   "flicker_hz": 10.0
+   "flicker_hz": 10.0,
+   "body": {"rise": 18, "tongues": 18, "hem_r_m": 0.3, "inner_k": 0.55, "jitter": 0.25, "lean_in": 0.45}
   },
-  "doc": "bible 4.5 fire = a pillar of tongues (2.2 fire: tall stepped tongues leaning up, a white core only at the base, bright bottom, dark smoke on top, flicker 8-12 Hz on 8 levels): rises in 5 frames, burns, then sinks into the floor row by row and leaves smoke; L cubes, M at the tips",
+  "doc": "bible 4.5 fire = a pillar of tongues (2.2 fire: tall stepped tongues leaning up, a white core only at the base, bright bottom, dark smoke on top, flicker 8-12 Hz on 8 levels): rises in 5 frames, burns, then sinks into the floor row by row and leaves smoke; L cubes, M at the tips. body: on a body (RuneTrap's burst under his feet) one sheath that climbs the robe (critic: five separate boxes read as candles): 18 tongues on the hem's radius 0.3 m (L cubes touch round it), inner ones at 0.55 of it, angle jitter 0.25 of a slot, leaning in 0.45 toward the chest as the robe narrows, climbing over 18 steps (0.3 s at 60)",
   "impl": true
  },
  "rune.water": {
@@ -1515,6 +1516,15 @@
       2.2,
       -1.6
      ]
+    },
+    "range": {
+     "dist_m": [4.0, 8.0, 15.0],
+     "eye_m": 1.7,
+     "side_k": 0.35,
+     "settle_frames": 4,
+     "samples": 64,
+     "floor_k": [1.3, 1.6],
+     "min_lift": 0.06
     }
    },
    "caption": {
@@ -1525,7 +1535,7 @@
     "bottom_px": 40
    }
   },
-  "doc": "lab: the Rune lab's stage (the rune 5 m in front of the caster on his aim; the foe, the dummy wizard, walks onto it from beyond and trips it), its stills' beats, cameras and captions; the burst's push on him is the area HitEvent (rune.hit), plus the lab's stand-in for the launch and the lift until P3-2 and the knockback work wire the spell's own (per body part: air an upward and outward impulse in N s; telekinesis a smaller one, then gravity held off his parts x float_tk_g_k while the lens holds); film (tests/runes_film.gd; fix round 2, finding 22: the stage read too dark and far): the side camera x_m off the rune's line, the trap in the lower part of the frame, and two lights that follow the dummy (at: x toward the camera, up, z along his walk, from his trunk): a warm key from the camera's side and a cool rim from behind, so his body reads against the night",
+  "doc": "lab: the Rune lab's stage (the rune 5 m in front of the caster on his aim; the foe, the dummy wizard, walks onto it from beyond and trips it), its stills' beats, cameras and captions; the burst's push on him is the area HitEvent (rune.hit), plus the lab's stand-in for the launch and the lift until P3-2 and the knockback work wire the spell's own (per body part: air an upward and outward impulse in N s; telekinesis a smaller one, then gravity held off his parts x float_tk_g_k while the lens holds); film (tests/runes_film.gd; fix round 2, finding 22: the stage read too dark and far): the side camera x_m off the rune's line, the trap in the lower part of the frame, and two lights that follow the dummy (at: x toward the camera, up, z along his walk, from his trunk): a warm key from the camera's side and a cool rim from behind, so his body reads against the night; film.range (GLYPH_RANGE=1, fix round 3, finding 14: the waiting rune readable at every range): before the foe walks on, the film lamps off, a standing man's eye (eye_m) on the caster's side (side_k of the way off his line) at each dist_m from the glyph, settle_frames, then the rendered luma along the glyph's ring (samples points) against the bare floor in the annulus floor_k x R; the glyph must stand min_lift (sRGB luma, 0..1) over the floor at every range",
   "impl": true
  }
 }

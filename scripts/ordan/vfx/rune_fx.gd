@@ -773,7 +773,7 @@ static func burst_life(sc: String, p: Dictionary, gripped := false) -> int:
 	match sc:
 		"fire":
 			var F := dict("rune.fire")
-			return int(F.rise) + int(F.hold) + int(F.sink)
+			return (int((F.body as Dictionary).rise) if bool(p.get("on_body", false)) else int(F.rise)) + int(F.hold) + int(F.sink)
 		"water":
 			var W := dict("rune.water")
 			return int(W.rise) + int(W.hold) + int(ceil(_fall_s(p) * FPS)) + int(ceil(0.45 * FPS))
@@ -1107,9 +1107,14 @@ static func _fire_d(p: Dictionary, S: Dictionary, pal: VfxPalette) -> Dictionary
 	var H := float(p.H)
 	var L := float(p.L)
 	var M := float(p.M)
-	var up := _ease_out(a / float(F.rise))
-	var sink := clampf((a - float(F.rise) - float(F.hold)) / float(F.sink), 0.0, 1.0)
-	var n := int(F.tongues)
+	# On a body (RuneTrap: the burst rises under his feet) the pillar is one sheath round his robe that climbs it: the
+	# tongues close up on the hem's radius, more of them, and they climb over `body.rise` (bible 4.5, fire: "climbs the robe").
+	var on_body := bool(p.get("on_body", false))
+	var B: Dictionary = F.body
+	var rise := float(B.rise) if on_body else float(F.rise)
+	var up := _ease_out(a / rise)
+	var sink := clampf((a - rise - float(F.hold)) / float(F.sink), 0.0, 1.0)
+	var n := int(B.tongues) if on_body else int(F.tongues)
 	var ni := int(F.inner)
 	var e: Array = F.e
 	var cols := [pal.color("fire", "accent"), pal.color("fire", "body"), pal.color("fire", "edge")]
@@ -1120,6 +1125,9 @@ static func _fire_d(p: Dictionary, S: Dictionary, pal: VfxPalette) -> Dictionary
 		var ang := TAU * (float(idx) + 0.5 * _h(i, 1, sd)) / float(cnt) + (0.4 if inner else 0.0)
 		var rk: Array = F.ring_k
 		var rad := R * (float(rk[0]) * (0.5 + 0.5 * _h(i, 2, sd)) if inner else float(rk[1]) * (0.8 + 0.2 * _h(i, 3, sd)))
+		if on_body:
+			ang = TAU * (float(idx) + float(B.jitter) * _h(i, 1, sd)) / float(cnt) + (0.4 if inner else 0.0)
+			rad = float(B.hem_r_m) * (float(B.inner_k) if inner else 1.0)
 		var hk: Array = F.inner_h_k if inner else F.h_k
 		var hgt := H * lerpf(float(hk[0]), float(hk[1]), _h(i, step, sd + 5)) * up
 		var rows := int(hgt / L)
@@ -1130,7 +1138,7 @@ static func _fire_d(p: Dictionary, S: Dictionary, pal: VfxPalette) -> Dictionary
 			var hf := float(j) / maxf(float(rows), 1.0)
 			var sz := L if hf < float(F.tip_k) else M
 			var y := (float(j) + 0.5) * L
-			var lean := 1.0 - float(F.lean_in) * hf
+			var lean := 1.0 - (float(B.lean_in) if on_body else float(F.lean_in)) * hf
 			var wob := sin(float(step) * 1.7 + float(i) * 2.3) * float(F.wobble) * L * hf
 			var cpos := Vector3(base.x * lean, y, base.z * lean) + side * wob
 			var band := 0 if hf < 0.22 else (1 if hf < 0.62 else 2)

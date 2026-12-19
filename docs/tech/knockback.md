@@ -666,11 +666,14 @@ the build is `scripts/spells/rune_trap.gd` (RuneTrap, one node per rune):
   him (the throw is lost).
 - **the waiting glyph**: whenever there is a screen, RuneTrap draws a lit glyph for every school (`rune.look`: a segmented ring and
   bars, the air's dashed and unlit, the others lit): it breathes while it waits, fades with distance to `far_floor` (never hidden),
-  goes white-hot and shrinks in the warning beat, and fades out `spent_s` after it fires.
+  goes white-hot and shrinks in the warning beat, and fades out `spent_s` after it fires. Its range is checked on the render
+  (tests/runes_film.gd, `GLYPH_RANGE=1`, `rune.lab` film.range): a man's eye at 4, 8 and 15 m from the waiting glyph, the sRGB luma
+  along its ring against the bare floor round it must stand `min_lift` over it at every range.
 - **the look follows the mechanic**: `RuneFx.P.mech` (set by the trap at the burst from the hold he actually got): ice's frost crown
   shatters on the frame the root frees him; the telekinesis lens rises as high as the hand lifts him and lets go as it throws.
   Fire's pillar, water's geyser and the telekinesis lens rise under his feet inside the circle (`rune.burst_at_feet`), not at the
-  glyph's centre: the pillar climbs his robe, the geyser lifts him on its column; since fix round 2 earth's spikes and ice's crown
+  glyph's centre: the pillar climbs his robe (fix round 3: on him it is one sheath of 18 tongues on the hem's 0.3 m radius,
+  climbing over 0.3 s, `rune.fire` body; it was five separate tongues round him that read as candles), the geyser lifts him on its column; since fix round 2 earth's spikes and ice's crown
   do too (they erupted behind him); only air's gust stays on the glyph. The
   blades have no RuneFx yet (bible 4.5's TODO): the trap draws a placeholder ring that is seen at every range, and a ring of pale
   blades at the burst.

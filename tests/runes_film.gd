@@ -10,6 +10,9 @@ extends "res://tests/vfx_rune.gd"
 ##     --fixed-fps 30 --write-movie runes.avi -- --probe runes_film
 ## Prints: CUT in/out (the edit), SHEET <school> <i> <frame> (the contact sheet's 8 frames, from the step to 2 s after, on
 ## the physics clock: the feel's hitstop does not shift them), MEASURE <school> {json}. ONLY=fire,ice: just these.
+## GLYPH_RANGE=1 (bible 10.1, Guy: a waiting rune is seen at every range): before the foe walks on, the camera stands at a
+## man's eye 4, 8 and 15 m from the waiting glyph (film.range) and prints GLYPH <school> <m> glyph <luma> floor <luma> lift <d>
+## ok|LOW, the rendered sRGB luma along the glyph's ring against the bare floor round it (RANGE_DIR: the crops as PNGs).
 
 const FILM := ["fire", "water", "earth", "air", "ice", "telekinesis", "blades"]
 const WHAT := {
@@ -30,6 +33,9 @@ var trap: RuneTrap = null
 var film := {}                # data/vfx_rune.json rune.lab film: the side camera, the key and rim lights on the dummy
 var lamps: Array[OmniLight3D] = []
 var fm := {}                  # this clip: {trip_pf, burst_pf, release_pf, com, vcom, shinv, yaw, sheet_i, legs0, down}
+var ranged := OS.get_environment("GLYPH_RANGE") != ""   # (the waiting glyph's rendered range check: film.range)
+var range_pose := Transform3D()
+var range_on := false
 
 
 func _ready() -> void:
@@ -58,6 +64,10 @@ func _rreel() -> Array:
 
 
 func _pose(c: Camera3D, which: String, m: Dictionary) -> void:
+	if range_on and c == cam:
+		c.transform = range_pose
+		c.fov = float(film.cam.fov)
+		return
 	if which != "side":
 		super._pose(c, which, m)
 		return
@@ -123,7 +133,76 @@ func _walk() -> void:
 	else:
 		carved = Engine.get_physics_frames() - int(fm.play_pf) >= int(PHYS_HZ * 0.6)
 	var go := carved and trap.state == "wait"
+	if go and ranged and not bool(fm.get("range_done", false)):
+		dummy.move_world = Vector3.ZERO
+		_range_step()
+		return
 	dummy.move_world = (Vector3(0.0, 0.0, 1.0) * float(_rl.walk)) if go else Vector3.ZERO
+
+
+## The waiting glyph's range check, one render frame at a time: pose at the next distance, let it settle, read the frame.
+func _range_step() -> void:
+	var rg: Dictionary = film.range
+	var dist: Array = rg.dist_m
+	var i := int(fm.get("range_i", 0))
+	if i >= dist.size():
+		fm.range_done = true
+		range_on = false
+		for o in lamps:
+			o.visible = true
+		return
+	var o := trap.global_position
+	var way := Vector3(float(rg.side_k), 0.0, 1.0).normalized()   # (the caster's side of the glyph, a little off his line)
+	var eye := o + way * float(dist[i]) + Vector3.UP * float(rg.eye_m)
+	range_pose = Transform3D(Basis.looking_at(o - eye, Vector3.UP), eye)
+	range_on = true
+	for l in lamps:
+		l.visible = false
+	var n := int(fm.get("range_n", 0)) + 1
+	fm.range_n = n
+	if n < int(rg.settle_frames):
+		return
+	var img := get_viewport().get_texture().get_image()
+	var c := get_viewport().get_camera_3d()
+	var L := RuneTrap.look()
+	var R := trap.R - float(L.line_m) * 0.5
+	var y := o.y + float(L.lift_m)
+	var k := int(rg.samples)
+	var ring := 0.0
+	var flo := 0.0
+	var fk: Array = rg.floor_k
+	for j in k:
+		var a := TAU * (float(j) + 0.5) / float(k)
+		var d := Vector3(cos(a), 0.0, sin(a))
+		ring += _luma_at(img, c.unproject_position(Vector3(o.x, y, o.z) + d * R))
+		var rr := R * lerpf(float(fk[0]), float(fk[1]), float(j % 4) / 3.0)
+		flo += _luma_at(img, c.unproject_position(Vector3(o.x, o.y, o.z) + d * rr))
+	ring /= float(k)
+	flo /= float(k)
+	var lift := ring - flo
+	print("GLYPH %s %.0f m glyph %.3f floor %.3f lift %.3f %s" % [trap.school, float(dist[i]), ring, flo, lift, "ok" if lift >= float(rg.min_lift) else "LOW"])
+	var dir := OS.get_environment("RANGE_DIR")
+	if dir != "":
+		var cpx := c.unproject_position(o)
+		var half := int(clampf(2.4 * (c.unproject_position(o + Vector3.RIGHT * R) - cpx).length(), 40.0, 400.0))
+		var r2 := Rect2i(int(cpx.x) - half, int(cpx.y) - half, 2 * half, 2 * half).intersection(Rect2i(Vector2i.ZERO, img.get_size()))
+		img.get_region(r2).save_png(dir.path_join("glyph_%s_%02dm.png" % [trap.school, int(dist[i])]))
+	fm.range_i = i + 1
+	fm.range_n = 0
+
+
+## The brightest sRGB luma in the 3x3 pixels round a point (a line a few pixels wide at 15 m: a pixel's projection error).
+func _luma_at(img: Image, q: Vector2) -> float:
+	var best := 0.0
+	for dx in range(-1, 2):
+		for dy in range(-1, 2):
+			var x := int(q.x) + dx
+			var yy := int(q.y) + dy
+			if x < 0 or yy < 0 or x >= img.get_width() or yy >= img.get_height():
+				continue
+			var p := img.get_pixel(x, yy)
+			best = maxf(best, 0.2126 * p.r + 0.7152 * p.g + 0.0722 * p.b)
+	return best
 
 
 ## No stand-in lift: the trap pushes. Per physics tick after the step: the measures (as the gate suite takes them).
@@ -162,6 +241,8 @@ func _process(dt: float) -> void:
 func _over() -> bool:
 	if not bool(ms.played) or trap == null:
 		return false
+	if ranged:
+		return bool(fm.get("range_done", false))
 	if int(fm.trip_pf) < 0:
 		return Engine.get_physics_frames() - int(fm.play_pf) > int(PHYS_HZ * 12.0)
 	var now := Engine.get_physics_frames()

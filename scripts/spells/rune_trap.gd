@@ -468,6 +468,7 @@ func _trip(f: Fighter) -> void:
 					m += p
 				m /= float(pts.size())
 				fx.rune.C = Vector3(m.x, (fx.rune.C as Vector3).y, m.z)
+				(fx.rune.P as Dictionary)["on_body"] = true
 		fx.rune.trip()
 	tripped.emit(self, f)
 
