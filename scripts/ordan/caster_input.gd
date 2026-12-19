@@ -9,11 +9,17 @@ extends Node
 ##      (contract scripts/contracts/stroke.gd). He keeps walking, at casting.walk_speed_while_drawing of his pace. The
 ##      glyph glows in the world in front of his wand (WandTrace), facing the locked point, readable to the foe; his
 ##      wand arm points at the locked point.
-##   4. Release: the stroke ends (released_at), `stroke_released` is emitted with it and the locked point (the recognizer
-##      and the spell are another branch's), the camera turns again and the trace fades.
-##   Cancel (no spell): the middle button (the doc's cancel; its mana and focus are step 7's), Esc (letting the mouse go)
-##      or the wand leaving the drawing hand (cut off, knocked away): `stroke_cancelled` instead of `stroke_released`, and
-##      the trace turns grey as it fades (doc "ביטול": the grey trace shows the foe it was a feint).
+##   4. Release: the stroke ends (released_at), `stroke_released` is emitted with it and the locked point (the Caster reads
+##      it and composes the spell: scripts/ordan/caster.gd), the camera turns again and the trace fades.
+##   Cancel (no spell): the middle button (the doc's cancel, "ביטול"), Esc (letting the mouse go: the same cancel, its
+##      price included, or it would be a free feint) or the wand leaving the drawing hand (cut off, knocked away: no price,
+##      nothing was chosen): `stroke_cancelled` instead of `stroke_released` (cancel_reason "button" / "esc" /
+##      "wand_lost"), and the trace turns grey as it fades (doc "ביטול": the grey trace shows the foe it was a feint). The
+##      Caster takes the cancel's mana and focus.
+##   Tremor ("ריכוז נמוך מוסיף רעידה", "פציעות משנות את ההטלה"): the Caster sets tremor_frac every step (screen heights,
+##      after the recognizer's filter) and each pen sample of the stroke is shaken by a seeded HandTremor (the cursor is not).
+##   J ("J מחליף ידיים"): the wand goes over to the other hand in casting.hand_swap_s, never while drawing; no stroke begins
+##      while it is on its way.
 ## An empty hand (no wand in it) does not draw: its button is the Ward's (a later step), never a stroke.
 ## WASD moves him relative to the camera; standing or walking he turns to face where the camera looks (aim.turn_rate).
 ## Settings: `dominant_hand` (where the wand is; a left-hander's wand goes to his left hand) and `swap_buttons`
@@ -45,6 +51,13 @@ var trace: WandTrace              # the trace of the stroke being drawn (and fad
 var last_trace: WandTrace
 var rune: Sprite3D                # the caster-only rune on the locked point
 var keys := {"w": false, "a": false, "s": false, "d": false}
+var cancel_reason := ""           # why the last stroke was dropped: "button" | "esc" | "wand_lost"
+var tremor_frac := 0.0            # the hand's shake on the line, RMS per axis in screen heights (the Caster sets it)
+var tremor_seed := 0              # the match's seed for the hand's shake (with his slot and the stroke's count)
+var tremor := HandTremor.new()
+var strokes_begun := 0
+var swap_t := -1.0                # >= 0: the wand is on its way to the other hand (J), this long so far
+var can_cast := true              # false once both his hands are gone (the Caster): no stroke begins
 var _clock := 0.0
 var _t0 := 0.0
 var _swapped := false
@@ -102,6 +115,11 @@ func now() -> float:
 	return _clock if frame_clock else Time.get_ticks_usec() / 1e6
 
 
+## Seconds since the press of the stroke being drawn (0 between strokes): the same clock the samples are stamped with.
+func stroke_time() -> float:
+	return now() - _t0 if drawing else 0.0
+
+
 func _input(ev: InputEvent) -> void:
 	if wizard == null or cam == null:
 		return
@@ -111,10 +129,12 @@ func _input(ev: InputEvent) -> void:
 			Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 			get_viewport().set_input_as_handled()
 		return
-	if ev is InputEventKey and (ev as InputEventKey).pressed and (ev as InputEventKey).keycode == KEY_ESCAPE and capture_mouse:
+	if ev is InputEventKey and (ev as InputEventKey).pressed and (ev as InputEventKey).keycode == KEY_ESCAPE:
 		if drawing:
-			cancel()   # (letting the mouse go casts nothing)
-		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+			cancel("esc")   # (letting the mouse go casts nothing; it is the cancel, at the cancel's price)
+		if capture_mouse:
+			Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+		get_viewport().set_input_as_handled()
 		return
 	if ev is InputEventMouseMotion:
 		var mm := ev as InputEventMouseMotion
@@ -127,13 +147,13 @@ func _input(ev: InputEvent) -> void:
 		var mb := ev as InputEventMouseButton
 		if mb.button_index == MOUSE_BUTTON_MIDDLE:
 			if mb.pressed and drawing:
-				cancel()
+				cancel("button")
 				get_viewport().set_input_as_handled()
 			return
 		if mb.button_index != MOUSE_BUTTON_LEFT and mb.button_index != MOUSE_BUTTON_RIGHT:
 			return
 		var h := hand_of_button(mb.button_index)
-		if mb.pressed and not drawing and h == wand_hand() and holds_wand(h):
+		if mb.pressed and not drawing and can_cast and swap_t < 0.0 and h == wand_hand() and holds_wand(h):
 			begin(h)
 			get_viewport().set_input_as_handled()
 		elif not mb.pressed and drawing and stroke != null and h == stroke.hand:
@@ -145,6 +165,8 @@ func _input(ev: InputEvent) -> void:
 		var m := {KEY_W: "w", KEY_A: "a", KEY_S: "s", KEY_D: "d"}
 		if m.has(code) and not k.echo:
 			keys[m[code]] = k.pressed
+		elif code == KEY_J and k.pressed and not k.echo:
+			swap_hand()
 
 
 ## Lock and start drawing with hand `h`.
@@ -163,6 +185,8 @@ func begin(h: int) -> void:
 	if wizard.f != null and wizard.f.torso != null and not cam.is_position_behind(wizard.f.torso.global_position):
 		stroke.caster_screen = cam.unproject_position(wizard.f.torso.global_position)
 	_t0 = now()
+	strokes_begun += 1
+	tremor.reseed(hash([tremor_seed, wizard.slot, strokes_begun]))
 	_batch_from = -1
 	_prev_dispatch = 0.0
 	pen = stroke.crosshair
@@ -184,9 +208,14 @@ func pen_to(p: Vector2) -> void:
 	var t := maxf(now() - _t0, stroke.times[stroke.times.size() - 1])
 	if not frame_clock and _batch_from < 0:
 		_batch_from = stroke.size()
-	stroke.add(pen, t)
+	# the hand shakes the line, not the cursor (the shake never walks the pen away)
+	var at := pen
+	if tremor_frac > 0.0:
+		var o := tremor.offset(t, tremor_frac * vs.y)
+		at = Vector2(clampf(pen.x + o.x, 0.0, vs.x), clampf(pen.y + o.y, 0.0, vs.y))
+	stroke.add(at, t)
 	if trace != null and is_instance_valid(trace):
-		trace.add_point(pen)
+		trace.add_point(at)
 	cam.overlay.pen = pen
 
 
@@ -228,9 +257,10 @@ func release() -> void:
 
 
 ## The stroke is dropped, no spell (the middle button, Esc, the wand lost from the drawing hand): the trace greys and fades.
-func cancel() -> void:
+func cancel(reason := "button") -> void:
 	if not drawing:
 		return
+	cancel_reason = reason
 	_spread_batch()
 	var last := stroke.times[stroke.times.size() - 1]
 	stroke.released_at = maxf(now() - _t0, last)
@@ -244,7 +274,8 @@ func _end_stroke(grey: bool) -> Stroke:
 	wizard.aim_point = null
 	if trace != null and is_instance_valid(trace):
 		if grey:
-			trace.set_trace_color(Color.hex((Tuning.i("trace.cancel_hex") << 8) | 0xff))
+			# (ash, not a glow: the shader lifts any colour to full energy, so the dullness is the energy)
+			trace.ash(Color.hex((Tuning.i("trace.cancel_hex") << 8) | 0xff), Tuning.f("trace.cancel_energy"))
 		trace.release()
 	trace = null
 	rune.visible = false
@@ -268,7 +299,12 @@ func _physics_process(dt: float) -> void:
 			wizard.f.swap_hands()
 	# The wand left the drawing hand (cut off, knocked away): nothing to cast from, the stroke is dropped.
 	if drawing and stroke != null and not holds_wand(stroke.hand):
-		cancel()
+		cancel("wand_lost")
+	if swap_t >= 0.0:
+		swap_t += dt
+		if swap_t >= Tuning.f("casting.hand_swap_s"):
+			swap_t = -1.0
+			_finish_swap()
 	var fwd := cam.flat_forward()
 	var right := cam.flat_right()
 	var v := fwd * (float(keys.w) - float(keys.s)) + right * (float(keys.d) - float(keys.a))
@@ -284,6 +320,38 @@ func _physics_process(dt: float) -> void:
 		if Vector2(d.x, d.z).length() > 0.3:
 			want = atan2(d.x, d.z)
 	wizard.face_yaw = rotate_toward(wizard.face_yaw, want, deg_to_rad(Tuning.f("aim.turn_rate_deg_s")) * dt)
+
+
+## J: the wand goes over to the other hand ("J מחליף ידיים"), in casting.hand_swap_s; not while drawing ("אי אפשר להחליף
+## באמצע ציור"), not to a hand that is gone. A broken arm may give it up (that is what J is for: "אפשר לעבור ליד השנייה").
+## Returns whether the swap began.
+func swap_hand() -> bool:
+	if drawing or swap_t >= 0.0 or wizard == null or wizard.f == null:
+		return false
+	var from := wand_hand()
+	if from < 0:
+		return false
+	var to := CastBody.other(CastBody.side_of(from))
+	if not CastBody.hand_there(wizard, to) or wizard.f.arm_broken(to) or wizard.f.weapons.get(to) != null:
+		return false
+	swap_t = 0.0
+	return true
+
+
+func _finish_swap() -> void:
+	var from := wand_hand()
+	if from < 0:
+		return
+	var fs := CastBody.side_of(from)
+	var to := CastBody.other(fs)
+	if not CastBody.hand_there(wizard, to) or wizard.f.weapons.get(to) != null:
+		return
+	var w: Weapon = wizard.f.release(fs)
+	if w == null:
+		return
+	w.own_t = 0.0
+	if not wizard.f.pick_up(to, w):
+		wizard.f.pick_up(fs, w)   # (never dropped on the way)
 
 
 ## The rune on the locked point: a small ring with three strokes in it, always facing the camera, the same size on screen
