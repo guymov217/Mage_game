@@ -153,15 +153,18 @@ func test_burst_deterministic_and_school_language() -> void:
 		else:
 			seams += 1
 	check(matter > seams * 4 and seams > 0, "earth: dark blocks bound by glowing seams (%d / %d)" % [matter, seams])
-	# water: a dark shaded column with a bright crest
-	var dark := 0
+	# water: a shaded column (mid-blue, lifted off the night stone) with a pale crest that never clips to white
+	var body := 0
 	var crest := 0
+	var core := VfxPalette.get_default().color("water", "core")
 	for c: Array in counts.water.solid:
 		if float(c[4]) > 0.0:
-			dark += 1
-		elif float(c[3]) > 1.0:
+			body += 1
+		elif (c[2] as Color).is_equal_approx(core):
 			crest += 1
-	check(dark > crest and crest > 0, "water: a dark body with a bright crest (%d / %d)" % [dark, crest])
+			at_most(float(c[3]), 1.0, "water: the crest is pale cyan, never pushed to clipped white")
+	check(body > crest and crest > 0, "water: a shaded body with a pale crest (%d / %d)" % [body, crest])
+	check(VfxPalette.lstar(VfxPalette.get_default().color("water", "body").lerp(VfxPalette.get_default().color("water", "accent"), float(RuneFx.dict("rune.water").body_lift))) > 45.0, "water: its body lifted to mid-blue (L* > 45)")
 
 
 func test_budgets_per_beat() -> void:
@@ -195,3 +198,99 @@ func test_budgets_per_beat() -> void:
 		report("COST %s carve %s | wait %s | burst %s | overdraw wait %.3f%% burst %.2f%%" % [sc, r.peak.carve, w, b,
 			RuneFx.overdraw_pct(float(w.emissive_m2)), RuneFx.overdraw_pct(float(b.emissive_m2))])
 		_free_director(d)
+
+
+## The critic's round (rune fix 1): the fixes measured, not eyeballed.
+func test_fix_round_1() -> void:
+	var p := RuneFx.params(1)
+	var R := float(p.R)
+	var pal := VfxPalette.get_default()
+	# the carve's chips land outside the glyph and are gone within a second of the carve's end
+	var ch := RuneFx.dict("rune.chips")
+	var ov: Array = ch.out_mps
+	var uv: Array = ch.up_mps
+	at_least(float(ov[0]), 1.5, "chips thrown out at >= 1.5 m/s")
+	at_most(float(ov[1]), 2.5, "chips thrown out at <= 2.5 m/s")
+	var edge := Vector2(R, 0.0)
+	var slow := [{"f": 0, "p": Vector3(edge.x, float(ch.lift_m), 0.0), "v": Vector3(float(ov[0]), float(uv[0]), 0.0), "c": Color.GRAY}]
+	var landed := 0.0
+	var last_seen := -1
+	for f in range(0, 120):
+		var cc := RuneFx.chip_cubes(slow, float(f), p)
+		if cc.is_empty():
+			continue
+		last_seen = f
+		var q: Vector3 = (cc[0] as Array)[0]
+		if q.y <= float(VfxData.arr("vfx.voxel_m")[int(ch.size)]) * 0.5 + 0.001 and f > 2:
+			landed = maxf(landed, q.x - R)
+	at_least(landed, 0.3, "the slowest chip from the glyph's rim lands >= 0.3 m outside it (%.2f m)" % landed)
+	at_most(float(last_seen + 1) / 60.0, 1.0, "every chip is gone within 1 s")
+	eq(int(ch.size), int(RuneFx.f("rune.cell")), "chips are one rune cell")
+	# the trigger is the rune's brightest moment before the burst
+	var em: Dictionary = RuneFx.dict("rune.emission")
+	check(float(em.trigger) > float(em.fresh), "the trigger lights above the carve's hot line")
+	eq(float(RuneFx.dict("rune.trigger").core_mix), 1.0, "the trigger front goes to the core")
+	# telekinesis: the rings never claim more floor than the trigger radius (one faint shock to 1.25 R)
+	var T := RuneFx.dict("rune.telekinesis")
+	var far := 0.0
+	var far_bright := 0.0
+	for a in range(0, RuneFx.burst_life("telekinesis", p)):
+		var dd := RuneFx.draw("telekinesis", p, {"a": float(a), "step": a / 4, "seed": 5, "feet": [], "gripped": false})
+		for c: Array in dd.glow:
+			var q: Vector3 = c[0]
+			if q.y < 0.1:
+				var r := Vector2(q.x, q.z).length()
+				far = maxf(far, r)
+				if float(c[3]) > float(T.e_ripple) * float(T.shock_e_k) + 0.001:
+					far_bright = maxf(far_bright, r)
+	at_most(far, R * float(T.shock_k) + 0.06, "telekinesis: the farthest ring at 1.25 R (%.2f m)" % far)
+	at_most(far_bright, R + 0.06, "telekinesis: every bright ring inside the trigger radius (%.2f m)" % far_bright)
+	# earth: stone, never candles: emission only on a spike's 2-frame eruption flash
+	var lit_frames := 0
+	for a in range(0, RuneFx.burst_life("earth", p)):
+		var dd := RuneFx.draw("earth", p, {"a": float(a), "step": a / 4, "seed": 5, "feet": [], "gripped": false})
+		for c: Array in dd.solid:
+			if float(c[3]) > 0.0:
+				lit_frames += 1
+				break
+	at_most(float(lit_frames), float(RuneFx.dict("rune.earth").spikes) * float(RuneFx.dict("rune.earth").flash_frames), "earth: glowing only on the eruption frames (%d)" % lit_frames)
+	# fire: the base keeps its cube edges: the core at most 1.5x the body
+	var F := RuneFx.dict("rune.fire")
+	at_most(float(F.core_e), 1.5 * float((F.e as Array)[0]) + 0.001, "fire: the core at most 1.5x the body")
+	# ice breaks over frames, never in two: the cubes left fall off step by step
+	var life := RuneFx.burst_life("ice", p)
+	var I := RuneFx.dict("rune.ice")
+	at_least(float(I.shatter), 8.0, "ice: the break takes 8 frames or more")
+	var seen := {}
+	for a in range(life - int(I.shatter), life + 1):
+		var dd := RuneFx.draw("ice", p, {"a": float(a), "step": a / 4, "seed": 5, "feet": [], "gripped": false})
+		var vol := 0.0
+		for c: Array in dd.solid:
+			vol += pow(float(c[1]), 3.0)
+		seen["%.4f" % vol] = true
+	at_least(float(seen.size()), 4.0, "ice: at least 4 distinct steps as it breaks and shrinks out")
+	# water: the crown never above the head before the jet peaks
+	var W := RuneFx.dict("rune.water")
+	for a in range(0, int(W.rise)):
+		var dd := RuneFx.draw("water", p, {"a": float(a), "step": 0, "seed": 5, "feet": [], "gripped": false})
+		var top := 0.0
+		for c: Array in dd.solid:
+			top = maxf(top, (c[0] as Vector3).y)
+		at_most(top, float(p.H) * RuneFx._ease_out(float(a) / float(W.rise)) + float(W.tongue_rows) * float(p.L) + 0.05, "water f%d: nothing above the rising head" % a)
+	# air: the faintest school; streaks, never a closed ring
+	var A := RuneFx.dict("rune.air")
+	check(float(A.value_k) < 1.0 and float(A.e_head) < float(RuneFx.dict("rune.ice").e_glint), "air: dimmer than ice's core")
+	var dd2 := RuneFx.draw("air", p, {"a": float(A.rise), "step": 2, "seed": 5, "feet": [], "gripped": false})
+	at_most(float((dd2.glow as Array).size()), float(A.streaks) * float((A.streak_cells as Array)[1]), "air: only its short streaks")
+	# no colour in the code: every aftermath and burst colour is a palette role (the colour-vision gate's palette)
+	var src := FileAccess.open("res://scripts/ordan/vfx/rune_fx.gd", FileAccess.READ).get_as_text()
+	var rx := RegEx.create_from_string("Color\\(\\s*[0-9.]|Color\\.html\\(\\s*\"#")
+	var hits := rx.search_all(src)
+	eq(hits.size(), 0, "rune_fx.gd has no literal colour (%d found)" % hits.size())
+	for sc: String in SCHOOLS:
+		var A2: Dictionary = (RuneFx.dict("rune.after") as Dictionary).get(sc, {})
+		check(A2.has("cut"), "%s: its aftermath cut is a palette role" % sc)
+		for k: String in A2:
+			var v: Variant = A2[k]
+			if v is Array and (v as Array).size() >= 2 and (v as Array)[0] is String:
+				check(VfxPalette.LAYERS.has(String((v as Array)[0])), "%s.%s: a palette layer" % [sc, k])
