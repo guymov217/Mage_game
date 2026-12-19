@@ -172,8 +172,10 @@ func test_a_column_falling_on_a_wizard_hurts_but_does_not_pulp_him() -> void:
 			if ch is FallingShaft:
 				shaft_ref.append(ch)
 		var crushed := {}
+		var was_down := false
 		for s in 600:
 			await get_tree().physics_frame
+			was_down = was_down or w.f.state == "down"
 			if is_instance_valid(w.f.torso):
 				top_v = maxf(top_v, w.f.torso.linear_velocity.length())
 			for sh in shaft_ref:
@@ -194,7 +196,9 @@ func test_a_column_falling_on_a_wizard_hurts_but_does_not_pulp_him() -> void:
 		if J > 0.0:
 			# (FINDING, fixed: the wizard's parts did not have LAYER_RUBBLE in their mask, so to the shaft he was a body of
 			# infinite mass. The falling shaft is on LAYER_WEAPON too now, and a blow of cover.topple_fell_J puts him down.)
-			t.check(head_moved > 0.15 or w.f.down_timer > 0.0, "at %.1f m: a column that lands on him moves him (head moved %.3f m)" % [d, head_moved])
+			# (Put down at some point, not only at the end: 5 s on, he may have got up where he stood, by the order of the
+			# tests before: the gate in chunks of 8 failed it at 1.6 m, down and risen, head 0.073 m from where it was.)
+			t.check(head_moved > 0.15 or w.f.down_timer > 0.0 or was_down, "at %.1f m: a column that lands on him moves him or puts him down (head moved %.3f m, down %s)" % [d, head_moved, was_down])
 		t.check(top_v < 12.0, "at %.1f m: not flung by the scripted hinge (peak torso %.1f m/s)" % [d, top_v])
 		w.queue_free()
 		_done(c)
