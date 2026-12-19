@@ -154,6 +154,9 @@ func _build_menu(vs: Vector2) -> void:
 		l.add_theme_color_override("font_shadow_color", Color(NIGHT, 0.6))
 		l.add_theme_constant_override("shadow_offset_y", int(2 * k()))
 		l.add_theme_constant_override("shadow_offset_x", 0)
+		# (A soft dark edge: the words read over any shot, the court's brass inlay and the lamps included.)
+		l.add_theme_color_override("font_outline_color", Color(NIGHT, Tuning.f("title.menu_outline_a")))
+		l.add_theme_constant_override("outline_size", int(Tuning.f("title.menu_outline_px") * k()))
 		l.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		item.add_child(l)
 		var line := ColorRect.new()

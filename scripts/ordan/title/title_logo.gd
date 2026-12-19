@@ -8,8 +8,8 @@ extends Node3D
 ## light breathes +-6 % at 0.15 Hz.
 
 const FILE := "res://data/logo_ordan.json"
-const STONE := Color(0.50, 0.49, 0.50)
-const BEVEL := Color(0.36, 0.35, 0.37)
+const STONE := Color(0.40, 0.39, 0.41)
+const BEVEL := Color(0.27, 0.26, 0.28)
 
 var cell := 0.012                 # m per cell (set by fit())
 var stone_mat: StandardMaterial3D
@@ -92,7 +92,7 @@ func _build() -> void:
 			add_child(mi)
 	var fill := OmniLight3D.new()
 	fill.light_color = Color(1.0, 0.82, 0.62)
-	fill.light_energy = 0.6
+	fill.light_energy = Tuning.f("title.logo_fill")
 	fill.omni_range = 4.0
 	fill.position = Vector3(0, -h * 0.4, 30.0)
 	fill.light_cull_mask = 1

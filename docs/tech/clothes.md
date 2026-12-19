@@ -80,6 +80,10 @@ wizard all damaged: ~210 KB).
 - inward faces: when `cloth_on` and the cell is cloth (static texel class 1..5), a face that looks into the body is
   `cloth_inside` (the robe x WizardLook.INSIDE_K), never `inner_flesh`'s red. This is the fix for "a hole in the robe
   shows red flesh": through a hole you see the robe's inside and the linen, never a wound.
+  With a designed look (docs/style/title_and_maker.md 4.6) `cloth_inside` is the look's lining swatch graded darker
+  inward (the build's SLOT_INSIDE: lining x look.lining_deep_k; ClothSurface._inside_colour), not the robe x INSIDE_K;
+  the cloth layout is keyed per build (FineBody.variant: the frame and its palette now; the cut and the option mask
+  when the generator grows them), not per identity.
 
 Per-part material: the first cloth event on a part sets `fine.mi.material_override` to a duplicate of the layout's
 skin material (or of VoxelPart.body_material when FineSmooth is off: low graphics), registered with FineSmooth's

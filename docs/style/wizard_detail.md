@@ -264,6 +264,14 @@ reviving 1.
 The house is a cosmetic choice (the character editor's archetypes, DESIGN "אישיות"); these are the identities'
 defaults. Rank is shown by band count and width, never by colour or shine.
 
+**With the wizard maker (docs/style/title_and_maker.md 4):** the three identities are now presets of the maker's catalogue
+(data/wizard_options.json: apprentice, scholar, old master), not fixed characters. The house (embroidery) is the
+player's choice; rank stays on band count only. Rings (4.3) become a choice (0-2), not a rank mark. The heads move to
+the head-template form (title_and_maker.md 4.4: FineHead recolours skin, hair, beard, brows and iris at run time from the
+look's swatches, `FineHead.retint`). The generator's paint-class table gains the boot fastening and the option slots; an
+`opt` per-cell array sits beside `cl` and `acc` (the cell-mask options: hood, mantle, stole, accessories) once the
+generator grows them.
+
 ## 5. Academy motifs (original; one per tower)
 
 Drawn for the fine cell grid, 5 rows tall, repeating along the band. `.` the band, `x` dark thread, `o` light thread.

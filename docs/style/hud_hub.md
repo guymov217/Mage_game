@@ -265,6 +265,7 @@ Plan in metres; the spawn is at (0, 0), and north (+y) faces the great hall.
 | **Lab tower** | east, centre (24, 10), r 7 m | round, 3 floors (one built) | 16 m, 8 s walk / 4 s stride (east arcade, door at (13, 10)) | A dummy ring (5 dummies), the combination slate, a water trough. |
 | **Wand house** | south-east, x 14..30, y -16..-2 | 16 x 14 m | 16 m, 8 s walk / 4 s stride (door at (14, -4)) | Workbench, wand racks, a repair vice, the forge glow (no sparks). |
 | **Practice yard** | south-west, x -40..-15, y -30..-5 | 25 x 25 m | 19 m, 9 s walk / 5 s stride (gate at (-15, -7)) | Free casting. Dummies, 3 kinds of cover, a water trough, breakables. Bows start friendly duels. The queue-waiting place (DESIGN "בזמן ההמתנה בתור"). |
+| **Robing room** | east, off the court's east wall, x 13..19, y -1.9..2.0 | 6 x 4 m, pitched slate roof | 12.5 m, 6.0 s walk / 3.3 s stride (door at (12.5, 0.5)) | The three-leaf mirror ("[E] Change your look": the wizard maker, docs/style/title_and_maker.md 3 and 5), the turning robing dais, a shelf of cloth bolts in the swatch colours, a hat stand, a wand rack, a cutting table. No tailor. Free, any time. |
 | **Tower walk and the five towers** | a covered ambulatory round the back of the hall; towers at (-32, 46), (-24, 70), (0, 78), (24, 70), (32, 46) | towers r 5 m | 55-80 m through the hall's side doors and its north door (15-21 s stride) | One per family. The doors are closed until the trials exist; the banners and lantern rooms are lit from day one. |
 
 Inside the **great hall**:
@@ -412,11 +413,12 @@ Esc / Start opens it.
   - Settings (Video, Audio, Controls, Language, Accessibility, HUD);
   - Party (later);
   - Leave the queue (only when queued);
-  - Arrive in: court / great hall;
+  - Arrive in: where I left (default) / court / great hall (title_and_maker.md 1.3);
   - Skip the apprentice (only while he guides);
   - Network (stats);
   - in a duel, Forfeit, with a confirmation (DESIGN: leaving mid-match is a loss);
-  - Quit.
+  - Quit to the title (title_and_maker.md 1.6: in a duel it asks first and counts as a forfeit; the title's own Quit
+    exits the program).
 - **Navigation:** d-pad or stick on a gamepad, arrows or the mouse on a keyboard. Focus is a brass underline, and every item is reachable without a mouse.
 
 ## B9. Other players in the hub
@@ -456,5 +458,8 @@ Esc / Start opens it.
 5. **The library** (book close-up, lesson desk) and **the apprentice** (lamp wave, captions).
 6. **The lab tower.** Then the wand house and the towers as their systems arrive.
 7. **Art pass** with the environment critic (environment_bar.md applies to the hub), then the UI critic.
+
+8. **The title, the first-run wizard maker and the robing room** (docs/style/title_and_maker.md), after the hub's greybox:
+   the game opens on the title over the live academy; the robing room is a place off the court with the maker's panel.
 
 Every step ships with its probe stills, and with the Loc lines in all 16 languages.
