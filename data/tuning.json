@@ -953,5 +953,19 @@
   "cloth.budget_sweep_us": {"value": 20, "impl": true, "doc": "הגוף והבגדים: budget: one sweep past a wizard (µs)"},
   "cloth.budget_upload_us": {"value": 60, "impl": true, "doc": "הגוף והבגדים: budget: one surface's upload (µs)"},
   "cloth.budget_frame_us": {"value": 300, "impl": true, "doc": "הגוף והבגדים: budget: a frame with two burning wizards and their flaps (µs), on average"},
-  "cloth.read_min_dist": {"value": 0.25, "impl": true, "doc": "הגוף והבגדים: readability: every cloth-state colour at least this far (RGB) from a wound's reds"}
+  "cloth.read_min_dist": {"value": 0.25, "impl": true, "doc": "הגוף והבגדים: readability: every cloth-state colour at least this far (RGB) from a wound's reds"},
+  "sound.draw_pitch_min": {"value": 1.0, "impl": true, "doc": "סוכני הבנייה: the drawing hum's pitch_scale at no charge (art/audio/sfx/cast_draw_*_loop; צליל ציור שעולה עם הטעינה)"},
+  "sound.draw_pitch_max": {"value": 1.45, "impl": true, "doc": "סוכני הבנייה: the drawing hum's pitch_scale at full charge (casting.full_charge_s)"},
+  "sound.draw_core_db_min": {"value": -10.0, "impl": true, "doc": "סוכני הבנייה: the hum's body layer (cast_draw_core_loop) at no charge, dB"},
+  "sound.draw_core_db_max": {"value": 0.0, "impl": true, "doc": "סוכני הבנייה: the hum's body layer at full charge, dB"},
+  "sound.draw_shimmer_db_min": {"value": -30.0, "impl": true, "doc": "סוכני הבנייה: the bright layer (cast_draw_shimmer_loop) at no charge, dB"},
+  "sound.draw_shimmer_db_max": {"value": -3.0, "impl": true, "doc": "סוכני הבנייה: the bright layer at full charge, dB"},
+  "sound.draw_air_db_min": {"value": -24.0, "impl": true, "doc": "סוכני הבנייה: the air layer (cast_draw_air_loop) with the pen still, dB"},
+  "sound.draw_air_db_max": {"value": -4.0, "impl": true, "doc": "סוכני הבנייה: the air layer with the pen at sound.draw_air_speed_full, dB"},
+  "sound.draw_air_speed_full": {"value": 1.5, "impl": true, "doc": "סוכני הבנייה: pen speed (screen heights a second) at which the air layer is loudest"},
+  "sound.spark_tick_interval_s": {"value": 0.08, "impl": true, "doc": "סוכני הבנייה: mean time between spark ticks at the pen while drawing (cast_spark_*), jittered by half"},
+  "sound.oneshot_pitch_jitter": {"value": 0.04, "impl": true, "doc": "סוכני הבנייה: every one-shot plays at pitch 1 +- this (from the sound's own RNG, never the game's)"},
+  "sound.oneshot_db_jitter": {"value": 1.5, "impl": true, "doc": "סוכני הבנייה: every one-shot plays at its level +- this many dB"},
+  "sound.footstep_pitch_jitter": {"value": 0.05, "impl": true, "doc": "סוכני הבנייה: footsteps (world_step_stone_*) pitch 1 +- this; never the same file twice running"},
+  "sound.rng_seed": {"value": 7919, "impl": true, "doc": "סוכני הבנייה: the sound system's own RNG seed (sound never draws from the game RNG or touches physics)"}
 }
