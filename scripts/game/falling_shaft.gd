@@ -43,6 +43,10 @@ var _holder: Node = null
 var _lv := Vector3.ZERO            # its motion at the end of the step before (a contact is reported after the solver met
 var _av := Vector3.ZERO            # it: the speed it struck with is the one before, not what is left of it)
 var _slow_t := 0.0                 # how long it has lain still, free of its stump (s)
+## (Ordan, everything breaks) A stack of Breakables (a column's drums, a statue's parts) going over as one: where it lands
+## it splits into its blocks, one piece each (not into height bands), and the stack's material's dust and grains play.
+var stack_split := false
+var stack_kind := ""
 
 
 ## Breakable `b` (assembled) goes over from a blow `J` at `at` going `dir`. False when it cannot (too few pieces above the
@@ -151,6 +155,85 @@ static func fell(b: Breakable, at: Vector3, dir: Vector3, J: float) -> bool:
 	return true
 
 
+## (Ordan, docs/tech/destruction.md 6.5) The blocks of a stack above a lost one (`blocks`, bottom first: a column's drums
+## and capital, a statue's parts on its plinth's cap) go over as ONE body: a compound of their whole shapes and meshes,
+## its mass theirs, tipped away from the blow `dir` with cover.topple_kick_rad_s about the bottom edge of the lowest,
+## falling free (what was under it is gone: it drops onto what is left and goes over). Where it lands it splits into its
+## blocks (one Breakable.Piece each). A wizard under it takes one capped blow (HitQueue). Returns the shaft, or null.
+static func fell_stack(blocks: Array, at: Vector3, dir: Vector3, J: float) -> FallingShaft:
+	var live: Array = blocks.filter(func(b): return b is Breakable and is_instance_valid(b) and not (b as Breakable).broken)
+	if live.is_empty():
+		return null
+	var b0: Breakable = live[0]
+	var holder: Node = b0._pieces_of if is_instance_valid(b0._pieces_of) else b0.get_parent()
+	var s := FallingShaft.new()
+	s.name = "FallingStack"
+	s.prop_model = b0.model
+	s.prop_kind = b0.kind
+	s.pid = b0.pid
+	s._holder = holder
+	s.stack_split = true
+	s.stack_kind = b0.kind
+	s.hinged = false
+	var kg := 0.0
+	var com := Vector3.ZERO
+	var parts := []
+	for b: Breakable in live:
+		var info: Dictionary = Breakable.KINDS.get(b.kind, Breakable.KINDS.stone)
+		var m := maxf(0.3, b.litres_total * float(info.density))
+		kg += m
+		com += b.global_position * m
+		parts.append([b, m])
+	com /= kg
+	s.mass = kg
+	s.collision_layer = Breakable.LAYER_RUBBLE
+	s.collision_mask = VoxelPart.LAYER_WORLD | Breakable.LAYER_RUBBLE | VoxelPart.LAYER_BODY | VoxelPart.LAYER_WEAPON | VoxelPart.LAYER_CORPSE
+	s.continuous_cd = true
+	s.contact_monitor = true
+	s.max_contacts_reported = 16
+	s.can_sleep = false
+	var pm := PhysicsMaterial.new()
+	pm.friction = 0.9
+	pm.bounce = 0.02
+	s.physics_material_override = pm
+	holder.add_child(s)
+	s.global_transform = Transform3D(Basis(), com)
+	s._prop_xf = Transform3D(Basis(), com)
+	s._com = Vector3.ZERO
+	for pr in parts:
+		var b: Breakable = pr[0]
+		var xf_rel := Transform3D(Basis(), -com) * b.global_transform
+		var mi := MasonryDraw.whole_mesh(b.model)
+		if mi != null:
+			s.add_child(mi)
+			mi.transform = xf_rel
+		var cs := CollisionShape3D.new()
+		if is_instance_valid(b.whole_shape):
+			cs.shape = b.whole_shape.shape
+			cs.transform = xf_rel * b.whole_shape.transform
+		else:
+			# (Chipped: its pieces' shapes are gone with its pieces; it goes over as its box.)
+			var bs := BoxShape3D.new()
+			bs.size = b.local_box.size
+			cs.shape = bs
+			cs.transform = xf_rel * Transform3D(Basis(), b.local_box.get_center())
+		s.add_child(cs)
+		s._chunks.append({"mi": mi, "cs": cs, "com": xf_rel.origin, "kg": pr[1], "y": xf_rel.origin.y, "model": b.model, "pid": b.pid, "litres": b.litres_total})
+		Riders.move_to(b, s)
+		b.broken = true
+		b.carrying = false
+		b._gone()
+	var d := dir
+	d.y = 0.0
+	if d.length() < 0.01:
+		d = Vector3(1, 0, 0)
+	d = d.normalized()
+	s.axis = Vector3.UP.cross(d).normalized()
+	s.angular_velocity = s.axis * Tuning.f("cover.topple_kick_rad_s")
+	s.linear_velocity = d * 0.4
+	return s
+
+
 ## A body made of the prop's pieces `idx` (their meshes and shapes moved onto it, the prop's own shapes for them gone).
 static func _body_of(b: Breakable, idx: Array, info: Dictionary, holder: Node, xf: Transform3D) -> RigidBody3D:
 	var kg := 0.0
@@ -198,8 +281,7 @@ static func _piece_setup(p: RigidBody3D, kg: float) -> void:
 ## Counted with the loose pieces, marked "cover": over Breakable.CAP the oldest chips go, never these (Breakable.trim).
 static func _count(p: Node) -> void:
 	p.set_meta("cover", true)
-	Breakable.pieces.append(p)
-	Breakable.trim()
+	Debris.count(p)
 
 
 ## Piece `i` of the prop moves onto the shaft.
@@ -311,6 +393,9 @@ func _crush(state: PhysicsDirectBodyState3D, part: VoxelPart, at: Vector3, lv0: 
 func _split() -> void:
 	if not is_inside_tree():
 		return
+	if stack_split:
+		_split_stack()
+		return
 	var lim: Array = Tuning.arr("cover.topple_bands")
 	var ys := []
 	for c in _chunks:
@@ -395,5 +480,49 @@ func _split() -> void:
 		if Sfx != null:
 			Sfx.play("thud", global_position, 1.0)
 			Sfx.play(String((Breakable.KINDS.get(prop_kind, Breakable.KINDS.stone).snd as Array)[1]), global_position, 0.9)
+	landed.emit(self, bands)
+	queue_free()
+
+
+## (Ordan) A stack splits into its blocks where it lands: each a piece of its own with the stack's motion there (x
+## cover.topple_band_keep); the impact's dust ring and the material's chunk burst.
+func _split_stack() -> void:
+	var keep := Tuning.f("cover.topple_band_keep")
+	var xf := global_transform
+	var info: Dictionary = Breakable.KINDS.get(stack_kind, Breakable.KINDS.stone)
+	for c in _chunks:
+		var p := Breakable.Piece.new()
+		_piece_setup(p, float(c.kg))
+		_holder.add_child(p)
+		var at: Vector3 = xf * (c.com as Vector3)
+		var mi: MeshInstance3D = c.mi
+		var cs: CollisionShape3D = c.cs
+		var rel_mi := Transform3D()
+		var rel_cs := Transform3D()
+		if is_instance_valid(mi):
+			rel_mi = mi.transform
+			remove_child(mi)
+		rel_cs = cs.transform
+		remove_child(cs)
+		p.global_transform = xf * Transform3D(Basis(), c.com as Vector3)
+		var back := Transform3D(Basis(), -(c.com as Vector3))
+		if is_instance_valid(mi):
+			p.add_child(mi)
+			mi.transform = back * rel_mi
+		p.add_child(cs)
+		cs.transform = back * rel_cs
+		p.linear_velocity = (linear_velocity + angular_velocity.cross(at - global_position)) * keep
+		p.angular_velocity = angular_velocity * keep
+		p.set_meta("kind", stack_kind)
+		p.set_meta("litres", float(c.litres))
+		p.add_to_group("ammo")
+		for o in bands:
+			p.add_collision_exception_with(o)
+		bands.append(p)
+		_count(p)
+		DustFx.ring(at, info.dust, float(c.litres))
+	ChunkSound.burst(String(info.get("chunk", "stone")), 400, global_position, 1.0)
+	if not Breakable.quiet and Sfx != null:
+		Sfx.play("thud", global_position, 1.0)
 	landed.emit(self, bands)
 	queue_free()

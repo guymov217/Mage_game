@@ -48,14 +48,16 @@ func test_no_wrecksmith_art_is_in_the_project_or_loaded() -> void:
 	var other := []
 	if d != null:
 		for f in d.get_files():
-			if not f.begins_with("ac_") and not f.begins_with("sp_"):   # (sp_*: Ordan's spell walls, phase 3)
+			# (sp_*: Ordan's spell walls, phase 3; ms_*, dr_*: the destruction system's masonry and test room,
+			# tools/gen_masonry_art.py)
+			if not f.begins_with("ac_") and not f.begins_with("sp_") and not f.begins_with("ms_") and not f.begins_with("dr_"):
 				other.append(f)
 	t.check(d != null and other.is_empty(), "art/voxel holds only Ordan's kit (%s)" % [other])
 	for p in ["res://art/sky", "res://art/textures", "res://art/intro", "res://art/achievements", "res://art/icon", "res://art/splash.png", "res://icon.png"]:
 		t.check(not FileAccess.file_exists(p) and not DirAccess.dir_exists_absolute(p), "no %s" % p)
 	var loaded := []
 	for k in VoxelArt._templates:
-		if not String(k).begins_with("ac_") and not String(k).begins_with("sp_"):
+		if not String(k).begins_with("ac_") and not String(k).begins_with("sp_") and not String(k).begins_with("ms_") and not String(k).begins_with("dr_"):
 			loaded.append(k)
 	t.check(loaded.is_empty(), "no Wrecksmith model loaded (%s)" % [loaded])
 	t.eq(String(ProjectSettings.get_setting("application/config/name")), "Ordan", "the project is Ordan")
