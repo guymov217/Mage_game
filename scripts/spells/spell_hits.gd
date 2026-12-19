@@ -156,6 +156,7 @@ static func apply(ev: HitEvent, f: Fighter, part: VoxelPart, J := -1.0, face: Va
 		# still moves him. Every hit pushes him: docs/tech/knockback.md; blasts: HitQueue.push_area)
 		Knockback.on_hit(ev, f, part, float(h.impulse), h.point)
 	HitChips.before(f, part, h)   # (the clothes' share of the blow first: HitChips)
+	var robed := ClothLayer.whole_at(part, h)   # (his cloth whole where it lands, asked before the blow: ClothLayer.took_whole)
 	if float(h.impulse) > 0.0:
 		res = f.apply_hit(part, h)
 		if not (res.get("severed", []) as Array).is_empty():
@@ -166,7 +167,10 @@ static func apply(ev: HitEvent, f: Fighter, part: VoxelPart, J := -1.0, face: Va
 			f.blast_shock(part, float(h.impulse))   # (the shock goes through the trunk and the skull: Throwables.blast)
 	var at: Vector3 = h.point
 	res["side"] = element_side(ev, f, part, at)
+	if robed and h.has("chip") and ClothLayer.took_whole(part, h, res):
+		(h.chip as Dictionary)["through"] = 0.0   # (the robe took it whole: no voxels under whole cloth, CLAUDE.md voxel loss)
 	HitChips.after(f, part, h, res)   # (every hit takes voxels at the point of impact, the element's way: HitChips)
+	ClothLayer.after_chips(f, part, res)   # (and the cloth opens over what the chips took: never a chip under whole cloth)
 	return res
 
 

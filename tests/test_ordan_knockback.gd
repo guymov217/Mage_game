@@ -33,6 +33,14 @@ func _done(c: Node) -> void:
 
 
 ## A wizard at `at` facing along -`ahead` (the push comes from in front of him), settled a second.
+## Every part of him stayed in the arena (q: _follow's extent): inside the academy's ward, the courtyard's bound since its
+## walls are masonry that breaks (maps/alive: "everything breaks"; a wizard thrown hard enough goes through the wall and the
+## ward stops him), a part's half-thickness of give at its planes, and below the walls' top (4 m).
+func _inside(c: Courtyard, q: Dictionary) -> bool:
+	var give := 0.3
+	return float(q.max_x) < c.ward.x1 + give and float(q.min_x) > c.ward.x0 - give and float(q.max_z) < c.ward.z1 + give and float(q.min_z) > c.ward.z0 - give and float(q.max_y) < 4.0
+
+
 func _wiz(c: Courtyard, at: Vector3, ahead := AHEAD) -> Fighter:
 	var w := Wizard.spawn(c, at, at - ahead * 10.0, Color(0.4, 0.2, 0.2), 1, "fire", "Victim", "adept")
 	await _steps(120)
@@ -329,7 +337,7 @@ func test_thrown_into_a_breakable_breaks_it_and_caps_hold() -> void:
 		print("   knockback cap: from %s peak h %.2f m/s, up %.2f m/s, x %.2f..%.2f z %.2f..%.2f" % [at, q.vh, q.vy, q.min_x, q.max_x, q.min_z, q.max_z])
 		t.check(float(_last(c, g).dv) <= Tuning.arr("knockback.dv_soft")[2] + 1e-6, "the push is capped (%s m/s)" % _last(c, g).dv)
 		t.check(float(q.vy) <= Tuning.f("knockback.vy_max") + 0.6, "no higher than vy_max up (%.2f)" % q.vy)
-		t.check(float(q.max_x) < 10.0 and float(q.min_x) > -10.0 and float(q.max_z) < 8.0 and float(q.min_z) > -8.0 and float(q.max_y) < 4.0, "and never out of the courtyard, nor over its wall")
+		t.check(_inside(c, q), "and never out of the courtyard's ward, nor over its wall's top (x %.2f..%.2f z %.2f..%.2f y <= %.2f)" % [q.min_x, q.max_x, q.min_z, q.max_z, q.max_y])
 		await _gone(g)
 	_done(c)
 
@@ -345,9 +353,16 @@ func test_dead_telekinesis_guard_and_the_same_every_run() -> void:
 	await _steps(120)
 	var d0 := d.torso.global_position
 	_bolt(c, d, d.torso, 31.0, "fire")
-	await _steps(120)
+	# (His trunk's speed across the ground right after: the push itself. Since the courtyard's floor is flagstones (maps/alive,
+	# "everything breaks"), a body still slumping when it lands may catch on their seams and slide less far than on the old
+	# smooth floor, so the travel alone is a weak witness: 0.08 m to 0.35 m by where he fell.)
+	var dv_h := 0.0
+	for i in 120:
+		await get_tree().physics_frame
+		var v := d.torso.linear_velocity
+		dv_h = maxf(dv_h, Vector2(v.x, v.z).length())
 	var dmv := d.torso.global_position - d0
-	t.check(Vector2(dmv.x, dmv.z).length() > 0.1 and d.state == "dead" and not c.knock.flights.has(d.get_instance_id()), "a dead wizard is pushed as a ragdoll (%.2f m)" % Vector2(dmv.x, dmv.z).length())
+	t.check(Vector2(dmv.x, dmv.z).length() > 0.05 and dv_h >= 0.5 and d.state == "dead" and not c.knock.flights.has(d.get_instance_id()), "a dead wizard is pushed as a ragdoll (%.2f m, trunk %.2f m/s across)" % [Vector2(dmv.x, dmv.z).length(), dv_h])
 	await _gone(d)
 	# Telekinesis: the grip lifts him and holds him (his trunk rises, he hardly goes along) before the throw takes him.
 	var k := await _wiz(c, OPEN)
@@ -456,7 +471,7 @@ func test_caps_hold_on_the_result() -> void:
 		q = cs[1]
 		print("   knockback caps: %s: trunk %.2f m/s, up %.2f m/s, x %.2f..%.2f, y <= %.2f, z %.2f..%.2f" % [cs[0], q.vh, q.vy, q.min_x, q.max_x, q.max_y, q.min_z, q.max_z])
 		t.check(float(q.vh) <= 9.5 and float(q.vy) <= Tuning.f("knockback.vy_max") + 0.6, "%s: his trunk stays under the caps (%.2f across, %.2f up)" % [cs[0], q.vh, q.vy])
-		t.check(float(q.max_x) < 10.0 and float(q.min_x) > -10.0 and float(q.max_z) < 8.0 and float(q.min_z) > -8.0 and float(q.max_y) < 4.0, "%s: every part on him in the courtyard, below its wall's top" % cs[0])
+		t.check(_inside(c, q), "%s: every part on him inside the courtyard's ward, below its wall's top" % cs[0])
 	_done(c)
 
 

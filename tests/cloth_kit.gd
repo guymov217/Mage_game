@@ -36,6 +36,15 @@ static func strike(f: Fighter, part: VoxelPart, from: Vector3, kind: String, sch
 	return SpellHits.apply(e, f, part, J, at)
 
 
+## The J of a LIGHT cut of `school` as the clothes suites were written (air's own hardness 0.05): a cutting spell now strikes
+## at least spell.cut_hardness_min hard (body/sever-anything: "no school may forbid a part from coming off"), so a light air
+## cut is J x 0.05 / 0.75 to stay as light: the cloth's q (J x hardness x sharpness) and the skin's threshold see the same
+## blow as before.
+static func light_cut_J(school: String, J: float) -> float:
+	var h := SpellHits.hardness_of(school)
+	return J * h / maxf(h, Tuning.f("spell.cut_hardness_min"))
+
+
 ## How many cells of `part`'s cloth are open now (none: no surface yet).
 static func opened(part: VoxelPart) -> int:
 	var s := ClothLayer.surface(part, false)

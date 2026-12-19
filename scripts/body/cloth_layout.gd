@@ -49,6 +49,7 @@ var loose := {}                      # region -> {"cells": PackedInt32Array sort
 var region_bins := {}                # region -> how many bins it has cells in, on this part
 var cloth_n := 0
 var hat := false
+var _by_par := {}                    # (lazy, cells_over) body voxel -> Array of the cells over it
 
 
 static func cls(v: int) -> int:
@@ -355,6 +356,18 @@ func material_k(s: int) -> float:
 		HAT:
 			return Tuning.f("cloth.felt_k")
 	return 1.0
+
+
+## The cells that lie over body voxel `j` (par), loose ones included however far they hang from it (built once per layout).
+func cells_over(j: int) -> Array:
+	if _by_par.is_empty():
+		for s in n:
+			var q := par[s]
+			if q >= 0:
+				if not _by_par.has(q):
+					_by_par[q] = []
+				(_by_par[q] as Array).append(s)
+	return _by_par.get(j, [])
 
 
 func is_loose(s: int) -> bool:

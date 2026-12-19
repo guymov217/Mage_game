@@ -26,7 +26,7 @@ func test_a_long_slit_leaves_a_flap_that_hangs_on_him() -> void:
 	await _steps(90)
 	var f: Fighter = (c.wizards[1] as Wizard).f
 	var src: Vector3 = (c.wizards[0] as Wizard).f.torso.global_position
-	var res := Kit.strike(f, f.torso, src, "cut", "air", 15.0, 0.12)
+	var res := Kit.strike(f, f.torso, src, "cut", "air", Kit.light_cut_J("air", 15.0), 0.12)
 	var fl := _flaps(f)
 	print("     slit %s: flaps %d" % [res.get("cloth"), fl.size()])
 	t.check(fl.size() == 1, "a long slit leaves one flap (%d)" % fl.size())
@@ -61,7 +61,7 @@ func test_the_seventh_flap_tears_the_oldest_and_a_frozen_flap_holds() -> void:
 		var sp: Array = spots[k % spots.size()]
 		var n0 := _flaps(f).size()
 		var seq0 := ClothFlap._seq
-		Kit.strike(f, sp[0], froms[k / spots.size()], "cut", "air", 18.0, sp[1])
+		Kit.strike(f, sp[0], froms[k / spots.size()], "cut", "air", Kit.light_cut_J("air", 18.0), sp[1])
 		if ClothFlap._seq > seq0:
 			made += 1
 			if not got:

@@ -52,7 +52,7 @@ func test_a_blade_on_frozen_cloth_cracks_it_and_wet_cloth_freezes_at_once() -> v
 	var tor := f.torso
 	Kit.strike(f, tor, src, "blunt", "ice", 0.0, 0.12)
 	var seq0 := ClothFlap._seq
-	var res := Kit.strike(f, tor, src, "cut", "air", 15.0, 0.12)
+	var res := Kit.strike(f, tor, src, "cut", "air", Kit.light_cut_J("air", 15.0), 0.12)
 	var surf := ClothLayer.surface(tor, false)
 	var cracked := 0
 	for s in surf.n:

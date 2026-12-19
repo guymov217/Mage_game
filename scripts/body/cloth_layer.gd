@@ -178,6 +178,67 @@ static func _hook(f: Fighter, part: VoxelPart, hit: Dictionary, res: Dictionary,
 	current.on_hit(f, part, hit, res, ctx)
 
 
+# ------------------------------------------------------------------------------------------------ the chips (HitChips)
+
+## THE CLOTHES AND THE CHIPS (voxel loss, CLAUDE.md "every hit takes voxels": "where the hit lands on cloth the robe holes first
+## and the voxels under it go only when the damage reaches through"). SpellHits.apply asks, BEFORE the blow, whether his cloth
+## is whole where it lands (whole_at: a tight cloth cell on its line in, as on_hit's anchor finds it); after it,
+## took_whole says whether the robe took the blow whole: then HitChips takes no voxels under it (res.cloth_only).
+static func whole_at(part: VoxelPart, h: Dictionary) -> bool:
+	if not on() or part == null or not is_instance_valid(part) or not h.has("point") or not h.has("dir"):
+		return false
+	var d: Vector3 = h.dir
+	if d.length() < 0.001:
+		return false
+	var surf := surface(part)
+	if surf == null:
+		return false
+	var lp: Vector3 = part.global_transform.affine_inverse() * (h.point as Vector3)
+	var ld: Vector3 = (part.global_transform.basis.orthonormalized().inverse() * d).normalized()
+	return _anchor(surf, lp, ld, Tuning.f("cloth.line_back_m")) >= 0
+
+
+## Whether the robe, whole where blow `h` landed (whole_at, asked before it), took it whole: the blow opened no wound of its
+## own on `part`, and it was an edge or a point (under the skin's threshold it only slits or holes the cloth, on_hit), a
+## burn (the cloth burns before the skin, ignite), or a blunt blow that neither holed nor shattered the cloth (it only wore
+## or dusted it). A blunt blow that holed it reaches through: its chips go, and the cloth opens over them (after_chips).
+static func took_whole(part: VoxelPart, h: Dictionary, res: Dictionary) -> bool:
+	if not on():
+		return false
+	for r in res.get("removed", []):
+		if r.part == part:
+			return false
+	var type := String(h.get("type", "blunt"))
+	if type == "edge" or type == "point":
+		return true
+	if String((h.get("chip", {}) as Dictionary).get("kind", "")) == "burn":
+		return true
+	var ops: Array = (res.get("cloth", {}) as Dictionary).get("ops", [])
+	return not (ops.has("hole") or ops.has("shatter"))
+
+
+## The voxels HitChips took after the blow (res.removed entries marked "chip"): the cloth over them opens as round any
+## wound (a ring, on_hit), so no chip lies under whole cloth. Merged into res.cloth.
+static func after_chips(f: Fighter, part: VoxelPart, res: Dictionary) -> void:
+	if not on() or f == null or part == null or not is_instance_valid(part):
+		return
+	var v := PackedInt32Array()
+	for r in res.get("removed", []):
+		if r.part == part and (r as Dictionary).has("chip"):
+			for i in r.indices:
+				v.append(int(i))
+	if v.is_empty():
+		return
+	var surf := surface(part)
+	if surf == null:
+		return
+	var o := current._op(f, surf, "ring", {"v": v})
+	var cl: Dictionary = res.get("cloth", {"ops": [], "opened": 0})
+	(cl.ops as Array).append("ring")
+	cl.opened = int(cl.opened) + int(o.get("_opened", 0))
+	res["cloth"] = cl
+
+
 static func _q3(v: Vector3) -> Vector3:
 	return v.snappedf(0.0001)
 
@@ -523,6 +584,11 @@ func _ring(surf: ClothSurface, v: PackedInt32Array) -> int:
 			continue
 		seen[key] = true
 		for s in L.near(p.local_of(i), r + p.vf * p.part_scale):
+			cells[s] = true
+	# (And every cell that lies over a removed voxel, a loose sleeve's that hangs past the coarse search included: a cut at
+	# any angle (body/sever-anything) takes voxels under the sleeve's far cells, and no wound lies under whole cloth.)
+	for i in v:
+		for s in L.cells_over(i):
 			cells[s] = true
 	var arr := PackedInt32Array(cells.keys())
 	arr.sort()

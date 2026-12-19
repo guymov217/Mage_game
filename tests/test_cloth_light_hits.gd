@@ -29,7 +29,7 @@ func test_a_light_cut_slits_the_robe_without_a_wound() -> void:
 	var colors0 := tor.colors.duplicate()
 	var taken := []
 	f.hit_taken.connect(func(_f, r): taken.append(r))
-	var res := Kit.strike(f, tor, src, "cut", "air", 15.0, 0.12)
+	var res := Kit.strike(f, tor, src, "cut", "air", Kit.light_cut_J("air", 15.0), 0.12)
 	var cl: Dictionary = res.get("cloth", {})
 	print("     air cut J 15: cloth %s, removed %d, dmg %.2f" % [cl, Kit.removed_n(res), float(res.dmg)])
 	t.check(Kit.removed_n(res) == 0 and tor.alive_count == alive0, "no voxel of him removed (%d)" % (alive0 - tor.alive_count))
@@ -66,7 +66,7 @@ func test_touches_wear_the_cloth_open_on_one_spot() -> void:
 	var f: Fighter = (c.wizards[1] as Wizard).f
 	var src: Vector3 = (c.wizards[0] as Wizard).f.torso.global_position
 	var tor := f.torso
-	var res := Kit.strike(f, tor, src, "cut", "air", 4.0, 0.12)
+	var res := Kit.strike(f, tor, src, "cut", "air", Kit.light_cut_J("air", 4.0), 0.12)
 	var cl: Dictionary = res.get("cloth", {})
 	t.check((cl.get("ops", []) as Array).has("wear") and int(cl.opened) == 0, "a touch only wears and marks the cloth (%s)" % [cl])
 	var surf := ClothLayer.surface(tor, false)
@@ -77,7 +77,7 @@ func test_touches_wear_the_cloth_open_on_one_spot() -> void:
 	t.check(marked > 0, "it leaves a mark (%d cells)" % marked)
 	var n := 1
 	while Kit.opened(tor) == 0 and n < 12:
-		Kit.strike(f, tor, src, "cut", "air", 4.0, 0.12)
+		Kit.strike(f, tor, src, "cut", "air", Kit.light_cut_J("air", 4.0), 0.12)
 		n += 1
 		await _steps(2)
 	print("     touches to open one spot: %d (opened %d)" % [n, Kit.opened(tor)])
