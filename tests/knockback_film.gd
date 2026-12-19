@@ -22,6 +22,8 @@ const CASTER := Vector3(6.0, 0.0, -7.0)
 const VICTIM_Z := -4.6
 const KICK_DEG := [0.5, 0.5, 1.0, 1.5]   # the victim camera's kick by tier (deg; FeelService clamps the total at 2)
 const FEEL_PATH := "res://scripts/ordan/vfx/feel_service.gd"
+const DUEL_KICK_DEG := 1.2      # the duel camera's kick on a throw (deg; FeelService clamps the total at 2)
+const CAM_CLEAR_M := 0.25       # the victim camera keeps this far from the world (a sphere cast from his head; debris ignored)
 
 var court: Courtyard
 var caster: Wizard
@@ -90,6 +92,20 @@ func _rig() -> void:
 	var right := way.cross(Vector3.UP).normalized()
 	var want := h - way * 2.3 + Vector3.UP * 0.55 + right * 0.45
 	want.y = maxf(want.y, 0.6)
+	# (fix round 2: debris and walls hid him) a sphere cast from his head out to the place: the camera comes in before the
+	# world (walls, columns, the fountain: LAYER_WORLD); bodies, debris and rubble are not cast against (they pass, small).
+	var space := get_viewport().world_3d.direct_space_state
+	var sph := SphereShape3D.new()
+	sph.radius = CAM_CLEAR_M
+	var q := PhysicsShapeQueryParameters3D.new()
+	q.shape = sph
+	q.collision_mask = VoxelPart.LAYER_WORLD
+	q.transform = Transform3D(Basis.IDENTITY, h + Vector3.UP * 0.1)
+	q.motion = want - (h + Vector3.UP * 0.1)
+	var hit: PackedFloat32Array = space.cast_motion(q)
+	if hit.size() == 2 and hit[0] < 1.0:
+		want = (h + Vector3.UP * 0.1).lerp(want, maxf(0.15, hit[0]))
+		_cam_set = _cam_set and (_cam_p - want).length() < 0.6   # (cut in, do not slide through the wall)
 	var look := h + way * 6.0 + Vector3.DOWN * 0.4
 	if not _cam_set:
 		_cam_p = want
@@ -112,7 +128,10 @@ func _on_pushed(f: Fighter, info: Dictionary) -> void:
 	print("FILM push %d %s tier %d dv %.2f" % [Engine.get_process_frames(), f.name, int(info.tier), float(info.dv)])
 	if feel == null:
 		return
-	feel.call("hit", last_J, {"charge": 2.5 if last_J > 100.0 else 1.0})
+	if which == 0 and int(info.tier) >= Knockback.DOWN:
+		# The duel camera feels a throw (fix round 2: the release kick alone was too small to see): 1.2 deg up, over 2
+		# frames, back in 0.12 s.
+		(feel.get("kicks") as Array).append({"deg": Vector3(DUEL_KICK_DEG, 0.0, 0.0), "push": Vector3.ZERO, "t": 0.0, "attack": 2.0 / 30.0, "recover": 0.12})
 	if which == 2 and is_same(f, focus):
 		var cam: Camera3D = cams[2]
 		var d: Vector3 = cam.global_transform.basis.inverse() * (info.dir as Vector3)
@@ -245,11 +264,51 @@ func _orb(school: String, r: float) -> MeshInstance3D:
 	return mi
 
 
+## The impact (fix round 2): a flash in the school's colour at the struck point, swelling and gone in 0.2 s, with a light,
+## and sparks: the frame the stop holds shows the hit.
+func _flash(at: Vector3, school: String, J: float) -> void:
+	var col := Wizard.school_color(school)
+	var mi := MeshInstance3D.new()
+	var sm := SphereMesh.new()
+	sm.radius = 0.5
+	sm.height = 1.0
+	mi.mesh = sm
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = Color(col.r, col.g, col.b, 0.85)
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	mat.emission_enabled = true
+	mat.emission = col
+	mat.emission_energy_multiplier = 6.0
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mi.material_override = mat
+	add_child(mi)
+	mi.global_position = at
+	var l := OmniLight3D.new()
+	l.light_color = col
+	l.light_energy = 6.0
+	l.omni_range = 3.0
+	mi.add_child(l)
+	var big := clampf(0.12 + J / 900.0, 0.14, 0.4)
+	if Fx.current != null:
+		Fx.current.burst("sparks", at, int(clampf(J / 6.0, 8.0, 40.0)), Vector3.UP, 1.0, col)
+	var n := 24
+	for i in n:
+		if not is_instance_valid(mi):
+			return
+		var u := float(i) / float(n - 1)
+		mi.scale = Vector3.ONE * big * (0.6 + 1.4 * u)
+		mat.albedo_color.a = 0.85 * (1.0 - u)
+		l.light_energy = 6.0 * (1.0 - u)
+		await get_tree().physics_frame
+	mi.queue_free()
+
+
 ## A bolt of `J` N s of `school` flies to `f`'s `part` (0.25 s) along `dir` and lands. From the caster's wand, or from `from`.
 func _bolt(f: Fighter, part: VoxelPart, J: float, school: String, r := 0.1, dir := Vector3(0, 0, 1), from: Variant = null) -> void:
 	var start: Vector3 = from if from != null else (caster.tip() if caster.f.alive else CASTER + Vector3(0, 1.3, 0.5))
 	var orb := _orb(school, r)
-	Sfx.play("whoosh", start, 0.5)
+	Sfx.play("whoosh", start, 0.25)   # (fix round 2: 6 dB under the body sounds, which carry the hit)
 	if feel != null and which == 0 and from == null:
 		feel.call("release_kick", 2 if J > 100.0 else (1 if J > 20.0 else 0), 2.5 if J > 100.0 else 1.0)
 	for i in 30:
@@ -257,6 +316,12 @@ func _bolt(f: Fighter, part: VoxelPart, J: float, school: String, r := 0.1, dir 
 		orb.global_position = start.lerp(to, float(i + 1) / 30.0)
 		await get_tree().physics_frame
 	_land(f, part, J, school, dir)
+	_flash(part.global_position - dir * (maxf(part.half_ext.x, part.half_ext.z) + 0.01), school, J)
+	if feel != null:
+		# (fix round 2: the stop starts on the frame the orb touches him, with the flash on it, not a frame later on an
+		# empty one: the push lands as it ends)
+		feel.call("hit", J, {"charge": 2.5 if J > 100.0 else 1.0})
+	await _steps(4)
 	orb.queue_free()
 
 
@@ -429,8 +494,15 @@ func _seg_ward() -> void:
 	await _secs(0.8)
 	_bolt(o, o.torso, 0.5 * 3.2 * 30.0 * 2.875, "fire", 0.16)
 	await _bolt(w, w.torso, 0.5 * 3.2 * 30.0 * 2.875, "fire", 0.16)
+	# (fix round 2: the pane was gone on the impact frame) it takes the blow: a flare, held to impact + 0.15 s, then gone
+	for i in 18:
+		var u := float(i) / 17.0
+		mat.emission_energy_multiplier = lerpf(6.0, 1.0, u)
+		mat.albedo_color.a = lerpf(0.8, 0.35, u)
+		pane.scale = Vector3.ONE * (1.0 + 0.12 * (1.0 - u))
+		await get_tree().physics_frame
 	pane.visible = false
-	await _secs(3.0)
+	await _secs(2.85)
 
 
 func _seg_air_tk() -> void:

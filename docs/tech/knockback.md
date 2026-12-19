@@ -509,9 +509,14 @@ segments:
 9. a great earth bolt throwing him across into the low stone wall
 10. a great bolt throwing him into another wizard
 
+Deliverables (fix round 1): knockback.mp4, 37.9 s, 1920x1080 (the 2x2 grid, each pane 960x540, 30 fps), H.264 with AAC sound;
+the three cameras are three runs of the same script, and their push, impact and landing logs are identical (the same
+frames, the same numbers). knockback_sheet.png, 2560x3680: for each segment with a push, a duel row and a side row of eight
+frames from -0.13 s to +2 s about its first push.
+
 ### 9.5 Checks
 
-- Pure-logic suites: test_knockback_math 5/5.
+- Pure-logic suites: test_knockback_math 5/5 (`run_suites` 95/95).
 - The physics gate in 11 chunks of at most 8 suites (each suite once: the runner's filter matches by substring, so suites
   whose names contain another's go in the same chunk), one Godot at a time: 513 ok, 0 failed. test_ordan_knockback is 9/9;
   GATE.min is now 513.
@@ -527,3 +532,145 @@ segments:
 Unchanged from 8.5. The host decides the push (`NetMsg.KNOCK` {f, P, at, tier, t}). The fold, the lean, the arm slack and the
 dust follow on every peer from the same tier and direction. The dust and the kick are presentation only. The cap's state (what
 was added lately) lives on the host.
+
+### 9.7 Open, for others
+
+- **Severed pieces through walls** (not knockback's). In the critics' probes a forearm severed at t = 0 by a large charged
+  Burst's wounds (after `blast_loose` had run, so knockback never pushed it) went straight through the perimeter wall at
+  y ~ 2 m at a steady 5 m/s, and in another run through the floor. Every attached part and the trunk stayed inside. This is the
+  collision of severed or blown pieces, on main: for the body/sever-anything and body/voxel-loss owners. A severed piece should
+  keep the world in its collision mask, and continuous collision while it is fast.
+- **For Guy**: can a wizard who is down (knocked down or thrown, about 1.2-1.4 s plus the rise) raise the Ward or cast?
+  Knockback does not decide it and the casting side has no rule for it yet; it is his decision.
+
+## 10. Fix round 2 (the critics' second findings)
+
+### 10.1 What changed, by finding
+
+1. **A tiny telekinetic hit floored him, and kept him down** (high). Telekinesis below a knockdown is now a hold, not a lift:
+   `_grip` holds him `tk_hold_s` with his feet on the floor (only his drift and spin are stopped), then moves him at the
+   push's own tier. Fighter.fall is never called for it. Only a knockdown or more lifts him (the "lift" grip, as before).
+   From the grip until `cc_immunity_s` after he stands he is guarded (below). Measured: J 5 and J 20 keep him on his feet
+   (0 steps off them; moved 0.07 m and 0.50 m). J 5 every 2.4 s for 12 s: on his feet 12.00 of 12 s, 5 grips.
+2. **Juggling while he rises** (high). `Knockback.guarded(f)`: down, rising, gripped, or within `cc_immunity_s` after he
+   stands (`_guards` keeps the clock from the moment he is taken off his feet). A push on a guarded man is a stagger at most.
+   The old "re-fall while rising" is gone. On a man down or rising (`lying_k`) the push is at most 0.5 x tier_dv[0], with no
+   lift and no pitch: a man halfway up, pitched, could not stand. `fall` is only called on a man standing, at a knockdown or
+   more. Measured: a great bolt as he starts to rise is a stagger (tiers [2, 1]); a great push 0.5 s after he stands is a
+   stagger.
+3. **A bolt and a blast on the same part counted the push twice** (medium). HitQueue keeps each wizard's point events' J in
+   quadrature (`pJ`) and hands it to `on_hit` (`Knockback.point_J`). The blast's push went through `on_blast` already.
+   Measured: bolt alone P 71.30, bolt plus a Burst on the same part in the same step P 71.30.
+4. **A ground blast at his feet did not push him** (medium). `blast_d` is the nearest live part's face distance, measured the
+   way SpellHits.area measures. The way out runs from the blast's centre to his centre of mass (`com`). Measured: a Burst on
+   the floor 0.3 m from his feet, radius 1 m: one push, 1.54 m, up 4.07 m/s.
+5. **Telekinesis on a corpse or a severed part acted like air** (low). `_grip_dead`: the grip lifts the corpse (or the one
+   part) at `tk_float_mps` for `tk_grip_s`. Then it throws it as one piece: every held part gets the common velocity plus the
+   throw, its spin stilled. The grip then lets go over `tk_release_s`, the parts drawn to their common velocity, because the
+   joints kicked the limbs apart in the first steps. Measured 0.07 s after the throw (J 62): the parts' largest deviation is
+   0.19 m/s with telekinesis, 1.81 m/s with air.
+6. **Process** (low).
+   - The `HitEvent.push` contract field did not have the lead's OK, so it is withdrawn. `hit_event.gd` is main's again. A
+     school's push rides as `ev.set_meta("knock_push", k)` (`KnockbackModel.set_push`; `event_k` reads it). The field can come
+     back when the lead agrees.
+   - main is merged (GATE.min 542 then; see 10.4).
+   - "Every rune is different": the per-rune hook is on `combat/runes` (`Knockback.rune_push`, `own_push`, `rune_ward_k`).
+     When it merges, its own "rising: fall again" branch must use `Knockback.guarded()` instead, or it brings juggling back.
+   - Area events: `HitQueue.push_area` is the only way in for them (its doc says so). An area event that comes through
+     `push` without a face vector logs a warning.
+7. **The Ward did not keep him on his feet** (high). Wrecksmith's own `apply_hit` felled him when the blow's stagger passed
+   0.95. That code is not ours to change, so a warded push sets `Fighter.keep_feet_t` (`ward_keep_s`). While it runs,
+   Fighter.fall unforced is refused, and `_wards` keeps only `ward_stagger_k` of the stagger the blow adds. Measured: a
+   warded great bolt is a stagger, 2.60 m/s, not down, standing at +1 s.
+8. **He flew as a rigid plank, then stopped dead** (high).
+   - Thrown, his legs take one flat share of the push (`leg_k`). His hips and knees go loose for a moment (`legs_loose`), so
+     his legs trail behind the trunk's pitch (`pitch_radps` 8 for a throw).
+   - The first `hip_lift_s` of a throw keeps his centre of mass's upward speed at the push's own, less gravity. It does this
+     with impulses on the trunk and thighs, at most `hip_lift_max`, each part held under `vy_max`. The Fighter lost about
+     0.8-1.3 m/s of it to the floor in the first steps. The lift goes into the hips first (`lift_k` 0.2 / 1.0).
+   - Landing: no part goes up faster than `land_bounce_mps` for `land_hold_s`, because the floor's contact threw him back up
+     at 3-4 m/s. He skids on (`skid`) with dust where the floor ahead is clear.
+   - Measured: his trunk's apex is 0.24 m up, he tumbles 113 degrees, lands at 3.37 m and slides on 0.58 m, up 0.55 m/s
+     after landing, 3 puffs.
+9. **The rock and stagger tiers did not read from the caster's camera** (high).
+   - Rock: Fighter.reel's lean peaks within `tilt_rise` (0.1) of `tilt_s`, with a `roll_deg` roll to the struck side, and
+     `head_snap` is 0.12. Measured: his head moves at least 0.08 m within 0.1 s, at least 0.10 m in all, and his trunk
+     leans at least 8 degrees.
+   - Stagger: the step is `stagger_step_m` (0.7-0.95 m over the stagger's range) and the reel runs `2 x step / speed`,
+     held to `reel_s`..`reel_max_s`. His arms flare forward and out (`arm_flare_mps`), and the turn is front-loaded
+     (`turn_kick`) and given back over `turn_s`. Measured: a medium bolt moves him 0.60 m, his feet 0.44 m, his first foot
+     lifts within 0.25 s, and he does not go down.
+   - The off-centre turn: centre 4.2 degrees, right shoulder 25.6.
+10. **The hitstop fell on an empty frame and the camera kick could not be seen** (medium, film). The stop now starts on the
+    frame the orb touches him: the orb is held 4 steps, and a flash in the school's colour, with a light and sparks, swells
+    there. The push lands as the stop ends. On a throw the duel camera kicks 1.2 degrees up over 2 frames and comes back in
+    0.12 s. FeelService clamps the total at 2.
+11. **Two thrown wizards got up through each other** (medium). `_rises`: a man about to rise whose trunk or hips lie in
+    another live wizard waits `rise_wait_s`, and the two are pushed apart at `rise_part_mps`. Measured: the trunks are 0.68 m
+    apart at the nearest while rising (7 rises put off).
+12. **The victim's camera was hidden** (medium, film). A sphere cast (`CAM_CLEAR_M` 0.25 m) runs from his head out to the
+    camera's place, against the world only (LAYER_WORLD: walls, columns, the fountain). The camera comes in before the
+    world, and it cuts rather than sliding through a wall. Bodies, debris and rubble are not cast against.
+13. **Hats flew off like confetti** (low). A rock holds the hat on (`WizardHat.hold_t`, `hat_hold_s`): no jolt test, and a
+    blow on the head does not knock it off. From a stagger up, a hat that comes off is held once to `hat_cap` (x his push
+    across, and up). Measured on a throw: the hat moves at 5.35 m/s across, his trunk at 5.96 m/s, and 1.92 m/s up.
+14. **Glowing dust puffs, orange chips at his feet** (low). In the courtyard `Fx.lit_dust` makes dust shaded ("dust_lit":
+    lit by the scene, darkened by `fx.dust_lit_dark`), and its grains are grey stone (`fx.dust_lit_grain_rgb`). A landing's
+    debris is `chip_rgb`. This is a small change in the shared `scripts/game/fx.gd`, and it is off unless a map turns it on.
+15. **The body sounds did not come through** (low). The `sound_gain` values are up (0.45 / 0.65 / 1.0 / 1.0). A knockdown or a
+    throw plays a thump under the thud. A thrown man striking a prop plays the prop's own break or blow sound and a thud
+    (`prop_sound_J`). In the film the release whoosh is 6 dB lower.
+16. **The shoulder turn read late** (low). The turn is front-loaded: an angular kick at the hit (`turn_kick`), and Fighter.reel
+    gives it back over `turn_s` with its own rise (`reel_turn_rise`), not at the lean's time.
+
+### 10.2 Hooks (outside knockback.gd)
+
+- `scripts/fighter/fighter.gd`, outside `apply_hit`:
+  - `keep_feet_t`: `fall()` unforced is refused while it runs.
+  - `legs_loose_t` / `legs_loose_k`: the leg drive is scaled down while it runs.
+  - `reel(...)` has two more arguments, the lean's rise and the turn's own time.
+- `scripts/ordan/wizard_hat.gd`: `hold_t`.
+- `scripts/game/fx.gd`: `lit_dust`, and the kind "dust_lit".
+- `scripts/spells/hit_queue.gd`: `pJ` and the `push_area` rule.
+- `scripts/spells/spell_hits.gd`: unchanged.
+
+### 10.3 Measured (tests/test_ordan_knockback.gd, open ground, 13/13)
+
+| case | measured |
+|---|---|
+| small / medium / great bolt | 0.08 m / 0.60 m (feet 0.44, not down) / 3.95 m, 0.46 s in the air |
+| medium bolt standing / in a jump | 0.60 m / 1.64 m |
+| same J 31: fire / air / water / warded fire | 0.59 / 0.97 / 0.76 / 0.10 m |
+| warded great bolt | stagger, 2.60 m/s, standing at +1 s |
+| TK J 5 / J 20 | held, 0 steps off his feet, 0.07 / 0.50 m |
+| TK J 5 every 2.4 s for 12 s | standing 12.00 s |
+| corpse J 62, parts' deviation | TK 0.19 m/s, air 1.81 m/s |
+| bolt alone / with a Burst, same part, same step | P 71.30 / 71.30 |
+| ground Burst at his feet | 1 push, 1.54 m |
+| throw: apex, tumble, slide, bounce | 0.24 m, 113 deg, 0.58 m, 0.55 m/s up |
+| caps: trunk across / up, worst case | 6.89 m/s / 4.87 m/s (vy_max 4.5 + 0.6 allowed) |
+
+### 10.4 Checks
+
+- `run_suites`: 109 tests, 0 failed.
+- test_ordan_knockback: 13/13.
+- The physics gate: see the commit message and 10.6 (chunks of at most 8 suites, one Godot at a time).
+
+### 10.5 On the wire
+
+Unchanged from 9.6, with one difference: the school's push is no longer a HitEvent field. The host decides the push. A
+guest needs only `NetMsg.KNOCK` (8.5) and the grip's start. `knock_push` is host-side meta and never goes over the wire.
+
+### 10.6 Open
+
+- **The rock does not reach 15 px within 0.1 s at 12 m from the caster's camera.** His head moves at least 0.08 m in
+  0.1 s and peaks at about 0.25 m at 0.3 s. More than that, from physics alone, tipped a stagger over in the sweeps. It
+  needs a presentation layer (a pose on top of the ragdoll), which the film does not have.
+- **The mid-flight hip flex is still small** (about 23-33 degrees; the peak comes at landing). The plank is broken, not
+  gone.
+- **Wrecksmith's own rise can stall after a great throw.** In one test order he stood bent over (trunk tilt 1.0-1.6 rad)
+  until his rise ran out, fell again, and rose a second time. It happens with no hit while he rises, so it is not the
+  push. The juggling test turns his unforced falls off (`mods.unstoppable`; every fall Knockback makes is forced) so that
+  it tests the push alone. This is for the Fighter's owner.
+- **FeelService** (hitstop and kicks) is film-only. It is in the VFX branch's build and not on main.
+- **`HitEvent.push`** waits for the lead's OK (10.1, item 6).

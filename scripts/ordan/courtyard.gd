@@ -78,6 +78,7 @@ func build(headless_: bool) -> void:
 	solid = SolidPieces.attach(self)
 	if not headless:
 		SolidDraw.attach(self, solid)
+	Fx.lit_dust = true   # (Ordan's dust is shaded, never glowing: spell_vfx_bible 2.1)
 	_light()
 	_floor()
 	_perimeter()
