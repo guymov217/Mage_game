@@ -25,6 +25,7 @@ var hits: HitQueue               # (phase 3) spell blows, at most one Fighter.ap
 var knock: Knockback             # every hit pushes, blasts throw; thrown wizards followed (docs/tech/knockback.md)
 var solid: SolidPieces           # spell matter is solid: its pieces swept, lodged, dropped (docs/DESIGN.md "חומר של קסם הוא מוצק")
 var rules: RoundRules            # a round's end by the body: a head off (decap), both hands off, death (RoundRules)
+var cloth: ClothLayer             # the clothes as their own breakable layer (docs/tech/clothes.md)
 var training := false            # (phase 3) the training variant: a wooden practice screen stands in the yard (never ranked)
 var screens: Array = []          # (phase 3) Breakable wooden screens (the training variant's, or put by tests and probes)
 var fountain: Node3D              # the water's holder at the middle (the basin itself is masonry: the "fountain" element)
@@ -88,6 +89,7 @@ func build(headless_: bool) -> void:
 	if not headless:
 		SolidDraw.attach(self, solid)
 	rules = RoundRules.attach(self)
+	cloth = ClothLayer.attach(self)
 	_light()
 	_floor()
 	_structure()

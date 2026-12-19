@@ -22,6 +22,7 @@ var flown := false
 var body_: RigidBody3D
 var cell_count := 0
 var top_local := 0.0          # the hat's tip, the head's frame (its highest cell's top)
+var cell_xf: Array = []       # each cell's transform in the head's frame (what the multimesh draws; ClothLayout.of_hat)
 var _was := Vector3.ZERO      # his head's velocity the step before (the jolt)
 var _seen := false
 var _struck := false          # a hard blow on his head this step (_on_hit): off it goes
@@ -85,6 +86,7 @@ func _draw(hat_d: Dictionary, felt: Color, band: Color) -> void:
 		var tr := Transform3D(Basis().scaled(sc * hs), pivot + (lp * sc - pivot) * hs)
 		top_local = maxf(top_local, tr.origin.y + fsz * hs * 0.5)
 		mm.set_instance_transform(s, tr)
+		cell_xf.append(tr)
 		var col: Color = cols[clampi(int(c[3]), 0, 2)]
 		var k := float(c[4])
 		own[s] = Color(col.r * k, col.g * k, col.b * k)

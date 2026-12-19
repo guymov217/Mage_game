@@ -80,8 +80,13 @@ func test_each_element_lands_on_the_body_through_the_real_systems() -> void:
 	var alive0 := tor.alive_count
 	var fire := _ev("burn", "fire", _face(tor, src), Vector3(1, 0, 0), 0.0)   # (no blow: the element alone)
 	var r := SpellHits.apply(fire, f, tor)
-	t.check((r.side as Array).has("burn") and tor.spots.any(func(s): return s.kind == "fire" and s.t > 0.0), "fire: a fire spot burns on the trunk (%s)" % [r.side])
+	# (Clothes, docs/tech/clothes.md 2.7: the robe catches first; the flesh under it burns once the cloth there is gone.)
+	t.check((r.side as Array).has("burn") and (tor.spots.any(func(s): return s.kind == "fire" and s.t > 0.0) or ClothLayer.burning(f)), "fire: the robe or the trunk burns (%s)" % [r.side])
 	t.check(m.read(tor).heat > 0.0, "and the trunk is hot in Matter (%.2f)" % m.read(tor).heat)
+	var wait := 0
+	while not tor.spots.any(func(s): return s.kind == "fire" and s.t > 0.0) and wait < 480:
+		await _steps(10)
+		wait += 10
 	var ft0 := m.fire_ticks
 	await _steps(240)
 	t.check(m.fire_ticks - ft0 >= 200, "Matter runs Fire.tick every step while it burns (%d)" % (m.fire_ticks - ft0))

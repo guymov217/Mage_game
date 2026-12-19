@@ -129,7 +129,7 @@ static func part_data(bn: String, part: String) -> Dictionary:
 					k.append(float(v))
 			out = {"cells": PackedInt32Array(pd.cells), "sub": PackedInt32Array(pd.sub), "k": k, "rows": (pd.k as Array).size(), "na": int(template().get("na", 32)),
 				"palette": b.get("palette", []), "cloth": b.get("cloth", []), "lines": PackedInt32Array(pd.get("lines", [])),
-				"fit": PackedInt32Array(pd.get("fit", []))}
+				"fit": PackedInt32Array(pd.get("fit", [])), "cl": PackedInt32Array(pd.get("cl", []))}
 			if pd.has("shell_max"):
 				out["shell_max"] = float(pd.shell_max)   # (Ordan: a wide sleeve's loose cloth, _shell_map)
 	_parsed[key] = out
@@ -1716,6 +1716,8 @@ static func masked(p: VoxelPart, xf: Array) -> Array:
 ## them with them, and the wound's cells round them.
 static func shown(p: VoxelPart, indices: Array, on: bool) -> void:
 	var fine: Dictionary = p.fine
+	if cloth_sync.is_valid():
+		cloth_sync.call(p)
 	var nc = _core(fine)
 	if nc != null:
 		# (In the C++ core: the fine voxels put away or back, and which voxels to look at.)
@@ -1933,11 +1935,15 @@ static func inner_flesh_on(p: VoxelPart) -> void:
 
 ## Voxel `i` bared by a wound: drawn as its cells as deep in him as they lie (skin, fat, flesh,
 ## organ or bone), the box it is drawn as (if any) put away.
+## Ordan's clothes: the linen drawn under cut-off loose cloth follows a voxel bared, covered or gone (ClothLayer._sync).
+static var cloth_sync := Callable()
 static func _expose(p: VoxelPart, i: int, write := true) -> void:
 	var fine: Dictionary = p.fine
 	var wound: Dictionary = fine.wound
 	if wound.has(i):
 		return
+	if cloth_sync.is_valid():
+		cloth_sync.call(p)
 	inner_flesh_on(p)
 	var slot := -1
 	var free: Array = fine.wfree
@@ -1965,6 +1971,8 @@ static func _cover(p: VoxelPart, i: int) -> void:
 		return
 	var slot: int = wound[i]
 	wound.erase(i)
+	if cloth_sync.is_valid():
+		cloth_sync.call(p)
 	(fine.wfree as Array).append(slot)
 	if fine.has("wt"):
 		(fine.wt as Dictionary).erase(i)

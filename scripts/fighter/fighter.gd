@@ -3609,6 +3609,8 @@ func is_active() -> bool:
 ## he may crumple); down, the part lowest takes it. A giant falls as hard as a man per metre.
 func _land_hard(speed: float) -> void:
 	var J := (speed - 4.5) * 3.2 * sqrt(S)
+	if cloth_weight.is_valid():
+		J *= float(cloth_weight.call(self))   # (a soaked robe: he lands heavier)
 	if J < 3.0:
 		return
 	var targets := []
@@ -3627,7 +3629,7 @@ func _land_hard(speed: float) -> void:
 	for q in targets:
 		var at: Vector3 = q.global_position - Vector3(0, q.half_ext.y * 0.9, 0)
 		# (The blow is driven down into the sand, which holds him: the hurt without a bounce.)
-		var res: Dictionary = apply_hit(q, {"impulse": J / targets.size(), "type": "blunt", "hardness": 0.8, "sharpness": 0.0, "point": at, "dir": Vector3.DOWN, "heavy": 0.2, "crush": minf(0.08, 0.002 * J)})
+		var res: Dictionary = apply_hit(q, {"impulse": J / targets.size(), "type": "blunt", "hardness": 0.8, "sharpness": 0.0, "point": at, "dir": Vector3.DOWN, "heavy": 0.2, "crush": minf(0.08, 0.002 * J), "fall": true})
 		if Combat.current:
 			Combat.current.hit.emit({"kind": "hit", "p": at, "dir": Vector3.DOWN, "J": J / targets.size(), "type": "blunt", "char": self, "part": q, "attacker": null, "res": res, "killed": not alive, "fall": true})
 	if J > 14.0 and state == "stand":
@@ -9682,8 +9684,15 @@ static func past_cap(x: float, cap: float, dims := 1.0) -> float:
 	return cap * minf(PAST_MAX, pow(x / cap, PAST_CAP / dims))
 ## A blow lands on `part` (the same hit as the web game's applyHit: impulse, type, hardness,
 ## sharpness, point, dir, axis, edge, heavy...). Returns what it did.
+## Ordan's clothes (ClothLayer.on_hit, set by the courtyard's ClothLayer; none for Wrecksmith's own): called with the
+## blow's numbers as worked out here, right before hit_taken. It reads them and changes nothing of the blow.
+static var cloth_hook := Callable()
+## (and how much harder a fall lands on him: a soaked robe, ClothLayer.fall_k)
+static var cloth_weight := Callable()
+var _cloth_ctx := {}
 func apply_hit(part: VoxelPart, hit: Dictionary) -> Dictionary:
 	var res := {"removed": [], "severed": [], "dmg": 0.0}
+	_cloth_ctx = {}
 	if untouchable:
 		res.blocked = true
 		return res
@@ -9837,6 +9846,8 @@ func apply_hit(part: VoxelPart, hit: Dictionary) -> Dictionary:
 				stopped = true
 				res.stopped = true
 	var bleed_before := part.bleed
+	if cloth_hook.is_valid():
+		_cloth_ctx = {"type": type, "lp": lp, "ld": ld, "la": la, "J": J, "hardness": hardness, "sharpness": sharpness}
 	var dmg := 0.0
 	# What the trainer's Ictus puts behind the blow reaches the damage a blow is held to as well (a blow
 	# that was at its cap did the same at any strength of blow: the +9% of a few sessions was not felt).
@@ -10266,7 +10277,10 @@ func apply_hit(part: VoxelPart, hit: Dictionary) -> Dictionary:
 		fall(3.0)
 	if stagger > 0.95 and J >= 22.0 * maxf(1.0, S * 0.8) * float(mods.get("footing", 1.0)) and state == "stand" and not steady:
 		fall(1.5 / float(mods.get("footing", 1.0)))
-	if remove.is_empty() and not detached and J > 3.0:
+	# (Ordan: a cut or a point that opened no skin under a wizard's robe leaves its mark on the cloth, ClothLayer, not a smear
+	# of blood on it: torn cloth must never read as a wound. The bleeding it starts is as it was.)
+	var clothed: bool = cloth_hook.is_valid() and type != "blunt" and part.fine.has("d") and not ((part.fine.d as Dictionary).get("cl", PackedInt32Array()) as PackedInt32Array).is_empty()
+	if remove.is_empty() and not detached and J > 3.0 and not clothed:
 		var bruise := type == "blunt"
 		part.wound(lp, (minf(0.13, 0.05 + J * 0.003) if bruise else V * 1.6) * S, "bruise" if bruise else "blood")
 	if not remove.is_empty():
@@ -10382,6 +10396,8 @@ func apply_hit(part: VoxelPart, hit: Dictionary) -> Dictionary:
 		if res.get("spilled", false) and not res.organs.has("guts"):
 			res.organs.append("guts")
 	res.part_name = part.part_name
+	if cloth_hook.is_valid() and not _cloth_ctx.is_empty():
+		cloth_hook.call(self, part, hit, res, _cloth_ctx)
 	hit_taken.emit(self, res)
 	return res
 

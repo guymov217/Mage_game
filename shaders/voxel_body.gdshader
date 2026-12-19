@@ -106,6 +106,27 @@ instance uniform vec4 limb_a1 = vec4(0.0);
 instance uniform vec4 limb_b0 = vec4(0.0);
 instance uniform vec4 limb_b1 = vec4(0.0);
 
+// The clothes as their own breakable layer (docs/DESIGN.md "הגוף והבגדים"; docs/tech/clothes.md 2.3; ClothSurface): a part
+// whose cloth was struck is drawn with its own copy of the material, cloth_on, and cloth_tex: one texel a cell, read by
+// INSTANCE_ID (as smooth_tex is), 256 cells a row. R the cell's flags: 1 gone (a loose cell cut off or burnt away: drawn
+// as nothing, whatever the C++ core writes into its place), 2 a torn edge (frayed thread), 4 a burning edge (a dim ember
+// line), 8 frozen stiff, 16 in a flap (drawn by the flap's own drawing), 32 the linen under it shows (the robe there is
+// gone: the shirt or the trousers, a little sunk), 64 it is cloth (its inside is the lining, never flesh), 128 leather.
+// G char, B wet, A frost (0..1). Off (cloth_on false), as every body was drawn before.
+uniform bool cloth_on = false;
+uniform sampler2D cloth_tex : filter_nearest, repeat_disable;
+uniform vec3 cloth_inside : source_color = vec3(0.12, 0.12, 0.15);
+uniform vec3 cloth_linen : source_color = vec3(0.73, 0.7, 0.64);
+uniform vec3 cloth_thread : source_color = vec3(0.35, 0.33, 0.3);
+uniform vec3 cloth_char : source_color = vec3(0.082, 0.063, 0.047);
+uniform vec3 cloth_frost : source_color = vec3(0.8, 0.9, 1.0);
+uniform vec3 cloth_ember : source_color = vec3(1.0, 0.42, 0.1);
+uniform float cloth_ember_glow = 0.6;
+uniform float cloth_wet_dark = 0.45;
+uniform float cloth_linen_sink = 0.3;
+uniform float cloth_linen_size = 0.86;
+varying flat vec4 cloth_st;
+
 const float ROUGH[14] = float[](0.58, 0.97, 0.72, 0.34, 0.38, 0.8, 0.62, 0.1, 0.92, 0.3, 0.42, 0.22, 0.2, 0.86);
 const float METAL[14] = float[](0.0, 0.0, 0.0, 0.85, 0.7, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.12);
 // (Fur and hide, kind 8, take no shine of the sun: on a beast's flank turned from the sun, where the smooth light's way of a cell is no good (the gorilla's belly under its arms, drawn at rest with the arm
@@ -150,6 +171,15 @@ bool in_limb(vec3 p, vec4 a, vec4 b) {
 }
 
 void vertex() {
+	cloth_st = vec4(0.0);
+	if (cloth_on) {
+		cloth_st = texelFetch(cloth_tex, ivec2(INSTANCE_ID % 256, INSTANCE_ID / 256), 0);
+		int cf = int(cloth_st.r * 255.0 + 0.5);
+		if ((cf & 32) != 0 && (cf & 17) == 0) {
+			// (The robe gone over it: the linen under it, a little smaller and sunk, so the robe's cut edge stands over it.)
+			VERTEX *= cloth_linen_size;
+		}
+	}
 	box_pos = VERTEX;
 	float way_code = COLOR.a;
 	vec3 n_face = NORMAL;
@@ -339,6 +369,21 @@ void vertex() {
 			VERTEX = vec3(0.0);
 		}
 	}
+	if (cloth_on) {
+		int cf = int(cloth_st.r * 255.0 + 0.5);
+		if ((cf & 17) != 0) {
+			VERTEX = vec3(0.0);
+		} else if ((cf & 32) != 0 && way_code > 1.5) {
+			// (Sunk toward the body along the way it faces.)
+			float code = floor(way_code - 2.0 + 0.5);
+			vec2 e = vec2(floor(code / 32.0), mod(code, 32.0)) / 31.0 * 2.0 - 1.0;
+			vec3 way = vec3(e, 1.0 - abs(e.x) - abs(e.y));
+			float under = clamp(-way.z, 0.0, 1.0);
+			way.x += way.x >= 0.0 ? -under : under;
+			way.y += way.y >= 0.0 ? -under : under;
+			VERTEX -= normalize(way) * abs(box_pos.x) * 2.0 * cloth_linen_sink;
+		}
+	}
 #ifdef ARMOUR_LIGHT
 	{
 		vec3 nw = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
@@ -476,16 +521,48 @@ void fragment() {
 		c = mix(c, c * 1.22 + vec3(0.025), hone * 0.6);
 	}
 	float lining8 = step(1.5, inner_flesh);
-	if (inward > 0.5) {
+	int cflags = cloth_on ? int(cloth_st.r * 255.0 + 0.5) : 0;
+	bool cloth_in = (cflags & 64) != 0 && inward > 0.5;
+	if (inward > 0.5 && !cloth_in) {
 		if (k == 1 || k == 2 || (k == 8 && lining8 > 0.5)) {
 			// (A robe's, a sleeve's, a boot's or the hat's loose cloth seen from inside: its own lining, never flesh - a cut
 			// sleeve's cuff read as a ring of raw meat. Cloth damage never reads as a wound: CLAUDE.md. The robe's own hue a
-			// little darker, fabric still: at a third of it, a sleeve's mouth read as a black tyre, a hollow.)
+			// little darker, fabric still: at a third of it, a sleeve's mouth read as a black tyre, a hollow. A hole in the
+			// cloth layer's robe shows its own inside below: cloth_in.)
 			c *= 0.58 + 0.06 * seed;
 		} else {
 			// (Skin seen from inside him: the flesh, in its fibres. inner_flesh.)
 			c = to_linear(vec3(0.72, 0.08, 0.065)) * (0.85 + 0.3 * seed);
 			k = 9;
+		}
+	}
+	float cloth_glow = 0.0;
+	if (cloth_on && cflags != 0) {
+		if (cloth_in) {
+			// (Through a hole in the robe: its inside, the lining in its shade; never flesh.)
+			c = cloth_inside * (0.9 + 0.2 * seed);
+			k = 8;
+		} else if ((cflags & 32) != 0) {
+			// The linen under the robe: pale, woven, lit as the cloth.
+			c = cloth_linen * (0.92 + 0.12 * seed);
+			c *= 0.965 + 0.07 * (0.5 + 0.5 * sin(fuv.x * 28.0) * sin(fuv.y * 28.0));
+			k = 1;
+		}
+		// Char: black, matte (a burnt patch, a scorch, dust at its lightest).
+		c = mix(c, cloth_char * (0.8 + 0.4 * seed2), clamp(cloth_st.g * 1.15, 0.0, 1.0));
+		// A torn edge: frayed threads across it, a shade lighter than the cloth (never a wound's red).
+		if ((cflags & 2) != 0 && (cflags & 32) == 0) {
+			float fray = step(0.5, fract((fuv.x + fuv.y) * 3.0 + seed * 7.0));
+			c = mix(c, cloth_thread, 0.35 + 0.3 * fray);
+		}
+		// Wet: darker and a little glossy.
+		c *= 1.0 - cloth_wet_dark * cloth_st.b;
+		// Frost: pale, fine sparkle.
+		c = mix(c, cloth_frost * (0.9 + 0.2 * seed2), clamp(cloth_st.a * 0.85, 0.0, 0.85));
+		if ((cflags & 4) != 0) {
+			// A burning edge: a thin dim ember line that creeps (dim on purpose: it must not read as a fire spell).
+			float fl = 0.7 + 0.3 * sin(TIME * (5.0 + seed * 4.0) + seed * 30.0);
+			cloth_glow = cloth_ember_glow * fl;
 		}
 	}
 	ALBEDO = c;
@@ -514,8 +591,14 @@ void fragment() {
 			EMISSION += max(vec3(0.0), WOUND_RED_FLOOR - c) * bare_glow;
 		}
 	}
-	if (inward > 0.5 && k == 9) {
+	if (inward > 0.5 && k == 9 && !cloth_in) {
 		EMISSION += c * (inner_flesh - 2.0 * lining8);
+	}
+	if (cloth_on && cflags != 0) {
+		EMISSION += cloth_ember * cloth_glow;
+		ROUGHNESS = mix(ROUGHNESS, 0.45, cloth_st.b * 0.6);
+		ROUGHNESS = mix(ROUGHNESS, 1.0, cloth_st.a);
+		SPECULAR = mix(SPECULAR, 0.6, cloth_st.a * step(0.93, seed2));
 	}
 	if (k == 0) {
 		// Skin: light through the thin edges, warm.
