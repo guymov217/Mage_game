@@ -215,11 +215,27 @@ func _structure() -> void:
 	var floating := structure.finalize()
 	if not floating.is_empty():
 		push_error("Courtyard: %d blocks float at build" % floating.size())
+	if trial_room:
+		_clear_fountain()
 	var wd: Dictionary = (asset.get("ward", {}) as Dictionary).duplicate()
 	wd["floor_y"] = Tuning.f("court.bedrock_y_m")
 	ward = AcademyWard.build(self, wd, not headless)
 	if Courtyard.warm_pieces and headless:
 		_warm_pieces()
+
+
+## The trial lane is open (CreatureDirector.open): the fountain's basin, pedestal and bowl are the structure's "fountain"
+## blocks (maps/alive), so leaving out _fountain() no longer clears them. Its blocks go before the fight, quietly: nothing
+## rests on them, they are hidden in the batch and their Breakables are freed (no pieces, no sound, no events but "lost").
+func _clear_fountain() -> void:
+	for n in (asset.get("by_tag", {}) as Dictionary).get("fountain", []):
+		var id := int(n)
+		var b: Breakable = structure.blocks[id]
+		structure.lost(id, Structure.CAUSE_AWAY)
+		structure.gone(id)
+		if b != null and is_instance_valid(b):
+			Breakable.all.erase(b)
+			b.free()
 
 
 ## Every element's pieces read now on a headless peer (the host: the rubble is cover for every peer), so the first blow on
