@@ -509,9 +509,14 @@ segments:
 9. a great earth bolt throwing him across into the low stone wall
 10. a great bolt throwing him into another wizard
 
+Deliverables (fix round 1): knockback.mp4, 37.9 s, 1920x1080 (the 2x2 grid, each pane 960x540, 30 fps), H.264 with AAC sound;
+the three cameras are three runs of the same script, and their push, impact and landing logs are identical (the same
+frames, the same numbers). knockback_sheet.png, 2560x3680: for each segment with a push, a duel row and a side row of eight
+frames from -0.13 s to +2 s about its first push.
+
 ### 9.5 Checks
 
-- Pure-logic suites: test_knockback_math 5/5.
+- Pure-logic suites: test_knockback_math 5/5 (`run_suites` 95/95).
 - The physics gate in 11 chunks of at most 8 suites (each suite once: the runner's filter matches by substring, so suites
   whose names contain another's go in the same chunk), one Godot at a time: 513 ok, 0 failed. test_ordan_knockback is 9/9;
   GATE.min is now 513.
