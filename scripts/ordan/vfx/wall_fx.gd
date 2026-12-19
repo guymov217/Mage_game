@@ -69,6 +69,7 @@ var distort: Array = []             # FxDistort
 var light := -1
 var light_e := 0.0                  # the wall's light at rest (it flares on a hit and dies with the collapse)
 var missiles: Array = []            # {fx, done}
+var stopped: Array = []             # missiles stopped on this wall's face whose impact shape it dresses: {fx, part, b0}
 var carried: Array = []             # {fx, shape}
 var diverted: Array = []            # {mode, school, shape, rb, pos, vel, age, body_m, J, stage}
 var rows := 0
@@ -353,7 +354,7 @@ static func dress_spec(sp: Dictionary, _key: String, sc: String) -> Dictionary:
 		if w.has("chunk_mix"):
 			var cm: Array = w.chunk_mix
 			out["mix"] = Vector3(float(cm[0]), float(cm[1]), float(cm[2]))
-		out["shrink"] = maxf(float(sp.get("shrink", 0.25)), float(D.shrink) * 0.5)
+		out["shrink"] = maxf(float(sp.get("shrink", 0.25)), float(D.shrink) * float(D.chunk_shrink_k))
 	if out.has("emit_s"):
 		out["emit_s"] = minf(float(out.emit_s), float(D.dust_life_s))
 	return out
@@ -535,11 +536,50 @@ func watch(m: SpellFx) -> void:
 		return
 	if school in ["water", "earth", "ice"]:
 		m.stop_at(c.at, c.n, "stone" if school == "earth" else "none", dresser(), dress_light_k(school))
+		if (dict("wall.dress").get(school, {}) as Dictionary).has("hero_shrink_f"):
+			stopped.append({"fx": m, "part": {}, "b0": Basis.IDENTITY})
 		return
 	if school == "fire":
 		# (a missile that passes a fire wall burns: wherever it strikes, its dust is smoke, its chunks charred, bible 4.4)
 		m.dress = dresser()
 	missiles.append({"fx": m, "done": false, "c": c})
+
+
+## (water, ice: fix round 3) A missile stopped on this face draws its own school's impact shape there (a stone lance's
+## crack star and its ring of heavy blocks), which on a water sheet or pale ice dies to near-black cracks for 20 frames.
+## The wall keeps its flash (hold) and then shrinks it into the struck point over wall.dress.<school>.hero_shrink_f
+## frames, before its seams go dark: the wall's own cracks, holes and dressed chips carry the blow from there.
+## (The shape's basis is scaled each frame; a shape shrinking to nothing never pops.)
+func _dress_heroes() -> void:
+	if stopped.is_empty():
+		return
+	var hs: Array = (dict("wall.dress").get(school, {}) as Dictionary).get("hero_shrink_f", [])
+	var left := []
+	for e: Dictionary in stopped:
+		var m: SpellFx = e.fx
+		if not is_instance_valid(m):
+			continue
+		if (e.part as Dictionary).is_empty():
+			for p: Dictionary in m.parts:
+				if String(p.kind) == "hero" and String((p.data as Dictionary).get("beat", "")) == "impact":
+					e.part = p
+					e.b0 = (p.data as Dictionary).basis
+					break
+			if (e.part as Dictionary).is_empty():
+				if not m.done:
+					left.append(e)
+				continue
+		var p: Dictionary = e.part
+		var a := (m.t - float(p.t0)) * FPS
+		var k := clampf(1.0 - (a - float(hs[0])) / float(hs[1]), 0.0, 1.0)
+		var node: Node3D = p.node
+		if k <= 0.0:
+			if is_instance_valid(node):
+				node.visible = false
+			continue
+		(p.data as Dictionary).basis = (e.b0 as Basis).scaled(Vector3.ONE * k)
+		left.append(e)
+	stopped = left
 
 
 func _watch_missiles() -> void:
@@ -834,6 +874,7 @@ func update(eye: Vector3, dt: float) -> void:
 		if light > 0:
 			fx.director.lights.move(light, p)
 	_watch_missiles()
+	_dress_heroes()
 	_move_missiles(dt, eye)
 	if body == null:
 		return
