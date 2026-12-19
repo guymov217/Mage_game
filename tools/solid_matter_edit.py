@@ -78,19 +78,18 @@ def main(argv):
     # (each school and form in real time, then slowed x4, from the side; then every one again from the duel's 12 m)
     order = [(row, ps) for row, _t in ROWS for ps in ("rt", "slow")] + [(row, "foe") for row, _t in ROWS]
     for row, ps in order:
-        if True:
-            k = "%s_%s" % (row, ps)
-            if k not in found:
-                print("missing", k)
-                continue
-            run, a, b, _c = found[k]
-            p = os.path.join(d, "cut_%s.mp4" % k)
-            subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", os.path.join(d, run + ".avi"),
-                            "-vf", "trim=start_frame=%d:end_frame=%d,setpts=PTS-STARTPTS,scale=%d:%d:flags=lanczos" % (max(0, a), b, W, H),
-                            "-an", "-c:v", "libx264", "-preset", "medium", "-crf", "20", "-pix_fmt", "yuv420p", "-r", str(FPS), p],
-                           check=True)
-            parts.append(p)
-            print(k, a, b, "%.1f s" % ((b - a) / FPS), "contact", _c)
+        k = "%s_%s" % (row, ps)
+        if k not in found:
+            print("missing", k)
+            continue
+        run, a, b, _c = found[k]
+        p = os.path.join(d, "cut_%s.mp4" % k)
+        subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", os.path.join(d, run + ".avi"),
+                        "-vf", "trim=start_frame=%d:end_frame=%d,setpts=PTS-STARTPTS,scale=%d:%d:flags=lanczos" % (max(0, a), b, W, H),
+                        "-an", "-c:v", "libx264", "-preset", "medium", "-crf", "20", "-pix_fmt", "yuv420p", "-r", str(FPS), p],
+                       check=True)
+        parts.append(p)
+        print(k, a, b, "%.1f s" % ((b - a) / FPS), "contact", _c)
     lst = os.path.join(d, "list.txt")
     open(lst, "w").write("".join("file '%s'\n" % p for p in parts))
     subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-f", "concat", "-safe", "0", "-i", lst, "-c:v", "libx264", "-crf", "20",
