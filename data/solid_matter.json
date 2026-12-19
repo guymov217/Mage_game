@@ -1,0 +1,2491 @@
+{
+ "_about": "SPELL MATTER IS SOLID (Guy's order, CLAUDE.md; docs/DESIGN.md \"חומר של קסם הוא מוצק\"). Per physical school and material: what a piece of spell matter does when it meets a wizard, a prop, a wall or the Ward: the blow through the one hit path (knockback, voxel loss), then LODGE (sharp shards and small stones stay in the part, carried with it), DEFLECT (blunt chunks stop dead and drop at his feet as rubble), SHATTER, SPLASH (fluids: never through), WRAP (vines, roots, bone hands, frost) or BUMP/LATCH (creature bodies). Energy schools are listed only to say they have no matter. Every number is impl (chosen in design, to calibrate in phase 3). Read by SolidMatter (scripts/spells/solid_matter.gd); checked by tests/data/test_solid_matter_data.gd. Sizes in m, energies in J (0.5 m v^2 at the contact, relative speed), densities in kg/m3, hardness/sharpness 0..1 as data/materials.json. Kept in its own file so the form branches merge cleanly.",
+ "doc": "חומר של קסם הוא מוצק",
+ "forms_list": [
+  "bolt",
+  "burst",
+  "beam",
+  "wall",
+  "rune",
+  "nova",
+  "raise",
+  "imbue",
+  "mark",
+  "tether",
+  "orbit"
+ ],
+ "rules": {
+  "sweep.layers": {
+   "value": [
+    "WORLD",
+    "BODY",
+    "RUBBLE",
+    "SPELL"
+   ],
+   "doc": "החלטות על פיזיקה והרס: חומר של קסם הוא מוצק (a solid piece tests its path against walls, bodies, fallen pieces and the Ward; the first contact ends its flight: nothing passes)",
+   "impl": true
+  },
+  "sweep.min_piece_m": {
+   "value": 0.04,
+   "doc": "החלטות על פיזיקה והרס: חומר של קסם הוא מוצק (pieces at least this big are solid pieces: each sweeps its own path every physics step (a sphere cast of its radius along velocity x dt at 120 Hz))",
+   "impl": true
+  },
+  "sweep.max_per_cast_step": {
+   "value": 48,
+   "doc": "החלטות על פיזיקה והרס: חומר של קסם הוא מוצק (at most this many sphere casts per cast per physics step; a plan's smaller or extra pieces ride as particles that still stop on bodies)",
+   "impl": true
+  },
+  "sweep.particle_colliders_per_wizard": {
+   "value": 6,
+   "doc": "החלטות על פיזיקה והרס: חומר של קסם הוא מוצק (cosmetic particles (smaller than sweep.min_piece_m) collide with 6 boxes that follow each wizard (head, trunk, two arms, two legs) and the floor: they stop and drop, never cross him)",
+   "impl": true
+  },
+  "sweep.particle_colliders_scene_max": {
+   "value": 32,
+   "doc": "החלטות על פיזיקה והרס: חומר של קסם הוא מוצק (a GPU particle system takes at most 32 colliders: 4 wizards x 6 + 8 for summons and props)",
+   "impl": true
+  },
+  "sweep.caster_grace_s": {
+   "value": 0.1,
+   "doc": "החלטות על פיזיקה והרס: חומר של קסם הוא מוצק (a piece leaves its caster's hand without striking him; after this it is solid for him too (a ricochet can hit its caster))",
+   "impl": true
+  },
+  "blow.path": {
+   "value": "HitQueue.push -> SpellHits.apply -> Fighter.apply_hit",
+   "doc": "החלטות על פיזיקה והרס: חומר של קסם הוא מוצק (every matter contact on a wizard is a blow through the one hit path: knockback (dv tiers), voxel loss at the contact point (HitChips), wounds; one blow per piece per fighter)",
+   "impl": true
+  },
+  "blow.momentum": {
+   "value": "mass_kg x relative_speed x transfer",
+   "doc": "החלטות על פיזיקה והרס: חומר של קסם הוא מוצק (the blow's momentum is the piece's own, at the contact point, along the piece's own velocity (never the cast's aim, never a point frozen at the cast))",
+   "impl": true
+  },
+  "blow.transfer": {
+   "value": {
+    "lodge": 1.0,
+    "snap": 1.0,
+    "splash": 1.0,
+    "shatter": 1.0,
+    "wrap": 0.5,
+    "bump": 1.0,
+    "deflect": "(1 + restitution) x cos(angle), at most 1.3",
+    "glance": "cos(angle)",
+    "stick": 0.0
+   },
+   "doc": "החלטות על פיזיקה והרס: חומר של קסם הוא מוצק (how much of the piece's momentum the blow carries, by the outcome; the mark's dart carries none (Guy: the mark is not a hit))",
+   "impl": true
+  },
+  "blow.merge_frame": {
+   "value": true,
+   "doc": "החלטות על פיזיקה והרס: חומר של קסם הוא מוצק (the pieces of one cast that strike one fighter in one frame merge into one HitQueue blow (sum of momenta, the heaviest piece's point), so a Burst of 30 pebbles is one push and many chips, not 30 stagger rolls)",
+   "impl": true
+  },
+  "blow.cast_cap": {
+   "value": "the cast's own momentum (grammar)",
+   "doc": "החלטות על פיזיקה והרס: חומר של קסם הוא מוצק (the pieces of one cast never push more in total than the spell's momentum: matter splits the push, it never multiplies it)",
+   "impl": true
+  },
+  "blow.sever": {
+   "value": "form",
+   "doc": "החלטות על פיזיקה והרס: חומר של קסם הוא מוצק (matter never severs by itself: can_sever is the form's (runes and traps never; a blade Bolt or Wall only where its form's design says so))",
+   "impl": true
+  },
+  "chip.hole": {
+   "value": true,
+   "doc": "החלטות על פיזיקה והרס: חומר של קסם הוא מוצק (a lodged piece takes the voxels of the hole it sits in (embedded length x its section, at least chip.vox_min): the wound under it is real flesh, never a decal)",
+   "impl": true
+  },
+  "chip.energy_scale": {
+   "value": "HitChips.target(damage)",
+   "doc": "החלטות על פיזיקה והרס: חומר של קסם הוא מוצק (the voxels a contact takes scale with the piece's energy through the blow's damage (chip.vox_per_dmg); a brush under chip.min_dmg takes none)",
+   "impl": true
+  },
+  "lodge.body_hardness": {
+   "value": 0.05,
+   "doc": "החלטות על פיזיקה והרס: חומר של קסם הוא מוצק (a wizard's robe and flesh: a piece lodges only if its hardness is at least the target's plus lodge.hardness_margin)",
+   "impl": true
+  },
+  "lodge.hardness_margin": {
+   "value": 0.3,
+   "doc": "החלטות על פיזיקה והרס: חומר של קסם הוא מוצק (a body (0.05) takes anything of 0.35 or more (thorns, wood, bone, stone, ice, metal, glass, blades); wood (0.35) takes ice, metal and blades; masonry (0.6) only ice and blades; iron armour (0.85) nothing; the Ward never takes a piece)",
+   "impl": true
+  },
+  "lodge.part_depth_share": {
+   "value": 0.5,
+   "doc": "החלטות על פיזיקה והרס: חומר של קסם הוא מוצק (a lodged piece never goes deeper than half the part's thickness along its path: it never comes out the far side (no pass-through, ever))",
+   "impl": true
+  },
+  "lodge.max_per_wizard": {
+   "value": 24,
+   "doc": "החלטות על פיזיקה והרס: חומר של קסם הוא מוצק (lodged pieces on one wizard (authoritative entries); one more and the oldest on that part falls out)",
+   "impl": true
+  },
+  "lodge.max_per_part": {
+   "value": {
+    "head": 3,
+    "neck": 1,
+    "trunk": 8,
+    "upper_arm": 3,
+    "forearm": 3,
+    "hand": 2,
+    "thigh": 4,
+    "shin": 4,
+    "foot": 2
+   },
+   "doc": "החלטות על פיזיקה והרס: חומר של קסם הוא מוצק (per part, by the part's kind (trunk = each of chest, belly, hips))",
+   "impl": true
+  },
+  "lodge.cluster_under_m": {
+   "value": 0.02,
+   "doc": "החלטות על פיזיקה והרס: חומר של קסם הוא מוצק (pieces smaller than this (filings, grit, thorns of a volley) lodge as one cluster entry per part per contact: one slot, one instance list)",
+   "impl": true
+  },
+  "lodge.scene_drawn_max": {
+   "value": 96,
+   "doc": "החלטות על פיזיקה והרס: חומר של קסם הוא מוצק (lodged pieces drawn in the scene (MultiMesh instances parented to their part); past it the oldest cosmetic ones stop drawing, the authoritative list keeps them)",
+   "impl": true
+  },
+  "lodge.evict": {
+   "value": "oldest_on_part",
+   "doc": "החלטות על פיזיקה והרס: חומר של קסם הוא מוצק (when a part is full the oldest piece on it falls out (by lodge tick, then piece id): deterministic on every machine)",
+   "impl": true
+  },
+  "lodge.knock_dv_default": {
+   "value": 2.5,
+   "doc": "החלטות על פיזיקה והרס: חומר של קסם הוא מוצק (a lodged piece with stay 'knock' falls out when its part takes a push of at least its hold_dv m/s (2.5 = the knockdown tier) or lands from a fall on that part)",
+   "impl": true
+  },
+  "lodge.severed": {
+   "value": "goes_with_part",
+   "doc": "החלטות על פיזיקה והרס: חומר של קסם הוא מוצק (a severed part takes its lodged pieces with it (they stay in it as it falls, as ammunition and as a corpse's story); the wizard's count drops)",
+   "impl": true
+  },
+  "lodge.voxels_lost": {
+   "value": "falls_out",
+   "doc": "החלטות על פיזיקה והרס: חומר של קסם הוא מוצק (when the voxels under a lodged piece are taken (chips, burn, sever cut through its hole) the piece falls out loose)",
+   "impl": true
+  },
+  "lodge.heal": {
+   "value": "pushed_out",
+   "doc": "החלטות על פיזיקה והרס: חומר של קסם הוא מוצק (a life heal on a part pushes its lodged pieces out before it closes the wound)",
+   "impl": true
+  },
+  "lodge.rewind": {
+   "value": "restored",
+   "doc": "החלטות על פיזיקה והרס: חומר של קסם הוא מוצק (time's rewind puts lodged pieces back where the recording had them (pieces that lodged inside the window are out again))",
+   "impl": true
+  },
+  "lodge.dead": {
+   "value": "kept",
+   "doc": "החלטות על פיזיקה והרס: חומר של קסם הוא מוצק (a dead wizard keeps his lodged pieces until the round ends (replays show them))",
+   "impl": true
+  },
+  "deflect.rubble_min_m": {
+   "value": 0.06,
+   "doc": "החלטות על פיזיקה והרס: חומר של קסם הוא מוצק (a deflected piece this big becomes a real loose piece (Breakable.Piece, layer RUBBLE, its mask includes BODY so legs stop it): it lies at his feet and is ammunition for earth and telekinesis; smaller ones are local cosmetic pieces)",
+   "impl": true
+  },
+  "deflect.loose_cap": {
+   "value": 220,
+   "doc": "החלטות על פיזיקה והרס: חומר של קסם הוא מוצק (loose pieces in the arena (DESIGN: עד 220 חתיכות פזורות); deflected matter counts toward it, the oldest small ones merge and sleep first)",
+   "impl": true
+  },
+  "deflect.stop_share": {
+   "value": 0.3,
+   "doc": "החלטות על פיזיקה והרס: חומר של קסם הוא מוצק (a blunt chunk keeps at most this share of its speed after a body: it stops against him and drops at his feet; it never rolls on through him)",
+   "impl": true
+  },
+  "splash.never_through": {
+   "value": true,
+   "doc": "החלטות על פיזיקה והרס: חומר של קסם הוא מוצק (a fluid stops at the first surface: the stream splits around the body and no drop comes out the far side inside his silhouette)",
+   "impl": true
+  },
+  "splash.part_share": {
+   "value": 0.4,
+   "doc": "החלטות על פיזיקה והרס: חומר של קסם הוא מוצק (of a fluid hit's volume, this share wets the struck part and its neighbours (Matter.wet_part); the rest runs down him to a puddle at his feet)",
+   "impl": true
+  },
+  "splash.drip_s": {
+   "value": 3.0,
+   "doc": "החלטות על פיזיקה והרס: חומר של קסם הוא מוצק (a soaked robe drips from the hem and sleeves this long (bible 6.4 Wet))",
+   "impl": true
+  },
+  "net.authoritative": {
+   "value": [
+    "contact tick",
+    "piece id (cast id : piece index)",
+    "struck part",
+    "contact point in part space",
+    "outcome",
+    "blow momentum and damage",
+    "lodge transform in part space",
+    "lodge order",
+    "fall-out tick",
+    "wrap holds",
+    "wet amount",
+    "loose pieces >= deflect.rubble_min_m"
+   ],
+   "doc": "החלטות על פיזיקה והרס: חומר של קסם הוא מוצק (the host decides these and sends them as events; every machine applies them the same way)",
+   "impl": true
+  },
+  "net.cosmetic": {
+   "value": [
+    "splash droplets",
+    "drips",
+    "grit and particles under sweep.min_piece_m",
+    "melt drips",
+    "chip crumbs",
+    "loose pieces under deflect.rubble_min_m",
+    "where a drawn piece is cut at a body on this machine"
+   ],
+   "doc": "החלטות על פיזיקה והרס: חומר של קסם הוא מוצק (each machine draws these itself from the seed and its own view; they never change the game)",
+   "impl": true
+  },
+  "net.quantize": {
+   "value": {
+    "pos_mm": 1,
+    "angle_deg": 2
+   },
+   "doc": "החלטות על פיזיקה והרס: חומר של קסם הוא מוצק (lodge transforms are sent in part space at this precision)",
+   "impl": true
+  },
+  "net.timers": {
+   "value": "from_tick",
+   "doc": "החלטות על פיזיקה והרס: חומר של קסם הוא מוצק (melt, dry and work-out timers start at the authoritative lodge tick and use no random numbers: every machine drops the piece on the same tick)",
+   "impl": true
+  },
+  "read.px_per_m_12m": {
+   "value": 48.6,
+   "doc": "החלטות על פיזיקה והרס: חומר של קסם הוא מוצק (bible 6.9: a foe at 12 m is 15.4 m from the lens, fov 62 deg, 900-high screen)"
+  },
+  "read.min_px": {
+   "value": 4,
+   "doc": "החלטות על פיזיקה והרס: חומר של קסם הוא מוצק (the smallest thing the foe reads as an object at 12 m)",
+   "impl": true
+  },
+  "read.stub_m": {
+   "value": 0.08,
+   "doc": "החלטות על פיזיקה והרס: חומר של קסם הוא מוצק (a lodged piece reads from 12 m as a spike when at least this much of it stands out of the body (0.08 x 48.6 = 3.9 px, with its rim 4+ px); smaller ones read through the wound rim and the school accent)",
+   "impl": true
+  },
+  "read.rim_vox": {
+   "value": 1,
+   "doc": "החלטות על פיזיקה והרס: חומר של קסם הוא מוצק (every lodged piece has a one-voxel ring of the wound (dark red) round it and its material's own value step against the robe, so a studded limb reads at 12 m)",
+   "impl": true
+  },
+  "read.pile_m": {
+   "value": 0.1,
+   "doc": "החלטות על פיזיקה והרס: חומר של קסם הוא מוצק (the deflected pile at his feet: pieces this big are 5 px at 12 m; the stop and the pile are what the foe reads)",
+   "impl": true
+  },
+  "read.wet_patch_m": {
+   "value": 0.4,
+   "doc": "החלטות על פיזיקה והרס: חומר של קסם הוא מוצק (a soaked patch at least this wide (19 px at 12 m): the robe's value x0.6 with a sheen)",
+   "impl": true
+  },
+  "sweep.radius_k": {
+   "value": 0.4,
+   "doc": "החלטות על פיזיקה והרס: חומר של קסם הוא מוצק (the sweep sphere's radius as a share of the piece's longest size (a long shard is swept by a sphere of its thickness, not its length))",
+   "impl": true
+  },
+  "sweep.radius_min_m": {
+   "value": 0.006,
+   "doc": "החלטות על פיזיקה והרס: חומר של קסם הוא מוצק (the smallest sweep radius (grit): small enough that it never touches what it passes beside)",
+   "impl": true
+  },
+  "sweep.radius_max_m": {
+   "value": 0.12,
+   "doc": "החלטות על פיזיקה והרס: חומר של קסם הוא מוצק (the largest sweep radius (a big chunk))",
+   "impl": true
+  },
+  "fly.gravity": {
+   "value": 9.8,
+   "doc": "החלטות על פיזיקה והרס: חומר של קסם הוא מוצק (a piece's fall (m/s²) unless its form gives its own (a Burst's plan))",
+   "impl": true
+  },
+  "fly.life_max_s": {
+   "value": 3.0,
+   "doc": "החלטות על פיזיקה והרס: חומר של קסם הוא מוצק (a flying piece that met nothing in this long is spent and falls as loose matter)",
+   "impl": true
+  },
+  "loose.glance_keep": {
+   "value": 0.7,
+   "doc": "החלטות על פיזיקה והרס: חומר של קסם הוא מוצק (a glancing piece keeps this share of its speed along the surface)",
+   "impl": true
+  },
+  "loose.ground_vy": {
+   "value": 1.0,
+   "doc": "החלטות על פיזיקה והרס: חומר של קסם הוא מוצק (a piece that meets the floor slower than this (m/s, up) stays on it and skids)",
+   "impl": true
+  },
+  "loose.ground_probe_m": {
+   "value": 0.05,
+   "doc": "החלטות על פיזיקה והרס: חומר של קסם הוא מוצק (how far under a skidding piece the floor is looked for (where it ends, the piece falls))",
+   "impl": true
+  },
+  "loose.rest_mps": {
+   "value": 0.15,
+   "doc": "החלטות על פיזיקה והרס: חומר של קסם הוא מוצק (a skidding piece slower than this lies still)",
+   "impl": true
+  },
+  "loose.rest_keep_s": {
+   "value": 6.0,
+   "doc": "החלטות על פיזיקה והרס: חומר של קסם הוא מוצק (a piece at rest (rubble, a stone at his feet) lies this long before it crumbles away (melting ice: its own melt_s; past deflect.loose_cap the oldest go first))",
+   "impl": true
+  },
+  "loose.fade_s": {
+   "value": 0.6,
+   "doc": "החלטות על פיזיקה והרס: חומר של קסם הוא מוצק (how long a piece takes to crumble, melt or work away when it goes (no pops: bible C4))",
+   "impl": true
+  },
+  "lodge.knock_grace_s": {
+   "value": 0.35,
+   "doc": "החלטות על פיזיקה והרס: חומר של קסם הוא מוצק (the blow that lodged a piece (and its knockback) never shakes it out: a knock counts only this long after it lodged)",
+   "impl": true
+  },
+  "lodge.melt_out_s": {
+   "value": 0.5,
+   "doc": "החלטות על פיזיקה והרס: חומר של קסם הוא מוצק (a lodged piece that melts or works out shrinks away over this long)",
+   "impl": true
+  },
+  "lodge.melt_wet": {
+   "value": 0.15,
+   "doc": "החלטות על פיזיקה והרס: חומר של קסם הוא מוצק (the wet mark a melted ice piece leaves on its part (Matter wet))",
+   "impl": true
+  },
+  "lodge.snap_fall_mps": {
+   "value": 0.6,
+   "doc": "החלטות על פיזיקה והרס: חומר של קסם הוא מוצק (the broken-off rest of a snapped piece falls from him at this speed along its travel)",
+   "impl": true
+  },
+  "lodge.voxel_check_steps": {
+   "value": 12,
+   "doc": "החלטות על פיזיקה והרס: חומר של קסם הוא מוצק (a lodged piece looks this often (physics steps) whether the voxels it sits in are still there)",
+   "impl": true
+  },
+  "lodge.voxel_check_m": {
+   "value": 0.06,
+   "doc": "החלטות על פיזיקה והרס: חומר של קסם הוא מוצק (and finds them within this of its tip (a crater under it deeper than this: it falls out))",
+   "impl": true
+  },
+  "splash.neighbour_share": {
+   "value": 0.5,
+   "doc": "החלטות על פיזיקה והרס: חומר של קסם הוא מוצק (the struck part's neighbours (parent and children) take this share of splash.part_share)",
+   "impl": true
+  },
+  "deflect.stop_max_mps": {
+   "value": 2.0,
+   "doc": "החלטות על פיזיקה והרס: חומר של קסם הוא מוצק (a piece that stops dead on a body or a wall keeps at most deflect.stop_share of its speed and never more than this (m/s): it drops at his feet, it is not thrown back across the yard)",
+   "impl": true
+  },
+  "loose.lift_probe_m": {
+   "value": 0.6,
+   "doc": "החלטות על פיזיקה והרס: חומר של קסם הוא מוצק (a piece that falls out of a part lying on the floor is put on top of the floor: looked for this far above it)",
+   "impl": true
+  },
+  "fly.lost_below_m": {
+   "value": -10.0,
+   "doc": "החלטות על פיזיקה והרס: חומר של קסם הוא מוצק (a piece below this height has left the world and is forgotten)",
+   "impl": true
+  },
+  "sweep.spent_keep": {
+   "value": 512,
+   "doc": "החלטות על פיזיקה והרס: חומר של קסם הוא מוצק (bookkeeping: the last pieces gone are kept this many for tests and probes to read what a cast did; nothing is drawn or swept)",
+   "impl": true
+  },
+  "draw.cool_s": {
+   "value": 0.5,
+   "doc": "החלטות על פיזיקה והרס: חומר של קסם הוא מוצק (drawing: a piece's glowing cubes (a chunk's seam and core, a shard's glint) cool over this long after its first contact and are then plain matter of its own darkest colour: what lodges in him or lies at his feet reads as stone or ice, not as a spell still flying)",
+   "impl": true
+  }
+ },
+ "schools": {
+  "fire": {
+   "class": "energy",
+   "energy_contact": "wrap",
+   "note": "flame wraps and licks round the body (Fire.tick burns where it touches); its fire with earth is magma (earth's matter)"
+  },
+  "air": {
+   "class": "energy",
+   "energy_contact": "pass",
+   "note": "a gust passes round and through; what it carries (dust, debris) is matter and stops"
+  },
+  "lightning": {
+   "class": "energy",
+   "energy_contact": "pass"
+  },
+  "light": {
+   "class": "energy",
+   "energy_contact": "pass"
+  },
+  "sound": {
+   "class": "energy",
+   "energy_contact": "pass"
+  },
+  "psychic": {
+   "class": "energy",
+   "energy_contact": "pass"
+  },
+  "shadow": {
+   "class": "energy",
+   "energy_contact": "wrap",
+   "note": "smoke wraps and eats the light"
+  },
+  "arcane": {
+   "class": "energy",
+   "energy_contact": "pass"
+  },
+  "time": {
+   "class": "energy",
+   "energy_contact": "pass",
+   "note": "a field; the rewind restores lodged pieces (lodge.rewind)"
+  },
+  "illusion": {
+   "class": "energy",
+   "energy_contact": "dissolve",
+   "note": "illusory matter is never seen going through a body: it dissolves into the school's shimmer at the first surface (the tell that it was false)"
+  },
+  "chaos": {
+   "class": "borrow",
+   "note": "takes the rolled school's entry, piece for piece"
+  },
+  "telekinesis": {
+   "class": "carrier",
+   "energy_contact": "pass",
+   "carries": [
+    "stone_chunk",
+    "stone_pebble",
+    "stone_shard",
+    "wood_club",
+    "wood_stake",
+    "glass_shard",
+    "metal_ingot",
+    "metal_shard",
+    "bone_chunk",
+    "body_part",
+    "debris_light"
+   ],
+   "note": "the unseen hand is energy and passes; what it throws is the thing's own matter"
+  },
+  "gravity": {
+   "class": "carrier",
+   "energy_contact": "pass",
+   "carries": [
+    "stone_chunk",
+    "stone_pebble",
+    "stone_shard",
+    "wood_club",
+    "wood_stake",
+    "glass_shard",
+    "metal_ingot",
+    "metal_shard",
+    "bone_chunk",
+    "body_part",
+    "debris_light"
+   ],
+   "note": "the well is energy; what falls or is flung keeps its own matter"
+  },
+  "levitation": {
+   "class": "carrier",
+   "energy_contact": "pass",
+   "carries": [
+    "stone_chunk",
+    "stone_pebble",
+    "stone_shard",
+    "wood_club",
+    "wood_stake",
+    "glass_shard",
+    "metal_ingot",
+    "metal_shard",
+    "bone_chunk",
+    "body_part",
+    "debris_light"
+   ],
+   "note": "lifted things keep their matter; a dropped one strikes by its own mass"
+  },
+  "size": {
+   "class": "carrier",
+   "energy_contact": "pass",
+   "carries": [
+    "*"
+   ],
+   "note": "a grown or shrunk piece keeps its material; its new size and mass go into the thresholds"
+  },
+  "space": {
+   "class": "carrier",
+   "energy_contact": "pass",
+   "carries": [
+    "*"
+   ],
+   "note": "a portal is not a body: matter that goes through one keeps its rules on the far side"
+  },
+  "earth": {
+   "class": "matter",
+   "materials": [
+    "stone_pebble",
+    "stone_shard",
+    "stone_chunk",
+    "mud",
+    "magma",
+    "creature_body"
+   ],
+   "forms": {
+    "bolt": [
+     "stone_chunk"
+    ],
+    "burst": [
+     "stone_chunk",
+     "stone_shard",
+     "stone_pebble"
+    ],
+    "beam": [
+     "stone_pebble"
+    ],
+    "wall": [
+     "stone_chunk",
+     "stone_pebble"
+    ],
+    "rune": [
+     "stone_shard"
+    ],
+    "nova": [
+     "stone_chunk"
+    ],
+    "raise": [
+     "stone_chunk",
+     "creature_body"
+    ],
+    "imbue": [
+     "stone_chunk"
+    ],
+    "mark": [
+     "stone_pebble"
+    ],
+    "tether": [
+     "stone_chunk"
+    ],
+    "orbit": [
+     "stone_chunk"
+    ]
+   },
+   "combos": {
+    "water": "mud",
+    "fire": "magma"
+   }
+  },
+  "ice": {
+   "class": "matter",
+   "materials": [
+    "ice_shard",
+    "ice_chunk",
+    "frost_crust"
+   ],
+   "forms": {
+    "bolt": [
+     "ice_shard"
+    ],
+    "burst": [
+     "ice_shard",
+     "ice_chunk"
+    ],
+    "beam": [
+     "ice_shard"
+    ],
+    "wall": [
+     "ice_chunk",
+     "ice_shard"
+    ],
+    "rune": [
+     "ice_shard",
+     "frost_crust"
+    ],
+    "nova": [
+     "ice_shard",
+     "frost_crust"
+    ],
+    "raise": [
+     "ice_chunk"
+    ],
+    "imbue": [
+     "frost_crust",
+     "ice_shard"
+    ],
+    "mark": [
+     "ice_shard"
+    ],
+    "tether": [
+     "frost_crust"
+    ],
+    "orbit": [
+     "ice_shard"
+    ]
+   }
+  },
+  "water": {
+   "class": "fluid",
+   "materials": [
+    "water"
+   ],
+   "forms": {
+    "bolt": [
+     "water"
+    ],
+    "burst": [
+     "water"
+    ],
+    "beam": [
+     "water"
+    ],
+    "wall": [
+     "water"
+    ],
+    "rune": [
+     "water"
+    ],
+    "nova": [
+     "water"
+    ],
+    "raise": [
+     "water"
+    ],
+    "imbue": [
+     "water"
+    ],
+    "mark": [
+     "water"
+    ],
+    "tether": [
+     "water"
+    ],
+    "orbit": [
+     "water"
+    ]
+   }
+  },
+  "blood": {
+   "class": "fluid",
+   "materials": [
+    "blood",
+    "blood_crystal"
+   ],
+   "forms": {
+    "bolt": [
+     "blood"
+    ],
+    "burst": [
+     "blood",
+     "blood_crystal"
+    ],
+    "beam": [
+     "blood"
+    ],
+    "wall": [
+     "blood"
+    ],
+    "rune": [
+     "blood_crystal"
+    ],
+    "nova": [
+     "blood"
+    ],
+    "raise": [
+     "blood_crystal"
+    ],
+    "imbue": [
+     "blood"
+    ],
+    "mark": [
+     "blood"
+    ],
+    "tether": [
+     "blood"
+    ],
+    "orbit": [
+     "blood_crystal"
+    ]
+   }
+  },
+  "metal": {
+   "class": "matter",
+   "materials": [
+    "metal_needle",
+    "metal_shard",
+    "metal_ingot"
+   ],
+   "forms": {
+    "bolt": [
+     "metal_ingot"
+    ],
+    "burst": [
+     "metal_shard",
+     "metal_needle"
+    ],
+    "beam": [
+     "metal_shard"
+    ],
+    "wall": [
+     "metal_ingot",
+     "metal_shard"
+    ],
+    "rune": [
+     "metal_needle"
+    ],
+    "nova": [
+     "metal_shard"
+    ],
+    "raise": [
+     "metal_ingot"
+    ],
+    "imbue": [
+     "metal_ingot"
+    ],
+    "mark": [
+     "metal_needle"
+    ],
+    "tether": [
+     "metal_needle"
+    ],
+    "orbit": [
+     "metal_ingot"
+    ]
+   }
+  },
+  "blades": {
+   "class": "matter",
+   "pending": "the school is on design/blades, not yet in data/schools.json",
+   "materials": [
+    "blade",
+    "blade_fragment"
+   ],
+   "forms": {
+    "bolt": [
+     "blade"
+    ],
+    "burst": [
+     "blade_fragment",
+     "blade"
+    ],
+    "beam": [
+     "blade_fragment"
+    ],
+    "wall": [
+     "blade"
+    ],
+    "rune": [
+     "blade"
+    ],
+    "nova": [
+     "blade"
+    ],
+    "raise": [
+     "blade"
+    ],
+    "imbue": [
+     "blade"
+    ],
+    "mark": [
+     "blade_fragment"
+    ],
+    "tether": [
+     "blade_fragment"
+    ],
+    "orbit": [
+     "blade"
+    ]
+   }
+  },
+  "necromancy": {
+   "class": "matter",
+   "materials": [
+    "bone_splinter",
+    "bone_chunk",
+    "bone_grip",
+    "body_part",
+    "creature_body"
+   ],
+   "forms": {
+    "bolt": [
+     "bone_splinter"
+    ],
+    "burst": [
+     "bone_splinter",
+     "bone_chunk"
+    ],
+    "beam": [
+     "bone_splinter"
+    ],
+    "wall": [
+     "bone_chunk"
+    ],
+    "rune": [
+     "bone_grip",
+     "bone_splinter"
+    ],
+    "nova": [
+     "bone_chunk"
+    ],
+    "raise": [
+     "creature_body",
+     "bone_chunk"
+    ],
+    "imbue": [
+     "bone_chunk"
+    ],
+    "mark": [
+     "bone_splinter"
+    ],
+    "tether": [
+     "bone_chunk"
+    ],
+    "orbit": [
+     "bone_chunk",
+     "bone_splinter"
+    ]
+   }
+  },
+  "life": {
+   "class": "matter",
+   "materials": [
+    "thorn",
+    "vine"
+   ],
+   "forms": {
+    "bolt": [
+     "thorn"
+    ],
+    "burst": [
+     "thorn"
+    ],
+    "beam": [
+     "vine"
+    ],
+    "wall": [
+     "vine"
+    ],
+    "rune": [
+     "vine"
+    ],
+    "nova": [
+     "vine"
+    ],
+    "raise": [
+     "vine"
+    ],
+    "imbue": [
+     "thorn"
+    ],
+    "mark": [
+     "thorn"
+    ],
+    "tether": [
+     "vine"
+    ],
+    "orbit": [
+     "thorn"
+    ]
+   }
+  },
+  "nature": {
+   "class": "matter",
+   "materials": [
+    "thorn",
+    "wood_stake",
+    "wood_club",
+    "vine",
+    "root"
+   ],
+   "forms": {
+    "bolt": [
+     "wood_stake"
+    ],
+    "burst": [
+     "thorn",
+     "wood_stake"
+    ],
+    "beam": [
+     "thorn"
+    ],
+    "wall": [
+     "wood_club",
+     "root"
+    ],
+    "rune": [
+     "root",
+     "thorn"
+    ],
+    "nova": [
+     "root",
+     "wood_club"
+    ],
+    "raise": [
+     "wood_club"
+    ],
+    "imbue": [
+     "wood_club"
+    ],
+    "mark": [
+     "thorn"
+    ],
+    "tether": [
+     "root"
+    ],
+    "orbit": [
+     "thorn"
+    ]
+   }
+  },
+  "alchemy": {
+   "class": "matter",
+   "materials": [
+    "glass_shard",
+    "lead_slug",
+    "glue",
+    "explosive_lump"
+   ],
+   "forms": {
+    "bolt": "by_target",
+    "burst": "by_target",
+    "beam": "by_target",
+    "wall": "by_target",
+    "rune": "by_target",
+    "nova": "by_target",
+    "raise": "by_target",
+    "imbue": "by_target",
+    "mark": "by_target",
+    "tether": "by_target",
+    "orbit": "by_target"
+   },
+   "note": "alchemy throws what it made: each form's matter is the material it turned the thing into (alchemy_targets)"
+  },
+  "animation": {
+   "class": "matter",
+   "materials": [
+    "animated_object",
+    "animated_sharp",
+    "creature_body"
+   ],
+   "forms": {
+    "bolt": [
+     "animated_object"
+    ],
+    "burst": [
+     "animated_object",
+     "animated_sharp"
+    ],
+    "beam": [
+     "animated_object"
+    ],
+    "wall": [
+     "animated_object"
+    ],
+    "rune": [
+     "animated_sharp"
+    ],
+    "nova": [
+     "animated_object"
+    ],
+    "raise": [
+     "creature_body"
+    ],
+    "imbue": [
+     "animated_object"
+    ],
+    "mark": [
+     "animated_sharp"
+    ],
+    "tether": [
+     "animated_object"
+    ],
+    "orbit": [
+     "animated_object",
+     "animated_sharp"
+    ]
+   }
+  },
+  "beasts": {
+   "class": "matter",
+   "materials": [
+    "creature_body",
+    "creature_quill"
+   ],
+   "forms": {
+    "bolt": [
+     "creature_body"
+    ],
+    "burst": [
+     "creature_body"
+    ],
+    "beam": [
+     "creature_body"
+    ],
+    "wall": [
+     "creature_body"
+    ],
+    "rune": [
+     "creature_body"
+    ],
+    "nova": [
+     "creature_body"
+    ],
+    "raise": [
+     "creature_body"
+    ],
+    "imbue": [
+     "creature_quill"
+    ],
+    "mark": [
+     "creature_quill"
+    ],
+    "tether": [
+     "creature_body"
+    ],
+    "orbit": [
+     "creature_body"
+    ]
+   }
+  }
+ },
+ "materials": {
+  "stone_pebble": {
+   "schools": [
+    "earth"
+   ],
+   "state": "solid",
+   "blow": "blunt",
+   "chip": "crater",
+   "density": 2600,
+   "hardness": 0.6,
+   "sharpness": 0.1,
+   "size_m": [
+    0.02,
+    0.05
+   ],
+   "contact": [
+    "lodge",
+    "glance",
+    "deflect"
+   ],
+   "lodge": {
+    "size_max_m": 0.05,
+    "e_min_j": 3.0,
+    "angle_max_deg": 50,
+    "depth_m": [
+     0.004,
+     0.02
+    ],
+    "depth_per_j": 0.002,
+    "proud_min": 0.4,
+    "stay": {
+     "mode": "knock",
+     "hold_dv": 2.5
+    },
+    "while": "nothing: it sits in the robe and the skin",
+    "out": "wound"
+   },
+   "deflect": {
+    "restitution": 0.25,
+    "friction": 0.6
+   },
+   "read_12m": "grit studs the robe on the side it came from; a slow pebble bounces off and lies at his feet",
+   "doc": "החלטות על פיזיקה והרס: חומר של קסם הוא מוצק",
+   "impl": true
+  },
+  "stone_shard": {
+   "schools": [
+    "earth"
+   ],
+   "state": "solid",
+   "blow": "point",
+   "chip": "punch",
+   "density": 2600,
+   "hardness": 0.6,
+   "sharpness": 0.6,
+   "size_m": [
+    0.03,
+    0.2
+   ],
+   "contact": [
+    "lodge",
+    "snap",
+    "glance",
+    "deflect"
+   ],
+   "lodge": {
+    "size_max_m": 0.12,
+    "e_min_j": 4.0,
+    "angle_max_deg": 40,
+    "depth_m": [
+     0.01,
+     0.06
+    ],
+    "depth_per_j": 0.001,
+    "proud_min": 0.4,
+    "snap_tip_m": 0.06,
+    "stay": {
+     "mode": "knock",
+     "hold_dv": 2.5
+    },
+    "while": "nothing: a stone flake stays until a hard knock shakes it out",
+    "out": "wound"
+   },
+   "deflect": {
+    "restitution": 0.2,
+    "friction": 0.6
+   },
+   "read_12m": "grey flakes standing out of the robe (8+ cm ones read as spikes)",
+   "doc": "החלטות על פיזיקה והרס: חומר של קסם הוא מוצק",
+   "impl": true
+  },
+  "stone_chunk": {
+   "schools": [
+    "earth"
+   ],
+   "state": "solid",
+   "blow": "blunt",
+   "chip": "crater",
+   "density": 2600,
+   "hardness": 0.6,
+   "sharpness": 0.1,
+   "size_m": [
+    0.06,
+    0.6
+   ],
+   "contact": [
+    "deflect",
+    "shatter"
+   ],
+   "deflect": {
+    "restitution": 0.15,
+    "friction": 0.7,
+    "settle": "rubble",
+    "ammo": true
+   },
+   "shatter": {
+    "e_min_j": 600.0,
+    "pieces": [
+     2,
+     4
+    ],
+    "into": "stone_chunk"
+   },
+   "read_12m": "the chunk stops dead on him (shins, chest), drops at his feet and lies there as rubble; never seen past him",
+   "doc": "החלטות על פיזיקה והרס: חומר של קסם הוא מוצק",
+   "impl": true
+  },
+  "mud": {
+   "schools": [
+    "earth"
+   ],
+   "state": "fluid",
+   "blow": "blunt",
+   "chip": "erode",
+   "density": 1700,
+   "size_m": [
+    0.03,
+    0.4
+   ],
+   "contact": [
+    "splash"
+   ],
+   "splash": {
+    "never_through": true,
+    "wet": 0.6,
+    "stick_s": 3.0,
+    "slow": 0.3,
+    "then": "dries to a crust in 6 s that cracks off on any push",
+    "floor": "a mud patch that holds feet"
+   },
+   "read_12m": "brown smear over the struck side; his legs drag",
+   "doc": "החלטות על פיזיקה והרס: חומר של קסם הוא מוצק",
+   "impl": true
+  },
+  "magma": {
+   "schools": [
+    "earth"
+   ],
+   "state": "fluid",
+   "blow": "blunt",
+   "chip": "char",
+   "density": 2500,
+   "size_m": [
+    0.03,
+    0.4
+   ],
+   "contact": [
+    "splash"
+   ],
+   "splash": {
+    "never_through": true,
+    "wet": 0.0,
+    "heat": 1.0,
+    "stick_s": 2.0,
+    "slow": 0.0,
+    "then": "burns where it sticks (Fire on the part), cools to a stone crust in 4 s that cracks off on a push",
+    "floor": "a burning pool"
+   },
+   "read_12m": "glowing orange smear that darkens to a crust",
+   "doc": "החלטות על פיזיקה והרס: חומר של קסם הוא מוצק",
+   "impl": true
+  },
+  "ice_shard": {
+   "schools": [
+    "ice"
+   ],
+   "state": "solid",
+   "blow": "point",
+   "chip": "shatter",
+   "density": 917,
+   "hardness": 0.9,
+   "sharpness": 0.9,
+   "size_m": [
+    0.03,
+    0.45
+   ],
+   "contact": [
+    "lodge",
+    "snap",
+    "glance",
+    "deflect",
+    "shatter"
+   ],
+   "lodge": {
+    "size_max_m": 0.2,
+    "e_min_j": 1.5,
+    "angle_max_deg": 45,
+    "depth_m": [
+     0.01,
+     0.08
+    ],
+    "depth_per_j": 0.003,
+    "proud_min": 0.4,
+    "snap_tip_m": 0.15,
+    "stay": {
+     "mode": "timed",
+     "s": [
+      3.0,
+      8.0
+     ],
+     "s_per_cm": 0.6
+    },
+    "while": "chills the part (Matter cold, the joint stiffens); heat on the part melts it x4; a sound wave shatters it in him (a second small cut)",
+    "out": "wet_mark"
+   },
+   "deflect": {
+    "restitution": 0.2,
+    "friction": 0.3
+   },
+   "shatter": {
+    "e_min_j": 80.0,
+    "pieces": [
+     3,
+     6
+    ],
+    "into": "ice_shard"
+   },
+   "read_12m": "pale glinting spikes standing out of the robe, then a wet dark patch where they melted",
+   "doc": "החלטות על פיזיקה והרס: חומר של קסם הוא מוצק",
+   "impl": true
+  },
+  "ice_chunk": {
+   "schools": [
+    "ice"
+   ],
+   "state": "solid",
+   "blow": "blunt",
+   "chip": "shatter",
+   "density": 917,
+   "hardness": 0.9,
+   "sharpness": 0.2,
+   "size_m": [
+    0.08,
+    0.5
+   ],
+   "contact": [
+    "deflect",
+    "shatter"
+   ],
+   "deflect": {
+    "restitution": 0.2,
+    "friction": 0.2,
+    "settle": "melt",
+    "melt_s": 6.0,
+    "ammo": false
+   },
+   "shatter": {
+    "e_min_j": 40.0,
+    "pieces": [
+     3,
+     6
+    ],
+    "into": "ice_shard"
+   },
+   "read_12m": "the block bursts on him into shards that fall at his feet (a few may stick), a frost puff",
+   "doc": "החלטות על פיזיקה והרס: חומר של קסם הוא מוצק",
+   "impl": true
+  },
+  "frost_crust": {
+   "schools": [
+    "ice"
+   ],
+   "state": "wrap",
+   "blow": "blunt",
+   "chip": "shatter",
+   "density": 917,
+   "hardness": 0.9,
+   "sharpness": 0.0,
+   "size_m": [
+    0.02,
+    0.1
+   ],
+   "contact": [
+    "wrap"
+   ],
+   "wrap": {
+    "grip_s": 1.0,
+    "how": "rime grows round the part one voxel outside the robe and locks its joint (VoxelPart.frozen_until)",
+    "break_j": 20.0,
+    "breaks_by": "a blunt blow of break_j, fire (0.5 s), a dodge"
+   },
+   "read_12m": "a white crust round his feet or arm",
+   "doc": "החלטות על פיזיקה והרס: חומר של קסם הוא מוצק",
+   "impl": true
+  },
+  "water": {
+   "schools": [
+    "water"
+   ],
+   "state": "fluid",
+   "blow": "blunt",
+   "chip": "erode",
+   "density": 1000,
+   "size_m": [
+    0.01,
+    1.0
+   ],
+   "contact": [
+    "splash"
+   ],
+   "splash": {
+    "never_through": true,
+    "wet": 1.0,
+    "stick_s": 0.0,
+    "slow": 0.0,
+    "then": "soaks the robe (heavier, darker x0.6, a sheen), drips for splash.drip_s, dries over 10 s",
+    "floor": "a puddle at his feet (conducts, freezes)"
+   },
+   "read_12m": "the sheet bursts on his front into spray that falls at his feet; the robe goes dark and drips",
+   "doc": "החלטות על פיזיקה והרס: חומר של קסם הוא מוצק",
+   "impl": true
+  },
+  "blood": {
+   "schools": [
+    "blood"
+   ],
+   "state": "fluid",
+   "blow": "blunt",
+   "chip": "erode",
+   "density": 1060,
+   "size_m": [
+    0.01,
+    0.6
+   ],
+   "contact": [
+    "splash"
+   ],
+   "splash": {
+    "never_through": true,
+    "wet": 0.6,
+    "stick_s": 0.0,
+    "slow": 0.0,
+    "then": "stains the robe dark red (stays to the round's end), drips",
+    "floor": "a blood pool (or the glowing dust toggle)"
+   },
+   "read_12m": "dark red splash and stain on the struck side",
+   "doc": "החלטות על פיזיקה והרס: חומר של קסם הוא מוצק",
+   "impl": true
+  },
+  "blood_crystal": {
+   "schools": [
+    "blood"
+   ],
+   "state": "solid",
+   "blow": "point",
+   "chip": "punch",
+   "density": 1300,
+   "hardness": 0.6,
+   "sharpness": 0.8,
+   "size_m": [
+    0.03,
+    0.2
+   ],
+   "contact": [
+    "lodge",
+    "snap",
+    "glance",
+    "deflect"
+   ],
+   "lodge": {
+    "size_max_m": 0.12,
+    "e_min_j": 1.5,
+    "angle_max_deg": 45,
+    "depth_m": [
+     0.01,
+     0.05
+    ],
+    "depth_per_j": 0.002,
+    "proud_min": 0.4,
+    "snap_tip_m": 0.08,
+    "stay": {
+     "mode": "timed",
+     "s": [
+      2.0,
+      3.0
+     ],
+     "s_per_cm": 0.2
+    },
+    "while": "the wound round it bleeds x1.3",
+    "out": "blood_splash"
+   },
+   "deflect": {
+    "restitution": 0.2,
+    "friction": 0.4
+   },
+   "read_12m": "red spikes that melt back into blood running down him",
+   "doc": "החלטות על פיזיקה והרס: חומר של קסם הוא מוצק",
+   "impl": true
+  },
+  "metal_needle": {
+   "schools": [
+    "metal"
+   ],
+   "state": "solid",
+   "blow": "point",
+   "chip": "punch",
+   "density": 7800,
+   "hardness": 0.85,
+   "sharpness": 0.95,
+   "size_m": [
+    0.04,
+    0.25
+   ],
+   "contact": [
+    "lodge",
+    "glance",
+    "deflect"
+   ],
+   "lodge": {
+    "size_max_m": 0.25,
+    "e_min_j": 2.0,
+    "angle_max_deg": 55,
+    "depth_m": [
+     0.01,
+     0.1
+    ],
+    "depth_per_j": 0.002,
+    "proud_min": 0.35,
+    "stay": {
+     "mode": "knock",
+     "hold_dv": 2.5
+    },
+    "while": "conducts: lightning on that part x1.5; a metal pull (magnetism) yanks it out along the pull, a rip blow of 0.5 x its lodge blow (edge), and it flies to the puller as ammunition",
+    "out": "wound"
+   },
+   "deflect": {
+    "restitution": 0.3,
+    "friction": 0.3
+   },
+   "read_12m": "bright steel pins catching the light (specular, not glow)",
+   "doc": "החלטות על פיזיקה והרס: חומר של קסם הוא מוצק",
+   "impl": true
+  },
+  "metal_shard": {
+   "schools": [
+    "metal"
+   ],
+   "state": "solid",
+   "blow": "edge",
+   "chip": "slice",
+   "density": 7800,
+   "hardness": 0.85,
+   "sharpness": 0.8,
+   "size_m": [
+    0.01,
+    0.06
+   ],
+   "contact": [
+    "lodge",
+    "glance",
+    "deflect"
+   ],
+   "lodge": {
+    "size_max_m": 0.06,
+    "e_min_j": 1.0,
+    "angle_max_deg": 60,
+    "depth_m": [
+     0.003,
+     0.02
+    ],
+    "depth_per_j": 0.002,
+    "proud_min": 0.4,
+    "stay": {
+     "mode": "knock",
+     "hold_dv": 2.5
+    },
+    "while": "conducts like the needle; a metal pull draws the whole cluster out (rip 0.3)",
+    "out": "wound"
+   },
+   "deflect": {
+    "restitution": 0.3,
+    "friction": 0.3
+   },
+   "read_12m": "a glittering patch of filings in arcs on the robe",
+   "doc": "החלטות על פיזיקה והרס: חומר של קסם הוא מוצק",
+   "impl": true
+  },
+  "metal_ingot": {
+   "schools": [
+    "metal"
+   ],
+   "state": "solid",
+   "blow": "blunt",
+   "chip": "crater",
+   "density": 7800,
+   "hardness": 0.85,
+   "sharpness": 0.1,
+   "size_m": [
+    0.06,
+    0.4
+   ],
+   "contact": [
+    "deflect"
+   ],
+   "deflect": {
+    "restitution": 0.3,
+    "friction": 0.4,
+    "settle": "rubble",
+    "ammo": true
+   },
+   "read_12m": "the ingot clangs off him and lies at his feet (metal pulls it back)",
+   "doc": "החלטות על פיזיקה והרס: חומר של קסם הוא מוצק",
+   "impl": true
+  },
+  "blade": {
+   "schools": [
+    "blades"
+   ],
+   "state": "solid",
+   "blow": "edge",
+   "chip": "slice",
+   "density": 7800,
+   "hardness": 1.0,
+   "sharpness": 1.0,
+   "size_m": [
+    0.15,
+    0.6
+   ],
+   "contact": [
+    "lodge",
+    "glance",
+    "deflect"
+   ],
+   "lodge": {
+    "needs": "point",
+    "size_max_m": 0.6,
+    "e_min_j": 20.0,
+    "angle_max_deg": 30,
+    "depth_m": [
+     0.02,
+     0.12
+    ],
+    "depth_per_j": 0.001,
+    "proud_min": 0.5,
+    "stay": {
+     "mode": "knock",
+     "hold_dv": 2.5
+    },
+    "while": "it plugs the wound: bleeding there x0.5 while it is in, x2 for 3 s when it comes out",
+    "out": "bleed_spike"
+   },
+   "deflect": {
+    "restitution": 0.25,
+    "friction": 0.3
+   },
+   "read_12m": "a pale blade standing out of him point-first; an edge-first blade cuts a line and spins away",
+   "doc": "החלטות על פיזיקה והרס: חומר של קסם הוא מוצק",
+   "impl": true
+  },
+  "blade_fragment": {
+   "schools": [
+    "blades"
+   ],
+   "state": "solid",
+   "blow": "edge",
+   "chip": "slice",
+   "density": 7800,
+   "hardness": 1.0,
+   "sharpness": 0.9,
+   "size_m": [
+    0.02,
+    0.08
+   ],
+   "contact": [
+    "lodge",
+    "glance",
+    "deflect"
+   ],
+   "lodge": {
+    "size_max_m": 0.08,
+    "e_min_j": 1.5,
+    "angle_max_deg": 50,
+    "depth_m": [
+     0.005,
+     0.03
+    ],
+    "depth_per_j": 0.002,
+    "proud_min": 0.4,
+    "stay": {
+     "mode": "knock",
+     "hold_dv": 2.5
+    },
+    "while": "the wound round it bleeds x1.2",
+    "out": "wound"
+   },
+   "deflect": {
+    "restitution": 0.25,
+    "friction": 0.3
+   },
+   "read_12m": "glinting slivers in the robe",
+   "doc": "החלטות על פיזיקה והרס: חומר של קסם הוא מוצק",
+   "impl": true
+  },
+  "bone_splinter": {
+   "schools": [
+    "necromancy"
+   ],
+   "state": "solid",
+   "blow": "point",
+   "chip": "punch",
+   "density": 1900,
+   "hardness": 0.5,
+   "sharpness": 0.8,
+   "size_m": [
+    0.03,
+    0.3
+   ],
+   "contact": [
+    "lodge",
+    "snap",
+    "glance",
+    "deflect"
+   ],
+   "lodge": {
+    "size_max_m": 0.18,
+    "e_min_j": 2.0,
+    "angle_max_deg": 45,
+    "depth_m": [
+     0.01,
+     0.07
+    ],
+    "depth_per_j": 0.002,
+    "proud_min": 0.4,
+    "snap_tip_m": 0.1,
+    "stay": {
+     "mode": "knock",
+     "hold_dv": 2.5
+    },
+    "while": "it is bone in range: a necromancy Raise near him counts it as material, twists it (a second blow 0.3 x, point) and tears it out to the raise",
+    "out": "wound"
+   },
+   "deflect": {
+    "restitution": 0.35,
+    "friction": 0.5
+   },
+   "read_12m": "off-white splinters standing out of the robe, a grey-green rim",
+   "doc": "החלטות על פיזיקה והרס: חומר של קסם הוא מוצק",
+   "impl": true
+  },
+  "bone_chunk": {
+   "schools": [
+    "necromancy"
+   ],
+   "state": "solid",
+   "blow": "blunt",
+   "chip": "crater",
+   "density": 1900,
+   "hardness": 0.5,
+   "sharpness": 0.2,
+   "size_m": [
+    0.06,
+    0.5
+   ],
+   "contact": [
+    "deflect",
+    "shatter"
+   ],
+   "deflect": {
+    "restitution": 0.35,
+    "friction": 0.5,
+    "settle": "rubble",
+    "ammo": true
+   },
+   "shatter": {
+    "e_min_j": 250.0,
+    "pieces": [
+     2,
+     5
+    ],
+    "into": "bone_splinter"
+   },
+   "read_12m": "skulls and bones knock off him and lie at his feet (raisable)",
+   "doc": "החלטות על פיזיקה והרס: חומר של קסם הוא מוצק",
+   "impl": true
+  },
+  "bone_grip": {
+   "schools": [
+    "necromancy"
+   ],
+   "state": "wrap",
+   "blow": "blunt",
+   "chip": "squeeze",
+   "density": 1900,
+   "hardness": 0.5,
+   "sharpness": 0.3,
+   "size_m": [
+    0.1,
+    0.3
+   ],
+   "contact": [
+    "wrap"
+   ],
+   "wrap": {
+    "grip_s": 1.0,
+    "how": "bone hands close round the shin from the floor (Wrecksmith's grab), outside the robe",
+    "break_j": 25.0,
+    "breaks_by": "a blunt blow of break_j, life (dust), a dodge"
+   },
+   "read_12m": "white hands round his ankles",
+   "doc": "החלטות על פיזיקה והרס: חומר של קסם הוא מוצק",
+   "impl": true
+  },
+  "thorn": {
+   "schools": [
+    "life",
+    "nature"
+   ],
+   "state": "solid",
+   "blow": "point",
+   "chip": "punch",
+   "density": 800,
+   "hardness": 0.35,
+   "sharpness": 0.9,
+   "size_m": [
+    0.01,
+    0.06
+   ],
+   "contact": [
+    "lodge",
+    "glance",
+    "deflect"
+   ],
+   "lodge": {
+    "size_max_m": 0.06,
+    "e_min_j": 0.4,
+    "angle_max_deg": 55,
+    "depth_m": [
+     0.004,
+     0.025
+    ],
+    "depth_per_j": 0.004,
+    "proud_min": 0.4,
+    "stay": {
+     "mode": "timed",
+     "s": [
+      8.0,
+      12.0
+     ],
+     "s_per_cm": 1.0
+    },
+    "while": "each thorn bleeds (bleed +0.15 on its part); fire burns them out at once with a small flame (0.5 s)",
+    "out": "wound"
+   },
+   "deflect": {
+    "restitution": 0.1,
+    "friction": 0.8
+   },
+   "read_12m": "a dark bristling patch with red beads; the limb bleeds",
+   "doc": "החלטות על פיזיקה והרס: חומר של קסם הוא מוצק",
+   "impl": true
+  },
+  "wood_stake": {
+   "schools": [
+    "nature"
+   ],
+   "state": "solid",
+   "blow": "point",
+   "chip": "punch",
+   "density": 700,
+   "hardness": 0.35,
+   "sharpness": 0.7,
+   "size_m": [
+    0.1,
+    0.8
+   ],
+   "contact": [
+    "lodge",
+    "snap",
+    "glance",
+    "deflect"
+   ],
+   "lodge": {
+    "size_max_m": 0.35,
+    "e_min_j": 25.0,
+    "angle_max_deg": 35,
+    "depth_m": [
+     0.02,
+     0.1
+    ],
+    "depth_per_j": 0.0006,
+    "proud_min": 0.5,
+    "snap_tip_m": 0.2,
+    "stay": {
+     "mode": "knock",
+     "hold_dv": 3.0
+    },
+    "while": "it plugs the wound (x0.5, x2 for 3 s when it comes out); it burns: fire on the stake carries Fire.tick into the part",
+    "out": "bleed_spike"
+   },
+   "deflect": {
+    "restitution": 0.2,
+    "friction": 0.6,
+    "settle": "rubble",
+    "ammo": true
+   },
+   "read_12m": "a brown stake standing out of him (reads at any range)",
+   "doc": "החלטות על פיזיקה והרס: חומר של קסם הוא מוצק",
+   "impl": true
+  },
+  "wood_club": {
+   "schools": [
+    "nature"
+   ],
+   "state": "solid",
+   "blow": "blunt",
+   "chip": "crater",
+   "density": 700,
+   "hardness": 0.35,
+   "sharpness": 0.1,
+   "size_m": [
+    0.1,
+    1.2
+   ],
+   "contact": [
+    "deflect",
+    "shatter"
+   ],
+   "deflect": {
+    "restitution": 0.25,
+    "friction": 0.6,
+    "settle": "rubble",
+    "ammo": true
+   },
+   "shatter": {
+    "e_min_j": 300.0,
+    "pieces": [
+     2,
+     4
+    ],
+    "into": "wood_stake"
+   },
+   "read_12m": "the log or root thumps him and rolls off at his feet",
+   "doc": "החלטות על פיזיקה והרס: חומר של קסם הוא מוצק",
+   "impl": true
+  },
+  "vine": {
+   "schools": [
+    "life",
+    "nature"
+   ],
+   "state": "wrap",
+   "blow": "blunt",
+   "chip": "squeeze",
+   "density": 800,
+   "hardness": 0.2,
+   "sharpness": 0.0,
+   "size_m": [
+    0.02,
+    0.06
+   ],
+   "contact": [
+    "wrap"
+   ],
+   "wrap": {
+    "grip_s": 2.5,
+    "how": "grows round the limb one voxel outside the robe (Wrecksmith's grab), never through it; a leash, not a lock (DESIGN: גפן שתופסת רגליים)",
+    "break_j": 30.0,
+    "breaks_by": "fire (0.5 s), any edge, a pull past tether.break_N"
+   },
+   "read_12m": "a green band round his legs or wand arm",
+   "doc": "החלטות על פיזיקה והרס: חומר של קסם הוא מוצק",
+   "impl": true
+  },
+  "root": {
+   "schools": [
+    "nature"
+   ],
+   "state": "wrap",
+   "blow": "blunt",
+   "chip": "squeeze",
+   "density": 700,
+   "hardness": 0.35,
+   "sharpness": 0.0,
+   "size_m": [
+    0.04,
+    0.12
+   ],
+   "contact": [
+    "wrap"
+   ],
+   "wrap": {
+    "grip_s": 1.0,
+    "how": "a root from the floor coils round the shin and pulls down (control, 1 s)",
+    "break_j": 45.0,
+    "breaks_by": "fire (0.8 s), an edge, a dodge"
+   },
+   "read_12m": "a thick brown coil from the floor round his shin",
+   "doc": "החלטות על פיזיקה והרס: חומר של קסם הוא מוצק",
+   "impl": true
+  },
+  "glass_shard": {
+   "schools": [
+    "alchemy"
+   ],
+   "state": "solid",
+   "blow": "point",
+   "chip": "slice",
+   "density": 2500,
+   "hardness": 0.55,
+   "sharpness": 1.0,
+   "size_m": [
+    0.01,
+    0.15
+   ],
+   "contact": [
+    "lodge",
+    "snap",
+    "glance",
+    "deflect",
+    "shatter"
+   ],
+   "lodge": {
+    "size_max_m": 0.1,
+    "e_min_j": 1.0,
+    "angle_max_deg": 50,
+    "depth_m": [
+     0.005,
+     0.05
+    ],
+    "depth_per_j": 0.002,
+    "proud_min": 0.4,
+    "snap_tip_m": 0.06,
+    "stay": {
+     "mode": "knock",
+     "hold_dv": 2.0
+    },
+    "while": "bleeds +0.1; sound shatters it inside (a second small cut)",
+    "out": "wound"
+   },
+   "deflect": {
+    "restitution": 0.2,
+    "friction": 0.3
+   },
+   "shatter": {
+    "e_min_j": 15.0,
+    "pieces": [
+     3,
+     8
+    ],
+    "into": "glass_shard"
+   },
+   "read_12m": "bright facets in the robe",
+   "doc": "החלטות על פיזיקה והרס: חומר של קסם הוא מוצק",
+   "impl": true
+  },
+  "lead_slug": {
+   "schools": [
+    "alchemy"
+   ],
+   "state": "solid",
+   "blow": "blunt",
+   "chip": "crater",
+   "density": 11300,
+   "hardness": 0.3,
+   "sharpness": 0.0,
+   "size_m": [
+    0.03,
+    0.3
+   ],
+   "contact": [
+    "deflect"
+   ],
+   "deflect": {
+    "restitution": 0.05,
+    "friction": 0.8,
+    "settle": "rubble",
+    "ammo": true
+   },
+   "read_12m": "a dull lump that stops dead and thuds down at his feet",
+   "doc": "החלטות על פיזיקה והרס: חומר של קסם הוא מוצק",
+   "impl": true
+  },
+  "glue": {
+   "schools": [
+    "alchemy"
+   ],
+   "state": "fluid",
+   "blow": "blunt",
+   "chip": "erode",
+   "density": 1100,
+   "size_m": [
+    0.02,
+    0.3
+   ],
+   "contact": [
+    "splash"
+   ],
+   "splash": {
+    "never_through": true,
+    "wet": 0.2,
+    "stick_s": 4.0,
+    "slow": 0.5,
+    "then": "sticks the part to whatever it touches next",
+    "floor": "a sticky patch that holds feet"
+   },
+   "read_12m": "a pale glossy smear",
+   "doc": "החלטות על פיזיקה והרס: חומר של קסם הוא מוצק",
+   "impl": true
+  },
+  "explosive_lump": {
+   "schools": [
+    "alchemy"
+   ],
+   "state": "solid",
+   "blow": "blunt",
+   "chip": "crater",
+   "density": 1700,
+   "hardness": 0.3,
+   "sharpness": 0.0,
+   "size_m": [
+    0.03,
+    0.3
+   ],
+   "contact": [
+    "deflect"
+   ],
+   "deflect": {
+    "restitution": 0.1,
+    "friction": 0.7,
+    "settle": "rubble",
+    "ammo": true,
+    "on_contact": "a contact of 50 J or more sets it off: its own blast through HitQueue.push_area (Wrecksmith's explosive)"
+   },
+   "read_12m": "a lump that bounces off and blows up at his feet",
+   "doc": "החלטות על פיזיקה והרס: חומר של קסם הוא מוצק",
+   "impl": true
+  },
+  "animated_object": {
+   "schools": [
+    "animation"
+   ],
+   "state": "solid",
+   "blow": "blunt",
+   "chip": "crater",
+   "density": 600,
+   "hardness": 0.35,
+   "sharpness": 0.1,
+   "size_m": [
+    0.1,
+    1.0
+   ],
+   "contact": [
+    "deflect"
+   ],
+   "deflect": {
+    "restitution": 0.3,
+    "friction": 0.5,
+    "settle": "animated",
+    "ammo": true,
+    "on_contact": "it is a live thing on RUBBLE masking BODY: it bounces off him, lands and comes again until its animation ends"
+   },
+   "read_12m": "a book or chair that bangs into him and rebounds",
+   "doc": "החלטות על פיזיקה והרס: חומר של קסם הוא מוצק",
+   "impl": true
+  },
+  "animated_sharp": {
+   "schools": [
+    "animation"
+   ],
+   "state": "solid",
+   "blow": "point",
+   "chip": "punch",
+   "density": 2000,
+   "hardness": 0.7,
+   "sharpness": 0.9,
+   "size_m": [
+    0.05,
+    0.3
+   ],
+   "contact": [
+    "lodge",
+    "glance",
+    "deflect"
+   ],
+   "lodge": {
+    "size_max_m": 0.3,
+    "e_min_j": 3.0,
+    "angle_max_deg": 40,
+    "depth_m": [
+     0.01,
+     0.06
+    ],
+    "depth_per_j": 0.001,
+    "proud_min": 0.5,
+    "stay": {
+     "mode": "knock",
+     "hold_dv": 2.5
+    },
+    "while": "it wriggles: a small twist blow (0.1 x its lodge blow) every 1 s until its animation ends, then it is inert; animation can pull it out and throw it again",
+    "out": "wound"
+   },
+   "deflect": {
+    "restitution": 0.3,
+    "friction": 0.4
+   },
+   "read_12m": "quills and cutlery sticking out of him, twitching",
+   "doc": "החלטות על פיזיקה והרס: חומר של קסם הוא מוצק",
+   "impl": true
+  },
+  "creature_body": {
+   "schools": [
+    "beasts",
+    "necromancy",
+    "animation",
+    "earth"
+   ],
+   "state": "creature",
+   "blow": "blunt",
+   "chip": "crater",
+   "density": 1000,
+   "size_m": [
+    0.03,
+    2.5
+   ],
+   "contact": [
+    "bump",
+    "latch"
+   ],
+   "creature": {
+    "layer": "BODY",
+    "how": "a body among bodies: summoned beasts, skeletons, golems and animated armour collide with wizards as Wrecksmith's bodies do (layer BODY); a thrown creature strikes as a blunt piece by its mass and speed",
+    "latch_s": 1.0,
+    "latch": "bites and claws grip a part (Wrecksmith's grab) and hold on until shaken off, hit or the time ends"
+   },
+   "read_12m": "it collides with him, never walks or flies through him; a moth clings to his sleeve",
+   "doc": "החלטות על פיזיקה והרס: חומר של קסם הוא מוצק",
+   "impl": true
+  },
+  "creature_quill": {
+   "schools": [
+    "beasts"
+   ],
+   "state": "solid",
+   "blow": "point",
+   "chip": "punch",
+   "density": 1100,
+   "hardness": 0.4,
+   "sharpness": 0.9,
+   "size_m": [
+    0.02,
+    0.1
+   ],
+   "contact": [
+    "lodge",
+    "glance",
+    "deflect"
+   ],
+   "lodge": {
+    "size_max_m": 0.1,
+    "e_min_j": 0.8,
+    "angle_max_deg": 50,
+    "depth_m": [
+     0.005,
+     0.03
+    ],
+    "depth_per_j": 0.003,
+    "proud_min": 0.4,
+    "stay": {
+     "mode": "timed",
+     "s": [
+      6.0,
+      10.0
+     ],
+     "s_per_cm": 0.8
+    },
+    "while": "bleeds +0.1",
+    "out": "wound"
+   },
+   "deflect": {
+    "restitution": 0.15,
+    "friction": 0.6
+   },
+   "read_12m": "dark spines in the robe",
+   "doc": "החלטות על פיזיקה והרס: חומר של קסם הוא מוצק",
+   "impl": true
+  },
+  "body_part": {
+   "schools": [
+    "necromancy"
+   ],
+   "state": "solid",
+   "blow": "blunt",
+   "chip": "crater",
+   "density": 1050,
+   "hardness": 0.2,
+   "sharpness": 0.0,
+   "size_m": [
+    0.1,
+    1.8
+   ],
+   "contact": [
+    "deflect"
+   ],
+   "deflect": {
+    "restitution": 0.1,
+    "friction": 0.8,
+    "settle": "rubble",
+    "ammo": true,
+    "on_contact": "a severed limb, head or corpse thrown at him flops against him and falls (blood spatter cosmetic)"
+   },
+   "read_12m": "the limb slaps into him and drops",
+   "doc": "החלטות על פיזיקה והרס: חומר של קסם הוא מוצק",
+   "impl": true
+  },
+  "debris_light": {
+   "schools": [],
+   "state": "solid",
+   "blow": "blunt",
+   "chip": "crater",
+   "density": 300,
+   "hardness": 0.05,
+   "sharpness": 0.0,
+   "size_m": [
+    0.05,
+    0.6
+   ],
+   "contact": [
+    "deflect"
+   ],
+   "deflect": {
+    "restitution": 0.1,
+    "friction": 0.8,
+    "settle": "rubble",
+    "ammo": true,
+    "on_contact": "straw, cloth, paper, feathers: they brush against him and fall (a blow under chip.min_dmg takes no voxels)"
+   },
+   "read_12m": "it bats against him and flutters down",
+   "doc": "החלטות על פיזיקה והרס: חומר של קסם הוא מוצק",
+   "impl": true
+  }
+ },
+ "forms": {
+  "bolt": {
+   "contact": "sweep",
+   "how": "the missile body sweeps its path (a sphere cast of its radius each physics step); the first contact is the hit, at the real point and tick, and the body resolves there (lodge, deflect, splash). It never flies on past, and never plays its impact at a stale point frozen at the cast.",
+   "sever": true,
+   "sever_doc": "a Bolt's blow may sever as any spell's (CLAUDE.md: no form may forbid a part from coming off; one spell severs at most one part); the piece lodged in him never severs"
+  },
+  "burst": {
+   "contact": "plan_sweep",
+   "how": "the cone's solid pieces keep their seeded analytic paths until their own sweep meets a body, a wall or rubble; there the piece leaves its path and resolves. The plan's landing and resting distances are cut at the first body (chunks stop at his shins and pile at his feet, never rest past him). Energy schools keep the cone's area blow; for matter schools the blow is the pieces' own, merged per fighter per frame, capped at the cast.",
+   "sever": false
+  },
+  "beam": {
+   "contact": "ray",
+   "how": "the stream already stops on the first body (a ray each frame); its matter now resolves at the contact: pebbles and shards lodge up to the part cap, the rest piles at his feet; fluids splash and soak.",
+   "sever": false
+  },
+  "wall": {
+   "contact": "rigid",
+   "how": "break pieces are real loose pieces (Breakable.Piece, RUBBLE, masking BODY) and now strike: a piece faster than 3 m/s on a wizard is one blow per piece per fighter (FallingShaft's pattern). A water wall's wash stops at his front and splits round him.",
+   "sever": false
+  },
+  "rune": {
+   "contact": "rising",
+   "how": "the school's spikes and hands are anchored: growth halts at the first body it meets, the growth's momentum (upward) is the blow, and a sharp tip may snap and lodge. can_sever is always false (traps never sever).",
+   "sever": false
+  },
+  "nova": {
+   "contact": "ring_cut",
+   "how": "the ring is cut per target at his footprint: blocks under him heave beneath his soles and lift him (he rides the heave), they never jut up through his legs; crown shards and thrown stones resolve per piece.",
+   "sever": false
+  },
+  "raise": {
+   "contact": "rigid",
+   "how": "a pillar or summon is a body: a pillar rising under a wizard lifts or throws him from below, it never grows through him; a summon collides as a creature body.",
+   "sever": false
+  },
+  "imbue": {
+   "contact": "held",
+   "how": "the imbued hand, wand or item strikes as its matter (stone fist = a stone chunk blow; an ice crust sheds shards that may lodge; a thorn sleeve lodges thorns in whoever strikes or grabs him).",
+   "sever": false
+  },
+  "mark": {
+   "contact": "stick",
+   "how": "the dart is the school's matter (a stone tack, an ice needle, a steel pin, a bone splinter, a thorn, a blood drop) and sticks at the surface it meets: no blow, no voxels (Guy: the mark is not a hit). Its detonation is the hit.",
+   "sever": false
+  },
+  "tether": {
+   "contact": "cord",
+   "how": "a physical cord (stone chain, frozen rope, iron chain, razor wire, vertebrae, vine, root, water) is a solid rope: a body across it catches it and the cord drapes and presses, never cuts through (razor wire cuts shallow, never severs). A sharp head's bite (tether.head_power) lodges as a hook.",
+   "sever": false
+  },
+  "orbit": {
+   "contact": "sweep",
+   "how": "each orbit body is a solid piece: its strike resolves by its material and spends the body; the ring sits outside the caster's body, so it never passes through him either.",
+   "sever": false
+  }
+ },
+ "alchemy_targets": {
+  "doc": "החלטות על פיזיקה והרס: חומר של קסם הוא מוצק (alchemy throws whatever the matter became: each Forge material, data/materials.json, as small and large pieces; the spell bodies ember, air and mind are energy and have none)",
+  "impl": true,
+  "split_m": 0.06,
+  "map": {
+   "steel": {
+    "small": "metal_shard",
+    "large": "metal_ingot"
+   },
+   "iron": {
+    "small": "metal_shard",
+    "large": "metal_ingot"
+   },
+   "bronze": {
+    "small": "metal_shard",
+    "large": "metal_ingot"
+   },
+   "gold": {
+    "small": "metal_shard",
+    "large": "metal_ingot",
+    "override": {
+     "hardness": 0.4
+    }
+   },
+   "stone": {
+    "small": "stone_shard",
+    "large": "stone_chunk"
+   },
+   "bone": {
+    "small": "bone_splinter",
+    "large": "bone_chunk"
+   },
+   "wood": {
+    "small": "wood_stake",
+    "large": "wood_club"
+   },
+   "leather": {
+    "small": "debris_light",
+    "large": "debris_light",
+    "override": {
+     "density": 900
+    }
+   },
+   "lead": {
+    "small": "lead_slug",
+    "large": "lead_slug"
+   },
+   "rubber": {
+    "small": "lead_slug",
+    "large": "lead_slug",
+    "override": {
+     "density": 1100,
+     "restitution": 0.9
+    }
+   },
+   "fish": {
+    "small": "body_part",
+    "large": "body_part"
+   },
+   "clay": {
+    "small": "stone_pebble",
+    "large": "stone_chunk",
+    "override": {
+     "hardness": 0.2
+    }
+   },
+   "marble": {
+    "small": "stone_shard",
+    "large": "stone_chunk",
+    "override": {
+     "hardness": 0.5
+    }
+   },
+   "ice": {
+    "small": "ice_shard",
+    "large": "ice_chunk"
+   },
+   "explosive": {
+    "small": "explosive_lump",
+    "large": "explosive_lump"
+   },
+   "spring": {
+    "small": "metal_shard",
+    "large": "metal_ingot",
+    "override": {
+     "restitution": 0.9
+    }
+   },
+   "glue": {
+    "small": "glue",
+    "large": "glue"
+   },
+   "feather": {
+    "small": "debris_light",
+    "large": "debris_light"
+   },
+   "magnet": {
+    "small": "metal_shard",
+    "large": "metal_ingot"
+   },
+   "ruby": {
+    "small": "glass_shard",
+    "large": "stone_chunk",
+    "override": {
+     "hardness": 0.9
+    }
+   },
+   "emerald": {
+    "small": "glass_shard",
+    "large": "stone_chunk",
+    "override": {
+     "hardness": 0.9
+    }
+   },
+   "sapphire": {
+    "small": "glass_shard",
+    "large": "stone_chunk",
+    "override": {
+     "hardness": 0.9
+    }
+   },
+   "water": {
+    "small": "water",
+    "large": "water"
+   },
+   "glass": {
+    "small": "glass_shard",
+    "large": "glass_shard"
+   },
+   "ember": null,
+   "air": null,
+   "mind": null
+  }
+ }
+}

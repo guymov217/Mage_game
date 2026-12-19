@@ -100,6 +100,10 @@ static func apply(ev: HitEvent, f: Fighter, part: VoxelPart, J := -1.0, face: Va
 		return {}
 	var h := hit_dict(ev, part, J, face, sever)
 	var res: Dictionary = {}
+	if float(h.impulse) > 0.0:
+		# (The whole blow pushes him, robe or not: the push is taken before the clothes' share, so a hit the robe soaks
+		# still moves him. Every hit pushes him: docs/tech/knockback.md; blasts: HitQueue.push_area)
+		Knockback.on_hit(ev, f, part, float(h.impulse), h.point)
 	HitChips.before(f, part, h)   # (the clothes' share of the blow first: HitChips)
 	if float(h.impulse) > 0.0:
 		res = f.apply_hit(part, h)

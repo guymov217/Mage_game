@@ -67,6 +67,7 @@ test_ordan_courtyard
 test_ordan_column_topple
 test_ordan_spell_hits
 test_ordan_spell_never_hollow
+test_ordan_knockback
 test_ordan_voxel_loss
 test_verify_p3_1
 test_verify_p3_1_foot
@@ -84,3 +85,4 @@ test_ordan_casting
 test_ordan_mana
 test_verify_phase2
 test_ordan_phase2_fixes
+test_solid_matter
