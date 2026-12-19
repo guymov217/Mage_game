@@ -212,6 +212,7 @@ func _physics_process(dt: float) -> void:
 	if not _started:
 		return
 	for dead: Creature in fallen.duplicate():
+		Chapter.remains(dead, dt)
 		if dead.death_age >= Creature.PIECE_SECONDS or dead.visual.cell_count() == 0 or not dead.visual.visible:
 			fallen.erase(dead)
 			dead.queue_free()

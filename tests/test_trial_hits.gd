@@ -136,3 +136,27 @@ func test_creature_bodies_report_their_contacts() -> void:
 	var src: String = (load("res://scripts/creatures/creature.gd") as GDScript).source_code
 	t.check(src.contains("super._integrate_forces(body_state)"), "Core calls VoxelPart._integrate_forces")
 	await _close(d)
+
+
+func test_a_defeated_page_keeps_burning_where_it_lies() -> void:
+	var d := await _room("foldling_crane")
+	var a: Creature = d.active[0]
+	a.stagger = 0.0
+	d.impact(a, "air", "bolt", 1.0, a.pos(), Vector3.RIGHT)
+	for i in 90:
+		await _steps(1)
+		if a.model_id == "foldling_sheet":
+			break
+	d.impact(a, "fire", "bolt", 1.0, a.pos() + a.torso.global_basis.x * a.extent.x * 0.4, Vector3.RIGHT)
+	for i in 600:
+		await _steps(1)
+		if not a.alive or d.fallen.has(a):
+			break
+	t.check(d.fallen.has(a), "the burning page was defeated")
+	var at_death: int = a.visual.cell_count()
+	var burning: int = a.memory.burning.size()
+	t.check(burning > 0, "it was still alight when it fell (%d cells)" % burning)
+	await _steps(60)
+	t.check(not is_instance_valid(a) or a.visual.cell_count() < at_death,
+			"the fire goes on eating the fallen page (%d -> %d cells)" % [at_death, a.visual.cell_count() if is_instance_valid(a) else 0])
+	await _close(d)

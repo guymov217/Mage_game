@@ -88,9 +88,15 @@ def _swarm(small,great):
     return m
 
 
+# The rune: one gold line on black ink, a hooked turn that folds back into itself (original;
+# asymmetric and thin so it never reads as a checkerboard, a code or a face). Shared with
+# scripts/creatures/foldling_surface.gd RUNE, the 3D knot.
+RUNE = ('......','.####.','.#..#.','.#.##.','.#....','......')
+
+
 def _seal(u,v):
-    """Six-cell interlocking lozenge on an ink ground."""
-    glyph = ('..##..','.#..#.','#.##.#','#.##.#','.#..#.','..##..')
+    """The rune's gold line on an ink ground."""
+    glyph = RUNE
     return GOLD if glyph[v][u]=='#' else KNOT
 
 
@@ -131,6 +137,9 @@ def _sheet():
 
 
 def _box():
+    """A closed book of twelve plies: the sides are stacked page edges (bright edges, shaded
+    gaps, ragged where the margins are torn), the top page carries print and the rune, and
+    the fold lines down the corners carry the gold that lights before a fold."""
     m = Model('foldling_box',.04)
     m.part('block')
     for x in range(10):
@@ -139,21 +148,26 @@ def _box():
                 u,v = min(x,9-x), min(z,9-z)
                 c = PAPER if y%2 else SHADE
                 if min(u,v)==0:
-                    c = EDGE if y in (0,11) else PAPER if y%2 else SHADE
-                    if 1<y<10 and _print(z if u==0 else x,y):
-                        c = PRINT
+                    along = z if u==0 else x
+                    # Page edges: each ply a bright edge with a shaded gap under it; a few
+                    # torn margins break the line, so it reads as paper, not planks.
+                    c = EDGE if y%2 else SHADE
+                    if (along*7 + y*5) % 11 == 0:
+                        c = CREASE
+                    if (along*3 + y*13) % 17 == 0:
+                        c = PAPER
                     if min(u,v)==max(u,v)==0:
                         c = CREASE
                 if 2<=x<8 and 2<=z<8 and 3<=y<9:
                     c = KNOT
-                if y==11:
-                    c = SHADE if u==v else PAPER
-                    if 2<=x<8 and 2<=z<8:
+                if y in (0,11):
+                    c = EDGE if min(u,v)==0 else PAPER
+                    if y==11 and 1<=min(u,v) and _print(x,z) and not (2<=x<8 and 2<=z<8):
+                        c = PRINT
+                    if y==11 and 2<=x<8 and 2<=z<8:
                         c = _seal(x-2,z-2)
-                if z==9 and 2<=x<8 and 3<=y<9:
-                    c = _seal(x-2,y-3)
-                if max(u,v)==1 and min(u,v)==0:
-                    c = GOLD if y in (1,10) else CREASE
+                if max(u,v)==1 and min(u,v)==0 and 0<y<11:
+                    c = GOLD if y in (1,4,7,10) else CREASE
                 m.put(x,y,z,c)
     return _check(m,block=1200)
 

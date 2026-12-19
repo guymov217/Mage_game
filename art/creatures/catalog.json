@@ -317,7 +317,7 @@
       1.2
     ],
     "cell_count": 1200,
-    "triangles": 2416,
+    "triangles": 2354,
     "parts": [
       "body",
       "wing_l",
@@ -529,17 +529,17 @@
     "category": "boss",
     "voxel_m": 0.028,
     "dimensions": [
-      73,
+      71,
       83,
       29
     ],
     "size_m": [
-      2.044,
+      1.988,
       2.324,
       0.812
     ],
-    "cell_count": 23552,
-    "triangles": 24054,
+    "cell_count": 23115,
+    "triangles": 23248,
     "parts": [
       "boot_l",
       "mantle",
@@ -679,7 +679,7 @@
       0.72
     ],
     "cell_count": 1200,
-    "triangles": 1326,
+    "triangles": 1282,
     "parts": [
       "body",
       "head",
@@ -706,7 +706,7 @@
       0.4
     ],
     "cell_count": 1200,
-    "triangles": 382,
+    "triangles": 416,
     "parts": [
       "block"
     ]
@@ -728,7 +728,7 @@
       0.04
     ],
     "cell_count": 1200,
-    "triangles": 2008,
+    "triangles": 1940,
     "parts": [
       "panel_a",
       "panel_b",

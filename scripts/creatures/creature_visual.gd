@@ -6,6 +6,7 @@ const InkSurface := preload("res://scripts/creatures/ink_surface.gd")
 const FoldlingSurface := preload("res://scripts/creatures/foldling_surface.gd")
 const ART := "res://art/creatures/"
 const NEIGHBORS := [Vector3i.LEFT, Vector3i.RIGHT, Vector3i.UP, Vector3i.DOWN, Vector3i.FORWARD, Vector3i.BACK]
+const MIRROR_ROBE_TINT := 0.6  # how far the Mirror Double's glass leans to the player's robe colour (look, not gameplay)
 const SURFACE := """
 shader_type spatial;
 uniform sampler2D removed_map : filter_nearest, repeat_disable;
@@ -37,10 +38,12 @@ void fragment() {
     float heat = 0.0;
     if (mark > 0.65) {
         base = vec3(0.023,0.018,0.014);
-    } else if (mark > 0.45) {
+    } else if (mark > 0.48) {
         base = vec3(1.0,0.32,0.027);
         heat = 1.0;
-    } else if (mark > 0.25) {
+    } else if (mark > 0.36) {
+        base = vec3(0.147,0.068,0.025);
+    } else if (mark > 0.22) {
         base = vec3(0.337,0.287,0.195);
     } else if (mark > 0.05) {
         base = vec3(0.863,0.807,0.672);
@@ -682,6 +685,12 @@ func animate(a, dt: float) -> void:
 					offset.y = 0.17*sin(t*5+phase)
 					size *= 1.0 - 0.16*wind + 0.18*fire
 			"mirror_double":
+				# The glass takes the colour of the player's own robe: it is HIS reflection.
+				if not (id in ["prism", "clasp", "glints", "staff_gem"] or id.begins_with("echo")):
+					var player = a.director.get("wizard") if a.director else null
+					if is_instance_valid(player):
+						var robe: Color = player.robe
+						node.set_instance_shader_parameter("potion", Vector4(robe.r, robe.g, robe.b, MIRROR_ROBE_TINT))
 				if id.begins_with("echo"):
 					offset.y = 0.085*sin(t*3+phase)
 					axis.y = 0.38*sin(t*2+phase)

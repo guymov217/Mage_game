@@ -425,6 +425,15 @@ func _frames() -> Array[Transform3D]:
 	return frames
 
 
+## A cell's centre in the world, wherever its part is (posed, folding or lying in remains).
+func cell_world(key: Vector3i, frames: Array[Transform3D] = []) -> Vector3:
+	if _moving_paper():
+		return torso.to_global(visual.posed_point(key))
+	if frames.is_empty():
+		frames = _frames()
+	return frames[visual._ids[visual._slots[key]]] * (Vector3(key) * float(visual.voxel_m))
+
+
 func _moving_paper() -> bool:
 	return model_id.begins_with("foldling_") and not visual._paper.positions.is_empty()
 
