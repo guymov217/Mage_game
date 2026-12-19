@@ -481,7 +481,9 @@ the build is `scripts/spells/rune_trap.gd` (RuneTrap, one node per rune):
   by the gripped ankle (lifted `hang_m` in `tk_grip_s`, held still to 0.8 s), then throws him as one piece along the caster's carve aim.
   An outside knockdown tears the root (no push); a hit on the hung foe drops him (the throw is lost).
 - **the look follows the mechanic**: `RuneFx.P.mech` (set by the trap at the burst from the hold he actually got): ice's frost crown
-  shatters on the frame the root frees him; the telekinesis lens rises as high as the hand lifts him and lets go as it throws. The
+  shatters on the frame the root frees him; the telekinesis lens rises as high as the hand lifts him and lets go as it throws.
+  Fire's pillar, water's geyser and the telekinesis lens rise under his feet inside the circle (`rune.burst_at_feet`), not at the
+  glyph's centre: the pillar climbs his robe, the geyser lifts him on its column; earth, air and ice stay on the glyph. The
   blades have no RuneFx yet (bible 4.5's TODO): the trap draws a placeholder ring that is seen at every range, and a ring of pale
   blades at the burst.
 
