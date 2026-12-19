@@ -1,0 +1,334 @@
+{
+ "_about": "Every English part a spell name is built from (docs/DESIGN.md \"שפות ותרגום\": names are translated from their parts, never whole; glyphs are never translated). kind: noun (a form), modifier (a school adjective, a combo or an order rule name), size (the size word), inverse. Each language's words are in i18n/spells/<code>.json, its order rule in data/spell_names.json. tests/casting/test_spell_names.gd fails when a part the data can produce is missing here or in any language.",
+ "Burst": {
+  "kind": "noun",
+  "from": [
+   "data/endings.json burst.noun"
+  ]
+ },
+ "Lance": {
+  "kind": "noun",
+  "from": [
+   "data/endings.json bolt.noun"
+  ]
+ },
+ "Ray": {
+  "kind": "noun",
+  "from": [
+   "data/endings.json beam.noun"
+  ]
+ },
+ "Wall": {
+  "kind": "noun",
+  "from": [
+   "data/endings.json wall.noun"
+  ]
+ },
+ "Nova": {
+  "kind": "noun",
+  "from": [
+   "data/endings.json nova.noun"
+  ]
+ },
+ "Snare": {
+  "kind": "noun",
+  "from": [
+   "data/endings.json rune.noun"
+  ]
+ },
+ "Rising": {
+  "kind": "noun",
+  "from": [
+   "data/endings.json raise.noun"
+  ]
+ },
+ "Pit": {
+  "kind": "noun",
+  "from": [
+   "data/endings.json raise.noun_reversed"
+  ]
+ },
+ "Mantle": {
+  "kind": "noun",
+  "from": [
+   "data/endings.json imbue.noun"
+  ]
+ },
+ "Fire": {
+  "kind": "modifier",
+  "from": [
+   "data/interactions.json subject_adjectives.fire"
+  ]
+ },
+ "Water": {
+  "kind": "modifier",
+  "from": [
+   "data/interactions.json subject_adjectives.water"
+  ]
+ },
+ "Stone": {
+  "kind": "modifier",
+  "from": [
+   "data/interactions.json subject_adjectives.earth"
+  ]
+ },
+ "Wind": {
+  "kind": "modifier",
+  "from": [
+   "data/interactions.json subject_adjectives.air"
+  ]
+ },
+ "Frost": {
+  "kind": "modifier",
+  "from": [
+   "data/interactions.json subject_adjectives.ice"
+  ]
+ },
+ "Storm": {
+  "kind": "modifier",
+  "from": [
+   "data/interactions.json subject_adjectives.lightning"
+  ]
+ },
+ "Mind-Hand": {
+  "kind": "modifier",
+  "from": [
+   "data/interactions.json subject_adjectives.telekinesis"
+  ]
+ },
+ "Floating": {
+  "kind": "modifier",
+  "from": [
+   "data/interactions.json subject_adjectives.levitation"
+  ]
+ },
+ "Iron": {
+  "kind": "modifier",
+  "from": [
+   "data/interactions.json subject_adjectives.metal"
+  ]
+ },
+ "Dream": {
+  "kind": "modifier",
+  "from": [
+   "data/interactions.json subject_adjectives.psychic"
+  ]
+ },
+ "Shade": {
+  "kind": "modifier",
+  "from": [
+   "data/interactions.json subject_adjectives.shadow"
+  ]
+ },
+ "Bone": {
+  "kind": "modifier",
+  "from": [
+   "data/interactions.json subject_adjectives.necromancy"
+  ]
+ },
+ "Verdant": {
+  "kind": "modifier",
+  "from": [
+   "data/interactions.json subject_adjectives.life"
+  ]
+ },
+ "Blood": {
+  "kind": "modifier",
+  "from": [
+   "data/interactions.json subject_adjectives.blood"
+  ]
+ },
+ "Arcane": {
+  "kind": "modifier",
+  "from": [
+   "data/interactions.json subject_adjectives.arcane"
+  ]
+ },
+ "Hourglass": {
+  "kind": "modifier",
+  "from": [
+   "data/interactions.json subject_adjectives.time"
+  ]
+ },
+ "Gravity": {
+  "kind": "modifier",
+  "from": [
+   "data/interactions.json subject_adjectives.gravity"
+  ]
+ },
+ "Portal": {
+  "kind": "modifier",
+  "from": [
+   "data/interactions.json subject_adjectives.space"
+  ]
+ },
+ "Alchemic": {
+  "kind": "modifier",
+  "from": [
+   "data/interactions.json subject_adjectives.alchemy"
+  ]
+ },
+ "Giant": {
+  "kind": "modifier",
+  "from": [
+   "data/interactions.json subject_adjectives.size"
+  ]
+ },
+ "Phantom": {
+  "kind": "modifier",
+  "from": [
+   "data/interactions.json subject_adjectives.illusion"
+  ]
+ },
+ "Thunder": {
+  "kind": "modifier",
+  "from": [
+   "data/interactions.json subject_adjectives.sound"
+  ]
+ },
+ "Thorn": {
+  "kind": "modifier",
+  "from": [
+   "data/interactions.json subject_adjectives.nature"
+  ]
+ },
+ "Radiant": {
+  "kind": "modifier",
+  "from": [
+   "data/interactions.json subject_adjectives.light"
+  ]
+ },
+ "Animate": {
+  "kind": "modifier",
+  "from": [
+   "data/interactions.json subject_adjectives.animation"
+  ]
+ },
+ "Feral": {
+  "kind": "modifier",
+  "from": [
+   "data/interactions.json subject_adjectives.beasts"
+  ]
+ },
+ "Chaos": {
+  "kind": "modifier",
+  "from": [
+   "data/interactions.json subject_adjectives.chaos"
+  ]
+ },
+ "Steam": {
+  "kind": "modifier",
+  "from": [
+   "data/interactions.json pairs fire+water"
+  ]
+ },
+ "Freezing": {
+  "kind": "modifier",
+  "from": [
+   "data/interactions.json pairs water+ice"
+  ]
+ },
+ "Charged": {
+  "kind": "modifier",
+  "from": [
+   "data/interactions.json pairs water+lightning"
+  ]
+ },
+ "Firestorm": {
+  "kind": "modifier",
+  "from": [
+   "data/interactions.json pairs fire+air",
+   "data/interactions.json order_rules air>fire"
+  ]
+ },
+ "Magma": {
+  "kind": "modifier",
+  "from": [
+   "data/interactions.json pairs earth+fire"
+  ]
+ },
+ "Mud": {
+  "kind": "modifier",
+  "from": [
+   "data/interactions.json pairs water+earth"
+  ]
+ },
+ "Blizzard": {
+  "kind": "modifier",
+  "from": [
+   "data/interactions.json pairs ice+air"
+  ]
+ },
+ "Hurled Stone": {
+  "kind": "modifier",
+  "from": [
+   "data/interactions.json pairs earth+telekinesis"
+  ]
+ },
+ "Bone and Stone": {
+  "kind": "modifier",
+  "from": [
+   "data/interactions.json pairs necromancy+earth"
+  ]
+ },
+ "Pyre": {
+  "kind": "modifier",
+  "from": [
+   "data/interactions.json pairs necromancy+fire"
+  ]
+ },
+ "Puppet": {
+  "kind": "modifier",
+  "from": [
+   "data/interactions.json pairs psychic+necromancy"
+  ]
+ },
+ "Floating Water": {
+  "kind": "modifier",
+  "from": [
+   "data/interactions.json pairs levitation+water"
+  ]
+ },
+ "Conduction": {
+  "kind": "modifier",
+  "from": [
+   "data/interactions.json pairs lightning+metal"
+  ]
+ },
+ "Blastfire": {
+  "kind": "modifier",
+  "from": [
+   "data/interactions.json order_rules fire>air"
+  ]
+ },
+ "Great": {
+  "kind": "size",
+  "from": [
+   "data/interactions.json size_words.LARGE"
+  ]
+ },
+ "Inverse": {
+  "kind": "inverse",
+  "from": [
+   "scripts/casting/grammar/grammar.gd name_parts (a reversed subject whose form has no reversed noun)"
+  ]
+ },
+ "Razor": {
+  "kind": "modifier",
+  "from": [
+   "data/interactions.json subject_adjectives.blades"
+  ]
+ },
+ "Searing": {
+  "kind": "modifier",
+  "from": [
+   "data/interactions.json pairs blades+fire"
+  ]
+ },
+ "Frostbite": {
+  "kind": "modifier",
+  "from": [
+   "data/interactions.json pairs blades+ice"
+  ]
+ }
+}

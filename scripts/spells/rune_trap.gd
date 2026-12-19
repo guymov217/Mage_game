@@ -643,7 +643,7 @@ func _blows(f: Fighter, dmg_k: float, evs: Array = []) -> int:
 		sz = mini(size, Tuning.i("blades.rune_max_size"))
 	var J := float(Tuning.arr("rune.leg_J")[sz]) * power * dmg_k
 	if school == "blades":
-		J *= Tuning.f("blades.rune_leg_k")   # (the ring's edge bites to medium depth, never a slab off: docs/tech/knockback.md 10)
+		J *= Tuning.f("blades.rune_leg_k")   # (the ring's edge bites to medium depth, never a slab off: docs/tech/knockback.md 11)
 	if String(row.get("damage_kind", "")) == "stab":
 		J *= Tuning.f("rune.stab_k")   # (a keen blow bites deeper for its N s: surface frost, never the legs from under him)
 	var el: Dictionary = Grammar.element(school)

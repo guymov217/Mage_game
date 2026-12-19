@@ -13,7 +13,8 @@ static func school_k(school: String) -> float:
 	return 1.0 + Tuning.f("knockback.school_push_k") * absf(float(e.get("push", 0.0)))
 
 
-## What an executor puts in HitEvent.push: the spell's push (SpellSpec.push: subject + payloads, signed by polarity) as a
+## What an executor gives an event with set_push (the HitEvent's meta "knock_push": no contract field until the lead
+## agrees one; docs/tech/knockback.md 9.6): the spell's push (SpellSpec.push: subject + payloads, signed by polarity) as a
 ## factor, x knockback.perfect_push for a perfect cast outside ranked. < 0 pulls.
 static func push_scale(spec_push: float, perfect: bool, ranked_ := false) -> float:
 	var k := 1.0 + Tuning.f("knockback.school_push_k") * absf(spec_push)
@@ -22,9 +23,16 @@ static func push_scale(spec_push: float, perfect: bool, ranked_ := false) -> flo
 	return -k if spec_push < 0.0 else k
 
 
-## The push factor of `ev`: its own (HitEvent.push, set by the executor) or its school's.
+## An event's own push factor (push_scale's), set by its executor: the payload's push, a reversed glyph's pull (< 0), a
+## perfect cast. Kept as the event's meta "knock_push", not a HitEvent field (a contract change needs the lead's OK).
+static func set_push(ev: HitEvent, k: float) -> void:
+	ev.set_meta("knock_push", k)
+
+
+## The push factor of `ev`: its own (set_push, by the executor) or its school's.
 static func event_k(ev: HitEvent) -> float:
-	return ev.push if ev.push != 0.0 else school_k(ev.school)
+	var own := float(ev.get_meta("knock_push", 0.0))
+	return own if own != 0.0 else school_k(ev.school)
 
 
 ## A point hit's push (N s, whole body): gain_hit x J x k x (air_k in the air) x ward.

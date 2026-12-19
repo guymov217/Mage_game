@@ -354,8 +354,8 @@ func test_deterministic() -> void:
 func test_failure_bands() -> void:
 	eq(Grammar.quality_band(0.9, false), Q.CLEAN, "0.9")
 	eq(Grammar.quality_band(0.65, false), Q.CLEAN, "0.65")
-	eq(Grammar.quality_band(0.55, true), Q.MIXTURE, "0.55 with a close second")
-	eq(Grammar.quality_band(0.55, false), Q.CRUMBLE, "0.55 alone")
+	eq(Grammar.quality_band(0.55, true), Q.MIXTURE, "0.55 with a second symbol: the two closest mix")
+	eq(Grammar.quality_band(0.55, false), Q.CRUMBLE, "0.55 with no other symbol at all (nothing to mix with)")
 	eq(Grammar.quality_band(0.4, true), Q.CRUMBLE, "0.4")
 	eq(Grammar.quality_band(0.29, true), Q.BACKFIRE, "0.29")
 

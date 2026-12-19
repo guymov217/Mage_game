@@ -48,7 +48,7 @@ func test_school_push() -> void:
 	var ev := HitEvent.new()
 	ev.school = "fire"
 	near(KnockbackModel.event_k(ev), 1.15, 1e-4, "unset: the school's own")
-	ev.push = KnockbackModel.push_scale(0.1 + 1.0, false)   # (fire then air: the payload's push)
+	KnockbackModel.set_push(ev, KnockbackModel.push_scale(0.1 + 1.0, false))   # (fire then air: the payload's push)
 	near(KnockbackModel.event_k(ev), 1.0 + 1.5 * 1.1, 1e-4, "an air payload pushes (fire then air)")
 	near(KnockbackModel.push_scale(-1.0, false), -2.5, 1e-4, "a reversed air glyph pulls")
 	near(KnockbackModel.push_scale(0.1, true, false), 1.15 * Tuning.f("knockback.perfect_push"), 1e-4, "perfect, unranked: more")
