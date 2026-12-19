@@ -15,7 +15,8 @@ var label: Label
 var key: OmniLight3D
 
 const LANE_CLEAR_M := 1.8   # (render only) the duel lane's distance beyond the fountain's basin
-const FAR_STAND_M := 4.0    # (render only) where the far tile's camera stands (its view narrowed to the duel distance's)
+const FAR_STAND_M := 4.0    # (render only) where the far tile's camera stands (its view widened to the duel distance's)
+const DUEL_VIEW_H := 900.0  # (render only) the duel's frame height in pixels (the deliverables' 1600x900): the far tile has its pixels a metre
 const SCHOOL_KIND := {"burn": "burn", "blunt": "blunt", "push": "push", "stab": "stab", "cut": "cut"}
 
 
@@ -137,11 +138,12 @@ func _sheet() -> void:
 	var d: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/schools.json"))
 	var out := ["school\tenergy\tkind\tJ\tdmg\tvoxels\tchips\tshape"]
 	var only := OS.get_environment("SCHOOLS")
+	var far_only := OS.get_environment("FAR_ONLY") != ""   # (redraw only the far tiles: the same seeded hits, no close-ups, no rows)
 	for s: Dictionary in d.schools:
 		var school: String = s.id
 		if only != "" and not only.split(",").has(school):
 			continue
-		if FileAccess.file_exists(shot_dir.path_join("sheet_%s_2.png" % school)):
+		if FileAccess.file_exists(shot_dir.path_join("sheet_%s_%s.png" % [school, "far" if far_only else "2"])):
 			continue   # (resumable: a school already drawn is kept)
 		var kind := String(SCHOOL_KIND.get(String(s.get("damage", "blunt")), "blunt"))
 		var ws := []
@@ -162,16 +164,19 @@ func _sheet() -> void:
 			var sp: VoxelPart = spots[k][0]
 			_close(sp.global_transform * (spots[k][1] as Vector3), (sp.global_transform.basis.orthonormalized() * (spots[k][2] as Vector3)).normalized())
 			await _frames(2)
-			get_viewport().get_texture().get_image().save_png(shot_dir.path_join("sheet_%s_%d.png" % [school, k]))
+			if not far_only:
+				get_viewport().get_texture().get_image().save_png(shot_dir.path_join("sheet_%s_%d.png" % [school, k]))
 		# The medium hit from where the duel camera stands (12 m plus the camera behind its wizard), at its field of view (the tile is cropped round it at full size: as the foe sees it).
 		var s1: VoxelPart = spots[1][0]
 		var at1: Vector3 = s1.global_transform * (spots[1][1] as Vector3)
 		var d1: Vector3 = (s1.global_transform.basis.orthonormalized() * (spots[1][2] as Vector3)).normalized()
 		key.light_energy = 0.0
-		# (From FAR_STAND_M, its field of view narrowed so the wizard is as many pixels as from the duel camera's distance: the
-		# courtyard's walls stand nearer than that behind the sheet's wizards.)
+		# (From FAR_STAND_M, its field of view WIDENED so the wound is as many pixels across as from the duel camera's distance in
+		# a DUEL_VIEW_H frame - at the centre of the frame, where it is: the courtyard's walls stand nearer than that behind the
+		# sheet's wizards.)
 		var true_d := Tuning.f("duel.spawn_distance_m") + Tuning.f("camera.distance_m")
-		cam.fov = rad_to_deg(2.0 * atan(tan(deg_to_rad(Tuning.f("camera.fov_deg")) * 0.5) * FAR_STAND_M / true_d))
+		var vh := float(get_viewport().get_visible_rect().size.y)
+		cam.fov = rad_to_deg(2.0 * atan(tan(deg_to_rad(Tuning.f("camera.fov_deg")) * 0.5) * true_d / FAR_STAND_M * vh / DUEL_VIEW_H))
 		cam.global_position = at1 - d1 * FAR_STAND_M + Vector3(0, Tuning.f("camera.height_m") * FAR_STAND_M / true_d, 0)
 		cam.look_at(at1)
 		await _frames(2)
@@ -185,6 +190,8 @@ func _sheet() -> void:
 				c.queue_free()
 		await _frames(2)
 		print("sheet: ", school)
+		if far_only:
+			continue
 		# (Each school's rows are written as soon as it is drawn: the sheet can be drawn in several runs.)
 		var path := shot_dir.path_join("sheet.tsv")
 		var fresh := not FileAccess.file_exists(path)
