@@ -1,0 +1,63 @@
+{
+ "composition_plan": {
+  "chunks": [
+   {
+    "text": "[Sting]\n{the same flourish turned downward, ending on a dark unresolved low chord}",
+    "duration_ms": 6000,
+    "positive_styles": [
+     "instrumental",
+     "B flat major",
+     "120 BPM",
+     "short defeat sting",
+     "low cellos and bassoon",
+     "falling line",
+     "dark unresolved final chord",
+     "handcrafted",
+     "great production quality"
+    ],
+    "negative_styles": [
+     "vocals",
+     "lyrics",
+     "singing",
+     "choir",
+     "humming",
+     "spoken word",
+     "voice",
+     "epic trailer",
+     "braams",
+     "hybrid trailer percussion",
+     "taiko ensemble",
+     "cymbal crashes",
+     "cymbal swells",
+     "risers",
+     "orchestral hits",
+     "drum kit",
+     "rock drums",
+     "EDM",
+     "dubstep",
+     "synth lead",
+     "electric guitar",
+     "chiptune",
+     "8-bit",
+     "cartoon",
+     "comedic",
+     "celesta",
+     "music box",
+     "glockenspiel",
+     "sleigh bells",
+     "whimsical waltz",
+     "fairy tale",
+     "Christmas",
+     "Celtic jig",
+     "tavern",
+     "bagpipes",
+     "new age",
+     "lo-fi"
+    ],
+    "context_adherence": "high"
+   }
+  ]
+ },
+ "prompt": "Instrumental 6-second defeat sting for a wizard duel, B flat major, 120 BPM: the flourish turned downward on low cellos and bassoon, ending on a dark unresolved low chord on the tonic with the flat sixth. No vocals, no cymbals, no trailer hit, no comedy trombone, no synths.",
+ "music_length_ms": 6000
+}

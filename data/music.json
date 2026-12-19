@@ -1,0 +1,243 @@
+{
+ "_about": "Music files and the values the integration sets on each stream (Godot AudioStreamOggVorbis bpm, bar_beats, beat_count, loop, loop_offset). Proposed by docs/style/music_brief.md 5.3; every value impl: true (chosen while building). A file with loop_offset > 0 plays from its start once (an entry bar, e.g. the final test's floor-drop hit) and then loops from loop_offset. switch_fade_ms: the fade at a bar-synced layer switch. Two versions per piece: _own (ours) and _el (ElevenLabs, not made yet: the API needs a paid plan). Guy chooses per piece. Built by tools/music/build_ours.py.",
+ "integration": {
+  "music_bus_reverb": false,
+  "music_bus_reverb_why": "the files carry their own simulated room; a bus reverb reverberates them twice",
+  "duck_under_sfx": {
+   "depth_db": 4.0,
+   "depth_by_layer": {
+    "a": 4.0,
+    "b": 4.0,
+    "prefinal": 4.0,
+    "final": 8.0
+   },
+   "attack_ms": 10.0,
+   "release_ms": 250.0,
+   "sfx_threshold_db": -40.0,
+   "how": "Music bus AudioEffectCompressor with sidechain = SFX bus (or a scripted volume ramp per spell/impact event), deeper in the final test (8 dB: its texture is the densest); best as a frequency-selective duck (a 1-4 kHz band of an AudioEffectEQ on the Music bus ramped down on each spell event) so the bass and air of the music stay. Measured by check.spell_masking(duck=...) (the gate) and check.spell_masking_aligned (what the duck does while the effect sounds)"
+  },
+  "switch_fade": "switch_fade_ms 4: AudioStreamInteractive fade_beats = 4 ms in beats (0.0085 at 128 BPM, 0.0067 at 96 BPM) or FADE_DISABLED plus a 4 ms gain ramp",
+  "stems": "an alternative set: all stems of a layer, or the full layer file, never both together (stems skip the master chain, so their sum is not sample-aligned with the full mix)",
+  "impl": true
+ },
+ "files": {
+  "theme_own": {
+   "path": "res://art/music/ours/theme_own.ogg",
+   "bpm": 75,
+   "bar_beats": 4,
+   "beat_count": 212,
+   "loop": true,
+   "loop_offset": 118.4,
+   "mode": "D dorian (B section D aeolian)",
+   "lufs": -16.0,
+   "true_peak": -2.05,
+   "source": "ours: score in code (tools/music/score/), CC0 samples (VSCO 2 CE, VCSL, Karoryfer Meatbass, War Tuba and D. Smolken Double Bass), University of Iowa MIS horn and bassoon (unrestricted-use statement) + our own synthesis and simulated rooms; art/CREDITS.md",
+   "impl": true
+  },
+  "courtyard_a_own": {
+   "path": "res://art/music/ours/courtyard_a_own.ogg",
+   "bpm": 128,
+   "bar_beats": 4,
+   "beat_count": 32,
+   "loop": true,
+   "loop_offset": 0.0,
+   "mode": "D dorian",
+   "lufs": -19.0,
+   "true_peak": -6.04,
+   "source": "ours: score in code (tools/music/score/), CC0 samples (VSCO 2 CE, VCSL, Karoryfer Meatbass, War Tuba and D. Smolken Double Bass), University of Iowa MIS horn and bassoon (unrestricted-use statement) + our own synthesis and simulated rooms; art/CREDITS.md",
+   "impl": true,
+   "stems": [
+    "res://art/music/ours/stems/courtyard_a_low_own.ogg",
+    "res://art/music/ours/stems/courtyard_a_pulse_own.ogg",
+    "res://art/music/ours/stems/courtyard_a_motif_own.ogg"
+   ]
+  },
+  "courtyard_b_own": {
+   "path": "res://art/music/ours/courtyard_b_own.ogg",
+   "bpm": 128,
+   "bar_beats": 4,
+   "beat_count": 64,
+   "loop": true,
+   "loop_offset": 0.0,
+   "mode": "D dorian",
+   "lufs": -18.0,
+   "true_peak": -5.92,
+   "source": "ours: score in code (tools/music/score/), CC0 samples (VSCO 2 CE, VCSL, Karoryfer Meatbass, War Tuba and D. Smolken Double Bass), University of Iowa MIS horn and bassoon (unrestricted-use statement) + our own synthesis and simulated rooms; art/CREDITS.md",
+   "impl": true,
+   "stems": [
+    "res://art/music/ours/stems/courtyard_b_low_own.ogg",
+    "res://art/music/ours/stems/courtyard_b_pulse_own.ogg",
+    "res://art/music/ours/stems/courtyard_b_motif_own.ogg",
+    "res://art/music/ours/stems/courtyard_b_colour_own.ogg"
+   ]
+  },
+  "courtyard_prefinal_own": {
+   "path": "res://art/music/ours/courtyard_prefinal_own.ogg",
+   "bpm": 128,
+   "bar_beats": 4,
+   "beat_count": 4,
+   "loop": false,
+   "loop_offset": 0.0,
+   "mode": "D dorian",
+   "lufs": -21.0,
+   "true_peak": -8.8,
+   "source": "ours: score in code (tools/music/score/), CC0 samples (VSCO 2 CE, VCSL, Karoryfer Meatbass, War Tuba and D. Smolken Double Bass), University of Iowa MIS horn and bassoon (unrestricted-use statement) + our own synthesis and simulated rooms; art/CREDITS.md",
+   "impl": true
+  },
+  "courtyard_final_own": {
+   "path": "res://art/music/ours/courtyard_final_own.ogg",
+   "bpm": 128,
+   "bar_beats": 4,
+   "beat_count": 36,
+   "loop": true,
+   "loop_offset": 1.875,
+   "mode": "D aeolian",
+   "lufs": -17.05,
+   "true_peak": -1.27,
+   "source": "ours: score in code (tools/music/score/), CC0 samples (VSCO 2 CE, VCSL, Karoryfer Meatbass, War Tuba and D. Smolken Double Bass), University of Iowa MIS horn and bassoon (unrestricted-use statement) + our own synthesis and simulated rooms; art/CREDITS.md",
+   "impl": true,
+   "stems": [
+    "res://art/music/ours/stems/courtyard_final_low_own.ogg",
+    "res://art/music/ours/stems/courtyard_final_pulse_own.ogg",
+    "res://art/music/ours/stems/courtyard_final_motif_own.ogg"
+   ]
+  },
+  "courtyard_win_own": {
+   "path": "res://art/music/ours/courtyard_win_own.ogg",
+   "bpm": 128,
+   "bar_beats": 4,
+   "beat_count": 0,
+   "loop": false,
+   "loop_offset": 0.0,
+   "mode": "D dorian",
+   "lufs": -18.0,
+   "true_peak": -4.7,
+   "source": "ours: score in code (tools/music/score/), CC0 samples (VSCO 2 CE, VCSL, Karoryfer Meatbass, War Tuba and D. Smolken Double Bass), University of Iowa MIS horn and bassoon (unrestricted-use statement) + our own synthesis and simulated rooms; art/CREDITS.md",
+   "impl": true
+  },
+  "courtyard_lose_own": {
+   "path": "res://art/music/ours/courtyard_lose_own.ogg",
+   "bpm": 128,
+   "bar_beats": 4,
+   "beat_count": 0,
+   "loop": false,
+   "loop_offset": 0.0,
+   "mode": "D aeolian",
+   "lufs": -18.0,
+   "true_peak": -6.66,
+   "source": "ours: score in code (tools/music/score/), CC0 samples (VSCO 2 CE, VCSL, Karoryfer Meatbass, War Tuba and D. Smolken Double Bass), University of Iowa MIS horn and bassoon (unrestricted-use statement) + our own synthesis and simulated rooms; art/CREDITS.md",
+   "impl": true
+  },
+  "courtyard_round": {
+   "b_latest_bar": 9,
+   "prefinal_bar": 32,
+   "final_bar": 33,
+   "timeout_bar": 49,
+   "bar_s": 1.875,
+   "switch_fade_ms": 4.0,
+   "impl": true
+  },
+  "library_a_own": {
+   "path": "res://art/music/ours/library_a_own.ogg",
+   "bpm": 96,
+   "bar_beats": 4,
+   "beat_count": 32,
+   "loop": true,
+   "loop_offset": 0.0,
+   "mode": "G dorian",
+   "lufs": -19.0,
+   "true_peak": -8.47,
+   "source": "ours: score in code (tools/music/score/), CC0 samples (VSCO 2 CE, VCSL, Karoryfer Meatbass, War Tuba and D. Smolken Double Bass), University of Iowa MIS horn and bassoon (unrestricted-use statement) + our own synthesis and simulated rooms; art/CREDITS.md",
+   "impl": true,
+   "stems": [
+    "res://art/music/ours/stems/library_a_low_own.ogg",
+    "res://art/music/ours/stems/library_a_pulse_own.ogg",
+    "res://art/music/ours/stems/library_a_motif_own.ogg"
+   ]
+  },
+  "library_b_own": {
+   "path": "res://art/music/ours/library_b_own.ogg",
+   "bpm": 96,
+   "bar_beats": 4,
+   "beat_count": 64,
+   "loop": true,
+   "loop_offset": 0.0,
+   "mode": "G dorian",
+   "lufs": -18.0,
+   "true_peak": -2.1,
+   "source": "ours: score in code (tools/music/score/), CC0 samples (VSCO 2 CE, VCSL, Karoryfer Meatbass, War Tuba and D. Smolken Double Bass), University of Iowa MIS horn and bassoon (unrestricted-use statement) + our own synthesis and simulated rooms; art/CREDITS.md",
+   "impl": true,
+   "stems": [
+    "res://art/music/ours/stems/library_b_low_own.ogg",
+    "res://art/music/ours/stems/library_b_pulse_own.ogg",
+    "res://art/music/ours/stems/library_b_motif_own.ogg"
+   ]
+  },
+  "library_prefinal_own": {
+   "path": "res://art/music/ours/library_prefinal_own.ogg",
+   "bpm": 96,
+   "bar_beats": 4,
+   "beat_count": 4,
+   "loop": false,
+   "loop_offset": 0.0,
+   "mode": "G dorian",
+   "lufs": -21.0,
+   "true_peak": -4.93,
+   "source": "ours: score in code (tools/music/score/), CC0 samples (VSCO 2 CE, VCSL, Karoryfer Meatbass, War Tuba and D. Smolken Double Bass), University of Iowa MIS horn and bassoon (unrestricted-use statement) + our own synthesis and simulated rooms; art/CREDITS.md",
+   "impl": true
+  },
+  "library_final_own": {
+   "path": "res://art/music/ours/library_final_own.ogg",
+   "bpm": 96,
+   "bar_beats": 4,
+   "beat_count": 36,
+   "loop": true,
+   "loop_offset": 2.5,
+   "mode": "G aeolian",
+   "lufs": -16.99,
+   "true_peak": -1.04,
+   "source": "ours: score in code (tools/music/score/), CC0 samples (VSCO 2 CE, VCSL, Karoryfer Meatbass, War Tuba and D. Smolken Double Bass), University of Iowa MIS horn and bassoon (unrestricted-use statement) + our own synthesis and simulated rooms; art/CREDITS.md",
+   "impl": true,
+   "stems": [
+    "res://art/music/ours/stems/library_final_low_own.ogg",
+    "res://art/music/ours/stems/library_final_pulse_own.ogg",
+    "res://art/music/ours/stems/library_final_motif_own.ogg"
+   ]
+  },
+  "library_win_own": {
+   "path": "res://art/music/ours/library_win_own.ogg",
+   "bpm": 96,
+   "bar_beats": 4,
+   "beat_count": 0,
+   "loop": false,
+   "loop_offset": 0.0,
+   "mode": "G dorian",
+   "lufs": -17.85,
+   "true_peak": -1.56,
+   "source": "ours: score in code (tools/music/score/), CC0 samples (VSCO 2 CE, VCSL, Karoryfer Meatbass, War Tuba and D. Smolken Double Bass), University of Iowa MIS horn and bassoon (unrestricted-use statement) + our own synthesis and simulated rooms; art/CREDITS.md",
+   "impl": true
+  },
+  "library_lose_own": {
+   "path": "res://art/music/ours/library_lose_own.ogg",
+   "bpm": 96,
+   "bar_beats": 4,
+   "beat_count": 0,
+   "loop": false,
+   "loop_offset": 0.0,
+   "mode": "G aeolian",
+   "lufs": -18.0,
+   "true_peak": -7.06,
+   "source": "ours: score in code (tools/music/score/), CC0 samples (VSCO 2 CE, VCSL, Karoryfer Meatbass, War Tuba and D. Smolken Double Bass), University of Iowa MIS horn and bassoon (unrestricted-use statement) + our own synthesis and simulated rooms; art/CREDITS.md",
+   "impl": true
+  },
+  "library_round": {
+   "b_latest_bar": 9,
+   "prefinal_bar": 24,
+   "final_bar": 25,
+   "timeout_bar": 37,
+   "bar_s": 2.5,
+   "switch_fade_ms": 4.0,
+   "impl": true
+  }
+ }
+}

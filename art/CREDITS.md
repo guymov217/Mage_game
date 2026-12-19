@@ -1,7 +1,67 @@
 # Art credits (Ordan)
 
 - `voxel/ac_*.glb`: the Academy courtyard kit (columns, low walls, fountain), made for Ordan by `tools/gen_ordan_art.py` (code only, no outside sources); same licence as the game.
+- `music/`: Ordan's music, see the two Music sections below.
 - `audio/` and `fonts/` come from WRECKSMITH (the physics layer Ordan is built on), with their licences below, carried over unchanged.
+
+## Music, our own version (`music/ours/`)
+
+Composed for Ordan as a score written in code (`tools/music/score/`: theme.py, courtyard.py, library.py, the motif
+in common.py) and rendered by our own sampler, room and mastering (`tools/music/omusic/`, `tools/music/build_ours.py`).
+No AI of any kind made any note or sound of these files. Built 2026-12-17 (engine 2: calibrated dynamics, legato,
+releases, round-robins, seating, simulated rooms). Same licence as the game.
+
+- `theme_own.ogg` (main theme, 53 bars, loops from bar 38 = 118.4 s), `courtyard_{a,b,prefinal,final,win,lose}_own.ogg`,
+  `library_{a,b,prefinal,final,win,lose}_own.ogg`, and their stems in `music/ours/stems/` (low, pulse, motif, colour).
+- Instrument samples, all **CC0 1.0** (public domain dedication; each set's LICENSE file is checked by
+  `omusic/samples.py` at every build):
+  - [VSCO 2 Community Edition](https://github.com/sgossner/VSCO-2-CE) by Versilian Studios, commit `440300901dfe`:
+    `Strings/Cello Section/{susvib,spic,pizzT,trem}`, `Strings/Solo Contrabass/{Pizz,Spic,SusNV,Trem}`,
+    `Strings/Viola Section/{susvib,spic}`, `Strings/Violin Section/susVib`, `Strings/Solo Violin/Arco Vib`,
+    `Woodwinds/Bassoon/stac`, `Woodwinds/Clarinet/susLong`, `Woodwinds/Flute/susNV`,
+    `Brass/F Horn/{sus,mute}`, `Brass/OldTrombone/Sustain`, `Brass/Tenor Trombone/sus`, `Brass/Tuba/sus`.
+    (Its Readme asks that the samples are not sold as samples and that Versilian Studios / Sam Gossner are
+    credited: we do not sell them, and this line is the credit.)
+  - [Versilian Community Sample Library (VCSL)](https://github.com/sgossner/VCSL) by Versilian Studios, commit
+    `c1ea7bcc3c73`: `Chordophones/Composite Chordophones/{Concert Harp,Strumstick/Finger}`,
+    `Aerophones/Edge-blown Aerophones/Baroque Bass Recorder/Sustain`,
+    `Membranophones/Struck Membranophones/{Frame Drum,Timpani 2/Hit}`.
+  - Karoryfer Lecolds, **Meatbass** (double bass; `Samples/arco`, `Samples/pizz`), sfzinstruments git `ac9e859564bd`,
+    CC0 1.0 (its LICENSE file).
+  - Karoryfer Lecolds, **War Tuba** v1.002 (`Samples/*_sus_cnd.wav`, the condenser-mic sustains), release zip sha256
+    `4f0b065c...91fd88d9` (full sum in tools/music/LIBRARIES.md), CC0 1.0 (its LICENSE file).
+  - Karoryfer Samples, **D. Smolken's Double Bass** (1958 Otto Rubner bass, played and mapped by D. Smolken; the
+    `pizz` folder only, as round-robin takes beside the VSCO contrabass pizzicato in `courtyard_a`, `courtyard_b` and
+    `library_b`), sfzinstruments git `c2985eb64710`, **CC0 1.0** (its LICENSE file; readme: "Royalty-free for all
+    commercial and non-commercial use. Copyright 2013 D. Smolken."). Its `arco` folder is indexed but not used.
+- Instrument samples under an unrestricted-use statement (not CC0; used since the fifth round, 2026-12-17):
+  - **University of Iowa Musical Instrument Samples** (MIS) by Lawrence Fritts, University of Iowa Electronic Music
+    Studios (https://theremin.music.uiowa.edu/MIS.html): French horn (Jessica Wiskus, 1997; the main theme's A3
+    climax horns, bars 29-36 of `theme_own.ogg`) and bassoon (Max Wharton, 1997; `theme_own.ogg`, `courtyard_a`,
+    `courtyard_b`, `courtyard_lose`, `library_a`, `library_b`, `library_prefinal`, `library_win`, `library_lose`),
+    pre-2012 mono sets at pp, mf and ff, zips `Horn.zip` sha256 `99c2cb78...6bc34242` and `Bassoon.zip`
+    `38db67cf...4b8cfd0` (full sums in tools/music/LIBRARIES.md), cut into single notes by our
+    `tools/music/iowa_mis.py`. Not a CC0 licence but an unrestricted-use statement; the MIS page, fetched 2026-12-17
+    18:41 UTC (server Last-Modified 2017-12-23), says: "Since 1997, these recordings have been freely available on this
+    website and may be downloaded and used for any projects, without restrictions." The page is kept as fetched
+    (sha256 `231fe88b...a8a239874`) and the build refuses the set if the saved page lacks that wording. The tenor
+    trombone, bass trombone and tuba sets were fetched under the same terms but are not used.
+  - The samples are not in the repo: `tools/music/fetch_samples.sh` and `fetch_samples_extra.sh` fetch exactly these
+    sets at these commits / checksums (tools/music/LIBRARIES.md lists every set, its licence text and what it holds).
+- Our own synthesis (`omusic/synth.py`): the stone chimes (modal lithophone, tuned like a real tuned bar) and the
+  bowed drone of the theme.
+- Our own rooms (`omusic/space.py`): impulse responses computed for each map's room from its geometry and materials
+  with pyroomacoustics (MIT licence; a simulation tool, the IRs are our own synthesis: image-source early
+  reflections per stage seat + a statistical late tail), and a quiet longer "bloom" tail from `omusic/room.py`. No
+  outside impulse response is used.
+
+## Music, ElevenLabs version (`music/*_el.ogg`): not made yet
+
+The ElevenLabs half is blocked: the Music API answered HTTP 402 `paid_plan_required` ("Music API is not available
+for free users") on 2026-12-17, so nothing was generated. Shipping ElevenLabs music requires a PAID ElevenLabs plan
+(commercial use, no attribution); Guy has not confirmed one. When it is made, each file's entry here records:
+ElevenLabs Music, the endpoint, the model id sent, the exact composition plan (`tools/music/elevenlabs/<piece>.json`
+and its commit), the song id, the date and the plan tier.
 
 ## Fonts (`fonts/`)
 
@@ -109,6 +169,11 @@ Every piece is played by real instruments, note by note from recorded samples
 - [VSCO 2 Community Edition](https://github.com/sgossner/VSCO-2-CE) — Versilian Studios, CC0:
   violin, viola and cello sections, contrabass, harp, oboe, F horn, tenor trombone, tuba,
   trumpet, timpani.
+
+ElevenLabs Music (the ElevenLabs version of the theme and battle music, `art/music/eleven/`): **none yet.**
+On 2026-12-17 the API refused the Music endpoint with HTTP 402 `paid_plan_required` (free account), so no
+ElevenLabs music exists in the repo. Every request is logged in `art/music/eleven/requests.md`. Shipping
+ElevenLabs music requires a PAID ElevenLabs plan, which Guy has not confirmed.
 
 The Cyclops' scream and his raging (`cyclops_rage_*`, `cyclops_rampage_*`) are built by
 `tools/build_voices.py` from the same CC0 human and bear recordings as the other voices.
