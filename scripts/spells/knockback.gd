@@ -40,6 +40,12 @@ static var current: Knockback = null
 static var ward_check: Callable = Callable()
 ## Ranked play (CastContext.ranked): a perfect cast pushes more outside ranked only (push_scale).
 static var ranked := false
+## The Ward against a rune (docs/tech/knockback.md 2.10): (f: Fighter) -> float, how far below the horizon his view is pitched
+## (degrees) while his Ward is raised, or -INF when it is not. Unset (no Ward on main yet): no Ward. The Ward task sets it; tests may.
+static var rune_ward_check: Callable = Callable()
+## HitEvents whose push their executor gives itself (a rune's burst: RuneTrap.rune_push): on_hit lands their blow and
+## pushes nothing (instance ids; the executor adds and removes them).
+static var own_push := {}
 
 var clock := 0.0
 var flights := {}     # fighter instance id -> {f, t, peak, v, struck: {}, by_tk}
@@ -58,6 +64,7 @@ static func attach(holder: Node) -> Knockback:
 	var k := Knockback.new()
 	k.name = "Knockback"
 	holder.add_child(k)
+	RuneTrap.reset()   # (a new stage: what runes left on anyone goes with the old one)
 	return k
 
 
@@ -108,6 +115,15 @@ static func ward_k(f: Fighter, dir: Vector3) -> float:
 	return 1.0
 
 
+## The Ward against a rune: judged by where the burst comes from (the glyph below), not by the way it pushes
+## (docs/tech/knockback.md 2.10): defense.ward_push when his Ward is raised with his view pitched at least
+## rune.ward_pitch_deg down, else 1. `pitch` NAN: asked of rune_ward_check.
+static func rune_ward_k(f: Fighter, pitch := NAN) -> float:
+	if is_nan(pitch):
+		pitch = float(rune_ward_check.call(f)) if rune_ward_check.is_valid() else -INF
+	return Tuning.f("defense.ward_push") if pitch >= Tuning.f("rune.ward_pitch_deg") else 1.0
+
+
 ## The mass of what is still on him (kg).
 static func body_mass(f: Fighter) -> float:
 	var m := 0.0
@@ -125,6 +141,8 @@ static func on_hit(ev: HitEvent, f: Fighter, part: VoxelPart, J: float, at: Vect
 	# with Wrecksmith's own blow nudge in apply_hit: a push here would count them twice.)
 	if ev.school == "" or ev.radius_m > 0.0 or f == null or not is_instance_valid(f) or part == null or not is_instance_valid(part) or J <= 0.0:
 		return
+	if own_push.has(ev.get_instance_id()):
+		return   # (a rune's blow: its push is the rune's own, RuneTrap)
 	var k := current if current != null and is_instance_valid(current) else null
 	_hit(k, ev, f, part, J, at)
 
@@ -253,7 +271,7 @@ static func _push(k: Knockback, f: Fighter, P: float, way: Vector3, centre: Vect
 		# No juggling (DESIGN "נעילת יריב", defense.cc_immunity_s): risen from a knockdown a moment ago, a push moves him, no
 		# further than a stagger.
 		tier = STAGGER
-		dv = minf(dv, KnockbackModel.tier_cap(float(Tuning.arr("knockback.tier_dv")[1]) * 0.99, STAGGER, airborne))
+		dv = minf(dv, KnockbackModel.tier_cap(float(Tuning.arr("knockback.tier_dv")[1]) * Tuning.f("knockback.tier_edge_k"), STAGGER, airborne))
 	var lifts: Array = Tuning.arr("knockback.tier_lift")
 	var lift := float(lifts[tier])
 	var hfrac := 1.0
@@ -273,7 +291,7 @@ static func _push(k: Knockback, f: Fighter, P: float, way: Vector3, centre: Vect
 		f.fall(float(Tuning.arr("knockback.down_s")[0 if tier == DOWN else 1]), true)
 	elif live and f.state == "rising" and tier >= DOWN:
 		f.fall(float(Tuning.arr("knockback.down_s")[0]), true)
-	f.push_t = maxf(f.push_t, 0.3)   # (Fighter.apply_hit's own trunk nudge stays off: the push is this one)
+	f.push_t = maxf(f.push_t, Tuning.f("knockback.push_hold_s"))   # (Fighter.apply_hit's own trunk nudge stays off: the push is this one)
 	var turn := 0.0
 	var on_point := not blast and part != null and is_instance_valid(part) and not part.severed
 	var share := 0.0
@@ -356,6 +374,113 @@ static func _push(k: Knockback, f: Fighter, P: float, way: Vector3, centre: Vect
 		k._note(f, info, tier >= DOWN and live)
 	elif live and tier >= DOWN:
 		f.thrown_t = maxf(f.thrown_t, Tuning.f("knockback.flight_s"))
+
+
+# ------------------------------------------------------------------------------------------------ runes (2.10)
+
+## A rune's push on `f` (docs/tech/knockback.md 2.10; RuneTrap): `P` N s (rune_ward_k and air_k already in it) along `way`
+## (unit, in the floor plane; zero for straight up or down) at `lift` (the sine of its elevation: up dv x lift, along the
+## floor dv x sqrt(1 - lift^2); it replaces tier_lift). `zone`: the parts it lands on (the dir's `at`), which take
+## `share` of it on top of their own (the rest on every part by mass: a push at the soles sweeps the feet, at the head snaps
+## it back); `splay` > 0 sends each part that much out from `centre` (air: the limbs splay). `vy_cap`: the most upward speed
+## of his trunk after it (knockback.vy_max; rune.air_vy_max for air alone). `frac` < 1: only that much of the impulses now
+## (a push spread over push_s: the plan is made once, with frac 0, then applied tick by tick with rune_push_part).
+## Returns the plan {P, dv, tier, v, zone, share, splay, centre, school}: tier effects (fall, reel, followed flight) are
+## done here, once, as _push does them; the no-juggling guard holds it to a stagger.
+static func rune_push(f: Fighter, P: float, way: Vector3, lift: float, zone: Array, share: float, vy_cap: float, school: String, frac := 1.0, splay := 0.0, centre := Vector3.ZERO, reel_way := Vector3.ZERO) -> Dictionary:
+	var k := current if current != null and is_instance_valid(current) else null
+	var M := body_mass(f)
+	if M <= 0.0 or f.torso == null or not is_instance_valid(f.torso):
+		return {}
+	var dv := absf(soft_dv(absf(P) / M))
+	# (a rune's tier is its own push's, k and all: DESIGN asks the runes' tiers of their k, so knockback.tier_ref_k, which holds
+	# a school's extra push under a stagger for bolts, does not apply; a stagger is still held to knockback.stagger_dv_max)
+	var tier := tier_of(dv)
+	dv = KnockbackModel.tier_cap(dv, tier)
+	var fid := f.get_instance_id()
+	if k != null and tier > STAGGER and float(k.guard.get(fid, -1.0)) > k.clock:
+		tier = STAGGER
+		dv = minf(dv, KnockbackModel.tier_cap(float(Tuning.arr("knockback.tier_dv")[1]) * Tuning.f("knockback.tier_edge_k"), STAGGER))
+	var flat := Vector3(way.x, 0.0, way.z)
+	flat = flat.normalized() if flat.length() > 0.001 else Vector3.ZERO
+	var l := clampf(lift, -1.0, 1.0)
+	var v := flat * dv * sqrt(1.0 - l * l) + Vector3.UP * dv * l
+	if v.y > 0.0:
+		var now := maxf(0.0, f.torso.linear_velocity.y)
+		v.y = clampf(vy_cap - now, 0.0, v.y)
+	var live := f.alive
+	if live and f.state != "down" and tier >= DOWN:
+		f.fall(float(Tuning.arr("knockback.down_s")[0 if tier == DOWN else 1]), true)
+	elif live and f.state == "rising" and tier >= DOWN:
+		f.fall(float(Tuning.arr("knockback.down_s")[0]), true)
+	f.push_t = maxf(f.push_t, Tuning.f("knockback.push_hold_s"))
+	var reel_later := Vector3.ZERO
+	if live and f.state == "stand":
+		f.jolt_t = f.time
+		# (a straight-up or straight-down push has no way across the floor: he steps where the rune gives him, reel_way)
+		var rv := Vector3(v.x, 0.0, v.z)
+		var later := false
+		if rv.length() < 0.001 and reel_way.length() > 0.001:
+			rv = Vector3(reel_way.x, 0.0, reel_way.z).normalized() * dv
+			later = frac <= 0.0   # (a column spread over push_s: he steps out of it when it has lifted him, RuneTrap)
+		if later:
+			pass
+		elif tier == ROCK:
+			f.reel(rv, Tuning.f("knockback.rock_reel_s"))
+		elif tier == STAGGER:
+			f.reel(rv, Tuning.f("knockback.reel_s"))
+			for side in f.feet:
+				if f.feet[side] != null:
+					f.feet[side].swing = true
+		if later and tier <= STAGGER:
+			reel_later = rv
+	if live and tier >= DOWN:
+		f.torso.continuous_cd = true
+	var plan := {"P": snappedf(absf(P), 0.01), "dv": snappedf(dv, 0.001), "tier": tier, "v": v, "zone": zone, "share": share, "splay": splay,
+		"centre": centre, "school": school, "reel_later": reel_later}
+	var info := {"P": plan.P, "dv": plan.dv, "tier": tier, "dir": v.normalized() if v.length() > 0.0001 else Vector3.ZERO, "at": f.torso.global_position,
+		"blast": false, "tk": false, "rune": true, "school": school}
+	if k != null:
+		k._note(f, info, tier >= DOWN and live)
+	elif live and tier >= DOWN:
+		f.thrown_t = maxf(f.thrown_t, Tuning.f("knockback.flight_s"))
+	if frac > 0.0:
+		rune_push_part(f, plan, frac)
+	return plan
+
+
+## `frac` of a rune push's impulses (rune_push's plan): every live part by mass, its zone `share` more, splayed from the
+## centre by `splay`, each part held to knockback.part_dv_max.
+static func rune_push_part(f: Fighter, plan: Dictionary, frac: float) -> void:
+	if plan.is_empty() or f == null or not is_instance_valid(f):
+		return
+	var v: Vector3 = plan.v
+	var share := float(plan.share)
+	var zone: Array = plan.zone
+	var M := body_mass(f)
+	var mz := 0.0
+	for q in zone:
+		if is_instance_valid(q) and not (q as VoxelPart).severed:
+			mz += (q as VoxelPart).mass
+	if mz <= 0.0:
+		share = 0.0
+	var pmax := Tuning.f("knockback.part_dv_max")
+	var splay := float(plan.splay)
+	var vlen := v.length()
+	for q: VoxelPart in f.parts:
+		if not is_instance_valid(q) or q.severed:
+			continue
+		var vq := v * (1.0 - share)
+		if share > 0.0 and zone.has(q):
+			vq += v * share * M / mz
+		if splay > 0.0:
+			var out := q.global_position - (plan.centre as Vector3)
+			out.y = maxf(out.y, 0.0)
+			out = out.normalized() if out.length() > 0.001 else Vector3.UP
+			vq = vq * (1.0 - splay) + out * vlen * splay
+		if vq.length() > pmax:
+			vq = vq * (pmax / vq.length())
+		q.apply_central_impulse(vq * q.mass * frac)
 
 
 ## The parts' shares of a push: [[part, horizontal factor, lift factor]], live parts in f.parts order, each factor
@@ -510,11 +635,11 @@ static func _grip(k: Knockback, f: Fighter, P: float, way: Vector3, part: VoxelP
 	dv = KnockbackModel.tier_cap(dv, tier, airborne)
 	if k != null and tier > STAGGER and float(k.guard.get(fid, -1.0)) > k.clock:
 		tier = STAGGER
-		dv = minf(dv, KnockbackModel.tier_cap(float(Tuning.arr("knockback.tier_dv")[1]) * 0.99, STAGGER, airborne))
+		dv = minf(dv, KnockbackModel.tier_cap(float(Tuning.arr("knockback.tier_dv")[1]) * Tuning.f("knockback.tier_edge_k"), STAGGER, airborne))
 	var flat := Vector3(way.x, 0.0, way.z)
 	var hdir := flat.normalized() if flat.length() > 0.001 else way
 	var v := hdir * dv + Vector3.UP * dv * float(Tuning.arr("knockback.tier_lift")[tier])
-	f.push_t = maxf(f.push_t, 0.3)
+	f.push_t = maxf(f.push_t, Tuning.f("knockback.push_hold_s"))
 	var info := {"P": snappedf(P, 0.01), "dv": snappedf(dv, 0.001), "tier": tier, "dir": v.normalized(), "at": at, "blast": false, "tk": true, "school": "telekinesis"}
 	var can_grip := k != null and float(k.grip_guard.get(fid, -1.0)) <= k.clock
 	if can_grip:
@@ -538,7 +663,7 @@ static func _throw(k: Knockback, f: Fighter, v: Vector3, info: Dictionary) -> vo
 		if is_instance_valid(q) and not q.severed:
 			q.apply_central_impulse(v * q.mass)
 			q.continuous_cd = true
-	f.push_t = maxf(f.push_t, 0.3)
+	f.push_t = maxf(f.push_t, Tuning.f("knockback.push_hold_s"))
 	if f.alive and f.state == "stand" and tier == STAGGER:
 		f.reel(Vector3(v.x, 0.0, v.z), Tuning.f("knockback.reel_s"))
 	_sound(f, tier, f.torso.global_position)

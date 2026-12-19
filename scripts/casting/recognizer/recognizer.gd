@@ -34,7 +34,7 @@ extends RefCounted
 ## Screens: the stroke is read in its network form rebuilt at READ_H, so client and server read the same numbers.
 ## Calibration: add_player_template() forks the shared bank for this recognizer only (see GlyphBank).
 ##
-## opts: symbols (Array: the symbols this caster may draw; default the 16 launch symbols), habit_winding ({symbol: +-1}
+## opts: symbols (Array: the symbols this caster may draw; default the 17 launch symbols), habit_winding ({symbol: +-1}
 ## from calibration; default the canonical winding of data/glyphs.json), off_hand (bool; default stroke.hand !=
 ## stroke.dominant_hand), head_hit (bool), accessibility (bool), gamepad (bool), ranked (bool), full_resolution (bool:
 ## read every raw sample instead of the network form, Stroke.to_net's 64 points).
@@ -214,6 +214,16 @@ func recognize(stroke: Stroke, opts: Dictionary = {}) -> RecognitionResult:
 		if _own_bank:
 			q.sync()
 	var strict: float = Tuning.f("casting.head_hit_error_scale") if opts.get("head_hit", false) else 1.0
+	# a head hit only ever lowers the confidence: its stricter reading can widen the gap to an alternative reading of
+	# the ending (e.g. a nova cut read as another symbol scores lower still), so each glyph is capped at its reading
+	# without the head hit
+	var caps: Array = []
+	if opts.get("head_hit", false):
+		var plain_opts := opts.duplicate()
+		plain_opts.erase("head_hit")
+		for g in recognize(stroke, plain_opts).glyphs:
+			caps.append(g.confidence)
+		last_debug = {}
 	# read the stroke as the network carries it (Stroke.to_net), rebuilt at one canonical height (READ_H), so the
 	# caster's client and the server that reads it again ("זיהוי חוזר בשרת") work on the very same numbers whatever
 	# either screen is; full_resolution reads every raw sample (scaled to READ_H). Pixel outputs are scaled back.
@@ -317,6 +327,9 @@ func recognize(stroke: Stroke, opts: Dictionary = {}) -> RecognitionResult:
 	res.arc = (stroke.crosshair.y - release.y) > Tuning.f("casting.arc_margin_frac") * f.h
 	res.tremor = f.tremor_of(f.first_k, f.last_k, max_diag)
 	# --- quality, accuracy, perfect ----------------------------------------------------------------------------------
+	for gi in mini(caps.size(), res.glyphs.size()):
+		var gl: RecognitionResult.Glyph = res.glyphs[gi]
+		gl.confidence = minf(gl.confidence, float(caps[gi]))
 	var subj: RecognitionResult.Glyph = res.glyphs[0]
 	_quality(res, subj, stroke, opts, glyph_paths[0], syms, strict)
 	if px_back != 1.0:

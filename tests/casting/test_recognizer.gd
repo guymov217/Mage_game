@@ -3,11 +3,11 @@ extends OrdanTest
 ## Every stroke is DRAWN by StrokeSynth (a human-like hand with seeded noise) and read by Recognizer.recognize, as a bot
 ## or a player would cast. Until the 100-drawings-per-symbol library from ten people exists (build step 5), these are the
 ## numbers; the same suites run on recorded strokes once user://strokes/ fills up (glyph lab, R).
-##   (a) symbols: each of the 6 MVP symbols >= quality.recognition_target top-1 on 100 drawings, with a random MVP
-##       ending and either drawing direction; all 16 launch symbols reported
+##   (a) symbols: each of the 7 MVP symbols >= quality.recognition_target top-1 on 100 drawings, with a random MVP
+##       ending and either drawing direction; all launch symbols reported (17 with the blades)
 ##   (b) pairs: the mean $Q score gap between the drawn symbol and every other symbol on 100 glyph drawings each >=
 ##       quality.symbol_pair_gap (FAIL for MVP pairs, reported for the rest)
-##   (c) endings: burst, bolt, beam, wall, rune each >= 90% on 120 drawings (6 MVP symbols x 20); raise, nova, imbue
+##   (c) endings: burst, bolt, beam, wall, rune each >= 90% on 140 drawings (7 MVP symbols x 20); raise, nova, imbue
 ##       reported (best effort in the MVP)
 
 const DRAWINGS := 100
@@ -54,7 +54,7 @@ func test_symbols_top1() -> void:
 	report("(a) symbol top-1, %d drawings each (random MVP ending, either direction):" % DRAWINGS)
 	for l: String in lines:
 		report("    " + l)
-	report("    all 16: %.1f%%" % (100.0 * all_ok / all_n))
+	report("    all %d: %.1f%%" % [GlyphBank.launch_symbols().size(), 100.0 * all_ok / all_n])
 
 
 func test_symbol_pair_gaps() -> void:
@@ -109,7 +109,7 @@ func test_endings() -> void:
 	var r := _rec()
 	var synth := StrokeSynth.new(20260303)
 	var mvp := GlyphBank.mvp_symbols()
-	report("(c) endings, %d drawings each (6 MVP symbols x %d, either direction):" % [mvp.size() * ENDING_DRAWINGS, ENDING_DRAWINGS])
+	report("(c) endings, %d drawings each (%d MVP symbols x %d, either direction):" % [mvp.size() * ENDING_DRAWINGS, mvp.size(), ENDING_DRAWINGS])
 	for e: String in ALL_ENDINGS:
 		var ok := 0
 		var sym_ok := 0

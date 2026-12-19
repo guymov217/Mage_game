@@ -11,9 +11,9 @@ extends RefCounted
 ## Shapes are sketched from the symbol names and the data/glyphs.json pictures only (canonical drawing order).
 ## Everything is seeded: draw() depends only on (person, symbol, spec, seed).
 
-const SYMS16: Array[String] = ["M", "wave", "square", "spiral", "triangle", "Z", "C", "omega", "horseshoe", "eye",
-	"crescent", "star", "heart", "drop", "infinity", "hourglass"]
-const MVP: Array[String] = ["M", "wave", "square", "spiral", "triangle", "C"]
+const LAUNCH_SYMS: Array[String] = ["M", "wave", "square", "spiral", "triangle", "Z", "C", "omega", "horseshoe", "eye",
+	"crescent", "star", "heart", "drop", "infinity", "hourglass", "barb"]
+const MVP: Array[String] = ["M", "wave", "square", "spiral", "triangle", "C", "barb"]
 const DT := 0.002          ## integration step (s)
 const OU_TAU := 0.07       ## motor-noise correlation time (s)
 const KAPPA_REF := 2.0     ## curvature (rad per glyph size) that is drawn at the tempo speed (2/3 power law)
@@ -156,6 +156,14 @@ static func shape(sym: String, p: Dictionary, rng: RandomNumberGenerator) -> Dic
 		"hourglass":
 			v = _poly([Vector2(0, 0), Vector2(0.7, 0), Vector2(0, 1), Vector2(0.7, 1), Vector2(0, 0)])
 			closed = true
+		"barb":
+			# a long cut rising from the bottom-right, bowed toward the top-right, up to a point at the top-left, then a
+			# short barb back down-right
+			var sag := 0.17 + rng.randfn(0, 0.03)
+			for k in 21:
+				var t := float(k) / 20.0
+				v.append([Vector2(1.0 - t, 1.0 - t) + Vector2(0.7071, -0.7071) * sag * sin(PI * t), k == 20])
+			v.append([Vector2(0.45, 0.39) + Vector2(rng.randfn(0, 0.03), rng.randfn(0, 0.03)), false])
 		"circle":
 			var a0 := rng.randf_range(-180, 180)
 			var sweep := rng.randf_range(355, 385) * (1.0 if rng.randf() < 0.5 else -1.0)

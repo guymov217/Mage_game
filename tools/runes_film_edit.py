@@ -1,0 +1,63 @@
+#!/usr/bin/env python3
+"""Join the per-school tests/runes_film.gd clips (D/<school>.avi + .log, one school per run: ONLY=<school>) into the reel, and build the contact sheet.
+  python3 edit.py D OUT.mp4 SHEET.png"""
+import json
+import re
+import subprocess
+import sys
+
+from PIL import Image, ImageDraw, ImageFont
+
+FONT = "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf"
+FONTB = "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"
+SCHOOLS = ["fire", "water", "earth", "air", "ice", "telekinesis", "blades"]
+SHEET_S = [0.0, 0.15, 0.35, 0.6, 0.9, 1.25, 1.65, 2.0]
+FPS = 30
+
+d, out_mp4, out_png = sys.argv[1], sys.argv[2], sys.argv[3]
+clips = []
+for sc in SCHOOLS:
+    log = open(f"{d}/{sc}.log").read()
+    a = int(re.findall(r"CUT in frame (\d+)", log)[0])
+    b = int(re.findall(r"CUT out frame (\d+)", log)[0])
+    sh = [int(f) for _s, _i, f, _t in re.findall(r"SHEET (\w+) (\d+) (\d+) ([\d.]+)", log)]
+    m = json.loads(re.findall(r"MEASURE \w+ (\{.*\})", log)[0])
+    clips.append({"school": sc, "a": a, "b": b, "sheet": sh, "m": m})
+    print(sc, a, b, round((b - a) / FPS, 2), "s", sh, json.dumps(m))
+json.dump(clips, open(f"{d}/cuts.json", "w"), indent=1)
+
+inputs, chains, labels = [], [], []
+for k, c in enumerate(clips):
+    inputs += ["-i", f"{d}/{c['school']}.avi"]
+    chains.append(f"[{k}:v]trim=start_frame={c['a']}:end_frame={c['b']},setpts=PTS-STARTPTS,fps={FPS},format=yuv420p[v{k}]")
+    labels.append(f"[v{k}]")
+graph = ";".join(chains) + ";" + "".join(labels) + f"concat=n={len(labels)}:v=1:a=0[v]"
+subprocess.run(["ffmpeg", "-v", "error", "-y"] + inputs + ["-filter_complex", graph, "-map", "[v]", "-r", str(FPS), "-c:v", "libx264",
+                "-preset", "medium", "-crf", "20", "-pix_fmt", "yuv420p", "-movflags", "+faststart", out_mp4], check=True)
+
+TW, TH, LW, CAP = 360, 168, 300, 22
+CROP = "crop=1200:560:240:190"
+GAME = {"fire": "Fire Snare", "water": "Water Snare", "earth": "Stone Snare", "air": "Wind Snare", "ice": "Frost Snare", "telekinesis": "Mind-Hand Snare", "blades": "Razor Snare"}
+img = Image.new("RGB", (LW + TW * 8, 30 + (TH + CAP) * len(clips)), (18, 18, 22))
+dr = ImageDraw.Draw(img)
+fb, fs, ft = ImageFont.truetype(FONTB, 20), ImageFont.truetype(FONT, 15), ImageFont.truetype(FONT, 14)
+dr.text((8, 6), "Runes in play: a medium rune, the foe steps on it. 8 frames from the step to 2 s after (cropped to the action). Push = change of his centre-of-mass speed (Razor: his shins).", font=fs, fill=(230, 230, 230))
+for r, c in enumerate(clips):
+    y = 30 + r * (TH + CAP)
+    for i, f in enumerate(c["sheet"][:8]):
+        p = f"{d}/_t.png"
+        subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", f"{d}/{c['school']}.avi", "-vf", f"select=eq(n\\,{f}),{CROP},scale={TW}:{TH}",
+                        "-vsync", "0", "-frames:v", "1", p], check=True)
+        img.paste(Image.open(p), (LW + i * TW, y))
+        dr.text((LW + i * TW + 4, y + TH + 3), f"+{SHEET_S[i]:.2f} s", font=ft, fill=(200, 200, 200))
+    m = c["m"]
+    name = GAME[c["school"]]
+    lines = [f"push {m['push_mps']:.2f} m/s", f"rise {m['rise']:.2f} m, travel {m['travel']:.2f} m", f"tier {m['tier_name']}",
+             f"hold {m['hold']:.2f} s" if m["hold"] > 0 else "hold -", f"leaves {', '.join(m['statuses'])}",
+             f"leg voxels off {m['lost']}, severed {'yes' if m['severed'] else 'no'}"]
+    dr.text((8, y + 4), name, font=fb, fill=(255, 255, 255))
+    dr.text((8 + dr.textlength(name, font=fb) + 8, y + 9), f"({c['school']})", font=ft, fill=(170, 170, 170))
+    for j, t in enumerate(lines):
+        dr.text((8, y + 32 + j * 21), t, font=fs, fill=(220, 220, 220))
+img.save(out_png)
+print(img.size)

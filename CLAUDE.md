@@ -10,7 +10,7 @@ it is the source of truth. UI text: English in the code, translated to Steam's 1
 ```
 docs/DESIGN.md        the design doc (source of truth); every number in data/ points to its section
 data/tuning.json      every number the game plays by: {value, doc, impl?} (impl = chosen while building, not in the doc)
-data/schools.json     the 27 schools (16 launch, 11 academy), symbols, elements, MVP flags
+data/schools.json     the 28 schools (17 launch incl. the blades, 11 academy), symbols, elements, MVP flags (7)
 data/endings.json     the 8 endings (forms) and how the recognizer detects them
 data/interactions.json element pairs, order rules, name parts
 data/glyphs.json      recognizer templates per symbol

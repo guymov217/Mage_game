@@ -1,0 +1,1419 @@
+{
+  "_about": "One rune per school (docs/DESIGN.md \"הרונות: כל רונה אחרת (החלטה של גיא)\"; docs/tech/knockback.md 2.10). mechanic = what the rune does when a foe's body triggers it (unique per school). statuses = what it leaves on the stepper, each {id, s} (s in seconds; 0 = instant or until he lands); every status id is in \"statuses\" below with its class and family. control: takes away something he does (its \"takes\": capabilities from vocab.takes), shares defense.cc_immunity_s and lasts at most rune.control_max_s, the whole helpless window counted; no two controls take the same set, and only one holds him in place (ice). mark: anything that takes nothing away (damage over time, a vulnerability, a reveal, the world changed). A rune gives at most one control; no two runes share a family (the family of their control, else of their first status). damage_kind = the Wrecksmith kind of the burst at the feet and legs; voxels = how it takes voxels there (every hit takes voxels). knock = the rune's own push: dir (each rune its own impulse spec in \"dirs\": vec, lift = the sine of the push's elevation, at = where it lands, in a body zone of vocab.zones, when; share = the part of it that lands on that zone, rune.at_share when absent: the blades put all of it on the shins), k = the rune's own push factor (KnockbackModel: P = gain_hit x rune.burst_J[size] x power x k x payload factor), push_s = how long the push is spread (0 = one impulse; a dir whose when is 'status' spreads it over the status), the tier at a plain cast (power 1 to 1.15, standing foe, no Ward) for small / medium / great, and why (the physics that sets k, lift and timing). Two runes whose pushes are alike (the same vec, sign of lift and when) land in different body zones AND differ in k by rune.k_min_ratio AND in measured travel or rise (knockback.travel_measured) by rune.travel_gap_m at some size. With a payload: x (1 + knockback.school_push_k x combo.payload_share x |payload push|), unless the subject destroys the payload's mass (push_lost). radius_scale multiplies the trigger radius (spell.radius_m.rune x spell.size_radius); params = the mechanic's own numbers (m, s, factors, hp); can_sever is false for every rune (traps never sever). Every body a rune moves stops at a ledge (rune.ledge_lip_m). Chaos rolls a school at the trigger and plays that row at chaos.power, which scales its push and damage only, never a duration. payload_examples = DESIGN's six MVP payload runes with their k and tiers. All numbers here are impl (chosen in the design, Guy can change them). Text here is design reference in English, never shown to players.",
+  "vocab": {
+    "vec": [
+      "across_step",
+      "against_step",
+      "caster_aim",
+      "down",
+      "from_caster",
+      "from_centre",
+      "hand_to_glyph",
+      "own_step",
+      "ring_tangent",
+      "rolled",
+      "to_caster",
+      "to_centre",
+      "to_conductor",
+      "up"
+    ],
+    "at": [
+      "ankles",
+      "chest",
+      "gripped_ankle",
+      "head",
+      "hem",
+      "hips",
+      "knees",
+      "rolled",
+      "shins",
+      "shoulders",
+      "soles",
+      "trunk",
+      "wand_hand",
+      "whole"
+    ],
+    "zones": {
+      "feet": [
+        "soles",
+        "ankles",
+        "gripped_ankle"
+      ],
+      "legs": [
+        "shins",
+        "knees",
+        "hem"
+      ],
+      "trunk": [
+        "hips",
+        "trunk",
+        "chest",
+        "shoulders"
+      ],
+      "head": [
+        "head"
+      ],
+      "hand": [
+        "wand_hand"
+      ],
+      "whole": [
+        "whole"
+      ],
+      "rolled": [
+        "rolled"
+      ]
+    },
+    "when": [
+      "burst",
+      "exit",
+      "release",
+      "rolled",
+      "status"
+    ],
+    "takes": {
+      "step": "walking where he wants",
+      "stand": "staying where he wants (something else moves him)",
+      "dodge": "jumping and dodging",
+      "turn": "turning his facing and aim",
+      "draw": "drawing glyphs",
+      "ward": "raising the Ward",
+      "wand": "the wand in his main hand",
+      "left_right": "which way is left and right, in his steps and his drawing",
+      "cast_speed": "how fast his strokes and spells go",
+      "spell_size": "casting medium and great spells",
+      "target": "his crosshair and homing spells going where he aims",
+      "sight": "seeing",
+      "presence": "being in the fight at all (he cannot be hit either)"
+    }
+  },
+  "dirs": {
+    "rise": {
+      "vec": "up",
+      "lift": 1.0,
+      "at": "hem",
+      "when": "burst",
+      "rule": "straight up from the glyph at the hem and shins, a slow rise spread over push_s (the pillar's life)"
+    },
+    "lift_drop": {
+      "vec": "up",
+      "lift": 1.0,
+      "at": "soles",
+      "when": "burst",
+      "rule": "a short hard jet straight up at the soles over push_s; at the top the column falls away and he drops with no push of its own"
+    },
+    "up_away": {
+      "vec": "from_centre",
+      "lift": 0.5,
+      "at": "soles",
+      "when": "burst",
+      "rule": "one heave up and out from the glyph's centre at the soles, 30 degrees up",
+      "fallback": "on the centre: back along his own heading"
+    },
+    "launch": {
+      "vec": "from_centre",
+      "lift": 0.8,
+      "at": "whole",
+      "when": "burst",
+      "rule": "one gust up and out from the glyph's centre on every part at once (limbs splay), 53 degrees up; the only push allowed past knockback.vy_max (rune.air_vy_max)",
+      "fallback": "on the centre: up and back along his own heading"
+    },
+    "shatter_out": {
+      "vec": "from_centre",
+      "lift": 0.15,
+      "at": "shins",
+      "when": "release",
+      "rule": "flat out from the centre, low at the shins, when the root ends or is broken: the stored burst",
+      "fallback": "on the centre: back along his own heading"
+    },
+    "hang_throw": {
+      "vec": "caster_aim",
+      "lift": 0.35,
+      "at": "gripped_ankle",
+      "when": "release",
+      "rule": "the grip lifts him by the gripped ankle hang_m in hang_rise_s, turning slowly (hang_turn_dps) and holds him still to the end of the hang, then throws him in the caster's carve aim as one piece, no splay; a hit during the hang ends it and the throw is lost"
+    },
+    "to_conductor": {
+      "vec": "to_conductor",
+      "lift": 0.1,
+      "at": "knees",
+      "when": "burst",
+      "rule": "toward the nearest conductor within chain_m (a metal prop, a wet body, the puddle), where the arc jumps",
+      "fallback": "nothing to conduct: straight up (a convulsive hop)"
+    },
+    "float": {
+      "vec": "up",
+      "lift": 1.0,
+      "at": "trunk",
+      "when": "status",
+      "rule": "straight up at the trunk, gently, spread over the whole float, with a slow tumble; at its end he drops from the height reached"
+    },
+    "spin": {
+      "vec": "hand_to_glyph",
+      "lift": 0.0,
+      "at": "wand_hand",
+      "when": "burst",
+      "rule": "toward the glyph at the wand hand, at arm's length: it turns him about himself and draws him a step in"
+    },
+    "snap": {
+      "vec": "from_caster",
+      "lift": 0.0,
+      "at": "head",
+      "when": "burst",
+      "rule": "away from the caster at the head: the head snaps back from him and the body follows (no turn of its own)"
+    },
+    "sweep_in": {
+      "vec": "to_centre",
+      "lift": 0.0,
+      "at": "soles",
+      "when": "burst",
+      "rule": "toward the glyph's centre at the feet only: the feet go in, the trunk stays, he sits down hard",
+      "fallback": "on the centre: along his own heading"
+    },
+    "down": {
+      "vec": "down",
+      "lift": -1.0,
+      "at": "knees",
+      "when": "burst",
+      "rule": "straight down at the knees: they buckle and he kneels where he stands (a great one pitches him onto his face), no travel"
+    },
+    "trip": {
+      "vec": "against_step",
+      "lift": 0.0,
+      "at": "ankles",
+      "when": "burst",
+      "rule": "against his step at the ankles: the vine stops his feet while his trunk keeps his speed (his momentum x run_k), so the trunk pitches forward along his heading and he falls on his face",
+      "fallback": "standing: against his facing (the feet go back, he pitches forward)"
+    },
+    "to_caster": {
+      "vec": "to_caster",
+      "lift": 0.1,
+      "at": "shins",
+      "when": "burst",
+      "rule": "toward the caster where he stands at the burst, at the wounds, spread over push_s (the thread reels)"
+    },
+    "back": {
+      "vec": "against_step",
+      "lift": 0.1,
+      "at": "hips",
+      "when": "burst",
+      "rule": "back along his own step at the hips: his velocity reversed x reverse_k, plus the burst; the whole man goes back the way he came",
+      "fallback": "standing: opposite his facing"
+    },
+    "shear": {
+      "vec": "ring_tangent",
+      "lift": 0.0,
+      "at": "shins",
+      "when": "burst",
+      "rule": "along the ring's tangent at the shins, in the ring's spin: the blades carry the shins sideways, he turns about himself (up to twist_deg) and drops toward the cut leg",
+      "fallback": "on the centre: across his facing, the ring's way"
+    },
+    "pull_in": {
+      "vec": "to_centre",
+      "lift": -0.3,
+      "at": "whole",
+      "when": "burst",
+      "rule": "to the centre and down on every part and everything loose, spread over push_s",
+      "fallback": "on the centre: down only"
+    },
+    "fall": {
+      "vec": "down",
+      "lift": -1.0,
+      "at": "shoulders",
+      "when": "exit",
+      "rule": "out of the exit portal drop_m above the floor, exit_m from the glyph in the caster's carve aim: a shove straight down at the head and shoulders as he comes out"
+    },
+    "skid": {
+      "vec": "own_step",
+      "lift": 0.0,
+      "at": "soles",
+      "when": "burst",
+      "rule": "the soles shoot on along his own step on the glass, spread over push_s: the feet go out ahead of him and he falls on his back",
+      "fallback": "standing: his facing (the feet go forward, he falls on his back)"
+    },
+    "side": {
+      "vec": "across_step",
+      "lift": 0.1,
+      "at": "shoulders",
+      "when": "burst",
+      "rule": "sideways across his facing at the shoulders, away from the decoy that strikes (left or right by the match seed)"
+    },
+    "away": {
+      "vec": "from_centre",
+      "lift": 0.0,
+      "at": "chest",
+      "when": "burst",
+      "rule": "flat out from the centre at the chest, all at once: the trunk goes first, he falls on his back away from the glyph",
+      "fallback": "on the centre: back along his own heading"
+    },
+    "ring_out": {
+      "vec": "from_centre",
+      "lift": 0.0,
+      "at": "knees",
+      "when": "burst",
+      "rule": "a flat ring of force out from the centre at knee height: the legs go out from under him and the trunk falls back toward the glyph",
+      "fallback": "on the centre: his feet forward along his heading"
+    },
+    "aim": {
+      "vec": "caster_aim",
+      "lift": 0.0,
+      "at": "ankles",
+      "when": "status",
+      "rule": "along the floor in the caster's carve aim, prone, by one ankle, spread over the drag; it stops at a ledge (rune.ledge_lip_m)"
+    },
+    "reel": {
+      "vec": "from_centre",
+      "lift": 0.2,
+      "at": "head",
+      "when": "burst",
+      "rule": "away from the glyph at the head: he rocks back on his heels",
+      "fallback": "on the centre: back along his own heading"
+    },
+    "spit": {
+      "vec": "from_centre",
+      "lift": 0.6,
+      "at": "trunk",
+      "when": "burst",
+      "rule": "squeezed out up and out from the centre at the trunk, 37 degrees up, like a pip",
+      "fallback": "on the centre: up and along his own heading"
+    },
+    "hoist": {
+      "vec": "up",
+      "lift": 1.0,
+      "at": "shoulders",
+      "when": "burst",
+      "rule": "one sharp yank straight up at the shoulders and wrists by strings from above: on to his toes, a hop, or yanked off his feet and dropped"
+    },
+    "thrash": {
+      "vec": "across_step",
+      "lift": 0.0,
+      "at": "shins",
+      "when": "burst",
+      "rule": "side to side at the bitten shin, alternating, spread over push_s; the last jerk carries the tier"
+    },
+    "rolled": {
+      "vec": "rolled",
+      "lift": 0.0,
+      "at": "rolled",
+      "when": "rolled",
+      "rule": "the rolled school's dir (chaos)"
+    }
+  },
+  "statuses": {
+    "burning": {
+      "class": "mark",
+      "family": "burn",
+      "what": "on fire: the robe burns from the hem, then the skin (damage over time)"
+    },
+    "soaked": {
+      "class": "mark",
+      "family": "wet",
+      "what": "wet through: conducts lightning, freezes under ice, does not catch fire"
+    },
+    "spikes_stand": {
+      "class": "mark",
+      "family": "cover",
+      "what": "the spikes stand around the glyph as broken cover and ammunition (on the floor, not on him)",
+      "on": "floor"
+    },
+    "airborne": {
+      "class": "mark",
+      "family": "airborne",
+      "what": "launched until he lands: every hit pushes him x knockback.air_k"
+    },
+    "rooted": {
+      "class": "control",
+      "family": "hold",
+      "takes": [
+        "step",
+        "dodge"
+      ],
+      "what": "boots frozen to the floor: he turns, draws and Wards, cannot step, jump or dodge (the one rune that holds him in place)"
+    },
+    "hung": {
+      "class": "control",
+      "family": "hang",
+      "takes": [
+        "step",
+        "dodge",
+        "turn",
+        "draw"
+      ],
+      "what": "hung still by one ankle, grip and hang together: cannot move, turn or draw; he can Ward; a hit on him ends the hang and the throw is lost"
+    },
+    "paralysed": {
+      "class": "control",
+      "family": "stun",
+      "takes": [
+        "step",
+        "dodge",
+        "turn",
+        "draw",
+        "ward"
+      ],
+      "what": "muscles locked for a blink: cannot move, turn, draw or Ward; any hit on him ends it (the jolt unlocks him)"
+    },
+    "floating": {
+      "class": "control",
+      "family": "float",
+      "takes": [
+        "step",
+        "dodge",
+        "turn"
+      ],
+      "what": "floating up in a slow tumble: cannot step, dodge or hold his facing (he turns with the tumble); draws and Wards"
+    },
+    "disarmed": {
+      "class": "control",
+      "family": "disarm",
+      "takes": [
+        "wand"
+      ],
+      "what": "the wand is held on the glyph, then flies back to his hand (wand_return_s, inside the status): only the other hand casts meanwhile"
+    },
+    "mirrored": {
+      "class": "control",
+      "family": "invert",
+      "takes": [
+        "left_right"
+      ],
+      "what": "left and right and the drawing hand mirrored; breaks on any hit"
+    },
+    "pinned": {
+      "class": "control",
+      "family": "facing",
+      "takes": [
+        "turn"
+      ],
+      "what": "his shadow is nailed to the glyph: he cannot turn further than turn_deg from the way he faced when he stepped on it; he walks, draws and Wards"
+    },
+    "brittle": {
+      "class": "mark",
+      "family": "brittle",
+      "what": "the grave's cold in the legs: a blunt blow cracks a shin or thigh bone at crack_k of the usual blow (a crack, stage one only)"
+    },
+    "thorned": {
+      "class": "mark",
+      "family": "thorns",
+      "what": "thorned vine coiled on the shins: every metre he walks or dodges tears them (thorn_hp_per_m); standing still or crawling is free (it pays to stand)"
+    },
+    "bleeding": {
+      "class": "mark",
+      "family": "bleed",
+      "what": "every open wound bleeds x bleed_k; the caster is paid back while it bleeds"
+    },
+    "dispelled": {
+      "class": "mark",
+      "family": "strip",
+      "what": "instant: his Imbue, halo, wand charge and own runes nearby are gone"
+    },
+    "slowed": {
+      "class": "control",
+      "family": "slow_cast",
+      "takes": [
+        "cast_speed"
+      ],
+      "what": "his drawing and casting run at time_k: a stroke takes 1/time_k as long, his spells leave the wand at time_k speed; he walks as usual"
+    },
+    "limp": {
+      "class": "mark",
+      "family": "wound",
+      "what": "a cut shin: he limps on it (Wrecksmith's wounded-leg gait, the body's own) until the cut clots; no rune slow on top"
+    },
+    "heavy": {
+      "class": "control",
+      "family": "heavy",
+      "takes": [
+        "dodge"
+      ],
+      "what": "pressed under g_k gravity: jumps and dodges fail (he leaves the floor a hand's breadth and drops back); he walks at step_k and draws and Wards as usual; what is loose in the circle piles on him"
+    },
+    "glassed": {
+      "class": "mark",
+      "family": "slick",
+      "what": "boots turned to glass: every stop and every sharp turn slides (glass_friction), so he cannot stand his ground (it pays to keep moving); the next blunt hit on them shatters them (shallow cuts, never past the skin)"
+    },
+    "shrunk": {
+      "class": "control",
+      "family": "shrink",
+      "takes": [
+        "spell_size"
+      ],
+      "what": "knee high: his spells come out small only, his Ward is small"
+    },
+    "light_body": {
+      "class": "mark",
+      "family": "light",
+      "what": "the next push he takes counts x next_hit_push_k, once; gone with that hit or when shrunk ends"
+    },
+    "decoyed": {
+      "class": "control",
+      "family": "decoy",
+      "takes": [
+        "target"
+      ],
+      "what": "his crosshair and homing spells are caught by the caster's decoys"
+    },
+    "silenced": {
+      "class": "control",
+      "family": "silence",
+      "takes": [
+        "draw"
+      ],
+      "what": "cannot draw: the wand is only a stick; he moves and Wards"
+    },
+    "dragged": {
+      "class": "control",
+      "family": "drag",
+      "takes": [
+        "step",
+        "stand",
+        "dodge",
+        "turn"
+      ],
+      "what": "dragged prone by one ankle: cannot stand, step or turn (he faces back along the drag); draws and Wards lying down"
+    },
+    "blinded": {
+      "class": "control",
+      "family": "blind",
+      "takes": [
+        "sight"
+      ],
+      "what": "the view whites out from the centre: he cannot see to aim"
+    },
+    "revealed": {
+      "class": "mark",
+      "family": "reveal",
+      "what": "his outline shows through smoke, shadow and illusion; shadow and illusions on him end"
+    },
+    "puppeted": {
+      "class": "control",
+      "family": "puppet",
+      "takes": [
+        "step",
+        "stand",
+        "dodge"
+      ],
+      "what": "his legs are the caster's: they walk where the caster strafes (steer_k of his walk), and a dodge he tries becomes a stumble toward the caster; he turns, draws and Wards"
+    },
+    "venom": {
+      "class": "mark",
+      "family": "venom",
+      "what": "venom from the bite: venom_hp_per_s for the status's 3 s at most, ended early when the serpent dies"
+    },
+    "between": {
+      "class": "control",
+      "family": "void",
+      "takes": [
+        "presence",
+        "step",
+        "dodge",
+        "turn",
+        "draw",
+        "ward"
+      ],
+      "what": "between the portals: gone from the fight (he cannot act and cannot be hit), then out of the exit portal"
+    }
+  },
+  "runes": {
+    "fire": {
+      "mechanic": "flame_pillar",
+      "statuses": [
+        {
+          "id": "burning",
+          "s": 4.0
+        }
+      ],
+      "damage_kind": "burn",
+      "voxels": "char: chars and crumbles boot leather, shins and the robe hem (cloth burns first)",
+      "knock": {
+        "dir": "rise",
+        "k": 1.07,
+        "push_s": 0.6,
+        "tier_small": "rock",
+        "tier_medium": "stagger",
+        "tier_great": "knockdown",
+        "why": "hot gas rising: a weak shove spread over the pillar's 0.6 s, all of it upward at the hem: on his toes at small, a step at medium, off his feet only at great; fire hurts more than it pushes"
+      },
+      "radius_scale": 0.9,
+      "params": {
+        "pillar_h_m": 2.0
+      },
+      "can_sever": false,
+      "counter": "a wet robe does not catch; water on the glyph puffs it to steam; crouch-roll puts the robe out; jump it",
+      "hook": "The only rune that sets you alight: a flame pillar that climbs the robe from the hem.",
+      "doc": "הרונות: כל רונה אחרת (החלטה של גיא): fire",
+      "impl": true
+    },
+    "water": {
+      "mechanic": "geyser",
+      "statuses": [
+        {
+          "id": "soaked",
+          "s": 8.0
+        }
+      ],
+      "damage_kind": "blunt",
+      "voxels": "spray: the jet blasts chips off soles and shins; the drop craters where he lands",
+      "knock": {
+        "dir": "lift_drop",
+        "k": 2.05,
+        "push_s": 0.3,
+        "tier_small": "stagger",
+        "tier_medium": "knockdown",
+        "tier_great": "fly",
+        "why": "a column of water carries mass and pushes harder than it hurts (water's x1.75): a hard jet up the soles held 0.3 s that lifts him about lift_m (knockback.vy_max caps it), then the column falls away and drops him; a great geyser throws him clear of it"
+      },
+      "radius_scale": 0.9,
+      "params": {
+        "lift_m": 1.0,
+        "puddle_s": 6.0,
+        "puddle_friction": 0.3,
+        "puddle_wet_per_s": 0.5
+      },
+      "can_sever": false,
+      "counter": "ice on the glyph freezes the geyser to a stump; fire boils it to a steam puff that lifts nothing; dry off before a lightning foe",
+      "hook": "The only rune that lifts you on a column of water and drops you soaked into its own puddle: the setup for lightning and ice.",
+      "doc": "הרונות: כל רונה אחרת (החלטה של גיא): water",
+      "impl": true
+    },
+    "earth": {
+      "mechanic": "stone_spikes",
+      "statuses": [
+        {
+          "id": "spikes_stand",
+          "s": 5.0
+        }
+      ],
+      "damage_kind": "blunt",
+      "voxels": "crater: blunt craters in soles and shins; a great rune can crack a shin (a break, stage one, never off)",
+      "knock": {
+        "dir": "up_away",
+        "k": 2.9,
+        "push_s": 0.0,
+        "tier_small": "stagger",
+        "tier_medium": "knockdown",
+        "tier_great": "fly",
+        "why": "stone is heavy and sudden: one hard heave at the soles, up and out: the hardest push of the ground's runes (a step at small, off his feet at medium, thrown at great)"
+      },
+      "radius_scale": 1.1,
+      "params": {
+        "spikes": 7,
+        "spike_h_m": 1.2,
+        "spike_base_m": 0.13,
+        "spike_ring_k": 0.9,
+        "spike_clear_m": 0.3,
+        "spike_tilt_deg": 18.0,
+        "spike_hp_mul": 0.5,
+        "spike_rgb": [
+          0.58,
+          0.5,
+          0.42
+        ]
+      },
+      "can_sever": false,
+      "counter": "jump or float over it; a heavy blunt hit or arcane on the glyph breaks the slab first; the spikes are cover for you too",
+      "hook": "The only rune that leaves its weapon standing: a crown of spikes that heaves you up and away and stays as cover and ammunition.",
+      "doc": "הרונות: כל רונה אחרת (החלטה של גיא): earth",
+      "impl": true
+    },
+    "air": {
+      "mechanic": "updraft_launch",
+      "statuses": [
+        {
+          "id": "airborne",
+          "s": 0.0
+        }
+      ],
+      "damage_kind": "push",
+      "voxels": "blast: sand-blasts small grit chips off shins, boots and the robe hem",
+      "knock": {
+        "dir": "launch",
+        "k": 3.8,
+        "push_s": 0.0,
+        "tier_small": "knockdown",
+        "tier_medium": "fly",
+        "tier_great": "fly",
+        "why": "the pushing school (x2.5): one fast gust under every part at once, limbs splayed, up and out at 53 degrees, and no hold; the only push allowed past knockback.vy_max (rune.air_vy_max): a great one launches his trunk about 1.6 m (the push's soft cap, knockback.dv_soft, holds a charged one there too), the highest throw of any rune, and even a small one takes him off his feet"
+      },
+      "radius_scale": 0.8,
+      "params": {},
+      "can_sever": false,
+      "counter": "an earth Imbue (stone-coated, heavy) launches one tier lower; levitation turns it into a held float; a Ward aimed down halves it",
+      "hook": "The only rune that launches you: up and out in one gust, higher than anything else throws you, helpless and with no grip at all: for the caster's next spell (x1.5 in the air).",
+      "doc": "הרונות: כל רונה אחרת (החלטה של גיא): air",
+      "impl": true
+    },
+    "ice": {
+      "mechanic": "frost_root",
+      "statuses": [
+        {
+          "id": "rooted",
+          "s": 1.5
+        }
+      ],
+      "damage_kind": "stab",
+      "voxels": "frost: the frost shatters surface voxels of boots and shins to frost chips; the boots freeze to the floor, the shins are never frozen through (no stage one from the rune)",
+      "knock": {
+        "dir": "shatter_out",
+        "k": 1.16,
+        "push_s": 0.0,
+        "tier_small": "rock",
+        "tier_medium": "stagger",
+        "tier_great": "knockdown",
+        "why": "ice holds before it pushes: the bloom stores the burst in the frost crown, and when the root ends or is broken it shatters outward low at the shins, so a great one throws him down as he is freed"
+      },
+      "radius_scale": 1.1,
+      "params": {
+        "tear_free_tier": 2,
+        "tear_tier_drop": 1
+      },
+      "can_sever": false,
+      "counter": "fire melts it at once, a fire Imbue walks through; a Ward aimed down halves the hold; a blunt hit on the frozen boots breaks the ice, not the foot",
+      "hook": "The only rune that holds you in place: boots frozen to the floor, and the frost crown bursts as it frees you.",
+      "doc": "הרונות: כל רונה אחרת (החלטה של גיא): ice",
+      "impl": true
+    },
+    "telekinesis": {
+      "mechanic": "ankle_hang_throw",
+      "statuses": [
+        {
+          "id": "hung",
+          "s": 0.8
+        }
+      ],
+      "damage_kind": "blunt",
+      "voxels": "squeeze: the hidden hand squeezes voxels out of the gripped ankle; the landing takes more",
+      "knock": {
+        "dir": "hang_throw",
+        "k": 2.5,
+        "push_s": 0.0,
+        "tier_small": "stagger",
+        "tier_medium": "knockdown",
+        "tier_great": "fly",
+        "why": "telekinesis grips and throws on its own terms: no push at the burst; the hand lifts him by one ankle hang_m in hang_rise_s (feet dangling, turning slowly at hang_turn_dps), holds him still to the end of the 0.8 s hang, then throws him as one piece, a third of it up, in the caster's carve aim; a hit during the hang drops him and the throw is lost (never the throw and an air hit both)"
+      },
+      "radius_scale": 0.7,
+      "params": {
+        "hang_m": 0.45,
+        "hang_rise_s": 0.45,
+        "hang_turn_dps": 40.0
+      },
+      "can_sever": false,
+      "counter": "arcane breaks the hand; blades (Imbue or Burst) cut any grip; a hit on him during the hang drops him before the throw; the 2 s control immunity",
+      "hook": "The only rune that hangs you by one ankle, still, then throws you where the caster aimed: slow, closed, violet, never a gust.",
+      "doc": "הרונות: כל רונה אחרת (החלטה של גיא): telekinesis",
+      "impl": true
+    },
+    "lightning": {
+      "mechanic": "chain_pull",
+      "statuses": [
+        {
+          "id": "paralysed",
+          "s": 0.3
+        }
+      ],
+      "damage_kind": "burn",
+      "voxels": "pit: blackened pinpoint craters at the entry (sole) and the exit (knee)",
+      "knock": {
+        "dir": "to_conductor",
+        "k": 1.6,
+        "push_s": 0.0,
+        "tier_small": "stagger",
+        "tier_medium": "stagger",
+        "tier_great": "knockdown",
+        "why": "electricity has no mass: the push is his own muscles convulsing, sharp and short, toward where the arc jumps; hard enough that even a small rune staggers him"
+      },
+      "radius_scale": 1.0,
+      "params": {
+        "chain_m": 2.0,
+        "wet_damage_k": 1.5
+      },
+      "can_sever": false,
+      "counter": "stay dry and off the puddle, away from metal; an earth Imbue grounds the arc; earth on the glyph smothers it; the lock is shorter than any bolt's flight across duel range, and any hit ends it",
+      "hook": "The only rune that jerks you toward the metal and the wet around you, and locks every muscle for a blink.",
+      "doc": "הרונות: כל רונה אחרת (החלטה של גיא): lightning",
+      "impl": true
+    },
+    "levitation": {
+      "mechanic": "float_up",
+      "statuses": [
+        {
+          "id": "floating",
+          "s": 1.5
+        }
+      ],
+      "damage_kind": "blunt",
+      "voxels": "drop: the fall and the loose things that drop on him take voxels where they strike",
+      "knock": {
+        "dir": "float",
+        "k": 1.05,
+        "push_s": 0.0,
+        "tier_small": "rock",
+        "tier_medium": "stagger",
+        "tier_great": "knockdown",
+        "why": "no mass and no blow: a gentle lift at the trunk spread over the float, a slow tumble, and gravity's return at its end; the tier is how he comes down (on his feet, a step, in a heap)"
+      },
+      "radius_scale": 1.2,
+      "params": {
+        "float_mps": 0.8
+      },
+      "can_sever": false,
+      "counter": "gravity cancels it; draw while you float (you see over cover); a Ward aimed down halves the float",
+      "hook": "The only rune that floats you up slowly, tumbling, with everything loose around you, then drops it all at once.",
+      "doc": "הרונות: כל רונה אחרת (החלטה של גיא): levitation",
+      "impl": true
+    },
+    "metal": {
+      "mechanic": "wand_snatch",
+      "statuses": [
+        {
+          "id": "disarmed",
+          "s": 1.5
+        }
+      ],
+      "damage_kind": "blunt",
+      "voxels": "file: iron filings sand chips off the shins",
+      "knock": {
+        "dir": "spin",
+        "k": 1.1,
+        "push_s": 0.0,
+        "tier_small": "rock",
+        "tier_medium": "stagger",
+        "tier_great": "knockdown",
+        "why": "a magnet pulls the iron at arm's length: the yank lands on the wand hand, turns him about himself and draws him a step toward the glyph"
+      },
+      "radius_scale": 1.4,
+      "params": {
+        "wand_return_s": 0.2
+      },
+      "can_sever": false,
+      "counter": "lightning demagnetises it; a wand with no metal (wood, bone) is not torn away, only the yank; the wand comes back to your hand when the magnet lets go",
+      "hook": "The only rune that takes your wand: it tears it to the glyph for a moment and spins you after it, then the wand flies home.",
+      "doc": "הרונות: כל רונה אחרת (החלטה של גיא): metal",
+      "impl": true
+    },
+    "psychic": {
+      "mechanic": "mirror_eye",
+      "statuses": [
+        {
+          "id": "mirrored",
+          "s": 1.5
+        }
+      ],
+      "damage_kind": "blunt",
+      "voxels": "floor: a few surface chips off the soles (floor value)",
+      "knock": {
+        "dir": "snap",
+        "k": 0.95,
+        "push_s": 0.0,
+        "tier_small": "rock",
+        "tier_medium": "stagger",
+        "tier_great": "knockdown",
+        "why": "a mind blow with no mass: it lands on the head and snaps it back away from the caster; only a great eye drops him"
+      },
+      "radius_scale": 0.8,
+      "params": {},
+      "can_sever": false,
+      "counter": "light clears it; any hit he takes breaks it, so the caster must choose: keep it or strike; draw mirrored on purpose",
+      "hook": "The only rune that turns your hand around: every glyph comes out mirrored until something hits you.",
+      "doc": "הרונות: כל רונה אחרת (החלטה של גיא): psychic",
+      "impl": true
+    },
+    "shadow": {
+      "mechanic": "shadow_nail",
+      "statuses": [
+        {
+          "id": "pinned",
+          "s": 1.5
+        }
+      ],
+      "damage_kind": "blunt",
+      "voxels": "soot: the shadow's cold crumbles soot chips off the boots (floor value)",
+      "knock": {
+        "dir": "sweep_in",
+        "k": 1.03,
+        "push_s": 0.0,
+        "tier_small": "rock",
+        "tier_medium": "stagger",
+        "tier_great": "knockdown",
+        "why": "his shadow is nailed to the glyph and yanked into it: the pull lands at the feet, where the shadow is, so the feet go in and the trunk stays and he sits down hard"
+      },
+      "radius_scale": 1.2,
+      "params": {
+        "turn_deg": 30.0
+      },
+      "can_sever": false,
+      "counter": "light or a flash of fire cuts the shadow; put a wall at your back; you can still walk, so walk out of his line",
+      "hook": "The only rune that nails your facing: your shadow holds you looking one way while the caster walks round you.",
+      "doc": "הרונות: כל רונה אחרת (החלטה של גיא): shadow",
+      "impl": true
+    },
+    "necromancy": {
+      "mechanic": "grave_hands",
+      "statuses": [
+        {
+          "id": "brittle",
+          "s": 4.0
+        }
+      ],
+      "damage_kind": "stab",
+      "voxels": "dig: bone fingers dig shallow pits into both ankles",
+      "knock": {
+        "dir": "down",
+        "k": 1.13,
+        "push_s": 0.0,
+        "tier_small": "rock",
+        "tier_medium": "stagger",
+        "tier_great": "knockdown",
+        "why": "bone hands pull both ankles straight down: the push goes into the knees, not across the floor; he kneels where he stands (a great one pitches him onto his face)"
+      },
+      "radius_scale": 1.0,
+      "params": {
+        "bone_m": 3.0,
+        "bone_k": 1.5,
+        "crack_k": 0.7
+      },
+      "can_sever": false,
+      "counter": "life withers the hands and warms the bones; any blow on the hands breaks them first (bone Breakables); blades cut them",
+      "hook": "The only rune that makes your bones brittle: grave hands pull you to your knees and the grave's cold stays in your legs.",
+      "doc": "הרונות: כל רונה אחרת (החלטה של גיא): necromancy",
+      "impl": true
+    },
+    "life": {
+      "mechanic": "thorn_trip",
+      "statuses": [
+        {
+          "id": "thorned",
+          "s": 3.0
+        }
+      ],
+      "damage_kind": "stab",
+      "voxels": "thorn: thorns stab rows of small pits along both shins, through the robe",
+      "knock": {
+        "dir": "trip",
+        "k": 1.19,
+        "push_s": 0.0,
+        "tier_small": "rock",
+        "tier_medium": "stagger",
+        "tier_great": "knockdown",
+        "why": "a whip of vine at the ankles: it stops his feet (the push against his step, at the ankles) while his trunk keeps his speed, so he pitches forward onto his face along his run; the faster he ran, the harder (his own momentum x run_k adds)"
+      },
+      "radius_scale": 1.0,
+      "params": {
+        "run_k": 1.0,
+        "thorn_hp_per_m": 2.0
+      },
+      "can_sever": false,
+      "counter": "fire burns the vines at once; blades cut them; stand still or crawl until it ends",
+      "hook": "The only rune that makes moving hurt: a thorned vine pitches you onto your face and tears your shins with every step after, so you stand still.",
+      "doc": "הרונות: כל רונה אחרת (החלטה של גיא): life",
+      "impl": true
+    },
+    "blood": {
+      "mechanic": "blood_tether",
+      "statuses": [
+        {
+          "id": "bleeding",
+          "s": 4.0
+        }
+      ],
+      "damage_kind": "cut",
+      "voxels": "slit: thin slits in the soles and shins",
+      "knock": {
+        "dir": "to_caster",
+        "k": 1.0,
+        "push_s": 0.5,
+        "tier_small": "stagger",
+        "tier_medium": "stagger",
+        "tier_great": "knockdown",
+        "why": "the thread reels him: a steady pull over 0.5 s toward the caster at the wounds in his shins; blood's own power (x1.5) makes it a step even at small"
+      },
+      "radius_scale": 0.8,
+      "params": {
+        "bleed_k": 1.5,
+        "payback_share": 1.0
+      },
+      "can_sever": false,
+      "counter": "life stanches the bleeding and cuts the thread",
+      "hook": "The only rune that pays the caster back: the foe's blood runs to him along a thread that reels the foe in.",
+      "doc": "הרונות: כל רונה אחרת (החלטה של גיא): blood",
+      "impl": true
+    },
+    "arcane": {
+      "mechanic": "dispel_seal",
+      "statuses": [
+        {
+          "id": "dispelled",
+          "s": 0.0
+        }
+      ],
+      "damage_kind": "blunt",
+      "voxels": "clean: round, clean craters in the shins (pure blunt)",
+      "knock": {
+        "dir": "ring_out",
+        "k": 2.7,
+        "push_s": 0.0,
+        "tier_small": "stagger",
+        "tier_medium": "knockdown",
+        "tier_great": "fly",
+        "why": "pure force that ignores resistances: a flat white ring runs out from the glyph at knee height, no lift: it cuts his legs out from under him and drops him back toward the glyph; a great one throws him flat"
+      },
+      "radius_scale": 1.0,
+      "params": {
+        "own_runes_m": 3.0
+      },
+      "can_sever": false,
+      "counter": "space (a portal swallows the glyph); step on it with nothing on you and it is only a push",
+      "hook": "The only rune that strips you: your Imbue, your halo, the charge in your wand and your own runes nearby go out in one white ring.",
+      "doc": "הרונות: כל רונה אחרת (החלטה של גיא): arcane",
+      "impl": true
+    },
+    "time": {
+      "mechanic": "reverse_step",
+      "statuses": [
+        {
+          "id": "slowed",
+          "s": 1.5
+        }
+      ],
+      "damage_kind": "blunt",
+      "voxels": "age: boot leather and the robe hem crumble to dust (aged)",
+      "knock": {
+        "dir": "back",
+        "k": 2.35,
+        "push_s": 0.0,
+        "tier_small": "stagger",
+        "tier_medium": "knockdown",
+        "tier_great": "fly",
+        "why": "time hands his own step back: his velocity reversed (x reverse_k) plus the burst, at the hips: the hardest backward push of any rune; the faster he came, the further back; standing, only the burst"
+      },
+      "radius_scale": 1.2,
+      "params": {
+        "time_k": 0.4,
+        "reverse_k": 1.0
+      },
+      "can_sever": false,
+      "counter": "chaos; creep across it (the reversed step is your own speed)",
+      "hook": "The only rune that throws your own step back at you and slows your hand: the faster you came, the further back you go.",
+      "doc": "הרונות: כל רונה אחרת (החלטה של גיא): time",
+      "impl": true
+    },
+    "blades": {
+      "mechanic": "blade_ring",
+      "statuses": [
+        {
+          "id": "limp",
+          "s": 8.0
+        }
+      ],
+      "damage_kind": "cut",
+      "voxels": "slice: cuts along the ring's line on both shins, cloth first; depth up to medium at every size",
+      "knock": {
+        "dir": "shear",
+        "k": 0.93,
+        "push_s": 0.0,
+        "tier_small": "rock",
+        "tier_medium": "stagger",
+        "tier_great": "knockdown",
+        "why": "blades have almost no mass: the ring spins as it closes and carries the shins along its tangent, so the feet go sideways, he turns about himself (up to twist_deg) and drops toward the cut leg: a sway at small, a stagger to the cut side at medium, down on that side at great; it never carries him anywhere"
+      },
+      "radius_scale": 1.0,
+      "params": {
+        "twist_deg": 90.0
+      },
+      "can_sever": false,
+      "counter": "stone, ice and the Ward stop blades: an earth or ice Imbue on the legs, a Ward aimed down; it whistles",
+      "hook": "The only rune that twists you on the spot: a spinning ring bites the shins, turns you a quarter round onto the cut leg and leaves a limp.",
+      "doc": "הרונות: כל רונה אחרת (החלטה של גיא): blades",
+      "impl": true
+    },
+    "gravity": {
+      "mechanic": "gravity_well",
+      "statuses": [
+        {
+          "id": "heavy",
+          "s": 1.5
+        }
+      ],
+      "damage_kind": "blunt",
+      "voxels": "crush: crush craters at the soles and knees, and what piles on him",
+      "knock": {
+        "dir": "pull_in",
+        "k": 1.58,
+        "push_s": 0.5,
+        "tier_small": "stagger",
+        "tier_medium": "stagger",
+        "tier_great": "knockdown",
+        "why": "gravity acts on every part at once: a pull to the centre and down spread over 0.5 s, the whole body and everything loose with it; what is loose piles onto him"
+      },
+      "radius_scale": 1.3,
+      "params": {
+        "g_k": 3.0,
+        "step_k": 0.7
+      },
+      "can_sever": false,
+      "counter": "levitation cancels it; a Ward aimed down halves it; walk out of the circle (you still can, slowly)",
+      "hook": "The only rune that brings the room down on you: everything loose slides in and piles on, the floor craters, and you cannot jump out.",
+      "doc": "הרונות: כל רונה אחרת (החלטה של גיא): gravity",
+      "impl": true
+    },
+    "space": {
+      "mechanic": "portal_drop",
+      "statuses": [
+        {
+          "id": "between",
+          "s": 0.3
+        }
+      ],
+      "damage_kind": "blunt",
+      "voxels": "fall: the landing craters where he lands (shoulder, hip)",
+      "knock": {
+        "dir": "fall",
+        "k": 1.9,
+        "push_s": 0.0,
+        "tier_small": "stagger",
+        "tier_medium": "knockdown",
+        "tier_great": "fly",
+        "why": "the exit portal spits him out downward: a shove straight down at the head and shoulders as he comes out drop_m above the floor; the tier is how he lands (a stumble, a knee, flat on his shoulders)"
+      },
+      "radius_scale": 0.7,
+      "params": {
+        "drop_m": [
+          1.0,
+          1.2,
+          1.4
+        ],
+        "exit_m": 2.5
+      },
+      "can_sever": false,
+      "counter": "arcane closes the portal; Ward as you come out (you cannot while between); levitation or a gust softens the landing",
+      "hook": "The only rune that takes you out of the fight for a moment: the floor swallows you and drops you head first where the caster aimed.",
+      "doc": "הרונות: כל רונה אחרת (החלטה של גיא): space",
+      "impl": true
+    },
+    "alchemy": {
+      "mechanic": "glass_boots",
+      "statuses": [
+        {
+          "id": "glassed",
+          "s": 4.0
+        }
+      ],
+      "damage_kind": "blunt",
+      "voxels": "floor: the boots turn to glass (matter, not loss) and pinch chips at their rims; when they shatter, shallow glass cuts on the feet",
+      "knock": {
+        "dir": "skid",
+        "k": 1.54,
+        "push_s": 0.4,
+        "tier_small": "stagger",
+        "tier_medium": "stagger",
+        "tier_great": "knockdown",
+        "why": "the floor under his soles turns to glass with the boots: the burst is a skid at the soles along his own step, spread over 0.4 s: the feet go out ahead of him and he falls on his back"
+      },
+      "radius_scale": 1.0,
+      "params": {
+        "glass_friction": 0.15
+      },
+      "can_sever": false,
+      "counter": "reversed alchemy (S mirrored) changes them back; keep moving and plan your stops; an earth Imbue roughens the soles",
+      "hook": "The only rune that will not let you stop: your boots turn to glass, your feet shoot out from under you, and every stop after is a slide until a blow shatters them.",
+      "doc": "הרונות: כל רונה אחרת (החלטה של גיא): alchemy",
+      "impl": true
+    },
+    "size": {
+      "mechanic": "shrink",
+      "statuses": [
+        {
+          "id": "shrunk",
+          "s": 1.5
+        },
+        {
+          "id": "light_body",
+          "s": 1.5
+        }
+      ],
+      "damage_kind": "blunt",
+      "voxels": "floor: chips off the soles from the pop; the body shrinks whole (never hollow)",
+      "knock": {
+        "dir": "spit",
+        "k": 1.22,
+        "push_s": 0.0,
+        "tier_small": "rock",
+        "tier_medium": "stagger",
+        "tier_great": "knockdown",
+        "why": "the nested squares close and squeeze him out like a pip: one diagonal push up and out at the trunk; and the weight he lost doubles the next push he takes"
+      },
+      "radius_scale": 0.8,
+      "params": {
+        "height_k": 0.35,
+        "next_hit_push_k": 2.0
+      },
+      "can_sever": false,
+      "counter": "reversed size (>) grows you back; keep away from air and water casters until the next hit has landed",
+      "hook": "The only rune that shrinks you: small spells only, and the next push you take counts twice.",
+      "doc": "הרונות: כל רונה אחרת (החלטה של גיא): size",
+      "impl": true
+    },
+    "illusion": {
+      "mechanic": "false_rune",
+      "statuses": [
+        {
+          "id": "decoyed",
+          "s": 1.5
+        }
+      ],
+      "damage_kind": "blunt",
+      "voxels": "floor: a few chips off the soles",
+      "knock": {
+        "dir": "side",
+        "k": 1.0,
+        "push_s": 0.0,
+        "tier_small": "rock",
+        "tier_medium": "stagger",
+        "tier_great": "knockdown",
+        "why": "no mass: the push is his own flinch from a phantom blow, sideways at the shoulders, away from the decoy that strikes"
+      },
+      "radius_scale": 1.0,
+      "params": {
+        "decoys": 3,
+        "shimmer_voxels": 1,
+        "shimmer_period_s": 0.1
+      },
+      "can_sever": false,
+      "counter": "light reveals the true glyph and pops the decoys; a sharp eye reads the one-voxel shimmer",
+      "hook": "The only rune that lies about itself: it looks like another school's trap until it bursts into three false casters.",
+      "doc": "הרונות: כל רונה אחרת (החלטה של גיא): illusion",
+      "impl": true
+    },
+    "sound": {
+      "mechanic": "shock_chord",
+      "statuses": [
+        {
+          "id": "silenced",
+          "s": 1.2
+        }
+      ],
+      "damage_kind": "blunt",
+      "voxels": "rattle: shock chips along the shins and the robe",
+      "knock": {
+        "dir": "away",
+        "k": 2.2,
+        "push_s": 0.0,
+        "tier_small": "stagger",
+        "tier_medium": "knockdown",
+        "tier_great": "fly",
+        "why": "a shock wave is a sharp impulse with no lift: flat out from the centre at the chest, all at once, so his trunk goes first and he falls on his back away from the glyph; a great one throws him flat"
+      },
+      "radius_scale": 1.2,
+      "params": {
+        "crack_m": 3.0
+      },
+      "can_sever": false,
+      "counter": "air disperses the shock; a Ward aimed down halves it",
+      "hook": "The only rune that silences: you cannot draw for a beat while the glass around you cracks.",
+      "doc": "הרונות: כל רונה אחרת (החלטה של גיא): sound",
+      "impl": true
+    },
+    "nature": {
+      "mechanic": "root_drag",
+      "statuses": [
+        {
+          "id": "dragged",
+          "s": 1.0
+        }
+      ],
+      "damage_kind": "stab",
+      "voxels": "thorn: thorns stab the ankle; the drag grazes the robe",
+      "knock": {
+        "dir": "aim",
+        "k": 1.52,
+        "push_s": 0.0,
+        "tier_small": "stagger",
+        "tier_medium": "stagger",
+        "tier_great": "knockdown",
+        "why": "a root reels him along the floor: a long low drag at one ankle over the whole second, flat, no lift; it stops at a ledge"
+      },
+      "radius_scale": 1.0,
+      "params": {
+        "drag_m": 3.0
+      },
+      "can_sever": false,
+      "counter": "fire burns the root; blades cut it; levitation frees",
+      "hook": "The only rune that drags you prone along the floor where the caster chose: into the open, a puddle, or another trap.",
+      "doc": "הרונות: כל רונה אחרת (החלטה של גיא): nature",
+      "impl": true
+    },
+    "light": {
+      "mechanic": "flash_lens",
+      "statuses": [
+        {
+          "id": "blinded",
+          "s": 1.0
+        },
+        {
+          "id": "revealed",
+          "s": 4.0
+        }
+      ],
+      "damage_kind": "burn",
+      "voxels": "scorch: pinpoint scorches on the robe front and the shins",
+      "knock": {
+        "dir": "reel",
+        "k": 0.97,
+        "push_s": 0.0,
+        "tier_small": "rock",
+        "tier_medium": "stagger",
+        "tier_great": "knockdown",
+        "why": "light has no mass: the push is his recoil from the flash, at the head, rocking him back on his heels away from the glyph"
+      },
+      "radius_scale": 1.0,
+      "params": {},
+      "can_sever": false,
+      "counter": "shadow on the glyph dims it to nothing; look away from it as you cross",
+      "hook": "The only rune that marks you: four seconds in which smoke, shadow and illusion cannot hide you.",
+      "doc": "הרונות: כל רונה אחרת (החלטה של גיא): light",
+      "impl": true
+    },
+    "animation": {
+      "mechanic": "puppet_strings",
+      "statuses": [
+        {
+          "id": "puppeted",
+          "s": 1.5
+        }
+      ],
+      "damage_kind": "blunt",
+      "voxels": "pinch: the threads pinch chips off the ankles and the wrists",
+      "knock": {
+        "dir": "hoist",
+        "k": 1.26,
+        "push_s": 0.0,
+        "tier_small": "rock",
+        "tier_medium": "stagger",
+        "tier_great": "knockdown",
+        "why": "strings from above yank him up by the shoulders and wrists in one sharp jerk: on to his toes, a hop, or (great) off his feet and dropped; after it his legs are the caster's"
+      },
+      "radius_scale": 1.0,
+      "params": {
+        "steer_k": 0.6
+      },
+      "can_sever": false,
+      "counter": "necromancy; blades cut the threads; do not dodge while the strings hold (it throws you at him)",
+      "hook": "The only rune that walks you: your legs go where the caster strafes, and the dodge you try is a stumble toward him.",
+      "doc": "הרונות: כל רונה אחרת (החלטה של גיא): animation",
+      "impl": true
+    },
+    "beasts": {
+      "mechanic": "rune_serpent",
+      "statuses": [
+        {
+          "id": "venom",
+          "s": 3.0
+        }
+      ],
+      "damage_kind": "cut",
+      "voxels": "bite: a row of bite punctures in the calf, through the robe",
+      "knock": {
+        "dir": "thrash",
+        "k": 1.56,
+        "push_s": 0.6,
+        "tier_small": "stagger",
+        "tier_medium": "stagger",
+        "tier_great": "knockdown",
+        "why": "a live serpent thrashes: the push alternates side to side at the bitten shin over 0.6 s; the last jerk carries the tier"
+      },
+      "radius_scale": 0.9,
+      "params": {
+        "venom_hp_per_s": 3.0
+      },
+      "can_sever": false,
+      "counter": "psychic drives beasts off; blades or fire on the serpent (a summon, it can be killed); killing it ends the venom",
+      "hook": "The only rune that leaves a creature on you: a serpent bites the calf, thrashes you and pumps venom until it dies or three seconds pass.",
+      "doc": "הרונות: כל רונה אחרת (החלטה של גיא): beasts",
+      "impl": true
+    },
+    "chaos": {
+      "mechanic": "rolled_rune",
+      "statuses": [],
+      "damage_kind": "rolled",
+      "voxels": "rolled: as the rolled school's rune",
+      "knock": {
+        "dir": "rolled",
+        "k": 1.0,
+        "push_s": 0.0,
+        "tier_small": "rolled",
+        "tier_medium": "rolled",
+        "tier_great": "rolled",
+        "why": "the rolled school's own push at chaos.power: chaos scales the push and the damage, never a duration (a rolled ice root still holds 1.5 s)"
+      },
+      "chaos_scales": [
+        "push",
+        "damage"
+      ],
+      "radius_scale": 1.0,
+      "params": {},
+      "can_sever": false,
+      "counter": "time takes the moment back; it is visible, so do not step on it",
+      "hook": "The only rune nobody can read until it fires: it rolls its school in the warning flash and plays it at chaos power.",
+      "doc": "הרונות: כל רונה אחרת (החלטה של גיא): chaos",
+      "impl": true
+    }
+  },
+  "payload_examples": [
+    {
+      "subject": "fire",
+      "payload": "water",
+      "name": "Steam",
+      "k": 1.07,
+      "push_lost": "the fire boils the water to steam: its mass is gone, so it adds no push and does not burst (steam does not lift); the steam stands on the glyph as a cloud (a world mark) and scalds lightly",
+      "tier_small": "rock",
+      "tier_medium": "stagger",
+      "tier_great": "knockdown"
+    },
+    {
+      "subject": "earth",
+      "payload": "ice",
+      "name": "Permafrost",
+      "k": 3.161,
+      "tier_small": "stagger",
+      "tier_medium": "knockdown",
+      "tier_great": "fly"
+    },
+    {
+      "subject": "water",
+      "payload": "ice",
+      "name": "Freezing",
+      "k": 2.2345,
+      "tier_small": "stagger",
+      "tier_medium": "knockdown",
+      "tier_great": "fly"
+    },
+    {
+      "subject": "air",
+      "payload": "fire",
+      "name": "Firestorm",
+      "k": 4.142,
+      "tier_small": "knockdown",
+      "tier_medium": "fly",
+      "tier_great": "fly"
+    },
+    {
+      "subject": "fire",
+      "payload": "air",
+      "name": "Blastfire",
+      "k": 2.033,
+      "tier_small": "stagger",
+      "tier_medium": "knockdown",
+      "tier_great": "fly"
+    },
+    {
+      "subject": "telekinesis",
+      "payload": "earth",
+      "name": "Hurled Stone",
+      "k": 3.175,
+      "tier_small": "stagger",
+      "tier_medium": "knockdown",
+      "tier_great": "fly"
+    }
+  ]
+}

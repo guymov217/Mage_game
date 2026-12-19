@@ -1,5 +1,5 @@
 {
-  "_about": "Element interactions (אינטראקציות בין אלמנטים). In the world they come from material state (heat, wet, charge), not from this table: the table names what the physics should produce, gives the grammar a name for a subject+payload pair, and lists what the MVP must show. order: 'any' = either order makes the same thing; otherwise subject then payload.",
+  "_about": "Element interactions (אינטראקציות בין אלמנטים). In the world they come from material state (heat, wet, charge), not from this table: the table names what the physics should produce, gives the grammar a name for a subject+payload pair, and lists what the MVP must show. order: 'any' = either order makes the same thing; 'a_then_b' (or any other value) = only subject a then payload b makes it (the other order is another spell: \"הסדר קובע\").",
   "pairs": [
     {"a": "fire",  "b": "water",     "order": "any", "name": "Steam",      "mvp": true,  "result": "steam cloud: blinds like the smoke bomb, scalds lightly", "doc": "אינטראקציות בין אלמנטים"},
     {"a": "water", "b": "ice",       "order": "any", "name": "Freezing",   "mvp": true,  "result": "wet target freezes in place; puddle becomes a slide", "doc": "אינטראקציות בין אלמנטים"},
@@ -13,11 +13,16 @@
     {"a": "necromancy","b": "fire",  "order": "any", "name": "Pyre",       "mvp": false, "result": "burning skeletons that explode on contact", "doc": "אינטראקציות בין אלמנטים"},
     {"a": "psychic","b": "necromancy","order": "any","name": "Puppet",     "mvp": false, "result": "control a foe's corpse or severed limb", "doc": "אינטראקציות בין אלמנטים"},
     {"a": "levitation","b": "water", "order": "any", "name": "Floating Water","mvp": false,"result": "floating water orbs that shield and block bolts", "doc": "אינטראקציות בין אלמנטים"},
-    {"a": "lightning","b": "metal",  "order": "any", "name": "Conduction", "mvp": false, "result": "metal armour conducts: wearer takes x2", "doc": "אינטראקציות בין אלמנטים"}
+    {"a": "lightning","b": "metal",  "order": "any", "name": "Conduction", "mvp": false, "result": "metal armour conducts: wearer takes x2", "doc": "אינטראקציות בין אלמנטים"},
+    {"a": "blades","b": "fire",      "order": "a_then_b", "name": "Searing", "mvp": true, "result": "a cauterized cut: it does not bleed, the flesh round it burns and the robe catches fire (fire then blades is another spell: a fireball that bursts into burning blade shards)", "doc": "אסכולת הלהבים: צירופים (להב לוהט); אינטראקציות בין אלמנטים (אש + להבים)"},
+    {"a": "blades","b": "ice",       "order": "a_then_b", "name": "Frostbite", "mvp": true, "result": "a frozen cut: no bleeding while it stays frozen, the nearest joint locks, and a blunt blow on the limb shatters it (ice then blades is another spell: an ice shard with an edge)", "doc": "אסכולת הלהבים: צירופים (להב קפוא); אינטראקציות בין אלמנטים (קרח + להבים)"}
   ],
   "world": [
     {"what": "air on smoke or steam", "result": "the cloud disperses at once", "mvp": true},
-    {"what": "ice-frozen limb hit by blunt", "result": "the limb shatters into shards", "mvp": true}
+    {"what": "ice-frozen limb hit by blunt", "result": "the limb shatters into shards", "mvp": true},
+    {"what": "water on an open cut (water + blades)", "result": "the wet wound does not clot (bleeding x blades.wet_bleed_mult until it dries)", "mvp": false},
+    {"what": "fire on an open cut", "result": "the cut is seared shut: the bleeding stops and the flesh burns", "mvp": true},
+    {"what": "life on an open cut", "result": "the cut closes and a cracked bone mends (a severed limb is not rejoined)", "mvp": false}
   ],
   "order_rules": [
     {"subject": "air",  "payload": "fire", "name": "Firestorm", "result": "wind carrying flames: a wide fire cone that also pushes", "doc": "הסדר קובע"},
@@ -28,6 +33,7 @@
     "fire": "Fire", "water": "Water", "earth": "Stone", "air": "Wind", "ice": "Frost", "lightning": "Storm", "telekinesis": "Mind-Hand",
     "levitation": "Floating", "metal": "Iron", "psychic": "Dream", "shadow": "Shade", "necromancy": "Bone", "life": "Verdant", "blood": "Blood",
     "arcane": "Arcane", "time": "Hourglass", "gravity": "Gravity", "space": "Portal", "alchemy": "Alchemic", "size": "Giant", "illusion": "Phantom",
-    "sound": "Thunder", "nature": "Thorn", "light": "Radiant", "animation": "Animate", "beasts": "Feral", "chaos": "Chaos"
+    "sound": "Thunder", "nature": "Thorn", "light": "Radiant", "animation": "Animate", "beasts": "Feral", "chaos": "Chaos",
+    "blades": "Razor"
   }
 }
