@@ -41,7 +41,7 @@ GAME = {"fire": "Fire Snare", "water": "Water Snare", "earth": "Stone Snare", "a
 img = Image.new("RGB", (LW + TW * 8, 30 + (TH + CAP) * len(clips)), (18, 18, 22))
 dr = ImageDraw.Draw(img)
 fb, fs, ft = ImageFont.truetype(FONTB, 20), ImageFont.truetype(FONT, 15), ImageFont.truetype(FONT, 14)
-dr.text((8, 6), "Runes in play: a medium rune, the foe steps on it. 8 frames from the step to 2 s after (cropped to the action). Push = change of his centre-of-mass speed (Razor: his shins).", font=fs, fill=(230, 230, 230))
+dr.text((8, 6), "Runes in play: a medium rune, the foe steps on it. 8 frames from the step to 2 s after (cropped to the action). Push = change of his centre-of-mass speed at the push.", font=fs, fill=(230, 230, 230))
 for r, c in enumerate(clips):
     y = 30 + r * (TH + CAP)
     for i, f in enumerate(c["sheet"][:8]):

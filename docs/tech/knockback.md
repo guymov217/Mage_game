@@ -260,7 +260,8 @@ his step at the ankles (the feet stop, the trunk pitches forward: face down) and
 shoot ahead: on his back); necromancy's `down` buckles the knees where he stands, blades' `shear` carries the shins along the spinning
 ring's tangent (he turns up to `twist_deg` 90 degrees and drops toward the cut leg); arcane's `ring_out` is flat at the knees (the legs go
 out, he falls toward the glyph) and sound's `away` flat at the chest (the trunk goes, he falls away from it). Ice stores its burst and
-applies it at release (`shatter_out`); an outside knockdown or fly tears him free first and the stored push is lost.
+applies it at release (`shatter_out`); an outside knockdown or fly tears him free first, and the stored push still lands on the frame
+he is torn free (fix round 2: DESIGN's "every rune pushes"; it was lost before).
 
 **Air's lift.** `knockback.vy_max` (4.5 m/s) caps every push's rise (about 1.03 m of trunk), so a straight-up rune could never be "the
 one that throws you high". The air rune alone has its own cap, `rune.air_vy_max` = 6.5 m/s, and launches at lift 0.8 (53 degrees): small /
@@ -637,37 +638,78 @@ the build is `scripts/spells/rune_trap.gd` (RuneTrap, one node per rune):
   of the glyph trips it (the caster and his side never do; a foot over it in a jump does not). Fighters by slot, no RNG.
 - **warn**: `rune.warning_s` (the 0.1 s beat); with a RuneFx the burst lands on the effect's own burst frame (`attach_fx`: the
   SpellFx's on_impact is the trap's burst), so the picture and the push are one frame.
-- **burst**: every body with a foot in the circle takes the rune: one blow per shin caught (`rune.leg_J[size]` x power, the school's
+- **carve**: a rune is never carved where its push could throw a man off the map (DESIGN's ledge rule): `clear_of_ledge` steps it
+  back toward the caster until no floor edge lies within `rune.ledge_clear_m` (rings of `rune.ledge_probe_dirs` rays every
+  `rune.ledge_step_m`), and while its push runs a part whose next step would leave the floor loses its outward speed (the lip).
+- **burst**: every body with a foot in the circle at the burst takes the rune (a foe who stepped out in the warning beat is let
+  through: the rune fires empty): one blow per shin caught (`rune.leg_J[size]` x power, the school's
   damage kind, `can_sever = false`) through HitQueue -> SpellHits -> Fighter.apply_hit (voxels off the feet and shins, never a part
-  off; the blades' depth capped at medium's blow), its statuses (one control at most, `rune.control_max_s`, the control immunity; a
-  Ward aimed down `rune.ward_status_k` as long), and its own push through `Knockback.rune_push` (the dir spec, k, `push_s`, the
-  zone share). The blows' own push is switched off (`Knockback.own_push`): the rune's push is the rune's.
-- **holds**: ice pins each shin where it stood for the root (1.5 s), then the crown shatters out low at the shins; telekinesis hangs him
-  by the gripped ankle (lifted `hang_m` in `tk_grip_s`, held still to 0.8 s), then throws him as one piece along the caster's carve aim.
-  An outside knockdown tears the root (no push); a hit on the hung foe drops him (the throw is lost).
+  off; the blades cut from outside the ring, `blades.rune_leg_k`), its statuses (one control at most, `rune.control_max_s`, the
+  control immunity; a Ward aimed down `rune.ward_status_k` as long; the clock runs once a physics frame however many runes wait,
+  and `RuneTrap.reset` clears it with the world), and its own push through `Knockback.rune_push` (the dir spec, k, `push_s`, the
+  zone share). The push lands once his blows have landed (HitQueue's `landed`; at most `ceil(blows / per tick) + 1` ticks), so the
+  chunks the blows cut fly with the body's speed before the push, not the push's. The blows' own push is switched off
+  (`Knockback.own_push`): the rune's push is the rune's. The tier is `tier_of(dv)` capped by `KnockbackModel.tier_cap`;
+  `tier_ref_k` is deliberately not applied to runes (DESIGN's rune tiers are the k column's own).
+- **zones**: a spread push puts `share` (`rune.at_share`, or the dir's own) of every part's correction on its zone (fire: the hem,
+  shins and thighs; water: the feet first, so the column visibly lifts him from below), the rest on the body; a stagger's step is
+  deferred to the end of the column so the step does not bend its direction.
+- **floor effects**: water leaves a puddle (`puddle_*` params: his grip x `puddle_friction` while a foot is in, soaked refreshed,
+  his parts wetted through Matter); earth leaves its spikes standing as real Breakables ("RuneSpike", a ring `spike_ring_k` x R,
+  never in the throw's sector or inside a body) for `spikes_stand`'s time, then they crumble. Both are on the floor, never on him
+  (`"on": "floor"`). Burning, soaked and limp are read: soaked wets his parts, limp is the shins' own lost voxels.
+- **holds**: ice pins each shin where it stood for the root (1.5 s) and pulls his trunk back to where it stood (`rune.root_hip_k`), so a
+  foe who keeps walking stays rooted (his feet stray 0.04 m, his trunk 0.02 m); then the crown shatters out low at the shins.
+  Telekinesis hangs him by the gripped ankle (lifted `hang_m` 0.45 m over `hang_rise_s` 0.45 s, turning slowly, held to 0.8 s), then
+  throws him as one piece along the caster's carve aim; a throw below DOWN stands him back up first. An outside knockdown tears the
+  root, and the crown still shatters out (the push lands, as DESIGN's rule "every rune pushes" asks); a hit on the hung foe drops
+  him (the throw is lost).
+- **the waiting glyph**: whenever there is a screen, RuneTrap draws a lit glyph for every school (`rune.look`: a segmented ring and
+  bars, the air's dashed and unlit, the others lit): it breathes while it waits, fades with distance to `far_floor` (never hidden),
+  goes white-hot and shrinks in the warning beat, and fades out `spent_s` after it fires.
 - **the look follows the mechanic**: `RuneFx.P.mech` (set by the trap at the burst from the hold he actually got): ice's frost crown
   shatters on the frame the root frees him; the telekinesis lens rises as high as the hand lifts him and lets go as it throws.
   Fire's pillar, water's geyser and the telekinesis lens rise under his feet inside the circle (`rune.burst_at_feet`), not at the
-  glyph's centre: the pillar climbs his robe, the geyser lifts him on its column; earth, air and ice stay on the glyph. The
+  glyph's centre: the pillar climbs his robe, the geyser lifts him on its column; since fix round 2 earth's spikes and ice's crown
+  do too (they erupted behind him); only air's gust stays on the glyph. The
   blades have no RuneFx yet (bible 4.5's TODO): the trap draws a placeholder ring that is seen at every range, and a ring of pale
   blades at the burst.
 
-Measured (tests/test_ordan_runes.gd, in the gate; a dummy wizard walks onto a medium rune on open ground, plain cast; push = the
-change of his centre of mass's speed over the push, the blades' of his shins; a spread push over its spread, along the column):
+Measured (tests/test_ordan_runes.gd, in the gate, after fix round 2 and the merge of knockback fix round 1; a dummy wizard walks onto
+a medium rune on open ground, plain cast; push = the change of his centre of mass's speed over the push (the blades' too, since
+fix round 2: the shins' speed read the cut, not the push), an impulse over the one tick it lands on (a standing man's support
+spring takes a stagger's heave back on the next), a spread push over its spread, along the column; the tier is checked on his body:
+a stagger steps his feet at least 0.15 m, a knockdown puts him down):
 
-| rune | push m/s | off its dir | rise m | travel m | turn | tier | hold s | leaves | leg voxels off |
-|---|---|---|---|---|---|---|---|---|---|
-| fire (pillar) | 0.46 | 13 deg | 0.12 | 0.03 | 3 deg | stagger | - | burning | 40 |
-| water (geyser) | 2.11 | 1 deg | 0.40 | 0.17 | 28 deg | knockdown | - | soaked | 22 |
-| earth (spikes) | 3.20 | 4 deg | 0.16 | 1.89 | 122 deg | knockdown | - | spikes_stand | 16 |
-| air (launch) | 4.91 | 7 deg | 0.61 | 3.44 | 75 deg | fly | - | airborne | 16 |
-| ice (root) | 1.61 | 5 deg | 0.06 | 0.50 | 5 deg | stagger | 1.51 | rooted | 77 |
-| telekinesis (hang, throw) | 3.28 | 4 deg | 0.33 | 2.34 | 104 deg | knockdown | 0.81 | hung | 15 |
-| blades (ring) | 7.25 (shins) | 6 deg | 0.08 | 0.41 | 48 deg | stagger | - | limp | 239 |
+| rune | push m/s | off its dir | rise m | travel m | tier | hold s | on the body |
+|---|---|---|---|---|---|---|---|
+| fire (pillar) | 0.43 | 15 deg | 0.07 | 0.45 | stagger | - | feet step 0.42 m; the push leads on the hem |
+| water (geyser) | 2.12 | 0 deg | 0.39 | 0.53 | knockdown | - | the feet lead the trunk upward by 1.84 m/s |
+| earth (spikes) | 3.25 | 2 deg | 0.14 | 1.99 | knockdown | - | 5 of 7 spikes stand after him |
+| air (launch) | 5.01 | 6 deg | 0.59 | 3.26 | fly | - | |
+| ice (root) | 1.19 | 4 deg | 0.07 | 0.49 | stagger | 1.51 | walking on through it: feet stray 0.04 m |
+| telekinesis (hang, throw) | 3.33 | 1 deg | 0.49 | 2.33 | knockdown | 0.81 | |
+| blades (ring) | 1.26 | 5 deg | 0.08 | 0.43 | stagger | - | turn 47 deg; 46 voxels off, the largest piece 46 voxels (0.05 kg) |
 
-Nothing severed in any run. Small < medium < great for every school (push; the blades by the turn: 33 / 46 / 180 deg), the small and
-great tiers are the table's; a Ward aimed down takes earth from 3.20 to 2.24 m/s (a tier lower) and halves ice's root (1.51 -> 0.76 s);
-the caster walks over his own glyph and it waits, the foe after him trips it; two runs in fresh worlds give the same numbers.
+Standing on it, by size (small / medium / great; every push within 25 deg of its dir, the tier the table's; leg voxels off):
+
+| rune | push m/s | tier | leg voxels |
+|---|---|---|---|
+| fire | 0.23 / 0.36 / 1.28 | rock / stagger / knockdown | 22 / 34 / 48 |
+| water | 0.49 / 2.08 / 5.39 | stagger / knockdown / fly | 21 / 34 / 49 |
+| earth | 1.91 / 3.21 / 4.65 | stagger / knockdown / fly | 19 / 32 / 48 |
+| air | 2.46 / 5.01 / 6.81 | knockdown / fly / fly | 20 / 34 / 48 |
+| ice | 0.78 / 1.56 / 2.75 | rock / stagger / knockdown | 56 / 79 / 89 |
+| telekinesis | 1.65 / 3.33 / 5.89 | stagger / knockdown / fly | 9 / 16 / 26 |
+| blades | 0.63 / 1.25 / 2.32 | rock / stagger / knockdown | 53 / 58 / 58 |
+
+Nothing severed in any run. A Ward aimed down takes earth to 1.95 m/s at 3 deg (a stagger) and halves ice's root (0.76 s); a foe who
+steps out in the warning beat leaves the rune empty; a torn root still pushes (torn at 0.50 s: 1.56 m/s, as the timed release); a
+rune carved 2 m from a ledge is moved back and the man thrown toward the edge stops 0.30 m short of it (one lip stop); the puddle
+holds his grip at x0.30 and wets his shins through; three runes waiting at once run the status clock 1.000 s in 120 steps; the
+caster walks over his own glyph and it waits, the foe after him trips it; two runs in fresh worlds give the same numbers.
+Known gap: the stagger heave of a small earth rune is real on the push's tick but the standing support spring takes it back on the
+next, so it does not show; Fighter's spring is not the runes' to change.
 The film: tests/runes_film.gd (not in the gate; the 7 runes in play from the side, captioned with the numbers measured on his body).
 Not built: the other 21 schools' own mechanics (portals, glass, the mirrored control...): they take their blows, statuses and push
 from the dir spec only; the spell executor that carves a rune from a drawn glyph (P3-2); payload runes.

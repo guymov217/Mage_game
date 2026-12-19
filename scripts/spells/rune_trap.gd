@@ -1351,23 +1351,24 @@ func _puddle_look() -> void:
 	add_child(disc)
 
 
-## One standing spike: a tapered stone point in the stone palette, tilted out (lit grey-brown, never near-black).
+## One standing spike: stacked stone blocks narrowing to the tip in the stone palette, tilted out (lit grey-brown, never near-black;
+## blocks, as everything in the game, never a smooth cone).
 func _spike_look(base: float, h: float, tilt: float, params: Dictionary) -> Node3D:
 	var root := Node3D.new()
-	var mi := MeshInstance3D.new()
-	var cm := CylinderMesh.new()
-	cm.top_radius = 0.0
-	cm.bottom_radius = base * sqrt(2.0)
-	cm.height = h
-	cm.radial_segments = 5
-	cm.rings = 1
-	mi.mesh = cm
+	root.rotation.x = tilt
 	var m := StandardMaterial3D.new()
 	var c: Array = params.spike_rgb
 	m.albedo_color = Color(c[0], c[1], c[2])
 	m.roughness = 1.0
-	mi.material_override = m
-	mi.rotation.x = tilt
-	mi.position = Vector3(0.0, h * 0.5 * cos(tilt), h * 0.5 * sin(tilt))
-	root.add_child(mi)
+	var n := int(look().spike_steps)
+	var sh := h / float(n)
+	for i in n:
+		var w := 2.0 * base * (1.0 - float(i) / float(n))
+		var mi := MeshInstance3D.new()
+		var bm := BoxMesh.new()
+		bm.size = Vector3(w, sh, w)
+		mi.mesh = bm
+		mi.material_override = m
+		mi.position = Vector3(0.0, (float(i) + 0.5) * sh, 0.0)
+		root.add_child(mi)
 	return root

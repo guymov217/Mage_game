@@ -24,10 +24,11 @@ const WHAT := {
 const SHEET_S := [0.0, 0.15, 0.35, 0.6, 0.9, 1.25, 1.65, 2.0]
 const AFTER_S := 2.6          # the clip runs on this long after the step (after the release for ice and telekinesis: 1.4)
 const AFTER_REL_S := 1.4
-const SIDE := {"x_m": 8.0, "up_m": 1.3, "back_m": -1.3, "look_up_m": 0.8, "fov": 50.0}
 const PHYS_HZ := 120.0
 
 var trap: RuneTrap = null
+var film := {}                # data/vfx_rune.json rune.lab film: the side camera, the key and rim lights on the dummy
+var lamps: Array[OmniLight3D] = []
 var fm := {}                  # this clip: {trip_pf, burst_pf, release_pf, com, vcom, shinv, yaw, sheet_i, legs0, down}
 
 
@@ -35,6 +36,17 @@ func _ready() -> void:
 	scene = "rune_reel"
 	super._ready()
 	Knockback.attach(self)
+	film = _rl.film
+	for k in ["key", "rim"]:
+		var L: Dictionary = film[k]
+		var o := OmniLight3D.new()
+		o.name = "Film" + k.capitalize()
+		o.light_color = Color(float(L.rgb[0]), float(L.rgb[1]), float(L.rgb[2]))
+		o.light_energy = float(L.energy)
+		o.omni_range = float(L.range_m)
+		o.set_meta("at", Vector3(float(L.at[0]), float(L.at[1]), float(L.at[2])))
+		add_child(o)
+		lamps.append(o)
 
 
 func _rreel() -> Array:
@@ -50,10 +62,11 @@ func _pose(c: Camera3D, which: String, m: Dictionary) -> void:
 		super._pose(c, which, m)
 		return
 	var o := rune_at()
-	var eye := o + Vector3(float(SIDE.x_m), float(SIDE.up_m), float(SIDE.back_m))
-	var look := o + Vector3(0.0, float(SIDE.look_up_m), float(SIDE.back_m))
+	var cam: Dictionary = film.cam
+	var eye := o + Vector3(float(cam.x_m), float(cam.up_m), float(cam.back_m))
+	var look := o + Vector3(0.0, float(cam.look_up_m), float(cam.back_m))
 	if not m.has("pose"):
-		m["pose"] = [Transform3D(Basis.looking_at(look - eye, Vector3.UP), eye), float(SIDE.fov)]
+		m["pose"] = [Transform3D(Basis.looking_at(look - eye, Vector3.UP), eye), float(cam.fov)]
 	c.transform = m.pose[0]
 	c.fov = float(m.pose[1])
 	director.feel._apply_camera()
@@ -63,7 +76,7 @@ func _begin(m: Dictionary) -> void:
 	super._begin(m)
 	trap = null
 	fm = {"trip_pf": -1, "burst_pf": -1, "release_pf": -1, "com": [], "vcom": [], "shinv": [], "yaw": [], "sheet_i": 0, "down": false,
-		"play_pf": -1, "said": false}
+		"play_pf": -1, "said": false, "push_i": -1}
 
 
 func _play(m: Dictionary) -> void:
@@ -91,6 +104,9 @@ func _play(m: Dictionary) -> void:
 	trap.tripped.connect(func(_t, _f): fm.trip_pf = Engine.get_physics_frames())
 	trap.burst.connect(func(_t, _i): fm.burst_pf = Engine.get_physics_frames())
 	trap.released.connect(func(_t, _f, _i): fm.release_pf = Engine.get_physics_frames())
+	trap.pushed.connect(func(_t, pf: Fighter, _r):
+		if pf == d.f:
+			fm.push_i = (fm.com as Array).size())
 	print("CUT in frame %d (%s)" % [_frames, m.name])
 
 
@@ -125,6 +141,9 @@ func _physics_process(_dt: float) -> void:
 
 func _process(dt: float) -> void:
 	super._process(dt)
+	if dummy != null and is_instance_valid(dummy) and dummy.f != null and is_instance_valid(dummy.f.torso):
+		for o in lamps:
+			o.global_position = dummy.f.torso.global_position + (o.get_meta("at") as Vector3)
 	if trap == null or int(fm.trip_pf) < 0:
 		return
 	var since := float(Engine.get_physics_frames() - int(fm.trip_pf)) / PHYS_HZ
@@ -191,7 +210,7 @@ func _legs_alive(f: Fighter) -> int:
 	return n
 
 
-## The push the body took (its centre of mass's change of velocity over the push; the blades': the shins'), its rise from
+## The push the body took (its centre of mass's change of velocity over the push, the blades' too), its rise from
 ## where he stood at the burst, travel, turn, tier, hold, statuses, leg voxels off, severed.
 func _measure() -> Dictionary:
 	var com: Array = fm.com
@@ -199,9 +218,11 @@ func _measure() -> Dictionary:
 	if int(fm.burst_pf) < 0 or com.size() < 4:
 		return out
 	var b := int(fm.burst_pf) - int(fm.trip_pf)
-	var p0 := (int(fm.release_pf) - int(fm.trip_pf) if int(fm.release_pf) >= 0 else b) - 1
+	# (the tick before the push, as the gate suite takes it: the trap's pushed signal, after its blows have landed)
+	var pt := int(fm.push_i) if int(fm.push_i) >= 1 else b
+	var p0 := (int(fm.release_pf) - int(fm.trip_pf) if int(fm.release_pf) >= 0 else pt) - 1
 	p0 = clampi(p0, 0, com.size() - 1)
-	var vs: Array = fm.shinv if trap.school == "blades" else fm.vcom
+	var vs: Array = fm.vcom
 	var spread := float((trap.row.knock as Dictionary).get("push_s", 0.0)) if int(fm.release_pf) < 0 else 0.0
 	var tr_t: GDScript = load("res://tests/test_ordan_runes.gd")
 	var dv: Vector3 = tr_t._push_dv(vs, p0, spread, tr_t._vertical(trap.spec))

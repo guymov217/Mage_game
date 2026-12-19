@@ -191,8 +191,8 @@
   "impl": true
  },
  "rune.burst_at_feet": {
-  "value": ["fire", "water", "telekinesis"],
-  "doc": "bible 4.5 / DESIGN \u05d4\u05e8\u05d5\u05e0\u05d5\u05ea: \u05db\u05dc \u05e8\u05d5\u05e0\u05d4 \u05d0\u05d7\u05e8\u05ea (the look matches the mechanic): in play (RuneTrap.attach_fx) these schools' bursts rise under the stepper's feet inside the circle, not at the glyph's centre: the pillar climbs his robe, the geyser lifts him on its column, the lens lifts what stands on it. The others stay on the glyph: earth's spikes and air's gust push out from its centre, ice's crown stands there and its crust closes round his feet",
+  "value": ["fire", "water", "telekinesis", "earth", "ice"],
+  "doc": "bible 4.5 / DESIGN \u05d4\u05e8\u05d5\u05e0\u05d5\u05ea: \u05db\u05dc \u05e8\u05d5\u05e0\u05d4 \u05d0\u05d7\u05e8\u05ea (the look matches the mechanic): in play (RuneTrap.attach_fx) these schools' bursts rise under the stepper's feet inside the circle, not at the glyph's centre: the pillar climbs his robe, the geyser lifts him on its column, the lens lifts what stands on it. Fix round 2 (findings 18, 20): earth's spikes now erupt round his feet (they erupted behind him, at the glyph's centre) and ice's crown stands on his feet, its crust closing round them (it stood at the centre while he stood rooted at the rim); only air's gust stays on the glyph and pushes out from its centre",
   "impl": true
  },
  "rune.hit": {
@@ -282,9 +282,10 @@
     1.4
    ],
    "rag": 0.35,
-   "foam": 0.14
+   "foam": 0.14,
+   "skin_gap": 0.3
   },
-  "doc": "bible 4.5 water = a geyser that falls back (2.2 water: a heavy dark body with a white crest, everything falls at g -9.8, never a clean white rim): the column shoots up in 7 frames, its crest breaks into a ragged crown of sheets, the column falls back under gravity and splashes in broken arcs; the jet flares from flare_k[0] to [1] x its radius as it climbs, its skin ragged (rag), foam streaks (foam: the share of blocks) ride up it band_speed rows a step",
+  "doc": "bible 4.5 water = a geyser that falls back (2.2 water: a heavy dark body with a white crest, everything falls at g -9.8, never a clean white rim): the column shoots up in 7 frames, its crest breaks into a ragged crown of sheets, the column falls back under gravity and splashes in broken arcs; the jet flares from flare_k[0] to [1] x its radius as it climbs, its skin ragged (rag), foam streaks (foam: the share of blocks) ride up it band_speed rows a step; fix round 2 (finding 17: the column read as a solid blue box): skin_gap of its body blocks (never crest or foam) are left out, so the jet is broken and the man inside it shows through",
   "impl": true
  },
  "rune.earth": {
@@ -311,12 +312,18 @@
    "flash_k": 2.5,
    "block_fill": 0.94,
    "jitter": 0.12,
+   "stone_rgb": [
+    0.58,
+    0.5,
+    0.42
+   ],
+   "stone_mix": 0.45,
    "seam_k": [
     1.05,
     0.9
    ]
   },
-  "doc": "bible 4.5 earth = spikes of stone (2.2 earth: dark shaded blocks bound by glowing seams, 90 deg stepped, heavy): each spike rises one voxel row a frame, its seams flash once (2 frames), it stands, then sinks back row by row as it crumbles; the seam core is seam_k x L (3-wide rows, 2-wide rows): only the gaps show it",
+  "doc": "bible 4.5 earth = spikes of stone (2.2 earth: dark shaded blocks bound by glowing seams, 90 deg stepped, heavy): each spike rises one voxel row a frame, its seams flash once (2 frames), it stands, then sinks back row by row as it crumbles; the seam core is seam_k x L (3-wide rows, 2-wide rows): only the gaps show it; fix round 2 (finding 20: the spikes read as dark crates): every block's shade is mixed stone_mix toward stone_rgb (the standing spikes' own colour, data/runes.json earth spike_rgb), a lit grey-brown",
   "impl": true
  },
  "rune.air": {
@@ -1473,6 +1480,43 @@
      "dist_m": 8.0
     }
    },
+   "film": {
+    "cam": {
+     "x_m": 4.6,
+     "up_m": 1.25,
+     "back_m": -0.9,
+     "look_up_m": 0.75,
+     "fov": 50.0
+    },
+    "key": {
+     "rgb": [
+      1.0,
+      0.93,
+      0.82
+     ],
+     "energy": 2.2,
+     "range_m": 7.0,
+     "at": [
+      2.6,
+      2.4,
+      1.4
+     ]
+    },
+    "rim": {
+     "rgb": [
+      0.62,
+      0.74,
+      1.0
+     ],
+     "energy": 2.6,
+     "range_m": 6.0,
+     "at": [
+      -1.8,
+      2.2,
+      -1.6
+     ]
+    }
+   },
    "caption": {
     "font": "res://art/fonts/Cinzel.ttf",
     "size": 36,
@@ -1481,7 +1525,7 @@
     "bottom_px": 40
    }
   },
-  "doc": "lab: the Rune lab's stage (the rune 5 m in front of the caster on his aim; the foe, the dummy wizard, walks onto it from beyond and trips it), its stills' beats, cameras and captions; the burst's push on him is the area HitEvent (rune.hit), plus the lab's stand-in for the launch and the lift until P3-2 and the knockback work wire the spell's own (per body part: air an upward and outward impulse in N s; telekinesis a smaller one, then gravity held off his parts x float_tk_g_k while the lens holds)",
+  "doc": "lab: the Rune lab's stage (the rune 5 m in front of the caster on his aim; the foe, the dummy wizard, walks onto it from beyond and trips it), its stills' beats, cameras and captions; the burst's push on him is the area HitEvent (rune.hit), plus the lab's stand-in for the launch and the lift until P3-2 and the knockback work wire the spell's own (per body part: air an upward and outward impulse in N s; telekinesis a smaller one, then gravity held off his parts x float_tk_g_k while the lens holds); film (tests/runes_film.gd; fix round 2, finding 22: the stage read too dark and far): the side camera x_m off the rune's line, the trap in the lower part of the frame, and two lights that follow the dummy (at: x toward the camera, up, z along his walk, from his trunk): a warm key from the camera's side and a cool rim from behind, so his body reads against the night",
   "impl": true
  }
 }

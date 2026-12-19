@@ -1203,6 +1203,8 @@ static func _water_d(p: Dictionary, S: Dictionary, pal: VfxPalette) -> Dictionar
 				solid.append(_cube(q, L, pal.color("water", "core"), float(W.e_crest), 0.0))
 			elif foam:
 				solid.append(_cube(q, L, pal.color("water", "accent"), float(W.e_band), 0.0))
+			elif _h(k, j, sd + 11) < float(W.skin_gap):
+				continue   # (a broken jet: the man inside shows through, never a solid blue box)
 			else:
 				solid.append(_cube(q, L, pal.color("water", "body") if j > rows / 2 else pal.color("water", "edge"), float(eb[0]) if j > rows / 2 else float(eb[1]), 1.0, 0.5))
 	# the crown: ragged rings of sheet thrown off the top as it peaks, falling (g) and gone as they land
@@ -1253,7 +1255,11 @@ static func _earth_d(p: Dictionary, S: Dictionary, pal: VfxPalette) -> Dictionar
 	var L := float(p.L)
 	var rows_r: Array = E.rows
 	var n := int(E.spikes)
-	var shades := [pal.color("earth", "body"), pal.color("earth", "accent"), pal.color("earth", "edge")]
+	# (the palette's dark shades mixed toward the standing spikes' lit stone: dark crates, not stone, otherwise)
+	var stone := Color(float(E.stone_rgb[0]), float(E.stone_rgb[1]), float(E.stone_rgb[2]))
+	var shades := []
+	for nm in ["body", "accent", "edge"]:
+		shades.append(pal.color("earth", nm).lerp(stone, float(E.stone_mix)))
 	var seam := pal.color("earth", "core")
 	var max_rows := int(rows_r[1])
 	var sink0 := float(max_rows + n) + float(E.hold)
