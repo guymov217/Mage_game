@@ -15,6 +15,7 @@ const ROWS := [["earth", "burst"], ["ice", "burst"], ["water", "burst"], ["earth
 
 var _sl: Dictionary = {}
 var _contact_seen := false
+var _aim_dy := 0.0                  # (a Bolt's aim moved down while it is cast: burst.solid_lab.bolt_aim_dy)
 
 
 func _ready() -> void:
@@ -86,14 +87,25 @@ func _play(m: Dictionary) -> void:
 		return
 	ms.played = true
 	var p: Array = m.play
+	_aim_dy = float(_sl.get("bolt_aim_dy", 0.0))
 	ms.fx = [play(String(p[0]), "bolt", int(p[1]), float(p[2]), String(p[3]), "body", p[4])]
+	_aim_dy = 0.0
+
+
+## The Bolts aim at his belly, under the wand arm he holds out toward the caster (at his chest they met the forearm
+## edge-on and glanced, as they should, but the reel shows a piece that lodges).
+func target_point(target: String) -> Vector3:
+	return super.target_point(target) + (Vector3(0.0, _aim_dy, 0.0) if target == "body" else Vector3.ZERO)
 
 
 func _on_contact(p: SolidPieces.Piece, info: Dictionary) -> void:
 	if _contact_seen or mi < 0 or mi >= moments.size() or not bool(info.get("body", false)):
 		return
 	_contact_seen = true
-	print("CONTACT frame %d (%s) %s %s" % [_frames, moments[mi].name, p.mat, p.outcome])
+	var part: VoxelPart = info.get("part")
+	var ang := rad_to_deg(acos(clampf((info.dir as Vector3).dot(-(info.normal as Vector3)), -1.0, 1.0)))
+	print("CONTACT frame %d (%s) %s %s on %s at %.0f deg, %.1f m/s" % [_frames, moments[mi].name, p.mat, p.outcome,
+		part.name if part != null else "?", ang, float(info.get("speed", 0.0))])
 
 
 func _end_moment() -> void:
