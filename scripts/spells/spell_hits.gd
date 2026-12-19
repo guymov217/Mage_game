@@ -8,6 +8,8 @@ extends RefCounted
 ##   burn (or heat > 0)  Fire.add_spot "fire" at the contact (Fire.tick, run by Matter, chars the robe, then the flesh, to bone)
 ##   cold (heat < 0)     VoxelPart.frozen_until + a "frost" spot + Fighter.slow (the sapphire's rule, match.gd:4546)
 ##   wet, heat, charge   written into Matter on the part (Matter owns what they do together: douse, steam, freeze...)
+## Every blow carries a "chip" block: the voxels it takes at the point of impact, by its damage, the element's way (HitChips:
+## before the blow the clothes' share, after it the chips; Guy's order "every hit takes voxels"; Fighter is not touched).
 ## Missiles are not hit here: they are Weapons and Combat computes their blows (task P3-2).
 ## Area hits (ev.radius_m > 0): ev.point is the centre; `area` gives each part its share as Throwables.blast does, and the
 ## blows go through HitQueue (at most one Fighter.apply_hit per fighter per physics step).
@@ -59,6 +61,7 @@ static func hit_dict(ev: HitEvent, part: VoxelPart, J := -1.0, face: Variant = n
 		h["blast_r"] = float(crater[0]) + float(crater[1]) * power
 		h["blast_power"] = power
 		h["blast_radius"] = ev.radius_m
+	h["chip"] = {"school": ev.school, "kind": ev.kind, "area": ev.radius_m > 0.0}   # (only Ordan's blows: HitChips)
 	if not ev.can_sever or not sever:
 		h["nosever"] = true   # (traps break but never sever; one spell severs at most one arm: Fighter.apply_hit)
 	return h
@@ -97,12 +100,14 @@ static func apply(ev: HitEvent, f: Fighter, part: VoxelPart, J := -1.0, face: Va
 		return {}
 	var h := hit_dict(ev, part, J, face, sever)
 	var res: Dictionary = {}
+	HitChips.before(f, part, h)   # (the clothes' share of the blow first: HitChips)
 	if float(h.impulse) > 0.0:
 		res = f.apply_hit(part, h)
 		if ev.radius_m > 0.0 and f.alive and (part == f.torso or part == f.head) and float(h.impulse) >= Tuning.f("spell.blast_shock_min_J"):
 			f.blast_shock(part, float(h.impulse))   # (the shock goes through the trunk and the skull: Throwables.blast)
 	var at: Vector3 = h.point
 	res["side"] = element_side(ev, f, part, at)
+	HitChips.after(f, part, h, res)   # (every hit takes voxels at the point of impact, the element's way: HitChips)
 	return res
 
 
