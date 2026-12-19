@@ -51,6 +51,8 @@ var slot := 0                    # his place in the duel (0: A, 1: B); the magis
 ## and the point the wand arm points at while a stroke is drawn (null: the calm stance).
 var move_world := Vector3.ZERO
 var aim_point: Variant = null
+## The hub's stride (docs/style/hud_hub.md B1: the Fighter's sprint pace, no fatigue): HubInput sets it while he walks the academy.
+var sprint := false
 var conduct: WandConduct      # his wand conducts the glyph while he draws (WandConduct: the hand's small motion, the thread)
 
 
@@ -338,11 +340,14 @@ func drive_input() -> Dictionary:
 	var local := Quaternion(Vector3.UP, f.yaw).inverse() * move_world
 	inp.mx = local.x
 	inp.mz = local.z
+	if sprint:
+		inp["sprint"] = true
 	# What a rune's control takes from him (data/runes.json statuses: takes): ice's root takes his step and his dodge.
 	var taken := RuneTrap.takes(f)
 	if taken.has("step"):
 		inp.mx = 0.0
 		inp.mz = 0.0
+		inp.erase("sprint")   # (a rooted wizard cannot sprint either: the rune's root is taken after his sprint)
 	if taken.has("dodge"):
 		inp.erase("jump")
 		inp.erase("dash")

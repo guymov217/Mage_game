@@ -5,6 +5,7 @@ extends Node
 ##   -- --test a,b,c    the physics gate: tests/runner.gd runs res://tests/test_*.gd whose names contain a, b or c
 ##   -- --probe name    res://tests/<name>.gd as a scene (shots, determinism hashes); quits 2 if it does not load
 ##   ORDAN_MAP=destruction_room   the destruction test room (docs/tech/destruction.md section 17) instead of the courtyard
+##   -- --hub           the academy hub (AcademySession: walk to the great hall to find a duel)
 ## Never builds Wrecksmith's Arena, Match, Hud or menus.
 
 func _ready() -> void:
@@ -29,6 +30,9 @@ func _ready() -> void:
 			get_tree().quit(2)
 			return
 		add_child(scr.new())
+		return
+	if args.has("--hub"):
+		AcademySession.start(self, DisplayServer.get_name() == "headless")
 		return
 	if OS.get_environment("ORDAN_MAP") == "destruction_room":
 		DestructionRoom.open(self, DisplayServer.get_name() == "headless")
