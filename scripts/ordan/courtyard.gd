@@ -28,7 +28,12 @@ var floor_body: StaticBody3D
 var perimeter: Array = []        # StaticBody3D
 var magister: MagisterCam        # the player's camera on the first wizard (build step 2; null until play())
 var caster: CasterInput          # and his mouse and keys
+var casting: Caster              # and what his strokes cast (build steps 3-4: recognizer + grammar; null until play())
 var debug_click := true          # build step 1's click on a column (off once a player draws with the buttons)
+var hud: OrdanHud                # the player's mana and focus (build step 7; no text)
+var lost_slot := -1              # the wizard whose round is lost ("הפסד באיבוד שתי הידיים"), -1 while it goes on
+
+signal round_lost(slot: int, why: String)
 
 
 ## The default scene (main.gd): the courtyard built under `parent`, with its two duellists.
@@ -46,7 +51,19 @@ static func open(parent: Node, headless_: bool) -> Courtyard:
 func play() -> void:
 	magister = MagisterCam.attach(wizards[0], true)
 	caster = CasterInput.attach(wizards[0], magister)
+	casting = Caster.attach(caster)
+	casting.hands_lost.connect(func(w: Wizard) -> void: lose(w.slot, "hands"))
+	hud = OrdanHud.attach(self, casting.pool)
 	debug_click = false
+
+
+## A wizard loses the round (both his hands gone: "שתי ידיים כרותות: הקוסם לא יכול להטיל, והוא מפסיד בסיבוב מיד").
+## The rounds and the best of three are a later step's; this records it and tells whoever listens.
+func lose(slot: int, why: String) -> void:
+	if lost_slot >= 0:
+		return
+	lost_slot = slot
+	round_lost.emit(slot, why)
 
 
 func build(headless_: bool) -> void:
