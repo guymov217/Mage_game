@@ -7,12 +7,16 @@ extends "res://tests/vfx_bolts.gd"
 ##   VFX_SCENE=rune_matrix  per school: rune_<school>_<carve|wait|trigger|burst|aftermath> (the 3/4 lab view) and the
 ##                          read: foe_wait, foe_burst (the foe's own eye), wait_8m (8 m off), caster_wait (the caster's
 ##                          magister camera, ~14 m); a GLYPH line per still: the glyph's size on the screen
-##   VFX_SCENE=rune_reel    (video) per school ~6 s: over the caster's shoulder the cast, carve, wait and the foe's walk;
-##                          a 2 s insert from the foe's eye for the trigger and the burst (hitstop, his camera's kick and
-##                          shake); back over the shoulder for his body's reaction and the aftermath; captioned with the
-##                          spell's name (one clip per run, ONLY=fire ... telekinesis, joined by tools/vfx_rune_edit.py)
+##   VFX_SCENE=rune_reel    (video) per school two takes of the same seeded rune: (1) over the caster's shoulder, his
+##                          back in the frame: the cast, the carve, the wait (a full breath), the foe's walk, the trigger,
+##                          the burst (hitstop) and his body's reaction, the aftermath; (2) a ~2 s replay from the foe's eye
+##                          (1.6 m high where he stood, his body not drawn) from his first step through the trigger and the
+##                          burst, his camera kicked and shaken (bible 6.2); its run-up is simulated with the 3D off (not
+##                          drawn, not kept). Captioned with the spell's name (ONLY=fire ... telekinesis, TAKE=shoulder or
+##                          pov for one take per run; joined by tools/vfx_rune_edit.py, every CUT in/out pair in order)
 ## Every scene writes rune_names.json (the names from the grammar's own builder) into SHOT_DIR, and prints per rune a COST
 ## line (its peak cubes, voxels, draw calls, lights, decals per beat; the overdraw at the foe's 12 m).
+## The stills' glyph sizes (the GLYPH lines) are also written to SHOT_DIR/rune_glyph.json for the matrix sheet's labels.
 ## ONLY=fire,ice: just these moments. SKIP_EXISTING=1: tiles already in SHOT_DIR are not shot again.
 ## The burst's blow is an area HitEvent through HitQueue (the game's path). The body's reaction (the launch, the lift, the
 ## heave, the recoil) is the lab's stand-in until P3-2 and the knockback work wire the spell's own: rune.lab react.
@@ -53,9 +57,14 @@ func _ready() -> void:
 			if cap_vp != null:
 				cap_vp.queue_free()
 				cap_vp = null
-			get_viewport().disable_3d = false
+			# (nothing before a take's CUT in is kept: the 3D is drawn from there on (_play, _video_step))
+			get_viewport().disable_3d = true
 			director.camera = cam
 			_captions()
+	# TAKE=shoulder or TAKE=pov: one take of the reel per run (shorter runs on a loaded machine)
+	var take := OS.get_environment("TAKE")
+	if take != "":
+		moments = moments.filter(func(m: Dictionary) -> bool: return bool(m.get("pov", false)) == (take == "pov"))
 	var only := OS.get_environment("ONLY")
 	if only != "":
 		var keep := []
@@ -114,9 +123,13 @@ func _matrix() -> Array:
 
 func _rreel() -> Array:
 	var out := []
+	var lb: Dictionary = _rl.labels
 	for sc: String in VfxData.arr("vfx.mvp_schools"):
+		var title := spell_name(sc, "rune", 1)
 		out.append({"name": sc, "setup": "dummy", "settle_s": float(_rl.settle_s), "school": sc, "cam": "rshoulder",
-			"cut_in": "play", "title": spell_name(sc, "rune", 1), "sub": String((_rl.labels as Dictionary).rshoulder)})
+			"cut_in": "play", "title": title, "sub": String(lb.rshoulder)})
+		out.append({"name": sc + "_pov", "setup": "dummy", "settle_s": float(_rl.settle_s), "school": sc, "cam": "foe_eye",
+			"pov": true, "title": title, "sub": String(lb.foe_eye)})
 	return out
 
 
@@ -154,6 +167,12 @@ func _begin(m: Dictionary) -> void:
 	ms["lifted"] = false
 	ms["react_t"] = -1.0
 	ms["cut"] = false
+	if video:
+		# (the foe's-eye replay: his body is where the camera stands; its run-up is simulated but not drawn)
+		var pov := bool(m.get("pov", false))
+		get_viewport().disable_3d = true
+		if dummy != null and is_instance_valid(dummy):
+			dummy.visible = not pov
 	if _cap_name != null:
 		_cap_name.text = String(m.get("title", ""))
 		_cap_sub.text = String(m.get("sub", ""))
@@ -167,8 +186,11 @@ func _play(m: Dictionary) -> void:
 	var fx := play(String(m.school), "rune", 1, 1.0, "", "rune", {"hold_frames": int(_rl.hold_frames), "surface": "stone"})
 	fx.set_meta("rune_feet", feet)
 	fx.set_meta("rune_auto", false)
+	if bool(m.get("pov", false)):
+		fx.view = "victim"
 	ms.fx = [fx]
 	if String(m.get("cut_in", "")) == "play":
+		get_viewport().disable_3d = false
 		print("CUT in frame %d (%s)" % [_frames, m.name])
 
 
@@ -316,6 +338,8 @@ func _over() -> bool:
 	if not video:
 		return super._over()
 	var r: RuneFx = ms.get("rune")
+	if bool(moments[mi].get("pov", false)):
+		return r != null and r.trig_f > 0 and _fx_f() >= r.trig_f + int(round(float((_rl.pov as Dictionary).after_s) * SpellFx.FPS))
 	if r == null or r.burst_f <= 0:
 		return false
 	return _fx_f() >= r.burst_f + RuneFx.burst_life(r.school, r.P, not r.grips.is_empty()) + int(_rl.after_hold_frames)
@@ -419,31 +443,16 @@ func _pose(c: Camera3D, which: String, m: Dictionary) -> void:
 	c.fov = fov
 
 
-## The video's cuts: over the caster's shoulder (the carve, the wait, the foe walking onto it), then the foe's POV insert
-## from the trigger for pov_s (his eye 1.6 m high where he stood, his body not drawn: the trigger's flare and the burst
-## in his face, his camera kicked and shaken, bible 6.2), then back over the caster's shoulder for his reaction and the
-## aftermath.
+## The foe's-eye replay goes on the air (the 3D drawn, CUT in) when he takes his first step onto the rune (at the
+## trigger at the latest); it ends pov.after_s after the trigger (_over).
 func _video_step(m: Dictionary) -> void:
 	var r: RuneFx = ms.get("rune")
-	var fx := _first_fx()
-	if r != null and not bool(ms.cut) and r.trig_f > 0:
-		ms.cut = true
-		m["cam"] = "foe_eye"
-		m.erase("pose")
-		dummy.visible = false
-		if fx != null:
-			fx.view = "victim"
-		_cap_sub.text = String((_rl.labels as Dictionary).foe_eye)
-		print("CAM foe_eye at frame %d" % _frames)
-	elif r != null and bool(ms.cut) and not bool(ms.get("back", false)) and _fx_f() >= r.trig_f + int(round(float(_rl.pov_s) * SpellFx.FPS)):
-		ms.back = true
-		m["cam"] = "rshoulder"
-		m.erase("pose")
-		dummy.visible = true
-		if fx != null:
-			fx.view = ""
-		_cap_sub.text = String((_rl.labels as Dictionary).rshoulder)
-		print("CAM rshoulder at frame %d" % _frames)
+	if bool(m.get("pov", false)) and not bool(ms.cut) and r != null and r.carved_f > 0:
+		var walking := dummy != null and is_instance_valid(dummy) and dummy.move_world.length() > 0.0
+		if walking or r.trig_f > 0:
+			ms.cut = true
+			get_viewport().disable_3d = false
+			print("CUT in frame %d (%s)" % [_frames, m.name])
 	super._video_step(m)
 
 
@@ -465,9 +474,27 @@ func _shoot(tile: String, crop: String) -> void:
 				lo = Vector2(minf(lo.x, s.x), minf(lo.y, s.y))
 				hi = Vector2(maxf(hi.x, s.x), maxf(hi.y, s.y))
 		var h := float(cap_vp.size.y)
+		_glyph_json(tile, {"w_px": int(hi.x - lo.x), "h_px": int(hi.y - lo.y), "h_pct": 100.0 * (hi.y - lo.y) / h,
+			"w_pct": 100.0 * (hi.x - lo.x) / float(cap_vp.size.x), "dist_m": cap_cam.global_position.distance_to(r.C)})
 		print("GLYPH %s w=%d px h=%d px (%.1f%% of the screen height, %.1f%% of its width) at %.1f m" % [tile, int(hi.x - lo.x), int(hi.y - lo.y),
 			100.0 * (hi.y - lo.y) / h, 100.0 * (hi.x - lo.x) / float(cap_vp.size.x), cap_cam.global_position.distance_to(r.C)])
 	await super._shoot(tile, crop)
+
+
+## Adds a still's glyph size to SHOT_DIR/rune_glyph.json (kept across runs: ONLY= runs fill it school by school).
+func _glyph_json(tile: String, g: Dictionary) -> void:
+	if shot_dir == "":
+		return
+	var path := shot_dir.path_join("rune_glyph.json")
+	var all: Dictionary = {}
+	if FileAccess.file_exists(path):
+		var v: Variant = JSON.parse_string(FileAccess.get_file_as_string(path))
+		if v is Dictionary:
+			all = v
+	all[tile] = g
+	var fa := FileAccess.open(path, FileAccess.WRITE)
+	if fa != null:
+		fa.store_string(JSON.stringify(all, "  ", true))
 
 
 # ------------------------------------------------------------------------------------------------ the set

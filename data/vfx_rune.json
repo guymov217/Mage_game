@@ -408,8 +408,8 @@
    ],
    "rise": 5,
    "hold": 16,
-   "sink": 20,
-   "sink_ease": 2.0,
+   "sink": 22,
+   "sink_ease": 1.0,
    "inner_r_var": [
     0.5,
     1.0
@@ -458,7 +458,7 @@
    "flicker_amp": 0.2,
    "flicker_hz": 10.0
   },
-  "doc": "bible 4.5 fire = a pillar of tongues (2.2 fire: stepped tongues, a white core only at the base, dark smoke on top, flicker 8-12 Hz on 8 levels). Critic fix: each tongue is widest and brightest at about 30% of its height (2 cells between `wide`), one cell below and above, its bands body -> accent -> body -> edge up it (bands: the height shares) and pointed in M at the tip; energy capped so the base keeps its cube edges (core 2.25 = 1.5 x the body's 1.5, never 3x), the core 2 cells wide over the bottom 12% only. Rises in 5 frames, burns 16, then each tongue shortens from the top over 20 frames (eased: slow first). Smoke puffs leave the outer tongues' tips every 6 frames at 1.6 m/s up (damped, growing), live 24 frames, shrink out in quarter steps; wob_step/wob_tongue the stepped sway's phases"
+  "doc": "bible 4.5 fire = a pillar of tongues (2.2 fire: stepped tongues, a white core only at the base, dark smoke on top, flicker 8-12 Hz on 8 levels). Critic fix: each tongue is widest and brightest at about 30% of its height (2 cells between `wide`), one cell below and above, its bands body -> accent -> body -> edge up it (bands: the height shares) and pointed in M at the tip; energy capped so the base keeps its cube edges (core 2.25 = 1.5 x the body's 1.5, never 3x), the core 2 cells wide over the bottom 12% only. Rises in 5 frames, burns 16, then each tongue shortens from the top, row by row at an even pace, over 22 frames (no ease: an eased sink lost its last rows in 3 frames, a pop). Smoke puffs leave the outer tongues' tips every 6 frames at 1.6 m/s up (damped, growing), live 24 frames, shrink out in quarter steps; wob_step/wob_tongue the stepped sway's phases"
  },
  "rune.water": {
   "value": {
@@ -1771,11 +1771,11 @@
      "fov": 52.0
     },
     "rshoulder": {
-     "side_m": 0.6,
-     "up_m": 1.95,
-     "back_m": 1.2,
+     "side_m": 0.55,
+     "up_m": 2.0,
+     "back_m": 2.0,
      "look_up_m": 0.45,
-     "fov": 32.0
+     "fov": 30.0
     },
     "foe_eye": {
      "eye_h_m": 1.6,
@@ -1832,7 +1832,7 @@
    },
    "labels": {
     "rshoulder": "over the caster's shoulder",
-    "foe_eye": "the foe's eye (12 m from the caster)"
+    "foe_eye": "replay: the foe's eye (12 m from the caster)"
    },
    "set": {
     "sky_top": "#03050d",
@@ -1920,9 +1920,11 @@
     "k": 40.0,
     "c": 11.0
    },
-   "pov_s": 2.0
+   "pov": {
+    "after_s": 1.6
+   }
   },
-  "doc": "lab: the Rune lab's stage. The foe (the dummy wizard) stands on his duel spawn, duel.spawn_distance_m (12 m) from the caster; the rune is carved foe_start_m (1.5 m) in front of him on the caster's aim; it waits ~2.1 s (a full 2 s breath) and he steps onto it and trips it. Stills per beat (caps: [beat, frames after, camera]): rq the 3/4 lab view; foe_eye the foe's eye (1.6 m high, where he stands, pitched down to hold the rune and the caster; the dummy hidden for it); eye_8m an eye 1.6 m high 8 m from the rune on the caster's line (bible 4.5: readable within 8 m); caster_mag the caster's own magister camera (the rune ~14 m from it). The reel: over the caster's shoulder (rshoulder: a long lens, the rune ~15% of the frame's width) for the carve, the wait and the foe's walk; at the trigger a pov_s insert from the foe's eye (the foe_eye pose, his body not drawn; his camera kicked and shaken, bible 6.2); then back over the caster's shoulder for his reaction and the aftermath. The body's reaction until the knockback work lands (bible 6.1/6.4 stand-in): for s seconds after the burst every body part takes an extra up and outward acceleration (m/s2) against his support spring: air and telekinesis raise him 0.3-0.5 m (fall_s: off his feet first, Fighter.fall, so the accelerations lift the whole body), water and earth heave him, fire makes him recoil, ice barely moves him (the crust grips his boots); telekinesis lifts and holds him lift_m over where he stood while the lens holds (float_tk: a damped spring, k per s2 and c per s, his weight carried). set: the night academy round the lab (sky, halls and towers beyond the wall, columns by the lane, torches on the wall) react_watch_s: how long after the reaction's push the lab keeps measuring the trunk's rise (the REACT print).",
+  "doc": "lab: the Rune lab's stage. The foe (the dummy wizard) stands on his duel spawn, duel.spawn_distance_m (12 m) from the caster; the rune is carved foe_start_m (1.5 m) in front of him on the caster's aim; it waits ~2.1 s (a full 2 s breath) and he steps onto it and trips it. Stills per beat (caps: [beat, frames after, camera]): rq the 3/4 lab view; foe_eye the foe's eye (1.6 m high, where he stands, pitched down to hold the rune and the caster; the dummy hidden for it); eye_8m an eye 1.6 m high 8 m from the rune on the caster's line (bible 4.5: readable within 8 m); caster_mag the caster's own magister camera (the rune ~14 m from it). The reel: two takes of the same seeded rune. (1) Over the caster's shoulder (rshoulder: 2 m behind him and 0.55 m to his wand side, his back in the frame's lower corner, a 30 degree lens down the lane: the rune ~15% of the frame's width) for the whole spell: the carve, the wait, the foe's walk, the trigger, the burst and his body's reaction, the aftermath. (2) A replay from the foe's eye (the foe_eye pose, his body not drawn; his camera kicked and shaken, bible 6.2) from his first step onto the rune to pov.after_s after the trigger (~2 s in all); its run-up is simulated with the 3D off, so only the kept frames cost a render. The body's reaction until the knockback work lands (bible 6.1/6.4 stand-in): for s seconds after the burst every body part takes an extra up and outward acceleration (m/s2) against his support spring: air and telekinesis raise him 0.3-0.5 m (fall_s: off his feet first, Fighter.fall, so the accelerations lift the whole body), water and earth heave him, fire makes him recoil, ice barely moves him (the crust grips his boots); telekinesis lifts and holds him lift_m over where he stood while the lens holds (float_tk: a damped spring, k per s2 and c per s, his weight carried). set: the night academy round the lab (sky, halls and towers beyond the wall, columns by the lane, torches on the wall) react_watch_s: how long after the reaction's push the lab keeps measuring the trunk's rise (the REACT print).",
   "impl": true
  }
 }
