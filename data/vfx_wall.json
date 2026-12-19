@@ -27,10 +27,10 @@
   "wall.decal": {"value": {"fire": "scorch", "water": "wet", "earth": "cracks", "air": "swept", "ice": "frost", "telekinesis": "warp", "at_k": [-0.25, 0.25], "size_k": 0.9}, "doc": "bible 2.1 decal left behind: the skirt marks the floor along the base with the school's own decal (two, at these fractions of the wall's length from its middle: they move with its size)"},
 
   "wall.dress": {"value": {
-    "water": {"dust": ["#d3dfe8", "#a9bfcf"], "chunk": ["#9db6c8", "#d8e4ec"], "sheen": 1.0, "light_k": 1.0, "chunk_mix": [0.6, 0.4, 0.0]},
+    "water": {"dust": ["#d3dfe8", "#a9bfcf"], "chunk": ["#9db6c8", "#d8e4ec"], "sheen": 1.0, "light_k": 0.6, "chunk_mix": [0.6, 0.4, 0.0]},
     "ice": {"dust": ["#e8f3f9", "#c7dde9"], "chunk": ["#e1eef6", "#b9d4e4"], "sheen": 1.0, "light_k": 0.4, "chunk_mix": [0.5, 0.5, 0.0]},
     "earth": {"dust": ["#c2bcae", "#a39c8e"], "chunk": [], "sheen": 0.0, "light_k": 1.0},
-    "fire": {"dust": ["#7d766f", "#68625c"], "chunk": ["#8a6a52", "#6f5646"], "sheen": 0.0, "light_k": 1.0},
+    "fire": {"dust": ["#8e877f", "#7a746d"], "chunk": ["#8a6a52", "#6f5646"], "sheen": 0.0, "light_k": 1.0},
     "telekinesis": {"dust": ["#9a968f", "#85817a"], "chunk": [], "sheen": 0.0, "light_k": 1.0},
     "air": {"dust": ["#a8a296", "#8d8170"], "chunk": [], "sheen": 0.0, "light_k": 1.0},
     "dust_life_s": 0.42, "chunk_life_s": 0.5, "life_var": 0.2, "dust_gravity_y": -1.6, "dust_damping": 1.5, "shrink": 0.7, "heavy_g": -2.0},
@@ -43,30 +43,32 @@
     "hit_flare_frames": 6, "hit_frames": 26, "flare_k": 1.2, "flare_r_m": 0.55, "hole_r_m": 0.32,
     "flicker_amp": 0.2, "flicker_hz": 10.0, "flicker_levels": 7, "x_jitter": 0.3},
     "doc": "bible 4.4 / 2.2 fire wall: a curtain of tongues (tall voxel triangles, 3-8 M voxels at the base, five a metre so their bases overlap and their tips part, the broad lower part (below s_big of the height) drawn in L voxels and the taper and tip in M, leaning, re-rolled at 15 Hz) over a low bed of flame, seen through dimly (gaps between tongues and depth staggered over the wall's 0.3 m), bright at the bottom and dark at the top, shaded smoke above; damage lowers and guts it; a hit flares the tongues round it, then leaves a hole that heals"},
+  "wall.cracks": {"value": {"race_y_m": 0.95, "web_x_m": [-0.9, 0.9], "web_y_m": [0.25, 1.6], "spread_rad": 0.4, "turn_p": 0.5, "turn_deg": 45.0, "straight_turn_p": 0.2, "straight_turn_deg": 30.0, "face_z_m": 0.24, "size_k": 0.75},
+    "doc": "bible 4.4 the glowing crack lines a blow opens on earth and ice (and the race over the ice before it shatters): the race starts at mid-height on both faces, the 33% web is scattered over the face (x and y ranges), branches leave at even angles +- spread, a jagged crack (earth) turns 45 deg at turn_p per step, a straight one (ice) 30 deg at straight_turn_p; the M cubes sit face_z_m out on the struck face", "impl": true},
   "wall.water": {"value": {"ribbon_w": 3, "e_lip": 2.1, "lip_jitter_m": 0.025, "lip_rows": 3, "lip_fall_k": 0.25, "wobble_hz": 3.0, "wobble_k": 0.9, "deep_rows": 3, "ribbon_mix": 0.5,
-    "streak_mps": [1.1, 2.0], "streak_rows": [2, 4], "streak_gap_rows": [8, 17], "e_streak": 0.3, "streak_mix": 0.6, "sparkle_p": 0.35, "e_sparkle": 1.5,
+    "streak_mps": [1.1, 2.0], "streak_rows": [3, 7], "streak_gap_rows": [6, 14], "streak_tail_k": 0.75, "e_streak": 0.3, "streak_mix": 0.6, "sparkle_p": 0.35, "e_sparkle": 1.5,
     "state_thin": [0.0, 0.1, 0.22], "state_holes": [0, 2, 3], "state_hole_r_m": [0.0, 0.16, 0.24], "hole_x_k": 0.4, "hole_y_k": [0.3, 0.8], "hole_r_jitter": [0.8, 1.2], "hole_rag": 0.7, "rag_sectors": 12, "rim_foam_p": 0.35, "rim_light_p": 0.3, "lip_break": [0.0, 0.0, 0.35],
-    "foam_e": 0.8, "drips": 2, "drip_gap_k": 1.5, "drip_rows": 7, "drip_mps": 1.6,
+    "foam_e": 0.8, "drips": 2, "drip_gap_k": 1.5, "drip_rows": 7, "drip_mps": 1.6, "drip_tail_k": 0.4,
     "hit_frames": 30, "hit_hole_r_m": 0.36,
     "skirt": {"foam_rows": 2, "foam_out_m": 0.12, "e_foam": 0.7, "spray": 16, "spray_up_mps": [1.2, 2.4], "spray_out_mps": [0.2, 0.8], "spray_period_s": 0.55, "foam_keep": 0.7},
-    "g": 9.8, "slump_pow": 1.3, "wash_m": 1.0, "col_delay": 0.4, "col_share": 0.55, "curl_rows": 6, "curl_turn": [0.35, 1.25], "stand_lean_m": 0.15,
+    "g": 9.8, "slump_pow": 1.3, "wash_m": 1.0, "col_delay": 0.4, "col_jitter": 0.15, "curl_tip_rows": 2, "curl_tip_k": 1.5, "curl_foam_mix": 0.5, "lip_cool": 0.5, "drop_foam_p": 0.5, "col_share": 0.55, "curl_rows": 6, "curl_turn": [0.35, 1.25], "stand_lean_m": 0.15,
     "surge_rows": 2, "surge_thin_from": 0.75, "drop_every": 2, "drop_at": 0.3, "drop_up_mps": [0.2, 1.0], "drop_fwd_mps": [0.8, 2.0],
-    "puddle": {"decals": 3, "decal_k": 1.0, "film_m": [1.2, 0.45], "film_sat": 0.35, "film_rag": 0.3, "film_top_m": 0.02, "foam": 46, "foam_e": 0.6, "film_frames": 30, "foam_frames": 30}},
-    "doc": "bible 4.4 / 2.2 water wall: a falling sheet (shaded dark blue, darker and more saturated than ice) with a white foam lip at the top (emissive >= 8% bright accent, bible 2.3); lighter streaks fall down it, each a few rows long, at 1-2 m/s quantised to the row (bible 1.2), with a sparkle of a falling drop at some heads; darker and paler vertical ribbons, wobbling edges; a splash-and-drip skirt at its foot (white foam and spray voxels hopping up and falling back); damage thins the flow (cells torn out of the falling water, scrolling with it) and tears ragged holes with foam rims and drips running down from their lower edge; a hit punches a hole that refills from above; it collapses column by column into a wave: each column's top rows curl forward as a breaking foam lip while it slumps, droplets fly off, the front washes wash_m forward and leaves a puddle (the wet decal, a shaded low-saturation film and foam specks thinning out over a 30-frame beat)"},
+    "puddle": {"decals": 3, "decal_k": 1.0, "film_m": [1.2, 0.45], "film_grey": "#8fa2b4", "film_sat": 0.55, "centre_k": 0.55, "film_from": 0.5, "foam_from": 0.6, "foam_y_k": 0.3, "film_rag": 0.3, "film_top_m": 0.02, "foam": 46, "foam_e": 0.6, "film_frames": 30, "foam_frames": 30}},
+    "doc": "bible 4.4 / 2.2 water wall: a falling sheet (shaded dark blue, darker and more saturated than ice) with a white foam lip at the top (emissive >= 8% bright accent, bible 2.3); lighter streaks fall down it, each a few rows long, at 1-2 m/s quantised to the row (bible 1.2), brightest at the leading cell and fading up the tail (streak_tail_k), with a sparkle of a falling drop at some heads; darker and paler vertical ribbons, wobbling edges; a splash-and-drip skirt at its foot (white foam and spray voxels hopping up and falling back); damage thins the flow (cells torn out of the falling water, scrolling with it) and tears ragged holes with foam rims and drips running down from their lower edge; a hit punches a hole that refills from above; it collapses column by column into a wave (the falling columns keep the sheet's own cells: streaks, thinning and torn holes, never a plain slab): each column's top rows curl forward as a breaking foam lip while it slumps, droplets fly off, the front washes wash_m forward and leaves a puddle (the wet decal, a shaded low-saturation film and foam specks thinning out over a 30-frame beat)"},
 
   "wall.earth": {"value": {"model": "sp_wall_stone", "kind": "stone", "seg_m": 0.6, "art_h_m": 2.4, "box": [0.6, 2.4, 0.45], "hp_mul": 4.0,
     "lag_rows": [0, 1, 0, 2], "half_m": [0.2, 0.05], "seam_e": 1.3, "seam_flash_e": 3.2, "seam_flash_frames": 2, "branches": 2, "branch_vox": [3, 6],
     "chip_J": 30.0, "crack_branches": [3, 4], "crack_segs": [3, 6], "crack_frames_per_seg": 2, "crack_e": 1.6,
     "break_J": 70.0, "expire_J": 9.0, "fill_emission": 0.2, "seam_x_m": 0.12, "seam_turn_p": 0.3, "seam_above_m": 0.6, "branch_from_vox": 4, "branch_to_top_vox": 6,
     "heave": {"skip": 0.4, "out_k": [0.6, 1.4], "y_k": 0.15, "greys": ["#5f5b55", "#6f6b64"], "second_p": 0.25, "second_k": 0.7, "second_dark": 0.1},
-    "glow": {"frames": 14, "steps": 4, "e": [2.4, 0.5], "cool": "#c8622a", "per_piece": 6, "size_k": 0.9}},
+    "glow": {"frames": 26, "steps": 4, "e": [2.4, 0.5], "cool": "#c8622a", "per_piece": 10, "size_k": 0.9}},
     "doc": "bible 4.4 / 2.2 earth wall: the sp_wall_stone art (rough conjured stone, Breakable 'stone', real cover) in 0.6 m segments heaved up out of the floor a row at a time (segments lag a row or two: they heave, not slide), sunk to 1.9 m (gen_ordan_art: a lower wall stands sunk); glowing seams (the magic is in the cracks); it cracks progressively from the hits at 66/33% (glowing crack lines) and breaks into its Breakable chunks: the seams stay lit on the chunks that fly (cooling in steps from the core colour to a dull ember over glow frames, never a pop), grey dust bursts at the base, and the stone is lifted by a faint fill (fill_emission) so its key and fill read about 8-10 L* apart at night"},
   "wall.air": {"value": {"col_m": 0.15, "rise_mps": [2.2, 3.4], "period_m": 0.62, "dash": [0.18, 0.42], "sway_m": 0.05, "sway_k": 4.0, "sway_hz": 1.6,
-    "e_line": 0.45, "e_head": 0.6, "state_keep": [1.0, 0.84, 0.68], "state_dash_k": [1.0, 0.94, 0.85], "state_gaps": [0, 2, 3], "gap_r_m": [0.2, 0.3], "gap_rise_mps": 1.4, "gap_wobble_m": 0.08, "gap_bend_m": 0.06,
+    "e_line": 0.45, "e_head": 0.6, "state_keep": [1.0, 0.9, 0.8], "state_dash_k": [1.0, 0.96, 0.9], "state_gaps": [0, 2, 3], "gap_r_m": [0.2, 0.3], "gap_rise_mps": 1.4, "gap_wobble_m": 0.08, "gap_bend_m": 0.06,
     "hit_frames": 14, "bend_m": 0.3, "bend_r_m": 0.6, "burst_k": 1.6, "burst_up_m": 0.5, "spirals": 3, "spiral_gap_frames": 4, "spiral_r_m": [0.4, 1.7], "spiral_r_step": 0.25, "spiral_life_step_frames": 6, "spiral_roll": 1.1, "spiral_z_step_m": 0.05,
     "spiral_shrink_frames": 7, "spiral_end_spread": 0.35, "spiral_vox_m": 0.05, "spiral_streak": 2, "spiral_streak_k": 0.6, "spiral_stride": 2,
     "hit_ring": {"frames": 14, "r0_m": 0.1, "r1_m": 0.6, "at_m": 0.05},
-    "distort_r_m": 0.75, "distort_x_m": 0.6},
+    "distort_r_m": 0.75, "distort_x_m": 0.6, "gap_x_k": 0.8, "gap_r_jitter": [0.8, 1.2], "layer_z_k": 0.25, "head_k": 1.5},
     "doc": "bible 4.4 / 2.2 air wall: a curtain of thin vertical streaks (dashes, open lines only: CLAUDE.md air never closes a shape), swaying and rushing upward, mostly empty (coverage <= 25%), pale, no light, grit carried up, refraction behind it; damage keeps at least 60% of the streaks (state_keep) and shows as gaps that ride up the flow and ripple (the streaks bend round them), never as an empty wall; a hit bends the streaks away; it disperses as 3 gust spirals that open and turn (bible 4.4's 'rings' drawn as air's own open spirals, bolt pass 2): each voxel is drawn as a short streak of S cubes along its motion, never larger than an M voxel however wide the spiral, and shrinks to nothing over its own last frames (ends staggered over end_spread of the life), so nothing pops"},
 
   "wall.ice": {"value": {"model": "sp_wall_ice", "kind": "ice", "seg_m": 0.6, "art_h_m": 2.4, "box": [0.6, 2.4, 0.4], "hp_mul": 4.0,
@@ -94,8 +96,8 @@
     {"amount": 8, "life": 1.0, "matter": true, "extents": [1.2, 0.05, 0.1], "direction": [0, 1, 0], "spread": 20, "speed": [0.3, 0.6], "gravity": [0, 0.4, 0], "damping": 1.0, "colors": ["matter"], "mix": [0.0, 0.4, 0.6], "grow_s": 0.4, "shrink": 0.5}],
     "doc": "bible 4.4 rise skirt (fire): embers thrown up along the base, a puff of shaded smoke"},
   "wall.recipe.fire.idle": {"value": [
-    {"amount": 22, "life": 1.0, "one_shot": false, "extents": [1.2, 0.3, 0.12], "offset": [0, 0.5, 0], "direction": [0, 1, 0], "spread": 25, "speed": [0.4, 1.2], "gravity": [0, 0.9, 0], "damping": 2.0, "colors": ["body", "accent", "edge"], "energy": 2.0, "mix": [0.7, 0.3, 0.0], "flicker_hz": 10.0, "flicker_amp": 0.3}],
-    "doc": "bible 2.2 fire wall idle: embers rising off the curtain (g = +0.9, damping 2); the smoke is drawn in the wall itself"},
+    {"amount": 22, "life": 0.7, "one_shot": false, "hero": 1.0, "extents": [1.2, 0.3, 0.12], "offset": [0, 0.5, 0], "direction": [0, 1, 0], "spread": 25, "speed": [0.4, 1.2], "gravity": [0, 0.9, 0], "damping": 2.0, "colors": ["body", "accent", "edge"], "energy": 2.0, "mix": [0.7, 0.3, 0.0], "flicker_hz": 10.0, "flicker_amp": 0.3}],
+    "doc": "bible 2.2 fire wall idle: embers rising off the curtain (g = +0.9, damping 2); the smoke is drawn in the wall itself. Every wall idle stream stops at the break and its last voxels are gone inside the 60-frame collapse and tail (life x (1 + life_var) under 1 s, no L hero doubling): the clip ends when the break ends (fix round 2)"},
   "wall.recipe.fire.hit": {"value": [
     {"hero": 1.0, "amount": 20, "life": 0.5, "extents": [0.08, 0.08, 0.04], "spread": 60, "speed": [1.5, 4.0], "gravity": [0, 3.0, 0], "damping": 3.0, "stretch": 0.03, "colors": ["body", "accent", "edge"], "energy": 2.4, "mix": [0.5, 0.4, 0.1], "flicker_hz": 10.0, "flicker_amp": 0.3}],
     "doc": "bible 4.4 hit reaction (fire): a spray of embers back toward the blow"},
@@ -108,7 +110,7 @@
     {"amount": 12, "life": 0.25, "extents": [1.2, 0.02, 0.1], "direction": [0, 1, 0], "spread": 40, "speed": [1.0, 2.5], "gravity": [0, -9.8, 0], "colors": ["core"], "energy": 1.6, "mix": [0.7, 0.3, 0.0]}],
     "doc": "bible 4.4 rise skirt (water): a splash up along the base (heavy drops that fall, g = -9.8) and white foam specks"},
   "wall.recipe.water.idle": {"value": [
-    {"amount": 16, "life": 0.5, "one_shot": false, "matter": true, "sheen": 1.0, "extents": [1.2, 0.02, 0.12], "direction": [0, 1, 0], "spread": 40, "speed": [0.8, 1.8], "gravity": [0, -9.8, 0], "colors": ["body", "accent"], "mix": [0.6, 0.4, 0.0], "floor": true, "bounce": 0.1}],
+    {"amount": 16, "life": 0.5, "one_shot": false, "hero": 1.0, "matter": true, "sheen": 1.0, "extents": [1.2, 0.02, 0.12], "direction": [0, 1, 0], "spread": 40, "speed": [0.8, 1.8], "gravity": [0, -9.8, 0], "colors": ["body", "accent"], "mix": [0.6, 0.4, 0.0], "floor": true, "bounce": 0.1}],
     "doc": "bible 4.4 water wall idle: the splash-and-drip skirt where the sheet meets the floor"},
   "wall.recipe.water.hit": {"value": [
     {"hero": 1.0, "amount": 22, "life": 0.6, "matter": true, "sheen": 1.0, "extents": [0.08, 0.08, 0.04], "spread": 60, "speed": [2.0, 4.5], "gravity": [0, -9.8, 0], "colors": ["body", "accent"], "mix": [0.4, 0.4, 0.2], "floor": true, "bounce": 0.1},
@@ -127,13 +129,13 @@
     {"hero": 1.0, "amount": 14, "life": 0.8, "matter": true, "extents": [0.06, 0.06, 0.03], "spread": 55, "speed": [1.5, 3.5], "gravity": [0, -12.0, 0], "colors": ["body", "accent", "edge"], "mix": [0.4, 0.5, 0.1], "rot_step_deg": 90.0, "rot_step_s": 0.1, "floor": true, "bounce": 0.15}],
     "doc": "bible 4.4 hit reaction (earth): a dust puff off the struck face and grit knocked out of it (g = -12, 90 deg stepped tumble); the chunks are the Breakable's own"},
   "wall.recipe.earth.collapse": {"value": [
-    {"amount": 44, "life": 0.9, "hero": 1.0, "matter": true, "extents": [1.3, 0.15, 0.4], "offset": [0, 0.15, 0], "direction": [0, 0.4, 0], "spread": 85, "speed": [0.6, 1.6], "gravity": [0, -0.8, 0], "damping": 2.0, "colors": ["#c2bcae", "#a39c8e"], "mix": [0.0, 0.4, 0.6], "grow_s": 0.2, "shrink": 0.6}],
+    {"amount": 64, "life": 0.9, "hero": 1.0, "matter": true, "extents": [1.3, 0.15, 0.4], "offset": [0, 0.15, 0], "direction": [0, 0.4, 0], "spread": 85, "speed": [0.6, 1.6], "gravity": [0, -0.8, 0], "damping": 2.0, "colors": ["#cfc9bb", "#b2ab9c"], "mix": [0.0, 0.4, 0.6], "grow_s": 0.2, "shrink": 0.6}],
     "doc": "bible 4.4 earth breaks into Breakable chunks: a grey dust burst at the base (shaded, L* near 50 in the moonlight) that hugs the floor and settles inside the tail beat (the chunks are the Breakable's own pieces)"},
   "wall.recipe.air.skirt": {"value": [
     {"amount": 18, "life": 0.8, "matter": true, "extents": [1.2, 0.02, 0.1], "direction": [0, 0.3, 0], "spread": 85, "speed": [1.5, 3.5], "gravity": [0, -3.0, 0], "damping": 1.5, "colors": ["matter"], "mix": [0.6, 0.4, 0.0], "floor": true}],
     "doc": "bible 4.4 rise skirt (air): the floor's dust blown out from the base"},
   "wall.recipe.air.idle": {"value": [
-    {"amount": 12, "life": 0.6, "one_shot": false, "matter": true, "extents": [1.2, 0.9, 0.05], "offset": [0, 0.95, 0], "direction": [0, 1, 0], "spread": 10, "speed": [2.0, 3.5], "gravity": [0, 0, 0], "colors": ["#b3a993"], "mix": [1.0, 0.0, 0.0]}],
+    {"amount": 12, "life": 0.6, "one_shot": false, "hero": 1.0, "matter": true, "extents": [1.2, 0.9, 0.05], "offset": [0, 0.95, 0], "direction": [0, 1, 0], "spread": 10, "speed": [2.0, 3.5], "gravity": [0, 0, 0], "colors": ["#b3a993"], "mix": [1.0, 0.0, 0.0]}],
     "doc": "bible 2.2 air carries dust and grit: small pale specks (S, the moonlit floor dust) rushing up the curtain"},
   "wall.recipe.air.hit": {"value": [
     {"hero": 1.0, "amount": 12, "life": 0.18, "extents": [0.05, 0.05, 0.02], "spread": 70, "speed": [4.0, 7.0], "gravity": [0, 0, 0], "damping": 2.0, "stretch": 0.06, "colors": ["body", "edge"], "energy": 0.5, "mix": [1.0, 0.0, 0.0]}],
@@ -147,8 +149,8 @@
     {"amount": 6, "life": 0.4, "extents": [1.2, 0.05, 0.15], "direction": [0, 1, 0], "spread": 30, "speed": [0.2, 0.6], "gravity": [0, 0, 0], "colors": ["core"], "energy": 2.5, "mix": [1.0, 0.0, 0.0]}],
     "doc": "bible 4.4 rise skirt (ice): cold vapour that sinks (g = -0.6) and a few glints"},
   "wall.recipe.ice.idle": {"value": [
-    {"amount": 10, "life": 1.4, "one_shot": false, "extents": [1.2, 0.05, 0.2], "offset": [0, 0.08, 0], "direction": [0, -1, 0], "spread": 50, "speed": [0.0, 0.15], "gravity": [0, -0.6, 0], "colors": ["accent"], "energy": 0.3, "mix": [0.5, 0.5, 0.0]}],
-    "doc": "bible 2.2 ice idle: cold vapour sinking at the foot"},
+    {"amount": 10, "life": 0.7, "one_shot": false, "hero": 1.0, "extents": [1.2, 0.05, 0.2], "offset": [0, 0.08, 0], "direction": [0, -1, 0], "spread": 50, "speed": [0.0, 0.15], "gravity": [0, -0.6, 0], "colors": ["accent"], "energy": 0.3, "mix": [0.5, 0.5, 0.0]}],
+    "doc": "bible 2.2 ice idle: cold vapour sinking at the foot (gone inside the break and tail, as fire.idle)"},
   "wall.recipe.ice.hit": {"value": [
     {"hero": 1.0, "amount": 16, "life": 0.7, "extents": [0.08, 0.08, 0.04], "spread": 60, "speed": [2.0, 4.5], "gravity": [0, -9.8, 0], "stretch": 0.015, "colors": ["accent", "body", "matter"], "energy": 0.8, "mix": [0.3, 0.5, 0.2], "floor": true, "bounce": 0.1},
     {"hero": 1.0, "amount": 5, "life": 0.4, "extents": [0.08, 0.08, 0.04], "spread": 40, "speed": [0.2, 0.6], "gravity": [0, 0, 0], "colors": ["core"], "energy": 2.5, "mix": [1.0, 0.0, 0.0]}],
@@ -158,7 +160,7 @@
     {"amount": 12, "life": 0.8, "hero": 1.0, "extents": [1.2, 0.4, 0.2], "offset": [0, 0.4, 0], "direction": [0, -1, 0], "spread": 60, "speed": [0.0, 0.3], "gravity": [0, -0.6, 0], "colors": ["accent"], "energy": 0.35, "mix": [0.4, 0.6, 0.0]}],
     "doc": "bible 4.4 ice shatters: glints that hang and a frost cloud that sinks (the crisp shards themselves are the wall's own cubes, wall.ice.shards)"},
   "wall.recipe.telekinesis.skirt": {"value": [
-    {"amount": 10, "life": 2.2, "matter": true, "extents": [1.2, 0.02, 0.2], "direction": [0, 1, 0], "spread": 15, "speed": [0.2, 0.5], "gravity": [0, -9.8, 0], "gravity_delay": 1.6, "damping": 2.0, "colors": ["#5d5a55", "#77736b"], "mix": [0.0, 0.6, 0.4], "underglow": "body", "underglow_energy": 0.6, "floor": true}],
+    {"amount": 10, "life": 2.2, "hero": 1.0, "matter": true, "extents": [1.2, 0.02, 0.2], "direction": [0, 1, 0], "spread": 15, "speed": [0.2, 0.5], "gravity": [0, -9.8, 0], "gravity_delay": 1.6, "damping": 2.0, "colors": ["#5d5a55", "#77736b"], "mix": [0.0, 0.6, 0.4], "underglow": "body", "underglow_energy": 0.6, "floor": true}],
     "doc": "bible 2.2 telekinesis lifts debris: stones pulled up off the floor at the base, hanging (g = 0) with a violet underglow, then dropping"},
   "wall.recipe.telekinesis.hit": {"value": [
     {"hero": 1.0, "amount": 8, "life": 1.2, "matter": true, "extents": [0.1, 0.1, 0.04], "spread": 50, "speed": [0.3, 0.8], "gravity": [0, -9.8, 0], "gravity_delay": 0.8, "damping": 3.0, "colors": ["#5d5a55", "#77736b"], "mix": [0.0, 0.6, 0.4], "underglow": "body", "underglow_energy": 0.6, "floor": true}],

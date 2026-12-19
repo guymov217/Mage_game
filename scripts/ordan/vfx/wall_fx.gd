@@ -1171,7 +1171,6 @@ static func _water_d(p: Dictionary, S: Dictionary, pal: VfxPalette) -> Dictionar
 		return _water_break(p, S, pal, W)
 	var body := []
 	var L := float(p.L)
-	var H := float(p.H)
 	var v := float(p.v)
 	var vm := float(p.vm)
 	var st := int(S.state)
@@ -1179,9 +1178,59 @@ static func _water_d(p: Dictionary, S: Dictionary, pal: VfxPalette) -> Dictionar
 	var y_top := float(S.rows) * v
 	var core := pal.color("water", "core")
 	var accent := pal.color("water", "accent")
+	var holes := _water_holes(p, S, W)
+	var sheet := _water_sheet(p, S, pal, W, holes)
+	for i in sheet.size():
+		var x := (float(i) + 0.5) * v - L * 0.5
+		var colm: Dictionary = sheet[i]
+		for j: int in colm:
+			var ce: Array = colm[j]
+			var e := float(ce[1])
+			body.append(_cube(Vector3(x, (float(j) + 0.5) * v, 0.0), v, ce[0], e, 1.0 if e <= 0.0 else 0.0, 1.0))
+	# Drips running down from the lower edge of each torn hole (M voxels in front of the sheet).
+	for hl: Array in holes:
+		var y0 := float(hl[1]) - float(hl[2])
+		for k in int(W.drips):
+			var dx := snappedf(float(hl[0]) + (float(k) - float(int(W.drips) - 1) * 0.5) * v * float(W.drip_gap_k), vm)
+			var run_m := float(W.drip_rows) * v
+			var dy := fposmod(t * float(W.drip_mps) + _h(int(hl[3]), k, 87) * run_m, run_m)
+			for q in 2:
+				var y := y0 - dy - float(q) * vm
+				if y > vm and y < y_top:
+					body.append(_cube(Vector3(dx, y, -v * 0.5 - vm * 0.5), vm, core if q == 0 else accent, float(W.foam_e) * (1.0 - float(W.drip_tail_k) * float(q)), 0.0))
+	# The foam lip: rows of M voxels riding the top, white and ragged (water's bright accent, bible 2.3).
+	var top := y_top
+	if top > v:
+		var nl := int(round(L / vm))
+		for i in nl:
+			if _h(i, st, 21) < float((W.lip_break as Array)[st]):
+				continue
+			var x := (float(i) + 0.5) * vm - L * 0.5
+			for q in int(W.lip_rows):
+				var jy := (_h(i, int(S.step), q) - 0.5) * 2.0 * float(W.lip_jitter_m)
+				var y := top - vm * (float(q) - 0.5) + jy
+				body.append(_cube(Vector3(x, y, vm * 0.5), vm, core, float(W.e_lip) * (1.0 - float(W.lip_fall_k) * float(q)), 0.0))
+	# (the splash skirt rides in the sheet's own shape: two draws for all of it, bible 6.11)
+	body.append_array(_water_skirt(p, S, pal, W, 1.0))
+	return {"body": body, "over": [], "skirt": []}
+
+
+## (water) The falling sheet's cells, per column a {row: [colour, emission]} (a torn or thinned cell is missing): the hold
+## draws them flat, the collapse draws the same cells slumping and curling (so the water keeps its streaks, its thinning and
+## its torn holes while it falls, never a plain slab). Streaks fall at 1-2 m/s quantised to the row; each is brightest at
+## its leading (lowest) cell, where a drop may sparkle, and fades towards its tail (streak_tail_k), so the sheet reads as
+## falling water, not tiles.
+static func _water_sheet(p: Dictionary, S: Dictionary, pal: VfxPalette, W: Dictionary, holes: Array) -> Array:
+	var out := []
+	var L := float(p.L)
+	var v := float(p.v)
+	var st := int(S.state)
+	var t := float(S.t)
+	var y_top := float(S.rows) * v
+	var core := pal.color("water", "core")
+	var accent := pal.color("water", "accent")
 	var bodyc := pal.color("water", "body")
 	var deep := pal.color("water", "edge")
-	var holes := _water_holes(p, S, W)
 	var hits: Array = S.hits
 	var cols := int(p.cols)
 	var nr := int(p.rows)
@@ -1189,8 +1238,10 @@ static func _water_d(p: Dictionary, S: Dictionary, pal: VfxPalette) -> Dictionar
 	var sr: Array = W.streak_rows
 	var sg: Array = W.streak_gap_rows
 	var sm: Array = W.streak_mps
-	var drips := []
+	var broke := float(S.a) >= 0.0
 	for i in cols:
+		var colm := {}
+		out.append(colm)
 		var x := (float(i) + 0.5) * v - L * 0.5
 		var run := i / int(W.ribbon_w)
 		var ribbon := bodyc if run % 2 == 0 else bodyc.lerp(deep, float(W.ribbon_mix))
@@ -1202,7 +1253,7 @@ static func _water_d(p: Dictionary, S: Dictionary, pal: VfxPalette) -> Dictionar
 			var y := (float(j) + 0.5) * v
 			if y > y_top:
 				break
-			if (i == 0 or i == cols - 1) and sin(TAU * float(W.wobble_hz) * t + float(j) * float(W.wobble_k) + float(i)) < 0.0:
+			if not broke and (i == 0 or i == cols - 1) and sin(TAU * float(W.wobble_hz) * t + float(j) * float(W.wobble_k) + float(i)) < 0.0:
 				continue
 			# (damage thins the flow: cells torn out of the falling water, in 2x2 clumps that fall with it)
 			if thin > 0.0 and _h(i / 2, (j + off) / 2, 84) < thin:
@@ -1244,44 +1295,21 @@ static func _water_d(p: Dictionary, S: Dictionary, pal: VfxPalette) -> Dictionar
 					col = ribbon.lerp(accent, float(W.streak_mix))
 					e = float(W.e_streak)
 			elif q < slen:
-				col = ribbon.lerp(accent, float(W.streak_mix))
-				e = float(W.e_streak)
+				# (the streak: brightest at its leading cell, fading up its tail)
+				var fade := 1.0 - float(W.streak_tail_k) * float(q) / float(maxi(1, slen - 1))
+				col = ribbon.lerp(accent, float(W.streak_mix) * fade)
+				e = float(W.e_streak) * fade
 				if q == 0 and _h(i, (j + off) / per, 83) < float(W.sparkle_p):
 					# (a falling drop's sparkle at the streak's leading edge)
 					col = core
 					e = float(W.e_sparkle)
 			elif j < int(W.deep_rows):
 				col = deep
-			if _front(y, p, S) > 1.0:
+			if not broke and _front(y, p, S) > 1.0:
 				col = core
 				e = float(W.e_lip)
-			body.append(_cube(Vector3(x, y, 0.0), v, col, e, 1.0 if e <= 0.0 else 0.0, 1.0))
-	# Drips running down from the lower edge of each torn hole (M voxels in front of the sheet).
-	for hl: Array in holes:
-		var y0 := float(hl[1]) - float(hl[2])
-		for k in int(W.drips):
-			var dx := snappedf(float(hl[0]) + (float(k) - float(int(W.drips) - 1) * 0.5) * v * float(W.drip_gap_k), vm)
-			var run_m := float(W.drip_rows) * v
-			var dy := fposmod(t * float(W.drip_mps) + _h(int(hl[3]), k, 87) * run_m, run_m)
-			for q in 2:
-				var y := y0 - dy - float(q) * vm
-				if y > vm and y < y_top:
-					body.append(_cube(Vector3(dx, y, -v * 0.5 - vm * 0.5), vm, core if q == 0 else accent, float(W.foam_e) * (1.0 - 0.4 * float(q)), 0.0))
-	# The foam lip: rows of M voxels riding the top, white and ragged (water's bright accent, bible 2.3).
-	var top := y_top
-	if top > v:
-		var nl := int(round(L / vm))
-		for i in nl:
-			if _h(i, st, 21) < float((W.lip_break as Array)[st]):
-				continue
-			var x := (float(i) + 0.5) * vm - L * 0.5
-			for q in int(W.lip_rows):
-				var jy := (_h(i, int(S.step), q) - 0.5) * 2.0 * float(W.lip_jitter_m)
-				var y := top - vm * (float(q) - 0.5) + jy
-				body.append(_cube(Vector3(x, y, vm * 0.5), vm, core, float(W.e_lip) * (1.0 - float(W.lip_fall_k) * float(q)), 0.0))
-	# (the splash skirt rides in the sheet's own shape: two draws for all of it, bible 6.11)
-	body.append_array(_water_skirt(p, S, pal, W, 1.0))
-	return {"body": body, "over": [], "skirt": []}
+			colm[j] = [col, e]
+	return out
 
 
 ## (water) The torn holes of the damage state: [x, y, r, id], placed once per wall (seeded).
@@ -1369,9 +1397,12 @@ static func _water_break(p: Dictionary, S: Dictionary, pal: VfxPalette, W: Dicti
 	var ct: Array = W.curl_turn
 	var du: Array = W.drop_up_mps
 	var df: Array = W.drop_fwd_mps
+	# (the sheet keeps its streaks, its thinning and its torn holes as it falls: the same cells, slumping)
+	var sheet := _water_sheet(p, S, pal, W, _water_holes(p, S, W))
 	for i in cols:
 		var x := (float(i) + 0.5) * v - L * 0.5
-		var d0 := float(W.col_delay) * clampf(absf(x - bx) / L * 2.0, 0.0, 1.0) * (0.85 + 0.15 * _h(i, 0, 86))
+		var colm: Dictionary = sheet[i]
+		var d0 := float(W.col_delay) * clampf(absf(x - bx) / L * 2.0, 0.0, 1.0) * (1.0 - float(W.col_jitter) * (1.0 - _h(i, 0, 86)))
 		var c := clampf((u - d0) / float(W.col_share), 0.0, 1.0)
 		landed.append(c)
 		var ribbon := bodyc if (i / int(W.ribbon_w)) % 2 == 0 else bodyc.lerp(pal.color("water", "edge"), float(W.ribbon_mix))
@@ -1384,7 +1415,7 @@ static func _water_break(p: Dictionary, S: Dictionary, pal: VfxPalette, W: Dicti
 			var vf := lerpf(float(df[0]), float(df[1]), _h(i, 2, 87))
 			var y := tip0.y + vy * tau - 0.5 * float(W.g) * tau * tau
 			if y > vm * 0.5:
-				var foam := _h(i, 3, 87) < 0.5
+				var foam := _h(i, 3, 87) < float(W.drop_foam_p)
 				body.append(_cube(Vector3(snappedf(x, vm * 0.5), y, tip0.x - vf * tau), vm, core if foam else accent, float(W.foam_e) if foam else 0.0, 0.0 if foam else 1.0, 1.0))
 		if c >= 1.0:
 			continue
@@ -1404,18 +1435,30 @@ static func _water_break(p: Dictionary, S: Dictionary, pal: VfxPalette, W: Dicti
 		if stand <= 0:
 			continue
 		var nc := mini(int(W.curl_rows), stand)
+		# (the column shortens from the bottom: the rows it keeps are its upper ones, still streaked, still torn)
+		var shift := nr - stand
 		for j in stand - nc:
+			if not colm.has(j + shift):
+				continue
+			var ce: Array = colm[j + shift]
 			var y := (float(j) + 0.5) * v
-			body.append(_cube(Vector3(x, y, -float(W.stand_lean_m) * c * float(j) / float(stand)), v, ribbon, 0.0, 1.0, 1.0))
+			var e := float(ce[1])
+			body.append(_cube(Vector3(x, y, -float(W.stand_lean_m) * c * float(j) / float(stand)), v, ce[0], e, 1.0 if e <= 0.0 else 0.0, 1.0))
 		# ... and its top rows curl over forward as a breaking lip, foam at the tip
 		var pos := Vector2(-float(W.stand_lean_m) * c, (float(stand - nc) + 0.5) * v)
 		var turn := lerpf(float(ct[0]), float(ct[1]), c) * PI
 		for k in nc:
 			var ph := turn * (float(k) + 1.0) / float(nc)
 			pos += Vector2(-sin(ph), cos(ph)) * v
-			var tip := k >= nc - 2
-			var col := core if tip else (accent if k >= nc / 2 else ribbon)
-			body.append(_cube(Vector3(x, maxf(pos.y, v * 0.5), pos.x), v if not tip else vm * 1.5, col, float(W.e_lip) * (1.0 - 0.5 * c) if tip else 0.0, 0.0 if tip else 1.0, 1.0))
+			var tip := k >= nc - int(W.curl_tip_rows)
+			var src := stand - nc + k + shift
+			if not tip and not colm.has(src):
+				continue
+			var col: Color = core if tip else (colm[src] as Array)[0]
+			var ce := float(W.e_lip) * (1.0 - float(W.lip_cool) * c) if tip else float((colm[src] as Array)[1])
+			if not tip and k >= nc / 2:
+				col = col.lerp(accent, float(W.curl_foam_mix))
+			body.append(_cube(Vector3(x, maxf(pos.y, v * 0.5), pos.x), v if not tip else vm * float(W.curl_tip_k), col, ce, 1.0 if ce <= 0.0 else 0.0, 1.0))
 	# (one shape for the whole collapse: the wall keeps inside its six draw calls with the break's emitters, bible 6.11)
 	body.append_array(_water_puddle(p, S, pal, W, landed, a - cf))
 	body.append_array(_water_skirt(p, S, pal, W, 1.0 - clampf(u * 2.0, 0.0, 1.0)))
@@ -1448,12 +1491,12 @@ static func _water_puddle(p: Dictionary, S: Dictionary, pal: VfxPalette, W: Dict
 	var ok := clampf(pa / float(Pd.foam_frames), 0.0, 1.0)
 	if fk >= 1.0 and ok >= 1.0:
 		return out
-	var film := pal.color("water", "body").lerp(Color(0.2, 0.22, 0.25), float(Pd.film_sat))
+	var film := pal.color("water", "body").lerp(Color.html(String(Pd.film_grey)), float(Pd.film_sat))
 	var fm: Array = Pd.film_m
-	var cz := -float(W.wash_m) * 0.55
+	var cz := -float(W.wash_m) * float(Pd.centre_k)
 	var cols := landed.size()
 	for i in cols:
-		if float(landed[i]) < 0.5:
+		if float(landed[i]) < float(Pd.film_from):
 			continue
 		var x := (float(i) + 0.5) * v - L * 0.5
 		var nz := int(ceil(float(fm[1]) / v))
@@ -1467,11 +1510,11 @@ static func _water_puddle(p: Dictionary, S: Dictionary, pal: VfxPalette, W: Dict
 			out.append(_cube(Vector3(x, -v * 0.5 + float(Pd.film_top_m), z), v, film, 0.0, 1.0, 1.0))
 	for n in int(Pd.foam):
 		var i := int(_h(n, 0, 97) * float(cols - 1))
-		if float(landed[i]) < 0.6 or _h(n, 1, 97) < ok:
+		if float(landed[i]) < float(Pd.foam_from) or _h(n, 1, 97) < ok:
 			continue
 		var x := (float(i) + 0.5) * v - L * 0.5 + (_h(n, 2, 97) - 0.5) * v
 		var z := cz + (_h(n, 3, 97) - 0.5) * 2.0 * float(fm[1])
-		out.append(_cube(Vector3(snappedf(x, vm * 0.5), vm * 0.3, snappedf(z, vm * 0.5)), vm, pal.color("water", "core"), float(Pd.foam_e) * (1.0 - ok), 0.0))
+		out.append(_cube(Vector3(snappedf(x, vm * 0.5), vm * float(Pd.foam_y_k), snappedf(z, vm * 0.5)), vm, pal.color("water", "core"), float(Pd.foam_e) * (1.0 - ok), 0.0))
 	return out
 
 
@@ -1584,17 +1627,20 @@ static func _cracks(S: Dictionary, D: Dictionary, col: Color, vm: float, straigh
 	var target := int(segs_n[1]) if st >= 2 else int(segs_n[0])
 	var prev := int(segs_n[0]) if st >= 2 else 0
 	var starts := []
+	var C := dict("wall.cracks")
 	for h: Dictionary in S.hits:
 		if st == 0 and not race:
 			break
 		starts.append([float(h.x), float(h.y), float(h.z), float(h.age), int(h.i)])
 	if race:
-		starts.append([0.0, 0.95, -1.0, float(S.a), 99])
-		starts.append([0.0, 0.95, 1.0, float(S.a), 98])
+		starts.append([0.0, float(C.race_y_m), -1.0, float(S.a), 99])
+		starts.append([0.0, float(C.race_y_m), 1.0, float(S.a), 98])
 	if st >= 2 and D.has("web"):
 		var wr := _rng(int(S.seed), "web")
 		for q in int(D.web):
-			starts.append([wr.randf_range(-0.9, 0.9), wr.randf_range(0.25, 1.6), -1.0 if q % 2 == 0 else 1.0, float(S.state_age), 50 + q])
+			var wx: Array = C.web_x_m
+			var wy: Array = C.web_y_m
+			starts.append([wr.randf_range(float(wx[0]), float(wx[1])), wr.randf_range(float(wy[0]), float(wy[1])), -1.0 if q % 2 == 0 else 1.0, float(S.state_age), 50 + q])
 	for sp: Array in starts:
 		var r := _rng(int(S.seed), "crack", int(sp[4]))
 		var nb := r.randi_range(int(bn[0]), int(bn[1]))
@@ -1603,18 +1649,18 @@ static func _cracks(S: Dictionary, D: Dictionary, col: Color, vm: float, straigh
 		if race and int(sp[4]) >= 98:
 			shown = int(age / cfs) + 1
 		for b in nb:
-			var ang := TAU * float(b) / float(nb) + r.randf_range(-0.4, 0.4)
+			var ang := TAU * float(b) / float(nb) + r.randf_range(-float(C.spread_rad), float(C.spread_rad))
 			var pos := Vector2(float(sp[0]), float(sp[1]))
 			for s in shown:
-				if not straight and r.randf() < 0.5:
-					ang += PI * 0.25 * (1.0 if r.randf() < 0.5 else -1.0)
-				elif straight and r.randf() < 0.2:
-					ang += PI / 6.0 * (1.0 if r.randf() < 0.5 else -1.0)
+				if not straight and r.randf() < float(C.turn_p):
+					ang += deg_to_rad(float(C.turn_deg)) * (1.0 if r.randf() < 0.5 else -1.0)
+				elif straight and r.randf() < float(C.straight_turn_p):
+					ang += deg_to_rad(float(C.straight_turn_deg)) * (1.0 if r.randf() < 0.5 else -1.0)
 				for q in 2:
 					pos += Vector2(cos(ang), sin(ang)) * vm
 					if pos.y < vm * 0.5 or pos.y > float(p.H) or absf(pos.x) > float(p.L) * 0.5:
 						break
-					out.append(_cube(Vector3(snappedf(pos.x, vm * 0.5), snappedf(pos.y, vm * 0.5), float(sp[2]) * 0.24), vm * 0.75, col, float(D.crack_e), 0.0))
+					out.append(_cube(Vector3(snappedf(pos.x, vm * 0.5), snappedf(pos.y, vm * 0.5), float(sp[2]) * float(C.face_z_m)), vm * float(C.size_k), col, float(D.crack_e), 0.0))
 	return out
 
 
@@ -1644,8 +1690,9 @@ static func _air_d(p: Dictionary, S: Dictionary, pal: VfxPalette) -> Dictionary:
 	var gr: Array = A.gap_r_m
 	for q in int((A.state_gaps as Array)[st]):
 		var gy := fposmod(_h(q, 0, 55) * H + t * float(A.gap_rise_mps), H)
-		var gx := (_h(q, 1, 55) - 0.5) * L * 0.8 + sin(t * TAU * float(A.sway_hz) + float(q)) * float(A.gap_wobble_m)
-		gaps.append(Vector3(gx, gy, float(gr[mini(st - 1, gr.size() - 1)]) * (0.8 + 0.4 * _h(q, 2, 55))))
+		var gx := (_h(q, 1, 55) - 0.5) * L * float(A.gap_x_k) + sin(t * TAU * float(A.sway_hz) + float(q)) * float(A.gap_wobble_m)
+		var gj: Array = A.gap_r_jitter
+		gaps.append(Vector3(gx, gy, float(gr[mini(st - 1, gr.size() - 1)]) * lerpf(float(gj[0]), float(gj[1]), _h(q, 2, 55))))
 	for c in nc:
 		if _h(c, st, 51) > float((A.state_keep as Array)[st]):
 			continue
@@ -1653,7 +1700,7 @@ static func _air_d(p: Dictionary, S: Dictionary, pal: VfxPalette) -> Dictionary:
 		var spd := lerpf(float(A.rise_mps[0]), float(A.rise_mps[1]), _h(c, 0, 52))
 		var ph := _h(c, 0, 53) * period
 		var dash := lerpf(float(A.dash[0]), float(A.dash[1]), _h(c, 0, 54)) * dk
-		var z := (float(c % 2) * 2.0 - 1.0) * float(p.T) * 0.25
+		var z := (float(c % 2) * 2.0 - 1.0) * float(p.T) * float(A.layer_z_k)
 		var ny := int(H / vm)
 		for j in ny:
 			var y := (float(j) + 0.5) * vm
@@ -1684,7 +1731,7 @@ static func _air_d(p: Dictionary, S: Dictionary, pal: VfxPalette) -> Dictionary:
 			if u > 0.0:
 				x *= 1.0 + u * float(A.burst_k)
 				yy += u * float(A.burst_up_m) * (y / H)
-			var head := s > dash - vm * 1.5
+			var head := s > dash - vm * float(A.head_k)
 			body.append(_cube(Vector3(snappedf(x, vm * 0.5), yy, z), vm, core if head else (bodyc if j % 3 != 0 else edge),
 				(float(A.e_head) if head else float(A.e_line)) * _front(y, p, S), 0.0))
 	return {"body": body, "over": over, "skirt": []}

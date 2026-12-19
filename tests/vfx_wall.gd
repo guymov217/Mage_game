@@ -322,7 +322,7 @@ func _process(dt: float) -> void:
 
 
 ## (video) The clip runs until its break's exits are all gone (the wall's tail and every part it threw, the bolts and
-## their dust: no live effect), then cut.after_s more, then hold_s on the clean floor (fix round 1: every break's ending
+## their dust: nothing left drawn), then cut.after_s more, then hold_s on the clean floor (fix round 1: every break's ending
 ## shown, no dead tails); end_frames is only a safety cap.
 func _over() -> bool:
 	if not video:
@@ -330,7 +330,7 @@ func _over() -> bool:
 	if not bool(ms.played):
 		return false
 	var fx := _first_fx()
-	var clear := (fx == null or fx.done) and director.live() == 0
+	var clear := (fx == null or fx.done) and _nothing_drawn()
 	if clear or (fx != null and fx.f >= int(_wl.end_frames)):
 		if float(ms.t_end) < 0.0:
 			ms.t_end = t
@@ -338,6 +338,17 @@ func _over() -> bool:
 		var cu: Dictionary = _wl.cut
 		return t - float(ms.t_end) >= float(cu.after_s) + float(cu.hold_s)
 	return false
+
+
+## No effect still draws anything: every live effect (the bolts after their impact wait out their own end beat with
+## nothing on screen) has no part left and none pending (fix round 2: the clip is not held on an empty floor for them).
+func _nothing_drawn() -> bool:
+	for e: Variant in director.effects:
+		if e != null and is_instance_valid(e) and not (e as SpellFx).done:
+			var sf := e as SpellFx
+			if not sf.parts.is_empty() or not sf._pending.is_empty():
+				return false
+	return true
 
 
 func _end_moment() -> void:
