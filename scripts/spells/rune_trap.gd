@@ -320,6 +320,15 @@ func _trip(f: Fighter) -> void:
 	record["trip_t"] = age
 	if fx != null and is_instance_valid(fx) and fx.get("rune") != null:
 		fx.rune.feet_fn = func() -> Array: return feet_of(victim)
+		if school in RuneFx.arr("rune.burst_at_feet"):
+			# (the pillar, the geyser and the lens rise under his feet in the circle, not at the glyph's centre)
+			var pts := feet_of(f).filter(func(p): return _in_circle(p))
+			if not pts.is_empty():
+				var m := Vector3.ZERO
+				for p: Vector3 in pts:
+					m += p
+				m /= float(pts.size())
+				fx.rune.C = Vector3(m.x, (fx.rune.C as Vector3).y, m.z)
 		fx.rune.trip()
 	tripped.emit(self, f)
 

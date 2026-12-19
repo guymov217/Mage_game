@@ -190,6 +190,11 @@
   "doc": "bible 4.5 a rune nobody stepped on (spell.duration_s.rune): its line fades over 1 s (an energy fade, C1, never a pop) and the empty groove stays a few seconds",
   "impl": true
  },
+ "rune.burst_at_feet": {
+  "value": ["fire", "water", "telekinesis"],
+  "doc": "bible 4.5 / DESIGN \u05d4\u05e8\u05d5\u05e0\u05d5\u05ea: \u05db\u05dc \u05e8\u05d5\u05e0\u05d4 \u05d0\u05d7\u05e8\u05ea (the look matches the mechanic): in play (RuneTrap.attach_fx) these schools' bursts rise under the stepper's feet inside the circle, not at the glyph's centre: the pillar climbs his robe, the geyser lifts him on its column, the lens lifts what stands on it. The others stay on the glyph: earth's spikes and air's gust push out from its centre, ice's crown stands there and its crust closes round his feet",
+  "impl": true
+ },
  "rune.hit": {
   "value": {
    "J": 38.0,
