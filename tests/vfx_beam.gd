@@ -429,6 +429,7 @@ func _seg_over() -> bool:
 
 
 var _mana_out := false
+var _foe_centre := Vector2.ZERO
 
 
 func _sub_text(foe: bool) -> String:
@@ -528,6 +529,12 @@ func _shoot(tile: String, crop: String) -> void:
 		return
 	if tile.contains("_foe_") and fx != null:
 		var img := Image.load_from_file(shot_dir.path_join(tile + ".png"))
+		if tile.ends_with("_foe_strike"):
+			_foe_centre = centre
+		elif tile.ends_with("_foe_sustain") and _foe_centre != Vector2.ZERO:
+			# (beam fix round 2: the projected midpoint put the sustain crop on the empty sky; his camera and the beam's two
+			# ends are the strike's (the sweep holds on him), so the sustain is cropped in the strike's window)
+			centre = _foe_centre
 		if img != null:
 			var cp: Array = _bl.crop_px
 			var w := int(cp[0])
@@ -535,8 +542,10 @@ func _shoot(tile: String, crop: String) -> void:
 			var x := clampi(int(centre.x) - w / 2, 0, img.get_width() - w)
 			var y := clampi(int(centre.y) - h / 2, 0, img.get_height() - h)
 			img.get_region(Rect2i(x, y, w, h)).save_png(shot_dir.path_join(tile + "_crop.png"))
-	for pair: Array in [["_foe_sustain", "_foe_ref"], ["_sustain", "_ref"]]:
-		if tile.ends_with(String(pair[0])):
+	# (beam fix round 2: the foe's camera follows him, and he is pushed by the beam, so his reference frame no longer lines
+	# up with his sustain still and the diff measured the floor; the gate is taken from the fixed lab camera only)
+	for pair: Array in [["_sustain", "_ref"]]:
+		if tile.ends_with(String(pair[0])) and not tile.contains("_foe_"):
 			_measure(tile, tile.trim_suffix(String(pair[0])) + String(pair[1]), fx)
 			break
 

@@ -3,8 +3,8 @@
 
     python3 tools/vfx_beam_ladder.py <tiles dir> [<out dir>]
 
-For every school with beam_<school>_sustain.png and beam_<school>_ref.png (the same lab camera without the beam; also the
-foe's: _foe_sustain / _foe_ref), the beam's own pixels are those changed from the reference by more than the gate's
+For every school with beam_<school>_sustain.png and beam_<school>_ref.png (the same lab camera without the beam; not the
+foe's: his camera follows him and the beam pushes him, so his reference no longer lines up), the beam's own pixels are those changed from the reference by more than the gate's
 diff_min and inside the bible's mask (L* > mask_L, or chroma > mask_C with L* > mask_C_L; data/vfx_beam.json
 vfx.beam.gate). Prints per school the median L*, the share over L* 95 and the median colour, then the closest pairs of
 median colours (CIEDE76 and CIEDE2000) under normal vision and deutan, protan and tritan (Machado 2009, severity 1.0),
@@ -146,7 +146,7 @@ def cvd_sheet(tiles, out_path):
 
 def main():
     tiles = sys.argv[1]
-    res = {"lab": report(tiles, ""), "foe": report(tiles, "foe_")}
+    res = {"lab": report(tiles, "")}
     json.dump(res, open(os.path.join(tiles, "beam_ladder.json"), "w"), indent=1)
     if len(sys.argv) > 2:
         cvd_sheet(tiles, os.path.join(sys.argv[2], "spell_beam_cvd.png"))
