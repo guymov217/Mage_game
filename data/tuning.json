@@ -211,7 +211,7 @@
   "spell.payload_push_blast": {"value": 0.35, "impl": true, "doc": "הסדר קובע: a pushing payload bursts on contact (fire then air = a blast wave): radius x (1 + |push| x this)"},
   "combo.payload_share": {"value": 0.6, "impl": true, "doc": "מטריצת השילובים: the payload (glyph 2) acts at spell power x this; the subject (the body) deals its damage at full power"},
   "combo.double_power": {"value": 1.3, "impl": true, "doc": "מטריצת השילובים: a double (a school then itself) is this much stronger, and pays mana.payload_cost like any payload, so it is never more efficient than a mixed pair"},
-  "combo.tier_cost_control": {"value": 1.15, "impl": true, "doc": "מטריצת השילובים: the cost factor of a reaction that controls or leaves a lasting zone (data/interactions.json matrix tier control); plain tier 1.0"},
+  "combo.tier_cost_control": {"value": 1.15, "impl": true, "doc": "מטריצת השילובים כלל 11 (אושר על ידי גיא) ועלות קסם: the cost factor of a reaction that controls or leaves a lasting zone (data/interactions.json matrix tier control); plain tier 1.0; the base is the dearest drawn school"},
   "combo.max_zones_per_player": {"value": 2, "impl": true, "doc": "מטריצת השילובים: lasting zones (puddle, magma, mud, ice or glass floor, fire field, gravity well) per player, by the wall rule; the oldest goes"},
   "spell.arcane_payload_power": {"value": 1.2, "impl": true, "doc": "כל אלמנט הוא תכונה פיזיקלית: Arcane כמטען מגביר ומייצב (also: never backfires)"},
   "spell.raise_speed_mps": {"value": 9.0, "impl": true, "doc": "דוגמאות לקסמים משולבים: עמוד אבן שעולה מהקרקע ומעיף את מי שעליו"},

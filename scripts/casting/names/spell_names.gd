@@ -10,7 +10,8 @@ extends RefCounted
 ## Entries of i18n/spells/<code>.json (by the part's English):
 ##   a noun:      "text" or {"text", "g": m|f|n (agreeing languages), "of": its compound form (Turkish Mızrağı)}
 ##   a modifier:  "words" (placed by the rule's mod_place; German: a stem fused with the noun)
-##                {"m", "f", "n"?, "c"?}  an adjective that agrees with the noun (c: its combining form, огненно-)
+##                {"m", "f", "n"?, "c"?, "gen"?}  an adjective that agrees with the noun (c: its combining form, огненно-;
+##                                        gen: the school as a genitive noun, огня, for a pair_gen language's mixed pair)
 ##                {"post": "words"}       after the noun, whatever the language's default (Russian genitive: копьё хаоса)
 ##                {"pre": "words"}        before it
 ##                {"adj": "words"}        Turkish: an adjective, so the noun keeps its plain form (Gizemli Mızrak)
@@ -141,6 +142,7 @@ static func render(parts: Dictionary, code: String = "") -> String:
 	var main: Array = parts.get("main", [])
 	for i in main.size():
 		mods.append(_mod(String(main[i]), lex, r, g, agree, "" if i == 0 else _pair_join(r)))
+	_keep_pair_order(mods, main, lex, r)
 	if String(parts.get("third", "")) != "":
 		mods.append(_mod(String(parts["third"]), lex, r, g, agree, String(r.get("third_join", _pair_join(r)))))
 	var pre: Array = []
@@ -170,6 +172,27 @@ static func render(parts: Dictionary, code: String = "") -> String:
 	if String(r.get("case", "keep")) == "first" and out_s.length() > 0:
 		out_s = out_s.substr(0, 1).to_upper() + out_s.substr(1)
 	return out_s
+
+
+## The order rule ("מטריצת השילובים": the subject is the body, the payload the contact, and the order matters) must read in
+## every language. An unnamed pair whose one school word stands before the noun and the other after it would lose it
+## (Russian Fire-Chaos and Chaos-Fire would both be "огненное копьё хаоса"). Languages with pair_gen put both after the
+## noun then, in order, the adjective school in its genitive ("gen"): копьё огня и хаоса, копьё хаоса и огня.
+static func _keep_pair_order(mods: Array, main: Array, lex: Dictionary, r: Dictionary) -> void:
+	if not bool(r.get("pair_gen", false)) or main.size() != 2 or String(mods[0]["place"]) == String(mods[1]["place"]):
+		return
+	for i in 2:
+		var m: Dictionary = mods[i]
+		if String(m["place"]) == "post":
+			continue
+		var e: Variant = lex.get(String(main[i]), null)
+		var gen := ""
+		if e is Dictionary:
+			gen = String((e as Dictionary).get("gen", ""))
+		m["text"] = gen if gen != "" else MISSING_L + String(main[i]) + MISSING_R
+		m["place"] = "post"
+		m["kind"] = "noun"
+		m["comb"] = ""
 
 
 static func _pair_join(r: Dictionary) -> String:
