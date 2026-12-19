@@ -6,7 +6,7 @@
 Each run is <clips dir>/<run>.avi recorded with --write-movie and its log <run>.log. The lab prints "CUT in frame N (m)"
 at the wind-up, "CUT out frame M (m)" at the end and "CONTACT frame C (m) ..." at the moment's first contact with the
 dummy's body; it draws 3D only from burst.lab.rec_lead_s before the CUT in. Every moment is cut from its lead to its
-CUT out (in the lab's order: real time, slowed x4, then the 12 m duel view) and joined as H.264 (yuv420p, 30 fps)
+CUT out (each school and form in real time then slowed x4, then all of them from the 12 m duel view) and joined as H.264 (yuv420p, 30 fps)
 after a title card. The sheet: one row per school and form from the x4 slow clips: the frame before the contact, the
 contact, a few frames after, and the last frame (what stayed in him, what lies at his feet). Deterministic.
 """
@@ -74,9 +74,11 @@ def main(argv):
                 found[k] = (run, ins[k] - 1 - lead, outs[k] - 1, hits.get(k, 0) - 1 if k in hits else None)
     parts = [card(d, "title", "Spell matter is solid", ["stone, ice and water from a Burst and a Bolt meet the body:",
                                                         "they strike once, lodge in him, bounce off and rest, or splash",
-                                                        "real time and slowed x4 from the side, then the duel view at 12 m"], 3.0)]
-    for ps in PASSES:
-        for row, _t in ROWS:
+                                                        "each in real time and slowed x4 from the side, then all from the duel view at 12 m"], 3.0)]
+    # (each school and form in real time, then slowed x4, from the side; then every one again from the duel's 12 m)
+    order = [(row, ps) for row, _t in ROWS for ps in ("rt", "slow")] + [(row, "foe") for row, _t in ROWS]
+    for row, ps in order:
+        if True:
             k = "%s_%s" % (row, ps)
             if k not in found:
                 print("missing", k)

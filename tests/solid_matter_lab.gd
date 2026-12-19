@@ -77,7 +77,19 @@ func _solid_reel() -> Array:
 func _begin(m: Dictionary) -> void:
 	solid.clear()                   # (the last moment's pieces leave with its dummy)
 	_contact_seen = false
+	_behind_caster(String(m.get("cam", "")) != "sfoe")
 	super._begin(m)
+
+
+## The 12 m duel view stands where the stage's wall behind the caster is (its long wall 2.6 m behind him and the hall
+## beyond it): their walls and buildings are not drawn for that view (they are behind the camera; their torches still
+## light the stage), as the Burst lab hides the target row for its foe camera.
+func _behind_caster(show: bool) -> void:
+	var z0 := float(_st.caster_z) + float(_sl.foe.get("hide_beyond_m", 2.0))
+	for n: Node in get_children():
+		if n is Node3D and (n as Node3D).global_position.z > z0 and not n is Camera3D:
+			for g: Node in n.find_children("*", "GeometryInstance3D", true, false):
+				(g as GeometryInstance3D).visible = show
 
 
 ## Bursts through the Burst lab's own play; bolts the same way at the dummy's chest (the lab's play, form "bolt").
