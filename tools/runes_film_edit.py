@@ -35,8 +35,8 @@ graph = ";".join(chains) + ";" + "".join(labels) + f"concat=n={len(labels)}:v=1:
 subprocess.run(["ffmpeg", "-v", "error", "-y"] + inputs + ["-filter_complex", graph, "-map", "[v]", "-r", str(FPS), "-c:v", "libx264",
                 "-preset", "medium", "-crf", "20", "-pix_fmt", "yuv420p", "-movflags", "+faststart", out_mp4], check=True)
 
-TW, TH, LW, CAP = 360, 168, 300, 22
-CROP = "crop=1200:560:240:190"
+TW, TH, LW, CAP = 360, 168, 300, 22  # (TW:TH = the crop's 2.14)
+CROP = "crop=1600:747:0:90"  # (the 4.6 m side camera: the whole width, the sky and the caption trimmed)
 GAME = {"fire": "Fire Snare", "water": "Water Snare", "earth": "Stone Snare", "air": "Wind Snare", "ice": "Frost Snare", "telekinesis": "Mind-Hand Snare", "blades": "Razor Snare"}
 img = Image.new("RGB", (LW + TW * 8, 30 + (TH + CAP) * len(clips)), (18, 18, 22))
 dr = ImageDraw.Draw(img)
