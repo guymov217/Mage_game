@@ -55,11 +55,13 @@ func _ready() -> void:
 				if only.is_empty() or key in only:
 					await _portrait(key)
 		"action":
-			for part in ["ink", "merge", "hit", "fold", "tome"]:
+			for part in ["ink", "merge", "hit", "fold", "tome", "clear", "shot"]:
 				if only.is_empty() or part in only:
 					await call("_action_" + part)
 		"tour":
 			await _tour(only)
+		"tour2":
+			await _tour2(only)
 		_:
 			push_error("unknown SHOT_MODE " + mode)
 	await _close()
@@ -162,8 +164,14 @@ func _cast(glyph: String, target: Vector3, ending := "bolt", wait_after := 0.0) 
 		m.yaw = atan2(facing.x, facing.z)
 		m.pitch = clampf(asin(facing.y), deg_to_rad(Tuning.f("camera.pitch_min_deg")), deg_to_rad(Tuning.f("camera.pitch_max_deg")))
 		m.place(0.0)
-	var drawn := StrokeSynth.new(hash(glyph + ending) & 0xffff).draw({"symbol": glyph, "ending": ending,
-			"noise": 0.4, "size": 0.25, "events": true, "hz": 120, "screen": get_viewport().get_visible_rect().size})
+	var drawn: Stroke
+	if glyph == "steam":
+		# A mixture: water then fire in one stroke (the storm's answer).
+		drawn = StrokeSynth.new(17).draw({"symbols": ["wave", "M"], "ending": ending, "noise": 0.25, "size": 0.23,
+				"speed": 1.2, "comma_s": 0.55, "events": true, "hz": 120, "screen": get_viewport().get_visible_rect().size})
+	else:
+		drawn = StrokeSynth.new(hash(glyph + ending) & 0xffff).draw({"symbol": glyph, "ending": ending,
+				"noise": 0.4, "size": 0.25, "events": true, "hz": 120, "screen": get_viewport().get_visible_rect().size})
 	pen.begin(pen.wand_hand())
 	var p := 1
 	while pen.drawing and pen.stroke_time() < drawn.released_at:
@@ -322,7 +330,7 @@ func _action_fold() -> void:
 			break
 	_hud(false)
 	for k in 3:
-		await _wait(1.0 if k == 0 else 0.8)
+		await _wait(0.3 if k == 0 else 0.45)
 		if is_instance_valid(f):
 			_frame(_bounds([f]), 30.0, 16.0, 1.3)
 			print("burning=", f.memory.get("burning", []).size(), " lost=", f.lost_fraction())
@@ -500,3 +508,229 @@ func _seg_moth() -> void:
 		await _wait(0.4)
 		await _cast("wave", mm.part_target("lantern") + Vector3(0, -0.36, 0.92), "bolt", 2.0)
 	await _segment_end()
+
+
+# ------------------------------------------------------------------------------------------------ second tour
+## The nine encounters the first tour left out: what each does to the caster, then its counter landing.
+const TOUR2 := ["star_grain", "mana_leech", "lantern_eater", "glyph_moth", "wandering_echo",
+		"devouring_cloud", "ink_whale", "mirror_double", "forgotten_lecturer"]
+
+
+func _tour2(only: PackedStringArray) -> void:
+	for seg: String in TOUR2:
+		if only.is_empty() or seg in only:
+			await call("_t2_" + seg)
+
+
+func _t2_star_grain() -> void:
+	await _scene("star_grain", "Chapter 5 - Star Grain: its orbit bends your shots")
+	var a := _first_alive()
+	if a == null:
+		return
+	CreatureDirector.Ordinary.fire(a)
+	_say("A fire bolt is pulled off course by the orbit")
+	await _cast("M", a.pos(), "bolt", 1.4)
+	_say("Arcane breaks the orbit...")
+	a = _first_alive()
+	if a != null:
+		await _cast("infinity", a.pos(), "bolt", 1.2)
+	_say("...and the shot flies true")
+	for i in 2:
+		a = _first_alive()
+		if a != null:
+			await _cast("M", a.pos(), "bolt", 1.0)
+	await _segment_end()
+
+
+func _t2_mana_leech() -> void:
+	await _scene("mana_leech", "Chapter 6 - Mana Leech: it latches onto the wand hand")
+	var a := _first_alive()
+	if a == null:
+		return
+	a.torso.global_position = d.wizard.f.hand_world(d.wizard.wand_side())
+	a.memory.leap_until = a.age + 0.5
+	await _wait(1.6)
+	_say("Stuck on the hand, it drinks mana and shakes the line")
+	await _wait(1.2)
+	_say("Burn it off with fire")
+	for i in 3:
+		a = _first_alive()
+		if a != null:
+			await _cast("M", a.pos(), "bolt", 1.0)
+	await _segment_end()
+
+
+func _t2_lantern_eater() -> void:
+	await _scene("lantern_eater", "Chapter 6 - Lantern Eater: it swallows the lights")
+	var a := _first_alive()
+	if a == null:
+		return
+	CreatureDirector.Ordinary.fire(a)
+	_say("Lights out: only its eyes remain")
+	await _wait(1.8)
+	_say("Light exposes the shadow...")
+	a = _first_alive()
+	if a != null:
+		await _cast("plus", a.pos(), "bolt", 1.0)
+	_say("...strike while it is stunned")
+	for i in 2:
+		a = _first_alive()
+		if a != null:
+			await _cast("M", a.pos(), "bolt", 0.9)
+	await _segment_end()
+
+
+func _t2_glyph_moth() -> void:
+	await _scene("glyph_moth", "Chapter 7 - Glyph Moths: they bite long lines")
+	_say("A slow, long stroke is eaten before it ends")
+	var pen := d.yard.caster
+	pen.begin(pen.wand_hand())
+	var center := get_viewport().get_visible_rect().size * 0.5
+	for i in 170:
+		if not pen.drawing:
+			break
+		pen.pen_to(center + Vector2(cos(i * 0.06), sin(i * 0.09)) * 140.0)
+		await get_tree().physics_frame
+	await _wait(0.6)
+	_say("Short glyphs are safe: scatter them with air")
+	for i in 4:
+		var a := _first_alive()
+		if a == null:
+			break
+		await _cast("spiral", a.pos(), "burst", 0.8)
+	await _segment_end()
+
+
+func _t2_wandering_echo() -> void:
+	await _scene("wandering_echo", "Chapter 7 - Wandering Echo: it recasts your last spell")
+	var a := _first_alive()
+	if a == null:
+		return
+	_say("Cast at it, and a second later it casts the same spell back")
+	await _cast("M", a.pos(), "bolt", 2.4)
+	_say("Sound silences the echo")
+	for i in 2:
+		a = _first_alive()
+		if a != null:
+			await _cast("three_arcs", a.pos(), "bolt", 1.0)
+	await _segment_end()
+
+
+func _t2_devouring_cloud() -> void:
+	await _scene("devouring_cloud", "Boss - Devouring Cloud: it eats spells and throws lightning")
+	var a := _first_alive()
+	if a == null:
+		return
+	_say("Every spell it eats charges the storm")
+	for i in 640:
+		if d.finished or a.memory.get("hungry", false):
+			break
+		await get_tree().physics_frame
+	_say("Starved, it opens: water and fire together make steam")
+	await _cast("steam", a.pos(), "bolt", 2.0)
+	await _segment_end()
+
+
+func _t2_ink_whale() -> void:
+	await _scene("ink_whale", "Boss - Ink Whale: it swims under the floor in ink pools")
+	var a := _first_alive()
+	if a == null:
+		return
+	await _wait(1.0)
+	_say("Seal the pools with frost and flame...")
+	if a.memory.pools.size() > 0:
+		await _cast("triangle", a.memory.pools.back().global_position, "bolt", 1.4)
+	if not d.finished and a.memory.pools.size() > 1:
+		await _cast("M", a.memory.pools[1].global_position, "bolt", 1.6)
+	_say("...it surfaces at the last opening: strike")
+	for i in 400:
+		if d.finished or a.memory.get("mode", "") == "breach":
+			break
+		await get_tree().physics_frame
+	if not d.finished:
+		await _cast("square", a.part_target("eye_near"), "bolt", 1.4)
+	await _segment_end()
+
+
+func _t2_mirror_double() -> void:
+	await _scene("mirror_double", "Boss - Mirror Double: your own reflection, casting your spells")
+	var a := _first_alive()
+	if a == null:
+		return
+	_say("Cast fire, and the reflection casts your fire back")
+	await _cast("M", a.pos(), "bolt", 2.0)
+	_say("Change your rhythm: water, then ice")
+	a = _first_alive()
+	if a != null:
+		await _cast("wave", a.pos(), "bolt", 1.0)
+	a = _first_alive()
+	if a != null:
+		await _cast("triangle", a.pos(), "bolt", 1.2)
+	await _segment_end()
+
+
+func _t2_forgotten_lecturer() -> void:
+	await _scene("forgotten_lecturer", "Boss - Forgotten Lecturer: copy the symbol on the board")
+	for glyph: String in ["M", "square"]:
+		var a := _first_alive()
+		if a == null or d.finished:
+			break
+		_say("The lecturer chalks a symbol: draw it before it is finished")
+		for i in 640:
+			if d.finished or a.telegraph > 0.0:
+				break
+			await get_tree().physics_frame
+		await _cast(glyph, a.pos(), "bolt", 1.2)
+	await _segment_end()
+
+
+func _action_clear() -> void:
+	# 6. The kill plays first; the Clear panel waits, then sits in the lower third.
+	await _open("mirror_shard")
+	await _wait(0.4)
+	var a: Creature = d.active[0]
+	a.stagger = 30.0
+	_frame(_bounds([a]), 20.0, 12.0, 2.4)
+	for i in 12:
+		if d.finished or d.active.is_empty():
+			break
+		d.impact(d.active[0], "earth", "bolt", 1.0, d.active[0].pos(), Vector3.RIGHT)
+		await _wait(0.05)
+	await _wait(0.4)
+	await _shot("a6_kill_plays_first")
+	await _wait(1.8)
+	await _shot("a6_clear_panel_lower_third")
+
+
+func _action_shot() -> void:
+	# 7. A creature's stone lands where it touches the wizard (a shin), takes voxels there and lodges.
+	await _open("root_lurker")
+	await _wait(0.4)
+	var a: Creature = d.active[0]
+	a.stagger = 30.0
+	var shin: VoxelPart = null
+	for p: VoxelPart in d.wizard.f.parts:
+		if String(p.part_name).begins_with("shin"):
+			shin = p
+			break
+	var aim := shin.global_position
+	var front := d.wizard.f.torso.global_basis.z
+	var side := Vector3(front.x, 0.0, front.z).normalized().rotated(Vector3.UP, 0.5)
+	d.shoot_from(a, aim + side * 3.0, "earth", aim)
+	if cam == null:
+		cam = Camera3D.new()
+		cam.fov = 40.0
+		d.yard.add_child(cam)
+	var c := d.wizard.f.torso.global_position
+	cam.global_position = c + side.rotated(Vector3.UP, 0.6) * 2.6 + Vector3.UP * 0.2
+	cam.look_at(c - Vector3.UP * 0.45, Vector3.UP)
+	cam.current = true
+	_hud(false)
+	for i in 120:
+		await get_tree().physics_frame
+		if d.projectiles.lodged_on_wizard() > 0:
+			break
+	await _wait(0.08)
+	await _shot("a7_stone_hits_the_shin")
+	await _wait(0.5)
+	await _shot("a7_stone_lodged")

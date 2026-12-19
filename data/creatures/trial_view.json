@@ -11,5 +11,6 @@
   "collect_seed": {"value": 51617, "doc": "הבסטיארי הקסום: seed of the cue's noise (the same every run)", "impl": true},
   "collect_trim_db": {"value": -7.0, "doc": "הבסטיארי הקסום: cue trim against the SFX bus, dB", "impl": true},
   "panel_delay_s": {"value": 1.75, "doc": "הבסטיארי הקסום: the Clear / Defeat panel waits this long after the end so the shatter, burn or fall is seen first", "impl": true},
+  "panel_top_y": {"value": 0.16, "doc": "הבסטיארי הקסום: top of the end panel when the remains lie low on the screen (under the title, off the remains)", "impl": true},
   "panel_y": {"value": 0.7, "doc": "הבסטיארי הקסום: top of the end panel as a share of the screen height (the lower third, away from the target)", "impl": true}
 }

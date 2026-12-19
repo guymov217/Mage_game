@@ -157,6 +157,6 @@ func test_a_defeated_page_keeps_burning_where_it_lies() -> void:
 	var burning: int = a.memory.burning.size()
 	t.check(burning > 0, "it was still alight when it fell (%d cells)" % burning)
 	await _steps(60)
-	t.check(not is_instance_valid(a) or a.visual.cell_count() < at_death,
+	t.check(is_instance_valid(a) and a.visual.cell_count() < at_death,
 			"the fire goes on eating the fallen page (%d -> %d cells)" % [at_death, a.visual.cell_count() if is_instance_valid(a) else 0])
 	await _close(d)

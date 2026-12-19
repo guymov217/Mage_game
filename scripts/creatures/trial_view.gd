@@ -182,6 +182,13 @@ func _paint() -> void:
 		if Time.get_ticks_msec() - _end_seen >= int(float(_view_cfg.panel_delay_s.value) * 1000.0):
 			var x := size.x * 0.5 - PANEL.x * 0.5
 			var y := size.y * float(_view_cfg.panel_y.value)
+			# Off whatever is left of the fight: remains low on the screen push the panel to the top.
+			var camera := get_viewport().get_camera_3d()
+			for dead in d.fallen:
+				if camera and is_instance_valid(dead) and not camera.is_position_behind(dead.pos()):
+					var at := camera.unproject_position(dead.pos())
+					if at.y > size.y * 0.45 and absf(at.x - size.x * 0.5) < PANEL.x:
+						y = size.y * float(_view_cfg.panel_top_y.value)
 			_ui.draw_rect(Rect2(Vector2(x, y), PANEL),INK)
 			_label(word("Clear" if d.victory else "Defeat"), Vector2(x,y+53),37,GOLD,PANEL.x)
 			_label("Enter   ·   "+word("Next" if d.victory else "Retry"),Vector2(x,y+98),21,WHITE,PANEL.x)

@@ -677,7 +677,6 @@ static func _burn(a: Creature) -> void:
 		a.visual.mark_paper(front,"burn")
 		a.visual.mark_paper(new_embers,"ember")
 		_scorch(a, new_embers)
-		a.director.flash(a.pos(),Color("ff9a2e"),a.extent.y)
 	m.burn_step = INF
 	for deadlines: Dictionary in [m.burning,m.charred]:
 		for time: float in deadlines.values():

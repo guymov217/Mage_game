@@ -16,7 +16,7 @@
   "flash_s": {"value": 0.18, "doc": "הבסטיארי הקסום: a creature impact flash is gone after this many seconds", "impl": true},
   "flash_sparks": {"value": 6, "doc": "הבסטיארי הקסום: sparks thrown by a creature impact flash", "impl": true},
   "flash_spark_reach": {"value": 1.6, "doc": "הבסטיארי הקסום: how far the sparks fly, in flash radii", "impl": true},
-  "flash_energy": {"value": 2.4, "doc": "הבסטיארי הקסום: emission of the impact flash", "impl": true},
+  "flash_energy": {"value": 1.3, "doc": "הבסטיארי הקסום: emission of the impact flash", "impl": true},
   "hostile_shard_kg": {"value": 0.34, "doc": "הבסטיארי הקסום: mass of a shard a creature shot lodges in the wizard when it carries no spell of its own (the middle cast size)", "impl": true},
   "lodged_size_m": {"value": [0.07, 0.1, 0.055], "doc": "הבסטיארי הקסום: drawn size of a lodged gravel grain (scaled by the cube root of its mass)", "impl": true},
   "lodged_glow": {"value": 0.18, "doc": "הבסטיארי הקסום: emission of lodged spell matter", "impl": true},

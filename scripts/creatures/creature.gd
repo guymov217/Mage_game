@@ -564,7 +564,10 @@ func erase_cells(keys: Array, scatter: bool = false, axis := Vector3.DOWN, schoo
 			if not scatter:
 				continue
 			var tint: Color = part.colors[index]
-			if school == "fire":
+			if school == "fire" and model_id.begins_with("foldling_"):
+				# Burnt paper crumbles to char and ash flakes (DESIGN palette), never clean paper.
+				tint = Art.FoldlingSurface.ASH if index % 3 else Art.FoldlingSurface.INKS.burn
+			elif school == "fire":
 				tint = tint.darkened(0.56)
 			elif school == "ice":
 				tint = tint.lerp(Color("b2f1ff"), 0.5)

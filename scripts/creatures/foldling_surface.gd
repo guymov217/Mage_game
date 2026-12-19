@@ -9,6 +9,7 @@ const KNOT_COUNT := KNOT_WIDTH*KNOT_WIDTH*KNOT_WIDTH
 # asymmetric, so the knot never reads as a checkerboard, a code or a face.
 const RUNE := ["......",".####.",".#..#.",".#.##.",".#....","......"]
 const SEAL := Color("ead9a0")
+const ASH := Color("6d6658")  # what burnt paper crumbles to (DESIGN palette: אפר)
 const BLACK := Color("1a1d33")
 # Damage codes on the R8 map. A fully white pixel is reserved for a hole.
 # Mark strengths (a mark only ever deepens) and the colours the folding surface draws them in;
