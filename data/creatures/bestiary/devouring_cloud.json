@@ -56,18 +56,23 @@
    "vapour": "#3e4656",
    "vapour_mid": "#58627a",
    "vapour_light": "#8a94a8",
-   "moon_rim": "#c4ccd8",
+   "moon_rim": "#d4ccd4",
    "rain": "#6a7a90",
-   "kernel": "#b8d0e0",
-   "kernel_core": "#7f9bb8",
-   "kernel_glow": "#d8e8f4",
+   "kernel": "#c8e0f0",
+   "kernel_core": "#547cac",
    "hail": "#cfdbe6",
    "steam": "#b4b8bc"
   },
-  "palette_note": "changed from the chapter1 model: the violet vortex and magenta arcs read as telekinesis, shadow and chaos; the cloud is now slate vapour with a pale hail kernel, and the only saturated colour on it is what it ate",
+  "palette_note": "changed from the chapter1 model: the violet vortex and magenta arcs read as telekinesis, shadow and chaos; the cloud is now slate vapour with a pale hail kernel, and the only saturated colour on it is what it ate; round 2 (critique 13): kernel_core #7f9bb8 was 10.6 from metal -> #547cac (27); the kernel's own glow is removed (no cold blue-white is 20 from arcane, air, metal, levitation and ice at once): the kernel is lit, not emissive, and reads by value (pale hail inside dark vapour); moon rim -> #d4ccd4 (16)",
   "magic_palette": {
-   "charge_nodes": "each stored charge is a glowing node in the colour of the school it ate (data/schools.json): the colour means that school",
+   "charge_nodes": "each stored charge is a node in the colour of the school it ate AND in that school's own sigil shape (a 0.35 m voxel glyph: fire's flame tongue, air's spiral, arcane's star, light's ray-burst, metal's hexagon...): air, arcane and light nodes are 11.5-13.9 apart in colour, so the shape says who fed it and the count says how much; the nodes face the camera",
    "discharge": "its returned bolts are real lightning spells: they wear lightning's colour because they are lightning"
+  },
+  "glow": [],
+  "glow_min_de76": {
+   "value": 20.0,
+   "doc": "הבסטיארי הקסום: הענן הבולע: התכנון המפורט (docs/bestiary/devouring_cloud.md section 1): emissive entries keep 20 from every reserved colour; the cloud has none of its own: its only light is what it ate",
+   "impl": true
   }
  },
  "body": {
@@ -148,7 +153,7 @@
    "doc": "הבסטיארי הקסום: הענן הבולע: התכנון המפורט (docs/bestiary/devouring_cloud.md section 3): vapour catches air: air spells push it twice as hard as their momentum (on top of the school factor)",
    "impl": true
   },
-  "note": "light for its size: a medium air bolt (24.8 N s) moves it 0.73 m/s (rock), a large air Burst disperses it; matter bolts mostly pass into it and are caught (they do not push it)"
+  "note": "135 kg, but only the struck puff takes a point push at once: it takes half (and flies out of the ring, swinging back on its spring, or is stripped if it passes 6 m/s) and the kernel takes the rest through the springs: kernel dv = 2.0 x J x k x 0.5 / 135. Air pushes vapour twice as hard (air_push_k). A caught solid gives the cloud its real momentum (inelastic capture, dv = J / 135): it is food, not a blow. A blast pushes all of it: dv = 7.0 x J x k x falloff / 135"
  },
  "motion": {
   "lift_m": {
@@ -476,8 +481,8 @@
    },
    "storm_fire": {
     "dur_s": {
-     "value": 0.15,
-     "doc": "הבסטיארי הקסום: הענן הבולע: התכנון המפורט (docs/bestiary/devouring_cloud.md section 3)",
+     "value": 0.45,
+     "doc": "הבסטיארי הקסום: הענן הבולע: התכנון המפורט (docs/bestiary/devouring_cloud.md section 4)",
      "impl": true
     },
     "driver": "a real lightning cast through the spell executor from the underbelly",
@@ -489,13 +494,17 @@
       ],
       [
        0.15,
+       "burst"
+      ],
+      [
+       0.45,
        "rest"
       ]
      ],
-     "doc": "הבסטיארי הקסום: הענן הבולע: התכנון המפורט (docs/bestiary/devouring_cloud.md section 3): [time s, pose]",
+     "doc": "הבסטיארי הקסום: הענן הבולע: התכנון המפורט (docs/bestiary/devouring_cloud.md section 4): [time s, pose]",
      "impl": true
     },
-    "secondary": "every node spent goes out; flash and clap"
+    "secondary": "every node spent goes out; flash and clap; follow-through: the underbelly kicks up 0.4 m and the puffs puff out (ring 1.3) and spring back over 0.3 s"
    },
    "hail_windup": {
     "dur_s": {
@@ -522,8 +531,8 @@
    },
    "hail_throw": {
     "dur_s": {
-     "value": 0.1,
-     "doc": "הבסטיארי הקסום: הענן הבולע: התכנון המפורט (docs/bestiary/devouring_cloud.md section 3)",
+     "value": 0.3,
+     "doc": "הבסטיארי הקסום: הענן הבולע: התכנון המפורט (docs/bestiary/devouring_cloud.md section 4)",
      "impl": true
     },
     "driver": "physics: the crusted solid is released at 14 m/s as a real body",
@@ -535,13 +544,17 @@
       ],
       [
        0.1,
+       "inhale"
+      ],
+      [
+       0.3,
        "rest"
       ]
      ],
-     "doc": "הבסטיארי הקסום: הענן הבולע: התכנון המפורט (docs/bestiary/devouring_cloud.md section 3): [time s, pose]",
+     "doc": "הבסטיארי הקסום: הענן הבולע: התכנון המפורט (docs/bestiary/devouring_cloud.md section 4): [time s, pose]",
      "impl": true
     },
-    "secondary": "a whoosh"
+    "secondary": "a whoosh; follow-through: the vortex whips round 0.5 rad the other way and a streamer of mist follows the stone out"
    },
    "downdraft_windup": {
     "dur_s": {
@@ -549,7 +562,7 @@
      "doc": "הבסטיארי הקסום: הענן הבולע: התכנון המפורט (docs/bestiary/devouring_cloud.md section 3)",
      "impl": true
     },
-    "driver": "keyed stoop over the target; the underbelly bulges down; a ring of rain darkens the floor 3 m across",
+    "driver": "keyed stoop over the target; the underbelly bulges down; a curtain of rain falls in a 3 m circle",
     "keys": {
      "value": [
       [
@@ -633,7 +646,7 @@
      "doc": "הבסטיארי הקסום: הענן הבולע: התכנון המפורט (docs/bestiary/devouring_cloud.md section 3): [time s, pose]",
      "impl": true
     },
-    "secondary": "debris swirls; a held charged orb within 7 m stretches toward it"
+    "secondary": "debris swirls; a held charged orb within 7 m stretches toward it on the wand tip and its aim line bends"
    },
    "chain_windup": {
     "dur_s": {
@@ -641,7 +654,7 @@
      "doc": "הבסטיארי הקסום: הענן הבולע: התכנון המפורט (docs/bestiary/devouring_cloud.md section 3)",
      "impl": true
     },
-    "driver": "keyed gather at full size; every node flares; three arcs crawl down to the floor at the targets' feet",
+    "driver": "keyed gather at full size; every node flares; three arcs crawl down toward the targets and a 1.6 m column of rising sparks stands at each target's feet",
     "keys": {
      "value": [
       [
@@ -713,7 +726,7 @@
      "doc": "הבסטיארי הקסום: הענן הבולע: התכנון המפורט (docs/bestiary/devouring_cloud.md section 3)",
      "impl": true
     },
-    "driver": "physics impulse on the struck puff + vapour voxels blown off on the far side",
+    "driver": "physics: the struck puff takes half the push and recoils out of the ring on its spring; a dimple puckers at the entry and mist bursts out of the far side; the kernel moves by the poise lines",
     "keys": {
      "value": [],
      "doc": "הבסטיארי הקסום: הענן הבולע: התכנון המפורט (docs/bestiary/devouring_cloud.md section 3): [time s, pose]",
@@ -798,7 +811,7 @@
      "doc": "הבסטיארי הקסום: הענן הבולע: התכנון המפורט (docs/bestiary/devouring_cloud.md section 3): [time s, pose]",
      "impl": true
     },
-    "secondary": "the nodes dim, the rim light thins, wisps fray; a low hollow drone; it drifts toward whoever is drawing"
+    "secondary": "the nodes dim, the rim light thins, wisps fray; a low hollow drone; it drifts toward whoever is drawing but stops 4 m short of him and never pulls (it begs, it does not steal)"
    },
    "phase_change": {
     "dur_s": {
@@ -894,7 +907,7 @@
     "impl": true
    },
    "damage": {
-    "text": "a real lightning Bolt through the spell executor, power 1 + 0.25 per stored charge (1.0-2.0); it arcs to a metal prop or a wet wizard within 1.5 m of its line; it spends all charges",
+    "text": "a real lightning Bolt through the spell executor, power 1 + 0.25 per stored charge (1.0-2.0); it jumps to a metal prop or to a wet wizard OTHER than its target within 1.5 m of its line; it spends all charges",
     "kind": "lightning",
     "J": {
      "value": 0.0,
@@ -907,11 +920,12 @@
     "note": "a lightning Bolt of power 1-2: rock to stagger by its own momentum"
    },
    "counters": [
-    "sidestep after the ladder stops tracking (0.3 s)",
+    "sidestep after the ladder stops tracking (0.3 s; 0.5 s when you are wet)",
     "earth's counter symbol within the deflect window",
     "Ward",
     "a Wall (it does not conduct)",
-    "cover"
+    "cover",
+    "dry off with fire"
    ],
    "cooldown_s": {
     "value": 4.0,
@@ -938,6 +952,20 @@
     "value": 0.3,
     "doc": "הבסטיארי הקסום: הענן הבולע: התכנון המפורט (docs/bestiary/devouring_cloud.md section 4)",
     "impl": true
+   },
+   "aim": {
+    "kind": "tracked",
+    "note": "the spark ladder follows the target and freezes 0.3 s before the strike, 0.5 s if the target is wet (lock_wet_s)",
+    "lock_s": {
+     "value": 0.3,
+     "doc": "הבסטיארי הקסום: הענן הבולע: התכנון המפורט (docs/bestiary/devouring_cloud.md section 4): aim frozen this long before the release (not scaled by tier)",
+     "impl": true
+    },
+    "lock_wet_s": {
+     "value": 0.5,
+     "doc": "הבסטיארי הקסום: הענן הבולע: התכנון המפורט (docs/bestiary/devouring_cloud.md section 4): a wet target gets a longer lead: a downdraft followed by a bolt stays dodgeable",
+     "impl": true
+    }
    },
    "push_tier": "as_spell (a lightning Bolt of power 1-2: rock to stagger by its own momentum)"
   },
@@ -968,10 +996,10 @@
     "impl": true
    },
    "damage": {
-    "text": "the solid it caught comes back as itself plus hail: J = 1.2 x its mass x 14 m/s (a medium earth bolt's 1.6 kg stone: blunt J 27); it lodges or bounces by the solid-matter rule",
+    "text": "the solid it caught comes back as itself plus hail: J = 1.2 x its mass x 14 m/s (a medium earth bolt's 1.8 kg stone, spell.size_mass: blunt J 30.2); it lodges or bounces by the solid-matter rule",
     "kind": "blunt",
     "J": {
-     "value": 27.0,
+     "value": 30.2,
      "doc": "הבסטיארי הקסום: הענן הבולע: התכנון המפורט (docs/bestiary/devouring_cloud.md section 4): N s at normal",
      "impl": true
     }
@@ -979,8 +1007,8 @@
    "push": {
     "kind": "point",
     "J_Ns": {
-     "value": 27.0,
-     "doc": "הבסטיארי הקסום: הענן הבולע: התכנון המפורט (docs/bestiary/devouring_cloud.md section 4): the medium earth bolt's stone; a great stone of 3.2 kg is J 54 (stagger)",
+     "value": 30.2,
+     "doc": "הבסטיארי הקסום: הענן הבולע: התכנון המפורט (docs/bestiary/devouring_cloud.md section 4): the medium earth bolt's 1.8 kg stone; a great stone of 3.2 kg is J 53.8 (stagger)",
      "impl": true
     }
    },
@@ -1017,7 +1045,16 @@
     "doc": "הבסטיארי הקסום: הענן הבולע: התכנון המפורט (docs/bestiary/devouring_cloud.md section 4)",
     "impl": true
    },
-   "push_tier": "rock (J 27 N s point: dv 0.91 m/s)"
+   "aim": {
+    "kind": "tracked",
+    "note": "the crusted solid stops tracking 0.35 s before it is thrown",
+    "lock_s": {
+     "value": 0.35,
+     "doc": "הבסטיארי הקסום: הענן הבולע: התכנון המפורט (docs/bestiary/devouring_cloud.md section 4): aim frozen this long before the release (not scaled by tier)",
+     "impl": true
+    }
+   },
+   "push_tier": "stagger (J 30 N s point: dv 1.02 m/s)"
   },
   "downdraft": {
    "telegraph_s": {
@@ -1025,7 +1062,7 @@
     "doc": "הבסטיארי הקסום: הענן הבולע: התכנון המפורט (docs/bestiary/devouring_cloud.md section 4)",
     "impl": true
    },
-   "read": "it stoops over you, the underbelly bulges down and a ring of rain darkens the floor 3 m across under it",
+   "read": "it stoops over you, the underbelly bulges down and a curtain of rain begins to fall in a 3 m circle, darkening the floor in wet rings and splashing (a column of falling rain, not a ring painted on the floor)",
    "range_m": {
     "value": [
      0.0,
@@ -1046,7 +1083,7 @@
     "impl": true
    },
    "damage": {
-    "text": "a microburst: a blast of wind and rain (J 22, radius 3 m) that wets everyone inside for 6 s (wet wizards take lightning x1.5 and the storm bolt arcs to them)",
+    "text": "a microburst: a blast of wind and rain (J 22, radius 3 m) that wets everyone inside for 6 s (wet wizards take lightning x1.5 and its bolts may jump to them when they are not the target)",
     "kind": "push",
     "J": {
      "value": 22.0,
@@ -1093,6 +1130,15 @@
     "doc": "הבסטיארי הקסום: הענן הבולע: התכנון המפורט (docs/bestiary/devouring_cloud.md section 4)",
     "impl": true
    },
+   "aim": {
+    "kind": "committed",
+    "note": "it stoops over the spot the target stood on when the stoop began",
+    "lock_s": {
+     "value": 0.7,
+     "doc": "הבסטיארי הקסום: הענן הבולע: התכנון המפורט (docs/bestiary/devouring_cloud.md section 4): aim frozen this long before the release (not scaled by tier)",
+     "impl": true
+    }
+   },
    "push_tier": "knockdown (J 22 N s at the centre, falling off to 0 at 3.0 m: dv 2.60 m/s)"
   },
   "inhale": {
@@ -1101,7 +1147,7 @@
     "doc": "הבסטיארי הקסום: הענן הבולע: התכנון המפורט (docs/bestiary/devouring_cloud.md section 4)",
     "impl": true
    },
-   "read": "the vortex spins up, mist streams spiral inward and loose debris starts drifting toward it",
+   "read": "the vortex spins up, mist streams spiral inward and loose debris starts drifting toward it; a charged orb held near it stretches toward it on the wand tip",
    "range_m": {
     "value": [
      0.0,
@@ -1122,7 +1168,7 @@
     "impl": true
    },
    "damage": {
-    "text": "no hit: a pull of 3 m/s2 on wizards and loose bodies for 1.5 s (they slide, they can walk against it at half speed); a charged orb held at a wand tip within 7 m for 0.5 s of the pull is torn off and eaten (it feeds)",
+    "text": "no hit: a pull of 3 m/s2 on wizards and loose bodies for 1.5 s (they slide, they can walk against it at half speed); a charged orb held within 7 m is dragged: its aim ray bends toward the cloud by up to 15 degrees while the pull lasts, and a spell released then curves into it (food). It never tears an orb off a wand (round 1 did, duplicating the lantern eater and the alchemy toad)",
     "kind": "none",
     "J": {
      "value": 0.0,
@@ -1135,16 +1181,17 @@
     "note": "a pull force, not a blow"
    },
    "counters": [
-    "fire your charged spell before the pull (not into it) or hold no orb near it",
+    "fire before the pull or after it, never into it",
     "walk out past 7 m",
-    "hold onto cover (a wizard touching a wall or pillar is not pulled)"
+    "hold onto cover (a wizard touching a wall or pillar is not pulled)",
+    "re-aim against the bend (it is visible on the aim line)"
    ],
    "cooldown_s": {
     "value": 9.0,
     "doc": "הבסטיארי הקסום: הענן הבולע: התכנון המפורט (docs/bestiary/devouring_cloud.md section 4)",
     "impl": true
    },
-   "draw": "the draw-then-aim disruption: it steals a spell waiting at the wand tip; draw away from it and fire at once",
+   "draw": "the draw-then-aim disruption: it bends the aim of a spell waiting at the wand tip; release after the pull or aim against the bend",
    "phases": [
     "squall",
     "thunderhead",
@@ -1155,10 +1202,14 @@
     "doc": "הבסטיארי הקסום: הענן הבולע: התכנון המפורט (docs/bestiary/devouring_cloud.md section 4)",
     "impl": true
    },
-   "orb_steal_s": {
-    "value": 0.5,
-    "doc": "הבסטיארי הקסום: הענן הבולע: התכנון המפורט (docs/bestiary/devouring_cloud.md section 4)",
+   "bend_deg": {
+    "value": 15.0,
+    "doc": "הבסטיארי הקסום: הענן הבולע: התכנון המפורט (docs/bestiary/devouring_cloud.md section 4): the most the pull bends a held orb's aim",
     "impl": true
+   },
+   "aim": {
+    "kind": "self_area",
+    "note": "a pull toward the point under itself"
    },
    "push_tier": "none (a pull force, not a blow)"
   },
@@ -1168,7 +1219,7 @@
     "doc": "הבסטיארי הקסום: הענן הבולע: התכנון המפורט (docs/bestiary/devouring_cloud.md section 4)",
     "impl": true
    },
-   "read": "at full charge it swells, every node flares and three arcs crawl down to the floor at the targets' feet (each foot circle 1 m)",
+   "read": "at full charge it swells, every node flares and three arcs crawl down toward the targets; at each target's feet a column of rising sparks 1.6 m tall stands in a 1 m sigil of scorched floor (the column is the in-frame part of the tell)",
    "range_m": {
     "value": [
      0.0,
@@ -1189,7 +1240,7 @@
     "impl": true
    },
    "damage": {
-    "text": "three lightning Bolts of power 1.25 through the spell executor; each arcs to metal and wet wizards",
+    "text": "three lightning Bolts of power 1.25 through the spell executor; each jumps to metal and to wet wizards other than its own target",
     "kind": "lightning",
     "J": {
      "value": 0.0,
@@ -1232,13 +1283,22 @@
     "doc": "הבסטיארי הקסום: הענן הבולע: התכנון המפורט (docs/bestiary/devouring_cloud.md section 4)",
     "impl": true
    },
+   "aim": {
+    "kind": "committed",
+    "note": "the three spots are fixed when the arcs start to crawl; they do not track",
+    "lock_s": {
+     "value": 1.0,
+     "doc": "הבסטיארי הקסום: הענן הבולע: התכנון המפורט (docs/bestiary/devouring_cloud.md section 4): aim frozen this long before the release (not scaled by tier)",
+     "impl": true
+    }
+   },
    "push_tier": "as_spell (three lightning Bolts of power 1.25)"
   }
  },
  "mechanic": {
-  "disrupts": "resources and restraint: every spell you cast into it is food, and a charged spell held near it is stolen",
+  "disrupts": "resources and restraint: every spell you cast into it is food, and its inhale bends the aim of a charged spell held near it",
   "beat": "stop feeding it for fast_s (3 s) until it shrinks and its eye opens, then land ONE spell carrying both water and fire (a steam mixture, either order) or, in co-op, a water and a fire spell within 0.25 s: it boils apart; repeat for each phase",
-  "feeding": "any spell that enters its vapour adds a charge (lightning adds 2), up to charge_cap; it grows scale_per_charge per charge; solids are caught in the vortex and returned (hail_return); energy is stored and returned as lightning (storm_bolt)",
+  "feeding": "any spell that enters its vapour adds a charge (lightning adds 2), up to charge_cap; it grows scale_per_charge per charge; solids are caught in the vortex and returned (hail_return); energy is stored and returned as lightning (storm_bolt). A feeding starts a storm_bolt windup at once only if the storm_bolt cooldown is over; otherwise the windup starts when it ends (a Beam feeding every 0.5 s cannot chain bolts: critique 12)",
   "pull_m": {
    "value": 2.0,
    "doc": "הבסטיארי הקסום: הענן הבולע: התכנון המפורט (docs/bestiary/devouring_cloud.md section 5): spells passing within this of its edge are bent into it by the inflow",
@@ -1254,10 +1314,17 @@
    "doc": "הבסטיארי הקסום: הענן הבולע: התכנון המפורט (docs/bestiary/devouring_cloud.md section 5): co-op: a water and a fire spell entering this close together count as one steam spell",
    "impl": true
   },
-  "steam_awake": "a steam spell while it is NOT hungry only feeds it (+2 charges) and puffs steam",
+  "steam_awake": "a steam spell while it is NOT hungry only feeds it (+2 charges) and puffs steam; a steam orb is never taken from a wand (the inhale bends, it does not steal)",
   "lightning_feed": {
    "value": 2,
    "doc": "הבסטיארי הקסום: הענן הבולע: התכנון המפורט (docs/bestiary/devouring_cloud.md section 5): charges a lightning spell adds",
+   "impl": true
+  },
+  "entry": "every spell is physical as it enters (CLAUDE.md, 20 Dec): it is slowed by the vapour (drag) and bent by the inflow within pull_m, it pushes the puffs it passes (they scatter as mist), and then it is caught: matter orbits the eye; fire splashes over the puffs and steams; water spreads into rain under it; lightning jumps straight to the kernel; light glances off the rime and lights the kernel through the vapour; air shoves puffs out of the ring (x2); sound and psychic ripple the vapour in rings; shadow pools in the underbelly; a blood cut splashes as red mist. Nothing passes through as if it were not there",
+  "hungry_rule": "starved it never inhales and never comes closer than 4 m to a wizard: the moment to strike is never punished by losing the answer",
+  "hungry_keep_m": {
+   "value": 4.0,
+   "doc": "הבסטיארי הקסום: הענן הבולע: התכנון המפורט (docs/bestiary/devouring_cloud.md section 5)",
    "impl": true
   }
  },
@@ -1272,7 +1339,7 @@
      "downdraft",
      "inhale"
     ],
-    "cadence": "interval 4.0 s; every feeding triggers a storm_bolt windup at once (beasts/chapter1 behaviour kept)",
+    "cadence": "interval 4.0 s; a feeding starts a storm_bolt windup at once when its cooldown allows (else at the cooldown's end)",
     "change": "lift 4.9 m, 1.3 m/s; hungry after 3 s unfed"
    },
    {
@@ -1299,7 +1366,7 @@
      "chain_storm"
     ],
     "cadence": "two cells, each on its own interval, offset by half",
-    "change": "it splits into two cells of half mass; a spell fed to either charges BOTH; each must be starved and steamed (the twin starve)"
+    "change": "it splits into two cells of half mass; a spell fed to either charges BOTH; each cell is starved and steamed on its own: two breaks (hard: 1 + 1 + 2 = 4 breaks in all)"
    }
   ],
   "breaks": {
@@ -1307,9 +1374,9 @@
     1,
     2,
     2,
-    3
+    4
    ],
-   "doc": "הבסטיארי הקסום: הענן הבולע: התכנון המפורט (docs/bestiary/devouring_cloud.md section 5): steam breaks to win: trials, easy, normal, hard",
+   "doc": "הבסטיארי הקסום: הענן הבולע: התכנון המפורט (docs/bestiary/devouring_cloud.md section 5): steam breaks to win: trials, easy, normal, hard (hard: squall 1, thunderhead 1, the two supercell cells 1 each)",
    "impl": true
   },
   "thunderhead_fast_s": {
@@ -1335,7 +1402,7 @@
    "doc": "הבסטיארי הקסום: הענן הבולע: התכנון המפורט (docs/bestiary/devouring_cloud.md section 5)",
    "impl": true
   },
-  "enrage": "after 90 s in a phase, or 4 charges held 10 s: it swells to scale 1.6, chain_storm every 6 s",
+  "enrage": "after 90 s in a phase, or 4 charges held 10 s: it swells to scale 1.6 and chain_storm's cooldown drops to 6 s; telegraphs unchanged",
   "enrage_s": {
    "value": 90.0,
    "doc": "הבסטיארי הקסום: הענן הבולע: התכנון המפורט (docs/bestiary/devouring_cloud.md section 5)",
@@ -1358,6 +1425,41 @@
     "doc": "הבסטיארי הקסום: הענן הבולע: התכנון המפורט (docs/bestiary/devouring_cloud.md section 5)",
     "impl": true
    }
+  },
+  "enrage_k": {
+   "telegraph_k": {
+    "value": 1.0,
+    "doc": "הבסטיארי הקסום: הענן הבולע: התכנון המפורט (docs/bestiary/devouring_cloud.md section 5): enrage never shortens a telegraph",
+    "impl": true
+   },
+   "cooldown_k": {
+    "value": 0.5,
+    "doc": "הבסטיארי הקסום: הענן הבולע: התכנון המפורט (docs/bestiary/devouring_cloud.md section 5): chain_storm 12 -> 6 s",
+    "impl": true
+   }
+  },
+  "guard": {
+   "chip": {
+    "value": 0.3,
+    "doc": "הבסטיארי הקסום: הענן הבולע: התכנון המפורט (docs/bestiary/devouring_cloud.md section 5)",
+    "impl": true
+   },
+   "floor": {
+    "value": 0.75,
+    "doc": "הבסטיארי הקסום: הענן הבולע: התכנון המפורט (docs/bestiary/devouring_cloud.md section 5)",
+    "impl": true
+   },
+   "applies": "the kernel, except through the open eye of a hungry cloud (a wrong answer while it is awake is simply food)"
+  },
+  "wear_threshold": {
+   "what": "the kernel's cells lost to hits through the open eye",
+   "share": {
+    "value": 0.5,
+    "doc": "הבסטיארי הקסום: הענן הבולע: התכנון המפורט (docs/bestiary/devouring_cloud.md section 5)",
+    "impl": true
+   },
+   "exempt_from_guard": true,
+   "why": "hits through the open eye are the unguarded path, so the 75% floor never applies to them; the strip path (60% of the vapour) is vapour, which is never guarded"
   }
  },
  "schools": {
@@ -1388,11 +1490,16 @@
   },
   "ice": {
    "state": "frosted",
-   "effect": "Feeds it (+1); its hail_return gets ice shards; on a hungry cloud frost freezes the struck puffs 3 s (they fall as hail chunks: vapour lost)",
-   "kill": "only by wear",
+   "effect": "Ice is cold matter: it does NOT feed it. An ice Bolt or shard entering freezes the puffs it passes into hail that falls out (vapour lost: the strip path), and the cold vapour holds less charge: it loses one stored charge (its next bolt is weaker). On a hungry cloud frost freezes the struck puffs 3 s. Chapter 3's positive tool: ice starves it",
+   "kill": "by wear (strip) and it starves it",
    "freeze_s": {
     "value": 3.0,
     "doc": "הבסטיארי הקסום: הענן הבולע: התכנון המפורט (docs/bestiary/devouring_cloud.md section 5)",
+    "impl": true
+   },
+   "charge_loss": {
+    "value": 1,
+    "doc": "הבסטיארי הקסום: הענן הבולע: התכנון המפורט (docs/bestiary/devouring_cloud.md section 5): charges an ice spell removes",
     "impl": true
    }
   },
@@ -1423,27 +1530,27 @@
   },
   "psychic": {
    "state": "-",
-   "effect": "It has no mind: psychic feeds it (+1) and does nothing else",
+   "effect": "It has no mind: psychic enters as a ripple that rings through the vapour (the puffs shiver outward), feeds it (+1) and does nothing else",
    "kill": "no"
   },
   "shadow": {
    "state": "-",
-   "effect": "Feeds it (+1); shadow hides its node glow 3 s (you cannot read how much is coming): a mistake",
+   "effect": "Feeds it (+1); shadow pools in the underbelly and hides its node glow 3 s (you cannot read how much is coming): a mistake",
    "kill": "no"
   },
   "necromancy": {
    "state": "-",
-   "effect": "Not alive: necromancy feeds it (+1) and does nothing else",
+   "effect": "Not alive: bone shards are matter (caught and returned); a necromancy energy spell feeds it (+1) and grey wisps sink out of the underbelly",
    "kill": "no"
   },
   "life": {
    "state": "-",
-   "effect": "Feeds it (+1); nothing to heal in a storm",
+   "effect": "Feeds it (+1); life's thorns and seeds are matter (caught and returned); the vapour greens for a moment and the green rains out",
    "kill": "no"
   },
   "blood": {
    "state": "-",
-   "effect": "Feeds it (+1); a blood cut passes through vapour",
+   "effect": "A blood cut entering is slowed and curved by the inflow and splashes into the puffs as red mist that rains out under it; it feeds it (+1)",
    "kill": "no"
   },
   "arcane": {
@@ -1503,7 +1610,7 @@
   },
   "sound": {
    "state": "-",
-   "effect": "Feeds it (+1) and it answers with a thunder roll; a sound Nova within 6 m strips 20% of its vapour",
+   "effect": "Feeds it (+1) and it answers with a thunder roll; a sound wave ripples the vapour in rings; a sound Nova within 6 m strips 20% of its vapour",
    "kill": "only by wear"
   },
   "nature": {
@@ -1513,7 +1620,7 @@
   },
   "light": {
    "state": "-",
-   "effect": "Feeds it (+1); a light flash shows the kernel through the vapour for 2 s (aim help for the steam spell)",
+   "effect": "Feeds it (+1); light glances off the rime and shows the kernel through the vapour for 2 s (aim help for the steam spell)",
    "kill": "no"
   },
   "animation": {
@@ -1540,7 +1647,7 @@
  "forms": {
   "bolt": "Any Bolt is food; the steam Bolt (water and fire) on a hungry cloud is the break; a Bolt through the open eye on the kernel is the wear path.",
   "burst": "A Burst inside it feeds it once (not per puff); an air Burst under it disperses it (knockdown).",
-  "beam": "A Beam feeds it once per 0.5 s held (a trap); a water Beam and a fire Beam crossing inside a hungry cloud are a steam break.",
+  "beam": "A Beam feeds it once per 0.5 s held (a trap), but its storm_bolt windups still wait for the bolt's cooldown; a water Beam and a fire Beam crossing inside a hungry cloud are a steam break; an ice Beam strips it and drains a charge per 0.5 s.",
   "wall": "A Wall does not conduct: the best shelter from its bolts; it does not feed it unless the cloud drifts into it.",
   "nova": "A Nova touching it feeds it once; an air Nova under it disperses it.",
   "rune": "A rune is food only when the cloud drifts over it and triggers it; a water rune and a fire rune triggered together under a hungry cloud are a steam break.",
@@ -1550,9 +1657,9 @@
  "ai": {
   "states": {
    "condense": "the intro; -> hover",
-   "hover": "keep 5-8 m horizontal from the target at lift; drift to keep the target under its underbelly's reach; every interval: storm_bolt if it holds charges, hail_return if it holds a solid, downdraft if the target is under it, inhale if a wizard holds a charged orb within 7 m",
-   "feed": "a spell enters: +charge, grow, and start a storm_bolt windup at the feeder (the feeder is the new target)",
-   "hungry": "unfed for fast_s: shrink, sink, slow; drift toward the nearest wizard who is drawing (it begs to be fed); no attacks except inhale",
+   "hover": "keep 5-8 m horizontal from the target at lift; drift to keep the target under its underbelly's reach; every interval: storm_bolt if it holds charges and its cooldown is over, hail_return if it holds a solid, downdraft if the target is under it, inhale if a wizard holds a charged orb within 7 m",
+   "feed": "a spell enters: +charge, grow; the feeder is the new target; start a storm_bolt windup if its cooldown is over, else queue one for the cooldown's end",
+   "hungry": "unfed for fast_s: shrink, sink, slow; drift toward the nearest wizard who is drawing but stop 4 m short; no attacks at all, never the inhale",
    "dispersed": "after a knockdown-tier push: no attacks for down_s, then regroup",
    "boil": "a steam break: phase change (or death at the last break)"
   },
@@ -1758,6 +1865,14 @@
      "all"
     ]
    }
+  },
+  "hold_rule": {
+   "text": "it holds no one (the inhale is a pull a wizard can walk against); the shared rule still applies to any future hold",
+   "grace_s": {
+    "value": 0.6,
+    "doc": "הבסטיארי הקסום: הענן הבולע: התכנון המפורט (docs/bestiary/devouring_cloud.md section 5)",
+    "impl": true
+   }
   }
  },
  "modes": {
@@ -1772,7 +1887,7 @@
     "doc": "הבסטיארי הקסום: הענן הבולע: התכנון המפורט (docs/bestiary/devouring_cloud.md section 7)",
     "impl": true
    },
-   "lesson": "chapter 3 (ice, lightning, Beam): every spell is food (a Beam most of all); stop casting until it shrinks and its eye opens, then one spell of water and fire together; earth deflects its bolts; do not hold a charged orb near it"
+   "lesson": "chapter 3 (ice, lightning, Beam): every spell is food (a Beam most of all) except ice, which starves it; stop casting until it shrinks and its eye opens, then one spell of water and fire together; earth deflects its bolts; do not release a charged orb while it inhales"
   },
   "waves": {
    "appear": [
@@ -1835,7 +1950,7 @@
    "sound": "the storm bolt's crack"
   },
   "gulp": {
-   "source": "synth: a low whoomp (filtered noise swell with a 60 Hz body)",
+   "source": "synth: a low whoomp (filtered noise swell with a 75 Hz body, above L1's 70 Hz floor); Guy's A/B before it ships",
    "sound": "a short gulp each time it feeds"
   },
   "hail": {
@@ -1851,7 +1966,7 @@
    "sound": "a rising suck of air"
   },
   "hungry": {
-   "source": "synth: a hollow low drone (band-passed noise), not tuned",
+   "source": "synth: a hollow low drone (band-passed noise), not tuned, in 0.6 s swells with half tails (L1); Guy's A/B before it ships",
    "sound": "a thin hollow drone while it starves"
   },
   "steam": {
@@ -1868,19 +1983,117 @@
   }
  },
  "vfx": {
-  "charge_nodes": "glowing nodes in the eaten schools' colours inside the vapour: count and colour readable at 12 m (each node 0.35 m)",
-  "spark_ladder": "a dotted ladder of sparks from the underbelly toward the target during the storm_bolt windup; it freezes 0.3 s before the strike",
-  "rain_ring": "a ring of rain darkening the floor under it before the downdraft",
-  "inhale_streams": "mist streams spiralling in; debris drifting toward it",
-  "eye": "starved, the vortex slows and the eye opens on the pale kernel (the 'now' tell)",
-  "steam_break": "a white steam burst from the eye, rain sheets, the cloud shrinks and darkens",
-  "mist_pieces": "vapour voxels torn off by hits drift as mist and re-merge"
+  "charge_nodes": {
+   "anticipation": "a node lights where a spell entered and drifts inward",
+   "release": "the node settles in the vapour, glowing in the eaten school's colour and sigil shape",
+   "impact": "-",
+   "dissipation": "spent nodes go out with a flicker when it fires",
+   "layers": [
+    "school-coloured light",
+    "the school's sigil shape in voxels",
+    "vapour scattering the glow"
+   ]
+  },
+  "storm_ladder": {
+   "anticipation": "the nodes drift down to the underbelly and it glows from inside in their colours; a dotted spark ladder hangs toward the target, tracking",
+   "release": "the ladder freezes (lock), then the real lightning Bolt",
+   "impact": "the bolt's own impact (the spell executor's)",
+   "dissipation": "the underbelly kicks up, the puffs puff out and spring back; ozone haze",
+   "layers": [
+    "inner glow in node colours",
+    "spark beads",
+    "the lightning spell",
+    "haze"
+   ]
+  },
+  "rain_curtain": {
+   "anticipation": "it stoops; the underbelly bulges; a curtain of rain begins to fall in a 3 m circle and wet rings spread on the floor",
+   "release": "the microburst: rain sheets blast outward",
+   "impact": "loose things fly, wizards are soaked (robes darken and drip)",
+   "dissipation": "puddles stay 6 s and conduct",
+   "layers": [
+    "rain streaks",
+    "wet floor rings",
+    "splash crowns",
+    "puddles"
+   ]
+  },
+  "inhale_spiral": {
+   "anticipation": "mist streams spiral inward; debris lifts; a held orb stretches on the wand tip",
+   "release": "the pull (1.5 s)",
+   "impact": "debris swirls into the vortex and orbits",
+   "dissipation": "the vortex slows; caught debris stays orbiting for hail_return",
+   "layers": [
+    "mist streams",
+    "rising rubble",
+    "the stretched orb",
+    "orbit trails"
+   ]
+  },
+  "hail_crust": {
+   "anticipation": "the caught solid stops orbiting, turns to the target and crusts white",
+   "release": "thrown with a vortex whip and a mist streamer",
+   "impact": "it lodges or bounces as itself plus hail",
+   "dissipation": "hail chips melt on the floor",
+   "layers": [
+    "the real solid",
+    "hail crust voxels",
+    "mist streamer",
+    "melting chips"
+   ]
+  },
+  "spark_columns": {
+   "anticipation": "arcs crawl down the cloud; at each target's feet a 1 m sigil scorches into the floor and a 1.6 m column of sparks rises from it",
+   "release": "three bolts 0.2 s apart",
+   "impact": "each bolt's own impact",
+   "dissipation": "the sigils stay as scorch scars 3 s",
+   "layers": [
+    "crawling arcs",
+    "scorched floor sigil",
+    "spark column",
+    "scar"
+   ]
+  },
+  "eye": {
+   "anticipation": "starved, the vortex slows and the rim light thins",
+   "release": "the eye opens on the pale kernel (the 'now' tell)",
+   "impact": "-",
+   "dissipation": "it closes when fed",
+   "layers": [
+    "thinning vapour",
+    "the kernel's pale rime",
+    "the dark eye wall"
+   ]
+  },
+  "steam_break": {
+   "anticipation": "the water-and-fire spell enters the open eye",
+   "release": "a white steam burst from the eye outward",
+   "impact": "rain sheets fall; the cloud shrinks and darkens",
+   "dissipation": "steam drifts 2 s, the floor is wet",
+   "layers": [
+    "steam",
+    "rain sheets",
+    "shrinking vapour",
+    "wet floor"
+   ]
+  },
+  "hit_reaction": {
+   "anticipation": "-",
+   "release": "a dimple puckers at the entry point",
+   "impact": "mist bursts out of the far side, the struck puff recoils out of the ring",
+   "dissipation": "the mist re-merges in 4 s",
+   "layers": [
+    "dimple",
+    "mist burst",
+    "recoiling puff"
+   ]
+  }
  },
  "tests": [
   {
    "suite": "tests/data/test_bestiary_bosses_a.gd (pure)",
    "name": "test_files_and_numbers",
-   "check": "parses, no bare numbers, 28 schools and 8 forms, telegraphs >= 0.3 s on all tiers, push tiers recomputed from J, parts add up to the mass, palette Delta E >= 10"
+   "check": "parses, no bare numbers, 28 schools and 8 forms, telegraphs >= 0.3 s on all tiers, push tiers recomputed from J, parts add up to the mass, palette Delta E >= 10; round 2: aim lock on every aimed attack, enrage never shortens a telegraph, spring periods, wear reachable under the guard, poise lines by the tier, framing angles, signatures unique"
   },
   {
    "suite": "test_devouring_cloud (gate, to build)",
@@ -1895,17 +2108,17 @@
   {
    "suite": "test_devouring_cloud",
    "name": "test_steam_break",
-   "check": "hungry + a water-and-fire spell (drawn through the recognizer) changes phase; the same spell on an awake cloud adds 2 charges; co-op water and fire 0.2 s apart break it, 0.3 s apart do not"
+   "check": "hungry + a water-and-fire spell (drawn through the recognizer) changes phase; the same spell on an awake cloud adds 2 charges; co-op water and fire 0.2 s apart break it, 0.3 s apart do not; hard needs exactly 4 breaks (1 + 1 + the two cells)"
   },
   {
    "suite": "test_devouring_cloud",
    "name": "test_matter_returns",
-   "check": "an earth Bolt's stone is caught, orbits 1.2 s and is thrown back as the same solid body at 14 m/s (momentum 1.2 x m x 14 within 5%)"
+   "check": "an earth Bolt's 1.8 kg stone is caught, orbits 1.2 s and is thrown back as the same solid body at 14 m/s (momentum 1.2 x m x 14 = 30.2 N s within 5%)"
   },
   {
    "suite": "test_devouring_cloud",
-   "name": "test_inhale_steals_orb",
-   "check": "a charged orb held 0.5 s within 7 m during inhale is torn off and adds a charge; at 7.5 m it stays"
+   "name": "test_inhale_bends_aim",
+   "check": "a charged orb held 1.5 s within 7 m during the inhale has its aim ray bent toward the cloud (<= 15 degrees) and stays on the wand; a spell released then curves into it and adds a charge; at 7.5 m nothing bends"
   },
   {
    "suite": "test_devouring_cloud",
@@ -1921,6 +2134,51 @@
    "suite": "test_devouring_cloud",
    "name": "test_deterministic",
    "check": "two runs with the same seed give the same targets, charges and phase times"
+  },
+  {
+   "suite": "test_devouring_cloud",
+   "name": "test_feed_windup_interval",
+   "check": "a fire Beam held 4 s on it feeds it every 0.5 s but starts at most one storm_bolt windup per 4.0 s cooldown"
+  },
+  {
+   "suite": "test_devouring_cloud",
+   "name": "test_hungry_never_pulls",
+   "check": "while hungry it never starts an inhale and never comes within 4 m of a wizard; a steam spell then breaks it"
+  },
+  {
+   "suite": "test_devouring_cloud",
+   "name": "test_wet_lock_and_arcs",
+   "check": "after a downdraft wets the target, the storm bolt's ladder locks 0.5 s before release; its jump never goes to its own target, only to another wet wizard within 1.5 m of the line"
+  },
+  {
+   "suite": "test_devouring_cloud",
+   "name": "test_ice_starves",
+   "check": "an ice Bolt entering adds no charge, removes one and strips the puffs it passes"
+  },
+  {
+   "suite": "test_devouring_cloud",
+   "name": "test_poise",
+   "check": "a medium fire bolt rocks it; a great charged air bolt disperses it; a second dispersal within 8 s does not happen; one interrupt per 3 s"
+  },
+  {
+   "suite": "test_devouring_cloud",
+   "name": "test_reacts_to_every_school",
+   "check": "each of the 28 schools entering produces within 0.1 s a dimple, a mist burst out of the far side, a puff push and its status visual"
+  },
+  {
+   "suite": "test_devouring_cloud",
+   "name": "test_framing",
+   "check": "every camera anchor of section 6 projects inside the frame (3 degree margin) at the listed distances"
+  },
+  {
+   "suite": "test_devouring_cloud",
+   "name": "test_devouring_cloud_pacing",
+   "check": "20 seeded bot fights per tier: the median length is inside pacing.target_s"
+  },
+  {
+   "suite": "test_devouring_cloud",
+   "name": "test_lookdev_de_rendered",
+   "check": "on a rendered frame (bloom on) the nodes of air, arcane and light are told apart by shape at 12 m (a shape classifier on the crop) and the body keeps Delta E >= 10"
   }
  ],
  "shots": [
@@ -1942,11 +2200,510 @@
   },
   {
    "id": "cloud_inhale_orb",
-   "shows": "a wizard holding a charged orb pulled off his wand into the vortex"
+   "shows": "a wizard holding a charged orb during the inhale: the orb stretching and the aim line bending, then a release that curves into the cloud"
   },
   {
    "id": "cloud_death_rain",
    "shows": "the last break: steam, rain over the room, the kernel falling"
+  },
+  {
+   "id": "cloud_telegraphs_12m",
+   "shows": "every attack's telegraph from the real 12 m duel camera at the AI's spacing, in colour, greyscale and the three colour-blind modes"
+  },
+  {
+   "id": "cloud_hit_reactions",
+   "shows": "fire, air, earth, ice and lightning entering: the dimple, mist burst, puff recoil, node or hail answer for each"
+  }
+ ],
+ "rig": {
+  "note": "the cloud has no hinges: its puffs hang on soft springs round the kernel and its pose channels (vortex spin, ring radius, underbelly drop, eye) are procedural, so the rig's kp does not apply; instead every channel has a rate cap, so it gathers slowly and fires fast (round 1 gave no rates: critique 3).",
+  "same_as": "data/creatures/joints.json#tuning",
+  "joints": {},
+  "springs": {
+   "puff": {
+    "what": "each of the 12 vapour puffs to the kernel (6DOF, linear)",
+    "k_N_m": {
+     "value": 60.0,
+     "doc": "הבסטיארי הקסום: הענן הבולע: התכנון המפורט (docs/bestiary/devouring_cloud.md section 2)",
+     "impl": true
+    },
+    "mass_kg": {
+     "value": 4.5,
+     "doc": "הבסטיארי הקסום: הענן הבולע: התכנון המפורט (docs/bestiary/devouring_cloud.md section 2)",
+     "impl": true
+    },
+    "period_s": {
+     "value": 1.721,
+     "doc": "הבסטיארי הקסום: הענן הבולע: התכנון המפורט (docs/bestiary/devouring_cloud.md section 2): 2 pi sqrt(m / k): a pushed puff swings back in about 1.7 s",
+     "impl": true
+    }
+   }
+  },
+  "channels": {
+   "vortex.spin": {
+    "rate": {
+     "value": 0.6,
+     "doc": "הבסטיארי הקסום: הענן הבולע: התכנון המפורט (docs/bestiary/devouring_cloud.md section 2): rad/s^2",
+     "impl": true
+    },
+    "note": "spin-up for the inhale takes 1.2 s from rest; the stall on a stagger is instant (physics)"
+   },
+   "puff_ring.radius_k": {
+    "rate": {
+     "value": 0.5,
+     "doc": "הבסטיארי הקסום: הענן הבולע: התכנון המפורט (docs/bestiary/devouring_cloud.md section 2): per s",
+     "impl": true
+    },
+    "note": "the gather (1.0 -> 0.92) is slow; the burst (-> 1.3) is the puffs' own springs releasing"
+   },
+   "underbelly.drop": {
+    "rate": {
+     "value": 1.2,
+     "doc": "הבסטיארי הקסום: הענן הבולע: התכנון המפורט (docs/bestiary/devouring_cloud.md section 2): m/s",
+     "impl": true
+    },
+    "note": "the stoop takes 0.75 s"
+   },
+   "eye.open": {
+    "rate": {
+     "value": 1.5,
+     "doc": "הבסטיארי הקסום: הענן הבולע: התכנון המפורט (docs/bestiary/devouring_cloud.md section 2): per s",
+     "impl": true
+    },
+    "note": "the hungry eye opens over 0.7 s"
+   },
+   "body.lean": {
+    "rate": {
+     "value": 0.3,
+     "doc": "הבסטיארי הקסום: הענן הבולע: התכנון המפורט (docs/bestiary/devouring_cloud.md section 2): rad/s",
+     "impl": true
+    },
+    "note": "it leans into the travel"
+   }
+  },
+  "anticipation": {}
+ },
+ "poise": {
+  "rule": "three ways in, three levers (section 3 knock note). A medium bolt of any energy school rocks it; a great charged air bolt or a medium air Burst underneath disperses it; a great charged earth stone it catches staggers it.",
+  "examples": [
+   {
+    "spell": "medium fire bolt into a puff",
+    "J_Ns": {
+     "value": 31.0,
+     "doc": "הבסטיארי הקסום: הענן הבולע: התכנון המפורט (docs/bestiary/devouring_cloud.md section 3)",
+     "impl": true
+    },
+    "school_k": {
+     "value": 1.15,
+     "doc": "הבסטיארי הקסום: הענן הבולע: התכנון המפורט (docs/bestiary/devouring_cloud.md section 3)",
+     "impl": true
+    },
+    "coef": {
+     "value": 0.007407407407407408,
+     "doc": "הבסטיארי הקסום: הענן הבולע: התכנון המפורט (docs/bestiary/devouring_cloud.md section 3): dv per N s of push at this lever",
+     "impl": true
+    },
+    "dv_mps": {
+     "value": 0.264,
+     "doc": "הבסטיארי הקסום: הענן הבולע: התכנון המפורט (docs/bestiary/devouring_cloud.md section 3)",
+     "impl": true
+    },
+    "how": "rock: the puff is blown out of the ring (15.8 m/s: stripped), the vortex stutters"
+   },
+   {
+    "spell": "medium air bolt into a puff",
+    "J_Ns": {
+     "value": 24.8,
+     "doc": "הבסטיארי הקסום: הענן הבולע: התכנון המפורט (docs/bestiary/devouring_cloud.md section 3)",
+     "impl": true
+    },
+    "school_k": {
+     "value": 5.0,
+     "doc": "הבסטיארי הקסום: הענן הבולע: התכנון המפורט (docs/bestiary/devouring_cloud.md section 3)",
+     "impl": true
+    },
+    "coef": {
+     "value": 0.007407407407407408,
+     "doc": "הבסטיארי הקסום: הענן הבולע: התכנון המפורט (docs/bestiary/devouring_cloud.md section 3): dv per N s of push at this lever",
+     "impl": true
+    },
+    "dv_mps": {
+     "value": 0.919,
+     "doc": "הבסטיארי הקסום: הענן הבולע: התכנון המפורט (docs/bestiary/devouring_cloud.md section 3)",
+     "impl": true
+    },
+    "how": "rock on the kernel (air 2.5 x vapour 2.0); the puff is torn away as mist"
+   },
+   {
+    "spell": "great charged air bolt",
+    "J_Ns": {
+     "value": 110.4,
+     "doc": "הבסטיארי הקסום: הענן הבולע: התכנון המפורט (docs/bestiary/devouring_cloud.md section 3)",
+     "impl": true
+    },
+    "school_k": {
+     "value": 5.0,
+     "doc": "הבסטיארי הקסום: הענן הבולע: התכנון המפורט (docs/bestiary/devouring_cloud.md section 3)",
+     "impl": true
+    },
+    "coef": {
+     "value": 0.007407407407407408,
+     "doc": "הבסטיארי הקסום: הענן הבולע: התכנון המפורט (docs/bestiary/devouring_cloud.md section 3): dv per N s of push at this lever",
+     "impl": true
+    },
+    "dv_mps": {
+     "value": 4.089,
+     "doc": "הבסטיארי הקסום: הענן הבולע: התכנון המפורט (docs/bestiary/devouring_cloud.md section 3)",
+     "impl": true
+    },
+    "how": "knockdown: dispersal (1.5 s)"
+   },
+   {
+    "spell": "medium earth bolt's stone, caught",
+    "J_Ns": {
+     "value": 86.9,
+     "doc": "הבסטיארי הקסום: הענן הבולע: התכנון המפורט (docs/bestiary/devouring_cloud.md section 3)",
+     "impl": true
+    },
+    "school_k": {
+     "value": 1.0,
+     "doc": "הבסטיארי הקסום: הענן הבולע: התכנון המפורט (docs/bestiary/devouring_cloud.md section 3)",
+     "impl": true
+    },
+    "coef": {
+     "value": 0.007407407407407408,
+     "doc": "הבסטיארי הקסום: הענן הבולע: התכנון המפורט (docs/bestiary/devouring_cloud.md section 3): dv per N s of push at this lever",
+     "impl": true
+    },
+    "dv_mps": {
+     "value": 0.644,
+     "doc": "הבסטיארי הקסום: הענן הבולע: התכנון המפורט (docs/bestiary/devouring_cloud.md section 3)",
+     "impl": true
+    },
+    "how": "rock: the cloud lurches along the stone's line as it catches it"
+   },
+   {
+    "spell": "great charged earth bolt's stone, caught",
+    "J_Ns": {
+     "value": 386.4,
+     "doc": "הבסטיארי הקסום: הענן הבולע: התכנון המפורט (docs/bestiary/devouring_cloud.md section 3)",
+     "impl": true
+    },
+    "school_k": {
+     "value": 1.0,
+     "doc": "הבסטיארי הקסום: הענן הבולע: התכנון המפורט (docs/bestiary/devouring_cloud.md section 3)",
+     "impl": true
+    },
+    "coef": {
+     "value": 0.007407407407407408,
+     "doc": "הבסטיארי הקסום: הענן הבולע: התכנון המפורט (docs/bestiary/devouring_cloud.md section 3): dv per N s of push at this lever",
+     "impl": true
+    },
+    "dv_mps": {
+     "value": 2.862,
+     "doc": "הבסטיארי הקסום: הענן הבולע: התכנון המפורט (docs/bestiary/devouring_cloud.md section 3)",
+     "impl": true
+    },
+    "how": "stagger: the telegraph is lost (once per 3 s), the stone orbits"
+   },
+   {
+    "spell": "medium air Burst 1 m under it",
+    "J_Ns": {
+     "value": 24.0,
+     "doc": "הבסטיארי הקסום: הענן הבולע: התכנון המפורט (docs/bestiary/devouring_cloud.md section 3)",
+     "impl": true
+    },
+    "school_k": {
+     "value": 5.0,
+     "doc": "הבסטיארי הקסום: הענן הבולע: התכנון המפורט (docs/bestiary/devouring_cloud.md section 3)",
+     "impl": true
+    },
+    "coef": {
+     "value": 0.03024691358024691,
+     "doc": "הבסטיארי הקסום: הענן הבולע: התכנון המפורט (docs/bestiary/devouring_cloud.md section 3): dv per N s of push at this lever",
+     "impl": true
+    },
+    "dv_mps": {
+     "value": 3.63,
+     "doc": "הבסטיארי הקסום: הענן הבולע: התכנון המפורט (docs/bestiary/devouring_cloud.md section 3)",
+     "impl": true
+    },
+    "how": "knockdown: dispersal"
+   },
+   {
+    "spell": "medium fire Burst 1 m under it",
+    "J_Ns": {
+     "value": 24.0,
+     "doc": "הבסטיארי הקסום: הענן הבולע: התכנון המפורט (docs/bestiary/devouring_cloud.md section 3)",
+     "impl": true
+    },
+    "school_k": {
+     "value": 1.15,
+     "doc": "הבסטיארי הקסום: הענן הבולע: התכנון המפורט (docs/bestiary/devouring_cloud.md section 3)",
+     "impl": true
+    },
+    "coef": {
+     "value": 0.03024691358024691,
+     "doc": "הבסטיארי הקסום: הענן הבולע: התכנון המפורט (docs/bestiary/devouring_cloud.md section 3): dv per N s of push at this lever",
+     "impl": true
+    },
+    "dv_mps": {
+     "value": 0.835,
+     "doc": "הבסטיארי הקסום: הענן הבולע: התכנון המפורט (docs/bestiary/devouring_cloud.md section 3)",
+     "impl": true
+    },
+    "how": "rock: the underbelly thins and steams"
+   }
+  ],
+  "interrupt_cooldown_s": {
+   "value": 3.0,
+   "doc": "הבסטיארי הקסום: הענן הבולע: התכנון המפורט (docs/bestiary/devouring_cloud.md section 3): at most one telegraph interrupt per 3 s",
+   "impl": true
+  },
+  "knockdown_cooldown_s": {
+   "value": 8.0,
+   "doc": "הבסטיארי הקסום: הענן הבולע: התכנון המפורט (docs/bestiary/devouring_cloud.md section 3): at most one dispersal per 8 s",
+   "impl": true
+  },
+  "cooldown_note": "after a dispersal it regroups (1.0 s) and cannot be dispersed again for 8 s: air players cannot keep it apart forever."
+ },
+ "reaction": {
+  "push": "every spell that enters pushes the puffs it passes by its momentum (they scatter as mist pieces and swing back on their springs) and the kernel by the poise lines; caught matter drags the whole cloud along its line",
+  "voxels": "vapour voxels torn off drift as mist pieces and re-merge in 4 s unless air or heat disperses them; a kernel hit chips hail off as real ice pieces and the seed's light leaks from the crater",
+  "lodge": "vapour holds nothing: a solid is caught by the vortex and orbits the eye visibly, crusting with hail (hail_return); fluids spread into it as rain falling from the underbelly",
+  "sever": "a puff blown more than 3 m away is lost for the phase (the strip path); the anvil blows off on any air hit",
+  "flinch": "a dimple puckers in at the entry point and a plume of mist bursts out the far side, the struck puff recoils out of the ring, the vortex stutters for 0.2 s",
+  "cry": "a rumble scaled by the hit (CC0 thunder, cut short), a hiss when fire enters, a crackle when lightning enters, the gulp when it feeds; never a voice",
+  "status": "heated: the struck puffs thin and glow warm at the edges, steam wisps; wet: it swells darker and rain falls under it; frosted: puffs crust white and drop hail; lifted: it rises 2 m; heavy: it sags low and its rain thickens; slowed: the vortex turns in slow motion; resized: smaller and paler; charged: the node of the school lights",
+  "interrupt": "by the poise rule: a stagger cancels the storm_bolt in its windup once per 3 s; feeding never interrupts (it is what it wants)"
+ },
+ "camera": {
+  "pitch_deg": {
+   "value": 4.0,
+   "doc": "הבסטיארי הקסום: הענן הבולע: התכנון המפורט (docs/bestiary/devouring_cloud.md section 6): default look pitch while it is the duel target",
+   "impl": true
+  },
+  "rule": "it hovers 5-8 m away with its kernel at 4.9 m and grows to 11.5 m wide: the whole cloud need not be in frame, but every telegraph anchor is (the nodes gather on the underbelly at lift - 1.3 m x scale, the spark ladder hangs from there, the chain storm's sparks rise 1.6 m at the feet), and its top may leave the frame.",
+  "anchors": [
+   {
+    "id": "kernel and eye (4.9 m) at 5 m",
+    "h_m": {
+     "value": 4.9,
+     "doc": "הבסטיארי הקסום: הענן הבולע: התכנון המפורט (docs/bestiary/devouring_cloud.md section 6)",
+     "impl": true
+    },
+    "d_m": {
+     "value": 5.0,
+     "doc": "הבסטיארי הקסום: הענן הבולע: התכנון המפורט (docs/bestiary/devouring_cloud.md section 6)",
+     "impl": true
+    }
+   },
+   {
+    "id": "underbelly nodes, scale 1 (3.6 m) at 5 m",
+    "h_m": {
+     "value": 3.6,
+     "doc": "הבסטיארי הקסום: הענן הבולע: התכנון המפורט (docs/bestiary/devouring_cloud.md section 6)",
+     "impl": true
+    },
+    "d_m": {
+     "value": 5.0,
+     "doc": "הבסטיארי הקסום: הענן הבולע: התכנון המפורט (docs/bestiary/devouring_cloud.md section 6)",
+     "impl": true
+    }
+   },
+   {
+    "id": "spark ladder's middle (2.5 m) at 3 m",
+    "h_m": {
+     "value": 2.5,
+     "doc": "הבסטיארי הקסום: הענן הבולע: התכנון המפורט (docs/bestiary/devouring_cloud.md section 6)",
+     "impl": true
+    },
+    "d_m": {
+     "value": 3.0,
+     "doc": "הבסטיארי הקסום: הענן הבולע: התכנון המפורט (docs/bestiary/devouring_cloud.md section 6)",
+     "impl": true
+    }
+   },
+   {
+    "id": "hungry eye (3.2 m) at 4 m",
+    "h_m": {
+     "value": 3.2,
+     "doc": "הבסטיארי הקסום: הענן הבולע: התכנון המפורט (docs/bestiary/devouring_cloud.md section 6)",
+     "impl": true
+    },
+    "d_m": {
+     "value": 4.0,
+     "doc": "הבסטיארי הקסום: הענן הבולע: התכנון המפורט (docs/bestiary/devouring_cloud.md section 6)",
+     "impl": true
+    }
+   },
+   {
+    "id": "stooped underbelly for the downdraft (1.3 m) at 1.5 m",
+    "h_m": {
+     "value": 1.3,
+     "doc": "הבסטיארי הקסום: הענן הבולע: התכנון המפורט (docs/bestiary/devouring_cloud.md section 6)",
+     "impl": true
+    },
+    "d_m": {
+     "value": 1.5,
+     "doc": "הבסטיארי הקסום: הענן הבולע: התכנון המפורט (docs/bestiary/devouring_cloud.md section 6)",
+     "impl": true
+    }
+   },
+   {
+    "id": "chain storm spark column top at your feet (1.6 m) at 0.5 m",
+    "h_m": {
+     "value": 1.6,
+     "doc": "הבסטיארי הקסום: הענן הבולע: התכנון המפורט (docs/bestiary/devouring_cloud.md section 6)",
+     "impl": true
+    },
+    "d_m": {
+     "value": 0.5,
+     "doc": "הבסטיארי הקסום: הענן הבולע: התכנון המפורט (docs/bestiary/devouring_cloud.md section 6)",
+     "impl": true
+    }
+   },
+   {
+    "id": "enraged underbelly, scale 1.6 (2.8 m) at 8 m",
+    "h_m": {
+     "value": 2.8,
+     "doc": "הבסטיארי הקסום: הענן הבולע: התכנון המפורט (docs/bestiary/devouring_cloud.md section 6)",
+     "impl": true
+    },
+    "d_m": {
+     "value": 8.0,
+     "doc": "הבסטיארי הקסום: הענן הבולע: התכנון המפורט (docs/bestiary/devouring_cloud.md section 6)",
+     "impl": true
+    }
+   }
+  ]
+ },
+ "pacing": {
+  "target_s": {
+   "trials": {
+    "value": [
+     45,
+     90
+    ],
+    "doc": "הבסטיארי הקסום: הענן הבולע: התכנון המפורט (docs/bestiary/devouring_cloud.md section 6)",
+    "impl": true
+   },
+   "easy": {
+    "value": [
+     90,
+     150
+    ],
+    "doc": "הבסטיארי הקסום: הענן הבולע: התכנון המפורט (docs/bestiary/devouring_cloud.md section 6)",
+    "impl": true
+   },
+   "normal": {
+    "value": [
+     120,
+     200
+    ],
+    "doc": "הבסטיארי הקסום: הענן הבולע: התכנון המפורט (docs/bestiary/devouring_cloud.md section 6)",
+    "impl": true
+   },
+   "hard": {
+    "value": [
+     200,
+     330
+    ],
+    "doc": "הבסטיארי הקסום: הענן הבולע: התכנון המפורט (docs/bestiary/devouring_cloud.md section 6)",
+    "impl": true
+   }
+  },
+  "note": "a break needs a 3 s fast and a steam spell; two breaks on normal; four on hard (the supercell's two cells). The phase enrage (90 s) is a pressure, not a timer. test_devouring_cloud_pacing runs 20 seeded bot fights per tier."
+ },
+ "tells": {
+  "storm_ladder": {
+   "attack": "storm_bolt",
+   "shape": "a dotted ladder of sparks hanging from the underbelly toward the target",
+   "matter": "spark beads in lightning's colour, the eaten nodes gathering above",
+   "motion": "tracks, then freezes 0.3 s (wet 0.5 s) before the strike",
+   "sound": "a rising crackle",
+   "differs_from": "the chain storm's crawling arcs and spark columns"
+  },
+  "rain_curtain": {
+   "attack": "downdraft",
+   "shape": "a falling curtain of rain in a 3 m circle under the stooped underbelly",
+   "matter": "rain streaks, wet rings on the floor, splashes",
+   "motion": "the curtain thickens and the underbelly bulges down",
+   "sound": "rain rising to a roar",
+   "differs_from": "the whale's ink rain (black, speckled, from an arc)"
+  },
+  "inhale_spiral": {
+   "attack": "inhale",
+   "shape": "mist streams spiralling into the eye, debris rising toward it",
+   "matter": "mist, loose rubble, a stretched orb",
+   "motion": "the vortex spins up over 1.2 s",
+   "sound": "a rising suck of air",
+   "differs_from": "the whale's whirlpool (on the floor, in a pool)"
+  },
+  "spark_columns": {
+   "attack": "chain_storm",
+   "shape": "a 1.6 m column of rising sparks over a 1 m scorched sigil at each target's feet",
+   "matter": "sparks, scorch, arcs crawling down the cloud",
+   "motion": "the arcs crawl down for 1.0 s; the columns stand still (committed)",
+   "sound": "a deep rolling rumble",
+   "differs_from": "the storm bolt's single ladder"
+  }
+ },
+ "critique_r2": [
+  {
+   "id": "3",
+   "finding": "motor numbers in the wrong units",
+   "answer": "the cloud has no hinges: puff springs (k 60 N/m on 4.5 kg, period 1.72 s) and rate caps on every pose channel are given in section 2"
+  },
+  {
+   "id": "4",
+   "finding": "downdraft wetting + storm bolt arcs make the dodge impossible; chain circles track?",
+   "answer": "the bolt never jumps to its own target, only to another wet wizard; a wet target gets a 0.5 s lock; the chain storm's spots are committed when the arcs start"
+  },
+  {
+   "id": "9",
+   "finding": "flat rain ring and foot circles",
+   "answer": "a falling rain curtain with wet rings and splashes; spark columns over scorched sigils; every cue in four phases with layers"
+  },
+  {
+   "id": "10",
+   "finding": "underbelly and nodes above the frame",
+   "answer": "boss camera pitch +4; every anchor's angle in section 6; the cloud's top may leave the frame, no tell lives there"
+  },
+  {
+   "id": "12",
+   "finding": "the solution can be eaten; feeding windups ignore the cooldown; hard break count",
+   "answer": "the inhale no longer steals (it bends the aim); a hungry cloud never inhales and keeps 4 m; feeding windups wait for the cooldown; hard is exactly 4 breaks"
+  },
+  {
+   "id": "13",
+   "finding": "nodes and kernel colours too close",
+   "answer": "nodes carry their school's sigil shape; kernel_core 27 from metal; the kernel's emissive glow is removed (lit by value); rendered-frame test"
+  },
+  {
+   "id": "14",
+   "finding": "no poise",
+   "answer": "three levers (energy into a puff, caught matter, blast) with examples; 3 s interrupt and 8 s dispersal cooldowns"
+  },
+  {
+   "id": "17",
+   "finding": "chapter 3 schools are all traps",
+   "answer": "ice is now a positive tool: cold matter does not feed it, drains a charge and strips vapour"
+  },
+  {
+   "id": "19",
+   "finding": "every spell is physical",
+   "answer": "mechanic.entry: spells are slowed and bent by the inflow, push the puffs, and then each school's matter does its own thing (fire splashes, lightning jumps to the kernel, blood splashes as red mist)"
+  },
+  {
+   "id": "20",
+   "finding": "no pacing",
+   "answer": "target lengths per tier and a seeded bot test"
+  },
+  {
+   "id": "L",
+   "finding": "gulp 60 Hz, drone tails; storm_fire and hail_throw lack follow-through; hail 1.6 kg; orb steal duplicates two creatures",
+   "answer": "75 Hz gulp and half-tail drone for Guy's A/B; underbelly kick and puff-out, vortex whip; the stone is 1.8 kg (J 30.2); the steal is gone (the pull bends the aim)"
   }
  ]
 }
