@@ -27,7 +27,7 @@ extends Node
 ## stagger and never fells him again (guarded); a grip cannot take him again until then.
 ## Deterministic: no RNG, parts in f.parts order, followed wizards in the order they were pushed. Gameplay: the host decides
 ## it (docs/tech/knockback.md "network": the proposed NetMsg.KNOCK carries {f, P, at, tier, t}).
-## Hooks: SpellHits.apply (on_hit, point hits; HitQueue.drain hands it the point events' own J in point_J), HitQueue.push_area
+## Hooks: SpellHits.apply (on_hit, point hits only), HitQueue.push_area
 ## (on_blast, once per wizard per blast: area events must go through push_area, on_hit pushes nothing for them). Fighter:
 ## reel, slack_arms, keep_feet_t (a warded push's blow does not fell him); nothing in apply_hit.
 
@@ -52,9 +52,6 @@ static var rune_ward_check: Callable = Callable()
 ## HitEvents whose push their executor gives itself (a rune's burst: RuneTrap.rune_push): on_hit lands their blow and
 ## pushes nothing (instance ids; the executor adds and removes them).
 static var own_push := {}
-## HitQueue.drain: the point events' own J (N s, in quadrature) of the blow it is landing, for on_hit; < 0: the blow's own.
-## (A bolt merged with a blast's share on the same part pushes by the bolt alone: the blast pushed all of him in on_blast.)
-static var point_J := -1.0
 
 var clock := 0.0
 var flights := {}     # fighter instance id -> {f, t, peak, v, struck: {}, by_tk}
@@ -152,8 +149,6 @@ static func body_mass(f: Fighter) -> float:
 static func on_hit(ev: HitEvent, f: Fighter, part: VoxelPart, J: float, at: Vector3) -> void:
 	# (Not a spell: a falling column, rubble, a map trap. Those are bodies that push him by their real contact, as missiles do,
 	# with Wrecksmith's own blow nudge in apply_hit: a push here would count them twice.)
-	if point_J >= 0.0:
-		J = point_J   # (HitQueue.drain: only the point events merged into this blow push; a blast's share pushed in on_blast)
 	if ev.school == "" or ev.radius_m > 0.0 or f == null or not is_instance_valid(f) or part == null or not is_instance_valid(part) or J <= 0.0:
 		return
 	if own_push.has(ev.get_instance_id()):
@@ -189,7 +184,7 @@ static func blast_loose(ev: HitEvent) -> int:
 				if is_instance_valid(p) and p.severed and not p.missing and p.is_inside_tree() and not p.freeze:
 					things.append(p)
 	for b in Breakable.pieces:
-		if b is RigidBody3D and is_instance_valid(b) and (b as RigidBody3D).is_inside_tree() and not (b as RigidBody3D).freeze:
+		if is_instance_valid(b) and b is RigidBody3D and (b as RigidBody3D).is_inside_tree() and not (b as RigidBody3D).freeze:
 			things.append(b)
 	var near := []
 	for b: RigidBody3D in things:
@@ -829,11 +824,17 @@ static func _grip(k: Knockback, f: Fighter, P: float, way: Vector3, part: VoxelP
 		tier = STAGGER
 		dv = minf(dv, KnockbackModel.tier_cap(float(Tuning.arr("knockback.tier_dv")[1]) * Tuning.f("knockback.tier_edge_k"), STAGGER, airborne))
 	var flat := Vector3(way.x, 0.0, way.z)
-	var hdir := flat.normalized() if flat.length() > 0.001 else way
-	var v := hdir * dv + Vector3.UP * dv * float(Tuning.arr("knockback.tier_lift")[tier])
+	# A previous hit of any school protects the recovery. A further grip would
+	# stop the rise even at the stagger tier, so apply only the ground nudge.
+	var lying := held and (f.state == "down" or f.state == "rising")
+	if lying:
+		dv = minf(dv, float(Tuning.arr("knockback.tier_dv")[0]) * Tuning.f("knockback.lying_k"))
+	var hdir := flat.normalized() if flat.length() > 0.001 else (Vector3.ZERO if lying else way)
+	var lift_k := 0.0 if lying else float(Tuning.arr("knockback.tier_lift")[tier])
+	var v := hdir * dv + Vector3.UP * dv * lift_k
 	f.push_t = maxf(f.push_t, Tuning.f("knockback.push_hold_s"))
 	var info := {"P": snappedf(P, 0.01), "dv": snappedf(dv, 0.001), "tier": tier, "dir": v.normalized(), "at": at, "blast": false, "tk": true, "school": "telekinesis", "held": held}
-	var can_grip := k != null and float(k.grip_guard.get(fid, -1.0)) <= k.clock and not k.gripped(f)
+	var can_grip := k != null and not held and float(k.grip_guard.get(fid, -1.0)) <= k.clock
 	if can_grip:
 		var lift := tier >= DOWN and f.state == "stand"
 		if lift:
@@ -895,8 +896,11 @@ static func _throw(k: Knockback, f: Fighter, v: Vector3, info: Dictionary, parts
 	else:
 		for q: VoxelPart in held:
 			q.apply_central_impulse(v * q.mass)
-			q.continuous_cd = true
-	f.push_t = maxf(f.push_t, Tuning.f("knockback.push_hold_s"))
+			# Only tracked flights restore normal collision detection on landing.
+			if k != null and tier >= DOWN:
+				q.continuous_cd = true
+	if parts.is_empty():
+		f.push_t = maxf(f.push_t, Tuning.f("knockback.push_hold_s"))
 	if live and f.state == "stand" and tier <= STAGGER:
 		var vh := Vector3(v.x, 0.0, v.z)
 		if tier == STAGGER:
@@ -909,7 +913,7 @@ static func _throw(k: Knockback, f: Fighter, v: Vector3, info: Dictionary, parts
 	var at: Vector3 = f.torso.global_position if parts.is_empty() or not is_instance_valid(parts[0]) else (parts[0] as VoxelPart).global_position
 	_sound(f, tier, at)
 	if k != null:
-		k._note(f, info, live and (tier >= DOWN or f.state == "down"))
+		k._note(f, info, live and tier >= DOWN)
 
 
 func _grips(dt: float) -> void:
@@ -970,7 +974,7 @@ func _grips(dt: float) -> void:
 
 
 func gripped(f: Fighter) -> bool:
-	return grips.any(func(g): return is_same(g.f, f) and not g.has("thrown"))
+	return grips.any(func(g): return is_same(g.f, f) and (g.parts as Array).is_empty() and not g.has("thrown"))
 
 
 # ------------------------------------------------------------------------------------------------ flights

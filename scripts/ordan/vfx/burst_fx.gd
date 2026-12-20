@@ -1206,6 +1206,7 @@ func _release() -> void:
 func _secondaries() -> void:
 	var m := fx.mult * (float(dict("burst.spark").secondaries) if is_spark() else 1.0)
 	var aim := -basis.z
+	var limit := _front_max(float(dict("burst.solid").cone_gap_m)) if solid else INF
 	var sub := 0
 	for raw: Dictionary in value("burst.recipe." + school):
 		if solid and bool(raw.get("solid_skip", false)):
@@ -1222,6 +1223,14 @@ func _secondaries() -> void:
 		at += aim * float(P.L) * along
 		if raw.has("floor_dy"):
 			at.y = fx.director.floor_y + float(raw.floor_dy)
+		elif solid:
+			# (a cone's drawn matter in the air (ice's frost mist) never hangs past a wizard in the cone: from the side it
+			# reads as ice gone through him. Its middle is pulled back to burst.solid.cone_gap_m short of him)
+			var off: Vector3 = sp.get("offset", Vector3.ZERO)
+			var b := Basis.IDENTITY if bool(sp.get("world_up", false)) else SpellFx._basis_fwd(aim)
+			var past := (at + b * off - tip).dot(aim) - limit
+			if past > 0.0:
+				at -= aim * past
 		var dl := float(sp.get("delay_s", 0.0))
 		match String(raw.get("beat", "")):
 			"body":
@@ -1536,21 +1545,27 @@ func _on_piece(p: Variant, info: Dictionary) -> void:
 			fx._spawn_spec(FxRecipes.to_spec(raw, m, fx.pal, school, fx.desat), "burst_" + kind, at, Vector3.UP, "", sub)
 
 
-## Solid water: the drawn sheet stops burst.solid.water.sheet_gap_m short of the first wizard in the cone (past that
-## the water is the solid blobs, which break on him into drops), so no rigid sheet ever floats at his chest.
-func _sheet_max() -> float:
-	var B: Dictionary = (dict("burst.solid").water as Dictionary)
+## How far down the cone (from the tip, along its aim) the first wizard standing in it is, less `gap`; INF with none.
+func _front_max(gap: float) -> float:
 	var inv := basis.inverse()
 	var best := INF
+	var side := float(dict("burst.solid").water.sheet_side_rad)
+	var cw: Variant = fx.get_meta("caster_fighter") if fx.has_meta("caster_fighter") else null
 	for f: Node in SolidLink.fighters():
-		var cw: Variant = fx.get_meta("caster_fighter") if fx.has_meta("caster_fighter") else null
 		var torso: Node3D = f.get("torso")
-		if f == cw or torso == null or not is_instance_valid(torso):
+		if f == cw or not is_instance_valid(torso):
 			continue
 		var q := inv * (torso.global_position - tip)
 		var along := -q.z
-		if along > 0.0 and absf(atan2(q.x, along)) < float(P.half) + float(B.sheet_side_rad):
-			best = minf(best, along - float(B.sheet_gap_m))
+		if along > 0.0 and absf(atan2(q.x, along)) < float(P.half) + side:
+			best = minf(best, along - gap)
+	return best
+
+
+## Solid water: the drawn sheet stops burst.solid.water.sheet_gap_m short of the first wizard in the cone (past that
+## the water is the solid blobs, which break on him into drops), so no rigid sheet ever floats at his chest.
+func _sheet_max() -> float:
+	var best := _front_max(float(dict("burst.solid").water.sheet_gap_m))
 	return maxf(best, float(P.v) * 2.0) if best < INF else INF
 
 

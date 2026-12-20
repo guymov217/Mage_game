@@ -46,8 +46,11 @@ while [ $i -lt $n ]; do
 done
 fail=0
 [ $code -ne 0 ] && { echo "gate: godot exited $code"; fail=1; }
-okn=$(grep -cE '^ok  ' "$log")
+# The runner matches substrings. With several chunks a longer suite name can run
+# twice, and its timing can differ. Count a suite.method only once.
+okn=$(awk '/^ok  / {seen[$2]=1} END {print length(seen)+0}' "$log")
 badn=$(grep -cE '^FAIL ' "$log")
+if grep -q '^SCRIPT ERROR:' "$log"; then echo "gate: script errors"; grep '^SCRIPT ERROR:' "$log" | sort -u; fail=1; fi
 if [ "$badn" -gt 0 ]; then echo "gate: $badn FAIL"; grep -E '^FAIL |^   - ' "$log"; fail=1; fi
 for s in $(echo "$list" | tr ',' ' '); do
 	if ! grep -qE "^(ok  |FAIL) $s\." "$log"; then echo "gate: suite $s did not run"; fail=1; fi

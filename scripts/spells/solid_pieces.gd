@@ -113,10 +113,11 @@ var _box := BoxShape3D.new()
 var _q2 := PhysicsShapeQueryParameters3D.new()
 var _ahead_sphere := SphereShape3D.new()
 var _ray := PhysicsRayQueryParameters3D.new()
+var _pq := PhysicsPointQueryParameters3D.new()
 var _none: Array[RID] = []
 var _hit_now := {}                   # the contact being resolved (an overlap is pushed out, a swept one set on its face)
 var blows: Array = []                # (tests, probes) every blow sent: {cast, fighter, part, J, tick, pieces}
-var stats := {"spawned": 0, "contacts": 0, "body": 0, "lodge": 0, "snap": 0, "glance": 0, "deflect": 0, "shatter": 0, "splash": 0, "fell_out": 0, "evicted": 0, "through": 0, "out_knock": 0, "out_voxels": 0, "out_part": 0, "overlap": 0, "pushed_out": 0, "rest_nudged": 0, "air_lodge": 0, "ground": 0}
+var stats := {"spawned": 0, "contacts": 0, "body": 0, "lodge": 0, "snap": 0, "glance": 0, "deflect": 0, "shatter": 0, "splash": 0, "fell_out": 0, "evicted": 0, "through": 0, "out_knock": 0, "out_voxels": 0, "out_part": 0, "overlap": 0, "pushed_out": 0, "rest_nudged": 0, "air_lodge": 0, "ground": 0, "crushed": 0}
 
 
 static func attach(holder: Node) -> SolidPieces:
@@ -550,12 +551,27 @@ func push_out(space: PhysicsDirectSpaceState3D, p: Piece, n: Vector3, at: Vector
 			var q := start - w * span * float(cm[0])
 			if q.distance_to(p.pos) > 2.0 * reach(p, w) + rf("sweep.push_max_m"):
 				continue   # (across a body or a fallen wizard: no jump)
+			if _crosses_body(space, p.pos, q, ex):
+				continue   # (nor across a thin part in the way: a shard under a lying thigh is not put out on its far side)
 			if best == Vector3.INF or q.distance_to(p.pos) < best.distance_to(p.pos):
 				best = q
 		if best != Vector3.INF:
 			return best
 		k *= 1.6
 	return at + n * (reach(p, n) + 0.002)
+
+
+## Whether the straight way from `a` to `b` passes into a wizard's part (one `a` is not already inside: a ray from
+## inside a shape does not see it).
+func _crosses_body(space: PhysicsDirectSpaceState3D, a: Vector3, b: Vector3, ex: Array[RID]) -> bool:
+	if a.distance_to(b) < 1e-4:
+		return false
+	_ray.from = a
+	_ray.to = b
+	_ray.collision_mask = VoxelPart.LAYER_BODY | VoxelPart.LAYER_CORPSE
+	_ray.exclude = ex
+	_ray.hit_from_inside = false
+	return not space.intersect_ray(_ray).is_empty()
 
 
 ## A loose or flying piece whose middle lies among a part's living voxels where the part's collider does not reach (a
@@ -606,6 +622,10 @@ func _contact(p: Piece, hit: Dictionary, dt: float) -> void:
 		pv = rb.linear_velocity + rb.angular_velocity.cross(at - rb.global_position)
 		# (what it can pass on goes by the masses: a chip flying into a heavy stone barely stirs it)
 		pv *= minf(1.0, rf("contact.carry_elastic_k") * rb.mass / maxf(rb.mass + p.mass_kg, 1e-4))
+		# (and never more than a limb's own swing: a ragdoll's joint snapping or a spinning part's far end does not bat a
+		# stone at his feet away across the yard)
+		if pv.length() > rf("contact.carry_max_mps"):
+			pv = pv.normalized() * rf("contact.carry_max_mps")
 	var vrel := p.vel - pv
 	var speed := vrel.length()
 	if speed < 1e-4:
@@ -661,6 +681,7 @@ func _contact(p: Piece, hit: Dictionary, dt: float) -> void:
 			p.pos = _outside(p, at, n)
 		_:
 			_deflect(p, at, n, vrel, pv, speed, res, floor_hit)
+	_crush_if_pinned(p)
 	if p.on_contact.is_valid():
 		p.on_contact.call(p, info)
 	contacted.emit(p, info)
@@ -853,7 +874,31 @@ func _rest_clear(p: Piece, space: PhysicsDirectSpaceState3D) -> void:
 	if col is RigidBody3D:
 		var lv := (col as RigidBody3D).linear_velocity
 		p.vel = Vector3(lv.x, maxf(lv.y, 0.0), lv.z)
+	_clear_voxels(space, p)
+	p.prev = p.pos
 	stats.rest_nudged += 1
+	_crush_if_pinned(p)
+
+
+## A piece that could not be put out of his body (pinned under a wizard who fell on it, between his arm and his side, or
+## between him and the floor, with no free way out within its reach): crushed there (loose.pinned_crush), never left
+## inside him. Its middle inside a part's collider or among a part's living voxels is inside him.
+func _crush_if_pinned(p: Piece) -> void:
+	if not bool(r("loose.pinned_crush")) or not (p.state == LOOSE or p.state == FLY) or not is_inside_tree():
+		return
+	var space := get_world_3d().direct_space_state
+	_pq.position = p.pos
+	_pq.collision_mask = VoxelPart.LAYER_BODY | VoxelPart.LAYER_CORPSE
+	_pq.collide_with_areas = false
+	var inside := false
+	for h: Dictionary in space.intersect_point(_pq, 4):
+		if h.collider is VoxelPart:
+			inside = true
+			break
+	if not inside and _voxel_overlap(p).is_empty():
+		return
+	p.state = GONE
+	stats.crushed += 1
 
 
 func _fade(p: Piece, dt: float) -> void:

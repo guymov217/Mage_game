@@ -39,6 +39,11 @@ static func _release_templates() -> void:
 	for template: Node3D in _templates.values():
 		template.free()
 	_templates.clear()
+	# Sliced maps also keep the original scenes from which the templates were copied.
+	for file: Dictionary in _files.values():
+		if is_instance_valid(file.root):
+			file.root.free()
+	_files.clear()
 	_materials.clear()
 
 ## A material by its surface name ("stone@10": stone, 10 cm voxels).
@@ -73,12 +78,12 @@ static func make(name_: String) -> Node3D:
 	var t: Node3D = _templates.get(name_)
 	if t == null:
 		t = _load(name_)
-		if t == null:
-			return null
 		if _templates.is_empty():
 			var tree := Engine.get_main_loop() as SceneTree
-			if tree != null:
+			if tree != null and not tree.root.tree_exiting.is_connected(_release_templates):
 				tree.root.tree_exiting.connect(_release_templates, Object.CONNECT_ONE_SHOT)
+		if t == null:
+			return null  # A missing part may still have cached its source scene.
 		_templates[name_] = t
 	return t.duplicate()
 
