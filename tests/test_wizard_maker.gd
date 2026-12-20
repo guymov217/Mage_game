@@ -202,6 +202,33 @@ func test_a_look_survives_the_wire_and_bad_values_are_rejected() -> void:
 	t.eq(LookNet.unpack({"t": "cast"}), [], "another message is not a look")
 	t.eq(LookNet.unpack("look"), [], "not a dictionary: nothing")
 	t.eq(LookNet.unpack({"t": "look", "w": 99, "look": l})[0], LookNet.MAX_SLOT, "a slot out of range clamped")
+	# The host's side (net.gd): a guest's look is taken only from a guest in the room, cleaned, kept with him and
+	# handed to the game with whose it is. (An offline peer is its own server, so the autoload reads as the host.)
+	var was_transport := Net.transport
+	Net.transport = "enet"
+	var seen: Array = []
+	var cb := func(ty: String, data: Variant, from: int) -> void:
+		if ty == NetMsg.LOOK:
+			seen.append([data, from])
+	Net.message.connect(cb)
+	Net._receive(NetMsg.LOOK, LookNet.pack(0, l), 4242)
+	t.eq(seen.size(), 0, "a look from nobody in the room: dropped")
+	Net.peers[4242] = {"name": "Guest"}
+	Net._receive(NetMsg.LOOK, {"t": "look", "w": 0, "look": {"robe": "neon_pink", "hat": "crown", "name": "Corwin Ashby"}}, 4242)
+	t.eq(seen.size(), 1, "a guest's look reaches the game")
+	if seen.size() == 1:
+		var back := LookNet.unpack(seen[0][0])
+		t.eq(int(seen[0][0].get("f", 0)), 4242, "with whose it is")
+		t.eq(back[1].robe, d.robe, "his bad robe: the default")
+		t.eq(back[1].hat, d.hat, "his bad hat: the default")
+		t.eq(String(back[1].name), "Corwin Ashby", "his name kept")
+		t.eq(Net.peers[4242].get("look", {}), back[1], "kept with him on the host")
+	Net._receive("cast", {"t": "look"}, 4242)
+	t.eq(seen.size(), 1, "nothing else reads as a look")
+	Net.message.disconnect(cb)
+	Net.peers.erase(4242)
+	Net._rate.erase(4242)
+	Net.transport = was_transport
 
 
 func test_the_robing_room_opens_the_maker_and_apply_changes_the_wizard() -> void:

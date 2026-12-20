@@ -1391,7 +1391,7 @@ func _umsg(type: String, data) -> void:
 const MSG_PER_S := 240
 ## What a guest may say to the host at all: anything else (a snapshot, a spawn, a banner, the
 ## end of a bout) is the host's word alone and is dropped when a guest sends it.
-const FROM_GUESTS := ["hello", "me", "input", "vc", "_ping", "doctor_done", "ff_kit", "ff_ready", "rudis_vote", "gate_pick", "endless_pick", "stall", "respawn", "ready", "lready", "chat", "bye"]
+const FROM_GUESTS := ["hello", "me", "input", "vc", "_ping", "doctor_done", "ff_kit", "ff_ready", "rudis_vote", "gate_pick", "endless_pick", "stall", "respawn", "ready", "lready", "chat", "bye", "look"]
 var _rate := {}   # peer id -> [the second's start (ms), messages in it]
 
 func _flooding(from: int) -> bool:
@@ -1632,6 +1632,21 @@ func _receive(type: String, data, from: int) -> void:
 					peers[from].kit = sanitize_kit(data.get("kit"))
 					peers[from].body = Body.sanitize(data.get("body"))
 					message.emit(type, null, from)   # (the yard builds him again as he is now)
+				return
+			"look":
+				# A guest's wizard as he designed it (NetMsg.LOOK, docs/style/title_and_maker.md 7.3): cleaned here
+				# (LookData.clean: ids only, a bad value its default), kept with him, and passed on to the others with
+				# whose it is ("f"), so each side builds the same wizard. The game takes it from `message`.
+				if peers.has(from):
+					var u := LookNet.unpack(data)
+					if not u.is_empty():
+						peers[from].look = u[1]
+						var out := LookNet.pack(int(u[0]), u[1])
+						out.f = from
+						for id in peers:
+							if int(id) != from:
+								send_to(int(id), NetMsg.LOOK, out)
+						message.emit(type, out, from)
 				return
 			"lready":
 				if data is Dictionary and peers.has(from):

@@ -898,7 +898,9 @@ What the first build does differently from the sections above, and why. Everythi
 - **Music**: the theme is `title.theme` = art/audio/music/menu.ogg until Guy picks the Ordan theme (one tuning value).
   It carries on into the academy, fades out into a duel and back on return.
 - **The wire**: `NetMsg.LOOK` is added to the contract (to be confirmed by the lead), with `LookNet.pack / unpack`
-  (cleaned by `LookData.clean`) and `LookNet.send_mine` on Apply; the receiving side waits for Ordan's online duel.
+  (cleaned by `LookData.clean`) and `LookNet.send_mine` on Apply. The host (net.gd) takes a look only from a guest in
+  the room, cleans it, keeps it with him (`peers[id].look`) and passes it on to the others with whose it is (`f`);
+  the game takes it from `Net.message`. Building the foe from it during the bow waits for Ordan's online duel.
 - **Fonts**: HubFonts shares one SystemFont per list and weight across every language's face (one per language
   each loading the CJK files grew past 2 GB with the maker's 16 languages). Bundling Noto CJK and Noto Thai Looped is
   still the shipping plan; this machine resolves every name through WenQuanYi Zen Hei and Loma.

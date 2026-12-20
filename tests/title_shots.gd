@@ -6,6 +6,7 @@ extends Node
 ##   MODE=title     the title (a later run: Continue), English: title_screen.png
 ##   MODE=maker     the maker over the robing dais, the Robe section: wizard_maker.png
 ##   MODE=langs     LANGS=de,ru,...: the title menu and the maker panel in each: lang_title_<code>.png, lang_maker_<code>.png
+##                  (MAKER_ONLY=1: only the maker panels, for a run cut short on a loaded machine)
 ##   MODE=variety   12 wizards (the six presets and six Randomise looks) in the academy's light: var_<i>.png + var.txt
 ##   MODE=film      the whole first run and a visit to the robing room, ~56 s (record with --write-movie)
 
@@ -82,7 +83,7 @@ func _langs() -> void:
 	Save.set_value("settings", {"language": "en"})
 	s = AcademySession.start(self, false, "title")
 	var at := 6.0
-	for code: String in codes:
+	for code: String in ([] if OS.get_environment("MAKER_ONLY") == "1" else codes):
 		var c := code
 		steps.append([at, func() -> void:
 			Loc.apply(c)
