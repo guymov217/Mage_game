@@ -35,6 +35,7 @@ var knocks: Array = []                 # every push it answered: {school, tier, 
 var statuses: Dictionary = {}          # key -> until (its own clock)
 var events: Array = []                 # what its rules did: {what, at} (tests and the shots' captions)
 var allowed_ids: Array = []            # its tier's moves (design names -> move ids)
+var _seen: Fighter = null
 
 
 ## Gives `a` its brain when group A has one for its cid (CreatureDirector.spawn; tests). Returns null for any other creature.
@@ -333,6 +334,15 @@ func idle(_dt: float) -> void:
 
 
 # ------------------------------------------------------------------------------------------------------------- the world it reads
+
+## Its read delay (the tier's read_delay_s): a target it has just noticed is not attacked before that (it moves, it turns).
+func acquired() -> bool:
+	var w := wiz()
+	if w != _seen:
+		_seen = w
+		seen_at = clock
+	return w != null and clock - seen_at >= float(tier.get("read_delay_s", 0.0))
+
 
 func wiz() -> Fighter:
 	if target != null and is_instance_valid(target):

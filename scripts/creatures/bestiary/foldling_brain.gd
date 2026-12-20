@@ -61,6 +61,8 @@ func _flap(key: String, _axis: Vector3, t: float) -> float:
 
 
 func pick_move() -> String:
+	if not acquired():
+		return ""
 	if target == null:
 		return ""
 	var f := form()
@@ -91,8 +93,15 @@ func tick(dt: float) -> void:
 		return
 	var m := c.memory
 	_lift()
+	var kept := String(m.get("fold_target", "")) != "" or Chapter.gripping(c) or not Chapter._free_to_move(c) \
+		or bool(m.get("fallen", false)) or float(m.get("flying_until", 0.0)) > 0.0 or float(m.get("crumpled", 0.0)) > 0.0
+	if kept and c.moves.busy():
+		c.moves.interrupt("fold")   # (its form's answer to a spell comes first: a fold, a grip, a fall, a lock)
 	if c.moves.busy():
 		go("attack")
+		Chapter._burn(c)
+		if Chapter._paper_dead(c):
+			return
 		move_step(String(c.moves.cur.id), String(c.moves.cur.phase), dt)
 		return
 	if c.rx != null and c.rx.lying():
@@ -101,10 +110,10 @@ func tick(dt: float) -> void:
 		return
 	if c.rx != null and c.rx.busy():
 		go("hurt")
+		if kept:
+			Chapter._paper(c, dt)   # (a fold, a grip or a fall goes on through a flinch)
 		return
 	target = wiz()
-	var kept := String(m.get("fold_target", "")) != "" or Chapter.gripping(c) or not Chapter._free_to_move(c) \
-		or bool(m.get("fallen", false)) or float(m.get("flying_until", 0.0)) > 0.0
 	if not kept and target != null:
 		var id := pick_move()
 		if id != "" and start(id):

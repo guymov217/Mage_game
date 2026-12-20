@@ -65,6 +65,8 @@ func lit() -> int:
 
 
 func pick_move() -> String:
+	if not acquired():
+		return ""
 	if target == null or until("floating") or until("stunned") or until("frozen"):
 		return ""
 	var dist := flat_to(target.torso.global_position)
@@ -82,6 +84,9 @@ func pick_move() -> String:
 
 func tick(dt: float) -> void:
 	if not head(dt):
+		return
+	if legacy(dt, Ordinary):   # (a tell its trial puzzle set: counted down, the puzzle's own fire)
+		go("attack")
 		return
 	if litany_left > 0:
 		litany_t -= dt

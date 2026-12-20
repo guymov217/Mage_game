@@ -34,6 +34,7 @@ func setup() -> void:
 	c.moves.list.edge_rake.hit.kind = "cut"
 	c.moves.list.edge_rake.hit.radius_m = num("shard.rake_r_m", 0.6)
 	c.moves.landed.connect(_landed)
+	c.moves.volume = _volume
 	ammo = int(num("shard.splinters", 6))
 	var poses := alias_poses(spec("anim.poses", {}), {"face": [["blue", "y", 1.0]], "core": [["violet", "y", 1.0]]})
 	make_anim(poses, PHASE_POSES)
@@ -45,6 +46,8 @@ func words() -> Dictionary:
 
 
 func pick_move() -> String:
+	if not acquired():
+		return ""
 	if target == null or step_t >= 0.0:
 		return ""
 	var dist := flat_to(target.torso.global_position)
@@ -174,6 +177,18 @@ func _on_phase(id: String, ph: String) -> void:
 		["edge_rake", "recover"], ["edge_rake", "interrupted"]:
 			unshape()
 			spin = 0.0
+
+
+## The rake's spinning edges: a 0.6 m ring of facets carried along its lunge toward him.
+func _volume(_c: Creature, mv: Dictionary) -> Array:
+	var w := wiz()
+	var to := (w.torso.global_position - c.pos()) if w != null else Vector3.ZERO
+	to.y = 0.0
+	var reach := minf(to.length(), float(c.moves.list.edge_rake.range_m[1]) - float(mv.hit.radius_m) * 0.5)
+	var at := c.pos() + to.normalized() * maxf(0.0, reach)
+	if w != null:
+		at.y = lerpf(c.pos().y, w.torso.global_position.y, 0.7)   # (the face facet's edge sweeps at his chest)
+	return [at, float(mv.hit.radius_m)]
 
 
 func _landed(id: String, f: Fighter, part: VoxelPart, J: float) -> void:

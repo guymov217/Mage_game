@@ -75,6 +75,8 @@ func snared() -> bool:
 
 
 func pick_move() -> String:
+	if not acquired():
+		return ""
 	if target == null or mode != "fight":
 		return ""
 	var dist := flat_to(target.torso.global_position)
@@ -103,6 +105,9 @@ func pick_move() -> String:
 func tick(dt: float) -> void:
 	if not head(dt):
 		return
+	if legacy(dt, Ordinary):   # (a tell its trial puzzle set: counted down, the puzzle's own fire)
+		go("attack")
+		return
 	mode_t += dt
 	_log_cells()
 	if d != null and is_instance_valid(d) and d.wizard != null and snared():
@@ -115,7 +120,7 @@ func tick(dt: float) -> void:
 			go("down")
 			if mode_t >= num("lurker.uproot_die_s", 8.0):
 				if d != null and is_instance_valid(d):
-					d.defeat(c, false)
+					d.defeat(c)
 				return
 			if mode_t >= num("lurker.uproot_helpless_s", 3.0) and c.pos().y < c.extent.y + 0.3:
 				c.right_itself(0.0, true)

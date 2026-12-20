@@ -47,6 +47,8 @@ func _orbits(key: String, _axis: Vector3, t: float) -> float:
 
 
 func pick_move() -> String:
+	if not acquired():
+		return ""
 	if target == null:
 		return ""
 	var dist := flat_to(target.torso.global_position)
@@ -61,6 +63,9 @@ func pick_move() -> String:
 func tick(dt: float) -> void:
 	if not head(dt):
 		return
+	if legacy(dt, Ordinary):   # (a tell its trial puzzle set: counted down, the puzzle's own fire)
+		go("attack")
+		return
 	var m := c.memory
 	_bend(dt)
 	lag_v += (-lag * 40.0 - lag_v * 6.0) * dt
@@ -74,7 +79,7 @@ func tick(dt: float) -> void:
 			blast(c.pos(), specf("attacks.collapse.push.J_Ns", 12.0), specf("attacks.collapse.range_m", 2.5), "gravity")
 			note("collapse")
 		if d != null and is_instance_valid(d):
-			d.defeat(c, false)
+			d.defeat(c)
 		return
 	if c.moves.busy():
 		go("attack")
@@ -130,7 +135,7 @@ func _dying(dt: float) -> void:
 	if difficulty in ["trials", "easy"] or not c.moves.list.has("collapse"):
 		note("went_out")
 		if d != null and is_instance_valid(d):
-			d.defeat(c, false)
+			d.defeat(c)
 		return
 	dying = true
 	if flat_to(target.torso.global_position) <= num("grain.collapse_at_m", 1.0) and c.moves.ready("collapse"):
@@ -203,7 +208,7 @@ func _on_phase(id: String, ph: String) -> void:
 			note("collapse")
 		["collapse", "done"]:
 			if d != null and is_instance_valid(d):
-				d.defeat(c, false)
+				d.defeat(c)
 		[_, "interrupted"]:
 			unshape()
 

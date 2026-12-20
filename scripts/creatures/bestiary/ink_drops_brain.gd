@@ -46,6 +46,8 @@ func units() -> int:
 
 
 func pick_move() -> String:
+	if not acquired():
+		return ""
 	var m := c.memory
 	if target == null or String(m.get("state", "seek")) != "seek":
 		return ""
@@ -310,4 +312,4 @@ func on_knock(info: Dictionary) -> void:
 				c.kick(-side * c.total_mass() * num("ink.cut_part_mps", 1.5))
 		elif d != null and is_instance_valid(d):
 			c.visual.stain(Vector3(c.pos().x, 0.0, c.pos().z), Vector3.UP, 0.3)
-			d.defeat(c, false)
+			d.defeat(c)

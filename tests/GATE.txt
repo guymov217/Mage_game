@@ -125,3 +125,9 @@ test_trial_spells
 test_ordan_bisect
 test_creature_framework
 test_creature_reactions
+test_bestiary_ink_drops
+test_bestiary_star_grain
+test_bestiary_rune_snake
+test_bestiary_mirror_shard
+test_bestiary_root_lurker
+test_bestiary_foldling
