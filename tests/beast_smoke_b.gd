@@ -23,6 +23,9 @@ func _step() -> void:
 			var b := a.brain
 			s += "%s st=%s mem=%s mv=%s pos=%s tel=%.2f | " % [a.cid, b.state if b else "-", a.memory.get("state", ""), a.moves.cur.get("id", "") + ":" + String(a.moves.cur.get("phase", "")) if a.moves and not a.moves.cur.is_empty() else "", a.pos().snapped(Vector3.ONE * 0.01), a.telegraph]
 		print("t=%.1f wiz=%s %s" % [n / 120.0, d.player().snapped(Vector3.ONE * 0.01), s])
+	if n == 240:
+		for a: Creature in d.active:
+			print("moves=", a.moves.list.keys(), " ready_at=", a.moves.ready_at, " clock=", a.moves.clock, " tier=", a.brain.tier if a.brain else {})
 	if n > 120 * int(_ua()[1] if _ua().size() > 1 else "8"):
 		get_tree().quit()
 

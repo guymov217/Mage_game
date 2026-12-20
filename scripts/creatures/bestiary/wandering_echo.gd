@@ -69,7 +69,7 @@ func cast(_a: Creature, school: String, _form: String, _power: float, _aim: Vect
 	if ev.results.size() > 1 or ev.spec.form == "summon":
 		return   # (an Echo-channel cast or a summon: no loops)
 	var w := Kit.wiz(c)
-	if w == null or w.torso.global_position.distance_to(c.pos()) > Kit.f(c, "attacks.echo.range_m", 10.0):
+	if w == null or w.torso.global_position.distance_to(c.pos()) > Kit.reach(c, "echo", 10.0):
 		return
 	if _silenced() or pending != null or c.moves.busy() or not c.moves.ready("echo"):
 		return
@@ -207,7 +207,7 @@ func tick(dt: float) -> void:
 		return
 	var tpos := target.torso.global_position
 	# the lash: a wizard within 2 m and the curl intact
-	if c.active_part("curl") and c.moves.list.has("unravel_lash") and c.moves.ready("unravel_lash") and c.pos().distance_to(tpos) <= Kit.f(c, "attacks.unravel_lash.range_m", 2.0):
+	if c.active_part("curl") and c.moves.list.has("unravel_lash") and c.moves.ready("unravel_lash") and c.pos().distance_to(tpos) <= Kit.reach(c, "unravel_lash", 2.0):
 		if c.moves.start("unravel_lash", target):
 			c.memory.state = "lash"
 			go("attack")
@@ -305,7 +305,7 @@ func volume(m: Dictionary) -> Array:
 	if String(m.id) == "unravel_lash" and target != null:
 		var from := c.part_target("curl")
 		var to := target.torso.global_position
-		var reach := minf(from.distance_to(to), Kit.f(c, "attacks.unravel_lash.range_m", 2.0))
+		var reach := minf(from.distance_to(to), Kit.reach(c, "unravel_lash", 2.0))
 		var tip := from + from.direction_to(to) * reach
 		Kit.streak(c, from, tip, CORE, 0.03, 0.06)
 		return [tip, 0.2]

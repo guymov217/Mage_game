@@ -479,3 +479,9 @@ static func glyph_points(st: Stroke, center: Vector3, facing: Vector3, size: flo
 		out.append(center + right * q.x * size - Vector3.UP * q.y * size)
 		i += step
 	return out
+
+
+## The far end of attack `id`'s range_m [lo, hi] in its design file (m).
+static func reach(a: Creature, id: String, fallback := 2.0) -> float:
+	var r: Variant = dig(a.def.get("raw", {}), "attacks.%s.range_m" % id)
+	return num((r as Array)[1], fallback) if r is Array and (r as Array).size() >= 2 else num(r, fallback)

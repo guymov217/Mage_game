@@ -100,7 +100,7 @@ func gait_layer(key: String) -> float:
 
 func cast(_a: Creature, school: String, _form: String, _power: float, aim: Vector3, payload: String) -> void:
 	# (a light spell inside its dark ends it at once and exposes it)
-	if "light" in [school, payload] and in_dark() and aim.distance_to(c.pos()) <= Kit.f(c, "attacks.snuff.range_m", 7.0):
+	if "light" in [school, payload] and in_dark() and aim.distance_to(c.pos()) <= Kit.reach(c, "snuff", 7.0):
 		_expose(Kit.f(c, "schools_rules.exposed_s", 4.0))
 		_end_dark()
 	if ("fire" in [school, payload] or "light" in [school, payload]) and not cloud.is_empty():
@@ -253,12 +253,12 @@ func tick(dt: float) -> void:
 func _pick(dist: float) -> String:
 	var orb := Kit.held_orb(c)
 	var mv: Dictionary = c.moves.list
-	if not orb.is_empty() and mv.has("orb_gulp") and c.moves.ready("orb_gulp") and Kit.tip(c).distance_to(c.part_target("cap")) <= Kit.f(c, "attacks.orb_gulp.range_m", 2.4) + 0.6:
+	if not orb.is_empty() and mv.has("orb_gulp") and c.moves.ready("orb_gulp") and Kit.tip(c).distance_to(c.part_target("cap")) <= Kit.reach(c, "orb_gulp", 2.4) + 0.6:
 		return "orb_gulp"
-	if mv.has("snuff") and c.moves.ready("snuff") and not in_dark() and dist <= Kit.f(c, "attacks.snuff.range_m", 7.0) \
+	if mv.has("snuff") and c.moves.ready("snuff") and not in_dark() and dist <= Kit.reach(c, "snuff", 7.0) \
 			and int(c.memory.eaten) >= int(Kit.f(c, "attacks.snuff.needs_eaten", 1)) and c.age >= float(c.memory.get("wet_until", -1.0)):
 		return "snuff"
-	if mv.has("soot_breath") and c.moves.ready("soot_breath") and dist <= Kit.f(c, "attacks.soot_breath.range_m", 2.4):
+	if mv.has("soot_breath") and c.moves.ready("soot_breath") and dist <= Kit.reach(c, "soot_breath", 2.4):
 		return "soot_breath"
 	if mv.has("cage_drop") and c.moves.ready("cage_drop") and dist <= 2.0 and (in_dark() or rng.randf() < float(tier.get("aggression", 0.6))):
 		return "cage_drop"
@@ -347,7 +347,7 @@ func _gulp() -> void:
 		return
 	var cap := c.part_target("cap")
 	var tip := Kit.tip(c)
-	if tip.distance_to(cap) > Kit.f(c, "attacks.orb_gulp.range_m", 2.4) + 0.6:
+	if tip.distance_to(cap) > Kit.reach(c, "orb_gulp", 2.4) + 0.6:
 		return
 	if Kit.warded(c):
 		Kit.cue(c, "clang")
@@ -370,7 +370,7 @@ func _drop_lands() -> void:
 	Kit.cue(c, "cage_land")
 	if target != null:
 		var feet := Vector3(target.torso.global_position.x, 0.0, target.torso.global_position.z)
-		if feet.distance_to(spot) <= Kit.f(c, "attacks.cage_drop.range_m", 1.0) and feet.distance_to(Vector3(c.pos().x, 0.0, c.pos().z)) <= 1.2:
+		if feet.distance_to(spot) <= Kit.reach(c, "cage_drop", 1.0) and feet.distance_to(Vector3(c.pos().x, 0.0, c.pos().z)) <= 1.2:
 			var head: VoxelPart = target.by_name.get("head", target.torso)
 			Kit.blow(c, head, float(c.moves.list.cage_drop.hit.J_Ns), "blunt", head.global_position, Vector3.DOWN + (feet - spot), "beasts")
 			c.memory.dropped_on = c.age

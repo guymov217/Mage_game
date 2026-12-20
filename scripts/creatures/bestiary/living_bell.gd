@@ -64,7 +64,7 @@ func interval() -> float:
 
 
 func ring_radius() -> float:
-	return float(Kit.tv(c, "radius_m", Kit.f(c, "attacks.ring.range_m", 8.0)))
+	return float(Kit.tv(c, "radius_m", Kit.reach(c, "ring", 8.0)))
 
 
 ## The swing as a drawn layer on the shell's hinge (the keyed tracks take over during a move: their yoke channel is the swing).
@@ -87,12 +87,18 @@ func _frozen() -> bool:
 
 # ------------------------------------------------------------------------------------------------ the trial's spells
 
+## A cast it only hears when it lands (docs/bestiary/living_bell.md 7: the bell answers hits, not glyphs; its ring erases strokes).
+func cast(_a: Creature, _school: String, _form: String, _power: float, _aim: Vector3, _payload: String) -> void:
+	pass
+
+
 func hit(_a: Creature, school: String, _form: String, _power: float, _at: Vector3, _dir: Vector3, payload: String) -> void:
 	if not c.alive:
 		return
 	var pair := [school, payload]
 	var part := c.last_part
-	var on_clapper := part == "clapper"
+	# (the clapper ball hangs inside the mouth: a spell that lands on it or within a hand of it is on the clapper)
+	var on_clapper := part == "clapper" or c.part_at(_at) == "clapper" or _at.distance_to(c.part_target("clapper")) <= 0.3
 	if on_clapper and c.age < float(c.memory.get("clapper_frozen_until", -1.0)) and not "ice" in pair:
 		_die("clapper_shattered")
 		return
@@ -261,7 +267,7 @@ func _toll(dt: float) -> void:
 	if toll_t <= 0.0:
 		toll_t = Kit.f(c, "attacks.great_toll.gap_s", 1.0)
 		toll_left -= 1
-		_ring(Kit.f(c, "attacks.great_toll.range_m", 10.0), "toll")
+		_ring(Kit.reach(c, "great_toll", 10.0), "toll")
 
 
 ## A ring: a wave from the shell at 16 m/s to `R` (x side_k beside the swing plane).
@@ -409,6 +415,6 @@ func _roll() -> void:
 	var t := clock
 	var tang := Vector3(-sin(t), 0.0, cos(t))
 	c.kick(tang * c.total_mass() * Kit.f(c, "locomotion.rock_roll.speed_mps", 0.6))
-	if target != null and target.torso.global_position.distance_to(c.pos()) < Kit.f(c, "attacks.roll_over.range_m", 1.2):
+	if target != null and target.torso.global_position.distance_to(c.pos()) < Kit.reach(c, "roll_over", 1.2):
 		var shin: VoxelPart = target.by_name.get("shinL", target.torso)
 		Kit.blow(c, shin, Kit.f(c, "attacks.roll_over.push.J_Ns", 34.83), "blunt", shin.global_position, tang, "beasts")

@@ -27,6 +27,7 @@ var circle := 0.0
 var spot := Vector3.ZERO
 var pull_left := 0.0
 var pull_part: VoxelPart = null
+var pull_from := Vector3.ZERO   # (his torso where the tether caught him)
 var tongue_out := 0.0
 var overload_t := -1.0
 var landed_slam := false
@@ -331,9 +332,10 @@ func on_landed(id: String, _f: Fighter, part: VoxelPart, _J: float) -> void:
 	if id == "tongue_lash" and not Kit.warded(c):
 		pull_part = part
 		pull_left = Kit.f(c, "attacks.tongue_lash.pull.pull_s", 0.5)
+		pull_from = part.fighter.torso.global_position if part.fighter != null else part.global_position
 
 
-## The tether: force_n toward the toad on the struck part for pull_s (x the tier's tongue_pull_m / pull_m).
+## The tether: draws the struck wizard the tier's tongue_pull_m toward the toad over pull_s.
 func _pull(dt: float) -> void:
 	if tongue_out > 0.0:
 		tongue_out -= dt
@@ -344,20 +346,27 @@ func _pull(dt: float) -> void:
 	if pull_left <= 0.0 or pull_part == null or not is_instance_valid(pull_part):
 		return
 	pull_left -= dt
-	var k := float(Kit.tv(c, "tongue_pull_m", 1.4)) / maxf(Kit.f(c, "attacks.tongue_lash.pull.pull_m", 1.4), 0.01)
+	var pull_m := float(Kit.tv(c, "tongue_pull_m", Kit.f(c, "attacks.tongue_lash.pull.pull_m", 1.4)))
+	var f := pull_part.fighter
 	var way := c.pos() - pull_part.global_position
 	way.y = 0.0
-	if way.length() > 0.3:
-		var F := Kit.f(c, "attacks.tongue_lash.pull.force_n", 950.0) * k
-		# (the whole body comes with the part it holds: the force shared by mass, the struck part first)
-		var f := pull_part.fighter
-		var total := 0.0
-		for p: VoxelPart in f.parts:
-			if is_instance_valid(p) and not p.severed:
-				total += p.mass
-		for p: VoxelPart in f.parts:
-			if is_instance_valid(p) and not p.severed:
-				p.apply_central_impulse(way.normalized() * F * dt * p.mass / maxf(total, 1.0))
+	if f == null or way.length() <= 0.3:
+		return
+	# The tether draws him in by the tier's tongue_pull_m over pull_s: the whole body comes with the part it holds, each part brought
+	# to the speed that covers what is left of the pull in the time left (his stance's grip on the floor is what the tongue overcomes),
+	# never past it and never faster than twice the even pace.
+	var dir := way.normalized()
+	var pull_s := maxf(Kit.f(c, "attacks.tongue_lash.pull.pull_s", 0.5), 0.05)
+	var left_m := pull_m - (f.torso.global_position - pull_from).dot(dir)
+	if left_m <= 0.0:
+		pull_left = 0.0
+		return
+	var want := minf(left_m / maxf(pull_left, dt), 2.0 * pull_m / pull_s)
+	for p: VoxelPart in f.parts:
+		if is_instance_valid(p) and not p.severed:
+			var along := p.linear_velocity.dot(dir)
+			if along < want:
+				p.apply_central_impulse(dir * (want - along) * p.mass)
 
 
 ## The slam: the wave when it lands (its fall turns to rest after the leap), or at the end of the active frames.
