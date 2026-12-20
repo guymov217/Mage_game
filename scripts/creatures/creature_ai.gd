@@ -431,6 +431,12 @@ static func cast(a: Creature, school: String, _form: String, power: float, aim: 
 				a.telegraph = 0.0 # The new stroke supersedes a pending replay.
 				s.payload = payload
 				_aim(a, d.player(), float(_t.echo_delay))
+		"mana_leech":
+			# Fire is born in the wand hand the leech clings to: the cast scorches it there before
+			# the spell leaves the tip (DESIGN עלוקת מאנה: אש מבריחה אותה). A bolt from the tip
+			# would fly away from it and never touch it.
+			if s.attached and "fire" in [school, payload]:
+				d.impact(a, "fire", _form, power, a.pos(), (a.pos() - d.player()).normalized(), payload)
 		"root_lurker":
 			if "levitation" in [school, payload] and float(s.snared_until) > a.age:
 				_release(a)

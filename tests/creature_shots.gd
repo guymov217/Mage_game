@@ -413,7 +413,8 @@ func _window() -> void:
 
 
 func _segment_end() -> void:
-	await _wait(0.5)
+	# A won room lingers until the end panel has waited out the payoff (trial_view panel_delay_s).
+	await _wait(2.3 if d.finished else 0.5)
 	print("SEGMENT_END frame=", Engine.get_frames_drawn(), " process=", Engine.get_process_frames())
 
 
