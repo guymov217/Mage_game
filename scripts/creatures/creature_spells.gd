@@ -578,6 +578,8 @@ func _field(spec: SpellSpec, at: Vector3, axis: Vector3, source: Creature = null
 			"origin": origin, "life": spec.duration_s, "center": at, "panels": [], "reach": spec.radius_m}
 	if kind in ["wall", "raise", "rune"]:
 		var cap := int(_cfg.rune_cap) if kind == "rune" else Tuning.i("duel.max_walls")
+		if kind == "raise":
+			cap = Tuning.i("duel.max_summons")
 		var same: Array[Dictionary] = []
 		for prev in _fields:
 			if prev.spec.form == kind and prev.enemy == field.enemy:
@@ -587,7 +589,7 @@ func _field(spec: SpellSpec, at: Vector3, axis: Vector3, source: Creature = null
 			_dispose(same.front().visual)
 			_fields.erase(same.front())
 	match kind:
-		"wall", "raise":
+		"wall":
 			_wall(field)
 	field["fx"] = _field_look(field, at, axis, source)
 	_fields.append(field)
@@ -610,6 +612,10 @@ func _field_look(field: Dictionary, at: Vector3, axis: Vector3, source: Creature
 				"contact_fn": func(_o: Vector3, _dir: Vector3, max_m: float) -> Dictionary: return field.get("contact", {"hit": false,
 					"point": (field.get("start", tip) as Vector3) + (field.axis as Vector3) * max_m, "normal": -(field.axis as Vector3), "surface": "none", "collider": null})})
 			return SpellPresenter.play(d, "beam", SpellPresenter.opts_of(spec, tip, tip + axis * 10.0, base))
+		"raise":
+			if not enemy:
+				base["caster_fighter"] = director.wizard.f
+			return preload("res://scripts/spells/duel_raise.gd").spawn(field.visual, spec, tip, at, d, base)
 		"wall":
 			if not (field.has("curtain")):
 				return null   # (earth, ice: the Breakable panels are the wall)
@@ -642,7 +648,6 @@ func _field_look(field: Dictionary, at: Vector3, axis: Vector3, source: Creature
 			var o := SpellPresenter.opts_of(spec, tip, tip + axis, base)
 			o.merge({"wizard": director.wizard, "hold_s": spec.duration_s})
 			return SpellPresenter.play(d, "imbue", o)
-	# (raise: the Breakable pillar of _wall is its look; TODO(new-forms VFX work: RaiseFx) through SpellPresenter.form_hooks)
 	return SpellPresenter.play(d, spec.form, SpellPresenter.opts_of(spec, tip, at, base)) if spec.form in SpellPresenter.UNBUILT else null
 
 
@@ -679,7 +684,7 @@ func _wall(field: Dictionary) -> void:
 	var root: Node3D = field.visual
 	var axis: Vector3 = field.axis
 	root.rotation.y = atan2(axis.x, axis.z)
-	var solid := (spec.subject in SOLID and spec.subject != "blades") or spec.form == "raise"
+	var solid := spec.subject in SOLID and spec.subject != "blades"
 	var panels := maxi(1, roundi(2.0 * spec.radius_m / SEGMENT.x))
 	field.reach = 0.5 * panels * SEGMENT.x
 	if solid:
@@ -714,8 +719,18 @@ func _field_step(field: Dictionary, dt: float) -> bool:
 		if field.enemy and not is_instance_valid(field.source):
 			return true
 		field.center = field.source.pos() if field.enemy else director.player()
+		if spec.form == "imbue" and not field.enemy:
+			if not is_instance_valid(field.fx) or field.fx.done:
+				return true
+			if field.fx.has_method("contact_origin"):
+				field.center = field.fx.contact_origin()
 		field.visual.global_position = field.center
 		field.visual.rotate_y(dt * 1.8)
+	if spec.form == "raise":
+		if not is_instance_valid(field.fx) or field.fx.done:
+			return true
+		if field.fx.reversed or field.fx.top_y <= 0.0:
+			return field.life <= 0.0
 	if field.next > 0.0:
 		return field.life <= 0.0
 	var generation := _epoch
@@ -736,7 +751,12 @@ func _field_step(field: Dictionary, dt: float) -> bool:
 		var direction := diff.normalized()
 		var power := spec.power
 		match spec.form:
-			"wall", "raise":
+			"raise":
+				if Vector2(diff.x, diff.z).length() > float(field.fx.radius) + radius or diff.y - height > float(field.fx.top_y):
+					continue
+				direction = Vector3.UP
+				power *= float(_cfg.beam_power)
+			"wall":
 				if absf(diff.dot(axis)) > SEGMENT.z * 0.5 + radius or absf(diff.dot(right)) > field.reach + radius:
 					continue
 				if diff.y - height > SEGMENT.y:
@@ -746,8 +766,6 @@ func _field_step(field: Dictionary, dt: float) -> bool:
 					if not is_instance_valid(field.panels[idx]) or field.panels[idx].broken:
 						continue
 				direction = axis if diff.dot(axis) >= 0.0 else -axis
-				if spec.form == "raise":
-					direction = Vector3.UP
 				power *= float(_cfg.beam_power)
 			"rune":
 				if Vector2(diff.x, diff.z).length() > spec.radius_m + radius or diff.y - height > 0.14:
@@ -767,7 +785,7 @@ func _field_step(field: Dictionary, dt: float) -> bool:
 			director.strike_at(center, spec.subject, power, spec.payload)
 		else:
 			var origin := center
-			if spec.form in ["wall","raise"]:
+			if spec.form == "wall":
 				origin += right * clampf(diff.dot(right),-field.reach,field.reach)
 				origin.y = clampf(pos.y,0.0,SEGMENT.y)
 			var ray := pos - origin

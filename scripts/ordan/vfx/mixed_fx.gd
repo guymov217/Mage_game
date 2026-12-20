@@ -203,6 +203,11 @@ static func mark(cubes: Array, spec: SpellSpec, size_m: float, step: int, pal: V
 	cubes.append_array(out)
 
 
+## The same vertical offset in metres is used by SpellMix.obscures.
+static func steam_lift(age: float, cfg: Dictionary) -> float:
+	return maxf(0.0, age - float(cfg.steam_rise_delay_s)) * float(cfg.steam_bottom_mps)
+
+
 # Field space uses +Z down the attack lane, +Y against gravity. The live simulation supplies
 # the origin and reach each tick. A lane can slope, a ground patch always lies flat.
 static func draw(node: VoxelShape, field: Dictionary, age: float, kind: String, first: String, second: String) -> void:
@@ -214,6 +219,8 @@ static func draw(node: VoxelShape, field: Dictionary, age: float, kind: String, 
 	dir = dir.normalized() if dir.length_squared() > 0.00001 else Z
 	var basis := Basis(UP.cross(dir), UP, dir)
 	var life := maxf(0.01, float(field.life))
+	if kind == "steam_lane" and field.shape == "corridor" and field.has("until"):
+		life = maxf(0.01, float(field["until"]) - float(field.born))
 	var u := clampf(age / life, 0.0, 1.0)
 	var fade := clampf((life - age) / minf(float(cfg.zone_fade_s), 0.42 * life), 0.0, 1.0)
 	var r := maxf(0.08, float(field.radius))
@@ -243,13 +250,14 @@ static func draw(node: VoxelShape, field: Dictionary, age: float, kind: String, 
 			_front(out, kind, r, ph, edge, pal, v)
 		"corridor":
 			var end := basis.inverse() * (to - at)
+			var lift := steam_lift(age, cfg) if kind == "steam_lane" else 0.0
 			var n := clampi(ceili(end.length() / maxf(0.12, r * 0.56)), 4, 52)
 			for i in n + 1:
 				var t := float(i) / float(n)
 				var q := end * t
 				var side := 1.0 if i % 2 == 0 else -1.0
 				if kind == "steam_lane":
-					_puff(out, q + Vector3(0.22 * side, 0.15 + age * 0.72 + 0.12 * sin(i + ph), 0) * r, r * 0.37, false)
+					_puff(out, q + UP * lift + Vector3(0.22 * side, 0.15 + 0.12 * sin(i + ph), 0) * r, r * 0.37, false)
 				elif kind == "freeze_lane":
 					_cell(out, q + UP * 0.035, r * 0.64, wave, 0.33)
 					var spread := X * side * r * (0.75 + 0.16 * sin(i * 2.0))
@@ -259,7 +267,7 @@ static func draw(node: VoxelShape, field: Dictionary, age: float, kind: String, 
 					_cell(out, q + X * side * r * 0.48 + UP * 0.035, r * 0.31, wave, 0.9)
 		"cloud":
 			# First clear the feet. Then the shaded billows climb out of the sight line.
-			var lift := maxf(0.0, age - float(cfg.steam_rise_delay_s)) * float(cfg.steam_bottom_mps)
+			var lift := steam_lift(age, cfg)
 			for i in 17:
 				var a := float(i) * 2.4 + ph * 0.05
 				var h := float(i % 5) / 4.0

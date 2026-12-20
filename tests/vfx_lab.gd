@@ -154,6 +154,7 @@ func _stage() -> void:
 	add_child(ward)
 	cam = Camera3D.new()
 	cam.name = "LabCam"
+	cam.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	add_child(cam)
 	cam.current = true
 	_camera("caster", "stone")

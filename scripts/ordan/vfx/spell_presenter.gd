@@ -15,15 +15,13 @@ extends RefCounted
 ##   draw_only false  the effect IS the physical spell (the duel: SpellFx's SolidPieces/EnergyBody bolt, the burst's
 ##                    pieces and shares, the beam windows, the wall's Breakables and media; docs/tech/spell_physics.md).
 ## All seven launch schools have native looks. Other schools use vfx.play.stand_in.
-## Forms with no look yet go through form_hooks (TODO(new-forms VFX work): RaiseFx, ImbueFx, MarkFx, TetherFx, OrbitFx set
-## SpellPresenter.form_hooks[form] = Callable(d: VfxDirector, o: Dictionary) -> SpellFx). Until then: Imbue wears the
-## school's aura on the caster (NovaFx aura: the school's idle on the robe, ImbueFx's own idle); Raise draws the executor's
-## own Breakable pillar and nothing more; Mark, Tether and Orbit have no executor in play and draw nothing.
+## Raise and Imbue use the same override hooks as experimental forms. Their native defaults
+## stay available in the trials and the unrestricted court. DuelMatch limits competitive forms.
 ## Budgets are the director's: the light pool, the decal pool and the ClutterGovernor rank and cap every effect played
 ## here; nothing is allocated per frame by this class (it is called once per cast and once per contact).
 
 const FORMS_FX := ["bolt", "burst", "beam", "wall", "nova", "rune"]
-const UNBUILT := ["raise", "imbue", "mark", "tether", "orbit"]
+const UNBUILT := ["mark", "tether", "orbit"]
 const CURTAIN := ["fire", "water", "air", "telekinesis", "blades"]   # (Wall: drawn by WallFx; earth and ice are Breakables)
 const LOG_KEEP := 64
 
@@ -83,6 +81,12 @@ static func _mix_school(spec: SpellSpec) -> String:
 static func opts_of(spec: SpellSpec, from: Vector3, to: Vector3, extra := {}) -> Dictionary:
 	var o := {"school": fx_school(spec.subject), "size": clampi(spec.size_class, 0, 2), "charge": spec.charge, "variant": variant_of(spec),
 		"from": from, "to": to, "surface": "none", "J": float(Grammar.extras(spec).get("momentum", 0.0)), "spell_school": spec.subject}
+	# A reversed single glyph already has the signed heat from Grammar.
+	# Unspecified effects keep their school defaults. Mixtures own their contact.
+	if spec.payload.is_empty() and spec.polarity != RecognitionResult.Polarity.NORMAL:
+		o["cast_heat"] = spec.heat
+	if spec.form == "imbue":
+		o["imbue_spec"] = spec
 	if spec.form == "bolt" and spec.payload != "":
 		o["mix_spec"] = spec
 	# Perfect keeps its ring and pin-line without erasing a mixed Bolt's second trail.
@@ -165,21 +169,14 @@ static func fire_orb(fx: SpellFx) -> void:
 	drop(fx)
 
 
-## The temporary looks of the forms with no FX yet (TODO(new-forms VFX work) replaces each through form_hooks).
+## Native secondary forms. A probe can still replace them temporarily.
 static func _default_hooks() -> Dictionary:
-	return {"imbue": _imbue_aura}
+	return {"raise": RaiseFx.play, "imbue": _imbue_aura}
 
 
-## TODO(new-forms VFX work: ImbueFx): until ImbueFx lands, Imbue wears the school's aura on the caster (NovaFx aura: the
-## school's idle wraps the robe from the hem up and comes off, bible 4.6), for the field's own time.
+## The mark follows its actual carrier. Trials resolve creature contacts separately.
 static func _imbue_aura(d: VfxDirector, o: Dictionary) -> SpellFx:
-	var w: Variant = o.get("wizard")
-	if not (w is Node3D) or not is_instance_valid(w):
-		return null
-	var oo := o.duplicate()
-	oo["aura"] = true
-	oo["hold_s"] = float(o.get("hold_s", Tuning.f("spell.duration_s.imbue")))
-	return NovaFx.play(d, oo)
+	return preload("res://scripts/ordan/vfx/imbue_fx.gd").play(d, o)
 
 
 ## A held beam's end: its button came up, the mana ran out or its field expired (BeamFx: the retract plays from now).

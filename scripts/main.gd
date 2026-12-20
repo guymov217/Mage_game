@@ -2,6 +2,7 @@ extends Node
 ## Ordan's entry point (scenes/main.tscn; docs/style/title_and_maker.md 1.4).
 ##   (no args)          the boot flow: the title over the academy (the first run: the language, the title, the maker)
 ##   -- --duel          the Duelling Courtyard directly (a robed wizard stands, a click fells a column), the saved look
+##   -- --spell-practice  all forms with a wooden screen. V cycles Imbue target and R renews the yard.
 ##   -- --title         the title, even on a first-run save (a fresh test save: probes)
 ##   -- --maker         the robing room with the maker open, the default look (a fresh test save: probes)
 ##   -- --first-run     the whole first-run flow on a throwaway save (user://first_run_save_<pid>.json, never the player's)
@@ -20,6 +21,7 @@ const TrialView = preload("res://scripts/creatures/trial_view.gd")
 const TRIAL_PROMPT_FONT := 21
 const TRIAL_PROMPT_OUTLINE := 5
 const TRIAL_PROMPT_BOX := Rect2(-460, 24, 432, 36)   # offsets from the top-right corner
+var _spell_practice := false
 var _court: Courtyard
 var _map: Node3D                # the ORDAN_MAP room (DestructionRoom or GreatLibrary) when it is the home room
 var _trial: CreatureDirector
@@ -62,6 +64,7 @@ func _ready() -> void:
 	if args.has("--first-run"):
 		AcademySession.start(self, headless, "first_run")
 		return
+	_spell_practice = args.has("--spell-practice")
 	var trial_flag := args.find("--trials")
 	if trial_flag >= 0:
 		var id := args[trial_flag + 1] if trial_flag + 1 < args.size() else "ink_drops"
@@ -71,7 +74,7 @@ func _ready() -> void:
 			get_tree().quit(2)
 			return
 		_open(idx, id == "ink_and_paper")
-	elif args.has("--duel") or OS.get_environment("ORDAN_MAP") in ["library", "destruction_room"]:
+	elif _spell_practice or args.has("--duel") or OS.get_environment("ORDAN_MAP") in ["library", "destruction_room"]:
 		_open(-1)
 	else:
 		AcademySession.start(self, headless, "boot")
@@ -91,12 +94,14 @@ func _open(index: int, mixed := false) -> void:
 	if index >= 0:
 		_trial = CreatureDirector.open(self,index,headless,mixed)
 		_court = _trial.yard
-	elif OS.get_environment("ORDAN_MAP") == "destruction_room":
+	elif not _spell_practice and OS.get_environment("ORDAN_MAP") == "destruction_room":
 		_map = DestructionRoom.open(self, headless)
-	elif OS.get_environment("ORDAN_MAP") == "library":   # the Great Library (scripts/ordan/maps/library.gd); the courtyard stays the default
+	elif not _spell_practice and OS.get_environment("ORDAN_MAP") == "library":   # the Great Library (scripts/ordan/maps/library.gd); the courtyard stays the default
 		_map = GreatLibrary.open(self, headless)
 	else:
-		_court = Courtyard.open(self,headless)
+		_court = Courtyard.open(self, headless, _spell_practice)
+		if _spell_practice:
+			preload("res://scripts/ordan/spell_practice.gd").attach(_court)
 		DuelSpells.attach(_court)   # (the duel's executor: every cast plays as its physical spell and its look)
 		if not headless:
 			var prompt := Label.new()
@@ -120,7 +125,9 @@ func _unhandled_key_input(ev: InputEvent) -> void:
 		return
 	var next := -1
 	var mixed := false
-	if ev.keycode == KEY_B or ev.physical_keycode == KEY_B:
+	if _spell_practice and _trial == null and is_instance_valid(_court) and not _court.caster.drawing and (ev.keycode == KEY_R or ev.physical_keycode == KEY_R):
+		next = -1
+	elif ev.keycode == KEY_B or ev.physical_keycode == KEY_B:
 		next = 0 if _trial == null else -1
 	elif _trial != null:
 		var step := 0

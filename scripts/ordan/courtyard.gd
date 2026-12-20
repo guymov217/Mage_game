@@ -56,8 +56,9 @@ const TRIAL_FILL_COLOR := Color("ffe1b0")
 const TRIAL_FILL_DEG := Vector3(-27, -124, 0)
 
 ## The default scene (main.gd): the courtyard built under `parent`, with its two duellists.
-static func open(parent: Node, headless_: bool) -> Courtyard:
+static func open(parent: Node, headless_: bool, practice := false) -> Courtyard:
 	var c := Courtyard.new()
+	c.training = practice
 	parent.add_child(c)
 	c.build(headless_)
 	c.spawn_duelists()

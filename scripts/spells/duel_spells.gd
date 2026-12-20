@@ -12,7 +12,7 @@ extends Node
 ##   Nova   NovaFx's wave from the caster's feet: the foes in its radius take the area blow when the front reaches them.
 ##   Rune   RuneTrap carves the mechanic (data/runes.json), RuneFx is its look (RuneTrap.attach_fx; the floor sigil is
 ##          vfx/rune-sigils', the mechanics combat/runes').
-##   Raise, Imbue, Mark, Tether, Orbit: SpellPresenter.form_hooks (TODO(new-forms VFX work)).
+##   Raise / Imbue are available in trials and in the unrestricted court via the presenter.
 ## Attached by the duel's entry points (main.gd, AcademySession), never by Courtyard.open itself: the trials have their own
 ## executor (CreatureSpells), and the gate's courtyard tests cast nothing through it unless they attach it. The stage is
 ## any duel stage that lists its `wizards` (the Courtyard; a probe's stage, tests/spell_look_wired_film.gd); its `casting`
@@ -23,6 +23,7 @@ const SpellMix = preload("res://scripts/spells/spell_mix.gd")
 static var current: DuelSpells
 
 var court: Node3D                    # the duel stage: its `wizards` (Wizard), its `casting` (Caster) if any
+var _walls := {}                    # slot -> live walls, oldest first
 var casts := 0                       # casts executed (tests)
 
 
@@ -55,6 +56,26 @@ func foes_of(w: Wizard) -> Array:
 		if o != w and is_instance_valid(o) and o.f != null and is_instance_valid(o.f) and o.f.torso != null:
 			out.append(o.f)
 	return out
+
+
+## The charge preview already counts the caster's oldest wall as replaced.
+## Give the live cover the same lifetime, independent of the other duellist.
+func _track_wall(slot: int, fx: SpellFx) -> void:
+	if not is_instance_valid(fx):
+		return
+	var standing: Array = _walls.get(slot, [])
+	standing = standing.filter(func(old):
+		return is_instance_valid(old) and not old.done and (old.wall == null or old.wall.break_f < 0))
+	standing.append(fx)
+	while standing.size() > Tuning.i("duel.max_walls"):
+		var old: SpellFx = standing.pop_front()
+		if not old._wall_med.is_empty():
+			old._wall_med["until"] = -INF
+		if old.wall != null and old.wall.rows > 0:
+			old.wall.start_break(false, Vector3.ZERO)
+		else:
+			SpellPresenter.drop(old)
+	_walls[slot] = standing
 
 
 ## One cast, as it left the wand. Returns the effect played (the first copy's), or null.
@@ -122,7 +143,7 @@ func execute(ev: CastEvent) -> SpellFx:
 				return {"hit": true, "point": c.at, "normal": c.n, "surface": SpellPresenter.surface_of(c.collider), "collider": c.collider}
 			var tick := func(fx: SpellFx, _at: Vector3, _n: Vector3, _J: float) -> void:
 				if not last.is_empty():
-					SpellPhysics.beam_window(fx.id, s.subject, flux, SpellContact.t("beam_agg_s"), speed, last, acc, false, s.charge, mix)
+					SpellPhysics.beam_window(fx.id, s.subject, flux, SpellContact.t("beam_agg_s"), speed, last, acc, false, s.charge, mix, fx.cast_heat)
 			var o := SpellPresenter.opts_of(s, ev.tip, ev.lock_point, base)
 			o.merge({"hold_s": s.duration_s, "held_fn": ev.held_fn, "aim_fn": aim_fn, "contact_fn": contact_fn, "on_impact": tick})
 			if ev.caster != null:
@@ -133,6 +154,7 @@ func execute(ev: CastEvent) -> SpellFx:
 			var o := SpellPresenter.opts_of(s, ev.tip, at, base)
 			o["meta"] = {"wall_hold_s": s.duration_s, "wall_preview": false}
 			var fx := SpellPresenter.play(d, "wall", o)
+			_track_wall(ev.slot, fx)
 			if s.subject == "blades" and fx != null:
 				var curtain := preload("res://scripts/spells/blade_wall.gd").new()
 				curtain.ev = ev
@@ -158,6 +180,8 @@ func execute(ev: CastEvent) -> SpellFx:
 			var o := SpellPresenter.opts_of(s, ev.tip, ev.tip + ev.aim_dir, base)
 			o.merge({"origin": feet, "targets": tg, "on_hit": on_hit})
 			return SpellPresenter.play(d, "nova", o)
+		"raise":
+			return preload("res://scripts/spells/duel_raise.gd").play(court, ev, d, base)
 		"rune":
 			var at := Vector3(ev.lock_point.x, 0.0, ev.lock_point.z)
 			var o := SpellPresenter.opts_of(s, ev.tip, at, base)
@@ -174,10 +198,11 @@ func execute(ev: CastEvent) -> SpellFx:
 					trap.set_meta("mixed_cast", mix)
 				trap.attach_fx(fx)
 			return fx
-	# (raise, imbue, mark, tether, orbit: TODO(new-forms VFX work) through SpellPresenter.form_hooks; their mechanics are
-	# their own branches')
+	# Imbue is available when the caster permits it outside ranked duels.
 	var o := SpellPresenter.opts_of(s, ev.tip, ev.lock_point, base)
 	o.merge({"wizard": ev.caster, "hold_s": s.duration_s})
+	if s.form == "imbue" and is_instance_valid(ev.caster) and ev.caster.has_meta("practice_imbue"):
+		o["imbue_target"] = ev.caster.get_meta("practice_imbue")
 	return SpellPresenter.play(d, s.form, o)
 
 

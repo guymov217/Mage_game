@@ -84,6 +84,8 @@ func setup(d: VfxDirector, id_: int, o: Dictionary) -> void:
 	reversed = bool(o.get("reversed", false))
 	floor_nodes = o.get("floor_nodes", [])
 	sh = RaiseData.school(school)
+	if school == "blades":
+		sh = {"radius_k": 1.0}
 	row_m = RaiseData.f("raise.row_m")
 	var sr: Array = Tuning.arr("spell.size_radius")
 	var sk := float(sr[size]) / float(sr[1])
@@ -99,6 +101,8 @@ func setup(d: VfxDirector, id_: int, o: Dictionary) -> void:
 		height = RaiseData.at("raise.height_m", size)
 		if school == "telekinesis":
 			height = float(sh.lift_m) * sk
+		elif school == "blades":
+			height = Tuning.f("orbit.height_m")
 	rows_total = maxi(1, int(round(height / row_m)))
 	at = Vector3(to.x, d.floor_y, to.z)
 	var fr: Dictionary = RaiseData.dict("raise.frames")
@@ -415,6 +419,15 @@ func _update_column(ff: float) -> void:
 		_col.set_fade(1.0, energy * dim)
 		return
 	match school:
+		"blades":
+			if _key.is_empty():
+				_key = "blade"
+				_col.set_cubes(VoxelShape.body("blades", body_m, "travel", VfxSeed.rng(id, "edge", 0), pal))
+			top_y = height * rise_u
+			if ff <= float(top_f):
+				_col.position = at + Vector3.UP * top_y
+			_col.set_fade(1.0 - end_u, dim)
+			return
 		"telekinesis":
 			var lift := height * (1.0 - pow(1.0 - rise_u, 3.0))
 			if ff >= float(top_f):
@@ -592,6 +605,9 @@ static func disc_cubes(sc: String, rev: bool, n: int, rings: int, v: float, seed
 					out.append(VoxelShape.cube(pos, v * 0.8, p.color("earth", "core"), 1.0, 0.0))
 				continue
 			match sc:
+				"blades":
+					if outer and sin(3.0 * a) > 0.0:
+						out.append(VoxelShape.cube(pos + Vector3.UP * v * 0.5, v * shrink, p.color(sc, "core"), 1.0, 0.0))
 				"earth":
 					var spoke := posmod(int(round(a / TAU * 7.0 + float(k) * 0.08 * (hsh - 0.5))), 7) == 0 and int(a / TAU * 70.0) % 10 < 2
 					if spoke or (outer and hsh < 0.35):

@@ -23,6 +23,7 @@ var cells := {}                  # Vector3i -> {heat, wet, fuel, ice, mud, dust}
 var clouds: Array = []           # {centre, radius, density, kind, t} (task P3-4)
 var ticks := 0
 var last_us := 0                 # what the last step cost (µs), for the budget probes
+var surface := preload("res://scripts/spells/prop_fire.gd").new()
 var fire_ticks := 0              # Fire.tick calls made (tests: burning is on)
 
 
@@ -83,6 +84,7 @@ func _physics_process(dt: float) -> void:
 	var every := maxi(1, Tuning.i("matter.tick_every"))
 	if ticks % every == 0:
 		_relax(dt * float(every))
+		surface.tick(self, dt * float(every))
 	last_us = Time.get_ticks_usec() - t0
 
 
@@ -154,6 +156,26 @@ static func douse_part(p: VoxelPart) -> bool:
 # ------------------------------------------------------------------------------------------------ props
 
 ## A prop's element state (made on first touch), keyed by its pid (the same on every peer).
+func contact_prop(b: Breakable, at: Vector3, school: String, mix: Variant = null, cast_heat := NAN) -> void:
+	if not is_instance_valid(b) or b.kind not in ["wood", "paper", "cloth", "straw"]:
+		return
+	var el := Grammar.element(school)
+	var h := cast_heat if is_finite(cast_heat) else float(el.get("heat", 0.0))
+	var w := float(el.get("wet", 0.0))
+	if is_instance_valid(mix):
+		h = mix.heat
+		w = mix.wet
+	surface.contact(self, b, at, h, w)
+
+
+func obscures(a: Vector3, b: Vector3) -> bool:
+	for v: Dictionary in clouds:
+		var point := Geometry3D.get_closest_point_to_segment(v.centre, a, b)
+		if point.distance_to(v.centre) < float(v.radius) * float(v.density):
+			return true
+	return false
+
+
 func prop_state(b: Breakable) -> Dictionary:
 	if not props.has(b.pid):
 		props[b.pid] = {"heat": 0.0, "wet": 0.0, "burning": false, "burn_frac": 0.0, "char": 0.0}

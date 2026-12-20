@@ -7,6 +7,74 @@ var inside := {}
 var ledger := {}
 
 
+## Only live duel walls register. The display-only viewers keep their own watch list.
+var _solid: SolidPieces
+
+
+func _enter_tree() -> void:
+	if is_instance_valid(fx) and not fx.draw_only and is_instance_valid(SolidPieces.current):
+		_solid = SolidPieces.current
+		_solid.blade_walls.append(self)
+
+
+func _exit_tree() -> void:
+	if is_instance_valid(_solid):
+		_solid.blade_walls.erase(self)
+
+
+## Clip the swept leading point to the first real obstacle. The start side must
+## oppose the motion. A sample landing exactly on the plane counts on arrival
+## only, so water leaving it in the following frame is not attenuated twice.
+func crossing(start: Vector3, motion: Vector3, kind: String, reach := 0.0) -> Dictionary:
+	if not is_instance_valid(fx) or fx.done or fx.wall == null or fx.wall.break_f >= 0:
+		return {}
+	var wall := fx.wall
+	var n := wall.basis.z
+	var along := motion.dot(n)
+	if is_zero_approx(along):
+		return {}
+	var tip := start + n * signf(along) * reach
+	var d := (tip - wall.origin).dot(n)
+	if d * along >= 0.0 or absf(d) > absf(along):
+		return {}
+	var cut := wall.blade_crossing(tip, tip + motion, kind)
+	if not cut.is_empty():
+		cut["curtain"] = self
+		cut["fraction"] = -d / along
+	return cut
+
+
+func cross_piece(p: SolidPieces.Piece, motion: Vector3) -> Dictionary:
+	if not is_instance_valid(fx) or fx.wall == null:
+		return {}
+	var kind := p.school
+	match p.mat:
+		"water": kind = "water"
+		"ice_shard", "ice_chip": kind = "ice"
+		"wood_stake", "wood", "paper": kind = "wood"
+		"corpse", "summon": kind = p.mat
+		"stone_chunk", "stone_pebble", "stone_flake": return {}
+	if kind not in ["water", "ice", "wood", "summon", "corpse"]:
+		return {}
+	return crossing(p.pos, motion, kind, SolidPieces.reach(p, fx.wall.basis.z))
+
+
+## Water keeps the same flight time. Half its mass becomes spray at this contact,
+## so the existing impact law delivers half the impulse to whatever it hits next.
+func intercept(p: SolidPieces.Piece, cut: Dictionary) -> bool:
+	var momentum := p.vel.length() * p.mass_kg
+	var dir := p.vel.normalized()
+	var at: Vector3 = cut.at
+	fx.wall.hit(at, momentum, p.school, dir)
+	if not cut.stop:
+		var k := float(cut.impulse_k)
+		p.mass_kg *= k
+		fx._spawn("water.impact", "spray", at, dir, fx.mult * (1.0 - k), "")
+		return false
+	_solid.cut_at_curtain(p, at, cut.n)
+	return true
+
+
 func _physics_process(_dt: float) -> void:
 	if not is_instance_valid(fx) or fx.done:
 		queue_free()

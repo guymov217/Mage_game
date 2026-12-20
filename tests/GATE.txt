@@ -180,3 +180,10 @@ test_mix_objects
 # Stage four. Visible defensive reads and local delayed draw and release.
 test_bot_mixed_defense
 test_duel_loopback
+# Stage 3 material contact, constructs, wards and unranked practice
+test_prop_fire
+test_blade_wall
+test_mixed_ward
+test_duel_raise
+test_duel_imbue
+test_spell_practice

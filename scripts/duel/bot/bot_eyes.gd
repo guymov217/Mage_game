@@ -69,6 +69,8 @@ static func self_state(w: Wizard, cs: Caster) -> Dictionary:
 func visible(cam: MagisterCam, p: Vector3) -> bool:
 	if not cam.is_position_in_frustum(p):
 		return false
+	if is_instance_valid(Matter.current) and Matter.current.obscures(cam.global_position, p):
+		return false
 	if is_instance_valid(DuelSpells.current):
 		for effect in DuelSpells.current.get_children():
 			if effect.has_method("obscures") and effect.obscures(cam.global_position, p):

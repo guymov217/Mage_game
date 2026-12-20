@@ -1523,6 +1523,8 @@ func _spawn_pieces() -> void:
 		o["caster"] = caster
 		o["owner_id"] = fx.id
 		o["on_contact"] = _on_piece
+		if is_finite(fx.cast_heat):
+			o["heat"] = fx.cast_heat
 		var piece: Variant = sp.spawn(o)
 		pieces.append(piece)
 		# The droplet, shard and gravel paths deliver their own physical blows.

@@ -13,8 +13,9 @@ import sys
 from PIL import Image, ImageDraw, ImageFont
 
 COLS = [("start", "start (N+3)"), ("expand", "expand (8 m/s)"), ("hit", "hit"), ("fade", "fade / aftermath"), ("aura", "aura (held)")]
-FONT = "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf"
-FONT_B = "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"
+FONT_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "art", "fonts")
+FONT = os.path.join(FONT_DIR, "AlegreyaSans-Medium.ttf")
+FONT_B = os.path.join(FONT_DIR, "AlegreyaSans-Bold.ttf")
 
 
 def main(tiles: str, log: str, out: str) -> None:
@@ -53,7 +54,7 @@ def main(tiles: str, log: str, out: str) -> None:
                 continue
             im = Image.open(fn).convert("RGB").resize((tw, th), Image.LANCZOS)
             sheet.paste(im, (left + i * tw, y))
-    d.text((14, sheet.height - 30), "ORDAN - the Nova ending, every MVP school: the wave (ring of the school's burst along the floor at 8 m/s, "
+    d.text((14, sheet.height - 30), "ORDAN - the Nova ending, six reference schools, the wave (ring of the school's burst along the floor at 8 m/s, "
            "striking a dummy wizard, a stone pillar and a wood screen) and the aura (the school's idle wrapped round the robe).",
            fill=(150, 156, 170), font=fs)
     sheet.save(out)

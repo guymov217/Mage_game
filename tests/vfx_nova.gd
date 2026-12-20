@@ -65,6 +65,7 @@ func _make_capture() -> void:
 	cap_vp.positional_shadow_atlas_size = 512
 	add_child(cap_vp)
 	cap_cam = Camera3D.new()
+	cap_cam.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	cap_vp.add_child(cap_cam)
 	cap_cam.current = true
 	director.camera = cap_cam
@@ -73,16 +74,17 @@ func _make_capture() -> void:
 func _make_captions() -> void:
 	var cl := CanvasLayer.new()
 	add_child(cl)
+	var scale_k := minf(1.0, get_viewport().get_visible_rect().size.x / float(_nb.video.cap_px[0]))
 	caption = Label.new()
-	caption.position = Vector2(48, 36)
-	caption.add_theme_font_size_override("font_size", 46)
+	caption.position = Vector2(48, 36) * scale_k
+	caption.add_theme_font_size_override("font_size", roundi(46 * scale_k))
 	caption.add_theme_color_override("font_color", Color(0.96, 0.93, 0.85))
 	caption.add_theme_color_override("font_outline_color", Color(0, 0, 0))
 	caption.add_theme_constant_override("outline_size", 10)
 	cl.add_child(caption)
 	sub = Label.new()
-	sub.position = Vector2(50, 98)
-	sub.add_theme_font_size_override("font_size", 26)
+	sub.position = Vector2(50, 98) * scale_k
+	sub.add_theme_font_size_override("font_size", roundi(26 * scale_k))
 	sub.add_theme_color_override("font_color", Color(0.75, 0.78, 0.85))
 	sub.add_theme_color_override("font_outline_color", Color(0, 0, 0))
 	sub.add_theme_constant_override("outline_size", 8)
@@ -194,8 +196,8 @@ func _process(dt: float) -> void:
 func _begin(m: Dictionary) -> void:
 	var cp: Dictionary = _nb.caps
 	ms = {"t0": t, "played": false, "fx": null, "settle": 0.0, "t_play": 0.0}
+	_clear_stage()
 	if String(m.kind) == "wave":
-		_clear_stage()
 		ms.spawn_in = 3
 		ms.settle = float(_nb.settle_s)
 		ms.caps = [{"tile": "start", "a": int(cp.start)}, {"tile": "expand", "a": int(NovaRing.end_frame(NovaRing.radius_of(int(_nb.size))) * float(cp.expand))},
@@ -206,6 +208,7 @@ func _begin(m: Dictionary) -> void:
 		caption.text = spell_title(String(m.school))
 		sub.text = "Nova: the wave (8 m/s, medium)" if String(m.kind) == "wave" else "Nova held: the aura on the robe"
 		director.feel.attach_camera(cam)
+	_pose(m)   # frame the pre-roll as well, including the cut back from a close-up
 	print("MOMENT %s %s at %.2f s frame %d" % [m.school, m.kind, t, _frames])
 
 
@@ -255,7 +258,12 @@ func _pose(m: Dictionary) -> void:
 	var e: Array = cc.eye
 	var l: Array = cc.look
 	var c := cap_cam if not video else cam
-	c.position = centre + Vector3(float(e[0]), float(e[1]), float(e[2]))
+	var offset := Vector3(float(e[0]), float(e[1]), float(e[2]))
+	if String(m.kind) == "aura":
+		# From behind, the wooden screen is out of the sightline and the wand
+		# no longer hides the robe plates or ice crystals. Leave room for the hat.
+		offset = Vector3(offset.x * -0.5, offset.y * 1.2, offset.z * -1.3)
+	c.position = centre + offset
 	c.look_at(centre + Vector3(float(l[0]), float(l[1]), float(l[2])))
 	c.fov = float(cc.fov)
 	if video:

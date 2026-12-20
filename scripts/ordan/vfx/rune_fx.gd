@@ -791,7 +791,7 @@ func _burst() -> void:
 		fx.on_impact.call(fx, C - Vector3.UP * float(hit.below_m), Vector3.UP, J)
 	elif not fx.draw_only and SolidLink.has_physics():
 		# A bound RuneTrap owns its push through the callback above. Free-standing runes use the blast front.
-		fx.blast_front = SolidLink.physics.blast({"school": school, "form": "rune", "cast": fx.id,
+		fx.blast_front = SolidLink.physics.blast({"school": school, "cast_heat": fx.cast_heat, "form": "rune", "cast": fx.id,
 			"caster": fx._caster(), "centre": C, "size": fx.size, "charge": fx.charge, "J": fx.J, "can_sever": false})
 
 

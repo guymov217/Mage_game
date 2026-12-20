@@ -738,6 +738,8 @@ static func blast(o: Dictionary) -> Dictionary:
 	var fr := {"cast": int(o.get("cast", 0)), "school": school, "cls": cls, "form": form, "centre": centre, "R": R, "p": p,
 		"speed": float(o.get("speed", Tuning.f("spell_physics.front_mps"))), "age": 0.0, "caster": o.get("caster", null),
 		"can_sever": bool(o.get("can_sever", false)), "k": push_share(cls), "done": {}}
+	if is_finite(float(o.get("cast_heat", NAN))):
+		fr["heat"] = float(o.cast_heat)
 	current.fronts.append(fr)
 	current.stats.fronts += 1
 	if SprayDraw.current != null and is_instance_valid(SprayDraw.current):
@@ -801,7 +803,7 @@ func _front_step(fr: Dictionary, r: float) -> void:
 		ev.mass_kg = P / v
 		ev.radius_m = R
 		var el := Grammar.element(String(fr.school))
-		ev.heat = float(el.get("heat", 0.0))
+		ev.heat = float(fr.get("heat", el.get("heat", 0.0)))
 		ev.wet = float(el.get("wet", 0.0))
 		ev.charge_e = float(el.get("charge", 0.0))
 		ev.can_sever = bool(fr.can_sever)
@@ -829,6 +831,8 @@ func _front_step(fr: Dictionary, r: float) -> void:
 		var dir := (bc - centre).normalized()
 		blasts.append({"cast": cast, "form": fr.form, "school": fr.school, "what": "breakable", "b": bk, "J": J, "share": share, "d": d, "at": bc, "way": dir, "tick": Engine.get_physics_frames()})
 		if J > 0.0:
+			if is_instance_valid(Matter.current):
+				Matter.current.contact_prop(bk, bc - dir * 0.3, fr.school, null, float(fr.get("heat", NAN)))
 			bk.struck(bc - dir * 0.3, J, dir)
 			stats.front_hits += 1
 	var sp := SolidPieces.current
@@ -895,7 +899,7 @@ static func beam_contact(from: Vector3, to: Vector3, caster: Fighter = null) -> 
 ## One beam window: F x window of momentum through the law at the stream's contact; a wizard takes one blow (HitQueue, the
 ## cast's own entry), a Breakable accumulates until J_MIN then is struck once, a prop takes the impulse. Returns the law's
 ## record (or {}): its J, kind, mirror axis and the steady spray along it.
-static func beam_window(cast: int, school: String, F: float, window_s: float, speed: float, c: Dictionary, acc: Dictionary, can_sever := false, charge_k := 1.0, mix: Variant = null) -> Dictionary:
+static func beam_window(cast: int, school: String, F: float, window_s: float, speed: float, c: Dictionary, acc: Dictionary, can_sever := false, charge_k := 1.0, mix: Variant = null, cast_heat := NAN) -> Dictionary:
 	if c.is_empty():
 		return {}
 	var cls := SpellContact.class_of(school)
@@ -926,7 +930,7 @@ static func beam_window(cast: int, school: String, F: float, window_s: float, sp
 		ev.velocity = J.normalized() * speed
 		ev.mass_kg = J.length() / maxf(speed, 0.001)
 		var el := Grammar.element(school)
-		ev.heat = float(el.get("heat", 0.0))
+		ev.heat = cast_heat if is_finite(cast_heat) else float(el.get("heat", 0.0))
 		ev.wet = float(el.get("wet", 0.0))
 		ev.charge_e = float(el.get("charge", 0.0))
 		ev.can_sever = can_sever
@@ -938,6 +942,8 @@ static func beam_window(cast: int, school: String, F: float, window_s: float, sp
 			HitQueue.current.push(ev, f, c.part, J.length(), c.at, cast, direction)
 		rec["body"] = true
 	elif col is Breakable:
+		if is_instance_valid(Matter.current):
+			Matter.current.contact_prop(col as Breakable, c.at, school, mix, cast_heat)
 		var key := (col as Breakable).get_instance_id()
 		var sum: Vector3 = acc.get(key, Vector3.ZERO) + J
 		if sum.length() >= Breakable.J_MIN:

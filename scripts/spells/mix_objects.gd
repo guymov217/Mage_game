@@ -11,6 +11,7 @@ var _body: RigidBody3D
 var _fx: SpellFx
 var _mix: Node
 var _kind: String
+var _cut_kind := ""
 var _target: Vector3
 var _cast: int
 var _charge: float
@@ -95,6 +96,11 @@ static func _take(fx: SpellFx, mix: Node, origin: Vector3, dest: Vector3, second
 		grip._kind = kind
 		grip._mix = mix
 		grip._body = body
+		var material := String(body.get_meta("kind", body.get_meta("material", "")))
+		if _fuel(body):
+			grip._cut_kind = "wood"
+		elif material in ["ice", "summon", "corpse"]:
+			grip._cut_kind = material
 		grip._target = dest
 		grip._cast = fx.id
 		grip._charge = fx.charge
@@ -271,6 +277,8 @@ func _physics_process(dt: float) -> void:
 	# cover before CCD would bounce it, and stop once at that contact before handing it back to normal gravity.
 	var v := _body.linear_velocity
 	var hit := _body.move_and_collide(v * dt, true)
+	if _curtain_cut(hit.get_travel() if hit != null else v * dt, v):
+		return
 	if hit == null or v.dot(hit.get_normal()) >= 0.0:
 		return
 	var at := hit.get_position()
@@ -282,6 +290,31 @@ func _physics_process(dt: float) -> void:
 	_release()
 	_contact(collider, at, normal, v, J)
 	_finish()
+
+
+## The grip moves a real rigid body instead of a spell piece. Test the same
+## curtain against its motion up to the first collider reported by Jolt. A
+## chipped prop is already a fragment. Release it on the entry side without
+## generating another through-cast or a second physics body.
+func _curtain_cut(motion: Vector3, v: Vector3) -> bool:
+	var sp := SolidPieces.current
+	if _cut_kind.is_empty() or not is_instance_valid(sp) or sp.blade_walls.is_empty():
+		return false
+	var nearest := {}
+	for curtain: Variant in sp.blade_walls:
+		var cut: Dictionary = curtain.crossing(_body.global_position, motion, _cut_kind)
+		if not cut.is_empty() and (nearest.is_empty() or float(cut.fraction) < float(nearest.fraction)):
+			nearest = cut
+	if nearest.is_empty():
+		return false
+	nearest.curtain.fx.wall.hit(nearest.at, minf(_J, _body.mass * v.length()), _cut_kind, v.normalized())
+	_body.move_and_collide((nearest.at as Vector3) - _body.global_position)
+	_body.linear_velocity = Vector3.ZERO
+	_release()
+	if is_instance_valid(_fx) and not _fx.done:
+		_fx.strike(nearest.at, nearest.n, "wood" if _cut_kind == "wood" else "stone")
+	_finish()
+	return true
 
 
 func _contact(col: Object, at: Vector3, n: Vector3, v: Vector3, J: float) -> void:
@@ -318,10 +351,7 @@ func _contact(col: Object, at: Vector3, n: Vector3, v: Vector3, J: float) -> voi
 		if prop.kind in FUEL:
 			surface = "wood"
 			if burning and is_instance_valid(Matter.current):
-				var state := Matter.current.prop_state(prop)
-				if float(state.wet) < Tuning.f("matter.douse_wet"):
-					state.heat = maxf(float(state.heat), 1.0)
-					state.burning = true
+				Matter.current.contact_prop(prop, at, "fire")
 		prop.struck(at, J, v.normalized())
 	elif col is RigidBody3D and not (col as RigidBody3D).freeze:
 		(col as RigidBody3D).apply_central_impulse(v.normalized() * J)

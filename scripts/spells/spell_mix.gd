@@ -98,9 +98,17 @@ func _ground(at: Vector3) -> Vector3:
 	return q.position if not q.is_empty() else Vector3.INF
 
 
+## SpellHits applies a whole-body slow for every negative-heat hit. These
+## reactions manage their own frost/slow through the shared control immunity.
+func _hit_heat() -> float:
+	if kind in ["ice_star","freeze_lane","glacier","arm_lock","frostbite","permafrost","rivet","hailstone","snow_gust","blizzard"]:
+		return 0.0
+	return heat
+
+
 ## Called before the original blow enters the queue. No synthetic second hit.
 func prepare(h: HitEvent, f: Fighter, part: VoxelPart, at: Vector3, direction: Vector3, J: float) -> Vector3:
-	h.heat = heat
+	h.heat = _hit_heat()
 	h.wet = wet
 	h.set_meta("mix", kind)
 	h.set_meta("no_auto_ignite", true)
@@ -111,9 +119,6 @@ func prepare(h: HitEvent, f: Fighter, part: VoxelPart, at: Vector3, direction: V
 		h.can_sever = false
 	if kind in ["steam_lane", "steam_cloud", "thaw_splash"] and h.kind == "burn":
 		h.kind = "blunt"
-	if kind in ["ice_star","freeze_lane","glacier","arm_lock","frostbite","permafrost","rivet","hailstone"]:
-		# Use the local lock instead of SpellHits' whole-fighter slow on every tick.
-		h.heat = 0.0
 	if source != null and is_instance_valid(source) and f != source and source.team == f.team:
 		h.can_sever = false
 	if h.spell_name != "rune":
@@ -398,11 +403,13 @@ func _eligible(f: Fighter, origin: Vector3, _dir: Vector3) -> bool:
 	return true
 
 
-func _secondary(f: Fighter, at: Vector3, way: Vector3, J: float) -> void:
+func _secondary(f: Fighter, at: Vector3, way: Vector3, J: float, ward_origin := Vector3.INF) -> void:
 	if J <= 0.0 or not _eligible(f, at, way):
 		return
 	var id := f.get_instance_id()
-	if DuelWard.area_take(f, at, share, spec.charge, spec.subject):
+	# For a moving front, face the actual emitter. Its last physics sample can
+	# be almost beside the defender, even for a cone cast directly ahead.
+	if DuelWard.area_take(f, ward_origin if ward_origin.is_finite() else at, share, spec.charge, spec.subject):
 		touched[id] = true
 		blocked[id] = true
 		Knockback.push_only(f, J * Tuning.f("defense.ward_push"), way, at, spec.subject, true)
@@ -417,7 +424,7 @@ func _secondary(f: Fighter, at: Vector3, way: Vector3, J: float) -> void:
 	h.spell_name = spec.name
 	h.caster_id = source.slot if is_instance_valid(source) else -1
 	h.kind = "cut" if spec.payload == "blades" or spec.subject == "blades" else "blunt"
-	h.heat = heat
+	h.heat = _hit_heat()
 	h.wet = wet
 	h.can_sever = false
 	h.set_meta("no_auto_ignite", true)
@@ -503,7 +510,7 @@ func _path(v: Dictionary, to: Vector3) -> void:
 			if shape == "plane" and absf(side.y) > float(cfg.plate_height_m):
 				continue
 			if _visible(from, f.torso.global_position):
-				_secondary(f, a, ray, power * share * (1.0 - side.length() / r))
+				_secondary(f, a, ray, power * share * (1.0 - side.length() / r), from)
 
 
 func _add(at: Vector3, to: Vector3, form: String, radius_m: float, secs: float, J: float, victim: Fighter) -> Dictionary:
@@ -593,7 +600,7 @@ func obscures(a: Vector3, b: Vector3) -> bool:
 	for v in active:
 		if float(v["until"]) <= age or v.shape not in ["cloud","corridor","vortex"] or kind not in ["steam_cloud","steam_lane","blizzard"]:
 			continue
-		var h := maxf(0, age - float(v.born) - float(cfg.steam_rise_delay_s)) * float(cfg.steam_bottom_mps) if kind != "blizzard" else 0.0
+		var h := Look.steam_lift(age - float(v.born), cfg) if kind != "blizzard" else 0.0
 		var centre: Vector3 = v.at + UP * h
 		var pt: Vector3 = Geometry3D.get_closest_point_to_segment(centre, a, b)
 		if v.shape == "corridor" and (v.at as Vector3).distance_squared_to(v.to) > 0.00001:
@@ -705,6 +712,9 @@ func _process(dt: float) -> void:
 		var local_age := age - float(v.born)
 		var remain := maxf(0.0, float(v["until"]) - age)
 		var elapsed := minf(local_age, maxf(0.0, float(v.life) - remain))
-		if v.shape in ["front", "corridor"] and remain >= float(v.life) - dt:
+		if v.shape == "corridor" and kind == "steam_lane":
+			# Growth extends this field's lifetime, but must never rewind the vapour.
+			elapsed = local_age
+		elif v.shape in ["front", "corridor"] and remain >= float(v.life) - dt:
 			elapsed = minf(local_age, float(v.life) * share)
 		Look.draw(v.look, v, elapsed, kind, spec.subject, spec.payload)

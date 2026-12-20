@@ -114,6 +114,7 @@ class Piece:
 		return state == FLY
 
 
+var blade_walls: Array[Node] = []     # the live curtains of this courtyard only
 var pieces: Array = []               # Piece, in spawn order
 var spent: Array = []                # the last pieces gone (sweep.spent_keep: tests and probes read what a cast did)
 var _next := 0
@@ -400,6 +401,8 @@ func _fly(p: Piece, dt: float, space: PhysicsDirectSpaceState3D) -> void:
 	if motion.length() < 1e-6:
 		return
 	var hit := sweep(space, p, motion)
+	if p.state == FLY and not blade_walls.is_empty() and _intercept(p, motion * float(hit.get("safe", 1.0))):
+		return
 	if hit.is_empty():
 		# (skin drawn past a part's box, a crater's half-emptied cells: no collider there, his voxels all the same)
 		var from := p.pos
@@ -419,6 +422,41 @@ func _fly(p: Piece, dt: float, space: PhysicsDirectSpaceState3D) -> void:
 		return
 	p.pos += motion * float(hit.safe)
 	_contact(p, hit, dt)
+
+
+## Test the entire segment before delivering a solid contact. If two curtains
+## overlap that segment, the first one reached takes the cut, regardless of age.
+func _intercept(p: Piece, motion: Vector3) -> bool:
+	var cuts := []
+	for curtain: Variant in blade_walls:
+		var cut: Dictionary = curtain.cross_piece(p, motion)
+		if not cut.is_empty():
+			cuts.append(cut)
+	if cuts.size() > 1:
+		cuts.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.fraction < b.fraction)
+	for cut: Dictionary in cuts:
+		if cut.curtain.intercept(p, cut):
+			return true
+	return false
+
+
+## Cut at a curtain rather than a body. The pieces stay on the incoming side
+## and are spent, as on a shattering world hit. Notify the original renderer.
+func cut_at_curtain(p: Piece, at: Vector3, n: Vector3) -> void:
+	p.pos = at + n * reach(p, n)
+	p.contacts += 1
+	p.hit_age = p.age
+	p.outcome = "shatter"
+	stats.contacts += 1
+	stats.shatter += 1
+	var speed := p.vel.length()
+	var info := {"kind": p.outcome, "at": at, "normal": n, "body": false, "part": null, "fighter": null,
+		"J": p.mass_kg * speed, "first": p.contacts == 1, "floor": false, "speed": speed,
+		"dir": p.vel.normalized(), "collider": null, "curtain": true}
+	_shatter(p, at, n, speed, {})
+	if p.on_contact.is_valid():
+		p.on_contact.call(p, info)
+	contacted.emit(p, info)
 
 
 ## The first thing `p` meets moving `motion` from where it is: {} or {safe (0..1 of the motion), collider, normal, point}.
@@ -700,6 +738,8 @@ func _contact(p: Piece, hit: Dictionary, dt: float) -> void:
 	var brk := breakable_of(col)
 	if brk != null and law.ok:
 		add_breakable(p, brk, at, law.J)
+		if is_instance_valid(Matter.current):
+			Matter.current.contact_prop(brk, at, p.school, p.get_meta("mix") if p.has_meta("mix") else null, p.heat)
 	if p.energy:
 		SpellPhysics.energy_contact(self, p, col, part if body else null, at, ln, law)
 		return

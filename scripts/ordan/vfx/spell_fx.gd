@@ -28,6 +28,7 @@ var size := 1
 var charge := 1.0
 const MixedLook = preload("res://scripts/ordan/vfx/mixed_fx.gd")
 var _mix_spec: SpellSpec
+var cast_heat := NAN
 var variant := ""
 var surface := "stone"
 var from := Vector3.ZERO
@@ -128,6 +129,7 @@ func setup(d: VfxDirector, id_: int, o: Dictionary) -> void:
 	charge = clampf(float(o.get("charge", 1.0)), float(cr[0]), float(cr[1]))
 	variant = String(o.get("variant", ""))
 	_mix_spec = o.get("mix_spec")
+	cast_heat = float(o.get("cast_heat", NAN))
 	surface = String(o.get("surface", "stone"))
 	from = o.get("from", Vector3(0, 1.4, 0))
 	to = o.get("to", from + Vector3(0, 0, -12))
@@ -597,6 +599,8 @@ func _bolt_frame(k: int) -> void:
 			impact_f = 1 << 30   # (in play the executor's body strikes: strike() / spent())
 		else:
 			_solid_bolt()
+			if piece != null and is_finite(cast_heat):
+				piece.heat = cast_heat
 			if piece != null and has_meta("mixed_cast"):
 				get_meta("mixed_cast").bind_piece(piece)
 		if piece != null:
@@ -1109,7 +1113,7 @@ func _beam_frame(k: int) -> void:
 		var c: Dictionary = SolidLink.physics.beam_contact(tip() + aim * 0.05, to, caster)
 		beam_hit = c
 		if not c.is_empty():
-			var rec: Dictionary = SolidLink.physics.beam_window(id, school, J, SpellContact.t("beam_agg_s"), speed, c, _beam_acc, false)
+			var rec: Dictionary = SolidLink.physics.beam_window(id, school, J, SpellContact.t("beam_agg_s"), speed, c, _beam_acc, false, 1.0, null, cast_heat)
 			beam_hit["axis"] = rec.get("axis", c.n)
 	var hit_at: Vector3 = beam_hit.at if not beam_hit.is_empty() else to
 	var hit_n: Vector3 = beam_hit.n if not beam_hit.is_empty() else normal
@@ -1277,7 +1281,7 @@ func _nova_frame(k: int) -> void:
 	var li: Dictionary = VfxData.school(school, "light")
 	director.lights.request("impact", pal.color(school, "light"), float(li.energy) * light_k, float(li.range), c)
 	if not draw_only and SolidLink.has_physics():
-		blast_front = SolidLink.physics.blast({"school": school, "form": "nova", "cast": id, "caster": _caster(), "centre": c, "size": size, "charge": charge, "J": J})
+		blast_front = SolidLink.physics.blast({"school": school, "cast_heat": cast_heat, "form": "nova", "cast": id, "caster": _caster(), "centre": c, "size": size, "charge": charge, "J": J})
 	elif on_impact.is_valid():
 		on_impact.call(self, c, Vector3.UP, J)
 	end_f = k + int(VfxData.dict("vfx.form.bolt.frames").dissipate) + 30

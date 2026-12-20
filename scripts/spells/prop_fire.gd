@@ -1,0 +1,153 @@
+extends RefCounted
+## Slow-step material reactions. The prop keeps its normal collision shape until
+## a piece burns through. The same Breakable code then releases unsupported wood.
+const SteamLook = preload("res://scripts/ordan/vfx/mixed_fx.gd")
+const FUEL := ["wood", "paper", "straw", "cloth"]
+var fires := {}
+var visuals := {}
+
+
+func contact(m: Node, b: Breakable, at: Vector3, heat: float, wet: float) -> void:
+	if b == null or b.broken or b.kind not in FUEL or (heat == 0.0 and wet <= 0.0):
+		return
+	var ps: Dictionary = m.prop_state(b)
+	var douse := Tuning.f("matter.douse_wet")
+	var steam := false
+	if wet > 0 or heat < 0:
+		ps.wet = clampf(float(ps.wet) + wet, 0.0, 1.0)
+		if heat < 0.0 or float(ps.wet) >= douse:
+			steam = bool(ps.burning) and wet > 0
+			ps.heat = 0.0
+			ps.burning = false
+			_out(b.pid)
+	if heat > 0.0:
+		if float(ps.wet) >= douse:
+			# A damp board gives off vapour and stays damp for the rest of this pulse.
+			steam = true
+		else:
+			ps.heat = minf(1.0, float(ps.heat) + heat)
+			if float(ps.heat) >= douse:
+				ps.burning = true
+				var state: Dictionary = fires.get(b.pid, {"body": b, "time": 0.0})
+				state.at = at
+				state.life = Tuning.f("matter.burn_spot_s")
+				fires[b.pid] = state
+	if steam:
+		_cloud(m, b.pid, at)
+
+
+func _out(id: int) -> void:
+	fires.erase(id)
+	if is_instance_valid(visuals.get(id)):
+		visuals[id].queue_free()
+	visuals.erase(id)
+
+
+func _shape(m: Node, key: int) -> VoxelShape:
+	if DisplayServer.get_name() == "headless":
+		return null
+	if not is_instance_valid(visuals.get(key)):
+		var v := VoxelShape.new()
+		v.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+		m.add_child(v)
+		visuals[key] = v
+	return visuals[key]
+
+
+func _cloud(m: Node, id: int, at: Vector3) -> void:
+	for v: Dictionary in m.clouds:
+		if v.id == id:
+			# Repeated droplets from the same jet do not multiply the steam.
+			return
+	if m.clouds.size() >= Tuning.i("matter.max_clouds"):
+		var first: Dictionary = m.clouds.pop_front()
+		_out(-int(first.id)-1)
+	var cfg: Dictionary = Tuning.value("matter.prop_fire")
+	m.clouds.append({"centre": at, "origin": at, "radius": float(cfg.steam_m),
+			"density": 1.0, "kind": "steam", "t": 0.0, "id": id, "life": float(cfg.steam_s)})
+	if DisplayServer.get_name() != "headless":
+		var cues := SoundCues.new()
+		m.add_child(cues)
+		cues.schedule("steam_hiss", 0, at, id)
+		cues.tick(0)
+		m.get_tree().create_timer(float(cfg.steam_s)).timeout.connect(cues.queue_free)
+
+
+func tick(m: Node, dt: float) -> void:
+	if fires.is_empty() and m.clouds.is_empty():
+		return
+	var cfg: Dictionary = Tuning.value("matter.prop_fire")
+	for id: int in fires.keys():
+		var f: Dictionary = fires[id]
+		var ps: Dictionary = m.props[id]
+		if not is_instance_valid(f.body) or f.body.broken or not ps.burning:
+			ps.burning = false
+			_out(id)
+			continue
+		var b: Breakable = f.body
+		f.time += dt
+		f.life -= dt
+		ps.burn_frac += dt / float(cfg.char_piece_s)
+		if float(ps.burn_frac) >= 1.0:
+			ps.burn_frac -= 1.0
+			ps["char"] += 1.0
+			_char(b, f, cfg)
+		if b.broken or float(f.life) <= 0.0:
+			ps.burning = false
+			_out(id)
+			continue
+		var node := _shape(m, id)
+		if node != null:
+			_draw_flames(node, f)
+	for i in range(m.clouds.size() - 1, -1, -1):
+		var v: Dictionary = m.clouds[i]
+		v.t += dt
+		var key := -int(v.id)-1
+		if v.t >= v.life:
+			_out(key)
+			m.clouds.remove_at(i)
+			continue
+		var t := float(v.t)
+		v.density = minf(1.0, (float(v.life) - t) / float(cfg.clear_s))
+		v.centre = v.origin + Vector3.UP * maxf(0.0,t - float((Tuning.value("combo.duel") as Dictionary).steam_rise_delay_s)) * float((Tuning.value("combo.duel") as Dictionary).steam_bottom_mps)
+		var node := _shape(m, key)
+		if node != null:
+			SteamLook.draw(node, {"at":v.origin, "to":v.origin + Vector3.BACK, "radius":v.radius,
+					"shape":"cloud", "life":v.life}, t, "steam_cloud", "water", "fire")
+
+
+static func _char(b: Breakable, f: Dictionary, cfg: Dictionary) -> void:
+	b._assemble()
+	var closest := -1
+	var best := INF
+	for i in b._chunks.size():
+		if not b._chunks[i].alive:
+			continue
+		var d := b.to_global(b._chunks[i].c).distance_squared_to(f.at)
+		if d < best:
+			best = d
+			closest = i
+	if closest >= 0:
+		f.at = b.to_global(b._chunks[closest].c)
+		b.burn_away(closest)
+	if not b.broken:
+		b.hp = maxf(0.0, b.hp - b.hp_max * float(cfg.hp_share))
+		if b.hp <= 0.0:
+			b.collapse(f.at, Vector3.DOWN, Breakable.J_MIN)
+
+
+static func _draw_flames(node: VoxelShape, f: Dictionary) -> void:
+	node.global_position = f.at
+	var out := []
+	var t := float(f.time)
+	var pal := VfxPalette.get_default()
+	for i in 7:
+		var angle := TAU * float(i) / 7.0
+		var foot := Vector3(cos(angle), 0.0, sin(angle)) * 0.12
+		for j in 5:
+			var u := fposmod(t * 1.45 + angle + float(j) / 5.0, 1.0)
+			var p := foot * (1.0-u*0.55) + Vector3(0.07*sin(t*11.0+angle),u*(0.44+0.14*sin(angle+t)),0.0)
+			var tint := pal.color("fire","core" if u < 0.3 else "body")
+			out.append(VoxelShape.cube(p, 0.092*(1.0 - u*0.78), tint, 1.45))
+	node.set_cubes(out)
+	node.set_fade(minf(1.0, float(f.life) * 4.0))

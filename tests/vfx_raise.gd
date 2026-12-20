@@ -95,6 +95,7 @@ func _make_capture() -> void:
 	cap_vp.positional_shadow_atlas_size = 2048
 	add_child(cap_vp)
 	cap_cam = Camera3D.new()
+	cap_cam.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	cap_cam.name = "CapCam"
 	cap_vp.add_child(cap_cam)
 	cap_cam.current = true
@@ -458,6 +459,14 @@ func _pose(c: Camera3D, m: Dictionary, fx: RaiseFx) -> void:
 	else:
 		eye = p + Vector3(float(cc.side_m), float(cc.up_m), float(cc.dist_m))
 		look = p + Vector3(0, float(cc.look_up_m), 0)
+		# Keep the rider and the base in frame as the column reaches full height.
+		if which == "pit":
+			look.y = p.y + 0.48
+			eye = p + (eye - p) * 1.10
+		elif String(_rl.physics[m.school].mode) == "solid":
+			look.y = p.y + 2.05
+			if which == "matrix":
+				eye = p + (eye - p) * 1.25
 	fov = float(cc.fov)
 	if video:
 		if not m.has("pose"):

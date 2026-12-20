@@ -340,6 +340,7 @@
   "matter.douse_wet": {"value": 0.5, "impl": true, "doc": "אינטראקציות בין אלמנטים (מים מכבים אש): a part this wet no longer burns (its fire spots go out, Throwables.douse)"},
   "matter.max_cells": {"value": 900, "impl": true, "doc": "החלטות על פיזיקה והרס: the most floor cells of matter (0.25 m) at once (the oldest go)"},
   "matter.cell_m": {"value": 0.25, "impl": true, "doc": "החלטות על פיזיקה והרס: the floor's matter cells are this big (m)"},
+  "matter.prop_fire": {"value": {"char_piece_s": 0.72, "hp_share": 0.075, "steam_m": 1.25, "steam_s": 1.65, "clear_s": 0.35}, "impl": true, "doc": "Wood loses its nearest piece per interval until doused or burnt out. Quenching vapour rises and clears the sight line."},
   "matter.max_clouds": {"value": 8, "impl": true, "doc": "אינטראקציות בין אלמנטים (ענן אדים): the most clouds (steam, smoke) at once"},
 
   "spell.blast_min_J": {"value": 3.0, "impl": true, "doc": "מה נלקח כמו שהוא (פיצוץ): an area hit weaker than this on a part is no blow at all (Throwables.blast's rule)"},
