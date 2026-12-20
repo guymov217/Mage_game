@@ -1,0 +1,1298 @@
+{
+  "_about": "Every number the BURST form's effect plays by (docs/style/spell_vfx_bible.md 4.2: gather, release, cone body, tail; per school 2.2). Same shape as data/tuning.json and data/vfx.json: {value, doc} or {value, impl: true}. Read by BurstFx (scripts/ordan/vfx/burst_fx.gd) and the burst lab (tests/vfx_burst.gd). Frames are at 60 fps. The shared numbers stay where they are: the beat frames and the cone's angle in data/vfx.json (vfx.form.burst.frames, vfx.form.burst.cone), its length in data/tuning.json (spell.radius_m.burst), the size classes (spell.size_radius, vfx.size.*), palettes, lights and motion laws (vfx.school.*). Kept in its own file so the form branches merge cleanly (bible 8.2).",
+  "burst.body_energy": {
+    "value": 0.7,
+    "doc": "bible 4.2 Body: the cone holds 6 frames at 70%"
+  },
+  "burst.step_frames": {
+    "value": 2,
+    "impl": true,
+    "doc": "bible 1.4 C1: the step from the release's 100% down to the body's 70% is spread over 2 frames (never more than 35% of the peak in one frame)"
+  },
+  "burst.spark": {
+    "value": {
+      "size": 0.5,
+      "secondaries": 0.5,
+      "light": 0.0
+    },
+    "doc": "bible 4.2: at zero mana the spark floor (DESIGN \"\u05e8\u05e6\u05e4\u05d4 \u05e9\u05dc \u05e0\u05d9\u05e6\u05d5\u05e5\") is the same Burst at 50% size and 50% secondaries, with no light"
+  },
+  "burst.voxel_steps_m": {
+    "value": [
+      1.2,
+      3.0
+    ],
+    "impl": true,
+    "doc": "bible 1.2 effect voxels S, M, L: the cone is drawn in S voxels when it is shorter than the first length (the spark), M up to the second, L beyond (a great cone keeps its count, its steps grow)"
+  },
+  "burst.gather": {
+    "value": {
+      "motes": [
+        6,
+        8,
+        10
+      ],
+      "r_m": 0.25,
+      "r_var": [
+        0.8,
+        1.15
+      ],
+      "angle_jit": 0.4,
+      "turns": 1.25,
+      "back_m": 0.12,
+      "vox": 1,
+      "shrink": 0.5,
+      "trail": 2,
+      "trail_du": 0.12,
+      "trail_shrink": 0.3,
+      "layers": {
+        "fire": [
+          [
+            "accent",
+            2.0
+          ],
+          [
+            "body",
+            1.8
+          ],
+          [
+            "core",
+            2.2
+          ]
+        ],
+        "water": [
+          [
+            "core",
+            1.6
+          ],
+          [
+            "body",
+            0.0
+          ],
+          [
+            "accent",
+            1.2
+          ]
+        ],
+        "earth": [
+          [
+            "core",
+            1.4
+          ],
+          [
+            "body",
+            0.0
+          ],
+          [
+            "accent",
+            0.0
+          ]
+        ],
+        "air": [
+          [
+            "body",
+            1.1
+          ],
+          [
+            "core",
+            1.2
+          ],
+          [
+            "edge",
+            0.9
+          ]
+        ],
+        "ice": [
+          [
+            "accent",
+            0.6
+          ],
+          [
+            "core",
+            2.4
+          ],
+          [
+            "body",
+            0.5
+          ]
+        ],
+        "telekinesis": [
+          [
+            "core",
+            2.0
+          ],
+          [
+            "body",
+            1.4
+          ],
+          [
+            "edge",
+            0.0
+          ]
+        ]
+      }
+    },
+    "doc": "bible 4.2 Gather N-6..N: the glyph collapses into the tip (6 frames) and 6-10 motes (small / medium / great) spiral in from 0.25 m: M voxels of the school (2.2 secondary), in a tight cone that opens behind the tip and closes on it (back_m), 1.25 turns, each with a 2-cube trail so the spiral reads; they shrink to S as they arrive; layers: [palette layer, emission] (0 = shaded matter); r_var, angle_jit, trail*: impl (the motes' spread and trail)"
+  },
+  "burst.light": {
+    "value": {
+      "mult": 1.4,
+      "lead": 0.45,
+      "per_school": {
+        "earth": {
+          "mult": 3.0,
+          "lead": 0.55
+        }
+      }
+    },
+    "impl": true,
+    "doc": "bible 1.1 Light: one light per effect, the school's light (vfx.school.<id>.light) x this at the release, riding this fraction of the cone's front; earth's seam light rides with the chunks and is stronger so the grit and the chunks' faces catch it (2.1: earth light = the seams only; C3 still holds: it is the seams' own warm colour, never more saturated than the seam)"
+  },
+  "burst.decal": {
+    "value": {
+      "at": 0.6,
+      "size_k": 0.55
+    },
+    "impl": true,
+    "doc": "bible 1.1 Decal: the school's decal (2.1) on the floor under the cone, this far along it, sized this fraction of the cone's length (over the kind's own size_m); schools with a voxel floor fan (ice frost, earth cracks: burst.<school>.fan) draw their decal as the fan instead"
+  },
+  "burst.hit": {
+    "value": {
+      "J_k": 0.6,
+      "angle_slack_deg": 10.0,
+      "reach_slack_m": 0.3,
+      "spawn_k": 0.6
+    },
+    "impl": true,
+    "doc": "bible 4.2: a Burst has no aim; what stands in the cone is struck on the frame the front reaches it (half-angle + slack, length + slack), with this share of a medium missile's momentum; the struck surface's own secondaries at spawn_k of the cast's count"
+  },
+  "burst.budget": {
+    "value": {
+      "voxels": 800,
+      "draw_calls": 6,
+      "lights": 1
+    },
+    "doc": "bible 6.11 has no Burst row: a cone is an area effect drawn once, budgeted exactly like the Wall row (800 voxels: cone cubes + live secondaries; 6 draw calls; 1 light). The gather, the pinpoint and the cone are one MultiMesh (one draw call); the floor fan (ice frost, earth cracks) is the decal layer's one; the rest are emitters"
+  },
+  "burst.fire": {
+    "value": {
+      "tongues": [
+        4,
+        5,
+        6
+      ],
+      "len": [
+        0.72,
+        1.0
+      ],
+      "elev_deg": [
+        -10.0,
+        3.0
+      ],
+      "jitter_th": 0.3,
+      "roll_deg": 20.0,
+      "root_k": 0.2,
+      "root_core": 0.5,
+      "root_h": 0.3,
+      "root_rise_k": 0.5,
+      "start_k": 0.16,
+      "min_rows": 3,
+      "base_w_k": 0.45,
+      "peak_at": 0.36,
+      "w_jit": 0.2,
+      "reach_jit": 0.07,
+      "curl_k": 0.15,
+      "curl_jit": 0.25,
+      "core_len": 0.38,
+      "core_w": 0.3,
+      "accent_to": 0.24,
+      "tip_from": 0.8,
+      "licks": [
+        3,
+        4,
+        6
+      ],
+      "lick_vox": [
+        3,
+        8
+      ],
+      "lick_w_vox": [
+        2,
+        4
+      ],
+      "lick_at": [
+        0.4,
+        0.9
+      ],
+      "lick_lean": 0.25,
+      "lick_core": 0.4,
+      "rise_mps": 0.9,
+      "tail_lift_k": 0.3,
+      "dissolve_from": 0.0,
+      "e_core": 2.4,
+      "e_accent": 1.9,
+      "e_body": 1.15,
+      "e_tip": 0.95,
+      "h_k": 0.085,
+      "below_k": 0.35
+    },
+    "doc": "bible 4.2 fire = a fan of tongues that curl up at the tips; 2.2 Fire: flame tongues are voxel triangles, a wide hot root tapering to a tip, a shorter white core tongue inside (#fff4c8, core_len / core_w of the tongue), the body orange (#ff9a2e, L* ~80: white is only the core), the tips edge red; re-rolled at 15 Hz (reach, width, curl jitter); 3-8 voxel licks standing up on the fan (2-4 wide, leaning up); bright-bottom, dark-top; in the tail the pieces rise (0.9 m/s) and break up row by row into embers while dark smoke rises off them. 4-7 tongues small / medium / great; h_k: a tongue's height above its line at its tallest, as a share of its reach (below_k of that below the line), peak_at: where it is tallest along it; core_w: the share of its height from the foot that is white core (accent above it near the root); e_*: the hero ladder (vfx.hero.fire); start_k, root_*, min_rows, *_jit, roll_deg: impl"
+  },
+  "burst.water": {
+    "value": {
+      "elev_deg": 7.0,
+      "sheet_k": 0.45,
+      "break_at": 0.6,
+      "crest_rows": 1,
+      "drops": [
+        16,
+        24,
+        34
+      ],
+      "reach": [
+        0.82,
+        1.06
+      ],
+      "spread_k": 1.0,
+      "drop_vox": [
+        1,
+        2
+      ],
+      "dy_k": [
+        -0.12,
+        0.08
+      ],
+      "delay_frames": [
+        0.0,
+        4.0
+      ],
+      "fly_k": 0.9,
+      "gravity": -9.8,
+      "tear_frames": 12,
+      "tear_g_k": 2.0,
+      "drain_m": 0.3,
+      "flat_k": 0.6,
+      "crown": {
+        "n": 6,
+        "r_k": 1.5,
+        "h_vox": 2.0,
+        "frames": 10,
+        "size_k": 0.6
+      },
+      "e_crest": 2.2,
+      "e_foam": 1.6,
+      "sheen": 1.0,
+      "dissolve_from": 0.45,
+      "side_foam": true,
+      "foam_k": 1.0
+    },
+    "doc": "bible 4.2 water = a thick sheet that breaks into falling drops at 60% of its length; 2.2 Water: heavy, everything falls (g -9.8); a continuous dark shaded sheet with sheen, a 1-voxel white emissive crest along its whole leading edge for the front and the hold (1.3: the dark school's accent, L* >= 85 over >= 8% of its silhouette: the suite measures it); every drop carries foam or spray (#e9fbff / #8fc0ff); where a drop lands, a splash crown (2.2 impact: white-tipped, 6 drops up and out) that drains away; the torn sheet falls (tear_g_k x g), lies flat and drains (drain_m); the wet darkening decal under the cone (2.1); side_foam: the sheet's two side edges are whitecaps too (the accent share, 1.3); foam_k: a drop's foam cap in sheet voxels"
+  },
+  "burst.earth": {
+    "value": {
+      "chunks": [
+        3,
+        5,
+        6
+      ],
+      "land": [
+        0.4,
+        0.55
+      ],
+      "land_frames": [
+        6.0,
+        9.0
+      ],
+      "rest": [
+        0.75,
+        0.98
+      ],
+      "spread_k": 0.9,
+      "jitter_th": 0.25,
+      "gravity": -12.0,
+      "rot_step_frames": 6,
+      "skid_step_frames": 9,
+      "cells": [
+        [
+          3,
+          3,
+          3
+        ],
+        [
+          4,
+          4,
+          3
+        ],
+        [
+          4,
+          4,
+          3
+        ]
+      ],
+      "removed": 2,
+      "block_fill": 0.84,
+      "block_jit": 0.06,
+      "seam_inset": 0.6,
+      "seam_energy": 1.8,
+      "flash_energy": 3.0,
+      "flash_frames": 2,
+      "seam_skid_energy": 1.1,
+      "seam_die_frames": 14,
+      "cross_m": 0.14,
+      "cross_frames": 4,
+      "row_jit": 0.25,
+      "dissolve_from": 0.55,
+      "land_dust_max": 1,
+      "fan": {
+        "branches": [
+          3,
+          4,
+          5
+        ],
+        "r0_m": 0.25,
+        "seg_m": 0.16,
+        "seg_frames": 2,
+        "twig_m": 0.08,
+        "twig_every": 2,
+        "twig_deg": 45.0,
+        "reach": [
+          0.55,
+          0.9
+        ],
+        "life_s": 8.0,
+        "melt_s": 2.0,
+        "melt_k": 1.6,
+        "melt_out_k": 0.6,
+        "e": 1.4,
+        "e_tip": 2.4,
+        "cool_s": 0.35,
+        "turn_deg": 25.0,
+        "glint_frames": 4,
+        "layer": "core",
+        "twig_layer": "core",
+        "min_vox": 1,
+        "lift_k": 0.3
+      },
+      "skid_frames": [
+        14.0,
+        22.0
+      ],
+      "chunk_vox": [
+        1,
+        2,
+        2
+      ]
+    },
+    "doc": "bible 4.2 earth = a spray of grit and 3-6 L chunks skidding along the floor; 2.2 Earth: inert mass, chunks of L voxels (chunk_vox: M for the small cone and the spark, L from medium up) 3x3 small, 4x4 medium and great (a great cone's L-voxel chunks are already 0.4 m; corners and 2 cells missing; 3 deep for the 800-voxel budget): dark shaded blocks with two glowing seams crossing round them (a ring of seam cells) and the seam core showing in the gaps (dark squares, bright lines between: the seams keep >= 8% of the silhouette at L* >= 85 for the whole flight, 1.3), slammed down and forward (they land 40-55% down the cone 6-9 frames after the release), then skid low and flat through the cone in 90 deg steps, slowing to rest 75-98% down it 14-22 frames later (by about N+31); g -12; the seams flash once as they land, glow dimmer while skidding and die at rest, then the chunks crumble top row first (N+34..N+50); a grey dust puff hugging the floor along the cone at the release (recipe); the stepped crack fan on the floor (the decal: seam-hot lines that cool to black cracks over 0.35 s, branching at +-45 deg, 8 s, melting over its last 2 s)"
+  },
+  "burst.air": {
+    "value": {
+      "rings": 3,
+      "ring_gap_frames": 3,
+      "ring_aspect": 1.2,
+      "ring_frames": 16,
+      "travel_k": 1.15,
+      "r0_m": 0.08,
+      "thin_after": 0.45,
+      "dash_vox": 3,
+      "gap_vox": 3,
+      "gap_grow": 1.0,
+      "min_dashes": 8,
+      "body_every": 3,
+      "ring_vox": [
+        0,
+        0,
+        1
+      ],
+      "streaks": [
+        8,
+        12,
+        16
+      ],
+      "streak_m": [
+        0.3,
+        0.6
+      ],
+      "streak_speed": [
+        1.1,
+        1.5
+      ],
+      "streak_frames": 14,
+      "streak_th_k": 0.95,
+      "streak_ph_k": 0.6,
+      "streak_delay": [
+        0.0,
+        5.0
+      ],
+      "e_ring": 0.8,
+      "e_streak": 0.9,
+      "e_head": 1.15,
+      "dissolve_from": 0.0
+    },
+    "doc": "bible 4.2 air = 3 stacked expanding rings + streaks (it pushes; the most visible form of air); 2.2 Air: thin S-voxel lines (1 voxel), rings as dashed ellipses that race out along the cone at a constant speed (travel_k x the cone's length in ring_frames: ~10 m/s) and thin out (dashes drop out one by one past thin_after), streaks racing past them, no gravity, mostly empty (coverage <= 25% of its box), the faintest school in energy (no light; e_* the lowest of any school); edge colour (#9fc9bd) with every 3rd dash the body's (#e0f9ed), white only on the streaks' heads; no shaded matter in the cone (the floor's dust is the recipe's)"
+  },
+  "burst.ice": {
+    "value": {
+      "shards": [
+        5,
+        6,
+        6
+      ],
+      "half_vox": [
+        2,
+        2,
+        2
+      ],
+      "shard_vox": [
+        1,
+        1,
+        1
+      ],
+      "aspect": 3.2,
+      "peak_at": 0.3,
+      "min_slices": 8,
+      "len_jit": [
+        0.85,
+        1.15
+      ],
+      "reach": [
+        0.72,
+        1.0
+      ],
+      "elev_deg": [
+        -14.0,
+        10.0
+      ],
+      "jitter_th": 0.2,
+      "hang_frames": [
+        4.0,
+        12.0
+      ],
+      "gravity": -9.8,
+      "tilt_per_s": 4.0,
+      "tilt_steps": 2,
+      "tilt_step_deg": 45.0,
+      "glint_frames": 6,
+      "e_facet": 0.8,
+      "e_mid": 0.55,
+      "e_low": 0.4,
+      "e_edge": 0.22,
+      "e_glint": 3.0,
+      "melt_frames": 6,
+      "stuck_frames": 30,
+      "dissolve_from": 0.7,
+      "shatter_max": 1,
+      "fan": {
+        "branches": [
+          3,
+          4,
+          5
+        ],
+        "r0_m": 0.3,
+        "seg_m": 0.2,
+        "seg_frames": 2,
+        "twig_m": 0.1,
+        "twig_every": 3,
+        "twig_deg": 45.0,
+        "reach": [
+          0.7,
+          0.95
+        ],
+        "life_s": 8.0,
+        "melt_s": 2.0,
+        "melt_k": 1.6,
+        "melt_out_k": 0.6,
+        "e": 0.35,
+        "e_tip": 2.2,
+        "cool_s": 0.0,
+        "turn_deg": 20.0,
+        "glint_frames": 6,
+        "layer": "accent",
+        "twig_layer": "body",
+        "min_vox": 1,
+        "lift_k": 0.3
+      }
+    },
+    "doc": "bible 4.2 ice = a fan of 5-9 shards (5 / 6 / 6 here, the 800-voxel budget), drawn in M voxels (shard_vox) so a shard reads as a facetted diamond from the foe's 12 m and a frost fan decal on the floor; 2.2 Ice: still and crisp; each shard two flat diamonds crossed along its length (its outline a pointed diamond from any side) (length aspect x its width, widest peak_at from its tail; never round), two-tone (light upper facet #c9f6ff, mid lower #5de4fa / dark #2f9fc8) cut by hard dark edge lines (#1b6f9a at a low energy, so it reads dark against the facets), star glints (5 S voxels) on its point and corners for 6 frames; the facets keep their own low energy all their life (they never fade to black silhouettes); shards hang, tip nose-down in 45 deg steps and fall, melt where they lie; all gone by N+50; the frost creep on the floor is the decal (stepped segments, twigs at +-45 deg, glints on the growing tips, 8 s, melting over its last 2 s); the first shard to land shatters (the draw-call budget, 6.11)"
+  },
+  "burst.telekinesis": {
+    "value": {
+      "ripples": 2,
+      "ripple_gap_frames": 6,
+      "ripple_reach": 0.9,
+      "ripple_dash": 2,
+      "min_rim": 12,
+      "e_rim": 1.7,
+      "e_rim_hi": 2.4,
+      "rim_hi_every": 4,
+      "e_body": 1.1,
+      "e_halo": 0.55,
+      "halo_k": 1.25,
+      "heart_k": 0.66,
+      "heart_value": 0.45,
+      "heart_vox": [
+        1,
+        2,
+        2
+      ],
+      "wave_frames": 32,
+      "dissolve_from": 0.0,
+      "lens_out_frames": 12
+    },
+    "doc": "bible 4.2 TK = a lens wave that pushes everything in the cone outward with a ripple; 2.2 Telekinesis: smooth, slow, uncanny. The lens: a dark heart that reads first (shaded cells at 45% of the edge colour, heart_value; with the refraction lens behind it darkening the world to 45%), a thin bright violet rim (#bd6cf2, every 4th cell the #f3dcff highlight) and a faint dashed outer halo; it rides the front to the cone's end, then drifts on at the ripple speed (3 m/s, vfx.distort.ripple_speed_mps) while it fades (wave_frames); 2 dashed ripples follow at a constant 3 m/s; lifted stones hang (g = 0) with a violet underglow, then drop (recipe). Never a ring alone: the dark disc is its outline, unlike air's thin rings; lens_out_frames: the lens's cells shrink away one by one over its last 12 frames (C4)"
+  },
+  "burst.dissolve_frames": {
+    "value": 3,
+    "doc": "bible 1.4 C4 (no pops: everything vanishes over 2-4 frames) and C1: every piece of a cone (a tongue's row, a drop, a chunk's cell, a dash) shrinks to nothing over this many frames, each at its own moment of the tail, so the cone thins out and never loses more than a sliver in one frame; the effect's voxels are all gone at N+50 (4.2 dissipation)"
+  },
+  "burst.pin_half_frames": {
+    "value": 2.0,
+    "doc": "bible 4.1 / 4.2 release: the white pinpoint is full on N and half by N+2 (an energy fade, C1), drawn in the cone's own MultiMesh (6.11 draw calls) at vfx.flash.release's size and frames"
+  },
+  "burst.wounds": {
+    "value": {
+      "fire": {
+        "kind": "burn",
+        "J_k": 0.6,
+        "area": true,
+        "overlays": [
+          "embers"
+        ]
+      },
+      "water": {
+        "kind": "push",
+        "J_k": 0.3,
+        "area": false,
+        "overlays": [
+          "wet"
+        ]
+      },
+      "earth": {
+        "kind": "blunt",
+        "J_k": 0.7,
+        "area": false,
+        "overlays": [
+          "bruise"
+        ]
+      },
+      "air": {
+        "kind": "push",
+        "J_k": 0.25,
+        "area": false,
+        "overlays": []
+      },
+      "ice": {
+        "kind": "stab",
+        "J_k": 0.5,
+        "area": false,
+        "overlays": [
+          "rime"
+        ]
+      },
+      "telekinesis": {
+        "kind": "push",
+        "J_k": 0.4,
+        "area": false,
+        "overlays": [
+          "bruise"
+        ]
+      }
+    },
+    "doc": "bible 6.4 bodies and wounds, per school: fire burns (an area blow with heat: the robe chars, the flesh shows), water wets (a push: no open wound; the robe darkens and drips), earth crushes (blunt: a bruise, the body folds), air pushes (no surface wound: the robe flutters, the feet slide), ice stabs and rimes, telekinesis squeezes (push + bruise ring). kind = the HitEvent's kind (SpellHits.TYPE_OF), J_k = the share of the cone's momentum the body takes, area = an area blow (ev.radius_m > 0, the blast's crater opens the flesh: fire only), overlays = the BodyOverlay wound looks on the struck part (with the hit flash)"
+  },
+  "burst.distort": {
+    "value": {
+      "air": {
+        "life_frames": 22,
+        "radius_k": 1.0
+      },
+      "telekinesis": {
+        "life_frames": 30,
+        "radius_k": 1.0
+      }
+    },
+    "impl": true,
+    "doc": "bible 1.1 Distortion (air and telekinesis only): pure screen-space refraction riding the cone's front (air: the pressure ring; telekinesis: the lens, its heart darkening the world to 45%, vfx.distort.lens_darken); it has no visible rim of its own (never a glowing torus, 1.2 / 2.2 Air failure); its strength fades to 0 over its life (FxDistort, linear, C1); radius_k x the cone's radius at the front. Low graphics: the toolkit's thin 1-voxel outline ring in the school's edge colour"
+  },
+  "burst.recipe.fire": {
+    "value": [
+      {
+        "amount": 22,
+        "life": 0.55,
+        "extents": [
+          0.06,
+          0.06,
+          0.06
+        ],
+        "spread": 25,
+        "speed": [
+          5.0,
+          13.0
+        ],
+        "gravity": [
+          0,
+          0.9,
+          0
+        ],
+        "damping": 5.0,
+        "colors": [
+          "body",
+          "accent",
+          "edge"
+        ],
+        "energy": 2.2,
+        "mix": [
+          0.5,
+          0.4,
+          0.1
+        ],
+        "flicker_hz": 10.0,
+        "flicker_amp": 0.2
+      },
+      {
+        "amount": 10,
+        "life": 0.55,
+        "matter": true,
+        "extents": [
+          0.45,
+          0.12,
+          0.3
+        ],
+        "direction": [
+          0,
+          1,
+          0
+        ],
+        "spread": 20,
+        "speed": [
+          0.55,
+          0.65
+        ],
+        "gravity": [
+          0,
+          0,
+          0
+        ],
+        "damping": 0.0,
+        "colors": [
+          "matter"
+        ],
+        "mix": [
+          0.0,
+          0.3,
+          0.7
+        ],
+        "grow_s": 0.4,
+        "shrink": 0.5,
+        "spin": [
+          0.0,
+          0.2
+        ],
+        "world_up": true,
+        "emit_s": 0.15,
+        "along": 0.6,
+        "beat": "body"
+      }
+    ],
+    "doc": "bible 2.2 Fire: embers (M voxels in body, edge and accent) rising at g +0.9, thrown into the cone (4.2); dark shaded smoke (#2b2321, M and L voxels) rising at 0.6 m/s off the fan from the body beat, growing as it rises, gone by N+50 (4.2 dissipation). Placement keys (BurstFx._secondaries): along = this far down the cone; floor_dy = on the floor, this high; beat = starts with that beat (body / tail); at_front = when the front reaches `along`"
+  },
+  "burst.recipe.water": {
+    "value": [
+      {
+        "solid_skip": true,
+        "amount": 16,
+        "life": 0.45,
+        "extents": [
+          0.05,
+          0.05,
+          0.05
+        ],
+        "spread": 22,
+        "speed": [
+          7.0,
+          13.0
+        ],
+        "gravity": [
+          0,
+          -9.8,
+          0
+        ],
+        "damping": 3.0,
+        "colors": [
+          "core",
+          "accent"
+        ],
+        "energy": 1.3,
+        "mix": [
+          0.8,
+          0.2,
+          0.0
+        ],
+        "floor": true
+      },
+      {
+        "solid_skip": true,
+        "amount": 18,
+        "life": 0.6,
+        "matter": true,
+        "sheen": 1.0,
+        "extents": [
+          0.06,
+          0.06,
+          0.06
+        ],
+        "spread": 25,
+        "speed": [
+          5.0,
+          11.0
+        ],
+        "gravity": [
+          0,
+          -9.8,
+          0
+        ],
+        "damping": 2.5,
+        "colors": [
+          "body",
+          "edge"
+        ],
+        "mix": [
+          0.5,
+          0.4,
+          0.1
+        ],
+        "floor": true
+      }
+    ],
+    "doc": "bible 2.2 Water: spray specks (S voxels, #8fc0ff) at the nose and dark droplets that fall (g -9.8), in the cone (4.2); solid_skip: not drawn when the cone's matter is solid pieces (DESIGN חומר של קסם הוא מוצק: the water is the swept blobs that splash on a body; drawn specks and drops would fly on through him)"
+  },
+  "burst.recipe.earth": {
+    "value": [
+      {
+        "solid_skip": true,
+        "amount": 34,
+        "life": 1.0,
+        "matter": true,
+        "extents": [
+          0.06,
+          0.06,
+          0.06
+        ],
+        "spread": 25,
+        "speed": [
+          4.0,
+          12.0
+        ],
+        "gravity": [
+          0,
+          -12.0,
+          0
+        ],
+        "damping": 2.5,
+        "colors": [
+          "body",
+          "accent",
+          "edge"
+        ],
+        "mix": [
+          0.5,
+          0.45,
+          0.05
+        ],
+        "rot_step_deg": 90.0,
+        "rot_step_s": 0.1,
+        "floor": true,
+        "bounce": 0.2
+      },
+      {
+        "amount": 12,
+        "life": 0.7,
+        "matter": true,
+        "extents": [
+          0.35,
+          0.04,
+          0.2
+        ],
+        "spread": 22,
+        "speed": [
+          1.5,
+          3.0
+        ],
+        "gravity": [
+          0,
+          -0.3,
+          0
+        ],
+        "damping": 3.0,
+        "colors": [
+          "matter",
+          "#8d8170"
+        ],
+        "mix": [
+          0.0,
+          0.4,
+          0.6
+        ],
+        "grow_s": 0.25,
+        "shrink": 0.5,
+        "spin": [
+          0.0,
+          0.2
+        ],
+        "along": 0.22,
+        "floor_dy": 0.06
+      }
+    ],
+    "doc": "bible 4.2 earth: a spray of grit (M voxels, g -12, tumbling in 90 deg steps) and 2.2 the release's dust puff: grey shaded dust (#6d6658-#8d8170, never self-lit, moonlit on top by the bevel) hugging the floor, blown along the cone; solid_skip: not drawn when the cone's matter is solid pieces (DESIGN חומר של קסם הוא מוצק: the grit is the swept pebbles and flakes, which stop at a body; drawn grit would fly on through him)"
+  },
+  "burst.recipe.earth_land": {
+    "value": [
+      {
+        "amount": 8,
+        "life": 0.6,
+        "matter": true,
+        "extents": [
+          0.12,
+          0.02,
+          0.12
+        ],
+        "direction": [
+          0,
+          1,
+          0
+        ],
+        "spread": 75,
+        "speed": [
+          0.3,
+          1.1
+        ],
+        "gravity": [
+          0,
+          -0.4,
+          0
+        ],
+        "damping": 3.0,
+        "colors": [
+          "matter",
+          "#8d8170"
+        ],
+        "mix": [
+          0.0,
+          0.4,
+          0.6
+        ],
+        "grow_s": 0.3,
+        "shrink": 0.5,
+        "spin": [
+          0.0,
+          0.2
+        ],
+        "world_up": true
+      }
+    ],
+    "doc": "bible 2.2 Earth: where the first chunk lands it kicks a grey dust puff hugging the floor (one emitter: the draw-call budget; gone by N+50)"
+  },
+  "burst.recipe.air": {
+    "value": [
+      {
+        "amount": 14,
+        "life": 0.6,
+        "matter": true,
+        "extents": [
+          0.25,
+          0.02,
+          0.1
+        ],
+        "spread": 28,
+        "speed": [
+          2.0,
+          5.0
+        ],
+        "gravity": [
+          0,
+          -1.0,
+          0
+        ],
+        "damping": 2.5,
+        "colors": [
+          "matter"
+        ],
+        "mix": [
+          0.0,
+          0.6,
+          0.4
+        ],
+        "grow_s": 0.2,
+        "shrink": 0.5,
+        "spin": [
+          0.0,
+          0.3
+        ],
+        "floor": true,
+        "along": 0.2,
+        "floor_dy": 0.05
+      }
+    ],
+    "doc": "bible 2.2 Air: the surface's dust blown outward along the floor of the cone (from 20% down it); air itself casts no particles that glow"
+  },
+  "burst.recipe.ice": {
+    "value": [
+      {
+        "amount": 10,
+        "life": 0.6,
+        "extents": [
+          0.3,
+          0.05,
+          0.3
+        ],
+        "direction": [
+          0,
+          -1,
+          0
+        ],
+        "spread": 30,
+        "speed": [
+          0.0,
+          0.15
+        ],
+        "gravity": [
+          0,
+          -0.6,
+          0
+        ],
+        "colors": [
+          "accent"
+        ],
+        "energy": 0.3,
+        "mix": [
+          0.5,
+          0.5,
+          0.0
+        ],
+        "world_up": true,
+        "delay_s": 0.15,
+        "offset": [
+          0,
+          0,
+          -0.8
+        ],
+        "along": 0.35
+      }
+    ],
+    "doc": "bible 2.2 Ice: cold vapour that sinks (g -0.6) from the fan (the glints are drawn on the shards themselves: one draw call fewer, 6.11)"
+  },
+  "burst.recipe.ice_shatter": {
+    "value": [
+      {
+        "amount": 8,
+        "life": 0.4,
+        "extents": [
+          0.05,
+          0.02,
+          0.05
+        ],
+        "direction": [
+          0,
+          1,
+          0
+        ],
+        "spread": 70,
+        "speed": [
+          1.0,
+          2.8
+        ],
+        "gravity": [
+          0,
+          -9.8,
+          0
+        ],
+        "stretch": 0.015,
+        "colors": [
+          "accent",
+          "body",
+          "matter"
+        ],
+        "energy": 0.8,
+        "mix": [
+          0.4,
+          0.6,
+          0.0
+        ],
+        "floor": true,
+        "bounce": 0.1,
+        "world_up": true
+      }
+    ],
+    "doc": "bible 2.2 Ice impact: a shard that lands shatters into a few crisp triangles (never round, never glass soup)"
+  },
+  "burst.recipe.telekinesis": {
+    "value": [
+      {
+        "amount": 6,
+        "life": 0.75,
+        "matter": true,
+        "extents": [
+          0.5,
+          0.02,
+          0.35
+        ],
+        "direction": [
+          0,
+          1,
+          0
+        ],
+        "spread": 25,
+        "speed": [
+          0.6,
+          1.3
+        ],
+        "gravity": [
+          0,
+          -9.8,
+          0
+        ],
+        "gravity_delay": 0.45,
+        "damping": 4.0,
+        "colors": [
+          "#5d5a55",
+          "#77736b"
+        ],
+        "mix": [
+          0.0,
+          0.6,
+          0.4
+        ],
+        "underglow": "body",
+        "underglow_energy": 2.5,
+        "floor": true,
+        "spin": [
+          0.1,
+          0.5
+        ],
+        "world_up": true,
+        "along": 0.6,
+        "floor_dy": 0.04,
+        "at_front": true
+      }
+    ],
+    "doc": "bible 2.2 Telekinesis: stones pulled out of the floor where the wave passes (one emitter across the cone's middle) hang with a violet underglow (g = 0 for gravity_delay), then drop, gone by N+50"
+  },
+  "burst.lab": {
+    "value": {
+      "dummy_m": 2.0,
+      "dummy_x": 0.1,
+      "cap_px": [
+        960,
+        540
+      ],
+      "settle_s": 0.6,
+      "linger_s": 1.15,
+      "spark_linger_s": 1.0,
+      "tail_after": 34,
+      "body_after": 11,
+      "release_after": 3,
+      "gather_at": 4,
+      "props": [
+        {
+          "kind": "stone",
+          "x": -0.62,
+          "m": 1.25,
+          "size_m": 0.3,
+          "kg": 9.0
+        },
+        {
+          "kind": "crate",
+          "x": 0.72,
+          "m": 1.55,
+          "size_m": 0.4,
+          "kg": 6.0
+        },
+        {
+          "kind": "stone",
+          "x": -0.35,
+          "m": 2.15,
+          "size_m": 0.2,
+          "kg": 3.0
+        }
+      ],
+      "push_mps": {
+        "fire": 1.2,
+        "water": 2.6,
+        "earth": 2.4,
+        "air": 3.6,
+        "ice": 0.9,
+        "telekinesis": 4.2
+      },
+      "push_up": {
+        "fire": 0.2,
+        "water": 0.1,
+        "earth": 0.25,
+        "air": 0.35,
+        "ice": 0.05,
+        "telekinesis": 0.55
+      },
+      "spin": 2.5,
+      "cams": {
+        "side": {
+          "side_m": 3.4,
+          "up_m": 3.0,
+          "back_m": 0.9,
+          "look_up_m": 0.7,
+          "look_k": 0.5,
+          "fov": 50.0
+        },
+        "tip": {
+          "side_m": 1.75,
+          "up_m": 0.35,
+          "front_m": 0.3,
+          "look_ahead_m": 0.15,
+          "fov": 46
+        },
+        "video": {
+          "side_m": 3.8,
+          "up_m": 2.9,
+          "back_m": 1.3,
+          "look_up_m": 0.7,
+          "look_k": 0.5,
+          "fov": 50.0
+        },
+        "foe": {
+          "dist_m": 15.4,
+          "up_m": 1.9,
+          "side_m": 0.45,
+          "look_up_m": 1.0,
+          "fov": 62.0
+        }
+      },
+      "caption": {
+        "font": "res://art/fonts/Cinzel.ttf",
+        "size": 44,
+        "sub_size": 22,
+        "bottom_px": 64
+      },
+      "foe_linger_s": 1.0,
+      "slow_linger_s": 0.7,
+      "slow": 0.5,
+      "rec_lead_s": 0.1,
+      "windup": {
+        "s": 0.3,
+        "up_m": 1.6
+      },
+      "tk_hang_s": 0.6,
+      "tk_lift_mps": 0.9,
+      "dress": {
+        "walls": [
+          [
+            "ac_wall_long",
+            [
+              0.0,
+              0.0,
+              8.6
+            ],
+            180.0,
+            21.2
+          ],
+          [
+            "ac_wall_short",
+            [
+              -10.0,
+              0.0,
+              0.0
+            ],
+            90.0,
+            16.0
+          ],
+          [
+            "ac_wall_short",
+            [
+              10.0,
+              0.0,
+              0.0
+            ],
+            -90.0,
+            16.0
+          ]
+        ],
+        "columns": [
+          [
+            -3.0,
+            3.5
+          ],
+          [
+            3.0,
+            3.5
+          ],
+          [
+            -3.0,
+            -3.5
+          ],
+          [
+            3.0,
+            -3.5
+          ]
+        ],
+        "torches": [
+          [
+            0,
+            -3.75
+          ],
+          [
+            0,
+            3.75
+          ],
+          [
+            1,
+            -3.75
+          ],
+          [
+            1,
+            3.75
+          ]
+        ],
+        "backdrop": [
+          [
+            "ac_tower",
+            [
+              -14.0,
+              0.0,
+              13.0
+            ],
+            0.3
+          ],
+          [
+            "ac_hall",
+            [
+              2.0,
+              0.0,
+              15.5
+            ],
+            0.0
+          ],
+          [
+            "ac_hall",
+            [
+              -17.0,
+              0.0,
+              -2.0
+            ],
+            -90.0
+          ],
+          [
+            "ac_tower",
+            [
+              15.0,
+              0.0,
+              -12.0
+            ],
+            1.2
+          ]
+        ]
+      },
+      "retire_dy_m": 40.0
+    },
+    "doc": "lab (tests/vfx_burst.gd): the dummy and the props stand in the caster's cone; props are pushed by the spell's own physics stand-in (P3-2 wires the real cone hit; telekinesis lifts them with g = 0 for tk_hang_s); the stage dressed as the Duelling Courtyard at night (its walls with torches, its four columns, the Academy beyond: Courtyard's own models and tuning); the caster winds up (the wand raised windup.up_m over the target for windup.s) before the gather, so the cast reads as a push; video: 3D is drawn only inside the clip (rec_lead_s before the wind-up to the CUT out), the rest is black frames the edit cuts away; cameras for the matrix, the gather close-up, the video and the foe's view at 12 m (the magister camera 3.4 m behind a foe 12 m away: 15.4 m, fov 62, bible 6.9); slow: the x2 slow-motion clips; the caption's look; retire_dy_m: where a used dummy is parked (hidden, out of the fight, far under the stage)",
+    "impl": true
+  },
+  "burst.solid": {"value": {"schools": ["earth", "ice", "water"], "v_ref_mps": 10.0, "min_share": 0.25, "body_front_m": 0.12, "body_half_m": 0.3, "head_up_m": 0.35, "cone_gap_m": 0.4, "earth": {"pebbles": [4, 7, 10], "flakes": [2, 4, 6], "pebble_m": [0.03, 0.05], "flake_m": [0.06, 0.1], "flake_thin": 0.25, "speed": [10.0, 14.0], "elev_deg": [-5.0, 7.0], "spread_k": 0.85, "g": 9.8, "grit_light": 0.22, "chunk_vox_step": 1, "chunk_yaw_deg": 9.0, "chunk_speed_k": [0.8, 1.15], "chunk_stagger_m": 0.25, "chunk_dy_m": 0.08, "seam_layer": "light", "seam_energy": 0.16, "seam_k": 0.8, "block_fill": 0.92, "core": false, "pebble_min_cubes": 2, "chunk_axis_jitter": [0.6, 0.4], "chunk_vy_k": [0.85, 1.1], "chunk_turn_rad": 0.6, "chunk_spin_k": [0.8, 1.3], "fan_cool0": 0.7, "fan_e_k": 0.3}, "water": {"every": 1, "blob_m": 0.1, "spray_body_k": 0.35, "spray_floor_k": 0.2, "drip_k": 0.5, "drip_s": 1.5, "sheet_gap_m": 0.7, "sheet_side_rad": 0.3, "spray_off_m": 0.02, "spray_up_k": 0.4, "drip_off_m": 0.01}, "ice": {"reach_past_m": 0.45, "side_rad": 0.35, "hang_s": 0.1, "vox_step": 1, "len_k": 0.72}, "near_miss": {"hit_m": 0.16, "near_m": 0.55, "min_mps": 0.01, "top_m": 0.1, "mid_top_m": 0.6, "floor_m": 0.05}, "light_k": {"earth": 0.12, "ice": 0.4, "water": 0.8}}, "doc": "החלטות על פיזיקה והרס: חומר של קסם הוא מוצק (Burst: the cone's matter is solid pieces swept by SolidPieces; earth adds the design's grit to the plan's chunks: pebbles and flakes at real stone weight, in the school's stone grey (matter) and a step lighter (grit_light) so a lodged pebble reads against a dark robe; the chunks, shards and blobs share what is left of the cast's mass (its momentum over v_ref, at least min_share of it); the drawn water sheet is cut at each body: body_front_m in front of his trunk, body_half_m each side, head_up_m over his head; chunk_axis_jitter (along, up) tilts each chunk's tumble axis, chunk_vy_k scales its lift, chunk_turn_rad turns it about up and chunk_spin_k its tumble step, all seeded per chunk; fan_cool0 starts the floor cracks that far cooled and fan_e_k scales their glow (solid stone never lies on the floor as a hot slab); near_miss: min_mps the slowest piece aimed, top_m over his head and floor_m over the floor bound his middle line, mid_top_m his top without a head; water: sheet_side_rad widens the cone side within which a body cuts the sheet, spray_off_m / drip_off_m lift the splash and drip off the struck face and spray_up_k tips the splash up) | solid matter fix round (critic): earth's thrown chunks are finer (chunk_vox_step), each on its own line, speed, start and tumble axis (never one 4x4 slab), shaded stone with a dim light-coloured seam and no glowing core; pebbles at least 2 S cubes; ice's solid shards in S voxels and len_k shorter (0.15-0.3 m); water: every drop a solid blob, the drawn sheet stops sheet_gap_m before the first wizard, each blob bursts into spray where it meets (spray_*_k of water.body), the robe goes wet and drips for drip_s on the part it struck; near_miss: a piece that would pass between hit_m and near_m of a wizard's middle line is turned onto him (never a stone brushing through his silhouette); light_k: the cone's light per school while its matter is solid; ice.reach_past_m: with a wizard in the cone (or side_rad past its edge) no shard eases out further than this past him (one that misses him stops and drops beside him, never behind his back); ice.hang_s: a solid shard hangs at its reach no longer than this before it falls (matter does not float in the air); the floor fan (frost, cracks) ends at his feet too; cone_gap_m: the cone's drawn matter in the air (ice's frost mist) has its middle at least this far short of the first wizard in the cone (it never hangs past his back, where from the side it reads as ice gone through him)", "impl": true},
+  "burst.solid_lab": {"value": {"slow": 0.25, "settle_s": 0.6, "rt_linger_s": 2.6, "slow_linger_s": 0.9, "foe_linger_s": 2.2, "bolt_hold_frames": 6, "bolt_aim_dy": -0.3, "close": {"side_m": 2.7, "up_m": 1.35, "back_m": 0.35, "look_k": 0.78, "look_up_m": 0.95, "fov": 46.0}, "foe": {"dist_m": 12.0, "yaw_deg": 45.0, "up_m": 1.6, "look_up_m": 0.9, "fov": 28.0, "hide_beyond_m": 2.0, "look_k": 0.5}, "fluid": {"rows": ["water"], "side_m": 1.5, "up_m": 2.0, "behind_m": 1.3, "look_up_m": 0.9, "fov": 44.0}, "bolt_dummy_m": 6.0, "props": false}, "doc": "lab (tests/solid_matter_lab.gd; DESIGN החלטות על פיזיקה והרס: חומר של קסם הוא מוצק): the solid-matter reel: each physical school's Burst and the stone and ice Bolts at a dummy wizard, in real time (rt_linger_s after the cast so he staggers off with the stones in him) and slowed x4 (slow) from a close side camera (close: side_m to his side, back_m toward the caster, looking look_k of the way from the caster to him), then the same seen from a duellist 12 m away (foe: dist_m from the dummy, yaw_deg off the casting line on the caster's side, so the caster does not hide him; the stage's wall and hall more than hide_beyond_m behind the caster are not drawn for it: the camera stands beyond them); bolt_hold_frames: the orb's hold before the release; bolt_aim_dy: the Bolts aim this far (m) under his chest, below the wand arm he holds out (at the chest they met his forearm edge-on and glanced); fluid: the fluid rows (real time and slowed) are seen over the caster's shoulder (side_m to his side, behind_m behind him, up_m high) instead of from the side: the 50 deg cone is ~1.9 m wide at the dummy, so from the side its near edge passes in front of him and read as going through him; from behind the sheet is seen to break on him and go on only beside him | fix round: bolt_dummy_m: the Bolts are fired across a duel's range (the dummy 6 m away; a Burst's dummy stays in its short cone); props false: the reel's stage is clear (the crate and stones hid the pile at his feet); foe: fov 28 so a wizard is about 40% of the frame's height at 12 m (at 55 they were 180 px of 900 with half the frame empty), looking look_k of the way from the dummy to the caster", "impl": true}
+}

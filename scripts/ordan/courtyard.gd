@@ -2,8 +2,12 @@ class_name Courtyard
 extends Node3D
 ## The Duelling Courtyard of the Academy at night (docs/DESIGN.md, "חצר הדו-קרבות": a fountain in the centre, marble columns
 ## and arches; the basic, fair map). Built in code from the ac_* voxel kit (tools/gen_ordan_art.py):
-##   - an unbreakable flagstone floor and a perimeter of blind arches with torches (StaticBody3D, never Breakable);
-##   - the fountain in the middle, its water an Area3D in the group "water_source" (for douse and steam, later phases);
+##   - EVERYTHING BREAKS (Guy's order; docs/tech/destruction.md section 18): the floor's flagstones, the four walls with their
+##     gates, windows, doors, ivy and cornices, the fountain and the two founders' statues are one structure asset sliced
+##     from the approved art (tools/slice_map_art.py -> art/voxel/ac_court_*): 2244 sleeping Breakables in one support
+##     graph (Structure), drawn by cells until hit; under the flagstones the bedrock (FloorLayer) never breaks; around it
+##     all the academy's ward (AcademyWard) is the arena's bound; the torches ride on their wall stones (Riders);
+##   - the fountain's water an Area3D in the group "water_source" (for douse and steam, later phases);
 ##   - 4 marble columns and 2 low stone walls as cover: Breakable, each falls in two strong hits (cover.strong_hit_J);
 ##   - the two spawns 12 m apart facing each other across the fountain (duel.spawn_distance_m);
 ##   - night light: a cold moon, warm torches, candle-warm light over the fountain (docs/style: night blue, stone, candles).
@@ -12,28 +16,44 @@ extends Node3D
 ## Never creates an Arena, a Match, a Hud or a menu, and plays no crowd.
 
 var headless := true
+var trial_room := false # An open practice lane for the academy encounters, including the six-metre tome.
 var columns: Array = []          # Breakable
 var low_walls: Array = []        # Breakable
 var spawns: Array = []           # Marker3D: A then B
 var wizards: Array = []          # Wizard
 var matter: Matter               # (phase 3) the state of matter: burning and stone run here (Fire.tick, Stone.tick)
 var hits: HitQueue               # (phase 3) spell blows, at most one Fighter.apply_hit per wizard per step
+var knock: Knockback             # every hit pushes, blasts throw; thrown wizards followed (docs/tech/knockback.md)
+var solid: SolidPieces           # spell matter is solid: its pieces swept, lodged, dropped (docs/DESIGN.md "חומר של קסם הוא מוצק")
+var rules: RoundRules            # a round's end by the body: a head off (decap), both hands off, death (RoundRules)
+var cloth: ClothLayer             # the clothes as their own breakable layer (docs/tech/clothes.md)
+var physics: SpellPhysics       # every spell is physical: energy bodies, the Ward contact, spells meeting (docs/tech/spell_physics.md)
 var training := false            # (phase 3) the training variant: a wooden practice screen stands in the yard (never ranked)
 var screens: Array = []          # (phase 3) Breakable wooden screens (the training variant's, or put by tests and probes)
-var fountain: StaticBody3D
+var fountain: Node3D              # the water's holder at the middle (the basin itself is masonry: the "fountain" element)
 var water: Area3D
 var cam: Camera3D
-var floor_body: StaticBody3D
-var perimeter: Array = []        # StaticBody3D
+var floor_body: StaticBody3D     # the bedrock (FloorLayer): the flagstones over it are Breakables
+var perimeter: Array = []        # Node3D: the four walls' frames (inner face, +z inward), the torches' mounts
+var structure: Structure         # the support graph of every block, tile and statue part
+var asset: Dictionary = {}       # the sliced asset (Masonry.place): ids, elements
+var ward: AcademyWard
+const ASSET := "ac_court"
 var magister: MagisterCam        # the player's camera on the first wizard (build step 2; null until play())
 var caster: CasterInput          # and his mouse and keys
 var casting: Caster              # and what his strokes cast (build steps 3-4: recognizer + grammar; null until play())
 var debug_click := true          # build step 1's click on a column (off once a player draws with the buttons)
 var hud: OrdanHud                # the player's mana and focus (build step 7; no text)
 var lost_slot := -1              # the wizard whose round is lost ("הפסד באיבוד שתי הידיים"), -1 while it goes on
+var sound: SoundDirector         # the courtyard's sound (SoundDirector; null when sound is off)
+var build_seed := 0              # (duel core, package C) != 0: the round's seed (DuelMatch.round_seed): every RNG of the build and the round
 
 signal round_lost(slot: int, why: String)
 
+
+# The trial room's warm lantern fill (a look, not gameplay): colour and direction.
+const TRIAL_FILL_COLOR := Color("ffe1b0")
+const TRIAL_FILL_DEG := Vector3(-27, -124, 0)
 
 ## The default scene (main.gd): the courtyard built under `parent`, with its two duellists.
 static func open(parent: Node, headless_: bool) -> Courtyard:
@@ -68,14 +88,30 @@ func lose(slot: int, why: String) -> void:
 func build(headless_: bool) -> void:
 	headless = headless_
 	name = "Courtyard"
+	if build_seed != 0:
+		seed(build_seed)
 	Breakable.quiet = headless
 	Wizard.stage(self, headless)
 	matter = Matter.attach(self)
 	hits = HitQueue.attach(self)
+	knock = Knockback.attach(self)
+	solid = SolidPieces.attach(self)
+	physics = SpellPhysics.attach(self)   # (EVERY SPELL IS PHYSICAL: the law's scene side, docs/tech/spell_physics.md)
+	if not headless:
+		SolidDraw.attach(self, solid)
+		SprayDraw.attach(self)
+	rules = RoundRules.attach(self)
+	cloth = ClothLayer.attach(self)
+	Fx.lit_dust = true   # (Ordan's dust is shaded, never glowing: spell_vfx_bible 2.1)
+	# (The marks on the ground stay on the floor (Fx.ground_only), never on a wizard lying in a pool.)
+	Fx.ground_only = true
+	tree_exiting.connect(func() -> void: Fx.ground_only = false)
 	_light()
 	_floor()
+	_structure()
 	_perimeter()
-	_fountain()
+	if not trial_room:
+		_fountain()
 	_cover()
 	_spawns()
 	if training:
@@ -84,6 +120,8 @@ func build(headless_: bool) -> void:
 		var to_a := (spawns[0] as Marker3D).position - at
 		add_wood_screen(at, atan2(to_a.x, to_a.z))
 	_backdrop()
+	CourtyardDressing.dress(self, headless)
+	_torch_riders()
 	cam = Camera3D.new()
 	cam.name = "Overview"
 	cam.fov = 60.0
@@ -91,14 +129,22 @@ func build(headless_: bool) -> void:
 	cam.position = Vector3(-9.0, 5.5, 9.5)
 	cam.look_at(Vector3(0.0, 1.0, 0.0))
 	cam.current = true
+	sound = SoundDirector.attach(self)
 
 
 ## The two duellists on their spawns, in the two robes of the style guide.
 func spawn_duelists() -> void:
 	var a: Marker3D = spawns[0]
 	var b: Marker3D = spawns[1]
-	wizards.append(Wizard.spawn(self, a.position, b.position, Color.hex(Tuning.i("look.robe_a_hex") << 8 | 0xff), 0, "ice", "Wizard A", "adept"))
+	# The player's wizard in the look he made (title_and_maker.md 7.1); a save without one keeps the default identity.
+	var mine: Variant = Save.get_value("look", null)
+	var look: Dictionary = LookData.migrate(mine) if mine is Dictionary else {}
+	wizards.append(Wizard.spawn(self, a.position, b.position, Color.hex(Tuning.i("look.robe_a_hex") << 8 | 0xff), 0, "ice", "Wizard A", "adept", look))
 	wizards.append(Wizard.spawn(self, b.position, a.position, Color.hex(Tuning.i("look.robe_b_hex") << 8 | 0xff), 1, "fire", "Wizard B", "master"))
+	for w: Wizard in wizards:
+		rules.watch(w)
+	if ward != null:
+		ward.wizards = wizards
 
 
 # ------------------------------------------------------------------------------------------------ light
@@ -139,6 +185,15 @@ func _light() -> void:
 	moon.shadow_enabled = true
 	moon.rotation = Vector3(deg_to_rad(-48.0), deg_to_rad(-35.0), 0.0)
 	add_child(moon)
+	if trial_room:
+		# The open lane has no pale fountain to pick out the wizard's silhouette.
+		e.ambient_light_energy = Tuning.f("court.trial_ambient_energy")
+		var fill := DirectionalLight3D.new()
+		fill.name = "TrialLanterns"
+		fill.light_color = TRIAL_FILL_COLOR
+		fill.light_energy = Tuning.f("court.trial_fill_energy")
+		fill.rotation_degrees = TRIAL_FILL_DEG
+		add_child(fill)
 	var lamp := OmniLight3D.new()
 	lamp.name = "FountainLamp"
 	lamp.light_color = Color(1.0, 0.72, 0.42)
@@ -151,23 +206,14 @@ func _light() -> void:
 # ------------------------------------------------------------------------------------------------ the ground and the walls
 
 func _floor() -> void:
-	var sx := Tuning.f("court.size_x_m")
-	var sz := Tuning.f("court.size_z_m")
-	floor_body = StaticBody3D.new()
+	# The bedrock under the whole ward (never breaks; a crater is at most one flagstone deep). The flagstones are the
+	# structure's "floor" element.
+	var wd: Dictionary = (Masonry.load_asset(ASSET) as Dictionary).get("ward", {"x0": -11.0, "x1": 11.0, "z0": -10.2, "z1": 10.2})
+	var top := Tuning.f("court.bedrock_y_m")
+	floor_body = FloorLayer.build(self, Rect2(float(wd.x0) - 1.0, float(wd.z0) - 1.0, float(wd.x1) - float(wd.x0) + 2.0, float(wd.z1) - float(wd.z0) + 2.0), top, not headless)
 	floor_body.name = "Floor"
-	floor_body.collision_layer = VoxelPart.LAYER_WORLD
-	floor_body.collision_mask = 0
-	var cs := CollisionShape3D.new()
-	var bs := BoxShape3D.new()
-	bs.size = Vector3(sx + 8.0, 1.0, sz + 8.0)
-	cs.shape = bs
-	cs.position = Vector3(0, -0.5, 0)
-	floor_body.add_child(cs)
-	add_child(floor_body)
 	if not headless:
-		var v := VoxelArt.make("ac_floor")
-		if v != null:
-			floor_body.add_child(v)
+		_on_ground_layer(floor_body)
 		# Beyond the walls: dark ground, so the horizon is not empty.
 		var mi := MeshInstance3D.new()
 		var pm := PlaneMesh.new()
@@ -177,14 +223,108 @@ func _floor() -> void:
 		m.roughness = 1.0
 		pm.material = m
 		mi.mesh = pm
-		mi.position = Vector3(0, -0.12, 0)
+		mi.position = Vector3(0, -0.12 - (top + 0.1), 0)
 		floor_body.add_child(mi)
+
+
+## The courtyard's structure (docs/tech/destruction.md section 18): every flagstone, wall stone, cornice block, gate leaf,
+## pane, door, patch of ivy, fountain stone and statue part, sleeping in one support graph; the academy's ward around it.
+func _structure() -> void:
+	structure = Structure.attach(self, not headless)
+	asset = Masonry.place(self, ASSET, structure, not headless)
+	if structure.draw != null:
+		structure.draw.add_layer_to_cells(ids("floor"), Fx.GROUND_LAYER)
+	var floating := structure.finalize()
+	if not floating.is_empty():
+		push_error("Courtyard: %d blocks float at build" % floating.size())
+	if trial_room:
+		_clear_fountain()
+	var wd: Dictionary = (asset.get("ward", {}) as Dictionary).duplicate()
+	wd["floor_y"] = Tuning.f("court.bedrock_y_m")
+	ward = AcademyWard.build(self, wd, not headless)
+	if Courtyard.warm_pieces and headless:
+		_warm_pieces()
+
+
+## The trial lane is open (CreatureDirector.open): the fountain's basin, pedestal and bowl are the structure's "fountain"
+## blocks (maps/alive), so leaving out _fountain() no longer clears them. Its blocks go before the fight, quietly: nothing
+## rests on them, they are hidden in the batch and their Breakables are freed (no pieces, no sound, no events but "lost").
+## All of them are gone before any is lost: a basin lost first would make the pedestal and bowl on it creak (dust, and the
+## groan's ChunkSound added to the root while the scene is still being set up: an error on a drawn trial).
+func _clear_fountain() -> void:
+	var ids := []
+	var bs := []
+	for n in (asset.get("by_tag", {}) as Dictionary).get("fountain", []):
+		ids.append(int(n))
+		bs.append(structure.blocks[int(n)])
+		structure.gone(int(n))
+	for id: int in ids:
+		structure.lost(id, Structure.CAUSE_AWAY)
+	for b: Variant in bs:
+		if b != null and is_instance_valid(b):
+			Breakable.all.erase(b)
+			(b as Node).free()
+
+
+## Every element's pieces read now on a headless peer (the host: the rubble is cover for every peer), so the first blow on
+## a wall never stalls its step while its pieces' file loads. A drawn peer reads an element's pieces at its first break
+## (memory: the GPU copies of every piece of the map are not kept for walls that never break).
+static var warm_pieces := true
+func _warm_pieces() -> void:
+	var seen := {}
+	for m in (asset.get("models", {}) as Dictionary):
+		var f := String(m).get_slice(":", 0)
+		if not seen.has(f):
+			seen[f] = true
+			var n := VoxelArt.make(String(m) + "_chunks")
+			if n != null:
+				n.free()
+
+
+## The node ids of an element ("north_wall", "floor", "fountain", "founder_carto", ...).
+func ids(tag: String) -> Array:
+	var out := []
+	for i in (asset.get("elements", {}) as Dictionary).get(tag, []):
+		out.append(int((asset.ids as Array)[int(i)]))
+	return out
+
+
+## The Breakable of node `n` (null once gone).
+func block(n: int) -> Breakable:
+	if structure == null or n < 0 or n >= structure.blocks.size():
+		return null
+	var b = structure.blocks[n]
+	return b if b is Breakable and is_instance_valid(b) else null
+
+
+## The wall stone at (or nearest) `p` among `tags`' blocks (a rider's anchor).
+func block_at(p: Vector3, tags: Array) -> Breakable:
+	var best: Breakable = null
+	var bd := INF
+	for tg in tags:
+		for n in ids(tg):
+			var b := block(n)
+			if b == null:
+				continue
+			var box: AABB = b.global_transform * b.local_box
+			var d := 0.0 if box.grow(0.02).has_point(p) else box.get_center().distance_to(p)
+			if d < bd or (d == bd and best != null and b.node < best.node):
+				bd = d
+				best = b
+	return best
+
+
+## `n` and what is drawn under it on Fx.GROUND_LAYER as well: the marks project onto it (Fx.ground_only).
+func _on_ground_layer(n: Node) -> void:
+	if n is VisualInstance3D:
+		(n as VisualInstance3D).layers |= Fx.GROUND_LAYER
+	for c in n.get_children():
+		_on_ground_layer(c)
 
 
 func _perimeter() -> void:
 	var sx := Tuning.f("court.size_x_m") * 0.5
 	var sz := Tuning.f("court.size_z_m") * 0.5
-	var h := Tuning.f("court.wall_h_m")
 	# (position of the inner face, yaw that turns the model's +z inward, model, length)
 	var sides := [
 		[Vector3(0, 0, sz), PI, "ac_wall_long", sx * 2.0 + 1.2],
@@ -193,25 +333,15 @@ func _perimeter() -> void:
 		[Vector3(-sx, 0, 0), PI / 2.0, "ac_wall_short", sz * 2.0],
 	]
 	for s in sides:
-		var body := StaticBody3D.new()
-		body.name = "Perimeter"
-		body.collision_layer = VoxelPart.LAYER_WORLD
-		body.collision_mask = 0
-		var cs := CollisionShape3D.new()
-		var bs := BoxShape3D.new()
-		bs.size = Vector3(float(s[3]), h, 0.6)
-		cs.shape = bs
-		cs.position = Vector3(0, h * 0.5, -0.3)
-		body.add_child(cs)
-		add_child(body)
-		body.position = s[0]
-		body.rotation.y = s[1]
-		perimeter.append(body)
+		# (A frame only: the walls themselves are the structure's blocks, sliced from the env art.)
+		var frame := Node3D.new()
+		frame.name = "Perimeter"
+		add_child(frame)
+		frame.position = s[0]
+		frame.rotation.y = s[1]
+		perimeter.append(frame)
 		if not headless:
-			var v := VoxelArt.make(String(s[2]))
-			if v != null:
-				body.add_child(v)
-			_torches(body, float(s[3]))
+			_torches(frame, float(s[3]))
 
 
 ## Torches on the pilasters: every other pilaster (they stand at the bay edges, 2.5 m apart, an arch centred on x = 0).
@@ -236,26 +366,65 @@ func _torches(wall: Node3D, length: float) -> void:
 		x += 5.0
 
 
+## The torches ride on the wall stones behind them (docs/tech/destruction.md 5.3 "Rider"): when a stone falls its torch
+## falls with it, when it bursts the flame goes out in sparks and the light fades. After the dressing has placed them.
+func _torch_riders() -> void:
+	if headless:
+		return
+	for frame: Node3D in perimeter:
+		var tags := []
+		for tg in (asset.get("elements", {}) as Dictionary):
+			if String(tg).ends_with("_wall"):
+				tags.append(tg)
+		for mount in frame.get_children():
+			if not (mount is Node3D) or (mount as Node3D).find_children("*", "OmniLight3D", true, false).is_empty():
+				continue
+			var m3 := mount as Node3D
+			var back := m3.global_position - frame.global_basis.z * 0.25
+			var b := block_at(back, tags)
+			if b != null:
+				var xf := m3.global_transform
+				frame.remove_child(m3)
+				b.add_child(m3)
+				m3.global_transform = xf
+				var list: Array = b.get_meta("riders", [])
+				list.append(m3)
+				b.set_meta("riders", list)
+	# The banners hang on the end walls' stones behind their cloth's middle: a breach that takes the stone takes the banner.
+	var d := get_node_or_null("Dressing")
+	if d == null:
+		return
+	var wall_tags := []
+	for tg in (asset.get("elements", {}) as Dictionary):
+		if String(tg).ends_with("_wall"):
+			wall_tags.append(tg)
+	for bn in d.find_children("Banner*", "Node3D", true, false):
+		var n3 := bn as Node3D
+		var box := AABB()
+		var first := true
+		for mi in n3.find_children("*", "MeshInstance3D", true, false):
+			var wb: AABB = (mi as MeshInstance3D).global_transform * (mi as MeshInstance3D).get_aabb()
+			box = wb if first else box.merge(wb)
+			first = false
+		if first:
+			continue
+		var top := Vector3(box.get_center().x, box.end.y - 0.1, box.get_center().z) - n3.global_basis.z * 0.25
+		var b := block_at(top, wall_tags)
+		if b != null:
+			var xf := n3.global_transform
+			n3.get_parent().remove_child(n3)
+			b.add_child(n3)
+			n3.global_transform = xf
+			var list: Array = b.get_meta("riders", [])
+			list.append(n3)
+			b.set_meta("riders", list)
+
+
 func _fountain() -> void:
 	var r := Tuning.f("court.fountain_r_m")
-	fountain = StaticBody3D.new()
+	# (The basin, pedestal and bowl are the structure's "fountain" element: its stones break. This holds the water.)
+	fountain = Node3D.new()
 	fountain.name = "Fountain"
-	fountain.collision_layer = VoxelPart.LAYER_WORLD
-	fountain.collision_mask = 0
-	var cs := CollisionShape3D.new()
-	var cyl := CylinderShape3D.new()
-	cyl.radius = r
-	cyl.height = 0.72
-	cs.shape = cyl
-	cs.position = Vector3(0, 0.36, 0)
-	fountain.add_child(cs)
-	var cs2 := CollisionShape3D.new()
-	var cyl2 := CylinderShape3D.new()
-	cyl2.radius = 0.3
-	cyl2.height = 1.7
-	cs2.shape = cyl2
-	cs2.position = Vector3(0, 0.85, 0)
-	fountain.add_child(cs2)
 	add_child(fountain)
 	water = Area3D.new()
 	water.name = "Water"
@@ -272,9 +441,6 @@ func _fountain() -> void:
 	add_child(water)
 	if headless:
 		return
-	var v := VoxelArt.make("ac_fountain")
-	if v != null:
-		fountain.add_child(v)
 	# The water: a dark, glossy, slightly see-through surface in the basin and in the upper bowl.
 	for spec in [[r - 0.2, Tuning.f("court.water_y_m"), 8], [0.5, 1.4, 16]]:
 		var mi := MeshInstance3D.new()
@@ -302,7 +468,7 @@ func _fountain() -> void:
 
 func _cover() -> void:
 	var cx := Tuning.f("court.column_x_m")
-	var cz := Tuning.f("court.column_z_m")
+	var cz := Tuning.f("court.trial_column_z_m" if trial_room else "court.column_z_m")
 	for sx in [-1.0, 1.0]:
 		for sz in [-1.0, 1.0]:
 			var c := Breakable.make(self, "ac_column", "marble", Vector3(sx * cx, 0, sz * cz), 0.0, _cyl(0.32, 4.5), Vector3(0, 2.25, 0), [], {}, not headless, Tuning.f("cover.column_hp_mul"))
@@ -311,6 +477,9 @@ func _cover() -> void:
 			c.topples = 4.5 / 0.64 >= Tuning.f("cover.topple_ratio")
 			c.solid_rubble = true
 			columns.append(c)
+	Breakable.warm("ac_column", true)
+	if trial_room:
+		return
 	var wx := Tuning.f("court.low_wall_x_m")
 	for sx in [-1.0, 1.0]:
 		var w := Breakable.make(self, "ac_low_wall", "stone", Vector3(sx * wx, 0, 0), PI / 2.0, _box(Vector3(3.1, 0.92, 0.6)), Vector3(0, 0.46, 0), [], {}, not headless, Tuning.f("cover.wall_hp_mul"))
@@ -319,7 +488,6 @@ func _cover() -> void:
 		w.solid_rubble = true
 		low_walls.append(w)
 	# (Headless too: the rubble is cover on the host, and a cold first fall costs ~0.6 s of shape making in one step.)
-	Breakable.warm("ac_column", true)
 	Breakable.warm("ac_low_wall", true)
 
 

@@ -6,6 +6,7 @@ extends Node3D
 ##   MODE=vs        ID=<identity>: the wizard and a gladiator of the detailed look (build "hero") side by side: vs_front, vs_34
 ##   MODE=hat       ID=<identity>: a hard blow on the hat at 1.6 s; hat_before, hat_flying, hat_after
 ##   MODE=row       all identities in a row: row_front, row_far (20 m)
+##   MODE=far       all identities in a row seen from the duel distance (12 m): far12_front, far12_34
 
 var court: Courtyard
 var cam: Camera3D
@@ -50,12 +51,15 @@ func _ready() -> void:
 				Combat.current.fighters.append(glad)
 			var c := AT + Vector3(0, 1.05, 0)
 			shots = [["vs_front", 1.6, Vector3(0, 0.25, 3.3), c, 42.0], ["vs_34", 2.0, Vector3(2.2, 0.35, 2.5), c, 42.0]]
-		"row":
+		"row", "far":
 			var ids := WizardLook.identities()
 			for i in ids.size():
 				wizards.append(_wizard(String(ids[i]), AT + RIGHT * ((float(i) - 1.0) * 1.5)))
 			var c2 := AT + Vector3(0, 1.1, 0)
 			shots = [["row_front", 1.6, Vector3(0.0, 0.3, 5.0), c2, 45.0], ["row_far", 2.0, Vector3(4.0, 2.5, 19.0), c2, 30.0]]
+			if mode == "far":
+				# The duel distance (12 m) at the player camera's height and a gameplay field of view.
+				shots = [["far12_front", 1.6, Vector3(0.0, 0.6, 12.0), c2, 60.0], ["far12_34", 2.0, Vector3(6.0, 0.6, 10.4), c2, 60.0]]
 		_:
 			wizards.append(_wizard(ident, AT))
 			var c3 := AT + Vector3(0, 1.08, 0)
@@ -66,6 +70,7 @@ func _ready() -> void:
 				["look_%s_side" % ident, 2.1, Vector3(3.0, 0.15, 0.05), c3, 45.0],
 				["look_%s_back" % ident, 2.4, Vector3(-1.6, 0.4, -2.6), c3, 45.0],
 				["look_%s_face" % ident, 2.7, Vector3(0.55, 0.05, 1.05), head + Vector3(0, 0.08, 0), 40.0],
+				["look_%s_facefront" % ident, 2.85, Vector3(0.0, 0.0, 0.75), head + Vector3(0, 0.02, 0), 35.0],
 				["look_%s_hands" % ident, 3.0, Vector3(0.2, 0.25, 1.6), AT + Vector3(0, 1.0, 0) + FWD * 0.2, 42.0],
 			]
 			if mode == "hat":

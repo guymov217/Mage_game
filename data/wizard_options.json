@@ -1,0 +1,837 @@
+{
+ "_about": "The wizard maker's catalogue (docs/style/title_and_maker.md 4, 7): every choice is an id here; a look stores ids, never colours, so no look saved or received can carry an illegal colour. Written by tools/gen_wizard_options.py, measured by tests/data/test_look_data.gd. Drawing only: nothing here changes a voxel, an organ, a bone, a collider, a mass or a height (spec 4.1).",
+ "doc": "האקדמיה כתפריט",
+ "v": 1,
+ "keys": [
+  "v",
+  "frame",
+  "face",
+  "hat",
+  "skin",
+  "hair_c",
+  "beard_c",
+  "iris",
+  "robe",
+  "trim",
+  "lining",
+  "sash",
+  "boots",
+  "felt",
+  "band",
+  "wood",
+  "name"
+ ],
+ "default": {
+  "v": 1,
+  "frame": "lean",
+  "face": "young_narrow",
+  "hat": "cone",
+  "skin": "s3",
+  "hair_c": "dark_brown",
+  "beard_c": "",
+  "iris": "green_grey",
+  "robe": "slate",
+  "trim": "parchment",
+  "lining": "ochre_grey",
+  "sash": "night",
+  "boots": "black_brown",
+  "felt": "",
+  "band": "parchment",
+  "wood": "oak",
+  "name": ""
+ },
+ "frames": [
+  {
+   "id": "lean",
+   "build": "adept",
+   "label": "Lean"
+  },
+  {
+   "id": "soft",
+   "build": "scholar",
+   "label": "Soft"
+  },
+  {
+   "id": "spare",
+   "build": "master",
+   "label": "Spare"
+  }
+ ],
+ "faces": [
+  {
+   "id": "young_narrow",
+   "head": "adept",
+   "label": "Young",
+   "base": {
+    "hair": "#2a1f18",
+    "beard": "#2a1f18",
+    "brows": "#241a14",
+    "iris": "#4a5a48",
+    "skin": "#d8b49a"
+   }
+  },
+  {
+   "id": "middle_broad",
+   "head": "scholar",
+   "label": "Broad",
+   "base": {
+    "hair": "#4a3f36",
+    "beard": "#6e665c",
+    "brows": "#3a322b",
+    "iris": "#4b3a2a",
+    "skin": "#b98d6a"
+   }
+  },
+  {
+   "id": "old_long",
+   "head": "master",
+   "label": "Elder",
+   "base": {
+    "hair": "#d8d4cc",
+    "beard": "#e2ded6",
+    "brows": "#ece9e2",
+    "iris": "#3c4a52",
+    "skin": "#8a5d40"
+   }
+  },
+  {
+   "id": "fair_long",
+   "head": "fair",
+   "label": "Long-haired",
+   "base": {
+    "hair": "#3d2a1c",
+    "beard": "#3d2a1c",
+    "brows": "#2e2016",
+    "iris": "#4b3a2a",
+    "skin": "#e8c4a8"
+   },
+   "hair_below": true
+  },
+  {
+   "id": "braided",
+   "head": "braid",
+   "label": "Braided",
+   "base": {
+    "hair": "#6e4428",
+    "beard": "#6e4428",
+    "brows": "#4a2e1c",
+    "iris": "#5e5a3a",
+    "skin": "#a57653"
+   },
+   "hair_below": true
+  },
+  {
+   "id": "old_fine",
+   "head": "crone",
+   "label": "Silver-haired",
+   "base": {
+    "hair": "#a39a8c",
+    "beard": "#a39a8c",
+    "brows": "#8a8276",
+    "iris": "#5a5e62",
+    "skin": "#c99d7c"
+   },
+   "hair_below": true
+  }
+ ],
+ "hats": [
+  {
+   "id": "cone",
+   "hat": "adept",
+   "label": "Tall cone"
+  },
+  {
+   "id": "wide_fold",
+   "hat": "scholar",
+   "label": "Folded tip"
+  },
+  {
+   "id": "crooked",
+   "hat": "master",
+   "label": "Crooked"
+  },
+  {
+   "id": "wide_brim",
+   "hat": "fair",
+   "label": "Wide brim"
+  },
+  {
+   "id": "low_crown",
+   "hat": "braid",
+   "label": "Low crown"
+  },
+  {
+   "id": "long_droop",
+   "hat": "crone",
+   "label": "Long droop"
+  }
+ ],
+ "swatches": {
+  "robe": [
+   {
+    "id": "slate",
+    "hex": "#50535f"
+   },
+   {
+    "id": "umber",
+    "hex": "#5b4a3f"
+   },
+   {
+    "id": "moss",
+    "hex": "#3f5446"
+   },
+   {
+    "id": "brick",
+    "hex": "#6e3b38"
+   },
+   {
+    "id": "wine",
+    "hex": "#5c303e"
+   },
+   {
+    "id": "mauve",
+    "hex": "#684750"
+   },
+   {
+    "id": "dusty_rose",
+    "hex": "#825f68"
+   },
+   {
+    "id": "clay",
+    "hex": "#835f5b"
+   },
+   {
+    "id": "peat",
+    "hex": "#503929"
+   },
+   {
+    "id": "ash_brown",
+    "hex": "#5b4d45"
+   },
+   {
+    "id": "oat",
+    "hex": "#8d7e75"
+   },
+   {
+    "id": "olive",
+    "hex": "#594f37"
+   },
+   {
+    "id": "stone",
+    "hex": "#6e685b"
+   },
+   {
+    "id": "bran",
+    "hex": "#878173"
+   },
+   {
+    "id": "lichen",
+    "hex": "#4c533a"
+   },
+   {
+    "id": "sage",
+    "hex": "#646b51"
+   },
+   {
+    "id": "forest",
+    "hex": "#22452c"
+   },
+   {
+    "id": "fern",
+    "hex": "#546e5a"
+   },
+   {
+    "id": "sea",
+    "hex": "#30574f"
+   },
+   {
+    "id": "juniper",
+    "hex": "#487068"
+   },
+   {
+    "id": "deep_teal",
+    "hex": "#144449"
+   },
+   {
+    "id": "storm",
+    "hex": "#426f75"
+   },
+   {
+    "id": "heather",
+    "hex": "#62505c"
+   },
+   {
+    "id": "pewter",
+    "hex": "#696673"
+   }
+  ],
+  "trim": [
+   {
+    "id": "parchment",
+    "hex": "#8f8a76"
+   },
+   {
+    "id": "old_gold",
+    "hex": "#a08a62"
+   },
+   {
+    "id": "copper",
+    "hex": "#9a6a40"
+   },
+   {
+    "id": "pewter",
+    "hex": "#8d8f8c"
+   },
+   {
+    "id": "ash",
+    "hex": "#a39d94"
+   },
+   {
+    "id": "slate_blue",
+    "hex": "#6f7f8f"
+   },
+   {
+    "id": "plum",
+    "hex": "#7a6070"
+   },
+   {
+    "id": "teal_grey",
+    "hex": "#5f807a"
+   },
+   {
+    "id": "umber",
+    "hex": "#6e5440"
+   },
+   {
+    "id": "rust",
+    "hex": "#8a5a44"
+   },
+   {
+    "id": "moss_gold",
+    "hex": "#8a8457"
+   },
+   {
+    "id": "verdigris",
+    "hex": "#6f8a7a"
+   }
+  ],
+  "lining": [
+   {
+    "id": "ochre_grey",
+    "hex": "#8a7f5e"
+   },
+   {
+    "id": "green_grey",
+    "hex": "#46524a"
+   },
+   {
+    "id": "rust_brown",
+    "hex": "#6a4232"
+   },
+   {
+    "id": "indigo_grey",
+    "hex": "#3c4058"
+   },
+   {
+    "id": "wine",
+    "hex": "#5a3440"
+   },
+   {
+    "id": "teal",
+    "hex": "#3a5452"
+   },
+   {
+    "id": "oat",
+    "hex": "#9c9178"
+   },
+   {
+    "id": "plum",
+    "hex": "#4e3c4c"
+   }
+  ],
+  "sash": [
+   {
+    "id": "night",
+    "hex": "#2d3040"
+   },
+   {
+    "id": "peat",
+    "hex": "#3a2c24"
+   },
+   {
+    "id": "pine",
+    "hex": "#2a3a30"
+   },
+   {
+    "id": "wine",
+    "hex": "#3c2a2e"
+   },
+   {
+    "id": "deep_blue",
+    "hex": "#2c3a44"
+   },
+   {
+    "id": "olive",
+    "hex": "#403a28"
+   },
+   {
+    "id": "ash",
+    "hex": "#33302c"
+   },
+   {
+    "id": "plum",
+    "hex": "#3a2d3c"
+   },
+   {
+    "id": "ochre",
+    "hex": "#5e4f32"
+   },
+   {
+    "id": "rust",
+    "hex": "#5a3a2c"
+   }
+  ],
+  "boots": [
+   {
+    "id": "black_brown",
+    "hex": "#2b2420"
+   },
+   {
+    "id": "dark_brown",
+    "hex": "#2a201a"
+   },
+   {
+    "id": "umber",
+    "hex": "#241c16"
+   },
+   {
+    "id": "tan",
+    "hex": "#4a3626"
+   },
+   {
+    "id": "chestnut",
+    "hex": "#3b2a1e"
+   },
+   {
+    "id": "grey",
+    "hex": "#2e2a28"
+   }
+  ],
+  "skin": [
+   {
+    "id": "s1",
+    "hex": "#f2d6c2"
+   },
+   {
+    "id": "s2",
+    "hex": "#e8c4a8"
+   },
+   {
+    "id": "s3",
+    "hex": "#d8b49a"
+   },
+   {
+    "id": "s4",
+    "hex": "#c99d7c"
+   },
+   {
+    "id": "s5",
+    "hex": "#b98d6a"
+   },
+   {
+    "id": "s6",
+    "hex": "#a57653"
+   },
+   {
+    "id": "s7",
+    "hex": "#8a5d40"
+   },
+   {
+    "id": "s8",
+    "hex": "#734a32"
+   },
+   {
+    "id": "s9",
+    "hex": "#5a3a2a"
+   },
+   {
+    "id": "s10",
+    "hex": "#46291b"
+   }
+  ],
+  "hair": [
+   {
+    "id": "black",
+    "hex": "#14100e"
+   },
+   {
+    "id": "dark_brown",
+    "hex": "#2a1f18"
+   },
+   {
+    "id": "brown",
+    "hex": "#3d2a1c"
+   },
+   {
+    "id": "chestnut",
+    "hex": "#5a3a22"
+   },
+   {
+    "id": "auburn",
+    "hex": "#6e4428"
+   },
+   {
+    "id": "dark_blond",
+    "hex": "#7a5a3a"
+   },
+   {
+    "id": "ash_blond",
+    "hex": "#9a8a6a"
+   },
+   {
+    "id": "sandy",
+    "hex": "#a38458"
+   },
+   {
+    "id": "grey_brown",
+    "hex": "#6e665c"
+   },
+   {
+    "id": "iron_grey",
+    "hex": "#8f877c"
+   },
+   {
+    "id": "silver",
+    "hex": "#a39a8c"
+   },
+   {
+    "id": "white",
+    "hex": "#d8d4cc"
+   }
+  ],
+  "iris": [
+   {
+    "id": "dark_brown",
+    "hex": "#3a2a1e"
+   },
+   {
+    "id": "brown",
+    "hex": "#4b3a2a"
+   },
+   {
+    "id": "hazel",
+    "hex": "#5e5a3a"
+   },
+   {
+    "id": "green_grey",
+    "hex": "#4a5a48"
+   },
+   {
+    "id": "blue_grey",
+    "hex": "#3c4a52"
+   },
+   {
+    "id": "grey",
+    "hex": "#5a5e62"
+   }
+  ],
+  "wood": [
+   {
+    "id": "ash",
+    "hex": "#c8b48e"
+   },
+   {
+    "id": "oak",
+    "hex": "#9a7a52"
+   },
+   {
+    "id": "walnut",
+    "hex": "#5e4330"
+   },
+   {
+    "id": "yew",
+    "hex": "#8a4f34"
+   },
+   {
+    "id": "blackthorn",
+    "hex": "#3a2e2a"
+   },
+   {
+    "id": "birch",
+    "hex": "#d6cfc0"
+   }
+  ]
+ },
+ "pairs": [
+  {
+   "why": "red and gold",
+   "robe": {
+    "h": [
+     350,
+     40
+    ],
+    "c_min": 12
+   },
+   "trim": {
+    "h": [
+     60,
+     95
+    ],
+    "c_min": 15
+   }
+  },
+  {
+   "why": "green and silver",
+   "robe": {
+    "h": [
+     120,
+     170
+    ],
+    "c_min": 10
+   },
+   "trim": {
+    "c_max": 6,
+    "l_min": 55
+   }
+  },
+  {
+   "why": "blue and bronze",
+   "robe": {
+    "h": [
+     230,
+     280
+    ],
+    "c_min": 10
+   },
+   "trim": {
+    "h": [
+     40,
+     70
+    ]
+   }
+  },
+  {
+   "why": "yellow and black",
+   "robe": {
+    "h": [
+     75,
+     100
+    ],
+    "c_min": 14
+   },
+   "trim": {
+    "l_max": 30
+   }
+  }
+ ],
+ "presets": [
+  {
+   "id": "apprentice",
+   "label": "Apprentice",
+   "look": {
+    "v": 1,
+    "frame": "lean",
+    "face": "young_narrow",
+    "hat": "cone",
+    "skin": "s3",
+    "hair_c": "dark_brown",
+    "beard_c": "",
+    "iris": "green_grey",
+    "robe": "slate",
+    "trim": "parchment",
+    "lining": "ochre_grey",
+    "sash": "night",
+    "boots": "black_brown",
+    "felt": "",
+    "band": "parchment",
+    "wood": "oak",
+    "name": ""
+   }
+  },
+  {
+   "id": "scholar",
+   "label": "Scholar",
+   "look": {
+    "v": 1,
+    "frame": "soft",
+    "face": "middle_broad",
+    "hat": "wide_fold",
+    "skin": "s5",
+    "hair_c": "brown",
+    "beard_c": "grey_brown",
+    "iris": "brown",
+    "robe": "umber",
+    "trim": "old_gold",
+    "lining": "rust_brown",
+    "sash": "peat",
+    "boots": "dark_brown",
+    "felt": "",
+    "band": "peat",
+    "wood": "walnut",
+    "name": ""
+   }
+  },
+  {
+   "id": "old_master",
+   "label": "Old master",
+   "look": {
+    "v": 1,
+    "frame": "spare",
+    "face": "old_long",
+    "hat": "crooked",
+    "skin": "s7",
+    "hair_c": "white",
+    "beard_c": "",
+    "iris": "blue_grey",
+    "robe": "moss",
+    "trim": "copper",
+    "lining": "green_grey",
+    "sash": "pine",
+    "boots": "umber",
+    "felt": "",
+    "band": "copper",
+    "wood": "yew",
+    "name": ""
+   }
+  },
+  {
+   "id": "duellist",
+   "label": "Duellist",
+   "look": {
+    "v": 1,
+    "frame": "lean",
+    "face": "young_narrow",
+    "hat": "cone",
+    "skin": "s6",
+    "hair_c": "black",
+    "beard_c": "",
+    "iris": "dark_brown",
+    "robe": "brick",
+    "trim": "pewter",
+    "lining": "wine",
+    "sash": "ash",
+    "boots": "tan",
+    "felt": "",
+    "band": "pewter",
+    "wood": "blackthorn",
+    "name": ""
+   }
+  },
+  {
+   "id": "hermit",
+   "label": "Hermit",
+   "look": {
+    "v": 1,
+    "frame": "spare",
+    "face": "old_long",
+    "hat": "long_droop",
+    "skin": "s4",
+    "hair_c": "iron_grey",
+    "beard_c": "",
+    "iris": "grey",
+    "robe": "ash_brown",
+    "trim": "ash",
+    "lining": "oat",
+    "sash": "olive",
+    "boots": "chestnut",
+    "felt": "peat",
+    "band": "ash",
+    "wood": "ash",
+    "name": ""
+   }
+  },
+  {
+   "id": "witch",
+   "label": "Witch",
+   "look": {
+    "v": 1,
+    "frame": "lean",
+    "face": "braided",
+    "hat": "wide_brim",
+    "skin": "s6",
+    "hair_c": "auburn",
+    "beard_c": "",
+    "iris": "hazel",
+    "robe": "heather",
+    "trim": "teal_grey",
+    "lining": "plum",
+    "sash": "plum",
+    "boots": "chestnut",
+    "felt": "",
+    "band": "teal_grey",
+    "wood": "birch",
+    "name": ""
+   }
+  }
+ ],
+ "names": {
+  "first": [
+   "Aldric",
+   "Corvan",
+   "Edric",
+   "Halden",
+   "Ilmar",
+   "Jorund",
+   "Kesten",
+   "Lioren",
+   "Maddoc",
+   "Norwen",
+   "Orrin",
+   "Pellam",
+   "Quill",
+   "Sabran",
+   "Ulric",
+   "Wendel",
+   "Yarrow",
+   "Brannoc",
+   "Ferrin",
+   "Merrit",
+   "Rowan",
+   "Teodor"
+  ],
+  "first_f": [
+   "Rhoswen",
+   "Tamsin",
+   "Vesna",
+   "Elowen",
+   "Isolde",
+   "Odile",
+   "Seraphel",
+   "Ysolde",
+   "Maren",
+   "Wenna",
+   "Ilse",
+   "Corra",
+   "Brisa",
+   "Quill",
+   "Rowan",
+   "Yarrow"
+  ],
+  "last": [
+   "Venn",
+   "Ashgrove",
+   "Brightwater",
+   "Coldmere",
+   "Duskhollow",
+   "Emberly",
+   "Fallowmere",
+   "Greyholt",
+   "Hollin",
+   "Ironwood",
+   "Kettleby",
+   "Larkspire",
+   "Mossgate",
+   "Northam",
+   "Oakhallow",
+   "Pennick",
+   "Quarrel",
+   "Redfern",
+   "Stonemoor",
+   "Thistlewood",
+   "Underhill",
+   "Vale",
+   "Whitlock",
+   "Yewmont"
+  ]
+ }
+}

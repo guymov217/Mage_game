@@ -6,7 +6,16 @@ extends RefCounted
 ##
 ## draw(spec) -> Stroke. spec keys (all optional but the symbol):
 ##   symbols: Array (1..3, a "comma" chain) or symbol: String
-##   ending: burst | bolt | beam | wall | rune | raise | nova | imbue | echo     (default burst)
+##   ending: burst | bolt | beam | wall | rune | raise | nova | imbue | mark | tether | orbit | echo   (default burst)
+##     mark: a tick (a short dip, a diagonal rise). After a drawing that ends going down (the recognizer's rule:
+##       ending.down_end_frac / ending.down_end_deg) the hand stops before the tick, as the academy card teaches
+##       ("if your symbol ends going down, stop, then tick"); tick_pause_s: that stop in seconds (0 = never; default
+##       0.15..0.3 only after a down end), corner_pause_s: a stop at the tick's corner (default none),
+##       tick_dip_deg / tick_rise_deg: [lo, hi] below / above the horizontal (default [30, 60] / [35, 65]),
+##       tick_side: 1 (right) | -1 (left) | 0 (the hand's side, 30% the other)
+##     tether: a lasso: a straight lead flicked from the glyph, a small loop at its tip (round or a teardrop) drawn a
+##       little slower than the flick; lasso_loops: 1 or 2 loops at the tip (default 1)
+##     orbit: a flat wide ring drawn just under the glyph
 ##   size: glyph bbox diagonal / screen height (default 0.17..0.32)        speed: mean pen speed, screen heights/s (1.0..1.7)
 ##   dots: stops inside glyph 1 (copies - 1)   dots2: inside glyph 2      comma_s: the stop between glyphs (0.5..0.75)
 ##   charge_s: hold before the ending (burst: at the end)                beam_hold_s: hold after a beam flick (0.5..0.9)
@@ -223,6 +232,20 @@ func draw(spec: Dictionary) -> Stroke:
 	var final_hold := 0.0
 	if ending == "burst":
 		final_hold = charge
+	elif ending == "mark" or ending == "tether" or ending == "orbit":
+		if ending == "mark" and charge <= 0.0 and nloops == 0:
+			# the card's rule: after a drawing that ends going down, stop, then tick (the stop is the dip's cue)
+			var tp: float = float(spec.get("tick_pause_s", -1.0))
+			if tp < 0.0:
+				tp = rng.randf_range(0.15, 0.3) if ends_going_down(last_glyph) else 0.0
+			charge = tp
+		if charge > 0.0:
+			plan.append({"stop": charge})
+		for m: Dictionary in _form_tail(ending, last_glyph, pen, gbox, st, hand, noise, speed, spec):
+			plan.append(m)
+			if m.has("pts"):
+				var mp: PackedVector2Array = m["pts"]
+				pen = mp[mp.size() - 1]
 	else:
 		if charge > 0.0:
 			plan.append({"stop": charge})
@@ -377,6 +400,115 @@ func _tail(ending: String, glyph: PackedVector2Array, pen: Vector2, gbox: Rect2,
 			var p2 := out[out.size() - 1]
 			_line_to(out, p2 + back.rotated(rng.randf_range(-0.2, 0.2)) * gdiag * rng.randf_range(0.45, 0.7), 8)
 	return out
+
+
+## Does this drawn glyph end going down (screen y down)? Its last ending.down_end_frac of length runs more than
+## ending.down_end_deg below the horizontal: the recognizer's own rule (Recognizer.ends_going_down).
+static func ends_going_down(glyph: PackedVector2Array) -> bool:
+	return Recognizer.ends_going_down(glyph)
+
+
+## The three designed endings (data/endings.json mark / tether / orbit), as plan moves: the tick and the lasso's lead
+## are flicks (fast), the lasso's loop and the orbit's ring are drawn at about the glyph's own pace (a hand slows down
+## to close a loop).
+func _form_tail(ending: String, glyph: PackedVector2Array, pen: Vector2, gbox: Rect2, st: Stroke, hand: int, noise: float,
+		speed: float, spec: Dictionary) -> Array:
+	var gdiag := gbox.size.length()
+	var moves: Array = []
+	var flick := speed * rng.randf_range(1.8, 2.8)
+	match ending:
+		"mark":
+			var side: int = int(spec.get("tick_side", 0))
+			if side == 0:
+				side = 1 if hand == Stroke.Hand.RIGHT else -1
+				if rng.randf() < 0.3:
+					side = -side
+			var dip_r: Array = spec.get("tick_dip_deg", [30.0, 60.0])
+			var rise_r: Array = spec.get("tick_rise_deg", [35.0, 65.0])
+			var rise_len := gdiag * rng.randf_range(0.3, 0.45)
+			var dip_len := rise_len * rng.randf_range(0.4, 0.55)
+			var da := deg_to_rad(rng.randf_range(float(dip_r[0]), float(dip_r[1])))
+			var ra := deg_to_rad(rng.randf_range(float(rise_r[0]), float(rise_r[1])))
+			# screen y down: the dip goes down and to the side, the rise up and to the same side
+			var d1 := Vector2(cos(da) * side, sin(da))
+			var d2 := Vector2(cos(ra) * side, -sin(ra))
+			var bend := deg_to_rad(rng.randf_range(-4.0, 4.0) * noise)
+			var corner := pen + d1.rotated(bend) * dip_len
+			var a := PackedVector2Array([pen])
+			_line_to(a, corner, 5)
+			var b := PackedVector2Array([corner])
+			_line_to(b, corner + d2.rotated(-bend) * rise_len, 8)
+			# a tick is two short strokes drawn at about the glyph's pace (a hand draws a small mark no faster than a
+			# big one: the isochrony of handwriting), slowing into its corner (a turn-shaped speed profile, not a flick's)
+			var tick := speed * rng.randf_range(0.7, 1.1)
+			var cp: float = float(spec.get("corner_pause_s", 0.0))
+			if cp > 0.0:
+				moves.append({"pts": a, "speed": tick})
+				moves.append({"stop": cp})
+				moves.append({"pts": b, "speed": tick})
+			else:
+				a.append_array(b.slice(1))
+				moves.append({"pts": a, "speed": tick})
+			last_info["tick"] = {"dip_deg": rad_to_deg(da), "rise_deg": rad_to_deg(ra), "side": side}
+		"tether":
+			# the lead: a straight flick in any direction; the loop at its tip goes on forward, swings round and crosses
+			# the lead (a round loop or a teardrop that is long along the lead)
+			var a := deg_to_rad(rng.randf_range(0.0, 360.0))
+			var u := Vector2(cos(a), sin(a))
+			var lead := gdiag * rng.randf_range(0.4, 0.6)
+			var tip := pen + u * lead
+			var lp := PackedVector2Array([pen])
+			_line_to(lp, tip, 8)
+			moves.append({"pts": lp, "speed": flick, "tail": true})
+			var r := gdiag * rng.randf_range(0.07, 0.11)
+			var asp := rng.randf_range(0.55, 1.0)
+			var sgn := 1.0 if rng.randf() < 0.5 else -1.0
+			var nl: int = int(spec.get("lasso_loops", 1))
+			var v := Vector2(-u.y, u.x) * sgn
+			# the loop's ellipse: r along the lead, r x asp across it; the pen starts at the tip, at the back of the loop
+			var ctr := tip + v * r * asp
+			var sweep := TAU * (float(nl) - 1.0) + deg_to_rad(rng.randf_range(345.0, 390.0))
+			var steps := 24 * nl
+			var loop := PackedVector2Array([tip])
+			for k in range(1, steps + 1):
+				var t := -PI * 0.5 + sweep * float(k) / float(steps)
+				loop.append(ctr + u * cos(t) * r * 1.15 + v * sin(t) * r * asp + u * r * 0.25 * float(k) / float(steps))
+			moves.append({"pts": loop, "speed": speed * rng.randf_range(0.7, 1.1)})
+			last_info["lasso"] = {"dir_deg": rad_to_deg(a), "loop_frac": 2.0 * r * 1.15 / gdiag, "loops": nl}
+		"orbit":
+			var c := gbox.get_center()
+			var w := gdiag * rng.randf_range(0.85, 1.1) * 0.5
+			var hh := w * rng.randf_range(0.25, 0.42)
+			var cy := gbox.end.y + rng.randf_range(0.03, 0.15) * gdiag + hh
+			var cx := c.x + rng.randf_range(-0.1, 0.1) * gdiag
+			var sgn := 1.0 if rng.randf() < 0.5 else -1.0
+			var sx := clampf((pen.x - cx) / w, -0.6, 0.6)
+			var t0 := atan2(-sqrt(maxf(0.0, 1.0 - sx * sx)), sx)    # on the top of the ring, under the pen
+			var start := Vector2(cx + cos(t0) * w, cy + sin(t0) * hh)
+			var lead := PackedVector2Array([pen])
+			_line_to(lead, start, 5)
+			moves.append({"pts": lead, "speed": speed * 1.2})
+			var sweep := deg_to_rad(rng.randf_range(345.0, 400.0))
+			var ring := PackedVector2Array([start])
+			var steps := 48
+			for k in range(1, steps + 1):
+				var t := t0 + sgn * sweep * float(k) / float(steps)
+				ring.append(Vector2(cx + cos(t) * w, cy + sin(t) * hh))
+			moves.append({"pts": ring, "speed": speed * rng.randf_range(1.1, 1.6)})
+			last_info["ring"] = {"width_frac": 2.0 * w / gdiag, "aspect": hh / w}
+	# a hand is not a plotter: a little wobble on every move, each move starting where the last one ended
+	var at := pen
+	for m: Dictionary in moves:
+		if m.has("pts"):
+			var mp: PackedVector2Array = m["pts"]
+			if mp.size() > 4:
+				mp = _wobble(mp, 0.012 * noise)
+			var off := at - mp[0]
+			for k in mp.size():
+				mp[k] += off
+			m["pts"] = mp
+			at = mp[mp.size() - 1]
+	return moves
 
 
 static func _line_to(out: PackedVector2Array, p: Vector2, steps: int) -> void:

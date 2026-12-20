@@ -1,0 +1,623 @@
+class_name CreatureDirector
+extends Node3D
+## A single-player academy trial in an isolated Courtyard.  All attacks, statuses, and
+## steering decisions use the project's fixed 120 Hz step, including held beams.
+const Chapter = preload("res://scripts/creatures/chapter_ai.gd")
+const Ordinary = preload("res://scripts/creatures/creature_ai.gd")
+const Boss = preload("res://scripts/creatures/boss_ai.gd")
+const Spells = preload("res://scripts/creatures/creature_spells.gd")
+const Presentation = preload("res://scripts/creatures/trial_view.gd")
+const TABLE := "res://data/creatures/encounters.json"
+
+## Bestiary groups whose `wire(a, difficulty)` gives a creature its framework brain (docs/bestiary/FRAMEWORK.md). Append only.
+const BRAIN_WIRES := ["res://scripts/creatures/bestiary/small_a_brain.gd"]
+## The creatures' difficulty tier (CreatureDef.TIERS): trials by default.
+var difficulty := "trials"
+var yard: Courtyard
+var wizard: Wizard
+var caster: Caster
+var projectiles
+var active: Array[Creature] = []
+var fallen: Array[Creature] = []
+var last_cast: CastEvent
+var history: Array[String] = []
+var clock := 0.0
+var room := 0
+var mixed := false
+var finished := false
+var victory := false
+var status := ""
+var status_until := 0.0
+var ward_strength := 0.0
+var broken_until := 0.0
+var guard_button := 0
+var held: Creature
+var squeezing := false
+var _toss := false
+var _view
+var _audio
+var _effects := {}
+var _pending: Array[CastEvent] = []
+var _next_id := 1
+var _started := false
+var _rewards := {}
+static var _encounters: Array = []
+static var _profiles := {}
+static var _names := {}
+static var _art := {}
+static var _balance := {}
+
+static func encounters() -> Array:
+	if _encounters.is_empty():
+		var raw: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(TABLE))
+		_encounters = raw.encounters
+		for key in raw.balance:
+			_balance[key] = float(raw.balance[key].value)
+		for row: Dictionary in _encounters:
+			var cfg := {"boss": row.boss}
+			for k in row.stats:
+				cfg[k] = float(row.stats[k].value)
+			_profiles[row.id] = cfg
+		var models: Array = JSON.parse_string(FileAccess.get_file_as_string("res://art/creatures/catalog.json"))
+		for item: Dictionary in models:
+			_art[item.id] = Vector3(item.size_m[0], item.size_m[1], item.size_m[2])
+			_names[item.id] = item.en
+		_names["foldling_crane"] = "Foldling"
+	return _encounters
+
+
+static func index_of(id: String) -> int:
+	for i in encounters().size():
+		if _encounters[i].id == id:
+			return i
+	return -1
+
+
+static func open(parent: Node, index: int, headless: bool, mixed_chapter := false) -> CreatureDirector:
+	var c := Courtyard.new()
+	c.trial_room = true
+	parent.add_child(c)
+	c.build(headless)
+	var start: Vector3 = c.spawns[0].position
+	c.wizards.append(Wizard.spawn(c, start, c.spawns[1].position, Color.hex(Tuning.i("look.robe_a_hex") << 8 | 0xff), 0, "ice", "Wizard A", "adept"))
+	c.play()
+	var d := CreatureDirector.new()
+	d.name = "CreatureDirector"
+	d.room = wrapi(index, 0, encounters().size())
+	d.mixed = mixed_chapter and encounters()[d.room].id == "foldling_crane"
+	d.yard = c
+	d.wizard = c.wizards[0]
+	d.caster = c.casting
+	d.caster.symbols = GlyphBank.launch_symbols() + GlyphBank.academy_symbols()
+	c.add_child(d)
+	d._begin(start)
+	return d
+
+
+func _begin(start: Vector3) -> void:
+	ward_strength = Tuning.f("defense.ward_durability")
+	projectiles = Spells.new()
+	projectiles.director = self
+	add_child(projectiles)
+	yard.magister.creature_ray = projectiles.raycast
+	caster.cast.connect(_cast)
+	if not yard.headless:
+		_audio = preload("res://scripts/creatures/trial_audio.gd").new()
+		add_child(_audio)
+		_view = Presentation.new()
+		_view.d = self
+		add_child(_view)
+	var row: Dictionary = _encounters[room]
+	var key: String = row.id
+	var cfg: Dictionary = _profiles[key]
+	var first := start + Vector3.RIGHT * float(cfg.distance)
+	if key == "ink_drops" or mixed:
+		var ink: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/creatures/ink_drops.json"))
+		var drops := int(ink.trial.room_count.value[int(mixed)])
+		for i in drops:
+			spawn("ink_drops", first + Vector3((i % 2) * 0.55, 0.09, (i - (drops - 1) * 0.5) * 0.67))
+		if mixed:
+			var paper: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/creatures/folding.json"))
+			for i in int(paper.trial.room_count.value[1]):
+				spawn(key, first + Vector3(0.0, cfg.lift, 2.8 * (i * 2 - 1)))
+	elif key == "glyph_moth":
+		for i in 3:
+			spawn(key, first + Vector3(i * 0.3, cfg.lift + i * 0.24, (i - 1) * 1.3))
+	else:
+		first.y = maxf(float(cfg.lift), (_art[key] as Vector3).y * 0.5 + 0.02)
+		spawn(key, first)
+	# Point the camera toward the encounter (never snap the aim during the fight).
+	var target := first if key != "ink_drops" else first + Vector3.UP * 0.15
+	if key == "glyph_moth":
+		target.y = cfg.lift
+	elif mixed:
+		target.y = 0.25
+	# Account for the camera shoulder offset and the height above the pivot.
+	# Dolly distance cancels out because it runs along the sight line.
+	var cam := yard.magister
+	var sight := target - cam.pivot() - Vector3.UP * Tuning.f("camera.height_m")
+	var side := Tuning.f("camera.side_m") * (-1.0 if wizard.wand_side() == "L" else 1.0)
+	var horizontal := Vector2(sight.x, sight.z).length()
+	cam.yaw = atan2(sight.x, sight.z) + asin(clampf(side / maxf(horizontal, 0.001), -1.0, 1.0))
+	var pitch := atan2(sight.y, sqrt(maxf(0.0, horizontal * horizontal - side * side)))
+	cam.pitch = clampf(pitch, deg_to_rad(Tuning.f("camera.pitch_min_deg")), deg_to_rad(Tuning.f("camera.pitch_max_deg")))
+	cam.place(0.0)
+	_started = true
+
+
+func label_for(key: String) -> String:
+	return _names.get(key, key)
+
+
+func _ai(a: Creature) -> Variant:
+	if a.brain != null and a.brain.has_method("hit") and a.brain.has_method("cast"):
+		return a.brain   # (a framework creature answers the trial's casts and hits itself: docs/bestiary/FRAMEWORK.md step 4)
+	if a.cid in ["foldling_crane", "ink_drops"]:
+		return Chapter
+	return Boss if a.cfg.boss else Ordinary
+
+
+func spawn(cid: String, center: Vector3, model_key: String = "") -> Creature:
+	if not _profiles.has(cid) or finished:
+		return null
+	if active.size() >= Tuning.i("creature.cap_arena"):
+		defeat(active[0], false)
+	var key := model_key if not model_key.is_empty() else ("ink_drop" if cid == "ink_drops" else cid)
+	if not _art.has(key):
+		return null
+	var a := Creature.new()
+	a.name = "%s_%d" % [cid, _next_id]
+	add_child(a)
+	a.setup(self, cid, _next_id, _profiles[cid].duplicate(), center, key)
+	var facing := player() - center
+	a.set_pose(Transform3D(Basis(Vector3.UP, atan2(facing.x, facing.z)), center))
+	_next_id += 1
+	active.append(a)
+	_ai(a).enter(a)
+	for w in BRAIN_WIRES:   # (bestiary brains: each group's wire gives a framework brain to its own creatures; append only)
+		if load(w).wire(a, difficulty) != null:
+			return a
+	# A creature with its own file under scripts/creatures/bestiary/ wires its design, moves, animator and brain there
+	# (docs/bestiary/FRAMEWORK.md step 4); the trials play its "trials" tier.
+	var wire := "res://scripts/creatures/bestiary/%s.gd" % cid
+	if ResourceLoader.exists(wire):
+		load(wire).wire(a, difficulty)
+	return a
+
+
+func defeat(a: Creature, reward: bool = true) -> void:
+	if not is_instance_valid(a) or not active.has(a):
+		return
+	active.erase(a)
+	if a == held:
+		release_grip()
+	if reward:
+		cue(a, "death")
+		_rewards[a.cid] = true
+		if _view:
+			_view.collect(a.pos(), a.cid, a.cfg.boss)
+		a.collapse()
+		fallen.append(a)
+	else:
+		a.alive = false
+		a.queue_free()
+
+
+func _finish(won: bool) -> void:
+	finished = true
+	victory = won
+	release_grip()
+	guard_button = 0
+	cancel()
+	yard.caster.can_cast = won
+	projectiles.clear()
+	_effects.clear()
+	_statuses(0.0)
+	# The test runner has a private save. Exercise the same persistence there
+	# while leaving the user's campaign untouched in unattended headless runs.
+	if won and (not yard.headless or OS.get_cmdline_user_args().has("--test")):
+		var book: Dictionary = Save.get_value("ordan_bestiary", {}).duplicate()
+		for cid in _rewards:
+			book[cid] = {"core": bool(_profiles[cid].boss), "chapter": int(_profiles[cid].chapter)}
+		Save.set_value("ordan_bestiary", book)
+
+
+func _physics_process(dt: float) -> void:
+	if not _started:
+		return
+	for dead: Creature in fallen.duplicate():
+		Chapter.remains(dead, dt)
+		if dead.death_age >= Creature.PIECE_SECONDS or dead.visual.cell_count() == 0 or not dead.visual.visible:
+			fallen.erase(dead)
+			dead.queue_free()
+	if finished:
+		if victory:
+			projectiles.advance(dt)
+		return
+	clock += dt
+	if not wizard.f.alive or yard.lost_slot == 0 or player().y < -3.0:
+		_finish(false)
+		return
+	_statuses(dt)
+	# Input may arrive between steps. Commit in the order the wand released it.
+	for ev in _pending:
+		_dispatch(ev)
+	_pending.clear()
+	projectiles.advance(dt)
+	for a: Creature in active.duplicate():
+		if not a.alive:
+			continue
+		a.age += dt
+		a.stagger = maxf(0.0, a.stagger - dt)
+		if a.brain != null:
+			if a.stagger <= 0.0:
+				a.brain.tick(dt)   # (a framework creature: its own state machine and moves, docs/bestiary/FRAMEWORK.md)
+		elif a.stagger <= 0.0:
+			var ai = _ai(a)
+			if a.telegraph > 0.0:
+				a.telegraph = maxf(0.0, a.telegraph - dt)
+				if a.telegraph == 0.0:
+					ai.fire(a)
+			if a.alive:
+				ai.tick(a, dt)
+		if held == a and not Chapter.gripping(a):
+			release_grip()
+		if a.alive and is_instance_valid(a.visual):
+			a.visual.animate(a, dt)
+	if active.is_empty():
+		_finish(true)
+
+
+func _cast(ev: CastEvent) -> void:
+	if finished and victory and ev.spec != null:
+		projectiles.launch(ev)
+	elif not finished and ev.spec != null:
+		_pending.append(ev)
+
+
+func _dispatch(ev: CastEvent) -> void:
+	var s := ev.spec
+	if not s.backfire and s.quality != RecognitionResult.Quality.CRUMBLE:
+		last_cast = ev
+		history.append(s.subject)
+		if history.size() > 3:
+			history.pop_front()
+		for a: Creature in active.duplicate():
+			if a.alive:
+				_ai(a).cast(a, s.subject, s.form, s.power, ev.lock_point, s.payload)
+	projectiles.launch(ev)
+
+
+# The contact has already been swept against the exact voxel. Use the same
+# HitEvent and weapon blow as a wizard, then resolve the puzzle in this step
+# before a projectile can hit a part that the first strike just tore off.
+func impact(a: Creature, school: String, form: String, power: float, at: Vector3, direction: Vector3,
+		payload: String = "", part: String = "", spell_id: int = 0, spell: SpellSpec = null, speed := 0.0) -> void:
+	if not is_instance_valid(a) or not (active.has(a) or fallen.has(a)):
+		return
+	a.last_part = part if part != "" else a.part_at(at)
+	a.last_spell_id = spell_id
+	var body := a.body_for(a.last_part)
+	var ev := HitEvent.new()
+	ev.point = at
+	ev.school = school
+	ev.part = a.last_part
+	ev.normal = -direction.normalized()
+	ev.time = clock
+	ev.mass_kg = 1.0
+	ev.velocity = -ev.normal * float(_balance.spell_impulse) * power
+	if spell:
+		ev.kind = spell.damage_kind
+		ev.heat = spell.heat
+		ev.wet = spell.wet
+		ev.charge_e = spell.charge_e
+		if speed > 0.0 and spell.mass_kg > 0.0:
+			ev.mass_kg = spell.mass_kg
+			ev.velocity = -ev.normal * speed
+	elif school == "blades":
+		ev.kind = "cut"
+	if school == "blades" or ev.kind == "cut":
+		SpellHits.set_edge(ev, Vector3.UP.cross(direction))
+	# The spell's blow goes the wizard's way (docs/bestiary/REACTIONS.md 2.0): SpellHits.apply -> Knockback.on_hit (the push, by
+	# the spell's own momentum and its school's factor: CreatureKnock on the creature's mount, ladder and phase) -> HitChips (the
+	# element's voxels at the point) -> Creature.apply_hit (the crater, sever by damage) -> the element's side (heat, cold, wet,
+	# charge on its matter) -> CreatureReact (flinch, cry, interrupt, the school's first frame). The old flat push_multiplier and
+	# the director's own kick retire: air and water push harder by their school factor, as on a wizard.
+	var j := ev.momentum()
+	var bounce: bool = school == "earth" and a.model_id == "foldling_box" and a.memory.get("chunk_hit", false)
+	var previous := int(a.memory.get("stage", 0)) if a.boss else 0
+	if a.alive and bounce:
+		# A great stone rebounds off the box: it pushes, it takes nothing (the box's own rule).
+		Knockback.on_hit(ev, a, body, j, at)
+		a.last_cells.clear()
+	elif a.alive and a.boss and Boss.protects(a, school, at, payload):
+		# A puzzle part the wrong answer strikes still loses surface voxels where it was hit (every hit takes voxels), at a share
+		# of the blow, never below its guarded floor and never detached: only the puzzle's own solution breaks it open
+		# (Creature.quest_floor). The push and the reaction are whole: a boss resists by phase, never by ignoring a spell.
+		a.pending_hit = {"section": a.last_part, "guarded": true, "chip_share": float(_balance.guarded_chip_share), "spell": spell_id}
+		SpellHits.apply(ev, a, body, j)
+	else:
+		a.pending_hit = {"section": a.last_part, "spell": spell_id, "solution": a.boss}
+		if ev.kind == "cut":
+			a.pending_hit.axis = Vector3.UP.cross(direction)
+		SpellHits.apply(ev, a, body, j)
+	a.pending_hit = {}
+	if not a.alive:
+		return
+	_ai(a).hit(a, school, form, power, at, direction, payload)
+	if a.alive and a.cid not in ["ink_drops","foldling_crane"] and a.boss and previous != int(a.memory.get("stage", 0)):
+		cue(a, "weakness")   # (its hurt cry is CreatureReact's, once a window: cry)
+	if a.alive and not a.boss and a.visual.cell_count() == 0:
+		defeat(a)
+
+
+## A creature answers a spell's blow as a wizard does (CLAUDE.md "CREATURES REACT TO EVERY SPELL"): the knockback model's
+## push (KnockbackModel.hit_P on the spell's own momentum and its school's factor, soft-capped and tiered as a wizard's:
+## docs/tech/knockback.md 2), of which the contact's own shove (Creature.chip's kick of `j_contact`) is a part: what the
+## model asks past that shove is added along the floor, and a knockdown or a throw lifts it (knockback.tier_lift: light
+## ones fly). The tier delays its next attack by react.flinch_s (never a warned one) and leans its body away from the blow
+## (memory.recoil, CreatureVisual.animate). A boss takes react.boss_k of the push and boss_flinch_k of the flinch: it
+## resists, never ignores. Returns the tier (KnockbackModel: ROCK, STAGGER, DOWN, FLY).
+func react(a: Creature, ev: HitEvent, school: String, direction: Vector3, j_contact: float) -> int:
+	# (Kept for the trials' callers and tests: the push and the answer are CreatureKnock's and CreatureReact's, by the same
+	# Knockback model a wizard is pushed by. `j_contact` is the blow's J.)
+	if not is_instance_valid(a) or not a.alive or not is_instance_valid(a.torso):
+		return -1
+	if ev.school == "":
+		ev.school = school
+	var way := direction.normalized() if direction.length() > 0.001 else -ev.normal
+	var at := ev.point if ev.point != Vector3.ZERO else a.pos()
+	var info := CreatureKnock.receive(Knockback.current, ev, a, null, absf(Knockback.hit_P(j_contact, Knockback.event_k(ev))), way, at, false, at)
+	return int(info.get("tier", -1))
+
+
+## A creature's hurt cry (CreatureReact._cry): `<cid>_<key>` when its bank has it, else `<cid>_<fallback>`.
+func cry(a: Creature, key: String, fallback: String) -> void:
+	if _audio and is_instance_valid(a):
+		_audio.play(a, key if _audio.has(a, key) else fallback)
+
+
+func pool_hit(a: Creature, pool: Area3D, school: String, payload: String, at: Vector3) -> void:
+	if is_instance_valid(a) and active.has(a) and a.alive:
+		Boss.pool_hit(a, pool, school, payload, at)
+
+
+func shoot_from(a: Creature, origin: Vector3, school: String, at: Vector3, power := 1.0, payload := "") -> void:
+	projectiles.hostile_from(a, origin, school, at, power, payload)
+
+
+func shoot(a: Creature, school: String, at: Vector3, power: float = 1.0) -> void:
+	projectiles.hostile(a, school, at, power)
+
+
+func strike(a: Creature, school: String, power: float = 1.0) -> void:
+	strike_at(a.pos(), school, power)
+
+
+func paper_cut(a: Creature, power: float) -> void:
+	var side := wizard.wand_side()
+	if not wizard.f.arm.has(side):
+		return
+	var target: VoxelPart = wizard.f.arm[side].fore
+	if not is_instance_valid(target) or target.severed:
+		return
+	strike_at(a.pos(), "air", power, "", target)
+
+
+## A creature's attack reaches the wizard. `hit` is the swept contact (collider, position, shape)
+## when the attack arrived as matter; otherwise the first of his parts on the line from `origin`
+## (only `target`, when one is given) is found here, so the blow lands, takes voxels and pushes
+## where it touched him. `velocity` and `spec` give the momentum of a real spell (mass x speed).
+func strike_at(origin: Vector3, school: String, power: float, payload := "", target: VoxelPart = null,
+		hit := {}, velocity := Vector3.ZERO, spec: SpellSpec = null) -> bool:
+	if finished or not wizard.f.alive:
+		return false
+	var contact := _contact_on_wizard(origin, target, hit)
+	var part: VoxelPart = contact.part
+	var at: Vector3 = contact.point
+	var travel := velocity if not velocity.is_zero_approx() else at - origin
+	var incoming := travel.normalized() if travel.length() > 0.001 else -aim()
+	var force := float(_balance.enemy_impulse) * power
+	if warded() and incoming.dot(aim()) < 0.0:
+		ward_strength = maxf(0.0, ward_strength - float(Tuning.arr("defense.ward_bolt_damage")[0]) * power)
+		if ward_strength <= 0.0:
+			broken_until = clock + Tuning.f("defense.ward_broken_s")
+		wizard.f.torso.apply_central_impulse(incoming * force * Tuning.f("defense.ward_push"))
+		flash(player() - incoming, Color("83e8ff"))
+		return false
+	var ev := HitEvent.new()
+	ev.point = at
+	ev.part = String(part.part_name)
+	ev.velocity = incoming * force
+	ev.normal = -incoming
+	ev.mass_kg = float(_balance.hostile_mass_kg)
+	if spec != null and spec.mass_kg > 0.0 and velocity.length() > 0.0:
+		ev.mass_kg = spec.mass_kg
+		ev.velocity = velocity
+	ev.school = school
+	ev.kind = "push" if school in ["water","air","telekinesis"] else "blunt"
+	if spec != null and not spec.damage_kind.is_empty():
+		ev.kind = spec.damage_kind
+	if target != null:
+		ev.kind = "cut"
+	# A creature's blow may sever like any spell (two stages, one part a spell; HitQueue keeps the guards).
+	ev.can_sever = true
+	ev.heat = float(_balance.hostile_heat) if "fire" in [school, payload] else (float(_balance.hostile_cold) if "ice" in [school, payload] else 0.0)
+	ev.charge_e = float(_balance.hostile_charge) if "lightning" in [school, payload] else 0.0
+	ev.wet = float(_balance.hostile_wet) if "water" in [school, payload] else 0.0
+	if spec != null:
+		ev.heat = spec.heat if not is_zero_approx(spec.heat) else ev.heat
+		ev.wet = maxf(ev.wet, spec.wet)
+		ev.charge_e = maxf(ev.charge_e, spec.charge_e)
+	ev.time = clock
+	yard.hits.push(ev, wizard.f, part)
+	flash(ev.point, Wizard.school_color(school))
+	return true
+
+
+## The wizard's part an attack from `origin` touches first, and the point on it.
+func _contact_on_wizard(origin: Vector3, target: VoxelPart, hit: Dictionary) -> Dictionary:
+	var collider = hit.get("collider")
+	if target == null and collider is VoxelPart and collider.fighter == wizard.f and hit.has("position"):
+		return {"part": _host_of(collider, int(hit.get("shape", -1))), "point": hit.position}
+	var goal: VoxelPart = target if target != null else wizard.f.torso
+	var space := get_world_3d().direct_space_state
+	var skip: Array[RID] = []
+	for a: Creature in active:
+		if is_instance_valid(a):
+			for p in a.parts:
+				if is_instance_valid(p) and p is CollisionObject3D:
+					skip.append(p.get_rid())
+	var start := origin
+	var finish := goal.global_position
+	if start.distance_to(finish) > 0.001:
+		for i in int(_balance.strike_ray_tries):
+			var query := PhysicsRayQueryParameters3D.create(start, finish, VoxelPart.LAYER_BODY, skip)
+			var found := space.intersect_ray(query)
+			if found.is_empty():
+				break
+			var body = found.collider
+			if body is VoxelPart and body.fighter == wizard.f:
+				var part := _host_of(body, int(found.get("shape", -1)))
+				if target == null or part == target:
+					return {"part": part, "point": found.position}
+			skip.append(found.rid)
+	# The attack began inside him (a backfire at the wand, a bite from within reach): the near face of the goal.
+	var into := start.direction_to(finish) if start.distance_to(finish) > 0.001 else -aim()
+	var point := wizard.f.hand_world(wizard.wand_side()) if target != null else finish - into * float(_balance.strike_inset_m)
+	return {"part": goal, "point": point}
+
+
+func _host_of(part: VoxelPart, shape: int) -> VoxelPart:
+	if shape >= 0 and not part.skin_shapes.is_empty():
+		return part.host_part(shape)
+	return part
+
+
+func player() -> Vector3:
+	return wizard.f.torso.global_position
+
+
+func hand() -> Vector3:
+	return wizard.tip()
+
+
+func aim() -> Vector3:
+	return yard.magister.look_dir()
+
+
+func drawing() -> bool:
+	return yard.caster.drawing
+
+
+func live_school() -> String:
+	return str(caster.last_reading.get("school","")) if drawing() else ""
+
+
+func glyph(school: String) -> String:
+	return str(Grammar.school(school).get("symbol",""))
+
+
+func note(text: String, args: Array = []) -> void:
+	var message: String = _view.word(text) if _view else text
+	status = message if args.is_empty() else message % args
+	status_until = clock + float(_balance.notice_s)
+
+
+func cue(a: Creature, key: String) -> void:
+	if _audio:
+		_audio.play(a, key)
+
+
+func warn(a: Creature, seconds: float = 0.0) -> void:
+	a.telegraph = maxf(float(_balance.telegraph_min_s), seconds if seconds > 0.0 else float(a.cfg.windup))
+	if a.cid not in ["ink_drops","foldling_crane"]:
+		cue(a, "windup")
+
+
+func flash(at: Vector3, color: Color, size: float = 0.3) -> void:
+	if _view:
+		_view.spark(at, color, size)
+
+
+func cancel() -> void:
+	if drawing():
+		yard.caster.cancel("creature")
+
+
+func drain(amount: float) -> void:
+	caster.pool.drain(amount)
+
+
+func disrupt(key: String, seconds: float, amount: float = 1.0) -> void:
+	if seconds <= 0.0:
+		_effects.erase(key)
+	else:
+		_effects[key] = {"until": clock + seconds, "amount": amount}
+	_statuses(0.0)
+
+
+func has_effect(key: String) -> bool:
+	return _effects.has(key) and clock < float(_effects[key].until)
+
+
+func effect_left(key: String) -> float:
+	return maxf(0.0, float(_effects[key].until) - clock) if _effects.has(key) else 0.0
+
+
+func _amount(key: String) -> float:
+	return float(_effects[key].amount) if has_effect(key) else 0.0
+
+
+func warded() -> bool:
+	return guard_button != 0 and not finished and clock >= broken_until and ward_strength > 0.0 and not drawing()
+
+
+func _statuses(dt: float) -> void:
+	yard.caster.trial_tremor = _amount("tremor")
+	caster.ink_penalty = _amount("ink")
+	caster.leech_penalty = _amount("leech")
+	if not warded() and clock >= broken_until:
+		ward_strength = minf(Tuning.f("defense.ward_durability"), ward_strength + Tuning.f("defense.ward_regen_per_s") * dt)
+	caster.pool.ward_up = warded()
+	yard.caster.trial_guard = warded() or has_effect("silence")
+	var pace := Tuning.f("defense.ward_walk") if warded() else 1.0
+	yard.caster.trial_walk = 0.0 if has_effect("root") else pace * (1.0 - clampf(_amount("slow"),0.0,1.0))
+	if has_effect("silence"):
+		cancel()
+
+
+func grip(a: Creature) -> bool:
+	if hand().distance_to(a.pos()) > float(_balance.grip_range):
+		return false
+	release_grip()
+	held = a
+	a.memory.next_squeeze = a.age
+	return true
+
+
+func release_grip() -> void:
+	if is_instance_valid(held):
+		held.torso.gravity_scale = 1.0
+	held = null
+	squeezing = false
+	_toss = false
+
+
+func _input(event: InputEvent) -> void:
+	if finished or not _started:
+		return
+	if event is InputEventKey and event.keycode == KEY_ESCAPE:
+		guard_button = 0
+		squeezing = false
+	if event is InputEventKey and is_instance_valid(held) and not event.echo:
+		match event.keycode:
+			KEY_Q: squeezing = event.pressed
+			KEY_E: _toss = event.pressed or _toss
+	if event is InputEventMouseButton and event.button_index in [MOUSE_BUTTON_LEFT,MOUSE_BUTTON_RIGHT]:
+		if event.pressed and not drawing() and yard.caster.swap_t < 0.0 and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
+			if yard.caster.hand_of_button(event.button_index) != yard.caster.wand_hand():
+				guard_button = event.button_index
+		elif not event.pressed and event.button_index == guard_button:
+			guard_button = 0
+		_statuses(0.0)

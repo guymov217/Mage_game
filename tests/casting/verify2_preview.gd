@@ -12,7 +12,7 @@ func _init() -> void:
 	var args := OS.get_cmdline_user_args()
 	var out_dir: String = args[0] if args.size() > 0 else "user://"
 	var people: Array = Hand.make_people(20, PEOPLE_SEED)
-	var rows: Array = Hand.SYMS16.duplicate()
+	var rows: Array = Hand.LAUNCH_SYMS.duplicate()
 	rows.append_array(["circle", "ellipse", "scribble"])
 	var cell := 110
 	var cols := 10

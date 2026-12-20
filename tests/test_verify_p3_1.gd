@@ -19,9 +19,10 @@ func _done(c: Node) -> void:
 	Physique.forced = ""
 
 
-## The courtyard's floor height (top of the floor's collider): what a piece must never sink below.
+## The courtyard's floor height (top of a flagstone in the open, off the walls and the cover): what a piece must never
+## sink below.
 func _floor_top(c: Courtyard) -> float:
-	var q := PhysicsRayQueryParameters3D.create(Vector3(0.3, 5, 8.7), Vector3(0.3, -5, 8.7), VoxelPart.LAYER_WORLD)
+	var q := PhysicsRayQueryParameters3D.create(Vector3(0.3, 5, 5.0), Vector3(0.3, -5, 5.0), VoxelPart.LAYER_WORLD)
 	var h: Dictionary = c.get_world_3d().direct_space_state.intersect_ray(q)
 	return float((h.position as Vector3).y) if not h.is_empty() else 0.0
 
@@ -172,8 +173,10 @@ func test_a_column_falling_on_a_wizard_hurts_but_does_not_pulp_him() -> void:
 			if ch is FallingShaft:
 				shaft_ref.append(ch)
 		var crushed := {}
+		var was_down := false
 		for s in 600:
 			await get_tree().physics_frame
+			was_down = was_down or w.f.state == "down"
 			if is_instance_valid(w.f.torso):
 				top_v = maxf(top_v, w.f.torso.linear_velocity.length())
 			for sh in shaft_ref:
@@ -194,7 +197,9 @@ func test_a_column_falling_on_a_wizard_hurts_but_does_not_pulp_him() -> void:
 		if J > 0.0:
 			# (FINDING, fixed: the wizard's parts did not have LAYER_RUBBLE in their mask, so to the shaft he was a body of
 			# infinite mass. The falling shaft is on LAYER_WEAPON too now, and a blow of cover.topple_fell_J puts him down.)
-			t.check(head_moved > 0.15 or w.f.down_timer > 0.0, "at %.1f m: a column that lands on him moves him (head moved %.3f m)" % [d, head_moved])
+			# (Put down at some point, not only at the end: 5 s on, he may have got up where he stood, by the order of the
+			# tests before: the gate in chunks of 8 failed it at 1.6 m, down and risen, head 0.073 m from where it was.)
+			t.check(head_moved > 0.15 or w.f.down_timer > 0.0 or was_down, "at %.1f m: a column that lands on him moves him or puts him down (head moved %.3f m, down %s)" % [d, head_moved, was_down])
 		t.check(top_v < 12.0, "at %.1f m: not flung by the scripted hinge (peak torso %.1f m/s)" % [d, top_v])
 		w.queue_free()
 		_done(c)
@@ -280,8 +285,15 @@ func test_spell_hits_every_school_on_every_part() -> void:
 					bad.append("%s on %s: unexpected side %s" % [sc, part.part_name, side])
 			if sc == "ice" and part.frozen_until <= VoxelPart.clock():
 				bad.append("ice on %s: not stiff" % part.part_name)
-			if sc == "fire" and not part.spots.any(func(s): return s.kind == "fire"):
-				bad.append("fire on %s: no fire spot" % part.part_name)
+			# (The robe burns before the skin, body/clothes: where his cloth is whole and dry the fire takes it, a cloth fire
+			# front, and the flesh only once it is gone. As fixed on integration/2026-12-19-a.)
+			var cloth_fire := false
+			if ClothLayer.on():
+				for cs: ClothSurface in [ClothLayer.surface(part, false), ClothLayer.hat_surface(f, false) if part == f.head else null]:
+					if cs != null and not cs.fronts.is_empty():
+						cloth_fire = true
+			if sc == "fire" and not part.spots.any(func(s): return s.kind == "fire") and not cloth_fire:
+				bad.append("fire on %s: no fire spot, nor his cloth on fire there" % part.part_name)
 			await _steps(2)
 		await _steps(30)
 		_done(c)

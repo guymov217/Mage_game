@@ -1,0 +1,229 @@
+{
+ "_about": "The Foldling (קיפולית), the second creature of academy trial chapter 1 (docs/DESIGN.md \"הבסטיארי הקסום\", subsection \"קיפולית: העיצוב המלא\"). One animated page that folds itself into shapes: a crane that flies, a frog that hops, a box that defends (folded solid), and the sheet that air forces it open into. The shape decides what works on it, and it refolds to answer the spell it sees you draw. The source of truth is the damaged sheet: a 40 x 30 grid of paper cells plus the rune knot (its core); every form is a fold map of the same cells, so a hole, a burn or a crumple taken in one form shows in every form (a hole through folded plies becomes a symmetric cut-paper pattern when unfolded). Every number is {value, doc, impl?}, never a bare number. Sizes in m, times in s, masses in kg, colours sRGB hex. Built on Wrecksmith's systems only (Fighter, VoxelPart, joints, HitQueue, Matter, Fire); body plan, motion and AI are Ordan's own (no Beast). Checked by tests/data/test_creatures_data.gd.",
+ "id": "folding",
+ "design_section": "קיפולית: העיצוב המלא",
+ "doc": "הבסטיארי הקסום: קיפולית",
+ "names": {"one": "Foldling", "crane": "Crane", "frog": "Frog", "box": "Box", "sheet": "Sheet"},
+ "chapter": {"value": 1, "doc": "מבחני האקדמיה: הצד ה-PvE (פרק 1: טיפות דיו וקיפוליות)"},
+ "teaches": ["fire", "earth", "bolt", "burst"],
+ "disrupts": "form choice: it reads the glyph you draw and refolds into the shape that resists it",
+
+ "look": {
+  "origin": "a page from the academy's book of folding exercises that learned to fold itself; the rune printed at its centre animates it",
+  "silhouette": "warm off-white paper with rows of printed script (the rows run every 3 cells and turn with each fold, so it reads as a page at any range); crisp stepped creases; a dark ink rune knot at its heart with gilded lines that brighten when it folds",
+  "original": "not an origami toy and not a paper golem: the forms are blocky voxel folds of one page that keeps its printed lines, its holes and its burns; no face, no eyes; the only animate sign is the rune",
+  "voxel_m": {"value": 0.04, "impl": true, "doc": "הבסטיארי הקסום: קיפולית (one voxel = one ply of paper, crisp, stepped folds)"},
+  "sheet_cells": {"value": [40, 30], "impl": true, "doc": "הבסטיארי הקסום: קיפולית (the sheet: 1.6 x 1.2 m, one ply)"},
+  "knot_vox": {"value": [6, 6, 6], "impl": true, "doc": "הבסטיארי הקסום: קיפולית (גוף: the rune knot, folded tight, 0.24 m)"},
+  "palette": {
+   "paper": "#ddd3bb",
+   "paper_shade": "#b9ae94",
+   "print": "#7d7262",
+   "crease": "#9d927a",
+   "torn_edge": "#efe8d6",
+   "char": "#2a2420",
+   "ember_edge": "#ff9a2e",
+   "ash": "#6d6658",
+   "wet": "#a89d84",
+   "rime": "#c9f6ff",
+   "knot_ink": "#1a1d33",
+   "knot_glow": "#ead9a0"
+  },
+  "material": "paper: shaded matte (voxel kind 2, a paper kind in voxel_body.gdshader if the critic asks), the top ply lit and the folds shaded (bevel); print rows: shaded; knot glow: emissive, 0.3 at rest, 1.0 through a fold (quantised, 8 levels); ember edge: fire's own body colour (it is fire burning, not the creature)",
+  "paper_chroma_max": {"value": 25, "doc": "מדריך הסגנון: הקסם הוא הדבר היחיד הרווי בתמונה (C* under 25 for everything that is not magic)"},
+  "read_12m_px_per_m": {"value": 48.6, "doc": "בייבל ה-VFX 6.9: הקריאה של היריב מ-12 מטר (48.6 px per metre at 900p)"},
+  "read_min_px": {"value": 10, "impl": true, "doc": "הבסטיארי הקסום: כללים לכל היצורים (the smallest creature is at least this many pixels wide at 12 m)"}
+ },
+
+ "body": {
+  "plan": "one Creature (extends Fighter, kind \"creature\"); each form is a set of VoxelParts on hinge joints (wings, legs) driven by PD motors; the knot lives in the form's core part (torso = head = core)",
+  "inside": "paper all through (never hollow): every form is folded plies around the rune knot; the box is folded solid (12 plies, like a closed tome), never an empty box; a cut opens onto stacked plies with print lines and, deep enough, the ink-black knot",
+  "mass_kg": {"value": [1.2, 0.6], "impl": true, "doc": "הבסטיארי הקסום: קיפולית (the sheet / the knot: 1.8 kg in all, light enough to sail on a gust)"},
+  "alive_min_cells": {"value": 0.35, "impl": true, "doc": "הבסטיארי הקסום: קיפולית (נזק: it lives while the sheet keeps this share of its cells...)"},
+  "alive_min_knot": {"value": 0.5, "impl": true, "doc": "הבסטיארי הקסום: קיפולית (נזק: ...and the knot keeps this share of its voxels)"},
+  "form_lock_share": {"value": 0.5, "impl": true, "doc": "הבסטיארי הקסום: קיפולית (נזק: a form whose part has lost this share of its cells can no longer be folded: burnt wings, no crane)"}
+ },
+
+ "forms": {
+  "crane": {
+   "what": "flies: circles above the duel lane and dives at the wand hand",
+   "parts": {"value": [
+     {"part": "wing_l", "cells": 300, "plies": 2},
+     {"part": "wing_r", "cells": 300, "plies": 2},
+     {"part": "body", "cells": 360, "plies": 4, "knot": true},
+     {"part": "neck_head", "cells": 120, "plies": 3},
+     {"part": "tail", "cells": 120, "plies": 3}
+    ], "impl": true, "doc": "הבסטיארי הקסום: קיפולית (צורות: the crane's fold map, every sheet cell used once)"},
+   "size_m": {"value": [1.4, 0.9, 0.3], "impl": true, "doc": "הבסטיארי הקסום: קיפולית (wingspan, length, height)"},
+   "resists": "Burst (out of reach in the air), ground runes, walls (it flies over)",
+   "beaten_by": "an aimed Bolt (leads it; a hit tears a wing and it falls), a Beam held on it, fire (a burning wing loses lift), air (tumbles open)"
+  },
+  "frog": {
+   "what": "hops low and jinks along the floor, then pounces",
+   "parts": {"value": [
+     {"part": "body", "cells": 480, "plies": 4, "knot": true},
+     {"part": "hind_l", "cells": 210, "plies": 3},
+     {"part": "hind_r", "cells": 210, "plies": 3},
+     {"part": "fore_l", "cells": 90, "plies": 3},
+     {"part": "fore_r", "cells": 90, "plies": 3},
+     {"part": "head", "cells": 120, "plies": 4}
+    ], "impl": true, "doc": "הבסטיארי הקסום: קיפולית (צורות: the frog's fold map)"},
+   "size_m": {"value": [0.45, 0.6, 0.35], "impl": true, "doc": "הבסטיארי הקסום: קיפולית (width, length, height)"},
+   "resists": "a Bolt (it jinks at the release frame)",
+   "beaten_by": "Burst (instant, no aim to read), a Rune (it lands on it), earth (stones pin it), fire"
+  },
+  "box": {
+   "what": "defends: folds solid into a 12-ply block around the knot and tumbles; snaps open to shove a wizard who comes close",
+   "parts": {"value": [
+     {"part": "block", "cells": 1200, "plies": 12, "knot": true}
+    ], "impl": true, "doc": "הבסטיארי הקסום: קיפולית (צורות: the box, folded solid, never hollow)"},
+   "size_m": {"value": [0.4, 0.4, 0.48], "impl": true, "doc": "הבסטיארי הקסום: קיפולית (10 x 10 cells x 12 plies)"},
+   "resists": "Bolt and Burst stones (chunks bounce off, shards and grit lodge in the outer plies short of the knot), fire (dense plies smoulder and choke)",
+   "beaten_by": "air (blows it open), telekinesis (crumples it, slowly), waiting it out (3 s), a feint (it cannot refold for 2.5 s)"
+  },
+  "sheet": {
+   "what": "the open page air forces it into: big, flat, one ply, sails on gusts; vulnerable until it can refold",
+   "parts": {"value": [
+     {"part": "panel_a", "cells": 300, "plies": 1, "knot": true},
+     {"part": "panel_b", "cells": 300, "plies": 1},
+     {"part": "panel_c", "cells": 300, "plies": 1},
+     {"part": "panel_d", "cells": 300, "plies": 1}
+    ], "impl": true, "doc": "הבסטיארי הקסום: קיפולית (צורות: four panels on soft crease hinges, so the sheet drapes and flaps)"},
+   "size_m": {"value": [1.6, 1.2, 0.04], "impl": true, "doc": "הבסטיארי הקסום: קיפולית (the open page)"},
+   "resists": "nothing",
+   "beaten_by": "everything: fire races across it, every hit punches a one-ply hole, stones pin it"
+  }
+ },
+
+ "folding": {
+  "fold_s": {"value": 0.4, "impl": true, "doc": "הבסטיארי הקסום: קיפולית (קיפול: four crease steps of 0.1 s, stepped voxel motion)"},
+  "fold_steps": {"value": 4, "impl": true, "doc": "הבסטיארי הקסום: קיפולית (קיפול)"},
+  "fold_telegraph_s": {"value": 0.15, "impl": true, "doc": "הבסטיארי הקסום: קיפולית (קיפול: the next crease lines light up gold before the fold)"},
+  "refold_cooldown_s": {"value": 2.5, "impl": true, "doc": "הבסטיארי הקסום: קיפולית (קיפול: one fold, then this long before the next: the feint window)"},
+  "read_delay_s": {"value": 0.35, "impl": true, "doc": "הבסטיארי הקסום: קיפולית (AI: it answers a glyph this long after the live read names its form, a human's read, never faster)"},
+  "read_range_m": {"value": 14.0, "impl": true, "doc": "הבסטיארי הקסום: קיפולית (AI: it reads glyphs drawn this close)"},
+  "read_aim_deg": {"value": 20.0, "impl": true, "doc": "הבסטיארי הקסום: קיפולית (AI: a charged orb aimed within this angle of it counts as aimed at it)"},
+  "sheet_refold_s": {"value": 3.0, "impl": true, "doc": "הבסטיארי הקסום: קיפולית (אוויר פורש אותה: the vulnerable window)"},
+  "cannot_fold": "while soaked, frozen, crumpled, pinned under a stone, more than 30% alight, or as a crane carrying too much stone",
+  "loop": "crane (2 dives) -> lands as frog (3 hops, a pounce) -> box when hurt, burning or aimed at -> crane again; sheet only when air opens it; a locked form is skipped"
+ },
+
+ "ai": {
+  "wants": "to keep its knot safe and to spoil the drawing hand: it stays at mid range, harasses from the air, and refolds to answer the spell it sees you draw (the trace is in the world, so it reads it as a foe would)",
+  "counters": "a charged Bolt or Beam orb aimed at it: a crane barrel-rolls aside at the release frame, a frog jinks at the release frame, a frog or a crane on the ground folds into a box; a Burst drawn within 3 m: a frog leaps up into a crane; a fire glyph: it keeps out of the cone's reach (4 m); one answer per refold cooldown, so a feint buys a window",
+  "crane_circle_m": {"value": [5.0, 8.0], "impl": true, "doc": "הבסטיארי הקסום: קיפולית (AI: the crane circles its target at this radius)"},
+  "step_order": "CreatureDirector steps it in spawn-id order at 120 Hz; every random choice (jink side, circle phase) draws from an RNG seeded by (room seed, creature id, beat)"
+ },
+
+ "motion": {
+  "crane_alt_m": {"value": [2.5, 3.5], "impl": true, "doc": "הבסטיארי הקסום: קיפולית (עגור: above a Burst's reach and over a 1.9 m wall)"},
+  "crane_mps": {"value": 4.0, "impl": true, "doc": "הבסטיארי הקסום: קיפולית (עגור)"},
+  "crane_beat_hz": {"value": 3.0, "impl": true, "doc": "הבסטיארי הקסום: קיפולית (עגור: wing beats are real impulses on the wing parts)"},
+  "crane_stone_max_kg": {"value": 0.3, "impl": true, "doc": "הבסטיארי הקסום: קיפולית (אדמה: a crane carrying more lodged stone than this cannot fly and falls)"},
+  "frog_hop_m": {"value": [1.5, 0.8], "impl": true, "doc": "הבסטיארי הקסום: קיפולית (צפרדע: hop length, height; at most 1.2 m high onto low cover)"},
+  "frog_hop_s": {"value": 0.7, "impl": true, "doc": "הבסטיארי הקסום: קיפולית (צפרדע)"},
+  "frog_jink_deg": {"value": 60.0, "impl": true, "doc": "הבסטיארי הקסום: קיפולית (צפרדע: each hop turns up to this, seeded)"},
+  "box_tumble_s": {"value": 0.5, "impl": true, "doc": "הבסטיארי הקסום: קיפולית (תיבה: one 90-degree tumble, about 0.8 m/s)"},
+  "box_hold_s": {"value": 3.0, "impl": true, "doc": "הבסטיארי הקסום: קיפולית (תיבה)"},
+  "sheet_fall_mps": {"value": 0.8, "impl": true, "doc": "הבסטיארי הקסום: קיפולית (דף: it sails down slowly)"}
+ },
+
+ "attacks": {
+  "crane_dive": {
+   "what": "climbs, hovers with its wings raised in a V and its beak at the wand hand, then dives straight: a paper-edge cut on the hand or forearm (shallow, a few voxels, never severs) and a flinch that kinks the stroke being drawn",
+   "telegraph_s": {"value": 0.5, "impl": true, "doc": "הבסטיארי הקסום: קיפולית (עגור: the hover)"},
+   "strike_power": {"value": 0.45, "impl": true, "doc": "הבסטיארי הקסום: קיפולית (עגור: the dive's cut or blow, as a share of a standard creature blow)"},
+   "dive_mps": {"value": 7.0, "impl": true, "doc": "הבסטיארי הקסום: קיפולית (עגור)"},
+   "cut_depth_max_m": {"value": 0.01, "impl": true, "doc": "הבסטיארי הקסום: קיפולית (עגור: a paper cut: skin deep, never a sever)"},
+   "flinch_tremor": {"value": 0.02, "impl": true, "doc": "הבסטיארי הקסום: קיפולית (שיבוש: tremor added to the drawing hand, in screen heights)"},
+   "flinch_s": {"value": 0.3, "impl": true, "doc": "הבסטיארי הקסום: קיפולית (שיבוש)"},
+   "cooldown_s": {"value": 3.0, "impl": true, "doc": "הבסטיארי הקסום: קיפולית (עגור)"},
+   "dodge": "a 1 m side step (the dive is straight), a Ward from the front, a Bolt in the hover"
+  },
+  "frog_pounce": {
+   "what": "crouches (hind legs fold, the knot glows) and pounces at the chest or the shins: a blunt push at the stagger tier of the knockback model; a stagger while drawing jolts the stroke",
+   "range_m": {"value": 2.5, "impl": true, "doc": "הבסטיארי הקסום: קיפולית (צפרדע)"},
+   "telegraph_s": {"value": 0.4, "impl": true, "doc": "הבסטיארי הקסום: קיפולית (צפרדע: the crouch)"},
+   "leap_mps": {"value": 5.0, "impl": true, "doc": "הבסטיארי הקסום: קיפולית (צפרדע)"},
+   "tier": "stagger",
+   "cooldown_s": {"value": 2.5, "impl": true, "doc": "הבסטיארי הקסום: קיפולית (צפרדע)"},
+   "dodge": "a step back or a jump, a Burst in the crouch"
+  },
+  "box_snap": {
+   "what": "its flaps tremble, then spring open in a paper clap that shoves the wizard (stagger tier) and it refolds as a frog",
+   "range_m": {"value": 1.2, "impl": true, "doc": "הבסטיארי הקסום: קיפולית (תיבה)"},
+   "telegraph_s": {"value": 0.3, "impl": true, "doc": "הבסטיארי הקסום: קיפולית (תיבה: the flaps tremble)"},
+   "tier": "stagger",
+   "dodge": "keep out of 1.2 m, or step back when the flaps tremble"
+  }
+ },
+
+ "disrupt": {
+  "what": "the shape decides what works on it (DESIGN): it watches the wizard's live glyph and refolds into the shape that resists the form he is drawing, after read_delay_s; the crane's cut and the frog's and box's staggers kink the stroke being drawn",
+  "lesson": "pick the form for the shape (Bolt for the crane, Burst for the frog, air or fire or patience for the box), cast faster than it folds, or feint: draw a Bolt to make it box, cancel, and hit it with what works while it cannot refold",
+  "hook": "CasterInput.tremor (the flinch), the knockback model (the staggers), Caster.live_read (what it reads)"
+ },
+
+ "damage": {
+  "rule": "every hit takes voxels (cells) at the point of impact through all the plies it reaches: an edge or point punches a hole its own size with a pale torn rim, a blunt blow crumples the cells (crumpled cells fold slower), fire chars them to ash flakes; the damage is written on the sheet, so holes punched through folded plies open as symmetric cut-paper patterns when it unfolds",
+  "crumple_fold_slow_s": {"value": 0.1, "impl": true, "doc": "הבסטיארי הקסום: קיפולית (נזק: each crumpled part adds this to a fold)"},
+  "wet_tear_mult": {"value": 1.5, "impl": true, "doc": "הבסטיארי הקסום: קיפולית (מים: wet paper tears more cells per hit)"},
+  "box_reflex_cells": {"value": 0.08, "impl": true, "doc": "הבסטיארי הקסום: קיפולית (AI: a hit that takes this share of the cells makes it fold into a box)"},
+  "never_severs": "its cut is a paper cut and its pushes are staggers: nothing of a wizard is severed by a Foldling",
+  "hits_to_kill": "two Bolts on the knot (any MVP school), or fire left to spread on the sheet (about 2 s), or three Bolts and a Burst through the plies"
+ },
+
+ "schools": {
+  "fire": {"does": "paper catches in burn_catch_s of fire contact and a char edge spreads from the spot: a 1-voxel glowing ember edge advancing, black char behind it that crumbles to ash flakes; it races across the sheet, runs along the wings, creeps through the plies and smoulders out in the box (folding into a box chokes the fire); a burning crane loses lift and falls; burning paper drops embers that can catch a robe; wet paper only steams and dries", "beat": "fire (DESIGN)", "burn_catch_s": {"value": 0.15, "impl": true, "doc": "הבסטיארי הקסום: קיפולית (אש)"}, "spread_mps": {"value": [0.5, 0.35, 0.15, 0.1], "impl": true, "doc": "הבסטיארי הקסום: קיפולית (אש: sheet, wings (2 plies), bodies (4 plies), box (12 plies))"}, "box_choke_s": {"value": 1.5, "impl": true, "doc": "הבסטיארי הקסום: קיפולית (אש: fire in the box goes out after this unless fed)"}, "crane_fall_share": {"value": 0.3, "impl": true, "doc": "הבסטיארי הקסום: קיפולית (אש: a crane with this share of a wing alight falls)"}, "fx_points": {"value": 48, "impl": true, "doc": "הבסטיארי הקסום: קיפולית (אש: ember cells the flames and smoke rise from at once (spread over the whole edge)"}, "flame": {"value": {"amount": 64, "life_s": 0.38, "speed_mps": [0.35, 0.8], "rise_mps2": 1.6, "size_m": [0.05, 0.11], "colors": ["#fff2b0", "#ffb347", "#ff6a1a", "#a3200000"]}, "impl": true, "doc": "הבסטיארי הקסום: קיפולית (אש: flames licking up from the ember edge: count, life, speed, lift, size, colour ramp hot to gone)"}, "smoke": {"value": {"amount": 40, "life_s": 1.5, "speed_mps": [0.18, 0.4], "rise_mps2": 0.5, "size_m": [0.07, 0.26], "colors": ["#2a2420b0", "#4a433cc0", "#6d665880", "#6d665800"]}, "impl": true, "doc": "הבסטיארי הקסום: קיפולית (אש: smoke over the burn: count, life, speed, lift, size, colour ramp soot (#2a2420) to ash (#6d6658) to gone)"}},
+  "water": {"does": "soaks: wet paper will not hold a crease: a crane drops and sags open into a soggy sheet, a frog hops half as far, a box sags and cannot snap; it tears more per hit and will not burn until dry", "soak_s": {"value": 6.0, "impl": true, "doc": "הבסטיארי הקסום: קיפולית (מים: dries over this)"}},
+  "earth": {"does": "stones never pass through paper: a pebble or a shard tears a hole its size and stays caught in the torn plies, carried and weighing it (a crane with too much stone falls; a frog hops shorter); a chunk folds the paper round itself, carries it down and pins it under itself; on the box a chunk bounces off and shards lodge in the outer plies; Burst grit perforates it into lace", "pin_s": {"value": 2.0, "impl": true, "doc": "הבסטיארי הקסום: קיפולית (אדמה: pinned under a chunk)"}},
+  "air": {"does": "unfolds it: any gust forces it open into the sheet (a crane tumbles open, a box flaps open, a frog flattens) and the sheet sails three times as far as a body; a held air beam pins the open sheet flat against a wall; an air blade slits it straight through every ply", "beat": "air unfolds it into a big vulnerable sheet (DESIGN)", "push_mult": {"value": 3.0, "impl": true, "doc": "הבסטיארי הקסום: קיפולית (אוויר)"}},
+  "ice": {"does": "frost stiffens it: the form is locked (no refold, a frozen crane falls) and brittle: a blunt hit shatters the frozen cells into crisp paper-ice flakes; an ice shard lodges and pins the paper to whatever is behind it", "lock_s": {"value": 4.0, "impl": true, "doc": "הבסטיארי הקסום: קיפולית (קרח)"}},
+  "telekinesis": {"does": "crumples it into a ball: all folds lost, it cannot move; held it can be squeezed (it tears) or thrown as a light blunt ball (into fire, at a foe); released, the ball slowly opens into a creased sheet", "grip_s": {"value": [0.4, 1.0], "impl": true, "doc": "הבסטיארי הקסום: קיפולית (טלקינזיס: grip time to crumple, any form / the box)"}, "crumpled_s": {"value": 3.0, "impl": true, "doc": "הבסטיארי הקסום: קיפולית (טלקינזיס)"}, "open_s": {"value": 2.0, "impl": true, "doc": "הבסטיארי הקסום: קיפולית (טלקינזיס: the ball opens to a sheet)"}},
+  "blades": {"does": "slits it: a cut is never blunt, so it tears through every ply it crosses (marked as a tear, never a crease) and lodges in the torn plies as solid matter; a bolt through a crane's wing brings the crane down; enough torn cells make a crane or frog fold into the box", "beat": "a blade tears, it does not crumple (integration default, open for design)"}
+ },
+
+ "spell_forms": {
+  "bolt": {"does": "the precise answer to the crane (lead it; a torn wing brings it down) and to the knot; a frog jinks it, a box bounces chunks and holds shards in its plies"},
+  "burst": {"does": "the answer to the frog and the sheet (instant, nothing to read); it cannot reach a crane at 2.5 m and up; it shoves a box tumbling"},
+  "wall": {"does": "a frog cannot clear a 1.9 m wall and goes round; a crane flies over it; a crane diving through a fire wall catches; an air wall opens whatever crosses it"},
+  "beam": {"does": "tracks a crane in the air (follows the camera at up to 120 deg/s): a fire beam catches it in 0.15 s; a held beam on the box only chars its outer plies"},
+  "rune": {"does": "the frog lands on runes (each landing is a contact); the crane never touches the floor; a box tumbles over them"}
+ },
+
+ "death": {
+  "leaves": "the page falls limp: a torn, holed, burnt page on the floor (a light breakable prop: it can still burn and tear); the rune turns from gold to grey ink; burnt: ash flakes and the charred knot; crumpled: a crumpled paper ball; in a trial the page lifts after page_fly_s and flies into the wizard's bestiary book",
+  "page_fly_s": {"value": 2.0, "impl": true, "doc": "הבסטיארי הקסום: קיפולית (מוות)"},
+  "ash_flakes": {"value": [12, 24], "impl": true, "doc": "הבסטיארי הקסום: קיפולית (מוות: real pieces, local, capped, sleeping)"}
+ },
+
+ "sounds": {
+  "style": "L1 game-crisp (docs/style/sound_style.md): built from CC0 real recordings of paper (folds, flaps, tears, crumples, burning) then stylized, or our own synthesis; no ElevenLabs; short, dry, chunky; every source in art/CREDITS.md",
+  "fold": "four quick crisp crease snaps, one per step",
+  "wing": "papery flaps at the beat rate",
+  "dive": "a rising paper flutter ending in a sharp slice",
+  "hop": "a soft paper slap and a crinkle on landing",
+  "tumble": "a dense thud per 90-degree step (a solid block, never a hollow box)",
+  "snap": "a loud paper clap",
+  "unfold": "a big sail whump and flutter",
+  "burn": "a fast crackle with a curling hiss",
+  "crumple": "a dense crinkle squeeze",
+  "tear": "a short rip",
+  "death": "a page settling, and a low breath as the rune fades"
+ },
+
+ "trial": {
+  "spawn": "a page tears itself out of a lectern book and folds into a crane in front of the player (the spawn telegraph)",
+  "room_count": {"value": [1, 2], "impl": true, "doc": "הבסטיארי הקסום: קיפולית (מבחן: Foldlings per room in chapter 1)"}
+ },
+
+ "pvp": {
+  "summoned": "a Beasts summon (DESIGN: עש סמלים, קיפוליות, נחש רונות): one summon cast = one Foldling; it counts once toward the caps and toward duel.max_summons; it reads only its caster's foes' glyphs, with the same read delay; it vanishes when its caster falls; Mental drives it off",
+  "counts_as": {"value": 1, "doc": "סיכוני איזון: זימון יתר"},
+  "cap_per_wizard_key": "creature.cap_per_wizard",
+  "cap_arena_key": "creature.cap_arena",
+  "burning": "Beasts + fire (DESIGN \"חיות ואש\"): a burning Foldling that is not consumed for burning_s and drops burning paper scraps every 0.5 m of its path (they can catch a robe), then burns out",
+  "burning_s": {"value": 8.0, "impl": true, "doc": "אינטראקציות חדשות: חיות ואש (קיפולית בוערת שמשאירה שובל אש)"},
+  "fair": "it answers only what a human foe can see (the drawn trace), never faster than read_delay_s, one answer per refold cooldown; its cut never severs and its pushes are staggers; air, fire and a feint always beat it"
+ }
+}

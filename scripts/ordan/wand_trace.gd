@@ -35,10 +35,43 @@ var halo: MeshInstance3D
 var sparks: CPUParticles3D
 var _core_mat: ShaderMaterial
 var _halo_mat: ShaderMaterial
+var _ink_mat: ShaderMaterial
 var _wizard: Wizard
 var _offset := Vector3.ZERO      # the glyph's centre from his trunk at the lock (it walks with him while drawn)
 var _min_step := 1.5
 var centre_px := Vector2.ZERO     # the glyph's middle on the screen so far (px from the crosshair), eased: it is kept centred
+var shrink := -1.0                # >= 0: the released glyph is shrinking into the wand's tip (a charged spell), this far (0..1)
+var _shrink_from := Transform3D()
+
+# UV.x is cumulative path length in metres. Both light passes and the dark
+# deposit share this edge. It stays fixed on the line when the pen moves.
+const BLOT_MASK := """
+uniform vec3 ink_blot = vec3(0.0);
+float stain(vec2 uv) {
+	if (ink_blot.x <= 0.0) { return 0.0; }
+	float t = uv.x / ink_blot.x;
+	float width = mix(ink_blot.y, ink_blot.z, fract(floor(t) * 0.618034));
+	float edge = abs(fract(t) - 0.5) * ink_blot.x;
+	float taper = 1.0 - 0.23 * pow(abs(uv.y * 2.0 - 1.0), 3.0);
+	return (1.0 - smoothstep(-0.003, 0.003, edge - width * taper * 0.5)) * smoothstep(0.0, 0.006, width);
+}
+"""
+
+# Additive ribbons alone can only reveal the background. A mix pass puts
+# opaque blue-black pigment in the gap even against a bright stone floor.
+const INK_SHADER := """
+shader_type spatial;
+render_mode unshaded, blend_mix, cull_disabled, depth_draw_never, shadows_disabled, fog_disabled;
+uniform vec4 pigment : source_color;
+uniform float fade = 1.0;
+""" + BLOT_MASK + """
+void fragment() {
+	float rim = abs(UV.y * 2.0 - 1.0);
+	float gloss = 1.0 - smoothstep(0.0, 0.18, abs(UV.y - 0.21));
+	ALBEDO = pigment.rgb * (1.0 + gloss * 3.0);
+	ALPHA = stain(UV) * (1.0 - smoothstep(0.7, 1.0, rim)) * fade;
+}
+"""
 
 const SHADER := """
 shader_type spatial;
@@ -49,6 +82,7 @@ uniform float fade = 1.0;
 uniform float soft = 1.0;
 uniform float hot = 0.0;
 uniform float sat = 1.0;
+""" + BLOT_MASK + """
 varying vec3 part_col;
 void vertex() {
 	part_col = COLOR.rgb;
@@ -62,10 +96,12 @@ void fragment() {
 	vec3 cs = pow(max(part_col, vec3(0.0)), vec3(sat));
 	float m = max(max(cs.r, cs.g), max(cs.b, 0.02));
 	ALBEDO = cs * tint.rgb * energy / sqrt(m) + vec3(hot) * pow(clamp(across, 0.0, 1.0), 8.0);
+	a *= 1.0 - stain(UV);
 	ALPHA = clamp(a * tint.a * fade, 0.0, 1.0);
 }
 """
 static var _shader: Shader
+static var _ink_shader: Shader
 
 
 ## A trace for `w`'s stroke, locked on `lock`: the plane set about a metre in front of his wand's tip, facing the point.
@@ -260,7 +296,33 @@ func release() -> void:
 		sparks.emitting = false
 
 
+## Draw-then-aim (DESIGN "צייר, ואז כוון": "הסמל מתכווץ אל הקצה והופך לכדור זוהר בצבע האסכולה"): the released glyph,
+## in its final colours, is drawn into `w`'s wand tip over trace.shrink_s (it eases in, accelerating into the tip),
+## shrinking to nothing as it arrives; the orb there is the VFX's (ChargeView). It is freed when it is in.
+func shrink_into(w: Wizard) -> void:
+	_wizard = w
+	released = true
+	shrink = 0.0
+	_shrink_from = global_transform
+	if sparks != null:
+		sparks.emitting = false
+
+
+func _shrink_step(dt: float) -> void:
+	shrink = minf(1.0, shrink + dt / maxf(0.01, Tuning.f("trace.shrink_s")))
+	var k := shrink * shrink   # (eases in: it accelerates into the tip)
+	var tip := _wizard.tip() if _wizard != null and is_instance_valid(_wizard) else _shrink_from.origin
+	var b := _shrink_from.basis.orthonormalized().scaled(Vector3.ONE * maxf(1.0 - k, 0.001))
+	global_transform = Transform3D(b, _shrink_from.origin.lerp(tip, k))
+	if shrink >= 1.0:
+		fade = 0.0
+		queue_free()
+
+
 func _process(dt: float) -> void:
+	if shrink >= 0.0:
+		_shrink_step(dt)
+		return
 	if flash_k > 0.0:
 		flash_k = maxf(0.0, flash_k - dt / maxf(0.01, Tuning.f("trace.comma_flash_s")))
 		_apply()
@@ -334,6 +396,29 @@ func _build_nodes() -> void:
 	_apply()
 
 
+## Ink interrupts the light along the ribbon's arc length. The original pen
+## samples stay intact for the recognizer, which applies the accuracy penalty.
+func set_ink_blot(blot: Vector3, pigment: Color) -> void:
+	if _core_mat == null:
+		return
+	_core_mat.set_shader_parameter("ink_blot", blot)
+	_halo_mat.set_shader_parameter("ink_blot", blot)
+	if blot.x <= 0.0:
+		_core_mat.next_pass = null
+		return
+	if _ink_mat == null:
+		if _ink_shader == null:
+			_ink_shader = Shader.new()
+			_ink_shader.code = INK_SHADER
+		_ink_mat = ShaderMaterial.new()
+		_ink_mat.shader = _ink_shader
+		_ink_mat.render_priority = 1
+		_ink_mat.set_shader_parameter("pigment", pigment)
+	if _core_mat.next_pass == null:
+		_core_mat.next_pass = _ink_mat
+	_ink_mat.set_shader_parameter("ink_blot", blot)
+
+
 func _apply() -> void:
 	if _core_mat == null:
 		return
@@ -341,6 +426,8 @@ func _apply() -> void:
 	_core_mat.set_shader_parameter("tint", Color(1.0, 1.0, 1.0, 1.0))
 	_core_mat.set_shader_parameter("energy", e)
 	_core_mat.set_shader_parameter("fade", fade)
+	if _ink_mat != null:
+		_ink_mat.set_shader_parameter("fade", fade)
 	_core_mat.set_shader_parameter("soft", 0.6 + Tuning.f("trace.head_hit_blur_soft") * blur)
 	_core_mat.set_shader_parameter("sat", Tuning.f("trace.saturation"))
 	_halo_mat.set_shader_parameter("sat", Tuning.f("trace.saturation"))
@@ -364,6 +451,7 @@ static func ribbon(points: Array, half_w: float, colors: PackedColorArray = Pack
 	var uvs := PackedVector2Array()
 	var cols := PackedColorArray()
 	var idx := PackedInt32Array()
+	var u := 0.0
 	for i in n:
 		var p: Vector3 = points[i]
 		var d_in := (p - (points[i - 1] as Vector3)) if i > 0 else ((points[1] as Vector3) - p)
@@ -378,7 +466,8 @@ static func ribbon(points: Array, half_w: float, colors: PackedColorArray = Pack
 		var off := Vector3(miter.x, miter.y, 0.0) * half_w * len_k
 		verts.append(p - off)
 		verts.append(p + off)
-		var u := float(i) / float(n - 1)
+		if i > 0:
+			u += d_in.length()
 		uvs.append(Vector2(u, 0.0))
 		uvs.append(Vector2(u, 1.0))
 		var c := colors[i] if i < colors.size() else Color.WHITE

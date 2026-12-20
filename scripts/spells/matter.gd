@@ -67,15 +67,18 @@ func all_fighters() -> Array:
 
 func _physics_process(dt: float) -> void:
 	var t0 := Time.get_ticks_usec()
+	var eaten := {"removed": []}
 	for f in all_fighters():
 		var fi: Fighter = f
 		if not is_instance_valid(fi):
 			continue
 		if _any_spots(fi):
-			Fire.tick(fi, dt, true)
+			# (What the burn and the frostbite eat away falls as crumbs, never vanishes: HitChips.crumbs.)
+			(eaten.removed as Array).append_array(Fire.tick(fi, dt, true).get("removed", []))
 			fire_ticks += 1
 		if fi.stone_n > 0:
 			Stone.tick(fi, dt)
+	HitChips.crumbs(eaten, dt)
 	ticks += 1
 	var every := maxi(1, Tuning.i("matter.tick_every"))
 	if ticks % every == 0:
@@ -132,6 +135,7 @@ func wet_part(part: VoxelPart, amount: float) -> void:
 ## The fire (and acid) on a part put out at once (Throwables.douse, throwables.gd:2042: the flames already in the air go
 ## with it, what burned cools to char). True when anything was burning.
 static func douse_part(p: VoxelPart) -> bool:
+	ClothLayer.douse(p)   # (the fire on his cloth there goes out too)
 	if p.spots.is_empty():
 		return false
 	var keep: Array = p.spots.filter(func(s): return s.kind != "fire" and s.kind != "acid")

@@ -1,14 +1,34 @@
 class_name OrdanHud
 extends CanvasLayer
-## The duel's HUD (docs/DESIGN.md "מאנה, ריכוז וסיכון"; docs/style/style_guide.html): two slim bars in the bottom-left
-## corner, NO TEXT and no health bar ("אין פס חיים": the body shows the wounds). Not Wrecksmith's Hud.
-##   mana   the longer, thicker bar: a saturated arcane blue (hud.mana_hex) that glows (magic is the only saturated thing);
-##          what a cast took stays pale for hud.ghost_s, then drains away, so the price is seen; while it refills its
-##          leading edge is lit
-##   focus  the thinner bar under it, candle gold (hud.focus_hex); below focus.low_tremor_below it trembles (the line
-##          shakes too: "ריכוז נמוך מוסיף רעידה")
-## Both on a dark night-blue plate with a thin brass rim; sized for a 900-high screen and scaled with the viewport.
-## Reads a ManaPool (its owner's, the player's Caster).
+## The player's HUD (docs/DESIGN.md "ממשק", "מאנה, ריכוז וסיכון"; docs/style/hud_hub.md part A). No health bar, ever ("אין
+## פס חיים": the body shows the wounds); only what the player cannot read from the world. Not Wrecksmith's Hud.
+## v1 (the academy, the trials, the practice yard: phase 2): two slim bars in the bottom-left corner, NO TEXT:
+##   mana   the longer, thicker bar: a saturated arcane blue (hud.mana_hex) that glows; what a cast took stays pale for
+##          hud.ghost_s, then drains away; while it refills its leading edge is lit
+##   focus  the thinner bar under it, candle gold (hud.focus_hex); below focus.low_tremor_below it trembles
+## v2 (a duel: bind_duel; hud_hub.md B11 step 1): NO FOCUS BAR (the line's tremor and the breath say focus). One ink family
+## (hud.ink over the dark rim hud.rim), no plates, no frames; every element fades in over hud.fade_in_s, holds while its
+## value changes and fades out over hud.fade_out_s from hud.linger_s after its last change (A2); nothing in the centre box
+## (hud.centre_box) but the crosshair / reticle (package A's); a calm frame holds at most hud.calm_max elements:
+##   the mana QUILL      bottom left, only while mana is not full, while drawing (the COST PREVIEW once the trace took its
+##                       colour: Caster.preview; a cost past what he has is a HATCHED debt segment left of zero) and when
+##                       low (under hud.low_mana its end pulses in value at hud.low_pulse_hz)
+##   the WARD ARC        above the quill's left end, 4 segments, only when not full (DuelWard.state): broken = shattered,
+##                       then refilling; the final test = the sealed mark
+##   the DASH DIAMONDS   above the quill's right end, two, only after a dash (DuelDodge.state): spent = outline, refilling
+##                       = filled from the bottom
+##   the DUEL DIAL       top centre at hud.dial_alpha: the ring empties clockwise over the round, the final test's notch,
+##                       two pips each side (left you, right the foe); full and with numerals the last hud.dial_bright_s
+##                       before the final test and before the end; x hud.dial_start at a round's start; at a round's end
+##                       it moves down and grows (hud.round_end_dial) while the rest fades out (hud.fade_s)
+##   the DAMAGE CRESCENT on the screen's edge toward the foe, only when he was more than hud.dmg_offview_deg off the view
+##   CAPTIONS            (Loc, 16 languages) your own spell's name for a discovery, a mixture, a backfire or the first
+##                       casts (SpellLabel.caption_kind; never a name over the foe), "That form has no power in a duel
+##                       yet." (Caster.refused), the final test's line in a player's first matches, the round and the foe's
+##                       name at the bow, the bow prompt, the time-out verdict (the world cannot show who lost fewer
+##                       voxels), "Round drawn", and Victory / Defeat / Draw. Wrapped, never cut.
+## It reads only: the Caster (pool, preview), DuelWard.state(), DuelDodge.state(), DuelMatch (phase, clock, score), the
+## player's Fighter.hit_taken and the round's verdict. It writes nothing.
 
 var pool: ManaPool
 var bars: Control
@@ -16,6 +36,29 @@ var shown := {"mana": 0.0, "focus": 0.0}      # the value drawn (eased a little)
 var ghost := {"mana": 0.0, "focus": 0.0}      # the pale mark of what was just taken
 var ghost_t := {"mana": 0.0, "focus": 0.0}    # how long the ghost has waited
 var t := 0.0
+
+# v2 (the duel)
+var v2 := false
+var duel: DuelMatch
+var slot := 0
+var caster: Caster
+var alpha := {"quill": 0.0, "ward": 0.0, "dash": 0.0}   # each fading element's opacity now
+var last_change := {"quill": -1e9, "ward": -1e9, "dash": -1e9}
+var crescent_t := -1e9                 # when the damage crescent was last struck
+var crescent_ang := 0.0                # its direction round the screen (0: ahead/top, +: clockwise)
+var caption: Label                     # one caption line (the spell's name, the refusal, the final test, the verdict...)
+var word: Label                        # Victory / Defeat / Draw
+var foe_label: Label                   # the foe's name under the dial's right pips (the bow)
+var prompt: Label                      # "Bow (click)"
+var caption_until := -1.0
+var word_until := -1.0
+var foe_until := -1.0
+var caption_kind := ""                 # what the caption says now: "spell", "refused", "final_test", "verdict", "round"
+var _pending_caption := {}             # {text, at}: the spell's caption waits hud.caption_s[0] after the release
+var _seen := {}                        # combinations cast cleanly (SpellLabel.caption_kind)
+var _prev := {}                        # the values each element showed last tick (change detection)
+var _start_t := -1e9                   # the round's start (the dial's scale)
+var _end_t := -1e9                     # the round's end (the fade, the dial's move)
 
 
 ## The HUD for `p` (a Caster's pool), under `parent`.
@@ -38,6 +81,60 @@ static func attach(parent: Node, p: ManaPool) -> OrdanHud:
 	return h
 
 
+## The HUD's ink (cream) and the dark soft rim under it (hud_hub.md A2 rule 6).
+static func ink(a := 1.0) -> Color:
+	var c := Tuning.arr("hud.ink")
+	return Color(float(c[0]), float(c[1]), float(c[2]), a)
+
+
+static func rim(a := -1.0) -> Color:
+	var c := Tuning.arr("hud.rim")
+	return Color(float(c[0]), float(c[1]), float(c[2]), float(c[3]) if a < 0.0 else a)
+
+
+## v2: the duel's HUD for `m`'s duellist in `slot_` (the player's).
+func bind_duel(m: DuelMatch, slot_ := 0) -> void:
+	v2 = true
+	duel = m
+	slot = slot_
+	caster = m.casters[slot_]
+	if caster != null:
+		pool = caster.pool
+		caster.cast.connect(_on_cast)
+		if caster.has_signal("refused"):
+			caster.connect("refused", _on_refused)
+	var w := m.wizard(slot_)
+	if w != null and w.f != null:
+		w.f.hit_taken.connect(_on_hit)
+	m.phase_changed.connect(_on_phase)
+	m.round_ended.connect(_on_round_ended)
+	m.match_ended.connect(_on_match_ended)
+	caption = _label("Caption", Tuning.f("hud.caption_px"))
+	word = _label("Word", Tuning.f("hud.word_px"))
+	foe_label = _label("FoeName", Tuning.f("hud.caption_px"))
+	prompt = _label("BowPrompt", Tuning.f("hud.caption_px"))
+	for l: Label in [caption, word, foe_label, prompt]:
+		l.visible = false
+	_on_phase(m.phase, m.round_i)
+
+
+func _label(n: String, px: float) -> Label:
+	var l := Label.new()
+	l.name = n
+	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	l.add_theme_font_override("font", OrdanFonts.name_font(Loc.code()))
+	l.add_theme_font_size_override("font_size", int(round(px * _k())))
+	l.add_theme_constant_override("outline_size", int(Tuning.f("hud.outline_px")))
+	l.add_theme_color_override("font_color", ink())
+	l.add_theme_color_override("font_outline_color", rim(Tuning.f("hud.scrim_a")))
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART   # (never cut: wrap; Thai and CJK break by the TextServer's rules)
+	l.text_overrun_behavior = TextServer.OVERRUN_NO_TRIMMING
+	add_child(l)
+	return l
+
+
 func _value(k: String) -> float:
 	if pool == null:
 		return 0.0
@@ -48,7 +145,20 @@ func _max(k: String) -> float:
 	return Tuning.f("mana.max" if k == "mana" else "focus.max")
 
 
+func _vs() -> Vector2:
+	return bars.get_viewport_rect().size if bars != null and bars.is_inside_tree() else Vector2(1600, 900)
+
+
+func _k() -> float:
+	return _vs().y / 900.0
+
+
 func _process(dt: float) -> void:
+	tick(dt)
+
+
+## One HUD step of `dt` seconds (the tests drive it by hand).
+func tick(dt: float) -> void:
 	t += dt
 	for k: String in ["mana", "focus"]:
 		var v := clampf(_value(k), 0.0, _max(k))
@@ -60,12 +170,246 @@ func _process(dt: float) -> void:
 			ghost_t[k] = float(ghost_t[k]) + dt
 			if float(ghost_t[k]) > Tuning.f("hud.ghost_s"):
 				ghost[k] = maxf(v, float(ghost[k]) - _max(k) * dt * 1.5)
+	if v2:
+		_tick_v2(dt)
 	bars.queue_redraw()
 
 
-## The bars' screen rectangles (tests, probes): {"mana": Rect2, "focus": Rect2}.
+# ------------------------------------------------------------------------------------------------ v2: states
+
+func _ward() -> DuelWard:
+	return DuelWard.of(duel.wizard(slot)) if duel != null else null
+
+
+func _dodge() -> DuelDodge:
+	var w := duel.wizard(slot) if duel != null else null
+	return DuelDodge.of_fighter(w.f) if w != null else null
+
+
+func _tick_v2(dt: float) -> void:
+	if duel == null or not is_instance_valid(duel):
+		return
+	# the quill: not full, drawing (the cost preview), low
+	var mana := float(shown["mana"])
+	var prev_mana := float(_prev.get("mana", mana))
+	var pv: Dictionary = caster.preview if caster != null and is_instance_valid(caster) else {}
+	_fade("quill", mana < _max("mana") - 0.01 or not pv.is_empty() or mana < Tuning.f("hud.low_mana") or absf(mana - prev_mana) > 1e-4, dt)
+	_prev["mana"] = mana
+	# the Ward arc: not full, broken, sealed
+	var wd := _ward()
+	var ws: Dictionary = wd.state() if wd != null else {}
+	_fade("ward", not ws.is_empty() and (float(ws.hp) < float(ws.max) - 0.01 or float(ws.broken_left_s) > 0.0 or bool(ws.sealed)), dt)
+	# the dash diamonds: only after a dash (a charge spent, refilling)
+	var dd := _dodge()
+	var ds: Dictionary = dd.state() if dd != null else {}
+	_fade("dash", not ds.is_empty() and int(ds.charges) < int(ds["max"]), dt)
+	# captions
+	if not _pending_caption.is_empty() and t >= float(_pending_caption.at):
+		_show_caption(String(_pending_caption.text), "spell", float((Tuning.arr("hud.caption_s"))[1]))
+		_pending_caption = {}
+	caption.visible = t < caption_until
+	word.visible = t < word_until
+	foe_label.visible = t < foe_until and duel.phase == "bow"
+	prompt.visible = duel.phase == "bow" and not bool(duel.bowed[slot])
+	_place_labels()
+
+
+## An element that fades (hud_hub.md A2 rule 3): in over hud.fade_in_s, held while `active` (changing), out over
+## hud.fade_out_s from hud.linger_s after its last change.
+func _fade(e: String, active: bool, dt: float) -> void:
+	if active:
+		last_change[e] = t
+	var hold := t - float(last_change[e]) <= Tuning.f("hud.linger_s")
+	var a := float(alpha[e])
+	if hold:
+		a = minf(1.0, a + dt / maxf(1e-3, Tuning.f("hud.fade_in_s")))
+	else:
+		a = maxf(0.0, a - dt / maxf(1e-3, Tuning.f("hud.fade_out_s")))
+	alpha[e] = a
+
+
+## The round's end fades the self cluster out (hud.fade_s); 1 while the round is fought.
+func _end_k() -> float:
+	if duel == null or (duel.phase != "over" and duel.phase != "match_over"):
+		return 1.0
+	return clampf(1.0 - (t - _end_t) / maxf(1e-3, Tuning.f("hud.fade_s")), 0.0, 1.0)
+
+
+func _on_phase(p: String, round_i: int) -> void:
+	match p:
+		"bow":
+			_start_t = t
+			_end_t = -1e9
+			_show_caption(Loc.t("Round %d") % round_i, "round", Tuning.f("hud.foe_name_s"))
+			foe_label.text = Loc.t(duel.foe_name())
+			foe_until = t + Tuning.f("hud.foe_name_s")
+			prompt.text = Loc.t("Bow (click)")
+		"final_test":
+			if duel.first_matches:
+				_show_caption(Loc.t("Final test: Wards are sealed, mana flows twice as fast."), "final_test", Tuning.f("hud.final_caption_s"))
+		"over", "match_over":
+			if _end_t < 0.0:
+				_end_t = t
+
+
+## The verdict the world cannot show: the time-out's (who lost fewer voxels) and a drawn round.
+func _on_round_ended(info: Dictionary) -> void:
+	_end_t = t
+	_pending_caption = {}
+	caption_until = t
+	var v := verdict_of(info, slot)
+	if v != "":
+		_show_caption(Loc.t(v), "verdict", Tuning.f("hud.verdict_s"))
+
+
+## The English verdict line for a round's `info` as `slot_` sees it ("" when the world says it: a body out).
+static func verdict_of(info: Dictionary, slot_: int) -> String:
+	var c := String(info.get("cause", ""))
+	var w := int(info.get("winner_slot", -1))
+	if c == "time":
+		return "Time. You were wounded less." if w == slot_ else "Time. Your foe was wounded less."
+	if c == "draw":
+		return "Time. Equal wounds: a draw."
+	if w < 0:
+		return "Round drawn"
+	return ""
+
+
+## The match's word as `slot_` sees it.
+static func word_of(winner: int, slot_: int) -> String:
+	if winner < 0:
+		return "Draw"
+	return "Victory" if winner == slot_ else "Defeat"
+
+
+func _on_match_ended(winner: int, score: Array) -> void:
+	word.text = Loc.t(word_of(winner, slot))
+	# The caption can award the last round to one wizard while the match is tied.
+	if winner < 0 and score[slot] > 0:
+		word.text += "   %d – %d" % [score[slot], score[1 - slot]]
+	word_until = t + Tuning.f("duel.match_end_s")
+	# A drawn last round can still give one player the match on score.
+	# Say which result is the draw, using the existing localized line.
+	if winner >= 0 and duel != null and duel.last.get("cause", "") == "draw":
+		_show_caption(Loc.t("Round drawn"), "verdict", Tuning.f("duel.match_end_s"))
+
+
+func _on_cast(ev: CastEvent) -> void:
+	var kind := SpellLabel.caption_kind(ev, _seen)
+	if kind != "" and ev.name_local != "":
+		_pending_caption = {"text": ev.name_local, "at": t + float((Tuning.arr("hud.caption_s"))[0])}
+
+
+func _on_refused(_ev: CastEvent) -> void:
+	_show_caption(Loc.t("That form has no power in a duel yet."), "refused", Tuning.f("hud.verdict_s"))
+
+
+## A blow on the player: the crescent toward the foe, only when he was off the view.
+func _on_hit(_f: Fighter, _res: Dictionary) -> void:
+	var me := duel.wizard(slot) if duel != null else null
+	var foe := duel.wizard(1 - slot) if duel != null else null
+	var cam: Variant = duel.cams[slot] if duel != null else null
+	if me == null or foe == null or me.f == null or foe.f == null or not (cam is MagisterCam):
+		return
+	var d := foe.f.torso.global_position - me.f.torso.global_position
+	var fwd := (cam as MagisterCam).flat_forward()
+	var ang := atan2(fwd.cross(Vector3(d.x, 0.0, d.z).normalized()).y, fwd.dot(Vector3(d.x, 0.0, d.z).normalized()))
+	if absf(rad_to_deg(ang)) > Tuning.f("hud.dmg_offview_deg"):
+		crescent_t = t
+		crescent_ang = -ang
+
+
+func _show_caption(text: String, kind: String, life: float) -> void:
+	caption.text = text
+	caption_kind = kind
+	caption_until = t + life
+	caption.visible = true
+	_place_labels()
+
+
+## What the caption says now ("" when none shows).
+func caption_text() -> String:
+	return caption.text if caption != null and t < caption_until else ""
+
+
+func _place_labels() -> void:
+	var vs := _vs()
+	var k := _k()
+	var mw := vs.x * Tuning.f("hud.caption_max_w_frac")
+	var lines := Tuning.f("hud.caption_max_lines")
+	var dial := _dial_centre()
+	var r := Tuning.f("hud.dial_r_px") * k
+	var cap_h := Tuning.f("hud.caption_px") * k * 1.4 * lines
+	if caption_kind == "spell" or caption_kind == "refused":
+		# 15 % above the self cluster (A5)
+		var q := _quill_rect()
+		caption.position = Vector2(q.position.x, q.position.y - vs.y * Tuning.f("hud.caption_above_frac") - cap_h)
+		caption.size = Vector2(mw, cap_h)
+		caption.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	else:
+		caption.position = Vector2(vs.x * 0.5 - mw * 0.5, dial.y + r * 2.6)
+		caption.size = Vector2(mw, cap_h)
+		caption.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	var wh := Tuning.f("hud.word_px") * k * 1.5
+	word.size = Vector2(mw, wh)
+	word.position = Vector2(vs.x * 0.5 - mw * 0.5, vs.y * Tuning.f("hud.word_y_frac") - wh * 0.5)
+	# Reserve the word's line as soon as the last round is decided. A time
+	# verdict then stays below it from the slow-motion beat to the fade.
+	if caption_kind == "verdict" and (word.visible or (duel != null and duel.decided)):
+		caption.position.y = word.get_rect().end.y
+	foe_label.size = Vector2(mw * 0.5, cap_h * 0.5)
+	foe_label.position = Vector2(dial.x + r * 1.5, dial.y + r * 1.4)
+	foe_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	prompt.size = Vector2(mw, cap_h)
+	prompt.position = Vector2(vs.x * 0.5 - mw * 0.5, vs.y * Tuning.f("hud.prompt_y_frac"))
+
+
+# ------------------------------------------------------------------------------------------------ v2: what is seen
+
+## The elements on the screen now (the calm budget, A2 rule 1): "crosshair" (package A's, always), "dial", "quill",
+## "ward", "dash", "crescent", "caption", "word", "foe", "prompt".
+func visible_elements() -> Array:
+	var out := ["crosshair"]
+	if not v2:
+		return out + ["mana", "focus"]
+	out.append("dial")
+	var ek := _end_k()
+	for e: String in ["quill", "ward", "dash"]:
+		if float(alpha[e]) * ek > 0.01:
+			out.append(e)
+	if _crescent_a() > 0.01:
+		out.append("crescent")
+	for pair: Array in [["caption", caption], ["word", word], ["foe", foe_label], ["prompt", prompt]]:
+		if pair[1] != null and (pair[1] as Label).visible and (pair[1] as Label).text != "":
+			out.append(pair[0])
+	return out
+
+
+## The screen rectangles of the elements (tests, probes). v1: {"mana", "focus"}; v2: one per element in visible_elements.
 func rects() -> Dictionary:
-	var vs := bars.get_viewport_rect().size if bars.is_inside_tree() else Vector2(1600, 900)
+	if not v2:
+		return _rects_v1()
+	var k := _k()
+	var q := _quill_rect()
+	var r := Tuning.f("hud.ward_arc_r_px") * k
+	var dp := Tuning.f("hud.dash_px") * k
+	var dc := _dial_centre()
+	var dr := Tuning.f("hud.dial_r_px") * k * _dial_scale()
+	var dw := Tuning.f("hud.dial_w_px") * k * _dial_scale()
+	var out := {"quill": q.grow(2.0 * k),
+		"ward": Rect2(Vector2(q.position.x, q.position.y - Tuning.f("hud.cluster_gap_px") * k - 2.0 * r), Vector2(2.0 * r, 2.0 * r)),
+		"dash": Rect2(Vector2(q.end.x - 3.0 * dp, q.position.y - Tuning.f("hud.cluster_gap_px") * k - dp), Vector2(3.0 * dp, dp)),
+		"dial": Rect2(dc - Vector2(dw * 0.5, dr), Vector2(dw, 2.0 * dr))}
+	var cr := Tuning.f("hud.crescent_px") * k
+	out["crescent"] = Rect2(_crescent_at() - Vector2(cr, cr) * 0.5, Vector2(cr, cr))
+	for pair: Array in [["caption", caption], ["word", word], ["foe", foe_label], ["prompt", prompt]]:
+		if pair[1] != null:
+			out[pair[0]] = (pair[1] as Label).get_global_rect()
+	return out
+
+
+func _rects_v1() -> Dictionary:
+	var vs := _vs()
 	var k := vs.y / 900.0
 	var w := Tuning.f("hud.width_px") * k
 	var mh := Tuning.f("hud.mana_h_px") * k
@@ -77,15 +421,86 @@ func rects() -> Dictionary:
 	return {"mana": mana_r, "focus": focus_r}
 
 
+func _quill_rect() -> Rect2:
+	var vs := _vs()
+	var k := _k()
+	var qs := Tuning.arr("hud.quill_px")
+	var mg := Tuning.arr("hud.self_margin_px")
+	var w := float(qs[0]) * k
+	var h := float(qs[1]) * k
+	return Rect2(float(mg[0]) * k, vs.y - float(mg[1]) * k - h, w, h)
+
+
+## The dial's scale now: x hud.dial_start[0] for hud.dial_start[1] s at a round's start; x hud.round_end_dial[1] at its end.
+func _dial_scale() -> float:
+	if duel != null and (duel.phase == "over" or duel.phase == "match_over"):
+		var u := clampf((t - _end_t) / maxf(1e-3, Tuning.f("hud.fade_s")), 0.0, 1.0)
+		return lerpf(1.0, float(Tuning.arr("hud.round_end_dial")[1]), u)
+	var ds := Tuning.arr("hud.dial_start")
+	if t - _start_t < float(ds[1]):
+		return float(ds[0])
+	return 1.0
+
+
+func _dial_centre() -> Vector2:
+	var vs := _vs()
+	var y := vs.y * Tuning.f("hud.dial_top_frac")
+	if duel != null and (duel.phase == "over" or duel.phase == "match_over"):
+		var u := clampf((t - _end_t) / maxf(1e-3, Tuning.f("hud.fade_s")), 0.0, 1.0)
+		y = lerpf(y, vs.y * float(Tuning.arr("hud.round_end_dial")[0]), u)
+	return Vector2(vs.x * 0.5, y)
+
+
+## The dial's opacity: hud.dial_alpha, full the last hud.dial_bright_s before the final test and before the end.
+func dial_alpha() -> float:
+	return 1.0 if dial_numeral() >= 0 or (duel != null and duel.phase in ["over", "match_over"]) else Tuning.f("hud.dial_alpha")
+
+
+## The numeral inside the dial (seconds to the final test or to the end, in their last hud.dial_bright_s), -1 none.
+func dial_numeral() -> int:
+	if duel == null or not (duel.phase == "fight" or duel.phase == "final_test"):
+		return -1
+	var b := Tuning.f("hud.dial_bright_s")
+	var to_ft := duel.final_test_at_s() - duel.clock
+	if duel.phase == "fight" and to_ft > 0.0 and to_ft <= b:
+		return int(ceil(to_ft))
+	var to_end := duel.round_s() - duel.clock
+	if to_end > 0.0 and to_end <= b:
+		return int(ceil(to_end))
+	return -1
+
+
+func _crescent_a() -> float:
+	var life := Tuning.f("hud.dmg_crescent_s")
+	var age := t - crescent_t
+	return clampf(1.0 - age / maxf(1e-3, life), 0.0, 1.0) if age >= 0.0 and age < life else 0.0
+
+
+## The crescent's place on the screen's edge band toward crescent_ang.
+func _crescent_at() -> Vector2:
+	var vs := _vs()
+	var band := Tuning.f("hud.edge_band")
+	var c := vs * 0.5
+	var d := Vector2(sin(crescent_ang), -cos(crescent_ang))
+	var half := vs * (0.5 - band * 0.5)
+	var s := minf(half.x / maxf(1e-3, absf(d.x)), half.y / maxf(1e-3, absf(d.y)))
+	return c + d * s
+
+
+# ------------------------------------------------------------------------------------------------ drawing
+
 static func _hex(key: String, a := 1.0) -> Color:
 	var c := Color.hex((Tuning.i(key) << 8) | 0xff)
 	return Color(c.r, c.g, c.b, a)
 
 
 func _draw_bars() -> void:
+	if v2:
+		_draw_v2()
+		return
 	if pool == null:
 		return
-	var rs := rects()
+	var rs := _rects_v1()
 	var k := bars.get_viewport_rect().size.y / 900.0
 	_bar(rs["mana"], "mana", _hex("hud.mana_hex"), k)
 	var fr: Rect2 = rs["focus"]
@@ -120,3 +535,166 @@ func _bar(r: Rect2, key: String, c: Color, k: float) -> void:
 	if key == "mana" and pool.time >= pool.last_cast_time + Tuning.f("mana.regen_delay_s") and u < 1.0 and not pool.ward_up:
 		var ex := r.position.x + r.size.x * u
 		bars.draw_rect(Rect2(Vector2(ex - 2.0 * k, r.position.y - 1.0 * k), Vector2(3.0 * k, r.size.y + 2.0 * k)), Color(c.lerp(Color.WHITE, 0.7), 0.9))
+
+
+func _draw_v2() -> void:
+	if duel == null or not is_instance_valid(duel):
+		return
+	var k := _k()
+	var ek := _end_k()
+	_draw_quill(k, float(alpha["quill"]) * ek)
+	_draw_ward(k, float(alpha["ward"]) * ek)
+	_draw_dash(k, float(alpha["dash"]) * ek)
+	_draw_dial(k)
+	var ca := _crescent_a()
+	if ca > 0.0:
+		var at := _crescent_at()
+		var r := Tuning.f("hud.crescent_px") * k * 0.5
+		var a0 := crescent_ang - PI * 0.5 - 0.6
+		bars.draw_arc(at, r, a0, a0 + 1.2, 16, rim(0.55 * ca), 6.0 * k, true)
+		bars.draw_arc(at, r, a0, a0 + 1.2, 16, Color(_hex("hud.crescent_rim_hex"), 0.8 * ca), 2.0 * k, true)
+
+
+func _draw_quill(k: float, a: float) -> void:
+	if a <= 0.0 or pool == null:
+		return
+	var q := _quill_rect()
+	var mx := _max("mana")
+	var u := clampf(float(shown["mana"]) / mx, 0.0, 1.0)
+	var g := clampf(float(ghost["mana"]) / mx, 0.0, 1.0)
+	var c := _hex("hud.mana_hex")
+	var y := q.get_center().y
+	var th := q.size.y
+	# the soft dark shadow under the whole quill (no plate, no frame)
+	bars.draw_line(Vector2(q.position.x, y), Vector2(q.end.x, y), rim(0.55 * a), th + 4.0 * k, true)
+	if g > u:
+		bars.draw_line(Vector2(q.position.x + q.size.x * u, y), Vector2(q.position.x + q.size.x * g, y), Color(c.lerp(Color.WHITE, 0.6), 0.45 * a), th, true)
+	var pv: Dictionary = caster.preview if caster != null and is_instance_valid(caster) else {}
+	var cost := float(pv.get("cost", 0.0)) / mx
+	var debt := float(pv.get("debt", 0.0)) / mx
+	var end_a := a
+	if float(shown["mana"]) < Tuning.f("hud.low_mana"):
+		end_a = a * lerpf(0.45, 1.0, 0.5 + 0.5 * sin(TAU * Tuning.f("hud.low_pulse_hz") * t))
+	if u > 0.0:
+		bars.draw_line(Vector2(q.position.x, y), Vector2(q.position.x + q.size.x * u, y), Color(c, a), th, true)
+		bars.draw_circle(Vector2(q.position.x + q.size.x * u, y), th * 0.5, Color(c.lerp(Color.WHITE, 0.3), end_a))
+	if cost > 0.0:
+		# the cost preview: a pale segment at the end of the fill; a perfect cast glints white
+		var from := maxf(0.0, u - cost)
+		bars.draw_line(Vector2(q.position.x + q.size.x * from, y), Vector2(q.position.x + q.size.x * u, y), Color(ink(), 0.75 * a), th, true)
+		if bool(pv.get("perfect", false)):
+			bars.draw_circle(Vector2(q.position.x + q.size.x * from, y), th, Color(1, 1, 1, 0.9 * a))
+	if debt > 0.0:
+		# the debt: hatched, left of zero, past the quill's start ("this will cut your arm")
+		var x0 := q.position.x - q.size.x * debt
+		var step := 4.0 * k
+		var x := x0
+		while x < q.position.x:
+			bars.draw_line(Vector2(x, y + th), Vector2(minf(x + th * 2.0, q.position.x), y - th), Color(_hex("hud.debt_hex"), a), maxf(1.0, k), true)
+			x += step
+
+
+func _draw_ward(k: float, a: float) -> void:
+	var wd := _ward()
+	if a <= 0.0 or wd == null:
+		return
+	var st := wd.state()
+	var rr := rects()
+	var box: Rect2 = rr["ward"]
+	var c := box.position + Vector2(box.size.x, box.size.y)   # the arc's centre: its quarter opens up and to the right of it
+	var r := box.size.x * 0.5
+	c = Vector2(box.position.x + r, box.end.y)
+	var n := Tuning.i("hud.ward_segments")
+	var lit := int(ceil(clampf(float(st.hp) / maxf(1.0, float(st["max"])), 0.0, 1.0) * n - 1e-4))
+	var broken := float(st.broken_left_s) > 0.0
+	for i in n:
+		var a0 := PI + (PI * 0.5) * float(i) / n + 0.06
+		var a1 := PI + (PI * 0.5) * float(i + 1) / n - 0.06
+		var off := Vector2.ZERO
+		var col := ink(a)
+		if broken:
+			off = Vector2(cos((a0 + a1) * 0.5), sin((a0 + a1) * 0.5)) * 2.5 * k
+			col = rim(0.8 * a)
+		elif i >= lit:
+			col = ink(0.2 * a)
+		bars.draw_arc(c + off, r, a0, a1, 6, rim(0.55 * a), 4.0 * k, true)
+		bars.draw_arc(c + off, r, a0, a1, 6, col, 2.0 * k, true)
+	if bool(st.sealed):
+		# the sealed mark: a bar through the arc
+		bars.draw_line(c + Vector2(-r * 1.1, -r * 0.2), c + Vector2(r * 0.2, -r * 1.1), rim(0.6 * a), 4.0 * k, true)
+		bars.draw_line(c + Vector2(-r * 1.1, -r * 0.2), c + Vector2(r * 0.2, -r * 1.1), Color(_hex("hud.seal_hex"), a), 2.0 * k, true)
+
+
+func _draw_dash(k: float, a: float) -> void:
+	var dd := _dodge()
+	if a <= 0.0 or dd == null:
+		return
+	var st := dd.state()
+	var box: Rect2 = rects()["dash"]
+	var s := box.size.y
+	var refill: Array = st.refill
+	for i in int(st["max"]):
+		var cx := box.position.x + s * 0.5 + float(i) * s * 1.5
+		var cy := box.get_center().y
+		var pts := PackedVector2Array([Vector2(cx, cy - s * 0.5), Vector2(cx + s * 0.5, cy), Vector2(cx, cy + s * 0.5), Vector2(cx - s * 0.5, cy), Vector2(cx, cy - s * 0.5)])
+		bars.draw_polyline(pts, rim(0.55 * a), 3.0 * k, true)
+		bars.draw_polyline(pts, ink(a), 1.4 * k, true)
+		var spent := int(st["max"]) - int(st.charges)
+		var full := 1.0
+		if i >= int(st.charges):
+			var ri := i - int(st.charges)
+			full = float(refill[ri]) if ri < refill.size() and spent > 0 else 0.0
+		if full > 0.0:
+			var h := s * full
+			var y0 := cy + s * 0.5 - h
+			# filled from the bottom: the diamond clipped at the fill line
+			var poly := PackedVector2Array()
+			for p: Vector2 in [Vector2(cx, cy - s * 0.5), Vector2(cx + s * 0.5, cy), Vector2(cx, cy + s * 0.5), Vector2(cx - s * 0.5, cy)]:
+				poly.append(Vector2(p.x, maxf(p.y, y0)))
+			bars.draw_colored_polygon(poly, ink(0.85 * a))
+
+
+func _draw_dial(k: float) -> void:
+	var c := _dial_centre()
+	var sc := _dial_scale()
+	var r := Tuning.f("hud.dial_r_px") * k * sc
+	var a := dial_alpha()
+	var left := clampf(duel.time_left() / maxf(1e-3, duel.round_s()), 0.0, 1.0) if duel.phase != "bow" else 1.0
+	var top := -PI * 0.5
+	bars.draw_arc(c, r, 0.0, TAU, 32, rim(0.55 * a), 4.0 * k, true)
+	if left > 0.0:
+		# empties clockwise: what is left runs from the hand's place on to the top
+		bars.draw_arc(c, r, top + TAU * (1.0 - left), top + TAU, 32, ink(a), 2.0 * k, true)
+	var nf := duel.final_test_at_s() / maxf(1e-3, duel.round_s())
+	var na := top + TAU * nf
+	var nd := Vector2(cos(na), sin(na))
+	var notch_c := ink(a) if duel.phase != "fight" or duel.final_test_at_s() - duel.clock > Tuning.f("hud.dial_bright_s") else Color(_hex("hud.seal_hex"), a)
+	bars.draw_line(c + nd * (r - 4.0 * k), c + nd * (r + 4.0 * k), notch_c, 2.0 * k, true)
+	if duel.phase == "final_test":
+		# hatched ring: the final test is on
+		for i in 12:
+			var ha := top + TAU * float(i) / 12.0
+			var hd := Vector2(cos(ha), sin(ha))
+			bars.draw_line(c + hd * (r - 2.0 * k), c + hd * (r + 2.0 * k), ink(0.6 * a), 1.0 * k, true)
+	# the pips: you on the left, the foe on the right
+	var n := duel.rounds_to_win()
+	var pr := Tuning.f("hud.pip_px") * k * sc
+	for side in 2:
+		var who := slot if side == 0 else 1 - slot
+		var sgn := -1.0 if side == 0 else 1.0
+		for i in n:
+			var p := c + Vector2(sgn * (r + pr * 3.0 + float(i) * pr * 3.0), 0.0)
+			bars.draw_circle(p, pr + 1.5 * k, rim(0.55 * a))
+			if i < int(duel.score[who]):
+				bars.draw_circle(p, pr, ink(a))
+			else:
+				bars.draw_arc(p, pr, 0.0, TAU, 12, ink(a), 1.2 * k, true)
+	var num := dial_numeral()
+	if num >= 0:
+		var f := OrdanFonts.name_font("en")
+		var fs := int(round(Tuning.f("hud.numeral_px") * k))
+		var s := str(num)
+		var sz := f.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, fs)
+		var at := c + Vector2(-sz.x * 0.5, sz.y * 0.32)
+		bars.draw_string_outline(f, at, s, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, 4, rim(0.7))
+		bars.draw_string(f, at, s, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, ink())

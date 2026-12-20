@@ -1,0 +1,354 @@
+{
+ "The Great Hall": [
+  "scripts/ordan/maps/academy_hub.gd:436"
+ ],
+ "The Library": [
+  "scripts/ordan/maps/academy_hub.gd:349",
+  "scripts/ordan/maps/academy_hub.gd:567"
+ ],
+ "The Lab Tower": [
+  "scripts/ordan/maps/academy_hub.gd:350",
+  "scripts/ordan/maps/academy_hub.gd:607"
+ ],
+ "The Wand House": [
+  "scripts/ordan/maps/academy_hub.gd:643"
+ ],
+ "The Practice Yard": [
+  "scripts/ordan/maps/academy_hub.gd:667"
+ ],
+ "The Tower of the Elements": [
+  "scripts/ordan/maps/academy_hub.gd:40"
+ ],
+ "The Tower of Forces": [
+  "scripts/ordan/maps/academy_hub.gd:41"
+ ],
+ "The Tower of the Mind": [
+  "scripts/ordan/maps/academy_hub.gd:42"
+ ],
+ "The Tower of Life and Death": [
+  "scripts/ordan/maps/academy_hub.gd:43"
+ ],
+ "The Tower of the Arcane": [
+  "scripts/ordan/maps/academy_hub.gd:44"
+ ],
+ "Duel": [
+  "scripts/ordan/maps/academy_hub.gd:502"
+ ],
+ "Ranked duel": [
+  "scripts/ordan/maps/academy_hub.gd:503"
+ ],
+ "Training against the academy": [
+  "scripts/ordan/maps/academy_hub.gd:504"
+ ],
+ "Step onto the circle to join the queue.": [
+  "scripts/ordan/maps/academy_hub.gd:436",
+  "scripts/ordan/maps/academy_hub.gd:502",
+  "scripts/ordan/maps/academy_hub.gd:504"
+ ],
+ "Opens after the first lesson and ten duels won.": [
+  "scripts/ordan/maps/academy_hub.gd:503"
+ ],
+ "The spellbook, the lessons and the recordings of your duels.": [
+  "scripts/ordan/maps/academy_hub.gd:349"
+ ],
+ "Not open yet.": [
+  "scripts/ordan/maps/academy_hub.gd:291",
+  "scripts/ordan/maps/academy_hub.gd:350"
+ ],
+ "Cast freely. What breaks, the academy repairs.": [
+  "scripts/ordan/maps/academy_hub.gd:667"
+ ],
+ "Open the book": [
+  "scripts/ordan/maps/academy_hub.gd:582"
+ ],
+ "Close the book": [
+  "scripts/ordan/hub/hub_ui.gd:223"
+ ],
+ "Read": [
+  "scripts/ordan/hub/hub_spot.gd:62",
+  "scripts/ordan/hub/hub_spot.gd:65",
+  "scripts/ordan/maps/academy_hub.gd:283",
+  "scripts/ordan/maps/academy_hub.gd:291",
+  "scripts/ordan/maps/academy_hub.gd:522"
+ ],
+ "Enter the duel": [
+  "scripts/ordan/hub/academy_session.gd:118",
+  "scripts/ordan/maps/academy_hub.gd:519",
+  "scripts/ordan/maps/academy_hub.gd:897"
+ ],
+ "The Spellbook": [
+  "scripts/ordan/hub/hub_ui.gd:194"
+ ],
+ "Every glyph you learn is written here: its strokes, its endings, and the spells you made with it.": [
+  "scripts/ordan/hub/hub_ui.gd:194"
+ ],
+ "Your first page": [
+  "scripts/ordan/hub/hub_ui.gd:195"
+ ],
+ "The book fills as you learn. Begin in the library's first lesson, then try what you learnt in the practice yard.": [
+  "scripts/ordan/hub/hub_ui.gd:195"
+ ],
+ "Resume": [
+  "scripts/ordan/hub/academy_session.gd:162"
+ ],
+ "Settings": [
+  "scripts/ordan/hub/academy_session.gd:163"
+ ],
+ "Leave the queue": [
+  "scripts/ordan/hub/academy_session.gd:165"
+ ],
+ "Arrive in the court": [
+  "scripts/ordan/hub/academy_session.gd:192"
+ ],
+ "Arrive in the great hall": [
+  "scripts/ordan/hub/academy_session.gd:192"
+ ],
+ "Forfeit": [
+  "scripts/ordan/hub/academy_session.gd:169"
+ ],
+ "Forfeit the duel": [
+  "scripts/ordan/hub/academy_session.gd:179"
+ ],
+ "Quit": [
+  "scripts/ordan/hub/academy_session.gd:170"
+ ],
+ "Language": [
+  "scripts/ordan/hub/academy_session.gd:172"
+ ],
+ "Back": [
+  "scripts/ordan/hub/academy_session.gd:173",
+  "scripts/ordan/hub/academy_session.gd:177",
+  "scripts/ordan/hub/academy_session.gd:180",
+  "scripts/ordan/hub/hub_ui.gd:343"
+ ],
+ "Select": [
+  "scripts/ordan/hub/hub_ui.gd:343"
+ ],
+ "Start": [
+  "scripts/ordan/title/title_screen.gd:119"
+ ],
+ "Continue": [
+  "scripts/ordan/title/title_screen.gd:119"
+ ],
+ "Body": [
+  "scripts/ordan/look/look_maker.gd:23"
+ ],
+ "Face": [
+  "scripts/ordan/look/look_maker.gd:24"
+ ],
+ "Hair": [
+  "scripts/ordan/look/look_maker.gd:25"
+ ],
+ "Robe": [
+  "scripts/ordan/look/look_maker.gd:26"
+ ],
+ "Hat": [
+  "scripts/ordan/look/look_maker.gd:27"
+ ],
+ "Wand": [
+  "scripts/ordan/look/look_maker.gd:28"
+ ],
+ "Name": [
+  "scripts/ordan/look/look_maker.gd:29"
+ ],
+ "Frame": [
+  "scripts/ordan/look/look_maker.gd:23"
+ ],
+ "Skin": [
+  "scripts/ordan/look/look_maker.gd:23"
+ ],
+ "Eye colour": [
+  "scripts/ordan/look/look_maker.gd:24"
+ ],
+ "Hair colour": [
+  "scripts/ordan/look/look_maker.gd:25"
+ ],
+ "Beard colour": [
+  "scripts/ordan/look/look_maker.gd:25"
+ ],
+ "Trim": [
+  "scripts/ordan/look/look_maker.gd:26"
+ ],
+ "Lining": [
+  "scripts/ordan/look/look_maker.gd:26"
+ ],
+ "Sash": [
+  "scripts/ordan/look/look_maker.gd:26"
+ ],
+ "Boots": [
+  "scripts/ordan/look/look_maker.gd:26"
+ ],
+ "Hat colour": [
+  "scripts/ordan/look/look_maker.gd:27"
+ ],
+ "Band colour": [
+  "scripts/ordan/look/look_maker.gd:27"
+ ],
+ "Wood": [
+  "scripts/ordan/look/look_maker.gd:28"
+ ],
+ "Randomise": [
+  "scripts/ordan/look/look_maker.gd:142"
+ ],
+ "Undo": [
+  "scripts/ordan/look/look_maker.gd:142"
+ ],
+ "Apply": [
+  "scripts/ordan/look/look_maker.gd:142"
+ ],
+ "Cancel": [
+  "scripts/ordan/look/look_maker.gd:142"
+ ],
+ "Done": [
+  "scripts/ordan/look/look_maker.gd:142"
+ ],
+ "Presets": [
+  "scripts/ordan/look/look_maker.gd:541"
+ ],
+ "The Robing Room": [
+  "scripts/ordan/look/look_maker.gd:338",
+  "scripts/ordan/maps/academy_hub.gd:396"
+ ],
+ "You can change your look at any time in the Robing Room.": [
+  "scripts/ordan/look/look_maker.gd:4",
+  "scripts/ordan/look/look_maker.gd:380"
+ ],
+ "Leave without applying?": [
+  "scripts/ordan/look/look_maker.gd:46",
+  "scripts/ordan/look/look_maker.gd:267",
+  "scripts/ordan/look/look_maker.gd:598"
+ ],
+ "Yes": [
+  "scripts/ordan/look/look_maker.gd:602"
+ ],
+ "No": [
+  "scripts/ordan/look/look_maker.gd:602"
+ ],
+ "Leave the duel? It counts as a loss.": [
+  "scripts/ordan/hub/academy_session.gd:418"
+ ],
+ "Arrive where I left": [
+  "scripts/ordan/hub/academy_session.gd:427"
+ ],
+ "Change your look": [
+  "scripts/ordan/maps/academy_hub.gd:760"
+ ],
+ "Change your robe, your hat and your face. It costs nothing.": [
+  "scripts/ordan/maps/academy_hub.gd:396"
+ ],
+ "Lean": [
+  "data/wizard_options.json:47"
+ ],
+ "Soft": [
+  "data/wizard_options.json:52"
+ ],
+ "Spare": [
+  "data/wizard_options.json:57"
+ ],
+ "Young": [
+  "data/wizard_options.json:64"
+ ],
+ "Broad": [
+  "data/wizard_options.json:76"
+ ],
+ "Elder": [
+  "data/wizard_options.json:88"
+ ],
+ "Tall cone": [
+  "data/wizard_options.json:141"
+ ],
+ "Folded tip": [
+  "data/wizard_options.json:146"
+ ],
+ "Crooked": [
+  "data/wizard_options.json:151"
+ ],
+ "Apprentice": [
+  "data/wizard_options.json:630"
+ ],
+ "Scholar": [
+  "data/wizard_options.json:653",
+  "scripts/duel/duel_match.gd"
+ ],
+ "Old master": [
+  "data/wizard_options.json:676"
+ ],
+ "Duellist": [
+  "data/wizard_options.json:699"
+ ],
+ "Hermit": [
+  "data/wizard_options.json:722"
+ ],
+ "Quit to the title": [
+  "scripts/ordan/hub/academy_session.gd:402"
+ ],
+ "Witch": [
+  "data/wizard_options.json:745"
+ ],
+ "Long-haired": [
+  "data/wizard_options.json:100"
+ ],
+ "Braided": [
+  "data/wizard_options.json:113"
+ ],
+ "Silver-haired": [
+  "data/wizard_options.json:126"
+ ],
+ "Wide brim": [
+  "data/wizard_options.json:156"
+ ],
+ "Low crown": [
+  "data/wizard_options.json:161"
+ ],
+ "Long droop": [
+  "data/wizard_options.json:166"
+ ],
+ "Victory": [
+  "scripts/ordan/ordan_hud.gd"
+ ],
+ "Defeat": [
+  "scripts/ordan/ordan_hud.gd"
+ ],
+ "Draw": [
+  "scripts/ordan/ordan_hud.gd"
+ ],
+ "Round %d": [
+  "scripts/ordan/ordan_hud.gd"
+ ],
+ "Round drawn": [
+  "scripts/ordan/ordan_hud.gd"
+ ],
+ "Bow (click)": [
+  "scripts/ordan/ordan_hud.gd"
+ ],
+ "Time. You were wounded less.": [
+  "scripts/ordan/ordan_hud.gd"
+ ],
+ "Time. Your foe was wounded less.": [
+  "scripts/ordan/ordan_hud.gd"
+ ],
+ "Time. Equal wounds: a draw.": [
+  "scripts/ordan/ordan_hud.gd"
+ ],
+ "Final test: Wards are sealed, mana flows twice as fast.": [
+  "scripts/ordan/ordan_hud.gd"
+ ],
+ "That form has no power in a duel yet.": [
+  "scripts/ordan/ordan_hud.gd"
+ ],
+ "Initiate": [
+  "scripts/duel/duel_match.gd"
+ ],
+ "Student": [
+  "scripts/duel/duel_match.gd"
+ ],
+ "Magister": [
+  "scripts/duel/duel_match.gd"
+ ],
+ "Archmage": [
+  "scripts/duel/duel_match.gd"
+ ],
+ "Replay": [
+  "scripts/duel/duel_replay.gd"
+ ]
+}

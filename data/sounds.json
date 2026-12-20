@@ -1,0 +1,1317 @@
+{
+ "_about": "Every sound event of Ordan (scripts/ordan/sound_director.gd plays them; tests/data/test_sounds.gd checks them). files: paths under res://art/audio/ (one is picked per play by the sound's own RNG, never the same twice running); identities: the same per wizard identity (data/wizard_identities.json); db: level trim; db_jitter / pitch_jitter: per-play variation; bus: Voices / SFX / Ambience / Music (default_bus_layout.tres); space: 3d (an AudioStreamPlayer3D at the source, ref_m = the distance at which it plays at its own level, max_m = heard no farther) or 2d; max_instances / cooldown_s: how many at once and how soon again; status pending: a slot for a sound not made yet (the fallback event plays, or silence when fallback is null). Human voices (bus Voices) name their source: real recordings only, never AI or text-to-speech (CLAUDE.md, Sound sources).",
+ "buses": [
+  "Master",
+  "Voices",
+  "SFX",
+  "Ambience",
+  "Music"
+ ],
+ "voice_sources": {
+  "readers": {
+   "origin": "human_recording",
+   "made_by": "tools/build_wizard_voices.py (deterministic): syllables and breaths of real readers, re-sequenced and re-voiced (WORLD); no language survives",
+   "credits": "art/CREDITS.md, Wizard voices",
+   "repos": [
+    "rifs-is-free-speech/LibriVoxDansk@5d1059a6",
+    "vislupus/Bulgarian-TTS-dataset@8f321553",
+    "heitorchang/fleursdumal_librivox@81961cf3",
+    "readbeyond/aeneas@4d200a05"
+   ],
+   "licence": "public domain (LibriVox); LibriVoxDansk dataset CC0",
+   "note": "vislupus/Bulgarian-TTS-dataset is a set of LibriVox HUMAN readings collected to train speech synthesis: its audio is real readers, not synthesis output."
+  },
+  "performed": {
+   "origin": "human_recording",
+   "made_by": "tools/build_wizard_voices.py: performed takes moved to each wizard's register (Rubber Band, formants kept), held back",
+   "credits": "art/CREDITS.md, Wizard voices",
+   "repos": [
+    "lavenderdotpet/cc0-public-domain-sounds@f2b6264f",
+    "hoffspot/conquest@2720044b"
+   ],
+   "licence": "CC0 (Warfork male player voice; The Motion Monkey vocal pack; Freesound 218895 Halgrimm, 347337 aphexx_, 609482 Lashim)",
+   "note": "none of the takes Wrecksmith's men (man_light/mid/heavy) are made of."
+  }
+ },
+ "events": {
+  "cast.lock": {
+   "doc": "the direction locks (CasterInput.stroke_started): a dry tik at the wand",
+   "files": [
+    "sfx/cast_lock_1.wav",
+    "sfx/cast_lock_2.wav",
+    "sfx/cast_lock_3.wav"
+   ],
+   "bus": "SFX",
+   "space": "3d",
+   "db": 3.0,
+   "ref_m": 2.0,
+   "max_m": 30.0,
+   "max_instances": 2,
+   "cooldown_s": 0.05,
+   "status": "ready",
+   "pitch_jitter": 0.04,
+   "db_jitter": 1.5,
+   "loop": false
+  },
+  "cast.draw.core": {
+   "doc": "the drawing hum, body layer: pitch and level rise with the charge (sound.draw_*)",
+   "files": [
+    "sfx/cast_draw_core_loop.wav"
+   ],
+   "loop": true,
+   "bus": "SFX",
+   "space": "3d",
+   "db": 4.0,
+   "ref_m": 2.0,
+   "max_m": 30.0,
+   "max_instances": 4,
+   "cooldown_s": 0.0,
+   "pitch_jitter": 0.0,
+   "db_jitter": 0.0,
+   "status": "ready"
+  },
+  "cast.draw.shimmer": {
+   "doc": "the drawing hum, bright layer: comes in with the charge",
+   "files": [
+    "sfx/cast_draw_shimmer_loop.wav"
+   ],
+   "loop": true,
+   "bus": "SFX",
+   "space": "3d",
+   "db": 4.0,
+   "ref_m": 2.0,
+   "max_m": 30.0,
+   "max_instances": 4,
+   "cooldown_s": 0.0,
+   "pitch_jitter": 0.0,
+   "db_jitter": 0.0,
+   "status": "ready"
+  },
+  "cast.draw.air": {
+   "doc": "the drawing hum, air layer: follows the pen's speed",
+   "files": [
+    "sfx/cast_draw_air_loop.wav"
+   ],
+   "loop": true,
+   "bus": "SFX",
+   "space": "3d",
+   "db": 4.0,
+   "ref_m": 2.0,
+   "max_m": 25.0,
+   "max_instances": 4,
+   "cooldown_s": 0.0,
+   "pitch_jitter": 0.0,
+   "db_jitter": 0.0,
+   "status": "ready"
+  },
+  "cast.spark": {
+   "doc": "spark ticks at the pen while it moves",
+   "files": [
+    "sfx/cast_spark_1.wav",
+    "sfx/cast_spark_2.wav",
+    "sfx/cast_spark_3.wav",
+    "sfx/cast_spark_4.wav",
+    "sfx/cast_spark_5.wav",
+    "sfx/cast_spark_6.wav",
+    "sfx/cast_spark_7.wav",
+    "sfx/cast_spark_8.wav"
+   ],
+   "bus": "SFX",
+   "space": "3d",
+   "db": -8.0,
+   "ref_m": 1.5,
+   "max_m": 15.0,
+   "max_instances": 3,
+   "cooldown_s": 0.03,
+   "pitch_jitter": 0.08,
+   "status": "ready",
+   "db_jitter": 1.5,
+   "loop": false
+  },
+  "cast.release": {
+   "doc": "the stroke released: the neutral cast until the school sounds exist (spell.<school>.cast)",
+   "files": [
+    "sfx/cast_placeholder_cast_1.wav",
+    "sfx/cast_placeholder_cast_2.wav"
+   ],
+   "bus": "SFX",
+   "space": "3d",
+   "db": 0.0,
+   "ref_m": 3.0,
+   "max_m": 40.0,
+   "max_instances": 3,
+   "cooldown_s": 0.05,
+   "status": "ready",
+   "pitch_jitter": 0.04,
+   "db_jitter": 1.5,
+   "loop": false
+  },
+  "cast.cancel": {
+   "doc": "the stroke cancelled (middle button, Esc, the wand lost): the fizzle",
+   "files": [
+    "sfx/cast_cancel_1.wav",
+    "sfx/cast_cancel_2.wav",
+    "sfx/cast_cancel_3.wav"
+   ],
+   "bus": "SFX",
+   "space": "3d",
+   "db": 3.0,
+   "ref_m": 2.5,
+   "max_m": 30.0,
+   "max_instances": 2,
+   "cooldown_s": 0.1,
+   "status": "ready",
+   "pitch_jitter": 0.04,
+   "db_jitter": 1.5,
+   "loop": false
+  },
+  "cast.perfect": {
+   "doc": "a perfect cast (accuracy above quality.perfect_min): the clean bell",
+   "files": [
+    "sfx/cast_perfect_bell_1.wav",
+    "sfx/cast_perfect_bell_2.wav"
+   ],
+   "bus": "SFX",
+   "space": "3d",
+   "db": 0.0,
+   "ref_m": 4.0,
+   "max_m": 50.0,
+   "max_instances": 1,
+   "cooldown_s": 0.3,
+   "pitch_jitter": 0.0,
+   "status": "ready",
+   "db_jitter": 1.5,
+   "loop": false
+  },
+  "cast.misfire": {
+   "doc": "a crumble or a backfire",
+   "files": [
+    "sfx/cast_misfire_1.wav",
+    "sfx/cast_misfire_2.wav",
+    "sfx/cast_misfire_3.wav"
+   ],
+   "bus": "SFX",
+   "space": "3d",
+   "db": 0.0,
+   "ref_m": 3.0,
+   "max_m": 40.0,
+   "max_instances": 2,
+   "cooldown_s": 0.1,
+   "status": "ready",
+   "pitch_jitter": 0.04,
+   "db_jitter": 1.5,
+   "loop": false
+  },
+  "spell.placeholder.impact": {
+   "doc": "a spell lands (neutral, until spell.<school>.impact exist)",
+   "files": [
+    "sfx/cast_placeholder_impact_1.wav",
+    "sfx/cast_placeholder_impact_2.wav"
+   ],
+   "bus": "SFX",
+   "space": "3d",
+   "db": 0.0,
+   "ref_m": 4.0,
+   "max_m": 50.0,
+   "max_instances": 4,
+   "cooldown_s": 0.05,
+   "status": "ready",
+   "pitch_jitter": 0.04,
+   "db_jitter": 1.5,
+   "loop": false
+  },
+  "ward.hum": {
+   "doc": "the Ward held up (loop)",
+   "files": [
+    "sfx/cast_ward_hum_loop.wav"
+   ],
+   "loop": true,
+   "bus": "SFX",
+   "space": "3d",
+   "db": 0.0,
+   "ref_m": 2.5,
+   "max_m": 30.0,
+   "max_instances": 2,
+   "cooldown_s": 0.0,
+   "pitch_jitter": 0.0,
+   "db_jitter": 0.0,
+   "status": "ready"
+  },
+  "ward.crack": {
+   "doc": "a blow breaks through the Ward",
+   "files": [
+    "sfx/cast_ward_crack_1.wav",
+    "sfx/cast_ward_crack_2.wav",
+    "sfx/cast_ward_crack_3.wav"
+   ],
+   "bus": "SFX",
+   "space": "3d",
+   "db": 0.0,
+   "ref_m": 4.0,
+   "max_m": 40.0,
+   "max_instances": 2,
+   "cooldown_s": 0.1,
+   "status": "ready",
+   "pitch_jitter": 0.04,
+   "db_jitter": 1.5,
+   "loop": false
+  },
+  "spell.fire.cast": {
+   "doc": "the fire school's cast (one sound per school, docs: צליל לכל אסכולה)",
+   "status": "pending",
+   "planned": "ElevenLabs sound generation (paid plan) or our own synthesis; prompt and date into art/CREDITS.md",
+   "fallback": "cast.release",
+   "bus": "SFX",
+   "space": "3d"
+  },
+  "spell.fire.impact": {
+   "doc": "the fire school's impact",
+   "status": "pending",
+   "planned": "ElevenLabs sound generation (paid plan) or our own synthesis; prompt and date into art/CREDITS.md",
+   "fallback": "spell.placeholder.impact",
+   "bus": "SFX",
+   "space": "3d"
+  },
+  "spell.water.cast": {
+   "doc": "the water school's cast (one sound per school, docs: צליל לכל אסכולה)",
+   "status": "pending",
+   "planned": "ElevenLabs sound generation (paid plan) or our own synthesis; prompt and date into art/CREDITS.md",
+   "fallback": "cast.release",
+   "bus": "SFX",
+   "space": "3d"
+  },
+  "spell.water.impact": {
+   "doc": "the water school's impact",
+   "status": "pending",
+   "planned": "ElevenLabs sound generation (paid plan) or our own synthesis; prompt and date into art/CREDITS.md",
+   "fallback": "spell.placeholder.impact",
+   "bus": "SFX",
+   "space": "3d"
+  },
+  "spell.earth.cast": {
+   "doc": "the earth school's cast (one sound per school, docs: צליל לכל אסכולה)",
+   "status": "pending",
+   "planned": "ElevenLabs sound generation (paid plan) or our own synthesis; prompt and date into art/CREDITS.md",
+   "fallback": "cast.release",
+   "bus": "SFX",
+   "space": "3d"
+  },
+  "spell.earth.impact": {
+   "doc": "the earth school's impact",
+   "status": "pending",
+   "planned": "ElevenLabs sound generation (paid plan) or our own synthesis; prompt and date into art/CREDITS.md",
+   "fallback": "spell.placeholder.impact",
+   "bus": "SFX",
+   "space": "3d"
+  },
+  "spell.air.cast": {
+   "doc": "the air school's cast (one sound per school, docs: צליל לכל אסכולה)",
+   "status": "pending",
+   "planned": "ElevenLabs sound generation (paid plan) or our own synthesis; prompt and date into art/CREDITS.md",
+   "fallback": "cast.release",
+   "bus": "SFX",
+   "space": "3d"
+  },
+  "spell.air.impact": {
+   "doc": "the air school's impact",
+   "status": "pending",
+   "planned": "ElevenLabs sound generation (paid plan) or our own synthesis; prompt and date into art/CREDITS.md",
+   "fallback": "spell.placeholder.impact",
+   "bus": "SFX",
+   "space": "3d"
+  },
+  "spell.ice.cast": {
+   "doc": "the ice school's cast (one sound per school, docs: צליל לכל אסכולה)",
+   "status": "pending",
+   "planned": "ElevenLabs sound generation (paid plan) or our own synthesis; prompt and date into art/CREDITS.md",
+   "fallback": "cast.release",
+   "bus": "SFX",
+   "space": "3d"
+  },
+  "spell.ice.impact": {
+   "doc": "the ice school's impact",
+   "status": "pending",
+   "planned": "ElevenLabs sound generation (paid plan) or our own synthesis; prompt and date into art/CREDITS.md",
+   "fallback": "spell.placeholder.impact",
+   "bus": "SFX",
+   "space": "3d"
+  },
+  "spell.telekinesis.cast": {
+   "doc": "the telekinesis school's cast (one sound per school, docs: צליל לכל אסכולה)",
+   "status": "pending",
+   "planned": "ElevenLabs sound generation (paid plan) or our own synthesis; prompt and date into art/CREDITS.md",
+   "fallback": "cast.release",
+   "bus": "SFX",
+   "space": "3d"
+  },
+  "spell.telekinesis.impact": {
+   "doc": "the telekinesis school's impact",
+   "status": "pending",
+   "planned": "ElevenLabs sound generation (paid plan) or our own synthesis; prompt and date into art/CREDITS.md",
+   "fallback": "spell.placeholder.impact",
+   "bus": "SFX",
+   "space": "3d"
+  },
+  "cast.held": {
+   "doc": "a drawn spell held charged at the wand tip before it is fired (draw, then aim)",
+   "status": "pending",
+   "planned": "our own synthesis (a held version of the draw hum)",
+   "fallback": null,
+   "bus": "SFX",
+   "space": "3d"
+  },
+  "voice.breath_in": {
+   "doc": "a quiet breath in as he locks, before the murmur",
+   "identities": {
+    "adept": [
+     "wizard_voices/adept_breath_in_01.ogg",
+     "wizard_voices/adept_breath_in_02.ogg",
+     "wizard_voices/adept_breath_in_04.ogg"
+    ],
+    "scholar": [
+     "wizard_voices/scholar_breath_in_01.ogg",
+     "wizard_voices/scholar_breath_in_03.ogg",
+     "wizard_voices/scholar_breath_in_04.ogg",
+     "wizard_voices/scholar_breath_in_05.ogg"
+    ],
+    "master": [
+     "wizard_voices/master_breath_in_01.ogg",
+     "wizard_voices/master_breath_in_02.ogg",
+     "wizard_voices/master_breath_in_03.ogg",
+     "wizard_voices/master_breath_in_04.ogg",
+     "wizard_voices/master_breath_in_05.ogg"
+    ]
+   },
+   "source": "readers",
+   "db": -2.0,
+   "ref_m": 2.0,
+   "cooldown_s": 0.4,
+   "bus": "Voices",
+   "space": "3d",
+   "max_m": 25.0,
+   "max_instances": 1,
+   "status": "ready",
+   "pitch_jitter": 0.04,
+   "db_jitter": 1.5,
+   "loop": false
+  },
+  "voice.mumble": {
+   "doc": "the wordless murmur under his breath while he draws (phrases strung by SoundDirector)",
+   "identities": {
+    "adept": [
+     "wizard_voices/adept_mumble_01.ogg",
+     "wizard_voices/adept_mumble_02.ogg",
+     "wizard_voices/adept_mumble_03.ogg",
+     "wizard_voices/adept_mumble_04.ogg",
+     "wizard_voices/adept_mumble_05.ogg",
+     "wizard_voices/adept_mumble_06.ogg",
+     "wizard_voices/adept_mumble_07.ogg",
+     "wizard_voices/adept_mumble_08.ogg",
+     "wizard_voices/adept_mumble_09.ogg",
+     "wizard_voices/adept_mumble_10.ogg",
+     "wizard_voices/adept_mumble_11.ogg",
+     "wizard_voices/adept_mumble_12.ogg",
+     "wizard_voices/adept_mumble_13.ogg",
+     "wizard_voices/adept_mumble_14.ogg",
+     "wizard_voices/adept_mumble_15.ogg",
+     "wizard_voices/adept_mumble_16.ogg"
+    ],
+    "scholar": [
+     "wizard_voices/scholar_mumble_01.ogg",
+     "wizard_voices/scholar_mumble_02.ogg",
+     "wizard_voices/scholar_mumble_03.ogg",
+     "wizard_voices/scholar_mumble_04.ogg",
+     "wizard_voices/scholar_mumble_05.ogg",
+     "wizard_voices/scholar_mumble_06.ogg",
+     "wizard_voices/scholar_mumble_07.ogg",
+     "wizard_voices/scholar_mumble_08.ogg",
+     "wizard_voices/scholar_mumble_09.ogg",
+     "wizard_voices/scholar_mumble_10.ogg",
+     "wizard_voices/scholar_mumble_11.ogg",
+     "wizard_voices/scholar_mumble_12.ogg",
+     "wizard_voices/scholar_mumble_13.ogg",
+     "wizard_voices/scholar_mumble_14.ogg",
+     "wizard_voices/scholar_mumble_15.ogg",
+     "wizard_voices/scholar_mumble_16.ogg"
+    ],
+    "master": [
+     "wizard_voices/master_mumble_01.ogg",
+     "wizard_voices/master_mumble_02.ogg",
+     "wizard_voices/master_mumble_03.ogg",
+     "wizard_voices/master_mumble_04.ogg",
+     "wizard_voices/master_mumble_05.ogg",
+     "wizard_voices/master_mumble_06.ogg",
+     "wizard_voices/master_mumble_07.ogg",
+     "wizard_voices/master_mumble_08.ogg",
+     "wizard_voices/master_mumble_09.ogg",
+     "wizard_voices/master_mumble_10.ogg",
+     "wizard_voices/master_mumble_11.ogg",
+     "wizard_voices/master_mumble_12.ogg",
+     "wizard_voices/master_mumble_13.ogg",
+     "wizard_voices/master_mumble_14.ogg",
+     "wizard_voices/master_mumble_15.ogg",
+     "wizard_voices/master_mumble_16.ogg"
+    ]
+   },
+   "source": "readers",
+   "db": 3.0,
+   "ref_m": 2.0,
+   "cooldown_s": 0.0,
+   "pitch_jitter": 0.015,
+   "db_jitter": 0.5,
+   "bus": "Voices",
+   "space": "3d",
+   "max_m": 25.0,
+   "max_instances": 1,
+   "status": "ready",
+   "loop": false
+  },
+  "voice.mumble_charged": {
+   "doc": "the murmur, pressed: used once the intensity passes voice.mumble_charged_from",
+   "identities": {
+    "adept": [
+     "wizard_voices/adept_mumble_charged_01.ogg",
+     "wizard_voices/adept_mumble_charged_02.ogg",
+     "wizard_voices/adept_mumble_charged_03.ogg",
+     "wizard_voices/adept_mumble_charged_04.ogg",
+     "wizard_voices/adept_mumble_charged_05.ogg",
+     "wizard_voices/adept_mumble_charged_06.ogg",
+     "wizard_voices/adept_mumble_charged_07.ogg",
+     "wizard_voices/adept_mumble_charged_08.ogg"
+    ],
+    "scholar": [
+     "wizard_voices/scholar_mumble_charged_01.ogg",
+     "wizard_voices/scholar_mumble_charged_02.ogg",
+     "wizard_voices/scholar_mumble_charged_03.ogg",
+     "wizard_voices/scholar_mumble_charged_04.ogg",
+     "wizard_voices/scholar_mumble_charged_05.ogg",
+     "wizard_voices/scholar_mumble_charged_06.ogg",
+     "wizard_voices/scholar_mumble_charged_07.ogg",
+     "wizard_voices/scholar_mumble_charged_08.ogg"
+    ],
+    "master": [
+     "wizard_voices/master_mumble_charged_01.ogg",
+     "wizard_voices/master_mumble_charged_02.ogg",
+     "wizard_voices/master_mumble_charged_03.ogg",
+     "wizard_voices/master_mumble_charged_04.ogg",
+     "wizard_voices/master_mumble_charged_05.ogg",
+     "wizard_voices/master_mumble_charged_06.ogg",
+     "wizard_voices/master_mumble_charged_07.ogg",
+     "wizard_voices/master_mumble_charged_08.ogg"
+    ]
+   },
+   "source": "readers",
+   "db": 2.0,
+   "ref_m": 2.0,
+   "cooldown_s": 0.0,
+   "pitch_jitter": 0.015,
+   "db_jitter": 0.5,
+   "bus": "Voices",
+   "space": "3d",
+   "max_m": 25.0,
+   "max_instances": 1,
+   "status": "ready",
+   "loop": false
+  },
+  "voice.release_breath": {
+   "doc": "the soft breath out at the release",
+   "identities": {
+    "adept": [
+     "wizard_voices/adept_release_breath_01.ogg",
+     "wizard_voices/adept_release_breath_02.ogg",
+     "wizard_voices/adept_release_breath_03.ogg",
+     "wizard_voices/adept_release_breath_04.ogg"
+    ],
+    "scholar": [
+     "wizard_voices/scholar_release_breath_01.ogg",
+     "wizard_voices/scholar_release_breath_02.ogg",
+     "wizard_voices/scholar_release_breath_03.ogg",
+     "wizard_voices/scholar_release_breath_04.ogg"
+    ],
+    "master": [
+     "wizard_voices/master_release_breath_01.ogg",
+     "wizard_voices/master_release_breath_02.ogg",
+     "wizard_voices/master_release_breath_03.ogg",
+     "wizard_voices/master_release_breath_04.ogg"
+    ]
+   },
+   "source": "readers",
+   "db": 0.0,
+   "ref_m": 2.0,
+   "cooldown_s": 0.2,
+   "bus": "Voices",
+   "space": "3d",
+   "max_m": 25.0,
+   "max_instances": 1,
+   "status": "ready",
+   "pitch_jitter": 0.04,
+   "db_jitter": 1.5,
+   "loop": false
+  },
+  "voice.exhale_small": {
+   "doc": "an effort breathed out (small)",
+   "identities": {
+    "adept": [
+     "wizard_voices/adept_exhale_small_01.ogg",
+     "wizard_voices/adept_exhale_small_02.ogg",
+     "wizard_voices/adept_exhale_small_03.ogg",
+     "wizard_voices/adept_exhale_small_04.ogg"
+    ],
+    "scholar": [
+     "wizard_voices/scholar_exhale_small_01.ogg",
+     "wizard_voices/scholar_exhale_small_02.ogg",
+     "wizard_voices/scholar_exhale_small_03.ogg",
+     "wizard_voices/scholar_exhale_small_04.ogg"
+    ],
+    "master": [
+     "wizard_voices/master_exhale_small_01.ogg",
+     "wizard_voices/master_exhale_small_02.ogg",
+     "wizard_voices/master_exhale_small_03.ogg",
+     "wizard_voices/master_exhale_small_04.ogg"
+    ]
+   },
+   "source": "readers",
+   "db": -6.0,
+   "ref_m": 2.0,
+   "cooldown_s": 0.25,
+   "bus": "Voices",
+   "space": "3d",
+   "max_m": 25.0,
+   "max_instances": 1,
+   "status": "ready",
+   "pitch_jitter": 0.04,
+   "db_jitter": 1.5,
+   "loop": false
+  },
+  "voice.exhale_medium": {
+   "doc": "an effort breathed out (medium)",
+   "identities": {
+    "adept": [
+     "wizard_voices/adept_exhale_medium_01.ogg",
+     "wizard_voices/adept_exhale_medium_02.ogg",
+     "wizard_voices/adept_exhale_medium_03.ogg",
+     "wizard_voices/adept_exhale_medium_04.ogg"
+    ],
+    "scholar": [
+     "wizard_voices/scholar_exhale_medium_01.ogg",
+     "wizard_voices/scholar_exhale_medium_02.ogg",
+     "wizard_voices/scholar_exhale_medium_03.ogg",
+     "wizard_voices/scholar_exhale_medium_04.ogg"
+    ],
+    "master": [
+     "wizard_voices/master_exhale_medium_01.ogg",
+     "wizard_voices/master_exhale_medium_02.ogg",
+     "wizard_voices/master_exhale_medium_03.ogg",
+     "wizard_voices/master_exhale_medium_04.ogg"
+    ]
+   },
+   "source": "readers",
+   "db": -8.0,
+   "ref_m": 2.0,
+   "cooldown_s": 0.25,
+   "bus": "Voices",
+   "space": "3d",
+   "max_m": 25.0,
+   "max_instances": 1,
+   "status": "ready",
+   "pitch_jitter": 0.04,
+   "db_jitter": 1.5,
+   "loop": false
+  },
+  "voice.exhale_large": {
+   "doc": "an effort breathed out (large)",
+   "identities": {
+    "adept": [
+     "wizard_voices/adept_exhale_large_01.ogg",
+     "wizard_voices/adept_exhale_large_02.ogg",
+     "wizard_voices/adept_exhale_large_03.ogg",
+     "wizard_voices/adept_exhale_large_04.ogg"
+    ],
+    "scholar": [
+     "wizard_voices/scholar_exhale_large_01.ogg",
+     "wizard_voices/scholar_exhale_large_02.ogg",
+     "wizard_voices/scholar_exhale_large_03.ogg",
+     "wizard_voices/scholar_exhale_large_04.ogg"
+    ],
+    "master": [
+     "wizard_voices/master_exhale_large_01.ogg",
+     "wizard_voices/master_exhale_large_02.ogg",
+     "wizard_voices/master_exhale_large_03.ogg",
+     "wizard_voices/master_exhale_large_04.ogg"
+    ]
+   },
+   "source": "readers",
+   "db": -9.0,
+   "ref_m": 2.0,
+   "cooldown_s": 0.25,
+   "bus": "Voices",
+   "space": "3d",
+   "max_m": 25.0,
+   "max_instances": 1,
+   "status": "ready",
+   "pitch_jitter": 0.04,
+   "db_jitter": 1.5,
+   "loop": false
+  },
+  "voice.strain": {
+   "doc": "the strain of holding a Beam (loop)",
+   "identities": {
+    "adept": [
+     "wizard_voices/adept_strain_loop_01.ogg",
+     "wizard_voices/adept_strain_loop_02.ogg",
+     "wizard_voices/adept_strain_loop_03.ogg"
+    ],
+    "scholar": [
+     "wizard_voices/scholar_strain_loop_01.ogg",
+     "wizard_voices/scholar_strain_loop_02.ogg",
+     "wizard_voices/scholar_strain_loop_03.ogg"
+    ],
+    "master": [
+     "wizard_voices/master_strain_loop_01.ogg",
+     "wizard_voices/master_strain_loop_02.ogg",
+     "wizard_voices/master_strain_loop_03.ogg"
+    ]
+   },
+   "loop": true,
+   "source": "readers",
+   "db": -4.0,
+   "ref_m": 2.0,
+   "cooldown_s": 0.0,
+   "pitch_jitter": 0.0,
+   "db_jitter": 0.0,
+   "bus": "Voices",
+   "space": "3d",
+   "max_m": 25.0,
+   "max_instances": 1,
+   "status": "ready"
+  },
+  "voice.pant": {
+   "doc": "out of breath (loop): low focus, after a run",
+   "identities": {
+    "adept": [
+     "wizard_voices/adept_pant_loop_01.ogg",
+     "wizard_voices/adept_pant_loop_02.ogg",
+     "wizard_voices/adept_pant_loop_03.ogg"
+    ],
+    "scholar": [
+     "wizard_voices/scholar_pant_loop_01.ogg",
+     "wizard_voices/scholar_pant_loop_02.ogg",
+     "wizard_voices/scholar_pant_loop_03.ogg"
+    ],
+    "master": [
+     "wizard_voices/master_pant_loop_01.ogg",
+     "wizard_voices/master_pant_loop_02.ogg",
+     "wizard_voices/master_pant_loop_03.ogg"
+    ]
+   },
+   "loop": true,
+   "source": "performed",
+   "db": -6.0,
+   "ref_m": 2.0,
+   "cooldown_s": 0.0,
+   "pitch_jitter": 0.0,
+   "db_jitter": 0.0,
+   "bus": "Voices",
+   "space": "3d",
+   "max_m": 25.0,
+   "max_instances": 1,
+   "status": "ready"
+  },
+  "voice.pain_light": {
+   "doc": "a light blow taken: a held-back grunt",
+   "identities": {
+    "adept": [
+     "wizard_voices/adept_pain_light_01.ogg",
+     "wizard_voices/adept_pain_light_02.ogg",
+     "wizard_voices/adept_pain_light_03.ogg",
+     "wizard_voices/adept_pain_light_04.ogg"
+    ],
+    "scholar": [
+     "wizard_voices/scholar_pain_light_01.ogg",
+     "wizard_voices/scholar_pain_light_02.ogg",
+     "wizard_voices/scholar_pain_light_03.ogg",
+     "wizard_voices/scholar_pain_light_04.ogg"
+    ],
+    "master": [
+     "wizard_voices/master_pain_light_01.ogg",
+     "wizard_voices/master_pain_light_02.ogg",
+     "wizard_voices/master_pain_light_03.ogg",
+     "wizard_voices/master_pain_light_04.ogg"
+    ]
+   },
+   "source": "performed",
+   "db": -8.0,
+   "ref_m": 2.5,
+   "cooldown_s": 0.6,
+   "bus": "Voices",
+   "space": "3d",
+   "max_m": 25.0,
+   "max_instances": 1,
+   "status": "ready",
+   "pitch_jitter": 0.04,
+   "db_jitter": 1.5,
+   "loop": false
+  },
+  "voice.pain_heavy": {
+   "doc": "a heavy blow taken",
+   "identities": {
+    "adept": [
+     "wizard_voices/adept_pain_heavy_01.ogg",
+     "wizard_voices/adept_pain_heavy_02.ogg",
+     "wizard_voices/adept_pain_heavy_03.ogg"
+    ],
+    "scholar": [
+     "wizard_voices/scholar_pain_heavy_01.ogg",
+     "wizard_voices/scholar_pain_heavy_02.ogg",
+     "wizard_voices/scholar_pain_heavy_03.ogg",
+     "wizard_voices/scholar_pain_heavy_04.ogg"
+    ],
+    "master": [
+     "wizard_voices/master_pain_heavy_01.ogg",
+     "wizard_voices/master_pain_heavy_02.ogg",
+     "wizard_voices/master_pain_heavy_03.ogg",
+     "wizard_voices/master_pain_heavy_04.ogg"
+    ]
+   },
+   "source": "performed",
+   "db": -7.0,
+   "ref_m": 2.5,
+   "cooldown_s": 0.6,
+   "bus": "Voices",
+   "space": "3d",
+   "max_m": 25.0,
+   "max_instances": 1,
+   "status": "ready",
+   "pitch_jitter": 0.04,
+   "db_jitter": 1.5,
+   "loop": false
+  },
+  "voice.burn": {
+   "doc": "burnt: a hiss through the teeth, then the pain",
+   "identities": {
+    "adept": [
+     "wizard_voices/adept_burn_01.ogg",
+     "wizard_voices/adept_burn_02.ogg",
+     "wizard_voices/adept_burn_03.ogg"
+    ],
+    "scholar": [
+     "wizard_voices/scholar_burn_01.ogg",
+     "wizard_voices/scholar_burn_02.ogg",
+     "wizard_voices/scholar_burn_03.ogg"
+    ],
+    "master": [
+     "wizard_voices/master_burn_01.ogg",
+     "wizard_voices/master_burn_02.ogg",
+     "wizard_voices/master_burn_03.ogg"
+    ]
+   },
+   "source": "performed",
+   "db": -7.0,
+   "ref_m": 2.5,
+   "cooldown_s": 1.0,
+   "bus": "Voices",
+   "space": "3d",
+   "max_m": 25.0,
+   "max_instances": 1,
+   "status": "ready",
+   "pitch_jitter": 0.04,
+   "db_jitter": 1.5,
+   "loop": false
+  },
+  "voice.cold": {
+   "doc": "frozen: a shuddering breath",
+   "identities": {
+    "adept": [
+     "wizard_voices/adept_cold_gasp_01.ogg",
+     "wizard_voices/adept_cold_gasp_02.ogg",
+     "wizard_voices/adept_cold_gasp_03.ogg"
+    ],
+    "scholar": [
+     "wizard_voices/scholar_cold_gasp_01.ogg",
+     "wizard_voices/scholar_cold_gasp_02.ogg",
+     "wizard_voices/scholar_cold_gasp_03.ogg"
+    ],
+    "master": [
+     "wizard_voices/master_cold_gasp_01.ogg",
+     "wizard_voices/master_cold_gasp_02.ogg",
+     "wizard_voices/master_cold_gasp_03.ogg"
+    ]
+   },
+   "source": "performed",
+   "db": -5.0,
+   "ref_m": 2.5,
+   "cooldown_s": 1.0,
+   "bus": "Voices",
+   "space": "3d",
+   "max_m": 25.0,
+   "max_instances": 1,
+   "status": "ready",
+   "pitch_jitter": 0.04,
+   "db_jitter": 1.5,
+   "loop": false
+  },
+  "voice.limb_lost": {
+   "doc": "a limb cut off or torn away",
+   "identities": {
+    "adept": [
+     "wizard_voices/adept_limb_lost_01.ogg",
+     "wizard_voices/adept_limb_lost_02.ogg",
+     "wizard_voices/adept_limb_lost_03.ogg"
+    ],
+    "scholar": [
+     "wizard_voices/scholar_limb_lost_01.ogg",
+     "wizard_voices/scholar_limb_lost_02.ogg",
+     "wizard_voices/scholar_limb_lost_03.ogg"
+    ],
+    "master": [
+     "wizard_voices/master_limb_lost_01.ogg",
+     "wizard_voices/master_limb_lost_02.ogg",
+     "wizard_voices/master_limb_lost_03.ogg"
+    ]
+   },
+   "source": "performed",
+   "db": -5.0,
+   "ref_m": 3.0,
+   "cooldown_s": 0.8,
+   "bus": "Voices",
+   "space": "3d",
+   "max_m": 25.0,
+   "max_instances": 1,
+   "status": "ready",
+   "pitch_jitter": 0.04,
+   "db_jitter": 1.5,
+   "loop": false
+  },
+  "voice.death": {
+   "doc": "his last breath",
+   "identities": {
+    "adept": [
+     "wizard_voices/adept_death_01.ogg",
+     "wizard_voices/adept_death_02.ogg",
+     "wizard_voices/adept_death_03.ogg"
+    ],
+    "scholar": [
+     "wizard_voices/scholar_death_01.ogg",
+     "wizard_voices/scholar_death_02.ogg",
+     "wizard_voices/scholar_death_03.ogg"
+    ],
+    "master": [
+     "wizard_voices/master_death_01.ogg",
+     "wizard_voices/master_death_02.ogg",
+     "wizard_voices/master_death_03.ogg"
+    ]
+   },
+   "source": "performed",
+   "db": -2.0,
+   "ref_m": 3.0,
+   "cooldown_s": 5.0,
+   "bus": "Voices",
+   "space": "3d",
+   "max_m": 25.0,
+   "max_instances": 1,
+   "status": "ready",
+   "pitch_jitter": 0.04,
+   "db_jitter": 1.5,
+   "loop": false
+  },
+  "body.flesh_hit": {
+   "doc": "a blow lands on flesh (Fighter.hit_taken)",
+   "files": [
+    "sfx/body_flesh_hit_1.wav",
+    "sfx/body_flesh_hit_2.wav",
+    "sfx/body_flesh_hit_3.wav"
+   ],
+   "db": -4.0,
+   "bus": "SFX",
+   "space": "3d",
+   "ref_m": 3.0,
+   "max_m": 35.0,
+   "max_instances": 3,
+   "cooldown_s": 0.06,
+   "status": "ready",
+   "pitch_jitter": 0.04,
+   "db_jitter": 1.5,
+   "loop": false
+  },
+  "body.bone_crack": {
+   "doc": "a bone cracks or breaks",
+   "files": [
+    "sfx/body_bone_crack_1.wav",
+    "sfx/body_bone_crack_2.wav",
+    "sfx/body_bone_crack_3.wav"
+   ],
+   "db": -4.0,
+   "bus": "SFX",
+   "space": "3d",
+   "ref_m": 3.0,
+   "max_m": 35.0,
+   "max_instances": 3,
+   "cooldown_s": 0.06,
+   "status": "ready",
+   "pitch_jitter": 0.04,
+   "db_jitter": 1.5,
+   "loop": false
+  },
+  "body.sever": {
+   "doc": "a limb comes off",
+   "files": [
+    "sfx/body_sever_1.wav",
+    "sfx/body_sever_2.wav",
+    "sfx/body_sever_3.wav"
+   ],
+   "db": -3.0,
+   "bus": "SFX",
+   "space": "3d",
+   "ref_m": 3.0,
+   "max_m": 35.0,
+   "max_instances": 3,
+   "cooldown_s": 0.06,
+   "status": "ready",
+   "pitch_jitter": 0.04,
+   "db_jitter": 1.5,
+   "loop": false
+  },
+  "body.cut": {
+   "doc": "a cut",
+   "files": [
+    "sfx/body_cut_1.wav",
+    "sfx/body_cut_2.wav",
+    "sfx/body_cut_3.wav"
+   ],
+   "db": -4.0,
+   "bus": "SFX",
+   "space": "3d",
+   "ref_m": 3.0,
+   "max_m": 35.0,
+   "max_instances": 3,
+   "cooldown_s": 0.06,
+   "status": "ready",
+   "pitch_jitter": 0.04,
+   "db_jitter": 1.5,
+   "loop": false
+  },
+  "body.stab": {
+   "doc": "a stab",
+   "files": [
+    "sfx/body_stab_1.wav",
+    "sfx/body_stab_2.wav",
+    "sfx/body_stab_3.wav"
+   ],
+   "db": -4.0,
+   "bus": "SFX",
+   "space": "3d",
+   "ref_m": 3.0,
+   "max_m": 35.0,
+   "max_instances": 3,
+   "cooldown_s": 0.06,
+   "status": "ready",
+   "pitch_jitter": 0.04,
+   "db_jitter": 1.5,
+   "loop": false
+  },
+  "world.step": {
+   "doc": "a boot sets down on the flagstones (Fighter.feet: a swing ends)",
+   "files": [
+    "sfx/world_step_stone_01.wav",
+    "sfx/world_step_stone_02.wav",
+    "sfx/world_step_stone_03.wav",
+    "sfx/world_step_stone_04.wav",
+    "sfx/world_step_stone_05.wav",
+    "sfx/world_step_stone_06.wav",
+    "sfx/world_step_stone_07.wav",
+    "sfx/world_step_stone_08.wav",
+    "sfx/world_step_stone_09.wav",
+    "sfx/world_step_stone_10.wav"
+   ],
+   "bus": "SFX",
+   "space": "3d",
+   "db": -2.0,
+   "ref_m": 2.0,
+   "max_m": 25.0,
+   "max_instances": 4,
+   "cooldown_s": 0.08,
+   "pitch_jitter": 0.05,
+   "status": "ready",
+   "db_jitter": 1.5,
+   "loop": false
+  },
+  "world.robe_move": {
+   "doc": "the robe moves as he starts or stops walking",
+   "files": [
+    "sfx/world_robe_move_1.wav",
+    "sfx/world_robe_move_2.wav",
+    "sfx/world_robe_move_3.wav"
+   ],
+   "bus": "SFX",
+   "space": "3d",
+   "db": 0.0,
+   "ref_m": 2.0,
+   "max_m": 15.0,
+   "max_instances": 2,
+   "cooldown_s": 0.35,
+   "status": "ready",
+   "pitch_jitter": 0.04,
+   "db_jitter": 1.5,
+   "loop": false
+  },
+  "world.robe_turn": {
+   "doc": "the robe swings on a fast turn",
+   "files": [
+    "sfx/world_robe_turn_1.wav",
+    "sfx/world_robe_turn_2.wav",
+    "sfx/world_robe_turn_3.wav"
+   ],
+   "bus": "SFX",
+   "space": "3d",
+   "db": 0.0,
+   "ref_m": 2.0,
+   "max_m": 15.0,
+   "max_instances": 2,
+   "cooldown_s": 0.3,
+   "status": "ready",
+   "pitch_jitter": 0.04,
+   "db_jitter": 1.5,
+   "loop": false
+  },
+  "world.robe_sudden": {
+   "doc": "the robe whips on a very fast turn or a blow",
+   "files": [
+    "sfx/world_robe_sudden_1.wav",
+    "sfx/world_robe_sudden_2.wav",
+    "sfx/world_robe_sudden_3.wav"
+   ],
+   "bus": "SFX",
+   "space": "3d",
+   "db": -2.0,
+   "ref_m": 2.0,
+   "max_m": 18.0,
+   "max_instances": 2,
+   "cooldown_s": 0.3,
+   "status": "ready",
+   "pitch_jitter": 0.04,
+   "db_jitter": 1.5,
+   "loop": false
+  },
+  "world.column_crack": {
+   "doc": "a stone/marble prop takes a blow (Breakable.hit)",
+   "files": [
+    "sfx/world_column_crack_1.wav",
+    "sfx/world_column_crack_2.wav",
+    "sfx/world_column_crack_3.wav"
+   ],
+   "bus": "SFX",
+   "space": "3d",
+   "db": 0.0,
+   "ref_m": 5.0,
+   "max_m": 50.0,
+   "max_instances": 2,
+   "cooldown_s": 0.15,
+   "status": "ready",
+   "pitch_jitter": 0.04,
+   "db_jitter": 1.5,
+   "loop": false
+  },
+  "world.column_groan": {
+   "doc": "it gives way and topples (Breakable.broke)",
+   "files": [
+    "sfx/world_column_groan_1.wav",
+    "sfx/world_column_groan_2.wav"
+   ],
+   "bus": "SFX",
+   "space": "3d",
+   "db": -2.0,
+   "ref_m": 5.0,
+   "max_m": 50.0,
+   "max_instances": 1,
+   "cooldown_s": 0.5,
+   "status": "ready",
+   "pitch_jitter": 0.04,
+   "db_jitter": 1.5,
+   "loop": false
+  },
+  "world.column_crash": {
+   "doc": "its weight meets the floor (its first falling piece lands)",
+   "files": [
+    "sfx/world_column_crash_1.wav",
+    "sfx/world_column_crash_2.wav"
+   ],
+   "bus": "SFX",
+   "space": "3d",
+   "db": 0.0,
+   "ref_m": 6.0,
+   "max_m": 60.0,
+   "max_instances": 1,
+   "cooldown_s": 0.8,
+   "status": "ready",
+   "pitch_jitter": 0.04,
+   "db_jitter": 1.5,
+   "loop": false
+  },
+  "world.rubble": {
+   "doc": "a fallen piece lands (Breakable.pieces)",
+   "files": [
+    "sfx/world_rubble_1.wav",
+    "sfx/world_rubble_2.wav",
+    "sfx/world_rubble_3.wav"
+   ],
+   "bus": "SFX",
+   "space": "3d",
+   "db": -6.0,
+   "ref_m": 3.0,
+   "max_m": 35.0,
+   "max_instances": 4,
+   "cooldown_s": 0.07,
+   "pitch_jitter": 0.1,
+   "status": "ready",
+   "db_jitter": 1.5,
+   "loop": false
+  },
+  "world.wood_hit": {
+   "doc": "a wooden prop takes a blow",
+   "files": [
+    "sfx/world_wood_hit_1.wav",
+    "sfx/world_wood_hit_2.wav",
+    "sfx/world_wood_hit_3.wav"
+   ],
+   "bus": "SFX",
+   "space": "3d",
+   "db": -2.0,
+   "ref_m": 4.0,
+   "max_m": 40.0,
+   "max_instances": 2,
+   "cooldown_s": 0.15,
+   "status": "ready",
+   "pitch_jitter": 0.04,
+   "db_jitter": 1.5,
+   "loop": false
+  },
+  "world.wood_burn": {
+   "doc": "wood burning (loop; fire spells, later)",
+   "files": [
+    "sfx/world_wood_burn_loop.wav"
+   ],
+   "loop": true,
+   "bus": "Ambience",
+   "space": "3d",
+   "db": -4.0,
+   "ref_m": 2.5,
+   "max_m": 25.0,
+   "max_instances": 6,
+   "cooldown_s": 0.0,
+   "pitch_jitter": 0.0,
+   "db_jitter": 0.0,
+   "status": "ready"
+  },
+  "amb.night": {
+   "doc": "the night over the Academy (a bed, everywhere)",
+   "files": [
+    "sfx/world_night_bed_loop.wav"
+   ],
+   "loop": true,
+   "bus": "Ambience",
+   "space": "2d",
+   "db": 0.0,
+   "max_instances": 1,
+   "cooldown_s": 0.0,
+   "pitch_jitter": 0.0,
+   "db_jitter": 0.0,
+   "status": "ready"
+  },
+  "amb.torch": {
+   "doc": "each torch on the walls (at its mount)",
+   "files": [
+    "sfx/world_torch_loop.wav"
+   ],
+   "loop": true,
+   "bus": "Ambience",
+   "space": "3d",
+   "db": -6.0,
+   "ref_m": 1.5,
+   "max_m": 12.0,
+   "max_instances": 16,
+   "cooldown_s": 0.0,
+   "pitch_jitter": 0.04,
+   "db_jitter": 1.0,
+   "status": "ready"
+  },
+  "amb.fountain": {
+   "doc": "the fountain in the middle",
+   "files": [
+    "sfx/world_fountain_loop.wav"
+   ],
+   "loop": true,
+   "bus": "Ambience",
+   "space": "3d",
+   "db": -3.0,
+   "ref_m": 3.0,
+   "max_m": 30.0,
+   "max_instances": 1,
+   "cooldown_s": 0.0,
+   "pitch_jitter": 0.0,
+   "db_jitter": 0.0,
+   "status": "ready"
+  },
+  "amb.owl": {
+   "doc": "a far owl now and then (sound.owl_every_s)",
+   "files": [
+    "sfx/world_owl_far_1.wav",
+    "sfx/world_owl_far_2.wav",
+    "sfx/world_owl_far_3.wav"
+   ],
+   "bus": "Ambience",
+   "space": "2d",
+   "db": 0.0,
+   "max_instances": 1,
+   "cooldown_s": 8.0,
+   "status": "ready",
+   "pitch_jitter": 0.04,
+   "db_jitter": 1.5,
+   "loop": false
+  },
+  "music.courtyard": {
+   "doc": "the courtyard at night, between duels (chamber orchestra and choir, docs: קול)",
+   "status": "pending",
+   "planned": "ElevenLabs music (paid plan) or recorded CC0; prompt and date into art/CREDITS.md",
+   "fallback": null,
+   "bus": "Music",
+   "space": "2d",
+   "loop": true
+  },
+  "music.duel": {
+   "doc": "a duel",
+   "status": "pending",
+   "planned": "ElevenLabs music (paid plan) or recorded CC0; prompt and date into art/CREDITS.md",
+   "fallback": null,
+   "bus": "Music",
+   "space": "2d",
+   "loop": true
+  },
+  "music.final_exam": {
+   "doc": "the final exam: the music that changes (docs: מוזיקה שמשתנה במבחן הסיום)",
+   "status": "pending",
+   "planned": "ElevenLabs music (paid plan) or recorded CC0; prompt and date into art/CREDITS.md",
+   "fallback": null,
+   "bus": "Music",
+   "space": "2d",
+   "loop": true
+  },
+  "music.victory": {
+   "doc": "a won duel",
+   "status": "pending",
+   "planned": "ElevenLabs music (paid plan) or recorded CC0; prompt and date into art/CREDITS.md",
+   "fallback": null,
+   "bus": "Music",
+   "space": "2d",
+   "loop": false
+  },
+  "music.defeat": {
+   "doc": "a lost duel",
+   "status": "pending",
+   "planned": "ElevenLabs music (paid plan) or recorded CC0; prompt and date into art/CREDITS.md",
+   "fallback": null,
+   "bus": "Music",
+   "space": "2d",
+   "loop": false
+  }
+ }
+}

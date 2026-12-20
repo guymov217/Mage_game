@@ -36,6 +36,21 @@ extends Node
 ##   for injury.head_hit_s; bleeding slows focus; burning costs focus. A cut-off wand hand drops the wand and the other
 ##   hand catches it after casting.one_hand_catch_s (it casts from then on, as the off hand if it is); both hands gone:
 ##   `hands_lost` (the round is lost) and no stroke begins.
+## DRAW-THEN-AIM (DESIGN "צייר, ואז כוון"; docs/tech/duel_core.md 4.2), behind `draw_then_aim` (off: every form leaves at the
+##   release, as the trials and the phase-2 suites expect; DuelMatch turns it on):
+##   the release of a FIRED form (casting.fired_forms) pays it then (the stance's power, the size, the perfect cast, the mana
+##   are fixed here) and CHARGES it at the tip (`charge`, `charged`; ManaPool.charged: no refill; walk x
+##   casting.walk_speed_while_charged); the glyph shrinks into the tip (WandTrace.shrink_into) and the orb hums there
+##   (ChargeView, through the VFX); the camera is free and the wand arm follows the crosshair. It LEAVES at the fire click
+##   (fire(): refused while his Ward is up or a hold is set) or BY ITSELF casting.charge_max_s after the release (the
+##   auto-fire: it leaves under a held Ward too, Guy 20 Dec), toward the point under the crosshair THEN: the tip, the lock
+##   point, its normal and the aim are re-taken at the fire, and so are the running momentum a Bolt carries and the
+##   airborne downward launch (retake_motion). `cast` keeps its meaning: the spell leaves the wand. A severed wand arm or the
+##   wand lost from that hand fizzles it (its mana stays paid); the round's end drops it (drop_charge). A Beam fired by hand
+##   lasts while the button is held (CastEvent.held_fn) and follows the crosshair no faster than aim.beam_follow_deg_s
+##   (CastEvent.aim_fn); fired by itself it streams aim.autofire_beam_s. An INSTANT form (Burst, Nova, Imbue, Orbit) leaves
+##   at the release as before. `forms_allowed` (the duel: duel.forms) turns any other form into a CRUMBLE: its crumble
+##   price is paid, no spell leaves (`refused`, the caption is the HUD's).
 ## The live game reads only the MVP's schools' symbols (data/schools.json mvp: "אסכולות: אש, מים, אדמה, אוויר, קרח,
 ## טלקינזיס"), so a mixture is always of two of them.
 ## Deterministic on the physics clock: the same strokes give the same specs (tests/test_ordan_casting.gd, test_ordan_mana.gd).
@@ -45,6 +60,13 @@ signal fizzled(stroke: Stroke, lock_point: Vector3)
 signal live_read(part: int, reading: Dictionary)
 signal cancelled(stroke: Stroke, info: Dictionary)   ## {reason, mana_lost, focus_cost, estimate: SpellSpec or null}
 signal hands_lost(wizard: Wizard)                     ## both hands gone: he cannot cast, the round is his loss
+# (duel core stub, docs/tech/duel_core.md section 4; package A owns this file: draw-then-aim). `cast` keeps its meaning for
+# every listener (DuelSpells.execute, CreatureDirector._cast, tests): the spell LEAVES THE WAND. A fired form (Bolt, Beam,
+# Wall, Rune, Raise, Mark, Tether: casting.fired_forms) is paid and charged at the release (`charged`) and leaves at the
+# fire click or by itself after casting.charge_max_s; an instant form (Burst, Nova, Imbue, Orbit) leaves at the release.
+signal charged(ev: CastEvent)                         ## released, paid, the orb at the tip (ev.charged_at): free aim begins
+signal charge_ended(ev: CastEvent, how: String)       ## "fired" | "auto" | "fizzled" (wand arm or wand lost) | "dropped" (round over)
+signal refused(ev: CastEvent)                         ## a form outside forms_allowed: paid as a crumble, no spell left (C's caption)
 
 var wizard: Wizard
 var input: CasterInput
@@ -67,8 +89,28 @@ var symbols: Array = []             ## the symbols his strokes are read against 
 var last_cancel: Dictionary = {}
 var head_hit_until := -1.0          ## the clock until which a blow to his head makes the reading stricter
 var lost_hands := false
+var ink_penalty := 0.0
+var leech_penalty := 0.0
 var focus_hits := 0                 ## blows that cost him focus (tests)
 var velocity_avg := Vector3.ZERO   ## his velocity along the floor, smoothed over his gait (casting.velocity_avg_s)
+## (duel core stub) the spell charged at his wand tip, waiting for the fire click (null: none). Package A.
+var charge: ChargedSpell
+## (duel core stub) while drawing, what releasing now would cost (the HUD's quill preview, package C reads it):
+## {"school": String, "cost": float, "debt": float, "perfect": bool}; {} when nothing is read yet. Package A fills it.
+var preview: Dictionary = {}
+## Cancel reasons that cost nothing (nothing was chosen): the wand lost, a rune's hold, a dash (DESIGN "זינוק באמצע ציור
+## מבטל את הציור בלי עלות מאנה"), the round's end.
+const FREE_CANCEL := ["wand_lost", "held", "dodge", "round"]
+## Fired forms charge at the tip and wait for the fire (the duel); off, every form leaves at the release (the trials).
+var draw_then_aim := false
+## The forms that have power here (the duel: duel.forms); empty: every form. Any other crumbles (`refused`).
+var forms_allowed: Array = []
+## The charged spell's look at the tip (ChargeView: the orb through the VFX, the reticle, the world ghosts); off in silent tests.
+var show_charge_view := true
+var _grace_until := -INF               ## the clock until which a press of the wand hand is consumed (casting.fire_grace_s)
+var _beam: Dictionary = {}             ## the Beam streaming now: {ev, dir, dist, auto, until}
+var _walls: Array = []                 ## the walls he raised that still stand by their time: {at, dir, until} (duel.max_walls)
+var _arm_tremor := HandTremor.new()    ## the broken wand arm's shake on the charged reticle (and the aim it fires along)
 var _was_down := false
 var _catch_t := -1.0
 var _lead := ""
@@ -96,6 +138,8 @@ static func attach(ci: CasterInput) -> Caster:
 	ci.stroke_started.connect(c._on_started)
 	ci.stroke_released.connect(c._on_released)
 	ci.stroke_cancelled.connect(c._on_cancelled)
+	ci.caster = c
+	c._arm_tremor.reseed(hash([ci.tremor_seed, c.wizard.slot, "reticle"]))
 	ci.add_child(c)
 	return c
 
@@ -115,6 +159,9 @@ static func mvp_symbols() -> Array:
 ## What the recognizer is told about him now (the symbols he may draw, a ringing head).
 func read_opts() -> Dictionary:
 	var o := {}
+	if ink_penalty > 0.0 or leech_penalty > 0.0:
+		o["ink"] = ink_penalty
+		o["leech"] = leech_penalty
 	if not symbols.is_empty():
 		o["symbols"] = symbols
 	if head_hit():
@@ -147,6 +194,8 @@ func _physics_process(dt: float) -> void:
 		var side := CastBody.side_of(input.stroke.hand) if input.drawing and input.stroke != null else wizard.wand_side()
 		input.tremor_frac = (pool.tremor_amplitude() + CastBody.injury_tremor(wizard, side)) * (1.0 - Tuning.f("injury.tremor_filter"))
 	_hands(dt)
+	_charge_step(dt)
+	_beam_step(dt)
 
 
 ## A cut-off wand hand: the wand fell; the hand that is left catches it after casting.one_hand_catch_s ("השרביט נופל
@@ -216,6 +265,8 @@ func _on_started(_hand: int, _lock: Vector3) -> void:
 	_lead_n = 0
 	_next_read = 0.0
 	_read_size = 0
+	last_reading = {}  # No live glyph until this stroke has been recognized.
+	preview = {}
 	_paused = false
 	pool.begin_draw()
 	SpellLabel.clear(wizard)   # the last spell's name goes as the next stroke begins
@@ -279,6 +330,18 @@ func _live() -> void:
 	if (_lead_n >= Tuning.i("casting.live_stable_reads") or sure) and part_schools[part] != _lead:
 		part_schools[part] = _lead
 		tr.set_part_color(part, school_color(_lead))
+	if part_schools[0] != "":
+		_preview(s)
+
+
+## What releasing `s` now would cost (the HUD's quill preview): read and composed, nothing paid. Once the trace has taken
+## a school's colour (the quill shows the cost from then on: docs/style/hud_hub.md A4).
+func _preview(s: Stroke) -> void:
+	var est := estimate(s)
+	if est == null:
+		preview = {}
+		return
+	preview = {"school": est.subject, "cost": est.mana_cost, "debt": maxf(0.0, est.mana_cost - pool.mana), "perfect": est.perfect}
 
 
 ## A school's colour (data/schools.json; colour-blind safe: tools/palette_check.py).
@@ -288,12 +351,13 @@ static func school_color(id: String) -> Color:
 
 
 ## A dropped stroke: the doc's cancel (the middle button, or Esc) pays (1 - casting.cancel_mana_refund) of what the stroke
-## drawn so far would have cost and casting.cancel_focus_cost focus; a wand lost from the hand costs nothing.
+## drawn so far would have cost and casting.cancel_focus_cost focus; a wand lost from the hand, or a rune's control that takes
+## his drawing ("held"), costs nothing.
 func _on_cancelled(s: Stroke, _lock: Vector3) -> void:
 	pool.drawing = false
 	var reason := input.cancel_reason if input != null else "button"
 	var info := {"reason": reason, "mana_lost": 0.0, "focus_cost": 0.0, "estimate": null, "time": clock}
-	if reason != "wand_lost":
+	if not FREE_CANCEL.has(reason):   # (a lost wand, a rune's hold, a dash, the round's end drop it: nothing was chosen, no price)
 		var est := estimate(s)
 		var f0 := pool.focus
 		info["mana_lost"] = pool.cancel(est)
@@ -318,15 +382,37 @@ func estimate(s: Stroke) -> SpellSpec:
 	return Grammar.compose(r, ctx)
 
 
-func _fill_ctx(s: Stroke, _r: RecognitionResult) -> void:
+func _fill_ctx(s: Stroke, r: RecognitionResult) -> void:
 	ctx.now = clock
 	ctx.hand = s.hand
 	ctx.dominant_hand = s.dominant_hand
 	ctx.stance = CastBody.stance(wizard, velocity_avg)
 	ctx.caster_velocity = velocity_avg if ctx.stance == CastContext.RUNNING else Vector3.ZERO
+	if will_charge(r):
+		ctx.caster_velocity = Vector3.ZERO   # (a charged Bolt carries his running momentum at the FIRE: retake_motion)
 	ctx.burning = CastBody.burning(wizard)
 	ctx.bleeding = pool.bleeding
 	ctx.head_hit = head_hit()
+	ctx.active_walls = walls_standing().size()
+
+
+## The form `r` would cast (an Echo: the spell it repeats; "" for nothing).
+func form_of(r: RecognitionResult) -> String:
+	if r == null:
+		return ""
+	if r.echo:
+		return ctx.last_result.ending if ctx.last_result != null else ""
+	return r.ending
+
+
+## Whether `r`'s release charges at the tip (draw-then-aim, a fired form, not an Echo, not a backfire).
+func will_charge(r: RecognitionResult) -> bool:
+	return draw_then_aim and r != null and not r.echo and r.quality != RecognitionResult.Quality.BACKFIRE and is_fired_form(form_of(r))
+
+
+## Whether `form` has power here (forms_allowed empty: every form).
+func form_allowed(form: String) -> bool:
+	return forms_allowed.is_empty() or forms_allowed.has(form)
 
 
 ## The release: the stroke is one cast.
@@ -338,6 +424,11 @@ func _on_released(s: Stroke, lock: Vector3) -> void:
 	var tip := wizard.tip()
 	var aim := lock - tip
 	aim = aim.normalized() if aim.length() > 0.01 else Vector3(sin(wizard.face_yaw), 0.0, cos(wizard.face_yaw))
+	# A form with no power here (the duel's duel.forms) reads as a crumble: its crumble price, no spell (a backfire stays one).
+	var refuse := not form_allowed(form_of(r)) and form_of(r) != ""
+	if refuse and not r.echo:
+		r.quality = maxi(r.quality, RecognitionResult.Quality.CRUMBLE)
+		r.perfect = false
 	_fill_ctx(s, r)
 	ctx.aim_dir = aim
 	var repeated := ctx.last_result
@@ -347,6 +438,7 @@ func _on_released(s: Stroke, lock: Vector3) -> void:
 	if spec == null:
 		fizzled.emit(s, lock)
 		return
+	refuse = refuse and not spec.backfire
 	var ev := CastEvent.new()
 	ev.caster = wizard
 	ev.slot = wizard.slot
@@ -357,6 +449,7 @@ func _on_released(s: Stroke, lock: Vector3) -> void:
 		ev.results.append(repeated)
 	ev.stroke = s
 	ev.lock_point = lock
+	ev.press_point = lock
 	ev.lock_normal = input.lock_normal
 	ev.tip = tip
 	ev.aim_dir = aim
@@ -378,21 +471,33 @@ func _on_released(s: Stroke, lock: Vector3) -> void:
 	_final_colors(r, spec)
 	last_event = ev
 	events.append(ev)
+	if refuse:
+		ev.out_time = clock
+		if show_placeholder and wizard.get_parent() != null:
+			CastFlash.spawn(wizard.get_parent(), ev.tip, spec.color, spec.size_class, ev.aim_dir, flash_look(spec))
+		refused.emit(ev)
+		return
 	if r.echo and repeated != null:
 		# an Echo shows its glyph above the wand for casting.echo_preview_s before it goes out ("גם Echo מראה את הסמל שלו
 		# לפני שהוא יוצא", "מהירות בלי לאבד את הקסם"): the foe always reads what is coming. Paid and committed now.
 		ev.out_time = clock + Tuning.f("casting.echo_preview_s")
 		_pending.append({"ev": ev, "trace": _echo_preview(lock)})
 		return
-	ev.out_time = clock
 	_last_stroke = s
 	_last_trace_result = r
+	if will_charge(r) and not spec.backfire:
+		_charge(ev)
+		return
+	ev.out_time = clock
+	ev.fired_at = clock
 	_go_out(ev)
 
 
 ## The spell leaves the wand: the placeholder (flash and name) and `cast`.
 func _go_out(ev: CastEvent) -> void:
 	var spec := ev.spec
+	if spec.form == "wall":
+		_raised_wall(ev)
 	if show_placeholder and wizard.get_parent() != null:
 		CastFlash.spawn(wizard.get_parent(), ev.tip, spec.color, spec.size_class, ev.aim_dir, flash_look(spec))
 		SpellLabel.spawn(wizard, ev.name_local, spec.color, language)
@@ -433,7 +538,224 @@ func _echo_out() -> void:
 		var tr: WandTrace = p["trace"]
 		if tr != null and is_instance_valid(tr):
 			tr.release()
+		ev.fired_at = clock
 		_go_out(ev)
+
+
+## (duel core stub) Whether `form` waits charged at the tip for the fire click (casting.fired_forms) or leaves at the release.
+static func is_fired_form(form: String) -> bool:
+	return ChargeRules.is_fired_form(form)
+
+
+## Fire the charged spell by hand (the click of its hand's button: CasterInput) at the point under his crosshair (or
+## `at`: {point, normal}): `cast` goes out from where the tip is now. False when nothing is charged, his Ward is up
+## (DESIGN: "בזמן Ward אי אפשר לירות, צריך לשחרר את ה-Ward קודם") or a hold is set (the bow, the round's end). The auto-fire
+## at casting.charge_max_s is NOT this check (Guy, 20 Dec): it leaves under a held Ward too (_charge_step).
+func fire(at: Dictionary = {}) -> bool:
+	if charge == null:
+		return false
+	if DuelWard.held(wizard) or (input != null and not input.holds.is_empty()):
+		return false
+	_fire_now(false, at)
+	return true
+
+
+## The charged spell is gone without leaving: the round ended ("dropped"), his wand arm cut off or the wand lost from that
+## hand ("fizzled"). Its mana stays paid. Nothing when none waits.
+func drop_charge(how: String) -> void:
+	if charge == null:
+		return
+	var ev := charge.ev
+	_end_charge()
+	charge_ended.emit(ev, how)
+
+
+## Within casting.fire_grace_s after his charged spell left the wand (CasterInput consumes a press of the wand hand then).
+func in_grace() -> bool:
+	return clock < _grace_until
+
+
+## The release of a fired form, paid: it waits at the tip.
+func _charge(ev: CastEvent) -> void:
+	ev.charged_at = clock
+	ev.out_time = -1.0
+	var ch := ChargedSpell.new()
+	ch.ev = ev
+	ch.hand = ev.hand
+	ch.form = ev.spec.form
+	ch.school = ev.spec.subject
+	ch.t0 = clock
+	charge = ch
+	pool.charged = true
+	if input != null:
+		input.walk_mods["charged"] = Tuning.f("casting.walk_speed_while_charged")
+		var tr := input.last_trace
+		if tr != null and is_instance_valid(tr):
+			tr.shrink_into(wizard)   # (the glyph shrinks into the tip: DESIGN "הסמל מתכווץ אל הקצה")
+	if show_charge_view and show_placeholder:
+		ch.view = ChargeView.open(self, ch)
+	charged.emit(ev)
+
+
+## Each physics step while a spell waits charged: no refill, the wand arm on the crosshair, the fizzle (the arm or the wand
+## gone) and the auto-fire at casting.charge_max_s (whatever he holds, his Ward included).
+func _charge_step(_dt: float) -> void:
+	if charge == null:
+		return
+	pool.charged = true
+	var side := CastBody.side_of(charge.hand)
+	if not CastBody.hand_there(wizard, side) or input == null or not input.holds_wand(charge.hand):
+		drop_charge("fizzled")   # ("אם זרוע השרביט נכרתת, הקסם הטעון מתפוגג")
+		return
+	if clock + 1e-6 >= charge.t0 + Tuning.f("casting.charge_max_s"):
+		_fire_now(true, {})
+		return
+	if not input.drawing and input.cam != null and is_instance_valid(input.cam):
+		wizard.aim_point = aim_at().point   # ("יד השרביט עוקבת אחרי הכוונת")
+
+
+## The broken wand arm's shake on the reticle now (px on the screen; zero for a sound arm): the same tremor the line
+## takes ("זרוע שבורה מרעידה את הכוונת כמו את הקו"), half of it filtered as the recognizer does.
+func reticle_shake() -> Vector2:
+	if charge == null or wizard == null or input == null or input.cam == null:
+		return Vector2.ZERO
+	var amp := CastBody.injury_tremor(wizard, CastBody.side_of(charge.hand)) * (1.0 - Tuning.f("injury.tremor_filter"))
+	if amp <= 0.0:
+		return Vector2.ZERO
+	return _arm_tremor.offset(clock, amp * input.cam.get_viewport().get_visible_rect().size.y)
+
+
+## The point he aims at now: the crosshair's ray (shaken by a broken wand arm) against the world and the bodies.
+func aim_at() -> Dictionary:
+	if input == null or input.cam == null or not is_instance_valid(input.cam) or not input.cam.is_inside_tree():
+		var fw := Vector3(sin(wizard.face_yaw), 0.0, cos(wizard.face_yaw))
+		return {"point": wizard.tip() + fw * Tuning.f("aim.max_range_m"), "normal": -fw, "collider": null}
+	return input.cam.aim_hit_px(reticle_shake())
+
+
+## The spell leaves the wand now: the click (auto false) or by itself. The aim, the tip and the point are taken NOW; so are
+## the running momentum and the airborne launch (retake_motion); the power was fixed at the release.
+func _fire_now(auto: bool, at: Dictionary) -> void:
+	var ch := charge
+	var ev := ch.ev
+	var hit := at if at.has("point") else aim_at()
+	var tip := wizard.tip()
+	ev.tip = tip
+	ev.lock_point = hit.point
+	ev.lock_normal = hit.get("normal", Vector3.UP)
+	var aim: Vector3 = ev.lock_point - tip
+	ev.aim_dir = aim.normalized() if aim.length() > 0.01 else Vector3(sin(wizard.face_yaw), 0.0, cos(wizard.face_yaw))
+	ev.fired_at = clock
+	ev.out_time = clock
+	ev.auto_fired = auto
+	ev.fire_stance = CastBody.stance(wizard, velocity_avg)
+	ev.velocity = velocity_avg if ev.fire_stance == CastContext.RUNNING else Vector3.ZERO
+	retake_motion(ev.spec, ev.fire_stance, ev.velocity, ev.aim_dir)
+	ev.aim_fn = beam_aim if ev.spec.form == "beam" else crosshair_point
+	ev.held_fn = beam_held
+	if ev.spec.form == "beam":
+		var d := ev.aim_dir
+		_beam = {"ev": ev, "dir": d, "dist": maxf(tip.distance_to(ev.lock_point), 1.0), "auto": auto,
+			"until": clock + (Tuning.f("aim.autofire_beam_s") if auto else ev.spec.duration_s), "hand": ch.hand,
+			"drain": float(Grammar.extras(ev.spec).get("beam_mana_per_s", 0.0))}
+	_end_charge(true)
+	_go_out(ev)
+	charge_ended.emit(ev, "auto" if auto else "fired")
+
+
+func _end_charge(fired := false) -> void:
+	var ch := charge
+	charge = null
+	pool.charged = false
+	_grace_until = clock + Tuning.f("casting.fire_grace_s")
+	if input != null:
+		input.walk_mods.erase("charged")
+		if not input.drawing:
+			wizard.aim_point = null
+	if ch != null and ch.view != null and is_instance_valid(ch.view):
+		(ch.view as ChargeView).close(fired)
+	if ch != null:
+		ch.view = null
+
+
+## The point under his crosshair now (CastEvent.aim_fn of a fired form that is not a Beam).
+func crosshair_point(_t: float = 0.0) -> Vector3:
+	return aim_at().point
+
+
+## A streaming Beam's aim point now (CastEvent.aim_fn): from the tip along its direction, which follows the crosshair no
+## faster than aim.beam_follow_deg_s ("הקרן עוקבת אחרי המצלמה עד 120 מעלות בשנייה. זה כיוון ידני מתמשך, לא מעקב").
+func beam_aim(_t: float = 0.0) -> Vector3:
+	if _beam.is_empty():
+		return crosshair_point()
+	return wizard.tip() + (_beam.dir as Vector3) * float(_beam.dist)
+
+
+## Whether the Beam still streams (CastEvent.held_fn): its button held since the fire, or an auto-fired Beam within
+## aim.autofire_beam_s. False once it ended.
+func beam_held() -> bool:
+	if _beam.is_empty():
+		return false
+	if clock >= float(_beam.until):
+		return false
+	if bool(_beam.auto):
+		return true
+	return input != null and input.fire_held and input.fire_hand == int(_beam.hand)
+
+
+func _beam_step(dt: float) -> void:
+	if _beam.is_empty():
+		return
+	if not beam_held() or not CastBody.hand_there(wizard, CastBody.side_of(int(_beam.hand))):
+		_beam = {}
+		return
+	if pool.drain(float(_beam.drain) * dt) > 0.0:
+		_beam = {}
+		return
+	var hit := aim_at()
+	var tip := wizard.tip()
+	var want: Vector3 = hit.point - tip
+	if want.length() < 0.01:
+		return
+	want = want.normalized()
+	var d: Vector3 = _beam.dir
+	var ang := d.angle_to(want)
+	var room := deg_to_rad(Tuning.f("aim.beam_follow_deg_s")) * dt
+	_beam.dir = want if ang <= room else d.slerp(want, room / ang).normalized()
+	_beam.dist = maxf(tip.distance_to(hit.point), 1.0)
+
+
+## The Beam streaming now ({} for none): its event and direction (tests, the reticle).
+func beam_state() -> Dictionary:
+	return _beam
+
+
+## What the fire re-takes of a charged spell (the running momentum, the airborne launch): ChargeRules.retake_motion.
+static func retake_motion(spec: SpellSpec, stance: String, vel: Vector3, aim: Vector3) -> void:
+	ChargeRules.retake_motion(spec, stance, vel, aim)
+
+
+## A wall went out: it stands for its time (spell.duration_s.wall x loops), copies side by side (duel.max_walls counts).
+func _raised_wall(ev: CastEvent) -> void:
+	var d := Vector3(ev.aim_dir.x, 0.0, ev.aim_dir.z)
+	d = d.normalized() if d.length() > 1e-3 else Vector3.FORWARD
+	for i in maxi(1, ev.spec.copies):
+		_walls.append({"at": Vector3(ev.lock_point.x, ev.lock_point.y, ev.lock_point.z), "dir": d, "radius": ev.spec.radius_m,
+			"until": clock + ev.spec.duration_s, "ev": ev})
+	var keep := Tuning.i("duel.max_walls")
+	while walls_standing().size() > keep:
+		_walls.pop_front()   # ("חומה שלישית מפילה את הראשונה")
+
+
+## His walls standing by their time, oldest first: {at, dir, radius, until, ev} (the wall ghost marks the first to fall).
+func walls_standing() -> Array:
+	var i := 0
+	while i < _walls.size():
+		if float((_walls[i] as Dictionary).until) <= clock:
+			_walls.remove_at(i)
+			continue
+		i += 1
+	return _walls
 
 
 ## An Echo shown and not yet gone out (tests, the HUD).

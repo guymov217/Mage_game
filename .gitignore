@@ -4,3 +4,4 @@ override.cfg
 /build/
 /screens/tmp/
 __pycache__/
+hitches.txt

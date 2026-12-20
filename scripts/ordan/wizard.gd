@@ -34,10 +34,14 @@ var beard := false
 var school := "ice"
 var glow_color := Color(0.36, 0.89, 0.98)
 var face_yaw := 0.0
-var identity := "adept"        # who he is drawn as (data/wizard_identities.json, WizardLook)
+var _held_yaw := NAN              # his facing while a rune's control takes his turning (NAN: free)
+var identity := "adept"        # the build he is drawn in (data/wizard_identities.json: his look's frame, WizardLook)
+var look := {}                 # what he looks like (LookData: the look the player designed, or his identity's preset)
+var wand_wood := Color(-1, -1, -1)   # his wand's drawn wood (his look's; < 0: the tuning's oak)
 var hat: WizardHat             # his hat (WizardLook.dress)
 var hands := {}                # his hands drawn smooth with fingers over the forearms' cells (WizardLook.put_hands)
 var _tip_light: OmniLight3D
+var tip_light_off := false     # the wand's light out (the maker's preview: his colours judged in the room's light only)
 var mana_glow := 1.0                 ## the share of the wand-tip glow his mana gives (set_mana_glow)
 var _wand: Weapon                # the wand he was given (kept when it leaves his hand: still drawn round)
 var _wand_draw: Node3D           # the wand drawn smooth and round over the weapon's voxels (never a stack of cubes)
@@ -51,7 +55,17 @@ var slot := 0                    # his place in the duel (0: A, 1: B); the magis
 ## and the point the wand arm points at while a stroke is drawn (null: the calm stance).
 var move_world := Vector3.ZERO
 var aim_point: Variant = null
+## The hub's stride (docs/style/hud_hub.md B1: the Fighter's sprint pace, no fatigue): HubInput sets it while he walks the academy.
+var sprint := false
 var conduct: WandConduct      # his wand conducts the glyph while he draws (WandConduct: the hand's small motion, the thread)
+## (duel core, package B) A dash under way (DuelDodge): the world velocity his feet are told to go at instead of move_world,
+## so his own walk does not brake the dash's impulse program (zero: no dash).
+var dash_v := Vector3.ZERO
+## (duel core, package B) The medium cuts he took (DESIGN "פציעות משנות את ההטלה": חתך בינוני), part name -> {depth: the share
+## of the part's flesh depth the deepest cut reached, t: his Fighter.time then}. Recorded from every blow (_note_cut); read by
+## CastBody.medium_cut (the casting arm's tremor, the leg's limp) until the cut clots.
+var cuts := {}
+var _jump_due := false
 
 
 ## Combat (contacts, blows) and Fx (blood, sparks; silent when headless) once per scene, before any wizard is built.
@@ -59,6 +73,10 @@ var conduct: WandConduct      # his wand conducts the glyph while he draws (Wand
 static func stage(holder: Node, headless: bool) -> void:
 	if Combat.current == null or not is_instance_valid(Combat.current) or not Combat.current.is_inside_tree():
 		holder.add_child(Combat.new())
+	# (The blood a cut throws: drops no bigger than his fine voxels, brighter red, a touch lit, read at 12 m: Fx. Set before
+	# Fx is made - it makes its meshes and materials as it starts, with the values of the time - and made again if it was.)
+	var br := Tuning.arr("wizard.blood_red")
+	Fx.set_blood(Tuning.f("wizard.blood_drop_k"), Tuning.f("wizard.blood_glow"), Color(float(br[0]), float(br[1]), float(br[2])))
 	if Fx.current == null or not is_instance_valid(Fx.current) or not Fx.current.is_inside_tree():
 		holder.add_child(Fx.new(headless))
 	Physique.forced = PHYSIQUE
@@ -66,12 +84,23 @@ static func stage(holder: Node, headless: bool) -> void:
 
 ## A wizard standing at `at`, facing `face_to`, drawn as `identity_` (WizardLook: the adept, the scholar, the master) in a
 ## robe of colour `robe_`, wand glowing in `school_`'s colour.
-static func spawn(holder: Node3D, at: Vector3, face_to: Vector3, robe_: Color, slot: int, school_ := "ice", name_ := "Wizard", identity_ := "adept") -> Wizard:
+## `look_` (LookData, docs/style/title_and_maker.md): the look the player designed; empty: the identity's preset, in
+## the robe colour `robe_` (bots and tests). A look given draws its own robe and leaves `robe_` unread.
+static func spawn(holder: Node3D, at: Vector3, face_to: Vector3, robe_: Color, slot: int, school_ := "ice", name_ := "Wizard", identity_ := "adept", look_ := {}) -> Wizard:
 	Physique.forced = PHYSIQUE
 	var w := Wizard.new()
 	w.robe = robe_
-	w.identity = identity_
-	w.beard = identity_ != "adept"
+	if look_.is_empty():
+		# (The identity as it always was drawn: its build, head, hat and baked colours, the robe given.)
+		w.look = {}
+		w.identity = identity_
+		w.beard = identity_ != "adept"
+	else:
+		w.look = LookData.clean(look_)
+		w.robe = LookData.color("robe", String(w.look.robe))
+		w.identity = LookData.build_id(w.look)
+		w.beard = LookData.head_id(w.look) != "adept"
+		w.wand_wood = LookData.color("wood", String(w.look.wood))
 	w.school = school_
 	w.glow_color = school_color(school_)
 	w._headless = DisplayServer.get_name() == "headless"
@@ -81,20 +110,71 @@ static func spawn(holder: Node3D, at: Vector3, face_to: Vector3, robe_: Color, s
 	var d := face_to - at
 	w.face_yaw = atan2(d.x, d.z)
 	w.f = Fighter.new()
+	w.f.sever_rules = sever_rules()
 	WizardLook.prepare(w)
 	w.add_child(w.f)
 	w.f.build(at, w.face_yaw, {"main": wand_design(), "off": "", "armor": WizardLook.kit(w)},
-		{"name": name_, "slot": slot, "team": slot, "bot": false, "team_color": robe_, "skin": WizardLook.skin_of(w), "build": WizardLook.build_of(w)})
+		{"name": name_, "slot": slot, "team": slot, "bot": false, "team_color": w.robe, "skin": WizardLook.skin_of(w), "build": WizardLook.build_of(w)})
 	WizardLook.dress(w)
 	# A broken arm still casts ("זרוע שבורה עדיין מטילה, עם העונש מטבלת הפציעות"): its hand keeps the wand, and the line
 	# shakes (Caster, CastBody); only a cut-off hand lets it fall.
 	w.f.grip_when_broken = true
+	for p: VoxelPart in w.f.parts:
+		p.cloth_soak_reach = Tuning.f("wizard.cloth_soak_reach")
+	w.f.head.blood_reach_k = Tuning.f("wizard.head_blood_reach")
 	if Combat.current != null and not Combat.current.fighters.has(w.f):
 		Combat.current.fighters.append(w.f)
 	w._wand = w.f.weapons.get("R")
 	w._make_glow()
 	w.conduct = WandConduct.attach(w)
+	w.f.hit_taken.connect(w._note_cut)
 	return w
+
+
+## (duel core, package B) Space ("קפיצה"): one jump on his next step (Fighter's own jump: input "jump"). Refused in the air,
+## down, dashing, or while a rune's control takes his dodge (ice's root: data/runes.json "takes"). Returns whether it was taken.
+func jump() -> bool:
+	if f == null or not is_instance_valid(f) or not f.alive or f.state != "stand" or not f.on_ground or f.jump_t > 0.0:
+		return false
+	if dash_v.length_squared() > 0.0 or RuneTrap.takes(f).has("dodge"):
+		return false
+	_jump_due = true
+	return true
+
+
+## (duel core, package B) Whether he is off the floor now (a jump of his own, or thrown): no Ward and no dash in the air
+## (DESIGN "קפיצה": באוויר אין זינוק ואין Ward).
+func airborne() -> bool:
+	return f != null and is_instance_valid(f) and (_jump_due or f.jump_t > 0.0 or (not f.on_ground and f.air_time >= Tuning.f("casting.airborne_min_s")))
+
+
+## A blow landed: a cut that went into the flesh of a limb, short of the bone, is recorded as that part's medium cut
+## (CastBody.cut_depth; the bone reached is a broken bone, Wrecksmith's own fracture).
+func _note_cut(_f: Fighter, res: Dictionary) -> void:
+	for r: Dictionary in res.get("removed", []):
+		var part: VoxelPart = r.get("part")
+		if part == null or not is_instance_valid(part) or part == f.torso or part == f.head:
+			continue
+		var d := CastBody.cut_depth(part, r.get("indices", []))
+		var was: Dictionary = cuts.get(part.part_name, {})
+		if d > float(was.get("depth", 0.0)):
+			cuts[part.part_name] = {"depth": d, "t": f.time}
+
+
+## Fighter.sever_rules for a wizard (data/tuning.json "wizard.*"): every part of him comes off, the head included, from any
+## angle, in two stages (CLAUDE.md, Guy's order; DESIGN "כריתה דורשת שני שלבים").
+static func sever_rules() -> Dictionary:
+	return {"stage_lost_share": Tuning.f("wizard.sever_stage_lost_share"), "neck_band_m": Tuning.f("wizard.neck_band_m"),
+		"neck_trunk_m": Tuning.f("wizard.neck_trunk_m"), "neck_r_m": Tuning.f("wizard.neck_r_m"),
+		"neck_stump_r_m": Tuning.f("wizard.neck_stump_r_m"), "neck_spine_r_m": Tuning.f("wizard.neck_spine_r_m"),
+		"neck_spine_back_m": Tuning.f("wizard.neck_spine_back_m"),
+		"neck_hp_share": Tuning.f("wizard.neck_hp_share"), "end_min_share": Tuning.f("wizard.end_min_share"),
+		"end_gone_share": Tuning.f("wizard.end_gone_share"), "stage_window": Tuning.f("wizard.sever_stage_window"),
+		"neck_tilt_max": Tuning.f("wizard.neck_tilt_max_deg"), "blast_keep_share": Tuning.f("wizard.blast_keep_share"),
+		"legs_drop": Tuning.i("wizard.legs_drop") != 0,
+		"bisect_min_J": Tuning.f("wizard.bisect_min_J"), "bisect_blast_min_J": Tuning.f("wizard.bisect_blast_min_J"),
+		"bisect_half_share": Tuning.f("wizard.bisect_half_share"), "bisect_soak_m": Tuning.f("wizard.bisect_soak_m"),
+		"bisect_stream_s": Tuning.f("wizard.bisect_stream_s")}
 
 
 ## The colour of a school (data/schools.json), for the wand's glow.
@@ -169,7 +249,7 @@ static func wand_run(wpn: Weapon) -> int:
 
 ## The round wand over `run` of the weapon's voxels (each `vs` across, the first centred on the origin, up its +y):
 ## a tapered oak rod, a wrapped grip and a pommel at its foot, a brass ferrule under the crystal.
-static func wand_meshes(run: int, total: int, vs: float) -> Array:
+static func wand_meshes(run: int, total: int, vs: float, wood_ := Color(-1, -1, -1)) -> Array:
 	var out: Array = []
 	if run <= 0:
 		return out
@@ -180,7 +260,7 @@ static func wand_meshes(run: int, total: int, vs: float) -> Array:
 	var r1 := Tuning.f("wizard.wand_radius_tip_m")
 	var sides := Tuning.i("wizard.wand_sides")
 	var r_at := func(y: float) -> float: return lerpf(r0, r1, clampf((y - foot) / length, 0.0, 1.0))
-	var wood := Color.hex((Tuning.i("wizard.wand_wood_hex") << 8) | 0xff)
+	var wood := Color.hex((Tuning.i("wizard.wand_wood_hex") << 8) | 0xff) if wood_.r < 0.0 else wood_
 	var grip := Color.hex((Tuning.i("wizard.wand_grip_hex") << 8) | 0xff)
 	var brass := Color.hex((Tuning.i("wizard.wand_cap_hex") << 8) | 0xff)
 	var shaft := CylinderMesh.new()
@@ -237,7 +317,7 @@ func _update_wand() -> void:
 		_wand_len = run
 		for c in _wand_draw.get_children():
 			c.queue_free()
-		for m: Array in wand_meshes(run, _wand.vox.size() - 1, _wand.vs):
+		for m: Array in wand_meshes(run, _wand.vox.size() - 1, _wand.vs, wand_wood):
 			var mi := MeshInstance3D.new()
 			mi.mesh = m[0]
 			mi.position = m[1]
@@ -286,7 +366,7 @@ func _update_glow() -> void:
 	if _tip_light == null:
 		return
 	var has_wand: bool = held_wand() != null and f.alive
-	_tip_light.visible = has_wand
+	_tip_light.visible = has_wand and not tip_light_off
 	_tip_orb.visible = has_wand
 	if has_wand:
 		var p := tip()
@@ -297,7 +377,16 @@ func _update_glow() -> void:
 func _physics_process(dt: float) -> void:
 	if f == null or not is_instance_valid(f) or f.torso == null:
 		return
+	# A rune's control that takes his turning (telekinesis's hang: data/runes.json statuses "takes"): his facing is held
+	# where it was when it caught him, whoever asks it to turn (the player's camera, a bot).
+	if RuneTrap.takes(f).has("turn"):
+		if is_nan(_held_yaw):
+			_held_yaw = face_yaw
+		face_yaw = _held_yaw
+	else:
+		_held_yaw = NAN
 	f.yaw = conduct.body_yaw(face_yaw, dt) if conduct != null else face_yaw
+	f.yaw += RuneTrap.struggle_yaw(f)   # (frost's root: he twists on his frozen boots, fighting it; rune ice params.struggle_deg)
 	var ws := wand_side()
 	# A left-hander's wand is his main weapon: Fighter's main side is his left (its marks, and the mirrored grip of a blade
 	# held from the left; with the right hand's grip the left wand sagged and shook on its way to the point).
@@ -313,12 +402,41 @@ func _physics_process(dt: float) -> void:
 ## What he is told this physics step (Fighter.control's input): the stance, the walk (move_world in his own frame) and,
 ## while drawing, the wand arm pointed at the locked point (wand_mark).
 func drive_input() -> Dictionary:
-	if move_world.length_squared() < 1e-6 and aim_point == null:
+	var react := RuneTrap.reaction(f)
+	if move_world.length_squared() < 1e-6 and aim_point == null and react.is_empty() and not _jump_due and dash_v.length_squared() == 0.0:
 		return _stance
 	var inp := _stance.duplicate(true)
-	var local := Quaternion(Vector3.UP, f.yaw).inverse() * move_world
+	if _jump_due:
+		_jump_due = false
+		inp["jump"] = true   # (Fighter: one jump, once, off the floor)
+	# What a rune's hit makes his body do itself for a moment (RuneTrap.reaction, rune.react): never the wand hand.
+	if react.has("cover"):
+		var RX: Dictionary = Tuning.value("rune.react")
+		var cm: Array = RX.cover_mark
+		var free := "off" if wand_side() == f.two_side else "main"
+		inp[free] = {"x": float(cm[0]) * (-1.0 if wand_side() == "L" else 1.0), "y": float(cm[1]), "tuck": 0.0}
+	if react.has("kneel"):
+		inp["kneel"] = true
+	var walk := move_world
+	if dash_v.length_squared() > 0.0:
+		walk = dash_v.normalized()   # (a dash: his feet go its way; DuelDodge drives the body at its speed)
+	if react.has("recoil"):
+		# (fire's heat: he backs out of the pillar through his own legs, rune.react recoil_mps, whatever he was told)
+		walk = RuneTrap.reaction_way(f, "recoil") * float(Tuning.value("rune.react").recoil_mps)
+	var local := Quaternion(Vector3.UP, f.yaw).inverse() * walk
 	inp.mx = local.x
 	inp.mz = local.z
+	if sprint:
+		inp["sprint"] = true
+	# What a rune's control takes from him (data/runes.json statuses: takes): ice's root takes his step and his dodge.
+	var taken := RuneTrap.takes(f)
+	if taken.has("step"):
+		inp.mx = 0.0
+		inp.mz = 0.0
+		inp.erase("sprint")   # (a rooted wizard cannot sprint either: the rune's root is taken after his sprint)
+	if taken.has("dodge"):
+		inp.erase("jump")
+		inp.erase("dash")
 	if aim_point is Vector3:
 		var side := wand_side()
 		var mk := wand_mark(aim_point, side)

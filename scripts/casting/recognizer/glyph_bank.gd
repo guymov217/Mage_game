@@ -2,7 +2,7 @@ class_name GlyphBank
 extends RefCounted
 ## The symbols the recognizer knows: data/glyphs.json (templates, closed, mirror, winding) joined with data/schools.json
 ## (school, colour, MVP, academy). One shared QPointRecognizer holds the templates; a symbol's LUTs are built the first
-## time a recognition asks for it (~3 ms per template, once per run), so tools that only use the 6 MVP symbols never pay
+## time a recognition asks for it (~3 ms per template, once per run), so tools that only use the 7 MVP symbols never pay
 ## for the other 21. Calibration drawings ("כיול": the player draws each symbol three times) belong to one player: they
 ## go into that player's Recognizer (Recognizer.add_player_template, a fork of the shared bank), never into the shared
 ## bank, and live only in memory (the caller persists them).
@@ -58,7 +58,7 @@ static func school_entry(symbol: String) -> Dictionary:
 	return _school_by_symbol.get(symbol, {})
 
 
-## The 16 launch symbols in data/schools.json order.
+## The 17 launch symbols (with the blades) in data/schools.json order.
 static func launch_symbols() -> Array:
 	_load()
 	var out: Array = []
@@ -113,7 +113,7 @@ static func _unpack(flat: Array) -> PackedVector2Array:
 	return out
 
 
-## The shared $Q recognizer with the templates of `symbols` (default: the 16 launch symbols) built.
+## The shared $Q recognizer with the templates of `symbols` (default: the 17 launch symbols) built.
 static func recognizer(symbols: Array = []) -> QPointRecognizer:
 	_load()
 	if _q == null:

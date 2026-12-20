@@ -54,6 +54,30 @@
    "data/endings.json imbue.noun"
   ]
  },
+ "Mark": {
+  "kind": "noun",
+  "from": [
+   "data/endings.json mark.noun"
+  ]
+ },
+ "Tether": {
+  "kind": "noun",
+  "from": [
+   "data/endings.json tether.noun"
+  ]
+ },
+ "Strut": {
+  "kind": "noun",
+  "from": [
+   "data/endings.json tether.noun_reversed"
+  ]
+ },
+ "Orbit": {
+  "kind": "noun",
+  "from": [
+   "data/endings.json orbit.noun"
+  ]
+ },
  "Fire": {
   "kind": "modifier",
   "from": [
@@ -84,11 +108,12 @@
    "data/interactions.json subject_adjectives.ice"
   ]
  },
- "Storm": {
+ "Shock": {
   "kind": "modifier",
   "from": [
    "data/interactions.json subject_adjectives.lightning"
-  ]
+  ],
+  "note": "the lightning school's adjective (Shock Lance, Fire-Shock Lance): an electric shock, the jolt that makes muscles go limp; replaces Storm (too close to Firestorm and Tempest). Translate as the electric shock, never as a word for storm or thunder."
  },
  "Mind-Hand": {
   "kind": "modifier",
@@ -180,11 +205,12 @@
    "data/interactions.json subject_adjectives.illusion"
   ]
  },
- "Thunder": {
+ "Resounding": {
   "kind": "modifier",
   "from": [
    "data/interactions.json subject_adjectives.sound"
-  ]
+  ],
+  "note": "the sound school's adjective (Resounding Lance, Resounding-Fire Lance): ringing loudly, a pressure wave you hear and feel; replaces Thunder (now the reaction Thunderclap, lightning then sound). Never translate it as 'echo' (Echo is the recast tap) or as thunder."
  },
  "Thorn": {
   "kind": "modifier",
@@ -216,6 +242,12 @@
    "data/interactions.json subject_adjectives.chaos"
   ]
  },
+ "Razor": {
+  "kind": "modifier",
+  "from": [
+   "data/interactions.json subject_adjectives.blades"
+  ]
+ },
  "Steam": {
   "kind": "modifier",
   "from": [
@@ -232,7 +264,8 @@
   "kind": "modifier",
   "from": [
    "data/interactions.json pairs water+lightning"
-  ]
+  ],
+  "note": "water then lightning: an electrified puddle that hits everyone wet (lightning then water is Pulse)"
  },
  "Firestorm": {
   "kind": "modifier",
@@ -274,8 +307,9 @@
  "Pyre": {
   "kind": "modifier",
   "from": [
-   "data/interactions.json pairs necromancy+fire"
-  ]
+   "data/interactions.json pairs fire+necromancy"
+  ],
+  "note": "fire then necromancy: a burning skeleton that walks to the foe and bursts into burning bone shards (necromancy then fire is Emberhold)"
  },
  "Puppet": {
   "kind": "modifier",
@@ -300,6 +334,1570 @@
   "from": [
    "data/interactions.json order_rules fire>air"
   ]
+ },
+ "Searing": {
+  "kind": "modifier",
+  "from": [
+   "data/interactions.json pairs blades+fire"
+  ]
+ },
+ "Frostbite": {
+  "kind": "modifier",
+  "from": [
+   "data/interactions.json pairs blades+ice"
+  ]
+ },
+ "Inferno": {
+  "kind": "modifier",
+  "from": [
+   "data/interactions.json matrix fire>fire"
+  ],
+  "note": "fire then fire: a white-hot fire, hotter than any plain flame"
+ },
+ "Thaw": {
+  "kind": "modifier",
+  "from": [
+   "data/interactions.json matrix fire>ice",
+   "data/interactions.json matrix ice>fire"
+  ],
+  "note": "fire with ice: ice melting at once into scalding water (a phase change, not a water spell)"
+ },
+ "Cinder": {
+  "kind": "modifier",
+  "from": [
+   "data/interactions.json matrix fire>blades"
+  ],
+  "note": "fire then blades: a fireball breaking into burning blade shards"
+ },
+ "Furnace": {
+  "kind": "modifier",
+  "from": [
+   "data/interactions.json matrix fire>gravity"
+  ],
+  "note": "fire then gravity: a gravity well with a burning core that drags things into the heat (gravity then fire is Slag)"
+ },
+ "Molten Bronze": {
+  "kind": "modifier",
+  "from": [
+   "data/interactions.json matrix fire>alchemy",
+   "data/interactions.json matrix alchemy>fire"
+  ],
+  "note": "fire with alchemy: stone or metal turned to boiling bronze that runs and sets"
+ },
+ "Wildfire": {
+  "kind": "modifier",
+  "from": [
+   "data/interactions.json matrix fire>nature",
+   "data/interactions.json matrix nature>fire"
+  ],
+  "note": "fire with nature: fire racing along roots, grass and vines"
+ },
+ "Torrent": {
+  "kind": "modifier",
+  "from": [
+   "data/interactions.json matrix water>water"
+  ],
+  "note": "water then water: a knock-down flood"
+ },
+ "Spindrift": {
+  "kind": "modifier",
+  "from": [
+   "data/interactions.json matrix water>air",
+   "data/interactions.json matrix air>water"
+  ],
+  "note": "water with air: wind-blown sea spray that soaks and shoves"
+ },
+ "Jetcut": {
+  "kind": "modifier",
+  "from": [
+   "data/interactions.json matrix water>blades"
+  ],
+  "note": "water then blades: a thin high-pressure water jet that cuts, even stone"
+ },
+ "Grove": {
+  "kind": "modifier",
+  "from": [
+   "data/interactions.json matrix water>nature",
+   "data/interactions.json matrix nature>water"
+  ],
+  "note": "water with nature: a small wood of young trees that springs up at once"
+ },
+ "Landslide": {
+  "kind": "modifier",
+  "from": [
+   "data/interactions.json matrix earth>earth"
+  ],
+  "note": "earth then earth: a rolling wave of rubble"
+ },
+ "Flint": {
+  "kind": "modifier",
+  "from": [
+   "data/interactions.json matrix earth>blades"
+  ],
+  "note": "earth then blades: a rock bursting into sharp flint chips that spark on metal"
+ },
+ "Grit": {
+  "kind": "modifier",
+  "from": [
+   "data/interactions.json matrix air>earth"
+  ],
+  "note": "air then earth: wind full of sand and gravel that blinds and scours"
+ },
+ "Cyclone": {
+  "kind": "modifier",
+  "from": [
+   "data/interactions.json matrix air>air"
+  ],
+  "note": "air then air: a whirling vortex that lifts and flings"
+ },
+ "Glacier": {
+  "kind": "modifier",
+  "from": [
+   "data/interactions.json matrix ice>ice"
+  ],
+  "note": "ice then ice: a thick ice shell that locks limbs"
+ },
+ "Splinter": {
+  "kind": "modifier",
+  "from": [
+   "data/interactions.json matrix ice>sound",
+   "data/interactions.json matrix sound>ice"
+  ],
+  "note": "sound with ice: frost burst into flying ice shards by a sound pulse"
+ },
+ "Fork": {
+  "kind": "modifier",
+  "from": [
+   "data/interactions.json matrix lightning>lightning"
+  ],
+  "note": "lightning then lightning: forked lightning that branches to more targets"
+ },
+ "Vise": {
+  "kind": "modifier",
+  "from": [
+   "data/interactions.json matrix telekinesis>telekinesis"
+  ],
+  "note": "telekinesis then telekinesis: an invisible grip that crushes (the tool)"
+ },
+ "Talons": {
+  "kind": "modifier",
+  "from": [
+   "data/interactions.json matrix telekinesis>blades"
+  ],
+  "note": "telekinesis then blades: an invisible claw that pins and rakes three cuts"
+ },
+ "Skyward": {
+  "kind": "modifier",
+  "from": [
+   "data/interactions.json matrix levitation>levitation"
+  ],
+  "note": "levitation then levitation: a zero-gravity bubble; everything rises together"
+ },
+ "Lodestone": {
+  "kind": "modifier",
+  "from": [
+   "data/interactions.json matrix metal>metal"
+  ],
+  "note": "metal then metal: a natural magnet that pulls every metal piece and wand"
+ },
+ "Maze": {
+  "kind": "modifier",
+  "from": [
+   "data/interactions.json matrix psychic>psychic"
+  ],
+  "note": "psychic then psychic: a mind trap; left is right and up is down"
+ },
+ "Eclipse": {
+  "kind": "modifier",
+  "from": [
+   "data/interactions.json matrix shadow>shadow"
+  ],
+  "note": "shadow then shadow: a dome of darkness that hides everything inside"
+ },
+ "Ossuary": {
+  "kind": "modifier",
+  "from": [
+   "data/interactions.json matrix necromancy>necromancy"
+  ],
+  "note": "necromancy then necromancy: a cage of bones built around the foe"
+ },
+ "Corpse Bloom": {
+  "kind": "modifier",
+  "from": [
+   "data/interactions.json matrix necromancy>nature",
+   "data/interactions.json matrix nature>necromancy"
+  ],
+  "note": "necromancy with nature: corpses bursting into poisonous flowers"
+ },
+ "Renewal": {
+  "kind": "modifier",
+  "from": [
+   "data/interactions.json matrix life>life"
+  ],
+  "note": "life then life: healing that closes cuts and mends a bone"
+ },
+ "Bloodlet": {
+  "kind": "modifier",
+  "from": [
+   "data/interactions.json matrix blood>blood"
+  ],
+  "note": "blood then blood: every open wound bleeds again at once"
+ },
+ "Prime": {
+  "kind": "modifier",
+  "from": [
+   "data/interactions.json matrix arcane>arcane"
+  ],
+  "note": "arcane then arcane: pure, undiluted force that ignores resistances"
+ },
+ "Stillness": {
+  "kind": "modifier",
+  "from": [
+   "data/interactions.json matrix time>time"
+  ],
+  "note": "time then time: time stopped for half a second"
+ },
+ "Hook": {
+  "kind": "modifier",
+  "from": [
+   "data/interactions.json matrix blades>telekinesis"
+  ],
+  "note": "blades then telekinesis: a blade that lodges and yanks the limb to the caster"
+ },
+ "Thresher": {
+  "kind": "modifier",
+  "from": [
+   "data/interactions.json matrix blades>blades"
+  ],
+  "note": "blades then blades: a cluster of small blades whirling and recutting one spot"
+ },
+ "Meteor": {
+  "kind": "modifier",
+  "from": [
+   "data/interactions.json matrix gravity>earth"
+  ],
+  "note": "gravity then earth: a rock falling from the sky"
+ },
+ "Singularity": {
+  "kind": "modifier",
+  "from": [
+   "data/interactions.json matrix gravity>gravity"
+  ],
+  "note": "gravity then gravity: a point that crushes everything it pulls into a ball"
+ },
+ "Cascade": {
+  "kind": "modifier",
+  "from": [
+   "data/interactions.json matrix space>water"
+  ],
+  "note": "space then water: a waterfall pouring from a portal in the ceiling"
+ },
+ "Fold": {
+  "kind": "modifier",
+  "from": [
+   "data/interactions.json matrix space>space"
+  ],
+  "note": "space then space: the caster steps through a fold in space between two portals"
+ },
+ "Glaze": {
+  "kind": "modifier",
+  "from": [
+   "data/interactions.json matrix ice>alchemy",
+   "data/interactions.json matrix alchemy>ice"
+  ],
+  "note": "alchemy with ice (both orders): a surface turned to slick glass"
+ },
+ "Reforge": {
+  "kind": "modifier",
+  "from": [
+   "data/interactions.json matrix alchemy>alchemy"
+  ],
+  "note": "alchemy then alchemy: a whole layer of armour and wand remade into another material"
+ },
+ "Outsize": {
+  "kind": "modifier",
+  "from": [
+   "data/interactions.json matrix size>size"
+  ],
+  "note": "size then size: a spell NAME, not a size word; it makes the foe as large as the rules allow (or tiny, reversed)"
+ },
+ "Mirage": {
+  "kind": "modifier",
+  "from": [
+   "data/interactions.json matrix illusion>illusion"
+  ],
+  "note": "illusion then illusion: decoys of the caster"
+ },
+ "Resonance": {
+  "kind": "modifier",
+  "from": [
+   "data/interactions.json matrix sound>sound"
+  ],
+  "note": "sound then sound: a ringing that shatters glass and ice and silences"
+ },
+ "Bramble": {
+  "kind": "modifier",
+  "from": [
+   "data/interactions.json matrix nature>nature"
+  ],
+  "note": "nature then nature: a carpet of thorny runners"
+ },
+ "Prism": {
+  "kind": "modifier",
+  "from": [
+   "data/interactions.json matrix light>ice"
+  ],
+  "note": "light then ice: an ice crystal that splits a ray into three"
+ },
+ "Dazzle": {
+  "kind": "modifier",
+  "from": [
+   "data/interactions.json matrix light>light"
+  ],
+  "note": "light then light: a blinding flash that reveals everything hidden"
+ },
+ "Uproar": {
+  "kind": "modifier",
+  "from": [
+   "data/interactions.json matrix animation>animation"
+  ],
+  "note": "animation then animation: every small object in the room attacks"
+ },
+ "Swarm": {
+  "kind": "modifier",
+  "from": [
+   "data/interactions.json matrix beasts>beasts"
+  ],
+  "note": "beasts then beasts: a cloud of biting moths"
+ },
+ "Bedlam": {
+  "kind": "modifier",
+  "from": [
+   "data/interactions.json matrix chaos>chaos"
+  ],
+  "note": "chaos then chaos: total disorder; both glyphs random"
+ },
+ "Weld": {
+  "kind": "modifier",
+  "from": [
+   "data/interactions.json matrix fire>metal"
+  ],
+  "note": "fire then metal: Weld: joining metal by heat. One part. It names the hot magnetised plate fusing to the nearest iron, never a metal school word."
+ },
+ "Panic": {
+  "kind": "modifier",
+  "from": [
+   "data/interactions.json matrix fire>psychic"
+  ],
+  "note": "fire then psychic: Panic: sudden overwhelming fear. One part. It names the confusion that lasts exactly as long as the flames."
+ },
+ "Smolder": {
+  "kind": "modifier",
+  "from": [
+   "data/interactions.json matrix fire>shadow"
+  ],
+  "note": "fire then shadow: Smolder: to burn slowly with smoke and no flame. One part. US spelling in the English catalog."
+ },
+ "Cautery": {
+  "kind": "modifier",
+  "from": [
+   "data/interactions.json matrix fire>life"
+  ],
+  "note": "fire then life: Cautery: closing a wound by burning it (medical). One part. It names the heal that works through fire."
+ },
+ "Rekindle": {
+  "kind": "modifier",
+  "from": [
+   "data/interactions.json matrix fire>time"
+  ],
+  "note": "fire then time: Rekindle: to light again. One part. It names fire returning from its own embers after being put out."
+ },
+ "Flare": {
+  "kind": "modifier",
+  "from": [
+   "data/interactions.json matrix fire>light"
+  ],
+  "note": "fire then light: Flare: a sudden bright burst of flame or light, as a signal flare. One part."
+ },
+ "Undertow": {
+  "kind": "modifier",
+  "from": [
+   "data/interactions.json matrix water>telekinesis"
+  ],
+  "note": "water then telekinesis: Undertow: the hidden current that drags a swimmer along the sea floor; translate as the sea term (backwash, rip current), not as a word for 'grab'."
+ },
+ "Ink": {
+  "kind": "modifier",
+  "from": [
+   "data/interactions.json matrix water>shadow"
+  ],
+  "note": "water then shadow: Ink: the black writing liquid of pens and squid; a short noun."
+ },
+ "Drowned": {
+  "kind": "modifier",
+  "from": [
+   "data/interactions.json matrix water>necromancy",
+   "data/interactions.json matrix necromancy>water"
+  ],
+  "note": "water with necromancy (both orders): Drowned: 'drowned' as in 'the drowned dead'; translate as the adjective for a body that died in water."
+ },
+ "Maelstrom": {
+  "kind": "modifier",
+  "from": [
+   "data/interactions.json matrix water>gravity"
+  ],
+  "note": "water then gravity: Maelstrom: a great, violent whirlpool at sea; translate as the whirlpool noun."
+ },
+ "Clay": {
+  "kind": "modifier",
+  "from": [
+   "data/interactions.json matrix water>alchemy"
+  ],
+  "note": "water then alchemy: Clay: the potter's material, wet earth that hardens in a kiln; a plain noun."
+ },
+ "Hammer": {
+  "kind": "modifier",
+  "from": [
+   "data/interactions.json matrix water>sound"
+  ],
+  "note": "water then sound: Hammer: as in 'water hammer', the pressure shock that bangs through pipes; translate as the hammer tool, or the plumbing term if the language has one."
+ },
+ "Rainbow": {
+  "kind": "modifier",
+  "from": [
+   "data/interactions.json matrix water>light"
+  ],
+  "note": "water then light: Rainbow: the bow of colours light makes in spray. One part; translate the ordinary word. Renamed from Glare, which shares a translation with Dazzle in several languages."
+ },
+ "Shrapnel": {
+  "kind": "modifier",
+  "from": [
+   "data/interactions.json matrix earth>air"
+  ],
+  "note": "earth then air: Shrapnel: the fragments thrown out by an exploding shell or rock. One part, a plain noun; not a modern-weapons brand."
+ },
+ "Permafrost": {
+  "kind": "modifier",
+  "from": [
+   "data/interactions.json matrix earth>ice"
+  ],
+  "note": "earth then ice: Permafrost: ground that stays frozen through the year. One part; translate the geology word."
+ },
+ "Cairn": {
+  "kind": "modifier",
+  "from": [
+   "data/interactions.json matrix earth>gravity"
+  ],
+  "note": "earth then gravity: Cairn: a mound of stones piled up by hand as a marker. One part; translate the hiking word."
+ },
+ "Fossil": {
+  "kind": "modifier",
+  "from": [
+   "data/interactions.json matrix earth>alchemy"
+  ],
+  "note": "earth then alchemy: Fossil: the remains of a living thing turned to stone; translate as the everyday word. Alchemy then earth is Petrify."
+ },
+ "Tremor": {
+  "kind": "modifier",
+  "from": [
+   "data/interactions.json matrix earth>sound"
+  ],
+  "note": "earth then sound: Tremor: a shaking of the ground, a small earthquake. One part."
+ },
+ "Gargoyle": {
+  "kind": "modifier",
+  "from": [
+   "data/interactions.json matrix earth>animation"
+  ],
+  "note": "earth then animation: Gargoyle: the carved stone creature on old buildings. One part."
+ },
+ "Mole": {
+  "kind": "modifier",
+  "from": [
+   "data/interactions.json matrix earth>beasts"
+  ],
+  "note": "earth then beasts: Mole: the small digging animal. One part; translate as the animal (not the skin mark or the spy). Renamed from Burrow (a well-known proper noun in the series the rules exclude)."
+ },
+ "Tempest": {
+  "kind": "modifier",
+  "from": [
+   "data/interactions.json matrix air>lightning"
+  ],
+  "note": "air then lightning: Tempest: a violent windstorm. One part. Translate as the poetic word for a great storm, not as a word for lightning or thunder (the lightning school's part is separate)."
+ },
+ "Whiplash": {
+  "kind": "modifier",
+  "from": [
+   "data/interactions.json matrix air>telekinesis"
+  ],
+  "note": "air then telekinesis: Whiplash: the sudden snap that injures a joint when the body is jerked one way and a part is held. One part. Translate as the injury or the whip's crack, not as a word for 'pull'."
+ },
+ "Vertigo": {
+  "kind": "modifier",
+  "from": [
+   "data/interactions.json matrix air>psychic"
+  ],
+  "note": "air then psychic: Vertigo: the spinning dizziness when the world seems to turn. One part. Translate as the medical word for dizziness, not as fear of heights."
+ },
+ "Weathering": {
+  "kind": "modifier",
+  "from": [
+   "data/interactions.json matrix air>time"
+  ],
+  "note": "air then time: Weathering: wearing away by wind and weather over years. One part. Translate as the geology word for erosion by weather, not as a weather forecast."
+ },
+ "Shear": {
+  "kind": "modifier",
+  "from": [
+   "data/interactions.json matrix air>blades"
+  ],
+  "note": "air then blades: Shear: to cut through with many blades, as shears cut cloth or wool. One part. Translate as the verb or noun for cutting with shears; keep it apart from 'sheer' (steep)."
+ },
+ "Topple": {
+  "kind": "modifier",
+  "from": [
+   "data/interactions.json matrix air>gravity"
+  ],
+  "note": "air then gravity: Topple: to fall over. One part. Translate as the verb or noun for toppling over, not as a word for 'push'."
+ },
+ "Slingshot": {
+  "kind": "modifier",
+  "from": [
+   "data/interactions.json matrix air>space"
+  ],
+  "note": "air then space: Slingshot: the forked catapult with an elastic band. One part. Translate as the toy or weapon; the image is a body flung over an obstacle."
+ },
+ "Winnow": {
+  "kind": "modifier",
+  "from": [
+   "data/interactions.json matrix air>alchemy"
+  ],
+  "note": "air then alchemy: Winnow: to blow the chaff away from grain in the wind. One part. Translate as the farming verb or noun."
+ },
+ "Thistledown": {
+  "kind": "modifier",
+  "from": [
+   "data/interactions.json matrix air>nature"
+  ],
+  "note": "air then nature: Thistledown: the light fluff that carries thistle seeds on the wind. One part. Translate as the seed fluff, not as the thistle plant."
+ },
+ "Kite": {
+  "kind": "modifier",
+  "from": [
+   "data/interactions.json matrix air>animation"
+  ],
+  "note": "air then animation: Kite: the paper or cloth toy flown on the wind. One part. Translate as the toy, not as the bird of prey."
+ },
+ "Hailstone": {
+  "kind": "modifier",
+  "from": [
+   "data/interactions.json matrix ice>earth"
+  ],
+  "note": "ice then earth: Hailstone: a ball of ice grown round a core, that falls in a hailstorm. One part. Translate as the weather word for one ball of hail."
+ },
+ "Rivet": {
+  "kind": "modifier",
+  "from": [
+   "data/interactions.json matrix ice>telekinesis"
+  ],
+  "note": "ice then telekinesis: Rivet: the metal pin hammered in and set flush to join plates. One part; translate the craft word for a rivet. Replaces Harpoon (pass-2 review: the reel duplicated Hook)."
+ },
+ "Murk": {
+  "kind": "modifier",
+  "from": [
+   "data/interactions.json matrix ice>shadow"
+  ],
+  "note": "ice then shadow: Murk: thick, dark, gloomy air or water that you cannot see through. One part. Translate as the noun for murky darkness (not as 'fog' or 'smoke', which are other reactions)."
+ },
+ "Chilblain": {
+  "kind": "modifier",
+  "from": [
+   "data/interactions.json matrix ice>blood"
+  ],
+  "note": "ice then blood: Chilblain: a painful red swelling of the skin caused by cold. One part. Translate as the medical word (a cold sore of the skin, not frostbite, which is another reaction)."
+ },
+ "Impale": {
+  "kind": "modifier",
+  "from": [
+   "data/interactions.json matrix ice>arcane"
+  ],
+  "note": "ice then arcane: Impale: to pierce with a sharp point and pin. One part. Translate as the verb or noun for piercing through and fixing in place."
+ },
+ "Snowblind": {
+  "kind": "modifier",
+  "from": [
+   "data/interactions.json matrix ice>light"
+  ],
+  "note": "ice then light: Snowblind: blinded by the glare of sun on snow (snow blindness). One part. Translate as the medical or mountain word for snow blindness."
+ },
+ "Pulse": {
+  "kind": "modifier",
+  "from": [
+   "data/interactions.json matrix lightning>water"
+  ],
+  "note": "lightning then water: Pulse: a beat of current; translate as the word for a heartbeat pulse or an electric pulse."
+ },
+ "Fulgurite": {
+  "kind": "modifier",
+  "from": [
+   "data/interactions.json matrix lightning>earth"
+  ],
+  "note": "lightning then earth: Fulgurite: the glassy tube left in sand or rock where lightning strikes the ground. One part; use the geology word where it exists, otherwise 'lightning glass'."
+ },
+ "Shiver": {
+  "kind": "modifier",
+  "from": [
+   "data/interactions.json matrix lightning>ice"
+  ],
+  "note": "lightning then ice: Shiver: a trembling from cold; also an old word for a splinter of glass or ice. One part; translate the shiver of cold."
+ },
+ "Galvanism": {
+  "kind": "modifier",
+  "from": [
+   "data/interactions.json matrix lightning>necromancy",
+   "data/interactions.json matrix necromancy>lightning"
+  ],
+  "note": "lightning with necromancy (both orders): Galvanism: the old science of making dead muscle twitch with electric current; translate as the scientific term."
+ },
+ "Fernmark": {
+  "kind": "modifier",
+  "from": [
+   "data/interactions.json matrix lightning>blades"
+  ],
+  "note": "lightning then blades: Fernmark: the branching, fern-like mark that a lightning strike leaves on the skin. One part; translate as 'fern mark' or 'lightning flower', never with the school's word."
+ },
+ "Gilding": {
+  "kind": "modifier",
+  "from": [
+   "data/interactions.json matrix lightning>alchemy",
+   "data/interactions.json matrix alchemy>lightning"
+  ],
+  "note": "lightning with alchemy (both orders): Gilding: covering something with a thin layer of gold. One part; translate the craft word for gilding."
+ },
+ "Thunderclap": {
+  "kind": "modifier",
+  "from": [
+   "data/interactions.json matrix lightning>sound"
+  ],
+  "note": "lightning then sound: Thunderclap: the single crack of thunder that follows a lightning flash. One part, a new catalog key (never the retired 'Thunder' adjective key); translate the noun for a thunderclap."
+ },
+ "Torch": {
+  "kind": "modifier",
+  "from": [
+   "data/interactions.json matrix telekinesis>fire"
+  ],
+  "note": "telekinesis then fire: Torch: a stick or brand that is burning at one end and carried or thrown. One part; translate the plain everyday word for a hand-held burning torch, never a word for an electric flashlight."
+ },
+ "Sting": {
+  "kind": "modifier",
+  "from": [
+   "data/interactions.json matrix telekinesis>lightning"
+  ],
+  "note": "telekinesis then lightning: Sting: the sharp prick a small electric shock gives the hand. One part; translate the everyday word for a sting (as from a nettle or a door-handle shock), not the insect's stinger."
+ },
+ "Stake": {
+  "kind": "modifier",
+  "from": [
+   "data/interactions.json matrix telekinesis>shadow"
+  ],
+  "note": "telekinesis then shadow: Stake: a pointed post driven into the ground. One part; translate the plain word for a stake or tent-peg driven into the ground (the leash is the shadow), not a word for a bet."
+ },
+ "Boomerang": {
+  "kind": "modifier",
+  "from": [
+   "data/interactions.json matrix telekinesis>time"
+  ],
+  "note": "telekinesis then time: Boomerang: the curved throwing stick that returns to the thrower. One part; translate the usual name of the throwing stick in each language."
+ },
+ "Trawl": {
+  "kind": "modifier",
+  "from": [
+   "data/interactions.json matrix telekinesis>gravity"
+  ],
+  "note": "telekinesis then gravity: Trawl: a net dragged along behind a boat to gather fish. One part; translate the fishing word for a dragged net (or for dragging one), not a word for 'search'."
+ },
+ "Pickpocket": {
+  "kind": "modifier",
+  "from": [
+   "data/interactions.json matrix telekinesis>space"
+  ],
+  "note": "telekinesis then space: Pickpocket: a thief who steals from someone's pocket or hand without being noticed. One part; translate the everyday word for this kind of thief."
+ },
+ "Birdlime": {
+  "kind": "modifier",
+  "from": [
+   "data/interactions.json matrix telekinesis>alchemy",
+   "data/interactions.json matrix alchemy>telekinesis"
+  ],
+  "note": "telekinesis with alchemy (both orders): Birdlime: a sticky paste once spread on branches to catch small birds. One part; translate the old trapping word, or 'bird glue' if a language has none."
+ },
+ "Graft": {
+  "kind": "modifier",
+  "from": [
+   "data/interactions.json matrix telekinesis>nature"
+  ],
+  "note": "telekinesis then nature: Graft: to join a living shoot onto another plant so it grows there. One part; translate the gardening word for grafting."
+ },
+ "Lantern": {
+  "kind": "modifier",
+  "from": [
+   "data/interactions.json matrix levitation>fire"
+  ],
+  "note": "levitation then fire: Lantern: a portable light with a flame inside; one word, the everyday lantern."
+ },
+ "Deadweight": {
+  "kind": "modifier",
+  "from": [
+   "data/interactions.json matrix levitation>earth"
+  ],
+  "note": "levitation then earth: Deadweight: the full heavy weight of something that does not help you lift it; one word, the everyday word for dead weight."
+ },
+ "Sprite": {
+  "kind": "modifier",
+  "from": [
+   "data/interactions.json matrix levitation>lightning"
+  ],
+  "note": "levitation then lightning: Sprite: the brief glowing electric discharge seen high above lightning clouds, and a small mischievous light spirit; one word, translate as a small wandering spark-spirit, not a fairy."
+ },
+ "Pendulum": {
+  "kind": "modifier",
+  "from": [
+   "data/interactions.json matrix levitation>blades"
+  ],
+  "note": "levitation then blades: Pendulum: a weight swinging on a string; one word, the clock and physics word."
+ },
+ "Carousel": {
+  "kind": "modifier",
+  "from": [
+   "data/interactions.json matrix levitation>gravity"
+  ],
+  "note": "levitation then gravity: Carousel: the fairground ride that whirls riders round a centre. One part; translate the fairground word. Renamed from Orbit so no reaction part shares a word with the planned forms (Mark, Tether, Orbit)."
+ },
+ "Beacon": {
+  "kind": "modifier",
+  "from": [
+   "data/interactions.json matrix levitation>light"
+  ],
+  "note": "levitation then light: Beacon: a signal light set high to be seen from afar; one word, the lighthouse or hilltop beacon."
+ },
+ "Brand": {
+  "kind": "modifier",
+  "from": [
+   "data/interactions.json matrix metal>fire"
+  ],
+  "note": "metal then fire: Brand: a mark burned in with hot iron; one word, the branding-iron sense, not a trademark."
+ },
+ "Shackle": {
+  "kind": "modifier",
+  "from": [
+   "data/interactions.json matrix metal>ice"
+  ],
+  "note": "metal then ice: Shackle: an iron ring that holds a prisoner's ankle or wrist; one word, the everyday word for a shackle."
+ },
+ "Flinch": {
+  "kind": "modifier",
+  "from": [
+   "data/interactions.json matrix metal>psychic"
+  ],
+  "note": "metal then psychic: Flinch: a sudden involuntary shrinking back from a blow; one word, the everyday verb used as a noun."
+ },
+ "Sinker": {
+  "kind": "modifier",
+  "from": [
+   "data/interactions.json matrix metal>gravity"
+  ],
+  "note": "metal then gravity: Sinker: the lead weight that pulls a fishing line down; one word, the angler's sinker."
+ },
+ "Gong": {
+  "kind": "modifier",
+  "from": [
+   "data/interactions.json matrix metal>sound"
+  ],
+  "note": "metal then sound: Gong: a large metal disc struck with a mallet; one word, the same word in most languages."
+ },
+ "Turncoat": {
+  "kind": "modifier",
+  "from": [
+   "data/interactions.json matrix metal>animation"
+  ],
+  "note": "metal then animation: Turncoat: a traitor who switches sides; one word, translate the everyday word for a traitor who changes sides."
+ },
+ "Misfire": {
+  "kind": "modifier",
+  "from": [
+   "data/interactions.json matrix psychic>lightning"
+  ],
+  "note": "psychic then lightning: Misfire: a shot that goes off wrongly or by accident. One part. Translate as the word for a weapon that fires when it should not."
+ },
+ "Blind Spot": {
+  "kind": "modifier",
+  "from": [
+   "data/interactions.json matrix psychic>shadow"
+  ],
+  "note": "psychic then shadow: Blind Spot: the part of the view the eye cannot see, and the thing someone fails to notice. One part. Translate as the common expression for a blind spot."
+ },
+ "Swoon": {
+  "kind": "modifier",
+  "from": [
+   "data/interactions.json matrix psychic>blood"
+  ],
+  "note": "psychic then blood: Swoon: to faint, especially from shock. One part. Translate as the verb or noun for fainting away."
+ },
+ "Hindsight": {
+  "kind": "modifier",
+  "from": [
+   "data/interactions.json matrix psychic>time"
+  ],
+  "note": "psychic then time: Hindsight: understanding something after it has happened. One part. Translate as the common word for hindsight (the pair to Foresight)."
+ },
+ "Marble": {
+  "kind": "modifier",
+  "from": [
+   "data/interactions.json matrix psychic>alchemy"
+  ],
+  "note": "psychic then alchemy: Marble: the white veined stone of statues. One part. Translate as the stone. If alchemy then psychic is named, it shares this name (one name for both orders)."
+ },
+ "Delusion": {
+  "kind": "modifier",
+  "from": [
+   "data/interactions.json matrix psychic>illusion"
+  ],
+  "note": "psychic then illusion: Delusion: a false belief held against the evidence. One part. Translate as the word for a delusion of the mind."
+ },
+ "Lightless": {
+  "kind": "modifier",
+  "from": [
+   "data/interactions.json matrix shadow>fire"
+  ],
+  "note": "shadow then fire: Lightless: without light. One part, an adjective; translate the plain word for 'giving no light'."
+ },
+ "Drizzle": {
+  "kind": "modifier",
+  "from": [
+   "data/interactions.json matrix shadow>water"
+  ],
+  "note": "shadow then water: Drizzle: light, fine rain. One part; the weather word."
+ },
+ "Black Ice": {
+  "kind": "modifier",
+  "from": [
+   "data/interactions.json matrix shadow>ice"
+  ],
+  "note": "shadow then ice: Black Ice: clear ice on a dark road that cannot be seen. Translate the driving term, two words or one."
+ },
+ "Wraith": {
+  "kind": "modifier",
+  "from": [
+   "data/interactions.json matrix shadow>necromancy"
+  ],
+  "note": "shadow then necromancy: Wraith: a ghost, the dark shape of a dead person. One part."
+ },
+ "Charcoal": {
+  "kind": "modifier",
+  "from": [
+   "data/interactions.json matrix shadow>alchemy",
+   "data/interactions.json matrix alchemy>shadow"
+  ],
+  "note": "shadow with alchemy (both orders): Charcoal: the black fuel made by burning wood without air. One part."
+ },
+ "Doppelganger": {
+  "kind": "modifier",
+  "from": [
+   "data/interactions.json matrix shadow>illusion"
+  ],
+  "note": "shadow then illusion: Doppelganger: a ghostly double of a living person. One part; use the loanword or the native 'double'."
+ },
+ "Nightshade": {
+  "kind": "modifier",
+  "from": [
+   "data/interactions.json matrix shadow>nature"
+  ],
+  "note": "shadow then nature: Nightshade: the poisonous plant (belladonna). One part; translate the plant's common name."
+ },
+ "Blackout": {
+  "kind": "modifier",
+  "from": [
+   "data/interactions.json matrix shadow>light"
+  ],
+  "note": "shadow then light: Blackout: a sudden total darkness, a power cut, a faint. One part."
+ },
+ "Emberhold": {
+  "kind": "modifier",
+  "from": [
+   "data/interactions.json matrix necromancy>fire"
+  ],
+  "note": "necromancy then fire: Emberhold: an ember hold, the grip of a burning skeleton that sets the foe alight and then falls into a burning bone heap. One compound part; translate as 'ember grip' or 'burning hold', distinct from Pyre (fire then necromancy) and Bonfire (size then fire). Renamed from Balefire (a signature word of another fantasy series)."
+ },
+ "Overgrowth": {
+  "kind": "modifier",
+  "from": [
+   "data/interactions.json matrix necromancy>life"
+  ],
+  "note": "necromancy then life: Overgrowth: plants growing over and covering something; a noun."
+ },
+ "Open Grave": {
+  "kind": "modifier",
+  "from": [
+   "data/interactions.json matrix necromancy>space"
+  ],
+  "note": "necromancy then space: Open Grave: a freshly dug grave not yet filled in; translate as the two-word phrase."
+ },
+ "Calcify": {
+  "kind": "modifier",
+  "from": [
+   "data/interactions.json matrix necromancy>alchemy"
+  ],
+  "note": "necromancy then alchemy: Calcify: to harden into chalky, bone-like matter; translate as the verb or its short noun, whichever reads as a name."
+ },
+ "Lifeline": {
+  "kind": "modifier",
+  "from": [
+   "data/interactions.json matrix life>telekinesis"
+  ],
+  "note": "life then telekinesis: Lifeline: a rope thrown to save someone. One part. It names a living vine that hauls an ally out of danger."
+ },
+ "Mooring": {
+  "kind": "modifier",
+  "from": [
+   "data/interactions.json matrix life>levitation"
+  ],
+  "note": "life then levitation: Mooring: the rope or post that holds a boat or balloon to one spot. One part; translate the harbour word. Renamed from Tether so no reaction part shares a word with the planned forms (Mark, Tether, Orbit)."
+ },
+ "Poppy": {
+  "kind": "modifier",
+  "from": [
+   "data/interactions.json matrix life>psychic"
+  ],
+  "note": "life then psychic: Poppy: the red field flower. One part. It names sleepy pollen at the face, not confusion."
+ },
+ "Burial": {
+  "kind": "modifier",
+  "from": [
+   "data/interactions.json matrix life>necromancy"
+  ],
+  "note": "life then necromancy: Burial: putting the dead in the ground. One part. It names the unmaking and burying of bones so nothing can rise there."
+ },
+ "Leech": {
+  "kind": "modifier",
+  "from": [
+   "data/interactions.json matrix life>blood"
+  ],
+  "note": "life then blood: Leech: the bloodsucking worm, and to drain from someone. One part."
+ },
+ "Tanning": {
+  "kind": "modifier",
+  "from": [
+   "data/interactions.json matrix life>alchemy",
+   "data/interactions.json matrix alchemy>life"
+  ],
+  "note": "life with alchemy (both orders): Tanning: turning hide into leather. One part. Not sun-tanning. Shared by both orders (alchemy then life is Tanning too)."
+ },
+ "Wicker": {
+  "kind": "modifier",
+  "from": [
+   "data/interactions.json matrix life>animation"
+  ],
+  "note": "life then animation: Wicker: woven willow, as in a wicker basket. One part. It names a woken object held together by living vines that re-knits."
+ },
+ "Scald": {
+  "kind": "modifier",
+  "from": [
+   "data/interactions.json matrix blood>fire"
+  ],
+  "note": "blood then fire: Scald: a burn from boiling liquid. One part. Translate as the burn by hot liquid, not a fire burn."
+ },
+ "Clot": {
+  "kind": "modifier",
+  "from": [
+   "data/interactions.json matrix blood>earth"
+  ],
+  "note": "blood then earth: Clot: a lump of blood that has set. One part. Translate as the medical noun (a blood clot)."
+ },
+ "Red Mist": {
+  "kind": "modifier",
+  "from": [
+   "data/interactions.json matrix blood>air"
+  ],
+  "note": "blood then air: Red Mist: a fine mist of blood. One part. Translate literally (a red mist, a mist of blood); in English it also means rage, which is not the sense here."
+ },
+ "Frenzy": {
+  "kind": "modifier",
+  "from": [
+   "data/interactions.json matrix blood>psychic"
+  ],
+  "note": "blood then psychic: Frenzy: wild, uncontrolled excitement or rage. One part. Translate as the state of frenzy, not as madness."
+ },
+ "Ghoul": {
+  "kind": "modifier",
+  "from": [
+   "data/interactions.json matrix blood>necromancy"
+  ],
+  "note": "blood then necromancy: Ghoul: a flesh-eating creature of old folklore. One part. Translate as the folklore creature."
+ },
+ "Transfusion": {
+  "kind": "modifier",
+  "from": [
+   "data/interactions.json matrix blood>life"
+  ],
+  "note": "blood then life: Transfusion: moving blood from one person into another (medical). One part. Translate as the medical term."
+ },
+ "Crimson": {
+  "kind": "modifier",
+  "from": [
+   "data/interactions.json matrix blood>blades"
+  ],
+  "note": "blood then blades: Crimson: a deep blood red. One part. Translate as the colour noun or adjective used as a name."
+ },
+ "Ruby": {
+  "kind": "modifier",
+  "from": [
+   "data/interactions.json matrix blood>alchemy"
+  ],
+  "note": "blood then alchemy: Ruby: the red gemstone. One part. Translate as the gem."
+ },
+ "Effigy": {
+  "kind": "modifier",
+  "from": [
+   "data/interactions.json matrix blood>illusion"
+  ],
+  "note": "blood then illusion: Effigy: a figure made to stand for a real person, so that what is done to it is done to him. One part; translate the word for an effigy (not 'doll' or 'puppet', which collide with Puppet). Renamed from Poppet (too close to Puppet)."
+ },
+ "Jetstream": {
+  "kind": "modifier",
+  "from": [
+   "data/interactions.json matrix arcane>air"
+  ],
+  "note": "arcane then air: Jetstream: a narrow fast current of air. One part. It names a gust held in a straight column that never spreads."
+ },
+ "Pry": {
+  "kind": "modifier",
+  "from": [
+   "data/interactions.json matrix arcane>telekinesis"
+  ],
+  "note": "arcane then telekinesis: Pry: to force open with a lever. One part. It names a hand that opens grips instead of making one."
+ },
+ "Adrift": {
+  "kind": "modifier",
+  "from": [
+   "data/interactions.json matrix arcane>levitation"
+  ],
+  "note": "arcane then levitation: Adrift: floating without power or control. One part. It names a weightless body sliding in a straight line until it hits something."
+ },
+ "Brace": {
+  "kind": "modifier",
+  "from": [
+   "data/interactions.json matrix arcane>life"
+  ],
+  "note": "arcane then life: Brace: a rigid support bound to a limb to hold it straight. One part; translate the orthopaedic word (a brace or splint), distinct from the word used for Splinter. Replaces Splint (pass-2 review: too close to Splinter)."
+ },
+ "Kiln": {
+  "kind": "modifier",
+  "from": [
+   "data/interactions.json matrix time>fire"
+  ],
+  "note": "time then fire: Kiln: the oven that fires pottery and bricks. One part. Not a furnace (Furnace is another reaction): it names heat trapped in the slow bubble."
+ },
+ "Supercool": {
+  "kind": "modifier",
+  "from": [
+   "data/interactions.json matrix time>ice"
+  ],
+  "note": "time then ice: Supercool: cooling water below freezing without it turning to ice (physics). One part. It names the freeze that waits for time to resume."
+ },
+ "Foresight": {
+  "kind": "modifier",
+  "from": [
+   "data/interactions.json matrix time>psychic"
+  ],
+  "note": "time then psychic: Foresight: seeing what will happen before it does. One part."
+ },
+ "Rewind": {
+  "kind": "modifier",
+  "from": [
+   "data/interactions.json matrix time>necromancy"
+  ],
+  "note": "time then necromancy: Rewind: to play backwards, as a tape. One part."
+ },
+ "Rust": {
+  "kind": "modifier",
+  "from": [
+   "data/interactions.json matrix time>alchemy",
+   "data/interactions.json matrix alchemy>time"
+  ],
+  "note": "time with alchemy (both orders): Rust: the red-brown crust that eats iron. One part. Shared by both orders (alchemy then time is Rust too)."
+ },
+ "Afterimage": {
+  "kind": "modifier",
+  "from": [
+   "data/interactions.json matrix time>illusion"
+  ],
+  "note": "time then illusion: Afterimage: an image that stays in the eye after the light is gone. One part."
+ },
+ "Fate": {
+  "kind": "modifier",
+  "from": [
+   "data/interactions.json matrix time>chaos"
+  ],
+  "note": "time then chaos: Fate: what is bound to happen. One part."
+ },
+ "Cleaver": {
+  "kind": "modifier",
+  "from": [
+   "data/interactions.json matrix blades>earth"
+  ],
+  "note": "blades then earth: Cleaver: a heavy butcher's chopping knife (DESIGN's 'קופיץ'); one word, the tool's ordinary name in each language."
+ },
+ "Scythe": {
+  "kind": "modifier",
+  "from": [
+   "data/interactions.json matrix blades>air"
+  ],
+  "note": "blades then air: Scythe: the farmer's long curved mowing blade; one word, common in every language; not the harvest god image."
+ },
+ "Ripsaw": {
+  "kind": "modifier",
+  "from": [
+   "data/interactions.json matrix blades>blood"
+  ],
+  "note": "blades then blood: Ripsaw: a coarse saw that tears along the grain; one word, translate as the tool (a coarse ripping saw)."
+ },
+ "Siren": {
+  "kind": "modifier",
+  "from": [
+   "data/interactions.json matrix blades>sound"
+  ],
+  "note": "blades then sound: Siren: the singing creature of the old sea tales (not the alarm); one word, chosen for the song, not for danger; translators use the myth's name."
+ },
+ "Glint": {
+  "kind": "modifier",
+  "from": [
+   "data/interactions.json matrix blades>light"
+  ],
+  "note": "blades then light: Glint: a quick bright flash off a polished edge; one word, the ordinary word for a brief gleam."
+ },
+ "Slag": {
+  "kind": "modifier",
+  "from": [
+   "data/interactions.json matrix gravity>fire"
+  ],
+  "note": "gravity then fire: Slag: the glowing waste of a smelting furnace; translate as the foundry word."
+ },
+ "Deluge": {
+  "kind": "modifier",
+  "from": [
+   "data/interactions.json matrix gravity>water"
+  ],
+  "note": "gravity then water: Deluge: an overwhelming flood of water from above; translate as the everyday word for a deluge."
+ },
+ "Downburst": {
+  "kind": "modifier",
+  "from": [
+   "data/interactions.json matrix gravity>air"
+  ],
+  "note": "gravity then air: Downburst: a sudden violent downdraft from a storm cloud; the weather term."
+ },
+ "Downspike": {
+  "kind": "modifier",
+  "from": [
+   "data/interactions.json matrix gravity>ice"
+  ],
+  "note": "gravity then ice: Downspike: an ice spike driven straight down; one compound word, or the shortest natural phrase for 'downward ice spike'."
+ },
+ "Spire": {
+  "kind": "modifier",
+  "from": [
+   "data/interactions.json matrix gravity>lightning"
+  ],
+  "note": "gravity then lightning: Spire: the tall pointed top of a tower; here the tallest point that draws the strike."
+ },
+ "Dilation": {
+  "kind": "modifier",
+  "from": [
+   "data/interactions.json matrix gravity>time"
+  ],
+  "note": "gravity then time: Dilation: as in 'time dilation', the physics term for time running slower near a great mass; translate as the physics term's noun."
+ },
+ "Guillotine": {
+  "kind": "modifier",
+  "from": [
+   "data/interactions.json matrix gravity>blades"
+  ],
+  "note": "gravity then blades: Guillotine: the falling-blade machine used for beheading; translate as the standard word."
+ },
+ "Freefall": {
+  "kind": "modifier",
+  "from": [
+   "data/interactions.json matrix gravity>space"
+  ],
+  "note": "gravity then space: Freefall: falling under gravity alone, with nothing to slow you; the physics and skydiving word."
+ },
+ "Plumb": {
+  "kind": "modifier",
+  "from": [
+   "data/interactions.json matrix gravity>alchemy",
+   "data/interactions.json matrix alchemy>gravity"
+  ],
+  "note": "gravity with alchemy (both orders): Plumb: an old word for lead, and for the lead weight on a builder's string (a plumb line); translate as 'lead weight'."
+ },
+ "Snatch": {
+  "kind": "modifier",
+  "from": [
+   "data/interactions.json matrix space>telekinesis"
+  ],
+  "note": "space then telekinesis: Snatch: to grab something quickly and take it. One part."
+ },
+ "Implosion": {
+  "kind": "modifier",
+  "from": [
+   "data/interactions.json matrix space>arcane"
+  ],
+  "note": "space then arcane: Implosion: a violent collapse inward. One part; the physics word."
+ },
+ "Recall": {
+  "kind": "modifier",
+  "from": [
+   "data/interactions.json matrix space>time"
+  ],
+  "note": "space then time: Recall: to call back. One part; it names the body being called back to an earlier place."
+ },
+ "Backstab": {
+  "kind": "modifier",
+  "from": [
+   "data/interactions.json matrix space>blades"
+  ],
+  "note": "space then blades: Backstab: a stab in the back. One part; the plain word, not a betrayal idiom only."
+ },
+ "Daub": {
+  "kind": "modifier",
+  "from": [
+   "data/interactions.json matrix alchemy>water"
+  ],
+  "note": "alchemy then water: Daub: wet clay packed onto a wall (wattle and daub); translate as the builder's word."
+ },
+ "Petrify": {
+  "kind": "modifier",
+  "from": [
+   "data/interactions.json matrix alchemy>earth"
+  ],
+  "note": "alchemy then earth: Petrify: to turn to stone; translate as the verb or its short noun, whichever reads as a name."
+ },
+ "Plumage": {
+  "kind": "modifier",
+  "from": [
+   "data/interactions.json matrix alchemy>air"
+  ],
+  "note": "alchemy then air: Plumage: a bird's feathers as a whole. One part; translate the word for a bird's feathers or feather-coat."
+ },
+ "Springboard": {
+  "kind": "modifier",
+  "from": [
+   "data/interactions.json matrix alchemy>levitation"
+  ],
+  "note": "alchemy then levitation: Springboard: a springy board that throws a jumper up. One part; translate the diving or gymnastics word for a springboard."
+ },
+ "Clasp": {
+  "kind": "modifier",
+  "from": [
+   "data/interactions.json matrix alchemy>metal"
+  ],
+  "note": "alchemy then metal: Clasp: a fastening that holds two parts together. One part; translate the everyday word for a clasp or buckle-catch."
+ },
+ "Boneyard": {
+  "kind": "modifier",
+  "from": [
+   "data/interactions.json matrix alchemy>necromancy"
+  ],
+  "note": "alchemy then necromancy: Boneyard: a yard of bones; one compound noun, translate as 'bone yard' or a graveyard-of-bones word."
+ },
+ "Bloodstone": {
+  "kind": "modifier",
+  "from": [
+   "data/interactions.json matrix alchemy>blood"
+  ],
+  "note": "alchemy then blood: Bloodstone: stone made of blood, the gem said to be spilled blood set hard; translate as the gem name or 'blood stone'."
+ },
+ "Bristle": {
+  "kind": "modifier",
+  "from": [
+   "data/interactions.json matrix alchemy>blades"
+  ],
+  "note": "alchemy then blades: Bristle: stiff hairs standing up (or to stand up stiffly). One part; translate the word for a brush's or a boar's bristles."
+ },
+ "Rubber": {
+  "kind": "modifier",
+  "from": [
+   "data/interactions.json matrix alchemy>size",
+   "data/interactions.json matrix size>alchemy"
+  ],
+  "note": "alchemy with size (both orders): Rubber: the stretchy material of balls and tyres. One part."
+ },
+ "Fool's Gold": {
+  "kind": "modifier",
+  "from": [
+   "data/interactions.json matrix alchemy>illusion",
+   "data/interactions.json matrix illusion>alchemy"
+  ],
+  "note": "alchemy with illusion (both orders): Fool's Gold: pyrite, the mineral that looks like gold. One part. Translate as the common name of pyrite. Shared by both orders (illusion then alchemy owns it)."
+ },
+ "Chime": {
+  "kind": "modifier",
+  "from": [
+   "data/interactions.json matrix alchemy>sound"
+  ],
+  "note": "alchemy then sound: Chime: the clear ringing sound of a bell or of glass struck lightly. One part; translate the word for a chime or the ring of a small bell."
+ },
+ "Timber": {
+  "kind": "modifier",
+  "from": [
+   "data/interactions.json matrix alchemy>nature",
+   "data/interactions.json matrix nature>alchemy"
+  ],
+  "note": "alchemy with nature (both orders): Timber: wood used for building. One part. Translate as building wood, the noun. Shared by both orders (nature then alchemy owns it)."
+ },
+ "Silvering": {
+  "kind": "modifier",
+  "from": [
+   "data/interactions.json matrix alchemy>light"
+  ],
+  "note": "alchemy then light: Silvering: the coat of silver that makes glass into a mirror. One part; translate the craft word for silvering a mirror."
+ },
+ "Volatile": {
+  "kind": "modifier",
+  "from": [
+   "data/interactions.json matrix alchemy>chaos"
+  ],
+  "note": "alchemy then chaos: Volatile: unstable, liable to explode or change suddenly. One part; translate the chemistry sense (a volatile, unstable substance), used as a noun or adjective."
+ },
+ "Bonfire": {
+  "kind": "modifier",
+  "from": [
+   "data/interactions.json matrix size>fire"
+  ],
+  "note": "size then fire: Bonfire: a large outdoor fire. One part."
+ },
+ "Icicle": {
+  "kind": "modifier",
+  "from": [
+   "data/interactions.json matrix size>ice"
+  ],
+  "note": "size then ice: Icicle: the hanging spike of ice. One part; translate the plain word."
+ },
+ "Balloon": {
+  "kind": "modifier",
+  "from": [
+   "data/interactions.json matrix size>levitation"
+  ],
+  "note": "size then levitation: Balloon: the toy filled with air. One part."
+ },
+ "Behemoth": {
+  "kind": "modifier",
+  "from": [
+   "data/interactions.json matrix size>necromancy"
+  ],
+  "note": "size then necromancy: Behemoth: a huge, powerful creature. One part."
+ },
+ "Waxing": {
+  "kind": "modifier",
+  "from": [
+   "data/interactions.json matrix size>blades"
+  ],
+  "note": "size then blades: Waxing: growing, as the moon waxes. One part; use the lunar sense, not the polish or hair sense."
+ },
+ "Looming": {
+  "kind": "modifier",
+  "from": [
+   "data/interactions.json matrix size>illusion"
+  ],
+  "note": "size then illusion: Looming: rising large and threatening over someone. One part, an adjective."
+ },
+ "Wyrm": {
+  "kind": "modifier",
+  "from": [
+   "data/interactions.json matrix size>beasts"
+  ],
+  "note": "size then beasts: Wyrm: an old word for a dragon or great serpent. One part; translate as 'great serpent' where the archaic word does not exist."
+ },
+ "Feint": {
+  "kind": "modifier",
+  "from": [
+   "data/interactions.json matrix illusion>blades"
+  ],
+  "note": "illusion then blades: Feint: a pretend attack meant to draw the guard away. One part. Translate as the fencing or boxing word."
+ },
+ "Shell Game": {
+  "kind": "modifier",
+  "from": [
+   "data/interactions.json matrix illusion>space"
+  ],
+  "note": "illusion then space: Shell Game: the street trick with three cups and one hidden pea. One part. Translate as the trick's name, or 'the cup game'."
+ },
+ "Ventriloquist": {
+  "kind": "modifier",
+  "from": [
+   "data/interactions.json matrix illusion>sound"
+  ],
+  "note": "illusion then sound: Ventriloquist: a performer who throws his voice into a puppet. One part. Translate as the performer's name."
+ },
+ "Fogbank": {
+  "kind": "modifier",
+  "from": [
+   "data/interactions.json matrix sound>water"
+  ],
+  "note": "sound then water: Fogbank: a thick wall of fog lying over the sea or land. One part. Translate as the weather word for a bank of fog."
+ },
+ "Static": {
+  "kind": "modifier",
+  "from": [
+   "data/interactions.json matrix sound>lightning"
+  ],
+  "note": "sound then lightning: Static: the electric charge that builds on clothes and hair and snaps when you touch something. One part. Translate as the everyday word for static electricity."
+ },
+ "Rattle": {
+  "kind": "modifier",
+  "from": [
+   "data/interactions.json matrix sound>necromancy"
+  ],
+  "note": "sound then necromancy: Rattle: a quick series of clattering knocks, as dry bones make. One part. Translate as the noun for that sound (not the baby's toy)."
+ },
+ "Upheaval": {
+  "kind": "modifier",
+  "from": [
+   "data/interactions.json matrix nature>earth"
+  ],
+  "note": "nature then earth: Upheaval: a violent lifting of the ground. One part. Translate as the geology word for the ground heaving up."
+ },
+ "Hoarfrost": {
+  "kind": "modifier",
+  "from": [
+   "data/interactions.json matrix nature>ice"
+  ],
+  "note": "nature then ice: Hoarfrost: the white feathery frost that grows on plants on cold nights. One part. Translate as that frost, not as ice or snow."
+ },
+ "Lotus": {
+  "kind": "modifier",
+  "from": [
+   "data/interactions.json matrix nature>psychic"
+  ],
+  "note": "nature then psychic: Lotus: the water flower that opens slowly. One part. Translate as the flower; the image is a hypnotic, turning bloom."
+ },
+ "Sawgrass": {
+  "kind": "modifier",
+  "from": [
+   "data/interactions.json matrix nature>blades"
+  ],
+  "note": "nature then blades: Sawgrass: a marsh grass whose leaf edges cut like a saw. One part. Translate as the plant, or as 'saw-grass' if no plant name exists."
+ },
+ "Burning Glass": {
+  "kind": "modifier",
+  "from": [
+   "data/interactions.json matrix light>fire"
+  ],
+  "note": "light then fire: Burning Glass: the lens that starts a fire from sunlight; one part, translate the ordinary term for a burning glass or magnifying-glass fire, not 'glass that is on fire'."
+ },
+ "Sunmote": {
+  "kind": "modifier",
+  "from": [
+   "data/interactions.json matrix light>levitation"
+  ],
+  "note": "light then levitation: Sunmote: a speck of dust drifting in a sunbeam; one compound word, or the shortest natural phrase for 'dust in a sunbeam'."
+ },
+ "Moths": {
+  "kind": "modifier",
+  "from": [
+   "data/interactions.json matrix light>beasts"
+  ],
+  "note": "light then beasts: Moths: the night insects that fly to a lamp; one word, plural, the everyday word for moths."
+ },
+ "Firewood": {
+  "kind": "modifier",
+  "from": [
+   "data/interactions.json matrix animation>fire"
+  ],
+  "note": "animation then fire: Firewood: wood cut and split for burning. One part. Translate as the everyday word for firewood."
+ },
+ "Keystone": {
+  "kind": "modifier",
+  "from": [
+   "data/interactions.json matrix animation>earth"
+  ],
+  "note": "animation then earth: Keystone: the central stone at the top of an arch that holds the others. One part. Translate as the architecture word."
+ },
+ "Husk": {
+  "kind": "modifier",
+  "from": [
+   "data/interactions.json matrix animation>metal"
+  ],
+  "note": "animation then metal: Husk: the empty outer shell left behind. One part. Translate as the word for an empty shell or husk."
+ },
+ "Pop-up": {
+  "kind": "modifier",
+  "from": [
+   "data/interactions.json matrix animation>beasts"
+  ],
+  "note": "animation then beasts: Pop-up: a book whose pages unfold into a standing paper scene. One part. Translate as the term for a pop-up book."
+ },
+ "Salamander": {
+  "kind": "modifier",
+  "from": [
+   "data/interactions.json matrix beasts>fire"
+  ],
+  "note": "beasts then fire: Salamander: the small lizard of the old fire-spirit legend; translate as the animal name."
+ },
+ "Leapfrog": {
+  "kind": "modifier",
+  "from": [
+   "data/interactions.json matrix beasts>water"
+  ],
+  "note": "beasts then water: Leapfrog: the children's leaping game; here a frog that leaps from puddle to puddle."
+ },
+ "Stoop": {
+  "kind": "modifier",
+  "from": [
+   "data/interactions.json matrix beasts>air"
+  ],
+  "note": "beasts then air: Stoop: the falconer's word for a hawk's steep dive onto prey; translate as the falconry term (a falcon's dive), never 'to bend down'."
+ },
+ "Retriever": {
+  "kind": "modifier",
+  "from": [
+   "data/interactions.json matrix beasts>telekinesis"
+  ],
+  "note": "beasts then telekinesis: Retriever: the dog breed trained to fetch and bring back; translate as the breed name, or as 'fetcher'."
+ },
+ "Mockingbird": {
+  "kind": "modifier",
+  "from": [
+   "data/interactions.json matrix beasts>time"
+  ],
+  "note": "beasts then time: Mockingbird: the songbird that copies other birds' songs; translate as the bird's name."
+ },
+ "Mantis": {
+  "kind": "modifier",
+  "from": [
+   "data/interactions.json matrix beasts>blades"
+  ],
+  "note": "beasts then blades: Mantis: the praying-mantis insect with blade-like forelegs; translate as the insect's name."
+ },
+ "Gullet": {
+  "kind": "modifier",
+  "from": [
+   "data/interactions.json matrix beasts>space"
+  ],
+  "note": "beasts then space: Gullet: an animal's throat; a plain noun."
+ },
+ "Reprise": {
+  "kind": "modifier",
+  "from": [
+   "data/interactions.json matrix chaos>time"
+  ],
+  "note": "chaos then time: Reprise: a repeat of a passage in music, coming back with a change. One part; translate the musical or stage word for a reprise."
+ },
+ "Patchwork": {
+  "kind": "modifier",
+  "from": [
+   "data/interactions.json matrix chaos>alchemy"
+  ],
+  "note": "chaos then alchemy: Patchwork: a piece made of many small pieces of different material sewn together. One part; translate the sewing word for patchwork."
  },
  "Great": {
   "kind": "size",

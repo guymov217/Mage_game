@@ -196,7 +196,10 @@ func test_the_fall_is_the_same_every_run() -> void:
 	var runs := []
 	for k in 2:
 		seed(77)
+		# As in runner.gd, keep the old scenario until the viewport detaches.
+		var previous_world := get_tree().root.world_3d
 		get_tree().root.world_3d = World3D.new()
+		previous_world = null
 		var c := Courtyard.open(self, true)
 		await _steps(2)
 		var r := await _fell(c, 240)

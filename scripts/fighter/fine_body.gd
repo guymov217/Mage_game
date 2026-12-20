@@ -129,7 +129,7 @@ static func part_data(bn: String, part: String) -> Dictionary:
 					k.append(float(v))
 			out = {"cells": PackedInt32Array(pd.cells), "sub": PackedInt32Array(pd.sub), "k": k, "rows": (pd.k as Array).size(), "na": int(template().get("na", 32)),
 				"palette": b.get("palette", []), "cloth": b.get("cloth", []), "lines": PackedInt32Array(pd.get("lines", [])),
-				"fit": PackedInt32Array(pd.get("fit", []))}
+				"fit": PackedInt32Array(pd.get("fit", [])), "cl": PackedInt32Array(pd.get("cl", []))}
 			if pd.has("shell_max"):
 				out["shell_max"] = float(pd.shell_max)   # (Ordan: a wide sleeve's loose cloth, _shell_map)
 	_parsed[key] = out
@@ -633,6 +633,38 @@ static func parted(c: VoxelPart) -> void:
 		for j: int in m2:
 			_guest_set(c, m2[j], false)
 	shells_due(c)
+
+## (Ordan) A leg cut off a robed wizard: the loose skirt it drew (cloth further than its build's shell_max off its box,
+## FineBody._shell_map) is not carried off with it as a rigid block of robe - the skirt tears there, its share on the
+## leg left behind (not drawn); the fitted cloth round the leg goes with the leg. Drawing only (CLAUDE.md: cloth damage
+## never reads as a wound; the skirt is cloth, not a box). Returns how many fine voxels were let go.
+static func skirt_tears(c: VoxelPart) -> int:
+	var loose := loose_cloth(c)
+	if not loose.is_empty():
+		_guest_set(c, loose, false)
+	return loose.size()
+
+## (Ordan) The fine voxels of part `c`'s drawing that hang further than `out_m` (m; < 0: its build's shell_max) off its
+## box: a wizard's loose cloth (his skirt, a wide sleeve), not skin on flesh. Empty where the build has no shell_max.
+static func loose_cloth(c: VoxelPart, out_m := -1.0) -> Array:
+	var fa: Dictionary = c.fine
+	var loose := []
+	if fa.is_empty() or not fa.has("xf"):
+		return loose
+	var mx := out_m * c.part_scale if out_m >= 0.0 else float((fa.get("d", {}) as Dictionary).get("shell_max", INF)) * c.part_scale
+	if mx == INF:
+		return loose
+	var over: PackedInt32Array = fa.get("over", PackedInt32Array())
+	var x0: Array = fa.get("xf0", fa.xf)
+	for s in over:
+		if _box_away((x0[s] as Transform3D).origin, c.half_ext) > mx:
+			loose.append(s)
+	return loose
+
+## (Ordan) Fine voxels `cells` of part `a` drawn (`there`) or not: the show probes' stills put a wizard's robe out of the
+## way of a cut face for a photo, and back (the drawing only).
+static func show_cells(a: VoxelPart, cells: Array, there: bool) -> void:
+	_guest_set(a, cells, there)
 
 ## --- Shells: colliders where the skin is --------------------------------------------------------------
 ## A man's sculpt stands out of the boxes his parts are made of: the deltoids and the trapezius, the
@@ -1602,10 +1634,27 @@ static func _color(p: VoxelPart, s: int, j: int) -> Color:
 		if t > 0.0 and _near(b0.lerp(VoxelPart.SMEAR, t), p.colors[j]):
 			var bl := BLOOD.srgb_to_linear()
 			var own: Color = (fine.own as PackedColorArray)[s]
+			# (Ordan: a wizard's robe over the voxel soaks dark, it is not dyed blood red - a cut sleeve lay on the floor as a
+			# ring of red. CLAUDE.md: cloth damage never reads as a wound.)
+			if p.cloth_soak_reach > 0.0 and _cloth_cell(p, s):
+				# (Its own hue kept, only darker: lerped toward the blood, a blue sleeve soaked read as a brown leather cuff.)
+				return own.darkened(0.5 * t).lerp(Color(bl.r * k, bl.g * k, bl.b * k).linear_to_srgb(), 0.04 * t)
 			return own.lerp(Color(bl.r * k, bl.g * k, bl.b * k).linear_to_srgb(), t)
 		var c := p.colors[j].srgb_to_linear()
 		return Color(c.r * k, c.g * k, c.b * k).linear_to_srgb()
 	return (fine.own as PackedColorArray)[s]
+
+## (Ordan) Whether part `p` is a wizard's limb, whose loose robe (sleeve, skirt) shows its lining from inside.
+static func lined(p: VoxelPart) -> bool:
+	return p.cloth_soak_reach > 0.0 and p.parent_part != null and not String(p.part_name).to_lower().ends_with("head")
+
+## (Ordan) Whether fine voxel `s` of part `p` is painted as cloth (its build palette's kind 8: a wizard's robe).
+static func _cloth_cell(p: VoxelPart, s: int) -> bool:
+	var paint: int = (p.fine.cells as PackedInt32Array)[s * CELL + 8]
+	if paint & OWN_COLOUR:
+		return ((paint >> 24) & 63) == 8
+	var pal: Array = (p.fine.get("d", {}) as Dictionary).get("palette", [])
+	return paint > 0 and paint <= pal.size() and int(pal[paint - 1][3]) == 8
 
 static func _near(a: Color, b: Color) -> bool:
 	return absf(a.r - b.r) + absf(a.g - b.g) + absf(a.b - b.b) < 0.03
@@ -1667,6 +1716,8 @@ static func masked(p: VoxelPart, xf: Array) -> Array:
 ## them with them, and the wound's cells round them.
 static func shown(p: VoxelPart, indices: Array, on: bool) -> void:
 	var fine: Dictionary = p.fine
+	if cloth_sync.is_valid():
+		cloth_sync.call(p)
 	var nc = _core(fine)
 	if nc != null:
 		# (In the C++ core: the fine voxels put away or back, and which voxels to look at.)
@@ -1732,6 +1783,7 @@ static func taken(p: VoxelPart, idx: PackedInt32Array) -> Dictionary:
 	if nc != null:
 		var tp := template()
 		var cut: PackedFloat32Array = nc.fine_taken(p, idx, int(tp.get("res", 2)), int(tp.get("margin", 10)))
+		cut = _bone_flesh_buf(p, cut)
 		return {"buf": cut, "mesh": _box(fine.fsz)} if not cut.is_empty() else {}
 	var of: Dictionary = fine.of
 	var cxf: Array = fine.xf
@@ -1797,7 +1849,7 @@ static func taken(p: VoxelPart, idx: PackedInt32Array) -> Dictionary:
 			if cc == 0 or (cc == 1 and skin > 0):
 				continue
 			var at := lps[i] + (Vector3(float(k & 1), float((k >> 1) & 1), float((k >> 2) & 1)) - Vector3(0.5, 0.5, 0.5)) * fsz
-			var kd := 0 if cc == 1 else (9 if cc == 2 or p.kinds[i] <= 2 else int(p.kinds[i]))
+			var kd := 0 if cc == 1 else (6 if neck_spine(p, i, k) else (9 if cc == 2 or p.kinds[i] <= 2 or bone_flesh(p, i, k) else int(p.kinds[i])))
 			var cu := VoxelPart.kind_data(kd, 0, 0)
 			cu.g = g.x if g.x > 0.0 or healed else -(WET_BONE if kd == 6 else float(WET[cc]))
 			cu.b = g.y
@@ -1872,7 +1924,10 @@ static func inner_flesh_on(p: VoxelPart) -> void:
 	for k in ["mi", "far_mi", "jaw_mi"]:
 		var o = p.fine.get(k)
 		if o != null and is_instance_valid(o):
-			(o as GeometryInstance3D).set_instance_shader_parameter("inner_flesh", INNER_FLESH)
+			# (Ordan, a wizard's limb: his loose sleeve's and skirt's cloth seen from inside is its lining, voxel_body.gdshader: 2
+			# added. Not his trunk's: the robe there is fitted over him, the collar round his neck - cut through, it opens onto
+			# the flesh under it; with the lining his neck's stump read as a black trench, hollow.)
+			(o as GeometryInstance3D).set_instance_shader_parameter("inner_flesh", INNER_FLESH + (2.0 if lined(p) else 0.0))
 	# (A trunk wounded: up its neck what is seen is the underside of the head's skin as well.)
 	if p.parent_part == null and p.get_parent() != null:
 		for q in p.get_parent().get_children():
@@ -1881,11 +1936,15 @@ static func inner_flesh_on(p: VoxelPart) -> void:
 
 ## Voxel `i` bared by a wound: drawn as its cells as deep in him as they lie (skin, fat, flesh,
 ## organ or bone), the box it is drawn as (if any) put away.
+## Ordan's clothes: the linen drawn under cut-off loose cloth follows a voxel bared, covered or gone (ClothLayer._sync).
+static var cloth_sync := Callable()
 static func _expose(p: VoxelPart, i: int, write := true) -> void:
 	var fine: Dictionary = p.fine
 	var wound: Dictionary = fine.wound
 	if wound.has(i):
 		return
+	if cloth_sync.is_valid():
+		cloth_sync.call(p)
 	inner_flesh_on(p)
 	var slot := -1
 	var free: Array = fine.wfree
@@ -1905,6 +1964,28 @@ static func _expose(p: VoxelPart, i: int, write := true) -> void:
 	if write:
 		_write_wound(p, i)
 
+## (Ordan) Voxels `voxels` of part `p` drawn bared, though none of them is gone (a wizard's neck's stump on his trunk,
+## Fighter._neck_stump): their cells as deep in him as they lie, as a wound's.
+static func bare(p: VoxelPart, voxels: PackedInt32Array) -> void:
+	if p.fine.is_empty() or not p.fine.has("wound") or not p.fine.has("code"):
+		return
+	var code: PackedInt32Array = p.fine.code
+	var out := PackedInt32Array()
+	var had := PackedInt32Array()
+	for i in voxels:
+		if (p.fine.wound as Dictionary).has(i):
+			had.append(i)
+		elif code[i] != 0:
+			_expose(p, i, false)
+			out.append(i)
+	_wounds(p, out, 0)
+	# (Those the cut had bared already drawn again, in their new colours: the top of his spine in them, neck_spine - left as
+	# they were, the cells of flesh over the middle of it drew it speckled.)
+	if p.fine.get("wmm") != null:
+		for i in had:
+			_write_wound_glow(p, i, true)
+	_crater_glow(p)
+
 ## Voxel `i` no longer bared (put back, or gone itself): its cells taken away, its box as before.
 static func _cover(p: VoxelPart, i: int) -> void:
 	var fine: Dictionary = p.fine
@@ -1913,6 +1994,8 @@ static func _cover(p: VoxelPart, i: int) -> void:
 		return
 	var slot: int = wound[i]
 	wound.erase(i)
+	if cloth_sync.is_valid():
+		cloth_sync.call(p)
 	(fine.wfree as Array).append(slot)
 	if fine.has("wt"):
 		(fine.wt as Dictionary).erase(i)
@@ -1942,8 +2025,13 @@ static func wound_color(p: VoxelPart, i: int, k: int, code: int) -> Color:
 	if base != null and p.colors[i] != base:
 		blood = _toward(base, p.colors[i], VoxelPart.SMEAR)
 	var c := _layer(p, i, k, code, h)
+	# (Ordan: the element that opened it marks it - char, frost, a dark lip: HitChips._mark writes fine.tint; Wrecksmith never does.)
+	var tn = fine.get("tint")
+	if tn != null and (tn as Dictionary).has(i):
+		var tc: Color = tn[i]
+		c = c.lerp(Color(tc.r, tc.g, tc.b), tc.a)
 	# (Bone keeps its ivory under the blood: it shows in the cut.)
-	c = c.lerp(BLOOD, blood * (1.0 if code == 1 else (0.2 if p.kinds[i] == 6 else 0.5)))
+	c = c.lerp(BLOOD, blood * (1.0 if code == 1 else (0.2 if (p.kinds[i] == 6 and not bone_flesh(p, i, k)) or (code >= 2 and neck_spine(p, i, k)) else 0.5)))
 	# The lips of the cut (the skin it opened): fresh blood along them, darker in spots.
 	if code == 1:
 		c = c.lerp(FRESH if h > 0.3 else CLOT, 0.7 + 0.2 * h)
@@ -1958,6 +2046,8 @@ static func _toward(a: Color, b: Color, t: Color) -> float:
 
 static func _layer(p: VoxelPart, i: int, k: int, code: int, h: float) -> Color:
 	var fine: Dictionary = p.fine
+	if code >= 2 and neck_spine(p, i, k):
+		return BONE.darkened(0.08 * h)   # (Ordan: the top of his spine in his neck's stump, whatever the voxel is: neck_spine)
 	match code:
 		1:
 			var sk: Color = fine.sk
@@ -1975,6 +2065,10 @@ static func _layer(p: VoxelPart, i: int, k: int, code: int, h: float) -> Color:
 		var stripe := 0.86 if ((k & 1) + ((k >> 2) & 1)) % 2 == 0 else 1.05
 		return Color(MUSCLE.r * stripe * (0.92 + 0.16 * h), MUSCLE.g * stripe * (0.9 + 0.2 * h), MUSCLE.b * stripe * (0.9 + 0.2 * h))
 	var own := p.colors[i]
+	if kind == 6 and bone_flesh(p, i, k):
+		# (Ordan: the flesh round a wizard's limb's bones, bone_flesh.)
+		var st6 := 0.86 if ((k & 1) + ((k >> 2) & 1)) % 2 == 0 else 1.05
+		return Color(MUSCLE.r * st6 * (0.92 + 0.16 * h), MUSCLE.g * st6 * (0.9 + 0.2 * h), MUSCLE.b * st6 * (0.9 + 0.2 * h))
 	if kind == 6:
 		return BONE.darkened(0.08 * h)   # bone: ivory, whatever blood ran over the voxel
 	if p.organ.size() > i and p.organ[i] != 0:
@@ -2029,6 +2123,8 @@ static func _wounds(p: VoxelPart, voxels: PackedInt32Array, mode: int) -> void:
 		return
 	var tp := template()
 	var rows: PackedFloat32Array = nc.fine_wound(p, voxels, mode, true, not bent, int(tp.get("res", 2)), int(tp.get("margin", 10)))
+	# (Their colours too, whatever the mode: the core's statuses' pass, mode 1, may write them as the voxel's own.)
+	_bone_flesh_cells(p, voxels, wm, true)
 	if mode != 0:
 		return
 	# (Where each cell lies on the limb unbent, kept: _lay_wound.)
@@ -2083,7 +2179,7 @@ static func _write_wound(p: VoxelPart, i: int) -> void:
 			own[k] = t
 		wm.set_instance_transform(slot * 8 + k, (bent * t) if cc != 0 else Transform3D(Basis().scaled(Vector3.ZERO), t.origin))
 		wm.set_instance_color(slot * 8 + k, wound_color(p, i, k, cc))
-		var kd := 0 if cc == 1 else (9 if cc == 2 or p.kinds[i] <= 2 else int(p.kinds[i]))
+		var kd := 0 if cc == 1 else (6 if neck_spine(p, i, k) else (9 if cc == 2 or p.kinds[i] <= 2 or bone_flesh(p, i, k) else int(p.kinds[i])))
 		var cu := VoxelPart.kind_data(kd, 0, 0)
 		# Wet (unless it burns, or healed long since).
 		cu.g = g.x if g.x > 0.0 or healed else -(WET_BONE if kd == 6 else float(WET[cc]))
@@ -2256,7 +2352,7 @@ static func _write_wound_glow(p: VoxelPart, i: int, paint := false) -> void:
 		var cc := (code >> (2 * k)) & 3
 		if paint:
 			(wm as MultiMesh).set_instance_color(slot * 8 + k, wound_color(p, i, k, cc))
-		var kd := 0 if cc == 1 else (9 if cc == 2 or p.kinds[i] <= 2 else int(p.kinds[i]))
+		var kd := 0 if cc == 1 else (6 if neck_spine(p, i, k) else (9 if cc == 2 or p.kinds[i] <= 2 or bone_flesh(p, i, k) else int(p.kinds[i])))
 		var cu := VoxelPart.kind_data(kd, 0, 0)
 		cu.g = g.x if g.x > 0.0 or healed else -(WET_BONE if kd == 6 else float(WET[cc]))
 		cu.b = g.y
@@ -2320,7 +2416,7 @@ static func dangle_on(p: VoxelPart) -> void:
 	fine.far_mm = far
 	fine.far_mi = mi
 	if fine.get("inner_on", false):
-		mi.set_instance_shader_parameter("inner_flesh", INNER_FLESH)
+		mi.set_instance_shader_parameter("inner_flesh", INNER_FLESH + (2.0 if lined(p) else 0.0))
 	fine.far_slot = fslot
 	fine.rows = rows
 	fine.ix = ix
@@ -2510,3 +2606,154 @@ static func plate_at(p: VoxelPart, at: Vector3) -> Transform3D:
 	var n := Vector3(dir.x * cos(al), sin(al), dir.z * cos(al))
 	var on := Vector3(dir.x * rb * k, at.y, dir.z * rb * k) + n * (cell * PLATE_THICK * 0.5 + off)
 	return Transform3D(b * Basis(Vector3.RIGHT, -al) * Basis.from_scale(Vector3(tang, 1.04 / cos(al), PLATE_THICK)), on)
+
+# ---------- (Ordan) A wizard's limbs: their bones as a man's ----------
+# His coarse voxels have one square block of bone voxels down each limb, half the width of a thigh: a wizard's forearm and
+# shin are drawn with two bones (radius and ulna, tibia and fibula), his upper arm and thigh with one round bone, about a
+# quarter of the limb across; the half cells of the block outside them are drawn as the flesh round them (the critic: a
+# level cut at the wrist or the ankle read as a flat cream cap, bone over most of it; the oblique forearm stump, two small
+# bones in red flesh, was the look). Drawing only: the voxels stay bone, and crack, break and sever as Wrecksmith's.
+
+## Which of a wizard's limbs `p` is ("forearm", "shin", "upper", "thigh"; "" none: drawn as it is), the middle of its bone
+## block kept.
+static func _limb_bones(p: VoxelPart) -> String:
+	var fine: Dictionary = p.fine
+	if not fine.has("two"):
+		var nm := String(p.part_name)
+		var two := ""
+		if p.cloth_soak_reach > 0.0 and p.parent_part != null and p._root_axis()[0] == 1:
+			for pre: String in ["forearm", "shin", "thigh"]:
+				if nm.begins_with(pre):
+					two = pre
+			if nm.begins_with("upperArm"):
+				two = "upper"
+		var c := Vector3.ZERO
+		var n := 0
+		if two != "":
+			var lps := p.local_positions()
+			for i in p.fx.size():
+				if p.bone[i]:
+					c += lps[i]
+					n += 1
+		fine["two"] = two if n > 0 else ""
+		fine["bc"] = c / maxf(1.0, float(n))
+		fine["lat"] = -1.0 if nm.ends_with("R") else 1.0
+	return fine.two
+
+## Whether part-local point `at` (a half cell's middle, in a bone voxel) is the flesh round a limb's bones (true) or bone.
+## Across the limb in half cells from the middle of its bone block: u front to back, v toward his outer side. Forearm
+## (block 4 x 4): a bone of 1 x 2 at each of its front and back edges, two cells of flesh between. Shin (8 x 8): the tibia
+## 3 x 3 in front, the fibula 1 x 2 behind on the outer side, two cells of flesh between. Upper arm (4 x 4): a round bone,
+## the block less its corners. Thigh (8 x 8): a round bone 4 cells across in its middle.
+static func _flesh_at(p: VoxelPart, at: Vector3) -> bool:
+	var two := _limb_bones(p)
+	if two == "":
+		return false
+	var d := (at - (p.fine.bc as Vector3)) / float(p.fine.fsz)
+	var u := d.z
+	var v := d.x * float(p.fine.lat)
+	if two == "forearm":
+		return not (absf(absf(u) - 1.5) < 0.25 and absf(v) < 0.75)
+	if two == "upper":
+		return u * u + v * v > 2.6
+	if two == "thigh":
+		return u * u + v * v > 4.6
+	return not ((u > 0.0 and u < 2.75 and v > -1.75 and v < 0.75) or (absf(u + 2.5) < 0.25 and v > 0.0 and v < 1.75))
+
+## Whether half cell `k` of voxel `i` of `p` is a bone voxel's drawn as the flesh round the bone (_flesh_at).
+static func bone_flesh(p: VoxelPart, i: int, k: int) -> bool:
+	if p.kinds[i] != 6 or p.cloth_soak_reach <= 0.0 or not p.fine.has("fsz"):
+		return false
+	var at := p.local_positions()[i] + (Vector3(float(k & 1), float((k >> 1) & 1), float((k >> 2) & 1)) - Vector3(0.5, 0.5, 0.5)) * float(p.fine.fsz)
+	return _flesh_at(p, at)
+
+## The wound's cells the C++ core wrote for `voxels` (wound multimesh `wm`) that are the flesh round the bones (bone_flesh):
+## drawn as flesh, their colour too with `paint`.
+static func _bone_flesh_cells(p: VoxelPart, voxels: PackedInt32Array, wm, paint: bool) -> void:
+	if wm == null:
+		return
+	if p.fine.has("neck_spine"):
+		_neck_spine_cells(p, voxels, wm, paint)
+	if _limb_bones(p) == "":
+		return
+	var fine: Dictionary = p.fine
+	var wound: Dictionary = fine.wound
+	var code: PackedInt32Array = fine.code
+	for i in voxels:
+		if p.kinds[i] != 6 or not wound.has(i):
+			continue
+		var slot := int(wound[i])
+		if slot * 8 + 8 > (wm as MultiMesh).instance_count:
+			continue
+		var g: Vector2 = p.glowing.get(i, Vector2.ZERO)
+		var healed := p.scarred.has(i)
+		for k in 8:
+			var cc := (code[i] >> (2 * k)) & 3
+			if cc != 3 or not bone_flesh(p, i, k):
+				continue
+			if paint:
+				(wm as MultiMesh).set_instance_color(slot * 8 + k, wound_color(p, i, k, cc))
+			_set_kind(wm as MultiMesh, slot * 8 + k, 9, g.x if g.x > 0.0 or healed else -float(WET[cc]), g.y)
+
+## A piece's cells the C++ core gave (`buf`: transform, colour, custom data a cell; across the limb scaled by its k) that
+## are the flesh round the bones (_flesh_at): drawn as flesh (the buffer returned: packed arrays are copied).
+static func _bone_flesh_buf(p: VoxelPart, buf: PackedFloat32Array) -> PackedFloat32Array:
+	if buf.is_empty() or _limb_bones(p) == "":
+		return buf
+	for o in range(0, buf.size() - 19, 20):
+		if absf(buf[o + 16] * 16.0 - 6.0) > 0.01:
+			continue
+		var kk := buf[o]
+		if absf(kk) < 1e-4:
+			continue
+		if not _flesh_at(p, Vector3(buf[o + 3] / kk, buf[o + 7], buf[o + 11] / kk)):
+			continue
+		var h := float(absi(hash(Vector3i(roundi(buf[o + 3] * 1000.0), roundi(buf[o + 7] * 1000.0), roundi(buf[o + 11] * 1000.0)))) % 1000) / 1000.0
+		var c := Color(MUSCLE.r * (0.92 + 0.16 * h), MUSCLE.g * (0.9 + 0.2 * h), MUSCLE.b * (0.9 + 0.2 * h))
+		buf[o + 12] = c.r
+		buf[o + 13] = c.g
+		buf[o + 14] = c.b
+		buf[o + 16] = 9.0 / 16.0
+		if buf[o + 17] <= 0.0:
+			buf[o + 17] = -float(WET[3])
+	return buf
+
+## (Ordan) Whether half cell `k` of voxel `i` of his trunk is the top of his spine in his neck's stump (Fighter._neck_stump
+## sets fine "neck_spine": [the spine's line's point, its radius, the stump's floor], trunk-local): a cell of the voxels it
+## bared, within the radius of that line, drawn as bone (the trunk's own spine runs at his back, behind the neck).
+static func neck_spine(p: VoxelPart, i: int, k: int) -> bool:
+	var ns = p.fine.get("neck_spine")
+	# (Any cell in him, fat-coded as well: the top rows at the root of his neck are near his skin, and their fat cells over
+	# the spine drew it speckled red, the bone under them.)
+	if ns == null or int((p.fine.code as PackedInt32Array)[i] >> (2 * k)) & 3 < 2:
+		return false
+	var at := p.local_positions()[i] + (Vector3(float(k & 1), float((k >> 1) & 1), float((k >> 2) & 1)) - Vector3(0.5, 0.5, 0.5)) * float(p.fine.fsz)
+	var q: Vector3 = at - (ns[0] as Vector3)
+	return at.y >= float(ns[2]) and Vector2(q.x, q.z).length() <= float(ns[1])
+
+## The wound's cells the C++ core wrote for `voxels` that are the top of his spine in his neck's stump (neck_spine): drawn
+## as bone, their colour too with `paint`.
+static func _neck_spine_cells(p: VoxelPart, voxels: PackedInt32Array, wm, paint: bool) -> void:
+	var wound: Dictionary = p.fine.wound
+	for i in voxels:
+		if not wound.has(i):
+			continue
+		var slot := int(wound[i])
+		if slot * 8 + 8 > (wm as MultiMesh).instance_count:
+			continue
+		var g: Vector2 = p.glowing.get(i, Vector2.ZERO)
+		for k in 8:
+			if not neck_spine(p, i, k):
+				continue
+			if paint:
+				(wm as MultiMesh).set_instance_color(slot * 8 + k, wound_color(p, i, k, 3))
+			_set_kind(wm as MultiMesh, slot * 8 + k, 6, g.x if g.x > 0.0 or p.scarred.has(i) else -WET_BONE, g.y)
+
+## Cell `j` of wound drawing `wm` drawn as kind `kd`, wet or glowing `g`, `b`: the rest of what the C++ core wrote for it
+## kept (its shading in the custom data's alpha: set anew as none, the cells of the flesh and the spine drew black).
+static func _set_kind(wm: MultiMesh, j: int, kd: int, g: float, b: float) -> void:
+	var cu := wm.get_instance_custom_data(j)
+	cu.r = float(kd) / 16.0
+	cu.g = g
+	cu.b = b
+	wm.set_instance_custom_data(j, cu)

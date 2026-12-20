@@ -1,0 +1,740 @@
+[
+  {
+    "id": "ink_drops",
+    "he": "טיפות דיו",
+    "en": "Ink Drops",
+    "category": "creature",
+    "voxel_m": 0.04,
+    "dimensions": [
+      27,
+      8,
+      22
+    ],
+    "size_m": [
+      1.08,
+      0.32,
+      0.88
+    ],
+    "cell_count": 1266,
+    "triangles": 2086,
+    "parts": [
+      "trail",
+      "merged",
+      "droplet_6",
+      "droplet_1",
+      "droplet_2",
+      "droplet_3",
+      "droplet_4",
+      "droplet_5"
+    ]
+  },
+  {
+    "id": "glyph_moth",
+    "he": "עש סמלים",
+    "en": "Glyph Moth",
+    "category": "creature",
+    "voxel_m": 0.005,
+    "dimensions": [
+      73,
+      46,
+      22
+    ],
+    "size_m": [
+      0.365,
+      0.23,
+      0.11
+    ],
+    "cell_count": 4714,
+    "triangles": 8702,
+    "parts": [
+      "hindwing_left",
+      "ruff",
+      "forewing_left",
+      "head",
+      "feelers_left",
+      "legs_left",
+      "hindwing_right",
+      "forewing_right",
+      "feelers_right",
+      "legs_right",
+      "abdomen",
+      "brooch"
+    ]
+  },
+  {
+    "id": "wandering_echo",
+    "he": "הד תועה",
+    "en": "Wandering Echo",
+    "category": "creature",
+    "voxel_m": 0.026,
+    "dimensions": [
+      59,
+      48,
+      43
+    ],
+    "size_m": [
+      1.534,
+      1.248,
+      1.118
+    ],
+    "cell_count": 9558,
+    "triangles": 11940,
+    "parts": [
+      "afterimage",
+      "rebound",
+      "arc",
+      "undertow",
+      "suspended_light",
+      "spell_line",
+      "edge",
+      "curl"
+    ]
+  },
+  {
+    "id": "mana_leech",
+    "he": "עלוקת מאנה",
+    "en": "Mana Leech",
+    "category": "creature",
+    "voxel_m": 0.008,
+    "dimensions": [
+      51,
+      43,
+      41
+    ],
+    "size_m": [
+      0.408,
+      0.344,
+      0.328
+    ],
+    "cell_count": 14585,
+    "triangles": 19150,
+    "parts": [
+      "ring_00",
+      "sucker",
+      "ring_01",
+      "ring_02",
+      "ring_03",
+      "ring_04",
+      "ring_05",
+      "ring_06",
+      "ring_07",
+      "ring_08",
+      "ring_09",
+      "ring_10",
+      "ring_11",
+      "ring_12",
+      "ring_13",
+      "ring_14",
+      "ring_15",
+      "ring_16",
+      "ring_17",
+      "ring_18",
+      "ring_19",
+      "ring_20",
+      "mana_stream"
+    ]
+  },
+  {
+    "id": "rune_snake",
+    "he": "נחש רונות",
+    "en": "Rune Snake",
+    "category": "creature",
+    "voxel_m": 0.028,
+    "dimensions": [
+      50,
+      78,
+      35
+    ],
+    "size_m": [
+      1.4,
+      2.184,
+      0.98
+    ],
+    "cell_count": 16068,
+    "triangles": 10028,
+    "parts": [
+      "head",
+      "stone_fire",
+      "joint_00",
+      "joint_01",
+      "stone_water",
+      "joint_02",
+      "stone_telekinesis",
+      "joint_03",
+      "stone_earth",
+      "joint_04",
+      "stone_psychic",
+      "joint_05",
+      "stone_ice",
+      "joint_06",
+      "stone_lightning",
+      "joint_07",
+      "stone_necromancy",
+      "joint_08",
+      "stone_metal",
+      "joint_09",
+      "stone_air",
+      "rattle",
+      "jaw",
+      "tongue"
+    ]
+  },
+  {
+    "id": "alchemy_toad",
+    "he": "קרפדת אלכימיה",
+    "en": "Alchemy Toad",
+    "category": "creature",
+    "voxel_m": 0.021,
+    "dimensions": [
+      69,
+      46,
+      48
+    ],
+    "size_m": [
+      1.449,
+      0.966,
+      1.008
+    ],
+    "cell_count": 58250,
+    "triangles": 32200,
+    "parts": [
+      "haunch_left",
+      "stole_left",
+      "arm_left",
+      "collar",
+      "body",
+      "jar",
+      "head",
+      "jar_rim",
+      "stole_right",
+      "arm_right",
+      "haunch_right",
+      "eye_left",
+      "glints",
+      "charm",
+      "eye_right"
+    ]
+  },
+  {
+    "id": "mirror_shard",
+    "he": "רסיס מראה",
+    "en": "Mirror Shard",
+    "category": "creature",
+    "voxel_m": 0.024,
+    "dimensions": [
+      53,
+      54,
+      35
+    ],
+    "size_m": [
+      1.272,
+      1.296,
+      0.84
+    ],
+    "cell_count": 9560,
+    "triangles": 8678,
+    "parts": [
+      "rear_spike",
+      "west",
+      "east",
+      "violet",
+      "lower",
+      "blue",
+      "crown",
+      "splinter_a",
+      "splinter_b",
+      "splinter_c",
+      "splinter_d",
+      "glints"
+    ]
+  },
+  {
+    "id": "root_lurker",
+    "he": "אורב שורשים",
+    "en": "Root Lurker",
+    "category": "creature",
+    "voxel_m": 0.04,
+    "dimensions": [
+      49,
+      53,
+      35
+    ],
+    "size_m": [
+      1.96,
+      2.12,
+      1.4
+    ],
+    "cell_count": 7192,
+    "triangles": 12482,
+    "parts": [
+      "snare",
+      "thorns",
+      "shoots",
+      "root_fan"
+    ]
+  },
+  {
+    "id": "living_bell",
+    "he": "פעמון חי",
+    "en": "Living Bell",
+    "category": "creature",
+    "voxel_m": 0.043,
+    "dimensions": [
+      74,
+      58,
+      41
+    ],
+    "size_m": [
+      3.182,
+      2.494,
+      1.763
+    ],
+    "cell_count": 10617,
+    "triangles": 15666,
+    "parts": [
+      "corbel",
+      "pennant",
+      "yoke",
+      "shell",
+      "clapper",
+      "sound"
+    ]
+  },
+  {
+    "id": "foldling_crane",
+    "he": "קיפולית • עגור",
+    "en": "Foldling • Crane",
+    "category": "creature",
+    "voxel_m": 0.04,
+    "dimensions": [
+      35,
+      18,
+      30
+    ],
+    "size_m": [
+      1.4,
+      0.72,
+      1.2
+    ],
+    "cell_count": 1200,
+    "triangles": 2354,
+    "parts": [
+      "body",
+      "wing_l",
+      "wing_r",
+      "neck_head",
+      "tail"
+    ]
+  },
+  {
+    "id": "lantern_eater",
+    "he": "אוכל פנסים",
+    "en": "Lantern Eater",
+    "category": "creature",
+    "voxel_m": 0.032,
+    "dimensions": [
+      51,
+      29,
+      47
+    ],
+    "size_m": [
+      1.632,
+      0.928,
+      1.504
+    ],
+    "cell_count": 6236,
+    "triangles": 7916,
+    "parts": [
+      "cage",
+      "leg_ml",
+      "leg_bl",
+      "leg_fl",
+      "heart",
+      "neck_0",
+      "leg_br",
+      "leg_mr",
+      "leg_fr",
+      "mantle",
+      "neck_1",
+      "neck_2",
+      "cap",
+      "flue_door"
+    ]
+  },
+  {
+    "id": "star_grain",
+    "he": "גרגר כוכבים",
+    "en": "Star Grain",
+    "category": "creature",
+    "voxel_m": 0.014,
+    "dimensions": [
+      67,
+      46,
+      61
+    ],
+    "size_m": [
+      0.938,
+      0.644,
+      0.854
+    ],
+    "cell_count": 1937,
+    "triangles": 7924,
+    "parts": [
+      "orbit_0",
+      "point_0",
+      "point_1",
+      "point_2",
+      "orbit_1",
+      "point_3",
+      "point_4",
+      "point_5",
+      "orbit_2",
+      "point_6",
+      "point_7",
+      "point_8",
+      "stardust",
+      "sun"
+    ]
+  },
+  {
+    "id": "open_tome",
+    "he": "הכרך הפתוח",
+    "en": "The Open Tome",
+    "category": "boss",
+    "voxel_m": 0.0759493670886076,
+    "dimensions": [
+      85,
+      79,
+      71
+    ],
+    "size_m": [
+      6.4557,
+      6.0,
+      5.3924
+    ],
+    "cell_count": 71329,
+    "triangles": 58552,
+    "parts": [
+      "spine",
+      "left_binding",
+      "left_pages",
+      "left_turning_leaf",
+      "right_binding",
+      "right_pages",
+      "right_turning_leaf",
+      "bookmark",
+      "cast_sparks"
+    ]
+  },
+  {
+    "id": "forgotten_lecturer",
+    "he": "המרצה שנשכח",
+    "en": "The Forgotten Lecturer",
+    "category": "boss",
+    "voxel_m": 0.04,
+    "dimensions": [
+      87,
+      74,
+      45
+    ],
+    "size_m": [
+      3.48,
+      2.96,
+      1.8
+    ],
+    "cell_count": 46694,
+    "triangles": 18168,
+    "parts": [
+      "easel",
+      "slate",
+      "desk",
+      "proof",
+      "mantle",
+      "sleeve_left",
+      "sleeve_right",
+      "beard",
+      "head",
+      "notes",
+      "pointer",
+      "mortarboard"
+    ]
+  },
+  {
+    "id": "ink_whale",
+    "he": "לווייתן הדיו",
+    "en": "Ink Whale",
+    "category": "boss",
+    "voxel_m": 0.094,
+    "dimensions": [
+      93,
+      92,
+      61
+    ],
+    "size_m": [
+      8.742,
+      8.648,
+      5.734
+    ],
+    "cell_count": 42656,
+    "triangles": 31194,
+    "parts": [
+      "whale",
+      "splash",
+      "drips",
+      "dorsal",
+      "ink_pool",
+      "fin_near",
+      "fin_far",
+      "eye_far",
+      "eye_near"
+    ]
+  },
+  {
+    "id": "moth_mother",
+    "he": "אם העש",
+    "en": "Mother of Moths",
+    "category": "boss",
+    "voxel_m": 0.055,
+    "dimensions": [
+      84,
+      91,
+      76
+    ],
+    "size_m": [
+      4.62,
+      5.005,
+      4.18
+    ],
+    "cell_count": 58236,
+    "triangles": 42206,
+    "parts": [
+      "finial",
+      "filigree",
+      "lantern",
+      "handle",
+      "mote_trail",
+      "moth_00",
+      "moth_01",
+      "moth_02",
+      "moth_03",
+      "moth_04",
+      "moth_05",
+      "moth_06",
+      "moth_07"
+    ]
+  },
+  {
+    "id": "mirror_double",
+    "he": "כפיל המראה",
+    "en": "Mirror Double",
+    "category": "boss",
+    "voxel_m": 0.028,
+    "dimensions": [
+      71,
+      83,
+      29
+    ],
+    "size_m": [
+      1.988,
+      2.324,
+      0.812
+    ],
+    "cell_count": 23115,
+    "triangles": 23248,
+    "parts": [
+      "boot_l",
+      "mantle",
+      "boot_r",
+      "arm_l",
+      "collar",
+      "pauldron_l",
+      "pauldron_r",
+      "arm_r",
+      "mask",
+      "prism",
+      "clasp",
+      "staff",
+      "crown",
+      "brim",
+      "hat_gem",
+      "staff_gem",
+      "echo_1",
+      "echo_2",
+      "echo_3",
+      "glints"
+    ]
+  },
+  {
+    "id": "pot_heart",
+    "he": "לב העציץ",
+    "en": "Heart of the Pot",
+    "category": "boss",
+    "voxel_m": 0.075,
+    "dimensions": [
+      87,
+      90,
+      62
+    ],
+    "size_m": [
+      6.525,
+      6.75,
+      4.65
+    ],
+    "cell_count": 87031,
+    "triangles": 55770,
+    "parts": [
+      "trunk",
+      "moss",
+      "roots",
+      "bough",
+      "mask",
+      "canopy",
+      "hanging_chain",
+      "glass_pot",
+      "heart"
+    ]
+  },
+  {
+    "id": "devouring_cloud",
+    "he": "הענן הבולע",
+    "en": "Devouring Cloud",
+    "category": "boss",
+    "voxel_m": 0.092,
+    "dimensions": [
+      87,
+      90,
+      57
+    ],
+    "size_m": [
+      8.004,
+      8.28,
+      5.244
+    ],
+    "cell_count": 114866,
+    "triangles": 45138,
+    "parts": [
+      "thunderheads",
+      "vortex",
+      "surface_arcs",
+      "bolt"
+    ]
+  },
+  {
+    "id": "ink_drop",
+    "he": "טיפת דיו",
+    "en": "Ink Drop",
+    "category": "variant",
+    "voxel_m": 0.04,
+    "dimensions": [
+      6,
+      4,
+      6
+    ],
+    "size_m": [
+      0.24,
+      0.16,
+      0.24
+    ],
+    "cell_count": 84,
+    "triangles": 170,
+    "parts": [
+      "body"
+    ]
+  },
+  {
+    "id": "great_ink_drop",
+    "he": "טיפת דיו גדולה",
+    "en": "Great Ink Drop",
+    "category": "variant",
+    "voxel_m": 0.04,
+    "dimensions": [
+      11,
+      7,
+      11
+    ],
+    "size_m": [
+      0.44,
+      0.28,
+      0.44
+    ],
+    "cell_count": 504,
+    "triangles": 496,
+    "parts": [
+      "body"
+    ]
+  },
+  {
+    "id": "foldling_frog",
+    "he": "קיפולית • צפרדע",
+    "en": "Foldling • Frog",
+    "category": "variant",
+    "voxel_m": 0.04,
+    "dimensions": [
+      19,
+      12,
+      18
+    ],
+    "size_m": [
+      0.76,
+      0.48,
+      0.72
+    ],
+    "cell_count": 1200,
+    "triangles": 1282,
+    "parts": [
+      "body",
+      "head",
+      "hind_l",
+      "fore_l",
+      "hind_r",
+      "fore_r"
+    ]
+  },
+  {
+    "id": "foldling_box",
+    "he": "קיפולית • תיבה",
+    "en": "Foldling • Box",
+    "category": "variant",
+    "voxel_m": 0.04,
+    "dimensions": [
+      10,
+      12,
+      10
+    ],
+    "size_m": [
+      0.4,
+      0.48,
+      0.4
+    ],
+    "cell_count": 1200,
+    "triangles": 416,
+    "parts": [
+      "block"
+    ]
+  },
+  {
+    "id": "foldling_sheet",
+    "he": "קיפולית • דף",
+    "en": "Foldling • Sheet",
+    "category": "variant",
+    "voxel_m": 0.04,
+    "dimensions": [
+      40,
+      30,
+      1
+    ],
+    "size_m": [
+      1.6,
+      1.2,
+      0.04
+    ],
+    "cell_count": 1200,
+    "triangles": 1940,
+    "parts": [
+      "panel_a",
+      "panel_b",
+      "panel_c",
+      "panel_d"
+    ]
+  }
+]

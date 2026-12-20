@@ -147,9 +147,9 @@ func test_the_camera_stops_short_of_walls_and_bodies() -> void:
 	var b: Wizard = c.wizards[1]
 	await _steps(30)
 	var cam := c.magister
-	# The perimeter's west wall is 0.6 m behind his back once he is put by it facing east.
+	# The perimeter's west wall is 0.6 m behind his back once he is put by it facing east (2 m off the door's recess).
 	var wall_x := -Tuning.f("court.size_x_m") * 0.5
-	a.f.teleport(Vector3(wall_x + 0.9, 0.0, 0.0), true)
+	a.f.teleport(Vector3(wall_x + 0.9, 0.0, -2.0), true)
 	await _steps(30)
 	cam.yaw = PI * 0.5
 	cam.pitch = 0.0
@@ -157,6 +157,29 @@ func test_the_camera_stops_short_of_walls_and_bodies() -> void:
 	var want := cam.wanted(cam.pivot())
 	t.check(want.x < wall_x, "(the place it wants is behind the wall: %.2f)" % want.x)
 	t.check(cam.global_position.x > wall_x + Tuning.f("camera.probe_radius_m") * 0.9, "it stops short of the wall (x %.2f, the wall's face at %.2f)" % [cam.global_position.x, wall_x])
+	var head := a.f.head.global_position
+	t.check(cam.global_position.y > head.y + 0.6, "pulled in against the wall, the camera still sees over the wizard")
+	var sight := (Vector3(cam.aim_hit().point) - cam.global_position).normalized()
+	t.check(sight.dot(cam.look_dir()) > 0.9999, "the spell aims from the elevated camera")
+	# A low fragment overhead with the wall behind him. Both high sweeps
+	# stop by his face. Only the lateral sweep clears his head.
+	var slab := StaticBody3D.new()
+	var shape := CollisionShape3D.new()
+	var box := BoxShape3D.new()
+	box.size = Vector3(2.0, 0.1, 2.0)
+	shape.shape = box
+	slab.add_child(shape)
+	slab.collision_layer = Breakable.LAYER_RUBBLE
+	slab.collision_mask = 0
+	c.add_child(slab)
+	var pivot := cam.pivot()
+	slab.global_position = pivot + Vector3.UP * (Tuning.f("camera.probe_radius_m") + 0.12)
+	await _steps(1)
+	cam.arm_k = 0.0
+	var eye := cam._eye(pivot, cam.wanted(pivot))
+	t.check(eye.distance_to(pivot) > Tuning.f("camera.probe_radius_m"), "the eye clears the caster under rubble")
+	t.check(eye.y < slab.global_position.y - 0.05, "the eye stays below the fallen slab")
+	slab.queue_free()
 	# Back in the open, the foe stood right behind him: the camera is never inside him.
 	a.f.teleport(Vector3(0.0, 0.0, 4.5), true)
 	b.f.teleport(Vector3(0.0, 0.0, 2.5), true)

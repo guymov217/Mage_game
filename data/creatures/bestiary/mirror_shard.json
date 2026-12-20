@@ -1,0 +1,2380 @@
+{
+ "_about": "Mirror Shard, chapter 3 creature: the detailed design (docs/bestiary/mirror_shard.md). Every number is {value, doc, impl?}. Units: m, s, kg, N s, rad; colours sRGB hex.",
+ "id": "mirror_shard",
+ "doc": "הבסטיארי הקסום: רסיס מראה",
+ "md": "docs/bestiary/mirror_shard.md",
+ "base": "data/creatures/encounters.json#mirror_shard",
+ "chapter": {
+  "value": 3,
+  "doc": "הבסטיארי הקסום: רסיס מראה: התכנון המפורט (docs/bestiary/mirror_shard.md section 7)"
+ },
+ "look": {
+  "origin": "the academy's scrying mirrors cracked in the observatory's first storm; the shards kept looking, and gathered into one restless cluster round a core of thick glass",
+  "silhouette": "a jagged cluster of 6 large mirror facets and 4 splinters around a core, each facet edged with a broken gilt frame; it stands on one point (the lower facet) and hops",
+  "size_m": {
+   "value": [
+    1.27,
+    1.3,
+    0.84
+   ],
+   "doc": "הבסטיארי הקסום: רסיס מראה: התכנון המפורט (docs/bestiary/mirror_shard.md section 1)"
+  },
+  "voxel_m": {
+   "value": 0.024,
+   "doc": "הבסטיארי הקסום: רסיס מראה: התכנון המפורט (docs/bestiary/mirror_shard.md section 1)"
+  },
+  "read_12m_px": {
+   "value": 62,
+   "doc": "הבסטיארי הקסום: רסיס מראה: התכנון המפורט (docs/bestiary/mirror_shard.md section 1): 1.27 m x 48.6",
+   "impl": true
+  },
+  "accent_share": {
+   "value": 0.11,
+   "doc": "הבסטיארי הקסום: רסיס מראה: התכנון המפורט (docs/bestiary/mirror_shard.md section 1): gilt frame edges and glints",
+   "impl": true
+  },
+  "reserved_min_de76": {
+   "value": 10.0,
+   "doc": "הבסטיארי הקסום: רסיס מראה: התכנון המפורט (docs/bestiary/mirror_shard.md section 1)",
+   "impl": true
+  },
+  "palette": {
+   "glass_dark": "#2a3340",
+   "glass_mid": "#4b5868",
+   "glass_light": "#7d8a99",
+   "glass_sheen": "#c9d0d6",
+   "glint": "#d3dade",
+   "core_glass": "#5f7a72",
+   "frame": "#6e6a78",
+   "frame_light": "#d0e4f0",
+   "crack": "#c9d0d6",
+   "frost": "#b9c0c4",
+   "soot": "#2a2420"
+  },
+  "palette_note": "changed from the chapter1 model: the painted sky bands (#5aaeda / #89ddfa, 12 from ice and close to metal) become neutral silver-grey glass with C* under 12; the reflection is the only colour: a facet holding a reflected spell shows that spell's own colour. Frame #c58b53 (animation 10.5) -> #a98652",
+  "magic_palette": {
+   "reflection": "the reflected spell's school colour, only while it reflects"
+  },
+  "accent": {
+   "colour": "#d0e4f0",
+   "where": "the cold edge glint of the facets and the align line (the gilt frame is now dark pewter)",
+   "min_de76_to_other_accents": {
+    "value": 15.0,
+    "doc": "הבסטיארי הקסום: רסיס מראה: התכנון המפורט (docs/bestiary/ch1to4_shared.md section 6)",
+    "impl": true
+   }
+  }
+ },
+ "body": {
+  "mass_kg": {
+   "value": 138.2,
+   "doc": "הבסטיארי הקסום: רסיס מראה: התכנון המפורט (docs/bestiary/mirror_shard.md section 2): 4000 cells of 2.4 cm glass at 2.5 g/cm3 (revision 1: was 9 kg)",
+   "impl": true
+  },
+  "parts": [
+   {
+    "id": "core",
+    "mass_kg": {
+     "value": 43.0,
+     "doc": "הבסטיארי הקסום: רסיס מראה: התכנון המפורט (docs/bestiary/mirror_shard.md section 11): 1244 cells of 2.4 cm glass at 2.5 g/cm3",
+     "impl": true
+    },
+    "joint": "root (was 'violet'); hop impulses act here",
+    "matter": "solid thick glass, green-grey edge colour inside (#5f7a72)",
+    "sever": "cracks (web) at 60% then shatters at 35%: death",
+    "cells": {
+     "value": 1244,
+     "doc": "הבסטיארי הקסום: רסיס מראה: התכנון המפורט (docs/bestiary/mirror_shard.md section 11): re-voxeled as plates 3 cells thick (facets) and a solid core",
+     "impl": true
+    }
+   },
+   {
+    "id": "face",
+    "mass_kg": {
+     "value": 31.1,
+     "doc": "הבסטיארי הקסום: רסיס מראה: התכנון המפורט (docs/bestiary/mirror_shard.md section 11): 900 cells of 2.4 cm glass at 2.5 g/cm3",
+     "impl": true
+    },
+    "joint": "hinge y +-0.5 to core, kp 90 (was 'blue'): the big mirror it aims",
+    "matter": "mirror: silvered back layer (1 voxel, #4b5868), glass body",
+    "sever": "cracks, then breaks off (a split facet becomes a splinter actor if over 120 cells)",
+    "cells": {
+     "value": 900,
+     "doc": "הבסטיארי הקסום: רסיס מראה: התכנון המפורט (docs/bestiary/mirror_shard.md section 11): re-voxeled as plates 3 cells thick (facets) and a solid core",
+     "impl": true
+    }
+   },
+   {
+    "id": "west",
+    "mass_kg": {
+     "value": 15.6,
+     "doc": "הבסטיארי הקסום: רסיס מראה: התכנון המפורט (docs/bestiary/mirror_shard.md section 11): 450 cells of 2.4 cm glass at 2.5 g/cm3",
+     "impl": true
+    },
+    "joint": "hinge y +-0.5, kp 90",
+    "matter": "as face",
+    "sever": "as face",
+    "cells": {
+     "value": 450,
+     "doc": "הבסטיארי הקסום: רסיס מראה: התכנון המפורט (docs/bestiary/mirror_shard.md section 11): re-voxeled as plates 3 cells thick (facets) and a solid core",
+     "impl": true
+    }
+   },
+   {
+    "id": "east",
+    "mass_kg": {
+     "value": 13.8,
+     "doc": "הבסטיארי הקסום: רסיס מראה: התכנון המפורט (docs/bestiary/mirror_shard.md section 11): 400 cells of 2.4 cm glass at 2.5 g/cm3",
+     "impl": true
+    },
+    "joint": "hinge y +-0.5, kp 90",
+    "matter": "as face",
+    "sever": "as face",
+    "cells": {
+     "value": 400,
+     "doc": "הבסטיארי הקסום: רסיס מראה: התכנון המפורט (docs/bestiary/mirror_shard.md section 11): re-voxeled as plates 3 cells thick (facets) and a solid core",
+     "impl": true
+    }
+   },
+   {
+    "id": "lower",
+    "mass_kg": {
+     "value": 13.1,
+     "doc": "הבסטיארי הקסום: רסיס מראה: התכנון המפורט (docs/bestiary/mirror_shard.md section 11): 380 cells of 2.4 cm glass at 2.5 g/cm3",
+     "impl": true
+    },
+    "joint": "hinge y +-0.3, kp 140: the foot point",
+    "matter": "as face",
+    "sever": "losing it makes it hop lopsided (hop length x0.6)",
+    "cells": {
+     "value": 380,
+     "doc": "הבסטיארי הקסום: רסיס מראה: התכנון המפורט (docs/bestiary/mirror_shard.md section 11): re-voxeled as plates 3 cells thick (facets) and a solid core",
+     "impl": true
+    }
+   },
+   {
+    "id": "crown",
+    "mass_kg": {
+     "value": 9.0,
+     "doc": "הבסטיארי הקסום: רסיס מראה: התכנון המפורט (docs/bestiary/mirror_shard.md section 11): 260 cells of 2.4 cm glass at 2.5 g/cm3",
+     "impl": true
+    },
+    "joint": "hinge y +-0.5, kp 90",
+    "matter": "as face",
+    "sever": "as face",
+    "cells": {
+     "value": 260,
+     "doc": "הבסטיארי הקסום: רסיס מראה: התכנון המפורט (docs/bestiary/mirror_shard.md section 11): re-voxeled as plates 3 cells thick (facets) and a solid core",
+     "impl": true
+    }
+   },
+   {
+    "id": "rear_spike",
+    "mass_kg": {
+     "value": 11.4,
+     "doc": "הבסטיארי הקסום: רסיס מראה: התכנון המפורט (docs/bestiary/mirror_shard.md section 11): 330 cells of 2.4 cm glass at 2.5 g/cm3",
+     "impl": true
+    },
+    "joint": "hinge y +-0.4, kp 90",
+    "matter": "as face",
+    "sever": "as face",
+    "cells": {
+     "value": 330,
+     "doc": "הבסטיארי הקסום: רסיס מראה: התכנון המפורט (docs/bestiary/mirror_shard.md section 11): re-voxeled as plates 3 cells thick (facets) and a solid core",
+     "impl": true
+    }
+   },
+   {
+    "id": "splinters",
+    "mass_kg": {
+     "value": 1.2,
+     "doc": "הבסטיארי הקסום: רסיס מראה: התכנון המפורט (docs/bestiary/mirror_shard.md section 11): 36 cells of 2.4 cm glass at 2.5 g/cm3",
+     "impl": true
+    },
+    "joint": "6 small bodies (6 cells, 0.21 kg each) on soft springs: the ammunition of the splinter spray",
+    "matter": "glass",
+    "sever": "a volley fires 3; after two volleys it pulls 3 new ones off a cracked facet (1.0 s), only if one is cracked; any hit knocks one off",
+    "cells": {
+     "value": 36,
+     "doc": "הבסטיארי הקסום: רסיס מראה: התכנון המפורט (docs/bestiary/mirror_shard.md section 11): re-voxeled as plates 3 cells thick (facets) and a solid core",
+     "impl": true
+    }
+   }
+  ],
+  "split_min_cells": {
+   "value": 120,
+   "doc": "הבסטיארי הקסום: רסיס מראה: התכנון המפורט (docs/bestiary/mirror_shard.md section 2)",
+   "impl": true
+  },
+  "splinter_actor_mass_kg": {
+   "value": 4.1,
+   "doc": "הבסטיארי הקסום: רסיס מראה: התכנון המפורט (docs/bestiary/mirror_shard.md section 2): 120 cells, the smallest facet piece that becomes an actor",
+   "impl": true
+  },
+  "max_actors_from_one": {
+   "value": 4,
+   "doc": "הבסטיארי הקסום: רסיס מראה: התכנון המפורט (docs/bestiary/mirror_shard.md section 2)",
+   "impl": true
+  },
+  "matter": {
+   "inside": "never hollow: solid glass to the core, the green-grey of thick glass seen edge-on; mirror facets have a silvered back layer; cracks show as bright white lines through the glass",
+   "wound": "a hit leaves a crack web (bright lines spreading from the point: 1 / 2 / 3 rings by tier) and chips real glass pieces; cracked facets reflect weaker and scatter",
+   "remains": "shattered: real glass pieces (cap 40, sleeping) that glint and ring when stepped on; resonance: glittering dust that settles as a sparkling patch (decal 20 s); melted: a slumped glass blob that cools from orange to dark; trial: the brightest shard flies to the book"
+  },
+  "crack_lines": {
+   "value": [
+    1,
+    2,
+    3
+   ],
+   "doc": "הבסטיארי הקסום: רסיס מראה: התכנון המפורט (docs/bestiary/mirror_shard.md section 2)",
+   "impl": true
+  }
+ },
+ "knock": {
+  "tier_dv": {
+   "value": [
+    0.6,
+    2.0,
+    4.5
+   ],
+   "doc": "הבסטיארי הקסום: רסיס מראה: התכנון המפורט (docs/bestiary/mirror_shard.md section 11): rock < a <= stagger < b <= knockdown < c <= fly (shared 1)",
+   "impl": true
+  },
+  "down_s": {
+   "value": 0.8,
+   "doc": "הבסטיארי הקסום: רסיס מראה: התכנון המפורט (docs/bestiary/mirror_shard.md section 3)",
+   "impl": true
+  },
+  "getup_s": {
+   "value": 0.6,
+   "doc": "הבסטיארי הקסום: רסיס מראה: התכנון המפורט (docs/bestiary/mirror_shard.md section 3)",
+   "impl": true
+  },
+  "impact_shatter_mps": {
+   "value": 6.0,
+   "doc": "הבסטיארי הקסום: רסיס מראה: התכנון המפורט (docs/bestiary/mirror_shard.md section 3)",
+   "impl": true
+  },
+  "take_k": {
+   "value": 1.0,
+   "doc": "הבסטיארי הקסום: רסיס מראה: התכנון המפורט (docs/bestiary/mirror_shard.md section 11): a massive rigid glass cluster stops all of a Bolt (the Bolt cracks it and glances off: shared 1)",
+   "impl": true
+  },
+  "impact_mps": {
+   "value": 6.0,
+   "doc": "הבסטיארי הקסום: רסיס מראה: התכנון המפורט (docs/bestiary/mirror_shard.md section 11): shatters: thrown into a wall at 6 m/s or more (only great charged water or earth Bolts or a great telekinesis throw get there)",
+   "impl": true
+  },
+  "designed_impact": [],
+  "calib_mass_kg": {
+   "value": 138.0,
+   "doc": "הבסטיארי הקסום: רסיס מראה: התכנון המפורט (docs/bestiary/mirror_shard.md section 11): the body the calibration table is for",
+   "impl": true
+  },
+  "targets": {
+   "small_fire": "rock",
+   "medium_fire": "rock",
+   "medium_any_below_impact": true,
+   "medium_never_fly": true
+  },
+  "calibration": [
+   {
+    "spell": "small fire bolt",
+    "school": "fire",
+    "size": "small",
+    "J_Ns": {
+     "value": 12.6,
+     "doc": "הבסטיארי הקסום: רסיס מראה: התכנון המפורט (docs/bestiary/mirror_shard.md section 11)",
+     "impl": true
+    },
+    "school_k": {
+     "value": 1.15,
+     "doc": "הבסטיארי הקסום: רסיס מראה: התכנון המפורט (docs/bestiary/mirror_shard.md section 11)",
+     "impl": true
+    },
+    "push_mult": {
+     "value": 1.0,
+     "doc": "הבסטיארי הקסום: רסיס מראה: התכנון המפורט (docs/bestiary/mirror_shard.md section 11)",
+     "impl": true
+    },
+    "dv_mps": {
+     "value": 0.21,
+     "doc": "הבסטיארי הקסום: רסיס מראה: התכנון המפורט (docs/bestiary/mirror_shard.md section 11)",
+     "impl": true
+    },
+    "tier": "rock"
+   },
+   {
+    "spell": "medium fire bolt",
+    "school": "fire",
+    "size": "medium",
+    "J_Ns": {
+     "value": 31.0,
+     "doc": "הבסטיארי הקסום: רסיס מראה: התכנון המפורט (docs/bestiary/mirror_shard.md section 11)",
+     "impl": true
+    },
+    "school_k": {
+     "value": 1.15,
+     "doc": "הבסטיארי הקסום: רסיס מראה: התכנון המפורט (docs/bestiary/mirror_shard.md section 11)",
+     "impl": true
+    },
+    "push_mult": {
+     "value": 1.0,
+     "doc": "הבסטיארי הקסום: רסיס מראה: התכנון המפורט (docs/bestiary/mirror_shard.md section 11)",
+     "impl": true
+    },
+    "dv_mps": {
+     "value": 0.52,
+     "doc": "הבסטיארי הקסום: רסיס מראה: התכנון המפורט (docs/bestiary/mirror_shard.md section 11)",
+     "impl": true
+    },
+    "tier": "rock"
+   },
+   {
+    "spell": "great fire bolt",
+    "school": "fire",
+    "size": "great",
+    "J_Ns": {
+     "value": 138.0,
+     "doc": "הבסטיארי הקסום: רסיס מראה: התכנון המפורט (docs/bestiary/mirror_shard.md section 11)",
+     "impl": true
+    },
+    "school_k": {
+     "value": 1.15,
+     "doc": "הבסטיארי הקסום: רסיס מראה: התכנון המפורט (docs/bestiary/mirror_shard.md section 11)",
+     "impl": true
+    },
+    "push_mult": {
+     "value": 1.0,
+     "doc": "הבסטיארי הקסום: רסיס מראה: התכנון המפורט (docs/bestiary/mirror_shard.md section 11)",
+     "impl": true
+    },
+    "dv_mps": {
+     "value": 2.3,
+     "doc": "הבסטיארי הקסום: רסיס מראה: התכנון המפורט (docs/bestiary/mirror_shard.md section 11)",
+     "impl": true
+    },
+    "tier": "knockdown"
+   },
+   {
+    "spell": "small water bolt",
+    "school": "water",
+    "size": "small",
+    "J_Ns": {
+     "value": 25.2,
+     "doc": "הבסטיארי הקסום: רסיס מראה: התכנון המפורט (docs/bestiary/mirror_shard.md section 11)",
+     "impl": true
+    },
+    "school_k": {
+     "value": 1.75,
+     "doc": "הבסטיארי הקסום: רסיס מראה: התכנון המפורט (docs/bestiary/mirror_shard.md section 11)",
+     "impl": true
+    },
+    "push_mult": {
+     "value": 1.0,
+     "doc": "הבסטיארי הקסום: רסיס מראה: התכנון המפורט (docs/bestiary/mirror_shard.md section 11)",
+     "impl": true
+    },
+    "dv_mps": {
+     "value": 0.64,
+     "doc": "הבסטיארי הקסום: רסיס מראה: התכנון המפורט (docs/bestiary/mirror_shard.md section 11)",
+     "impl": true
+    },
+    "tier": "stagger"
+   },
+   {
+    "spell": "medium water bolt",
+    "school": "water",
+    "size": "medium",
+    "J_Ns": {
+     "value": 62.1,
+     "doc": "הבסטיארי הקסום: רסיס מראה: התכנון המפורט (docs/bestiary/mirror_shard.md section 11)",
+     "impl": true
+    },
+    "school_k": {
+     "value": 1.75,
+     "doc": "הבסטיארי הקסום: רסיס מראה: התכנון המפורט (docs/bestiary/mirror_shard.md section 11)",
+     "impl": true
+    },
+    "push_mult": {
+     "value": 1.0,
+     "doc": "הבסטיארי הקסום: רסיס מראה: התכנון המפורט (docs/bestiary/mirror_shard.md section 11)",
+     "impl": true
+    },
+    "dv_mps": {
+     "value": 1.58,
+     "doc": "הבסטיארי הקסום: רסיס מראה: התכנון המפורט (docs/bestiary/mirror_shard.md section 11)",
+     "impl": true
+    },
+    "tier": "stagger"
+   },
+   {
+    "spell": "great water bolt",
+    "school": "water",
+    "size": "great",
+    "J_Ns": {
+     "value": 276.4,
+     "doc": "הבסטיארי הקסום: רסיס מראה: התכנון המפורט (docs/bestiary/mirror_shard.md section 11)",
+     "impl": true
+    },
+    "school_k": {
+     "value": 1.75,
+     "doc": "הבסטיארי הקסום: רסיס מראה: התכנון המפורט (docs/bestiary/mirror_shard.md section 11)",
+     "impl": true
+    },
+    "push_mult": {
+     "value": 1.0,
+     "doc": "הבסטיארי הקסום: רסיס מראה: התכנון המפורט (docs/bestiary/mirror_shard.md section 11)",
+     "impl": true
+    },
+    "dv_mps": {
+     "value": 6.03,
+     "doc": "הבסטיארי הקסום: רסיס מראה: התכנון המפורט (docs/bestiary/mirror_shard.md section 11)",
+     "impl": true
+    },
+    "tier": "fly"
+   },
+   {
+    "spell": "small earth bolt",
+    "school": "earth",
+    "size": "small",
+    "J_Ns": {
+     "value": 35.3,
+     "doc": "הבסטיארי הקסום: רסיס מראה: התכנון המפורט (docs/bestiary/mirror_shard.md section 11)",
+     "impl": true
+    },
+    "school_k": {
+     "value": 1.45,
+     "doc": "הבסטיארי הקסום: רסיס מראה: התכנון המפורט (docs/bestiary/mirror_shard.md section 11)",
+     "impl": true
+    },
+    "push_mult": {
+     "value": 1.0,
+     "doc": "הבסטיארי הקסום: רסיס מראה: התכנון המפורט (docs/bestiary/mirror_shard.md section 11)",
+     "impl": true
+    },
+    "dv_mps": {
+     "value": 0.74,
+     "doc": "הבסטיארי הקסום: רסיס מראה: התכנון המפורט (docs/bestiary/mirror_shard.md section 11)",
+     "impl": true
+    },
+    "tier": "stagger"
+   },
+   {
+    "spell": "medium earth bolt",
+    "school": "earth",
+    "size": "medium",
+    "J_Ns": {
+     "value": 86.9,
+     "doc": "הבסטיארי הקסום: רסיס מראה: התכנון המפורט (docs/bestiary/mirror_shard.md section 11)",
+     "impl": true
+    },
+    "school_k": {
+     "value": 1.45,
+     "doc": "הבסטיארי הקסום: רסיס מראה: התכנון המפורט (docs/bestiary/mirror_shard.md section 11)",
+     "impl": true
+    },
+    "push_mult": {
+     "value": 1.0,
+     "doc": "הבסטיארי הקסום: רסיס מראה: התכנון המפורט (docs/bestiary/mirror_shard.md section 11)",
+     "impl": true
+    },
+    "dv_mps": {
+     "value": 1.83,
+     "doc": "הבסטיארי הקסום: רסיס מראה: התכנון המפורט (docs/bestiary/mirror_shard.md section 11)",
+     "impl": true
+    },
+    "tier": "stagger"
+   },
+   {
+    "spell": "great earth bolt",
+    "school": "earth",
+    "size": "great",
+    "J_Ns": {
+     "value": 386.4,
+     "doc": "הבסטיארי הקסום: רסיס מראה: התכנון המפורט (docs/bestiary/mirror_shard.md section 11)",
+     "impl": true
+    },
+    "school_k": {
+     "value": 1.45,
+     "doc": "הבסטיארי הקסום: רסיס מראה: התכנון המפורט (docs/bestiary/mirror_shard.md section 11)",
+     "impl": true
+    },
+    "push_mult": {
+     "value": 1.0,
+     "doc": "הבסטיארי הקסום: רסיס מראה: התכנון המפורט (docs/bestiary/mirror_shard.md section 11)",
+     "impl": true
+    },
+    "dv_mps": {
+     "value": 6.42,
+     "doc": "הבסטיארי הקסום: רסיס מראה: התכנון המפורט (docs/bestiary/mirror_shard.md section 11)",
+     "impl": true
+    },
+    "tier": "fly"
+   },
+   {
+    "spell": "small air bolt",
+    "school": "air",
+    "size": "small",
+    "J_Ns": {
+     "value": 10.1,
+     "doc": "הבסטיארי הקסום: רסיס מראה: התכנון המפורט (docs/bestiary/mirror_shard.md section 11)",
+     "impl": true
+    },
+    "school_k": {
+     "value": 2.5,
+     "doc": "הבסטיארי הקסום: רסיס מראה: התכנון המפורט (docs/bestiary/mirror_shard.md section 11)",
+     "impl": true
+    },
+    "push_mult": {
+     "value": 1.0,
+     "doc": "הבסטיארי הקסום: רסיס מראה: התכנון המפורט (docs/bestiary/mirror_shard.md section 11)",
+     "impl": true
+    },
+    "dv_mps": {
+     "value": 0.37,
+     "doc": "הבסטיארי הקסום: רסיס מראה: התכנון המפורט (docs/bestiary/mirror_shard.md section 11)",
+     "impl": true
+    },
+    "tier": "rock"
+   },
+   {
+    "spell": "medium air bolt",
+    "school": "air",
+    "size": "medium",
+    "J_Ns": {
+     "value": 24.8,
+     "doc": "הבסטיארי הקסום: רסיס מראה: התכנון המפורט (docs/bestiary/mirror_shard.md section 11)",
+     "impl": true
+    },
+    "school_k": {
+     "value": 2.5,
+     "doc": "הבסטיארי הקסום: רסיס מראה: התכנון המפורט (docs/bestiary/mirror_shard.md section 11)",
+     "impl": true
+    },
+    "push_mult": {
+     "value": 1.0,
+     "doc": "הבסטיארי הקסום: רסיס מראה: התכנון המפורט (docs/bestiary/mirror_shard.md section 11)",
+     "impl": true
+    },
+    "dv_mps": {
+     "value": 0.9,
+     "doc": "הבסטיארי הקסום: רסיס מראה: התכנון המפורט (docs/bestiary/mirror_shard.md section 11)",
+     "impl": true
+    },
+    "tier": "stagger"
+   },
+   {
+    "spell": "great air bolt",
+    "school": "air",
+    "size": "great",
+    "J_Ns": {
+     "value": 110.4,
+     "doc": "הבסטיארי הקסום: רסיס מראה: התכנון המפורט (docs/bestiary/mirror_shard.md section 11)",
+     "impl": true
+    },
+    "school_k": {
+     "value": 2.5,
+     "doc": "הבסטיארי הקסום: רסיס מראה: התכנון המפורט (docs/bestiary/mirror_shard.md section 11)",
+     "impl": true
+    },
+    "push_mult": {
+     "value": 1.0,
+     "doc": "הבסטיארי הקסום: רסיס מראה: התכנון המפורט (docs/bestiary/mirror_shard.md section 11)",
+     "impl": true
+    },
+    "dv_mps": {
+     "value": 4.0,
+     "doc": "הבסטיארי הקסום: רסיס מראה: התכנון המפורט (docs/bestiary/mirror_shard.md section 11)",
+     "impl": true
+    },
+    "tier": "knockdown"
+   },
+   {
+    "spell": "small ice bolt",
+    "school": "ice",
+    "size": "small",
+    "J_Ns": {
+     "value": 20.2,
+     "doc": "הבסטיארי הקסום: רסיס מראה: התכנון המפורט (docs/bestiary/mirror_shard.md section 11)",
+     "impl": true
+    },
+    "school_k": {
+     "value": 1.15,
+     "doc": "הבסטיארי הקסום: רסיס מראה: התכנון המפורט (docs/bestiary/mirror_shard.md section 11)",
+     "impl": true
+    },
+    "push_mult": {
+     "value": 1.0,
+     "doc": "הבסטיארי הקסום: רסיס מראה: התכנון המפורט (docs/bestiary/mirror_shard.md section 11)",
+     "impl": true
+    },
+    "dv_mps": {
+     "value": 0.34,
+     "doc": "הבסטיארי הקסום: רסיס מראה: התכנון המפורט (docs/bestiary/mirror_shard.md section 11)",
+     "impl": true
+    },
+    "tier": "rock"
+   },
+   {
+    "spell": "medium ice bolt",
+    "school": "ice",
+    "size": "medium",
+    "J_Ns": {
+     "value": 49.7,
+     "doc": "הבסטיארי הקסום: רסיס מראה: התכנון המפורט (docs/bestiary/mirror_shard.md section 11)",
+     "impl": true
+    },
+    "school_k": {
+     "value": 1.15,
+     "doc": "הבסטיארי הקסום: רסיס מראה: התכנון המפורט (docs/bestiary/mirror_shard.md section 11)",
+     "impl": true
+    },
+    "push_mult": {
+     "value": 1.0,
+     "doc": "הבסטיארי הקסום: רסיס מראה: התכנון המפורט (docs/bestiary/mirror_shard.md section 11)",
+     "impl": true
+    },
+    "dv_mps": {
+     "value": 0.83,
+     "doc": "הבסטיארי הקסום: רסיס מראה: התכנון המפורט (docs/bestiary/mirror_shard.md section 11)",
+     "impl": true
+    },
+    "tier": "stagger"
+   },
+   {
+    "spell": "great ice bolt",
+    "school": "ice",
+    "size": "great",
+    "J_Ns": {
+     "value": 221.2,
+     "doc": "הבסטיארי הקסום: רסיס מראה: התכנון המפורט (docs/bestiary/mirror_shard.md section 11)",
+     "impl": true
+    },
+    "school_k": {
+     "value": 1.15,
+     "doc": "הבסטיארי הקסום: רסיס מראה: התכנון המפורט (docs/bestiary/mirror_shard.md section 11)",
+     "impl": true
+    },
+    "push_mult": {
+     "value": 1.0,
+     "doc": "הבסטיארי הקסום: רסיס מראה: התכנון המפורט (docs/bestiary/mirror_shard.md section 11)",
+     "impl": true
+    },
+    "dv_mps": {
+     "value": 3.69,
+     "doc": "הבסטיארי הקסום: רסיס מראה: התכנון המפורט (docs/bestiary/mirror_shard.md section 11)",
+     "impl": true
+    },
+    "tier": "knockdown"
+   }
+  ]
+ },
+ "motion": {
+  "hop_m": {
+   "value": 1.0,
+   "doc": "הבסטיארי הקסום: רסיס מראה: התכנון המפורט (docs/bestiary/mirror_shard.md section 3)",
+   "impl": true
+  },
+  "hop_period_s": {
+   "value": 1.0,
+   "doc": "הבסטיארי הקסום: רסיס מראה: התכנון המפורט (docs/bestiary/mirror_shard.md section 3)",
+   "impl": true
+  },
+  "hop_up_mps": {
+   "value": 2.4,
+   "doc": "הבסטיארי הקסום: רסיס מראה: התכנון המפורט (docs/bestiary/mirror_shard.md section 3)",
+   "impl": true
+  },
+  "turn_per_hop_rad": {
+   "value": 1.57,
+   "doc": "הבסטיארי הקסום: רסיס מראה: התכנון המפורט (docs/bestiary/mirror_shard.md section 3)",
+   "impl": true
+  },
+  "gather_s": {
+   "value": 0.15,
+   "doc": "הבסטיארי הקסום: רסיס מראה: התכנון המפורט (docs/bestiary/mirror_shard.md section 3)",
+   "impl": true
+  },
+  "circle_m": {
+   "value": [
+    3.0,
+    6.0
+   ],
+   "doc": "הבסטיארי הקסום: רסיס מראה: התכנון המפורט (docs/bestiary/mirror_shard.md section 6)",
+   "impl": true
+  },
+  "facet_turn_s": {
+   "value": 0.25,
+   "doc": "הבסטיארי הקסום: רסיס מראה: התכנון המפורט (docs/bestiary/mirror_shard.md section 4)",
+   "impl": true
+  }
+ },
+ "anim": {
+  "poses": {
+   "rest": {
+    "value": {
+     "face.y": 0.0,
+     "west.y": 0.0,
+     "east.y": 0.0,
+     "crown.y": 0.0,
+     "rear_spike.y": 0.0,
+     "lower.y": 0.0
+    },
+    "doc": "הבסטיארי הקסום: רסיס מראה: התכנון המפורט (docs/bestiary/mirror_shard.md section 3)",
+    "impl": true
+   },
+   "gather": {
+    "value": {
+     "face.y": -0.3,
+     "west.y": 0.4,
+     "east.y": -0.4,
+     "crown.y": 0.3,
+     "rear_spike.y": -0.3,
+     "lower.y": 0.0
+    },
+    "doc": "הבסטיארי הקסום: רסיס מראה: התכנון המפורט (docs/bestiary/mirror_shard.md section 3)",
+    "impl": true
+   },
+   "splay": {
+    "value": {
+     "face.y": 0.2,
+     "west.y": -0.45,
+     "east.y": 0.45,
+     "crown.y": -0.4,
+     "rear_spike.y": 0.35,
+     "lower.y": 0.1
+    },
+    "doc": "הבסטיארי הקסום: רסיס מראה: התכנון המפורט (docs/bestiary/mirror_shard.md section 3)",
+    "impl": true
+   },
+   "dish": {
+    "value": {
+     "face.y": 0.0,
+     "west.y": 0.5,
+     "east.y": -0.5,
+     "crown.y": 0.45,
+     "rear_spike.y": -0.4,
+     "lower.y": 0.0
+    },
+    "doc": "הבסטיארי הקסום: רסיס מראה: התכנון המפורט (docs/bestiary/mirror_shard.md section 3)",
+    "impl": true
+   },
+   "edge_out": {
+    "value": {
+     "face.y": 0.5,
+     "west.y": 0.5,
+     "east.y": 0.5,
+     "crown.y": 0.5,
+     "rear_spike.y": 0.4,
+     "lower.y": 0.0
+    },
+    "doc": "הבסטיארי הקסום: רסיס מראה: התכנון המפורט (docs/bestiary/mirror_shard.md section 3)",
+    "impl": true
+   }
+  },
+  "states": {
+   "idle": {
+    "dur_s": {
+     "value": [
+      1.5,
+      3.0
+     ],
+     "doc": "הבסטיארי הקסום: רסיס מראה: התכנון המפורט (docs/bestiary/mirror_shard.md section 3)",
+     "impl": true
+    },
+    "driver": "keyed rest + procedural: the core turns +-0.2 rad as if looking around; facets breathe +-0.05 rad out of phase",
+    "keys": {
+     "value": [
+      [
+       0.0,
+       "rest"
+      ],
+      [
+       1.2,
+       "turn to the nearest light"
+      ]
+     ],
+     "doc": "הבסטיארי הקסום: רסיס מראה: התכנון המפורט (docs/bestiary/mirror_shard.md section 3): [time s, pose]",
+     "impl": true
+    },
+    "secondary": "a glint runs across one facet every 1.5-3 s (seeded); variation: 1 in 3 idles it 'preens', tilting each facet in turn"
+   },
+   "turn": {
+    "dur_s": {
+     "value": 0.4,
+     "doc": "הבסטיארי הקסום: רסיס מראה: התכנון המפורט (docs/bestiary/mirror_shard.md section 3)",
+     "impl": true
+    },
+    "driver": "a hop in place with yaw: tumbles about the lower point up to 1.57 rad",
+    "keys": {
+     "value": [],
+     "doc": "הבסטיארי הקסום: רסיס מראה: התכנון המפורט (docs/bestiary/mirror_shard.md section 3): [time s, pose]",
+     "impl": true
+    },
+    "secondary": "facets sweep reflections across the floor"
+   },
+   "alert": {
+    "dur_s": {
+     "value": 0.3,
+     "doc": "הבסטיארי הקסום: רסיס מראה: התכנון המפורט (docs/bestiary/mirror_shard.md section 3)",
+     "impl": true
+    },
+    "driver": "keyed",
+    "keys": {
+     "value": [
+      [
+       0.0,
+       "rest"
+      ],
+      [
+       0.15,
+       "face turns to the drawing wizard"
+      ],
+      [
+       0.3,
+       "a ring of glint runs round all facet edges"
+      ]
+     ],
+     "doc": "הבסטיארי הקסום: רסיס מראה: התכנון המפורט (docs/bestiary/mirror_shard.md section 3): [time s, pose]",
+     "impl": true
+    },
+    "secondary": "high clean ring"
+   },
+   "align": {
+    "dur_s": {
+     "value": 0.25,
+     "doc": "הבסטיארי הקסום: רסיס מראה: התכנון המפורט (docs/bestiary/mirror_shard.md section 4)",
+     "impl": true
+    },
+    "driver": "the face (or the facet nearest the threat line) rotates so its normal bisects the caster and the reflection target",
+    "keys": {
+     "value": [],
+     "doc": "הבסטיארי הקסום: רסיס מראה: התכנון המפורט (docs/bestiary/mirror_shard.md section 3): [time s, pose]",
+     "impl": true
+    },
+    "secondary": "the aligned facet's edge lights up bright (the 'it will reflect' tell)"
+   },
+   "reflect": {
+    "dur_s": {
+     "value": "while the beam lasts",
+     "doc": "הבסטיארי הקסום: רסיס מראה: התכנון המפורט (docs/bestiary/mirror_shard.md section 4)",
+     "impl": true
+    },
+    "driver": "physics of the beam: the facet's real normal reflects the beam; the facet shudders 0.02 rad at 12 Hz",
+    "keys": {
+     "value": [],
+     "doc": "הבסטיארי הקסום: רסיס מראה: התכנון המפורט (docs/bestiary/mirror_shard.md section 3): [time s, pose]",
+     "impl": true
+    },
+    "secondary": "the facet glows in the beam's colour; cracks spread if the beam lasts 2 s (1 crack ring per 2 s)"
+   },
+   "glint_windup": {
+    "dur_s": {
+     "value": 0.4,
+     "doc": "הבסטיארי הקסום: רסיס מראה: התכנון המפורט (docs/bestiary/mirror_shard.md section 4)",
+     "impl": true
+    },
+    "driver": "keyed dish",
+    "keys": {
+     "value": [
+      [
+       0.0,
+       "rest"
+      ],
+      [
+       0.4,
+       "dish"
+      ]
+     ],
+     "doc": "הבסטיארי הקסום: רסיס מראה: התכנון המפורט (docs/bestiary/mirror_shard.md section 3): [time s, pose]",
+     "impl": true
+    },
+    "secondary": "a white-gold point gathers at the focus 0.5 m in front (grows 0 -> 0.12 m)"
+   },
+   "spray_windup": {
+    "dur_s": {
+     "value": 0.45,
+     "doc": "הבסטיארי הקסום: רסיס מראה: התכנון המפורט (docs/bestiary/mirror_shard.md section 4)",
+     "impl": true
+    },
+    "driver": "keyed",
+    "keys": {
+     "value": [
+      [
+       0.0,
+       "rest"
+      ],
+      [
+       0.2,
+       "rears back 0.3 rad"
+      ],
+      [
+       0.45,
+       "splinters lift 3 cm and tremble"
+      ]
+     ],
+     "doc": "הבסטיארי הקסום: רסיס מראה: התכנון המפורט (docs/bestiary/mirror_shard.md section 3): [time s, pose]",
+     "impl": true
+    },
+    "secondary": "rising tick-tick of glass"
+   },
+   "rake_windup": {
+    "dur_s": {
+     "value": 0.35,
+     "doc": "הבסטיארי הקסום: רסיס מראה: התכנון המפורט (docs/bestiary/mirror_shard.md section 4)",
+     "impl": true
+    },
+    "driver": "keyed edge_out + spin-up 0 -> 6 rad/s yaw",
+    "keys": {
+     "value": [
+      [
+       0.0,
+       "rest"
+      ],
+      [
+       0.35,
+       "edge_out"
+      ]
+     ],
+     "doc": "הבסטיארי הקסום: רסיס מראה: התכנון המפורט (docs/bestiary/mirror_shard.md section 3): [time s, pose]",
+     "impl": true
+    },
+    "secondary": "rising ring tone, the edges flash"
+   },
+   "rake": {
+    "dur_s": {
+     "value": 0.3,
+     "doc": "הבסטיארי הקסום: רסיס מראה: התכנון המפורט (docs/bestiary/mirror_shard.md section 4)",
+     "impl": true
+    },
+    "driver": "physics: spinning lunge 1.5 m, facets' real colliders cut",
+    "keys": {
+     "value": [],
+     "doc": "הבסטיארי הקסום: רסיס מראה: התכנון המפורט (docs/bestiary/mirror_shard.md section 3): [time s, pose]",
+     "impl": true
+    },
+    "secondary": "glass shrieks on contact"
+   },
+   "recover": {
+    "dur_s": {
+     "value": 0.5,
+     "doc": "הבסטיארי הקסום: רסיס מראה: התכנון המפורט (docs/bestiary/mirror_shard.md section 4)",
+     "impl": true
+    },
+    "driver": "keyed back to rest",
+    "keys": {
+     "value": [],
+     "doc": "הבסטיארי הקסום: רסיס מראה: התכנון המפורט (docs/bestiary/mirror_shard.md section 3): [time s, pose]",
+     "impl": true
+    },
+    "secondary": "wobbles on its point (vulnerable)"
+   },
+   "hurt": {
+    "dur_s": {
+     "value": [
+      0.15,
+      0.4
+     ],
+     "doc": "הבסטיארי הקסום: רסיס מראה: התכנון המפורט (docs/bestiary/mirror_shard.md section 3)",
+     "impl": true
+    },
+    "driver": "physics impulse at the hit point + the struck facet snaps back 0.25 rad and rings",
+    "keys": {
+     "value": [],
+     "doc": "הבסטיארי הקסום: רסיס מראה: התכנון המפורט (docs/bestiary/mirror_shard.md section 3): [time s, pose]",
+     "impl": true
+    },
+    "secondary": "crack web at the point (1/2/3 rings by tier), glass chips fly away from the hit, a bright flash along the crack"
+   },
+   "stagger": {
+    "dur_s": {
+     "value": 0.5,
+     "doc": "הבסטיארי הקסום: רסיס מראה: התכנון המפורט (docs/bestiary/mirror_shard.md section 3)",
+     "impl": true
+    },
+    "driver": "physics: wobbles on its point, may hop sideways once",
+    "keys": {
+     "value": [],
+     "doc": "הבסטיארי הקסום: רסיס מראה: התכנון המפורט (docs/bestiary/mirror_shard.md section 3): [time s, pose]",
+     "impl": true
+    },
+    "secondary": "telegraph lost"
+   },
+   "knockdown": {
+    "dur_s": {
+     "value": 0.8,
+     "doc": "הבסטיארי הקסום: רסיס מראה: התכנון המפורט (docs/bestiary/mirror_shard.md section 3)",
+     "impl": true
+    },
+    "driver": "physics: root lock off, it topples onto its side, facets clatter (each contact cracks 1 ring if over 4 m/s)",
+    "keys": {
+     "value": [],
+     "doc": "הבסטיארי הקסום: רסיס מראה: התכנון המפורט (docs/bestiary/mirror_shard.md section 3): [time s, pose]",
+     "impl": true
+    },
+    "secondary": "glass ringing"
+   },
+   "getup": {
+    "dur_s": {
+     "value": 0.6,
+     "doc": "הבסטיארי הקסום: רסיס מראה: התכנון המפורט (docs/bestiary/mirror_shard.md section 3)",
+     "impl": true
+    },
+    "driver": "facets push against the floor (keyed splay against the contact) and a righting torque stands it on its point",
+    "keys": {
+     "value": [],
+     "doc": "הבסטיארי הקסום: רסיס מראה: התכנון המפורט (docs/bestiary/mirror_shard.md section 3): [time s, pose]",
+     "impl": true
+    },
+    "secondary": "clink"
+   },
+   "frosted": {
+    "dur_s": {
+     "value": 4.0,
+     "doc": "הבסטיארי הקסום: רסיס מראה: התכנון המפורט (docs/bestiary/mirror_shard.md section 5)",
+     "impl": true
+    },
+    "driver": "shader: the struck facets frost (grey-white, no reflection)",
+    "keys": {
+     "value": [],
+     "doc": "הבסטיארי הקסום: רסיס מראה: התכנון המפורט (docs/bestiary/mirror_shard.md section 3): [time s, pose]",
+     "impl": true
+    },
+    "secondary": "frost crackle"
+   },
+   "resonating": {
+    "dur_s": {
+     "value": 0.4,
+     "doc": "הבסטיארי הקסום: רסיס מראה: התכנון המפורט (docs/bestiary/mirror_shard.md section 5)",
+     "impl": true
+    },
+    "driver": "procedural: all facets vibrate 0.03 rad at 30 Hz, amplitude rising",
+    "keys": {
+     "value": [],
+     "doc": "הבסטיארי הקסום: רסיס מראה: התכנון המפורט (docs/bestiary/mirror_shard.md section 3): [time s, pose]",
+     "impl": true
+    },
+    "secondary": "the edges blur; rising whine; then bursts"
+   },
+   "death": {
+    "dur_s": {
+     "value": 1.0,
+     "doc": "הבסטיארי הקסום: רסיס מראה: התכנון המפורט (docs/bestiary/mirror_shard.md section 3)",
+     "impl": true
+    },
+    "driver": "physics",
+    "keys": {
+     "value": [],
+     "doc": "הבסטיארי הקסום: רסיס מראה: התכנון המפורט (docs/bestiary/mirror_shard.md section 3): [time s, pose]",
+     "impl": true
+    },
+    "secondary": "by cause: shattered (facets break into real pieces outward from the blow), resonance (bursts to glittering dust in a ring), melted (sags orange and slumps into a blob over 1.5 s), thrown (smashes on the wall)"
+   },
+   "pivot_step": {
+    "dur_s": {
+     "value": 0.9,
+     "doc": "הבסטיארי הקסום: רסיס מראה: התכנון המפורט (docs/bestiary/mirror_shard.md section 3)",
+     "impl": true
+    },
+    "driver": "physics: a torque at the core topples it from its foot point onto the next facet tip (0.6 m step) and a PD catch stands it back on its point; one contact always on the floor, never airborne",
+    "keys": {
+     "value": [
+      [
+       0.0,
+       "rest"
+      ],
+      [
+       0.2,
+       "lean"
+      ],
+      [
+       0.45,
+       "tip contact"
+      ],
+      [
+       0.7,
+       "catch"
+      ],
+      [
+       0.9,
+       "rest"
+      ]
+     ],
+     "doc": "הבסטיארי הקסום: רסיס מראה: התכנון המפורט (docs/bestiary/mirror_shard.md section 3): [time s, pose]",
+     "impl": true
+    },
+    "secondary": "a glass clink and a floor scrape at each tip contact; splinters jiggle on their springs; reflections sweep across the floor; mid-pivot (0.2-0.7 s) it cannot align"
+   }
+  }
+ },
+ "attacks": {
+  "reflect": {
+   "telegraph_s": {
+    "value": 0.3,
+    "doc": "הבסטיארי הקסום: רסיס מראה: התכנון המפורט (docs/bestiary/mirror_shard.md section 11)",
+    "impl": true
+   },
+   "read": "the facet turns to you (align_s, at least 0.25 s) and its edge lights in a cold line; then it floods with YOUR beam's colour over 0.3 s before anything comes back: cut your beam during the flood",
+   "range_m": {
+    "value": 30.0,
+    "doc": "הבסטיארי הקסום: רסיס מראה: התכנון המפורט (docs/bestiary/mirror_shard.md section 4)",
+    "impl": true
+   },
+   "area": "the reflected beam along the mirror law (angle in = angle out) from the struck point",
+   "active_s": {
+    "value": "as long as the beam is held, from the end of the flood",
+    "doc": "הבסטיארי הקסום: רסיס מראה: התכנון המפורט (docs/bestiary/mirror_shard.md section 11)",
+    "impl": true
+   },
+   "recover_s": {
+    "value": 0.3,
+    "doc": "הבסטיארי הקסום: רסיס מראה: התכנון המפורט (docs/bestiary/mirror_shard.md section 4)",
+    "impl": true
+   },
+   "damage": {
+    "text": "only Beams and area light (light Burst or Nova) are returned coherently: the caster's own beam at 70% along the mirror law, starting after a 0.3 s flood of the facet in the caster's colour; a held beam is returned mid-hold for as long as it is held after the flood, and stops 0.1 s after the caster cuts it; a cracked facet splits it into 3 beams at 30% in a 25 degree cone. Bolts are never aimed back: they glance off by the global mirror law and scatter (EVERY SPELL IS PHYSICAL), cracking the glass",
+    "kind": "as the beam",
+    "power_k": {
+     "value": 0.7,
+     "doc": "הבסטיארי הקסום: רסיס מראה: התכנון המפורט (docs/bestiary/mirror_shard.md section 4)",
+     "impl": true
+    },
+    "cracked_share": {
+     "value": 0.3,
+     "doc": "הבסטיארי הקסום: רסיס מראה: התכנון המפורט (docs/bestiary/mirror_shard.md section 4)",
+     "impl": true
+    },
+    "flood_s": {
+     "value": 0.3,
+     "doc": "הבסטיארי הקסום: רסיס מראה: התכנון המפורט (docs/bestiary/mirror_shard.md section 11): the facet floods with the caster's colour before the return starts",
+     "impl": true
+    }
+   },
+   "push_tier": "as_spell",
+   "counters": [
+    "cut the beam while the facet floods with your colour (0.3 s)",
+    "Bolts instead of beams (they crack it and glance off)",
+    "come from the side (it turns at align_s)",
+    "shoot while it pivots (mid-step it cannot align)",
+    "frost the facet (ice)",
+    "an earth Bolt"
+   ],
+   "cooldown_s": {
+    "value": 0.0,
+    "doc": "הבסטיארי הקסום: רסיס מראה: התכנון המפורט (docs/bestiary/mirror_shard.md section 4)",
+    "impl": true
+   },
+   "draw": "it reads the charged spell at the wand tip (colour and size) and the form from the drawn glyph's ending (shown at 15% of the screen at 12 m) after read_delay_s, then turns; the flood gives the caster 0.3 s more to cut a beam",
+   "class": "ranged",
+   "view": "in_view_only",
+   "disrupts": [
+    {
+     "kind": "none",
+     "note": "it returns the caster's own spell"
+    }
+   ],
+   "vfx_beats": {
+    "anticipation": {
+     "t": "read + align (0.55-0.75 s)",
+     "look": "the facet turns to the caster, its edge lights in a cold #d0e4f0 line"
+    },
+    "release": {
+     "t": "flood 0.3 s",
+     "look": "the facet fills with the caster's own beam colour from the struck point outward, the cracks glowing first"
+    },
+    "impact": {
+     "t": "return",
+     "look": "the reflected beam leaves along the mirror law at 70% width; a cracked facet fans it into three"
+    },
+    "dissipation": {
+     "t": "cut +0.1 s",
+     "look": "the facet drains to grey in 0.2 s, a little heat shimmer and a tick of cooling glass"
+    },
+    "checks": {
+     "greyscale": "the flood is the brightest thing on the shard",
+     "colour_blind": "the flood is the caster's own colour: he knows it by the fill shape, not the hue",
+     "read_12m": "a 0.9 m facet filling from a point"
+    }
+   },
+   "push": {
+    "kind": "as_spell",
+    "tier": "as_spell",
+    "rows": [],
+    "why": "the caster's own beam returned at 70%: it pushes by that beam's momentum x0.7"
+   }
+  },
+  "glint_flash": {
+   "telegraph_s": {
+    "value": 0.4,
+    "doc": "הבסטיארי הקסום: רסיס מראה: התכנון המפורט (docs/bestiary/mirror_shard.md section 4)",
+    "impl": true
+   },
+   "read": "the facets close into a dish and a white-gold point grows in front of it",
+   "range_m": {
+    "value": 10.0,
+    "doc": "הבסטיארי הקסום: רסיס מראה: התכנון המפורט (docs/bestiary/mirror_shard.md section 4)",
+    "impl": true
+   },
+   "area": "a 4 degree cone at the target's head",
+   "active_s": {
+    "value": 0.1,
+    "doc": "הבסטיארי הקסום: רסיס מראה: התכנון המפורט (docs/bestiary/mirror_shard.md section 4)",
+    "impl": true
+   },
+   "recover_s": {
+    "value": 0.5,
+    "doc": "הבסטיארי הקסום: רסיס מראה: התכנון המפורט (docs/bestiary/mirror_shard.md section 4)",
+    "impl": true
+   },
+   "damage": {
+    "text": "dazzle: the victim's view of the world (not the HUD) ramps in over 0.1 s to a 45% white wash and fades over 0.9 s; no harm, no push. 3 s of dazzle immunity per victim (several shards never stack or chain it); accessibility mode: a darkened vignette instead of white. Needs a light source within 6 m; break the lantern and it cannot flash",
+    "kind": "none",
+    "dazzle": {
+     "value": 0.45,
+     "doc": "הבסטיארי הקסום: רסיס מראה: התכנון המפורט (docs/bestiary/mirror_shard.md section 4): peak wash (was 0.6)",
+     "impl": true
+    },
+    "dazzle_s": {
+     "value": 1.0,
+     "doc": "הבסטיארי הקסום: רסיס מראה: התכנון המפורט (docs/bestiary/mirror_shard.md section 4)",
+     "impl": true
+    },
+    "ramp_s": {
+     "value": 0.1,
+     "doc": "הבסטיארי הקסום: רסיס מראה: התכנון המפורט (docs/bestiary/mirror_shard.md section 4)",
+     "impl": true
+    },
+    "immune_s": {
+     "value": 3.0,
+     "doc": "הבסטיארי הקסום: רסיס מראה: התכנון המפורט (docs/bestiary/mirror_shard.md section 4): per victim, from any shard",
+     "impl": true
+    },
+    "light_m": {
+     "value": 6.0,
+     "doc": "הבסטיארי הקסום: רסיס מראה: התכנון המפורט (docs/bestiary/mirror_shard.md section 4)",
+     "impl": true
+    }
+   },
+   "push_tier": "none",
+   "counters": [
+    "Ward",
+    "Wall",
+    "turn away",
+    "shadow on it (dull)",
+    "break the lantern or brazier it uses (everything breaks)",
+    "fight it away from lights"
+   ],
+   "cooldown_s": {
+    "value": 6.0,
+    "doc": "הבסטיארי הקסום: רסיס מראה: התכנון המפורט (docs/bestiary/mirror_shard.md section 4)",
+    "impl": true
+   },
+   "draw": "the glyph in progress keeps going (the recognizer does not change); the dazzle hides the foe's trail for 1 s, so you read him worse",
+   "class": "ranged",
+   "view": "in_view_only",
+   "disrupts": [
+    {
+     "kind": "view",
+     "note": "one view effect at a time; 3 s dazzle immunity"
+    }
+   ],
+   "vfx_beats": {
+    "anticipation": {
+     "t": "0-0.4 s",
+     "look": "the facets close into a dish; a cold white point grows 0 -> 0.12 m at the focus, the lantern's light visibly bends into it"
+    },
+    "release": {
+     "t": "0.4 s",
+     "look": "a narrow cone of light (4 degrees) at his head"
+    },
+    "impact": {
+     "t": "0.4-0.5 s",
+     "look": "the 0.1 s ramp to a 45% wash of his view (vignette in accessibility mode)"
+    },
+    "dissipation": {
+     "t": "0.5-1.4 s",
+     "look": "the wash fades; the dish opens; the lantern flickers"
+    },
+    "checks": {
+     "greyscale": "the growing point is the brightest pixel in the yard",
+     "colour_blind": "white: value only",
+     "read_12m": "a 0.12 m point growing in a dish silhouette"
+    }
+   },
+   "push": {
+    "kind": "none",
+    "tier": "none",
+    "why": "light only: no matter touches him"
+   }
+  },
+  "splinter_spray": {
+   "telegraph_s": {
+    "value": 0.45,
+    "doc": "הבסטיארי הקסום: רסיס מראה: התכנון המפורט (docs/bestiary/mirror_shard.md section 4)",
+    "impl": true
+   },
+   "read": "it rears back and three splinters lift off its body and tremble",
+   "range_m": {
+    "value": [
+     1.7,
+     6.0
+    ],
+    "doc": "הבסטיארי הקסום: רסיס מראה: התכנון המפורט (docs/bestiary/mirror_shard.md section 4)",
+    "impl": true
+   },
+   "area": "3 glass splinters in an 8 degree fan at 16 m/s",
+   "active_s": {
+    "value": 0.1,
+    "doc": "הבסטיארי הקסום: רסיס מראה: התכנון המפורט (docs/bestiary/mirror_shard.md section 4)",
+    "impl": true
+   },
+   "recover_s": {
+    "value": 0.5,
+    "doc": "הבסטיארי הקסום: רסיס מראה: התכנון המפורט (docs/bestiary/mirror_shard.md section 4)",
+    "impl": true
+   },
+   "damage": {
+    "text": "each splinter is solid glass (6 cells, 0.21 kg) at 16 m/s: a stab that cuts cloth and skin and LODGES (glints on the robe) until it falls after 4 s. It has 6 splinter bodies; a volley fires 3; after two volleys it pulls 3 new ones off a cracked facet (1.0 s), only if one is cracked",
+    "kind": "stab",
+    "stick_s": {
+     "value": 4.0,
+     "doc": "הבסטיארי הקסום: רסיס מראה: התכנון המפורט (docs/bestiary/mirror_shard.md section 4)",
+     "impl": true
+    },
+    "per_volley": {
+     "value": 3,
+     "doc": "הבסטיארי הקסום: רסיס מראה: התכנון המפורט (docs/bestiary/mirror_shard.md section 4)",
+     "impl": true
+    },
+    "bodies": {
+     "value": 6,
+     "doc": "הבסטיארי הקסום: רסיס מראה: התכנון המפורט (docs/bestiary/mirror_shard.md section 4)",
+     "impl": true
+    }
+   },
+   "push_tier": "rock",
+   "counters": [
+    "sidestep",
+    "Ward",
+    "Wall",
+    "a hit during the rear (stagger)"
+   ],
+   "cooldown_s": {
+    "value": 4.0,
+    "doc": "הבסטיארי הקסום: רסיס מראה: התכנון המפורט (docs/bestiary/mirror_shard.md section 4)",
+    "impl": true
+   },
+   "draw": "a lodged splinter in the wand hand adds 0.004 tremor; a rock push does not cancel the stroke",
+   "class": "ranged",
+   "view": "in_view_only",
+   "disrupts": [
+    {
+     "kind": "tremor",
+     "amount": {
+      "value": 0.004,
+      "doc": "הבסטיארי הקסום: רסיס מראה: התכנון המפורט (docs/bestiary/mirror_shard.md section 11): per splinter lodged in the wand hand",
+      "impl": true
+     }
+    }
+   ],
+   "vfx_beats": {
+    "anticipation": {
+     "t": "0-0.45 s",
+     "look": "it rears back, three splinters lift off and tremble, pointing at him (aim lines of glint)"
+    },
+    "release": {
+     "t": "0.45 s",
+     "look": "three ticks: splinters fly in an 8 degree fan with thin glint streaks"
+    },
+    "impact": {
+     "t": "0.55 s",
+     "look": "they bite cloth and skin: fibre puffs, a bead of blood, the splinter glinting in the robe"
+    },
+    "dissipation": {
+     "t": "0.55-4.5 s",
+     "look": "lodged splinters glint as he moves, then drop and break into chips"
+    },
+    "checks": {
+     "greyscale": "glints are the lightest values",
+     "colour_blind": "shape: three aimed points",
+     "read_12m": "three 1 px glints converging: weak at 12 m, so the rear-back silhouette carries it"
+    }
+   },
+   "push": {
+    "kind": "point",
+    "mass_kg": {
+     "value": 0.21,
+     "doc": "הבסטיארי הקסום: רסיס מראה: התכנון המפורט (docs/bestiary/mirror_shard.md section 11)",
+     "impl": true
+    },
+    "speed_mps": {
+     "value": 16.0,
+     "doc": "הבסטיארי הקסום: רסיס מראה: התכנון המפורט (docs/bestiary/mirror_shard.md section 11)",
+     "impl": true
+    },
+    "share": {
+     "value": 1.0,
+     "doc": "הבסטיארי הקסום: רסיס מראה: התכנון המפורט (docs/bestiary/mirror_shard.md section 11)",
+     "impl": true
+    },
+    "J_Ns": {
+     "value": 3.36,
+     "doc": "הבסטיארי הקסום: רסיס מראה: התכנון המפורט (docs/bestiary/mirror_shard.md section 11)",
+     "impl": true
+    },
+    "dv_mps": {
+     "value": 0.11,
+     "doc": "הבסטיארי הקסום: רסיס מראה: התכנון המפורט (docs/bestiary/mirror_shard.md section 11)",
+     "impl": true
+    },
+    "tier": "rock",
+    "why": "one 6-cell glass splinter; it lodges"
+   }
+  },
+  "edge_rake": {
+   "telegraph_s": {
+    "value": 0.35,
+    "doc": "הבסטיארי הקסום: רסיס מראה: התכנון המפורט (docs/bestiary/mirror_shard.md section 4)",
+    "impl": true
+   },
+   "read": "the facets turn edge-out and it spins up with a rising ring",
+   "range_m": {
+    "value": 1.5,
+    "doc": "הבסטיארי הקסום: רסיס מראה: התכנון המפורט (docs/bestiary/mirror_shard.md section 4)",
+    "impl": true
+   },
+   "area": "spinning lunge, 0.6 m radius of edges",
+   "active_s": {
+    "value": 0.3,
+    "doc": "הבסטיארי הקסום: רסיס מראה: התכנון המפורט (docs/bestiary/mirror_shard.md section 4)",
+    "impl": true
+   },
+   "recover_s": {
+    "value": 0.5,
+    "doc": "הבסטיארי הקסום: רסיס מראה: התכנון המפורט (docs/bestiary/mirror_shard.md section 4)",
+    "impl": true
+   },
+   "damage": {
+    "text": "it pivots on its foot and sweeps the face facet's edge: 31 kg of glass at 3 m/s, glancing (the edge cuts and slides past: 20%) = 18.7 N s, a rock; cut depth up to 1.5 cm (robe first, then skin)",
+    "kind": "cut"
+   },
+   "push_tier": "rock",
+   "counters": [
+    "step back 1.5 m",
+    "Wall",
+    "an earth Bolt during the spin-up"
+   ],
+   "cooldown_s": {
+    "value": 3.0,
+    "doc": "הבסטיארי הקסום: רסיס מראה: התכנון המפורט (docs/bestiary/mirror_shard.md section 4)",
+    "impl": true
+   },
+   "draw": "a cut on the wand forearm makes the arm flinch: stroke tremor 0.02 for 0.3 s (as the crane's dive)",
+   "class": "melee",
+   "view": "in_view_only",
+   "disrupts": [
+    {
+     "kind": "tremor",
+     "amount": {
+      "value": 0.02,
+      "doc": "הבסטיארי הקסום: רסיס מראה: התכנון המפורט (docs/bestiary/mirror_shard.md section 11): a cut on the wand forearm, 0.3 s",
+      "impl": true
+     }
+    }
+   ],
+   "vfx_beats": {
+    "anticipation": {
+     "t": "0-0.35 s",
+     "look": "the facets turn edge-out and it spins up on its foot, a rising ring, the cold edge line flashing round"
+    },
+    "release": {
+     "t": "0.35 s",
+     "look": "the spin sweeps: a ring of edge glints"
+    },
+    "impact": {
+     "t": "0.4 s",
+     "look": "a slit in the robe, a thin cut, glass shriek and a few glass chips"
+    },
+    "dissipation": {
+     "t": "0.4-0.9 s",
+     "look": "it wobbles to a stop on its point (vulnerable)"
+    },
+    "checks": {
+     "greyscale": "edge glints against dark glass",
+     "colour_blind": "motion: the spin",
+     "read_12m": "a 1.3 m cluster spinning"
+    }
+   },
+   "push": {
+    "kind": "point",
+    "mass_kg": {
+     "value": 31.1,
+     "doc": "הבסטיארי הקסום: רסיס מראה: התכנון המפורט (docs/bestiary/mirror_shard.md section 11)",
+     "impl": true
+    },
+    "speed_mps": {
+     "value": 3.0,
+     "doc": "הבסטיארי הקסום: רסיס מראה: התכנון המפורט (docs/bestiary/mirror_shard.md section 11)",
+     "impl": true
+    },
+    "share": {
+     "value": 0.2,
+     "doc": "הבסטיארי הקסום: רסיס מראה: התכנון המפורט (docs/bestiary/mirror_shard.md section 11)",
+     "impl": true
+    },
+    "J_Ns": {
+     "value": 18.66,
+     "doc": "הבסטיארי הקסום: רסיס מראה: התכנון המפורט (docs/bestiary/mirror_shard.md section 11)",
+     "impl": true
+    },
+    "dv_mps": {
+     "value": 0.63,
+     "doc": "הבסטיארי הקסום: רסיס מראה: התכנון המפורט (docs/bestiary/mirror_shard.md section 11)",
+     "impl": true
+    },
+    "tier": "rock",
+    "why": "the face facet's edge, glancing: it cuts and slides past"
+   }
+  }
+ },
+ "mechanic": {
+  "disrupts": "aiming and form choice: beams and light come back at you; its glint hides the foe's trail",
+  "beat": "use missiles of matter (earth) or sound; come at it from the side or while it hops; frost the facet; never beam a facet that faces you"
+ },
+ "schools": {
+  "fire": {
+   "state": "hot",
+   "effect": "Energy: a fire Beam is returned by an aligned facet after the 0.3 s flood (see reflect). A fire Bolt glances off by the mirror law, scattered, and scorches the glass (soot film: that facet reflects at 50% for 6 s) and cracks it by heat. Fire held on it for 3 s heats the glass red: it sags and loses its facets' alignment (cannot reflect while hot, 5 s)",
+   "kill": "yes: 3 s held fire melts it (death: slumped glass)",
+   "soot_s": {
+    "value": 6.0,
+    "doc": "הבסטיארי הקסום: רסיס מראה: התכנון המפורט (docs/bestiary/mirror_shard.md section 5)",
+    "impl": true
+   },
+   "melt_s": {
+    "value": 3.0,
+    "doc": "הבסטיארי הקסום: רסיס מראה: התכנון המפורט (docs/bestiary/mirror_shard.md section 5)",
+    "impl": true
+   },
+   "hot_s": {
+    "value": 5.0,
+    "doc": "הבסטיארי הקסום: רסיס מראה: התכנון המפורט (docs/bestiary/mirror_shard.md section 5)",
+    "impl": true
+   }
+  },
+  "water": {
+   "state": "wet",
+   "effect": "Water fills the cracks and beads on the glass: a wet facet scatters a reflected beam into a 25 degree cone (weaker, 3 beams at 30% each). Hot glass hit by water cracks at once (thermal shock: every cracked facet breaks)",
+   "kill": "only with heat (thermal shock)",
+   "wet_s": {
+    "value": 6.0,
+    "doc": "הבסטיארי הקסום: רסיס מראה: התכנון המפורט (docs/bestiary/mirror_shard.md section 5)",
+    "impl": true
+   },
+   "scatter_deg": {
+    "value": 25.0,
+    "doc": "הבסטיארי הקסום: רסיס מראה: התכנון המפורט (docs/bestiary/mirror_shard.md section 5)",
+    "impl": true
+   },
+   "scatter_share": {
+    "value": 0.3,
+    "doc": "הבסטיארי הקסום: רסיס מראה: התכנון המפורט (docs/bestiary/mirror_shard.md section 5)",
+    "impl": true
+   }
+  },
+  "earth": {
+   "state": "cracked",
+   "effect": "DESIGN: earth shatters it. A stone is solid: the struck facet breaks (cracks if over 60% cells left, else shatters) and 40% of the force reaches the facets around it (crack web). A medium stone Bolt on the core shatters the whole shard; stone splinters lodge between facets",
+   "kill": "yes: a medium stone Bolt on the core, or two on facets",
+   "neighbour_share": {
+    "value": 0.4,
+    "doc": "הבסטיארי הקסום: רסיס מראה: התכנון המפורט (docs/bestiary/mirror_shard.md section 5)",
+    "impl": true
+   }
+  },
+  "air": {
+   "state": "-",
+   "effect": "Heavy (138 kg): a medium air Bolt only rocks it (0.90 m/s); a great charged one knocks it down (4.0). Mid-pivot, balanced on one tip, a stagger-tier push topples it. Air blades only scratch glass",
+   "kill": "only by a great charged throw into a wall (6 m/s shatters)"
+  },
+  "ice": {
+   "state": "frosted",
+   "effect": "Frost on glass: the struck facets frost white-grey for 4 s and do not reflect (frosted glass); the frost is the answer for beams. Frozen glass is more brittle: blunt hits break it x1.5",
+   "kill": "no",
+   "frost_s": {
+    "value": 4.0,
+    "doc": "הבסטיארי הקסום: רסיס מראה: התכנון המפורט (docs/bestiary/mirror_shard.md section 5)",
+    "impl": true
+   },
+   "brittle_k": {
+    "value": 1.5,
+    "doc": "הבסטיארי הקסום: רסיס מראה: התכנון המפורט (docs/bestiary/mirror_shard.md section 5)",
+    "impl": true
+   }
+  },
+  "lightning": {
+   "state": "-",
+   "effect": "Glass insulates: lightning neither chains into it nor is reflected unless it is a Beam (a lightning Beam reflects like any energy beam). It pits the surface (2 cells)",
+   "kill": "only by wear"
+  },
+  "telekinesis": {
+   "state": "gripped",
+   "effect": "Grips it whole (138 kg: it lifts slowly, 0.3 m/s; it cannot pivot or turn facets: no reflect while held). Only a great charged throw reaches 6 m/s, which shatters it on a wall; squeeze cracks the core in 1.2 s",
+   "kill": "yes: thrown or squeezed",
+   "squeeze_s": {
+    "value": 1.2,
+    "doc": "הבסטיארי הקסום: רסיס מראה: התכנון המפורט (docs/bestiary/mirror_shard.md section 5)",
+    "impl": true
+   }
+  },
+  "levitation": {
+   "state": "floating",
+   "effect": "Lifted (slowly: 138 kg) it cannot pivot; it turns slowly (0.5 rad/s) and still reflects. Dropped from 2 m it cracks (2 rings)",
+   "kill": "no"
+  },
+  "metal": {
+   "state": "-",
+   "effect": "The gilt frame bits are brass (non-ferrous): no pull. Metal shards break glass like stone (solid)",
+   "kill": "as earth, x0.6"
+  },
+  "psychic": {
+   "state": "-",
+   "effect": "A shard of an enchanted mirror has no mind; confusion does nothing. Psychic is not reflected (not a beam or light)",
+   "kill": "no"
+  },
+  "shadow": {
+   "state": "dulled",
+   "effect": "Shadow is darkness, not light: it is not reflected. Shadow on the shard dulls it 4 s (no light to gather: no glint flash)",
+   "kill": "no",
+   "dull_s": {
+    "value": 4.0,
+    "doc": "הבסטיארי הקסום: רסיס מראה: התכנון המפורט (docs/bestiary/mirror_shard.md section 5)",
+    "impl": true
+   }
+  },
+  "necromancy": {
+   "state": "-",
+   "effect": "Nothing to raise; shattered glass is not a body",
+   "kill": "no"
+  },
+  "life": {
+   "state": "-",
+   "effect": "Glass is not alive: nothing",
+   "kill": "no"
+  },
+  "blood": {
+   "state": "-",
+   "effect": "A blood cut only scratches glass (blades rule); blood splashed on a facet darkens it: it reflects at 50% for 6 s",
+   "kill": "only by wear"
+  },
+  "arcane": {
+   "state": "-",
+   "effect": "An arcane Beam reflects (energy). An arcane Bolt is raw force: full blunt damage, cracks like a stone at 0.6",
+   "kill": "as earth x0.6"
+  },
+  "time": {
+   "state": "slowed",
+   "effect": "Slowed: hops and facet turns take 2x; rewind restores the shard's cracked cells (2 s back) - a mistake",
+   "kill": "no",
+   "slow_k": {
+    "value": 2.0,
+    "doc": "הבסטיארי הקסום: רסיס מראה: התכנון המפורט (docs/bestiary/mirror_shard.md section 5)",
+    "impl": true
+   }
+  },
+  "gravity": {
+   "state": "heavy",
+   "effect": "Heavy: it cannot hop (it slides), and a facet's weight makes it settle face-down: aligned facets droop 0.4 rad (worse aim)",
+   "kill": "no",
+   "droop_rad": {
+    "value": 0.4,
+    "doc": "הבסטיארי הקסום: רסיס מראה: התכנון המפורט (docs/bestiary/mirror_shard.md section 5)",
+    "impl": true
+   }
+  },
+  "space": {
+   "state": "-",
+   "effect": "A beam fired through a portal arrives from a direction the shard is not facing: the classic answer (it cannot turn in time)",
+   "kill": "no"
+  },
+  "alchemy": {
+   "state": "transmuted",
+   "effect": "Glass to sand: the struck facet pours down as sand (its cells become a sand pile), the cleanest kill on a facet; glass to metal: it stops reflecting light-school spells but reflects beams as a metal mirror",
+   "kill": "yes: transmuting the core",
+   "transmute_s": {
+    "value": 6.0,
+    "doc": "הבסטיארי הקסום: רסיס מראה: התכנון המפורט (docs/bestiary/mirror_shard.md section 5)",
+    "impl": true
+   }
+  },
+  "size": {
+   "state": "resized",
+   "effect": "Shrink: facets half size (beams pass beside it more often). Grow: bigger mirror (a mistake)",
+   "kill": "no",
+   "shrink_k": {
+    "value": 0.5,
+    "doc": "הבסטיארי הקסום: רסיס מראה: התכנון המפורט (docs/bestiary/mirror_shard.md section 5)",
+    "impl": true
+   }
+  },
+  "illusion": {
+   "state": "-",
+   "effect": "Decoys are light: it reflects a decoy's fake trail back (harmless) and wastes its glint on it",
+   "kill": "no"
+  },
+  "sound": {
+   "state": "resonating",
+   "effect": "DESIGN: sound shatters it. Resonance: a sound Bolt or Burst within 4 m sets the glass ringing (0.4 s of rising whine, the facets blur), then the whole shard bursts to glittering dust; a sound Nova shatters every shard within 4 m",
+   "kill": "yes: one sound hit within 4 m",
+   "resonance_m": {
+    "value": 4.0,
+    "doc": "הבסטיארי הקסום: רסיס מראה: התכנון המפורט (docs/bestiary/mirror_shard.md section 5)",
+    "impl": true
+   },
+   "resonance_s": {
+    "value": 0.4,
+    "doc": "הבסטיארי הקסום: רסיס מראה: התכנון המפורט (docs/bestiary/mirror_shard.md section 5)",
+    "impl": true
+   }
+  },
+  "nature": {
+   "state": "bound",
+   "effect": "Vines bind it (cannot hop 3 s); thorns scratch",
+   "kill": "no",
+   "bind_s": {
+    "value": 3.0,
+    "doc": "הבסטיארי הקסום: רסיס מראה: התכנון המפורט (docs/bestiary/mirror_shard.md section 5)",
+    "impl": true
+   }
+  },
+  "light": {
+   "state": "charged",
+   "effect": "A light Beam, Burst or Nova (area light) is returned coherently by an aligned facet after the flood. A light Bolt is not returned: it glances by the mirror law, scattered, and charges the facet it struck: the next glint flash comes 50% sooner. The trap of chapter 3's light (light is taught in chapter 8: waves and deathmatch)",
+   "kill": "no",
+   "charge_k": {
+    "value": 0.5,
+    "doc": "הבסטיארי הקסום: רסיס מראה: התכנון המפורט (docs/bestiary/mirror_shard.md section 5)",
+    "impl": true
+   }
+  },
+  "animation": {
+   "state": "-",
+   "effect": "Animated objects are foes; it edge-rakes them",
+   "kill": "no"
+  },
+  "beasts": {
+   "state": "-",
+   "effect": "Summoned creatures are foes; a glyph moth that lands on it is reflected-burned by its glint",
+   "kill": "no"
+  },
+  "chaos": {
+   "state": "-",
+   "effect": "A random school at 150%: as that school; a chaos Beam is reflected if its school would be",
+   "kill": "as that school"
+  },
+  "blades": {
+   "state": "-",
+   "effect": "Blades only scratch glass (DESIGN: blades only chip stone and metal): 1-2 cells, no severing",
+   "kill": "only by wear"
+  }
+ },
+ "forms": {
+  "bolt": "A missile is NOT reflected: it hits and cracks (by its matter). Earth and sound Bolts are the answer; a fire or light Bolt scorches/charges.",
+  "burst": "A Burst at point blank (2 m cone) hits several facets at once: stone grit cracks the facing ones; it is the tool against a divided swarm of splinters.",
+  "beam": "Every energy Beam (fire, lightning, light, arcane, shadow excluded) is reflected by an aligned facet at 70% power along the mirror law; a matter Beam (water, earth grit, ice shards) is not: it hits and cracks.",
+  "wall": "A Wall blocks the splinter spray and the glint flash; a reflected beam hitting the caster's own wall stops there.",
+  "nova": "A Nova from the caster: missiles of matter, cracks every facet facing him; a light Nova is reflected back from every aligned facet (dangerous).",
+  "rune": "It hops onto runes (each landing is contact); an earth rune's spikes shatter it.",
+  "raise": "Nothing to raise from glass.",
+  "imbue": "A sound-imbued wand tip touching it (the wand as a stick) sets it resonating: shattered."
+ },
+ "ai": {
+  "states": {
+   "idle": "hops slowly round the nearest light; -> engage when a wizard within 14 m draws or is within 8 m",
+   "engage": "circle the target at 3-6 m by pivot steps, keeping its face toward him; prefer to stand between the target and a light source (the glint needs light)",
+   "align": "when it reads a charged Beam or a light area spell aimed at it (read_delay_s), turn the nearest facet to reflect back at the caster (align_s, never under 0.25 s); between pivot steps only; then the 0.3 s flood",
+   "attack": "edge rake if within 1.5 m; splinter spray at 1.7-6 m while it has splinters; glint flash if a light is within 6 m and the target faces it",
+   "divided": "a split facet becomes a splinter actor (4.1 kg): it only aligns and reflects, pivots 0.3 m, and dies to any blunt hit",
+   "flee": "after losing 50% of its cells it hops away to 8 m behind cover and aligns there"
+  },
+  "target": "the wizard who is drawing within 14 m, else the nearest; in deathmatch the nearest player; a reflected beam goes back toward its caster, never chosen",
+  "spacing_m": {
+   "value": [
+    3.0,
+    6.0
+   ],
+   "doc": "הבסטיארי הקסום: רסיס מראה: התכנון המפורט (docs/bestiary/mirror_shard.md section 6)",
+   "impl": true
+  },
+  "flee_loss": {
+   "value": 0.5,
+   "doc": "הבסטיארי הקסום: רסיס מראה: התכנון המפורט (docs/bestiary/mirror_shard.md section 6)",
+   "impl": true
+  },
+  "cover": "stands beside cover so only its face shows; uses lit braziers and lanterns as its light source and avoids dark corners; its edge rake breaks wooden props in its way",
+  "group": "two or more shards stand at angles so a beam reflected by one meets another (they chain the reflection: each bounce x0.7); they never stand in a line with the target",
+  "group_max": {
+   "value": 4,
+   "doc": "הבסטיארי הקסום: רסיס מראה: התכנון המפורט (docs/bestiary/mirror_shard.md section 6)",
+   "impl": true
+  },
+  "tiers": {
+   "telegraph_floor_s": {
+    "value": 0.3,
+    "doc": "הבסטיארי הקסום: רסיס מראה: התכנון המפורט (docs/bestiary/mirror_shard.md section 6): CLAUDE.md: every attack telegraphed at least 0.3 s"
+   },
+   "trials": {
+    "telegraph_k": {
+     "value": 1.3,
+     "doc": "הבסטיארי הקסום: רסיס מראה: התכנון המפורט (docs/bestiary/mirror_shard.md section 6)",
+     "impl": true
+    },
+    "cooldown_k": {
+     "value": 1.5,
+     "doc": "הבסטיארי הקסום: רסיס מראה: התכנון המפורט (docs/bestiary/mirror_shard.md section 6)",
+     "impl": true
+    },
+    "damage_k": {
+     "value": 0.6,
+     "doc": "הבסטיארי הקסום: רסיס מראה: התכנון המפורט (docs/bestiary/mirror_shard.md section 6)",
+     "impl": true
+    },
+    "count_k": {
+     "value": 1.0,
+     "doc": "הבסטיארי הקסום: רסיס מראה: התכנון המפורט (docs/bestiary/mirror_shard.md section 6)",
+     "impl": true
+    },
+    "read_delay_s": {
+     "value": 0.45,
+     "doc": "הבסטיארי הקסום: רסיס מראה: התכנון המפורט (docs/bestiary/mirror_shard.md section 6)",
+     "impl": true
+    },
+    "toughness_k": {
+     "value": 1.0,
+     "doc": "הבסטיארי הקסום: רסיס מראה: התכנון המפורט (docs/bestiary/mirror_shard.md section 6)",
+     "impl": true
+    },
+    "aggression": {
+     "value": 0.4,
+     "doc": "הבסטיארי הקסום: רסיס מראה: התכנון המפורט (docs/bestiary/mirror_shard.md section 6)",
+     "impl": true
+    }
+   },
+   "easy": {
+    "telegraph_k": {
+     "value": 1.15,
+     "doc": "הבסטיארי הקסום: רסיס מראה: התכנון המפורט (docs/bestiary/mirror_shard.md section 6)",
+     "impl": true
+    },
+    "cooldown_k": {
+     "value": 1.25,
+     "doc": "הבסטיארי הקסום: רסיס מראה: התכנון המפורט (docs/bestiary/mirror_shard.md section 6)",
+     "impl": true
+    },
+    "damage_k": {
+     "value": 0.7,
+     "doc": "הבסטיארי הקסום: רסיס מראה: התכנון המפורט (docs/bestiary/mirror_shard.md section 6)",
+     "impl": true
+    },
+    "count_k": {
+     "value": 0.75,
+     "doc": "הבסטיארי הקסום: רסיס מראה: התכנון המפורט (docs/bestiary/mirror_shard.md section 6)",
+     "impl": true
+    },
+    "read_delay_s": {
+     "value": 0.45,
+     "doc": "הבסטיארי הקסום: רסיס מראה: התכנון המפורט (docs/bestiary/mirror_shard.md section 6)",
+     "impl": true
+    },
+    "toughness_k": {
+     "value": 0.8,
+     "doc": "הבסטיארי הקסום: רסיס מראה: התכנון המפורט (docs/bestiary/mirror_shard.md section 6)",
+     "impl": true
+    },
+    "aggression": {
+     "value": 0.5,
+     "doc": "הבסטיארי הקסום: רסיס מראה: התכנון המפורט (docs/bestiary/mirror_shard.md section 6)",
+     "impl": true
+    }
+   },
+   "normal": {
+    "telegraph_k": {
+     "value": 1.0,
+     "doc": "הבסטיארי הקסום: רסיס מראה: התכנון המפורט (docs/bestiary/mirror_shard.md section 6)",
+     "impl": true
+    },
+    "cooldown_k": {
+     "value": 1.0,
+     "doc": "הבסטיארי הקסום: רסיס מראה: התכנון המפורט (docs/bestiary/mirror_shard.md section 6)",
+     "impl": true
+    },
+    "damage_k": {
+     "value": 1.0,
+     "doc": "הבסטיארי הקסום: רסיס מראה: התכנון המפורט (docs/bestiary/mirror_shard.md section 6)",
+     "impl": true
+    },
+    "count_k": {
+     "value": 1.0,
+     "doc": "הבסטיארי הקסום: רסיס מראה: התכנון המפורט (docs/bestiary/mirror_shard.md section 6)",
+     "impl": true
+    },
+    "read_delay_s": {
+     "value": 0.35,
+     "doc": "הבסטיארי הקסום: רסיס מראה: התכנון המפורט (docs/bestiary/mirror_shard.md section 6)",
+     "impl": true
+    },
+    "toughness_k": {
+     "value": 1.0,
+     "doc": "הבסטיארי הקסום: רסיס מראה: התכנון המפורט (docs/bestiary/mirror_shard.md section 6)",
+     "impl": true
+    },
+    "aggression": {
+     "value": 0.75,
+     "doc": "הבסטיארי הקסום: רסיס מראה: התכנון המפורט (docs/bestiary/mirror_shard.md section 6)",
+     "impl": true
+    }
+   },
+   "hard": {
+    "telegraph_k": {
+     "value": 0.9,
+     "doc": "הבסטיארי הקסום: רסיס מראה: התכנון המפורט (docs/bestiary/mirror_shard.md section 6)",
+     "impl": true
+    },
+    "cooldown_k": {
+     "value": 0.8,
+     "doc": "הבסטיארי הקסום: רסיס מראה: התכנון המפורט (docs/bestiary/mirror_shard.md section 6)",
+     "impl": true
+    },
+    "damage_k": {
+     "value": 1.25,
+     "doc": "הבסטיארי הקסום: רסיס מראה: התכנון המפורט (docs/bestiary/mirror_shard.md section 6)",
+     "impl": true
+    },
+    "count_k": {
+     "value": 1.25,
+     "doc": "הבסטיארי הקסום: רסיס מראה: התכנון המפורט (docs/bestiary/mirror_shard.md section 6)",
+     "impl": true
+    },
+    "read_delay_s": {
+     "value": 0.3,
+     "doc": "הבסטיארי הקסום: רסיס מראה: התכנון המפורט (docs/bestiary/mirror_shard.md section 6)",
+     "impl": true
+    },
+    "toughness_k": {
+     "value": 1.2,
+     "doc": "הבסטיארי הקסום: רסיס מראה: התכנון המפורט (docs/bestiary/mirror_shard.md section 6)",
+     "impl": true
+    },
+    "aggression": {
+     "value": 1.0,
+     "doc": "הבסטיארי הקסום: רסיס מראה: התכנון המפורט (docs/bestiary/mirror_shard.md section 6)",
+     "impl": true
+    }
+   },
+   "notes": {
+    "moves": [
+     "reflect, spray",
+     "reflect, spray, rake",
+     "all",
+     "all; chains reflections"
+    ],
+    "align_s": {
+     "value": [
+      0.4,
+      0.35,
+      0.3,
+      0.25
+     ],
+     "doc": "הבסטיארי הקסום: רסיס מראה: התכנון המפורט (docs/bestiary/mirror_shard.md section 6): trials, easy, normal, hard (revision 1: never under 0.25)",
+     "impl": true
+    }
+   }
+  },
+  "glint_rule": "3 s dazzle immunity per victim from any shard; at most one view effect at a time per wizard (shared 4)"
+ },
+ "modes": {
+  "trials": {
+   "chapter": {
+    "value": 3,
+    "doc": "הבסטיארי הקסום: רסיס מראה: התכנון המפורט (docs/bestiary/mirror_shard.md section 7)"
+   },
+   "room": "the observatory steps: 2 shards near the braziers, then the Devouring Cloud",
+   "count": {
+    "value": 2,
+    "doc": "הבסטיארי הקסום: רסיס מראה: התכנון המפורט (docs/bestiary/mirror_shard.md section 7)",
+    "impl": true
+   },
+   "lesson": "a Beam comes back: cut your beam when the facet floods with your colour, frost the facet before you beam, break it with an earth Bolt, or come from the side",
+   "counter_schools": [
+    "ice",
+    "earth"
+   ]
+  },
+  "waves": {
+   "appear": [
+    {
+     "wave": {
+      "value": 3,
+      "doc": "הבסטיארי הקסום: רסיס מראה: התכנון המפורט (docs/bestiary/mirror_shard.md section 7): the wave number (1-10)",
+      "impl": true
+     },
+     "count": {
+      "value": [
+       1,
+       1,
+       2
+      ],
+      "doc": "הבסטיארי הקסום: רסיס מראה: התכנון המפורט (docs/bestiary/mirror_shard.md section 7): easy / normal / hard (shared 5 budget)",
+      "impl": true
+     },
+     "role": "anti-beam: punishes beam spam"
+    },
+    {
+     "wave": {
+      "value": 4,
+      "doc": "הבסטיארי הקסום: רסיס מראה: התכנון המפורט (docs/bestiary/mirror_shard.md section 7): the wave number (1-10)",
+      "impl": true
+     },
+     "count": {
+      "value": [
+       1,
+       2,
+       2
+      ],
+      "doc": "הבסטיארי הקסום: רסיס מראה: התכנון המפורט (docs/bestiary/mirror_shard.md section 7): easy / normal / hard (shared 5 budget)",
+      "impl": true
+     },
+     "role": "with foldlings"
+    },
+    {
+     "wave": {
+      "value": 6,
+      "doc": "הבסטיארי הקסום: רסיס מראה: התכנון המפורט (docs/bestiary/mirror_shard.md section 7): the wave number (1-10)",
+      "impl": true
+     },
+     "count": {
+      "value": [
+       1,
+       1,
+       1
+      ],
+      "doc": "הבסטיארי הקסום: רסיס מראה: התכנון המפורט (docs/bestiary/mirror_shard.md section 7): easy / normal / hard (shared 5 budget)",
+      "impl": true
+     },
+     "role": "with root lurkers (snared wizards cannot angle)"
+    },
+    {
+     "wave": {
+      "value": 8,
+      "doc": "הבסטיארי הקסום: רסיס מראה: התכנון המפורט (docs/bestiary/mirror_shard.md section 7): the wave number (1-10)",
+      "impl": true
+     },
+     "count": {
+      "value": [
+       2,
+       2,
+       2
+      ],
+      "doc": "הבסטיארי הקסום: רסיס מראה: התכנון המפורט (docs/bestiary/mirror_shard.md section 7): easy / normal / hard (shared 5 budget)",
+      "impl": true
+     },
+     "role": "reflection chains round the star grains"
+    },
+    {
+     "wave": {
+      "value": 9,
+      "doc": "הבסטיארי הקסום: רסיס מראה: התכנון המפורט (docs/bestiary/mirror_shard.md section 7): the wave number (1-10)",
+      "impl": true
+     },
+     "count": {
+      "value": [
+       2,
+       2,
+       2
+      ],
+      "doc": "הבסטיארי הקסום: רסיס מראה: התכנון המפורט (docs/bestiary/mirror_shard.md section 7): easy / normal / hard (shared 5 budget)",
+      "impl": true
+     },
+     "role": "screen for the rune snakes"
+    }
+   ],
+   "budget_note": "counts kept within this group's share of the arena cap (docs/bestiary/ch1to4_shared.md section 5); the lead owns the cross-bestiary table"
+  },
+  "deathmatch": {
+   "eligible": true,
+   "weight": {
+    "value": 1.0,
+    "doc": "הבסטיארי הקסום: רסיס מראה: התכנון המפורט (docs/bestiary/mirror_shard.md section 7)",
+    "impl": true
+   },
+   "entry": "hops out of a broken window or mirror on the map (seeded)",
+   "target": "the nearest player",
+   "lifetime_s": {
+    "value": 60.0,
+    "doc": "הבסטיארי הקסום: רסיס מראה: התכנון המפורט (docs/bestiary/mirror_shard.md section 7)",
+    "impl": true
+   },
+   "note": "reflects every player's beams alike: it makes beam duels near it a gamble"
+  },
+  "summon": {
+   "summonable": false,
+   "note": "not a launch summon"
+  }
+ },
+ "sound": {
+  "hop_land": {
+   "source": "CC0 glass clink + stone scrape",
+   "sound": "a clink and a short scrape at each pivot step's tip contact"
+  },
+  "idle_glint": {
+   "source": "CC0 glass tick recording (a fingernail on a pane), stylized L1, very quiet",
+   "sound": "a tiny dry tick under the visual glint (no tuned partials)"
+  },
+  "align": {
+   "source": "CC0 glass slide on glass",
+   "sound": "a short rising squeak"
+  },
+  "reflect": {
+   "source": "the beam's own sound, band-passed and delayed 20 ms",
+   "sound": "the beam's voice coming back thinner"
+  },
+  "glint": {
+   "source": "CC0 glass ring (struck), stylized",
+   "sound": "a bright 'ting' on release"
+  },
+  "spray": {
+   "source": "CC0 glass shards scatter",
+   "sound": "three crisp ticks"
+  },
+  "rake": {
+   "source": "CC0 glass scrape + spin whoosh",
+   "sound": "rising ring, then a shriek on contact"
+  },
+  "crack": {
+   "source": "CC0 glass crack (ice crack as a substitute)",
+   "sound": "dry crack scaled by tier"
+  },
+  "resonance": {
+   "source": "CC0 wine glass rub (rising), stylized",
+   "sound": "a rising whine 0.4 s, then a burst"
+  },
+  "shatter": {
+   "source": "CC0 glass break",
+   "sound": "a chunky break with a few big real pieces and a short tinkle tail (L1: half tails)"
+  },
+  "flood": {
+   "source": "CC0 wet finger on glass (rising), stylized",
+   "sound": "a rising squeal under the 0.3 s flood: the caster hears it coming"
+  }
+ },
+ "vfx": {
+  "reflect_tell": "the aligned facet's edge lights in a cold line (#d0e4f0) when it has turned: readable at 12 m",
+  "reflected_beam": "the reflected beam keeps the caster's VFX at 70% width; a cracked facet splits it in three",
+  "crack_web": "bright white crack lines through the glass, rings by tier; real glass chips",
+  "glint": "a white-gold point grows in the dish focus, then a narrow flash cone and a screen wash on the victim",
+  "frost": "grey-white frost over the facet, no reflection",
+  "resonance": "facets blur and the edges vibrate; then glitter dust",
+  "flood": "the aligned facet fills with the caster's own colour over 0.3 s before it returns anything (the caster can cut)"
+ },
+ "tests": [
+  {
+   "suite": "tests/data/test_bestiary_ch1to4.gd (pure)",
+   "name": "test_data_shape",
+   "check": "parses, no bare numbers, 28 schools, telegraphs >= 0.3 s on all tiers, palette Delta E >= 10"
+  },
+  {
+   "suite": "test_mirror_shard (gate, to build)",
+   "name": "test_mirror_law",
+   "check": "a fire Beam hitting an aligned facet at 30 degrees leaves at 30 degrees (+-2) on the other side of the facet's real normal, at 70% power"
+  },
+  {
+   "suite": "test_mirror_shard",
+   "name": "test_missiles_not_reflected",
+   "check": "a fire Bolt and an earth Bolt on the same facet are not reflected; the earth Bolt cracks it (cells lost > 0, crack rings >= 1)"
+  },
+  {
+   "suite": "test_mirror_shard",
+   "name": "test_align_read_delay",
+   "check": "a Beam released less than read_delay_s + align_s after the charge appears is not reflected; one released after is"
+  },
+  {
+   "suite": "test_mirror_shard",
+   "name": "test_frost_stops_reflection",
+   "check": "an ice hit frosts the facet: a Beam on it within 4 s is absorbed, after 4 s reflected"
+  },
+  {
+   "suite": "test_mirror_shard",
+   "name": "test_sound_resonance",
+   "check": "one sound Bolt within 4 m shatters it 0.4 s later; at 6 m it does not"
+  },
+  {
+   "suite": "test_mirror_shard",
+   "name": "test_divide",
+   "check": "a kinetic hit splitting a facet of 120+ cells spawns a splinter actor; one under 120 does not; at most 4 actors from one shard"
+  },
+  {
+   "suite": "test_mirror_shard",
+   "name": "test_hop_physical",
+   "check": "hops are impulses at the core with the lower point making floor contact; a stagger-tier hit in the air tips it over (knockdown, root lock released) and it gets up within 0.6 s of landing"
+  },
+  {
+   "suite": "test_mirror_shard",
+   "name": "test_rake_contact",
+   "check": "the edge rake's facet colliders touch the wizard and take voxels with a cut (cloth first)"
+  },
+  {
+   "suite": "test_mirror_shard",
+   "name": "test_determinism",
+   "check": "two runs with seed 7 give the same hop path and crack patterns"
+  },
+  {
+   "suite": "tests/data/test_bestiary_ch1to4.gd (pure)",
+   "name": "test_knock_calibrated",
+   "check": "the 138 kg body: small and medium fire rock, heavy medium Bolts stagger, nothing medium reaches 6 m/s"
+  },
+  {
+   "suite": "tests/data/test_bestiary_ch1to4.gd (pure)",
+   "name": "test_shard_mass_and_align",
+   "check": "the parts' cells x 2.4 cm^3 x 2.5 g/cm3 sum to body.mass_kg (+-1%); align_s >= 0.25 on every tier; one splinter ammo rule"
+  },
+  {
+   "suite": "test_mirror_shard (gate, to build)",
+   "name": "test_flood_cut",
+   "check": "a fire Beam cut within the 0.3 s flood returns nothing; one held past it is returned mid-hold and stops 0.1 s after release"
+  },
+  {
+   "suite": "test_mirror_shard",
+   "name": "test_bolts_glance",
+   "check": "a fire Bolt on an aligned facet glances off by the mirror law with scatter (never toward the caster unless the geometry sends it there) and cracks the facet"
+  },
+  {
+   "suite": "test_mirror_shard",
+   "name": "test_dazzle_immunity",
+   "check": "two shards flashing the same wizard 1 s apart give one dazzle; the second is ignored; ramp 0.1 s"
+  },
+  {
+   "suite": "test_mirror_shard",
+   "name": "test_pivot_walk",
+   "check": "it moves by pivot steps with at least one floor contact at every frame (never airborne); a stagger mid-pivot topples it"
+  },
+  {
+   "suite": "test_mirror_shard",
+   "name": "test_hit_reads",
+   "check": "a small fire Bolt: the struck facet snaps back >= 8 degrees, a crack ring, >= 6 chips, within 0.1 s"
+  }
+ ],
+ "shots": [
+  {
+   "id": "shard_reflect",
+   "shows": "a fire Beam reflected off the lit facet back at the caster; the tell line on the facet edge before it"
+  },
+  {
+   "id": "shard_cracked_split",
+   "shows": "a cracked facet splitting a beam into three"
+  },
+  {
+   "id": "shard_earth_shatter",
+   "shows": "a stone Bolt shattering it: real pieces, crack web flash"
+  },
+  {
+   "id": "shard_resonance",
+   "shows": "sound Burst: the whine blur and the glitter burst"
+  },
+  {
+   "id": "shard_hop_12m",
+   "shows": "the hop cycle from 12 m: gather, splay, landing on its point"
+  },
+  {
+   "id": "shard_glint",
+   "shows": "the dish, the growing point and the flash"
+  },
+  {
+   "id": "pov_shard_flood",
+   "shows": "from the caster's camera: his beam hits the facet, the facet floods with his colour, he cuts it in time; then one he holds comes back"
+  },
+  {
+   "id": "shard_pivot_12m",
+   "shows": "the pivot walk from 12 m: tip to tip, never airborne"
+  },
+  {
+   "id": "shard_hit_reads_12m",
+   "shows": "small / medium / great Bolts on the shard: rock and crack, stagger step, topple"
+  }
+ ],
+ "hit_read": {
+  "latency_s": {
+   "value": 0.1,
+   "doc": "הבסטיארי הקסום: רסיס מראה: התכנון המפורט (docs/bestiary/ch1to4_shared.md section 2)",
+   "impl": true
+  },
+  "min_flinch_m": {
+   "value": 0.04,
+   "doc": "הבסטיארי הקסום: רסיס מראה: התכנון המפורט (docs/bestiary/ch1to4_shared.md section 2)",
+   "impl": true
+  },
+  "min_flinch_rad": {
+   "value": 0.14,
+   "doc": "הבסטיארי הקסום: רסיס מראה: התכנון המפורט (docs/bestiary/ch1to4_shared.md section 2)",
+   "impl": true
+  },
+  "min_chips": {
+   "value": 6,
+   "doc": "הבסטיארי הקסום: רסיס מראה: התכנון המפורט (docs/bestiary/ch1to4_shared.md section 2)",
+   "impl": true
+  },
+  "by_tier": {
+   "rock": "the whole cluster rocks 2-6 cm on its foot, the struck facet snaps back 0.25 rad and rings, a crack web (1 ring) at the exact point, 6+ glass chips fly away, a bright flash runs along the crack",
+   "stagger": "it wobbles on its point and takes a stumbling pivot step; the telegraph is lost; 2 crack rings",
+   "knockdown": "it topples onto its side, facets clatter (each contact over 4 m/s cracks one ring), it pushes up on a facet and stands (0.6 s)",
+   "fly": "only from great charged pushes: it slides and tumbles; into a wall at 6 m/s it shatters"
+  },
+  "matter_flash": "the struck cells brighten 30% toward white for one frame"
+ },
+ "budget": {
+  "tremor_raw_max": {
+   "value": 0.06,
+   "doc": "הבסטיארי הקסום: רסיס מראה: התכנון המפורט (docs/bestiary/ch1to4_shared.md section 4): sum of active tremors (0.03 after the recognizer half filter)",
+   "impl": true
+  },
+  "pulls_at_once": {
+   "value": 1,
+   "doc": "הבסטיארי הקסום: רסיס מראה: התכנון המפורט (docs/bestiary/ch1to4_shared.md section 4)",
+   "impl": true
+  },
+  "views_at_once": {
+   "value": 1,
+   "doc": "הבסטיארי הקסום: רסיס מראה: התכנון המפורט (docs/bestiary/ch1to4_shared.md section 4)",
+   "impl": true
+  },
+  "immune_after_s": {
+   "value": 1.5,
+   "doc": "הבסטיארי הקסום: רסיס מראה: התכנון המפורט (docs/bestiary/ch1to4_shared.md section 4): after a pull or a view effect ends",
+   "impl": true
+  },
+  "accuracy": "never stacks: the strongest accuracy penalty applies"
+ },
+ "revision": {
+  "round": {
+   "value": 1,
+   "doc": "הבסטיארי הקסום: רסיס מראה: התכנון המפורט (docs/bestiary/mirror_shard.md section 11): critic findings of 20 Dec",
+   "impl": true
+  },
+  "findings": {
+   "1 light bodies": "138 kg, take_k 1, tier_dv [0.6, 2, 4.5], shatter at 6 m/s only from great charged throws",
+   "3 waves and disruptions": "w6 hard 1, w8/w9 hard 2; the glint is the one view effect, 3 s immunity",
+   "4 trial schools": "ice and earth only",
+   "8 reflection": "align_s >= 0.25, 0.3 s flood the caster can cut, held beams mid-hold, Bolts glance by the mirror law, light row fixed",
+   "9 glint": "45%, 0.1 s ramp, 3 s immunity, vignette mode, break the lantern",
+   "13 push tiers": "rake 18.7 N s rock; splinters 3.4 N s rock",
+   "14 mass": "138 kg from cells x density; hop impulses gone (pivot walk); tiers redone",
+   "15 ammo": "6 bodies, 3 per volley, refill from a cracked facet",
+   "16 sameness": "pivot walk (no airborne phase); cold edge accent",
+   "18 sound": "CC0 glass tick instead of sine partials",
+   "19 VFX": "four beats per attack (11.4)",
+   "22 reading the form": "it reads the glyph's ending (as a human foe can), not a form the orb does not show",
+   "LOW": "\"active while the beam lasts s\" fixed; trials differ from easy"
+  }
+ }
+}

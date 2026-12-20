@@ -15,9 +15,11 @@ const CASTER_LAYER_FIRST := 18
 const ALL_LAYERS := 0xFFFFF
 
 var wizard: Wizard
+var creature_ray: Callable
 var yaw := 0.0                  # where it looks, round the vertical (the wizard's convention: forward = (sin, 0, cos))
 var pitch := 0.0                # and up (+) or down (-), radians
 var frozen := false             # a stroke is being drawn: the mouse does not turn it
+var frame_clock := false        # virtual players place and sample the camera on physics steps
 var arm_k := 1.0                # how much of its reach back from his head the walls and bodies leave it (1: all)
 var overlay: RuneCrosshair      # the crosshair (and the pen while drawing), on the screen
 var _ui: CanvasLayer
@@ -84,7 +86,7 @@ func flat_right() -> Vector3:
 func pivot() -> Vector3:
 	if wizard == null or wizard.f == null or wizard.f.torso == null:
 		return global_position
-	var tp := wizard.f.torso.get_global_transform_interpolated().origin
+	var tp := wizard.f.torso.global_position if frame_clock else wizard.f.torso.get_global_transform_interpolated().origin
 	var y := tp.y - wizard.f.torso_y * wizard.f.S + Tuning.f("camera.pivot_h_m")
 	# (The trunk bobs as he walks: the camera does not.)
 	_pivot_y = y if is_nan(_pivot_y) else lerpf(_pivot_y, y, 0.15)
@@ -131,6 +133,35 @@ func clear_k(from: Vector3, to: Vector3) -> float:
 	return clampf(float(r[0]), 0.0, 1.0)
 
 
+## A short arm used to scale the height down too. Backed against a wall, the
+## wizard's head filled the reticle. Recover the lost height where the swept
+## sphere fits. The aim ray must start at this same point when turning.
+func _eye(p: Vector3, want: Vector3) -> Vector3:
+	var at := p.lerp(want, arm_k)
+	if arm_k >= 1.0:
+		return at
+	var raised := at + Vector3.UP * (Tuning.f("camera.height_m") * (1.0 - arm_k))
+	# The original sweep can leave the sphere tangent to a wall. The
+	# taller sweep then stops a fraction sooner, even without a ceiling.
+	var safe := p.lerp(raised, clear_k(p, raised))
+	if safe.y > at.y:
+		at = safe
+	# A fallen slab can block both sweeps right at the pivot. Try straight
+	# up, then the two shoulders under the slab. Keep the same sphere and
+	# collision mask for each path so we never jump through a ceiling.
+	var radius := Tuning.f("camera.probe_radius_m")
+	if at.distance_squared_to(p) < 4.0 * radius * radius:
+		var lift := Vector3.UP * Tuning.f("camera.height_m")
+		var side := flat_right() * (2.0 * radius)
+		for offset: Vector3 in [lift, side, -side]:
+			var trial := p + offset * clear_k(p, p + offset)
+			if trial.distance_squared_to(p) > at.distance_squared_to(p):
+				at = trial
+			if at.distance_squared_to(p) >= 4.0 * radius * radius:
+				break
+	return at
+
+
 ## Put it in its place for this frame (dt 0: at once).
 func place(dt: float) -> void:
 	if wizard == null or not is_instance_valid(wizard):
@@ -139,12 +170,18 @@ func place(dt: float) -> void:
 	var want := wanted(p)
 	var k := clear_k(p, want)
 	arm_k = k if (k < arm_k or dt <= 0.0) else minf(k, move_toward(arm_k, k, dt * Tuning.f("camera.ease_out_per_s")))
-	var at := p + (want - p) * arm_k
+	var at := _eye(p, want)
 	global_transform = Transform3D(Basis.looking_at(look_dir(), Vector3.UP), at)
 
 
+func _physics_process(dt: float) -> void:
+	if frame_clock:
+		place(dt)
+
+
 func _process(dt: float) -> void:
-	place(dt)
+	if not frame_clock:
+		place(dt)
 	if _ui != null:
 		_ui.visible = current
 
@@ -152,11 +189,26 @@ func _process(dt: float) -> void:
 ## The point under the crosshair: a ray from the camera through the middle of the screen against the world, the bodies and fallen rubble (cover)
 ## (not his own), out to aim.max_range_m. {point, normal, collider (null: nothing hit, the point is on the ray at range)}.
 func aim_hit() -> Dictionary:
+	return aim_hit_px(Vector2.ZERO)
+
+
+## The same through a point `off` px from the middle of the screen (a broken wand arm shakes the charged reticle, and the
+## spell fires along the shaken ray: DESIGN "זרוע שבורה מרעידה את הכוונת כמו את הקו").
+## Taken from where the camera is NOW (yaw / pitch as the mouse left them this frame, not the transform placed last frame:
+## a click in the same input batch as a turn fires where the player looks).
+func aim_hit_px(off: Vector2) -> Dictionary:
 	var from := global_position
-	var dir := -global_transform.basis.z
+	var b := Basis.looking_at(look_dir(), Vector3.UP)
+	if wizard != null and is_instance_valid(wizard) and wizard.f != null and wizard.f.torso != null and not is_nan(_pivot_y):
+		var tp := wizard.f.torso.global_position if frame_clock else wizard.f.torso.get_global_transform_interpolated().origin
+		var p := Vector3(tp.x, _pivot_y, tp.z)   # (pivot() without its easing step: aiming moves nothing)
+		from = _eye(p, wanted(p))
+	var dir := -b.z
+	if off.length_squared() > 1e-6 and is_inside_tree():
+		dir = b * (global_transform.basis.inverse() * project_ray_normal(get_viewport().get_visible_rect().size * 0.5 + off))
 	var to := from + dir * Tuning.f("aim.max_range_m")
 	var q := PhysicsRayQueryParameters3D.create(from, to, VoxelPart.LAYER_WORLD | VoxelPart.LAYER_BODY | Breakable.LAYER_RUBBLE, own_rids())
-	var hit := get_world_3d().direct_space_state.intersect_ray(q)
+	var hit: Dictionary = creature_ray.call(from, to) if creature_ray.is_valid() else get_world_3d().direct_space_state.intersect_ray(q)
 	if hit.is_empty():
 		return {"point": to, "normal": -dir, "collider": null}
 	return {"point": hit.position, "normal": hit.normal, "collider": hit.collider}

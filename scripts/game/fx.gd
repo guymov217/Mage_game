@@ -15,6 +15,16 @@ static var current: Fx = null
 static var _process_mats := {}
 static var _draw_meshes := {}
 static var _textures := {}
+## (ORDAN: Courtyard.build) dust is shaded, never glowing (spell_vfx_bible 2.1): a "dust" burst is drawn as "dust_lit", lit
+## by the scene, its tint darkened by fx.dust_lit_dark, settling within its short life, its grains the floor's stone
+## (fx.dust_lit_grain_rgb), not warm sand.
+static var lit_dust := false
+## (Ordan) The marks on the ground (blood, scorch, prints) are projected onto the ground only: a map that sets
+## ground_only draws its floor on GROUND_LAYER too, and the marks project onto that layer alone. Projected onto
+## everything in their box, a pool painted a wizard lying in it with big see-through red squares (the gore showcase:
+## his chest at the stump and the halves' cut faces under a red glass).
+const GROUND_LAYER := 1 << 9
+static var ground_only := false
 
 var headless := false
 ## Told of every one-shot effect as it is made (a burst, a flash): the kill cam keeps them on
@@ -42,6 +52,32 @@ func _init(headless_ := false) -> void:
 ## there and then: 30 ms and more each. (Kept from then on, as they were: _process_mats,
 ## _draw_meshes, _textures.)
 static var _warm := false
+## (Ordan) The blood a cut throws, as a wizard's game draws it (Wizard.stage sets these before the first is drawn; 1, 0,
+## none: Wrecksmith's): its drops this many times their size (no bigger than his fine voxels: drops the size of his
+## coarse voxels streamed out as strings of beads), lifted by this much of their own colour as light, and this red when
+## they leave him (dull brown-orange under the torches, they read as dirt from 12 m).
+const BLOOD_KINDS := ["blood", "spurt", "stream", "drip"]
+static var blood_drop_k := 1.0
+static var blood_glow := 0.0
+static var blood_red := Color(0, 0, 0, 0)
+## (Ordan) Set the blood's look (blood_drop_k, blood_glow, blood_red) and let go of what was made of it before (warm() makes
+## every kind's mesh and material once, with the values of the time: set after it, they were never drawn). Made again now
+## if the rest is warm already.
+static func set_blood(drop_k: float, glow: float, red: Color) -> void:
+	if is_equal_approx(drop_k, blood_drop_k) and is_equal_approx(glow, blood_glow) and red.is_equal_approx(blood_red):
+		return
+	blood_drop_k = drop_k
+	blood_glow = glow
+	blood_red = red
+	for kind in BLOOD_KINDS:
+		_draw_meshes.erase(kind)
+		_process_mats.erase(kind)
+		if _warm:
+			_process_mat(kind).get_rid()
+			var mesh := _draw_mesh(kind)
+			if mesh is PrimitiveMesh and (mesh as PrimitiveMesh).material != null:
+				(mesh as PrimitiveMesh).material.get_rid()
+
 static func warm() -> void:
 	if _warm:
 		return
@@ -124,6 +160,7 @@ const KINDS := {
 	"bloodmist": {"color": Color(0.5, 0.03, 0.03, 0.55), "life": 0.5, "speed": [0.5, 1.6], "spread": 60.0, "gravity": -2.0, "size": [0.08, 0.2], "tex": "soft", "drag": 2.0, "grow": 1.6, "shade": true},
 	"sparks": {"color": Color(1.0, 0.75, 0.35), "life": 0.35, "speed": [3.0, 8.0], "spread": 70.0, "gravity": -6.0, "size": [0.012, 0.025], "tex": "", "emit": 6.0, "add": true},
 	"dust": {"color": Color(0.78, 0.68, 0.5, 0.55), "life": 1.6, "speed": [0.4, 1.8], "spread": 80.0, "gravity": 0.3, "size": [0.25, 0.6], "tex": "soft", "drag": 1.5, "grow": 2.2},
+	"dust_lit": {"color": Color(0.42, 0.42, 0.44, 0.5), "life": 0.7, "speed": [0.3, 1.2], "spread": 80.0, "gravity": -1.5, "size": [0.2, 0.45], "tex": "soft", "drag": 2.5, "grow": 1.6, "shade": true},
 	"smoke": {"color": Color(0.22, 0.2, 0.19, 0.5), "life": 2.4, "speed": [0.2, 0.8], "spread": 30.0, "gravity": 0.9, "size": [0.2, 0.45], "tex": "soft", "drag": 0.8, "grow": 2.5},
 	# The smoke pot's cloud (user: it looked horrible and it was not clear what it did): big soft puffs of pale smoke that roll up out of it, thinning as they rise.
 	"smokescreen": {"color": Color(0.84, 0.83, 0.8, 0.62), "life": 4.0, "speed": [0.1, 0.5], "spread": 180.0, "gravity": 0.12, "size": [1.0, 1.8], "tex": "soft", "drag": 0.9, "grow": 1.2},
@@ -224,6 +261,8 @@ static func _process_mat(kind: String) -> ParticleProcessMaterial:
 		pm.scale_curve = ct2
 	var g := Gradient.new()
 	var col: Color = k.color
+	if kind in BLOOD_KINDS and blood_red.a > 0.0:
+		col = Color(blood_red.r, blood_red.g, blood_red.b, col.a)
 	g.set_color(0, col)
 	g.set_color(1, Color(col.r, col.g, col.b, 0.0) if kind != "blood" else Color(col.r * 0.6, 0, 0, 0.8))
 	if kind == "blastfire":
@@ -312,10 +351,10 @@ static func _draw_mesh(kind: String) -> Mesh:
 		# Little voxels: blood, sparks, embers, fire, poison, chips and confetti fly as cubes,
 		# the glowing ones lit in their own colour as it changes.
 		mesh = BoxMesh.new()
-		(mesh as BoxMesh).size = Vector3.ONE * k.size[0]
+		(mesh as BoxMesh).size = Vector3.ONE * k.size[0] * (blood_drop_k if kind in BLOOD_KINDS else 1.0)
 		var vm := ShaderMaterial.new()
 		vm.shader = load("res://shaders/voxel_particle.gdshader")
-		vm.set_shader_parameter("emit", float(k.get("emit", 0.0)))
+		vm.set_shader_parameter("emit", float(k.get("emit", blood_glow if kind in BLOOD_KINDS else 0.0)))
 		vm.set_shader_parameter("roughness", 0.3 if kind in ["blood", "drip", "acid", "poison", "poisondrip"] else 0.6)
 		mesh.material = vm
 		_draw_meshes[kind] = mesh
@@ -352,7 +391,14 @@ func make_burst(kind: String, p: Vector3, n: int, dir := Vector3.UP, speed_mul :
 	var out := []
 	if headless or n <= 0 or not KINDS.has(kind):
 		return out
-	if kind == "dust":
+	if kind == "dust" and lit_dust:
+		var dk := Tuning.f("fx.dust_lit_dark")
+		var gr: Array = Tuning.arr("fx.dust_lit_grain_rgb")
+		out.append_array(make_burst("debris", p, maxi(3, n / 3), dir, speed_mul * 0.5, Color(float(gr[0]), float(gr[1]), float(gr[2]), 1.0)))
+		kind = "dust_lit"
+		if tint.a > 0.0:
+			tint = Color(tint.r * dk, tint.g * dk, tint.b * dk, tint.a)
+	elif kind == "dust":
 		# Sand kicked up comes in grains: voxels flung out under the soft puff.
 		out.append_array(make_burst("sandgrain", p, maxi(4, n / 2), dir, speed_mul))
 	if quality == "low":
@@ -457,7 +503,7 @@ func mark(kind: String, p: Vector3, size: float, angle := -1.0, stretch := 1.0) 
 	d.size = Vector3(size, 0.6, size * stretch)
 	d.upper_fade = 0.2
 	d.lower_fade = 0.2
-	d.cull_mask = 1
+	d.cull_mask = GROUND_LAYER if ground_only else 1
 	add_child(d)
 	d.global_position = Vector3(p.x, 0.05, p.z)
 	d.rotation.y = angle if angle >= 0.0 else randf() * TAU
@@ -531,7 +577,7 @@ func footprint(kind: String, p: Vector3, yaw: float, scale: float, length := 0.0
 			d.size = Vector3(0.11, 0.16, 0.28) * scale
 	d.upper_fade = 0.3
 	d.lower_fade = 0.3
-	d.cull_mask = 1
+	d.cull_mask = GROUND_LAYER if ground_only else 1
 	add_child(d)
 	d.global_position = Vector3(p.x, 0.03, p.z)
 	d.rotation.y = yaw

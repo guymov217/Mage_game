@@ -1,0 +1,3430 @@
+{
+ "_about": "Ink Whale, chapter 5 boss: the detailed design (docs/bestiary/ink_whale.md). Every number is {value, doc, impl?}. Units: m, s, kg, N s, rad; colours sRGB hex.",
+ "id": "ink_whale",
+ "name_en": "Ink Whale",
+ "doc": "הבסטיארי הקסום: לווייתן הדיו",
+ "md": "docs/bestiary/ink_whale.md",
+ "base": "data/creatures/encounters.json#ink_whale",
+ "chapter": {
+  "value": 5,
+  "doc": "הבסטיארי הקסום: לווייתן הדיו: התכנון המפורט (docs/bestiary/ink_whale.md section 7)"
+ },
+ "look": {
+  "origin": "the founding ink of the academy - the great vat the first spellbooks were written from - seeped into the cisterns under the scriptorium; the margin drawing of a whale in the bestiary's first page gave it a shape, and it swims in a sheet of ink that runs under the floor and inside the walls, rising through ink blots",
+  "original": "not a sea monster or a leviathan of legend: ink that took the shape of a margin drawing; brush-stroke fins, gilt script running along its flanks, a paper-white eye; it is the ink drops' great ancestor (their golden line is its script)",
+  "silhouette": "a 7 m blue-black whale shape of glossy ink with brush-stroke fins and flukes, lines of gilt script flowing along its flanks, one pale eye, rising out of a round ink pool on the floor or a blot on the wall in a crown of splash",
+  "size_m": {
+   "value": [
+    8.742,
+    8.648,
+    5.734
+   ],
+   "doc": "הבסטיארי הקסום: לווייתן הדיו: התכנון המפורט (docs/bestiary/ink_whale.md section 1): the model's bounds with splash and pool (art/creatures/catalog.json)"
+  },
+  "body_length_m": {
+   "value": 7.0,
+   "doc": "הבסטיארי הקסום: לווייתן הדיו: התכנון המפורט (docs/bestiary/ink_whale.md section 1): the whale itself, head to flukes",
+   "impl": true
+  },
+  "voxel_m": {
+   "value": 0.094,
+   "doc": "הבסטיארי הקסום: לווייתן הדיו: התכנון המפורט (docs/bestiary/ink_whale.md section 1): art/creatures/catalog.json"
+  },
+  "read_12m_px": {
+   "value": 340,
+   "doc": "הבסטיארי הקסום: לווייתן הדיו: התכנון המפורט (docs/bestiary/ink_whale.md section 1): 7.0 m x 48.6 px per m at 12 m",
+   "impl": true
+  },
+  "accent_share": {
+   "value": 0.1,
+   "doc": "הבסטיארי הקסום: לווייתן הדיו: התכנון המפורט (docs/bestiary/ink_whale.md section 1): the gilt script lines, the eye and the splash crowns",
+   "impl": true
+  },
+  "reserved_min_de76": {
+   "value": 10.0,
+   "doc": "הבסטיארי הקסום: לווייתן הדיו: התכנון המפורט (docs/bestiary/ink_whale.md section 1)",
+   "impl": true
+  },
+  "palette": {
+   "ink_black": "#0e1224",
+   "ink": "#141936",
+   "ink_sheen": "#2c3a78",
+   "belly": "#3a4468",
+   "spray": "#4a5890",
+   "script": "#ead9a0",
+   "script_glow": "#bcac78",
+   "eye": "#ffcf9a",
+   "eye_dark": "#070914",
+   "pool": "#0a0d1c",
+   "dried": "#2a2622",
+   "frozen": "#33476e"
+  },
+  "palette_note": "changed from the chapter1 model: the bright blue body read as the water school; it is now blue-black ink with a deep sheen (the ink drops' body #141936 and sheen #2c3a78) and its accent is gilt script, the ink drops' golden line; round 2 (critique 13): the gilt script's glow #f2d48e was 11.6 from time -> an old-gilt #bcac78 (26.8); the eye is a lit resin bead, not emissive",
+  "magic_palette": {
+   "seal_marks": "a sealed pool shows the school that sealed it: frost-white ice lid (ice), a cracked crust with ember glow (fire), a stone plug (earth): the colours mean those schools",
+   "spout": "its spout is a real water spell carrying ink: water's colour shows at the jet's core"
+  },
+  "glow": [
+   "script_glow"
+  ],
+  "glow_min_de76": {
+   "value": 20.0,
+   "doc": "הבסטיארי הקסום: לווייתן הדיו: התכנון המפורט (docs/bestiary/ink_whale.md section 1): emissive entries keep 20 from every reserved colour",
+   "impl": true
+  }
+ },
+ "body": {
+  "mass_kg": {
+   "value": 1600.0,
+   "doc": "הבסטיארי הקסום: לווייתן הדיו: התכנון המפורט (docs/bestiary/ink_whale.md section 2): was 400 (impl) on beasts/chapter1: a 7 m body of ink is heavy; its weight is what makes the breach and the flop throw wizards",
+   "impl": true
+  },
+  "parts": [
+   {
+    "id": "head",
+    "mass_kg": {
+     "value": 420.0,
+     "doc": "הבסטיארי הקסום: לווייתן הדיו: התכנון המפורט (docs/bestiary/ink_whale.md section 2)",
+     "impl": true
+    },
+    "joint": "the root body, driven by the swim drive (4 m/s, 3 m/s^2) in the ink volume and the lift drive (6 m/s) out of a pool; gravity on out of the ink",
+    "matter": "ink to the core, thickening to a dark gel at the centre; the eye a 3x3x3 paper-white resin bead with a dark pupil",
+    "sever": "never severed; the eye goes dark at 60% of its cells (its aim error +10 degrees); a cut through ink closes over in 0.5 s leaving a gilt seam"
+   },
+   {
+    "id": "body_1",
+    "mass_kg": {
+     "value": 380.0,
+     "doc": "הבסטיארי הקסום: לווייתן הדיו: התכנון המפורט (docs/bestiary/ink_whale.md section 2)",
+     "impl": true
+    },
+    "joint": "hinge (pitch +-0.5, yaw +-0.3) to the head; rig: body_1",
+    "matter": "ink to the core, gilt script at 1 voxel depth",
+    "sever": "not severed (ink closes); dents and splashes"
+   },
+   {
+    "id": "body_2",
+    "mass_kg": {
+     "value": 320.0,
+     "doc": "הבסטיארי הקסום: לווייתן הדיו: התכנון המפורט (docs/bestiary/ink_whale.md section 2)",
+     "impl": true
+    },
+    "joint": "hinge (pitch +-0.6, yaw +-0.35) to body_1; rig: body_2",
+    "matter": "as body_1",
+    "sever": "as body_1"
+   },
+   {
+    "id": "body_3",
+    "mass_kg": {
+     "value": 220.0,
+     "doc": "הבסטיארי הקסום: לווייתן הדיו: התכנון המפורט (docs/bestiary/ink_whale.md section 2)",
+     "impl": true
+    },
+    "joint": "hinge (pitch +-0.7, yaw +-0.4) to body_2; rig: body_3",
+    "matter": "as body_1",
+    "sever": "as body_1"
+   },
+   {
+    "id": "flukes",
+    "mass_kg": {
+     "value": 120.0,
+     "doc": "הבסטיארי הקסום: לווייתן הדיו: התכנון המפורט (docs/bestiary/ink_whale.md section 2)",
+     "impl": true
+    },
+    "joint": "hinge (pitch +-0.9) to body_3; rig: flukes (the tail slap)",
+    "matter": "ink with a stiff brush-stroke edge",
+    "sever": "two stages (blades or a great earth or ice bolt in the tail slap's recover): it falls as a great ink drop that crawls (the ch1 creature, counted in the cap); no tail slap after"
+   },
+   {
+    "id": "fin_near",
+    "mass_kg": {
+     "value": 40.0,
+     "doc": "הבסטיארי הקסום: לווייתן הדיו: התכנון המפורט (docs/bestiary/ink_whale.md section 2)",
+     "impl": true
+    },
+    "joint": "hinge (roll +-0.8) to body_1; rig: fin",
+    "matter": "brush-stroke ink",
+    "sever": "one stage by blades, two by others: it falls as an ink drop that crawls away"
+   },
+   {
+    "id": "fin_far",
+    "mass_kg": {
+     "value": 40.0,
+     "doc": "הבסטיארי הקסום: לווייתן הדיו: התכנון המפורט (docs/bestiary/ink_whale.md section 2)",
+     "impl": true
+    },
+    "joint": "hinge (roll +-0.8) to body_1; rig: fin",
+    "matter": "brush-stroke ink",
+    "sever": "as fin_near"
+   },
+   {
+    "id": "dorsal",
+    "mass_kg": {
+     "value": 30.0,
+     "doc": "הבסטיארי הקסום: לווייתן הדיו: התכנון המפורט (docs/bestiary/ink_whale.md section 2)",
+     "impl": true
+    },
+    "joint": "fixed to body_2; its tip is the whale's one world-facing collider while it swims (section 2, ink volume)",
+    "matter": "brush-stroke ink",
+    "sever": "cut in one stage by blades: then the wake shows no fin, only the welling ink"
+   },
+   {
+    "id": "first_letter",
+    "mass_kg": {
+     "value": 30.0,
+     "doc": "הבסטיארי הקסום: לווייתן הדיו: התכנון המפורט (docs/bestiary/ink_whale.md section 2)",
+     "impl": true
+    },
+    "joint": "fixed inside body_1 (its heart)",
+    "matter": "a gilt letter of solid gold-ink resin, the first letter ever written at the academy",
+    "sever": "never; it is the core it drops"
+   }
+  ],
+  "matter": {
+   "inside": "never hollow: ink to the core in every segment, thickening to a dark gel at the centre, gilt script a voxel under the skin, the First Letter (gilt resin) in the chest; a hit opens onto glossy ink that wells and closes over",
+   "wound": "hits dent the ink (squash) and splash the lost voxels as ink stains and droplets (the ink drops' rule: liquid, never chunks); frozen ink chips as dark ice; dried ink flakes",
+   "remains": "it collapses into a wave of ink that spreads over the floor and drains into the last pool, leaving stains; the First Letter floats on the pool (the core); trial: the letter flies to the book"
+  },
+  "remains_by_cause": {
+   "harpooned": "it stiffens mid-breach, the ink loses its sheen, it collapses into a wave of ink that drains away",
+   "frozen": "frozen mid-breach it stands as a dark ice sculpture and shatters into black ice chunks on the next hit",
+   "dried": "fire-dried, it cracks into dry ink flakes that crumble",
+   "drained": "worn to half its ink, it beaches and dries into a great stain"
+  },
+  "ink_volume": {
+   "build": "the ink sheet is a volume of its own: a 1.6 m deep box set under the arena floor's top layer (and a 0.6 m deep slab behind each wall pool's face), not part of the map's geometry. The submerged whale is simulated with live colliders and full physics on its own collision layer (ink), which collides only with the sheet's bounds and the pools' shafts: it never meets the bedrock or the masonry and never breaks a wall. Its one body on the world layer while it swims is the dorsal's tip, 0.25 m above the floor: a real collider that cuts the ink film welling over the tiles; it trips feet (rock), and a hit on it is a hit on the whale (a dent, a cry; never a solving hit). At a pool's mouth each segment moves to the world layer as it crosses the pool's plane: full collision from the mouth up. This is another medium, not 'hiding with colliders off' (CLAUDE.md): the body exists, moves by physics and is shown by its wake the whole time (critique 1, option one)",
+   "sheet_depth_m": {
+    "value": 1.6,
+    "doc": "הבסטיארי הקסום: לווייתן הדיו: התכנון המפורט (docs/bestiary/ink_whale.md section 2)",
+    "impl": true
+   },
+   "wall_slab_m": {
+    "value": 0.6,
+    "doc": "הבסטיארי הקסום: לווייתן הדיו: התכנון המפורט (docs/bestiary/ink_whale.md section 2)",
+    "impl": true
+   },
+   "maps": "floor pools open only where the floor's top layer lies over bedrock, wall pools only on wall faces between 0.3 and 1.9 m; maps whose floor is not a slab over bedrock (bridges, galleries) leave it out of their wave 10 roster",
+   "wall_pools": "flukes only: a wall pool is a 1.6 m ink blot on a wall face (0.3-1.9 m); only body_3 and the flukes come out through it, to 2.2 m from the wall (the tail slap's arc); it never breaches, spouts or flops from a wall"
+  }
+ },
+ "knock": {
+  "tier_dv": {
+   "value": [
+    0.3,
+    0.9,
+    2.0
+   ],
+   "doc": "הבסטיארי הקסום: לווייתן הדיו: התכנון המפורט (docs/bestiary/ink_whale.md section 3): head dv while out of the ink: stagger, beaching (its knockdown, only while spyhopping or breaching), fly (thrown back into its pool)",
+   "impl": true
+  },
+  "down_s": {
+   "value": 2.5,
+   "doc": "הבסטיארי הקסום: לווייתן הדיו: התכנון המפורט (docs/bestiary/ink_whale.md section 3): beached: it lies on its side out of the pool, flopping",
+   "impl": true
+  },
+  "getup_s": {
+   "value": 1.2,
+   "doc": "הבסטיארי הקסום: לווייתן הדיו: התכנון המפורט (docs/bestiary/ink_whale.md section 3): it flops back into the pool",
+   "impl": true
+  },
+  "note": "1600 kg while it is up: dv = 2.0 x J x school_k / 1600 (point), 7.0 x J x k x falloff / 1600 (blast); submerged only the dorsal can be hit (rock); a knockdown (beaching) only while spyhopping or breaching"
+ },
+ "motion": {
+  "swim_mps": {
+   "value": 4.0,
+   "doc": "הבסטיארי הקסום: לווייתן הדיו: התכנון המפורט (docs/bestiary/ink_whale.md section 3): under the floor along the ink veins (the wake)",
+   "impl": true
+  },
+  "swim_s": {
+   "value": 1.0,
+   "doc": "הבסטיארי הקסום: לווייתן הדיו: התכנון המפורט (docs/bestiary/ink_whale.md section 3)",
+   "same_as": "data/creatures/boss_ai.json#swim"
+  },
+  "surface_s": {
+   "value": 0.84,
+   "doc": "הבסטיארי הקסום: לווייתן הדיו: התכנון המפורט (docs/bestiary/ink_whale.md section 3)",
+   "same_as": "data/creatures/boss_ai.json#surface"
+  },
+  "submerge_s": {
+   "value": 0.84,
+   "doc": "הבסטיארי הקסום: לווייתן הדיו: התכנון המפורט (docs/bestiary/ink_whale.md section 3)",
+   "same_as": "data/creatures/boss_ai.json#submerge"
+  },
+  "breach_lift_m": {
+   "value": 0.8,
+   "doc": "הבסטיארי הקסום: לווייתן הדיו: התכנון המפורט (docs/bestiary/ink_whale.md section 3)",
+   "same_as": "data/creatures/boss_ai.json#whale_breach_lift_m"
+  },
+  "breach_mps": {
+   "value": 6.0,
+   "doc": "הבסטיארי הקסום: לווייתן הדיו: התכנון המפורט (docs/bestiary/ink_whale.md section 3): the lift drive's speed out of a pool in a breach",
+   "impl": true
+  },
+  "spyhop_s": {
+   "value": 2.0,
+   "doc": "הבסטיארי הקסום: לווייתן הדיו: התכנון המפורט (docs/bestiary/ink_whale.md section 3): head up out of the pool, exposed, to spout",
+   "impl": true
+  },
+  "pool_radius_m": {
+   "value": 1.35,
+   "doc": "הבסטיארי הקסום: לווייתן הדיו: התכנון המפורט (docs/bestiary/ink_whale.md section 3)",
+   "same_as": "data/creatures/boss_ai.json#blot_radius"
+  },
+  "pool_spacing_m": {
+   "value": 3.4,
+   "doc": "הבסטיארי הקסום: לווייתן הדיו: התכנון המפורט (docs/bestiary/ink_whale.md section 3)",
+   "same_as": "data/creatures/boss_ai.json#blot_spacing"
+  }
+ },
+ "anim": {
+  "poses": {
+   "level": {
+    "value": {
+     "head.pitch": 0.0,
+     "body_1.pitch": 0.0,
+     "body_2.pitch": 0.0,
+     "body_3.pitch": 0.0,
+     "flukes.pitch": 0.0,
+     "fin.roll": 0.0
+    },
+    "doc": "הבסטיארי הקסום: לווייתן הדיו: התכנון המפורט (docs/bestiary/ink_whale.md section 3): hinge targets, rad",
+    "impl": true
+   },
+   "spyhop": {
+    "value": {
+     "head.pitch": 1.3,
+     "body_1.pitch": 0.2,
+     "body_2.pitch": 0.1,
+     "body_3.pitch": 0.0,
+     "flukes.pitch": 0.0,
+     "fin.roll": 0.4
+    },
+    "doc": "הבסטיארי הקסום: לווייתן הדיו: התכנון המפורט (docs/bestiary/ink_whale.md section 3): hinge targets, rad: head up out of the pool",
+    "impl": true
+   },
+   "spout_flex": {
+    "value": {
+     "head.pitch": 1.2,
+     "body_1.pitch": 0.3,
+     "body_2.pitch": 0.1,
+     "body_3.pitch": 0.0,
+     "flukes.pitch": 0.0,
+     "fin.roll": 0.6
+    },
+    "doc": "הבסטיארי הקסום: לווייתן הדיו: התכנון המפורט (docs/bestiary/ink_whale.md section 3): hinge targets, rad",
+    "impl": true
+   },
+   "breach_arc": {
+    "value": {
+     "head.pitch": 0.5,
+     "body_1.pitch": 0.1,
+     "body_2.pitch": -0.1,
+     "body_3.pitch": -0.25,
+     "flukes.pitch": -0.5,
+     "fin.roll": 0.7
+    },
+    "doc": "הבסטיארי הקסום: לווייתן הדיו: התכנון המפורט (docs/bestiary/ink_whale.md section 3): hinge targets, rad",
+    "impl": true
+   },
+   "dive": {
+    "value": {
+     "head.pitch": -1.0,
+     "body_1.pitch": -0.2,
+     "body_2.pitch": 0.0,
+     "body_3.pitch": 0.2,
+     "flukes.pitch": 0.7,
+     "fin.roll": -0.3
+    },
+    "doc": "הבסטיארי הקסום: לווייתן הדיו: התכנון המפורט (docs/bestiary/ink_whale.md section 3): hinge targets, rad",
+    "impl": true
+   },
+   "flop_reach": {
+    "value": {
+     "head.pitch": -0.3,
+     "body_1.pitch": -0.2,
+     "body_2.pitch": 0.1,
+     "body_3.pitch": 0.3,
+     "flukes.pitch": 0.6,
+     "fin.roll": 0.8
+    },
+    "doc": "הבסטיארי הקסום: לווייתן הדיו: התכנון המפורט (docs/bestiary/ink_whale.md section 3): hinge targets, rad",
+    "impl": true
+   },
+   "tail_cock": {
+    "value": {
+     "head.pitch": 0.0,
+     "body_1.pitch": 0.0,
+     "body_2.pitch": 0.3,
+     "body_3.pitch": 0.5,
+     "flukes.pitch": 0.9,
+     "fin.roll": 0.0
+    },
+    "doc": "הבסטיארי הקסום: לווייתן הדיו: התכנון המפורט (docs/bestiary/ink_whale.md section 3): hinge targets, rad: flukes out of a wall pool",
+    "impl": true
+   },
+   "tail_end": {
+    "value": {
+     "head.pitch": 0.0,
+     "body_1.pitch": 0.0,
+     "body_2.pitch": -0.3,
+     "body_3.pitch": -0.5,
+     "flukes.pitch": -0.9,
+     "fin.roll": 0.0
+    },
+    "doc": "הבסטיארי הקסום: לווייתן הדיו: התכנון המפורט (docs/bestiary/ink_whale.md section 3): hinge targets, rad",
+    "impl": true
+   },
+   "beached": {
+    "value": {
+     "head.pitch": -0.1,
+     "body_1.pitch": 0.15,
+     "body_2.pitch": -0.15,
+     "body_3.pitch": 0.2,
+     "flukes.pitch": 0.3,
+     "fin.roll": 1.2
+    },
+    "doc": "הבסטיארי הקסום: לווייתן הדיו: התכנון המפורט (docs/bestiary/ink_whale.md section 3): hinge targets, rad: on its side",
+    "impl": true
+   }
+  },
+  "states": {
+   "idle": {
+    "dur_s": {
+     "value": [
+      2.0,
+      5.0
+     ],
+     "doc": "הבסטיארי הקסום: לווייתן הדיו: התכנון המפורט (docs/bestiary/ink_whale.md section 3)",
+     "impl": true
+    },
+    "driver": "it is under the floor: only the ink veins between the tiles pulse dark-blue above it; the open pools' surfaces breathe (a slow 0.3 Hz swell) and bubble now and then",
+    "keys": {
+     "value": [
+      [
+       0.0,
+       "level"
+      ]
+     ],
+     "doc": "הבסטיארי הקסום: לווייתן הדיו: התכנון המפורט (docs/bestiary/ink_whale.md section 3): [time s, pose]",
+     "impl": true
+    },
+    "secondary": "variation: 1 in 3 idles a fluke tip breaks the surface of a pool and slips back; 1 in 4 a long low call rises from under the floor"
+   },
+   "swim": {
+    "dur_s": {
+     "value": "while swimming",
+     "doc": "הבסטיארי הקסום: לווייתן הדיו: התכנון המפורט (docs/bestiary/ink_whale.md section 4)",
+     "impl": true
+    },
+    "driver": "the swim drive in the ink volume at 4 m/s (3 m/s^2): the wake - glossy ink wells up between the tiles along its path with gilt glints, and the dorsal's tip cuts the film, 0.25 m tall; no tile lifts",
+    "keys": {
+     "value": [
+      [
+       0.0,
+       "level"
+      ]
+     ],
+     "doc": "הבסטיארי הקסום: לווייתן הדיו: התכנון המפורט (docs/bestiary/ink_whale.md section 4): [time s, pose]",
+     "impl": true
+    },
+    "secondary": "a liquid slosh and a fin's hiss; the wake curves as it turns; swim time = path / 4 m/s (adjacent pools 3.4 m apart: 0.85 s; the boss_ai 1.0 s is the least gap between a dive and the next surfacing)"
+   },
+   "turn": {
+    "dur_s": {
+     "value": 0.5,
+     "doc": "הבסטיארי הקסום: לווייתן הדיו: התכנון המפורט (docs/bestiary/ink_whale.md section 3)",
+     "impl": true
+    },
+    "driver": "submerged: the wake curves (yaw 3 rad/s); surfaced: the body yaws on its hinges, the head leading",
+    "keys": {
+     "value": [
+      [
+       0.0,
+       "level"
+      ],
+      [
+       0.5,
+       "level"
+      ]
+     ],
+     "doc": "הבסטיארי הקסום: לווייתן הדיו: התכנון המפורט (docs/bestiary/ink_whale.md section 3): [time s, pose]",
+     "impl": true
+    },
+    "secondary": "the fins scull"
+   },
+   "intro": {
+    "dur_s": {
+     "value": 3.4,
+     "doc": "הבסטיארי הקסום: לווייתן הדיו: התכנון המפורט (docs/bestiary/ink_whale.md section 3)",
+     "impl": true
+    },
+    "driver": "keyed: every ink vein in the floor pulses at once, the first pool boils, a fluke rises and slaps the surface, then the head rises in a spyhop and looks at the wizard",
+    "keys": {
+     "value": [
+      [
+       0.0,
+       "level"
+      ],
+      [
+       1.2,
+       "tail_cock"
+      ],
+      [
+       1.8,
+       "tail_end"
+      ],
+      [
+       2.6,
+       "spyhop"
+      ],
+      [
+       3.4,
+       "dive"
+      ]
+     ],
+     "doc": "הבסטיארי הקסום: לווייתן הדיו: התכנון המפורט (docs/bestiary/ink_whale.md section 3): [time s, pose]",
+     "impl": true
+    },
+    "secondary": "the camera holds the pool; ink rain from the slap"
+   },
+   "alert": {
+    "dur_s": {
+     "value": 0.4,
+     "doc": "הבסטיארי הקסום: לווייתן הדיו: התכנון המפורט (docs/bestiary/ink_whale.md section 3)",
+     "impl": true
+    },
+    "driver": "the eye turns to a wizard who draws (surfaced) or the wake bends toward him (submerged)",
+    "keys": {
+     "value": [
+      [
+       0.0,
+       "level"
+      ],
+      [
+       0.4,
+       "level"
+      ]
+     ],
+     "doc": "הבסטיארי הקסום: לווייתן הדיו: התכנון המפורט (docs/bestiary/ink_whale.md section 3): [time s, pose]",
+     "impl": true
+    },
+    "secondary": "a short gurgle"
+   },
+   "surface": {
+    "dur_s": {
+     "value": 0.84,
+     "doc": "הבסטיארי הקסום: לווייתן הדיו: התכנון המפורט (docs/bestiary/ink_whale.md section 3)",
+     "impl": true
+    },
+    "driver": "the pool domes and bubbles, ink rings run outward, then the head rises (lift drive) to spyhop",
+    "keys": {
+     "value": [
+      [
+       0.0,
+       "dive"
+      ],
+      [
+       0.84,
+       "spyhop"
+      ]
+     ],
+     "doc": "הבסטיארי הקסום: לווייתן הדיו: התכנון המפורט (docs/bestiary/ink_whale.md section 3): [time s, pose]",
+     "impl": true
+    },
+    "secondary": "the gilt script lights from the tail toward the head as it rises"
+   },
+   "spout_windup": {
+    "dur_s": {
+     "value": 0.95,
+     "doc": "הבסטיארי הקסום: לווייתן הדיו: התכנון המפורט (docs/bestiary/ink_whale.md section 3)",
+     "impl": true
+    },
+    "driver": "keyed spout_flex: the head rises 0.8 m higher, the blowhole flexes, the gilt script flows toward the blowhole",
+    "keys": {
+     "value": [
+      [
+       0.0,
+       "spyhop"
+      ],
+      [
+       0.95,
+       "spout_flex"
+      ]
+     ],
+     "doc": "הבסטיארי הקסום: לווייתן הדיו: התכנון המפורט (docs/bestiary/ink_whale.md section 3): [time s, pose]",
+     "impl": true
+    },
+    "secondary": "a gurgle rising in pitch by itself (a real recording's rise, not tuned)"
+   },
+   "spout": {
+    "dur_s": {
+     "value": 0.15,
+     "doc": "הבסטיארי הקסום: לווייתן הדיו: התכנון המפורט (docs/bestiary/ink_whale.md section 3)",
+     "impl": true
+    },
+    "driver": "a real water Bolt carrying ink through the spell executor from the blowhole",
+    "keys": {
+     "value": [
+      [
+       0.0,
+       "spout_flex"
+      ],
+      [
+       0.15,
+       "spyhop"
+      ]
+     ],
+     "doc": "הבסטיארי הקסום: לווייתן הדיו: התכנון המפורט (docs/bestiary/ink_whale.md section 3): [time s, pose]",
+     "impl": true
+    },
+    "secondary": "the head kicks back; ink drips"
+   },
+   "breach_windup": {
+    "dur_s": {
+     "value": 1.0,
+     "doc": "הבסטיארי הקסום: לווייתן הדיו: התכנון המפורט (docs/bestiary/ink_whale.md section 3)",
+     "impl": true
+    },
+    "driver": "the pool under or beside the target domes, bubbles and throws out expanding ink rings",
+    "keys": {
+     "value": [
+      [
+       0.0,
+       "dive"
+      ],
+      [
+       1.0,
+       "dive"
+      ]
+     ],
+     "doc": "הבסטיארי הקסום: לווייתן הדיו: התכנון המפורט (docs/bestiary/ink_whale.md section 3): [time s, pose]",
+     "impl": true
+    },
+    "secondary": "the floor around the pool shivers"
+   },
+   "breach": {
+    "dur_s": {
+     "value": 0.6,
+     "doc": "הבסטיארי הקסום: לווייתן הדיו: התכנון המפורט (docs/bestiary/ink_whale.md section 3)",
+     "impl": true
+    },
+    "driver": "physics: the lift drive throws it up out of the pool at 6 m/s, breach_arc; its head collider and a blast hit what is over the pool",
+    "keys": {
+     "value": [
+      [
+       0.0,
+       "dive"
+      ],
+      [
+       0.6,
+       "breach_arc"
+      ]
+     ],
+     "doc": "הבסטיארי הקסום: לווייתן הדיו: התכנון המפורט (docs/bestiary/ink_whale.md section 3): [time s, pose]",
+     "impl": true
+    },
+    "secondary": "a crown of splash; it falls back (dive) under gravity; a rooted wizard at that pool was released when the dome began"
+   },
+   "flop_windup": {
+    "dur_s": {
+     "value": 0.6,
+     "doc": "הבסטיארי הקסום: לווייתן הדיו: התכנון המפורט (docs/bestiary/ink_whale.md section 4)",
+     "impl": true
+    },
+    "driver": "the last pool domes and it leans back in it (body_3 and flukes coil)",
+    "keys": {
+     "value": [
+      [
+       0.0,
+       "dive"
+      ],
+      [
+       0.6,
+       "breach_arc"
+      ]
+     ],
+     "doc": "הבסטיארי הקסום: לווייתן הדיו: התכנון המפורט (docs/bestiary/ink_whale.md section 4): [time s, pose]",
+     "impl": true
+    },
+    "secondary": "the fins spread wide"
+   },
+   "flop": {
+    "dur_s": {
+     "value": 0.4,
+     "doc": "הבסטיארי הקסום: לווייתן הדיו: התכנון המפורט (docs/bestiary/ink_whale.md section 3)",
+     "impl": true
+    },
+    "driver": "physics: it falls forward onto the floor; its whole body is the collider",
+    "keys": {
+     "value": [
+      [
+       0.0,
+       "flop_reach"
+      ],
+      [
+       0.4,
+       "beached"
+      ]
+     ],
+     "doc": "הבסטיארי הקסום: לווייתן הדיו: התכנון המפורט (docs/bestiary/ink_whale.md section 3): [time s, pose]",
+     "impl": true
+    },
+    "secondary": "the floor cracks under it; a wave of ink spreads"
+   },
+   "slide_back": {
+    "dur_s": {
+     "value": 2.0,
+     "doc": "הבסטיארי הקסום: לווייתן הדיו: התכנון המפורט (docs/bestiary/ink_whale.md section 3)",
+     "impl": true
+    },
+    "driver": "it lies on the floor, then slides back into the pool by its flukes' push",
+    "keys": {
+     "value": [
+      [
+       0.0,
+       "beached"
+      ],
+      [
+       2.0,
+       "dive"
+      ]
+     ],
+     "doc": "הבסטיארי הקסום: לווייתן הדיו: התכנון המפורט (docs/bestiary/ink_whale.md section 3): [time s, pose]",
+     "impl": true
+    },
+    "secondary": "the big exposure window: it squirms, ink smearing the floor"
+   },
+   "tail_windup": {
+    "dur_s": {
+     "value": 0.7,
+     "doc": "הבסטיארי הקסום: לווייתן הדיו: התכנון המפורט (docs/bestiary/ink_whale.md section 3)",
+     "impl": true
+    },
+    "driver": "keyed tail_cock: body_3 and the flukes come out of a wall pool (flukes only) and cock back, ink dripping",
+    "keys": {
+     "value": [
+      [
+       0.0,
+       "level"
+      ],
+      [
+       0.7,
+       "tail_cock"
+      ]
+     ],
+     "doc": "הבסטיארי הקסום: לווייתן הדיו: התכנון המפורט (docs/bestiary/ink_whale.md section 3): [time s, pose]",
+     "impl": true
+    },
+    "secondary": "drips spatter the floor under the flukes"
+   },
+   "tail_slap": {
+    "dur_s": {
+     "value": 0.8,
+     "doc": "הבסטיארי הקסום: לווייתן הדיו: התכנון המפורט (docs/bestiary/ink_whale.md section 4)",
+     "impl": true
+    },
+    "driver": "physics: the flukes' target jumps to tail_end; they sweep across",
+    "keys": {
+     "value": [
+      [
+       0.0,
+       "tail_cock"
+      ],
+      [
+       0.8,
+       "tail_end"
+      ]
+     ],
+     "doc": "הבסטיארי הקסום: לווייתן הדיו: התכנון המפורט (docs/bestiary/ink_whale.md section 4): [time s, pose]",
+     "impl": true
+    },
+    "secondary": "a wet crack; ink spray"
+   },
+   "rain_windup": {
+    "dur_s": {
+     "value": 0.6,
+     "doc": "הבסטיארי הקסום: לווייתן הדיו: התכנון המפורט (docs/bestiary/ink_whale.md section 3)",
+     "impl": true
+    },
+    "driver": "the blowhole puffs a tall column that arcs over; the floor where it will fall darkens with a speckle",
+    "keys": {
+     "value": [
+      [
+       0.0,
+       "spyhop"
+      ],
+      [
+       0.6,
+       "spout_flex"
+      ]
+     ],
+     "doc": "הבסטיארי הקסום: לווייתן הדיו: התכנון המפורט (docs/bestiary/ink_whale.md section 3): [time s, pose]",
+     "impl": true
+    },
+    "secondary": "a hiss of spray"
+   },
+   "undertow_windup": {
+    "dur_s": {
+     "value": 0.6,
+     "doc": "הבסטיארי הקסום: לווייתן הדיו: התכנון המפורט (docs/bestiary/ink_whale.md section 3)",
+     "impl": true
+    },
+    "driver": "the pool's surface spins into a whirlpool",
+    "keys": {
+     "value": [
+      [
+       0.0,
+       "level"
+      ],
+      [
+       0.6,
+       "level"
+      ]
+     ],
+     "doc": "הבסטיארי הקסום: לווייתן הדיו: התכנון המפורט (docs/bestiary/ink_whale.md section 3): [time s, pose]",
+     "impl": true
+    },
+    "secondary": "a draining gurgle"
+   },
+   "dive": {
+    "dur_s": {
+     "value": 0.84,
+     "doc": "הבסטיארי הקסום: לווייתן הדיו: התכנון המפורט (docs/bestiary/ink_whale.md section 3)",
+     "impl": true
+    },
+    "driver": "head down, the body follows, the flukes last out",
+    "keys": {
+     "value": [
+      [
+       0.0,
+       "spyhop"
+      ],
+      [
+       0.84,
+       "dive"
+      ]
+     ],
+     "doc": "הבסטיארי הקסום: לווייתן הדיו: התכנון המפורט (docs/bestiary/ink_whale.md section 3): [time s, pose]",
+     "impl": true
+    },
+    "secondary": "a splash ring; ink drips back into the pool"
+   },
+   "recover": {
+    "dur_s": {
+     "value": 0.6,
+     "doc": "הבסטיארי הקסום: לווייתן הדיו: התכנון המפורט (docs/bestiary/ink_whale.md section 3)",
+     "impl": true
+    },
+    "driver": "back to spyhop or dive",
+    "keys": {
+     "value": [
+      [
+       0.0,
+       "any"
+      ],
+      [
+       0.6,
+       "level"
+      ]
+     ],
+     "doc": "הבסטיארי הקסום: לווייתן הדיו: התכנון המפורט (docs/bestiary/ink_whale.md section 3): [time s, pose]",
+     "impl": true
+    },
+    "secondary": "fins settle"
+   },
+   "hurt": {
+    "dur_s": {
+     "value": [
+      0.15,
+      0.4
+     ],
+     "doc": "הבסטיארי הקסום: לווייתן הדיו: התכנון המפורט (docs/bestiary/ink_whale.md section 3)",
+     "impl": true
+    },
+    "driver": "physics impulse at the point through the knockback model (dv by the poise lines) + squash: the ink dents at the hit and ripples spread over the body (InkSurface, as the ink drops); the head jerks away from the hit",
+    "keys": {
+     "value": [],
+     "doc": "הבסטיארי הקסום: לווייתן הדיו: התכנון המפורט (docs/bestiary/ink_whale.md section 3): [time s, pose]",
+     "impl": true
+    },
+    "secondary": "by strength: a dent and a splash (rock), the head knocked back and the body rippling (stagger), a hole that wells closed (bigger); by direction: ink sprays out away from the hit and stains the floor"
+   },
+   "stagger": {
+    "dur_s": {
+     "value": 0.5,
+     "doc": "הבסטיארי הקסום: לווייתן הדיו: התכנון המפורט (docs/bestiary/ink_whale.md section 3)",
+     "impl": true
+    },
+    "driver": "physics: the body wobbles like jelly (3 Hz decaying) on its hinges; it sinks 0.3 m",
+    "keys": {
+     "value": [],
+     "doc": "הבסטיארי הקסום: לווייתן הדיו: התכנון המפורט (docs/bestiary/ink_whale.md section 3): [time s, pose]",
+     "impl": true
+    },
+    "secondary": "the spout or breach in its telegraph is lost"
+   },
+   "knockdown": {
+    "dur_s": {
+     "value": 2.5,
+     "doc": "הבסטיארי הקסום: לווייתן הדיו: התכנון המפורט (docs/bestiary/ink_whale.md section 3)",
+     "impl": true
+    },
+    "driver": "physics: beached - a knockdown-tier push while it is up topples it out of the pool onto the floor on its side (gravity on, angular lock released)",
+    "keys": {
+     "value": [
+      [
+       0.0,
+       "beached"
+      ]
+     ],
+     "doc": "הבסטיארי הקסום: לווייתן הדיו: התכנון המפורט (docs/bestiary/ink_whale.md section 3): [time s, pose]",
+     "impl": true
+    },
+    "secondary": "it flops and slaps the floor; the biggest window"
+   },
+   "getup": {
+    "dur_s": {
+     "value": 1.2,
+     "doc": "הבסטיארי הקסום: לווייתן הדיו: התכנון המפורט (docs/bestiary/ink_whale.md section 3)",
+     "impl": true
+    },
+    "driver": "it flops back toward the pool and slides in",
+    "keys": {
+     "value": [
+      [
+       0.0,
+       "beached"
+      ],
+      [
+       1.2,
+       "dive"
+      ]
+     ],
+     "doc": "הבסטיארי הקסום: לווייתן הדיו: התכנון המפורט (docs/bestiary/ink_whale.md section 3): [time s, pose]",
+     "impl": true
+    },
+    "secondary": "ink smears along its path"
+   },
+   "ram_lid": {
+    "dur_s": {
+     "value": 1.2,
+     "doc": "הבסטיארי הקסום: לווייתן הדיו: התכנון המפורט (docs/bestiary/ink_whale.md section 3)",
+     "impl": true
+    },
+    "driver": "special: it rams a sealed ice lid from below - the lid bulges and a crack spreads each ram (three rams break it)",
+    "keys": {
+     "value": [
+      [
+       0.0,
+       "dive"
+      ],
+      [
+       0.6,
+       "spyhop"
+      ],
+      [
+       1.2,
+       "dive"
+      ]
+     ],
+     "doc": "הבסטיארי הקסום: לווייתן הדיו: התכנון המפורט (docs/bestiary/ink_whale.md section 3): [time s, pose]",
+     "impl": true
+    },
+    "secondary": "a muffled thud under the ice, a crack line, ink seeping into the crack"
+   },
+   "plug_blast": {
+    "dur_s": {
+     "value": 1.0,
+     "doc": "הבסטיארי הקסום: לווייתן הדיו: התכנון המפורט (docs/bestiary/ink_whale.md section 3)",
+     "impl": true
+    },
+    "driver": "special: it blows an earth plug out of a pool - the plug rises 0.3 m shaking, then shoots up and arcs toward a wizard",
+    "keys": {
+     "value": [
+      [
+       0.0,
+       "dive"
+      ],
+      [
+       1.0,
+       "spyhop"
+      ]
+     ],
+     "doc": "הבסטיארי הקסום: לווייתן הדיו: התכנון המפורט (docs/bestiary/ink_whale.md section 3): [time s, pose]",
+     "impl": true
+    },
+    "secondary": "grinding stone; the plug is a real stone body"
+   },
+   "phase_change": {
+    "dur_s": {
+     "value": 2.0,
+     "doc": "הבסטיארי הקסום: לווייתן הדיו: התכנון המפורט (docs/bestiary/ink_whale.md section 3)",
+     "impl": true
+    },
+    "driver": "keyed: cornered (one pool left) - it rises fully out of the last pool, every ink vein in the floor flares at once and it gives a long low call",
+    "keys": {
+     "value": [
+      [
+       0.0,
+       "dive"
+      ],
+      [
+       1.0,
+       "spyhop"
+      ],
+      [
+       2.0,
+       "dive"
+      ]
+     ],
+     "doc": "הבסטיארי הקסום: לווייתן הדיו: התכנון המפורט (docs/bestiary/ink_whale.md section 3): [time s, pose]",
+     "impl": true
+    },
+    "secondary": "the gilt script burns bright, then it dives"
+   },
+   "harpooned": {
+    "dur_s": {
+     "value": 1.0,
+     "doc": "הבסטיארי הקסום: לווייתן הדיו: התכנון המפורט (docs/bestiary/ink_whale.md section 3)",
+     "impl": true
+    },
+    "driver": "a solving hit while it is up: it convulses, ink spurts from the hit, it dives at once and the next breach is 1 s later",
+    "keys": {
+     "value": [
+      [
+       0.0,
+       "spyhop"
+      ],
+      [
+       1.0,
+       "dive"
+      ]
+     ],
+     "doc": "הבסטיארי הקסום: לווייתן הדיו: התכנון המפורט (docs/bestiary/ink_whale.md section 3): [time s, pose]",
+     "impl": true
+    },
+    "secondary": "a rippling shudder down the body"
+   },
+   "death": {
+    "dur_s": {
+     "value": 3.0,
+     "doc": "הבסטיארי הקסום: לווייתן הדיו: התכנון המפורט (docs/bestiary/ink_whale.md section 3)",
+     "impl": true
+    },
+    "driver": "physics: hinges go limp out of the ink; by cause",
+    "keys": {
+     "value": [],
+     "doc": "הבסטיארי הקסום: לווייתן הדיו: התכנון המפורט (docs/bestiary/ink_whale.md section 3): [time s, pose]",
+     "impl": true
+    },
+    "secondary": "by cause: harpooned (it stiffens mid-breach, loses its sheen and collapses into a wave of ink that drains into the pool, the First Letter floating), frozen (it stands as a dark ice sculpture and shatters on the next hit), dried (it cracks into flakes that crumble), drained by wear (it beaches and dries into a great stain)"
+   },
+   "flop_flight": {
+    "dur_s": {
+     "value": 1.245,
+     "doc": "הבסטיארי הקסום: לווייתן הדיו: התכנון המפורט (docs/bestiary/ink_whale.md section 4)",
+     "impl": true
+    },
+    "driver": "physics: launched at 6.5 m/s, 70 degrees; its shadow, committed at launch, races ahead and darkens",
+    "keys": {
+     "value": [
+      [
+       0.0,
+       "breach_arc"
+      ],
+      [
+       1.245,
+       "flop_reach"
+      ]
+     ],
+     "doc": "הבסטיארי הקסום: לווייתן הדיו: התכנון המפורט (docs/bestiary/ink_whale.md section 4): [time s, pose]",
+     "impl": true
+    },
+    "secondary": "ink streams off it; the gilt script blazes"
+   },
+   "lid_ram_windup": {
+    "dur_s": {
+     "value": 0.6,
+     "doc": "הבסטיארי הקסום: לווייתן הדיו: התכנון המפורט (docs/bestiary/ink_whale.md section 4)",
+     "impl": true
+    },
+    "driver": "procedural: the dark shape under the ice, the lid bulging 2 cm, a crack line growing",
+    "keys": {
+     "value": [
+      [
+       0.0,
+       "dive"
+      ],
+      [
+       0.6,
+       "dive"
+      ]
+     ],
+     "doc": "הבסטיארי הקסום: לווייתן הדיו: התכנון המפורט (docs/bestiary/ink_whale.md section 4): [time s, pose]",
+     "impl": true
+    },
+    "secondary": "a muffled thud"
+   },
+   "plug_windup": {
+    "dur_s": {
+     "value": 1.0,
+     "doc": "הבסטיארי הקסום: לווייתן הדיו: התכנון המפורט (docs/bestiary/ink_whale.md section 4)",
+     "impl": true
+    },
+    "driver": "the plug rises 0.3 m shaking (its stone body on a lift force), cracks radiating, then it points at the target",
+    "keys": {
+     "value": [
+      [
+       0.0,
+       "dive"
+      ],
+      [
+       1.0,
+       "spyhop"
+      ]
+     ],
+     "doc": "הבסטיארי הקסום: לווייתן הדיו: התכנון המפורט (docs/bestiary/ink_whale.md section 4): [time s, pose]",
+     "impl": true
+    },
+    "secondary": "grinding stone"
+   },
+   "drained": {
+    "dur_s": {
+     "value": "while ink is lost",
+     "doc": "הבסטיארי הקסום: לווייתן הדיו: התכנון המפורט (docs/bestiary/ink_whale.md section 4)",
+     "impl": true
+    },
+    "driver": "procedural: the body shortens and thins with its ink: length = 7.0 x (0.6 + 0.4 x ink share); every solving hit leaves a permanent gilt seam",
+    "keys": {
+     "value": [
+      [
+       0.0,
+       "level"
+      ]
+     ],
+     "doc": "הבסטיארי הקסום: לווייתן הדיו: התכנון המפורט (docs/bestiary/ink_whale.md section 4): [time s, pose]",
+     "impl": true
+    },
+    "secondary": "the sheen dulls a step at each 10% lost"
+   }
+  }
+ },
+ "attacks": {
+  "ink_spout": {
+   "telegraph_s": {
+    "value": 0.95,
+    "doc": "הבסטיארי הקסום: לווייתן הדיו: התכנון המפורט (docs/bestiary/ink_whale.md section 4)",
+    "impl": true
+   },
+   "read": "it rises 0.8 m in a spyhop, the blowhole flexes and the gilt script on its flank flows toward the blowhole with a rising gurgle; the aim locks 0.3 s before the jet",
+   "range_m": {
+    "value": [
+     0.0,
+     14.0
+    ],
+    "doc": "הבסטיארי הקסום: לווייתן הדיו: התכנון המפורט (docs/bestiary/ink_whale.md section 4)",
+    "impl": true
+   },
+   "area": "a jet from the blowhole at the target",
+   "active_s": {
+    "value": 0.15,
+    "doc": "הבסטיארי הקסום: לווייתן הדיו: התכנון המפורט (docs/bestiary/ink_whale.md section 4)",
+    "impl": true
+   },
+   "recover_s": {
+    "value": 0.6,
+    "doc": "הבסטיארי הקסום: לווייתן הדיו: התכנון המפורט (docs/bestiary/ink_whale.md section 4)",
+    "impl": true
+   },
+   "damage": {
+    "text": "a real water Bolt through the spell executor (power 1.25) carrying ink: on the wand arm, accuracy -0.1 for 5 s (the ink drops' rule); it stains the robe",
+    "kind": "as_spell",
+    "J": {
+     "value": 0.0,
+     "doc": "הבסטיארי הקסום: לווייתן הדיו: התכנון המפורט (docs/bestiary/ink_whale.md section 4): N s at normal",
+     "impl": true
+    }
+   },
+   "push": {
+    "kind": "as_spell",
+    "note": "a water Bolt of power 1.25: a stagger by its own momentum (water pushes more than it hurts)"
+   },
+   "counters": [
+    "ice's counter symbol within the deflect window",
+    "Ward",
+    "Wall",
+    "sidestep after the lock"
+   ],
+   "cooldown_s": {
+    "value": 4.8,
+    "doc": "הבסטיארי הקסום: לווייתן הדיו: התכנון המפורט (docs/bestiary/ink_whale.md section 4)",
+    "impl": true
+   },
+   "draw": "the inked wand arm is less accurate 5 s; the stagger cancels a stroke",
+   "phases": [
+    "roaming",
+    "cornered"
+   ],
+   "power": {
+    "value": 1.25,
+    "doc": "הבסטיארי הקסום: לווייתן הדיו: התכנון המפורט (docs/bestiary/ink_whale.md section 4)",
+    "same_as": "data/creatures/boss_ai.json#whale_shot_power"
+   },
+   "aim_lock_s": {
+    "value": 0.3,
+    "doc": "הבסטיארי הקסום: לווייתן הדיו: התכנון המפורט (docs/bestiary/ink_whale.md section 4)",
+    "impl": true
+   },
+   "ink_accuracy": {
+    "value": -0.1,
+    "doc": "הבסטיארי הקסום: לווייתן הדיו: התכנון המפורט (docs/bestiary/ink_whale.md section 4)",
+    "impl": true
+   },
+   "ink_s": {
+    "value": 5.0,
+    "doc": "הבסטיארי הקסום: לווייתן הדיו: התכנון המפורט (docs/bestiary/ink_whale.md section 4)",
+    "impl": true
+   },
+   "aim": {
+    "kind": "tracked",
+    "note": "the jet's aim freezes 0.3 s before it fires",
+    "lock_s": {
+     "value": 0.3,
+     "doc": "הבסטיארי הקסום: לווייתן הדיו: התכנון המפורט (docs/bestiary/ink_whale.md section 4): aim frozen this long before the release (not scaled by tier)",
+     "impl": true
+    }
+   },
+   "push_tier": "as_spell (a water Bolt of power 1.25: a stagger by its own momentum (water pushes more than it hurts))"
+  },
+  "breach_strike": {
+   "telegraph_s": {
+    "value": 1.0,
+    "doc": "הבסטיארי הקסום: לווייתן הדיו: התכנון המפורט (docs/bestiary/ink_whale.md section 4)",
+    "impl": true
+   },
+   "read": "the pool next to you domes and bubbles, glossy ink rings with gilt glints racing outward over its rim",
+   "range_m": {
+    "value": [
+     0.0,
+     2.2
+    ],
+    "doc": "הבסטיארי הקסום: לווייתן הדיו: התכנון המפורט (docs/bestiary/ink_whale.md section 4)",
+    "impl": true
+   },
+   "area": "everyone within 2.2 m of the pool's centre",
+   "active_s": {
+    "value": 0.6,
+    "doc": "הבסטיארי הקסום: לווייתן הדיו: התכנון המפורט (docs/bestiary/ink_whale.md section 4)",
+    "impl": true
+   },
+   "recover_s": {
+    "value": 0.8,
+    "doc": "הבסטיארי הקסום: לווייתן הדיו: התכנון המפורט (docs/bestiary/ink_whale.md section 4)",
+    "impl": true
+   },
+   "damage": {
+    "text": "it erupts out of the pool: a blast (J 50, radius 2.2 m) and its head's crush on whoever is directly over the pool (blunt J 160, capped)",
+    "kind": "blunt",
+    "J": {
+     "value": 50.0,
+     "doc": "הבסטיארי הקסום: לווייתן הדיו: התכנון המפורט (docs/bestiary/ink_whale.md section 4): N s at normal",
+     "impl": true
+    }
+   },
+   "push": {
+    "kind": "blast",
+    "J_Ns": {
+     "value": 50.0,
+     "doc": "הבסטיארי הקסום: לווייתן הדיו: התכנון המפורט (docs/bestiary/ink_whale.md section 4)",
+     "impl": true
+    },
+    "radius_m": {
+     "value": 2.2,
+     "doc": "הבסטיארי הקסום: לווייתן הדיו: התכנון המפורט (docs/bestiary/ink_whale.md section 4)",
+     "impl": true
+    }
+   },
+   "counters": [
+    "step back from the rim past 2.2 m",
+    "Ward (half)",
+    "seal the pool before it comes"
+   ],
+   "cooldown_s": {
+    "value": 6.0,
+    "doc": "הבסטיארי הקסום: לווייתן הדיו: התכנון המפורט (docs/bestiary/ink_whale.md section 4)",
+    "impl": true
+   },
+   "draw": "a fly-tier throw cancels the stroke and the charged orb: do not stand on a pool's rim to aim at it",
+   "phases": [
+    "roaming",
+    "cornered"
+   ],
+   "contact": {
+    "mass_kg": {
+     "value": 420.0,
+     "doc": "הבסטיארי הקסום: לווייתן הדיו: התכנון המפורט (docs/bestiary/ink_whale.md section 4)",
+     "impl": true
+    },
+    "speed_mps": {
+     "value": 6.0,
+     "doc": "הבסטיארי הקסום: לווייתן הדיו: התכנון המפורט (docs/bestiary/ink_whale.md section 4)",
+     "impl": true
+    },
+    "effective_rule": "capped",
+    "J_Ns": {
+     "value": 160.0,
+     "doc": "הבסטיארי הקסום: לווייתן הדיו: התכנון המפורט (docs/bestiary/ink_whale.md section 4): capped (see cap_note)",
+     "impl": true
+    },
+    "raw_J_Ns": {
+     "value": 343.0,
+     "doc": "הבסטיארי הקסום: לווייתן הדיו: התכנון המפורט (docs/bestiary/ink_whale.md section 4): (1 + 0.1) mu v if it were rigid",
+     "impl": true
+    },
+    "note": "the 420 kg head rises out of the pool at 6 m/s",
+    "cap_note": "ink yields: the head squashes on contact (InkSurface, restitution 0, a 0.12 s contact), so a wizard directly over the pool takes a capped 160 N s (fly; the model's 8 m/s cap on top) rather than a rigid 343; the 50 N s blast is the splash round it"
+   },
+   "aim": {
+    "kind": "committed",
+    "note": "the pool is chosen when the dome starts",
+    "lock_s": {
+     "value": 1.0,
+     "doc": "הבסטיארי הקסום: לווייתן הדיו: התכנון המפורט (docs/bestiary/ink_whale.md section 4): aim frozen this long before the release (not scaled by tier)",
+     "impl": true
+    }
+   },
+   "push_tier": "fly (J 50 N s at the centre, falling off to 0 at 2.2 m: dv 5.90 m/s)"
+  },
+  "belly_flop": {
+   "telegraph_s": {
+    "value": 1.85,
+    "doc": "הבסטיארי הקסום: לווייתן הדיו: התכנון המפורט (docs/bestiary/ink_whale.md section 4): the lean in the pool (0.6 s) plus the flight (1.245 s, 2 v0 sin(theta) / g)",
+    "impl": true
+   },
+   "read": "the last pool domes and it leans back in it (0.6 s), then it launches up and forward: its shadow, committed at launch, races ahead and darkens on the floor 0.5-6.5 m from the rim while it is in the air (1.25 s)",
+   "range_m": {
+    "value": [
+     0.0,
+     7.0
+    ],
+    "doc": "הבסטיארי הקסום: לווייתן הדיו: התכנון המפורט (docs/bestiary/ink_whale.md section 4)",
+    "impl": true
+   },
+   "area": "its body's footprint, 6 x 2 m ahead of the pool",
+   "active_s": {
+    "value": 0.15,
+    "doc": "הבסטיארי הקסום: לווייתן הדיו: התכנון המפורט (docs/bestiary/ink_whale.md section 4): the landing",
+    "impl": true
+   },
+   "recover_s": {
+    "value": 2.0,
+    "doc": "הבסטיארי הקסום: לווייתן הדיו: התכנון המפורט (docs/bestiary/ink_whale.md section 4)",
+    "impl": true
+   },
+   "damage": {
+    "text": "1600 kg of ink lands: a blast along the footprint (J 45, radius 3.0 m from its line) and the crush on anyone under it (J 160, capped); it then lies 2 s on the floor and slides back",
+    "kind": "blunt",
+    "J": {
+     "value": 45.0,
+     "doc": "הבסטיארי הקסום: לווייתן הדיו: התכנון המפורט (docs/bestiary/ink_whale.md section 4): N s at normal",
+     "impl": true
+    }
+   },
+   "push": {
+    "kind": "blast",
+    "J_Ns": {
+     "value": 45.0,
+     "doc": "הבסטיארי הקסום: לווייתן הדיו: התכנון המפורט (docs/bestiary/ink_whale.md section 4)",
+     "impl": true
+    },
+    "radius_m": {
+     "value": 3.0,
+     "doc": "הבסטיארי הקסום: לווייתן הדיו: התכנון המפורט (docs/bestiary/ink_whale.md section 4)",
+     "impl": true
+    }
+   },
+   "counters": [
+    "leave the shadow sideways",
+    "Ward (half)"
+   ],
+   "cooldown_s": {
+    "value": 9.0,
+    "doc": "הבסטיארי הקסום: לווייתן הדיו: התכנון המפורט (docs/bestiary/ink_whale.md section 4)",
+    "impl": true
+   },
+   "draw": "a fly-tier throw cancels everything; the 2 s on the floor after is the best window for a solving hit",
+   "phases": [
+    "cornered"
+   ],
+   "contact": {
+    "mass_kg": {
+     "value": 1600.0,
+     "doc": "הבסטיארי הקסום: לווייתן הדיו: התכנון המפורט (docs/bestiary/ink_whale.md section 4)",
+     "impl": true
+    },
+    "speed_mps": {
+     "value": 6.11,
+     "doc": "הבסטיארי הקסום: לווייתן הדיו: התכנון המפורט (docs/bestiary/ink_whale.md section 4)",
+     "impl": true
+    },
+    "effective_rule": "capped",
+    "J_Ns": {
+     "value": 160.0,
+     "doc": "הבסטיארי הקסום: לווייתן הדיו: התכנון המפורט (docs/bestiary/ink_whale.md section 4): capped (see cap_note)",
+     "impl": true
+    },
+    "raw_J_Ns": {
+     "value": 384.3,
+     "doc": "הבסטיארי הקסום: לווייתן הדיו: התכנון המפורט (docs/bestiary/ink_whale.md section 4): (1 + 0.1) mu v if it were rigid",
+     "impl": true
+    },
+    "note": "1600 kg lands at 6.1 m/s down",
+    "cap_note": "ink yields over its whole underside (restitution 0); a wizard under the body takes a capped 160 N s crush (fly, the model's cap on top); the 45 N s blast is the wave round the footprint"
+   },
+   "ballistics": {
+    "launch_mps": {
+     "value": 6.5,
+     "doc": "הבסטיארי הקסום: לווייתן הדיו: התכנון המפורט (docs/bestiary/ink_whale.md section 4)",
+     "impl": true
+    },
+    "launch_deg": {
+     "value": 70.0,
+     "doc": "הבסטיארי הקסום: לווייתן הדיו: התכנון המפורט (docs/bestiary/ink_whale.md section 4)",
+     "impl": true
+    },
+    "flight_s": {
+     "value": 1.245,
+     "doc": "הבסטיארי הקסום: לווייתן הדיו: התכנון המפורט (docs/bestiary/ink_whale.md section 4): 2 v0 sin(theta) / g",
+     "impl": true
+    },
+    "centre_travel_m": {
+     "value": 2.77,
+     "doc": "הבסטיארי הקסום: לווייתן הדיו: התכנון המפורט (docs/bestiary/ink_whale.md section 4): v0^2 sin(2 theta) / g",
+     "impl": true
+    },
+    "footprint": "its 7 m body falls forward as it lands: a 6 x 2 m footprint from 0.5 to 6.5 m past the rim, fixed at launch"
+   },
+   "aim": {
+    "kind": "committed",
+    "note": "the direction is chosen at the lean; the landing is fixed by physics at launch",
+    "lock_s": {
+     "value": 1.85,
+     "doc": "הבסטיארי הקסום: לווייתן הדיו: התכנון המפורט (docs/bestiary/ink_whale.md section 4): aim frozen this long before the release (not scaled by tier)",
+     "impl": true
+    }
+   },
+   "push_tier": "fly (J 45 N s at the centre, falling off to 0 at 3.0 m: dv 5.31 m/s)"
+  },
+  "tail_slap": {
+   "telegraph_s": {
+    "value": 0.7,
+    "doc": "הבסטיארי הקסום: לווייתן הדיו: התכנון המפורט (docs/bestiary/ink_whale.md section 4)",
+    "impl": true
+   },
+   "read": "the flukes rise out of a wall pool and cock back, ink dripping on the floor under them",
+   "range_m": {
+    "value": [
+     0.0,
+     3.0
+    ],
+    "doc": "הבסטיארי הקסום: לווייתן הדיו: התכנון המפורט (docs/bestiary/ink_whale.md section 4)",
+    "impl": true
+   },
+   "area": "a 120 degree arc in front of the wall pool at 0.5-2 m height, to 3.0 m from the wall (only the flukes come out)",
+   "active_s": {
+    "value": 0.8,
+    "doc": "הבסטיארי הקסום: לווייתן הדיו: התכנון המפורט (docs/bestiary/ink_whale.md section 4): 1.8 rad at a mean 2.3 rad/s (rig: flukes)",
+    "impl": true
+   },
+   "recover_s": {
+    "value": 0.8,
+    "doc": "הבסטיארי הקסום: לווייתן הדיו: התכנון המפורט (docs/bestiary/ink_whale.md section 4)",
+    "impl": true
+   },
+   "damage": {
+    "text": "the flukes sweep across: blunt J 98 where they meet (contact rule)",
+    "kind": "blunt",
+    "J": {
+     "value": 98.2,
+     "doc": "הבסטיארי הקסום: לווייתן הדיו: התכנון המפורט (docs/bestiary/ink_whale.md section 4): N s at normal",
+     "impl": true
+    }
+   },
+   "push": {
+    "kind": "point",
+    "J_Ns": {
+     "value": 98.2,
+     "doc": "הבסטיארי הקסום: לווייתן הדיו: התכנון המפורט (docs/bestiary/ink_whale.md section 4)",
+     "impl": true
+    }
+   },
+   "counters": [
+    "step out of the arc",
+    "Ward",
+    "cut the flukes in the recover (blades, great earth or ice)"
+   ],
+   "cooldown_s": {
+    "value": 6.0,
+    "doc": "הבסטיארי הקסום: לווייתן הדיו: התכנון המפורט (docs/bestiary/ink_whale.md section 4)",
+    "impl": true
+   },
+   "draw": "the stagger cancels a stroke",
+   "phases": [
+    "roaming",
+    "cornered"
+   ],
+   "contact": {
+    "mass_kg": {
+     "value": 71.11,
+     "doc": "הבסטיארי הקסום: לווייתן הדיו: התכנון המפורט (docs/bestiary/ink_whale.md section 4): effective mass at the contact point",
+     "impl": true
+    },
+    "speed_mps": {
+     "value": 2.76,
+     "doc": "הבסטיארי הקסום: לווייתן הדיו: התכנון המפורט (docs/bestiary/ink_whale.md section 4)",
+     "impl": true
+    },
+    "effective_rule": "effective_mass",
+    "restitution": {
+     "value": 0.1,
+     "doc": "הבסטיארי הקסום: לווייתן הדיו: התכנון המפורט (docs/bestiary/ink_whale.md section 4)",
+     "impl": true
+    },
+    "J_Ns": {
+     "value": 98.2,
+     "doc": "הבסטיארי הקסום: לווייתן הדיו: התכנון המפורט (docs/bestiary/ink_whale.md section 4): (1 + e) mu v",
+     "impl": true
+    },
+    "note": "the flukes (120 kg, I = 102 kg m^2 about the body_3 hinge) meet the wizard 1.2 m out at the strike's mean 2.3 rad/s"
+   },
+   "aim": {
+    "kind": "self_area",
+    "note": "an arc in front of its wall pool"
+   },
+   "push_tier": "knockdown (J 98 N s point: dv 3.31 m/s)"
+  },
+  "ink_rain": {
+   "telegraph_s": {
+    "value": 0.6,
+    "doc": "הבסטיארי הקסום: לווייתן הדיו: התכנון המפורט (docs/bestiary/ink_whale.md section 4)",
+    "impl": true
+   },
+   "read": "the blowhole puffs a tall black column that arcs over; where it will fall, the drops' shadows freckle the floor and gilt glints fall first (5 m across)",
+   "range_m": {
+    "value": [
+     3.0,
+     12.0
+    ],
+    "doc": "הבסטיארי הקסום: לווייתן הדיו: התכנון המפורט (docs/bestiary/ink_whale.md section 4)",
+    "impl": true
+   },
+   "area": "a 5 m circle",
+   "active_s": {
+    "value": 1.0,
+    "doc": "הבסטיארי הקסום: לווייתן הדיו: התכנון המפורט (docs/bestiary/ink_whale.md section 4)",
+    "impl": true
+   },
+   "recover_s": {
+    "value": 0.5,
+    "doc": "הבסטיארי הקסום: לווייתן הדיו: התכנון המפורט (docs/bestiary/ink_whale.md section 4)",
+    "impl": true
+   },
+   "damage": {
+    "text": "a rain of ink drops: the wand line stained (accuracy -0.1 for 5 s, the ink drops' rule) and the floor stained slick (it slides feet)",
+    "kind": "splash",
+    "J": {
+     "value": 0.5,
+     "doc": "הבסטיארי הקסום: לווייתן הדיו: התכנון המפורט (docs/bestiary/ink_whale.md section 4): N s at normal",
+     "impl": true
+    }
+   },
+   "push": {
+    "kind": "none",
+    "note": "drops do not push"
+   },
+   "counters": [
+    "leave the freckled circle",
+    "Ward over the wand hand",
+    "water washes the stain"
+   ],
+   "cooldown_s": {
+    "value": 8.0,
+    "doc": "הבסטיארי הקסום: לווייתן הדיו: התכנון המפורט (docs/bestiary/ink_whale.md section 4)",
+    "impl": true
+   },
+   "draw": "the inked line is the disruption: draw after it passes",
+   "phases": [
+    "cornered"
+   ],
+   "aim": {
+    "kind": "committed",
+    "note": "the circle is fixed when the column leaves the blowhole",
+    "lock_s": {
+     "value": 0.6,
+     "doc": "הבסטיארי הקסום: לווייתן הדיו: התכנון המפורט (docs/bestiary/ink_whale.md section 4): aim frozen this long before the release (not scaled by tier)",
+     "impl": true
+    }
+   },
+   "push_tier": "none (drops do not push)"
+  },
+  "undertow": {
+   "telegraph_s": {
+    "value": 0.6,
+    "doc": "הבסטיארי הקסום: לווייתן הדיו: התכנון המפורט (docs/bestiary/ink_whale.md section 4)",
+    "impl": true
+   },
+   "read": "the pool's surface spins into a whirlpool with a draining gurgle",
+   "range_m": {
+    "value": [
+     0.0,
+     3.0
+    ],
+    "doc": "הבסטיארי הקסום: לווייתן הדיו: התכנון המפורט (docs/bestiary/ink_whale.md section 4)",
+    "impl": true
+   },
+   "area": "a pull toward the pool's centre, 3 m round",
+   "active_s": {
+    "value": 1.2,
+    "doc": "הבסטיארי הקסום: לווייתן הדיו: התכנון המפורט (docs/bestiary/ink_whale.md section 4)",
+    "impl": true
+   },
+   "recover_s": {
+    "value": 0.4,
+    "doc": "הבסטיארי הקסום: לווייתן הדיו: התכנון המפורט (docs/bestiary/ink_whale.md section 4)",
+    "impl": true
+   },
+   "damage": {
+    "text": "no hit: a pull of 4 m/s2 for 1.2 s; a wizard pulled into the pool sinks to the knees in ink (rooted 1 s, robe soaked black)",
+    "kind": "none",
+    "J": {
+     "value": 0.0,
+     "doc": "הבסטיארי הקסום: לווייתן הדיו: התכנון המפורט (docs/bestiary/ink_whale.md section 4): N s at normal",
+     "impl": true
+    }
+   },
+   "push": {
+    "kind": "none",
+    "note": "a pull force, not a blow"
+   },
+   "counters": [
+    "step away from the rim",
+    "jump",
+    "hold onto cover"
+   ],
+   "cooldown_s": {
+    "value": 7.0,
+    "doc": "הבסטיארי הקסום: לווייתן הדיו: התכנון המפורט (docs/bestiary/ink_whale.md section 4)",
+    "impl": true
+   },
+   "draw": "rooted, you can still draw and fire; no breach can start at that pool until 0.6 s after the root ends (hold rule)",
+   "phases": [
+    "roaming",
+    "cornered"
+   ],
+   "pull_mps2": {
+    "value": 4.0,
+    "doc": "הבסטיארי הקסום: לווייתן הדיו: התכנון המפורט (docs/bestiary/ink_whale.md section 4)",
+    "impl": true
+   },
+   "rooted_s": {
+    "value": 1.0,
+    "doc": "הבסטיארי הקסום: לווייתן הדיו: התכנון המפורט (docs/bestiary/ink_whale.md section 4)",
+    "impl": true
+   },
+   "holds": {
+    "kind": "root",
+    "s": {
+     "value": 1.0,
+     "doc": "הבסטיארי הקסום: לווייתן הדיו: התכנון המפורט (docs/bestiary/ink_whale.md section 4)",
+     "impl": true
+    },
+    "release": "the root's end (1 s), or at once when any dome starts at that pool"
+   },
+   "aim": {
+    "kind": "self_area",
+    "note": "a pull toward its own pool"
+   },
+   "push_tier": "none (a pull force, not a blow)"
+  },
+  "splash_brood": {
+   "telegraph_s": {
+    "value": 0.95,
+    "doc": "הבסטיארי הקסום: לווייתן הדיו: התכנון המפורט (docs/bestiary/ink_whale.md section 4)",
+    "impl": true
+   },
+   "read": "the same breach tell; the gilt script flickers on the splash crown as droplets with golden lines fall out of it",
+   "range_m": {
+    "value": [
+     0.0,
+     4.0
+    ],
+    "doc": "הבסטיארי הקסום: לווייתן הדיו: התכנון המפורט (docs/bestiary/ink_whale.md section 4)",
+    "impl": true
+   },
+   "area": "2 ink drops land around the pool",
+   "active_s": {
+    "value": 0.6,
+    "doc": "הבסטיארי הקסום: לווייתן הדיו: התכנון המפורט (docs/bestiary/ink_whale.md section 4)",
+    "impl": true
+   },
+   "recover_s": {
+    "value": 0.5,
+    "doc": "הבסטיארי הקסום: לווייתן הדיו: התכנון המפורט (docs/bestiary/ink_whale.md section 4)",
+    "impl": true
+   },
+   "damage": {
+    "text": "spawns 2 ink drops (the chapter 1 creature, cap 6 from it) that seek the nearest wizard",
+    "kind": "none",
+    "J": {
+     "value": 0.0,
+     "doc": "הבסטיארי הקסום: לווייתן הדיו: התכנון המפורט (docs/bestiary/ink_whale.md section 4): N s at normal",
+     "impl": true
+    }
+   },
+   "push": {
+    "kind": "none",
+    "note": "no hit: it spawns creatures"
+   },
+   "counters": [
+    "fire dries them, a Burst scatters them (chapter 1's lessons)"
+   ],
+   "cooldown_s": {
+    "value": 9.0,
+    "doc": "הבסטיארי הקסום: לווייתן הדיו: התכנון המפורט (docs/bestiary/ink_whale.md section 4)",
+    "impl": true
+   },
+   "draw": "the drops stain the wand line as in chapter 1",
+   "phases": [
+    "cornered"
+   ],
+   "drops": {
+    "value": 2,
+    "doc": "הבסטיארי הקסום: לווייתן הדיו: התכנון המפורט (docs/bestiary/ink_whale.md section 4)",
+    "impl": true
+   },
+   "cap": {
+    "value": 6,
+    "doc": "הבסטיארי הקסום: לווייתן הדיו: התכנון המפורט (docs/bestiary/ink_whale.md section 4)",
+    "impl": true
+   },
+   "aim": {
+    "kind": "none",
+    "note": "it spawns creatures"
+   },
+   "push_tier": "none (no hit: it spawns creatures)"
+  },
+  "plug_blast": {
+   "telegraph_s": {
+    "value": 1.0,
+    "doc": "הבסטיארי הקסום: לווייתן הדיו: התכנון המפורט (docs/bestiary/ink_whale.md section 4)",
+    "impl": true
+   },
+   "read": "the earth plug in a sealed pool rises 0.3 m, shaking and grinding, cracks radiating from it, then it points at you",
+   "range_m": {
+    "value": [
+     0.0,
+     12.0
+    ],
+    "doc": "הבסטיארי הקסום: לווייתן הדיו: התכנון המפורט (docs/bestiary/ink_whale.md section 4)",
+    "impl": true
+   },
+   "area": "the 5 kg stone plug on an arc at the wizard nearest the pool",
+   "active_s": {
+    "value": 0.2,
+    "doc": "הבסטיארי הקסום: לווייתן הדיו: התכנון המפורט (docs/bestiary/ink_whale.md section 4)",
+    "impl": true
+   },
+   "recover_s": {
+    "value": 0.6,
+    "doc": "הבסטיארי הקסום: לווייתן הדיו: התכנון המפורט (docs/bestiary/ink_whale.md section 4)",
+    "impl": true
+   },
+   "damage": {
+    "text": "the plug is a real 5 kg stone at 8 m/s: blunt J 40 (light body m v); it lodges or bounces by the solid-matter rule; the pool is open again",
+    "kind": "blunt",
+    "J": {
+     "value": 40.0,
+     "doc": "הבסטיארי הקסום: לווייתן הדיו: התכנון המפורט (docs/bestiary/ink_whale.md section 4): N s at normal",
+     "impl": true
+    }
+   },
+   "push": {
+    "kind": "point",
+    "J_Ns": {
+     "value": 40.0,
+     "doc": "הבסטיארי הקסום: לווייתן הדיו: התכנון המפורט (docs/bestiary/ink_whale.md section 4)",
+     "impl": true
+    }
+   },
+   "counters": [
+    "step aside after the lock (0.4 s)",
+    "Ward",
+    "Wall",
+    "an earth Bolt on the rising plug drives it back (the blast fails and the plug holds)"
+   ],
+   "cooldown_s": {
+    "value": 8.0,
+    "doc": "הבסטיארי הקסום: לווייתן הדיו: התכנון המפורט (docs/bestiary/ink_whale.md section 4)",
+    "impl": true
+   },
+   "draw": "a stagger cancels a stroke: do not draw beside a shaking plug",
+   "phases": [
+    "roaming",
+    "cornered"
+   ],
+   "aim": {
+    "kind": "tracked",
+    "note": "it points at the nearest wizard and freezes 0.4 s before it flies",
+    "lock_s": {
+     "value": 0.4,
+     "doc": "הבסטיארי הקסום: לווייתן הדיו: התכנון המפורט (docs/bestiary/ink_whale.md section 4): aim frozen this long before the release (not scaled by tier)",
+     "impl": true
+    }
+   },
+   "contact": {
+    "mass_kg": {
+     "value": 5.0,
+     "doc": "הבסטיארי הקסום: לווייתן הדיו: התכנון המפורט (docs/bestiary/ink_whale.md section 4)",
+     "impl": true
+    },
+    "speed_mps": {
+     "value": 8.0,
+     "doc": "הבסטיארי הקסום: לווייתן הדיו: התכנון המפורט (docs/bestiary/ink_whale.md section 4)",
+     "impl": true
+    },
+    "effective_rule": "mv",
+    "J_Ns": {
+     "value": 40.0,
+     "doc": "הבסטיארי הקסום: לווייתן הדיו: התכנון המפורט (docs/bestiary/ink_whale.md section 4)",
+     "impl": true
+    },
+    "note": "a light stone: J = m v"
+   },
+   "push_tier": "stagger (J 40 N s point: dv 1.35 m/s)"
+  },
+  "lid_ram": {
+   "telegraph_s": {
+    "value": 0.6,
+    "doc": "הבסטיארי הקסום: לווייתן הדיו: התכנון המפורט (docs/bestiary/ink_whale.md section 4)",
+    "impl": true
+   },
+   "read": "a dark shape glides under the ice lid, a muffled thud, the lid bulges 2 cm and a crack line grows across it",
+   "range_m": {
+    "value": [
+     0.0,
+     1.35
+    ],
+    "doc": "הבסטיארי הקסום: לווייתן הדיו: התכנון המפורט (docs/bestiary/ink_whale.md section 4)",
+    "impl": true
+   },
+   "area": "anyone standing on the sealed lid",
+   "active_s": {
+    "value": 0.15,
+    "doc": "הבסטיארי הקסום: לווייתן הדיו: התכנון המפורט (docs/bestiary/ink_whale.md section 4)",
+    "impl": true
+   },
+   "recover_s": {
+    "value": 1.05,
+    "doc": "הבסטיארי הקסום: לווייתן הדיו: התכנון המפורט (docs/bestiary/ink_whale.md section 4)",
+    "impl": true
+   },
+   "damage": {
+    "text": "the lid heaves under his feet: J 63 up (contact rule); on the third ram the lid breaks and a wizard on it drops knee-deep into the ink (not rooted: he wades out at half speed)",
+    "kind": "blunt",
+    "J": {
+     "value": 62.9,
+     "doc": "הבסטיארי הקסום: לווייתן הדיו: התכנון המפורט (docs/bestiary/ink_whale.md section 4): N s at normal",
+     "impl": true
+    }
+   },
+   "push": {
+    "kind": "point",
+    "J_Ns": {
+     "value": 62.9,
+     "doc": "הבסטיארי הקסום: לווייתן הדיו: התכנון המפורט (docs/bestiary/ink_whale.md section 4)",
+     "impl": true
+    }
+   },
+   "counters": [
+    "step off a bulging lid",
+    "frost it again (a fresh lid needs three new rams)",
+    "jump as it bulges"
+   ],
+   "cooldown_s": {
+    "value": 4.8,
+    "doc": "הבסטיארי הקסום: לווייתן הדיו: התכנון המפורט (docs/bestiary/ink_whale.md section 4)",
+    "impl": true
+   },
+   "draw": "a stagger cancels a stroke: do not stand on a sealed pool to draw",
+   "phases": [
+    "roaming",
+    "cornered"
+   ],
+   "aim": {
+    "kind": "self_area",
+    "note": "its own lid"
+   },
+   "contact": {
+    "mass_kg": {
+     "value": 1575.0,
+     "doc": "הבסטיארי הקסום: לווייתן הדיו: התכנון המפורט (docs/bestiary/ink_whale.md section 4): effective mass at the contact point",
+     "impl": true
+    },
+    "speed_mps": {
+     "value": 1.0,
+     "doc": "הבסטיארי הקסום: לווייתן הדיו: התכנון המפורט (docs/bestiary/ink_whale.md section 4)",
+     "impl": true
+    },
+    "effective_rule": "effective_mass",
+    "restitution": {
+     "value": 0.1,
+     "doc": "הבסטיארי הקסום: לווייתן הדיו: התכנון המפורט (docs/bestiary/ink_whale.md section 4)",
+     "impl": true
+    },
+    "J_Ns": {
+     "value": 62.9,
+     "doc": "הבסטיארי הקסום: לווייתן הדיו: התכנון המפורט (docs/bestiary/ink_whale.md section 4): (1 + e) mu v",
+     "impl": true
+    },
+    "note": "the ice lid (1.6 m wide, 0.3 m thick, 1,575 kg) heaves up 0.15 m at 1.0 m/s under a wizard standing on it"
+   },
+   "push_tier": "stagger (J 63 N s point: dv 2.12 m/s)"
+  }
+ },
+ "mechanic": {
+  "disrupts": "timing and the aim phase: it is only hittable while it is up, so the player must draw early, hold the charged spell at the wand tip (it fires itself after 1.5 s) and release at the breach; and where you stand (pools, rims, the shadow)",
+  "beat": "seal pools with ice or fire (earth plugs too, but it can blow them out) until one is left, read its wake under the floor, wait at the last pool (not on the rim), draw when the pool domes and release as it rises",
+  "pools": {
+   "value": [
+    3,
+    3,
+    3,
+    4
+   ],
+   "doc": "הבסטיארי הקסום: לווייתן הדיו: התכנון המפורט (docs/bestiary/ink_whale.md section 5): open pools at the start: trials, easy, normal, hard (two floor and one wall blot; hard adds a floor blot)",
+   "impl": true
+  },
+  "seal": {
+   "ice": "a frost hit on a pool freezes an ice lid: it holds, but the whale rams it from below (ram_lid) and three rams break it unless it is frosted again",
+   "fire": "fire held on a pool 2 s (a Beam, or two Bolts within 2 s) dries it to a crust: permanent",
+   "earth": "an earth Bolt plugs the pool with a stone: permanent once, but the whale can blow it out (plug_blast) and the pool is open again; a second plug holds",
+   "necromancy": "a raised ink drop (a severed fin, a brood drop) sent into a pool clogs it: a temporary seal for 6 s that it rams out in one ram",
+   "life": "life on a pool grows a living lid of roots and lily pads: a weak seal (4 s) that domes visibly 0.4 s before the ink would when it comes (an extra tell)"
+  },
+  "rams_to_break": {
+   "value": 3,
+   "doc": "הבסטיארי הקסום: לווייתן הדיו: התכנון המפורט (docs/bestiary/ink_whale.md section 5)",
+   "impl": true
+  },
+  "fire_seal_s": {
+   "value": 2.0,
+   "doc": "הבסטיארי הקסום: לווייתן הדיו: התכנון המפורט (docs/bestiary/ink_whale.md section 5)",
+   "impl": true
+  },
+  "orb_autofire_s": {
+   "value": 1.5,
+   "doc": "הבסטיארי הקסום: לווייתן הדיו: התכנון המפורט (docs/bestiary/ink_whale.md section 5): draw-then-aim: a charged spell held at the wand tip fires itself after this (task: draw-then-aim)",
+   "impl": true
+  },
+  "breach_tell_s": {
+   "value": 1.2,
+   "doc": "הבסטיארי הקסום: לווייתן הדיו: התכנון המפורט (docs/bestiary/ink_whale.md section 5): from the dome's first swell to the head out of the ink: the window to draw",
+   "impl": true
+  },
+  "undertow_rule": "a wizard rooted by the undertow is released the moment any dome starts at that pool, and no breach windup there may start until 0.6 s after the root ends (critique 4)",
+  "ink_visible": "the ink it loses is visible: the body shortens and thins (7.0 m at full ink, 5.6 m at half: length = 7.0 x (0.6 + 0.4 x share)) and every solving hit leaves a permanent gilt seam across it, so the fight's progress reads without a health bar"
+ },
+ "boss": {
+  "phases": [
+   {
+    "id": "roaming",
+    "enter": "the intro ends",
+    "attacks": [
+     "ink_spout",
+     "breach_strike",
+     "tail_slap",
+     "undertow",
+     "plug_blast",
+     "lid_ram"
+    ],
+    "cadence": "one surfacing per interval (4.8 s) at a seeded open pool weighted away from the last and toward the target; between, it swims (the wake)",
+    "change": "it rams ice lids and blows out plugs between surfacings (one per 2 intervals)"
+   },
+   {
+    "id": "cornered",
+    "enter": "one pool is left open",
+    "attacks": [
+     "ink_spout",
+     "breach_strike",
+     "belly_flop",
+     "tail_slap",
+     "ink_rain",
+     "undertow",
+     "splash_brood",
+     "plug_blast",
+     "lid_ram"
+    ],
+    "cadence": "it must surface at the last pool: every 4.0 s, exposed 1.6 s each time (spyhop 2.0 s when it spouts)",
+    "change": "solving hits count; after each one it tries to re-open a sealed pool (rams the nearest ice lid, blows a plug); fire crusts it cannot open"
+   }
+  ],
+  "solving_hits": {
+   "value": [
+    1,
+    2,
+    3,
+    3
+   ],
+   "doc": "הבסטיארי הקסום: לווייתן הדיו: התכנון המפורט (docs/bestiary/ink_whale.md section 5): hits on the whale while it is up at the last pool: trials, easy, normal, hard",
+   "impl": true
+  },
+  "cornered_interval_s": {
+   "value": 4.0,
+   "doc": "הבסטיארי הקסום: לווייתן הדיו: התכנון המפורט (docs/bestiary/ink_whale.md section 5)",
+   "impl": true
+  },
+  "exposed_s": {
+   "value": 1.6,
+   "doc": "הבסטיארי הקסום: לווייתן הדיו: התכנון המפורט (docs/bestiary/ink_whale.md section 5)",
+   "impl": true
+  },
+  "puzzle": "DESIGN: 'it rises from ink blots; seal blots with ice or fire until one opening is left, and wait for it there'. Kept: ice and fire seal, the last opening is where you win; new: ice lids can be rammed open and earth plugs blown out (fire is permanent but slow), solving hits by tier while it is cornered, its wake under the floor shows where it goes (today it is hidden)",
+  "guarded": "while two or more pools are open the whale is guarded (a hit chips 30% of the blow, never below 75% of its parts): the answer is sealing; drained ink is exempt",
+  "wear": "players vs bots: every hit while it is up splashes ink away; drained ink is exempt from the guard floor (the guard limits damage to its parts, never the ink it loses); the body visibly shortens and each solving hit leaves a gilt seam; at 50% of its ink it is drained - it cannot dive, beaches on the floor and every hit counts; a beaching (knockdown) while two pools are open is also a solving hit (once per 10 s)",
+  "drained_share": {
+   "value": 0.5,
+   "doc": "הבסטיארי הקסום: לווייתן הדיו: התכנון המפורט (docs/bestiary/ink_whale.md section 5)",
+   "impl": true
+  },
+  "enrage": "40 s cornered without a solving hit: it bursts the oldest ice lid or plug open (never a fire crust) and returns to roaming for one surfacing; every telegraph stays at full length (enrage never shortens one)",
+  "enrage_s": {
+   "value": 40.0,
+   "doc": "הבסטיארי הקסום: לווייתן הדיו: התכנון המפורט (docs/bestiary/ink_whale.md section 5)",
+   "impl": true
+  },
+  "end": "the tier's solving hits, or drained by wear",
+  "intro": "every ink vein in the floor pulses, the first pool boils, a fluke slaps the surface, then the head rises and looks at the wizard (3.4 s)",
+  "defeat": "the last hit: it stiffens mid-breach, its gilt script goes out from tail to head, it collapses into a wave of ink that drains into the pool and leaves the First Letter floating",
+  "core": {
+   "name": "First Letter",
+   "school": "water",
+   "trait": "Diving water: a water Bolt aimed at the floor dives under it and surfaces at the aim point up to 4 m on (a ripple marks its path for the foe), passing under one Wall or piece of cover. The name enters i18n/creatures with the core system (design only here).",
+   "dive_m": {
+    "value": 4.0,
+    "doc": "הבסטיארי הקסום: לווייתן הדיו: התכנון המפורט (docs/bestiary/ink_whale.md section 5)",
+    "impl": true
+   }
+  },
+  "guard": {
+   "chip": {
+    "value": 0.3,
+    "doc": "הבסטיארי הקסום: לווייתן הדיו: התכנון המפורט (docs/bestiary/ink_whale.md section 5)",
+    "impl": true
+   },
+   "floor": {
+    "value": 0.75,
+    "doc": "הבסטיארי הקסום: לווייתן הדיו: התכנון המפורט (docs/bestiary/ink_whale.md section 5)",
+    "impl": true
+   },
+   "applies": "its parts while two or more pools are open; the ink it loses is never guarded"
+  },
+  "wear_threshold": {
+   "what": "its ink drained",
+   "share": {
+    "value": 0.5,
+    "doc": "הבסטיארי הקסום: לווייתן הדיו: התכנון המפורט (docs/bestiary/ink_whale.md section 5)",
+    "impl": true
+   },
+   "exempt_from_guard": true,
+   "why": "the drained share (50%) is past the 75% floor, so the ink is exempt from the guard (round 1 made it unreachable: critique 8)"
+  },
+  "enrage_k": {
+   "telegraph_k": {
+    "value": 1.0,
+    "doc": "הבסטיארי הקסום: לווייתן הדיו: התכנון המפורט (docs/bestiary/ink_whale.md section 5): enrage never shortens a telegraph",
+    "impl": true
+   },
+   "cooldown_k": {
+    "value": 1.0,
+    "doc": "הבסטיארי הקסום: לווייתן הדיו: התכנון המפורט (docs/bestiary/ink_whale.md section 5): it only reopens a seal",
+    "impl": true
+   }
+  }
+ },
+ "schools": {
+  "fire": {
+   "state": "drying",
+   "effect": "Fire held 2 s on a pool dries it to a permanent crust (a seal). On the whale: dries the struck ink (it flakes, x1.3 voxel loss) and its fins stiffen 3 s; a final fire hit kills it 'dried'",
+   "kill": "yes: seals pools; solving hits when cornered",
+   "dry_k": {
+    "value": 1.3,
+    "doc": "הבסטיארי הקסום: לווייתן הדיו: התכנון המפורט (docs/bestiary/ink_whale.md section 5)",
+    "impl": true
+   }
+  },
+  "water": {
+   "state": "diluted",
+   "effect": "Water dilutes ink: on the whale it washes ink away (x1.2 voxel loss, the wear path) and makes its spout weaker for 4 s (power x0.8); on a pool it widens it 0.3 m: never a seal",
+   "kill": "only by wear",
+   "dilute_s": {
+    "value": 4.0,
+    "doc": "הבסטיארי הקסום: לווייתן הדיו: התכנון המפורט (docs/bestiary/ink_whale.md section 5)",
+    "impl": true
+   }
+  },
+  "earth": {
+   "state": "-",
+   "effect": "An earth Bolt plugs a pool with a stone (a seal it can blow out once). On the whale: full blunt (a deep dent); a great earth bolt on the flukes in the tail recover cuts them",
+   "kill": "yes: seals; solving hits"
+  },
+  "air": {
+   "state": "-",
+   "effect": "Air blows its ink rain back (the speckle moves 3 m) and scatters its brood drops; a gust on a pool ripples it (no seal)",
+   "kill": "no"
+  },
+  "ice": {
+   "state": "frozen",
+   "effect": "Frost on a pool freezes a lid (a seal it can ram open in 3 rams); frost on the whale freezes the struck segment 3 s (it cannot dive: the exposure is extended 1 s); a final ice hit kills it 'frozen'",
+   "kill": "yes: seals; solving hits",
+   "freeze_s": {
+    "value": 3.0,
+    "doc": "הבסטיארי הקסום: לווייתן הדיו: התכנון המפורט (docs/bestiary/ink_whale.md section 5)",
+    "impl": true
+   }
+  },
+  "lightning": {
+   "state": "stunned",
+   "effect": "Ink is wet: lightning stuns it 1.2 s (it cannot dive); a lightning hit on a pool runs through the ink veins and stuns it wherever it swims (it surfaces at once at the nearest pool)",
+   "kill": "no",
+   "stun_s": {
+    "value": 1.2,
+    "doc": "הבסטיארי הקסום: לווייתן הדיו: התכנון המפורט (docs/bestiary/ink_whale.md section 5)",
+    "impl": true
+   }
+  },
+  "telekinesis": {
+   "state": "gripped",
+   "effect": "1600 kg: telekinesis cannot lift it, but it holds its head up 1.0 s longer when it spyhops (the exposure is extended); grips a brood drop and throws it",
+   "kill": "no",
+   "hold_s": {
+    "value": 1.0,
+    "doc": "הבסטיארי הקסום: לווייתן הדיו: התכנון המפורט (docs/bestiary/ink_whale.md section 5)",
+    "impl": true
+   }
+  },
+  "levitation": {
+   "state": "floating",
+   "effect": "On yourself: you float over the rim out of breach range and the undertow. On the whale: it cannot be lifted (ink), but a levitated pool plug flies off: a mistake",
+   "kill": "no"
+  },
+  "metal": {
+   "state": "-",
+   "effect": "Nothing metal in ink; metal shards sink into the ink and are carried under (they fall out at the next breach)",
+   "kill": "only by wear"
+  },
+  "psychic": {
+   "state": "confused",
+   "effect": "Psychic confuses it 3 s: it surfaces at a random open pool (with one pool open it changes nothing); the ripple runs over the ink in rings from the struck point",
+   "kill": "no",
+   "confuse_s": {
+    "value": 3.0,
+    "doc": "הבסטיארי הקסום: לווייתן הדיו: התכנון המפורט (docs/bestiary/ink_whale.md section 5)",
+    "impl": true
+   }
+  },
+  "shadow": {
+   "state": "-",
+   "effect": "It is ink: shadow hides nothing from it and it swims as well in the dark; shadow over its eye blinds it 2 s (its spout aims at your last place); the shadow pools on the ink's surface",
+   "kill": "no",
+   "blind_s": {
+    "value": 2.0,
+    "doc": "הבסטיארי הקסום: לווייתן הדיו: התכנון המפורט (docs/bestiary/ink_whale.md section 5)",
+    "impl": true
+   }
+  },
+  "necromancy": {
+   "state": "-",
+   "effect": "Ink is not alive, but its drops answer the raiser: a raised ink drop (a severed fin, a brood drop) sent into a pool clogs it, a temporary seal for 6 s that it rams out in one ram (chapter 5's lesson, a positive use)",
+   "kill": "no (it seals for a while)"
+  },
+  "life": {
+   "state": "-",
+   "effect": "Life on a pool grows a living lid of roots and lily pads: a weak seal for 4 s that domes visibly 0.4 s before the ink would when it comes, an early tell at the last pool (chapter 5's lesson); nothing to heal in the ink",
+   "kill": "no"
+  },
+  "blood": {
+   "state": "-",
+   "effect": "A blood cut is a cut in ink: it closes over; ink is not blood",
+   "kill": "only by wear"
+  },
+  "arcane": {
+   "state": "-",
+   "effect": "Raw force: full blunt dent; it counts by momentum like any hit",
+   "kill": "yes: solving hits"
+  },
+  "time": {
+   "state": "slowed",
+   "effect": "A slow zone on the last pool halves its surfacing and its exposure is twice as long; a rewind on a rammed ice lid restores it",
+   "kill": "no",
+   "slow_k": {
+    "value": 2.0,
+    "doc": "הבסטיארי הקסום: לווייתן הדיו: התכנון המפורט (docs/bestiary/ink_whale.md section 5)",
+    "impl": true
+   }
+  },
+  "gravity": {
+   "state": "heavy",
+   "effect": "Heavy on the whale while it is up drags it back down (shorter exposure: a mistake); heavy on a plug makes it unblowable",
+   "kill": "no"
+  },
+  "space": {
+   "state": "-",
+   "effect": "A portal over the last pool: its breach comes out of the exit (a way to choose where it rises)",
+   "kill": "no"
+  },
+  "alchemy": {
+   "state": "transmuted",
+   "effect": "Turns a pool's ink to stone (a permanent seal) or the struck segment to glass for 6 s (the next blunt hit shatters that segment: a big wear chunk)",
+   "kill": "yes: seals",
+   "transmute_s": {
+    "value": 6.0,
+    "doc": "הבסטיארי הקסום: לווייתן הדיו: התכנון המפורט (docs/bestiary/ink_whale.md section 5)",
+    "impl": true
+   }
+  },
+  "size": {
+   "state": "resized",
+   "effect": "Shrink on a pool narrows it (radius x0.5): it can still rise but cannot flop; shrink on the whale is a 3.5 m whale for 6 s",
+   "kill": "no",
+   "shrink_s": {
+    "value": 6.0,
+    "doc": "הבסטיארי הקסום: לווייתן הדיו: התכנון המפורט (docs/bestiary/ink_whale.md section 5)",
+    "impl": true
+   }
+  },
+  "illusion": {
+   "state": "-",
+   "effect": "A decoy on a pool's rim draws its breach strike there",
+   "kill": "no"
+  },
+  "sound": {
+   "state": "rattled",
+   "effect": "A sound wave on a pool reaches the whale under it: it surfaces at once (stunned 0.6 s, exposed); sound through the floor shows its wake brighter for 3 s",
+   "kill": "no",
+   "stun_s": {
+    "value": 0.6,
+    "doc": "הבסטיארי הקסום: לווייתן הדיו: התכנון המפורט (docs/bestiary/ink_whale.md section 5)",
+    "impl": true
+   }
+  },
+  "nature": {
+   "state": "bound",
+   "effect": "Roots across a pool's mouth net it 4 s (a weak temporary seal it tears in one ram)",
+   "kill": "no",
+   "net_s": {
+    "value": 4.0,
+    "doc": "הבסטיארי הקסום: לווייתן הדיו: התכנון המפורט (docs/bestiary/ink_whale.md section 5)",
+    "impl": true
+   }
+  },
+  "light": {
+   "state": "dazzled",
+   "effect": "A flash on its eye dazzles it 1.5 s (no spout); light on the floor shows the wake under the tiles more clearly",
+   "kill": "no",
+   "dazzle_s": {
+    "value": 1.5,
+    "doc": "הבסטיארי הקסום: לווייתן הדיו: התכנון המפורט (docs/bestiary/ink_whale.md section 5)",
+    "impl": true
+   }
+  },
+  "animation": {
+   "state": "-",
+   "effect": "An animated object is a foe: it breaches under it",
+   "kill": "no"
+  },
+  "beasts": {
+   "state": "-",
+   "effect": "A beasts summon fights it; its brood drops fight the summon",
+   "kill": "no"
+  },
+  "chaos": {
+   "state": "-",
+   "effect": "A random school at 150%: that school's rule applies",
+   "kill": "via that school"
+  },
+  "blades": {
+   "state": "-",
+   "effect": "Blades cut its fins (one stage) and flukes (two stages); a cut through the body closes over with a gilt seam",
+   "kill": "only by wear and solving hits"
+  }
+ },
+ "forms": {
+  "bolt": "The solving hit while it is up; an ice or earth Bolt on a pool seals it; fire takes two Bolts within 2 s.",
+  "burst": "A Burst on a pool's surface as it domes hits it the moment it rises (a timed solving hit); a Burst scatters its brood.",
+  "beam": "A fire Beam held 2 s on a pool dries it to a crust (the clean permanent seal); a Beam held on the last pool's surface hits it the moment it rises.",
+  "wall": "A Wall stops its spout; a Wall cannot seal a pool (it rises through and breaks it); stand behind a Wall at the last pool.",
+  "nova": "A Nova on the rim throws you clear of the undertow and hits it if it breaches beside you.",
+  "rune": "A rune on the last pool's rim triggers as it breaches (an ice rune freezes the struck segment: a longer exposure; any rune hit counts as a solving hit). Chapter 5 uses this: lay it and wait.",
+  "raise": "Necromancy Raise on a severed fin or a brood drop makes an ink drop that can be sent to clog a pool (a 6 s seal); beasts Raise summons fight it.",
+  "imbue": "An imbued wand touch on a pool's surface counts as that school's seal (ice, fire, earth)."
+ },
+ "ai": {
+  "states": {
+   "submerged": "under the floor between surfacings; choose the next open pool (seeded, weighted toward the target and away from the last pool) and swim there (the wake, 1.0 s)",
+   "surface": "rise in a spyhop and spout at the target; or breach_strike if a wizard is within 2.2 m of that pool; or tail_slap from a wall pool (flukes only) if a wizard is in its arc; undertow if a wizard is within 3 m, after which no breach at that pool for the root plus 0.6 s, and any dome there releases the rooted wizard",
+   "unseal": "between surfacings: lid_ram on the nearest ice lid (1 ram per surfacing) or plug_blast on an earth plug (once per plug) at the wizard nearest it",
+   "cornered": "one pool left: surface there every cornered_interval_s; belly_flop toward the densest group of wizards, ink_rain on the one drawing longest, splash_brood every third surfacing",
+   "beached": "after a knockdown-tier push while up: down_s on the floor, then getup"
+  },
+  "target": "the wizard holding a charged orb aimed at its pool (it surfaces elsewhere if it can), else the nearest to the chosen pool, else the nearest; ties by the seeded RNG",
+  "spacing_m": {
+   "value": [
+    0.0,
+    14.0
+   ],
+   "doc": "הבסטיארי הקסום: לווייתן הדיו: התכנון המפורט (docs/bestiary/ink_whale.md section 6): it lives in the pools; its reach from a pool",
+   "impl": true
+  },
+  "spacing_note": "Its spacing is the choice of pool: it surfaces where the orb-holder has no line of sight, when it can.",
+  "cover": "it reads lines of sight from the orb-holder to each pool and picks a hidden one; its wake leaves the tiles whole (ink between them) but a breach or a flop breaks the floor round a pool (everything breaks); it blows earth plugs at whoever stands behind cover",
+  "group": "in waves its splash broods ink drops (the chapter 1 creature) and it is escorted by mana leeches that come out of the pools; in co-op it surfaces away from the group and breaches under the loner",
+  "tiers": {
+   "telegraph_floor_s": {
+    "value": 0.3,
+    "doc": "הבסטיארי הקסום: לווייתן הדיו: התכנון המפורט (docs/bestiary/ink_whale.md section 6): CLAUDE.md: every attack telegraphed at least 0.3 s"
+   },
+   "trials": {
+    "telegraph_k": {
+     "value": 1.25,
+     "doc": "הבסטיארי הקסום: לווייתן הדיו: התכנון המפורט (docs/bestiary/ink_whale.md section 6)",
+     "impl": true
+    },
+    "cooldown_k": {
+     "value": 1.4,
+     "doc": "הבסטיארי הקסום: לווייתן הדיו: התכנון המפורט (docs/bestiary/ink_whale.md section 6)",
+     "impl": true
+    },
+    "damage_k": {
+     "value": 0.5,
+     "doc": "הבסטיארי הקסום: לווייתן הדיו: התכנון המפורט (docs/bestiary/ink_whale.md section 6)",
+     "impl": true
+    },
+    "count_k": {
+     "value": 1.0,
+     "doc": "הבסטיארי הקסום: לווייתן הדיו: התכנון המפורט (docs/bestiary/ink_whale.md section 6)",
+     "impl": true
+    },
+    "read_delay_s": {
+     "value": 0.45,
+     "doc": "הבסטיארי הקסום: לווייתן הדיו: התכנון המפורט (docs/bestiary/ink_whale.md section 6)",
+     "impl": true
+    },
+    "toughness_k": {
+     "value": 0.8,
+     "doc": "הבסטיארי הקסום: לווייתן הדיו: התכנון המפורט (docs/bestiary/ink_whale.md section 6)",
+     "impl": true
+    },
+    "aggression": {
+     "value": 0.4,
+     "doc": "הבסטיארי הקסום: לווייתן הדיו: התכנון המפורט (docs/bestiary/ink_whale.md section 6)",
+     "impl": true
+    },
+    "phases": {
+     "value": 2,
+     "doc": "הבסטיארי הקסום: לווייתן הדיו: התכנון המפורט (docs/bestiary/ink_whale.md section 6)",
+     "impl": true
+    },
+    "moves": [
+     "ink_spout",
+     "breach_strike",
+     "tail_slap"
+    ]
+   },
+   "easy": {
+    "telegraph_k": {
+     "value": 1.15,
+     "doc": "הבסטיארי הקסום: לווייתן הדיו: התכנון המפורט (docs/bestiary/ink_whale.md section 6)",
+     "impl": true
+    },
+    "cooldown_k": {
+     "value": 1.25,
+     "doc": "הבסטיארי הקסום: לווייתן הדיו: התכנון המפורט (docs/bestiary/ink_whale.md section 6)",
+     "impl": true
+    },
+    "damage_k": {
+     "value": 0.7,
+     "doc": "הבסטיארי הקסום: לווייתן הדיו: התכנון המפורט (docs/bestiary/ink_whale.md section 6)",
+     "impl": true
+    },
+    "count_k": {
+     "value": 1.0,
+     "doc": "הבסטיארי הקסום: לווייתן הדיו: התכנון המפורט (docs/bestiary/ink_whale.md section 6)",
+     "impl": true
+    },
+    "read_delay_s": {
+     "value": 0.45,
+     "doc": "הבסטיארי הקסום: לווייתן הדיו: התכנון המפורט (docs/bestiary/ink_whale.md section 6)",
+     "impl": true
+    },
+    "toughness_k": {
+     "value": 0.9,
+     "doc": "הבסטיארי הקסום: לווייתן הדיו: התכנון המפורט (docs/bestiary/ink_whale.md section 6)",
+     "impl": true
+    },
+    "aggression": {
+     "value": 0.5,
+     "doc": "הבסטיארי הקסום: לווייתן הדיו: התכנון המפורט (docs/bestiary/ink_whale.md section 6)",
+     "impl": true
+    },
+    "phases": {
+     "value": 2,
+     "doc": "הבסטיארי הקסום: לווייתן הדיו: התכנון המפורט (docs/bestiary/ink_whale.md section 6)",
+     "impl": true
+    },
+    "moves": [
+     "ink_spout",
+     "breach_strike",
+     "tail_slap",
+     "undertow",
+     "belly_flop"
+    ]
+   },
+   "normal": {
+    "telegraph_k": {
+     "value": 1.0,
+     "doc": "הבסטיארי הקסום: לווייתן הדיו: התכנון המפורט (docs/bestiary/ink_whale.md section 6)",
+     "impl": true
+    },
+    "cooldown_k": {
+     "value": 1.0,
+     "doc": "הבסטיארי הקסום: לווייתן הדיו: התכנון המפורט (docs/bestiary/ink_whale.md section 6)",
+     "impl": true
+    },
+    "damage_k": {
+     "value": 1.0,
+     "doc": "הבסטיארי הקסום: לווייתן הדיו: התכנון המפורט (docs/bestiary/ink_whale.md section 6)",
+     "impl": true
+    },
+    "count_k": {
+     "value": 1.0,
+     "doc": "הבסטיארי הקסום: לווייתן הדיו: התכנון המפורט (docs/bestiary/ink_whale.md section 6)",
+     "impl": true
+    },
+    "read_delay_s": {
+     "value": 0.35,
+     "doc": "הבסטיארי הקסום: לווייתן הדיו: התכנון המפורט (docs/bestiary/ink_whale.md section 6)",
+     "impl": true
+    },
+    "toughness_k": {
+     "value": 1.0,
+     "doc": "הבסטיארי הקסום: לווייתן הדיו: התכנון המפורט (docs/bestiary/ink_whale.md section 6)",
+     "impl": true
+    },
+    "aggression": {
+     "value": 0.75,
+     "doc": "הבסטיארי הקסום: לווייתן הדיו: התכנון המפורט (docs/bestiary/ink_whale.md section 6)",
+     "impl": true
+    },
+    "phases": {
+     "value": 2,
+     "doc": "הבסטיארי הקסום: לווייתן הדיו: התכנון המפורט (docs/bestiary/ink_whale.md section 6)",
+     "impl": true
+    },
+    "moves": [
+     "all"
+    ]
+   },
+   "hard": {
+    "telegraph_k": {
+     "value": 0.9,
+     "doc": "הבסטיארי הקסום: לווייתן הדיו: התכנון המפורט (docs/bestiary/ink_whale.md section 6)",
+     "impl": true
+    },
+    "cooldown_k": {
+     "value": 0.8,
+     "doc": "הבסטיארי הקסום: לווייתן הדיו: התכנון המפורט (docs/bestiary/ink_whale.md section 6)",
+     "impl": true
+    },
+    "damage_k": {
+     "value": 1.25,
+     "doc": "הבסטיארי הקסום: לווייתן הדיו: התכנון המפורט (docs/bestiary/ink_whale.md section 6)",
+     "impl": true
+    },
+    "count_k": {
+     "value": 1.25,
+     "doc": "הבסטיארי הקסום: לווייתן הדיו: התכנון המפורט (docs/bestiary/ink_whale.md section 6)",
+     "impl": true
+    },
+    "read_delay_s": {
+     "value": 0.3,
+     "doc": "הבסטיארי הקסום: לווייתן הדיו: התכנון המפורט (docs/bestiary/ink_whale.md section 6)",
+     "impl": true
+    },
+    "toughness_k": {
+     "value": 1.2,
+     "doc": "הבסטיארי הקסום: לווייתן הדיו: התכנון המפורט (docs/bestiary/ink_whale.md section 6)",
+     "impl": true
+    },
+    "aggression": {
+     "value": 1.0,
+     "doc": "הבסטיארי הקסום: לווייתן הדיו: התכנון המפורט (docs/bestiary/ink_whale.md section 6)",
+     "impl": true
+    },
+    "phases": {
+     "value": 2,
+     "doc": "הבסטיארי הקסום: לווייתן הדיו: התכנון המפורט (docs/bestiary/ink_whale.md section 6)",
+     "impl": true
+    },
+    "moves": [
+     "all"
+    ]
+   }
+  },
+  "hold_rule": {
+   "text": "a wizard rooted by the undertow is released at the first frame of any dome at that pool; no breach windup there starts until the root has ended plus the grace",
+   "grace_s": {
+    "value": 0.6,
+    "doc": "הבסטיארי הקסום: לווייתן הדיו: התכנון המפורט (docs/bestiary/ink_whale.md section 5)",
+    "impl": true
+   }
+  }
+ },
+ "modes": {
+  "trials": {
+   "chapter": {
+    "value": 5,
+    "doc": "הבסטיארי הקסום: לווייתן הדיו: התכנון המפורט (docs/bestiary/ink_whale.md section 7)"
+   },
+   "room": "the flooded scriptorium under the library: after the mana leeches and the lantern eater, the ink veins in the floor wake",
+   "count": {
+    "value": 1,
+    "doc": "הבסטיארי הקסום: לווייתן הדיו: התכנון המפורט (docs/bestiary/ink_whale.md section 7)",
+    "impl": true
+   },
+   "lesson": "chapter 5 (necromancy, life, Raise): seal pools with frost or flame (a stone plug can be blown out), raise an ink drop and send it to clog a pool, grow a living lid with life for an early tell, read the wake, wait at the last opening, draw when it domes and release as it rises; a rune on the rim fires itself"
+  },
+  "waves": {
+   "appear": [
+    {
+     "wave": {
+      "value": 10,
+      "doc": "הבסטיארי הקסום: לווייתן הדיו: התכנון המפורט (docs/bestiary/ink_whale.md section 7): the wave number (1-10)",
+      "impl": true
+     },
+     "count": {
+      "value": [
+       1,
+       1,
+       1
+      ],
+      "doc": "הבסטיארי הקסום: לווייתן הדיו: התכנון המפורט (docs/bestiary/ink_whale.md section 7)",
+      "impl": true
+     },
+     "role": "the final boss of the 10th wave on maps whose floor is a slab over bedrock: its intro opens 3 (hard 4) ink pools in the floor and on wall faces (flukes only); its splashes brood ink drops, mana leeches crawl out of the pools"
+    }
+   ]
+  },
+  "deathmatch": {
+   "eligible": false,
+   "why": "not eligible: a boss is a wave prize; its pools would rewrite a free-for-all map"
+  },
+  "summon": {
+   "summonable": false,
+   "why": "not a summon: bosses are never summoned (DESIGN 341)"
+  }
+ },
+ "sound": {
+  "wake": {
+   "source": "CC0 liquid slosh + a short fin swish",
+   "sound": "ink sloshing and a hiss along its path under the floor (no tile clicks: its own signature)"
+  },
+  "dome": {
+   "source": "CC0 large bubbles in thick liquid",
+   "sound": "a deep bubbling swell (the breach tell)"
+  },
+  "breach": {
+   "source": "CC0 big splash, cut to the impact and a few heavy drops",
+   "sound": "a heavy splash and a crown of drops"
+  },
+  "spout": {
+   "source": "CC0 water jet / hose burst, short",
+   "sound": "a gurgle rising then a hard jet"
+  },
+  "call": {
+   "source": "synth: a low sliding drone from filtered noise and a slow pitch glide of a recorded bowed metal sheet (CC0), no scale; half tails (L1) and Guy's A/B before it ships",
+   "sound": "a long low call from under the floor (intro, cornered)"
+  },
+  "slap": {
+   "source": "CC0 wet slap on stone",
+   "sound": "a wet crack of the flukes"
+  },
+  "flop": {
+   "source": "CC0 heavy wet body dropped on stone + a splash",
+   "sound": "a crushing wet thud"
+  },
+  "ram": {
+   "source": "CC0 ice cracking + a muffled thud",
+   "sound": "a muffled thud under the lid and a crack"
+  },
+  "seal": {
+   "source": "ice: CC0 ice crackle; fire: CC0 sizzle; earth: CC0 stone thud into mud",
+   "sound": "the seal's own sound"
+  },
+  "drops": {
+   "source": "the ink drops' own cues (chapter 1)",
+   "sound": "the brood landing and hopping"
+  },
+  "death": {
+   "source": "CC0 wave washing over stone + a drain gurgle",
+   "sound": "a long wash that drains away"
+  }
+ },
+ "vfx": {
+  "wake": {
+   "anticipation": "glossy ink wells up between the tiles along its path, gilt glints in it, the dorsal's gilt-edged tip cutting the film",
+   "release": "-",
+   "impact": "-",
+   "dissipation": "the film drains back into the joints in 1 s, leaving a dark sheen",
+   "layers": [
+    "ink film",
+    "gilt glints",
+    "dorsal tip",
+    "wet sheen"
+   ]
+  },
+  "dome": {
+   "anticipation": "the pool's surface domes, bubbles burst, glossy rings with gilt glints race over the rim",
+   "release": "it erupts: a crown of ink splash",
+   "impact": "the splash falls as real drops and stains",
+   "dissipation": "the pool settles, rings fading",
+   "layers": [
+    "ink surface",
+    "bubbles",
+    "gilt rings",
+    "splash crown",
+    "stains"
+   ]
+  },
+  "script": {
+   "anticipation": "gilt script lines flow along its flank toward the blowhole",
+   "release": "the jet leaves with the script flaring",
+   "impact": "-",
+   "dissipation": "the script settles",
+   "layers": [
+    "gilt script",
+    "ink skin",
+    "glow"
+   ]
+  },
+  "flop": {
+   "anticipation": "it leans back in the pool; at launch its whale-shaped shadow races ahead and darkens",
+   "release": "it lands across the footprint",
+   "impact": "the floor cracks under it, a wave of ink spreads, rubble",
+   "dissipation": "it lies 2 s, ink smearing as it slides back",
+   "layers": [
+    "real shadow",
+    "airborne ink body",
+    "ink wave",
+    "rubble"
+   ]
+  },
+  "splash": {
+   "anticipation": "-",
+   "release": "a hit dents the ink",
+   "impact": "the lost voxels splash as ink droplets and stains (never chunks), ripples run over the body",
+   "dissipation": "stains dry on the floor",
+   "layers": [
+    "dent",
+    "droplets",
+    "stains",
+    "ripples"
+   ]
+  },
+  "seals": {
+   "anticipation": "frost creeps over the pool / fire held crusts it / a stone settles in it",
+   "release": "the lid, crust or plug sets",
+   "impact": "a ram: a bulge and a crack line; a blast: the plug flies",
+   "dissipation": "frost-white lid with growing cracks; a cracked crust with ember glow; a stone plug",
+   "layers": [
+    "ice",
+    "crust",
+    "stone",
+    "ink seeping"
+   ]
+  },
+  "rain_freckles": {
+   "anticipation": "a black column arcs over; drops' shadows freckle the floor and gilt glints fall first",
+   "release": "the rain falls",
+   "impact": "the floor and robes stain slick",
+   "dissipation": "stains dry in 5 s",
+   "layers": [
+    "column",
+    "drop shadows",
+    "gilt glints",
+    "stains"
+   ]
+  },
+  "drained": {
+   "anticipation": "-",
+   "release": "-",
+   "impact": "the body shortens and thins with its ink; each solving hit leaves a gilt seam",
+   "dissipation": "the seams stay",
+   "layers": [
+    "ink body",
+    "gilt seams",
+    "dulling sheen"
+   ]
+  }
+ },
+ "tests": [
+  {
+   "suite": "tests/data/test_bestiary_bosses_a.gd (pure)",
+   "name": "test_files_and_numbers",
+   "check": "parses, no bare numbers, 28 schools and 8 forms, telegraphs >= 0.3 s on all tiers, push tiers recomputed from J, parts add up to the mass, palette Delta E >= 10; round 2: aim lock on every aimed attack, the hold rule, enrage never shortens a telegraph, rig kp in rig units, wear reachable under the guard, contact J by the rule, flop ballistics, poise lines, framing, signatures unique"
+  },
+  {
+   "suite": "test_ink_whale (gate, to build)",
+   "name": "test_wake_is_visible",
+   "check": "while it swims the ink film wells between the tiles along its path and the dorsal tip cuts it (no tile lifts); swim time = path / 4 m/s +-0.1; the head's path is continuous (it never teleports)"
+  },
+  {
+   "suite": "test_ink_whale",
+   "name": "test_breach_physical",
+   "check": "a breach is a lift drive: the head leaves the pool at 6 m/s +-0.5 and falls back under gravity; its colliders move to the world layer at the pool's mouth; a wizard on the rim gets centre-of-mass dv >= 5 m/s (fly)"
+  },
+  {
+   "suite": "test_ink_whale",
+   "name": "test_seals",
+   "check": "frost seals a pool and three rams break the lid; fire held 2 s crusts it for good; an earth plug is blown out once and a second plug holds"
+  },
+  {
+   "suite": "test_ink_whale",
+   "name": "test_cornered_solving_hits",
+   "check": "with one pool open it surfaces there every 4.0 s; normal: three hits while it is up end the fight; hits while two pools are open only chip (guarded)"
+  },
+  {
+   "suite": "test_ink_whale",
+   "name": "test_spout_real_cast",
+   "check": "the spout is a water CastEvent of power 1.25; the aim stops tracking 0.3 s before; on the wand arm accuracy drops 0.1 for 5 s"
+  },
+  {
+   "suite": "test_ink_whale",
+   "name": "test_wear_drained",
+   "check": "at 50% of its ink it cannot dive and beaches; every hit then counts"
+  },
+  {
+   "suite": "test_ink_whale",
+   "name": "test_deterministic",
+   "check": "two runs with the same seed choose the same pools and targets"
+  },
+  {
+   "suite": "test_ink_whale",
+   "name": "test_ink_volume",
+   "check": "submerged, the whale's segments collide only with the ink sheet's bounds and shafts (never the bedrock or a wall's cells) and only the dorsal tip is on the world layer; at the mouth every segment switches to the world layer"
+  },
+  {
+   "suite": "test_ink_whale",
+   "name": "test_undertow_release",
+   "check": "a wizard rooted by the undertow is released at the first frame of a dome at that pool; no breach windup there starts before the root's end + 0.6 s"
+  },
+  {
+   "suite": "test_ink_whale",
+   "name": "test_flop_ballistics",
+   "check": "launched at 6.5 m/s and 70 degrees it lands 1.25 s later with its footprint where the shadow was committed at launch (+-0.3 m)"
+  },
+  {
+   "suite": "test_ink_whale",
+   "name": "test_wear_reachable",
+   "check": "with two pools open, hits on it chip its parts to no less than 75% but drain its ink past 50%: it beaches; its length shrinks with the ink and each solving hit leaves a gilt seam"
+  },
+  {
+   "suite": "test_ink_whale",
+   "name": "test_lesson_seals",
+   "check": "a raised ink drop sent into a pool seals it 6 s (one ram opens it); a life lid seals 4 s and domes 0.4 s early"
+  },
+  {
+   "suite": "test_ink_whale",
+   "name": "test_poise",
+   "check": "a medium bolt never interrupts; a great charged earth bolt while it is up does; a second within 3 s does not"
+  },
+  {
+   "suite": "test_ink_whale",
+   "name": "test_reacts_to_every_school",
+   "check": "each of the 28 schools' Bolts on it while up produces within 0.1 s a dent, ink splash, ripples, a push, the groan and its status visual"
+  },
+  {
+   "suite": "test_ink_whale",
+   "name": "test_framing",
+   "check": "every camera anchor of section 6 projects inside the frame (3 degree margin) at the listed distances"
+  },
+  {
+   "suite": "test_ink_whale",
+   "name": "test_ink_whale_pacing",
+   "check": "20 seeded bot fights per tier: the median length is inside pacing.target_s"
+  }
+ ],
+ "shots": [
+  {
+   "id": "whale_intro_12m",
+   "shows": "from 12 m: the veins pulsing, the pool boiling, the fluke slap, the head rising"
+  },
+  {
+   "id": "whale_wake",
+   "shows": "the wake: ink welling between the tiles with gilt glints and the dorsal tip cutting it, pool to pool (top-down and from 12 m)"
+  },
+  {
+   "id": "whale_breach_rim",
+   "shows": "a wizard on the rim thrown by the breach (fly tier)"
+  },
+  {
+   "id": "whale_seals",
+   "shows": "an ice lid rammed and cracking, a fire crust, an earth plug blown out at a wizard"
+  },
+  {
+   "id": "whale_last_pool",
+   "shows": "the cornered phase: draw at the dome, release at the rise, the solving hit and the ink spurting"
+  },
+  {
+   "id": "whale_death",
+   "shows": "the last hit: it stiffens, its script goes out, the ink wave drains, the First Letter floats"
+  },
+  {
+   "id": "whale_telegraphs_12m",
+   "shows": "every attack's telegraph from the real 12 m duel camera at the AI's spacing, in colour, greyscale and the three colour-blind modes"
+  },
+  {
+   "id": "whale_hit_reactions",
+   "shows": "fire, water, earth, ice and lightning Bolts on it while up: the dent, the splash, ripples, the push and each status"
+  }
+ ],
+ "rig": {
+  "note": "round 1 gave torque-style gains (body_1 kp 6000 / kd 500: critique 3). In the rig's units the 380 kg neck turns at most 2 rad/s and the chain gets quicker toward the tail, so the head leads slowly and the flukes whip; the head itself is the root body on its drives.",
+  "same_as": "data/creatures/joints.json#tuning",
+  "joints": {
+   "body_1": {
+    "part": "body_1",
+    "axis": "pitch/yaw",
+    "kp": {
+     "value": 10.0,
+     "doc": "הבסטיארי הקסום: לווייתן הדיו: התכנון המפורט (docs/bestiary/ink_whale.md section 2): rig velocity gain, 1/s",
+     "impl": true
+    },
+    "kd": {
+     "value": 0.3,
+     "doc": "הבסטיארי הקסום: לווייתן הדיו: התכנון המפורט (docs/bestiary/ink_whale.md section 2): rig rate damping (dimensionless)",
+     "impl": true
+    },
+    "max_speed": {
+     "value": 2.0,
+     "doc": "הבסטיארי הקסום: לווייתן הדיו: התכנון המפורט (docs/bestiary/ink_whale.md section 2): rad/s",
+     "impl": true
+    },
+    "accel": {
+     "value": 10.0,
+     "doc": "הבסטיארי הקסום: לווייתן הדיו: התכנון המפורט (docs/bestiary/ink_whale.md section 2): rad/s^2 (motor impulse cap = inertia x accel x dt)",
+     "impl": true
+    },
+    "note": "380 kg"
+   },
+   "body_2": {
+    "part": "body_2",
+    "axis": "pitch/yaw",
+    "kp": {
+     "value": 12.0,
+     "doc": "הבסטיארי הקסום: לווייתן הדיו: התכנון המפורט (docs/bestiary/ink_whale.md section 2): rig velocity gain, 1/s",
+     "impl": true
+    },
+    "kd": {
+     "value": 0.25,
+     "doc": "הבסטיארי הקסום: לווייתן הדיו: התכנון המפורט (docs/bestiary/ink_whale.md section 2): rig rate damping (dimensionless)",
+     "impl": true
+    },
+    "max_speed": {
+     "value": 2.4,
+     "doc": "הבסטיארי הקסום: לווייתן הדיו: התכנון המפורט (docs/bestiary/ink_whale.md section 2): rad/s",
+     "impl": true
+    },
+    "accel": {
+     "value": 14.0,
+     "doc": "הבסטיארי הקסום: לווייתן הדיו: התכנון המפורט (docs/bestiary/ink_whale.md section 2): rad/s^2 (motor impulse cap = inertia x accel x dt)",
+     "impl": true
+    },
+    "note": "320 kg"
+   },
+   "body_3": {
+    "part": "body_3",
+    "axis": "pitch/yaw",
+    "kp": {
+     "value": 14.0,
+     "doc": "הבסטיארי הקסום: לווייתן הדיו: התכנון המפורט (docs/bestiary/ink_whale.md section 2): rig velocity gain, 1/s",
+     "impl": true
+    },
+    "kd": {
+     "value": 0.2,
+     "doc": "הבסטיארי הקסום: לווייתן הדיו: התכנון המפורט (docs/bestiary/ink_whale.md section 2): rig rate damping (dimensionless)",
+     "impl": true
+    },
+    "max_speed": {
+     "value": 2.8,
+     "doc": "הבסטיארי הקסום: לווייתן הדיו: התכנון המפורט (docs/bestiary/ink_whale.md section 2): rad/s",
+     "impl": true
+    },
+    "accel": {
+     "value": 18.0,
+     "doc": "הבסטיארי הקסום: לווייתן הדיו: התכנון המפורט (docs/bestiary/ink_whale.md section 2): rad/s^2 (motor impulse cap = inertia x accel x dt)",
+     "impl": true
+    },
+    "note": "220 kg"
+   },
+   "flukes": {
+    "part": "flukes",
+    "axis": "pitch",
+    "kp": {
+     "value": 18.0,
+     "doc": "הבסטיארי הקסום: לווייתן הדיו: התכנון המפורט (docs/bestiary/ink_whale.md section 2): rig velocity gain, 1/s",
+     "impl": true
+    },
+    "kd": {
+     "value": 0.2,
+     "doc": "הבסטיארי הקסום: לווייתן הדיו: התכנון המפורט (docs/bestiary/ink_whale.md section 2): rig rate damping (dimensionless)",
+     "impl": true
+    },
+    "max_speed": {
+     "value": 2.5,
+     "doc": "הבסטיארי הקסום: לווייתן הדיו: התכנון המפורט (docs/bestiary/ink_whale.md section 2): rad/s",
+     "impl": true
+    },
+    "accel": {
+     "value": 20.0,
+     "doc": "הבסטיארי הקסום: לווייתן הדיו: התכנון המפורט (docs/bestiary/ink_whale.md section 2): rad/s^2 (motor impulse cap = inertia x accel x dt)",
+     "impl": true
+    },
+    "note": "120 kg: the tail slap"
+   },
+   "fin": {
+    "part": "fin_near",
+    "axis": "roll",
+    "kp": {
+     "value": 20.0,
+     "doc": "הבסטיארי הקסום: לווייתן הדיו: התכנון המפורט (docs/bestiary/ink_whale.md section 2): rig velocity gain, 1/s",
+     "impl": true
+    },
+    "kd": {
+     "value": 0.15,
+     "doc": "הבסטיארי הקסום: לווייתן הדיו: התכנון המפורט (docs/bestiary/ink_whale.md section 2): rig rate damping (dimensionless)",
+     "impl": true
+    },
+    "max_speed": {
+     "value": 4.0,
+     "doc": "הבסטיארי הקסום: לווייתן הדיו: התכנון המפורט (docs/bestiary/ink_whale.md section 2): rad/s",
+     "impl": true
+    },
+    "accel": {
+     "value": 40.0,
+     "doc": "הבסטיארי הקסום: לווייתן הדיו: התכנון המפורט (docs/bestiary/ink_whale.md section 2): rad/s^2 (motor impulse cap = inertia x accel x dt)",
+     "impl": true
+    },
+    "note": "40 kg each"
+   }
+  },
+  "anticipation": {
+   "tail_slap": {
+    "joint": "flukes",
+    "windup_rad": {
+     "value": 0.9,
+     "doc": "הבסטיארי הקסום: לווייתן הדיו: התכנון המפורט (docs/bestiary/ink_whale.md section 2)",
+     "impl": true
+    },
+    "windup_rad_s": {
+     "value": 1.3,
+     "doc": "הבסטיארי הקסום: לווייתן הדיו: התכנון המפורט (docs/bestiary/ink_whale.md section 2): mean angular speed of the cock",
+     "impl": true
+    },
+    "strike_rad": {
+     "value": 1.8,
+     "doc": "הבסטיארי הקסום: לווייתן הדיו: התכנון המפורט (docs/bestiary/ink_whale.md section 2)",
+     "impl": true
+    },
+    "strike_rad_s": {
+     "value": 2.3,
+     "doc": "הבסטיארי הקסום: לווייתן הדיו: התכנון המפורט (docs/bestiary/ink_whale.md section 2): mean angular speed of the strike",
+     "impl": true
+    }
+   }
+  },
+  "drives": {
+   "swim_mps": {
+    "value": 4.0,
+    "doc": "הבסטיארי הקסום: לווייתן הדיו: התכנון המפורט (docs/bestiary/ink_whale.md section 2)",
+    "impl": true
+   },
+   "swim_accel_mps2": {
+    "value": 3.0,
+    "doc": "הבסטיארי הקסום: לווייתן הדיו: התכנון המפורט (docs/bestiary/ink_whale.md section 2)",
+    "impl": true
+   },
+   "lift_mps": {
+    "value": 6.0,
+    "doc": "הבסטיארי הקסום: לווייתן הדיו: התכנון המפורט (docs/bestiary/ink_whale.md section 2)",
+    "impl": true
+   }
+  }
+ },
+ "poise": {
+  "rule": "a medium bolt dents it (rock); a great charged earth bolt or a large Burst staggers it and the breach or spout in its windup is lost; two great earth bolts while it is up beach it.",
+  "examples": [
+   {
+    "spell": "medium fire bolt",
+    "J_Ns": {
+     "value": 31.0,
+     "doc": "הבסטיארי הקסום: לווייתן הדיו: התכנון המפורט (docs/bestiary/ink_whale.md section 3)",
+     "impl": true
+    },
+    "school_k": {
+     "value": 1.15,
+     "doc": "הבסטיארי הקסום: לווייתן הדיו: התכנון המפורט (docs/bestiary/ink_whale.md section 3)",
+     "impl": true
+    },
+    "coef": {
+     "value": 0.00125,
+     "doc": "הבסטיארי הקסום: לווייתן הדיו: התכנון המפורט (docs/bestiary/ink_whale.md section 3): dv per N s of push at this lever",
+     "impl": true
+    },
+    "dv_mps": {
+     "value": 0.045,
+     "doc": "הבסטיארי הקסום: לווייתן הדיו: התכנון המפורט (docs/bestiary/ink_whale.md section 3)",
+     "impl": true
+    },
+    "how": "rock: a dent that wells closed, ink spray"
+   },
+   {
+    "spell": "medium water bolt",
+    "J_Ns": {
+     "value": 62.1,
+     "doc": "הבסטיארי הקסום: לווייתן הדיו: התכנון המפורט (docs/bestiary/ink_whale.md section 3)",
+     "impl": true
+    },
+    "school_k": {
+     "value": 1.75,
+     "doc": "הבסטיארי הקסום: לווייתן הדיו: התכנון המפורט (docs/bestiary/ink_whale.md section 3)",
+     "impl": true
+    },
+    "coef": {
+     "value": 0.00125,
+     "doc": "הבסטיארי הקסום: לווייתן הדיו: התכנון המפורט (docs/bestiary/ink_whale.md section 3): dv per N s of push at this lever",
+     "impl": true
+    },
+    "dv_mps": {
+     "value": 0.136,
+     "doc": "הבסטיארי הקסום: לווייתן הדיו: התכנון המפורט (docs/bestiary/ink_whale.md section 3)",
+     "impl": true
+    },
+    "how": "rock: the struck ink is washed away (x1.2 voxels)"
+   },
+   {
+    "spell": "medium earth bolt",
+    "J_Ns": {
+     "value": 86.9,
+     "doc": "הבסטיארי הקסום: לווייתן הדיו: התכנון המפורט (docs/bestiary/ink_whale.md section 3)",
+     "impl": true
+    },
+    "school_k": {
+     "value": 1.45,
+     "doc": "הבסטיארי הקסום: לווייתן הדיו: התכנון המפורט (docs/bestiary/ink_whale.md section 3)",
+     "impl": true
+    },
+    "coef": {
+     "value": 0.00125,
+     "doc": "הבסטיארי הקסום: לווייתן הדיו: התכנון המפורט (docs/bestiary/ink_whale.md section 3): dv per N s of push at this lever",
+     "impl": true
+    },
+    "dv_mps": {
+     "value": 0.158,
+     "doc": "הבסטיארי הקסום: לווייתן הדיו: התכנון המפורט (docs/bestiary/ink_whale.md section 3)",
+     "impl": true
+    },
+    "how": "rock: a deep dent, ripples down the body"
+   },
+   {
+    "spell": "great charged air bolt",
+    "J_Ns": {
+     "value": 110.4,
+     "doc": "הבסטיארי הקסום: לווייתן הדיו: התכנון המפורט (docs/bestiary/ink_whale.md section 3)",
+     "impl": true
+    },
+    "school_k": {
+     "value": 2.5,
+     "doc": "הבסטיארי הקסום: לווייתן הדיו: התכנון המפורט (docs/bestiary/ink_whale.md section 3)",
+     "impl": true
+    },
+    "coef": {
+     "value": 0.00125,
+     "doc": "הבסטיארי הקסום: לווייתן הדיו: התכנון המפורט (docs/bestiary/ink_whale.md section 3): dv per N s of push at this lever",
+     "impl": true
+    },
+    "dv_mps": {
+     "value": 0.345,
+     "doc": "הבסטיארי הקסום: לווייתן הדיו: התכנון המפורט (docs/bestiary/ink_whale.md section 3)",
+     "impl": true
+    },
+    "how": "stagger: the head knocked back, the body jelly-wobbles"
+   },
+   {
+    "spell": "great charged earth bolt",
+    "J_Ns": {
+     "value": 386.4,
+     "doc": "הבסטיארי הקסום: לווייתן הדיו: התכנון המפורט (docs/bestiary/ink_whale.md section 3)",
+     "impl": true
+    },
+    "school_k": {
+     "value": 1.45,
+     "doc": "הבסטיארי הקסום: לווייתן הדיו: התכנון המפורט (docs/bestiary/ink_whale.md section 3)",
+     "impl": true
+    },
+    "coef": {
+     "value": 0.00125,
+     "doc": "הבסטיארי הקסום: לווייתן הדיו: התכנון המפורט (docs/bestiary/ink_whale.md section 3): dv per N s of push at this lever",
+     "impl": true
+    },
+    "dv_mps": {
+     "value": 0.7,
+     "doc": "הבסטיארי הקסום: לווייתן הדיו: התכנון המפורט (docs/bestiary/ink_whale.md section 3)",
+     "impl": true
+    },
+    "how": "stagger: the windup is lost (once per 3 s)"
+   },
+   {
+    "spell": "two great charged earth bolts in one step",
+    "J_Ns": {
+     "value": 772.8,
+     "doc": "הבסטיארי הקסום: לווייתן הדיו: התכנון המפורט (docs/bestiary/ink_whale.md section 3)",
+     "impl": true
+    },
+    "school_k": {
+     "value": 1.45,
+     "doc": "הבסטיארי הקסום: לווייתן הדיו: התכנון המפורט (docs/bestiary/ink_whale.md section 3)",
+     "impl": true
+    },
+    "coef": {
+     "value": 0.00125,
+     "doc": "הבסטיארי הקסום: לווייתן הדיו: התכנון המפורט (docs/bestiary/ink_whale.md section 3): dv per N s of push at this lever",
+     "impl": true
+    },
+    "dv_mps": {
+     "value": 1.401,
+     "doc": "הבסטיארי הקסום: לווייתן הדיו: התכנון המפורט (docs/bestiary/ink_whale.md section 3)",
+     "impl": true
+    },
+    "how": "knockdown: beached on the floor"
+   },
+   {
+    "spell": "large charged Burst 0.5 m from it",
+    "J_Ns": {
+     "value": 106.7,
+     "doc": "הבסטיארי הקסום: לווייתן הדיו: התכנון המפורט (docs/bestiary/ink_whale.md section 3)",
+     "impl": true
+    },
+    "school_k": {
+     "value": 1.15,
+     "doc": "הבסטיארי הקסום: לווייתן הדיו: התכנון המפורט (docs/bestiary/ink_whale.md section 3)",
+     "impl": true
+    },
+    "coef": {
+     "value": 0.0038812076749435665,
+     "doc": "הבסטיארי הקסום: לווייתן הדיו: התכנון המפורט (docs/bestiary/ink_whale.md section 3): dv per N s of push at this lever",
+     "impl": true
+    },
+    "dv_mps": {
+     "value": 0.476,
+     "doc": "הבסטיארי הקסום: לווייתן הדיו: התכנון המפורט (docs/bestiary/ink_whale.md section 3)",
+     "impl": true
+    },
+    "how": "stagger"
+   }
+  ],
+  "interrupt_cooldown_s": {
+   "value": 3.0,
+   "doc": "הבסטיארי הקסום: לווייתן הדיו: התכנון המפורט (docs/bestiary/ink_whale.md section 3): at most one telegraph interrupt per 3 s",
+   "impl": true
+  },
+  "knockdown_cooldown_s": {
+   "value": 10.0,
+   "doc": "הבסטיארי הקסום: לווייתן הדיו: התכנון המפורט (docs/bestiary/ink_whale.md section 3): at most one beaching per 10 s",
+   "impl": true
+  },
+  "cooldown_note": "a beaching while two pools are open is still a solving hit (wear), at most once per 10 s."
+ },
+ "reaction": {
+  "push": "every spell pushes it through the knockback model with its 1600 kg (the head knocked back, the chain rippling) while it is up; submerged, a hit on the dorsal makes the wake swerve",
+  "voxels": "the ink dents at the point and the lost voxels splash as ink drops and stains (liquid, never chunks); fire dries the struck ink into flakes; frost freezes it into dark ice that chips; water washes it thin",
+  "lodge": "stones, shards and blades sink into the ink and are carried under (they fall out at the next breach); fluids mix into it",
+  "sever": "fins and flukes come off as section 2 says and crawl away as ink drops; the body closes over a cut and keeps a gilt seam",
+  "flinch": "the ink dents and ripples spread from the hit over the whole body (InkSurface), the head jerks away from the hit, the fins flare",
+  "cry": "a short low groan-gurgle scaled by the hit (CC0 water and bowed-metal recordings, L1 crisp); never a voice",
+  "status": "drying: the struck ink cracks into flakes and its sheen dulls; diluted: it goes grey-blue and thin; frozen: dark ice spreads from the hit; stunned: sparks crawl the gilt script; gripped: the head held up out of the pool, trembling; confused: the script scrambles; blinded: the eye clouds; dazzled: the eye whites out",
+  "interrupt": "by the poise rule: a stagger-tier hit loses the spout or breach in its windup once per 3 s; inside that time the hit still dents, splashes, pushes and draws the groan"
+ },
+ "camera": {
+  "pitch_deg": {
+   "value": 2.0,
+   "doc": "הבסטיארי הקסום: לווייתן הדיו: התכנון המפורט (docs/bestiary/ink_whale.md section 6): default look pitch while it is the duel target",
+   "impl": true
+  },
+  "rule": "its tells live low (pool domes, the wake, the shadow) and in the air above a pool (the breach, the flop, the rain column): a +2 degree pitch keeps both.",
+  "anchors": [
+   {
+    "id": "a pool's dome (0.3 m) at 3 m",
+    "h_m": {
+     "value": 0.3,
+     "doc": "הבסטיארי הקסום: לווייתן הדיו: התכנון המפורט (docs/bestiary/ink_whale.md section 6)",
+     "impl": true
+    },
+    "d_m": {
+     "value": 3.0,
+     "doc": "הבסטיארי הקסום: לווייתן הדיו: התכנון המפורט (docs/bestiary/ink_whale.md section 6)",
+     "impl": true
+    }
+   },
+   {
+    "id": "the wake's dorsal (0.25 m) at 5 m",
+    "h_m": {
+     "value": 0.25,
+     "doc": "הבסטיארי הקסום: לווייתן הדיו: התכנון המפורט (docs/bestiary/ink_whale.md section 6)",
+     "impl": true
+    },
+    "d_m": {
+     "value": 5.0,
+     "doc": "הבסטיארי הקסום: לווייתן הדיו: התכנון המפורט (docs/bestiary/ink_whale.md section 6)",
+     "impl": true
+    }
+   },
+   {
+    "id": "the spyhop head for the spout (2.2 m) at 6 m",
+    "h_m": {
+     "value": 2.2,
+     "doc": "הבסטיארי הקסום: לווייתן הדיו: התכנון המפורט (docs/bestiary/ink_whale.md section 6)",
+     "impl": true
+    },
+    "d_m": {
+     "value": 6.0,
+     "doc": "הבסטיארי הקסום: לווייתן הדיו: התכנון המפורט (docs/bestiary/ink_whale.md section 6)",
+     "impl": true
+    }
+   },
+   {
+    "id": "the breach head at its top (2.6 m) at 2.5 m",
+    "h_m": {
+     "value": 2.6,
+     "doc": "הבסטיארי הקסום: לווייתן הדיו: התכנון המפורט (docs/bestiary/ink_whale.md section 6)",
+     "impl": true
+    },
+    "d_m": {
+     "value": 2.5,
+     "doc": "הבסטיארי הקסום: לווייתן הדיו: התכנון המפורט (docs/bestiary/ink_whale.md section 6)",
+     "impl": true
+    }
+   },
+   {
+    "id": "the flop's airborne body (3.5 m) at 3 m",
+    "h_m": {
+     "value": 3.5,
+     "doc": "הבסטיארי הקסום: לווייתן הדיו: התכנון המפורט (docs/bestiary/ink_whale.md section 6)",
+     "impl": true
+    },
+    "d_m": {
+     "value": 3.0,
+     "doc": "הבסטיארי הקסום: לווייתן הדיו: התכנון המפורט (docs/bestiary/ink_whale.md section 6)",
+     "impl": true
+    }
+   },
+   {
+    "id": "the ink rain column's top (5.0 m) at 6 m",
+    "h_m": {
+     "value": 5.0,
+     "doc": "הבסטיארי הקסום: לווייתן הדיו: התכנון המפורט (docs/bestiary/ink_whale.md section 6)",
+     "impl": true
+    },
+    "d_m": {
+     "value": 6.0,
+     "doc": "הבסטיארי הקסום: לווייתן הדיו: התכנון המפורט (docs/bestiary/ink_whale.md section 6)",
+     "impl": true
+    }
+   },
+   {
+    "id": "the flukes out of a wall pool (1.5 m) at 2 m",
+    "h_m": {
+     "value": 1.5,
+     "doc": "הבסטיארי הקסום: לווייתן הדיו: התכנון המפורט (docs/bestiary/ink_whale.md section 6)",
+     "impl": true
+    },
+    "d_m": {
+     "value": 2.0,
+     "doc": "הבסטיארי הקסום: לווייתן הדיו: התכנון המפורט (docs/bestiary/ink_whale.md section 6)",
+     "impl": true
+    }
+   }
+  ]
+ },
+ "pacing": {
+  "target_s": {
+   "trials": {
+    "value": [
+     60,
+     120
+    ],
+    "doc": "הבסטיארי הקסום: לווייתן הדיו: התכנון המפורט (docs/bestiary/ink_whale.md section 6)",
+    "impl": true
+   },
+   "easy": {
+    "value": [
+     100,
+     170
+    ],
+    "doc": "הבסטיארי הקסום: לווייתן הדיו: התכנון המפורט (docs/bestiary/ink_whale.md section 6)",
+    "impl": true
+   },
+   "normal": {
+    "value": [
+     140,
+     220
+    ],
+    "doc": "הבסטיארי הקסום: לווייתן הדיו: התכנון המפורט (docs/bestiary/ink_whale.md section 6)",
+    "impl": true
+   },
+   "hard": {
+    "value": [
+     180,
+     300
+    ],
+    "doc": "הבסטיארי הקסום: לווייתן הדיו: התכנון המפורט (docs/bestiary/ink_whale.md section 6)",
+    "impl": true
+   }
+  },
+  "note": "sealing two (hard three) pools takes 30-60 s; cornered, it rises every 4 s and three hits land in 3-6 risings on normal. test_ink_whale_pacing runs 20 seeded bot fights per tier."
+ },
+ "tells": {
+  "ink_wake": {
+   "attack": "(swim, before every surfacing)",
+   "shape": "a line of glossy ink welling between the tiles with the dorsal's gilt-edged tip cutting it",
+   "matter": "ink film, gilt glints, no tile lift",
+   "motion": "4 m/s along its path",
+   "sound": "a liquid slosh and a fin's hiss",
+   "differs_from": "the pot's whipping surface root and the root lurker's dust ridge (both lift or break tiles)"
+  },
+  "pool_dome": {
+   "attack": "breach_strike",
+   "shape": "the pool's surface doming with glossy rings and gilt glints racing over the rim",
+   "matter": "ink, bubbles, gilt",
+   "motion": "swells 1.0 s",
+   "sound": "a deep bubbling swell",
+   "differs_from": "the whirlpool (the surface spins down)"
+  },
+  "flop_shadow": {
+   "attack": "belly_flop",
+   "shape": "the airborne whale's own whale-shaped shadow racing ahead of the pool",
+   "matter": "real shadow, ink streaming off the body",
+   "motion": "committed at launch, darkening as it falls",
+   "sound": "a rising rush of air",
+   "differs_from": "the breach (at the pool) and the ink rain (freckled)"
+  },
+  "whirlpool": {
+   "attack": "undertow",
+   "shape": "the pool's surface spinning down into a funnel",
+   "matter": "ink, spiral foam",
+   "motion": "spins up 0.6 s",
+   "sound": "a draining gurgle",
+   "differs_from": "the dome (the surface swells up instead of spinning down)"
+  },
+  "rain_freckles": {
+   "attack": "ink_rain",
+   "shape": "the falling drops' shadows freckling a 5 m circle, gilt glints falling first",
+   "matter": "drop shadows, gilt",
+   "motion": "the column arcs over",
+   "sound": "a hiss of spray",
+   "differs_from": "the cloud's rain curtain (grey, from above)"
+  },
+  "plug_shake": {
+   "attack": "plug_blast",
+   "shape": "a stone plug rising and shaking with cracks radiating",
+   "matter": "stone, ink seeping",
+   "motion": "rises 0.3 m, points",
+   "sound": "grinding stone",
+   "differs_from": "the lid ram (ice)"
+  },
+  "lid_bulge": {
+   "attack": "lid_ram",
+   "shape": "a dark shape under the ice and a crack line growing",
+   "matter": "ice, ink",
+   "motion": "a 2 cm bulge",
+   "sound": "a muffled thud",
+   "differs_from": "the plug shake (stone rising, never ice cracking)"
+  }
+ },
+ "critique_r2": [
+  {
+   "id": "1",
+   "finding": "under-floor swimming with live colliders contradicts bedrock and breakable walls",
+   "answer": "option one: the ink volume on its own collision layer (colliding only with the sheet and the shafts), the dorsal tip as its one world collider, full collision from the pool's mouth up; maps without a slab over bedrock leave it out; wall pools are flukes only, with their geometry"
+  },
+  {
+   "id": "3",
+   "finding": "kp 6000 / 500 in a velocity rig",
+   "answer": "rig units: body_1 kp 10, 2 rad/s, accel 10, quicker toward the flukes (2.5 rad/s); the tail slap now takes 0.8 s"
+  },
+  {
+   "id": "4",
+   "finding": "undertow roots into the breach",
+   "answer": "a dome releases a rooted wizard at once; no breach at that pool until the root's end + 0.6 s; aim kinds and locks on every attack"
+  },
+  {
+   "id": "5",
+   "finding": "heavy contacts and the flop's ballistics",
+   "answer": "breach head and flop crush capped at 160 N s (ink yields), separate from their blasts; the flop launches at 6.5 m/s, 70 degrees: 1.25 s of flight, committed shadow, telegraph 1.85 s; tail slap by the effective-mass rule"
+  },
+  {
+   "id": "8",
+   "finding": "the wear path is unreachable under the 75% floor; no visible progress",
+   "answer": "drained ink is exempt from the guard; the body shortens and thins with its ink; each solving hit leaves a permanent gilt seam"
+  },
+  {
+   "id": "9",
+   "finding": "flat speckle and ellipse",
+   "answer": "drop-shadow freckles with falling gilt, a whale-shaped real shadow, and every cue in four phases with layers"
+  },
+  {
+   "id": "11",
+   "finding": "the wake reuses the ridge tell",
+   "answer": "the wake lifts no tiles: glossy ink wells between them with gilt glints and the dorsal tip cuts it"
+  },
+  {
+   "id": "13",
+   "finding": "glow colours",
+   "answer": "script glow #bcac78 (26.8 from time); glow entries keep 20"
+  },
+  {
+   "id": "14",
+   "finding": "no poise",
+   "answer": "poise lines (medium bolt rock, great earth bolt stagger, two beach it), 3 s interrupt and 10 s beaching cooldowns"
+  },
+  {
+   "id": "16",
+   "finding": "plug_blast and ram_lid missing from the table",
+   "answer": "plug_blast (5 kg stone, J 40, lock 0.4 s) and lid_ram (J 63 up on a wizard on the lid) are in the table"
+  },
+  {
+   "id": "17",
+   "finding": "chapter 5 schools do nothing",
+   "answer": "necromancy sends a raised ink drop to clog a pool (6 s seal); life grows a living lid (4 s seal and an early tell)"
+  },
+  {
+   "id": "20",
+   "finding": "no pacing",
+   "answer": "target lengths per tier and a seeded bot test"
+  },
+  {
+   "id": "L",
+   "finding": "1.0 s pool to pool vs 4 m/s; long call tails; i18n",
+   "answer": "swim time = path / 4 m/s (0.85 s for adjacent pools; 1.0 s is the least dive-to-surface gap); half tails and Guy's A/B; 'First Letter' ships with its 16 translations"
+  }
+ ]
+}

@@ -1,0 +1,137 @@
+class_name SoundCues
+extends Node3D
+## Sound cue hooks that fire on the exact beat frame (bible 1.1 "Sound": key frames, release N and impact I, in sync within
+## 1 frame; effects bar: within 1-2 frames). An effect schedules a cue for the frame its picture's beat lands on; tick(frame)
+## plays everything due on that frame, in the same frame the picture changes (the director ticks cues after it advances
+## the effects). Files come from the voxel sound set (vfx.sound.dir: art/audio/sfx, branch sound/sfx-voxel), one of its
+## takes picked by the effect's seed (deterministic). A file that is not there is a GAP: logged once, recorded in `gaps`,
+## and the cue still counts as fired (silent), so timing tests hold before the sound work lands. No sound is invented here.
+## `from_s` starts a file that far in (a stand-in whose swell would peak mid-flight is cut to its peak on the beat frame).
+## VFX_SFX_EXTRA (env, lab renders only): a folder outside the project searched after it, so the lab can play the voxel sound
+## set's files (branch sound/sfx-voxel, read-only) before that branch is merged. The game never sets it.
+
+var dir := "res://art/audio/sfx"
+var cues := {}                     # name -> {file, db}
+var takes := 3
+var pending: Array = []            # {cue, frame, pos, seed}
+var fired: Array = []              # {cue, frame, file, played} (tests; trimmed)
+var gaps := {}                     # file -> cue name
+var muted := false
+var _players: Array = []
+var _cache := {}
+var extra_dir := ""
+var _streams := {}
+const FIRED_KEEP := 512
+const PLAYERS := 12
+
+
+func _init() -> void:
+	name = "SoundCues"
+	dir = VfxData.s("vfx.sound.dir")
+	cues = VfxData.dict("vfx.sound.cues")
+	takes = VfxData.i("vfx.sound.takes")
+	extra_dir = OS.get_environment("VFX_SFX_EXTRA")
+
+
+## Schedule `cue` to fire on rendered frame `frame` at `pos`.
+func schedule(cue: String, frame: int, pos: Vector3, seed_ := 0) -> void:
+	pending.append({"cue": cue, "frame": frame, "pos": pos, "seed": seed_})
+
+
+## Fire everything due at or before `frame` (a cue never fires early; one scheduled for a frame already past fires now and
+## is marked late).
+func tick(frame: int) -> void:
+	var k := 0
+	while k < pending.size():
+		var p: Dictionary = pending[k]
+		if int(p.frame) <= frame:
+			_fire(p, frame)
+			pending.remove_at(k)
+			continue
+		k += 1
+
+
+func _fire(p: Dictionary, frame: int) -> void:
+	var info: Dictionary = cues.get(String(p.cue), {})
+	var file := String(info.get("file", ""))
+	var take := 1 + int(p.seed) % maxi(takes, 1)
+	var played := false
+	var path := ""
+	if file != "":
+		# (the voxel sound set's own name first, then the files that stand in for it until it lands: "alt")
+		for cand: String in [file] + (info.get("alt", []) as Array):
+			path = _resolve(cand, take)
+			if path != "":
+				break
+		if path == "":
+			if not gaps.has(file):
+				gaps[file] = p.cue
+		elif not muted:
+			# (a take's natural variation: a little pitch and level either way, from the effect's seed; deterministic)
+			var vary := float(info.get("vary", 0.0))
+			var h := float(VfxSeed.fnv("cue|%d|%s" % [int(p.seed), p.cue]) % 2001) / 1000.0 - 1.0
+			played = _play(path, p.pos, float(info.get("db", 0.0)) + h * vary * 20.0, float(info.get("pitch", 1.0)) * (1.0 + h * vary), float(info.get("from_s", 0.0)))
+	fired.append({"cue": p.cue, "frame": frame, "want": int(p.frame), "file": path, "played": played})
+	if fired.size() > FIRED_KEEP:
+		fired = fired.slice(fired.size() - FIRED_KEEP / 2)
+
+
+func _resolve(file: String, take: int) -> String:
+	var key := "%s_%d" % [file, take]
+	if _cache.has(key):
+		return _cache[key]
+	var found := ""
+	for cand: String in ["%s/%s_%d.ogg" % [dir, file, take], "%s/%s_1.ogg" % [dir, file], "%s/%s.wav" % [dir, file], "%s/%s_%d.wav" % [dir, file, take], "%s/%s_1.wav" % [dir, file]]:
+		if ResourceLoader.exists(cand):
+			found = cand
+			break
+	if found == "" and extra_dir != "":
+		for cand: String in ["%s/%s_%d.wav" % [extra_dir, file, take], "%s/%s_1.wav" % [extra_dir, file], "%s/%s.wav" % [extra_dir, file]]:
+			if FileAccess.file_exists(cand):
+				found = cand
+				break
+	_cache[key] = found
+	return found
+
+
+func _play(path: String, pos: Vector3, db: float, pitch := 1.0, from_s := 0.0) -> bool:
+	if not is_inside_tree():
+		return false
+	var st: AudioStream = null
+	if path.begins_with("res://"):
+		st = load(path)
+	else:
+		if not _streams.has(path):
+			_streams[path] = AudioStreamWAV.load_from_file(path)
+		st = _streams[path]
+	if st == null:
+		return false
+	# These cues fire once. A rising hum borrows a looping draw sample.
+	# Keep the shared stream looping for the live pen, never for the cue.
+	if st is AudioStreamWAV and st.loop_mode != AudioStreamWAV.LOOP_DISABLED:
+		var one_shot := st.duplicate() as AudioStreamWAV
+		one_shot.loop_mode = AudioStreamWAV.LOOP_DISABLED
+		st = one_shot
+	var pl: AudioStreamPlayer3D = null
+	for q: AudioStreamPlayer3D in _players:
+		if not q.playing:
+			pl = q
+			break
+	if pl == null:
+		if _players.size() >= PLAYERS:
+			pl = _players[0]
+		else:
+			pl = AudioStreamPlayer3D.new()
+			pl.unit_size = 6.0
+			add_child(pl)
+			_players.append(pl)
+	pl.stream = st
+	pl.volume_db = db
+	pl.pitch_scale = pitch
+	pl.global_position = pos
+	pl.play(from_s)
+	return true
+
+
+func clear() -> void:
+	pending.clear()

@@ -1,0 +1,541 @@
+{
+ "_about": {
+  "value": "The VFX numbers of the three new forms Mark, Tether and Orbit (bible 4.7, 4.8, 4.9). Same shape as data/vfx.json: {value, doc} or {value, impl: true}. Gameplay numbers that live in tuning.json on design/new-forms (mark.*, tether.*, orbit.*) are mirrored here under nf.rule.* with their doc until that branch merges; the effects read nf.rule.* only.",
+  "impl": true
+ },
+ "nf.rule.mark": {
+  "value": {
+   "speed": 1.2,
+   "duration_s": 8.0,
+   "radius_m": 0.4,
+   "detonate_mult": 2.0
+  },
+  "doc": "DESIGN \"שלוש צורות חדשות\": סימן (Mark): mark.speed, spell.duration_s.mark, spell.radius_m.mark, mark.detonate_mult (tuning on design/new-forms)"
+ },
+ "nf.rule.tether": {
+  "value": {
+   "head_speed": 0.8,
+   "head_power": 0.2,
+   "second_end_s": 1.5,
+   "pull_N": [
+    250,
+    500,
+    900
+   ],
+   "break_N": [
+    600,
+    1000,
+    1800
+   ],
+   "max_length_m": [
+    8,
+    12,
+    16
+   ],
+   "min_length_m": 1.2,
+   "reel_mps": 4.0,
+   "duration_s": 4.0,
+   "short_hold_max_s": 2.5,
+   "rigid_max_s": 1.0
+  },
+  "doc": "DESIGN \"שלוש צורות חדשות\": קשירה (Tether): tether.* and spell.duration_s.tether (tuning on design/new-forms)"
+ },
+ "nf.rule.orbit": {
+  "value": {
+   "bodies": [
+    3,
+    4,
+    5
+   ],
+   "ring_radius_m": [
+    0.9,
+    1.2,
+    1.6
+   ],
+   "height_m": 1.2,
+   "rev_per_s": 1.0,
+   "duration_s": 8.0,
+   "total_power": 1.5,
+   "intercept_reach_m": 0.4,
+   "strike_reach_m": 0.6,
+   "strike_interval_s": 0.5
+  },
+  "doc": "DESIGN \"שלוש צורות חדשות\": מסלול (Orbit): orbit.* and spell.duration_s.orbit (tuning on design/new-forms)"
+ },
+ "nf.rule.school_tether": {
+  "value": {
+   "fire": {
+    "pull": 0.8,
+    "break": 0.8,
+    "reel": 1.0
+   },
+   "water": {
+    "pull": 0.7,
+    "break": 0.6,
+    "reel": 1.0
+   },
+   "earth": {
+    "pull": 1.2,
+    "break": 1.5,
+    "reel": 0.7
+   },
+   "air": {
+    "pull": 0.6,
+    "break": 0.4,
+    "reel": 1.5
+   },
+   "ice": {
+    "pull": 1.0,
+    "break": 1.1,
+    "reel": 0.9
+   },
+   "telekinesis": {
+    "pull": 1.3,
+    "break": 1.4,
+    "reel": 1.0
+   }
+  },
+  "doc": "DESIGN \"שלוש צורות חדשות\": מה כל אסכולה עושה: קשירה (data/interactions.json forms.tether, design/new-forms)"
+ },
+ "nf.rule.school_orbit_turn": {
+  "value": {
+   "earth": 0.7
+  },
+  "doc": "DESIGN \"שלוש צורות חדשות\": מה כל אסכולה עושה: מסלול (earth: slow, turn x0.7)"
+ },
+ "nf.mark.dart_m": {
+  "value": [
+   0.16,
+   0.2,
+   0.26
+  ],
+  "doc": "bible 4.7 Mark: the flying sigil-dart's glyph size by size class (smaller than the sigil it leaves, bigger than a bolt core)"
+ },
+ "nf.mark.sigil_m": {
+  "value": [
+   0.15,
+   0.22,
+   0.33
+  ],
+  "doc": "DESIGN \"שלוש צורות חדשות\": סימן (Mark), קריאוּת: the sigil on the body is drawn at its drawn size (0.15, 0.22 or 0.33 m)"
+ },
+ "nf.mark.dart": {
+  "value": {
+   "trail_w": 0.05,
+   "trail_keep_s": 0.18,
+   "energy": 1.6,
+   "spin_deg_per_frame": 0.0,
+   "secondaries": 0.35
+  },
+  "doc": "bible 4.7 Mark travel"
+ },
+ "nf.mark.stamp": {
+  "value": {
+   "frames": 8,
+   "ring_r0": 0.42,
+   "ring_r1": 0.1,
+   "flash_frames": 4,
+   "flash_energy": 1.4,
+   "press_frames": 3
+  },
+  "doc": "bible 4.7 Mark land: the stamp (a ring that closes INWARD: sealed, not struck)"
+ },
+ "nf.mark.pulse": {
+  "value": {
+   "hz": 1.0,
+   "levels": 8,
+   "lo": 0.75,
+   "hi": 1.2
+  },
+  "doc": "bible 4.7 Mark idle: the sigil pulses on 8 quantised levels (1.2 rule of steps)"
+ },
+ "nf.mark.energy": {
+  "value": {
+   "fire": 1.5,
+   "water": 1.6,
+   "earth": 1.7,
+   "air": 0.9,
+   "ice": 1.2,
+   "telekinesis": 1.3
+  },
+  "doc": "bible 4.7 Mark idle: the sigil's emissive per school, set so it keeps its ladder step (2.3) on the robe"
+ },
+ "nf.mark.beacon": {
+  "value": {
+   "height_m": 1.0,
+   "width_m": 0.1,
+   "vox": 0.05,
+   "energy": 1.1,
+   "rate_hz": 15.0
+  },
+  "doc": "bible 4.7 Mark idle: the beacon, a thin column of the school's motes above the sigil (DESIGN: readable from 12 m and over the body)"
+ },
+ "nf.mark.detonate": {
+  "value": {
+   "flare_frames": 3,
+   "flare_energy": 3.2,
+   "shard_speed_mps": 3.0,
+   "shard_life_s": 0.45,
+   "ring_m": 0.7,
+   "ring_frames": 10,
+   "impact_k": 0.9,
+   "hitstop_mult": 2.0
+  },
+  "doc": "bible 4.7 Mark detonate (the next spell on the sigil: x2, one contact)"
+ },
+ "nf.mark.clear": {
+  "value": {
+   "frames": 30,
+   "drift_mps": 0.9,
+   "life_s": 0.6
+  },
+  "doc": "bible 4.7 Mark clear: the sigil unravels in reverse stroke order"
+ },
+ "nf.mark.shell": {
+  "value": {
+   "r_m": 0.2,
+   "frames": 10,
+   "hold_s": 1.0
+  },
+  "doc": "DESIGN \"שלוש צורות חדשות\": מה כל אסכולה עושה: סימן (ice: the frost grows into a shell that locks the nearest joint for 1 s)"
+ },
+ "nf.mark.lab": {
+  "value": {
+   "bolt_size": 1,
+   "bolt_charge": 1.0,
+   "bolt_after_land_f": 70,
+   "clear_after_land_f": 60,
+   "foe_crop_px": [
+    480,
+    300
+   ]
+  },
+  "doc": "bible 4.7 the lab's Mark moments",
+  "impl": true
+ },
+ "nf.tether.head_m": {
+  "value": [
+   0.16,
+   0.2,
+   0.26
+  ],
+  "doc": "bible 4.8 Tether: the head (a barbed hook of the school's matter) by size"
+ },
+ "nf.tether.cord": {
+  "value": {
+   "vox": 0.05,
+   "points_per_m": 10,
+   "sag_k": 0.35,
+   "flow_mps": 2.5,
+   "bands": 5
+  },
+  "doc": "bible 4.8 Tether: the cord's grid and its slack sag (a parabola, deepest when slack)"
+ },
+ "nf.tether.school": {
+  "value": {
+   "fire": {
+    "w": 0.07,
+    "sag": 0.6,
+    "energy": 1.5,
+    "lean_up": true
+   },
+   "water": {
+    "w": 0.08,
+    "sag": 1.0,
+    "energy": 0.9,
+    "lean_up": false
+   },
+   "earth": {
+    "w": 0.1,
+    "sag": 1.35,
+    "energy": 1.4,
+    "lean_up": false
+   },
+   "air": {
+    "w": 0.06,
+    "sag": 0.0,
+    "energy": 0.85,
+    "lean_up": false
+   },
+   "ice": {
+    "w": 0.07,
+    "sag": 0.45,
+    "energy": 0.6,
+    "lean_up": false
+   },
+   "telekinesis": {
+    "w": 0.05,
+    "sag": 0.0,
+    "energy": 1.4,
+    "lean_up": false
+   }
+  },
+  "doc": "bible 4.8 Tether by school: cord width, sag (earth heaviest, telekinesis none: a rod; air none: a draft line), energy for its ladder step"
+ },
+ "nf.tether.latch": {
+  "value": {
+   "bite_k": 0.35,
+   "clamp_frames": 6,
+   "lash_frames": 8,
+   "second_bite_k": 0.2
+  },
+  "doc": "bible 4.8 Tether latch: the head bites (0.2 of the power, DESIGN tether.head_power) and its barbs clamp; the second end lashes out"
+ },
+ "nf.tether.strain": {
+  "value": {
+   "at": 0.7,
+   "jitter_m": 0.05,
+   "jitter_hz": 15.0,
+   "gap": 0.35,
+   "glow": 1.8,
+   "shed_every_f": 6
+  },
+  "doc": "bible 4.8 Tether strain (tension over 70% of its break force)"
+ },
+ "nf.tether.snap": {
+  "value": {
+   "recoil_frames": 10,
+   "whip_m": 0.5,
+   "flash_energy": 2.6,
+   "fall_s": 0.8,
+   "end_frames": 50,
+   "burst_k": 0.5
+  },
+  "doc": "bible 4.8 Tether snap (burst_k: the school's impact secondaries thrown both ways off the break)"
+ },
+ "nf.tether.lab": {
+  "value": {
+   "k_N_per_m": 3000.0,
+   "pillar_dx": -4.2,
+   "pillar_dz": 0.0,
+   "crate_dx": 4.2,
+   "crate_dz": 1.5,
+   "crate_m": 0.7,
+   "crate_kg": 18.0,
+   "second_after_latch_f": 20,
+   "dodge_after_pull_f": 70,
+   "dodge_mps": 6.0,
+   "dodge_hold_steps": 132,
+   "dodge_force_N": 2400,
+   "dodge_ramp_steps": 96,
+   "foe_mass_k": 1.0,
+   "hold_frames": 18,
+   "lift_cap_k": 0.35
+  },
+  "doc": "bible 4.8 the lab's Tether moments (its spring stiffness, where the pillar and the crate stand, when the second end and the dodge come; the dodge: the foe's top speed away, how long he runs (physics steps at 120 Hz), his legs' force and how fast it ramps up)",
+  "impl": true
+ },
+ "nf.orbit.body_m": {
+  "value": [
+   0.16,
+   0.2,
+   0.26
+  ],
+  "doc": "DESIGN \"שלוש צורות חדשות\": מסלול (Orbit): fist-sized bodies; by size class"
+ },
+ "nf.orbit.form": {
+  "value": {
+   "gather_frames": 8,
+   "stagger_frames": 4,
+   "fly_frames": 14,
+   "guide_frames": 36,
+   "guide_energy": 0.35,
+   "trail_keep_s": 0.16,
+   "trail_w": 0.06,
+   "air_guide_gap": 0.3,
+   "light_in": 0.3
+  },
+  "doc": "bible 4.9 Orbit form: the bodies leave the wand one by one and arc to their slots; a faint guide ring shows the circle once (air: three open arcs, air_guide_gap of each third left out); the circle's light rides the leading body, light_in of the way to the centre"
+ },
+ "nf.orbit.intercept": {
+  "value": {
+   "dart_frames": 6,
+   "burst_k": 0.55,
+   "lead_frames": 6,
+   "divert_s": 0.6,
+   "divert_fall": 3.0
+  },
+  "doc": "bible 4.9 Orbit intercept: the nearest body darts to meet the missile; air turns it up and over, its body climbing on for divert_s (falling back at divert_fall m/s2) before it fades"
+ },
+ "nf.orbit.strike": {
+  "value": {
+   "dart_frames": 8,
+   "burst_k": 0.5,
+   "respace_frames": 12
+  },
+  "doc": "bible 4.9 Orbit strike: a body breaks off at whoever comes within 0.6 m"
+ },
+ "nf.orbit.expire": {
+  "value": {
+   "frames": 24
+  },
+  "doc": "bible 4.9 Orbit expire"
+ },
+ "nf.orbit.tk_stone": {
+  "value": {
+   "colors": [
+    "6b665e",
+    "57524d",
+    "807870"
+   ],
+   "extents_k": [
+    0.42,
+    0.3,
+    0.36
+   ]
+  },
+  "doc": "bible 4.9 Orbit telekinesis: the lifted stone in the lab (the courtyard's loose stone: its greys, its box as a share of the body size); in play it is real loose debris",
+  "impl": true
+ },
+ "nf.orbit.energy": {
+  "value": {
+   "fire": 1.0,
+   "water": 1.6,
+   "earth": 1.0,
+   "air": 0.8,
+   "ice": 1.0,
+   "telekinesis": 1.0
+  },
+  "doc": "bible 4.9 Orbit: body energy per school (x the orb's own)"
+ },
+ "nf.orbit.lab": {
+  "value": {
+   "bolt_after_form_f": 40,
+   "walk_after_f": 100,
+   "walk_speed": 1.0,
+   "bolt_school": "earth",
+   "bolt_size": 0,
+   "foe_start_dz": 4.0
+  },
+  "doc": "bible 4.9 the lab's Orbit moments",
+  "impl": true
+ },
+ "nf.lab.cams": {
+  "value": {
+   "lane_side": {
+    "anchor": "lane",
+    "eye": [
+     7.5,
+     1.9,
+     1.5
+    ],
+    "look": [
+     0.6,
+     1.3,
+     0.5
+    ],
+    "fov": 58.0
+   },
+   "tether_wide": {
+    "anchor": "tie",
+    "eye": [
+     0.5,
+     1.0,
+     3.7
+    ],
+    "look": [
+     0.0,
+     -0.1,
+     0.0
+    ],
+    "fov": 46.0
+   },
+   "tether_reel": {
+    "anchor": "tie",
+    "eye": [
+     0.6,
+     1.2,
+     5.0
+    ],
+    "look": [
+     0.0,
+     -0.1,
+     0.0
+    ],
+    "fov": 50.0
+   },
+   "crate_wide": {
+    "anchor": "crate",
+    "eye": [
+     -0.6,
+     1.6,
+     3.6
+    ],
+    "look": [
+     0.0,
+     0.8,
+     0.0
+    ],
+    "fov": 46.0
+   },
+   "crate_reel": {
+    "anchor": "crate",
+    "eye": [
+     -0.8,
+     1.9,
+     4.8
+    ],
+    "look": [
+     0.0,
+     0.8,
+     0.0
+    ],
+    "fov": 50.0
+   },
+   "orbit_q": {
+    "anchor": "caster",
+    "eye": [
+     2.3,
+     2.0,
+     -2.6
+    ],
+    "look": [
+     0.0,
+     1.15,
+     -0.5
+    ],
+    "fov": 50.0
+   },
+   "orbit_reel": {
+    "anchor": "caster",
+    "eye": [
+     2.8,
+     2.1,
+     -3.4
+    ],
+    "look": [
+     0.0,
+     1.15,
+     -0.7
+    ],
+    "fov": 52.0
+   },
+   "mark_reel": {
+    "anchor": "body",
+    "eye": [
+     2.6,
+     0.55,
+     4.2
+    ],
+    "look": [
+     -0.4,
+     0.1,
+     1.6
+    ],
+    "fov": 50.0
+   }
+  },
+  "doc": "bible 4.7-4.9 the lab's own cameras: eye and look as offsets (m) from what each frames (the lane's middle, the tether's two ends, the crate and the foe, the caster, the foe's chest), and the vertical field of view (deg)",
+  "impl": true
+ },
+ "nf.lab.caps": {
+  "value": {
+   "cap_px": [
+    960,
+    540
+   ]
+  },
+  "doc": "bible 4.7-4.9 the lab's still size (stills of the three new forms)",
+  "impl": true
+ }
+}

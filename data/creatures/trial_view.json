@@ -1,0 +1,16 @@
+{
+  "_about": "Academy trial presentation: the collection cue and the end-of-room panel. See DESIGN הבסטיארי הקסום and the sound rules (organic, never a chip or beep).",
+  "collect_s": {"value": [0.55, 0.8], "doc": "הבסטיארי הקסום: length of the collection cue in seconds (creature, boss)", "impl": true},
+  "collect_flicks": {"value": [9, 15], "doc": "הבסטיארי הקסום: page flicks in the riffle as the creature's page flies into the bestiary (creature, boss)", "impl": true},
+  "collect_flick_s": {"value": [0.012, 0.03], "doc": "הבסטיארי הקסום: shortest and longest single page flick, seconds", "impl": true},
+  "collect_paper_hz": {"value": [1400.0, 5200.0], "doc": "הבסטיארי הקסום: band of filtered noise a paper flick sounds in (low, high Hz)", "impl": true},
+  "collect_thump_hz": {"value": 260.0, "doc": "הבסטיארי הקסום: low-pass of the soft thump of the book closing on the page, Hz", "impl": true},
+  "collect_thump_s": {"value": 0.07, "doc": "הבסטיארי הקסום: length of the closing thump, seconds", "impl": true},
+  "collect_air": {"value": 0.18, "doc": "הבסטיארי הקסום: level of the breath of air under the riffle (share of the flicks)", "impl": true},
+  "collect_gain": {"value": 0.32, "doc": "הבסטיארי הקסום: peak level of the cue (share of full scale)", "impl": true},
+  "collect_seed": {"value": 51617, "doc": "הבסטיארי הקסום: seed of the cue's noise (the same every run)", "impl": true},
+  "collect_trim_db": {"value": -7.0, "doc": "הבסטיארי הקסום: cue trim against the SFX bus, dB", "impl": true},
+  "panel_delay_s": {"value": 1.75, "doc": "הבסטיארי הקסום: the Clear / Defeat panel waits this long after the end so the shatter, burn or fall is seen first", "impl": true},
+  "panel_top_y": {"value": 0.16, "doc": "הבסטיארי הקסום: top of the end panel when the remains lie low on the screen (under the title, off the remains)", "impl": true},
+  "panel_y": {"value": 0.7, "doc": "הבסטיארי הקסום: top of the end panel as a share of the screen height (the lower third, away from the target)", "impl": true}
+}

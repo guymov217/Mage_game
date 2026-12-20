@@ -1,0 +1,257 @@
+extends Node
+## The title and the boot flow (docs/style/title_and_maker.md 1, 2; scripts/ordan/title/title_screen.gd,
+## scripts/ordan/hub/academy_session.gd): the boot builds the title over the live academy (no player wizard); the first
+## run goes LANGUAGE -> TITLE[Start] -> MAKER -> COURT and writes the look; later runs skip the language and the maker
+## (Continue -> the last place); the menu answers the keyboard and the gamepad; Pause > Quit comes back to the title (a
+## duel asks first); every language's name is drawn in a face that has its letters; the menu and the maker's labels
+## fit in every language.
+
+var t
+
+
+func _steps(n: int) -> void:
+	for i in n:
+		await get_tree().physics_frame
+
+
+func _until(cond: Callable, max_frames := 600) -> bool:
+	for i in max_frames:
+		if cond.call():
+			return true
+		await get_tree().process_frame
+	return bool(cond.call())
+
+
+func _key(kc: Key, ctrl := false, shift := false) -> void:
+	for down in [true, false]:
+		var e := InputEventKey.new()
+		e.keycode = kc
+		e.physical_keycode = kc
+		e.pressed = down
+		e.ctrl_pressed = ctrl
+		e.shift_pressed = shift
+		get_viewport().push_input(e)
+	await get_tree().process_frame
+
+
+func _pad(b: JoyButton) -> void:
+	for down in [true, false]:
+		var e := InputEventJoypadButton.new()
+		e.button_index = b
+		e.pressed = down
+		get_viewport().push_input(e)
+	await get_tree().process_frame
+
+
+func _session(boot: String) -> AcademySession:
+	return AcademySession.start(self, true, boot)
+
+
+func _done(s: Node) -> void:
+	Loc.apply("en")
+	s.queue_free()
+	await _steps(3)
+	Physique.forced = ""
+
+
+func test_boot_builds_the_title_over_the_academy() -> void:
+	t.check(AcademySession.is_first_run(), "a new save is a first run (no look in it)")
+	var s := _session("boot")
+	await _steps(5)
+	t.eq(s.state, "language", "the first run opens on the language pick")
+	t.check(s.title != null and s.overlay == s.title, "the title is up (the session's overlay)")
+	var hub := s.scene as AcademyHub
+	t.check(hub != null, "the academy is built behind it")
+	t.check(hub != null and hub.wizard == null, "with no player wizard")
+	t.check(s.title.cam != null and s.title.cam.current, "seen by the title camera")
+	# The 16 languages, each in its own script, each glyph in the face it is drawn with (never a tofu box).
+	t.eq(s.title.langs.size(), 16, "16 languages")
+	var bad: Array = []
+	for l: Array in s.title.langs:
+		var code := String(l[0])
+		var name_ := ((l[1] as Control).get_child(0) as Label).text
+		if not HubFonts.covers(HubFonts.face(false, code), name_):
+			bad.append(code)
+	t.check(bad.is_empty(), "every language's name has its letters in its face (missing: %s)" % [bad])
+	t.eq(s.title.focused_id(), Loc.resolve("auto"), "the system's language is focused first")
+	# The camera moves (a slow loop), the logo is there and fits the screen.
+	var p0 := s.title.cam.global_position
+	await _steps(60)
+	t.check(s.title.cam.global_position.distance_to(p0) > 0.01, "the title camera moves")
+	t.check(s.title.logo != null and s.title.logo.cell > 0.0, "the carved logo is built and fitted")
+	await _done(s)
+
+
+func test_the_first_run_goes_language_title_maker_court() -> void:
+	var s := _session("boot")
+	await _steps(5)
+	t.eq(s.state, "language", "language first")
+	# Keyboard: to Deutsch (the 7th name: one row down, two to the right in the 4-wide grid... from English).
+	s.title._set_lang_focus(0, false)
+	await _key(KEY_DOWN)
+	await _key(KEY_RIGHT)
+	await _key(KEY_RIGHT)
+	t.eq(s.title.focused_id(), "de", "the arrows move over the grid to Deutsch")
+	await _key(KEY_ENTER)
+	t.eq(Loc.code(), "de", "the language is set")
+	var st: Dictionary = Save.get_value("settings", {})
+	t.eq(str(st.get("language", "")), "de", "and saved")
+	t.eq(s.state, "title", "then the title")
+	t.eq(s.title.menu_ids(), ["start", "settings", "quit"], "the first run's title: Start, Settings, Quit")
+	t.eq(s.title.focused_id(), "start", "Start is focused")
+	t.eq(((s.title.items[0][1] as Control).get_child(0) as Label).text, Loc.t("Start"), "in German (%s)" % Loc.t("Start"))
+	await _key(KEY_ENTER)
+	t.check(await _until(func() -> bool: return s.state == "maker"), "Start opens the maker")
+	t.check(s.maker != null and s.maker.first_run, "the first-run maker")
+	t.check(s.maker != null and s.maker.button_ids().has("done") and not s.maker.button_ids().has("cancel"), "Done only, no Cancel")
+	var hub := s.scene as AcademyHub
+	t.check(hub.wizard != null and hub.player_plan().distance_to(AcademyHub.ROBING_DAIS) < 0.8, "his wizard on the robing dais (%s)" % hub.player_plan())
+	t.check(hub.caster == null, "no walking while the maker is open")
+	t.check(AcademySession.is_first_run(), "nothing written yet")
+	s.maker.set_key("robe", "wine")
+	s.maker.set_key("hat", "crooked")
+	await _key(KEY_ENTER, true)
+	t.check(await _until(func() -> bool: return s.state == "hub" and not s._busy), "Done: into the academy")
+	t.check(not AcademySession.is_first_run(), "the look is written")
+	t.eq(String(AcademySession.saved_look().robe), "wine", "the robe he chose is saved")
+	t.eq(str(Save.get_value("hub_place", "")), "court", "he arrives in the court")
+	t.check(hub.wizard != null and hub.player_plan().length() < 0.6, "his wizard at the court's arrival (%s)" % hub.player_plan())
+	t.eq(String(hub.wizard.look.hat), "crooked", "in the look he made")
+	t.check(hub.caster != null, "and he walks")
+	await _done(s)
+
+
+func test_later_runs_skip_the_language_and_the_maker() -> void:
+	var look := LookData.preset("hermit", "Tamsin Reed")
+	Save.set_value("look", look)
+	Save.set_value("hub_place", "library")
+	var s := _session("boot")
+	await _steps(5)
+	t.eq(s.state, "title", "no language pick")
+	t.eq(s.title.menu_ids()[0], "continue", "Continue, not Start")
+	t.eq(s.title.focused_id(), "continue", "Continue focused")
+	await _key(KEY_ENTER)
+	t.check(await _until(func() -> bool: return s.state == "hub" and not s._busy), "Continue: into the academy")
+	t.check(s.maker == null, "no maker")
+	var hub := s.scene as AcademyHub
+	var lib: Vector2 = AcademyHub.ARRIVALS["library"][0]
+	t.check(hub.wizard != null and hub.player_plan().distance_to(lib) < 0.8, "at the last place, the library (%s)" % hub.player_plan())
+	t.eq(LookData.build_key(hub.wizard.look), LookData.build_key(look), "in his saved look")
+	await _done(s)
+
+
+func test_the_menu_by_keyboard_and_gamepad() -> void:
+	Save.set_value("look", LookData.default_look())
+	var s := _session("title")
+	await _steps(5)
+	t.eq(s.state, "title", "--title opens the title")
+	t.eq(s.title.focused_id(), "continue", "Continue focused")
+	await _key(KEY_DOWN)
+	t.eq(s.title.focused_id(), "settings", "Down: Settings")
+	await _key(KEY_S)
+	t.eq(s.title.focused_id(), "quit", "S: Quit")
+	await _key(KEY_DOWN)
+	t.eq(s.title.focused_id(), "quit", "the last stays the last (no wrap onto Continue)")
+	await _pad(JOY_BUTTON_DPAD_UP)
+	t.eq(s.title.focused_id(), "settings", "the d-pad: Settings")
+	await _pad(JOY_BUTTON_A)
+	t.check(s.ui.paused and s.ui.menu == "settings", "A on Settings: the settings pages (%s)" % s.ui.menu)
+	t.eq(s.title.mode, "settings", "the title steps back behind them")
+	await _pad(JOY_BUTTON_B)
+	t.check(not s.ui.paused, "B: back")
+	t.eq(s.title.mode, "title", "to the title's menu")
+	await _key(KEY_UP)
+	t.eq(s.title.focused_id(), "continue", "Up: Continue")
+	# The mouse: hovering a word focuses it.
+	(s.title.items[2][1] as Control).mouse_entered.emit()
+	t.eq(s.title.focused_id(), "quit", "hover focuses")
+	await _done(s)
+
+
+func test_pause_quit_returns_to_the_title() -> void:
+	Save.set_value("look", LookData.default_look())
+	var s := _session("hub")
+	await _steps(30)
+	t.eq(s.state, "hub", "--hub: straight into the academy")
+	var hub := s.scene as AcademyHub
+	t.check(hub.wizard != null, "his wizard")
+	s.open_pause()
+	var ids: Array = []
+	for it: Array in s.ui.items:
+		ids.append(String(it[0]))
+	t.check(ids.has("quit"), "the pause has Quit (%s)" % [ids])
+	s._on_pause("quit")
+	t.check(await _until(func() -> bool: return s.state == "title"), "Quit in the hub: the title at once")
+	t.check(s.scene == hub, "the same live academy behind it (no reload)")
+	t.check(hub.wizard == null, "his wizard gone from it")
+	await _key(KEY_ENTER)
+	t.check(await _until(func() -> bool: return s.state == "hub" and not s._busy), "Continue: back in")
+	# From a duel: it asks first, and counts as a loss.
+	s._to_duel("duel")
+	t.check(await _until(func() -> bool: return s.state == "duel" and not s._busy), "into a duel")
+	s.open_pause()
+	s._on_pause("quit")
+	t.eq(s.ui.menu, "quit_duel", "Quit in a duel asks first")
+	s._on_pause("quit_yes")
+	t.check(await _until(func() -> bool: return s.state == "title" and not s._busy), "then the title, the academy rebuilt behind it")
+	t.check(s.scene is AcademyHub, "the academy behind the title")
+	await _done(s)
+
+
+func test_the_arrive_choice_is_three_way() -> void:
+	Save.set_value("look", LookData.default_look())
+	Save.set_value("hub_place", "yard")
+	t.eq(AcademySession.arrive_place(), "yard", "the default: where I left")
+	var s := _session("hub")
+	await _steps(5)
+	t.eq(s._arrive_label(), "Arrive where I left", "the pause says so")
+	s._on_pause("arrive")
+	t.eq(AcademySession.arrive_place(), "court", "then the court")
+	s._on_pause("arrive")
+	t.eq(AcademySession.arrive_place(), "hall", "then the great hall")
+	s._on_pause("arrive")
+	t.eq(AcademySession.arrive_place(), "yard", "then where I left again")
+	Save.set_value("hub_place", "towers")
+	t.eq(AcademySession.arrive_place(), "court", "a place this build does not have: the court")
+	s.close_pause()
+	await _done(s)
+
+
+func test_the_menu_and_the_maker_fit_in_every_language() -> void:
+	Save.set_value("look", LookData.default_look())
+	var s := _session("maker")
+	await _steps(5)
+	t.eq(s.state, "maker", "--maker opens the maker")
+	var m := s.maker
+	var wide: Array = []
+	for l: Array in Loc.LANGS:
+		var code := String(l[0])
+		Loc.apply(code)
+		for i in LookMaker.SECTIONS.size():
+			m.set_section(i)
+			var col: Control = m.root.get_node("Column")
+			var w := col.size.x
+			for n: Node in col.find_children("*", "Label", true, false):
+				var lb := n as Label
+				if lb.autowrap_mode == TextServer.AUTOWRAP_OFF and lb.get_minimum_size().x > w + 1.0:
+					wide.append("%s '%s' %.0f > %.0f" % [code, lb.text, lb.get_minimum_size().x, w])
+			for n: Node in col.find_children("*", "Button", true, false):
+				if (n as Button).get_minimum_size().x > w + 1.0:
+					wide.append("%s '%s'" % [code, (n as Button).text])
+	t.check(wide.is_empty(), "every label of the maker fits its column in all 16 languages: %s" % [wide.slice(0, 6)])
+	await _done(s)
+	# The title's words fit the screen in every language (German, Russian, Portuguese the longest).
+	Save.set_value("look", LookData.default_look())
+	var s2 := _session("title")
+	await _steps(5)
+	var vs := s2.title.vsize()
+	var out: Array = []
+	for l: Array in Loc.LANGS:
+		Loc.apply(String(l[0]))
+		s2.title._build()
+		for it: Array in s2.title.items:
+			var c: Control = it[1]
+			if c.position.x < vs.x * 0.05 or c.position.x + c.size.x > vs.x * 0.95:
+				out.append("%s %s" % [l[0], it[0]])
+	t.check(out.is_empty(), "the title's menu inside the safe area in every language: %s" % [out])
+	await _done(s2)

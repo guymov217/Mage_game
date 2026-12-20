@@ -67,6 +67,9 @@ test_ordan_courtyard
 test_ordan_column_topple
 test_ordan_spell_hits
 test_ordan_spell_never_hollow
+test_ordan_knockback
+test_ordan_voxel_loss
+test_ordan_runes
 test_verify_p3_1
 test_verify_p3_1_foot
 test_verify_p3_1_warm
@@ -83,3 +86,90 @@ test_ordan_casting
 test_ordan_mana
 test_verify_phase2
 test_ordan_phase2_fixes
+test_solid_matter
+test_ordan_sever_any
+test_ds_room
+test_map_library
+test_env_courtyard
+test_court_breaks
+test_lib_breaks
+# Clothes as their own breakable layer (docs/tech/clothes.md 7)
+test_cloth_layout
+test_cloth_light_hits
+test_cloth_wound_framed
+test_cloth_no_damage_change
+test_cloth_never_hollow
+test_cloth_loose_cutoff
+test_cloth_pieces
+test_cloth_flaps
+test_cloth_fire
+test_cloth_wet
+test_cloth_ice
+test_cloth_hat
+test_cloth_determinism
+test_cloth_readability
+# (test_cloth_budget: a timing suite, run alone on a quiet machine)
+test_trial_audio
+test_trial_bodies
+test_trial_bosses
+test_trial_chapter
+test_trial_disassembly
+test_trial_entry
+test_trial_fold_map
+test_trial_hits
+test_trial_foldling_surface
+test_trial_ink_trace
+test_trial_joints
+test_trial_ordinary
+test_trial_spells
+test_ordan_bisect
+# --- duel core (docs/tech/duel_core.md): each package adds its suites under its own line, nowhere else ---
+# duel A (draw-then-aim): its suites below
+test_duel_charge
+test_duel_aim
+test_duel_controller
+# (end of duel A)
+# duel B (combat systems): its suites below
+test_duel_ward
+test_duel_dodge
+test_duel_injuries
+# (end of duel B)
+# duel C (round controller and HUD): its suites below
+test_duel_round
+test_duel_match
+test_duel_hud
+# (end of duel C)
+# duel D (the bot): its suites below
+test_duel_bot
+# (end of duel D)
+# Every spell is physical (docs/tech/spell_physics.md)
+test_spell_through
+test_spell_cover
+test_spell_empty
+test_spell_knock
+test_spell_vs_spell
+test_spell_ward
+test_air_tk_distinct
+test_spell_wall
+test_spell_budget
+test_spell_nova
+# The VFX toolkit in play (docs/style/spell_look_audit.md 5.1: SpellPresenter, DuelSpells)
+test_spell_look_wired
+test_creature_framework
+test_creature_reactions
+test_bestiary_ink_drops
+test_bestiary_star_grain
+test_bestiary_rune_snake
+test_bestiary_mirror_shard
+test_bestiary_root_lurker
+test_bestiary_foldling
+test_beast_toad
+test_beast_leech
+test_beast_moth
+test_beast_echo
+test_beast_bell
+test_beast_eater
+test_title_screen
+test_wizard_maker
+test_ordan_hub
+test_ordan_sound

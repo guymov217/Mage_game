@@ -1,0 +1,63 @@
+{
+ "composition_plan": {
+  "chunks": [
+   {
+    "text": "[Sting]\n{a quick rising flourish that lands on a bright open chord and rings briefly}",
+    "duration_ms": 6000,
+    "positive_styles": [
+     "instrumental",
+     "G dorian",
+     "96 BPM",
+     "short victory sting",
+     "plucked dulcimer and cellos",
+     "rising fifth then the sixth",
+     "open luminous final chord",
+     "handcrafted",
+     "great production quality"
+    ],
+    "negative_styles": [
+     "vocals",
+     "lyrics",
+     "singing",
+     "choir",
+     "humming",
+     "spoken word",
+     "voice",
+     "epic trailer",
+     "braams",
+     "hybrid trailer percussion",
+     "taiko ensemble",
+     "cymbal crashes",
+     "cymbal swells",
+     "risers",
+     "orchestral hits",
+     "drum kit",
+     "rock drums",
+     "EDM",
+     "dubstep",
+     "synth lead",
+     "electric guitar",
+     "chiptune",
+     "8-bit",
+     "cartoon",
+     "comedic",
+     "celesta",
+     "music box",
+     "glockenspiel",
+     "sleigh bells",
+     "whimsical waltz",
+     "fairy tale",
+     "Christmas",
+     "Celtic jig",
+     "tavern",
+     "bagpipes",
+     "new age",
+     "lo-fi"
+    ],
+    "context_adherence": "high"
+   }
+  ]
+ },
+ "prompt": "Instrumental 6-second victory sting for a wizard duel, G dorian, 96 BPM: a quick plucked rising flourish on dulcimer and cellos, a leap up a fifth to the sixth, landing on an open luminous chord on the tonic that rings briefly. No vocals, no cymbals, no trailer hit, no fanfare cliche, no synths.",
+ "music_length_ms": 6000
+}

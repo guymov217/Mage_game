@@ -8,11 +8,15 @@ var path := PATH
 
 func _ready() -> void:
 	# The tests and probes play on a save of their own, fresh each run: never on the player's
-	# campaign, and never on what an earlier run left (armour one test bought was worn in the next).
+	# campaign, and never on what an earlier run left (armour one test bought was worn in the next). One file per
+	# process: every clone of the project shares user://, and a second run elsewhere wrote the same file mid-test.
 	var args := OS.get_cmdline_user_args()
-	if args.has("--test") or args.has("--probe"):
-		path = "user://test_save.json"
-		DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
+	if args.has("--test") or args.has("--probe") or args.has("--title") or args.has("--maker"):
+		_throwaway("user://test_save_%d.json" % OS.get_process_id())
+		return
+	# The first-run flow on a throwaway save, new each time (docs/style/title_and_maker.md 1.4): never the player's.
+	if args.has("--first-run"):
+		_throwaway("user://first_run_save_%d.json" % OS.get_process_id())
 		return
 	# A friend who is not there (Friends, FriendPilot: a game the host's opens to try a room with) plays on a save of his own,
 	# new each time, never on the player's.
@@ -22,6 +26,20 @@ func _ready() -> void:
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
 		return
 	load_save()
+
+var _scratch := false
+
+func _throwaway(p: String) -> void:
+	path = p
+	_scratch = true
+	for q in [p, p + ".bak", p + ".tmp"]:
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(q))
+
+## A throwaway save goes with its run.
+func _exit_tree() -> void:
+	if _scratch:
+		for q in [path, path + ".bak", path + ".tmp"]:
+			DirAccess.remove_absolute(ProjectSettings.globalize_path(q))
 
 ## Back to a new player's save (the test runner, before each test).
 func reset() -> void:

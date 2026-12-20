@@ -10,10 +10,16 @@ signal landed(ev: HitEvent, f: Fighter, part: VoxelPart, res: Dictionary)
 
 static var current: HitQueue = null
 
-var _q: Array = []          # {ev, f, part, J, face, d, seq, fo, sever}
+var _q: Array = []          # {ev, f, part, J, face, d, seq, fo, sever, pJ (point hits only)}
 var _seq := 0
 var _order := {}            # fighter instance id -> the order it was first struck in
 var landed_n := 0           # blows landed in all (tests)
+## (Ordan, docs/tech/destruction.md section 14) The Breakable lane: area blows on masonry, tiles and props wait here and
+## land at most structure.hits_per_tick a step, nearest first (then pid): the same order on every peer.
+var _props: Array = []      # {b, at, J, dir, d, seq}
+var props_landed := 0
+var props_us := 0           # this step's Breakable lane's cost (the blows and the bursts they set off)
+var props_max_us := 0
 
 
 static func attach(holder: Node) -> HitQueue:
@@ -38,16 +44,51 @@ func size() -> int:
 
 
 ## A blow of `J` N s (< 0: ev.momentum()) from `ev` on `part` of `f`, at `face` (an area hit's point on the part; else ev.point).
-func push(ev: HitEvent, f: Fighter, part: VoxelPart, J := -1.0, face: Variant = null) -> void:
+## `cast` >= 0 (EVERY SPELL IS PHYSICAL, docs/tech/spell_physics.md 2.3, H6): the blow is one contact of the law, `way` its
+## impulse's direction. It merges only with a waiting blow of the SAME cast on the same part (vector sum: each cast keeps its
+## own school's element effect, and the other lands a step later); without a cast, blows merge as before (in quadrature).
+func push(ev: HitEvent, f: Fighter, part: VoxelPart, J := -1.0, face: Variant = null, cast := -1, way := Vector3.ZERO) -> void:
 	if f == null or part == null or not is_instance_valid(f) or not is_instance_valid(part):
 		return
 	var j := ev.momentum() if J < 0.0 else J
+	if ev.radius_m > 0.0 and not (face is Vector3):
+		push_warning("HitQueue.push: an area event (radius_m > 0) goes through push_area, or it pushes no one (Knockback.on_blast)")
 	var at: Vector3 = face if face is Vector3 else ev.point
+	# A new point hit on loose matter moves that piece only. Blows that were already
+	# waiting when it came off are still discarded in drain. Blasts use blast_loose.
+	if part.severed:
+		if ev.radius_m <= 0.0 and not part.missing and not part.freeze and part.is_inside_tree():
+			Knockback.on_hit(ev, f, part, j, at)
+		return
 	var d := at.distance_to(ev.point) if ev.radius_m > 0.0 else 0.0
+	var pj := j if ev.radius_m <= 0.0 else 0.0   # (a blast pushes all of him in push_area: only point events push in on_hit)
+	# (a rune's blow (Knockback.own_push: its push is the rune's own) never merges with another blow: merged, either the other
+	# spell's push was lost under the rune's event, or the rune's push rode on the other's and the rune pushed again)
+	var own := Knockback.own_push.has(ev.get_instance_id())
+	if cast >= 0:
+		var jv := way.normalized() * j if way.length() > 1e-6 else SpellHits.dir_of(ev) * j
+		for e: Dictionary in _q:
+			if e.part == part and e.f == f and not own and not Knockback.own_push.has((e.ev as HitEvent).get_instance_id()) and int(e.get("cast", -1)) == cast:
+				e.jv = (e.jv as Vector3) + jv
+				e.J = (e.jv as Vector3).length()
+				e.pJ = e.J
+				e.way = (e.jv as Vector3).normalized() if (e.jv as Vector3).length() > 1e-6 else e.way
+				e.sever = bool(e.sever) and ev.can_sever
+				return
+		var fid0 := f.get_instance_id()
+		if not _order.has(fid0):
+			_order[fid0] = _order.size()
+		_q.append({"ev": ev, "f": f, "part": part, "J": j, "face": face, "d": d, "seq": _seq, "fo": int(_order[fid0]), "sever": ev.can_sever, "pJ": pj,
+			"cast": cast, "jv": jv, "way": jv.normalized() if jv.length() > 1e-6 else Vector3.ZERO})
+		_seq += 1
+		return
 	for e: Dictionary in _q:
-		if e.part == part and e.f == f:
+		if e.part == part and e.f == f and not own and not Knockback.own_push.has((e.ev as HitEvent).get_instance_id()) and int(e.get("cast", -1)) < 0:
 			e.J = sqrt(float(e.J) * float(e.J) + j * j)
-			if d < float(e.d):
+			e.pJ = sqrt(float(e.pJ) * float(e.pJ) + pj * pj)
+			# An area centred inside this part can tie a point hit at d = 0.
+			# Its push already landed in push_area. Keep the bolt for on_hit in either order.
+			if d < float(e.d) or (d == float(e.d) and ev.radius_m <= 0.0 and (e.ev as HitEvent).radius_m > 0.0):
 				e.d = d
 				e.face = face
 				e.ev = ev
@@ -58,12 +99,14 @@ func push(ev: HitEvent, f: Fighter, part: VoxelPart, J := -1.0, face: Variant = 
 	var fid := f.get_instance_id()
 	if not _order.has(fid):
 		_order[fid] = _order.size()
-	_q.append({"ev": ev, "f": f, "part": part, "J": j, "face": face, "d": d, "seq": _seq, "fo": int(_order[fid]), "sever": ev.can_sever})
+	_q.append({"ev": ev, "f": f, "part": part, "J": j, "face": face, "d": d, "seq": _seq, "fo": int(_order[fid]), "sever": ev.can_sever, "pJ": pj})
 	_seq += 1
 
 
-## Every part an area HitEvent reaches on `f` (SpellHits.area), queued.
+## Every part an area HitEvent reaches on `f` (SpellHits.area), queued. An area event (radius_m > 0) must come this way, not
+## through push: its push on the whole body is Knockback.on_blast's, here (on_hit pushes nothing for it).
 func push_area(ev: HitEvent, f: Fighter) -> int:
+	Knockback.on_blast(ev, f)   # (the blast throws him away from its centre, all of him this step: docs/tech/knockback.md)
 	var n := 0
 	for a: Dictionary in SpellHits.area(ev, f):
 		push(ev, f, a.part, float(a.J), a.face)
@@ -73,6 +116,43 @@ func push_area(ev: HitEvent, f: Fighter) -> int:
 
 func _physics_process(_dt: float) -> void:
 	drain()
+	drain_props()
+
+
+## A blow of `J` N s on Breakable `b` at `at` going `dir` (`d`: its distance from the blast, the order it lands in).
+func push_prop(b: Breakable, at: Vector3, J: float, dir: Vector3, d := 0.0) -> void:
+	if b == null or not is_instance_valid(b):
+		return
+	_props.append({"b": b, "at": at, "J": J, "dir": dir, "d": d, "seq": _seq})
+	_seq += 1
+
+
+func props_waiting() -> int:
+	return _props.size()
+
+
+## This step's share of the Breakable lane.
+func drain_props() -> void:
+	if _props.is_empty():
+		return
+	_props.sort_custom(func(a, b):
+		if a.d != b.d:
+			return a.d < b.d
+		if (a.b as Breakable).pid != (b.b as Breakable).pid:
+			return (a.b as Breakable).pid < (b.b as Breakable).pid
+		return a.seq < b.seq)
+	var t0 := Time.get_ticks_usec()
+	var per := Tuning.i("structure.hits_per_tick")
+	var n := 0
+	while n < per and not _props.is_empty():
+		var e: Dictionary = _props.pop_front()
+		if not is_instance_valid(e.b) or (e.b as Breakable).broken:
+			continue
+		(e.b as Breakable).struck(e.at, float(e.J), e.dir)
+		props_landed += 1
+		n += 1
+	props_us = Time.get_ticks_usec() - t0
+	props_max_us = maxi(props_max_us, props_us)
 
 
 ## Lands this step's share: for each wizard, its nearest waiting blows, up to spell.hit_queue_per_tick.
@@ -96,7 +176,7 @@ func drain() -> void:
 			wait.append(e)
 			continue
 		count[fid] = int(count.get(fid, 0)) + 1
-		var res := SpellHits.apply(e.ev, e.f, e.part, float(e.J), e.face, bool(e.sever))
+		var res := SpellHits.apply(e.ev, e.f, e.part, float(e.J), e.face, bool(e.sever), e.get("way", Vector3.ZERO), float(e.pJ))
 		landed_n += 1
 		landed.emit(e.ev, e.f, e.part, res)
 	_q = wait

@@ -1,0 +1,78 @@
+{
+  "_about": "The RAISE form's effect numbers (docs/style/spell_vfx_bible.md 4.6 'Raise / summon'; data/endings.json 'raise', reversed = Pit). Same shape as data/vfx.json: {value, doc} or {value, impl: true}. Kept in its own file so the form branches merge cleanly (bible 8.2); read by RaiseData (scripts/ordan/vfx/raise_data.gd). Numbers that belong to the spell itself (spell.raise_speed_mps, spell.radius_m.raise, spell.size_radius, spell.duration_s.raise) are read from Tuning, never copied here (bible 8.1).",
+
+  "raise.frames": {"value": {"dive": 8, "disc": 18, "end": 30, "linger": 70},
+    "doc": "bible 4.6: a ground disc of the school's decal (0.3 s = 18 frames), then the rise; the orb dives to the point in 8 frames as the Rune's does (4.5); the end takes 30 frames like the Wall's expire (4.4), never a fade-out pop; the tail lingers"},
+  "raise.hold_s": {"value": 1.35,
+    "doc": "lab: how long the lab holds a risen thing before it ends (the spell's is spell.duration_s.raise)", "impl": true},
+  "raise.height_m": {"value": [1.3, 1.8, 2.6],
+    "doc": "DESIGN 'דוגמאות לקסמים משולבים': a stone pillar that rises and throws whoever is on it; small / medium / great: above a wizard's head at medium so it reads as a pillar from 12 m", "impl": true},
+  "raise.row_m": {"value": 0.1,
+    "doc": "bible 1.2: wall rise, rune carving and Ward cracks grow one voxel row at a time; the row is the L effect voxel, the floor's own voxel size"},
+  "raise.solid_from_top": {"value": ["earth", "ice", "telekinesis"],
+    "doc": "bible 4.6: solid things push up out of the floor (their cap or tip shows first, the rows below come up after it); fluids (fire, water, air) grow up from the floor row by row", "impl": true},
+
+  "raise.school": {"value": {
+      "earth": {"radius_k": 0.72, "cracks": 3, "crack_energy": 1.35, "crack_layer": "core", "crack_k": 0.6, "floor_share": 0.6, "floor_dark": 0.15, "joint_shade": 0.55, "block_w": 4, "block_h": 3, "cap_gap": 0.22, "heave": 14, "breathe": [0.6, 1.0], "flash": 2.4, "flash_frames": 2},
+      "water": {"radius_k": 0.55, "band_every": 5, "e_band": 0.55, "e_crest": 2.2, "e_foam": 1.6, "crown_k": 1.35, "crown_rows": 2, "wobble": 0.12, "wobble_hz": 3.0, "sheen": 1.0, "deep_back": 0.5},
+      "fire": {"radius_k": 0.62, "tongue_lo": 0.45, "tongue_hi": 0.55, "hole": 0.45, "e_low": 1.15, "e_mid": 0.72, "e_tip": 0.5, "core_k": 0.4, "core_rows": 0.22, "e_core": 1.5, "accent_rows": 0.14},
+      "air": {"radius_k": 0.62, "turns_per_m": 1.1, "spin_rps": 2.2, "dash_on": 3, "dash_off": 2, "e_line": 1.0, "rings": 3, "ring_rise_mps": 2.4, "ring_n": 36, "e_ring": 0.8, "coverage_max": 0.25},
+      "ice": {"radius_k": 0.62, "sides": 6, "taper": 1.25, "tip_rows": 2, "e_edge": 0.55, "e_facet": 0.0, "glints": 3, "e_glint": 2.8, "crack_frames": 8, "e_crack": 2.2},
+      "telekinesis": {"radius_k": 0.75, "slab_rows": 2, "lift_m": 1.25, "speed_k": 0.32, "bob_m": 0.025, "bob_hz": 0.5, "e_rim": 1.8, "socket_dark": 0.12, "ripple_every_s": 0.6, "drop_g": -9.8}
+    },
+    "doc": "bible 4.6 + 2.2 per school: the stone pillar (blocks of the floor's own stone torn up with it, mixed with earth's dark blocks, glowing seams in the cracks), the water spout column (dark heavy body, bands rising, a white crest crown, drops falling off it), the fire column (tongues, bright bottom, dark smoke cap), the air updraft (a twin spiral of thin lines and rising pressure rings, mostly empty), the ice spire (two-tone facets, dark edges, star glints), the telekinesis lifted slab (the floor itself, a violet rim, a dark socket, things hang)", "impl": true},
+
+  "raise.light": {"value": {"mult": 1.0, "up_k": 0.55},
+    "doc": "bible 1.1 Light: one light per effect, the school's (2.1), at the column's middle; air has none", "impl": true},
+
+  "raise.recipe.dust": {"value": [
+      {"amount": 22, "life": 1.3, "matter": true, "shape": 3, "surface": true, "extents": [0.6, 0.02, 0.6], "direction": [0, 1, 0], "spread": 70, "speed": [0.4, 1.3], "radial": 1.2, "gravity": [0, -0.6, 0], "damping": 2.6, "colors": ["#5c574f", "#4d4943", "#6d6658"], "mix": [0.0, 0.45, 0.55], "grow_s": 0.25, "shrink": 0.5, "spin": [0.0, 0.2], "world_up": true},
+      {"amount": 14, "life": 0.8, "matter": true, "shape": 3, "surface": true, "extents": [0.6, 0.02, 0.6], "direction": [0, 1, 0], "spread": 35, "speed": [1.2, 3.0], "radial": 0.8, "gravity": [0, -9.8, 0], "colors": ["#9e9380", "#857c6c"], "mix": [0.5, 0.5, 0.0], "floor": true, "bounce": 0.2, "rot_step_deg": 90.0, "rot_step_s": 0.1, "world_up": true}
+    ],
+    "doc": "bible 4.6 'the thing rises one voxel row at a time with dust': a grey dust ring hugging the floor round the base (shaded, darker than the moonlit stone: 1.3, polish item 19) and the floor's own chips kicked up (the stone surface layer of 4.1)", "impl": true},
+  "raise.recipe.trickle": {"value": [
+      {"amount": 10, "life": 0.9, "one_shot": false, "emit_s": 1.4, "matter": true, "shape": 3, "surface": true, "extents": [0.6, 0.02, 0.6], "direction": [0, -1, 0], "spread": 10, "speed": [0.1, 0.4], "radial": -0.3, "gravity": [0, -9.8, 0], "colors": ["#6d6658", "#857c6c"], "mix": [0.4, 0.6, 0.0], "rot_step_deg": 90.0, "rot_step_s": 0.1, "world_up": true}
+    ],
+    "doc": "bible 4.6 reversed (Pit): grit and dust trickle off the rim into the well", "impl": true},
+  "raise.recipe.hang": {"value": [
+      {"amount": 12, "life": 1.6, "one_shot": false, "emit_s": 1.2, "matter": true, "shape": 3, "extents": [0.45, 0.02, 0.45], "direction": [0, 1, 0], "spread": 8, "speed": [0.15, 0.5], "gravity": [0, 0.0, 0], "gravity_delay": 1.2, "damping": 1.4, "colors": ["#6d6658", "#5c574f"], "mix": [0.2, 0.5, 0.3], "spin": [0.1, 0.5], "underglow": "body", "underglow_energy": 0.9, "world_up": true}
+    ],
+    "doc": "bible 2.2 Telekinesis: lifted stones hang (g = 0) with a violet underglow, then fall", "impl": true},
+  "raise.recipe.crown": {"value": [
+      {"amount": 14, "life": 0.55, "one_shot": false, "emit_s": 1.5, "matter": true, "sheen": 1.0, "shape": 1, "extents": [0.3, 0.03, 0.03], "direction": [0, 0, 1], "spread": 20, "speed": [1.0, 2.2], "radial": 1.4, "gravity": [0, -9.8, 0], "colors": ["body", "accent", "core"], "mix": [0.5, 0.5, 0.0], "floor": true, "world_up": false}
+    ],
+    "doc": "bible 2.2 Water: droplets are ballistic (g = -9.8) and fall out of every arc; a droplet lives at most 0.6 s: they spill off the spout's crown", "impl": true},
+  "raise.recipe.updraft": {"value": [
+      {"amount": 18, "life": 1.1, "one_shot": false, "emit_s": 1.5, "matter": true, "shape": 3, "extents": [0.55, 0.02, 0.55], "direction": [0, 1, 0], "spread": 6, "speed": [1.4, 2.6], "radial": -0.25, "gravity": [0, 0.0, 0], "damping": 0.3, "colors": ["#8d8170", "#6d6658"], "mix": [0.5, 0.5, 0.0], "spin": [0.5, 1.5], "world_up": true}
+    ],
+    "doc": "bible 2.2 Air: the surface's dust is what shows the wind: here it is drawn in and lifted up the column", "impl": true},
+
+  "raise.pit": {"value": {"depth_m": [0.9, 1.3, 1.8], "radius_k": 0.85, "sink_mps": 5.5, "wall_dark": [0.85, 0.35], "rim_lift": 0.03, "rim_energy": 1.5, "rim_layer": "core", "breathe": [0.45, 1.0], "plug_rows": 1, "floor_fallback": ["#4d4943", "#5c574f", "#6d6658"]},
+    "doc": "DESIGN 'דוגמאות לקסמים משולבים': a reversed square, raised: a pit opens, the earth goes down instead of up (data/endings.json noun_reversed 'Pit'); the floor disc sinks row by row and the well's wall shows, darker with depth; a glowing seam rings the rim (the school's core, 2.2); the plug is the floor's own stone, read from the floor mesh (fallback: the stone surface layer's dust colours, vfx.recipe.surface.floor)", "impl": true},
+
+  "raise.budget": {"value": {"voxels": 1000, "emitters": 10, "lights": 1, "decals": 2},
+    "doc": "bible 6.11: no Raise row yet; held to the Wall's (800 effect voxels, 1 light), the nearest form (a thing standing on the floor for seconds), plus the release beat and the disc it overlaps (the orb row's 60 voxels and the release's secondaries); at most 10 emitters of the 24 a 1v1 allows live (6.10); 2 decals (the disc and the spout's puddle)", "impl": true},
+
+  "raise.lab": {"value": {
+      "cap_px": [960, 540], "still_tip": {"x": 0.3, "y": 1.3, "dz": -0.55}, "tile_px": [480, 270], "settle_s": 0.8, "hold_frames": 22,
+      "point": {"x": 1.2, "z": -6.0},
+      "cams": {
+        "matrix": {"side_m": 2.6, "up_m": 1.45, "dist_m": 4.3, "look_up_m": 1.45, "fov": 42.0},
+        "pit": {"side_m": 1.6, "up_m": 2.6, "dist_m": 2.6, "look_up_m": -0.4, "fov": 52.0},
+        "shoulder": {"side_m": 0.55, "up_m": 0.45, "back_m": 2.4, "look_k": 0.55, "fov": 52.0},
+        "reel": {"side_m": 4.2, "up_m": 1.5, "dist_m": 6.2, "look_up_m": 1.35, "fov": 50.0}
+      },
+      "cut_to_reel_f": 4,
+      "caps": {"disc": 12, "rise_k": 0.6, "hold": 40, "end": {"earth": 14, "water": 12, "fire": 16, "air": 12, "ice": 14, "telekinesis": 24, "pit": 16}},
+      "video_s": 4.0,
+      "caption": {"font": "res://art/fonts/Cinzel.ttf", "sub_font": "res://art/fonts/AlegreyaSans-Medium.ttf", "size": 44, "sub_size": 24, "margin": 36},
+      "physics": {
+        "earth": {"mode": "solid", "fling": 6.5}, "ice": {"mode": "solid"}, "telekinesis": {"mode": "solid"},
+        "water": {"mode": "push", "v_up": 7.0, "after_f": 3},
+        "fire": {"mode": "push", "v_up": 3.2, "after_f": 4},
+        "air": {"mode": "updraft", "v_up": 2.2, "accel": 14.0}
+      },
+      "hit_J": {"fire": 14.0, "water": 10.0, "ice": 8.0}
+    },
+    "doc": "lab: the Raise lab's stage (the rise under the dummy wizard), cameras, the 4 s demo per spell with its caption, and the physics the lab plays under the dummy until P3-2 wires the real spell (solid things lift him on a kinematic column and, where the design says the pillar throws whoever is on it, fling him off its top as it stops (Jolt's riding controller otherwise soaks the momentum up); fluids throw him; the updraft carries him)", "impl": true}
+}
