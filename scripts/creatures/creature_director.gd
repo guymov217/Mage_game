@@ -37,6 +37,7 @@ var _pending: Array[CastEvent] = []
 var _next_id := 1
 var _started := false
 var _rewards := {}
+var difficulty := "trials"   # (the tier a wired bestiary creature plays: trials, easy, normal, hard)
 static var _encounters: Array = []
 static var _profiles := {}
 static var _names := {}
@@ -145,7 +146,9 @@ func label_for(key: String) -> String:
 	return _names.get(key, key)
 
 
-func _ai(a: Creature) -> Script:
+func _ai(a: Creature) -> Variant:
+	if a.brain != null and a.brain.has_method("hit") and a.brain.has_method("cast"):
+		return a.brain   # (a framework creature answers the trial's casts and hits itself: docs/bestiary/FRAMEWORK.md step 4)
 	if a.cid in ["foldling_crane", "ink_drops"]:
 		return Chapter
 	return Boss if a.cfg.boss else Ordinary
@@ -168,6 +171,11 @@ func spawn(cid: String, center: Vector3, model_key: String = "") -> Creature:
 	_next_id += 1
 	active.append(a)
 	_ai(a).enter(a)
+	# A creature with its own file under scripts/creatures/bestiary/ wires its design, moves, animator and brain there
+	# (docs/bestiary/FRAMEWORK.md step 4); the trials play its "trials" tier.
+	var wire := "res://scripts/creatures/bestiary/%s.gd" % cid
+	if ResourceLoader.exists(wire):
+		load(wire).wire(a, difficulty)
 	return a
 
 
