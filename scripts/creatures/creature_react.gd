@@ -123,6 +123,9 @@ func grip(v: Vector3, tier: int, info: Dictionary) -> void:
 func _grips(dt: float) -> void:
 	if grip_state.is_empty():
 		return
+	if c.director != null and is_instance_valid(c.director) and "held" in c.director and c.director.held == c:
+		grip_state = {}   # (its own puzzle's grip has it now: the wand holds and throws it, CreatureDirector.grip)
+		return
 	grip_state.t = float(grip_state.t) + dt
 	var up := CreatureReactData.f("tk_float_mps") if bool(grip_state.float) else 0.0
 	# (held where the grip took it: what drifted it since, a piece's knock or its own slide, is taken back this step)

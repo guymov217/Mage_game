@@ -832,7 +832,7 @@ func collapse() -> void:
 		visual.spill(float(memory.spec.attacks.leap_splash.splash_radius_m[int(memory.units > 1)]))
 	_collapsed = true
 	state = "dead"
-	rig.limp()   # (its joints go limp for anim.death_limp_s, then let go: _physics_process)
+	rig.clear()
 	for part: Core in parts:
 		part.axis_lock_angular_x = false
 		part.axis_lock_angular_z = false
@@ -886,8 +886,6 @@ func _sync_remains() -> void:
 func _physics_process(dt: float) -> void:
 	if _collapsed:
 		death_age += dt
-		if death_age >= CreatureReactData.f("anim.death_limp_s") and not rig._links.is_empty():
-			rig.clear()   # (limp first, then the joints let go: a physical death, CreatureAnimator)
 		_sync_remains()
 		return
 	if rx != null:

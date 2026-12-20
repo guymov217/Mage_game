@@ -312,15 +312,6 @@ func detach(key: String) -> void:
 	_bodies.erase(key)
 
 
-## Its joints go limp (a physical death, CreatureAnimator; a knockdown's loose parts): the motors let go, the hinges still hold.
-func limp() -> void:
-	for link: Dictionary in _links.values():
-		var hinge: HingeJoint3D = link.joint
-		if is_instance_valid(hinge):
-			hinge.set_param(HingeJoint3D.PARAM_MOTOR_MAX_IMPULSE, 0.0)
-			hinge.set_param(HingeJoint3D.PARAM_MOTOR_TARGET_VELOCITY, 0.0)
-
-
 func clear() -> void:
 	for key: String in _links.keys():
 		_release(key)

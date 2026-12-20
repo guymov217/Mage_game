@@ -16,7 +16,8 @@ extends RefCounted
 ## post_visual (every creature, with or without an animator) draws the flinch's shove and squash on the whole drawing on top of
 ## the bodies (style by matter: rigid shoves and shudders with no squash, soft squashes, liquid dents and ripples), and the
 ## animator's own squash and stretch (a hop's take-off stretch, a landing's squash from the torso's vertical speed).
-## Death is physical (Creature.collapse): the joints go limp for anim.death_limp_s and let go; it falls the way the last push sent it.
+## Death is physical (Creature.collapse): its joints let go and it falls the way the last push sent it (that push's speed and a
+## spin of anim.death_spin_k about the axis square to it), never a canned slump.
 
 var c: Creature
 var poses: Dictionary = {}
