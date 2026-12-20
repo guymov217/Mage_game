@@ -42,7 +42,7 @@ func test_vfx_data_is_complete_and_documented() -> void:
 		var e := VfxData.entry(k)
 		check(e.has("value"), "%s has no value" % k)
 		check(String(e.get("doc", "")) != "" or bool(e.get("impl", false)), "%s has neither a doc section nor impl" % k)
-	for sc: String in SCHOOLS:
+	for sc: String in SCHOOLS + ["blades"]:
 		for what: String in ["palette", "ladder_L", "pattern", "shape", "light", "motion", "body_energy", "decal", "trail_pattern", "distort", "sound", "impact"]:
 			check(VfxData.has("vfx.school.%s.%s" % [sc, what]), "%s has %s" % [sc, what])
 		var pal: Dictionary = VfxData.school(sc, "palette")
@@ -83,6 +83,70 @@ func test_palette_passes_the_colour_vision_gate() -> void:
 
 
 # ------------------------------------------------------------------------------------------------ determinism
+
+func test_blade_bolt_uses_its_own_palette_and_cut() -> void:
+	var p := VfxPalette.get_default()
+	var schools := VfxData.arr("vfx.bolt_schools")
+	eq(schools.size(), 7, "seven Bolt looks without changing the six-school reference order")
+	var swatches := {}
+	for sc: String in SCHOOLS + ["blades"]:
+		check(schools.has(sc) and p.has_school(sc), "%s has a Bolt look" % sc)
+		swatches[sc] = p.color(sc, "body")
+	for mode: String in VfxPalette.MODES:
+		var pair := VfxPalette.closest_pair(swatches, mode)
+		at_least(float(pair[0]), VfxData.f("vfx.gate_swatch_de"), "seven Bolt swatches under %s: %s vs %s" % [mode, pair[1], pair[2]])
+	check(p.color("blades", "core").is_equal_approx(Color.html("#fff096")), "the barb's pale gold")
+	check(VoxelShape.glyph_cells("blades", 0.8) != VoxelShape.glyph_cells("ice", 0.8), "barb rather than triangle")
+	for mode: String in ["orb", "travel"]:
+		for size: float in VfxData.arr("vfx.size.bolt_body_m"):
+			var cells := VoxelShape.body("blades", size, mode, VfxSeed.rng(7, "blade", 0), p)
+			var steel := 0
+			var edge := {}
+			for c: Array in cells:
+				if VoxelShape.is_energy(c):
+					var at: Vector3 = c[0]
+					check(not edge.has(at.x), "one bright edge per column")
+					edge[at.x] = at
+				else:
+					steel += 1
+			at_least(steel, edge.size(), "a shaded blade behind the edge")
+			at_least(edge.size(), 8, "the cutting edge is readable across the smallest blade")
+			var tip: Vector3 = edge[edge.keys().max()]
+			var centre: Vector3 = edge[0.0]
+			check(tip.z > centre.z and tip.y < centre.y, "swept wings seen from front and side")
+	var peak := []
+	for f in 3:
+		var e := 0.0
+		for c: Array in HeroFx.impact("blades", float(f), 1.0, 5, Vector3.UP):
+			e = maxf(e, float(c[3]))
+		peak.append(e)
+	check(peak[0] == peak[1] and peak[1] > peak[2], "the contact glint lasts two frames")
+	var cut: Image = DecalPool.paint("slash", 0)[0]
+	var marked := 0
+	for y in cut.get_height():
+		for x in cut.get_width():
+			if cut.get_pixel(x, y).a > 0.0:
+				marked += 1
+	check(marked > cut.get_width() and marked < cut.get_width() * cut.get_height() / 5, "the cut is narrow")
+
+
+func test_blade_bolt_plays_in_both_orders() -> void:
+	for pair: Array in [["blades", "ice"], ["ice", "blades"]]:
+		var d := _director()
+		var o := _opts(pair[0], "bolt", 0)
+		o["variant"] = "mix:" + String(pair[1])
+		var fx := d.play(o)
+		_run(d, fx.fire_f + 1)
+		eq(fx._ribbons.size(), 2, "two ribbon signatures")
+		eq(fx._ribbons[0].school, pair[1], "payload wake")
+		eq(fx._ribbons[1].school, pair[0], "primary wake")
+		_run(d, fx.impact_f - fx.f + 1)
+		check(fx.beats.has("impact"), "mixed Bolt impact")
+		check(fx.parts.any(func(part: Dictionary) -> bool: return part.kind == "hero" and part.data.get("school") == pair[1]), "payload hero at contact")
+		_run(d, 400)
+		eq(d.live(), 0, "mixed Blade effects expire")
+		_free_director(d)
+
 
 func test_effects_are_deterministic() -> void:
 	for sc: String in SCHOOLS:
@@ -422,7 +486,7 @@ func test_bolt_hero_shapes_per_school() -> void:
 	# Release and impact draw the school's own crisp shape (never a round flash), deterministically, fading by the
 	# C1 cap, the impact brightest on its peak frame I (bible 4.1, 1.4, 8.5).
 	var cap := VfxData.f("vfx.fade_max_drop")
-	for sc: String in SCHOOLS:
+	for sc: String in SCHOOLS + ["blades"]:
 		for beat: String in ["release", "impact"]:
 			var a0 := HeroFx.release(sc, 0.0, 1.0, 77) if beat == "release" else HeroFx.impact(sc, 0.0, 1.0, 77, Vector3(0, 0, -1))
 			var a1 := HeroFx.release(sc, 0.0, 1.0, 77) if beat == "release" else HeroFx.impact(sc, 0.0, 1.0, 77, Vector3(0, 0, -1))

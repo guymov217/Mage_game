@@ -9,7 +9,7 @@ extends MeshInstance3D
 ##   rb.push(head_pos, t); rb.rebuild(cam_pos)
 
 const SHADER := "res://art/shaders/vfx/fx_ribbon.gdshader"
-const PATTERN_SCHOOLS := ["fire", "water", "earth", "air", "ice", "telekinesis"]
+const PATTERN_SCHOOLS := ["fire", "water", "earth", "air", "ice", "telekinesis", "blades"]
 
 static var _mats := {}
 

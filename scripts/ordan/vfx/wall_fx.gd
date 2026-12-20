@@ -336,37 +336,50 @@ func dresser() -> Callable:
 	return dress_spec.bind(school)
 
 
-## A blow's spec dressed in the wall's matter: dust drifts down and shrinks away inside the impact beat, chunks are capped.
-static func dress_spec(sp: Dictionary, _key: String, sc: String) -> Dictionary:
+## A blow's spec dressed in the wall's matter. Stone Lance's travel dust stays warm before contact. At the wall
+## the dust takes its tint from the school. Heavy chips still use lit matter and the original ballistic motion.
+static func dress_spec(sp: Dictionary, key: String, sc: String) -> Dictionary:
 	if not bool(sp.get("matter", false)):
 		return sp
 	var D := dict("wall.dress")
 	var w: Dictionary = D.get(sc, {})
 	var out := sp.duplicate()
-	var g: Vector3 = sp.get("gravity", Vector3(0, -9.8, 0))   # (VoxelEmitter's own default)
+	var defaults := VoxelEmitter.defaults()
+	var g: Vector3 = sp.get("gravity", defaults.gravity)
 	var dust := g.y > float(D.heavy_g)
+	if key == "earth.travel":
+		w = D.earth
 	var cols: Array = w.get("dust" if dust else "chunk", [])
 	if not cols.is_empty():
 		out["colors"] = cols.map(func(c: String) -> Color: return Color.html(c))
+		out["weights"] = Vector3(1, 1, 0)
 	out["hero"] = 1.0
 	out["life_var"] = float(D.life_var)
 	if float(w.get("sheen", 0.0)) > 0.0:
 		out["sheen"] = float(w.sheen)
 	if dust:
-		out["life"] = minf(float(sp.get("life", 1.0)), float(D.dust_life_s))
-		out["gravity"] = Vector3(g.x, float(D.dust_gravity_y), g.z)
+		# Matter's RGB is attenuated before lighting and turns near-black in the courtyard. Use the emissive pass
+		# for motes, shrink before the energy falls, and count emission time in the total tail.
+		out["matter"] = false
+		out["energy"] = float(D.dust_energy)
+		out["fade_start"] = float(D.fade_start)
+		var mix: Array = D.dust_mix
+		out["mix"] = Vector3(float(mix[0]), float(mix[1]), float(mix[2]))
+		out["life"] = minf(float(sp.get("life", defaults.life)), float(D.dust_life_s))
+		out["gravity"] = Vector3(g.x, minf(g.y, float(D.dust_gravity_y)), g.z)
 		out["damping"] = maxf(float(sp.get("damping", 0.0)), float(D.dust_damping))
 		out["shrink"] = float(D.shrink)
-		out["grow_s"] = minf(float(sp.get("grow_s", 0.05)), float(out.life) * (1.0 - float(D.shrink)))
+		out["grow_s"] = minf(float(sp.get("grow_s", defaults.grow_s)), float(out.life) * (1.0 - float(D.shrink)))
 		out["spin"] = Vector2.ZERO
 	else:
-		out["life"] = minf(float(sp.get("life", 1.0)), float(D.chunk_life_s))
+		out["life"] = minf(float(sp.get("life", defaults.life)), float(D.chunk_life_s))
+		out["fade_start"] = float(D.fade_start)
 		if w.has("chunk_mix"):
 			var cm: Array = w.chunk_mix
 			out["mix"] = Vector3(float(cm[0]), float(cm[1]), float(cm[2]))
-		out["shrink"] = maxf(float(sp.get("shrink", 0.25)), float(D.shrink) * float(D.chunk_shrink_k))   # (0.25: VoxelEmitter's default)
+		out["shrink"] = maxf(float(sp.get("shrink", defaults.shrink)), float(D.shrink) * float(D.chunk_shrink_k))
 	if out.has("emit_s"):
-		out["emit_s"] = minf(float(out.emit_s), float(D.dust_life_s))
+		out["emit_s"] = minf(float(out.emit_s), float(D.emit_s))
 	return out
 
 
@@ -549,8 +562,8 @@ func watch(m: SpellFx) -> void:
 		if (dict("wall.dress").get(school, {}) as Dictionary).has("hero_shrink_f"):
 			stopped.append({"fx": m, "part": {}, "b0": Basis.IDENTITY})
 		return
-	if school == "fire":
-		# (a missile that passes a fire wall burns: wherever it strikes, its dust is smoke, its chunks charred, bible 4.4)
+	if school == "fire" or m.school == "earth":
+		# Air and TK hand over the missile at the face, but its travel dust was already spawned on approach.
 		m.dress = dresser()
 	missiles.append({"fx": m, "done": false, "c": c})
 
@@ -760,7 +773,7 @@ func _collapse_segments(J: float, dir: Vector3) -> Array:
 			(pc as Node).queue_free()
 		elif is_instance_valid(pc):
 			if school == "earth":
-				_fill_lift(pc, float(dict("wall.earth").fill_emission))
+				_fill_lift(pc, float(dict("wall.earth").rubble_emission))
 			out.append(pc)
 	segs = []
 	return out
@@ -1037,6 +1050,8 @@ func _emit(key: String, beat: String, at_local: Vector3, dir: Vector3, m: float,
 	var sub := hits.size() * 10 if sub_by_hit else 0
 	for raw: Dictionary in arr(k):
 		var sp := FxRecipes.to_spec(raw, m * fx.mult, fx.pal, school, fx.desat)
+		if key == "earth.hit":
+			sp = dress_spec(sp, key, school)
 		if not bool(sp.get("one_shot", true)) and not sp.has("emit_s"):
 			sp["emit_s"] = 1000.0   # (until the wall stops it)
 		if bool(sp.get("floor", false)):
@@ -1239,7 +1254,8 @@ static func _water_d(p: Dictionary, S: Dictionary, pal: VfxPalette) -> Dictionar
 		for j: int in colm:
 			var ce: Array = colm[j]
 			var e := float(ce[1])
-			body.append(_cube(Vector3(x, (float(j) + 0.5) * v, 0.0), v, ce[0], e, 1.0 if e <= 0.0 else 0.0, 1.0))
+			var y := (float(j) + 0.5) * v
+			body.append(_cube(Vector3(x, y, _flow_z(x, y, t, W)), v, ce[0], e, 1.0 if e <= 0.0 else 0.0, 1.0))
 	# Drips running down from the lower edge of each torn hole (M voxels in front of the sheet).
 	for hl: Array in holes:
 		var y0 := float(hl[1]) - float(hl[2])
@@ -1250,7 +1266,7 @@ static func _water_d(p: Dictionary, S: Dictionary, pal: VfxPalette) -> Dictionar
 			for q in 2:
 				var y := y0 - dy - float(q) * vm
 				if y > vm and y < y_top:
-					body.append(_cube(Vector3(dx, y, -v * 0.5 - vm * 0.5), vm, core if q == 0 else accent, float(W.foam_e) * (1.0 - float(W.drip_tail_k) * float(q)), 0.0))
+					body.append(_cube(Vector3(dx, y, _flow_z(dx, y, t, W) - v * 0.5 - vm * 0.5), vm, core if q == 0 else accent, float(W.foam_e) * (1.0 - float(W.drip_tail_k) * float(q)), 0.0))
 	# The foam lip: rows of M voxels riding the top, white and ragged (water's bright accent, bible 2.3).
 	var top := y_top
 	if top > v:
@@ -1262,14 +1278,20 @@ static func _water_d(p: Dictionary, S: Dictionary, pal: VfxPalette) -> Dictionar
 			for q in int(W.lip_rows):
 				var jy := (_h(i, int(S.step), q) - 0.5) * 2.0 * float(W.lip_jitter_m)
 				var y := top - vm * (float(q) - 0.5) + jy
-				body.append(_cube(Vector3(x, y, vm * 0.5), vm, core, float(W.e_lip) * (1.0 - float(W.lip_fall_k) * float(q)), 0.0))
+				body.append(_cube(Vector3(x, y, _flow_z(x, y, t, W)), vm, core, float(W.e_lip) * (1.0 - float(W.lip_fall_k) * float(q)), 0.0))
 	# (the splash skirt rides in the sheet's own shape: two draws for all of it, bible 6.11)
 	body.append_array(_water_skirt(p, S, pal, W, 1.0))
 	return {"body": body, "over": [], "skirt": []}
 
 
+## A corrugated surface, carried downward with the flow. Adjacent columns share a wave so the folds read at distance.
+static func _flow_z(x: float, y: float, t: float, W: Dictionary) -> float:
+	var phase := (y + t * float(W.flow_mps)) / float(W.flow_length_m) + x / float(W.flow_width_m)
+	return snappedf(sin(TAU * phase) * float(W.flow_depth_m), float(W.flow_step_m))
+
+
 ## (water) The falling sheet's cells, per column a {row: [colour, emission]} (a torn or thinned cell is missing): the hold
-## draws them flat, the collapse draws the same cells slumping and curling (so the water keeps its streaks, its thinning and
+## and collapse use the same cells (so the water keeps its streaks, its thinning and
 ## its torn holes while it falls, never a plain slab). Streaks fall at 1-2 m/s quantised to the row; each is brightest at
 ## its leading (lowest) cell, where a drop may sparkle, and fades towards its tail (streak_tail_k), so the sheet reads as
 ## falling water, not tiles.
@@ -1477,7 +1499,7 @@ static func _water_break(p: Dictionary, S: Dictionary, pal: VfxPalette, W: Dicti
 		# on top near the front (surge_top_p), its back edge ragged too
 		var sl := float(W.wash_m) * (1.0 - (1.0 - c) * (1.0 - c))
 		var rag := int(W.surge_rag_vox)
-		var ns := maxi(0, int(sl / v) - (rag if _h(i, 0, 88) < 0.5 else 0))
+		var ns := maxi(0, roundi(sl / v) - (rag if _h(i, 0, 88) < 0.5 else 0))
 		var thin0 := int(float(ns) * clampf((c - float(W.surge_thin_from)) / (1.0 - float(W.surge_thin_from)), 0.0, 1.0))
 		thin0 = mini(ns, thin0 + (rag if _h(i, 1, 88) < 0.5 else 0))
 		var wet := bodyc.lerp(Color.html(String((W.puddle as Dictionary).film_grey)), float(W.surge_sat))
@@ -1505,7 +1527,8 @@ static func _water_break(p: Dictionary, S: Dictionary, pal: VfxPalette, W: Dicti
 			var ce: Array = colm[j + shift]
 			var y := (float(j) + 0.5) * v
 			var e := float(ce[1])
-			body.append(_cube(Vector3(x, y, -float(W.stand_lean_m) * c * float(j) / float(stand)), v, ce[0], e, 1.0 if e <= 0.0 else 0.0, 1.0))
+			var z := _flow_z(x, y, t, W) * (1.0 - c) - float(W.stand_lean_m) * c * float(j) / float(stand)
+			body.append(_cube(Vector3(x, y, z), v, ce[0], e, 1.0 if e <= 0.0 else 0.0, 1.0))
 		# ... and its top rows curl over forward as a breaking lip, foam at the tip
 		var pos := Vector2(-float(W.stand_lean_m) * c, (float(stand - nc) + 0.5) * v)
 		var turn := lerpf(float(ct[0]), float(ct[1]), c) * PI
@@ -1564,7 +1587,7 @@ static func _water_puddle(p: Dictionary, S: Dictionary, pal: VfxPalette, W: Dict
 		var nz := int(ceil(float(fm[1]) / v))
 		for k in range(-nz, nz + 1):
 			var z := cz + float(k) * v
-			var q := (x / (float(fm[0]))) * (x / float(fm[0])) * 4.0 + ((z - cz) / float(fm[1])) * ((z - cz) / float(fm[1]))
+			var q := Vector2(x / float(fm[0]), (z - cz) / float(fm[1])).length_squared()
 			if q > 1.0 - float(Pd.film_rag) * _h(i, k, 95):
 				continue
 			if _h(i, k, 96) < fk:
@@ -1742,6 +1765,7 @@ static func _air_d(p: Dictionary, S: Dictionary, pal: VfxPalette) -> Dictionary:
 	var nc := int(round(L / cm))
 	var period := float(A.period_m)
 	var dk := float((A.state_dash_k as Array)[st]) * (1.0 - u)
+	var shrink := clampf((float(p.collapse_f) - float(S.a)) / float(A.spiral_shrink_frames), 0.0, 1.0)
 	var bodyc := pal.color("air", "body")
 	var edge := pal.color("air", "edge")
 	var core := pal.color("air", "core")
@@ -1794,7 +1818,7 @@ static func _air_d(p: Dictionary, S: Dictionary, pal: VfxPalette) -> Dictionary:
 				x *= 1.0 + u * float(A.burst_k)
 				yy += u * float(A.burst_up_m) * (y / H)
 			var head := s > dash - vm * float(A.head_k)
-			body.append(_cube(Vector3(snappedf(x, vm * 0.5), yy, z), vm, core if head else (bodyc if j % 3 != 0 else edge),
+			body.append(_cube(Vector3(snappedf(x, vm * 0.5), yy, z), vm * shrink, core if head else (bodyc if j % 3 != 0 else edge),
 				(float(A.e_head) if head else float(A.e_line)) * _front(y, p, S), 0.0))
 	return {"body": body, "over": over, "skirt": []}
 
@@ -2027,13 +2051,13 @@ static func _ice_shards(p: Dictionary, S: Dictionary, pal: VfxPalette, I: Dictio
 				var q := (x / float(fm[0])) * (x / float(fm[0])) + (z / float(fm[1])) * (z / float(fm[1]))
 				if q > 1.0 - float(Mt.film_rag) * _h(i, kz, 65) or _h(i, kz, 66) > cover:
 					continue
-				out.append(_cube(Vector3(x, -v * 0.5 + vm * 0.15, z), v, film, 0.0, 1.0, 1.0))
+				out.append(_cube(Vector3(x, -v * 0.5 + float(Mt.film_top_m), z), v, film, 0.0, 1.0, 1.0))
 	return out
 
 
 ## The iris's opening at u (1 open, 0 shut).
 static func iris_open(u: float) -> float:
-	return pow(clampf(1.0 - u, 0.0, 1.0), 1.3)
+	return pow(clampf(1.0 - u, 0.0, 1.0), float(dict("wall.telekinesis").iris_power))
 
 
 static func _tk_d(p: Dictionary, S: Dictionary, pal: VfxPalette) -> Dictionary:

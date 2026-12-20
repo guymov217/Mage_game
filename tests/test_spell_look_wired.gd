@@ -5,7 +5,7 @@ extends Node
 ##   trials  the 7 launch schools x Bolt, Burst, Beam, Wall, Nova, Rune in the alchemy toad's room (CreatureSpells,
 ##           draw-only: the executor owns the blow): Bolt a SpellFx riding the executor's body, Burst a BurstFx cone, Beam a
 ##           BeamFx, Wall a WallFx curtain (fire, water, air, telekinesis; earth, ice and the blades are Breakable panels),
-##           Nova a NovaFx wave, Rune a RuneFx; the blades drawn as their stand-in's matter (vfx.play.stand_in), never a cube.
+##           Nova a NovaFx wave, Rune a RuneFx; Blades Bolts use a steel crescent. Unmigrated forms have stand-ins.
 ##   duel    DuelSpells on the courtyard: the effect IS the spell (its live body strikes the foe and pushes him).
 ##   hooks   the forms with no look yet (Raise, Imbue, Mark, Tether, Orbit) go through SpellPresenter.form_hooks.
 ##   determinism  the same drawn casts twice: the same effects, schools and beat frames.
@@ -148,7 +148,7 @@ func _trial_cast(d: CreatureDirector, sc: String, form: String) -> Dictionary:
 			continue
 		var cname := String((fx.get_script() as Script).get_global_name())
 		t.eq(cname, String(CLASS_OF[form]), what + ": a %s" % CLASS_OF[form])
-		t.check(String(e.fx_school) in (VfxData.arr("vfx.mvp_schools") as Array), what + ": drawn in a launch look (%s)" % e.fx_school)
+		t.check(String(e.fx_school) in VfxData.arr("vfx.bolt_schools" if form == "bolt" else "vfx.mvp_schools"), what + ": drawn in a launch look (%s)" % e.fx_school)
 		if form == "burst":
 			t.check(fx.burst != null, what + ": BurstFx's cone")
 		elif form == "wall":
@@ -370,7 +370,9 @@ func _duel_cast(c: Courtyard, me: Wizard, foe: Wizard, aim: Vector3, sc: String,
 		return
 	var fx: SpellFx = got[0].fx
 	t.eq(String((fx.get_script() as Script).get_global_name()), String(CLASS_OF[form]), what + ": a %s" % CLASS_OF[form])
-	t.check(fx.school in (VfxData.arr("vfx.mvp_schools") as Array), what + ": drawn in a launch look (%s), never the placeholder" % fx.school)
+	t.check(fx.school in VfxData.arr("vfx.bolt_schools" if form == "bolt" else "vfx.mvp_schools"), what + ": drawn in a launch look (%s), never the placeholder" % fx.school)
+	if form == "bolt" and sc == "blades":
+		t.eq(fx.school, "blades", "the duel shows the actual cutting crescent")
 	if form == "bolt" and sc == "fire":
 		var rec0 := c.knock.record.size()
 		for i in 200:

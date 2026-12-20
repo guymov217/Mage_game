@@ -248,6 +248,128 @@ func test_hits_damage_states_and_break() -> void:
 		_free_director(d)
 
 
+func test_matrix_records_three_hits_before_expiry() -> void:
+	var lab := WallFx.dict("wall.lab")
+	eq((lab.shots as Array).size(), 3, "three Stone Lances in the matrix")
+	var d := _director()
+	var fx := d.play(_opts("water"))
+	_run(d, 70)
+	var w: WallFx = fx.wall
+	var J := w.hp_max * float(lab.matrix_blow_share) / WallFx.f("wall.damage_per_J")
+	for aim: Array in lab.shot_to:
+		w.hit(Vector3(float(aim[0]), float(aim[1]), -w.face_half()), J, String(lab.shot_school), Vector3.BACK)
+		_run(d, 1)
+	_run(d, int(lab.caps.damaged))
+	check(fx.beats.has("hit3") and w.state == 2 and w.break_f < 0, "the 33% state still stands after hit three")
+	near(w.hp / w.hp_max, 0.33, 0.01, "remaining health in the damaged column")
+	check(int(lab.caps.tail) > int(w.P.collapse_f) and int(lab.caps.tail) < int(w.P.collapse_f + w.P.tail_f),
+		"the tail still is between collapse and disposal")
+	_free_director(d)
+
+
+func test_stone_lance_dust_glows_and_settles_in_one_beat() -> void:
+	# Exercise Stone Lance's actual layers. Its impact dust falls faster than its travel and tail dust.
+	for sc: String in SCHOOLS:
+		for key: String in ["earth.travel", "earth.impact", "earth.tail"]:
+			var specs := FxRecipes.specs(key, 1.0, null, "earth")
+			var dust := 0
+			for sp: Dictionary in specs:
+				if not bool(sp.get("matter", false)):
+					continue
+				var dressed := WallFx.dress_spec(sp, key, sc)
+				var plan := VoxelEmitter.plan_of(dressed, 71)
+				at_most(float(plan.span), 0.5, "%s %s: the last particle settles within 30 frames" % [sc, key])
+				if bool(dressed.matter):
+					check((dressed.gravity as Vector3).y <= -9.8, "only heavy, fast-falling chips remain opaque")
+					continue
+				dust += 1
+				check(dressed.energy > 0.0 and (dressed.gravity as Vector3).y < 0.0, "motes glow and fall")
+				eq(int(plan.classes[2]), 0, "no large motes")
+				var tint := "earth" if key == "earth.travel" else sc
+				var expected: Array = WallFx.dict("wall.dress")[tint].dust
+				eq((dressed.colors[0] as Color).to_html(false), Color.html(String(expected[0])).to_html(false), "dust tint")
+				check(bool(sp.matter), "the source layer stays intact")
+			eq(dust, 1, "%s %s: the dust layer uses the emissive pass" % [sc, key])
+
+
+func test_water_folds_follow_the_flow_and_land_at_one_metre() -> void:
+	var p := WallFx.params(1)
+	var hold := WallFx.draw("water", p, _state("water", 19, 0))
+	var next := WallFx.draw("water", p, _state("water", 19, 1))
+	var rows := {}
+	for c: Array in hold.body:
+		var pos: Vector3 = c[0]
+		if is_equal_approx(float(c[1]), float(p.v)):
+			rows[Vector2i(floori(pos.x / p.v), floori(pos.y / p.v))] = pos.z
+	var travel := 0
+	var changes := 0
+	for c: Array in next.body:
+		var pos: Vector3 = c[0]
+		if not is_equal_approx(float(c[1]), float(p.v)):
+			continue
+		var ij := Vector2i(floori(pos.x / p.v), floori(pos.y / p.v))
+		if rows.has(ij) and rows.has(ij + Vector2i(0, 1)) and not is_equal_approx(pos.z, float(rows[ij])):
+			changes += 1
+			if is_equal_approx(pos.z, float(rows[ij + Vector2i(0, 1)])):
+				travel += 1
+	at_least(changes, 100, "the face moves in depth, not just in colour")
+	at_least(travel, changes * 0.9, "folds move down one row per texture step")
+	var wave := WallFx.draw("water", p, _state("water", 19, 7, 20.0))
+	var front := 0.0
+	for c: Array in wave.body:
+		var pos: Vector3 = c[0]
+		if pos.y >= 0.0 and pos.y < float(p.v) and is_equal_approx(float(c[1]), float(p.v)):
+			front = maxf(front, -pos.z)
+	near(front, 1.0, 0.001, "the foam front reaches one metre forward")
+	var landed := WallFx.draw("water", p, _state("water", 19, 10, 42.0))
+	var wet := 0
+	for c: Array in landed.body:
+		if (c[0] as Vector3).y < 0.0 and float(c[5]) > 0.0:
+			wet += 1
+	at_least(wet, 50, "wet floor after the front has gone")
+
+
+func test_air_disappears_only_after_its_last_streaks_shrink() -> void:
+	var p := WallFx.params(1)
+	var final_size := 0.0
+	var last := 0
+	for a in range(int(p.collapse_f) - 2, int(p.collapse_f + p.tail_f)):
+		var clouds := WallFx.draw("air", p, _state("air", 19, a / 4, float(a)))
+		for c: Array in clouds.body:
+			at_most(float(c[1]), float(p.vm) * 0.5, "the last curtain streaks shrink")
+		if not (clouds.over as Array).is_empty():
+			last = a
+			final_size = 0.0
+			for c: Array in clouds.over:
+				final_size = maxf(final_size, float(c[1]))
+	at_least(last, int(p.collapse_f), "the gusts outlast the curtain")
+	check(last < int(p.collapse_f + p.tail_f) - 1, "the last gust ends before disposal")
+	at_most(final_size, float(p.vm) * 0.25, "the last gust has no full-size cubes")
+
+
+func test_ice_slivers_melt_to_wet_ground() -> void:
+	var p := WallFx.params(1)
+	var I := WallFx.dict("wall.ice")
+	var bursts := []
+	var films := []
+	for a: int in [int(I.race_frames) + 1, 42, 59, 60]:
+		var state := _state("ice", 19, a / 4, float(a))
+		state.shattered = true
+		var ice := WallFx.draw("ice", p, state)
+		var tips := 0
+		var film := 0
+		for c: Array in ice.body:
+			if (c[0] as Vector3).y < 0.0 and float(c[5]) > 0.0:
+				film += 1
+			elif float(c[3]) >= float(I.shards.e_edge):
+				tips += 1
+		bursts.append(tips)
+		films.append(film)
+	eq(int(bursts[0]), int(I.shards.n), "one illuminated tip per sliver")
+	check(films[0] == 0 and films[1] > films[2] and films[2] > 0, "melt pools then drains over the tail")
+	check(films[3] == 0 and bursts[3] == 0, "only the wet decal remains after the melt")
+
+
 func test_missiles() -> void:
 	for sc: String in SCHOOLS:
 		var d := _director()

@@ -180,6 +180,8 @@ static func body(school: String, size_m: float, mode: String, rng: RandomNumberG
 			return _ice(size_m, mode, rng, pal)
 		"telekinesis":
 			return _tk(size_m, mode, rng, pal)
+		"blades":
+			return _blades(size_m, mode, pal)
 	return _neutral(size_m, pal)
 
 
@@ -381,6 +383,34 @@ static func spiral(r: float, arms: int, turns: float, r_in: float, sz: float, c:
 	return out
 
 
+## Three joined steel slats. The centre leads along -Z. Both wings rake back and down so the
+## spinning crescent reads from the side as well as from the aim line. Only the cutting edge emits.
+static func _blades(size_m: float, mode: String, pal: VfxPalette) -> Array:
+	var cfg := VfxData.dict("vfx.body.blades")
+	var v := VfxData.at("vfx.voxel_m", 0)
+	var half := maxi(4, roundi(0.5 * size_m * float(cfg.orb_span_k if mode == "orb" else cfg.span_k) / v))
+	var joint := maxi(1, roundi(float(half) / 3.0))
+	var depth := maxi(2, roundi(size_m * float(cfg.depth_k) / v))
+	var edge := pal.color("blades", "edge")
+	var steel := pal.color("blades", "matter")
+	var bevel := pal.color("blades", "accent")
+	var gold := pal.color("blades", "core")
+	var out := []
+	for x in range(-half, half + 1):
+		var wing := clampf(float(absi(x) - joint) / float(half - joint), 0.0, 1.0)
+		var y := roundi(size_m * float(cfg.rise_k) * (0.45 - wing) / v)
+		var z := roundi(size_m * float(cfg.sweep_k) * (wing - 0.4) / v)
+		var p := Vector3(x, y, z) * v
+		var rows := roundi(float(depth) * (1.0 - wing))
+		out.append(cube(p, v, edge, float(cfg.edge_e), 0.0))
+		for j in range(1, rows + 1):
+			var c := bevel if j == 1 else steel
+			if j == rows or (absi(x) == joint and j >= 2):
+				c = gold
+			out.append(cube(p + Vector3.DOWN * v * float(j), v, c, 0.0, 1.0, float(cfg.sheen)))
+	return out
+
+
 ## Ice: an elongated faceted shard (length 3.5x width) pointed forward, two-tone (light upper facet, mid lower facet),
 ## hard dark edge lines along its ridges, star glints on its tip and corners.
 static func _ice(size_m: float, mode: String, rng: RandomNumberGenerator, pal: VfxPalette) -> Array:
@@ -470,6 +500,18 @@ static func release_ring(school: String, r: float, pal: VfxPalette = null) -> Ar
 	match school:
 		"earth":
 			return out
+		"blades":
+			# Two scything strokes with an open gap between the tips.
+			var cfg := VfxData.dict("vfx.body.blades")
+			var arc := deg_to_rad(float(cfg.release_arc_deg))
+			var count := maxi(2, ceili(arc * r / v))
+			for k in count:
+				var u := float(k) / float(count - 1)
+				var dir := Vector3(cos(u * arc), sin(u * arc), 0.0)
+				var c := pal.color("blades", "core" if u < 0.8 else "edge")
+				var sz := v * (0.55 + 0.75 * u)
+				out.append(cube(dir * r, sz, c, float(cfg.edge_e), 0.0))
+				out.append(cube(-dir * r, sz, c, float(cfg.edge_e), 0.0))
 		"ice":
 			for k in 6:
 				var a := TAU * float(k) / 6.0
@@ -536,6 +578,11 @@ static func glyph_cells(school: String, size_m: float) -> Array:
 				pts.append(Vector2(cos(a) * rr, sin(a) * rr))
 		"ice":    # triangle
 			pts = [Vector2(0, -h), Vector2(h, h * 0.8), Vector2(-h, h * 0.8), Vector2(0, -h)]
+		"blades":   # barb: a rising slash, then a short return into the arc
+			for k in 13:
+				var u := float(k) / 12.0
+				pts.append(Vector2(2.0 * u - 1.0, 1.0 - 2.0 * u - 1.5 * u * (1.0 - u)) * h)
+			pts.append(Vector2(0.24, 0.18) * h)
 		_:        # C
 			for k in 15:
 				var a := deg_to_rad(40.0 + 280.0 * float(k) / 14.0)

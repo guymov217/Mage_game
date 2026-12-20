@@ -5,7 +5,9 @@ extends "res://tests/vfx_bolts.gd"
 ## up; telekinesis slows and bends them), drops to 66% and 33%, and breaks its school's way. Stills come from the bolt
 ## lab's off-screen capture viewport; the video is the window under --write-movie, with CUT markers for the edit.
 ##   VFX_SCENE=wall_matrix  per school the four beats: wall_<school>_<rise|hold|damaged|break>.png (seen three-quarters
-##                          from the foe's side)
+##                          from the foe's side). Three lighter shots leave 32.5% standing in this view. The wall
+##                          then expires. The reel and motion sheets show fatal third blows. Additional *_tail.png
+##                          captures show the aftermath at the same delay for all six schools.
 ##   VFX_SCENE=wall_lineup  the six walls side by side, risen, from the foe's own magister camera 12 m away:
 ##                          wall_lineup.png
 ##   VFX_SCENE=wall_reel    (video) per school about 5 s: raised, struck three times, broken; captioned with the spells'
@@ -18,8 +20,7 @@ extends "res://tests/vfx_bolts.gd"
 ## Every scene writes wall_names.json (the names from the grammar's own builder) into SHOT_DIR, and prints per wall a
 ## COST line (its peak cubes, voxels, draw calls, the emissive area at the foe's 12 m).
 ## ONLY=fire,ice: just these moments. SKIP_EXISTING=1: tiles already in SHOT_DIR are not shot again.
-## The blows are the lab's stand-in for the spell's damage (P3-2 wires watch() and hit() from the physics): each takes
-## wall.lab.blow_share of the wall.
+## The lab sets the blow's impulse via wall.lab instead of changing the spell's in-game durability.
 
 const WL := "wall.lab"
 
@@ -38,6 +39,14 @@ var _backdrop: Array = []           # the night academy's nodes (wall.lab.academ
 func _ready() -> void:
 	_wl = WallFx.dict(WL)
 	super._ready()
+	# This is the WallFx choreography lab. It drives wall.watch() and the missile's on_impact callback below.
+	# The common lab also installs a free-flying SolidPieces solver. That path replaces the bolt destination
+	# and suppresses on_impact, so the same missile would fall through water or be diverted twice. Remove only
+	# this lab's unused solver and drawer before casting. The wall's own real Breakable panels and rubble remain.
+	for child: Node in get_children():
+		if child is SolidDraw and (child as SolidDraw).src == solid:
+			child.queue_free()
+	solid.queue_free()
 	_still_scale = director.feel.base_time_scale
 	_set_scale(1.0)
 	# (the targets row stands where the foe's camera looks through: the wall lab keeps only the two wizards)
@@ -119,6 +128,7 @@ func _academy() -> void:
 	if wall != null:
 		wall.position = Vector3(0, 0, wz)
 		wall.rotation.y = PI
+		_on_layer(wall, layer)
 		add_child(wall)
 		_backdrop.append(wall)
 	for tx: float in ac.torch_x_m if OS.get_environment("NO_TORCH") == "" else []:
@@ -129,6 +139,7 @@ func _academy() -> void:
 		mount.rotation.y = PI
 		_backdrop.append(mount)
 		if t != null:
+			_on_layer(t, layer)
 			mount.add_child(t)
 		# (no light of their own: on the software renderer one more omni light in the lab's scenario crashed the
 		# capture; the lab's own torch stands in for them)
@@ -136,15 +147,15 @@ func _academy() -> void:
 		var v := VoxelArt.make(String(spec[0]))
 		if v == null:
 			continue
+		_on_layer(v, layer)
 		add_child(v)
 		_backdrop.append(v)
 		var at: Array = spec[1]
 		v.position = Vector3(float(at[0]), float(at[1]), wz + float(at[2]))
 		v.rotation.y = float(spec[2])
-	for n: Node in _backdrop:
-		_on_layer(n, layer)
 
 
+## Set the layer before entering the world. Changing a paired mesh's layer can strand a Forward+ light pairing.
 func _on_layer(n: Node, layer: int) -> void:
 	if n is VisualInstance3D:
 		(n as VisualInstance3D).layers = 1 << (layer - 1)
@@ -179,8 +190,9 @@ func _matrix() -> Array:
 		out.append({"name": sc, "setup": "dummy", "settle_s": float(_wl.settle_s), "school": sc, "shots": true,
 			"caps": [{"beat": "impact", "after": int(cp.rise), "cam": "three_q", "tile": "wall_%s_rise" % sc},
 				{"beat": "risen", "after": int(cp.hold), "cam": "three_q", "tile": "wall_%s_hold" % sc},
-				{"beat": "damaged2", "after": int(cp.damaged), "cam": "three_q", "tile": "wall_%s_damaged" % sc},
-				{"beat": "break", "after": int(cp.break), "cam": "three_q", "tile": "wall_%s_break" % sc}],
+				{"beat": "hit3", "after": int(cp.damaged), "cam": "three_q", "tile": "wall_%s_damaged" % sc},
+				{"beat": "break", "after": int(cp.break), "cam": "three_q", "tile": "wall_%s_break" % sc},
+				{"beat": "break", "after": int(cp.tail), "cam": "three_q", "tile": "wall_%s_tail" % sc}],
 			"linger_s": 0.1})
 	return out
 
@@ -293,7 +305,8 @@ func _fire_at_wall(m: Dictionary, k: int) -> void:
 	var to_a: Array = (_wl.shot_to as Array)[k % (_wl.shot_to as Array).size()]
 	var to := Vector3(float(to_a[0]), float(to_a[1]), float(to_a[2]))
 	dummy.aim_point = to
-	var J := w.hp_max / WallFx.f("wall.damage_per_J") * float(_wl.blow_share)
+	var share := float(_wl.matrix_blow_share) if scene == "wall_matrix" else float(_wl.blow_share)
+	var J := w.hp_max / WallFx.f("wall.damage_per_J") * share
 	var wf := w
 	var bolt := director.play({"school": String(_wl.shot_school), "form": "bolt", "size": int(_wl.shot_size), "charge": 1.0,
 		"from": dummy.tip(), "to": to, "surface": "none", "hold_frames": int(_wl.shot_hold), "J": J,
@@ -321,9 +334,23 @@ func _process(dt: float) -> void:
 	super._process(dt)
 
 
-## (video) The clip runs until its break's exits are all gone (the wall's tail and every part it threw, the bolts and
-## their dust: nothing left drawn), then cut.after_s more, then hold_s on the clean floor (fix round 1: every break's ending
-## shown, no dead tails); end_frames is only a safety cap.
+## The base lab lets a missed beat through at the end of a spell. Never label an empty floor as a damaged wall.
+func _cap_due(c: Dictionary) -> bool:
+	if not super._cap_due(c):
+		return false
+	if scene == "wall_matrix" and String(c.beat) == "hit3":
+		var w := _wall()
+		if w == null or w.hits.size() != 3 or w.state != 2 or w.break_f >= 0:
+			push_error("Wall matrix needs three hits and a standing 33% wall at " + String(c.tile))
+			set_process(false)
+			get_tree().quit(1)
+			return false
+		print("WALL DAMAGED %s blows=%d hp=%.2f frame=%d" % [w.school, w.hits.size(), w.hp, w.fx.f])
+	return true
+
+
+## Keep the whole break and every emitter's tail. The hold starts after the final exit even if the effect outlives
+## the expected duration (a clip that exceeds the exporter's time limit must fail rather than cut a visible tail).
 func _over() -> bool:
 	if not video:
 		return super._over()
@@ -331,7 +358,7 @@ func _over() -> bool:
 		return false
 	var fx := _first_fx()
 	var clear := (fx == null or fx.done) and _nothing_drawn()
-	if clear or (fx != null and fx.f >= int(_wl.end_frames)):
+	if clear:
 		if float(ms.t_end) < 0.0:
 			ms.t_end = t
 			print("EXITS done frame %d (%s)" % [_frames, moments[mi].name])

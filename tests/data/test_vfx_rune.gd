@@ -324,3 +324,82 @@ func test_fix_round_1() -> void:
 			var v: Variant = A2[k]
 			if v is Array and (v as Array).size() >= 2 and (v as Array)[0] is String:
 				check(VfxPalette.LAYERS.has(String((v as Array)[0])), "%s.%s: a palette layer" % [sc, k])
+
+
+## The old preview used the same nominal circle for all schools. The
+## carved plate and the collision use each school's own radius.
+func test_preview_and_opponent_range_match_the_live_sigil() -> void:
+	var lab := RuneFx.dict("rune.lab")
+	var cams: Dictionary = lab.cams
+	var caps: Dictionary = lab.caps
+	eq(float(cams.foe_12m.dist_m), 12.0, "opponent camera is twelve metres from the seal")
+	eq(String(caps.foe_12m[2]), "foe_12m", "the opponent sees the wait")
+	eq(String(caps.trigger_12m[2]), "foe_12m", "the opponent sees the warning on the same sightline")
+	for sc: String in SCHOOLS:
+		check(float(lab.foe_start_m) > RuneSigil.radius(sc, 1), "%s: the initial stance must not trip a medium rune" % sc)
+		for sz in 3:
+			var guide := RuneFx.preview_cubes(sc, RuneFx.params(sz))
+			var radius := 0.0
+			for c: Array in guide:
+				var p: Vector3 = c[0]
+				radius = maxf(radius, Vector2(p.x, p.z).length())
+			near(radius, RuneSigil.radius(sc, sz), 0.001, "%s size %d: guide radius matches the sigil" % [sc, sz])
+
+
+## Opponents see the filtered floor texture at 12 m. This texture has
+## no layer codes, so the trigger has to reach it through its uniform.
+func test_the_warning_reaches_the_far_texture_and_gathers_at_the_foot() -> void:
+	for sc: String in SCHOOLS:
+		var d := _director()
+		var fx := d.play(_opts(sc))
+		fx.set_meta("rune_auto", false)
+		for i in 96:
+			d.step(DT)
+		var r: RuneFx = fx.rune
+		var seal := r.sigil
+		var eye := seal.position + Vector3.BACK * 12.0
+		seal.tick(DT, eye)
+		var wait_e := float(seal.mat.get_shader_parameter("energy"))
+		check(wait_e > 0.0 and seal.far, "%s: visible on the far texture at 12 m" % sc)
+		var step_local := Vector3.RIGHT * seal.R * 0.8
+		r.C = seal.position + r.basis * step_local
+		r.trip()
+		d.step(DT)
+		near(seal.foot.distance_to(step_local), 0.0, 0.001, "%s: warning anchored at the foot" % sc)
+		seal.tick(float(r.P.trigger) * DT, eye)
+		var warn_e := float(seal.mat.get_shader_parameter("energy"))
+		check(warn_e > wait_e, "%s: 12 m warning rises above the waiting energy" % sc)
+		near(warn_e, float(RuneSigil.d("energy").trigger), 0.001, "%s: 12 m warning reaches its peak" % sc)
+		_free_director(d)
+
+
+func test_shifted_tk_lens_keeps_floor_ripples_inside_the_carved_circle() -> void:
+	var p := RuneFx.params(1)
+	p.R = RuneSigil.radius("telekinesis", 1)
+	var offset := Vector2(float(p.R) * 0.8, 0)
+	p["glyph_off"] = offset
+	var T := RuneFx.dict("rune.telekinesis")
+	var bright := 0
+	var extent := 0.0
+	for a in RuneFx.burst_life("telekinesis", p):
+		var dd := RuneFx.draw("telekinesis", p, {"a": float(a), "step": a / 4, "seed": 5, "feet": [], "gripped": false})
+		for c: Array in dd.glow:
+			var pos: Vector3 = c[0]
+			# Floor ripples ride below the lens and the pebbles' underglow.
+			if not is_equal_approx(pos.y, float(p.M) * 0.4):
+				continue
+			if float(c[3]) > float(T.e_ripple) * float(T.shock_e_k):
+				bright += 1
+				extent = maxf(extent, Vector2(pos.x, pos.z).distance_to(offset))
+	check(bright > 0, "the displaced trigger still sends out bright ripples")
+	at_most(extent, float(p.R) + 0.001, "every bright ripple stays inside the original circle")
+
+
+func test_blades_sigil_keeps_its_own_steel_palette() -> void:
+	var shared := VfxPalette.new()
+	shared.colors["blades"] = {"body": Color.BLACK, "accent": Color.BLACK}
+	shared.colors["fire"] = {"body": Color.RED}
+	var steel := RuneSigil.d("blades_palette")
+	for role: String in steel:
+		eq(RuneSigil.pal_col("blades", role, shared), Color.html(String(steel[role])), "carved steel %s" % role)
+	eq(RuneSigil.pal_col("fire", "body", shared), Color.RED, "other schools inherit their shared palette")

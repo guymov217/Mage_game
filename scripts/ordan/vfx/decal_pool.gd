@@ -158,6 +158,17 @@ static func paint(kind: String, variant: int) -> Array:
 		e[k] = Color(0, 0, 0, 0)
 	var c := float(cells) * 0.5
 	match kind:
+		"slash":
+			# A narrow score, with exposed steel light on one lip for the first two frames.
+			var slope := r.randf_range(-0.48, -0.24)
+			for x in range(1, cells - 1):
+				var u := (float(x) + 0.5 - c) / c
+				var y := roundi(c + c * (slope * u + 0.07 * u * u))
+				var i := y * cells + x
+				a[i] = [base, 0.95 - 0.6 * absf(u)]
+				if absf(u) < 0.72:
+					a[i - cells] = [base.lightened(0.45), 0.55]
+					e[i - cells] = glow
 		"scorch":
 			for y in cells:
 				for x in cells:

@@ -116,6 +116,19 @@ static func release(school: String, a: float, k: float, seed_: int, pal: VfxPale
 	var r0 := _rng(seed_, 0)
 	var rs := _rng(seed_, _step(a) + 1)
 	match school:
+		"blades":
+			# The leading edge sweeps out of the wand, opening into the travelling crescent.
+			var grow := _ease_out(a / float(rel.grow_frames))
+			var r := float(rel.radius_m) * k * lerpf(0.45, 1.0, grow)
+			var arc := deg_to_rad(float(rel.sweep_deg))
+			var turn := deg_to_rad(float(rel.turn_deg)) * grow + r0.randf_range(-0.3, 0.3)
+			var n := maxi(4, ceili(arc * r / v))
+			for i in n:
+				var u := float(i) / float(n - 1)
+				var angle := turn - arc * (1.0 - u)
+				var p := Vector3(cos(angle), sin(angle), -0.6 * u) * r
+				var c := pal.color("blades", "edge" if i == n - 1 else "core")
+				out.append(VoxelShape.cube(p, v, c, float(rel.e) * lerpf(0.38, 1.0, u), 0.0))
 		"fire":
 			# Tongues burst out round the tip (perpendicular to the aim) and curl UP; a short forward lick along the aim.
 			var n := int(rel.tongues)
@@ -214,6 +227,24 @@ static func impact(school: String, a: float, k: float, seed_: int, up_l: Vector3
 		var e := float(cf[1]) * pow(0.5, a)
 		_disc(out, float(imp.core_m) * k, v, pal.color(school, "core"), e, lift)
 	match school:
+		"blades":
+			# A single raking cut in the surface plane. The reflection crosses it for two frames,
+			# then only the incision remains, including on a surface moving with the victim.
+			var angle := r0.randf_range(-0.88, -0.43)
+			var along := Vector3(cos(angle), 0.0, sin(angle))
+			var across := Vector3(-along.z, 0.0, along.x)
+			var centre := Vector3.UP * float(imp.lift_m)
+			var reach := float(imp.half_m) * k
+			var progress := _ease_out(a / float(imp.grow_frames))
+			var tip := centre + along * reach * lerpf(0.15, 1.0, progress)
+			var cell := VfxData.at("vfx.voxel_m", 0)
+			var e := float(imp.e)
+			_strip(out, centre - along * reach, tip, cell, 1, 1, across,
+				[[0.74, pal.color("blades", "core"), e], [1.0, pal.color("blades", "edge"), e]])
+			if a < float(imp.glint_frames):
+				var flash := across * float(imp.glint_m) * k
+				_strip(out, tip - flash, tip + flash, cell, 1, 1, along,
+					[[1.0, pal.color("blades", "edge"), float(imp.glint_e)]])
 		"fire":
 			# 7-9 petals splash out along the surface and bend up it (on a floor they rise into a short column), re-rolled at
 			# 15 Hz; after their hold they climb away and thin out.

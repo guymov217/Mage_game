@@ -2,7 +2,7 @@
 // A camera-facing ribbon, tapered from the head to the tail, cut on the effect-voxel grid: every cell is either drawn
 // (opaque, emissive) or discarded, so the edges stair-step like the world's voxels and nothing is a soft additive smear.
 // UV.x: 0 at the head, 1 at the tail; UV.y: across. UV2 = (local width m, distance from the head m).
-// Patterns: 0 fire tongues, 1 water crest, 2 earth grit, 3 air twin strands, 4 ice glint line, 5 telekinesis braid.
+// Patterns: 0 fire tongues, 1 water crest, 2 earth grit, 3 air twin strands, 4 ice glint line, 5 telekinesis braid, 6 blades.
 shader_type spatial;
 render_mode unshaded, cull_disabled, shadows_disabled;
 
@@ -91,6 +91,14 @@ void fragment() {
 		cover = max(line * step(0.05, tail), glint);
 		col = glint > 0.5 ? c_core.rgb : (mid < 0.1 ? c_accent.rgb : c_edge.rgb);
 		e = glint > 0.5 ? energy * 1.6 : energy * 0.8;
+	} else if (pattern == 6) {
+		// Blades. Each stroke sweeps across the wake once, leaving a gap before the next.
+		// Use distance in cells so the teeth stay attached to the missile through hitstop.
+		float tooth = mod(ia, 9.0);
+		float offset = abs(ib - floor(min(tooth / 6.0, 1.0) * (n_across - 1.0)));
+		cover = step(offset, 1.0) * step(tooth, 6.0);
+		col = offset < 0.5 ? (tooth == 6.0 ? c_edge.rgb : c_core.rgb) : c_accent.rgb;
+		e = energy * (offset < 0.5 ? 1.0 : 0.32);
 	} else {
 		// Telekinesis: two strands braiding at 2 Hz, violet, with the rim colour on the crossings.
 		float ph = 6.2831853 * (dist * 1.6 - TIME * 2.0);

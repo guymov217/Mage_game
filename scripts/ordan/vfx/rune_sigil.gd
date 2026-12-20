@@ -89,11 +89,12 @@ static func d(key: String) -> Dictionary:
 static func pal_col(sc: String, role: String, pal: VfxPalette = null) -> Color:
 	if pal == null:
 		pal = VfxPalette.get_default()
-	if pal.has_school(sc):
-		return pal.color(sc, role)
-	var bp := d("blades_palette") if sc == "blades" else {}
-	if bp.has(role):
-		return Color.html(String(bp[role]))
+	# The carved steel keeps its own values even when another form
+	# registers a brighter projectile palette for the same school.
+	if sc == "blades":
+		var steel := d("blades_palette")
+		if steel.has(role):
+			return Color.html(String(steel[role]))
 	return pal.color(sc, role)
 
 
@@ -1449,8 +1450,10 @@ func tick(dt: float, eye: Vector3) -> void:
 			var u := clampf(clock * fps / float(fr.trigger), 0.0, 1.0)
 			warn_u = u
 			mat.set_shader_parameter("warn_u", u)
-			mat.set_shader_parameter("energy", float(E.wait) * sk * ck)
+			# The filtered far texture has no layer codes for the moving
+			# front. Give it the same warning peak via the shared energy.
 			energy_now = float(E.trigger)
+			mat.set_shader_parameter("energy", lerpf(float(E.wait) * sk * ck, energy_now, nearf * u))
 			# (the whole sigil gathers toward the trip foot: the burst visibly rises from there; rune.look.tell_shrink)
 			var sh := lerpf(1.0, float(look().tell_shrink), u)
 			root.scale = Vector3(sh, 1.0, sh)
@@ -1896,7 +1899,10 @@ func _tell_far(t: float, Lc: float, pal: VfxPalette) -> void:
 			_put(Vector3(0.0, 0.05 + u * 0.35, 0.0), Lc * (1.0 - 0.4 * u), pal.color("fire", "accent"), 1.4 * (1.0 - 0.5 * u), 0.0, 0.0)
 		"water":
 			var u2 := fposmod(t, 1.2) / 1.2
-			_put(Vector3(0.0, 0.05 + 0.2 * sin(PI * clampf(u2 / 0.55, 0.0, 1.0)), 0.0), Lc, pal.color("water", "core"), 1.0, 0.0, 0.0)
+			# Keep the distant droplet above the engraved wave, even
+			# between bounces at the shallow angle of a standing eye.
+			var lift := float(d("far").water_lift_m)
+			_put(Vector3(0.0, lift + 0.2 * sin(PI * clampf(u2 / 0.55, 0.0, 1.0)), 0.0), Lc, pal.color("water", "core"), 1.0, 0.0, 0.0)
 		"air":
 			for k in 2:
 				var a := TAU * (t / 1.3 + 0.5 * float(k))

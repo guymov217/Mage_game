@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """The WALL lab's deliverable sheets from its tiles (tests/vfx_wall.gd, VFX_SCENE=wall_matrix / wall_lineup).
 
-  python3 tools/vfx_wall_sheets.py matrix SHOTDIR OUT.png   schools x rise / hold / damaged / break, named by the grammar
+  python3 tools/vfx_wall_sheets.py matrix SHOTDIR OUT.png   schools x rise / hold / damaged / break / aftermath
   python3 tools/vfx_wall_sheets.py lineup SHOTDIR OUT.png   the six walls as the foe sees them at 12 m, the band enlarged,
                                                             and the colour-vision gate shown (bible 2.3): the same band
                                                             under deuteranopia, protanopia and tritanopia (Machado 2009,
@@ -10,14 +10,17 @@ The names come from wall_names.json, which the lab writes from the grammar's own
 """
 import json
 import sys
+from pathlib import Path
 
 import numpy as np
 from PIL import Image, ImageDraw, ImageFont
 
-FB = "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"
-FR = "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf"
+FONTS = Path(__file__).resolve().parents[1] / "art" / "fonts"
+FB = str(FONTS / "AlegreyaSans-Bold.ttf")
+FR = str(FONTS / "AlegreyaSans-Regular.ttf")
 SCHOOLS = ["fire", "water", "earth", "air", "ice", "telekinesis"]
-BEATS = [("rise", "rise (N+8..N+26)"), ("hold", "hold (idle)"), ("damaged", "damaged (33%, three blows)"), ("break", "expire / break")]
+BEATS = [("rise", "Rise"), ("hold", "Standing"), ("damaged", "After three hits (33% left)"),
+         ("break", "Collapse"), ("tail", "Aftermath")]
 # Machado, Oliveira and Fernandes 2009, severity 1.0, on linear RGB.
 CVD = {
     "deuteranopia": [[0.367322, 0.860646, -0.227968], [0.280085, 0.672501, 0.047413], [-0.011820, 0.042940, 0.968881]],
@@ -50,9 +53,8 @@ def grey_lstar(im):
 
 
 def matrix(d, out, names):
-    crop = (120, 18, 1480, 783)          # (the wall and the caster behind it; 16:9)
     tw, th, lw, hh = 480, 270, 230, 44
-    W, H = lw + 4 * tw, hh + 6 * th + 34
+    W, H = lw + len(BEATS) * tw, hh + len(SCHOOLS) * th + 34
     S = Image.new("RGB", (W, H), (14, 14, 18))
     g = ImageDraw.Draw(S)
     fb, fr, fs = ImageFont.truetype(FB, 22), ImageFont.truetype(FR, 18), ImageFont.truetype(FR, 15)
@@ -63,9 +65,12 @@ def matrix(d, out, names):
         g.text((lw // 2, y + th // 2 - 12), names.get(sc, sc), font=fb, fill=(243, 234, 210), anchor="mm")
         g.text((lw // 2, y + th // 2 + 16), sc, font=fs, fill=(160, 152, 140), anchor="mm")
         for j, (k, _) in enumerate(BEATS):
-            im = Image.open(f"{d}/wall_{sc}_{k}.png").convert("RGB").crop(crop).resize((tw, th), Image.LANCZOS)
+            im = Image.open(f"{d}/wall_{sc}_{k}.png").convert("RGB")
+            # Keep the floor in view, including the forward wash and the melt. Scale relative to the source.
+            crop = (round(im.width * 0.05), round(im.height * 0.05), round(im.width * 0.95), round(im.height * 0.95))
+            im = im.crop(crop).resize((tw, th), Image.LANCZOS)
             S.paste(im, (lw + j * tw, y))
-    g.text((W // 2, H - 17), "Wall form (bible 4.4), medium, seen three-quarters from the foe's side in the night academy; the foe fires a %s through it three times" % names.get("shot", ""),
+    g.text((W // 2, H - 17), "Night academy   /   Medium walls   /   Three %s hits followed by natural expiry   /   View from the attacker's side" % names.get("shot", "earth bolt"),
            font=fs, fill=(170, 165, 150), anchor="mm")
     S.save(out)
 
@@ -73,11 +78,14 @@ def matrix(d, out, names):
 def lineup(d, out, names):
     im = Image.open(f"{d}/wall_lineup.png").convert("RGB")
     W, H = im.size
-    pos = json.load(open(f"{d}/wall_lineup_px.json"))
+    pos = json.loads(Path(d, "wall_lineup_px.json").read_text(encoding="utf-8"))
+    if not all(sc in pos for sc in SCHOOLS):
+        raise ValueError("Incomplete 12 m lineup. Capture all six schools together.")
     xs = [p[0] for p in pos.values()]
     ys = [p[1] for p in pos.values() if len(p) > 1 and p[1] > 0]
     cy = int(sum(ys) / len(ys)) if ys else H // 2
-    x0, x1 = max(0, int(min(xs)) - 110), min(W, int(max(xs)) + 110)
+    margin = round(110 * W / 1600)
+    x0, x1 = max(0, int(min(xs)) - margin), min(W, int(max(xs)) + margin)
     zh = int((x1 - x0) * 0.16)
     k = W / (x1 - x0)
     band = im.crop((x0, cy - zh // 2, x1, cy + zh // 2))
@@ -102,14 +110,15 @@ def lineup(d, out, names):
         cx, cy2 = (i % 2) * (W // 2), y + (i // 2) * (sh + 34)
         S.paste(st.resize((W // 2, sh), Image.NEAREST), (cx, cy2))
         g.text((cx + W // 4, cy2 + sh + 14), lab, font=fl, fill=(200, 195, 180), anchor="mm")
-    g.text((W // 2, S.height - 18), "The six walls risen in the night academy, as the foe sees them through his own camera at 12 m (1600 x 900)", font=fs, fill=(170, 165, 150), anchor="mm")
+    g.text((W // 2, S.height - 18), f"The six walls at the night academy, seen by the attacker at 12 m ({W} x {H})", font=fs, fill=(170, 165, 150), anchor="mm")
     S.save(out)
 
 
 def main() -> None:
     mode, d, out = sys.argv[1], sys.argv[2], sys.argv[3]
-    names = json.load(open(f"{d}/wall_names.json"))
-    (matrix if mode == "matrix" else lineup)(d, out, names)
+    path = Path(d, "wall_names.json")
+    names = json.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
+    {"matrix": matrix, "lineup": lineup}[mode](d, out, names)
 
 
 if __name__ == "__main__":

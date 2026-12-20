@@ -518,6 +518,8 @@ func _update_orb(eye: Vector3) -> void:
 		basis = basis.scaled(Vector3(1, 1, 1.3))
 	if school == "earth":
 		basis = basis * Basis(Vector3.RIGHT, PI * 0.5 * floorf(t * FPS / 10.0))
+	elif school == "blades":
+		basis = basis * Basis(Vector3.BACK, TAU * float(VfxData.school("blades", "motion").spin_rps) * t)
 	elif school == "ice":
 		basis = basis * Basis(Vector3.FORWARD, PI * 0.25 * floorf(t * FPS / 15.0))
 	elif school == "water" or school == "fire":
@@ -574,7 +576,7 @@ func _bolt_frame(k: int) -> void:
 			var rb2 := FxRibbon.make(school, -1.0, id + 1)
 			add_child(rb2)
 			_ribbons.append(rb2)
-		_spawn(trail_school + ".travel", "travel", from, aim, mult, "body", true)
+		_spawn(trail_school + ".travel", "travel", from, aim, mult, "body", true, 1.0, trail_school)
 		var li: Dictionary = VfxData.school(school, "light")
 		if _light > 0:
 			director.lights.release(_light)
@@ -658,8 +660,11 @@ func _solid_bolt() -> void:
 		# EVERY SPELL IS PHYSICAL: an energy Bolt (fire, air, telekinesis...) is a live body too, swept every step: it strikes the
 		# first thing in its way (cover, a prop, a wall, the Ward, him) where and when it gets there, never at a point fixed at
 		# the cast; meeting nothing it flies on and fades (spell_physics.md 2.4). Drawn by this effect while it flies.
-		piece = SolidLink.physics.bolt({"school": school, "from": orb_pos(), "to": orb_pos() + aim * 30.0, "size": size, "charge": charge, "cast": id,
-			"caster": get_meta("caster_fighter") if has_meta("caster_fighter") else null, "J": J, "speed": speed, "draw": false, "on_contact": _on_bolt_piece})
+		var options := {"school": school, "from": orb_pos(), "to": orb_pos() + aim * 30.0, "size": size, "charge": charge, "cast": id,
+			"caster": get_meta("caster_fighter") if has_meta("caster_fighter") else null, "J": J, "speed": speed, "draw": false, "on_contact": _on_bolt_piece}
+		if school == "blades":
+			options["cubes"] = _solid_cubes(0)
+		piece = SolidLink.physics.bolt(options)
 		if piece != null:
 			piece.count_mult = mult
 			impact_f = 1 << 30
@@ -1320,6 +1325,8 @@ func _continuous(_dt: float, eye: Vector3) -> void:
 		var b := _basis_fwd(aim)
 		if school == "earth":
 			b = b * Basis(Vector3.RIGHT, -PI * 0.5 * floorf((ff - float(fire_f)) / float(VfxData.school("earth", "motion").rot_step_frames)))
+		elif school == "blades":
+			b = b * Basis(Vector3.BACK, TAU * float(VfxData.school("blades", "motion").spin_rps) * (ff - float(fire_f)) / FPS)
 		var squash := _body.scale
 		_body.transform = Transform3D(b.scaled(squash if ff >= float(impact_f - 1) else Vector3.ONE), p)
 		_body.set_fade(1.0, dim * (1.15 if variant == "perfect" else 1.0))

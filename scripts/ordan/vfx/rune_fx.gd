@@ -80,6 +80,11 @@ func _init(owner: SpellFx) -> void:
 	school = fx.school
 	_seed = VfxSeed.of(fx.id, "rune")
 	P = params(fx.size)
+	# The burst art is authored at medium scale. TK's ground rings and
+	# every aiming guide instead measure the actual school's trigger.
+	P["trigger_R"] = RuneSigil.radius(school, fx.size)
+	if school == "telekinesis":
+		P.R = P.trigger_R
 	var fr: Dictionary = VfxData.dict("vfx.form.rune.frames")
 	strike_f = fx.fire_f + int(fr.dive)
 	carved_f = strike_f + int(fr.carve)
@@ -581,7 +586,7 @@ static func preview_cubes(sc: String, p: Dictionary, pal: VfxPalette = null) -> 
 	var out := []
 	var c := line_color(sc, pal)
 	var cell := float(p.cell)
-	var R := float(p.R)
+	var R := float(p.get("trigger_R", RuneSigil.radius(sc, int(p.size))))
 	var n := int(TAU * R / cell)
 	for k in n:
 		var u := float(k) / float(n)
@@ -707,7 +712,9 @@ func _trigger() -> void:
 	fx._cue("rune_trigger", C)
 	if sigil != null and not handed:
 		var at: Vector3 = _trip_at if _trip_at != null else C
-		sigil.trip(basis.inverse() * (at - C))
+		# RuneTrap anchors the burst at the victim before this warning.
+		# The waiting seal still lives at the original carve point.
+		sigil.trip(basis.inverse() * (at - sigil.position))
 	_set_stage("trig:0")
 	var li: Dictionary = VfxData.school(school, "light")
 	light_e = float(li.energy) * fx.light_k * float(dict("rune.burst_light").k)
@@ -1790,6 +1797,10 @@ static func _tk_d(p: Dictionary, S: Dictionary, pal: VfxPalette) -> Dictionary:
 	# at the trigger radius (the hit area is the aim circle's, bible 4.5); a single faint shockwave to shock_k x R
 	var sp := VfxData.f("vfx.distort.ripple_speed_mps")
 	var r0 := R * float(T.rim_k) * float(T.r0_k)
+	# The lens follows the victim. The floor boundary stays on the
+	# original seal even if a single foot tripped it at the edge.
+	var offset: Vector2 = p.get("glyph_off", Vector2.ZERO)
+	var centre := Vector3(offset.x, 0.0, offset.y)
 	var reach_f := (R - r0) / sp * FPS
 	var lift_end := float(T.open) + float(T.rise)
 	for r in int(T.ripples) + 1:
@@ -1813,5 +1824,5 @@ static func _tk_d(p: Dictionary, S: Dictionary, pal: VfxPalette) -> Dictionary:
 			if k % int(T.ripple_every) != 0:
 				continue
 			var an := TAU * float(k) / float(n)
-			glow.append(_cube(Vector3(cos(an) * rad, M * 0.4, sin(an) * rad), M, pal.color("telekinesis", "body"), float(T.e_ripple) * ek * fk * fk, 0.0))
+			glow.append(_cube(centre + Vector3(cos(an) * rad, M * 0.4, sin(an) * rad), M, pal.color("telekinesis", "body"), float(T.e_ripple) * ek * fk * fk, 0.0))
 	return {"solid": solid, "glow": glow}

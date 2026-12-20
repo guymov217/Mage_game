@@ -14,8 +14,8 @@ extends RefCounted
 ##                    effect makes no SolidPieces body, no SpellPhysics law and no Breakable, and draws where it is told.
 ##   draw_only false  the effect IS the physical spell (the duel: SpellFx's SolidPieces/EnergyBody bolt, the burst's
 ##                    pieces and shares, the beam windows, the wall's Breakables and media; docs/tech/spell_physics.md).
-## Schools with no look of their own are drawn as the nearest MVP school's matter (vfx.play.stand_in): the blades as ice
-## shards (TODO(blades group, later in this workflow): the blades language replaces the stand-in), never the old cube.
+## Schools with no look of their own are drawn as the nearest MVP school's matter (vfx.play.stand_in): Blades uses its own crescent for Bolts
+## and borrows ice for forms with no dedicated blade effect yet, never the old cube.
 ## Forms with no look yet go through form_hooks (TODO(new-forms VFX work): RaiseFx, ImbueFx, MarkFx, TetherFx, OrbitFx set
 ## SpellPresenter.form_hooks[form] = Callable(d: VfxDirector, o: Dictionary) -> SpellFx). Until then: Imbue wears the
 ## school's aura on the caster (NovaFx aura: the school's idle on the robe, ImbueFx's own idle); Raise draws the executor's
@@ -59,6 +59,12 @@ static func fx_school(school: String) -> String:
 	return String(si.get(SpellContact.class_of(school), "fire"))
 
 
+static func _school_for(school: String, form: String) -> String:
+	if form == "bolt" and school in VfxData.arr("vfx.bolt_schools"):
+		return school
+	return fx_school(school)
+
+
 ## The cast's variant (bible 3.3): backfire, crumble, perfect, a mixture's second school, or "".
 static func variant_of(spec: SpellSpec) -> String:
 	if spec == null:
@@ -76,14 +82,14 @@ static func variant_of(spec: SpellSpec) -> String:
 static func _mix_school(spec: SpellSpec) -> String:
 	if spec.payload == "" or spec.payload == spec.subject:
 		return ""
-	var second := fx_school(spec.payload)
-	return second if second != fx_school(spec.subject) else ""
+	var second := _school_for(spec.payload, spec.form)
+	return second if second != _school_for(spec.subject, spec.form) else ""
 
 
 ## The options every form takes from a SpellSpec (school drawn, size, charge, variant, the grammar's own momentum as J),
 ## the wand tip `from`, the aim point `to`, and `extra` on top (ride, draw_only, threat, view, surface, contacts...).
 static func opts_of(spec: SpellSpec, from: Vector3, to: Vector3, extra := {}) -> Dictionary:
-	var o := {"school": fx_school(spec.subject), "size": clampi(spec.size_class, 0, 2), "charge": spec.charge, "variant": variant_of(spec),
+	var o := {"school": _school_for(spec.subject, spec.form), "size": clampi(spec.size_class, 0, 2), "charge": spec.charge, "variant": variant_of(spec),
 		"from": from, "to": to, "surface": "none", "J": float(Grammar.extras(spec).get("momentum", 0.0)), "spell_school": spec.subject}
 	# Perfect keeps its ring and pin-line without erasing a mixed Bolt's second trail.
 	if spec.form == "bolt" and o.variant == "perfect":

@@ -38,7 +38,9 @@ static func get_default() -> VfxPalette:
 static func from_data() -> VfxPalette:
 	var p := VfxPalette.new()
 	p.order = VfxData.arr("vfx.mvp_schools").duplicate()
-	for sid: String in p.order:
+	# A Bolt may already have a dedicated look while other forms still use a stand-in.
+	# Keep the measured six-school ladder separate from the colours the director can draw.
+	for sid: String in VfxData.arr("vfx.bolt_schools"):
 		var pal: Dictionary = VfxData.school(sid, "palette")
 		var cs := {}
 		for layer: String in LAYERS:

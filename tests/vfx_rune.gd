@@ -1,11 +1,11 @@
 extends "res://tests/vfx_bolts.gd"
 ## The RUNE lab (main.gd -- --probe vfx_rune; bible 8.2, 4.5): every MVP school's Snare (the Rune form) cast by a real
 ## wizard on the VFX lab's stage, dressed as the night academy (sky, halls and towers beyond the wall, columns, torches).
-## The foe (the dummy wizard) stands on his duel spawn 12 m from the caster; the rune is carved 1.5 m in front of him; it
+## The foe (the dummy wizard) stands on his duel spawn 12 m from the caster; the rune is carved outside his reach; it
 ## waits a full breath (~2 s), then he steps onto it: his foot trips it and the school's burst goes up under him. Stills
 ## come from the bolt lab's off-screen capture viewport; the video is the window under --write-movie, with CUT markers.
 ##   VFX_SCENE=rune_matrix  per school: rune_<school>_<carve|wait|trigger|burst|aftermath> (the 3/4 lab view) and the
-##                          read: foe_wait, foe_burst (the foe's own eye), wait_8m (8 m off), caster_wait (the caster's
+##                          read: foe_wait, foe_burst (the foe's own eye), wait_8m, foe_12m and trigger_12m, caster_wait (the caster's
 ##                          magister camera, ~14 m); a GLYPH line per still: the glyph's size on the screen
 ##   VFX_SCENE=rune_reel    (video) per school two takes of the same seeded rune: (1) over the caster's shoulder, his
 ##                          back in the frame: the cast, the carve, the wait (a full breath), the foe's walk, the trigger,
@@ -18,12 +18,14 @@ extends "res://tests/vfx_bolts.gd"
 ## line (its peak cubes, voxels, draw calls, lights, decals per beat; the overdraw at the foe's 12 m).
 ## The stills' glyph sizes (the GLYPH lines) are also written to SHOT_DIR/rune_glyph.json for the matrix sheet's labels.
 ## ONLY=fire,ice: just these moments. SKIP_EXISTING=1: tiles already in SHOT_DIR are not shot again.
-## The burst's blow is an area HitEvent through HitQueue (the game's path). The body's reaction (the launch, the lift, the
-## heave, the recoil) is the lab's stand-in until P3-2 and the knockback work wire the spell's own: rune.lab react.
+## RuneTrap owns the trigger, the warning, the impact, and the body motion, just as in DuelSpells.
+## The probe measures that motion and never applies a second blow.
 
 const RL := "rune.lab"
 
 var _rl: Dictionary = {}
+var _probe_trap: RuneTrap
+var _rune_stage: Node3D
 var names := {}
 var _cap_layer: CanvasLayer = null
 var _cap_name: Label = null
@@ -41,6 +43,9 @@ func _ready() -> void:
 	if DisplayServer.get_name() != "headless" and OS.get_environment("NO_DRESS") == "":
 		_dress()
 	super._ready()
+	if cap_cam != null:
+		# Each still is a camera cut. Never blend the previous viewpoint.
+		cap_cam.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	if not headless and OS.get_environment("NO_DRESS") == "":
 		_sky()
 	_still_scale = director.feel.base_time_scale
@@ -171,8 +176,8 @@ func _begin(m: Dictionary) -> void:
 	ms["rune"] = null
 	ms["last_f"] = -1
 	ms["last_df"] = 0
-	ms["lifted"] = false
-	ms["react_t"] = -1.0
+	ms["reach_m"] = 0.0
+	ms["rise_m"] = 0.0
 	ms["cut"] = false
 	if video:
 		# (the foe's-eye replay: his body is where the camera stands; its run-up is simulated but not drawn)
@@ -188,11 +193,17 @@ func _begin(m: Dictionary) -> void:
 func _play(m: Dictionary) -> void:
 	ms.played = true
 	_set_scale(_still_scale)
-	var d := dummy
-	var feet := func() -> Array: return _feet(d)
-	var fx := play(String(m.school), "rune", 1, 1.0, "", "rune", {"hold_frames": int(_rl.hold_frames), "surface": "stone"})
-	fx.set_meta("rune_feet", feet)
-	fx.set_meta("rune_auto", false)
+	var sc := String(m.school)
+	var at := rune_at()
+	var fx := play(sc, "rune", 1, 1.0, "", "rune", {"hold_frames": int(_rl.hold_frames), "surface": "stone"})
+	# Each take owns its puddle, standing spikes and trap. No debris should
+	# block a later take with a fresh wizard on the same mark.
+	_rune_stage = Node3D.new()
+	add_child(_rune_stage)
+	_probe_trap = RuneTrap.carve(_rune_stage, sc, at, fx.size, fx.charge, caster.f, at - caster.global_position)
+	_probe_trap.keep = true
+	_probe_trap.attach_fx(fx)
+	_probe_trap.tripped.connect(_on_trip)
 	if bool(m.get("pov", false)):
 		fx.view = "victim"
 	ms.fx = [fx]
@@ -200,45 +211,8 @@ func _play(m: Dictionary) -> void:
 		_on_air = true
 
 
-## The foe's two feet (the lower ends of his shins): what trips the rune.
-func _feet(w: Wizard) -> Array:
-	var out := []
-	if w == null or not is_instance_valid(w) or w.f == null:
-		return out
-	for sd: String in ["L", "R"]:
-		var lg: Variant = w.f._legs.get(sd)
-		if lg == null:
-			continue
-		var shin: VoxelPart = (lg as Array)[1]
-		if shin == null or not is_instance_valid(shin) or shin.severed:
-			continue
-		out.append(shin.global_transform * Vector3(0.0, -shin.half_ext.y, 0.0))
-	return out
-
-
-## The burst's blow: an area HitEvent of the trigger radius under his feet, through HitQueue (the game's path).
-func _struck(fx: SpellFx, target: String, at: Vector3, n: Vector3, J: float) -> void:
-	if fx.form != "rune":
-		super._struck(fx, target, at, n, J)
-		return
-	if dummy == null or dummy.f == null or HitQueue.current == null:
-		return
-	var ev := HitEvent.new()
-	ev.kind = {"fire": "burn", "ice": "blunt", "air": "push", "telekinesis": "push", "earth": "stab"}.get(fx.school, "blunt")
-	ev.school = fx.school
-	ev.point = at
-	ev.normal = n
-	var hit := RuneFx.dict("rune.hit")
-	ev.velocity = n * float(hit.mps)
-	ev.mass_kg = J / float(hit.mps)
-	ev.radius_m = float(fx.rune.P.R) + float(hit.below_m)
-	var el: Dictionary = Grammar.element(fx.school)
-	ev.heat = float(el.heat)
-	ev.wet = float(el.wet)
-	ev.charge_e = float(el.charge)
-	ev.can_sever = false
-	var k := HitQueue.current.push_area(ev, dummy.f)
-	print("STRUCK foe by %s rune at f%d J=%.1f parts=%d" % [fx.school, fx.f, J, k])
+func _on_trip(_trap: RuneTrap, foe: Fighter) -> void:
+	ms["start"] = foe.torso.global_position
 
 
 func _process(dt: float) -> void:
@@ -272,47 +246,12 @@ func _air() -> void:
 		get_tree().quit(0)
 
 
-func _physics_process(dt: float) -> void:
-	if mi < 0 or mi >= moments.size() or not bool(ms.get("played", false)):
+func _physics_process(_dt: float) -> void:
+	if not ms.has("start") or not is_instance_valid(_probe_trap) or _probe_trap.state != "after":
 		return
-	var r: RuneFx = ms.get("rune")
-	if r == null or dummy == null or not is_instance_valid(dummy) or dummy.f == null or r.burst_f < 0:
-		return
-	var parts: Array = []
-	for p in dummy.f.parts:
-		var vp := p as VoxelPart
-		if vp != null and is_instance_valid(vp) and not vp.severed:
-			parts.append(vp)
-	# (the lab's stand-in for the body's reaction, per body part, against his support spring: P3-2 and the knockback work
-	# wire the spell's own. Held for `s` seconds after the burst: air and telekinesis raise him, water and earth heave him,
-	# fire makes him recoil, ice barely moves him)
-	var rc: Dictionary = (_rl.react as Dictionary).get(r.school, {})
-	if float(ms.react_t) < 0.0:
-		ms.react_t = 0.0
-		ms["y0"] = dummy.f.torso.global_position.y
-		ms["ymax"] = ms.y0
-		# (a launch or a lift takes him off his feet first: standing, his legs' support spring holds the trunk at its height)
-		if float(rc.get("fall_s", 0.0)) > 0.0:
-			dummy.f.fall(float(rc.fall_s), true)
-	ms.react_t = float(ms.react_t) + dt
-	ms.ymax = maxf(float(ms.ymax), dummy.f.torso.global_position.y)
-	if float(ms.react_t) <= float(rc.get("s", 0.0)):
-		for vp: VoxelPart in parts:
-			var away := vp.global_position - r.C
-			away.y = 0.0
-			away = away.normalized() if away.length() > 0.01 else Vector3.ZERO
-			vp.apply_central_force((Vector3.UP * float(rc.up) + away * float(rc.out)) * vp.mass)
-	elif not bool(ms.lifted) and float(ms.react_t) > float(rc.get("s", 0.0)) + float(_rl.react_watch_s):
-		ms.lifted = true
-		print("REACT %s up=%.0f out=%.0f for %.2f s: the trunk rose %.2f m" % [r.school, float(rc.up), float(rc.out), float(rc.s), float(ms.ymax) - float(ms.y0)])
-	if r.school == "telekinesis" and r.holding():
-		var g := float(ProjectSettings.get_setting("physics/3d/default_gravity"))
-		# (held at lift_m over where his trunk stood: a damped spring on every part, his weight carried)
-		var ft: Dictionary = _rl.float_tk
-		var tr: VoxelPart = dummy.f.torso
-		var a := g + float(ft.k) * (float(ms.y0) + float(ft.lift_m) - tr.global_position.y) - float(ft.c) * tr.linear_velocity.y
-		for vp: VoxelPart in parts:
-			vp.apply_central_force(Vector3.UP * vp.mass * a)
+	var travel: Vector3 = dummy.f.torso.global_position - ms.start
+	ms.reach_m = maxf(float(ms.reach_m), travel.length())
+	ms.rise_m = maxf(float(ms.rise_m), travel.y)
 
 
 ## The foe walks onto the rune once it is carved, and stops when it trips.
@@ -360,6 +299,11 @@ func _cap_due(c: Dictionary) -> bool:
 func _over() -> bool:
 	if not bool(ms.played):
 		return false
+	var active: RuneFx = ms.get("rune")
+	if active != null and active.expired:
+		push_error("Rune probe ended without a foot on the glyph: " + active.school)
+		get_tree().quit(1)
+		return false
 	if not video:
 		return super._over()
 	var r: RuneFx = ms.get("rune")
@@ -371,6 +315,18 @@ func _over() -> bool:
 
 
 func _end_moment() -> void:
+	if is_instance_valid(_probe_trap):
+		var rec := _probe_trap.record
+		var bodies: Array = rec.get("bodies", [])
+		if bodies.is_empty() or not (bodies[0] as Dictionary).has("push_frame"):
+			push_error("Rune never pushed its victim: " + _probe_trap.school)
+			get_tree().quit(1)
+		else:
+			var hit: Dictionary = bodies[0]
+			print("REACT %s RuneTrap trip=%.3f burst=%.3f impulse=%.2f blows=%d statuses=%s travel=%.3fm rise=%.3fm" % [
+				_probe_trap.school, rec.trip_t, rec.burst_t, hit.P, hit.blows, hit.statuses, ms.reach_m, ms.rise_m])
+		_rune_stage.queue_free()
+		_probe_trap = null
 	_cost()
 	if dummy != null and is_instance_valid(dummy):
 		dummy.move_world = Vector3.ZERO
@@ -407,8 +363,15 @@ func _respawn_dummy() -> void:
 
 # ------------------------------------------------------------------------------------------------ cameras and captions
 
+static func range_eye(origin: Vector3, cc: Dictionary) -> Vector3:
+	var h := float(cc.eye_h_m)
+	var distance := float(cc.dist_m)
+	var along := Vector3(float(cc.side), 0.0, float(cc.back)).normalized()
+	return origin + along * sqrt(distance * distance - h * h) + Vector3.UP * h
+
+
 func _pose(c: Camera3D, which: String, m: Dictionary) -> void:
-	if not which in ["rq", "rq_wide", "rshoulder", "foe_eye", "eye_8m", "caster_mag"]:
+	if not which in ["rq", "rq_wide", "rshoulder", "foe_eye", "eye_8m", "foe_12m", "caster_mag"]:
 		super._pose(c, which, m)
 		return
 	var cams: Dictionary = _rl.cams
@@ -418,13 +381,19 @@ func _pose(c: Camera3D, which: String, m: Dictionary) -> void:
 	var fov := Tuning.f("camera.fov_deg")
 	if dummy != null and is_instance_valid(dummy) and not video:
 		# (the foe's own eye: his body is where the camera stands, so it is not drawn for that picture)
-		dummy.visible = which != "foe_eye"
+		dummy.visible = which not in ["foe_eye", "foe_12m"]
 	match which:
 		"rq", "rq_wide":
 			var cc: Dictionary = cams[which]
 			# (three-quarters from the caster's side of the rune, his wand side: the glyph reads upright for him)
 			eye = o + Vector3(float(cc.side_m), float(cc.up_m), float(cc.front_m))
-			look = o + Vector3(0, float(cc.look_up_m), float(cc.get("look_back_m", 0.0)))
+			look = o + Vector3.UP * float(cc.look_up_m)
+			if which == "rq_wide" and is_instance_valid(dummy) and is_instance_valid(dummy.f.torso):
+				# The real impulse launches Air much farther than Ice.
+				# Keep both the engraved circle and the landing in frame.
+				var torso := dummy.f.torso.global_position
+				look.x = (o.x + torso.x) * 0.5
+				look.z = (o.z + torso.z) * 0.5
 			fov = float(cc.fov)
 		"rshoulder":
 			# over the caster's wand shoulder, a long lens down the lane: the rune ~15% of the frame's width
@@ -442,13 +411,11 @@ func _pose(c: Camera3D, which: String, m: Dictionary) -> void:
 			var pitch := deg_to_rad(float(cc.pitch_deg))
 			look = eye + flat * cos(pitch) + Vector3.UP * sin(pitch)
 			fov = float(cc.fov)
-		"eye_8m":
-			# an eye 1.6 m high, 8 m from the rune on the caster's line (bible 4.5: readable within 8 m; 8 m beyond the
-			# rune on the foe's side is behind the academy wall)
-			var cc: Dictionary = cams.eye_8m
-			var back := (caster.global_position - o)
-			back.y = 0.0
-			eye = o + back.normalized() * float(cc.dist_m) + Vector3.UP * float(cc.eye_h_m)
+		"eye_8m", "foe_12m":
+			# Eye-to-glyph distance, including eye height. Approach from the
+			# foe's flank so the back wall does not obscure the floor.
+			var cc: Dictionary = cams[which]
+			eye = range_eye(o, cc)
 			look = o
 			fov = float(cc.fov)
 		"caster_mag":
@@ -491,7 +458,7 @@ func _shoot(tile: String, crop: String) -> void:
 		for c: Dictionary in r.cells:
 			var q: Vector2 = c.p
 			for d: Vector2 in [Vector2(-0.5, -0.5), Vector2(0.5, 0.5), Vector2(-0.5, 0.5), Vector2(0.5, -0.5)]:
-				var w := r.C + r.basis * Vector3(q.x + d.x * cell, 0.0, q.y + d.y * cell)
+				var w := rune_at() + r.basis * Vector3(q.x + d.x * cell, 0.0, q.y + d.y * cell)
 				if cap_cam.is_position_behind(w):
 					continue
 				var s := cap_cam.unproject_position(w)
@@ -499,9 +466,9 @@ func _shoot(tile: String, crop: String) -> void:
 				hi = Vector2(maxf(hi.x, s.x), maxf(hi.y, s.y))
 		var h := float(cap_vp.size.y)
 		_glyph_json(tile, {"w_px": int(hi.x - lo.x), "h_px": int(hi.y - lo.y), "h_pct": 100.0 * (hi.y - lo.y) / h,
-			"w_pct": 100.0 * (hi.x - lo.x) / float(cap_vp.size.x), "dist_m": cap_cam.global_position.distance_to(r.C)})
+			"w_pct": 100.0 * (hi.x - lo.x) / float(cap_vp.size.x), "dist_m": cap_cam.global_position.distance_to(rune_at())})
 		print("GLYPH %s w=%d px h=%d px (%.1f%% of the screen height, %.1f%% of its width) at %.1f m" % [tile, int(hi.x - lo.x), int(hi.y - lo.y),
-			100.0 * (hi.y - lo.y) / h, 100.0 * (hi.x - lo.x) / float(cap_vp.size.x), cap_cam.global_position.distance_to(r.C)])
+			100.0 * (hi.y - lo.y) / h, 100.0 * (hi.x - lo.x) / float(cap_vp.size.x), cap_cam.global_position.distance_to(rune_at())])
 	await super._shoot(tile, crop)
 
 

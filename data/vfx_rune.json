@@ -755,7 +755,7 @@
    "lens_r0_m": 0.1,
    "lens_up_m": 0.05
   },
-  "doc": "bible 4.5 telekinesis = a lens that lifts (2.2 telekinesis: a closed lens with a bright violet rim and a dark warped heart, ripples at a constant 3 m/s, held things orbit at 0.5 turn/s). Critic fix (its rings drew a hit area 2x the real one): the floor ripples run out at 3 m/s from the lens's rim and stop AT the trigger radius (1.0 m x size); one shockwave ring alone goes on to shock_k 1.25 x R at 30% of their energy and is gone before the lift ends. The floor's stones (palette matter) orbit under the lens with a violet underglow and drop with it"
+  "doc": "bible 4.5 telekinesis = a lens that lifts (2.2 telekinesis: a closed lens with a bright violet rim and a dark warped heart, ripples at a constant 3 m/s, held things orbit at 0.5 turn/s). Critic fix (its rings drew a hit area 2x the real one): the floor ripples run out at 3 m/s from the lens's rim and stop at the original sigil radius (the school and size in data/runes.json), even if the lens rises off centre; one shockwave ring alone goes on to shock_k 1.25 x R at 30% of their energy and is gone before the lift ends. The floor's stones (palette matter) orbit under the lens with a violet underglow and drop with it"
  },
  "rune.recipe.strike": {
   "value": [
@@ -1707,7 +1707,7 @@
    "settle_s": 0.6,
    "hold_frames": 14,
    "foe_x": 0.0,
-   "foe_start_m": 1.5,
+   "foe_start_m": 2.4,
    "walk": 0.9,
    "walk_after_carved_s": 2.1,
    "px_per_m": 48.6,
@@ -1736,10 +1736,20 @@
      70,
      "eye_8m"
     ],
+    "foe_12m": [
+     "carved",
+     75,
+     "foe_12m"
+    ],
     "caster_wait": [
      "carved",
      80,
      "caster_mag"
+    ],
+    "trigger_12m": [
+     "trigger",
+     2,
+     "foe_12m"
     ],
     "trigger": [
      "trigger",
@@ -1755,6 +1765,11 @@
      "burst",
      2,
      "foe_eye"
+    ],
+    "reaction": [
+     "burst",
+     27,
+     "rq_wide"
     ],
     "aftermath": [
      "burst",
@@ -1772,18 +1787,17 @@
    },
    "cams": {
     "rq": {
-     "side_m": 1.9,
-     "up_m": 1.75,
-     "front_m": 2.0,
-     "look_up_m": 0.55,
+     "side_m": 2.45,
+     "up_m": 2.0,
+     "front_m": 2.45,
+     "look_up_m": 0.62,
      "fov": 50.0
     },
     "rq_wide": {
      "side_m": 6.2,
      "up_m": 2.9,
-     "front_m": -0.2,
+     "front_m": 0.5,
      "look_up_m": 0.8,
-     "look_back_m": 1.2,
      "fov": 52.0
     },
     "rshoulder": {
@@ -1798,7 +1812,16 @@
      "pitch_deg": -24.0,
      "fov": 62.0
     },
+    "foe_12m": {
+     "dist_m": 12.0,
+     "side": 1.0,
+     "back": -0.35,
+     "eye_h_m": 1.6,
+     "fov": 62.0
+    },
     "eye_8m": {
+     "side": 1.0,
+     "back": -0.35,
      "dist_m": 8.0,
      "eye_h_m": 1.6,
      "fov": 62.0
@@ -1874,40 +1897,6 @@
     "bottom_px": 40
    },
    "after_hold_frames": 50,
-   "react": {
-    "fire": {
-     "up": 0.0,
-     "out": 30.0,
-     "s": 0.12
-    },
-    "water": {
-     "up": 55.0,
-     "out": 12.0,
-     "s": 0.25
-    },
-    "earth": {
-     "up": 45.0,
-     "out": 35.0,
-     "s": 0.12
-    },
-    "air": {
-     "up": 24.0,
-     "out": 18.0,
-     "s": 0.15,
-     "fall_s": 1.2
-    },
-    "ice": {
-     "up": 0.0,
-     "out": 12.0,
-     "s": 0.06
-    },
-    "telekinesis": {
-     "up": 0.0,
-     "out": 0.0,
-     "s": 0.15,
-     "fall_s": 1.6
-    }
-   },
    "labels": {
     "rshoulder": "over the caster's shoulder",
     "foe_eye": "replay: the foe's eye (12 m from the caster)"
@@ -1918,6 +1907,12 @@
     "ground_bottom": "#020305",
     "ground_horizon": "#0f1324",
     "props": [
+     ["ac_floor", [20.0, 0.0, 0.0], 0.0],
+     ["ac_floor", [-20.0, 0.0, 0.0], 0.0],
+     ["ac_floor", [0.0, 0.0, -16.0], 0.0],
+     ["ac_floor", [20.0, 0.0, -16.0], 0.0],
+     ["ac_floor", [-20.0, 0.0, -16.0], 0.0],
+     ["ac_floor", [0.0, 0.0, 16.0], 0.0],
      [
       "ac_hall",
       [
@@ -1992,18 +1987,11 @@
     "torch_color": "#ff9e4d",
     "wall_back_m": 3.5
    },
-   "react_watch_s": 0.5,
-   "float_tk": {
-    "lift_m": 0.4,
-    "k": 40.0,
-    "c": 11.0
-   },
    "pov": {
     "after_s": 1.6
    }
   },
-  "doc": "lab: the Rune lab's stage. Fix round 8 (the film critic): film.range_show is the film's range clip (RANGE_SHOW=1: the waiting rune from a man's eye at dist_m, hold_s each, captioned), and the blades' walk-on after the burst is short (after_s 0.9, for_s 0.6: a limping step or two on the spot, never a walk-off). The foe (the dummy wizard) stands on his duel spawn, duel.spawn_distance_m (12 m) from the caster; the rune is carved foe_start_m (1.5 m) in front of him on the caster's aim; it waits ~2.1 s (a full 2 s breath) and he steps onto it and trips it. Stills per beat (caps: [beat, frames after, camera]): rq the 3/4 lab view; foe_eye the foe's eye (1.6 m high, where he stands, pitched down to hold the rune and the caster; the dummy hidden for it); eye_8m an eye 1.6 m high 8 m from the rune on the caster's line (bible 4.5: readable within 8 m); caster_mag the caster's own magister camera (the rune ~14 m from it). The reel: two takes of the same seeded rune. (1) Over the caster's shoulder (rshoulder: 2 m behind him and 0.55 m to his wand side, his back in the frame's lower corner, a 30 degree lens down the lane: the rune ~15% of the frame's width) for the whole spell: the carve, the wait, the foe's walk, the trigger, the burst and his body's reaction, the aftermath. (2) A replay from the foe's eye (the foe_eye pose, his body not drawn; his camera kicked and shaken, bible 6.2) from his first step onto the rune to pov.after_s after the trigger (~2 s in all); its run-up is simulated with the 3D off, so only the kept frames cost a render. The body's reaction until the knockback work lands (bible 6.1/6.4 stand-in): for s seconds after the burst every body part takes an extra up and outward acceleration (m/s2) against his support spring: air and telekinesis raise him 0.3-0.5 m (fall_s: off his feet first, Fighter.fall, so the accelerations lift the whole body), water and earth heave him, fire makes him recoil, ice barely moves him (the crust grips his boots); telekinesis lifts and holds him lift_m over where he stood while the lens holds (float_tk: a damped spring, k per s2 and c per s, his weight carried). set: the night academy round the lab (sky, halls and towers beyond the wall, columns by the lane, torches on the wall) react_watch_s: how long after the reaction's push the lab keeps measuring the trunk's rise (the REACT print).. Runes film: the film keeps its own stage (film.rune_m: the rune that far in front of the caster, film.foe_back_m: the foe that far beyond it, so he walks onto it; the lab's 12 m spawn with the rune 1.5 m off him put earth's and ice's wider circles under his feet at the carve); tests/runes_film.gd; fix round 2, finding 22: the stage read too dark and far): the side camera x_m off the rune's line, the trap in the lower part of the frame, and two lights that follow the dummy (at: x toward the camera, up, z along his walk, from his trunk): a warm key from the camera's side and a cool rim from behind, so his body reads against the night; film.range (GLYPH_RANGE=1, fix round 3, finding 14: the waiting rune readable at every range): before the foe walks on, the film lamps off, a standing man's eye (eye_m) on the caster's side (side_k of the way off his line) at each dist_m from the glyph, settle_frames, then the rendered luma along the glyph's ring (samples points) against the bare floor in the annulus floor_k x R; the glyph must stand min_lift (sRGB luma, 0..1) over the floor at every range Fix round 5 (the critic: long empty waits, the blades' limp unseen, landings at the frame's edge): film.walk_after_s = the film's foe sets off this long after the carve (the lab's stills keep walk_after_carved_s); film.walk_on walks a school's foe on again after_s after the burst for for_s (the blades: the cut leg's limp); the side camera pans from its eye after his centre of mass's travel since the step at follow_hz, at most follow_max_m (a slide put the columns in front of him). Fix round 6 (the critic: the Mind-Hand's throw looked like the wind's): film.caster_behind stands the caster that far behind the foe's start for these schools (turned to face the glyph), so telekinesis's throw along the caster's aim (DESIGN) carries him on past the glyph while air's gust throws him back out of it; the blades' walk_on starts after_s 0.6 (after the knee). Fix round 7 (the near column swung across the air and earth landings in the pan): film.cam_side_clear_m: the set's columns further than this from the lane toward the side camera are not drawn in the film.",
-  "impl": true
+  "doc": "lab: the Rune lab's stage. Fix round 8 (the film critic): film.range_show is the film's range clip (RANGE_SHOW=1: the waiting rune from a man's eye at dist_m, hold_s each, captioned), and the blades' walk-on after the burst is short (after_s 0.9, for_s 0.6: a limping step or two on the spot, never a walk-off). The foe (the dummy wizard) stands on his duel spawn, duel.spawn_distance_m (12 m) from the caster; the rune is carved foe_start_m (2.4 m, outside every medium trigger circle) in front of him on the caster's aim; it waits ~2.1 s (a full 2 s breath) and he steps onto it and trips it. Stills per beat (caps: [beat, frames after, camera]): rq the 3/4 lab view; foe_eye the foe's eye (1.6 m high, where he stands, pitched down to hold the rune and the caster; the dummy hidden for it); eye_8m an eye 1.6 m high 8 m from the rune on the opposing flank (bible 4.5: readable within 8 m); foe_12m the same sightline 12 m from the carved centre at rest and during the warning, rq_wide the reaction after the burst, caster_mag the caster's own magister camera (the rune ~14 m from it). The reel: two takes of the same seeded rune. (1) Over the caster's shoulder (rshoulder: 2 m behind him and 0.55 m to his wand side, his back in the frame's lower corner, a 30 degree lens down the lane: the rune ~15% of the frame's width) for the whole spell: the carve, the wait, the foe's walk, the trigger, the burst and his body's reaction, the aftermath. (2) A replay from the foe's eye (the foe_eye pose, his body not drawn; his camera kicked and shaken, bible 6.2) from his first step onto the rune to pov.after_s after the trigger (~2 s in all); its run-up is simulated with the 3D off, so only the kept frames cost a render. The same RuneTrap as the duel triggers, strikes and pushes, with the probe measuring torso displacement from the footfall. film.caster_behind stands the caster that far behind the foe's start for these schools (turned to face the glyph), so telekinesis's throw along the caster's aim (DESIGN) carries him on past the glyph while air's gust throws him back out of it; the blades' walk_on starts after_s 0.6 (after the knee). Fix round 7 (the near column swung across the air and earth landings in the pan): film.cam_side_clear_m: the set's columns further than this from the lane toward the side camera are not drawn in the film."
  },
  "rune.sigil.grid": {"value": {"cell": 0, "outer_k": 1.32, "lift_m": 0.004, "fps_step": 15.0, "prio": [0, 1, 2, 4, 5, 6, 3, 0]}, "doc": "docs/style/rune_sigils.md 2.1: the sigil cell is vfx.voxel_m S (2.5 cm); the plate reaches outer_k x the trigger radius (soot, satellites, arms); it lies lift_m over the floor; matter steps at fps_step; prio: which layer code wins a shared cell (codes 0 none, 1 band, 2 script, 3 geometry, 4 focal, 5 spine, 6 channel/matter cut)", "impl": true},
  "rune.sigil.lines": {"value": {"cut": [3, 4, 5], "inlay": [1, 2, 3], "depth": [[1, 2], [1, 2], [2, 3]], "focal_m": [0.8, 1.0, 1.3], "focal_fit": 0.6}, "doc": "docs/style/rune_sigils.md 5: cut / inlay width in cells per size (small, medium, great); depth steps (band and geometry, focal); the focal glyph's size, fitted inside focal_fit of the band's inner radius", "impl": true},
@@ -2011,7 +1999,7 @@
  "rune.sigil.ranks": {"value": {"spine": 1.0, "focal": 0.85, "geometry": 0.7, "band": 0.55, "script": 0.5, "far": 0.75, "far_gain": 1.25}, "doc": "docs/style/rune_sigils.md 2.2 energy ranks: only the focal spine reaches core; geometry 70%, band 55% of the focal's energy; the far LOD's lines at far x far_gain", "impl": true},
  "rune.sigil.carve": {"value": {"focal": [0.0, 0.33], "geometry": [0.33, 0.67], "band": [0.67, 1.0], "bursts": 3, "settle_frames": 30, "hot_frames": 4, "hot_k": {"fire": 2.0}}, "doc": "docs/style/rune_sigils.md 3.1: the carve inside out: the focal glyph, then the geometry outward, then the band racing both ways from the aim; the script in 3 bursts; a 30-frame settle; each cut white-hot for hot_frames (fire x2)", "impl": true},
  "rune.sigil.energy": {"value": {"wait": 1.9, "fresh": 3.0, "trigger": 4.2, "far_floor": 0.4, "drain_frames": 20, "drain_max": 0.35, "air_fill": 0.16, "low_dim": 0.75, "mote_e": 0.4}, "doc": "docs/style/rune_sigils.md 2.2, 3.2-3.4: the inlay's emission while waiting (x the 8-level breath and the charge's sqrt), hot, at the warning beat; never under far_floor at range (Guy 18 Dec); drained after the peak over drain_frames, at most drain_max a frame (C1); air's pale cuts a dim fill, no glow", "impl": true},
- "rune.sigil.far": {"value": {"near_m": 8.0, "far_m": 14.0, "down": 4, "tell_cube": 2, "matter_cut_m": 10.0, "school_k": {"water": 0.55, "earth": 0.6, "air": 1.0, "blades": 1.6}}, "doc": "docs/style/rune_sigils.md 4.1: the far LOD blends in from near_m to far_m (pre-filtered far texture, `down` cells to a texel, lines widened); matter and motes go past matter_cut_m except the above-floor tell, drawn at vfx.voxel_m[tell_cube] (L)", "impl": true},
+ "rune.sigil.far": {"value": {"near_m": 8.0, "far_m": 14.0, "down": 4, "tell_cube": 2, "water_lift_m": 0.21, "matter_cut_m": 10.0, "school_k": {"water": 0.55, "earth": 0.6, "air": 1.0, "blades": 1.6}}, "doc": "docs/style/rune_sigils.md 4.1: the far LOD blends in from near_m to far_m (pre-filtered far texture, `down` cells to a texel, lines widened); matter and motes go past matter_cut_m except the above-floor tell, drawn at vfx.voxel_m[tell_cube] (L)", "impl": true},
  "rune.sigil.relief": {"value": {"par_near_m": 4.0, "par_far_m": 8.0, "steps": 8, "wall_lit": 0.62, "wall_shade": 0.22, "spill": 0.5, "lip_k": 1.35, "lip_a": 0.3, "groove_a": 0.92, "scorch_cells": 2, "scorch_a": 0.32, "shadow_a": 0.45, "moon": [-0.6, 1.0, 0.2]}, "doc": "docs/style/rune_sigils.md 2.1: the cut's stepped depth (parallax over the cell height map, full within par_near_m, flat by par_far_m: it reads at 4 m only, critic fix 2), the moon-lit wall and the shaded one, the inlay's spill on the walls, the lit lip, the groove's darkness, the scorch round every cut, the raised parts' contact shadow; moon: the toolkit's bevel light (fx_shape_voxel)", "impl": true},
  "rune.sigil.colors": {"value": {"groove": "#100e0d", "floor_lip": "#8e8f97", "swept": "#9ea3a8", "steel_slot": "#16181c", "heart": "#0a0810", "socket": "#0b0a0c", "rime": "#b9dbe8", "wet": "#0d1420", "soot": "#1a1513", "char": "#0e0b0a", "scratch": "#c9ced6", "dust": "#8d8170"}, "doc": "docs/style/rune_sigils.md 2.1, 6: the stone colours that are no school's palette: the groove, the lit lip, air's swept disc, the blades' slot bottoms, telekinesis's heart and sockets, rime, wet, soot, char, fresh scratches, dust", "impl": true},
  "rune.sigil.matter": {"value": {"k": [1.0, 1.6, 2.6], "cap": 160, "letters": 90}, "doc": "docs/style/rune_sigils.md 2.4, 2.5: matter and motes x1 / x1.6 / x2.6 by size; the voxel cap of the matter mesh; at most 90 letter-voxels lift in the crescendo", "impl": true},
@@ -2019,5 +2007,5 @@
  "rune.sigil.crescendo": {"value": {"lift_m": [0.3, 0.45, 0.6], "frames": 8, "turn": 0.25, "fall_g": 12.0}, "doc": "docs/style/rune_sigils.md 3.4: the seal breaks: the band's script lifts as a ring (one ribbon draw plus letter-voxels), lift_m by size in `frames`, a quarter turn, fading by energy; stone letters fall at fall_g", "impl": true},
  "rune.sigil.scar": {"value": {"fade_s": 2.0, "dry_s": 10.0, "melt_s": 8.0, "fallen_s": 2.0, "crater_m": 0.45}, "doc": "docs/style/rune_sigils.md 3.5: the carved relief stays rune.aftermath_s, dead (no inlay) with the school's residue; fades over the last fade_s; water dries from the rim in dry_s, rime melts in melt_s, the blades' fallen slats lie fallen_s; a crater that puts it out (critic fix 3) holes it crater_m x the trigger radius round the blow", "impl": true},
  "rune.sigil.idle": {"value": {"fire": {"chase_s": 0.6, "chase_w": 0.22, "chase_gain": 0.7, "flick_hz": 10.0, "flick_amp": 0.2, "tongues": 6, "soot": 9, "tell_n": 4, "tell_h_m": 0.4}, "water": {"chase_s": 0.7, "chase_w": 0.5, "chase_gain": 0.0, "dim": 0.4, "channels": [2, 3, 4], "waves": 8, "amp_cells": 2.0, "tell_h_m": 0.25}, "earth": {"chase_s": 2.0, "chase_w": 0.12, "chase_gain": 1.2, "seam_on": 0.42, "teeth": [7, 7, 14], "grit_s": 0.8, "tell_h_m": 0.15}, "air": {"chase_s": 1.5, "chase_w": 0.5, "chase_gain": 0.6, "dim": 0.55, "dashes": 7, "gust_every_s": 2.5, "gust_s": 0.3, "arc_deg": 80.0, "gaps_deg": [90.0, 210.0, 330.0], "whirl_n": 6, "tell_h_m": 0.35}, "ice": {"chase_s": 2.2, "chase_w": 0.5, "chase_gain": 0.5, "dim": 0.45, "glint_s": 0.4, "glint_frames": 6, "tell_steps": 3}, "telekinesis": {"lens_rps": 0.05, "ring_rps": -0.08, "chips_rps": 0.12, "chase_w": 0.18, "chase_gain": 0.8, "chips": 6, "hover": 3, "hover_m": 0.3, "chip_up_m": [0.08, 0.12], "bob_m": 0.01, "ring_up_m": 0.1, "heart_k": 0.45, "faint_rank": [0.25, 0.45, 0.45]}, "blades": {"spin_rps": 0.7, "chase_w": 0.07, "chase_gain": 2.0, "slats": [16, 20, 24], "ratchet_s": 0.5, "flash_s": 1.5, "side_glint_e": 0.4}}, "doc": "docs/style/rune_sigils.md 3.2, 6.1-6.7: each school's idle: its chase (period, width, boost; the others' dim), its matter counts and its above-floor tell (2.4.1)", "impl": true},
- "rune.sigil.blades_palette": {"value": {"core": "#ffffff", "body": "#c9ced6", "edge": "#3a3f47", "accent": "#fff096", "matter": "#7d848f", "light": "#fff6c0"}, "doc": "docs/style/rune_sigils.md 6.7: the blades' steel palette (proposal for Guy; the blades have no vfx.school palette yet): cool steel, glints #fff096 (data/schools.json), never the Ward's #f3ead2", "impl": true}
+ "rune.sigil.blades_palette": {"value": {"core": "#ffffff", "body": "#c9ced6", "edge": "#3a3f47", "accent": "#fff096", "matter": "#7d848f", "light": "#fff6c0"}, "doc": "docs/style/rune_sigils.md 6.7: the carved steel palette takes precedence over projectile colours: cool steel, glints #fff096 (data/schools.json), never the Ward's #f3ead2", "impl": true}
 }
