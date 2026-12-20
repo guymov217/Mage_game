@@ -53,5 +53,4 @@ func to_dict() -> Dictionary:
 		"hand": hand, "time": snappedf(time, 0.0001), "name_local": name_local,
 		"mana": [snappedf(mana_before, 0.001), snappedf(mana_after, 0.001)], "focus": [snappedf(focus_before, 0.001), snappedf(focus_after, 0.001)],
 		"debt": snappedf(blood_debt, 0.001), "wand_lost": wand_voxels_lost, "stance": stance,
-		"press": [snappedf(press_point.x, 0.001), snappedf(press_point.y, 0.001), snappedf(press_point.z, 0.001)],
 		"charged_at": snappedf(charged_at, 0.0001), "fired_at": snappedf(fired_at, 0.0001), "auto": auto_fired, "fire_stance": fire_stance}
