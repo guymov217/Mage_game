@@ -1088,7 +1088,7 @@ func _init(fx_: SpellFx) -> void:
 
 ## One 60-fps frame of the effect (SpellFx._burst_frame).
 func frame(k: int) -> void:
-	if k == 1:
+	if k == 1 and shape == null:
 		_begin()
 	if k == N:
 		_release()
@@ -1232,7 +1232,7 @@ func _contacts() -> void:
 		add.call(fx.to, fx.surface, fx.on_impact, true)
 	for c: Dictionary in fx.get_meta("burst_contacts", []):
 		add.call(c.at as Vector3, String(c.get("surface", "stone")), c.get("on_hit", Callable()), false)
-	if SpellPhysics.on():
+	if SpellPhysics.on() and not fx.draw_only:
 		# EVERY SPELL IS PHYSICAL (spell_physics.md 6, H4): every Breakable in the cone is struck too, by its unblocked share
 		# (target rays), once, summed: cover takes the blast it stops.
 		for b: Breakable in Breakable.all:
@@ -1255,7 +1255,7 @@ func _hits(a: float) -> void:
 		var at: Vector3 = c.at
 		var n := basis.z
 		var J := fx.J * float(H.J_k) * (float(dict("burst.spark").size) if is_spark() else 1.0)
-		if SpellPhysics.on():
+		if SpellPhysics.on() and not fx.draw_only:
 			# (H4: the share of the blast that reaches what stands there: target rays from the cone's root; cover takes the rest)
 			var share := _share(c)
 			c["share"] = share
@@ -1346,6 +1346,8 @@ func _decal() -> void:
 ## what stands in it when the front gets there.
 func solid_on() -> bool:
 	var sp := SolidPieces.current
+	if fx.draw_only:
+		return false   # (in play an executor that owns the blow draws the cone's plan: SpellPresenter)
 	return sp != null and is_instance_valid(sp) and sp.is_inside_tree() and school in (dict("burst.solid").schools as Array) and not is_spark()
 
 

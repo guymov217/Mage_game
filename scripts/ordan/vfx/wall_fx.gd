@@ -280,8 +280,8 @@ func _land() -> void:
 		s.transform = Transform3D(basis, origin)
 		fx.add_child(s)
 		set(nm, s)
-	if school == "earth" or school == "ice":
-		_make_segments()
+	if (school == "earth" or school == "ice") and not fx.draw_only:
+		_make_segments()   # (draw-only in play: the executor's own Breakable panels are that wall)
 	_emit(school + ".skirt", "skirt", Vector3(0, f("wall.skirt_y_m"), 0), fwd, 1.0, "")
 	var dc := dict("wall.decal")
 	var ak: Array = dc.at_k

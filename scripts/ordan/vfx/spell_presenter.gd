@@ -1,0 +1,183 @@
+class_name SpellPresenter
+extends RefCounted
+## ONE presentation path for every cast in play (docs/style/spell_look_audit.md section 5 step 1): whoever executes a
+## spell (the trials' executor, scripts/creatures/creature_spells.gd; the duel's, scripts/spells/duel_spells.gd) asks this
+## for the form's look, and the scene's VfxDirector plays it: Bolt (SpellFx riding the live physical body), Burst
+## (BurstFx's cone), Beam (BeamFx), Wall (WallFx: the curtains of fire, water, air, telekinesis; earth and ice are the
+## executor's own Breakables), Nova (NovaFx's wave), Rune (RuneFx), with the school's impact at the physical contact
+## (EVERY SPELL IS PHYSICAL: the picture follows the contact, never the other way round).
+##   var d := SpellPresenter.director(scene)
+##   var fx := SpellPresenter.play(d, "bolt", SpellPresenter.opts_of(spec, tip, point, {"ride": func(): return pos}))
+##   fx.strike(at, n, "body", part)       # the executor's body met something: the impact there
+## Two ways to play:
+##   draw_only true   the executor owns the blow and the contact (the trials: creatures are traced cell by cell); the
+##                    effect makes no SolidPieces body, no SpellPhysics law and no Breakable, and draws where it is told.
+##   draw_only false  the effect IS the physical spell (the duel: SpellFx's SolidPieces/EnergyBody bolt, the burst's
+##                    pieces and shares, the beam windows, the wall's Breakables and media; docs/tech/spell_physics.md).
+## Schools with no look of their own are drawn as the nearest MVP school's matter (vfx.play.stand_in): the blades as ice
+## shards (TODO(blades group, later in this workflow): the blades language replaces the stand-in), never the old cube.
+## Forms with no look yet go through form_hooks (TODO(new-forms VFX work): RaiseFx, ImbueFx, MarkFx, TetherFx, OrbitFx set
+## SpellPresenter.form_hooks[form] = Callable(d: VfxDirector, o: Dictionary) -> SpellFx). Until then: Imbue wears the
+## school's aura on the caster (NovaFx aura: the school's idle on the robe, ImbueFx's own idle); Raise draws the executor's
+## own Breakable pillar and nothing more; Mark, Tether and Orbit have no executor in play and draw nothing.
+## Budgets are the director's: the light pool, the decal pool and the ClutterGovernor rank and cap every effect played
+## here; nothing is allocated per frame by this class (it is called once per cast and once per contact).
+
+const FORMS_FX := ["bolt", "burst", "beam", "wall", "nova", "rune"]
+const UNBUILT := ["raise", "imbue", "mark", "tether", "orbit"]
+const CURTAIN := ["fire", "water", "air", "telekinesis"]   # (Wall: drawn by WallFx; earth and ice are Breakables)
+const LOG_KEEP := 64
+
+## form -> Callable(d: VfxDirector, o: Dictionary) -> SpellFx (or null): the forms with no FX yet plug in here.
+static var form_hooks: Dictionary = {}
+## The last casts presented (tests, probes): {form, school, fx_school, id, kind: "fx" | "hook" | "none", fx: SpellFx or null}.
+static var played: Array = []
+
+
+## The scene's VfxDirector (one per scene): found under `holder`, or attached there. In play the camera is the rig's (no
+## camera kick is attached, so the aim is never moved by the picture) and the hitstop freezes the picture only
+## (drive_time_scale off: the executors' physics keep their own clock).
+static func director(holder: Node) -> VfxDirector:
+	if holder == null:
+		return null
+	var d := holder.get_node_or_null("VfxDirector") as VfxDirector
+	if d != null and is_instance_valid(d) and not d.is_queued_for_deletion():
+		return d
+	d = VfxDirector.attach(holder, false)
+	d.feel.drive_time_scale = false
+	return d
+
+
+## The school the toolkit draws `school` with: itself (an MVP look), or its stand-in (vfx.play.stand_in: the blades by name,
+## every other school by its physics class).
+static func fx_school(school: String) -> String:
+	if school in (VfxData.arr("vfx.mvp_schools") as Array):
+		return school
+	var si: Dictionary = VfxData.dict("vfx.play.stand_in")
+	if si.has(school):
+		return String(si[school])
+	return String(si.get(SpellContact.class_of(school), "fire"))
+
+
+## The cast's variant (bible 3.3): backfire, crumble, perfect, a mixture's second school, or "".
+static func variant_of(spec: SpellSpec) -> String:
+	if spec == null:
+		return ""
+	if spec.backfire:
+		return "backfire"
+	if spec.quality == RecognitionResult.Quality.CRUMBLE:
+		return "crumble"
+	if spec.perfect:
+		return "perfect"
+	if spec.payload != "" and spec.payload != spec.subject:
+		var p2 := fx_school(spec.payload)
+		if p2 != fx_school(spec.subject):
+			return "mix:" + p2
+	return ""
+
+
+## The options every form takes from a SpellSpec (school drawn, size, charge, variant, the grammar's own momentum as J),
+## the wand tip `from`, the aim point `to`, and `extra` on top (ride, draw_only, threat, view, surface, contacts...).
+static func opts_of(spec: SpellSpec, from: Vector3, to: Vector3, extra := {}) -> Dictionary:
+	var o := {"school": fx_school(spec.subject), "size": clampi(spec.size_class, 0, 2), "charge": spec.charge, "variant": variant_of(spec),
+		"from": from, "to": to, "surface": "none", "J": float(Grammar.extras(spec).get("momentum", 0.0)), "spell_school": spec.subject}
+	o.merge(extra, true)
+	return o
+
+
+## The same for a cast with no SpellSpec (a creature's attack: its school and power only).
+static func opts_bare(school: String, from: Vector3, to: Vector3, extra := {}) -> Dictionary:
+	var o := {"school": fx_school(school), "size": 1, "charge": 1.0, "variant": "", "from": from, "to": to, "surface": "none", "spell_school": school}
+	o.merge(extra, true)
+	return o
+
+
+## Plays `form` through `d` with `o` (opts_of). The effect starts on its release frame (at_release, unless o.charge_too).
+## Returns the effect, or null (no director, or a form with no look and no hook).
+static func play(d: VfxDirector, form: String, o: Dictionary) -> SpellFx:
+	if d == null or not is_instance_valid(d):
+		return null
+	var fx: SpellFx = null
+	var kind := "fx"
+	var oo := o.duplicate()
+	oo["form"] = form
+	match form:
+		"bolt", "wall", "rune", "burst":
+			fx = d.play(oo)
+		"beam":
+			fx = BeamFx.play(d, oo)
+		"nova":
+			fx = NovaFx.play(d, oo)
+		_:
+			kind = "hook"
+			var h: Variant = form_hooks.get(form, _default_hooks().get(form))
+			if h is Callable and (h as Callable).is_valid():
+				fx = (h as Callable).call(d, oo)
+			if fx == null:
+				kind = "none"
+	if fx != null:
+		if oo.has("contacts"):
+			fx.set_meta("burst_contacts", oo.contacts)   # (BurstFx reads them on its release frame)
+		fx.set_meta("spell_school", String(oo.get("spell_school", oo.get("school", ""))))
+		fx.set_meta("spell_form", form)
+		var metas: Dictionary = oo.get("meta", {})
+		for k in metas:
+			fx.set_meta(k, metas[k])   # (wall_hold_s, rune_auto...: read by WallFx / RuneFx on their first frame)
+		if not bool(oo.get("charge_too", false)):
+			fx.at_release()
+	played.append({"form": form, "school": String(oo.get("spell_school", "")), "fx_school": String(oo.get("school", "")), "id": fx.id if fx != null else -1,
+		"kind": kind, "fx": fx})
+	if played.size() > LOG_KEEP:
+		played.pop_front()
+	return fx
+
+
+## The temporary looks of the forms with no FX yet (TODO(new-forms VFX work) replaces each through form_hooks).
+static func _default_hooks() -> Dictionary:
+	return {"imbue": _imbue_aura}
+
+
+## TODO(new-forms VFX work: ImbueFx): until ImbueFx lands, Imbue wears the school's aura on the caster (NovaFx aura: the
+## school's idle wraps the robe from the hem up and comes off, bible 4.6), for the field's own time.
+static func _imbue_aura(d: VfxDirector, o: Dictionary) -> SpellFx:
+	var w: Variant = o.get("wizard")
+	if not (w is Node3D) or not is_instance_valid(w):
+		return null
+	var oo := o.duplicate()
+	oo["aura"] = true
+	oo["hold_s"] = float(o.get("hold_s", Tuning.f("spell.duration_s.imbue")))
+	return NovaFx.play(d, oo)
+
+
+## A held beam's end: its button came up, the mana ran out or its field expired (BeamFx: the retract plays from now).
+static func release_beam(fx: SpellFx) -> void:
+	if fx is BeamFx and is_instance_valid(fx) and not fx.done:
+		var b := fx as BeamFx
+		if b.stop_f > b.f + 1:
+			b.stop_f = b.f + 1
+
+
+## Ends an effect now (the room cleared, its executor dropped the spell).
+static func drop(fx: SpellFx) -> void:
+	if fx != null and is_instance_valid(fx) and not fx.done:
+		fx.finish_now()
+
+
+## The surface name the toolkit's impact layer knows for what was struck.
+static func surface_of(col: Object) -> String:
+	if col is VoxelPart:
+		return "body"
+	if col is Breakable:
+		return "wood" if (col as Breakable).kind == "wood" else "stone"
+	if col is Area3D:
+		return "floor"
+	return "stone"
+
+
+## How many effects played are still alive (tests: every one is freed when it ends).
+static func alive() -> int:
+	var n := 0
+	for e: Dictionary in played:
+		if e.fx != null and is_instance_valid(e.fx) and not (e.fx as SpellFx).done:
+			n += 1
+	return n

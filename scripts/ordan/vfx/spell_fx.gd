@@ -101,6 +101,13 @@ var rune: RuneFx = null             # form "rune": the trap (scripts/ordan/vfx/r
 var impact_axis := Vector3.ZERO     # the scatter's axis at the contact (the mirror of the travel over the struck surface: SpellContact)
 var beam_hit := {}                  # the beam's contact this window (SpellPhysics.beam_contact) and its law
 var _beam_acc := {}                 # Breakable id -> the window blows summed until J_MIN (H3)
+# In play (SpellPresenter): an executor that owns the blow and the contact (the trials' CreatureSpells) plays the effect
+# draw-only: no SolidPieces body, no SpellPhysics law, no Breakable of its own; it draws at the contacts it is told.
+var draw_only := false
+var ride: Callable                  # (Bolt, in play) -> Vector3: where the executor's live body is this frame (INF: gone)
+var _ride_prev := Vector3.INF
+var _struck := false                # (Bolt, in play) the executor reported its contact: strike()
+var struck_at := Vector3.INF           # where the executor's body met something (strike), INF until then
 
 
 func setup(d: VfxDirector, id_: int, o: Dictionary) -> void:
@@ -129,6 +136,9 @@ func setup(d: VfxDirector, id_: int, o: Dictionary) -> void:
 		set_meta("caster_fighter", o.caster_fighter)
 	threat = bool(o.get("threat", false))
 	view = String(o.get("view", ""))
+	draw_only = bool(o.get("draw_only", false))
+	if o.get("ride") is Callable:
+		ride = o.ride
 	glyph_at = o.get("glyph_at", null)
 	glyph_m = float(o.get("glyph_m", VfxData.dict("vfx.glyph").size_m))
 	if variant.begins_with("mix:"):
@@ -159,6 +169,67 @@ func setup(d: VfxDirector, id_: int, o: Dictionary) -> void:
 	var tf := int(ceil((to - from).length() / speed * FPS))
 	impact_f = fire_f + maxi(1, tf)
 	director.governor.admit(id, "threat" if threat else "release", 0, 0, director.frame, threat)
+
+
+# ------------------------------------------------------------------------------------------------ in play (SpellPresenter)
+
+## The cast was drawn and released in play (Caster: the stroke is the charge): the effect starts on its release frame N,
+## its charge and orb skipped, so the picture leaves the wand on the step the executor launches the spell. Call once,
+## right after setup (a subclass sets its own fire_f in its setup).
+func at_release() -> void:
+	if f > 0:
+		return
+	if form == "burst" and burst == null:
+		burst = BurstFx.new(self)   # (its root, plan and shape are built on frame 1: run it, then jump to N)
+		f = 1
+		burst.frame(1)
+	if form == "rune" and rune == null:
+		rune = RuneFx.new(self)   # (made now: an executor may trip or put out the glyph before its first frame runs)
+	f = maxi(f, fire_f - 1)
+	t = float(f) / FPS
+
+
+## The executor's live body (Bolt) met something at `at` (normal `n`) on `surface_` ("body", "stone", "wood", "floor",
+## "ward", "none"): the school's impact plays there, on this frame (bible 4.1), the hit flash and wound ride `part` when it
+## is a wizard's or a creature's VoxelPart, and the body ends. The blow itself is the executor's (draw-only). Before the
+## release frame (a point-blank contact on the cast's own step) the release is played first.
+func strike(at: Vector3, n: Vector3, surface_ := "stone", part: Object = null) -> void:
+	if done or _struck:
+		return
+	while f < fire_f and not done:
+		f += 1
+		t = float(f) / FPS
+		_frame(f)
+	_struck = true
+	struck_at = at
+	surface = surface_
+	impact_f = f
+	var keep := on_impact
+	on_impact = Callable()   # (the executor made the blow: never a second one from the picture)
+	_impact(at, n if n.length() > 0.001 else -aim, 1.0)
+	on_impact = keep
+	if part is VoxelPart and is_instance_valid(part):
+		director.body_hit(self, part as VoxelPart, at, n)
+	_end_body()
+	end_f = f + int(VfxData.dict("vfx.form.bolt.frames").dissipate)
+
+
+## The executor's live body glanced off something and flies on (a bounce off cover, a reflection): a smaller impact of the
+## school's matter there (the scatter's way `out`), the body keeps riding.
+func graze(at: Vector3, n: Vector3, out := Vector3.ZERO) -> void:
+	if done or _struck or f < fire_f:
+		return
+	_spawn(school + ".impact", "impact", at, out if out.length() > 0.5 else n, mult * VfxData.f("vfx.play.graze_k"), "")
+	_cue("impact", at)
+
+
+## The executor's live body is spent without a contact (out of range, swallowed): it fades where it is.
+func spent() -> void:
+	if done or _struck:
+		return
+	_struck = true
+	_end_body()
+	end_f = f + int(VfxData.dict("vfx.form.bolt.frames").dissipate)
 
 
 # ------------------------------------------------------------------------------------------------ the clock
@@ -483,8 +554,13 @@ func _bolt_frame(k: int) -> void:
 		elif school == "air":
 			_lens = FxDistort.make(String(VfxData.school("air", "distort")), body_m * 0.7, 0.0, Color(0, 0, 0, 0), director.low_graphics)
 			add_child(_lens)
-		_solid_bolt()
+		if ride.is_valid() or draw_only:
+			impact_f = 1 << 30   # (in play the executor's body strikes: strike() / spent())
+		else:
+			_solid_bolt()
 	if variant == "backfire":
+		return
+	if ride.is_valid() or (draw_only and impact_f == 1 << 30):
 		return
 	if piece != null:
 		# (a Bolt strikes where its piece meets something: _on_bolt_piece; one that met nothing is spent; a live remainder
@@ -951,7 +1027,7 @@ func _wall_frame(k: int) -> void:
 	if wall == null:
 		wall = WallFx.new(self)
 	wall.frame(k)
-	if k == wall.rise0:
+	if k == wall.rise0 and not draw_only:
 		_wall_physics(wall.fwd, float(wall.expire_f - k) / FPS)
 	if wall.break_f >= 0 and not _wall_med.is_empty():
 		_wall_med["until"] = -INF   # (the wall comes down: its medium goes with it, SpellPhysics._media drops it)
@@ -1070,6 +1146,15 @@ func _continuous(_dt: float, eye: Vector3) -> void:
 		var p := orb_pos().lerp(to, u) if ff < float(impact_f) else to
 		if piece != null and SolidPieces.current != null:
 			p = SolidPieces.current.world_xform(piece, true).origin
+		elif ride.is_valid():
+			var rp: Variant = ride.call()
+			if rp is Vector3 and (rp as Vector3).is_finite():
+				p = rp
+				if _ride_prev.is_finite() and p.distance_to(_ride_prev) > 0.001:
+					aim = (p - _ride_prev).normalized()   # (the body faces the way it really goes: bounces, homing, an arc)
+				_ride_prev = p
+			elif _ride_prev.is_finite():
+				p = _ride_prev
 		var step := int(floorf(t * VfxData.f("vfx.texture_step_hz")))
 		if step != _last_step or _body.count == 0:
 			_last_step = step
