@@ -10,7 +10,7 @@
  },
  "look": {
   "origin": "a pinch of the night sky that fell into the observatory's great astrolabe and kept its orbit: a tiny dense sun with three moons",
-  "silhouette": "a bright star core with four-point glints and three moons on tilted orbits, each moon dragging a fading partial trail (dashed arcs, never a closed ring)",
+  "silhouette": "a bright star core with four-point glints and three moons on tilted orbits, pale dust motes spiralling in round it (never a closed ring)",
   "size_m": {
    "value": [
     0.94,
@@ -38,20 +38,27 @@
    "doc": "הבסטיארי הקסום: גרגר כוכבים: התכנון המפורט (docs/bestiary/star_grain.md section 1)",
    "impl": true
   },
-  "shape_language": "points and partial dashed arcs with a bright core: never a closed ring and never a dark heart (that is telekinesis), warm gold-white not pale grey and steady orbital motion not gusts (that is air)",
+  "shape_language": "points and partial arcs of pale motes round a bright core: never a closed ring and never a dark heart (that is telekinesis), cold blue-white star light (not the group's gold), steady orbital motion not gusts (that is air)",
   "palette": {
-   "sun": "#ffe2a4",
-   "sun_core": "#ffe9b8",
-   "sun_shell": "#e3c98a",
-   "moon": "#f1dfa6",
+   "sun": "#bcd4ff",
+   "sun_core": "#dfe8ff",
+   "sun_shell": "#8fa6d8",
+   "moon": "#c8d2e8",
    "moon_iron": "#4a4a58",
-   "trail_bright": "#55689c",
-   "trail": "#3e4f80",
-   "trail_dim": "#2a3558",
-   "glint": "#ffe9b8",
-   "dead_pebble": "#4a4a58"
+   "glint": "#dfe8ff",
+   "dead_pebble": "#4a4a58",
+   "mote": "#c9c4b8"
   },
-  "palette_note": "changed from the chapter1 model: the violet orbits (#b059db, 10 from telekinesis) and the orange sun (#ff7e09, 7.2 from fire) broke the reserved-colour rule and read as telekinesis and fire; now warm gold-white stars on night-blue trails"
+  "palette_note": "changed from the chapter1 model: the violet orbits (#b059db, 10 from telekinesis) and the orange sun (#ff7e09, 7.2 from fire) broke the reserved-colour rule and read as telekinesis and fire; now warm gold-white stars on night-blue trails; revision 1: cold blue-white star (sun #bcd4ff, core #dfe8ff, shell #8fa6d8, moons #c8d2e8) and pale motes #c9c4b8; the night-blue trails are gone (shared 6, finding 7)",
+  "accent": {
+   "colour": "#bcd4ff",
+   "where": "the cold blue-white sun and glints (was warm gold-white)",
+   "min_de76_to_other_accents": {
+    "value": 15.0,
+    "doc": "הבסטיארי הקסום: גרגר כוכבים: התכנון המפורט (docs/bestiary/ch1to4_shared.md section 6)",
+    "impl": true
+   }
+  }
  },
  "body": {
   "mass_kg": {
@@ -67,7 +74,7 @@
      "impl": true
     },
     "joint": "root; hovers by its own lift (gravity 0), height PD",
-    "matter": "dense star matter: a white-gold hot core (#ffe9b8) in a deeper gold shell; a cut glows brighter inside",
+    "matter": "dense star matter: a blue-white hot core (#dfe8ff) in a deeper blue shell (#8fa6d8); a cut glows brighter inside",
     "sever": "cracks; at 40% cells it dies (goes out)"
    },
    {
@@ -137,10 +144,10 @@
   "tier_dv": {
    "value": [
     1.0,
-    3.0,
-    6.0
+    2.5,
+    5.0
    ],
-   "doc": "הבסטיארי הקסום: גרגר כוכבים: התכנון המפורט (docs/bestiary/star_grain.md section 3)",
+   "doc": "הבסטיארי הקסום: גרגר כוכבים: התכנון המפורט (docs/bestiary/star_grain.md section 11): rock < a <= stagger < b <= knockdown < c <= fly (shared 1)",
    "impl": true
   },
   "down_s": {
@@ -153,7 +160,421 @@
    "doc": "הבסטיארי הקסום: גרגר כוכבים: התכנון המפורט (docs/bestiary/star_grain.md section 3)",
    "impl": true
   },
-  "note": "2 kg: everything pushes it far; knockdown = moons scatter wide (they keep orbit unless dv > escape), it drops 0.8 m and tumbles; fly = thrown"
+  "note": "2 kg: everything pushes it far; knockdown = moons scatter wide (they keep orbit unless dv > escape), it drops 0.8 m and tumbles; fly = thrown",
+  "take_k": {
+   "value": 0.036,
+   "doc": "הבסטיארי הקסום: גרגר כוכבים: התכנון המפורט (docs/bestiary/star_grain.md section 11): mostly light: a Bolt passes through the glow and only the 1.4 kg sun core and the moons it meets take it (0.036 of the push moves the body)",
+   "impl": true
+  },
+  "impact_mps": {
+   "value": 6.5,
+   "doc": "הבסטיארי הקסום: גרגר כוכבים: התכנון המפורט (docs/bestiary/star_grain.md section 11): collapses where it hits: thrown into a surface at 6.5 m/s or more (a telekinesis throw or a great Bolt; no medium Bolt gets there)",
+   "impl": true
+  },
+  "designed_impact": [],
+  "calib_mass_kg": {
+   "value": 2.0,
+   "doc": "הבסטיארי הקסום: גרגר כוכבים: התכנון המפורט (docs/bestiary/star_grain.md section 11): the body the calibration table is for",
+   "impl": true
+  },
+  "targets": {
+   "small_fire": "rock",
+   "medium_fire": "stagger",
+   "medium_any_below_impact": true,
+   "medium_never_fly": true
+  },
+  "calibration": [
+   {
+    "spell": "small fire bolt",
+    "school": "fire",
+    "size": "small",
+    "J_Ns": {
+     "value": 12.6,
+     "doc": "הבסטיארי הקסום: גרגר כוכבים: התכנון המפורט (docs/bestiary/star_grain.md section 11)",
+     "impl": true
+    },
+    "school_k": {
+     "value": 1.15,
+     "doc": "הבסטיארי הקסום: גרגר כוכבים: התכנון המפורט (docs/bestiary/star_grain.md section 11)",
+     "impl": true
+    },
+    "push_mult": {
+     "value": 1.0,
+     "doc": "הבסטיארי הקסום: גרגר כוכבים: התכנון המפורט (docs/bestiary/star_grain.md section 11)",
+     "impl": true
+    },
+    "dv_mps": {
+     "value": 0.52,
+     "doc": "הבסטיארי הקסום: גרגר כוכבים: התכנון המפורט (docs/bestiary/star_grain.md section 11)",
+     "impl": true
+    },
+    "tier": "rock"
+   },
+   {
+    "spell": "medium fire bolt",
+    "school": "fire",
+    "size": "medium",
+    "J_Ns": {
+     "value": 31.0,
+     "doc": "הבסטיארי הקסום: גרגר כוכבים: התכנון המפורט (docs/bestiary/star_grain.md section 11)",
+     "impl": true
+    },
+    "school_k": {
+     "value": 1.15,
+     "doc": "הבסטיארי הקסום: גרגר כוכבים: התכנון המפורט (docs/bestiary/star_grain.md section 11)",
+     "impl": true
+    },
+    "push_mult": {
+     "value": 1.0,
+     "doc": "הבסטיארי הקסום: גרגר כוכבים: התכנון המפורט (docs/bestiary/star_grain.md section 11)",
+     "impl": true
+    },
+    "dv_mps": {
+     "value": 1.28,
+     "doc": "הבסטיארי הקסום: גרגר כוכבים: התכנון המפורט (docs/bestiary/star_grain.md section 11)",
+     "impl": true
+    },
+    "tier": "stagger"
+   },
+   {
+    "spell": "great fire bolt",
+    "school": "fire",
+    "size": "great",
+    "J_Ns": {
+     "value": 138.0,
+     "doc": "הבסטיארי הקסום: גרגר כוכבים: התכנון המפורט (docs/bestiary/star_grain.md section 11)",
+     "impl": true
+    },
+    "school_k": {
+     "value": 1.15,
+     "doc": "הבסטיארי הקסום: גרגר כוכבים: התכנון המפורט (docs/bestiary/star_grain.md section 11)",
+     "impl": true
+    },
+    "push_mult": {
+     "value": 1.0,
+     "doc": "הבסטיארי הקסום: גרגר כוכבים: התכנון המפורט (docs/bestiary/star_grain.md section 11)",
+     "impl": true
+    },
+    "dv_mps": {
+     "value": 5.57,
+     "doc": "הבסטיארי הקסום: גרגר כוכבים: התכנון המפורט (docs/bestiary/star_grain.md section 11)",
+     "impl": true
+    },
+    "tier": "fly"
+   },
+   {
+    "spell": "small water bolt",
+    "school": "water",
+    "size": "small",
+    "J_Ns": {
+     "value": 25.2,
+     "doc": "הבסטיארי הקסום: גרגר כוכבים: התכנון המפורט (docs/bestiary/star_grain.md section 11)",
+     "impl": true
+    },
+    "school_k": {
+     "value": 1.75,
+     "doc": "הבסטיארי הקסום: גרגר כוכבים: התכנון המפורט (docs/bestiary/star_grain.md section 11)",
+     "impl": true
+    },
+    "push_mult": {
+     "value": 1.0,
+     "doc": "הבסטיארי הקסום: גרגר כוכבים: התכנון המפורט (docs/bestiary/star_grain.md section 11)",
+     "impl": true
+    },
+    "dv_mps": {
+     "value": 1.59,
+     "doc": "הבסטיארי הקסום: גרגר כוכבים: התכנון המפורט (docs/bestiary/star_grain.md section 11)",
+     "impl": true
+    },
+    "tier": "stagger"
+   },
+   {
+    "spell": "medium water bolt",
+    "school": "water",
+    "size": "medium",
+    "J_Ns": {
+     "value": 62.1,
+     "doc": "הבסטיארי הקסום: גרגר כוכבים: התכנון המפורט (docs/bestiary/star_grain.md section 11)",
+     "impl": true
+    },
+    "school_k": {
+     "value": 1.75,
+     "doc": "הבסטיארי הקסום: גרגר כוכבים: התכנון המפורט (docs/bestiary/star_grain.md section 11)",
+     "impl": true
+    },
+    "push_mult": {
+     "value": 1.0,
+     "doc": "הבסטיארי הקסום: גרגר כוכבים: התכנון המפורט (docs/bestiary/star_grain.md section 11)",
+     "impl": true
+    },
+    "dv_mps": {
+     "value": 3.91,
+     "doc": "הבסטיארי הקסום: גרגר כוכבים: התכנון המפורט (docs/bestiary/star_grain.md section 11)",
+     "impl": true
+    },
+    "tier": "knockdown"
+   },
+   {
+    "spell": "great water bolt",
+    "school": "water",
+    "size": "great",
+    "J_Ns": {
+     "value": 276.4,
+     "doc": "הבסטיארי הקסום: גרגר כוכבים: התכנון המפורט (docs/bestiary/star_grain.md section 11)",
+     "impl": true
+    },
+    "school_k": {
+     "value": 1.75,
+     "doc": "הבסטיארי הקסום: גרגר כוכבים: התכנון המפורט (docs/bestiary/star_grain.md section 11)",
+     "impl": true
+    },
+    "push_mult": {
+     "value": 1.0,
+     "doc": "הבסטיארי הקסום: גרגר כוכבים: התכנון המפורט (docs/bestiary/star_grain.md section 11)",
+     "impl": true
+    },
+    "dv_mps": {
+     "value": 7.0,
+     "doc": "הבסטיארי הקסום: גרגר כוכבים: התכנון המפורט (docs/bestiary/star_grain.md section 11)",
+     "impl": true
+    },
+    "tier": "fly"
+   },
+   {
+    "spell": "small earth bolt",
+    "school": "earth",
+    "size": "small",
+    "J_Ns": {
+     "value": 35.3,
+     "doc": "הבסטיארי הקסום: גרגר כוכבים: התכנון המפורט (docs/bestiary/star_grain.md section 11)",
+     "impl": true
+    },
+    "school_k": {
+     "value": 1.45,
+     "doc": "הבסטיארי הקסום: גרגר כוכבים: התכנון המפורט (docs/bestiary/star_grain.md section 11)",
+     "impl": true
+    },
+    "push_mult": {
+     "value": 1.0,
+     "doc": "הבסטיארי הקסום: גרגר כוכבים: התכנון המפורט (docs/bestiary/star_grain.md section 11)",
+     "impl": true
+    },
+    "dv_mps": {
+     "value": 1.84,
+     "doc": "הבסטיארי הקסום: גרגר כוכבים: התכנון המפורט (docs/bestiary/star_grain.md section 11)",
+     "impl": true
+    },
+    "tier": "stagger"
+   },
+   {
+    "spell": "medium earth bolt",
+    "school": "earth",
+    "size": "medium",
+    "J_Ns": {
+     "value": 86.9,
+     "doc": "הבסטיארי הקסום: גרגר כוכבים: התכנון המפורט (docs/bestiary/star_grain.md section 11)",
+     "impl": true
+    },
+    "school_k": {
+     "value": 1.45,
+     "doc": "הבסטיארי הקסום: גרגר כוכבים: התכנון המפורט (docs/bestiary/star_grain.md section 11)",
+     "impl": true
+    },
+    "push_mult": {
+     "value": 1.0,
+     "doc": "הבסטיארי הקסום: גרגר כוכבים: התכנון המפורט (docs/bestiary/star_grain.md section 11)",
+     "impl": true
+    },
+    "dv_mps": {
+     "value": 4.54,
+     "doc": "הבסטיארי הקסום: גרגר כוכבים: התכנון המפורט (docs/bestiary/star_grain.md section 11)",
+     "impl": true
+    },
+    "tier": "knockdown"
+   },
+   {
+    "spell": "great earth bolt",
+    "school": "earth",
+    "size": "great",
+    "J_Ns": {
+     "value": 386.4,
+     "doc": "הבסטיארי הקסום: גרגר כוכבים: התכנון המפורט (docs/bestiary/star_grain.md section 11)",
+     "impl": true
+    },
+    "school_k": {
+     "value": 1.45,
+     "doc": "הבסטיארי הקסום: גרגר כוכבים: התכנון המפורט (docs/bestiary/star_grain.md section 11)",
+     "impl": true
+    },
+    "push_mult": {
+     "value": 1.0,
+     "doc": "הבסטיארי הקסום: גרגר כוכבים: התכנון המפורט (docs/bestiary/star_grain.md section 11)",
+     "impl": true
+    },
+    "dv_mps": {
+     "value": 7.0,
+     "doc": "הבסטיארי הקסום: גרגר כוכבים: התכנון המפורט (docs/bestiary/star_grain.md section 11)",
+     "impl": true
+    },
+    "tier": "fly"
+   },
+   {
+    "spell": "small air bolt",
+    "school": "air",
+    "size": "small",
+    "J_Ns": {
+     "value": 10.1,
+     "doc": "הבסטיארי הקסום: גרגר כוכבים: התכנון המפורט (docs/bestiary/star_grain.md section 11)",
+     "impl": true
+    },
+    "school_k": {
+     "value": 2.5,
+     "doc": "הבסטיארי הקסום: גרגר כוכבים: התכנון המפורט (docs/bestiary/star_grain.md section 11)",
+     "impl": true
+    },
+    "push_mult": {
+     "value": 1.0,
+     "doc": "הבסטיארי הקסום: גרגר כוכבים: התכנון המפורט (docs/bestiary/star_grain.md section 11)",
+     "impl": true
+    },
+    "dv_mps": {
+     "value": 0.91,
+     "doc": "הבסטיארי הקסום: גרגר כוכבים: התכנון המפורט (docs/bestiary/star_grain.md section 11)",
+     "impl": true
+    },
+    "tier": "rock"
+   },
+   {
+    "spell": "medium air bolt",
+    "school": "air",
+    "size": "medium",
+    "J_Ns": {
+     "value": 24.8,
+     "doc": "הבסטיארי הקסום: גרגר כוכבים: התכנון המפורט (docs/bestiary/star_grain.md section 11)",
+     "impl": true
+    },
+    "school_k": {
+     "value": 2.5,
+     "doc": "הבסטיארי הקסום: גרגר כוכבים: התכנון המפורט (docs/bestiary/star_grain.md section 11)",
+     "impl": true
+    },
+    "push_mult": {
+     "value": 1.0,
+     "doc": "הבסטיארי הקסום: גרגר כוכבים: התכנון המפורט (docs/bestiary/star_grain.md section 11)",
+     "impl": true
+    },
+    "dv_mps": {
+     "value": 2.23,
+     "doc": "הבסטיארי הקסום: גרגר כוכבים: התכנון המפורט (docs/bestiary/star_grain.md section 11)",
+     "impl": true
+    },
+    "tier": "stagger"
+   },
+   {
+    "spell": "great air bolt",
+    "school": "air",
+    "size": "great",
+    "J_Ns": {
+     "value": 110.4,
+     "doc": "הבסטיארי הקסום: גרגר כוכבים: התכנון המפורט (docs/bestiary/star_grain.md section 11)",
+     "impl": true
+    },
+    "school_k": {
+     "value": 2.5,
+     "doc": "הבסטיארי הקסום: גרגר כוכבים: התכנון המפורט (docs/bestiary/star_grain.md section 11)",
+     "impl": true
+    },
+    "push_mult": {
+     "value": 1.0,
+     "doc": "הבסטיארי הקסום: גרגר כוכבים: התכנון המפורט (docs/bestiary/star_grain.md section 11)",
+     "impl": true
+    },
+    "dv_mps": {
+     "value": 7.0,
+     "doc": "הבסטיארי הקסום: גרגר כוכבים: התכנון המפורט (docs/bestiary/star_grain.md section 11)",
+     "impl": true
+    },
+    "tier": "fly"
+   },
+   {
+    "spell": "small ice bolt",
+    "school": "ice",
+    "size": "small",
+    "J_Ns": {
+     "value": 20.2,
+     "doc": "הבסטיארי הקסום: גרגר כוכבים: התכנון המפורט (docs/bestiary/star_grain.md section 11)",
+     "impl": true
+    },
+    "school_k": {
+     "value": 1.15,
+     "doc": "הבסטיארי הקסום: גרגר כוכבים: התכנון המפורט (docs/bestiary/star_grain.md section 11)",
+     "impl": true
+    },
+    "push_mult": {
+     "value": 1.0,
+     "doc": "הבסטיארי הקסום: גרגר כוכבים: התכנון המפורט (docs/bestiary/star_grain.md section 11)",
+     "impl": true
+    },
+    "dv_mps": {
+     "value": 0.84,
+     "doc": "הבסטיארי הקסום: גרגר כוכבים: התכנון המפורט (docs/bestiary/star_grain.md section 11)",
+     "impl": true
+    },
+    "tier": "rock"
+   },
+   {
+    "spell": "medium ice bolt",
+    "school": "ice",
+    "size": "medium",
+    "J_Ns": {
+     "value": 49.7,
+     "doc": "הבסטיארי הקסום: גרגר כוכבים: התכנון המפורט (docs/bestiary/star_grain.md section 11)",
+     "impl": true
+    },
+    "school_k": {
+     "value": 1.15,
+     "doc": "הבסטיארי הקסום: גרגר כוכבים: התכנון המפורט (docs/bestiary/star_grain.md section 11)",
+     "impl": true
+    },
+    "push_mult": {
+     "value": 1.0,
+     "doc": "הבסטיארי הקסום: גרגר כוכבים: התכנון המפורט (docs/bestiary/star_grain.md section 11)",
+     "impl": true
+    },
+    "dv_mps": {
+     "value": 2.06,
+     "doc": "הבסטיארי הקסום: גרגר כוכבים: התכנון המפורט (docs/bestiary/star_grain.md section 11)",
+     "impl": true
+    },
+    "tier": "stagger"
+   },
+   {
+    "spell": "great ice bolt",
+    "school": "ice",
+    "size": "great",
+    "J_Ns": {
+     "value": 221.2,
+     "doc": "הבסטיארי הקסום: גרגר כוכבים: התכנון המפורט (docs/bestiary/star_grain.md section 11)",
+     "impl": true
+    },
+    "school_k": {
+     "value": 1.15,
+     "doc": "הבסטיארי הקסום: גרגר כוכבים: התכנון המפורט (docs/bestiary/star_grain.md section 11)",
+     "impl": true
+    },
+    "push_mult": {
+     "value": 1.0,
+     "doc": "הבסטיארי הקסום: גרגר כוכבים: התכנון המפורט (docs/bestiary/star_grain.md section 11)",
+     "impl": true
+    },
+    "dv_mps": {
+     "value": 6.78,
+     "doc": "הבסטיארי הקסום: גרגר כוכבים: התכנון המפורט (docs/bestiary/star_grain.md section 11)",
+     "impl": true
+    },
+    "tier": "fly"
+   }
+  ]
  },
  "motion": {
   "hover_m": {
@@ -201,7 +622,7 @@
    "doc": "הבסטיארי הקסום: גרגר כוכבים: התכנון המפורט (docs/bestiary/star_grain.md section 5)",
    "impl": true
   },
-  "law": "a = accel_at_r x (radius / d)^2 toward the sun, clamped at 60 m/s2, only on spells and loose pieces within radius x 1.5; radial motion is not deflected (aim at the centre)",
+  "law": "a = mu / d^2 toward the sun (mu 64 m3/s2 = 16 m/s2 at 2 m), clamped at 60 m/s2, on the WHOLE velocity of spells and loose pieces within 3 m (radius x reach_k). A flyby is bent round the sun and thrown out on a new line (a slingshot), so what was aimed at something behind it misses; a missile aimed at the sun (offset under about 0.35 m at 14 m/s) falls in and hits it",
   "accel_max_mps2": {
    "value": 60.0,
    "doc": "הבסטיארי הקסום: גרגר כוכבים: התכנון המפורט (docs/bestiary/star_grain.md section 5)",
@@ -226,7 +647,83 @@
    "value": 3.0,
    "doc": "הבסטיארי הקסום: גרגר כוכבים: התכנון המפורט (docs/bestiary/star_grain.md section 6): two grains within 3 m pair and orbit each other",
    "impl": true
-  }
+  },
+  "model": "slingshot",
+  "mu_m3ps2": {
+   "value": 64.0,
+   "doc": "הבסטיארי הקסום: גרגר כוכבים: התכנון המפורט (docs/bestiary/star_grain.md section 11): 16 m/s2 x (2 m)^2",
+   "impl": true
+  },
+  "flyby": {
+   "offsets_m": {
+    "value": [
+     0.3,
+     0.5,
+     1.0,
+     2.0
+    ],
+    "doc": "הבסטיארי הקסום: גרגר כוכבים: התכנון המפורט (docs/bestiary/star_grain.md section 11): miss distance of the aim line from the sun",
+    "impl": true
+   },
+   "rows": [
+    {
+     "missile": "slow Bolt 14 m/s",
+     "result": [
+      "hits the sun",
+      "19.9 deg",
+      "30.2 deg",
+      "15.5 deg"
+     ]
+    },
+    {
+     "missile": "fast Bolt 22 m/s",
+     "result": [
+      "7.7 deg",
+      "10.5 deg",
+      "13.7 deg",
+      "5.9 deg"
+     ]
+    },
+    {
+     "missile": "homing Bolt 15.4 m/s (bend x2)",
+     "result": [
+      "hits the sun",
+      "17.6 deg",
+      "28.6 deg",
+      "27.6 deg"
+     ]
+    },
+    {
+     "missile": "earth Bolt 22 m/s (bend x0.6)",
+     "result": [
+      "7.4 deg",
+      "9.7 deg",
+      "8.8 deg",
+      "3.5 deg"
+     ]
+    },
+    {
+     "missile": "air Bolt 22 m/s (bend x1.5)",
+     "result": [
+      "7.8 deg",
+      "11.0 deg",
+      "15.8 deg",
+      "9.0 deg"
+     ]
+    },
+    {
+     "missile": "Beam (bend x0.3)",
+     "result": [
+      "1.0 deg",
+      "1.1 deg",
+      "0.6 deg",
+      "0.2 deg"
+     ]
+    }
+   ],
+   "note": "deflection of the exit line in degrees (sim: 1200 Hz, sun hit radius 0.25 m, from 6 m before to 6 m after); 15 degrees is 1.6 m off at 6 m behind"
+  },
+  "homing": "homing Bolts are bent twice as hard: aimed past it they are slung out 18-29 degrees and their homing cannot turn back within 6 m (lost); aimed at it they hit it"
  },
  "anim": {
   "states": {
@@ -256,7 +753,7 @@
      "doc": "הבסטיארי הקסום: גרגר כוכבים: התכנון המפורט (docs/bestiary/star_grain.md section 3): [time s, pose]",
      "impl": true
     },
-    "secondary": "trails lengthen with speed"
+    "secondary": "its mote streaks lengthen with speed"
    },
    "turn": {
     "dur_s": {
@@ -289,30 +786,43 @@
    "sling_windup": {
     "dur_s": {
      "value": 0.45,
-     "doc": "הבסטיארי הקסום: גרגר כוכבים: התכנון המפורט (docs/bestiary/star_grain.md section 4)",
+     "doc": "הבסטיארי הקסום: גרגר כוכבים: התכנון המפורט (docs/bestiary/star_grain.md section 3)",
      "impl": true
     },
-    "driver": "the chosen moon stops opposite the target (its central force holds it still); its glint grows from 0.05 to 0.2 m",
+    "driver": "physics: the chosen moon whirls up: its orbit radius grows 0.43 -> 0.7 m and its speed 3 -> 14 m/s (the central force's targets ramp), the orbit plane tilts to contain the target",
     "keys": {
-     "value": [],
-     "doc": "הבסטיארי הקסום: גרגר כוכבים: התכנון המפורט (docs/bestiary/star_grain.md section 3): [time s, pose]",
+     "value": [
+      [
+       0.0,
+       "orbit r 0.43, 3 m/s"
+      ],
+      [
+       0.25,
+       "r 0.6, 8 m/s"
+      ],
+      [
+       0.45,
+       "r 0.7, 14 m/s: release on the tangent"
+      ]
+     ],
+     "doc": "הבסטיארי הקסום: גרגר כוכבים: התכנון המפורט (docs/bestiary/star_grain.md section 3): [time s, state]",
      "impl": true
     },
-    "secondary": "the other moons speed up"
+    "secondary": "the moon's glint stretches into a bright arc as it speeds up; the other moons shrink their orbits; a rising whirr"
    },
    "sling": {
     "dur_s": {
      "value": 0.1,
-     "doc": "הבסטיארי הקסום: גרגר כוכבים: התכנון המפורט (docs/bestiary/star_grain.md section 4)",
+     "doc": "הבסטיארי הקסום: גרגר כוכבים: התכנון המפורט (docs/bestiary/star_grain.md section 3)",
      "impl": true
     },
-    "driver": "physics: the moon's central force is released with 14 m/s toward the target",
+    "driver": "physics: the central force lets go when the moon's velocity points at the target (tangent release, 14 m/s); the sun recoils the other way (0.2 x 14 / 1.4 = 2 m/s, damped in 0.3 s)",
     "keys": {
      "value": [],
      "doc": "הבסטיארי הקסום: גרגר כוכבים: התכנון המפורט (docs/bestiary/star_grain.md section 3): [time s, pose]",
      "impl": true
     },
-    "secondary": "a comet trail"
+    "secondary": "a comet streak of pale motes; the sun jolts back and its other moons swing wide"
    },
    "sling_return": {
     "dur_s": {
@@ -348,7 +858,7 @@
      "doc": "הבסטיארי הקסום: גרגר כוכבים: התכנון המפורט (docs/bestiary/star_grain.md section 4)",
      "impl": true
     },
-    "driver": "a 40 N force on the wand hand toward the sun",
+    "driver": "a 15 N force on the wand hand toward the sun",
     "keys": {
      "value": [],
      "doc": "הבסטיארי הקסום: גרגר כוכבים: התכנון המפורט (docs/bestiary/star_grain.md section 3): [time s, pose]",
@@ -362,7 +872,7 @@
      "doc": "הבסטיארי הקסום: גרגר כוכבים: התכנון המפורט (docs/bestiary/star_grain.md section 4)",
      "impl": true
     },
-    "driver": "the orbits fall inward, everything brightens to full, a low hum",
+    "driver": "its position is locked at the windup start (it stops drifting); the orbits fall inward, everything brightens, a low hum; a push still moves it, a stagger does not stop it",
     "keys": {
      "value": [],
      "doc": "הבסטיארי הקסום: גרגר כוכבים: התכנון המפורט (docs/bestiary/star_grain.md section 3): [time s, pose]",
@@ -477,10 +987,10 @@
   "bend": {
    "telegraph_s": {
     "value": 0.3,
-    "doc": "הבסטיארי הקסום: גרגר כוכבים: התכנון המפורט (docs/bestiary/star_grain.md section 4)",
+    "doc": "הבסטיארי הקסום: גרגר כוכבים: התכנון המפורט (docs/bestiary/star_grain.md section 11)",
     "impl": true
    },
-   "read": "always on: the moons' trails and a faint lensing shimmer show the pull's radius (2 m, readable as the orbits' reach)",
+   "read": "always on: pale dust motes spiral in toward the sun from the edge of the 3 m pull, and a faint dust ring on the floor under it marks the radius",
    "range_m": {
     "value": 3.0,
     "doc": "הבסטיארי הקסום: גרגר כוכבים: התכנון המפורט (docs/bestiary/star_grain.md section 4)",
@@ -489,7 +999,7 @@
    "area": "spells within 3 m (radius x 1.5)",
    "active_s": {
     "value": "always",
-    "doc": "הבסטיארי הקסום: גרגר כוכבים: התכנון המפורט (docs/bestiary/star_grain.md section 4)",
+    "doc": "הבסטיארי הקסום: גרגר כוכבים: התכנון המפורט (docs/bestiary/star_grain.md section 11)",
     "impl": true
    },
    "recover_s": {
@@ -498,12 +1008,13 @@
     "impl": true
    },
    "damage": {
-    "text": "none: it deflects spells (tangential motion only) toward the sun; spells it bends into another creature or wizard hit them",
+    "text": "none: a slingshot field (11.5): flybys are bent round the sun and thrown out on a new line; a missile aimed at the sun falls in and hits it; bent spells that meet another body hit it",
     "kind": "none"
    },
    "push_tier": "none",
    "counters": [
-    "aim at the centre (radial shots are not bent)",
+    "aim at the centre (it hits the grain)",
+    "kill the grain first (it is the escort)",
     "heavy matter (earth) bends less",
     "point-blank Burst",
     "telekinesis"
@@ -513,7 +1024,43 @@
     "doc": "הבסטיארי הקסום: גרגר כוכבים: התכנון המפורט (docs/bestiary/star_grain.md section 4)",
     "impl": true
    },
-   "draw": "changes where a released spell goes, never the glyph"
+   "draw": "changes where a released spell goes, never the glyph",
+   "class": "area",
+   "view": "passive",
+   "disrupts": [
+    {
+     "kind": "none",
+     "note": "bends paths, not the stroke"
+    }
+   ],
+   "vfx_beats": {
+    "anticipation": {
+     "t": "always",
+     "look": "pale motes (#c9c4b8) spiral in from 3 m and fade at the sun; a faint dust ring on the floor"
+    },
+    "release": {
+     "t": "a spell enters",
+     "look": "its trail curves visibly; the motes near it swirl after it"
+    },
+    "impact": {
+     "t": "exit or hit",
+     "look": "the bent trail leaves on its new line (or falls into the sun with a ping)"
+    },
+    "dissipation": {
+     "t": "0.3 s",
+     "look": "the motes settle back into the spiral"
+    },
+    "checks": {
+     "greyscale": "pale motes against the night: light values, never a dark lens",
+     "colour_blind": "motion: an inward spiral",
+     "read_12m": "a 6 m wide spiral of motes and a floor ring"
+    }
+   },
+   "push": {
+    "kind": "none",
+    "tier": "none",
+    "why": "a field on spells, never on the wizard"
+   }
   },
   "moon_sling": {
    "telegraph_s": {
@@ -521,7 +1068,7 @@
     "doc": "הבסטיארי הקסום: גרגר כוכבים: התכנון המפורט (docs/bestiary/star_grain.md section 4)",
     "impl": true
    },
-   "read": "one moon stops still opposite you and its glint grows big",
+   "read": "one moon whirls up: its orbit widens and speeds up, its glint stretches into a bright arc and its plane turns toward you; it lets go on the tangent",
    "range_m": {
     "value": 8.0,
     "doc": "הבסטיארי הקסום: גרגר כוכבים: התכנון המפורט (docs/bestiary/star_grain.md section 4)",
@@ -539,28 +1086,84 @@
     "impl": true
    },
    "damage": {
-    "text": "solid star-iron: blunt J 2.8 (a small crater, a rock push); it does not lodge (it returns)",
-    "kind": "blunt",
-    "J": {
-     "value": 2.8,
-     "doc": "הבסטיארי הקסום: גרגר כוכבים: התכנון המפורט (docs/bestiary/star_grain.md section 4)",
-     "impl": true
-    }
+    "text": "solid star-iron (0.2 kg) at 14 m/s: blunt 2.8 N s (a small crater, a rock push); it does not lodge (it returns)",
+    "kind": "blunt"
    },
    "push_tier": "rock",
    "counters": [
-    "sidestep (straight out)",
+    "sidestep (it flies straight off the tangent)",
     "watch the return arc",
     "Ward",
     "Wall",
-    "knock the moon out of orbit"
+    "knock the moon out of orbit while it whirls"
    ],
    "cooldown_s": {
     "value": 3.0,
     "doc": "הבסטיארי הקסום: גרגר כוכבים: התכנון המפורט (docs/bestiary/star_grain.md section 4)",
     "impl": true
    },
-   "draw": "a rock push does not cancel the glyph"
+   "draw": "a rock push does not cancel the glyph",
+   "class": "ranged",
+   "view": "in_view_only",
+   "disrupts": [
+    {
+     "kind": "none",
+     "note": "a rock does not cancel the glyph"
+    }
+   ],
+   "vfx_beats": {
+    "anticipation": {
+     "t": "0-0.45 s",
+     "look": "the moon whirls up (r 0.43 -> 0.7 m, 3 -> 14 m/s), its glint stretching into a bright arc; whirr rising"
+    },
+    "release": {
+     "t": "0.45 s",
+     "look": "release on the tangent: a streak of pale motes toward him; the sun jolts back the other way"
+    },
+    "impact": {
+     "t": "0.5-1.0 s",
+     "look": "a tick on the robe: a small crater, a puff of cloth fibre, the moon glances off"
+    },
+    "dissipation": {
+     "t": "0.5-1.7 s",
+     "look": "it curves back on a wide arc into orbit, its streak fading"
+    },
+    "checks": {
+     "greyscale": "the whirling arc is the brightest thing",
+     "colour_blind": "motion: the widening whirl",
+     "read_12m": "a 1.4 m whirl round a bright core"
+    }
+   },
+   "push": {
+    "kind": "point",
+    "mass_kg": {
+     "value": 0.2,
+     "doc": "הבסטיארי הקסום: גרגר כוכבים: התכנון המפורט (docs/bestiary/star_grain.md section 11)",
+     "impl": true
+    },
+    "speed_mps": {
+     "value": 14.0,
+     "doc": "הבסטיארי הקסום: גרגר כוכבים: התכנון המפורט (docs/bestiary/star_grain.md section 11)",
+     "impl": true
+    },
+    "share": {
+     "value": 1.0,
+     "doc": "הבסטיארי הקסום: גרגר כוכבים: התכנון המפורט (docs/bestiary/star_grain.md section 11)",
+     "impl": true
+    },
+    "J_Ns": {
+     "value": 2.8,
+     "doc": "הבסטיארי הקסום: גרגר כוכבים: התכנון המפורט (docs/bestiary/star_grain.md section 11)",
+     "impl": true
+    },
+    "dv_mps": {
+     "value": 0.09,
+     "doc": "הבסטיארי הקסום: גרגר כוכבים: התכנון המפורט (docs/bestiary/star_grain.md section 11)",
+     "impl": true
+    },
+    "tier": "rock",
+    "why": "one star-iron moon"
+   }
   },
   "tug": {
    "telegraph_s": {
@@ -568,7 +1171,7 @@
     "doc": "הבסטיארי הקסום: גרגר כוכבים: התכנון המפורט (docs/bestiary/star_grain.md section 4)",
     "impl": true
    },
-   "read": "the orbits contract and whirl, a dashed dust line grows from the sun to your wand hand",
+   "read": "the orbits contract and whirl, a line of pale dust motes streams from the sun into your wand hand",
    "range_m": {
     "value": 6.0,
     "doc": "הבסטיארי הקסום: גרגר כוכבים: התכנון המפורט (docs/bestiary/star_grain.md section 4)",
@@ -586,20 +1189,15 @@
     "impl": true
    },
    "damage": {
-    "text": "a 40 N pull on the wand hand toward the sun for 1.2 s: the stroke being drawn drifts toward the grain (up to 0.03 screen height); no harm",
+    "text": "a 15 N pull on the wand hand toward the sun for 1.2 s (18 N s: a rock): the stroke being drawn drifts toward the grain (up to 0.03 screen height); no harm",
     "kind": "none",
     "force_N": {
-     "value": 40.0,
-     "doc": "הבסטיארי הקסום: גרגר כוכבים: התכנון המפורט (docs/bestiary/star_grain.md section 4)",
-     "impl": true
-    },
-    "drift_max": {
-     "value": 0.03,
-     "doc": "הבסטיארי הקסום: גרגר כוכבים: התכנון המפורט (docs/bestiary/star_grain.md section 4)",
+     "value": 15.0,
+     "doc": "הבסטיארי הקסום: גרגר כוכבים: התכנון המפורט (docs/bestiary/star_grain.md section 4): revision 1: 40 N x 1.2 s would be 48 N s; 15 N keeps it a rock",
      "impl": true
     }
    },
-   "push_tier": "none",
+   "push_tier": "rock",
    "counters": [
     "Ward (blocks the pull)",
     "step out beyond 6 m",
@@ -611,7 +1209,75 @@
     "doc": "הבסטיארי הקסום: גרגר כוכבים: התכנון המפורט (docs/bestiary/star_grain.md section 4)",
     "impl": true
    },
-   "draw": "the drawing disruption: the stroke bends; a short glyph finishes before the drift matters"
+   "draw": "the drawing disruption: the stroke bends; a short glyph finishes before the drift matters",
+   "class": "ranged",
+   "disrupts": [
+    {
+     "kind": "pull",
+     "amount": {
+      "value": 0.03,
+      "doc": "הבסטיארי הקסום: גרגר כוכבים: התכנון המפורט (docs/bestiary/star_grain.md section 11): stroke drift, screen heights; one pull at a time (shared 4)",
+      "impl": true
+     }
+    }
+   ],
+   "vfx_beats": {
+    "anticipation": {
+     "t": "0-0.6 s",
+     "look": "the orbits contract to 60% and whirl; a line of pale motes grows from the sun toward his wand hand"
+    },
+    "release": {
+     "t": "0.6 s",
+     "look": "the line tightens and brightens; the motes stream into the hand"
+    },
+    "impact": {
+     "t": "0.6-1.8 s",
+     "look": "his stroke's light line bends visibly toward the grain; motes swirl round the wrist"
+    },
+    "dissipation": {
+     "t": "1.8-2.4 s",
+     "look": "the line frays into drifting motes; the orbits relax"
+    },
+    "checks": {
+     "greyscale": "pale motes on dark",
+     "colour_blind": "a line, not a colour",
+     "read_12m": "the mote line from the grain to the hand"
+    }
+   },
+   "push": {
+    "kind": "hold",
+    "force_N": {
+     "value": 15.0,
+     "doc": "הבסטיארי הקסום: גרגר כוכבים: התכנון המפורט (docs/bestiary/star_grain.md section 11)",
+     "impl": true
+    },
+    "time_s": {
+     "value": 1.2,
+     "doc": "הבסטיארי הקסום: גרגר כוכבים: התכנון המפורט (docs/bestiary/star_grain.md section 11)",
+     "impl": true
+    },
+    "J_Ns": {
+     "value": 18.0,
+     "doc": "הבסטיארי הקסום: גרגר כוכבים: התכנון המפורט (docs/bestiary/star_grain.md section 11)",
+     "impl": true
+    },
+    "dv_mps": {
+     "value": 0.61,
+     "doc": "הבסטיארי הקסום: גרגר כוכבים: התכנון המפורט (docs/bestiary/star_grain.md section 11)",
+     "impl": true
+    },
+    "tier": "rock",
+    "why": "the pull on the wand hand"
+   },
+   "view": {
+    "tell_at_victim": "a line of pale motes streams into his own wand hand (on his screen) from the grain's side 0.4 s before the pull",
+    "audio": "a low wind drone from the grain's direction",
+    "extra_telegraph_s": {
+     "value": 0.2,
+     "doc": "הבסטיארי הקסום: גרגר כוכבים: התכנון המפורט (docs/bestiary/ch1to4_shared.md section 3)",
+     "impl": true
+    }
+   }
   },
   "collapse": {
    "telegraph_s": {
@@ -619,7 +1285,7 @@
     "doc": "הבסטיארי הקסום: גרגר כוכבים: התכנון המפורט (docs/bestiary/star_grain.md section 4)",
     "impl": true
    },
-   "read": "when it is dying (sun under 50%) or thrown into a surface: the orbits fall in, it pulses bright 4 times, a low hum",
+   "read": "when dying (sun under 50%) or thrown into a surface: it stops where it is (position locked at the windup start), the orbits fall in, a ring of motes rushes inward along the floor to its 2.5 m radius, it pulses 4 times, a low hum",
    "range_m": {
     "value": 2.5,
     "doc": "הבסטיארי הקסום: גרגר כוכבים: התכנון המפורט (docs/bestiary/star_grain.md section 4)",
@@ -637,7 +1303,7 @@
     "impl": true
    },
    "damage": {
-    "text": "a blast through the knockback model: 12 N s of blast power at the centre (x gain_blast 7 = 1.4 m/s on a 59 kg wizard: a stagger) falling off to the edge (blast falloff); blunt to everything in it; it dies",
+    "text": "a blast through the knockback model: 12 N s at the centre falling off to 2.5 m (1.13 m/s at 0.5 m: a stagger; 0.57 at 1.5 m and 0.06 at 2.4 m: rocks); blunt to everything in it; it dies. Its position is locked when the windup starts (it no longer drifts at you); a push still moves it (push it away), a stagger does not stop it (it is dying)",
     "kind": "blunt blast",
     "J": {
      "value": 12.0,
@@ -645,10 +1311,11 @@
      "impl": true
     }
    },
-   "push_tier": "stagger near the centre (rock at the edge)",
+   "push_tier": "stagger",
    "counters": [
-    "step away",
-    "throw it away from you first",
+    "step away (it no longer follows)",
+    "push it away with any Bolt (a push still carries it)",
+    "throw it away first",
     "Wall"
    ],
    "cooldown_s": {
@@ -656,13 +1323,89 @@
     "doc": "הבסטיארי הקסום: גרגר כוכבים: התכנון המפורט (docs/bestiary/star_grain.md section 4)",
     "impl": true
    },
-   "draw": "a stagger cancels the glyph; you have 0.8 s to step"
+   "draw": "a stagger cancels the glyph; you have 0.8 s to step",
+   "class": "area",
+   "disrupts": [
+    {
+     "kind": "cancel",
+     "note": "a stagger within 0.9 m cancels the stroke"
+    }
+   ],
+   "vfx_beats": {
+    "anticipation": {
+     "t": "0-0.8 s",
+     "look": "it stops; the orbits fall in; a ring of motes rushes inward along the floor marking 2.5 m; four pulses, brighter each time; hum"
+    },
+    "release": {
+     "t": "0.8 s",
+     "look": "an implosion: everything sucks in to a point for 0.05 s"
+    },
+    "impact": {
+     "t": "0.85 s",
+     "look": "a pale flash, a ring of dust racing out to 2.5 m on the floor, debris and robes pushed"
+    },
+    "dissipation": {
+     "t": "0.85-2 s",
+     "look": "the dust ring settles; the grey pebble drops and clicks; moon pebbles roll"
+    },
+    "checks": {
+     "greyscale": "the 4 pulses are the brightest values",
+     "colour_blind": "the floor ring shows the area (shape)",
+     "read_12m": "a 5 m floor ring"
+    }
+   },
+   "push": {
+    "kind": "blast",
+    "J_Ns": {
+     "value": 12.0,
+     "doc": "הבסטיארי הקסום: גרגר כוכבים: התכנון המפורט (docs/bestiary/star_grain.md section 11)",
+     "impl": true
+    },
+    "radius_m": {
+     "value": 2.5,
+     "doc": "הבסטיארי הקסום: גרגר כוכבים: התכנון המפורט (docs/bestiary/star_grain.md section 11)",
+     "impl": true
+    },
+    "at_m": {
+     "value": [
+      0.5,
+      1.5,
+      2.4
+     ],
+     "doc": "הבסטיארי הקסום: גרגר כוכבים: התכנון המפורט (docs/bestiary/star_grain.md section 11)",
+     "impl": true
+    },
+    "dv_mps": {
+     "value": [
+      1.13,
+      0.57,
+      0.06
+     ],
+     "doc": "הבסטיארי הקסום: גרגר כוכבים: התכנון המפורט (docs/bestiary/star_grain.md section 11)",
+     "impl": true
+    },
+    "tier": [
+     "stagger",
+     "rock",
+     "rock"
+    ],
+    "why": "the implosion and its blast"
+   },
+   "view": {
+    "tell_at_victim": "the ring of motes rushes along the floor under his own feet and the 4 pulses light the floor round him",
+    "audio": "a directional low hum rising with each pulse",
+    "extra_telegraph_s": {
+     "value": 0.2,
+     "doc": "הבסטיארי הקסום: גרגר כוכבים: התכנון המפורט (docs/bestiary/ch1to4_shared.md section 3)",
+     "impl": true
+    }
+   }
   }
  },
  "mechanic": {
   "disrupts": "aiming: the spell's path; and with the tug, the stroke itself",
-  "beat": "aim at its centre, use heavy matter or a point-blank Burst, throw it with telekinesis into a wall, or unbind it with arcane",
-  "physics_lesson": "radial shots are not bent: a missile aimed dead at the sun falls straight in"
+  "beat": "aim at its centre (flybys are slung away; a shot at the sun falls in), kill it first when it escorts, use heavy matter or a point-blank Burst, throw it with telekinesis into a wall, or (from chapter 7) unbind it with arcane",
+  "physics_lesson": "a slingshot: a missile aimed at the sun falls in; one aimed past it is bent and thrown out, so what it screens is missed"
  },
  "schools": {
   "fire": {
@@ -732,11 +1475,11 @@
   },
   "telekinesis": {
    "state": "gripped",
-   "effect": "DESIGN: telekinesis throws it. A grip holds it (pull off, moons wobble); a throw sends it at the throw's speed: into a wall or floor at 6 m/s or more it COLLAPSES at the impact (the collapse blast happens there, away from you)",
+   "effect": "DESIGN: telekinesis throws it. A grip holds it (pull off, moons wobble); a throw sends it at the throw's speed: into a wall or floor at 6.5 m/s or more it COLLAPSES at the impact (the collapse blast happens there, away from you)",
    "kill": "yes: thrown into a surface",
    "throw_collapse_mps": {
-    "value": 6.0,
-    "doc": "הבסטיארי הקסום: גרגר כוכבים: התכנון המפורט (docs/bestiary/star_grain.md section 5)",
+    "value": 6.5,
+    "doc": "הבסטיארי הקסום: גרגר כוכבים: התכנון המפורט (docs/bestiary/star_grain.md section 11): revision 1: above any medium Bolt (shared 1)",
     "impl": true
    }
   },
@@ -757,7 +1500,7 @@
   },
   "shadow": {
    "state": "dimmed",
-   "effect": "Shadow dims it 4 s: the moons' trails vanish (harder to read for the player too) and its pull is unchanged: a mistake",
+   "effect": "Shadow dims it 4 s: the motes vanish (harder to read for the player too) and its pull is unchanged: a mistake",
    "kill": "no",
    "dim_s": {
     "value": 4.0,
@@ -897,7 +1640,7 @@
   }
  },
  "forms": {
-  "bolt": "A missile passing within the pull radius is bent toward the sun (tangential deflection; a Bolt aimed dead at the centre falls straight in and hits). Homing missiles (Bolts that follow) are bent most: they orbit it once and are lost.",
+  "bolt": "A missile passing within 3 m is slung (11.5): bent round the sun and thrown out on a new line; a Bolt aimed at the sun falls in and hits. Homing Bolts are bent twice as hard: aimed past it they are slung away and lost; aimed at it they hit it.",
   "burst": "A Burst's chunks and sparks are bent too; point blank (inside 1 m) a Burst hits it fully: the close answer.",
   "beam": "Beams are energy and bent only 30% (they curve visibly round it): aim a Beam at the sun's edge on the side the curve brings in.",
   "wall": "It floats over Walls; a Wall stops its moon sling.",
@@ -913,7 +1656,7 @@
    "strafe": "when it reads a charged spell aimed at itself (read_delay_s), strafe perpendicular to the aim line at 3 m/s",
    "attack": "moon sling at the target if a moon is ready; tug when the target starts a glyph within 6 m",
    "binary": "with another grain within 3 m: orbit each other (period 3 s); spells between them are slung",
-   "dying": "under 50% sun: drift toward the nearest wizard and collapse (normal and hard only; trials and easy just go out)"
+   "dying": "under 50% sun: drift toward the nearest wizard and collapse; the position locks when the windup starts (normal and hard only; trials and easy just go out)"
   },
   "target": "the nearest wizard; screen another creature from a charged spell first; in deathmatch the nearest player",
   "spacing_m": {
@@ -933,12 +1676,12 @@
    },
    "trials": {
     "telegraph_k": {
-     "value": 1.2,
+     "value": 1.3,
      "doc": "הבסטיארי הקסום: גרגר כוכבים: התכנון המפורט (docs/bestiary/star_grain.md section 6)",
      "impl": true
     },
     "cooldown_k": {
-     "value": 1.3,
+     "value": 1.5,
      "doc": "הבסטיארי הקסום: גרגר כוכבים: התכנון המפורט (docs/bestiary/star_grain.md section 6)",
      "impl": true
     },
@@ -963,7 +1706,7 @@
      "impl": true
     },
     "aggression": {
-     "value": 0.5,
+     "value": 0.4,
      "doc": "הבסטיארי הקסום: גרגר כוכבים: התכנון המפורט (docs/bestiary/star_grain.md section 6)",
      "impl": true
     }
@@ -1044,7 +1787,7 @@
    },
    "hard": {
     "telegraph_k": {
-     "value": 0.85,
+     "value": 0.9,
      "doc": "הבסטיארי הקסום: גרגר כוכבים: התכנון המפורט (docs/bestiary/star_grain.md section 6)",
      "impl": true
     },
@@ -1107,7 +1850,11 @@
     "doc": "הבסטיארי הקסום: גרגר כוכבים: התכנון המפורט (docs/bestiary/star_grain.md section 7)",
     "impl": true
    },
-   "lesson": "telekinesis throws it; arcane unbinds it; aim at the centre"
+   "lesson": "aim at the centre to hit it (flybys are slung away); kill the grain first when it escorts; telekinesis throws it into a wall where it collapses; earth bends least and wears it. (Arcane unbinds it in waves and deathmatch only: arcane is taught in chapter 7)",
+   "counter_schools": [
+    "telekinesis",
+    "earth"
+   ]
   },
   "waves": {
    "appear": [
@@ -1123,7 +1870,7 @@
        1,
        2
       ],
-      "doc": "הבסטיארי הקסום: גרגר כוכבים: התכנון המפורט (docs/bestiary/star_grain.md section 7)",
+      "doc": "הבסטיארי הקסום: גרגר כוכבים: התכנון המפורט (docs/bestiary/star_grain.md section 7): easy / normal / hard (shared 5 budget)",
       "impl": true
      },
      "role": "first escort"
@@ -1136,11 +1883,11 @@
      },
      "count": {
       "value": [
+       0,
        1,
-       2,
-       2
+       1
       ],
-      "doc": "הבסטיארי הקסום: גרגר כוכבים: התכנון המפורט (docs/bestiary/star_grain.md section 7)",
+      "doc": "הבסטיארי הקסום: גרגר כוכבים: התכנון המפורט (docs/bestiary/star_grain.md section 7): easy / normal / hard (shared 5 budget)",
       "impl": true
      },
      "role": "escort of the rune snakes"
@@ -1155,9 +1902,9 @@
       "value": [
        2,
        2,
-       3
+       2
       ],
-      "doc": "הבסטיארי הקסום: גרגר כוכבים: התכנון המפורט (docs/bestiary/star_grain.md section 7)",
+      "doc": "הבסטיארי הקסום: גרגר כוכבים: התכנון המפורט (docs/bestiary/star_grain.md section 7): easy / normal / hard (shared 5 budget)",
       "impl": true
      },
      "role": "binaries with mirror shards"
@@ -1171,10 +1918,10 @@
      "count": {
       "value": [
        2,
-       3,
-       3
+       2,
+       2
       ],
-      "doc": "הבסטיארי הקסום: גרגר כוכבים: התכנון המפורט (docs/bestiary/star_grain.md section 7)",
+      "doc": "הבסטיארי הקסום: גרגר כוכבים: התכנון המפורט (docs/bestiary/star_grain.md section 7): easy / normal / hard (shared 5 budget)",
       "impl": true
      },
      "role": "screens"
@@ -1189,14 +1936,15 @@
       "value": [
        0,
        2,
-       4
+       2
       ],
-      "doc": "הבסטיארי הקסום: גרגר כוכבים: התכנון המפורט (docs/bestiary/star_grain.md section 7)",
+      "doc": "הבסטיארי הקסום: גרגר כוכבים: התכנון המפורט (docs/bestiary/star_grain.md section 7): easy / normal / hard (shared 5 budget)",
       "impl": true
      },
-     "role": "the boss's escort (hard: four)"
+     "role": "the boss's escort"
     }
-   ]
+   ],
+   "budget_note": "counts kept within this group's share of the arena cap (docs/bestiary/ch1to4_shared.md section 5); the lead owns the cross-bestiary table"
   },
   "deathmatch": {
    "eligible": true,
@@ -1221,24 +1969,24 @@
  },
  "sound": {
   "idle": {
-   "source": "synth: a soft airy shimmer, noise through a slow comb sweep (not pitched to a scale), very quiet",
-   "sound": "a faint shimmer that rises when spells bend near it"
+   "source": "CC0 recording: fine sand trickling on paper, stylized L1, very quiet",
+   "sound": "a faint dry trickle that rises when spells bend near it (no comb, no pitch)"
   },
   "bend": {
    "source": "the bent spell's own flight sound, doppler-bent",
    "sound": "you hear your spell swerve"
   },
   "sling": {
-   "source": "CC0 sling whoosh + small stone whirr",
-   "sound": "a whirr then a whoosh"
+   "source": "CC0 sling whirr (a cord whirled) + whoosh",
+   "sound": "a whirr that rises with the whirl, then a whoosh at release"
   },
   "sling_hit": {
    "source": "CC0 pebble hit",
    "sound": "a hard tick"
   },
   "tug": {
-   "source": "synth: low hum rising, filtered noise",
-   "sound": "a low rising hum under the windup"
+   "source": "CC0 recording: a low wind drone (wind in a pipe), filtered",
+   "sound": "a low rising drone under the windup, from the grain's direction"
   },
   "collapse": {
    "source": "synth implosion (reversed noise swell) + CC0 low thump",
@@ -1249,7 +1997,7 @@
    "sound": "a ping by tier"
   },
   "unbind": {
-   "source": "synth: three short falling whooshes",
+   "source": "CC0 recording: three stick swishes, stylized",
    "sound": "three comets flying off"
   },
   "death": {
@@ -1258,12 +2006,13 @@
   }
  },
  "vfx": {
-  "trails": "dashed partial arcs behind each moon (never a closed ring), night-blue fading to nothing",
-  "lensing": "a faint shimmer of the background within the pull radius (subtle, no dark core)",
+  "trails": "removed (revision 1: night-blue trails did not read at night); the moons leave short streaks of pale motes",
+  "lensing": "removed (revision 1): the motes show the pull",
   "bent_spell": "a bent spell's trail curves visibly: the player sees why he missed",
-  "sling_glint": "the stopped moon's four-point glint grows big",
-  "tug_line": "a dashed line of dust motes from the sun to the wand hand",
-  "collapse": "orbits fall in, 4 pulses, a white-gold flash and a ring of dust on the floor"
+  "sling_glint": "the whirling moon's glint stretches into a bright arc as it speeds up",
+  "tug_line": "a line of pale motes from the sun into the wand hand",
+  "collapse": "it stops, orbits fall in, a ring of motes rushes inward along the floor to 2.5 m, 4 pulses, a pale flash and a dust ring out",
+  "motes": "pale dust motes (#c9c4b8) spiral in from the 3 m edge of the pull and a faint dust ring lies on the floor under it: the always-on tell, readable by value at night"
  },
  "tests": [
   {
@@ -1304,12 +2053,37 @@
   {
    "suite": "test_star_grain",
    "name": "test_wear_kills",
-   "check": "two medium earth Bolts on the sun kill it (never immune)"
+   "check": "two medium earth Bolts on the sun kill it by wear (the first throws it 4.5 m/s, under the 6.5 collapse; never immune)"
   },
   {
    "suite": "test_star_grain",
    "name": "test_determinism",
    "check": "same seed, same orbits and drift path for 20 s"
+  },
+  {
+   "suite": "tests/data/test_bestiary_ch1to4.gd (pure)",
+   "name": "test_knock_calibrated",
+   "check": "small fire rocks the grain; medium fire staggers; no medium Bolt reaches the 6.5 m/s collapse"
+  },
+  {
+   "suite": "test_star_grain (gate, to build)",
+   "name": "test_slingshot_table",
+   "check": "the flyby table (11.5) within 1.5 degrees: a 14 m/s Bolt at 0.3 m hits; at 1 m it leaves 30 degrees off"
+  },
+  {
+   "suite": "test_star_grain",
+   "name": "test_collapse_locked",
+   "check": "from the collapse windup start the grain does not drift; a medium Bolt during it moves it and the blast centres where it ends up; a stagger does not cancel it"
+  },
+  {
+   "suite": "test_star_grain",
+   "name": "test_sling_tangent",
+   "check": "the moon leaves on the tangent of its whirl at 14 m/s +-5%; the sun recoils the other way"
+  },
+  {
+   "suite": "test_star_grain",
+   "name": "test_hit_reads",
+   "check": "a small fire Bolt on the sun: it jolts >= 5 cm, >= 6 sparks, the moons lag, within 0.1 s"
   }
  ],
  "shots": [
@@ -1319,7 +2093,7 @@
   },
   {
    "id": "grain_sling",
-   "shows": "a moon stopping, glint growing, sling and return arc"
+   "shows": "a moon whirling up, tangent release, the sun recoiling, the return arc"
   },
   {
    "id": "grain_tk_throw",
@@ -1336,6 +2110,94 @@
   {
    "id": "grain_binary",
    "shows": "two grains orbiting each other with a spell slung between them"
+  },
+  {
+   "id": "grain_motes_night",
+   "shows": "the mote spiral and floor ring at night from 12 m, colour and greyscale"
+  },
+  {
+   "id": "grain_flyby_table",
+   "shows": "Bolts at 0.3 / 0.5 / 1 / 2 m offsets: one falls in, three are slung away on new lines"
+  },
+  {
+   "id": "pov_grain_tug",
+   "shows": "from the caster's camera: the grain behind him, the mote line entering his hand, his stroke bending"
+  },
+  {
+   "id": "grain_collapse_locked",
+   "shows": "the dying grain stops, the floor ring, the player steps out; a second take where a Bolt pushes it away"
   }
- ]
+ ],
+ "hit_read": {
+  "latency_s": {
+   "value": 0.1,
+   "doc": "הבסטיארי הקסום: גרגר כוכבים: התכנון המפורט (docs/bestiary/ch1to4_shared.md section 2)",
+   "impl": true
+  },
+  "min_flinch_m": {
+   "value": 0.05,
+   "doc": "הבסטיארי הקסום: גרגר כוכבים: התכנון המפורט (docs/bestiary/ch1to4_shared.md section 2)",
+   "impl": true
+  },
+  "min_flinch_rad": {
+   "value": 0.14,
+   "doc": "הבסטיארי הקסום: גרגר כוכבים: התכנון המפורט (docs/bestiary/ch1to4_shared.md section 2)",
+   "impl": true
+  },
+  "min_chips": {
+   "value": 6,
+   "doc": "הבסטיארי הקסום: גרגר כוכבים: התכנון המפורט (docs/bestiary/ch1to4_shared.md section 2)",
+   "impl": true
+  },
+  "by_tier": {
+   "rock": "the sun jolts 5-10 cm, the moons lag and swing out, 6+ sparks of star matter spray from the pit, the glints flicker, a ping",
+   "stagger": "knocked 0.3-0.6 m aside, the orbits wobble wide, the telegraph is lost (except the collapse)",
+   "knockdown": "its lift cuts out: it drops 0.8 m and tumbles, moons swinging wide, dimmed; lift back on in 0.5 s",
+   "fly": "only great Bolts or a telekinesis throw: it streaks away, moons trailing; into a surface at 6.5 m/s it collapses there"
+  },
+  "matter_flash": "the struck cells brighten 30% toward white for one frame"
+ },
+ "budget": {
+  "tremor_raw_max": {
+   "value": 0.06,
+   "doc": "הבסטיארי הקסום: גרגר כוכבים: התכנון המפורט (docs/bestiary/ch1to4_shared.md section 4): sum of active tremors (0.03 after the recognizer half filter)",
+   "impl": true
+  },
+  "pulls_at_once": {
+   "value": 1,
+   "doc": "הבסטיארי הקסום: גרגר כוכבים: התכנון המפורט (docs/bestiary/ch1to4_shared.md section 4)",
+   "impl": true
+  },
+  "views_at_once": {
+   "value": 1,
+   "doc": "הבסטיארי הקסום: גרגר כוכבים: התכנון המפורט (docs/bestiary/ch1to4_shared.md section 4)",
+   "impl": true
+  },
+  "immune_after_s": {
+   "value": 1.5,
+   "doc": "הבסטיארי הקסום: גרגר כוכבים: התכנון המפורט (docs/bestiary/ch1to4_shared.md section 4): after a pull or a view effect ends",
+   "impl": true
+  },
+  "accuracy": "never stacks: the strongest accuracy penalty applies"
+ },
+ "revision": {
+  "round": {
+   "value": 1,
+   "doc": "הבסטיארי הקסום: גרגר כוכבים: התכנון המפורט (docs/bestiary/star_grain.md section 11): critic findings of 20 Dec",
+   "impl": true
+  },
+  "findings": {
+   "1 light bodies": "2 kg, take_k 0.036, collapse only at 6.5 m/s; test_wear_kills reachable",
+   "2 off camera": "tug and collapse: a tell at the victim, directional audio, +0.2 s",
+   "3 waves and disruptions": "w4 hard 2, w6 hard 1, w8/w9 2, w10 hard 2; the tug is the one pull",
+   "4 trial schools": "telekinesis and earth; arcane only in waves and deathmatch",
+   "7 bend": "slingshot model, worked flyby table, answers: aim at the centre, kill the grain first; pale motes tell",
+   "13 push tiers": "tug 18 N s rock; sling 2.8 rock; collapse blast by distance",
+   "16 sameness": "cold blue-white accent; area attacks marked by a floor ring (shared 6)",
+   "17 anticipation": "sling whirl-up, tangent release, sun recoil; collapse locked, stagger defined",
+   "18 sound": "CC0 sand trickle instead of the comb sweep",
+   "19 VFX": "four beats per attack (11.4)",
+   "LOW": "\"active always s\" fixed; trials differ from easy"
+  }
+ }
 }
