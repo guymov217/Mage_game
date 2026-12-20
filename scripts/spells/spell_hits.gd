@@ -275,7 +275,7 @@ static func element_side(ev: HitEvent, f: Fighter, part: VoxelPart, at: Vector3)
 		return side
 	var m := Matter.current
 	var heat := ev.heat
-	if ev.kind == "burn" and heat <= 0.0:
+	if ev.kind == "burn" and heat <= 0.0 and not ev.has_meta("no_auto_ignite"):
 		heat = 1.0
 	if heat > 0.0:
 		# (The cloth burns before the skin: where his robe is whole and dry the fire takes it, ClothLayer; wet, it steams;

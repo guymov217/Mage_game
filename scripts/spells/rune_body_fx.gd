@@ -53,6 +53,8 @@ static func start(tr: RuneTrap, bodies: Array, feet: Vector3) -> RuneBodyFx:
 			o._burn(f)
 	if o.school == "blades":
 		o._razor(feet)
+		if is_instance_valid(tr.fx) and tr.fx.get("rune") != null:
+			(tr.fx.rune.P as Dictionary)["blade_gripped"] = true
 	if o.school == "ice":
 		for b: Dictionary in bodies:
 			if is_instance_valid(b.f) and (b.get("statuses", []) as Array).has("rooted"):

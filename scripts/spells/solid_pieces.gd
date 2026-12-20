@@ -1057,6 +1057,14 @@ func _flush() -> void:
 		if not _spells.has(p.cast):
 			_spells[p.cast] = {}
 		SpellHits.set_cast(ev, _spells[p.cast])   # (its flakes a step after its chunk are the same spell: severed_once, touched)
+		if p.has_meta("mix") and is_instance_valid(p.get_meta("mix")):
+			var combo: Variant = p.get_meta("mix")
+			way = combo.prepare(ev, f, part, e.at, way, J)
+			ev.velocity = way * speed
+			ev.normal = -way
+			if is_instance_valid(p.caster) and f != p.caster and f.team == p.caster.team:
+				J *= Tuning.f("rune.ally_k")
+				ev.mass_kg = J / speed
 		ev.part = String(part.part_name)
 		ev.time = float(_tick) / float(Engine.physics_ticks_per_second)
 		if J > 0.0 or p.wet > 0.0 or p.heat != 0.0:

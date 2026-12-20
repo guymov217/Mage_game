@@ -26,10 +26,7 @@ const FPS := 60.0
 const DATA := "res://data/vfx_rune.json"
 const SCHOOLS := ["fire", "water", "earth", "air", "ice", "telekinesis"]
 const MAGISTER_CAM := "res://scripts/ordan/magister_cam.gd"
-# TODO(blades): the Blades school is not in the toolkit on this base (no school data, palette, glyph or bolt yet), so it
-# has no RuneFx burst; its SIGIL is built by RuneTrap itself (RuneSigil "blades": slot ring, steel slats, razor script).
-# When the toolkit lands: a burst of edge-lit blades that scythe up out of the cut in a ring (thin S-voxel slats, no
-# light) and fall flat; a draw branch, rune.blades, its recipes and a row in the lab.
+const BladeForms := preload("res://scripts/ordan/vfx/blade_forms.gd")
 
 static var _table: Dictionary = {}
 static var _tex := {}              # "school|size|kind" -> [albedo, emission] ImageTexture (painted once)
@@ -1226,6 +1223,21 @@ static func draw(sc: String, p: Dictionary, S: Dictionary, pal: VfxPalette = nul
 	if pal == null:
 		pal = VfxPalette.get_default()
 	match sc:
+		"blades":
+			# A live trap that caught a foot draws its precise fast close on that shin.
+			# Keep the floor cut and sparks, with no second ring over RuneBodyFx.
+			if bool(p.get("blade_gripped", false)):
+				return {"solid": [], "glow": []}
+			var B := dict("rune.blades")
+			var a := float(S.a)
+			var up := clampf(a / float(B.rise), 0.0, 1.0)
+			var close := smoothstep(float(B.rise), float(B.rise) + float(B.close), a)
+			var fade := clampf((float(p.burst) - a) / float(B.sink), 0.0, 1.0)
+			var radius := lerpf(float(p.get("trigger_R", p.R)), float(B.closed_m), close)
+			var center := Vector3.UP * float(B.shin_m) * up * fade
+			var cuts := []
+			BladeForms.ring(cuts, center, radius, int(B.count), -float(B.turns) * a / float(p.burst), true, minf(up, fade), pal)
+			return {"solid": cuts, "glow": []}
 		"fire":
 			return _fire_d(p, S, pal)
 		"water":

@@ -4,7 +4,7 @@ extends Node
 ## the toolkit, never the old placeholder art, and the effect is freed when the spell ends.
 ##   trials  the 7 launch schools x Bolt, Burst, Beam, Wall, Nova, Rune in the alchemy toad's room (CreatureSpells,
 ##           draw-only: the executor owns the blow): Bolt a SpellFx riding the executor's body, Burst a BurstFx cone, Beam a
-##           BeamFx, Wall a WallFx curtain (fire, water, air, telekinesis; earth, ice and the blades are Breakable panels),
+##           BeamFx, Wall a WallFx curtain (fire, water, air, telekinesis; earth and ice are Breakable panels),
 ##           Nova a NovaFx wave, Rune a RuneFx; Blades Bolts use a steel crescent. Unmigrated forms have stand-ins.
 ##   duel    DuelSpells on the courtyard: the effect IS the spell (its live body strikes the foe and pushes him).
 ##   hooks   the forms with no look yet (Raise, Imbue, Mark, Tether, Orbit) go through SpellPresenter.form_hooks.
@@ -131,10 +131,10 @@ func _trial_cast(d: CreatureDirector, sc: String, form: String) -> Dictionary:
 		_hold(d)
 		await _steps(1)
 	var got := _since(n0, form)
-	var solid_wall := form == "wall" and sc in ["earth", "ice", "blades"]
+	var solid_wall := form == "wall" and sc in ["earth", "ice"]
 	var sig := {"what": what, "n": got.size(), "fx": [], "beats": []}
 	if solid_wall:
-		# (earth, ice, the blades: the executor's Breakable panels are the wall; WallFx draws the curtains)
+		# (earth, ice: the executor's Breakable panels are the wall; WallFx draws the curtains)
 		t.check(got.is_empty() or got.all(func(e: Dictionary) -> bool: return e.fx != null), what + ": the panels stand, no placeholder")
 		d.projectiles.clear()
 		return sig
@@ -148,7 +148,7 @@ func _trial_cast(d: CreatureDirector, sc: String, form: String) -> Dictionary:
 			continue
 		var cname := String((fx.get_script() as Script).get_global_name())
 		t.eq(cname, String(CLASS_OF[form]), what + ": a %s" % CLASS_OF[form])
-		t.check(String(e.fx_school) in VfxData.arr("vfx.bolt_schools" if form == "bolt" else "vfx.mvp_schools"), what + ": drawn in a launch look (%s)" % e.fx_school)
+		t.check(String(e.fx_school) in SEVEN, what + ": drawn in a launch look (%s)" % e.fx_school)
 		if form == "burst":
 			t.check(fx.burst != null, what + ": BurstFx's cone")
 		elif form == "wall":
@@ -192,7 +192,7 @@ func test_every_school_and_form_cast_in_the_trials_plays_its_fx() -> void:
 	_fresh_log()
 	var nv := SpellPresenter.play(vd0, "nova", SpellPresenter.opts_bare("blades", me + Vector3.UP, me + Vector3(1, 1, 0),
 		{"draw_only": true, "origin": Vector3(me.x, 0.0, me.z), "targets": []}))
-	t.check(nv is NovaFx and nv.school == "ice" and String(SpellPresenter.played[0].kind) == "fx", "blades nova: NovaFx in the stand-in's matter (ice), never a cube")
+	t.check(nv is NovaFx and nv.school == "blades" and String(SpellPresenter.played[0].kind) == "fx", "blades nova uses its own cutting ring")
 	SpellPresenter.drop(nv)
 	var vd := SpellPresenter.director(d.yard)
 	await _steps(FREE_WAIT)
@@ -305,6 +305,8 @@ func test_mixed_bolts_hit_once_or_stop_at_cover() -> void:
 	for covered in [false, true]:
 		await _mixed_bolt("fire", "water", false, covered)
 		await _mixed_bolt("water", "fire", true, covered)
+		await _mixed_bolt("fire", "air", false, covered)
+		await _mixed_bolt("air", "fire", false, covered)
 
 
 func _mixed_bolt(first: String, second: String, perfect: bool, covered: bool) -> void:
@@ -322,7 +324,7 @@ func _mixed_bolt(first: String, second: String, perfect: bool, covered: bool) ->
 	var foe: Wizard = c.wizards[1]
 	var hits := [0]
 	foe.f.hit_taken.connect(func(_f: Fighter, _res: Dictionary): hits[0] += 1)
-	var drawn := StrokeSynth.new(2).draw({"symbols": [SYMBOL[first], SYMBOL[second]], "ending": "bolt",
+	var drawn := StrokeSynth.new(5 if second == "air" else 2).draw({"symbols": [SYMBOL[first], SYMBOL[second]], "ending": "bolt",
 			"noise": 0.25 if perfect else 0.62, "size": 0.23, "speed": 1.2, "comma_s": 0.55,
 			"events": true, "hz": 120, "screen": get_viewport().get_visible_rect().size})
 	var n0 := _fresh_log()
@@ -331,13 +333,22 @@ func _mixed_bolt(first: String, second: String, perfect: bool, covered: bool) ->
 			what + ": both symbols and quality read")
 	await _steps(4)
 	var played := _since(n0, "bolt")
+	var mixture: Variant
 	if t.check(played.size() == 1 and is_instance_valid(played[0].fx), what + ": one Bolt"):
 		var fx: SpellFx = played[0].fx
 		t.eq(fx.variant, "perfect" if perfect else "mix:" + second, what + ": cast variant")
 		t.eq(fx.school2, second, what + ": second school visible")
+		mixture = fx.get_meta("mixed_cast")
 		t.check(fx.piece != null, what + ": live missile")
 	await _steps(144)
 	t.eq(hits[0], 0 if covered else 1, what + ": blows on defender")
+	if t.check(is_instance_valid(mixture), what + " has a physical reaction"):
+		var expected := {"fire+water":"steam_cloud", "water+fire":"steam_lane", "fire+air":"blastfire", "air+fire":"firestorm"}
+		t.eq(mixture.kind, expected[first + "+" + second], what + " order selects the reaction")
+		if t.check(mixture.record.size() == 1, what + " one contact"):
+			t.eq(mixture.record[0].body, not covered, what + " cover intercepts the reaction")
+		if "water" in [first, second]:
+			t.eq(mixture.heat, 0.0, what + " no auto-ignition")
 	if covered:
 		t.check(wall.hp < hp0, what + ": stone took the blow")
 	c.queue_free()
@@ -370,8 +381,8 @@ func _duel_cast(c: Courtyard, me: Wizard, foe: Wizard, aim: Vector3, sc: String,
 		return
 	var fx: SpellFx = got[0].fx
 	t.eq(String((fx.get_script() as Script).get_global_name()), String(CLASS_OF[form]), what + ": a %s" % CLASS_OF[form])
-	t.check(fx.school in VfxData.arr("vfx.bolt_schools" if form == "bolt" else "vfx.mvp_schools"), what + ": drawn in a launch look (%s), never the placeholder" % fx.school)
-	if form == "bolt" and sc == "blades":
+	t.check(fx.school in SEVEN, what + ": drawn in a launch look (%s), never the placeholder" % fx.school)
+	if sc == "blades":
 		t.eq(fx.school, "blades", "the duel shows the actual cutting crescent")
 	if form == "bolt" and sc == "fire":
 		var rec0 := c.knock.record.size()

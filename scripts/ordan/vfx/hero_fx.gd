@@ -223,7 +223,7 @@ static func impact(school: String, a: float, k: float, seed_: int, up_l: Vector3
 	var lift := v * 0.5
 	# The core: flattened on the surface for its peak frame I and the next (C4: the punctuation is allowed to cut in).
 	var cf: Array = imp.get("core", [0, 0])
-	if a < float(cf[0]):
+	if imp.has("core") and a >= 0.0 and a < float(cf[0]):
 		var e := float(cf[1]) * pow(0.5, a)
 		_disc(out, float(imp.core_m) * k, v, pal.color(school, "core"), e, lift)
 	match school:

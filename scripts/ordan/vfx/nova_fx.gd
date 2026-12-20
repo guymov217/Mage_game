@@ -63,6 +63,8 @@ func setup(d: VfxDirector, id_: int, o: Dictionary) -> void:
 	wizard = o.get("wizard", null)
 	hold_s = float(o.get("hold_s", VfxData.dict("vfx.form.nova.aura").hold_s))
 	r_max = NovaRing.radius_of(size, charge)
+	if school == "blades":
+		r_max = Tuning.f("blades.aura_radius_m") if aura else minf(r_max, Tuning.f("blades.nova_reach_m"))
 	k_size = float(Tuning.arr("spell.size_radius")[size]) / float(Tuning.arr("spell.size_radius")[1]) * pow(charge, Tuning.f("spell.charge_radius_exp")) * size_k
 	fire_f = form_frames
 	var nf := VfxData.dict("vfx.form.nova.frames")
@@ -184,12 +186,18 @@ func _aura_cubes(a: float) -> Array:
 		g = 1.0
 	else:
 		g = 1.0 - clampf((a - on - hold) / off, 0.0, 1.0)
-	var cubes := AuraWrap.draw(school, anchors, director.floor_y, a, g, k_size, VfxSeed.of(id, "aura"), pal)
+	var c := AuraWrap.axis(anchors, director.floor_y)[0] as Vector3 if not anchors.is_empty() else origin
+	var cubes := []
+	if school == "blades":
+		var B := AuraWrap.cfg(school)
+		var waist := c + Vector3.UP * float(NovaRing.cfg(school).waist_m)
+		NovaRing.BladeForms.ring(cubes, waist, r_max, int(B.count), a * float(B.turns_s) / FPS, false, g, pal)
+	else:
+		cubes = AuraWrap.draw(school, anchors, director.floor_y, a, g, k_size, VfxSeed.of(id, "aura"), pal)
 	# the slam at the feet on N (the aura's punctuation), small
 	var mini_plan := {"school": school, "k": k_size * 0.6, "pal": pal}
 	var sl := []
 	NovaRing._slam(sl, mini_plan, a)
-	var c := AuraWrap.axis(anchors, director.floor_y)[0] as Vector3 if not anchors.is_empty() else origin
 	for s: Array in sl:
 		s[0] = (s[0] as Vector3) + c
 	cubes.append_array(sl)
@@ -217,7 +225,8 @@ func _check_hits(a: float) -> void:
 			continue
 		tg["hit"] = true
 		var d := flat.normalized() if dist > 0.01 else Vector3.FORWARD
-		var at := origin + d * maxf(0.0, dist - float(tg.get("radius", 0.2))) + Vector3.UP * float(hit.height_m)
+		var h := float(NovaRing.cfg(school).waist_m) if school == "blades" else float(hit.height_m)
+		var at := origin + d * maxf(0.0, dist - float(tg.get("radius", 0.2))) + Vector3.UP * h
 		var n := -d
 		_strike(tg, at, n, d)
 

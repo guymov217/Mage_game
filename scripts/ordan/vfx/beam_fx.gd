@@ -1271,6 +1271,22 @@ func _elements(out: Array, L: float, fl: float, stp: int, up_l: Vector3, wk: flo
 	var vm: Array = VfxData.arr("vfx.voxel_m")
 	var Rw := R * wk
 	match String(bd.kind):
+		"teeth":
+			# One thin cutting plane. The teeth rake forward as the strip scrolls.
+			var v := float(vm[int(bd.voxel)]) * wk
+			var steel := pal.color("blades", "matter")
+			var gold := pal.color("blades", "core")
+			var edge := pal.color("blades", "edge")
+			for k in range(k0, k1 + 1):
+				var s := float(k) * p + fl
+				if _thin(k, s, out):
+					continue
+				var glint := posmod(k, int(bd.glint_every)) == 0
+				var side := 1.0 if k % 2 == 0 else -1.0
+				var base := Vector3(0.0, side * v * float(bd.root_k), -s)
+				out.append(VoxelShape.cube(base, v * float(bd.spine_k), steel, 0.0, float(bd.bevel), float(bd.sheen)))
+				var tip := Vector3(0.0, side * v * float(bd.tip_k), -minf(s + v * float(bd.lean), L))
+				out.append(VoxelShape.cube(tip, v, edge if glint else gold, float(bd.glint_e if glint else bd.energy), float(bd.edge_bevel)))
 		"tongues":
 			# fire: tongues licking off the stream, orange bodies (white only in the core rod), red tips (bible 2.2)
 			var v := float(vm[int(bd.voxel)])
@@ -1562,7 +1578,8 @@ func _contact_draw(_eye: Vector3, drain: float) -> Array:
 	var kf := float(dat("vfx.beam.flower_k")) * float(cd.get("k", 1.0)) * hero_k * thin
 	var ks := float(cd.get("k", 1.0)) * hero_k * thin
 	if live:
-		var age_f := (t - float(reach_f) / FPS) * FPS
+		# Contact latches at the simulation frame, sometimes just ahead of the render clock.
+		var age_f := maxf(0.0, (t - float(reach_f) / FPS) * FPS)
 		var cyc := float(cd.cycle_f)
 		var env_d: Dictionary = dat("vfx.beam.flower_env")
 		if cd.has("spiral"):

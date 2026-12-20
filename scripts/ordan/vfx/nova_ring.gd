@@ -16,6 +16,7 @@ extends RefCounted
 ## Fades are by size (cubes shrink away; C4) and by energy for the emissive (C1: energy x f^2): nothing pops.
 
 const FPS := 60.0
+const BladeForms := preload("res://scripts/ordan/vfx/blade_forms.gd")
 
 
 static func cfg(school: String) -> Dictionary:
@@ -218,6 +219,10 @@ static func draw(pl: Dictionary, a: float) -> Array:
 	_slam(out, pl, a)
 	if u < 1.0:
 		match String(pl.school):
+			"blades":
+				var B: Dictionary = pl.cfg
+				var n := (pl.segs as Array).size()
+				BladeForms.ring(out, Vector3.UP * float(B.waist_m), R, n, a * float(B.turns_s) / FPS, false, 1.0 - u, pl.pal)
 			"fire":
 				_fire(out, seen, pl, R, a, u, rs)
 			"water":

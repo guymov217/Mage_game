@@ -26,6 +26,8 @@ var school2 := ""                  # a mixture's second school (trail and second
 var form := "bolt"
 var size := 1
 var charge := 1.0
+const MixedLook = preload("res://scripts/ordan/vfx/mixed_fx.gd")
+var _mix_spec: SpellSpec
 var variant := ""
 var surface := "stone"
 var from := Vector3.ZERO
@@ -125,6 +127,7 @@ func setup(d: VfxDirector, id_: int, o: Dictionary) -> void:
 	var cr: Array = VfxData.arr("vfx.charge.range")
 	charge = clampf(float(o.get("charge", 1.0)), float(cr[0]), float(cr[1]))
 	variant = String(o.get("variant", ""))
+	_mix_spec = o.get("mix_spec")
 	surface = String(o.get("surface", "stone"))
 	from = o.get("from", Vector3(0, 1.4, 0))
 	to = o.get("to", from + Vector3(0, 0, -12))
@@ -501,7 +504,9 @@ func _update_orb(eye: Vector3) -> void:
 	if step != _last_step:
 		_last_step = step
 		var r := VfxSeed.rng(id, "orb_step", step)
-		_orb.set_cubes(VoxelShape.body(school, orb_m, "orb", r, pal))
+		var cells := VoxelShape.body(school, orb_m, "orb", r, pal)
+		MixedLook.mark(cells, _mix_spec, orb_m, step, pal)
+		_orb.set_cubes(cells)
 	var sc := _orb_scale()
 	var formed := t * FPS >= float(form_frames)
 	var since := maxf(0.0, t - _t_formed)
@@ -592,6 +597,8 @@ func _bolt_frame(k: int) -> void:
 			impact_f = 1 << 30   # (in play the executor's body strikes: strike() / spent())
 		else:
 			_solid_bolt()
+			if piece != null and has_meta("mixed_cast"):
+				get_meta("mixed_cast").bind_piece(piece)
 		if piece != null:
 			# (a thrown stone or shard is matter, not energy: its trail is a dull ribbon of dust or frost, its light a
 			# small glow; bible: matter shaded, energy glows. Never a hot streak along its path)
@@ -649,6 +656,10 @@ func _bolt_frame(k: int) -> void:
 ## chunk stops dead and drops, the flakes lodge); ice's a shard (its tip lodges, the rest snaps off); water's a blob (it
 ## splashes). The piece is drawn by this effect while it flies, by SolidDraw once it has struck.
 func _solid_bolt() -> void:
+	if school == "telekinesis" and has_meta("mixed_cast"):
+		var objects: Variant = load("res://scripts/spells/mix_objects.gd")
+		if objects.launch(self):
+			return
 	var sp: Variant = SolidLink.live()
 	var B := VfxData.dict("vfx.form.bolt.solid")
 	# A mixture still has one missile. Its primary school owns contact and its secondary colours the trail and impact.
@@ -721,6 +732,11 @@ func _on_bolt_piece(p: Variant, info: Dictionary) -> void:
 	if again:
 		return
 	solid_hit = info
+	if has_meta("mixed_cast") and is_instance_valid(get_meta("mixed_cast")):
+		get_meta("mixed_cast").impact(p, info)
+		if school == "earth" and not bool(info.get("ward", false)):
+			var objects: Variant = load("res://scripts/spells/mix_objects.gd")
+			objects.rethrow(self, info)
 	var at: Vector3 = info.at
 	var n: Vector3 = info.normal
 	var body := bool(info.body)
@@ -1321,6 +1337,7 @@ func _continuous(_dt: float, eye: Vector3) -> void:
 			var bc := VoxelShape.body(school, body_m, "travel", VfxSeed.rng(id, "body", step), pal) if piece == null else _solid_cubes(step)
 			if variant == "perfect":
 				bc.append_array(_pin_line(bc))
+			MixedLook.mark(bc, _mix_spec, body_m, step, pal)
 			_body.set_cubes(bc)
 		var b := _basis_fwd(aim)
 		if school == "earth":

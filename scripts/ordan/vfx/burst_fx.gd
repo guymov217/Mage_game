@@ -27,6 +27,7 @@ extends RefCounted
 
 const FPS := 60.0                   # (the effect clock: frames at 60 fps, bible 4; equal to vfx.fps_ref, the suite checks)
 const DATA := "res://data/vfx_burst.json"
+const BladeForms := preload("res://scripts/ordan/vfx/blade_forms.gd")
 const SCHOOLS := ["fire", "water", "earth", "air", "ice", "telekinesis"]
 
 static var _table: Dictionary = {}
@@ -231,6 +232,9 @@ static func make_plan(sc: String, p: Dictionary, seed_: int) -> Dictionary:
 	var v := float(p.v)
 	var out := {"end": end_frame(p)}
 	match sc:
+		"blades":
+			p.L = minf(L, Tuning.f("blades.burst_reach_m"))
+			out["count"] = int(Tuning.f("blades.burst_blades"))
 		"fire":
 			var F := dict("burst.fire")
 			var n := int(_per_size(F.tongues, p))
@@ -424,10 +428,20 @@ static func cone_cubes(sc: String, a: float, p: Dictionary, pl: Dictionary, seed
 			return _ice(a, p, pl, seed_, pal)
 		"telekinesis":
 			return _tk(a, p, pl, seed_, pal)
-		# TODO(blades): the Blades school is not in the toolkit on this base (no school data, palette or bolt yet), so it
-		# has no Burst. When it lands: a fan of thin edge-lit slashes from the wand tip (a "blades" plan + data block
-		# burst.blades, its own _blades() here), cutting what stands in the cone, no light, and its row in the lab's matrix
-		# (the lab already shows a "pending lookdev" row and end card for it).
+		"blades":
+			var B := dict("burst.blades")
+			var n := int(pl.count)
+			var L := front(a, p)
+			var out := []
+			for i in n:
+				var th := float(p.half) * _spread(i, n)
+				var axis := dir(th, 0.0)
+				var bank := float(B.bank) * (-1.0 if i % 2 else 1.0)
+				var across := axis.cross(Vector3.UP).rotated(axis, bank)
+				var glint := fposmod(a * float(B.sweep) + float(i), float(B.cycle)) - 1.0
+				var w := 2.0 * L * sin(float(p.half) / float(n)) * float(B.span)
+				BladeForms.crescent(out, axis * L, across, axis, w, glint, envelope(a, p), pal)
+			return out
 	return []
 
 
@@ -1188,7 +1202,7 @@ func _release() -> void:
 		fx.add_child(distort)
 		fx._part(distort, "call", distort.life, {"fn": _draw_distort})
 	_secondaries()
-	if not is_spark():
+	if not is_spark() and school != "blades":
 		var li: Dictionary = VfxData.school(school, "light")
 		var bl := dict("burst.light")
 		var mult := float(((bl.per_school as Dictionary).get(school, bl) as Dictionary).get("mult", bl.mult))
@@ -1270,6 +1284,10 @@ func _contacts() -> void:
 		var rel := at - tip
 		var d := rel.dot(aim)
 		var flat := Vector3(rel.x, 0.0, rel.z)
+		if school == "blades":
+			d = flat.length() if d > 0.0 else d
+			if d > float(P.L):
+				return
 		var ang := rad_to_deg(flat.angle_to(aim)) if flat.length() > 0.0 else 0.0
 		if d <= 0.0 or d > float(P.L) + float(H.reach_slack_m) or ang > rad_to_deg(float(P.half)) + float(H.angle_slack_deg):
 			return
@@ -1319,6 +1337,8 @@ func _hits(a: float) -> void:
 		hits += 1
 		fx._cue("impact", at)
 		var sc := "impact_" + String(c.surface)
+		if school == "blades" and String(c.surface) == "body":
+			sc = "impact_blades_body"
 		if fx.director.cues.cues.has(sc):
 			fx._cue(sc, at)
 		if String(c.surface) == "body":
@@ -1503,7 +1523,12 @@ func _spawn_pieces() -> void:
 		o["caster"] = caster
 		o["owner_id"] = fx.id
 		o["on_contact"] = _on_piece
-		pieces.append(sp.spawn(o))
+		var piece: Variant = sp.spawn(o)
+		pieces.append(piece)
+		# The droplet, shard and gravel paths deliver their own physical blows.
+		# All these carriers share the same reaction and control ledger.
+		if is_instance_valid(piece) and fx.has_meta("mixed_cast"):
+			piece.set_meta("mix", fx.get_meta("mixed_cast"))
 
 
 ## How far along the cone a piece may reach: the nearest wizard in the cone (within `side_rad` past its edge; not the
@@ -1563,6 +1588,8 @@ func _true_aim(at: Vector3, vel: Vector3, caster: Variant) -> Vector3:
 ## momentum, the victim's kick, the sound, the school's body burst at that point); the first landings of chunks and shards
 ## on the floor raise the plan's dust and shatter puffs (burst.<school>.land_dust_max / shatter_max).
 func _on_piece(p: Variant, info: Dictionary) -> void:
+	if p.has_meta("mix") and is_instance_valid(p.get_meta("mix")):
+		p.get_meta("mix").burst_contact(p, info)
 	if fx == null or not is_instance_valid(fx) or fx.done:
 		return
 	var at: Vector3 = info.at

@@ -1,6 +1,5 @@
 {
  "_about": "The BEAM form's numbers (docs/style/spell_vfx_bible.md 4.3, 6.11; DESIGN \"הסיומים: קרן\"), the same shape as data/vfx.json ({value, doc} or {value, impl: true}). Read by BeamFx (scripts/ordan/vfx/beam_fx.gd) with BeamFx.dat(). Frames are at 60 fps. Numbers the spell itself owns (beam.follow_deg_per_s, spell.radius_m.beam, spell.duration_s.beam, spell.size_radius) are read from data/tuning.json, never copied; the shared beam beats (vfx.form.beam.frames, flower_every_s) from data/vfx.json.",
- "_todo_blades": "TODO Blades (the 7th MVP school, being designed): no beam look yet. The VFX toolkit (data/vfx.json palette, HeroFx, the school's light/decal) has no Blades entry on this branch, so vfx.beam.school.blades cannot be built; when the toolkit gains it, add vfx.beam.school.blades here (its look from the Blades design and lookdev, not invented here) and Blades to vfx.mvp_schools.",
  "vfx.beam.strike_mps": {
   "value": 120.0,
   "doc": "bible 4.3 Strike: the beam front shoots out at 120 m/s (12 m in 6 frames)"
@@ -849,6 +848,7 @@
   "doc": "bible 4.3 earth = a stream of grit and pebbles in a tight line, the contact grinds (sparks of stone, dust); 2.2 earth: shaded blocks bound by glowing seams, 90-degree stepped tumble, dust darker than the moonlit stone. Under the lightness limits in section 2.3, pebble saturation multiplies the local palette saturation before lighting, preserving ochre at 12 m. A turn of the pebble moves its gold seam to the next edge of the trailing face. Each cell stays one small voxel wide.",
   "impl": true
  },
+ "vfx.beam.school.blades": {"value": {"flow_mps": 4.6, "flow_step": 0, "sheath": {"on": false}, "stream": [], "residue": [], "rod": {"on": true, "width_k": 0.56, "c_in": "core", "c_out": "accent", "energy": 0.85, "energy_strike": 1.36, "centre_k": 1.16, "matter": 0, "dash": 1, "jitter": 0}, "body": {"kind": "teeth", "pitch_m": 0.22, "voxel": 1, "lean": 0.6, "glint_every": 6, "root_k": 0.72, "tip_k": 1.52, "spine_k": 1.1, "bevel": 0.3, "sheen": 0.7, "glint_e": 1.4, "energy": 0.58, "edge_bevel": 0.15}, "contact": {"k": 0.6, "cycle_f": 12, "phases": 1, "decal_k": 0.62}}, "doc": "Blades beam. A thin, continuous cutting plane, moving steel saw teeth and a small repeated incision on contact.", "impl": true},
  "vfx.beam.school.air": {
   "value": {
    "flow_mps": 16.0,

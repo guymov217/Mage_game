@@ -29,9 +29,6 @@ const SCHOOLS := ["fire", "water", "earth", "air", "ice", "telekinesis"]
 const BREAKABLE := "res://scripts/game/breakable.gd"
 ## (the game's old soft-sprite dust, which a Breakable throws when struck: the wall's own voxel dust replaces it, bible 1.2)
 const GAME_FX := "res://scripts/game/fx.gd"
-# TODO(blades): the Blades school is not in the toolkit on this base (no school data, palette or bolt yet), so it has
-# no wall. When it lands: a fence of standing edge-lit blades (thin S-voxel slats, no light) that cuts what crosses it
-# and breaks into falling blades; a "blades" branch in draw(), its data block wall.blades and a row in the lab.
 
 ## Seed salts (named, so two decals or two drops of one wall never share a variant).
 const SALT_DECAL := 10
@@ -301,6 +298,9 @@ func _land() -> void:
 	if light > 0:
 		fx.director.lights.release(light)
 	light_e = float(li.energy) * fx.light_k * f("wall.light_k")
+	if school == "blades":
+		light = -1
+		return
 	light = fx.director.lights.request("travel", fx.pal.color(school, "light"), light_e, float(li.range),
 		_light_rest(), {"flicker_hz": float(li.flicker_hz), "flicker_amp": float(li.flicker_amp)})
 	if school == "air":
@@ -541,6 +541,41 @@ func crossing(a: Vector3, b: Vector3) -> Dictionary:
 	return {"at": origin + basis * lp, "n": basis.z * signf(la.z), "inside": absf(lp.x) <= float(P.L) * 0.5 + pad and lp.y >= -pad and lp.y <= float(P.H) + pad, "local": lp}
 
 
+## A blade curtain is not cover. Use the visible height, even during the rise.
+## For moving bodies test their swept plane crossing. Callers tracking overlap
+## directly may use blade_contact with a body radius and their own contact latch.
+func blade_crossing(a: Vector3, b: Vector3, kind: String) -> Dictionary:
+	if school != "blades" or break_f >= 0 or rows <= 0:
+		return {}
+	var c := crossing(a, b)
+	if c.is_empty() or not bool(c.inside):
+		return {}
+	return _blade_response(c, kind, 0.0)
+
+
+func blade_contact(at: Vector3, kind: String, pad := 0.0) -> Dictionary:
+	if school != "blades" or break_f >= 0 or rows <= 0:
+		return {}
+	var lp := basis.inverse() * (at - origin)
+	if absf(lp.z) > face_half() + pad:
+		return {}
+	var normal := basis.z if lp.z >= 0.0 else -basis.z
+	return _blade_response({"at": at, "n": normal, "inside": true, "local": lp}, kind, pad)
+
+
+func _blade_response(c: Dictionary, kind: String, pad: float) -> Dictionary:
+	var lp: Vector3 = c.local
+	if absf(lp.x) > float(P.L) * 0.5 + pad or lp.y < -pad or lp.y > float(rows) * float(P.v) + pad:
+		return {}
+	var stop := kind in ["ice", "summon", "wood", "corpse"]
+	if not stop and kind != "body" and kind != "water":
+		return {}
+	c["cut"] = kind != "water"
+	c["stop"] = stop
+	c["impulse_k"] = float(dict("wall.blades").water_k) if kind == "water" else (0.0 if stop else 1.0)
+	return c
+
+
 ## How far the struck face stands from the wall's middle plane (earth and ice: their art's half thickness at the foot).
 func face_half() -> float:
 	if school == "earth" or school == "ice":
@@ -556,6 +591,10 @@ func face_half() -> float:
 func watch(m: SpellFx) -> void:
 	var c := crossing(m.from, m.to)
 	if c.is_empty() or not bool(c.inside):
+		return
+	if school == "blades":
+		if m.school in ["water", "ice"]:
+			missiles.append({"fx": m, "done": false, "c": c})
 		return
 	if school in ["water", "earth", "ice"]:
 		m.stop_at(c.at, c.n, "stone" if school == "earth" else "none", dresser(), dress_light_k(school))
@@ -624,6 +663,17 @@ func _watch_missiles() -> void:
 			continue
 		e.done = true
 		if break_f >= 0 or rows <= 0 or (e.c.local as Vector3).y > float(rows) * float(P.v):
+			continue
+		if school == "blades":
+			var cut := blade_crossing(m.from, m.to, m.school)
+			if cut.is_empty():
+				continue
+			hit(at, m.J, m.school, m.aim)
+			if bool(cut.stop):
+				m.hand_over()
+			else:
+				m.J *= float(cut.impulse_k)
+				fx._spawn("water.impact", "spray", at, m.aim, fx.mult * 0.5, "")
 			continue
 		hit(at, m.J, m.school, m.aim)
 		match school:
@@ -1101,6 +1151,8 @@ static func draw(sc: String, p: Dictionary, S: Dictionary, pal: VfxPalette = nul
 	if pal == null:
 		pal = VfxPalette.get_default()
 	match sc:
+		"blades":
+			return _blade_curtain(p, S, pal)
 		"fire":
 			return _fire_d(p, S, pal)
 		"water":
@@ -1114,6 +1166,40 @@ static func draw(sc: String, p: Dictionary, S: Dictionary, pal: VfxPalette = nul
 		"telekinesis":
 			return _tk_d(p, S, pal)
 	return {"body": [], "over": [], "skirt": []}
+
+
+## A row of counter-rotating upright steel blades. The edge, inlay and spine
+## alternate in depth so the slats remain readable from either side.
+static func _blade_curtain(p: Dictionary, S: Dictionary, pal: VfxPalette) -> Dictionary:
+	var B := dict("wall.blades")
+	var out := []
+	var result := {"body": out, "over": [], "skirt": []}
+	var fall := _break_u(p, S)
+	var h := float(S.rows) * float(p.v) * (1.0 - fall * fall)
+	if h <= 0.0:
+		return result
+	var n := maxi(3, roundi(float(p.L) / float(B.pitch_m)))
+	var pitch := float(p.L) / float(n)
+	var v := float(p.vm)
+	var count := ceili(h / v)
+	var steel := pal.color("blades", "matter")
+	var gold := pal.color("blades", "core")
+	var edge := pal.color("blades", "edge")
+	for i in n:
+		var x := (float(i) + 0.5) * pitch - float(p.L) * 0.5
+		var t := float(S.t) * float(B.turns_s) * (1.0 if i % 2 == 0 else -1.0)
+		var th := TAU * (t + float(B.phase) * float(i))
+		var side := Vector3(cos(th), 0.0, sin(th))
+		var glint := roundi(fposmod(2.0 * t + float(i) * float(B.flash_step), 1.0) * float(count))
+		for j in count:
+			var u := (float(j) + 0.5) / float(count)
+			var spine := Vector3(x, h * u, 0.0) + side * (float(B.bow_m) * (4.0 * u * (1.0 - u) - 0.5))
+			var tip := spine + side * v
+			var flash := j == glint
+			var scale := 1.0 - fall
+			out.append(VoxelShape.cube(spine, v * float(B.spine_k) * scale, steel, 0.0, float(B.bevel), float(B.sheen)))
+			out.append(VoxelShape.cube(tip, v * scale * (float(B.flash_k) if flash else 1.0), edge if flash else gold, float(B.flash_e if flash else B.energy) * scale, float(B.edge_bevel)))
+	return result
 
 
 static func _break_u(p: Dictionary, S: Dictionary) -> float:

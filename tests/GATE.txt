@@ -174,3 +174,6 @@ test_wizard_maker
 test_ordan_hub
 test_ordan_sound
 test_ordan_score
+# Ordered spells. Real bot gestures and physical object contact.
+test_duel_mixtures
+test_mix_objects

@@ -679,7 +679,7 @@ func _wall(field: Dictionary) -> void:
 	var root: Node3D = field.visual
 	var axis: Vector3 = field.axis
 	root.rotation.y = atan2(axis.x, axis.z)
-	var solid := spec.subject in SOLID or spec.form == "raise"
+	var solid := (spec.subject in SOLID and spec.subject != "blades") or spec.form == "raise"
 	var panels := maxi(1, roundi(2.0 * spec.radius_m / SEGMENT.x))
 	field.reach = 0.5 * panels * SEGMENT.x
 	if solid:

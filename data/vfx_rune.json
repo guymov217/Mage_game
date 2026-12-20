@@ -366,7 +366,7 @@
   "impl": true
  },
  "rune.burst_at_feet": {
-  "value": ["fire", "water", "telekinesis", "earth", "ice", "air"],
+  "value": ["fire", "water", "telekinesis", "earth", "ice", "air", "blades"],
   "doc": "bible 4.5 / DESIGN \u05d4\u05e8\u05d5\u05e0\u05d5\u05ea: \u05db\u05dc \u05e8\u05d5\u05e0\u05d4 \u05d0\u05d7\u05e8\u05ea (the look matches the mechanic): in play (RuneTrap.attach_fx) these schools' bursts rise under the stepper's feet inside the circle, not at the glyph's centre: the pillar climbs his robe, the geyser lifts him on its column, the lens lifts what stands on it. Fix round 2 (findings 18, 20): earth's spikes now erupt round his feet (they erupted behind him, at the glyph's centre) and ice's crown stands on his feet, its crust closing round them (it stood at the centre while he stood rooted at the rim); only air's gust stays on the glyph and pushes out from its centre Fix round 5 (the critic: air's gust rose at the glyph's centre, away from the man it threw): air rises under his feet too; RuneTrap moves the burst to the trigger foot (record.trip_foot), the man's feet in the circle.",
   "impl": true
  },
@@ -1391,6 +1391,8 @@
   "doc": "bible 2.2 earth: chunks of every size thrown and falling fast (g -12, 90 deg steps), and the grey dust that hugs the floor (shaded, darker than moonlit stone)",
   "impl": true
  },
+ "rune.blades": {"value": {"count": 8, "rise": 5, "close": 9, "sink": 7, "shin_m": 0.31, "closed_m": 0.25, "turns": 0.65}, "doc": "Inward-facing slats rise from the carved circle, turn and pinch the shins. Only the opening scales with the rune.", "impl": true},
+ "rune.recipe.blades.burst": {"value": [{"amount": 6, "life": 0.18, "extents": [0.27, 0.02, 0.27], "spread": 28, "speed": [1.6, 3], "gravity": [0, -3, 0], "stretch": 0.022, "colors": ["core", "edge"], "energy": 0.88, "mix": [1, 0, 0], "world_up": true, "direction": [0, 1, 0]}], "doc": "A few loose sparks as the slats leave the floor.", "impl": true},
  "rune.recipe.air.burst": {
   "value": [
    {

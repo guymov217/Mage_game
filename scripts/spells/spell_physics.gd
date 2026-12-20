@@ -895,7 +895,7 @@ static func beam_contact(from: Vector3, to: Vector3, caster: Fighter = null) -> 
 ## One beam window: F x window of momentum through the law at the stream's contact; a wizard takes one blow (HitQueue, the
 ## cast's own entry), a Breakable accumulates until J_MIN then is struck once, a prop takes the impulse. Returns the law's
 ## record (or {}): its J, kind, mirror axis and the steady spray along it.
-static func beam_window(cast: int, school: String, F: float, window_s: float, speed: float, c: Dictionary, acc: Dictionary, can_sever := false, charge_k := 1.0) -> Dictionary:
+static func beam_window(cast: int, school: String, F: float, window_s: float, speed: float, c: Dictionary, acc: Dictionary, can_sever := false, charge_k := 1.0, mix: Variant = null) -> Dictionary:
 	if c.is_empty():
 		return {}
 	var cls := SpellContact.class_of(school)
@@ -913,6 +913,8 @@ static func beam_window(cast: int, school: String, F: float, window_s: float, sp
 		return {}
 	var J := law.J
 	var rec := {"J": J.length(), "kind": law.kind, "axis": law.axis, "at": c.at, "n": c.n, "v_out": law.v_out}
+	if is_instance_valid(mix) and not is_instance_valid(target):
+		mix.surface(c.at, c.n, col, J.length())
 	var f: Fighter = c.fighter
 	if f != null and is_instance_valid(f) and c.part != null and is_instance_valid(c.part):
 		var ev := HitEvent.new()
@@ -928,8 +930,12 @@ static func beam_window(cast: int, school: String, F: float, window_s: float, sp
 		ev.wet = float(el.get("wet", 0.0))
 		ev.charge_e = float(el.get("charge", 0.0))
 		ev.can_sever = can_sever
+		var direction := J.normalized()
+		if is_instance_valid(mix):
+			direction = mix.prepare(ev, f, c.part, c.at, direction, J.length())
+			ev.velocity = direction * speed
 		if HitQueue.current != null and is_instance_valid(HitQueue.current):
-			HitQueue.current.push(ev, f, c.part, J.length(), c.at, cast, J.normalized())
+			HitQueue.current.push(ev, f, c.part, J.length(), c.at, cast, direction)
 		rec["body"] = true
 	elif col is Breakable:
 		var key := (col as Breakable).get_instance_id()

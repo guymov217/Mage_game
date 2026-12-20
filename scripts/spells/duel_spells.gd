@@ -18,6 +18,8 @@ extends Node
 ## any duel stage that lists its `wizards` (the Courtyard; a probe's stage, tests/spell_look_wired_film.gd); its `casting`
 ## (a Caster), when it has one, is connected.
 
+const SpellMix = preload("res://scripts/spells/spell_mix.gd")
+
 static var current: DuelSpells
 
 var court: Node3D                    # the duel stage: its `wizards` (Wizard), its `casting` (Caster) if any
@@ -75,6 +77,13 @@ func execute(ev: CastEvent) -> SpellFx:
 		if b != null:
 			b.strike(ev.tip, -ev.aim_dir, "none")
 		return b
+	var mix: Variant = null
+	var profile := SpellMix.profile(s)
+	if not profile.is_empty() and s.form in SpellPresenter.FORMS_FX:
+		mix = SpellMix.new()
+		add_child(mix)
+		mix.begin(ev, profile)
+		base["mix_cast"] = mix
 	match s.form:
 		"bolt":
 			var first: SpellFx = null
@@ -91,7 +100,7 @@ func execute(ev: CastEvent) -> SpellFx:
 			var cs := []
 			for f: Fighter in foes_of(ev.caster):
 				var foe: Fighter = f
-				var hit := func(_fx: SpellFx, at: Vector3, n: Vector3, J: float) -> void: _area(ev, foe, ev.tip, at, -n, J, s.radius_m)
+				var hit := func(_fx: SpellFx, at: Vector3, n: Vector3, J: float) -> void: _area(ev, foe, ev.tip, at, -n, J, s.radius_m, mix)
 				cs.append({"at": foe.torso.global_position, "surface": "body", "on_hit": hit})
 			o["contacts"] = cs
 			return SpellPresenter.play(d, "burst", o)
@@ -113,7 +122,7 @@ func execute(ev: CastEvent) -> SpellFx:
 				return {"hit": true, "point": c.at, "normal": c.n, "surface": SpellPresenter.surface_of(c.collider), "collider": c.collider}
 			var tick := func(fx: SpellFx, _at: Vector3, _n: Vector3, _J: float) -> void:
 				if not last.is_empty():
-					SpellPhysics.beam_window(fx.id, s.subject, flux, SpellContact.t("beam_agg_s"), speed, last, acc, false, s.charge)
+					SpellPhysics.beam_window(fx.id, s.subject, flux, SpellContact.t("beam_agg_s"), speed, last, acc, false, s.charge, mix)
 			var o := SpellPresenter.opts_of(s, ev.tip, ev.lock_point, base)
 			o.merge({"hold_s": s.duration_s, "held_fn": ev.held_fn, "aim_fn": aim_fn, "contact_fn": contact_fn, "on_impact": tick})
 			if ev.caster != null:
@@ -123,7 +132,13 @@ func execute(ev: CastEvent) -> SpellFx:
 			var at := Vector3(ev.lock_point.x, 0.0, ev.lock_point.z)
 			var o := SpellPresenter.opts_of(s, ev.tip, at, base)
 			o["meta"] = {"wall_hold_s": s.duration_s, "wall_preview": false}
-			return SpellPresenter.play(d, "wall", o)
+			var fx := SpellPresenter.play(d, "wall", o)
+			if s.subject == "blades" and fx != null:
+				var curtain := preload("res://scripts/spells/blade_wall.gd").new()
+				curtain.ev = ev
+				curtain.fx = fx
+				add_child(curtain)
+			return fx
 		"nova":
 			var feet := Vector3(me.torso.global_position.x, 0.0, me.torso.global_position.z) if me != null else Vector3(ev.tip.x, 0.0, ev.tip.z)
 			var reach := VfxData.f("vfx.play.body_radius_m")
@@ -139,7 +154,7 @@ func execute(ev: CastEvent) -> SpellFx:
 			var on_hit := func(_fx: SpellFx, tgt: Dictionary, at: Vector3, n: Vector3, J: float) -> void:
 				var foe: Fighter = by.get(String(tgt.name))
 				if foe != null and is_instance_valid(foe):
-					_area(ev, foe, centre, at, -n, J, s.radius_m)
+					_area(ev, foe, centre, at, -n, J, s.radius_m, mix)
 			var o := SpellPresenter.opts_of(s, ev.tip, ev.tip + ev.aim_dir, base)
 			o.merge({"origin": feet, "targets": tg, "on_hit": on_hit})
 			return SpellPresenter.play(d, "nova", o)
@@ -155,6 +170,8 @@ func execute(ev: CastEvent) -> SpellFx:
 			if not RuneTrap.row_of(s.subject).is_empty():   # (a school with no rune of its own in data/runes.json: the look only)
 				trap = RuneTrap.carve(court, s.subject, at, s.size_class, s.power, me, aim, s.perfect)
 			if trap != null and fx != null:
+				if mix != null:
+					trap.set_meta("mixed_cast", mix)
 				trap.attach_fx(fx)
 			return fx
 	# (raise, imbue, mark, tether, orbit: TODO(new-forms VFX work) through SpellPresenter.form_hooks; their mechanics are
@@ -166,7 +183,7 @@ func execute(ev: CastEvent) -> SpellFx:
 
 ## An area blow (Burst, Nova) on `foe` at `at`, its centre `centre`: HitQueue.push_area (Knockback.on_blast throws him from
 ## the centre; every part in the radius takes its share).
-func _area(ev: CastEvent, foe: Fighter, centre: Vector3, at: Vector3, dir: Vector3, J: float, radius: float) -> void:
+func _area(ev: CastEvent, foe: Fighter, centre: Vector3, at: Vector3, dir: Vector3, J: float, radius: float, mix: Variant = null) -> void:
 	var hq := HitQueue.current
 	if hq == null or not is_instance_valid(hq) or J <= 0.0 or not is_instance_valid(foe):
 		return
@@ -194,6 +211,10 @@ func _area(ev: CastEvent, foe: Fighter, centre: Vector3, at: Vector3, dir: Vecto
 	h.wet = s.wet
 	h.charge_e = s.charge_e
 	h.time = ev.time
+	if is_instance_valid(mix):
+		if float(SpellPhysics.blast_share(centre, foe, ev.caster.f if ev.caster != null else null).share) <= 0.0:
+			return
+		mix.prepare(h, foe, foe.torso, at, dir, J)
 	hq.push_area(h, foe)
 
 

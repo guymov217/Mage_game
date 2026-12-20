@@ -57,6 +57,7 @@
       "trail_du": 0.12,
       "trail_shrink": 0.3,
       "layers": {
+        "blades": [["accent", 0.0], ["core", 0.9], ["edge", 1.6]],
         "fire": [
           [
             "accent",
@@ -397,6 +398,8 @@
     },
     "doc": "bible 4.2 earth = a spray of grit and 3-6 L chunks skidding along the floor; 2.2 Earth: inert mass, chunks of L voxels (chunk_vox: M for the small cone and the spark, L from medium up) 3x3 small, 4x4 medium and great (a great cone's L-voxel chunks are already 0.4 m; corners and 2 cells missing; 3 deep for the 800-voxel budget): dark shaded blocks with two glowing seams crossing round them (a ring of seam cells) and the seam core showing in the gaps (dark squares, bright lines between: the seams keep >= 8% of the silhouette at L* >= 85 for the whole flight, 1.3), slammed down and forward (they land 40-55% down the cone 6-9 frames after the release), then skid low and flat through the cone in 90 deg steps, slowing to rest 75-98% down it 14-22 frames later (by about N+31); g -12; the seams flash once as they land, glow dimmer while skidding and die at rest, then the chunks crumble top row first (N+34..N+50); a grey dust puff hugging the floor along the cone at the release (recipe); the stepped crack fan on the floor (the decal: seam-hot lines that cool to black cracks over 0.35 s, branching at +-45 deg, 8 s, melting over its last 2 s)"
   },
+  "burst.blades": {"value": {"span": 0.73, "bank": 0.34, "sweep": 0.35, "cycle": 4.0}, "doc": "Blades fan. Span, bank and glint travel of the three cuts. Reach and count come from blades.burst_*.", "impl": true},
+  "burst.recipe.blades": {"value": [{"amount": 6, "life": 0.18, "extents": [0.04, 0.025, 0.04], "spread": 28, "speed": [1.6, 3], "gravity": [0, -3, 0], "stretch": 0.022, "colors": ["core", "edge"], "energy": 0.88, "mix": [1, 0, 0]}], "doc": "Steel flecks at the foot of the three crescents.", "impl": true},
   "burst.air": {
     "value": {
       "rings": 3,
@@ -564,6 +567,7 @@
   },
   "burst.wounds": {
     "value": {
+      "blades": {"kind": "cut", "J_k": 0.5, "area": false, "overlays": ["cut"]},
       "fire": {
         "kind": "burn",
         "J_k": 0.6,

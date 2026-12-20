@@ -14,8 +14,7 @@ extends RefCounted
 ##                    effect makes no SolidPieces body, no SpellPhysics law and no Breakable, and draws where it is told.
 ##   draw_only false  the effect IS the physical spell (the duel: SpellFx's SolidPieces/EnergyBody bolt, the burst's
 ##                    pieces and shares, the beam windows, the wall's Breakables and media; docs/tech/spell_physics.md).
-## Schools with no look of their own are drawn as the nearest MVP school's matter (vfx.play.stand_in): Blades uses its own crescent for Bolts
-## and borrows ice for forms with no dedicated blade effect yet, never the old cube.
+## All seven launch schools have native looks. Other schools use vfx.play.stand_in.
 ## Forms with no look yet go through form_hooks (TODO(new-forms VFX work): RaiseFx, ImbueFx, MarkFx, TetherFx, OrbitFx set
 ## SpellPresenter.form_hooks[form] = Callable(d: VfxDirector, o: Dictionary) -> SpellFx). Until then: Imbue wears the
 ## school's aura on the caster (NovaFx aura: the school's idle on the robe, ImbueFx's own idle); Raise draws the executor's
@@ -25,7 +24,7 @@ extends RefCounted
 
 const FORMS_FX := ["bolt", "burst", "beam", "wall", "nova", "rune"]
 const UNBUILT := ["raise", "imbue", "mark", "tether", "orbit"]
-const CURTAIN := ["fire", "water", "air", "telekinesis"]   # (Wall: drawn by WallFx; earth and ice are Breakables)
+const CURTAIN := ["fire", "water", "air", "telekinesis", "blades"]   # (Wall: drawn by WallFx; earth and ice are Breakables)
 const LOG_KEEP := 64
 
 ## form -> Callable(d: VfxDirector, o: Dictionary) -> SpellFx (or null): the forms with no FX yet plug in here.
@@ -48,21 +47,14 @@ static func director(holder: Node) -> VfxDirector:
 	return d
 
 
-## The school the toolkit draws `school` with: itself (an MVP look), or its stand-in (vfx.play.stand_in: the blades by name,
-## every other school by its physics class).
+## The school the toolkit draws `school` with: itself (an MVP look), or its stand-in (vfx.play.stand_in: by name or physics class).
 static func fx_school(school: String) -> String:
-	if school in (VfxData.arr("vfx.mvp_schools") as Array):
+	if school in VfxData.arr("vfx.bolt_schools"):
 		return school
 	var si: Dictionary = VfxData.dict("vfx.play.stand_in")
 	if si.has(school):
 		return String(si[school])
 	return String(si.get(SpellContact.class_of(school), "fire"))
-
-
-static func _school_for(school: String, form: String) -> String:
-	if form == "bolt" and school in VfxData.arr("vfx.bolt_schools"):
-		return school
-	return fx_school(school)
 
 
 ## The cast's variant (bible 3.3): backfire, crumble, perfect, a mixture's second school, or "".
@@ -82,15 +74,17 @@ static func variant_of(spec: SpellSpec) -> String:
 static func _mix_school(spec: SpellSpec) -> String:
 	if spec.payload == "" or spec.payload == spec.subject:
 		return ""
-	var second := _school_for(spec.payload, spec.form)
-	return second if second != _school_for(spec.subject, spec.form) else ""
+	var second := fx_school(spec.payload)
+	return second if second != fx_school(spec.subject) else ""
 
 
 ## The options every form takes from a SpellSpec (school drawn, size, charge, variant, the grammar's own momentum as J),
 ## the wand tip `from`, the aim point `to`, and `extra` on top (ride, draw_only, threat, view, surface, contacts...).
 static func opts_of(spec: SpellSpec, from: Vector3, to: Vector3, extra := {}) -> Dictionary:
-	var o := {"school": _school_for(spec.subject, spec.form), "size": clampi(spec.size_class, 0, 2), "charge": spec.charge, "variant": variant_of(spec),
+	var o := {"school": fx_school(spec.subject), "size": clampi(spec.size_class, 0, 2), "charge": spec.charge, "variant": variant_of(spec),
 		"from": from, "to": to, "surface": "none", "J": float(Grammar.extras(spec).get("momentum", 0.0)), "spell_school": spec.subject}
+	if spec.form == "bolt" and spec.payload != "":
+		o["mix_spec"] = spec
 	# Perfect keeps its ring and pin-line without erasing a mixed Bolt's second trail.
 	if spec.form == "bolt" and o.variant == "perfect":
 		o["school2"] = _mix_school(spec)
@@ -129,6 +123,12 @@ static func play(d: VfxDirector, form: String, o: Dictionary) -> SpellFx:
 			if fx == null:
 				kind = "none"
 	if fx != null:
+		if is_instance_valid(oo.get("mix_cast")):
+			var mc: Node = oo.mix_cast
+			fx.set_meta("mixed_cast", mc)
+			mc.set("cast_id", fx.id)
+			if form == "wall":
+				mc.set("wall_ref", fx)
 		if oo.has("contacts"):
 			fx.set_meta("burst_contacts", oo.contacts)   # (BurstFx reads them on its release frame)
 		fx.set_meta("spell_school", String(oo.get("spell_school", oo.get("school", ""))))

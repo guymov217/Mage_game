@@ -615,6 +615,15 @@ func _burst() -> void:
 
 
 ## One body in the circle takes the rune.
+## Runes and mixed spells share one control immunity clock.
+static func claim_control(f: Fighter, seconds: float) -> bool:
+	var fid := f.get_instance_id()
+	if seconds <= 0 or float(_cc_until.get(fid, -1.0)) > clock():
+		return false
+	_cc_until[fid] = clock() + seconds + Tuning.f("defense.cc_immunity_s")
+	return true
+
+
 func _strike(f: Fighter) -> Dictionary:
 	var kn: Dictionary = row.knock
 	var ally := caster != null and (f == caster or f.team == caster.team)
@@ -643,10 +652,9 @@ func _strike(f: Fighter) -> Dictionary:
 		if String(sdef.get("on", "")) == "floor":
 			continue   # (the floor's: earth's standing spikes, _floor_effects)
 		if cls == "control":
-			if float(_cc_until.get(f.get_instance_id(), -1.0)) > clock():
-				continue   # (immune: a control a moment ago)
 			s = minf(s, Tuning.f("rune.control_max_s"))
-			_cc_until[f.get_instance_id()] = clock() + s + Tuning.f("defense.cc_immunity_s")
+			if not claim_control(f, s):
+				continue
 			hold_s = s
 		if id == "airborne":
 			_airborne.append({"f": f, "seen": false, "t": 0.0})
@@ -661,6 +669,10 @@ func _strike(f: Fighter) -> Dictionary:
 				if is_instance_valid(q) and not q.severed:
 					Matter.current.wet_part(q, 1.0)   # (soaked = wet through: Matter's wet, what lightning and frost read)
 	# Its push (docs/tech/knockback.md 2.10), once its blows have landed on the legs where they stood.
+	if has_meta("mixed_cast") and is_instance_valid(get_meta("mixed_cast")):
+		var legs := shins_of(f)
+		if not legs.is_empty():
+			get_meta("mixed_cast").note(f, legs[0], foot_point(f), Vector3.UP, absf(P), hold_s == 0.0 and not warded)
 	rec["when"] = String(spec.get("when", "burst"))
 	if hold_s > 0.0:
 		rec["hold_s"] = hold_s
@@ -816,6 +828,8 @@ func _blows(f: Fighter, dmg_k: float, evs: Array = []) -> int:
 		if row.get("mechanic", "") == "frost_root":
 			ev.set_meta("depth_k", Tuning.f("rune.frost_depth_k"))   # (surface frost: the stab shatters the outer voxels only,
 			ev.set_meta("wsz", Tuning.f("rune.frost_wsz"))           # in small chips; ice's alone, keyed on its mechanic)
+		if has_meta("mixed_cast") and is_instance_valid(get_meta("mixed_cast")):
+			get_meta("mixed_cast").prepare(ev, f, sh, ev.point, way, J)
 		_vox_style(ev, J)
 		ev.caster_id = caster.slot if caster != null else -1
 		Knockback.own_push[ev.get_instance_id()] = true
