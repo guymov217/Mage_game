@@ -433,7 +433,10 @@ func _front_out() -> void:
 ## Nova: the caster's ring goes out over the floor and throws each wizard in it once, away from him, by its share; the one
 ## behind a stone screen takes the few rays that pass it; the caster stands.
 func _seg_nova() -> void:
+	var pick := OS.get_environment("SCHOOLS")
 	for school: String in ["fire", "air"]:
+		if pick != "" and not (pick.split(",") as Array).has(school):
+			continue
 		_clear_stage()
 		cam.fov = 58.0
 		cam.position = Vector3(LANE_X + SIDE_D, 3.1, AT.z - 0.2)
