@@ -55,8 +55,8 @@ one point and hop. It is not a crystal golem and has no face: the big **face** f
 | glass_sheen | `#c9d0d6` | body |
 | glint | `#d3dade` | body |
 | core_glass | `#5f7a72` | body |
-| frame | `#a98652` | body |
-| frame_light | `#d9bd84` | body |
+| frame | `#6e6a78` | body (dark pewter) |
+| frame_light | `#d0e4f0` | body (the accent, cold edge glint) |
 | crack | `#c9d0d6` | body |
 | frost | `#b9c0c4` | body |
 | soot | `#2a2420` | body |
@@ -64,23 +64,23 @@ one point and hop. It is not a crystal golem and has no face: the big **face** f
 
 ## 2. Body plan and rig
 
-9 kg. The core is the root (it takes the hop impulses); six facets hang on stiff hinges (kp 90-140) and four splinters on soft
+138 kg (revision 1, 11.5: cells x density; was 9 kg). The core is the root (it takes the pivot torques); six facets hang on stiff hinges (kp 90-140) and four splinters on soft
 springs. Every facet has a silvered back layer and solid glass body; the core is thick green-grey glass.
 
 | part | mass kg | joint | matter (to the core) | sever / break |
 | --- | --- | --- | --- | --- |
-| **core** | 2.6 | root (was 'violet'); hop impulses act here | solid thick glass, green-grey edge colour inside (#5f7a72) | cracks (web) at 60% then shatters at 35%: death |
-| **face** | 2.2 | hinge y +-0.5 to core, kp 90 (was 'blue'): the big mirror it aims | mirror: silvered back layer (1 voxel, #4b5868), glass body | cracks, then breaks off (a split facet becomes a splinter actor if over 120 cells) |
-| **west** | 0.9 | hinge y +-0.5, kp 90 | as face | as face |
-| **east** | 0.8 | hinge y +-0.5, kp 90 | as face | as face |
-| **lower** | 0.8 | hinge y +-0.3, kp 140: the foot point | as face | losing it makes it hop lopsided (hop length x0.6) |
-| **crown** | 0.5 | hinge y +-0.5, kp 90 | as face | as face |
-| **rear_spike** | 0.7 | hinge y +-0.4, kp 90 | as face | as face |
-| **splinters** | 0.6 | 4 small bodies (0.15 kg) on soft springs: the ammunition of the splinter spray | glass | spent by the spray; any hit knocks one off |
+| **core** | 43.0 | root (was 'violet'); hop impulses act here | solid thick glass, green-grey edge colour inside (#5f7a72) | cracks (web) at 60% then shatters at 35%: death |
+| **face** | 31.1 | hinge y +-0.5 to core, kp 90 (was 'blue'): the big mirror it aims | mirror: silvered back layer (1 voxel, #4b5868), glass body | cracks, then breaks off (a split facet becomes a splinter actor if over 120 cells) |
+| **west** | 15.6 | hinge y +-0.5, kp 90 | as face | as face |
+| **east** | 13.8 | hinge y +-0.5, kp 90 | as face | as face |
+| **lower** | 13.1 | hinge y +-0.3, kp 140: the foot point | as face | losing it makes it hop lopsided (hop length x0.6) |
+| **crown** | 9.0 | hinge y +-0.5, kp 90 | as face | as face |
+| **rear_spike** | 11.4 | hinge y +-0.4, kp 90 | as face | as face |
+| **splinters** | 1.2 | 4 small bodies (0.15 kg) on soft springs: the ammunition of the splinter spray | glass | spent by the spray; any hit knocks one off |
 
 **Breaking:** glass cracks before it breaks: a hit leaves a crack web (1 / 2 / 3 rings by tier); a facet under 60% of its
 cells is cracked, under 35% it breaks off. A kinetic hit that splits off a facet of 120 cells or more makes a **splinter
-actor** (1.2 kg; reflects only; dies to any blunt hit); at most 4 actors come from one shard. **Remains:** real glass pieces
+actor** (4.1 kg; reflects only; dies to any blunt hit); at most 4 actors come from one shard. **Remains:** real glass pieces
 (cap 40, sleeping, glinting, ringing when stepped on), glittering dust after resonance, a slumped blob after melting.
 
 ## 3. Animation set
@@ -88,7 +88,7 @@ actor** (1.2 kg; reflects only; dies to any blunt hit); at most 4 actors come fr
 | state | duration s | driven by | keys (time: pose) | secondary motion and variation |
 | --- | --- | --- | --- | --- |
 | **idle** | 1.5 / 3 | keyed rest + procedural: the core turns +-0.2 rad as if looking around; facets breathe +-0.05 rad out of phase | 0 s rest; 1.2 s turn to the nearest light | a glint runs across one facet every 1.5-3 s (seeded); variation: 1 in 3 idles it 'preens', tilting each facet in turn |
-| **hop** | 1 | keyed + physics: gather (0.15 s), impulse 2.4 m/s up and 1 m forward at the core, splay in the air, land on the lower point (contact), settle | 0 s rest; 0.15 s gather; 0.2 s impulse; 0.55 s splay; 0.75 s land: lower point contact; 1 s rest | glass clink at landing; splinters jiggle on their springs; IK: the lower point plants on the floor contact (it does not slide) |
+| **pivot_step** (was hop) | 0.9 | physics: a torque topples it from its foot point onto the next facet tip (0.6 m) and a PD catch stands it on its point; always one floor contact, never airborne | 0 s rest; 0.15 s gather; 0.2 s impulse; 0.55 s splay; 0.75 s land: lower point contact; 1 s rest | glass clink at landing; splinters jiggle on their springs; IK: the lower point plants on the floor contact (it does not slide) |
 | **turn** | 0.4 | a hop in place with yaw: tumbles about the lower point up to 1.57 rad |  | facets sweep reflections across the floor |
 | **alert** | 0.3 | keyed | 0 s rest; 0.15 s face turns to the drawing wizard; 0.3 s a ring of glint runs round all facet edges | high clean ring |
 | **align** | 0.25 | the face (or the facet nearest the threat line) rotates so its normal bisects the caster and the reflection target |  | the aligned facet's edge lights up bright (the 'it will reflect' tell) |
@@ -125,10 +125,10 @@ facet against the floor and a righting torque (0.6 s). A throw into a wall at 6 
 
 | attack | telegraph (what the player reads) | range and area | timing | damage | push tier | counters | cooldown s | draw-then-aim | tiers |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| **reflect** | 0.3 s: the aligned facet's edge lights up bright and it holds still: you see it face you; it aligns only after reading your charged spell (read_delay_s) and takes 0.25 s to turn | 30 m; the reflected beam along the mirror law (angle in = angle out) from the struck point | active while the beam lasts s, recover 0.3 s | the caster's own beam at 70% power along the reflection; a cracked facet splits it into 3 beams at 30% in a 25 degree cone | as_spell (the reflected beam's own push, x0.7) | missiles instead of beams; come from the side (it turns at 0.25 s); fire while it is mid-hop (it cannot align in the air); frost the facet; a portal; earth or sound | 0 | it reads the charged spell at the wand tip like a human foe (colour and form) after read_delay_s, then turns; firing faster than read_delay_s + 0.25 s beats it | all |
-| **glint_flash** | 0.4 s: the facets close into a dish and a white-gold point grows in front of it | 10 m; a 4 degree cone at the target's head | active 0.1 s, recover 0.5 s | dazzle: the victim's view of the world (not the HUD) washes 60% white for 1.0 s, fading; no harm, no push. Needs a light source within 6 m (torch, lantern, a light spell); in the dark it cannot flash | none | Ward; Wall; turn away; shadow on it (dull); fight it away from lights | 6 | the glyph in progress keeps going (the recognizer does not change); the dazzle hides the foe's trail for 1 s, so you read him worse | all |
-| **splinter_spray** | 0.45 s: it rears back and three splinters lift off its body and tremble | 1.7 / 6 m; 3 glass splinters in an 8 degree fan at 16 m/s | active 0.1 s, recover 0.5 s | each splinter is solid glass (0.04 kg): stab J 0.64, cuts cloth and skin and LODGES (glints on the robe) until it falls after 4 s; it spends one of its 4 splinter bodies per volley | rock | sidestep; Ward; Wall; a hit during the rear (stagger) | 4 | a lodged splinter in the wand hand adds 0.004 tremor; a rock push does not cancel the stroke | all |
-| **edge_rake** | 0.35 s: the facets turn edge-out and it spins up with a rising ring | 1.5 m; spinning lunge, 0.6 m radius of edges | active 0.3 s, recover 0.5 s | body contact of the facet edges: cut J 12, cut depth up to 1.5 cm (robe first, then skin) | rock | step back 1.5 m; Wall; an earth Bolt during the spin-up | 3 | a cut on the wand forearm makes the arm flinch: stroke tremor 0.02 for 0.3 s (as the crane's dive) | all |
+| **reflect** | 0.3 s + the flood: the facet turns (align_s, at least 0.25 s) and its edge lights in a cold line; then it floods with YOUR beam's colour for 0.3 s before anything comes back | 30 m; the reflected beam along the mirror law (angle in = angle out) from the struck point | active as long as the beam is held after the flood, recover 0.3 s | only Beams and area light come back: the caster's beam at 70% along the mirror law after the 0.3 s flood, mid-hold while it is held; Bolts glance off by the mirror law and scatter (never aimed back) and crack the glass | as_spell | missiles instead of beams; come from the side (it turns at 0.25 s); fire while it is mid-hop (it cannot align in the air); frost the facet; a portal; earth or sound | 0 | it reads the charged spell at the wand tip like a human foe (colour and form) after read_delay_s, then turns; firing faster than read_delay_s + 0.25 s beats it | all |
+| **glint_flash** | 0.4 s: the facets close into a dish and a white-gold point grows in front of it | 10 m; a 4 degree cone at the target's head | active 0.1 s, recover 0.5 s | dazzle: a 0.1 s ramp to a 45% white wash of his view (not the HUD), fading over 0.9 s; 3 s dazzle immunity per victim (no stacking from several shards); accessibility mode: a darkened vignette; needs a light within 6 m (break the lantern) | none | Ward; Wall; turn away; shadow on it (dull); fight it away from lights | 6 | the glyph in progress keeps going (the recognizer does not change); the dazzle hides the foe's trail for 1 s, so you read him worse | all |
+| **splinter_spray** | 0.45 s: it rears back and three splinters lift off its body and tremble | 1.7 / 6 m; 3 glass splinters in an 8 degree fan at 16 m/s | active 0.1 s, recover 0.5 s | 3 glass splinters (0.21 kg each, 3.4 N s: rock) that cut and LODGE until they fall after 4 s; 6 splinter bodies, 3 per volley, refilled from a cracked facet | rock | sidestep; Ward; Wall; a hit during the rear (stagger) | 4 | a lodged splinter in the wand hand adds 0.004 tremor; a rock push does not cancel the stroke | all |
+| **edge_rake** | 0.35 s: the facets turn edge-out and it spins up with a rising ring | 1.5 m; spinning lunge, 0.6 m radius of edges | active 0.3 s, recover 0.5 s | the face facet's edge sweeps him: 31 kg at 3 m/s, glancing (20%) = 18.7 N s, a rock; cut up to 1.5 cm (robe first) | rock | step back 1.5 m; Wall; an earth Bolt during the spin-up | 3 | a cut on the wand forearm makes the arm flinch: stroke tremor 0.02 for 0.3 s (as the crane's dive) | all |
 
 ## 5. Mechanic and school reactions
 
@@ -142,7 +142,7 @@ a shot from the side or a shot while it hops beats it. Missiles are never reflec
 | **fire** | hot | Energy: a fire Beam is REFLECTED by an aligned facet (see reflect). A fire Bolt is a missile: it hits, scorches the glass (soot film: that facet reflects at 50% for 6 s) and cracks it by heat. Fire held on it for 3 s heats the glass red: it sags and loses its facets' alignment (cannot reflect while hot, 5 s) (soot_s 6, melt_s 3, hot_s 5) | yes: 3 s held fire melts it (death: slumped glass) |
 | **water** | wet | Water fills the cracks and beads on the glass: a wet facet scatters a reflected beam into a 25 degree cone (weaker, 3 beams at 30% each). Hot glass hit by water cracks at once (thermal shock: every cracked facet breaks) (wet_s 6, scatter_deg 25, scatter_share 0.3) | only with heat (thermal shock) |
 | **earth** | cracked | DESIGN: earth shatters it. A stone is solid: the struck facet breaks (cracks if over 60% cells left, else shatters) and 40% of the force reaches the facets around it (crack web). A medium stone Bolt on the core shatters the whole shard; stone splinters lodge between facets (neighbour_share 0.4) | yes: a medium stone Bolt on the core, or two on facets |
-| **air** | - | Light (9 kg on a point): an air push of stagger tier tips it over mid-hop. Air blades only scratch glass | only by throwing it into a wall (impact 6 m/s shatters) |
+| **air** | - | Heavy (138 kg): a medium air Bolt only rocks it (0.90 m/s), a great charged one knocks it down; mid-pivot a stagger-tier push topples it. Air blades only scratch glass | only by throwing it into a wall (impact 6 m/s shatters) |
 | **ice** | frosted | Frost on glass: the struck facets frost white-grey for 4 s and do not reflect (frosted glass); the frost is the answer for beams. Frozen glass is more brittle: blunt hits break it x1.5 (frost_s 4, brittle_k 1.5) | no |
 | **lightning** | - | Glass insulates: lightning neither chains into it nor is reflected unless it is a Beam (a lightning Beam reflects like any energy beam). It pits the surface (2 cells) | only by wear |
 | **telekinesis** | gripped | Grips it whole (it cannot hop or turn facets: no reflect while held). A throw into a wall at 6 m/s or more shatters it; squeeze cracks the core in 1.2 s (squeeze_s 1.2) | yes: thrown or squeezed |
@@ -162,7 +162,7 @@ a shot from the side or a shot while it hops beats it. Missiles are never reflec
 | **illusion** | - | Decoys are light: it reflects a decoy's fake trail back (harmless) and wastes its glint on it | no |
 | **sound** | resonating | DESIGN: sound shatters it. Resonance: a sound Bolt or Burst within 4 m sets the glass ringing (0.4 s of rising whine, the facets blur), then the whole shard bursts to glittering dust; a sound Nova shatters every shard within 4 m (resonance_m 4, resonance_s 0.4) | yes: one sound hit within 4 m |
 | **nature** | bound | Vines bind it (cannot hop 3 s); thorns scratch (bind_s 3) | no |
-| **light** | charged | Light is always reflected by an aligned facet (any form). Light that strikes an unaligned facet charges it: the next glint flash comes 50% sooner. The trap of chapter 3's light (charge_k 0.5) | no |
+| **light** | charged | A light Beam, Burst or Nova is returned by an aligned facet after the flood; a light Bolt glances by the mirror law and is not returned. Light that strikes an unaligned facet charges it: the next glint flash comes 50% sooner. The trap of chapter 3's light (charge_k 0.5) | no |
 | **animation** | - | Animated objects are foes; it edge-rakes them | no |
 | **beasts** | - | Summoned creatures are foes; a glyph moth that lands on it is reflected-burned by its glint | no |
 | **chaos** | - | A random school at 150%: as that school; a chaos Beam is reflected if its school would be | as that school |
@@ -198,15 +198,15 @@ a shot from the side or a shot while it hops beats it. Missiles are never reflec
 
 |  | trials | easy | normal | hard |
 | --- | --- | --- | --- | --- |
-| telegraph_k | 1.2 | 1.15 | 1 | 0.85 |
-| cooldown_k | 1.3 | 1.25 | 1 | 0.8 |
+| telegraph_k | 1.3 | 1.15 | 1 | 0.9 |
+| cooldown_k | 1.5 | 1.25 | 1 | 0.8 |
 | damage_k | 0.6 | 0.7 | 1 | 1.25 |
 | count_k | 1 | 0.75 | 1 | 1.25 |
 | read_delay_s | 0.45 | 0.45 | 0.35 | 0.3 |
 | toughness_k | 1 | 0.8 | 1 | 1.2 |
 | aggression | 0.5 | 0.5 | 0.75 | 1 |
 | moves | reflect, spray | reflect, spray, rake | all | all; chains reflections |
-| align_s | 0.4 | 0.35 | 0.25 | 0.2 |
+| align_s | 0.4 | 0.35 | 0.3 | 0.25 |
 
 ## 7. Where it appears
 
@@ -218,9 +218,9 @@ a shot from the side or a shot while it hops beats it. Missiles are never reflec
 | --- | --- | --- |
 | 3 | 1 / 1 / 2 | anti-beam: punishes beam spam |
 | 4 | 1 / 2 / 2 | with foldlings |
-| 6 | 2 / 2 / 3 | with root lurkers (snared wizards cannot angle) |
-| 8 | 2 / 3 / 4 | reflection chains round the star grains |
-| 9 | 2 / 3 / 3 | screen for the rune snakes |
+| 6 | 1 / 1 / 1 | with root lurkers (snared wizards cannot angle) |
+| 8 | 2 / 2 / 2 | reflection chains round the star grains |
+| 9 | 2 / 2 / 2 | screen for the rune snakes |
 
 - **Deathmatch:** eligible (weight 1.0); hops out of a broken window or mirror. It reflects everyone's beams alike.
 - **Beasts school:** not a summon.
@@ -230,7 +230,7 @@ a shot from the side or a shot while it hops beats it. Missiles are never reflec
 | cue | source | what it sounds like (L1 game-crisp) |
 | --- | --- | --- |
 | **hop_land** | CC0 glass clink (wine glass tap) + small stone tick | short bright clink, one note per landing |
-| **idle_glint** | synth: two sine partials at a glass ratio, 0.1 s, very quiet | tiny shimmer under the visual glint (not tuned to a scale) |
+| **idle_glint** | CC0 glass tick recording, stylized L1 | a tiny dry tick under the visual glint (revision 1: no tuned partials) |
 | **align** | CC0 glass slide on glass | a short rising squeak |
 | **reflect** | the beam's own sound, band-passed and delayed 20 ms | the beam's voice coming back thinner |
 | **glint** | CC0 glass ring (struck), stylized | a bright 'ting' on release |
@@ -283,3 +283,120 @@ a shot from the side or a shot while it hops beats it. Missiles are never reflec
   The generic ice `strike` within 1.7 m goes.
 - Cracks: crack-web rings by tier, cracked facets reflect weaker and scatter. Wear kills (35% core), not only earth/sound.
 - Palette: neutral silver-grey glass; the only colour is a held reflection.
+
+## 11. Revision 1: answers to the critique of 20 Dec
+
+The shared rules are in [ch1to4_shared.md](ch1to4_shared.md); this section applies them to this body and answers every
+finding (11.7). Where this section and sections 1-10 differ, this section wins.
+
+### 11.1 Knockback calibrated against real spell momentum (finding 1)
+
+The shard is now 138 kg of glass (11.5), so spells move it the way they move a heavy thing: a small or medium fire Bolt rocks it (and cracks it: missiles are never reflected), the heavy schools' medium Bolts stagger it, great Bolts knock it down, and only great charged water or earth Bolts can throw it hard enough to shatter on a wall. Earth still breaks it by its own reaction (cracks and shatters), so the lesson does not depend on walls.
+
+Body M = 138.0 kg, take_k = 1.0. dv = soft_cap(take_k x push_mult x 2.0 x J x school_k / M) (shared 1).
+
+| Bolt | J (N s) | school_k | push_mult | dv (m/s) | tier |
+| --- | --- | --- | --- | --- | --- |
+| small fire bolt | 12.6 | 1.15 | 1.0 | 0.21 | rock |
+| medium fire bolt | 31.0 | 1.15 | 1.0 | 0.52 | rock |
+| great fire bolt | 138.0 | 1.15 | 1.0 | 2.3 | knockdown |
+| small water bolt | 25.2 | 1.75 | 1.0 | 0.64 | stagger |
+| medium water bolt | 62.1 | 1.75 | 1.0 | 1.58 | stagger |
+| great water bolt | 276.4 | 1.75 | 1.0 | 6.03 | fly |
+| small earth bolt | 35.3 | 1.45 | 1.0 | 0.74 | stagger |
+| medium earth bolt | 86.9 | 1.45 | 1.0 | 1.83 | stagger |
+| great earth bolt | 386.4 | 1.45 | 1.0 | 6.42 | fly |
+| small air bolt | 10.1 | 2.5 | 1.0 | 0.37 | rock |
+| medium air bolt | 24.8 | 2.5 | 1.0 | 0.9 | stagger |
+| great air bolt | 110.4 | 2.5 | 1.0 | 4.0 | knockdown |
+| small ice bolt | 20.2 | 1.15 | 1.0 | 0.34 | rock |
+| medium ice bolt | 49.7 | 1.15 | 1.0 | 0.83 | stagger |
+| great ice bolt | 221.2 | 1.15 | 1.0 | 3.69 | knockdown |
+
+### 11.2 Every hit reads (Guy, 20 Dec)
+
+Within 0.1 s: the tier's push, at least 6 cells lost at the point as real pieces, the matter flash, a hurt sound by
+tier and the school's state. The smallest flinch that must read from 12 m: 0.04 m or 0.14 rad of the struck part.
+
+| tier | what the player sees |
+| --- | --- |
+| rock | the whole cluster rocks 2-6 cm on its foot, the struck facet snaps back 0.25 rad and rings, a crack web (1 ring) at the exact point, 6+ glass chips fly away, a bright flash runs along the crack |
+| stagger | it wobbles on its point and takes a stumbling pivot step; the telegraph is lost; 2 crack rings |
+| knockdown | it topples onto its side, facets clatter (each contact over 4 m/s cracks one ring), it pushes up on a facet and stands (0.6 s) |
+| fly | only from great charged pushes: it slides and tumbles; into a wall at 6 m/s it shatters |
+
+### 11.3 Its blows on a wizard, from momentum (finding 13)
+
+| attack | class | blow (moving mass x speed x share, or force x time) | J (N s) | dv on 59.3 kg (m/s) | tier |
+| --- | --- | --- | --- | --- | --- |
+| reflect | ranged | a real spell: the caster's own beam returned at 70%: it pushes by that beam's momentum x0.7 | - | - | as_spell |
+| glint_flash | ranged | no contact: light only: no matter touches him | 0 | 0 | none |
+| splinter_spray | ranged | 0.21 kg x 16.0 m/s x 1.0: one 6-cell glass splinter; it lodges | 3.36 | 0.11 | rock |
+| edge_rake | melee | 31.1 kg x 3.0 m/s x 0.2: the face facet's edge, glancing: it cuts and slides past | 18.66 | 0.63 | rock |
+
+
+
+### 11.4 Off-camera rule, disruption budget and the four VFX beats (findings 2, 3, 19)
+
+| attack | from outside the frozen drawing camera | disrupts |
+| --- | --- | --- |
+| reflect | in view only: the AI starts it only from inside the target's view while he draws | none (it returns the caster's own spell) |
+| glint_flash | in view only: the AI starts it only from inside the target's view while he draws | view (one view effect at a time; 3 s dazzle immunity) |
+| splinter_spray | in view only: the AI starts it only from inside the target's view while he draws | tremor 0.004 |
+| edge_rake | in view only: the AI starts it only from inside the target's view while he draws | tremor 0.02 |
+
+| attack | anticipation | release | impact | dissipation | greyscale / colour-blind / 12 m |
+| --- | --- | --- | --- | --- | --- |
+| reflect | read + align (0.55-0.75 s): the facet turns to the caster, its edge lights in a cold #d0e4f0 line | flood 0.3 s: the facet fills with the caster's own beam colour from the struck point outward, the cracks glowing first | return: the reflected beam leaves along the mirror law at 70% width; a cracked facet fans it into three | cut +0.1 s: the facet drains to grey in 0.2 s, a little heat shimmer and a tick of cooling glass | the flood is the brightest thing on the shard / the flood is the caster's own colour: he knows it by the fill shape, not the hue / a 0.9 m facet filling from a point |
+| glint_flash | 0-0.4 s: the facets close into a dish; a cold white point grows 0 -> 0.12 m at the focus, the lantern's light visibly bends into it | 0.4 s: a narrow cone of light (4 degrees) at his head | 0.4-0.5 s: the 0.1 s ramp to a 45% wash of his view (vignette in accessibility mode) | 0.5-1.4 s: the wash fades; the dish opens; the lantern flickers | the growing point is the brightest pixel in the yard / white: value only / a 0.12 m point growing in a dish silhouette |
+| splinter_spray | 0-0.45 s: it rears back, three splinters lift off and tremble, pointing at him (aim lines of glint) | 0.45 s: three ticks: splinters fly in an 8 degree fan with thin glint streaks | 0.55 s: they bite cloth and skin: fibre puffs, a bead of blood, the splinter glinting in the robe | 0.55-4.5 s: lodged splinters glint as he moves, then drop and break into chips | glints are the lightest values / shape: three aimed points / three 1 px glints converging: weak at 12 m, so the rear-back silhouette carries it |
+| edge_rake | 0-0.35 s: the facets turn edge-out and it spins up on its foot, a rising ring, the cold edge line flashing round | 0.35 s: the spin sweeps: a ring of edge glints | 0.4 s: a slit in the robe, a thin cut, glass shriek and a few glass chips | 0.4-0.9 s: it wobbles to a stop on its point (vulnerable) | edge glints against dark glass / motion: the spin / a 1.3 m cluster spinning |
+
+### 11.5 Changes
+
+- **Mass (finding 14):** 138 kg from its cells (4000 cells of 2.4 cm glass at 2.5 g/cm3 after the facets are re-voxeled as
+  plates 3 cells thick with a solid core; the chapter-1 model's 9560 filled cells would be 331 kg). Parts: core 43.0, face
+  31.1, west 15.6, east 13.8, lower 13.1, crown 9.0, rear spike 11.4, splinters 6 x 0.21. A splinter actor is 4.1 kg.
+- **Calibration (finding 1):** take_k 1, tier_dv [0.6, 2.0, 4.5]; medium Bolts rock or stagger it; a wall shatters it only from
+  a great charged throw (6 m/s). Earth's own reaction (cracks, shatter) stays the answer.
+- **It no longer hops (finding 16):** it pivot-walks, toppling from its foot onto a facet tip and catching itself (0.6 m per
+  0.9 s step), never airborne. The old counter "fire while it hops" becomes "shoot while it pivots": mid-step it cannot align.
+  ("hop" in sections 2-10 now means one pivot step.)
+- **Reflection (finding 8):** align_s at least 0.25 on every tier (0.4 / 0.35 / 0.3 / 0.25); after it aligns, the facet floods
+  with the caster's colour for 0.3 s before anything returns, so the caster can cut his beam; a held beam is returned mid-hold
+  from the end of the flood. With main's EVERY SPELL IS PHYSICAL: Bolts glance off the glass by the global mirror law and
+  scatter, never aimed at the caster; the shard's own power is the coherent, aimed return of Beams and area light. The light
+  school row no longer says "any form": a light Bolt glances and charges the facet.
+- **Glint (finding 9):** 45% peak, 0.1 s ramp in, 3 s dazzle immunity per victim from any shard (no stacking or chaining with 4
+  shards), an accessibility mode (a darkened vignette instead of white), and "break the lantern" as a counter.
+- **Splinter ammo (finding 15):** 6 splinter bodies, 3 per volley, refilled from a cracked facet only.
+- **Edge rake (finding 13):** a heavy body's glancing edge: 18.7 N s, a rock.
+- **Reading the form (finding 22):** the charged orb at the wand tip shows only the school's colour and the size (DESIGN "צייר,
+  ואז כוון"); a human foe reads the form from the drawn glyph's ending, shown to him at 15% of the screen at 12 m. The shard
+  reads the same: the glyph's ending after read_delay_s, never the orb's hidden form. A visible form mark on the orb is
+  proposed to the VFX owners, not assumed.
+- **Sound (finding 18):** the idle glint is a CC0 glass tick recording (no tuned partials); the flood has its own CC0 squeal.
+- **Trial (finding 4):** chapter 3 lesson uses ice and earth (sound is chapter 8).
+- **Accent (finding 16):** cold edge glint `#d0e4f0`; the frame is dark pewter `#6e6a78` (no gold).
+
+### 11.6 Where it appears (finding 3)
+
+The section 7 wave table is the revised one (the group's share of the arena cap, shared 5).
+
+### 11.7 Findings answered
+
+| finding | answer |
+| --- | --- |
+| 1 light bodies | 138 kg, take_k 1, tier_dv [0.6, 2, 4.5], shatter at 6 m/s only from great charged throws |
+| 3 waves and disruptions | w6 hard 1, w8/w9 hard 2; the glint is the one view effect, 3 s immunity |
+| 4 trial schools | ice and earth only |
+| 8 reflection | align_s >= 0.25, 0.3 s flood the caster can cut, held beams mid-hold, Bolts glance by the mirror law, light row fixed |
+| 9 glint | 45%, 0.1 s ramp, 3 s immunity, vignette mode, break the lantern |
+| 13 push tiers | rake 18.7 N s rock; splinters 3.4 N s rock |
+| 14 mass | 138 kg from cells x density; hop impulses gone (pivot walk); tiers redone |
+| 15 ammo | 6 bodies, 3 per volley, refill from a cracked facet |
+| 16 sameness | pivot walk (no airborne phase); cold edge accent |
+| 18 sound | CC0 glass tick instead of sine partials |
+| 19 VFX | four beats per attack (11.4) |
+| 22 reading the form | it reads the glyph's ending (as a human foe can), not a form the orb does not show |
+| LOW | "active while the beam lasts s" fixed; trials differ from easy |
