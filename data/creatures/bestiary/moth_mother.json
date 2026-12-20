@@ -1,0 +1,1688 @@
+{
+ "_about": "Mother of Moths, chapter 6 boss (docs/bestiary/moth_mother.md; DESIGN \"הבסטיארי הקסום\": the bosses table and \"אם העש: העיצוב המפורט\"). The great reading-hall lantern, carried through the air by the moths that hatched in its flame. Its hunters eat any stroke that lasts too long; water through an opening douses the flame a step at a time, and each douse scatters part of the swarm. Every number is {value, doc, impl}. Checked by tests/data/test_bestiary_late_bosses.gd.",
+ "id": "moth_mother",
+ "design_section": "אם העש: העיצוב המפורט",
+ "doc": "הבסטיארי הקסום: אם העש",
+ "design_doc": "docs/bestiary/moth_mother.md",
+ "names": {
+  "one": "Mother of Moths"
+ },
+ "chapter": {
+  "value": 6,
+  "doc": "מבחני האקדמיה: הצד ה-PvE (פרק 6: עש סמלים, ואז אם העש)",
+  "impl": false
+ },
+ "disrupts": "the length of the stroke (long lines are eaten) and the held charge (light is food)",
+ "teaches": [
+  "short glyphs",
+  "chains with comma pauses",
+  "shadow imbue",
+  "water through an opening",
+  "fire at once"
+ ],
+ "look": {
+  "voxel_m": {
+   "value": 0.055,
+   "doc": "הבסטיארי הקסום: אם העש (docs/bestiary/moth_mother.md 1) (the built model's voxel)",
+   "impl": false
+  },
+  "size_m": {
+   "value": [
+    4.62,
+    5.005,
+    4.18
+   ],
+   "doc": "הבסטיארי הקסום: אם העש (docs/bestiary/moth_mother.md 1) (catalog size with the bearer moths spread; the lantern alone is 1.6 x 2.4 x 1.6 m)",
+   "impl": false
+  },
+  "read_12m_px_per_m": {
+   "value": 48.6,
+   "doc": "כללים לכל היצורים (48.6 פיקסלים למטר ב-900p)",
+   "impl": false
+  },
+  "read_min_px": {
+   "value": 10,
+   "doc": "כללים לכל היצורים (10 פיקסלים לפחות)",
+   "impl": false
+  },
+  "silhouette": "a tall six-sided reading lantern of dark brass and smoky glass with a peaked plum roof, hanging from a ring by four taut silk threads; at the top of each thread a great moth (0.9 m span) beats slowly, so the lantern hangs from four living kites; four more great moths circle low over the floor; the panes glow warm, and the flame inside rises and falls like breath",
+  "original": "not a fairy, a spirit or a giant insect queen: a lantern from the academy's night reading hall, fed by moths for so long that the moths that hatched in its wax grew big and now carry it; the 'mother' is the flame. Its moths are the glyph moths' grown kin (same wings and eyespots), so the player already knows what they do",
+  "palette": {
+   "brass": "#6a5a3a",
+   "brass_light": "#a88c58",
+   "roof": "#4a3a46",
+   "glass": "#5a5248",
+   "wax": "#8a7a6a",
+   "wing": "#8f7690",
+   "wing_pale": "#cdbca6",
+   "vein": "#4a3a4c",
+   "pane_glow": "#ffdcb8",
+   "fed_glow": "#ffddcc"
+  },
+  "palette_roles": {
+   "brass": "the lantern frame, aged brass",
+   "brass_light": "lit edges and the filigree",
+   "roof": "the peaked roof (dull plum lacquer)",
+   "glass": "the smoky panes when the flame is low (they glow from inside)",
+   "wax": "the wax heart and drips on the base grate",
+   "wing": "the great moths' wings (the glyph moths' wing, grown)",
+   "wing_pale": "wing margins and the silk threads",
+   "vein": "wing veins and bodies",
+   "pane_glow": "the lit panes and the flame's light on the frame (accent)",
+   "fed_glow": "the moths' eyespots when they hunt or burn (accent)"
+  },
+  "matter_keys": [
+   "brass",
+   "brass_light",
+   "roof",
+   "glass",
+   "wax",
+   "wing",
+   "wing_pale",
+   "vein"
+  ],
+  "accent_keys": [
+   "pane_glow",
+   "fed_glow"
+  ],
+  "accent_cover": {
+   "value": 0.14,
+   "doc": "הבסטיארי הקסום: אם העש (docs/bestiary/moth_mother.md 1) (four lit panes and the eight eyespots; the light falls with the flame stage: 0.14 / 0.1 / 0.08)",
+   "impl": true
+  },
+  "accent_lstar_min": {
+   "value": 82,
+   "doc": "הבסטיארי הקסום: אם העש (docs/bestiary/moth_mother.md 1)",
+   "impl": true
+  },
+  "matter_chroma_max": {
+   "value": 35,
+   "doc": "הבסטיארי הקסום: אם העש (docs/bestiary/moth_mother.md 1)",
+   "impl": true
+  },
+  "reserved_de_min": {
+   "value": 9.5,
+   "doc": "הבסטיארי הקסום: אם העש (docs/bestiary/moth_mother.md 1)",
+   "impl": true
+  },
+  "matter_de_min": {
+   "value": 6.0,
+   "doc": "הבסטיארי הקסום: אם העש (docs/bestiary/moth_mother.md 1) (CIEDE2000: matter never reads as a school colour or the Ward)",
+   "impl": true
+  },
+  "flame_rule": "the flame itself is drawn as light behind glass in pane_glow, never in the fire school's orange; fire school orange appears only on the fire Bolts it shoots and on burning moths"
+ },
+ "body": {
+  "inside": "never hollow: the lantern's frame is solid cast brass (2 cells thick) round a solid wax heart (3 x 4 x 3 cells) that holds the wick; the panes are solid glass; each great moth is its own body of wing membrane over a body of chitin, fat and moth-silk (a cut opens onto pale fat and silk); a crater in the frame opens onto bright fresh brass, a cut wing tears along its veins",
+  "mass_kg": {
+   "value": 85,
+   "doc": "הבסטיארי הקסום / בוסים (encounters.json) mass",
+   "impl": false
+  },
+  "parts": {
+   "lantern (root: frame, roof, finial, base grate)": {
+    "mass_kg": {
+     "value": 50,
+     "doc": "הבסטיארי הקסום: אם העש (docs/bestiary/moth_mother.md 2)",
+     "impl": true
+    },
+    "matter": "cast brass, lacquered roof",
+    "joint": null,
+    "sever": "cannot come off; it dents and cracks; at 75% of its cells lost the frame bursts (dead, the wear rule)"
+   },
+   "panes (6, two of them the flare shutter)": {
+    "mass_kg": {
+     "value": 8,
+     "doc": "הבסטיארי הקסום: אם העש (docs/bestiary/moth_mother.md 2) (each 1.33 kg)",
+     "impl": true
+    },
+    "matter": "smoky glass in brass beading",
+    "joint": {
+     "type": "fixed",
+     "parent": "lantern",
+     "axis": "-",
+     "limit_rad": {
+      "value": 0.0,
+      "doc": "הבסטיארי הקסום: אם העש (docs/bestiary/moth_mother.md 2)",
+      "impl": true
+     },
+     "kp": {
+      "value": 0,
+      "doc": "הבסטיארי הקסום: אם העש (docs/bestiary/moth_mother.md 2)",
+      "impl": true
+     },
+     "kd": {
+      "value": 0,
+      "doc": "הבסטיארי הקסום: אם העש (docs/bestiary/moth_mother.md 2)",
+      "impl": true
+     }
+    },
+    "sever": "a pane cracks at its first blunt, earth, ice or sound hit (or one water hit while the flame blazes: thermal shock) and breaks out at the second: an opening on that side for the rest of the fight"
+   },
+   "wax heart and wick": {
+    "mass_kg": {
+     "value": 5,
+     "doc": "הבסטיארי הקסום: אם העש (docs/bestiary/moth_mother.md 2)",
+     "impl": true
+    },
+    "matter": "wax, a braided silk wick",
+    "joint": {
+     "type": "fixed",
+     "parent": "lantern",
+     "axis": "-",
+     "limit_rad": {
+      "value": 0.0,
+      "doc": "הבסטיארי הקסום: אם העש (docs/bestiary/moth_mother.md 2)",
+      "impl": true
+     },
+     "kp": {
+      "value": 0,
+      "doc": "הבסטיארי הקסום: אם העש (docs/bestiary/moth_mother.md 2)",
+      "impl": true
+     },
+     "kd": {
+      "value": 0,
+      "doc": "הבסטיארי הקסום: אם העש (docs/bestiary/moth_mother.md 2)",
+      "impl": true
+     }
+    },
+    "sever": "cannot be reached except through an opening; it is the core and falls out when she is dead"
+   },
+   "handle ring and four silk threads": {
+    "mass_kg": {
+     "value": 2,
+     "doc": "הבסטיארי הקסום: אם העש (docs/bestiary/moth_mother.md 2)",
+     "impl": true
+    },
+    "matter": "brass ring, moth silk",
+    "joint": {
+     "type": "rope",
+     "parent": "lantern",
+     "axis": "-",
+     "limit_rad": {
+      "value": 1.3,
+      "doc": "הבסטיארי הקסום: אם העש (docs/bestiary/moth_mother.md 2) (a thread swings freely to 75 degrees)",
+      "impl": true
+     },
+     "kp": {
+      "value": 0,
+      "doc": "הבסטיארי הקסום: אם העש (docs/bestiary/moth_mother.md 2)",
+      "impl": true
+     },
+     "kd": {
+      "value": 0.4,
+      "doc": "הבסטיארי הקסום: אם העש (docs/bestiary/moth_mother.md 2)",
+      "impl": true
+     }
+    },
+    "sever": "each thread is cut by one blade or arcane hit, or burned through by 1 s of fire: its bearer flies free"
+   },
+   "bearer moths (4)": {
+    "mass_kg": {
+     "value": 10,
+     "doc": "הבסטיארי הקסום: אם העש (docs/bestiary/moth_mother.md 2) (each 2.5 kg)",
+     "impl": true
+    },
+    "matter": "wing membrane, chitin, fat, silk",
+    "joint": {
+     "type": "rope",
+     "parent": "handle ring and four silk threads",
+     "axis": "-",
+     "limit_rad": {
+      "value": 1.3,
+      "doc": "הבסטיארי הקסום: אם העש (docs/bestiary/moth_mother.md 2)",
+      "impl": true
+     },
+     "kp": {
+      "value": 0,
+      "doc": "הבסטיארי הקסום: אם העש (docs/bestiary/moth_mother.md 2)",
+      "impl": true
+     },
+     "kd": {
+      "value": 0.4,
+      "doc": "הבסטיארי הקסום: אם העש (docs/bestiary/moth_mother.md 2)",
+      "impl": true
+     }
+    },
+    "sever": "a wing tears off at 2 strikes (the moth falls); any medium hit kills it; each bearer carries a quarter of the lantern's weight"
+   },
+   "hunter moths (4)": {
+    "mass_kg": {
+     "value": 10,
+     "doc": "הבסטיארי הקסום: אם העש (docs/bestiary/moth_mother.md 2) (each 2.5 kg)",
+     "impl": true
+    },
+    "matter": "wing membrane, chitin, fat, silk",
+    "joint": {
+     "type": "free",
+     "how": "each flies on its own (a flight controller, gravity on, wing lift), leashed by the AI within 12 m of the lantern"
+    },
+    "sever": "a wing tears off at 2 strikes (it falls and flutters on the floor); any medium hit kills it"
+   }
+  },
+  "lift": {
+   "bearer_lift_n": {
+    "value": 208,
+    "doc": "הבסטיארי הקסום: אם העש (docs/bestiary/moth_mother.md 2) (85 kg x 9.8 / 4: four bearers hold her up)",
+    "impl": true
+   },
+   "height_m": {
+    "value": [
+     3.23,
+     2.6,
+     1.8,
+     0.0
+    ],
+    "doc": "הבסטיארי הקסום: אם העש (docs/bestiary/moth_mother.md 2) (hang height of the lantern's base with 4, 3, 2 and 0-1 bearers)",
+    "impl": true
+   },
+   "grounded_below": {
+    "value": 2,
+    "doc": "הבסטיארי הקסום: אם העש (docs/bestiary/moth_mother.md 2) (fewer bearers than this and she falls)",
+    "impl": true
+   }
+  },
+  "flame": {
+   "stages": {
+    "value": 3,
+    "doc": "הבסטיארי הקסום: אם העש (docs/bestiary/moth_mother.md 2) (blaze, flame, ember)",
+    "impl": true
+   },
+   "douse_water_hits": {
+    "value": 1,
+    "doc": "הבסטיארי הקסום: אם העש (docs/bestiary/moth_mother.md 2) (one water hit through an opening takes a stage)",
+    "impl": true
+   },
+   "douse_earth_hits": {
+    "value": 2,
+    "doc": "הבסטיארי הקסום: אם העש (docs/bestiary/moth_mother.md 2) (earth smothers: two through an opening take a stage)",
+    "impl": true
+   },
+   "douse_beam_s": {
+    "value": 0.6,
+    "doc": "הבסטיארי הקסום: אם העש (docs/bestiary/moth_mother.md 2) (a water Beam held on an opening)",
+    "impl": true
+   },
+   "fire_feeds": {
+    "value": 1,
+    "doc": "הבסטיארי הקסום: אם העש (docs/bestiary/moth_mother.md 2) (fire through an opening gives a stage back, up to blaze)",
+    "impl": true
+   }
+  },
+  "wear": {
+   "rule": "the flame has three stages and the fight is the flame: a douse (water through an opening) takes a stage; plain damage takes a stage at each 25% of the frame's cells lost, so the frame bursting at 75% is also the end (waves can win without the puzzle). Brass takes x0.5 from most hits and x0.8 from blunt matter; glass breaks by the pane rule; the moths die to any medium hit (12 N s), so the swarm can be thinned by anyone",
+   "frame_step_lost": {
+    "value": 0.25,
+    "doc": "הבסטיארי הקסום: אם העש (docs/bestiary/moth_mother.md 2)",
+    "impl": true
+   },
+   "frame_lost_dead": {
+    "value": 0.75,
+    "doc": "הבסטיארי הקסום: אם העש (docs/bestiary/moth_mother.md 2)",
+    "impl": true
+   },
+   "dmg_k": {
+    "value": 0.5,
+    "doc": "הבסטיארי הקסום: אם העש (docs/bestiary/moth_mother.md 2)",
+    "impl": true
+   },
+   "blunt_k": {
+    "value": 0.8,
+    "doc": "הבסטיארי הקסום: אם העש (docs/bestiary/moth_mother.md 2)",
+    "impl": true
+   },
+   "moth_kill_ns": {
+    "value": 12.0,
+    "doc": "הבסטיארי הקסום: אם העש (docs/bestiary/moth_mother.md 2)",
+    "impl": true
+   },
+   "pane_hits": {
+    "value": 2,
+    "doc": "הבסטיארי הקסום: אם העש (docs/bestiary/moth_mother.md 2)",
+    "impl": true
+   },
+   "hot_pane_water_cracks": {
+    "value": 1,
+    "doc": "הבסטיארי הקסום: אם העש (docs/bestiary/moth_mother.md 2)",
+    "impl": true
+   }
+  },
+  "poise": {
+   "rule": "hung from four flying threads, a push swings and drifts her: dv = 2 J / 85; a medium bolt (31 N s) swings the lantern 0.73 m/s and the bearers labour 1.5 s to steady it; a stagger-tier dv (1.0 m/s) cancels a flare in its tell; a knockdown-tier one (2.5 m/s) drops her 0.8 m and the bearers fight back up. A 2.5 kg moth is thrown by anything: a small bolt (12.6 N s) gives it 10 m/s and walls kill it"
+  },
+  "remains": {
+   "doused": "steam from the openings, the flame out, the moths scatter to the windows as ordinary night moths; the lantern sinks on slack threads, lands on its grate and tips over: a cold brass lantern with cracked panes, wax spilled",
+   "frame burst (wear)": "the frame splits along a seam; the wax heart pours out and its flame dies on the floor in 2 s; brass plates and glass fall (sleeping pieces)",
+   "fallen (bearers killed)": "it drops, the grate and two panes smash, it rolls onto its side; the flame gutters out unless fire feeds it",
+   "frozen (ice through an opening)": "frost blooms over the inside of the panes, the wick freezes; the panes crack from the cold",
+   "every moth": "a dead moth falls as a body (wings, chitin, scales), burnt to a curl if it died burning",
+   "always": "the wick (the core) rolls out of the wax, still faintly glowing (in the trials it flies to the book)"
+  }
+ },
+ "locomotion": {
+  "carried": {
+   "speed_mps": {
+    "value": 1.3,
+    "doc": "הבסטיארי הקסום / בוסים (encounters.json) speed",
+    "impl": false
+   },
+   "cycle_s": {
+    "value": 0.33,
+    "doc": "הבסטיארי הקסום: אם העש (docs/bestiary/moth_mother.md 3) (bearer wingbeat 3 Hz, alternating pairs)",
+    "impl": true
+   },
+   "how": "the bearers fly and the lantern swings under them on real rope joints: she drifts 9 m from the nearest wizard and turns her broken side away (yaw 0.6 rad/s)"
+  },
+  "hunter_patrol": {
+   "speed_mps": {
+    "value": 4.0,
+    "doc": "הבסטיארי הקסום: אם העש (docs/bestiary/moth_mother.md 3)",
+    "impl": true
+   },
+   "cycle_s": {
+    "value": 0.25,
+    "doc": "הבסטיארי הקסום: אם העש (docs/bestiary/moth_mother.md 3) (4 Hz wingbeat)",
+    "impl": true
+   },
+   "how": "each hunter pickets 4-6 m from a wizard in a lazy figure eight at head height"
+  },
+  "hunter_dart": {
+   "speed_mps": {
+    "value": 9.0,
+    "doc": "הבסטיארי הקסום: אם העש (docs/bestiary/moth_mother.md 3)",
+    "impl": true
+   },
+   "cycle_s": {
+    "value": 0.12,
+    "doc": "הבסטיארי הקסום: אם העש (docs/bestiary/moth_mother.md 3)",
+    "impl": true
+   },
+   "how": "the dart to a stroke's tip: a straight, readable arc, wings swept"
+  },
+  "grounded_drag": {
+   "speed_mps": {
+    "value": 0.4,
+    "doc": "הבסטיארי הקסום: אם העש (docs/bestiary/moth_mother.md 3)",
+    "impl": true
+   },
+   "cycle_s": {
+    "value": 1.2,
+    "doc": "הבסטיארי הקסום: אם העש (docs/bestiary/moth_mother.md 3)",
+    "impl": true
+   },
+   "how": "with fewer than two bearers the lantern sits on its grate; the last moth tugs it along the floor in jerks, scraping"
+  }
+ },
+ "animations": {
+  "idle": {
+   "keys_s": {
+    "value": [
+     0.0,
+     1.5,
+     3.0
+    ],
+    "doc": "הבסטיארי הקסום: אם העש (docs/bestiary/moth_mother.md 3)",
+    "impl": true
+   },
+   "blend_in_s": {
+    "value": 0.3,
+    "doc": "הבסטיארי הקסום: אם העש (docs/bestiary/moth_mother.md 3)",
+    "impl": true
+   },
+   "drive": "physics (threads) + procedural wingbeat + keyed flame",
+   "what": "variants: the flame breathes (pane glow up and down over 3 s); a bearer pair swaps places over the ring; a hunter lands on the roof and grooms its feelers; wax drips from the grate and hisses"
+  },
+  "locomotion": {
+   "keys_s": {
+    "value": [
+     0.0,
+     0.17,
+     0.33
+    ],
+    "doc": "הבסטיארי הקסום: אם העש (docs/bestiary/moth_mother.md 3)",
+    "impl": true
+   },
+   "blend_in_s": {
+    "value": 0.2,
+    "doc": "הבסטיארי הקסום: אם העש (docs/bestiary/moth_mother.md 3)",
+    "impl": true
+   },
+   "drive": "procedural wingbeat + physics",
+   "what": "carried: bearers beat in alternating pairs, the lantern swings 5-8 degrees behind them; grounded: the lantern lurches and scrapes"
+  },
+  "turn": {
+   "keys_s": {
+    "value": [
+     0.0,
+     0.6
+    ],
+    "doc": "הבסטיארי הקסום: אם העש (docs/bestiary/moth_mother.md 3)",
+    "impl": true
+   },
+   "blend_in_s": {
+    "value": 0.2,
+    "doc": "הבסטיארי הקסום: אם העש (docs/bestiary/moth_mother.md 3)",
+    "impl": true
+   },
+   "drive": "bearers bank (keyed) + physics",
+   "what": "the bearers bank round the ring; the lantern lags and swings to put its broken side away from the wizard"
+  },
+  "alert": {
+   "keys_s": {
+    "value": [
+     0.0,
+     0.4
+    ],
+    "doc": "הבסטיארי הקסום: אם העש (docs/bestiary/moth_mother.md 3)",
+    "impl": true
+   },
+   "blend_in_s": {
+    "value": 0.1,
+    "doc": "הבסטיארי הקסום: אם העש (docs/bestiary/moth_mother.md 3)",
+    "impl": true
+   },
+   "drive": "keyed",
+   "what": "a wizard draws or lights an orb: every moth turns its eyespots to him at once and the flame flares a step brighter"
+  },
+  "attack_anticipation": {
+   "keys_s": {
+    "value": [
+     0.0,
+     0.3,
+     0.63,
+     0.9
+    ],
+    "doc": "הבסטיארי הקסום: אם העש (docs/bestiary/moth_mother.md 4)",
+    "impl": true
+   },
+   "blend_in_s": {
+    "value": 0.05,
+    "doc": "הבסטיארי הקסום: אם העש (docs/bestiary/moth_mother.md 4)",
+    "impl": true
+   },
+   "drive": "keyed + physics",
+   "what": "feast: a hunter breaks off and darts on a visible arc, hovering at the stroke's tip with wings in a tight V (0.63 s); flare: the shutter facing the wizard swings open and the flame swells white-gold (0.9 s); gale: all four bearers raise their wings together (0.6 s); ember rain: the lantern tilts, the floor under it lights gold (0.7 s); dive: a burning hunter stops dead and folds its wings (0.5 s)"
+  },
+  "attack_active": {
+   "keys_s": {
+    "value": [
+     0.0,
+     0.08,
+     0.3
+    ],
+    "doc": "הבסטיארי הקסום: אם העש (docs/bestiary/moth_mother.md 4)",
+    "impl": true
+   },
+   "blend_in_s": {
+    "value": 0.0,
+    "doc": "הבסטיארי הקסום: אם העש (docs/bestiary/moth_mother.md 4)",
+    "impl": true
+   },
+   "drive": "physics + keyed",
+   "what": "the bite snaps the stroke; the flare's fire Bolt leaves the shutter; the gale's downbeat; embers pour; the dive"
+  },
+  "attack_recovery": {
+   "keys_s": {
+    "value": [
+     0.0,
+     0.5
+    ],
+    "doc": "הבסטיארי הקסום: אם העש (docs/bestiary/moth_mother.md 4)",
+    "impl": true
+   },
+   "blend_in_s": {
+    "value": 0.1,
+    "doc": "הבסטיארי הקסום: אם העש (docs/bestiary/moth_mother.md 4)",
+    "impl": true
+   },
+   "drive": "physics",
+   "what": "the shutter swings shut, the hunter climbs back to its picket, the bearers level the lantern"
+  },
+  "hatch": {
+   "keys_s": {
+    "value": [
+     0.0,
+     0.75,
+     1.5
+    ],
+    "doc": "הבסטיארי הקסום: אם העש (docs/bestiary/moth_mother.md 5)",
+    "impl": true
+   },
+   "blend_in_s": {
+    "value": 0.1,
+    "doc": "הבסטיארי הקסום: אם העש (docs/bestiary/moth_mother.md 5)",
+    "impl": true
+   },
+   "drive": "keyed",
+   "what": "an egg of light swells in the flame (wax bubbling at the grate), then a wet moth crawls out through the top vent and opens its wings"
+  },
+  "doused": {
+   "keys_s": {
+    "value": [
+     0.0,
+     0.2,
+     1.2,
+     2.0
+    ],
+    "doc": "הבסטיארי הקסום: אם העש (docs/bestiary/moth_mother.md 5)",
+    "impl": true
+   },
+   "blend_in_s": {
+    "value": 0.0,
+    "doc": "הבסטיארי הקסום: אם העש (docs/bestiary/moth_mother.md 5)",
+    "impl": true
+   },
+   "drive": "keyed + physics",
+   "what": "the phase change: steam bursts from every opening, the flame coughs down a stage, the panes darken a step, a bearer and a hunter tear loose and flee to the room's edge, the lantern drops on its threads and swings"
+  },
+  "rekindle": {
+   "keys_s": {
+    "value": [
+     0.0,
+     1.0,
+     2.0
+    ],
+    "doc": "הבסטיארי הקסום: אם העש (docs/bestiary/moth_mother.md 5)",
+    "impl": true
+   },
+   "blend_in_s": {
+    "value": 0.1,
+    "doc": "הבסטיארי הקסום: אם העש (docs/bestiary/moth_mother.md 5)",
+    "impl": true
+   },
+   "drive": "keyed + flight",
+   "what": "the fled moths spiral slowly back into the top vent (3 m/s, readable), each one bursting into a puff of light as it burns; two reaching the flame give it back a stage"
+  },
+  "grounded": {
+   "keys_s": {
+    "value": [
+     0.0,
+     0.5,
+     1.5
+    ],
+    "doc": "הבסטיארי הקסום: אם העש (docs/bestiary/moth_mother.md 5)",
+    "impl": true
+   },
+   "blend_in_s": {
+    "value": 0.0,
+    "doc": "הבסטיארי הקסום: אם העש (docs/bestiary/moth_mother.md 5)",
+    "impl": true
+   },
+   "drive": "physics",
+   "what": "threads go slack one by one, the lantern drops onto its grate, rocks and settles; the last moth tugs"
+  },
+  "hurt_flinch": {
+   "keys_s": {
+    "value": [
+     0.0,
+     0.05,
+     0.4
+    ],
+    "doc": "הבסטיארי הקסום: אם העש (docs/bestiary/moth_mother.md 3)",
+    "impl": true
+   },
+   "blend_in_s": {
+    "value": 0.0,
+    "doc": "הבסטיארי הקסום: אם העש (docs/bestiary/moth_mother.md 3)",
+    "impl": true
+   },
+   "drive": "physics",
+   "what": "by direction and strength: the lantern swings away from the blow on its threads (5-30 degrees), glass rattles, the flame gutters toward the hit side; a struck moth tumbles 0.3 s and beats back into line"
+  },
+  "stagger": {
+   "keys_s": {
+    "value": [
+     0.0,
+     0.6
+    ],
+    "doc": "הבסטיארי הקסום: אם העש (docs/bestiary/moth_mother.md 3)",
+    "impl": true
+   },
+   "blend_in_s": {
+    "value": 0.0,
+    "doc": "הבסטיארי הקסום: אם העש (docs/bestiary/moth_mother.md 3)",
+    "impl": true
+   },
+   "drive": "physics",
+   "what": "a stagger-tier hit cancels a flare in its tell: the shutter slams, the bearers scatter half a metre and regroup"
+  },
+  "knockdown_getup": {
+   "keys_s": {
+    "value": [
+     0.0,
+     0.8,
+     1.5
+    ],
+    "doc": "הבסטיארי הקסום: אם העש (docs/bestiary/moth_mother.md 3)",
+    "impl": true
+   },
+   "blend_in_s": {
+    "value": 0.0,
+    "doc": "הבסטיארי הקסום: אם העש (docs/bestiary/moth_mother.md 3)",
+    "impl": true
+   },
+   "drive": "physics + righting",
+   "what": "a knockdown-tier hit swings her 40 degrees and drops her 0.8 m; the bearers labour back up over 1.5 s (righting by the threads); a knocked-down moth flutters on its back, then rights itself"
+  },
+  "death": {
+   "keys_s": {
+    "value": [
+     0.0,
+     0.3,
+     1.5,
+     3.5
+    ],
+    "doc": "הבסטיארי הקסום: אם העש (docs/bestiary/moth_mother.md 3)",
+    "impl": true
+   },
+   "blend_in_s": {
+    "value": 0.0,
+    "doc": "הבסטיארי הקסום: אם העש (docs/bestiary/moth_mother.md 3)",
+    "impl": true
+   },
+   "drive": "physics + keyed by cause",
+   "what": "doused: steam, the flame goes out, the moths scatter silent to the windows and the lantern sinks; burst by damage: the frame splits and burning wax spills and dies; fallen: it smashes; frozen: frost blooms inside the panes; each moth that dies burning falls as a burnt curl"
+  }
+ },
+ "anim": {
+  "slack_kp": {
+   "value": 0,
+   "doc": "הבסטיארי הקסום: אם העש (docs/bestiary/moth_mother.md 3) (the threads are ropes: hits are pure physics)",
+   "impl": true
+  },
+  "slack_s": {
+   "value": 0.4,
+   "doc": "הבסטיארי הקסום: אם העש (docs/bestiary/moth_mother.md 3)",
+   "impl": true
+  },
+  "righting_nm": {
+   "value": 0,
+   "doc": "הבסטיארי הקסום: אם העש (docs/bestiary/moth_mother.md 3) (the bearers' lift rights it, not a torque)",
+   "impl": true
+  }
+ },
+ "attacks": {
+  "line_feast": {
+   "title": "Line feast (a hunter eats a long stroke)",
+   "telegraph_s": {
+    "value": 0.63,
+    "doc": "הבסטיארי הקסום: אם העש (docs/bestiary/moth_mother.md 4) (from the commit at 0.62 s to the bite at 1.25 s)",
+    "impl": true
+   },
+   "tell": "0.62 s into a stroke, the nearest hunter within 6 m breaks off its picket and darts on a visible arc to the stroke's newest point; it hovers there with wings in a tight V and its eyespots light; then it bites",
+   "range_m": {
+    "value": [
+     0.0,
+     6.0
+    ],
+    "doc": "הבסטיארי הקסום: אם העש (docs/bestiary/moth_mother.md 4) (a hunter at 9 m/s covers 5.7 m in the tell)",
+    "impl": true
+   },
+   "area": "the stroke being drawn and the wand hand",
+   "active_s": {
+    "value": 0.08,
+    "doc": "הבסטיארי הקסום: אם העש (docs/bestiary/moth_mother.md 4)",
+    "impl": true
+   },
+   "recover_s": {
+    "value": 0.4,
+    "doc": "הבסטיארי הקסום: אם העש (docs/bestiary/moth_mother.md 4)",
+    "impl": true
+   },
+   "cooldown_s": {
+    "value": 2.2,
+    "doc": "הבסטיארי הקסום: אם העש (docs/bestiary/moth_mother.md 4) (per hunter)",
+    "impl": true
+   },
+   "commit_at_s": {
+    "value": 0.62,
+    "doc": "הבסטיארי הקסום / אם העש (boss_ai.json line_time x 0.5)",
+    "impl": true
+   },
+   "bite_at_s": {
+    "value": 1.25,
+    "doc": "הבסטיארי הקסום / אם העש (boss_ai.json line_time)",
+    "impl": false
+   },
+   "ember_commit_at_s": {
+    "value": 0.45,
+    "doc": "הבסטיארי הקסום: אם העש (docs/bestiary/moth_mother.md 4) (the ember phase: hungrier)",
+    "impl": true
+   },
+   "ember_bite_at_s": {
+    "value": 0.9,
+    "doc": "הבסטיארי הקסום: אם העש (docs/bestiary/moth_mother.md 4)",
+    "impl": true
+   },
+   "pause_resets": "a comma pause (casting.comma_pause_s) resets the clock: chains are the answer (DESIGN)",
+   "hit": {
+    "kind": "blunt",
+    "mass_kg": {
+     "value": 2.5,
+     "doc": "הבסטיארי הקסום: אם העש (docs/bestiary/moth_mother.md 4)",
+     "impl": true
+    },
+    "speed_mps": {
+     "value": 3.0,
+     "doc": "הבסטיארי הקסום: אם העש (docs/bestiary/moth_mother.md 4)",
+     "impl": true
+    },
+    "can_sever": false,
+    "extra": "the wings slap the wand hand as it bites"
+   },
+   "push": {
+    "kind": "point",
+    "J_Ns": {
+     "value": 7.5,
+     "doc": "הבסטיארי הקסום: אם העש (docs/bestiary/moth_mother.md 4)",
+     "impl": true
+    },
+    "dv_mps": {
+     "value": 0.25,
+     "doc": "הבסטיארי הקסום: אם העש (docs/bestiary/moth_mother.md 4) (dv = gain_hit x J / 59.3 kg)",
+     "impl": true
+    },
+    "tier": "rock"
+   },
+   "voxels": "the glove or sleeve first, then 1-2 surface voxels of the wand hand; moth scales dust off on the hit",
+   "effect": "the stroke ends at the bite as if released there (the recognizer judges what was drawn, so a long glyph comes out cut: likely a crumble or a misfire); one bite per stroke; the hunter stays on the hand 0.4 s, where any hit or a hand swap kills or throws it",
+   "dodge": "finish strokes under 1.25 s, break long glyphs into a chain with comma pauses, hide the wand's light with a shadow imbue, lure hunters with light, kill hunters (any medium hit), or use Echo",
+   "draw_then_aim": "it reacts only to how long the stroke has run and to the wand's light, never to which glyph it is; a released orb cannot be eaten, but a held one can be sipped (A2)"
+  },
+  "orb_sip": {
+   "title": "Orb sip",
+   "telegraph_s": {
+    "value": 0.4,
+    "doc": "הבסטיארי הקסום: אם העש (docs/bestiary/moth_mother.md 4)",
+    "impl": true
+   },
+   "tell": "a hunter hovers at the waiting orb with its feelers forward for 0.4 s, eyespots lit, then lands on it",
+   "range_m": {
+    "value": [
+     0.0,
+     6.0
+    ],
+    "doc": "הבסטיארי הקסום: אם העש (docs/bestiary/moth_mother.md 4)",
+    "impl": true
+   },
+   "area": "a charged orb waiting at a wand tip",
+   "active_s": {
+    "value": 1.5,
+    "doc": "הבסטיארי הקסום: אם העש (docs/bestiary/moth_mother.md 4)",
+    "impl": true
+   },
+   "recover_s": {
+    "value": 0.2,
+    "doc": "הבסטיארי הקסום: אם העש (docs/bestiary/moth_mother.md 4)",
+    "impl": true
+   },
+   "cooldown_s": {
+    "value": 2.2,
+    "doc": "הבסטיארי הקסום: אם העש (docs/bestiary/moth_mother.md 4)",
+    "impl": true
+   },
+   "sip_step_s": {
+    "value": 0.5,
+    "doc": "הבסטיארי הקסום: אם העש (docs/bestiary/moth_mother.md 4) (one charge step lost per 0.5 s perched)",
+    "impl": true
+   },
+   "hit": {
+    "kind": "none"
+   },
+   "push": {
+    "kind": "none",
+    "tier": "none"
+   },
+   "voxels": "none",
+   "effect": "every 0.5 s perched the orb loses a charge step; at x1 the next step drops its size class; the orb still fires, and the moth riding it burns",
+   "dodge": "fire at once (the moth rides the orb and dies), swap hands, the Ward, or hold the orb under a shadow imbue (it is not seen)",
+   "draw_then_aim": "the attack on holding a charge: in her hall a held orb is food"
+  },
+  "lantern_flare": {
+   "title": "Lantern flare (fire Bolt through the shutter)",
+   "telegraph_s": {
+    "value": 0.9,
+    "doc": "הבסטיארי הקסום / בוסים (encounters.json) windup",
+    "impl": false
+   },
+   "tell": "the shutter pane facing the wizard swings open on its hinge, the flame swells white-gold and leans toward him, the bearers brace; the open shutter is a window into the flame for 0.9 s plus 0.4 s after the shot",
+   "range_m": {
+    "value": [
+     0.0,
+     13.0
+    ],
+    "doc": "הבסטיארי הקסום / בוסים (encounters.json) reach",
+    "impl": true
+   },
+   "area": "a fire Bolt along the line to the target",
+   "active_s": {
+    "value": 0.1,
+    "doc": "הבסטיארי הקסום: אם העש (docs/bestiary/moth_mother.md 4)",
+    "impl": true
+   },
+   "recover_s": {
+    "value": 0.4,
+    "doc": "הבסטיארי הקסום: אם העש (docs/bestiary/moth_mother.md 4) (the shutter closes)",
+    "impl": true
+   },
+   "cooldown_s": {
+    "value": 4.7,
+    "doc": "הבסטיארי הקסום / בוסים (encounters.json) interval",
+    "impl": true
+   },
+   "shutter_open_s": {
+    "value": 1.3,
+    "doc": "הבסטיארי הקסום: אם העש (docs/bestiary/moth_mother.md 4) (0.9 s tell + 0.4 s recovery: the douse window)",
+    "impl": true
+   },
+   "hit": {
+    "kind": "spell",
+    "mass_kg": {
+     "value": 0.0,
+     "doc": "הבסטיארי הקסום: אם העש (docs/bestiary/moth_mother.md 4) (a real fire Bolt, medium, power 1.0: its own HitEvents)",
+     "impl": true
+    },
+    "speed_mps": {
+     "value": 0.0,
+     "doc": "הבסטיארי הקסום: אם העש (docs/bestiary/moth_mother.md 4)",
+     "impl": true
+    },
+    "can_sever": true,
+    "extra": "a fire Bolt from the spell executor"
+   },
+   "push": {
+    "kind": "none",
+    "tier": "none"
+   },
+   "voxels": "as a medium fire Bolt (chars and crumbles, the robe burns first)",
+   "effect": "a real medium fire Bolt; the shutter is open the whole tell, so water fired into it douses a stage (the trial's best answer, and the chapter's lesson about holding a charge: hold a water orb and fire it into the open shutter)",
+   "dodge": "sidestep, the Ward, the counter glyph (water deflects fire), or answer it: a water Bolt into the open shutter before it fires cancels the flare and douses",
+   "draw_then_aim": "draw and charge the water glyph early, hold it (beware the sip) and fire when the shutter opens"
+  },
+  "wing_gale": {
+   "title": "Wing gale",
+   "telegraph_s": {
+    "value": 0.6,
+    "doc": "הבסטיארי הקסום: אם העש (docs/bestiary/moth_mother.md 4)",
+    "impl": true
+   },
+   "tell": "all four bearers raise their wings together and hang still for 0.6 s; dust starts to lift under her",
+   "range_m": {
+    "value": [
+     0.0,
+     6.0
+    ],
+    "doc": "הבסטיארי הקסום: אם העש (docs/bestiary/moth_mother.md 4)",
+    "impl": true
+   },
+   "area": "a 70 degree cone of wing wind toward the nearest wizard, 6 m",
+   "active_s": {
+    "value": 0.3,
+    "doc": "הבסטיארי הקסום: אם העש (docs/bestiary/moth_mother.md 4)",
+    "impl": true
+   },
+   "recover_s": {
+    "value": 0.8,
+    "doc": "הבסטיארי הקסום: אם העש (docs/bestiary/moth_mother.md 4) (she sinks 0.5 m after the downbeat)",
+    "impl": true
+   },
+   "cooldown_s": {
+    "value": 9.0,
+    "doc": "הבסטיארי הקסום: אם העש (docs/bestiary/moth_mother.md 4)",
+    "impl": true
+   },
+   "hit": {
+    "kind": "push",
+    "mass_kg": {
+     "value": 0.0,
+     "doc": "הבסטיארי הקסום: אם העש (docs/bestiary/moth_mother.md 4)",
+     "impl": true
+    },
+    "speed_mps": {
+     "value": 9.0,
+     "doc": "הבסטיארי הקסום: אם העש (docs/bestiary/moth_mother.md 4)",
+     "impl": true
+    },
+    "radius_m": {
+     "value": 6.0,
+     "doc": "הבסטיארי הקסום: אם העש (docs/bestiary/moth_mother.md 4)",
+     "impl": true
+    },
+    "can_sever": false,
+    "extra": "a cone of moving air full of gold wing scales"
+   },
+   "push": {
+    "kind": "none",
+    "tier": "none"
+   },
+   "push_wave": {
+    "kind": "blast",
+    "J_Ns": {
+     "value": 30.0,
+     "doc": "הבסטיארי הקסום: אם העש (docs/bestiary/moth_mother.md 4)",
+     "impl": true
+    },
+    "radius_m": {
+     "value": 6.0,
+     "doc": "הבסטיארי הקסום: אם העש (docs/bestiary/moth_mother.md 4)",
+     "impl": true
+    },
+    "at_m": {
+     "value": [
+      1.0,
+      2.0,
+      4.0
+     ],
+     "doc": "הבסטיארי הקסום: אם העש (docs/bestiary/moth_mother.md 4)",
+     "impl": true
+    },
+    "dv_mps": {
+     "value": [
+      2.95,
+      2.36,
+      1.18
+     ],
+     "doc": "הבסטיארי הקסום: אם העש (docs/bestiary/moth_mother.md 4) (dv = gain_blast x J x (1 - d/r) / 59.3 kg)",
+     "impl": true
+    },
+    "tier": [
+     "knockdown",
+     "stagger",
+     "stagger"
+    ]
+   },
+   "voxels": "a sand-blast of scales: 1-3 surface voxels within 2 m (cloth first)",
+   "effect": "a push that staggers or knocks down close wizards; a stroke being drawn in the cone shakes 0.02 of screen height for 0.3 s; loose props and debris roll; it also clears her own embers and any eraser dust",
+   "dodge": "step out of the cone during the raised-wings hold, a Wall (any) blocks it, the Ward halves the push",
+   "draw_then_aim": "a held orb's aim shakes 0.03 rad for 0.4 s"
+  },
+  "ember_rain": {
+   "title": "Ember rain (flame and ember phases)",
+   "telegraph_s": {
+    "value": 0.7,
+    "doc": "הבסטיארי הקסום: אם העש (docs/bestiary/moth_mother.md 4)",
+    "impl": true
+   },
+   "tell": "the lantern tilts; the floor under it lights gold in a 2.5 m circle and the first wax beads drip and hiss",
+   "range_m": {
+    "value": [
+     0.0,
+     2.5
+    ],
+    "doc": "הבסטיארי הקסום: אם העש (docs/bestiary/moth_mother.md 4)",
+    "impl": true
+   },
+   "area": "a 2.5 m circle under the lantern, burning floor for 3 s",
+   "active_s": {
+    "value": 1.0,
+    "doc": "הבסטיארי הקסום: אם העש (docs/bestiary/moth_mother.md 4)",
+    "impl": true
+   },
+   "recover_s": {
+    "value": 0.5,
+    "doc": "הבסטיארי הקסום: אם העש (docs/bestiary/moth_mother.md 4)",
+    "impl": true
+   },
+   "cooldown_s": {
+    "value": 8.0,
+    "doc": "הבסטיארי הקסום: אם העש (docs/bestiary/moth_mother.md 4)",
+    "impl": true
+   },
+   "burn_floor_s": {
+    "value": 3.0,
+    "doc": "הבסטיארי הקסום: אם העש (docs/bestiary/moth_mother.md 4)",
+    "impl": true
+   },
+   "hit": {
+    "kind": "burn",
+    "mass_kg": {
+     "value": 0.02,
+     "doc": "הבסטיארי הקסום: אם העש (docs/bestiary/moth_mother.md 4) (per wax bead)",
+     "impl": true
+    },
+    "speed_mps": {
+     "value": 5.0,
+     "doc": "הבסטיארי הקסום: אם העש (docs/bestiary/moth_mother.md 4)",
+     "impl": true
+    },
+    "can_sever": false,
+    "extra": "fire heat 0.6 per bead (balance.hostile_heat)"
+   },
+   "push": {
+    "kind": "none",
+    "tier": "none"
+   },
+   "voxels": "fire's way: the robe chars and holes first, then a few charred surface voxels crumble",
+   "effect": "keeps wizards from standing under her to douse through the grate; sets robes and wooden props alight (everything breaks: a burning table becomes a light she drifts to)",
+   "dodge": "leave the gold circle during the tilt; a wet robe resists; a water Burst up through the grate under her douses but costs you the burn",
+   "draw_then_aim": "none special"
+  },
+  "moth_dive": {
+   "title": "Burning dive (ember phase)",
+   "telegraph_s": {
+    "value": 0.5,
+    "doc": "הבסטיארי הקסום: אם העש (docs/bestiary/moth_mother.md 4)",
+    "impl": true
+   },
+   "tell": "a hunter with burning eyespots stops dead in the air, folds its wings and points; its glow brightens for 0.5 s",
+   "range_m": {
+    "value": [
+     0.0,
+     8.0
+    ],
+    "doc": "הבסטיארי הקסום: אם העש (docs/bestiary/moth_mother.md 4)",
+    "impl": true
+   },
+   "area": "a straight dive at a wizard's chest",
+   "active_s": {
+    "value": 0.35,
+    "doc": "הבסטיארי הקסום: אם העש (docs/bestiary/moth_mother.md 4)",
+    "impl": true
+   },
+   "recover_s": {
+    "value": 0.6,
+    "doc": "הבסטיארי הקסום: אם העש (docs/bestiary/moth_mother.md 4)",
+    "impl": true
+   },
+   "cooldown_s": {
+    "value": 3.0,
+    "doc": "הבסטיארי הקסום: אם העש (docs/bestiary/moth_mother.md 4) (per hunter)",
+    "impl": true
+   },
+   "hit": {
+    "kind": "blunt",
+    "mass_kg": {
+     "value": 2.5,
+     "doc": "הבסטיארי הקסום: אם העש (docs/bestiary/moth_mother.md 4)",
+     "impl": true
+    },
+    "speed_mps": {
+     "value": 12.0,
+     "doc": "הבסטיארי הקסום: אם העש (docs/bestiary/moth_mother.md 4)",
+     "impl": true
+    },
+    "can_sever": false,
+    "extra": "the moth is burning: fire heat 0.6"
+   },
+   "push": {
+    "kind": "point",
+    "J_Ns": {
+     "value": 30.0,
+     "doc": "הבסטיארי הקסום: אם העש (docs/bestiary/moth_mother.md 4)",
+     "impl": true
+    },
+    "dv_mps": {
+     "value": 1.01,
+     "doc": "הבסטיארי הקסום: אם העש (docs/bestiary/moth_mother.md 4) (dv = gain_hit x J / 59.3 kg)",
+     "impl": true
+    },
+    "tier": "stagger"
+   },
+   "voxels": "a small blunt crater (about 0.03 m) and charred cloth where it strikes",
+   "effect": "a stagger and a burning robe; the moth falls burning and dies if it hits",
+   "dodge": "sidestep (it cannot turn in the dive), the Ward, a Wall, or kill it in its 0.5 s hold",
+   "draw_then_aim": "it dives at whoever holds the brightest light (a charged orb first)"
+  },
+  "lantern_fall": {
+   "title": "Lantern fall (the bearers are gone)",
+   "telegraph_s": {
+    "value": 0.5,
+    "doc": "הבסטיארי הקסום: אם העש (docs/bestiary/moth_mother.md 4)",
+    "impl": true
+   },
+   "tell": "the last threads stretch, twang and snap one by one; the lantern lurches and the flame gutters",
+   "range_m": {
+    "value": [
+     0.0,
+     1.0
+    ],
+    "doc": "הבסטיארי הקסום: אם העש (docs/bestiary/moth_mother.md 4)",
+    "impl": true
+   },
+   "area": "the floor under the lantern, radius 1 m",
+   "active_s": {
+    "value": 0.6,
+    "doc": "הבסטיארי הקסום: אם העש (docs/bestiary/moth_mother.md 4)",
+    "impl": true
+   },
+   "recover_s": {
+    "value": 1.0,
+    "doc": "הבסטיארי הקסום: אם העש (docs/bestiary/moth_mother.md 4)",
+    "impl": true
+   },
+   "cooldown_s": {
+    "value": 0.0,
+    "doc": "הבסטיארי הקסום: אם העש (docs/bestiary/moth_mother.md 4) (it happens once)",
+    "impl": true
+   },
+   "hit": {
+    "kind": "blunt",
+    "mass_kg": {
+     "value": 60,
+     "doc": "הבסטיארי הקסום: אם העש (docs/bestiary/moth_mother.md 4) (the lantern, panes and wax)",
+     "impl": true
+    },
+    "speed_mps": {
+     "value": 6.0,
+     "doc": "הבסטיארי הקסום: אם העש (docs/bestiary/moth_mother.md 4) (a 1.8 m fall)",
+     "impl": true
+    },
+    "can_sever": false
+   },
+   "push": {
+    "kind": "point",
+    "J_Ns": {
+     "value": 360.0,
+     "doc": "הבסטיארי הקסום: אם העש (docs/bestiary/moth_mother.md 4)",
+     "impl": true
+    },
+    "dv_mps": {
+     "value": 12.14,
+     "doc": "הבסטיארי הקסום: אם העש (docs/bestiary/moth_mother.md 4) (dv = gain_hit x J / 59.3 kg)",
+     "impl": true
+    },
+    "tier": "fly"
+   },
+   "voxels": "a large blunt crater on what it lands on; the floor's top layer cracks",
+   "effect": "it is not chosen: players killed the bearers; grounded, the grate is reachable: a water hit on the grate douses like an opening",
+   "dodge": "step out from under it during the snapping threads",
+   "draw_then_aim": "none special"
+  }
+ },
+ "schools": {
+  "fire": {
+   "does": "feeds her: fire through an opening gives the flame a stage back (up to blaze); fire on the brass does nothing (x0); fire on a moth kills it (they are drawn to it and burn); a fire Wall is a light she drifts toward"
+  },
+  "water": {
+   "does": "THE answer: water through an opening (a broken pane, the open flare shutter, or the base grate when she is grounded or low) douses one stage; water on a closed pane while she blazes cracks it (thermal shock); on brass a splash (x0.5); a wet moth is heavy and falls 2 s"
+  },
+  "earth": {
+   "does": "breaks panes (blunt x1.5: two hits); stones that go through an opening smother (two take a stage); stones dent the brass (x0.8) and fall; a stone kills a moth"
+  },
+  "air": {
+   "does": "throws moths (2.5 kg) into walls (dead); a gust through an opening makes the flame gutter (a flare in its tell is cancelled); it swings the lantern on its threads; an air Wall blocks the hunters"
+  },
+  "ice": {
+   "does": "on a pane: frosts it 4 s (no flare from that side); through an opening: freezes the wick (counts as half a douse: two take a stage); a frozen moth falls and shatters"
+  },
+  "lightning": {
+   "does": "arcs between moths within 1.5 m (chains through a swarm); the brass frame conducts: the bearers jolt 1 s and the lantern dips 0.5 m"
+  },
+  "telekinesis": {
+   "does": "grips a moth and throws it (dead); grips the lantern (85 kg) to hold it still 3 s or turn it, bringing its broken side round to you; squeezing a thread snaps it"
+  },
+  "levitation": {
+   "does": "lifts a fallen moth helplessly; on the lantern it takes weight off the bearers: she rises 1 m and drifts 3 s (no use)"
+  },
+  "metal": {
+   "does": "a magnet pulls the brass lantern 1 m/s toward the caster for 2 s (drags her into reach); metal shot dents brass (x0.8)"
+  },
+  "psychic": {
+   "does": "confuses hunters 4 s: they chase another wizard's stroke or circle the lantern; on the lantern nothing (a flame has no mind)"
+  },
+  "shadow": {
+   "does": "the chapter's lesson: a shadow imbue on the wand hides its light: hunters do not see your strokes or your orb for 4 s; a shadow spell on the lantern dims it: no flare and no hatch for 3 s"
+  },
+  "necromancy": {
+   "does": "raises a dead moth for the caster for 8 s: it bumps the lantern and the hunters (weak, but it draws a hunter off)"
+  },
+  "life": {
+   "does": "a moth touched by life calms and lands for 3 s; no effect on the lantern"
+  },
+  "blood": {
+   "does": "cuts moths (x1); scratches brass (x0.3)"
+  },
+  "arcane": {
+   "does": "snaps a silk thread (its bearer flies free); on a moth: it unravels (dead)"
+  },
+  "time": {
+   "does": "rewinds a rekindle in progress (the moths spiral back out); on the flame: it holds its stage 5 s (no rekindle)"
+  },
+  "gravity": {
+   "does": "a well pulls moths down and the lantern 1 m lower for 3 s; a strong well under her (3 bearers or fewer) breaks their hold: she falls"
+  },
+  "space": {
+   "does": "water through a portal into an opening douses like any water; a portal can swallow a darting hunter"
+  },
+  "alchemy": {
+   "does": "glass to stone: that pane goes dark (no flare, no opening); water to oil inside an opening feeds her a stage (a trap); brass to lead: she sinks 1 m"
+  },
+  "size": {
+   "does": "a shrunk moth dies to any hit; a grown lantern burns brighter (the flare is power 1.3)"
+  },
+  "illusion": {
+   "does": "a false light lures every hunter for 4 s (they bite the illusion's line)"
+  },
+  "sound": {
+   "does": "cracks panes x2 (glass resonance: one sound hit cracks, two break); stuns moths within 3 m for 1 s"
+  },
+  "nature": {
+   "does": "vines grab her only when she is low (the ember phase or grounded): bound 4 s, no gale and no drift"
+  },
+  "light": {
+   "does": "a lure: a light spell draws hunters away from wizards for 4 s; a light Beam on her does nothing (she is light)"
+  },
+  "animation": {
+   "does": "nothing: the lantern is carried, not animated (the spell fizzles); an animated prop can be thrown into her"
+  },
+  "beasts": {
+   "does": "summoned glyph moths near her defect to her swarm (up to 8 moths in all) and turn on their summoner"
+  },
+  "chaos": {
+   "does": "acts as the rolled school"
+  },
+  "blades": {
+   "does": "cuts a silk thread in one hit (its bearer flies free), tears moth wings (a wingless moth falls), scratches brass (x0.3)"
+  }
+ },
+ "plain_matter": "debris and thrown props crack panes (blunt rule) and kill moths; a wizard thrown into her swings the lantern and cracks the pane he hits; a falling column or beam that catches a thread snaps it.",
+ "ai": {
+  "states": {
+   "intro": {
+    "enter": "the room's trial starts",
+    "exit": "4.0 s"
+   },
+   "hover": {
+    "enter": "intro done, or a move recovered",
+    "exit": "a move is ready"
+   },
+   "feast": {
+    "enter": "a stroke has run 0.62 s (0.45 s in the ember phase) within 6 m of a free hunter",
+    "exit": "the bite, or the stroke released or paused"
+   },
+   "sip": {
+    "enter": "a charged orb waits within 6 m of a free hunter",
+    "exit": "1.5 s, or the orb fired or the hand swapped"
+   },
+   "flare": {
+    "enter": "flare ready, a wizard within 13 m",
+    "exit": "the Bolt leaves and the shutter closes (or a stagger-tier hit cancels it)"
+   },
+   "gale": {
+    "enter": "a wizard within 4 m of the lantern, gale ready",
+    "exit": "after recovery"
+   },
+   "ember_rain": {
+    "enter": "phase flame or ember, a wizard under her (within 2.5 m of the point below her)",
+    "exit": "after recovery"
+   },
+   "dive": {
+    "enter": "phase ember, a burning hunter with a clear line to a wizard within 8 m",
+    "exit": "after recovery or the moth's death"
+   },
+   "hatch": {
+    "enter": "fewer hunters than the tier's count and hatch ready",
+    "exit": "1.5 s (water into an opening during the hatch kills the hatchling)"
+   },
+   "doused": {
+    "enter": "a douse takes a stage",
+    "exit": "2.0 s, into the next phase"
+   },
+   "rekindle": {
+    "enter": "phase flame or ember, 8 s since the last douse, two fled moths alive",
+    "exit": "2.0 s (two moths burned: a stage back), or a douse, or the moths killed"
+   },
+   "grounded": {
+    "enter": "fewer than 2 bearers",
+    "exit": "dead"
+   },
+   "dead": {
+    "enter": "the third stage doused, or the frame burst (wear)",
+    "exit": "-"
+   }
+  },
+  "target": "hunters take the wizard whose stroke has run longest within 6 m, then whoever holds a charged orb; the flare goes to the wizard with the brightest light (a held orb, a fire spell, a lit robe), else the nearest; the gale and the rain take whoever comes close",
+  "spacing": "she hangs 9 m from the nearest wizard (encounters distance) at the bearers' height and turns her broken side away at 0.6 rad/s (a wizard can circle faster); hunters picket 4-6 m from each wizard",
+  "cover": "she drifts so the room's pillars and arches stand between her open side and the wizards; she seeks map light (lanterns, burning props) and rests beside it; her ember rain sets wooden props alight on purpose",
+  "group": "only one Mother per room; glyph moths in the room join her swarm (up to 8 moths in all); in waves she hangs behind the other creatures and her hunters picket the wizards they fight",
+  "difficulty": {
+   "trials": {
+    "hunters": {
+     "value": 4,
+     "doc": "הבסטיארי הקסום: אם העש (docs/bestiary/moth_mother.md 6)",
+     "impl": true
+    },
+    "feast_commit_s": {
+     "value": 0.62,
+     "doc": "הבסטיארי הקסום: אם העש (docs/bestiary/moth_mother.md 6)",
+     "impl": true
+    },
+    "feast_telegraph_s": {
+     "value": 0.63,
+     "doc": "הבסטיארי הקסום: אם העש (docs/bestiary/moth_mother.md 6)",
+     "impl": true
+    },
+    "flare_telegraph_s": {
+     "value": 0.9,
+     "doc": "הבסטיארי הקסום: אם העש (docs/bestiary/moth_mother.md 6)",
+     "impl": true
+    },
+    "douses": {
+     "value": 3,
+     "doc": "הבסטיארי הקסום: אם העש (docs/bestiary/moth_mother.md 6)",
+     "impl": true
+    },
+    "hatch_s": {
+     "value": 12,
+     "doc": "הבסטיארי הקסום: אם העש (docs/bestiary/moth_mother.md 6)",
+     "impl": true
+    },
+    "dive": {
+     "value": true,
+     "doc": "הבסטיארי הקסום: אם העש (docs/bestiary/moth_mother.md 6)",
+     "impl": true
+    }
+   },
+   "easy": {
+    "hunters": {
+     "value": 3,
+     "doc": "הבסטיארי הקסום: אם העש (docs/bestiary/moth_mother.md 6)",
+     "impl": true
+    },
+    "feast_commit_s": {
+     "value": 0.8,
+     "doc": "הבסטיארי הקסום: אם העש (docs/bestiary/moth_mother.md 6)",
+     "impl": true
+    },
+    "feast_telegraph_s": {
+     "value": 0.7,
+     "doc": "הבסטיארי הקסום: אם העש (docs/bestiary/moth_mother.md 6)",
+     "impl": true
+    },
+    "flare_telegraph_s": {
+     "value": 1.1,
+     "doc": "הבסטיארי הקסום: אם העש (docs/bestiary/moth_mother.md 6)",
+     "impl": true
+    },
+    "douses": {
+     "value": 2,
+     "doc": "הבסטיארי הקסום: אם העש (docs/bestiary/moth_mother.md 6)",
+     "impl": true
+    },
+    "hatch_s": {
+     "value": 16,
+     "doc": "הבסטיארי הקסום: אם העש (docs/bestiary/moth_mother.md 6)",
+     "impl": true
+    },
+    "dive": {
+     "value": false,
+     "doc": "הבסטיארי הקסום: אם העש (docs/bestiary/moth_mother.md 6)",
+     "impl": true
+    }
+   },
+   "normal": {
+    "hunters": {
+     "value": 4,
+     "doc": "הבסטיארי הקסום: אם העש (docs/bestiary/moth_mother.md 6)",
+     "impl": true
+    },
+    "feast_commit_s": {
+     "value": 0.62,
+     "doc": "הבסטיארי הקסום: אם העש (docs/bestiary/moth_mother.md 6)",
+     "impl": true
+    },
+    "feast_telegraph_s": {
+     "value": 0.63,
+     "doc": "הבסטיארי הקסום: אם העש (docs/bestiary/moth_mother.md 6)",
+     "impl": true
+    },
+    "flare_telegraph_s": {
+     "value": 0.9,
+     "doc": "הבסטיארי הקסום: אם העש (docs/bestiary/moth_mother.md 6)",
+     "impl": true
+    },
+    "douses": {
+     "value": 3,
+     "doc": "הבסטיארי הקסום: אם העש (docs/bestiary/moth_mother.md 6)",
+     "impl": true
+    },
+    "hatch_s": {
+     "value": 12,
+     "doc": "הבסטיארי הקסום: אם העש (docs/bestiary/moth_mother.md 6)",
+     "impl": true
+    },
+    "dive": {
+     "value": true,
+     "doc": "הבסטיארי הקסום: אם העש (docs/bestiary/moth_mother.md 6)",
+     "impl": true
+    }
+   },
+   "hard": {
+    "hunters": {
+     "value": 5,
+     "doc": "הבסטיארי הקסום: אם העש (docs/bestiary/moth_mother.md 6)",
+     "impl": true
+    },
+    "feast_commit_s": {
+     "value": 0.5,
+     "doc": "הבסטיארי הקסום: אם העש (docs/bestiary/moth_mother.md 6)",
+     "impl": true
+    },
+    "feast_telegraph_s": {
+     "value": 0.5,
+     "doc": "הבסטיארי הקסום: אם העש (docs/bestiary/moth_mother.md 6)",
+     "impl": true
+    },
+    "flare_telegraph_s": {
+     "value": 0.7,
+     "doc": "הבסטיארי הקסום: אם העש (docs/bestiary/moth_mother.md 6)",
+     "impl": true
+    },
+    "douses": {
+     "value": 3,
+     "doc": "הבסטיארי הקסום: אם העש (docs/bestiary/moth_mother.md 6)",
+     "impl": true
+    },
+    "hatch_s": {
+     "value": 9,
+     "doc": "הבסטיארי הקסום: אם העש (docs/bestiary/moth_mother.md 6)",
+     "impl": true
+    },
+    "dive": {
+     "value": true,
+     "doc": "הבסטיארי הקסום: אם העש (docs/bestiary/moth_mother.md 6)",
+     "impl": true
+    }
+   }
+  }
+ },
+ "boss": {
+  "resolve": {
+   "rule": "her resolve is the flame: 3 stages (blaze, flame, ember; easy 2). A douse takes a stage; plain damage takes one at each 25% of the frame lost; fire through an opening and a finished rekindle give one back (never above blaze)",
+   "stages": {
+    "value": 3,
+    "doc": "הבסטיארי הקסום: אם העש (docs/bestiary/moth_mother.md 6)",
+    "impl": true
+   },
+   "step_lost": {
+    "value": 0.25,
+    "doc": "הבסטיארי הקסום: אם העש (docs/bestiary/moth_mother.md 6)",
+    "impl": true
+   }
+  },
+  "puzzle": "make an opening (break a pane with two blunt, earth, ice or sound hits, or wait for the flare shutter to open), keep the swarm off your strokes (short glyphs, chains, a shadow imbue, light lures), and put water through the opening. Each douse scatters a bearer and a hunter, which lowers her; kill the fled moths before they rekindle her",
+  "phases": [
+   {
+    "name": "blaze",
+    "enter": "the start",
+    "attacks": [
+     "line_feast",
+     "orb_sip",
+     "lantern_flare",
+     "wing_gale"
+    ],
+    "changes": "four bearers, the tier's hunters, she hangs at 3.23 m, panes closed",
+    "transition": "-"
+   },
+   {
+    "name": "flame",
+    "enter": "the first douse (resolve 2 of 3)",
+    "attacks": [
+     "line_feast",
+     "orb_sip",
+     "lantern_flare",
+     "wing_gale",
+     "ember_rain"
+    ],
+    "changes": "a bearer and a hunter flee to the room's edge (rekindle fuel); she sinks to 2.6 m; ember rain starts",
+    "transition": "doused: steam bursts from every opening, the flame coughs down, the panes darken a step, two moths tear away"
+   },
+   {
+    "name": "ember",
+    "enter": "the second douse (resolve 1 of 3)",
+    "attacks": [
+     "line_feast",
+     "orb_sip",
+     "ember_rain",
+     "moth_dive",
+     "lantern_fall"
+    ],
+    "changes": "the moths' eyespots catch fire: the feast commits at 0.45 s and bites at 0.9 s, burning hunters dive; no more flares (the flame is too low), she sinks to 1.8 m (the grate is within a Burst's reach)",
+    "transition": "doused again: every moth's eyespots ignite at once; the lantern drops and swings low"
+   }
+  ],
+  "enrage": {
+   "rule": "in the ember phase, 30 s without a douse makes her burn a hunter of her own to rekindle a stage (a 2.0 s spiral tell; kill it on the way). She cannot rekindle with no moths left. End: the third douse, the frame bursting (wear), or all bearers dead and a douse through the grate",
+   "ember_rekindle_s": {
+    "value": 30,
+    "doc": "הבסטיארי הקסום: אם העש (docs/bestiary/moth_mother.md 6)",
+    "impl": true
+   }
+  },
+  "intro": {
+   "length_s": {
+    "value": 4.0,
+    "doc": "הבסטיארי הקסום: אם העש (docs/bestiary/moth_mother.md 6)",
+    "impl": true
+   },
+   "what": "a dark reading hall; one moth lands on a cold lantern, the wick catches, the panes glow; four great moths settle on the ring, the threads tighten one by one and lift her off the floor; four more peel away over the floor"
+  },
+  "defeat": {
+   "length_s": {
+    "value": 3.5,
+    "doc": "הבסטיארי הקסום: אם העש (docs/bestiary/moth_mother.md 6)",
+    "impl": true
+   },
+   "what": "a column of steam, the ember dies, every moth stops mid-air for 0.3 s and then scatters silently to the windows; the threads go slack, the lantern drops, its grate breaks and the wick rolls out still glowing (in the trials it flies to the book)"
+  },
+  "core": {
+   "name": "Mother's Wick",
+   "school": "fire",
+   "what": "the braided silk wick from her wax heart, still warm.",
+   "trait": "the light you hold does not fade: a charged orb holds its full charge 1.0 s longer before the auto-fire, and creatures cannot sip or steal it",
+   "hold_extra_s": {
+    "value": 1.0,
+    "doc": "הבסטיארי הקסום: אם העש (docs/bestiary/moth_mother.md 6) (proposal for DESIGN's core table; balanced by the lead)",
+    "impl": true
+   }
+  }
+ },
+ "appears": {
+  "trials": {
+   "text": "chapter 6 boss (psychic, shadow, Imbue): the night reading hall after the glyph moths. Lesson (existing line, kept): use a short water glyph to put out the lantern; the room also teaches chains, a shadow imbue and holding a water orb for the shutter.",
+   "order": {
+    "value": 1,
+    "doc": "הבסטיארי הקסום: אם העש (docs/bestiary/moth_mother.md 7)",
+    "impl": true
+   }
+  },
+  "waves": {
+   "text": "one of the wave 10 bosses (with the Mirror Double and the Forgotten Lecturer; seeded by the run), also a wave 5 boss on hard; she brings 3-6 glyph moths that join her swarm. With several players, any of them can douse; hunters split across the wizards",
+   "first_wave": {
+    "value": 10,
+    "doc": "הבסטיארי הקסום: אם העש (docs/bestiary/moth_mother.md 7)",
+    "impl": true
+   },
+   "pack": {
+    "value": [
+     3,
+     6
+    ],
+    "doc": "הבסטיארי הקסום: אם העש (docs/bestiary/moth_mother.md 7) (glyph moths with her)",
+    "impl": true
+   }
+  },
+  "deathmatch": {
+   "text": "not a 60 s creature: a boss is a several-minute puzzle and a 60 s visitor must die inside its minute; her kin appear instead as glyph moths, and a map lamp may hatch two of them"
+  },
+  "summon": {
+   "text": "not summonable (a boss); beasts-school glyph moth summons near her defect to her swarm."
+  }
+ },
+ "sounds": {
+  "wings": "the bearers' slow paper-cloth wingbeat (CC0 cloth and paper flutter, stylized L1: short, dry, a little low weight)",
+  "flame": "a soft breathing roar inside glass (CC0 fire, filtered through a resonant glass body by our synthesis)",
+  "dart": "a hunter's quick whirr rising in pitch as it darts (CC0 flutter sped and shortened)",
+  "bite": "a dry snap and the stroke's light breaking (the glyph moth's bite, lower)",
+  "shutter": "a brass hinge creak and clack as the flare shutter opens and shuts",
+  "flare": "the flame's whoomp and the fire Bolt's own release",
+  "gale": "a deep whump of wings and a gust with grit",
+  "embers": "wax drips sizzling on stone",
+  "douse": "a big steam hiss and a coughing flame (CC0 water on fire)",
+  "crack": "glass cracking, then breaking out of its beading",
+  "fall": "threads twang, a heavy brass clang and glass smash",
+  "hatch": "wax bubbling and a wet unfolding flutter"
+ },
+ "vfx": {
+  "panes": "the panes glow from inside in pane_glow; brightness follows the flame stage (three readable steps)",
+  "dart": "a hunter's darting arc leaves a short trail of gold scales so its path reads at 12 m",
+  "bite": "the stroke breaks at the bite into fading flecks; scales puff from the wand hand",
+  "shutter": "the open shutter shows the flame's core as a bright window (the target for water)",
+  "steam": "a douse bursts steam from every opening; the panes darken a step",
+  "embers": "a gold circle on the floor under her before the rain, then dripping embers and short-lived floor flames",
+  "burning_moths": "in the ember phase the eyespots burn in fed_glow with small fire-school flames on the wings"
+ },
+ "tests": {
+  "suites": {
+   "test_moth_mother_feast (gate)": [
+    "a stroke still drawn 0.62 s after it began draws a hunter within 6 m; it is bitten at 1.25 s +- 1 tick",
+    "a 1.2 s stroke is never bitten; a comma pause resets the clock",
+    "in the ember phase the commit is 0.45 s and the bite 0.9 s",
+    "a shadow imbue hides strokes and orbs from hunters for 4 s"
+   ],
+   "test_moth_mother_douse (gate)": [
+    "water through a broken pane, the open flare shutter or (grounded) the grate takes one stage",
+    "water on a closed blazing pane only cracks it; two blunt hits break a pane",
+    "fire through an opening gives a stage back; three douses end the fight (two on easy)"
+   ],
+   "test_moth_mother_bearers (gate)": [
+    "each douse makes one bearer and one hunter flee; the hang height follows 3.23 / 2.6 / 1.8 m",
+    "with fewer than two bearers she falls after a 0.5 s tell; a wizard under her is thrown (dv >= 5)",
+    "a blade or arcane hit cuts a thread"
+   ],
+   "test_moth_mother_rekindle (gate)": [
+    "8 s after a douse, two fled moths reaching the flame give a stage back; killing one on its 3 m/s spiral prevents it"
+   ],
+   "test_moth_mother_telegraph (gate)": [
+    "every move's tell is >= 0.3 s on every tier and in every phase",
+    "the flare shutter stays open 1.3 s"
+   ],
+   "test_moth_mother_wear (gate)": [
+    "with no water at all, plain damage ends her at 75% of the frame lost"
+   ],
+   "test_moth_mother_determinism (gate)": [
+    "the same seed gives the same hunter choices, hatch ticks and flight paths"
+   ]
+  },
+  "shots": [
+   "the intro lift-off: threads tightening and the lantern rising",
+   "a hunter's dart and bite on a long stroke, foe camera at 12 m",
+   "the flare: the open shutter and a water Bolt entering it",
+   "the douse: steam from the openings and two moths fleeing",
+   "the ember phase: burning eyespots and a dive",
+   "the fall after the bearers die",
+   "the defeat: the moths scattering to the windows and the wick flying to the book",
+   "12 m read check: lantern, lit panes and eyespots in greyscale"
+  ]
+ },
+ "forms": {
+  "bolt": "a water Bolt through an opening is the answer; earth, ice or sound Bolts on a pane crack and then break it; any Bolt kills a moth",
+  "burst": "an air Burst throws hunters into walls; a water Burst from under her up through the grate douses when she is low (ember phase or grounded)",
+  "beam": "a water Beam held 0.6 s on an opening douses a stage; a fire Beam feeds her; drawing a Beam is a stroke like any other (eaten if long)",
+  "wall": "an air Wall blocks hunters and the gale; a fire Wall is a light she drifts toward (and feeds on if she touches it)",
+  "nova": "clears the moths round the caster's head; a water Nova within 2 m of the grate douses",
+  "rune": "she never touches the floor while she flies; a water Rune under a grounded lantern douses when she drags onto it",
+  "raise": "a raised pillar under her pushes her up 1 m; under a grounded lantern it tips her over, grate up",
+  "imbue": "the chapter's form: a shadow imbue hides the wand's light from hunters (4 s); a water imbue drowns a hunter that sips the orb"
+ }
+}

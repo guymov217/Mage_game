@@ -1,0 +1,1778 @@
+{
+ "_about": "Mirror Double, chapter 7 boss (docs/bestiary/mirror_double.md; DESIGN \"הבסטיארי הקסום\": the bosses table and \"כפיל המראה: העיצוב המפורט\"). The player's reflection that stepped out of the academy's old standing mirror: the wizard's own body plan in silvered glass. It walks the mirror image of his path across the room's centre line and casts his last three spells back at him. To beat it he must change his style: only the counter of the school it holds, cast with a school it has not copied, cracks its mirror planes. Every number is {value, doc, impl}. Checked by tests/data/test_bestiary_late_bosses.gd.",
+ "id": "mirror_double",
+ "design_section": "כפיל המראה: העיצוב המפורט",
+ "doc": "הבסטיארי הקסום: כפיל המראה",
+ "design_doc": "docs/bestiary/mirror_double.md",
+ "names": {
+  "one": "Mirror Double"
+ },
+ "chapter": {
+  "value": 7,
+  "doc": "מבחני האקדמיה: הצד ה-PvE (פרק 7: הדים תועים וקרפדות אלכימיה, ואז כפיל המראה)",
+  "impl": false
+ },
+ "disrupts": "habit: your own pattern of spells comes back at you, and repeated schools stop working on it",
+ "teaches": [
+  "change of style",
+  "the counter glyph",
+  "arcane clears its copies",
+  "time and blood"
+ ],
+ "look": {
+  "voxel_m": {
+   "value": 0.028,
+   "doc": "הבסטיארי הקסום: כפיל המראה (docs/bestiary/mirror_double.md 1) (the built model's voxel; the body is the wizard's FineBody plan at half-size voxels, cut in glass)",
+   "impl": false
+  },
+  "size_m": {
+   "value": [
+    1.988,
+    2.324,
+    0.812
+   ],
+   "doc": "הבסטיארי הקסום: כפיל המראה (docs/bestiary/mirror_double.md 1) (catalog size with the hat and the floating echo shards; the body alone is the player's wizard height)",
+   "impl": false
+  },
+  "read_12m_px_per_m": {
+   "value": 48.6,
+   "doc": "כללים לכל היצורים (48.6 פיקסלים למטר ב-900p)",
+   "impl": false
+  },
+  "read_min_px": {
+   "value": 10,
+   "doc": "כללים לכל היצורים (10 פיקסלים לפחות)",
+   "impl": false
+  },
+  "silhouette": "the player's own wizard, robe, sleeves, hat and wand, in silvered glass: flat mirror facets catch the room's light, the robe's folds are plates of glass, and three small shards orbit its shoulders; the glass carries a tint of the player's robe colour so his reflection reads as his",
+  "original": "not a doppelganger spirit or an evil twin from a story: it is a reflection that the academy's old standing mirror let go of; it is glass all through and does only what a mirror does: it reverses (it walks your path mirrored and draws your glyphs mirror-wise) and it returns (your spells)",
+  "palette": {
+   "silver": "#8a9098",
+   "silver_light": "#c8ccd0",
+   "backing": "#3e434a",
+   "glints": "#ffe4f0",
+   "cracks": "#d8f0ff"
+  },
+  "palette_roles": {
+   "silver": "silvered glass in shadow (tinted 25% toward the player's robe colour, which is matter too)",
+   "silver_light": "lit facets",
+   "backing": "the dark silver backing seen at edges and in cracks",
+   "glints": "specular glints and the orbiting shards' edges (accent)",
+   "cracks": "light leaking through cracks as its planes break (accent)"
+  },
+  "matter_keys": [
+   "silver",
+   "silver_light",
+   "backing"
+  ],
+  "accent_keys": [
+   "glints",
+   "cracks"
+  ],
+  "accent_cover": {
+   "value": 0.08,
+   "doc": "הבסטיארי הקסום: כפיל המראה (docs/bestiary/mirror_double.md 1) (glints and the three shards; cracks add up to 0.06 more as planes break)",
+   "impl": true
+  },
+  "accent_lstar_min": {
+   "value": 82,
+   "doc": "הבסטיארי הקסום: כפיל המראה (docs/bestiary/mirror_double.md 1)",
+   "impl": true
+  },
+  "matter_chroma_max": {
+   "value": 35,
+   "doc": "הבסטיארי הקסום: כפיל המראה (docs/bestiary/mirror_double.md 1)",
+   "impl": true
+  },
+  "reserved_de_min": {
+   "value": 9.5,
+   "doc": "הבסטיארי הקסום: כפיל המראה (docs/bestiary/mirror_double.md 1)",
+   "impl": true
+  },
+  "matter_de_min": {
+   "value": 6.0,
+   "doc": "הבסטיארי הקסום: כפיל המראה (docs/bestiary/mirror_double.md 1) (CIEDE2000: matter never reads as a school colour or the Ward)",
+   "impl": true
+  },
+  "tint_rule": "its glass takes the colour of the school it holds (the one it will cast next) as a flood up its wand arm: magic, so a school colour is allowed; the counter the player needs is shown by the glyph preview, never by HUD text"
+ },
+ "body": {
+  "inside": "never hollow: solid glass all the way through, the wizard's body plan cut in glass, silvered on its outer faces with a dark silver backing one cell in; inside the chest a prism heart (a faceted crystal 5 x 5 x 5 cells) refracts the light; a crater opens onto clear glass and a bright crack web, a cut leaves a clean glass face, and a severed limb shows solid glass at both ends",
+  "mass_kg": {
+   "value": 65,
+   "doc": "הבסטיארי הקסום / בוסים (encounters.json) mass",
+   "impl": false
+  },
+  "parts": {
+   "torso (root: chest, belly, hips, the prism heart)": {
+    "mass_kg": {
+     "value": 26,
+     "doc": "הבסטיארי הקסום: כפיל המראה (docs/bestiary/mirror_double.md 2)",
+     "impl": true
+    },
+    "matter": "silvered glass, prism heart",
+    "joint": null,
+    "sever": "cannot come off; a great cut or blast through it splits it in two (the body-in-two rule, in glass): dead"
+   },
+   "head (hat, brim, mask)": {
+    "mass_kg": {
+     "value": 6,
+     "doc": "הבסטיארי הקסום: כפיל המראה (docs/bestiary/mirror_double.md 2)",
+     "impl": true
+    },
+    "matter": "silvered glass",
+    "joint": {
+     "type": "cone (neck)",
+     "parent": "torso",
+     "axis": "y",
+     "limit_rad": {
+      "value": 0.8,
+      "doc": "הבסטיארי הקסום: כפיל המראה (docs/bestiary/mirror_double.md 2)",
+      "impl": true
+     },
+     "kp": {
+      "value": 180,
+      "doc": "הבסטיארי הקסום: כפיל המראה (docs/bestiary/mirror_double.md 2)",
+      "impl": true
+     },
+     "kd": {
+      "value": 12,
+      "doc": "הבסטיארי הקסום: כפיל המראה (docs/bestiary/mirror_double.md 2)",
+      "impl": true
+     }
+    },
+    "sever": "cracks, then snaps off (two stages); headless it keeps fighting and its glyph preview moves to its chest"
+   },
+   "upper_arm_l": {
+    "mass_kg": {
+     "value": 3,
+     "doc": "הבסטיארי הקסום: כפיל המראה (docs/bestiary/mirror_double.md 2)",
+     "impl": true
+    },
+    "matter": "silvered glass",
+    "joint": {
+     "type": "cone (shoulder)",
+     "parent": "torso",
+     "axis": "z",
+     "limit_rad": {
+      "value": 1.3,
+      "doc": "הבסטיארי הקסום: כפיל המראה (docs/bestiary/mirror_double.md 2)",
+      "impl": true
+     },
+     "kp": {
+      "value": 180,
+      "doc": "הבסטיארי הקסום: כפיל המראה (docs/bestiary/mirror_double.md 2)",
+      "impl": true
+     },
+     "kd": {
+      "value": 12,
+      "doc": "הבסטיארי הקסום: כפיל המראה (docs/bestiary/mirror_double.md 2)",
+      "impl": true
+     }
+    },
+    "sever": "cracks, then snaps at the shoulder (two stages)"
+   },
+   "upper_arm_r": {
+    "mass_kg": {
+     "value": 3,
+     "doc": "הבסטיארי הקסום: כפיל המראה (docs/bestiary/mirror_double.md 2)",
+     "impl": true
+    },
+    "matter": "silvered glass",
+    "joint": {
+     "type": "cone (shoulder)",
+     "parent": "torso",
+     "axis": "z",
+     "limit_rad": {
+      "value": 1.3,
+      "doc": "הבסטיארי הקסום: כפיל המראה (docs/bestiary/mirror_double.md 2)",
+      "impl": true
+     },
+     "kp": {
+      "value": 180,
+      "doc": "הבסטיארי הקסום: כפיל המראה (docs/bestiary/mirror_double.md 2)",
+      "impl": true
+     },
+     "kd": {
+      "value": 12,
+      "doc": "הבסטיארי הקסום: כפיל המראה (docs/bestiary/mirror_double.md 2)",
+      "impl": true
+     }
+    },
+    "sever": "cracks, then snaps at the shoulder (two stages)"
+   },
+   "forearm_l (hand)": {
+    "mass_kg": {
+     "value": 2.5,
+     "doc": "הבסטיארי הקסום: כפיל המראה (docs/bestiary/mirror_double.md 2)",
+     "impl": true
+    },
+    "matter": "silvered glass",
+    "joint": {
+     "type": "hinge (elbow)",
+     "parent": "upper_arm_l",
+     "axis": "x",
+     "limit_rad": {
+      "value": 1.3,
+      "doc": "הבסטיארי הקסום: כפיל המראה (docs/bestiary/mirror_double.md 2)",
+      "impl": true
+     },
+     "kp": {
+      "value": 180,
+      "doc": "הבסטיארי הקסום: כפיל המראה (docs/bestiary/mirror_double.md 2)",
+      "impl": true
+     },
+     "kd": {
+      "value": 12,
+      "doc": "הבסטיארי הקסום: כפיל המראה (docs/bestiary/mirror_double.md 2)",
+      "impl": true
+     }
+    },
+    "sever": "cracks, then snaps at the elbow"
+   },
+   "forearm_r (hand, glass wand)": {
+    "mass_kg": {
+     "value": 2.5,
+     "doc": "הבסטיארי הקסום: כפיל המראה (docs/bestiary/mirror_double.md 2)",
+     "impl": true
+    },
+    "matter": "silvered glass",
+    "joint": {
+     "type": "hinge (elbow)",
+     "parent": "upper_arm_r",
+     "axis": "x",
+     "limit_rad": {
+      "value": 1.3,
+      "doc": "הבסטיארי הקסום: כפיל המראה (docs/bestiary/mirror_double.md 2)",
+      "impl": true
+     },
+     "kp": {
+      "value": 180,
+      "doc": "הבסטיארי הקסום: כפיל המראה (docs/bestiary/mirror_double.md 2)",
+      "impl": true
+     },
+     "kd": {
+      "value": 12,
+      "doc": "הבסטיארי הקסום: כפיל המראה (docs/bestiary/mirror_double.md 2)",
+      "impl": true
+     }
+    },
+    "sever": "cracks, then snaps; without its wand arm it casts from the other hand (it mirrors you: your wand hand is its other hand) at preview +0.2 s"
+   },
+   "thigh_l": {
+    "mass_kg": {
+     "value": 5,
+     "doc": "הבסטיארי הקסום: כפיל המראה (docs/bestiary/mirror_double.md 2)",
+     "impl": true
+    },
+    "matter": "silvered glass",
+    "joint": {
+     "type": "cone (hip)",
+     "parent": "torso",
+     "axis": "x",
+     "limit_rad": {
+      "value": 1.3,
+      "doc": "הבסטיארי הקסום: כפיל המראה (docs/bestiary/mirror_double.md 2)",
+      "impl": true
+     },
+     "kp": {
+      "value": 180,
+      "doc": "הבסטיארי הקסום: כפיל המראה (docs/bestiary/mirror_double.md 2)",
+      "impl": true
+     },
+     "kd": {
+      "value": 12,
+      "doc": "הבסטיארי הקסום: כפיל המראה (docs/bestiary/mirror_double.md 2)",
+      "impl": true
+     }
+    },
+    "sever": "cracks, then snaps at the hip; one-legged it hops (speed x0.4) and cannot mirror-step"
+   },
+   "thigh_r": {
+    "mass_kg": {
+     "value": 5,
+     "doc": "הבסטיארי הקסום: כפיל המראה (docs/bestiary/mirror_double.md 2)",
+     "impl": true
+    },
+    "matter": "silvered glass",
+    "joint": {
+     "type": "cone (hip)",
+     "parent": "torso",
+     "axis": "x",
+     "limit_rad": {
+      "value": 1.3,
+      "doc": "הבסטיארי הקסום: כפיל המראה (docs/bestiary/mirror_double.md 2)",
+      "impl": true
+     },
+     "kp": {
+      "value": 180,
+      "doc": "הבסטיארי הקסום: כפיל המראה (docs/bestiary/mirror_double.md 2)",
+      "impl": true
+     },
+     "kd": {
+      "value": 12,
+      "doc": "הבסטיארי הקסום: כפיל המראה (docs/bestiary/mirror_double.md 2)",
+      "impl": true
+     }
+    },
+    "sever": "as the left"
+   },
+   "shin_l (foot)": {
+    "mass_kg": {
+     "value": 3,
+     "doc": "הבסטיארי הקסום: כפיל המראה (docs/bestiary/mirror_double.md 2)",
+     "impl": true
+    },
+    "matter": "silvered glass",
+    "joint": {
+     "type": "hinge (knee)",
+     "parent": "thigh_l",
+     "axis": "x",
+     "limit_rad": {
+      "value": 1.3,
+      "doc": "הבסטיארי הקסום: כפיל המראה (docs/bestiary/mirror_double.md 2)",
+      "impl": true
+     },
+     "kp": {
+      "value": 180,
+      "doc": "הבסטיארי הקסום: כפיל המראה (docs/bestiary/mirror_double.md 2)",
+      "impl": true
+     },
+     "kd": {
+      "value": 12,
+      "doc": "הבסטיארי הקסום: כפיל המראה (docs/bestiary/mirror_double.md 2)",
+      "impl": true
+     }
+    },
+    "sever": "cracks, then snaps at the knee"
+   },
+   "shin_r (foot)": {
+    "mass_kg": {
+     "value": 3,
+     "doc": "הבסטיארי הקסום: כפיל המראה (docs/bestiary/mirror_double.md 2)",
+     "impl": true
+    },
+    "matter": "silvered glass",
+    "joint": {
+     "type": "hinge (knee)",
+     "parent": "thigh_r",
+     "axis": "x",
+     "limit_rad": {
+      "value": 1.3,
+      "doc": "הבסטיארי הקסום: כפיל המראה (docs/bestiary/mirror_double.md 2)",
+      "impl": true
+     },
+     "kp": {
+      "value": 180,
+      "doc": "הבסטיארי הקסום: כפיל המראה (docs/bestiary/mirror_double.md 2)",
+      "impl": true
+     },
+     "kd": {
+      "value": 12,
+      "doc": "הבסטיארי הקסום: כפיל המראה (docs/bestiary/mirror_double.md 2)",
+      "impl": true
+     }
+    },
+    "sever": "cracks, then snaps at the knee"
+   },
+   "robe plates (4)": {
+    "mass_kg": {
+     "value": 6,
+     "doc": "הבסטיארי הקסום: כפיל המראה (docs/bestiary/mirror_double.md 2)",
+     "impl": true
+    },
+    "matter": "thin silvered glass plates",
+    "joint": {
+     "type": "hinge (hip)",
+     "parent": "torso",
+     "axis": "x",
+     "limit_rad": {
+      "value": 0.6,
+      "doc": "הבסטיארי הקסום: כפיל המראה (docs/bestiary/mirror_double.md 2)",
+      "impl": true
+     },
+     "kp": {
+      "value": 30,
+      "doc": "הבסטיארי הקסום: כפיל המראה (docs/bestiary/mirror_double.md 2)",
+      "impl": true
+     },
+     "kd": {
+      "value": 3,
+      "doc": "הבסטיארי הקסום: כפיל המראה (docs/bestiary/mirror_double.md 2)",
+      "impl": true
+     }
+    },
+    "sever": "a plate shatters off in one blunt hit (the glass robe's clothes rule: no wound under it)"
+   }
+  },
+  "wear": {
+   "rule": "glass by the crack rule: every hit leaves a crack web at the point of impact, and cracks that meet join; it takes x1.5 from blunt matter and sound, x0.8 from cuts, x0.4 from fire (but hot glass struck by ice or water cracks x2), x0.2 from a school it has copied (a glance). A plane cracks at each 25% of the torso's cells lost, so the waves can win without the puzzle; the torso at 55% lost shatters it",
+   "torso_lost_dead": {
+    "value": 0.55,
+    "doc": "הבסטיארי הקסום: כפיל המראה (docs/bestiary/mirror_double.md 2)",
+    "impl": true
+   },
+   "plane_step_lost": {
+    "value": 0.25,
+    "doc": "הבסטיארי הקסום: כפיל המראה (docs/bestiary/mirror_double.md 2)",
+    "impl": true
+   },
+   "blunt_k": {
+    "value": 1.5,
+    "doc": "הבסטיארי הקסום: כפיל המראה (docs/bestiary/mirror_double.md 2)",
+    "impl": true
+   },
+   "sound_k": {
+    "value": 1.5,
+    "doc": "הבסטיארי הקסום: כפיל המראה (docs/bestiary/mirror_double.md 2)",
+    "impl": true
+   },
+   "cut_k": {
+    "value": 0.8,
+    "doc": "הבסטיארי הקסום: כפיל המראה (docs/bestiary/mirror_double.md 2)",
+    "impl": true
+   },
+   "fire_k": {
+    "value": 0.4,
+    "doc": "הבסטיארי הקסום: כפיל המראה (docs/bestiary/mirror_double.md 2)",
+    "impl": true
+   },
+   "thermal_k": {
+    "value": 2.0,
+    "doc": "הבסטיארי הקסום: כפיל המראה (docs/bestiary/mirror_double.md 2)",
+    "impl": true
+   },
+   "glance_k": {
+    "value": 0.2,
+    "doc": "הבסטיארי הקסום: כפיל המראה (docs/bestiary/mirror_double.md 2)",
+    "impl": true
+   }
+  },
+  "poise": {
+   "rule": "as heavy as a wizard (65 kg against 59.3) and pushed by the same model: dv = 2 J / 65; a medium bolt (31 N s) rocks it 0.95 m/s, a great charged earth bolt throws it off its feet. Glass does not stagger softly: a stagger-tier hit cracks the struck limb"
+  },
+  "remains": {
+   "shattered (wear)": "it bursts into a heap of silvered shards (sleeping pieces); each shard still shows a sliver of the room for 10 s, then dims",
+   "last plane cracked (the puzzle)": "it freezes in the player's last pose, cracks run out from the heart, and it collapses in large plates",
+   "frozen": "it frosts over and falls apart in frosted pieces",
+   "thermal shock": "a white crack web, then it slides apart along the cracks",
+   "cut in two": "two halves fall, each still reflecting",
+   "always": "the prism heart (the core) is left in the shards (in the trials it flies to the book)"
+  }
+ },
+ "locomotion": {
+  "mirror_walk": {
+   "speed_mps": {
+    "value": 2.1,
+    "doc": "הבסטיארי הקסום / בוסים (encounters.json) speed",
+    "impl": false
+   },
+   "cycle_s": {
+    "value": 0.9,
+    "doc": "הבסטיארי הקסום: כפיל המראה (docs/bestiary/mirror_double.md 3) (the wizard's walk cycle)",
+    "impl": true
+   },
+   "how": "the wizard's walk with IK feet, mirrored: it stands where the player's reflection in the room's centre line would stand (lateral offset clamped to +-4.5 m), 0.15 s behind him; glass feet clink"
+  },
+  "mirror_run": {
+   "speed_mps": {
+    "value": 4.5,
+    "doc": "הבסטיארי הקסום: כפיל המראה (docs/bestiary/mirror_double.md 3)",
+    "impl": true
+   },
+   "cycle_s": {
+    "value": 0.6,
+    "doc": "הבסטיארי הקסום: כפיל המראה (docs/bestiary/mirror_double.md 3)",
+    "impl": true
+   },
+   "how": "when the player runs it runs, mirrored, robe plates swinging"
+  },
+  "mirror_step": {
+   "speed_mps": {
+    "value": 9.0,
+    "doc": "הבסטיארי הקסום: כפיל המראה (docs/bestiary/mirror_double.md 3)",
+    "impl": true
+   },
+   "cycle_s": {
+    "value": 0.45,
+    "doc": "הבסטיארי הקסום: כפיל המראה (docs/bestiary/mirror_double.md 3)",
+    "impl": true
+   },
+   "how": "a slide on frosted floor to re-take its mirrored place when it has fallen behind by more than 2 m (A5)"
+  },
+  "limp": {
+   "speed_mps": {
+    "value": 0.8,
+    "doc": "הבסטיארי הקסום: כפיל המראה (docs/bestiary/mirror_double.md 3)",
+    "impl": true
+   },
+   "cycle_s": {
+    "value": 1.0,
+    "doc": "הבסטיארי הקסום: כפיל המראה (docs/bestiary/mirror_double.md 3)",
+    "impl": true
+   },
+   "how": "with a leg gone it hops on the other, mirrored still"
+  }
+ },
+ "animations": {
+  "idle": {
+   "keys_s": {
+    "value": [
+     0.0,
+     1.2,
+     2.4
+    ],
+    "doc": "הבסטיארי הקסום: כפיל המראה (docs/bestiary/mirror_double.md 3)",
+    "impl": true
+   },
+   "blend_in_s": {
+    "value": 0.3,
+    "doc": "הבסטיארי הקסום: כפיל המראה (docs/bestiary/mirror_double.md 3)",
+    "impl": true
+   },
+   "drive": "mirrored from the player's own idle + procedural glints",
+   "what": "it does what the player does, mirror-wise and 0.15 s late; when the player is still for 2 s it drifts out of sync: tilts its head, flexes the wand hand, looks at its own glass palm; the three shards orbit its shoulders"
+  },
+  "locomotion": {
+   "keys_s": {
+    "value": [
+     0.0,
+     0.45,
+     0.9
+    ],
+    "doc": "הבסטיארי הקסום: כפיל המראה (docs/bestiary/mirror_double.md 3)",
+    "impl": true
+   },
+   "blend_in_s": {
+    "value": 0.2,
+    "doc": "הבסטיארי הקסום: כפיל המראה (docs/bestiary/mirror_double.md 3)",
+    "impl": true
+   },
+   "drive": "keyed walk + IK feet (mirrored)",
+   "what": "the wizard's walk and run cycles reversed left for right, glass plates of the robe swinging"
+  },
+  "turn": {
+   "keys_s": {
+    "value": [
+     0.0,
+     0.3
+    ],
+    "doc": "הבסטיארי הקסום: כפיל המראה (docs/bestiary/mirror_double.md 3)",
+    "impl": true
+   },
+   "blend_in_s": {
+    "value": 0.15,
+    "doc": "הבסטיארי הקסום: כפיל המראה (docs/bestiary/mirror_double.md 3)",
+    "impl": true
+   },
+   "drive": "keyed + IK",
+   "what": "it turns as the player turns, mirrored: always facing him across the line"
+  },
+  "alert": {
+   "keys_s": {
+    "value": [
+     0.0,
+     0.5
+    ],
+    "doc": "הבסטיארי הקסום: כפיל המראה (docs/bestiary/mirror_double.md 3)",
+    "impl": true
+   },
+   "blend_in_s": {
+    "value": 0.1,
+    "doc": "הבסטיארי הקסום: כפיל המראה (docs/bestiary/mirror_double.md 3)",
+    "impl": true
+   },
+   "drive": "keyed",
+   "what": "the moment it stops mirroring: it freezes, tilts its head, then raises its wand a beat before the player does"
+  },
+  "attack_anticipation": {
+   "keys_s": {
+    "value": [
+     0.0,
+     0.36,
+     0.72
+    ],
+    "doc": "הבסטיארי הקסום: כפיל המראה (docs/bestiary/mirror_double.md 4)",
+    "impl": true
+   },
+   "blend_in_s": {
+    "value": 0.05,
+    "doc": "הבסטיארי הקסום: כפיל המראה (docs/bestiary/mirror_double.md 4)",
+    "impl": true
+   },
+   "drive": "keyed + the glyphs' own strokes",
+   "what": "reflection: the three glyphs it copied appear on its chest face one above another, drawn mirror-wise at read size, the first in its school colour flooding up the wand arm; staff: the glass wand raised over the shoulder with a glint running along it (0.5 s); shove: it plants its back foot and turns its palm out (0.4 s); volley: three shards crack off its shoulders and fan out (0.6 s); burst: every crack glows and it crouches, humming (1.0 s)"
+  },
+  "attack_active": {
+   "keys_s": {
+    "value": [
+     0.0,
+     0.3,
+     0.6
+    ],
+    "doc": "הבסטיארי הקסום: כפיל המראה (docs/bestiary/mirror_double.md 4)",
+    "impl": true
+   },
+   "blend_in_s": {
+    "value": 0.0,
+    "doc": "הבסטיארי הקסום: כפיל המראה (docs/bestiary/mirror_double.md 4)",
+    "impl": true
+   },
+   "drive": "keyed + the spell executor",
+   "what": "the copies leave its wand 0.3 s apart in the player's order; the staff swing; the palm shove; the shards fly"
+  },
+  "attack_recovery": {
+   "keys_s": {
+    "value": [
+     0.0,
+     0.5
+    ],
+    "doc": "הבסטיארי הקסום: כפיל המראה (docs/bestiary/mirror_double.md 4)",
+    "impl": true
+   },
+   "blend_in_s": {
+    "value": 0.1,
+    "doc": "הבסטיארי הקסום: כפיל המראה (docs/bestiary/mirror_double.md 4)",
+    "impl": true
+   },
+   "drive": "keyed",
+   "what": "the preview glyphs fade from its chest; the tint drains to silver; it falls back into mirroring"
+  },
+  "plane_crack": {
+   "keys_s": {
+    "value": [
+     0.0,
+     0.15,
+     1.2
+    ],
+    "doc": "הבסטיארי הקסום: כפיל המראה (docs/bestiary/mirror_double.md 5)",
+    "impl": true
+   },
+   "blend_in_s": {
+    "value": 0.0,
+    "doc": "הבסטיארי הקסום: כפיל המראה (docs/bestiary/mirror_double.md 5)",
+    "impl": true
+   },
+   "drive": "physics + keyed",
+   "what": "the puzzle's beat: a counter lands, it jerks back, a bright crack runs from the hit across the whole body with a sound like ice on a lake, it drops to one knee for 1.2 s, its copies wiped"
+  },
+  "glance": {
+   "keys_s": {
+    "value": [
+     0.0,
+     0.2
+    ],
+    "doc": "הבסטיארי הקסום: כפיל המראה (docs/bestiary/mirror_double.md 5)",
+    "impl": true
+   },
+   "blend_in_s": {
+    "value": 0.0,
+    "doc": "הבסטיארי הקסום: כפיל המראה (docs/bestiary/mirror_double.md 5)",
+    "impl": true
+   },
+   "drive": "keyed",
+   "what": "a known school slides off: a flat silver flash and the spell skids away; it does not flinch"
+  },
+  "pane": {
+   "keys_s": {
+    "value": [
+     0.0,
+     0.3,
+     0.6
+    ],
+    "doc": "הבסטיארי הקסום: כפיל המראה (docs/bestiary/mirror_double.md 5)",
+    "impl": true
+   },
+   "blend_in_s": {
+    "value": 0.05,
+    "doc": "הבסטיארי הקסום: כפיל המראה (docs/bestiary/mirror_double.md 5)",
+    "impl": true
+   },
+   "drive": "keyed",
+   "what": "it draws a square in the air with its wand and a pane of mirror glass grows from the floor in front of it"
+  },
+  "hurt_flinch": {
+   "keys_s": {
+    "value": [
+     0.0,
+     0.08,
+     0.35
+    ],
+    "doc": "הבסטיארי הקסום: כפיל המראה (docs/bestiary/mirror_double.md 3)",
+    "impl": true
+   },
+   "blend_in_s": {
+    "value": 0.0,
+    "doc": "הבסטיארי הקסום: כפיל המראה (docs/bestiary/mirror_double.md 3)",
+    "impl": true
+   },
+   "drive": "physics (slack) + keyed recovery",
+   "what": "by direction and strength, as a wizard: the struck part is knocked back by the impulse and a crack web blooms at the point; small hits rock it, medium ones turn it at the shoulder; it rights stiffly, glass grinding"
+  },
+  "stagger": {
+   "keys_s": {
+    "value": [
+     0.0,
+     0.5,
+     0.9
+    ],
+    "doc": "הבסטיארי הקסום: כפיל המראה (docs/bestiary/mirror_double.md 3)",
+    "impl": true
+   },
+   "blend_in_s": {
+    "value": 0.0,
+    "doc": "הבסטיארי הקסום: כפיל המראה (docs/bestiary/mirror_double.md 3)",
+    "impl": true
+   },
+   "drive": "physics + IK step",
+   "what": "a stagger-tier push: a stiff step back, the struck limb cracking, and it loses its mirror lag (it is 0.5 s behind until it catches up)"
+  },
+  "knockdown_getup": {
+   "keys_s": {
+    "value": [
+     0.0,
+     0.6,
+     1.4,
+     2.0
+    ],
+    "doc": "הבסטיארי הקסום: כפיל המראה (docs/bestiary/mirror_double.md 3)",
+    "impl": true
+   },
+   "blend_in_s": {
+    "value": 0.0,
+    "doc": "הבסטיארי הקסום: כפיל המראה (docs/bestiary/mirror_double.md 3)",
+    "impl": true
+   },
+   "drive": "physics (the angular lock released) + righting",
+   "what": "a knockdown-tier hit throws it as a wizard would be thrown; it lands with a clatter, plates chip off, and it rises the way the player rises, mirrored (righting torque, 2.0 s)"
+  },
+  "death": {
+   "keys_s": {
+    "value": [
+     0.0,
+     0.4,
+     1.5
+    ],
+    "doc": "הבסטיארי הקסום: כפיל המראה (docs/bestiary/mirror_double.md 3)",
+    "impl": true
+   },
+   "blend_in_s": {
+    "value": 0.0,
+    "doc": "הבסטיארי הקסום: כפיל המראה (docs/bestiary/mirror_double.md 3)",
+    "impl": true
+   },
+   "drive": "physics + keyed by cause",
+   "what": "by cause: the last plane cracked: it freezes in the player's pose and collapses in plates; shattered by damage: it bursts; frozen: frosted pieces; burned then quenched: a white crack web and it slides apart; cut in two: two reflecting halves"
+  }
+ },
+ "anim": {
+  "slack_kp": {
+   "value": 30,
+   "doc": "הבסטיארי הקסום: כפיל המראה (docs/bestiary/mirror_double.md 3)",
+   "impl": true
+  },
+  "slack_s": {
+   "value": 0.35,
+   "doc": "הבסטיארי הקסום: כפיל המראה (docs/bestiary/mirror_double.md 3)",
+   "impl": true
+  },
+  "righting_nm": {
+   "value": 220,
+   "doc": "הבסטיארי הקסום: כפיל המראה (docs/bestiary/mirror_double.md 3)",
+   "impl": true
+  },
+  "mirror_lag_s": {
+   "value": 0.15,
+   "doc": "הבסטיארי הקסום: כפיל המראה (docs/bestiary/mirror_double.md 3)",
+   "impl": true
+  }
+ },
+ "attacks": {
+  "reflection": {
+   "title": "Reflection (your last three spells, back at you)",
+   "telegraph_s": {
+    "value": 0.72,
+    "doc": "הבסטיארי הקסום / בוסים (encounters.json) windup",
+    "impl": false
+   },
+   "tell": "the three glyphs it holds appear on its chest face one above another, drawn mirror-wise at the 15% read size and in their school colours; the first one's colour floods up its wand arm; then they leave in order",
+   "range_m": {
+    "value": [
+     0.0,
+     12.0
+    ],
+    "doc": "הבסטיארי הקסום / בוסים (encounters.json) reach",
+    "impl": true
+   },
+   "area": "the player's last three released spells (its pattern), cast in his order at him",
+   "active_s": {
+    "value": 0.6,
+    "doc": "הבסטיארי הקסום: כפיל המראה (docs/bestiary/mirror_double.md 4) (three casts 0.3 s apart)",
+    "impl": true
+   },
+   "recover_s": {
+    "value": 0.5,
+    "doc": "הבסטיארי הקסום: כפיל המראה (docs/bestiary/mirror_double.md 4)",
+    "impl": true
+   },
+   "cooldown_s": {
+    "value": 3.2,
+    "doc": "הבסטיארי הקסום / בוסים (encounters.json) interval",
+    "impl": true
+   },
+   "replays": {
+    "value": 3,
+    "doc": "הבסטיארי הקסום / כפיל המראה (boss_ai.json replays; DESIGN: שלושת הקסמים האחרונים)",
+    "impl": false
+   },
+   "chain_gap_s": {
+    "value": 0.3,
+    "doc": "הבסטיארי הקסום / כפיל המראה (boss_ai.json double_chain_s)",
+    "impl": true
+   },
+   "power_k": {
+    "value": 0.9,
+    "doc": "הבסטיארי הקסום: כפיל המראה (docs/bestiary/mirror_double.md 4)",
+    "impl": true
+   },
+   "hit": {
+    "kind": "spell",
+    "mass_kg": {
+     "value": 0.0,
+     "doc": "הבסטיארי הקסום: כפיל המראה (docs/bestiary/mirror_double.md 4) (each copy is a real spell: its own HitEvents)",
+     "impl": true
+    },
+    "speed_mps": {
+     "value": 0.0,
+     "doc": "הבסטיארי הקסום: כפיל המראה (docs/bestiary/mirror_double.md 4)",
+     "impl": true
+    },
+    "can_sever": true,
+    "extra": "copies from the spell executor (school, form, size, mix and charge kept)"
+   },
+   "push": {
+    "kind": "none",
+    "tier": "none"
+   },
+   "voxels": "as each copied spell",
+   "effect": "a copy of each of the player's last three spells at power x0.9 (same school, form, size, mix, charge); a crumbled or misfired cast is copied as that same failure (it fizzles: the mirror copies mistakes too); a cancelled glyph is never copied; summons are copied as a fizzle",
+   "dodge": "sidestep, the Ward, the counter glyph on each copy (DESIGN's deflect), a Wall; better, cast short and varied so what it holds is weak; arcane on it wipes its pattern",
+   "draw_then_aim": "it hears your releases, never your drawing; a held orb is copied only when it is fired"
+  },
+  "mirror_pane": {
+   "title": "Mirror pane (it reads your habit)",
+   "telegraph_s": {
+    "value": 0.6,
+    "doc": "הבסטיארי הקסום: כפיל המראה (docs/bestiary/mirror_double.md 4)",
+    "impl": true
+   },
+   "tell": "it draws a square in the air with its wand; a pane of mirror glass grows from the floor in front of it, tinted the colour of the player's most-used school",
+   "range_m": {
+    "value": [
+     0.0,
+     1.5
+    ],
+    "doc": "הבסטיארי הקסום: כפיל המראה (docs/bestiary/mirror_double.md 4)",
+    "impl": true
+   },
+   "area": "a 1.6 x 2.0 m pane 1 m in front of it, facing the player",
+   "active_s": {
+    "value": 4.0,
+    "doc": "הבסטיארי הקסום: כפיל המראה (docs/bestiary/mirror_double.md 4)",
+    "impl": true
+   },
+   "recover_s": {
+    "value": 0.3,
+    "doc": "הבסטיארי הקסום: כפיל המראה (docs/bestiary/mirror_double.md 4)",
+    "impl": true
+   },
+   "cooldown_s": {
+    "value": 9.0,
+    "doc": "הבסטיארי הקסום: כפיל המראה (docs/bestiary/mirror_double.md 4)",
+    "impl": true
+   },
+   "habit_window": {
+    "value": 6,
+    "doc": "הבסטיארי הקסום: כפיל המראה (docs/bestiary/mirror_double.md 4) (the school cast most in the player's last six casts; ties go to the latest)",
+    "impl": true
+   },
+   "reflect_k": {
+    "value": 0.7,
+    "doc": "הבסטיארי הקסום: כפיל המראה (docs/bestiary/mirror_double.md 4)",
+    "impl": true
+   },
+   "hit": {
+    "kind": "none"
+   },
+   "push": {
+    "kind": "none",
+    "tier": "none"
+   },
+   "voxels": "none; broken, the pane falls as solid glass pieces",
+   "effect": "spells of the player's habit school that meet the pane come back along the mirror law at x0.7 (beams and light reflect exactly; bolts and bursts bounce); any other school cracks it and a second hit breaks it; it reads only the history of released casts, as a human foe would",
+   "dodge": "change school, go round it, break it with two hits of anything else",
+   "draw_then_aim": "a held orb of the habit school is useless while the pane stands: change glyph"
+  },
+  "staff_strike": {
+   "title": "Staff strike",
+   "telegraph_s": {
+    "value": 0.5,
+    "doc": "הבסטיארי הקסום: כפיל המראה (docs/bestiary/mirror_double.md 4)",
+    "impl": true
+   },
+   "tell": "it lifts its glass wand over its shoulder, the player's own wand pose mirrored, and a glint runs up the shaft",
+   "range_m": {
+    "value": [
+     0.0,
+     1.6
+    ],
+    "doc": "הבסטיארי הקסום: כפיל המראה (docs/bestiary/mirror_double.md 4)",
+    "impl": true
+   },
+   "area": "a downward arc in front of it",
+   "active_s": {
+    "value": 0.15,
+    "doc": "הבסטיארי הקסום: כפיל המראה (docs/bestiary/mirror_double.md 4)",
+    "impl": true
+   },
+   "recover_s": {
+    "value": 0.6,
+    "doc": "הבסטיארי הקסום: כפיל המראה (docs/bestiary/mirror_double.md 4)",
+    "impl": true
+   },
+   "cooldown_s": {
+    "value": 2.5,
+    "doc": "הבסטיארי הקסום: כפיל המראה (docs/bestiary/mirror_double.md 4)",
+    "impl": true
+   },
+   "hit": {
+    "kind": "blunt",
+    "mass_kg": {
+     "value": 4.0,
+     "doc": "הבסטיארי הקסום: כפיל המראה (docs/bestiary/mirror_double.md 4) (the wand and forearm)",
+     "impl": true
+    },
+    "speed_mps": {
+     "value": 9.0,
+     "doc": "הבסטיארי הקסום: כפיל המראה (docs/bestiary/mirror_double.md 4)",
+     "impl": true
+    },
+    "can_sever": false,
+    "extra": "a glass edge: it slits cloth"
+   },
+   "push": {
+    "kind": "point",
+    "J_Ns": {
+     "value": 36.0,
+     "doc": "הבסטיארי הקסום: כפיל המראה (docs/bestiary/mirror_double.md 4)",
+     "impl": true
+    },
+    "dv_mps": {
+     "value": 1.21,
+     "doc": "הבסטיארי הקסום: כפיל המראה (docs/bestiary/mirror_double.md 4) (dv = gain_hit x J / 59.3 kg)",
+     "impl": true
+    },
+    "tier": "stagger"
+   },
+   "voxels": "a blunt crater about 0.04 m; the glass edge slits the robe along the arc",
+   "effect": "a stagger; struck on the wand arm, a stroke in progress is cut",
+   "dodge": "step back past 1.6 m during the lift, the Ward, a Wall",
+   "draw_then_aim": "it strikes the wand arm of a wizard who draws within its reach"
+  },
+  "mirror_shove": {
+   "title": "Mirror shove",
+   "telegraph_s": {
+    "value": 0.4,
+    "doc": "הבסטיארי הקסום: כפיל המראה (docs/bestiary/mirror_double.md 4)",
+    "impl": true
+   },
+   "tell": "face to face on the centre line it copies the player's stance exactly, then plants its back foot and turns its palm out",
+   "range_m": {
+    "value": [
+     0.0,
+     1.2
+    ],
+    "doc": "הבסטיארי הקסום: כפיל המראה (docs/bestiary/mirror_double.md 4)",
+    "impl": true
+   },
+   "area": "a palm to the chest",
+   "active_s": {
+    "value": 0.12,
+    "doc": "הבסטיארי הקסום: כפיל המראה (docs/bestiary/mirror_double.md 4)",
+    "impl": true
+   },
+   "recover_s": {
+    "value": 0.5,
+    "doc": "הבסטיארי הקסום: כפיל המראה (docs/bestiary/mirror_double.md 4)",
+    "impl": true
+   },
+   "cooldown_s": {
+    "value": 4.0,
+    "doc": "הבסטיארי הקסום: כפיל המראה (docs/bestiary/mirror_double.md 4)",
+    "impl": true
+   },
+   "hit": {
+    "kind": "blunt",
+    "mass_kg": {
+     "value": 65,
+     "doc": "הבסטיארי הקסום: כפיל המראה (docs/bestiary/mirror_double.md 4) (its body behind the palm)",
+     "impl": true
+    },
+    "speed_mps": {
+     "value": 1.0,
+     "doc": "הבסטיארי הקסום: כפיל המראה (docs/bestiary/mirror_double.md 4)",
+     "impl": true
+    },
+    "can_sever": false
+   },
+   "push": {
+    "kind": "point",
+    "J_Ns": {
+     "value": 65.0,
+     "doc": "הבסטיארי הקסום: כפיל המראה (docs/bestiary/mirror_double.md 4)",
+     "impl": true
+    },
+    "dv_mps": {
+     "value": 2.19,
+     "doc": "הבסטיארי הקסום: כפיל המראה (docs/bestiary/mirror_double.md 4) (dv = gain_hit x J / 59.3 kg)",
+     "impl": true
+    },
+    "tier": "stagger"
+   },
+   "voxels": "a shallow blunt mark; the robe creases (no tear)",
+   "effect": "a stagger back over the line; it is how it keeps the player on his own side of the mirror",
+   "dodge": "do not stand on the line; step aside during the plant; the Ward halves it",
+   "draw_then_aim": "none special"
+  },
+  "mirror_step": {
+   "title": "Mirror step",
+   "telegraph_s": {
+    "value": 0.5,
+    "doc": "הבסטיארי הקסום: כפיל המראה (docs/bestiary/mirror_double.md 4)",
+    "impl": true
+   },
+   "tell": "frost runs along the floor ahead of it toward its mirrored place and it leans into the line",
+   "range_m": {
+    "value": [
+     0.0,
+     4.0
+    ],
+    "doc": "הבסטיארי הקסום: כפיל המראה (docs/bestiary/mirror_double.md 4)",
+    "impl": true
+   },
+   "area": "a straight slide on its own side of the centre line",
+   "active_s": {
+    "value": 0.45,
+    "doc": "הבסטיארי הקסום: כפיל המראה (docs/bestiary/mirror_double.md 4)",
+    "impl": true
+   },
+   "recover_s": {
+    "value": 0.4,
+    "doc": "הבסטיארי הקסום: כפיל המראה (docs/bestiary/mirror_double.md 4)",
+    "impl": true
+   },
+   "cooldown_s": {
+    "value": 5.0,
+    "doc": "הבסטיארי הקסום: כפיל המראה (docs/bestiary/mirror_double.md 4)",
+    "impl": true
+   },
+   "hit": {
+    "kind": "blunt",
+    "mass_kg": {
+     "value": 65,
+     "doc": "הבסטיארי הקסום: כפיל המראה (docs/bestiary/mirror_double.md 4)",
+     "impl": true
+    },
+    "speed_mps": {
+     "value": 2.0,
+     "doc": "הבסטיארי הקסום: כפיל המראה (docs/bestiary/mirror_double.md 4) (it brakes before a wizard in its path)",
+     "impl": true
+    },
+    "can_sever": false
+   },
+   "push": {
+    "kind": "point",
+    "J_Ns": {
+     "value": 130.0,
+     "doc": "הבסטיארי הקסום: כפיל המראה (docs/bestiary/mirror_double.md 4)",
+     "impl": true
+    },
+    "dv_mps": {
+     "value": 4.38,
+     "doc": "הבסטיארי הקסום: כפיל המראה (docs/bestiary/mirror_double.md 4) (dv = gain_hit x J / 59.3 kg)",
+     "impl": true
+    },
+    "tier": "knockdown"
+   },
+   "voxels": "a shoulder blow: a blunt crater about 0.05 m",
+   "effect": "it re-takes its mirrored place; a wizard standing in the frost line is knocked down",
+   "dodge": "keep off the frost line during the lean",
+   "draw_then_aim": "none special"
+  },
+  "shard_volley": {
+   "title": "Shard volley (cracked mirror and shattering phases)",
+   "telegraph_s": {
+    "value": 0.6,
+    "doc": "הבסטיארי הקסום: כפיל המראה (docs/bestiary/mirror_double.md 4)",
+    "impl": true
+   },
+   "tell": "three shards crack off its own shoulders with a sharp ting, hover in a fan pointing at the player, edges glinting",
+   "range_m": {
+    "value": [
+     0.0,
+     10.0
+    ],
+    "doc": "הבסטיארי הקסום: כפיל המראה (docs/bestiary/mirror_double.md 4)",
+    "impl": true
+   },
+   "area": "three shards in a 12 degree fan",
+   "active_s": {
+    "value": 0.3,
+    "doc": "הבסטיארי הקסום: כפיל המראה (docs/bestiary/mirror_double.md 4)",
+    "impl": true
+   },
+   "recover_s": {
+    "value": 0.4,
+    "doc": "הבסטיארי הקסום: כפיל המראה (docs/bestiary/mirror_double.md 4)",
+    "impl": true
+   },
+   "cooldown_s": {
+    "value": 6.0,
+    "doc": "הבסטיארי הקסום: כפיל המראה (docs/bestiary/mirror_double.md 4)",
+    "impl": true
+   },
+   "self_cost": {
+    "value": 0.01,
+    "doc": "הבסטיארי הקסום: כפיל המראה (docs/bestiary/mirror_double.md 4) (share of its own cells each volley: it throws itself)",
+    "impl": true
+   },
+   "hit": {
+    "kind": "stab",
+    "mass_kg": {
+     "value": 0.25,
+     "doc": "הבסטיארי הקסום: כפיל המראה (docs/bestiary/mirror_double.md 4) (each shard)",
+     "impl": true
+    },
+    "speed_mps": {
+     "value": 18.0,
+     "doc": "הבסטיארי הקסום: כפיל המראה (docs/bestiary/mirror_double.md 4)",
+     "impl": true
+    },
+    "can_sever": false,
+    "extra": "solid glass: it lodges"
+   },
+   "push": {
+    "kind": "point",
+    "J_Ns": {
+     "value": 4.5,
+     "doc": "הבסטיארי הקסום: כפיל המראה (docs/bestiary/mirror_double.md 4) (each shard)",
+     "impl": true
+    },
+    "dv_mps": {
+     "value": 0.15,
+     "doc": "הבסטיארי הקסום: כפיל המראה (docs/bestiary/mirror_double.md 4) (each shard) (dv = gain_hit x J / 59.3 kg)",
+     "impl": true
+    },
+    "tier": "rock"
+   },
+   "voxels": "a stab of 1-3 voxels where each shard strikes; the shard lodges in the robe or the flesh and moves with the part (solid matter)",
+   "effect": "small wounds and lodged glass; a shard in the wand forearm shakes the line 0.01 of screen height until it is pulled out (a hand swap shakes it loose)",
+   "dodge": "sidestep across the fan, a Wall, the Ward, an air spell (blows them off line)",
+   "draw_then_aim": "none special"
+  },
+  "shatter_burst": {
+   "title": "Shatter burst (shattering phase)",
+   "telegraph_s": {
+    "value": 1.0,
+    "doc": "הבסטיארי הקסום: כפיל המראה (docs/bestiary/mirror_double.md 4)",
+    "impl": true
+   },
+   "tell": "every crack in its body glows, it crouches, and a rising glass hum builds for a full second",
+   "range_m": {
+    "value": [
+     0.0,
+     4.0
+    ],
+    "doc": "הבסטיארי הקסום: כפיל המראה (docs/bestiary/mirror_double.md 4)",
+    "impl": true
+   },
+   "area": "glass shards in every direction, 4 m",
+   "active_s": {
+    "value": 0.2,
+    "doc": "הבסטיארי הקסום: כפיל המראה (docs/bestiary/mirror_double.md 4)",
+    "impl": true
+   },
+   "recover_s": {
+    "value": 1.0,
+    "doc": "הבסטיארי הקסום: כפיל המראה (docs/bestiary/mirror_double.md 4)",
+    "impl": true
+   },
+   "cooldown_s": {
+    "value": 12.0,
+    "doc": "הבסטיארי הקסום: כפיל המראה (docs/bestiary/mirror_double.md 4)",
+    "impl": true
+   },
+   "self_cost": {
+    "value": 0.04,
+    "doc": "הבסטיארי הקסום: כפיל המראה (docs/bestiary/mirror_double.md 4)",
+    "impl": true
+   },
+   "hit": {
+    "kind": "stab",
+    "mass_kg": {
+     "value": 0.1,
+     "doc": "הבסטיארי הקסום: כפיל המראה (docs/bestiary/mirror_double.md 4) (each shard)",
+     "impl": true
+    },
+    "speed_mps": {
+     "value": 20.0,
+     "doc": "הבסטיארי הקסום: כפיל המראה (docs/bestiary/mirror_double.md 4)",
+     "impl": true
+    },
+    "radius_m": {
+     "value": 4.0,
+     "doc": "הבסטיארי הקסום: כפיל המראה (docs/bestiary/mirror_double.md 4)",
+     "impl": true
+    },
+    "can_sever": false,
+    "extra": "a ring of glass shards that lodge"
+   },
+   "push": {
+    "kind": "none",
+    "tier": "none"
+   },
+   "push_wave": {
+    "kind": "blast",
+    "J_Ns": {
+     "value": 20.0,
+     "doc": "הבסטיארי הקסום: כפיל המראה (docs/bestiary/mirror_double.md 4)",
+     "impl": true
+    },
+    "radius_m": {
+     "value": 4.0,
+     "doc": "הבסטיארי הקסום: כפיל המראה (docs/bestiary/mirror_double.md 4)",
+     "impl": true
+    },
+    "at_m": {
+     "value": [
+      1.0,
+      2.0,
+      3.0
+     ],
+     "doc": "הבסטיארי הקסום: כפיל המראה (docs/bestiary/mirror_double.md 4)",
+     "impl": true
+    },
+    "dv_mps": {
+     "value": [
+      1.77,
+      1.18,
+      0.59
+     ],
+     "doc": "הבסטיארי הקסום: כפיל המראה (docs/bestiary/mirror_double.md 4) (dv = gain_blast x J x (1 - d/r) / 59.3 kg)",
+     "impl": true
+    },
+    "tier": [
+     "stagger",
+     "stagger",
+     "rock"
+    ]
+   },
+   "voxels": "stabs and lodged shards on every part that faces it; cloth slit",
+   "effect": "a blast that staggers close wizards and peppers them with glass",
+   "dodge": "get past 4 m during the hum, a Wall, the Ward",
+   "draw_then_aim": "the hum is long enough to finish a short glyph and fire it into the open crack at its heart"
+  }
+ },
+ "schools": {
+  "fire": {
+   "does": "glass takes x0.4, but fire heats it: a hot Double (two fire hits in 4 s) struck by ice or water cracks x2; if it holds fire, water is its counter and cracks a plane"
+  },
+  "water": {
+   "does": "a splash (x0.8 blunt); on hot glass thermal shock x2; the counter of fire"
+  },
+  "earth": {
+   "does": "the best plain damage: blunt x1.5, a crack web and flying chips; stones glance off (no lodging in glass) and fall; the counter of air"
+  },
+  "air": {
+   "does": "pushes it as a wizard (65 kg); sand-blasts the silvering: its next reflection is power x0.7; the counter of earth"
+  },
+  "ice": {
+   "does": "frosts the mirror: no preview and no copy for 3 s; frozen glass then struck blunt cracks x2; the counter of water"
+  },
+  "lightning": {
+   "does": "glass does not conduct: x0.5; on cracked glass the silver backing carries it: x1.2 along the cracks"
+  },
+  "telekinesis": {
+   "does": "grips a limb and twists (cracks, then snaps: two stages); grips the whole Double (65 kg) and holds it 2 s or throws it; the counter of arcane"
+  },
+  "levitation": {
+   "does": "lifts it (65 kg): off the floor it cannot mirror-walk or step for 3 s"
+  },
+  "metal": {
+   "does": "the silver backing is drawn to a magnet: it slides 1 m toward the caster; metal shot is blunt x1.5"
+  },
+  "psychic": {
+   "does": "it loses the player's image for 4 s: it walks his path unmirrored (into the places he has just left) and casts at where he was"
+  },
+  "shadow": {
+   "does": "a reflection needs light: in shadow it cannot preview or copy for 4 s and greys over"
+  },
+  "necromancy": {
+   "does": "nothing: it was never alive"
+  },
+  "life": {
+   "does": "nothing: it was never alive"
+  },
+  "blood": {
+   "does": "a blood spell it copies costs it 3% of its own cells (it bleeds glass to pay); blood cuts glass x0.6"
+  },
+  "arcane": {
+   "does": "unbinds the reflection: its pattern is wiped (it forgets the last three casts) and it must wait for three new ones; the counter of space"
+  },
+  "time": {
+   "does": "rewinds its pattern by one (the newest copy is gone) or, on its tell, delays the reflection 1 s"
+  },
+  "gravity": {
+   "does": "heavier glass: no mirror step and walk x0.6 for 4 s; a strong well cracks its legs"
+  },
+  "space": {
+   "does": "a portal between them makes it lose its mirror line for 3 s (it mirrors across the portal instead); its copies use portals like any spell"
+  },
+  "alchemy": {
+   "does": "glass to stone: a statue for 6 s that cannot reflect or copy, and blunt only x1; glass to ice: it melts at the edges (fire x2)"
+  },
+  "size": {
+   "does": "shrunk: its copies at size x0.6; grown: x1.2 (a mirror grows its reflection)"
+  },
+  "illusion": {
+   "does": "an illusory cast fills a slot of its pattern with nothing: a dud copy"
+  },
+  "sound": {
+   "does": "glass resonance: x1.5 damage and a 0.5 s shiver (its tell is interrupted); a charged sound Nova cracks every limb a step"
+  },
+  "nature": {
+   "does": "vines bind its legs 3 s: no mirror-walk"
+  },
+  "light": {
+   "does": "it is a mirror: light spells reflect straight back at x0.7 off an uncracked face, but through a crack they shine inside it (x1.5)"
+  },
+  "animation": {
+   "does": "nothing: it is already animate (the spell fizzles)"
+  },
+  "beasts": {
+   "does": "a summon is copied as a fizzle; summoned creatures attack it normally"
+  },
+  "chaos": {
+   "does": "a copied chaos spell is a new roll from the seeded generator"
+  },
+  "blades": {
+   "does": "cuts glass x0.8; a blade on a cracked limb severs it"
+  }
+ },
+ "puzzle_rules": {
+  "counter_window_s": {
+   "value": 2.0,
+   "doc": "הבסטיארי הקסום: כפיל המראה (docs/bestiary/mirror_double.md 5) (the counter must land during its preview or within 2 s after its last copy)",
+   "impl": true
+  },
+  "known_rule": "a school in its current pattern is known: it glances (x0.2) and cracks nothing, so the counter must be a school the player has not cast in his last three spells: change your style",
+  "counter_from": "data/schools.json counter of the school it holds (the first of its three; fire -> water, water -> ice, earth -> air, air -> earth, ice -> fire, ...)"
+ },
+ "plain_matter": "debris and thrown props crack glass x1.5 where they hit; a wizard thrown into it cracks the limb he hits; a falling column shatters it.",
+ "ai": {
+  "states": {
+   "intro": {
+    "enter": "the room's trial starts",
+    "exit": "4.5 s"
+   },
+   "mirror": {
+    "enter": "intro done or any move recovered",
+    "exit": "a move is ready, or it has fallen 2 m behind its mirrored place"
+   },
+   "preview": {
+    "enter": "reflection ready and its pattern holds a spell",
+    "exit": "0.72 s (0.45 s in the shattering phase)"
+   },
+   "cast_chain": {
+    "enter": "preview done",
+    "exit": "the last copy has left (0.3 s apart)"
+   },
+   "melee": {
+    "enter": "a wizard within 1.6 m (staff) or 1.2 m on the line (shove)",
+    "exit": "after recovery"
+   },
+   "step": {
+    "enter": "2 m behind its mirrored place, step ready",
+    "exit": "arrived"
+   },
+   "pane": {
+    "enter": "cracked mirror phase or later, the player has cast one school 3 times in his last six",
+    "exit": "after the tell (the pane stands 4 s on its own)"
+   },
+   "volley": {
+    "enter": "cracked mirror phase or later, volley ready, a clear line",
+    "exit": "after recovery"
+   },
+   "shatter": {
+    "enter": "shattering phase, a wizard within 4 m, burst ready",
+    "exit": "after recovery"
+   },
+   "plane_crack": {
+    "enter": "an unknown counter lands in the window",
+    "exit": "1.2 s, into the next phase"
+   },
+   "dead": {
+    "enter": "the last plane cracked, or the torso at 55% lost, or split in two",
+    "exit": "-"
+   }
+  },
+  "target": "the wizard it reflects: in the trials the player; in waves the wizard with the most kills in the last 30 s (it is the leader's reflection), changing reflection only when another leads by two, with a 1.0 s head turn as the tell; it copies only its own wizard's casts",
+  "spacing": "it stands at its wizard's mirror image across the room's centre line (lateral offset clamped to +-4.5 m, boss_ai.json double_lane_m), 0.15 s late; it never crosses the line: a wizard on the line meets it face to face and is shoved back",
+  "cover": "on symmetric maps it hides behind the mirrored pillar when its wizard hides; it raises copies of the player's Walls and Raises as its own cover; its copies hit cover in the way (cover breaks)",
+  "group": "one Double per wizard; in waves two Doubles reflect two different wizards and keep out of each other's lines",
+  "difficulty": {
+   "trials": {
+    "planes": {
+     "value": 3,
+     "doc": "הבסטיארי הקסום: כפיל המראה (docs/bestiary/mirror_double.md 6)",
+     "impl": true
+    },
+    "preview_telegraph_s": {
+     "value": 0.72,
+     "doc": "הבסטיארי הקסום: כפיל המראה (docs/bestiary/mirror_double.md 6)",
+     "impl": true
+    },
+    "chain_gap_s": {
+     "value": 0.3,
+     "doc": "הבסטיארי הקסום: כפיל המראה (docs/bestiary/mirror_double.md 6)",
+     "impl": true
+    },
+    "power_k": {
+     "value": 0.9,
+     "doc": "הבסטיארי הקסום: כפיל המראה (docs/bestiary/mirror_double.md 6)",
+     "impl": true
+    },
+    "pane": {
+     "value": true,
+     "doc": "הבסטיארי הקסום: כפיל המראה (docs/bestiary/mirror_double.md 6)",
+     "impl": true
+    },
+    "volley": {
+     "value": true,
+     "doc": "הבסטיארי הקסום: כפיל המראה (docs/bestiary/mirror_double.md 6)",
+     "impl": true
+    }
+   },
+   "easy": {
+    "planes": {
+     "value": 2,
+     "doc": "הבסטיארי הקסום: כפיל המראה (docs/bestiary/mirror_double.md 6)",
+     "impl": true
+    },
+    "preview_telegraph_s": {
+     "value": 0.9,
+     "doc": "הבסטיארי הקסום: כפיל המראה (docs/bestiary/mirror_double.md 6)",
+     "impl": true
+    },
+    "chain_gap_s": {
+     "value": 0.45,
+     "doc": "הבסטיארי הקסום: כפיל המראה (docs/bestiary/mirror_double.md 6)",
+     "impl": true
+    },
+    "power_k": {
+     "value": 0.7,
+     "doc": "הבסטיארי הקסום: כפיל המראה (docs/bestiary/mirror_double.md 6)",
+     "impl": true
+    },
+    "pane": {
+     "value": false,
+     "doc": "הבסטיארי הקסום: כפיל המראה (docs/bestiary/mirror_double.md 6)",
+     "impl": true
+    },
+    "volley": {
+     "value": false,
+     "doc": "הבסטיארי הקסום: כפיל המראה (docs/bestiary/mirror_double.md 6)",
+     "impl": true
+    }
+   },
+   "normal": {
+    "planes": {
+     "value": 3,
+     "doc": "הבסטיארי הקסום: כפיל המראה (docs/bestiary/mirror_double.md 6)",
+     "impl": true
+    },
+    "preview_telegraph_s": {
+     "value": 0.72,
+     "doc": "הבסטיארי הקסום: כפיל המראה (docs/bestiary/mirror_double.md 6)",
+     "impl": true
+    },
+    "chain_gap_s": {
+     "value": 0.3,
+     "doc": "הבסטיארי הקסום: כפיל המראה (docs/bestiary/mirror_double.md 6)",
+     "impl": true
+    },
+    "power_k": {
+     "value": 0.9,
+     "doc": "הבסטיארי הקסום: כפיל המראה (docs/bestiary/mirror_double.md 6)",
+     "impl": true
+    },
+    "pane": {
+     "value": true,
+     "doc": "הבסטיארי הקסום: כפיל המראה (docs/bestiary/mirror_double.md 6)",
+     "impl": true
+    },
+    "volley": {
+     "value": true,
+     "doc": "הבסטיארי הקסום: כפיל המראה (docs/bestiary/mirror_double.md 6)",
+     "impl": true
+    }
+   },
+   "hard": {
+    "planes": {
+     "value": 3,
+     "doc": "הבסטיארי הקסום: כפיל המראה (docs/bestiary/mirror_double.md 6)",
+     "impl": true
+    },
+    "preview_telegraph_s": {
+     "value": 0.55,
+     "doc": "הבסטיארי הקסום: כפיל המראה (docs/bestiary/mirror_double.md 6)",
+     "impl": true
+    },
+    "chain_gap_s": {
+     "value": 0.3,
+     "doc": "הבסטיארי הקסום: כפיל המראה (docs/bestiary/mirror_double.md 6)",
+     "impl": true
+    },
+    "power_k": {
+     "value": 1.0,
+     "doc": "הבסטיארי הקסום: כפיל המראה (docs/bestiary/mirror_double.md 6)",
+     "impl": true
+    },
+    "pane": {
+     "value": true,
+     "doc": "הבסטיארי הקסום: כפיל המראה (docs/bestiary/mirror_double.md 6)",
+     "impl": true
+    },
+    "volley": {
+     "value": true,
+     "doc": "הבסטיארי הקסום: כפיל המראה (docs/bestiary/mirror_double.md 6)",
+     "impl": true
+    }
+   }
+  }
+ },
+ "boss": {
+  "resolve": {
+   "rule": "its resolve is its mirror planes: 3 (easy 2). An unknown counter in the window cracks one; plain damage cracks one at each 25% of the torso lost; nothing mends a plane",
+   "planes": {
+    "value": 3,
+    "doc": "הבסטיארי הקסום: כפיל המראה (docs/bestiary/mirror_double.md 6)",
+    "impl": true
+   },
+   "step_lost": {
+    "value": 0.25,
+    "doc": "הבסטיארי הקסום: כפיל המראה (docs/bestiary/mirror_double.md 6)",
+    "impl": true
+   }
+  },
+  "puzzle": "read the school it holds (the first glyph of its preview, the colour up its wand arm), and hit it with that school's counter in the window, but only with a school that is not one of your last three casts (a known school glances). So: vary your spells, keep the counter you need out of your recent casts, or wipe its memory with arcane first",
+  "phases": [
+   {
+    "name": "reflection",
+    "enter": "the start",
+    "attacks": [
+     "reflection",
+     "staff_strike",
+     "mirror_shove",
+     "mirror_step"
+    ],
+    "changes": "it mirrors and copies; three planes",
+    "transition": "-"
+   },
+   {
+    "name": "cracked mirror",
+    "enter": "the first plane cracked",
+    "attacks": [
+     "reflection",
+     "staff_strike",
+     "mirror_shove",
+     "mirror_step",
+     "mirror_pane",
+     "shard_volley"
+    ],
+    "changes": "it starts to read habit: the mirror pane against the player's most-used school, and the shard volley",
+    "transition": "plane crack: a crack across the whole body, it drops to one knee 1.2 s; when it rises the orbiting shards turn to point at the player"
+   },
+   {
+    "name": "shattering",
+    "enter": "the second plane cracked, one left (on easy, with two planes, the second crack is the end)",
+    "attacks": [
+     "reflection",
+     "staff_strike",
+     "mirror_shove",
+     "mirror_step",
+     "mirror_pane",
+     "shard_volley",
+     "shatter_burst"
+    ],
+    "changes": "its preview drops to 0.45 s, every hit it takes sprays shards 1 m (stab, rock), and the prism heart shows through a crack in the chest: a blunt or sound hit on the heart ends it too",
+    "transition": "a second crack web; the heart's light shows through the chest; it stops mirroring for 1 s and stands square to the player"
+   }
+  ],
+  "enrage": {
+   "rule": "in the shattering phase every hit on it throws shards (1 m, stab, rock) and its preview is 0.45 s; after 45 s in that phase it copies each cast alone, 0.6 s after it (no more waiting for three). End: the last plane cracked by an unknown counter, a hit on the exposed heart, the torso at 55% lost, or split in two",
+   "phase3_preview_s": {
+    "value": 0.45,
+    "doc": "הבסטיארי הקסום: כפיל המראה (docs/bestiary/mirror_double.md 6)",
+    "impl": true
+   },
+   "lone_copy_after_s": {
+    "value": 45,
+    "doc": "הבסטיארי הקסום: כפיל המראה (docs/bestiary/mirror_double.md 6)",
+    "impl": true
+   },
+   "lone_copy_delay_s": {
+    "value": 0.6,
+    "doc": "הבסטיארי הקסום: כפיל המראה (docs/bestiary/mirror_double.md 6)",
+    "impl": true
+   },
+   "spray_m": {
+    "value": 1.0,
+    "doc": "הבסטיארי הקסום: כפיל המראה (docs/bestiary/mirror_double.md 6)",
+    "impl": true
+   }
+  },
+  "intro": {
+   "length_s": {
+    "value": 4.5,
+    "doc": "הבסטיארי הקסום: כפיל המראה (docs/bestiary/mirror_double.md 6)",
+    "impl": true
+   },
+   "what": "a tall standing mirror in the hall; the player's reflection lags, stops, tilts its head, and steps out through the glass as if through a curtain of water; its robe tints to the player's; the empty frame stays (a breakable prop)"
+  },
+  "defeat": {
+   "length_s": {
+    "value": 3.0,
+    "doc": "הבסטיארי הקסום: כפיל המראה (docs/bestiary/mirror_double.md 6)",
+    "impl": true
+   },
+   "what": "it freezes in the player's last pose, a crack runs from the heart to the fingertips, it collapses in large plates; the prism heart rolls out of the shards and the empty mirror frame cracks across (in the trials the heart flies to the book)"
+  },
+  "core": {
+   "name": "Prism Heart",
+   "school": "arcane",
+   "what": "the faceted crystal from its chest.",
+   "trait": "change of style: a spell of a school that is not among your last three casts is cast at power +10%",
+   "variety_bonus": {
+    "value": 0.1,
+    "doc": "הבסטיארי הקסום: כפיל המראה (docs/bestiary/mirror_double.md 6) (proposal for DESIGN's core table; balanced by the lead)",
+    "impl": true
+   },
+   "variety_window": {
+    "value": 3,
+    "doc": "הבסטיארי הקסום: כפיל המראה (docs/bestiary/mirror_double.md 6)",
+    "impl": true
+   }
+  }
+ },
+ "appears": {
+  "trials": {
+   "text": "chapter 7 boss (arcane, blood, time): the hall of the old standing mirror after the echoes and the toads. Lesson (existing line, kept): counter the spells in the reflection, change your rhythm; it also shows what arcane does (wipes its copies).",
+   "order": {
+    "value": 1,
+    "doc": "הבסטיארי הקסום: כפיל המראה (docs/bestiary/mirror_double.md 7)",
+    "impl": true
+   }
+  },
+  "waves": {
+   "text": "one of the wave 10 bosses: it reflects the wizard with the most kills and changes reflection when another leads (a catch-up for the team); with several players only its wizard's casts are copied, so team-mates can cast the counter freely (they are unknown to it)",
+   "first_wave": {
+    "value": 10,
+    "doc": "הבסטיארי הקסום: כפיל המראה (docs/bestiary/mirror_double.md 7)",
+    "impl": true
+   },
+   "pack": {
+    "value": [
+     0,
+     2
+    ],
+    "doc": "הבסטיארי הקסום: כפיל המראה (docs/bestiary/mirror_double.md 7) (wandering echoes with it on normal and hard)",
+    "impl": true
+   }
+  },
+  "deathmatch": {
+   "text": "a lesser Reflection as the 60 s creature on maps with a mirror or a still pool: one plane, no pane and no volley; it reflects the leading wizard and copies only his casts at him, and anyone else can crack it with any counter (they are unknown to it); after 60 s it shatters by itself"
+  },
+  "summon": {
+   "text": "not summonable (a boss)."
+  }
+ },
+ "sounds": {
+  "hum": "a faint rubbed-glass hum while it mirrors (CC0 wine-glass rub, stylized L1: short loops, almost dry)",
+  "steps": "glass clinks for footsteps, in the player's step rhythm (CC0 glass taps)",
+  "preview": "the player's own drawing sound reversed and glassy (our processing of the game's own stroke cue)",
+  "cast": "each copy's school release with a short glassy slapback (90 ms): the player hears it is his spell coming back",
+  "glance": "a flat silver ping as a known school slides off",
+  "crack": "a long crack like ice on a lake (CC0 ice and glass cracks) for a plane; short ticks for small cracks",
+  "pane": "a bright ting and a rising hum as the pane grows",
+  "shards": "a sharp ting as shards snap off, a whizz, a tinkle on impact",
+  "shatter": "a big dry glass burst (CC0 glass smash, tail cut short)",
+  "voice": "none: it is glass; it never makes a human sound, though it looks like the player"
+ },
+ "vfx": {
+  "preview": "three mirror-wise glyphs on its chest face at the 15% read size in their school colours, the first one brightest",
+  "tint": "the held school's colour floods up the wand arm and drains after the copy",
+  "cracks": "crack webs at each hit in the cracks colour; a plane crack crosses the whole body",
+  "glance": "a flat silver flash where a known school slides off",
+  "frost_line": "a faint frost line on the floor at the centre line (the mirror), brighter where it will step",
+  "heart": "in the shattering phase the prism heart's refracted light shows through the chest crack"
+ },
+ "tests": {
+  "suites": {
+   "test_double_copy (gate)": [
+    "after the player releases fire, ice and earth, it casts fire, ice and earth back in that order 0.3 s apart at power x0.9, keeping form, size, mix and charge",
+    "a crumbled cast is copied as a fizzle; a cancelled glyph and a summon are not copied"
+   ],
+   "test_double_puzzle (gate)": [
+    "holding fire, a water hit cracks a plane only if water is not among the player's last three casts; otherwise it glances (x0.2) and nothing cracks",
+    "arcane wipes its pattern",
+    "three planes end it (two on easy); a blunt hit on the exposed heart in the shattering phase ends it"
+   ],
+   "test_double_mirror (gate)": [
+    "its position is the player's reflection across the centre line (+-4.5 m) 0.15 s late; it never crosses the line",
+    "a wizard on the line is shoved (dv >= 1.0) within 1.2 m"
+   ],
+   "test_double_telegraph (gate)": [
+    "the preview shows >= 0.3 s before the first copy on every tier and phase (0.45 s at worst)",
+    "every melee move has a tell >= 0.4 s"
+   ],
+   "test_double_wear (gate)": [
+    "with no counters, plain damage cracks a plane at each 25% of the torso lost and ends it at 55%",
+    "limbs crack, then snap (two stages); a severed wand arm moves its casts to the other hand"
+   ],
+   "test_double_determinism (gate)": [
+    "the same seed and the same casts give the same copies, ticks and positions"
+   ]
+  },
+  "shots": [
+   "the intro: stepping out of the standing mirror",
+   "the preview at 12 m: three mirror-wise glyphs on its chest in colour and in greyscale",
+   "the copy chain flying back at the player",
+   "a counter cracking a plane and the kneel",
+   "a known school glancing off",
+   "the shard volley lodging in the robe",
+   "the defeat: collapse in plates and the prism heart",
+   "side by side with the player: the tint reads as his"
+  ]
+ },
+ "forms": {
+  "bolt": "copied as a Bolt; the counter Bolt in the window is the answer (if its school is unknown); known-school Bolts glance",
+  "burst": "copied: the copy fires from it toward the player if he is in range; a point-blank earth Burst cracks glass x1.5",
+  "beam": "copied as a 1.0 s Beam; a known-school Beam reflects back along itself at x0.7; an unknown Beam cracks along its path",
+  "wall": "copied: it raises its own Wall between them (its cover); the player's Wall blocks its copies",
+  "nova": "copied round itself; a Nova point-blank pushes it as a wizard",
+  "rune": "copied as a Rune under the player's feet at the fire moment; it walks, so it triggers runes like a wizard",
+  "raise": "copied at its own position (it raises cover); a Raise under it knocks it down (glass chips)",
+  "imbue": "copied onto itself: its staff strikes carry that school until the next reflection"
+ }
+}
