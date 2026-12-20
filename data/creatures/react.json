@@ -1,0 +1,1031 @@
+{
+ "shared": {
+  "_about": "The shared spell-reaction layer of docs/bestiary/REACTIONS.md (2.12): one place for every number a wizard has none for. Knockback's own numbers are read from data/tuning.json knockback.* and never copied here. Written by `python3 tools/react_oracle.py --write`; docs/bestiary/FRAMEWORK.md says how a creature plugs in.",
+  "take_ref": 1.12,
+  "J_ref_fallback": 31.0,
+  "J_ref_speed_class": 2,
+  "hit_down_k": 1.4,
+  "stagger_dv_k": 1.04,
+  "blast_take_x": 1.5,
+  "react_window_s": 0.3,
+  "rock_delay_s": 0.1,
+  "rock_delay_cap_s": 0.2,
+  "interrupt_cooldown_s": 3.0,
+  "knockdown_cooldown_s": 6.0,
+  "creature_max_share": [
+   0.06,
+   0.12
+  ],
+  "fly_cap": 6.8,
+  "getup_s": 0.8,
+  "down_s": 1.2,
+  "reel_s": 0.6,
+  "tk_hold_s": 0.2,
+  "tk_grip_s": 0.35,
+  "tk_float_mps": 0.8,
+  "cc_immunity_s": 2.0,
+  "lying_k": 0.5,
+  "flight_s": 1.5,
+  "impact_min_mps": 6.0,
+  "rooted_bend_rad_per_mps": 0.35,
+  "bend_back_s": 0.6,
+  "chain_wave_mps": 6.0,
+  "chip_dmg_per_Ns": 0.3,
+  "sever_Ns_per_kg23": [
+   40.0,
+   80.0
+  ],
+  "sever_blunt_k": 3.0,
+  "falter_k": 0.3,
+  "falter_s": 0.06,
+  "read": {
+   "onset_s": 0.03,
+   "d1": [
+    0.08,
+    0.06
+   ],
+   "d2": [
+    0.1,
+    0.08
+   ],
+   "caps": [
+    0.35,
+    0.5
+   ],
+   "idle_damp": 0.25,
+   "idle_hold_s": 0.3,
+   "flinch_tau": 0.08,
+   "flinch_s": [
+    0.25,
+    0.4,
+    0.5,
+    0.5
+   ],
+   "tier_scale": [
+    1.0,
+    1.5,
+    2.0,
+    2.0
+   ],
+   "part_dv_max": 12.0,
+   "shudder_hz": [
+    18.0,
+    24.0
+   ],
+   "shudder_s": 0.2,
+   "squash": [
+    0.08,
+    0.15
+   ],
+   "camera_px_per_m": 62.4
+  },
+  "styles": {
+   "glass": "rigid",
+   "bronze": "rigid",
+   "stone": "rigid",
+   "star": "rigid",
+   "paper": "soft",
+   "vellum": "soft",
+   "flesh": "soft",
+   "wood": "soft",
+   "soot": "soft",
+   "chalk": "soft",
+   "book": "soft",
+   "silk": "soft",
+   "wax": "soft",
+   "ink": "liquid",
+   "vapour": "vapour"
+  },
+  "statuses": {
+   "heat": {
+    "tint": "#3a1608",
+    "tint_k": 0.35,
+    "glow": "#ff6a1c",
+    "particles": "embers",
+    "rig": "curl",
+    "rig_rad": 0.35,
+    "soft_only_rig": true
+   },
+   "cold": {
+    "tint": "#d8f4ff",
+    "tint_k": 0.55,
+    "glow": "#9be8ff",
+    "particles": "frost",
+    "rig": "stiff",
+    "rime": true
+   },
+   "wet": {
+    "tint": "#0d1622",
+    "tint_k": 0.4,
+    "glow": "",
+    "particles": "drips",
+    "rig": "sag",
+    "rig_rad": 0.25
+   },
+   "charge": {
+    "tint": "#e8f0ff",
+    "tint_k": 0.2,
+    "glow": "#c8d8ff",
+    "particles": "sparks",
+    "rig": ""
+   },
+   "gripped": {
+    "rim": "#8a3cff",
+    "rim_k": 0.9,
+    "rig": "held"
+   }
+  },
+  "pass_Ns": {
+   "vellum": 0.5,
+   "paper": 3.0,
+   "ink": 4.0,
+   "flesh": 6.0,
+   "soot": 40.0,
+   "vapour": 0.0
+  },
+  "bounce": [
+   "bronze",
+   "glass"
+  ],
+  "flash_s": 0.1,
+  "flash": {
+   "fire": "#ff7a1c",
+   "water": "#7cc4ff",
+   "earth": "#c8b089",
+   "air": "",
+   "ice": "#c9f6ff",
+   "telekinesis": "#8a3cff",
+   "lightning": "#e8f0ff",
+   "metal": "#b8c0c8",
+   "light": "#fff2c0",
+   "shadow": "#3a2a4a",
+   "cut": "#ffffff"
+  },
+  "matter_resist": {
+   "bronze": {
+    "fire": 0.3
+   },
+   "chalk": {
+    "fire": 0.5
+   },
+   "glass": {
+    "fire": 0.6
+   },
+   "stone": {
+    "fire": 0.5
+   }
+  },
+  "cries": {
+   "light": "hit_light",
+   "heavy": "hit_heavy",
+   "school": "hit_%s",
+   "fallback": "hit"
+  },
+  "death_by": {
+   "fire": "burnt",
+   "ice": "frozen",
+   "cut": "cut",
+   "telekinesis": "crushed",
+   "air": "blown",
+   "water": "washed",
+   "earth": "smashed"
+  },
+  "anim": {
+   "blend_s": 0.12,
+   "ease": "smooth",
+   "foot_reach_m": 0.35,
+   "foot_gain": 1.2,
+   "death_limp_s": 0.6,
+   "death_spin_k": 0.25
+  },
+  "moves": {
+   "telegraph_floor_s": 0.3,
+   "hold_min_s": 0.05,
+   "flesh_e": 0.1,
+   "hard_e": 0.2,
+   "effective_mass_kg": 6.0,
+   "contact_school": "beasts"
+  }
+ },
+ "creatures": {
+  "glyph_moth": {
+   "M": 0.18,
+   "class": "tiny",
+   "mount": [
+    "hover"
+   ],
+   "tier_dv": [
+    0.5,
+    1.5,
+    3.0
+   ],
+   "take_k": 0.0014,
+   "answers": {
+    "air": [
+     3.5,
+     3
+    ],
+    "telekinesis": [
+     4.0,
+     3
+    ]
+   },
+   "max_tier": "fly",
+   "H_m": 0.37,
+   "boss": false,
+   "matter": "vellum",
+   "style": "soft",
+   "models": [
+    "glyph_moth"
+   ],
+   "section_matter": {},
+   "loose": [
+    "forewing_left",
+    "forewing_right",
+    "hindwing_left",
+    "hindwing_right"
+   ],
+   "sever": {
+    "forewing_left": 1,
+    "forewing_right": 1,
+    "hindwing_left": 1,
+    "hindwing_right": 1
+   },
+   "no_sever": false,
+   "cry_schools": [
+    "air",
+    "fire"
+   ]
+  },
+  "mana_leech": {
+   "M": 0.7,
+   "class": "tiny",
+   "mount": [
+    "free"
+   ],
+   "tier_dv": [
+    1.5,
+    3.75,
+    6.0
+   ],
+   "take_k": 0.0165,
+   "answers": {
+    "air": [
+     3.0,
+     3
+    ]
+   },
+   "max_tier": "fly",
+   "H_m": 0.4,
+   "boss": false,
+   "matter": "flesh",
+   "style": "soft",
+   "models": [
+    "mana_leech"
+   ],
+   "section_matter": {},
+   "loose": [],
+   "sever": {},
+   "no_sever": false,
+   "cry_schools": [
+    "fire",
+    "air"
+   ]
+  },
+  "ink_drop": {
+   "M": 1.2,
+   "class": "small",
+   "mount": [
+    "liquid"
+   ],
+   "tier_dv": [
+    1.0,
+    2.5,
+    5.0
+   ],
+   "take_k": 0.0188,
+   "answers": {
+    "air": [
+     3.0,
+     3
+    ]
+   },
+   "max_tier": "fly",
+   "H_m": 0.24,
+   "boss": false,
+   "matter": "ink",
+   "style": "liquid",
+   "models": [
+    "ink_drop",
+    "ink_drops"
+   ],
+   "section_matter": {},
+   "loose": [],
+   "sever": {},
+   "no_sever": true,
+   "cry_schools": [
+    "fire",
+    "water"
+   ]
+  },
+  "great_ink_drop": {
+   "M": 7.2,
+   "class": "small",
+   "mount": [
+    "liquid"
+   ],
+   "tier_dv": [
+    1.0,
+    2.5,
+    5.0
+   ],
+   "take_k": 0.1131,
+   "answers": {
+    "air": [
+     3.0,
+     3
+    ]
+   },
+   "max_tier": "fly",
+   "H_m": 0.45,
+   "boss": false,
+   "matter": "ink",
+   "style": "liquid",
+   "models": [
+    "great_ink_drop"
+   ],
+   "section_matter": {},
+   "loose": [],
+   "sever": {},
+   "no_sever": true,
+   "cry_schools": [
+    "fire",
+    "water"
+   ]
+  },
+  "foldling": {
+   "M": 1.8,
+   "class": "small",
+   "mount": [
+    "hover"
+   ],
+   "tier_dv": [
+    1.0,
+    2.5,
+    5.0
+   ],
+   "take_k": 0.0283,
+   "answers": {
+    "air": [
+     3.0,
+     3
+    ]
+   },
+   "max_tier": "fly",
+   "H_m": 1.4,
+   "boss": false,
+   "matter": "paper",
+   "style": "soft",
+   "models": [
+    "foldling_crane",
+    "foldling_frog",
+    "foldling_box",
+    "foldling_sheet"
+   ],
+   "section_matter": {},
+   "loose": [
+    "wing_l",
+    "wing_r",
+    "tail",
+    "neck_head",
+    "hind_l",
+    "hind_r",
+    "fore_l",
+    "fore_r",
+    "panel_b",
+    "panel_c",
+    "panel_d"
+   ],
+   "sever": {},
+   "no_sever": false,
+   "cry_schools": [
+    "fire",
+    "water",
+    "air"
+   ]
+  },
+  "star_grain": {
+   "M": 2.0,
+   "class": "small",
+   "mount": [
+    "hover"
+   ],
+   "tier_dv": [
+    1.0,
+    2.5,
+    5.0
+   ],
+   "take_k": 0.0314,
+   "answers": {
+    "telekinesis": [
+     3.0,
+     3
+    ]
+   },
+   "max_tier": "fly",
+   "H_m": 0.94,
+   "boss": false,
+   "matter": "star",
+   "style": "rigid",
+   "models": [
+    "star_grain"
+   ],
+   "section_matter": {},
+   "loose": [
+    "orbit_0",
+    "orbit_1",
+    "orbit_2"
+   ],
+   "sever": {},
+   "no_sever": false,
+   "cry_schools": [
+    "telekinesis"
+   ]
+  },
+  "wandering_echo": {
+   "M": 3.0,
+   "class": "small",
+   "mount": [
+    "hover"
+   ],
+   "tier_dv": [
+    1.5,
+    3.75,
+    6.5
+   ],
+   "take_k": 0.0707,
+   "answers": {
+    "air": [
+     3.0,
+     3
+    ]
+   },
+   "max_tier": "fly",
+   "H_m": 1.5,
+   "boss": false,
+   "matter": "glass",
+   "style": "rigid",
+   "models": [
+    "wandering_echo"
+   ],
+   "section_matter": {},
+   "loose": [],
+   "sever": {},
+   "no_sever": false,
+   "cry_schools": [
+    "air"
+   ]
+  },
+  "great_moth": {
+   "M": 2.5,
+   "class": "small",
+   "mount": [
+    "hover"
+   ],
+   "tier_dv": [
+    1.0,
+    2.5,
+    5.0
+   ],
+   "take_k": 0.0393,
+   "answers": {
+    "air": [
+     3.0,
+     3
+    ],
+    "telekinesis": [
+     3.0,
+     3
+    ]
+   },
+   "max_tier": "fly",
+   "H_m": 0.9,
+   "boss": false,
+   "matter": "vellum",
+   "style": "soft",
+   "models": [],
+   "section_matter": {},
+   "loose": [],
+   "sever": {},
+   "no_sever": false,
+   "cry_schools": [
+    "air"
+   ]
+  },
+  "lantern_eater": {
+   "M": 16.0,
+   "class": "medium",
+   "mount": [
+    "free"
+   ],
+   "tier_dv": [
+    1.0,
+    2.5,
+    5.0
+   ],
+   "take_k": 0.2513,
+   "answers": {
+    "air": [
+     1.6,
+     2
+    ]
+   },
+   "max_tier": "fly",
+   "H_m": 1.7,
+   "boss": false,
+   "matter": "soot",
+   "style": "soft",
+   "models": [
+    "lantern_eater"
+   ],
+   "section_matter": {
+    "snuffed_lantern": "bronze"
+   },
+   "loose": [],
+   "sever": {},
+   "no_sever": false,
+   "cry_schools": [
+    "fire",
+    "air"
+   ]
+  },
+  "rune_snake": {
+   "M": 21.0,
+   "class": "medium",
+   "mount": [
+    "chain"
+   ],
+   "tier_dv": [
+    1.0,
+    2.5,
+    5.0
+   ],
+   "take_k": 0.3299,
+   "answers": {},
+   "max_tier": "fly",
+   "H_m": 3.0,
+   "boss": false,
+   "matter": "stone",
+   "style": "chain",
+   "models": [
+    "rune_snake"
+   ],
+   "section_matter": {
+    "head": "bronze",
+    "jaw": "bronze",
+    "rattle": "bronze"
+   },
+   "loose": [],
+   "sever": {},
+   "no_sever": false,
+   "cry_schools": [
+    "earth"
+   ]
+  },
+  "alchemy_toad": {
+   "M": 31.0,
+   "class": "medium",
+   "mount": [
+    "free"
+   ],
+   "tier_dv": [
+    1.0,
+    2.5,
+    5.0
+   ],
+   "take_k": 0.487,
+   "answers": {
+    "air": [
+     1.6,
+     2
+    ]
+   },
+   "max_tier": "fly",
+   "H_m": 1.4,
+   "boss": false,
+   "matter": "flesh",
+   "style": "soft",
+   "models": [
+    "alchemy_toad"
+   ],
+   "section_matter": {
+    "jar": "glass",
+    "jar_rim": "glass"
+   },
+   "loose": [
+    "head",
+    "arm_left",
+    "arm_right"
+   ],
+   "sever": {},
+   "no_sever": false,
+   "cry_schools": [
+    "earth",
+    "air"
+   ]
+  },
+  "root_lurker": {
+   "M": 36.0,
+   "class": "medium",
+   "mount": [
+    "rooted"
+   ],
+   "tier_dv": [
+    1.2,
+    3.0,
+    null
+   ],
+   "take_k": 0.6786,
+   "answers": {},
+   "max_tier": "knockdown",
+   "H_m": 2.0,
+   "boss": false,
+   "matter": "wood",
+   "style": "soft",
+   "models": [
+    "root_lurker"
+   ],
+   "section_matter": {},
+   "loose": [
+    "snare"
+   ],
+   "sever": {
+    "snare": 1
+   },
+   "no_sever": false,
+   "cry_schools": [
+    "fire",
+    "water"
+   ]
+  },
+  "mirror_shard": {
+   "M": 138.2,
+   "class": "large",
+   "mount": [
+    "free"
+   ],
+   "tier_dv": [
+    0.6,
+    2.0,
+    4.5
+   ],
+   "take_k": 1.0,
+   "answers": {},
+   "max_tier": "fly",
+   "H_m": 1.3,
+   "boss": false,
+   "matter": "glass",
+   "style": "rigid",
+   "models": [
+    "mirror_shard"
+   ],
+   "section_matter": {},
+   "loose": [],
+   "sever": {},
+   "no_sever": false,
+   "cry_schools": [
+    "earth"
+   ]
+  },
+  "living_bell": {
+   "M": 542.0,
+   "class": "huge",
+   "mount": [
+    "hung",
+    1.6,
+    1.1,
+    0.55
+   ],
+   "tier_dv": [
+    0.5,
+    1.5,
+    null
+   ],
+   "take_k": 1.0,
+   "answers": {},
+   "max_tier": "knockdown",
+   "H_m": 1.8,
+   "boss": false,
+   "matter": "bronze",
+   "style": "rigid",
+   "models": [
+    "living_bell"
+   ],
+   "section_matter": {
+    "pennant": "silk"
+   },
+   "loose": [
+    "pennant",
+    "clapper"
+   ],
+   "sever": {
+    "clapper": 2
+   },
+   "no_sever": false,
+   "cry_schools": [
+    "fire",
+    "earth",
+    "ice"
+   ]
+  },
+  "pot_heart": {
+   "M": 1800.0,
+   "class": "huge",
+   "mount": [
+    "lever",
+    4.0,
+    6.0,
+    62500.0
+   ],
+   "tier_dv": [
+    0.25,
+    0.8,
+    2.0
+   ],
+   "take_k": 1.0,
+   "answers": {},
+   "max_tier": "knockdown",
+   "H_m": 6.75,
+   "boss": true,
+   "matter": "wood",
+   "style": "soft",
+   "models": [
+    "pot_heart"
+   ],
+   "section_matter": {
+    "glass_pot": "glass"
+   },
+   "loose": [
+    "canopy"
+   ],
+   "sever": {},
+   "no_sever": false,
+   "cry_schools": [
+    "fire",
+    "water"
+   ],
+   "phases": {
+    "rooted": 1.25,
+    "thirst": 0.5,
+    "bare_heart": 1.0
+   }
+  },
+  "devouring_cloud": {
+   "M": 135.0,
+   "class": "large",
+   "mount": [
+    "vapour",
+    0.5,
+    0.35
+   ],
+   "tier_dv": [
+    1.5,
+    3.5,
+    6.0
+   ],
+   "take_k": 1.0,
+   "answers": {},
+   "max_tier": "fly",
+   "H_m": 8.0,
+   "boss": true,
+   "matter": "vapour",
+   "style": "vapour",
+   "models": [
+    "devouring_cloud"
+   ],
+   "section_matter": {},
+   "loose": [],
+   "sever": {},
+   "no_sever": false,
+   "cry_schools": [
+    "fire",
+    "water",
+    "ice"
+   ],
+   "phases": {
+    "feeding": 1.0,
+    "storm": 1.25
+   }
+  },
+  "open_tome": {
+   "M": 640.0,
+   "class": "huge",
+   "mount": [
+    "hover"
+   ],
+   "tier_dv": [
+    0.8,
+    2.0,
+    4.0
+   ],
+   "take_k": 1.0,
+   "answers": {},
+   "max_tier": "knockdown",
+   "H_m": 6.0,
+   "boss": true,
+   "matter": "book",
+   "style": "soft",
+   "models": [
+    "open_tome"
+   ],
+   "section_matter": {
+    "left_pages": "paper",
+    "right_pages": "paper",
+    "left_turning_leaf": "paper",
+    "right_turning_leaf": "paper",
+    "bookmark": "silk"
+   },
+   "loose": [
+    "left_turning_leaf",
+    "right_turning_leaf",
+    "bookmark"
+   ],
+   "sever": {
+    "bookmark": 1
+   },
+   "no_sever": false,
+   "cry_schools": [
+    "fire",
+    "water"
+   ],
+   "phases": {
+    "reading": 1.0,
+    "jammed": 0.5,
+    "closed": 1.5
+   }
+  },
+  "ink_whale": {
+   "M": 1600.0,
+   "class": "huge",
+   "mount": [
+    "liquid"
+   ],
+   "tier_dv": [
+    0.3,
+    0.9,
+    2.0
+   ],
+   "take_k": 1.0,
+   "answers": {},
+   "max_tier": "knockdown",
+   "H_m": 9.0,
+   "boss": true,
+   "matter": "ink",
+   "style": "liquid",
+   "models": [
+    "ink_whale"
+   ],
+   "section_matter": {},
+   "loose": [
+    "fin_near",
+    "fin_far"
+   ],
+   "sever": {
+    "fin_near": 1,
+    "fin_far": 1
+   },
+   "no_sever": false,
+   "cry_schools": [
+    "fire",
+    "ice"
+   ],
+   "phases": {
+    "surfaced": 1.0,
+    "submerged": 1.5,
+    "spyhop": 0.75
+   }
+  },
+  "moth_mother": {
+   "M": 65.0,
+   "class": "large",
+   "mount": [
+    "hung",
+    1.2,
+    1.2,
+    0.4
+   ],
+   "tier_dv": [
+    1.2,
+    3.0,
+    6.0
+   ],
+   "take_k": 1.0,
+   "answers": {},
+   "max_tier": "knockdown",
+   "H_m": 2.3,
+   "boss": true,
+   "matter": "bronze",
+   "style": "rigid",
+   "models": [
+    "moth_mother"
+   ],
+   "section_matter": {
+    "moth_00": "vellum",
+    "moth_01": "vellum",
+    "moth_02": "vellum",
+    "moth_03": "vellum",
+    "moth_04": "vellum",
+    "moth_05": "vellum",
+    "moth_06": "vellum",
+    "moth_07": "vellum"
+   },
+   "loose": [],
+   "sever": {},
+   "no_sever": false,
+   "cry_schools": [
+    "water",
+    "fire"
+   ],
+   "take_k_why": "the lantern hangs from its bearers' threads: all of a Bolt's push reaches it (REACTIONS 4.3)",
+   "phases": {
+    "hanging": 1.0,
+    "blaze": 1.25,
+    "grounded": 0.75
+   }
+  },
+  "mirror_double": {
+   "M": 65.0,
+   "class": "medium",
+   "mount": [
+    "free"
+   ],
+   "tier_dv": [
+    1.0,
+    2.5,
+    5.0
+   ],
+   "take_k": 1.0,
+   "answers": {},
+   "max_tier": "fly",
+   "H_m": 1.9,
+   "boss": true,
+   "matter": "glass",
+   "style": "rigid",
+   "models": [
+    "mirror_double"
+   ],
+   "section_matter": {},
+   "loose": [],
+   "sever": {},
+   "no_sever": false,
+   "cry_schools": [
+    "earth"
+   ],
+   "phases": {
+    "copy": 1.0,
+    "mirror_law": 1.5
+   }
+  },
+  "forgotten_lecturer": {
+   "M": 40.0,
+   "class": "medium",
+   "mount": [
+    "hover"
+   ],
+   "tier_dv": [
+    1.0,
+    2.5,
+    5.0
+   ],
+   "take_k": 0.6283,
+   "answers": {},
+   "max_tier": "fly",
+   "H_m": 2.2,
+   "boss": true,
+   "matter": "chalk",
+   "style": "soft",
+   "models": [
+    "forgotten_lecturer"
+   ],
+   "section_matter": {
+    "slate": "stone",
+    "easel": "wood",
+    "desk": "wood"
+   },
+   "loose": [
+    "sleeve_left",
+    "sleeve_right"
+   ],
+   "sever": {},
+   "no_sever": false,
+   "cry_schools": [
+    "water",
+    "earth"
+   ],
+   "phases": {
+    "lesson": 1.0,
+    "examination": 1.25
+   }
+  }
+ }
+}

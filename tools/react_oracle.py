@@ -189,6 +189,8 @@ def table():
 
 
 def main():
+    if "--write" in sys.argv:
+        return write_json()
     rows = table()
     if "--json" in sys.argv:
         out = {cid: {"M": c["M"], "class": c["cls"], "mount": c["mount"], "tier_dv": c["tier_dv"], "take_k": round(take_of(c), 4),
@@ -226,9 +228,149 @@ def main():
     return 0
 
 
+# ------------------------------------------------------------------------------------------------ react.json (--write)
+
+# The oracle's row names -> the ids data/creatures/react.json keys its creatures by (Creature.cid or model id: CreatureReactData.id_of).
+ORACLE_IDS = {
+    "glyph_moth": "glyph_moth", "mana_leech": "mana_leech", "ink_drops (one)": "ink_drop", "ink_drops (great)": "great_ink_drop",
+    "foldling": "foldling", "star_grain": "star_grain", "wandering_echo": "wandering_echo", "great moth (bearer)": "great_moth",
+    "lantern_eater": "lantern_eater", "rune_snake": "rune_snake", "alchemy_toad": "alchemy_toad", "root_lurker": "root_lurker",
+    "mirror_shard": "mirror_shard", "living_bell": "living_bell", "pot_heart": "pot_heart", "devouring_cloud": "devouring_cloud",
+    "open_tome": "open_tome", "ink_whale": "ink_whale", "moth_mother (lantern)": "moth_mother", "mirror_double": "mirror_double",
+    "forgotten_lecturer": "forgotten_lecturer",
+}
+
+# What each body is made of (REACTIONS 3), its flinch style (2.5), its loose parts (2.9: what air makes flutter; empty = every
+# jointed part), section matters, the parts it can lose by damage (2.10: {section: stages}; empty = every jointed part, two
+# stages), the schools its file names a cry for (2.8), and the models that read this row.
+EXTRA = {
+    "glyph_moth": {"matter": "vellum", "loose": ["forewing_left", "forewing_right", "hindwing_left", "hindwing_right"],
+        "sever": {"forewing_left": 1, "forewing_right": 1, "hindwing_left": 1, "hindwing_right": 1}, "cry_schools": ["air", "fire"]},
+    "mana_leech": {"matter": "flesh", "sever": {}, "cry_schools": ["fire", "air"]},
+    "ink_drop": {"matter": "ink", "models": ["ink_drop", "ink_drops"], "sever": {}, "no_sever": True, "cry_schools": ["fire", "water"]},
+    "great_ink_drop": {"matter": "ink", "models": ["great_ink_drop"], "sever": {}, "no_sever": True, "cry_schools": ["fire", "water"]},
+    "foldling": {"matter": "paper", "models": ["foldling_crane", "foldling_frog", "foldling_box", "foldling_sheet"],
+        "loose": ["wing_l", "wing_r", "tail", "neck_head", "hind_l", "hind_r", "fore_l", "fore_r", "panel_b", "panel_c", "panel_d"],
+        "cry_schools": ["fire", "water", "air"]},
+    "star_grain": {"matter": "star", "loose": ["orbit_0", "orbit_1", "orbit_2"], "cry_schools": ["telekinesis"]},
+    "wandering_echo": {"matter": "glass", "cry_schools": ["air"]},
+    "great_moth": {"matter": "vellum", "models": [], "cry_schools": ["air"]},
+    "lantern_eater": {"matter": "soot", "section_matter": {"snuffed_lantern": "bronze"}, "cry_schools": ["fire", "air"]},
+    "rune_snake": {"matter": "stone", "section_matter": {"head": "bronze", "jaw": "bronze", "rattle": "bronze"}, "style": "chain",
+        "cry_schools": ["earth"]},
+    "alchemy_toad": {"matter": "flesh", "section_matter": {"jar": "glass", "jar_rim": "glass"}, "loose": ["head", "arm_left", "arm_right"],
+        "cry_schools": ["earth", "air"]},
+    "root_lurker": {"matter": "wood", "loose": ["snare"], "sever": {"snare": 1}, "cry_schools": ["fire", "water"]},
+    "mirror_shard": {"matter": "glass", "loose": [], "cry_schools": ["earth"]},
+    "living_bell": {"matter": "bronze", "section_matter": {"pennant": "silk"}, "loose": ["pennant", "clapper"], "sever": {"clapper": 2},
+        "cry_schools": ["fire", "earth", "ice"]},
+    "pot_heart": {"matter": "wood", "section_matter": {"glass_pot": "glass"}, "loose": ["canopy"], "cry_schools": ["fire", "water"]},
+    "devouring_cloud": {"matter": "vapour", "cry_schools": ["fire", "water", "ice"]},
+    "open_tome": {"matter": "book", "section_matter": {"left_pages": "paper", "right_pages": "paper", "left_turning_leaf": "paper",
+        "right_turning_leaf": "paper", "bookmark": "silk"}, "loose": ["left_turning_leaf", "right_turning_leaf", "bookmark"],
+        "sever": {"bookmark": 1}, "cry_schools": ["fire", "water"]},
+    "ink_whale": {"matter": "ink", "loose": ["fin_near", "fin_far"], "sever": {"fin_near": 1, "fin_far": 1}, "cry_schools": ["fire", "ice"]},
+    "moth_mother": {"matter": "bronze", "section_matter": {m: "vellum" for m in ["moth_00", "moth_01", "moth_02", "moth_03",
+        "moth_04", "moth_05", "moth_06", "moth_07"]}, "cry_schools": ["water", "fire"]},
+    "mirror_double": {"matter": "glass", "cry_schools": ["earth"]},
+    "forgotten_lecturer": {"matter": "chalk", "section_matter": {"slate": "stone", "easel": "wood", "desk": "wood"},
+        "loose": ["sleeve_left", "sleeve_right"], "cry_schools": ["water", "earth"]},
+}
+
+# Flinch style by matter (REACTIONS 2.5).
+STYLE_OF = {"glass": "rigid", "bronze": "rigid", "stone": "rigid", "star": "rigid", "paper": "soft", "vellum": "soft",
+    "flesh": "soft", "wood": "soft", "soot": "soft", "chalk": "soft", "book": "soft", "silk": "soft", "wax": "soft",
+    "ink": "liquid", "vapour": "vapour"}
+
+READ = {"onset_s": 0.03, "d1": [0.08, 0.06], "d2": [0.10, 0.08], "caps": [0.35, 0.5], "idle_damp": 0.25, "idle_hold_s": 0.3,
+    "flinch_tau": 0.08, "flinch_s": [0.25, 0.4, 0.5, 0.5], "tier_scale": [1.0, 1.5, 2.0, 2.0], "part_dv_max": 12.0,
+    "shudder_hz": [18.0, 24.0], "shudder_s": 0.2, "squash": [0.08, 0.15], "camera_px_per_m": 62.4}
+
+# Each status's geometry or pieces (REACTIONS 2.6): what CreatureReact draws on the struck section while Matter holds it.
+STATUSES = {
+    "heat": {"tint": "#3a1608", "tint_k": 0.35, "glow": "#ff6a1c", "particles": "embers", "rig": "curl", "rig_rad": 0.35, "soft_only_rig": True},
+    "cold": {"tint": "#d8f4ff", "tint_k": 0.55, "glow": "#9be8ff", "particles": "frost", "rig": "stiff", "rime": True},
+    "wet": {"tint": "#0d1622", "tint_k": 0.4, "glow": "", "particles": "drips", "rig": "sag", "rig_rad": 0.25},
+    "charge": {"tint": "#e8f0ff", "tint_k": 0.2, "glow": "#c8d8ff", "particles": "sparks", "rig": ""},
+    "gripped": {"rim": "#8a3cff", "rim_k": 0.9, "rig": "held"},
+}
+
+SHARED_BLOCK = {
+    "_about": "The shared spell-reaction layer of docs/bestiary/REACTIONS.md (2.12): one place for every number a wizard has none for. "
+              "Knockback's own numbers are read from data/tuning.json knockback.* and never copied here. Written by "
+              "`python3 tools/react_oracle.py --write`; docs/bestiary/FRAMEWORK.md says how a creature plugs in.",
+    "take_ref": 1.12, "J_ref_fallback": 31.0, "J_ref_speed_class": 2, "hit_down_k": 1.4, "stagger_dv_k": 1.04, "blast_take_x": 1.5,
+    "react_window_s": 0.3, "rock_delay_s": 0.1, "rock_delay_cap_s": 0.2, "interrupt_cooldown_s": 3.0, "knockdown_cooldown_s": 6.0,
+    "creature_max_share": [0.06, 0.12], "fly_cap": 6.8, "getup_s": 0.8, "down_s": 1.2, "reel_s": 0.6, "tk_hold_s": 0.2,
+    "tk_grip_s": 0.35, "tk_float_mps": 0.8, "cc_immunity_s": 2.0, "lying_k": 0.5, "flight_s": 1.5, "impact_min_mps": 6.0,
+    "rooted_bend_rad_per_mps": 0.35, "bend_back_s": 0.6, "chain_wave_mps": 6.0, "chip_dmg_per_Ns": 0.3,
+    "sever_Ns_per_kg23": [40.0, 80.0], "sever_blunt_k": 3.0, "falter_k": 0.3, "falter_s": 0.06,
+    "read": READ, "styles": STYLE_OF, "statuses": STATUSES,
+    "pass_Ns": {"vellum": 0.5, "paper": 3.0, "ink": 4.0, "flesh": 6.0, "soot": 40.0, "vapour": 0.0},
+    "bounce": ["bronze", "glass"],
+    "flash_s": 0.1,
+    "flash": {"fire": "#ff7a1c", "water": "#7cc4ff", "earth": "#c8b089", "air": "", "ice": "#c9f6ff", "telekinesis": "#8a3cff",
+              "lightning": "#e8f0ff", "metal": "#b8c0c8", "light": "#fff2c0", "shadow": "#3a2a4a", "cut": "#ffffff"},
+    "matter_resist": {"bronze": {"fire": 0.3}, "chalk": {"fire": 0.5}, "glass": {"fire": 0.6}, "stone": {"fire": 0.5}},
+    "cries": {"light": "hit_light", "heavy": "hit_heavy", "school": "hit_%s", "fallback": "hit"},
+    "death_by": {"fire": "burnt", "ice": "frozen", "cut": "cut", "telekinesis": "crushed", "air": "blown", "water": "washed",
+                 "earth": "smashed"},
+    "anim": {"blend_s": 0.12, "ease": "smooth", "foot_reach_m": 0.35, "foot_gain": 1.2, "death_limp_s": 0.6, "death_spin_k": 0.25},
+    "moves": {"telegraph_floor_s": 0.3, "hold_min_s": 0.05, "flesh_e": 0.1, "hard_e": 0.2, "effective_mass_kg": 6.0, "contact_school": "beasts"},
+}
+
+
+def write_json():
+    creatures = {}
+    for name, c in CREATURES.items():
+        rid = ORACLE_IDS[name]
+        x = EXTRA.get(rid, {})
+        matter = x.get("matter", "flesh")
+        row = {"M": c["M"], "class": c["cls"], "mount": c["mount"], "tier_dv": c["tier_dv"], "take_k": round(take_of(c), 4),
+               "answers": c["answers"], "max_tier": TIERS[c["max"]], "H_m": c["H"], "boss": bool(c.get("boss", False)),
+               "matter": matter, "style": x.get("style", STYLE_OF.get(matter, "soft")), "models": x.get("models", [rid]),
+               "section_matter": x.get("section_matter", {}), "loose": x.get("loose", []), "sever": x.get("sever", {}),
+               "no_sever": bool(x.get("no_sever", False)), "cry_schools": x.get("cry_schools", [])}
+        if c.get("take") is not None:
+            row["take_k_why"] = "the lantern hangs from its bearers' threads: all of a Bolt's push reaches it (REACTIONS 4.3)"
+        if name in PHASES:
+            row["phases"] = PHASES[name]
+        creatures[rid] = row
+    out = {"shared": dict(SHARED_BLOCK), "creatures": creatures}
+    out["shared"].update({k: SHARED[k] for k in ("take_ref", "hit_down_k", "stagger_dv_k", "blast_take_x")})
+    with open(REACT_JSON, "w") as f:
+        json.dump(out, f, indent=1, ensure_ascii=False)
+        f.write("\n")
+    # The predicted rows, the GDScript oracle's parity target (tests/data/test_creature_framework_data.gd).
+    rows = table()
+    oracle = {"spells": [[n, sc, J, b] for (n, sc, J, b) in SPELLS], "rows": {}}
+    for name, r in rows.items():
+        oracle["rows"][ORACLE_IDS[name]] = [[round(dv, 4), tier] for (dv, tier) in r]
+    with open(os.path.join(HERE, "..", "data", "creatures", "react_oracle.json"), "w") as f:
+        json.dump(oracle, f, indent=1)
+        f.write("\n")
+    print("wrote data/creatures/react.json (%d creatures) and data/creatures/react_oracle.json" % len(creatures))
+    return 0
+
+
 if __name__ == "__main__":
-    if os.path.exists(REACT_JSON):
+    if os.path.exists(REACT_JSON) and "--write" not in sys.argv:
         with open(REACT_JSON) as f:
             data = json.load(f)
-        SHARED.update(data.get("shared", {}))
+        # react.json is the source once it exists: the oracle reads its shared numbers and every creature from it, so the
+        # predicted table and the game's own reading of the file cannot drift apart.
+        for key in SHARED:
+            if key in data.get("shared", {}):
+                SHARED[key] = data["shared"][key]
+        for name, rid in ORACLE_IDS.items():
+            c = data.get("creatures", {}).get(rid)
+            if c is None:
+                continue
+            CREATURES[name].update({"M": c["M"], "cls": c["class"], "mount": c["mount"], "tier_dv": c["tier_dv"],
+                "answers": c.get("answers", {}), "max": TIERS.index(c["max_tier"]), "H": c["H_m"]})
+            if "take_k_why" in c:
+                CREATURES[name]["take"] = c["take_k"]
+            PH = c.get("phases")
+            if PH:
+                PHASES[name] = {k: v for k, v in PH.items()}
     sys.exit(main())
