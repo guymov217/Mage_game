@@ -618,7 +618,8 @@ static func _tk(cv: Canvas) -> void:
 	cv.disc_overlay(hr, Color(heart.r, heart.g, heart.b, 1.0 - float(I.heart_k)))
 	cv.ring_line(hr, float(cv.cut), float(cv.inl), FOCAL, cv.fdep, _k(body, cv.rank("focal")), 0.1, core, 3)
 	cv.fr = hr * 0.7
-	_focal_faint(cv)
+	# (the C in the heart's depth, fainter at small size, where it would otherwise light the whole small heart)
+	_focal(cv, 1.0, float((I.faint_rank as Array)[cv.size]))
 	cv.fr = hr / 0.62
 	# the sockets the chips were lifted from (dark holes in the band)
 	var nc := int(I.chips)
@@ -638,10 +639,6 @@ static func _tk(cv: Canvas) -> void:
 	cv.raise(_pt(90.0, a), 1, "S", pal.color("telekinesis", "edge"), 0.0, 0.0, "stud")
 	cv.raise(_pt(180.0, a), 1, "S", pal.color("telekinesis", "edge"), 0.0, 0.0, "stud")
 	cv.raise(_pt(270.0, a), 1, "S", pal.color("telekinesis", "edge"), 0.0, 0.0, "stud")
-
-
-static func _focal_faint(cv: Canvas) -> void:
-	_focal(cv, 1.0, 0.45)
 
 
 ## 6.7 Blades, the ring of edges: raised steel slats in tangential slots, leaning clockwise like a circular saw, their slots'
@@ -694,12 +691,13 @@ static func _blades(cv: Canvas) -> void:
 		var m := int(span / 4.0) + 1
 		for s in m:
 			cv.blob(_pt(a0 + span * float(s) / float(m), rr), 0.5, Color(scratch.r, scratch.g, scratch.b, 0.4))
-	# the slats themselves: raised steel, 2 steps on their outer edge, leaning clockwise (3 cubes each, rising outward)
+	# the slats themselves: raised steel, 2 steps on their outer edge, leaning clockwise (2 cubes each, rising outward:
+	# 3 broke the waiting budget at small and medium, rune_sigils.md 2.5)
 	cv.anchor_list("slat", [])
 	for k in ns:
 		var a0 := 360.0 * float(k) / float(ns)
-		for c in 3:
-			var u := float(c) / 2.0
+		for c in 2:
+			var u := float(c)
 			var ang := a0 + 360.0 / float(ns) * (0.12 + 0.4 * u)
 			var rr := lerpf(slot_in + 2.0, cv.Rc - tooth * 0.4 - 1.5, 1.0 - u)
 			var p := _pt(ang, rr)
@@ -727,7 +725,7 @@ static func _blades(cv: Canvas) -> void:
 			cv.raise_m(Vector3(tip.x * cv.cell, (float(h) + 0.5) * cv.cell * 1.0, tip.y * cv.cell), cv.cell * (1.2 - 0.2 * float(h)), steel.lerp(edge, 0.15 * float(h)), 0.0, 0.9, "fin")
 		cv.anchor_list("tip", [tip])
 	# steel slivers shed from the cut outside the band
-	for k in 6 + 3 * cv.size:
+	for k in 3 + 3 * cv.size:
 		var p := _pt(360.0 * _h(k, 5, 71), cv.Rc + 1.5 + _h(k, 6, 71) * 4.0)
 		cv.raise_m(Vector3(p.x * cv.cell, cv.cell * 0.25, p.y * cv.cell), cv.cell * 0.5, steel, 0.0, 0.9, "sliver")
 
@@ -1601,6 +1599,7 @@ func _fill() -> void:
 	var raised: Array = M.raised
 	var n_r := raised.size()
 	var ri := 0
+	var keep_n := int(d("budget").scar_voxels) if scar else n_r   # (the scar keeps at most its budget, evenly: 2.5)
 	for rv: Dictionary in raised:
 		var p: Vector3 = rv.p
 		var s := float(rv.s)
@@ -1608,6 +1607,8 @@ func _fill() -> void:
 		var tag := String(rv.tag)
 		var k_i := ri
 		ri += 1
+		if keep_n < n_r and int(floorf(float(k_i + 1) * keep_n / n_r)) == int(floorf(float(k_i) * keep_n / n_r)):
+			continue
 		if _in_hole(p):
 			continue
 		if far and not _is_tell(tag):
@@ -1874,7 +1875,7 @@ func _school_matter(t: float, arrive: float, warn: float, mk: float, S: float, c
 			# two steady glints on the side ends (accent at 40%), one flash every flash_s; the warning: all glint at once
 			var rr := (float(M.Rc) - 2.0) * cell
 			for sg: float in [-1.0, 1.0]:
-				_star(Vector3(sg * rr, 2.0 * cell + S, 0.0), S, acc, float(I_b.side_glint_e) * 4.0 * arrive)
+				_put(Vector3(sg * rr, 2.0 * cell + S, 0.0), S * 1.5, acc, float(I_b.side_glint_e) * 4.0 * arrive, 0.0, 0.0)
 			var fl := fposmod(t, float(I_b.flash_s)) < 4.0 / RuneFx.FPS
 			if fl or warn >= 0.0:
 				var a := -TAU * float(I_b.spin_rps) * t
@@ -1883,7 +1884,7 @@ func _school_matter(t: float, arrive: float, warn: float, mk: float, S: float, c
 				var slats: Array = anchors.get("slat", [])
 				for k in range(0, slats.size(), 2):
 					var q2: Vector2 = slats[k]
-					_star(Vector3(q2.x * cell, 2.0 * cell + S, q2.y * cell), S, acc, 2.4)
+					_put(Vector3(q2.x * cell, 2.0 * cell + S, q2.y * cell), S * 1.5, acc, 2.4, 0.0, 0.0)
 
 
 ## Far (4.1, 2.4.1): only the above-floor tell, at L, plus the raised tells the relief already drew.
