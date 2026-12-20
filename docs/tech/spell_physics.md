@@ -4,8 +4,8 @@ Guy's order (CLAUDE.md, "EVERY SPELL IS PHYSICAL", 20 Dec). His words: "אני �
 ממתקף והתנגשות ביריב לדוגמא, הדף, פיזור מהפגיעה וכו" (I want all spells to be physically affected: affected by momentum and by the
 collision with the foe, for example knockback and scatter from the hit). DESIGN section: "כל קסם הוא פיזיקלי" (docs/DESIGN.md).
 
-This file is the model. Status: **design only, revised once after a critic pass (section 13 answers every finding). Nothing in it is
-built yet.** The numbers live in three places:
+This file is the model. Status: **built in part on vfx/spell-physics (20 Dec): section 14 says what is built, what is not and
+the gate numbers.** Revised once after a critic pass (section 13 answers every finding). The numbers live in three places:
 - data/spell_physics.json: classes and their combining rules, the school map, surfaces, body normals, media, forms (with each form's
   momentum), spell vs spell, net, perf, test tolerances;
 - data/tuning.json: the global scalars `spell_physics.*`;
@@ -737,3 +737,47 @@ Until Guy answers, the default in brackets is what gets built.
 
 Not changed, and why: the 20 classes and their per-class numbers (no finding questioned them); `front_rays` stays as the visual front's
 density (gameplay uses target rays); the pure tests stay pure (the reference law is in a tool, not in a scene).
+
+## 14. Build status (vfx/spell-physics, 20 Dec)
+
+Built on vfx/solid-matter (SolidPieces, SolidDraw, the solid hit path): no second piece system, Knockback, HitChips or HitQueue.
+
+**Built:**
+- **The law** (section 3): scripts/spells/spell_contact.gd, `SpellContact.resolve` (pure, pooled results): the momentum law per matter
+  class and surface, the graze, the class actions' shares, the remainder by conservation (H8), the kinds (stop, crown, scatter,
+  glance, reflect), the smooth body normals (C5), the seeded scatter plan (M1), the Ward's cost and push, the clash law, counter_k
+  and the named reactions. tools/spell_physics_table.gd calls it (the predicted table is the game's law).
+- **Every form's momentum** (2.1, C1) in Grammar.compose: Burst, Nova, Mark `mass x v_ref x form_k`, Beam's flux, Wall and Rune
+  `mass x raise speed`, Orbit per body. (Mark is not an ending on this branch: it composes as a Burst until it lands.)
+- **Bolt, every school** (27): a live SolidPieces body. Matter schools throw their material (earth stone, ice shards, water,
+  metal, bone, wood, blades, animated objects); every energy school is its class's energy body (placeholder voxel ball of the class
+  colour where no VFX is built: lightning, arcane, light, sound, psychic, shadow, time, illusion...). One law at the first contact,
+  the blow through HitQueue (one per cast per part per step, vector sum, the law's way) -> SpellHits -> Knockback + apply_hit +
+  HitChips; the class verbs in SpellPhysics.energy_contact: fire stops and spreads, light reflects live off shiny things, lightning
+  arcs to the nearest wet conductor in sight, air breaks round him into open streams, telekinesis grips (Knockback's grip), sound
+  ripples push-only, psychic echoes to another head, arcane bounces back as one live bead, time lands in two beats, illusion
+  pushes nothing. A miss flies on to a real collider or fades (miss_life_s). The VFX Bolts (fire, water, earth, air, ice,
+  telekinesis) draw their impact where their body meets him, along the law's axis.
+- **Burst**: every Breakable in the cone is struck once (summed); a wizard's push is the unblocked share of target rays (H4).
+- **Beam**: one law contact per beam_agg_s window at the ray's real hit, a HitQueue blow with the cast and way, Breakables summed.
+- **Wall**: solid schools' walls are Breakables the law strikes (they come down early when broken); fire, air, telekinesis,
+  water, shadow walls are analytic media (M3): every crossing body loses stop and gains flow per metre, so a light fire bolt
+  bends far more than a stone through an air wall; fire in a water wall is steam.
+- **The Ward** (4.4): the curved pane in front of a warded wizard (Knockback.ward_check), the holder pushed by ward_push x the
+  incoming normal momentum, no wound, durability from p (25-40 uncharged, x charge^2), matter drops, live energy reflects.
+- **Spell vs spell** (5): sort-and-sweep of live bodies, closest approach in the tick; named reactions make one product with the
+  merged momentum (Steam a cloud); otherwise the two-body clash (equals both break; the heavier flies on bent and slowed).
+- **The scatter**: SprayDraw (CPU, seeded plans) draws every contact's spray, the class actions (arc, ripple, echo, streams) and
+  reaction puffs.
+
+**Not built yet:**
+- **Nova and Rune**: neither form is executed on this branch (Nova has no executor; the Rune's RuneTrap is on its own branch).
+  Their momentum is in the grammar; wiring them is the same blast_share / push-spec path when they land.
+- **The moving and turning target cases** of test_spell_through (the law handles u; the suite shoots standing wizards).
+- **Networking** (7): HitEvent and NetMsg fields need the lead's OK (contracts); `net_beam_hz`, `net_quantize` unread.
+- **Perf budget** (8): `test_spell_budget` and the live body caps (`bodies_max`, `live_max_*`, `cosmetic_max`) are not enforced.
+- **Beam reflection and struggle**, the **counter-glyph deflect** (the counter glyph is not in the game), **wrap_hull_m**:
+  test_spell_physics_data names every unread key and fails when one is read and not struck off.
+- **GPU particles**: the scatter is CPU only (SprayDraw).
+
+**Gates:** see the build report: the pure suites (run_suites) and the physics gate (tests/GATE.txt, GATE.min).
