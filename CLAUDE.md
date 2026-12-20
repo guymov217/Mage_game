@@ -118,6 +118,12 @@ $G --headless --path . --script res://tests/run_suites.gd -- grammar
   ripple out from the struck point, shadow pools and clings. Nothing passes through a body as if he were not there.
   Spells that meet in the air collide by their momentum and the school reactions. Cosmetic scatter is seeded so both
   sides of a networked duel see the same; only the blow is authoritative. Design: docs/tech/spell_physics.md.
+- RUNES AND SPELLS LOOK RICH (Guy, 20 Dec: "invest more in the visuals of the runes and the spells; the runes' floor mark
+  is too simple"). A rune's floor mark is never a plain thin ring with a small glyph: it is a carved, layered sigil (outer
+  band with its own micro-script, inner rings, the school's own geometry and matter, real voxel relief in the floor, living
+  idle motion, a build-up on carve and a crescendo on trigger, a scar after), different per school and readable at every
+  range. Every spell and form gets the same bar: no effect ships as a single flat shape, ring or blob. Judged by the
+  independent effect critics against docs/style/spell_vfx_bible.md; design: docs/style/rune_sigils.md.
 - EVERY RUNE IS DIFFERENT (Guy's order): each school's Rune (Snare) does its own thing when triggered (its own mechanic and
   status, not a recoloured burst) and its KNOCKBACK depends on the rune's type (direction and tier per school, through the
   knockback model, scaled by size/charge/perfect). Traps still never sever. Design: DESIGN "הרונות: כל רונה אחרת", data/runes.json.
