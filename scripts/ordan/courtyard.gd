@@ -19,6 +19,7 @@ var wizards: Array = []          # Wizard
 var matter: Matter               # (phase 3) the state of matter: burning and stone run here (Fire.tick, Stone.tick)
 var hits: HitQueue               # (phase 3) spell blows, at most one Fighter.apply_hit per wizard per step
 var rules: RoundRules            # a round's end by the body: a head off (decap), both hands off, death (RoundRules)
+var knock: Knockback             # every hit pushes, blasts throw; thrown wizards followed (docs/tech/knockback.md)
 var training := false            # (phase 3) the training variant: a wooden practice screen stands in the yard (never ranked)
 var screens: Array = []          # (phase 3) Breakable wooden screens (the training variant's, or put by tests and probes)
 var fountain: StaticBody3D
@@ -28,7 +29,12 @@ var floor_body: StaticBody3D
 var perimeter: Array = []        # StaticBody3D
 var magister: MagisterCam        # the player's camera on the first wizard (build step 2; null until play())
 var caster: CasterInput          # and his mouse and keys
+var casting: Caster              # and what his strokes cast (build steps 3-4: recognizer + grammar; null until play())
 var debug_click := true          # build step 1's click on a column (off once a player draws with the buttons)
+var hud: OrdanHud                # the player's mana and focus (build step 7; no text)
+var lost_slot := -1              # the wizard whose round is lost ("הפסד באיבוד שתי הידיים"), -1 while it goes on
+
+signal round_lost(slot: int, why: String)
 
 
 ## The default scene (main.gd): the courtyard built under `parent`, with its two duellists.
@@ -46,7 +52,19 @@ static func open(parent: Node, headless_: bool) -> Courtyard:
 func play() -> void:
 	magister = MagisterCam.attach(wizards[0], true)
 	caster = CasterInput.attach(wizards[0], magister)
+	casting = Caster.attach(caster)
+	casting.hands_lost.connect(func(w: Wizard) -> void: lose(w.slot, "hands"))
+	hud = OrdanHud.attach(self, casting.pool)
 	debug_click = false
+
+
+## A wizard loses the round (both his hands gone: "שתי ידיים כרותות: הקוסם לא יכול להטיל, והוא מפסיד בסיבוב מיד").
+## The rounds and the best of three are a later step's; this records it and tells whoever listens.
+func lose(slot: int, why: String) -> void:
+	if lost_slot >= 0:
+		return
+	lost_slot = slot
+	round_lost.emit(slot, why)
 
 
 func build(headless_: bool) -> void:
@@ -57,6 +75,8 @@ func build(headless_: bool) -> void:
 	matter = Matter.attach(self)
 	hits = HitQueue.attach(self)
 	rules = RoundRules.attach(self)
+	knock = Knockback.attach(self)
+	Fx.lit_dust = true   # (Ordan's dust is shaded, never glowing: spell_vfx_bible 2.1)
 	_light()
 	_floor()
 	_perimeter()

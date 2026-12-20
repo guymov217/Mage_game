@@ -147,6 +147,7 @@ static func apply(ev: HitEvent, f: Fighter, part: VoxelPart, J := -1.0, face: Va
 	ev.set_meta(&"touched", touched)
 	var res: Dictionary = {}
 	if float(h.impulse) > 0.0:
+		Knockback.on_hit(ev, f, part, float(h.impulse), h.point)   # (every hit pushes him: docs/tech/knockback.md; blasts: HitQueue.push_area)
 		res = f.apply_hit(part, h)
 		if not (res.get("severed", []) as Array).is_empty():
 			ev.set_meta(&"severed_part", String((res.severed as Array)[0].part_name))   # (one spell, one part: severed_once)
