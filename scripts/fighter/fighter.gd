@@ -10395,7 +10395,9 @@ static func _to_flesh(part: VoxelPart, lp: Vector3, ld: Vector3, r: float, reach
 		var starts: Array = first.values()
 		starts.sort()
 		var best: float = starts[starts.size() / 2]
-		return lp + w * (best - vfs * 0.5) if best > vfs else lp
+		# A face exactly one voxel in can round just past it on the trip through world space.
+		# Keep the same contact there instead of advancing the blow by half a voxel.
+		return lp + w * (best - vfs * 0.5) if best > vfs and not is_equal_approx(best, vfs) else lp
 	return lp
 
 ## The armour plates within `r` of a part-local point, nearest first: [[piece, cell index]].

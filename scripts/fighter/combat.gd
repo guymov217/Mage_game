@@ -991,6 +991,13 @@ func _blow(g: Dictionary) -> Dictionary:
 	var blade := Vector3.ZERO   # (the blade a cut is made with, where it touched: Weapon.blade_at)
 	var attacker = null
 	var thrown := false
+	# A plain kick shoves at the foot's speed. Its rotating tip can move twice as fast as
+	# the shin even on a glancing touch, so limit the local blow to the shin's momentum
+	# or a harder measured contact. A giant, stamp, punt or push kick has more behind it.
+	var hurt_share := 1.0
+	if kick and kpush == 0.0 and att.fighter.stomp_at == null and att.fighter.punt_at == null and not att.fighter.giant_foe():
+		var shin_J: float = att.mass * (_lin(att) - _lin(vic)).length()
+		hurt_share = minf(1.0, maxf(g.J, shin_J) / j_whole)
 	if is_weapon:
 		attacker = att.holder if att.holder else att.thrower
 		thrown = att.holder == null and att.thrown_t > 0.0
@@ -1093,7 +1100,7 @@ func _blow(g: Dictionary) -> Dictionary:
 	var dealt = cool.get(dealt_key)
 	if is_weapon and typ == "point" and thrust_k > 0.3 and dealt != null and time - float(dealt[0]) < 0.32:
 		prior = float(dealt[1])
-	var res: Dictionary = vic_char.apply_hit(vic, {"impulse": J, "type": typ, "hardness": hardness, "sharpness": sharpness, "point": p, "dir": dir, "axis": axis, "edge": edge, "blade": blade, "heavy": heavy, "thrown": thrown, "serrated": is_weapon and att.design.get("serrated", false), "crush": crush, "pull": pull, "thrust": thrust_k if typ == "point" else 0.0, "tpower": tpow if typ == "point" else 1.0, "prior": prior, "might": (float(attacker.mods.get("blow", 1.0)) if attacker and "mods" in attacker and not bite else 1.0) * foe_k, "bump": punch and not jabbing, "wsz": att.wscale if is_weapon else minf(1.4, float(attacker.S)) if attacker and "S" in attacker else 1.0, "bite": bite and not tusk and not att.def.get("fist", false), "weapon": is_weapon, "weapon_h": maxf(hardness, att.mean_hardness) if is_weapon else 1.0, "mass": att.mass if is_weapon else 0.0, "unarmed": punch or kick, "punch": punch, "speed": speed, "hand": hand_v})
+	var res: Dictionary = vic_char.apply_hit(vic, {"impulse": J * hurt_share, "type": typ, "hardness": hardness, "sharpness": sharpness, "point": p, "dir": dir, "axis": axis, "edge": edge, "blade": blade, "heavy": heavy, "thrown": thrown, "serrated": is_weapon and att.design.get("serrated", false), "crush": crush, "pull": pull, "thrust": thrust_k if typ == "point" else 0.0, "tpower": tpow if typ == "point" else 1.0, "prior": prior, "might": (float(attacker.mods.get("blow", 1.0)) if attacker and "mods" in attacker and not bite else 1.0) * foe_k, "bump": punch and not jabbing, "wsz": att.wscale if is_weapon else minf(1.4, float(attacker.S)) if attacker and "S" in attacker else 1.0, "bite": bite and not tusk and not att.def.get("fist", false), "weapon": is_weapon, "weapon_h": maxf(hardness, att.mean_hardness) if is_weapon else 1.0, "mass": att.mass if is_weapon else 0.0, "unarmed": punch or kick, "punch": punch, "speed": speed, "hand": hand_v})
 	if is_weapon and typ == "point" and thrust_k > 0.3:
 		cool[dealt_key] = [float(dealt[0]) if prior > 0.0 else time, prior + float(res.get("dmg", 0.0))]
 	# Skidding off a plate: the blade goes on along it, not into it (its push into the plate
