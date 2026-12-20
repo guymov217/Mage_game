@@ -158,11 +158,18 @@ func aim_hit() -> Dictionary:
 
 ## The same through a point `off` px from the middle of the screen (a broken wand arm shakes the charged reticle, and the
 ## spell fires along the shaken ray: DESIGN "זרוע שבורה מרעידה את הכוונת כמו את הקו").
+## Taken from where the camera is NOW (yaw / pitch as the mouse left them this frame, not the transform placed last frame:
+## a click in the same input batch as a turn fires where the player looks).
 func aim_hit_px(off: Vector2) -> Dictionary:
 	var from := global_position
-	var dir := -global_transform.basis.z
+	var b := Basis.looking_at(look_dir(), Vector3.UP)
+	if wizard != null and is_instance_valid(wizard) and wizard.f != null and wizard.f.torso != null and not is_nan(_pivot_y):
+		var tp := wizard.f.torso.get_global_transform_interpolated().origin
+		var p := Vector3(tp.x, _pivot_y, tp.z)   # (pivot() without its easing step: aiming moves nothing)
+		from = p + (wanted(p) - p) * arm_k
+	var dir := -b.z
 	if off.length_squared() > 1e-6 and is_inside_tree():
-		dir = project_ray_normal(get_viewport().get_visible_rect().size * 0.5 + off)
+		dir = b * (global_transform.basis.inverse() * project_ray_normal(get_viewport().get_visible_rect().size * 0.5 + off))
 	var to := from + dir * Tuning.f("aim.max_range_m")
 	var q := PhysicsRayQueryParameters3D.create(from, to, VoxelPart.LAYER_WORLD | VoxelPart.LAYER_BODY | Breakable.LAYER_RUBBLE, own_rids())
 	var hit: Dictionary = creature_ray.call(from, to) if creature_ray.is_valid() else get_world_3d().direct_space_state.intersect_ray(q)

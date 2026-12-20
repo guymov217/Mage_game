@@ -53,7 +53,7 @@ func test_fired_forms_charge_and_instant_forms_leave_at_the_release() -> void:
 		await frames(1)
 		t.check(rec.cast.size() == n_cast + 1 and rec.cast[rec.cast.size() - 1] == ev, "%s: the click sends it out (the same event)" % form)
 		t.check(not ev.auto_fired and ev.fired_at > ev.charged_at and ev.fired_at - ev.charged_at < T, "%s: fired by hand at %.2f s" % [form, ev.fired_at - ev.charged_at])
-		near(cs.pool.mana, mana_fire, 1e-4, "%s: nothing is paid at the fire" % form)
+		t.check(cs.pool.mana >= mana_fire - 1e-4, "%s: nothing is paid at the fire (%.3f -> %.3f; the refill resumes)" % [form, mana_fire, cs.pool.mana])
 		t.check(cs.charge == null and not cs.pool.charged and not ci.walk_mods.has("charged"), "%s: the charge is gone, the walk back" % form)
 		ci.unpress(R)
 		await frames(40)
@@ -342,7 +342,18 @@ func test_off_is_the_phase2_behaviour_and_the_same_strokes_give_the_same_events(
 		done(cc)
 		await frames(2)
 	t.check((runs[0] as Array).size() == 3, "three casts (%d)" % (runs[0] as Array).size())
-	t.check(str(runs[0]) == str(runs[1]), "the same strokes give the same events (fire times and points included)")
+	# (the points are compared to a centimetre: two courts in one process differ by the standing body's millimetre sway)
+	var pts: Array = [[], []]
+	for k in 2:
+		for d: Dictionary in runs[k]:
+			for key: String in ["lock", "press", "aim"]:
+				pts[k].append(Vector3(d[key][0], d[key][1], d[key][2]))
+				d.erase(key)
+	t.check(str(runs[0]) == str(runs[1]), "the same strokes give the same events (spells, mana, fire times and stances)")
 	if str(runs[0]) != str(runs[1]):
 		print("   run 1: ", runs[0])
 		print("   run 2: ", runs[1])
+	var worst := 0.0
+	for i in mini(pts[0].size(), pts[1].size()):
+		worst = maxf(worst, (pts[0][i] as Vector3).distance_to(pts[1][i]))
+	t.check(pts[0].size() == pts[1].size() and worst <= 0.02, "and the same points (worst %.4f m)" % worst)

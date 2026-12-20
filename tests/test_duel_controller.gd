@@ -114,7 +114,7 @@ func test_charged_row() -> void:
 	var r := _rec(c)
 	await charge_bolt(c)
 	t.eq(ci.state(), "charged", "charged")
-	var began := r.began
+	var began: int = r.began
 	# the mouse turns the camera (free aim)
 	var yaw0 := c.magister.yaw
 	ci.look(turn_px(15.0))
@@ -163,7 +163,7 @@ func test_grace_row_the_click_a_frame_after_an_auto_fire() -> void:
 		waited += 1
 	t.check(r.cast.size() == 1 and (r.cast[0] as CastEvent).auto_fired, "the charge left by itself")
 	t.eq(ci.state(), "grace", "grace")
-	var began := r.began
+	var began: int = r.began
 	var mana0 := cs.pool.mana
 	var n_ev := cs.events.size()
 	await frames(1)
