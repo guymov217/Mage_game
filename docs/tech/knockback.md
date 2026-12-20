@@ -894,3 +894,36 @@ Ward, the status clock, the literals) were already fixed in fix rounds 1-3 above
   boot is at the burst and a boot in mid-stride takes the edge of it. The boots do not dip on the tell (no sink beat: moving
   the feet into the floor would fight the support spring); the tell is the glyph's flash and close-in. Air's throw leaves the
   side camera's frame.
+
+### 11.x Fix round 5-6 (the critic's look findings, 20 Dec)
+
+The rules findings were fixed in fix round 5 (commit bb5d185: allies chip at rune.ally_chip_J, ice's torn root a tier lower,
+water's lift_m, hung takes draw and turn, a crater puts a glyph out, ice's frost surface chips, blades turn toward the cut leg).
+The look findings, in code (tests/runes_film.gd shows them; RuneBodyFx draws what a rune leaves on the body it caught):
+- One anchor for every school: the burst rises from the trigger foot's ground point (`RuneTrap.foot_point`, record.trip_foot;
+  vfx_rune.json rune.burst_at_feet now has air too), and the waiting glyph collapses toward that point in the warning beat.
+- The waiting glyph has its own life: each school's own symbol as its inner mark (RuneFx.template, not an asterisk for all), a
+  per-school idle (fire flickers, water ripples, earth's mark drifts, air's dashed ring turns, frost creeps up and snaps back, a
+  violet lens orbits telekinesis's ring, a bright notch runs round the blades'), and over its last 3 s it pulses 4x faster and
+  dims (the countdown). tuning rune.look idle, last_s, last_pulse_k, last_dim.
+- Razor Snare: the placeholder planks are gone; RuneBodyFx's ring of thin curved steel blades with a bright edge rises round the
+  caught FOOT, closes on the shin in 0.08 s (2-3 frames at 30 fps), bites with a spark burst at the contact, then sinks. At a
+  stagger the cut leg buckles him to one knee for 0.5 s (rune.react kneel, Fighter's own kneel), and the film walks him on for
+  2 s after the burst so the cut leg's limp reads.
+- Fire Snare: an ember edge with flames licking up each caught shin for the whole burn (BodyOverlay embers, its life the
+  burning status's), and once the pillar's push has run (push_s) his free hand flies up before his face for 0.7 s (rune.react
+  cover, through Fighter.control: never the wand hand, so it takes nothing he draws with; the gate checks no other rune does it).
+- Wind Snare: open pale streaks trail his trunk and hands through the flight (air: open, unlit, never a closed ring); the side
+  camera pans after his centre of mass (film.follow_hz, at most follow_max_m) so the landing stays in the frame.
+- Mind-Hand Snare: at the hang's end a violet pulse opens round the gripped ankle, a closed violet ring holds round his trunk
+  through the throw and drops small closed rings along his path. In the film the caster carves it from behind the foe's walk
+  (film.caster_behind), so the throw along the caster's aim (DESIGN) carries him on past the glyph while air's gust throws him
+  back out of it: opposite ways on the screen.
+- Stone Snare: the standing spikes are the burst's stone (RuneFx rune.earth shades: a darker foot row, a lighter top row, a
+  share of their own colour as light so no face reads black; runes.json spike_rgb gone) and grow out of the floor in 0.1 s.
+- The reel: the foe sets off 1 s after the carve (was ~2.5 s), the take ends 2.2 s after the step (1.2 s after a release), and
+  tools/runes_film_edit.py follows each take with a x0.4 slow-motion replay of its push (0.2 s before to 1.2 s after).
+Not changed, and why: the standing spikes stay their 5 s (runes.json spikes_stand: DESIGN's cover, "the only rune that leaves
+its weapon standing"); the burst's own spikes already rise a row a frame and sink after 26 frames. Air's launch angle stays
+DESIGN's 53 degrees (lift 0.8; a medium rune lifts his trunk ~0.55-0.75 m, a great one ~1.2-1.6 m): a steeper launch is Guy's
+call. The robe's hem is not cut at shin height by a separate rule: the blades' blows go through the clothes rule (cloth first).

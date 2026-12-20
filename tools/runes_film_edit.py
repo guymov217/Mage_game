@@ -26,12 +26,26 @@ for sc in SCHOOLS:
     print(sc, a, b, round((b - a) / FPS, 2), "s", sh, json.dumps(m))
 json.dump(clips, open(f"{d}/cuts.json", "w"), indent=1)
 
+# Each school: the take, then a slow-motion replay of its push (fix round 6, the critic's pacing: the waits trimmed in the
+# film, the saved time on the push). The replay runs from REPLAY_PRE before the push (the step; the release for the holds:
+# ice's root, telekinesis's hang) to REPLAY_POST after it, at REPLAY_SPEED, captioned.
+REPLAY_PRE, REPLAY_POST, REPLAY_SPEED = 0.2, 1.2, 0.4
 inputs, chains, labels = [], [], []
 for k, c in enumerate(clips):
     inputs += ["-i", f"{d}/{c['school']}.avi"]
-    chains.append(f"[{k}:v]trim=start_frame={c['a']}:end_frame={c['b']},setpts=PTS-STARTPTS,fps={FPS},format=yuv420p[v{k}]")
-    labels.append(f"[v{k}]")
-graph = ";".join(chains) + ";" + "".join(labels) + f"concat=n={len(labels)}:v=1:a=0[v]"
+    step = c["sheet"][0] if c["sheet"] else c["a"]
+    push = step + int(round(float(c["m"].get("hold", 0.0)) * FPS))
+    r0 = max(c["a"], push - int(REPLAY_PRE * FPS))
+    r1 = min(c["b"], push + int(REPLAY_POST * FPS))
+    tf = f"{d}/_replay.txt"
+    open(tf, "w").write("replay  x%.1f" % REPLAY_SPEED)
+    chains.append(f"[{k}:v]split[s{k}a][s{k}b]")
+    chains.append(f"[s{k}a]trim=start_frame={c['a']}:end_frame={c['b']},setpts=PTS-STARTPTS,fps={FPS},format=yuv420p[v{k}]")
+    chains.append(f"[s{k}b]trim=start_frame={r0}:end_frame={r1},setpts=(PTS-STARTPTS)/{REPLAY_SPEED},fps={FPS},"
+                  f"drawtext=fontfile={FONT}:textfile={tf}:x=w-tw-28:y=24:fontsize=h/30:fontcolor=white@0.85:box=1:boxcolor=black@0.4:boxborderw=8,"
+                  f"format=yuv420p[r{k}]")
+    labels.append(f"[v{k}][r{k}]")
+graph = ";".join(chains) + ";" + "".join(labels) + f"concat=n={2 * len(clips)}:v=1:a=0[v]"
 subprocess.run(["ffmpeg", "-v", "error", "-y"] + inputs + ["-filter_complex", graph, "-map", "[v]", "-r", str(FPS), "-c:v", "libx264",
                 "-preset", "medium", "-crf", "20", "-pix_fmt", "yuv420p", "-movflags", "+faststart", out_mp4], check=True)
 

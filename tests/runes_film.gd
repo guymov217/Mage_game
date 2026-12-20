@@ -21,12 +21,12 @@ const WHAT := {
 	"earth": "a crown of stone spikes heaves him up and away",
 	"air": "an open gust launches him up and out, higher than any other rune",
 	"ice": "frost roots his boots for 1.5 s, then the crown shatters outward",
-	"telekinesis": "a hidden hand hangs him by one ankle, then throws him along the caster's aim",
+	"telekinesis": "a hidden hand hangs him by one ankle, then throws him where the caster aimed: on past the glyph, never back out of it like the gust",
 	"blades": "a spinning ring of blades bites the shins and twists him on the spot: a limp, never a cut-off",
 }
 const SHEET_S := [0.0, 0.15, 0.35, 0.6, 0.9, 1.25, 1.65, 2.0]
-const AFTER_S := 2.6          # the clip runs on this long after the step (after the release for ice and telekinesis: 1.4)
-const AFTER_REL_S := 1.4
+const AFTER_S := 2.2          # the clip runs on this long after the step (after the release for ice and telekinesis: 1.2):
+const AFTER_REL_S := 1.2      # (fix round 6, the critic's pacing: about a second after he lands, then the cut)
 const PHYS_HZ := 120.0
 
 var trap: RuneTrap = null
@@ -107,6 +107,11 @@ func _play(m: Dictionary) -> void:
 	ms.played = true
 	var sc := String(m.school)
 	var at := rune_at()
+	if film.has("caster_behind") and (film.caster_behind as Dictionary).has(sc) and not bool(fm.get("caster_moved", false)):
+		# (the caster carves this one from behind the foe's walk: DESIGN's telekinesis throws him where the caster aimed,
+		# so the hand throws him on past the glyph, while the air rune's gust throws him back out of it from its centre)
+		_turn_round(caster, at - Vector3(0.0, 0.0, float(film.caster_behind[sc])))
+		fm.caster_moved = true
 	var aim := at - caster.f.torso.global_position
 	aim.y = 0.0
 	var fx: SpellFx = null
@@ -280,7 +285,31 @@ func _over() -> bool:
 	return now - int(fm.trip_pf) >= int(PHYS_HZ * after)
 
 
+## Stands `w` at `to` (x, z) turned half round: every part, the wand too, carried rigidly about his trunk (the joints keep).
+func _turn_round(w: Wizard, to: Vector3) -> void:
+	var piv := w.f.torso.global_position
+	var rot := Basis(Vector3.UP, PI)
+	var bodies: Array = w.f.parts.duplicate()
+	for side in w.f.weapons:
+		if w.f.weapons[side] != null:
+			bodies.append(w.f.weapons[side])
+	for b in bodies:
+		if not is_instance_valid(b):
+			continue
+		var rb := b as RigidBody3D
+		var rel: Vector3 = rb.global_position - piv
+		rb.global_transform = Transform3D(rot * rb.global_transform.basis, Vector3(to.x, piv.y, to.z) + rot * rel)
+		rb.linear_velocity = Vector3.ZERO
+		rb.angular_velocity = Vector3.ZERO
+		if rb.has_method("snap_drawing"):
+			rb.snap_drawing()
+	w.face_yaw = wrapf(w.face_yaw + PI, -PI, PI)
+
+
 func _end_moment() -> void:
+	if bool(fm.get("caster_moved", false)):
+		_turn_round(caster, Vector3(0.0, 0.0, float(_st.caster_z)))
+		fm.caster_moved = false
 	if trap != null:
 		print("MEASURE %s %s" % [trap.school, JSON.stringify(_measure())])
 	super._end_moment()

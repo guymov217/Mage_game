@@ -322,9 +322,18 @@ func _physics_process(dt: float) -> void:
 ## What he is told this physics step (Fighter.control's input): the stance, the walk (move_world in his own frame) and,
 ## while drawing, the wand arm pointed at the locked point (wand_mark).
 func drive_input() -> Dictionary:
-	if move_world.length_squared() < 1e-6 and aim_point == null:
+	var react := RuneTrap.reaction(f)
+	if move_world.length_squared() < 1e-6 and aim_point == null and react.is_empty():
 		return _stance
 	var inp := _stance.duplicate(true)
+	# What a rune's hit makes his body do itself for a moment (RuneTrap.reaction, rune.react): never the wand hand.
+	if react.has("cover"):
+		var RX: Dictionary = Tuning.value("rune.react")
+		var cm: Array = RX.cover_mark
+		var free := "off" if wand_side() == f.two_side else "main"
+		inp[free] = {"x": float(cm[0]) * (-1.0 if wand_side() == "L" else 1.0), "y": float(cm[1]), "tuck": 0.0}
+	if react.has("kneel"):
+		inp["kneel"] = true
 	var local := Quaternion(Vector3.UP, f.yaw).inverse() * move_world
 	inp.mx = local.x
 	inp.mz = local.z

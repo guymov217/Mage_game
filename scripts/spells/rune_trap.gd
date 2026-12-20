@@ -48,6 +48,7 @@ static var _status := {}          ## fighter instance id -> {status id: until (K
 static var _cc_until := {}        ## fighter instance id -> until when a new control does not take (defense.cc_immunity_s)
 static var _clock_own := 0.0
 static var _clock_frame := -1     ## the physics frame _clock_own last moved on (once a frame, however many runes live)
+static var _reacts := {}          ## fighter instance id -> {reaction: [from, until] (Knockback clock)}: the body's own flinch (reaction)
 static var _roots := {}           ## fighter instance id -> [RuneTrap, its hold]: ice's root holding him now (tear_root)
 
 var school := "fire"
@@ -136,6 +137,7 @@ static func reset() -> void:
 	waiting = waiting.filter(func(o): return is_instance_valid(o))
 	waiting.clear()
 	_roots.clear()
+	_reacts.clear()
 	_clock_own = 0.0
 	_clock_frame = -1
 
@@ -169,6 +171,34 @@ static func takes(f: Fighter) -> Array:
 				out.append(c)
 	out.sort()
 	return out
+
+
+## What `f`'s body does itself now because a rune caught him (rune.react, read by Wizard.drive_input through his own
+## controls): "cover" (fire: his free hand thrown up before his face), "kneel" (blades: the cut leg buckles him to one knee).
+## Never a control: it takes nothing in takes() and no hand he draws with.
+static func reaction(f: Fighter) -> Array:
+	var out := []
+	if _reacts.is_empty() or f == null or not _reacts.has(f.get_instance_id()):
+		return out
+	var now := clock()
+	for k in (_reacts[f.get_instance_id()] as Dictionary):
+		var w: Array = _reacts[f.get_instance_id()][k]
+		if float(w[0]) <= now and float(w[1]) > now:
+			out.append(k)
+	out.sort()
+	return out
+
+
+## `f` reacts `kind` for `s` seconds from `after` seconds on (after the push has landed: the flinch never steers the push).
+func _react(f: Fighter, kind: String, s: float, after := 0.0) -> void:
+	var fid := f.get_instance_id()
+	if not _reacts.has(fid):
+		_reacts[fid] = {}
+	_reacts[fid][kind] = [clock() + after, clock() + after + s]
+	var rs: Array = record.get("reactions", [])
+	if not rs.has(kind):
+		rs.append(kind)
+	record["reactions"] = rs
 
 
 # ------------------------------------------------------------------------------------------------ carving
@@ -579,6 +609,9 @@ func _strike(f: Fighter) -> Dictionary:
 			s = Tuning.f("knockback.flight_s")
 		_set_status(f, id, s)
 		(rec.statuses as Array).append(id)
+		if id == "burning" and f.alive:
+			# (the flinch, once the pillar's push has run its push_s: a small push still reads as a hit)
+			_react(f, "cover", float(Tuning.value("rune.react").cover_s), float(kn.get("push_s", 0.0)))
 		if id == "soaked" and Matter.current != null and is_instance_valid(Matter.current):
 			for q: VoxelPart in f.parts:
 				if is_instance_valid(q) and not q.severed:
@@ -648,6 +681,9 @@ func _push_now(p: Dictionary) -> void:
 		rec["tier"] = plan.get("tier", rec.get("tier", -1))
 		if school == "blades":
 			_twist(f, int(plan.get("tier", 0)), p.get("shins0", {}))
+			var RX: Dictionary = Tuning.value("rune.react")
+			if int(plan.get("tier", 0)) >= int(RX.kneel_tier) and f.alive:
+				_react(f, "kneel", float(RX.kneel_s))   # (the stagger shown on the cut leg: it buckles him to one knee)
 	_follow(f)
 	pushed.emit(self, f, rec)
 
@@ -1533,20 +1569,29 @@ func _puddle_look() -> void:
 
 ## One standing spike: stacked stone blocks narrowing to the tip in the stone palette, tilted out (lit grey-brown, never near-black;
 ## blocks, as everything in the game, never a smooth cone).
-func _spike_look(base: float, h: float, tilt: float, params: Dictionary) -> Node3D:
+func _spike_look(base: float, h: float, tilt: float, _params: Dictionary) -> Node3D:
+	# Stone in the earth school's own palette (RuneFx's rune.earth shades: matter and accent, the foot row darker, the top
+	# row lighter, as the burst's spikes): the same stone that erupted, never a tan prop with black faces.
 	var root := Node3D.new()
 	root.rotation.x = tilt
-	var m := StandardMaterial3D.new()
-	var c: Array = params.spike_rgb
-	m.albedo_color = Color(c[0], c[1], c[2])
-	m.roughness = 1.0
-	# (a share of its own colour as light, so the faces turned from the moon read as stone, not black placeholders)
-	m.emission_enabled = true
-	m.emission = Color(c[0], c[1], c[2])
-	m.emission_energy_multiplier = float(look().spike_fill)
+	var E := RuneFx.dict("rune.earth")
+	var shades := []
+	for ref: Array in E.albedo:
+		shades.append(RuneFx.pcol("earth", ref))
+	var foot := RuneFx.pcol("earth", E.base)
 	var n := int(look().spike_steps)
 	var sh := h / float(n)
 	for i in n:
+		var c: Color = foot if i == 0 else shades[i % shades.size()]
+		if i == n - 1:
+			c = Color(minf(c.r * float(E.top_k), 1.0), minf(c.g * float(E.top_k), 1.0), minf(c.b * float(E.top_k), 1.0))
+		var m := StandardMaterial3D.new()
+		m.albedo_color = c
+		m.roughness = 1.0
+		# (a share of its own colour as light, so the faces turned from the moon read as stone, not black placeholders)
+		m.emission_enabled = true
+		m.emission = c
+		m.emission_energy_multiplier = float(look().spike_fill)
 		var w := 2.0 * base * (1.0 - float(i) / float(n))
 		var mi := MeshInstance3D.new()
 		var bm := BoxMesh.new()

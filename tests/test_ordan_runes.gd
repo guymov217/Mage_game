@@ -298,6 +298,7 @@ func _measure(L: Dictionary) -> Dictionary:
 	r.fire_spot = bool(m.fire_spot)
 	r.wet = snappedf(float(m.wet), 0.01)
 	r.leg_func = snappedf(float(m.leg_func), 0.01)
+	r.reactions = tr.record.get("reactions", [])
 	if m.has("tear_push"):
 		r.tear_push = m.tear_push
 		r.tear_travel = snappedf(Vector2(c1.x - (m.tear_com0 as Vector3).x, c1.z - (m.tear_com0 as Vector3).z).length(), 0.01)
@@ -416,6 +417,15 @@ func test_every_rune_its_own_effect_and_push() -> void:
 		t.check(float(by.water.wet) >= Tuning.f("matter.douse_wet"), "water: Matter's wet on his shins (%.2f)" % by.water.wet)
 	if by.has("blades"):
 		t.check(float(by.blades.leg_func) < 1.0, "blades: the cut shin works less (leg function %.2f)" % by.blades.leg_func)
+	# The body's own flinch (rune.react, through his own controls): fire's free hand up before his face, the blades' knee
+	# at a stagger; no other rune makes either.
+	for sc in by:
+		var rx: Array = by[sc].get("reactions", [])
+		t.check(rx.has("cover") == (sc == "fire"), "%s: %s (reactions %s)" % [sc, "the free hand thrown up before his face" if sc == "fire" else "no fire flinch", rx])
+		if sc == "blades":
+			t.check(rx.has("kneel") == (int(by.blades.tier) >= int(Tuning.value("rune.react").kneel_tier)), "blades: the cut leg buckles him to one knee at a stagger (tier %d, %s)" % [by.blades.tier, rx])
+		else:
+			t.check(not rx.has("kneel"), "%s: no knee (%s)" % [sc, rx])
 	for sc in by:
 		if sc != "fire":
 			t.check(not bool(by[sc].fire_spot), "%s: sets nothing alight" % sc)
