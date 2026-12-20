@@ -21,6 +21,8 @@ var _i := 0
 
 func _ready() -> void:
 	seed(11)
+	# PROBE_SKIP=yard,towers,...: places the stills never see, left out (a shared machine short of memory killed runs)
+	AcademyHub.probe_skip = Array(OS.get_environment("PROBE_SKIP").split(",", false))
 	match mode:
 		"title":
 			Save.set_value("look", LookData.preset("scholar", "Aldric Venn"))
@@ -60,6 +62,12 @@ func _shot(nm: String) -> void:
 		print("SAVED ", nm)
 
 
+## RESUME=1: a still already in SHOT_DIR is not taken again (a run killed half way on a loaded machine goes on
+## from where it stopped).
+func _have(nm: String) -> bool:
+	return OS.get_environment("RESUME") == "1" and shot_dir != "" and FileAccess.file_exists(shot_dir.path_join(nm + ".png"))
+
+
 func _quit() -> void:
 	Physique.forced = ""
 	get_tree().quit(0)
@@ -85,6 +93,8 @@ func _langs() -> void:
 	var at := 6.0
 	for code: String in ([] if OS.get_environment("MAKER_ONLY") == "1" else codes):
 		var c := code
+		if _have("lang_title_" + c):
+			continue
 		steps.append([at, func() -> void:
 			Loc.apply(c)
 			s.title._build()
@@ -98,6 +108,8 @@ func _langs() -> void:
 	at += 2.5
 	for code: String in codes:
 		var c2 := code
+		if _have("lang_maker_" + c2):
+			continue
 		steps.append([at, func() -> void:
 			Loc.apply(c2)
 			s.maker.set_section(3)])
@@ -111,6 +123,12 @@ func _langs() -> void:
 var _hub: AcademyHub
 var _wiz: Array = []
 var _cam: Camera3D
+
+
+## Where the i-th wizard stands across the court (plan x): 1.6 m apart; the first a step east of the lamp post at
+## (-8.6, 7.9), which stood between him and the camera.
+static func _var_x(i: int) -> float:
+	return -7.4 if i == 0 else -8.8 + 1.6 * float(i)
 
 func _variety() -> void:
 	Save.set_value("settings", {"language": "en"})
@@ -129,13 +147,18 @@ func _variety() -> void:
 	var txt := PackedStringArray()
 	for i in looks.size():
 		var l: Dictionary = looks[i][1]
-		# In a row across the court (plan y 9.5, clear of the Waystand and the lamp posts), facing south, 1.6 m apart.
-		var px := -8.8 + 1.6 * float(i)
-		var at := HubKit.at(px, 9.5)
-		# (turned a little to his right, three quarters to the camera: the sleeves read as sleeves, not end-on rings)
-		var w := Wizard.spawn(_hub, at, HubKit.at(px - 3.6, 0.0), Color.GRAY, i, "ice", String(l.name), "adept", l)
-		_wiz.append(w)
 		txt.append("%d|%s|%s|%s %s %s %s" % [i, looks[i][0], l.name, l.frame, l.face, l.hat, l.robe])
+	# Each wizard spawned for his own shot and freed after it (twelve at once grew past what a shared machine allows):
+	# in a row across the court (plan y 9.5, clear of the Waystand and the lamp posts), 1.6 m apart, turned a little to
+	# his right, three quarters to the camera (the sleeves read as sleeves, not end-on rings).
+	var spawn_one := func(i: int) -> void:
+		for o in _wiz:
+			if is_instance_valid(o):
+				o.queue_free()
+		_wiz.clear()
+		var l: Dictionary = looks[i][1]
+		var px := _var_x(i)
+		_wiz.append(Wizard.spawn(_hub, HubKit.at(px, 9.5), HubKit.at(px - 3.6, 0.0), Color.GRAY, i, "ice", String(l.name), "adept", l))
 	if shot_dir != "":
 		var f := FileAccess.open(shot_dir.path_join("var.txt"), FileAccess.WRITE)
 		f.store_string("\n".join(txt))
@@ -150,24 +173,68 @@ func _variety() -> void:
 	var at_t := 3.0
 	for i in looks.size():
 		var k := i
-		if not only.is_empty() and not only.has(str(i)):
+		if (not only.is_empty() and not only.has(str(i))) or _have("var_%02d" % i):
 			continue
+		steps.append([at_t - 2.2, func() -> void: spawn_one.call(k)])
 		steps.append([at_t, func() -> void:
-			var px := -8.8 + 1.6 * float(k)
+			var px := _var_x(k)
 			_cam.fov = 46.0
 			_cam.global_position = HubKit.at(px + 0.55, 6.7, 1.2)
 			_cam.look_at(HubKit.at(px, 9.5, 1.1))
 			fill.global_position = HubKit.at(px - 1.2, 7.4, 2.2)])
 		steps.append([at_t + 0.25, func() -> void: await _shot("var_%02d" % k)])
-		at_t += 0.5
+		at_t += 2.7
 	steps.append([at_t, _quit])
 
 
 # ================================================================================================ the film
 
+## FILM_SEG=1|2|3: the film in three runs (each its own movie, joined after): a run of ~60 s on a loaded machine was
+## killed half way more than once. 1: the language pick, the title and Start (0-15.5 s of the whole). 2: from a first
+## run's quick Start, the maker step by step, Done, into the court (16-36 s of the whole, shifted to start at 4 s; the
+## first 2.6 s are cut). 3: the court with the look made in 2 (SHOT_DIR/film_look.json): the robing room, Apply, the
+## pause, Quit to the title (36-58 s, shifted to start at 1 s). No FILM_SEG: the whole film in one run.
 func _film() -> void:
-	s = AcademySession.start(self, false, "first_run")
-	var a := func(at: float, c: Callable) -> void: steps.append([at, c])
+	var seg := OS.get_environment("FILM_SEG")
+	var all: Array = []
+	_film_full(func(at: float, c: Callable) -> void: all.append([at, c]))
+	match seg:
+		"1":
+			s = AcademySession.start(self, false, "first_run")
+			for st: Array in all:
+				if float(st[0]) <= 15.0:
+					steps.append(st)
+			steps.append([15.5, _quit])
+		"2":
+			s = AcademySession.start(self, false, "first_run")
+			steps.append([0.6, func() -> void: s.title._set_lang_focus(0)])
+			steps.append([0.9, func() -> void: _key(KEY_ENTER)])
+			steps.append([2.0, func() -> void: _key(KEY_ENTER)])
+			for st: Array in all:
+				if float(st[0]) >= 16.0 and float(st[0]) < 36.0:
+					steps.append([float(st[0]) - 12.0, st[1]])
+			steps.append([22.0, func() -> void:
+				var f := FileAccess.open(shot_dir.path_join("film_look.json"), FileAccess.WRITE)
+				f.store_string(JSON.stringify(AcademySession.saved_look()))])
+			steps.append([24.2, _quit])
+		"3":
+			var lk: Variant = JSON.parse_string(FileAccess.get_file_as_string(shot_dir.path_join("film_look.json")))
+			Save.set_value("look", LookData.clean(lk) if lk is Dictionary else LookData.preset("witch", "Corwin Ashby"))
+			Save.set_value("settings", {"language": "en"})
+			Save.set_value("hub_place", "court")
+			s = AcademySession.start(self, false, "hub")
+			steps.append([0.05, func() -> void:
+				if s.theme == null:
+					s.theme = ThemePlayer.make(s)])
+			for st: Array in all:
+				if float(st[0]) >= 36.0:
+					steps.append([float(st[0]) - 35.0, st[1]])
+		_:
+			s = AcademySession.start(self, false, "first_run")
+			steps = all
+
+
+func _film_full(a: Callable) -> void:
 	# The language pick: across a few names, then English.
 	a.call(2.0, func() -> void: _key(KEY_RIGHT))
 	a.call(2.6, func() -> void: _key(KEY_RIGHT))

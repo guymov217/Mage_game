@@ -114,6 +114,11 @@ static func open(parent: Node, headless: bool, arrive := "court", spawn := true,
 	return h
 
 
+## Places a stills probe leaves out when its camera never sees them (tests/title_shots.gd on a shared machine short of
+## memory: "lab", "wand_house", "yard", "towers"). Always empty in the game and the tests.
+static var probe_skip: Array = []
+
+
 func build(visuals_: bool) -> void:
 	visuals = visuals_
 	name = "AcademyHub"
@@ -131,11 +136,15 @@ func build(visuals_: bool) -> void:
 	_steps()
 	_hall()
 	_library()
-	_lab()
-	_wand_house()
+	if not probe_skip.has("lab"):
+		_lab()
+	if not probe_skip.has("wand_house"):
+		_wand_house()
 	_robing_room()
-	_yard()
-	_towers()
+	if not probe_skip.has("yard"):
+		_yard()
+	if not probe_skip.has("towers"):
+		_towers()
 	ward = HubWard.make(self, WARD.position.x, WARD.end.x, WARD.position.y, WARD.end.y, visuals)
 
 
