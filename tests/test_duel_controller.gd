@@ -170,7 +170,7 @@ func test_grace_row_the_click_a_frame_after_an_auto_fire() -> void:
 	await tap(c)
 	t.check(r.began == began and not ci.drawing, "grace: the click a frame late begins no stroke")
 	t.check(not cs.echo_pending() and cs.events.size() == n_ev, "grace: no Echo")
-	t.check(cs.pool.mana <= mana0 + 1e-4 and r.cast.size() == 1, "grace: no mana paid, nothing cast")
+	t.check(cs.pool.mana >= mana0 - 1e-4 and r.cast.size() == 1, "grace: no mana paid (%.3f -> %.3f), nothing cast" % [mana0, cs.pool.mana])
 	# the empty hand's button still reaches the Ward
 	ci.press(L)
 	ci.unpress(L)

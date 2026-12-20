@@ -65,8 +65,10 @@ func draw(c: Courtyard, st: Stroke, h := R) -> void:
 
 
 ## The same through the real mouse (the wand hand's button and relative motion).
+## (Parsed events reach the game at the next frame's flush: the press is parsed with the first motions, unawaited, so the
+## samples fall in the same frames after the press as through draw().)
 func mouse_draw(st: Stroke, button := MOUSE_BUTTON_RIGHT) -> void:
-	await button_ev(button, true)
+	_button(button, true)
 	var end_t := maxf(st.released_at, st.times[st.size() - 1])
 	var i := 1
 	var fr := 0
@@ -89,12 +91,16 @@ func _win_k() -> float:
 
 
 func button_ev(b: int, down: bool) -> void:
+	_button(b, down)
+	await frames(1)
+
+
+func _button(b: int, down: bool) -> void:
 	var ev := InputEventMouseButton.new()
 	ev.button_index = b
 	ev.pressed = down
 	ev.position = Vector2(800, 450)
 	Input.parse_input_event(ev)
-	await frames(1)
 
 
 func key_ev(code: int, down: bool) -> void:
