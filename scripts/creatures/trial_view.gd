@@ -232,7 +232,7 @@ func collect(at: Vector3, _id: String, boss: bool) -> void:
 func spark(at: Vector3, color: Color, size: float) -> void:
 	if _flash_cfg.is_empty():
 		var raw: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/creatures/creature_spells.json"))
-		for key in ["flash_max_m", "flash_min_m", "flash_s", "flash_sparks", "flash_spark_reach", "flash_energy"]:
+		for key in ["flash_max_m", "flash_min_m", "flash_s", "flash_sparks", "flash_spark_reach", "flash_energy", "flash_alpha"]:
 			_flash_cfg[key] = raw[key].value
 		_flash_mesh = SphereMesh.new()
 		_flash_mesh.radius = 1.0
@@ -251,7 +251,7 @@ func spark(at: Vector3, color: Color, size: float) -> void:
 	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
-	mat.albedo_color = color.lightened(0.35)
+	mat.albedo_color = Color(color.lightened(0.35), float(_flash_cfg.flash_alpha))
 	mat.emission_enabled = true
 	mat.emission = color
 	mat.emission_energy_multiplier = float(_flash_cfg.flash_energy)

@@ -790,8 +790,8 @@ static func _particles(root: Node3D, c: Dictionary, flame: bool) -> CPUParticles
 	mat.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
 	mat.vertex_color_use_as_albedo = true
 	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	if flame:
-		mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	# Mixed, not added: a pile of overlapping flames stays the colour of flame instead of
+	# stacking past the glow threshold into a white bloom that hides the page.
 	mat.albedo_texture = _puff()
 	quad.material = mat
 	p.mesh = quad
