@@ -785,8 +785,8 @@ stage, from the caster's view AND the foe's 12 m view, real time then x0.5 for i
   Anything not on origin and not in that appendix is lost to you: rely on `origin/<branch>` only.
 - A Claude scheduled task set for 2026-12-20T18:41Z ("promote critic-passed branches ... resume stopped workflows").
   The lead's checklist cancels it; if it was not cancelled it may still push (Part 0 section 0.4, concurrency rule).
-- This handover itself: branch `docs/handover` on origin (pushed; see `git log origin/docs/handover`), directory
-  `docs/handover/` (`00_START.md` first).
+- This handover itself: branch `docs/handover` on origin, first pushed as `2ee833a` (later refreshes are newer commits on
+  it; see `git log origin/docs/handover`), directory `docs/handover/` (`00_START.md` first).
 
 ## 10. Do / don't summary
 - DO: read CLAUDE.md + DESIGN.md on the branch you work on; work on a branch; keep tests/gate green and GATE.min honest;

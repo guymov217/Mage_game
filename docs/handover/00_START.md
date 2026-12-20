@@ -227,7 +227,7 @@ Run `git fetch origin && git ls-remote origin` and check each row. "WIP" = a com
 
 | Branch on origin | Must show | What it holds | If missing |
 |---|---|---|---|
-| `docs/handover` | any head | these files and `tools/handover_status.sh` | (you are reading it) |
+| `docs/handover` | `2ee833a` or newer | these files and `tools/handover_status.sh` | (you are reading it) |
 | `sound/first-pass` | `a646889` or a WIP on it | sound system: 64 events, SoundBank, SoundDirector, tests | lost; tell Guy (7.8) |
 | `sound/voices` | `a76e943` or a WIP on it | wordless wizard voices from CC0 recordings | lost; tell Guy (7.8.2) |
 | `vfx/form-raise` | WIP on `8297526` | Raise form (Rising + reversed Pit) + lab, 6 dirty files | rebuild later (7.2) |

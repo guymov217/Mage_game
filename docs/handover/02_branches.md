@@ -516,7 +516,7 @@ LOCAL ONLY (exist only on Claude's machine, never pushed; ChatGPT does NOT have 
 | /home/user/work/vfxf_wall_r | `vfx/form-wall` | 236ac60 | an older second clone of form-wall | discard (origin is newer) |
 | /home/user/work/fw | `fw/framework` | 3660a1c | = beasts/bestiary | nothing to save |
 | /home/user/work/bossA | detached | d34d5ca | boss group A round 2 | contained in beasts/bestiary |
-| /home/user/work/handover | `docs/handover` | on origin (pushed) | this handover: `docs/handover/*.md`, `tools/handover_status.sh` | **pushed**; head = `git log -1 origin/docs/handover` |
+| /home/user/work/handover | `docs/handover` | `2ee833a` (first push, 20 Dec 16:2x UTC) and later refresh commits | this handover: `docs/handover/*.md`, `tools/handover_status.sh` | **on origin**; the newest head is `git log -1 origin/docs/handover` |
 | /home/user/work/{arm, bladecut, grammar, recognizer, recognizer2, p3, phase1} | look/conducting-arm, probe/blade-cuts, casting/grammar, casting/recognizer, casting/recognizer-v2, phase3/foundations, phase1/body-and-world | — | early phases | all contained in main; stale |
 | (title clone history) | `ui/title-screen` | — | older title-screen workflow wf_62237f23-c4a | superseded by ui/title-and-maker |
 
