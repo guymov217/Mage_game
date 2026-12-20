@@ -35,5 +35,21 @@
  "Quit": "게임 종료",
  "Language": "언어",
  "Back": "뒤로",
- "Select": "선택"
+ "Select": "선택",
+ "Victory": "승리",
+ "Defeat": "패배",
+ "Draw": "무승부",
+ "Round %d": "%d라운드",
+ "Round drawn": "라운드 무승부",
+ "Bow (click)": "인사 (클릭)",
+ "Time. You were wounded less.": "시간 종료. 당신이 덜 다쳤습니다.",
+ "Time. Your foe was wounded less.": "시간 종료. 상대가 덜 다쳤습니다.",
+ "Time. Equal wounds: a draw.": "시간 종료. 상처가 같습니다: 무승부.",
+ "Final test: Wards are sealed, mana flows twice as fast.": "최종 시험: 방벽이 봉인되고 마나가 두 배로 빠르게 흐릅니다.",
+ "That form has no power in a duel yet.": "그 형태는 아직 결투에서 힘이 없습니다.",
+ "Initiate": "입문자",
+ "Student": "학생",
+ "Scholar": "학자",
+ "Magister": "마기스터",
+ "Archmage": "대마법사"
 }

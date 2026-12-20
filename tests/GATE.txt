@@ -129,6 +129,9 @@ test_ordan_bisect
 # duel B (combat systems): its suites below
 # (end of duel B)
 # duel C (round controller and HUD): its suites below
+test_duel_round
+test_duel_match
+test_duel_hud
 # (end of duel C)
 # duel D (the bot): its suites below
 # (end of duel D)

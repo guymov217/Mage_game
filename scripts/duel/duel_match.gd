@@ -1,17 +1,29 @@
 class_name DuelMatch
 extends Node
 ## A duel, offline (docs/DESIGN.md "מצבים": the best of three rounds of 90 s, the final test after 60 s; "לולאות המשחק";
-## docs/tech/duel_core.md, package C): the round controller. Phases are NetMsg.ROUND's ("bow", "fight", "final_test",
-## "over") plus "match_over". Each round is a fresh Courtyard (bodies whole again, the map whole again), seeded from the
-## match seed and the round number; the score, the phase and the clock are this node's. A round ends when RoundRules says
-## one side is out (a dead body: decap, bisect, brain, heart, bleed, wounds; both hands off; out of the arena), or at
-## duel.round_s by the fewer voxels lost; exactly equal (within duel.time_tie_voxels) is a DRAW nobody scores (Guy, 20 Dec).
-## The match ends at duel.rounds_to_win, or after duel.max_rounds rounds whatever the draws: the higher score wins, an equal
-## score is a drawn match (match_ended(-1, score)). Offline duels keep the hitstop (FeelService drives Engine.time_scale and
-## owns it: the round-end slow motion goes through its base_time_scale); networked ones never have one (Guy, 18 Dec).
-## Between rounds the old court is freed, one frame passes, then the new one is built (statics: docs/tech/duel_core.md 4.4).
-## INTERFACE STUB (committed with the plan): package C owns this file and fills it in. Package D reads `current`, `phase`
-## and the signals; package B is told seal() through DuelWard at the final test.
+## "אישיות: קידה"; docs/tech/duel_core.md 4.4 and package C): the round controller. Phases are NetMsg.ROUND's ("bow",
+## "fight", "final_test", "over") plus "match_over". Each round is a fresh Courtyard (bodies whole again, the map whole
+## again: Guy, 20 Dec), seeded by round_seed(match seed, round); the score, the phase and the clock are this node's.
+##   bow         both inputs hold "bow" (no stroke, nothing fires, no walk); a press of either hand is his bow
+##               (CasterInput.bow_pressed); the fight starts when both bowed or after duel.bow_timeout_s. Three bells
+##               toll (sound cue duel_bell, request R6); the HUD shows the round, the foe's name and the bow prompt.
+##   fight       the clock runs from 0; at final_test_at_s() the FINAL TEST: both pools refill x duel.final_test_mana_regen,
+##               both Wards sealed (DuelWard.seal), the final bell and the music's change, the academy ward's flare and the
+##               palm runes sealing (R6/R7 hooks: called when they exist, always logged).
+##   over        RoundRules said it: a body out (every Fighter.died cause, "hands", "ring_out"; simultaneous: a draw) or the
+##               time (fewer voxels lost wins, "time"; equal within duel.time_tie_voxels: "draw", nobody scores). Holds
+##               "round_over" on both, strokes cancelled ("round"), charged spells dropped; the beat runs in slow motion
+##               through FeelService.base_time_scale for duel.round_end_slowmo_s (offline only); DuelReplay plays the last
+##               duel.replay_s from the loser's camera (windowed); duel.between_rounds_s later the next round is built.
+##   match_over  a score reached rounds_to_win, or max_rounds rounds were played: the higher score wins, an equal score is
+##               a drawn match (match_ended(-1, score)). Draw-draw-draw is a drawn match at 0-0.
+## Rebuild (the statics outlive a court, docs/tech/duel_core.md 1.8): the old court is freed, one frame passes (its
+## _exit_trees run), RuneTrap.reset() and the instance-id dictionaries are pruned, and only then is the next court built,
+## its duellists given their Wards, dashes, draw-then-aim and the duel's forms, DuelWard.install_hooks() called again.
+## Time: FeelService (the court's VfxDirector) owns Engine.time_scale. Offline it drives it (the 40-60 ms hitstop stops both
+## bodies); networked (opts.mode "net") never (Guy, 18 Dec: no hitstop at all; R5 turns the picture's freeze off too);
+## headless runs (every test) keep it off unless opts.drive_time_scale says otherwise.
+## Deterministic: every RNG of a round is seeded by round_seed; `log` holds every decision by physics step.
 
 signal phase_changed(phase: String, round_i: int)
 signal round_ended(info: Dictionary)          ## {round, winner_slot (-1 draw), loser_slot, cause, time_s, voxels_lost: [a, b], score: [a, b]}
@@ -19,22 +31,44 @@ signal match_ended(winner_slot: int, score: Array)   ## winner_slot -1: a drawn 
 
 static var current: DuelMatch
 
-## {mode: "bot", bot_tier: 1..5, seed: int, headless: bool, rounds_to_win: int, max_rounds: int,
-##  round_s: float, final_test_at_s: float (tests run short rounds; the defaults are duel.*), foe: "bot" | "beginner" | "dummy"}
+## {mode: "bot" | "net", bot_tier: 1..5, seed: int, headless: bool, rounds_to_win: int, max_rounds: int,
+##  round_s: float, final_test_at_s: float, between_s: float (tests run short rounds; the defaults are duel.*),
+##  foe: "bot" | "beginner" | "dummy", drive_time_scale: bool (default: not headless), first_matches: bool}
 var opts: Dictionary = {}
 var phase := "bow"
 var round_i := 0                   ## 1-based once the first round starts
 var score: Array = [0, 0]
 var clock := 0.0                   ## the round's physics time, from the end of the bow
 var court: Courtyard
+var phase_t := 0.0                 ## physics time in the current phase
+var step_n := 0                    ## physics steps of the round (the log's clock)
+var bowed: Array = [false, false]
+var inputs: Array = [null, null]   ## CasterInput per slot
+var casters: Array = [null, null]  ## Caster per slot
+var cams: Array = [null, null]     ## MagisterCam per slot (the replay films the loser's)
+var bot: DuelBot
+var replay: DuelReplay
+var rounds: Array = []             ## every round_ended info
+var round_log: Array = []          ## the deterministic log: {round, step, what, ...}
+var events: Array = []             ## the world's events (bells, flare, seal): {round, step, what}
+var last: Dictionary = {}          ## the last round's info
+var winner := -2                   ## the match's: -2 while it goes on, -1 a drawn match, else the slot
+var decided := false
+var networked := false
+var first_matches := true          ## the player's first duel.final_test_caption_matches matches (the HUD's caption)
+var _building := false
+var _slowmo := false
 
 
-## A duel under `parent` with `o` (see opts). Package C fills it in.
+## A duel under `parent` with `o` (see opts). The first round is built at once (its bow begins).
 static func start(parent: Node, o: Dictionary) -> DuelMatch:
 	var m := DuelMatch.new()
 	m.name = "DuelMatch"
 	m.opts = o.duplicate()
+	m.networked = String(o.get("mode", "bot")) == "net"
+	m.first_matches = bool(o.get("first_matches", _played() < Tuning.i("duel.final_test_caption_matches")))
 	parent.add_child(m)
+	m._next_round()
 	return m
 
 
@@ -45,6 +79,9 @@ func _enter_tree() -> void:
 func _exit_tree() -> void:
 	if current == self:
 		current = null
+	SpellLabel.policy = "world"
+	if _drives():
+		Engine.time_scale = 1.0
 
 
 ## Whether the final test is on (Wards sealed, mana refills x duel.final_test_mana_regen).
@@ -62,6 +99,22 @@ func final_test_at_s() -> float:
 	return float(opts.get("final_test_at_s", Tuning.f("duel.final_test_at_s")))
 
 
+func between_s() -> float:
+	return float(opts.get("between_s", Tuning.f("duel.between_rounds_s")))
+
+
+func rounds_to_win() -> int:
+	return int(opts.get("rounds_to_win", Tuning.i("duel.rounds_to_win")))
+
+
+func max_rounds() -> int:
+	return int(opts.get("max_rounds", Tuning.i("duel.max_rounds")))
+
+
+func headless() -> bool:
+	return bool(opts.get("headless", DisplayServer.get_name() == "headless"))
+
+
 ## The seed of round `round_i` of a match seeded `seed_` (Courtyard.build, the bot, every RNG of the round).
 static func round_seed(seed_: int, round_i_: int) -> int:
 	return hash([seed_, round_i_])
@@ -72,6 +125,350 @@ func time_left() -> float:
 	return maxf(0.0, round_s() - clock)
 
 
-## The round's state as NetMsg.ROUND carries it: {t, phase, round, score, winner, reason}.
+## The round's state as NetMsg.ROUND carries it: {t, phase, round, score, winner, reason}. (The contract has no
+## "match_over" and no draw winner yet: docs/tech/duel_core.md 9.3; "match_over" goes out as "over".)
 func round_msg() -> Dictionary:
-	return {"t": NetMsg.ROUND, "phase": phase, "round": round_i, "score": score.duplicate(), "winner": -1, "reason": ""}
+	var ph := "over" if phase == "match_over" else phase
+	return {"t": NetMsg.ROUND, "phase": ph, "round": round_i, "score": score.duplicate(), "winner": int(last.get("winner_slot", -1)), "reason": String(last.get("cause", ""))}
+
+
+## The match's outcome after `played` rounds at `score_`: -2 it goes on, -1 a drawn match, else the winning slot. A score
+## reaching `to_win` wins; after `max_` rounds the higher score wins and an equal one is a drawn match.
+static func match_result(score_: Array, played: int, to_win: int, max_: int) -> int:
+	for s in 2:
+		if int(score_[s]) >= to_win:
+			return s
+	if played < max_:
+		return -2
+	if int(score_[0]) == int(score_[1]):
+		return -1
+	return 0 if int(score_[0]) > int(score_[1]) else 1
+
+
+## The duellist in `slot` (null between rounds).
+func wizard(slot: int) -> Wizard:
+	if court == null or not is_instance_valid(court) or court.wizards.size() <= slot:
+		return null
+	return court.wizards[slot]
+
+
+## The rank's name of a bot tier (Loc: the academy's ranks, Guy 20 Dec), English.
+static func tier_name(tier: int) -> String:
+	var names := ["Initiate", "Student", "Scholar", "Magister", "Archmage"]
+	return names[clampi(tier - 1, 0, names.size() - 1)]
+
+
+## The foe's name the HUD shows at the bow (English; the HUD translates).
+func foe_name() -> String:
+	return tier_name(int(opts.get("bot_tier", Tuning.i("bot.default_tier"))))
+
+
+# ------------------------------------------------------------------------------------------------ the rounds
+
+func _next_round() -> void:
+	_building = true
+	if court != null:
+		if replay != null:
+			replay.stop_playback()
+		var old := court
+		court = null
+		replay = null
+		bot = null
+		inputs = [null, null]
+		casters = [null, null]
+		cams = [null, null]
+		old.queue_free()
+		await get_tree().process_frame
+		await get_tree().physics_frame
+		if not is_inside_tree():
+			return
+	RuneTrap.reset()
+	_prune_statics()
+	round_i += 1
+	var rs := round_seed(int(opts.get("seed", 0)), round_i)
+	seed(rs)
+	var c := Courtyard.new()
+	c.build_seed = rs if rs != 0 else 1
+	add_child(c)
+	c.build(headless())
+	c.spawn_duelists()
+	c.rules.floor_y = (c.spawns[0] as Marker3D).position.y
+	c.play()
+	court = c
+	_duellists(rs)
+	_feel_setup()
+	SpellLabel.policy = "duel"
+	c.rules.round_over.connect(_on_round_over)
+	replay = DuelReplay.attach(c, self)
+	if c.hud != null:
+		c.hud.bind_duel(self, 0)
+	clock = 0.0
+	phase_t = 0.0
+	step_n = 0
+	bowed = [false, false]
+	for s in 2:
+		var ci: CasterInput = inputs[s]
+		if ci != null:
+			ci.holds["bow"] = true
+			ci.walk_mods["bow"] = 0.0
+	_set_phase("bow")
+	for k in Tuning.i("duel.bells"):
+		_world("duel_bell", k * Tuning.f("duel.bell_gap_s"))
+	_building = false
+
+
+## Both duellists' inputs, casters, Wards and dashes; the foe (bot, beginner or a scripted dummy).
+func _duellists(rs: int) -> void:
+	inputs[0] = court.caster
+	casters[0] = court.casting
+	cams[0] = court.magister
+	var w1: Wizard = court.wizards[1]
+	var foe := String(opts.get("foe", "bot"))
+	if foe == "bot" or foe == "beginner":
+		var tier := int(opts.get("bot_tier", Tuning.i("bot.default_tier")))
+		var args: Array = [court, w1, tier, rs]
+		if foe == "beginner" and _arg_count(DuelBot as Script, "attach") >= 5:
+			args.append(Tuning.value("bot.beginner"))
+		bot = (DuelBot as Script).callv("attach", args)
+		var bi: Variant = bot.get("input")
+		if bi is CasterInput:
+			inputs[1] = bi
+			casters[1] = bot.get("caster")
+			cams[1] = bot.get("cam")
+	if inputs[1] == null:
+		# (a scripted dummy, or the bot before package D lands: its own camera, input and caster, driven by nobody)
+		var cam := MagisterCam.attach(w1, false)
+		var ci := CasterInput.attach(w1, cam, false)
+		inputs[1] = ci
+		casters[1] = Caster.attach(ci)
+		cams[1] = cam
+	var forms: Array = Tuning.arr("duel.forms") if Tuning.keys().has("duel.forms") else []
+	var ds := _global("DuelSpells")
+	var spells: Object = ds.call("attach", court) if ds != null and court.get_node_or_null("DuelSpells") == null else court.get_node_or_null("DuelSpells")
+	for s in 2:
+		var w: Wizard = court.wizards[s]
+		var ci: CasterInput = inputs[s]
+		var cs: Caster = casters[s]
+		ci.bow_pressed.connect(_bow.bind(s))
+		if cs != null:
+			cs.set("draw_then_aim", true)
+			if not forms.is_empty():
+				cs.set("forms_allowed", forms.duplicate())
+			if s > 0 and spells != null and spells.has_method("execute") and not cs.cast.is_connected(Callable(spells, "execute")):
+				cs.cast.connect(Callable(spells, "execute"))
+		DuelWard.attach(w, ci, cs.pool if cs != null else null)
+		DuelDodge.attach(w, ci)
+	DuelWard.install_hooks()
+
+
+## How many arguments `scr`'s method `m` takes (0 when it has none such).
+static func _arg_count(scr: Script, m: String) -> int:
+	for d: Dictionary in scr.get_script_method_list():
+		if String(d.get("name", "")) == m:
+			return (d.get("args", []) as Array).size()
+	return 0
+
+
+## A global class's script by name (null when no such class: a branch that has not landed).
+static func _global(cls: String) -> Script:
+	for d: Dictionary in ProjectSettings.get_global_class_list():
+		if String(d.get("class", "")) == cls:
+			return load(String(d.get("path", ""))) as Script
+	return null
+
+
+func _physics_process(dt: float) -> void:
+	if _building or court == null or not is_instance_valid(court):
+		return
+	phase_t += dt
+	step_n += 1
+	match phase:
+		"bow":
+			if (bowed[0] and bowed[1]) or phase_t >= Tuning.f("duel.bow_timeout_s") - 1e-6:
+				_fight()
+		"fight", "final_test":
+			clock += dt
+			if replay != null:
+				replay.record(clock)
+			if phase == "fight" and clock >= final_test_at_s() - 1e-6:
+				_final_test()
+			if clock >= round_s() - 1e-6 and not court.rules.over:
+				court.rules.time_up()
+		"over":
+			if _slowmo and phase_t >= Tuning.f("duel.round_end_slowmo_s") - 1e-6:
+				_slowmo = false
+				var fs := _feel()
+				if fs != null:
+					fs.base_time_scale = 1.0
+				if decided:
+					_end_match()
+				elif replay != null and not headless():
+					replay.play(int(last.get("loser_slot", -1)), _decisive())
+			if not decided and phase_t >= Tuning.f("duel.round_end_slowmo_s") + between_s() - 1e-6:
+				_next_round()
+
+
+## `slot` bowed (a press in the bow phase).
+func _bow(slot: int) -> void:
+	if phase != "bow" or bowed[slot]:
+		return
+	bowed[slot] = true
+	_log("bow", {"slot": slot})
+
+
+func _fight() -> void:
+	for s in 2:
+		var ci: CasterInput = inputs[s]
+		if ci != null and is_instance_valid(ci):
+			ci.holds.erase("bow")
+			ci.walk_mods.erase("bow")
+	clock = 0.0
+	_set_phase("fight")
+
+
+func _final_test() -> void:
+	for s in 2:
+		var cs: Caster = casters[s]
+		if cs != null and is_instance_valid(cs):
+			cs.pool.final_test = true
+		var wd := DuelWard.of(wizard(s))
+		if wd != null:
+			wd.seal(true)
+	_set_phase("final_test")
+	_world("duel_final_bell")
+	_world("music_final_test")
+	_world("academy_ward_flare")
+	_world("palm_runes_seal")
+
+
+func _on_round_over(winner_slot: int, loser_slot: int, cause: String) -> void:
+	if phase == "over" or phase == "match_over":
+		return
+	for s in 2:
+		var ci: CasterInput = inputs[s]
+		if ci != null and is_instance_valid(ci):
+			ci.holds["round_over"] = true
+			if ci.drawing:
+				ci.cancel("round")
+		var cs: Caster = casters[s]
+		if cs != null and is_instance_valid(cs) and cs.charge != null:
+			cs.drop_charge("dropped")
+	if winner_slot >= 0:
+		score[winner_slot] = int(score[winner_slot]) + 1
+	var info := {"round": round_i, "winner_slot": winner_slot, "loser_slot": loser_slot, "cause": cause,
+		"time_s": snappedf(clock, 0.001), "voxels_lost": [court.rules.voxels_lost(wizard(0)), court.rules.voxels_lost(wizard(1))],
+		"score": score.duplicate()}
+	last = info
+	rounds.append(info)
+	if replay != null:
+		replay.decisive = _decisive()
+	var r := match_result(score, round_i, rounds_to_win(), max_rounds())
+	decided = r != -2
+	winner = r
+	_set_phase("over")
+	_log("round_over", {"winner": winner_slot, "loser": loser_slot, "cause": cause, "voxels_lost": info.voxels_lost})
+	_slowmo = true
+	var fs := _feel()
+	if fs != null and not networked:
+		fs.base_time_scale = Tuning.f("duel.round_end_slowmo_scale")
+	round_ended.emit(info)
+
+
+func _end_match() -> void:
+	_set_phase("match_over")
+	if not headless():
+		Save.set_value("duel_matches_played", _played() + 1)
+	match_ended.emit(winner, score.duplicate())
+
+
+## The decisive spell: the winner's last cast in the round (its name and glyph for the replay), or {}.
+func _decisive() -> Dictionary:
+	var ws := int(last.get("winner_slot", -1))
+	if ws < 0 or casters[ws] == null or not is_instance_valid(casters[ws]):
+		return {}
+	var ev: CastEvent = (casters[ws] as Caster).last_event
+	if ev == null:
+		return {}
+	return {"slot": ws, "name": ev.name_local, "color": ev.spec.color if ev.spec != null else Color.WHITE,
+		"points": ev.stroke.points if ev.stroke != null else PackedVector2Array()}
+
+
+func _set_phase(p: String) -> void:
+	phase = p
+	phase_t = 0.0
+	_log("phase", {"phase": p})
+	phase_changed.emit(p, round_i)
+
+
+func _log(what: String, extra := {}) -> void:
+	var e := {"round": round_i, "step": step_n, "what": what}
+	e.merge(extra)
+	round_log.append(e)
+
+
+static func _played() -> int:
+	var s: Node = Engine.get_main_loop().root.get_node_or_null("Save") if Engine.get_main_loop() is SceneTree else null
+	return int(s.call("get_value", "duel_matches_played", 0)) if s != null else 0
+
+
+# ------------------------------------------------------------------------------------------------ the world's events, the feel
+
+## A world event (docs/tech/duel_core.md R6/R7): logged always; its sound cue scheduled on the court's VfxDirector; the
+## flare and the palms' seal called where their hooks exist (a missing hook or file does nothing).
+func _world(what: String, delay_s := 0.0) -> void:
+	events.append({"round": round_i, "step": step_n, "what": what, "delay_s": delay_s})
+	var d := _director()
+	if d != null and d.cues != null:
+		var at: Vector3 = (court.spawns[0] as Marker3D).position.lerp((court.spawns[1] as Marker3D).position, 0.5)
+		d.cues.schedule(what, d.frame + int(round(delay_s * d.feel.fps)), at, round_seed(int(opts.get("seed", 0)), round_i) + events.size())
+	match what:
+		"academy_ward_flare":
+			var fx := _global("AcademyWardFx")
+			if court.ward != null and court.ward.has_method("flare"):
+				court.ward.call("flare")
+			elif fx != null:
+				fx.call("flare")
+		"palm_runes_seal":
+			var sf := _global("SealFx")
+			if sf != null:
+				for w in court.wizards:
+					sf.call("palms", w)
+
+
+## The court's VfxDirector (SpellPresenter.director's node when spell-look has made it), made if none.
+func _director() -> VfxDirector:
+	if court == null or not is_instance_valid(court):
+		return null
+	var d := court.get_node_or_null("VfxDirector") as VfxDirector
+	if d == null or d.is_queued_for_deletion():
+		d = VfxDirector.attach(court, headless())
+	return d
+
+
+func _feel() -> FeelService:
+	var d := _director()
+	return d.feel if d != null else null
+
+
+func _drives() -> bool:
+	return not networked and bool(opts.get("drive_time_scale", not headless()))
+
+
+## FeelService owns Engine.time_scale: offline it drives it (the hitstop stops both bodies), networked never.
+func _feel_setup() -> void:
+	var fs := _feel()
+	if fs == null:
+		return
+	fs.mode = FeelService.Mode.NETWORKED if networked else FeelService.Mode.OFFLINE
+	fs.drive_time_scale = _drives()
+	fs.base_time_scale = 1.0
+	if _drives():
+		Engine.time_scale = 1.0
+
+
+## The instance-id dictionaries that outlive a court lose the freed bodies' ids (docs/tech/duel_core.md 1.8).
+static func _prune_statics() -> void:
+	for d: Dictionary in [Knockback.own_push, Knockback._added, DuelWard.by_fighter, DuelDodge.by_fighter]:
+		for id in d.keys():
+			if not is_instance_id_valid(int(id)):
+				d.erase(id)

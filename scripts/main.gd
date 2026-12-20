@@ -44,6 +44,7 @@ func _ready() -> void:
 			return
 		add_child(scr.new())
 		return
+	if DuelEntry.maybe_start(self, args): return   # (-- --duel-bot [tier] [seed]: scripts/duel/duel_entry.gd)
 	if args.has("--hub"):   # the academy hub owns its scenes and keys (AcademySession); B does not switch to the trials there
 		AcademySession.start(self, DisplayServer.get_name() == "headless")
 		return

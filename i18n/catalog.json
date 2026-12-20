@@ -123,5 +123,53 @@
  ],
  "Select": [
   "scripts/ordan/hub/hub_ui.gd:343"
+ ],
+ "Victory": [
+  "scripts/ordan/ordan_hud.gd"
+ ],
+ "Defeat": [
+  "scripts/ordan/ordan_hud.gd"
+ ],
+ "Draw": [
+  "scripts/ordan/ordan_hud.gd"
+ ],
+ "Round %d": [
+  "scripts/ordan/ordan_hud.gd"
+ ],
+ "Round drawn": [
+  "scripts/ordan/ordan_hud.gd"
+ ],
+ "Bow (click)": [
+  "scripts/ordan/ordan_hud.gd"
+ ],
+ "Time. You were wounded less.": [
+  "scripts/ordan/ordan_hud.gd"
+ ],
+ "Time. Your foe was wounded less.": [
+  "scripts/ordan/ordan_hud.gd"
+ ],
+ "Time. Equal wounds: a draw.": [
+  "scripts/ordan/ordan_hud.gd"
+ ],
+ "Final test: Wards are sealed, mana flows twice as fast.": [
+  "scripts/ordan/ordan_hud.gd"
+ ],
+ "That form has no power in a duel yet.": [
+  "scripts/ordan/ordan_hud.gd"
+ ],
+ "Initiate": [
+  "scripts/duel/duel_match.gd"
+ ],
+ "Student": [
+  "scripts/duel/duel_match.gd"
+ ],
+ "Scholar": [
+  "scripts/duel/duel_match.gd"
+ ],
+ "Magister": [
+  "scripts/duel/duel_match.gd"
+ ],
+ "Archmage": [
+  "scripts/duel/duel_match.gd"
  ]
 }

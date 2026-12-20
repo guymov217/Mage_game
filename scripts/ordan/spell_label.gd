@@ -4,6 +4,13 @@ extends Label3D
 ## its translated parts in the player's language; glyphs are never translated): a small label over his hat in the school's
 ## colour (lightened to read on the night) with a dark outline, the same size on the screen at any distance, drifting up
 ## and fading after name_label.show_s. In the world, so the foe reads it too (in his own language on his own screen).
+## POLICY (docs/style/hud_hub.md A5; docs/tech/duel_core.md package C): "world" (the academy, the trials, the practice yard:
+## names float over the caster, where names are learned) or "duel" (a live duel: no name in the world over anyone, ever;
+## the caster's own HUD shows a small caption instead, only for a discovery, a mixture, a backfire or the first
+## hud.name_teach_casts clean casts of a combination: caption_kind). DuelMatch sets it for the duel and puts it back.
+
+## "world" | "duel" (see above). The Caster's call (spawn) is the same either way: the policy is decided here.
+static var policy := "world"
 
 var wizard: Wizard
 var age := 0.0
@@ -14,6 +21,8 @@ var school_color := Color.WHITE
 ## his earlier one (two names stacked over one hat read as two casts).
 static func spawn(w: Wizard, text: String, c: Color, code: String = "") -> SpellLabel:
 	clear(w)
+	if policy == "duel":
+		return null   # (a live duel: the HUD's caption, never a name in the world)
 	var l := SpellLabel.new()
 	l.name = "SpellLabel"
 	l.wizard = w
@@ -70,3 +79,22 @@ func _process(dt: float) -> void:
 		queue_free()
 		return
 	_place()
+
+
+## In a duel, whether the caster's own caption shows for `ev` and why: "backfire", "mixture", "discovery" (the first cast of
+## the combination), "teach" (one of its first hud.name_teach_casts clean casts) or "" (none). `seen`: combination -> clean
+## casts so far (the HUD's count; this adds the cast).
+static func caption_kind(ev: CastEvent, seen: Dictionary) -> String:
+	if ev == null or ev.spec == null:
+		return ""
+	var s := ev.spec
+	if s.backfire or (ev.result != null and ev.result.quality == RecognitionResult.Quality.BACKFIRE):
+		return "backfire"
+	if ev.result != null and ev.result.quality == RecognitionResult.Quality.MIXTURE:
+		return "mixture"
+	var key := "%s|%s|%s" % [s.subject, s.payload, s.form]
+	var n := int(seen.get(key, 0))
+	seen[key] = n + 1
+	if n == 0:
+		return "discovery"
+	return "teach" if n < Tuning.i("hud.name_teach_casts") else ""

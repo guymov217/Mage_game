@@ -35,5 +35,21 @@
  "Quit": "Wyjdź",
  "Language": "Język",
  "Back": "Wstecz",
- "Select": "Wybierz"
+ "Select": "Wybierz",
+ "Victory": "Zwycięstwo",
+ "Defeat": "Porażka",
+ "Draw": "Remis",
+ "Round %d": "Runda %d",
+ "Round drawn": "Runda nierozstrzygnięta",
+ "Bow (click)": "Ukłon (kliknij)",
+ "Time. You were wounded less.": "Czas. Odniosłeś mniej ran.",
+ "Time. Your foe was wounded less.": "Czas. Przeciwnik odniósł mniej ran.",
+ "Time. Equal wounds: a draw.": "Czas. Równe rany: remis.",
+ "Final test: Wards are sealed, mana flows twice as fast.": "Ostatnia próba: tarcze są zapieczętowane, mana płynie dwa razy szybciej.",
+ "That form has no power in a duel yet.": "Ta forma nie ma jeszcze mocy w pojedynku.",
+ "Initiate": "Wtajemniczony",
+ "Student": "Uczeń",
+ "Scholar": "Uczony",
+ "Magister": "Magister",
+ "Archmage": "Arcymag"
 }

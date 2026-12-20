@@ -35,5 +35,21 @@
  "Quit": "Salir",
  "Language": "Idioma",
  "Back": "Atrás",
- "Select": "Seleccionar"
+ "Select": "Seleccionar",
+ "Victory": "Victoria",
+ "Defeat": "Derrota",
+ "Draw": "Empate",
+ "Round %d": "Ronda %d",
+ "Round drawn": "Ronda empatada",
+ "Bow (click)": "Reverencia (clic)",
+ "Time. You were wounded less.": "Tiempo. Te hirieron menos.",
+ "Time. Your foe was wounded less.": "Tiempo. A tu rival lo hirieron menos.",
+ "Time. Equal wounds: a draw.": "Tiempo. Heridas iguales: empate.",
+ "Final test: Wards are sealed, mana flows twice as fast.": "Prueba final: los escudos quedan sellados y el maná fluye el doble de rápido.",
+ "That form has no power in a duel yet.": "Esa forma todavía no tiene poder en un duelo.",
+ "Initiate": "Iniciado",
+ "Student": "Estudiante",
+ "Scholar": "Erudito",
+ "Magister": "Magíster",
+ "Archmage": "Archimago"
 }

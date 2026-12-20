@@ -35,5 +35,21 @@
  "Quit": "Beenden",
  "Language": "Sprache",
  "Back": "Zurück",
- "Select": "Auswählen"
+ "Select": "Auswählen",
+ "Victory": "Sieg",
+ "Defeat": "Niederlage",
+ "Draw": "Unentschieden",
+ "Round %d": "Runde %d",
+ "Round drawn": "Runde unentschieden",
+ "Bow (click)": "Verbeugen (Klick)",
+ "Time. You were wounded less.": "Zeit. Du wurdest weniger verwundet.",
+ "Time. Your foe was wounded less.": "Zeit. Dein Gegner wurde weniger verwundet.",
+ "Time. Equal wounds: a draw.": "Zeit. Gleiche Wunden: unentschieden.",
+ "Final test: Wards are sealed, mana flows twice as fast.": "Letzte Prüfung: Die Schilde sind versiegelt, das Mana fließt doppelt so schnell.",
+ "That form has no power in a duel yet.": "Diese Form hat im Duell noch keine Macht.",
+ "Initiate": "Novize",
+ "Student": "Schüler",
+ "Scholar": "Gelehrter",
+ "Magister": "Magister",
+ "Archmage": "Erzmagier"
 }

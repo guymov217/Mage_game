@@ -35,5 +35,21 @@
  "Quit": "ゲーム終了",
  "Language": "言語",
  "Back": "戻る",
- "Select": "決定"
+ "Select": "決定",
+ "Victory": "勝利",
+ "Defeat": "敗北",
+ "Draw": "引き分け",
+ "Round %d": "第%dラウンド",
+ "Round drawn": "ラウンド引き分け",
+ "Bow (click)": "礼（クリック）",
+ "Time. You were wounded less.": "時間切れ。あなたの傷のほうが少ない。",
+ "Time. Your foe was wounded less.": "時間切れ。相手の傷のほうが少ない。",
+ "Time. Equal wounds: a draw.": "時間切れ。傷は互角：引き分け。",
+ "Final test: Wards are sealed, mana flows twice as fast.": "最終試験：障壁は封じられ、マナの回復が2倍になる。",
+ "That form has no power in a duel yet.": "その形は決闘ではまだ力を持たない。",
+ "Initiate": "入門者",
+ "Student": "学生",
+ "Scholar": "学者",
+ "Magister": "導師",
+ "Archmage": "大魔導師"
 }
