@@ -298,15 +298,17 @@ func test_a_drawn_stone_pushes_the_toad_and_stays_in_it() -> void:
 	var rc: Dictionary = toad.memory.recoil
 	t.check(float(rc.dv) > 0.0 and peak >= 0.6 * float(rc.dv), "the knockback model's push moved it along the shot (dv %.2f m/s, measured %.2f m/s, tier %s)" % [float(rc.dv), peak, KnockbackModel.TIER_NAMES[int(rc.tier)]])
 	t.check(Vector3(toad.pos().x - p0.x, 0.0, toad.pos().z - p0.z).dot(shot) > 0.02, "it moved away from the caster (%.3f m)" % Vector3(toad.pos().x - p0.x, 0.0, toad.pos().z - p0.z).dot(shot))
-	# (the AI was held for the draw: the flinch is asked of the same blow again, on a free toad)
+	# (the AI was held for the draw: the flinch is asked of the same blow again, on a free toad, its attack due now)
 	toad.stagger = 0.0
+	toad.telegraph = 0.0
+	toad.next_attack = toad.age
 	var ev := HitEvent.new()
 	ev.school = "earth"
 	ev.mass_kg = 0.5
 	ev.velocity = shot * 20.0
 	ev.normal = -shot
 	var tier := d.react(toad, ev, "earth", shot, ev.momentum())
-	t.check(tier >= 0 and toad.stagger > 0.0, "a blow holds its attack a moment (tier %d, stagger %.2f s)" % [tier, toad.stagger])
+	t.check(tier >= 0 and toad.next_attack > toad.age and toad.stagger == 0.0, "a blow delays its next attack a moment, its AI still running (tier %d, by %.2f s)" % [tier, toad.next_attack - toad.age])
 	t.check((rc.dir as Vector3).dot(shot) > 0.7, "it leans away from the blow")
 	var lodged: Array = d.projectiles._debris.filter(func(e: Dictionary) -> bool: return e.get("actor") == toad)
 	t.check(not lodged.is_empty() and String(lodged[0].get("mat", "")) != "", "the stone lodged in it by a solid-matter rule (%s)" % (String(lodged[0].get("mat", "")) if not lodged.is_empty() else "none"))

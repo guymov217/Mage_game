@@ -349,7 +349,7 @@ func impact(a: Creature, school: String, form: String, power: float, at: Vector3
 ## push (KnockbackModel.hit_P on the spell's own momentum and its school's factor, soft-capped and tiered as a wizard's:
 ## docs/tech/knockback.md 2), of which the contact's own shove (Creature.chip's kick of `j_contact`) is a part: what the
 ## model asks past that shove is added along the floor, and a knockdown or a throw lifts it (knockback.tier_lift: light
-## ones fly). The tier holds its attack (stagger: its AI waits react.flinch_s) and leans its body away from the blow
+## ones fly). The tier delays its next attack by react.flinch_s (never a warned one) and leans its body away from the blow
 ## (memory.recoil, CreatureVisual.animate). A boss takes react.boss_k of the push and boss_flinch_k of the flinch: it
 ## resists, never ignores. Returns the tier (KnockbackModel: ROCK, STAGGER, DOWN, FLY).
 func react(a: Creature, ev: HitEvent, school: String, direction: Vector3, j_contact: float) -> int:
@@ -368,7 +368,12 @@ func react(a: Creature, ev: HitEvent, school: String, direction: Vector3, j_cont
 		a.kick(way * (dv - given) * M)
 	if tier >= KnockbackModel.DOWN:
 		a.kick(Vector3.UP * dv * float(Tuning.arr("knockback.tier_lift")[tier]) * M)
-	a.stagger = maxf(a.stagger, float((R.flinch_s as Array)[tier]) * (float(R.boss_flinch_k) if a.boss else 1.0))
+	# (The flinch delays its next attack; it never stops the AI itself (a.stagger: a broken attack's, CreatureAI._break_attack):
+	# a creature's answer to a spell (a foldling opening under air, a tome's page burning, ink squeezed in a grip) is its AI's,
+	# and a stagger on every blow froze that answer. A warned attack goes on: its tell is the player's to read.)
+	var hold := float((R.flinch_s as Array)[tier]) * (float(R.boss_flinch_k) if a.boss else 1.0)
+	if a.telegraph <= 0.0:
+		a.next_attack = maxf(a.next_attack, a.age + hold)
 	a.memory.recoil = {"at": a.age, "dir": way if way != Vector3.ZERO else -ev.normal, "tier": tier, "dv": dv,
 		"deg": float((R.recoil_deg as Array)[tier]), "span": float(R.recoil_s), "rise": float(R.recoil_rise)}
 	return tier
