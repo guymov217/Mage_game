@@ -10360,6 +10360,8 @@ func apply_hit(part: VoxelPart, hit: Dictionary) -> Dictionary:
 		# (Ordan: "nosever": the blow may break the bone but takes nothing off. A trap breaks, it never severs; one spell
 		# severs at most one arm. What would have come off stays on, broken through: break_loose.)
 		_nosever = {"lp": lp, "J": J} if bool(hit.get("nosever", false)) or not stage_ok else {}
+		if not stage_ok and not bool(hit.get("nosever", false)):
+			_nosever["stage"] = true   # (held on only for want of its first stage, not a trap's: it may hang, _hold_on)
 		if not stage_ok:
 			res.stage_one = true   # (the first of the two stages: what would come off is held on, broken)
 		# (Ordan: what comes off him comes off by this blow, while it is worked out, and by no other time: _sever_ok.)
@@ -10935,6 +10937,12 @@ func _hold_on(part: VoxelPart, res: Dictionary, dir: Vector3, detached: bool) ->
 		res.sever_held = part
 		if part != torso and part != head and not detached:
 			_fracture(part, _nosever.lp, float(_nosever.J), res, 2)
+	# (Ordan, the two stages with the wand a broken arm keeps: a first-stage blow - not a trap's - that leaves the limb thin
+	# enough to hang hangs it, as break_loose does for a blow that takes nothing off. Hanging is a first stage (_stage_one)
+	# and nothing comes off by it; an arm hanging by a strip lets its wand fall (hang), where a broken arm keeps it
+	# (grip_when_broken).)
+	elif bool(_nosever.get("stage", false)) and not detached and part != torso and not part.hanging and minf(part.thin_ratio(), _cut_left) < float(mods.get("sever", 0.3)) and may_hang(part):
+		hang(part, res)
 
 ## (Ordan) The rules that let every part of a wizard come off (CLAUDE.md, Guy's order: every body part, the head included,
 ## from any angle), set by Wizard.spawn from data/tuning.json; empty for anyone else (Wrecksmith's rules as they were):
