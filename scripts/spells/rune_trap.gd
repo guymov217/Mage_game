@@ -88,7 +88,10 @@ var _lips: Array = []             ## {f, t}: bodies the rune moved, followed for
 var _puddle: Dictionary = {}      ## water: {t, T, slick: {fid: Fighter}}
 var _spikes: Array = []           ## earth: the standing spikes (Breakables)
 var _spikes_t := -1.0
-var _placeholder: Node3D = null
+var _placeholder: Node3D = null   ## the old flat ring and glyph: only the academy schools that have no sigil yet
+var _sigil: RuneSigil = null      ## the carved sigil (docs/style/rune_sigils.md) where no RuneFx draws one (the blades, a trap alone)
+var _sigil_beat := "wait"         ## the trap state the sigil last followed
+var _crater_at: Variant = null    ## where the blow that put it out cratered the floor (world)
 var _look_mat: StandardMaterial3D = null
 var _spent := false
 var _fresh := {}                  ## fighter instance id -> true: not guarded from juggling when this rune burst (Knockback.rune_push fresh)
@@ -380,7 +383,7 @@ func _ready() -> void:
 	if HitQueue.current != null and is_instance_valid(HitQueue.current):
 		HitQueue.current.landed.connect(_on_landed)
 	if DisplayServer.get_name() != "headless":
-		_make_placeholder()   # (the lit glyph: every school, with or without its RuneFx)
+		_make_look.call_deferred()   # (after attach_fx: a RuneFx draws its own sigil)
 
 
 func _exit_tree() -> void:
@@ -400,7 +403,11 @@ func put_out(why := "") -> void:
 	state = "expired"
 	waiting.erase(self)
 	if fx != null and is_instance_valid(fx) and fx.get("rune") != null:
+		var sg: Variant = fx.rune.get("sigil")
+		if why == "crater" and _crater_at != null and sg != null and is_instance_valid(sg):
+			(sg as RuneSigil).hole((sg as RuneSigil).to_local(_crater_at), float(RuneSigil.d("scar").crater_m) * R)
 		fx.rune._expire()
+	_sigil_follow()
 	_finish()
 
 
@@ -418,6 +425,7 @@ static func floor_struck(at: Vector3, J: float) -> int:
 		var tr := r as RuneTrap
 		var c := tr.global_position
 		if Vector2(at.x - c.x, at.z - c.z).length() <= tr.R and absf(at.y - c.y) <= Tuning.f("rune.glyph_hit_h_m"):
+			tr._crater_at = at
 			tr.put_out("crater")
 			n += 1
 	return n
@@ -469,6 +477,7 @@ func statuses_left() -> float:
 
 
 func _finish() -> void:
+	_sigil_follow()   # (its scar or groove is handed to the stage before the trap goes)
 	set_physics_process(false)
 	if not keep:
 		queue_free()
@@ -1632,6 +1641,60 @@ static func look() -> Dictionary:
 	return Tuning.value("rune.look")
 
 
+## The rune's floor mark: the carved sigil for the 7 MVP schools (its RuneFx's, or the trap's own where no RuneFx plays:
+## the blades always), the old flat ring and glyph for the academy schools that have no sigil yet.
+func _make_look() -> void:
+	if not is_inside_tree() or state == "expired":
+		return
+	var fx_sigil := fx != null and is_instance_valid(fx) and fx.get("rune") != null
+	if fx_sigil:
+		return
+	if not school in RuneSigil.SCHOOLS:
+		_make_placeholder()
+		return
+	_sigil = RuneSigil.new()
+	var p := global_position
+	# (deterministic: its look's seed from the school and where it was carved, never an RNG)
+	var sd := absi(hash(school) ^ (int(round(p.x * 100.0)) * 73856093) ^ (int(round(p.z * 100.0)) * 19349663))
+	var low := false
+	if VfxDirector.current != null and is_instance_valid(VfxDirector.current):
+		low = VfxDirector.current.low_graphics
+	_sigil.setup(school, size, sd, R, perfect, power, low)
+	_sigil.wait_life = Tuning.f("spell.duration_s.rune")
+	add_child(_sigil)
+	_sigil.global_basis = SpellFx._basis_fwd(aim)
+	_sigil.start_carve()
+	_sigil_beat = state
+
+
+## The trap's own sigil follows its state: warn -> the tell toward the trip foot; after -> the seal breaks, then its scar;
+## expired -> the inlay goes out (a crater holes it). Once it bursts or goes out it is handed to the stage (its scar
+## outlives the trap) and frees itself.
+func _sigil_follow() -> void:
+	if _sigil == null or not is_instance_valid(_sigil) or state == _sigil_beat:
+		return
+	_sigil_beat = state
+	match state:
+		"warn":
+			_sigil.trip(_sigil.to_local(record.get("trip_foot", global_position)))
+		"after", "hold":
+			_sigil.burst(RuneFx.f("rune.aftermath_s"), float((RuneFx.dict("rune.aftermath_glow_s") as Dictionary).get(school, 0.0)))
+			_hand_sigil()
+		"expired":
+			if record.get("put_out", "") == "crater" and _crater_at != null:
+				_sigil.hole(_sigil.to_local(_crater_at), float(RuneSigil.d("scar").crater_m) * R)
+			_sigil.expire()
+			_hand_sigil()
+
+
+func _hand_sigil() -> void:
+	var host := get_parent()
+	if host != null:
+		_sigil.reparent(host, true)
+	_sigil.release()
+	_sigil = null
+
+
 func _make_placeholder() -> void:
 	var L := look()
 	_placeholder = Node3D.new()
@@ -1735,7 +1798,12 @@ func _make_placeholder() -> void:
 		_placeholder.add_child(notch)
 
 
-func _process(_dt: float) -> void:
+func _process(dt: float) -> void:
+	if _sigil != null and is_instance_valid(_sigil):
+		_sigil_follow()
+		if _sigil != null:
+			var cam := get_viewport().get_camera_3d()
+			_sigil.tick(dt, cam.global_position if cam != null else global_position + Vector3(0, 2, 6))
 	if _placeholder == null or not is_instance_valid(_placeholder) or _look_mat == null:
 		return
 	var L := look()
