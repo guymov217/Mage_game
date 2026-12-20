@@ -1082,6 +1082,7 @@
   "hostile_cold": {"value": -0.45, "doc": "הבסטיארי הקסום / כללים לכל היצורים: heat an ice attack adds", "impl": true},
   "hostile_charge": {"value": 0.5, "doc": "הבסטיארי הקסום / כללים לכל היצורים: charge a lightning attack adds", "impl": true},
   "hostile_wet": {"value": 0.8, "doc": "הבסטיארי הקסום / כללים לכל היצורים: wetness a water attack adds", "impl": true},
+  "telegraph_min_s": {"value": 0.3, "doc": "הבסטיארי הקסום / כללים לכל היצורים: the shortest wind-up any creature attack shows before it lands", "impl": true},
   "spell_impulse": {
    "value": 12,
    "doc": "הבסטיארי הקסום / כללים לכל היצורים",
