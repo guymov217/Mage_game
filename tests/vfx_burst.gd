@@ -205,6 +205,9 @@ func _play(m: Dictionary) -> void:
 
 func _end_moment() -> void:
 	super._end_moment()
+	# Each shot shows its own cast. A shard or stone from the previous
+	# school must not follow a cut into a new matrix row or film clip.
+	solid.clear()
 	ms["rec"] = false
 	if video:
 		get_viewport().disable_3d = true
@@ -441,27 +444,45 @@ func _make_capture() -> void:
 	matte_vp = SubViewport.new()
 	matte_vp.name = "Matte"
 	matte_vp.size = cap_vp.size
-	matte_vp.render_target_update_mode = SubViewport.UPDATE_DISABLED
+	# Warm the render target before the first release. The colour frame
+	# keeps the full glow. Its coverage mask must exclude illuminated air
+	# and the light pool around a shape (bible 2.3).
+	matte_vp.msaa_3d = cap_vp.msaa_3d
+	matte_vp.render_target_update_mode = SubViewport.UPDATE_ONCE
 	add_child(matte_vp)
 	matte_cam = Camera3D.new()
+	# This camera jumps between the gather and side views on the
+	# capture frame. Interpolating it lags the colour view by one pose.
+	matte_cam.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	matte_cam.cull_mask = 1 << (MATTE_LAYER - 1)
 	matte_vp.add_child(matte_cam)
 	matte_cam.current = true
+	var env := get_viewport().world_3d.environment
+	if env != null:
+		matte_cam.environment = env.duplicate()
+		matte_cam.environment.glow_enabled = false
 	director.camera = cap_cam
 
 
 func _shoot(tile: String, crop: String) -> void:
-	if matte_vp == null or not (tile.ends_with("_release") or tile.ends_with("_body")):
+	if matte_vp == null:
 		await super._shoot(tile, crop)
 		return
 	for n: Node in director.get_children():
 		if n is SpellFx:
 			_matte_layer(n)
-	matte_cam.global_transform = cap_cam.global_transform
+	# After physical matter landed, stone and ice moved out of
+	# SpellFx and into a shared batch. Include that batch too.
+	var batch := get_node_or_null("SolidDraw")
+	if batch != null:
+		_matte_layer(batch)
+	matte_cam.global_transform = cap_cam.get_camera_transform()
 	matte_cam.fov = cap_cam.fov
 	matte_vp.render_target_update_mode = SubViewport.UPDATE_ONCE
 	# (both viewports draw in the same frame: the tile and its matte are the same instant)
 	await super._shoot(tile, crop)
+	if not (tile.ends_with("_release") or tile.ends_with("_body")):
+		return
 	var img := matte_vp.get_texture().get_image()
 	if img != null and shot_dir != "":
 		img.convert(Image.FORMAT_RGB8)
@@ -469,6 +490,9 @@ func _shoot(tile: String, crop: String) -> void:
 
 
 func _matte_layer(n: Node) -> void:
+	# The floor cracks and frost trail are decals (bible 2.3).
+	if n.name.begins_with("BurstFan_"):
+		return
 	if n is VisualInstance3D:
 		(n as VisualInstance3D).set_layer_mask_value(MATTE_LAYER, true)
 	for c: Node in n.get_children():

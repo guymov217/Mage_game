@@ -350,7 +350,7 @@ func step(dt: float) -> void:
 				_ride(p, dt)
 			REST:
 				_rest(p, dt)
-				if p.state == REST and (_tick + p.id) % int(r("loose.rest_check_steps")) == 0:
+				if p.state == REST:
 					_rest_clear(p, space)
 	_flush()
 	_flush_breakables()
@@ -940,6 +940,11 @@ func _rest_clear(p: Piece, space: PhysicsDirectSpaceState3D) -> void:
 			break
 	if not near:
 		return
+	# A limb can cross the centre between broad checks. Test that every
+	# tick, but let shallow contact with a boot or other debris settle
+	# on the normal cadence so it does not keep waking loose pieces.
+	if (_tick + p.id) % int(r("loose.rest_check_steps")) != 0 and not _centre_in_body(p, space):
+		return
 	var ov := overlap(space, p, VoxelPart.LAYER_BODY | VoxelPart.LAYER_CORPSE | VoxelPart.LAYER_DEBRIS)
 	if ov.is_empty():
 		# (his living voxels drawn past a part's box, a boot or a sleeve on it: his body all the same)
@@ -974,19 +979,20 @@ func _rest_clear(p: Piece, space: PhysicsDirectSpaceState3D) -> void:
 func _crush_if_pinned(p: Piece) -> void:
 	if not bool(r("loose.pinned_crush")) or not (p.state == LOOSE or p.state == FLY) or not is_inside_tree():
 		return
-	var space := get_world_3d().direct_space_state
-	_pq.position = p.pos
-	_pq.collision_mask = VoxelPart.LAYER_BODY | VoxelPart.LAYER_CORPSE
-	_pq.collide_with_areas = false
-	var inside := false
-	for h: Dictionary in space.intersect_point(_pq, 4):
-		if h.collider is VoxelPart:
-			inside = true
-			break
-	if not inside and _voxel_overlap(p).is_empty():
+	if not _centre_in_body(p, get_world_3d().direct_space_state):
 		return
 	p.state = GONE
 	stats.crushed += 1
+
+
+func _centre_in_body(p: Piece, space: PhysicsDirectSpaceState3D) -> bool:
+	_pq.position = p.pos
+	_pq.collision_mask = VoxelPart.LAYER_BODY | VoxelPart.LAYER_CORPSE
+	_pq.collide_with_areas = false
+	for h: Dictionary in space.intersect_point(_pq, 4):
+		if h.collider is VoxelPart:
+			return true
+	return not _voxel_overlap(p).is_empty()
 
 
 func _fade(p: Piece, dt: float) -> void:

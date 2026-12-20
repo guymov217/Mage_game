@@ -6,8 +6,8 @@
 Writes:
   spell_beam_matrix.png    rows = the MVP schools, columns = charge / strike / the strike from the foe's own camera (12 m,
                            1:1 crop) / sustain / the sustain from the foe's camera / the same in greyscale (L*) / the
-                           contact flower on stone / release (the far end half retracted)
-  spell_beam_contacts.png  rows = the MVP schools, columns = the contact flower on stone / wood / a wizard
+                           contact on stone (reel) or the wizard (matrix) / release (the far end half retracted)
+  spell_beam_contacts.png  rows = the MVP schools, columns = each recorded surface (stone / wood / a wizard)
 Row labels are the game's spell names as the grammar built them (beam_names.json, written by the lab), never typed here;
 the costs measured in the run (beam_costs.json) go under each name. Deterministic: same tiles, same sheet.
 """
@@ -31,10 +31,12 @@ FONT_B = "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"
 
 
 def font(path, px):
-    try:
-        return ImageFont.truetype(path, px)
-    except OSError:
-        return ImageFont.load_default()
+    for candidate in (path, "segoeuib.ttf" if path == FONT_B else "segoeui.ttf"):
+        try:
+            return ImageFont.truetype(candidate, px)
+        except OSError:
+            pass
+    return ImageFont.load_default()
 
 
 def strike_window(tiles_dir, s):
@@ -79,7 +81,7 @@ def tile_image(tiles_dir, s, col):
     return im
 
 
-def sheet(tiles_dir, names, costs, cols, title, out_path):
+def sheet(tiles_dir, names, costs, cols, title, out_path, readings=None):
     rows = [s for s in SCHOOLS if any(tile_image(tiles_dir, s, c) is not None for c, _ in cols)]
     w = LABEL_W + TILE[0] * len(cols)
     h = HEAD_H * 2 + TILE[1] * len(rows)
@@ -93,10 +95,13 @@ def sheet(tiles_dir, names, costs, cols, title, out_path):
         d.text((16, y + 14), names.get(s, s), fill=INK, font=font(FONT_B, 24))
         c = costs.get(s)
         if c:
-            lines = [f"held: {c.get('voxels_sustain', 0)} vox, {c.get('draws_sustain', 0)} draws",
-                     f"strike to end: {c.get('voxels_after_fire', 0)} vox, {c.get('draws_after_fire', 0)} draws",
-                     f"  (budget {BUDGET.get('voxels', '?')} / {BUDGET.get('draw_calls', '?')} / {BUDGET.get('lights', '?')} light)",
-                     f"{c.get('lights_sustain', 0)} light at the contact"]
+            lines = [f"Held · {c.get('voxels_sustain', 0)} voxels, {c.get('draws_sustain', 0)} draws",
+                     f"Peak · {c.get('voxels_after_fire', 0)} voxels, {c.get('draws_after_fire', 0)} draws",
+                     f"Contact lights · {c.get('lights_sustain', 0)}",
+                     f"Max {BUDGET.get('voxels', '?')} voxels, {BUDGET.get('draw_calls', '?')} draws, {BUDGET.get('lights', '?')} light"]
+            if readings and s in readings:
+                m = readings[s]
+                lines.append(f"Median L* {m['med_L']:.1f} · {m['over95']:.1%} above 95")
             for j, ln in enumerate(lines):
                 d.text((16, y + 54 + j * 24), ln, fill=DIM, font=font(FONT, 17))
         for i, (col, _) in enumerate(cols):
@@ -119,13 +124,22 @@ def main():
             cj = json.load(open(os.path.join(tiles_dir, fn)))
             costs.update(cj.get("schools", {}))
             BUDGET.update({k: int(v) for k, v in cj.get("budget", {}).items()})
-    sheet(tiles_dir, names, costs, [("charge", "charge (N-4)"), ("strike", "strike (N+3)"),
-                                    ("foe_strike_crop", "foe's view, strike, 12 m"), ("sustain", "sustain"),
-                                    ("foe_sustain_crop", "foe's view, sustain, 12 m"), ("foe_sustain_crop:grey", "foe's view, greyscale"),
-                                    ("contact_stone", "contact flower (stone)"), ("release", "release (far end half retracted)")],
-          "Beam (Ray): every MVP school, beat by beat", os.path.join(out_dir, "spell_beam_matrix.png"))
-    sheet(tiles_dir, names, {}, [("contact_stone", "on stone"), ("contact_wood", "on wood"), ("contact_body", "on a wizard")],
-          "Beam (Ray): the contact flower by surface", os.path.join(out_dir, "spell_beam_contacts.png"))
+    # The matrix probe fires at a wizard. Only the reel sweeps across the other surfaces.
+    contacts = [(key, caption) for key, caption in (("contact_stone", "Stone impact"), ("contact_wood", "Wood impact"),
+                                                   ("contact_body", "Wizard impact"))
+                if any(os.path.isfile(os.path.join(tiles_dir, f"beam_{s}_{key}.png")) for s in SCHOOLS)]
+    ladder = os.path.join(tiles_dir, "beam_ladder.json")
+    readings = {}
+    if os.path.isfile(ladder):
+        with open(ladder) as f:
+            readings = json.load(f)["lab"]["schools"]
+    sheet(tiles_dir, names, costs, [("charge", "Charge"), ("strike", "Strike"),
+                                    ("foe_strike_crop", "Incoming strike at 12 m"), ("sustain", "Sustained beam"),
+                                    ("foe_sustain_crop", "Incoming beam at 12 m"), ("foe_sustain_crop:grey", "Incoming beam in greyscale"),
+                                    *contacts[:1], ("release", "Release")],
+          "Ordan · Rays across the six schools", os.path.join(out_dir, "spell_beam_matrix.png"), readings)
+    if contacts:
+        sheet(tiles_dir, names, {}, contacts, "Ordan · Ray impacts by surface", os.path.join(out_dir, "spell_beam_contacts.png"))
 
 
 if __name__ == "__main__":

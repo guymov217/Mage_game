@@ -1343,7 +1343,11 @@ func _elements(out: Array, L: float, fl: float, stp: int, up_l: Vector3, wk: flo
 			var big := float(vm[2])
 			var shades := []
 			for l: String in bd.shades:
-				shades.append(pal.color("earth", l))
+				# Keep the small pebbles ochre in moonlight. A grey body loses
+				# its colour among the brighter seams at duel distance.
+				var stone := pal.color("earth", l)
+				stone.s = minf(1.0, stone.s * float(bd.saturation_k))
+				shades.append(stone)
 			var seam_c := pal.color("earth", "core")
 			var es := knee(float(bd.e_seam))
 			var eb := float(bd.e_body)
@@ -1365,17 +1369,24 @@ func _elements(out: Array, L: float, fl: float, stp: int, up_l: Vector3, wk: flo
 				var across := Vector3(-dv.y, dv.x, 0.0)
 				if _hz(k, 4, id) < float(bd.big_share):
 					out.append(VoxelShape.cube(c0, big, cs, eb, 1.0))
-					# (the seam: a 1-voxel gold line along the edge the pebble's last step turned toward)
+					# The seam turns with the pebble on its trailing face.
+					# Place it at the edge so its own stone does not hide it.
+					var seam_at := c0 + Vector3.BACK * (big + vS) * 0.5 + dv * (big - vS) * 0.5
 					for j in sc:
 						var o := (float(j) - float(sc - 1) * 0.5) * vS
-						out.append(VoxelShape.cube(c0 + dv * (big + vS) * 0.5 + across * o, vS, seam_c, es, 0.0))
+						out.append(VoxelShape.cube(seam_at + across * o, vS, seam_c, es, 0.0))
 				else:
 					# (a small chunk of 2-3 blocks that tumbles in 90-degree steps, a seam where they meet)
 					var n := int(cnr[0]) + int(_hz(k, 5, id) * float(int(cnr[1]) - int(cnr[0]) + 1))
 					for i in n:
 						var di: Vector3 = dirs[posmod(k + rot + i, 4)]
 						out.append(VoxelShape.cube(c0 + di * v * float(mini(i, 1)), v, shades[posmod(k + i, shades.size())], eb, 1.0))
-					out.append(VoxelShape.cube(c0 + dv * (v + vS) * 0.5, vS, seam_c, es, 0.0))
+					# On the longer strips the middle cell hides the joint.
+					# Carry that seam onto the back face of the centre cell.
+					var joint := c0 + dv * (v + vS) * 0.5
+					if n > 2:
+						joint = c0 + Vector3.BACK * (v + vS) * 0.5 + dv * (v - vS) * 0.5
+					out.append(VoxelShape.cube(joint, vS, seam_c, es, 0.0))
 		"facets":
 			# ice: chained facet shards (L, two-tone: a mid body facet and a light upper facet, bevelled), set half a
 			# pitch off the sheath's dark cut lines so a dark line falls between every two; star glints on corners

@@ -13,7 +13,6 @@ Writes vfx_concept_bolts.png, vfx_concept_cvd.png and vfx_concept_ladder.json to
 import json, math, os, sys, itertools, random
 import numpy as np
 from PIL import Image, ImageDraw, ImageFont
-from scipy.ndimage import gaussian_filter, map_coordinates
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.join(HERE, "..")
@@ -149,6 +148,8 @@ class Panel:
     def hitflash(self, x, y, r, k): self.flash.append((x, y, r, k))
 
     def render(self):
+        # The engine capture checks use the colour functions without painting a board.
+        from scipy.ndimage import gaussian_filter, map_coordinates
         up = lambda a: np.repeat(np.repeat(a, CELL, 0), CELL, 1)[:self.H, :self.W]
         img = self.bg.copy()
         yy, xx = np.mgrid[0:self.H, 0:self.W].astype(float)

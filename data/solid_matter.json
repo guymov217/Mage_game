@@ -414,8 +414,8 @@
    "impl": true
   },
   "loose.rest_check_steps": {
-   "value": 1,
-   "doc": "החלטות על פיזיקה והרס: חומר של קסם הוא מוצק (check nearby resting rubble every physics step so a moving limb cannot enter it between checks. Distant pieces skip the shape query via loose.rest_check_m)",
+   "value": 4,
+   "doc": "החלטות על פיזיקה והרס: חומר של קסם הוא מוצק (full shape and debris contact cadence for nearby resting rubble. Its centre is checked against bodies and living voxels every physics step, even between these checks. Distant pieces skip both via loose.rest_check_m)",
    "impl": true
   },
   "loose.rest_check_m": {

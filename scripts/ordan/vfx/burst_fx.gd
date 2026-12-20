@@ -555,8 +555,9 @@ static func _water(a: float, p: Dictionary, pl: Dictionary, seed_: int, pal: Vfx
 	var fall := 0.5 * g * pow(a / FPS, 2.0)
 	var foam := pal.color("water", "core")
 	var spray := pal.color("water", "accent")
-	var body := pal.color("water", "body")
-	var deep := pal.color("water", "edge")
+	var fill := float(dict("burst.exposure").water)
+	var body := pal.color("water", "body").lerp(spray, fill)
+	var deep := pal.color("water", "edge").lerp(body, fill)
 	var sheen := float(W.sheen)
 	var ek := envelope(a, p)
 	var u0 := float(W.dissolve_from)
@@ -799,7 +800,10 @@ static func shard_cubes(hv: int, v: float, len_k: float, glint: float, pal: VfxP
 	var light := pal.color("ice", "accent")
 	var mid := pal.color("ice", "body")
 	var dark := pal.color("ice", "matter")
+	# On narrow shards two rim cells can cover almost the whole
+	# silhouette. Keep a dark point and a pale, legible long edge.
 	var edge := pal.color("ice", "edge")
+	var bevel := edge.lerp(mid, float(I.rim_mix))
 	var widest := 0.0
 	var ws := []
 	for c in n + 1:
@@ -821,7 +825,7 @@ static func shard_cubes(hv: int, v: float, len_k: float, glint: float, pal: VfxP
 				var p3 := Vector3(float(x), 0.0, 0.0) * v if fin == 0 else Vector3(0.0, float(x), 0.0) * v
 				p3.z = z
 				if rim:
-					out.append(VoxelShape.cube(p3, v, edge, float(I.e_edge), 0.0))
+					out.append(VoxelShape.cube(p3, v, bevel if w > 0 else edge, float(I.e_edge), 0.0))
 				elif fin == 1:
 					out.append(VoxelShape.cube(p3, v, light if x > 0 else dark, float(I.e_facet) if x > 0 else float(I.e_low), 0.0))
 				else:
@@ -836,14 +840,21 @@ static func shard_cubes(hv: int, v: float, len_k: float, glint: float, pal: VfxP
 
 ## One earth chunk of the plan in its own frame (centre 0, the cone's axes): the shell of shaded blocks with the glowing
 ## seam line and core, as _earth draws it in flight (its first look; SolidDraw draws it as a solid piece).
-static func chunk_cubes(c: Dictionary, v: float, pal: VfxPalette) -> Array:
+static func chunk_cubes(c: Dictionary, v: float, pal: VfxPalette, fill := 0.0) -> Array:
 	var E := dict("burst.earth")
 	var SE: Dictionary = (dict("burst.solid").earth as Dictionary)
 	var cols := [pal.color("earth", "body"), pal.color("earth", "accent"), pal.color("earth", "edge")]
+	if fill > 0.0:
+		var sun := pal.color("earth", "core")
+		for i in cols.size():
+			cols[i] = (cols[i] as Color).lerp(sun, fill)
 	# (a thrown stone is shaded stone from its release (bible: matter shaded, energy glows): its seams a thin line of the
 	# school's light colour at a low glow, no glowing core in it to shine through the gaps)
 	var seam := pal.color("earth", String(SE.get("seam_layer", "core")))
 	var seam_e := float(SE.get("seam_energy", E.seam_skid_energy))
+	if fill > 0.0:
+		seam = pal.color("earth", "core")
+		seam_e = float(E.flight_seam_energy)
 	var cells: Array = c.cells
 	var nx := int(cells[0])
 	var ny := int(cells[1])
@@ -1419,7 +1430,7 @@ func _spawn_pieces() -> void:
 					"pos": tip + basis * (d * rc.randf_range(0.0, float(G.get("chunk_stagger_m", 0.0))) + Vector3.UP * rc.randf_range(-1.0, 1.0) * float(G.get("chunk_dy_m", 0.0))),
 					"vel": basis * (d * float(c.vx) * vk + Vector3.UP * float(c.vy) * _rr(rc, G.chunk_vy_k)), "basis": basis * Basis(Vector3.UP, rc.randf_range(-1.0, 1.0) * float(G.chunk_turn_rad)), "g": g,
 					"skid_v": float(c.sh), "skid_a": float(c.mu), "spin_axis": basis * axis,
-					"spin_every": float(E.rot_step_frames) / FPS * _rr(rc, G.chunk_spin_k), "cubes": chunk_cubes(c, cv, fx.pal)})
+					"spin_every": float(E.rot_step_frames) / FPS * _rr(rc, G.chunk_spin_k), "cubes": chunk_cubes(c, cv, fx.pal, float(dict("burst.exposure").earth))})
 			var r := _rng(fx.id, "grit")
 			for kind: String in ["pebble", "flake"]:
 				for i in int(_per_size(G[kind + "s"], P)):
@@ -1707,9 +1718,16 @@ func _draw_shape(_age: float) -> bool:
 	if solid:
 		_cubes = cut_at_bodies(_cubes)
 	peak_cubes = maxi(peak_cubes, _cubes.size())
+	if school == "earth":
+		var fill := float(dict("burst.exposure").earth)
+		var sun := fx.pal.color("earth", "core")
+		for cube: Array in _cubes:
+			if float(cube[3]) == 0.0:
+				cube[2] = (cube[2] as Color).lerp(sun, fill)
 	shape.set_cubes(_cubes + pin_cubes(school, a, fx.size, is_spark(), fx.pal))
 	# (every energy is already on its own curve: the envelope, the per-piece dissolve)
-	shape.set_fade(1.0, fx.dim)
+	var gain := float(dict("burst.exposure").get(school, 1.0)) if school in ["fire", "air", "ice"] else 1.0
+	shape.set_fade(1.0, fx.dim * gain)
 	if light > 0:
 		var bl := dict("burst.light")
 		var lead := float(((bl.per_school as Dictionary).get(school, bl) as Dictionary).get("lead", bl.lead))

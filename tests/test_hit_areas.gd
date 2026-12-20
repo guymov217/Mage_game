@@ -127,7 +127,8 @@ func _in_flesh(wp: Weapon, part: VoxelPart) -> float:
 func _throw_at(species: String, part_name: String, settle := 150) -> Dictionary:
 	var m := Match.new()
 	add_child(m)
-	m.setup({"mode": "training", "training": {"enemy": "none"}, "decrees": [], "hazards": [], "seed": 3, "loadout": {"main": "spear", "off": ""}})
+	# Throw geometry uses the training colliders without the arena art.
+	m.setup({"headless": true, "mode": "training", "training": {"enemy": "none"}, "decrees": [], "hazards": [], "seed": 3, "loadout": {"main": "spear", "off": ""}})
 	var me: Fighter = m.me.f
 	me.teleport(Vector3(0, 0.1, -7.0))
 	m.me.drive = func(_e): return {}

@@ -89,7 +89,8 @@ func test_what_is_not_sharp_does_not_stick() -> void:
 func _throw_kind(kind: String, target: String, seed_ := 7, off := Vector3.ZERO, dist := -1.0) -> Dictionary:
 	var m := Match.new()
 	add_child(m)
-	m.setup({"mode": "training", "training": {"enemy": "none"}, "decrees": [], "hazards": [], "seed": 3, "loadout": {"main": kind, "off": ""}})
+	# Throw geometry uses the training colliders without the arena art.
+	m.setup({"headless": true, "mode": "training", "training": {"enemy": "none"}, "decrees": [], "hazards": [], "seed": 3, "loadout": {"main": kind, "off": ""}})
 	var me: Fighter = m.me.f
 	me.teleport(Vector3(0, 0.1, -(dist if dist > 0.0 else (4.0 if target == "man" else 6.0))))
 	m.me.drive = func(_e): return {}
@@ -177,7 +178,9 @@ func test_every_sharp_weapon_thrown_is_in_the_flesh_of_a_man_and_of_a_bull() -> 
 func _shoot(type: String, target: String, part_name: String, dy: float, power: float) -> Dictionary:
 	var m := Match.new()
 	add_child(m)
-	m.setup({"mode": "training", "training": {"enemy": "none"}, "decrees": [], "hazards": [], "seed": 3})
+	m.setup({"headless": true, "mode": "training", "training": {"enemy": "none"}, "decrees": [], "hazards": [], "seed": 3})
+	# The tip measurement below uses the projectile mesh, not the scenery.
+	m.items.headless = false
 	var me: Fighter = m.me.f
 	me.teleport(Vector3(0, 0.1, -6.0))
 	m.me.drive = func(_e): return {}

@@ -4,6 +4,17 @@
     "value": 0.7,
     "doc": "bible 4.2 Body: the cone holds 6 frames at 70%"
   },
+  "burst.exposure": {
+    "value": {
+      "fire": 1.69,
+      "air": 0.647,
+      "ice": 1.1,
+      "water": 0.52,
+      "earth": 0.284
+    },
+    "impl": true,
+    "doc": "bible 2.3: emission gain on the fire, air and ice cone. Water and earth values instead mix reflected light into the shaded body palette, leaving foam and seams separate."
+  },
   "burst.step_frames": {
     "value": 2,
     "impl": true,
@@ -229,10 +240,10 @@
       "rise_mps": 0.9,
       "tail_lift_k": 0.3,
       "dissolve_from": 0.0,
-      "e_core": 2.4,
-      "e_accent": 1.9,
+      "e_core": 0.647,
+      "e_accent": 1.025,
       "e_body": 1.15,
-      "e_tip": 0.95,
+      "e_tip": 1.4,
       "h_k": 0.085,
       "below_k": 0.35
     },
@@ -279,8 +290,8 @@
         "frames": 10,
         "size_k": 0.6
       },
-      "e_crest": 2.2,
-      "e_foam": 1.6,
+      "e_crest": 1.11,
+      "e_foam": 1.05,
       "sheen": 1.0,
       "dissolve_from": 0.45,
       "side_foam": true,
@@ -290,6 +301,7 @@
   },
   "burst.earth": {
     "value": {
+      "flight_seam_energy": 1.17,
       "chunks": [
         3,
         5,
@@ -473,10 +485,11 @@
       "tilt_steps": 2,
       "tilt_step_deg": 45.0,
       "glint_frames": 6,
-      "e_facet": 0.8,
-      "e_mid": 0.55,
-      "e_low": 0.4,
-      "e_edge": 0.22,
+      "e_facet": 1.1,
+      "e_mid": 0.85,
+      "e_low": 0.46,
+      "rim_mix": 0.84,
+      "e_edge": 0.71,
       "e_glint": 3.0,
       "melt_frames": 6,
       "stuck_frames": 30,
@@ -513,7 +526,7 @@
         "lift_k": 0.3
       }
     },
-    "doc": "bible 4.2 ice = a fan of 5-9 shards (5 / 6 / 6 here, the 800-voxel budget), drawn in M voxels (shard_vox) so a shard reads as a facetted diamond from the foe's 12 m and a frost fan decal on the floor; 2.2 Ice: still and crisp; each shard two flat diamonds crossed along its length (its outline a pointed diamond from any side) (length aspect x its width, widest peak_at from its tail; never round), two-tone (light upper facet #c9f6ff, mid lower #5de4fa / dark #2f9fc8) cut by hard dark edge lines (#1b6f9a at a low energy, so it reads dark against the facets), star glints (5 S voxels) on its point and corners for 6 frames; the facets keep their own low energy all their life (they never fade to black silhouettes); shards hang, tip nose-down in 45 deg steps and fall, melt where they lie; all gone by N+50; the frost creep on the floor is the decal (stepped segments, twigs at +-45 deg, glints on the growing tips, 8 s, melting over its last 2 s); the first shard to land shatters (the draw-call budget, 6.11)"
+    "doc": "bible 4.2 ice = a fan of 5-9 shards (5 / 6 / 6 here, the 800-voxel budget), drawn in M voxels (shard_vox) so a shard reads as a facetted diamond from the foe's 12 m and a frost fan decal on the floor; 2.2 Ice: still and crisp; each shard two flat diamonds crossed along its length (its outline a pointed diamond from any side) (length aspect x its width, widest peak_at from its tail; never round), two-tone (light upper facet #c9f6ff, mid lower #5de4fa / dark #2f9fc8) with a pale bevel on the long edge (rim_mix toward mid), a dark point (#1b6f9a) and hard facet lines, star glints (5 S voxels) on its point and corners for 6 frames; the facets keep their own low energy all their life (they never fade to black silhouettes); shards hang, tip nose-down in 45 deg steps and fall, melt where they lie; all gone by N+50; the frost creep on the floor is the decal (stepped segments, twigs at +-45 deg, glints on the growing tips, 8 s, melting over its last 2 s); the first shard to land shatters (the draw-call budget, 6.11)"
   },
   "burst.telekinesis": {
     "value": {
@@ -523,12 +536,12 @@
       "ripple_dash": 2,
       "min_rim": 12,
       "e_rim": 1.7,
-      "e_rim_hi": 2.4,
+      "e_rim_hi": 1.28,
       "rim_hi_every": 4,
       "e_body": 1.1,
-      "e_halo": 0.55,
+      "e_halo": 6.3,
       "halo_k": 1.25,
-      "heart_k": 0.66,
+      "heart_k": 0.45,
       "heart_value": 0.45,
       "heart_vox": [
         1,
@@ -539,7 +552,7 @@
       "dissolve_from": 0.0,
       "lens_out_frames": 12
     },
-    "doc": "bible 4.2 TK = a lens wave that pushes everything in the cone outward with a ripple; 2.2 Telekinesis: smooth, slow, uncanny. The lens: a dark heart that reads first (shaded cells at 45% of the edge colour, heart_value; with the refraction lens behind it darkening the world to 45%), a thin bright violet rim (#bd6cf2, every 4th cell the #f3dcff highlight) and a faint dashed outer halo; it rides the front to the cone's end, then drifts on at the ripple speed (3 m/s, vfx.distort.ripple_speed_mps) while it fades (wave_frames); 2 dashed ripples follow at a constant 3 m/s; lifted stones hang (g = 0) with a violet underglow, then drop (recipe). Never a ring alone: the dark disc is its outline, unlike air's thin rings; lens_out_frames: the lens's cells shrink away one by one over its last 12 frames (C4)"
+    "doc": "bible 4.2 TK = a lens wave that pushes everything in the cone outward with a ripple; 2.2 Telekinesis: smooth, slow, uncanny. The lens: a dark heart that reads first (shaded cells at 45% of the edge colour, heart_value; with the refraction lens behind it darkening the world to 45%), a thin bright violet rim (#bd6cf2, every 4th cell the #f3dcff highlight) and a bright dashed outer halo; it rides the front to the cone's end, then drifts on at the ripple speed (3 m/s, vfx.distort.ripple_speed_mps) while it fades (wave_frames); 2 dashed ripples follow at a constant 3 m/s; lifted stones hang (g = 0) with a violet underglow, then drop (recipe). Never a ring alone: the dark disc is its outline, unlike air's thin rings; lens_out_frames: the lens's cells shrink away one by one over its last 12 frames (C4)"
   },
   "burst.dissolve_frames": {
     "value": 3,

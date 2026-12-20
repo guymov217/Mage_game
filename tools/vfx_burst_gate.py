@@ -6,11 +6,11 @@
 Per school, the effect's own pixels are the ones its matte marks (burst_<school>_<beat>_matte.png: the same camera in
 the same frame seeing only the effects' nodes), in the release and body tiles; without a matte, the pixels that differ
 from the clean plate (burst_<school>_plate.png). The pixels measured are the composite's (glow and blending included). Measured, as the bible's gate measures the concept boards (tools/vfx_concept_boards.py):
-  - the ladder: the median L* of each school's effect pixels (release and body averaged), against its step +-4;
+  - the ladder: the median L* of each school's effect pixels (release and body pooled), against its step +-4;
   - the rendered medians' minimum CIEDE2000 between any two schools, under normal, deutan, protan, tritan (>= 10);
   - adjacent ladder steps in greyscale (>= 8 L* apart).
 The sheet shows the body column under normal / deutan / protan / tritan / greyscale with the effect's outline, and the
-numbers, PASS or FAIL per rule. Deterministic: the same tiles give the same numbers.
+numbers, PASS or FAIL per rule. Exits 1 if any rule fails. Deterministic: the same tiles give the same numbers.
 """
 import json, os, sys
 
@@ -56,12 +56,14 @@ def measure(d):
         for beat in ("release", "body"):
             t = _img(os.path.join(d, "burst_%s_%s.png" % (sc, beat)))
             m = mask(d, sc, beat, t)
+            if not m.any():
+                raise ValueError(f"{sc} {beat}: empty effect mask, recapture the missing beat")
             for mode in MODES:
-                px[mode].append(sim(t[m], mode) if m.any() else np.zeros((0, 3)))
+                px[mode].append(sim(t[m], mode))
         res = {}
         for mode in MODES:
             p = np.concatenate(px[mode])
-            L = lab(p) if len(p) else np.zeros((1, 3))
+            L = lab(p)
             res[mode] = {"median": [float(np.median(L[:, i])) for i in range(3)], "n": int(len(p))}
         out[sc] = res
     gate = {"ladder": {}, "min_de": {}, "steps": []}
@@ -136,3 +138,6 @@ if __name__ == "__main__":
     if len(sys.argv) > 3:
         json.dump({"medians": o, "gate": g}, open(sys.argv[3], "w"), indent=2)
     print(json.dumps(g, indent=1))
+    checks = [*g["ladder"].values(), *g["min_de"].values(), *g["steps"]]
+    if not all(row["ok"] for row in checks):
+        sys.exit(1)
