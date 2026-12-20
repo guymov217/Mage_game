@@ -691,7 +691,11 @@ func test_caps_hold_on_the_result() -> void:
 		q = cs[1]
 		print("   knockback caps: %s: trunk %.2f m/s, up %.2f m/s, x %.2f..%.2f, y <= %.2f, z %.2f..%.2f" % [cs[0], q.vh, q.vy, q.min_x, q.max_x, q.max_y, q.min_z, q.max_z])
 		t.check(float(q.vh) <= 9.5 and float(q.vy) <= Tuning.f("knockback.vy_max") + 0.6, "%s: his trunk stays under the caps (%.2f across, %.2f up)" % [cs[0], q.vh, q.vy])
-		t.check(float(q.max_x) < 10.0 and float(q.min_x) > -10.0 and float(q.max_z) < 8.0 and float(q.min_z) > -8.0 and float(q.max_y) < 4.0, "%s: every part on him in the courtyard, below its wall's top" % cs[0])
+		# (The walls' inner planes, with a part's half-thickness of give at them: a hand pressed to the south wall by the push
+		# sat 2 cm into its contact margin - as integration/2026-12-19-a's _inside.)
+		var hx := Tuning.f("court.size_x_m") * 0.5 + 0.3
+		var hz := Tuning.f("court.size_z_m") * 0.5 + 0.3
+		t.check(float(q.max_x) < hx and float(q.min_x) > -hx and float(q.max_z) < hz and float(q.min_z) > -hz and float(q.max_y) < 4.0, "%s: every part on him in the courtyard, below its wall's top" % cs[0])
 	_done(c)
 
 
