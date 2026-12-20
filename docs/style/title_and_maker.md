@@ -186,7 +186,9 @@ sky or dark roof, never over the bright hall doors (the logo must read): checked
 ### 2.3 The menu
 
 - **Items:** **Continue** (**Start** on the first run), **Settings**, **Quit**. Three items, centred, stacked, their
-  centre at 70 % from the top. Item text 40 px: Cinzel bold for the Latin-script languages, otherwise the language's own
+  centre at 70 % from the top (built: 57 %, `title.menu_y_k`; at 70 % the brass line from the spawn to the hall ran
+  up through Settings and Quit in the first shot, and it ends at the hall's steps at about 69 %, so the words now sit
+  above its end, over the lit doors). Item text 40 px: Cinzel bold for the Latin-script languages, otherwise the language's own
   bold face (HubFonts: Alegreya Sans for Cyrillic, the CJK, Korean and Thai faces), letter spacing +6 % in Latin scripts, 64 px apart. Parchment #e8dcc0 at
   70 % for idle items, 100 % for the focused one. A 0.6-alpha `--night` soft shadow 2 px under the text, nothing else:
   **no panel, no box, no frame, no version text, no news, no "press any key"** (the build tag goes only in Settings >
@@ -897,8 +899,7 @@ What the first build does differently from the sections above, and why. Everythi
   wears the long droop. Randomise names someone new each time (a generated name, a woman's first name for a woman's
   face, never past 16 letters) unless the player typed the name himself; a generated name also follows the face when
   it changes between a man's and a woman's. Its seed is mixed first (near seeds had given near looks). The title's
-  first shot stands 3.6-5 m west of the court's axis, so the brass line to the hall runs to the right of the menu, not
-  through its words; the lining at a sleeve's lip is darker (`look.lining_lip_k` 0.7), so a sleeve seen end-on reads
+  menu stands above the end of the brass line to the hall (2.3), not across it; the lining at a sleeve's lip is darker (`look.lining_lip_k` 0.7), so a sleeve seen end-on reads
   as cloth, not a lit ring.
 - **The preview** rebuilds the real wizard on every change (0.12 s after the last one), colours too; the in-place
   repaint and the cross-fade are later work. The swatch rows step with Left/Right (no in-grid 2D navigation yet). The

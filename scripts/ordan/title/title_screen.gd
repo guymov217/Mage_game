@@ -20,9 +20,7 @@ const CINZEL := "res://art/fonts/Cinzel.ttf"
 
 ## The three shots (plan metres, height above the court): [from_a, from_b, aim_a, aim_b]; aims are [plan x, y, h].
 const SHOTS := [
-	# (from a little west of the court's axis: the brass line to the hall then runs off to the right of the menu, never
-	# through its words: the lead's review)
-	[Vector3(-5.0, -6.0, 4.5), Vector3(-3.6, 0.0, 3.0), Vector3(0, 25.0, 4.2), Vector3(0, 25.0, 3.4)],
+	[Vector3(0, -6.0, 4.5), Vector3(0, 0.0, 3.0), Vector3(0, 25.0, 4.2), Vector3(0, 25.0, 3.4)],
 	[Vector3(-9.0, 4.0, 1.7), Vector3(-4.0, 4.0, 1.7), Vector3(-4.5, 6.5, 2.6), Vector3(12.5, 0.5, 3.0)],
 	[Vector3(2.0, 12.0, 2.2), Vector3(1.2, 13.0, 2.4), Vector3(-22.0, 56.0, 9.0), Vector3(-22.0, 56.0, 28.0)],
 ]

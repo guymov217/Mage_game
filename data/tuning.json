@@ -597,7 +597,7 @@
   "title.logo_width_k": {"value": 0.46, "impl": true, "doc": "האקדמיה כתפריט: the logo's width, a share of the screen's at 16:9 (title_and_maker.md 2.2)"},
   "title.logo_max_px": {"value": 750.0, "impl": true, "doc": "האקדמיה כתפריט: the logo's widest, px at 900 high (900 at 1080)"},
   "title.logo_y_k": {"value": 0.27, "impl": true, "doc": "האקדמיה כתפריט: the logo's cap height centre, from the top (title_and_maker.md 2.2)"},
-  "title.menu_y_k": {"value": 0.7, "impl": true, "doc": "האקדמיה כתפריט: the menu's centre, from the top (title_and_maker.md 2.3)"},
+  "title.menu_y_k": {"value": 0.57, "impl": true, "doc": "האקדמיה כתפריט: the menu's centre, from the top (title_and_maker.md 2.3; 0.57 since the lead review: above the end of the brass line to the hall, which ran through the words at 0.7 in the first shot)"},
   "title.menu_px": {"value": 33.0, "impl": true, "doc": "האקדמיה כתפריט: the menu's text, px at 900 high (40 at 1080)"},
   "title.menu_gap_px": {"value": 53.0, "impl": true, "doc": "האקדמיה כתפריט: between two menu items, px at 900 high (64 at 1080)"},
   "title.menu_min_px": {"value": 28.0, "impl": true, "doc": "האקדמיה כתפריט: the menu's text never smaller (Steam Deck, title_and_maker.md 2.5)"},
