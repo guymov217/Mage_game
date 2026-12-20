@@ -591,7 +591,11 @@ static func _dust(part: VoxelPart, at_w: Vector3, dir_w: Vector3, dmg: float, sc
 	var e := Tuning.f("chip.dust_energy")
 	var tint := Color(lerpf(0.5, col.r, e), lerpf(0.5, col.g, e), lerpf(0.5, col.b, e), Tuning.f("chip.dust_alpha"))
 	var normal := (-dir_w + Vector3.UP * 0.3).normalized()
-	Fx.current.burst("dust", at_w, n, normal, Tuning.f("chip.dust_speed"), tint)
+	# (Only the puff: Fx's dust flings sand-coloured grains under it, which on a body read as bright cream chunks of it - the
+	# wound's real pieces are the chips' own Chunks.)
+	for ps in Fx.current.make_burst("dust", at_w, n, normal, Tuning.f("chip.dust_speed"), tint):
+		if ps is GPUParticles3D and (ps as GPUParticles3D).draw_pass_1 == Fx._draw_mesh("sandgrain"):
+			(ps as GPUParticles3D).visible = false
 	if String(sp.get("smoke", "")) != "":
 		Fx.current.burst("smoke", at_w, maxi(2, n / 2), Vector3.UP, 1.0, Color(String(sp.smoke)))
 
@@ -763,6 +767,15 @@ static func crumbs(out: Dictionary, dt: float) -> int:
 			_tokens -= 1.0
 			made += 1
 	return made
+
+
+## (Tests and probes: back to the start - chipping on, no clothes hook, no crumbs waiting, no crumb pieces to spare - so a run's
+## result never depends on what ran before it.)
+static func reset() -> void:
+	on = true
+	cloth = Callable()
+	_tokens = 0.0
+	_pending.clear()
 
 
 ## (Tests: crumbs still waiting for a piece.)
