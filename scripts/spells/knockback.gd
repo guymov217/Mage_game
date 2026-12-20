@@ -49,6 +49,13 @@ static var ranked := false
 ## The Ward against a rune (docs/tech/knockback.md 2.10): (f: Fighter) -> float, how far below the horizon his view is pitched
 ## (degrees) while his Ward is raised, or -INF when it is not. Unset (no Ward on main yet): no Ward. The Ward task sets it; tests may.
 static var rune_ward_check: Callable = Callable()
+## The Ward's one owner (docs/tech/duel_core.md R8): (f: Fighter, cost: float, at: Vector3, school: String) -> float, the
+## durability left after a spell met his pane (-1: no Ward up, the spell meets him). Unset: the spell paths keep their own
+## (the trials, the VFX lab). DuelWard.install_hooks sets it.
+static var ward_take: Callable = Callable()
+## The dash (docs/tech/duel_core.md R3): (f: Fighter) -> bool, true while the manually aimed spells (a bolt's sweep, a beam's
+## contact) pass through him; areas, blasts, debris and falls never ask. Unset: never. DuelWard.install_hooks sets it.
+static var dodge_check: Callable = Callable()
 ## HitEvents whose push their executor gives itself (a rune's burst: RuneTrap.rune_push): on_hit lands their blow and
 ## pushes nothing (instance ids; the executor adds and removes them).
 static var own_push := {}
