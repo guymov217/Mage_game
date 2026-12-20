@@ -166,7 +166,10 @@ func test_pieces_never_pass_through_a_wizard_and_each_strikes_once() -> void:
 		var body_hits := {}
 		var first := {}     # piece id -> [body?, part, the part's place then, the contact point, the tick, dir, note, excused?]
 		var aimed := {}     # piece id -> [the part it was aimed at, its place when it was fired]
+		var last := {}      # piece id -> what it met last: [contacts, collider, how fast that thing was moving, the piece's speed after]
 		sp.contacted.connect(func(p: SolidPieces.Piece, info: Dictionary) -> void:
+			var lc: Object = info.get("collider")
+			last[p.id] = [p.contacts, (lc as Node).name if lc is Node else "?", (lc as RigidBody3D).linear_velocity.length() if lc is RigidBody3D else 0.0, p.vel.length(), SolidPieces.STATE_NAMES[p.state]]
 			if bool(info.body):
 				body_hits[p.id] = int(body_hits.get(p.id, 0)) + 1
 			if p.contacts == 1:
@@ -218,7 +221,7 @@ func test_pieces_never_pass_through_a_wizard_and_each_strikes_once() -> void:
 				if hd.length() > 0.3:
 					var past_e := (p.pos - (fe[3] as Vector3)).dot(hd.normalized())
 					if past_e > 0.35:
-						beyond.append("%s %d deflect came to lie %.2f m on past the point it struck" % [mat, p.id, past_e])
+						beyond.append("%s %d deflect came to lie %.2f m on past the point it struck (state %d, last met %s)" % [mat, p.id, past_e, p.state, last.get(p.id, [])])
 			if p.contacts == 0:
 				miss.append("%s %d" % [mat, p.id])
 			elif bool((first.get(p.id, [false]) as Array)[0]):

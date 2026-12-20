@@ -473,6 +473,11 @@
    "doc": "החלטות על פיזיקה והרס: חומר של קסם הוא מוצק (rubble at rest whose middle is this near a living voxel of a wizard's part (his boot or sleeve drawn past the part's box came down on it) is under his body: it is put out of him and falls again, as when his collider covers it)",
    "impl": true
   },
+  "contact.carry_elastic_k": {
+   "value": 2.0,
+   "doc": "החלטות על פיזיקה והרס: חומר של קסם הוא מוצק (a moving body that meets a piece passes it at most its own speed, times this share of its mass against both masses (an elastic knock: a light chip flying into a heavy stone barely stirs it; a part far heavier than the pebble carries it fully))",
+   "impl": true
+  },
   "loose.wedged_contacts": {
    "value": 10,
    "doc": "החלטות על פיזיקה והרס: חומר של קסם הוא מוצק (a loose grain that has met a wizard more than this many times (wedged between his arm and his side, put out and met again every step) is ground to dust there and gone: no grain is ever left sitting inside him)",
