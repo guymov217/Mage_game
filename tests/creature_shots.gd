@@ -536,7 +536,7 @@ func _t2_star_grain() -> void:
 	if a != null:
 		await _cast("infinity", a.pos(), "bolt", 1.2)
 	_say("...and the shot flies true")
-	for i in 2:
+	for i in 4:
 		a = _first_alive()
 		if a != null:
 			await _cast("M", a.pos(), "bolt", 1.0)
@@ -594,7 +594,7 @@ func _t2_glyph_moth() -> void:
 		await get_tree().physics_frame
 	await _wait(0.6)
 	_say("Short glyphs are safe: scatter them with air")
-	for i in 4:
+	for i in 7:
 		var a := _first_alive()
 		if a == null:
 			break
