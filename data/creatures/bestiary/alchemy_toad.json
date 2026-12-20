@@ -53,9 +53,9 @@
    "stole": "#46304f",
    "brass": "#6a5038",
    "glass": "#6a7470",
-   "potion_idle": "#7a6a4a",
-   "glints": "#ffddcc",
-   "eyes": "#eeccaa"
+   "potion_idle": "#706a4c",
+   "glints": "#fbc0e9",
+   "eyes": "#fdc1d7"
   },
   "palette_roles": {
    "hide": "olive warty hide",
@@ -65,9 +65,9 @@
    "stole": "the scholar's stole (dull plum velvet)",
    "brass": "the jar's rim and the charm",
    "glass": "the jar's glass shell",
-   "potion_idle": "an empty, murky potion (before it has swallowed anything)",
-   "glints": "highlights on the jar (accent)",
-   "eyes": "the bulging gold-pale eyes (accent)"
+   "potion_idle": "an empty, murky potion (before it has swallowed anything); was #7a6a4a, 9.7 CIE76 from earth",
+   "glints": "rose sheen on the jar's glass (accent; was #ffddcc, 12 from the Ward, critique M6)",
+   "eyes": "the bulging rose-quartz eyes (accent; was #eeccaa, 11 from the Ward)"
   },
   "matter_keys": [
    "hide",
@@ -99,8 +99,18 @@
    "impl": true
   },
   "reserved_de_min": {
-   "value": 9.5,
-   "doc": "הבסטיארי הקסום: קרפדת אלכימיה (docs/bestiary/alchemy_toad.md 1)",
+   "value": 10.0,
+   "doc": "הבסטיארי הקסום: קרפדת אלכימיה (docs/bestiary/alchemy_toad.md 1) (one bestiary rule (critique C3): accents CIEDE2000 >= 10 from every school colour and the Ward)",
+   "impl": true
+  },
+  "reserved_min_de76": {
+   "value": 10.0,
+   "doc": "הבסטיארי הקסום: קרפדת אלכימיה (docs/bestiary/alchemy_toad.md 1) (the chapter 1-4 rule: every colour CIE76 >= 10 from schools and the Ward)",
+   "impl": true
+  },
+  "ward_de_min": {
+   "value": 15.0,
+   "doc": "הבסטיארי הקסום: קרפדת אלכימיה (docs/bestiary/alchemy_toad.md 1) (critique M6: accents >= 15 CIEDE2000 from the Ward)",
    "impl": true
   },
   "matter_de_min": {
@@ -108,7 +118,38 @@
    "doc": "הבסטיארי הקסום: קרפדת אלכימיה (docs/bestiary/alchemy_toad.md 1) (CIEDE2000: matter never reads as a school colour or the Ward)",
    "impl": true
   },
-  "potion_rule": "the potion is magic, so it shows the school colours of what is inside, in layers (newest on top); readable through the glass from 12 m: you can see what it will spit"
+  "potion_rule": "the potion is magic, so it shows the school colours of what is inside, in layers (newest on top); each layer also carries its school's particle shape so the read survives greyscale and colour blindness (critique L3, potion_layer_shapes); readable through the glass from 12 m",
+  "accent_family": "rose quartz (eyes and glass sheen); no other creature in the bestiary uses it",
+  "potion_layer_shapes": {
+   "fire": "rising spark triangles",
+   "water": "round bubbles",
+   "earth": "sinking square grit",
+   "air": "spiral fizz streaks",
+   "ice": "floating hexagon flakes",
+   "lightning": "zigzag filaments",
+   "telekinesis": "slow violet rings with a dark heart",
+   "levitation": "motes drifting up",
+   "metal": "heavy round beads that sink fast",
+   "psychic": "pulsing dots",
+   "shadow": "smoky wisps that hide the layer under them",
+   "necromancy": "tiny bone chips",
+   "life": "sprouting seeds",
+   "blood": "dark droplets",
+   "arcane": "never a layer (never swallowed)",
+   "time": "never a layer (never swallowed)",
+   "gravity": "grit that falls in spirals",
+   "space": "pinprick stars",
+   "alchemy": "crystals growing",
+   "size": "bubbles that grow and shrink",
+   "illusion": "shapes that flicker and vanish",
+   "sound": "ripples on the layer's top",
+   "nature": "leaf flecks",
+   "light": "bright points",
+   "animation": "bits that twitch",
+   "beasts": "feathers and fur",
+   "chaos": "shapes that change every 0.5 s",
+   "blades": "tiny sharp slivers"
+  }
  },
  "body": {
   "inside": "never hollow: warty hide over toad flesh and light cartilage bones (it bleeds a dark green-brown ichor); the jar is a thick glass shell (3 cells) full of liquid potion, never less than 40% full (it refills from its body); a cut into the jar cracks the glass and lets the potion out",
@@ -188,8 +229,8 @@
    },
    "head (eyes, tongue)": {
     "mass_kg": {
-     "value": 3.0,
-     "doc": "הבסטיארי הקסום: קרפדת אלכימיה (docs/bestiary/alchemy_toad.md 2)",
+     "value": 2.3,
+     "doc": "הבסטיארי הקסום: קרפדת אלכימיה (docs/bestiary/alchemy_toad.md 2) (the jaw and the throat sac are their own sub-bodies (critique M4))",
      "impl": true
     },
     "matter": "flesh, cartilage, the tongue",
@@ -214,6 +255,64 @@
      }
     },
     "sever": "two stages; off = dead. The tongue is cut off by one cut while it is out"
+   },
+   "jaw (with the mouth zone)": {
+    "mass_kg": {
+     "value": 0.4,
+     "doc": "הבסטיארי הקסום: קרפדת אלכימיה (docs/bestiary/alchemy_toad.md 2)",
+     "impl": true
+    },
+    "matter": "flesh, cartilage, a wide lipped mouth",
+    "joint": {
+     "type": "hinge",
+     "parent": "head",
+     "axis": "x",
+     "limit_rad": {
+      "value": 0.9,
+      "doc": "הבסטיארי הקסום: קרפדת אלכימיה (docs/bestiary/alchemy_toad.md 2)",
+      "impl": true
+     },
+     "kp": {
+      "value": 90,
+      "doc": "הבסטיארי הקסום: קרפדת אלכימיה (docs/bestiary/alchemy_toad.md 2)",
+      "impl": true
+     },
+     "kd": {
+      "value": 6,
+      "doc": "הבסטיארי הקסום: קרפדת אלכימיה (docs/bestiary/alchemy_toad.md 2)",
+      "impl": true
+     }
+    },
+    "sever": "goes with the head; a cut across the mouth splits the lip (it still gapes)"
+   },
+   "throat sac": {
+    "mass_kg": {
+     "value": 0.3,
+     "doc": "הבסטיארי הקסום: קרפדת אלכימיה (docs/bestiary/alchemy_toad.md 2)",
+     "impl": true
+    },
+    "matter": "thin stretchy hide over a potion-filled sac",
+    "joint": {
+     "type": "slider (0 to 0.12 m out and down)",
+     "parent": "head",
+     "axis": "z-y (out and down)",
+     "limit_rad": {
+      "value": 0.12,
+      "doc": "הבסטיארי הקסום: קרפדת אלכימיה (docs/bestiary/alchemy_toad.md 2) (metres for a slider)",
+      "impl": true
+     },
+     "kp": {
+      "value": 400,
+      "doc": "הבסטיארי הקסום: קרפדת אלכימיה (docs/bestiary/alchemy_toad.md 2)",
+      "impl": true
+     },
+     "kd": {
+      "value": 20,
+      "doc": "הבסטיארי הקסום: קרפדת אלכימיה (docs/bestiary/alchemy_toad.md 2)",
+      "impl": true
+     }
+    },
+    "sever": "pierced, it leaks potion and cannot swell (no spit until it heals 5 s)"
    }
   },
   "jar": {
@@ -249,20 +348,15 @@
    }
   },
   "wear": {
-   "rule": "dies when the jar breaks (50% of its cells), the head comes off, the overload bursts it, or 60% of its flesh is gone. Hits on the front (a 70 degree cone round the jar) are swallowed if they are spells; everything else hits hide and flesh normally (x1.0)",
+   "rule": "dies when the jar breaks (50% of its cells), the head comes off, the overload bursts it, or 60% of its flesh is gone. A spell that enters the open mouth is swallowed (the mouth zone); a spell that hits the jar's glass cracks it; everything else hits hide and flesh normally (x1.0)",
    "flesh_lost_dead": {
     "value": 0.6,
-    "doc": "הבסטיארי הקסום: קרפדת אלכימיה (docs/bestiary/alchemy_toad.md 2)",
-    "impl": true
-   },
-   "front_cone_deg": {
-    "value": 70,
     "doc": "הבסטיארי הקסום: קרפדת אלכימיה (docs/bestiary/alchemy_toad.md 2)",
     "impl": true
    }
   },
   "poise": {
-   "rule": "31 kg on four feet: dv = 2 J / 31, so a medium fire bolt (31 N s, dv 2.0) staggers it a hop back, a medium air bolt (x2.5) tips it on its back (knockdown), a great charged bolt throws it"
+   "rule": "31 kg on four feet: dv = 2 J / 31, so a medium fire bolt (31 N s, dv 2.0) staggers it a hop back; a medium air bolt (x2.5) on its flank or back tips it on its back (knockdown); a great charged bolt throws it. A swallowed spell pushes it the same way"
   },
   "remains": {
    "overload": "the jar explodes, the toad flops deflated in a potion puddle that keeps the mixture's effect 8 s; glass shards lodge in whatever was near",
@@ -271,21 +365,62 @@
    "frozen": "a frozen statue that shatters on a blunt hit into frozen flesh and jar shards",
    "cut": "head or trunk cut: flesh, cartilage and potion at both faces",
    "always": "the brass jar rim (in the trials it flies to the book)"
-  }
+  },
+  "swallow": {
+   "text": "critique H5: the swallow is physical and happens at the mouth. A spell (matter or energy) that enters the mouth zone while the jaw is open is gulped: its momentum still pushes the toad (dv = 2 J / 31), solid matter stays visible in the jar (a stone sits in the potion, ice floats, metal sinks), and it counts toward the overload. A spell that strikes the jar's glass but not the mouth cracks the jar (voxels by its kind: matter chips, lodges or bounces; fire crazes; a blunt hit stars the glass) and is not swallowed. So aiming at the jar is a choice: the jar is the way to kill it, the mouth feeds it.",
+   "mouth_w_m": {
+    "value": 0.42,
+    "doc": "הבסטיארי הקסום: קרפדת אלכימיה (docs/bestiary/alchemy_toad.md 2)",
+    "impl": true
+   },
+   "mouth_h_m": {
+    "value": 0.28,
+    "doc": "הבסטיארי הקסום: קרפדת אלכימיה (docs/bestiary/alchemy_toad.md 2)",
+    "impl": true
+   },
+   "zone_depth_m": {
+    "value": 0.3,
+    "doc": "הבסטיארי הקסום: קרפדת אלכימיה (docs/bestiary/alchemy_toad.md 2) (a box in front of the open mouth)",
+    "impl": true
+   },
+   "mouth_px_12m": {
+    "value": 20.4,
+    "doc": "הבסטיארי הקסום: קרפדת אלכימיה (docs/bestiary/alchemy_toad.md 2) (0.42 m at 48.6 px/m)",
+    "impl": true
+   },
+   "gape": "the jaw opens (gape pose, 0.6 rad) while it faces a wizard who is drawing or holding a charge, and for 1.0 s after a spit; shut, nothing is swallowed",
+   "never_swallowed": [
+    "time",
+    "arcane",
+    "psychic"
+   ],
+   "never_rule": "critique L2: time and arcane act on the jar (rewind, empty), psychic on its mind; they are never swallowed and never a layer"
+  },
+  "deform": "critique M4: the throat's 1.4x is the throat-sac sub-body sliding out on its slider (a real collider); the cheek bulge and the slam's 1.15x swell are visual-only mesh scales on the head and body voxels, the colliders unchanged"
  },
  "locomotion": {
   "hop": {
    "speed_mps": {
-    "value": 1.9,
-    "doc": "הבסטיארי הקסום / יצורים (encounters.json speed)",
-    "impl": false
+    "value": 0.65,
+    "doc": "הבסטיארי הקסום: קרפדת אלכימיה (docs/bestiary/alchemy_toad.md 3) (critique L1: travel speed, 1.1 m per 1.7 s cycle)",
+    "impl": true
    },
    "cycle_s": {
     "value": 1.7,
     "doc": "הבסטיארי הקסום / יצורים (creature_ai.json hops.beat_s)",
     "impl": false
    },
-   "how": "crouch 0.35 s (haunches fold, IK feet planted), launch 2.25 m/s up and 1.9 m/s forward by real impulses on the root and haunches (about 1.1 m), legs trail in the air, land on IK feet with a belly jiggle and a potion slosh"
+   "launch_up_mps": {
+    "value": 2.25,
+    "doc": "הבסטיארי הקסום: קרפדת אלכימיה (docs/bestiary/alchemy_toad.md 3)",
+    "impl": true
+   },
+   "launch_fwd_mps": {
+    "value": 2.4,
+    "doc": "הבסטיארי הקסום: קרפדת אלכימיה (docs/bestiary/alchemy_toad.md 3) (2.4 x 2 x 2.25 / 9.81 = 1.10 m)",
+    "impl": true
+   },
+   "how": "crouch 0.35 s (haunches fold, IK feet planted), launch 2.25 m/s up and 2.4 m/s forward by real impulses on the root and haunches (0.46 s in the air, 1.1 m), legs trail, land on IK feet with a belly jiggle and a potion slosh"
   },
   "walk": {
    "speed_mps": {
@@ -416,7 +551,7 @@
     "impl": true
    },
    "drive": "keyed",
-   "what": "spit: throat 1.4x, cheeks bulge, a glowing column of potion rises into the neck, it rears on its haunches; tongue: head down, jaw wide, tongue tip visible; slam: deep crouch, it swells 1.15x, its shadow spreads"
+   "what": "base keys of the spit; every attack has its own track in attacks.<id>.anim: spit (the throat sac slides out, it rears, the potion column rises), tongue (head down, jaw wide), slam (deep crouch, a visual-only 1.15x swell, its shadow spreads)"
   },
   "attack_active": {
    "keys_s": {
@@ -468,7 +603,7 @@
     "impl": true
    },
    "drive": "keyed",
-   "what": "the mouth snaps on the spell, a gulp ripples down the throat, the potion takes the new colour on top"
+   "what": "the jaw snaps shut on the spell in the mouth zone, the toad is pushed by its momentum, a gulp ripples down the throat sac, the potion takes the new layer on top (solid matter visible in it)"
   },
   "overload": {
    "keys_s": {
@@ -586,7 +721,7 @@
     "doc": "הבסטיארי הקסום / יצורים (encounters.json windup)",
     "impl": true
    },
-   "tell": "the throat swells 1.4x, the cheeks bulge, a glowing column of potion (in the colours you will get) rises into the neck, and it rears on its haunches, mouth toward the target",
+   "tell": "the throat sac slides out (to 1.4x), the cheeks bulge, a glowing column of potion (in the colours and particle shapes you will get) rises into the neck, and it rears on its haunches, mouth toward the target",
    "range_m": {
     "value": [
      0.0,
@@ -651,8 +786,186 @@
    },
    "voxels": "as the brewed spell",
    "effect": "a spell built by the grammar: subject = the school it just swallowed, payload = the school already in the jar (the order rule: \"water then fire\" is boiling water, \"fire then water\" is a steam blast), form Bolt, power x1.15; a first swallow with nothing in the jar is spat back plain",
-   "dodge": "sidestep, the Ward, or the counter glyph of the subject school (it is a spell, so it deflects); better, do not feed it: cast at its back or flank, outside the 70 degree front",
-   "draw_then_aim": "when you hold a charged orb it turns its jar to face you, mouth open: the tell that it will swallow; wait for it to hop, or go round it"
+   "dodge": "sidestep, the Ward, or the counter glyph of the subject school (it is a spell, so it deflects); better, do not feed it: hit the jar, or its flank or back, never the open mouth",
+   "draw_then_aim": "when you draw or hold a charge in front of it, it turns to you and gapes: the open mouth is the tell that it will swallow; aim at the jar or wait for it to shut",
+   "interrupt": "a stagger or more cancels the spit (the brew stays in the jar)",
+   "anim": {
+    "value": {
+     "tier_key": "spit_telegraph_s",
+     "anticipation": [
+      {
+       "t": 0.0,
+       "j": {
+        "haunch_l": 0.0,
+        "haunch_r": 0.0,
+        "arm_l": 0.0,
+        "arm_r": 0.0,
+        "head": 0.0,
+        "jaw": 0.0,
+        "throat_sac": 0.0
+       },
+       "root": [
+        0.0,
+        0.0,
+        0.0
+       ]
+      },
+      {
+       "t": 0.15,
+       "j": {
+        "haunch_l": 0.0,
+        "haunch_r": 0.0,
+        "arm_l": 0.0,
+        "arm_r": 0.0,
+        "head": -0.15,
+        "jaw": 0.1,
+        "throat_sac": 0.06
+       },
+       "root": [
+        0.0,
+        0.0,
+        0.0
+       ]
+      },
+      {
+       "t": 0.2,
+       "j": {
+        "haunch_l": -0.5,
+        "haunch_r": -0.5,
+        "arm_l": 0.3,
+        "arm_r": 0.3,
+        "head": -0.15,
+        "jaw": 0.1,
+        "throat_sac": 0.1
+       },
+       "root": [
+        0,
+        0.12,
+        0
+       ]
+      },
+      {
+       "t": 0.55,
+       "j": {
+        "haunch_l": -0.5,
+        "haunch_r": -0.5,
+        "arm_l": 0.3,
+        "arm_r": 0.3,
+        "head": -0.15,
+        "jaw": 0.1,
+        "throat_sac": 0.1
+       },
+       "root": [
+        0,
+        0.12,
+        0
+       ]
+      },
+      {
+       "t": 0.65,
+       "j": {
+        "haunch_l": -0.5,
+        "haunch_r": -0.5,
+        "arm_l": 0.3,
+        "arm_r": 0.3,
+        "head": -0.3,
+        "jaw": 0.3,
+        "throat_sac": 0.12
+       },
+       "root": [
+        0,
+        0.15,
+        -0.03
+       ]
+      }
+     ],
+     "hold": [
+      0.2,
+      0.55
+     ],
+     "strike_frame_s": 0.0,
+     "contact_frame_s": 0.0,
+     "active": [
+      {
+       "t": 0.0,
+       "j": {
+        "haunch_l": -0.5,
+        "haunch_r": -0.5,
+        "arm_l": 0.3,
+        "arm_r": 0.3,
+        "head": 0.15,
+        "jaw": 0.9,
+        "throat_sac": 0.0
+       },
+       "root": [
+        0,
+        0.1,
+        -0.06
+       ]
+      },
+      {
+       "t": 0.15,
+       "j": {
+        "haunch_l": -0.3,
+        "haunch_r": -0.3,
+        "arm_l": 0.2,
+        "arm_r": 0.2,
+        "head": 0.1,
+        "jaw": 0.6,
+        "throat_sac": 0.0
+       },
+       "root": [
+        0,
+        0.06,
+        -0.04
+       ]
+      }
+     ],
+     "follow_through": {
+      "overshoot_rad": 0.2,
+      "settle_s": 0.25
+     },
+     "recovery": [
+      {
+       "t": 0.0,
+       "j": {
+        "haunch_l": 0.0,
+        "haunch_r": 0.0,
+        "arm_l": 0.0,
+        "arm_r": 0.0,
+        "head": 0.0,
+        "jaw": 0.3,
+        "throat_sac": 0.0
+       },
+       "root": [
+        0.0,
+        0.0,
+        0.0
+       ]
+      },
+      {
+       "t": 0.5,
+       "j": {
+        "haunch_l": 0.0,
+        "haunch_r": 0.0,
+        "arm_l": 0.0,
+        "arm_r": 0.0,
+        "head": 0.0,
+        "jaw": 0.0,
+        "throat_sac": 0.0
+       },
+       "root": [
+        0.0,
+        0.0,
+        0.0
+       ]
+      }
+     ],
+     "note": "the throat sac slides out and it rears (the hold, 0.2-0.55 s on normal; hard 0.5 s keeps 0.2 s of it); the spit snaps the head down and empties the sac with a recoil"
+    },
+    "doc": "הבסטיארי הקסום: קרפדת אלכימיה (docs/bestiary/alchemy_toad.md 3, attack pose tracks) (critique C2: joint targets in rad, root offset in m [x side, y up, z toward the target]; difficulty stretches only the hold segment)",
+    "impl": true
+   }
   },
   "tongue_lash": {
    "title": "Tongue lash",
@@ -672,8 +985,8 @@
    },
    "area": "a straight line to the target's wand hand or chest",
    "active_s": {
-    "value": 0.15,
-    "doc": "הבסטיארי הקסום: קרפדת אלכימיה (docs/bestiary/alchemy_toad.md 4)",
+    "value": 0.3,
+    "doc": "הבסטיארי הקסום: קרפדת אלכימיה (docs/bestiary/alchemy_toad.md 4) (the tip flies at 12 m/s: contact at 0.21 s at 2.5 m, 0.29 s at 3.5 m)",
     "impl": true
    },
    "recover_s": {
@@ -699,26 +1012,222 @@
      "impl": true
     },
     "can_sever": false,
-    "extra": "a sticky tip, then a tether pull toward the toad"
+    "extra": "critique M3: the sticky tip's strike pushes away (m v); the pull toward the toad is a separate tether force (pull)"
    },
    "push": {
     "kind": "point",
     "J_Ns": {
-     "value": 35,
-     "doc": "הבסטיארי הקסום: קרפדת אלכימיה (docs/bestiary/alchemy_toad.md 4) (the tether's pull toward the toad)",
+     "value": 4.8,
+     "doc": "הבסטיארי הקסום: קרפדת אלכימיה (docs/bestiary/alchemy_toad.md 4)",
      "impl": true
     },
     "dv_mps": {
-     "value": 1.18,
-     "doc": "הבסטיארי הקסום: קרפדת אלכימיה (docs/bestiary/alchemy_toad.md 4) (the tether's pull toward the toad) (dv = gain_hit x J / 59.3 kg)",
+     "value": 0.16,
+     "doc": "הבסטיארי הקסום: קרפדת אלכימיה (docs/bestiary/alchemy_toad.md 4)",
      "impl": true
     },
-    "tier": "stagger"
+    "tier": "rock"
    },
    "voxels": "a slime-wet sleeve (soaked cloth), 1 skin voxel where the tip struck",
-   "effect": "pulls the wizard about 1.4 m toward the toad, into slam range; if he holds a charged orb the tongue snatches it and swallows it (it counts as a swallow)",
+   "effect": "the tip strikes (a rock-tier push away), then the tether pulls the wizard about 1.4 m toward the toad, into slam range. It takes nothing: a held orb stays at the wand tip (critique H3: the toad is about the mix and the angle, not the held charge)",
    "dodge": "step out of the line during the 0.5 s; the Ward (the tongue sticks to the pane, Ward cost 12, and the toad is yanked a step forward instead); cut the tongue while it is out (any cut in the 0.15-0.6 s it is extended severs it: no more lashes, the toad staggers 1 s)",
-   "draw_then_aim": "the tongue goes for a waiting orb first: never hold a charge in front of it"
+   "draw_then_aim": "none special: the pull drags the aim with the body, the orb is not touched",
+   "pull": {
+    "text": "the tongue reels in: a tether force of 950 N for 0.5 s on the struck part (net of floor friction about 1.4 m toward the toad); the toad braces with its hands, and on ice it slides toward him instead",
+    "force_n": {
+     "value": 950,
+     "doc": "הבסטיארי הקסום: קרפדת אלכימיה (docs/bestiary/alchemy_toad.md 4) (59.3 kg: (950 - 291 friction) / 59.3 x 0.5^2 / 2 = 1.39 m)",
+     "impl": true
+    },
+    "pull_s": {
+     "value": 0.5,
+     "doc": "הבסטיארי הקסום: קרפדת אלכימיה (docs/bestiary/alchemy_toad.md 4)",
+     "impl": true
+    },
+    "pull_m": {
+     "value": 1.4,
+     "doc": "הבסטיארי הקסום: קרפדת אלכימיה (docs/bestiary/alchemy_toad.md 4)",
+     "impl": true
+    }
+   },
+   "interrupt": "a stagger or more during the tell cancels it; a cut while the tongue is out severs it",
+   "anim": {
+    "value": {
+     "tier_key": null,
+     "anticipation": [
+      {
+       "t": 0.0,
+       "j": {
+        "haunch_l": 0.0,
+        "haunch_r": 0.0,
+        "arm_l": 0.0,
+        "arm_r": 0.0,
+        "head": 0.0,
+        "jaw": 0.0,
+        "throat_sac": 0.0
+       },
+       "root": [
+        0.0,
+        0.0,
+        0.0
+       ]
+      },
+      {
+       "t": 0.15,
+       "j": {
+        "haunch_l": 0.0,
+        "haunch_r": 0.0,
+        "arm_l": 0.0,
+        "arm_r": 0.0,
+        "head": 0.4,
+        "jaw": 0.6,
+        "throat_sac": 0.0
+       },
+       "root": [
+        0.0,
+        0.0,
+        0.0
+       ]
+      },
+      {
+       "t": 0.4,
+       "j": {
+        "haunch_l": 0.0,
+        "haunch_r": 0.0,
+        "arm_l": 0.0,
+        "arm_r": 0.0,
+        "head": 0.4,
+        "jaw": 0.6,
+        "throat_sac": 0.0
+       },
+       "root": [
+        0.0,
+        0.0,
+        0.0
+       ]
+      },
+      {
+       "t": 0.5,
+       "j": {
+        "haunch_l": 0.0,
+        "haunch_r": 0.0,
+        "arm_l": 0.2,
+        "arm_r": 0.2,
+        "head": 0.5,
+        "jaw": 0.8,
+        "throat_sac": 0.0
+       },
+       "root": [
+        0,
+        -0.03,
+        0
+       ]
+      }
+     ],
+     "hold": [
+      0.15,
+      0.4
+     ],
+     "strike_frame_s": 0.0,
+     "contact_frame_s": 0.21,
+     "active": [
+      {
+       "t": 0.0,
+       "j": {
+        "haunch_l": 0.0,
+        "haunch_r": 0.0,
+        "arm_l": 0.2,
+        "arm_r": 0.2,
+        "head": 0.3,
+        "jaw": 0.9,
+        "throat_sac": 0.0
+       },
+       "root": [
+        0.0,
+        0.0,
+        0.0
+       ]
+      },
+      {
+       "t": 0.3,
+       "j": {
+        "haunch_l": 0.0,
+        "haunch_r": 0.0,
+        "arm_l": 0.5,
+        "arm_r": 0.5,
+        "head": 0.2,
+        "jaw": 0.9,
+        "throat_sac": 0.0
+       },
+       "root": [
+        0,
+        0,
+        -0.05
+       ]
+      }
+     ],
+     "follow_through": {
+      "overshoot_rad": 0.15,
+      "settle_s": 0.2
+     },
+     "recovery": [
+      {
+       "t": 0.0,
+       "j": {
+        "haunch_l": 0.0,
+        "haunch_r": 0.0,
+        "arm_l": 0.5,
+        "arm_r": 0.5,
+        "head": 0.1,
+        "jaw": 0.4,
+        "throat_sac": 0.0
+       },
+       "root": [
+        0.0,
+        0.0,
+        0.0
+       ]
+      },
+      {
+       "t": 0.5,
+       "j": {
+        "haunch_l": 0.0,
+        "haunch_r": 0.0,
+        "arm_l": 0.0,
+        "arm_r": 0.0,
+        "head": 0.0,
+        "jaw": 0.2,
+        "throat_sac": 0.0
+       },
+       "root": [
+        0.0,
+        0.0,
+        0.0
+       ]
+      },
+      {
+       "t": 0.6,
+       "j": {
+        "haunch_l": 0.0,
+        "haunch_r": 0.0,
+        "arm_l": 0.0,
+        "arm_r": 0.0,
+        "head": 0.0,
+        "jaw": 0.0,
+        "throat_sac": 0.0
+       },
+       "root": [
+        0.0,
+        0.0,
+        0.0
+       ]
+      }
+     ],
+     "note": "head down, jaw wide (the hold); the tongue is a 6-segment chain launched at 12 m/s (contact at 0.21 s at 2.5 m); the reel-in braces the arms (recovery includes the 0.5 s pull)"
+    },
+    "doc": "הבסטיארי הקסום: קרפדת אלכימיה (docs/bestiary/alchemy_toad.md 3, attack pose tracks) (critique C2: joint targets in rad, root offset in m [x side, y up, z toward the target]; difficulty stretches only the hold segment)",
+    "impl": true
+   }
   },
   "belly_slam": {
    "title": "Belly slam",
@@ -727,7 +1236,7 @@
     "doc": "הבסטיארי הקסום: קרפדת אלכימיה (docs/bestiary/alchemy_toad.md 4)",
     "impl": true
    },
-   "tell": "a deep crouch with the haunches coiled, it swells 1.15x, the jar creaks, and its shadow spreads on the floor where it will land",
+   "tell": "a deep crouch with the haunches coiled, it swells (visual-only 1.15x), the jar creaks, and its shadow spreads on the floor where it will land",
    "range_m": {
     "value": [
      0.0,
@@ -738,8 +1247,8 @@
    },
    "area": "the spot locked at the tell's start; a shock ring of 2.0 m",
    "active_s": {
-    "value": 0.5,
-    "doc": "הבסטיארי הקסום: קרפדת אלכימיה (docs/bestiary/alchemy_toad.md 4)",
+    "value": 0.9,
+    "doc": "הבסטיארי הקסום: קרפדת אלכימיה (docs/bestiary/alchemy_toad.md 4) (a 1 m high hop: 0.45 s up, 0.45 s down)",
     "impl": true
    },
    "recover_s": {
@@ -760,8 +1269,8 @@
      "impl": true
     },
     "speed_mps": {
-     "value": 2.9,
-     "doc": "הבסטיארי הקסום: קרפדת אלכימיה (docs/bestiary/alchemy_toad.md 4) (landing speed; effective blow 90 N s, the soft belly takes the rest)",
+     "value": 4.43,
+     "doc": "הבסטיארי הקסום: קרפדת אלכימיה (docs/bestiary/alchemy_toad.md 4) (landing from a 1.0 m apex)",
      "impl": true
     },
     "can_sever": false,
@@ -769,18 +1278,24 @@
      "value": 2.0,
      "doc": "הבסטיארי הקסום: קרפדת אלכימיה (docs/bestiary/alchemy_toad.md 4)",
      "impl": true
+    },
+    "effective_rule": "effective_mass",
+    "restitution": {
+     "value": 0.1,
+     "doc": "הבסטיארי הקסום: קרפדת אלכימיה (docs/bestiary/alchemy_toad.md 4) (a soft belly on a body)",
+     "impl": true
     }
    },
    "push": {
     "kind": "point",
     "J_Ns": {
-     "value": 90,
-     "doc": "הבסטיארי הקסום: קרפדת אלכימיה (docs/bestiary/alchemy_toad.md 4) (a direct landing within 0.6 m)",
+     "value": 99.2,
+     "doc": "הבסטיארי הקסום: קרפדת אלכימיה (docs/bestiary/alchemy_toad.md 4)",
      "impl": true
     },
     "dv_mps": {
-     "value": 3.04,
-     "doc": "הבסטיארי הקסום: קרפדת אלכימיה (docs/bestiary/alchemy_toad.md 4) (a direct landing within 0.6 m) (dv = gain_hit x J / 59.3 kg)",
+     "value": 3.35,
+     "doc": "הבסטיארי הקסום: קרפדת אלכימיה (docs/bestiary/alchemy_toad.md 4)",
      "impl": true
     },
     "tier": "knockdown"
@@ -824,7 +1339,185 @@
    "voxels": "a blunt crater about 0.05 m on the part it lands on; the floor's top layer cracks in a shallow crater; props within the ring jump",
    "effect": "a knockdown under it, a stagger or a rock in the ring; a damaged jar cracks a little more on every slam",
    "dodge": "move 1 m off the shadow during the crouch (the spot is locked), the Ward (half), or a stagger-tier hit in the crouch cancels the slam",
-   "draw_then_aim": "none special"
+   "draw_then_aim": "none special",
+   "interrupt": "a stagger or more in the crouch cancels the slam",
+   "anim": {
+    "value": {
+     "tier_key": null,
+     "anticipation": [
+      {
+       "t": 0.0,
+       "j": {
+        "haunch_l": 0.0,
+        "haunch_r": 0.0,
+        "arm_l": 0.0,
+        "arm_r": 0.0,
+        "head": 0.0,
+        "jaw": 0.0,
+        "throat_sac": 0.0
+       },
+       "root": [
+        0.0,
+        0.0,
+        0.0
+       ]
+      },
+      {
+       "t": 0.2,
+       "j": {
+        "haunch_l": 1.0,
+        "haunch_r": 1.0,
+        "arm_l": 0.8,
+        "arm_r": 0.8,
+        "head": 0.0,
+        "jaw": 0.0,
+        "throat_sac": 0.0
+       },
+       "root": [
+        0,
+        -0.12,
+        0
+       ]
+      },
+      {
+       "t": 0.5,
+       "j": {
+        "haunch_l": 1.0,
+        "haunch_r": 1.0,
+        "arm_l": 0.8,
+        "arm_r": 0.8,
+        "head": 0.0,
+        "jaw": 0.0,
+        "throat_sac": 0.0
+       },
+       "root": [
+        0,
+        -0.12,
+        0
+       ]
+      },
+      {
+       "t": 0.6,
+       "j": {
+        "haunch_l": 1.2,
+        "haunch_r": 1.2,
+        "arm_l": 0.9,
+        "arm_r": 0.9,
+        "head": 0.0,
+        "jaw": 0.0,
+        "throat_sac": 0.0
+       },
+       "root": [
+        0,
+        -0.15,
+        0
+       ]
+      }
+     ],
+     "hold": [
+      0.2,
+      0.5
+     ],
+     "strike_frame_s": 0.0,
+     "contact_frame_s": 0.9,
+     "active": [
+      {
+       "t": 0.0,
+       "j": {
+        "haunch_l": -1.0,
+        "haunch_r": -1.0,
+        "arm_l": -0.4,
+        "arm_r": -0.4,
+        "head": 0.0,
+        "jaw": 0.0,
+        "throat_sac": 0.0
+       },
+       "root": [
+        0,
+        0.0,
+        0.0
+       ]
+      },
+      {
+       "t": 0.45,
+       "j": {
+        "haunch_l": -0.3,
+        "haunch_r": -0.3,
+        "arm_l": -0.6,
+        "arm_r": -0.6,
+        "head": -0.2,
+        "jaw": 0.0,
+        "throat_sac": 0.0
+       },
+       "root": [
+        0,
+        1.0,
+        1.25
+       ]
+      },
+      {
+       "t": 0.9,
+       "j": {
+        "haunch_l": 0.6,
+        "haunch_r": 0.6,
+        "arm_l": 0.6,
+        "arm_r": 0.6,
+        "head": 0.2,
+        "jaw": 0.0,
+        "throat_sac": 0.0
+       },
+       "root": [
+        0,
+        0.0,
+        2.5
+       ]
+      }
+     ],
+     "follow_through": {
+      "overshoot_rad": 0.3,
+      "settle_s": 0.3
+     },
+     "recovery": [
+      {
+       "t": 0.0,
+       "j": {
+        "haunch_l": 0.6,
+        "haunch_r": 0.6,
+        "arm_l": 0.9,
+        "arm_r": 0.9,
+        "head": 0.0,
+        "jaw": 0.0,
+        "throat_sac": 0.0
+       },
+       "root": [
+        0.0,
+        0.0,
+        0.0
+       ]
+      },
+      {
+       "t": 0.8,
+       "j": {
+        "haunch_l": 0.0,
+        "haunch_r": 0.0,
+        "arm_l": 0.0,
+        "arm_r": 0.0,
+        "head": 0.0,
+        "jaw": 0.0,
+        "throat_sac": 0.0
+       },
+       "root": [
+        0.0,
+        0.0,
+        0.0
+       ]
+      }
+     ],
+     "note": "deep crouch (the hold), launch, a 1 m apex at 0.45 s, the belly lands on the locked spot at 0.9 s; the arms splay 0.3 rad past their pose and the jar sloshes"
+    },
+    "doc": "הבסטיארי הקסום: קרפדת אלכימיה (docs/bestiary/alchemy_toad.md 3, attack pose tracks) (critique C2: joint targets in rad, root offset in m [x side, y up, z toward the target]; difficulty stretches only the hold segment)",
+    "impl": true
+   }
   },
   "overload_burst": {
    "title": "Overload burst (its death, with a tell)",
@@ -939,7 +1632,134 @@
    "voxels": "the blast's sand-blast chips by distance plus the shards' stab pits (they lodge in the part they hit)",
    "effect": "the toad dies; the potion splash applies the mixture of everything in the jar (the grammar's interactions: steam blinds 1.5 s, frost slows, burning oil burns, mud slows, charged water shocks) and stays as a puddle 8 s",
    "dodge": "the burst is the player's goal: overload it from range (3 spells in 6 s) and be outside 2 m when the cracks race; the Ward halves the blast",
-   "draw_then_aim": "a crescendo chain (three schools 0.2-0.8 s apart, DESIGN's rhythm channel) is the natural way to overload it"
+   "draw_then_aim": "a crescendo chain (three schools 0.2-0.8 s apart, DESIGN's rhythm channel) is the natural way to overload it",
+   "interrupt": "cannot be interrupted (it is its death); a time hit during the 0.8 s removes the last swallow and defuses it",
+   "anim": {
+    "value": {
+     "tier_key": null,
+     "anticipation": [
+      {
+       "t": 0.0,
+       "j": {
+        "haunch_l": 0.0,
+        "haunch_r": 0.0,
+        "arm_l": 0.0,
+        "arm_r": 0.0,
+        "head": 0.0,
+        "jaw": 0.0,
+        "throat_sac": 0.0
+       },
+       "root": [
+        0.0,
+        0.0,
+        0.0
+       ]
+      },
+      {
+       "t": 0.1,
+       "j": {
+        "haunch_l": 0.0,
+        "haunch_r": 0.0,
+        "arm_l": 0.0,
+        "arm_r": 0.0,
+        "head": -0.2,
+        "jaw": 0.0,
+        "throat_sac": 0.12
+       },
+       "root": [
+        0.0,
+        0.0,
+        0.0
+       ]
+      },
+      {
+       "t": 0.7,
+       "j": {
+        "haunch_l": 0.0,
+        "haunch_r": 0.0,
+        "arm_l": 0.0,
+        "arm_r": 0.0,
+        "head": -0.2,
+        "jaw": 0.0,
+        "throat_sac": 0.12
+       },
+       "root": [
+        0.0,
+        0.0,
+        0.0
+       ]
+      },
+      {
+       "t": 0.8,
+       "j": {
+        "haunch_l": 0.2,
+        "haunch_r": 0.2,
+        "arm_l": 0.0,
+        "arm_r": 0.0,
+        "head": -0.25,
+        "jaw": 0.5,
+        "throat_sac": 0.12
+       },
+       "root": [
+        0,
+        0.05,
+        0
+       ]
+      }
+     ],
+     "hold": [
+      0.1,
+      0.7
+     ],
+     "strike_frame_s": 0.0,
+     "contact_frame_s": 0.0,
+     "active": [
+      {
+       "t": 0.0,
+       "j": {
+        "haunch_l": -0.8,
+        "haunch_r": -0.8,
+        "arm_l": -0.8,
+        "arm_r": -0.8,
+        "head": -0.6,
+        "jaw": 0.9,
+        "throat_sac": 0.0
+       },
+       "root": [
+        0.0,
+        0.0,
+        0.0
+       ]
+      }
+     ],
+     "follow_through": {
+      "overshoot_rad": 0.0,
+      "settle_s": 0.0
+     },
+     "recovery": [
+      {
+       "t": 0.0,
+       "j": {
+        "haunch_l": -0.8,
+        "haunch_r": -0.8,
+        "arm_l": -0.8,
+        "arm_r": -0.8,
+        "head": -0.6,
+        "jaw": 0.9,
+        "throat_sac": 0.0
+       },
+       "root": [
+        0.0,
+        0.0,
+        0.0
+       ]
+      }
+     ],
+     "note": "it freezes, the eyes bulge and the sac swells (the hold: cracks racing), then the burst throws its limp body (ragdoll from the burst)"
+    },
+    "doc": "הבסטיארי הקסום: קרפדת אלכימיה (docs/bestiary/alchemy_toad.md 3, attack pose tracks) (critique C2: joint targets in rad, root offset in m [x side, y up, z toward the target]; difficulty stretches only the hold segment)",
+    "impl": true
+   }
   }
  },
  "schools": {
@@ -950,13 +1770,13 @@
    "does": "on flesh: it loves water and heals 2 cells/s for 3 s; swallowed: water (pushes, soaks)"
   },
   "earth": {
-   "does": "on flesh: stones crater and lodge in the hide (each lodged 0.3 kg shortens its hop 15%); swallowed: mud (blunt, slows)"
+   "does": "on flesh: stones crater and lodge in the hide (each lodged 0.3 kg shortens its hop 15%); on the jar: a stone stars the glass; swallowed: the stone sits in the potion (mud, a blunt slowing spit)"
   },
   "air": {
-   "does": "on flesh: pushed x2.5, a medium air bolt tips it on its back; swallowed: fizz (a gust spit)"
+   "does": "on flesh: pushed x2.5; a medium air bolt on its flank or back tips it on its back; swallowed through the mouth: fizz (a gust spit)"
   },
   "ice": {
-   "does": "on flesh: legs frozen 3 s (no hop); swallowed: the jar frosts over (you cannot read the potion) and it spits shards; a frozen jar cracks x2 under blunt hits"
+   "does": "on flesh: legs frozen 3 s (no hop); swallowed: the jar frosts over inside (you cannot read the potion) and it spits shards; a frozen jar cracks x2 under blunt hits"
   },
   "lightning": {
    "does": "on flesh: shocked 1 s; swallowed: charged potion that chains on the spit"
@@ -971,7 +1791,7 @@
    "does": "on flesh: blunt; swallowed: a heavy quicksilver spit (blunt)"
   },
   "psychic": {
-   "does": "confused 4 s: spits at a seeded random target"
+   "does": "never swallowed (it acts on the mind): confused 4 s, it spits at a seeded random target"
   },
   "shadow": {
    "does": "darkens the jar 4 s: you cannot read what it will spit; a shadow spit blinds"
@@ -986,10 +1806,10 @@
    "does": "swallowed: a spit that opens a bleed (cut)"
   },
   "arcane": {
-   "does": "an arcane hit on the jar empties the potion (the next spit has no payload) and counts as a swallow"
+   "does": "never swallowed (critique L2): an arcane hit on the jar empties the potion (the next spit has no payload) and does not count as a swallow; x1 on flesh"
   },
   "time": {
-   "does": "rewinds the jar: the last swallowed school is removed and the count drops by one (a way to defuse an overload)"
+   "does": "never swallowed: a time hit rewinds the jar: the last swallowed school is removed and the count drops by one (a way to defuse an overload)"
   },
   "gravity": {
    "does": "pinned 3 s (no hop); swallowed: a heavy lobbed spit"
@@ -1028,7 +1848,7 @@
    "does": "on flesh: cuts, severs limbs in two stages and the tongue in one; on the jar: scratches (x0.5)"
   }
  },
- "plain_matter": "debris and thrown props hit hide and flesh (they are not spells: never swallowed); a thrown wizard landing on its jar cracks it.",
+ "plain_matter": "debris and thrown props hit hide, flesh or the jar (the jar cracks); they are not spells, never swallowed even if they hit the mouth (they bounce off the lips); a thrown wizard landing on its jar cracks it",
  "ai": {
   "states": {
    "sit": {
@@ -1040,11 +1860,11 @@
     "exit": "an attack opening"
    },
    "face": {
-    "enter": "a wizard holding an orb or drawing toward it",
-    "exit": "he releases or turns"
+    "enter": "a wizard drawing or holding a charge toward it",
+    "exit": "he releases or turns; it gapes while it faces him"
    },
    "swallow": {
-    "enter": "a spell in the front cone",
+    "enter": "a spell enters the open mouth zone",
     "exit": "0.3 s"
    },
    "spit": {
@@ -1052,8 +1872,8 @@
     "exit": "after recovery"
    },
    "tongue": {
-    "enter": "target at 1.5-3.5 m, or an orb held in range",
-    "exit": "after recovery"
+    "enter": "target at 1.5-3.5 m",
+    "exit": "after recovery (with the 0.5 s pull)"
    },
    "slam": {
     "enter": "target within 2.5 m",
@@ -1072,7 +1892,7 @@
     "exit": "-"
    }
   },
-  "target": "the wizard who last fed it (it returns to sender); otherwise the one holding a charged orb; otherwise the nearest",
+  "target": "the wizard who last fed it (it returns to sender); otherwise the one drawing or holding a charge toward it (it gapes at him); otherwise the nearest",
   "spacing": "4-6 m, hopping round its target; it closes with the tongue and the slam when he comes within 3.5 m",
   "cover": "it backs up to walls and big props so only its front (the jar) faces the room: break the wall or prop behind it, or go round",
   "group": "two toads face different wizards; a toad's spit that hits another toad's front is swallowed (a brewing chain, power capped at x1.5)",
@@ -1101,7 +1921,11 @@
      "doc": "הבסטיארי הקסום: קרפדת אלכימיה (docs/bestiary/alchemy_toad.md 6)",
      "impl": true
     },
-    "tongue_takes_orbs": false
+    "tongue_pull_m": {
+     "value": 1.0,
+     "doc": "הבסטיארי הקסום: קרפדת אלכימיה (docs/bestiary/alchemy_toad.md 6) (critique H3: the tongue only pulls; tiers change the pull)",
+     "impl": true
+    }
    },
    "easy": {
     "count": {
@@ -1127,7 +1951,11 @@
      "doc": "הבסטיארי הקסום: קרפדת אלכימיה (docs/bestiary/alchemy_toad.md 6)",
      "impl": true
     },
-    "tongue_takes_orbs": false
+    "tongue_pull_m": {
+     "value": 1.0,
+     "doc": "הבסטיארי הקסום: קרפדת אלכימיה (docs/bestiary/alchemy_toad.md 6) (critique H3: the tongue only pulls; tiers change the pull)",
+     "impl": true
+    }
    },
    "normal": {
     "count": {
@@ -1153,7 +1981,11 @@
      "doc": "הבסטיארי הקסום: קרפדת אלכימיה (docs/bestiary/alchemy_toad.md 6)",
      "impl": true
     },
-    "tongue_takes_orbs": true
+    "tongue_pull_m": {
+     "value": 1.4,
+     "doc": "הבסטיארי הקסום: קרפדת אלכימיה (docs/bestiary/alchemy_toad.md 6) (critique H3: the tongue only pulls; tiers change the pull)",
+     "impl": true
+    }
    },
    "hard": {
     "count": {
@@ -1179,7 +2011,11 @@
      "doc": "הבסטיארי הקסום: קרפדת אלכימיה (docs/bestiary/alchemy_toad.md 6)",
      "impl": true
     },
-    "tongue_takes_orbs": true
+    "tongue_pull_m": {
+     "value": 1.6,
+     "doc": "הבסטיארי הקסום: קרפדת אלכימיה (docs/bestiary/alchemy_toad.md 6) (critique H3: the tongue only pulls; tiers change the pull)",
+     "impl": true
+    }
    }
   }
  },
@@ -1236,8 +2072,12 @@
  "tests": {
   "suites": {
    "test_toad_swallow (gate)": [
-    "a water bolt into its front then a fire bolt: the second spit is subject fire, payload water, power x1.15",
+    "a water bolt into its open mouth then a fire bolt: the second spit is subject fire, payload water, power x1.15",
+    "a bolt into the open mouth pushes it (dv = 2 J / 31) and a stone bolt stays visible in the jar",
+    "a bolt on the jar's glass is not swallowed: it cracks the jar",
     "a bolt into its back is not swallowed and takes flesh voxels",
+    "a bolt at the shut mouth hits flesh",
+    "time, arcane and psychic are never swallowed",
     "the spit leaves >= 0.3 s after the tell starts on every difficulty"
    ],
    "test_toad_overload (gate)": [
@@ -1246,38 +2086,92 @@
     "a time hit between the 2nd and 3rd swallow defuses it"
    ],
    "test_toad_tongue (gate)": [
-    "the pull moves a standing wizard 1.0-1.8 m toward it",
-    "an orb held in range is taken and counted as a swallow",
+    "the tip push is 4.8 N s (rock, away); the pull moves a standing wizard 1.0-1.8 m toward it",
+    "a held orb is never taken",
     "a cut while the tongue is out severs it"
    ],
    "test_toad_slam (gate)": [
     "a direct landing knocks down; a 1 m sidestep in the crouch avoids it; the floor cracks"
    ],
    "test_toad_physics (gate)": [
-    "a medium air bolt tips it on its back; it rights in <= 1.6 s",
-    "a haunch severed: no hops"
+    "a medium air bolt on its flank tips it on its back; it rights in <= 1.6 s",
+    "a haunch severed: no hops",
+    "a hop travels 1.1 +- 0.05 m"
    ],
    "test_toad_determinism (gate)": [
     "same seed, same hops and the same chaos roll in the jar"
    ]
   },
   "shots": [
-   "the jar's layered potion readable at 12 m",
-   "the spit's tell: the potion column rising",
+   "the jar's layered potion readable at 12 m, also in greyscale (the particle shapes)",
+   "the spit's tell: the throat sac and the potion column rising",
+   "the open mouth at 12 m (20 px)",
+   "a stone bolt swallowed and sitting in the potion",
+   "a bolt cracking the jar",
    "the tongue pulling a wizard",
    "the slam's shadow and the landing",
    "the overload cracks, then the burst",
    "tipped on its back"
-  ]
+  ],
+  "i18n": "the page name is in i18n/creatures; the lesson line stays; any new line ships with its 16 translations in the build change"
  },
  "forms": {
-  "bolt": "swallowed if it hits the front cone; on the back it hits flesh",
-  "burst": "swallowed if the toad is in front of the cone's axis; it counts once",
-  "beam": "a Beam into its mouth is swallowed after 0.5 s of contact and counts once; held longer it overfills the jar (+0.15/s)",
+  "bolt": "swallowed only if it enters the open mouth; on the jar's glass it cracks the jar; anywhere else it hits flesh",
+  "burst": "swallowed if the cone's matter enters the open mouth (it counts once); the rest of the cone hits jar and flesh",
+  "beam": "a Beam held in the open mouth is swallowed after 0.5 s and counts once; held longer it overfills the jar (+0.15/s); on the jar it crazes and cracks it",
   "wall": "not swallowed; a Wall blocks its spit and its tongue",
   "nova": "not swallowed (it surrounds it); hits flesh all round",
   "rune": "it hops onto runes (each landing is a touch); not swallowed",
   "raise": "a raised pillar under it tips it on its back",
   "imbue": "an imbued wand is not a spell in flight: nothing to swallow"
- }
+ },
+ "rig": {
+  "channels": {
+   "value": {
+    "haunch_l": 1.3,
+    "haunch_r": 1.3,
+    "arm_l": 1.3,
+    "arm_r": 1.3,
+    "head": 0.8,
+    "jaw": 0.9,
+    "throat_sac": 0.12
+   },
+   "doc": "הבסטיארי הקסום: קרפדת אלכימיה (docs/bestiary/alchemy_toad.md 2) (joints.json alchemy_toad plus the new jaw hinge and throat-sac slider (metres); positive folds a leg under the body, tips the head down, opens the jaw)",
+   "impl": true
+  },
+  "pose_rule": "IK feet are solved on top of the keyed leg targets while a foot is planted"
+ },
+ "knock": {
+  "tier_dv": {
+   "value": [
+    1.0,
+    2.5,
+    5.0
+   ],
+   "doc": "הבסטיארי הקסום: קרפדת אלכימיה (docs/bestiary/alchemy_toad.md 3) ([stagger, knockdown (tipped on its back), fly])",
+   "impl": true
+  },
+  "interrupt_rule": "a stagger or more interrupts any telegraph: the attack is lost and its cooldown restarts at half (a spit's swallowed potion stays in the jar); the overload is its death and cannot be interrupted, only defused by time",
+  "bend_rad_per_mps": {
+   "value": 0.25,
+   "doc": "הבסטיארי הקסום: קרפדת אלכימיה (docs/bestiary/alchemy_toad.md 3) (the struck leg or the head bends away)",
+   "impl": true
+  },
+  "lag_s": {
+   "value": 0.04,
+   "doc": "הבסטיארי הקסום: קרפדת אלכימיה (docs/bestiary/alchemy_toad.md 3) (the jar's potion sloshes 0.04 s behind the body)",
+   "impl": true
+  },
+  "shed_by_tier": {
+   "value": [
+    1,
+    3,
+    6,
+    10
+   ],
+   "doc": "הבסטיארי הקסום: קרפדת אלכימיה (docs/bestiary/alchemy_toad.md 3) (slime drops and wart chips per tier)",
+   "impl": true
+  }
+ },
+ "revision": "critique of 80f0414 answered in docs/bestiary/alchemy_toad.md section 11"
 }
