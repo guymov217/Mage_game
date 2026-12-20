@@ -707,3 +707,26 @@ school figures are distinct at 4 m. The changes marked "critic fix 1-14" above w
 12. Ice: matte rime patches, not bright speckle (6.5).
 13. Telekinesis: the crossed-lens figure and one floating ring replace the bullseye of four rings (6.6).
 14. Blades: shadowed slots as the dark half, bold teeth and steady side glints at range (6.7).
+
+## 10. Built (20 Dec)
+
+- **Code:** scripts/ordan/vfx/rune_sigil.gd (`RuneSigil`: the cached cell model per school, size and variant; the plate's
+  shader art/shaders/vfx/rune_sigil.gdshader(inc) with stepped parallax relief, moon-lit walls and lips, the inlay on its
+  energy ranks, the chase, the far LOD, the scar and the crater holes; one VoxelShape for the raised relief, the matter and
+  the above-floor tell, its buffers allocated once and rewritten in place at `rune.sigil.grid.fps_step`). RuneFx carves it
+  for the six RuneFx schools; RuneTrap carves its own where no RuneFx plays (the blades, a trap alone), and keeps the old
+  flat ring only for the academy schools that have no sigil yet. Every number: data/vfx_rune.json `rune.sigil.*`.
+- **Relief technique (2.1):** option 3 (baked relief with stepped parallax in the plate, plus the raised MultiMesh) is the
+  high setting; the stencil plate was not built (its blind A/B is still open, 8).
+- **Tests:** tests/data/test_rune_sigil.gd (pure suite): the four layers and the script per school and size, the band's
+  outer cut on the trigger radius, determinism (cells and matter), air open to its centre and telekinesis closed with the
+  darkest heart, the side-axis features (4.0), the value rules (no texel near the Ward's colour, white only on the focal
+  spine, earth never past #ffd08a), the budget per size (wait, carve, crescendo, scar), the read at 4/12/25 m (far LOD,
+  energy floor, the tell standing). They found and fixed: the blades' slats over the waiting budget at small and medium
+  (now 2 cubes each), the ice and blades scars over 40 voxels (thinned evenly), telekinesis's heart not the darkest at
+  small (its faint C dimmer there: `faint_rank`).
+- **Film and sheets:** tests/rune_sigils_film.gd (per school: carve, idle close, dolly to 12 m and 25 m, the foe's step,
+  the crescendo, the scar), joined by tools/rune_sigils_edit.py into shots/rune_sigils.mp4, shots/rune_sigils_sheet.png and
+  shots/rune_sigils_before_after.png (tests/runes_film.gd GLYPH_RANGE crops at 4 m, before the sigils and now).
+- **Still open:** the independent critics' pass on the film (7), the bible's rune row raised to this budget (2.5), Guy's
+  palette call on the blades (6.7, 8).
