@@ -140,6 +140,10 @@ $G --headless --path . --script res://tests/run_suites.gd -- grammar
   8 m, never hidden); networked duels have NO hitstop at all (offline modes keep it); the Ward stays neutral warm white #f3ead2
   (never a school colour); glowing-dust mode colours wound dust by the school that made it (accent, 40% energy), warm white for
   wounds with no school. Details: docs/style/spell_vfx_bible.md section 10.
+- GUY'S DUEL DECISIONS (20 Dec, docs/tech/duel_core.md section 9): a charged spell whose 1.5 s run out while the Ward is held
+  FIRES anyway (its mana is never lost); a time-out round with exactly equal voxels lost is a DRAW that nobody scores (no
+  extra round); the bot's tiers are the academy ranks Initiate, Student, Scholar, Magister, Archmage, and a new player meets
+  tier 2 (Student, wins about half against a beginner) first; between rounds the arena (the courtyard) is REBUILT whole.
 - HUD AND THE ACADEMY HUB GET REAL INVESTMENT (Guy's order), but never cluttered: no display that is not needed.
   DESIGN "ממשק": no health bar (the body is read from the robe and the wounds), mana reads at the wand tip; show on
   screen only what the player cannot read from the world (docs/style/hud_hub.md). The menu is the academy itself (the
