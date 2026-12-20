@@ -604,6 +604,8 @@ func _contact(p: Piece, hit: Dictionary, dt: float) -> void:
 	if col is RigidBody3D:
 		var rb := col as RigidBody3D
 		pv = rb.linear_velocity + rb.angular_velocity.cross(at - rb.global_position)
+		# (what it can pass on goes by the masses: a chip flying into a heavy stone barely stirs it)
+		pv *= minf(1.0, rf("contact.carry_elastic_k") * rb.mass / maxf(rb.mass + p.mass_kg, 1e-4))
 	var vrel := p.vel - pv
 	var speed := vrel.length()
 	if speed < 1e-4:
