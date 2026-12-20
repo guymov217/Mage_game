@@ -2017,6 +2017,11 @@ static func wound_color(p: VoxelPart, i: int, k: int, code: int) -> Color:
 	if base != null and p.colors[i] != base:
 		blood = _toward(base, p.colors[i], VoxelPart.SMEAR)
 	var c := _layer(p, i, k, code, h)
+	# (Ordan: the element that opened it marks it - char, frost, a dark lip: HitChips._mark writes fine.tint; Wrecksmith never does.)
+	var tn = fine.get("tint")
+	if tn != null and (tn as Dictionary).has(i):
+		var tc: Color = tn[i]
+		c = c.lerp(Color(tc.r, tc.g, tc.b), tc.a)
 	# (Bone keeps its ivory under the blood: it shows in the cut.)
 	c = c.lerp(BLOOD, blood * (1.0 if code == 1 else (0.2 if (p.kinds[i] == 6 and not bone_flesh(p, i, k)) or (code >= 2 and neck_spine(p, i, k)) else 0.5)))
 	# The lips of the cut (the skin it opened): fresh blood along them, darker in spots.
