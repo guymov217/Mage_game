@@ -45,6 +45,12 @@ signal fizzled(stroke: Stroke, lock_point: Vector3)
 signal live_read(part: int, reading: Dictionary)
 signal cancelled(stroke: Stroke, info: Dictionary)   ## {reason, mana_lost, focus_cost, estimate: SpellSpec or null}
 signal hands_lost(wizard: Wizard)                     ## both hands gone: he cannot cast, the round is his loss
+# (duel core stub, docs/tech/duel_core.md section 4; package A owns this file: draw-then-aim). `cast` keeps its meaning for
+# every listener (DuelSpells.execute, CreatureDirector._cast, tests): the spell LEAVES THE WAND. A fired form (Bolt, Beam,
+# Wall, Rune, Raise, Mark, Tether: casting.fired_forms) is paid and charged at the release (`charged`) and leaves at the
+# fire click or by itself after casting.charge_max_s; an instant form (Burst, Nova, Imbue, Orbit) leaves at the release.
+signal charged(ev: CastEvent)                         ## released, paid, the orb at the tip (ev.charged_at): free aim begins
+signal charge_ended(ev: CastEvent, how: String)       ## "fired" | "auto" | "fizzled" (wand arm or wand lost) | "dropped" (round over)
 
 var wizard: Wizard
 var input: CasterInput
@@ -71,6 +77,14 @@ var ink_penalty := 0.0
 var leech_penalty := 0.0
 var focus_hits := 0                 ## blows that cost him focus (tests)
 var velocity_avg := Vector3.ZERO   ## his velocity along the floor, smoothed over his gait (casting.velocity_avg_s)
+## (duel core stub) the spell charged at his wand tip, waiting for the fire click (null: none). Package A.
+var charge: ChargedSpell
+## (duel core stub) while drawing, what releasing now would cost (the HUD's quill preview, package C reads it):
+## {"school": String, "cost": float, "debt": float, "perfect": bool}; {} when nothing is read yet. Package A fills it.
+var preview: Dictionary = {}
+## Cancel reasons that cost nothing (nothing was chosen): the wand lost, a rune's hold, a dash (DESIGN "זינוק באמצע ציור
+## מבטל את הציור בלי עלות מאנה"), the round's end.
+const FREE_CANCEL := ["wand_lost", "held", "dodge", "round"]
 var _was_down := false
 var _catch_t := -1.0
 var _lead := ""
@@ -300,7 +314,7 @@ func _on_cancelled(s: Stroke, _lock: Vector3) -> void:
 	pool.drawing = false
 	var reason := input.cancel_reason if input != null else "button"
 	var info := {"reason": reason, "mana_lost": 0.0, "focus_cost": 0.0, "estimate": null, "time": clock}
-	if reason != "wand_lost" and reason != "held":   # (a lost wand or a rune's hold drops it: nothing was chosen, no price)
+	if not FREE_CANCEL.has(reason):   # (a lost wand, a rune's hold, a dash, the round's end drop it: nothing was chosen, no price)
 		var est := estimate(s)
 		var f0 := pool.focus
 		info["mana_lost"] = pool.cancel(est)
@@ -441,6 +455,23 @@ func _echo_out() -> void:
 		if tr != null and is_instance_valid(tr):
 			tr.release()
 		_go_out(ev)
+
+
+## (duel core stub) Whether `form` waits charged at the tip for the fire click (casting.fired_forms) or leaves at the release.
+static func is_fired_form(form: String) -> bool:
+	return (Tuning.arr("casting.fired_forms") as Array).has(form)
+
+
+## (duel core stub, package A) Fire the charged spell at the point under his crosshair (or `at`: {point, normal}): `cast`
+## goes out from where the tip is now. False when nothing is charged or he may not fire (his Ward up, a hold).
+func fire(_at: Dictionary = {}) -> bool:
+	return false
+
+
+## (duel core stub, package A) The charged spell is gone without leaving (the round ended: "dropped"; his wand arm cut off:
+## "fizzled"). Its mana stays paid.
+func drop_charge(_how: String) -> void:
+	pass
 
 
 ## An Echo shown and not yet gone out (tests, the HUD).

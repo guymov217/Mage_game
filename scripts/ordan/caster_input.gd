@@ -31,6 +31,10 @@ extends Node
 signal stroke_started(hand: int, lock_point: Vector3)
 signal stroke_released(stroke: Stroke, lock_point: Vector3)
 signal stroke_cancelled(stroke: Stroke, lock_point: Vector3)
+# (duel core, docs/tech/duel_core.md: the interface stub; package A owns this file and wires the mouse and keys onto it)
+signal ward_button(down: bool)          ## the EMPTY hand's button went down / up (package B: DuelWard raises / lowers the Ward)
+signal dodge_pressed(dir: Vector3)      ## Shift: a dash along his move (world, flat; zero: backwards) (package B: DuelDodge)
+signal jump_pressed()                   ## Space (package B: Wizard.jump)
 
 var wizard: Wizard
 var cam: MagisterCam
@@ -61,6 +65,15 @@ var tremor := HandTremor.new()
 var strokes_begun := 0
 var swap_t := -1.0                # >= 0: the wand is on its way to the other hand (J), this long so far
 var can_cast := true              # false once both his hands are gone (the Caster): no stroke begins
+## (duel core stub) false: a bot drives him through the virtual controller below (press / unpress / look / move_axis / dodge
+## / jump / pen_to / cancel); the real mouse and keys never reach this input, and the mouse is never captured for it.
+var human := true
+## (duel core stub) name -> factor on his walk, multiplied together (A "charged" 0.7, B "ward" 0.7 and "limp" 0.85, C "bow" 0).
+var walk_mods := {}
+## (duel core stub) name -> true: no stroke begins and nothing fires while any is set (C "bow", "round_over").
+var holds := {}
+## (duel core stub) the bot's walk, as WASD would give it (x right, y forward, length <= 1); used when human is false.
+var move_axis := Vector2.ZERO
 var _clock := 0.0
 var _t0 := 0.0
 var _swapped := false
@@ -71,16 +84,23 @@ var _prev_dispatch := 0.0
 
 
 ## The player's input on `w`, seen through `c`.
-static func attach(w: Wizard, c: MagisterCam) -> CasterInput:
+static func attach(w: Wizard, c: MagisterCam, human_ := true) -> CasterInput:
 	var ci := CasterInput.new()
 	ci.name = "CasterInput_" + w.name
 	ci.wizard = w
 	ci.cam = c
+	ci.human = human_
+	if not human_:
+		ci.capture_mouse = false
+		ci.frame_clock = true   # (a bot's samples are stamped on the physics clock: deterministic)
 	w.get_parent().add_child(ci)
 	return ci
 
 
 func _ready() -> void:
+	if not human:
+		_make_rune()
+		return
 	Input.use_accumulated_input = false   # every mouse sample reaches the stroke, not one per frame
 	capture_mouse = capture_mouse and DisplayServer.get_name() != "headless"
 	if capture_mouse:
@@ -124,7 +144,7 @@ func stroke_time() -> float:
 
 
 func _input(ev: InputEvent) -> void:
-	if wizard == null or cam == null:
+	if wizard == null or cam == null or not human:
 		return
 	if capture_mouse and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
 		# Let go with Esc: the mouse is the desktop's until a click takes it back (that click casts nothing).
@@ -175,7 +195,7 @@ func _input(ev: InputEvent) -> void:
 ## Whether a stroke may begin with hand `h` now: he can cast, the wand is in that hand and not on its way to the other, and
 ## no rune's control takes his drawing (data/runes.json statuses "takes": telekinesis's hang, DESIGN rules 9 and 14).
 func can_begin(h: int) -> bool:
-	return can_cast and not trial_guard and swap_t < 0.0 and h == wand_hand() and holds_wand(h) and not held_from("draw")
+	return can_cast and holds.is_empty() and not trial_guard and swap_t < 0.0 and h == wand_hand() and holds_wand(h) and not held_from("draw")
 
 
 ## Whether a rune's control on him takes `what` now (RuneTrap.takes: "draw", "turn", "step"...).
@@ -327,10 +347,14 @@ func _physics_process(dt: float) -> void:
 	var fwd := cam.flat_forward()
 	var right := cam.flat_right()
 	var v := fwd * (float(keys.w) - float(keys.s)) + right * (float(keys.d) - float(keys.a))
+	if not human:
+		v = fwd * move_axis.y + right * move_axis.x
 	if v.length() > 1.0:
 		v = v.normalized()
 	if drawing:
 		v *= Tuning.f("casting.walk_speed_while_drawing")
+	for k: String in walk_mods:
+		v *= float(walk_mods[k])
 	wizard.move_world = v * trial_walk
 	# He faces where the camera looks; drawing, the locked point.
 	var want := cam.yaw
@@ -340,6 +364,51 @@ func _physics_process(dt: float) -> void:
 			want = atan2(d.x, d.z)
 	if not held_from("turn"):   # (a rune's control that takes his turning: Wizard holds his facing)
 		wizard.face_yaw = rotate_toward(wizard.face_yaw, want, deg_to_rad(Tuning.f("aim.turn_rate_deg_s")) * dt)
+
+
+# ------------------------------------------------------------------------------------------------ the virtual controller
+# (duel core stub, docs/tech/duel_core.md section 4: package A owns these and routes the mouse and keys through them, so a
+# bot and a player press the very same buttons; package D's bot calls them, never begin() or the Caster directly)
+
+## A hand's button went down (Stroke.Hand). The wand's hand: a stroke begins (A: or fires the charged spell / an Echo tap);
+## the empty hand: the Ward's button (ward_button, package B).
+func press(h: int) -> void:
+	if drawing:
+		return
+	if can_begin(h):
+		begin(h)
+	elif h != wand_hand():
+		ward_button.emit(true)
+
+
+## A hand's button came up.
+func unpress(h: int) -> void:
+	if drawing and stroke != null and h == stroke.hand:
+		release()
+	elif h != wand_hand():
+		ward_button.emit(false)
+
+
+## The mouse moved `rel` px with no stroke drawn (the camera turns); while drawing it is the pen's motion.
+func look(rel: Vector2) -> void:
+	if drawing:
+		pen_to(pen + rel)
+	elif cam != null:
+		cam.turn(rel)
+
+
+## Shift: a dash (package B decides whether he can).
+func dodge() -> void:
+	var fwd := cam.flat_forward() if cam != null else Vector3.FORWARD
+	var right := cam.flat_right() if cam != null else Vector3.RIGHT
+	var ax := move_axis if not human else Vector2(float(keys.d) - float(keys.a), float(keys.w) - float(keys.s))
+	var d := fwd * ax.y + right * ax.x
+	dodge_pressed.emit(d.normalized() if d.length() > 1e-3 else Vector3.ZERO)
+
+
+## Space: a jump (package B).
+func jump() -> void:
+	jump_pressed.emit()
 
 
 ## J: the wand goes over to the other hand ("J מחליף ידיים"), in casting.hand_swap_s; not while drawing ("אי אפשר להחליף
