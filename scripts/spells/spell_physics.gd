@@ -405,6 +405,7 @@ static func ward_contact(sp: SolidPieces, p: SolidPieces.Piece, f: Fighter, at_b
 	var n: Vector3 = pn.n
 	var law := SpellContact.resolve(p.cls, "ward", p.mass_kg, p.vel, Vector3.ZERO, n, INF, false, p.count_mult)
 	p.ward_hit = true
+	p.ward_f = f.get_instance_id()
 	p.contacts += 1
 	if p.hit_age < 0.0:
 		p.hit_age = p.age
@@ -428,7 +429,7 @@ static func ward_contact(sp: SolidPieces, p: SolidPieces.Piece, f: Fighter, at_b
 	else:
 		# (matter stops and drops in front of him; a live energy remainder (light, arcane) leaves along the mirror)
 		p.vel = law.v_out
-		p.pos = at + n * (p.radius + 0.01)
+		p.pos = at + n * (SolidPieces.reach(p, n) + 0.01)
 		p.state = SolidPieces.FLY if p.energy else SolidPieces.LOOSE
 		p.g = maxf(p.g, 0.0 if p.energy else SolidPieces.rf("fly.gravity"))
 		p.hits = maxi(p.hits, 1)

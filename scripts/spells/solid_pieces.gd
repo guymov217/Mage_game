@@ -105,6 +105,7 @@ class Piece:
 	var clash_r := 0.05
 	var p0 := 0.0                    # its momentum at spawn (N s)
 	var ward_hit := false            # (it met a Ward: never another)
+	var ward_f := 0                  # (whose Ward it met: it never strikes him after, whatever overlap test meets him next)
 
 	func state_name() -> String:
 		return SolidPieces.STATE_NAMES[state]
@@ -636,9 +637,20 @@ func _contact(p: Piece, hit: Dictionary, dt: float) -> void:
 	# the spell. On a wizard the normal is his part's smooth stand-in's (C5), never the box face.
 	var ln := n
 	if body:
-		ln = SpellPhysics.part_normal(part, at).n
+		# (from the stand-in toward the piece's own centre where it met him: a box piece's corner on a box part is a point of the
+		# contact manifold, not the place it struck, and a normal read there leans by tens of degrees on a head-on hit)
+		ln = SpellPhysics.part_normal(part, p.pos).n
+		if ln.dot(-p.vel) < 0.0:
+			ln = SpellPhysics.part_normal(part, at).n
 		if body and not part.severed and not p.ward_hit and SpellPhysics.warded(part.fighter as Fighter, p):
 			SpellPhysics.ward_contact(self, p, part.fighter as Fighter, at, hit)
+			return
+		if p.ward_hit and p.ward_f == part.fighter.get_instance_id():
+			# (what his Ward turned is never a blow on him: a remainder its box or an overlap test still finds against him is
+			# put off him along the contact and goes on)
+			p.pos = _outside(p, at, n)
+			if p.vel.dot(n) < 0.0:
+				p.vel -= n * p.vel.dot(n)
 			return
 	var law := SpellContact.resolve(p.cls, SpellPhysics.surface_of(col), p.mass_kg, p.vel, pv, ln, M,
 		SpellPhysics.action_target(self, p, part.fighter if body else null, at) != null, p.count_mult)
@@ -766,7 +778,11 @@ func _deflect(p: Piece, at: Vector3, n: Vector3, vrel: Vector3, pv: Vector3, spe
 		# chunk keeps at most deflect.stop_share of its speed, and drops; it tumbles in crisp 90 degree steps about an axis
 		# across the blow (bible 2.2: stone never wobbles))
 		if law != null and law.ok:
+			# (the law's way off him; never faster than the chunk's own restitution and friction give: it drops at his feet)
+			var own := out.length()
 			out = law.w_out
+			if out.length() > own:
+				out = out.normalized() * own
 		var cap := minf(rf("deflect.stop_share") * speed, rf("deflect.stop_max_mps"))
 		# (it never goes on the way it came: what is left of its speed along its travel is taken away, so a stone that hit
 		# the edge of his shin drops beside or before him, never carries on past his back)
