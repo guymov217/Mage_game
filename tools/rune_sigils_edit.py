@@ -7,8 +7,8 @@ D holds one Movie Maker clip per school (D/<school>.avi + D/<school>.log, ONLY=<
 "CUT out frame M" marks the take and its "SHEET <school> <beat> <frame> <t>" lines the contact sheet's frames. The takes
 are joined in school order into one H.264 yuv420p (crf 20) film with a small English title card in the corner; the sheet
 has one row per school: carve, idle close, idle 12 m (a 2x crop round the sigil), trigger, scar.
-BEFORE_DIR / AFTER_DIR: the waiting rune at 4 m from tests/runes_film.gd GLYPH_RANGE=1 RANGE_DIR (glyph_<school>_04m.png),
-the old flat ring (before the sigils) and the carved sigil, side by side per school.
+BEFORE_DIR / AFTER_DIR: the waiting rune 3/4 from 4 m, tests/rune_look_stills.gd's look_<school>.png run on the build
+before the sigils (the flat ring and the glyph decal) and on this one (the carved sigil), side by side per school.
 """
 import os
 import re
@@ -85,26 +85,26 @@ def main() -> None:
 
 
 def before_after(bd: str, ad: str, out: str) -> None:
-    t = 420
+    tw, t = 660, 405
     head = 44
     lab = 150
-    img = Image.new("RGB", (lab + 2 * t, head + t * len(SCHOOLS)), (14, 15, 20))
+    img = Image.new("RGB", (lab + 2 * tw, head + t * len(SCHOOLS)), (14, 15, 20))
     dr = ImageDraw.Draw(img)
     fb = ImageFont.truetype(FONTB, 20)
     fn = ImageFont.truetype(FONT, 16)
-    dr.text((lab + 10, 12), "before: the flat ring (4 m)", font=fb, fill=(230, 230, 230))
-    dr.text((lab + t + 10, 12), "after: the carved sigil (4 m)", font=fb, fill=(230, 230, 230))
+    dr.text((lab + 10, 12), "before: the thin ring and the glyph decal", font=fb, fill=(230, 230, 230))
+    dr.text((lab + tw + 10, 12), "after: the carved sigil", font=fb, fill=(230, 230, 230))
     for i, sc in enumerate(SCHOOLS):
         dr.text((10, head + i * t + t // 2 - 12), TITLE[sc], font=fb, fill=(230, 230, 230))
         for j, dd in enumerate([bd, ad]):
-            p = f"{dd}/glyph_{sc}_04m.png"
+            p = f"{dd}/look_{sc}.png"
             if not os.path.exists(p):
-                dr.text((lab + j * t + 10, head + i * t + 10), "(missing)", font=fn, fill=(200, 80, 80))
+                dr.text((lab + j * tw + 10, head + i * t + 10), "(missing)", font=fn, fill=(200, 80, 80))
                 continue
             im = Image.open(p).convert("RGB")
-            s = min(t / im.width, t / im.height)
-            im = im.resize((max(1, int(im.width * s)), max(1, int(im.height * s))), Image.LANCZOS)
-            img.paste(im, (lab + j * t + (t - im.width) // 2, head + i * t + (t - im.height) // 2))
+            cx, cy = im.width // 2, im.height // 2
+            im = im.crop((cx - 440, cy - 270, cx + 440, cy + 270)).resize((tw, t), Image.LANCZOS)
+            img.paste(im, (lab + j * tw, head + i * t))
     img.save(out)
     print("wrote", out)
 
