@@ -1,0 +1,1280 @@
+{
+ "_about": "Mana Leech, chapter 5 (docs/bestiary/mana_leech.md; DESIGN \"הבסטיארי הקסום\": table row and \"עלוקת מאנה: העיצוב המפורט\"). A soft ringed creature that leaps onto the wand arm, drinks mana (3/s) and weighs the arm down (-20% accuracy). Every number is {value, doc, impl}; impl true = chosen in this design (Guy can change it). Units: m, s, kg, N s, m/s. Checked by tests/data/test_bestiary_hand_group.gd.",
+ "id": "mana_leech",
+ "design_section": "עלוקת מאנה: העיצוב המפורט",
+ "doc": "הבסטיארי הקסום: עלוקת מאנה",
+ "design_doc": "docs/bestiary/mana_leech.md",
+ "names": {
+  "one": "Mana Leech"
+ },
+ "chapter": {
+  "value": 5,
+  "doc": "מבחני האקדמיה: הצד ה-PvE (פרק 5: עלוקות מאנה ואוכלי פנסים)",
+  "impl": false
+ },
+ "disrupts": "mana (the resource) and the wand arm (accuracy)",
+ "teaches": [
+  "swap hands",
+  "ward",
+  "fire"
+ ],
+ "look": {
+  "voxel_m": {
+   "value": 0.008,
+   "doc": "הבסטיארי הקסום: עלוקת מאנה (docs/bestiary/mana_leech.md 1) (the built model's voxel, art/creatures/catalog.json)",
+   "impl": false
+  },
+  "size_m": {
+   "value": [
+    0.408,
+    0.344,
+    0.328
+   ],
+   "doc": "הבסטיארי הקסום: עלוקת מאנה (docs/bestiary/mana_leech.md 1) (catalog size; crawling it stretches to 0.46 m long)",
+   "impl": false
+  },
+  "read_12m_px_per_m": {
+   "value": 48.6,
+   "doc": "כללים לכל היצורים (48.6 פיקסלים למטר ב-900p)",
+   "impl": false
+  },
+  "read_min_px": {
+   "value": 10,
+   "doc": "כללים לכל היצורים (10 פיקסלים לפחות)",
+   "impl": false
+  },
+  "silhouette": "a crooked tube of 21 muscle rings, thick at the round sucker and tapering to a whip tail, read as a C; six dorsal sacs light one by one as it drinks, so its fullness reads from across the room",
+  "original": "not a worm, slug or tick: a creature of spilled mana that soaked into the lab's floor conduits; its only bright parts are the mana it stole and the ring of pale teeth",
+  "palette": {
+   "skin": "#4a2635",
+   "skin_light": "#6a3646",
+   "belly": "#8c5a5c",
+   "crease": "#2a1620",
+   "lip": "#a65a64",
+   "teeth": "#d8c6a6",
+   "throat": "#160a12",
+   "mana_sac": "#5b8cff",
+   "mana_glow": "#bbccff"
+  },
+  "palette_roles": {
+   "skin": "wet dorsal skin, shaded",
+   "skin_light": "lit ring bevels",
+   "belly": "the paler underside",
+   "crease": "the grooves between rings",
+   "lip": "the sucker's rim",
+   "teeth": "12 bone teeth around the throat",
+   "throat": "the deep throat",
+   "mana_sac": "a dorsal sac holding drained mana (the HUD's mana colour hud.mana_hex: it IS the player's mana)",
+   "mana_glow": "the lit core of a full sac and the drain stream (accent)"
+  },
+  "matter_keys": [
+   "skin",
+   "skin_light",
+   "belly",
+   "crease",
+   "lip",
+   "teeth",
+   "throat"
+  ],
+  "accent_keys": [
+   "mana_glow"
+  ],
+  "accent_cover": {
+   "value": 0.09,
+   "doc": "הבסטיארי הקסום: עלוקת מאנה (docs/bestiary/mana_leech.md 1) (6 sacs + the throat dot at full; 0.03 when empty, plus the 12 teeth)",
+   "impl": true
+  },
+  "accent_lstar_min": {
+   "value": 82,
+   "doc": "הבסטיארי הקסום: עלוקת מאנה (docs/bestiary/mana_leech.md 1) (bible 1.3: a dark creature carries a bright accent)",
+   "impl": true
+  },
+  "matter_chroma_max": {
+   "value": 35,
+   "doc": "הבסטיארי הקסום: עלוקת מאנה (docs/bestiary/mana_leech.md 1) (only magic is saturated)",
+   "impl": true
+  },
+  "reserved_de_min": {
+   "value": 9.5,
+   "doc": "הבסטיארי הקסום: עלוקת מאנה (docs/bestiary/mana_leech.md 1) (CIEDE2000 from every school colour and the Ward)",
+   "impl": true
+  },
+  "matter_de_min": {
+   "value": 6.0,
+   "doc": "הבסטיארי הקסום: עלוקת מאנה (docs/bestiary/mana_leech.md 1) (CIEDE2000: matter never reads as a school colour or the Ward)",
+   "impl": true
+  },
+  "sac_mana": {
+   "value": 5,
+   "doc": "הבסטיארי הקסום: עלוקת מאנה (docs/bestiary/mana_leech.md 1) (one sac lights per 5 mana drained; 6 sacs = 30 = sated)",
+   "impl": true
+  },
+  "swell_max": {
+   "value": 1.35,
+   "doc": "הבסטיארי הקסום: עלוקת מאנה (docs/bestiary/mana_leech.md 1) (girth scale when all six sacs are full)",
+   "impl": true
+  }
+ },
+ "body": {
+  "inside": "never hollow: a 2-cell wet skin over ringed muscle, a cartilage hoop in every ring, and down the middle a gut canal of drained mana (a glowing liquid that spurts and evaporates when cut); the sucker is muscle round a toothed throat",
+  "mass_kg": {
+   "value": 0.7,
+   "doc": "הבסטיארי הקסום / יצורים (encounters.json mass)",
+   "impl": false
+  },
+  "parts": {
+   "sucker": {
+    "mass_kg": {
+     "value": 0.12,
+     "doc": "הבסטיארי הקסום: עלוקת מאנה (docs/bestiary/mana_leech.md 2)",
+     "impl": true
+    },
+    "matter": "lip muscle, 12 bone teeth, throat",
+    "joint": {
+     "type": "hinge",
+     "parent": "ring_03",
+     "axis": "z",
+     "limit_rad": {
+      "value": 0.7,
+      "doc": "הבסטיארי הקסום: עלוקת מאנה (docs/bestiary/mana_leech.md 2)",
+      "impl": true
+     },
+     "kp": {
+      "value": 30,
+      "doc": "הבסטיארי הקסום: עלוקת מאנה (docs/bestiary/mana_leech.md 2)",
+      "impl": true
+     },
+     "kd": {
+      "value": 1.2,
+      "doc": "הבסטיארי הקסום: עלוקת מאנה (docs/bestiary/mana_leech.md 2)",
+      "impl": true
+     }
+    },
+    "sever": "comes off with the front group (a cut through ring_02/03)"
+   },
+   "front (ring_00-02)": {
+    "mass_kg": {
+     "value": 0.1,
+     "doc": "הבסטיארי הקסום: עלוקת מאנה (docs/bestiary/mana_leech.md 2)",
+     "impl": true
+    },
+    "matter": "muscle, cartilage, mana gut",
+    "joint": {
+     "type": "hinge",
+     "parent": "ring_03",
+     "axis": "z",
+     "limit_rad": {
+      "value": 0.6,
+      "doc": "הבסטיארי הקסום: עלוקת מאנה (docs/bestiary/mana_leech.md 2)",
+      "impl": true
+     },
+     "kp": {
+      "value": 30,
+      "doc": "הבסטיארי הקסום: עלוקת מאנה (docs/bestiary/mana_leech.md 2)",
+      "impl": true
+     },
+     "kd": {
+      "value": 1.2,
+      "doc": "הבסטיארי הקסום: עלוקת מאנה (docs/bestiary/mana_leech.md 2)",
+      "impl": true
+     }
+    },
+    "sever": "one cut through the girth (soft body: one stage, DESIGN's two-stage rule is for wizards)"
+   },
+   "mid groups (ring_03-08)": {
+    "mass_kg": {
+     "value": 0.2,
+     "doc": "הבסטיארי הקסום: עלוקת מאנה (docs/bestiary/mana_leech.md 2)",
+     "impl": true
+    },
+    "matter": "muscle, cartilage, mana gut",
+    "joint": {
+     "type": "hinge",
+     "parent": "ring_09",
+     "axis": "z then y, alternating",
+     "limit_rad": {
+      "value": 0.6,
+      "doc": "הבסטיארי הקסום: עלוקת מאנה (docs/bestiary/mana_leech.md 2)",
+      "impl": true
+     },
+     "kp": {
+      "value": 30,
+      "doc": "הבסטיארי הקסום: עלוקת מאנה (docs/bestiary/mana_leech.md 2)",
+      "impl": true
+     },
+     "kd": {
+      "value": 1.2,
+      "doc": "הבסטיארי הקסום: עלוקת מאנה (docs/bestiary/mana_leech.md 2)",
+      "impl": true
+     }
+    },
+    "sever": "one cut; a front piece of 3+ groups lives on (below)"
+   },
+   "root (ring_09-11)": {
+    "mass_kg": {
+     "value": 0.1,
+     "doc": "הבסטיארי הקסום: עלוקת מאנה (docs/bestiary/mana_leech.md 2)",
+     "impl": true
+    },
+    "matter": "muscle, cartilage, mana gut",
+    "joint": null,
+    "sever": "cut here = cut in two"
+   },
+   "tail groups (ring_12-20)": {
+    "mass_kg": {
+     "value": 0.18,
+     "doc": "הבסטיארי הקסום: עלוקת מאנה (docs/bestiary/mana_leech.md 2)",
+     "impl": true
+    },
+    "matter": "muscle, thin gut",
+    "joint": {
+     "type": "hinge",
+     "parent": "ring_09",
+     "axis": "z then y, alternating",
+     "limit_rad": {
+      "value": 0.6,
+      "doc": "הבסטיארי הקסום: עלוקת מאנה (docs/bestiary/mana_leech.md 2)",
+      "impl": true
+     },
+     "kp": {
+      "value": 24,
+      "doc": "הבסטיארי הקסום: עלוקת מאנה (docs/bestiary/mana_leech.md 2)",
+      "impl": true
+     },
+     "kd": {
+      "value": 1.0,
+      "doc": "הבסטיארי הקסום: עלוקת מאנה (docs/bestiary/mana_leech.md 2)",
+      "impl": true
+     }
+    },
+    "sever": "one cut; the tail piece writhes and dies"
+   }
+  },
+  "split_front_groups_min": {
+   "value": 3,
+   "doc": "הבסטיארי הקסום: עלוקת מאנה (docs/bestiary/mana_leech.md 2) (a front piece with the sucker and 3+ groups lives on at half drain)",
+   "impl": true
+  },
+  "split_front_life_s": {
+   "value": 12,
+   "doc": "הבסטיארי הקסום: עלוקת מאנה (docs/bestiary/mana_leech.md 2) (then it bleeds out its mana and dies)",
+   "impl": true
+  },
+  "wear": {
+   "rule": "dies at 40% of its cells lost (existing), at any cut in two that leaves no front piece of 3+ groups, or at 0 mana-gut cells. Every hit chips as usual; a soft body takes x1.0.",
+   "cells_lost_dead": {
+    "value": 0.4,
+    "doc": "הבסטיארי הקסום / יצורים (creature_ai.gd: losing more than 40% of its voxels)",
+    "impl": false
+   }
+  },
+  "poise": {
+   "rule": "0.7 kg: any spell throws it (dv = 2 J / 0.7 is far over 5 m/s; capped by knockback.part_dv_max 12 m/s). A latched leech stays on until the push on it passes latch_break_Ns.",
+   "latch_break_Ns": {
+    "value": 4.0,
+    "doc": "הבסטיארי הקסום: עלוקת מאנה (docs/bestiary/mana_leech.md 2) (the suction's hold: a hit of 4 N s or more on the leech itself tears it off the arm)",
+    "impl": true
+   }
+  },
+  "refund": {
+   "text": "the mana in its sacs is the victim's: killed within refund_window_s of detaching, or while latched, the sacs burst and the mana flies as motes to the wand of the nearest wizard within refund_radius_m (any wizard: in PvP you can steal a foe's drained mana)",
+   "share": {
+    "value": 1.0,
+    "doc": "הבסטיארי הקסום: עלוקת מאנה (docs/bestiary/mana_leech.md 2)",
+    "impl": true
+   },
+   "refund_radius_m": {
+    "value": 6.0,
+    "doc": "הבסטיארי הקסום: עלוקת מאנה (docs/bestiary/mana_leech.md 2)",
+    "impl": true
+   },
+   "refund_window_s": {
+    "value": 8.0,
+    "doc": "הבסטיארי הקסום: עלוקת מאנה (docs/bestiary/mana_leech.md 2)",
+    "impl": true
+   },
+   "mote_speed_mps": {
+    "value": 5.0,
+    "doc": "הבסטיארי הקסום: עלוקת מאנה (docs/bestiary/mana_leech.md 2)",
+    "impl": true
+   }
+  },
+  "remains": {
+   "burned": "a black curled husk (one light Breakable), smoke for 1.5 s",
+   "frozen": "frosted rings that shatter into ring chunks (real pieces, capped)",
+   "cut": "two limp strips, mana spill that evaporates in 2 s with motes",
+   "crushed (Ward)": "a flat smear decal (20 s) and the toothed sucker ring",
+   "arcane / drained": "a deflated grey skin",
+   "in the trials": "the sucker ring flies to the wizard's book (the bestiary page)"
+  }
+ },
+ "locomotion": {
+  "inchworm": {
+   "speed_mps": {
+    "value": 1.2,
+    "doc": "הבסטיארי הקסום: עלוקת מאנה (docs/bestiary/mana_leech.md 3)",
+    "impl": true
+   },
+   "cycle_s": {
+    "value": 0.5,
+    "doc": "הבסטיארי הקסום: עלוקת מאנה (docs/bestiary/mana_leech.md 3)",
+    "impl": true
+   },
+   "how": "tail anchors (friction 1.2), the body arches 0.12 m, the sucker reaches 0.25 m and anchors, the tail is pulled in: real friction switching on the end groups while the PD rig drives the arch"
+  },
+  "lunge_crawl": {
+   "speed_mps": {
+    "value": 2.4,
+    "doc": "הבסטיארי הקסום / יצורים (encounters.json speed)",
+    "impl": false
+   },
+   "cycle_s": {
+    "value": 0.25,
+    "doc": "הבסטיארי הקסום: עלוקת מאנה (docs/bestiary/mana_leech.md 3)",
+    "impl": true
+   },
+   "how": "short 0.6 m hop-lunges along the floor when it has a target, sucker first"
+  },
+  "climb": {
+   "speed_mps": {
+    "value": 0.6,
+    "doc": "הבסטיארי הקסום: עלוקת מאנה (docs/bestiary/mana_leech.md 3)",
+    "impl": true
+   },
+   "cycle_s": {
+    "value": 0.7,
+    "doc": "הבסטיארי הקסום: עלוקת מאנה (docs/bestiary/mana_leech.md 3)",
+    "impl": true
+   },
+   "how": "the inchworm on walls and ceilings, holding by suction (a 9.81 m/s2 hold while a group is anchored)"
+  },
+  "leap": {
+   "speed_mps": {
+    "value": 4.5,
+    "doc": "הבסטיארי הקסום: עלוקת מאנה (docs/bestiary/mana_leech.md 4)",
+    "impl": true
+   },
+   "cycle_s": {
+    "value": 0.5,
+    "doc": "הבסטיארי הקסום: עלוקת מאנה (docs/bestiary/mana_leech.md 4)",
+    "impl": true
+   },
+   "how": "ballistic from a coil (A1); body straight as a spear in flight"
+  }
+ },
+ "animations": {
+  "idle": {
+   "keys_s": {
+    "value": [
+     0.0,
+     0.6,
+     1.25
+    ],
+    "doc": "הבסטיארי הקסום: עלוקת מאנה (docs/bestiary/mana_leech.md 3)",
+    "impl": true
+   },
+   "blend_in_s": {
+    "value": 0.2,
+    "doc": "הבסטיארי הקסום: עלוקת מאנה (docs/bestiary/mana_leech.md 3)",
+    "impl": true
+   },
+   "drive": "keyed + procedural",
+   "what": "three variants, seeded: probe (front 3 groups rise and sway, sucker opens and shuts at 0.8 Hz), curl (a still C, a breathing pulse runs down the rings), taste (turns the sucker toward the nearest mana source in three jerks)"
+  },
+  "locomotion": {
+   "keys_s": {
+    "value": [
+     0.0,
+     0.125,
+     0.25,
+     0.375
+    ],
+    "doc": "הבסטיארי הקסום: עלוקת מאנה (docs/bestiary/mana_leech.md 3)",
+    "impl": true
+   },
+   "blend_in_s": {
+    "value": 0.1,
+    "doc": "הבסטיארי הקסום: עלוקת מאנה (docs/bestiary/mana_leech.md 3)",
+    "impl": true
+   },
+   "drive": "physics (friction switching) + PD arch",
+   "what": "the inchworm arch rolling front to back; lunge-crawl a quicker shallower arch; climbing the same on walls"
+  },
+  "turn": {
+   "keys_s": {
+    "value": [
+     0.0,
+     0.15
+    ],
+    "doc": "הבסטיארי הקסום: עלוקת מאנה (docs/bestiary/mana_leech.md 3)",
+    "impl": true
+   },
+   "blend_in_s": {
+    "value": 0.1,
+    "doc": "הבסטיארי הקסום: עלוקת מאנה (docs/bestiary/mana_leech.md 3)",
+    "impl": true
+   },
+   "drive": "procedural",
+   "what": "the sucker leads, the bend runs down the body like a wave; up to 4 rad/s on the floor"
+  },
+  "alert": {
+   "keys_s": {
+    "value": [
+     0.0,
+     0.1,
+     0.3
+    ],
+    "doc": "הבסטיארי הקסום: עלוקת מאנה (docs/bestiary/mana_leech.md 3)",
+    "impl": true
+   },
+   "blend_in_s": {
+    "value": 0.08,
+    "doc": "הבסטיארי הקסום: עלוקת מאנה (docs/bestiary/mana_leech.md 3)",
+    "impl": true
+   },
+   "drive": "keyed",
+   "what": "rears 0.15 m, the 12 teeth splay, a 0.3 s freeze with the throat facing the wizard"
+  },
+  "attack_anticipation": {
+   "keys_s": {
+    "value": [
+     0.0,
+     0.2,
+     0.5
+    ],
+    "doc": "הבסטיארי הקסום: עלוקת מאנה (docs/bestiary/mana_leech.md 4)",
+    "impl": true
+   },
+   "blend_in_s": {
+    "value": 0.05,
+    "doc": "הבסטיארי הקסום: עלוקת מאנה (docs/bestiary/mana_leech.md 4)",
+    "impl": true
+   },
+   "drive": "keyed",
+   "what": "A1 coil: the body winds into a tight S, the tail presses the floor, the sucker opens on the blue throat dot"
+  },
+  "attack_active": {
+   "keys_s": {
+    "value": [
+     0.0,
+     0.1
+    ],
+    "doc": "הבסטיארי הקסום: עלוקת מאנה (docs/bestiary/mana_leech.md 4)",
+    "impl": true
+   },
+   "blend_in_s": {
+    "value": 0.0,
+    "doc": "הבסטיארי הקסום: עלוקת מאנה (docs/bestiary/mana_leech.md 4)",
+    "impl": true
+   },
+   "drive": "physics (ballistic) + keyed spear pose",
+   "what": "straight as a spear, sucker first; on contact the wrap pose takes over"
+  },
+  "attack_recovery": {
+   "keys_s": {
+    "value": [
+     0.0,
+     0.4,
+     0.6
+    ],
+    "doc": "הבסטיארי הקסום: עלוקת מאנה (docs/bestiary/mana_leech.md 4)",
+    "impl": true
+   },
+   "blend_in_s": {
+    "value": 0.05,
+    "doc": "הבסטיארי הקסום: עלוקת מאנה (docs/bestiary/mana_leech.md 4)",
+    "impl": true
+   },
+   "drive": "physics + keyed",
+   "what": "a miss: it lands, flops 0.4 s, rights itself 0.2 s"
+  },
+  "latched": {
+   "keys_s": {
+    "value": [
+     0.0,
+     0.25,
+     0.5
+    ],
+    "doc": "הבסטיארי הקסום: עלוקת מאנה (docs/bestiary/mana_leech.md 5)",
+    "impl": true
+   },
+   "blend_in_s": {
+    "value": 0.12,
+    "doc": "הבסטיארי הקסום: עלוקת מאנה (docs/bestiary/mana_leech.md 5)",
+    "impl": true
+   },
+   "drive": "wrap IK + procedural",
+   "what": "the body wraps 270 degrees round the forearm (each hinge solves to the arm's cylinder), a swallowing wave runs front to back at 2 Hz, a sac lights every 5 mana with a glassy tick"
+  },
+  "sated": {
+   "keys_s": {
+    "value": [
+     0.0,
+     0.3
+    ],
+    "doc": "הבסטיארי הקסום: עלוקת מאנה (docs/bestiary/mana_leech.md 5)",
+    "impl": true
+   },
+   "blend_in_s": {
+    "value": 0.2,
+    "doc": "הבסטיארי הקסום: עלוקת מאנה (docs/bestiary/mana_leech.md 5)",
+    "impl": true
+   },
+   "drive": "keyed + procedural",
+   "what": "swollen x1.35, it lets go, drops and crawls away at half speed, sacs sloshing"
+  },
+  "hurt_flinch": {
+   "keys_s": {
+    "value": [
+     0.0,
+     0.08,
+     0.2
+    ],
+    "doc": "הבסטיארי הקסום: עלוקת מאנה (docs/bestiary/mana_leech.md 3)",
+    "impl": true
+   },
+   "blend_in_s": {
+    "value": 0.0,
+    "doc": "הבסטיארי הקסום: עלוקת מאנה (docs/bestiary/mana_leech.md 3)",
+    "impl": true
+   },
+   "drive": "physics + keyed",
+   "what": "the struck group contracts and the bend travels away from the hit side; the impulse throws it (it is 0.7 kg)"
+  },
+  "stagger": {
+   "keys_s": {
+    "value": [
+     0.0,
+     0.3,
+     0.6
+    ],
+    "doc": "הבסטיארי הקסום: עלוקת מאנה (docs/bestiary/mana_leech.md 3)",
+    "impl": true
+   },
+   "blend_in_s": {
+    "value": 0.0,
+    "doc": "הבסטיארי הקסום: עלוקת מאנה (docs/bestiary/mana_leech.md 3)",
+    "impl": true
+   },
+   "drive": "procedural writhe",
+   "what": "writhes in place 0.6 s, no attack"
+  },
+  "knockdown_getup": {
+   "keys_s": {
+    "value": [
+     0.0,
+     0.8,
+     1.2
+    ],
+    "doc": "הבסטיארי הקסום: עלוקת מאנה (docs/bestiary/mana_leech.md 3)",
+    "impl": true
+   },
+   "blend_in_s": {
+    "value": 0.0,
+    "doc": "הבסטיארי הקסום: עלוקת מאנה (docs/bestiary/mana_leech.md 3)",
+    "impl": true
+   },
+   "drive": "physics + righting torque",
+   "what": "flipped belly up, wriggles 0.8-1.2 s and flips with a righting torque"
+  },
+  "death": {
+   "keys_s": {
+    "value": [
+     0.0,
+     0.3,
+     1.2,
+     2.0
+    ],
+    "doc": "הבסטיארי הקסום: עלוקת מאנה (docs/bestiary/mana_leech.md 3)",
+    "impl": true
+   },
+   "blend_in_s": {
+    "value": 0.0,
+    "doc": "הבסטיארי הקסום: עלוקת מאנה (docs/bestiary/mana_leech.md 3)",
+    "impl": true
+   },
+   "drive": "physics + keyed by cause",
+   "what": "burned: curls into a tight spiral and blackens over 1.2 s, smoking; frozen: stops mid-pose, frost runs front to back in 0.3 s, shatters on the next blow or a fall over 1 m; cut: the halves writhe out of phase, slowing over 2 s; crushed by a Ward: flattens 60% in 0.1 s and spurts mana; arcane: the sacs drain in 0.5 s and it deflates"
+  }
+ },
+ "anim": {
+  "slack_kp": {
+   "value": 6,
+   "doc": "הבסטיארי הקסום: עלוקת מאנה (docs/bestiary/mana_leech.md 3) (rig strength while a hit reaction plays)",
+   "impl": true
+  },
+  "slack_s": {
+   "value": 0.25,
+   "doc": "הבסטיארי הקסום: עלוקת מאנה (docs/bestiary/mana_leech.md 3)",
+   "impl": true
+  },
+  "righting_nm": {
+   "value": 0.6,
+   "doc": "הבסטיארי הקסום: עלוקת מאנה (docs/bestiary/mana_leech.md 3)",
+   "impl": true
+  }
+ },
+ "attacks": {
+  "leap_latch": {
+   "title": "Leap and latch",
+   "telegraph_s": {
+    "value": 0.5,
+    "doc": "הבסטיארי הקסום: עלוקת מאנה (docs/bestiary/mana_leech.md 4)",
+    "impl": true
+   },
+   "tell": "the coil: a tight S, tail pressed down, the sucker opens on the blue throat dot turned at the wand arm; a rising wet squeak",
+   "range_m": {
+    "value": [
+     1.2,
+     3.7
+    ],
+    "doc": "הבסטיארי הקסום / יצורים (encounters.json reach 3.7)",
+    "impl": true
+   },
+   "area": "one wand forearm or hand, aimed where it was at the start of the coil plus 0.15 s of its motion",
+   "active_s": {
+    "value": 0.8,
+    "doc": "הבסטיארי הקסום: עלוקת מאנה (docs/bestiary/mana_leech.md 4) (the longest flight)",
+    "impl": true
+   },
+   "recover_s": {
+    "value": 0.6,
+    "doc": "הבסטיארי הקסום: עלוקת מאנה (docs/bestiary/mana_leech.md 4)",
+    "impl": true
+   },
+   "cooldown_s": {
+    "value": 2.6,
+    "doc": "הבסטיארי הקסום / יצורים (encounters.json interval)",
+    "impl": true
+   },
+   "hit": {
+    "kind": "stab",
+    "mass_kg": {
+     "value": 0.7,
+     "doc": "הבסטיארי הקסום: עלוקת מאנה (docs/bestiary/mana_leech.md 4)",
+     "impl": true
+    },
+    "speed_mps": {
+     "value": 4.5,
+     "doc": "הבסטיארי הקסום: עלוקת מאנה (docs/bestiary/mana_leech.md 4)",
+     "impl": true
+    },
+    "can_sever": false,
+    "extra": "12 tooth points, 0.5 cm deep"
+   },
+   "push": {
+    "kind": "point",
+    "J_Ns": {
+     "value": 3.15,
+     "doc": "הבסטיארי הקסום: עלוקת מאנה (docs/bestiary/mana_leech.md 4)",
+     "impl": true
+    },
+    "dv_mps": {
+     "value": 0.11,
+     "doc": "הבסטיארי הקסום: עלוקת מאנה (docs/bestiary/mana_leech.md 4) (dv = gain_hit x J / 59.3 kg)",
+     "impl": true
+    },
+    "tier": "rock"
+   },
+   "lead_s": {
+    "value": 0.15,
+    "doc": "הבסטיארי הקסום: עלוקת מאנה (docs/bestiary/mana_leech.md 4)",
+    "impl": true
+   },
+   "voxels": "a ring of 12 tooth pits on the sleeve first (cloth holes), then 1-4 skin voxels; a bite-ring wound, never through to bone",
+   "effect": "pins to the forearm (PinJoint3D at the hit point) and goes to the latched state (A2); the arm flinches: a 0.015 screen-height tremor on a line in progress for 0.2 s",
+   "dodge": "a 1 m sidestep, or moving or lowering the wand arm during the coil (the aim is locked at its start); a Ward in front (it splats on the pane and drops stunned 1.0 s; Ward cost 6); any Burst during the coil throws it",
+   "draw_then_aim": "it prefers a wizard holding a charged orb (mana waiting in the air); the leap never reads a glyph, only the arm's position at the coil's start"
+  },
+  "drain": {
+   "title": "Drain (latched)",
+   "telegraph_s": {
+    "value": 0.5,
+    "doc": "הבסטיארי הקסום: עלוקת מאנה (docs/bestiary/mana_leech.md 4) (it is the end of A1's telegraph: drain starts only after a latch)",
+    "impl": true
+   },
+   "tell": "a pulsing stream of mana motes runs from the wand tip into the sucker; sacs light one by one",
+   "range_m": {
+    "value": [
+     0.0,
+     0.0
+    ],
+    "doc": "הבסטיארי הקסום: עלוקת מאנה (docs/bestiary/mana_leech.md 4)",
+    "impl": true
+   },
+   "area": "the wizard it holds",
+   "active_s": {
+    "value": 10.0,
+    "doc": "הבסטיארי הקסום: עלוקת מאנה (docs/bestiary/mana_leech.md 4) (until 30 mana are drunk: 10 s at 3/s)",
+    "impl": true
+   },
+   "recover_s": {
+    "value": 0.0,
+    "doc": "הבסטיארי הקסום: עלוקת מאנה (docs/bestiary/mana_leech.md 4)",
+    "impl": true
+   },
+   "cooldown_s": {
+    "value": 0.0,
+    "doc": "הבסטיארי הקסום: עלוקת מאנה (docs/bestiary/mana_leech.md 4)",
+    "impl": true
+   },
+   "hit": {
+    "kind": "none"
+   },
+   "push": {
+    "kind": "none",
+    "tier": "none"
+   },
+   "drain_mana_per_s": {
+    "value": 3.0,
+    "doc": "הבסטיארי הקסום / יצורים (שואבת 3 מאנה בשנייה)",
+    "impl": false
+   },
+   "drain_focus_per_s": {
+    "value": 5.0,
+    "doc": "הבסטיארי הקסום: עלוקת מאנה (docs/bestiary/mana_leech.md 4) (when his mana is empty it drinks focus instead)",
+    "impl": true
+   },
+   "accuracy_mul": {
+    "value": 0.8,
+    "doc": "הבסטיארי הקסום / יצורים (20% פחות דיוק)",
+    "impl": false
+   },
+   "line_wobble": {
+    "value": [
+     2.0,
+     0.008
+    ],
+    "doc": "הבסטיארי הקסום: עלוקת מאנה (docs/bestiary/mana_leech.md 4) (Hz, screen heights: the pulse drags a line being drawn)",
+    "impl": true
+   },
+   "sated_mana": {
+    "value": 30,
+    "doc": "הבסטיארי הקסום: עלוקת מאנה (docs/bestiary/mana_leech.md 4)",
+    "impl": true
+   },
+   "voxels": "none while it drinks (the bite was the harm)",
+   "effect": "-3 mana/s (then -5 focus/s), effective accuracy x0.8 (the cap: several leeches never pass it), the line wobbles with its pulse; at 30 mana it is sated, lets go and crawls away to digest (the refund window starts)",
+   "dodge": "swap hands (J: the shake throws it off within 0.2 s), raise the Ward with the free hand (the pane crushes it: dead), fire on it (it lets go and flees 3 s), any hit on it of 4 N s or more, a telekinesis grip",
+   "draw_then_aim": "a charged orb keeps waiting while it drinks; the accuracy penalty was already judged at release, so the orb is unharmed"
+  },
+  "ceiling_drop": {
+   "title": "Ceiling drop",
+   "telegraph_s": {
+    "value": 0.4,
+    "doc": "הבסטיארי הקסום: עלוקת מאנה (docs/bestiary/mana_leech.md 4)",
+    "impl": true
+   },
+   "tell": "it hangs by its tail from a ledge or ceiling, swinging; glowing mana drips fall and plink on the floor where it will land",
+   "range_m": {
+    "value": [
+     0.0,
+     1.0
+    ],
+    "doc": "הבסטיארי הקסום: עלוקת מאנה (docs/bestiary/mana_leech.md 4) (horizontal distance under it)",
+    "impl": true
+   },
+   "area": "head or shoulders of a wizard passing under, from up to 4 m",
+   "active_s": {
+    "value": 0.9,
+    "doc": "הבסטיארי הקסום: עלוקת מאנה (docs/bestiary/mana_leech.md 4)",
+    "impl": true
+   },
+   "recover_s": {
+    "value": 0.4,
+    "doc": "הבסטיארי הקסום: עלוקת מאנה (docs/bestiary/mana_leech.md 4)",
+    "impl": true
+   },
+   "cooldown_s": {
+    "value": 6.0,
+    "doc": "הבסטיארי הקסום: עלוקת מאנה (docs/bestiary/mana_leech.md 4)",
+    "impl": true
+   },
+   "hit": {
+    "kind": "stab",
+    "mass_kg": {
+     "value": 0.7,
+     "doc": "הבסטיארי הקסום: עלוקת מאנה (docs/bestiary/mana_leech.md 4)",
+     "impl": true
+    },
+    "speed_mps": {
+     "value": 6.2,
+     "doc": "הבסטיארי הקסום: עלוקת מאנה (docs/bestiary/mana_leech.md 4) (a 2 m fall)",
+     "impl": true
+    },
+    "can_sever": false
+   },
+   "push": {
+    "kind": "point",
+    "J_Ns": {
+     "value": 4.3,
+     "doc": "הבסטיארי הקסום: עלוקת מאנה (docs/bestiary/mana_leech.md 4)",
+     "impl": true
+    },
+    "dv_mps": {
+     "value": 0.15,
+     "doc": "הבסטיארי הקסום: עלוקת מאנה (docs/bestiary/mana_leech.md 4) (dv = gain_hit x J / 59.3 kg)",
+     "impl": true
+    },
+    "tier": "rock"
+   },
+   "voxels": "tooth pits in the hat or hood first, then 1-3 skin voxels",
+   "effect": "latches on the shoulder, then crawls down the arm to the wand forearm in 0.8 s (a visible second chance) and drains",
+   "dodge": "look up at the drip and step 1 m aside; swap hands or Ward while it crawls down",
+   "draw_then_aim": "none special"
+  },
+  "swarm_cling": {
+   "title": "Swarm cling (group)",
+   "telegraph_s": {
+    "value": 0.5,
+    "doc": "הבסטיארי הקסום: עלוקת מאנה (docs/bestiary/mana_leech.md 4) (each leech's own coil)",
+    "impl": true
+   },
+   "tell": "two or more coil at once from different sides",
+   "range_m": {
+    "value": [
+     1.2,
+     3.7
+    ],
+    "doc": "הבסטיארי הקסום: עלוקת מאנה (docs/bestiary/mana_leech.md 4)",
+    "impl": true
+   },
+   "area": "free limbs: wand forearm, wand upper arm, off arm, a shin (4 slots per wizard)",
+   "active_s": {
+    "value": 0.8,
+    "doc": "הבסטיארי הקסום: עלוקת מאנה (docs/bestiary/mana_leech.md 4)",
+    "impl": true
+   },
+   "recover_s": {
+    "value": 0.6,
+    "doc": "הבסטיארי הקסום: עלוקת מאנה (docs/bestiary/mana_leech.md 4)",
+    "impl": true
+   },
+   "cooldown_s": {
+    "value": 2.6,
+    "doc": "הבסטיארי הקסום: עלוקת מאנה (docs/bestiary/mana_leech.md 4)",
+    "impl": true
+   },
+   "hit": {
+    "kind": "stab",
+    "mass_kg": {
+     "value": 0.7,
+     "doc": "הבסטיארי הקסום: עלוקת מאנה (docs/bestiary/mana_leech.md 4)",
+     "impl": true
+    },
+    "speed_mps": {
+     "value": 4.5,
+     "doc": "הבסטיארי הקסום: עלוקת מאנה (docs/bestiary/mana_leech.md 4)",
+     "impl": true
+    },
+    "can_sever": false
+   },
+   "push": {
+    "kind": "point",
+    "J_Ns": {
+     "value": 3.15,
+     "doc": "הבסטיארי הקסום: עלוקת מאנה (docs/bestiary/mana_leech.md 4)",
+     "impl": true
+    },
+    "dv_mps": {
+     "value": 0.11,
+     "doc": "הבסטיארי הקסום: עלוקת מאנה (docs/bestiary/mana_leech.md 4) (dv = gain_hit x J / 59.3 kg)",
+     "impl": true
+    },
+    "tier": "rock"
+   },
+   "stagger_s": {
+    "value": 0.3,
+    "doc": "הבסטיארי הקסום: עלוקת מאנה (docs/bestiary/mana_leech.md 4) (the second leech leaps this long after the first)",
+    "impl": true
+   },
+   "drain_cap_per_s": {
+    "value": 9.0,
+    "doc": "הבסטיארי הקסום: עלוקת מאנה (docs/bestiary/mana_leech.md 4)",
+    "impl": true
+   },
+   "leg_slow_each": {
+    "value": 0.1,
+    "doc": "הבסטיארי הקסום: עלוקת מאנה (docs/bestiary/mana_leech.md 4)",
+    "impl": true
+   },
+   "leg_slow_cap": {
+    "value": 0.3,
+    "doc": "הבסטיארי הקסום: עלוקת מאנה (docs/bestiary/mana_leech.md 4)",
+    "impl": true
+   },
+   "voxels": "as A1 on each limb",
+   "effect": "drains stack to 9/s; the accuracy penalty stays at x0.8; each leech on a leg slows walking 10% (30% cap)",
+   "dodge": "a Nova or a Burst at the feet clears several; swapping hands throws off only the arm ones",
+   "draw_then_aim": "as A1"
+  }
+ },
+ "schools": {
+  "fire": {
+   "does": "burns x1.5 (crater 0.36); any fire contact on a latched leech makes it let go and flee 3 s; a burning leech writhes and dies at 40% cells; a sated one pops its sacs (refund)"
+  },
+  "water": {
+   "does": "slick: a latched leech hit by water slips off at a rock-tier push; pushed x1.75 (school factor); damage x0.5 (it likes water)"
+  },
+  "earth": {
+   "does": "a stone through its girth cuts it in two; a lodged stone of 0.1 kg or more halves its speed; grit pits it"
+  },
+  "air": {
+   "does": "pushed x2.5: thrown; a latched leech holds unless the gust on it passes 4 N s; it cannot leap through an air Wall"
+  },
+  "ice": {
+   "does": "frozen 4 s: a rigid curl that falls off the arm (a frozen sucker cannot hold) and shatters on a blunt hit or a 1 m fall"
+  },
+  "lightning": {
+   "does": "kills it (full of mana); on a latched leech 30% of the hit arcs into the host's forearm as a burn (do not zap your own arm)"
+  },
+  "telekinesis": {
+   "does": "grips it off the arm in 0.35 s; squeezing pops it (refund); thrown at a wizard it latches on him if it hits an arm"
+  },
+  "levitation": {
+   "does": "lifted off the floor it flails and cannot crawl or leap for 3 s"
+  },
+  "metal": {
+   "does": "blunt as earth; no magnetism (no metal in it)"
+  },
+  "psychic": {
+   "does": "flees 4 s; a latched one lets go (mental drives beasts off)"
+  },
+  "shadow": {
+   "does": "nothing special: it smells mana, not light (a chip only)"
+  },
+  "necromancy": {
+   "does": "a dead leech raised latches on the raiser's foes and its drained mana goes to the raiser"
+  },
+  "life": {
+   "does": "it swells sated at once (all six sacs) and drops off: a clean answer"
+  },
+  "blood": {
+   "does": "on a blood caster it drinks blood instead of mana (a bleed at the bite, 1 voxel/s); a bleeding wound within 2 m raises a wizard's priority"
+  },
+  "arcane": {
+   "does": "empties its sacs (the mana returns to the victim) and kills it"
+  },
+  "time": {
+   "does": "rewinds 2 s: drunk mana returns and the leech is put back where it was (often off the arm)"
+  },
+  "gravity": {
+   "does": "pulled down: a latched leech falls off (the pull beats suction) and is pinned 3 s"
+  },
+  "space": {
+   "does": "a portal moves it like any body; no special"
+  },
+  "alchemy": {
+   "does": "its flesh becomes the target material: glass shatters on the next hit, lead is too heavy to leap and falls off the arm"
+  },
+  "size": {
+   "does": "shrunk: half drain, half reach; grown x2: double drain, a big target"
+  },
+  "illusion": {
+   "does": "illusory doubles have no mana: leeches ignore them (it is not fooled)"
+  },
+  "sound": {
+   "does": "a sound wave detaches a latched leech and stuns it 1.5 s (a soft body rings)"
+  },
+  "nature": {
+   "does": "vines wrap and hold it 3 s"
+  },
+  "light": {
+   "does": "a chip only: it is blind"
+  },
+  "animation": {
+   "does": "an animated object strikes or carries it like any body; no special"
+  },
+  "beasts": {
+   "does": "summoned creatures fight it by their own AI; no special"
+  },
+  "chaos": {
+   "does": "acts as the rolled school"
+  },
+  "blades": {
+   "does": "one cut through the girth severs it; a latched leech cut on the arm: the blade goes on into the arm with what is left of its momentum"
+  }
+ },
+ "plain_matter": "a fall of 3 m or more stuns it 1 s; a thrown prop or a chunk with a push of 4 N s on it tears it off the arm; a thrown wizard landing on it crushes it.",
+ "ai": {
+  "states": {
+   "dormant": {
+    "enter": "spawned in a crack, a conduit or under a prop",
+    "exit": "a wizard with mana within 8 m"
+   },
+   "seek": {
+    "enter": "a target",
+    "exit": "in leap range and ready, or a ceiling route is shorter"
+   },
+   "climb": {
+    "enter": "a wall or ceiling route reaches the target's path with a drop spot",
+    "exit": "over the drop spot"
+   },
+   "coil": {
+    "enter": "range 1.2-3.7 m, cooldown over, a free latch slot",
+    "exit": "after the telegraph: leap"
+   },
+   "leap": {
+    "enter": "coil done",
+    "exit": "latched, or landed (miss)"
+   },
+   "latched": {
+    "enter": "contact with an arm or hand",
+    "exit": "sated, swapped off, crushed, burned, torn off"
+   },
+   "sated": {
+    "enter": "30 mana drunk",
+    "exit": "digested after 12 s (it is a normal leech again, sacs dark)"
+   },
+   "flee": {
+    "enter": "fire, psychic, a Ward splat",
+    "exit": "3-4 s"
+   },
+   "stunned": {
+    "enter": "knocked down, splat, sound",
+    "exit": "righting done"
+   },
+   "dead": {
+    "enter": "the wear rule, a crush, a cut",
+    "exit": "-"
+   }
+  },
+  "target": "score = mana / 100 + 0.6 if holding a charged orb + 0.3 if drawing + 0.3 if bleeding (blood casters) - distance / 10 - 1.0 behind fire; ties by wizard id. A latch slot must be free (4 per wizard).",
+  "spacing": "it closes to 1.2-3.7 m and coils; a miss sends it 0.6 s flopping, then it re-coils from where it landed",
+  "cover": "paths cost 0.7x next to cover props and walls (it hugs them); it climbs to ledges and drops; it never breaks props, it goes under them",
+  "group": "the first takes the wand forearm, the next take the other slots; coils are staggered 0.3 s so a single sidestep does not clear them all; sated ones crawl to the farthest dark corner",
+  "difficulty": {
+   "trials": {
+    "count": {
+     "value": [
+      2,
+      4
+     ],
+     "doc": "הבסטיארי הקסום: עלוקת מאנה (docs/bestiary/mana_leech.md 6)",
+     "impl": true
+    },
+    "telegraph_s": {
+     "value": 0.65,
+     "doc": "הבסטיארי הקסום / יצורים (encounters.json windup)",
+     "impl": false
+    },
+    "drain_per_s": {
+     "value": 3.0,
+     "doc": "הבסטיארי הקסום: עלוקת מאנה (docs/bestiary/mana_leech.md 6)",
+     "impl": true
+    },
+    "leap_mps": {
+     "value": 4.0,
+     "doc": "הבסטיארי הקסום: עלוקת מאנה (docs/bestiary/mana_leech.md 6)",
+     "impl": true
+    },
+    "cooldown_s": {
+     "value": 2.6,
+     "doc": "הבסטיארי הקסום: עלוקת מאנה (docs/bestiary/mana_leech.md 6)",
+     "impl": true
+    },
+    "ceiling_drops": false
+   },
+   "easy": {
+    "count": {
+     "value": [
+      2,
+      3
+     ],
+     "doc": "הבסטיארי הקסום: עלוקת מאנה (docs/bestiary/mana_leech.md 6)",
+     "impl": true
+    },
+    "telegraph_s": {
+     "value": 0.75,
+     "doc": "הבסטיארי הקסום: עלוקת מאנה (docs/bestiary/mana_leech.md 6)",
+     "impl": true
+    },
+    "drain_per_s": {
+     "value": 2.0,
+     "doc": "הבסטיארי הקסום: עלוקת מאנה (docs/bestiary/mana_leech.md 6)",
+     "impl": true
+    },
+    "leap_mps": {
+     "value": 4.0,
+     "doc": "הבסטיארי הקסום: עלוקת מאנה (docs/bestiary/mana_leech.md 6)",
+     "impl": true
+    },
+    "cooldown_s": {
+     "value": 3.2,
+     "doc": "הבסטיארי הקסום: עלוקת מאנה (docs/bestiary/mana_leech.md 6)",
+     "impl": true
+    },
+    "ceiling_drops": false
+   },
+   "normal": {
+    "count": {
+     "value": [
+      3,
+      5
+     ],
+     "doc": "הבסטיארי הקסום: עלוקת מאנה (docs/bestiary/mana_leech.md 6)",
+     "impl": true
+    },
+    "telegraph_s": {
+     "value": 0.55,
+     "doc": "הבסטיארי הקסום: עלוקת מאנה (docs/bestiary/mana_leech.md 6)",
+     "impl": true
+    },
+    "drain_per_s": {
+     "value": 3.0,
+     "doc": "הבסטיארי הקסום: עלוקת מאנה (docs/bestiary/mana_leech.md 6)",
+     "impl": true
+    },
+    "leap_mps": {
+     "value": 4.5,
+     "doc": "הבסטיארי הקסום: עלוקת מאנה (docs/bestiary/mana_leech.md 6)",
+     "impl": true
+    },
+    "cooldown_s": {
+     "value": 2.6,
+     "doc": "הבסטיארי הקסום: עלוקת מאנה (docs/bestiary/mana_leech.md 6)",
+     "impl": true
+    },
+    "ceiling_drops": true
+   },
+   "hard": {
+    "count": {
+     "value": [
+      4,
+      8
+     ],
+     "doc": "הבסטיארי הקסום: עלוקת מאנה (docs/bestiary/mana_leech.md 6)",
+     "impl": true
+    },
+    "telegraph_s": {
+     "value": 0.45,
+     "doc": "הבסטיארי הקסום: עלוקת מאנה (docs/bestiary/mana_leech.md 6)",
+     "impl": true
+    },
+    "drain_per_s": {
+     "value": 3.0,
+     "doc": "הבסטיארי הקסום: עלוקת מאנה (docs/bestiary/mana_leech.md 6)",
+     "impl": true
+    },
+    "leap_mps": {
+     "value": 5.0,
+     "doc": "הבסטיארי הקסום: עלוקת מאנה (docs/bestiary/mana_leech.md 6)",
+     "impl": true
+    },
+    "cooldown_s": {
+     "value": 2.0,
+     "doc": "הבסטיארי הקסום: עלוקת מאנה (docs/bestiary/mana_leech.md 6)",
+     "impl": true
+    },
+    "ceiling_drops": true
+   }
+  }
+ },
+ "appears": {
+  "trials": {
+   "text": "chapter 5, after the Raise lesson: a lab cellar with cracked mana conduits; 2 leeches, then 4 with a ceiling ledge. Lesson (the existing encounters.json line): change hands, raise your ward or burn the leech.",
+   "order": {
+    "value": 1,
+    "doc": "הבסטיארי הקסום: עלוקת מאנה (docs/bestiary/mana_leech.md 7) (first creature of chapter 5)",
+    "impl": true
+   }
+  },
+  "waves": {
+   "text": "from wave 2, packs of 3-6 that pour out of a gate's drain; on wave 5 and 10 they ride with the boss",
+   "first_wave": {
+    "value": 2,
+    "doc": "הבסטיארי הקסום: עלוקת מאנה (docs/bestiary/mana_leech.md 7)",
+    "impl": true
+   },
+   "pack": {
+    "value": [
+     3,
+     6
+    ],
+    "doc": "הבסטיארי הקסום: עלוקת מאנה (docs/bestiary/mana_leech.md 7)",
+    "impl": true
+   }
+  },
+  "deathmatch": {
+   "text": "the 60 s creature can be a leech nest: 4 leeches burst out of a cracked conduit near the arena's centre (one spawn event, 4 bodies in the cap); they go for the wizard with the most mana",
+   "nest": {
+    "value": 4,
+    "doc": "הבסטיארי הקסום: עלוקת מאנה (docs/bestiary/mana_leech.md 7)",
+    "impl": true
+   }
+  },
+  "summon": {
+   "text": "not in the launch summon list (moths, Foldlings, rune snake). If ever summoned: it latches only on the summoner's foes and the drained mana flows to the summoner; it vanishes when he falls; mental drives it off."
+  }
+ },
+ "sounds": {
+  "crawl": "wet suction pops, one per anchor (CC0 suction-cup and wet rubber recordings, dried and shortened)",
+  "coil": "a rising wet squeak over the telegraph (synth: filtered noise with a pitch glide), cut dry at the leap",
+  "leap": "a rubber snap",
+  "latch": "a sticky thup and a dry teeth click",
+  "drain_loop": "a low gulping pulse at 2 Hz; a small glassy tick as each sac lights",
+  "detach": "a suction pop",
+  "burn": "a short sizzle and a squeal (synth, non-human)",
+  "crush": "a wet squelch on the Ward's hum",
+  "death": "a deflating hiss; a sated death adds the mana motes' soft rising chime"
+ },
+ "vfx": {
+  "drain_stream": "a thin pulsing line of mana-blue motes from the wand tip into the sucker (everyone sees it)",
+  "sacs": "six dorsal sacs light one per 5 mana (mana_glow core)",
+  "coil": "the throat's blue dot brightens over the telegraph",
+  "ward_splat": "the leech flattens on the pane, a smear stays 0.5 s",
+  "mana_spill": "cut or burst: a spurt of glowing mana liquid that evaporates in 2 s into motes that fly to a wand",
+  "bite_wound": "a ring of tooth pits in sleeve and skin"
+ },
+ "tests": {
+  "suites": {
+   "test_leech_latch (gate)": [
+    "a leech leaps at a still wand arm: pinned within 0.05 m of the aim point",
+    "drain 3.0 +- 0.1 mana/s over 5 s",
+    "effective accuracy x0.8 with one and with three leeches (cap)",
+    "sated at 30: lets go within 0.2 s"
+   ],
+   "test_leech_breakfree (gate)": [
+    "swap hands throws it off within 0.2 s",
+    "a Ward raised by the free hand kills it",
+    "fire on it: detached and 2 m away within 3 s",
+    "a 4 N s hit on it detaches it, a 3 N s one does not"
+   ],
+   "test_leech_telegraph (gate)": [
+    "coil to leap >= 0.3 s on every difficulty",
+    "a 1 m sidestep started at the coil's first frame makes it miss",
+    "the aim point is the arm at the coil start + 0.15 s lead"
+   ],
+   "test_leech_physics (gate)": [
+    "a medium Burst throws it at least 2 m",
+    "every hit removes cells at the hit point",
+    "a cut through ring_05 leaves a live front piece and a dying tail",
+    "the bite takes cloth first, then skin voxels"
+   ],
+   "test_leech_refund (gate)": [
+    "killing a sated leech within 8 s puts 30 mana back on the nearest wand within 6 m in under 3 s"
+   ],
+   "test_leech_determinism (gate)": [
+    "two runs with one seed give the same leech positions hash at 120 Hz over 20 s"
+   ]
+  },
+  "shots": [
+   "the coil, foe camera at 12 m: the throat dot readable",
+   "latched on a forearm with 3 of 6 sacs lit and the drain stream",
+   "the Ward crush splat",
+   "a burned husk curling",
+   "a leech cut in two, the front piece crawling on",
+   "four leeches on one wizard (slots)"
+  ]
+ },
+ "forms": {
+  "bolt": "kills or throws it; aimed at a leech on your own arm it also hits the arm (lead it before it lands)",
+  "burst": "the tool: any Burst throws every leech in the cone, and one during a coil cancels the leap",
+  "beam": "sweeps crawling leeches; a fire Beam kills them in a line",
+  "wall": "it splats on a Wall and drops stunned 1 s; it crawls round or climbs over in 1.5 s",
+  "nova": "throws every leech within its radius, latched ones too (each is torn off by the push)",
+  "rune": "a crawling leech triggers runes; a ceiling dropper does not",
+  "raise": "a raised pillar blocks its path; it climbs it and drops from the top",
+  "imbue": "a fire imbue on your arm burns any leech that latches (it lets go at once)"
+ }
+}
