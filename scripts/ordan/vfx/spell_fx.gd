@@ -463,6 +463,19 @@ func _bolt_frame(k: int) -> void:
 			_lens = FxDistort.make(String(VfxData.school("air", "distort")), body_m * 0.7, 0.0, Color(0, 0, 0, 0), director.low_graphics)
 			add_child(_lens)
 		_solid_bolt()
+		if piece != null:
+			# (a thrown stone or shard is matter, not energy: its trail is a dull ribbon of dust or frost, its light a
+			# small glow; bible: matter shaded, energy glows. Never a hot streak along its path)
+			var SB := VfxData.dict("vfx.form.bolt.solid")
+			var te: Variant = (SB.get("trail_e", {}) as Dictionary).get(school)
+			if te != null:
+				for rb3: FxRibbon in _ribbons:
+					rb3.set_energy(float(te))
+			var tl: Variant = (SB.get("travel_light_k", {}) as Dictionary).get(school)
+			if tl != null and _light > 0:
+				director.lights.release(_light)
+				_light = director.lights.request("travel", pal.color(school, "light"), float(li.energy) * light_k * float(tl), float(li.range) * sqrt(float(tl)), from,
+					{"flicker_hz": float(li.flicker_hz), "flicker_amp": float(li.flicker_amp)})
 	if variant == "backfire":
 		return
 	if piece != null:
@@ -510,15 +523,30 @@ func _solid_bolt() -> void:
 	var core_k := 1.0 - float(B.flake_share) if school == "earth" else 1.0
 	sp.set_cast_cap(id, J)
 	var at := orb_pos()
-	var cubes := _solid_look(VoxelShape.body(school, body_m, "travel", VfxSeed.rng(id, "body", 0), pal))
+	var cubes := _solid_cubes(0)
 	piece = sp.spawn({"mat": String(mats[school]), "school": school, "form": "bolt", "cast": id, "pos": at, "vel": aim * speed,
 		"size_m": body_m, "thick_m": body_m * float((B.thick_k as Dictionary)[school]), "mass_kg": mass * core_k, "g": 0.0, "basis": _basis_fwd(aim), "leading": "point" if school == "ice" else "flat",
 		"caster": get_meta("caster_fighter") if has_meta("caster_fighter") else null, "cubes": cubes, "draw_fly": false, "owner_id": id, "on_contact": _on_bolt_piece})
 	impact_f = 1 << 30
 
 
-## A matter Bolt's missile reads as a block of stone, not a lit grate: its glowing seam core is turned down
-## (vfx.form.bolt.solid.seam_k per school) so its shaded blocks give it its volume.
+## A matter Bolt's missile as drawn in flight and as its piece (SolidDraw draws it once it has met something): earth's is a
+## rough stone (vfx.form.bolt.solid.stone: the Burst's thrown chunk, BurstFx.chunk_cubes: shaded blocks of the school's
+## stone, jittered, its corners knocked off, a dark stone inside and a thin low seam; never a lit grate of big cream cubes);
+## the others the school's travel body with its seam turned down (_solid_look). The same stone every step: a thrown stone
+## does not change its shape in the air (it tumbles: _continuous turns it).
+func _solid_cubes(step: int) -> Array:
+	var ST: Dictionary = VfxData.dict("vfx.form.bolt.solid").get("stone", {})
+	if school == "earth" and not ST.is_empty():
+		var n: Array = ST.cells
+		var v := body_m / float(ST.span_cells)
+		return BurstFx.chunk_cubes({"cells": n, "seed": VfxSeed.of(id, "stone"), "removed": []}, v, pal)
+	return _solid_look(VoxelShape.body(school, body_m, "travel", VfxSeed.rng(id, "body", step), pal))
+
+
+## A matter Bolt's missile reads as a block of stone, not a lit grate: its glowing seam core (the unbevelled emissive
+## cube showing in the gaps between the blocks) is turned down (vfx.form.bolt.solid.seam_k per school) and takes the
+## school's darkest shade, so the gaps read as dark cracks and the shaded blocks give it its volume.
 func _solid_look(cubes: Array) -> Array:
 	var k := float((VfxData.dict("vfx.form.bolt.solid").get("seam_k", {}) as Dictionary).get(school, 1.0))
 	if k >= 1.0:
@@ -526,6 +554,7 @@ func _solid_look(cubes: Array) -> Array:
 	for c: Array in cubes:
 		if float(c[3]) > 0.0 and float(c[4]) <= 0.0:
 			c[3] = float(c[3]) * k
+			c[2] = pal.color(school, "edge")
 	return cubes
 
 
@@ -562,8 +591,12 @@ func _on_bolt_piece(p: SolidPieces.Piece, info: Dictionary) -> void:
 	on_impact = keep
 	if body:
 		for q: Dictionary in parts:
-			if float(q.t0) == t and (q.node is VoxelEmitter or String(q.kind) == "hero"):
+			if float(q.t0) == t and (q.node is VoxelEmitter or String(q.kind) in ["hero", "spike"]):
 				ride(q.node, _ride_part)
+				if String(q.kind) == "spike":
+					# (ice's frost spikes grow out of HIM and go with him: a short bloom on the part, never a tree of ice
+					# left hanging where he stood once he is pushed away)
+					q.life = minf(float(q.life), float(VfxData.dict("vfx.form.bolt.solid").get("body_spike_s", q.life)))
 	if body:
 		director.body_hit(self, info.part, at, n)
 	if _body != null:
@@ -696,12 +729,18 @@ func _impact(at: Vector3, n: Vector3, scale_k: float) -> void:
 		if director.cues.cues.has(sc):
 			_cue(sc, at)
 	# The core flattens on the surface on frame I and the school's hero shape takes over (bible 4.1; never a round flash).
-	var hi := VoxelShape.new()
-	hi.name = "HeroImpact"
-	add_child(hi)
+	# (a matter Bolt on a body: the stone or shard itself is the impact; the school's hero shape is a share of it
+	# (vfx.form.bolt.solid.body_hero_k), none for stone: its glowing cracks on a robe read as lightning)
+	var hk := 1.0
+	if piece != null and surface == "body":
+		hk = float((VfxData.dict("vfx.form.bolt.solid").get("body_hero_k", {}) as Dictionary).get(school, 1.0))
 	var hb := _basis_up(n)
-	_part(hi, "hero", HeroFx.life(school, "impact") / FPS, {"beat": "impact", "at": at + n.normalized() * 0.01, "basis": hb, "k": hero_k * k,
-		"seed": VfxSeed.of(id, "hero_impact"), "up": hb.inverse() * Vector3.UP, "surface": surface})
+	if hk > 0.0:
+		var hi := VoxelShape.new()
+		hi.name = "HeroImpact"
+		add_child(hi)
+		_part(hi, "hero", HeroFx.life(school, "impact") / FPS, {"beat": "impact", "at": at + n.normalized() * 0.01, "basis": hb, "k": hero_k * k * hk,
+			"seed": VfxSeed.of(id, "hero_impact"), "up": hb.inverse() * Vector3.UP, "surface": surface})
 	if school2 != "":
 		var hi2 := VoxelShape.new()
 		add_child(hi2)
@@ -1140,9 +1179,7 @@ func _continuous(_dt: float, eye: Vector3) -> void:
 		var step := int(floorf(t * VfxData.f("vfx.texture_step_hz")))
 		if step != _last_step or _body.count == 0:
 			_last_step = step
-			var bc := VoxelShape.body(school, body_m, "travel", VfxSeed.rng(id, "body", step), pal)
-			if piece != null:
-				bc = _solid_look(bc)
+			var bc := VoxelShape.body(school, body_m, "travel", VfxSeed.rng(id, "body", step), pal) if piece == null else _solid_cubes(step)
 			if variant == "perfect":
 				bc.append_array(_pin_line(bc))
 			_body.set_cubes(bc)
@@ -1260,6 +1297,7 @@ func _animate_one(p: Dictionary) -> bool:
 			return dz.step(_dt)
 		"spike":
 			var s: VoxelShape = p.node
+			_ride_one(s, d)
 			var g := clampf(age / 0.2, 0.0, 1.0)
 			s.scale = Vector3(1.0, floorf(g * 6.0) / 6.0 + 0.001, 1.0)
 			s.set_fade(clampf((life - age) / 0.5, 0.0, 1.0), dim)

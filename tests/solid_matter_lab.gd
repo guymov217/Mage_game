@@ -156,6 +156,10 @@ func _end_moment() -> void:
 			n += 1
 			hit += int(q.hits > 0)
 		print("SOLID %s: pieces %d, struck %d, lodged on him %d, through %d" % [moments[mi].name, n, hit, ps.size(), int(solid.stats.get("through", 0))])
+		for q: SolidPieces.Piece in ps:
+			# (each piece left in him: its part, its length, how deep and which way its tail stands out in the part's frame)
+			var tail := (q.part.global_basis.inverse() * (q.basis * Vector3.BACK)).normalized() if is_instance_valid(q.part) else Vector3.ZERO
+			print("  LODGED %s %d in %s: %.3f m long, %.3f m deep, tail %s" % [q.mat, q.id, q.part.part_name if is_instance_valid(q.part) else "?", q.size_m, q.depth, tail.snapped(Vector3.ONE * 0.01)])
 	super._end_moment()
 
 

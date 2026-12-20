@@ -568,6 +568,10 @@ static func _water(a: float, p: Dictionary, pl: Dictionary, seed_: int, pal: Vfx
 	# an arc across the cone; it sags under gravity (the further out, the longer it has fallen); its leading row is the
 	# white crest for the front and the hold. In the tail it tears: the pieces fall, lie flat and drain away.
 	var r_front := minf(minf(fr, brk), float(p.get("sheet_max", INF)))
+	if float(p.get("sheet_max", INF)) < brk:
+		# (stopped short of a body: it never hangs there in a crest, it tears and falls from the moment it stops)
+		tail_at = minf(tail_at, reach_frame(float(p.sheet_max), p))
+		tear_u = clampf((a - tail_at) / float(W.tear_frames), 0.0, 1.0)
 	var r_back := maxf(v, r_front - float(W.sheet_k) * L)
 	if r_front > r_back:
 		var rows := int((r_front - r_back) / v)
@@ -969,8 +973,8 @@ static func fan_cubes(sc: String, a: float, p: Dictionary, pl: Dictionary, pal: 
 	if a >= life_f:
 		return out
 	var cool_f := float(fr.cool_s) * FPS
-	var cool := clampf(a / cool_f, 0.0, 1.0) if cool_f > 0.0 else 0.0
-	var e := float(fr.e) * (1.0 - cool)
+	var cool := clampf(a / cool_f + float(p.get("fan_cool0", 0.0)), 0.0, 1.0) if cool_f > 0.0 else 0.0
+	var e := float(fr.e) * (1.0 - cool) * float(p.get("fan_e_k", 1.0))
 	var segs := 1 + int(floorf(a / float(fr.seg_frames)))
 	var seg := float(fr.seg_m) * float(p.k)
 	var twig := float(fr.twig_m) * float(p.k)
@@ -1011,7 +1015,7 @@ static func fan_cubes(sc: String, a: float, p: Dictionary, pl: Dictionary, pal: 
 				var sv := vox(0)
 				var gk := 1.0 - since / float(fr.glint_frames)
 				for o: Vector3 in [Vector3.ZERO, Vector3.RIGHT, Vector3.LEFT, Vector3.FORWARD, Vector3.BACK, Vector3.UP]:
-					out.append(VoxelShape.cube(q + Vector3.UP * sv + o * sv, sv, pal.color(sc, "core"), float(fr.e_tip) * gk, 0.0))
+					out.append(VoxelShape.cube(q + Vector3.UP * sv + o * sv, sv, pal.color(sc, "core"), float(fr.e_tip) * gk * float(p.get("fan_e_k", 1.0)), 0.0))
 	return out
 
 
@@ -1147,6 +1151,11 @@ func _release() -> void:
 	P["solid"] = solid
 	if solid and school == "water":
 		P["sheet_max"] = _sheet_max()
+	if solid and school == "earth":
+		# (solid stone: the floor's cracks are dark from the start, never a hot seam lying on the floor like a slab)
+		var SE: Dictionary = dict("burst.solid").earth
+		P["fan_cool0"] = float(SE.fan_cool0)
+		P["fan_e_k"] = float(SE.fan_e_k)
 	fx._cue("release", tip)
 	_released = true
 	shape.transform = Transform3D(basis, tip)
@@ -1376,13 +1385,18 @@ func _spawn_pieces() -> void:
 			var sv := vox(maxi(0, int(_per_size(I.shard_vox, P)) - int(SI.get("vox_step", 0))))
 			var hv := int(_per_size(I.half_vox, P))
 			var lk := float(SI.get("len_k", 1.0))
+			# (the shards ease out to the plan's reach and hang there; with a wizard in the cone none of them reaches on
+			# past him further than burst.solid.ice.reach_past_m: one that misses him stops and drops beside him, never
+			# lands behind his back where, seen from the side, it reads as gone through him)
+			var cap_d := _reach_cap(float(SI.get("reach_past_m", INF)), float(SI.get("side_rad", 0.0)))
 			for sh: Dictionary in plan.shards:
 				var d := dir(float(sh.th), float(sh.ph))
 				var length := 2.0 * float(hv) * sv * float(I.aspect) * float(sh.len_k) * lk
-				var v0 := 2.0 * float(sh.D) / T
+				var dd := minf(float(sh.D), cap_d)
+				var v0 := 2.0 * dd / T
 				specs.append({"mat": "ice_shard", "size_m": length, "thick_m": float(hv) * sv, "w": length * pow(2.0 * float(hv) * sv, 2.0), "leading": "point",
-					"pos": tip, "vel": basis * d * v0, "basis": basis * SpellFx._basis_fwd(d), "drag": v0 / float(sh.D),
-					"g_after": float(sh.drop) / FPS, "g": -float(I.gravity), "cubes": shard_cubes(hv, sv, float(sh.len_k) * lk, 0.0, fx.pal)})
+					"pos": tip, "vel": basis * d * v0, "basis": basis * SpellFx._basis_fwd(d), "drag": v0 / dd,
+					"g_after": minf(float(sh.drop) / FPS, T + float(SI.get("hang_s", INF))), "g": -float(I.gravity), "cubes": shard_cubes(hv, sv, float(sh.len_k) * lk, 0.0, fx.pal)})
 		"water":
 			var W := dict("burst.water")
 			var B: Dictionary = S.water
@@ -1425,6 +1439,24 @@ func _spawn_pieces() -> void:
 		pieces.append(sp.spawn(o))
 
 
+## How far along the cone a piece may reach: the nearest wizard in the cone (within `side_rad` past its edge; not the
+## caster) plus `past` (m); INF with none.
+func _reach_cap(past: float, side_rad: float) -> float:
+	if past == INF:
+		return INF
+	var inv := basis.inverse()
+	var best := INF
+	var cw: Variant = fx.get_meta("caster_fighter") if fx.has_meta("caster_fighter") else null
+	for f: Fighter in SolidPieces.fighters():
+		if f == cw or f.torso == null or not is_instance_valid(f.torso):
+			continue
+		var q := inv * (f.torso.global_position - tip)
+		var along := -q.z
+		if along > 0.0 and absf(atan2(q.x, along)) < float(P.half) + side_rad:
+			best = minf(best, along + past)
+	return best
+
+
 ## A piece that would pass a wizard by a hair (burst.solid.near_miss: closer to his middle line than near_m, but not
 ## within hit_m of it) is turned onto him: from where the caster stands a stone that brushes past his silhouette reads as
 ## going through him, so it either strikes him or clearly misses. The rest keep their line.
@@ -1448,8 +1480,8 @@ func _true_aim(at: Vector3, vel: Vector3, caster: Fighter) -> Vector3:
 		var y := clampf(q.y, a.y, b.y)
 		var axis_pt := Vector3(c.x, y, c.z)
 		var miss := Vector3(q.x - axis_pt.x, 0.0, q.z - axis_pt.z).length()
-		if q.y < a.y or q.y > b.y + float(NM.hit_m):
-			continue
+		if q.y < a.y or q.y > b.y + float(NM.near_m):
+			continue   # (over his hat by a hair is a near miss too: it strikes the hat or his head)
 		if miss > float(NM.hit_m) and miss < float(NM.near_m):
 			var side := Vector3(q.x - axis_pt.x, 0.0, q.z - axis_pt.z).normalized()
 			var aim := axis_pt + side * float(NM.hit_m) * 0.5
@@ -1481,7 +1513,12 @@ func _on_piece(p: SolidPieces.Piece, info: Dictionary) -> void:
 			fx._cue("impact", at)
 			if fx.director.cues.cues.has("impact_body"):
 				fx._cue("impact_body", at)
+			var n0 := fx.parts.size()
 			fx._spawn(school + ".body", "burst_body", at, n, m * float(H.spawn_k), "")
+			if info.get("part") is VoxelPart:
+				# (what the matter throws off him rides the part it struck: never left hanging where he stood)
+				for qi in range(n0, fx.parts.size()):
+					fx.ride((fx.parts[qi] as Dictionary).node, info.part)
 		hits += 1
 		return
 	if bool(info.floor) and bool(info.first):
@@ -1613,7 +1650,10 @@ func _draw_shape(_age: float) -> bool:
 
 
 func _draw_fan(age: float) -> bool:
-	fan.set_cubes(fan_cubes(school, _a(), P, plan, fx.pal))
+	var fc := fan_cubes(school, _a(), P, plan, fx.pal)
+	if solid:
+		fc = cut_at_bodies(fc)   # (the floor's frost and cracks end at his feet: nothing creeps on out behind him)
+	fan.set_cubes(fc)
 	fan.set_fade(1.0, fx.dim)
 	return age < float((dict("burst." + school).fan as Dictionary).life_s)
 

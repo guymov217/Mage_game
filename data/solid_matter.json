@@ -467,6 +467,26 @@
    "value": 0.014,
    "doc": "החלטות על פיזיקה והרס: חומר של קסם הוא מוצק (a flying or loose piece whose middle is this near a living voxel of a wizard's part overlaps him even where his collider does not reach (a wound's crater, whose half-emptied cells are no longer solid): it is met and put out of him)",
    "impl": true
+  },
+  "loose.rest_voxel_m": {
+   "value": 0.03,
+   "doc": "החלטות על פיזיקה והרס: חומר של קסם הוא מוצק (rubble at rest whose middle is this near a living voxel of a wizard's part (his boot or sleeve drawn past the part's box came down on it) is under his body: it is put out of him and falls again, as when his collider covers it)",
+   "impl": true
+  },
+  "loose.wedged_contacts": {
+   "value": 10,
+   "doc": "החלטות על פיזיקה והרס: חומר של קסם הוא מוצק (a loose grain that has met a wizard more than this many times (wedged between his arm and his side, put out and met again every step) is ground to dust there and gone: no grain is ever left sitting inside him)",
+   "impl": true
+  },
+  "loose.wedged_max_m": {
+   "value": 0.1,
+   "doc": "החלטות על פיזיקה והרס: חומר של קסם הוא מוצק (only grit up to this size is ground away when wedged (loose.wedged_contacts); a bigger stone keeps being put out of him)",
+   "impl": true
+  },
+  "deflect.back_k": {
+   "value": 0.25,
+   "doc": "החלטות על פיזיקה והרס: חומר של קסם הוא מוצק (a piece that stops on a body or a wall never goes on along its travel: what is left of its speed along it is taken away and turned back by this share, so it drops beside or in front of him, never on past his back)",
+   "impl": true
   }
  },
  "schools": {

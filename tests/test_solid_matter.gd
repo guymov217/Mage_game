@@ -152,6 +152,8 @@ func test_pieces_never_pass_through_a_wizard_and_each_strikes_once() -> void:
 	var met := 0
 	var through := 0
 	var miss := []
+	var others := []
+	var excused := 0
 	var beyond := []
 	var multi := []
 	var outcomes := {}
@@ -162,13 +164,21 @@ func test_pieces_never_pass_through_a_wizard_and_each_strikes_once() -> void:
 		var sp := c.solid
 		var wt := _watcher(sp)
 		var body_hits := {}
-		var first := {}     # piece id -> [body?, part, the part's place then, the contact point, the tick]
+		var first := {}     # piece id -> [body?, part, the part's place then, the contact point, the tick, dir, note, excused?]
+		var aimed := {}     # piece id -> [the part it was aimed at, its place when it was fired]
 		sp.contacted.connect(func(p: SolidPieces.Piece, info: Dictionary) -> void:
 			if bool(info.body):
 				body_hits[p.id] = int(body_hits.get(p.id, 0)) + 1
 			if p.contacts == 1:
 				var pt: VoxelPart = info.part
-				first[p.id] = [bool(info.body), pt, pt.global_position if pt != null else Vector3.ZERO, info.at, Engine.get_physics_frames(), info.dir])
+				var cn: Object = info.get("collider")
+				# (excused when what it met first was a loose piece of him (a chip, his hat: a body, not the floor or a wall),
+				# or when the part it was aimed at had moved off its line since it was fired (knocked back, falling))
+				var am: Array = aimed.get(p.id, [])
+				var moved_off := not am.is_empty() and is_instance_valid(am[0]) and (am[0] as VoxelPart).global_position.distance_to(am[1]) > 0.15
+				var exc := (cn is RigidBody3D and not (cn is VoxelPart)) or moved_off
+				first[p.id] = [bool(info.body), pt, pt.global_position if pt != null else Vector3.ZERO, info.at, Engine.get_physics_frames(), info.dir,
+					"%s %d %s %.0f m/s first met %s%s" % [p.mat, p.id, p.outcome, p.vel.length(), (cn as Node).name if cn is Node else "?", " (excused)" if exc else ""], exc])
 		var fired := []
 		var landed0 := c.hits.landed_n
 		for speed: float in [5.0, 16.0, 34.0]:
@@ -178,6 +188,7 @@ func test_pieces_never_pass_through_a_wizard_and_each_strikes_once() -> void:
 					part = f.torso
 				var d := _dir(float(sh[0]), float(sh[1]))
 				fired.append(_fire(sp, part, mat, speed, d, cast, 0.9))
+				aimed[(fired.back() as SolidPieces.Piece).id] = [part, part.global_position]
 				cast += 1
 				for s in 24:
 					await _steps(1)
@@ -199,10 +210,23 @@ func test_pieces_never_pass_through_a_wizard_and_each_strikes_once() -> void:
 			outcomes[p.outcome] = int(outcomes.get(p.outcome, 0)) + 1
 			if p.hits > 1 or (int(body_hits.get(p.id, 0)) > 0) != (p.hits == 1):
 				multi.append("%s %d hits %d body %d" % [mat, p.id, p.hits, int(body_hits.get(p.id, 0))])
+			var fe: Array = first.get(p.id, [])
+			if not fe.is_empty() and bool(fe[0]) and p.outcome == "deflect" and p.state != SolidPieces.GONE:
+				# (where a stone that stopped on him came to lie, against the point it struck: it dropped at his feet or
+				# came back, it did not go on behind him)
+				var hd := Vector3((fe[5] as Vector3).x, 0.0, (fe[5] as Vector3).z)
+				if hd.length() > 0.3:
+					var past_e := (p.pos - (fe[3] as Vector3)).dot(hd.normalized())
+					if past_e > 0.35:
+						beyond.append("%s %d deflect came to lie %.2f m on past the point it struck" % [mat, p.id, past_e])
 			if p.contacts == 0:
 				miss.append("%s %d" % [mat, p.id])
 			elif bool((first.get(p.id, [false]) as Array)[0]):
 				met += 1
+			elif (first.get(p.id, []) as Array).size() > 7:
+				others.append(first[p.id][6])
+				if bool(first[p.id][7]):
+					excused += 1
 		var with_hit := fired.filter(func(p: SolidPieces.Piece) -> bool: return p.hits == 1).size()
 		var merged := 0
 		for b: Dictionary in sp.blows:
@@ -213,7 +237,8 @@ func test_pieces_never_pass_through_a_wizard_and_each_strikes_once() -> void:
 		await _steps(2)
 	t.eq(through, 0, "no piece that was not lodged was ever inside his body, along its whole path, flying, loose or at rest (%d pieces)" % total)
 	t.check(miss.is_empty(), "every piece aimed at him met something (%s)" % [miss])
-	t.check(met >= int(float(total) * 0.95), "they met HIM first (%d of %d)" % [met, total])
+	t.check(met + excused >= int(float(total) * 0.95), "they met HIM first (%d of %d, %d more met a loose piece of him or the floor where he no longer stood; the others: %s)" % [met, total, excused, others])
+	print("solid matter: first contacts not on him: %s" % [others])
 	t.check(beyond.is_empty(), "no piece went on past the point it struck him (%s)" % [beyond])
 	t.check(multi.is_empty(), "every piece that met him made exactly one blow, and only those (%s)" % [multi])
 	t.check(outcomes.has("lodge") and outcomes.has("snap") and outcomes.has("deflect") and outcomes.has("splash"), "lodge, snap, deflect and splash all happened (%s)" % [outcomes])

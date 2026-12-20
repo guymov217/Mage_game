@@ -112,7 +112,7 @@ var _ray := PhysicsRayQueryParameters3D.new()
 var _none: Array[RID] = []
 var _hit_now := {}                   # the contact being resolved (an overlap is pushed out, a swept one set on its face)
 var blows: Array = []                # (tests, probes) every blow sent: {cast, fighter, part, J, tick, pieces}
-var stats := {"spawned": 0, "contacts": 0, "body": 0, "lodge": 0, "snap": 0, "glance": 0, "deflect": 0, "shatter": 0, "splash": 0, "fell_out": 0, "evicted": 0, "through": 0, "out_knock": 0, "out_voxels": 0, "out_part": 0, "overlap": 0, "pushed_out": 0, "rest_nudged": 0, "air_lodge": 0}
+var stats := {"spawned": 0, "contacts": 0, "body": 0, "lodge": 0, "snap": 0, "glance": 0, "deflect": 0, "shatter": 0, "splash": 0, "fell_out": 0, "evicted": 0, "through": 0, "out_knock": 0, "out_voxels": 0, "out_part": 0, "overlap": 0, "pushed_out": 0, "rest_nudged": 0, "air_lodge": 0, "ground": 0}
 
 
 static func attach(holder: Node) -> SolidPieces:
@@ -554,8 +554,8 @@ func push_out(space: PhysicsDirectSpaceState3D, p: Piece, n: Vector3, at: Vector
 ## A loose or flying piece whose middle lies among a part's living voxels where the part's collider does not reach (a
 ## wound's crater, whose half-emptied cells are no longer solid; skin drawn past the boxes): an overlap all the same.
 ## {} or a contact with that part, its normal out from the nearest such voxel.
-func _voxel_overlap(p: Piece) -> Dictionary:
-	var r0 := rf("sweep.voxel_overlap_m")
+func _voxel_overlap(p: Piece, within := -1.0) -> Dictionary:
+	var r0 := rf("sweep.voxel_overlap_m") if within < 0.0 else within
 	for f: Fighter in fighters():
 		if f.torso == null or not is_instance_valid(f.torso) or f.torso.global_position.distance_to(p.pos) > 1.6:
 			continue
@@ -587,6 +587,12 @@ func _contact(p: Piece, hit: Dictionary, dt: float) -> void:
 		p.hit_age = p.age
 	var part := col as VoxelPart
 	var body := part != null and part.fighter is Fighter and is_instance_valid(part.fighter)
+	if body and p.state == LOOSE and p.contacts > int(r("loose.wedged_contacts")) and p.size_m <= rf("loose.wedged_max_m"):
+		# (a grain wedged between his arm and his side, met again every step: it is ground to dust there, never left
+		# sitting inside him)
+		p.state = GONE
+		stats.ground += 1
+		return
 	var pv := Vector3.ZERO
 	if col is RigidBody3D:
 		var rb := col as RigidBody3D
@@ -600,7 +606,7 @@ func _contact(p: Piece, hit: Dictionary, dt: float) -> void:
 	var thick := part_thickness(part, dir) if body else 1.0
 	var res := SolidMatter.resolve(p.mat, p.size_m, p.mass_kg, speed, ang, p.leading, "body" if body else "world", -1.0, thick, p.form)
 	var kind := String(res.get("kind", "deflect"))
-	if body and kind in ["lodge", "snap"] and not flesh_at(part, at, dir, float(res.get("depth_m", 0.0))):
+	if body and kind in ["lodge", "snap"] and not flesh_at(part, at, dir, sunk_depth(p, part, dir, res)):
 		# (its collider's box reaches past what is drawn of him there: no flesh, nothing to stick in; it stops and drops)
 		kind = "deflect"
 		stats.air_lodge += 1
@@ -641,13 +647,21 @@ func _contact(p: Piece, hit: Dictionary, dt: float) -> void:
 		"glance":
 			p.state = LOOSE
 			var vt := vrel - n * vrel.dot(n)
-			p.vel = vt * rf("loose.glance_keep") + pv
+			if vrel.dot(n) < 0.0:
+				p.vel = vt * rf("loose.glance_keep") + pv
 			p.pos = _outside(p, at, n)
 		_:
 			_deflect(p, at, n, vrel, pv, speed, res, floor_hit)
 	if p.on_contact.is_valid():
 		p.on_contact.call(p, info)
 	contacted.emit(p, info)
+
+
+## How deep a lodging piece's tip sits in `part`: the blow's own depth, but at least lodge.sink_min_share of its length and
+## never past lodge.part_depth_share of the part (it reads as IN him, its tail standing out along the way it came).
+static func sunk_depth(p: Piece, part: VoxelPart, dir: Vector3, res: Dictionary) -> float:
+	var tip := float(res.get("tip_m", p.size_m))
+	return maxf(float(res.get("depth_m", 0.0)), minf(rf("lodge.sink_min_share") * tip, part_thickness(part, dir) * rf("lodge.part_depth_share")))
 
 
 ## Whether there is flesh to lodge in where a piece meets `part` at `at` going `dir` (its tip `depth` in): a living voxel
@@ -680,6 +694,12 @@ func _deflect(p: Piece, at: Vector3, n: Vector3, vrel: Vector3, pv: Vector3, spe
 	var rest := float(res.get("restitution", dd.get("restitution", 0.2)))
 	var fr := float(res.get("friction", dd.get("friction", 0.5)))
 	var vn := vrel.dot(n)
+	if vn >= 0.0 and not floor_hit:
+		# (already leaving it: a part that moves away from a loose stone (he is thrown back) does not take the stone with
+		# him; the stone keeps its own way and falls, only put off the face)
+		p.pos = _outside(p, at, n)
+		p.state = LOOSE
+		return
 	var vt := vrel - n * vn
 	var out := vt * (1.0 - fr) - n * vn * rest
 	if floor_hit and p.skid_v >= 0.0 and p.state == FLY:
@@ -690,6 +710,19 @@ func _deflect(p: Piece, at: Vector3, n: Vector3, vrel: Vector3, pv: Vector3, spe
 		# (against a body or a wall: it stops dead, deflect.stop_share at most, and drops; it comes back off the face by its
 		# restitution and tumbles in crisp 90 degree steps about an axis across the blow (bible 2.2: stone never wobbles))
 		var cap := minf(rf("deflect.stop_share") * speed, rf("deflect.stop_max_mps"))
+		# (it never goes on the way it came: what is left of its speed along its travel is taken away, so a stone that hit
+		# the edge of his shin drops beside or before him, never carries on past his back)
+		var din := vrel / maxf(speed, 1e-4)
+		var on := out.dot(din)
+		if on > 0.0:
+			out -= din * on * (1.0 + rf("deflect.back_k"))
+		# (nor on along the floor the way it came: a stone off the top of his head does not fly on behind him)
+		var hd := Vector3(din.x, 0.0, din.z)
+		if hd.length() > 0.3:
+			hd = hd.normalized()
+			var oh := out.dot(hd)
+			if oh > 0.0:
+				out -= hd * oh * (1.0 + rf("deflect.back_k"))
 		if out.length() > cap:
 			out = out.normalized() * cap
 		if p.spin_axis == Vector3.ZERO or p.hits <= 1:
@@ -791,6 +824,9 @@ func _rest_clear(p: Piece, space: PhysicsDirectSpaceState3D) -> void:
 		return
 	var ov := overlap(space, p, VoxelPart.LAYER_BODY | VoxelPart.LAYER_CORPSE | VoxelPart.LAYER_DEBRIS)
 	if ov.is_empty():
+		# (his living voxels drawn past a part's box, a boot or a sleeve on it: his body all the same)
+		ov = _voxel_overlap(p, rf("loose.rest_voxel_m"))
+	if ov.is_empty():
 		return
 	var col: Object = ov.collider
 	var n: Vector3 = ov.normal
@@ -882,10 +918,8 @@ func _flush() -> void:
 
 func _lodge(p: Piece, part: VoxelPart, at: Vector3, dir: Vector3, res: Dictionary) -> void:
 	var tip := float(res.get("tip_m", p.size_m))
-	p.depth = float(res.get("depth_m", 0.0))
+	p.depth = sunk_depth(p, part, dir, res)
 	var snap := String(res.kind) == "snap"
-	# (sunk at least lodge.sink_min_share of its length, never past lodge.part_depth_share of the part: it reads as IN him)
-	p.depth = maxf(p.depth, minf(rf("lodge.sink_min_share") * tip, part_thickness(part, dir) * rf("lodge.part_depth_share")))
 	var proud := float((r("lodge.proud_max_m") as Dictionary).get(part_group(String(part.part_name)), INF))
 	if tip - p.depth > proud:
 		# (what stands out of the part is capped by the part's size (a hand, the face): the rest breaks off and falls)
