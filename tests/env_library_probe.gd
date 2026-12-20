@@ -434,7 +434,8 @@ func _save_keep(nm: String) -> void:
 	await RenderingServer.frame_post_draw
 	var img := get_viewport().get_texture().get_image()
 	img.save_png(shot_dir.path_join(nm + ".png"))
-	print("SAVED ", nm)
+	print("SAVED %s video_mem=%d MB textures=%d MB buffers=%d MB static_mem=%d MB" % [nm, RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_VIDEO_MEM_USED) >> 20,
+		RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TEXTURE_MEM_USED) >> 20, RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_BUFFER_MEM_USED) >> 20, OS.get_static_memory_usage() >> 20])
 
 
 var _env_saved: Environment
