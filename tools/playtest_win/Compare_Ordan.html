@@ -1,38 +1,397 @@
-<!doctype html><html lang="he" dir="rtl"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
-<title>Ordan · השוואת קרבות</title>
+<title>Ordan · מבחן חצר הדו־קרבות</title>
 <style>
-*{box-sizing:border-box}body{margin:0;background:#101626;color:#e1e6f5;font:18px/1.55 Arial,sans-serif}main{width:min(1040px,96%);margin:4vh auto;padding:22px}h1{font-size:clamp(29px,4vw,45px);line-height:1.18;margin:14px 0}small,h2,strong{color:#f1cc8c}h2{margin:0 0 10px;font-size:21px}p{max-width:73ch;margin:8px 0}section{background:#192338;padding:20px 24px;margin:18px 0;border-radius:10px;border-inline-start:4px solid #8295b5;overflow-x:auto}
-button{border:0;background:#edc686;color:#14213b;font:700 18px Arial;cursor:pointer;padding:14px 27px;border-radius:7px;margin:14px 0}
-button:focus,button:hover{outline:2px solid white;outline-offset:4px}table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}td,th{text-align:right;border-bottom:1px solid #334059;padding:9px;white-space:nowrap}th{color:#a6b9d6;font-size:15px}bdi{display:inline-block}.ok{border-color:#70cfbf}.bad{border-color:#ff9584}.ok h2{color:#97e0ce}.bad h2{color:#ffb1a4}footer{font-size:15px;color:#b1c1df;margin-top:24px}</style>
-<main><small>ORDAN &nbsp; / &nbsp; שלב 4</small>
-<h1>השוואת תוצאות הדו־קרב</h1>
-<p>בחרו דוחות JSON מתוך התיקייה <bdi>Ordan_Results</bdi>. לכל קרב ברשת צרפו את הקבצים של המארח והאורח. אפשר לצרף גם דוחות ממשחקים מול הבוט. הקבצים נקראים מקומית בדפדפן.</p>
-<input id="files" type="file" accept=".json" multiple hidden><button id="choose">בחירת דוחות</button>
-<div id="summary" aria-live="polite"></div>
-<footer>התאמה מעידה ששני המחשבים דיווחו על אותו ניקוד, משך, מנצח, סיבת הכרעה ונזק בסוף כל סיבוב. בדקו בנפרד אם התנועה חלקה, אם רואים את הציור בזמן ואם מגן עוצר קליע משני הכיוונים.</footer></main>
+:root{color-scheme:dark;--gold:#efd199;--muted:#bdcce4;--mint:#8ce0c1;--line:#344665;--warn:#ffad90}
+*{box-sizing:border-box}body{margin:0;background:#0f1728;color:#edf3ff;font:17px/1.55 Arial,sans-serif}
+main{width:min(1100px,94%);margin:4vh auto 8vh}header{border-bottom:1px solid var(--line);padding-block:12px 25px}
+h1{font:700 clamp(31px,5vw,50px)/1.15 Georgia,"Times New Roman",serif;margin:10px 0 14px}
+h2,h3{font-size:22px;line-height:1.35;margin:0 0 12px;color:var(--gold)}h3{font-size:19px;margin-block-start:18px}
+p{max-width:85ch;margin:8px 0}p,footer{color:var(--muted)}small,strong{color:var(--gold)}
+section,details{background:#19263e;padding:20px 24px;margin:18px 0;border-radius:12px;border-inline-start:4px solid #7794c1;overflow-x:auto}
+button,select{font:inherit;font-size:16px;padding:10px 15px;border-radius:7px;border:1px solid #586e91;background:#202f4a;color:inherit;cursor:pointer}
+button:disabled{opacity:.5;cursor:default}button:not(:disabled):hover,select:hover{border-color:var(--gold)}
+button:focus-visible,select:focus-visible,input:focus-visible,summary:focus-visible{outline:2px solid white;outline-offset:3px}
+button#choose{background:var(--gold);color:#162238;font-weight:bold;padding-inline:26px}button#clear{color:var(--warn);margin-inline-start:auto}
+.actions,.fields{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-block:16px 0}
+label{display:flex;gap:6px;align-items:center}input[type=checkbox]{width:20px;height:20px;accent-color:var(--mint);flex:none}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(205px,100%),1fr));gap:10px}
+.cards>div{border:1px solid var(--line);background:#132038;border-radius:9px;padding:12px;color:var(--muted);font-size:15px}
+.cards b{display:block;font-size:26px;color:#fff;font-variant-numeric:tabular-nums}summary{cursor:pointer;color:var(--gold);font-weight:bold}
+table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}td,th{text-align:right;border-bottom:1px solid var(--line);padding:10px;white-space:nowrap}
+th{color:#b4c7e6;font-size:15px}bdi{display:inline-block}.ok{border-color:var(--mint)}.bad{border-color:var(--warn)}
+.ok h2,.good{color:var(--mint)}.bad h2,.warning{color:var(--warn)}fieldset{min-inline-size:0;border:1px solid var(--line);margin:14px 0;padding:12px 14px;border-radius:8px}
+legend{padding:0 7px;color:var(--gold);font-weight:bold}.fields{margin:0;align-items:flex-start}.fields label{align-items:flex-start;flex-direction:column;flex:auto}
+select{width:100%}footer,#saved,.caption{font-size:15px}#saved{margin:14px 0 0}#stats:empty{display:none}
+@media(max-width:600px){section,details{padding:14px}button#clear{margin-inline-start:0}.fields label{min-width:100%}th,td{padding:8px}}
+</style>
+</head>
+<body>
+<main>
+<header>
+<small><bdi>O R D A N</bdi> &nbsp; / &nbsp; שלב 5 &nbsp; / &nbsp; מבחן שחקנים</small>
+<h1>חצר הדו־קרבות</h1>
+<p>צרפו את דוחות המארח והאורח מתיקיית <bdi>Ordan_Results</bdi>. אפשר להוסיף כל צד בנפרד או לטעון גיבוי. אחרי ההתאמה, מלאו משוב עם שני השחקנים.</p>
+<p>הכול נשאר בדפדפן הזה. להמשך במחשב אחר או לאחר העברת הקובץ, הורידו גיבוי והוסיפו אותו כאן.</p>
+<div class="actions"><input id="files" type="file" accept=".json" multiple hidden>
+<button id="choose">הוספת דוחות או גיבוי</button>
+<button id="backup">הורדת גיבוי</button>
+<button id="export">ייצוא סיכום</button>
+<button id="clear">איפוס מקומי</button></div>
+<p id="saved" role="status"></p>
+</header>
+<div id="stats" aria-live="polite"></div>
+<div id="summary"></div>
+<footer>ההשוואה בודקת התאמה של הניקוד, משך הסיבוב, המנצח, סיבת ההכרעה ואובדן החומר בשני המחשבים. בדקו גם את חלקות התנועה, תזמון הציור ותגובת המגן משני הכיוונים. אין בדוח אימות זהות של משתתפים או דרך לזהות עריכה ידנית של קובץ.</footer>
+</main>
 <script>
+"use strict";
 const get = id => document.getElementById(id);
 get("choose").onclick=()=>get("files").click();
-const put=(parent,tag,text,cls="")=>{const n=document.createElement(tag);n.textContent=text;n.className=cls;parent.append(n);return n}
+const put=(parent,tag,text,cls="")=>{const n=document.createElement(tag);n.textContent=text;n.className=cls;parent.append(n);return n};
 const pair=a=>a.map(Number).join(" – ");
-function line(t,heading,values){const row=put(t,"tr","");for(const v of values){const c=put(row,heading?"th":"td","");const e=put(c,"bdi",v);e.dir="auto"}}
-function valid(d){return d && d.game==="Ordan" && d.version===1 && ["bot","host","guest"].includes(d.role) && /^\d+$/.test(d.session) && typeof d.finished==="boolean" && [d.score,d.ward_hits,d.trace_seen].every(q=>Array.isArray(q)&&q.length===2) && Array.isArray(d.rounds) && d.rounds.length<=3 && d.rounds.every(q=>q && Array.isArray(q.score)&&Array.isArray(q.lost)) && (!d.finished || [-1,0,1].includes(d.winner))}
+function line(t,heading,values){const row=put(t,"tr","");for(const v of values){const c=put(row,heading?"th":"td","");const e=put(c,"bdi",v);e.dir="auto"}return row}
 function signature(d){return JSON.stringify([d.winner,d.score,d.added_rtt_ms,d.rounds.map(r=>[r.round,r.winner,r.score,r.cause,r.lost,Math.round(r.duration_s*1000)])])}
+
+const STORE="ordan.playtest.v1";
+const schools={fire:"אש",water:"מים",earth:"אדמה",air:"רוח",ice:"קרח",telekinesis:"טלקינזיס",blades:"להבים"};
+const chemistry=Object.keys(schools).flatMap(a=>Object.keys(schools).map(b=>a+"+"+b));
+const causes=["time","draw","ko","decap","bisect","brain","heart","bleed","wounds","hands","ring_out","forfeit","death","out","body"];
+const fields=["casts","clean","backfires","fizzled","refused","cancelled","readings","accuracy_sum"];
+const choices=[
+ ["level","ניסיון במשחק",[["beginner","מתחיל"],["regular","בינוני"],["experienced","מנוסה"]]],
+ ["visibility","הבחנה בפגיעות",[[1,"1 · קשה מאוד"],[2,"2"],[3,"3"],[4,"4"],[5,"5 · ברורה מאוד"]]],
+ ["difficulty","קושי בציור",[[1,"1 · קל מאוד"],[2,"2"],[3,"3"],[4,"4"],[5,"5 · קשה מאוד"]]],
+ ["again","עוד קרב?",[["yes","כן"],["maybe","אולי"],["no","לא"]]]
+];
+const count=n=>Number.isSafeInteger(n)&&n>=0&&n<100000000;
+const both=(x,check)=>Array.isArray(x)&&x.length===2&&x.every(check);
+const bool=x=>typeof x==="boolean";
+const winner=n=>[-1,0,1].includes(n);
+const idOK=x=>typeof x==="string"&&/^\d{1,18}$/.test(x);
+const plain=x=>x!==null&&typeof x==="object"&&!Array.isArray(x);
+const insist=ok=>{if(!ok)throw Error("Invalid report")};
+
+// Rebuild a small whitelist of values. No raw imported strings, paths or
+// identifiers beyond the numeric session id enter local storage or exports.
+function casting(x){
+ insist(plain(x)&&fields.slice(0,-1).every(k=>count(x[k]))&&plain(x.pairs));
+ insist(x.casts<=2000&&x.clean+x.backfires<=x.casts&&x.readings<=x.casts&&
+        Number.isFinite(x.accuracy_sum)&&x.accuracy_sum>=0&&x.accuracy_sum<=x.readings+0.0001);
+ const out=Object.fromEntries(fields.map(k=>[k,x[k]]));out.pairs={};
+ let uses=0;
+ for(const k of Object.keys(x.pairs).sort()){
+  const v=x.pairs[k];
+  insist(chemistry.includes(k)&&plain(v)&&[v.uses,v.contacts,v.blocked,v.missed].every(count)&&
+         v.uses>0&&v.uses===v.contacts+v.blocked+v.missed);
+  out.pairs[k]={uses:v.uses,contacts:v.contacts,blocked:v.blocked,missed:v.missed};
+  uses+=v.uses;
+ }
+ insist(uses<=x.clean);
+ return out;
+}
+function clean(d){
+ insist(plain(d)&&d.game==="Ordan"&&d.version===1&&["bot","host","guest"].includes(d.role)&&idOK(d.session));
+ insist(bool(d.finished)&&both(d.score,count)&&both(d.ward_hits,count)&&both(d.trace_seen,bool));
+ insist(Array.isArray(d.rounds)&&d.rounds.length<=3&&(winner(d.winner)||(!d.finished&&d.winner===-2)));
+ const rounds=d.rounds.map(r=>{
+  insist(plain(r)&&count(r.round)&&winner(r.winner)&&both(r.score,count)&&both(r.lost,count)&&
+         causes.includes(r.cause)&&Number.isFinite(r.duration_s)&&r.duration_s>=0);
+  return {round:r.round,score:r.score,winner:r.winner,lost:r.lost,cause:r.cause,duration_s:r.duration_s};
+ });
+ const out={game:"Ordan",version:1,session:d.session,role:d.role,score:d.score,finished:d.finished,
+            winner:d.winner,ward_hits:d.ward_hits,trace_seen:d.trace_seen,rounds};
+ if(d.casting!==undefined){
+  insist(d.role==="host"&&Array.isArray(d.casting)&&d.casting.length===rounds.length);
+  out.casting=d.casting.map(row=>{insist(both(row,plain));return row.map(casting)});
+ }
+ for(const k of ["added_rtt_ms","reconnects","snapshots","median_rtt_ms","bot_tier"]){
+  if(d[k]!==undefined){insist(count(d[k]));out[k]=d[k]}
+ }
+ const ev=d.evidence;
+ if(ev?.schema===1&&ev.arena==="courtyard"&&["network","simulation","bot"].includes(ev.source)){
+  const source=d.role==="bot"||d.bot_tier!==undefined?"bot":
+    (d.probe||d.synthetic||d.automated||d.headless?"simulation":ev.source);
+  out.evidence={schema:1,arena:"courtyard",source};
+ }
+ return out;
+}
+function valid(d){try{clean(d);return true}catch{return false}}
+function played(d){
+ if(!d?.finished||!d.snapshots||d.evidence?.source!=="network"||!count(d.added_rtt_ms)||
+    d.rounds.length<2||d.bot_tier!==undefined)return false;
+ const score=[0,0];
+ for(const [i,r] of d.rounds.entries()){
+  if(r.round!==i+1||Math.max(...score)>=2||r.duration_s<=0||r.duration_s>90.05||
+     r.cause==="forfeit"||(r.cause==="draw"&&r.winner!==-1)||
+     (d.role==="host"&&!d.casting))return false;
+  if(r.winner>=0)score[r.winner]++;
+  if(score.join()!==r.score.join())return false;
+ }
+ return (Math.max(...score)===2||d.rounds.length===3)&&score.join()===d.score.join()&&
+        d.winner===(score[0]===score[1]?-1:score[0]>score[1]?0:1);
+}
+function answer(raw){
+ const out={humans:raw?.humans===true,players:[{},{}]};
+ for(const i of [0,1])for(const [key,,values] of choices){
+  const v=raw?.players?.[i]?.[key];
+  if(values.some(([code])=>v===code))out.players[i][key]=v;
+ }
+ return out;
+}
+const reports=new Map(),answers=new Map(),conflicts=new Set();
+const rows=()=>Array.from(reports.values());
+function add(d){
+ const key=d.role+"/"+d.session, previous=reports.get(key);
+ if(previous){
+  if(previous.finished&&d.finished&&
+    (signature(previous)!==signature(d)||previous.evidence?.source!==d.evidence?.source||
+     JSON.stringify(previous.casting)!==JSON.stringify(d.casting))){
+   conflicts.add(d.session);
+  }
+  if(previous.finished||(!d.finished&&previous.rounds.length>d.rounds.length))return;
+ }
+ reports.set(key,d);
+}
+function grouped(data){
+ const games=new Map();
+ for(const d of data)if(d.role!=="bot"){
+  if(!games.has(d.session))games.set(d.session,{});
+  games.get(d.session)[d.role]=d;
+ }
+ return games;
+}
+function eligible(id,{host:h,guest:g}){
+ return !conflicts.has(id)&&played(h)&&played(g)&&signature(h)===signature(g);
+}
+function review(data){
+ const games=grouped(data);
+ const result={matches:0,rounds:0,ready:0,novice:{rounds:0,wins:0},pairs:{},
+   drawing:Object.fromEntries(fields.map(k=>[k,0])),feedback:{visibility:[],difficulty:[],again:[]}};
+ for(const [id,game] of games){
+  if(!eligible(id,game))continue;
+  result.ready++;
+  const form=answers.get(id);
+  if(!form?.humans||form.players.some(s=>!s.level))continue;
+  result.matches++;
+  const novice=form.players.findIndex(s=>s.level==="beginner");
+  const comparable=novice!==-1&&form.players[1-novice].level==="experienced";
+  for(const seat of form.players)for(const k of Object.keys(result.feedback)){
+   if(seat[k]!==undefined)result.feedback[k].push(seat[k]);
+  }
+  for(const round of game.host.rounds){
+   result.rounds++;
+   if(comparable){result.novice.rounds++;if(round.winner===novice)result.novice.wins++}
+   for(const [i,seat] of game.host.casting[round.round-1].entries()){
+    for(const field of fields)result.drawing[field]+=seat[field];
+    for(const [key,used] of Object.entries(seat.pairs)){
+     const stat=result.pairs[key]??={picks:0,wins:0,uses:0,contacts:0,blocked:0,missed:0};
+     stat.picks++;
+     if(round.winner===i)stat.wins++;
+     for(const k of ["uses","contacts","blocked","missed"])stat[k]+=used[k];
+    }
+   }
+  }
+ }
+ for(const stat of Object.values(result.pairs)){
+  stat.pick_rate=stat.picks/(2*result.rounds);
+  stat.win_rate=stat.wins/stat.picks;
+  stat.won_fraction_all_rounds=stat.wins/result.rounds;
+ }
+ return result;
+}
+
+const pct=(a,n=1)=>n?(100*a/n).toFixed(1)+"%":"—";
+const ratio=(a,n)=>n?a+" מתוך "+n+" ("+pct(a,n)+")":"אין נתונים";
+const mean=a=>a.length?(a.reduce((x,y)=>x+y,0)/a.length).toFixed(1)+" מתוך 5":"—";
+function card(box,title,value,sub){
+ const b=put(box,"div",title);put(b,"b",value);put(b,"span",sub);
+}
+function stats(data){
+ const box=get("stats");box.replaceChildren();
+ const s=review(data),n=s.novice, f=s.feedback, d=s.drawing;
+ const keys=Object.keys(s.pairs).sort((a,b)=>s.pairs[b].picks-s.pairs[a].picks);
+ const high=keys.filter(k=>s.pairs[k].win_rate>0.60);
+ const panel=put(box,"section","");
+ put(panel,"h2","מדגם השחקנים");
+ const cards=put(panel,"div","","cards");
+ card(cards,"קרבות מאושרים",s.matches+" מתוך 20",s.rounds+" סיבובים · "+(s.ready-s.matches)+" קרבות ממתינים לאישור");
+ card(cards,"מתחיל מול מנוסה",pct(n.wins,n.rounds),n.wins+" ניצחונות מתוך "+n.rounds+" סיבובים");
+ card(cards,"צמדים שנבחרו",keys.length+" מתוך "+chemistry.length,high.length+" מעל 60% ניצחונות בבחירה");
+ card(cards,"רוצים עוד קרב",pct(f.again.filter(v=>v==="yes").length,f.again.length),f.again.length+" תשובות מתוך "+2*s.matches);
+ if(!s.matches){
+  put(panel,"p","רק משחק מלא בחצר עם שני דוחות רשת תואמים מהגרסה החדשה, אישור אנושי ורמות ניסיון לשני הצדדים ייכנס למדגם. דוחות ישנים, משחקי בוט והרצות אוטומטיות נשמרים להשוואה נפרדת.");
+  return;
+ }
+ put(panel,"p",s.matches<20?"עדיין חסרים "+(20-s.matches)+" קרבות ליעד.":"נאספו לפחות 20 קרבות. בדקו גם את מספר הבחירות של כל צמד.");
+ put(panel,"p","יעד למתחילים · ניצחון אחד לפחות בחמישה סיבובים מול שחקן מנוסה. "+
+   (n.rounds<5?"אין עדיין חמישה סיבובים להשוואה.":n.wins*5>=n.rounds?"השיעור במדגם הגיע ל־20% לפחות.":"השיעור במדגם נמוך מ־20%."),n.rounds>=5&&n.wins*5<n.rounds?"warning":"");
+ put(panel,"p","המדגם קטן וייתכן שאותו שחקן השתתף כמה פעמים. אי אפשר להסיק מנתון בודד שהמשחק מאוזן או שהצמד הכריע את הקרב.");
+ put(panel,"h3","מה דיווחו השחקנים");
+ const replies=put(panel,"div","","cards");
+ card(replies,"בהירות הפגיעות",mean(f.visibility),"5 = ברורה מאוד · "+f.visibility.length+" תשובות");
+ card(replies,"קושי בציור",mean(f.difficulty),"5 = קשה מאוד · "+f.difficulty.length+" תשובות");
+ const votes=v=>f.again.filter(x=>x===v).length;
+ card(replies,"קרב חוזר",votes("yes")+" בעד",votes("maybe")+" אולי · "+votes("no")+" לא");
+ put(panel,"h3","ציור וביצוע");
+ put(panel,"p","הטלות נקיות · "+ratio(d.clean,d.casts)+" · ביטולים "+d.cancelled+" · סירובים "+d.refused+" · ציורים שהתפוגגו "+d.fizzled+" · תקלות שפגעו במטיל "+d.backfires);
+ put(panel,"p","ביטחון ממוצע בזיהוי הסמל הראשון · "+pct(d.accuracy_sum,d.readings)+" מתוך "+d.readings+" הטלות שנקראו, ללא חזרות אוטומטיות. המדד אינו מעיד על כוונת השחקן.","caption");
+ const block=put(box,"section","");
+ put(block,"h2","שילובים לפי סדר הציור");
+ put(block,"p","בחירה נספרת פעם אחת לכל צד בסיבוב, גם אם חזר על אותו צמד. קצב הבחירה מחושב מתוך "+2*s.rounds+" הזדמנויות. הניצחונות נספרים מתוך הבחירות, כולל תיקו במכנה.");
+ if(keys.length){
+  const t=put(block,"table","");
+  line(t,true,["ראשון","שני","בחירות","שיעור בחירה","ניצחונות בבחירה","מתוך כל הסיבובים","הטלות","מגע בגוף","נחסמו","ללא מגע"]);
+  for(const k of keys){
+   const p=s.pairs[k],cols=k.split("+").map(key=>schools[key]);
+   const tr=line(t,false,[...cols,p.picks,pct(p.pick_rate),ratio(p.wins,p.picks),pct(p.won_fraction_all_rounds),p.uses,p.contacts,p.blocked,p.missed]);
+   if(p.win_rate>0.60)tr.children[4].className="warning";
+  }
+  put(block,"p","כתום מסמן שיעור ניצחונות מעל 60% בעת בחירה. כמה צמדים יכולים להופיע באותו סיבוב מנצח. אין כאן ייחוס של המכה המכריעה.","caption");
+  put(block,"p","כל הטלה שהופעלה נספרת פעם אחת, גם עם כמה קליעים. ללא מגע כולל חומה או רונה שלא נגעה ביריב. חסימה נספרת כשהמגן תועד במנגנון הצמד. מגע אינו בהכרח נזק.","caption");
+ }
+ if(keys.length<chemistry.length){
+  const rest=put(block,"details","");
+  put(rest,"summary",String(chemistry.length-keys.length)+" צמדים שלא נבחרו");
+  put(rest,"p",chemistry.filter(k=>!s.pairs[k]).map(k=>k.split("+").map(a=>schools[a]).join(" ואז ")).join(" · "));
+ }
+}
+function survey(panel,id,pairData){
+ if(!eligible(id,pairData)){
+  if(conflicts.has(id))put(panel,"strong","יש גרסאות סותרות של אותו דוח. המפגש לא ייספר.");
+  else if(pairData.host?.finished&&pairData.guest?.finished&&signature(pairData.host)===signature(pairData.guest))
+   put(panel,"p","להשוואה בלבד · מסלול אוטומטי, דוח קודם או משחק ללא נתוני מבחן מלאים.");
+  return;
+ }
+ const form=answers.get(id)||answer({});
+ const label=put(panel,"h3","משוב משני השחקנים");
+ const save=()=>{
+  answers.set(id,form);persist();stats(rows());mark();
+ };
+ const mark=()=>{
+  const ready=form.humans&&form.players.every(p=>p.level);
+  label.textContent=ready?"משוב · הקרב נכלל במדגם":"משוב · חסרים אישור או רמות ניסיון";
+  label.className=ready?"good":"";
+ };
+ mark();
+ const check=put(panel,"label","");
+ const box=put(check,"input","");box.type="checkbox";box.checked=form.humans;
+ box.onchange=()=>{form.humans=box.checked;save()};
+ put(check,"span","שני שחקנים שיחקו בעצמם בחצר, ללא בוט או תסריט אוטומטי.");
+ put(panel,"p","עד כמה היה ברור בזמן הקרב שפגיעה נחתה? כמה קשה היה לצייר את הסמלים? האם תרצו לשחק שוב? סמנו רק תשובות שקיבלתם.","caption");
+ for(const i of [0,1]){
+  const part=put(panel,"fieldset","");put(part,"legend",i?"אורח":"מארח");
+  const grid=put(part,"div","","fields");
+  for(const [key,question,options] of choices){
+   const tag=put(grid,"label",question);const menu=put(tag,"select","");
+   put(menu,"option",key==="level"?"בחרו רמה":"אין תשובה").value="";
+   for(const [v,title] of options)put(menu,"option",title).value=String(v);
+   menu.value=String(form.players[i][key]??"");
+   menu.onchange=()=>{
+    if(menu.value==="")delete form.players[i][key];
+    else form.players[i][key]=options.find(([v])=>String(v)===menu.value)[0];
+    save();
+   };
+  }
+ }
+}
+
 function show(records,invalid=0){
+ stats(records);
  const main=get("summary");main.replaceChildren();const sessions=new Map(),bots=new Map();let partial=0;
  for(const d of records){if(!valid(d)){invalid++;continue}if(!d.finished)partial++;
   if(d.role==="bot"){if(d.finished)bots.set(d.session,d);continue}
   if(!sessions.has(d.session))sessions.set(d.session,{});sessions.get(d.session)[d.role]=d}
- put(main,"p",records.length+" דוחות שנקראו · "+partial+" דוחות חלקיים · "+invalid+" קבצים לא תקינים");
+ put(main,"h2","התאמת דוחות");put(main,"p",records.length+" דוחות שנקראו · "+partial+" דוחות חלקיים · "+invalid+" קבצים לא תקינים");
  if(bots.size){const b=[...bots.values()];const s=put(main,"section","");put(s,"h2","משחקים מול הבוט");for(const tier of new Set(b.map(d=>d.bot_tier))){const row=b.filter(d=>d.bot_tier===tier), n=row.filter(d=>d.winner===1).length, w=row.filter(d=>d.winner===0).length;put(s,"p","דרגה "+tier+" · "+row.length+" קרבות מלאים · "+w+" ניצחונות לשחקן · "+n+" ניצחונות לבוט ("+(100*n/row.length).toFixed(1)+"%) · "+(row.length-n-w)+" תיקו")}}
- for(const [id,{host:h,guest:g}] of sessions){const complete=h&&g&&h.finished&&g.finished;const ok=complete&&signature(h)===signature(g);
+ for(const [id,{host:h,guest:g}] of [...sessions].reverse()){const complete=h&&g&&h.finished&&g.finished;const ok=complete&&signature(h)===signature(g);
  const s=put(main,"section","",!complete?"":ok?"ok":"bad");put(s,"h2",(!h?"חסר דוח המארח":!g?"חסר דוח האורח":!complete?"משחק חלקי":ok?"תוצאות הסיבובים תואמות":"נמצאה אי־התאמה")+" · "+id);
+ survey(s,id,{host:h,guest:g});
  const t=put(s,"table","");line(t,true,["צד","ניקוד","השהיה שנוספה","חציון בפועל","חזרות","פגיעות במגן","שובלים שנצפו"]);
- for(const d of [h,g])if(d)line(t,false,[d===h?"מארח":"אורח",pair(d.score),d.added_rtt_ms+" ms",d.median_rtt_ms?d.median_rtt_ms+" ms":"—",d.reconnects,pair(d.ward_hits),d.trace_seen.filter(Boolean).length+" / 2"]);
+ for(const d of [h,g])if(d)line(t,false,[d===h?"מארח":"אורח",pair(d.score),(d.added_rtt_ms??0)+" ms",d.median_rtt_ms?d.median_rtt_ms+" ms":"—",d.reconnects,pair(d.ward_hits),d.trace_seen.filter(Boolean).length+" / 2"]);
  if(complete){const r=put(s,"table","");line(r,true,["סיבוב","ניקוד המארח","ניקוד האורח","אובדן ווקסלים במארח","אובדן ווקסלים באורח"]);for(let i=0;i<Math.max(h.rounds.length,g.rounds.length);i++){const a=h.rounds[i],b=g.rounds[i];line(r,false,[i+1,a?pair(a.score):"—",b?pair(b.score):"—",a?pair(a.lost):"—",b?pair(b.lost):"—"])}}
  put(s,"p","בכל זוג מספרים הערך השמאלי שייך למארח והימני לאורח.");
  if(h&&g&&pair(h.ward_hits)!==pair(g.ward_hits))put(s,"strong","מספר פגיעות המגן שונה בין הדוחות.");
  }}
-get("files").onchange=async e=>{let rows=[],invalid=0;for(const f of e.target.files){try{if(f.size>200000)throw Error();rows.push(JSON.parse(await f.text()))}catch{invalid++}}show(rows,invalid);e.target.value=""};
-</script></html>
+
+
+function archive(){
+ return {game:"Ordan",type:"playtest_backup",version:1,reports:rows(),answers:Object.fromEntries(answers),conflicts:[...conflicts]};
+}
+function merge(file){
+ if(file?.type!=="playtest_backup"){add(clean(file));return}
+ insist(file.game==="Ordan"&&file.version===1&&Array.isArray(file.reports)&&plain(file.answers)&&
+        Array.isArray(file.conflicts)&&file.conflicts.every(idOK));
+ const data=file.reports.map(clean);
+ // Recover annotations only for games actually included with this backup.
+ const fromBackup=grouped(data);
+ for(const row of data)add(row);
+ for(const id of file.conflicts)if(fromBackup.has(id))conflicts.add(id);
+ for(const [id,game] of fromBackup){
+  if(!eligible(id,game)||!Object.hasOwn(file.answers,id))continue;
+  const incoming=answer(file.answers[id]);
+  const local=answers.get(id);
+  if(!local)answers.set(id,incoming);
+  else for(const i of [0,1])for(const [field] of choices){
+   if(local.players[i][field]===undefined&&incoming.players[i][field]!==undefined)
+    local.players[i][field]=incoming.players[i][field];
+  }
+ }
+}
+function message(text,warn=false){
+ get("saved").textContent=text;get("saved").className=warn?"warning":"good";
+}
+function persist(){
+ try{
+  localStorage.setItem(STORE,JSON.stringify(archive()));
+  message("הדוחות והמשוב נשמרו בדפדפן. ייבוא נוסף משלים תשובות חסרות ושומר בחירות שכבר הזנתם.");
+ }catch{
+  message("השמירה בדפדפן חסומה או שאין מספיק מקום. הורידו גיבוי לפני סגירת הדף.",true);
+ }
+}
+function refresh(invalid=0){
+ show(rows(),invalid);
+ for(const id of ["backup","export","clear"])get(id).disabled=!reports.size;
+}
+function download(kind,value){
+ const text=JSON.stringify(value,null,2);
+ const url=URL.createObjectURL(new Blob([text],{type:"application/json"}));
+ const link=document.createElement("a");link.href=url;link.download="Ordan_"+kind+".json";
+ document.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);
+}
+get("backup").onclick=()=>download("Playtest_Backup",archive());
+get("export").onclick=()=>download("Playtest_Summary",{
+ game:"Ordan",type:"playtest_summary",version:1,measured:review(rows()),
+ counting:"One selection per player per round for each ordered pair. Wins divided by selections include draws. Multiple pairs may share a winning round.",
+ caveat:"Self-reported humans. Small samples cannot establish balance or identify the decisive spell."
+});
+get("clear").onclick=()=>{
+ if(!confirm("למחוק את כל הדוחות והמשוב מהדפדפן? הקבצים במחשב יישארו במקומם."))return;
+ reports.clear();answers.clear();conflicts.clear();
+ try{localStorage.removeItem(STORE);message("הנתונים המקומיים נמחקו.")}
+ catch{message("הדף אופס. אין גישה לשמירה בדפדפן.",true)}
+ refresh();
+};
+get("files").onchange=async e=>{
+ const files=Array.from(e.target.files);e.target.value="";
+ let invalid=0;
+ for(const f of files){
+  try{insist(f.size<=8*1024*1024);merge(JSON.parse(await f.text()))}
+  catch{invalid++}
+ }
+ refresh(invalid);
+ if(files.length>invalid)persist();
+ else if(invalid)message("לא נמצא דוח תקין. בחרו דוחות משחק או גיבוי, ולא קובץ סיכום.",true);
+};
+try{
+ const prior=localStorage.getItem(STORE);
+ if(prior){merge(JSON.parse(prior));message("נטענו הדוחות והמשוב שנשמרו בדפדפן.")}
+}catch{message("אין גישה לנתונים המקומיים. אפשר לטעון גיבוי ולשמור עותק חדש.",true)}
+refresh();
+</script>
+</body>
+</html>

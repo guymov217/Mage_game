@@ -14,7 +14,7 @@ extends Node3D
 ##                    tower walk; the hall bell on the arch
 ##   library          its vestibule x -20.5..-12.5, y 2.5..14.5 (door from the court at (-12.5, 8.5)) with the spellbook
 ##                    lectern; the library's own mass behind it (lit windows; its door closed: not built yet)
-##   lab tower        12-sided, centre (24, 8.5), through a short passage from the court's east door (closed: not open yet)
+##   lab tower        12-sided, centre (24, 8.5), through the east door into the practice lab
 ##   wand house       x 14..31, y -18..-5, door (16.5, -5) (closed and dark-ish: wands do not exist yet)
 ##   practice yard    x -39..-15, y -29..-5, gate (-15, -7): free casting at dummies and cover; the academy repairs
 ##   five towers      Elements (-32, 46), Forces (-24, 70), Mind (0, 78), Life and Death (24, 70), Meta (32, 46): each its
@@ -66,6 +66,7 @@ const TOWERS := [
 const PATH_TO_HALL := [Vector2(0, 0), Vector2(0, 19.0), Vector2(0, 25.6)]
 const PATH_TO_DAIS := [Vector2(0, 0), Vector2(0, 19.0), Vector2(0, 26.0), Vector2(-4.0, 30.0), Vector2(-4.5, 44.0)]
 
+signal lab_requested
 signal duel_requested(mode: String)
 signal book_toggled(open: bool)
 signal maker_requested                 # [E] at the robing room's mirror (AcademySession opens the maker)
@@ -406,7 +407,7 @@ func _court() -> void:
 		_banner("book", x0 + 0.4, LIBRARY_DOOR.y + sy * 3.1, 1, 0)
 		_banner("flask", x1 - 0.4, LAB_DOOR.y + sy * 3.1, -1, 0)
 	_plaque(x0 + 0.4, LIBRARY_DOOR.y - 1.75, 1, 0, "The Library", "The spellbook, the lessons and the recordings of your duels.")
-	_plaque(x1 - 0.4, LAB_DOOR.y - 1.75, -1, 0, "The Lab Tower", "Not open yet.")
+	_plaque(x1 - 0.4, LAB_DOOR.y - 1.75, -1, 0, "The Lab Tower", "Practice spells and compare their order at the tower door.")
 	_plaque(x1 - 0.4, ROBING_DOOR.y - 1.75, -1, 0, "The Robing Room", "Change your robe, your hat and your face. It costs nothing.")
 	_banner("robe", x1 - 0.4, ROBING_DOOR.y + 2.9, -1, 0)
 	_banner("wands", -10.0, y0 + 0.4, 0, 1)
@@ -669,7 +670,10 @@ func _lab() -> void:
 				model = "hub_t12_win"
 			_bay(model, c.x + d.x * R, c.y + d.y * R, d.x, d.y, 5.0 * float(t))
 	kit.piece("hub_troof_lab", "stone", HubKit.at(c.x, c.y, 15.0), 0.0, HubKit.cyl(8.0, 7.4), Vector3(0, 3.7, 0), Callable(), Vector3(NAN, 0, 0), 3.0)
-	_closed_door(c.x - R - 0.45, c.y, -1, 0, "The Lab Tower")
+	var door := _closed_door(c.x - R - 0.45, c.y, -1, 0, "The Lab Tower")
+	door.kind = "use"
+	door.verb = "Enter the lab"
+	door.action = lab_requested.emit
 	if visuals:
 		# The one cool-white lamp at the top (neutral, not a school's colour): the lab's sign from the court.
 		_lamp(self, HubKit.at(c.x, c.y, 23.2), Color(0.86, 0.9, 1.0), 2.5, 10.0)

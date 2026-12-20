@@ -52,6 +52,10 @@ func _ready() -> void:
 		return
 	if DuelEntry.maybe_start(self, args): return   # (-- --duel-bot [tier] [seed]: scripts/duel/duel_entry.gd)
 	var headless := DisplayServer.get_name() == "headless"
+	for mode in ["lesson", "lab", "grimoire"]:
+		if args.has("--" + mode):
+			AcademySession.start(self, headless, mode)
+			return
 	if args.has("--hub"):
 		AcademySession.start(self, headless)
 		return
@@ -104,6 +108,7 @@ func _open(index: int, mixed := false) -> void:
 			preload("res://scripts/ordan/spell_practice.gd").attach(_court)
 		DuelSpells.attach(_court)   # (the duel's executor: every cast plays as its physical spell and its look)
 		if not headless:
+			load("res://scripts/ordan/book/cast_record.gd").attach(_court, [_court.casting])
 			var prompt := Label.new()
 			prompt.text = "B   ·   " + str(TrialView.strings().get("Academy trials","Academy trials"))
 			prompt.add_theme_font_override("font",OrdanFonts.name_font())

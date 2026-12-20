@@ -292,6 +292,9 @@ func _message(kind: String, data: Variant, sender: int) -> void:
 			"state":
 				if _same_round(data) and data.get("frame") is Dictionary:
 					_apply_pose(data.frame)
+			"journal":
+				if _same_round(data) and not m.headless() and not _options.get("probe", false):
+					load("res://scripts/ordan/book/cast_record.gd").receive(data.get("event"))
 			"hud":
 				if _same_round(data) and is_instance_valid(m.court.hud):
 					m.court.hud.apply_notice(data.get("event"))
@@ -331,6 +334,9 @@ func _host_round() -> void:
 	if world == null or _ready_round != m.round_i:
 		world = World.new()
 		world.bind(m, true)
+		var observer := m.court.get_node_or_null("CastRecord")
+		if observer != null:
+			observer.connect("resolved", _journal.bind(m.round_i))
 		m.casters[1].cast.connect(_notice.bind(false, m.round_i))
 		m.casters[1].refused.connect(_notice.bind(true, m.round_i))
 	_clock = 0.0
@@ -339,6 +345,11 @@ func _host_round() -> void:
 	if peer != 0:
 		net.send_to(peer, "duel_out", {"op": "build", "round": m.round_i, "seed": m.opts.seed,
 			"looks": [LookData.to_wire(_room_looks[0]), LookData.to_wire(_room_looks[1])], "names": _names})
+
+
+func _journal(data: Dictionary, which: int) -> void:
+	if peer != 0 and not waiting and not closed and which == _ready_round:
+		net.send_to(peer, "duel_out", {"op": "journal", "round": which, "event": data})
 
 
 func _notice(ev: CastEvent, refused: bool, which: int) -> void:

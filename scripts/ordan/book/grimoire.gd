@@ -1,0 +1,229 @@
+extends RefCounted
+## The book records results, never grants a spell or modifies a character.
+## Save owns the profile, crash backup and throwaway files for tests/probes.
+## Store JSON values only and translate the name when the page is opened.
+
+const SAVE_KEY := "grimoire"
+const MAX_TRACE := 96
+const MAX_ALIAS := 32
+const STATES := ["seen", "tried", "known"]
+
+
+static func key_for(subject: String, payload: String, form: String) -> String:
+	return "%s|%s|%s" % [subject, payload, form]
+
+
+static func _key(row: Dictionary) -> String:
+	var subject: Variant = row.get("subject")
+	var payload: Variant = row.get("payload", "")
+	var form: Variant = row.get("form")
+	if not (subject is String and payload is String and form is String):
+		return ""
+	if Grammar.school(subject).is_empty() or Grammar.ending(form).is_empty():
+		return ""
+	if payload != "" and Grammar.school(payload).is_empty():
+		return ""
+	return key_for(subject, payload, form)
+
+
+static func _text(value: Variant, limit: int) -> String:
+	if not value is String:
+		return ""
+	return Net.clean_name(value.replace("\n", " ").replace("\r", " ").replace("\t", " "), limit, "")
+
+
+static func _count(value: Variant) -> int:
+	if (value is int or value is float) and is_finite(float(value)):
+		return int(clampf(float(value), 0.0, 2147483647.0))
+	return 0
+
+
+## Fit the actual stroke in a square, preserving the glyph's proportions,
+## the ending and the ordering of every turn. Time spent holding the pen
+## still should not crowd out a short ending on a high-rate mouse.
+static func trace_of(stroke: Stroke) -> PackedVector2Array:
+	var path := PackedVector2Array()
+	if stroke == null:
+		return path
+	var bounds := Rect2()
+	for p in stroke.points:
+		if not p.is_finite() or (not path.is_empty() and path[-1].is_equal_approx(p)):
+			continue
+		bounds = Rect2(p, Vector2.ZERO) if path.is_empty() else bounds.expand(p)
+		path.append(p)
+	var span := maxf(bounds.size.x, bounds.size.y)
+	if span <= 0.0 or not is_finite(span):
+		return PackedVector2Array()
+	var centre := bounds.get_center()
+	for i in path.size():
+		path[i] = ((path[i] - centre) / span + Vector2.ONE * 0.5).clamp(Vector2.ZERO, Vector2.ONE)
+	if path.size() <= MAX_TRACE:
+		return path
+	# Even spacing by travelled distance, with both original endpoints.
+	var dist := 0.0
+	for i in range(1, path.size()):
+		dist += path[i - 1].distance_to(path[i])
+	var out := PackedVector2Array([path[0]])
+	var edge := 1
+	var start := 0.0
+	var length := path[0].distance_to(path[1])
+	for i in range(1, MAX_TRACE - 1):
+		var at := dist * i / (MAX_TRACE - 1)
+		while start + length < at and edge < path.size() - 1:
+			start += length
+			edge += 1
+			length = path[edge - 1].distance_to(path[edge])
+		out.append(path[edge - 1].lerp(path[edge], clampf((at - start) / maxf(length, 1e-9), 0.0, 1.0)))
+	out.append(path[-1])
+	return out
+
+
+## The save stores [x, y] pairs. Rebuild the arrays on read, so the UI can
+## never rewrite a saved trace by editing a returned row.
+static func _pairs(trace: Variant) -> Array:
+	var result := []
+	if not (trace is PackedVector2Array or trace is Array):
+		return result
+	var n := mini(trace.size(), MAX_TRACE)
+	for i in n:
+		var point: Variant = trace[roundi(float(i) * (trace.size() - 1) / maxi(n - 1, 1))]
+		if point is Array and point.size() == 2 and (point[0] is float or point[0] is int) and (point[1] is float or point[1] is int):
+			point = Vector2(point[0], point[1])
+		if not point is Vector2 or not point.is_finite():
+			continue
+		var x := snappedf(clampf(point.x, 0.0, 1.0), 0.0001)
+		var y := snappedf(clampf(point.y, 0.0, 1.0), 0.0001)
+		result.append([x, y])
+	return result
+
+
+static func _saved() -> Array:
+	var data: Variant = Save.get_value(SAVE_KEY, [])
+	return data if data is Array else []
+
+
+static func _row(source: Dictionary, key: String) -> Dictionary:
+	var state: String = source.state
+	var known := state == "known"
+	var hits := maxi(1, _count(source.get("hits"))) if known else 0
+	var attempts := maxi(maxi(1, hits), _count(source.get("attempts"))) if state != "seen" else 0
+	return {"key": key, "subject": source.subject, "payload": source.get("payload", ""), "form": source.form,
+		"state": state, "trace": _pairs(source.get("trace")), "attempts": attempts, "hits": hits,
+		"alias": _text(source.get("alias"), MAX_ALIAS) if known else "",
+		"surface": _text(source.get("surface"), 48) if known else "",
+		"effect": _text(source.get("effect"), 240) if known else "",
+		"inverse": source.get("inverse") is bool and source.inverse}
+
+
+static func entries() -> Array:
+	var result := []
+	var seen := {}
+	for source: Variant in _saved():
+		if not source is Dictionary or source.get("state") not in STATES:
+			continue
+		var key := _key(source)
+		if key.is_empty() or not source.get("key") is String or source.key != key or seen.has(key):
+			continue
+		seen[key] = true
+		result.append(_row(source, key))
+	return result
+
+
+static func _find(rows: Array, key: String) -> int:
+	for i in rows.size():
+		var source: Variant = rows[i]
+		if source is Dictionary and source.get("key") is String and source.key == key and source.get("state") in STATES and _key(source) == key:
+			return i
+	return -1
+
+
+## One call for a resolved cast. A sighting is not a personal attempt.
+## A miss after discovery updates the count but keeps the working drawing.
+static func record(attempt: Dictionary) -> Dictionary:
+	var key := _key(attempt)
+	if key.is_empty() or attempt.get("outcome") not in STATES:
+		return {}
+	var outcome: String = attempt.outcome
+	var rows := _saved().duplicate()
+	var i := _find(rows, key)
+	var row: Dictionary
+	if i >= 0:
+		row = _row(rows[i], key)
+		if outcome == "seen" and (row.state != "seen" or not row.trace.is_empty()):
+			return row
+		rows.remove_at(i)
+	else:
+		row = {"key": key, "subject": attempt.subject, "payload": attempt.get("payload", ""), "form": attempt.form,
+			"state": "seen", "attempts": 0, "hits": 0, "trace": [], "alias": "", "surface": "", "effect": "", "inverse": false}
+	if outcome != "seen":
+		row.attempts += 1
+	if outcome == "known":
+		row.hits += 1
+		row.surface = _text(attempt.get("surface"), 48)
+		row.effect = _text(attempt.get("effect"), 240)
+	if row.state != "known" or outcome == "known":
+		row.state = outcome
+		row.inverse = attempt.get("inverse") is bool and attempt.inverse
+		var trace := _pairs(attempt.get("trace"))
+		if not trace.is_empty():
+			row.trace = trace
+	rows.push_front(row)
+	Save.set_value(SAVE_KEY, rows)
+	return row.duplicate(true)
+
+
+## Only a discovery has a name. Clearing an alias restores the translated name.
+static func rename_spell(key: String, alias: String) -> bool:
+	var rows := _saved().duplicate()
+	var i := _find(rows, key)
+	if i < 0 or rows[i].state != "known":
+		return false
+	var clean := _text(alias, MAX_ALIAS)
+	if clean == "?" or (clean.is_empty() and not alias.strip_edges().is_empty()):
+		return false
+	var row := _row(rows[i], key)
+	if row.alias != clean:
+		row.alias = clean
+		rows[i] = row
+		Save.set_value(SAVE_KEY, rows)
+	return true
+
+
+static func title(row: Dictionary) -> String:
+	if row.get("state") != "known" or _key(row).is_empty():
+		return "?"
+	var custom := _text(row.get("alias"), MAX_ALIAS)
+	if not custom.is_empty():
+		return custom
+	var inverse: bool = row.get("inverse") is bool and row.inverse
+	return SpellNames.render(Grammar.name_parts(row.subject, row.get("payload", ""), row.form, inverse))
+
+
+static func effect(row: Dictionary) -> String:
+	if row.get("state") != "known" or _key(row).is_empty():
+		return ""
+	var observed := _text(row.get("effect"), 240)
+	if not observed.is_empty():
+		return Loc.t(observed)
+	var pair := Grammar.matrix_entry(row.subject, row.get("payload", ""))
+	if not pair.is_empty():
+		var summary := String(pair.get("result", ""))
+		var stop := summary.find(". ")
+		if not summary.is_empty():
+			return Loc.t(summary.left(stop + 1) if stop >= 0 else summary)
+	return Loc.t(String(Grammar.school(row.subject).get("damage", "")).capitalize())
+
+
+## Count different launch payloads tried with this subject, across all forms.
+## Seeing a spell or using its subject alone never ticks a box.
+static func count_for(subject: String) -> int:
+	var tried := {}
+	for row: Variant in _saved():
+		if not row is Dictionary or row.get("subject") != subject or row.get("state") not in ["tried", "known"]:
+			continue
+		var key := _key(row)
+		if key.is_empty() or not row.get("key") is String or row.key != key or row.get("payload", "") == "":
+			continue
+		if not Grammar.school(row.payload).get("academy", false):
+			tried[row.payload] = true
+	return tried.size()

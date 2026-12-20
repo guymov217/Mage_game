@@ -22,6 +22,10 @@ if not exist "%GAME%\.godot\global_script_class_cache.cfg" (
 echo.
 echo    O R D A N   /   Academy Courtyard
 echo.
+echo    A    Academy - title, wizard maker and library
+echo    L    First lesson
+echo    Y    Spell lab - change target and compare combinations
+echo    G    Open your spellbook
 echo    H    Host one duel on your local network
 echo    J    Join another computer on your local network
 echo    B    Duel the Student bot
@@ -29,14 +33,30 @@ echo    P    Practice spells at the wooden target
 echo    T    Host a test duel with 120 ms added round-trip delay
 echo    Q    Quit
 echo.
-choice /C HJBPTQ /N /M "Choose a mode   "
-if errorlevel 6 exit /b 0
+choice /C HJBPTALYGQ /N /M "Choose a mode   "
+if errorlevel 10 exit /b 0
+if errorlevel 9 goto Grimoire
+if errorlevel 8 goto Lab
+if errorlevel 7 goto Lesson
+if errorlevel 6 goto Academy
 if errorlevel 5 goto Timed
 if errorlevel 4 goto Practice
 if errorlevel 3 goto Bot
 if errorlevel 2 goto Join
 if errorlevel 1 goto Host
 exit /b 1
+:Academy
+set "MODE="
+goto Play
+:Lesson
+set "MODE=--lesson"
+goto Play
+:Lab
+set "MODE=--lab"
+goto Play
+:Grimoire
+set "MODE=--grimoire"
+goto Play
 :Timed
 set "MODE=--duel-host 27642 --duel-lan --duel-120"
 goto Play

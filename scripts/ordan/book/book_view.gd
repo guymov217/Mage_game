@@ -1,0 +1,274 @@
+extends Control
+## The same journal at the lectern and over a paused lab. Rows are actual strokes.
+## The four examples on an empty page are a primer, never written to the save.
+signal closed
+signal practice(first_lesson: bool)
+
+const Book = preload("res://scripts/ordan/book/grimoire.gd")
+const SIZE := Vector2(1440, 800)
+const INK := Color("212d38")
+const TEAL := Color("195354")
+const RUST := Color("853927")
+const RULE := Color("a9814d")
+const PAPER := Color("f0e2bf")
+const EXAMPLES := ["fire", "water", "earth", "air"]
+const STATE := {"seen": "Seen", "tried": "Tried", "known": "Discovered"}
+const PAGE := 5
+
+var rows := []
+var active := 0
+var school := ""
+var edit: LineEdit
+var sheet: Control
+var glyphs := []
+var primer := false
+var _title: Font
+
+
+func _ready() -> void:
+	name = "Spellbook"
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var shade := ColorRect.new()
+	shade.color = Color(0.018, 0.043, 0.077, 0.86)
+	add_child(shade)
+	shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_title = load("res://art/fonts/Cinzel.ttf")
+	sheet = Control.new()
+	sheet.size = SIZE
+	sheet.draw.connect(_paint)
+	add_child(sheet)
+	resized.connect(_fit)
+	_fit()
+	_reload()
+
+
+func _fit() -> void:
+	var k := minf(size.x / 1600.0, size.y / 900.0)
+	sheet.scale = Vector2(k, k)
+	sheet.position = (size - SIZE * k) * 0.5
+
+
+func _reload() -> void:
+	rows = Book.entries()
+	primer = rows.is_empty()
+	if primer:
+		for subject: String in EXAMPLES:
+			var symbol: String = Grammar.school(subject).symbol
+			rows.append({"subject": subject, "trace": GlyphBank.canonical_path(symbol), "state": "sample"})
+	elif school != "":
+		rows = rows.filter(func(row: Dictionary) -> bool: return row.subject == school)
+	_select(0)
+
+
+func _select(index: int) -> void:
+	active = clampi(index, 0, rows.size() - 1)
+	for child in sheet.get_children():
+		child.hide()
+		child.queue_free()
+	edit = null
+	glyphs.clear()
+	var row: Dictionary = rows[active]
+	var first := floori(float(active) / PAGE) * PAGE
+	_label(Loc.t("The Spellbook"), 74, 42, 574, 68, 46, INK, true)
+	_label(Loc.t("First lesson") if primer else Loc.t("Field notes"), 74, 113, 574, 38, 26, RUST)
+	if not primer:
+		_button(Loc.t("All schools") if school != "" else Loc.t("Filter by school"), 72, 157, 211, 42, _filter)
+		_label("%s   ·   %s   %d" % [Loc.t(String(row.subject).capitalize()), Loc.t("Pairings tried"),
+			Book.count_for(row.subject)], 295, 156, 351, 43, 21, TEAL)
+	else:
+		_label(Loc.t("Choose a glyph to study its stroke."), 68, 154, 584, 44, 24, TEAL)
+	for i in range(first, mini(first + PAGE, rows.size())):
+		var r: Dictionary = rows[i]
+		var y := 214 + (i - first) * 91
+		var b := _button("", 67, y, 582, 82, _select.bind(i), false, i == active)
+		b.name = "Row" + str(i)
+		var title := Loc.t(String(r.subject).capitalize()) if primer else Book.title(r)
+		var subtitle := Loc.t("Practice glyph") if primer else _formula(r)
+		_label(title, 157, y + 3, 333, 43, 28, INK, false, false)
+		_label(subtitle, 157, y + 43, 449, 32, 21, TEAL, false, false)
+		if not primer:
+			_label(Loc.t(STATE[r.state]), 500, y + 9, 136, 33, 20, RUST)
+		_ink(r, Vector2(112, y + 40), 47)
+	if rows.size() > PAGE:
+		var prev := _button(Loc.t("Previous"), 77, 693, 143, 49, _select.bind(first - PAGE))
+		prev.disabled = first == 0
+		var nex := _button(Loc.t("Next"), 493, 693, 143, 49, _select.bind(first + PAGE))
+		nex.disabled = first + PAGE >= rows.size()
+	_label("%d   /   %d" % [active + 1, rows.size()], 235, 698, 246, 39, 23, RUST)
+	var heading := Loc.t(String(row.subject).capitalize()) if primer else Book.title(row)
+	_label(heading, 788, 45, 584, 62, 42 if heading.length() < 21 else 29, INK, primer)
+	_label(Loc.t("Start at the red dot") if primer else _formula(row), 793, 111, 574, 42, 26, RUST)
+	_ink(row, Vector2(1080, 322), 175)
+	if primer:
+		_label(Loc.t("Trace and release for a Burst. For a Bolt, flick diagonally, release, aim and click."), 804, 475, 552, 117, 23, INK, false, true, true)
+		_label(Loc.t("Every spell can be cast before it appears here."), 795, 601, 570, 62, 22, TEAL, false, true, true)
+	else:
+		_details(row)
+	_button(Loc.t("Close the book") + "   [B]", 790, 693, 260, 50, closed.emit)
+	_button(Loc.t("First lesson") if primer else Loc.t("Enter the lab"), 1071, 693, 295, 50, practice.emit.bind(primer), true)
+	sheet.queue_redraw()
+
+
+func _filter() -> void:
+	school = rows[active].subject if school == "" else ""
+	_reload()
+
+
+func _details(row: Dictionary) -> void:
+	var known: bool = row.state == "known"
+	var detail := Loc.t("Seen across the court. Try the drawing yourself.") if row.state == "seen" else Loc.t("Try again. A successful cast reveals the name and effect.")
+	if known:
+		detail = "%s   ·   %s" % [Loc.t(String(row.surface).capitalize()), Book.effect(row)]
+	_label(detail, 792, 473, 576, 76, 25, TEAL, false, true, true)
+	_label("%s    /    %s   %d    /    %s   %d" % [Loc.t(STATE[row.state]), Loc.t("Attempts"), row.attempts,
+		Loc.t("Successes"), row.hits], 795, 549, 570, 39, 22, INK)
+	if not known:
+		return
+	edit = LineEdit.new()
+	edit.name = "PersonalName"
+	edit.text = row.alias
+	edit.placeholder_text = Loc.t("Your name for this spell")
+	edit.max_length = Book.MAX_ALIAS
+	edit.add_theme_font_override("font", HubFonts.face())
+	edit.add_theme_font_size_override("font_size", 23)
+	edit.add_theme_color_override("font_color", INK)
+	edit.add_theme_color_override("font_placeholder_color", Color(INK, 0.7))
+	edit.add_theme_color_override("caret_color", RUST)
+	edit.add_theme_stylebox_override("normal", _box(Color("f9f0d6"), RULE))
+	edit.add_theme_stylebox_override("focus", _box(Color.TRANSPARENT, TEAL))
+	_place(edit, 798, 606, 385, 49)
+	edit.text_submitted.connect(_rename)
+	_button(Loc.t("Rename"), 1197, 606, 166, 49, _rename)
+
+
+func _rename(_typed := "") -> void:
+	if Book.rename_spell(rows[active].key, edit.text):
+		var key: String = rows[active].key
+		for r: Dictionary in Book.entries():
+			if r.key == key:
+				rows[active] = r
+				break
+		_select(active)
+	else:
+		edit.select_all()
+		edit.grab_focus()
+
+
+func _formula(row: Dictionary) -> String:
+	var line := Loc.t(String(row.subject).capitalize())
+	if row.payload != "":
+		line += "  +  " + Loc.t(String(row.payload).capitalize())
+	return line + "    /    " + Loc.t(String(row.form).capitalize())
+
+
+func _place(c: Control, x: int, y: int, w: int, h: int) -> void:
+	sheet.add_child(c)
+	c.position = Vector2(x, y)
+	c.size = Vector2(w, h)
+
+
+func _label(line: String, x: int, y: int, w: int, h: int, px: int, colour: Color,
+		display := false, centre := true, wrap := false) -> void:
+	var l := Label.new()
+	l.mouse_filter = MOUSE_FILTER_IGNORE
+	l.text = line
+	l.clip_text = true
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER if centre else HORIZONTAL_ALIGNMENT_LEFT
+	l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	if wrap:
+		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	else:
+		l.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	l.add_theme_font_override("font", _title if display and Loc.code() == "en" else HubFonts.face(px >= 25))
+	l.add_theme_font_size_override("font_size", px)
+	l.add_theme_color_override("font_color", colour)
+	_place(l, x, y, w, h)
+
+
+func _box(bg: Color, edge: Color) -> StyleBoxFlat:
+	var box := StyleBoxFlat.new()
+	box.bg_color = bg
+	box.border_color = edge
+	box.set_border_width_all(2)
+	box.set_corner_radius_all(5)
+	box.content_margin_left = 10.0
+	box.content_margin_right = 10.0
+	return box
+
+
+func _button(line: String, x: int, y: int, w: int, h: int, action: Callable, dark := false, selected := false) -> Button:
+	var b := Button.new()
+	b.text = line
+	b.clip_text = true
+	b.mouse_default_cursor_shape = CURSOR_POINTING_HAND
+	b.add_theme_font_override("font", HubFonts.face(true))
+	b.add_theme_font_size_override("font_size", 22)
+	for k in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]:
+		b.add_theme_color_override(k, PAPER if dark else INK)
+	b.add_theme_stylebox_override("normal", _box(TEAL if dark else Color(RULE, 0.21 if selected else 0.02), TEAL if selected else Color(RULE, 0.56)))
+	b.add_theme_stylebox_override("hover", _box(INK if dark else Color(RULE, 0.22), RUST))
+	b.add_theme_stylebox_override("pressed", _box(TEAL if dark else Color(RULE, 0.34), RULE))
+	b.add_theme_stylebox_override("disabled", _box(Color.TRANSPARENT, Color.TRANSPARENT))
+	b.add_theme_color_override("font_disabled_color", Color(INK, 0.4))
+	b.add_theme_stylebox_override("focus", _box(Color.TRANSPARENT, RUST))
+	b.pressed.connect(action)
+	_place(b, x, y, w, h)
+	return b
+
+
+func _ink(row: Dictionary, centre: Vector2, scale_px: float) -> void:
+	var points := PackedVector2Array()
+	for point in row.trace:
+		var v: Vector2 = point if point is Vector2 else Vector2(point[0], point[1])
+		points.append(centre + (v - Vector2.ONE * 0.5) * scale_px)
+	if points.size() >= 2:
+		glyphs.append([points, Caster.school_color(row.subject).lerp(INK, 0.46), scale_px > 60])
+
+
+func _paint() -> void:
+	var full := Rect2(Vector2.ZERO, SIZE)
+	sheet.draw_style_box(_box(Color(0,0,0,0.34), Color.TRANSPARENT), Rect2(Vector2(-6, 3), SIZE + Vector2(12,12)))
+	sheet.draw_style_box(_box(Color("552b25"), RULE), full)
+	sheet.draw_style_box(_box(Color("824532"), Color("d3a866")), full.grow(-7))
+	for i in 5:
+		sheet.draw_rect(full.grow(-14 - i * 2), Color("ceb385") if i % 2 == 0 else RULE)
+	sheet.draw_rect(full.grow(-23), PAPER)
+	for i in 90:
+		var c := Color("714429", 0.28 * pow(1.0 - i / 90.0, 3))
+		for sign_x in [-1, 1]:
+			sheet.draw_rect(Rect2(720 + sign_x * i, 23, 1, 754), c)
+	for x in [360, 1080]:
+		sheet.draw_rect(Rect2(x - 321, 35, 642, 727), Color(RULE, 0.62), false, 1.0)
+		for y in [36, 761]:
+			for s in [-1,1]:
+				var p := Vector2(x + s * 320, y)
+				var d := -1 if y > 400 else 1
+				sheet.draw_polyline([p + Vector2(0, d * 28), p + Vector2(-s * 28, 0)], RULE, 2.0, true)
+		sheet.draw_line(Vector2(x - 283, 678), Vector2(x + 283, 678), RULE, 1.0)
+		for y in [35, 678, 761]:
+			_star(Vector2(x, y), 9)
+	# A ribbon, the compass on the right page and a small ink seal at the start.
+	sheet.draw_colored_polygon([Vector2(599, 9), Vector2(633, 9), Vector2(633, 105), Vector2(616, 91), Vector2(599, 105)], RUST)
+	_star(Vector2(616, 63), 11)
+	var centre := Vector2(1080, 322)
+	for radius in [138, 144]:
+		sheet.draw_arc(centre, radius, 0, TAU, 144, Color(RULE, 0.73), 1.4, true)
+	for i in 60:
+		var v := Vector2.from_angle(TAU * i / 60.0)
+		sheet.draw_line(centre + v * 132, centre + v * (145 if i % 5 == 0 else 137), RULE, 1.6, true)
+		if i % 15 == 0:
+			_star(centre + v * 144, 12)
+	for g: Array in glyphs:
+		var pts: PackedVector2Array = g[0]
+		var width := 7.0 if g[2] else 3.7
+		sheet.draw_polyline(pts, g[1], width, true)
+		sheet.draw_circle(pts[0], width * 1.5, PAPER)
+		sheet.draw_circle(pts[0], width * 1.13, RUST)
+
+
+func _star(p: Vector2, r: float) -> void:
+	var points := PackedVector2Array()
+	for i in 8:
+		points.append(p + Vector2.from_angle(i * TAU / 8.0) * (r if i % 2 == 0 else r * 0.35))
+	sheet.draw_colored_polygon(points, RULE)

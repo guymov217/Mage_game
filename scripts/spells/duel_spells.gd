@@ -20,6 +20,10 @@ extends Node
 
 const SpellMix = preload("res://scripts/spells/spell_mix.gd")
 
+## Observation only. There is one release per drawing, even for a fan of bolts.
+signal released(ev: CastEvent, effects: Array)
+signal contacted(ev: CastEvent, surface: String)
+
 static var current: DuelSpells
 
 var court: Node3D                    # the duel stage: its `wizards` (Wizard), its `casting` (Caster) if any
@@ -80,6 +84,16 @@ func _track_wall(slot: int, fx: SpellFx) -> void:
 
 ## One cast, as it left the wand. Returns the effect played (the first copy's), or null.
 func execute(ev: CastEvent) -> SpellFx:
+	var copies := []
+	var fx := _play_cast(ev, copies)
+	if fx != null and copies.is_empty():
+		copies.append(fx)
+	if ev != null and ev.spec != null:
+		released.emit(ev, copies)
+	return fx
+
+
+func _play_cast(ev: CastEvent, copies: Array) -> SpellFx:
 	if ev == null or ev.spec == null or court == null or not is_instance_valid(court):
 		return null
 	var s := ev.spec
@@ -113,6 +127,8 @@ func execute(ev: CastEvent) -> SpellFx:
 				var off := s.spread_deg * (float(i) - (maxi(1, s.copies) - 1) * 0.5)
 				var aim := ev.aim_dir.rotated(Vector3.UP, deg_to_rad(off)).normalized()
 				var fx := SpellPresenter.play(d, "bolt", SpellPresenter.opts_of(s, ev.tip, ev.tip + aim * dist, base))
+				if fx != null:
+					copies.append(fx)
 				if first == null:
 					first = fx
 			return first
@@ -143,6 +159,9 @@ func execute(ev: CastEvent) -> SpellFx:
 				return {"hit": true, "point": c.at, "normal": c.n, "surface": SpellPresenter.surface_of(c.collider), "collider": c.collider}
 			var tick := func(fx: SpellFx, _at: Vector3, _n: Vector3, _J: float) -> void:
 				if not last.is_empty():
+					var col: Object = last.get("collider")
+					if col is VoxelPart or SpellFx._breakable_of(col) != null:
+						contacted.emit(ev, SpellPresenter.surface_of(col))
 					SpellPhysics.beam_window(fx.id, s.subject, flux, SpellContact.t("beam_agg_s"), speed, last, acc, false, s.charge, mix, fx.cast_heat)
 			var o := SpellPresenter.opts_of(s, ev.tip, ev.lock_point, base)
 			o.merge({"hold_s": s.duration_s, "held_fn": ev.held_fn, "aim_fn": aim_fn, "contact_fn": contact_fn, "on_impact": tick})
@@ -197,6 +216,7 @@ func execute(ev: CastEvent) -> SpellFx:
 				if mix != null:
 					trap.set_meta("mixed_cast", mix)
 				trap.attach_fx(fx)
+				fx.set_meta("carved", true)
 			return fx
 	# Imbue is available when the caster permits it outside ranked duels.
 	var o := SpellPresenter.opts_of(s, ev.tip, ev.lock_point, base)
@@ -219,6 +239,7 @@ func _area(ev: CastEvent, foe: Fighter, centre: Vector3, at: Vector3, dir: Vecto
 		var share := float(SpellPhysics.blast_share(centre, foe, source).share)
 		if DuelWard.area_take(foe, centre, share, s.charge, s.subject):
 			# The pane pays once. Keep even a breaking blow off the body.
+			contacted.emit(ev, "ward")
 			Knockback.push_only(foe, J * Tuning.f("defense.ward_push"), dir, centre, s.subject, true)
 			return
 	var h := HitEvent.new()
@@ -240,6 +261,7 @@ func _area(ev: CastEvent, foe: Fighter, centre: Vector3, at: Vector3, dir: Vecto
 		if float(SpellPhysics.blast_share(centre, foe, ev.caster.f if ev.caster != null else null).share) <= 0.0:
 			return
 		mix.prepare(h, foe, foe.torso, at, dir, J)
+	contacted.emit(ev, "body")
 	hq.push_area(h, foe)
 
 

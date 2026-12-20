@@ -193,3 +193,9 @@ test_duel_commands
 test_duel_pose
 test_duel_world
 test_duel_latency
+# Stage 5. The journal, real impacts, lessons, academy flow and playtest evidence.
+test_grimoire
+test_cast_record
+test_spell_lab
+test_book_flow
+test_duel_report

@@ -3,7 +3,7 @@ extends CanvasLayer
 ## What the academy shows on the screen (docs/style/hud_hub.md B1 "calm", B3, B6, B7, B8): nothing while nothing is needed.
 ##   prompt   the device's key cap and one verb beside what you can use ("[E] Open the book"), low and off the centre box
 ##   card     a plaque card: parchment on slate with a brass hairline, the Loc title and a line or two, in the lower left
-##   book     the spellbook's open pages (a placeholder page until the book's own UI exists)
+##   book     the player's own spellbook
 ##   pause    the only flat menu: a dark scrim over the live world, a parchment column in the left third, brass focus
 ##   seal     the queue seal top-right: a wax disc with a ring of dots for the wait and the mode's mark, no words
 ##   fade     black, into and out of a duel
@@ -171,63 +171,13 @@ func show_card(title: String, body: String) -> void:
 
 # ================================================================================================ the book
 
-## The spellbook's open pages (placeholder until the book's own UI: the doc's pages, "?" entries and strokes).
 func show_book(open: bool) -> void:
 	if book != null:
 		book.queue_free()
 		book = null
-	if not open:
-		return
-	var vs := vsize()
-	var root := Control.new()
-	root.size = vs
-	add_child(root)
-	book = root
-	var spread := Vector2(minf(vs.x * 0.72, vs.y * 1.3), vs.y * 0.7)
-	var origin := (vs - spread) * 0.5 + Vector2(0, vs.y * 0.02)
-	var cover := ColorRect.new()
-	cover.color = Color(0.22, 0.10, 0.08)
-	cover.position = origin - Vector2(14, 14) * k()
-	cover.size = spread + Vector2(28, 28) * k()
-	root.add_child(cover)
-	var texts := [
-		["The Spellbook", "Every glyph you learn is written here: its strokes, its endings, and the spells you made with it."],
-		["Your first page", "The book fills as you learn. Begin in the library's first lesson, then try what you learnt in the practice yard."],
-	]
-	for i in 2:
-		var page := ColorRect.new()
-		page.color = PARCHMENT.darkened(0.03 * float(i))
-		page.position = origin + Vector2(spread.x * 0.5 * float(i), 0)
-		page.size = Vector2(spread.x * 0.5, spread.y)
-		root.add_child(page)
-		var gutter := ColorRect.new()
-		gutter.color = Color(0.45, 0.33, 0.2, 0.35)
-		gutter.position = origin + Vector2(spread.x * 0.5 - 2.0 * k(), 0)
-		gutter.size = Vector2(4.0 * k(), spread.y)
-		root.add_child(gutter)
-		var col := VBoxContainer.new()
-		col.add_theme_constant_override("separation", int(14 * k()))
-		col.position = page.position + Vector2(spread.x * 0.06, spread.y * 0.1)
-		var w := spread.x * 0.5 - spread.x * 0.12
-		col.add_child(_label(Loc.t(texts[i][0]), Tuning.f("hub.book_title_px"), INK, true, w))
-		var rule := ColorRect.new()
-		rule.color = Color(0.55, 0.13, 0.1, 0.8)
-		rule.custom_minimum_size = Vector2(w * 0.3, maxf(1.0, 2.0 * k()))
-		col.add_child(rule)
-		col.add_child(_label(Loc.t(texts[i][1]), Tuning.f("hub.book_body_px"), Color(INK, 0.9), false, w))
-		root.add_child(col)
-	# The hint along the bottom: the device's close key.
-	var hint := HBoxContainer.new()
-	hint.add_theme_constant_override("separation", int(10 * k()))
-	hint.add_child(key_cap("E"))
-	var hl := _label(Loc.t("Close the book"), Tuning.f("hub.prompt_px"), Color(1, 0.95, 0.85))
-	hint.add_child(hl)
-	root.add_child(hint)
-	root.modulate.a = 0.0
-	root.create_tween().tween_property(root, "modulate:a", 1.0, 0.3)
-	await get_tree().process_frame
-	if is_instance_valid(hint):
-		hint.position = Vector2(vs.x * 0.5 - hint.size.x * 0.5, origin.y + spread.y + 26.0 * k())
+	if open:
+		book = load("res://scripts/ordan/book/book_view.gd").new()
+		add_child(book)
 
 
 # ================================================================================================ the queue seal

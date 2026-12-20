@@ -21,6 +21,9 @@ const FPS := 60.0
 
 var director: VfxDirector
 var id := 0
+## Physical hits only. The book must never learn from a cosmetic impact.
+signal physical_contact(material: String)
+
 var school := "fire"
 var school2 := ""                  # a mixture's second school (trail and secondaries)
 var form := "bolt"
@@ -758,6 +761,8 @@ func _on_bolt_piece(p: Variant, info: Dictionary) -> void:
 		surface = "wood" if String(prop.get("kind")) in ["wood", "straw"] else "stone"
 	else:
 		surface = "stone"
+	if body or surface == "ward" or (prop != null and surface != "floor" and prop.get("family") != "tile"):
+		physical_contact.emit(surface)
 	impact_f = f
 	impact_axis = info.get("axis", Vector3.ZERO) if String(info.get("law_kind", "")) in ["scatter", "glance", "reflect"] else Vector3.ZERO
 	if school == "earth" and body:

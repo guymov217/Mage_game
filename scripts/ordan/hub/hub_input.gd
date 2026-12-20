@@ -29,7 +29,7 @@ func _caster() -> CasterInput:
 		return null
 	if s is DuelMatch:
 		return (s as DuelMatch).inputs[0] as CasterInput   # null between courts
-	return s.get("caster") as CasterInput
+	return s.get("caster") as CasterInput if s is AcademyHub else null
 
 
 ## Mouse releases now go to the menu. Cancel the line before releasing either button so nothing casts on pause.
@@ -78,6 +78,37 @@ func _input(ev: InputEvent) -> void:
 			return   # (the buttons take the arrows, the d-pad, Enter and A themselves)
 		get_viewport().set_input_as_handled()
 		return
+	var key := KEY_NONE
+	if ev is InputEventKey and ev.pressed and not ev.echo:
+		key = ev.physical_keycode if ev.physical_keycode != KEY_NONE else ev.keycode
+	if ui != null and ui.book != null:
+		# The text editor owns letters, including the book shortcut.
+		if get_viewport().gui_get_focus_owner() is LineEdit:
+			if esc or back:
+				get_viewport().gui_release_focus()
+				get_viewport().set_input_as_handled()
+			return
+		if esc or start or back or key in [KEY_B, KEY_E]:
+			session.call("close_book")
+			get_viewport().set_input_as_handled()
+		return
+	if session.get("_busy"):
+		return
+	var lab: bool = session.get("state") == "lab"
+	if lab or session.get("state") == "hub":
+		if key == KEY_B:
+			session.call("_on_book", true)
+			get_viewport().set_input_as_handled()
+			return
+		if lab:
+			if esc or back or start:
+				session.call("leave_lab")
+				get_viewport().set_input_as_handled()
+			return
+		if key == KEY_L:
+			session.call("enter_lab", true)
+			get_viewport().set_input_as_handled()
+			return
 	if esc or start:
 		session.call("open_pause")
 		get_viewport().set_input_as_handled()

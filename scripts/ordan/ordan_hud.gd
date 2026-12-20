@@ -260,6 +260,14 @@ func _on_round_ended(info: Dictionary) -> void:
 	var v := verdict_of(info, slot)
 	if v != "":
 		_show_caption(Loc.t(v), "verdict", Tuning.f("hud.verdict_s"))
+	elif info.get("contact") is Dictionary:
+		var contact: Dictionary = info.contact
+		var cause := String(info.get("cause", "")).capitalize()
+		var school := String(contact.get("school", "")).capitalize()
+		var part := String(contact.get("part", "")).capitalize()
+		var who := Loc.t("You fell") if info.get("loser_slot") == slot else Loc.t("Your foe fell")
+		var detail := "%s  ·  %s\n%s   %s  /  %s" % [who, Loc.t(cause), Loc.t("Last hit"), Loc.t(school), Loc.t(part)]
+		_show_caption(detail, "verdict", Tuning.f("hud.verdict_s"))
 
 
 ## The English verdict line for a round's `info` as `slot_` sees it ("" when the world says it: a body out).

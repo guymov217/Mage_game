@@ -1,0 +1,126 @@
+extends Node
+## One observer per real court. The executor reports actual contact or successful placement.
+## Never infer a hit from the reticle, a preview, an effect at its travel limit or the last spell.
+const Book = preload("res://scripts/ordan/book/grimoire.gd")
+const SURFACES := ["body", "ward", "stone", "wood", "wall", "rune", "ground", "weapon"]
+
+signal entry(row: Dictionary)
+signal resolved(data: Dictionary)
+
+var pending := {}
+
+
+static func attach(c: Courtyard, casters: Array) -> Node:
+	var observer := new()
+	observer.name = "CastRecord"
+	c.add_child(observer)
+	var spells := c.get_node("DuelSpells") as DuelSpells
+	spells.released.connect(observer._start)
+	spells.contacted.connect(observer._contact)
+	for caster: Caster in casters:
+		caster.refused.connect(observer._refused)
+	return observer
+
+
+func _refused(ev: CastEvent) -> void:
+	if ev != null and ev.spec != null:
+		_finish(ev, "")
+
+
+func _start(ev: CastEvent, effects: Array) -> void:
+	var s := ev.spec
+	if effects.is_empty() or s.backfire or s.quality in [RecognitionResult.Quality.CRUMBLE, RecognitionResult.Quality.BACKFIRE]:
+		_finish(ev, "")
+		return
+	match s.form:
+		"wall": _finish(ev, "wall")
+		"rune": _finish(ev, "rune" if effects[0].has_meta("carved") else "")
+		"raise": _finish(ev, "ground")
+		"imbue": _finish(ev, "weapon")
+		_:
+			pending[ev] = effects
+			for fx: SpellFx in effects:
+				fx.physical_contact.connect(_from_effect.bind(ev), CONNECT_ONE_SHOT)
+
+
+func _from_effect(surface: String, ev: CastEvent) -> void:
+	_contact(ev, surface)
+
+
+func _contact(ev: CastEvent, surface: String) -> void:
+	if pending.has(ev) and surface in SURFACES:
+		_finish(ev, surface)
+
+
+func _physics_process(_dt: float) -> void:
+	for ev: CastEvent in pending.keys():
+		var flying := false
+		for fx in pending[ev]:
+			if is_instance_valid(fx) and not fx.done and not fx.is_queued_for_deletion():
+				flying = true
+				break
+		if not flying:
+			_finish(ev, "")
+
+
+func _exit_tree() -> void:
+	# A reset or a round change must never turn an unfinished flight into a discovery.
+	for ev: CastEvent in pending.keys():
+		_finish(ev, "", false)
+
+
+func _finish(ev: CastEvent, surface: String, notify := true) -> void:
+	pending.erase(ev)
+	var s := ev.spec
+	var data := {"slot": ev.slot, "subject": s.subject, "payload": s.payload, "form": s.form,
+		"inverse": s.polarity != RecognitionResult.Polarity.NORMAL, "trace": Book.trace_of(ev.stroke),
+		"outcome": "known" if surface != "" else "tried", "surface": surface}
+	var row := _save(data, 0)
+	if not notify or row.is_empty():
+		return
+	resolved.emit(data)
+	if ev.slot == 0:
+		entry.emit(row)
+
+
+## A guest gets only the authority's result, never a nickname, file data or a client claim.
+static func receive(data: Variant) -> Dictionary:
+	if not data is Dictionary or not data.get("slot") is int or data.slot not in [0, 1]:
+		return {}
+	if not data.get("inverse") is bool or not data.get("trace") is PackedVector2Array or data.trace.size() > Book.MAX_TRACE:
+		return {}
+	for point: Vector2 in data.trace:
+		if not point.is_finite() or point.x < 0.0 or point.x > 1.0 or point.y < 0.0 or point.y > 1.0:
+			return {}
+	for field in ["subject", "payload", "form", "outcome", "surface"]:
+		if not data.get(field) is String:
+			return {}
+	var schools := VfxData.arr("vfx.bolt_schools")
+	if data.get("subject") not in schools or (data.get("payload") != "" and data.get("payload") not in schools):
+		return {}
+	if data.get("form") not in Tuning.arr("duel.forms") or data.get("outcome") not in ["tried", "known"]:
+		return {}
+	if data.get("surface") != "" and data.get("surface") not in SURFACES:
+		return {}
+	if (data.outcome == "known") != (data.surface != ""):
+		return {}
+	return _save(data, 1)
+
+
+static func _save(data: Dictionary, local_slot: int) -> Dictionary:
+	var attempt := {"subject": data.subject, "payload": data.payload, "form": data.form, "inverse": data.inverse,
+		"trace": data.trace, "outcome": data.outcome if data.slot == local_slot else "seen", "surface": data.surface}
+	if attempt.outcome == "known":
+		var profile: Dictionary = Tuning.value("combo.duel_profiles").get(data.subject + "+" + data.payload, {})
+		if not profile.is_empty():
+			attempt.effect = String(profile.id).capitalize()
+		elif data.form in ["wall", "rune", "raise", "imbue"]:
+			attempt.effect = {"wall": "Wall raised", "rune": "Rune carved", "raise": "Ground reshaped",
+				"imbue": "Weapon imbued"}[data.form]
+	var row := Book.record(attempt)
+	if not row.is_empty():
+		row.outcome = attempt.outcome
+		if attempt.outcome != "known":
+			row.surface = ""
+			row.effect = ""
+	return row

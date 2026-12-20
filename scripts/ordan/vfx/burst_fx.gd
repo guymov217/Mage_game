@@ -1347,6 +1347,8 @@ func _hits(a: float) -> void:
 			fx._spawn("surface." + String(c.surface), "burst_surface", at, n, m * float(H.spawn_k), "")
 		var cb: Callable = c.cb
 		if c.has("breakable"):
+			if is_instance_valid(c.breakable) and c.breakable.get("family") != "tile":
+				fx.physical_contact.emit(String(c.surface))
 			_strike_breakable(c.breakable, at, n, J)
 		elif cb.is_valid():
 			cb.call(fx, at, n, J)

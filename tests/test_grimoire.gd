@@ -1,0 +1,127 @@
+extends Node
+## Save uses a per-process disposable file under --test. The runner clears
+## Save before every case, so this suite can exercise the real reload path.
+const Book := preload("res://scripts/ordan/book/grimoire.gd")
+var t
+
+
+func _attempt(state: String, subject := "fire", payload := "water", form := "bolt") -> Dictionary:
+	return {"subject": subject, "payload": payload, "form": form, "outcome": state,
+		"trace": PackedVector2Array([Vector2(0, 0.5), Vector2(0.5, 0.25), Vector2(1, 0.75)]),
+		"surface": "robe", "effect": "A cloud of steam rose on contact."}
+
+
+func test_empty_book_sightings_and_misses_keep_results_hidden() -> void:
+	t.eq(Book.entries().size(), 0, "the book begins empty")
+	var seen := Book.record(_attempt("seen"))
+	t.eq(seen.key, "fire|water|bolt", "ordered page id")
+	t.check(seen.attempts == 0 and seen.hits == 0 and Book.count_for("fire") == 0, "watching is not casting")
+	t.check(Book.title(seen) == "?" and Book.effect(seen).is_empty(), "observing gives the line without the answer")
+	t.check(seen.alias == "" and seen.surface == "" and seen.effect == "", "no hidden result in save")
+	t.eq(seen.trace[0], [0.0, 0.5], "observed glyph retained")
+	var miss := Book.record(_attempt("tried"))
+	t.check(miss.state == "tried" and miss.attempts == 1 and miss.hits == 0, "a miss counts once")
+	t.eq(Book.title(miss), "?", "a miss has no name yet")
+	t.check(not Book.rename_spell(miss.key, "Spoiler"), "no renaming locked results")
+	Book.record(_attempt("seen"))
+	t.eq(Book.entries().size(), 1, "one page for one combination")
+	t.eq(Book.entries()[0].state, "tried", "observations never replace attempts")
+	t.eq(Book.count_for("fire"), 1, "one tried payload")
+
+
+func test_contact_unlocks_a_translated_name_and_keeps_the_working_drawing() -> void:
+	Book.record(_attempt("tried"))
+	var success := _attempt("known")
+	success.trace = PackedVector2Array([Vector2.ZERO, Vector2.ONE])
+	var known := Book.record(success)
+	t.eq(Book.title(known), SpellNames.render(Grammar.name_parts("fire", "water", "bolt", false)), "game grammar and current locale")
+	t.check(known.attempts == 2 and known.hits == 1, "one miss and one hit")
+	t.check(Book.effect(known) == success.effect and known.surface == "robe", "real result retained")
+	t.check(Book.rename_spell(known.key, "  אדים\nחמים  "), "Unicode alias")
+	var miss := Book.record(_attempt("tried"))
+	t.eq(Book.title(miss), "אדים חמים", "custom name survives misses")
+	t.eq(miss.trace, [[0.0, 0.0], [1.0, 1.0]], "a miss preserves the successful stroke")
+	t.check(miss.hits == 1 and miss.attempts == 3 and miss.state == "known", "discovery never regresses")
+	var later := Book.record(success)
+	t.check(later.hits == 2 and later.attempts == 4 and Book.title(later) == "אדים חמים", "success keeps alias")
+	t.check(Book.rename_spell(known.key, ""), "erase alias")
+	t.eq(Book.title(Book.entries()[0]), Book.title(known), "restore grammar title")
+	t.check(not Book.rename_spell(known.key, "?"), "reserved discovery marker")
+
+
+func test_direction_and_form_are_distinct_but_count_each_payload_once() -> void:
+	var a := _attempt("known")
+	a.effect = ""
+	var steam := Book.record(a)
+	var b := _attempt("known", "water", "fire")
+	b.effect = ""
+	var reverse := Book.record(b)
+	t.check(steam.key != reverse.key and Book.effect(steam) != Book.effect(reverse), "ordered matrix effects")
+	Book.record(_attempt("tried", "fire", "water", "beam"))
+	Book.record(_attempt("known", "fire", ""))
+	Book.record(_attempt("seen", "fire", "earth"))
+	Book.record(_attempt("known", "fire", "fire"))
+	t.eq(Book.entries().size(), 6, "reverse, another form and single school are separate")
+	t.eq(Book.entries()[0].key, "fire|fire|bolt", "newest first")
+	t.eq(Book.count_for("fire"), 2, "water once across forms, fire once, untried earth excluded")
+	t.eq(Book.count_for("water"), 1, "reverse belongs to the other school")
+	Book.record(a)
+	t.eq(Book.entries()[0].key, steam.key, "most recent personal cast first")
+	var pit := _attempt("known", "earth", "", "raise")
+	pit.inverse = true
+	var row := Book.record(pit)
+	t.eq(Book.title(row), SpellNames.render(Grammar.name_parts("earth", "", "raise", true)), "inverse noun")
+
+
+func test_saved_book_roundtrips_without_mutating_the_profile_or_exposing_references() -> void:
+	Save.set_value("untouched", {"value": 77})
+	var row := Book.record(_attempt("known"))
+	Book.rename_spell(row.key, "Long ".repeat(15))
+	Book.record(_attempt("seen", "air", "ice"))
+	Save.reset()
+	Save.load_save()
+	var rows := Book.entries()
+	t.eq(rows.size(), 2, "actual JSON reload")
+	t.check(rows[0].state == "seen" and rows[1].hits == 1, "order and numeric counters survive")
+	t.check(rows[1].alias.length() <= Book.MAX_ALIAS and rows[1].alias.length() > 0, "alias bounded")
+	t.eq(Save.get_value("untouched"), {"value": 77.0}, "other save fields survive")
+	row.trace[0][0] = 9.0
+	rows[1].trace[0][0] = 42
+	rows[1].state = "tried"
+	t.check(Book.entries()[1].trace[0][0] == 0.0 and Book.entries()[1].state == "known", "read views are detached")
+
+
+func test_normalized_trace_preserves_aspect_endpoints_and_finite_bounds() -> void:
+	var s := Stroke.new()
+	s.add(Vector2(50, 40), 0)
+	s.add(Vector2(50, 40), 0.1)
+	s.add(Vector2(150, 90), 0.2)
+	var line := Book.trace_of(s)
+	t.check(line.size() == 2 and line[0].is_equal_approx(Vector2(0, 0.25)) and line[-1].is_equal_approx(Vector2(1, 0.75)), "short line centred and not stretched")
+	for n in 2000:
+		s.add(Vector2(151.0 + n, 85.0 + sin(n * 0.03) * 20.0), 0.21 + n * 0.001)
+	s.add(Vector2(NAN, INF), 3.0)
+	line = Book.trace_of(s)
+	t.check(line.size() == Book.MAX_TRACE and is_zero_approx(line[0].x) and is_equal_approx(line[-1].x, 1.0), "long trace bounded and ending intact")
+	for p in line:
+		t.check(p.is_finite() and p == p.clamp(Vector2.ZERO, Vector2.ONE), "safe page coordinate")
+	t.check(Book.trace_of(null).is_empty() and Book.trace_of(Stroke.new()).is_empty(), "missing line")
+
+
+func test_bad_rows_are_isolated_and_unreadable_attempts_do_not_add_spells() -> void:
+	for bad: Dictionary in [{"subject": "missing"}, {"payload": 23}, {"form": "missing"}, {"outcome": "maybe"}]:
+		var attempt := _attempt("known")
+		attempt.merge(bad, true)
+		t.check(Book.record(attempt).is_empty(), "reject invalid identity or state")
+	t.check(Book.entries().is_empty() and not Book.rename_spell("bogus", "x"), "no accidental unlock")
+	var row := Book.record(_attempt("known"))
+	row.trace = [[1, INF], "bad", [-1, 2]]
+	row.hits = "bad"
+	row.attempts = -20
+	Save.data[Book.SAVE_KEY] = [null, "noise", {"state": "known"}, row, row]
+	var rows := Book.entries()
+	t.check(rows.size() == 1 and rows[0].hits == 1 and rows[0].attempts == 1, "isolate malformed and duplicate rows")
+	t.eq(rows[0].trace, [[0.0, 1.0]], "bad coordinates cleaned")
+	Save.data[Book.SAVE_KEY] = "corrupt"
+	t.check(Book.entries().is_empty(), "bad top level")
+	t.eq(Book.record(_attempt("tried")).attempts, 1, "new progress still saves")

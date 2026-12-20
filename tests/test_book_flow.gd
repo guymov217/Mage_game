@@ -1,0 +1,118 @@
+extends Node
+## Exercise the AcademySession entry points through HubInput. Neither the
+## lesson nor the book should hold ownership of the court after a transition.
+const Book := preload("res://scripts/ordan/book/grimoire.gd")
+const Lab := preload("res://scripts/ordan/book/spell_lab.gd")
+var t
+
+
+func _key(code: Key) -> void:
+	for down in [true, false]:
+		var ev := InputEventKey.new()
+		ev.keycode = code
+		ev.pressed = down
+		get_viewport().push_input(ev)
+	await get_tree().process_frame
+
+
+func _press_book_button(view: Control, caption: String) -> bool:
+	for button: Button in view.find_children("*", "Button", true, false):
+		if button.visible and button.text == Loc.t(caption):
+			button.pressed.emit()
+			return true
+	return false
+
+
+func _until(s: AcademySession, state: String) -> bool:
+	for i in 600:
+		if s.state == state and not s._busy:
+			return true
+		await get_tree().process_frame
+	return false
+
+
+func _done(s: AcademySession) -> void:
+	if s.ui.book != null:
+		s.close_book()
+	get_tree().paused = false
+	s.queue_free()
+	for i in 3:
+		await get_tree().process_frame
+	Physique.forced = ""
+
+
+func test_book_pauses_lab_then_lesson_duel_and_forfeit_return() -> void:
+	var s := AcademySession.start(self, true, "lab")
+	if not t.check(await _until(s, "lab") and s.scene is Lab, "direct laboratory entry"):
+		await _done(s)
+		return
+	var lab := s.scene as Lab
+	var ci := lab.court.caster
+	t.check(not lab.lesson and ci.can_process(), "the lab opens in free practice")
+	ci.keys.w = true
+	ci.press(ci.wand_hand())
+	t.check(ci.drawing, "drawing just before study")
+	await _key(KEY_B)
+	t.check(s.ui.book != null and get_tree().paused and not ci.can_process(), "B freezes the world and opens the book")
+	t.check(not ci.keys.w and not ci.drawing and lab.spells.casts == 0, "no movement or unintentional shot")
+	s.close_book()
+	await get_tree().process_frame
+	t.check(s.ui.book == null and not get_tree().paused and ci.can_process() and lab.process_mode == Node.PROCESS_MODE_PAUSABLE,
+		"resume the original court and restore its process policy")
+	await _key(KEY_B)
+	if not t.check(s.ui.book != null, "reopen the book"):
+		await _done(s)
+		return
+	t.check(Book.entries().is_empty(), "lesson examples are outside the save")
+	t.check(_press_book_button(s.ui.book, "First lesson"), "the empty book offers a first lesson")
+	t.check(s.scene == lab and lab.lesson and not get_tree().paused and s.ui.book == null,
+		"begin a lesson without replacing an active court")
+	lab.duel_requested.emit()
+	if not t.check(await _until(s, "duel") and s.scene is DuelMatch, "duel shortcut leads to a match"):
+		await _done(s)
+		return
+	var m := s.scene as DuelMatch
+	t.check(m.bot != null and not m.networked and not is_instance_valid(lab), "a fresh, offline training duel")
+	await _key(KEY_ESCAPE)
+	s.ui.pause_action.emit("forfeit")
+	t.check(s.ui.menu == "forfeit" and not m.decided, "asks before forfeiting")
+	s.ui.pause_action.emit("forfeit_yes")
+	t.check(m.decided and m.winner == 1, "the confirmed forfeit ends the match")
+	t.check(await _until(s, "hub") and s.in_hub and not get_tree().paused and s.ui.book == null,
+		"return to a live academy")
+	await _done(s)
+
+
+func test_hub_book_links_to_lab_and_l_starts_the_first_lesson() -> void:
+	Book.record({"subject": "fire", "payload": "", "form": "bolt", "outcome": "known",
+		"surface": "wood", "trace": PackedVector2Array([Vector2.ZERO, Vector2.ONE])})
+	var s := AcademySession.start(self, true)
+	await get_tree().process_frame
+	await _key(KEY_B)
+	if not t.check(s.ui.book != null and get_tree().paused, "B opens the book in the academy"):
+		await _done(s)
+		return
+	var edit := s.ui.book.find_child("PersonalName", true, false) as LineEdit
+	if not t.check(edit != null, "a known cast can be renamed"):
+		await _done(s)
+		return
+	edit.grab_focus()
+	await _key(KEY_B)
+	t.check(s.ui.book != null and edit.has_focus(), "letters belong to the editor")
+	edit.text = "Brass ember"
+	t.check(_press_book_button(s.ui.book, "Rename"), "rename via the real page")
+	await get_tree().process_frame
+	t.eq(Book.title(Book.entries()[0]), "Brass ember", "renamed entry persists")
+	t.check(_press_book_button(s.ui.book, "Enter the lab"), "a discovery links to free practice")
+	if not t.check(await _until(s, "lab") and s.scene is Lab, "enter the lab from the book"):
+		await _done(s)
+		return
+	t.check(not (s.scene as Lab).lesson and s.ui.book == null and not get_tree().paused, "free practice")
+	await _key(KEY_ESCAPE)
+	if not t.check(await _until(s, "hub") and s.in_hub, "Esc returns to the hub"):
+		await _done(s)
+		return
+	await _key(KEY_L)
+	t.check(await _until(s, "lab") and s.scene is Lab and (s.scene as Lab).lesson and
+		(s.scene as Lab).lesson_step == 0, "L starts the first exercise in a new lab")
+	await _done(s)

@@ -58,6 +58,7 @@ var last: Dictionary = {}          ## the last round's info
 var winner := -2                   ## the match's: -2 while it goes on, -1 a drawn match, else the slot
 var decided := false
 var networked := false
+var last_contacts := {}
 var first_matches := true          ## the player's first duel.final_test_caption_matches matches (the HUD's caption)
 var _building := false
 var _slowmo := false
@@ -205,6 +206,11 @@ func _next_round() -> void:
 	c.play()
 	court = c
 	_duellists(rs)
+	last_contacts.clear()
+	if int(opts.get("local_slot", 0)) == 0:
+		c.hits.landed.connect(_landed)
+		if not headless() and not opts.get("probe", false):
+			load("res://scripts/ordan/book/cast_record.gd").attach(c, casters)
 	_feel_setup()
 	SpellLabel.policy = "duel"
 	c.rules.round_over.connect(_on_round_over)
@@ -372,6 +378,16 @@ func forfeit(slot: int) -> void:
 	_end_match()
 
 
+## Keep the last actual body contact separate from the replay's last drawing.
+func _landed(ev: HitEvent, fighter: Fighter, part: VoxelPart, _res: Dictionary) -> void:
+	if phase not in ["fight", "final_test"] or not is_instance_valid(part):
+		return
+	for slot in 2:
+		if wizard(slot).f == fighter:
+			last_contacts[slot] = {"school": ev.school, "part": part.part_name, "kind": ev.kind}
+			return
+
+
 func _on_round_over(winner_slot: int, loser_slot: int, cause: String) -> void:
 	if phase == "over" or phase == "match_over":
 		return
@@ -381,6 +397,8 @@ func _on_round_over(winner_slot: int, loser_slot: int, cause: String) -> void:
 	var info := {"round": round_i, "winner_slot": winner_slot, "loser_slot": loser_slot, "cause": cause,
 		"time_s": snappedf(clock, 0.001), "voxels_lost": [court.rules.voxels_lost(wizard(0)), court.rules.voxels_lost(wizard(1))],
 		"score": score.duplicate()}
+	if cause not in ["time", "draw"] and last_contacts.has(loser_slot):
+		info["contact"] = last_contacts[loser_slot]
 	last = info
 	rounds.append(info)
 	if replay != null:

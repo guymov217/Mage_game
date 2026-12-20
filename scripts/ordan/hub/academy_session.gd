@@ -59,9 +59,14 @@ func _ready() -> void:
 	input = HubInput.new()
 	input.session = self
 	add_child(input)
-	if boot != "hub":
+	if boot not in ["hub", "lesson", "lab", "grimoire"]:
 		ui.fade_to(0.0, Tuning.f("title.hub_fade_s"))     # (the black opening onto the academy: 1.5)
 	match boot:
+		"lesson", "lab":
+			enter_lab(boot == "lesson")
+		"grimoire":
+			open_hub("court")
+			_on_book(true)
 		"boot":
 			first_run = is_first_run()
 			open_title(first_run)
@@ -103,6 +108,7 @@ func _wire_hub(hub: AcademyHub) -> void:
 	hub.process_mode = Node.PROCESS_MODE_PAUSABLE
 	hub.ui = ui
 	hub.duel_requested.connect(_to_duel)
+	hub.lab_requested.connect(enter_lab)
 	hub.book_toggled.connect(_on_book)
 	hub.maker_requested.connect(_on_mirror)
 	scene = hub
@@ -288,10 +294,102 @@ func _drop_scene() -> void:
 	scene = null
 
 
+## The same pages at the lectern, in the field, and between experiments.
 func _on_book(open: bool) -> void:
-	ui.show_book(open)
+	if open == (ui.book != null):
+		return
 	ui.show_prompt("")
 	ui.show_card("", "")
+	if state == "lab":
+		scene.call("suspend", open)
+	elif open:
+		input.release_controls()
+	if open:
+		if not get_tree().paused:
+			_paused_world = true
+			get_tree().paused = true
+		ui.show_book(true)
+		ui.book.connect("closed", close_book)
+		ui.book.connect("practice", _book_to_lab)
+		if not headless:
+			Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	else:
+		ui.show_book(false)
+		_resume_world()
+		if not headless:
+			Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+
+
+func close_book() -> void:
+	if scene is AcademyHub and scene.book_open:
+		scene._toggle_book()
+	else:
+		_on_book(false)
+
+
+func _book_to_lab(first: bool) -> void:
+	close_book()
+	if state == "lab":
+		if first and not scene.get("lesson"):
+			scene.call("toggle_lesson")
+		return
+	enter_lab(first)
+
+
+func enter_lab(first := false) -> void:
+	if _busy or (scene != null and not in_hub):
+		return
+	_busy = true
+	if ui.book != null:
+		close_book()
+	if scene is AcademyHub:
+		var place: String = scene.place_near()
+		if place != "":
+			Save.set_value("hub_place", place)
+		input.release_controls()
+		theme.fade_out(Tuning.f("hub.fade_s"))
+		await ui.fade_to(1.0, Tuning.f("hub.fade_s")).finished
+		theme.stop()
+		theme.queue_free()
+		theme = null
+		_drop_scene()
+		await get_tree().process_frame
+	in_hub = false
+	state = "lab"
+	var lab: Variant = load("res://scripts/ordan/book/spell_lab.gd").open(self, headless, first)
+	scene = lab
+	scene.process_mode = Node.PROCESS_MODE_PAUSABLE
+	lab.court_ready.connect(_watch_lab)
+	lab.leave.connect(leave_lab)
+	lab.book_requested.connect(_on_book.bind(true))
+	lab.duel_requested.connect(_to_duel.bind("training"))
+	lab.lesson_finished.connect(_lesson_done)
+	_watch_lab(lab.court)
+	move_child(input, -1)
+	move_child(ui, -1)
+	await ui.fade_to(0.0, Tuning.f("hub.fade_s")).finished
+	_busy = false
+
+
+func _watch_lab(c: Courtyard) -> void:
+	var observer: Node = load("res://scripts/ordan/book/cast_record.gd").attach(c, [c.casting])
+	observer.connect("entry", Callable(scene, "on_entry"))
+
+
+func _lesson_done() -> void:
+	Save.set_value("first_lesson_done", true)
+
+
+func leave_lab() -> void:
+	if _busy or state != "lab":
+		return
+	_busy = true
+	await ui.fade_to(1.0, Tuning.f("hub.fade_s")).finished
+	_drop_scene()
+	await get_tree().process_frame
+	open_hub(arrive_place())
+	await ui.fade_to(0.0, Tuning.f("hub.fade_s")).finished
+	_busy = false
 
 
 ## [E]: what the prompt shows.
@@ -321,7 +419,7 @@ func _process(_dt: float) -> void:
 		var place := hub.place_near()
 		if place != "" and place != str(Save.get_value("hub_place", "")):
 			Save.set_value("hub_place", place)
-	if hub.book_open:
+	if ui.book != null:
 		return
 	var s := hub.pick_spot()
 	if s != focus:
@@ -343,7 +441,9 @@ func _process(_dt: float) -> void:
 		_card_forced = false
 		ui.show_card("", "")
 	# The prompt: one verb beside what you can use (none under an open card).
-	if focus == null or (card_for == focus):
+	if focus == null and boot in ["boot", "first_run"] and not Save.get_value("first_lesson_done", false):
+		ui.show_prompt("First lesson", "L")
+	elif focus == null or (card_for == focus):
 		ui.show_prompt("")
 	else:
 		ui.show_prompt(focus.prompt_verb(), "F" if focus.verb == "Enter the duel" else "E")
@@ -358,17 +458,20 @@ func _process(_dt: float) -> void:
 # ================================================================================================ into a duel and back
 
 func _to_duel(mode: String) -> void:
-	if _busy or not in_hub or mode not in ["duel", "training"]:
+	if _busy or (not in_hub and state != "lab") or mode not in ["duel", "training"]:
 		return
 	_busy = true
 	duel_mode = mode
 	Sfx.ui("whoosh", 0.4)
-	theme.fade_out(Tuning.f("hub.fade_s"))
+	if is_instance_valid(theme):
+		theme.fade_out(Tuning.f("hub.fade_s"))
 	await ui.fade_to(1.0, Tuning.f("hub.fade_s")).finished
-	theme.stop()
-	theme.queue_free()
-	theme = null
+	if is_instance_valid(theme):
+		theme.stop()
+		theme.queue_free()
+		theme = null
 	_drop_scene()
+	await get_tree().process_frame
 	var duel := DuelMatch.start(self, {"mode": "bot", "foe": "bot", "bot_tier": Tuning.i("bot.default_tier"),
 		"headless": headless, "seed": int(Save.get_value("duel_matches_played", 0)) + 1})
 	duel.process_mode = Node.PROCESS_MODE_PAUSABLE
@@ -432,6 +535,9 @@ func open_pause(which := "main") -> void:
 			if in_hub and scene is AcademyHub and (scene as AcademyHub).queued != "":
 				list.append(["leave_queue", "Leave the queue"])
 			if in_hub:
+				list.append(["lesson", "First lesson"])
+				list.append(["lab", "Enter the lab"])
+				list.append(["book", "Open the book"])
 				list.append(["arrive", _arrive_label()])
 			else:
 				list.append(["forfeit", "Forfeit"])
@@ -507,6 +613,12 @@ func _on_pause(id: String) -> void:
 	match id:
 		"resume":
 			close_pause()
+		"lab", "lesson":
+			close_pause()
+			enter_lab(id == "lesson")
+		"book":
+			close_pause()
+			_on_book(true)
 		"settings":
 			open_pause("settings")
 		"language":
