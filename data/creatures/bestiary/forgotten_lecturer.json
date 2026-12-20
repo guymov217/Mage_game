@@ -27,12 +27,12 @@
   },
   "size_m": {
    "value": [
-    3.48,
-    2.96,
+    4.3,
+    3.6,
     1.8
    ],
-   "doc": "הבסטיארי הקסום: המרצה שנשכח (docs/bestiary/forgotten_lecturer.md 1) (catalog size with the board and easel; he alone is 0.9 x 2.0 x 0.7 m)",
-   "impl": false
+   "doc": "הבסטיארי הקסום: המרצה שנשכח (docs/bestiary/forgotten_lecturer.md 1) (catalog size with the board and easel: the slated board is 3.2 x 3.0 m with its lower edge 0.5 m up (the read-size glyph is 2.78 m); he alone is 0.9 x 2.0 x 0.7 m and hovers up to 1.5 m to reach the top strokes)",
+   "impl": true
   },
   "read_12m_px_per_m": {
    "value": 48.6,
@@ -53,8 +53,8 @@
    "chalk_light": "#c8c4b8",
    "oak": "#4a3a2e",
    "brass": "#6a5a48",
-   "chalk_glyph": "#d8f0ff",
-   "red_chalk": "#ffc4b4"
+   "chalk_glyph": "#f4d6d0",
+   "red_chalk": "#fcbad8"
   },
   "palette_roles": {
    "gown": "the faded slate-green academic gown",
@@ -63,8 +63,8 @@
    "chalk_light": "lit chalk and the dust drift at his hem",
    "oak": "the rolling easel and his desk",
    "brass": "the pointer's ferrule, spectacles' rims, the easel's casters",
-   "chalk_glyph": "the lesson's chalk lines on the board and his spectacles' glint (accent)",
-   "red_chalk": "the red correction circle round a wrong copy (accent)"
+   "chalk_glyph": "the lesson's chalk lines and his spectacles' glint: an old warm chalk white under lamplight, 13.7 from arcane and 23.6 from the Mirror Double's cracks (accent)",
+   "red_chalk": "the rose-red chalk ring round a wrong copy, 15.3 from the lesson chalk (accent)"
   },
   "matter_keys": [
    "gown",
@@ -103,7 +103,12 @@
    "doc": "הבסטיארי הקסום: המרצה שנשכח (docs/bestiary/forgotten_lecturer.md 1) (CIEDE2000: matter never reads as a school colour or the Ward)",
    "impl": true
   },
-  "recolour_note": "today's model is teal; teal sits near the space and sound school colours, so the gown goes to a faded slate green and the colour on him is chalk"
+  "recolour_note": "today's model is teal; teal sits near the space and sound school colours, so the gown goes to a faded slate green and the colour on him is chalk",
+  "accent_pair_de_min": {
+   "value": 15,
+   "doc": "הבסטיארי הקסום: המרצה שנשכח (docs/bestiary/forgotten_lecturer.md 1) (CIEDE2000 between his two accents (critique of 80f0414 finding 12))",
+   "impl": true
+  }
  },
  "body": {
   "inside": "never hollow: the gown is filled to its seams with packed chalk; his face, hands and beard are pressed chalk, harder at the core (a slate-chip spine runs down the middle); a crater opens onto white chalk that puffs dust, a cut shows layered chalk, water turns the struck chalk to grey paste",
@@ -244,10 +249,23 @@
    "easel_board": {
     "mass_kg": {
      "value": 45,
-     "doc": "הבסטיארי הקסום: המרצה שנשכח (docs/bestiary/forgotten_lecturer.md 2) (oak easel 20 kg on brass casters, slate board 25 kg)",
+     "doc": "הבסטיארי הקסום: המרצה שנשכח (docs/bestiary/forgotten_lecturer.md 2) (oak easel 20 kg on brass casters; the board 25 kg: slated cloth (canvas with a slate-paint coat) on a light oak frame, 3.2 x 3.0 m)",
      "impl": true
     },
-    "rule": "a map Breakable he rolls and leans on: the slate cracks at the first blunt or earth hit and breaks at the second; broken, he teaches from memory (chalk in the air)"
+    "rule": "a map Breakable he rolls and leans on: 3.2 m wide and 3.0 m tall (lower edge 0.5 m, top 3.5 m), so a glyph at the read size (2.78 m) fits with a margin; the slate coat cracks at the first blunt or earth hit and the cloth tears through at the second; broken, he teaches from memory (chalk in the air)",
+    "board_m": {
+     "value": [
+      3.2,
+      3.0
+     ],
+     "doc": "הבסטיארי הקסום: המרצה שנשכח (docs/bestiary/forgotten_lecturer.md 2) (width, height)",
+     "impl": true
+    },
+    "glyph_m": {
+     "value": 2.78,
+     "doc": "הבסטיארי הקסום: המרצה שנשכח (docs/bestiary/forgotten_lecturer.md 2) (15% of 900 px = 135 px at 48.6 px/m)",
+     "impl": true
+    }
    },
    "desk": {
     "mass_kg": {
@@ -297,7 +315,7 @@
    }
   },
   "poise": {
-   "rule": "light (40 kg) and hovering on his dust: dv = 2 J / 40; a medium bolt (31 N s) shoves him 1.55 m/s and spills dust; a knockdown-tier hit topples him and he pours back up out of his own drift"
+   "rule": "light (40 kg) and hovering on his dust: pushed through the knockback model (section 11.1, take_k 0.7: the struck chalk puffs off and carries part of the push): a small fire Bolt rocks him (0.51 m/s, a puff of chalk), a medium fire Bolt staggers him (1.25 m/s: the chalk line skids off the slate and the lesson pauses 0.5 s), a medium earth or water Bolt knocks him down (he bursts into a heap and pours back), great Bolts throw him"
   },
   "remains": {
    "three lessons stolen (the puzzle)": "class dismissed: he sets the chalk on the ledge and bows; the chalk pours out of his sleeves and hem into a heap, and the gown settles over it; the cap rolls",
@@ -305,6 +323,23 @@
    "soaked": "he slumps as grey paste that dries into a cracked lump",
    "burned": "the gown burns away and the chalk body, exposed, crumbles",
    "always": "the last stub of chalk (the core) stays on the board's ledge (in the trials it flies to the book)"
+  },
+  "hover": {
+   "max_m": {
+    "value": 1.5,
+    "doc": "הבסטיארי הקסום: המרצה שנשכח (docs/bestiary/forgotten_lecturer.md 2) (he rises on his dust column up to this to reach the board's top strokes)",
+    "impl": true
+   },
+   "rule": "a stooped 1.8 m figure reaches about 2.2 m; for the top of a 3.5 m board he rises on a column of his own packed dust, the hem stretching into it (readable: up for the upper strokes, down for the lower)"
+  },
+  "reform": {
+   "rule": "regrowth from a stored cell mask: the body keeps its original cell mask; while dry, 1% of his cells per second come back, the lost cells nearest his dust drift first, each re-added cell taken from the drift (the drift visibly shrinks); per-cell damage state (wet paste, plaster, cracks) is kept and wet cells do not regrow for 6 s. This is a creature-specific regrowth on top of chip(), which only removes cells",
+   "rate": {
+    "value": 0.01,
+    "doc": "הבסטיארי הקסום: המרצה שנשכח (docs/bestiary/forgotten_lecturer.md 2) (share of his cells per second)",
+    "impl": true
+   },
+   "pour_proxy": "while he is down or pouring, the voxel body is hidden and a stand-in carries him: one low granular heap body of the same 40 kg (a rigid proxy with a sliding-heap look of heavy particles) that keeps the cell mask and every damage state; when he rises the mask reassembles with the same cells missing (less what reformed) and the same wet or cracked cells, so pouring never heals him"
   }
  },
  "locomotion": {
@@ -319,7 +354,7 @@
     "doc": "הבסטיארי הקסום: המרצה שנשכח (docs/bestiary/forgotten_lecturer.md 3) (a slow lecture pace; the hem sways)",
     "impl": true
    },
-   "how": "he hovers 0.25 m over his dust drift and glides between the board and the desk, turning to the class between lessons"
+   "how": "he hovers 0.25 m over his dust drift and glides between the board and the desk, turning to the class between lessons; while chalking he rises on a column of his own packed dust (up to 1.5 m) for the board's top strokes"
   },
   "easel_push": {
    "speed_mps": {
@@ -345,7 +380,7 @@
     "doc": "הבסטיארי הקסום: המרצה שנשכח (docs/bestiary/forgotten_lecturer.md 3)",
     "impl": true
    },
-   "how": "knocked away from the board, he collapses into a dust stream and pours back across the floor, rising at the board"
+   "how": "knocked away from the board, he slumps into a heap of chalk that slides along the floor like poured sand (a low moving drift, heavy grains rolling, never an airborne stream), and rises out of it at the board"
   }
  },
  "animations": {
@@ -435,7 +470,7 @@
     "impl": true
    },
    "drive": "keyed + the glyph's own strokes",
-   "what": "lesson: his chalk hand draws the glyph on the board stroke by stroke in the recognizer's own order, the board shaking with each stroke, chalk dust falling; rap: the pointer rises (0.45 s); stub: the hand drawn back past his ear (0.4 s); clap: two erasers raised and knocked together, a puff (0.6 s); ram: both hands on the easel, a lean, casters squeak (0.7 s)"
+   "what": "an envelope only: each move has its own pose track with its own tell, hold, contact and recovery (section 3); a 5 s lesson and a 0.4 s stub never share keys"
   },
   "attack_active": {
    "keys_s": {
@@ -453,7 +488,7 @@
     "impl": true
    },
    "drive": "keyed + physics",
-   "what": "the last chalk stroke and the lesson's spell leaving the board; the rap; the flick; the thrown erasers; the shove"
+   "what": "an envelope only: strike and contact frames per move are in its pose track (section 3)"
   },
   "attack_recovery": {
    "keys_s": {
@@ -471,7 +506,7 @@
     "impl": true
    },
    "drive": "keyed",
-   "what": "he steps back and regards the board, dusts his hands, the rest before the next lesson (boss_ai.json lecturer_rest_s)"
+   "what": "an envelope only: overshoot, settle and rest per move are in its pose track (section 3)"
   },
   "judge": {
    "keys_s": {
@@ -544,7 +579,7 @@
     "impl": true
    },
    "drive": "keyed + dust",
-   "what": "the board broken, he draws the lesson in the air with a stream of chalk dust from his fingers, at the same read size"
+   "what": "the board broken, he presses the lesson into the air as solid lines of packed chalk that hang where drawn (never a stream), at the same read size"
   },
   "hurt_flinch": {
    "keys_s": {
@@ -599,7 +634,7 @@
     "impl": true
    },
    "drive": "physics (the angular lock released) + pour",
-   "what": "a knockdown-tier hit topples him: he bursts into a dust stream that pours back to the board and rises into the gown over 2.2 s"
+   "what": "a knockdown-tier hit topples him: he bursts into a heap of chalk that slumps and slides along the floor to the board (heavy grains, a low moving drift) and rises back into the gown over 2.2 s, damage kept"
   },
   "death": {
    "keys_s": {
@@ -619,6 +654,23 @@
    },
    "drive": "keyed + physics by cause",
    "what": "by cause: lessons stolen: the bow and the slow pour into a heap; worn to dust: a burst of chalk; soaked: a slump into paste; burned: the gown burns off and the chalk crumbles; each leaves the chalk stub on the ledge"
+  },
+  "reform": {
+   "keys_s": {
+    "value": [
+     0.0,
+     1.0
+    ],
+    "doc": "הבסטיארי הקסום: המרצה שנשכח (docs/bestiary/forgotten_lecturer.md 2)",
+    "impl": true
+   },
+   "blend_in_s": {
+    "value": 0.2,
+    "doc": "הבסטיארי הקסום: המרצה שנשכח (docs/bestiary/forgotten_lecturer.md 2)",
+    "impl": true
+   },
+   "drive": "procedural (cell mask regrowth)",
+   "what": "while dry: lost cells come back one by one from the drift nearest them (1% a second), each a chalk grain hopping up out of the drift and packing into place; the drift shrinks"
   }
  },
  "anim": {
@@ -646,7 +698,7 @@
     "doc": "הבסטיארי הקסום / המרצה שנשכח (boss_ai.json chalk_seconds)",
     "impl": true
    },
-   "tell": "the glyph is chalked on the board stroke by stroke, in the recognizer's own stroke order, at a size the foe camera reads (at least the 15% rule at 12 m); the player sees which school it is long before it is done",
+   "tell": "the glyph is chalked on the board stroke by stroke, in the recognizer's own stroke order, 2.78 m tall (the 15% read size at 12 m) on a 3.2 x 3.0 m board; he rises on his dust for the top strokes and sinks for the low ones; the player sees which school it is long before it is done",
    "range_m": {
     "value": [
      0.0,
@@ -696,13 +748,189 @@
     "can_sever": true
    },
    "push": {
-    "kind": "none",
-    "tier": "none"
+    "kind": "spell",
+    "J_Ns": {
+     "value": 31.0,
+     "doc": "הבסטיארי הקסום: המרצה שנשכח (docs/bestiary/forgotten_lecturer.md 4) (example: a medium fire Bolt, the board's spell)",
+     "impl": true
+    },
+    "school_k": {
+     "value": 1.15,
+     "doc": "הבסטיארי הקסום: המרצה שנשכח (docs/bestiary/forgotten_lecturer.md 4) (fire)",
+     "impl": true
+    },
+    "dv_mps": {
+     "value": 1.2,
+     "doc": "הבסטיארי הקסום: המרצה שנשכח (docs/bestiary/forgotten_lecturer.md 4) (dv = gain_hit x J x school_k / 59.3 kg)",
+     "impl": true
+    },
+    "tier": "stagger",
+    "text": "the board spell's own push: a medium Bolt of the chalked school (example fire: 31 N s x1.15, dv 1.20: stagger)"
    },
    "voxels": "as a medium Bolt of the chalked school",
-   "effect": "if nobody copies it, the chalk lines fly off the board as the spell; copied correctly (same school; in the seminar the same chain) before the chalk stops, the lesson is stolen: the board spell never fires, the copier's spell goes out at x1.5 against him with its mana refunded, and his resolve drops a step",
+   "effect": "if nobody copies it, the chalk lines fly off the board as the spell; copied correctly (same school; in the seminar the same chain) before the chalk stops, the lesson is stolen: the board spell never fires, the copier's spell goes out at x1.5 and lands on him (a real hit: push, voxels) with its mana refunded, and his resolve drops a step",
    "dodge": "copy it (the lesson), or dodge, Ward or counter the board's Bolt like any spell",
-   "draw_then_aim": "the copy is judged on release, like any foe judges a glyph; drawing it early and holding the orb is allowed and wise: the release is what counts, and it must come before his last stroke"
+   "draw_then_aim": "the copy is judged on release, like any foe judges a glyph; drawing it early and holding the orb is allowed and wise. Only releases aimed at the board or at him are judged (the judge cone: within 15 degrees of the line to the board's centre or to him); every other release (a Ward, a Wall, a spell at an echo or a bell) acts as normal",
+   "anim": {
+    "value": {
+     "actor": "lecturer",
+     "anticipation": [
+      {
+       "t": 0.0,
+       "pose": "lift-chalk",
+       "j": {
+        "chalk_shoulder": 1.0,
+        "chalk_elbow": 1.2,
+        "head": 0.1
+       },
+       "root": [
+        0,
+        0,
+        0
+       ]
+      },
+      {
+       "t": 0.4,
+       "pose": "rise",
+       "j": {
+        "chalk_shoulder": 1.9,
+        "chalk_elbow": 0.6,
+        "spine": -0.1
+       },
+       "root": [
+        0,
+        1.2,
+        0
+       ]
+      },
+      {
+       "t": 2.5,
+       "pose": "mid-strokes",
+       "j": {
+        "chalk_shoulder": 1.5,
+        "chalk_elbow": 0.5
+       },
+       "root": [
+        0,
+        0.6,
+        0
+       ]
+      },
+      {
+       "t": 4.6,
+       "pose": "low-strokes",
+       "j": {
+        "chalk_shoulder": 1.1,
+        "chalk_elbow": 0.4,
+        "spine": 0.2
+       },
+       "root": [
+        0,
+        0.0,
+        0
+       ]
+      },
+      {
+       "t": 5.0,
+       "pose": "last-stroke-tap",
+       "j": {
+        "chalk_shoulder": 1.2,
+        "chalk_elbow": 0.2,
+        "spine": 0.15,
+        "head": 0.15
+       },
+       "root": [
+        0,
+        0,
+        0
+       ]
+      }
+     ],
+     "hold": [
+      0.4,
+      4.6
+     ],
+     "strike_frame_s": 0.0,
+     "contact_frame_s": 0.0,
+     "active": [
+      {
+       "t": 0.0,
+       "pose": "flick",
+       "j": {
+        "chalk_shoulder": 1.4,
+        "chalk_elbow": -0.1
+       },
+       "root": [
+        0,
+        0,
+        0.05
+       ]
+      },
+      {
+       "t": 0.1,
+       "pose": "lines-fly",
+       "j": {
+        "chalk_shoulder": 1.3,
+        "chalk_elbow": 0.0
+       },
+       "root": [
+        0,
+        0,
+        0.05
+       ]
+      }
+     ],
+     "follow_through": {
+      "overshoot_rad": 0.1,
+      "settle_s": 0.2
+     },
+     "recovery": [
+      {
+       "t": 0.0,
+       "pose": "step-back",
+       "j": {
+        "chalk_shoulder": 0.6,
+        "spine": -0.05
+       },
+       "root": [
+        0,
+        0,
+        -0.3
+       ]
+      },
+      {
+       "t": 0.6,
+       "pose": "regard",
+       "j": {
+        "chalk_shoulder": 0.3,
+        "head": 0.1
+       },
+       "root": [
+        0,
+        0,
+        -0.3
+       ]
+      },
+      {
+       "t": 1.15,
+       "pose": "dust-hands",
+       "j": {
+        "chalk_shoulder": 0.5,
+        "notes_shoulder": 0.5
+       },
+       "root": [
+        0,
+        0,
+        -0.2
+       ]
+      }
+     ],
+     "note": "he lifts the chalk, rises on his dust for the top strokes and sinks through the glyph (the hold is the chalking itself and stretches with the tier's chalk time), finishes with a tap, flicks and the lines fly; he steps back and regards the board",
+     "secondary": "each stroke shakes the board 1 cm and knocks a small fall of chalk grit off it (heavy, straight down); the gown hangs 0.2 s behind his rise and sink; the beard swings at the tap"
+    },
+    "doc": "הבסטיארי הקסום: המרצה שנשכח (docs/bestiary/forgotten_lecturer.md 3, attack pose tracks) (critique of 80f0414 finding 7: joint targets in rad, root offset in m [x side, y up, z toward the target]; anticipation keys from the tell start, the last is the trials telegraph; active and recovery keys from the end of the anticipation; difficulty stretches only the hold)",
+    "impl": true
+   }
   },
   "red_correction": {
    "title": "Red correction (a wrong copy comes back)",
@@ -720,7 +948,7 @@
     "doc": "הבסטיארי הקסום: המרצה שנשכח (docs/bestiary/forgotten_lecturer.md 4)",
     "impl": true
    },
-   "area": "the wizard's own wrong spell, returned at him, then the board spell",
+   "area": "the wizard's own wrong spell, caught and returned at him, then the board spell",
    "active_s": {
     "value": 0.3,
     "doc": "הבסטיארי הקסום: המרצה שנשכח (docs/bestiary/forgotten_lecturer.md 4)",
@@ -751,13 +979,156 @@
     "can_sever": true
    },
    "push": {
-    "kind": "none",
-    "tier": "none"
+    "kind": "spell",
+    "J_Ns": {
+     "value": 31.0,
+     "doc": "הבסטיארי הקסום: המרצה שנשכח (docs/bestiary/forgotten_lecturer.md 4) (example: the returned wrong spell as a medium fire Bolt (it keeps its own power))",
+     "impl": true
+    },
+    "school_k": {
+     "value": 1.15,
+     "doc": "הבסטיארי הקסום: המרצה שנשכח (docs/bestiary/forgotten_lecturer.md 4) (fire)",
+     "impl": true
+    },
+    "dv_mps": {
+     "value": 1.2,
+     "doc": "הבסטיארי הקסום: המרצה שנשכח (docs/bestiary/forgotten_lecturer.md 4) (dv = gain_hit x J x school_k / 59.3 kg)",
+     "impl": true
+    },
+    "tier": "stagger",
+    "text": "the returned spell's own push (example: a medium fire Bolt, 31 N s x1.15, dv 1.20: stagger), then the board spell's"
    },
    "voxels": "as the returned spell",
-   "effect": "the wrong spell (a different school released during the lesson) is cast back at its caster, and the board spell fires 0.45 s after the red circle closes",
+   "effect": "a judged wrong copy (a release aimed at the board or at him, of another school) is caught by the board: it never lands on him; he chalks it in red, rings it and returns it at its caster, and the board spell fires 0.45 s after the red circle closes",
    "dodge": "sidestep and the Ward; the counter glyph deflects the return; better: copy the right glyph",
-   "draw_then_aim": "none special: any release during a lesson is judged"
+   "draw_then_aim": "only releases aimed at the board or at him (the judge cone, 15 degrees) are judged; anything else is ignored and acts as normal",
+   "anim": {
+    "value": {
+     "actor": "lecturer",
+     "anticipation": [
+      {
+       "t": 0.0,
+       "pose": "red-up",
+       "j": {
+        "chalk_shoulder": 1.6,
+        "chalk_elbow": 0.8,
+        "head": 0.15
+       },
+       "root": [
+        0,
+        0.3,
+        0
+       ]
+      },
+      {
+       "t": 0.1,
+       "pose": "catch",
+       "j": {
+        "chalk_shoulder": 1.6,
+        "chalk_elbow": 0.6
+       },
+       "root": [
+        0,
+        0.3,
+        0
+       ]
+      },
+      {
+       "t": 0.3,
+       "pose": "ring",
+       "j": {
+        "chalk_shoulder": 1.9,
+        "chalk_elbow": 0.4
+       },
+       "root": [
+        0,
+        0.35,
+        0
+       ]
+      },
+      {
+       "t": 0.45,
+       "pose": "point",
+       "j": {
+        "chalk_shoulder": 1.4,
+        "chalk_elbow": 0.0,
+        "head": 0.2
+       },
+       "root": [
+        0,
+        0.3,
+        0.05
+       ]
+      }
+     ],
+     "hold": [
+      0.1,
+      0.3
+     ],
+     "strike_frame_s": 0.0,
+     "contact_frame_s": 0.0,
+     "active": [
+      {
+       "t": 0.0,
+       "pose": "return",
+       "j": {
+        "chalk_shoulder": 1.4,
+        "chalk_elbow": 0.0
+       },
+       "root": [
+        0,
+        0.3,
+        0.05
+       ]
+      },
+      {
+       "t": 0.3,
+       "pose": "board-fires",
+       "j": {
+        "chalk_shoulder": 1.2,
+        "chalk_elbow": 0.2
+       },
+       "root": [
+        0,
+        0.2,
+        0
+       ]
+      }
+     ],
+     "follow_through": {
+      "overshoot_rad": 0.1,
+      "settle_s": 0.15
+     },
+     "recovery": [
+      {
+       "t": 0.0,
+       "pose": "lower",
+       "j": {
+        "chalk_shoulder": 0.8
+       },
+       "root": [
+        0,
+        0.1,
+        0
+       ]
+      },
+      {
+       "t": 1.15,
+       "pose": "rest",
+       "j": {},
+       "root": [
+        0,
+        0,
+        0
+       ]
+      }
+     ],
+     "note": "the wrong spell is caught on the board, he chalks it in red and rings it (the hold), then points at the caster: it goes back, and the board spell follows",
+     "secondary": "the red ring is a hard, fast stroke that knocks a spray of red grit off the slate; his spectacles glint on the point"
+    },
+    "doc": "הבסטיארי הקסום: המרצה שנשכח (docs/bestiary/forgotten_lecturer.md 3, attack pose tracks) (critique of 80f0414 finding 7: joint targets in rad, root offset in m [x side, y up, z toward the target]; anticipation keys from the tell start, the last is the trials telegraph; active and recovery keys from the end of the anticipation; difficulty stretches only the hold)",
+    "impl": true
+   }
   },
   "pointer_rap": {
    "title": "Pointer rap (on the knuckles)",
@@ -823,7 +1194,166 @@
    "voxels": "a small blunt crater (about 0.02 m) on the wand hand; the glove first",
    "effect": "a stroke being drawn is cut where it is (rapped knuckles); a held orb's aim shakes 0.03 rad for 0.3 s",
    "dodge": "keep 2.2 m off him while drawing, step back during the lift, the Ward",
-   "draw_then_aim": "it punishes drawing at his elbow, not the glyph"
+   "draw_then_aim": "it punishes drawing at his elbow, not the glyph",
+   "anim": {
+    "value": {
+     "actor": "lecturer",
+     "anticipation": [
+      {
+       "t": 0.0,
+       "pose": "peer",
+       "j": {
+        "head": 0.25,
+        "chalk_shoulder": 1.0
+       },
+       "root": [
+        0,
+        0,
+        0
+       ]
+      },
+      {
+       "t": 0.2,
+       "pose": "lift",
+       "j": {
+        "chalk_shoulder": 2.4,
+        "chalk_elbow": 1.0,
+        "spine": -0.15
+       },
+       "root": [
+        0,
+        0,
+        0
+       ]
+      },
+      {
+       "t": 0.38,
+       "pose": "lift-hold",
+       "j": {
+        "chalk_shoulder": 2.45,
+        "chalk_elbow": 1.05,
+        "spine": -0.18
+       },
+       "root": [
+        0,
+        0,
+        0
+       ]
+      },
+      {
+       "t": 0.45,
+       "pose": "drop",
+       "j": {
+        "chalk_shoulder": 2.2,
+        "chalk_elbow": 0.8
+       },
+       "root": [
+        0,
+        0,
+        0
+       ]
+      }
+     ],
+     "hold": [
+      0.2,
+      0.38
+     ],
+     "strike_frame_s": 0.0,
+     "contact_frame_s": 0.05,
+     "active": [
+      {
+       "t": 0.0,
+       "pose": "swing",
+       "j": {
+        "chalk_shoulder": 1.4,
+        "chalk_elbow": 0.3,
+        "spine": 0.15
+       },
+       "root": [
+        0,
+        0,
+        0.1
+       ]
+      },
+      {
+       "t": 0.05,
+       "pose": "contact",
+       "j": {
+        "chalk_shoulder": 0.7,
+        "chalk_elbow": 0.1,
+        "spine": 0.25
+       },
+       "root": [
+        0,
+        0,
+        0.15
+       ]
+      },
+      {
+       "t": 0.1,
+       "pose": "overshoot",
+       "j": {
+        "chalk_shoulder": 0.45,
+        "chalk_elbow": 0.0,
+        "spine": 0.3
+       },
+       "root": [
+        0,
+        0,
+        0.15
+       ]
+      }
+     ],
+     "follow_through": {
+      "overshoot_rad": 0.25,
+      "settle_s": 0.15
+     },
+     "recovery": [
+      {
+       "t": 0.0,
+       "pose": "bounce",
+       "j": {
+        "chalk_shoulder": 0.7,
+        "spine": 0.25
+       },
+       "root": [
+        0,
+        0,
+        0.12
+       ]
+      },
+      {
+       "t": 0.15,
+       "pose": "settle",
+       "j": {
+        "chalk_shoulder": 0.55,
+        "spine": 0.2
+       },
+       "root": [
+        0,
+        0,
+        0.1
+       ]
+      },
+      {
+       "t": 0.4,
+       "pose": "tap-tap",
+       "j": {
+        "chalk_shoulder": 0.9
+       },
+       "root": [
+        0,
+        0,
+        0
+       ]
+      }
+     ],
+     "note": "he peers over his spectacles, lifts the pointer high and holds it (the hold), a sharp downward rap on the wand hand: contact, the pointer bounces off and overshoots, settles; two little taps on his palm",
+     "secondary": "the pointer flexes on contact (a visual bend of 0.1 rad that springs back); the brass ferrule glints; his sleeve flaps after the arm"
+    },
+    "doc": "הבסטיארי הקסום: המרצה שנשכח (docs/bestiary/forgotten_lecturer.md 3, attack pose tracks) (critique of 80f0414 finding 7: joint targets in rad, root offset in m [x side, y up, z toward the target]; anticipation keys from the tell start, the last is the trials telegraph; active and recovery keys from the end of the anticipation; difficulty stretches only the hold)",
+    "impl": true
+   }
   },
   "chalk_stub": {
    "title": "Chalk stub (pop quiz)",
@@ -843,8 +1373,8 @@
    },
    "area": "one stub (three in the seminar and after) at the wand hand",
    "active_s": {
-    "value": 0.3,
-    "doc": "הבסטיארי הקסום: המרצה שנשכח (docs/bestiary/forgotten_lecturer.md 4)",
+    "value": 0.36,
+    "doc": "הבסטיארי הקסום: המרצה שנשכח (docs/bestiary/forgotten_lecturer.md 4) (the stub's flight: 9 m at 25 m/s (critique finding 9))",
     "impl": true
    },
    "recover_s": {
@@ -889,7 +1419,137 @@
    "voxels": "1-2 surface voxels (cloth first) and a white chalk mark that stays on the robe",
    "effect": "a stub on the wand hand while drawing shakes the line 0.015 of screen height for 0.2 s",
    "dodge": "sidestep, the Ward, any Wall",
-   "draw_then_aim": "it aims at the hand that draws"
+   "draw_then_aim": "it aims at the hand that draws",
+   "anim": {
+    "value": {
+     "actor": "lecturer",
+     "anticipation": [
+      {
+       "t": 0.0,
+       "pose": "hand-back",
+       "j": {
+        "chalk_shoulder": 1.7,
+        "chalk_elbow": 1.9
+       },
+       "root": [
+        0,
+        0,
+        0
+       ]
+      },
+      {
+       "t": 0.15,
+       "pose": "cock",
+       "j": {
+        "chalk_shoulder": 1.9,
+        "chalk_elbow": 2.0,
+        "spine": -0.1
+       },
+       "root": [
+        0,
+        0,
+        -0.05
+       ]
+      },
+      {
+       "t": 0.3,
+       "pose": "cock-hold",
+       "j": {
+        "chalk_shoulder": 1.95,
+        "chalk_elbow": 2.05,
+        "spine": -0.12
+       },
+       "root": [
+        0,
+        0,
+        -0.05
+       ]
+      },
+      {
+       "t": 0.4,
+       "pose": "throw",
+       "j": {
+        "chalk_shoulder": 1.6,
+        "chalk_elbow": 1.2
+       },
+       "root": [
+        0,
+        0,
+        0
+       ]
+      }
+     ],
+     "hold": [
+      0.15,
+      0.3
+     ],
+     "strike_frame_s": 0.0,
+     "contact_frame_s": 0.36,
+     "active": [
+      {
+       "t": 0.0,
+       "pose": "release",
+       "j": {
+        "chalk_shoulder": 1.2,
+        "chalk_elbow": 0.3,
+        "spine": 0.1
+       },
+       "root": [
+        0,
+        0,
+        0.05
+       ]
+      },
+      {
+       "t": 0.36,
+       "pose": "contact",
+       "j": {
+        "chalk_shoulder": 0.9,
+        "chalk_elbow": 0.2,
+        "spine": 0.12
+       },
+       "root": [
+        0,
+        0,
+        0.05
+       ]
+      }
+     ],
+     "follow_through": {
+      "overshoot_rad": 0.2,
+      "settle_s": 0.15
+     },
+     "recovery": [
+      {
+       "t": 0.0,
+       "pose": "follow-through",
+       "j": {
+        "chalk_shoulder": 0.8,
+        "spine": 0.12
+       },
+       "root": [
+        0,
+        0,
+        0.05
+       ]
+      },
+      {
+       "t": 0.3,
+       "pose": "rest",
+       "j": {},
+       "root": [
+        0,
+        0,
+        0
+       ]
+      }
+     ],
+     "note": "the chalk hand goes back past his ear (in the seminar three stubs fanned in his fingers), held (the hold), a snap throw; the stub flies 0.36 s and bursts on the wand hand",
+     "secondary": "a puff of chalk leaves his fingers at release; the burst leaves a white mark on the robe (cosmetic) and chalk grit that falls"
+    },
+    "doc": "הבסטיארי הקסום: המרצה שנשכח (docs/bestiary/forgotten_lecturer.md 3, attack pose tracks) (critique of 80f0414 finding 7: joint targets in rad, root offset in m [x side, y up, z toward the target]; anticipation keys from the tell start, the last is the trials telegraph; active and recovery keys from the end of the anticipation; difficulty stretches only the hold)",
+    "impl": true
+   }
   },
   "eraser_clap": {
    "title": "Eraser clap (seminar and after)",
@@ -898,7 +1558,7 @@
     "doc": "הבסטיארי הקסום: המרצה שנשכח (docs/bestiary/forgotten_lecturer.md 4)",
     "impl": true
    },
-   "tell": "he raises two felt erasers and claps them once, a puff of dust; then throws them",
+   "tell": "he raises two felt erasers and claps them once (a hard puff of chalk that drops straight down); then throws them, end over end",
    "range_m": {
     "value": [
      0.0,
@@ -909,8 +1569,8 @@
    },
    "area": "a chalk cloud 3 m across where the erasers burst, for 2.5 s",
    "active_s": {
-    "value": 2.5,
-    "doc": "הבסטיארי הקסום: המרצה שנשכח (docs/bestiary/forgotten_lecturer.md 4)",
+    "value": 3.3,
+    "doc": "הבסטיארי הקסום: המרצה שנשכח (docs/bestiary/forgotten_lecturer.md 4) (the erasers' flight (8 m at 10 m/s: 0.8 s) and the cloud (2.5 s))",
     "impl": true
    },
    "recover_s": {
@@ -962,9 +1622,158 @@
     "tier": "rock"
    },
    "voxels": "none from the cloud; an eraser that hits takes 1 surface voxel",
-   "effect": "inside the cloud the view drops to 30% and a glyph drawn there is smudged (accuracy -0.15); the board stays clear: he wants you to read it from outside",
+   "effect": "where they burst a heavy chalk fall comes down 3 m across: thick grains fall under gravity like flour from a sack and settle into a drift on the floor over 2.5 s (no streaks, no swirl: never air magic); inside it the view drops to 30% and a glyph drawn there is smudged (accuracy -0.15); the board stays clear: he wants you to read it from outside",
    "dodge": "step out of the cloud; water turns it to falling paste at once, air blows it away, the bearers' gale or any Nova clears it",
-   "draw_then_aim": "draw outside the cloud and walk in with the charged orb"
+   "draw_then_aim": "draw outside the cloud and walk in with the charged orb",
+   "anim": {
+    "value": {
+     "actor": "lecturer",
+     "anticipation": [
+      {
+       "t": 0.0,
+       "pose": "raise-erasers",
+       "j": {
+        "chalk_shoulder": 1.4,
+        "notes_shoulder": 1.4,
+        "chalk_elbow": 1.2,
+        "notes_elbow": 1.2
+       },
+       "root": [
+        0,
+        0,
+        0
+       ]
+      },
+      {
+       "t": 0.3,
+       "pose": "clap",
+       "j": {
+        "chalk_shoulder": 1.5,
+        "notes_shoulder": 1.5,
+        "chalk_elbow": 0.9,
+        "notes_elbow": 0.9
+       },
+       "root": [
+        0,
+        0,
+        0
+       ]
+      },
+      {
+       "t": 0.5,
+       "pose": "clap-hold",
+       "j": {
+        "chalk_shoulder": 1.6,
+        "notes_shoulder": 1.6,
+        "chalk_elbow": 1.4,
+        "notes_elbow": 1.4,
+        "spine": -0.1
+       },
+       "root": [
+        0,
+        0,
+        -0.05
+       ]
+      },
+      {
+       "t": 0.6,
+       "pose": "throw",
+       "j": {
+        "chalk_shoulder": 1.8,
+        "notes_shoulder": 1.8,
+        "chalk_elbow": 0.8,
+        "notes_elbow": 0.8
+       },
+       "root": [
+        0,
+        0,
+        0
+       ]
+      }
+     ],
+     "hold": [
+      0.3,
+      0.5
+     ],
+     "strike_frame_s": 0.0,
+     "contact_frame_s": 0.8,
+     "active": [
+      {
+       "t": 0.0,
+       "pose": "release",
+       "j": {
+        "chalk_shoulder": 1.2,
+        "notes_shoulder": 1.2,
+        "chalk_elbow": 0.2,
+        "notes_elbow": 0.2,
+        "spine": 0.15
+       },
+       "root": [
+        0,
+        0,
+        0.05
+       ]
+      },
+      {
+       "t": 0.8,
+       "pose": "burst",
+       "j": {
+        "chalk_shoulder": 0.6,
+        "notes_shoulder": 0.6,
+        "spine": 0.1
+       },
+       "root": [
+        0,
+        0,
+        0
+       ]
+      },
+      {
+       "t": 3.3,
+       "pose": "settled",
+       "j": {},
+       "root": [
+        0,
+        0,
+        0
+       ]
+      }
+     ],
+     "follow_through": {
+      "overshoot_rad": 0.1,
+      "settle_s": 0.2
+     },
+     "recovery": [
+      {
+       "t": 0.0,
+       "pose": "brush-off",
+       "j": {
+        "chalk_shoulder": 0.5,
+        "notes_shoulder": 0.5
+       },
+       "root": [
+        0,
+        0,
+        0
+       ]
+      },
+      {
+       "t": 0.5,
+       "pose": "rest",
+       "j": {},
+       "root": [
+        0,
+        0,
+        0
+       ]
+      }
+     ],
+     "note": "two erasers raised and clapped once (a hard puff that drops), held, thrown end over end; they burst at 0.8 s and the heavy chalk falls and settles into a drift over 2.5 s",
+     "secondary": "the clap's puff falls straight down in heavy grains round his hands; the erasers tumble visibly in flight; the drift they leave stays on the floor (footprints show in it)"
+    },
+    "doc": "הבסטיארי הקסום: המרצה שנשכח (docs/bestiary/forgotten_lecturer.md 3, attack pose tracks) (critique of 80f0414 finding 7: joint targets in rad, root offset in m [x side, y up, z toward the target]; anticipation keys from the tell start, the last is the trials telegraph; active and recovery keys from the end of the anticipation; difficulty stretches only the hold)",
+    "impl": true
+   }
   },
   "easel_ram": {
    "title": "Easel ram (seminar and after)",
@@ -984,8 +1793,8 @@
    },
    "area": "the rolling easel's path, 1.4 m wide",
    "active_s": {
-    "value": 1.2,
-    "doc": "הבסטיארי הקסום: המרצה שנשכח (docs/bestiary/forgotten_lecturer.md 4)",
+    "value": 1.7,
+    "doc": "הבסטיארי הקסום: המרצה שנשכח (docs/bestiary/forgotten_lecturer.md 4) (the roll: 5 m at 3 m/s (critique finding 9))",
     "impl": true
    },
    "recover_s": {
@@ -1027,9 +1836,168 @@
     "tier": "knockdown"
    },
    "voxels": "a broad blunt crater about 0.05 m where the frame strikes",
-   "effect": "a knockdown; the board ends up somewhere new (a moving piece of cover for both sides)",
+   "effect": "a knockdown; at the end of its 5 m the easel hits a hard stop (its brake), rocks forward on its casters and rebounds 20 cm; the board ends up somewhere new (a moving piece of cover for both sides)",
    "dodge": "step out of its path (it rolls straight), a Raise in its path stops it; breaking the board takes the ram away",
-   "draw_then_aim": "none special"
+   "draw_then_aim": "none special",
+   "anim": {
+    "value": {
+     "actor": "lecturer + easel",
+     "anticipation": [
+      {
+       "t": 0.0,
+       "pose": "hands-on-frame",
+       "j": {
+        "chalk_shoulder": 0.9,
+        "notes_shoulder": 0.9,
+        "chalk_elbow": 0.8,
+        "notes_elbow": 0.8
+       },
+       "root": [
+        0,
+        0,
+        0
+       ]
+      },
+      {
+       "t": 0.3,
+       "pose": "lean",
+       "j": {
+        "chalk_shoulder": 1.0,
+        "notes_shoulder": 1.0,
+        "chalk_elbow": 0.9,
+        "notes_elbow": 0.9,
+        "spine": 0.5,
+        "easel": 0.1
+       },
+       "root": [
+        0,
+        0,
+        -0.05
+       ]
+      },
+      {
+       "t": 0.6,
+       "pose": "lean-hold",
+       "j": {
+        "chalk_shoulder": 1.0,
+        "notes_shoulder": 1.0,
+        "chalk_elbow": 1.0,
+        "notes_elbow": 1.0,
+        "spine": 0.55,
+        "easel": 0.15
+       },
+       "root": [
+        0,
+        0,
+        -0.08
+       ]
+      },
+      {
+       "t": 0.7,
+       "pose": "push-off",
+       "j": {
+        "chalk_shoulder": 1.1,
+        "notes_shoulder": 1.1,
+        "chalk_elbow": 0.4,
+        "notes_elbow": 0.4,
+        "spine": 0.5,
+        "easel": 0.15
+       },
+       "root": [
+        0,
+        0,
+        0.1
+       ]
+      }
+     ],
+     "hold": [
+      0.3,
+      0.6
+     ],
+     "strike_frame_s": 0.0,
+     "contact_frame_s": 1.7,
+     "active": [
+      {
+       "t": 0.0,
+       "pose": "roll",
+       "j": {
+        "chalk_elbow": 0.1,
+        "notes_elbow": 0.1,
+        "spine": 0.4,
+        "easel": 0.12
+       },
+       "root": [
+        0,
+        0,
+        0.3
+       ]
+      },
+      {
+       "t": 1.7,
+       "pose": "hard-stop",
+       "j": {
+        "chalk_elbow": 0.1,
+        "notes_elbow": 0.1,
+        "spine": 0.3,
+        "easel": 0.35
+       },
+       "root": [
+        0,
+        0,
+        5.0
+       ]
+      }
+     ],
+     "follow_through": {
+      "overshoot_rad": 0.35,
+      "settle_s": 0.6
+     },
+     "recovery": [
+      {
+       "t": 0.0,
+       "pose": "rebound",
+       "j": {
+        "spine": 0.2,
+        "easel": -0.12
+       },
+       "root": [
+        0,
+        0,
+        4.8
+       ]
+      },
+      {
+       "t": 0.2,
+       "pose": "rock",
+       "j": {
+        "spine": 0.15,
+        "easel": 0.05
+       },
+       "root": [
+        0,
+        0,
+        4.82
+       ]
+      },
+      {
+       "t": 0.8,
+       "pose": "settle",
+       "j": {
+        "easel": 0.0
+       },
+       "root": [
+        0,
+        0,
+        4.8
+       ]
+      }
+     ],
+     "note": "hands on the frame, a lean (the hold, casters squeaking), he pushes off and the easel rolls 5 m in 1.7 s; at the end its brake bites: a hard stop, the board tips forward on its casters and rebounds 20 cm, rocks and settles",
+     "secondary": "the board flexes and booms at the stop; chalk dust shakes off the ledge in a falling sheet; he lets go and glides after it; whoever it hits is knocked down at the contact frame wherever on the path that is"
+    },
+    "doc": "הבסטיארי הקסום: המרצה שנשכח (docs/bestiary/forgotten_lecturer.md 3, attack pose tracks) (critique of 80f0414 finding 7: joint targets in rad, root offset in m [x side, y up, z toward the target]; anticipation keys from the tell start, the last is the trials telegraph; active and recovery keys from the end of the anticipation; difficulty stretches only the hold)",
+    "impl": true
+   }
   },
   "examination": {
    "title": "Examination (two glyphs at once, last phase)",
@@ -1084,7 +2052,143 @@
    "voxels": "as the two Bolts",
    "effect": "copy either glyph to steal it; the other fires; copying both (two releases in time) steals both and takes two steps",
    "dodge": "copy one and dodge the other, or dodge both",
-   "draw_then_aim": "draw the shorter one first"
+   "draw_then_aim": "draw the shorter one first",
+   "anim": {
+    "value": {
+     "actor": "lecturer",
+     "anticipation": [
+      {
+       "t": 0.0,
+       "pose": "both-hands-up",
+       "j": {
+        "chalk_shoulder": 1.6,
+        "notes_shoulder": 1.6,
+        "chalk_elbow": 0.8,
+        "notes_elbow": 0.8
+       },
+       "root": [
+        0,
+        0.3,
+        0
+       ]
+      },
+      {
+       "t": 0.4,
+       "pose": "rise",
+       "j": {
+        "chalk_shoulder": 1.9,
+        "notes_shoulder": 1.8,
+        "chalk_elbow": 0.5,
+        "notes_elbow": 0.6
+       },
+       "root": [
+        0,
+        1.2,
+        0
+       ]
+      },
+      {
+       "t": 3.1,
+       "pose": "low-strokes",
+       "j": {
+        "chalk_shoulder": 1.1,
+        "notes_shoulder": 1.2,
+        "chalk_elbow": 0.4,
+        "notes_elbow": 0.4,
+        "spine": 0.2
+       },
+       "root": [
+        0,
+        0.0,
+        0
+       ]
+      },
+      {
+       "t": 3.5,
+       "pose": "double-tap",
+       "j": {
+        "chalk_shoulder": 1.2,
+        "notes_shoulder": 1.2,
+        "chalk_elbow": 0.2,
+        "notes_elbow": 0.2,
+        "head": 0.15
+       },
+       "root": [
+        0,
+        0,
+        0
+       ]
+      }
+     ],
+     "hold": [
+      0.4,
+      3.1
+     ],
+     "strike_frame_s": 0.0,
+     "contact_frame_s": 0.0,
+     "active": [
+      {
+       "t": 0.0,
+       "pose": "flick-board",
+       "j": {
+        "chalk_shoulder": 1.4,
+        "chalk_elbow": -0.1
+       },
+       "root": [
+        0,
+        0,
+        0.05
+       ]
+      },
+      {
+       "t": 0.4,
+       "pose": "flick-air",
+       "j": {
+        "notes_shoulder": 1.4,
+        "notes_elbow": -0.1
+       },
+       "root": [
+        0,
+        0,
+        0.05
+       ]
+      }
+     ],
+     "follow_through": {
+      "overshoot_rad": 0.1,
+      "settle_s": 0.2
+     },
+     "recovery": [
+      {
+       "t": 0.0,
+       "pose": "step-back",
+       "j": {
+        "chalk_shoulder": 0.6,
+        "notes_shoulder": 0.6
+       },
+       "root": [
+        0,
+        0,
+        -0.3
+       ]
+      },
+      {
+       "t": 1.15,
+       "pose": "rest",
+       "j": {},
+       "root": [
+        0,
+        0,
+        -0.2
+       ]
+      }
+     ],
+     "note": "both hands up; the right chalks on the board, the left presses a solid chalk line into the air beside him (both at read size, both stroke by stroke: the hold stretches with the tier); a double tap, then the two spells leave 0.4 s apart",
+     "secondary": "he rises and sinks on his dust for both glyphs at once; the air glyph sheds chalk lumps as it is drawn; the gown swings between the two arms"
+    },
+    "doc": "הבסטיארי הקסום: המרצה שנשכח (docs/bestiary/forgotten_lecturer.md 3, attack pose tracks) (critique of 80f0414 finding 7: joint targets in rad, root offset in m [x side, y up, z toward the target]; anticipation keys from the tell start, the last is the trials telegraph; active and recovery keys from the end of the anticipation; difficulty stretches only the hold)",
+    "impl": true
+   }
   },
   "lesson_from_memory": {
    "title": "Lesson from memory (the board is broken)",
@@ -1093,7 +2197,7 @@
     "doc": "הבסטיארי הקסום: המרצה שנשכח (docs/bestiary/forgotten_lecturer.md 4)",
     "impl": true
    },
-   "tell": "he draws the lesson in the air with a stream of chalk dust from his fingers, at the read size, stroke by stroke",
+   "tell": "the board broken, he chalks the lesson in the air: each stroke is a solid line of packed chalk pressed out of his fingers that hangs where it is drawn (a chalk rod, not a stream), at the read size, stroke by stroke; lumps drop off it as he works",
    "range_m": {
     "value": [
      0.0,
@@ -1137,9 +2241,136 @@
     "tier": "none"
    },
    "voxels": "as a medium Bolt of the chalked school",
-   "effect": "as the chalk lesson, but with no board there is no red correction: a wrong copy just misses its chance; an air spell scatters the dust glyph and he must start again",
+   "effect": "as the chalk lesson, but with no board there is no red correction: a wrong copy just misses its chance; an air or blunt spell breaks the hanging chalk lines (they fall as pieces) and he must start again",
    "dodge": "as the chalk lesson",
-   "draw_then_aim": "as the chalk lesson"
+   "draw_then_aim": "as the chalk lesson",
+   "anim": {
+    "value": {
+     "actor": "lecturer",
+     "anticipation": [
+      {
+       "t": 0.0,
+       "pose": "raise-fingers",
+       "j": {
+        "chalk_shoulder": 1.4,
+        "chalk_elbow": 0.6,
+        "head": 0.1
+       },
+       "root": [
+        0,
+        0.3,
+        0
+       ]
+      },
+      {
+       "t": 0.4,
+       "pose": "rise",
+       "j": {
+        "chalk_shoulder": 1.9,
+        "chalk_elbow": 0.5
+       },
+       "root": [
+        0,
+        1.2,
+        0
+       ]
+      },
+      {
+       "t": 3.6,
+       "pose": "low-strokes",
+       "j": {
+        "chalk_shoulder": 1.1,
+        "chalk_elbow": 0.4,
+        "spine": 0.2
+       },
+       "root": [
+        0,
+        0.0,
+        0
+       ]
+      },
+      {
+       "t": 4.0,
+       "pose": "press",
+       "j": {
+        "chalk_shoulder": 1.3,
+        "chalk_elbow": 0.1,
+        "head": 0.15
+       },
+       "root": [
+        0,
+        0,
+        0.05
+       ]
+      }
+     ],
+     "hold": [
+      0.4,
+      3.6
+     ],
+     "strike_frame_s": 0.0,
+     "contact_frame_s": 0.0,
+     "active": [
+      {
+       "t": 0.0,
+       "pose": "push",
+       "j": {
+        "chalk_shoulder": 1.4,
+        "chalk_elbow": -0.1
+       },
+       "root": [
+        0,
+        0,
+        0.08
+       ]
+      },
+      {
+       "t": 0.1,
+       "pose": "lines-fly",
+       "j": {
+        "chalk_shoulder": 1.3
+       },
+       "root": [
+        0,
+        0,
+        0.08
+       ]
+      }
+     ],
+     "follow_through": {
+      "overshoot_rad": 0.1,
+      "settle_s": 0.2
+     },
+     "recovery": [
+      {
+       "t": 0.0,
+       "pose": "step-back",
+       "j": {
+        "chalk_shoulder": 0.6
+       },
+       "root": [
+        0,
+        0,
+        -0.3
+       ]
+      },
+      {
+       "t": 1.15,
+       "pose": "rest",
+       "j": {},
+       "root": [
+        0,
+        0,
+        -0.2
+       ]
+      }
+     ],
+     "note": "no board: he presses solid chalk lines out of his fingers into the air (rods of packed chalk that hang where drawn, at read size), rising and sinking on his dust; a push and they fly",
+     "secondary": "lumps fall off the hanging lines as he works (pieces, heavy); his fingers wear down a little each lesson (cells lost from the hand, regrown by the reform)"
+    },
+    "doc": "הבסטיארי הקסום: המרצה שנשכח (docs/bestiary/forgotten_lecturer.md 3, attack pose tracks) (critique of 80f0414 finding 7: joint targets in rad, root offset in m [x side, y up, z toward the target]; anticipation keys from the tell start, the last is the trials telegraph; active and recovery keys from the end of the anticipation; difficulty stretches only the hold)",
+    "impl": true
+   }
   }
  },
  "schools": {
@@ -1229,9 +2460,20 @@
   }
  },
  "copy_rules": {
-  "judged": "on release only, against the lesson's school (lecture), the chain's subject and payload (seminar), either glyph (examination); the form is free",
+  "judged": "on release only, and only releases aimed at the board or at him (the judge cone: within 15 degrees of the line to the board's centre or to him); judged against the lesson's school (lecture), the chain's subject and payload (seminar), either glyph (examination); the form is free. A right copy flies on and lands on him at x1.5; a wrong copy is caught by the board (it never lands) and returned. Releases outside the cone are never judged: they act as normal (plain damage on him between lessons, a Ward, a spell at an echo or a bell)",
   "who": "any wizard in the room may copy; the first correct release takes the lesson",
-  "never_faster_than_human": "he reads the copier's released glyph like a human foe would; he never reacts to a stroke in progress"
+  "never_faster_than_human": "he reads the copier's released glyph like a human foe would; he never reacts to a stroke in progress",
+  "judge_cone_deg": {
+   "value": 15,
+   "doc": "הבסטיארי הקסום: המרצה שנשכח (docs/bestiary/forgotten_lecturer.md 4) (a release is judged only if its aim is within this of the line to the board's centre or to him (critique finding 6))",
+   "impl": true
+  },
+  "lesson_pools": {
+   "lecture": "single glyphs from the schools of chapters 1-4 (fire, water, earth, air, ice, lightning, telekinesis, levitation)",
+   "seminar": "chains of two (subject, comma, payload) from the schools of chapters 1-6 (adds necromancy, life, psychic, shadow)",
+   "examination": "two glyphs from every school the trials have taught before his room (chapters 1-7 and the chapter 8 schools taught in the rooms before him)",
+   "rule": "a lesson uses only schools its chapter has taught (shared rule 7); the seeded list never repeats a school in two lessons running"
+  }
  },
  "plain_matter": "debris and thrown props crater chalk (x1) and crack the slate; a wizard thrown into him bursts him into dust that reforms; his own easel can be rolled back into him.",
  "ai": {
@@ -1245,8 +2487,8 @@
     "exit": "the last chalk stroke (the board spell fires), or a release (judge)"
    },
    "judge": {
-    "enter": "a wizard releases a spell while a lesson is on the board",
-    "exit": "0.2 s: stolen if right, correction if wrong"
+    "enter": "a wizard releases a spell aimed at the board or at him (the 15 degree judge cone) while a lesson is on the board",
+    "exit": "0.2 s: stolen if right (it lands on him), correction if wrong (caught by the board)"
    },
    "stolen": {
     "enter": "a correct copy",
@@ -1418,11 +2660,402 @@
      "impl": true
     }
    }
-  }
+  },
+  "phases_by_tier": {
+   "trials": [
+    "lecture",
+    "seminar",
+    "examination"
+   ],
+   "easy": [
+    "lecture",
+    "seminar"
+   ],
+   "normal": [
+    "lecture",
+    "seminar",
+    "examination"
+   ],
+   "hard": [
+    "lecture",
+    "seminar",
+    "examination",
+    "examination"
+   ],
+   "rule": "easy: two lessons, the second (a seminar chain) ends him and the examination is never reached; hard: four lessons, the examination phase takes two (two examinations, or one examination copied twice)"
+  },
+  "matrix": {
+   "trials": {
+    "lecture": {
+     "chalk_lesson": {
+      "value": 5.0,
+      "doc": "הבסטיארי הקסום: המרצה שנשכח (docs/bestiary/forgotten_lecturer.md 6) (tell (s) of this move in this phase on this tier)",
+      "impl": true
+     },
+     "red_correction": {
+      "value": 0.45,
+      "doc": "הבסטיארי הקסום: המרצה שנשכח (docs/bestiary/forgotten_lecturer.md 6) (tell (s) of this move in this phase on this tier)",
+      "impl": true
+     },
+     "pointer_rap": {
+      "value": 0.45,
+      "doc": "הבסטיארי הקסום: המרצה שנשכח (docs/bestiary/forgotten_lecturer.md 6) (tell (s) of this move in this phase on this tier)",
+      "impl": true
+     },
+     "chalk_stub": {
+      "value": 0.4,
+      "doc": "הבסטיארי הקסום: המרצה שנשכח (docs/bestiary/forgotten_lecturer.md 6) (tell (s) of this move in this phase on this tier)",
+      "impl": true
+     },
+     "lesson_from_memory": {
+      "value": 4.0,
+      "doc": "הבסטיארי הקסום: המרצה שנשכח (docs/bestiary/forgotten_lecturer.md 6) (tell (s) of this move in this phase on this tier (the phase's chalk time x0.8, never under 2.6 s))",
+      "impl": true
+     }
+    },
+    "seminar": {
+     "chalk_lesson": {
+      "value": 6.0,
+      "doc": "הבסטיארי הקסום: המרצה שנשכח (docs/bestiary/forgotten_lecturer.md 6) (tell (s) of this move in this phase on this tier)",
+      "impl": true
+     },
+     "red_correction": {
+      "value": 0.45,
+      "doc": "הבסטיארי הקסום: המרצה שנשכח (docs/bestiary/forgotten_lecturer.md 6) (tell (s) of this move in this phase on this tier)",
+      "impl": true
+     },
+     "pointer_rap": {
+      "value": 0.45,
+      "doc": "הבסטיארי הקסום: המרצה שנשכח (docs/bestiary/forgotten_lecturer.md 6) (tell (s) of this move in this phase on this tier)",
+      "impl": true
+     },
+     "chalk_stub": {
+      "value": 0.4,
+      "doc": "הבסטיארי הקסום: המרצה שנשכח (docs/bestiary/forgotten_lecturer.md 6) (tell (s) of this move in this phase on this tier)",
+      "impl": true
+     },
+     "eraser_clap": {
+      "value": 0.6,
+      "doc": "הבסטיארי הקסום: המרצה שנשכח (docs/bestiary/forgotten_lecturer.md 6) (tell (s) of this move in this phase on this tier)",
+      "impl": true
+     },
+     "easel_ram": {
+      "value": 0.7,
+      "doc": "הבסטיארי הקסום: המרצה שנשכח (docs/bestiary/forgotten_lecturer.md 6) (tell (s) of this move in this phase on this tier)",
+      "impl": true
+     },
+     "lesson_from_memory": {
+      "value": 4.8,
+      "doc": "הבסטיארי הקסום: המרצה שנשכח (docs/bestiary/forgotten_lecturer.md 6) (tell (s) of this move in this phase on this tier (the phase's chalk time x0.8, never under 2.6 s))",
+      "impl": true
+     }
+    },
+    "examination": {
+     "examination": {
+      "value": 3.5,
+      "doc": "הבסטיארי הקסום: המרצה שנשכח (docs/bestiary/forgotten_lecturer.md 6) (tell (s) of this move in this phase on this tier)",
+      "impl": true
+     },
+     "red_correction": {
+      "value": 0.45,
+      "doc": "הבסטיארי הקסום: המרצה שנשכח (docs/bestiary/forgotten_lecturer.md 6) (tell (s) of this move in this phase on this tier)",
+      "impl": true
+     },
+     "pointer_rap": {
+      "value": 0.45,
+      "doc": "הבסטיארי הקסום: המרצה שנשכח (docs/bestiary/forgotten_lecturer.md 6) (tell (s) of this move in this phase on this tier)",
+      "impl": true
+     },
+     "chalk_stub": {
+      "value": 0.4,
+      "doc": "הבסטיארי הקסום: המרצה שנשכח (docs/bestiary/forgotten_lecturer.md 6) (tell (s) of this move in this phase on this tier)",
+      "impl": true
+     },
+     "eraser_clap": {
+      "value": 0.6,
+      "doc": "הבסטיארי הקסום: המרצה שנשכח (docs/bestiary/forgotten_lecturer.md 6) (tell (s) of this move in this phase on this tier)",
+      "impl": true
+     },
+     "easel_ram": {
+      "value": 0.7,
+      "doc": "הבסטיארי הקסום: המרצה שנשכח (docs/bestiary/forgotten_lecturer.md 6) (tell (s) of this move in this phase on this tier)",
+      "impl": true
+     },
+     "lesson_from_memory": {
+      "value": 2.8,
+      "doc": "הבסטיארי הקסום: המרצה שנשכח (docs/bestiary/forgotten_lecturer.md 6) (tell (s) of this move in this phase on this tier (the phase's chalk time x0.8, never under 2.6 s))",
+      "impl": true
+     }
+    }
+   },
+   "easy": {
+    "lecture": {
+     "chalk_lesson": {
+      "value": 6.5,
+      "doc": "הבסטיארי הקסום: המרצה שנשכח (docs/bestiary/forgotten_lecturer.md 6) (tell (s) of this move in this phase on this tier)",
+      "impl": true
+     },
+     "red_correction": {
+      "value": 0.6,
+      "doc": "הבסטיארי הקסום: המרצה שנשכח (docs/bestiary/forgotten_lecturer.md 6) (tell (s) of this move in this phase on this tier)",
+      "impl": true
+     },
+     "chalk_stub": {
+      "value": 0.5,
+      "doc": "הבסטיארי הקסום: המרצה שנשכח (docs/bestiary/forgotten_lecturer.md 6) (tell (s) of this move in this phase on this tier)",
+      "impl": true
+     },
+     "lesson_from_memory": {
+      "value": 5.2,
+      "doc": "הבסטיארי הקסום: המרצה שנשכח (docs/bestiary/forgotten_lecturer.md 6) (tell (s) of this move in this phase on this tier (the phase's chalk time x0.8, never under 2.6 s))",
+      "impl": true
+     }
+    },
+    "seminar": {
+     "chalk_lesson": {
+      "value": 7.5,
+      "doc": "הבסטיארי הקסום: המרצה שנשכח (docs/bestiary/forgotten_lecturer.md 6) (tell (s) of this move in this phase on this tier)",
+      "impl": true
+     },
+     "red_correction": {
+      "value": 0.6,
+      "doc": "הבסטיארי הקסום: המרצה שנשכח (docs/bestiary/forgotten_lecturer.md 6) (tell (s) of this move in this phase on this tier)",
+      "impl": true
+     },
+     "chalk_stub": {
+      "value": 0.5,
+      "doc": "הבסטיארי הקסום: המרצה שנשכח (docs/bestiary/forgotten_lecturer.md 6) (tell (s) of this move in this phase on this tier)",
+      "impl": true
+     },
+     "eraser_clap": {
+      "value": 0.75,
+      "doc": "הבסטיארי הקסום: המרצה שנשכח (docs/bestiary/forgotten_lecturer.md 6) (tell (s) of this move in this phase on this tier)",
+      "impl": true
+     },
+     "easel_ram": {
+      "value": 0.85,
+      "doc": "הבסטיארי הקסום: המרצה שנשכח (docs/bestiary/forgotten_lecturer.md 6) (tell (s) of this move in this phase on this tier)",
+      "impl": true
+     },
+     "lesson_from_memory": {
+      "value": 6.0,
+      "doc": "הבסטיארי הקסום: המרצה שנשכח (docs/bestiary/forgotten_lecturer.md 6) (tell (s) of this move in this phase on this tier (the phase's chalk time x0.8, never under 2.6 s))",
+      "impl": true
+     }
+    }
+   },
+   "normal": {
+    "lecture": {
+     "chalk_lesson": {
+      "value": 5.0,
+      "doc": "הבסטיארי הקסום: המרצה שנשכח (docs/bestiary/forgotten_lecturer.md 6) (tell (s) of this move in this phase on this tier)",
+      "impl": true
+     },
+     "red_correction": {
+      "value": 0.45,
+      "doc": "הבסטיארי הקסום: המרצה שנשכח (docs/bestiary/forgotten_lecturer.md 6) (tell (s) of this move in this phase on this tier)",
+      "impl": true
+     },
+     "pointer_rap": {
+      "value": 0.45,
+      "doc": "הבסטיארי הקסום: המרצה שנשכח (docs/bestiary/forgotten_lecturer.md 6) (tell (s) of this move in this phase on this tier)",
+      "impl": true
+     },
+     "chalk_stub": {
+      "value": 0.4,
+      "doc": "הבסטיארי הקסום: המרצה שנשכח (docs/bestiary/forgotten_lecturer.md 6) (tell (s) of this move in this phase on this tier)",
+      "impl": true
+     },
+     "lesson_from_memory": {
+      "value": 4.0,
+      "doc": "הבסטיארי הקסום: המרצה שנשכח (docs/bestiary/forgotten_lecturer.md 6) (tell (s) of this move in this phase on this tier (the phase's chalk time x0.8, never under 2.6 s))",
+      "impl": true
+     }
+    },
+    "seminar": {
+     "chalk_lesson": {
+      "value": 6.0,
+      "doc": "הבסטיארי הקסום: המרצה שנשכח (docs/bestiary/forgotten_lecturer.md 6) (tell (s) of this move in this phase on this tier)",
+      "impl": true
+     },
+     "red_correction": {
+      "value": 0.45,
+      "doc": "הבסטיארי הקסום: המרצה שנשכח (docs/bestiary/forgotten_lecturer.md 6) (tell (s) of this move in this phase on this tier)",
+      "impl": true
+     },
+     "pointer_rap": {
+      "value": 0.45,
+      "doc": "הבסטיארי הקסום: המרצה שנשכח (docs/bestiary/forgotten_lecturer.md 6) (tell (s) of this move in this phase on this tier)",
+      "impl": true
+     },
+     "chalk_stub": {
+      "value": 0.4,
+      "doc": "הבסטיארי הקסום: המרצה שנשכח (docs/bestiary/forgotten_lecturer.md 6) (tell (s) of this move in this phase on this tier)",
+      "impl": true
+     },
+     "eraser_clap": {
+      "value": 0.6,
+      "doc": "הבסטיארי הקסום: המרצה שנשכח (docs/bestiary/forgotten_lecturer.md 6) (tell (s) of this move in this phase on this tier)",
+      "impl": true
+     },
+     "easel_ram": {
+      "value": 0.7,
+      "doc": "הבסטיארי הקסום: המרצה שנשכח (docs/bestiary/forgotten_lecturer.md 6) (tell (s) of this move in this phase on this tier)",
+      "impl": true
+     },
+     "lesson_from_memory": {
+      "value": 4.8,
+      "doc": "הבסטיארי הקסום: המרצה שנשכח (docs/bestiary/forgotten_lecturer.md 6) (tell (s) of this move in this phase on this tier (the phase's chalk time x0.8, never under 2.6 s))",
+      "impl": true
+     }
+    },
+    "examination": {
+     "examination": {
+      "value": 3.5,
+      "doc": "הבסטיארי הקסום: המרצה שנשכח (docs/bestiary/forgotten_lecturer.md 6) (tell (s) of this move in this phase on this tier)",
+      "impl": true
+     },
+     "red_correction": {
+      "value": 0.45,
+      "doc": "הבסטיארי הקסום: המרצה שנשכח (docs/bestiary/forgotten_lecturer.md 6) (tell (s) of this move in this phase on this tier)",
+      "impl": true
+     },
+     "pointer_rap": {
+      "value": 0.45,
+      "doc": "הבסטיארי הקסום: המרצה שנשכח (docs/bestiary/forgotten_lecturer.md 6) (tell (s) of this move in this phase on this tier)",
+      "impl": true
+     },
+     "chalk_stub": {
+      "value": 0.4,
+      "doc": "הבסטיארי הקסום: המרצה שנשכח (docs/bestiary/forgotten_lecturer.md 6) (tell (s) of this move in this phase on this tier)",
+      "impl": true
+     },
+     "eraser_clap": {
+      "value": 0.6,
+      "doc": "הבסטיארי הקסום: המרצה שנשכח (docs/bestiary/forgotten_lecturer.md 6) (tell (s) of this move in this phase on this tier)",
+      "impl": true
+     },
+     "easel_ram": {
+      "value": 0.7,
+      "doc": "הבסטיארי הקסום: המרצה שנשכח (docs/bestiary/forgotten_lecturer.md 6) (tell (s) of this move in this phase on this tier)",
+      "impl": true
+     },
+     "lesson_from_memory": {
+      "value": 2.8,
+      "doc": "הבסטיארי הקסום: המרצה שנשכח (docs/bestiary/forgotten_lecturer.md 6) (tell (s) of this move in this phase on this tier (the phase's chalk time x0.8, never under 2.6 s))",
+      "impl": true
+     }
+    }
+   },
+   "hard": {
+    "lecture": {
+     "chalk_lesson": {
+      "value": 4.0,
+      "doc": "הבסטיארי הקסום: המרצה שנשכח (docs/bestiary/forgotten_lecturer.md 6) (tell (s) of this move in this phase on this tier)",
+      "impl": true
+     },
+     "red_correction": {
+      "value": 0.4,
+      "doc": "הבסטיארי הקסום: המרצה שנשכח (docs/bestiary/forgotten_lecturer.md 6) (tell (s) of this move in this phase on this tier)",
+      "impl": true
+     },
+     "pointer_rap": {
+      "value": 0.4,
+      "doc": "הבסטיארי הקסום: המרצה שנשכח (docs/bestiary/forgotten_lecturer.md 6) (tell (s) of this move in this phase on this tier)",
+      "impl": true
+     },
+     "chalk_stub": {
+      "value": 0.35,
+      "doc": "הבסטיארי הקסום: המרצה שנשכח (docs/bestiary/forgotten_lecturer.md 6) (tell (s) of this move in this phase on this tier)",
+      "impl": true
+     },
+     "lesson_from_memory": {
+      "value": 3.2,
+      "doc": "הבסטיארי הקסום: המרצה שנשכח (docs/bestiary/forgotten_lecturer.md 6) (tell (s) of this move in this phase on this tier (the phase's chalk time x0.8, never under 2.6 s))",
+      "impl": true
+     }
+    },
+    "seminar": {
+     "chalk_lesson": {
+      "value": 5.0,
+      "doc": "הבסטיארי הקסום: המרצה שנשכח (docs/bestiary/forgotten_lecturer.md 6) (tell (s) of this move in this phase on this tier)",
+      "impl": true
+     },
+     "red_correction": {
+      "value": 0.4,
+      "doc": "הבסטיארי הקסום: המרצה שנשכח (docs/bestiary/forgotten_lecturer.md 6) (tell (s) of this move in this phase on this tier)",
+      "impl": true
+     },
+     "pointer_rap": {
+      "value": 0.4,
+      "doc": "הבסטיארי הקסום: המרצה שנשכח (docs/bestiary/forgotten_lecturer.md 6) (tell (s) of this move in this phase on this tier)",
+      "impl": true
+     },
+     "chalk_stub": {
+      "value": 0.35,
+      "doc": "הבסטיארי הקסום: המרצה שנשכח (docs/bestiary/forgotten_lecturer.md 6) (tell (s) of this move in this phase on this tier)",
+      "impl": true
+     },
+     "eraser_clap": {
+      "value": 0.5,
+      "doc": "הבסטיארי הקסום: המרצה שנשכח (docs/bestiary/forgotten_lecturer.md 6) (tell (s) of this move in this phase on this tier)",
+      "impl": true
+     },
+     "easel_ram": {
+      "value": 0.6,
+      "doc": "הבסטיארי הקסום: המרצה שנשכח (docs/bestiary/forgotten_lecturer.md 6) (tell (s) of this move in this phase on this tier)",
+      "impl": true
+     },
+     "lesson_from_memory": {
+      "value": 4.0,
+      "doc": "הבסטיארי הקסום: המרצה שנשכח (docs/bestiary/forgotten_lecturer.md 6) (tell (s) of this move in this phase on this tier (the phase's chalk time x0.8, never under 2.6 s))",
+      "impl": true
+     }
+    },
+    "examination": {
+     "examination": {
+      "value": 3.0,
+      "doc": "הבסטיארי הקסום: המרצה שנשכח (docs/bestiary/forgotten_lecturer.md 6) (tell (s) of this move in this phase on this tier)",
+      "impl": true
+     },
+     "red_correction": {
+      "value": 0.4,
+      "doc": "הבסטיארי הקסום: המרצה שנשכח (docs/bestiary/forgotten_lecturer.md 6) (tell (s) of this move in this phase on this tier)",
+      "impl": true
+     },
+     "pointer_rap": {
+      "value": 0.4,
+      "doc": "הבסטיארי הקסום: המרצה שנשכח (docs/bestiary/forgotten_lecturer.md 6) (tell (s) of this move in this phase on this tier)",
+      "impl": true
+     },
+     "chalk_stub": {
+      "value": 0.35,
+      "doc": "הבסטיארי הקסום: המרצה שנשכח (docs/bestiary/forgotten_lecturer.md 6) (tell (s) of this move in this phase on this tier)",
+      "impl": true
+     },
+     "eraser_clap": {
+      "value": 0.5,
+      "doc": "הבסטיארי הקסום: המרצה שנשכח (docs/bestiary/forgotten_lecturer.md 6) (tell (s) of this move in this phase on this tier)",
+      "impl": true
+     },
+     "easel_ram": {
+      "value": 0.6,
+      "doc": "הבסטיארי הקסום: המרצה שנשכח (docs/bestiary/forgotten_lecturer.md 6) (tell (s) of this move in this phase on this tier)",
+      "impl": true
+     },
+     "lesson_from_memory": {
+      "value": 2.6,
+      "doc": "הבסטיארי הקסום: המרצה שנשכח (docs/bestiary/forgotten_lecturer.md 6) (tell (s) of this move in this phase on this tier (the phase's chalk time x0.8, never under 2.6 s))",
+      "impl": true
+     }
+    }
+   }
+  },
+  "matrix_note": "the pop quiz (90 s into the examination) scales the chalk times x0.75 but never under the 2.6 s floor; a lesson from memory takes the phase's chalk time x0.8 (no board to wipe), never under 2.6 s"
  },
  "boss": {
   "resolve": {
-   "rule": "his resolve is his lessons: 3 (easy 2, hard 4). A stolen lesson takes one (an examination copied twice takes two); plain damage takes one at each 22% of his chalk lost, and 66% lost ends him; chalk reforms 1% per second while dry, so plain damage needs water or steady pressure",
+   "rule": "his resolve is his lessons: 3 (easy 2: lecture and seminar; hard 4: the examination takes two). A stolen lesson takes one (an examination copied twice takes two); plain damage takes one at each 22% of his chalk lost, and 66% lost ends him; chalk reforms 1% per second while dry, so plain damage needs water or steady pressure",
    "lessons": {
     "value": 3,
     "doc": "הבסטיארי הקסום: המרצה שנשכח (docs/bestiary/forgotten_lecturer.md 6)",
@@ -1443,7 +3076,8 @@
      "chalk_lesson",
      "red_correction",
      "pointer_rap",
-     "chalk_stub"
+     "chalk_stub",
+     "lesson_from_memory"
     ],
     "changes": "one glyph per lesson from the schools of chapters 1-4 (fire, water, earth, air, ice, lightning, telekinesis, levitation), chalked over 5 s",
     "transition": "-"
@@ -1457,9 +3091,10 @@
      "pointer_rap",
      "chalk_stub",
      "eraser_clap",
-     "easel_ram"
+     "easel_ram",
+     "lesson_from_memory"
     ],
-    "changes": "chains: two glyphs with a comma on the board (subject and payload), chalked over 6 s; three stubs at a time; the clap and the ram",
+    "changes": "chains: two glyphs with a comma on the board (subject and payload), chalked over 6 s; three stubs at a time; the clap and the ram; the chains come from the schools of chapters 1-6",
     "transition": "stolen: the chalk snaps, a crack opens in his chest; he rolls the board to the middle of the room and wipes it clean with one sweep"
    },
    {
@@ -1474,7 +3109,7 @@
      "easel_ram",
      "lesson_from_memory"
     ],
-    "changes": "two glyphs at once (board and air), 3.5 s; the bell enrage after 90 s; a broken board means lessons from memory in any phase",
+    "changes": "two glyphs at once (board and air), 3.5 s; the bell enrage after 90 s; a broken board means lessons from memory in any phase; the glyphs come from every school taught before his room; on hard this phase takes two lessons",
     "transition": "stolen again: his cap falls, he picks it up, wipes the board, and writes with both hands"
    }
   ],
@@ -1577,19 +3212,22 @@
   "lesson": "the glyph's chalk lines in chalk_glyph drawn stroke by stroke at the read size; dust falls from each stroke",
   "stolen": "the board's lines leap off the slate and stream into the copier's light thread, taking the school's colour as they go",
   "red": "a red chalk ring closing round the wrong glyph",
-  "cloud": "a soft chalk cloud with clear edges (it must read as dust, not as smoke or air magic)",
-  "reform": "thin dust streams crawling back into the gown",
-  "glint": "his spectacles glint when he looks at a wizard (the alert)"
+  "cloud": "a heavy chalk fall: thick grains drop under gravity in hard puffs and settle into a drift on the floor (no streaks along a travel, no swirl, never pale open streams: those are air's); it reads as flour from a sack",
+  "reform": "chalk grains hopping up out of his drift and packing into the gown where cells are missing (heavy, short hops; never a stream)",
+  "glint": "his spectacles glint when he looks at a wizard (the alert)",
+  "memory": "the from-memory glyph: solid rods of packed chalk hanging in the air at read size, shedding lumps",
+  "hit_read": "every hit: a hard puff of chalk from the point that falls, chalk lumps dropping as pieces, one-frame flash, the struck side knocked back"
  },
  "tests": {
   "suites": {
    "test_lecturer_lesson (gate)": [
-    "the board glyph is chalked in the recognizer's canonical stroke order over chalk_telegraph_s and is at least the 15% read size at 12 m",
-    "a correct copy released before the last stroke refunds 100% of its mana, never lets the board spell fire, and takes one step",
+    "the board glyph is chalked in the recognizer's canonical stroke order over chalk_telegraph_s at 2.78 m (the 15% read size at 12 m) on a 3.2 x 3.0 m board; he hovers up to 1.5 m for the top strokes",
+    "a correct copy released before the last stroke refunds 100% of its mana, never lets the board spell fire, lands on him at x1.5 and takes one step",
     "the copy is judged only on release, never during a stroke"
    ],
    "test_lecturer_wrong (gate)": [
-    "a wrong school released during a lesson is circled in red; the board spell fires 0.45 s later and the wrong spell is returned at its caster"
+    "a wrong school released at the board or at him (within 15 degrees) during a lesson is caught (it never lands on him), circled in red, returned at its caster; the board spell fires 0.45 s later",
+    "a release aimed elsewhere (a Ward, a Wall, a spell at an echo) is never judged"
    ],
    "test_lecturer_phases (gate)": [
     "the seminar needs the chain's subject and payload",
@@ -1605,13 +3243,19 @@
     "the easel ram knocks down (dv >= 2.5) and stops at a Raise"
    ],
    "test_lecturer_telegraph (gate)": [
-    "every move's tell is >= 0.3 s on every tier; the chalk never runs under 2.6 s even in the pop quiz"
+    "every cell of the tier x phase matrix is >= 0.3 s; the chalk never runs under 2.6 s even in the pop quiz",
+    "easy has two phases, hard four lessons over three phases"
    ],
    "test_lecturer_wear (gate)": [
-    "dry chalk reforms 1% per second; wet chalk does not for 6 s; 66% lost ends him with no lesson stolen"
+    "dry chalk reforms 1% per second from the stored cell mask; wet chalk does not for 6 s; 66% lost ends him with no lesson stolen",
+    "pouring hides the body behind a 40 kg heap proxy and keeps every damage state: he rises with the same cells missing"
    ],
    "test_lecturer_determinism (gate)": [
     "the same seed chalks the same lessons in the same order"
+   ],
+   "test_lecturer_hits (gate)": [
+    "a small fire Bolt: the struck side moves >= 5 cm, >= 6 chalk lumps leave, a hard puff falls, a hurt cue fires, all within 0.1 s",
+    "the knock calibration holds (section 11.1)"
    ]
   },
   "shots": [
@@ -1621,7 +3265,9 @@
    "the red correction and the returned spell",
    "the easel ram",
    "the examination: two glyphs at once",
-   "the defeat: the bow and the pour into a heap, the chalk stub to the book"
+   "the defeat: the bow and the pour into a heap, the chalk stub to the book",
+   "the eraser cloud falling and settling into a drift next to an air Burst, side by side, unlabelled (they must not read alike)",
+   "a lesson chalked at 2.78 m on the 3.2 x 3.0 m board with him hovering for the top stroke, foe camera at 12 m"
   ]
  },
  "forms": {
@@ -1633,5 +3279,481 @@
   "rune": "he hovers on his dust and does not trigger runes; the easel's casters do (a rune under its path stops a ram)",
   "raise": "a raised pillar in the easel's path stops the ram; under him it lifts him off the board for 2 s",
   "imbue": "a copy imbued on the wand counts as cast when its first touch lands (a slow way to steal)"
- }
+ },
+ "knock": {
+  "model": "the chapter 1-4 shared rule (docs/bestiary/ch1to4_shared.md 1): dv = soft_cap(take_k x push_mult x gain_hit x J x school_k / M)",
+  "bodies": {
+   "lecturer": {
+    "calib_mass_kg": {
+     "value": 40,
+     "doc": "הבסטיארי הקסום: המרצה שנשכח (docs/bestiary/forgotten_lecturer.md 11)",
+     "impl": true
+    },
+    "take_k": {
+     "value": 0.7,
+     "doc": "הבסטיארי הקסום: המרצה שנשכח (docs/bestiary/forgotten_lecturer.md 11) (packed chalk: the struck chalk puffs away and carries 30% of the push with it)",
+     "impl": true
+    },
+    "tier_dv": {
+     "value": [
+      1.0,
+      2.5,
+      5.0
+     ],
+     "doc": "הבסטיארי הקסום: המרצה שנשכח (docs/bestiary/forgotten_lecturer.md 11) (rock < 1.0 <= stagger (lesson pauses) < 2.5 <= knockdown (bursts into a heap, pours back) < 5.0 <= fly)",
+     "impl": true
+    },
+    "impact_mps": {
+     "value": 5.0,
+     "doc": "הבסטיארי הקסום: המרצה שנשכח (docs/bestiary/forgotten_lecturer.md 11) (thrown into a wall at this speed he bursts to dust (a knockdown that costs 3% of his chalk))",
+     "impl": true
+    },
+    "calibration": [
+     {
+      "spell": "small fire bolt",
+      "school": "fire",
+      "size": "small",
+      "J_Ns": {
+       "value": 12.6,
+       "doc": "הבסטיארי הקסום: המרצה שנשכח (docs/bestiary/forgotten_lecturer.md 11)",
+       "impl": true
+      },
+      "school_k": {
+       "value": 1.15,
+       "doc": "הבסטיארי הקסום: המרצה שנשכח (docs/bestiary/forgotten_lecturer.md 11)",
+       "impl": true
+      },
+      "push_mult": {
+       "value": 1.0,
+       "doc": "הבסטיארי הקסום: המרצה שנשכח (docs/bestiary/forgotten_lecturer.md 11)",
+       "impl": true
+      },
+      "dv_mps": {
+       "value": 0.51,
+       "doc": "הבסטיארי הקסום: המרצה שנשכח (docs/bestiary/forgotten_lecturer.md 11)",
+       "impl": true
+      },
+      "tier": "rock"
+     },
+     {
+      "spell": "medium fire bolt",
+      "school": "fire",
+      "size": "medium",
+      "J_Ns": {
+       "value": 31.0,
+       "doc": "הבסטיארי הקסום: המרצה שנשכח (docs/bestiary/forgotten_lecturer.md 11)",
+       "impl": true
+      },
+      "school_k": {
+       "value": 1.15,
+       "doc": "הבסטיארי הקסום: המרצה שנשכח (docs/bestiary/forgotten_lecturer.md 11)",
+       "impl": true
+      },
+      "push_mult": {
+       "value": 1.0,
+       "doc": "הבסטיארי הקסום: המרצה שנשכח (docs/bestiary/forgotten_lecturer.md 11)",
+       "impl": true
+      },
+      "dv_mps": {
+       "value": 1.25,
+       "doc": "הבסטיארי הקסום: המרצה שנשכח (docs/bestiary/forgotten_lecturer.md 11)",
+       "impl": true
+      },
+      "tier": "stagger"
+     },
+     {
+      "spell": "great fire bolt",
+      "school": "fire",
+      "size": "great",
+      "J_Ns": {
+       "value": 138.0,
+       "doc": "הבסטיארי הקסום: המרצה שנשכח (docs/bestiary/forgotten_lecturer.md 11)",
+       "impl": true
+      },
+      "school_k": {
+       "value": 1.15,
+       "doc": "הבסטיארי הקסום: המרצה שנשכח (docs/bestiary/forgotten_lecturer.md 11)",
+       "impl": true
+      },
+      "push_mult": {
+       "value": 1.0,
+       "doc": "הבסטיארי הקסום: המרצה שנשכח (docs/bestiary/forgotten_lecturer.md 11)",
+       "impl": true
+      },
+      "dv_mps": {
+       "value": 5.52,
+       "doc": "הבסטיארי הקסום: המרצה שנשכח (docs/bestiary/forgotten_lecturer.md 11)",
+       "impl": true
+      },
+      "tier": "fly"
+     },
+     {
+      "spell": "small water bolt",
+      "school": "water",
+      "size": "small",
+      "J_Ns": {
+       "value": 25.2,
+       "doc": "הבסטיארי הקסום: המרצה שנשכח (docs/bestiary/forgotten_lecturer.md 11)",
+       "impl": true
+      },
+      "school_k": {
+       "value": 1.75,
+       "doc": "הבסטיארי הקסום: המרצה שנשכח (docs/bestiary/forgotten_lecturer.md 11)",
+       "impl": true
+      },
+      "push_mult": {
+       "value": 1.0,
+       "doc": "הבסטיארי הקסום: המרצה שנשכח (docs/bestiary/forgotten_lecturer.md 11)",
+       "impl": true
+      },
+      "dv_mps": {
+       "value": 1.54,
+       "doc": "הבסטיארי הקסום: המרצה שנשכח (docs/bestiary/forgotten_lecturer.md 11)",
+       "impl": true
+      },
+      "tier": "stagger"
+     },
+     {
+      "spell": "medium water bolt",
+      "school": "water",
+      "size": "medium",
+      "J_Ns": {
+       "value": 62.1,
+       "doc": "הבסטיארי הקסום: המרצה שנשכח (docs/bestiary/forgotten_lecturer.md 11)",
+       "impl": true
+      },
+      "school_k": {
+       "value": 1.75,
+       "doc": "הבסטיארי הקסום: המרצה שנשכח (docs/bestiary/forgotten_lecturer.md 11)",
+       "impl": true
+      },
+      "push_mult": {
+       "value": 1.0,
+       "doc": "הבסטיארי הקסום: המרצה שנשכח (docs/bestiary/forgotten_lecturer.md 11)",
+       "impl": true
+      },
+      "dv_mps": {
+       "value": 3.8,
+       "doc": "הבסטיארי הקסום: המרצה שנשכח (docs/bestiary/forgotten_lecturer.md 11)",
+       "impl": true
+      },
+      "tier": "knockdown"
+     },
+     {
+      "spell": "great water bolt",
+      "school": "water",
+      "size": "great",
+      "J_Ns": {
+       "value": 276.4,
+       "doc": "הבסטיארי הקסום: המרצה שנשכח (docs/bestiary/forgotten_lecturer.md 11)",
+       "impl": true
+      },
+      "school_k": {
+       "value": 1.75,
+       "doc": "הבסטיארי הקסום: המרצה שנשכח (docs/bestiary/forgotten_lecturer.md 11)",
+       "impl": true
+      },
+      "push_mult": {
+       "value": 1.0,
+       "doc": "הבסטיארי הקסום: המרצה שנשכח (docs/bestiary/forgotten_lecturer.md 11)",
+       "impl": true
+      },
+      "dv_mps": {
+       "value": 7.0,
+       "doc": "הבסטיארי הקסום: המרצה שנשכח (docs/bestiary/forgotten_lecturer.md 11)",
+       "impl": true
+      },
+      "tier": "fly"
+     },
+     {
+      "spell": "small earth bolt",
+      "school": "earth",
+      "size": "small",
+      "J_Ns": {
+       "value": 35.3,
+       "doc": "הבסטיארי הקסום: המרצה שנשכח (docs/bestiary/forgotten_lecturer.md 11)",
+       "impl": true
+      },
+      "school_k": {
+       "value": 1.45,
+       "doc": "הבסטיארי הקסום: המרצה שנשכח (docs/bestiary/forgotten_lecturer.md 11)",
+       "impl": true
+      },
+      "push_mult": {
+       "value": 1.0,
+       "doc": "הבסטיארי הקסום: המרצה שנשכח (docs/bestiary/forgotten_lecturer.md 11)",
+       "impl": true
+      },
+      "dv_mps": {
+       "value": 1.79,
+       "doc": "הבסטיארי הקסום: המרצה שנשכח (docs/bestiary/forgotten_lecturer.md 11)",
+       "impl": true
+      },
+      "tier": "stagger"
+     },
+     {
+      "spell": "medium earth bolt",
+      "school": "earth",
+      "size": "medium",
+      "J_Ns": {
+       "value": 86.9,
+       "doc": "הבסטיארי הקסום: המרצה שנשכח (docs/bestiary/forgotten_lecturer.md 11)",
+       "impl": true
+      },
+      "school_k": {
+       "value": 1.45,
+       "doc": "הבסטיארי הקסום: המרצה שנשכח (docs/bestiary/forgotten_lecturer.md 11)",
+       "impl": true
+      },
+      "push_mult": {
+       "value": 1.0,
+       "doc": "הבסטיארי הקסום: המרצה שנשכח (docs/bestiary/forgotten_lecturer.md 11)",
+       "impl": true
+      },
+      "dv_mps": {
+       "value": 4.41,
+       "doc": "הבסטיארי הקסום: המרצה שנשכח (docs/bestiary/forgotten_lecturer.md 11)",
+       "impl": true
+      },
+      "tier": "knockdown"
+     },
+     {
+      "spell": "great earth bolt",
+      "school": "earth",
+      "size": "great",
+      "J_Ns": {
+       "value": 386.4,
+       "doc": "הבסטיארי הקסום: המרצה שנשכח (docs/bestiary/forgotten_lecturer.md 11)",
+       "impl": true
+      },
+      "school_k": {
+       "value": 1.45,
+       "doc": "הבסטיארי הקסום: המרצה שנשכח (docs/bestiary/forgotten_lecturer.md 11)",
+       "impl": true
+      },
+      "push_mult": {
+       "value": 1.0,
+       "doc": "הבסטיארי הקסום: המרצה שנשכח (docs/bestiary/forgotten_lecturer.md 11)",
+       "impl": true
+      },
+      "dv_mps": {
+       "value": 7.0,
+       "doc": "הבסטיארי הקסום: המרצה שנשכח (docs/bestiary/forgotten_lecturer.md 11)",
+       "impl": true
+      },
+      "tier": "fly"
+     },
+     {
+      "spell": "small air bolt",
+      "school": "air",
+      "size": "small",
+      "J_Ns": {
+       "value": 10.1,
+       "doc": "הבסטיארי הקסום: המרצה שנשכח (docs/bestiary/forgotten_lecturer.md 11)",
+       "impl": true
+      },
+      "school_k": {
+       "value": 2.5,
+       "doc": "הבסטיארי הקסום: המרצה שנשכח (docs/bestiary/forgotten_lecturer.md 11)",
+       "impl": true
+      },
+      "push_mult": {
+       "value": 1.0,
+       "doc": "הבסטיארי הקסום: המרצה שנשכח (docs/bestiary/forgotten_lecturer.md 11)",
+       "impl": true
+      },
+      "dv_mps": {
+       "value": 0.88,
+       "doc": "הבסטיארי הקסום: המרצה שנשכח (docs/bestiary/forgotten_lecturer.md 11)",
+       "impl": true
+      },
+      "tier": "rock"
+     },
+     {
+      "spell": "medium air bolt",
+      "school": "air",
+      "size": "medium",
+      "J_Ns": {
+       "value": 24.8,
+       "doc": "הבסטיארי הקסום: המרצה שנשכח (docs/bestiary/forgotten_lecturer.md 11)",
+       "impl": true
+      },
+      "school_k": {
+       "value": 2.5,
+       "doc": "הבסטיארי הקסום: המרצה שנשכח (docs/bestiary/forgotten_lecturer.md 11)",
+       "impl": true
+      },
+      "push_mult": {
+       "value": 1.0,
+       "doc": "הבסטיארי הקסום: המרצה שנשכח (docs/bestiary/forgotten_lecturer.md 11)",
+       "impl": true
+      },
+      "dv_mps": {
+       "value": 2.17,
+       "doc": "הבסטיארי הקסום: המרצה שנשכח (docs/bestiary/forgotten_lecturer.md 11)",
+       "impl": true
+      },
+      "tier": "stagger"
+     },
+     {
+      "spell": "great air bolt",
+      "school": "air",
+      "size": "great",
+      "J_Ns": {
+       "value": 110.4,
+       "doc": "הבסטיארי הקסום: המרצה שנשכח (docs/bestiary/forgotten_lecturer.md 11)",
+       "impl": true
+      },
+      "school_k": {
+       "value": 2.5,
+       "doc": "הבסטיארי הקסום: המרצה שנשכח (docs/bestiary/forgotten_lecturer.md 11)",
+       "impl": true
+      },
+      "push_mult": {
+       "value": 1.0,
+       "doc": "הבסטיארי הקסום: המרצה שנשכח (docs/bestiary/forgotten_lecturer.md 11)",
+       "impl": true
+      },
+      "dv_mps": {
+       "value": 6.96,
+       "doc": "הבסטיארי הקסום: המרצה שנשכח (docs/bestiary/forgotten_lecturer.md 11)",
+       "impl": true
+      },
+      "tier": "fly"
+     },
+     {
+      "spell": "small ice bolt",
+      "school": "ice",
+      "size": "small",
+      "J_Ns": {
+       "value": 20.2,
+       "doc": "הבסטיארי הקסום: המרצה שנשכח (docs/bestiary/forgotten_lecturer.md 11)",
+       "impl": true
+      },
+      "school_k": {
+       "value": 1.15,
+       "doc": "הבסטיארי הקסום: המרצה שנשכח (docs/bestiary/forgotten_lecturer.md 11)",
+       "impl": true
+      },
+      "push_mult": {
+       "value": 1.0,
+       "doc": "הבסטיארי הקסום: המרצה שנשכח (docs/bestiary/forgotten_lecturer.md 11)",
+       "impl": true
+      },
+      "dv_mps": {
+       "value": 0.81,
+       "doc": "הבסטיארי הקסום: המרצה שנשכח (docs/bestiary/forgotten_lecturer.md 11)",
+       "impl": true
+      },
+      "tier": "rock"
+     },
+     {
+      "spell": "medium ice bolt",
+      "school": "ice",
+      "size": "medium",
+      "J_Ns": {
+       "value": 49.7,
+       "doc": "הבסטיארי הקסום: המרצה שנשכח (docs/bestiary/forgotten_lecturer.md 11)",
+       "impl": true
+      },
+      "school_k": {
+       "value": 1.15,
+       "doc": "הבסטיארי הקסום: המרצה שנשכח (docs/bestiary/forgotten_lecturer.md 11)",
+       "impl": true
+      },
+      "push_mult": {
+       "value": 1.0,
+       "doc": "הבסטיארי הקסום: המרצה שנשכח (docs/bestiary/forgotten_lecturer.md 11)",
+       "impl": true
+      },
+      "dv_mps": {
+       "value": 2.0,
+       "doc": "הבסטיארי הקסום: המרצה שנשכח (docs/bestiary/forgotten_lecturer.md 11)",
+       "impl": true
+      },
+      "tier": "stagger"
+     },
+     {
+      "spell": "great ice bolt",
+      "school": "ice",
+      "size": "great",
+      "J_Ns": {
+       "value": 221.2,
+       "doc": "הבסטיארי הקסום: המרצה שנשכח (docs/bestiary/forgotten_lecturer.md 11)",
+       "impl": true
+      },
+      "school_k": {
+       "value": 1.15,
+       "doc": "הבסטיארי הקסום: המרצה שנשכח (docs/bestiary/forgotten_lecturer.md 11)",
+       "impl": true
+      },
+      "push_mult": {
+       "value": 1.0,
+       "doc": "הבסטיארי הקסום: המרצה שנשכח (docs/bestiary/forgotten_lecturer.md 11)",
+       "impl": true
+      },
+      "dv_mps": {
+       "value": 6.69,
+       "doc": "הבסטיארי הקסום: המרצה שנשכח (docs/bestiary/forgotten_lecturer.md 11)",
+       "impl": true
+      },
+      "tier": "fly"
+     }
+    ]
+   }
+  },
+  "targets": {
+   "small_fire": "rock",
+   "medium_fire": "stagger",
+   "medium_never_fly": true
+  }
+ },
+ "hit_read": {
+  "latency_s": {
+   "value": 0.1,
+   "doc": "הבסטיארי הקסום: המרצה שנשכח (docs/bestiary/forgotten_lecturer.md 11) (shared 2)",
+   "impl": true
+  },
+  "min_flinch_m": {
+   "value": 0.05,
+   "doc": "הבסטיארי הקסום: המרצה שנשכח (docs/bestiary/forgotten_lecturer.md 11) (shared 2)",
+   "impl": true
+  },
+  "min_flinch_rad": {
+   "value": 0.14,
+   "doc": "הבסטיארי הקסום: המרצה שנשכח (docs/bestiary/forgotten_lecturer.md 11) (shared 2)",
+   "impl": true
+  },
+  "min_chips": {
+   "value": 6,
+   "doc": "הבסטיארי הקסום: המרצה שנשכח (docs/bestiary/forgotten_lecturer.md 11) (chalk lumps from a small Bolt)",
+   "impl": true
+  },
+  "by_tier": {
+   "rock": "the struck side is knocked back 5-10 cm and sways, a hard puff of chalk bursts from the exact point and falls (heavy particles), 6+ chalk lumps drop and roll, his cap tips and he steadies it",
+   "stagger": "he stumbles back a step from the board, the chalk line skids off the slate and the lesson pauses 0.5 s, chalk lumps and a dust fall on the floor",
+   "knockdown": "he bursts into a heap of chalk that slumps and slides across the floor, then rises back into the gown at the board over 2.2 s (damage kept)",
+   "fly": "thrown: his body bursts in mid-air into falling chalk that settles in a drift where he lands; he reforms from it"
+  },
+  "matter_flash": "the struck chalk brightens 30% toward white for one frame",
+  "hurt_sound": "by tier: a dry chalk crack and puff (rock), a scrape of chalk on slate and a heavier crumble (stagger), a heap slumping (knockdown); CC0, L1 game-crisp; never a voice",
+  "school_state": "water turns the struck chalk to grey paste that drips, fire scorches the gown then hardens wet chalk to plaster, ice frosts it, earth craters it, air blows chalk off the struck side in a falling puff"
+ },
+ "rig": {
+  "channels": {
+   "value": {
+    "chalk_shoulder": 2.6,
+    "chalk_elbow": 2.2,
+    "notes_shoulder": 2.6,
+    "notes_elbow": 2.2,
+    "spine": 0.7,
+    "head": 0.6,
+    "easel": 1.0
+   },
+   "doc": "הבסטיארי הקסום: המרצה שנשכח (docs/bestiary/forgotten_lecturer.md 3) (chalk_ is the right arm (pointer and chalk), notes_ the left; spine is the stoop (positive forward); root y is his hover height on the dust; easel is the easel's tip toward the target)",
+   "impl": true
+  },
+  "pose_rule": "the chalk hand follows the glyph's strokes by IK on the board; the track gives the envelope (rise, stroke rhythm, finish)"
+ },
+ "revision": "critique of 80f0414 (late group) answered in docs/bestiary/forgotten_lecturer.md section 11"
 }
