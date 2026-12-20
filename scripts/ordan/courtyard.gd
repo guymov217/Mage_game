@@ -56,6 +56,7 @@ func build(headless_: bool) -> void:
 	_cover()
 	_spawns()
 	_backdrop()
+	CourtyardDressing.dress(self, headless)
 	cam = Camera3D.new()
 	cam.name = "Overview"
 	cam.fov = 60.0

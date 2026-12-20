@@ -30,8 +30,8 @@ import gen_map_art as M  # noqa: E402
 STONE = (0.50, 0.50, 0.54)
 STONE_DARK = (0.36, 0.36, 0.41)
 STONE_WARM = (0.52, 0.48, 0.44)
-MARBLE = (0.84, 0.83, 0.80)
-MARBLE_SHADE = (0.74, 0.73, 0.71)
+MARBLE = (0.74, 0.72, 0.68)
+MARBLE_SHADE = (0.64, 0.63, 0.60)
 MOSS = (0.26, 0.32, 0.24)
 FLOOR = (0.38, 0.385, 0.42)
 IRON = (0.12, 0.12, 0.13)
@@ -65,6 +65,23 @@ def ac_column(s):
     s.carve(_full(s, chip & (y > 0.5) & (y < 3.9)))
     foot = _full(s, (y < 0.6) & (hash3(np.floor(x / 0.05).astype(np.int64), np.floor(y / 0.05).astype(np.int64), np.floor(z / 0.05).astype(np.int64), 509) < 0.5 - y))
     s.recolor(foot, pack("marble", (0.62, 0.62, 0.62)))
+    # Grime (env dressing pass): darker toward the foot in steps, a few weather streaks under the abacus (recolour only: the
+    # pieces' shapes, and so the physics, do not change).
+    _grime(s, x, y, z, d, ang)
+
+
+def _grime(s, x, y, z, d, ang):
+    k = np.round(np.clip((1.6 - y) / 1.6, 0, 1) * 3) / 3 * 0.18
+    st = np.zeros(np.broadcast_shapes(x.shape, y.shape, z.shape), np.float32)
+    for a0 in (0.4, 2.3, 4.4):
+        da = np.abs(np.mod(ang - a0 + math.pi, 2 * math.pi) - math.pi)
+        st = np.maximum(st, ((da < 0.12) & (y > 2.2) & (y < 4.0)) * (0.10 + 0.08 * ((y - 2.2) / 1.8)))
+    m = np.broadcast_to((k + st) > 0, s.c.shape) & (s.c != 0) & ((s.c >> 24) == 9)
+    idx = np.nonzero(m)
+    v = s.c[idx]
+    rgb = np.stack([(v >> 16) & 255, (v >> 8) & 255, v & 255], -1).astype(np.float32) / 255.0
+    kk = np.broadcast_to(k + st, s.c.shape)[idx]
+    s.c[idx] = pack("marble", rgb * (1.0 - kk)[:, None])
 
 
 def ac_low_wall(s):
