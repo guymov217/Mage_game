@@ -60,6 +60,7 @@ static var _cyl: CylinderMesh = null
 # options
 var hold_s := 0.0                  # how long the button is held, from the click (the strike is inside it)
 var mana_s := -1.0                 # seconds of drain the mana pays for from the click (-1: enough)
+var held_fn: Callable              # the caster owns the input, duration and mana clock
 var aim_fn: Callable               # (effect time s) -> the crosshair point (world)
 var contact_fn: Callable           # (origin, dir, max_m) -> {hit, point, normal, surface, collider}
 
@@ -181,6 +182,7 @@ func setup(d: VfxDirector, id_: int, o: Dictionary) -> void:
 	hold_s = clampf(float(o.get("hold_s", VfxData.f("vfx.form.beam.hold_s"))), 0.0, Tuning.f("spell.duration_s.beam"))
 	mana_s = float(o.get("mana_s", -1.0))
 	mana_limited = mana_s >= 0.0 and mana_s < hold_s
+	held_fn = o.get("held_fn", Callable())
 	if o.has("aim_fn"):
 		aim_fn = o.aim_fn
 	if o.has("contact_fn"):
@@ -324,6 +326,8 @@ func _beam_frame_k(k: int) -> void:
 		return
 	if k == fire_f:
 		_fire_beam()
+	if k < stop_f and held_fn.is_valid() and not bool(held_fn.call()):
+		stop_f = k
 	var fr: Dictionary = VfxData.dict("vfx.form.beam.frames")
 	if k < stop_f:
 		_follow_aim(tk)

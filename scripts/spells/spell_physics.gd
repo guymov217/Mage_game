@@ -336,7 +336,7 @@ static func _action(sp: SolidPieces, p: SolidPieces.Piece, law: SpellContact.Res
 static func warded(f: Fighter, p: SolidPieces.Piece) -> bool:
 	if f == null or not is_instance_valid(f) or not Knockback.ward_check.is_valid():
 		return false
-	if on() and float(current.ward_hp.get(f.get_instance_id(), Tuning.f("defense.ward_durability"))) <= 0.0:
+	if not Knockback.ward_take.is_valid() and on() and float(current.ward_hp.get(f.get_instance_id(), Tuning.f("defense.ward_durability"))) <= 0.0:
 		return false
 	return bool(Knockback.ward_check.call(f, p.vel.normalized()))
 
@@ -361,14 +361,19 @@ static func ward_contact(sp: SolidPieces, p: SolidPieces.Piece, f: Fighter, at_b
 	var n: Vector3 = pn.n
 	var law := SpellContact.resolve(p.cls, "ward", p.mass_kg, p.vel, Vector3.ZERO, n, INF, false, p.count_mult)
 	p.ward_hit = true
+	p.ward_f = f.get_instance_id()
 	if not law.ok:
 		return
 	var push := SpellContact.ward_push(p.mass_kg, law.w, n)
 	var cost := SpellContact.ward_cost(law.p_in, p.charge_k)
 	var fid := f.get_instance_id()
-	var hp := float(current.ward_hp.get(fid, Tuning.f("defense.ward_durability"))) - cost if on() else 0.0
-	if on():
+	var hp := 0.0
+	if Knockback.ward_take.is_valid():
+		hp = float(Knockback.ward_take.call(f, cost, at, p.school))
+	elif on():
+		hp = float(current.ward_hp.get(fid, Tuning.f("defense.ward_durability"))) - cost
 		current.ward_hp[fid] = hp
+	if on():
 		current.stats.ward += 1
 		current.ward_log.append({"f": f, "cost": cost, "push": push, "hp": hp, "broken": hp <= 0.0, "kind": law.kind, "school": p.school, "p_in": law.p_in})
 	Knockback.push_only(f, push, -n, at, p.school, true)
@@ -689,6 +694,12 @@ static func beam_contact(from: Vector3, to: Vector3, caster: Fighter = null) -> 
 		for pp: VoxelPart in caster.parts:
 			if is_instance_valid(pp):
 				ex.append(pp.get_rid())
+	if Knockback.dodge_check.is_valid():
+		for f: Fighter in sp.fighters():
+			if f != caster and bool(Knockback.dodge_check.call(f)):
+				for fp: VoxelPart in f.parts:
+					if is_instance_valid(fp):
+						ex.append(fp.get_rid())
 	q.exclude = ex
 	var h := sp.get_world_3d().direct_space_state.intersect_ray(q)
 	if h.is_empty():
@@ -697,6 +708,9 @@ static func beam_contact(from: Vector3, to: Vector3, caster: Fighter = null) -> 
 	var part := col as VoxelPart
 	var f: Fighter = part.fighter as Fighter if part != null and part.fighter is Fighter else null
 	var n: Vector3 = h.normal
+	if f != null and DuelWard.covers(f, dir):
+		var pn := pane(f, from)
+		return {"at": pn.at, "n": pn.n, "collider": col, "part": part, "fighter": f, "from": from, "ward": true}
 	if part != null:
 		n = SpellPhysics.part_normal(part, h.position).n
 	return {"at": h.position, "n": n, "collider": col, "part": part, "fighter": f, "from": from}
@@ -705,7 +719,7 @@ static func beam_contact(from: Vector3, to: Vector3, caster: Fighter = null) -> 
 ## One beam window: F x window of momentum through the law at the stream's contact; a wizard takes one blow (HitQueue, the
 ## cast's own entry), a Breakable accumulates until J_MIN then is struck once, a prop takes the impulse. Returns the law's
 ## record (or {}): its J, kind, mirror axis and the steady spray along it.
-static func beam_window(cast: int, school: String, F: float, window_s: float, speed: float, c: Dictionary, acc: Dictionary, can_sever := false) -> Dictionary:
+static func beam_window(cast: int, school: String, F: float, window_s: float, speed: float, c: Dictionary, acc: Dictionary, can_sever := false, charge_k := 1.0) -> Dictionary:
 	if c.is_empty():
 		return {}
 	var cls := SpellContact.class_of(school)
@@ -715,6 +729,9 @@ static func beam_window(cast: int, school: String, F: float, window_s: float, sp
 	var from: Vector3 = c.get("from", (c.at as Vector3) + (c.n as Vector3))
 	var v := ((c.at as Vector3) - from).normalized() * speed
 	var col: Object = c.collider
+	var target: Fighter = c.fighter
+	if target != null and is_instance_valid(target) and DuelWard.beam_take(target, from, window_s, charge_k, c.at, school):
+		return {"ward": true, "body": false, "at": c.at, "J": 0.0}
 	var law := SpellContact.resolve(cls, SpellPhysics.surface_of(col), pw / maxf(speed, 0.001), v, Vector3.ZERO, c.n, INF, false)
 	if not law.ok:
 		return {}

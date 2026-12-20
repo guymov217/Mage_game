@@ -101,7 +101,9 @@ func execute(ev: CastEvent) -> SpellFx:
 			var flux := float(Grammar.extras(s).get("flux", Grammar.extras(s).get("momentum", 0.0)))
 			var speed := _speed(s)
 			var lock := ev.lock_point
-			var aim_fn := func(_t: float) -> Vector3: return lock
+			var aim_fn := ev.aim_fn
+			if not aim_fn.is_valid():
+				aim_fn = func(_t: float) -> Vector3: return lock
 			var contact_fn := func(origin: Vector3, dir: Vector3, max_m: float) -> Dictionary:
 				var c := SpellPhysics.beam_contact(origin, origin + dir * max_m, me)
 				last.clear()
@@ -111,9 +113,11 @@ func execute(ev: CastEvent) -> SpellFx:
 				return {"hit": true, "point": c.at, "normal": c.n, "surface": SpellPresenter.surface_of(c.collider), "collider": c.collider}
 			var tick := func(fx: SpellFx, _at: Vector3, _n: Vector3, _J: float) -> void:
 				if not last.is_empty():
-					SpellPhysics.beam_window(fx.id, s.subject, flux, SpellContact.t("beam_agg_s"), speed, last, acc, false)
+					SpellPhysics.beam_window(fx.id, s.subject, flux, SpellContact.t("beam_agg_s"), speed, last, acc, false, s.charge)
 			var o := SpellPresenter.opts_of(s, ev.tip, ev.lock_point, base)
-			o.merge({"hold_s": s.duration_s, "aim_fn": aim_fn, "contact_fn": contact_fn, "on_impact": tick})
+			o.merge({"hold_s": s.duration_s, "held_fn": ev.held_fn, "aim_fn": aim_fn, "contact_fn": contact_fn, "on_impact": tick})
+			if ev.caster != null:
+				o["tip"] = ev.caster.tip
 			return SpellPresenter.play(d, "beam", o)
 		"wall":
 			var at := Vector3(ev.lock_point.x, 0.0, ev.lock_point.z)
@@ -167,6 +171,14 @@ func _area(ev: CastEvent, foe: Fighter, centre: Vector3, at: Vector3, dir: Vecto
 	if hq == null or not is_instance_valid(hq) or J <= 0.0 or not is_instance_valid(foe):
 		return
 	var s := ev.spec
+	var ward := DuelWard.of_fighter(foe)
+	if ward != null and ward.up:
+		var source := ev.caster.f if ev.caster != null else null
+		var share := float(SpellPhysics.blast_share(centre, foe, source).share)
+		if DuelWard.area_take(foe, centre, share, s.charge, s.subject):
+			# The pane pays once. Keep even a breaking blow off the body.
+			Knockback.push_only(foe, J * Tuning.f("defense.ward_push"), dir, centre, s.subject, true)
+			return
 	var h := HitEvent.new()
 	h.caster_id = ev.slot
 	h.spell_name = s.name

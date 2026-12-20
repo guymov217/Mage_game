@@ -647,7 +647,8 @@ was added lately) lives on the host.
    more. Measured: a great bolt as he starts to rise is a stagger (tiers [2, 1]); a great push 0.5 s after he stands is a
    stagger.
 3. **A bolt and a blast on the same part counted the push twice** (medium). HitQueue keeps each wizard's point events' J in
-   quadrature (`pJ`) and hands it to `on_hit` (`Knockback.point_J`). The blast's push went through `on_blast` already.
+   quadrature (`pJ`) and passes it to `SpellHits.apply` as `point_J`. A point hit wins a distance tie with an area.
+   The blast's push went through `on_blast` already. Soaked cloth scales a push once before `on_hit`.
    Measured: bolt alone P 71.30, bolt plus a Burst on the same part in the same step P 71.30.
 4. **A ground blast at his feet did not push him** (medium). `blast_d` is the nearest live part's face distance, measured the
    way SpellHits.area measures. The way out runs from the blast's centre to his centre of mass (`com`). Measured: a Burst on
@@ -684,7 +685,7 @@ was added lately) lives on the host.
    - Rock: Fighter.reel's lean peaks within `tilt_rise` (0.1) of `tilt_s`, with a `roll_deg` roll to the struck side, and
      `head_snap` is 0.12. Measured: his head moves at least 0.08 m within 0.1 s, at least 0.10 m in all, and his trunk
      leans at least 8 degrees.
-   - Stagger: the step is `stagger_step_m` (0.7-0.95 m over the stagger's range) and the reel runs `2 x step / speed`,
+   - Stagger: the step is `stagger_step_m` (0.5-0.95 m over the stagger's range) and the reel runs `2 x step / speed`,
      held to `reel_s`..`reel_max_s`. His arms flare forward and out (`arm_flare_mps`), and the turn is front-loaded
      (`turn_kick`) and given back over `turn_s`. Measured: a medium bolt moves him 0.60 m, his feet 0.44 m, his first foot
      lifts within 0.25 s, and he does not go down.
@@ -989,3 +990,19 @@ Body and burst:
 
 Still open: P3-2's cast-to-carve wiring (no game path carves a rune on this branch), payload runes, the chaos roll, and the 21
 non-MVP runes' own mechanics (data only).
+
+
+
+### Recovery and simultaneous hits on Windows
+
+A point hit wins a distance tie against an area centred inside the same part. Both still
+contribute to damage. Only the point hit contributes to the second push, irrespective
+of insertion order. A fresh point hit on a severed part moves just that loose piece.
+Earlier queued hits on that part expire when it comes off.
+
+Telekinesis checks the recovery guard from every school. On the floor and while rising,
+only a horizontal nudge up to the same lying cap applies. It cannot renew the existing flight,
+grant immunity to the owner of a loose limb, or leave a standing target in continuous collision mode.
+
+A flying hat clears its own wearer after `wizard.hat_clear_s` and leaves with the arena.
+With this change, the minimum stagger step is 0.50 m to retain the intended medium fire travel.

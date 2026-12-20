@@ -1444,10 +1444,12 @@ func ride(node: Node3D, part: Node3D) -> void:   # (part: a VoxelPart, untyped: 
 func _ride_one(node: Node3D, d: Dictionary) -> void:
 	if not d.has("ride"):
 		return
-	var part: Node3D = d.ride
-	if not is_instance_valid(part) or not part.is_inside_tree():
+	# A round can end while the last impact emitter is fading. A freed object
+	# cannot even be assigned to a typed Node3D in Godot 4.7.
+	if not is_instance_valid(d.ride) or not d.ride.is_inside_tree():
 		d.erase("ride")
 		return
+	var part: Node3D = d.ride
 	node.global_transform = part.get_global_transform_interpolated() * (d.ride_local as Transform3D)
 
 

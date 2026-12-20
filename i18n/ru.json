@@ -35,5 +35,21 @@
  "Quit": "Выйти из игры",
  "Language": "Язык",
  "Back": "Назад",
- "Select": "Выбрать"
+ "Select": "Выбрать",
+ "Victory": "Победа",
+ "Defeat": "Поражение",
+ "Draw": "Ничья",
+ "Round %d": "Раунд %d",
+ "Round drawn": "Ничья в раунде",
+ "Bow (click)": "Поклон (щелчок)",
+ "Time. You were wounded less.": "Время. Ты ранен меньше.",
+ "Time. Your foe was wounded less.": "Время. Противник ранен меньше.",
+ "Time. Equal wounds: a draw.": "Время. Раны равны: ничья.",
+ "Final test: Wards are sealed, mana flows twice as fast.": "Последнее испытание: щиты запечатаны, мана течёт вдвое быстрее.",
+ "That form has no power in a duel yet.": "Эта форма пока не действует в дуэли.",
+ "Initiate": "Посвящённый",
+ "Student": "Ученик",
+ "Scholar": "Учёный",
+ "Magister": "Магистр",
+ "Archmage": "Архимаг"
 }

@@ -22,6 +22,7 @@ var _cols := 11
 var _rows := 13
 var _look: Dictionary = {}
 var _shatter: VoxelEmitter = null
+var _stage := 0
 
 
 func _init() -> void:
@@ -71,6 +72,24 @@ func hit(world_at: Vector3, school_color: Color, J: float) -> void:
 				tl.gone = true
 	if durability <= 0.0:
 		_break()
+
+
+## The duel's durability stages persist across hits, and heal as its
+## owner restores the lowered pane. Branches step along the tile grid.
+func crack(stage: int) -> void:
+	if _stage == stage or broken:
+		return
+	_stage = stage
+	for tl: Dictionary in tiles:
+		if stage == 0:
+			tl.crack = false
+			tl.gone = false
+			continue
+		var x := int(tl.i) - int(_cols / 2.0)
+		var y := int(tl.j) - int(_rows / 2.0)
+		if absi(x) == absi(y) and (x >= 0 or stage >= 2) and (y >= 0 or stage >= 3):
+			tl.crack = true
+	_rebuild()
 
 
 func _break() -> void:

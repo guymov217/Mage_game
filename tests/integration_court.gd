@@ -7,8 +7,8 @@ extends Node3D
 ## Knockback + Fighter.apply_hit + HitChips), nothing is staged on the body. The spells are played by the VFX director, not
 ## drawn through the recognizer: the duel's own spell executors are P3-2 (as in the lab and tests/test_solid_matter.gd).
 ##   1. a great charged stone Bolt seen from the duel camera over the caster's shoulder;
-##   2. an ice Bolt from the side: its shard strikes, pushes and its tip lodges;
-##   3. a stone Bolt from the side, close: the push, the chips, the flakes lodging, the chunk dropping;
+##   2. an ice Bolt from the side;
+##   3. a stone Bolt from the side, close;
 ##   4. the aftermath, close: what is still stuck in him, the voxels knocked off.
 ## Prints MEASURE_COURT <beat> {json} and CUT in/out <frame>.
 ##   VK_ICD_FILENAMES=/opt/lavapipe/lvp_icd.json xvfb-run -a -s "-screen 0 1600x900x24" $G --path . --resolution 1600x900 \
@@ -20,7 +20,6 @@ const C := Vector3(-7.0, 0.0, -6.4)     # the caster (the gore showcase's lane: 
 const V := Vector3(5.0, 0.0, -6.4)      # the foe, 12 m from him
 const SETTLE_S := 1.6
 const LINGER_S := 2.6
-const STAND_WAIT_S := 7.0
 const AFTER_S := 3.4
 
 var court: Courtyard
@@ -59,12 +58,12 @@ func _ready() -> void:
 	key.omni_range = 5.0
 	add_child(key)
 	caster = Wizard.spawn(court, C, V, Color.hex(Tuning.i("look.robe_a_hex") << 8 | 0xff), 0, "earth", "Caster", "adept")
-	foe = Wizard.spawn(court, V, C, Color(0.42, 0.22, 0.22), 1, "ice", "Foe", "adept")
+	_spawn_foe()
 	d.feel.attach_camera(cam)
 	var cl := CanvasLayer.new()
 	add_child(cl)
 	top = _label(cl, 22, Vector2(56, 900 - 60))
-	top.text = "integration/2026-12-19-a  ·  the game's courtyard  ·  knockback  ·  voxel loss  ·  solid matter  ·  sever  ·  runes"
+	top.text = "ORDAN    /    Duelling Courtyard      ·      Knockback      ·      Voxel loss      ·      Solid matter"
 	caption = _label(cl, 38, Vector2(56, 36))
 	sub = _label(cl, 26, Vector2(56, 92))
 	_run()
@@ -124,20 +123,18 @@ func _wait(s: float) -> void:
 
 func _run() -> void:
 	view = "duel"
-	caption.text = "The game's courtyard: two wizards, 12 m apart"
-	sub.text = "the merged branches meet here, not on the effect lab's stage"
+	caption.text = "Two wizards, 12 m apart"
+	sub.text = "Watch how stone and ice strike the robe and move the wizard."
 	await _wait(SETTLE_S + 1.0)
-	await _bolt("duel", "duel", "earth", 2, "great and fully charged, from the caster's view")
-	await _stand()
-	await _bolt("ice", "side", "ice", 1, "its shard strikes, pushes and its tip lodges")
-	await _stand()
-	await _bolt("side", "side", "earth", 1, "from the side: the chunk stops on him and drops, its flakes lodge")
+	await _bolt("duel", "duel", "earth", 2, "Full charge   ·   Caster view")
+	await _next_trial()
+	await _bolt("ice", "side", "ice", 1, "Ice shard   ·   Side view")
+	await _next_trial()
+	await _bolt("side", "side", "earth", 1, "Stone fragments   ·   Side view")
 	view = "after"
 	var f := foe.f
-	caption.text = "After"
-	sub.text = "%d stones and shards still in him  ·  %s off  ·  %d voxels knocked off in all  ·  flesh and bone at every wound" % [
-		court.solid.lodged_on(f).size(), ", ".join(_severed(f)) if not _severed(f).is_empty() else "nothing",
-		rows.values().reduce(func(a: int, r: Dictionary) -> int: return a + int(r.get("voxels_lost", 0)), 0)]
+	caption.text = "After the stone strike"
+	sub.text = "Fragments still lodged   %d      ·      Voxels lost   %d" % [court.solid.lodged_on(f).size(), _vox0 - _alive(f)]
 	print("CUT in frame %d (after)" % Engine.get_process_frames())
 	await _wait(AFTER_S)
 	print("CUT out frame %d (after)" % Engine.get_process_frames())
@@ -146,13 +143,20 @@ func _run() -> void:
 	get_tree().quit()
 
 
-## Wait (at most STAND_WAIT_S) for the foe to be on his feet again.
-func _stand() -> void:
-	var n := 0
-	while foe.f.state != "stand" and n < int(STAND_WAIT_S * float(Engine.physics_ticks_per_second)):
-		await get_tree().physics_frame
-		n += 1
-	await _wait(0.5)
+func _spawn_foe() -> void:
+	foe = Wizard.spawn(court, V, C, Color(0.42, 0.22, 0.22), 1, "ice", "Foe", "adept")
+
+
+## A lethal first shot used to leave a corpse as the target of both subsequent measurements.
+## Start each comparison at the same distance, with an intact robe and a fresh stance.
+func _next_trial() -> void:
+	Combat.current.fighters.erase(foe.f)
+	foe.queue_free()
+	_spawn_foe()
+	view = "side"
+	caption.text = "Next trial"
+	sub.text = "Fresh opponent   ·   12 m"
+	await _wait(SETTLE_S)
 
 
 func _begin(name_: String, view_: String, title: String, what: String) -> void:
@@ -186,17 +190,18 @@ func _bolt(name_: String, view_: String, school: String, size: int, what: String
 		await get_tree().physics_frame
 		n += 1
 	await _wait(1.0)
-	sub.text = _numbers()
-	await _wait(LINGER_S - 1.0)
+	for i in int((LINGER_S - 1.0) * Engine.physics_ticks_per_second):
+		if i % Engine.physics_ticks_per_second == 0:
+			sub.text = _numbers()
+		await get_tree().physics_frame
 	_measure(name_, s0)
 
 
 func _numbers() -> String:
 	var f := foe.f
 	var c1 := _com(f)
-	return "pushed %.1f m/s, moved %.1f m  ·  %d voxels knocked off  ·  %d pieces lodged in him  ·  %d through him" % [
-		_vmax, Vector2(c1.x - _c0.x, c1.z - _c0.z).length(), _vox0 - _alive(f), court.solid.lodged_on(f).size(),
-		int(court.solid.stats.get("through", 0))]
+	return "Peak speed   %.1f m/s    ·    Travel   %.1f m    ·    Voxels lost   %d    ·    Fragments lodged   %d" % [
+		_vmax, Vector2(c1.x - _c0.x, c1.z - _c0.z).length(), _vox0 - _alive(f), court.solid.lodged_on(f).size()]
 
 
 func _measure(name_: String, s0: Dictionary) -> void:
@@ -208,7 +213,7 @@ func _measure(name_: String, s0: Dictionary) -> void:
 			sd[k] = int(court.solid.stats[k]) - int(s0.get(k, 0))
 	var row := {"voxels_lost": _vox0 - _alive(f), "push_peak_mps": snappedf(_vmax, 0.01),
 		"travel_m": snappedf(Vector2(c1.x - _c0.x, c1.z - _c0.z).length(), 0.01), "state": f.state,
-		"lodged_on_him": court.solid.lodged_on(f).size(), "through": int(court.solid.stats.get("through", 0)),
+		"lodged_on_him": court.solid.lodged_on(f).size(),
 		"severed": _severed(f), "solid_stats": sd}
 	rows[name_] = row
 	print("MEASURE_COURT %s %s" % [name_, JSON.stringify(row)])

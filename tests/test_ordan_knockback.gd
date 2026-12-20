@@ -91,6 +91,12 @@ func _follow(f: Fighter, secs: float) -> Dictionary:
 		r.vy = maxf(float(r.vy), v.y)
 		r.vh = maxf(float(r.vh), Vector2(v.x, v.z).length())
 		var fz := tor.global_transform.basis.z
+		if secs == 1.5 and i >= 39 and i <= 85:
+			var cons := []
+			for b: VoxelPart in f.parts:
+				for other in b.get_colliding_bodies():
+					cons.append([b.name, other.name])
+			print("TRACE", [i, (p-OPEN).snapped(Vector3.ONE*0.01), tor.linear_velocity.snapped(Vector3.ONE*0.01), Knockback.com_velocity(f).snapped(Vector3.ONE*0.01), (f.weapons.R.global_position-OPEN).snapped(Vector3.ONE*0.01), f.weapons.R.get_colliding_bodies(),cons])
 		r.yaw = maxf(float(r.yaw), absf(rad_to_deg(Vector2(fwd0.x, fwd0.z).angle_to(Vector2(fz.x, fz.z)))))
 		var tl := rad_to_deg(acos(clampf(tor.global_transform.basis.y.y, -1.0, 1.0)))   # (his trunk's lean from upright)
 		r.tilt = maxf(float(r.tilt), tl)
@@ -406,6 +412,7 @@ func test_dead_and_telekinesis_grip_then_throw() -> void:
 		var mv := s.torso.global_position - s0
 		print("   knockback telekinesis J %d: tiers %s, off his feet %d steps, moved %.2f m" % [J, recs.map(func(e): return [e.tier, e.has("grip")]), off_feet, Vector2(mv.x, mv.z).length()])
 		t.check(off_feet == 0, "a small telekinetic push (J %d) never takes him off his feet (%d steps)" % [J, off_feet])
+		t.check(not s.torso.continuous_cd, "a small grip leaves no untracked continuous collision detection")
 		t.check(recs.size() >= 2 and recs[0].has("grip") and int(recs[-1].tier) <= Knockback.STAGGER and mv.dot(AHEAD) > 0.02, "it grips, then moves him at its own tier (%.2f m)" % mv.dot(AHEAD))
 		await _gone(s)
 	# A corpse: telekinesis grips it and throws it as one piece; air scatters it.
@@ -464,7 +471,9 @@ func test_no_juggling() -> void:
 		if j.state != was:
 			states.append("%s %.2f" % [j.state, i / 120.0])
 			if j.state == "rising" and j.alive and rising_hits < 3:
-				_bolt(c, j, j.torso, 100.0, "fire")   # (a great bolt as he starts to get up)
+				# Keep the full blow on his shoulder. Two craters through the same
+				# spine can disable both legs independently of the push (tested below).
+				_bolt(c, j, j.arm.L.upper, 100.0, "fire")
 				rising_hits += 1
 			was = j.state
 		if j.state == "stand":
@@ -511,6 +520,96 @@ func test_no_juggling() -> void:
 	print("   knockback telekinesis lock: J 5 every 2.4 s for 12 s: standing %.2f s, %d grips" % [stand, grips])
 	t.check(stand >= 0.85 * 12.0 and f.alive, "a tiny telekinetic push every 2.4 s keeps nobody down (standing %.2f of 12 s)" % stand)
 	t.check(grips >= 4, "and each is a grip again once the guard is over (%d)" % grips)
+	_done(c)
+
+
+## Repeat the centre hit too. Physical injury may take away the ability to stand,
+## but even a disabling hit cannot use the push to launch him a second time.
+func test_repeated_trunk_hit_during_rise_cannot_launch_again() -> void:
+	var c := _court()
+	var f := await _wiz(c, OPEN)
+	f.mods["unstoppable"] = true
+	_bolt(c, f, f.torso, 100.0, "fire")
+	var struck := false
+	var fell_while_able := false
+	var was := ""
+	for i in 1440:
+		await get_tree().physics_frame
+		f.blood = maxf(f.blood, 80.0)
+		if f.state != was:
+			if f.state == "rising" and not struck:
+				struck = true
+				_bolt(c, f, f.torso, 100.0, "fire")
+			elif f.state == "down" and struck and f.can_stand():
+				fell_while_able = true
+			was = f.state
+	var blows := c.knock.record.filter(func(e): return is_same(e.f, f))
+	t.check(struck and f.alive and not fell_while_able, "no second fall from a push on a recovering wizard")
+	t.eq(blows.size(), 2, "both trunk blows landed")
+	if blows.size() == 2:
+		var recovery: Dictionary = blows.back()
+		t.check(recovery.held and recovery.tier <= Knockback.STAGGER, "a guarded trunk hit")
+		t.check(is_zero_approx(recovery.v.y), "a repeat hit has no lift")
+		t.check(recovery.dv <= float(Tuning.arr("knockback.tier_dv")[0]) * Tuning.f("knockback.lying_k") + 0.001, "the ground nudge cap holds")
+	_done(c)
+
+
+## When the burst centre is inside his torso, both hits have distance zero. Either arrival order
+## must preserve the point hit's school, direction and momentum, and the blast's separate push.
+func test_point_and_centred_blast_in_either_order() -> void:
+	var c := _court()
+	for blast_first in [true, false]:
+		var f := await _wiz(c, OPEN)
+		var blast := _burst(f.torso.global_position, 1.0, 1.0, 12.0)
+		if blast_first:
+			c.hits.push_area(blast, f)
+		var bolt := _bolt(c, f, f.torso, 15.0, "water")
+		if not blast_first:
+			c.hits.push_area(blast, f)
+		c.hits.drain()
+		var hits := c.knock.record.filter(func(e): return is_same(e.f, f))
+		var points := hits.filter(func(e): return not e.blast)
+		t.eq(hits.size(), 2, "a blast and a bolt each push once, blast first = %s" % blast_first)
+		t.eq(points.size(), 1, "only one point hit")
+		if not points.is_empty():
+			t.eq(points[0].school, "water", "the point event survives a tie")
+			t.check(absf(float(points[0].P) - KnockbackModel.hit_P(bolt.momentum(), Knockback.event_k(bolt))) < 0.01, "only the bolt's momentum")
+			t.check((points[0].dir as Vector3).dot(AHEAD) > 0.9, "push in the bolt's direction")
+		await _gone(f)
+	_done(c)
+
+
+func test_telekinesis_respects_a_different_spells_guard() -> void:
+	var c := _court()
+	var f := await _wiz(c, OPEN)
+	_bolt(c, f, f.torso, 100.0, "fire")
+	c.hits.drain()
+	t.eq(f.state, "down", "a fire bolt fells him")
+	var fid := f.get_instance_id()
+	var before: float = c.knock.flights[fid].t
+	await _steps(6)
+	_bolt(c, f, f.torso, 100.0, "telekinesis")
+	c.hits.drain()
+	var last := _last(c, f)
+	t.check(last.tk and last.held and not c.knock.gripped(f), "no new grip after another spell felled him")
+	t.check(float(last.dv) <= float(Tuning.arr("knockback.tier_dv")[0]) * Tuning.f("knockback.lying_k") + 0.001, "only a nudge on the ground")
+	t.check(is_zero_approx(last.dir.y), "no lift during recovery")
+	t.check(not c.knock.flights.has(fid) or float(c.knock.flights[fid].t) < before, "the nudge cannot restart a throw")
+	_done(c)
+
+
+func test_gripping_a_detached_limb_does_not_guard_its_owner() -> void:
+	var c := _court()
+	var f := await _wiz(c, OPEN)
+	var arm: VoxelPart = f.arm.L.fore
+	_bolt(c, f, arm, 20.0, "telekinesis")
+	f.detach_limb(arm, {"removed": [], "severed": []})
+	c.hits.drain()
+	t.check(c.knock.grips.is_empty(), "a queued blow on a limb since severed is stale")
+	_bolt(c, f, arm, 20.0, "telekinesis")
+	c.hits.drain()
+	t.check(c.knock.grips.any(func(g): return g.parts.has(arm)), "a fresh blow grips the loose arm")
+	t.check(not c.knock.gripped(f) and not Knockback.guarded(f), "his loose arm cannot grant him immunity")
 	_done(c)
 
 

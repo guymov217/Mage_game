@@ -22,6 +22,7 @@ var mode: int = Mode.OFFLINE
 var fps := 60.0                    # the render rate hitstop frames are counted at
 var base_time_scale := 1.0         # what time_scale returns to (the lab's slow-mo)
 var drive_time_scale := true       # OFFLINE: write Engine.time_scale (tests switch it off)
+var hitstop_enabled := true        # network duels switch off the picture stop too
 var frames_left := 0               # frames of hitstop still to hold
 var recover_left := 0
 var frame := 0                     # rendered frames counted by tick()
@@ -85,6 +86,8 @@ static func frames_of(klass: int, fps_ := 60.0) -> int:
 
 ## An impact of `J` N s happened this frame: start (or extend) the stop. Returns the frames held.
 func hit(J: float, flags := {}) -> int:
+	if not hitstop_enabled:
+		return 0
 	var k := klass_of(J, flags)
 	var n := frames_of(k, fps)
 	stops.append({"frame": frame, "J": J, "klass": k, "frames": n})

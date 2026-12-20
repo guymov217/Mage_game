@@ -45,6 +45,7 @@ var casting: Caster              # and what his strokes cast (build steps 3-4: r
 var debug_click := true          # build step 1's click on a column (off once a player draws with the buttons)
 var hud: OrdanHud                # the player's mana and focus (build step 7; no text)
 var lost_slot := -1              # the wizard whose round is lost ("הפסד באיבוד שתי הידיים"), -1 while it goes on
+var build_seed := 0              # (duel core, package C) != 0: the round's seed (DuelMatch.round_seed): every RNG of the build and the round
 
 signal round_lost(slot: int, why: String)
 
@@ -86,6 +87,8 @@ func lose(slot: int, why: String) -> void:
 func build(headless_: bool) -> void:
 	headless = headless_
 	name = "Courtyard"
+	if build_seed != 0:
+		seed(build_seed)
 	Breakable.quiet = headless
 	Wizard.stage(self, headless)
 	matter = Matter.attach(self)

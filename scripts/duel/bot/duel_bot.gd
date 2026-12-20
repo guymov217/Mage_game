@@ -1,37 +1,204 @@
 class_name DuelBot
 extends Node
-## A wizard the machine plays (docs/DESIGN.md build step 8: "בוט יריב שמצייר בעצמו עם רעש"; "הבוט מצייר כמו שחקן";
-## "אימון מול בוט בחמש רמות"; docs/tech/duel_core.md, package D). It plays through the same input a player has: its own
-## CasterInput (human = false) and Caster, its strokes drawn sample by sample by StrokeSynth through CasterInput.look (the
-## player's own path: press, look per sample, unpress),
-## read by the Recognizer and composed by the Grammar like anyone's; it never builds a SpellSpec. It aims with its own
-## magister camera (never the current one) with a tier's aim error and reaction time, raises the Ward, dashes, and never
-## reads a foe's glyph sooner than a player could (bot.read_floor_s after the trace takes its colour). Its eyes (BotEyes)
-## get plain snapshot Dictionaries, never object references; no file under scripts/duel/bot/ names RecognitionResult,
-## SpellSpec, `.samples` or a foe's `charge.ev` (a source scan in test_duel_bot enforces it).
-## INTERFACE STUB (committed with the plan): package D owns this file (and scripts/duel/bot/*) and fills it in. Package C
-## calls attach() for the bot's slot and reads `history`.
+## A virtual player. Both drawing and steering use the same buttons and mouse
+## motion as a human. The actual input state drives transitions, so losing a
+## wand, dashing out of a stroke and an automatic release all keep working.
 
-signal acted(entry: Dictionary)     ## every decision it carried out ({t, what, ...}): the deterministic log
+signal acted(entry: Dictionary)
 
 var wizard: Wizard
 var court: Courtyard
-var tier := 3                       ## 1..bot.levels (data/tuning.json bot.tiers)
-var seed_value := 0
+var tier: int
+var seed_value: int
 var input: CasterInput
 var caster: Caster
 var cam: MagisterCam
 var history: Array = []
 
+var brain: BotBrain
+var eyes: BotEyes
+var hand: BotHand
+var clock := 0.0
+var _bowed := false
+var _next_attack := 0.0
+var _next_walk := 0.0
+var _fire_at := 0.0
+var _review_s := 0.0
+var _beam_end := 0.0
+var _ward_end := 0.0
+var _ward_button := -1
+var _warned := false
+var _missed_tell := false
+var _intent := {}
+var _aim_error := Vector2.ZERO
+var _seen := {}
+var _last_pos := Vector3.INF
 
-## The bot on `w` in `c`, at `tier`, seeded by `seed_`. Package D fills it in (its own MagisterCam, CasterInput with
-## human = false, Caster; its casts go to DuelSpells.current.execute like the player's).
-static func attach(c: Courtyard, w: Wizard, tier_: int, seed_: int) -> DuelBot:
+
+static func attach(c: Courtyard, w: Wizard, tier_: int, seed_: int, profile := {}) -> DuelBot:
+	var cam_ := MagisterCam.attach(w, false)
+	var ci := CasterInput.attach(w, cam_, false)
+	return drive(c, Caster.attach(ci), tier_, seed_, profile)
+
+
+## Reuse the first player's controller for a headless bot match, so the two
+## seats play one match under the real round controller with one input each.
+static func drive(c: Courtyard, cs: Caster, tier_: int, seed_: int, profile := {}) -> DuelBot:
 	var b := DuelBot.new()
-	b.name = "DuelBot_" + w.name
 	b.court = c
-	b.wizard = w
+	b.wizard = cs.wizard
+	b.name = "DuelBot_" + b.wizard.name
 	b.tier = clampi(tier_, 1, Tuning.i("bot.levels"))
 	b.seed_value = seed_
+	b.caster = cs
+	b.input = cs.input
+	b.cam = b.input.cam
+	b.cam.frame_clock = true
+	b.input.human = false
+	b.input.frame_clock = true
+	b.input.capture_mouse = false
+	b.input.tremor_seed = seed_
+	cs.draw_then_aim = true
+	cs.forms_allowed = Tuning.arr("duel.forms").duplicate()
+	var row: Dictionary = profile if not profile.is_empty() else BotBrain.tier(Tuning.value("bot.tiers"), b.tier)
+	var sd := hash([seed_, b.wizard.slot])
+	b.brain = BotBrain.new(row, Tuning.value("bot.tactics"), sd)
+	b.hand = BotHand.new(hash([sd, "pen"]))
+	b.eyes = BotEyes.new(float(row.reaction_s))
+	# Settle the hand after releasing a stroke. Use a reticle transition
+	# at this player's drawing speed as one interval between aim checks.
+	b._review_s = Tuning.f("hud.reticle_morph_s") / float(row.speed_k)
+	var spells := c.get_node_or_null("DuelSpells") as DuelSpells
+	if spells != null and not cs.cast.is_connected(spells.execute):
+		cs.cast.connect(spells.execute)
 	c.add_child(b)
 	return b
+
+
+func _note(what: String, info := {}) -> void:
+	var entry := {"t": clock, "what": what}
+	entry.merge(info)
+	history.append(entry)
+	acted.emit(entry)
+
+
+func _physics_process(dt: float) -> void:
+	clock += dt
+	if not input.holds.is_empty():
+		input.move_axis = Vector2.ZERO
+		if input.holds.has("bow") and not _bowed and clock >= float(brain.rank.bow_s):
+			var h := input.wand_hand()
+			input.press(h)
+			input.unpress(h)
+			_bowed = true
+			_note("bow")
+		return
+	if not wizard.f.alive or not is_instance_valid(wizard.f.torso):
+		return
+	var me := BotEyes.self_state(wizard, caster)
+	var observed := eyes.see(court, input, clock)
+	if not observed.is_empty():
+		_seen = observed
+	if _seen.is_empty():
+		return
+	var foe: Dictionary = _seen.foe
+	if not foe.is_empty():
+		_last_pos = foe.pos
+	if clock >= _next_walk:
+		var dist := (me.pos as Vector3).distance_to(_last_pos)
+		input.move_axis = brain.footwork(dist, foe.is_empty())
+		_next_walk = clock + float(brain.rules.walk_s)
+	if _ward_button >= 0 and clock >= _ward_end:
+		input.unpress(_ward_button)
+		_ward_button = -1
+		_note("lower")
+	if input.fire_held and clock >= _beam_end:
+		input.unpress(input.fire_hand)
+		_note("end_beam")
+	_answer(me, foe)
+	if hand.path != null:
+		var action := hand.advance(input)
+		if action != "":
+			_note(action)
+			_fire_at = clock + maxf(_review_s, float(_intent.delay))
+			if input.charged() and caster.charge.form == "wall":
+				var sweep := BotAim.place_s(float(brain.rules.wall_m), float(brain.rank.turn_deg_s))
+				_fire_at = maxf(_fire_at, clock + sweep)
+			_next_attack = clock + float(brain.rank.think_s)
+		return
+	if foe.is_empty() and _last_pos.is_finite() and input.charged() and caster.charge.form in ["wall", "rune"]:
+		# Place the prepared cover across the last visible lane even after
+		# the other wizard disappears. No new information comes through it.
+		foe = {"pos": _last_pos, "arm": _last_pos, "head": _last_pos, "vel": Vector3.ZERO}
+	if foe.is_empty():
+		# Search toward the last sighting, without following through a wall.
+		if _last_pos.is_finite():
+			BotAim.turn(input, _last_pos, Vector2.ZERO, float(brain.rank.turn_deg_s), dt)
+		else:
+			input.look(Vector2(deg_to_rad(float(brain.rank.turn_deg_s)) * dt / deg_to_rad(Tuning.f("camera.sensitivity_deg_per_px")), 0.0))
+		return
+	if clock >= _next_attack and _ward_button < 0 and not input.fire_held and input.can_begin(input.wand_hand()):
+		_intent = brain.attack(me, foe, caster.symbols)
+		_aim_error = brain.aim_error()
+		_next_attack = clock + float(brain.rank.think_s)
+		if not _intent.is_empty():
+			if hand.start(input, _intent, get_viewport().get_visible_rect().size, float(brain.rules.feint_k)):
+				_note("echo" if _intent.echo else "draw", {"symbols": _intent.symbols, "ending": _intent.ending})
+			return
+	var form := caster.charge.form if input.charged() else "bolt"
+	var target := BotAim.target(me, foe, clock - float(_seen.t), float(Tuning.arr("spell.bolt_speed_mps")[1]),
+		float(brain.rank.lead_k), bool(_intent.get("arm", false)), bool(_intent.get("high", false)), form, float(brain.rules.wall_m))
+	var ready := BotAim.turn(input, target, _aim_error, float(brain.rank.turn_deg_s), dt)
+	if input.state() == "charged" and clock >= _fire_at:
+		# Steering is continuous. Decide whether to click at regular
+		# intervals, not on the first physics frame a moving sight aligns.
+		_fire_at = clock + _review_s
+		if not ready:
+			return
+		var h := input.wand_hand()
+		if h < 0:
+			return
+		input.press(h)
+		if form == "beam":
+			_beam_end = clock + float(brain.rules.beam_s)
+		else:
+			input.unpress(h)
+		_note("fire", {"form": form})
+
+
+func _answer(me: Dictionary, foe: Dictionary) -> void:
+	var threat := ""
+	if not foe.is_empty():
+		if not foe.orb.is_empty():
+			threat = "aimed"
+		elif not foe.colors.is_empty():
+			threat = "tell"
+	for p: Dictionary in _seen.incoming:
+		var delta := (me.pos as Vector3) - (p.pos as Vector3)
+		var v := (p.vel as Vector3).normalized()
+		if delta.dot(v) > 0.0 and delta.cross(v).length() < float(brain.rules.danger_m) + float(p.radius):
+			threat = "blast" if p.form in ["burst", "nova"] else "aimed"
+			break
+	if threat == "":
+		_warned = false
+		_missed_tell = false
+		return
+	if _warned or _ward_button >= 0 or input.fire_held:
+		return
+	if threat == "tell" and (_missed_tell or brain.rng.randf() >= float(brain.rank.read_p)):
+		_missed_tell = true
+		return
+	_warned = true
+	var action := brain.defend(me, threat)
+	match action:
+		"ward":
+			_ward_button = 1 - input.wand_hand()
+			input.press(_ward_button)
+			_ward_end = clock + float(brain.rules.ward_s)
+		"dodge":
+			input.move_axis = Vector2.LEFT if brain.rng.randf() < 0.5 else Vector2.RIGHT
+			input.dodge()
+		"jump":
+			input.jump()
+	if action != "":
+		_note(action, {"seen_at": _seen.t, "threat": threat})

@@ -90,6 +90,12 @@ static func make(b: Breakable, _cause: int) -> FallingBlock:
 	return fb
 
 
+## A block can burst, sink, or leave whole with its map. Its pieces have their own registrations.
+func _exit_tree() -> void:
+	Breakable.pieces.erase(self)
+	Debris.forget(self)
+
+
 func _integrate_forces(state: PhysicsDirectBodyState3D) -> void:
 	if done:
 		return

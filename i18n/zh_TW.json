@@ -35,5 +35,21 @@
  "Quit": "退出遊戲",
  "Language": "語言",
  "Back": "返回",
- "Select": "選擇"
+ "Select": "選擇",
+ "Victory": "勝利",
+ "Defeat": "敗北",
+ "Draw": "平手",
+ "Round %d": "第 %d 回合",
+ "Round drawn": "本回合平手",
+ "Bow (click)": "鞠躬（點擊）",
+ "Time. You were wounded less.": "時間到。你受的傷較少。",
+ "Time. Your foe was wounded less.": "時間到。對手受的傷較少。",
+ "Time. Equal wounds: a draw.": "時間到。傷勢相當：平手。",
+ "Final test: Wards are sealed, mana flows twice as fast.": "最終考驗：護盾被封印，法力恢復速度加倍。",
+ "That form has no power in a duel yet.": "這種形態在決鬥中尚無威力。",
+ "Initiate": "入門者",
+ "Student": "學徒",
+ "Scholar": "學者",
+ "Magister": "導師",
+ "Archmage": "大法師"
 }

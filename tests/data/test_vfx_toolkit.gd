@@ -638,15 +638,37 @@ func test_camera_runs_through_the_hitstop() -> void:
 	_free_director(d)
 
 
-## The release sound is cut to its peak on N (a stand-in whose swell peaked mid-flight), and earth and ice have their own.
+## The short release takes start on N. The old stand-in's 0.3 s lead-in was longer than either new take.
 func test_release_sound_lands_on_its_frame() -> void:
 	var cues: Dictionary = VfxData.dict("vfx.sound.cues")
-	check(float((cues.release as Dictionary).get("from_s", 0.0)) > 0.0, "the stand-in release starts at its peak")
+	eq(float((cues.release as Dictionary).get("from_s", 0.0)), 0.0, "release plays from the beginning")
 	for sc: String in ["earth", "ice"]:
 		check(cues.has("release_" + sc), "%s has its own release" % sc)
 	var gaps := str(VfxData.arr("vfx.sound.gaps"))
 	for sc: String in ["fire", "water", "air", "telekinesis"]:
 		check(gaps.contains(sc), "%s's release is listed as a gap for the sound work" % sc)
+
+
+## A cue shares its playback offset across all takes, including alternate files and the take 1 fallback.
+func test_sound_offsets_are_inside_every_playable_take() -> void:
+	var sound := SoundCues.new()
+	sound.extra_dir = ""  # Check shipped files even if a lab sound folder is set.
+	for cue: String in sound.cues:
+		var info: Dictionary = sound.cues[cue]
+		var offset := float(info.get("from_s", 0.0))
+		for take in range(1, maxi(sound.takes, 1) + 1):
+			var found := false
+			for source: String in [info.file] + (info.get("alt", []) as Array):
+				var path := sound._resolve(source, take)
+				if path.is_empty():
+					continue
+				found = true
+				var stream := load(path) as AudioStream
+				check(stream != null, "%s can load %s" % [cue, path])
+				if stream != null:
+					check(offset >= 0.0 and offset < stream.get_length(), "%s offset %s outside %s (%s s)" % [cue, offset, path, stream.get_length()])
+			check(found, "%s take %d has a source" % [cue, take])
+	sound.free()
 
 
 ## Fix round 1, second pass (measured from the foe's camera): no school's charged orb or body is a near-white ring or

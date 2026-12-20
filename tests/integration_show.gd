@@ -449,8 +449,8 @@ func _creature_ready() -> void:
 	_csub.add_theme_font_size_override("font_size", 22)
 	_csub.add_theme_constant_override("outline_size", 6)
 	_csub.add_theme_color_override("font_color", Color("#c9c2b0"))
-	_clabel.text = "A creature trial: " + _d.label_for(id)
-	_csub.text = "the player's wizard draws a stone Bolt, then a frost Bolt, at it"
+	_clabel.text = _d.label_for(id)
+	_csub.text = "Drawing a stone Bolt"
 	print("INTEGRATION SHOW act=creature trial=%s creatures=%d" % [id, _d.active.size()])
 	_creature_casts(id)
 
@@ -470,7 +470,7 @@ func _creature_casts(id: String) -> void:
 		var meals := (a.memory.get("meals", []) as Array).size() if is_instance_valid(a) else 0
 		var p_before := a.pos() if is_instance_valid(a) else Vector3.ZERO
 		if rows.size() > 0:
-			_csub.text = "now the wizard draws a %s at it" % String(c[2])   # (the last cast's numbers are not left under this one)
+			_csub.text = "Drawing a %s" % String(c[2])
 		await _creature_draw(String(c[0]), String(c[1]), a.pos() if is_instance_valid(a) else Vector3.ZERO)
 		await _steps(int(PHYS_HZ * CREATURE_GAP_S))
 		if not is_instance_valid(a):
@@ -485,9 +485,10 @@ func _creature_casts(id: String) -> void:
 			"lodged": _d.projectiles._debris.filter(func(e: Dictionary) -> bool: return e.get("actor") == a).size()}
 		rows.append(row)
 		print("MEASURE_INTEG creature %s" % JSON.stringify(row))
-		_csub.text = "%s: %d hit, pushed %.2f m/s (%s), %.1f%% of its voxels knocked off (%.1f%% in all), %d pieces lodged in it" % [
-			String(c[2]), int(row.hits), float(row.push_dv), String(row.tier), (a.lost_fraction() - before) * 100.0, (a.lost_fraction() - lost0) * 100.0, int(row.lodged)]
-	await _steps(int(PHYS_HZ * 0.8))
+		_csub.text = "%s    ·    Hits   %d    ·    Recoil   %.2f m/s    ·    Total voxel loss   %.1f%%    ·    Fragments lodged   %d" % [
+			String(c[2]).capitalize(), int(row.hits), float(row.push_dv) if int(row.hits) > 0 else 0.0, (a.lost_fraction() - lost0) * 100.0, int(row.lodged)]
+		# Give both results screen time before the next cast changes the label.
+		await _steps(int(PHYS_HZ * 1.6))
 	print("CUT out frame %d (creature)" % Engine.get_process_frames())
 	print("DONE integration_show creature")
 	Physique.forced = ""

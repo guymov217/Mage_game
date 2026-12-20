@@ -106,6 +106,12 @@ func _play(path: String, pos: Vector3, db: float, pitch := 1.0, from_s := 0.0) -
 		st = _streams[path]
 	if st == null:
 		return false
+	# These cues fire once. A rising hum borrows a looping draw sample.
+	# Keep the shared stream looping for the live pen, never for the cue.
+	if st is AudioStreamWAV and st.loop_mode != AudioStreamWAV.LOOP_DISABLED:
+		var one_shot := st.duplicate() as AudioStreamWAV
+		one_shot.loop_mode = AudioStreamWAV.LOOP_DISABLED
+		st = one_shot
 	var pl: AudioStreamPlayer3D = null
 	for q: AudioStreamPlayer3D in _players:
 		if not q.playing:

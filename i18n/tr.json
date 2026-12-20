@@ -35,5 +35,21 @@
  "Quit": "Çık",
  "Language": "Dil",
  "Back": "Geri",
- "Select": "Seç"
+ "Select": "Seç",
+ "Victory": "Zafer",
+ "Defeat": "Yenilgi",
+ "Draw": "Berabere",
+ "Round %d": "%d. Raunt",
+ "Round drawn": "Raunt berabere",
+ "Bow (click)": "Selam ver (tıkla)",
+ "Time. You were wounded less.": "Süre doldu. Daha az yaralandın.",
+ "Time. Your foe was wounded less.": "Süre doldu. Rakibin daha az yaralandı.",
+ "Time. Equal wounds: a draw.": "Süre doldu. Yaralar eşit: berabere.",
+ "Final test: Wards are sealed, mana flows twice as fast.": "Son sınav: Kalkanlar mühürlendi, mana iki kat hızlı akıyor.",
+ "That form has no power in a duel yet.": "Bu biçimin düelloda henüz gücü yok.",
+ "Initiate": "Mürit",
+ "Student": "Öğrenci",
+ "Scholar": "Bilgin",
+ "Magister": "Üstat",
+ "Archmage": "Başbüyücü"
 }

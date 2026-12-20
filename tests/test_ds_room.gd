@@ -21,10 +21,7 @@ func _secs(s: float) -> void:
 
 
 func _room() -> DestructionRoom:
-	# (A suite run before this one in the same process (test_court_breaks, test_lib_breaks) leaves its freed rubble heaps in
-	# Breakable.pieces: Debris's heaps are StaticBody3D, not Breakable pieces, and nothing takes them out when their map is
-	# freed. Only the live ones are this room's.)
-	Breakable.pieces = Breakable.pieces.filter(func(x): return is_instance_valid(x))
+	t.check(Breakable.pieces.all(func(x): return is_instance_valid(x)), "previous maps left no freed rubble bodies")
 	var r := DestructionRoom.open(self, true)
 	await _steps(2)
 	return r
@@ -291,7 +288,10 @@ func test_the_ward_holds_pieces_blows_and_wizards() -> void:
 func test_the_same_blows_give_the_same_falls() -> void:
 	var runs := []
 	for k in 2:
+		# As in the suite runner, keep the old scenario alive until the viewport detaches it.
+		var previous_world := get_tree().root.world_3d
 		get_tree().root.world_3d = World3D.new()
+		previous_world = null
 		seed(77)
 		var r := await _room()
 		await _breach(r)
@@ -306,7 +306,7 @@ func test_the_same_blows_give_the_same_falls() -> void:
 		runs.append({"events": ev, "n": r.structure.falls_total})
 		r.queue_free()
 		await _steps(3)
-		Breakable.pieces.clear()
+		t.eq(Breakable.pieces.size(), 0, "freeing the room unregisters its rubble")
 	print("     run 1: %d events, %d falls; run 2: %d events, %d falls" % [runs[0].events.size(), runs[0].n, runs[1].events.size(), runs[1].n])
 	t.check(runs[0].events.size() > 20, "the breach did something")
 	t.eq(runs[0].events, runs[1].events, "the same events in the same steps, in the same order")

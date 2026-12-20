@@ -35,5 +35,21 @@
  "Quit": "ออกจากเกม",
  "Language": "ภาษา",
  "Back": "กลับ",
- "Select": "เลือก"
+ "Select": "เลือก",
+ "Victory": "ชนะ",
+ "Defeat": "แพ้",
+ "Draw": "เสมอ",
+ "Round %d": "ยกที่ %d",
+ "Round drawn": "ยกนี้เสมอ",
+ "Bow (click)": "คำนับ (คลิก)",
+ "Time. You were wounded less.": "หมดเวลา คุณบาดเจ็บน้อยกว่า",
+ "Time. Your foe was wounded less.": "หมดเวลา คู่ต่อสู้บาดเจ็บน้อยกว่า",
+ "Time. Equal wounds: a draw.": "หมดเวลา บาดแผลเท่ากัน: เสมอ",
+ "Final test: Wards are sealed, mana flows twice as fast.": "บททดสอบสุดท้าย: โล่ถูกผนึก มานาไหลเร็วขึ้นสองเท่า",
+ "That form has no power in a duel yet.": "รูปแบบนี้ยังไม่มีพลังในการดวล",
+ "Initiate": "ผู้เริ่มต้น",
+ "Student": "นักเรียน",
+ "Scholar": "นักปราชญ์",
+ "Magister": "มาจิสเตอร์",
+ "Archmage": "อาร์คเมจ"
 }

@@ -55,6 +55,14 @@ var aim_point: Variant = null
 ## The hub's stride (docs/style/hud_hub.md B1: the Fighter's sprint pace, no fatigue): HubInput sets it while he walks the academy.
 var sprint := false
 var conduct: WandConduct      # his wand conducts the glyph while he draws (WandConduct: the hand's small motion, the thread)
+## (duel core, package B) A dash under way (DuelDodge): the world velocity his feet are told to go at instead of move_world,
+## so his own walk does not brake the dash's impulse program (zero: no dash).
+var dash_v := Vector3.ZERO
+## (duel core, package B) The medium cuts he took (DESIGN "פציעות משנות את ההטלה": חתך בינוני), part name -> {depth: the share
+## of the part's flesh depth the deepest cut reached, t: his Fighter.time then}. Recorded from every blow (_note_cut); read by
+## CastBody.medium_cut (the casting arm's tremor, the leg's limp) until the cut clots.
+var cuts := {}
+var _jump_due := false
 
 
 ## Combat (contacts, blows) and Fx (blood, sparks; silent when headless) once per scene, before any wizard is built.
@@ -105,7 +113,38 @@ static func spawn(holder: Node3D, at: Vector3, face_to: Vector3, robe_: Color, s
 	w._wand = w.f.weapons.get("R")
 	w._make_glow()
 	w.conduct = WandConduct.attach(w)
+	w.f.hit_taken.connect(w._note_cut)
 	return w
+
+
+## (duel core, package B) Space ("קפיצה"): one jump on his next step (Fighter's own jump: input "jump"). Refused in the air,
+## down, dashing, or while a rune's control takes his dodge (ice's root: data/runes.json "takes"). Returns whether it was taken.
+func jump() -> bool:
+	if f == null or not is_instance_valid(f) or not f.alive or f.state != "stand" or not f.on_ground or f.jump_t > 0.0:
+		return false
+	if dash_v.length_squared() > 0.0 or RuneTrap.takes(f).has("dodge"):
+		return false
+	_jump_due = true
+	return true
+
+
+## (duel core, package B) Whether he is off the floor now (a jump of his own, or thrown): no Ward and no dash in the air
+## (DESIGN "קפיצה": באוויר אין זינוק ואין Ward).
+func airborne() -> bool:
+	return f != null and is_instance_valid(f) and (_jump_due or f.jump_t > 0.0 or (not f.on_ground and f.air_time >= Tuning.f("casting.airborne_min_s")))
+
+
+## A blow landed: a cut that went into the flesh of a limb, short of the bone, is recorded as that part's medium cut
+## (CastBody.cut_depth; the bone reached is a broken bone, Wrecksmith's own fracture).
+func _note_cut(_f: Fighter, res: Dictionary) -> void:
+	for r: Dictionary in res.get("removed", []):
+		var part: VoxelPart = r.get("part")
+		if part == null or not is_instance_valid(part) or part == f.torso or part == f.head:
+			continue
+		var d := CastBody.cut_depth(part, r.get("indices", []))
+		var was: Dictionary = cuts.get(part.part_name, {})
+		if d > float(was.get("depth", 0.0)):
+			cuts[part.part_name] = {"depth": d, "t": f.time}
 
 
 ## Fighter.sever_rules for a wizard (data/tuning.json "wizard.*"): every part of him comes off, the head included, from any
@@ -350,9 +389,12 @@ func _physics_process(dt: float) -> void:
 ## while drawing, the wand arm pointed at the locked point (wand_mark).
 func drive_input() -> Dictionary:
 	var react := RuneTrap.reaction(f)
-	if move_world.length_squared() < 1e-6 and aim_point == null and react.is_empty():
+	if move_world.length_squared() < 1e-6 and aim_point == null and react.is_empty() and not _jump_due and dash_v.length_squared() == 0.0:
 		return _stance
 	var inp := _stance.duplicate(true)
+	if _jump_due:
+		_jump_due = false
+		inp["jump"] = true   # (Fighter: one jump, once, off the floor)
 	# What a rune's hit makes his body do itself for a moment (RuneTrap.reaction, rune.react): never the wand hand.
 	if react.has("cover"):
 		var RX: Dictionary = Tuning.value("rune.react")
@@ -362,6 +404,8 @@ func drive_input() -> Dictionary:
 	if react.has("kneel"):
 		inp["kneel"] = true
 	var walk := move_world
+	if dash_v.length_squared() > 0.0:
+		walk = dash_v.normalized()   # (a dash: his feet go its way; DuelDodge drives the body at its speed)
 	if react.has("recoil"):
 		# (fire's heat: he backs out of the pillar through his own legs, rune.react recoil_mps, whatever he was told)
 		walk = RuneTrap.reaction_way(f, "recoil") * float(Tuning.value("rune.react").recoil_mps)

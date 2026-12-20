@@ -194,10 +194,11 @@ func fly() -> void:
 	body_.angular_velocity = Vector3(v.z, 0.0, -v.x).normalized() * Tuning.f("wizard.hat_fly_spin") if v.length() > 0.01 else Vector3(1.0, 0.0, 0.0) * Tuning.f("wizard.hat_fly_spin")
 	# (Once it is clear of his head, it never props him up: a 0.25 kg felt hat he was thrown down onto heaved his trunk up at
 	# 2 m/s. He lies on it, it does not lift him.)
-	var hb := body_
-	var fi := f
-	get_tree().create_timer(Tuning.f("wizard.hat_clear_s"), true, true).timeout.connect(func() -> void:
-		if is_instance_valid(hb) and is_instance_valid(fi):
-			for p: VoxelPart in fi.parts:
-				if is_instance_valid(p):
-					hb.add_collision_exception_with(p))
+	get_tree().create_timer(Tuning.f("wizard.hat_clear_s"), true, true).timeout.connect(_clear_wearer)
+
+
+func _clear_wearer() -> void:
+	if is_instance_valid(body_) and is_instance_valid(f):
+		for p: VoxelPart in f.parts:
+			if is_instance_valid(p):
+				body_.add_collision_exception_with(p)

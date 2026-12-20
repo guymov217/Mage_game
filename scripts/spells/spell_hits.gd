@@ -159,8 +159,10 @@ static func area(ev: HitEvent, f: Fighter) -> Array:
 
 ## The blow lands (Fighter.apply_hit) and then the element's side of it. Returns apply_hit's result, with "side": the
 ## element effects that took (["burn", "cold", "wet", "heat", "charge"]).
+## HitQueue passes the point hits' own momentum separately. The blast already pushed the
+## whole body in push_area. A direct hit uses its full impulse.
 ## `way` (optional): the contact law's impulse direction (docs/tech/spell_physics.md 2.3): the push follows it (Knockback.on_hit).
-static func apply(ev: HitEvent, f: Fighter, part: VoxelPart, J := -1.0, face: Variant = null, sever := true, way := Vector3.ZERO) -> Dictionary:
+static func apply(ev: HitEvent, f: Fighter, part: VoxelPart, J := -1.0, face: Variant = null, sever := true, way := Vector3.ZERO, point_J := -1.0) -> Dictionary:
 	if f == null or not is_instance_valid(f) or part == null or not is_instance_valid(part):
 		return {}
 	# (One spell is one blow on each part it reaches: a Burst's several shares on one part, or its blow on a part it has already
@@ -176,14 +178,17 @@ static func apply(ev: HitEvent, f: Fighter, part: VoxelPart, J := -1.0, face: Va
 	ev.set_meta(&"touched", touched)
 	if shared:
 		cast["touched"] = touched
+	var push_J := float(h.impulse) if point_J < 0.0 else point_J
 	if ev.kind == "push" and ClothLayer.on():
-		h.impulse = float(h.impulse) * ClothLayer.push_k(f)   # (a soaked robe weighs him down: pushed less)
+		var wet_k := ClothLayer.push_k(f)
+		h.impulse = float(h.impulse) * wet_k
+		push_J *= wet_k
 	var res: Dictionary = {}
 	if float(h.impulse) > 0.0:
 		# (The whole blow pushes him, robe or not: the push is taken before the clothes' share, so a hit the robe soaks
 		# still moves him. Every hit pushes him: docs/tech/knockback.md; blasts: HitQueue.push_area; the push follows the
 		# contact law's way when it has one: docs/tech/spell_physics.md 2.3)
-		Knockback.on_hit(ev, f, part, float(h.impulse), h.point, way)
+		Knockback.on_hit(ev, f, part, push_J, h.point, way)
 	HitChips.before(f, part, h)   # (the clothes' share of the blow first: HitChips)
 	var robed := ClothLayer.whole_at(part, h)   # (his cloth whole where it lands, asked before the blow: ClothLayer.took_whole)
 	if float(h.impulse) > 0.0:

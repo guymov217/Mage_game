@@ -242,7 +242,14 @@ func _heap_at(k: Vector2i) -> StaticBody3D:
 	get_parent().add_child(h)
 	heaps.append(h)
 	Breakable.pieces.append(h)
+	h.tree_exiting.connect(_forget_heap.bind(h), CONNECT_ONE_SHOT)
 	return h
+
+
+## A whole courtyard can leave before the last member is taken out of its heap.
+## The piece register is shared between courtyards and must outlive neither body.
+static func _forget_heap(h: StaticBody3D) -> void:
+	Breakable.pieces.erase(h)
 
 
 ## A piece's shapes and meshes move onto the heap (where they lay); the piece's body goes.

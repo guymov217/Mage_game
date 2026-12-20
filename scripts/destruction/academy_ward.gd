@@ -213,6 +213,22 @@ func _onto(at: Vector3, n: Vector3) -> Vector3:
 	return at
 
 
+## The final bell lights each side of the academy. These are ripples in the
+## existing skin, with one shared sound cue and no physical touches.
+func flare() -> void:
+	if not drawn:
+		return
+	var h := floor_y + Tuning.f("camera.pivot_h_m")
+	for side: Array in planes():
+		var normal: Vector3 = side[3]
+		if not is_zero_approx(normal.y):
+			continue
+		var point: Vector3 = side[1]
+		point.y = h
+		_rip[_rip_next] = [_onto(point, normal), 0.0, 1.0]
+		_rip_next = (_rip_next + 1) % RIPPLES
+
+
 ## Something struck the ward at `at` with `power` (0..1): a ripple, and its harmonic grains.
 func touched(at: Vector3, power: float) -> void:
 	touches += 1

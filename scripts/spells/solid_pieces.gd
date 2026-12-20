@@ -105,6 +105,7 @@ class Piece:
 	var clash_r := 0.05
 	var p0 := 0.0                    # its momentum at spawn (N s)
 	var ward_hit := false            # (it met a Ward: never another)
+	var ward_f := 0                  # (whose Ward it met: it never strikes him after, whatever overlap test meets him next)
 
 	func state_name() -> String:
 		return SolidPieces.STATE_NAMES[state]
@@ -126,11 +127,12 @@ var _box := BoxShape3D.new()
 var _q2 := PhysicsShapeQueryParameters3D.new()
 var _ahead_sphere := SphereShape3D.new()
 var _ray := PhysicsRayQueryParameters3D.new()
+var _pq := PhysicsPointQueryParameters3D.new()
 var _none: Array[RID] = []
 var _hit_now := {}                   # the contact being resolved (an overlap is pushed out, a swept one set on its face)
 var blows: Array = []                # (tests, probes) every blow sent: {cast, fighter, part, J, tick, pieces}
 var _brk := {}                       # "cast|breakable id" -> {b, jv, at, J}: a cast's blows on a Breakable this step (summed, H3)
-var stats := {"spawned": 0, "contacts": 0, "body": 0, "lodge": 0, "snap": 0, "glance": 0, "deflect": 0, "shatter": 0, "splash": 0, "fell_out": 0, "evicted": 0, "through": 0, "out_knock": 0, "out_voxels": 0, "out_part": 0, "overlap": 0, "pushed_out": 0, "rest_nudged": 0, "air_lodge": 0, "ground": 0}
+var stats := {"spawned": 0, "contacts": 0, "body": 0, "lodge": 0, "snap": 0, "glance": 0, "deflect": 0, "shatter": 0, "splash": 0, "fell_out": 0, "evicted": 0, "through": 0, "out_knock": 0, "out_voxels": 0, "out_part": 0, "overlap": 0, "pushed_out": 0, "rest_nudged": 0, "air_lodge": 0, "ground": 0, "crushed": 0}
 
 
 static func attach(holder: Node) -> SolidPieces:
@@ -226,7 +228,6 @@ func spawn(o: Dictionary) -> Piece:
 	p.wet = float(o.get("wet", el.get("wet", 0.0)))
 	p.charge = float(o.get("charge", el.get("charge", 0.0)))
 	p.can_sever = bool(o.get("can_sever", form_severs(p.form)))
-	fit(p)
 	p.cls = String(o.get("cls", SpellContact.class_of(p.school) if p.school != "" else "stone"))
 	if p.cls == "borrow":
 		p.cls = "stone"
@@ -237,6 +238,7 @@ func spawn(o: Dictionary) -> Piece:
 	p.clash = bool(o.get("clash", false))
 	p.clash_r = float(o.get("clash_r", p.radius))
 	p.p0 = p.mass_kg * p.vel.length()
+	fit(p)
 	pieces.append(p)
 	stats.spawned += 1
 	return p
@@ -512,13 +514,27 @@ func _shape(p: Piece) -> Basis:
 	return p.basis.orthonormalized()
 
 
-## The caster's own parts while the piece is still leaving his wand (sweep.caster_grace_s).
+## Aimed spells pass through a dash. Check the very same predicate for
+## the voxel fallback and for every shape cast, including moving parts.
+func _dodge_passes(p: Piece, f: Fighter) -> bool:
+	return f != p.caster and Knockback.dodge_check.is_valid() and Tuning.arr("defense.dodge_pass_forms").has(p.form) \
+		and bool(Knockback.dodge_check.call(f))
+
+
+## Ignore a dashing target and the caster's own parts while the piece is
+## still leaving his wand (sweep.caster_grace_s).
 func _excluded(p: Piece) -> Array[RID]:
 	var ex: Array[RID] = []
 	if p.caster != null and is_instance_valid(p.caster) and p.age < rf("sweep.caster_grace_s"):
 		for cp: VoxelPart in p.caster.parts:
 			if is_instance_valid(cp):
 				ex.append(cp.get_rid())
+	if Knockback.dodge_check.is_valid():
+		for f: Fighter in fighters():
+			if _dodge_passes(p, f):
+				for fp: VoxelPart in f.parts:
+					if is_instance_valid(fp):
+						ex.append(fp.get_rid())
 	return ex
 
 
@@ -582,6 +598,8 @@ func push_out(space: PhysicsDirectSpaceState3D, p: Piece, n: Vector3, at: Vector
 			var q := start - w * span * float(cm[0])
 			if q.distance_to(p.pos) > 2.0 * reach(p, w) + rf("sweep.push_max_m"):
 				continue   # (across a body or a fallen wizard: no jump)
+			if _crosses_body(space, p.pos, q, ex):
+				continue   # (nor across a thin part in the way: a shard under a lying thigh is not put out on its far side)
 			if best == Vector3.INF or q.distance_to(p.pos) < best.distance_to(p.pos):
 				best = q
 		if best != Vector3.INF:
@@ -590,13 +608,26 @@ func push_out(space: PhysicsDirectSpaceState3D, p: Piece, n: Vector3, at: Vector
 	return at + n * (reach(p, n) + 0.002)
 
 
+## Whether the straight way from `a` to `b` passes into a wizard's part (one `a` is not already inside: a ray from
+## inside a shape does not see it).
+func _crosses_body(space: PhysicsDirectSpaceState3D, a: Vector3, b: Vector3, ex: Array[RID]) -> bool:
+	if a.distance_to(b) < 1e-4:
+		return false
+	_ray.from = a
+	_ray.to = b
+	_ray.collision_mask = VoxelPart.LAYER_BODY | VoxelPart.LAYER_CORPSE
+	_ray.exclude = ex
+	_ray.hit_from_inside = false
+	return not space.intersect_ray(_ray).is_empty()
+
+
 ## A loose or flying piece whose middle lies among a part's living voxels where the part's collider does not reach (a
 ## wound's crater, whose half-emptied cells are no longer solid; skin drawn past the boxes): an overlap all the same.
 ## {} or a contact with that part, its normal out from the nearest such voxel.
 func _voxel_overlap(p: Piece, within := -1.0) -> Dictionary:
 	var r0 := rf("sweep.voxel_overlap_m") if within < 0.0 else within
 	for f: Fighter in fighters():
-		if f == p.caster and p.age < rf("sweep.caster_grace_s"):
+		if _dodge_passes(p, f) or (f == p.caster and p.age < rf("sweep.caster_grace_s")):
 			continue
 		if f.torso == null or not is_instance_valid(f.torso) or f.torso.global_position.distance_to(p.pos) > 1.6:
 			continue
@@ -641,20 +672,36 @@ func _contact(p: Piece, hit: Dictionary, dt: float) -> void:
 		pv = rb.linear_velocity + rb.angular_velocity.cross(at - rb.global_position)
 		# (what it can pass on goes by the masses: a chip flying into a heavy stone barely stirs it)
 		pv *= minf(1.0, rf("contact.carry_elastic_k") * rb.mass / maxf(rb.mass + p.mass_kg, 1e-4))
+		# (and never more than a limb's own swing: a ragdoll's joint snapping or a spinning part's far end does not bat a
+		# stone at his feet away across the yard)
+		if pv.length() > rf("contact.carry_max_mps"):
+			pv = pv.normalized() * rf("contact.carry_max_mps")
 		if not body or part.severed:
 			M = rb.mass
 	# EVERY SPELL IS PHYSICAL (docs/tech/spell_physics.md 3): the ONE contact law gives the blow's vector and what is left of
 	# the spell. On a wizard the normal is his part's smooth stand-in's (C5), never the box face.
 	var ln := n
 	if body:
-		ln = SpellPhysics.part_normal(part, at).n
+		# (from the stand-in toward the piece's own centre where it met him: a box piece's corner on a box part is a point of the
+		# contact manifold, not the place it struck, and a normal read there leans by tens of degrees on a head-on hit)
+		ln = SpellPhysics.part_normal(part, p.pos).n
+		if ln.dot(-p.vel) < 0.0:
+			ln = SpellPhysics.part_normal(part, at).n
 		if body and not part.severed and not p.ward_hit and SpellPhysics.warded(part.fighter as Fighter, p):
 			SpellPhysics.ward_contact(self, p, part.fighter as Fighter, at, hit)
 			return
+		if p.ward_hit and p.ward_f == part.fighter.get_instance_id():
+			# (what his Ward turned is never a blow on him: a remainder its box or an overlap test still finds against him is
+			# put off him along the contact and goes on)
+			p.pos = _outside(p, at, n)
+			if p.vel.dot(n) < 0.0:
+				p.vel -= n * p.vel.dot(n)
+			return
 	var law := SpellContact.resolve(p.cls, SpellPhysics.surface_of(col), p.mass_kg, p.vel, pv, ln, M,
 		SpellPhysics.action_target(self, p, part.fighter if body else null, at) != null, p.count_mult)
-	if col is Breakable and law.ok:
-		add_breakable(p, col as Breakable, at, law.J)
+	var brk := breakable_of(col)
+	if brk != null and law.ok:
+		add_breakable(p, brk, at, law.J)
 	if p.energy:
 		SpellPhysics.energy_contact(self, p, col, part if body else null, at, ln, law)
 		return
@@ -709,14 +756,15 @@ func _contact(p: Piece, hit: Dictionary, dt: float) -> void:
 			_shatter(p, at, n, speed, res, law.axis if law.ok and law.kind != "stop" and law.kind != "crown" else n)
 		"glance":
 			p.state = LOOSE
+			var vt := vrel - n * vrel.dot(n)
 			if law.ok:
 				p.vel = law.v_out   # (it leaves along the mirror, slowed by what it gave: the law)
 			elif vrel.dot(n) < 0.0:
-				var vt := vrel - n * vrel.dot(n)
 				p.vel = vt * rf("loose.glance_keep") + pv
 			p.pos = _outside(p, at, n)
 		_:
 			_deflect(p, at, n, vrel, pv, speed, res, floor_hit, law)
+	_crush_if_pinned(p)
 	if p.on_contact.is_valid():
 		p.on_contact.call(p, info)
 	contacted.emit(p, info)
@@ -773,9 +821,14 @@ func _deflect(p: Piece, at: Vector3, n: Vector3, vrel: Vector3, pv: Vector3, spe
 		out = h.normalized() * minf(h.length(), p.skid_v) + Vector3.UP * (-vn * rest)
 	elif not floor_hit:
 		# (against a body or a wall: the law's remainder, mirrored over the struck surface and slowed by what it gave; a blunt
-		# chunk keeps at most deflect.stop_share of its speed, and drops)
+		# chunk keeps at most deflect.stop_share of its speed, and drops; it tumbles in crisp 90 degree steps about an axis
+		# across the blow (bible 2.2: stone never wobbles))
 		if law != null and law.ok:
+			# (the law's way off him; never faster than the chunk's own restitution and friction give: it drops at his feet)
+			var own := out.length()
 			out = law.w_out
+			if out.length() > own:
+				out = out.normalized() * own
 		var cap := minf(rf("deflect.stop_share") * speed, rf("deflect.stop_max_mps"))
 		# (it never goes on the way it came: what is left of its speed along its travel is taken away, so a stone that hit
 		# the edge of his shin drops beside or before him, never carries on past his back)
@@ -911,7 +964,31 @@ func _rest_clear(p: Piece, space: PhysicsDirectSpaceState3D) -> void:
 	if col is RigidBody3D:
 		var lv := (col as RigidBody3D).linear_velocity
 		p.vel = Vector3(lv.x, maxf(lv.y, 0.0), lv.z)
+	_clear_voxels(space, p)
+	p.prev = p.pos
 	stats.rest_nudged += 1
+	_crush_if_pinned(p)
+
+
+## A piece that could not be put out of his body (pinned under a wizard who fell on it, between his arm and his side, or
+## between him and the floor, with no free way out within its reach): crushed there (loose.pinned_crush), never left
+## inside him. Its middle inside a part's collider or among a part's living voxels is inside him.
+func _crush_if_pinned(p: Piece) -> void:
+	if not bool(r("loose.pinned_crush")) or not (p.state == LOOSE or p.state == FLY) or not is_inside_tree():
+		return
+	var space := get_world_3d().direct_space_state
+	_pq.position = p.pos
+	_pq.collision_mask = VoxelPart.LAYER_BODY | VoxelPart.LAYER_CORPSE
+	_pq.collide_with_areas = false
+	var inside := false
+	for h: Dictionary in space.intersect_point(_pq, 4):
+		if h.collider is VoxelPart:
+			inside = true
+			break
+	if not inside and _voxel_overlap(p).is_empty():
+		return
+	p.state = GONE
+	stats.crushed += 1
 
 
 func _fade(p: Piece, dt: float) -> void:
@@ -989,6 +1066,16 @@ func _flush() -> void:
 
 ## A contact on a Breakable: summed as a vector per (cast, Breakable) per physics step, then ONE Breakable.struck (H3: split
 ## into pieces or rays a blow would fall under J_MIN or lose its square). The blow lands on what it touched and nothing else.
+## The Breakable a collider belongs to (itself, or a node above it: a masonry piece's shape), or null.
+static func breakable_of(col: Object) -> Breakable:
+	var n := col as Node
+	while n != null:
+		if n is Breakable:
+			return n as Breakable
+		n = n.get_parent()
+	return null
+
+
 func add_breakable(p: Piece, b: Breakable, at: Vector3, J: Vector3) -> void:
 	if b == null or not is_instance_valid(b) or b.broken:
 		return

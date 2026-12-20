@@ -132,6 +132,26 @@ static func play(d: VfxDirector, form: String, o: Dictionary) -> SpellFx:
 	return fx
 
 
+## The draw-only orb belongs to the caster. Its lifetime ends with the
+## charge, even when the render and simulation clocks tick at different rates.
+static func orb(d: VfxDirector, spec: SpellSpec, tip_fn: Callable, opts := {}) -> SpellFx:
+	if not tip_fn.is_valid():
+		return null
+	var at: Vector3 = tip_fn.call()
+	var o := opts_of(spec, at, at + Vector3.FORWARD, opts)
+	o.merge({"tip": tip_fn, "charge_too": true, "draw_only": true}, true)
+	var fx := play(d, "bolt", o)
+	if fx != null:
+		fx.fire_f = 0x7fffffff
+	return fx
+
+
+## The executor starts the live spell on the same tick. This effect must
+## never release a second spell of its own.
+static func fire_orb(fx: SpellFx) -> void:
+	drop(fx)
+
+
 ## The temporary looks of the forms with no FX yet (TODO(new-forms VFX work) replaces each through form_hooks).
 static func _default_hooks() -> Dictionary:
 	return {"imbue": _imbue_aura}
