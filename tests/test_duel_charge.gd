@@ -346,7 +346,7 @@ func test_off_is_the_phase2_behaviour_and_the_same_strokes_give_the_same_events(
 	var pts: Array = [[], []]
 	for k in 2:
 		for d: Dictionary in runs[k]:
-			for key: String in ["lock", "press", "aim"]:
+			for key: String in ["lock", "aim"]:
 				pts[k].append(Vector3(d[key][0], d[key][1], d[key][2]))
 				d.erase(key)
 	t.check(str(runs[0]) == str(runs[1]), "the same strokes give the same events (spells, mana, fire times and stances)")
@@ -357,3 +357,22 @@ func test_off_is_the_phase2_behaviour_and_the_same_strokes_give_the_same_events(
 	for i in mini(pts[0].size(), pts[1].size()):
 		worst = maxf(worst, (pts[0][i] as Vector3).distance_to(pts[1][i]))
 	t.check(pts[0].size() == pts[1].size() and worst <= 0.02, "and the same points (worst %.4f m)" % worst)
+
+
+## (pure, but ChargedSpell holds a CastEvent, which names the Wizard: the headless pure runner has no autoloads)
+func test_the_charged_spells_fuse_and_what_the_foe_sees() -> void:
+	var ch := ChargedSpell.new()
+	ch.t0 = 2.0
+	ch.school = "fire"
+	ch.hand = Stroke.Hand.RIGHT
+	ch.form = "bolt"
+	ch.ev = CastEvent.new()
+	var T := Tuning.f("casting.charge_max_s")
+	near(ch.left_s(2.0), T, 1e-6, "charged: the full fuse")
+	near(ch.frac_left(2.0 + T * 0.5), 0.5, 1e-6, "half way")
+	near(ch.left_s(2.0 + T + 1.0), 0.0, 1e-6, "never below zero")
+	var seen := ch.seen()
+	t.eq(seen.keys().size(), 2, "the foe sees two things")
+	t.eq(String(seen.school), "fire", "the orb's school")
+	t.eq(int(seen.hand), Stroke.Hand.RIGHT, "and the hand it waits in")
+	t.check(not seen.has("ev") and not seen.has("form"), "never the event or the form")

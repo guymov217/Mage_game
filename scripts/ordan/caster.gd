@@ -544,7 +544,7 @@ func _echo_out() -> void:
 
 ## (duel core stub) Whether `form` waits charged at the tip for the fire click (casting.fired_forms) or leaves at the release.
 static func is_fired_form(form: String) -> bool:
-	return (Tuning.arr("casting.fired_forms") as Array).has(form)
+	return ChargeRules.is_fired_form(form)
 
 
 ## Fire the charged spell by hand (the click of its hand's button: CasterInput) at the point under his crosshair (or
@@ -724,57 +724,9 @@ func beam_state() -> Dictionary:
 	return _beam
 
 
-## What the fire re-takes of a charged spell (DESIGN "רץ: הקליע מקבל את התנע שלך", "באוויר: יורה באלכסון למטה"; docs/tech/
-## duel_core.md 4.2): the running momentum a Bolt carries and the airborne downward launch are his state AT THE FIRE,
-## while the power (the standing +15%, the size, the perfect cast) stays what the release paid. The release composed the
-## spec with no carried velocity (Caster._fill_ctx), so its momentum is the uncarried one; this lays the carry on it by
-## the grammar's own law (Grammar.compose, "body physics": the carried speed boosts with the other channels up to
-## casting.channel_power_cap, running away from the aim only slows it). Pure: tests/casting/test_charge_rules.gd.
+## What the fire re-takes of a charged spell (the running momentum, the airborne launch): ChargeRules.retake_motion.
 static func retake_motion(spec: SpellSpec, stance: String, vel: Vector3, aim: Vector3) -> void:
-	var ex := Grammar.extras(spec)
-	if spec == null or ex.is_empty():
-		return
-	ex["launch"] = "diagonal_down" if stance == CastContext.AIRBORNE else ("low" if stance == CastContext.CROUCHING else "forward")
-	ex["fire_stance"] = stance
-	if spec.form != "bolt":
-		return
-	if not ex.has("speed0"):
-		ex["speed0"] = spec.speed_mps
-		ex["momentum0"] = float(ex.get("momentum", spec.mass_kg * spec.speed_mps))
-	var speed0 := float(ex["speed0"])
-	var mom0 := float(ex["momentum0"])
-	var boosts := float(ex.get("power_channels", 1.0))
-	var cap := Tuning.f("casting.channel_power_cap")
-	ex.erase("carry")
-	ex.erase("carry_velocity")
-	ex.erase("carry_lateral")
-	spec.speed_mps = speed0
-	spec.mass_kg = mom0 / maxf(speed0, 1e-6)
-	ex["momentum"] = mom0
-	ex["channels"] = boosts
-	ex["channels_capped"] = boosts > cap
-	if stance != CastContext.RUNNING or not vel.is_finite() or vel.is_zero_approx():
-		return
-	var fwd := vel.length()
-	var lateral := Vector3.ZERO
-	if aim.is_finite() and not aim.is_zero_approx():
-		var a := aim.normalized()
-		fwd = vel.dot(a)
-		lateral = vel - a * fwd
-	var speed := maxf(0.0, speed0 + fwd)
-	var vmag := sqrt(speed * speed + lateral.length_squared())
-	var carry := vmag / maxf(speed0, 1e-6)
-	var channels := boosts * maxf(carry, 1.0)
-	var momentum := mom0 / maxf(minf(boosts, cap), 1e-6) * minf(channels, cap) * minf(carry, 1.0)
-	spec.speed_mps = speed
-	if vmag > 1e-6:
-		spec.mass_kg = momentum / vmag
-	ex["momentum"] = momentum
-	ex["channels"] = channels
-	ex["channels_capped"] = channels > cap
-	ex["carry"] = carry
-	ex["carry_velocity"] = vel
-	ex["carry_lateral"] = lateral
+	ChargeRules.retake_motion(spec, stance, vel, aim)
 
 
 ## A wall went out: it stands for its time (spell.duration_s.wall x loops), copies side by side (duel.max_walls counts).

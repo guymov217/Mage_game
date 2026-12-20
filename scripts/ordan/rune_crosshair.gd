@@ -42,82 +42,21 @@ func _process(dt: float) -> void:
 	queue_redraw()
 
 
-## The reticle a form shows while charged (docs/style/hud_hub.md A4).
+## The reticle a form shows while charged, its shapes, the fuse's lit ticks and the rune: pure, in ChargeRules.
 static func reticle_of(form_: String) -> String:
-	match form_:
-		"beam":
-			return "beam"
-		"wall":
-			return "wall"
-		"rune":
-			return "rune"
-		"raise":
-			return "summon"
-		"":
-			return ""
-	return "bolt"
+	return ChargeRules.reticle_of(form_)
 
 
-## The lines and circles of reticle `r` at `c`, `k` px per 900-high px: [[a, b], ...] and [[centre, radius, arc_from, arc_to]].
 static func reticle_shapes(r: String, c: Vector2, k: float, crosshair_px: float) -> Dictionary:
-	var R: Dictionary = Tuning.value("hud.reticle_px")
-	var lines := []
-	var arcs := []
-	var dots := []
-	match r:
-		"":
-			for ln: Array in rune_lines(crosshair_px * k):
-				lines.append([c + (ln[0] as Vector2), c + (ln[1] as Vector2)])
-			dots.append(c)
-		"bolt":
-			var tk: Array = R.tick
-			for d: Vector2 in [Vector2.UP, Vector2.RIGHT, Vector2.DOWN, Vector2.LEFT]:
-				lines.append([c + d * float(tk[0]) * k, c + d * float(tk[1]) * k])
-			dots.append(c)
-		"beam":
-			# (open: two arcs with gaps left and right)
-			var g := deg_to_rad(float(R.beam_gap_deg)) * 0.5
-			arcs.append([c, float(R.beam_r) * k, -PI * 0.5 + g, PI * 0.5 - g])
-			arcs.append([c, float(R.beam_r) * k, PI * 0.5 + g, PI * 1.5 - g])
-			dots.append(c)
-		"wall":
-			var b: Array = R.bar
-			lines.append([c + Vector2(-float(b[0]) * 0.5, 0.0) * k, c + Vector2(float(b[0]) * 0.5, 0.0) * k])
-			lines.append([c + Vector2(-float(b[0]) * 0.5, -float(b[1])) * k, c + Vector2(-float(b[0]) * 0.5, float(b[1])) * k])
-			lines.append([c + Vector2(float(b[0]) * 0.5, -float(b[1])) * k, c + Vector2(float(b[0]) * 0.5, float(b[1])) * k])
-		"rune":
-			arcs.append([c, float(R.rune_r) * k, 0.0, TAU])
-			dots.append(c)
-		"summon":
-			var h := float(R.chevron) * k
-			lines.append([c + Vector2(-h, h * 0.5), c + Vector2(0.0, -h * 0.5)])
-			lines.append([c + Vector2(0.0, -h * 0.5), c + Vector2(h, h * 0.5)])
-			dots.append(c)
-	return {"lines": lines, "arcs": arcs, "dots": dots}
+	return ChargeRules.reticle_shapes(r, c, k, crosshair_px)
 
 
-## Which of the fuse's ticks are still lit at `frac` left (index 0 at the top, clockwise): they go out clockwise from the top.
 static func fuse_lit(frac: float, n: int) -> Array:
-	var lit := int(ceil(clampf(frac, 0.0, 1.0) * float(n) - 1e-6))
-	var out := []
-	for i in n:
-		out.append(i >= n - lit)
-	return out
+	return ChargeRules.fuse_lit(frac, n)
 
 
-## The strokes of the rune, centred on the origin, for a crosshair `s` pixels across.
 static func rune_lines(s: float) -> Array:
-	var h := s * 0.5
-	var g := s * 0.13                     # the gap at each corner
-	var out := []
-	var corners := [Vector2(0, -h), Vector2(h, 0), Vector2(0, h), Vector2(-h, 0)]
-	for i in 4:
-		var a: Vector2 = corners[i]
-		var b: Vector2 = corners[(i + 1) % 4]
-		var d := (b - a).normalized()
-		out.append([a + d * g, b - d * g])
-	out.append([Vector2(0, -h - s * 0.12), Vector2(0, -h - s * 0.34)])   # the tick above
-	return out
+	return ChargeRules.rune_lines(s)
 
 
 func _draw() -> void:
