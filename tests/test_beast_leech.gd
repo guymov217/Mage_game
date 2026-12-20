@@ -6,6 +6,7 @@ extends Node
 ##   the arm crushes it; fire cast from the held hand drives it off; a 4 N s blow tears it off, a 3 N s one does not
 ## - test_leech_refund: killing a sated leech within 8 s puts what it drank back on the wand
 ## - test_leech_telegraph: it coils (>= 0.3 s on every tier) and leaps at the arm on its own; the pose track's last key is its tell
+## - test_leech_cut: a blade through the tail cuts it in one stage and the front lives on 12 s at half drain; a cut ahead of the root kills it
 
 var t
 
@@ -117,3 +118,28 @@ func test_leech_telegraph() -> void:
 			break
 	t.check(seen.has("tell") and seen.has("active"), "on its own it coils and leaps (%s)" % [seen.keys()])
 	d.yard.queue_free()
+
+
+func _cut_at(d: CreatureDirector, a: Creature, sec: String) -> void:
+	for i in 8:
+		if not a.alive or int((a.memory.get("sever_stage", {}) as Dictionary).get(sec, 0)) >= 2:
+			return
+		var at := a.part_target(sec)
+		d.impact(a, "blades", "bolt", 1.0, at, (at - d.player()).normalized(), "", sec, 400 + i)
+		await _steps(2)
+
+
+func test_leech_cut() -> void:
+	var d := await _room()
+	var a: Creature = d.active[0]
+	a.stagger = 600.0
+	await _cut_at(d, a, "ring_16")
+	t.check(int((a.memory.get("sever_stage", {}) as Dictionary).get("ring_16", 0)) >= 2, "a blade through the tail cuts it in one stage (soft body)")
+	t.check(a.alive and float(a.memory.get("cut_until", -1.0)) - a.age > 11.0, "the front (sucker + 3 groups) lives on, 12 s")
+	d.yard.queue_free()
+	var d2 := await _room()
+	var b: Creature = d2.active[0]
+	b.stagger = 600.0
+	await _cut_at(d2, b, "ring_04")
+	t.check(not b.alive and String(b.memory.get("died", "")) == "cut", "a cut ahead of the root takes the sucker away: the rest dies (%s)" % b.memory.get("died", "alive"))
+	d2.yard.queue_free()

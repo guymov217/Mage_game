@@ -246,7 +246,7 @@ ORACLE_IDS = {
 EXTRA = {
     "glyph_moth": {"matter": "vellum", "loose": ["forewing_left", "forewing_right", "hindwing_left", "hindwing_right"],
         "sever": {"forewing_left": 1, "forewing_right": 1, "hindwing_left": 1, "hindwing_right": 1}, "cry_schools": ["air", "fire"]},
-    "mana_leech": {"matter": "flesh", "sever": {}, "cry_schools": ["fire", "air"]},
+    "mana_leech": {"matter": "flesh", "sever": {"ring_%02d" % i: 1 for i in range(21)}, "cry_schools": ["fire", "air"]},
     "ink_drop": {"matter": "ink", "models": ["ink_drop", "ink_drops"], "sever": {}, "no_sever": True, "cry_schools": ["fire", "water"]},
     "great_ink_drop": {"matter": "ink", "models": ["great_ink_drop"], "sever": {}, "no_sever": True, "cry_schools": ["fire", "water"]},
     "foldling": {"matter": "paper", "models": ["foldling_crane", "foldling_frog", "foldling_box", "foldling_sheet"],

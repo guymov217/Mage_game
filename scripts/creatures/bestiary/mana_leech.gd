@@ -23,6 +23,7 @@ const SAC_RINGS := ["ring_03", "ring_06", "ring_09", "ring_12", "ring_15", "ring
 const MANA := Color("5b8cff")
 const GLOW := Color("bbccff")
 const SLOTS := ["fore", "upper", "off", "shin"]
+const TAIL_FROM := 12   # (the tail groups ring_12-20 hang behind the root ring_09-11: data/creatures/joints.json, the md's parts table)
 
 var slot := ""
 var latch: PinJoint3D = null
@@ -186,6 +187,49 @@ func _wear() -> void:
 	if c.alive and c.lost_fraction() >= Kit.f(c, "body.wear.cells_lost_dead", 0.4):
 		c.memory.died = String(c.memory.get("died", "worn"))
 		_die()
+	if c.alive:
+		_cut()
+
+
+## Cut in two (docs/bestiary/mana_leech.md 2): a soft body cuts in one stage (react row: every ring severs at once). The piece that keeps
+## the sucker and three or more groups lives on split_front_life_s at half drain; anything else writhes and dies. The rings are hinged
+## bodies, so the cut ring alone would leave the far side hanging on its hinge: the far side comes away as real pieces here. A cut in the
+## tail (ring_12 on) drops the tail and the front lives on; a cut ahead of it takes the sucker's side away and what is left dies (the
+## front piece of a cut through the root rings is not kept alive as its own creature: it falls as pieces).
+func _cut() -> void:
+	var k := -1
+	var stages: Dictionary = c.memory.get("sever_stage", {})
+	for i in 21:
+		if int(stages.get("ring_%02d" % i, 0)) >= 2:
+			k = i
+			break
+	if k < 0:
+		if not c.active_part("sucker") and int(c._stock.get("sucker", 0)) > 0:
+			c.memory.died = "cut"   # (the sucker torn away: it cannot feed)
+			_die()
+		return
+	if bool(c.memory.get("cut_done", false)):
+		if c.age >= float(c.memory.get("cut_until", INF)):
+			c.memory.died = "cut"
+			_die()
+		return
+	c.memory.cut_done = true
+	c.memory.cut_ring = k
+	var tail := k >= TAIL_FROM
+	var drop := []
+	for key: Vector3i in c.visual.cells:
+		var sec := c._section(key)
+		var i := int(sec.substr(5)) if sec.begins_with("ring_") else (0 if sec in ["sucker", "mana_stream"] else -1)
+		if i >= 0 and ((tail and i > k) or (not tail and i < k)):
+			drop.append(key)
+	if not drop.is_empty():
+		c.erase_cells(drop, true)
+	Kit.cue(c, "cut")
+	if tail:
+		c.memory.cut_until = c.age + Kit.f(c, "body.split_front_life_s", 12.0)
+	else:
+		c.memory.died = "cut"
+		_die()
 
 
 func _die() -> void:
@@ -312,7 +356,7 @@ func _drain(dt: float) -> void:
 	if c.rx != null and c.rx.gripped():
 		_let_go("telekinesis")
 		return
-	var per_s := float(Kit.tv(c, "drain_per_s", 3.0))
+	var per_s := float(Kit.tv(c, "drain_per_s", 3.0)) * (Kit.f(c, "body.split_front_drain_k", 0.5) if c.memory.has("cut_until") else 1.0)
 	var got: float = d.caster.pool.drain(per_s * dt) if d.caster.pool.has_method("drain") else 0.0
 	drunk += maxf(got, 0.0) if got > 0.0 else per_s * dt
 	d.disrupt("leech", Kit.f(c, "attacks.drain.cling_s", 0.14), 0.2)

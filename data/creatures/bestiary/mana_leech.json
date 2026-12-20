@@ -273,6 +273,11 @@
    "doc": "הבסטיארי הקסום: עלוקת מאנה (docs/bestiary/mana_leech.md 2) (then it bleeds out its mana and dies)",
    "impl": true
   },
+  "split_front_drain_k": {
+   "value": 0.5,
+   "doc": "הבסטיארי הקסום: עלוקת מאנה (docs/bestiary/mana_leech.md 2) (the living front piece drains at half rate)",
+   "impl": false
+  },
   "wear": {
    "rule": "dies at 40% of its cells lost (existing), at any cut in two that leaves no front piece of 3+ groups, or at 0 mana-gut cells. Every hit chips as usual; a soft body takes x1.0.",
    "cells_lost_dead": {
