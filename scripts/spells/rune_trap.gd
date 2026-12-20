@@ -1567,11 +1567,11 @@ func _puddle_look() -> void:
 	add_child(disc)
 
 
-## One standing spike: stacked stone blocks narrowing to the tip in the stone palette, tilted out (lit grey-brown, never near-black;
-## blocks, as everything in the game, never a smooth cone).
+## One standing spike, built as the burst's own spikes are (RuneFx rune.earth): small stone blocks in the earth palette, 3 cells
+## wide low, 2, then 1 (wide_at), each block its own seeded shade and a little smaller than its cell (block_fill, jitter) so the
+## seams show, the foot row darker, the top lighter, tilted out. Fix round 7 (the critic: the standing spikes still read as
+## smooth tan props next to the burst's blocky stone): one MultiMesh of blocks, never a stack of smooth slabs.
 func _spike_look(base: float, h: float, tilt: float, _params: Dictionary) -> Node3D:
-	# Stone in the earth school's own palette (RuneFx's rune.earth shades: matter and accent, the foot row darker, the top
-	# row lighter, as the burst's spikes): the same stone that erupted, never a tan prop with black faces.
 	var root := Node3D.new()
 	root.rotation.x = tilt
 	var E := RuneFx.dict("rune.earth")
@@ -1579,27 +1579,47 @@ func _spike_look(base: float, h: float, tilt: float, _params: Dictionary) -> Nod
 	for ref: Array in E.albedo:
 		shades.append(RuneFx.pcol("earth", ref))
 	var foot := RuneFx.pcol("earth", E.base)
-	var n := int(look().spike_steps)
-	var sh := h / float(n)
-	for i in n:
-		var c: Color = foot if i == 0 else shades[i % shades.size()]
-		if i == n - 1:
-			c = Color(minf(c.r * float(E.top_k), 1.0), minf(c.g * float(E.top_k), 1.0), minf(c.b * float(E.top_k), 1.0))
-		var m := StandardMaterial3D.new()
-		m.albedo_color = c
-		m.roughness = 1.0
-		# (a share of its own colour as light, so the faces turned from the moon read as stone, not black placeholders)
-		m.emission_enabled = true
-		m.emission = c
-		m.emission_energy_multiplier = float(look().spike_fill)
-		var w := 2.0 * base * (1.0 - float(i) / float(n))
-		var mi := MeshInstance3D.new()
-		var bm := BoxMesh.new()
-		bm.size = Vector3(w, sh, w)
-		mi.mesh = bm
-		mi.material_override = m
-		mi.position = Vector3(0.0, (float(i) + MID) * sh, 0.0)
-		root.add_child(mi)
+	var wa: Array = E.wide_at
+	var cell := 2.0 * base / float(look().spike_cells)   # (the widest row: spike_cells blocks across the spike's foot)
+	var rows := maxi(2, int(round(h / cell)))
+	var sd := get_instance_id() % 9973 + _spikes.size() * 131
+	var xf := []
+	var cols := []
+	for j in rows:
+		var hf := float(j) / float(rows)
+		var w := int(look().spike_cells) if hf < float(wa[0]) else (int(look().spike_cells) - 1 if hf < float(wa[1]) else 1)
+		for bx in w:
+			for bz in w:
+				var hh := RuneFx._h(sd + j, bx * 4 + bz, 7)
+				var sz := cell * float(E.block_fill) * (1.0 - float(E.jitter) * hh)
+				var c: Color = foot if j == 0 else shades[int(hh * (float(shades.size()) - 0.001))]
+				if j == rows - 1:
+					c = Color(minf(c.r * float(E.top_k), 1.0), minf(c.g * float(E.top_k), 1.0), minf(c.b * float(E.top_k), 1.0))
+				var off := Vector3((float(bx) - float(w - 1) * MID) * cell, (float(j) + MID) * cell, (float(bz) - float(w - 1) * MID) * cell)
+				xf.append(Transform3D(Basis.IDENTITY.scaled(Vector3.ONE * sz), off))
+				cols.append(c)
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.use_colors = true
+	var bm := BoxMesh.new()
+	bm.size = Vector3.ONE
+	mm.mesh = bm
+	mm.instance_count = xf.size()
+	for i in xf.size():
+		mm.set_instance_transform(i, xf[i])
+		mm.set_instance_color(i, cols[i])
+	var m := StandardMaterial3D.new()
+	m.vertex_color_use_as_albedo = true
+	m.vertex_color_is_srgb = true   # (the palette's colours are sRGB: read as linear they wash out to pale cream)
+	m.roughness = 1.0
+	# (a share of the stone's mid colour as light, so the faces turned from the moon read as stone, not black placeholders)
+	m.emission_enabled = true
+	m.emission = shades[0]
+	m.emission_energy_multiplier = float(look().spike_fill)
+	var mi := MultiMeshInstance3D.new()
+	mi.multimesh = mm
+	mi.material_override = m
+	root.add_child(mi)
 	# (it bursts up out of the floor over spike_grow_s: the look only, the stone's body stands at once)
 	root.scale = Vector3(1.0, 0.01, 1.0)
 	root.ready.connect(func(): root.create_tween().tween_property(root, "scale", Vector3.ONE, float(look().spike_grow_s)).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_BACK))

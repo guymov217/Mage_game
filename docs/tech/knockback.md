@@ -927,3 +927,26 @@ Not changed, and why: the standing spikes stay their 5 s (runes.json spikes_stan
 its weapon standing"); the burst's own spikes already rise a row a frame and sink after 26 frames. Air's launch angle stays
 DESIGN's 53 degrees (lift 0.8; a medium rune lifts his trunk ~0.55-0.75 m, a great one ~1.2-1.6 m): a steeper launch is Guy's
 call. The robe's hem is not cut at shin height by a separate rule: the blades' blows go through the clothes rule (cloth first).
+
+### 11.x Fix round 7 (the findings re-issued, 20 Dec morning)
+
+The list came back whole. Its rules findings were already in code (fix round 5, bb5d185) and its look findings in fix round 6
+(72f88ed); re-checked on this build: gate test_ordan_runes, test_ordan_knockback, test_ordan_spell_hits, test_ordan_casting,
+test_compile 37 ok, 0 failed; run_suites 166 ok, 0 failed. The ally lane (an ally's foot in a medium earth rune: 8 leg voxels
+against the foe's 19), the torn root (4 m/s outside push on a rooted man: stagger, 0.97 m, its stored push 0.00 m/s), ice
+16/16/16 leg voxels against earth's 19/32/48, the geyser's 0.01 / 0.39 / 0.87 m under lift_m 1.0, the hung wizard who cannot
+start a stroke, the crater that puts a glyph out and the blades' turn toward the cut leg are all gate tests. What this round
+changed, from the film re-shot on the round-6 build (it had not been re-shot since round 4):
+- Stone Snare's standing spikes still read as smooth tan props beside the burst's blocky stone: `_spike_look` now builds them
+  as the burst builds its spikes (RuneFx rune.earth: small blocks, spike_cells (3) across the foot, then 2, then 1 at wide_at,
+  each block its own seeded shade at block_fill with jitter so the seams show, the foot row darker, the top lighter), one
+  MultiMesh per spike, its palette colours read as sRGB (as linear they washed out to cream). tuning rune.look spike_steps
+  gives way to spike_cells.
+- The side camera's pan after a thrown man (air, earth) swung the set's near column, on the camera's side of the lane, across
+  the landing: the film no longer draws the columns more than film.cam_side_clear_m (2 m) from the lane toward the camera.
+- The reel's pacing: tools/runes_film_edit.py opens each take LEAD_S (1.4 s) before his step (the living glyph and his walk
+  onto it), not at the carve (was ~2.2 s of waiting).
+Still open, as before: the standing crown stands on the ring round the glyph and never under him (DESIGN: "none where a body
+stands", cover), 5 s; air's 53 degree launch (a medium rune lifts his trunk 0.53 m in the film, 0.73 m in the gate's standing
+test) is DESIGN's number, Guy's call; no game path carves a rune (P3-2 not on main) and wizards have no jump or dash yet, so
+the warning-beat dodge test still teleports the stepper.

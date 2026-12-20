@@ -13,6 +13,7 @@ FONTB = "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"
 SCHOOLS = ["fire", "water", "earth", "air", "ice", "telekinesis", "blades"]
 SHEET_S = [0.0, 0.15, 0.35, 0.6, 0.9, 1.25, 1.65, 2.0]
 FPS = 30
+LEAD_S = 1.4
 
 d, out_mp4, out_png = sys.argv[1], sys.argv[2], sys.argv[3]
 clips = []
@@ -22,6 +23,10 @@ for sc in SCHOOLS:
     b = int(re.findall(r"CUT out frame (\d+)", log)[0])
     sh = [int(f) for _s, _i, f, _t in re.findall(r"SHEET (\w+) (\d+) (\d+) ([\d.]+)", log)]
     m = json.loads(re.findall(r"MEASURE \w+ (\{.*\})", log)[0])
+    # (fix round 7, the critic's pacing: the take opens LEAD_S before his step: the living glyph and his walk onto it, not the
+    # carve's whole wait)
+    if sh:
+        a = max(a, sh[0] - int(LEAD_S * FPS))
     clips.append({"school": sc, "a": a, "b": b, "sheet": sh, "m": m})
     print(sc, a, b, round((b - a) / FPS, 2), "s", sh, json.dumps(m))
 json.dump(clips, open(f"{d}/cuts.json", "w"), indent=1)

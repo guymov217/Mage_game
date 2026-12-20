@@ -53,6 +53,14 @@ func _ready() -> void:
 		o.set_meta("at", Vector3(float(L.at[0]), float(L.at[1]), float(L.at[2])))
 		add_child(o)
 		lamps.append(o)
+	# (fix round 7: the pan after a thrown man swung the near column on the camera's side of the lane across the landing:
+	# the set's columns more than film.cam_side_clear_m toward the side camera from the lane are not drawn in the film)
+	var side := signf(float(film.cam.x_m))
+	for cl: Array in (_rl.set as Dictionary).columns:
+		if (float(cl[0]) - rune_at().x) * side > float(film.cam_side_clear_m):
+			for n: Node in get_children():
+				if n is Node3D and Vector2((n as Node3D).position.x - float(cl[0]), (n as Node3D).position.z - float(cl[1])).length() < 0.01:
+					(n as Node3D).visible = false
 
 
 ## The film's own stage (film.rune_m, film.foe_back_m): the rune 5 m in front of the caster, the foe 2.4 m beyond it, so he
