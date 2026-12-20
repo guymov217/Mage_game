@@ -19,6 +19,12 @@ static var _textures := {}
 ## by the scene, its tint darkened by fx.dust_lit_dark, settling within its short life, its grains the floor's stone
 ## (fx.dust_lit_grain_rgb), not warm sand.
 static var lit_dust := false
+## (Ordan) The marks on the ground (blood, scorch, prints) are projected onto the ground only: a map that sets
+## ground_only draws its floor on GROUND_LAYER too, and the marks project onto that layer alone. Projected onto
+## everything in their box, a pool painted a wizard lying in it with big see-through red squares (the gore showcase:
+## his chest at the stump and the halves' cut faces under a red glass).
+const GROUND_LAYER := 1 << 9
+static var ground_only := false
 
 var headless := false
 ## Told of every one-shot effect as it is made (a burst, a flash): the kill cam keeps them on
@@ -497,7 +503,7 @@ func mark(kind: String, p: Vector3, size: float, angle := -1.0, stretch := 1.0) 
 	d.size = Vector3(size, 0.6, size * stretch)
 	d.upper_fade = 0.2
 	d.lower_fade = 0.2
-	d.cull_mask = 1
+	d.cull_mask = GROUND_LAYER if ground_only else 1
 	add_child(d)
 	d.global_position = Vector3(p.x, 0.05, p.z)
 	d.rotation.y = angle if angle >= 0.0 else randf() * TAU
@@ -571,7 +577,7 @@ func footprint(kind: String, p: Vector3, yaw: float, scale: float, length := 0.0
 			d.size = Vector3(0.11, 0.16, 0.28) * scale
 	d.upper_fade = 0.3
 	d.lower_fade = 0.3
-	d.cull_mask = 1
+	d.cull_mask = GROUND_LAYER if ground_only else 1
 	add_child(d)
 	d.global_position = Vector3(p.x, 0.03, p.z)
 	d.rotation.y = yaw

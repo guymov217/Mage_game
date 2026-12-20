@@ -77,6 +77,9 @@ func build(headless_: bool) -> void:
 	rules = RoundRules.attach(self)
 	knock = Knockback.attach(self)
 	Fx.lit_dust = true   # (Ordan's dust is shaded, never glowing: spell_vfx_bible 2.1)
+	# (The marks on the ground stay on the floor (Fx.ground_only), never on a wizard lying in a pool.)
+	Fx.ground_only = true
+	tree_exiting.connect(func() -> void: Fx.ground_only = false)
 	_light()
 	_floor()
 	_perimeter()
@@ -175,6 +178,7 @@ func _floor() -> void:
 		var v := VoxelArt.make("ac_floor")
 		if v != null:
 			floor_body.add_child(v)
+			_on_ground_layer(v)
 		# Beyond the walls: dark ground, so the horizon is not empty.
 		var mi := MeshInstance3D.new()
 		var pm := PlaneMesh.new()
@@ -186,6 +190,14 @@ func _floor() -> void:
 		mi.mesh = pm
 		mi.position = Vector3(0, -0.12, 0)
 		floor_body.add_child(mi)
+
+
+## `n` and what is drawn under it on Fx.GROUND_LAYER as well: the marks project onto it (Fx.ground_only).
+func _on_ground_layer(n: Node) -> void:
+	if n is VisualInstance3D:
+		(n as VisualInstance3D).layers |= Fx.GROUND_LAYER
+	for c in n.get_children():
+		_on_ground_layer(c)
 
 
 func _perimeter() -> void:
