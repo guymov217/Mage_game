@@ -24,7 +24,9 @@ const VOX_SIZE_K := 1.6        # or in their pieces' mean size by this factor (g
 const VOX_RGB_D := 0.15        # or in their pieces' mean colour by this much (fire's char, frost's rime)
 const PUSH_TOL := 0.15         # charge: a stronger rune's push may read this much (m/s) under a weaker one's at the soft cap
 const LEG_FUNC_MIN := 0.3      # no rune, at any size or charge, leaves a leg working under this (it chips, it never cripples)
-const CHARGES := [1.0, 1.5, 2.5]   # plain, chaos's power, a full charge (DESIGN rule 7)
+const CHARGES := [1.0, 1.5, 2.5]
+const AIR_TILT := 120.0           ## air's tumble at a medium fly: his trunk at least this far from upright (feet over his head)
+const ICE_STRUGGLE_DEG := 15.0    ## frost's struggle: his trunk twists at least this much (peak to peak) on his locked boots   # plain, chaos's power, a full charge (DESIGN rule 7)
 const BLADES_LOST_K := 1.25    # the blades at any size and charge take at most this x their medium x1 voxels (the same blow, another stance)
 const TEAR_DV := 4.0           # the outside push that tears ice's root: this many m/s of his mass from the side (a knockdown)
 
@@ -104,7 +106,7 @@ func _round(specs: Array) -> Array:
 		tr.caster = _caster.f
 		tr.keep = true
 		L["trap"] = tr
-		L["m"] = {"burst_tick": -1, "release_tick": -1, "push_tick": -1, "com": [], "vcom": [], "shinv": [], "yaw": [], "feet": [], "zone_vy": [],
+		L["m"] = {"burst_tick": -1, "release_tick": -1, "push_tick": -1, "com": [], "vcom": [], "shinv": [], "yaw": [], "tilt": [], "feet": [], "zone_vy": [],
 			"down": false, "down_after": false, "legs0": _legs_alive(L.f), "chunks0": Chunk.made, "fire_spot": false, "wet": 0.0, "leg_func": 1.0,
 			"pieces": []}
 		var Lr: Dictionary = L
@@ -163,6 +165,7 @@ func _round(specs: Array) -> Array:
 			(m.vcom as Array).append(_vcom(f, f.parts))
 			(m.shinv as Array).append(_vcom(f, RuneTrap.shins_of(f)))
 			(m.yaw as Array).append(_yaw(f))
+			(m.tilt as Array).append(rad_to_deg(acos(clampf((f.torso.global_transform.basis * Vector3.UP).normalized().dot(Vector3.UP), -1.0, 1.0))))
 			(m.feet as Array).append(RuneTrap.feet_of(f))
 			var zp: Array = tr.zone_parts(f)
 			(m.zone_vy as Array).append([_vcom(f, zp).y, f.torso.linear_velocity.y, _vcom(f, f.parts).y])
@@ -346,6 +349,25 @@ func _measure(L: Dictionary) -> Dictionary:
 	var cm := col / maxf(1.0, float(vox))
 	r.piece_rgb = [snappedf(cm.r, 0.01), snappedf(cm.g, 0.01), snappedf(cm.b, 0.01)]
 	r.twist = absf(float(tr.record.get("twist_deg", 0.0)))
+	# The pose (rune.pose): how far his trunk tipped from upright after the push (air's tumble: feet over his head at a fly),
+	# the telekinesis trail, and through a hold how far his trunk twisted on his locked boots (frost's struggle).
+	var tl: Array = m.tilt
+	var tmax_ := 0.0
+	for i in range(maxi(pt, 0), tl.size()):
+		tmax_ = maxf(tmax_, float(tl[i]))
+	r.tilt_max = snappedf(tmax_, 0.1)
+	r.trail_mps = float(tr.record.get("trail_mps", 0.0))
+	r.tumble_dps = float(tr.record.get("tumble_dps", 0.0))
+	r.landings = (tr.record.get("landings", []) as Array).size()
+	var yw: Array = m.yaw
+	var ylo := INF
+	var yhi := -INF
+	if rel >= 0 and pt >= 0:
+		for i in range(pt, mini(rel, yw.size())):
+			var d := rad_to_deg(wrapf(float(yw[i]) - float(yw[pt]), -PI, PI))
+			ylo = minf(ylo, d)
+			yhi = maxf(yhi, d)
+	r.hold_twist = snappedf(yhi - ylo, 0.1) if yhi >= ylo else 0.0
 	# The expected direction: the rune's way, resolved for where he stood at the push.
 	var way := Vector3.ZERO
 	var tp: Vector3 = com[p0]
@@ -396,9 +418,9 @@ func _line(r: Dictionary) -> String:
 		return "%s/%d: NOT TRIPPED" % [r.school, r.size]
 	if int(r.get("bodies", 0)) == 0:
 		return "%s/%d: tripped, burst EMPTY" % [r.school, r.size]
-	return "%-11s size %d: push %.2f m/s at %.0f deg off its dir, rise %.2f m, travel %.2f m, feet stepped %.2f m, turn %.0f deg, tier %s%s, hold %.2f s, %s, %d leg voxels off (%d pieces, mean %.1f, largest %d voxels, %.3f kg, rgb %s), legs %.2f%s" % [
+	return "%-11s size %d: push %.2f m/s at %.0f deg off its dir, rise %.2f m, travel %.2f m, feet stepped %.2f m, turn %.0f deg, tier %s%s, hold %.2f s, %s, %d leg voxels off (%d pieces, mean %.1f, largest %d voxels, %.3f kg, rgb %s), legs %.2f, tilt %.0f deg, hold twist %.0f deg%s" % [
 		r.school, r.size, r.push_mps, r.angle, r.rise, r.travel, r.feet_step, r.turn, KnockbackModel.TIER_NAMES[maxi(0, int(r.tier))], (" (down at %.2f s)" % r.down_s) if r.down else "",
-		r.hold, r.statuses, r.lost, r.pieces, r.piece_mean, r.chunk_vox, r.chunk_kg, r.piece_rgb, r.leg_func, " SEVERED" if r.severed else ""]
+		r.hold, r.statuses, r.lost, r.pieces, r.piece_mean, r.chunk_vox, r.chunk_kg, r.piece_rgb, r.leg_func, r.get("tilt_max", 0.0), r.get("hold_twist", 0.0), " SEVERED" if r.severed else ""]
 
 
 # ------------------------------------------------------------------------------------------------ the tests
@@ -463,6 +485,17 @@ func test_every_rune_its_own_effect_and_push() -> void:
 		t.check(absf(float(by.telekinesis.hold) - 0.8) <= 0.02, "telekinesis: hung 0.8 s, then thrown (%.2f s)" % by.telekinesis.hold)
 		t.check(float(by.telekinesis.rise) >= 0.4, "telekinesis: lifted clearly off the floor by the ankle (%.2f m)" % by.telekinesis.rise)
 		t.check((by.telekinesis.push as Vector3).z > 0.5, "telekinesis: thrown along the caster's aim (+z, %s)" % [by.telekinesis.push])
+	# The pose (rune.pose, fix round 8): air tumbles him backward, his feet over his head (trunk past AIR_TILT from upright);
+	# telekinesis's throw leaves his limbs trailing; frost's root is fought (his trunk twists on his locked boots).
+	if by.has("air"):
+		t.check(float(by.air.tumble_dps) > 0.0 and float(by.air.tilt_max) >= AIR_TILT, "air: a backward tumble, his trunk %.0f deg from upright (>= %.0f)" % [by.air.tilt_max, AIR_TILT])
+	if by.has("telekinesis"):
+		t.check(float(by.telekinesis.trail_mps) > 0.0, "telekinesis: his limbs trail the throw (%.2f m/s)" % by.telekinesis.trail_mps)
+	if by.has("ice"):
+		t.check(float(by.ice.hold_twist) >= ICE_STRUGGLE_DEG, "ice: he fights the root, his trunk twisting %.0f deg on his frozen boots (>= %.0f)" % [by.ice.hold_twist, ICE_STRUGGLE_DEG])
+	for sc in by:
+		if int(by[sc].tier) >= Knockback.DOWN and String(RuneTrap.dir_of(String(sc)).get("when", "")) != "release":
+			t.check(int(by[sc].landings) >= 1, "%s: thrown down, his limbs settle when he lands (%d)" % [sc, by[sc].landings])
 	if by.has("blades"):
 		t.check(float(by.blades.turn) >= 30.0 and float(by.blades.travel) < 0.5, "blades: turns him on the spot (%.0f deg, %.2f m)" % [by.blades.turn, by.blades.travel])
 		t.check(float(by.blades.push_mps) <= 1.5, "blades: a stumble, his centre of mass under 1.5 m/s (%.2f)" % by.blades.push_mps)

@@ -666,10 +666,16 @@
         "tier_small": "knockdown",
         "tier_medium": "fly",
         "tier_great": "fly",
-        "why": "the pushing school (x2.5): one fast gust under every part at once, limbs splayed, up and out at 53 degrees, and no hold; the only push allowed past knockback.vy_max (rune.air_vy_max): a great one launches his trunk about 1.6 m (the push's soft cap, knockback.dv_soft, holds a charged one there too), the highest throw of any rune, and even a small one takes him off his feet"
+        "why": "the pushing school (x2.5): one fast gust under every part at once, limbs splayed, up and out at 53 degrees, and no hold; the only push allowed past knockback.vy_max (rune.air_vy_max): a great one launches his trunk about 1.6 m (the push's soft cap, knockback.dv_soft, holds a charged one there too), the highest throw of any rune, and even a small one takes him off his feet; launched a knockdown or more he tumbles backward (params.tumble_dps [knockdown, fly], times power up to tumble_power_max): his feet come up and over at a fly (fix round 8)"
       },
       "radius_scale": 0.8,
-      "params": {},
+      "params": {
+        "tumble_dps": [
+          300.0,
+          480.0
+        ],
+        "tumble_power_max": 1.5
+      },
       "can_sever": false,
       "counter": "an earth Imbue (stone-coated, heavy) launches one tier lower; levitation turns it into a held float; a Ward aimed down halves it",
       "hook": "The only rune that launches you: up and out in one gust, higher than anything else throws you, helpless and with no grip at all: for the caster's next spell (x1.5 in the air).",
@@ -704,12 +710,15 @@
         "tier_small": "rock",
         "tier_medium": "stagger",
         "tier_great": "knockdown",
-        "why": "ice holds before it pushes: the bloom stores the burst in the frost crown, and when the root ends on its time it shatters outward low at the shins, so a great one throws him down as he is freed; an outside knockdown that tears him free first lands a tier lower (tear_tier_drop) and the stored push is lost (DESIGN: פגיעה ביריב שנעוץ בקרח)"
+        "why": "ice holds before it pushes: the bloom stores the burst in the frost crown, and when the root ends on its time it shatters outward low at the shins, so a great one throws him down as he is freed; an outside knockdown that tears him free first lands a tier lower (tear_tier_drop) and the stored push is lost (DESIGN: פגיעה ביריב שנעוץ בקרח); rooted, he fights it: his trunk twists on his locked boots (his facing swung params.struggle_deg either way at struggle_hz, through his own trunk) and his arms flail for balance (struggle_arm_k of rune.pose's flail; fix round 8)"
       },
       "radius_scale": 1.1,
       "params": {
         "tear_free_tier": 2,
-        "tear_tier_drop": 1
+        "tear_tier_drop": 1,
+        "struggle_hz": 1.4,
+        "struggle_arm_k": 0.6,
+        "struggle_deg": 28.0
       },
       "can_sever": false,
       "counter": "fire melts it at once, a fire Imbue walks through; a Ward aimed down halves the hold; a blunt hit on the frozen boots breaks the ice, not the foot",
@@ -741,13 +750,14 @@
         "tier_small": "stagger",
         "tier_medium": "knockdown",
         "tier_great": "fly",
-        "why": "telekinesis grips and throws on its own terms: no push at the burst; the hand lifts him by one ankle hang_m in hang_rise_s (feet dangling, turning slowly at hang_turn_dps), holds him still to the end of the 0.8 s hang, then throws him as one piece, a third of it up, in the caster's carve aim; a hit during the hang drops him and the throw is lost (never the throw and an air hit both)"
+        "why": "telekinesis grips and throws on its own terms: no push at the burst; the hand lifts him by one ankle hang_m in hang_rise_s (feet dangling, turning slowly at hang_turn_dps), holds him still to the end of the 0.8 s hang, then throws him as one piece, a third of it up, in the caster's carve aim; a hit during the hang drops him and the throw is lost (never the throw and an air hit both); thrown, his limbs trail behind the way he goes (params.trail_k of the throw's speed moved from his limbs to his trunk; fix round 8)"
       },
       "radius_scale": 0.7,
       "params": {
         "hang_m": 0.45,
         "hang_rise_s": 0.45,
-        "hang_turn_dps": 40.0
+        "hang_turn_dps": 40.0,
+        "trail_k": 0.3
       },
       "can_sever": false,
       "counter": "arcane breaks the hand; blades (Imbue or Burst) cut any grip; a hit on him during the hang drops him before the throw; the 2 s control immunity",

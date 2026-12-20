@@ -45,6 +45,7 @@ const FLICK_W := [0.6, 0.4]       ## fire's idle flicker: the two sines' weights
 const FLICK_PHASE := 1.3          ## and the second's phase (rad), so the two never peak together
 const SEED_MOD := 9973            ## a standing spike's seed: its trap's id modulo this prime, plus SEED_STRIDE per spike
 const SEED_STRIDE := 131          ## (deterministic: a different look per spike and per rune)
+const WOBBLE_FRAMES := 2          ## frost's struggle on his facing goes stale (the hold has ended) this many physics frames after its last step
 const GROW_FROM := 0.01           ## a standing spike's look starts this flat and grows to full height (rune.look.spike_grow_s)
 
 static var _data: Dictionary = {}
@@ -55,6 +56,7 @@ static var _clock_own := 0.0
 static var _clock_frame := -1     ## the physics frame _clock_own last moved on (once a frame, however many runes live)
 static var _reacts := {}          ## fighter instance id -> {reaction: [from, until] (Knockback clock)}: the body's own flinch (reaction)
 static var _roots := {}           ## fighter instance id -> [RuneTrap, its hold]: ice's root holding him now (tear_root)
+static var _wobble := {}          ## fighter instance id -> [rad, Knockback clock]: frost's struggle turning his facing now (struggle_yaw)
 
 var school := "fire"
 var size := 1
@@ -90,6 +92,7 @@ var _placeholder: Node3D = null
 var _look_mat: StandardMaterial3D = null
 var _spent := false
 var _fresh := {}                  ## fighter instance id -> true: not guarded from juggling when this rune burst (Knockback.rune_push fresh)
+var _poses: Array = []            ## {f, t, wait, way, dv, tier, seen, land_t, done}: a body a rune threw, posed in the air and on landing (_run_poses)
 
 
 # ------------------------------------------------------------------------------------------------ data
@@ -145,6 +148,7 @@ static func reset() -> void:
 	waiting.clear()
 	_roots.clear()
 	_reacts.clear()
+	_wobble.clear()
 	_clock_own = 0.0
 	_clock_frame = -1
 
@@ -444,13 +448,14 @@ func _physics_process(dt: float) -> void:
 	_run_twists(dt)
 	_run_holds(dt)
 	_run_airborne()
+	_run_poses(dt)
 	_run_lips(dt)
 	_run_puddle(dt)
 	_run_spikes(dt)
 	if state == "after" and not _spent:
 		_spend_look()
 	if state == "after" and _pending.is_empty() and _holds.is_empty() and _drives.is_empty() and _spreads.is_empty() and _twists.is_empty() \
-			and _lips.is_empty() and _puddle.is_empty() and _spikes.is_empty() and statuses_left() <= 0.0:
+			and _lips.is_empty() and _puddle.is_empty() and _spikes.is_empty() and _poses.is_empty() and statuses_left() <= 0.0:
 		_finish()
 
 
@@ -703,6 +708,7 @@ func _push_now(p: Dictionary) -> void:
 		var plan := _plan(f, P, 1.0)
 		rec["dv"] = plan.get("dv", rec.get("dv", 0.0))
 		rec["tier"] = plan.get("tier", rec.get("tier", -1))
+		_pose(f, plan, 0.0)
 		if school == "blades":
 			_twist(f, int(plan.get("tier", 0)), p.get("shins0", {}))
 			var RX: Dictionary = Tuning.value("rune.react")
@@ -955,6 +961,7 @@ func _drive(f: Fighter, P: float, T: float) -> void:
 		if f.alive and f.state == "stand":
 			f.jump_t = maxf(f.jump_t, T)   # (his feet leave the floor in it as in a jump of his own: his legs do not hold him down)
 	record["drive_h"] = snappedf(h, 0.001)
+	_pose(f, plan, T)
 	var share := float(spec.get("share", Tuning.f("rune.at_share")))
 	_drives.append({"f": f, "t": 0.0, "T": T, "h": h, "plan": plan, "zone": zone_parts(f), "share": share,
 		"sign": signf((plan.v as Vector3).y) if (plan.v as Vector3).y != 0.0 else 1.0})
@@ -1156,6 +1163,7 @@ func _run_holds(dt: float) -> void:
 			var want_h := Vector3(at.x - tp.x, 0.0, at.z - tp.z) * k
 			var tv := f.torso.linear_velocity
 			f.torso.apply_central_impulse(Vector3(want_h.x - tv.x, 0.0, want_h.z - tv.z) * Tuning.f("rune.root_hip_k") * f.torso.mass)
+			_struggle(f, float(h.t), params)
 		else:
 			# Hung by the ankle: lifted hang_m in hang_rise_s, held there to the end, turning slowly (hang_turn_dps).
 			var hang_m := float(params.get("hang_m", 0.0))
@@ -1173,6 +1181,192 @@ func _run_holds(dt: float) -> void:
 				q.apply_torque_impulse((want_w - q.angular_velocity) * rate * Tuning.f("rune.hang_spin_damp") * q.mass)
 		keep_.append(h)
 	_holds = keep_.filter(func(h): return not bool(h.ended))
+
+
+## Frost's root is fought, not stood in (fix round 8, the film critic: 1.5 s of one frozen pose): his boots stay locked while his
+## trunk twists on them (his facing swung params.struggle_deg either way at struggle_hz: struggle_yaw, read by Wizard) and his arms flail for balance (rune.pose flail at
+## params.struggle_arm_k of a flight's), the wand hand too (he is fighting the ice, not casting).
+func _struggle(f: Fighter, t: float, params: Dictionary) -> void:
+	if not f.alive or not params.has("struggle_deg"):
+		return
+	_wobble[f.get_instance_id()] = [deg_to_rad(float(params.struggle_deg)) * sin(TAU * float(params.struggle_hz) * t), clock()]
+	_flail(f, t, float(params.struggle_arm_k), false)
+
+
+## Frost's struggle on his facing now (rad, added to his own by Wizard: he twists through his own trunk), 0 when none.
+static func struggle_yaw(f: Fighter) -> float:
+	if f == null or _wobble.is_empty() or not _wobble.has(f.get_instance_id()):
+		return 0.0
+	var w: Array = _wobble[f.get_instance_id()]
+	if clock() - float(w[1]) > float(WOBBLE_FRAMES) / float(Engine.physics_ticks_per_second):
+		_wobble.erase(f.get_instance_id())
+		return 0.0
+	return float(w[0])
+
+
+# ------------------------------------------------------------------------------------------------ the thrown body's pose
+
+## A body a rune threw a knockdown or more is posed (fix round 8, the film critic: wind flew him "in an upright seated pose, like a
+## puppet on a rail", telekinesis landed him "like a plank"), from `wait` s on (when a column has done lifting): his arms go slack
+## and flail (rune.pose), air tumbles him backward (params.tumble_dps per tier, his feet passing over his head at a fly),
+## telekinesis's throw leaves his limbs trailing behind the way he goes (params.trail_k of the throw's dv taken off them, given to
+## his trunk: the momentum is kept), and on landing his limbs settle one after another (legs, trunk, arms, head last: rune.pose
+## settle_at_s), each a small drop (settle_mps). Real impulses on the ragdoll's parts, never a canned animation.
+func _pose(f: Fighter, plan: Dictionary, wait: float) -> void:
+	if plan.is_empty() or not is_instance_valid(f) or int(plan.get("tier", 0)) < Knockback.DOWN:
+		return
+	var v: Vector3 = plan.get("v", Vector3.ZERO)
+	var way := Vector3(v.x, 0.0, v.z)
+	way = way.normalized() if way.length() > 0.001 else way_for(f)
+	_poses.append({"f": f, "t": 0.0, "wait": wait, "way": way, "dv": float(plan.get("dv", v.length())), "tier": int(plan.tier),
+		"started": false, "seen": false, "land_t": -1.0, "settled": 0})
+
+
+func _run_poses(dt: float) -> void:
+	if _poses.is_empty():
+		return
+	var PO: Dictionary = Tuning.value("rune.pose")
+	var params: Dictionary = row.get("params", {})
+	var keep_ := []
+	for p: Dictionary in _poses:
+		var f: Fighter = p.f
+		if not is_instance_valid(f) or f.torso == null or not is_instance_valid(f.torso) or f.torso.severed:
+			continue
+		p.t = float(p.t) + dt
+		var t := float(p.t) - float(p.wait)
+		if t < 0.0:
+			keep_.append(p)
+			continue
+		if not bool(p.started):
+			p.started = true
+			f.slack_arms(float(PO.flail_s), float(PO.slack_back_s), float(PO.slack_k))
+			_tumble(f, p, params)
+			_trail(f, p, params)
+		var air := f.in_air()
+		if air:
+			p.seen = true
+		if float(p.land_t) < 0.0:
+			if air or t < float(PO.lift_off_s):
+				if t <= float(PO.flail_s):
+					_flail(f, t, 1.0, true)
+			elif bool(p.seen) or t >= float(PO.lift_off_s):
+				p.land_t = t
+			if t > float(PO.flail_s) + float(PO.lift_off_s) and float(p.land_t) < 0.0:
+				p.land_t = t
+			keep_.append(p)
+			continue
+		# landed: the limbs settle in turn
+		var at: Array = PO.settle_at_s
+		var groups := _settle_groups(f)
+		var since := t - float(p.land_t)
+		while int(p.settled) < at.size() and since >= float(at[int(p.settled)]):
+			for q: VoxelPart in groups[int(p.settled)]:
+				if is_instance_valid(q) and not q.severed:
+					q.apply_central_impulse(Vector3.DOWN * float(PO.settle_mps) * q.mass)
+			p.settled = int(p.settled) + 1
+		if int(p.settled) < at.size():
+			keep_.append(p)
+		else:
+			var ls: Array = record.get("landings", [])
+			ls.append({"t": snappedf(float(p.land_t), 0.01), "tier": int(p.tier)})
+			record["landings"] = ls
+	_poses = keep_
+
+
+## The parts that settle together, in order: legs, trunk, arms, head (rune.pose settle_at_s).
+static func _settle_groups(f: Fighter) -> Array:
+	var g := [[], [], [], []]
+	for nm in ["thighL", "thighR", "shinL", "shinR"]:
+		if f.by_name.has(nm):
+			g[0].append(f.by_name[nm])
+	g[1].append(f.torso)
+	for side in f.arm:
+		g[2].append((f.arm[side] as Dictionary).get("upper"))
+		g[2].append((f.arm[side] as Dictionary).get("fore"))
+	if f.by_name.has("head"):
+		g[3].append(f.by_name["head"])
+	return g
+
+
+## His arms (and, flying, his legs) windmill: each limb's spin is drawn toward a sine about his side axis (rune.pose flail_dps
+## [arms, legs] at flail_hz [arms, legs]), left and right half a turn apart, at `k` of it.
+func _flail(f: Fighter, t: float, k: float, legs: bool) -> void:
+	var PO: Dictionary = Tuning.value("rune.pose")
+	var amp: Array = PO.flail_dps
+	var hz: Array = PO.flail_hz
+	var side_ax := (f.torso.global_transform.basis * Vector3.RIGHT).normalized()
+	var fwd_ax := (f.torso.global_transform.basis * Vector3.BACK).normalized()
+	var rate := minf(1.0, get_physics_process_delta_time() * Tuning.f("rune.drive_hz"))
+	var i := 0
+	for side in f.arm:
+		var ph := PI * float(i)
+		for key in ["upper", "fore"]:
+			var q: VoxelPart = (f.arm[side] as Dictionary).get(key)
+			if q == null or not is_instance_valid(q) or q.severed:
+				continue
+			var s := sin(TAU * float(hz[0]) * t + ph + (float(PO.fore_lag) if key == "fore" else 0.0))
+			var c := cos(TAU * float(hz[0]) * t * float(PO.cross_k) + ph)
+			var a := deg_to_rad(float(amp[0])) * k
+			var w := q.angular_velocity
+			# (only about his side and front axes: what else turns the limb, a tumble, is left to it)
+			Knockback._spin(q, (side_ax * (a * s - w.dot(side_ax)) + fwd_ax * (a * c * float(PO.cross_w) - w.dot(fwd_ax))) * rate)
+		i += 1
+	if not legs:
+		return
+	var j := 0
+	for nm in ["thighL", "thighR"]:
+		var q: VoxelPart = f.by_name.get(nm)
+		if q == null or not is_instance_valid(q) or q.severed:
+			j += 1
+			continue
+		var want := sin(TAU * float(hz[1]) * t + PI * float(j)) * deg_to_rad(float(amp[1])) * k
+		Knockback._spin(q, side_ax * (want - q.angular_velocity.dot(side_ax)) * rate)
+		j += 1
+
+
+## Air's backward tumble: his whole body is set turning about the axis square to the way he flies (the head going with the gust,
+## the feet coming up and over), at params.tumble_dps[tier - DOWN]: each part's velocity gains w x (its place - his centre).
+func _tumble(f: Fighter, p: Dictionary, params: Dictionary) -> void:
+	if not params.has("tumble_dps"):
+		return
+	var td: Array = params.tumble_dps
+	var dps := float(td[clampi(int(p.tier) - Knockback.DOWN, 0, td.size() - 1)]) * minf(power, float(params.get("tumble_power_max", 1.0)))
+	var w: Vector3 = Vector3.UP.cross(p.way as Vector3).normalized() * deg_to_rad(dps)
+	var c := Knockback.com(f)
+	for q: VoxelPart in f.parts:
+		if is_instance_valid(q) and not q.severed:
+			q.apply_central_impulse(w.cross(q.global_position - c) * q.mass)
+			Knockback._spin(q, w)
+	record["tumble_dps"] = snappedf(dps, 0.1)
+
+
+## Telekinesis's throw: his limbs trail behind the way he goes (params.trail_k of the throw's speed taken from the arms and the
+## legs and given to his trunk and head, so the whole of him carries the same momentum).
+func _trail(f: Fighter, p: Dictionary, params: Dictionary) -> void:
+	if not params.has("trail_k"):
+		return
+	var dv := float(p.dv) * float(params.trail_k)
+	var limbs := []
+	for nm in ["shinL", "shinR", "thighL", "thighR"]:
+		if f.by_name.has(nm):
+			limbs.append(f.by_name[nm])
+	for side in f.arm:
+		limbs.append((f.arm[side] as Dictionary).get("upper"))
+		limbs.append((f.arm[side] as Dictionary).get("fore"))
+	var taken := 0.0
+	for q in limbs:
+		if q != null and is_instance_valid(q) and not (q as VoxelPart).severed:
+			(q as VoxelPart).apply_central_impulse(-(p.way as Vector3) * dv * (q as VoxelPart).mass)
+			taken += (q as VoxelPart).mass * dv
+	var core := []
+	var mc := 0.0
+	for q: VoxelPart in [f.torso, f.by_name.get("head")]:
+		if q != null and is_instance_valid(q) and not q.severed:
+			core.append(q)
+			mc += q.mass
+	for q: VoxelPart in core:
+		q.apply_central_impulse((p.way as Vector3) * taken / maxf(mc, 0.001) * q.mass)
+	record["trail_mps"] = snappedf(dv, 0.01)
 
 
 ## The hold ends: by its time (ice: the crown shatters out at the shins with its stored push; telekinesis: it throws him in the
@@ -1195,6 +1389,7 @@ func _release(h: Dictionary, why: String) -> void:
 			if int(h.tier) < Knockback.DOWN and f.state != "stand":
 				f.set_standing(true)   # (a lesser throw: he is let go on his feet and staggers, never a knockdown)
 			plan = _throw(f, float(h.P))
+			_pose(f, plan, 0.0)
 		else:
 			plan = _plan(f, float(h.P), 1.0)
 		_follow(f)

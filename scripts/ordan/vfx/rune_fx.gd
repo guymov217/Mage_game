@@ -1691,9 +1691,12 @@ static func _ice_d(p: Dictionary, S: Dictionary, pal: VfxPalette) -> Dictionary:
 			for bx in w:
 				for bz in w:
 					var off := side * (float(bx) - float(w - 1) * 0.5) * L * rk_ + out * (float(bz) - float(w - 1) * 0.5) * L * rk_
-					var ridge := w == 2 and bx == bz
+					# (a crystal, not a column: narrowing to its point, its upper part the white rim)
+					var rim := hf >= float(I.tip_rim_at)
+					var ridge := (w == 2 and bx == bz) or rim
 					var c := edge if ridge else (light_c if bz == 0 else (mid if bx == 0 else dark))
-					solid.append(_cube(c0 + off + shift, L * rk_ * keep, c, float(I.e_edge) if ridge else (float(ef[0]) if bz == 0 else float(ef[1])), 0.0 if ridge else 1.0, 0.6))
+					var sz := L * rk_ * keep * (1.0 - float(I.shard_taper) * hf if w == 1 else 1.0)
+					solid.append(_cube(c0 + off + shift, sz, c, float(I.e_edge) if ridge else (float(ef[0]) if bz == 0 else float(ef[1])), 0.0 if ridge else 1.0, 0.6))
 			if shf >= 0.0 and shf < float(I.glint_break) and j % 3 == 1:
 				solid.append(_cube(c0 + shift + out * L * rk_ * 0.6, M * float(gm[0]), glint, float(I.e_glint), 0.0))
 			if j == rows - 1 and shf <= 0.0:
