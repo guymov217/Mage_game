@@ -174,6 +174,10 @@ func _process(dt: float) -> void:
 			if dummy != null and is_instance_valid(dummy):
 				var v := _vcom(dummy.f.parts) - (ms.v0 as Vector3)
 				ms.vmax = maxf(float(ms.vmax), Vector2(v.x, v.z).length())
+				# (the numbers on screen during the linger, 1 s after the impact: _end_moment's are gone the next frame)
+				if float(ms.get("t_end", -1.0)) >= 0.0 and t - float(ms.t_end) >= 1.0 and not ms.has("shown"):
+					ms["shown"] = true
+					_cap_sub.text = _stone_caption(dummy.f)
 	if _blade != null:
 		_blade_step()
 
@@ -205,8 +209,7 @@ func _end_moment() -> void:
 			row["solid_stats"] = sd
 			row.merge({"J": snappedf(float(ms.get("J", 0.0)), 0.1), "pieces": n - int(ms.get("solid0", 0)), "pieces_that_struck": hit, "push_peak_mps": snappedf(float(ms.vmax), 0.01),
 				"travel_m": snappedf(Vector2(c1.x - (ms.c0 as Vector3).x, c1.z - (ms.c0 as Vector3).z).length(), 0.01)}, true)
-			_cap_sub.text = "pushed %.1f m/s, thrown %.1f m  ·  %d voxels knocked off  ·  %d stones lodged in him  ·  %d through him" % [
-				float(row.push_peak_mps), float(row.travel_m), int(row.voxels_lost), int(row.lodged_on_him), int(row.through)]
+			_cap_sub.text = _stone_caption(f)
 	_rows[String(m.name)] = row
 	print("MEASURE_INTEG %s %s" % [m.name, JSON.stringify(row)])
 	super._end_moment()
@@ -365,6 +368,17 @@ static func grammar_momentum(school: String, size: int, charge: float) -> float:
 	var el: Dictionary = Grammar.element(school)
 	var matter := Tuning.f("spell.missile_mass_kg") * (Tuning.f("spell.mass_floor") + float(el.get("mass", 0.0))) * float(Tuning.arr("spell.size_mass")[size])
 	return matter * float(Tuning.arr("spell.bolt_speed_mps")[1]) * charge * Tuning.f("casting.standing_power")
+
+## A stone beat's numbers so far, measured on his body: the push (peak horizontal speed of his centre of mass), how far
+## it threw him, the voxels the beat took, the stones lodged in him, any piece that went through him.
+func _stone_caption(f: Fighter) -> String:
+	if f == null:
+		return ""
+	var c1 := _com(f)
+	var travel := Vector2(c1.x - (ms.c0 as Vector3).x, c1.z - (ms.c0 as Vector3).z).length()
+	return "pushed %.1f m/s, thrown %.1f m  ·  %d voxels knocked off  ·  %d stones lodged in him  ·  %d through him" % [
+		float(ms.vmax), travel, _vox0 - _alive(f), solid.lodged_on(f).size(), int(solid.stats.get("through", 0))]
+
 
 ## How many spell pieces so far have struck something.
 func _pieces_struck() -> int:
