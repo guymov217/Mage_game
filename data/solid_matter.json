@@ -478,9 +478,19 @@
    "doc": "החלטות על פיזיקה והרס: חומר של קסם הוא מוצק (a moving body that meets a piece passes it at most its own speed, times this share of its mass against both masses (an elastic knock: a light chip flying into a heavy stone barely stirs it; a part far heavier than the pebble carries it fully))",
    "impl": true
   },
+  "contact.carry_max_mps": {
+   "value": 4.0,
+   "doc": "החלטות על פיזיקה והרס: חומר של קסם הוא מוצק (the most speed a moving body passes on to a piece it meets (a limb's own swing): a fallen wizard's flailing arm, or a part spinning fast at its far end, nudges the stones at his feet aside, it never bats one metres away past him)",
+   "impl": true
+  },
   "loose.wedged_contacts": {
    "value": 10,
    "doc": "החלטות על פיזיקה והרס: חומר של קסם הוא מוצק (a loose grain that has met a wizard more than this many times (wedged between his arm and his side, put out and met again every step) is ground to dust there and gone: no grain is ever left sitting inside him)",
+   "impl": true
+  },
+  "loose.pinned_crush": {
+   "value": true,
+   "doc": "החלטות על פיזיקה והרס: חומר של קסם הוא מוצק (a piece that cannot be put out of his body, pinned under a wizard who fell on it or between his arm and his side or between him and the floor with no free way out within its reach, is crushed there and gone: no matter is ever left inside him)",
    "impl": true
   },
   "loose.wedged_max_m": {
