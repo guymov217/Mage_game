@@ -66,9 +66,21 @@ to deletes it (bible 1.1).
 
 ### 2.1 Relief: depth in the floor as real stepped voxels
 
-- **The cut is real depth.** The floor is cut in steps of one floor voxel (2 cm): the band and geometry go 1 step down,
+- **The sigil grid** (critic fix 1): a sigil **cell** is vfx.voxel_m S, 2.5 cm, half of RuneFx's glyph cell (rune.cell,
+  M 5 cm), so each of today's glyph cells is 2 x 2 sigil cells. (The floor's matter cells are 0.25 m, matter.cell_m;
+  the sigil is far finer than they are and is never snapped to them.) Every "cell" and "step" on this page is this
+  2.5 cm cell.
+- **The cut is real depth.** The floor is cut in steps of one sigil cell (2.5 cm): the band and geometry go 1 step down,
   and the focal glyph 2 steps. The cut has a wall and a floor, at stepped edges on the cell grid (never anti-aliased
   curves: bible 1.2).
+- **What the depth buys** (critic fix 2): from the foe's camera a 1-step cut is under 1 px from 4 m on, so the cut's
+  depth carries the read **at 4 m only**. Past it, the read is the inlay, the lit lip (baked into the plate's albedo
+  too) and the **raised** parts, which grow in the grazing view instead of vanishing. So the raised relief is not
+  optional: every school has at least one raised element (the table in 2.4).
+- **The floor breaks under it** (critic fix 3; CLAUDE.md: everything breaks): when a crater or a crack takes floor
+  cells under a sigil, the sigil's cells over the missing floor are dropped with them (the plate is re-masked from the
+  cached height map, its raised parts there fall as matter), and the rest keeps waiting. The band never floats over a
+  hole. The mechanic (the trigger radius) does not change.
 - **Moon shading, as the world's bevel.** The lip on the moon side is lit. The wall under it is in shade, and the far wall
   catches the light. That is what tells a cut from a painted line at 4-12 m, even with the inlay dark.
 - **Raised relief** (stone teeth, ice facets, the blades' steel slats, the earth focal block) stands 1-3 steps above the
@@ -79,7 +91,9 @@ to deletes it (bible 1.1).
   1. *Preferred:* a cached **sigil plate** mesh per (school, size), built from the sigil's cell height map. The cut is
      drawn below the floor through a stencil hole: the cut mask writes stencil on the floor plane, and the groove walls
      and bottoms draw only where the stencil is set. Godot 4.5+ materials have stencil. The raised parts are ordinary
-     MultiMesh cubes.
+     MultiMesh cubes. **Gate** (critic fix 2): the stencil plate is built only if the lab's blind A/B at 4 m from the
+     foe's camera shows it beats option 3's baked relief plus the raised MultiMesh. If it does not, option 3 plus the
+     raised relief is the high setting too.
   2. *Fallback:* the floor's own top layer is cut as a crater would cut it. This is cosmetic only and deterministic, and
      it is restored after the scar fades.
   3. *Low graphics:* today's projected decal, with the relief **baked** into its albedo (the lit lip and the shaded
@@ -96,6 +110,13 @@ to deletes it (bible 1.1).
   keep their bright accent (crest, seam) at L* >= 85 over at least 8% of the sigil's lit pixels.
 - At most 5% of the waiting sigil's pixels are above L* 95 (the focal spine only). The inlay covers at most 18% of the
   disc, so the sigil stays a drawing and never becomes a disc of light.
+- **Energy ranks** (critic fix 4: the concept board breaks the rules above; measured on its top views, about 9% of the
+  fire disc and 8% of the earth disc are above L* 95, and earth's square, diamond and band all clip to white or
+  #ffffd9): the focal glyph is the only layer that may reach `core`. The geometry peaks at 70% of the focal's energy
+  and the band at 55%, before the chase (the chase's head may lift its stretch to 80%). **No line except the focal
+  spine clips to white**, and no inlay line is lighter than its school's `core` hue (earth's lines stay seam gold
+  #ffd08a, never pale yellow-white, which also keeps them off the Ward's family).
+- The concept board is **repainted to these ranks** before the lab starts, and the critics re-measure it.
 - **Air has no inlay glow** (CLAUDE.md: air carries no glow or light). Its lines are pale, unsaturated grey-white cuts
   that are swept clean, and they read by value and by their moving dust.
 - **The Ward's colour #f3ead2 is reserved.** No sigil uses it in any layer. The blades' steel stays cool (blue above red),
@@ -103,7 +124,7 @@ to deletes it (bible 1.1).
 
 ### 2.3 Micro-script (the outer band's writing)
 
-- Each school has **its own original alphabet** of 9 letters, 3 cells wide by 5 tall (6 x 10 cm), with 2 cells between
+- Each school has **its own original alphabet** of 9 letters, 3 cells wide by 5 tall (7.5 x 12.5 cm), with 2 cells between
   letters. The letters are built from fragments of the school's own symbol: fire from the peaks of its M, water from
   wave hooks, earth from squares and brackets, air from hooks and dashes, ice from triangles and ticks, telekinesis from
   C-arcs, blades from barbs and notches.
@@ -125,14 +146,31 @@ S/M/L, varied and never uniform:
 - **Motes the sigil sheds while waiting** (rune.recipe.<s>.wait, today 6-12 per school) are the school's **accent at
   40% energy**, the same rule as glowing dust (bible 10.4). Air's and earth's motes are shaded grit with no glow.
 
+### 2.4.1 The above-floor tell (critic fix 5)
+
+Research point 5 names PoE's "no above-ground indicator" as a failure, and from the foe's camera the whole flat sigil is
+17 px tall at 12 m and 5 px at 25 m (4.0). So each school keeps **one small thing standing above the floor**, under the
+0.5 m waiting cap, at **every range** (the far LOD keeps it when it drops the rest of the matter, at L voxels). It is
+the vertical half of the sigil's far read. It is a few voxels, inside the 120-voxel wait budget, and never hides a foot.
+
+| School | The tell (height) | Look |
+| --- | --- | --- |
+| Fire | 3-4 embers rising in a thin column from the M's spine to 0.4 m, re-spawned at the base | accent at 40%, flickering |
+| Water | one droplet thread: a drip climbs from the focal to 0.25 m, hangs 2 frames, falls (g -9.8) | dark `body` drop with a `core` crest pixel |
+| Earth | the focal block stands 3 steps (7.5 cm) and the 7 teeth 2-3 steps, as dark raised stone with a gold seam at the foot; a grit puff hops 0.15 m off a tooth once per breath | shaded, no glow |
+| Air | a dust whirl: 5-6 grit cubes spiralling up from the eye to 0.35 m and dropping back, stuttering with the gusts | shaded grit, no glow, open (never a ring) |
+| Ice | the focal facet stands 2 steps, and 3 frost crystals 3 steps tall at the vertices on the side ends (4.0) | shaded pale cubes, glints on their tips |
+| Telekinesis | 3 of the lifted chips hover at 0.3 m over the heart (the rest orbit low), with violet under-rims and the faint tether | slow, smooth bob |
+| Blades | the slats stand 2 steps on their outer edge, and the focal barb rises 3 steps as a standing steel fin | shaded steel, one glint on its point |
+
 ### 2.5 Light, draw and voxel budget
 
 | Stage | Lights | Draw calls | Live effect voxels | Notes |
 | --- | --- | --- | --- | --- |
-| Waiting | **0** | <= 3 (plate or decal, relief MultiMesh, matter and motes MultiMesh); telekinesis 4 (its floating lens rings); fire +1 heat distortion at high only | <= 120 | Was 40 voxels / 1 draw (bible 6.11). **The bible's rune row must be raised to this** |
+| Waiting | **0** | <= 3 (plate or decal, relief MultiMesh, matter and motes MultiMesh); telekinesis 4 (its floating ring); fire +1 heat distortion at high only | <= 120 at **great** size (matter x2.6 and the above-floor tell included; small about 60) | Was 40 voxels / 1 draw (bible 6.11). **The bible's rune row must be raised to this** |
 | Carve | 1 (the cutter head, rune.head.light_k, as today) | <= 4 | <= 160 (carve chips included) | 12 frames, then a 30-frame settle |
 | Warning beat | 0 new (the trigger light, rune.trigger.light_k, as today) | +0 | +0 | 6 frames |
-| Crescendo | 1 (the burst light, rune.burst_light, as today) | +1 (the lifting script ring) | +90 (the script letters) | Inside the burst's own budget |
+| Crescendo | 1 (the burst light, rune.burst_light, as today) | +1 (the lifting script ring) | +90 (the script letters) | Inside the burst's own budget. The ring is **one cached ribbon mesh** with the band's script in its texture (one draw), plus at most 90 letter-voxels sampled evenly from the band (critic fix 6: a great sigil has about 2 x 105 letters, more than 90 voxels) |
 | Scar | 0 | 1-2 | <= 40 | 10 s (rune.aftermath_s), the oldest first when the 32-decal cap is hit |
 
 - The plate meshes, textures and materials are **cached per school, size and stage** (RuneFx already caches its decal
@@ -170,7 +208,7 @@ The wait's mechanics start at carved_f as today. The settle is look only.
 - **The carving never moves. The light and the matter do.** Each sigil has one **chase**: a brighter stretch of inlay
   that runs round the band in stepped jumps (one letter per step). Where a school has a second ring, that ring's chase
   runs the other way. This gives the "counter-rotating rings" read without spinning stone. Telekinesis is the exception:
-  its lens rings float, so they really turn (counter-rotating, smoothly).
+  its floating ring really turns (smoothly, against its lens figure's chase).
 - **The school's own idle** (the per-school pages): embers, ripples, grit, dust spirals, frost creep, orbiting chips,
   a travelling glint.
 
@@ -215,14 +253,42 @@ radius, 1.0 m). Medium is 3.0 m and great is 4.4 m.
 | **12 m** (the duel) | ~97 x 17 px (medium 146 x 26, great 214 x 38) | The **band** as a ticked outline in the school's silhouette (circle, 3 open arcs, hexagon, sawtooth), the **geometry's** big figure, the **focal** point, and the idle motion (the chase, embers, dust). Named in 0.5 s, in greyscale too |
 | **25 m** | ~53 x 5 px (medium 79 x 8, great 116 x 11) | One outline and one hue with its focal dot: **never gone**. The far LOD (4.1) keeps it at no less than rune.look.far_floor (0.4) of its energy |
 
+### 4.0 The foe sees it edge-on (critic fix 7)
+
+The table's sizes say what the concept board's top views hide: from the foe's camera the sigil is squashed about 5.7:1
+at 12 m and 10:1 at 25 m. A 1-cell (2.5 cm) inlay line is about 1.2 px wide at 12 m where it runs toward the camera
+(the sigil's left and right ends) and about 0.2 px tall where it runs across the view (its near and far edges). So:
+
+- **Plan-shape silhouettes read only at the side ends.** Every school's far silhouette feature is placed on the axis at
+  ±90° to the caster's aim, so it lands at the left and right ends of the ellipse for both players (the caster's aim
+  is the foe's depth axis):
+  - air: three gaps 120° apart cannot all sit on the side ends, so they sit at 90°, 210° and 330° from the aim: one
+    gap is exactly on a side end and the other two are 30° from the other side end, each gap 40° wide (the arcs are
+    80° each). Never a gap on the aim axis, where the depth squash closes it;
+  - ice: two hexagon vertices on the side ends (the pointed ellipse is its 12 m silhouette);
+  - blades: the slats are raised (2.4.1), so the saw teeth stand up along the whole near edge;
+  - fire's triangle apex stays on the aim (it is a 4 m read), earth's star puts its diamond points on the side ends.
+- **The 12 m and 25 m reads are judged on foe-camera stills from the engine** (or a board strip painted in that
+  perspective), never on a top view shrunk to size. The board's strips are re-painted in perspective.
+- The sigil's textures use anisotropic filtering (x16) and their own pre-filtered far mips (4.1), never the default
+  trilinear mip chain, which turns the depth-running lines to mush first.
+
 ### 4.1 The far LOD (past rune.look.near_m, full at rune.look.far_m)
 
-- Inlay lines thicken by one cell each side (painted as a separate cached texture, not a shader blur), so they survive the
-  mip chain.
-- The micro-script becomes one solid band line. Matter and motes are dropped, and only the chase stays as motion.
-- Each school keeps one far tell: fire its white focal; water its crest flecks; earth its gold square; air its three arc
-  ends (thickened, still no glow); ice its vertex glints; telekinesis its dark heart and bright rim; blades one glint that
-  flashes every 1.5 s.
+- **Inlay lines widen radially, not evenly** (critic fix 7): the band and the geometry's rings grow to at least 5 cells
+  (12.5 cm) of inlay at rune.look.near_m and 8 cells (20 cm) at rune.look.far_m, toward the centre, so the near and far
+  edges keep at least 1 px at 25 m; the outer cut stays on the trigger radius. Radial spokes widen by one cell each
+  side. Painted as separate cached textures (one per school, size and LOD step), not a shader blur.
+- The micro-script becomes one solid band line. Matter and motes are dropped **except the above-floor tell (2.4.1)**,
+  and the chase stays as motion.
+- Each school keeps one far tell, plus its above-floor tell (2.4.1): fire its white focal; water its dark body and
+  inward-running crest flecks; earth its gold square on the darkest disc; air its swept pale disc and its three arc
+  ends (thickened, still no glow); ice its bright spokes and vertex glints on the pointed side ends; telekinesis its
+  dark heart and bright rim; blades two steady glints on the side ends plus one that flashes every 1.5 s.
+- **Pairs the far read must separate** (by value and motion when hue fails, in greyscale and the three colour-blind
+  modes): air and blades (pale open vs. light/dark toothed and glinting), water and ice (dark and moving inward vs.
+  bright and still), fire and earth (bright orange with a white focal vs. dark with gold seams), air and telekinesis
+  (2.4's table).
 
 ### 4.2 Caster and foe
 
@@ -244,8 +310,8 @@ Radius follows spell.size_radius (x1.0 / x1.5 / x2.2) times the school's radius_
 
 | | Small | Medium | Great |
 | --- | --- | --- | --- |
-| Line width (cut / inlay) | 3 / 1 cells | 4 / 2 cells | 5 / 3 cells (lines stay thick enough to read at 25 m) |
-| Micro-script | 1 row, letters 6 x 10 cm (constant), about 60 round | 1 row, about 90 | **2 rows** (the band doubles), about 2 x 135 |
+| Line width (cut / inlay) | 3 / 1 cells | 4 / 2 cells | 5 / 3 cells near; the far LOD (4.1) widens them radially |
+| Micro-script | 1 row, letters 7.5 x 12.5 cm (constant), about 45 round | 1 row, about 70 | **2 rows** (the band doubles), about 2 x 105 |
 | Geometry | its single figure | **+ its second ring** (each page) | + the figure's outer satellite marks (each page) |
 | Focal glyph | 0.8 m (bible 4.5) | 1.0 m | 1.3 m |
 | Matter / motes | x1 | x1.6 | x2.6 (bible 3.3 secondary counts) |
@@ -269,7 +335,9 @@ Each page lists the sigil's geometry, its 4 layers, its matter, its colours, its
 ### 6.1 Fire: the crown of tongues
 
 - **Geometry:** the up-pointing triangle (alchemy's fire: fire rises), its apex away from the caster. Six tongue spokes
-  run out from round the glyph, each tapering to a point and curling clockwise as it runs, like flame licking outward.
+  run out from round the glyph as **flame licks**: wide at the root, wavering in a stepped S, and **forked** at the tip
+  (critic fix 9: the board's tongues are single smooth sickles curling one way, which is the blades' crescent and,
+  with the soot, a pinwheel; the crescent and the lean belong to the blades, the open swirl to air).
 - **Layers:**
   1. Band: a circle with fire's micro-script of angular peaks.
   2. The triangle and the six tongues.
@@ -277,8 +345,8 @@ Each page lists the sigil's geometry, its 4 layers, its matter, its colours, its
   4. Matter: embers lodged in the cut, and soot.
 - **Matter:**
   - Embers (M voxels, `accent` #ffd27a and `core`) sit in the bottom of the cuts and flicker.
-  - A fan of **soot** (`matter` #2b2321) licks outward from the band in 9 tongue-shaped scorches, as if the fire had
-    tried to escape.
+  - A fan of **soot** (`matter` #2b2321) licks **straight outward** from the band in 9 radial, flame-shaped scorches
+    (forked, never curved one way: no pinwheel), as if the fire had tried to escape.
   - A **heat shimmer** rises 0.4 m over the focal (distortion "heat", bounded disc; off at low).
 - **Colours:** band `edge` #c2410f; triangle `edge`; tongues `body` #ff9a2e going to `accent` at their tips; focal `body`
   with a `core` #fff4c8 spine; soot #2b2321. Ladder step 1 (the brightest sigil).
@@ -314,7 +382,10 @@ Each page lists the sigil's geometry, its 4 layers, its matter, its colours, its
   4. Matter: water standing in the cuts.
 - **Matter:**
   - **The cut is full of water.** The channels hold a dark, glassy blue body (`body` #143c9e, shaded, with a moonlight
-    sheen). The **crest** (`core` #e9fbff) lights only where each wave peaks, on its outer side.
+    sheen). The **crest** (`core` #e9fbff) lights only where each wave peaks, on its outer side, as a 1 x 2-cell fleck,
+    and only the chase's ring is at full crest; the others hold 40% (critic fix 10: the board's crests are 8 big white
+    blocks per ring on every ring at once, which reads as speckle at 12 m, the "glass smash" ice is warned against).
+  - **Small has 2 channels** (medium 3, great 4), so the channels never merge into a blue mush at 12 m.
   - **Droplets climb**: S voxels rise 3-6 cm out of the channels, hang 2 frames and fall back (reverse drips).
   - A **wet halo** darkens the stone round the band.
 - **Colours:** band `accent` #8fc0ff dim; channels `body` with `accent` sheen and `core` crests; focal `body` with a `core`
@@ -333,23 +404,29 @@ Each page lists the sigil's geometry, its 4 layers, its matter, its colours, its
 - **Read:**
   - 4 m: the three wavy rings and their water.
   - 12 m: a dark-blue ring with bright white flecks running inward.
-  - 25 m: a blue ellipse with white flecks.
-- **Size:** medium adds a 4th channel. Great adds an outer ripple ring beyond the band: a shallow uncut wet ring that
+  - 25 m: a **dark** blue ellipse (median at most L* 40) with white flecks running inward. Ice's is bright (median at
+    least L* 65) with still glints. Value and motion tell them apart when the hue cannot (critic fix 10).
+- **Size:** medium adds a 3rd channel, great a 4th. Great adds an outer ripple ring beyond the band: a shallow uncut wet ring that
   pulses outward once per breath.
 - **Failure to watch:** water reading as ice (pale, still, glassy). Water is dark, heavy and moving inward. Ice is bright,
   straight and still.
 
 ### 6.3 Stone (earth): the toothed seal
 
-- **Geometry:** a square and a diamond crossed into an **eight-point stone star**, deep grooves with gold seams at the
-  bottom. Radial **cracks** run out from the star's points through the band and beyond it.
+- **Geometry:** a square and a diamond crossed into an **eight-point stone star**, deep **dark** grooves with gold seams
+  at the bottom. The seams run in **broken segments** over about 40% of each line's length (a seam showing through
+  cracked stone), not as continuous lit lines; only the focal block's seam is whole (critic fix 11: on the board the
+  square, the diamond and the band are continuous white-gold lines, so stone, the darkest school, reads as the
+  brightest sigil, a holy gold diagram rather than stone). Radial **cracks** run out from the star's points through the band and beyond it.
 - **Layers:**
-  1. Band: a heavy band cut 2 steps deep, with blocky square-bracket micro-script.
+  1. Band: a heavy band cut 2 steps deep in **dark stone**, with blocky square-bracket micro-script; gold shows only in
+     the letters' bottoms, at band rank (2.2), never as a pale-gold ring.
   2. The eight-point star.
   3. Focal: the square glyph as a **raised stone block** (2 steps up), bound by a gold seam.
   4. Matter: the stone teeth, the grit and the cracks.
 - **Matter:**
-  - **Seven raised stepped stone teeth** stand on the band (6, 4 and 2 cells wide, rising 1-3 steps). They are the
+  - **Seven raised stepped stone teeth** stand on the band (6, 4 and 2 cells wide, rising 2-3 steps), dark shaded
+    stone big enough to read as blocks at 12 m (the board paints them as small gold dots). They are the
     roots of the burst's seven spikes (rune.earth.spikes), each in the earth stone shades with a gold seam at its foot.
   - Grit heaps at their feet. The cracks are stepped zig-zags, lit low by seam gold within the band and dead beyond it.
 - **Colours:** stone `body` #55402c, `edge` #4b3825, `accent` #614a33; seams `core` #ffd08a; grit `matter` #6d6658.
@@ -368,7 +445,8 @@ Each page lists the sigil's geometry, its 4 layers, its matter, its colours, its
   focal block is split in two.
 - **Read:**
   - 4 m: the star, the teeth and the cracks.
-  - 12 m: a gold-lined square-in-diamond and a gold ring with dark bumps (the teeth break the outline).
+  - 12 m: a dark stone disc broken by gold seams, a gold-seamed square dot, and dark bumps standing on the rim (the
+    teeth break the outline). Its median stays the darkest of the seven.
   - 25 m: a gold ellipse with a gold square dot.
 - **Size:** medium adds a second, inner diamond. Great adds 7 more teeth between the first ones (a double crown) and
   longer cracks.
@@ -378,8 +456,8 @@ Each page lists the sigil's geometry, its 4 layers, its matter, its colours, its
 ### 6.4 Air: the open gust (never closed)
 
 - **Geometry:** a **triskele**: three open spiral arms curving out from the centre, dashed. There is **no closed line
-  anywhere**: the outer band is three open arcs (about 85° each, with 35° gaps), and each arc curls inward at its trailing
-  end like a gust arm.
+  anywhere**: the outer band is three open arcs (80° each, with 40° gaps placed as 4.0 says), and each arc curls inward at its
+  trailing end like a gust arm.
 - **Layers:**
   1. Band: three open arcs with hook-and-dash micro-script.
   2. The triskele.
@@ -387,8 +465,9 @@ Each page lists the sigil's geometry, its 4 layers, its matter, its colours, its
      is telekinesis's alone).
   4. Matter: dust and grit.
 - **Matter:**
-  - **The cut is swept clean.** The disc inside the band is a paler, cleaner stone than the floor round it, and the
-    floor's dust lies **heaped at the rim** in three arcs.
+  - **The cut is swept clean.** The disc inside the band is a paler, cleaner stone than the floor round it (at least
+    +12 L* over the floor under the moon: critic fix 8, it is air's far read without any glow; the board barely shows
+    it), and the floor's dust lies **heaped at the rim** in three arcs.
   - Dust and grit cubes (shaded, `matter` #8d8170, no glow) are **drawn inward along the arms**, spiralling.
   - **Chimes:** the band's letters are cut as tiny open slots, and on each gust the grit in them ticks (a sound cue for the
     sound pass; visually a 1-voxel hop).
@@ -437,7 +516,9 @@ Each page lists the sigil's geometry, its 4 layers, its matter, its colours, its
   4. Matter: frost crystals and rime.
 - **Matter:**
   - **Frost crystals grow along the lines**: shaded pale cubes 1-2 steps tall, clustered on the spokes.
-  - A **rime** speckle spreads on the stone round the seal.
+  - A **rime** frosting spreads on the stone round the seal: matte, shaded, in patches of 3-6 cells, never lit and
+    never single-pixel speckle (critic fix 12: the board's rime is a cloud of bright specks, the "glass smash"
+    failure this page warns against).
   - Cold vapour creeps outward along the floor (g = -0.6).
 - **Colours:** band `edge` #1b6f9a; spokes `body` #5de4fa; feathers `accent` #c9f6ff; facets `accent` and `matter`
   #2f9fc8; glints `core` #f4fdff. Ladder step 2.
@@ -462,24 +543,30 @@ Each page lists the sigil's geometry, its 4 layers, its matter, its colours, its
 
 ### 6.6 Telekinesis: the lens seal
 
-- **Geometry:** **closed concentric lens rings**. Two thin rings float a hand above the floor (their shadow is offset on
-  the stone) and turn opposite ways round a **dark warped heart**.
+- **Geometry:** **the lens**: two closed **vesica** outlines (pointed-oval lenses, each as long as the inner disc)
+  crossed at 90°, the school's own figure, turning slowly as one piece round a **dark warped heart**, with **one**
+  thin ring floating a hand above the floor (its shadow offset on the stone) and turning the other way (critic fix 13:
+  the board's sigil is four concentric circles, a bullseye; at 12 m it is the one sigil that still reads as "rings",
+  the very thing Guy called too simple. Closed curves stay, as CLAUDE.md wants, but the figure is a lens, not a ring).
 - **Layers:**
   1. Band: a closed circle with C-arc micro-script.
-  2. The two floating lens rings, with a near-white voxel every 3rd (bible).
+  2. The crossed lenses (cut, inlaid) and the one floating ring, with a near-white voxel every 3rd (bible).
   3. Focal: the **dark heart**. The floor inside is pulled toward the centre (refraction, "lens") and darkened to 45%,
      with a bright violet rim, and the C glyph is cut faintly in its depth.
   4. Matter: lifted floor chips.
 - **Matter:**
   - **Floor chips lifted out of the band** (their sockets left as dark holes in the band) **orbit** at the band's inner
-    edge. Each is a floor-coloured cube 0.06-0.1 m across, 8-12 cm up, with a **violet under-rim**, casting a shadow.
+    edge: 6 (small), each a floor-coloured cube 0.08-0.1 m across, 8-12 cm up, with a **violet under-rim**, casting a
+    shadow; 3 more hover over the heart at 0.3 m (2.4.1). On the board they are 1-cell dots; they must read as
+    objects at 4 m.
   - The chips' tether is a faint 1-voxel violet line to the heart, at 30%.
 - **Colours:** band and rings `body` #bd6cf2 with `core` #f3dcff voxels; rim `body` with `core` every 3rd; heart:
   the floor at 45% (shaded); chip rim `body`. Saturated. Ladder step 4.
 - **Idle:**
   - **Slow, smooth and uncanny** (telekinesis is the one smooth school, bible 2.2).
-  - The rings counter-rotate (outer clockwise 0.05 turn/s, inner anticlockwise 0.08 turn/s; slower than today's
-    rune.look.idle.telekinesis orbit_rps 0.3).
+  - The lens figure and the floating ring counter-rotate (lenses clockwise 0.05 turn/s, ring anticlockwise
+    0.08 turn/s; slower than today's rune.look.idle.telekinesis orbit_rps 0.3). The lens's turn is light only, as the
+    chase is (the cut never moves); the floating ring really turns.
   - The chips orbit at 0.1-0.15 turn/s and bob 1 cm on a 2 s period, and the heart's warp breathes with the inlay.
 - **Carve:** as each letter of the band is cut, its chip **rises** out of it instead of flying away (the chips are the
   carve's own chips, held).
@@ -490,10 +577,11 @@ Each page lists the sigil's geometry, its 4 layers, its matter, its colours, its
   their sockets (they glow for 0.8 s, aftermath_glow_s).
 - **Read:**
   - 4 m: the floating rings, the orbiting chips and the dark heart.
-  - 12 m: concentric violet rings round a dark centre with a bright rim.
+  - 12 m: a violet band with a crossed-lens figure round a dark centre with a bright rim, hovering chips above it.
   - 25 m: a violet ellipse with a dark middle.
-- **Size:** medium adds a third lens ring. Great adds a second orbit of chips outside the band, turning the other way.
-- **Failure to watch:** a violet disc (the heart must stay dark), or any open, dashed or gusty shape (that is air).
+- **Size:** medium adds a second floating ring (outside the lenses). Great adds a second orbit of chips outside the band, turning the other way.
+- **Failure to watch:** a violet disc (the heart must stay dark), a bullseye of plain rings (the old look), or any
+  open, dashed or gusty shape (that is air).
 
 ### 6.7 Blades: the ring of edges
 
@@ -523,6 +611,9 @@ Each page lists the sigil's geometry, its 4 layers, its matter, its colours, its
 
   The steel stays cool, never the Ward's warm white #f3ead2. Steel is **shaded metal** (metallic specular), not glow.
   Only the glints are emissive, and they carry the read with the dark/bright contrast of the slats.
+- **The dark half** (critic fix 14): `edge` #3a3f47 is the floor's own value (the board's floor is about #353b47), so
+  it cannot be the dark of the alternation. The slots are cut 2 steps and their bottoms are in shadow, at least 12 L*
+  under the floor, so the ring reads light slat, dark slot, light slat in greyscale.
 - **Idle:**
   - **One glint runs round the ring** (today's "bright notch", rune.look.idle.blades spin_rps). Each slat it passes
     flashes its edge for 2 frames.
@@ -540,8 +631,9 @@ Each page lists the sigil's geometry, its 4 layers, its matter, its colours, its
 - **Read:**
   - 4 m: the saw ring, the polished barb and the scratches.
   - 12 m: a toothed ring (dark and bright alternating) with a travelling yellow glint.
-  - 25 m: a grey ring that **flashes** once every 1.5 s (the far tell); without the flash it is the faintest sigil
-    after air.
+  - 25 m: the far LOD merges the slats into 8 bold teeth (light steel on dark slots), with **two steady glints** at
+    the side ends (4.0, accent at 40%) and the flash every 1.5 s on top. Between flashes it is never a plain grey ring
+    (critic fix 14: a tell that exists only every 1.5 s leaves it reading as air's grey for most of the time).
 - **Size:** medium makes 20 slats. Great makes 24 slats and **widens** the ring (its depth stays medium, by the blades'
   rule), with a second hairline ring.
 - **Failure to watch:**
@@ -571,8 +663,14 @@ Each page lists the sigil's geometry, its 4 layers, its matter, its colours, its
   - telekinesis's centre is the darkest region and air's is not;
   - no pixel is within ΔE 5 of #f3ead2;
   - lit-pixel share above L* 95 <= 5% while waiting;
-  - the waiting budget (2.5) holds.
+  - the waiting budget (2.5) holds, at great size;
+  - the energy ranks (2.2): no lit cell outside the focal spine above L* 95, earth's lines never lighter than #ffd08a;
+  - the silhouette features sit on the ±90° axis (4.0): air has a gap there and none on the aim axis, ice has vertices
+    there;
+  - every school has a raised element and an above-floor tell that survives the far LOD (2.4.1);
+  - the crescendo ring stays at <= 90 letter-voxels (2.5).
 - **Lab:** the Rune lab's stills at 4 m, 12 m and 25 m from the foe's magister camera, for all seven sigils side by side.
+  These stills (not the board's top views) are what the critics pass (4.0).
   Every stage gets a contact sheet (carve, wait, warning, crescendo, scar).
 - **Critics:** the independent effects critics (effects_bar.md and bible 8.5). They judge:
   - the 12 m read in colour, greyscale and the three colour-blind modes;
@@ -585,3 +683,27 @@ Each page lists the sigil's geometry, its 4 layers, its matter, its colours, its
 - The blades' steel palette (6.7) is a proposal.
 - The waiting budget rises from 40 voxels and 1 draw to 120 voxels and 3 draws (2.5). It needs the perf test's OK.
 - The relief technique (2.1): the stencil plate is preferred, and the lab proves it before the fallback is considered.
+- The board's strips must be repainted in the foe's perspective and to the energy ranks (2.2, 4.0) before the lab.
+
+## 9. Critic review, 20 Dec (independent art direction): REVISE, applied here
+
+The direction answers Guy: six of the seven sigils read as carved, layered magic and no longer as a UI ring, and the
+school figures are distinct at 4 m. The changes marked "critic fix 1-14" above were required before building:
+
+1. The grid: a cell is 2.5 cm (vfx.voxel_m S), not a "2 cm floor voxel" (the floor's cells are 0.25 m); letter sizes and
+   counts follow (2.1, 2.3, 5).
+2. Relief depth reads only at 4 m from the foe's camera; the stencil plate is gated on a blind A/B, and every school
+   gets raised relief (2.1).
+3. The sigil breaks with the floor under it (2.1).
+4. Energy ranks: one focal; no line but the focal spine clips to white; the board breaks its own 5% and 18% rules (2.2).
+5. An above-floor tell per school, kept at every range (2.4.1).
+6. The crescendo ring is a ribbon mesh plus at most 90 sampled letter-voxels (2.5).
+7. Edge-on reading: 17 px tall at 12 m, 5 px at 25 m; silhouette features on the ±90° axis; radial far-LOD widening;
+   anisotropic filtering; judged on foe-camera stills (4.0, 4.1).
+8. Air's swept disc at least +12 L* over the floor (6.4).
+9. Fire's tongues are forked flame licks and its soot is radial: no sickles, no pinwheel (6.1).
+10. Water: small crest flecks, 2 channels at small, dark at 25 m against bright ice (6.2).
+11. Earth: dark grooves, broken seams, dark raised teeth; the darkest sigil, not a gold diagram (6.3).
+12. Ice: matte rime patches, not bright speckle (6.5).
+13. Telekinesis: the crossed-lens figure and one floating ring replace the bullseye of four rings (6.6).
+14. Blades: shadowed slots as the dark half, bold teeth and steady side glints at range (6.7).
