@@ -1,4 +1,6 @@
 extends "res://tests/vfx_lab.gd"
+## HISTORICAL (the audit's "before"): the trial executor's placeholder art (_sigil, _missile_art) was removed when the VFX
+## toolkit was wired into play (SpellPresenter); this probe no longer runs. The audit's shots are its record.
 ## SPELL LOOK AUDIT, the in-play art staged (main.gd -- --probe spell_look_staged; docs/style/spell_look_audit.md). Not in
 ## the gate; drawing only. What a player sees today is not the VFX lab's look: the trials draw spells with their own
 ## executor's art (scripts/creatures/creature_spells.gd: _sigil for rune / nova / imbue, _missile_art for bolts) and a
