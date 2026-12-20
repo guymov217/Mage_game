@@ -12,7 +12,7 @@
  "look": {
   "origin": "the rune hall's lectern atlas, the six-metre book every first-year copies their first floor-runes from; read aloud for two hundred years, it learned its own pages and now reads itself: each page it turns changes the floor and casts the glyph written on it",
   "original": "not a grimoire of a dark lord or a mimic chest: a teaching atlas of floor-runes, with no face; the bookmark is the student ribbon",
-  "silhouette": "a huge open book floating upright, oxblood leather covers with brass corners and clasps, two thick cream page blocks, a page always half-turning, and a long crimson-rose bookmark ribbon hanging 2.4 m below the spine",
+  "silhouette": "a huge open book floating upright, oxblood leather covers with brass corners and clasps, two thick cream page blocks, a page always half-turning, and a long crimson-rose bookmark ribbon hanging 2.0 m out of the tail edge to knee height",
   "size_m": {
    "value": [
     6.4557,
@@ -31,8 +31,8 @@
    "impl": true
   },
   "ribbon_12m_px": {
-   "value": 117,
-   "doc": "הבסטיארי הקסום: הכרך הפתוח: התכנון המפורט (docs/bestiary/open_tome.md section 1): the bookmark ribbon is 2.4 m long: 117 px at 12 m, 7 px wide",
+   "value": 97,
+   "doc": "הבסטיארי הקסום: הכרך הפתוח: התכנון המפורט (docs/bestiary/open_tome.md section 1): the bookmark hangs 2.0 m: 97 px at 12 m, 7 px wide",
    "impl": true
   },
   "accent_share": {
@@ -53,7 +53,7 @@
    "headband": "#3a5a4a",
    "brass": "#a88450",
    "brass_light": "#d8b878",
-   "page": "#d6c8a4",
+   "page": "#c8ac80",
    "page_shade": "#b9ae94",
    "page_edge": "#c8b48c",
    "print": "#1a1d33",
@@ -62,10 +62,19 @@
    "char": "#2a2420",
    "ash": "#6d6658"
   },
-  "palette_note": "changed from the chapter1 model: the pages move off the Ward to the foldling's paper (#d6c8a4); the red covers and red ribbon move off blood and fire to oxblood leather and a crimson-rose ribbon; the gold trim moves off alchemy and time to brass",
+  "palette_note": "changed from the chapter1 model: the pages move off the Ward to the foldling's paper (#d6c8a4); the red covers and red ribbon move off blood and fire to oxblood leather and a crimson-rose ribbon; the gold trim moves off alchemy and time to brass; round 2 (critique 13): page #d6c8a4 was 13.9 from the Ward and is the brightest surface in the hall -> #c8ac80 (25.5)",
   "magic_palette": {
    "page_glyph": "the glyph being written on the left page glows in the page school's colour (earth, fire or water): it means that school",
-   "floor_strip": "the floor strip's outline fills in the page school's colour during its telegraph"
+   "floor_strip": "the floor sigil's carved lines glow in the page school's colour during its build-up and crescendo"
+  },
+  "glow": [
+   "page",
+   "page_edge"
+  ],
+  "glow_min_de76": {
+   "value": 20.0,
+   "doc": "הבסטיארי הקסום: הכרך הפתוח: התכנון המפורט (docs/bestiary/open_tome.md section 1): the pages are the brightest thing in the hall and bloom: they keep 20 from every reserved colour, the Ward most of all",
+   "impl": true
   }
  },
  "body": {
@@ -82,7 +91,7 @@
      "doc": "הבסטיארי הקסום: הכרך הפתוח: התכנון המפורט (docs/bestiary/open_tome.md section 2)",
      "impl": true
     },
-    "joint": "the root body (gravity off, lift 3.5 m); angular X/Z free only in knockdown",
+    "joint": "the root body (gravity off; spine centre 5.6 m while it reads: section 2 geometry); angular X/Z free only in knockdown; rig: book.yaw, book.pitch",
     "matter": "leather over the sewn signatures, a brass spine rod at the core, brass bands",
     "sever": "the kill part (P2/P3): solving hits crack it; it never comes off before death; at death it bursts and the signatures fall out"
    },
@@ -93,7 +102,7 @@
      "doc": "הבסטיארי הקסום: הכרך הפתוח: התכנון המפורט (docs/bestiary/open_tome.md section 2)",
      "impl": true
     },
-    "joint": "hinge to the spine: 0 (shut) to 2.7 rad (thrown back), kp 3000 / kd 260",
+    "joint": "hinge to the spine: 0 (shut) to 2.7 rad (thrown back); rig: cover",
     "matter": "oxblood leather over a solid oak board, brass corners and clasp",
     "sever": "a solving-hit target in P2; it breaks off at the hinge in two stages only after death or by blades/earth wear (then no cover_clap)"
    },
@@ -104,7 +113,7 @@
      "doc": "הבסטיארי הקסום: הכרך הפתוח: התכנון המפורט (docs/bestiary/open_tome.md section 2)",
      "impl": true
     },
-    "joint": "hinge to the spine: 0 to 2.7 rad, kp 3000 / kd 260",
+    "joint": "hinge to the spine: 0 to 2.7 rad; rig: cover",
     "matter": "oxblood leather over a solid oak board, brass corners",
     "sever": "as the left cover"
    },
@@ -137,7 +146,7 @@
      "doc": "הבסטיארי הקסום: הכרך הפתוח: התכנון המפורט (docs/bestiary/open_tome.md section 2): the leaf being turned (one of two that alternate)",
      "impl": true
     },
-    "joint": "hinge on the spine 0..3.1 rad, kp 400 (it is the page turn)",
+    "joint": "hinge on the spine 0..3.1 rad; rig: leaf (it is the page turn)",
     "matter": "a thick leaf (2 voxels) of paper, printed both sides",
     "sever": "cut or burnt away in one stage (blades, fire 1 s): the tome cannot turn that leaf and must turn the next (+0.9 s)"
    },
@@ -148,9 +157,9 @@
      "doc": "הבסטיארי הקסום: הכרך הפתוח: התכנון המפורט (docs/bestiary/open_tome.md section 2)",
      "impl": true
     },
-    "joint": "a chain of 6 pin joints from the spine's head (a real pendulum ribbon)",
+    "joint": "sewn into the head band, it runs down the gutter and hangs 2.0 m out of the tail edge as a chain of 6 pin joints (a real pendulum, no motor): its brass tip at 0.6 m while it reads",
     "matter": "woven silk ribbon, crimson-rose, with a brass tip weight",
-    "sever": "the puzzle part: fire burns it in 1.2 s (step 1); a blade cuts it in one hit (it falls whole and the tome is jammed too); it regrows from the spine (see phases)"
+    "sever": "the puzzle part: fire burns it in 1.2 s (step 1); a blade cuts it in one hit (it falls whole and the tome is jammed too); while the book protects only 0.3 m shows, which a fire Burst scorches (40% of a burn) but does not burn through; it regrows from the head band (see phases)"
    },
    {
     "id": "clasps",
@@ -179,11 +188,11 @@
  "knock": {
   "tier_dv": {
    "value": [
-    0.6,
-    1.6,
-    3.5
+    0.8,
+    2.0,
+    4.0
    ],
-   "doc": "הבסטיארי הקסום: הכרך הפתוח: התכנון המפורט (docs/bestiary/open_tome.md section 3): spine dv: stagger, knockdown (snapped shut, tumbling), fly",
+   "doc": "הבסטיארי הקסום: הכרך הפתוח: התכנון המפורט (docs/bestiary/open_tome.md section 3): spine dv: stagger, knockdown (snapped shut, tumbling), fly; round 2 counts the school push factor, so the tiers rose to keep a medium bolt at rock",
    "impl": true
   },
   "down_s": {
@@ -196,12 +205,13 @@
    "doc": "הבסטיארי הקסום: הכרך הפתוח: התכנון המפורט (docs/bestiary/open_tome.md section 3): it falls open, finds its page and rises",
    "impl": true
   },
-  "note": "640 kg: a great charged earth bolt (386 N s) gives it 1.2 m/s (stagger); a knockdown needs a blast or two great bolts; a Wall in its clap gives it a stun (section 4)"
+  "note": "640 kg on its hover drive: spine dv = 2.0 x J x school_k / 640 (point), 7.0 x J x k x falloff / 640 (blast); the struck cover also swings 0.3 rad per m/s of its own share; a Wall in its clap gives it a stun (section 4)"
  },
  "motion": {
   "lift_m": {
-   "value": 3.5,
-   "doc": "הבסטיארי הקסום: הכרך הפתוח: התכנון המפורט (docs/bestiary/open_tome.md section 3): hover height of the spine (beasts/chapter1 encounters lift)"
+   "value": 5.6,
+   "doc": "הבסטיארי הקסום: הכרך הפתוח: התכנון המפורט (docs/bestiary/open_tome.md section 2): the spine's centre while it reads (round 2: chapter1's 3.5 m put a 6 m book's tail edge at 0.5 m; the tail is now at 2.6 m)",
+   "impl": true
   },
   "drift_mps": {
    "value": 0.85,
@@ -212,14 +222,9 @@
    "doc": "הבסטיארי הקסום: הכרך הפתוח: התכנון המפורט (docs/bestiary/open_tome.md section 3): yaw rate",
    "impl": true
   },
-  "flap_hz": {
-   "value": 0.4,
-   "doc": "הבסטיארי הקסום: הכרך הפתוח: התכנון המפורט (docs/bestiary/open_tome.md section 3): slow cover beats while it glides",
-   "impl": true
-  },
   "turn_page_s": {
-   "value": 0.9,
-   "doc": "הבסטיארי הקסום: הכרך הפתוח: התכנון המפורט (docs/bestiary/open_tome.md section 3): one page turn",
+   "value": 0.92,
+   "doc": "הבסטיארי הקסום: הכרך הפתוח: התכנון המפורט (docs/bestiary/open_tome.md section 2): the leaf lifts 0.5 s, then sweeps 2.5 rad at a mean 6 rad/s",
    "impl": true
   },
   "floor_reach_m": {
@@ -317,6 +322,28 @@
     },
     "doc": "הבסטיארי הקסום: הכרך הפתוח: התכנון המפורט (docs/bestiary/open_tome.md section 3): hinge targets, rad",
     "impl": true
+   },
+   "slam_splay": {
+    "value": {
+     "cover_left.open": 2.7,
+     "cover_right.open": 2.7,
+     "turning_leaf.turn": 0.0,
+     "spine.tilt": 1.57,
+     "book.pitch": 0.0
+    },
+    "doc": "הבסטיארי הקסום: הכרך הפתוח: התכנון המפורט (docs/bestiary/open_tome.md section 4): hinge targets, rad: lying on its spine, covers flat open",
+    "impl": true
+   },
+   "protect_shut": {
+    "value": {
+     "cover_left.open": 0.35,
+     "cover_right.open": 0.35,
+     "turning_leaf.turn": 0.0,
+     "spine.tilt": 0.0,
+     "book.pitch": 0.0
+    },
+    "doc": "הבסטיארי הקסום: הכרך הפתוח: התכנון המפורט (docs/bestiary/open_tome.md section 4): hinge targets, rad: closed on the ribbon",
+    "impl": true
    }
   },
   "states": {
@@ -349,10 +376,10 @@
    "glide": {
     "dur_s": {
      "value": "while moving",
-     "doc": "הבסטיארי הקסום: הכרך הפתוח: התכנון המפורט (docs/bestiary/open_tome.md section 3)",
+     "doc": "הבסטיארי הקסום: הכרך הפתוח: התכנון המפורט (docs/bestiary/open_tome.md section 4)",
      "impl": true
     },
-    "driver": "velocity seek at lift (0.85 m/s) with the covers beating slowly (0.4 Hz, +-0.15 rad) like slow wings, the book leaning 0.1 into the travel",
+    "driver": "velocity seek at lift (0.85 m/s): the covers are held still at open, the book drifts with a slow 0.1 rad roll and leans 0.1 into the travel; no wing-beats (round 1's 0.4 Hz cover beats looked like its foldling-crane escorts)",
     "keys": {
      "value": [
       [
@@ -360,10 +387,10 @@
        "open"
       ]
      ],
-     "doc": "הבסטיארי הקסום: הכרך הפתוח: התכנון המפורט (docs/bestiary/open_tome.md section 3): [time s, pose]",
+     "doc": "הבסטיארי הקסום: הכרך הפתוח: התכנון המפורט (docs/bestiary/open_tome.md section 4): [time s, pose]",
      "impl": true
     },
-    "secondary": "the ribbon trails behind; pages flutter at the edges"
+    "secondary": "the ribbon trails behind; pages riffle at the edges in the draught"
    },
    "turn": {
     "dur_s": {
@@ -449,10 +476,10 @@
    "write_glyph": {
     "dur_s": {
      "value": 0.9,
-     "doc": "הבסטיארי הקסום: הכרך הפתוח: התכנון המפורט (docs/bestiary/open_tome.md section 3)",
+     "doc": "הבסטיארי הקסום: הכרך הפתוח: התכנון המפורט (docs/bestiary/open_tome.md section 4): the minimum: the writing lasts the glyph's real drawn duration at 1.0x when that is longer",
      "impl": true
     },
-    "driver": "keyed reading; an unseen pen writes the page's glyph on the left page at human drawing speed (the glyph's real stroke, replayed at 1.0x)",
+    "driver": "keyed reading; an unseen pen writes the page's glyph on the left page at human drawing speed (the glyph's real stroke, replayed at 1.0x, never faster)",
     "keys": {
      "value": [
       [
@@ -521,8 +548,8 @@
    },
    "turn_page": {
     "dur_s": {
-     "value": 0.9,
-     "doc": "הבסטיארי הקסום: הכרך הפתוח: התכנון המפורט (docs/bestiary/open_tome.md section 3)",
+     "value": 0.92,
+     "doc": "הבסטיארי הקסום: הכרך הפתוח: התכנון המפורט (docs/bestiary/open_tome.md section 4)",
      "impl": true
     },
     "driver": "keyed: the leaf lifts at the corner (0.5 s, its edge glinting), then sweeps over (0.4 s); its collider cuts what it meets",
@@ -537,11 +564,11 @@
        "leaf_lift"
       ],
       [
-       0.9,
+       0.92,
        "leaf_over"
       ]
      ],
-     "doc": "הבסטיארי הקסום: הכרך הפתוח: התכנון המפורט (docs/bestiary/open_tome.md section 3): [time s, pose]",
+     "doc": "הבסטיארי הקסום: הכרך הפתוח: התכנון המפורט (docs/bestiary/open_tome.md section 4): [time s, pose]",
      "impl": true
     },
     "secondary": "a loud riffle; the new page's edge colour shows first"
@@ -552,7 +579,7 @@
      "doc": "הבסטיארי הקסום: הכרך הפתוח: התכנון המפורט (docs/bestiary/open_tome.md section 3)",
      "impl": true
     },
-    "driver": "keyed clap_wide: the covers swing back past open (an exaggerated anticipation) and the book tips toward the target",
+    "driver": "keyed clap_wide: the covers swing back past open (an exaggerated anticipation), the book sinks 1.2 m and tips toward the target",
     "keys": {
      "value": [
       [
@@ -571,11 +598,11 @@
    },
    "clap": {
     "dur_s": {
-     "value": 0.2,
-     "doc": "הבסטיארי הקסום: הכרך הפתוח: התכנון המפורט (docs/bestiary/open_tome.md section 3)",
+     "value": 0.95,
+     "doc": "הבסטיארי הקסום: הכרך הפתוח: התכנון המפורט (docs/bestiary/open_tome.md section 4)",
      "impl": true
     },
-    "driver": "physics: both cover targets jump to shut; their colliders meet what is between them",
+    "driver": "physics: both cover targets jump to shut; the rig (3 rad/s cap) brings 240 kg per side round in 0.95 s; their colliders meet what is between them",
     "keys": {
      "value": [
       [
@@ -583,14 +610,14 @@
        "clap_wide"
       ],
       [
-       0.2,
+       0.95,
        "shut"
       ]
      ],
-     "doc": "הבסטיארי הקסום: הכרך הפתוח: התכנון המפורט (docs/bestiary/open_tome.md section 3): [time s, pose]",
+     "doc": "הבסטיארי הקסום: הכרך הפתוח: התכנון המפורט (docs/bestiary/open_tome.md section 4): [time s, pose]",
      "impl": true
     },
-    "secondary": "a thunderous clap; a gust of air out of the closing gap"
+    "secondary": "a thunderous clap; a gust out of the closing gap; follow-through: the covers rebound 0.3 rad open and settle in 0.4 s"
    },
    "page_storm_windup": {
     "dur_s": {
@@ -644,7 +671,7 @@
      "doc": "הבסטיארי הקסום: הכרך הפתוח: התכנון המפורט (docs/bestiary/open_tome.md section 3)",
      "impl": true
     },
-    "driver": "keyed slam_raise: it rises 1.5 m and tilts spine-down over the target; its shadow grows on the floor",
+    "driver": "keyed slam_raise: it rises and tilts until the spine is horizontal 3.2 m over the target, pages up; its spine-line shadow sharpens on the floor",
     "keys": {
      "value": [
       [
@@ -667,7 +694,7 @@
      "doc": "הבסטיארי הקסום: הכרך הפתוח: התכנון המפורט (docs/bestiary/open_tome.md section 3)",
      "impl": true
     },
-    "driver": "physics: gravity on, a downward drive; the spine strikes the floor",
+    "driver": "physics: gravity on, a downward drive: it drops 3 m spine-first (7 m/s at the floor) and splays",
     "keys": {
      "value": [
       [
@@ -676,13 +703,13 @@
       ],
       [
        0.3,
-       "slam_raise"
+       "slam_splay"
       ]
      ],
-     "doc": "הבסטיארי הקסום: הכרך הפתוח: התכנון המפורט (docs/bestiary/open_tome.md section 3): [time s, pose]",
+     "doc": "הבסטיארי הקסום: הכרך הפתוח: התכנון המפורט (docs/bestiary/open_tome.md section 4): [time s, pose]",
      "impl": true
     },
-    "secondary": "the floor cracks; it lies splayed 1.5 s (recover)"
+    "secondary": "the floor cracks; the page blocks crush 0.3 m under the spine; it lies splayed open 1.5 s (recover from slam_splay)"
    },
    "recover": {
     "dur_s": {
@@ -695,14 +722,14 @@
      "value": [
       [
        0.0,
-       "any"
+       "any (slam_splay after a slam)"
       ],
       [
        0.6,
        "open"
       ]
      ],
-     "doc": "הבסטיארי הקסום: הכרך הפתוח: התכנון המפורט (docs/bestiary/open_tome.md section 3): [time s, pose]",
+     "doc": "הבסטיארי הקסום: הכרך הפתוח: התכנון המפורט (docs/bestiary/open_tome.md section 4): [time s, pose]",
      "impl": true
     },
     "secondary": "covers settle with a soft overshoot"
@@ -716,7 +743,7 @@
      "doc": "הבסטיארי הקסום: הכרך הפתוח: התכנון המפורט (docs/bestiary/open_tome.md section 3)",
      "impl": true
     },
-    "driver": "physics impulse at the point + additive flinch of the struck cover (0.3 rad per m/s of its dv)",
+    "driver": "physics impulse at the point through the knockback model (spine dv by the poise lines) + the struck cover's flinch (0.3 rad per m/s of its share)",
     "keys": {
      "value": [],
      "doc": "הבסטיארי הקסום: הכרך הפתוח: התכנון המפורט (docs/bestiary/open_tome.md section 3): [time s, pose]",
@@ -820,7 +847,7 @@
      "doc": "הבסטיארי הקסום: הכרך הפתוח: התכנון המפורט (docs/bestiary/open_tome.md section 3): [time s, pose]",
      "impl": true
     },
-    "secondary": "the stuck page's glyph pulses; the leather creaks; the spine's bands show (the target)"
+    "secondary": "the stuck page's glyph pulses; the leather creaks; the spine's bands show (the target); it writes the stuck glyph at human speed, only the interval shortens"
    },
    "regrow_ribbon": {
     "dur_s": {
@@ -885,6 +912,29 @@
      "impl": true
     },
     "secondary": "by cause: spine broken (the binding bursts and pages drift down, the ink fading line by line), burned (pages curl and char, ash falls, the covers drop smoking), soaked (it sinks heavily, ink running), cut (covers fall away separately and the page blocks fan open)"
+   },
+   "protect": {
+    "dur_s": {
+     "value": 0.6,
+     "doc": "הבסטיארי הקסום: הכרך הפתוח: התכנון המפורט (docs/bestiary/open_tome.md section 4)",
+     "impl": true
+    },
+    "driver": "keyed protect_shut: the covers close to 0.35 rad (rig: cover); the closing page blocks pinch the ribbon in the gutter and reel it up until 0.3 m shows",
+    "keys": {
+     "value": [
+      [
+       0.0,
+       "open"
+      ],
+      [
+       0.6,
+       "protect_shut"
+      ]
+     ],
+     "doc": "הבסטיארי הקסום: הכרך הפתוח: התכנון המפורט (docs/bestiary/open_tome.md section 4): [time s, pose]",
+     "impl": true
+    },
+    "secondary": "the ribbon is drawn up into the gutter; shut, it cannot write or lay a floor"
    }
   }
  },
@@ -895,7 +945,7 @@
     "doc": "הבסטיארי הקסום: הכרך הפתוח: התכנון המפורט (docs/bestiary/open_tome.md section 4)",
     "impl": true
    },
-   "read": "an unseen pen writes the page's glyph on the left page at human drawing speed, glowing in the page's school colour (earth, fire or water)",
+   "read": "an unseen pen writes the page's glyph on the left page (4.2-7.0 m high) at human drawing speed, glowing in the page's school colour (earth, fire or water)",
    "range_m": {
     "value": [
      0.0,
@@ -951,6 +1001,16 @@
     "doc": "הבסטיארי הקסום: הכרך הפתוח: התכנון המפורט (docs/bestiary/open_tome.md section 4)",
     "impl": true
    },
+   "aim": {
+    "kind": "tracked",
+    "note": "the cast's aim follows the target until 0.35 s before the release",
+    "lock_s": {
+     "value": 0.35,
+     "doc": "הבסטיארי הקסום: הכרך הפתוח: התכנון המפורט (docs/bestiary/open_tome.md section 4): aim frozen this long before the release (not scaled by tier)",
+     "impl": true
+    }
+   },
+   "writing": "the write lasts max(0.9 s, the glyph's real drawn duration at 1.0x): never faster than a human, also when jammed or enraged",
    "push_tier": "as_spell (a medium Bolt of earth, fire or water at power 0.8)"
   },
   "floor_page": {
@@ -959,7 +1019,7 @@
     "doc": "הבסטיארי הקסום: הכרך הפתוח: התכנון המפורט (docs/bestiary/open_tome.md section 4)",
     "impl": true
    },
-   "read": "light pours from the right page to the floor; a 6.8 x 2.4 m strip along the lane under the target fills in the page's colour (earth: the strip rises as a bridge)",
+   "read": "light pours from the right page to the floor; under the target the page's own glyph carves itself into the floor inside a 6.8 x 2.4 m page-frame whose border writes itself in micro-script first (0.8 s build-up), then the crescendo: earth raises the frame as a bridge while stone spikes heave around it, fire wells lava up through the carved lines, water floods out of them",
    "range_m": {
     "value": [
      0.0,
@@ -968,7 +1028,7 @@
     "doc": "הבסטיארי הקסום: הכרך הפתוח: התכנון המפורט (docs/bestiary/open_tome.md section 4)",
     "impl": true
    },
-   "area": "a strip 6.8 m long, 2.4 m wide along the lane (earth: everything OUTSIDE the strip)",
+   "area": "a strip 6.8 m long, 2.4 m wide along the lane under the target (earth: the spike field OUTSIDE the bridge, within 8 m of the target only)",
    "active_s": {
     "value": 2.1,
     "doc": "הבסטיארי הקסום: הכרך הפתוח: התכנון המפורט (docs/bestiary/open_tome.md section 4)",
@@ -980,7 +1040,7 @@
     "impl": true
    },
    "damage": {
-    "text": "earth: stones rain from the page on everyone off the bridge (0.9 kg stones at 8 m/s, blunt J 7, 4 per second per wizard); fire: lava - burning ticks every 0.25 s (robe and boots first); water: ankle-deep flood - slowed 60%, soaked 6 s (fire resisted, lightning conducted)",
+    "text": "earth: outside the raised bridge and within 8 m of the target, stone spikes thrust 0.6 m up out of the floor (blunt J 7 from below, at most once per 0.5 s per wizard): a floor effect, so a wizard levitating above 2.1 m is untouched and nothing falls from above; fire: lava - burning ticks every 0.25 s (robe and boots first); water: ankle-deep flood - slowed 60%, soaked 6 s (fire resisted, lightning conducted)",
     "kind": "blunt/burn/splash",
     "J": {
      "value": 7.0,
@@ -992,13 +1052,13 @@
     "kind": "point",
     "J_Ns": {
      "value": 7.0,
-     "doc": "הבסטיארי הקסום: הכרך הפתוח: התכנון המפורט (docs/bestiary/open_tome.md section 4): one stone of the earth page",
+     "doc": "הבסטיארי הקסום: הכרך הפתוח: התכנון המפורט (docs/bestiary/open_tome.md section 4): one spike of the earth page, from below",
      "impl": true
     }
    },
    "counters": [
     "levitate above 2.1 m (no page reaches)",
-    "earth: stand on the bridge",
+    "earth: stand on the bridge, or be more than 8 m from the target",
     "fire: step off the strip",
     "water: wade out (1.35 s)",
     "a Wall laid flat over lava is a footbridge"
@@ -1031,6 +1091,20 @@
     "doc": "הבסטיארי הקסום: הכרך הפתוח: התכנון המפורט (docs/bestiary/open_tome.md section 4)",
     "same_as": "data/creatures/boss_ai.json#floor_slow_amount"
    },
+   "aim": {
+    "kind": "committed",
+    "note": "the frame is laid where the target stood when the light began to pour",
+    "lock_s": {
+     "value": 0.8,
+     "doc": "הבסטיארי הקסום: הכרך הפתוח: התכנון המפורט (docs/bestiary/open_tome.md section 4): aim frozen this long before the release (not scaled by tier)",
+     "impl": true
+    }
+   },
+   "earth_reach_m": {
+    "value": 8.0,
+    "doc": "הבסטיארי הקסום: הכרך הפתוח: התכנון המפורט (docs/bestiary/open_tome.md section 4): the spike field's reach from the target",
+    "impl": true
+   },
    "push_tier": "rock (J 7 N s point: dv 0.24 m/s)"
   },
   "leaf_cut": {
@@ -1050,8 +1124,8 @@
    },
    "area": "the leaf's edge sweeps a 160 degree arc in front of the book at 1.0-3.0 m height",
    "active_s": {
-    "value": 0.4,
-    "doc": "הבסטיארי הקסום: הכרך הפתוח: התכנון המפורט (docs/bestiary/open_tome.md section 4)",
+    "value": 0.45,
+    "doc": "הבסטיארי הקסום: הכרך הפתוח: התכנון המפורט (docs/bestiary/open_tome.md section 4): 2.5 rad at a mean 6 rad/s (rig: leaf)",
     "impl": true
    },
    "recover_s": {
@@ -1060,7 +1134,7 @@
     "impl": true
    },
    "damage": {
-    "text": "the paper edge at 9 m/s: cut J 9 - it slits cloth first (sleeves, hat), then a shallow cut",
+    "text": "the paper edge at 14 m/s: cut J 9 (capped: paper bends) - it slits cloth first (sleeves, hat), then a shallow cut",
     "kind": "cut",
     "J": {
      "value": 9.0,
@@ -1091,6 +1165,35 @@
     "reading",
     "unbound"
    ],
+   "contact": {
+    "mass_kg": {
+     "value": 10.0,
+     "doc": "הבסטיארי הקסום: הכרך הפתוח: התכנון המפורט (docs/bestiary/open_tome.md section 4)",
+     "impl": true
+    },
+    "speed_mps": {
+     "value": 14.4,
+     "doc": "הבסטיארי הקסום: הכרך הפתוח: התכנון המפורט (docs/bestiary/open_tome.md section 4)",
+     "impl": true
+    },
+    "effective_rule": "capped",
+    "J_Ns": {
+     "value": 9.0,
+     "doc": "הבסטיארי הקסום: הכרך הפתוח: התכנון המפורט (docs/bestiary/open_tome.md section 4): capped (see cap_note)",
+     "impl": true
+    },
+    "raw_J_Ns": {
+     "value": 135.5,
+     "doc": "הבסטיארי הקסום: הכרך הפתוח: התכנון המפורט (docs/bestiary/open_tome.md section 4): (1 + 0.1) mu v if it were rigid",
+     "impl": true
+    },
+    "note": "the leaf's edge sweeps at 6 rad/s, 2.4 m out (14.4 m/s)",
+    "cap_note": "paper bends on contact: the edge slits cloth and skin but cannot deliver a rigid body's momentum, so the push is capped at 9 N s; the cut comes from the edge's speed"
+   },
+   "aim": {
+    "kind": "self_area",
+    "note": "an arc in front of the book"
+   },
    "push_tier": "rock (J 9 N s point: dv 0.30 m/s)"
   },
   "cover_clap": {
@@ -1099,7 +1202,7 @@
     "doc": "הבסטיארי הקסום: הכרך הפתוח: התכנון המפורט (docs/bestiary/open_tome.md section 4)",
     "impl": true
    },
-   "read": "the covers swing back past open, the book tips toward you, paper dust breathes out and the covers' shadow falls on you",
+   "read": "the covers swing back past open, the book sinks 1.2 m and tips toward you, paper dust breathes out and the covers' shadow falls on you",
    "range_m": {
     "value": [
      0.0,
@@ -1110,8 +1213,8 @@
    },
    "area": "the space between the covers in front of and under the book (3 m, from 0.5 to 4 m height)",
    "active_s": {
-    "value": 0.2,
-    "doc": "הבסטיארי הקסום: הכרך הפתוח: התכנון המפורט (docs/bestiary/open_tome.md section 4)",
+    "value": 0.95,
+    "doc": "הבסטיארי הקסום: הכרך הפתוח: התכנון המפורט (docs/bestiary/open_tome.md section 4): 2.6 rad at a mean 2.75 rad/s (rig: cover)",
     "impl": true
    },
    "recover_s": {
@@ -1120,7 +1223,7 @@
     "impl": true
    },
    "damage": {
-    "text": "both covers meet on whoever is between: blunt J 80 (two oak boards), and a gust out of the closing gap (a blast J 14, radius 3.5 m)",
+    "text": "both covers meet on whoever is between: blunt J 80 (capped, see the contact table), and a gust out of the closing gap (a blast J 14, radius 3.5 m)",
     "kind": "blunt",
     "J": {
      "value": 80.0,
@@ -1166,6 +1269,35 @@
     "value": 1.0,
     "doc": "הבסטיארי הקסום: הכרך הפתוח: התכנון המפורט (docs/bestiary/open_tome.md section 4)",
     "impl": true
+   },
+   "contact": {
+    "mass_kg": {
+     "value": 240.0,
+     "doc": "הבסטיארי הקסום: הכרך הפתוח: התכנון המפורט (docs/bestiary/open_tome.md section 4)",
+     "impl": true
+    },
+    "speed_mps": {
+     "value": 3.3,
+     "doc": "הבסטיארי הקסום: הכרך הפתוח: התכנון המפורט (docs/bestiary/open_tome.md section 4)",
+     "impl": true
+    },
+    "effective_rule": "capped",
+    "J_Ns": {
+     "value": 80.0,
+     "doc": "הבסטיארי הקסום: הכרך הפתוח: התכנון המפורט (docs/bestiary/open_tome.md section 4): capped (see cap_note)",
+     "impl": true
+    },
+    "raw_J_Ns": {
+     "value": 172.6,
+     "doc": "הבסטיארי הקסום: הכרך הפתוח: התכנון המפורט (docs/bestiary/open_tome.md section 4): (1 + 0.1) mu v if it were rigid",
+     "impl": true
+    },
+    "note": "each cover and its page block (240 kg) closes at a mean 2.75 rad/s; the faces meet the wizard 1.2 m from the spine",
+    "cap_note": "the page faces are paper and give (restitution 0, a 0.15 s squeeze), and the two covers press from opposite sides so their side pushes cancel: the net push is the book's forward tip, capped at 80 N s; each side's blunt damage is 80"
+   },
+   "aim": {
+    "kind": "self_area",
+    "note": "the space between its own covers"
    },
    "push_tier": "knockdown (J 80 N s point: dv 2.70 m/s)"
   },
@@ -1228,6 +1360,15 @@
     "jammed",
     "unbound"
    ],
+   "aim": {
+    "kind": "tracked",
+    "note": "the fan's axis freezes 0.35 s before the pages fly",
+    "lock_s": {
+     "value": 0.35,
+     "doc": "הבסטיארי הקסום: הכרך הפתוח: התכנון המפורט (docs/bestiary/open_tome.md section 4): aim frozen this long before the release (not scaled by tier)",
+     "impl": true
+    }
+   },
    "push_tier": "rock (J 2 N s point: dv 0.06 m/s)"
   },
   "spine_slam": {
@@ -1236,7 +1377,7 @@
     "doc": "הבסטיארי הקסום: הכרך הפתוח: התכנון המפורט (docs/bestiary/open_tome.md section 4)",
     "impl": true
    },
-   "read": "it rises 1.5 m higher and tilts spine-down over you; its shadow grows on the floor and the ribbon hangs straight down over your head",
+   "read": "it rises and tilts until its spine is horizontal 3.2 m above you, pages up; its spine-line shadow sharpens on the floor and the ribbon hangs straight down over your head",
    "range_m": {
     "value": [
      0.0,
@@ -1257,7 +1398,7 @@
     "impl": true
    },
    "damage": {
-    "text": "640 kg of book lands spine-first: a blast (J 46, radius 2.5 m) and a crater; it lies splayed 1.5 s after (covers and spine open to hits)",
+    "text": "640 kg of book lands spine-first: a blast (J 46, radius 2.5 m) and a crater; a wizard directly under the spine takes the crush (blunt J 150, capped); it lies splayed 1.5 s after (covers and spine open to hits)",
     "kind": "blunt",
     "J": {
      "value": 46.0,
@@ -1291,6 +1432,40 @@
    "phases": [
     "unbound"
    ],
+   "contact": {
+    "mass_kg": {
+     "value": 640.0,
+     "doc": "הבסטיארי הקסום: הכרך הפתוח: התכנון המפורט (docs/bestiary/open_tome.md section 4)",
+     "impl": true
+    },
+    "speed_mps": {
+     "value": 7.0,
+     "doc": "הבסטיארי הקסום: הכרך הפתוח: התכנון המפורט (docs/bestiary/open_tome.md section 4)",
+     "impl": true
+    },
+    "effective_rule": "capped",
+    "J_Ns": {
+     "value": 150.0,
+     "doc": "הבסטיארי הקסום: הכרך הפתוח: התכנון המפורט (docs/bestiary/open_tome.md section 4): capped (see cap_note)",
+     "impl": true
+    },
+    "raw_J_Ns": {
+     "value": 417.9,
+     "doc": "הבסטיארי הקסום: הכרך הפתוח: התכנון המפורט (docs/bestiary/open_tome.md section 4): (1 + 0.1) mu v if it were rigid",
+     "impl": true
+    },
+    "note": "640 kg drops 3 m spine-first (7.0 m/s at the floor)",
+    "cap_note": "the spine is padded by the page blocks folding under it (they crush 0.3 m), so the crush on a wizard caught directly under it is capped at 150 N s (fly; the model's 8 m/s cap on top); the 46 N s blast is the shock round it"
+   },
+   "aim": {
+    "kind": "committed",
+    "note": "the spot is fixed when it begins to tilt; it never targets a wizard on the bridge while the earth page is up",
+    "lock_s": {
+     "value": 0.9,
+     "doc": "הבסטיארי הקסום: הכרך הפתוח: התכנון המפורט (docs/bestiary/open_tome.md section 4): aim frozen this long before the release (not scaled by tier)",
+     "impl": true
+    }
+   },
    "push_tier": "fly (J 46 N s at the centre, falling off to 0 at 2.5 m: dv 5.43 m/s)"
   }
  },
@@ -1303,7 +1478,7 @@
    "water"
   ],
   "cycle_rule": "fixed earth -> fire -> water on trials, easy and normal (a lesson); seeded order on hard, but the next page's edge colour peeks out 1 s before each turn",
-  "protect": "it reads a charged fire orb (after read_delay_s) and turns the spine away (0.6 s) so the ribbon is behind the page blocks - except while it writes a glyph (it cannot turn while writing)",
+  "protect": "it reads a charged fire orb (after read_delay_s) aimed within 1.5 m of the ribbon and closes (0.6 s): the page blocks pinch the ribbon in the gutter and reel it up until 0.3 m shows at 2.3 m. Shut, it cannot write or lay a floor (protecting costs it the cycle); it cannot protect while writing; a fire Burst under it scorches the 0.3 m tip (40% of a burn) but does not burn it through; a telekinesis grip on the ribbon keeps it out of the gutter (round 1 turned the spine away, which hides nothing from a hanging pendulum: critique 7)",
   "jam_s": {
    "value": 12.0,
    "doc": "הבסטיארי הקסום: הכרך הפתוח: התכנון המפורט (docs/bestiary/open_tome.md section 5): jammed this long, then it tears out the stub and a new ribbon unrolls",
@@ -1316,7 +1491,7 @@
   },
   "jam_cadence_k": {
    "value": 0.67,
-   "doc": "הבסטיארי הקסום: הכרך הפתוח: התכנון המפורט (docs/bestiary/open_tome.md section 5): jammed, it repeats the stuck page 1.5 times as fast",
+   "doc": "הבסטיארי הקסום: הכרך הפתוח: התכנון המפורט (docs/bestiary/open_tome.md section 5): jammed, the interval between the stuck page's casts is x0.67; the writing still takes the glyph's real duration (cadence only: critique 6)",
    "impl": true
   },
   "solving_hit_J": {
@@ -1327,6 +1502,17 @@
   "regrow_speedup": {
    "value": 0.8,
    "doc": "הבסטיארי הקסום: הכרך הפתוח: התכנון המפורט (docs/bestiary/open_tome.md section 5): each regrown ribbon makes turns faster (turn_page_s x0.8)",
+   "impl": true
+  },
+  "echo_s": {
+   "value": 0.6,
+   "doc": "הבסטיארי הקסום: הכרך הפתוח: התכנון המפורט (docs/bestiary/open_tome.md section 5): enraged, the written glyph stays lit and fires again this long after the first cast, its lines pulsing brighter (a visible telegraph)",
+   "impl": true
+  },
+  "unbound_lanes": "in unbound it lays its three pages at once as three side-by-side frames across the lane under the target and its neighbours; the earth page there raises only its bridge (no spike field), so there are always two safe lanes: the bridge and the open floor beside the frames; spine_slam never targets a wizard on the bridge while an earth page is up",
+  "safe_lanes_min": {
+   "value": 2,
+   "doc": "הבסטיארי הקסום: הכרך הפתוח: התכנון המפורט (docs/bestiary/open_tome.md section 5)",
    "impl": true
   }
  },
@@ -1342,7 +1528,7 @@
      "cover_clap"
     ],
     "cadence": "one page per interval (4.6 s): write and cast, lay the floor, turn (leaf_cut); clap pre-empts when a wizard is under it",
-    "change": "the bookmark hangs and swings; it protects it from fire orbs"
+    "change": "the bookmark hangs and swings at knee height; it closes on it when it reads a fire orb (not while writing)"
    },
    {
     "id": "jammed",
@@ -1353,7 +1539,7 @@
      "cover_clap",
      "page_storm"
     ],
-    "cadence": "the stuck page only, 1.5 times as fast",
+    "cadence": "the stuck page only, its interval x0.67 (writing time unchanged: the glyph's real duration)",
     "change": "covers and spine exposed while it strains (solving hits count); after jam_s it regrows the ribbon and returns to reading, faster"
    },
    {
@@ -1367,7 +1553,7 @@
      "page_storm",
      "spine_slam"
     ],
-    "cadence": "interval x0.8; floor pages of all three schools at once on three lanes (stand on the bridge)",
+    "cadence": "interval x0.8; three page frames at once side by side (earth: the bridge only), always two safe lanes; no slam on the bridge",
     "change": "a signature hangs out of the binding; pages circle it; it still jams when the ribbon burns"
    }
   ],
@@ -1389,7 +1575,7 @@
    "doc": "הבסטיארי הקסום: הכרך הפתוח: התכנון המפורט (docs/bestiary/open_tome.md section 5)",
    "impl": true
   },
-  "enrage": "after the second regrown ribbon (or 240 s): it skips the leaf lift (turn 0.6 s) and casts the page glyph twice",
+  "enrage": "after the second regrown ribbon (or 240 s): cooldowns x0.8 and each page glyph echoes (it stays lit and fires again 0.6 s later, its lines pulsing brighter: a visible telegraph); the leaf lift keeps its 0.5 s and the writing its human speed",
   "enrage_s": {
    "value": 240.0,
    "doc": "הבסטיארי הקסום: הכרך הפתוח: התכנון המפורט (docs/bestiary/open_tome.md section 5)",
@@ -1412,6 +1598,41 @@
     "doc": "הבסטיארי הקסום: הכרך הפתוח: התכנון המפורט (docs/bestiary/open_tome.md section 5)",
     "impl": true
    }
+  },
+  "enrage_k": {
+   "telegraph_k": {
+    "value": 1.0,
+    "doc": "הבסטיארי הקסום: הכרך הפתוח: התכנון המפורט (docs/bestiary/open_tome.md section 5): enrage never shortens a telegraph (round 1 skipped the leaf lift: critique 6)",
+    "impl": true
+   },
+   "cooldown_k": {
+    "value": 0.8,
+    "doc": "הבסטיארי הקסום: הכרך הפתוח: התכנון המפורט (docs/bestiary/open_tome.md section 5)",
+    "impl": true
+   }
+  },
+  "guard": {
+   "chip": {
+    "value": 0.3,
+    "doc": "הבסטיארי הקסום: הכרך הפתוח: התכנון המפורט (docs/bestiary/open_tome.md section 5)",
+    "impl": true
+   },
+   "floor": {
+    "value": 0.75,
+    "doc": "הבסטיארי הקסום: הכרך הפתוח: התכנון המפורט (docs/bestiary/open_tome.md section 5)",
+    "impl": true
+   },
+   "applies": "covers and spine while it reads; the bookmark and the page blocks are never guarded"
+  },
+  "wear_threshold": {
+   "what": "page cells lost on both blocks (a permanent jam)",
+   "share": {
+    "value": 0.4,
+    "doc": "הבסטיארי הקסום: הכרך הפתוח: התכנון המפורט (docs/bestiary/open_tome.md section 5)",
+    "impl": true
+   },
+   "exempt_from_guard": true,
+   "why": "the page blocks are never guarded, so tearing 40% of their cells meets no floor"
   }
  },
  "schools": {
@@ -1437,7 +1658,7 @@
   },
   "earth": {
    "state": "-",
-   "effect": "The heavy answer: an earth Bolt on a cover or the spine counts twice as a solving hit while jammed; earth's stone thuds into oak. Air is earth's counter (its earth casts)",
+   "effect": "The heavy answer: an earth Bolt on a cover or the spine counts twice as a solving hit while jammed; earth's stone thuds into oak. Air is earth's counter (its earth casts); an earth stone lodges between the pages",
    "kill": "yes: the solving hits"
   },
   "air": {
@@ -1467,7 +1688,7 @@
   },
   "telekinesis": {
    "state": "gripped",
-   "effect": "Grips the ribbon: the book is pulled by its bookmark and turned toward you for 1.5 s (it cannot turn away: fire it now); grips a turning leaf and holds it (no turn, no leaf_cut)",
+   "effect": "Grips the ribbon's tip: it holds the ribbon out of the gutter so the book cannot close on it (protect fails) for 1.5 s: fire it now; grips a turning leaf and holds it (no turn, no leaf_cut)",
    "kill": "opens step 1",
    "grip_s": {
     "value": 1.5,
@@ -1492,7 +1713,7 @@
   },
   "psychic": {
    "state": "confused",
-   "effect": "A book of knowledge reads minds back: psychic confuses it 3 s - it writes the wrong page's glyph (the floor and the cast disagree: read the glyph, not the page)",
+   "effect": "A book of knowledge reads minds back: psychic confuses it 3 s - it writes the wrong page's glyph (the floor and the cast disagree: read the glyph, not the page); the psychic ripple riffles its pages outward from the struck point",
    "kill": "no",
    "confuse_s": {
     "value": 3.0,
@@ -1502,7 +1723,7 @@
   },
   "shadow": {
    "state": "blinded",
-   "effect": "Shadow over its pages blinds it 3 s: it cannot read your orbs (no protect turn: the ribbon is open)",
+   "effect": "Shadow pools in its gutter and blinds it 3 s: it cannot read your orbs (no protect: the ribbon hangs open)",
    "kill": "opens step 1",
    "blind_s": {
     "value": 3.0,
@@ -1522,7 +1743,7 @@
   },
   "blood": {
    "state": "-",
-   "effect": "A blood cut slits leather and pages like a blade but does not bleed",
+   "effect": "A blood cut slits leather and pages like a blade, splashes red on the paper and soaks in; it does not bleed",
    "kill": "only by wear"
   },
   "arcane": {
@@ -1552,7 +1773,7 @@
   },
   "space": {
    "state": "-",
-   "effect": "A portal under it swallows its page cast (it comes out of the exit); a portal can carry a fire spell to the ribbon behind the pages",
+   "effect": "A portal under it swallows its page cast (it comes out of the exit); a portal's exit at knee height carries a fire spell to the ribbon from any side",
    "kill": "opens step 1"
   },
   "alchemy": {
@@ -1587,7 +1808,7 @@
   },
   "nature": {
    "state": "bound",
-   "effect": "Roots from the floor cannot reach 3.5 m; nature on the lava strip grows a crust of moss over it (walkable 2 s)",
+   "effect": "Roots from the floor reach only the ribbon (they wrap its tip and hold it out of the gutter 1.5 s, like a telekinesis grip); the book's tail is at 2.6 m; nature on the lava strip grows a crust of moss over it (walkable 2 s)",
    "kill": "no"
   },
   "light": {
@@ -1623,8 +1844,8 @@
  },
  "forms": {
   "bolt": "A fire Bolt on the ribbon burns it (step 1); an earth Bolt on a cover or the spine is the best solving hit; the counter Bolt deflects its page cast.",
-  "burst": "A fire Burst under it catches the ribbon even when it turns away (the ribbon hangs low); a Burst on the pages tears many pages out (wear).",
-  "beam": "A fire Beam held on the ribbon burns it in 1.2 s even while it swings; a Beam on a page block burns it (wear).",
+  "burst": "A fire Burst under it catches the ribbon (its tip hangs at 0.6 m); while it protects only the 0.3 m tip shows at 2.3 m and a Burst scorches it (40%) without burning it; a Burst on the pages tears many pages out (wear).",
+  "beam": "A fire Beam held on the ribbon burns it in 1.2 s even while it swings; it cannot close on a ribbon a Beam is holding lit (the fire keeps it from the gutter); a Beam on a page block burns it (wear).",
   "wall": "A Wall between the covers jams the clap (stun 1 s); a Wall laid flat over lava is a footbridge; a Wall stops its page casts.",
   "nova": "A Nova under it riffles its pages (no cast this cycle) and swings the ribbon wide.",
   "rune": "A fire rune under the ribbon's swing burns it when the ribbon passes (the rune answer, chapter 4's Rune lesson); its floor pages do not trigger your runes.",
@@ -1635,9 +1856,9 @@
   "states": {
    "lectern": "closed on its lectern before the intro; -> intro when the trial starts or a wizard comes within 14 m",
    "read": "hover 6-9 m from the target, facing it; every interval: write and cast the page, lay the floor strip under the target, turn the page (leaf_cut); cover_clap if a wizard is within 3 m in front or under it",
-   "protect": "a charged fire orb read (after read_delay_s) aimed within 1.5 m of the ribbon: turn the spine away (0.6 s) unless writing",
-   "jammed": "the ribbon is gone: it strains on the stuck page, repeats that page 1.5x as fast, adds page_storm; after jam_s it regrows the ribbon",
-   "unbound": "the spine cracked: adds spine_slam on a target under it; three floor strips at once",
+   "protect": "a charged fire orb read (after read_delay_s) aimed within 1.5 m of the ribbon: it closes on the ribbon (0.6 s) unless writing; shut, it skips the cycle",
+   "jammed": "the ribbon is gone: it strains on the stuck page, its interval x0.67 (writing at human speed), adds page_storm; after jam_s it regrows the ribbon",
+   "unbound": "the spine cracked: adds spine_slam (never on a wizard on the bridge while an earth page is up); three page frames at once, always two safe lanes",
    "tumble": "after a knockdown-tier push: down_s, then getup"
   },
   "target": "the wizard holding a charged fire orb (the threat to its ribbon), else the one on the ground nearest the strip's best lane, else the nearest; ties by the seeded RNG",
@@ -1844,6 +2065,14 @@
      "all"
     ]
    }
+  },
+  "hold_rule": {
+   "text": "it holds no one; the shared rule applies to any future hold",
+   "grace_s": {
+    "value": 0.6,
+    "doc": "הבסטיארי הקסום: הכרך הפתוח: התכנון המפורט (docs/bestiary/open_tome.md section 5)",
+    "impl": true
+   }
   }
  },
  "modes": {
@@ -1954,29 +2183,126 @@
   }
  },
  "vfx": {
-  "glyph_write": "the glyph's line written on the left page in the school colour at human speed, readable at 12 m: the glyph fills the page, 2.8 m tall = 136 px at 12 m, the 15% of screen height CLAUDE.md asks of a foe's glyph",
-  "page_light": "light pouring from the right page to the floor and the strip filling in its school colour",
-  "next_page": "on hard, the next page's edge colour peeks out 1 s before the turn",
-  "leaf_glint": "a line of light along the lifting leaf's edge (the cut's tell)",
-  "ribbon_burn": "a burn front along the ribbon, embers and a curl of smoke",
-  "jammed": "the stuck leaf catching and the spine's brass bands glinting (the target)",
-  "pages": "torn pages fluttering as light pieces; in unbound, pages circling it"
+  "glyph_write": {
+   "anticipation": "an unseen pen writes the glyph on the left page in the school colour at human speed, ink glowing as it lands, 2.8 m tall (136 px at 12 m)",
+   "release": "the written glyph flashes and the Bolt leaves the page's centre",
+   "impact": "the page kicks back 0.1 rad, a puff of paper dust",
+   "dissipation": "the glyph fades to print",
+   "layers": [
+    "glowing ink line",
+    "the page's printed lines under it",
+    "paper dust",
+    "school light"
+   ]
+  },
+  "page_sigil": {
+   "anticipation": "light pours from the right page to the floor; a page-frame border writes itself in micro-script around a 6.8 x 2.4 m strip, then the page's glyph carves itself into the floor in voxel relief (0.8 s, carved lines glowing in the school colour)",
+   "release": "crescendo: earth - the frame rises 0.5 m as a bridge and stone spikes heave up around it in a ripple; fire - lava wells up through the carved lines and spreads; water - water floods out of the lines over the strip",
+   "impact": "spikes strike feet from below / lava ignites boots and robe hems / water slows and soaks",
+   "dissipation": "for 6 s the carved glyph stays as a scar: cooled stone, a crust of black lava, a wet stain drying from the edges",
+   "layers": [
+    "micro-script border",
+    "carved voxel relief",
+    "school matter (stone, lava, water)",
+    "school light in the lines",
+    "a scar"
+   ]
+  },
+  "next_page": {
+   "anticipation": "on hard, the next page's edge colour peeks out 1 s before the turn",
+   "release": "-",
+   "impact": "-",
+   "dissipation": "-",
+   "layers": [
+    "page edge",
+    "school colour",
+    "the riffle"
+   ]
+  },
+  "leaf_glint": {
+   "anticipation": "the leaf's corner lifts 0.5 s and a line of light runs along its edge",
+   "release": "the leaf sweeps over",
+   "impact": "cloth slits, paper flecks",
+   "dissipation": "the leaf settles on the far block",
+   "layers": [
+    "paper leaf",
+    "edge light",
+    "paper flecks"
+   ]
+  },
+  "ribbon_burn": {
+   "anticipation": "-",
+   "release": "fire catches the ribbon",
+   "impact": "a burn front runs along it, embers fall, smoke curls",
+   "dissipation": "a charred stub; ash on the floor",
+   "layers": [
+    "silk ribbon",
+    "burn front",
+    "embers",
+    "smoke"
+   ]
+  },
+  "protect": {
+   "anticipation": "it begins to close",
+   "release": "the page blocks pinch the ribbon and reel it into the gutter",
+   "impact": "-",
+   "dissipation": "a 0.3 m tip shows at 2.3 m",
+   "layers": [
+    "covers",
+    "page blocks",
+    "the ribbon"
+   ]
+  },
+  "jammed": {
+   "anticipation": "the stuck leaf catches and trembles (3 Hz)",
+   "release": "-",
+   "impact": "-",
+   "dissipation": "-",
+   "layers": [
+    "the stuck leaf",
+    "brass bands glinting (the target)",
+    "straining leather"
+   ]
+  },
+  "slam": {
+   "anticipation": "its spine-line shadow sharpens as it tilts, the ribbon hanging into it",
+   "release": "it drops spine-first",
+   "impact": "a crater, a burst of loose pages, real rubble",
+   "dissipation": "it lies splayed, pages fluttering down",
+   "layers": [
+    "shadow",
+    "falling book",
+    "rubble",
+    "loose pages"
+   ]
+  },
+  "hit_reaction": {
+   "anticipation": "-",
+   "release": "the struck cover snaps half shut and back",
+   "impact": "pages riffle out away from the hit, torn pages fly, leather scrapes to oak",
+   "dissipation": "torn pages drift down and sleep",
+   "layers": [
+    "leather and oak",
+    "page layers",
+    "torn pages"
+   ]
+  }
  },
  "tests": [
   {
    "suite": "tests/data/test_bestiary_bosses_a.gd (pure)",
    "name": "test_files_and_numbers",
-   "check": "parses, no bare numbers, 28 schools and 8 forms, telegraphs >= 0.3 s on all tiers, push tiers recomputed from J, parts add up to the mass, palette Delta E >= 10"
+   "check": "parses, no bare numbers, 28 schools and 8 forms, telegraphs >= 0.3 s on all tiers, push tiers recomputed from J, parts add up to the mass, palette Delta E >= 10; round 2: aim lock on every aimed attack, enrage never shortens a telegraph, rig kp in rig units, contact caps, wear reachable under the guard, poise lines by the tier, glow entries >= 20, framing, signatures unique"
   },
   {
    "suite": "test_open_tome (gate, to build)",
    "name": "test_page_cycle_and_strip",
-   "check": "normal: pages come earth, fire, water; each strip is 6.8 x 2.4 m under the target, lasts 2.1 s; a wizard above 2.1 m is untouched"
+   "check": "normal: pages come earth, fire, water; each frame is 6.8 x 2.4 m under the target and lasts 2.1 s; the earth spike field reaches 8 m from the target; a wizard above 2.1 m is untouched"
   },
   {
    "suite": "test_open_tome",
    "name": "test_glyph_written_at_human_speed",
-   "check": "the page glyph's writing takes >= the glyph's drawn duration at 1.0x and the cast is a CastEvent of the page school"
+   "check": "the page glyph's writing takes >= the glyph's drawn duration at 1.0x and the cast is a CastEvent of the page school; also jammed and enraged (only the interval and the echo change)"
   },
   {
    "suite": "test_open_tome",
@@ -1985,8 +2311,8 @@
   },
   {
    "suite": "test_open_tome",
-   "name": "test_protect_turn",
-   "check": "a charged fire orb aimed at the ribbon makes it turn the spine away after read_delay_s + 0.6 s; while writing it does not turn"
+   "name": "test_protect_fold",
+   "check": "a charged fire orb aimed at the ribbon makes it close after read_delay_s + 0.6 s: the ribbon's tip rises to 2.3 m; while writing it does not close; a telekinesis grip on the ribbon stops the fold"
   },
   {
    "suite": "test_open_tome",
@@ -2002,6 +2328,46 @@
    "suite": "test_open_tome",
    "name": "test_deterministic",
    "check": "two runs with the same seed give the same page order (hard), strips and targets"
+  },
+  {
+   "suite": "test_open_tome",
+   "name": "test_enrage_echo",
+   "check": "enraged, the leaf lift is still 0.5 s (0.45 on hard) and a second cast of the glyph follows the first by 0.6 s with its lines pulsing"
+  },
+  {
+   "suite": "test_open_tome",
+   "name": "test_unbound_safe_lanes",
+   "check": "in unbound at least two lanes stay free of damage (the bridge and the open floor) and spine_slam never targets a wizard on the bridge while an earth page is up"
+  },
+  {
+   "suite": "test_open_tome",
+   "name": "test_anticipation_speeds",
+   "check": "the covers' cock turns slower than their clap and never past 3 rad/s; the clap takes 0.9-1.0 s"
+  },
+  {
+   "suite": "test_open_tome",
+   "name": "test_poise",
+   "check": "a medium bolt never interrupts the writing; a great charged earth bolt does; a second within 3 s does not"
+  },
+  {
+   "suite": "test_open_tome",
+   "name": "test_reacts_to_every_school",
+   "check": "each of the 28 schools' Bolts on a cover produces within 0.1 s a push, voxel loss, a cover flinch, a creak and its status visual"
+  },
+  {
+   "suite": "test_open_tome",
+   "name": "test_framing",
+   "check": "every camera anchor of section 6 projects inside the frame (3 degree margin) at the listed distances"
+  },
+  {
+   "suite": "test_open_tome",
+   "name": "test_open_tome_pacing",
+   "check": "20 seeded bot fights per tier: the median length is inside pacing.target_s"
+  },
+  {
+   "suite": "test_open_tome",
+   "name": "test_lookdev_de_rendered",
+   "check": "on a rendered frame (bloom on) the pages keep Delta E >= 20 from the Ward"
   }
  ],
  "shots": [
@@ -2015,11 +2381,11 @@
   },
   {
    "id": "tome_floor_pages",
-   "shows": "the three floors: the bridge with stones raining beside it, the lava strip, the flood; a levitating wizard above them"
+   "shows": "the three floor sigils from 12 m and top-down: the border writing itself, the glyph carving, the crescendo (the bridge and spikes, lava welling through the lines, water flooding out), the scar; a levitating wizard above"
   },
   {
    "id": "tome_ribbon_burn",
-   "shows": "telekinesis gripping the ribbon, a fire Bolt, the burn front, the jam (the leaf catching)"
+   "shows": "a fire orb read: the book closing on the ribbon; telekinesis holding the ribbon out; a fire Bolt, the burn front, the jam"
   },
   {
    "id": "tome_clap_wall",
@@ -2028,6 +2394,811 @@
   {
    "id": "tome_death",
    "shows": "the last earth Bolt on the spine: the binding bursts and the pages drift down, ink fading"
+  },
+  {
+   "id": "tome_telegraphs_12m",
+   "shows": "every attack's telegraph from the real 12 m duel camera at the AI's spacing, in colour, greyscale and the three colour-blind modes"
+  },
+  {
+   "id": "tome_hit_reactions",
+   "shows": "fire, water, earth, ice and lightning Bolts on a cover: the push, the cover's flinch, torn pages, lodged stone, status"
+  }
+ ],
+ "geometry": {
+  "book_height_m": {
+   "value": 6.0,
+   "doc": "הבסטיארי הקסום: הכרך הפתוח: התכנון המפורט (docs/bestiary/open_tome.md section 2)",
+   "impl": true
+  },
+  "ribbon_out_m": {
+   "value": 2.0,
+   "doc": "הבסטיארי הקסום: הכרך הפתוח: התכנון המפורט (docs/bestiary/open_tome.md section 2): the bookmark's hanging length below the tail edge",
+   "impl": true
+  },
+  "states": {
+   "reading": {
+    "facing": "spread to the target, spine vertical",
+    "spine_centre_m": {
+     "value": 5.6,
+     "doc": "הבסטיארי הקסום: הכרך הפתוח: התכנון המפורט (docs/bestiary/open_tome.md section 2)",
+     "impl": true
+    },
+    "tail_edge_m": {
+     "value": 2.6,
+     "doc": "הבסטיארי הקסום: הכרך הפתוח: התכנון המפורט (docs/bestiary/open_tome.md section 2)",
+     "impl": true
+    },
+    "glyph_m": {
+     "value": [
+      4.2,
+      7.0
+     ],
+     "doc": "הבסטיארי הקסום: הכרך הפתוח: התכנון המפורט (docs/bestiary/open_tome.md section 2): glyph bottom and top on the left page",
+     "impl": true
+    },
+    "ribbon_tip_m": {
+     "value": 0.6,
+     "doc": "הבסטיארי הקסום: הכרך הפתוח: התכנון המפורט (docs/bestiary/open_tome.md section 2)",
+     "impl": true
+    },
+    "covers_rad": {
+     "value": 1.35,
+     "doc": "הבסטיארי הקסום: הכרך הפתוח: התכנון המפורט (docs/bestiary/open_tome.md section 2)",
+     "impl": true
+    }
+   },
+   "writing": {
+    "facing": "spread to the target; it cannot close",
+    "spine_centre_m": {
+     "value": 5.6,
+     "doc": "הבסטיארי הקסום: הכרך הפתוח: התכנון המפורט (docs/bestiary/open_tome.md section 2)",
+     "impl": true
+    },
+    "tail_edge_m": {
+     "value": 2.6,
+     "doc": "הבסטיארי הקסום: הכרך הפתוח: התכנון המפורט (docs/bestiary/open_tome.md section 2)",
+     "impl": true
+    },
+    "glyph_m": {
+     "value": [
+      4.2,
+      7.0
+     ],
+     "doc": "הבסטיארי הקסום: הכרך הפתוח: התכנון המפורט (docs/bestiary/open_tome.md section 2)",
+     "impl": true
+    },
+    "ribbon_tip_m": {
+     "value": 0.6,
+     "doc": "הבסטיארי הקסום: הכרך הפתוח: התכנון המפורט (docs/bestiary/open_tome.md section 2)",
+     "impl": true
+    },
+    "covers_rad": {
+     "value": 1.4,
+     "doc": "הבסטיארי הקסום: הכרך הפתוח: התכנון המפורט (docs/bestiary/open_tome.md section 2)",
+     "impl": true
+    }
+   },
+   "protect": {
+    "facing": "shut, spine to the target",
+    "spine_centre_m": {
+     "value": 5.6,
+     "doc": "הבסטיארי הקסום: הכרך הפתוח: התכנון המפורט (docs/bestiary/open_tome.md section 2)",
+     "impl": true
+    },
+    "tail_edge_m": {
+     "value": 2.6,
+     "doc": "הבסטיארי הקסום: הכרך הפתוח: התכנון המפורט (docs/bestiary/open_tome.md section 2)",
+     "impl": true
+    },
+    "glyph_m": {
+     "value": [
+      0.0,
+      0.0
+     ],
+     "doc": "הבסטיארי הקסום: הכרך הפתוח: התכנון המפורט (docs/bestiary/open_tome.md section 2): none: shut",
+     "impl": true
+    },
+    "ribbon_tip_m": {
+     "value": 2.3,
+     "doc": "הבסטיארי הקסום: הכרך הפתוח: התכנון המפורט (docs/bestiary/open_tome.md section 2): only 0.3 m shows",
+     "impl": true
+    },
+    "covers_rad": {
+     "value": 0.35,
+     "doc": "הבסטיארי הקסום: הכרך הפתוח: התכנון המפורט (docs/bestiary/open_tome.md section 2)",
+     "impl": true
+    }
+   },
+   "clap": {
+    "facing": "tipped 0.25 rad toward the target and sunk 1.2 m",
+    "spine_centre_m": {
+     "value": 4.4,
+     "doc": "הבסטיארי הקסום: הכרך הפתוח: התכנון המפורט (docs/bestiary/open_tome.md section 2)",
+     "impl": true
+    },
+    "tail_edge_m": {
+     "value": 1.4,
+     "doc": "הבסטיארי הקסום: הכרך הפתוח: התכנון המפורט (docs/bestiary/open_tome.md section 2)",
+     "impl": true
+    },
+    "glyph_m": {
+     "value": [
+      0.0,
+      0.0
+     ],
+     "doc": "הבסטיארי הקסום: הכרך הפתוח: התכנון המפורט (docs/bestiary/open_tome.md section 2)",
+     "impl": true
+    },
+    "ribbon_tip_m": {
+     "value": 0.0,
+     "doc": "הבסטיארי הקסום: הכרך הפתוח: התכנון המפורט (docs/bestiary/open_tome.md section 2): it drags on the floor",
+     "impl": true
+    },
+    "covers_rad": {
+     "value": 2.6,
+     "doc": "הבסטיארי הקסום: הכרך הפתוח: התכנון המפורט (docs/bestiary/open_tome.md section 2): to 0 in the clap",
+     "impl": true
+    }
+   },
+   "jammed": {
+    "facing": "spread to the target, straining",
+    "spine_centre_m": {
+     "value": 5.6,
+     "doc": "הבסטיארי הקסום: הכרך הפתוח: התכנון המפורט (docs/bestiary/open_tome.md section 2)",
+     "impl": true
+    },
+    "tail_edge_m": {
+     "value": 2.6,
+     "doc": "הבסטיארי הקסום: הכרך הפתוח: התכנון המפורט (docs/bestiary/open_tome.md section 2)",
+     "impl": true
+    },
+    "glyph_m": {
+     "value": [
+      4.2,
+      7.0
+     ],
+     "doc": "הבסטיארי הקסום: הכרך הפתוח: התכנון המפורט (docs/bestiary/open_tome.md section 2)",
+     "impl": true
+    },
+    "ribbon_tip_m": {
+     "value": 0.0,
+     "doc": "הבסטיארי הקסום: הכרך הפתוח: התכנון המפורט (docs/bestiary/open_tome.md section 2): burnt: none",
+     "impl": true
+    },
+    "covers_rad": {
+     "value": 1.35,
+     "doc": "הבסטיארי הקסום: הכרך הפתוח: התכנון המפורט (docs/bestiary/open_tome.md section 2)",
+     "impl": true
+    }
+   },
+   "slam_raise": {
+    "facing": "spine horizontal and down, pages up, over the target",
+    "spine_centre_m": {
+     "value": 3.2,
+     "doc": "הבסטיארי הקסום: הכרך הפתוח: התכנון המפורט (docs/bestiary/open_tome.md section 2)",
+     "impl": true
+    },
+    "tail_edge_m": {
+     "value": 3.2,
+     "doc": "הבסטיארי הקסום: הכרך הפתוח: התכנון המפורט (docs/bestiary/open_tome.md section 2)",
+     "impl": true
+    },
+    "glyph_m": {
+     "value": [
+      0.0,
+      0.0
+     ],
+     "doc": "הבסטיארי הקסום: הכרך הפתוח: התכנון המפורט (docs/bestiary/open_tome.md section 2)",
+     "impl": true
+    },
+    "ribbon_tip_m": {
+     "value": 1.2,
+     "doc": "הבסטיארי הקסום: הכרך הפתוח: התכנון המפורט (docs/bestiary/open_tome.md section 2): hangs straight down over the target",
+     "impl": true
+    },
+    "covers_rad": {
+     "value": 0.9,
+     "doc": "הבסטיארי הקסום: הכרך הפתוח: התכנון המפורט (docs/bestiary/open_tome.md section 2)",
+     "impl": true
+    }
+   },
+   "slam_splay": {
+    "facing": "lying on its spine, covers flat open",
+    "spine_centre_m": {
+     "value": 0.3,
+     "doc": "הבסטיארי הקסום: הכרך הפתוח: התכנון המפורט (docs/bestiary/open_tome.md section 2)",
+     "impl": true
+    },
+    "tail_edge_m": {
+     "value": 0.3,
+     "doc": "הבסטיארי הקסום: הכרך הפתוח: התכנון המפורט (docs/bestiary/open_tome.md section 2)",
+     "impl": true
+    },
+    "glyph_m": {
+     "value": [
+      0.0,
+      0.0
+     ],
+     "doc": "הבסטיארי הקסום: הכרך הפתוח: התכנון המפורט (docs/bestiary/open_tome.md section 2)",
+     "impl": true
+    },
+    "ribbon_tip_m": {
+     "value": 0.0,
+     "doc": "הבסטיארי הקסום: הכרך הפתוח: התכנון המפורט (docs/bestiary/open_tome.md section 2)",
+     "impl": true
+    },
+    "covers_rad": {
+     "value": 2.7,
+     "doc": "הבסטיארי הקסום: הכרך הפתוח: התכנון המפורט (docs/bestiary/open_tome.md section 2)",
+     "impl": true
+    }
+   }
+  }
+ },
+ "rig": {
+  "note": "round 1 gave the covers kp 3000 / kd 260 (torque style: critique 3). In the rig's units a 240 kg cover-and-page block swings at most 3 rad/s, so the clap takes 0.95 s from wide to shut and reads as two oak boards, not paper; the leaf is light and quick.",
+  "same_as": "data/creatures/joints.json#tuning",
+  "joints": {
+   "cover": {
+    "part": "cover_left",
+    "axis": "hinge",
+    "kp": {
+     "value": 8.0,
+     "doc": "הבסטיארי הקסום: הכרך הפתוח: התכנון המפורט (docs/bestiary/open_tome.md section 2): rig velocity gain, 1/s",
+     "impl": true
+    },
+    "kd": {
+     "value": 0.2,
+     "doc": "הבסטיארי הקסום: הכרך הפתוח: התכנון המפורט (docs/bestiary/open_tome.md section 2): rig rate damping (dimensionless)",
+     "impl": true
+    },
+    "max_speed": {
+     "value": 3.0,
+     "doc": "הבסטיארי הקסום: הכרך הפתוח: התכנון המפורט (docs/bestiary/open_tome.md section 2): rad/s",
+     "impl": true
+    },
+    "accel": {
+     "value": 20.0,
+     "doc": "הבסטיארי הקסום: הכרך הפתוח: התכנון המפורט (docs/bestiary/open_tome.md section 2): rad/s^2 (motor impulse cap = inertia x accel x dt)",
+     "impl": true
+    },
+    "note": "each cover carries its 120 kg page block: 240 kg about the spine"
+   },
+   "leaf": {
+    "part": "turning_leaf",
+    "axis": "hinge",
+    "kp": {
+     "value": 20.0,
+     "doc": "הבסטיארי הקסום: הכרך הפתוח: התכנון המפורט (docs/bestiary/open_tome.md section 2): rig velocity gain, 1/s",
+     "impl": true
+    },
+    "kd": {
+     "value": 0.15,
+     "doc": "הבסטיארי הקסום: הכרך הפתוח: התכנון המפורט (docs/bestiary/open_tome.md section 2): rig rate damping (dimensionless)",
+     "impl": true
+    },
+    "max_speed": {
+     "value": 6.0,
+     "doc": "הבסטיארי הקסום: הכרך הפתוח: התכנון המפורט (docs/bestiary/open_tome.md section 2): rad/s",
+     "impl": true
+    },
+    "accel": {
+     "value": 60.0,
+     "doc": "הבסטיארי הקסום: הכרך הפתוח: התכנון המפורט (docs/bestiary/open_tome.md section 2): rad/s^2 (motor impulse cap = inertia x accel x dt)",
+     "impl": true
+    },
+    "note": "10 kg"
+   },
+   "book.yaw": {
+    "part": "spine",
+    "axis": "root yaw",
+    "kp": {
+     "value": 4.0,
+     "doc": "הבסטיארי הקסום: הכרך הפתוח: התכנון המפורט (docs/bestiary/open_tome.md section 2): rig velocity gain, 1/s",
+     "impl": true
+    },
+    "kd": {
+     "value": 0.3,
+     "doc": "הבסטיארי הקסום: הכרך הפתוח: התכנון המפורט (docs/bestiary/open_tome.md section 2): rig rate damping (dimensionless)",
+     "impl": true
+    },
+    "max_speed": {
+     "value": 1.2,
+     "doc": "הבסטיארי הקסום: הכרך הפתוח: התכנון המפורט (docs/bestiary/open_tome.md section 2): rad/s",
+     "impl": true
+    },
+    "accel": {
+     "value": 2.0,
+     "doc": "הבסטיארי הקסום: הכרך הפתוח: התכנון המפורט (docs/bestiary/open_tome.md section 2): rad/s^2 (motor impulse cap = inertia x accel x dt)",
+     "impl": true
+    },
+    "note": "the hover drive's turn"
+   },
+   "book.pitch": {
+    "part": "spine",
+    "axis": "root tilt",
+    "kp": {
+     "value": 5.0,
+     "doc": "הבסטיארי הקסום: הכרך הפתוח: התכנון המפורט (docs/bestiary/open_tome.md section 2): rig velocity gain, 1/s",
+     "impl": true
+    },
+    "kd": {
+     "value": 0.3,
+     "doc": "הבסטיארי הקסום: הכרך הפתוח: התכנון המפורט (docs/bestiary/open_tome.md section 2): rig rate damping (dimensionless)",
+     "impl": true
+    },
+    "max_speed": {
+     "value": 1.6,
+     "doc": "הבסטיארי הקסום: הכרך הפתוח: התכנון המפורט (docs/bestiary/open_tome.md section 2): rad/s",
+     "impl": true
+    },
+    "accel": {
+     "value": 4.0,
+     "doc": "הבסטיארי הקסום: הכרך הפתוח: התכנון המפורט (docs/bestiary/open_tome.md section 2): rad/s^2 (motor impulse cap = inertia x accel x dt)",
+     "impl": true
+    },
+    "note": "the slam's tilt and the clap's tip"
+   }
+  },
+  "anticipation": {
+   "cover_clap": {
+    "joint": "cover",
+    "windup_rad": {
+     "value": 1.25,
+     "doc": "הבסטיארי הקסום: הכרך הפתוח: התכנון המפורט (docs/bestiary/open_tome.md section 2)",
+     "impl": true
+    },
+    "windup_rad_s": {
+     "value": 1.8,
+     "doc": "הבסטיארי הקסום: הכרך הפתוח: התכנון המפורט (docs/bestiary/open_tome.md section 2): mean angular speed of the cock",
+     "impl": true
+    },
+    "strike_rad": {
+     "value": 2.6,
+     "doc": "הבסטיארי הקסום: הכרך הפתוח: התכנון המפורט (docs/bestiary/open_tome.md section 2)",
+     "impl": true
+    },
+    "strike_rad_s": {
+     "value": 2.75,
+     "doc": "הבסטיארי הקסום: הכרך הפתוח: התכנון המפורט (docs/bestiary/open_tome.md section 2): mean angular speed of the strike",
+     "impl": true
+    }
+   },
+   "leaf_cut": {
+    "joint": "leaf",
+    "windup_rad": {
+     "value": 0.6,
+     "doc": "הבסטיארי הקסום: הכרך הפתוח: התכנון המפורט (docs/bestiary/open_tome.md section 2)",
+     "impl": true
+    },
+    "windup_rad_s": {
+     "value": 1.2,
+     "doc": "הבסטיארי הקסום: הכרך הפתוח: התכנון המפורט (docs/bestiary/open_tome.md section 2): mean angular speed of the cock",
+     "impl": true
+    },
+    "strike_rad": {
+     "value": 2.5,
+     "doc": "הבסטיארי הקסום: הכרך הפתוח: התכנון המפורט (docs/bestiary/open_tome.md section 2)",
+     "impl": true
+    },
+    "strike_rad_s": {
+     "value": 6.0,
+     "doc": "הבסטיארי הקסום: הכרך הפתוח: התכנון המפורט (docs/bestiary/open_tome.md section 2): mean angular speed of the strike",
+     "impl": true
+    }
+   }
+  }
+ },
+ "poise": {
+  "rule": "a medium bolt rocks it (a cover flinches, pages flutter); a great charged earth bolt staggers it (the glyph smears and is lost); two together, or a great earth bolt while it is heavy, knock it down (snapped shut, tumbling).",
+  "examples": [
+   {
+    "spell": "medium fire bolt",
+    "J_Ns": {
+     "value": 31.0,
+     "doc": "הבסטיארי הקסום: הכרך הפתוח: התכנון המפורט (docs/bestiary/open_tome.md section 3)",
+     "impl": true
+    },
+    "school_k": {
+     "value": 1.15,
+     "doc": "הבסטיארי הקסום: הכרך הפתוח: התכנון המפורט (docs/bestiary/open_tome.md section 3)",
+     "impl": true
+    },
+    "coef": {
+     "value": 0.003125,
+     "doc": "הבסטיארי הקסום: הכרך הפתוח: התכנון המפורט (docs/bestiary/open_tome.md section 3): dv per N s of push at this lever",
+     "impl": true
+    },
+    "dv_mps": {
+     "value": 0.111,
+     "doc": "הבסטיארי הקסום: הכרך הפתוח: התכנון המפורט (docs/bestiary/open_tome.md section 3)",
+     "impl": true
+    },
+    "how": "rock: the cover flinches, page edges char"
+   },
+   {
+    "spell": "medium earth bolt",
+    "J_Ns": {
+     "value": 86.9,
+     "doc": "הבסטיארי הקסום: הכרך הפתוח: התכנון המפורט (docs/bestiary/open_tome.md section 3)",
+     "impl": true
+    },
+    "school_k": {
+     "value": 1.45,
+     "doc": "הבסטיארי הקסום: הכרך הפתוח: התכנון המפורט (docs/bestiary/open_tome.md section 3)",
+     "impl": true
+    },
+    "coef": {
+     "value": 0.003125,
+     "doc": "הבסטיארי הקסום: הכרך הפתוח: התכנון המפורט (docs/bestiary/open_tome.md section 3): dv per N s of push at this lever",
+     "impl": true
+    },
+    "dv_mps": {
+     "value": 0.394,
+     "doc": "הבסטיארי הקסום: הכרך הפתוח: התכנון המפורט (docs/bestiary/open_tome.md section 3)",
+     "impl": true
+    },
+    "how": "rock: a cover snaps half shut and springs back, pages spill"
+   },
+   {
+    "spell": "great charged air bolt",
+    "J_Ns": {
+     "value": 110.4,
+     "doc": "הבסטיארי הקסום: הכרך הפתוח: התכנון המפורט (docs/bestiary/open_tome.md section 3)",
+     "impl": true
+    },
+    "school_k": {
+     "value": 2.5,
+     "doc": "הבסטיארי הקסום: הכרך הפתוח: התכנון המפורט (docs/bestiary/open_tome.md section 3)",
+     "impl": true
+    },
+    "coef": {
+     "value": 0.003125,
+     "doc": "הבסטיארי הקסום: הכרך הפתוח: התכנון המפורט (docs/bestiary/open_tome.md section 3): dv per N s of push at this lever",
+     "impl": true
+    },
+    "dv_mps": {
+     "value": 0.863,
+     "doc": "הבסטיארי הקסום: הכרך הפתוח: התכנון המפורט (docs/bestiary/open_tome.md section 3)",
+     "impl": true
+    },
+    "how": "stagger: it is shoved 1 m and the glyph smears"
+   },
+   {
+    "spell": "great charged earth bolt",
+    "J_Ns": {
+     "value": 386.4,
+     "doc": "הבסטיארי הקסום: הכרך הפתוח: התכנון המפורט (docs/bestiary/open_tome.md section 3)",
+     "impl": true
+    },
+    "school_k": {
+     "value": 1.45,
+     "doc": "הבסטיארי הקסום: הכרך הפתוח: התכנון המפורט (docs/bestiary/open_tome.md section 3)",
+     "impl": true
+    },
+    "coef": {
+     "value": 0.003125,
+     "doc": "הבסטיארי הקסום: הכרך הפתוח: התכנון המפורט (docs/bestiary/open_tome.md section 3): dv per N s of push at this lever",
+     "impl": true
+    },
+    "dv_mps": {
+     "value": 1.751,
+     "doc": "הבסטיארי הקסום: הכרך הפתוח: התכנון המפורט (docs/bestiary/open_tome.md section 3)",
+     "impl": true
+    },
+    "how": "stagger: the glyph being written is lost (once per 3 s)"
+   },
+   {
+    "spell": "two great charged earth bolts in one step",
+    "J_Ns": {
+     "value": 772.8,
+     "doc": "הבסטיארי הקסום: הכרך הפתוח: התכנון המפורט (docs/bestiary/open_tome.md section 3)",
+     "impl": true
+    },
+    "school_k": {
+     "value": 1.45,
+     "doc": "הבסטיארי הקסום: הכרך הפתוח: התכנון המפורט (docs/bestiary/open_tome.md section 3)",
+     "impl": true
+    },
+    "coef": {
+     "value": 0.003125,
+     "doc": "הבסטיארי הקסום: הכרך הפתוח: התכנון המפורט (docs/bestiary/open_tome.md section 3): dv per N s of push at this lever",
+     "impl": true
+    },
+    "dv_mps": {
+     "value": 3.502,
+     "doc": "הבסטיארי הקסום: הכרך הפתוח: התכנון המפורט (docs/bestiary/open_tome.md section 3)",
+     "impl": true
+    },
+    "how": "knockdown: snapped shut, it tumbles 1 m"
+   },
+   {
+    "spell": "large charged Burst 1 m under it",
+    "J_Ns": {
+     "value": 106.7,
+     "doc": "הבסטיארי הקסום: הכרך הפתוח: התכנון המפורט (docs/bestiary/open_tome.md section 3)",
+     "impl": true
+    },
+    "school_k": {
+     "value": 1.15,
+     "doc": "הבסטיארי הקסום: הכרך הפתוח: התכנון המפורט (docs/bestiary/open_tome.md section 3)",
+     "impl": true
+    },
+    "coef": {
+     "value": 0.008468538374717834,
+     "doc": "הבסטיארי הקסום: הכרך הפתוח: התכנון המפורט (docs/bestiary/open_tome.md section 3): dv per N s of push at this lever",
+     "impl": true
+    },
+    "dv_mps": {
+     "value": 1.039,
+     "doc": "הבסטיארי הקסום: הכרך הפתוח: התכנון המפורט (docs/bestiary/open_tome.md section 3)",
+     "impl": true
+    },
+    "how": "stagger: it is thrown up and its pages riffle"
+   }
+  ],
+  "interrupt_cooldown_s": {
+   "value": 3.0,
+   "doc": "הבסטיארי הקסום: הכרך הפתוח: התכנון המפורט (docs/bestiary/open_tome.md section 3): at most one telegraph interrupt per 3 s",
+   "impl": true
+  },
+  "knockdown_cooldown_s": {
+   "value": 8.0,
+   "doc": "הבסטיארי הקסום: הכרך הפתוח: התכנון המפורט (docs/bestiary/open_tome.md section 3): at most one tumble per 8 s",
+   "impl": true
+  },
+  "cooldown_note": "a Wall jamming the clap is a stun by its own rule (1 s) and does not count against the 3 s."
+ },
+ "reaction": {
+  "push": "every spell pushes it on its hover drive by the poise lines (it drifts and settles back) and swings the struck cover; the ribbon swings from every push",
+  "voxels": "torn pages flutter out as light paper pieces; leather scrapes show pale oak; fire curls and chars page edges black then grey ash; water makes the ink run in streaks; frost stiffens pages white; lightning scorches along the brass bands",
+  "lodge": "stones, ice shards, metal shards and blades lodge between the pages and in the oak boards and ride with the cover; water soaks in and drips from the tail",
+  "sever": "the ribbon and the turning leaf come off as section 2 says; covers only at death or by wear",
+  "flinch": "the struck cover snaps toward shut and springs back (0.3 rad per m/s of its share), pages riffle out away from the hit, the book yaws a little off the hit",
+  "cry": "a leather creak and a dry paper rattle scaled by the hit, a crack of the spine on heavy hits (CC0 book foley, L1 crisp); never a voice",
+  "status": "burning: page edges curl and glow, embers fall; soaked: pages bloat and darken, ink streaks; frozen: the turning leaf stiffens white with frost; stunned: sparks crawl the brass; gripped: the ribbon held taut; confused: it riffles to the wrong page; blinded: shadow pools in the gutter; dazzled: the pages flare white; heavy: it sags low",
+  "interrupt": "by the poise rule: a stagger-tier hit loses the glyph being written once per 3 s; inside that time the hit still pushes, chars, tears pages and draws the creak"
+ },
+ "camera": {
+  "pitch_deg": {
+   "value": 4.0,
+   "doc": "הבסטיארי הקסום: הכרך הפתוח: התכנון המפורט (docs/bestiary/open_tome.md section 6): default look pitch while it is the duel target",
+   "impl": true
+  },
+  "rule": "the glyph it writes spans 4.2-7.0 m at 6-9 m, the ribbon's tip hangs at 0.6 m and the floor frames lie ahead: a +4 degree pitch keeps all of them and the wizard's hips in frame.",
+  "anchors": [
+   {
+    "id": "glyph centre (5.6 m) at 6 m",
+    "h_m": {
+     "value": 5.6,
+     "doc": "הבסטיארי הקסום: הכרך הפתוח: התכנון המפורט (docs/bestiary/open_tome.md section 6)",
+     "impl": true
+    },
+    "d_m": {
+     "value": 6.0,
+     "doc": "הבסטיארי הקסום: הכרך הפתוח: התכנון המפורט (docs/bestiary/open_tome.md section 6)",
+     "impl": true
+    }
+   },
+   {
+    "id": "glyph top (7.0 m) at 6 m",
+    "h_m": {
+     "value": 7.0,
+     "doc": "הבסטיארי הקסום: הכרך הפתוח: התכנון המפורט (docs/bestiary/open_tome.md section 6)",
+     "impl": true
+    },
+    "d_m": {
+     "value": 6.0,
+     "doc": "הבסטיארי הקסום: הכרך הפתוח: התכנון המפורט (docs/bestiary/open_tome.md section 6)",
+     "impl": true
+    }
+   },
+   {
+    "id": "ribbon tip (0.6 m) at 6 m",
+    "h_m": {
+     "value": 0.6,
+     "doc": "הבסטיארי הקסום: הכרך הפתוח: התכנון המפורט (docs/bestiary/open_tome.md section 6)",
+     "impl": true
+    },
+    "d_m": {
+     "value": 6.0,
+     "doc": "הבסטיארי הקסום: הכרך הפתוח: התכנון המפורט (docs/bestiary/open_tome.md section 6)",
+     "impl": true
+    }
+   },
+   {
+    "id": "tail edge and ribbon root (2.6 m) at 6 m",
+    "h_m": {
+     "value": 2.6,
+     "doc": "הבסטיארי הקסום: הכרך הפתוח: התכנון המפורט (docs/bestiary/open_tome.md section 6)",
+     "impl": true
+    },
+    "d_m": {
+     "value": 6.0,
+     "doc": "הבסטיארי הקסום: הכרך הפתוח: התכנון המפורט (docs/bestiary/open_tome.md section 6)",
+     "impl": true
+    }
+   },
+   {
+    "id": "the floor frame's middle, 3 m ahead (0 m)",
+    "h_m": {
+     "value": 0.0,
+     "doc": "הבסטיארי הקסום: הכרך הפתוח: התכנון המפורט (docs/bestiary/open_tome.md section 6)",
+     "impl": true
+    },
+    "d_m": {
+     "value": 3.0,
+     "doc": "הבסטיארי הקסום: הכרך הפתוח: התכנון המפורט (docs/bestiary/open_tome.md section 6)",
+     "impl": true
+    }
+   },
+   {
+    "id": "the clap's sunk tail (1.4 m) at 1.5 m",
+    "h_m": {
+     "value": 1.4,
+     "doc": "הבסטיארי הקסום: הכרך הפתוח: התכנון המפורט (docs/bestiary/open_tome.md section 6)",
+     "impl": true
+    },
+    "d_m": {
+     "value": 1.5,
+     "doc": "הבסטיארי הקסום: הכרך הפתוח: התכנון המפורט (docs/bestiary/open_tome.md section 6)",
+     "impl": true
+    }
+   },
+   {
+    "id": "the slam's raised spine (3.2 m) at 1 m",
+    "h_m": {
+     "value": 3.2,
+     "doc": "הבסטיארי הקסום: הכרך הפתוח: התכנון המפורט (docs/bestiary/open_tome.md section 6)",
+     "impl": true
+    },
+    "d_m": {
+     "value": 1.0,
+     "doc": "הבסטיארי הקסום: הכרך הפתוח: התכנון המפורט (docs/bestiary/open_tome.md section 6)",
+     "impl": true
+    }
+   }
+  ]
+ },
+ "pacing": {
+  "target_s": {
+   "trials": {
+    "value": [
+     60,
+     120
+    ],
+    "doc": "הבסטיארי הקסום: הכרך הפתוח: התכנון המפורט (docs/bestiary/open_tome.md section 6)",
+    "impl": true
+   },
+   "easy": {
+    "value": [
+     90,
+     160
+    ],
+    "doc": "הבסטיארי הקסום: הכרך הפתוח: התכנון המפורט (docs/bestiary/open_tome.md section 6)",
+    "impl": true
+   },
+   "normal": {
+    "value": [
+     140,
+     220
+    ],
+    "doc": "הבסטיארי הקסום: הכרך הפתוח: התכנון המפורט (docs/bestiary/open_tome.md section 6)",
+    "impl": true
+   },
+   "hard": {
+    "value": [
+     200,
+     320
+    ],
+    "doc": "הבסטיארי הקסום: הכרך הפתוח: התכנון המפורט (docs/bestiary/open_tome.md section 6)",
+    "impl": true
+   }
+  },
+  "note": "normal: three jams (burn, three solving hits while jammed, 12 s regrow between) inside 140-220 s; enrage at 240 s lies past it. test_open_tome_pacing runs 20 seeded bot fights per tier."
+ },
+ "tells": {
+  "page_sigil": {
+   "attack": "floor_page",
+   "shape": "the page's own glyph carved into the floor in voxel relief inside a 6.8 x 2.4 m page-frame with a micro-script border",
+   "matter": "earth: stone relief that rises as a bridge, spikes around; fire: lava in the carved lines; water: water brimming in them",
+   "motion": "0.8 s build-up (border writes itself, then the glyph carves), crescendo, a scar after",
+   "sound": "a pen's scratch growing into stone grinding / lava hiss / rushing water",
+   "differs_from": "the players' rune sigils (round, per school) and the lecturer's chalk lines"
+  },
+  "leaf_glint": {
+   "attack": "leaf_cut",
+   "shape": "a line of light running along the lifting leaf's edge",
+   "matter": "paper edge, light",
+   "motion": "the leaf's corner lifts 0.5 s",
+   "sound": "a dry paper hiss",
+   "differs_from": "the page storm's riffle"
+  },
+  "clap_shadow": {
+   "attack": "cover_clap",
+   "shape": "the two covers' shadows sliding apart on the floor as they swing wide",
+   "matter": "shadow, paper dust breathed out",
+   "motion": "the book sinks and tips toward you",
+   "sound": "leather stretching",
+   "differs_from": "the slam's single spine-line shadow"
+  },
+  "slam_line": {
+   "attack": "spine_slam",
+   "shape": "a spine-line shadow sharpening on the floor with the ribbon hanging straight down into it",
+   "matter": "shadow, the ribbon",
+   "motion": "it rises and tilts over you",
+   "sound": "a creak of the binding",
+   "differs_from": "the clap's two sliding shadows"
+  },
+  "page_fan": {
+   "attack": "page_storm",
+   "shape": "a fan of pages lifting off a block's edge toward you",
+   "matter": "paper",
+   "motion": "a loud riffle, the fan rising",
+   "sound": "pages rattling",
+   "differs_from": "the leaf glint"
+  }
+ },
+ "critique_r2": [
+  {
+   "id": "3",
+   "finding": "cover kp 3000 / kd 260 in a velocity rig",
+   "answer": "rig units: covers kp 8, max 3 rad/s, accel 20 (the clap takes 0.95 s), leaf 6 rad/s; anticipation speeds listed and tested"
+  },
+  {
+   "id": "4",
+   "finding": "page_storm has no lock",
+   "answer": "every aimed attack has an aim kind; page_storm and page_cast lock 0.35 s; floor_page and spine_slam are committed"
+  },
+  {
+   "id": "5",
+   "finding": "spine slam contact; no splayed pose",
+   "answer": "crush (150, capped: the page blocks give) separate from the 46 N s blast; the clap and leaf contacts are capped with reasons; slam_splay pose added and the slam ends on it"
+  },
+  {
+   "id": "6",
+   "finding": "enrage skips the leaf lift; jammed writes faster; write time fixed; double cast untelegraphed",
+   "answer": "enrage shortens cooldowns only; jammed changes the interval only; writing = max(0.9 s, the glyph's real drawn duration); the second cast is a 0.6 s pulsing echo"
+  },
+  {
+   "id": "7",
+   "finding": "geometry undefined; 'turn away' cannot hide a pendulum; earth page stones vs levitators; unbound funnels everyone onto the bridge",
+   "answer": "a geometry table and front/side/top diagram per state; protect = the book closes on the ribbon (pinched into the gutter); the earth page is a floor effect (spikes from below, 8 m reach); unbound leaves two safe lanes and the slam never targets the bridge"
+  },
+  {
+   "id": "9",
+   "finding": "the atlas's floor pages must be the showcase",
+   "answer": "the floor page is a carved, layered page sigil: micro-script border, the glyph in voxel relief, a 0.8 s build-up, a crescendo per school and a scar"
+  },
+  {
+   "id": "10",
+   "finding": "the glyph at about 6 m may be above the frame",
+   "answer": "boss camera pitch +4; the glyph's top at 7.0 m from 6 m is 21 degrees up, inside the frame"
+  },
+  {
+   "id": "13",
+   "finding": "page 13.9 from the Ward",
+   "answer": "page #c8ac80 (25.5); pages are in the glow list (>= 20) and tested on a rendered frame"
+  },
+  {
+   "id": "14",
+   "finding": "no poise",
+   "answer": "poise lines (tiers now [0.8, 2.0, 4.0] with the school factor counted): medium bolt rock, great earth bolt stagger; 3 s interrupt cooldown"
+  },
+  {
+   "id": "19",
+   "finding": "every spell is physical",
+   "answer": "school texts say what each does to leather and paper (psychic riffles the pages, blood splashes and soaks, earth lodges between pages)"
+  },
+  {
+   "id": "20",
+   "finding": "no pacing",
+   "answer": "target lengths per tier (normal 140-220 s, enrage at 240 s after it) and a seeded bot test"
+  },
+  {
+   "id": "L",
+   "finding": "glide wing-beats like its crane escorts; the clap has no rebound; i18n",
+   "answer": "the glide holds the covers still and rolls; the clap rebounds 0.3 rad; 'Atlas Spine' ships with its 16 translations in the core system's change"
   }
  ]
 }
