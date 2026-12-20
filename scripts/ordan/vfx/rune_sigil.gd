@@ -24,6 +24,7 @@ extends Node3D
 const SHADER := "res://art/shaders/vfx/rune_sigil.gdshader"
 const SHADER_ADD := "res://art/shaders/vfx/rune_sigil_add.gdshader"
 const SCHOOLS := ["fire", "water", "earth", "air", "ice", "telekinesis", "blades"]
+const RUNES := "res://data/runes.json"
 const BAND := 1
 const SCRIPT := 2
 const GEOM := 3
@@ -34,6 +35,7 @@ const CODE_K := 32.0                # a layer code / depth step is stored x 32 i
 const NO_U := 1.0                   # the chase coordinate of a cell no chase runs over
 const PHASES := {"idle": 0, "carve": 1, "wait": 2, "warn": 3, "burst": 4, "scar": 5, "expire": 6, "done": 7}
 
+static var _runes := {}
 static var _models := {}            # "school|size|variant" -> model
 static var _sh: Shader = null
 static var _sh_add: Shader = null
@@ -69,6 +71,7 @@ var eye_dist := 0.0
 var foot := Vector3.ZERO            # the trip foot (local), the warning gathers toward it
 var self_free := false              # once the owner has let go it lives out its scar and frees itself
 var holes: Array = []
+var wait_life := -1.0               # the rune's own wait (s); the breath quickens over its last rune.look.last_s
 var _step := -1
 var _cap := 0
 var _nm := 0
@@ -107,9 +110,19 @@ static func _k(c: Color, k: float) -> Color:
 
 
 ## The trigger radius the sigil's outer cut follows: the rune's own (RuneTrap.radius_of: spell.radius_m.rune x size x the
-## school's radius_scale, DESIGN rule 6).
+## school's radius_scale, DESIGN rule 6). Read from the same data here, so the look never pulls in the game's mechanics
+## (the pure suites have no autoloads); test_ordan_runes checks the two agree.
 static func radius(sc: String, sz: int) -> float:
-	return RuneTrap.radius_of(sc, sz)
+	if _runes.is_empty():
+		var v: Variant = JSON.parse_string(FileAccess.get_file_as_string(RUNES))
+		_runes = v if v is Dictionary else {"runes": {}}
+	var row: Dictionary = (_runes.get("runes", {}) as Dictionary).get(sc, {})
+	return Tuning.f("spell.radius_m.rune") * float(Tuning.arr("spell.size_radius")[clampi(sz, 0, 2)]) * float(row.get("radius_scale", 1.0))
+
+
+## The rune's look numbers (tuning rune.look: the tell's shrink, the last seconds' quickening; look()).
+static func look() -> Dictionary:
+	return Tuning.value("rune.look")
 
 
 # ------------------------------------------------------------------------------------------------ the cell model (cached)
@@ -1403,7 +1416,7 @@ func _process(dt: float) -> void:
 ## Advances the sigil by `dt` seconds seen from `eye` (world): its uniforms every frame, its matter at the step rate.
 func tick(dt: float, eye: Vector3) -> void:
 	clock += dt
-	eye_dist = eye.distance_to(global_position) if is_inside_tree() else eye.length()
+	eye_dist = eye.distance_to(global_position if is_inside_tree() else transform.origin)
 	var F := d("far")
 	far = eye_dist >= float(F.matter_cut_m)
 	var E := d("energy")
@@ -1441,7 +1454,7 @@ func tick(dt: float, eye: Vector3) -> void:
 			mat.set_shader_parameter("energy", float(E.wait) * sk * ck)
 			energy_now = float(E.trigger)
 			# (the whole sigil gathers toward the trip foot: the burst visibly rises from there; rune.look.tell_shrink)
-			var sh := lerpf(1.0, float(RuneTrap.look().tell_shrink), u)
+			var sh := lerpf(1.0, float(look().tell_shrink), u)
 			root.scale = Vector3(sh, 1.0, sh)
 			root.position = foot * (1.0 - sh)
 		"burst":
@@ -1524,8 +1537,8 @@ func _done() -> void:
 func _breath() -> float:
 	var W := RuneFx.dict("rune.wait")
 	var lv := float(W.levels)
-	var L := RuneTrap.look()
-	var life := Tuning.f("spell.duration_s.rune")
+	var L := look()
+	var life := wait_life if wait_life > 0.0 else Tuning.f("spell.duration_s.rune")
 	var last := clampf((wait_t - (life - float(L.last_s))) / maxf(float(L.last_s), 0.001), 0.0, 1.0)
 	var period := VfxData.f("vfx.form.rune.breathe_s") / lerpf(1.0, float(L.last_pulse_k), last)
 	var w := 0.5 + 0.5 * sin(TAU * wait_t / period)

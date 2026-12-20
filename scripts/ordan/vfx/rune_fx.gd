@@ -4,19 +4,20 @@ extends RefCounted
 ## One per SpellFx of form "rune"; SpellFx hands it every 60-fps frame (frame()) and every rendered frame (update()).
 ##   Aim       charge        a ground circle (radius = the trigger radius) with the school glyph faint inside, caster only
 ##   Release   N..N+8        the orb dives from the wand to the point and strikes the floor (a flat pinpoint, the floor's chips)
-##   Carve     N+8..N+20     the school's glyph, as it is drawn (data/glyphs.json templates[0]), carved one voxel cell at a
-##                           time by a white-hot cutter: the floor darkens round the cut, a glowing line runs in it, chips fly
-##   Wait      up to 15 s    the carved glyph at 15% energy, breathing on 8 levels (period 2 s); the school's few motes over
-##                           it (40 voxels, 1 draw, no light: bible 6.11); readable within 8 m, faint beyond
-##   Trigger   T..T+6        a foot inside the radius: the glyph lights from its centre outward (the 0.1 s warning beat)
-##   Burst     T+6           the school's burst UPWARD: fire a pillar of tongues; water a geyser that falls back; earth
-##                           spikes of stone; air an open gust that launches; ice a frost bloom that grips the feet;
-##                           telekinesis a lens that lifts
-##   Aftermath               the carved glyph stays as the school's decal (burned, wet, cracked, swept, frosted, crushed)
-##                           for 10 s, beside the school's own impact decal
-## The glyph is a projected decal painted on the cell grid (stepped edges; its textures are cached per school, size and
-## stage, never made per spawn); the burst is two VoxelShapes: SOLID (matter, and energy at full strength) and GLOW
-## (always additive: everything that fades, so a fading cube goes to nothing, never to a dark cube, C1/C4).
+##   Carve     N+8..N+20     the school's sigil (RuneSigil, docs/style/rune_sigils.md) is cut into the floor by a white-hot
+##                           cutter: focal glyph first, then the school's geometry, then the outer band and its script;
+##                           the cut is stepped voxel relief (2-3 cells deep) with an emissive inlay; chips fly
+##   Wait      up to 15 s    the carved sigil breathing on 8 levels (period 2 s), its school's idle motion and raised matter
+##                           (the sigil's budget: rune.sigil.budget, no light); full within 8 m, faint beyond, never hidden
+##   Trigger   T..T+6        a foot inside the radius: the sigil lights from its centre outward, gathering toward the foot
+##   Burst     T+6           the seal breaks (the script ring lifts and turns, the raised matter flies), and the school's
+##                           burst rises UPWARD: fire a pillar of tongues; water a geyser that falls back; earth spikes of
+##                           stone; air an open gust that launches; ice a frost bloom that grips the feet; telekinesis a lens
+##   Aftermath               the sigil stays as the school's scar (burned, wet, cracked, swept, frosted, crushed) for 10 s,
+##                           beside the school's own impact decal
+## The sigil's textures and relief are built once per school, size and variant (RuneSigil.model, cached); the old decal
+## painter (texture/paint) stays for the lab's before/after. The burst is two VoxelShapes: SOLID (matter, and energy at full
+## strength) and GLOW (always additive: everything that fades, so a fading cube goes to nothing, never to a dark cube, C1/C4).
 ## Deterministic: every random pick is a hash of (seed, index, step). Local frame: origin the floor under the rune, Y up,
 ## -Z the caster's flat aim (the glyph's top points away from him, so he reads it upright).
 ## Every number: data/vfx_rune.json ("rune.*"), the shared ones from data/vfx.json and data/tuning.json.
@@ -26,9 +27,9 @@ const DATA := "res://data/vfx_rune.json"
 const SCHOOLS := ["fire", "water", "earth", "air", "ice", "telekinesis"]
 const MAGISTER_CAM := "res://scripts/ordan/magister_cam.gd"
 # TODO(blades): the Blades school is not in the toolkit on this base (no school data, palette, glyph or bolt yet), so it
-# has no rune. When it lands: its glyph from data/glyphs.json, a "blades" line colour, and a burst of edge-lit blades
-# that scythe up out of the cut in a ring (thin S-voxel slats, no light) and fall flat; a draw branch, rune.blades, its
-# recipes and a row in the lab.
+# has no RuneFx burst; its SIGIL is built by RuneTrap itself (RuneSigil "blades": slot ring, steel slats, razor script).
+# When the toolkit lands: a burst of edge-lit blades that scythe up out of the cut in a ring (thin S-voxel slats, no
+# light) and fall flat; a draw branch, rune.blades, its recipes and a row in the lab.
 
 static var _table: Dictionary = {}
 static var _tex := {}              # "school|size|kind" -> [albedo, emission] ImageTexture (painted once)
@@ -57,20 +58,21 @@ var chips: VoxelShape = null       # the carve's and the strike's chips (rune.ch
 var _chips: Array = []             # [{f: spawn frame, p: Vector3 local, v: Vector3 local m/s, c: Color}]
 var solid: VoxelShape = null
 var glow: VoxelShape = null
-var decal: Decal = null
+var sigil: RuneSigil = null        # the carved floor sigil (docs/style/rune_sigils.md): relief, inlay, matter, scar
 var lens: FxDistort = null
 var light := -1
 var light_e := 0.0
 var grips: Array = []              # ice: indices into the feet the burst caught
 var feet_fn: Callable              # -> Array[Vector3]: the feet that can trip it (P3-2 wires the wizards'; the lab its dummy's)
-var stage := ""                    # the decal's texture stage
-var handed := false                # the decal belongs to the pool now
+var stage := ""                    # the sigil's beat: carve:<frame>, wait, trig:<frame>, after, groove
+var handed := false                # the sigil lives out its scar (or groove) on its own now
 var peak := {}                     # phase -> {cubes, voxels, draws, lights, decals, emissive_m2}
 var _dive_from := Vector3.ZERO
 var _seed := 0
 var _key := ""
 var _shatter_spawned := false
 var _drop_spawned := false
+var _trip_at: Variant = null       # the foot that tripped it (world), the warning gathers toward it
 
 
 func _init(owner: SpellFx) -> void:
@@ -655,17 +657,14 @@ func _strike() -> void:
 	if light > 0:
 		fx.director.lights.set_energy(light, float(li.energy) * fx.light_k * float(dict("rune.head").light_k))
 	fx.director.feel.impact_near(int(st.trauma_class), fx.director.eye_pos().distance_to(C))
-	decal = Decal.new()
-	decal.name = "RuneGlyph"
-	decal.size = Vector3(float(P.decal_m), f("rune.decal_depth_m") * 2.0, float(P.decal_m))
-	decal.albedo_mix = 1.0
-	decal.upper_fade = 0.2
-	decal.lower_fade = 0.2
-	decal.normal_fade = 0.5
-	decal.cull_mask = 1
-	decal.transform = Transform3D(basis, C)
-	fx.director.decals.add_child(decal)
-	_set_stage("carve:0", float(dict("rune.emission").fresh))
+	# (the sigil lives under the decal pool's node, as the glyph decal did: it outlasts the effect by its scar)
+	sigil = RuneSigil.new()
+	sigil.setup(school, fx.size, _seed, -1.0, fx.variant == "perfect", fx.charge, fx.director.low_graphics)
+	sigil.wait_life = float(expire_f - carved_f) / FPS
+	sigil.transform = Transform3D(basis, C)
+	fx.director.decals.add_child(sigil)
+	sigil.start_carve()
+	_set_stage("carve:0")
 	head = VoxelShape.new()
 	head.name = "RuneCutter"
 	fx.add_child(head)
@@ -683,13 +682,15 @@ func _carved() -> void:
 	if light > 0:
 		fx.director.lights.release(light)
 		light = -1
-	_emit("rune.recipe.%s.wait" % school, "rune_wait", Vector3(0, 0.01, 0), 1.0, "rune_wait", true)
-	_set_stage("wait", float(dict("rune.emission").line))
+	# (the waiting motes are the sigil's own school matter now: rune_sigils.md 3.2; the recipe stays for the lab)
+	_set_stage("wait")
 
 
-## Nobody stepped on it: its line fades out (an energy fade over 1 s) and the empty groove is left to the decal pool.
+## Nobody stepped on it: its line fades out (an energy fade over 1 s) and the empty groove is left on the floor.
 func _expire() -> void:
 	expired = true
+	if sigil != null and not handed:
+		sigil.expire()
 	fx._beat("expire")
 	fx._stop_follow("rune_wait")
 	after_f = fx.f
@@ -704,6 +705,10 @@ func _trigger() -> void:
 	fx._stop_follow("rune_wait")
 	_emit("rune.recipe.trigger", "rune_trigger", Vector3(0, 0.03, 0), 1.0, "")
 	fx._cue("rune_trigger", C)
+	if sigil != null and not handed:
+		var at: Vector3 = _trip_at if _trip_at != null else C
+		sigil.trip(basis.inverse() * (at - C))
+	_set_stage("trig:0")
 	var li: Dictionary = VfxData.school(school, "light")
 	light_e = float(li.energy) * fx.light_k * float(dict("rune.burst_light").k)
 	light = fx.director.lights.request("travel", fx.pal.color(school, "light"), light_e * float(dict("rune.trigger").light_k), float(li.range),
@@ -756,9 +761,11 @@ func _burst() -> void:
 			if Vector2(q.x - C.x, q.z - C.z).length() <= float(P.R):
 				grips.append(i)
 		life_f = burst_life(school, P, not grips.is_empty())
-	# the decal: the glyph becomes what the school left in it; the pool keeps it its 10 s and fades it (bible 4.5)
-	_set_stage("after", 1.0)
-	_hand_decal(f("rune.aftermath_s"), float((dict("rune.aftermath_glow_s") as Dictionary).get(school, 0.0)))
+	# the sigil: its seal breaks (the crescendo), then it is what the school left in it, its 10 s (bible 4.5)
+	if sigil != null and not handed:
+		sigil.burst(f("rune.aftermath_s"), float((dict("rune.aftermath_glow_s") as Dictionary).get(school, 0.0)))
+	_set_stage("after")
+	_hand_sigil()
 	var dk: Dictionary = VfxData.dict("vfx.decal.kinds")
 	var kind := String(VfxData.school(school, "decal"))
 	fx.director.decals.place(kind, C, Vector3.UP, float(P.R) * 2.0 / float((dk.get(kind, {"size_m": 1.0}) as Dictionary).size_m), fx.id)
@@ -807,28 +814,24 @@ func dispose() -> void:
 	if light > 0 and is_instance_valid(fx.director):
 		fx.director.lights.release(light)
 		light = -1
-	if decal != null and not handed and is_instance_valid(decal):
-		SpellFx._free(decal)
-		decal = null
+	if sigil != null and not handed and is_instance_valid(sigil):
+		if expired or burst_f >= 0:
+			_hand_sigil()   # (its scar or its cold groove outlives the effect)
+		else:
+			SpellFx._free(sigil)
+		sigil = null
 
 
-func _hand_decal(life_s: float, glow_s: float) -> void:
-	if decal == null or handed:
+## The effect lets the sigil go: it lives out its scar (or groove) and frees itself (RuneSigil.release).
+func _hand_sigil() -> void:
+	if sigil == null or handed:
 		return
 	handed = true
-	fx.director.decals.live.append({"node": decal, "kind": "rune_" + school, "t": 0.0, "life": life_s, "glow_s": glow_s, "evict": -1.0})
-	decal.emission_energy = 2.0 if glow_s > 0.0 else 0.0
+	sigil.release()
 
 
-func _set_stage(kind: String, energy: float) -> void:
-	if decal == null:
-		return
-	if kind != stage:
-		stage = kind
-		var tx := texture(school, fx.size, kind)
-		decal.texture_albedo = tx[0]
-		decal.texture_emission = tx[1]
-	decal.emission_energy = energy
+func _set_stage(kind: String) -> void:
+	stage = kind
 
 
 ## How long a school's burst plays (frames) before only the decal and the tails are left.
@@ -899,11 +902,12 @@ func update(eye: Vector3, dt: float) -> void:
 		if cc.is_empty() and ff > float(carved_f):
 			SpellFx._free(chips)
 			chips = null
-	if decal != null and not handed:
-		_update_glyph(ff, eye)
+	if sigil != null and not handed:
+		_update_glyph(ff, eye, dt)
 	if trig_f < 0 and not expired and fx.f >= carved_f and feet_fn.is_valid():
 		for q: Vector3 in feet_fn.call():
 			if Vector2(q.x - C.x, q.z - C.z).length() <= float(P.R):
+				_trip_at = q
 				trip()
 				break
 	if trig_f > 0 and burst_f < 0 and light > 0:
@@ -947,7 +951,7 @@ func _update_carve(ff: float, step: int) -> void:
 	if light > 0:
 		fx.director.lights.move(light, at + Vector3.UP * float(dict("rune.light_up").carve_m))
 	var s_k := clampi(int(floorf(ff - float(strike_f))), 0, int(P.carve) - 1)
-	_set_stage("carve:%d" % s_k, float(dict("rune.emission").fresh) * float((dict("rune.emission") as Dictionary).get(school, 1.0)) * fx.dim)
+	_set_stage("carve:%d" % s_k)
 
 
 ## The chips (rune.chips; critic fix: their heap buried the waiting glyph): one every `every` cells, thrown as the cutter
@@ -1009,32 +1013,17 @@ static func chip_cubes(list: Array, ff: float, p: Dictionary) -> Array:
 	return out
 
 
-## The waiting glyph breathes (8 levels, 2 s) at 15% energy, full within 8 m of the eye and faint beyond; the trigger's
-## front runs out from the centre; an expired rune's line fades over 1 s.
-func _update_glyph(ff: float, eye: Vector3) -> void:
-	var em: Dictionary = dict("rune.emission")
-	var sk := float(em.get(school, 1.0))
+## The sigil, every rendered frame (it breathes on 8 levels, reads full within 8 m and faint beyond, never hidden; the
+## trigger's front runs out from its centre; an expired rune's inlay goes out over 1 s and its groove is left).
+func _update_glyph(ff: float, eye: Vector3, dt: float) -> void:
+	sigil.dim = fx.dim
+	sigil.tick(dt, eye)
 	if trig_f > 0:
-		var s := clampi(int(floorf(ff - float(trig_f))), 0, int(P.trigger) - 1)
-		_set_stage("trig:%d" % s, float(em.trigger) * sk * fx.dim)
+		_set_stage("trig:%d" % clampi(int(floorf(ff - float(trig_f))), 0, int(P.trigger) - 1))
 		return
-	if ff < float(carved_f):
-		return
-	var wt := dict("rune.wait")
-	var lv := float(wt.levels)
-	var w := 0.5 + 0.5 * sin(TAU * (ff - float(carved_f)) / FPS / VfxData.f("vfx.form.rune.breathe_s"))
-	var b := lerpf(float(wt.low), float(wt.high), floorf(w * (lv - 1.0) + 0.5) / (lv - 1.0))
-	var dist := eye.distance_to(C)
-	var near := clampf((dist - float(wt.near_m)) / maxf(float(wt.far_m) - float(wt.near_m), 0.01), 0.0, 1.0)
-	var e := float(em.line) * sk * VfxData.f("vfx.form.rune.wait_energy") * b * lerpf(1.0, float(wt.far_k), near)
-	if expired:
-		var u := clampf((ff - float(after_f)) / float(dict("rune.expire").fade_frames), 0.0, 1.0)
-		e *= (1.0 - u) * (1.0 - u)
-		if u >= 1.0:
-			_set_stage("groove", 0.0)
-			_hand_decal(float(dict("rune.expire").groove_s), 0.0)
-			return
-	_set_stage("wait", e * fx.dim)
+	if expired and ff - float(after_f) >= float(dict("rune.expire").fade_frames):
+		_set_stage("groove")
+		_hand_sigil()
 
 
 func _update_burst(ff: float, step: int, dt: float) -> void:
@@ -1161,16 +1150,22 @@ func _measure(ph: String) -> void:
 			draws += 1
 	if lens != null:
 		draws += 1
+	var sg := sigil != null and is_instance_valid(sigil) and not handed
+	if sg and ph in ["carve", "wait"]:
+		# (the sigil: its plate, its raised matter and its motes; rune_sigils.md 2.5)
+		cubes += sigil.voxels()
+		voxels += sigil.voxels()
+		draws += sigil.draws()
 	if ph == "carve":
 		em = float(cells.size()) * float(P.cell) * float(P.cell)
-	if ph == "wait":
-		# (the waiting glyph is the decal: its emissive area is the line's cells, at the wait's 15% energy)
-		em = float(cells.size()) * float(P.cell) * float(P.cell) * VfxData.f("vfx.form.rune.wait_energy")
+	if ph == "wait" and sg:
+		# (the waiting sigil's emissive area: its lit cells at their energy, against the old glyph's 15% measure)
+		em = sigil.emissive_m2()
 	var lights := 1 if light > 0 and fx.director.lights.alive(light) else 0
-	var decals := 1 if decal != null and not handed else 0
+	var decals := 0
 	if ph == "after":
-		# (the aftermath is two pooled decals: the glyph handed over and the school's scorch under it; bible 4.5, 6.10)
-		decals = int(decal != null) + int(after_f > 0)
+		# (the aftermath: the sigil's scar (no decal) and the school's scorch decal under it in the pool; bible 4.5, 6.10)
+		decals = int(after_f > 0)
 	var pk: Dictionary = peak[ph]
 	pk.cubes = maxi(int(pk.cubes), cubes)
 	pk.voxels = maxi(int(pk.voxels), voxels)

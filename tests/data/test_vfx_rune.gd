@@ -112,18 +112,20 @@ func test_wait_breathes_and_reads_near() -> void:
 	var fx := d.play(_opts("fire"))
 	fx.set_meta("rune_wait_s", 4.0)
 	var seen := {}
+	var near_e := 0.0
 	var steps := 0
 	while steps < 260:
 		d.step(DT)
 		steps += 1
-		if fx.rune != null and fx.rune.stage == "wait":
-			seen["%.4f" % fx.rune.decal.emission_energy] = true
+		if fx.rune != null and fx.rune.stage == "wait" and fx.rune.sigil != null and fx.rune.sigil.phase == "wait":
+			seen["%.4f" % fx.rune.sigil.energy_now] = true
+			near_e = maxf(near_e, fx.rune.sigil.energy_now)
 	at_least(seen.size(), 3, "the wait breathes on quantised levels")
 	at_most(seen.size(), 8, "never more than 8 levels")
-	var near_e := fx.rune.decal.emission_energy
 	var em: Dictionary = RuneFx.dict("rune.emission")
 	at_least(float(RuneFx.dict("rune.wait").far_k), 0.1, "faint past 8 m but never hidden at any range (Guy, bible 10.1)")
-	at_most(near_e, float(em.line) * float(em.fire) * VfxData.f("vfx.form.rune.wait_energy") * float(RuneFx.dict("rune.wait").high) + 0.001, "15% energy while it waits")
+	# (the sigil's inlay waits at rune.sigil.energy.wait, breathing up to rune.wait.high of it; rune_sigils.md 3.2)
+	at_most(near_e, float(RuneSigil.d("energy").wait) * float(em.fire) * float(RuneFx.dict("rune.wait").high) + 0.001, "the waiting inlay's energy")
 	_free_director(d)
 
 
@@ -186,8 +188,11 @@ func test_budgets_per_beat() -> void:
 			continue
 		var w: Dictionary = r.peak.wait
 		var b: Dictionary = r.peak.burst
-		at_most(float(w.voxels), 40, "%s: waiting, at most 40 live voxels (bible 6.11)" % sc)
-		at_most(float(w.draws), 1, "%s: waiting, 1 draw call" % sc)
+		# (the sigil's own budget: rune.sigil.budget by size, its plate, matter and energy meshes; rune_sigils.md 2.5)
+		var bg := RuneSigil.d("budget")
+		at_most(float(w.voxels), float((bg.wait_voxels as Array)[1]), "%s: waiting, within the sigil's live voxels" % sc)
+		at_most(float(w.draws), float(bg.tk_draws if sc == "telekinesis" else bg.wait_draws), "%s: waiting, the sigil's draw calls" % sc)
+		check(r.peak.wait.voxels > 0 or sc == "air", "%s: the waiting sigil has raised matter" % sc)
 		eq(int(w.lights), 0, "%s: waiting, no light" % sc)
 		at_most(RuneFx.overdraw_pct(float(w.emissive_m2)), 0.2, "%s: waiting, 0.2%% overdraw" % sc)
 		at_most(float(b.voxels), 600, "%s: the burst within a bolt impact's 600 voxels" % sc)
