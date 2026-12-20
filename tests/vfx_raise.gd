@@ -29,12 +29,30 @@ var _hit := false
 var _caption: Label = null
 var _names := {}
 var _costs: Array = []
+var _still_tip: Variant = null
+
+
+func _tip() -> Vector3:
+	return _still_tip if _still_tip is Vector3 else caster.tip()
 
 
 func _ready() -> void:
 	super._ready()
 	process_priority = 60
 	_rl = RaiseData.dict(LAB)
+	# (the Raise needs no stone wall or wood plank: they go, which spares the loaded machine their memory and draws)
+	var drop: Array = [stone, wood]
+	if scene != "reel":
+		# (the stills never see the caster: his wand tip is held where it is, and his body goes too)
+		var tp: Dictionary = _rl.still_tip
+		_still_tip = Vector3(float(tp.x), float(tp.y), float(_st.caster_z) + float(tp.dz))
+		drop.append(caster)
+	for n: Node in drop:
+		if n != null and is_instance_valid(n):
+			if n is Wizard and Combat.current != null:
+				Combat.current.fighters.erase((n as Wizard).f)
+			n.get_parent().remove_child(n)
+			n.queue_free()
 	video = scene == "reel"
 	moments = _moments()
 	var only := OS.get_environment("ONLY")
@@ -73,7 +91,7 @@ func _make_capture() -> void:
 	var px: Array = _rl.cap_px
 	cap_vp.size = Vector2i(int(px[0]), int(px[1]))
 	cap_vp.render_target_update_mode = SubViewport.UPDATE_DISABLED
-	cap_vp.msaa_3d = Viewport.MSAA_2X
+	cap_vp.msaa_3d = Viewport.MSAA_DISABLED
 	cap_vp.positional_shadow_atlas_size = 2048
 	add_child(cap_vp)
 	cap_cam = Camera3D.new()
@@ -167,9 +185,10 @@ func _play(m: Dictionary) -> void:
 	ms.played = true
 	ms.t_play = t
 	var to := _point()
-	caster.aim_point = to + Vector3.UP * 0.6
+	if _still_tip == null:
+		caster.aim_point = to + Vector3.UP * 0.6
 	var fl := get_node_or_null("Floor")
-	var opts := {"school": m.school, "size": 1, "charge": 1.0, "from": caster.tip(), "to": to, "tip": caster.tip, "view": "caster",
+	var opts := {"school": m.school, "size": 1, "charge": 1.0, "from": _tip(), "to": to, "tip": _tip, "view": "caster",
 		"hold_frames": int(_rl.hold_frames), "reversed": m.reversed, "floor_nodes": [fl] if fl != null else []}
 	var fx := RaiseFx.play(director, opts)
 	ms.fx = fx
