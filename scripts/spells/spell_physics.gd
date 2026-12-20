@@ -31,7 +31,7 @@ var ward_log: Array = []      # {f, cost, push, hp, broken, kind}
 var delayed: Array = []       # the time school's second beats: {t, f, J, way, at, school}
 var media: Array = []         # Wall media (4.3, M3): analytic boxes {kind, school, cast, centre, basis, half, until, stop, flow, flow_dir}
 var crossings: Dictionary = {} # (tests, film) "piece id|medium" -> {cast, school, cls, kind, d, v_in, v_out, deflect_deg, dp, outcome}
-var stats := {"contacts": 0, "energy": 0, "ward": 0, "clash": 0, "react": 0, "arc": 0, "ripple": 0, "echo": 0, "streams": 0, "reflect": 0, "pair_tests": 0}
+var stats := {"contacts": 0, "energy": 0, "ward": 0, "clash": 0, "react": 0, "arc": 0, "ripple": 0, "echo": 0, "streams": 0, "reflect": 0, "pair_tests": 0, "capped": 0}
 var clock := 0.0
 var _n := 0
 
@@ -135,7 +135,31 @@ static func bolt(o: Dictionary) -> SolidPieces.Piece:
 		q["on_contact"] = o.on_contact
 	if mat == "":
 		q["kind"] = String({"plasma": "burn", "electric": "burn", "gust": "push", "field": "push"}.get(cls, "blunt"))
+	cap_bodies(sp)
 	return sp.spawn(q)
+
+
+## The live spell body budget (section 8, spell_physics.bodies_max): before a new body flies, while the duel already has
+## bodies_max live ones, the oldest goes: first a remainder that has already made its contact (a glance, a reflection, an
+## arcane bead: the cosmetic-able ones), else the oldest in flight. It is retired where it is (outcome "capped"), never a blow.
+static func cap_bodies(sp: SolidPieces) -> int:
+	var cap := Tuning.i("spell_physics.bodies_max")
+	var live: Array = sp.pieces.filter(func(q: SolidPieces.Piece) -> bool: return q.clash and q.state == SolidPieces.FLY)
+	var dropped := 0
+	while live.size() >= cap and not live.is_empty():
+		var k := 0
+		for i in live.size():
+			if (live[i] as SolidPieces.Piece).contacts > 0:
+				k = i
+				break
+		var old: SolidPieces.Piece = live[k]
+		live.remove_at(k)
+		old.state = SolidPieces.GONE
+		old.outcome = "capped"
+		dropped += 1
+	if dropped > 0 and on():
+		current.stats.capped += dropped
+	return dropped
 
 
 # ------------------------------------------------------------------------------------------------ the contact (called by SolidPieces)

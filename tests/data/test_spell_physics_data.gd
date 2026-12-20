@@ -10,7 +10,6 @@ const FIELDS := ["schools", "mass_unit", "hardness", "restitution", "friction", 
 ## spell_physics.* keys whose parts are not built yet (spell_physics.md 7, 8, 9): network, perf budgets, beam reflection and
 ## struggle, media wrap. The build report lists them as missing.
 const PENDING := {
-	"bodies_max": "perf budget (9): live energy bodies per scene, test_spell_budget",
 	"cosmetic_max": "perf budget (9): the cosmetic scatter's particle cap per scene (SprayDraw uses draw.particles_max)",
 	"cost_ms_step": "perf budget (9)",
 	"front_rays": "Nova's sector front (6): Nova uses Burst's target rays",

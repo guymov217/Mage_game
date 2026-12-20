@@ -775,9 +775,14 @@ Built on vfx/solid-matter (SolidPieces, SolidDraw, the solid hit path): no secon
   Their momentum is in the grammar; wiring them is the same blast_share / push-spec path when they land.
 - **The moving and turning target cases** of test_spell_through (the law handles u; the suite shoots standing wizards).
 - **Networking** (7): HitEvent and NetMsg fields need the lead's OK (contracts); `net_beam_hz`, `net_quantize` unread.
-- **Perf budget** (8): `test_spell_budget` and the live body caps (`bodies_max`, `live_max_*`, `cosmetic_max`) are not enforced.
+- **Perf budget** (8): only the live body cap is enforced (`bodies_max`: SpellPhysics.cap_bodies retires the oldest body, a remainder
+  that already made its contact first, never as a blow) and `test_spell_budget` counts it and the one apply_hit per wizard per
+  step (HitQueue). The secondary caps (`live_max_*`), the query counts per step and `cosmetic_max` are not enforced yet.
 - **Beam reflection and struggle**, the **counter-glyph deflect** (the counter glyph is not in the game), **wrap_hull_m**:
   test_spell_physics_data names every unread key and fails when one is read and not struck off.
 - **GPU particles**: the scatter is CPU only (SprayDraw).
 
-**Gates:** see the build report: the pure suites (run_suites) and the physics gate (tests/GATE.txt, GATE.min).
+**Gates (20 Dec, 12 runs of 8 suites):** pure suites 166 tests, 0 failed; the physics gate 597 ok, 1 failed:
+test_verify_p3_1's column-on-a-wizard case is order-sensitive (it fails at 0.9 m, head moved 0.142 m, after the suites before
+it in its run of 8, and passes alone; the same at the commit before the budget change). GATE.min 597.
+**Deliverables:** the film (tests/spell_physics_film.gd) and the sheet (SHEET=1, one frame 80 ms after each contact).
