@@ -1,2 +1,0 @@
-2026-12-20T11:31:40  NOTE room over its budget (two steps a frame, the game runs slow): a step costs 9.1 ms of the 8.3 there is
-2026-12-20T11:33:36  NOTE room back within its budget: a step costs 7.2 ms of the 8.3 there is
