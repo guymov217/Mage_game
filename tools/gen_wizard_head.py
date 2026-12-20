@@ -71,7 +71,9 @@ def hexrgb(h):
 # --- the faces --------------------------------------------------------------------------------------------------
 # Each: the skin's shape (skull, face, features), and what grows on it (hair, beard, brows), as distances in fine cells.
 
-EYE = {"adept": (4.9, 2.2), "scholar": (5.1, 2.0), "master": (4.8, 2.4)}
+EYE = {"adept": (4.9, 2.2), "scholar": (5.1, 2.0), "master": (4.8, 2.4), "fair": (4.9, 2.3), "braid": (5.0, 2.2), "crone": (4.8, 2.4)}
+WOMEN = ("fair", "braid", "crone")
+OLD = ("master", "crone")
 
 
 def eyes_and_sockets(u, v, w, d, ex, ey, depth=13.0, ball=(2.6, 1.9, 2.2), sock=(3.1, 2.0, 2.3)):
@@ -213,12 +215,147 @@ def master(u, v, w):
     return {"skin": skin, "hair": hair, "beard": beard, "brows": brows, "ring": ring_c}
 
 
-FACES = {"adept": adept, "scholar": scholar, "master": master}
+# --- the women's faces (docs/style/title_and_maker.md 4.3: three of the eight faces are women's) ----------------
+# The same skull as the adept's (every hat fits every face, spec 4.3); a softer, narrower jaw and chin, no brow
+# ridge, a smaller nose, fuller lips, the brows thin and arched. Their hair falls below the hat's brim (the lead's
+# review: hair never showed under the hat): long at the back and the sides, over the ears, to the shoulders. Hair
+# may hang below the head's box (as a beard does) at the back and the sides; never in front of the throat.
+
+def _woman_skull(u, v, w, jaw=(9.0, 12.6, 9.8), chin=(6.6, 5.6, 7.0), point=(2.3, 1.9, 2.2), cheek=(8.0, 0.8, 8.4)):
+    d = smin(e3(u, v, w, (0, 3.4, -1.2), (12.4, 15.0, 13.6)), e3(u, v, w, (0, -4.0, 0.9), jaw), 6.0)
+    d = smin(d, e3(u, v, w, (0, -10.2, 3.6), chin), 4.0)
+    d = smin(d, e3(u, v, w, (0, -14.2, 7.6), point), 1.8)
+    for sx in (-1, 1):
+        d = smin(d, e3(u, v, w, (sx * cheek[0], cheek[1], cheek[2]), (3.1, 1.9, 2.6)), 2.4)
+    d = smin(d, e3(u, v, w, (0, 5.0, 10.0), (8.8, 1.0, 1.3)), 1.8)
+    return d
+
+
+def _woman_mouth(u, v, w, d, full=1.0):
+    d = smin(d, e3(u, v, w, (0, -8.2, 11.5), (2.9, 0.9 + 0.25 * full, 1.3 + 0.2 * full)), 0.8)
+    d = smin(d, e3(u, v, w, (0, -9.8, 11.2), (2.6, 1.0 + 0.35 * full, 1.3 + 0.25 * full)), 0.8)
+    return d
+
+
+def _small_nose(u, v, w, d, up=0.0, length=1.0):
+    tip_y = -3.3 * length
+    nose = smin(c3(u, v, w, (0, 2.8, 11.0), (0, tip_y, 13.0 + 0.2 * length), 1.0, 0.95),
+                e3(u, v, w, (0, tip_y - 0.5 + up, 13.2), (1.35, 1.15, 1.25)), 0.9)
+    for sx in (-1, 1):
+        nose = smin(nose, e3(u, v, w, (sx * 1.55, tip_y - 0.9, 12.1), (0.9, 0.8, 0.9)), 0.6)
+    return smin(d, nose, 1.0)
+
+
+def _hair_cap(u, v, w, line_front=8.4):
+    """The adept's cap over the crown (so every hat sits on it), its line at the brow with a centre parting."""
+    cap = e3(u, v, w, (0, 3.8, -1.8), (13.5, 15.6, 14.6))
+    line = np.interp(w, [-16.0, -6.0, 2.0, 6.0, 16.0], [-12.0, -12.0, -4.0, line_front, line_front])
+    line = line + 0.9 * np.clip(2.0 - np.abs(u), 0.0, None) * (w > 8.0)
+    return np.maximum(cap, line - v)
+
+
+def _long_back(u, v, w, bottom=-30.0, width=12.6, back=-16.4, top=4.0):
+    """Hair falling from under the crown down the back to `bottom`, a little out from the nape as it falls."""
+    t = np.clip((top - v) / (top - bottom), 0.0, 1.0)
+    zc = back + 4.4 - 1.2 * t
+    wid = width - 1.6 * t * t
+    body = np.maximum(np.abs(u) - wid, np.maximum(np.abs(w - zc) - 4.4, np.maximum(v - top, bottom - v)))
+    return smin(body, e3(u, v, w, (0, 0.5, -3.0), (13.3, 13.0, 13.8)), 2.5)
+
+
+def _side_locks(u, v, w, bottom=-24.0, x=11.9, front=5.0):
+    """Two locks over the ears and down past the jaw beside the neck, framing the face."""
+    d = np.full(np.shape(u), 1e9)
+    for sx in (-1, 1):
+        d = np.minimum(d, c3(u, v, w, (sx * x, 7.0, 1.0), (sx * (x + 0.6), bottom, -1.5), 2.6, 2.0))
+        d = np.minimum(d, c3(u, v, w, (sx * (x - 0.6), 8.0, front), (sx * x, -6.0, front - 2.6), 1.9, 1.7))
+    return d
+
+
+def _arched_brows(u, v, w, ey, thick=0.5):
+    brows = np.full(np.shape(u), 1e9)
+    for sx in (-1, 1):
+        brows = np.minimum(brows, c3(u, v, w, (sx * 2.0, ey + 2.9, 12.0), (sx * 5.2, ey + 3.7, 11.6), thick, thick))
+        brows = np.minimum(brows, c3(u, v, w, (sx * 5.2, ey + 3.7, 11.6), (sx * 8.0, ey + 2.8, 10.2), thick, thick * 0.7))
+    return brows
+
+
+def fair(u, v, w):
+    """A young woman: an oval face, high soft cheekbones, a small straight nose turned a little up, full lips, a
+    small rounded chin. Hair: long and straight, parted in the middle, over the ears and down to the shoulders, the
+    locks in front framing the face."""
+    ex, ey = EYE["fair"]
+    d = _woman_skull(u, v, w)
+    d = eyes_and_sockets(u, v, w, d, ex, ey, ball=(2.7, 2.0, 2.2), sock=(3.2, 2.1, 2.3))
+    d = _small_nose(u, v, w, d, up=0.3, length=0.95)
+    d = _woman_mouth(u, v, w, d, 1.0)
+    d = ears(u, v, w, d, size=(1.3, 3.6, 2.2), x=12.8)
+    hair = np.minimum(_hair_cap(u, v, w), _long_back(u, v, w, bottom=-31.0))
+    hair = np.minimum(hair, _side_locks(u, v, w, bottom=-25.0))
+    return {"skin": d, "hair": hair, "beard": np.full(np.shape(u), 1e9), "brows": _arched_brows(u, v, w, ey, 0.5)}
+
+
+def braid(u, v, w):
+    """A woman in her prime: a broader face with strong cheekbones, a straight nose, a firm chin, a wide mouth.
+    Hair: drawn back from a low brow into rolls over the ears, and one thick braid down the back."""
+    ex, ey = EYE["braid"]
+    d = _woman_skull(u, v, w, jaw=(9.6, 12.8, 10.2), chin=(7.2, 5.8, 7.4), point=(2.6, 2.0, 2.4), cheek=(8.4, 1.0, 8.6))
+    d = eyes_and_sockets(u, v, w, d, ex, ey, ball=(2.6, 1.9, 2.2), sock=(3.1, 2.0, 2.3))
+    d = _small_nose(u, v, w, d, up=0.0, length=1.15)
+    d = _woman_mouth(u, v, w, d, 0.7)
+    d = ears(u, v, w, d, size=(1.3, 3.6, 2.2), x=12.8)
+    hair = _hair_cap(u, v, w, line_front=8.0)
+    for sx in (-1, 1):
+        hair = np.minimum(hair, e3(u, v, w, (sx * 12.6, -1.0, -1.2), (3.0, 5.6, 6.2)))       # the rolls over the ears
+    hair = smin(hair, e3(u, v, w, (0, -3.0, -14.6), (5.2, 5.0, 3.6)), 1.5)                  # gathered at the nape
+    pts = [(0.0, -6.0, -16.0), (0.0, -14.0, -17.0), (0.0, -22.0, -17.6), (0.0, -30.0, -17.8), (0.0, -38.0, -17.6)]
+    rad = [3.4, 3.0, 2.7, 2.3, 1.8]
+    br = np.full(np.shape(u), 1e9)
+    for i in range(len(pts) - 1):
+        br = smin(br, c3(u, v, w, pts[i], pts[i + 1], rad[i], rad[i + 1]), 0.8)
+    hair = np.minimum(hair, br)
+    hair = np.minimum(hair, e3(u, v, w, (0, -41.0, -17.4), (1.6, 3.0, 1.6)))
+    return {"skin": d, "hair": hair, "beard": np.full(np.shape(u), 1e9), "brows": _arched_brows(u, v, w, ey, 0.6),
+            "braid_c": (0.0, -36.0, -17.6)}
+
+
+def crone(u, v, w):
+    """An old woman: a long face, hollows under sharp cheekbones, a long thin nose, thin lips, a pointed chin, the
+    lines of age. Hair: long, thin and grey, loose down the back and over the shoulders, its ends uneven."""
+    ex, ey = EYE["crone"]
+    d = _woman_skull(u, v, w, jaw=(8.8, 13.4, 9.6), chin=(6.6, 6.0, 7.0), point=(2.4, 2.2, 2.4), cheek=(8.2, 0.9, 8.2))
+    for sx in (-1, 1):
+        d = smax(d, -e3(u, v, w, (sx * 8.4, -4.6, 10.8), (2.8, 2.4, 2.2)), 1.6)
+    d = eyes_and_sockets(u, v, w, d, ex, ey, depth=12.8, ball=(2.4, 1.7, 2.0), sock=(3.0, 2.2, 2.5))
+    nose = c3(u, v, w, (0, 3.2, 11.2), (0, -1.0, 14.4), 1.1, 1.2)
+    nose = smin(nose, c3(u, v, w, (0, -1.0, 14.4), (0, -5.0, 14.2), 1.2, 1.0), 1.0)
+    for sx in (-1, 1):
+        nose = smin(nose, e3(u, v, w, (sx * 1.5, -5.0, 12.4), (0.9, 0.8, 0.9)), 0.6)
+    d = smin(d, nose, 1.0)
+    d = _woman_mouth(u, v, w, d, 0.1)
+    d = ears(u, v, w, d, y=-0.2, size=(1.4, 4.2, 2.4), x=12.8)
+    ragged = 2.4 * np.sin(u * 1.3) + 1.6 * np.sin(u * 2.9 + 1.0)
+    hair = np.minimum(_hair_cap(u, v, w, line_front=8.8), _long_back(u, v, w, bottom=-29.0 + ragged, width=12.2))
+    hair = np.minimum(hair, _side_locks(u, v, w, bottom=-22.0, x=12.1, front=3.6))
+    return {"skin": d, "hair": hair, "beard": np.full(np.shape(u), 1e9), "brows": _arched_brows(u, v, w, ey, 0.55)}
+
+
+FACES = {"adept": adept, "scholar": scholar, "master": master, "fair": fair, "braid": braid, "crone": crone}
 LOOK = {
     # skin from the identity; hair, beard, brows, iris; lip tint
     "adept": {"hair": "#2a1f18", "beard": "#2a1f18", "brows": "#241a14", "iris": "#4a5a48"},
     "scholar": {"hair": "#4a3f36", "beard": "#6e665c", "brows": "#3a322b", "iris": "#4b3a2a"},
     "master": {"hair": "#d8d4cc", "beard": "#e2ded6", "brows": "#ece9e2", "iris": "#3c4a52"},
+    # (a woman's hair is her "beard" too below the beard row, FineHead.retint: the same colour, so it moves as one)
+    "fair": {"hair": "#3d2a1c", "beard": "#3d2a1c", "brows": "#2e2016", "iris": "#4b3a2a"},
+    "braid": {"hair": "#6e4428", "beard": "#6e4428", "brows": "#4a2e1c", "iris": "#5e5a3a"},
+    "crone": {"hair": "#a39a8c", "beard": "#a39a8c", "brows": "#8a8276", "iris": "#5a5e62"},
+}
+# The women's own (not identities: a face and a hat each, worn on any frame): the skin each was drawn in, its hat.
+EXTRA = {
+    "fair": {"skin_hex": "#e8c4a8", "hat": {"height": 0.58, "brim": 0.26, "base": 0.125, "bend": 0.17, "droop": 0.0}},
+    "braid": {"skin_hex": "#a57653", "hat": {"height": 0.42, "brim": 0.235, "base": 0.135, "bend": 0.015, "droop": 0.0}},
+    "crone": {"skin_hex": "#c99d7c", "hat": {"height": 0.62, "brim": 0.2, "base": 0.12, "bend": 0.05, "droop": 0.24}},
 }
 
 
@@ -241,10 +378,10 @@ def colours(wid, f, u, v, w, skin_hex, noise):
     put((v > 6.0) & (w > 7.0), skin * 1.04, 0, 0.96 + 0.08 * noise)
     put((v < -3.0) & (np.abs(u) > 6.6) & (w < 9.0) & (w > 0.0), skin * 0.88, 0, 0.96 + 0.08 * noise)
     lip = (np.abs(u) < 2.7) & (w > 10.2) & (v < -7.9) & (v > -10.6)
-    put(lip, skin * np.array([0.93, 0.82, 0.8]), 0)
+    put(lip, skin * (np.array([0.93, 0.82, 0.8]) if wid not in WOMEN else np.array([0.9, 0.68, 0.68])), 0)
     put((np.abs(v + (9.2 if wid != "master" else 9.7)) < 0.4) & (np.abs(u) < 2.4) & (w > 11.0), skin * 0.45, 0)
     for sx in (-1, 1):
-        put((np.abs(u - sx * 1.5) < 0.55) & (np.abs(v + (4.9 if wid == "adept" else 5.6)) < 0.45) & (w > 12.4), skin * 0.7, 0)   # the nostrils
+        put((np.abs(u - sx * 1.5) < 0.55) & (np.abs(v + (4.9 if wid == "adept" else (4.5 if wid in ("fair", "braid") else 5.8) if wid in WOMEN else 5.6)) < 0.45) & (w > 12.4), skin * 0.7, 0)   # the nostrils
         eye = (((u - sx * ex) / 2.3) ** 2 + ((v - ey) / 1.3) ** 2 < 1.0) & (w > 9.0)
         put(eye, (0.8, 0.78, 0.72), 0)
         ix = sx * (ex - 0.25 * sx)
@@ -254,10 +391,14 @@ def colours(wid, f, u, v, w, skin_hex, noise):
         # The lids: the upper a dark line over the eye (its lashes), a fold of shade over it; under it a soft shade.
         put((np.abs(v - (ey + 1.2)) < 0.42) & (np.abs(u - sx * ex) < 2.4) & (w > 9.5) & ~eye, skin * 0.5, 0)
         put((np.abs(v - (ey + 2.1)) < 0.45) & (np.abs(u - sx * ex) < 2.4) & (w > 9.5) & ~eye, skin * 0.8, 0)
-        put((np.abs(v - (ey - 1.6)) < 0.45) & (np.abs(u - sx * ex) < 2.2) & (w > 9.5) & ~eye, skin * (0.7 if wid == "master" else 0.85), 0)
+        put((np.abs(v - (ey - 1.6)) < 0.45) & (np.abs(u - sx * ex) < 2.2) & (w > 9.5) & ~eye, skin * (0.7 if wid in OLD else 0.85), 0)
         # The brows, a band over each eye in their own colour, rising a little to the outside.
         by = ey + 3.1 + (0.5 if wid == "master" else 0.0) + 0.12 * (np.abs(u) - ex)
-        put((np.abs(v - by) < (0.85 if wid == "master" else 0.65)) & (np.abs(u - sx * (ex + 0.3 * sx)) < 3.0) & (w > 9.0), hexrgb(lk["brows"]), 2)
+        if wid in WOMEN:
+            # (arched and thin; the upper lid's lashes a heavier line, a little past the eye's outer corner)
+            by = ey + 3.0 + 0.7 * np.clip(1.0 - ((np.abs(u) - ex) / 3.2) ** 2, 0.0, 1.0)
+            put((np.abs(v - (ey + 1.15)) < 0.55) & (np.abs(u - sx * (ex + 0.4 * sx)) < 2.7) & (w > 9.5) & ~eye, skin * 0.32, 0)
+        put((np.abs(v - by) < (0.85 if wid == "master" else 0.45 if wid in WOMEN else 0.65)) & (np.abs(u - sx * (ex + 0.3 * sx)) < 3.0) & (w > 9.0), hexrgb(lk["brows"]), 2)
     # Depth (the lead's review: faces flat): the eyes set in a soft shade of their sockets, light on the nose's
     # ridge and the cheekbones, shade down the nose's sides and under it, under the lower lip and the cheekbones.
     for sx in (-1, 1):
@@ -269,7 +410,7 @@ def colours(wid, f, u, v, w, skin_hex, noise):
     put((np.abs(u) < 0.9) & (v < 3.0) & (v > -4.0) & (w > 12.0), skin * 1.08, 0)
     put((np.abs(u) < 1.6) & (np.abs(v + 6.4) < 0.5) & (w > 10.5), skin * 0.72, 0)
     put((np.abs(u) < 2.2) & (np.abs(v + 11.3) < 0.45) & (w > 10.0), skin * 0.78, 0)
-    if wid == "master":
+    if wid in OLD:
         # Lines: across the forehead, from the nose's wings down past the mouth, at the eyes' corners.
         for yy in (8.8, 10.6, 12.4):
             put((np.abs(v - yy - 0.02 * u * u * 0.1) < 0.35) & (np.abs(u) < 7.5) & (w > 9.0), skin * 0.72, 0)
@@ -305,6 +446,15 @@ def colours(wid, f, u, v, w, skin_hex, noise):
         put(br & (np.abs(u) < 0.45) & (v < -23.0), bc * 0.74, 2)
         rcen = f["ring"]
         put(beard_m & (np.abs(v - rcen[1]) < 1.3), (0.72, 0.42, 0.2), 4)
+    if wid == "braid":
+        # The braid's plaits down her back: chevrons, a shade in each crossing, a band of the hair's own darker shade.
+        br = hair_m & (v < -6.0) & (w < -12.0) & (np.abs(u) < 4.0)
+        ch = np.floor((v + 0.9 * np.abs(u)) / 2.4) % 2
+        put(br & (ch == 0), hc * 0.8, 2)
+        put(br & (np.abs(v + 36.0) < 1.0), hc * 0.6, 2)
+    if wid in WOMEN:
+        # (the parting down the crown's middle, a dark line; the ends of loose hair a shade lighter)
+        put(hair_m & (np.abs(u) < 0.6) & (v > 4.0) & (w > -6.0), hc * 0.6, 2)
     put(brow_m & ~hair_m, rc, 2, 0.85 + 0.25 * noise)
     return np.clip(col, 0, 1), knd
 
@@ -360,7 +510,9 @@ def head(wid, ident):
     total = lambda fv: np.minimum(np.minimum(fv["skin"], fv["hair"]), np.minimum(fv["beard"], fv["brows"]))
     D = total(f)
     # (Below the head's box only what hangs from his chin: a beard.)
-    D = np.where((V < -HY) & (f["beard"] > f["skin"]), np.maximum(D, 1.0), D)
+    # (A woman's hair too, behind and beside the neck: never in front of the throat.)
+    hangs = f["beard"] if wid not in WOMEN else np.minimum(f["beard"], np.where(W < 3.0, f["hair"], 1e9))
+    D = np.where((V < -HY) & (hangs > f["skin"]), np.maximum(D, 1.0), D)
     occ, surf, ao = _surface(D)
     idx = np.argwhere(surf)
     u, v, w = U[surf], V[surf], W[surf]
@@ -464,7 +616,7 @@ def hat(wid, ident, skin_fn):
 def main(out_dir, which=None):
     ids = json.load(open(IDS))
     for wid in which or ids["order"]:
-        ident = ids["identities"][wid]
+        ident = ids["identities"][wid] if wid in ids["identities"] else EXTRA[wid]
         data, f = head(wid, ident)
         data["hat"] = hat(wid, ident, lambda a, b, c, fn=FACES[wid]: np.minimum(fn(a, b, c)["skin"], fn(a, b, c)["hair"]))
         path = os.path.join(out_dir, "fine_head_wizard_%s.json" % wid)

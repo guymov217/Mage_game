@@ -69,6 +69,7 @@ var panel_x := 0.0
 var row_nodes: Array = []                    # [kind, Control(underline holder), key]
 var buttons: Array = []                      # [id, Button]
 var name_edit: LineEdit
+var name_typed := false                      # the player wrote the name himself here (Randomise keeps it)
 var ask_box: Control
 
 
@@ -160,6 +161,10 @@ func values(key: String) -> Array:
 func set_key(key: String, id: Variant) -> void:
 	var next := look.duplicate(true)
 	next[key] = id
+	# (a generated name follows the face: a woman's face, a woman's name; one the player typed is his own)
+	if key == "face" and not name_typed and LookData.generated_name(String(look.name)) \
+			and LookData.womans_face(String(id)) != LookData.womans_face(String(look.get("face", ""))):
+		next["name"] = LookData.random_name(hash([String(look.name), String(id)]), LookData.womans_face(String(id)))
 	next = LookData.clean(next)
 	if next == look:
 		return
@@ -185,7 +190,11 @@ func randomise() -> void:
 	_push_undo()
 	_rand_n += 1
 	var seed_ := hash([Time.get_ticks_usec(), _rand_n]) if not headless else 7919 * _rand_n + hash(String(look.name))
-	look = LookData.random(seed_, String(look.name))
+	# (a name the player typed is kept; a generated one is drawn anew with the rest of him)
+	var keep := String(look.name) if (name_typed or not LookData.generated_name(String(look.name))) else ""
+	look = LookData.random(seed_, keep)
+	if name_edit != null and is_instance_valid(name_edit):
+		name_edit.text = String(look.name)
 	_rebuild_t = Tuning.f("maker.rebuild_s")
 	_sound("random")
 	_refresh()
@@ -644,6 +653,7 @@ func _commit_name() -> void:
 	if n != String(look.name):
 		_push_undo()
 		look["name"] = n
+		name_typed = true
 	if name_edit.text != n and not name_edit.has_focus():
 		name_edit.text = n
 

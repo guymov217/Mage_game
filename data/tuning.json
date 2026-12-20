@@ -582,7 +582,7 @@
   "cloth.read_min_dist": {"value": 0.25, "impl": true, "doc": "הגוף והבגדים: readability: every cloth-state colour at least this far (RGB) from a wound's reds"},
   "look.brow_darken": {"value": 0.15, "impl": true, "doc": "האקדמיה כתפריט: the brows drawn from the chosen hair colour, this much darker (title_and_maker.md 4.4)"},
   "look.beard_row": {"value": 9.0, "impl": true, "doc": "האקדמיה כתפריט: the fine row of a wizard head under which his hair is his beard (FineHead.retint)"},
-  "look.lining_lip_k": {"value": 0.85, "impl": true, "doc": "האקדמיה כתפריט: the lining swatch at the cloth's lip (title_and_maker.md 4.6)"},
+  "look.lining_lip_k": {"value": 0.7, "impl": true, "doc": "האקדמיה כתפריט: the lining swatch at the cloth's lip (title_and_maker.md 4.6; 0.7 since the lead's review: a sleeve's mouth seen end-on read as a lit ring)"},
   "look.lining_deep_k": {"value": 0.6, "impl": true, "doc": "האקדמיה כתפריט: the lining swatch deep inside a sleeve or a hole (title_and_maker.md 4.6)"},
   "look.boot_sole_k": {"value": 0.6, "impl": true, "doc": "האקדמיה כתפריט: the boots' soles and welts, the leather this much as bright"},
   "title.theme": {"value": "res://art/audio/music/menu.ogg", "impl": true, "doc": "האקדמיה כתפריט: the title's and the hub's main theme (title_and_maker.md 2.6: no theme approved by Guy yet; theme_own.ogg is one value away)"},

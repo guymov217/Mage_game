@@ -882,9 +882,24 @@ What the first build does differently from the sections above, and why. Everythi
   hair, beard and brows, 3 hats (Tall cone, Folded tip, Crooked). Every colour row is as specified (robe 24, trim
   12, lining 8, sash 10, boots 6, skin 10, hair 12, iris 6, wood 6), checked by CIEDE2000 against the 27 schools and
   the Ward. Two swatches moved to pass their own rules: copper trim #9a6a40 (C* 34.3), skin s9 #5a3a2a (clear of the
-  wound red). Waiting for the generator: the 12 frame x cut builds, women's faces (so the Witch preset is the
-  Wanderer for now), separate hair styles and beards, the cell-mask options (hood, mantle, accessories: the Items
+  wound red). Waiting for the generator: the 12 frame x cut builds, the Fine frame, the other two women's faces of
+  the eight, separate hair styles and beards, the cell-mask options (hood, mantle, accessories: the Items
   section), droop, grey ranks, spectacles, wand tips. The maker's sections are Body, Face, Hair, Robe, Hat, Wand, Name.
+- **After the lead's review of the first sheet** (20 Dec): three women's faces drawn by tools/gen_wizard_head.py on
+  the adept's skull (so every hat fits every face): `fair_long` (young, long straight hair parted in the middle, over
+  the ears to the shoulders), `braided` (in her prime, rolls over the ears, one thick braid down the back) and
+  `old_fine` (old, long thin grey hair, ragged ends). Their hair hangs below the head's box behind and beside the neck
+  (never in front of the throat) and below the brim of any hat, so hair now shows under the hat; below the beard row it
+  takes the hair's colour whatever the beard colour says (`hair_below`, WizardLook.head_tint). Each brings its own hat:
+  `wide_brim` (0.58 m, wide, bent back), `low_crown` (0.42 m, squat) and `long_droop` (0.62 m, the tip falling), so
+  the catalogue has 6 faces and 6 hats. The sixth preset is the **Witch** of 4.7 (the braided face, heather, teal grey,
+  the wide brim; on the Lean frame until the Fine frame is generated); the Wanderer stand-in is gone, and the Hermit
+  wears the long droop. Randomise names someone new each time (a generated name, a woman's first name for a woman's
+  face, never past 16 letters) unless the player typed the name himself; a generated name also follows the face when
+  it changes between a man's and a woman's. Its seed is mixed first (near seeds had given near looks). The title's
+  first shot stands 3.6-5 m west of the court's axis, so the brass line to the hall runs to the right of the menu, not
+  through its words; the lining at a sleeve's lip is darker (`look.lining_lip_k` 0.7), so a sleeve seen end-on reads
+  as cloth, not a lit ring.
 - **The preview** rebuilds the real wizard on every change (0.12 s after the last one), colours too; the in-place
   repaint and the cross-fade are later work. The swatch rows step with Left/Right (no in-grid 2D navigation yet). The
   flourish and the Foe's view are not built yet.

@@ -110,6 +110,9 @@ static func head_tint(l: Dictionary) -> Dictionary:
 		return {}
 	var hair := LookData.color("hair_c", String(l.hair_c), l)
 	var beard := LookData.color("beard_c", String(l.beard_c), l)
+	# (A face whose long hair hangs below the beard row: that hair is hers, its colour the hair's whatever beard_c is.)
+	if bool(LookData.shape("face", String(l.get("face", ""))).get("hair_below", false)):
+		beard = hair
 	return {"skin_from": hex(String(base.skin)), "skin_to": LookData.color("skin", String(l.skin)),
 		"hair_from": hex(String(base.hair)), "hair_to": hair,
 		"beard_from": hex(String(base.beard)), "beard_to": beard,

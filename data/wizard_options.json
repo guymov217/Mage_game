@@ -93,6 +93,45 @@
     "iris": "#3c4a52",
     "skin": "#8a5d40"
    }
+  },
+  {
+   "id": "fair_long",
+   "head": "fair",
+   "label": "Long-haired",
+   "base": {
+    "hair": "#3d2a1c",
+    "beard": "#3d2a1c",
+    "brows": "#2e2016",
+    "iris": "#4b3a2a",
+    "skin": "#e8c4a8"
+   },
+   "hair_below": true
+  },
+  {
+   "id": "braided",
+   "head": "braid",
+   "label": "Braided",
+   "base": {
+    "hair": "#6e4428",
+    "beard": "#6e4428",
+    "brows": "#4a2e1c",
+    "iris": "#5e5a3a",
+    "skin": "#a57653"
+   },
+   "hair_below": true
+  },
+  {
+   "id": "old_fine",
+   "head": "crone",
+   "label": "Silver-haired",
+   "base": {
+    "hair": "#a39a8c",
+    "beard": "#a39a8c",
+    "brows": "#8a8276",
+    "iris": "#5a5e62",
+    "skin": "#c99d7c"
+   },
+   "hair_below": true
   }
  ],
  "hats": [
@@ -110,6 +149,21 @@
    "id": "crooked",
    "hat": "master",
    "label": "Crooked"
+  },
+  {
+   "id": "wide_brim",
+   "hat": "fair",
+   "label": "Wide brim"
+  },
+  {
+   "id": "low_crown",
+   "hat": "braid",
+   "label": "Low crown"
+  },
+  {
+   "id": "long_droop",
+   "hat": "crone",
+   "label": "Long droop"
   }
  ],
  "swatches": {
@@ -670,7 +724,7 @@
     "v": 1,
     "frame": "spare",
     "face": "old_long",
-    "hat": "wide_fold",
+    "hat": "long_droop",
     "skin": "s4",
     "hair_c": "iron_grey",
     "beard_c": "",
@@ -687,24 +741,24 @@
    }
   },
   {
-   "id": "wanderer",
-   "label": "Wanderer",
+   "id": "witch",
+   "label": "Witch",
    "look": {
     "v": 1,
-    "frame": "soft",
-    "face": "middle_broad",
-    "hat": "crooked",
-    "skin": "s8",
+    "frame": "lean",
+    "face": "braided",
+    "hat": "wide_brim",
+    "skin": "s6",
     "hair_c": "auburn",
-    "beard_c": "chestnut",
+    "beard_c": "",
     "iris": "hazel",
-    "robe": "sea",
-    "trim": "moss_gold",
-    "lining": "teal",
-    "sash": "deep_blue",
-    "boots": "grey",
+    "robe": "heather",
+    "trim": "teal_grey",
+    "lining": "plum",
+    "sash": "plum",
+    "boots": "chestnut",
     "felt": "",
-    "band": "moss_gold",
+    "band": "teal_grey",
     "wood": "birch",
     "name": ""
    }
@@ -725,23 +779,33 @@
    "Orrin",
    "Pellam",
    "Quill",
-   "Rhoswen",
    "Sabran",
-   "Tamsin",
    "Ulric",
-   "Vesna",
    "Wendel",
    "Yarrow",
    "Brannoc",
-   "Elowen",
    "Ferrin",
-   "Isolde",
    "Merrit",
-   "Odile",
    "Rowan",
+   "Teodor"
+  ],
+  "first_f": [
+   "Rhoswen",
+   "Tamsin",
+   "Vesna",
+   "Elowen",
+   "Isolde",
+   "Odile",
    "Seraphel",
-   "Teodor",
-   "Ysolde"
+   "Ysolde",
+   "Maren",
+   "Wenna",
+   "Ilse",
+   "Corra",
+   "Brisa",
+   "Quill",
+   "Rowan",
+   "Yarrow"
   ],
   "last": [
    "Venn",

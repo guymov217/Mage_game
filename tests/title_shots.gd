@@ -119,7 +119,7 @@ func _variety() -> void:
 	_hub.add_child(_cam)
 	_cam.current = true
 	var looks: Array = []
-	var names := ["Aldric Venn", "Corwin Ashby", "Odo Fenn", "Tamsin Reed", "Ysolde Marr", "Brannoc Teague"]
+	var names := ["Aldric Venn", "Corwin Ashby", "Odo Fenn", "Brannoc Teague", "Ulric Stonemoor", "Elowen Larkspire"]
 	var ids := LookData.preset_ids()
 	for i in ids.size():
 		looks.append([LookData.preset_label(String(ids[i])), LookData.preset(String(ids[i]), names[i % names.size()])])
@@ -132,20 +132,32 @@ func _variety() -> void:
 		# In a row across the court (plan y 9.5, clear of the Waystand and the lamp posts), facing south, 1.6 m apart.
 		var px := -8.8 + 1.6 * float(i)
 		var at := HubKit.at(px, 9.5)
-		var w := Wizard.spawn(_hub, at, HubKit.at(px, 0.0), Color.GRAY, i, "ice", String(l.name), "adept", l)
+		# (turned a little to his right, three quarters to the camera: the sleeves read as sleeves, not end-on rings)
+		var w := Wizard.spawn(_hub, at, HubKit.at(px - 3.6, 0.0), Color.GRAY, i, "ice", String(l.name), "adept", l)
 		_wiz.append(w)
 		txt.append("%d|%s|%s|%s %s %s %s" % [i, looks[i][0], l.name, l.frame, l.face, l.hat, l.robe])
 	if shot_dir != "":
 		var f := FileAccess.open(shot_dir.path_join("var.txt"), FileAccess.WRITE)
 		f.store_string("\n".join(txt))
+	# A lamp's warm fill from beside the camera (as a court lamp a few steps off would give): faces of every skin read.
+	var fill := OmniLight3D.new()
+	fill.light_color = Color(1.0, 0.86, 0.68)
+	fill.light_energy = 0.55
+	fill.omni_range = 6.0
+	fill.shadow_enabled = false
+	_hub.add_child(fill)
+	var only := OS.get_environment("VAR_ONLY").split(",", false)
 	var at_t := 3.0
 	for i in looks.size():
 		var k := i
+		if not only.is_empty() and not only.has(str(i)):
+			continue
 		steps.append([at_t, func() -> void:
 			var px := -8.8 + 1.6 * float(k)
 			_cam.fov = 46.0
 			_cam.global_position = HubKit.at(px + 0.55, 6.7, 1.2)
-			_cam.look_at(HubKit.at(px, 9.5, 1.1))])
+			_cam.look_at(HubKit.at(px, 9.5, 1.1))
+			fill.global_position = HubKit.at(px - 1.2, 7.4, 2.2)])
 		steps.append([at_t + 0.25, func() -> void: await _shot("var_%02d" % k)])
 		at_t += 0.5
 	steps.append([at_t, _quit])

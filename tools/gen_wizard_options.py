@@ -49,13 +49,22 @@ WOOD = [("ash", "#c8b48e"), ("oak", "#9a7a52"), ("walnut", "#5e4330"), ("yew", "
 FRAMES = [("lean", "adept"), ("soft", "scholar"), ("spare", "master")]
 FACES = [("young_narrow", "adept", {"hair": "#2a1f18", "beard": "#2a1f18", "brows": "#241a14", "iris": "#4a5a48", "skin": "#d8b49a"}),
          ("middle_broad", "scholar", {"hair": "#4a3f36", "beard": "#6e665c", "brows": "#3a322b", "iris": "#4b3a2a", "skin": "#b98d6a"}),
-         ("old_long", "master", {"hair": "#d8d4cc", "beard": "#e2ded6", "brows": "#ece9e2", "iris": "#3c4a52", "skin": "#8a5d40"})]
-HATS = [("cone", "adept"), ("wide_fold", "scholar"), ("crooked", "master")]
+         ("old_long", "master", {"hair": "#d8d4cc", "beard": "#e2ded6", "brows": "#ece9e2", "iris": "#3c4a52", "skin": "#8a5d40"}),
+         # The women's faces (tools/gen_wizard_head.py fair, braid, crone): no beard; their hair falls below the beard
+         # row, so it takes the hair's colour there too ("hair_below").
+         ("fair_long", "fair", {"hair": "#3d2a1c", "beard": "#3d2a1c", "brows": "#2e2016", "iris": "#4b3a2a", "skin": "#e8c4a8"}),
+         ("braided", "braid", {"hair": "#6e4428", "beard": "#6e4428", "brows": "#4a2e1c", "iris": "#5e5a3a", "skin": "#a57653"}),
+         ("old_fine", "crone", {"hair": "#a39a8c", "beard": "#a39a8c", "brows": "#8a8276", "iris": "#5a5e62", "skin": "#c99d7c"})]
+HAIR_BELOW = {"fair_long", "braided", "old_fine"}
+HATS = [("cone", "adept"), ("wide_fold", "scholar"), ("crooked", "master"), ("wide_brim", "fair"), ("low_crown", "braid"),
+        ("long_droop", "crone")]
 
 LABELS = {
     "frame": {"lean": "Lean", "soft": "Soft", "spare": "Spare"},
-    "face": {"young_narrow": "Young", "middle_broad": "Broad", "old_long": "Elder"},
-    "hat": {"cone": "Tall cone", "wide_fold": "Folded tip", "crooked": "Crooked"},
+    "face": {"young_narrow": "Young", "middle_broad": "Broad", "old_long": "Elder", "fair_long": "Long-haired",
+             "braided": "Braided", "old_fine": "Silver-haired"},
+    "hat": {"cone": "Tall cone", "wide_fold": "Folded tip", "crooked": "Crooked", "wide_brim": "Wide brim",
+            "low_crown": "Low crown", "long_droop": "Long droop"},
 }
 
 DEFAULT = {"v": 1, "frame": "lean", "face": "young_narrow", "hat": "cone", "skin": "s3", "hair_c": "dark_brown",
@@ -72,12 +81,14 @@ PRESETS = [
                                   "sash": "pine", "boots": "umber", "band": "copper", "wood": "yew"}),
     ("duellist", "Duellist", {"skin": "s6", "hair_c": "black", "iris": "dark_brown", "robe": "brick", "trim": "pewter",
                               "lining": "wine", "sash": "ash", "boots": "tan", "band": "pewter", "wood": "blackthorn"}),
-    ("hermit", "Hermit", {"frame": "spare", "face": "old_long", "hat": "wide_fold", "skin": "s4", "hair_c": "iron_grey",
+    ("hermit", "Hermit", {"frame": "spare", "face": "old_long", "hat": "long_droop", "skin": "s4", "hair_c": "iron_grey",
                           "iris": "grey", "robe": "ash_brown", "trim": "ash", "lining": "oat", "sash": "olive",
                           "boots": "chestnut", "felt": "peat", "band": "ash", "wood": "ash"}),
-    ("wanderer", "Wanderer", {"frame": "soft", "face": "middle_broad", "hat": "crooked", "skin": "s8", "hair_c": "auburn",
-                              "beard_c": "chestnut", "iris": "hazel", "robe": "sea", "trim": "moss_gold", "lining": "teal",
-                              "sash": "deep_blue", "boots": "grey", "band": "moss_gold", "wood": "birch"}),
+    # (the Witch: the spec's young woman with a long braid, in heather and teal grey, the tallest bent hat; on the Lean
+    # frame until the Fine frame is generated)
+    ("witch", "Witch", {"frame": "lean", "face": "braided", "hat": "wide_brim", "skin": "s6", "hair_c": "auburn",
+                        "iris": "hazel", "robe": "heather", "trim": "teal_grey", "lining": "plum", "sash": "plum",
+                        "boots": "chestnut", "band": "teal_grey", "wood": "birch"}),
 ]
 
 # Harry Potter house pairs, never robe + trim (spec 4.6; wizard_detail.md 1.3): [robe hue lo, hi, robe C* min,
@@ -133,16 +144,20 @@ def main():
         "keys": list(DEFAULT.keys()),
         "default": DEFAULT,
         "frames": [{"id": k, "build": b, "label": LABELS["frame"][k]} for k, b in FRAMES],
-        "faces": [{"id": k, "head": b, "label": LABELS["face"][k], "base": base} for k, b, base in FACES],
+        "faces": [dict({"id": k, "head": b, "label": LABELS["face"][k], "base": base}, **({"hair_below": True} if k in HAIR_BELOW else {}))
+                  for k, b, base in FACES],
         "hats": [{"id": k, "hat": b, "label": LABELS["hat"][k]} for k, b in HATS],
         "swatches": {"robe": sw(ROBE), "trim": sw(TRIM), "lining": sw(LINING), "sash": sw(SASH), "boots": sw(BOOTS),
                      "skin": sw(SKIN), "hair": sw(HAIR), "iris": sw(IRIS), "wood": sw(WOOD)},
         "pairs": PAIRS,
         "presets": [{"id": k, "label": lbl, "look": dict(DEFAULT, **d)} for k, lbl, d in PRESETS],
         "names": {
+            # (first: men's and either; first_f: women's and either, for the women's faces)
             "first": ["Aldric", "Corvan", "Edric", "Halden", "Ilmar", "Jorund", "Kesten", "Lioren", "Maddoc", "Norwen",
-                      "Orrin", "Pellam", "Quill", "Rhoswen", "Sabran", "Tamsin", "Ulric", "Vesna", "Wendel", "Yarrow",
-                      "Brannoc", "Elowen", "Ferrin", "Isolde", "Merrit", "Odile", "Rowan", "Seraphel", "Teodor", "Ysolde"],
+                      "Orrin", "Pellam", "Quill", "Sabran", "Ulric", "Wendel", "Yarrow", "Brannoc", "Ferrin", "Merrit",
+                      "Rowan", "Teodor"],
+            "first_f": ["Rhoswen", "Tamsin", "Vesna", "Elowen", "Isolde", "Odile", "Seraphel", "Ysolde", "Maren", "Wenna",
+                        "Ilse", "Corra", "Brisa", "Quill", "Rowan", "Yarrow"],
             "last": ["Venn", "Ashgrove", "Brightwater", "Coldmere", "Duskhollow", "Emberly", "Fallowmere", "Greyholt",
                      "Hollin", "Ironwood", "Kettleby", "Larkspire", "Mossgate", "Northam", "Oakhallow", "Pennick",
                      "Quarrel", "Redfern", "Stonemoor", "Thistlewood", "Underhill", "Vale", "Whitlock", "Yewmont"],

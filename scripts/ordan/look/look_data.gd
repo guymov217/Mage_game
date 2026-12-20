@@ -55,13 +55,35 @@ static func default_name() -> String:
 
 
 ## A generated academy name from the catalogue's two original syllable lists (never a name from a wizard book or film).
-static func random_name(seed_: int) -> String:
+## `woman`: a first name from the women's list (a woman's face). Never longer than the name's limit (NAME_MAX).
+static func random_name(seed_: int, woman := false) -> String:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = seed_
 	var n: Dictionary = catalog().get("names", {})
-	var first: Array = n.get("first", ["Aldric"])
+	var first: Array = n.get("first_f" if woman else "first", n.get("first", ["Aldric"]))
 	var last: Array = n.get("last", ["Venn"])
-	return "%s %s" % [first[rng.randi() % first.size()], last[rng.randi() % last.size()]]
+	var out := "Aldric Venn"
+	for i in 8:
+		out = "%s %s" % [first[rng.randi() % first.size()], last[rng.randi() % last.size()]]
+		if out.length() <= NAME_MAX:
+			break
+	return out
+
+
+## True for a face drawn as a woman's (its hair hangs below the beard row: data/wizard_options.json "hair_below").
+static func womans_face(face: String) -> bool:
+	return bool(shape("face", face).get("hair_below", false))
+
+
+## True when `n` is a name the generator could have made (a first and a last name of the catalogue's lists): the
+## maker's Randomise draws a new one for it, and keeps any other name (the player's own).
+static func generated_name(n: String) -> bool:
+	var parts := n.strip_edges().split(" ", false)
+	if parts.size() != 2:
+		return false
+	var lists: Dictionary = catalog().get("names", {})
+	var first := (lists.get("first", []) as Array) + (lists.get("first_f", []) as Array)
+	return first.has(parts[0]) and (lists.get("last", []) as Array).has(parts[1])
 
 
 # ================================================================================================ the catalogue
@@ -258,7 +280,8 @@ static func clean_name(v: Variant) -> String:
 ## lining and the sash near the robe's hue or neutral; the felt as the robe most of the time. Keeps `name_`.
 static func random(seed_: int, name_ := "") -> Dictionary:
 	var rng := RandomNumberGenerator.new()
-	rng.seed = seed_
+	# (mixed first: near seeds, as 7919 * n + c, otherwise gave near first draws, the same frame most of the time)
+	rng.seed = hash([seed_, "look"])
 	var d := default_look()
 	for k: String in ["frame", "face", "hat", "skin", "iris", "robe", "boots", "wood"]:
 		var o := options(k)
@@ -283,7 +306,8 @@ static func random(seed_: int, name_ := "") -> Dictionary:
 		d[k] = pool[rng.randi() % pool.size()]
 	d["felt"] = "" if rng.randf() < 0.7 else options("robe")[1 + rng.randi() % (options("robe").size() - 1)]
 	d["band"] = d.trim if rng.randf() < 0.6 else options("sash")[rng.randi() % options("sash").size()]
-	d["name"] = name_ if name_ != "" else default_name()
+	# (no name given: a generated one of its own, so every Randomise is someone new: the lead's review)
+	d["name"] = name_ if name_ != "" else random_name(rng.randi(), womans_face(String(d.face)))
 	return clean(d)
 
 

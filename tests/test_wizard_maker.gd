@@ -353,6 +353,66 @@ func test_the_maker_by_keyboard_and_gamepad() -> void:
 	Physique.forced = ""
 
 
+func test_womens_faces_and_names_that_follow_them() -> void:
+	# The lead's review: women among the faces, their hair seen under the hat; Randomise names someone new each time.
+	var women: Array = []
+	for f: String in LookData.options("face"):
+		if LookData.womans_face(f):
+			women.append(f)
+	t.check(women.size() >= 3, "three women's faces (%s)" % [women])
+	var names := {}
+	var lists: Dictionary = LookData.catalog().names
+	for i in 40:
+		var l := LookData.random(500 + i)
+		var n := String(l.name)
+		names[n] = true
+		t.check(LookData.generated_name(n) and n.length() <= LookData.NAME_MAX, "random %d: a generated name that fits ('%s')" % [i, n])
+		if LookData.womans_face(String(l.face)):
+			t.check((lists.first_f as Array).has(n.split(" ")[0]), "random %d: a woman's face, a woman's name ('%s')" % [i, n])
+	t.check(names.size() >= 25, "Randomise names someone new (%d names in 40)" % names.size())
+	var h := _court()
+	var i := 0
+	for f: String in women:
+		var look := LookData.preset("apprentice", "Elowen Vale")
+		look["face"] = f
+		look["hair_c"] = "auburn"
+		look["beard_c"] = "white"
+		var w := _spawn(h, LookData.clean(look), Vector3(i * 2.5, 0, 0))
+		i += 1
+		var head := String(LookData.head_id(look))
+		t.eq(String(w.f.get_meta("own_head", "")), "wizard_" + head, "%s: her own head" % f)
+		var tmpl := FineHead.giant_template("wizard_" + head)
+		var below := 0
+		for c: Array in tmpl.get("cells", []):
+			if int(c[1]) < 0 and int(c[11]) == 2:
+				below += 1
+		t.check(below > 40, "%s: her hair falls below the head (%d cells)" % [f, below])
+		var tint := WizardLook.head_tint(LookData.clean(look))
+		t.eq(tint.beard_to, tint.hair_to, "%s: her long hair takes the hair's colour, whatever the beard's is" % f)
+		t.check(w.f.parts.size() >= 10 and w.hat != null, "%s: a whole wizard, hat and all" % f)
+	h.queue_free()
+	await _steps(2)
+	# In the maker: a generated name is drawn anew by Randomise and follows the face; a typed one is kept.
+	var s := AcademySession.start(self, true, "maker")
+	await _steps(10)
+	var m := s.maker
+	m.look["name"] = "Aldric Venn"
+	m.randomise()
+	t.check(String(m.look.name) != "Aldric Venn" and LookData.generated_name(String(m.look.name)), "Randomise: a new name (%s)" % m.look.name)
+	m.set_key("face", "young_narrow")
+	m.set_key("face", String(women[0]))
+	t.check((lists.first_f as Array).has(String(m.look.name).split(" ")[0]), "a woman's face: the generated name follows (%s)" % m.look.name)
+	m.set_section(m.SECTIONS.size() - 1)
+	await _steps(2)
+	m.name_edit.text = "Nim Hale"
+	m._commit_name()
+	m.randomise()
+	t.eq(String(m.look.name), "Nim Hale", "a name he typed: kept by Randomise")
+	s.queue_free()
+	await _steps(3)
+	Physique.forced = ""
+
+
 func test_a_designed_wizard_still_chips_tears_cloth_and_severs() -> void:
 	var h := _court()
 	var look := LookData.preset("hermit", "Odo Fenn")

@@ -255,33 +255,51 @@
   "data/wizard_options.json:88"
  ],
  "Tall cone": [
-  "data/wizard_options.json:102"
+  "data/wizard_options.json:141"
  ],
  "Folded tip": [
-  "data/wizard_options.json:107"
+  "data/wizard_options.json:146"
  ],
  "Crooked": [
-  "data/wizard_options.json:112"
+  "data/wizard_options.json:151"
  ],
  "Apprentice": [
-  "data/wizard_options.json:576"
+  "data/wizard_options.json:630"
  ],
  "Scholar": [
-  "data/wizard_options.json:599"
+  "data/wizard_options.json:653"
  ],
  "Old master": [
-  "data/wizard_options.json:622"
+  "data/wizard_options.json:676"
  ],
  "Duellist": [
-  "data/wizard_options.json:645"
+  "data/wizard_options.json:699"
  ],
  "Hermit": [
-  "data/wizard_options.json:668"
- ],
- "Wanderer": [
-  "data/wizard_options.json:691"
+  "data/wizard_options.json:722"
  ],
  "Quit to the title": [
   "scripts/ordan/hub/academy_session.gd:402"
+ ],
+ "Witch": [
+  "data/wizard_options.json:745"
+ ],
+ "Long-haired": [
+  "data/wizard_options.json:100"
+ ],
+ "Braided": [
+  "data/wizard_options.json:113"
+ ],
+ "Silver-haired": [
+  "data/wizard_options.json:126"
+ ],
+ "Wide brim": [
+  "data/wizard_options.json:156"
+ ],
+ "Low crown": [
+  "data/wizard_options.json:161"
+ ],
+ "Long droop": [
+  "data/wizard_options.json:166"
  ]
 }
