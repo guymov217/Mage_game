@@ -320,6 +320,7 @@ func impact(a: Creature, school: String, form: String, power: float, at: Vector3
 		chipped.section = a.last_part
 		chipped.guarded = true
 		a.apply_hit(body, chipped)
+		react(a, ev, school, direction, j * (1.0 - share))
 	else:
 		var hit := SpellHits.hit_dict(ev, body, j)
 		hit.school = school
@@ -327,6 +328,7 @@ func impact(a: Creature, school: String, form: String, power: float, at: Vector3
 		if ev.kind == "cut":
 			hit.axis = Vector3.UP.cross(direction)
 		a.apply_hit(body,hit)
+		react(a, ev, school, direction, j)
 		if body.alive_count > 0 and spell:
 			if ev.wet > 0.0:
 				yard.matter.wet_part(body,ev.wet)
@@ -341,6 +343,35 @@ func impact(a: Creature, school: String, form: String, power: float, at: Vector3
 		cue(a, "weakness" if a.boss and previous != int(a.memory.get("stage", 0)) else "hit")
 	if a.alive and not a.boss and a.visual.cell_count() == 0:
 		defeat(a)
+
+
+## A creature answers a spell's blow as a wizard does (CLAUDE.md "CREATURES REACT TO EVERY SPELL"): the knockback model's
+## push (KnockbackModel.hit_P on the spell's own momentum and its school's factor, soft-capped and tiered as a wizard's:
+## docs/tech/knockback.md 2), of which the contact's own shove (Creature.chip's kick of `j_contact`) is a part: what the
+## model asks past that shove is added along the floor, and a knockdown or a throw lifts it (knockback.tier_lift: light
+## ones fly). The tier holds its attack (stagger: its AI waits react.flinch_s) and leans its body away from the blow
+## (memory.recoil, CreatureVisual.animate). A boss takes react.boss_k of the push and boss_flinch_k of the flinch: it
+## resists, never ignores. Returns the tier (KnockbackModel: ROCK, STAGGER, DOWN, FLY).
+func react(a: Creature, ev: HitEvent, school: String, direction: Vector3, j_contact: float) -> int:
+	if not is_instance_valid(a) or not a.alive or not is_instance_valid(a.torso):
+		return -1
+	var R: Dictionary = Creature._body.react
+	var M := maxf(0.001, a.total_mass())
+	var k := KnockbackModel.school_k(school)
+	var P := KnockbackModel.hit_P(ev.momentum(), k) * (float(R.boss_k) if a.boss else 1.0)
+	var tier := KnockbackModel.tier_for(P / M, k, false, true)
+	var dv := KnockbackModel.tier_cap(KnockbackModel.soft_dv(P / M), tier)
+	var way := Vector3(direction.x, 0.0, direction.z)
+	way = way.normalized() if way.length() > 0.001 else Vector3.ZERO
+	var given := minf(j_contact, M * Creature.MAX_HIT_SPEED) / M   # (Creature.chip's own kick, already given)
+	if dv > given and way != Vector3.ZERO:
+		a.kick(way * (dv - given) * M)
+	if tier >= KnockbackModel.DOWN:
+		a.kick(Vector3.UP * dv * float(Tuning.arr("knockback.tier_lift")[tier]) * M)
+	a.stagger = maxf(a.stagger, float((R.flinch_s as Array)[tier]) * (float(R.boss_flinch_k) if a.boss else 1.0))
+	a.memory.recoil = {"at": a.age, "dir": way if way != Vector3.ZERO else -ev.normal, "tier": tier, "dv": dv,
+		"deg": float((R.recoil_deg as Array)[tier]), "span": float(R.recoil_s), "rise": float(R.recoil_rise)}
+	return tier
 
 
 func pool_hit(a: Creature, pool: Area3D, school: String, payload: String, at: Vector3) -> void:

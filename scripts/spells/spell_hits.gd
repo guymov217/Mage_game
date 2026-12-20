@@ -115,7 +115,20 @@ static func edge_line(ev: HitEvent, dir: Vector3) -> Vector3:
 ## the contract: "severed_part", and "touched", the parts it has struck): one Burst's event is queued for many parts and
 ## wizards, and goes when the spell does.
 static func severed_once(ev: HitEvent) -> bool:
-	return ev.has_meta(&"severed_part")
+	return ev.has_meta(&"severed_part") or spell_state(ev).has("severed_part")
+
+
+## One spell's own record across all its HitEvents: a caster's executor that lands one cast as several events over several
+## steps (SolidPieces: a Bolt's chunk, then its flakes a step later, each step its own HitEvent) shares one Dictionary on
+## them all (meta "cast", set_cast), so "severed_part" and "touched" hold for the whole spell, not for one event object:
+## its flakes may not finish a cut its chunk began, nor take off a second part. An event with no cast has its own.
+static func spell_state(ev: HitEvent) -> Dictionary:
+	return ev.get_meta(&"cast", {}) if ev.has_meta(&"cast") else {}
+
+
+## Ties `ev` to its spell's shared record (`state`: one Dictionary per cast, kept by the executor; spell_state).
+static func set_cast(ev: HitEvent, state: Dictionary) -> void:
+	ev.set_meta(&"cast", state)
 
 
 ## Each part of `f` an area hit reaches, with its share of the blow: [{part, face, J, d}], strongest first. The share falls
@@ -152,11 +165,16 @@ static func apply(ev: HitEvent, f: Fighter, part: VoxelPart, J := -1.0, face: Va
 	# (One spell is one blow on each part it reaches: a Burst's several shares on one part, or its blow on a part it has already
 	# struck, do not make the first stage and the second of the two (DESIGN "כריתה דורשת שני שלבים"): what it struck once it
 	# may not take off.)
-	var touched: Dictionary = ev.get_meta(&"touched", {})
+	# (A spell landed as several events, a Bolt's chunk and then its flakes, keeps one record for all of them: spell_state.)
+	var shared := ev.has_meta(&"cast")
+	var cast := spell_state(ev)
+	var touched: Dictionary = cast.get("touched", {}) if shared else ev.get_meta(&"touched", {})
 	var key := part.get_instance_id()
 	var h := hit_dict(ev, part, J, face, sever and not severed_once(ev) and not touched.has(key))
 	touched[key] = true
 	ev.set_meta(&"touched", touched)
+	if shared:
+		cast["touched"] = touched
 	if ev.kind == "push" and ClothLayer.on():
 		h.impulse = float(h.impulse) * ClothLayer.push_k(f)   # (a soaked robe weighs him down: pushed less)
 	var res: Dictionary = {}
@@ -174,6 +192,8 @@ static func apply(ev: HitEvent, f: Fighter, part: VoxelPart, J := -1.0, face: Va
 		Chunk.style = {}
 		if not (res.get("severed", []) as Array).is_empty():
 			ev.set_meta(&"severed_part", String((res.severed as Array)[0].part_name))   # (one spell, one part: severed_once)
+			if ev.has_meta(&"cast"):
+				spell_state(ev)["severed_part"] = ev.get_meta(&"severed_part")
 			# (A half of his trunk goes with the legs pinned on it, toppling as Fighter._drop_half sends it: not a limb flung.)
 			if not f.sever_rules.is_empty() and not res.has("halved"):
 				send_off((res.severed as Array)[0], h)

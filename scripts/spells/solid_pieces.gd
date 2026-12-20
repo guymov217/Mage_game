@@ -95,6 +95,7 @@ var pieces: Array = []               # Piece, in spawn order
 var spent: Array = []                # the last pieces gone (sweep.spent_keep: tests and probes read what a cast did)
 var _next := 0
 var _cap := {}                       # cast -> momentum left for its blows (N s)
+var _spells := {}                    # cast -> its spell's one record over all its blows' HitEvents (SpellHits.spell_state)
 var _pending := {}                   # "cast|fighter id" -> {f, part, at, dir, J, ev, n}
 var _tick := 0
 var _q := PhysicsShapeQueryParameters3D.new()
@@ -548,6 +549,9 @@ func _flush() -> void:
 		ev.wet = p.wet
 		ev.charge_e = p.charge
 		ev.can_sever = p.can_sever
+		if not _spells.has(p.cast):
+			_spells[p.cast] = {}
+		SpellHits.set_cast(ev, _spells[p.cast])   # (its flakes a step after its chunk are the same spell: severed_once, touched)
 		ev.part = String(part.part_name)
 		ev.time = float(_tick) / float(Engine.physics_ticks_per_second)
 		if J > 0.0 or p.wet > 0.0 or p.heat != 0.0:
@@ -763,6 +767,13 @@ func _tidy() -> void:
 	if spent.size() > int(r("sweep.spent_keep")):
 		spent = spent.slice(spent.size() - int(r("sweep.spent_keep")))
 	pieces = pieces.filter(func(p: Piece) -> bool: return p.state != GONE)
+	if not _spells.is_empty():
+		var casts := {}
+		for q: Piece in pieces:
+			casts[q.cast] = true
+		for c in _spells.keys():
+			if not casts.has(c):
+				_spells.erase(c)   # (no piece of that spell left to strike: its record goes with it)
 	var loose := pieces.filter(func(p: Piece) -> bool: return p.state == REST and p.fade_s <= 0.0)
 	var over := loose.size() - int(r("deflect.loose_cap"))
 	for i in maxi(0, over):
@@ -775,3 +786,4 @@ func clear() -> void:
 	spent.clear()
 	_pending.clear()
 	_cap.clear()
+	_spells.clear()

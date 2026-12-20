@@ -118,6 +118,8 @@ func advance(dt: float) -> void:
 		piece.life -= dt
 		if piece.has("actor") and not _follow_shard(piece):
 			piece.life = 0.0
+		elif _knocked(piece, dt):
+			piece.life = 0.0   # (a hard knock shook it out: lodge.stay "knock")
 		if piece.life <= 0.0 or not is_instance_valid(piece.node):
 			_release_piece(piece)
 			_debris.remove_at(i)
@@ -432,7 +434,10 @@ func _lodge_wizard(part: VoxelPart, at: Vector3, school: String, kg: float) -> v
 	var node := Node3D.new()
 	part.add_child(node)
 	node.global_position = at
-	_debris.append({"node": node, "body": null, "kg": kg, "life": float(_cfg.fragment_s), "wizard": part})
+	var entry := {"node": node, "body": null, "kg": kg, "life": float(_cfg.fragment_s), "wizard": part}
+	_stay(entry, school, "bolt", kg)
+	_debris.append(entry)
+	_cap_lodged(entry)
 	if not director.yard.headless:
 		var sz := pow(kg / float(_cfg.gravel_kg), 1.0 / 3.0)
 		var dims: Array = _cfg.lodged_size_m
@@ -719,6 +724,66 @@ func _beam(field: Dictionary, dt: float) -> bool:
 	return field.life <= 0.0
 
 
+## How long a lodged piece stays: its material's lodge.stay rule (data/solid_matter.json), as in a wizard in the duel
+## (SolidPieces._lodge, CLAUDE.md "SPELL MATTER IS SOLID"; "CREATURES REACT TO EVERY SPELL": solid matter lodges in it as in
+## a wizard): "knock", it stays until its part takes a push of hold_dv m/s or more (after lodge.knock_grace_s: the blow that
+## lodged it never shakes it out), as stone, metal and bone do; "timed", it melts or works out after s_per_cm x its size in
+## cm, held to s (ice, thorns). The material: the first of the school's matter for the form, then of the school's own, that
+## lodges at all. A school with none keeps the trial's own fragment_s.
+func _stay(entry: Dictionary, school: String, form: String, kg: float) -> void:
+	var mats: Array = (SolidMatter.form_matter(school, form) as Array).duplicate()
+	mats.append_array(SolidMatter.school(school).get("materials", []) as Array)
+	for m: String in mats:
+		var lodge: Dictionary = SolidMatter.material(m).get("lodge", {})
+		if lodge.is_empty():
+			continue
+		var stay: Dictionary = lodge.get("stay", {})
+		entry.mat = m
+		entry.lodge_age = 0.0
+		if String(stay.get("mode", "knock")) == "timed":
+			var s: Array = stay.s
+			var dims: Array = _cfg.lodged_size_m
+			var cm := float(dims[1]) * pow(kg / float(_cfg.gravel_kg), 1.0 / 3.0) * 100.0
+			entry.life = clampf(float(stay.get("s_per_cm", 0.0)) * cm, float(s[0]), float(s[1]))
+		else:
+			entry.life = INF
+			entry.hold_dv = float(stay.get("hold_dv", float(SolidMatter.rule("lodge.knock_dv_default"))))
+		return
+
+
+## lodge.max_per_wizard (data/solid_matter.json): one more piece in the same body (a creature, or the wizard) and the oldest
+## falls out, as in the duel (SolidPieces._limits).
+func _cap_lodged(entry: Dictionary) -> void:
+	var cap := int(SolidMatter.rule("lodge.max_per_wizard"))
+	var owner_of := func(e: Dictionary) -> Variant:
+		if e.has("actor"):
+			return e.actor
+		if e.has("wizard") and is_instance_valid(e.wizard):
+			return (e.wizard as VoxelPart).get_parent()
+		return null
+	var mine: Variant = owner_of.call(entry)
+	if mine == null:
+		return
+	var same := _debris.filter(func(e: Dictionary) -> bool: return float(e.life) > 0.0 and is_same(owner_of.call(e), mine))
+	for i in maxi(0, same.size() - cap):
+		(same[i] as Dictionary).life = 0.0
+
+
+## A lodged piece with a knock stay: true when the body it rides took a push of its hold_dv this step (its velocity's change
+## in one step), past lodge.knock_grace_s after it lodged (SolidPieces._ride's own test).
+func _knocked(piece: Dictionary, dt: float) -> bool:
+	if not piece.has("hold_dv"):
+		return false
+	var body: Variant = piece.get("body") if piece.get("body") != null else piece.get("wizard")
+	if not is_instance_valid(body) or not (body is RigidBody3D):
+		return false
+	var v: Vector3 = (body as RigidBody3D).linear_velocity
+	var last: Vector3 = piece.get("last_v", v)
+	piece.last_v = v
+	piece.lodge_age = float(piece.get("lodge_age", 0.0)) + dt
+	return float(piece.lodge_age) > float(SolidMatter.rule("lodge.knock_grace_s")) and (v - last).length() > float(piece.hold_dv)
+
+
 ## The stone belongs to the struck joint, not the scene or the torso.
 ## Carry it by persistent page coordinates if the paper changes form.
 func _lodge(a: Creature, body: VoxelPart, at: Vector3, spec: SpellSpec, part: String) -> void:
@@ -735,9 +800,11 @@ func _lodge(a: Creature, body: VoxelPart, at: Vector3, spec: SpellSpec, part: St
 	var entry := {"node":node, "body":body,"kg":kg,"actor":a,"earth":earth,
 			"model":a.model_id, "part":part, "school":spec.subject,
 			"cell":Vector3i(-1,-1,-1),"life":float(_cfg.fragment_s),"paper_id":-1}
+	_stay(entry, spec.subject, spec.form, kg)
 	if earth and a.cid in ["ink_drops","foldling_crane"]:
 		entry.life = INF
 	_debris.append(entry)
+	_cap_lodged(entry)
 	if not director.yard.headless:
 		var sz := pow(kg/float(_cfg.gravel_kg),1.0/3.0)
 		var dims: Array = _cfg.lodged_size_m

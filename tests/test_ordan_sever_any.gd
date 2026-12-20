@@ -13,7 +13,8 @@ extends Node
 ##   a cut at his neck from the trunk's side goes on into the neck; both hands off lose the round; a leg off drops him;
 ## - one spell (one HitEvent, queued on two parts ready to come off) takes off one of them; two spells take both; one huge
 ##   first blow takes off nothing (stage one), a cut or a blast (a fire Burst by the forearm: shreds held on, the next spell's
-##   blast takes it off); deep-cut is measured where the blow lands;
+##   blast takes it off); deep-cut is measured where the blow lands; one cast landed as several HitEvents over several
+##   steps (SolidPieces: a Bolt's chunk, then its flakes) is one spell for both rules;
 ## - a trap (can_sever false) never takes off the head, a forearm or a hand, however often it cuts; its blasts never blow a
 ##   forearm, nor the hand at its end, to nothing; its fire never takes off a limb a player struck before; its blasts at both
 ##   wrists never end the round; the second stage is a blow (one Burst on two forearms struck before takes one at most,
@@ -488,6 +489,69 @@ func test_one_spell_severs_one_part_and_one_blow_none() -> void:
 	c.hits.push_area(burst, fa)
 	await _steps(200)
 	t.check(int(fl2.severed) + int(fr2.severed) <= 1, "one Burst on two forearms struck before takes off one at most, then or later (L %s R %s)" % [str(fl2.severed), str(fr2.severed)])
+	await _close(c)
+
+
+## One spell landed as several HitEvents over several steps (SolidPieces: a Bolt's chunk, then its flakes a step later, each
+## step its own HitEvent; integration critic: the sever rules held per event object, not per spell) is still one spell: it
+## may not make both stages on one part, nor take off two parts. SolidPieces ties one cast's events to one record.
+func test_one_cast_over_several_events_is_one_spell() -> void:
+	var c := await _open(37)
+	var f0 := (c.wizards[0] as Wizard).f
+	var f1 := (c.wizards[1] as Wizard).f
+	# The same three blows (60, 60, 100 N s: what takes a forearm off over two spells and more) on one forearm, each its own
+	# HitEvent: one cast's (one shared record) on wizard 0's left, three spells on his right (the control).
+	var one := _setup(f0, "fore", "L", "across")
+	var many := _setup(f0, "fore", "R", "across")
+	var cast := {}
+	for jj in [60.0, 60.0, 100.0]:
+		for s: Dictionary in [one, many]:
+			var ev := _ev(s, jj)
+			if s == one:
+				SpellHits.set_cast(ev, cast)
+			(s.p as VoxelPart).hp = 1000.0
+			f0.torso.hp = 1000.0
+			SpellHits.apply(ev, f0, s.p)
+		await _steps(GAP)
+	t.check(not (one.p as VoxelPart).severed, "one cast's chunk then its flakes, three events: the forearm it struck first stays on")
+	t.check((many.p as VoxelPart).severed, "the same blows as three spells take it off (the control)")
+	# Two forearms ready to come off (two spells each): one cast, an event on each a few steps apart, takes off one.
+	var two := [_setup(f1, "fore", "L", "across"), _setup(f1, "fore", "R", "across")]
+	for k in 2:
+		for s: Dictionary in two:
+			_strike(s)
+		await _steps(GAP)
+	t.check(not (two[0].p as VoxelPart).severed and not (two[1].p as VoxelPart).severed, "both forearms ready, still on")
+	var cast2 := {}
+	for s: Dictionary in two:
+		var ev := _ev(s, 100.0)
+		SpellHits.set_cast(ev, cast2)
+		(s.p as VoxelPart).hp = 1000.0
+		SpellHits.apply(ev, f1, s.p)
+		await _steps(GAP)
+	t.eq(int((two[0].p as VoxelPart).severed) + int((two[1].p as VoxelPart).severed), 1, "one cast over two events takes off one forearm of two ready")
+	# The plumbing: SolidPieces gives one cast's events of different steps the same record, another cast its own.
+	var sp := c.solid
+	var fl: VoxelPart = f1.by_name["thighL"]
+	var fr: VoxelPart = f1.by_name["thighR"]   # (another part: HitQueue merges blows on one part in one step)
+	var pa := sp.spawn({"cast": 901, "school": "earth", "form": "bolt", "pos": Vector3(0, 40, 0), "g": 0.0})
+	var pb := sp.spawn({"cast": 902, "school": "earth", "form": "bolt", "pos": Vector3(1, 40, 0), "g": 0.0})
+	var evs := []
+	for k in 2:
+		sp._blow(pa, f1, fl, fl.global_position, Vector3.FORWARD, 1.0)
+		sp._blow(pb, f1, fr, fr.global_position, Vector3.FORWARD, 1.0)
+		var n0: int = c.hits._q.size()
+		sp._flush()
+		for e: Dictionary in c.hits._q.slice(n0):
+			evs.append(e.ev)
+		await _steps(4)   # (the queue lands one blow per wizard a step: both gone before the next step's)
+	var by := {}
+	for ev: HitEvent in evs:
+		by[ev.get_instance_id()] = ev
+	var a0: HitEvent = evs[0]
+	var same := evs.filter(func(ev: HitEvent) -> bool: return is_same(SpellHits.spell_state(ev), SpellHits.spell_state(a0)))
+	t.check(by.size() == evs.size() and evs.size() >= 2 and same.size() * 2 == evs.size(),
+		"SolidPieces: each step's blow its own HitEvent (%d), one cast's share one record (%d of them)" % [evs.size(), same.size()])
 	await _close(c)
 
 
