@@ -95,3 +95,4 @@ test_spell_ward
 test_air_tk_distinct
 test_spell_wall
 test_spell_budget
+test_spell_nova

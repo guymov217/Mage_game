@@ -1124,14 +1124,16 @@
    "contact": "as Burst: one on_blast per wizard at p x share; one struck per Breakable; matter rings cut per target (solid_matter ring_cut)",
    "sever": false,
    "p": "C1: mass x v_ref x form_k (1.0), the ring's power for every target (a blast, as Burst)",
-   "form_k": 1.0
+   "form_k": 1.0,
+   "built": "SpellPhysics.blast: the front goes out at spell_physics.front_mps; each wizard one HitQueue.push_area at p x share x the class's push share, each Breakable one struck, each live spell of another cast bent outward (media.blast_front); the ring drawn by SprayDraw.add_ring"
   },
   "rune": {
    "body": "the rising matter or field (RuneTrap)",
    "query": "as RuneTrap",
    "contact": "the rune's push spec stays (runes.json dirs and tiers); the law gives the scatter at the stepper's contact. Scaling by the stepper's speed is a Guy question (section 12 Q8)",
    "sever": false,
-   "p": "C1: the rune's own momentum, data/runes.json (rune.burst_J[size] x power x k): the law adds the scatter only, never a new push (EVERY RUNE IS DIFFERENT)"
+   "p": "C1: the rune's own momentum, data/runes.json (rune.burst_J[size] x power x k): the law adds the scatter only, never a new push (EVERY RUNE IS DIFFERENT)",
+   "built": "on this branch the rune's boom (SpellFx form rune, no RuneTrap here) is SpellPhysics.blast from its glyph, never severing; runes.json's own push spec takes over when combat/runes lands"
   },
   "raise": {
    "body": "a pillar (rigid, rising) or a summon (body class)",
@@ -1173,9 +1175,29 @@
  },
  "wall_media": {
   "_about": "M3 (section 4.3): which school's Wall is an analytic medium (a box from the wall's own data, tested per tick per live spell body: stop and flow per metre crossed) and which is solid matter (a Breakable the law strikes). Schools not listed: a medium of the class's nearest kind is not built yet (their Wall stays visual).",
-  "medium": {"fire": "fire_wall", "air": "air_wall", "telekinesis": "tk_wall", "water": "water_wall", "shadow": "shadow_cloud", "blood": "water_wall", "levitation": "tk_wall", "gravity": "tk_wall"},
-  "solid": {"earth": "stone", "ice": "ice", "metal": "stone", "necromancy": "stone", "nature": "wood", "life": "wood"},
-  "solid_model": {"stone": "sp_wall_stone", "ice": "sp_wall_ice", "wood": "sp_wall_stone"},
+  "medium": {
+   "fire": "fire_wall",
+   "air": "air_wall",
+   "telekinesis": "tk_wall",
+   "water": "water_wall",
+   "shadow": "shadow_cloud",
+   "blood": "water_wall",
+   "levitation": "tk_wall",
+   "gravity": "tk_wall"
+  },
+  "solid": {
+   "earth": "stone",
+   "ice": "ice",
+   "metal": "stone",
+   "necromancy": "stone",
+   "nature": "wood",
+   "life": "wood"
+  },
+  "solid_model": {
+   "stone": "sp_wall_stone",
+   "ice": "sp_wall_ice",
+   "wood": "sp_wall_stone"
+  },
   "solid_hp_mul": 1.0,
   "steam": "a fire (plasma) body inside a water wall becomes steam: it goes, a puff stays (the named reaction Steam)"
  },
@@ -1422,6 +1444,7 @@
   "stream_n": 10,
   "stream_speed_k": 0.6,
   "floor_keep": 0.25,
-  "rest_s": 0.5
+  "rest_s": 0.5,
+  "ring_n": 48
  }
 }

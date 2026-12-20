@@ -73,6 +73,27 @@ func add_plan(plan: Array, at: Vector3, cls: String, _school := "") -> void:
 		added += 1
 
 
+## A blast front's ring (Nova, a rune's boom): voxels of the class's colour round `at` on the floor, going out at `speed` to
+## radius `R` (they live R / speed, then rest and shrink). Air's is OPEN (every third one left out: a broken, dashed ring, never
+## a closed one: CLAUDE.md "air and telekinesis never look alike"); telekinesis's a closed ring.
+func add_ring(at: Vector3, R: float, speed: float, cls: String) -> void:
+	var n := int(D().get("ring_n", 48))
+	var pm: Array = D().particle_m
+	var c := color_of(cls)
+	var life := R / maxf(speed, 0.5)
+	for i in n:
+		if cls == "gust" and i % 3 == 2:
+			continue
+		var a := TAU * float(i) / float(n)
+		var d := Vector3(cos(a), 0.0, sin(a))
+		for h in 2:
+			if parts_.size() >= cap:
+				parts_.pop_front()
+			parts_.append({"pos": at + d * 0.25 + Vector3.UP * 0.12 * float(h), "vel": d * speed, "g": 0.0, "life": life, "age": 0.0,
+				"col": c.lightened(0.2 * float(h)), "emit": emit_of(cls), "sz": float(pm[1]) * 1.6, "kind": "ring", "hang": 0.0})
+			added += 1
+
+
 ## A puff (a reaction's product cloud, a broken spell): n voxels outward round `at`, drifting with `v`.
 func add_puff(at: Vector3, v: Vector3, cls: String, n: int, _name := "") -> void:
 	var rng := RandomNumberGenerator.new()

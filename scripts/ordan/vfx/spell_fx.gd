@@ -96,6 +96,7 @@ var fuse_color := Color.WHITE       # the fuse's colour (the school's edge: test
 var impact_axis := Vector3.ZERO     # the scatter's axis at the contact (the mirror of the travel over the struck surface: SpellContact)
 var beam_hit := {}                  # the beam's contact this window (SpellPhysics.beam_contact) and its law
 var _beam_acc := {}                 # Breakable id -> the window blows summed until J_MIN (H3)
+var front := {}                     # a Nova's ring or a rune's boom: the blast front SpellPhysics.blast sent out (tests read it)
 
 
 func setup(d: VfxDirector, id_: int, o: Dictionary) -> void:
@@ -254,6 +255,9 @@ func _frame(k: int) -> void:
 		"rune":
 			_charge_frame(k)
 			_rune_frame(k)
+		"nova":
+			_charge_frame(k)
+			_nova_frame(k)
 		_:
 			_charge_frame(k)
 			_bolt_frame(k)
@@ -1214,12 +1218,57 @@ func _rune_frame(k: int) -> void:
 		var tmp := normal
 		normal = Vector3.UP
 		_spawn(school + ".release", "geyser_up", at, Vector3.UP, mult * 1.2, "")
+		var keep := on_impact
+		if SpellPhysics.on():
+			# (EVERY SPELL IS PHYSICAL: the boom is a blast front from the glyph, rising: each wizard, Breakable and live spell in
+			# its radius is struck once as it reaches them, by its share; a trap never severs. The drawn impact strikes nothing.)
+			front = SpellPhysics.blast({"school": school, "form": "rune", "cast": id, "caster": _caster(), "centre": at, "size": size,
+				"charge": charge, "J": J, "can_sever": false})
+			on_impact = Callable()
 		_impact(at, Vector3.UP, 1.2)
+		on_impact = keep
 		normal = tmp
 		end_f = k + 120
 	if k == boom + 60 and _glyph != null:
 		_part(_glyph, "fade", 1.0, {})
 		_glyph = null
+
+
+## Nova (docs/tech/spell_physics.md 6): the charged orb breaks at the caster into a ring front over the floor. With the physics
+## layer in the scene the ring is SpellPhysics.blast: it strikes each wizard (Knockback.on_blast at p x his unblocked share,
+## falling off with distance, voxels where it reached him), each Breakable and each live spell of another cast once, as it
+## reaches them; the caster is never struck by his own ring. Without it (the headless effect suites) on_impact takes p at once.
+func _nova_frame(k: int) -> void:
+	if k != fire_f:
+		return
+	_release(false)
+	phase = "impact"
+	var c := _nova_centre()
+	_beat("impact")
+	_cue("impact", c)
+	_spawn(school + ".impact", "impact", c, Vector3.UP, mult, "")
+	var li: Dictionary = VfxData.school(school, "light")
+	director.lights.request("impact", pal.color(school, "light"), float(li.energy) * light_k, float(li.range), c)
+	if SpellPhysics.on():
+		front = SpellPhysics.blast({"school": school, "form": "nova", "cast": id, "caster": _caster(), "centre": c, "size": size, "charge": charge, "J": J})
+	elif on_impact.is_valid():
+		on_impact.call(self, c, Vector3.UP, J)
+	end_f = k + int(VfxData.dict("vfx.form.bolt.frames").dissipate) + 30
+
+
+## The caster's body (the meta the director's caller set), or null.
+func _caster() -> Fighter:
+	if has_meta("caster_fighter") and get_meta("caster_fighter") is Fighter and is_instance_valid(get_meta("caster_fighter")):
+		return get_meta("caster_fighter") as Fighter
+	return null
+
+
+## Where a Nova's ring leaves: the caster's centre of mass (else just behind the wand tip).
+func _nova_centre() -> Vector3:
+	var f := _caster()
+	if f != null and f.torso != null and is_instance_valid(f.torso):
+		return Knockback.com(f)
+	return tip() - aim * 0.3
 
 
 func _update_rune() -> void:

@@ -31,7 +31,9 @@ var ward_log: Array = []      # {f, cost, push, hp, broken, kind}
 var delayed: Array = []       # the time school's second beats: {t, f, J, way, at, school}
 var media: Array = []         # Wall media (4.3, M3): analytic boxes {kind, school, cast, centre, basis, half, until, stop, flow, flow_dir}
 var crossings: Dictionary = {} # (tests, film) "piece id|medium" -> {cast, school, cls, kind, d, v_in, v_out, deflect_deg, dp, outcome}
-var stats := {"contacts": 0, "energy": 0, "ward": 0, "clash": 0, "react": 0, "arc": 0, "ripple": 0, "echo": 0, "streams": 0, "reflect": 0, "pair_tests": 0, "capped": 0}
+var fronts: Array = []        # blast fronts on their way out (Nova's ring, a rune's boom): see blast()
+var blasts: Array = []        # (tests, film) what each front struck: {cast, form, school, what ("wizard" | "breakable" | "spell"), J, share, d, at, way}
+var stats := {"contacts": 0, "energy": 0, "ward": 0, "clash": 0, "react": 0, "arc": 0, "ripple": 0, "echo": 0, "streams": 0, "reflect": 0, "pair_tests": 0, "capped": 0, "fronts": 0, "front_hits": 0, "front_bends": 0}
 var clock := 0.0
 var _n := 0
 
@@ -66,6 +68,8 @@ func clear() -> void:
 	delayed.clear()
 	media.clear()
 	crossings.clear()
+	fronts.clear()
+	blasts.clear()
 
 
 # ------------------------------------------------------------------------------------------------ momentum (2.1)
@@ -453,6 +457,7 @@ func _physics_process(dt: float) -> void:
 		delayed = keep
 	_media()
 	_pairs()
+	_fronts(dt)
 
 
 # ------------------------------------------------------------------------------------------------ Wall media (4.3, M3)
@@ -720,6 +725,151 @@ static func blast_share_breakable(centre: Vector3, b: Breakable, ignore: Fighter
 		if space.intersect_ray(q).is_empty():
 			free += 1
 	return float(free) / float(maxi(1, k))
+
+
+# ------------------------------------------------------------------------------------------------ blast fronts: Nova and a rune's boom (6, 4.3 M6)
+
+## A blast front leaves `centre` (o: school, form ("nova" | "rune"), cast, caster, centre, size, charge, J (else the grammar's
+## momentum for the form), radius (else the SpellSpec's), speed (spell_physics.front_mps; 0: all at once), can_sever (false:
+## a blast never severs; traps never sever)). The ring is a moving medium (data media.blast_front): as it reaches each thing
+## in its radius it strikes it ONCE (section 6, H4):
+##   a wizard     one HitQueue.push_area at p x his unblocked share of target rays (blast_share) x the class's push share
+##                (the law head-on: air 0.70 (its streams leave), illusion 0, the rest 1): Knockback.on_blast throws him away from
+##                the centre, falling off with distance, and the area blow takes voxels where it reached him (HitChips);
+##   a Breakable  one struck at p x (1 - d/R)^1.5 x its share (3 rays), away from the centre;
+##   a live spell of another cast  pushed outward by p x (1 - d/R)^1.5 x the front's thickness (media.blast_front): a light bolt
+##                is bent far more than a stone (by momentum, never a fixed angle).
+## The scatter at each wizard is the law's (seeded, SprayDraw). Returns the front (or {} with no physics in the scene).
+static func blast(o: Dictionary) -> Dictionary:
+	if not on():
+		return {}
+	var school := String(o.get("school", "fire"))
+	var form := String(o.get("form", "nova"))
+	var cls := SpellContact.class_of(school)
+	if cls == "borrow":
+		cls = "stone"
+	var spec := spec_of(school, form, int(o.get("size", 1)), float(o.get("charge", 1.0)))
+	var R := float(o.get("radius", spec.radius_m if spec != null else Tuning.f("spell.radius_m.nova")))
+	var p := float(o.get("J", float(Grammar.extras(spec).get("momentum", 0.0)) if spec != null else 0.0))
+	var centre: Vector3 = o.get("centre", Vector3.ZERO)
+	var fr := {"cast": int(o.get("cast", 0)), "school": school, "cls": cls, "form": form, "centre": centre, "R": R, "p": p,
+		"speed": float(o.get("speed", Tuning.f("spell_physics.front_mps"))), "age": 0.0, "caster": o.get("caster", null),
+		"can_sever": bool(o.get("can_sever", false)), "k": push_share(cls), "done": {}}
+	current.fronts.append(fr)
+	current.stats.fronts += 1
+	if SprayDraw.current != null and is_instance_valid(SprayDraw.current):
+		SprayDraw.current.add_ring(Vector3(centre.x, SprayDraw.current.floor_y + 0.06, centre.z), R, float(fr.speed), cls)
+	return fr
+
+
+## The share of a blast's momentum the class gives a wizard it meets head-on (the law's J over p on his robe, at most 1: a blast
+## never bounces back as arcane's bead does): air 0.70, sound 0.70, illusion 0, the rest 1.
+static func push_share(cls: String) -> float:
+	var v := float(Tuning.arr("spell.bolt_speed_mps")[1])
+	var law := SpellContact.resolve(cls, "robe", 1.0, Vector3.FORWARD * v, Vector3.ZERO, Vector3.BACK, INF, false)
+	return clampf(law.J.length() / v, 0.0, 1.0) if law.ok else 1.0
+
+
+func _fronts(dt: float) -> void:
+	if fronts.is_empty():
+		return
+	var keep := []
+	for fr: Dictionary in fronts:
+		fr.age = float(fr.age) + dt
+		var R := float(fr.R)
+		var r := R if float(fr.speed) <= 0.0 else minf(R, float(fr.speed) * float(fr.age))
+		_front_step(fr, r)
+		if r < R:
+			keep.append(fr)
+	fronts = keep
+
+
+func _front_step(fr: Dictionary, r: float) -> void:
+	var centre: Vector3 = fr.centre
+	var R := float(fr.R)
+	var p := float(fr.p)
+	var done: Dictionary = fr.done
+	var caster: Fighter = fr.caster if fr.caster is Fighter and is_instance_valid(fr.caster) else null
+	var cast := int(fr.cast)
+	for f: Fighter in SolidPieces.fighters():
+		if f == caster or f.torso == null or not is_instance_valid(f.torso) or done.has(f.get_instance_id()):
+			continue
+		var c := Knockback.com(f)
+		var d := maxf(0.0, Vector3(c.x - centre.x, (c.y - centre.y) * 0.5, c.z - centre.z).length() - 0.2)
+		if d > r:
+			continue
+		done[f.get_instance_id()] = true
+		if d >= R:
+			continue
+		var sh := blast_share(centre + Vector3.UP * 0.1, f, caster)
+		var P := p * float(sh.share) * float(fr.k)
+		var way := (c - centre).normalized() if c.distance_to(centre) > 1e-3 else Vector3.UP
+		blasts.append({"cast": cast, "form": fr.form, "school": fr.school, "what": "wizard", "f": f, "J": P, "share": float(sh.share), "d": d, "at": c, "way": way, "tick": Engine.get_physics_frames()})
+		if P <= 0.0:
+			continue
+		var ev := HitEvent.new()
+		ev.kind = String({"plasma": "burn", "electric": "burn", "gust": "push", "field": "push"}.get(String(fr.cls), "blunt"))
+		ev.school = String(fr.school)
+		ev.spell_name = String(fr.form)
+		ev.point = centre
+		ev.normal = way
+		var v := float(Tuning.arr("spell.bolt_speed_mps")[1])
+		ev.velocity = way * v
+		ev.mass_kg = P / v
+		ev.radius_m = R
+		var el := Grammar.element(String(fr.school))
+		ev.heat = float(el.get("heat", 0.0))
+		ev.wet = float(el.get("wet", 0.0))
+		ev.charge_e = float(el.get("charge", 0.0))
+		ev.can_sever = bool(fr.can_sever)
+		if HitQueue.current != null and is_instance_valid(HitQueue.current):
+			HitQueue.current.push_area(ev, f)
+		stats.front_hits += 1
+		# (the scatter where the ring met him: the law on his trunk's stand-in, seeded)
+		var at := c - way * 0.2
+		var law := SpellContact.resolve(String(fr.cls), "robe", P / v, way * v, Vector3.ZERO, part_normal(f.torso, at - way).n, INF, false)
+		if law.ok and SprayDraw.current != null and is_instance_valid(SprayDraw.current):
+			SprayDraw.current.add_plan(SpellContact.spray_plan(law, VfxSeed.of(cast, "front", f.get_instance_id()), 24), at, String(fr.cls), String(fr.school))
+	for b in Breakable.all:
+		if not (b is Breakable) or not is_instance_valid(b) or (b as Breakable).broken or done.has((b as Breakable).get_instance_id()):
+			continue
+		var bk := b as Breakable
+		var bc := bk.global_position + Vector3.UP * 0.6
+		var d := Vector3(bc.x - centre.x, 0.0, bc.z - centre.z).length()
+		if d > r:
+			continue
+		done[bk.get_instance_id()] = true
+		if d >= R:
+			continue
+		var share := blast_share_breakable(centre + Vector3.UP * 0.1, bk, caster)
+		var J := p * pow(1.0 - d / R, 1.5) * share * float(fr.k)
+		var dir := (bc - centre).normalized()
+		blasts.append({"cast": cast, "form": fr.form, "school": fr.school, "what": "breakable", "b": bk, "J": J, "share": share, "d": d, "at": bc, "way": dir, "tick": Engine.get_physics_frames()})
+		if J > 0.0:
+			bk.struck(bc - dir * 0.3, J, dir)
+			stats.front_hits += 1
+	var sp := SolidPieces.current
+	if sp == null or not is_instance_valid(sp):
+		return
+	var th := float((SpellContact.data().media.blast_front as Dictionary).get("thickness_m", 0.5))
+	for q: SolidPieces.Piece in sp.pieces:
+		if q.state != SolidPieces.FLY or q.cast == cast or done.has("p%d" % q.id):
+			continue
+		var d := q.pos.distance_to(centre)
+		if d > r:
+			continue
+		done["p%d" % q.id] = true
+		if d >= R:
+			continue
+		var dp := p * pow(1.0 - d / R, 1.5) * th
+		var dir := (q.pos - centre).normalized() if d > 1e-3 else Vector3.UP
+		var v0 := q.vel
+		q.vel += dir * dp / maxf(q.mass_kg, 1e-3)
+		stats.front_bends += 1
+		blasts.append({"cast": cast, "form": fr.form, "school": fr.school, "what": "spell", "piece": q.id, "of": q.cast, "J": dp, "share": 1.0, "d": d, "at": q.pos, "way": dir,
+			"deflect_deg": rad_to_deg(v0.angle_to(q.vel)) if v0.length() > 1e-3 else 0.0, "tick": Engine.get_physics_frames()})
+	if blasts.size() > 256:
+		blasts = blasts.slice(blasts.size() - 256)
 
 
 # ------------------------------------------------------------------------------------------------ Beam: the stream's contact (6, H3)
