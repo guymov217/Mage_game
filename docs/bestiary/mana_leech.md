@@ -29,7 +29,7 @@ The body is dark wet wine-coloured muscle with no saturated colour at all; the o
 
 **Inside:** never hollow: a 2-cell wet skin over ringed muscle, a cartilage hoop in every ring, and down the middle a gut canal of drained mana (a glowing liquid that spurts and evaporates when cut); the sucker is muscle round a toothed throat
 
-The 21 rings stay grouped into seven hinged bodies (joints.json) with the hinge axes alternating z and y so it can coil in three dimensions. A soft body cuts in one stage (the two-stage severing guard is for wizards). Cut in two, a front piece that keeps the sucker and at least three groups lives on for 12 s at half drain; anything else writhes and dies.
+The 21 rings stay grouped into seven hinged bodies (joints.json) with the hinge axes alternating z and y so it can coil in three dimensions. A soft body cuts in one stage (the two-stage severing guard is for wizards). Its two changes of shape are built honestly on rigid voxel parts (critique M4): the sated swelling (x1.35) is a visual-only mesh scale on the six sac rings with the colliders unchanged, and the Ward crush is real voxel loss (the middle 60% of every ring's height removed as wet pieces) plus a smear decal, never a scale. Cut in two, a front piece that keeps the sucker and at least three groups lives on for 12 s at half drain; anything else writhes and dies.
 
 | part | kg | matter | joint | sever / break |
 | --- | --- | --- | --- | --- |
@@ -76,11 +76,81 @@ Everything rides the PD rig: the inchworm is not a sine but friction switching o
 | attack_active | 0 / 0.1 | 0 | physics (ballistic) + keyed spear pose | straight as a spear, sucker first; on contact the wrap pose takes over |
 | attack_recovery | 0 / 0.4 / 0.6 | 0.05 | physics + keyed | a miss: it lands, flops 0.4 s, rights itself 0.2 s |
 | latched | 0 / 0.25 / 0.5 | 0.12 | wrap IK + procedural | the body wraps 270 degrees round the forearm (each hinge solves to the arm's cylinder), a swallowing wave runs front to back at 2 Hz, a sac lights every 5 mana with a glassy tick |
-| sated | 0 / 0.3 | 0.2 | keyed + procedural | swollen x1.35, it lets go, drops and crawls away at half speed, sacs sloshing |
+| sated | 0 / 0.3 | 0.2 | keyed + procedural | swollen x1.35 (visual-only mesh scale), it lets go, drops and crawls away at half speed, sacs sloshing |
 | hurt_flinch | 0 / 0.08 / 0.2 | 0 | physics + keyed | the struck group contracts and the bend travels away from the hit side; the impulse throws it (it is 0.7 kg) |
 | stagger | 0 / 0.3 / 0.6 | 0 | procedural writhe | writhes in place 0.6 s, no attack |
 | knockdown_getup | 0 / 0.8 / 1.2 | 0 | physics + righting torque | flipped belly up, wriggles 0.8-1.2 s and flips with a righting torque |
-| death | 0 / 0.3 / 1.2 / 2 | 0 | physics + keyed by cause | burned: curls into a tight spiral and blackens over 1.2 s, smoking; frozen: stops mid-pose, frost runs front to back in 0.3 s, shatters on the next blow or a fall over 1 m; cut: the halves writhe out of phase, slowing over 2 s; crushed by a Ward: flattens 60% in 0.1 s and spurts mana; arcane: the sacs drain in 0.5 s and it deflates |
+| death | 0 / 0.3 / 1.2 / 2 | 0 | physics + keyed by cause | burned: curls into a tight spiral and blackens over 1.2 s, smoking; frozen: stops mid-pose, frost runs front to back in 0.3 s, shatters on the next blow or a fall over 1 m; cut: the halves writhe out of phase, slowing over 2 s; crushed by a Ward: the middle layers of every ring are pressed out as cells in 0.1 s (real voxel loss) and it spurts mana; arcane: the sacs drain in 0.5 s and it deflates |
+
+### Attack pose tracks (critique C2)
+
+Every attack has its own track in `attacks.<id>.anim` (data). Joint targets are radians on the rig channels below (a slider is in metres), root offsets are metres `[x side, y up, z toward the target]`; anticipation keys are seconds from the tell's start and the last one is the telegraph; active and recovery keys are seconds from the end of the anticipation. **Difficulty stretches only the hold segment** (the strike, the contact and the physics never change speed): on a tier whose telegraph is longer or shorter, the hold grows or shrinks by the difference and every key after it moves with it. The gate test checks that the last anticipation key equals the telegraph and that the hold survives on every tier.
+
+Rig channels (limit, rad): `ring_00` 0.6, `ring_03` 0.6, `ring_06` 0.6, `ring_12` 0.6, `ring_15` 0.6, `ring_18` 0.6, `sucker` 0.7. poses are PD targets for creature_rig.gd (kp from the body table); the wrap IK replaces the keyed targets while latched.
+
+**Leap and latch** (telegraph 0.5 s; hold 0.2-0.42 s; strike frame +0 s, contact frame +0.56 s; follow-through 0.25 rad overshoot, settles in 0.12 s). Tier telegraphs (`telegraph_s`): trials 0.65, easy 0.75, normal 0.5, hard 0.45 s. the hold is the trembling coil; contact at 2.5 m (scales with distance / leap speed); the wrap overshoots 0.25 rad round the arm and settles in 0.12 s; recovery is the miss (flop, right itself)
+
+| phase | t (s) | joint targets (rad) | root (m) |
+| --- | --- | --- | --- |
+| anticipation | 0 | all 0 (rest) | - |
+| anticipation | 0.12 | ring_00 0.45, ring_03 -0.5, ring_06 0.5, ring_12 -0.4, ring_15 0.3, sucker 0.2 | [0, 0, -0.04] |
+| anticipation | 0.2 | ring_00 0.55, ring_03 -0.6, ring_06 0.6, ring_12 -0.55, ring_15 0.45, ring_18 0.2, sucker 0.6 | [0, 0.02, -0.06] |
+| anticipation | 0.42 | ring_00 0.55, ring_03 -0.6, ring_06 0.6, ring_12 -0.55, ring_15 0.45, ring_18 0.2, sucker 0.6 | [0, 0.02, -0.06] |
+| anticipation | 0.5 | ring_00 0.55, ring_03 -0.6, ring_06 0.6, ring_12 -0.55, ring_15 0.55, ring_18 0.35, sucker 0.6 | [0, -0.01, -0.08] |
+| active | 0 | all 0 (rest) | [0, 0.05, 0.1] |
+| active | 0.56 | ring_00 0.6, ring_03 0.6, ring_06 -0.6, ring_12 0.5 | [0, 0.9, 2.5] |
+| recovery | 0 | ring_03 0.3, ring_12 -0.3 | - |
+| recovery | 0.4 | ring_06 -0.3 | - |
+| recovery | 0.6 | all 0 (rest) | - |
+
+**Drain (latched)** (telegraph 0.5 s; hold 0.1-0.4 s; strike frame +0 s, contact frame +0 s; follow-through 0.05 rad overshoot, settles in 0.1 s). the latch settles into the wrap (IK solves each hinge to the forearm's cylinder); the active keys are one 2 Hz swallow pulse, looped
+
+| phase | t (s) | joint targets (rad) | root (m) |
+| --- | --- | --- | --- |
+| anticipation | 0 | ring_00 0.6, ring_03 0.6, ring_06 -0.6, ring_12 0.5 | - |
+| anticipation | 0.1 | ring_00 0.55, ring_03 -0.55, ring_06 0.55, ring_12 -0.5, ring_15 0.5, ring_18 -0.4, sucker 0.2 | - |
+| anticipation | 0.4 | ring_00 0.55, ring_03 -0.55, ring_06 0.55, ring_12 -0.5, ring_15 0.5, ring_18 -0.4, sucker 0.2 | - |
+| anticipation | 0.5 | ring_00 0.55, ring_03 -0.55, ring_06 0.55, ring_12 -0.5, ring_15 0.5, ring_18 -0.4, sucker 0.35 | - |
+| active | 0 | ring_00 0.6, ring_03 -0.55, ring_06 0.55, ring_12 -0.5, ring_15 0.5, ring_18 -0.4, sucker 0.2 | - |
+| active | 0.25 | ring_00 0.55, ring_03 -0.55, ring_06 0.45, ring_12 -0.5, ring_15 0.5, ring_18 -0.4, sucker 0.2 | - |
+| active | 0.5 | ring_00 0.55, ring_03 -0.55, ring_06 0.55, ring_12 -0.5, ring_15 0.5, ring_18 -0.4, sucker 0.2 | - |
+| recovery | 0 | ring_00 0.3, ring_03 -0.3 | - |
+| recovery | 0.3 | all 0 (rest) | - |
+
+**Ceiling drop** (telegraph 0.4 s; hold 0.1-0.25 s; strike frame +0 s, contact frame +0.63 s; follow-through 0.2 rad overshoot, settles in 0.12 s). hanging by the tail it swings twice (drips plink at the landing spot, which is at the victim's feet: in his forward view), lets go, falls 1.96 m (6.2 m/s at contact) and crawls down the arm in 0.8 s
+
+| phase | t (s) | joint targets (rad) | root (m) |
+| --- | --- | --- | --- |
+| anticipation | 0 | all 0 (rest) | - |
+| anticipation | 0.1 | ring_06 0.2 | [0.05, 0, 0] |
+| anticipation | 0.25 | ring_06 -0.2 | [-0.05, 0, 0] |
+| anticipation | 0.4 | ring_18 0.5, sucker 0.7 | - |
+| active | 0 | ring_18 0.5, sucker 0.7 | - |
+| active | 0.63 | ring_00 0.55, ring_03 -0.55, ring_06 0.55, ring_12 -0.5, ring_15 0.5, ring_18 -0.4, sucker 0.2 | [0, -1.96, 0] |
+| recovery | 0 | ring_00 0.55, ring_03 -0.55, ring_06 0.55, ring_12 -0.5, ring_15 0.5, ring_18 -0.4, sucker 0.2 | - |
+| recovery | 0.8 | ring_00 0.55, ring_03 -0.55, ring_06 0.55, ring_12 -0.5, ring_15 0.5, ring_18 -0.4, sucker 0.2 | - |
+
+**Swarm cling (group)** (telegraph 0.5 s; hold 0.2-0.42 s; strike frame +0 s, contact frame +0.56 s; follow-through 0.25 rad overshoot, settles in 0.12 s). Tier telegraphs (`telegraph_s`): trials 0.65, easy 0.75, normal 0.5, hard 0.45 s. the hold is the trembling coil; contact at 2.5 m (scales with distance / leap speed); the wrap overshoots 0.25 rad round the arm and settles in 0.12 s; recovery is the miss (flop, right itself)
+
+| phase | t (s) | joint targets (rad) | root (m) |
+| --- | --- | --- | --- |
+| anticipation | 0 | all 0 (rest) | - |
+| anticipation | 0.12 | ring_00 0.45, ring_03 -0.5, ring_06 0.5, ring_12 -0.4, ring_15 0.3, sucker 0.2 | [0, 0, -0.04] |
+| anticipation | 0.2 | ring_00 0.55, ring_03 -0.6, ring_06 0.6, ring_12 -0.55, ring_15 0.45, ring_18 0.2, sucker 0.6 | [0, 0.02, -0.06] |
+| anticipation | 0.42 | ring_00 0.55, ring_03 -0.6, ring_06 0.6, ring_12 -0.55, ring_15 0.45, ring_18 0.2, sucker 0.6 | [0, 0.02, -0.06] |
+| anticipation | 0.5 | ring_00 0.55, ring_03 -0.6, ring_06 0.6, ring_12 -0.55, ring_15 0.55, ring_18 0.35, sucker 0.6 | [0, -0.01, -0.08] |
+| active | 0 | all 0 (rest) | [0, 0.05, 0.1] |
+| active | 0.56 | ring_00 0.6, ring_03 0.6, ring_06 -0.6, ring_12 0.5 | [0, 0.9, 2.5] |
+| recovery | 0 | ring_03 0.3, ring_12 -0.3 | - |
+| recovery | 0.4 | ring_06 -0.3 | - |
+| recovery | 0.6 | all 0 (rest) | - |
+
+### Hit reactions and interrupts (the chapter 1-4 convention, critique C3)
+
+- **Knock tiers** (`knock.tier_dv`, dv of its centre of mass): stagger from 1.5 m/s, knockdown from 3, fly from 6; below the first it rocks. the chapter 1-4 convention.
+- **Interrupts:** a stagger or more interrupts any telegraph: the attack is lost and its cooldown restarts at half (the chapter 1-4 rule).
+- **Hurt flinch:** the struck part bends away by 0.08 rad per m/s of dv (capped at its joint limit), the parts beyond it follow as a lag chain (0.03 s each), and it sheds by tier (rock / stagger / knockdown / fly: 0 / 1 / 2 / 4; mana motes spilled per tier [rock, stagger, knockdown, fly]; each motes is 0.5 mana lost to the air).
+- **Per attack:** Leap and latch: a stagger or more on it during the coil cancels the leap (cooldown at half); so does any Burst; Drain (latched): not a strike: it ends at latch_break_Ns (4 N s on it), a hand swap, the Ward, fire, telekinesis or sated; Ceiling drop: a stagger or more while it hangs knocks it down where it is (stunned 1 s); Swarm cling (group): as A1, per leech.
 
 ## 4. Attacks
 
@@ -96,7 +166,7 @@ It has one way in (the leap or the drop) and one thing it does once it is on (dr
 - **Voxels:** a ring of 12 tooth pits on the sleeve first (cloth holes), then 1-4 skin voxels; a bite-ring wound, never through to bone
 - **Effect:** pins to the forearm (PinJoint3D at the hit point) and goes to the latched state (A2); the arm flinches: a 0.015 screen-height tremor on a line in progress for 0.2 s
 - **Counter / dodge:** a 1 m sidestep, or moving or lowering the wand arm during the coil (the aim is locked at its start); a Ward in front (it splats on the pane and drops stunned 1.0 s; Ward cost 6); any Burst during the coil throws it
-- **Draw-then-aim:** it prefers a wizard holding a charged orb (mana waiting in the air); the leap never reads a glyph, only the arm's position at the coil's start
+- **Draw-then-aim:** it does not care about orbs: it smells mana (the wizard with the most mana in reach); the leap never reads a glyph, only the arm's position at the coil's start. The held orb is the Lantern Eater's business (critique H3)
 
 ### A2. Drain (latched)
 
@@ -107,7 +177,7 @@ It has one way in (the leap or the drop) and one thing it does once it is on (dr
 - **Push:** none.
 - **Voxels:** none while it drinks (the bite was the harm)
 - **Effect:** -3 mana/s (then -5 focus/s), effective accuracy x0.8 (the cap: several leeches never pass it), the line wobbles with its pulse; at 30 mana it is sated, lets go and crawls away to digest (the refund window starts)
-- **Counter / dodge:** swap hands (J: the shake throws it off within 0.2 s), raise the Ward with the free hand (the pane crushes it: dead), fire on it (it lets go and flees 3 s), any hit on it of 4 N s or more, a telekinesis grip
+- **Counter / dodge:** swap hands (J: the shake throws it off within 0.2 s; **the trade**: J takes 0.3 s with no casting, cannot be used mid-stroke, and leaves the wand in the off hand at -30% accuracy, worse than the leech's x0.8: you trade accuracy for mana until you swap back), raise the Ward with the free hand (the pane crushes it: dead), fire on it (it lets go and flees 3 s), any hit on it of 4 N s or more, a telekinesis grip
 - **Draw-then-aim:** a charged orb keeps waiting while it drinks; the accuracy penalty was already judged at release, so the orb is unharmed
 
 ### A3. Ceiling drop
@@ -124,19 +194,19 @@ It has one way in (the leap or the drop) and one thing it does once it is on (dr
 
 ### A4. Swarm cling (group)
 
-- **Telegraph:** 0.5 s. two or more coil at once from different sides
+- **Telegraph:** 0.5 s. two or more coil at once from different sides; each coiling leech's blue throat dot throws a brief glint on the floor in front of the victim (0.3 s, a world cue in his forward view, critique M9) and each squeak is panned to its side
 - **Range / area:** 1.2 / 3.7 m; free limbs: wand forearm, wand upper arm, off arm, a shin (4 slots per wizard)
 - **Timing:** active 0.8 s, recovery 0.6 s, cooldown 2.6 s.
 - **Hit:** `HitEvent` kind `stab`, 0.7 kg at 4.5 m/s; can_sever false.
 - **Push:** 3.15 N s -> dv 0.11 m/s: **rock**.
 - **Voxels:** as A1 on each limb
 - **Effect:** drains stack to 9/s; the accuracy penalty stays at x0.8; each leech on a leg slows walking 10% (30% cap)
-- **Counter / dodge:** a Nova or a Burst at the feet clears several; swapping hands throws off only the arm ones
+- **Counter / dodge:** a Nova or a Burst at the feet clears several; swapping hands throws off only the arm ones (and costs the off-hand accuracy)
 - **Draw-then-aim:** as A1
 
 ## 5. Mechanic and the 28 schools
 
-**It disrupts the resource and the arm.** Mana goes to the leech (3/s), the arm is heavier (effective accuracy x0.8, one cap for any number of leeches), and a line drawn while it pulses wobbles. **How the player beats it:** watch the coil and step aside; swap hands (DESIGN: J swaps the wand, the shake throws it off); raise the Ward with the free hand (the pane crushes it); burn it; kill a sated one within 8 s and the mana it drank flies back to the nearest wand (in PvP, that can be the foe's wand).
+**It disrupts the resource and the arm.** Mana goes to the leech (3/s), the arm is heavier (effective accuracy x0.8, one cap for any number of leeches), and a line drawn while it pulses wobbles. **How the player beats it:** watch the coil and step aside; swap hands (DESIGN: J swaps the wand, the shake throws it off; it costs 0.3 s with no casting and the off hand is 30% less accurate, so it is mana against accuracy); raise the Ward with the free hand (the pane crushes it); burn it; kill a sated one within 8 s and the mana it drank flies back to the nearest wand (in PvP, that can be the foe's wand).
 
 | school | what happens to it |
 | --- | --- |
@@ -198,11 +268,12 @@ A small predator with a nose for mana: it picks the wizard with the most mana in
 | latched | contact with an arm or hand | sated, swapped off, crushed, burned, torn off |
 | sated | 30 mana drunk | digested after 12 s (it is a normal leech again, sacs dark) |
 | flee | fire, psychic, a Ward splat | 3-4 s |
+| flop | thrown off by a hand swap | 0.6 s; then no re-coil on that wizard's new wand arm for 3 s |
 | stunned | knocked down, splat, sound | righting done |
 | dead | the wear rule, a crush, a cut | - |
 
-- **Target choice:** score = mana / 100 + 0.6 if holding a charged orb + 0.3 if drawing + 0.3 if bleeding (blood casters) - distance / 10 - 1.0 behind fire; ties by wizard id. A latch slot must be free (4 per wizard).
-- **Spacing:** it closes to 1.2-3.7 m and coils; a miss sends it 0.6 s flopping, then it re-coils from where it landed
+- **Target choice:** score = mana / 100 + 0.3 if drawing + 0.3 if bleeding (blood casters) - distance / 10 - 1.0 behind fire; ties by wizard id. A latch slot must be free (4 per wizard). It does not score a held orb (critique H3).
+- **Spacing:** it closes to 1.2-3.7 m and coils; a miss sends it 0.6 s flopping, then it re-coils from where it landed. **After a swap-off** (critique M8) it flops 0.6 s and may not re-coil on that wizard's new wand arm for 3 s: it takes another slot (a leg, the off arm) or goes for another wizard, so the swap buys real time
 - **Cover and breakables:** paths cost 0.7x next to cover props and walls (it hugs them); it climbs to ledges and drops; it never breaks props, it goes under them
 - **In a group:** the first takes the wand forearm, the next take the other slots; coils are staggered 0.3 s so a single sidestep does not clear them all; sated ones crawl to the farthest dark corner
 
@@ -211,7 +282,7 @@ A small predator with a nose for mana: it picks the wizard with the most mana in
 | value | trials | easy | normal | hard |
 | --- | --- | --- | --- | --- |
 | count | 2 / 4 | 2 / 3 | 3 / 5 | 4 / 8 |
-| telegraph_s | 0.65 | 0.75 | 0.55 | 0.45 |
+| telegraph_s | 0.65 | 0.75 | 0.5 | 0.45 |
 | drain_per_s | 3 | 2 | 3 | 3 |
 | leap_mps | 4 | 4 | 4.5 | 5 |
 | cooldown_s | 2.6 | 3.2 | 2.6 | 2 |
@@ -221,7 +292,7 @@ A small predator with a nose for mana: it picks the wizard with the most mana in
 
 Chapter 5 is the necromancy, life and Raise chapter; the leech arrives first because its answers (swap hands, Ward, fire) are things the player already owns.
 
-- **Trials:** chapter 5, after the Raise lesson: a lab cellar with cracked mana conduits; 2 leeches, then 4 with a ceiling ledge. Lesson (the existing encounters.json line): change hands, raise your ward or burn the leech.
+- **Trials:** chapter 5, after the Raise lesson: a lab cellar with cracked mana conduits; 2 leeches, then 4 with a ceiling ledge. Lesson (the existing encounters.json line): change hands, raise your ward or burn the leech. The room makes the trade visible: after a swap the trial's target board shows the off hand's wider spread, so the player learns that the swap buys mana with accuracy.
 - **Waves:** from wave 2, packs of 3-6 that pour out of a gate's drain; on wave 5 and 10 they ride with the boss
 - **Deathmatch:** the 60 s creature can be a leech nest: 4 leeches burst out of a cracked conduit near the arena's centre (one spawn event, 4 bodies in the cap); they go for the wizard with the most mana
 - **Summon:** not in the launch summon list (moths, Foldlings, rune snake). If ever summoned: it latches only on the summoner's foes and the drained mana flows to the summoner; it vanishes when he falls; mental drives it off.
@@ -274,10 +345,18 @@ The gate suites below are to be written with the build (headless, 120 Hz, seeded
   - every hit removes cells at the hit point
   - a cut through ring_05 leaves a live front piece and a dying tail
   - the bite takes cloth first, then skin voxels
+- `test_leech_flop (gate)`:
+  - after a swap-off it flops 0.6 s and does not re-coil on the new wand arm for 3 s
+- `test_leech_anim (gate)`:
+  - every attack's pose track: the last anticipation key equals its telegraph on every tier (0.45-0.75 s); only the hold stretches
+- `test_leech_net (gate)`:
+  - the same input recording and seed on host and client give the same tremor ticks and the same latch tick
 - `test_leech_refund (gate)`:
   - killing a sated leech within 8 s puts 30 mana back on the nearest wand within 6 m in under 3 s
 - `test_leech_determinism (gate)`:
   - two runs with one seed give the same leech positions hash at 120 Hz over 20 s
+
+**Text (i18n):** no new player-readable line; the page name "Mana Leech" and the lesson line are already in i18n/creatures with 16 languages. Any new line ships with its 16 translations in the same change.
 
 **Shots the renders must show** (1600x900, foe camera at 12 m unless said):
 
@@ -287,10 +366,29 @@ The gate suites below are to be written with the build (headless, 120 Hz, seeded
 - a burned husk curling
 - a leech cut in two, the front piece crawling on
 - four leeches on one wizard (slots)
+- a swarm cling from behind: the floor glints in front of the victim, 12 m
 
 ## 10. Today on beasts/chapter1, and what changes
 
 Today (creature_ai.gd:213-255, 354-357): it leaps, pins with a PinJoint3D, drains 3/s, -20% accuracy; breaks free on hand swap, distance over 1.5 m or a Ward (crushed); dies to fire or 40% voxel loss. Changes: the distance rule goes (a leech on your arm cannot be outrun), the coil becomes a real telegraph pose, the leap is a body hit (stab, tooth pits), the drop and swarm slots are new, the sacs and refund are new, the leech gets the 28-school table, the bite takes cloth then skin voxels.
+
+## 11. Answers to the critique of 80f0414
+
+The adversarial review of this group (hand group, 80f0414) and what changed. Every number is in the data file.
+
+| finding | answer |
+| --- | --- |
+| C2 animation is times only | section 3 "Attack pose tracks": every attack has keyed joint targets (rad) and root offsets, a hold, strike and contact frames, follow-through and recovery; difficulty stretches only the hold (hard 0.45 s keeps 0.17 s of it); a gate test checks every tier |
+| C3 no knock tiers, ad hoc interrupts | `knock.tier_dv` [1.5, 3.0, 6.0], the chapter 1-4 interrupt rule, bend 0.08 rad per m/s with a 0.03 s lag chain, mana motes shed by tier; every attack names its interrupt |
+| C3 palette threshold | one rule: CIE76 >= 10 for every colour, CIEDE2000 >= 10 for accents, >= 15 from the Ward; mana_glow #bbccff passes all (29.7 from the Ward) |
+| H3 four creatures punish the held orb | the leech no longer scores a held orb: it hunts mana (most mana in reach) and the arm; the orb is the Lantern Eater's |
+| M3 normal telegraph 0.55 vs 0.5 | normal is 0.5 s, as A1 and DESIGN |
+| M4 swelling and crush on rigid parts | sated x1.35 is a visual-only mesh scale (colliders unchanged); the Ward crush is real voxel loss plus a decal |
+| M5 tremor on the network | the shared network rule (Conventions): judged on the sim tick against the stroke's tick-stamped samples, server final, mismatch shown; `test_leech_net` |
+| M6 accents | its accent family is the HUD mana blue, used by no other creature |
+| M8 the hand swap is not free | the counter and the lesson state the trade (0.3 s, not mid-stroke, off hand -30%); after a swap-off it flops 0.6 s and may not re-coil on the new wand arm for 3 s |
+| M9 attacks from the side and above | the swarm cling throws throat-dot glints on the floor in front of the victim; the ceiling drop's drips plink at his feet |
+| L7 i18n | section 9 says which lines are new (none) and that any new one ships with 16 languages |
 
 ## Conventions (shared by every creature in this group)
 
@@ -316,6 +414,18 @@ Today (creature_ai.gd:213-255, 354-357): it leaps, pins with a PinJoint3D, drain
 - **Damage to the creature:** every hit takes voxels at the point of impact by the hit's kind (chip() in creature.gd);
   no creature is immune. A creature's *puzzle* answer kills or opens it fast; plain damage wears it down by the wear rule
   in its body section (needed for waves and deathmatch).
-- **Colours:** school colours and the Ward's #f3ead2 are reserved. Matter colours keep chroma C* <= the file's
-  `matter_chroma_max`; bright accents reach L* >= `accent_lstar_min` and sit at least `reserved_de_min` (CIEDE2000) away
-  from every school colour and the Ward. Only magic is saturated.
+- **Colours (one rule for the whole bestiary, critique C3/M6):** school colours and the Ward's #f3ead2 are reserved. Every colour keeps
+  CIE76 >= 10 from every school colour and the Ward (`reserved_min_de76`, the chapter 1-4 rule); matter keeps chroma C* <= the file's
+  `matter_chroma_max`; bright accents reach L* >= `accent_lstar_min`, sit at least 10 (CIEDE2000, `reserved_de_min`) from every school
+  colour and the Ward and at least 15 from the Ward (`ward_de_min`), and each creature has its own accent hue family (at least 10 from
+  every other creature's accents in this group). Only magic is saturated.
+- **Contact momentum (critique M3/H2):** a creature blow is a real HitEvent from a real collider. For a light striking body (under 6 kg)
+  `J = m v`. A heavier body uses the shared effective-mass rule `J = (1 + e) mu v`, `mu = M x 59.3 / (M + 59.3)`, `e` the restitution of
+  the pair (0.1 flesh, 0.2 bronze): a 480 kg bell cannot pass on more momentum than a 59 kg wizard can take. A crush that would pass the
+  knockback model is capped and the file says why (`effective_rule: capped`). Pulls are forces over time, never a hit's J.
+- **Pose tracks and deformation (critique C2/M4):** every attack has a pose track (section 3); difficulty stretches only the hold, never
+  the strike or the physics. Deformation is never a free scale on a rigid voxel part: it is a sub-body on a slider or hinge, a splay of
+  existing hinged parts, voxel removal, or a visual-only mesh scale with the collider unchanged (each use says which).
+- **Network (critique M5):** One rule for every creature effect on a stroke (the moth's bite, the bell's erase, the leech's tremor): it is judged on the shared simulation clock against the stroke's own tick-stamped samples (StrokeSample.tick), never against local frame time. The drawing client predicts it with the same seeded sim; the server's result is final. On a mismatch the client shows the server's truth within 0.1 s: a stroke the server cut snaps back to the cut point and the trimmed tail fades grey (the same fade as a cancel); a cut the client predicted but the server did not re-lights the tail. Test: the same input recording and seed on host and client give the same tick for the bite or the erase.
+- **Text (critique L7):** every line a player reads (the bestiary page name, lesson lines, page text) ships with its 16 translations
+  in the same change (i18n/creatures); section 9 of each file says which lines are new.
