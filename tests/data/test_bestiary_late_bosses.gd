@@ -13,6 +13,9 @@ extends OrdanTest
 ## - the mechanics keep their DESIGN numbers (the moths bite at 1.25 s, the Double copies three spells 0.3 s apart, a wrong
 ##   copy is answered in 0.45 s) and never read a glyph faster than a human;
 ## - the Rector is a wizard: casts by drawing, the 15% read size, human reaction floors, PvP body rules, CC0 human voice only.
+## Revision 1 (the critique of 80f0414, each doc's section 11): every hit reads and the knockback on each body is calibrated
+## against real spell momentum (Guy: monsters must visibly react to the spells that hit them); a tier x phase matrix of tells;
+## a pose track per move; the timing arithmetic (darts, dives, rolls) adds up; the Rector's counter fits inside a Bolt's flight.
 
 const IDS := ["moth_mother", "mirror_double", "forgotten_lecturer"]
 const HEAD := "academy_head"
@@ -32,6 +35,11 @@ const WARD := "#f3ead2"            # CLAUDE.md: the Ward stays neutral warm whit
 const BLADES_COLOR := "#fff096"    # design/blades: the 28th school's colour (not yet in this branch's schools.json)
 const TELEGRAPH_MIN_S := 0.3
 const READ_FRAC := 0.15            # CLAUDE.md (Guy, 18 Dec): a drawn glyph is at least 15% of the foe's screen height at 12 m
+const DV_SOFT := [5.5, 0.35, 7.0]  # docs/bestiary/ch1to4_shared.md 1: above 5.5 m/s only 35% passes, never over 7
+const BOLT_J := {"fire": [12.6, 31.0, 138.0], "water": [25.2, 62.1, 276.4], "earth": [35.3, 86.9, 386.4],
+	"air": [10.1, 24.8, 110.4], "ice": [20.2, 49.7, 221.2]}
+const SCHOOL_K := {"fire": 1.15, "water": 1.75, "earth": 1.45, "air": 2.5, "ice": 1.15}
+const READ_GLYPH_M := 2.78         # 15% of 900 px at 48.6 px/m
 const MYTH := ["dragon", "hydra", "gorgon", "griffin", "basilisk", "manticore", "sphinx", "phoenix", "ghost", "lich", "wraith"]
 
 
@@ -187,6 +195,11 @@ func _check_push(id: String, name: String, p: Dictionary) -> void:
 			var dv := GAIN_BLAST * j * maxf(0.0, 1.0 - at[i] / r) / WIZ_KG
 			near(dvs[i], dv, 0.02, "%s.%s: blast dv at %.1f m" % [id, name, at[i]])
 			eq(String(tiers[i]) if i < tiers.size() else "", _tier(dv), "%s.%s: blast tier at %.1f m" % [id, name, at[i]])
+	elif kind == "spell":
+		var dvs := GAIN_HIT * j * float(_v(p.get("school_k"))) / WIZ_KG
+		near(float(_v(p.get("dv_mps"))), dvs, 0.02, "%s.%s: a spell's push dv = 2 J k / 59.3" % [id, name])
+		eq(String(p.get("tier", "")), _tier(dvs), "%s.%s: spell push tier" % [id, name])
+		check(String(p.get("text", "")).begins_with("the "), "%s.%s: says whose push it is (never 'none')" % [id, name])
 	else:
 		check(false, "%s.%s: push kind %s" % [id, name, kind])
 
@@ -442,3 +455,219 @@ func test_rector_is_a_wizard() -> void:
 	check(voice.contains("CC0") and voice.contains("never AI"), "her voice is built from real CC0 recordings")
 	check(String(d["reward"]["core"]).begins_with("none"), "a wizard drops no core")
 	at_least((d["tests"]["suites"] as Dictionary).size(), 5, "her gate suites")
+
+
+# ---- revision 1: the critique of 80f0414 ----
+
+func _soft(dv: float) -> float:
+	if dv <= DV_SOFT[0]:
+		return dv
+	return minf(DV_SOFT[2], DV_SOFT[0] + DV_SOFT[1] * (dv - DV_SOFT[0]))
+
+
+func _ctier(dv: float, t: Array[float]) -> String:
+	for i in t.size():
+		if dv < t[i]:
+			return TIERS[i]
+	return "fly"
+
+
+## Guy: monsters must visibly react to the spells that hit them. Every Bolt of the five physical schools on every body:
+## dv = soft(take_k x push_mult x gain_hit x J x school_k / M); small fire rocks, medium fire at least rocks (and staggers the
+## main body), no medium Bolt throws the main body; every hit reads within 0.1 s by moving the part and shedding pieces.
+func test_knock_calibrated() -> void:
+	for id: String in IDS:
+		var d := _data(id)
+		var bodies: Dictionary = (d.get("knock", {}) as Dictionary).get("bodies", {})
+		at_least(bodies.size(), 1, "%s: a knock calibration" % id)
+		var first := true
+		for b: String in bodies.keys():
+			var k: Dictionary = bodies[b]
+			var m := float(_v(k.get("calib_mass_kg")))
+			var take := float(_v(k.get("take_k")))
+			var tdv: Array[float] = _floats(k.get("tier_dv"))
+			check(m > 0.0 and take > 0.0 and tdv.size() == 3 and float(_v(k.get("impact_mps"))) > 0.0, "%s.%s: calibration fields" % [id, b])
+			var rows: Array = k.get("calibration", [])
+			eq(rows.size(), 15, "%s.%s: five schools x three sizes" % [id, b])
+			for row: Dictionary in rows:
+				var s := String(row.get("school", ""))
+				var size := ["small", "medium", "great"].find(String(row.get("size", "")))
+				near(float(_v(row.get("J_Ns"))), float(BOLT_J[s][size]), 0.01, "%s.%s %s: J" % [id, b, row.get("spell")])
+				var dv := _soft(take * float(_v(row.get("push_mult"))) * GAIN_HIT * float(BOLT_J[s][size]) * float(SCHOOL_K[s]) / m)
+				near(float(_v(row.get("dv_mps"))), dv, 0.02, "%s.%s %s: dv" % [id, b, row.get("spell")])
+				eq(String(row.get("tier", "")), _ctier(dv, tdv), "%s.%s %s: tier" % [id, b, row.get("spell")])
+				check(dv > 0.0, "%s.%s %s moves it (never nothing)" % [id, b, row.get("spell")])
+				if first:
+					if s == "fire" and size == 0:
+						eq(String(row.get("tier")), "rock", "%s: a small fire Bolt rocks the main body" % id)
+					if s == "fire" and size == 1:
+						eq(String(row.get("tier")), "stagger", "%s: a medium fire Bolt staggers the main body" % id)
+					if size == 1:
+						check(String(row.get("tier")) != "fly", "%s: no medium %s Bolt throws the main body" % [id, s])
+			first = false
+		var hr: Dictionary = d.get("hit_read", {})
+		at_most(float(_v(hr.get("latency_s"))), 0.1, "%s: every hit reads within 0.1 s" % id)
+		at_least(float(_v(hr.get("min_flinch_m"))), 0.04, "%s: even a rock moves the struck part" % id)
+		at_least(float(_v(hr.get("min_chips"))), 4.0, "%s: pieces leave at every hit" % id)
+		for t: String in TIERS:
+			check(String((hr.get("by_tier", {}) as Dictionary).get(t, "")).length() > 30, "%s: what a %s hit looks like" % [id, t])
+		for k in ["matter_flash", "hurt_sound", "school_state"]:
+			check(String(hr.get(k, "")).length() > 20, "%s: hit_read.%s" % [id, k])
+
+
+## One table per tier per phase; every cell >= 0.3 s; the phases each tier runs match its resolve.
+func test_tier_phase_matrix() -> void:
+	for id: String in IDS:
+		var d := _data(id)
+		var ai: Dictionary = d.get("ai", {})
+		var mat: Dictionary = ai.get("matrix", {})
+		var pbt: Dictionary = ai.get("phases_by_tier", {})
+		check(String(pbt.get("rule", "")).length() > 20, "%s: says which phases each tier runs" % id)
+		for t: String in DIFFS:
+			check(mat.has(t), "%s: matrix for %s" % [id, t])
+			var phases: Array = pbt.get(t, [])
+			var uniq := {}
+			for ph in phases:
+				uniq[ph] = true
+			eq((mat.get(t, {}) as Dictionary).size(), uniq.size(), "%s.%s: one table per phase it runs" % [id, t])
+			for ph: String in (mat.get(t, {}) as Dictionary).keys():
+				var row: Dictionary = mat[t][ph]
+				at_least(row.size(), 3, "%s.%s.%s lists its moves" % [id, t, ph])
+				for mv: String in row.keys():
+					check((d["attacks"] as Dictionary).has(mv), "%s.%s.%s: %s is a move" % [id, t, ph, mv])
+					at_least(float(_v(row[mv])), TELEGRAPH_MIN_S, "%s.%s.%s.%s tell" % [id, t, ph, mv])
+	eq((_data("moth_mother")["ai"]["phases_by_tier"]["easy"] as Array).size(), int(_v(_data("moth_mother")["ai"]["difficulty"]["easy"]["douses"])), "Mother: easy runs as many phases as douses")
+	eq((_data("mirror_double")["ai"]["phases_by_tier"]["easy"] as Array).size(), int(_v(_data("mirror_double")["ai"]["difficulty"]["easy"]["planes"])), "Double: easy runs as many phases as planes")
+	eq((_data("forgotten_lecturer")["ai"]["phases_by_tier"]["hard"] as Array).size(), int(_v(_data("forgotten_lecturer")["ai"]["difficulty"]["hard"]["lessons"])), "Lecturer: hard's four lessons fit its phases")
+	var clock: Dictionary = _data("moth_mother")["ai"]["feast_clock"]
+	for t: String in clock.keys():
+		for ph: String in (clock[t] as Dictionary).keys():
+			var c := float(_v(clock[t][ph]["commit_s"]))
+			var b := float(_v(clock[t][ph]["bite_s"]))
+			at_least(b - c, TELEGRAPH_MIN_S, "Mother %s.%s: commit to bite" % [t, ph])
+			at_least(b, 1.0, "Mother %s.%s: never bites faster than a glyph moth (1.0 s)" % [t, ph])
+
+
+## Each move has its own key track: the last anticipation key is its telegraph, keys ascend, the hold sits inside the
+## anticipation, named poses, follow-through and secondary motion; active keys never outrun the move's active time.
+func test_pose_tracks() -> void:
+	for id: String in IDS:
+		var d := _data(id)
+		check((d.get("rig", {}) as Dictionary).has("channels"), "%s: rig channels" % id)
+		var chans: Dictionary = _v(d["rig"]["channels"])
+		for name: String in (d["attacks"] as Dictionary).keys():
+			var a: Dictionary = d["attacks"][name]
+			if not check(a.has("anim"), "%s.%s has its own pose track" % [id, name]):
+				continue
+			var t: Dictionary = _v(a["anim"])
+			var ant: Array = t.get("anticipation", [])
+			at_least(ant.size(), 3, "%s.%s: wind-up, hold and release keys" % [id, name])
+			near(float(ant[-1]["t"]), float(_v(a["telegraph_s"])), 0.001, "%s.%s: the last anticipation key is the telegraph" % [id, name])
+			var hold: Array = t.get("hold", [])
+			check(hold.size() == 2 and float(hold[0]) < float(hold[1]) and float(hold[1]) <= float(ant[-1]["t"]), "%s.%s: the hold is inside the tell" % [id, name])
+			for ph in ["anticipation", "active", "recovery"]:
+				var prev := -1.0
+				for k: Dictionary in t.get(ph, []):
+					check(float(k["t"]) > prev, "%s.%s.%s keys ascend" % [id, name, ph])
+					prev = float(k["t"])
+					check(String(k.get("pose", "")) != "", "%s.%s.%s: named pose at %.2f" % [id, name, ph, k["t"]])
+					for j: String in (k.get("j", {}) as Dictionary).keys():
+						check(chans.has(j), "%s.%s: channel %s is on the rig" % [id, name, j])
+						if chans.has(j):
+							at_most(absf(float(k["j"][j])), float(chans[j]) + 0.001, "%s.%s: %s within its limit" % [id, name, j])
+			var act: Array = t.get("active", [])
+			at_most(float(act[-1]["t"]), float(_v(a["active_s"])) + 0.001, "%s.%s: active keys fit the active time" % [id, name])
+			at_most(float(t.get("contact_frame_s", 0.0)), float(_v(a["active_s"])) + 0.001, "%s.%s: contact inside the active time" % [id, name])
+			check((t.get("follow_through", {}) as Dictionary).has("overshoot_rad"), "%s.%s: follow-through" % [id, name])
+			check(String(t.get("secondary", "")).length() > 30, "%s.%s: secondary motion" % [id, name])
+
+
+## The arithmetic of travel: anything that travels takes its distance / speed of active time; the Mother's bite waits for
+## the hunter's hover; the fall weighs what the lantern weighs.
+func test_travel_adds_up() -> void:
+	var mm := _data("moth_mother")
+	var f: Dictionary = mm["attacks"]["line_feast"]
+	var reach := _floats(f["range_m"])[1]
+	var dart := float(_v(f["dart_mps"]))
+	check(String(f["bite_rule"]).contains("max("), "the bite waits for arrival + hover")
+	at_least(float(_v(f["hover_min_s"])), TELEGRAPH_MIN_S, "the V-hover is a full tell")
+	report("Mother: a %.1f m dart takes %.2f s; the bite comes at max(bite, arrival + %.1f s)" % [reach, reach / dart, float(_v(f["hover_min_s"]))])
+	var dive: Dictionary = mm["attacks"]["moth_dive"]
+	near(float(_v(dive["active_s"])), _floats(dive["range_m"])[1] / float(_v(dive["hit"]["speed_mps"])), 0.02, "the dive's active time is its flight")
+	var lantern := 0.0
+	for p: String in mm["body"]["parts"].keys():
+		if not p.contains("moths"):
+			lantern += float(_v(mm["body"]["parts"][p]["mass_kg"]))
+	near(float(_v(mm["attacks"]["lantern_fall"]["hit"]["mass_kg"])), lantern, 0.01, "the fall drops the whole lantern")
+	var ram: Dictionary = _data("forgotten_lecturer")["attacks"]["easel_ram"]
+	at_least(float(_v(ram["active_s"])), _floats(ram["range_m"])[1] / float(_v(ram["hit"]["speed_mps"])) - 0.01, "the easel rolls its whole path")
+	var stub: Dictionary = _data("forgotten_lecturer")["attacks"]["chalk_stub"]
+	near(float(_v(stub["active_s"])), _floats(stub["range_m"])[1] / float(_v(stub["hit"]["speed_mps"])), 0.02, "the stub's flight")
+	var vol: Dictionary = _data("mirror_double")["attacks"]["shard_volley"]
+	near(float(_v(vol["active_s"])), _floats(vol["range_m"])[1] / float(_v(vol["hit"]["speed_mps"])), 0.02, "the shards' flight")
+	var step: Dictionary = _data("mirror_double")["attacks"]["mirror_step"]
+	var slide := float(_v(_data("mirror_double")["locomotion"]["mirror_step"]["speed_mps"]))
+	at_least(float(_v(step["active_s"])) * slide, _floats(step["range_m"])[1] - 0.01, "the step covers its slide")
+
+
+## The puzzles cannot be skipped or cancel themselves, and the read sizes fit the bodies that show them.
+func test_revision_rules() -> void:
+	var mm := _data("moth_mother")
+	check(String(mm["body"]["lift"]["settle_rule"]).contains("SETTLE"), "Mother: losing bearers before the ember phase only settles her")
+	at_least(float(_v(mm["body"]["lift"]["heavy_hit_J"])), 50.0, "Mother: a bearer needs a heavy hit")
+	at_least(float(_v(mm["body"]["lift"]["climb_s"])), 1.0, "Mother: a readable climb to a dead bearer's thread")
+	check(String(mm["attacks"]["lantern_fall"]["effect"]).begins_with("ember phase only"), "Mother: the fall only after the second douse")
+	check(String(mm["body"]["lift"]["carrier"]).contains("one driven carrier"), "Mother: one carrier body, no 26:1 rope chain")
+	check(String(mm["attacks"]["line_feast"]["joined_clock"]).contains("HER clock"), "Mother: joined glyph moths use her clock")
+	var dd := _data("mirror_double")
+	check(String(dd["puzzle_rules"]["known_rule"]).contains("preview's start") and String(dd["puzzle_rules"]["known_rule"]).contains("never counted against itself"), "Double: the known schools are a snapshot; the judged spell never counts against itself")
+	check(String(dd["puzzle_rules"]["window"]).contains("2 s after"), "Double: the counter window is stated")
+	check(String(dd["attacks"]["reflection"]["consumed"]).contains("once"), "Double: each release is copied once")
+	at_least(float(_v(dd["attacks"]["reflection"]["preview_layout"]["first_glyph_m"])), READ_GLYPH_M, "Double: the first glyph at read size")
+	at_least(float(_v(dd["attacks"]["reflection"]["preview_layout"]["grow_before_release_s"])), TELEGRAPH_MIN_S, "Double: each later glyph at read size a full tell before its release")
+	check(String(dd["body"]["wand_hand"]).contains("mirror"), "Double: the wand on the mirrored hand")
+	check(dd["attacks"].has("mirror_return"), "Double: the mirror law is its first verb")
+	var ll := _data("forgotten_lecturer")
+	at_least(float(_v(ll["body"]["props"]["easel_board"]["board_m"])[1]), READ_GLYPH_M + 0.1, "Lecturer: the board holds a read-size glyph")
+	at_least(float(_v(ll["body"]["hover"]["max_m"])) + 2.2, 0.5 + float(_v(ll["body"]["props"]["easel_board"]["board_m"])[1]) - 0.2, "Lecturer: he reaches the board's top")
+	at_least(_floats(ll["look"]["size_m"])[1], 0.5 + float(_v(ll["body"]["props"]["easel_board"]["board_m"])[1]), "Lecturer: the catalog size holds the board")
+	check(String(ll["copy_rules"]["judged"]).contains("aimed at the board or at him") and String(ll["copy_rules"]["judged"]).contains("caught"), "Lecturer: only aimed releases are judged; a wrong copy is caught")
+	for ph in ["lecture", "seminar", "examination"]:
+		check(String((ll["copy_rules"]["lesson_pools"] as Dictionary).get(ph, "")).length() > 20, "Lecturer: the %s school pool" % ph)
+	check(String(ll["body"]["reform"]["rule"]).contains("stored cell mask") and String(ll["body"]["reform"]["pour_proxy"]).contains("damage state"), "Lecturer: regrowth and the pour proxy are specified")
+	for id: String in IDS:
+		var lk: Dictionary = _data(id)["look"]
+		var keys: Array = lk.get("accent_keys", [])
+		if lk.has("accent_pair_de_min") and keys.size() == 2:
+			at_least(_de00(lk["palette"][keys[0]], lk["palette"][keys[1]]), float(_v(lk["accent_pair_de_min"])), "%s: its two accents are told apart" % id)
+	var accents := {}
+	for id: String in IDS:
+		var lk: Dictionary = _data(id)["look"]
+		for k: String in lk.get("accent_keys", []):
+			var hexc := String(lk["palette"][k]).to_lower()
+			check(not accents.has(hexc), "%s.%s: no two bosses share an accent hex (%s)" % [id, k, hexc])
+			accents[hexc] = id
+
+
+## The Rector's counter must fit inside a Bolt's flight on the tiers that claim it (DESIGN 939's 0.7 s window).
+func test_rector_counter_fits() -> void:
+	var d := _data(HEAD)
+	var c: Dictionary = d["ai"]["counter"]
+	var g := float(_v(c["glyph_s"]))
+	var f := float(_v(c["tell_frac"]))
+	var lane := float(_v(c["lane_m"]))
+	var speeds: Array[float] = _floats(c["bolt_speed_mps"])
+	var margin := float(_v(c["margin_s"]))
+	check(String(c["read_rule"]).contains("never") and String(c["read_rule"]).contains("recognizer"), "she reads the drawn shape, never the recognizer")
+	for t: String in DIFFS:
+		var tier: Dictionary = d["ai"]["difficulty"][t]
+		var cd := float(_v(tier["counter_draw_s"]))
+		at_least(cd, float(_v(d["ai"]["min_draw_floor_s"])), "%s: the counter symbol is drawn in view" % t)
+		var ready := g * f + float(_v(tier["reaction_s"])) + cd
+		var slow_ok := ready <= g + lane / speeds[0] - margin
+		check(slow_ok, "%s: she can counter at least a slow Bolt (ready %.2f s)" % [t, ready])
+		if t == "normal" or t == "hard":
+			check(ready <= g + lane / speeds[1] - margin, "%s: she can counter a medium Bolt (round 2 works)" % t)
+		check(ready > g + lane / speeds[2] - margin, "%s: a fast Bolt released at once stays out of her reach (a human limit)" % t)
+	check(String(d["moves"]["signature"]["feint"]["what"]).contains("normal and hard"), "feints: round 3 on normal and hard, as the table says")
+	check(String(d["sounds"]["voice"]).contains("woman"), "her voice is a woman's (sourcing named)")
