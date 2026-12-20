@@ -59,11 +59,11 @@ func _ready() -> void:
 	_cutter = SEVER_SHOW.new()
 	moments = [
 		{"name": "title", "kind": "title", "setup": "dummy", "settle_s": 0.0, "cam": "side",
-			"title": "Integration 2026-12-19-a", "sub": "every merged branch in one scene: one wizard takes a rune, a cut and a stone"},
+			"title": "Integration 2026-12-19-a", "sub": "the merged branches on the VFX lab's stage: one wizard takes a rune, a cut and a stone"},
 		{"name": "rune", "kind": "rune", "setup": "", "settle_s": float(_rl.settle_s), "school": "ice", "cam": "side", "cut_in": "play",
 			"title": spell_name("ice", "rune", 1), "sub": "he steps on the snare: " + String(WHAT.ice)},
 		{"name": "cut", "kind": "cut", "setup": "", "settle_s": 0.3, "cam": "i_cut",
-			"title": "A frost blade through his forearm", "sub": "two stages, as the design asks: held on first, then off onto flesh and bone"},
+			"title": "A frost blade through his forearm", "sub": "injected cutting blows (the cutting spells' executors are not in yet): held on first, then off"},
 		{"name": "stone", "kind": "stone", "setup": "", "settle_s": 0.2, "cam": "i_stone", "slowmo": STONE_SLOW, "linger_s": 3.0,
 			"title": spell_name("earth", "bolt", STONE_SIZE), "sub": "great and fully charged, at his chest (half speed)"},
 		{"name": "stone2", "kind": "stone", "setup": "", "settle_s": 0.6, "cam": "i_stone2", "slowmo": STONE_SLOW, "linger_s": 2.4,
@@ -91,7 +91,7 @@ func _make_top() -> void:
 	_top.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.85))
 	_top.add_theme_color_override("font_color", Color("#c9c2b0"))
 	layer.add_child(_top)
-	_top.text = "integration/2026-12-19-a  ·  knockback  ·  voxel loss  ·  solid matter  ·  sever  ·  runes"
+	_top.text = "integration/2026-12-19-a (fix round 1)  ·  knockback  ·  voxel loss  ·  solid matter  ·  sever  ·  runes"
 
 
 # ------------------------------------------------------------------------------------------------ the beats
@@ -429,9 +429,11 @@ func _creature_ready() -> void:
 	layer.layer = 50
 	add_child(layer)
 	var box := VBoxContainer.new()
-	box.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)   # (the top middle: the trial's own lines own the bottom)
-	box.offset_top = 92
-	box.offset_bottom = 200
+	# (under the trial's own top lines: its panel and hint icons end at y 133, the draw/ward line at y 162 + its height;
+	# its own notes own the bottom. Fix round 1: at y 92 the probe's caption ran over the trial's draw/ward line.)
+	box.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
+	box.offset_top = 196
+	box.offset_bottom = 300
 	layer.add_child(box)
 	_clabel = Label.new()
 	_csub = Label.new()
@@ -466,6 +468,9 @@ func _creature_casts(id: String) -> void:
 	for c: Array in [["square", "bolt", "stone Bolt"], ["triangle", "bolt", "frost Bolt"]]:
 		var before := a.lost_fraction() if is_instance_valid(a) else 0.0
 		var meals := (a.memory.get("meals", []) as Array).size() if is_instance_valid(a) else 0
+		var p_before := a.pos() if is_instance_valid(a) else Vector3.ZERO
+		if rows.size() > 0:
+			_csub.text = "now the wizard draws a %s at it" % String(c[2])   # (the last cast's numbers are not left under this one)
 		await _creature_draw(String(c[0]), String(c[1]), a.pos() if is_instance_valid(a) else Vector3.ZERO)
 		await _steps(int(PHYS_HZ * CREATURE_GAP_S))
 		if not is_instance_valid(a):
@@ -473,11 +478,15 @@ func _creature_casts(id: String) -> void:
 			break
 		var row := {"cast": c[2], "lost_before": snappedf(before, 0.001), "lost_after": snappedf(a.lost_fraction(), 0.001),
 			"hits": (a.memory.get("meals", []) as Array).size() - meals, "load_kg": snappedf(float(a.memory.get("load_kg", 0.0)), 0.01),
-			"alive": a.alive, "history": _d.history.duplicate()}
+			"alive": a.alive, "history": _d.history.duplicate(),
+			"push_dv": snappedf(float((a.memory.get("recoil", {}) as Dictionary).get("dv", 0.0)), 0.01),
+			"tier": KnockbackModel.TIER_NAMES[int((a.memory.get("recoil", {}) as Dictionary).get("tier", 0))],
+			"moved_m": snappedf(Vector2(a.pos().x - p_before.x, a.pos().z - p_before.z).length(), 0.001),
+			"lodged": _d.projectiles._debris.filter(func(e: Dictionary) -> bool: return e.get("actor") == a).size()}
 		rows.append(row)
 		print("MEASURE_INTEG creature %s" % JSON.stringify(row))
-		_csub.text = "%s: %d hit, %.1f%% of its voxels knocked off (%.1f%% in all), %.2f kg of stone lodged in it" % [
-			String(c[2]), int(row.hits), (a.lost_fraction() - before) * 100.0, (a.lost_fraction() - lost0) * 100.0, float(row.load_kg)]
+		_csub.text = "%s: %d hit, pushed %.2f m/s (%s), %.1f%% of its voxels knocked off (%.1f%% in all), %d pieces lodged in it" % [
+			String(c[2]), int(row.hits), float(row.push_dv), String(row.tier), (a.lost_fraction() - before) * 100.0, (a.lost_fraction() - lost0) * 100.0, int(row.lodged)]
 	await _steps(int(PHYS_HZ * 0.8))
 	print("CUT out frame %d (creature)" % Engine.get_process_frames())
 	print("DONE integration_show creature")
