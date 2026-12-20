@@ -18,8 +18,10 @@ Repo [Mage_game](https://github.com/guymov217/Mage_game.git). All heads in §2.1
 | `game/duel-offline-2026-12-20` | Playable offline branch at `b71fca7f`. B → A → C → D and shared hooks |
 | `integration/2026-12-20-b` | Earlier combination at `f70e678b`, including the academy session, duel, spell presentation, physical hits, creature groups, maker and sound. Check the actual tested head in [PROGRESS.md](PROGRESS.md) |
 | `game/ordan-music-2026-12-20` | Ordan playback at `c79aaf96` |
-| `integration/2026-12-20-c` | Active integration at `def3b3d5` with the score and balance data |
-| `docs/handover-2026-12-20-c` | Current documentation. Previous continuation at `docs/handover-gpt`. Original snapshot preserved at `docs/handover` |
+| `integration/2026-12-20-c` | Previous integration at `def3b3d5` with the score and balance data |
+| `game/impact-readability-2026-12-20` | Lighting and audio cleanup and weak hits at `393e7016` |
+| `integration/2026-12-20-d` | Active integration at `86d19173` with the corrected resting contacts and Burst and Beam visuals |
+| `docs/handover-2026-12-20-d` | Current documentation. Previous continuation at `docs/handover-2026-12-20-c`. Original snapshot preserved at `docs/handover` |
 
 Use the new dated branch for coverage checks. An equivalent fix applied in a new merge can have different ancestry. Check the diff before treating it as missing.
 
@@ -50,7 +52,7 @@ git merge-tree --write-tree --name-only --no-messages origin/<x> origin/<y>   # 
 
 ### Published branch coverage on 20 Dec 2026
 
-These 56 remote heads were fetched just before publishing this documentation. The table excludes this documentation branch and the symbolic default. The last column counts commits reachable only from the named head compared with `integration/2026-12-20-c`. Zero means the tip is an ancestor of the integration, including any explicit conflict resolutions. See [PROGRESS.md](PROGRESS.md) for the six exceptions. The test floor belongs to each branch at the time it was measured. Older floors can count repeated test IDs.
+These 59 remote heads were fetched just before publishing this documentation. The table excludes this documentation branch and the symbolic default. The last column counts commits reachable only from the named head compared with `integration/2026-12-20-d`. Zero means the tip is an ancestor of the integration, including any explicit conflict resolutions. See [PROGRESS.md](PROGRESS.md) for the seven exceptions. The test floor belongs to each branch at the time it was measured. Older floors can count repeated test IDs.
 
 | Branch | Commit | Committed UTC | Behind / ahead of main | Test floor | Outside integration |
 |---|---|---|---|---|---|
@@ -71,6 +73,7 @@ These 56 remote heads were fetched just before publishing this documentation. Th
 | `design/blades` | [`d9d78692`](https://github.com/guymov217/Mage_game/commit/d9d78692efc6a982ab018de40d9d9ee666c2dfdb) | 2026-12-17 12:49 | 46 / 2 | 486 | 0 |
 | `design/combinations` | [`b1687630`](https://github.com/guymov217/Mage_game/commit/b1687630a304ab62130af940fbf93a0ebaf7a056) | 2026-12-18 20:20 | 33 / 16 | 514 | 0 |
 | `design/new-forms` | [`629d663d`](https://github.com/guymov217/Mage_game/commit/629d663d2766617bf93d3ae12008d688ec2d7c39) | 2026-12-18 09:42 | 33 / 13 | 514 | 0 |
+| `docs/handover-2026-12-20-c` | [`0562e89a`](https://github.com/guymov217/Mage_game/commit/0562e89ac73ce8c95fdac941d68acdb2022f5e52) | 2026-12-20 18:37 | 0 / 8 | 542 | 8 |
 | `docs/handover-gpt` | [`10deac01`](https://github.com/guymov217/Mage_game/commit/10deac01c23c0cf5c3cbd91d8ce8413c95e9a552) | 2026-12-20 17:57 | 0 / 7 | 542 | 7 |
 | `docs/handover` | [`e2c6e206`](https://github.com/guymov217/Mage_game/commit/e2c6e2068a1b871b3b0e7c099dd43aacb0d396f1) | 2026-12-20 16:35 | 0 / 6 | 542 | 6 |
 | `game/duel-core-A` | [`b4646aa6`](https://github.com/guymov217/Mage_game/commit/b4646aa6908e305ca04c0812ed990e5e1a1c6e8a) | 2026-12-20 16:11 | 0 / 280 | 727 | 0 |
@@ -79,11 +82,13 @@ These 56 remote heads were fetched just before publishing this documentation. Th
 | `game/duel-core-gpt` | [`456d4d50`](https://github.com/guymov217/Mage_game/commit/456d4d50cc59d101ca2c7898e6cb17ca1e448426) | 2026-12-20 17:05 | 0 / 315 | 765 | 0 |
 | `game/duel-core` | [`8f34cf5d`](https://github.com/guymov217/Mage_game/commit/8f34cf5d31316fbd34a6442b110f57caf750271c) | 2026-12-20 16:35 | 0 / 273 | 727 | 0 |
 | `game/duel-offline-2026-12-20` | [`b71fca7f`](https://github.com/guymov217/Mage_game/commit/b71fca7f9fd7c71ccd6c2580ab1d6855c239a5a3) | 2026-12-20 17:34 | 0 / 337 | 849 | 0 |
+| `game/impact-readability-2026-12-20` | [`393e7016`](https://github.com/guymov217/Mage_game/commit/393e70162f8a5636180ccb3e4aa918ae84764344) | 2026-12-20 19:07 | 0 / 457 | 965 | 0 |
 | `game/ordan-music-2026-12-20` | [`c79aaf96`](https://github.com/guymov217/Mage_game/commit/c79aaf96591f542b3f158498e365f297d4d80474) | 2026-12-20 18:25 | 0 / 455 | 962 | 0 |
 | `integration/2026-12-19-a-gpt` | [`7d5ce646`](https://github.com/guymov217/Mage_game/commit/7d5ce6469037440dbd24fabb3010b0e392622b9c) | 2026-12-20 17:15 | 0 / 288 | 758 | 0 |
 | `integration/2026-12-19-a` | [`88ecebd5`](https://github.com/guymov217/Mage_game/commit/88ecebd597e926871542b40038a4589c702211e2) | 2026-12-20 15:37 | 0 / 283 | 765 | 0 |
 | `integration/2026-12-20-b` | [`f70e678b`](https://github.com/guymov217/Mage_game/commit/f70e678bbce3ef7d410d6c295d52acbbee93e076) | 2026-12-20 17:56 | 0 / 454 | 958 | 0 |
 | `integration/2026-12-20-c` | [`def3b3d5`](https://github.com/guymov217/Mage_game/commit/def3b3d5d1a4d8a7603386be1a530075a553faab) | 2026-12-20 18:36 | 0 / 456 | 962 | 0 |
+| `integration/2026-12-20-d` | [`86d19173`](https://github.com/guymov217/Mage_game/commit/86d191730c8ffbd210c83146cad1543e99940d1e) | 2026-12-20 19:28 | 0 / 458 | 965 | 0 |
 | `look/wizard-detail` | [`6b676256`](https://github.com/guymov217/Mage_game/commit/6b67625684c885cfe6deb4bb1522867719fbda98) | 2026-12-17 13:20 | 60 / 2 | 496 | 0 |
 | `main` | [`9814e7a6`](https://github.com/guymov217/Mage_game/commit/9814e7a65fd3ec10ab52132bec9a4fe72d3de8ec) | 2026-12-20 12:03 | 0 / 0 | 542 | 0 |
 | `maps/alive` | [`847c301e`](https://github.com/guymov217/Mage_game/commit/847c301e2de01edee8ca1c868fa38866bd63f2f3) | 2026-12-18 09:05 | 32 / 14 | 504 | 0 |

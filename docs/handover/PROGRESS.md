@@ -1,6 +1,6 @@
 # Ordan • 20 December 2026 • playable integration
 
-Start at [integration/2026-12-20-c](https://github.com/guymov217/Mage_game/tree/integration/2026-12-20-c) at [def3b3d5](https://github.com/guymov217/Mage_game/commit/def3b3d5d1a4d8a7603386be1a530075a553faab). Its fetched Git tree is `7b4d37543f638a4ad58d7d78136f066a93bb737d`. This includes the playable academy build `f70e678b`, the Ordan score and the next balance pass. The earlier chapter cards preserve the original checkpoints.
+Start at [integration/2026-12-20-d](https://github.com/guymov217/Mage_game/tree/integration/2026-12-20-d) at [86d19173](https://github.com/guymov217/Mage_game/commit/86d191730c8ffbd210c83146cad1543e99940d1e). The fetched Git tree is `4498a3d06dc1c5131dcc6ed2b5e940fd315ae85b`. This includes the academy, offline duels, Ordan score, renderer cleanup, light impact response and the six-school Burst and Beam changes.
 
 Guy authorized publishing to new branches only. Keep existing refs, including `main` at `9814e7a6`, unchanged. A local six-hour check compares active work with the latest integration while the device is available. When gameplay changes land, carry forward the previous fixes on a fresh integration branch, test the combination, and record its results. Skip unchanged runs. Do not restart the former scheduler.
 
@@ -21,12 +21,22 @@ With a right-handed wand, click right to bow, then hold right to draw an M with 
 | `integration/2026-12-20-b` `f70e678b` | Academy roundtrip, title and maker, courtyard, bodies and severing, physical spells, rune sigils and forms, creature framework and both ordinary groups, sound director, approved mixes and voices. Includes the offline duel corrections below. |
 | [game/ordan-music-2026-12-20](https://github.com/guymov217/Mage_game/tree/game/ordan-music-2026-12-20) `c79aaf96` | Ordan score, tour, live film music and the guarded path for the inherited player. Use the next integration for the localization correction. |
 | [integration/2026-12-20-c](https://github.com/guymov217/Mage_game/tree/integration/2026-12-20-c) `def3b3d5` | Shared music bus name, revised impact film cameras, repeatable four-seed bot probe, balance data and playback guide. |
+| [game/impact-readability-2026-12-20](https://github.com/guymov217/Mage_game/tree/game/impact-readability-2026-12-20) `393e7016` | Godot 4.7.2 lighting, audio and probe cleanup, 12 m light-hit pose and regression tests. Use the next integration for the resting-contact correction. |
+| [integration/2026-12-20-d](https://github.com/guymov217/Mage_game/tree/integration/2026-12-20-d) `86d19173` | Separate deep contact from shallow resting contact, remove the last legacy arena dependencies from throw tests, and improve Burst and Beam legibility. |
 
-The [branch table](02_branches.md#published-branch-coverage-on-20-dec-2026) checks ancestry. The two backup branches, the old workflow scripts and both handover branches stay separate. The archived voxel sound treatment was rejected. Keep the approved sound mix. Integration of an experimental form or creature does not open it for ranked play or imply art approval.
+The [branch table](02_branches.md#published-branch-coverage-on-20-dec-2026) checks ancestry. The two backup branches, the old workflow scripts and the three older handover branches stay separate. The archived voxel sound treatment was rejected. Keep the approved sound mix. Integration of an experimental form or creature does not open it for ranked play or imply art approval.
 
 The combined work counts each Ward contact once, preserves direction and push share, clears rune scars, releases Burst contacts during room transitions, and avoids invalid rendering and shape requests. A named foot-tracking method becomes invalid with its trap, so a lingering rune effect does not call a freed object. The bot reviews charged shots at the pace of its hand, checks the sightline to the trace and the orb independently and delays its observations. The two advanced ranks wait for their mana reserve to recover at close range, avoiding repeated attempts that can wound their own casting arm. A replay label is localized across 16 languages. A tied match can show its score above the last round's outcome. The camera and the aim ray share the same obstruction checks, including alternate sweeps when pressed under a slab.
 
-## Music and balance verification
+## Impact response and visual checks on 86d19173
+
+- The [12 m film probe](https://github.com/guymov217/Mage_game/blob/integration/2026-12-20-d/docs/tech/knockback.md#106-light-hit-at-duel-range-and-remaining-checks) measures the drawn head with camera movement removed. The 12.6 N s fixture moved 19.57 px in 50 ms at 540p, up from 0.21 px. The target stayed upright. The pose is visual and does not move the hit shapes.
+- The academy music tour reached all seven stops with a single expected cue at each. The latest tour, court, creature and impact recordings checked clean for the earlier resource, light-pair and texture leaks. Godot 4.7.2 Forward+ and Mobile use the room cubemap on the mirror. Run `godot --path . --fixed-fps 30 --script res://tools/bake_robing_mirror.gd` with a display after changing the room or its lighting. Other renderers keep the native one-shot reflection.
+- 414 pure tests passed. A separate follow-up covered ten Beam, nine Burst and nine matter tests. Across 161 physics suites, all 965 distinct expected test names passed (976 entries with 11 repeats). This combines the original run with replacement runs of five affected batches. A malformed-save fallback and two rejected RPCs are intentional. Rendering under concurrent load can produce a Jolt job-pool warning. The pre-existing Foldling palette review remains open.
+- An intermediate change tested all resting contacts every tick. In two runs the Archmage beat the Initiate three times but won only once by wounds. The integrated build checks the centre against bodies and live voxels every tick while keeping the four-tick cadence for shallow touches. That fixed both shin penetration tests and restored wound victories at 41.22 s and 23.46 s. No bot or test threshold changed.
+- [Six-school measurements and repeat steps](https://github.com/guymov217/Mage_game/blob/integration/2026-12-20-d/docs/tech/ordan_spell_readability.md). The local reels show incoming spells from 12 m, real-time shots, slowed Bursts and Beam impacts on the wizard, wood and stone. The two lab edits mix the corresponding Ordan courtyard track with the recorded game effects. The light-hit shot uses the in-game score. Keep review media separate from source.
+
+## Music and balance verification on def3b3d5
 
 The previous duel entered the old fight and boss playlists. The music player accepts only the 13 Ordan files under `art/music/ours`. Keep the old music directory ignored by Godot and the inherited player disabled. The [music guide](https://github.com/guymov217/Mage_game/blob/integration/2026-12-20-c/docs/tech/ordan_music.md) documents the paths and the playback trace.
 
@@ -49,6 +59,6 @@ The previous duel entered the old fight and boss playlists. The music player acc
 ## Next checks
 
 1. Play a 90-second match by hand. Verify the replay, camera recovery in debris and whether the damage verdict is clear for a new player. Separate that review from the bot data and synthetic mouse input.
-2. The film camera now follows the head through telekinesis and wall impact. Check the lightest hit from 12 metres in a new shot. The opening shot stages the two wizards only 2.4 metres apart. The impact demonstration uses constructed HitEvents. It does not certify live spell readability. Keep final art and sound approval open.
-3. Investigate the remaining viewport and renderer cleanup diagnostics. Keep the drawn-cast, rune, form, creature and voice reviews open. Follow Parts 4–7 for the outstanding boss groups and art decisions.
-4. Online matchmaking, Steam and ranked play remain outside this offline milestone. Leave existing branches, including main, unchanged.
+2. Review targeting during the first 0.2 s after a light hit. Use a real mouse and moving players at 12 m. Ask players to identify unlabelled spells in motion, including in greyscale. The lab numbers do not grant final art approval.
+3. Continue [Part 7.2.1](07_backlog.md) with the wall findings, then the rune trigger review. Keep the drawn-cast, creature, voice and boss reviews open.
+4. Online matchmaking, Steam and ranked play remain outside this offline milestone. Keep working on new branches only.
