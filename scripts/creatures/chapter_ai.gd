@@ -290,7 +290,7 @@ static func _ink(a: Creature, dt: float) -> void:
 				_regather(a)
 			elif a.age >= m.flying_until:
 				if at.distance_to(d.player()) < REACH:
-					d.strike(a, "water", 0.3)
+					d.strike(a, "water", float(spec.strike_power))
 				m.misses += 1
 				a.visual.stain(Vector3(at.x,0.0,at.z), Vector3.UP, spec.splash_radius_m[big])
 				d.cue(a,"splash_other")
@@ -365,7 +365,8 @@ static func _ink_hit(a: Creature, school: String, power: float, form: String) ->
 			_regather(mate)
 	_regather(a)
 	var cast: CastEvent = a.director.projectiles.event_for(a.last_spell_id)
-	var tier: int = 2 if power >= 2.0 else 1 if power >= 1.4 else 0
+	var tiers: Array = s.attacks.leap_splash.tier_power
+	var tier: int = 2 if power >= float(tiers[1]) else 1 if power >= float(tiers[0]) else 0
 	var charge := 1.0
 	if cast and cast.spec != null:
 		tier = clampi(cast.spec.size_class,0,2)
@@ -833,9 +834,9 @@ static func _contact(a: Creature, cut: bool) -> void:
 	var d = a.director
 	var dive: Dictionary = a.memory.spec.attacks.crane_dive
 	if cut:
-		d.paper_cut(a,0.45)
+		d.paper_cut(a,float(dive.strike_power))
 	else:
-		d.strike(a,"air",0.45)
+		d.strike(a,"air",float(dive.strike_power))
 	if d.drawing() and not d.warded():
 		d.disrupt("tremor",dive.flinch_s,dive.flinch_tremor)
 

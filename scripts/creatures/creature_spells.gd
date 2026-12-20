@@ -3,6 +3,8 @@ extends Node3D
 ## miscasts. World queries and timed effects run on the director's physics clock.
 ## Each cast retains its own SpellSpec. Several projectiles can be airborne while
 ## the player is already drawing a different school.
+## The look is the VFX toolkit's, through the one presentation path (SpellPresenter): every cast plays its form's effect
+## draw-only (this executor owns the blow and the contact), the Bolt riding the live shot, the impact at the contact.
 
 const Trace := preload("res://scripts/creatures/creature_trace.gd")
 const COVER := VoxelPart.LAYER_WORLD | Breakable.LAYER_RUBBLE
@@ -21,6 +23,7 @@ var _probe := SphereShape3D.new()
 var _epoch := 0
 var _spell_id := 0
 var _events: Dictionary = {}
+var _vfx: VfxDirector = null
 
 
 func _ready() -> void:
@@ -36,6 +39,10 @@ func clear() -> void:
 	_epoch += 1
 	_casts.clear()
 	_events.clear()
+	for s in _shots:
+		SpellPresenter.drop(s.get("fx"))
+	for f in _fields:
+		SpellPresenter.drop(f.get("fx"))
 	_shots.clear()
 	_fields.clear()
 	# Includes small spell fragments lodged on a moving body outside this subtree.
@@ -110,6 +117,7 @@ func advance(dt: float) -> void:
 		if generation != _epoch:
 			return
 		if expired:
+			_end_fx(field)
 			_dispose(field.visual)
 			_fields.erase(field)
 	var loads := {}
@@ -138,6 +146,8 @@ func _execute(ev: CastEvent, source: Creature = null, target := Vector3.ZERO, or
 	var tip := origin if origin.is_finite() else (source.pos() if enemy else ev.tip)
 	if spec.backfire:
 		if not enemy:
+			# (the school blows up at the wand: SpellFx's backfire variant, bible 3.3)
+			SpellPresenter.play(_fx(), "bolt", SpellPresenter.opts_of(spec, tip, tip + ev.aim_dir, {"draw_only": true, "view": "caster"}))
 			director.strike_at(tip, spec.subject, spec.power, spec.payload)
 		return
 	_spell_id += 1
@@ -281,12 +291,7 @@ func _world_hit(start: Vector3, delta: Vector3, radius: float, skip: Array[RID],
 
 func _shot(origin: Vector3, velocity: Vector3, radius: float, school: String, power: float,
 		spec: SpellSpec, ignored: Array[RID], gravity := 0.0, enemy := false, payload := "") -> void:
-	var root := _anchor(origin)
 	var color := Caster.school_color(school)
-	_missile_art(root, radius, school, color, enemy)
-	if not payload.is_empty() and not director.yard.headless:
-		_box(root, Vector3.BACK*radius, Vector3.ONE*radius, Caster.school_color(payload), 2.5)
-	_look(root, velocity)
 	var target = null
 	if spec != null and spec.homing and not enemy:
 		var best := 0.6
@@ -295,9 +300,18 @@ func _shot(origin: Vector3, velocity: Vector3, radius: float, school: String, po
 			if alignment > best:
 				best = alignment
 				target = a
-	_shots.append({"pos": origin, "v": velocity, "radius": radius, "school": school, "power": power,
-			"spec": spec, "id": _spell_id, "enemy":enemy, "payload": payload, "exclude": ignored, "target": target, "gravity": gravity, "visual": root,
-			"color": color, "left": Tuning.f("aim.max_range_m"), "bounces": spec.bounces if spec != null else 0})
+	var s := {"pos": origin, "v": velocity, "radius": radius, "school": school, "power": power,
+			"spec": spec, "id": _spell_id, "enemy":enemy, "payload": payload, "exclude": ignored, "target": target, "gravity": gravity, "visual": null,
+			"color": color, "left": Tuning.f("aim.max_range_m"), "bounces": spec.bounces if spec != null else 0}
+	# The Bolt's look rides this live shot (SpellPresenter): its body is drawn where the shot is each frame, its impact
+	# where the shot's sweep meets something (_travel); the caster's own or the foe's incoming (threat).
+	var to := origin + velocity.normalized() * Tuning.f("aim.max_range_m") if not velocity.is_zero_approx() else origin + Vector3.FORWARD
+	var extra := {"draw_only": true, "ride": func() -> Vector3: return s.pos, "threat": enemy, "view": "victim" if enemy else "caster"}
+	var o := SpellPresenter.opts_of(spec, origin, to, extra) if spec != null else SpellPresenter.opts_bare(school, origin, to, extra)
+	if spec == null and not payload.is_empty() and SpellPresenter.fx_school(payload) != o.school:
+		o["variant"] = "mix:" + SpellPresenter.fx_school(payload)
+	s["fx"] = SpellPresenter.play(_fx(), "bolt", o)
+	_shots.append(s)
 
 
 func _turn(current: Vector3, toward: Vector3, step: float) -> Vector3:
@@ -321,54 +335,74 @@ func _travel(s: Dictionary, dt: float) -> bool:
 			if a.cid == "star_grain":
 				var towards := a.pos() - start
 				var tangent := towards.cross(Vector3.UP)
-				var pull := float(_cfg.star_pull) * (1.9 if spec.homing else 1.0)
+				var pull := float(_cfg.star_pull) * (float(_cfg.star_pull_homing_mult) if spec.homing else 1.0)
 				v += (towards.normalized() + tangent.normalized()) * pull * dt / maxf(1.0, towards.length() * 0.5)
 	var step := v * dt + Vector3.DOWN * (0.5 * float(s.gravity) * dt * dt)
 	s.v = v + Vector3.DOWN * float(s.gravity) * dt
 	s.left -= step.length()
 	if s.left <= 0.0 or step.is_zero_approx():
+		if s.get("fx") != null and is_instance_valid(s.fx):
+			s.fx.spent()
 		return true
 	var hit := _sweep(start, step, s.radius, s.exclude, enemy)
 	if hit.is_empty():
 		s.pos = start + step
-		s.visual.global_position = s.pos
-		_look(s.visual, s.v)
 		return false
 	var p: Vector3 = hit.position
 	var normal: Vector3 = hit.normal
 	var body = hit.collider
 	var direction := step.normalized()
-	director.flash(p, s.color, s.radius * 1.65)
+	var fx: SpellFx = s.get("fx") if s.get("fx") != null and is_instance_valid(s.fx) else null
+	var face := normal if not normal.is_zero_approx() and normal.dot(direction) < 0.0 else -direction
 	if body is VoxelPart:
 		if enemy and body.fighter == director.wizard.f:
+			if fx:
+				fx.strike(p, face, "body", body)
 			_strike_wizard(start, s.school, s.power, s.payload, hit, v, spec)
 		elif enemy and body.fighter is Creature:
 			# A stray hostile shot hits the creature in its way like any spell would.
+			if fx:
+				fx.strike(p, face, "body", body)
 			_stray(hit, s.school, s.power, s.payload, direction, v.length())
 		elif not enemy and body.fighter is Creature:
+			var box: bool = body.fighter.model_id == "foldling_box" and spec.subject == "earth" and spec.form == "bolt" \
+					and spec.size_class == RecognitionResult.Size.LARGE and body.fighter.alive
+			if fx and not box:
+				fx.strike(p, face, "body", body)   # (the impact first: a killing blow may end the room in _contact)
 			if _contact(body.fighter, spec, spec.power, p, direction, s.id, hit, v.length()):
 				# A folded box returns the intact stone on the actual face normal.
 				if normal.is_zero_approx() or normal.dot(direction) >= 0.0:
 					normal = -direction
 				s.v = v.bounce(normal) * float(_cfg.box_restitution)
 				s.pos = p + normal * (float(s.radius) + 0.002)
-				s.visual.global_position = s.pos
-				_look(s.visual, s.v)
+				if fx:
+					fx.graze(p, normal, s.v.normalized())   # (the stone glances off the box and flies back: the look rides on)
 				s.enemy = true
 				s.exclude = _parts(hit.actor)
 				s.target = null
 				s.bounces = 0
 				return false
+			elif fx and box:
+				fx.strike(p, face, "body", body)
+		elif fx:
+			fx.strike(p, face, "body", body)
 		return true
 	if body is Area3D:
+		if fx:
+			fx.strike(p, face, "floor")
 		_pool(body, spec, p)
 		return true
-	_cover(body, p, direction, s.school, s.power)
 	if int(s.bounces) > 0 and normal.length_squared() > 0.8:
+		_cover(body, p, direction, s.school, s.power)
 		s.bounces -= 1
 		s.v = v.bounce(normal.normalized())
 		s.pos = p + normal * (float(s.radius) + 0.012)
+		if fx:
+			fx.graze(p, normal, s.v.normalized())
 		return false
+	if fx:
+		fx.strike(p, face, SpellPresenter.surface_of(body))
+	_cover(body, p, direction, s.school, s.power)
 	if s.school in SOLID or s.school in FLUID:
 		_scatter(s.school, p, normal)
 	return true
@@ -486,11 +520,13 @@ func _burst(tip: Vector3, aim: Vector3, spec: SpellSpec, source: Creature = null
 	var generation := _epoch
 	var targets: Array = director.active.duplicate()
 	targets.append_array(director.fallen)
+	var contacts: Array = []   # (where the cone really landed: BurstFx draws its strikes there)
 	if source != null:
 		var diff: Vector3 = director.player() - tip
 		if diff.length() <= reach and diff.normalized().dot(aim) >= cos(angle):
 			var hit := _sweep(tip, diff, 0.0, _parts(source), true)
 			if hit.get("collider") is VoxelPart and hit.collider.fighter == director.wizard.f:
+				contacts.append({"at": hit.position, "surface": "body"})
 				_strike_wizard(tip, spec.subject, spec.power, spec.payload, hit, Vector3.ZERO, spec)
 		targets.clear()
 	for a: Creature in targets:
@@ -512,23 +548,27 @@ func _burst(tip: Vector3, aim: Vector3, spec: SpellSpec, source: Creature = null
 			var hit := _sweep(tip, dir*reach, 0.0, [], false)
 			if hit.get("actor") != a:
 				continue
+			contacts.append({"at": hit.position, "surface": "body"})
 			_contact(a, spec, spec.power*(1.0-float(_cfg.burst_falloff)*float(hit.fraction)),hit.position,dir,_spell_id,hit)
 			if generation != _epoch:
 				return
 			break
 	var cover := _sweep(tip, aim*reach, 0.0, _parts(source) if source else [], source != null)
 	if not cover.is_empty() and not cover.has("actor"):
+		if not cover.collider is VoxelPart:
+			contacts.append({"at": cover.position, "surface": SpellPresenter.surface_of(cover.collider)})
 		if cover.collider is Area3D:
 			_pool(cover.collider, spec, cover.position)
 		elif not cover.collider is VoxelPart:
 			_cover(cover.collider, cover.position, aim, spec.subject, spec.power)
-	if not director.yard.headless:
-		var axis := aim.cross(Vector3.UP if absf(aim.y) < 0.9 else Vector3.RIGHT).normalized()
-		for i in 7:
-			var dir := aim.rotated(axis, angle * 0.60).rotated(aim, TAU * i / 7.0)
-			var ray := _ray(tip, tip + dir * reach)
-			var end: Vector3 = ray.get("position", tip + dir * reach)
-			director.flash(tip.lerp(end, 0.73), spec.color, 0.12)
+	if generation == _epoch:
+		_burst_look(tip, aim, reach, spec, source, contacts)
+
+
+## The Burst's cone (BurstFx), its strikes drawn where the cone landed (`contacts`).
+func _burst_look(tip: Vector3, aim: Vector3, reach: float, spec: SpellSpec, source: Creature, contacts: Array) -> void:
+	SpellPresenter.play(_fx(), "burst", SpellPresenter.opts_of(spec, tip, tip + aim * reach, {"draw_only": true, "contacts": contacts,
+		"threat": source != null, "view": "victim" if source != null else "caster"}))
 
 
 func _field(spec: SpellSpec, at: Vector3, axis: Vector3, source: Creature = null, origin := Vector3.INF) -> void:
@@ -543,21 +583,95 @@ func _field(spec: SpellSpec, at: Vector3, axis: Vector3, source: Creature = null
 			if prev.spec.form == kind and prev.enemy == field.enemy:
 				same.append(prev)
 		if same.size() >= cap:
+			_end_fx(same.front())
 			_dispose(same.front().visual)
 			_fields.erase(same.front())
 	match kind:
 		"wall", "raise":
 			_wall(field)
-		"beam":
-			# Unit length along local -Z, anchored at the tip.
-			if not director.yard.headless:
-				var core := Vector3(spec.radius_m * 0.36, spec.radius_m * 0.36, 1.0)
-				_box(root, Vector3(0,0,-0.5), core, spec.color.lightened(0.32), 2.2)
-				_box(root, Vector3(0,0,-0.5), core * Vector3(2,2,1), Color(spec.color, 0.34), 1.4)
-		_:
-			if not director.yard.headless:
-				_sigil(root, spec.radius_m, spec.color, spec.subject)
+	field["fx"] = _field_look(field, at, axis, source)
 	_fields.append(field)
+
+
+## The field's look through the one presentation path (SpellPresenter): the Beam (BeamFx, its contact the executor's own
+## sweep, _beam), the Wall's curtain (WallFx; earth and ice are the Breakable panels, _wall), the Nova (NovaFx: the wave
+## at the cast, then the school's aura on the caster while the field pulses), the Rune (RuneFx: it dives, carves and waits,
+## and bursts when _field_step fires it). Raise is the panels; Imbue goes through the form hooks (no ImbueFx yet).
+func _field_look(field: Dictionary, at: Vector3, axis: Vector3, source: Creature) -> SpellFx:
+	var spec: SpellSpec = field.spec
+	var enemy := source != null
+	var tip: Vector3 = (field.origin as Vector3) if (field.origin as Vector3).is_finite() else (source.pos() if enemy else director.hand())
+	var base := {"draw_only": true, "threat": enemy, "view": "victim" if enemy else "caster"}
+	var d := _fx()
+	match spec.form:
+		"beam":
+			base.merge({"hold_s": spec.duration_s, "tip": func() -> Vector3: return field.get("start", tip),
+				"aim_fn": func(_t: float) -> Vector3: return (field.get("start", tip) as Vector3) + (field.axis as Vector3) * 10.0,
+				"contact_fn": func(_o: Vector3, _dir: Vector3, max_m: float) -> Dictionary: return field.get("contact", {"hit": false,
+					"point": (field.get("start", tip) as Vector3) + (field.axis as Vector3) * max_m, "normal": -(field.axis as Vector3), "surface": "none", "collider": null})})
+			return SpellPresenter.play(d, "beam", SpellPresenter.opts_of(spec, tip, tip + axis * 10.0, base))
+		"wall":
+			if not (field.has("curtain")):
+				return null   # (earth, ice: the Breakable panels are the wall)
+			var o := SpellPresenter.opts_of(spec, tip, at, base)
+			if not (String(o.school) in SpellPresenter.CURTAIN):
+				o["school"] = "fire"   # (a school whose stand-in is solid matter: the generic curtain)
+			o["meta"] = {"wall_hold_s": spec.duration_s, "wall_preview": false}
+			return SpellPresenter.play(d, "wall", o)
+		"rune":
+			var o := SpellPresenter.opts_of(spec, tip, at, base)
+			o["meta"] = {"rune_auto": false, "rune_wait_s": spec.duration_s, "rune_preview": false}
+			return SpellPresenter.play(d, "rune", o)
+		"nova":
+			if enemy:
+				return null
+			var feet := Vector3(director.player().x, 0.0, director.player().z)
+			var tg := []
+			for a: Creature in director.active:
+				if is_instance_valid(a) and a.alive and Vector2(a.pos().x - feet.x, a.pos().z - feet.z).length() <= spec.radius_m + float(a.cfg.radius):
+					tg.append({"name": a.cid, "pos": Vector3(a.pos().x, 0.0, a.pos().z), "radius": float(a.cfg.radius), "surface": "body"})
+			var wave := SpellPresenter.opts_of(spec, tip, tip + axis, base)
+			wave.merge({"origin": feet, "targets": tg})
+			SpellPresenter.play(d, "nova", wave)
+			var aura := SpellPresenter.opts_of(spec, tip, tip + axis, base)
+			aura.merge({"aura": true, "wizard": director.wizard, "hold_s": spec.duration_s})
+			return SpellPresenter.play(d, "nova", aura)
+		"imbue":
+			if enemy:
+				return null
+			var o := SpellPresenter.opts_of(spec, tip, tip + axis, base)
+			o.merge({"wizard": director.wizard, "hold_s": spec.duration_s})
+			return SpellPresenter.play(d, "imbue", o)
+	# (raise: the Breakable pillar of _wall is its look; TODO(new-forms VFX work: RaiseFx) through SpellPresenter.form_hooks)
+	return SpellPresenter.play(d, spec.form, SpellPresenter.opts_of(spec, tip, at, base)) if spec.form in SpellPresenter.UNBUILT else null
+
+
+## A field's look ends with it: a held beam retracts, a curtain comes down its own way, a waiting glyph goes out.
+func _end_fx(field: Dictionary) -> void:
+	var fx: SpellFx = field.get("fx")
+	if fx == null or not is_instance_valid(fx) or fx.done:
+		return
+	match String(field.spec.form):
+		"beam":
+			SpellPresenter.release_beam(fx)
+		"wall":
+			if fx.wall == null:
+				SpellPresenter.drop(fx)   # (gone before its first frame: nothing drawn yet)
+			elif fx.wall.break_f < 0:
+				fx.wall.start_break(false, Vector3.ZERO)
+		"rune":
+			if fx.rune == null:
+				SpellPresenter.drop(fx)
+			elif fx.rune.trig_f < 0 and not fx.rune.expired:
+				fx.rune._expire()
+		_:
+			pass   # (the aura and the hooks run their own time out)
+
+
+func _fx() -> VfxDirector:
+	if _vfx == null or not is_instance_valid(_vfx):
+		_vfx = SpellPresenter.director(director.yard)
+	return _vfx
 
 
 func _wall(field: Dictionary) -> void:
@@ -587,13 +701,7 @@ func _wall(field: Dictionary) -> void:
 		shape.shape = Courtyard._box(Vector3(field.reach * 2, SEGMENT.y, 0.24))
 		curtain.add_child(shape)
 		root.add_child(curtain)
-		curtain.position.y = SEGMENT.y * 0.5
-		if not director.yard.headless:
-			for i in panels * 3:
-				var x := (i - (panels * 3 - 1) * 0.5) * SEGMENT.x / 3.0
-				var h := SEGMENT.y * (1.0 - (i % 3) * 0.055)
-				_box(root, Vector3(x, h*0.5, 0), Vector3(0.16, h, 0.09), Color(spec.color, 0.33), 0.85)
-				_box(root, Vector3(x, h, 0), Vector3(0.16, 0.07, 0.16), spec.color, 1.8)
+		curtain.position.y = SEGMENT.y * 0.5   # (its look: WallFx, _field_look)
 
 
 func _field_step(field: Dictionary, dt: float) -> bool:
@@ -668,11 +776,21 @@ func _field_step(field: Dictionary, dt: float) -> bool:
 			var contact := Trace.actor(a,origin,ray.normalized()*(ray.length()+radius),0.0)
 			if contact.is_empty():
 				continue
+			var lfx: SpellFx = field.get("fx")
+			if lfx != null and is_instance_valid(lfx) and spec.form in ["nova", "imbue"]:
+				lfx.graze(contact.position, -direction)   # (the field's pulse lands on him: the school's impact there)
 			_contact(a, spec, power, contact.position, direction, field.id, contact)
 		if generation != _epoch:
 			return true
 	if fired:
-		director.flash(center, spec.color, spec.radius_m)
+		var rfx: SpellFx = field.get("fx")
+		if rfx != null and is_instance_valid(rfx) and rfx.rune != null:
+			# (the glyph bursts: RuneFx's trigger and burst, bible 4.5; carved or not, it goes now)
+			if rfx.f >= rfx.rune.carved_f:
+				rfx.rune.trip()
+			elif rfx.rune.trig_f < 0:
+				rfx.rune.trig_f = rfx.rune.carved_f + 1
+			field.erase("fx")   # (its own burst and after play on; the field is done)
 		return true
 	if spec.form != "rune":
 		field.next = float(_cfg.pulse_s)
@@ -701,15 +819,15 @@ func _beam(field: Dictionary, dt: float) -> bool:
 	var skip: Array = _parts(field.source) if enemy else []
 	var hit := _sweep(start, travel, spec.radius_m * float(_cfg.beam_core), skip, enemy)
 	var p: Vector3 = hit.get("position", start + travel)
-	var visual: Node3D = field.visual
-	visual.global_position = start
-	_look(visual, axis)
-	visual.scale.z = maxf(0.001, start.distance_to(p))
+	# (BeamFx draws from here to where this sweep met something: the executor's contact is the picture's)
+	field["start"] = start
+	var hn: Vector3 = hit.get("normal", -axis)
+	field["contact"] = {"hit": not hit.is_empty(), "point": p, "normal": hn if not hn.is_zero_approx() else -axis,
+		"surface": SpellPresenter.surface_of(hit.get("collider")) if not hit.is_empty() else "none", "collider": hit.get("collider")}
 	if field.next <= 0.0 and not hit.is_empty():
 		field.next = float(_cfg.pulse_s)
 		var body = hit.collider
 		var power := spec.power * float(_cfg.beam_power)
-		director.flash(p, spec.color, spec.radius_m)
 		if body is VoxelPart:
 			if enemy and body.fighter == director.wizard.f:
 				_strike_wizard(start, spec.subject, power, spec.payload, hit, Vector3.ZERO, spec)
@@ -898,13 +1016,6 @@ func _anchor(at: Vector3) -> Node3D:
 	return n
 
 
-func _look(root: Node3D, dir: Vector3) -> void:
-	if dir.is_zero_approx():
-		return
-	var aim := dir.normalized()
-	root.global_basis = Basis.looking_at(aim, Vector3.UP if absf(aim.y)<0.99 else Vector3.RIGHT)
-
-
 func _box(parent: Node3D, at: Vector3, dimensions: Vector3, color: Color, intensity: float) -> MeshInstance3D:
 	var mesh := BoxMesh.new()
 	mesh.size = dimensions
@@ -923,47 +1034,3 @@ func _box(parent: Node3D, at: Vector3, dimensions: Vector3, color: Color, intens
 	parent.add_child(part)
 	part.position = at
 	return part
-
-
-func _missile_art(root: Node3D, radius: float, school: String, color: Color, enemy: bool) -> void:
-	if director.yard.headless:
-		return
-	var r := radius
-	var air := school == "air"
-	var solid := school in SOLID
-	if school == "telekinesis":
-		_sigil(root, r, color, school)
-		root.get_child(0).rotate_x(PI * 0.5)
-		_box(root, Vector3.ZERO, Vector3.ONE * r, color.darkened(0.8), 0.1)
-	elif not air:
-		var body := _box(root, Vector3.ZERO, Vector3(1.35,1.35,1.75) * r,
-				color if solid else color.lightened(0.38), 0.25 if solid else 2.1)
-		body.rotation.z = PI * 0.25
-		if solid:
-			_box(root, Vector3.FORWARD * r, Vector3(0.72,0.72,1.2) * r, color.lightened(0.2), 0.1)
-	# Open, broken wakes for air and a hot leading barb on incoming magic.
-	for i in 9:
-		var a := i * 2.33
-		var p := Vector3(cos(a), sin(a), i * 0.42) * r
-		var c := Color(color, 0.95 - 0.075 * i)
-		if enemy and i < 3:
-			c = Color("ff784d")
-		var streak := _box(root, p, Vector3(0.28, 0.28, 1.35) * r, c, 0.0 if air else 1.15)
-		streak.rotation = Vector3(0.22 * cos(a), 0.22 * sin(a), a)
-
-
-func _sigil(parent: Node3D, r: float, color: Color, school: String) -> void:
-	var mark := Node3D.new()
-	parent.add_child(mark)
-	mark.position.y = 0.038
-	for i in 16:
-		var theta := TAU * i / 16.0
-		if school == "air" and i % 5 == 0:
-			continue
-		var p := Vector3(sin(theta), 0.0, cos(theta)) * r
-		var edge := _box(mark, p, Vector3(r * 0.39, 0.032, 0.036),
-				color.lightened(0.35) if i % 4 == 0 else color, 0.0 if school == "air" else 1.9)
-		edge.rotation.y = theta
-		if i % 4 == 0:
-			var spike := _box(mark, p * 0.76, Vector3(0.04, 0.04, r * 0.42), color, 0.0 if school == "air" else 1.5)
-			spike.rotation.y = theta

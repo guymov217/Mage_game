@@ -149,7 +149,10 @@ static func body_mass(f: Fighter) -> float:
 # ------------------------------------------------------------------------------------------------ the hooks
 
 ## A point hit (SpellHits.apply, before Fighter.apply_hit): `J` N s on `part` at `at`.
-static func on_hit(ev: HitEvent, f: Fighter, part: VoxelPart, J: float, at: Vector3) -> void:
+## `way` (optional, EVERY SPELL IS PHYSICAL: docs/tech/spell_physics.md 2.3, H7): the direction of the contact law's impulse J.
+## Given, the push follows it and keeps its vertical part clamped to spell_physics.way_vert_clamp (levitation's lift, a falling
+## body, a pillar's angled lift survive); not given, the push is the event's way flattened, as before.
+static func on_hit(ev: HitEvent, f: Fighter, part: VoxelPart, J: float, at: Vector3, way := Vector3.ZERO) -> void:
 	# (Not a spell: a falling column, rubble, a map trap. Those are bodies that push him by their real contact, as missiles do,
 	# with Wrecksmith's own blow nudge in apply_hit: a push here would count them twice.)
 	if point_J >= 0.0:
@@ -159,7 +162,7 @@ static func on_hit(ev: HitEvent, f: Fighter, part: VoxelPart, J: float, at: Vect
 	if own_push.has(ev.get_instance_id()):
 		return   # (a rune's blow: its push is the rune's own, RuneTrap)
 	var k := current if current != null and is_instance_valid(current) else null
-	_hit(k, ev, f, part, J, at)
+	_hit(k, ev, f, part, J, at, way)
 
 
 ## A blast (HitQueue.push_area): every part of `f` pushed away from ev.point, falling off with his distance from it; and,
@@ -219,8 +222,11 @@ static func blast_loose(ev: HitEvent) -> int:
 
 # ------------------------------------------------------------------------------------------------ pushes
 
-static func _hit(k: Knockback, ev: HitEvent, f: Fighter, part: VoxelPart, J: float, at: Vector3) -> void:
+static func _hit(k: Knockback, ev: HitEvent, f: Fighter, part: VoxelPart, J: float, at: Vector3, way_in := Vector3.ZERO) -> void:
 	var dir := SpellHits.dir_of(ev)
+	var vert := way_in.length() > 1e-4
+	if vert:
+		dir = clamp_way(way_in)
 	var ek := event_k(ev)
 	var tk := ev.school == "telekinesis"
 	if part.severed:
@@ -240,10 +246,51 @@ static func _hit(k: Knockback, ev: HitEvent, f: Fighter, part: VoxelPart, J: flo
 		dir = -dir
 	var flat := Vector3(dir.x, 0.0, dir.z)
 	var way := flat.normalized() if flat.length() > 0.3 else dir
+	if vert:
+		way = dir   # (the law's own direction, its vertical part clamped: _push keeps it)
 	if tk:
 		_grip(k, f, absf(P), way, part, at)
 		return
-	_push(k, f, absf(P), way, Vector3.ZERO, part, at, false, ev, wk < 1.0)
+	_push(k, f, absf(P), way, Vector3.ZERO, part, at, false, ev, wk < 1.0, vert)
+
+
+## The law's push direction with its vertical part held to spell_physics.way_vert_clamp (H7), unit.
+static func clamp_way(way: Vector3) -> Vector3:
+	var w := way.normalized()
+	var c: Array = Tuning.arr("spell_physics.way_vert_clamp")
+	var y := clampf(w.y, float(c[0]), float(c[1]))
+	var h := Vector3(w.x, 0.0, w.z)
+	var hl := sqrt(maxf(0.0, 1.0 - y * y))
+	if h.length() < 1e-4:
+		h = Vector3.FORWARD
+	return h.normalized() * hl + Vector3.UP * y
+
+
+## A push-only blow (docs/tech/spell_physics.md 2.3, H1, H5): the sound ripple, the psychic echo, the time school's delayed
+## beat, the Ward's push on its holder. `J` N s along `way` at `at`, by the school's push (gain_hit x school_k), through the same
+## _push (or telekinesis's grip): no Fighter.apply_hit, no chips, no wound. Returns the push P (0: none).
+static func push_only(f: Fighter, J: float, way: Vector3, at: Vector3, school := "", warded := false) -> float:
+	if f == null or not is_instance_valid(f) or J <= 0.0 or f.torso == null or not is_instance_valid(f.torso):
+		return 0.0
+	var k := current if current != null and is_instance_valid(current) else null
+	var ev := HitEvent.new()
+	ev.school = school
+	ev.kind = "push"
+	ev.point = at
+	var w := clamp_way(way if way.length() > 1e-4 else Vector3.FORWARD)
+	ev.velocity = w
+	ev.mass_kg = J
+	var airborne := f.alive and f.in_air()
+	var P := hit_P(J, school_k(school) if school != "" else 1.0, airborne)
+	if P == 0.0:
+		return 0.0
+	if P < 0.0:
+		w = -w
+	if school == "telekinesis":
+		_grip(k, f, absf(P), w, null, at)
+		return absf(P)
+	_push(k, f, absf(P), w, Vector3.ZERO, null, at, false, ev, warded, true)
+	return absf(P)
 
 
 ## The centre of mass of what is still on him.
@@ -308,7 +355,7 @@ static func _blast(k: Knockback, ev: HitEvent, f: Fighter) -> void:
 ## (knockback.lift_k), every share renormalised so that the parts' momenta sum to M x v; the struck part takes its point share
 ## at the point (a rock's is larger: the upper body flinches), the head its snap; the trunk is pitched back about the axis
 ## square to the push (knockback.pitch_radps) and, standing, Fighter.reel leans it back and brings it upright again.
-static func _push(k: Knockback, f: Fighter, P: float, way: Vector3, centre: Vector3, part: VoxelPart, at: Vector3, blast: bool, ev: HitEvent, warded := false) -> void:
+static func _push(k: Knockback, f: Fighter, P: float, way: Vector3, centre: Vector3, part: VoxelPart, at: Vector3, blast: bool, ev: HitEvent, warded := false, vert := false) -> void:
 	var M := body_mass(f)
 	if M <= 0.0:
 		return
@@ -346,7 +393,11 @@ static func _push(k: Knockback, f: Fighter, P: float, way: Vector3, centre: Vect
 		lift += Tuning.f("knockback.blast_lift") + maxf(0.0, way.y)   # (a blast below him throws him up)
 		hfrac = flat.length()
 	var hdir := flat.normalized() if flat.length() > 0.001 else Vector3.ZERO
-	if not blast and flat.length() <= 0.3:
+	if vert and not blast and flat.length() > 0.3:
+		# (the contact law's way (H7): its horizontal share and its vertical part, clamped, on top of the tier's lift)
+		hfrac = flat.length()
+		lift = maxf(0.0, lift + way.y) if not lying else 0.0
+	elif not blast and flat.length() <= 0.3:
 		hdir = way   # (a hit straight down or up: along it, the floor takes what goes into it)
 		hfrac = 1.0
 		lift = 0.0
@@ -596,7 +647,6 @@ static func rune_push_part(f: Fighter, plan: Dictionary, frac: float) -> void:
 		if vq.length() > pmax:
 			vq = vq * (pmax / vq.length())
 		q.apply_central_impulse(vq * q.mass * frac)
-
 
 
 ## Guarded from juggling (DESIGN "נעילת יריב"): down, rising, gripped, flying, or within defense.cc_immunity_s of standing

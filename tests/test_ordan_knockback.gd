@@ -710,6 +710,8 @@ func test_caps_hold_on_the_result() -> void:
 		q = cs[1]
 		print("   knockback caps: %s: trunk %.2f m/s, up %.2f m/s, x %.2f..%.2f, y <= %.2f, z %.2f..%.2f" % [cs[0], q.vh, q.vy, q.min_x, q.max_x, q.max_y, q.min_z, q.max_z])
 		t.check(float(q.vh) <= 9.5 and float(q.vy) <= Tuning.f("knockback.vy_max") + 0.6, "%s: his trunk stays under the caps (%.2f across, %.2f up)" % [cs[0], q.vh, q.vy])
+		# (sever-anything bounded him by the walls' inner planes with a part's half-thickness of give; in the integrated courtyard
+		# the walls are masonry that breaks (maps/alive), so the bound is the ward with the same give: _inside)
 		t.check(_inside(c, q), "%s: every part on him inside the courtyard's ward, below its wall's top" % cs[0])
 	_done(c)
 

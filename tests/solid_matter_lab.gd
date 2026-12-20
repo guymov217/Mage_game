@@ -16,6 +16,7 @@ const ROWS := [["earth", "burst"], ["ice", "burst"], ["water", "burst"], ["earth
 var _sl: Dictionary = {}
 var _contact_seen := false
 var _aim_dy := 0.0                  # (a Bolt's aim moved down while it is cast: burst.solid_lab.bolt_aim_dy)
+var _dm := -1.0                     # this moment's caster-to-dummy distance (a Bolt's duel range, a Burst's cone range)
 
 
 func _ready() -> void:
@@ -78,8 +79,33 @@ func _solid_reel() -> Array:
 func _begin(m: Dictionary) -> void:
 	solid.clear()                   # (the last moment's pieces leave with its dummy)
 	_contact_seen = false
+	# (a Bolt is fired across a duel's range (burst.solid_lab.bolt_dummy_m); a Burst is a short cone: its dummy stands in it)
+	_dm = float(_sl.get("bolt_dummy_m", _bl.dummy_m)) if String(m.get("form", "burst")) == "bolt" else float(_bl.dummy_m)
 	_behind_caster(String(m.get("cam", "")) != "sfoe")
 	super._begin(m)
+
+
+func _respawn_dummy() -> void:
+	if scene != "solid_reel" or _dm <= 0.0:
+		super._respawn_dummy()
+		return
+	_retire_dummy()
+	var cz := float(_st.caster_z)
+	var at := Vector3(float(_bl.dummy_x), 0, cz - _dm)
+	dummy = Wizard.spawn(self, at, Vector3(float(_bl.dummy_x), 0, cz), Color.hex(Tuning.i("look.robe_b_hex") << 8 | 0xff), 1, "ice", "Dummy", "scholar")
+	wizards = [caster, dummy]
+
+
+## The reel's stage is clear between them (burst.solid_lab.props false): the Burst lab's crate and stones stood at his
+## feet, hid the stones that fell there and read as one more pile.
+func _reset_props() -> void:
+	super._reset_props()
+	if scene == "solid_reel" and not bool(_sl.get("props", true)):
+		for pr: Node in props:
+			if is_instance_valid(pr):
+				pr.get_parent().remove_child(pr)
+				pr.queue_free()
+		props = []
 
 
 ## The 12 m duel view stands where the stage's wall behind the caster is (its long wall 2.6 m behind him and the hall
@@ -130,6 +156,10 @@ func _end_moment() -> void:
 			n += 1
 			hit += int(q.hits > 0)
 		print("SOLID %s: pieces %d, struck %d, lodged on him %d, through %d" % [moments[mi].name, n, hit, ps.size(), int(solid.stats.get("through", 0))])
+		for q: SolidPieces.Piece in ps:
+			# (each piece left in him: its part, its length, how deep and which way its tail stands out in the part's frame)
+			var tail := (q.part.global_basis.inverse() * (q.basis * Vector3.BACK)).normalized() if is_instance_valid(q.part) else Vector3.ZERO
+			print("  LODGED %s %d in %s: %.3f m long, %.3f m deep, tail %s" % [q.mat, q.id, q.part.part_name if is_instance_valid(q.part) else "?", q.size_m, q.depth, tail.snapped(Vector3.ONE * 0.01)])
 	super._end_moment()
 
 
@@ -138,7 +168,8 @@ func _pose(c: Camera3D, which: String, m: Dictionary) -> void:
 		super._pose(c, which, m)
 		return
 	var cz := float(_st.caster_z)
-	var dz := cz - float(_bl.dummy_m)
+	var dm := _dm if _dm > 0.0 else float(_bl.dummy_m)
+	var dz := cz - dm
 	var dx := float(_bl.dummy_x)
 	var eye := Vector3.ZERO
 	var look := Vector3.ZERO
@@ -158,8 +189,10 @@ func _pose(c: Camera3D, which: String, m: Dictionary) -> void:
 	else:
 		var cc: Dictionary = _sl.foe
 		var yaw := deg_to_rad(float(cc.yaw_deg))
+		# (12 m from the dummy, off the casting line on the caster's side, looking between the two so both stand in the
+		# frame and fill it: fov narrow enough that a wizard is foe.min_frame of its height)
 		eye = Vector3(dx + sin(yaw) * float(cc.dist_m), float(cc.up_m), dz + cos(yaw) * float(cc.dist_m))
-		look = Vector3(dx, float(cc.look_up_m), dz + float(_bl.dummy_m) * 0.5)
+		look = Vector3(dx * 0.5, float(cc.look_up_m), dz + dm * float(cc.get("look_k", 0.5)))
 		fov = float(cc.fov)
 	if not m.has("pose"):
 		m["pose"] = [Transform3D(Basis.looking_at(look - eye, Vector3.UP), eye), fov]

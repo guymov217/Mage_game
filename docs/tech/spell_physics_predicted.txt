@@ -1,0 +1,84 @@
+SPELL PHYSICS PREDICTED (tools/spell_physics_table.gd; Grammar.compose, standing, clean, medium Bolt, uncharged)
+J = momentum into the struck thing (N s) and its share of p; robe = a wizard's part (M infinite: Knockback moves the body, C3);
+graze 70 deg: share of the head-on J; toward = head-on with the foe stepping in at 3 m/s; wall = static stone at 45 deg;
+dv = Knockback's whole-body push of the head-on J (gain_hit x school_k / 59.3 kg; knock-down at 3.5); ward = durability cost.
+
+school       class        p     m     v | robe head-on J (share) | graze | towrd | wall 45: J, out speed, deg n |   dv  ward    n
+---------------------------------------------------------------------------------------------------------------------------------
+fire         plasma    22.8  1.25  18.2 |  22.8 (1.00) stop      |  0.40 |  1.17 |  18.0,  9.4 m/s,  90 scatter  | 0.88  26.6   17
+water        liquid    45.5  2.87  15.8 |  45.5 (1.00) stop      |  0.42 |  1.19 |  37.5,  6.1 m/s,  90 scatter  | 2.69  34.0   36
+earth        stone     63.8  4.43  14.4 |  66.9 (1.05) crown     |  0.44 |  1.21 |  60.6,  3.0 m/s,  66 scatter  | 3.27  39.9   21
+air          gust      18.2  0.97  18.7 |  12.8 (0.70) stop      |  0.35 |  1.16 |   9.1, 13.2 m/s,  90 scatter  | 1.08  25.1   17
+ice          brittle   36.4  2.18  16.7 |  38.0 (1.04) stop      |  0.37 |  1.18 |  29.5,  8.5 m/s,  83 scatter  | 1.47  31.0   13
+lightning    electric  18.2  0.97  18.7 |  18.2 (1.00) stop      |  0.37 |  1.16 |  13.5, 13.2 m/s,  90 scatter  | 0.61  25.1   19
+telekinesis  field     18.2  0.97  18.7 |  18.2 (1.00) stop      |  1.00 |  1.16 |  18.2,  0.0 m/s,   0 stop     | 1.35  25.1    0
+levitation   field     18.2  0.97  18.7 |  18.2 (1.00) stop      |  1.00 |  1.16 |  18.2,  0.0 m/s,   0 stop     | 0.61  25.1    0
+metal        metal     54.6  3.62  15.1 |  59.2 (1.08) crown     |  0.41 |  1.20 |  51.7,  4.4 m/s,  64 scatter  | 2.60  37.0   20
+psychic      mind      18.2  0.97  18.7 |  18.2 (1.00) stop      |  0.36 |  1.16 |  13.3, 13.2 m/s,  90 scatter  | 0.61  25.1    8
+shadow       shade     18.2  0.97  18.7 |  18.2 (1.00) stop      |  0.46 |  1.16 |  16.8,  2.7 m/s,  90 scatter  | 0.61  25.1   13
+necromancy   bone      18.2  0.97  18.7 |  19.4 (1.07) crown     |  0.42 |  1.16 |  17.3,  4.7 m/s,  65 scatter  | 0.65  25.1   10
+life         organic   18.2  0.97  18.7 |  18.5 (1.02) stop      |  0.49 |  1.16 |  17.4,  2.8 m/s,  74 scatter  | 0.63  25.1   10
+blood        liquid    41.0  2.32  17.6 |  41.0 (1.00) stop      |  0.42 |  1.17 |  33.8,  6.8 m/s,  90 scatter  | 1.38  32.5   34
+arcane       force     31.9  1.86  17.2 |  45.4 (1.43) scatter   |  0.38 |  1.17 |  37.0,  8.5 m/s,  37 scatter  | 2.91  29.5   10
+time         temporal  18.2  0.97  18.7 |  18.2 (1.00) stop      |  0.41 |  1.16 |  15.3,  5.4 m/s,  90 scatter  | 0.61  25.1   15
+gravity      field     18.2  0.97  18.7 |  18.2 (1.00) stop      |  1.00 |  1.16 |  18.2,  0.0 m/s,   0 stop     | 0.61  25.1    0
+space        field     18.2  0.97  18.7 |  18.2 (1.00) stop      |  1.00 |  1.16 |  18.2,  0.0 m/s,   0 stop     | 0.61  25.1    0
+alchemy      borrow    18.2  0.97  18.7 | (borrows the rolled or made material's class)
+size         field     18.2  0.97  18.7 |  18.2 (1.00) stop      |  1.00 |  1.16 |  18.2,  0.0 m/s,   0 stop     | 0.61  25.1    0
+illusion     phantom   18.2  0.97  18.7 |   0.0 (0.00) stop      |  0.00 |  0.00 |   0.0,  0.0 m/s,   0 stop     | 0.00  25.1   10
+sound        wave      18.2  0.97  18.7 |  12.8 (0.70) stop      |  0.35 |  1.16 |   9.2, 13.2 m/s,  90 scatter  | 0.82  25.1    0
+nature       organic   31.9  1.86  17.2 |  32.4 (1.02) stop      |  0.49 |  1.17 |  30.4,  2.6 m/s,  74 scatter  | 1.09  29.5   13
+light        light     18.2  0.97  18.7 |  18.2 (1.00) stop      |  0.44 |  1.16 |  15.2, 13.2 m/s,  90 scatter  | 0.61  25.1    6
+animation    body      18.2  0.97  18.7 |  19.3 (1.06) crown     |  0.44 |  1.16 |  17.7,  3.9 m/s,  60 scatter  | 0.65  25.1    6
+beasts       body      18.2  0.97  18.7 |  19.3 (1.06) crown     |  0.44 |  1.16 |  17.7,  3.9 m/s,  60 scatter  | 0.65  25.1    6
+chaos        borrow    18.2  0.97  18.7 | (borrows the rolled or made material's class)
+
+medium uncharged p range: 18.2 .. 63.8 N s (spell_physics.ward_p_range); largest graze share (field, light exempt): 0.49
+
+LARGE and LARGE FULLY CHARGED Bolts (casting.full_charge_s): p, head-on J on a robe, Knockback dv, Ward cost (100 = broken)
+school       |    L p    dv   ward | L+ch p charge     dv   ward
+----------------------------------------------------------------
+fire         |   40.5  1.57   32.3 |  101.2   2.50  3.93  250.0
+water        |   81.0  4.78   40.0 |  202.4   2.50 11.95  250.0
+earth        |  113.3  5.81   40.0 |  283.4   2.50 14.54  250.0
+ice          |   64.8  2.62   40.0 |  161.9   2.50  6.54  250.0
+metal        |   97.2  4.62   40.0 |  242.9   2.50 11.54  250.0
+air          |   32.4  1.91   29.7 |   81.0   2.50  4.78  250.0
+telekinesis  |   32.4  2.40   29.7 |   81.0   2.50  6.01  250.0
+lightning    |   32.4  1.09   29.7 |   81.0   2.50  2.73  250.0
+arcane       |   56.7  5.18   37.6 |  141.7   2.50 12.94  250.0
+
+FORMS (C1): the grammar's momentum today (extra.momentum) and the proposed rule, medium, standing (v_ref 22 m/s)
+school       form    |    today | proposed
+------------------------------------------------------------------------------
+fire         bolt    |     22.8 | 22.8 N s (as built)
+fire         burst   |     22.8 | 22.8 N s (mass 1.03 x 22 x 1.00)
+fire         nova    |     22.8 | 22.8 N s (mass 1.03 x 22 x 1.00)
+fire         beam    |     11.4 | flux 11.4 N s per s, 34.2 over 3 s
+fire         wall    |      9.3 | rising 9.3 N s (mass x raise speed)
+fire         raise   |      9.3 | 9.3 N s (as built)
+fire         rune    |      9.3 | runes.json (rune.burst_J x power x k)
+fire         imbue   |      0.0 | the weapon swing's own
+earth        bolt    |     63.8 | 63.8 N s (as built)
+earth        burst   |     63.8 | 63.8 N s (mass 2.90 x 22 x 1.00)
+earth        nova    |     63.8 | 63.8 N s (mass 2.90 x 22 x 1.00)
+earth        beam    |     31.9 | flux 31.9 N s per s, 95.6 over 3 s
+earth        wall    |     26.1 | rising 26.1 N s (mass x raise speed)
+earth        raise   |     26.1 | 26.1 N s (as built)
+earth        rune    |     26.1 | runes.json (rune.burst_J x power x k)
+earth        imbue   |      0.0 | the weapon swing's own
+air          bolt    |     18.2 | 18.2 N s (as built)
+air          burst   |     18.2 | 18.2 N s (mass 0.83 x 22 x 1.00)
+air          nova    |     18.2 | 18.2 N s (mass 0.83 x 22 x 1.00)
+air          beam    |      9.1 | flux 9.1 N s per s, 27.3 over 3 s
+air          wall    |      7.5 | rising 7.5 N s (mass x raise speed)
+air          raise   |      7.5 | 7.5 N s (as built)
+air          rune    |      7.5 | runes.json (rune.burst_J x power x k)
+air          imbue   |      0.0 | the weapon swing's own
+
+CLASHES (section 5): medium Bolts head-on; J = the impulse each loses; breaks when J / p_i >= break_share
+  fire (22.8) vs fire (22.8): J 22.8; fire breaks (loses 1.00), fire breaks (loses 1.00)
+  earth (63.8) vs fire (22.8): J 31.8; earth flies on at 7.2 m/s (loses 0.50), fire breaks (loses 1.40)
+  earth (63.8) vs ice (36.4): J 46.8; earth flies on at 3.8 m/s (loses 0.73), ice breaks (loses 1.28)
+  metal (54.6) vs arcane (31.9): J 47.9; metal breaks (loses 0.88), arcane breaks (loses 1.50)
+  water (45.5) vs air (18.2): J 25.1; water flies on at 7.1 m/s (loses 0.55), air breaks (loses 1.38)

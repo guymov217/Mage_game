@@ -74,6 +74,8 @@ var _last_step := -1
 var _fuse_lit := -1
 var _wall: VoxelShape = null
 var _wall_rows := -1
+var _wall_brk: Variant = null     # EVERY SPELL IS PHYSICAL (4.2): a solid Wall (earth, ice, metal...) is a Breakable the law strikes
+var _wall_med := {}                 # (4.3, M3): a medium Wall (fire, air, telekinesis, water...) is SpellPhysics' analytic box
 var _glyph: VoxelShape = null
 var _glyph_cells: Array = []
 var _glyph_n := -1
@@ -86,7 +88,7 @@ var _glyph_pts: Array = []          # [[world position, order along the stroke 0
 var _flatten := false               # the impact is on a Ward: the burst spreads along the pane (bible 4.1 "Ward")
 var hero_k := 1.0                   # the hero layers' size scale (this bolt's body over a medium bolt's)
 var burst: BurstFx = null           # form "burst": the cone (scripts/ordan/vfx/burst_fx.gd)
-var piece: SolidPieces.Piece = null  # a Bolt of matter (earth, ice, water): its missile is a solid piece, swept every step
+var piece: Variant = null            # (a SolidPieces.Piece, untyped: SolidLink) a Bolt of matter (earth, ice, water): its missile is a solid piece, swept every step
 var solid_hit := {}                  # and where it first met something (the contact SolidPieces reported)
 var wall: WallFx = null             # form "wall": the barrier (scripts/ordan/vfx/wall_fx.gd)
 ## (Wall, bible 4.4 / 4.1) what a surface the missile was stopped on does to its secondaries: (spec, key) -> spec. A wall
@@ -94,8 +96,19 @@ var wall: WallFx = null             # form "wall": the barrier (scripts/ordan/vf
 ## unset, the secondaries are the school's own.
 var dress := Callable()
 var impact_light_k := 1.0           # (the surface's cap on the impact light: a glassy ice wall takes it locally)
+var _ride_part: Node3D = null         # (a VoxelPart, untyped: SolidLink) a matter Bolt that struck a body: its impact's emitters and hero shape ride that part
 var fuse_color := Color.WHITE       # the fuse's colour (the school's edge: tests read it)
 var rune: RuneFx = null             # form "rune": the trap (scripts/ordan/vfx/rune_fx.gd)
+var impact_axis := Vector3.ZERO     # the scatter's axis at the contact (the mirror of the travel over the struck surface: SpellContact)
+var beam_hit := {}                  # the beam's contact this window (SpellPhysics.beam_contact) and its law
+var _beam_acc := {}                 # Breakable id -> the window blows summed until J_MIN (H3)
+# In play (SpellPresenter): an executor that owns the blow and the contact (the trials' CreatureSpells) plays the effect
+# draw-only: no SolidPieces body, no SpellPhysics law, no Breakable of its own; it draws at the contacts it is told.
+var draw_only := false
+var ride_fn: Callable                  # (Bolt, in play) -> Vector3: where the executor's live body is this frame (INF: gone)
+var _ride_prev := Vector3.INF
+var _struck := false                # (Bolt, in play) the executor reported its contact: strike()
+var struck_at := Vector3.INF           # where the executor's body met something (strike), INF until then
 
 
 func setup(d: VfxDirector, id_: int, o: Dictionary) -> void:
@@ -120,10 +133,13 @@ func setup(d: VfxDirector, id_: int, o: Dictionary) -> void:
 		on_impact = o.on_impact
 	if o.has("tip"):
 		tip_fn = o.tip
-	if o.get("caster_fighter", null) is Fighter:
+	if SolidLink.is_fighter(o.get("caster_fighter", null)):
 		set_meta("caster_fighter", o.caster_fighter)
 	threat = bool(o.get("threat", false))
 	view = String(o.get("view", ""))
+	draw_only = bool(o.get("draw_only", false))
+	if o.get("ride") is Callable:
+		ride_fn = o.ride
 	glyph_at = o.get("glyph_at", null)
 	glyph_m = float(o.get("glyph_m", VfxData.dict("vfx.glyph").size_m))
 	if variant.begins_with("mix:"):
@@ -143,13 +159,78 @@ func setup(d: VfxDirector, id_: int, o: Dictionary) -> void:
 	mult = FxRecipes.count_mult(size, charge) * (float(vv.echo.secondaries) if variant == "echo" else 1.0)
 	light_k = VfxData.at("vfx.size.light_mult", size) * sqrt(charge)
 	var mass := Tuning.f("spell.missile_mass_kg") * float(Tuning.arr("spell.size_mass")[size])
-	J = float(o.get("J", mass * speed))
+	# (EVERY SPELL IS PHYSICAL, spell_physics.md 2.1: the spell's momentum is the grammar's, SpellSpec.extra.momentum, never one
+	# invented J for every school; an executor hands its SpellSpec's own as "J")
+	J = float(o.get("J", SpellContact.momentum(school, form, size, charge) if form in ["bolt", "burst", "beam", "nova", "wall", "rune"] else mass * speed))
+	if J <= 0.0:
+		J = mass * speed
 	fire_f = form_frames + hold_frames
 	if form == "burst":
 		fire_f = int(VfxData.dict("vfx.form.burst.frames").gather)
 	var tf := int(ceil((to - from).length() / speed * FPS))
 	impact_f = fire_f + maxi(1, tf)
 	director.governor.admit(id, "threat" if threat else "release", 0, 0, director.frame, threat)
+
+
+# ------------------------------------------------------------------------------------------------ in play (SpellPresenter)
+
+## The cast was drawn and released in play (Caster: the stroke is the charge): the effect starts on its release frame N,
+## its charge and orb skipped, so the picture leaves the wand on the step the executor launches the spell. Call once,
+## right after setup (a subclass sets its own fire_f in its setup).
+func at_release() -> void:
+	if f > 0:
+		return
+	if form == "burst" and burst == null:
+		burst = BurstFx.new(self)   # (its root, plan and shape are built on frame 1: run it, then jump to N)
+		f = 1
+		burst.frame(1)
+	if form == "rune" and rune == null:
+		rune = RuneFx.new(self)   # (made now: an executor may trip or put out the glyph before its first frame runs)
+	f = maxi(f, fire_f - 1)
+	t = float(f) / FPS
+
+
+## The executor's live body (Bolt) met something at `at` (normal `n`) on `surface_` ("body", "stone", "wood", "floor",
+## "ward", "none"): the school's impact plays there, on this frame (bible 4.1), the hit flash and wound ride `part` when it
+## is a wizard's or a creature's VoxelPart, and the body ends. The blow itself is the executor's (draw-only). Before the
+## release frame (a point-blank contact on the cast's own step) the release is played first.
+func strike(at: Vector3, n: Vector3, surface_ := "stone", part: Object = null) -> void:
+	if done or _struck:
+		return
+	while f < fire_f and not done:
+		f += 1
+		t = float(f) / FPS
+		_frame(f)
+	_struck = true
+	struck_at = at
+	surface = surface_
+	impact_f = f
+	var keep := on_impact
+	on_impact = Callable()   # (the executor made the blow: never a second one from the picture)
+	_impact(at, n if n.length() > 0.001 else -aim, 1.0)
+	on_impact = keep
+	if SolidLink.is_global(part, &"VoxelPart"):
+		director.body_hit(self, part as Node3D, at, n)
+	_end_body()
+	end_f = f + int(VfxData.dict("vfx.form.bolt.frames").dissipate)
+
+
+## The executor's live body glanced off something and flies on (a bounce off cover, a reflection): a smaller impact of the
+## school's matter there (the scatter's way `out`), the body keeps riding.
+func graze(at: Vector3, n: Vector3, out := Vector3.ZERO) -> void:
+	if done or _struck or f < fire_f:
+		return
+	_spawn(school + ".impact", "impact", at, out if out.length() > 0.5 else n, mult * VfxData.f("vfx.play.graze_k"), "")
+	_cue("impact", at)
+
+
+## The executor's live body is spent without a contact (out of range, swallowed): it fades where it is.
+func spent() -> void:
+	if done or _struck:
+		return
+	_struck = true
+	_end_body()
+	end_f = f + int(VfxData.dict("vfx.form.bolt.frames").dissipate)
 
 
 # ------------------------------------------------------------------------------------------------ the clock
@@ -474,12 +555,34 @@ func _bolt_frame(k: int) -> void:
 		elif school == "air":
 			_lens = FxDistort.make(String(VfxData.school("air", "distort")), body_m * 0.7, 0.0, Color(0, 0, 0, 0), director.low_graphics)
 			add_child(_lens)
-		_solid_bolt()
+		if ride_fn.is_valid() or draw_only:
+			impact_f = 1 << 30   # (in play the executor's body strikes: strike() / spent())
+		else:
+			_solid_bolt()
+		if piece != null and not bool(piece.energy):
+			# (a thrown stone or shard is matter, not energy: its trail is a dull ribbon of dust or frost, its light a
+			# small glow; bible: matter shaded, energy glows. Never a hot streak along its path)
+			var SB := VfxData.dict("vfx.form.bolt.solid")
+			var te: Variant = (SB.get("trail_e", {}) as Dictionary).get(school)
+			if te != null:
+				for rb3: FxRibbon in _ribbons:
+					rb3.set_energy(float(te))
+			var tl: Variant = (SB.get("travel_light_k", {}) as Dictionary).get(school)
+			if tl != null and _light > 0:
+				director.lights.release(_light)
+				_light = director.lights.request("travel", pal.color(school, "light"), float(li.energy) * light_k * float(tl), float(li.range) * sqrt(float(tl)), from,
+					{"flicker_hz": float(li.flicker_hz), "flicker_amp": float(li.flicker_amp)})
 	if variant == "backfire":
 		return
+	if ride_fn.is_valid() or (draw_only and impact_f == 1 << 30):
+		return
 	if piece != null:
-		# (a Bolt of matter strikes where its piece meets something: _on_bolt_piece; one that met nothing is spent)
-		if solid_hit.is_empty() and piece.state != SolidPieces.FLY and end_f == 0:
+		# (a Bolt strikes where its piece meets something: _on_bolt_piece; one that met nothing is spent; a live remainder
+		# (a glance, light's reflection, arcane's bead) is drawn on until it too is spent)
+		if not solid_hit.is_empty() and not bool(piece.in_flight()) and _body != null and end_f == 0:
+			_end_body()
+			end_f = f + int(VfxData.dict("vfx.form.bolt.frames").dissipate)
+		if solid_hit.is_empty() and not bool(piece.in_flight()) and end_f == 0:
 			solid_hit = {"spent": true}
 			if _body != null:
 				_free(_body)
@@ -513,43 +616,111 @@ func _bolt_frame(k: int) -> void:
 ## chunk stops dead and drops, the flakes lodge); ice's a shard (its tip lodges, the rest snaps off); water's a blob (it
 ## splashes). The piece is drawn by this effect while it flies, by SolidDraw once it has struck.
 func _solid_bolt() -> void:
-	var sp := SolidPieces.current
+	var sp: Variant = SolidLink.live()
 	var B := VfxData.dict("vfx.form.bolt.solid")
-	if sp == null or not is_instance_valid(sp) or not sp.is_inside_tree() or not school in (B.schools as Array) or school2 != "":
+	if sp == null or not is_instance_valid(sp) or not sp.is_inside_tree() or school2 != "":
+		return
+	if not school in (B.schools as Array):
+		# EVERY SPELL IS PHYSICAL: an energy Bolt (fire, air, telekinesis...) is a live body too, swept every step: it strikes the
+		# first thing in its way (cover, a prop, a wall, the Ward, him) where and when it gets there, never at a point fixed at
+		# the cast; meeting nothing it flies on and fades (spell_physics.md 2.4). Drawn by this effect while it flies.
+		piece = SolidLink.physics.bolt({"school": school, "from": orb_pos(), "to": orb_pos() + aim * 30.0, "size": size, "charge": charge, "cast": id,
+			"caster": get_meta("caster_fighter") if has_meta("caster_fighter") else null, "J": J, "speed": speed, "draw": false, "on_contact": _on_bolt_piece})
+		if piece != null:
+			piece.count_mult = mult
+			impact_f = 1 << 30
 		return
 	var mats: Dictionary = B.mats
 	var mass := J / maxf(speed, 0.001)
 	var core_k := 1.0 - float(B.flake_share) if school == "earth" else 1.0
-	sp.set_cast_cap(id, J)
+	sp.set_cast_cap(id, SpellContact.cast_cap(SpellContact.class_of(school), J))
 	var at := orb_pos()
-	var cubes := VoxelShape.body(school, body_m, "travel", VfxSeed.rng(id, "body", 0), pal)
+	var cubes := _solid_cubes(0)
 	piece = sp.spawn({"mat": String(mats[school]), "school": school, "form": "bolt", "cast": id, "pos": at, "vel": aim * speed,
 		"size_m": body_m, "thick_m": body_m * float((B.thick_k as Dictionary)[school]), "mass_kg": mass * core_k, "g": 0.0, "basis": _basis_fwd(aim), "leading": "point" if school == "ice" else "flat",
-		"caster": get_meta("caster_fighter") if has_meta("caster_fighter") else null, "cubes": cubes, "draw_fly": false, "owner_id": id, "on_contact": _on_bolt_piece})
+		"caster": get_meta("caster_fighter") if has_meta("caster_fighter") else null, "cubes": cubes, "draw_fly": false, "owner_id": id, "on_contact": _on_bolt_piece,
+		"charge_k": charge, "count_mult": mult, "clash": true, "clash_r": body_m * 0.5})
 	impact_f = 1 << 30
 
 
-func _on_bolt_piece(p: SolidPieces.Piece, info: Dictionary) -> void:
-	if not solid_hit.is_empty() or done:
+## A matter Bolt's missile as drawn in flight and as its piece (SolidDraw draws it once it has met something): earth's is a
+## rough stone (vfx.form.bolt.solid.stone: the Burst's thrown chunk, BurstFx.chunk_cubes: shaded blocks of the school's
+## stone, jittered, its corners knocked off, a dark stone inside and a thin low seam; never a lit grate of big cream cubes);
+## the others the school's travel body with its seam turned down (_solid_look). The same stone every step: a thrown stone
+## does not change its shape in the air (it tumbles: _continuous turns it).
+func _solid_cubes(step: int) -> Array:
+	var ST: Dictionary = VfxData.dict("vfx.form.bolt.solid").get("stone", {})
+	if school == "earth" and not ST.is_empty():
+		var n: Array = ST.cells
+		var v := body_m / float(ST.span_cells)
+		return BurstFx.chunk_cubes({"cells": n, "seed": VfxSeed.of(id, "stone"), "removed": []}, v, pal)
+	return _solid_look(VoxelShape.body(school, body_m, "travel", VfxSeed.rng(id, "body", step), pal))
+
+
+## A matter Bolt's missile reads as a block of stone, not a lit grate: its glowing seam core (the unbevelled emissive
+## cube showing in the gaps between the blocks) is turned down (vfx.form.bolt.solid.seam_k per school) and takes the
+## school's darkest shade, so the gaps read as dark cracks and the shaded blocks give it its volume.
+func _solid_look(cubes: Array) -> Array:
+	var k := float((VfxData.dict("vfx.form.bolt.solid").get("seam_k", {}) as Dictionary).get(school, 1.0))
+	if k >= 1.0:
+		return cubes
+	for c: Array in cubes:
+		if float(c[3]) > 0.0 and float(c[4]) <= 0.0:
+			c[3] = float(c[3]) * k
+			c[2] = pal.color(school, "edge")
+	return cubes
+
+
+func _on_bolt_piece(p: Variant, info: Dictionary) -> void:
+	if done:
+		return
+	var again := not solid_hit.is_empty()
+	if again and p.energy and info.get("v_out") is Vector3:
+		# (a live remainder struck again: a smaller impact where it did, the law's scatter is SprayDraw's)
+		_spawn(school + ".impact", "impact", info.at, (info.normal as Vector3), mult * 0.4, "")
+		return
+	if again:
 		return
 	solid_hit = info
 	var at: Vector3 = info.at
 	var n: Vector3 = info.normal
 	var body := bool(info.body)
+	# The piece already made its physical contact. Dress the surface it actually hit.
+	var col: Object = info.get("collider")
+	var prop := _breakable_of(col)
 	if body:
 		surface = "body"
+	elif bool(info.get("ward", false)):
+		surface = "ward"
 	elif bool(info.floor):
 		surface = "floor"
+	elif prop != null:
+		surface = "wood" if String(prop.get("kind")) in ["wood", "straw"] else "stone"
+	else:
+		surface = "stone"
 	impact_f = f
+	impact_axis = info.get("axis", Vector3.ZERO) if String(info.get("law_kind", "")) in ["scatter", "glance", "reflect"] else Vector3.ZERO
 	if school == "earth" and body:
 		_shed_flakes(p, info)
+	if body:
+		_ride_part = info.part
 	var keep := on_impact
-	if body or surface == "floor":
-		on_impact = Callable()   # (the piece made its own blow through HitQueue: never a second one)
+	on_impact = Callable()   # (the piece made its own blow: a wizard through HitQueue, a Breakable struck once, a prop pushed: never a second)
 	_impact(at, n, 1.0)
 	on_impact = keep
+	impact_axis = Vector3.ZERO
+	if body:
+		for q: Dictionary in parts:
+			if float(q.t0) == t and (q.node is VoxelEmitter or String(q.kind) in ["hero", "spike"]):
+				ride(q.node, _ride_part)
+				if String(q.kind) == "spike":
+					# (ice's frost spikes grow out of HIM and go with him: a short bloom on the part, never a tree of ice
+					# left hanging where he stood once he is pushed away)
+					q.life = minf(float(q.life), float(VfxData.dict("vfx.form.bolt.solid").get("body_spike_s", q.life)))
 	if body:
 		director.body_hit(self, info.part, at, n)
+	if bool(p.in_flight()):
+		return   # (a live remainder flies on, drawn on: _bolt_frame ends it when it is spent)
 	if _body != null:
 		_free(_body)
 		_body = null
@@ -563,11 +734,35 @@ func _on_bolt_piece(p: SolidPieces.Piece, info: Dictionary) -> void:
 	end_f = f + int(VfxData.dict("vfx.form.bolt.frames").dissipate)
 
 
+## The Breakable a collider belongs to (itself, or a node above it), or null.
+## (untyped, through SolidLink.is_global: a typed Breakable here pulled the props' chain into the pure effect suites' compile)
+static func _breakable_of(col: Object) -> Node:
+	var n := col as Node
+	while n != null:
+		if SolidLink.is_global(n, &"Breakable"):
+			return n
+		n = n.get_parent()
+	return null
+
+
+func _end_body() -> void:
+	if _body != null:
+		_free(_body)
+		_body = null
+	if _lens != null:
+		_free(_lens)
+		_lens = null
+	_stop_follow("body")
+	if _light > 0:
+		director.lights.release(_light)
+		_light = -1
+
+
 ## Earth's chunk strikes a body: its loose flakes go on with its speed and lodge where they meet him (each its own blow,
 ## all within the cast's momentum).
-func _shed_flakes(p: SolidPieces.Piece, info: Dictionary) -> void:
+func _shed_flakes(_p: Variant, info: Dictionary) -> void:
 	var B := VfxData.dict("vfx.form.bolt.solid")
-	var sp := SolidPieces.current
+	var sp: Variant = SolidLink.current
 	var dir: Vector3 = info.dir
 	var spd := float(info.speed)
 	var n := int(B.flakes)
@@ -670,18 +865,31 @@ func _impact(at: Vector3, n: Vector3, scale_k: float) -> void:
 		if director.cues.cues.has(sc):
 			_cue(sc, at)
 	# The core flattens on the surface on frame I and the school's hero shape takes over (bible 4.1; never a round flash).
-	var hi := VoxelShape.new()
-	hi.name = "HeroImpact"
-	add_child(hi)
+	# (a matter Bolt on a body: the stone or shard itself is the impact; the school's hero shape is a share of it
+	# (vfx.form.bolt.solid.body_hero_k), none for stone: its glowing cracks on a robe read as lightning)
+	var hk := 1.0
+	if piece != null and surface == "body":
+		hk = float((VfxData.dict("vfx.form.bolt.solid").get("body_hero_k", {}) as Dictionary).get(school, 1.0))
 	var hb := _basis_up(n)
-	_part(hi, "hero", HeroFx.life(school, "impact") / FPS, {"beat": "impact", "at": at + n.normalized() * 0.01, "basis": hb, "k": hero_k * k,
-		"seed": VfxSeed.of(id, "hero_impact"), "up": hb.inverse() * Vector3.UP, "surface": surface})
+	if hk > 0.0:
+		var hi := VoxelShape.new()
+		hi.name = "HeroImpact"
+		add_child(hi)
+		_part(hi, "hero", HeroFx.life(school, "impact") / FPS, {"beat": "impact", "at": at + n.normalized() * 0.01, "basis": hb, "k": hero_k * k * hk,
+			"seed": VfxSeed.of(id, "hero_impact"), "up": hb.inverse() * Vector3.UP, "surface": surface})
 	if school2 != "":
 		var hi2 := VoxelShape.new()
 		add_child(hi2)
 		_part(hi2, "hero", HeroFx.life(school2, "impact") / FPS, {"beat": "impact", "school": school2, "at": at + n.normalized() * 0.02, "basis": hb,
 			"k": hero_k * k * (1.0 - float(VfxData.dict("vfx.variant").mixture.split)), "seed": VfxSeed.of(id, "hero_impact2"), "up": hb.inverse() * Vector3.UP, "surface": surface})
 	var m := mult * k
+	var lk := 1.0
+	if piece != null and surface == "body":
+		# (a matter Bolt on a body: the stone itself is the impact (it stops, sheds, lodges, falls); the drawn burst of
+		# matter is a share of a free bolt's, and its light a small seam-coloured glow, never a fiery flash on his chest)
+		var SB := VfxData.dict("vfx.form.bolt.solid")
+		m *= float(SB.get("body_impact_k", 1.0))
+		lk = float(SB.get("body_light_k", 1.0))
 	_flatten = surface == "ward"
 	if _flatten:
 		# On a Ward the burst spreads along the pane, never through it, and half of it comes back off the pane.
@@ -694,14 +902,16 @@ func _impact(at: Vector3, n: Vector3, scale_k: float) -> void:
 		_spawn(school + ".impact", "impact", at, n, m * split, "")
 		_spawn(school2 + ".impact", "impact2", at, n, m * (1.0 - split), "", false, 1.0, school2)
 	else:
-		_spawn(school + ".impact", "impact", at, n, m, "")
+		# (the burst leaves along the scatter's axis: the incoming way mirrored over the struck surface, SpellContact)
+		_spawn(school + ".impact", "impact", at, impact_axis if impact_axis.length() > 0.5 else n, m, "")
 	if surface == "body":
 		_spawn(school + ".body", "body", at, n, m, "")
 	_spawn("surface." + surface, "surface", at, n, m, "")
 	_spawn(school + ".tail", "tail", at, n, m, "", false, 1.0, "", 6.0 / FPS)
 	_impact_school_extras(at, n, k)
 	var li: Dictionary = VfxData.school(school, "light")
-	director.lights.request("impact", pal.color(school, "light"), float(li.energy) * light_k * 1.6 * k * impact_light_k, float(li.range) * (0.8 + 0.2 * float(size)), at + n.normalized() * 0.3,
+	# (both caps: the wall surface's own (impact_light_k) and a matter Bolt on a body's small glow (lk))
+	director.lights.request("impact", pal.color(school, "light"), float(li.energy) * light_k * 1.6 * k * lk * impact_light_k, float(li.range) * (0.8 + 0.2 * float(size)) * sqrt(lk), at + n.normalized() * 0.3,
 		{"flicker_hz": float(li.flicker_hz), "flicker_amp": float(li.flicker_amp)})
 	if surface in ["stone", "wood", "floor"]:
 		director.decals.place(String(VfxData.school(school, "decal")), at, n, VfxData.at("vfx.size.secondary_mult", size) * 0.6 + 0.4, id)
@@ -833,11 +1043,24 @@ func _beam_frame(k: int) -> void:
 		if surface in ["stone", "wood", "floor"]:
 			director.decals.place(String(VfxData.school(school, "decal")), to, normal, 1.0, id)
 	var every := int(VfxData.f("vfx.form.beam.flower_every_s") * FPS)
+	var win := maxi(1, int(round(SpellContact.t("beam_agg_s") * FPS)))
+	if SolidLink.physics_on() and k >= reach_f and k < stop_f and (k - reach_f) % win == 0:
+		# EVERY SPELL IS PHYSICAL (spell_physics.md 6 Beam, H3): the stream meets the first thing in its way (cover stops it);
+		# each beam_agg_s window is ONE contact of the law on the flux x window: one blow on a wizard, a Breakable summed
+		# until J_MIN, a prop pushed; the spray streams along the mirror.
+		var caster: Variant = get_meta("caster_fighter") if has_meta("caster_fighter") else null
+		var c: Dictionary = SolidLink.physics.beam_contact(tip() + aim * 0.05, to, caster)
+		beam_hit = c
+		if not c.is_empty():
+			var rec: Dictionary = SolidLink.physics.beam_window(id, school, J, SpellContact.t("beam_agg_s"), speed, c, _beam_acc, false)
+			beam_hit["axis"] = rec.get("axis", c.n)
+	var hit_at: Vector3 = beam_hit.at if not beam_hit.is_empty() else to
+	var hit_n: Vector3 = beam_hit.n if not beam_hit.is_empty() else normal
 	if k >= reach_f and k < stop_f and (k - reach_f) % every == 0:
-		_spawn(school + ".impact", "flower", to, normal, mult / 3.0, "")
+		_spawn(school + ".impact", "flower", hit_at, beam_hit.get("axis", hit_n) as Vector3, mult / 3.0, "")
 		if (k - reach_f) % (every * 3) == 0:
-			_spawn("surface." + surface, "surface", to, normal, mult / 3.0, "")
-		if on_impact.is_valid():
+			_spawn("surface." + surface, "surface", hit_at, hit_n, mult / 3.0, "")
+		if on_impact.is_valid() and not SolidLink.physics_on():
 			on_impact.call(self, to, normal, J * 0.15)
 		if _contact_light > 0 and not director.lights.alive(_contact_light):
 			var li2: Dictionary = VfxData.school(school, "light")
@@ -866,7 +1089,8 @@ func _update_beam(eye: Vector3) -> void:
 	var front := clampf((ff - float(fire_f)) / float(fr.strike), 0.0, 1.0)
 	var stop_f := float(fire_f + int(fr.strike)) + VfxData.f("vfx.form.beam.hold_s") * FPS
 	var back := clampf((ff - stop_f) / float(fr.retract), 0.0, 1.0)
-	var head := a.lerp(to, front * (1.0 - back))   # (the far end retracts first, toward the wand)
+	var end: Vector3 = beam_hit.at if not beam_hit.is_empty() else to   # (it ends where it meets something: never through cover)
+	var head := a.lerp(end, front * (1.0 - back))   # (the far end retracts first, toward the wand)
 	var thin := 1.0 - 0.4 * back
 	for rb: FxRibbon in _ribbons:
 		rb.set_line(head, a, 10)
@@ -874,7 +1098,7 @@ func _update_beam(eye: Vector3) -> void:
 		rb.rebuild(eye)
 		rb.set_fade(thin * dim)
 	if _contact_light > 0:
-		director.lights.move(_contact_light, head + normal * 0.3)
+		director.lights.move(_contact_light, head + (beam_hit.n if not beam_hit.is_empty() else normal) * 0.3)
 
 
 # ------------------------------------------------------------------------------------------------ wall
@@ -885,6 +1109,59 @@ func _wall_frame(k: int) -> void:
 	if wall == null:
 		wall = WallFx.new(self)
 	wall.frame(k)
+	if k == wall.rise0 and not draw_only:
+		_wall_physics(wall.fwd, float(wall.expire_f - k) / FPS)
+	if wall.break_f >= 0 and not _wall_med.is_empty():
+		_wall_med["until"] = -INF   # (the wall comes down: its medium goes with it, SpellPhysics._media drops it)
+		_wall_med = {}
+	if wall.break_f >= 0 and _wall_brk != null and is_instance_valid(_wall_brk) and _wall_brk.has_meta("spell_fx_own"):
+		_wall_brk.queue_free()   # (a solid wall WallFx draws no segments for: its own box goes with the collapse)
+		_wall_brk = null
+
+
+## EVERY SPELL IS PHYSICAL (docs/tech/spell_physics.md 4.2, 4.3): the risen Wall is physical. A solid school's wall (data
+## wall_media.solid: earth, ice, metal, bone, wood) is a Breakable box the law strikes (spells stop at it, it loses hp and comes
+## down early when it breaks); a medium's (fire, air, telekinesis, water, shadow) is SpellPhysics' analytic box: every spell body
+## that crosses it is slowed and bent by momentum (or, fire in water, turned to steam). Host-side: the director's physics.
+func _wall_physics(fwd: Vector3, life_s: float) -> void:
+	if not SolidLink.physics_on():
+		return
+	var sz: Array = VfxData.arr("vfx.form.wall.size_m")
+	var length := float(sz[0]) * float(Tuning.arr("spell.size_radius")[size]) / float(Tuning.arr("spell.size_radius")[1])
+	var dims := Vector3(length, float(sz[1]), float(sz[2]))
+	var foot := Vector3(to.x, director.floor_y, to.z)
+	var basis := _basis_fwd(fwd)
+	var wm: Dictionary = SpellContact.data().get("wall_media", {})
+	var solid := String((wm.get("solid", {}) as Dictionary).get(school, ""))
+	if solid != "" and wall != null and not wall.segs.is_empty():
+		# (earth and ice: WallFx's own segments are the Breakables the law strikes; the one at the wall's middle is the one
+		# tests and probes read, and any of them breaking brings the wall down early, as its own durability does)
+		var best: Variant = null
+		for sg: Variant in wall.segs:
+			if is_instance_valid(sg) and (best == null or absf(float(sg.get_meta("wall_x", 0.0))) < absf(float(best.get_meta("wall_x", 0.0)))):
+				best = sg
+		_wall_brk = best
+		for sg: Variant in wall.segs:
+			if is_instance_valid(sg) and sg.has_signal("broke"):
+				sg.broke.connect(func(_b: Node) -> void:
+					if wall != null and wall.break_f < 0:
+						wall.start_break(true, fwd))
+		return
+	if solid != "":
+		var holder := SolidLink.current.get_parent() as Node3D if SolidLink.live() != null else null
+		if holder == null:
+			return
+		var model := String((wm.get("solid_model", {}) as Dictionary).get(solid, "sp_wall_stone"))
+		var box := BoxShape3D.new()
+		box.size = dims
+		var B: Variant = load(WallFx.BREAKABLE)
+		_wall_brk = B.make(holder, model, solid, foot, atan2(basis.z.x, basis.z.z), box, Vector3(0, dims.y * 0.5, 0), [], {}, false, float(wm.get("solid_hp_mul", 1.0)))
+		_wall_brk.set_meta("spell_fx_own", true)
+		_wall_brk.broke.connect(func(_b: Node) -> void:
+			if wall != null and wall.break_f < 0:
+				wall.start_break(true, fwd))
+		return
+	_wall_med = SolidLink.physics.current.add_medium(school, id, foot, basis, dims, life_s)
 
 
 func _update_wall(eye: Vector3) -> void:
@@ -950,12 +1227,21 @@ func _continuous(_dt: float, eye: Vector3) -> void:
 		var ff := t * FPS
 		var u := clampf((t - float(fire_f) / FPS) * speed / maxf((to - from).length(), 0.01), 0.0, 1.0)
 		var p := orb_pos().lerp(to, u) if ff < float(impact_f) else to
-		if piece != null and SolidPieces.current != null:
-			p = SolidPieces.current.world_xform(piece, true).origin
+		if piece != null and SolidLink.current != null and is_instance_valid(SolidLink.current):
+			p = (SolidLink.current.call("world_xform", piece, true) as Transform3D).origin
+		elif ride_fn.is_valid():
+			var rp: Variant = ride_fn.call()
+			if rp is Vector3 and (rp as Vector3).is_finite():
+				p = rp
+				if _ride_prev.is_finite() and p.distance_to(_ride_prev) > 0.001:
+					aim = (p - _ride_prev).normalized()   # (the body faces the way it really goes: bounces, homing, an arc)
+				_ride_prev = p
+			elif _ride_prev.is_finite():
+				p = _ride_prev
 		var step := int(floorf(t * VfxData.f("vfx.texture_step_hz")))
 		if step != _last_step or _body.count == 0:
 			_last_step = step
-			var bc := VoxelShape.body(school, body_m, "travel", VfxSeed.rng(id, "body", step), pal)
+			var bc := VoxelShape.body(school, body_m, "travel", VfxSeed.rng(id, "body", step), pal) if piece == null else _solid_cubes(step)
 			if variant == "perfect":
 				bc.append_array(_pin_line(bc))
 			_body.set_cubes(bc)
@@ -1023,6 +1309,7 @@ func _animate_one(p: Dictionary) -> bool:
 	match String(p.kind):
 		"emitter":
 			var e: VoxelEmitter = p.node
+			_ride_one(e, d)
 			return not e.finished()
 		"flash":
 			# full on its frame, half by +2 frames, gone by +4 (C1: an energy fade)
@@ -1058,6 +1345,7 @@ func _animate_one(p: Dictionary) -> bool:
 				HeroFx.impact(sc, a, float(d.k), int(d.seed), d.get("up", Vector3.UP), pal, String(d.get("surface", "stone")))
 			s.set_cubes(cubes)
 			s.transform = Transform3D(d.basis, d.at)
+			_ride_one(s, d)
 			s.set_fade(HeroFx.fade(sc, String(d.beat), a), dim)
 			return age < life
 		"streak":
@@ -1071,6 +1359,7 @@ func _animate_one(p: Dictionary) -> bool:
 			return dz.step(_dt)
 		"spike":
 			var s: VoxelShape = p.node
+			_ride_one(s, d)
 			var g := clampf(age / 0.2, 0.0, 1.0)
 			s.scale = Vector3(1.0, floorf(g * 6.0) / 6.0 + 0.001, 1.0)
 			s.set_fade(clampf((life - age) / 0.5, 0.0, 1.0), dim)
@@ -1135,7 +1424,31 @@ func _spawn_spec(sp: Dictionary, beat: String, anchor: Vector3, fwd: Vector3, fo
 		e.set_dim(dim)
 	e.fire()
 	parts.append({"node": e, "kind": "emitter", "t0": t, "life": e.span, "data": {"follow": follow, "off": off, "basis": b}})
+	if _ride_part != null and is_instance_valid(_ride_part) and beat in ["impact", "body", "surface", "tail", "impact2"]:
+		ride(e, _ride_part)
 	return e
+
+
+## SPELL MATTER IS SOLID: what a matter Bolt leaves on the body it struck (its impact's shape, its chips and drips) rides the
+## part it struck (in that part's frame, interpolated), never hangs in the air where he stood once he is pushed away.
+func ride(node: Node3D, part: Node3D) -> void:   # (part: a VoxelPart, untyped: SolidLink)
+	if part == null or not is_instance_valid(part):
+		return
+	for p: Dictionary in parts:
+		if p.node == node:
+			p.data["ride"] = part
+			p.data["ride_local"] = part.global_transform.affine_inverse() * node.global_transform
+			return
+
+
+func _ride_one(node: Node3D, d: Dictionary) -> void:
+	if not d.has("ride"):
+		return
+	var part: Node3D = d.ride
+	if not is_instance_valid(part) or not part.is_inside_tree():
+		d.erase("ride")
+		return
+	node.global_transform = part.get_global_transform_interpolated() * (d.ride_local as Transform3D)
 
 
 func _pending_spawns() -> void:

@@ -55,11 +55,38 @@ func _init(low_graphics_ := false) -> void:
 
 func _enter_tree() -> void:
 	current = self
+	SolidLink.dust_hook = chip_dust   # (HitChips draws its wound dust through it)
 
 
 func _exit_tree() -> void:
 	if current == self:
 		current = null
+	if SolidLink.dust_hook.is_valid() and SolidLink.dust_hook.get_object() == self:
+		SolidLink.dust_hook = Callable()
+
+
+var dusts: Array = []                # VoxelEmitter: wounds' impact dust (chip_dust)
+var _dust_n := 0
+
+
+## A wound's impact dust (HitChips through SolidLink.dust_hook, every hit that takes voxels) in crisp shaded voxels (data vfx.chip_dust, bible: dust is
+## L-size matter cubes, never a soft blob): a few cubes in the dust's tint (its school's accent over grey, Guy's
+## glowing-dust decision) puffed off the wound along `normal`, settling and shrinking away.
+func chip_dust(at: Vector3, normal: Vector3, n: int, tint: Color, _school: String) -> void:
+	var raw: Dictionary = VfxData.dict("vfx.chip_dust").duplicate(true)
+	var c := Color(tint.r, tint.g, tint.b)
+	raw["colors"] = ["#" + c.to_html(false), "#" + c.darkened(float(raw.get("dark_k", 0.25))).to_html(false)]
+	raw.erase("dark_k")
+	var k := float(raw.get("per_grain", 0.5))
+	raw.erase("per_grain")
+	var sp := FxRecipes.to_spec(raw, 1.0, palette, "")
+	sp["amount"] = clampi(int(round(float(n) * k)), 1, int(raw.get("amount", 8)))
+	var e := VoxelEmitter.make(FxRecipes.emitter_spec(sp), VfxSeed.of(0x5d057, "dust", _dust_n), 0.5 if low_graphics else 1.0)
+	_dust_n += 1
+	e.transform = Transform3D(SpellFx._basis_fwd(normal), at)
+	add_child(e)
+	e.fire()
+	dusts.append(e)
 
 
 ## A new spell effect. opts (all optional but school/form): school, form (bolt, burst, beam, wall, rune), size (0..2),
@@ -80,7 +107,7 @@ func play(opts: Dictionary) -> SpellFx:
 ## A spell struck a wizard's part (the HitEvent path: P3-2 wires it from the hit; the lab calls it from its own): the hit
 ## flash over the struck voxels (bible 6.3) and the school's wound surface (6.4: embers round the burn, rime, the stuck
 ## shard, the wet robe, the bruise, the clean cut). Drawing only: the wound itself is the damage path's.
-func body_hit(fx: SpellFx, part: VoxelPart, at: Vector3, n: Vector3) -> void:
+func body_hit(fx: SpellFx, part: Node3D, at: Vector3, n: Vector3) -> void:
 	if part == null or not is_instance_valid(part):
 		return
 	var modes: Array = ["flash"] + ((VfxData.dict("vfx.wound.modes")).get(fx.school, []) as Array)
@@ -131,6 +158,18 @@ func step(dt: float) -> void:
 			overlays.remove_at(j)
 			continue
 		j += 1
+	var di := 0
+	while di < dusts.size():
+		var de: VoxelEmitter = dusts[di]
+		if not is_instance_valid(de):
+			dusts.remove_at(di)
+			continue
+		de.step(0.0 if hold else dt, hold)
+		if de.finished():
+			de.queue_free()
+			dusts.remove_at(di)
+			continue
+		di += 1
 	lights.tick(dt, hold)
 	decals.tick(dt)
 	cues.tick(frame)

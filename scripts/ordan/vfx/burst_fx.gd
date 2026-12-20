@@ -50,7 +50,7 @@ var _decal_done := false
 var _released := false
 var _cubes: Array = []
 var solid := false                  # the cone's matter is solid pieces (SolidPieces in the scene and a matter school)
-var pieces: Array = []              # SolidPieces.Piece of this cast
+var pieces: Array = []              # SolidPieces.Piece of this cast (untyped: SolidLink)
 var cut_n := 0                      # (the most cubes cut at a body in one frame: probes)
 var _lands := 0
 
@@ -567,7 +567,11 @@ static func _water(a: float, p: Dictionary, pl: Dictionary, seed_: int, pal: Vfx
 	# The sheet: a continuous mass of rows from its back edge to its leading edge (never past the break line), each row
 	# an arc across the cone; it sags under gravity (the further out, the longer it has fallen); its leading row is the
 	# white crest for the front and the hold. In the tail it tears: the pieces fall, lie flat and drain away.
-	var r_front := minf(fr, brk)
+	var r_front := minf(minf(fr, brk), float(p.get("sheet_max", INF)))
+	if float(p.get("sheet_max", INF)) < brk:
+		# (stopped short of a body: it never hangs there in a crest, it tears and falls from the moment it stops)
+		tail_at = minf(tail_at, reach_frame(float(p.sheet_max), p))
+		tear_u = clampf((a - tail_at) / float(W.tear_frames), 0.0, 1.0)
 	var r_back := maxf(v, r_front - float(W.sheet_k) * L)
 	if r_front > r_back:
 		var rows := int((r_front - r_back) / v)
@@ -593,6 +597,8 @@ static func _water(a: float, p: Dictionary, pl: Dictionary, seed_: int, pal: Vfx
 					out.append(VoxelShape.cube(p3, sz, foam, float(W.e_crest) * ek, 0.0))
 				else:
 					out.append(VoxelShape.cube(p3, sz, body if (j / 2) % 2 == 0 else deep, 0.0, 1.0, sheen))
+	if bool(p.get("solid", false)):
+		return out   # (solid water: past the sheet its drops are solid blobs that splash where they meet something)
 	# The drops: beyond the break line the sheet is drops on arcs that come down, each carrying foam or spray; where a
 	# drop lands it splashes a white-tipped crown that drains away.
 	if fr > brk:
@@ -832,8 +838,12 @@ static func shard_cubes(hv: int, v: float, len_k: float, glint: float, pal: VfxP
 ## seam line and core, as _earth draws it in flight (its first look; SolidDraw draws it as a solid piece).
 static func chunk_cubes(c: Dictionary, v: float, pal: VfxPalette) -> Array:
 	var E := dict("burst.earth")
+	var SE: Dictionary = (dict("burst.solid").earth as Dictionary)
 	var cols := [pal.color("earth", "body"), pal.color("earth", "accent"), pal.color("earth", "edge")]
-	var seam := pal.color("earth", "core")
+	# (a thrown stone is shaded stone from its release (bible: matter shaded, energy glows): its seams a thin line of the
+	# school's light colour at a low glow, no glowing core in it to shine through the gaps)
+	var seam := pal.color("earth", String(SE.get("seam_layer", "core")))
+	var seam_e := float(SE.get("seam_energy", E.seam_skid_energy))
 	var cells: Array = c.cells
 	var nx := int(cells[0])
 	var ny := int(cells[1])
@@ -854,10 +864,14 @@ static func chunk_cubes(c: Dictionary, v: float, pal: VfxPalette) -> Array:
 				r.randf()   # (the crumble order _earth draws here: the same stream)
 				var lp := Vector3(float(i) - float(nx - 1) * 0.5, float(j) - float(ny - 1) * 0.5, float(kk) - float(nz - 1) * 0.5) * v
 				if i == nx / 2 and (j == ny / 2 or kk == 0 or kk == nz - 1):
-					out.append(VoxelShape.cube(lp, v, seam, float(E.seam_skid_energy), 0.0))
+					out.append(VoxelShape.cube(lp, v * float(SE.get("seam_k", 1.0)), seam, seam_e, 0.0))
 				else:
-					out.append(VoxelShape.cube(lp + off, v * float(E.block_fill), cols[ci], 0.0, 1.0))
-	out.append(VoxelShape.cube(Vector3.ZERO, v * (float(mini(nx, mini(ny, nz))) - float(E.seam_inset)), seam, float(E.seam_skid_energy), 0.0))
+					out.append(VoxelShape.cube(lp + off, v * float(SE.get("block_fill", E.block_fill)), cols[ci], 0.0, 1.0))
+	if bool(SE.get("core", true)):
+		out.append(VoxelShape.cube(Vector3.ZERO, v * (float(mini(nx, mini(ny, nz))) - float(E.seam_inset)), seam, seam_e, 0.0))
+	else:
+		# (the inside is stone too: a dark block fills it, so the gaps show stone, not air)
+		out.append(VoxelShape.cube(Vector3.ZERO, v * (float(mini(nx, mini(ny, nz))) - 0.5), cols[2], 0.0, 1.0))
 	return out
 
 
@@ -879,9 +893,10 @@ static func grit_cubes(size_m: float, flake: bool, seed_: int, pal: VfxPalette) 
 			if i > 0 and i < n - 1:
 				out.append(VoxelShape.cube(Vector3(sv, 0.0, z), sv, cols[(i + 1) % 2], 0.0, 1.0))
 	else:
-		for i in mini(n, 3):
-			var o := Vector3(float(i % 2), float(i / 2), 0.0) * sv - Vector3.ONE * sv * (0.5 if mini(n, 3) > 1 else 0.0)
-			out.append(VoxelShape.cube(o, sv, cols[r.randi_range(0, 2)], 0.0, 1.0))
+		var k := clampi(n, int((dict("burst.solid").earth as Dictionary).get("pebble_min_cubes", 1)), 3)
+		for i in k:
+			var o := Vector3(float(i % 2), float(i / 2), 0.0) * sv - Vector3.ONE * sv * (0.5 if k > 1 else 0.0)
+			out.append(VoxelShape.cube(o, sv, cols[r.randi_range(0, 1)] if i > 0 else cols[1], 0.0, 1.0))
 	return out
 
 
@@ -958,8 +973,8 @@ static func fan_cubes(sc: String, a: float, p: Dictionary, pl: Dictionary, pal: 
 	if a >= life_f:
 		return out
 	var cool_f := float(fr.cool_s) * FPS
-	var cool := clampf(a / cool_f, 0.0, 1.0) if cool_f > 0.0 else 0.0
-	var e := float(fr.e) * (1.0 - cool)
+	var cool := clampf(a / cool_f + float(p.get("fan_cool0", 0.0)), 0.0, 1.0) if cool_f > 0.0 else 0.0
+	var e := float(fr.e) * (1.0 - cool) * float(p.get("fan_e_k", 1.0))
 	var segs := 1 + int(floorf(a / float(fr.seg_frames)))
 	var seg := float(fr.seg_m) * float(p.k)
 	var twig := float(fr.twig_m) * float(p.k)
@@ -1000,7 +1015,7 @@ static func fan_cubes(sc: String, a: float, p: Dictionary, pl: Dictionary, pal: 
 				var sv := vox(0)
 				var gk := 1.0 - since / float(fr.glint_frames)
 				for o: Vector3 in [Vector3.ZERO, Vector3.RIGHT, Vector3.LEFT, Vector3.FORWARD, Vector3.BACK, Vector3.UP]:
-					out.append(VoxelShape.cube(q + Vector3.UP * sv + o * sv, sv, pal.color(sc, "core"), float(fr.e_tip) * gk, 0.0))
+					out.append(VoxelShape.cube(q + Vector3.UP * sv + o * sv, sv, pal.color(sc, "core"), float(fr.e_tip) * gk * float(p.get("fan_e_k", 1.0)), 0.0))
 	return out
 
 
@@ -1088,7 +1103,7 @@ func _init(fx_: SpellFx) -> void:
 
 ## One 60-fps frame of the effect (SpellFx._burst_frame).
 func frame(k: int) -> void:
-	if k == 1:
+	if k == 1 and shape == null:
 		_begin()
 	if k == N:
 		_release()
@@ -1134,6 +1149,13 @@ func _release() -> void:
 	plan = make_plan(school, P, fx.id)
 	solid = solid_on()
 	P["solid"] = solid
+	if solid and school == "water":
+		P["sheet_max"] = _sheet_max()
+	if solid and school == "earth":
+		# (solid stone: the floor's cracks are dark from the start, never a hot seam lying on the floor like a slab)
+		var SE: Dictionary = dict("burst.solid").earth
+		P["fan_cool0"] = float(SE.fan_cool0)
+		P["fan_e_k"] = float(SE.fan_e_k)
 	fx._cue("release", tip)
 	_released = true
 	shape.transform = Transform3D(basis, tip)
@@ -1159,6 +1181,10 @@ func _release() -> void:
 		var li: Dictionary = VfxData.school(school, "light")
 		var bl := dict("burst.light")
 		var mult := float(((bl.per_school as Dictionary).get(school, bl) as Dictionary).get("mult", bl.mult))
+		if solid:
+			# (solid matter: the stones and shards are shaded matter; the cone's light is a low seam glow that never paints a
+			# fiery flash on the body it reaches)
+			mult *= float((dict("burst.solid").get("light_k", {}) as Dictionary).get(school, 1.0))
 		if float(li.energy) > 0.0:
 			light = fx.director.lights.request("impact", fx.pal.color(school, "light"), float(li.energy) * fx.light_k * mult, float(li.range), tip,
 				{"flicker_hz": float(li.flicker_hz), "flicker_amp": float(li.flicker_amp)})
@@ -1232,6 +1258,18 @@ func _contacts() -> void:
 		add.call(fx.to, fx.surface, fx.on_impact, true)
 	for c: Dictionary in fx.get_meta("burst_contacts", []):
 		add.call(c.at as Vector3, String(c.get("surface", "stone")), c.get("on_hit", Callable()), false)
+	if SolidLink.physics_on() and not fx.draw_only:
+		# EVERY SPELL IS PHYSICAL (spell_physics.md 6, H4): every Breakable in the cone is struck too, by its unblocked share
+		# (target rays), once, summed: cover takes the blast it stops.
+		var B: Variant = load(WallFx.BREAKABLE)
+		for b: Variant in B.all:
+			if is_instance_valid(b) and not b.broken and b.is_inside_tree():
+				var bat: Vector3 = b.global_position + Vector3.UP * Tuning.f("spell_physics.burst_prop_aim_m")
+				var cb := func(e: SpellFx, at: Vector3, nn: Vector3, J: float) -> void: _strike_breakable(b, at, nn, J)
+				var n0 := contacts.size()
+				add.call(bat, "wood" if b.kind == "wood" else "stone", cb, false)
+				if contacts.size() > n0:
+					(contacts.back() as Dictionary)["breakable"] = b
 
 
 func _hits(a: float) -> void:
@@ -1244,6 +1282,13 @@ func _hits(a: float) -> void:
 		var at: Vector3 = c.at
 		var n := basis.z
 		var J := fx.J * float(H.J_k) * (float(dict("burst.spark").size) if is_spark() else 1.0)
+		if SolidLink.physics_on() and not fx.draw_only:
+			# (H4: the share of the blast that reaches what stands there: target rays from the cone's root; cover takes the rest)
+			var share := _share(c)
+			c["share"] = share
+			J *= share
+			if J <= 0.0:
+				continue
 		var m := fx.mult * (float(dict("burst.spark").secondaries) if is_spark() else 1.0)
 		if hits == 0:
 			fx._beat("impact")
@@ -1264,6 +1309,34 @@ func _hits(a: float) -> void:
 		var cb: Callable = c.cb
 		if cb.is_valid():
 			cb.call(fx, at, n, J)
+
+
+## The unblocked share of the cone at a contact (SpellPhysics target rays: a wizard's 7, a Breakable's 3).
+func _share(c: Dictionary) -> float:
+	var caster: Variant = fx.get_meta("caster_fighter") if fx.has_meta("caster_fighter") else null
+	var b: Variant = c.get("breakable")
+	if SolidLink.is_global(b, &"Breakable"):
+		return SolidLink.physics.blast_share_breakable(tip, b, caster)
+	var best: Node = null
+	var bd := Tuning.f("spell_physics.burst_share_near_m")
+	for f: Variant in SolidLink.fighters():
+		if is_same(f, caster) or f.torso == null or not is_instance_valid(f.torso):
+			continue
+		var d: float = f.torso.global_position.distance_to(c.at as Vector3)
+		if d < bd:
+			bd = d
+			best = f
+	if best == null:
+		return 1.0
+	var r: Dictionary = SolidLink.physics.blast_share(tip, best, caster)
+	c["rays"] = r
+	return float(r.share)
+
+
+## A Breakable in the cone: its share of the blast (spell_physics 4.1: summed, ONE struck per cast).
+func _strike_breakable(b: Variant, at: Vector3, _n: Vector3, J: float) -> void:
+	if is_instance_valid(b) and not b.broken:
+		b.struck(at, J, (-basis.z).normalized())
 
 
 func _events(a: float) -> void:
@@ -1299,8 +1372,7 @@ func _decal() -> void:
 ## earth, ice, water). Without it (the headless effect suites: no physics world) the cone keeps its drawn plan and strikes
 ## what stands in it when the front gets there.
 func solid_on() -> bool:
-	var sp := SolidPieces.current
-	return sp != null and is_instance_valid(sp) and sp.is_inside_tree() and school in (dict("burst.solid").schools as Array) and not is_spark()
+	return not fx.draw_only and SolidLink.live() != null and school in (dict("burst.solid").schools as Array) and not is_spark()
 
 
 ## The plan's matter as solid pieces (bible 4.2's paths, data burst.solid): earth's chunks (slammed down on the plan's arc,
@@ -1308,7 +1380,7 @@ func solid_on() -> bool:
 ## easing to the plan's reach, hanging, then falling); water's blobs (the sheet's mass: they splash). The cast's blows
 ## together are capped at the cone's momentum; the pieces share its mass by size.
 func _spawn_pieces() -> void:
-	var sp := SolidPieces.current
+	var sp: Variant = SolidLink.current
 	var S := dict("burst.solid")
 	var cap := fx.J * float(dict("burst.hit").J_k)
 	sp.set_cast_cap(fx.id, cap)
@@ -1318,18 +1390,26 @@ func _spawn_pieces() -> void:
 	match school:
 		"earth":
 			var E := dict("burst.earth")
-			var cv := vox(int(_per_size(E.chunk_vox, P)))
+			var G: Dictionary = S.earth
+			# (finer stones than the drawn plan's blocks (burst.solid.earth.chunk_vox_step): a thrown chunk reads as a rough
+			# stone, never a slab of four big cubes; each flies on its own: its own start along the throw, a turn off the plan's
+			# line, its own speed and its own tumble axis, so they never travel as one grid)
+			var cv := vox(maxi(0, int(_per_size(E.chunk_vox, P)) - int(G.get("chunk_vox_step", 0))))
 			var g := -float(E.gravity)
+			var rc := _rng(fx.id, "chunks")
 			for c: Dictionary in plan.chunks:
-				var d := dir(float(c.th), 0.0)
+				var d := dir(float(c.th) + deg_to_rad(rc.randf_range(-1.0, 1.0) * float(G.get("chunk_yaw_deg", 0.0))), 0.0)
 				var across := Vector3(-d.z, 0.0, d.x).normalized()
 				var cells: Array = c.cells
 				var size := float(maxi(int(cells[0]), maxi(int(cells[1]), int(cells[2])))) * cv
+				var vk := _rr(rc, G.get("chunk_speed_k", [1.0, 1.0]))
+				var aj: Array = G.chunk_axis_jitter
+				var axis := (across * float(c.spin) + d * rc.randf_range(-float(aj[0]), float(aj[0])) + Vector3.UP * rc.randf_range(-float(aj[1]), float(aj[1]))).normalized()
 				specs.append({"mat": "stone_chunk", "size_m": size, "w": pow(size, 2.0) * size, "leading": "flat",
-					"pos": tip, "vel": basis * (d * float(c.vx) + Vector3.UP * float(c.vy)), "basis": basis, "g": g,
-					"skid_v": float(c.sh), "skid_a": float(c.mu), "spin_axis": basis * across * float(c.spin),
-					"spin_every": float(E.rot_step_frames) / FPS, "cubes": chunk_cubes(c, cv, fx.pal)})
-			var G: Dictionary = S.earth
+					"pos": tip + basis * (d * rc.randf_range(0.0, float(G.get("chunk_stagger_m", 0.0))) + Vector3.UP * rc.randf_range(-1.0, 1.0) * float(G.get("chunk_dy_m", 0.0))),
+					"vel": basis * (d * float(c.vx) * vk + Vector3.UP * float(c.vy) * _rr(rc, G.chunk_vy_k)), "basis": basis * Basis(Vector3.UP, rc.randf_range(-1.0, 1.0) * float(G.chunk_turn_rad)), "g": g,
+					"skid_v": float(c.sh), "skid_a": float(c.mu), "spin_axis": basis * axis,
+					"spin_every": float(E.rot_step_frames) / FPS * _rr(rc, G.chunk_spin_k), "cubes": chunk_cubes(c, cv, fx.pal)})
 			var r := _rng(fx.id, "grit")
 			for kind: String in ["pebble", "flake"]:
 				for i in int(_per_size(G[kind + "s"], P)):
@@ -1345,15 +1425,24 @@ func _spawn_pieces() -> void:
 						"g": float(G.g), "cubes": grit_cubes(size, kind == "flake", r.randi(), fx.pal)})
 		"ice":
 			var I := dict("burst.ice")
-			var sv := vox(int(_per_size(I.shard_vox, P)))
+			var SI: Dictionary = S.get("ice", {})
+			# (solid shards are drawn in finer voxels and shorter than the plan's (burst.solid.ice): a spike of 0.15 to 0.3 m,
+			# never a half-metre plank across his chest)
+			var sv := vox(maxi(0, int(_per_size(I.shard_vox, P)) - int(SI.get("vox_step", 0))))
 			var hv := int(_per_size(I.half_vox, P))
+			var lk := float(SI.get("len_k", 1.0))
+			# (the shards ease out to the plan's reach and hang there; with a wizard in the cone none of them reaches on
+			# past him further than burst.solid.ice.reach_past_m: one that misses him stops and drops beside him, never
+			# lands behind his back where, seen from the side, it reads as gone through him)
+			var cap_d := _reach_cap(float(SI.get("reach_past_m", INF)), float(SI.get("side_rad", 0.0)))
 			for sh: Dictionary in plan.shards:
 				var d := dir(float(sh.th), float(sh.ph))
-				var length := 2.0 * float(hv) * sv * float(I.aspect) * float(sh.len_k)
-				var v0 := 2.0 * float(sh.D) / T
+				var length := 2.0 * float(hv) * sv * float(I.aspect) * float(sh.len_k) * lk
+				var dd := minf(float(sh.D), cap_d)
+				var v0 := 2.0 * dd / T
 				specs.append({"mat": "ice_shard", "size_m": length, "thick_m": float(hv) * sv, "w": length * pow(2.0 * float(hv) * sv, 2.0), "leading": "point",
-					"pos": tip, "vel": basis * d * v0, "basis": basis * SpellFx._basis_fwd(d), "drag": v0 / float(sh.D),
-					"g_after": float(sh.drop) / FPS, "g": -float(I.gravity), "cubes": shard_cubes(hv, sv, float(sh.len_k), 0.0, fx.pal)})
+					"pos": tip, "vel": basis * d * v0, "basis": basis * SpellFx._basis_fwd(d), "drag": v0 / dd,
+					"g_after": minf(float(sh.drop) / FPS, T + float(SI.get("hang_s", INF))), "g": -float(I.gravity), "cubes": shard_cubes(hv, sv, float(sh.len_k) * lk, 0.0, fx.pal)})
 		"water":
 			var W := dict("burst.water")
 			var B: Dictionary = S.water
@@ -1377,11 +1466,15 @@ func _spawn_pieces() -> void:
 		else:
 			wsum += float(o.w)
 	left = maxf(left, mass * float(S.min_share))
-	var caster: Fighter = null
+	var caster: Variant = null
 	var cw: Variant = fx.get_meta("caster_fighter") if fx.has_meta("caster_fighter") else null
-	if cw is Fighter:
+	if SolidLink.is_fighter(cw):
 		caster = cw
 	for o: Dictionary in specs:
+		if String(o.mat) != "stone_chunk":
+			o["vel"] = _true_aim(o.pos, o.vel, caster)
+			if o.has("basis") and String(o.mat) == "ice_shard":
+				o["basis"] = SpellFx._basis_fwd(o.vel)
 		o["mass_kg"] = float(o.kg) if o.has("kg") else left * float(o.w) / maxf(wsum, 1e-6)
 		o["school"] = school
 		o["form"] = "burst"
@@ -1392,15 +1485,70 @@ func _spawn_pieces() -> void:
 		pieces.append(sp.spawn(o))
 
 
+## How far along the cone a piece may reach: the nearest wizard in the cone (within `side_rad` past its edge; not the
+## caster) plus `past` (m); INF with none.
+func _reach_cap(past: float, side_rad: float) -> float:
+	if past == INF:
+		return INF
+	var inv := basis.inverse()
+	var best := INF
+	var cw: Variant = fx.get_meta("caster_fighter") if fx.has_meta("caster_fighter") else null
+	for f: Node in SolidLink.fighters():
+		var torso: Node3D = f.get("torso")
+		if f == cw or torso == null or not is_instance_valid(torso):
+			continue
+		var q := inv * (torso.global_position - tip)
+		var along := -q.z
+		if along > 0.0 and absf(atan2(q.x, along)) < float(P.half) + side_rad:
+			best = minf(best, along + past)
+	return best
+
+
+## A piece that would pass a wizard by a hair (burst.solid.near_miss: closer to his middle line than near_m, but not
+## within hit_m of it) is turned onto him: from where the caster stands a stone that brushes past his silhouette reads as
+## going through him, so it either strikes him or clearly misses. The rest keep their line.
+func _true_aim(at: Vector3, vel: Vector3, caster: Variant) -> Vector3:
+	var NM: Dictionary = dict("burst.solid").get("near_miss", {})
+	if NM.is_empty() or vel.length() < float(NM.min_mps):
+		return vel
+	var d := vel.normalized()
+	for f: Node in SolidLink.fighters():
+		var torso: Node3D = f.get("torso")
+		if f == caster or torso == null or not is_instance_valid(torso):
+			continue
+		var c := torso.global_position
+		var head: Node3D = f.get("head")
+		var top: float = head.global_position.y + float(NM.top_m) if head != null and is_instance_valid(head) else c.y + float(NM.mid_top_m)
+		# (his middle line, a vertical segment from the floor to the top of his head)
+		var a := Vector3(c.x, fx.director.floor_y + float(NM.floor_m), c.z)
+		var b := Vector3(c.x, top, c.z)
+		var along := (Vector3(c.x, at.y, c.z) - at).dot(d)
+		if along <= 0.0:
+			continue
+		var q := at + d * along
+		var y := clampf(q.y, a.y, b.y)
+		var axis_pt := Vector3(c.x, y, c.z)
+		var miss := Vector3(q.x - axis_pt.x, 0.0, q.z - axis_pt.z).length()
+		if q.y < a.y or q.y > b.y + float(NM.near_m):
+			continue   # (over his hat by a hair is a near miss too: it strikes the hat or his head)
+		if miss > float(NM.hit_m) and miss < float(NM.near_m):
+			var side := Vector3(q.x - axis_pt.x, 0.0, q.z - axis_pt.z).normalized()
+			var aim := axis_pt + side * float(NM.hit_m) * 0.5
+			return (aim - at).normalized() * vel.length()
+	return vel
+
+
 ## A piece of this cast met something: the first piece on a body is the cone's impact (its beat, the hitstop by the cone's
 ## momentum, the victim's kick, the sound, the school's body burst at that point); the first landings of chunks and shards
 ## on the floor raise the plan's dust and shatter puffs (burst.<school>.land_dust_max / shatter_max).
-func _on_piece(p: SolidPieces.Piece, info: Dictionary) -> void:
+func _on_piece(p: Variant, info: Dictionary) -> void:
 	if fx == null or not is_instance_valid(fx) or fx.done:
 		return
 	var at: Vector3 = info.at
 	var n: Vector3 = info.normal
 	var m := fx.mult
+	if String(info.kind) == "splash":
+		_splash_fx(p, info)
 	if bool(info.body) and bool(info.first):
 		var H := dict("burst.hit")
 		if hits == 0:
@@ -1414,7 +1562,12 @@ func _on_piece(p: SolidPieces.Piece, info: Dictionary) -> void:
 			fx._cue("impact", at)
 			if fx.director.cues.cues.has("impact_body"):
 				fx._cue("impact_body", at)
+			var n0 := fx.parts.size()
 			fx._spawn(school + ".body", "burst_body", at, n, m * float(H.spawn_k), "")
+			if info.get("part") is Node3D:   # (a VoxelPart, untyped: SolidLink)
+				# (what the matter throws off him rides the part it struck: never left hanging where he stood)
+				for qi in range(n0, fx.parts.size()):
+					fx.ride((fx.parts[qi] as Dictionary).node, info.part)
 		hits += 1
 		return
 	if bool(info.floor) and bool(info.first):
@@ -1430,20 +1583,73 @@ func _on_piece(p: SolidPieces.Piece, info: Dictionary) -> void:
 			fx._spawn_spec(FxRecipes.to_spec(raw, m, fx.pal, school, fx.desat), "burst_" + kind, at, Vector3.UP, "", sub)
 
 
+## Solid water: the drawn sheet stops burst.solid.water.sheet_gap_m short of the first wizard in the cone (past that
+## the water is the solid blobs, which break on him into drops), so no rigid sheet ever floats at his chest.
+func _sheet_max() -> float:
+	var B: Dictionary = (dict("burst.solid").water as Dictionary)
+	var inv := basis.inverse()
+	var best := INF
+	for f: Node in SolidLink.fighters():
+		var cw: Variant = fx.get_meta("caster_fighter") if fx.has_meta("caster_fighter") else null
+		var torso: Node3D = f.get("torso")
+		if f == cw or torso == null or not is_instance_valid(torso):
+			continue
+		var q := inv * (torso.global_position - tip)
+		var along := -q.z
+		if along > 0.0 and absf(atan2(q.x, along)) < float(P.half) + float(B.sheet_side_rad):
+			best = minf(best, along - float(B.sheet_gap_m))
+	return maxf(best, float(P.v) * 2.0) if best < INF else INF
+
+
+## A water blob broke on what it met: it never passes, it bursts into drops thrown out along the surface it struck
+## (burst.solid.water.spray: the school's body recipe, a share of it per blob, its seed the blob's own), and on a body the
+## robe goes dark and glossy round the contact (the wound overlay's wet mode, once per part) and drips run off the part
+## for a while (water's tail recipe riding the part, burst.solid.water.drip_s).
+var _wet_parts := {}
+
+
+func _splash_fx(p: Variant, info: Dictionary) -> void:
+	var B: Dictionary = (dict("burst.solid").water as Dictionary)
+	var at: Vector3 = info.at
+	var n: Vector3 = info.normal
+	var body := bool(info.body)
+	var k := float(B.spray_body_k if body else B.spray_floor_k) * fx.mult
+	var sub: int = 4000 + int(p.id)
+	for sp: Dictionary in FxRecipes.specs("water.body", k, fx.pal, "water", fx.desat):
+		var e := fx._spawn_spec(sp, "burst_splash", at + n * float(B.spray_off_m), (n + Vector3.UP * float(B.spray_up_k)).normalized(), "", sub)
+		sub += 1
+		if e != null and body:
+			fx.ride(e, info.part)
+	if not body:
+		return
+	var part: Node3D = info.part   # (a VoxelPart, untyped: SolidLink)
+	if part == null or not is_instance_valid(part) or _wet_parts.has(part.get_instance_id()):
+		return
+	_wet_parts[part.get_instance_id()] = true
+	fx.director.body_hit(fx, part, at, n)
+	for sp: Dictionary in FxRecipes.specs("water.tail", float(B.drip_k) * fx.mult, fx.pal, "water", fx.desat):
+		sp["emit_s"] = float(B.drip_s)
+		var e := fx._spawn_spec(sp, "burst_drip", at - n * float(B.drip_off_m), Vector3.DOWN, "", 5000 + p.id)
+		if e != null:
+			fx.ride(e, part)
+
+
 ## The cone's drawn matter (the water sheet, its drops and crowns) ends at the first body in its way: nothing drawn goes on
 ## past a wizard (cone-local cubes behind a body's front, within his width and height, are left out). Every frame: he moves.
 func cut_at_bodies(cubes: Array) -> Array:
 	var S := dict("burst.solid")
 	var inv := basis.inverse()
 	var blocks := []
-	for f: Fighter in SolidPieces.fighters():
-		if f.torso == null or not is_instance_valid(f.torso):
+	for f: Variant in SolidLink.fighters():
+		var torso: Node3D = f.torso
+		if torso == null or not is_instance_valid(torso):
 			continue
-		var q := inv * (f.torso.global_position - tip)
+		var head: Node3D = f.head
+		var q: Vector3 = inv * (torso.global_position - tip)
 		var along := -q.z
 		if along <= 0.0:
 			continue
-		var top := (f.head.global_position.y if f.head != null and is_instance_valid(f.head) else f.torso.global_position.y) + float(S.head_up_m) - tip.y
+		var top: float = (head.global_position.y if head != null and is_instance_valid(head) else torso.global_position.y) + float(S.head_up_m) - tip.y
 		blocks.append({"d": along - float(S.body_front_m), "th": atan2(q.x, along), "w": atan(float(S.body_half_m) / along), "top": top})
 	if blocks.is_empty():
 		return cubes
@@ -1496,7 +1702,10 @@ func _draw_shape(_age: float) -> bool:
 
 
 func _draw_fan(age: float) -> bool:
-	fan.set_cubes(fan_cubes(school, _a(), P, plan, fx.pal))
+	var fc := fan_cubes(school, _a(), P, plan, fx.pal)
+	if solid:
+		fc = cut_at_bodies(fc)   # (the floor's frost and cracks end at his feet: nothing creeps on out behind him)
+	fan.set_cubes(fc)
 	fan.set_fade(1.0, fx.dim)
 	return age < float((dict("burst." + school).fan as Dictionary).life_s)
 

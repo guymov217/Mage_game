@@ -18,6 +18,7 @@
   "leech_drain": {"value": 3.0, "doc": "הבסטיארי הקסום: עלוקת מאנה"},
   "leech_penalty": {"value": 0.2, "doc": "הבסטיארי הקסום: עלוקת מאנה"},
   "leech_leap": {"value": 0.55, "doc": "הבסטיארי הקסום: עלוקת מאנה", "impl": true},
+  "leech_approach_mult": {"value": 2.5, "doc": "הבסטיארי הקסום: עלוקת מאנה (a loose leech closes on the wand arm this many times its drift speed)", "impl": true},
   "leech_latch_radius": {"value": 0.65, "doc": "הבסטיארי הקסום: עלוקת מאנה", "impl": true},
   "toad_capacity": {"value": 3, "doc": "הבסטיארי הקסום: קרפדת אלכימיה"},
   "toad_window": {"value": 6.0, "doc": "הבסטיארי הקסום: קרפדת אלכימיה", "impl": true},

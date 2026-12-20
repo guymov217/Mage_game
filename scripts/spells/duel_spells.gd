@@ -1,0 +1,190 @@
+class_name DuelSpells
+extends Node
+## The duel's executor (docs/style/spell_look_audit.md section 5 step 1): every cast the Caster releases in a duel is played
+## through the ONE presentation path (SpellPresenter) as the physical spell itself (draw_only off: docs/tech/spell_physics.md):
+##   Bolt   SpellFx's live SolidPieces / EnergyBody piece (SpellPhysics.bolt): it meets the first thing in its way, the law
+##          pushes and strikes there, and the school's impact plays at that contact. Copies fan by spec.spread_deg.
+##   Burst  BurstFx's cone: what stands in it is struck by its unblocked share (SpellPhysics.blast_share); a foe in the cone
+##          takes the area blow (HitQueue.push_area: Knockback.on_blast throws him from the cone's root).
+##   Beam   BeamFx: its contact is SpellPhysics.beam_contact (cover stops it), every tick one window of the flux through
+##          SpellPhysics.beam_window (one blow on a wizard, Breakables summed, props pushed).
+##   Wall   WallFx: the curtains of fire, water, air and telekinesis are SpellPhysics media; earth and ice its Breakables.
+##   Nova   NovaFx's wave from the caster's feet: the foes in its radius take the area blow when the front reaches them.
+##   Rune   RuneTrap carves the mechanic (data/runes.json), RuneFx is its look (RuneTrap.attach_fx; the floor sigil is
+##          vfx/rune-sigils', the mechanics combat/runes').
+##   Raise, Imbue, Mark, Tether, Orbit: SpellPresenter.form_hooks (TODO(new-forms VFX work)).
+## Attached by the duel's entry points (main.gd, AcademySession), never by Courtyard.open itself: the trials have their own
+## executor (CreatureSpells), and the gate's courtyard tests cast nothing through it unless they attach it. The stage is
+## any duel stage that lists its `wizards` (the Courtyard; a probe's stage, tests/spell_look_wired_film.gd); its `casting`
+## (a Caster), when it has one, is connected.
+
+static var current: DuelSpells
+
+var court: Node3D                    # the duel stage: its `wizards` (Wizard), its `casting` (Caster) if any
+var casts := 0                       # casts executed (tests)
+
+
+static func attach(c: Node3D) -> DuelSpells:
+	var x := DuelSpells.new()
+	x.name = "DuelSpells"
+	x.court = c
+	c.add_child(x)
+	var cs: Variant = c.get("casting")
+	if cs is Caster and not (cs as Caster).cast.is_connected(x.execute):
+		(cs as Caster).cast.connect(x.execute)
+	return x
+
+
+func _enter_tree() -> void:
+	current = self
+
+
+func _exit_tree() -> void:
+	if current == self:
+		current = null
+
+
+## The wizards `w` fights (their Fighters, alive).
+func foes_of(w: Wizard) -> Array:
+	var out := []
+	if court == null:
+		return out
+	for o: Wizard in (court.get("wizards") as Array):
+		if o != w and is_instance_valid(o) and o.f != null and is_instance_valid(o.f) and o.f.torso != null:
+			out.append(o.f)
+	return out
+
+
+## One cast, as it left the wand. Returns the effect played (the first copy's), or null.
+func execute(ev: CastEvent) -> SpellFx:
+	if ev == null or ev.spec == null or court == null or not is_instance_valid(court):
+		return null
+	var s := ev.spec
+	var d := SpellPresenter.director(court)
+	if d == null:
+		return null
+	d.floor_y = 0.0
+	casts += 1
+	var me: Fighter = ev.caster.f if ev.caster != null else null
+	var player := ev.slot == 0
+	var base := {"caster_fighter": me, "view": "caster" if player else "", "threat": not player}
+	if s.backfire:
+		# (the school blows up at the wand: SpellFx's backfire variant, bible 3.3; its cost is the Caster's, CastEvent)
+		base["draw_only"] = true
+		var b := SpellPresenter.play(d, "bolt", SpellPresenter.opts_of(s, ev.tip, ev.tip + ev.aim_dir, base))
+		if b != null:
+			b.strike(ev.tip, -ev.aim_dir, "none")
+		return b
+	match s.form:
+		"bolt":
+			var first: SpellFx = null
+			var dist := maxf(ev.tip.distance_to(ev.lock_point), 1.0)
+			for i in maxi(1, s.copies):
+				var off := s.spread_deg * (float(i) - (maxi(1, s.copies) - 1) * 0.5)
+				var aim := ev.aim_dir.rotated(Vector3.UP, deg_to_rad(off)).normalized()
+				var fx := SpellPresenter.play(d, "bolt", SpellPresenter.opts_of(s, ev.tip, ev.tip + aim * dist, base))
+				if first == null:
+					first = fx
+			return first
+		"burst":
+			var o := SpellPresenter.opts_of(s, ev.tip, ev.lock_point, base)
+			var cs := []
+			for f: Fighter in foes_of(ev.caster):
+				var foe: Fighter = f
+				var hit := func(_fx: SpellFx, at: Vector3, n: Vector3, J: float) -> void: _area(ev, foe, ev.tip, at, -n, J, s.radius_m)
+				cs.append({"at": foe.torso.global_position, "surface": "body", "on_hit": hit})
+			o["contacts"] = cs
+			return SpellPresenter.play(d, "burst", o)
+		"beam":
+			var acc := {}
+			var last := {}
+			var flux := float(Grammar.extras(s).get("flux", Grammar.extras(s).get("momentum", 0.0)))
+			var speed := _speed(s)
+			var lock := ev.lock_point
+			var aim_fn := func(_t: float) -> Vector3: return lock
+			var contact_fn := func(origin: Vector3, dir: Vector3, max_m: float) -> Dictionary:
+				var c := SpellPhysics.beam_contact(origin, origin + dir * max_m, me)
+				last.clear()
+				if c.is_empty():
+					return {"hit": false, "point": origin + dir * max_m, "normal": -dir, "surface": "none", "collider": null}
+				last.merge(c)
+				return {"hit": true, "point": c.at, "normal": c.n, "surface": SpellPresenter.surface_of(c.collider), "collider": c.collider}
+			var tick := func(fx: SpellFx, _at: Vector3, _n: Vector3, _J: float) -> void:
+				if not last.is_empty():
+					SpellPhysics.beam_window(fx.id, s.subject, flux, SpellContact.t("beam_agg_s"), speed, last, acc, false)
+			var o := SpellPresenter.opts_of(s, ev.tip, ev.lock_point, base)
+			o.merge({"hold_s": s.duration_s, "aim_fn": aim_fn, "contact_fn": contact_fn, "on_impact": tick})
+			return SpellPresenter.play(d, "beam", o)
+		"wall":
+			var at := Vector3(ev.lock_point.x, 0.0, ev.lock_point.z)
+			var o := SpellPresenter.opts_of(s, ev.tip, at, base)
+			o["meta"] = {"wall_hold_s": s.duration_s, "wall_preview": false}
+			return SpellPresenter.play(d, "wall", o)
+		"nova":
+			var feet := Vector3(me.torso.global_position.x, 0.0, me.torso.global_position.z) if me != null else Vector3(ev.tip.x, 0.0, ev.tip.z)
+			var reach := VfxData.f("vfx.play.body_radius_m")
+			var tg := []
+			var by := {}
+			for f: Fighter in foes_of(ev.caster):
+				var p := f.torso.global_position
+				if Vector2(p.x - feet.x, p.z - feet.z).length() <= s.radius_m + reach:
+					var nm := String(f.name)
+					by[nm] = f
+					tg.append({"name": nm, "pos": Vector3(p.x, 0.0, p.z), "radius": reach, "surface": "body"})
+			var centre := feet
+			var on_hit := func(_fx: SpellFx, tgt: Dictionary, at: Vector3, n: Vector3, J: float) -> void:
+				var foe: Fighter = by.get(String(tgt.name))
+				if foe != null and is_instance_valid(foe):
+					_area(ev, foe, centre, at, -n, J, s.radius_m)
+			var o := SpellPresenter.opts_of(s, ev.tip, ev.tip + ev.aim_dir, base)
+			o.merge({"origin": feet, "targets": tg, "on_hit": on_hit})
+			return SpellPresenter.play(d, "nova", o)
+		"rune":
+			var at := Vector3(ev.lock_point.x, 0.0, ev.lock_point.z)
+			var o := SpellPresenter.opts_of(s, ev.tip, at, base)
+			o["surface"] = "stone"
+			o["meta"] = {"rune_auto": false, "rune_wait_s": s.duration_s, "rune_preview": false}
+			var fx := SpellPresenter.play(d, "rune", o)
+			var aim := ev.aim_dir
+			aim.y = 0.0
+			var trap: RuneTrap = null
+			if not RuneTrap.row_of(s.subject).is_empty():   # (a school with no rune of its own in data/runes.json: the look only)
+				trap = RuneTrap.carve(court, s.subject, at, s.size_class, s.power, me, aim, s.perfect)
+			if trap != null and fx != null:
+				trap.attach_fx(fx)
+			return fx
+	# (raise, imbue, mark, tether, orbit: TODO(new-forms VFX work) through SpellPresenter.form_hooks; their mechanics are
+	# their own branches')
+	var o := SpellPresenter.opts_of(s, ev.tip, ev.lock_point, base)
+	o.merge({"wizard": ev.caster, "hold_s": s.duration_s})
+	return SpellPresenter.play(d, s.form, o)
+
+
+## An area blow (Burst, Nova) on `foe` at `at`, its centre `centre`: HitQueue.push_area (Knockback.on_blast throws him from
+## the centre; every part in the radius takes its share).
+func _area(ev: CastEvent, foe: Fighter, centre: Vector3, at: Vector3, dir: Vector3, J: float, radius: float) -> void:
+	var hq := HitQueue.current
+	if hq == null or not is_instance_valid(hq) or J <= 0.0 or not is_instance_valid(foe):
+		return
+	var s := ev.spec
+	var h := HitEvent.new()
+	h.caster_id = ev.slot
+	h.spell_name = s.name
+	h.school = s.subject
+	h.kind = s.damage_kind
+	h.point = centre
+	h.normal = -dir.normalized() if dir.length() > 1e-6 else Vector3.UP
+	var v := _speed(s)
+	h.velocity = (at - centre).normalized() * v if (at - centre).length() > 1e-6 else dir.normalized() * v
+	h.mass_kg = J / v
+	h.radius_m = maxf(radius, centre.distance_to(at) + VfxData.f("vfx.play.body_radius_m"))
+	h.heat = s.heat
+	h.wet = s.wet
+	h.charge_e = s.charge_e
+	h.time = ev.time
+	hq.push_area(h, foe)
+
+
+## The speed a blow's momentum is carried at (a medium Bolt's, the grammar's v_ref).
+static func _speed(s: SpellSpec) -> float:
+	return s.speed_mps if s.speed_mps > 0.0 else float(Tuning.arr("spell.bolt_speed_mps")[1])

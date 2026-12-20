@@ -7,7 +7,28 @@ extends SceneTree
 const ROOTS := ["res://tests/casting", "res://tests/data", "res://tests/destruction"]
 
 
+## Counts script compile / parse errors while the suites load (integration fix round 1: a suite whose dependencies failed to
+## compile still ran its methods and the run said "0 failed"). Any such error fails the run.
+class CompileWatch:
+	extends Logger
+	var errors: Array[String] = []
+	var _m := Mutex.new()
+
+	func _log_error(_function: String, file: String, line: int, code: String, rationale: String, _editor_notify: bool,
+			_error_type: int, _script_backtraces: Array[ScriptBacktrace]) -> void:
+		var text := code + " " + rationale
+		if text.contains("Compile Error") or text.contains("Parse Error") or text.contains("Compilation failed"):
+			_m.lock()
+			errors.append("%s:%d %s" % [file, line, text.strip_edges()])
+			_m.unlock()
+
+	func _log_message(_message: String, _error: bool) -> void:
+		pass
+
+
 func _init() -> void:
+	var watch := CompileWatch.new()
+	OS.add_logger(watch)
 	var filt := ""
 	var args := OS.get_cmdline_user_args()
 	if args.size() > 0:
@@ -49,7 +70,13 @@ func _init() -> void:
 					print("       - ", f)
 		for line in suite.report_lines:
 			print("  | ", line)
-	print("%d tests, %d failed (%d ms)" % [total, failed, Time.get_ticks_msec() - t0])
+	OS.remove_logger(watch)
+	for e in watch.errors:
+		print("  COMPILE ERROR ", e)
+	if not watch.errors.is_empty():
+		failed += 1   # (a script that failed to compile: the run fails, whatever its suites said)
+	print("%d tests, %d failed (%d ms)%s" % [total, failed, Time.get_ticks_msec() - t0,
+		"; %d compile errors" % watch.errors.size() if not watch.errors.is_empty() else ""])
 	quit(1 if failed > 0 or total == 0 else 0)
 
 

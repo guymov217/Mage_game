@@ -207,11 +207,14 @@ func touch_notes() -> Array:
 
 func _enter_tree() -> void:
 	current = self
+	SolidLink.combat = self   # (the spell effects' view of the fighters: SolidLink.fighters)
 	process_physics_priority = -100
 
 func _exit_tree() -> void:
 	if current == self:
 		current = null
+	if SolidLink.combat == self:
+		SolidLink.combat = null
 
 ## Pressed on by someone else's weapon this step, or by a giant's body or a beast's, a man is told of it
 ## (Fighter._no_fling caps what that adds to his speed: a man's shins caught in a giant's striding legs

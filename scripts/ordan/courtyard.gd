@@ -27,6 +27,7 @@ var knock: Knockback             # every hit pushes, blasts throw; thrown wizard
 var solid: SolidPieces           # spell matter is solid: its pieces swept, lodged, dropped (docs/DESIGN.md "חומר של קסם הוא מוצק")
 var rules: RoundRules            # a round's end by the body: a head off (decap), both hands off, death (RoundRules)
 var cloth: ClothLayer             # the clothes as their own breakable layer (docs/tech/clothes.md)
+var physics: SpellPhysics       # every spell is physical: energy bodies, the Ward contact, spells meeting (docs/tech/spell_physics.md)
 var training := false            # (phase 3) the training variant: a wooden practice screen stands in the yard (never ranked)
 var screens: Array = []          # (phase 3) Breakable wooden screens (the training variant's, or put by tests and probes)
 var fountain: Node3D              # the water's holder at the middle (the basin itself is masonry: the "fountain" element)
@@ -91,8 +92,10 @@ func build(headless_: bool) -> void:
 	hits = HitQueue.attach(self)
 	knock = Knockback.attach(self)
 	solid = SolidPieces.attach(self)
+	physics = SpellPhysics.attach(self)   # (EVERY SPELL IS PHYSICAL: the law's scene side, docs/tech/spell_physics.md)
 	if not headless:
 		SolidDraw.attach(self, solid)
+		SprayDraw.attach(self)
 	rules = RoundRules.attach(self)
 	cloth = ClothLayer.attach(self)
 	Fx.lit_dust = true   # (Ordan's dust is shaded, never glowing: spell_vfx_bible 2.1)

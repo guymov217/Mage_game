@@ -132,3 +132,14 @@ test_ordan_bisect
 # (end of duel C)
 # duel D (the bot): its suites below
 # (end of duel D)
+# Every spell is physical (docs/tech/spell_physics.md)
+test_spell_through
+test_spell_cover
+test_spell_empty
+test_spell_knock
+test_spell_vs_spell
+test_spell_ward
+test_air_tk_distinct
+test_spell_wall
+# The VFX toolkit in play (docs/style/spell_look_audit.md 5.1: SpellPresenter, DuelSpells)
+test_spell_look_wired

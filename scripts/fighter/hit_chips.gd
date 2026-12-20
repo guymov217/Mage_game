@@ -116,7 +116,7 @@ static func after(f: Fighter, part: VoxelPart, h: Dictionary, res: Dictionary) -
 		return
 	var t0 := Time.get_ticks_usec()
 	var dir_w: Vector3 = (h.dir as Vector3).normalized() if (h.dir as Vector3).length() > 0.001 else Vector3.DOWN
-	rescue(res, dir_w)
+	rescue(res, dir_w, _style_of(info))
 	_take(f, part, h, res, dir_w)
 	finish(res, int(info.get("made0", Chunk.made)))
 	_dim(f)
@@ -150,7 +150,7 @@ static func _take(f: Fighter, part: VoxelPart, h: Dictionary, res: Dictionary, d
 	var entry: Variant = _entry(part, lp, ld)
 	var at: Vector3 = entry[0] if entry != null else lp
 	var exit: Vector3 = entry[1] if entry != null else lp
-	res["chip"] = {"shape": shape, "target": n, "took": 0, "at": part.global_transform * at}
+	res["chip"] = {"shape": shape, "target": n, "took": 0, "at": part.global_transform * at, "style": _style_of(info)}
 	var lps := part.local_positions()
 	var have := 0
 	var near := Tuning.f("chip.near_m")
@@ -202,6 +202,11 @@ static func _chips(f: Fighter, part: VoxelPart, h: Dictionary, at: Vector3, exit
 		skip[i] = true
 	var groups := []   # [[indices], outward local]
 	var k := _piece_count(dmg, main.size(), sp)
+	# (A styled blow (a rune's own way of taking voxels, RuneTrap._vox_style, written on the chip block by SpellHits.apply) cuts
+	# its chips itself: one group here, Chunk._spawn_styled cuts it into runs of at most its piece_max, tinted and flung its way.)
+	var st := _style_of(h.get("chip", {}) as Dictionary)
+	if int(st.get("piece_max", 0)) > 0:
+		k = 1
 	groups.append_array(_split(part, main, mini(k, Tuning.i("chip.pieces_max") - 1 if shape == "pit" else Tuning.i("chip.pieces_max")), -ld))
 	if shape == "pit" and exit.distance_to(at) > 2.0 * vfs and room - main.size() > 0:
 		var back := _pick(part, exit, -ld, la, mini(room - main.size(), maxi(1, roundi(float(want) * Tuning.f("chip.pit_exit_share")))), layers, max_a, bone_ok, sp, rng, skip)
@@ -228,8 +233,10 @@ static func _chips(f: Fighter, part: VoxelPart, h: Dictionary, at: Vector3, exit
 				gi.append(int(i))
 		if gv.is_empty():
 			continue
+		Chunk.style = st.duplicate()   # (a styled blow's chips fall its way: SpellHits.apply, RuneTrap._vox_style)
 		var piece: Chunk = Chunk.spawn(part, gv, dir_w)
-		if piece != null:
+		Chunk.style = {}
+		if piece != null and st.is_empty():   # (a styled blow's pieces keep the fling its own way gave them)
 			var out_w := (basis * (g[1] as Vector3)).normalized()
 			piece.linear_velocity = part.velocity_at(piece.global_position) + out_w * float(sp.get("out", 1.8)) + dir_w * float(sp.get("blow", 0.5)) + Vector3(0, float(sp.get("up", 0.4)), 0)
 			var hang := float(sp.get("hang", 0.0))
@@ -581,6 +588,12 @@ static func _mark(part: VoxelPart, gone: Array, sp: Dictionary) -> void:
 ## The puff where it struck: dust in the school's colour at chip.dust_energy (Guy: glowing-dust mode colours wound dust by the
 ## school, 40% energy; warm white with no school), chip.dust_n [light, heavy] grains by the damage; fire's char smokes too.
 ## Drawing only (none in a game with no screen).
+## Who draws the impact dust instead of Fx's soft puff: Callable(at: Vector3, normal: Vector3, n: int, tint: Color, school: String)
+## (VfxDirector sets it while it is in the scene). Empty: Fx's puff. It is kept on SolidLink.dust_hook, the effects' door with
+## no compile-time tie: a VfxDirector writing HitChips.dust_hook pulled HitChips' chain (VoxelPart, Fighter, the autoloads)
+## into the pure effect suites' compile (integration fix round 1).
+
+
 static func _dust(part: VoxelPart, at_w: Vector3, dir_w: Vector3, dmg: float, school: String, sp: Dictionary) -> void:
 	if Fx.current == null or Fx.current.headless or not part.is_inside_tree():
 		return
@@ -591,6 +604,12 @@ static func _dust(part: VoxelPart, at_w: Vector3, dir_w: Vector3, dmg: float, sc
 	var e := Tuning.f("chip.dust_energy")
 	var tint := Color(lerpf(0.5, col.r, e), lerpf(0.5, col.g, e), lerpf(0.5, col.b, e), Tuning.f("chip.dust_alpha"))
 	var normal := (-dir_w + Vector3.UP * 0.3).normalized()
+	var dust_hook := SolidLink.dust_hook
+	if dust_hook.is_valid():
+		# (a scene with the spell VFX toolkit draws the dust in its own crisp voxels: the bible's dust is shaded cubes, never
+		# a soft blob over the body)
+		dust_hook.call(at_w, normal, n, tint, school)
+		return
 	# (Only the puff: Fx's dust flings sand-coloured grains under it, which on a body read as bright cream chunks of it - the
 	# wound's real pieces are the chips' own Chunks.)
 	for ps in Fx.current.make_burst("dust", at_w, n, normal, Tuning.f("chip.dust_speed"), tint):
@@ -653,7 +672,7 @@ static func _loose(f: Fighter, part: VoxelPart, res: Dictionary, dir_w: Vector3)
 
 
 ## After the blow: a lump Wrecksmith let go without a piece (break_loose's two voxels or fewer) falls as one.
-static func rescue(res: Dictionary, dir_w: Vector3) -> int:
+static func rescue(res: Dictionary, dir_w: Vector3, style: Dictionary = {}) -> int:
 	var n := 0
 	if not on:
 		return n
@@ -663,10 +682,19 @@ static func rescue(res: Dictionary, dir_w: Vector3) -> int:
 		var part = r.part
 		if not is_instance_valid(part) or not (part is VoxelPart) or (part as VoxelPart).freeze:
 			continue
-		if Chunk.spawn(part, r.voxels, dir_w) != null:
+		Chunk.style = style.duplicate()
+		var made := Chunk.spawn(part, r.voxels, dir_w) != null
+		Chunk.style = {}
+		if made:
 			r.chunk = true
 			n += 1
 	return n
+
+
+## The style a blow's own pieces fall in (SpellHits.apply writes it on the chip block: a rune's piece_max, tint and fling,
+## RuneTrap._vox_style), for Chunk.style; empty for an unstyled blow (the shape's own pieces).
+static func _style_of(info: Dictionary) -> Dictionary:
+	return (info.get("style", {}) as Dictionary).duplicate()
 
 
 ## After the blow: every piece the blow knocked off this time (Chunk.made from `made0`: the chips, the blow's own wound, what it
@@ -686,6 +714,11 @@ static func finish(res: Dictionary, made0: int) -> int:
 	if tint.a <= 0.0 or pk <= 0.0:
 		tint = _tint(String(Tuning.value("chip.piece_dark")))
 		pk = Tuning.f("chip.piece_dark_k")
+	var st: Dictionary = ci.get("style", {})
+	if not st.is_empty() and (pk <= 0.0 or (st.get("tint", Color(0, 0, 0, 0)) as Color).a > 0.0 or not (sp.has("piece") or sp.has("piece_k"))):
+		# (a styled blow's pieces keep the colour its own way gave them (Chunk._spawn_styled: a fire rune's char, an ice rune's
+		# rime, a water rune's untinted spray): the shape's colour is not mixed over the blow's own)
+		pk = 0.0
 	var kind := int(sp.get("piece_kind", -1))
 	# (What it took, as the result tells it, in the colour its pieces are drawn in.)
 	for r: Dictionary in res.get("removed", []):
