@@ -36,6 +36,8 @@ var session: Node
 var hub: AcademyHub
 var first_run := false
 var headless := true
+## The seeds of Randomise from the count alone, as headless (a film drawn in windows gets the same looks in each).
+var fixed_seeds := false
 var look := {}
 var opened_with := {}
 var undo_stack: Array = []
@@ -189,7 +191,7 @@ func step(key: String, d: int) -> void:
 func randomise() -> void:
 	_push_undo()
 	_rand_n += 1
-	var seed_ := hash([Time.get_ticks_usec(), _rand_n]) if not headless else 7919 * _rand_n + hash(String(look.name))
+	var seed_ := hash([Time.get_ticks_usec(), _rand_n]) if not (headless or fixed_seeds) else 7919 * _rand_n + hash(String(look.name))
 	# (a name the player typed is kept; a generated one is drawn anew with the rest of him)
 	var keep := String(look.name) if (name_typed or not LookData.generated_name(String(look.name))) else ""
 	look = LookData.random(seed_, keep)

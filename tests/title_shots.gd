@@ -17,6 +17,15 @@ var t := 0.0
 var done := {}
 var steps: Array = []          # [at_t, Callable] (film, langs)
 var _i := 0
+## FAST=1: the frames between the stills are not drawn (the logic, the physics and the camera still run), so a still
+## costs its own few frames on a software renderer instead of every frame before it. The film never uses it.
+var fast := OS.get_environment("FAST") == "1"
+var shot_ts: Array = []       # the times the stills are taken (FAST: drawing turns on just before each)
+## FILM_FROM / FILM_TO (seconds of a film run's own time): one window of the film. The run plays from its start as
+## always but draws only from FILM_FROM and quits at FILM_TO, so a run killed on a loaded machine costs one window, not
+## the whole film; the windows are cut from the movies' ends and joined after.
+var film_from := float(OS.get_environment("FILM_FROM")) if OS.get_environment("FILM_FROM") != "" else -1.0
+var film_to := float(OS.get_environment("FILM_TO")) if OS.get_environment("FILM_TO") != "" else -1.0
 
 
 func _ready() -> void:
@@ -29,12 +38,14 @@ func _ready() -> void:
 			Save.set_value("settings", {"language": "en"})
 			s = AcademySession.start(self, false, "title")
 			steps = [[7.5, func() -> void: await _shot("title_screen")], [8.0, _quit]]
+			shot_ts = [7.5]
 		"maker":
 			Save.set_value("settings", {"language": "en"})
 			Save.set_value("look", LookData.preset("scholar", "Aldric Venn"))
 			s = AcademySession.start(self, false, "maker")
 			steps = [[0.5, func() -> void: s.maker.set_section(3)],
 				[4.0, func() -> void: await _shot("wizard_maker")], [4.5, _quit]]
+			shot_ts = [4.0]
 		"langs":
 			_langs()
 		"variety":
@@ -48,6 +59,14 @@ func _ready() -> void:
 
 func _process(dt: float) -> void:
 	t += dt
+	if fast:
+		var near := false
+		for st: float in shot_ts:
+			if t >= st - 0.4 and t <= st + 0.3:
+				near = true
+		RenderingServer.render_loop_enabled = near
+	elif film_from > 0.0:
+		RenderingServer.render_loop_enabled = t >= film_from - 0.25
 	while _i < steps.size() and t >= float(steps[_i][0]):
 		var c: Callable = steps[_i][1]
 		_i += 1
@@ -69,6 +88,7 @@ func _have(nm: String) -> bool:
 
 
 func _quit() -> void:
+	RenderingServer.render_loop_enabled = true
 	Physique.forced = ""
 	get_tree().quit(0)
 
@@ -100,6 +120,7 @@ func _langs() -> void:
 			s.title._build()
 			s.title.logo.skip_reveal()])
 		steps.append([at + 0.6, func() -> void: await _shot("lang_title_" + c)])
+		shot_ts.append(at + 0.6)
 		at += 1.0
 	# Then the maker, in each.
 	steps.append([at, func() -> void:
@@ -114,6 +135,7 @@ func _langs() -> void:
 			Loc.apply(c2)
 			s.maker.set_section(3)])
 		steps.append([at + 0.7, func() -> void: await _shot("lang_maker_" + c2)])
+		shot_ts.append(at + 0.7)
 		at += 1.2
 	steps.append([at, _quit])
 
@@ -183,6 +205,7 @@ func _variety() -> void:
 			_cam.look_at(HubKit.at(px, 9.5, 1.1))
 			fill.global_position = HubKit.at(px - 1.2, 7.4, 2.2)])
 		steps.append([at_t + 0.25, func() -> void: await _shot("var_%02d" % k)])
+		shot_ts.append(at_t + 0.25)
 		at_t += 2.7
 	steps.append([at_t, _quit])
 
@@ -232,6 +255,14 @@ func _film() -> void:
 		_:
 			s = AcademySession.start(self, false, "first_run")
 			steps = all
+	if film_to > 0.0:
+		var kept: Array = []
+		for st: Array in steps:
+			if float(st[0]) < film_to:
+				kept.append(st)
+		kept.append([film_to, _quit])
+		kept.sort_custom(func(a: Array, b: Array) -> bool: return float(a[0]) < float(b[0]))
+		steps = kept
 
 
 func _film_full(a: Callable) -> void:
@@ -260,6 +291,9 @@ func _film_full(a: Callable) -> void:
 	a.call(24.4, func() -> void: _key(KEY_RIGHT))
 	a.call(25.2, func() -> void: _key(KEY_E))                 # Hat
 	a.call(26.0, func() -> void: _key(KEY_RIGHT))
+	a.call(27.0, func() -> void:
+		if s.maker != null:
+			s.maker.fixed_seeds = true)                         # the same two looks in every window of the film
 	a.call(27.4, func() -> void: _key(KEY_R))                 # Randomise twice
 	a.call(29.4, func() -> void: _key(KEY_R))
 	a.call(31.0, func() -> void: _key(KEY_TAB))               # Wand
