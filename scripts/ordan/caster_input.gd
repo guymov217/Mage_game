@@ -35,6 +35,7 @@ signal stroke_cancelled(stroke: Stroke, lock_point: Vector3)
 signal ward_button(down: bool)          ## the EMPTY hand's button went down / up (package B: DuelWard raises / lowers the Ward)
 signal dodge_pressed(dir: Vector3)      ## Shift: a dash along his move (world, flat; zero: backwards) (package B: DuelDodge)
 signal jump_pressed()                   ## Space (package B: Wizard.jump)
+signal bow_pressed()                    ## either hand's button while holds["bow"] is set: he bows (package C: DuelMatch)
 
 var wizard: Wizard
 var cam: MagisterCam
@@ -373,6 +374,9 @@ func _physics_process(dt: float) -> void:
 ## A hand's button went down (Stroke.Hand). The wand's hand: a stroke begins (A: or fires the charged spell / an Echo tap);
 ## the empty hand: the Ward's button (ward_button, package B).
 func press(h: int) -> void:
+	if holds.has("bow"):
+		bow_pressed.emit()   # (the bow phase: a press is the bow, nothing else; docs/tech/duel_core.md 4.1)
+		return
 	if drawing:
 		return
 	if can_begin(h):

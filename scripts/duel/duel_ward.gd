@@ -6,6 +6,10 @@ extends Node
 ## defense.ward_broken_s 2.5; lowered it refills defense.ward_regen_per_s 20; while held: no mana refill (ManaPool.ward_up),
 ## walk x defense.ward_walk 0.7, the push through it x defense.ward_push 0.5 (Knockback.ward_check), no stroke and no fire
 ## (only counter-glyphs: the deflect). Sealed in the final test (DuelMatch at duel.final_test_at_s).
+## THE ONE OWNER of the Ward's durability: every spell path that meets the pane (a bolt's piece, a beam's window, a Burst or
+## Nova from the front) charges it through take() (installed as Knockback.ward_take, request R8); SpellPhysics keeps no
+## ward_hp of its own once R8 lands. install_hooks() sets Knockback.ward_check / rune_ward_check / ward_take, and DuelMatch
+## calls it every round (a new court, new fighters).
 ## INTERFACE STUB (committed with the plan): package B owns this file and fills it in. Packages A, C and D call only the
 ## statics and state() below.
 
@@ -52,6 +56,28 @@ static func of(w: Wizard) -> DuelWard:
 static func held(w: Wizard) -> bool:
 	var d := of(w)
 	return d != null and d.up
+
+
+## `f`'s Ward (by his body), or null.
+static func of_fighter(f: Fighter) -> DuelWard:
+	if f == null:
+		return null
+	var d: Variant = by_fighter.get(f.get_instance_id())
+	return d if d is DuelWard and is_instance_valid(d) else null
+
+
+## A spell met `f`'s pane at `at`: take `cost` from its durability (it breaks at 0) and return what is left (-1: no Ward).
+## Installed as Knockback.ward_take (request R8: SpellPhysics.ward_contact, beam_contact's window and DuelSpells._area call
+## it instead of keeping ward_hp). Package B fills it in (struck, broken, the recoil, WardFx.hit).
+static func take(f: Fighter, _cost: float, _at: Vector3, _school: String) -> float:
+	var d := of_fighter(f)
+	return d.hp if d != null else -1.0
+
+
+## Package B: set Knockback.ward_check, rune_ward_check and ward_take to this file's statics. Called by DuelMatch after each
+## round's court is built (the statics outlive a court).
+static func install_hooks() -> void:
+	pass
 
 
 ## What the HUD's Ward arc shows: {up, hp, max, broken_left_s, sealed}.

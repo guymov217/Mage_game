@@ -463,7 +463,9 @@ static func is_fired_form(form: String) -> bool:
 
 
 ## (duel core stub, package A) Fire the charged spell at the point under his crosshair (or `at`: {point, normal}): `cast`
-## goes out from where the tip is now. False when nothing is charged or he may not fire (his Ward up, a hold).
+## goes out from where the tip is now. False when nothing is charged or he may not fire by hand (his Ward up, a hold).
+## The auto-fire at casting.charge_max_s is NOT this check (Guy, 20 Dec): it leaves under a held Ward too, and the spell
+## never strikes its own caster's pane or body (docs/tech/duel_core.md 4.2).
 func fire(_at: Dictionary = {}) -> bool:
 	return false
 

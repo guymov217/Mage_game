@@ -1,7 +1,9 @@
 class_name DuelDodge
 extends Node
 ## The dash (docs/DESIGN.md "הגנה והתחמקות": זינוק; docs/tech/duel_core.md, package B): Shift throws him defense.dodge_m 3 m
-## along his move (backwards standing still); for defense.dodge_iframes_s 0.3 spells pass through him; defense.dodge_charges 2
+## along his move (backwards standing still); for defense.dodge_iframes_s 0.3 the MANUALLY AIMED spells pass through him (a
+## bolt's sweep, a whip, a beam's contact: request R3); areas and blasts (Burst, Nova, a payload's blast), debris and falls
+## still land (DESIGN: a dash answers aimed spells, a jump answers blasts); never Fighter.untouchable; defense.dodge_charges 2
 ## charges, each back after defense.dodge_recharge_s 3; a dash mid-stroke cancels the stroke at no mana cost (Caster
 ## FREE_CANCEL "dodge"); it does not cancel a charged spell (its time runs on); not in the air; ice's rune root takes it.
 ## INTERFACE STUB (committed with the plan): package B owns this file and fills it in. Others call only the statics and
@@ -38,7 +40,8 @@ static func of_fighter(f: Fighter) -> DuelDodge:
 	return d if d is DuelDodge and is_instance_valid(d) else null
 
 
-## Whether spells pass through `f` now (his dash's frames). The spell paths ask this (docs/tech/duel_core.md R3).
+## Whether aimed spells pass through `f` now (his dash's frames). Only SolidPieces' bolt sweeps and beam_contact ask this
+## (docs/tech/duel_core.md R3); HitQueue.push_area and blasts never do.
 static func passing(f: Fighter) -> bool:
 	var d := of_fighter(f)
 	return d != null and d.clock < d.pass_until

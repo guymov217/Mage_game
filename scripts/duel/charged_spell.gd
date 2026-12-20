@@ -14,6 +14,11 @@ var t0 := 0.0                      ## the Caster's clock when it was charged
 var view: Object = null            ## the orb's look (package A asks the VFX for it; never drawn by the duel core itself)
 
 
+## What anyone can see of it (the foe's eyes, the bot): the orb's school colour and the hand it waits in. Never `ev`.
+func seen() -> Dictionary:
+	return {"school": school, "hand": hand}
+
+
 ## Seconds left before it fires by itself, at the Caster's clock `now`.
 func left_s(now: float) -> float:
 	return maxf(0.0, t0 + Tuning.f("casting.charge_max_s") - now)
