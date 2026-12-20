@@ -199,6 +199,25 @@ func test_school_shape_language() -> void:
 	var c0 := (WallFx.draw("earth", p, _state("earth", 19, 3, -1.0, 1, hit)).over as Array).size()
 	var c2 := (WallFx.draw("earth", p, _state("earth", 19, 3, -1.0, 2, hit)).over as Array).size()
 	check(c2 > c0, "earth: the cracks grow from 66%% to 33%% (%d -> %d)" % [c0, c2])
+	# water's break: the surge on the floor is a ragged, wet, low-saturation run with a foam front, never a slab of one
+	# colour (bible 4.4: it washes forward and leaves a puddle)
+	var wb := WallFx.draw("water", p, _state("water", 19, 3, float(p.collapse_f) * 0.6, 0, []))
+	var low := (wb.body as Array).filter(func(c: Array) -> bool: return (c[0] as Vector3).y < 0.1 and (c[0] as Vector3).z < -0.15)
+	at_least(low.size(), 10, "water: the wave washes forward along the floor")
+	var cols := {}
+	var sat := 0.0
+	var front_z := {}
+	for c: Array in low:
+		cols[(c[2] as Color).to_html()] = true
+		sat += (c[2] as Color).s
+		var x := snappedf((c[0] as Vector3).x, 0.01)
+		front_z[x] = minf(float(front_z.get(x, 0.0)), (c[0] as Vector3).z)
+	at_least(cols.size(), 3, "water: the surge is not one colour (%d)" % cols.size())
+	at_most(sat / float(low.size()), (WallFx.dict("wall.water").puddle as Dictionary).film_sat + 0.25, "water: the surge is low in saturation")
+	var fronts := {}
+	for z: float in front_z.values():
+		fronts[snappedf(z, 0.01)] = true
+	at_least(fronts.size(), 2, "water: a ragged front, not a straight edge")
 
 
 func test_hits_damage_states_and_break() -> void:
