@@ -38,6 +38,7 @@ var _state: Array = []             # per moment: {started, fx: Array, captured}
 var _capturing := false
 var _dump_n := 0
 var _play_fx: SpellFx = null
+var _play_started := false          # (once: a freed effect reads as null, and the spell must not be played again)
 var _seen := 0
 var _st: Dictionary = {}
 
@@ -478,7 +479,8 @@ func _process(dt: float) -> void:
 
 
 func _run_play() -> void:
-	if _play_fx == null:
+	if not _play_started:
+		_play_started = true
 		var target := OS.get_environment("TARGET") if OS.get_environment("TARGET") != "" else "stone"
 		_camera(OS.get_environment("CAM") if OS.get_environment("CAM") != "" else "caster", target if target != "none" else "body")
 		var sc := OS.get_environment("SCHOOL")

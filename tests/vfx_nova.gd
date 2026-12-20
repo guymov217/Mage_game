@@ -98,9 +98,9 @@ func _at(key: String) -> Vector3:
 
 func _clear_stage() -> void:
 	# (taken away one frame, put back on a later one: the renderer must unpair the old lights first)
-	for b: Breakable in [stone, wood]:
+	for b: Variant in [stone, wood]:   # (untyped: a prop the wave broke is already freed, and a typed array refuses it)
 		if is_instance_valid(b):
-			b.queue_free()
+			(b as Node).queue_free()
 	stone = null
 	wood = null
 	if dummy != null and is_instance_valid(dummy):
