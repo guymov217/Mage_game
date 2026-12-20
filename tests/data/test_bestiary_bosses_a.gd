@@ -15,6 +15,17 @@ extends OrdanTest
 ## - the animation set has rest, locomotion, turn, intro, alert, hurt, stagger, knockdown, getup, a phase change and a death by
 ##   cause, each with a duration and a driver;
 ## - bosses appear only in boss waves (5 and 10), never as deathmatch creatures or summons; the md file and the Hebrew summary exist.
+## Round 2 (critique of 0ffb091):
+## - every aimed attack has an aim kind and a lock of at least 0.3 s that fits inside the hard telegraph (committed = the whole telegraph);
+## - no windup may start while a wizard is held by the same boss (the hold rule and its grace);
+## - enrage never shortens a telegraph;
+## - every rig joint is in creature_rig.gd's units (kp 1/s, kd, max_speed, accel); heavy parts are slow; the cock is slower than the strike;
+## - the wear threshold is reachable under the guard (exempt with a reason, or within the 75% floor);
+## - body contacts follow the contact rule (m v, effective mass, or a documented cap) and point pushes equal their contact J;
+## - poise lines recompute from their lever and land in the boss's own tier; a medium bolt rocks, a great earth bolt staggers;
+##   an interrupt cooldown exists; every boss answers every spell (reactions);
+## - glow entries keep 20 from every reserved colour; the boss camera frames every anchor (Magister camera, data/tuning.json);
+## - every telegraph cue has four phases and three layers; floor tells are unique; pacing bands exist; every finding 1-20 is answered.
 
 const IDS := ["pot_heart", "devouring_cloud", "open_tome", "ink_whale"]
 const SCHOOLS := ["fire", "water", "earth", "air", "ice", "lightning", "telekinesis", "levitation", "metal", "psychic",
@@ -35,6 +46,21 @@ const READ_DELAY_MIN_S := 0.25
 const BOSS_WAVES := [5, 10]        # DESIGN "מצבים": a boss every fifth wave
 const NEEDED_STATES := ["idle", "turn", "intro", "alert", "hurt", "stagger", "knockdown", "getup", "phase_change", "death"]
 const LOCOMOTION := {"pot_heart": "root_creep", "devouring_cloud": "drift", "open_tome": "glide", "ink_whale": "swim"}
+const AIM_KINDS := ["tracked", "committed", "self_area", "none"]
+const RIG_KP_MAX := 120.0          # creature_rig.gd: kp is a velocity gain in 1/s (global 42, moth 84)
+const RIG_KD_MAX := 1.0
+const RIG_SPEED_MAX := 36.0        # joints.json tuning.max_speed
+const RIG_ACCEL_MAX := 2800.0      # joints.json tuning.accel
+const HEAVY_KG := 100.0            # parts this heavy are capped so they read heavy
+const HEAVY_SPEED := 3.0
+const HEAVY_ACCEL := 40.0
+const LIGHT_BODY_KG := 6.0         # below this a contact's J is m v (as test_bestiary_hand_group)
+const HOLD_GRACE_MIN_S := 0.6
+const GLOW_MIN_DE := 20.0
+const FRAME_MARGIN_DEG := 3.0
+const MEDIUM_BOLT := [31.0, 1.15]  # docs/tech/knockback.md 2.5: medium fire bolt J, school factor
+const GREAT_EARTH := [386.4, 1.45] # great charged earth bolt
+const FINDINGS := ["1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13", "14", "15", "16", "17", "18", "19", "20"]
 const WIN_COUNT := {"pot_heart": "heart_hits", "devouring_cloud": "breaks", "open_tome": "solving_hits", "ink_whale": "solving_hits"}
 
 
@@ -355,3 +381,284 @@ func test_modes_and_docs() -> void:
 		var he := String(d.get("doc", "")).replace("הבסטיארי הקסום: ", "")
 		check(design.contains("#### %s: התכנון המפורט" % he), "DESIGN.md has the Hebrew summary of %s" % id)
 		check((d.get("tests", []) as Array).size() >= 5 and (d.get("shots", []) as Array).size() >= 4, "%s lists its tests and shots" % id)
+
+
+
+# ---------------------------------------------------------------------------------------------------------------- round 2
+
+func _tier_of_boss(dv: float, tiers: Array[float]) -> int:
+	var t := 0
+	while t < tiers.size() and dv >= tiers[t]:
+		t += 1
+	return t
+
+
+func test_aim_lock_on_every_aimed_attack() -> void:
+	for id in IDS:
+		var d := _data(id)
+		var hard_k := float(_v((((d.get("ai", {}) as Dictionary).get("tiers", {}) as Dictionary).get("hard", {}) as Dictionary).get("telegraph_k")))
+		var attacks: Dictionary = d.get("attacks", {})
+		for aid: String in attacks.keys():
+			var a: Dictionary = attacks[aid]
+			var am: Dictionary = a.get("aim", {})
+			var kind := String(am.get("kind", ""))
+			if not check(AIM_KINDS.has(kind), "%s.%s says how it aims (%s)" % [id, aid, kind]):
+				continue
+			check(String(am.get("note", "")).length() > 10, "%s.%s aim note" % [id, aid])
+			if kind == "tracked" or kind == "committed":
+				var lock := float(_v(am.get("lock_s")))
+				var tel := float(_v(a.get("telegraph_s")))
+				at_least(lock, TELEGRAPH_MIN_S, "%s.%s aim lock >= 0.3 s" % [id, aid])
+				if kind == "committed":
+					near(lock, tel, 0.001, "%s.%s committed: the whole telegraph is the lock" % [id, aid])
+				else:
+					at_most(lock, tel * hard_k + 0.001, "%s.%s lock fits inside the hard telegraph" % [id, aid])
+				if am.has("lock_wet_s"):
+					at_least(float(_v(am["lock_wet_s"])), lock, "%s.%s wet lock is longer" % [id, aid])
+					at_most(float(_v(am["lock_wet_s"])), tel * hard_k + 0.001, "%s.%s wet lock fits the hard telegraph" % [id, aid])
+
+
+func test_no_windup_while_held() -> void:
+	for id in IDS:
+		var d := _data(id)
+		var rule: Dictionary = (d.get("ai", {}) as Dictionary).get("hold_rule", {})
+		check(String(rule.get("text", "")).length() > 30, "%s states the hold rule" % id)
+		at_least(float(_v(rule.get("grace_s", 0.0))), HOLD_GRACE_MIN_S, "%s hold grace" % id)
+		var attacks: Dictionary = d.get("attacks", {})
+		for aid: String in attacks.keys():
+			var h: Variant = (attacks[aid] as Dictionary).get("holds")
+			if h == null:
+				continue
+			var hd: Dictionary = h
+			check(String(hd.get("kind", "")) != "", "%s.%s hold kind" % [id, aid])
+			check(float(_v(hd.get("s", 0.0))) > 0.0, "%s.%s hold has an end" % [id, aid])
+			check(String(hd.get("release", "")).contains("windup") or String(hd.get("release", "")).contains("dome"), "%s.%s: a windup that would reach him releases him" % [id, aid])
+			check(String(rule.get("text", "")).contains(aid) or String(rule.get("text", "")).contains("undertow") or String(rule.get("text", "")).contains("shoot"), "%s.%s is named by the hold rule" % [id, aid])
+
+
+func test_enrage_never_shortens_a_telegraph() -> void:
+	for id in IDS:
+		var boss: Dictionary = _data(id).get("boss", {})
+		var ek: Dictionary = boss.get("enrage_k", {})
+		check(ek.has("telegraph_k"), "%s enrage_k.telegraph_k" % id)
+		at_least(float(_v(ek.get("telegraph_k", 0.0))), 1.0, "%s: enrage never shortens a telegraph" % id)
+		var txt := String(boss.get("enrage", "")).to_lower()
+		check(not txt.contains("skips the"), "%s: enrage skips no tell" % id)
+		check(txt.contains("telegraph") or txt.contains("lift keeps") or txt.contains("visible"), "%s: enrage text says the telegraphs stay" % id)
+
+
+func test_rig_in_rig_units() -> void:
+	for id in IDS:
+		var d := _data(id)
+		var rig: Dictionary = d.get("rig", {})
+		check(not rig.is_empty() and String(rig.get("note", "")).length() > 40, "%s has a rig block" % id)
+		var mass := {}
+		for p in (d.get("body", {}) as Dictionary).get("parts", []):
+			mass[String((p as Dictionary).get("id", ""))] = float(_v((p as Dictionary).get("mass_kg")))
+			var jt := String((p as Dictionary).get("joint", ""))
+			var rx := RegEx.create_from_string("kp (\\d+)")
+			for m in rx.search_all(jt):
+				at_most(float(m.get_string(1)), RIG_KP_MAX, "%s.%s joint text kp in rig units" % [id, (p as Dictionary).get("id", "?")])
+		var joints: Dictionary = rig.get("joints", {})
+		for k: String in joints.keys():
+			var j: Dictionary = joints[k]
+			var kp := float(_v(j.get("kp")))
+			var ms := float(_v(j.get("max_speed")))
+			var ac := float(_v(j.get("accel")))
+			check(kp > 0.0 and kp <= RIG_KP_MAX, "%s rig %s kp %.1f in 1/s" % [id, k, kp])
+			check(float(_v(j.get("kd"))) >= 0.0 and float(_v(j.get("kd"))) <= RIG_KD_MAX, "%s rig %s kd" % [id, k])
+			check(ms > 0.0 and ms <= RIG_SPEED_MAX, "%s rig %s max_speed" % [id, k])
+			check(ac > 0.0 and ac <= RIG_ACCEL_MAX, "%s rig %s accel" % [id, k])
+			var part := String(j.get("part", ""))
+			check(mass.has(part), "%s rig %s drives a real part (%s)" % [id, k, part])
+			# a chain joint drives one segment at a time; it says how heavy that segment is
+			var driven := float(_v(j["segment_kg"])) if j.has("segment_kg") else float(mass.get(part, 0.0))
+			if j.has("segment_kg"):
+				at_most(driven * 6.0, float(mass.get(part, 0.0)) + 0.5, "%s rig %s: the segment is a share of its part" % [id, k])
+			if driven >= HEAVY_KG:
+				at_most(ms, HEAVY_SPEED, "%s rig %s: a %d kg part reads heavy (speed)" % [id, k, int(driven)])
+				at_most(ac, HEAVY_ACCEL, "%s rig %s: a %d kg part reads heavy (accel)" % [id, k, int(driven)])
+		var attacks: Dictionary = d.get("attacks", {})
+		var ant: Dictionary = rig.get("anticipation", {})
+		for aid: String in ant.keys():
+			var x: Dictionary = ant[aid]
+			check(attacks.has(aid), "%s anticipation %s is an attack" % [id, aid])
+			check(joints.has(String(x.get("joint", ""))), "%s anticipation %s joint" % [id, aid])
+			if not attacks.has(aid) or not joints.has(String(x.get("joint", ""))):
+				continue
+			var wr := float(_v(x["windup_rad_s"]))
+			var sr := float(_v(x["strike_rad_s"]))
+			at_least(sr, 1.5 * wr, "%s.%s: the strike turns faster than the cock" % [id, aid])
+			at_most(sr, float(_v((joints[x["joint"]] as Dictionary)["max_speed"])) + 0.001, "%s.%s strike within max_speed" % [id, aid])
+			var a: Dictionary = attacks[aid]
+			at_most(float(_v(x["windup_rad"])) / wr, float(_v(a["telegraph_s"])) + 0.001, "%s.%s: the cock fits in the telegraph" % [id, aid])
+			at_most(float(_v(x["strike_rad"])) / sr, float(_v(a["active_s"])) + 0.05, "%s.%s: the strike fits in the active time" % [id, aid])
+		for k: String in (rig.get("springs", {}) as Dictionary).keys():
+			var s: Dictionary = rig["springs"][k]
+			var per := TAU * sqrt(float(_v(s["mass_kg"])) / float(_v(s["k_N_m"])))
+			near(per, float(_v(s["period_s"])), 0.01, "%s spring %s period" % [id, k])
+		check(joints.size() > 0 or (rig.get("springs", {}) as Dictionary).size() > 0, "%s rig has joints or springs" % id)
+
+
+func test_wear_threshold_reachable_under_guard() -> void:
+	for id in IDS:
+		var boss: Dictionary = _data(id).get("boss", {})
+		var g: Dictionary = boss.get("guard", {})
+		var floor_share := float(_v(g.get("floor", 0.0)))
+		near(floor_share, 0.75, 0.0001, "%s guard floor as on beasts/chapter1" % id)
+		near(float(_v(g.get("chip", 0.0))), 0.3, 0.0001, "%s guard chip" % id)
+		var wt: Dictionary = boss.get("wear_threshold", {})
+		var share := float(_v(wt.get("share", 2.0)))
+		var exempt := bool(wt.get("exempt_from_guard", false))
+		check(exempt or share <= 1.0 - floor_share + 0.0001, "%s: the wear threshold (%.2f) is reachable under the guard" % [id, share])
+		if exempt:
+			check(String(wt.get("why", "")).length() > 30, "%s says why the wear path is exempt" % id)
+	var whale := _data("ink_whale")
+	var wt: Dictionary = (whale.get("boss", {}) as Dictionary).get("wear_threshold", {})
+	check(String((whale.get("boss", {}) as Dictionary).get("wear", "")).contains("exempt"), "ink_whale: drained ink is exempt from the guard")
+	at_least(float(_v(wt.get("share"))), 0.26, "ink_whale: its drain needs the exemption (critique 8)")
+	check(String((whale.get("mechanic", {}) as Dictionary).get("ink_visible", "")).contains("seam"), "ink_whale: progress is visible (shrink, gilt seams)")
+
+
+func test_contact_rule() -> void:
+	for id in IDS:
+		var attacks: Dictionary = _data(id).get("attacks", {})
+		for aid: String in attacks.keys():
+			var a: Dictionary = attacks[aid]
+			if not a.has("contact"):
+				continue
+			var c: Dictionary = a["contact"]
+			var m := float(_v(c.get("mass_kg")))
+			var vv := float(_v(c.get("speed_mps")))
+			var j := float(_v(c.get("J_Ns")))
+			var rule := String(c.get("effective_rule", ""))
+			if rule == "effective_mass":
+				var e := float(_v(c.get("restitution")))
+				var mu := m * WIZ_KG / (m + WIZ_KG)
+				near(j, (1.0 + e) * mu * vv, 0.02 * j + 0.1, "%s.%s: J = (1 + e) mu v" % [id, aid])
+			elif rule == "capped":
+				check(String(c.get("cap_note", "")).length() > 40, "%s.%s: the cap says why" % [id, aid])
+				at_most(j, m * vv, "%s.%s: the cap is below m v" % [id, aid])
+			elif rule == "mv":
+				at_most(m, LIGHT_BODY_KG, "%s.%s: m v only for light bodies" % [id, aid])
+				near(j, m * vv, 0.05 * m * vv + 0.05, "%s.%s: J = m v" % [id, aid])
+			else:
+				check(false, "%s.%s contact rule %s" % [id, aid, rule])
+			var push: Dictionary = a.get("push", {})
+			if String(push.get("kind", "")) == "point":
+				near(float(_v(push.get("J_Ns"))), j, 0.11, "%s.%s: the point push is the contact's J" % [id, aid])
+	for pair in [["pot_heart", "bough_slam"], ["open_tome", "spine_slam"], ["ink_whale", "belly_flop"], ["ink_whale", "breach_strike"]]:
+		var a: Dictionary = (_data(pair[0]).get("attacks", {}) as Dictionary).get(pair[1], {})
+		check(a.has("contact") and String((a.get("push", {}) as Dictionary).get("kind", "")) == "blast", "%s.%s: crush and blast are separate" % pair)
+	var flop: Dictionary = (_data("ink_whale").get("attacks", {}) as Dictionary).get("belly_flop", {})
+	var b: Dictionary = flop.get("ballistics", {})
+	var v0 := float(_v(b.get("launch_mps")))
+	var th := deg_to_rad(float(_v(b.get("launch_deg"))))
+	near(float(_v(b.get("flight_s"))), 2.0 * v0 * sin(th) / 9.81, 0.01, "ink_whale flop: flight time from its launch")
+	at_least(float(_v(flop.get("telegraph_s"))), float(_v(b.get("flight_s"))), "ink_whale flop: the airborne shadow is inside the telegraph")
+	check((_data("open_tome").get("anim", {}) as Dictionary).get("poses", {}).has("slam_splay"), "open_tome has the splayed slam pose")
+
+
+func test_poise_lines_and_reactions() -> void:
+	for id in IDS:
+		var d := _data(id)
+		var tiers := _floats((d.get("knock", {}) as Dictionary).get("tier_dv"))
+		var p: Dictionary = d.get("poise", {})
+		check(String(p.get("rule", "")).length() > 40, "%s poise rule" % id)
+		at_least(float(_v(p.get("interrupt_cooldown_s", 0.0))), 3.0, "%s interrupt cooldown (no stun-lock)" % id)
+		at_least(float(_v(p.get("knockdown_cooldown_s", 0.0))), float(_v(p.get("interrupt_cooldown_s", 0.0))), "%s knockdown cooldown" % id)
+		var ex: Array = p.get("examples", [])
+		at_least(ex.size(), 4.0, "%s poise examples" % id)
+		var medium_rock := false
+		var great_staggers := false
+		for e: Dictionary in ex:
+			var dv := float(_v(e["coef"])) * float(_v(e["J_Ns"])) * float(_v(e["school_k"]))
+			near(float(_v(e["dv_mps"])), dv, 0.002, "%s poise %s recomputed" % [id, e["spell"]])
+			var t := _tier_of_boss(dv, tiers)
+			if is_equal_approx(float(_v(e["J_Ns"])), MEDIUM_BOLT[0]) and is_equal_approx(float(_v(e["school_k"])), MEDIUM_BOLT[1]):
+				medium_rock = t == 0
+			if is_equal_approx(float(_v(e["J_Ns"])), GREAT_EARTH[0]):
+				great_staggers = t >= 1
+		check(medium_rock, "%s: a medium bolt only rocks it" % id)
+		check(great_staggers, "%s: a great charged earth bolt staggers it" % id)
+		var r: Dictionary = d.get("reaction", {})
+		for k in ["push", "voxels", "lodge", "sever", "flinch", "cry", "status", "interrupt"]:
+			check(String(r.get(k, "")).length() > 30, "%s reacts to every spell: %s" % [id, k])
+		check(not String(r.get("cry", "")).contains("human voice") and String(r.get("cry", "")).contains("never a voice"), "%s: its cry is not a voice" % id)
+
+
+func test_glow_and_framing() -> void:
+	var res := _reserved()
+	var tun: Variant = _json("res://data/tuning.json")
+	var cam := {}
+	for k in ["distance_m", "height_m", "pivot_h_m", "fov_deg"]:
+		cam[k] = float(_v((tun as Dictionary).get("camera." + k))) if tun is Dictionary else 0.0
+		check(cam[k] > 0.0, "data/tuning.json camera.%s" % k)
+	var eye_h: float = cam["pivot_h_m"] + cam["height_m"]
+	var half: float = cam["fov_deg"] * 0.5
+	for id in IDS:
+		var d := _data(id)
+		var look: Dictionary = d.get("look", {})
+		var pal: Dictionary = look.get("palette", {})
+		check(look.has("glow"), "%s lists its glow entries" % id)
+		for role in look.get("glow", []):
+			check(pal.has(role), "%s glow %s is a palette entry" % [id, role])
+			for school: String in res.keys():
+				var de := _lab(String(pal.get(role, "#000000"))).distance_to(_lab(String(res[school])))
+				check(de >= GLOW_MIN_DE, "%s glow %s is %.1f from %s (>= 20)" % [id, role, de, school])
+		var c: Dictionary = d.get("camera", {})
+		var pitch := float(_v(c.get("pitch_deg", 99.0)))
+		var hips := rad_to_deg(atan2(1.0 - eye_h, cam["distance_m"])) - pitch
+		at_least(hips, -half, "%s: the wizard's hips stay in frame at pitch %.1f" % [id, pitch])
+		var anchors: Array = c.get("anchors", [])
+		at_least(anchors.size(), 4.0, "%s camera anchors" % id)
+		for a: Dictionary in anchors:
+			var ang := rad_to_deg(atan2(float(_v(a["h_m"])) - eye_h, float(_v(a["d_m"])) + cam["distance_m"])) - pitch
+			at_most(absf(ang), half - FRAME_MARGIN_DEG, "%s: %s in frame (%.1f deg)" % [id, a["id"], ang])
+
+
+func test_vfx_phases_signatures_pacing_and_answers() -> void:
+	var shapes := {}
+	var answered := {}
+	for id in IDS:
+		var d := _data(id)
+		var vfx: Dictionary = d.get("vfx", {})
+		at_least(vfx.size(), 6.0, "%s vfx cues" % id)
+		for k: String in vfx.keys():
+			var x: Variant = vfx[k]
+			if not check(x is Dictionary, "%s vfx %s is written in phases" % [id, k]):
+				continue
+			for ph in ["anticipation", "release", "impact", "dissipation"]:
+				check((x as Dictionary).has(ph), "%s vfx %s %s" % [id, k, ph])
+			at_least(((x as Dictionary).get("layers", []) as Array).size(), 3.0, "%s vfx %s has layered matter (no flat shape)" % [id, k])
+		var tells: Dictionary = d.get("tells", {})
+		at_least(tells.size(), 3.0, "%s telegraph signatures" % id)
+		for k: String in tells.keys():
+			var t: Dictionary = tells[k]
+			var sh := String(t.get("shape", ""))
+			check(not shapes.has(sh), "%s tell %s has its own shape" % [id, k])
+			shapes[sh] = true
+			check(String(t.get("differs_from", "")).length() > 10, "%s tell %s says what it differs from" % [id, k])
+			check(String(t.get("attack", "")).begins_with("(") or (d.get("attacks", {}) as Dictionary).has(String(t.get("attack", ""))), "%s tell %s names its attack" % [id, k])
+		var pace: Dictionary = (d.get("pacing", {}) as Dictionary).get("target_s", {})
+		for tier in TIERS:
+			var b := _floats(pace.get(tier))
+			check(b.size() == 2 and b[0] < b[1], "%s pacing band %s" % [id, tier])
+		for c: Dictionary in d.get("critique_r2", []):
+			answered[String(c.get("id", ""))] = true
+			check(String(c.get("answer", "")).length() > 20, "%s answers finding %s" % [id, c.get("id", "?")])
+		var shots := ""
+		for s: Dictionary in d.get("shots", []):
+			shots += String(s.get("shows", ""))
+		check(shots.contains("colour-blind"), "%s: telegraph shots in colour-blind modes" % id)
+	for f in FINDINGS:
+		check(answered.has(f) or f == "18", "finding %s is answered by a boss of the group" % f)
+	check(FileAccess.file_exists("res://docs/bestiary/boss_rules.md"), "finding 18: the shared boss-rules page exists")
+	var cloud: Dictionary = _data("devouring_cloud").get("boss", {})
+	eq(_floats(cloud.get("breaks")), [1.0, 2.0, 2.0, 4.0] as Array[float], "devouring_cloud: hard is exactly 4 breaks (finding 12)")
+	var inhale: Dictionary = (_data("devouring_cloud").get("attacks", {}) as Dictionary).get("inhale", {})
+	check(not inhale.has("orb_steal_s") and String((inhale.get("damage", {}) as Dictionary).get("text", "")).contains("never tears"), "devouring_cloud: the inhale never steals the orb")
+	var pot: Dictionary = _data("pot_heart").get("mechanic", {})
+	check(pot.has("anchor_tear_J") and not pot.has("lift_hold_s"), "pot_heart: the lift is an anchor tear (finding 2)")
+	var dv := 7.0 * 24.0 * 2.5 * (1.0 - 1.5 / 2.4)
+	at_least(dv, float(_v(pot.get("anchor_tear_J"))), "pot_heart: a medium air Burst at 1.5 m tears a root (%.0f N s)" % dv)
