@@ -102,15 +102,15 @@ All motion is real (hops are impulses, the leap is ballistic, the wave a rolling
 **Hurt flinch by direction and strength:** a dent at the hit point (2 / 4 / 6 cm by tier), a ripple ring from it, the dome
 shears away from the hit (10 / 18 / 25%) and droplets fly the same way as stains. **Stagger** spills it flat (coil lost).
 **Knockdown** for ink is a **smear**: the body slides with the push as a puddle, leaving a stain trail, then regathers.
-**Fly** is an airborne blob that splats on what it meets (at 4 m/s or more half of it stays on the wall).
+**Fly** is an airborne blob that splats on what it meets (at 5.5 m/s or more half of it stays on the wall; section 11.1).
 
 ## 4. Attacks
 
 | attack | telegraph (what the player reads) | range and area | timing | damage | push tier | counters | cooldown s | draw-then-aim | tiers |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| **leap_splash** | 0.45 / 0.7 s: DESIGN (kept): it presses down, rises on the far side, and its gilded strokes climb to its top and brighten | 2.5 / 3.5 m; splash radius 0.25 m (small) / 0.6 m (great) at the wand hand as it was when the coil began | active 0.4 s, recover 1.2 / 1.5 s | a liquid splash: no harm; on the wand or wand hand: accuracy -0.1 for 5 s (refreshes, never stacks); elsewhere it stains the robe and pushes like a liquid splash (J = 1.2 kg x 6 m/s = 7.2 per unit: a rock); on the Ward costs 8 / 20 | rock | DESIGN: a 1 m sidestep, a jump, moving the wand hand during the coil, Ward in front, hitting it during the coil; water on the wand clears the stain | 2.2 | it is drawn by the light line: a long glyph near the swarm invites leaps; the penalty lowers the grammar's accuracy, never the recognizer | all |
+| **leap_splash** | 0.45 / 0.7 s: DESIGN (kept): it presses down, rises on the far side, and its gilded strokes climb to its top and brighten | 2.5 / 3.5 m; splash radius 0.25 m (small) / 0.6 m (great) at the wand hand as it was when the coil began | active 0.4 s, recover 1.2 / 1.5 s | a liquid splash: no harm; on the wand or wand hand accuracy -0.1 for 5 s (refreshes, never stacks); elsewhere it stains the robe. Push from momentum (11.3): a small drop 7.2 N s (rock); a great drop of 5-6 units 36-43 N s (stagger: it cancels the stroke) | rock | DESIGN: a 1 m sidestep, a jump, moving the wand hand during the coil, Ward in front, hitting it during the coil; water on the wand clears the stain | 2.2 | it is drawn by the light line: a long glyph near the swarm invites leaps; the penalty lowers the grammar's accuracy, never the recognizer | all |
 | **ink_wave** | 0.6 s: a great drop of 4+ units spreads flat and wide and its strokes run to its front edge | 3 m; a 1.4 m wide low wave rolling 3 m at 4 m/s at shin height | active 0.75 s, recover 1 s | a liquid hit on the shins: stains the boots and hem (robe x0.5 darker), boots slick: walk speed -15% for 2 s; push J 8 (a rock); no accuracy loss | rock | jump; step aside 1 m; a Wall; fire dries the wave front (it stops) | 6 | does not touch the wand: it punishes standing still to draw | normal and hard (great drops of 4+) |
-| **ceiling_drip** | 0.4 s: on a ledge or cover top above a wizard it stretches down into a hanging teardrop and its stroke points down | 1 m; the wand hand within 1 m horizontally below a perch at least 1.5 m high | active 0.3 s, recover 1.2 / 1.5 s | as leap_splash on the wand hand (accuracy -0.1 for 5 s) | none | step aside; look up: the teardrop is visible; Ward overhead; hit the perch (everything breaks: the cover top falls with it) | 4 | the drip happens while the wizard stands still to draw under cover: cover is not free | easy, normal, hard |
+| **ceiling_drip** | 0.4 + 0.2 s (off-camera rule): on a ledge or cover top above a wizard it stretches into a hanging teardrop, its stroke points down; a thin ink thread hangs into his view and two drips land in front of his feet first | 1 m; the wand hand within 1 m horizontally below a perch at least 1.5 m high | active 0.3 s, recover 1.2 / 1.5 s | as leap_splash on the wand hand (accuracy -0.1 for 5 s); a falling unit, 6.5 N s | rock | step aside; look up: the teardrop is visible; Ward overhead; hit the perch (everything breaks: the cover top falls with it) | 4 | the drip happens while the wizard stands still to draw under cover: cover is not free | easy, normal, hard |
 
 ## 5. Mechanic and school reactions
 
@@ -122,7 +122,7 @@ schools and the five forms are DESIGN's; the rest are new here.
 | **fire** | dried | DESIGN (kept): dries 2 / 3 / 5 units (S / M / L, charge doubles) into a matte cracked crust that cannot move or merge; it crumbles alone after 4 s or shatters on the next hit. A great drop dries in layers (the dried units flake off as crumbs, the rest lives) (units 2 / 3 / 5, crumble_s 4) | yes |
 | **water** | diluted | DESIGN (kept): washes 1 / 1.5 / 2.5 units away as a pale stain; it pales and slows 10% per fifth lost; under 40% it melts. Water on the wand clears the ink penalty (units 1 / 1.5 / 2.5) | yes (dilution) |
 | **earth** | split | DESIGN (kept): a stone splits a great drop into 2-4 drops flung 1.5-3 m; the stone stops inside the largest piece and is carried (solid matter). A small drop bursts round the stone and dies. Burst grit lodges: 0.3 unit smeared per grain, 10% less hop each (to 50%) (pieces 2 / 4, fling_m 1.5 / 3) | yes (small drops) |
-| **air** | - | DESIGN (kept): pushes drops 3x (they are light), breaks a merge mid-way, sprays 0.2 unit off a small drop, deflects a drop mid-leap; kills only by throwing it into a wall (4 m/s splat takes half) (push_mult 3) | by wall splat |
+| **air** | - | DESIGN (kept): pushes drops 3x (they are light), breaks a merge mid-way, sprays 0.2 unit off a small drop, deflects a drop mid-leap; kills only by throwing it into a wall (5.5 m/s splat takes half) (push_mult 3) | by wall splat |
 | **ice** | frozen | DESIGN (kept): freezes 2 / 3 / 5 units to the floor for 4 s; a blunt blow shatters frozen ink into ink-ice shards that melt to stains; an ice shard lodges and freezes what is round it (units 2 / 3 / 5, thaw_s 4) | yes (frozen then struck) |
 | **lightning** | spattered | Ink is wet and conducts: a lightning hit boils the struck unit into a spatter (0.5 unit lost as stains in a 1 m ring) and the charge jumps to every drop within 1 m (each loses 0.2 unit); a pool of ink stains under a wizard carries a lightning rune's shock (boil_units 0.5, chain_m 1, chain_units 0.2) | yes (small drops) |
 | **telekinesis** | held | DESIGN (kept): holds a drop of up to 6 units as a quivering ball with a violet rim; squeezing sprays 1.6 units/s; a throw splatters it where it lands; thrown onto a foe's wand it stains it (not the thrower's in the first 0.5 s) (squeeze 1.6) | yes (squeezed) |
@@ -180,8 +180,8 @@ schools and the five forms are DESIGN's; the rest are new here.
 
 |  | trials | easy | normal | hard |
 | --- | --- | --- | --- | --- |
-| telegraph_k | 1.2 | 1.15 | 1 | 0.85 |
-| cooldown_k | 1.3 | 1.25 | 1 | 0.8 |
+| telegraph_k | 1.3 | 1.15 | 1 | 0.85 |
+| cooldown_k | 1.5 | 1.25 | 1 | 0.8 |
 | damage_k | 0.6 | 0.7 | 1 | 1.25 |
 | count_k | 1 | 0.75 | 1 | 1.25 |
 | read_delay_s | 0.45 | 0.45 | 0.35 | 0.3 |
@@ -198,10 +198,10 @@ schools and the five forms are DESIGN's; the rest are new here.
 | wave | count easy / normal / hard | role in the wave |
 | --- | --- | --- |
 | 1 | 4 / 6 / 8 | the opening swarm (one spill per gate) |
-| 2 | 4 / 6 / 6 | with foldlings |
+| 2 | 4 / 5 / 6 | with foldlings |
 | 3 | 0 / 6 / 8 | fodder that pins players for root lurkers |
-| 6 | 0 / 4 / 6 | pre-merged great drops (2-3 units) with mirror shards |
-| 7 | 4 / 6 / 8 | noise round the rune snakes |
+| 6 | 0 / 2 / 3 | pre-merged great drops (2-3 units, one body each) with mirror shards |
+| 7 | 4 / 5 / 6 | noise round the rune snakes |
 
 - **Deathmatch:** eligible (weight 1.0): an inkwell or open book spills and rises to 6 drops in 1.2 s; the swarm is one event.
 - **Beasts school:** not a launch summon (DESIGN).
@@ -240,7 +240,7 @@ schools and the five forms are DESIGN's; the rest are new here.
 | tests/data/test_bestiary_ch1to4.gd (pure) | `test_same_as_base` | every same_as number equals data/creatures/ink_drops.json at that path (no drift from DESIGN's chapter-1 numbers) |
 | test_ink_drops (gate, to build) | `test_squash_cycle` | over one hop the shader's squash_y passes 0.75 -> 1.15 -> 0.7 -> 1.0 (+-0.05) at the keyed times while the body stays one rigid body |
 | test_ink_drops | `test_cut_split_units` | a blade plane through a 4-unit drop gives two drops whose units sum to 4 minus the stains, each at least 1 |
-| test_ink_drops | `test_knock_smear` | dv 3 m/s smears it into a sliding puddle that regathers in 1.2-1.5 s; dv 4.5 into a wall splats half of it |
+| test_ink_drops | `test_knock_smear` | dv 3 m/s smears it into a sliding puddle that regathers in 1.2-1.5 s; dv 6 into a wall splats half of it, dv 5 does not |
 | test_ink_drops | `test_wave_telegraph` | a great drop of 4+ units spreads 0.6 s before the wave; a jump over it takes no stain |
 | test_ink_drops | `test_ceiling_drip` | a drop perched 1.8 m on a cover top over a still drawing wizard drips after 0.4 s; breaking the cover drops it without a splash on him |
 | test_ink_drops | `test_death_by_cause` | fire leaves crumbs, ice+blunt leaves ink-ice shards, water leaves a pale stain, a blade leaves two stains |
@@ -260,3 +260,99 @@ schools and the five forms are DESIGN's; the rest are new here.
 - New: the knockback tiers for ink (smear / splat), hurt dents and ripples by tier and direction, the cut-plane split rule,
   the heart rule (under 50% loses cohesion), two new attacks (ink_wave for great drops, ceiling_drip from perches), the
   non-MVP school reactions, waves and deathmatch entries, tiers.
+
+## 11. Revision 1: answers to the critique of 20 Dec
+
+The shared rules are in [ch1to4_shared.md](ch1to4_shared.md); this section applies them to this body and answers every
+finding (11.7). Where this section and sections 1-10 differ, this section wins.
+
+### 11.1 Knockback calibrated against real spell momentum (finding 1)
+
+A great drop of 6 units takes 12% of the push (liquid: the spell splashes into it and goes on). A drop of fewer units moves further (x 6/n): a 3-unit drop is staggered by a small earth Bolt and thrown by a medium one, but earth splits it anyway (DESIGN). Air pushes ink 3x (DESIGN), so a medium air Bolt throws it and a wall splats it: that is DESIGN's air kill. Water also reaches the splat speed, and washes it anyway. Fire, earth and ice never splat it with a medium Bolt: their own reactions (dry, split, freeze) stay the answers.
+
+Body M = 7.2 kg, take_k = 0.12. dv = soft_cap(take_k x push_mult x 2.0 x J x school_k / M) (shared 1).
+
+| Bolt | J (N s) | school_k | push_mult | dv (m/s) | tier |
+| --- | --- | --- | --- | --- | --- |
+| small fire bolt | 12.6 | 1.15 | 1.0 | 0.48 | rock |
+| medium fire bolt | 31.0 | 1.15 | 1.0 | 1.19 | stagger |
+| great fire bolt | 138.0 | 1.15 | 1.0 | 5.29 | fly |
+| small water bolt | 25.2 | 1.75 | 1.0 | 1.47 | stagger |
+| medium water bolt | 62.1 | 1.75 | 1.0 | 3.62 | knockdown |
+| great water bolt | 276.4 | 1.75 | 1.0 | 7.0 | fly |
+| small earth bolt | 35.3 | 1.45 | 1.0 | 1.71 | stagger |
+| medium earth bolt | 86.9 | 1.45 | 1.0 | 4.2 | knockdown |
+| great earth bolt | 386.4 | 1.45 | 1.0 | 7.0 | fly |
+| small air bolt | 10.1 | 2.5 | 3.0 | 2.53 | knockdown |
+| medium air bolt | 24.8 | 2.5 | 3.0 | 5.75 | fly |
+| great air bolt | 110.4 | 2.5 | 3.0 | 7.0 | fly |
+| small ice bolt | 20.2 | 1.15 | 1.0 | 0.77 | rock |
+| medium ice bolt | 49.7 | 1.15 | 1.0 | 1.91 | stagger |
+| great ice bolt | 221.2 | 1.15 | 1.0 | 6.54 | fly |
+
+### 11.2 Every hit reads (Guy, 20 Dec)
+
+Within 0.1 s: the tier's push, at least 3 cells lost at the point as real pieces, the matter flash, a hurt sound by
+tier and the school's state. The smallest flinch that must read from 12 m: 0.03 m or 0.14 rad of the struck part.
+
+| tier | what the player sees |
+| --- | --- |
+| rock | the dome shears 10% away from the hit, a 2 cm dent and a ripple ring at the point, 3+ droplets fly the same way as stains |
+| stagger | it spills flat (squash 0.5) for 0.4 s and the coil in progress is lost; droplets and a stain fan |
+| knockdown | a smear: it slides with the push as a puddle (friction 0.6) leaving a stain trail, then regathers in 1.2-1.5 s |
+| fly | an airborne blob; at 5.5 m/s into a wall half of it stays there as a splat star |
+
+### 11.3 Its blows on a wizard, from momentum (finding 13)
+
+| attack | class | blow (moving mass x speed x share, or force x time) | J (N s) | dv on 59.3 kg (m/s) | tier |
+| --- | --- | --- | --- | --- | --- |
+| leap_splash | melee | 1.2 kg x 6.0 m/s x 1.0: one small drop stops on him (a liquid gives all it carries) | 7.2 | 0.24 | rock |
+| leap_splash (great) | melee | 7.2 kg x 6.0 m/s x 1.0: a great drop of 6 units (5 units: 36 N s, 1.21 stagger) | 43.2 | 1.46 | stagger |
+| ink_wave | area | 4.8 kg x 4.0 m/s x 0.4: the 4-unit front at 4 m/s breaks round the shins: 40% stops on him | 7.68 | 0.26 | rock |
+| ceiling_drip | ranged | 1.2 kg x 5.4 m/s x 1.0: one unit falling 1.5 m | 6.48 | 0.22 | rock |
+
+
+
+### 11.4 Off-camera rule, disruption budget and the four VFX beats (findings 2, 3, 19)
+
+| attack | from outside the frozen drawing camera | disrupts |
+| --- | --- | --- |
+| leap_splash | in view only: the AI starts it only from inside the target's view while he draws | accuracy -0.1 (-0.1 for 5 s on the wand (DESIGN), never stacks) |
+| ink_wave | in view only: the AI starts it only from inside the target's view while he draws | none (boots slick: walk -15% for 2 s (movement, not the stroke)) |
+| ceiling_drip | allowed: tell at the victim: a thin ink thread hangs into his view from above and two drips land 0.3 m in front of his feet as the teardrop forms; audio: a positional tick-tick above him (CC0 drip); telegraph +0.2 s | accuracy -0.1 (as leap_splash, never stacks) |
+
+| attack | anticipation | release | impact | dissipation | greyscale / colour-blind / 12 m |
+| --- | --- | --- | --- | --- | --- |
+| leap_splash | 0-0.45 s: the dome presses down, the far side rises, the gilded stroke climbs to its top and brightens to full | 0.45 s: a teardrop stretch along the arc; a thin trail of beads behind it | 0.85 s: a black splat star on the hand or robe, the stroke smears and flares once, droplets spray 0.3 m | 0.85-2 s: drips run off the sleeve, the stain decal settles (20 s), the stroke rises 0.3 m and fades | the stroke (L* 87) is the only light value on a near-black dome / gold on black reads by value in all three modes / the dome squashes 12 -> 9 px and its 4 px stroke climbs: a pulse |
+| ink_wave | 0-0.6 s: the great drop spreads flat to the wave's true width (1.4 m) on the floor: the area mark; its strokes run to the front edge | 0.6 s: a curling black lip with the strokes riding its crest | 0.6-1.35 s: ink breaks over the boots and hem: dark soaked cloth, spray to knee height | 1.35-2.4 s: the wave re-beads into drops; a wide stain sheet fades over 20 s | the spread sheet is darker than every floor (L* 10) / gold strokes at the front edge read by value / a 1.4 m dark band on the floor |
+| ceiling_drip | 0-0.6 s: on the perch the drop stretches into a hanging teardrop, its stroke points down; a thin ink thread hangs into his view and two drips land 0.3 m in front of his feet | 0.6 s: the teardrop lets go: a falling bead with a short trail | 0.9 s: a splat on the wand hand, a star of ink on the sleeve | 0.9-2 s: drips from the fingers, a stain on the floor | thread and drips are black on a lit floor / value only / the 2 drips in front of his feet are on his own screen (pov shot) |
+
+### 11.5 Changes
+
+- **Calibration (finding 1):** take_k 0.12 on a 6-unit great drop; tier_dv [1.0, 2.5, 5.0] (was [1.0, 2.5, 4.0]); the wall
+  splat moves from 4.0 to 5.5 m/s (proposed to the chapter-1 owner for `damage.wall_splat_mps`), so only air (DESIGN's 3x) and
+  water splat a great drop with a medium Bolt.
+- **Great drop leap (finding 13):** 5-6 units x 1.2 kg x 6 m/s = 36-43 N s, a stagger that cancels the stroke. Kept and said
+  plainly: a merged great drop is a real threat, which is why the lesson is to stop the merge.
+- **Ceiling drip (findings 2, 13):** a falling unit (1.2 kg at 5.4 m/s after 1.5 m) is a rock, not "none". It comes from
+  above the frozen camera, so it hangs a thread into view and lands two drips in front of his feet first: telegraph 0.4 + 0.2 s.
+- **Leap and wave** start only from his front arc while he draws (the swarm already spreads in his front 120 degrees).
+- **Trials** read slower than easy (telegraph_k 1.3, cooldown_k 1.5, aggression 0.4): one teaching room, not a difficulty.
+- **Accent (finding 16):** ink keeps DESIGN's gold stroke; the foldling, lurker, snake and grain moved off gold.
+
+### 11.6 Where it appears (finding 3)
+
+The section 7 wave table is the revised one (the group's share of the arena cap, shared 5).
+
+### 11.7 Findings answered
+
+| finding | answer |
+| --- | --- |
+| 1 light bodies | take_k 0.12, tier_dv [1, 2.5, 5], splat at 5.5 m/s; table 11.1; test_knock_calibrated |
+| 2 frozen camera | drip: thread + 2 drips in front of his feet, directional tick, +0.2 s; leap and wave in view only; pov shots |
+| 3 waves and disruptions | counts cut to the group share (w6 hard 3 great drops); accuracy -0.1 never stacks (shared 4) |
+| 4 trial schools | chapter 1 lesson uses fire and earth only |
+| 13 push tiers | drip rock (6.5 N s); great drop leap stagger at 5+ units; wave 7.7 N s rock (a breaking liquid gives 40%) |
+| 16 sameness | the only gold accent left in the group; hops differ from the frog (0.5-0.8 s, no legs) and the shard no longer hops |
+| 19 VFX | four beats per attack with timings and the three checks (11.4) |
+| LOW | trials differ from easy; no new player-visible names (the names are in i18n/creatures) |
