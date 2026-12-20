@@ -4,7 +4,7 @@ extends Node
 ##   -- --duel          the Duelling Courtyard directly (a robed wizard stands, a click fells a column), the saved look
 ##   -- --title         the title, even on a first-run save (a fresh test save: probes)
 ##   -- --maker         the robing room with the maker open, the default look (a fresh test save: probes)
-##   -- --first-run     the whole first-run flow on a throwaway save (user://first_run_save.json, never the player's)
+##   -- --first-run     the whole first-run flow on a throwaway save (user://first_run_save_<pid>.json, never the player's)
 ##   -- --test a,b,c    the physics gate: tests/runner.gd runs res://tests/test_*.gd whose names contain a, b or c
 ##   -- --probe name    res://tests/<name>.gd as a scene (shots, determinism hashes); quits 2 if it does not load
 ##   -- --hub           the academy hub (AcademySession: walk to the great hall to find a duel)

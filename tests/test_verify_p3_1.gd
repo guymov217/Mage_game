@@ -280,8 +280,15 @@ func test_spell_hits_every_school_on_every_part() -> void:
 					bad.append("%s on %s: unexpected side %s" % [sc, part.part_name, side])
 			if sc == "ice" and part.frozen_until <= VoxelPart.clock():
 				bad.append("ice on %s: not stiff" % part.part_name)
-			if sc == "fire" and not part.spots.any(func(s): return s.kind == "fire"):
-				bad.append("fire on %s: no fire spot" % part.part_name)
+			# (The robe burns before the skin, body/clothes: where his cloth is whole and dry the fire takes it, a cloth fire
+			# front, and the flesh only once it is gone. As fixed on integration/2026-12-19-a.)
+			var cloth_fire := false
+			if ClothLayer.on():
+				for cs: ClothSurface in [ClothLayer.surface(part, false), ClothLayer.hat_surface(f, false) if part == f.head else null]:
+					if cs != null and not cs.fronts.is_empty():
+						cloth_fire = true
+			if sc == "fire" and not part.spots.any(func(s): return s.kind == "fire") and not cloth_fire:
+				bad.append("fire on %s: no fire spot, nor his cloth on fire there" % part.part_name)
 			await _steps(2)
 		await _steps(30)
 		_done(c)
