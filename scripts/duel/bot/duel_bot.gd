@@ -29,6 +29,9 @@ var _ward_end := 0.0
 var _ward_button := -1
 var _warned := false
 var _missed_tell := false
+var _profiles: Dictionary
+var _read_mix := false
+var _escape := Vector2.ZERO
 var _intent := {}
 var _aim_error := Vector2.ZERO
 var _seen := {}
@@ -65,6 +68,7 @@ static func drive(c: Courtyard, cs: Caster, tier_: int, seed_: int, profile := {
 	b.brain = BotBrain.new(row, Tuning.value("bot.tactics"), sd)
 	b.hand = BotHand.new(hash([sd, "pen"]))
 	b.eyes = BotEyes.new(float(row.reaction_s))
+	b._profiles = Tuning.value("combo.duel_profiles")
 	# Settle the hand after releasing a stroke. Use a reticle transition
 	# at this player's drawing speed as one interval between aim checks.
 	b._review_s = Tuning.f("hud.reticle_morph_s") / float(row.speed_k)
@@ -179,9 +183,25 @@ func _answer(me: Dictionary, foe: Dictionary) -> void:
 		if delta.dot(v) > 0.0 and delta.cross(v).length() < float(brain.rules.danger_m) + float(p.radius):
 			threat = "blast" if p.form in ["burst", "nova"] else "aimed"
 			break
-	if threat == "":
+	var hazard := brain.mixed_threat(me.pos, cam.flat_right(), foe, _seen.incoming, _profiles)
+	if threat == "" and hazard.is_empty():
 		_warned = false
 		_missed_tell = false
+		_read_mix = false
+		_escape = Vector2.ZERO
+		return
+	# The first colour may already have prompted a defence. The second
+	# can change footwork, without granting a second dash or Ward roll.
+	if not hazard.is_empty() and not _read_mix and (not _missed_tell or hazard.flight):
+		_read_mix = true
+		_escape = brain.escape(me, hazard, input.move_axis)
+		if _escape != Vector2.ZERO:
+			input.move_axis = _escape
+			_next_walk = clock + float(brain.rules.walk_s)
+			_note("evade", {"seen_at": _seen.t, "pair": hazard.pair, "axis": _escape})
+	if not hazard.is_empty() and _escape != Vector2.ZERO:
+		threat = "wide" if hazard.wide else "aimed"
+	elif threat == "":
 		return
 	if _warned or _ward_button >= 0 or input.fire_held:
 		return
@@ -196,7 +216,10 @@ func _answer(me: Dictionary, foe: Dictionary) -> void:
 			input.press(_ward_button)
 			_ward_end = clock + float(brain.rules.ward_s)
 		"dodge":
-			input.move_axis = Vector2.LEFT if brain.rng.randf() < 0.5 else Vector2.RIGHT
+			if _escape != Vector2.ZERO:
+				input.move_axis = _escape
+			else:
+				input.move_axis = Vector2.LEFT if brain.rng.randf() < 0.5 else Vector2.RIGHT
 			input.dodge()
 		"jump":
 			input.jump()

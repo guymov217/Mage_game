@@ -177,3 +177,6 @@ test_ordan_score
 # Ordered spells. Real bot gestures and physical object contact.
 test_duel_mixtures
 test_mix_objects
+# Stage four. Visible defensive reads and local delayed draw and release.
+test_bot_mixed_defense
+test_duel_loopback

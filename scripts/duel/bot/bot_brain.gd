@@ -34,13 +34,63 @@ func aim_error() -> Vector2:
 func defend(me: Dictionary, threat: String) -> String:
 	if me.down or me.airborne:
 		return ""
+	# Going sideways may still leave us inside a widening fan. Try the
+	# pane first and give it only one roll, even when the dash is down.
+	if threat == "wide" and me.can_ward and rng.randf() < float(rank.ward_p):
+		return "ward"
 	if threat == "blast" and rng.randf() < float(rank.dodge_p):
 		return "jump"
 	if threat != "blast" and me.can_dash and rng.randf() < float(rank.dodge_p):
 		return "dodge"
-	if me.can_ward and rng.randf() < float(rank.ward_p):
+	if threat != "wide" and me.can_ward and rng.randf() < float(rank.ward_p):
 		return "ward"
 	return ""
+
+
+## Infer a danger from delayed colours and visible motion. Prefer the
+## soonest approaching trail to an unfinished drawing. The table describes
+## what a player might expect, not the actual size or landing point.
+func mixed_threat(pos: Vector3, right: Vector3, foe: Dictionary, incoming: Array, profiles: Dictionary) -> Dictionary:
+	var pair := String(foe.get("pair", ""))
+	var side := 0.0
+	var soonest := INF
+	for p: Dictionary in incoming:
+		var key := String(p.get("pair", ""))
+		if not profiles.has(key):
+			continue
+		var v: Vector3 = p.vel
+		var delta := pos - (p.pos as Vector3)
+		if delta.dot(v) <= 0.0:
+			continue
+		var time := delta.dot(v) / v.length_squared()
+		var offset := delta - v * time
+		var row: Dictionary = profiles[key]
+		var margin := float(rules.danger_m) + float(p.radius)
+		if row.shape == "cone":
+			margin += float(row.radius) * (v * time).length()
+		elif row.shape in ["wave", "pool", "cloud", "burst", "ring", "corridor", "vortex", "fan"]:
+			margin += float(row.radius)
+		if offset.length() <= margin and time < soonest:
+			soonest = time
+			pair = key
+			side = signf(offset.dot(right))
+	if not profiles.has(pair):
+		return {}
+	var shape := String(profiles[pair].shape)
+	var wide := shape in ["cone", "wave", "fan", "plane", "ring", "vortex", "burst"]
+	var retreat := shape in ["cloud", "pool", "roll", "wave", "burst"]
+	return {"pair": pair, "side": side, "retreat": retreat, "wide": wide, "flight": is_finite(soonest)}
+
+
+## Called once per encounter. Clear a narrow lane laterally, and leave
+## ground hazards behind instead of advancing into them.
+func escape(me: Dictionary, hazard: Dictionary, walking: Vector2) -> Vector2:
+	if me.down or me.airborne or rng.randf() >= float(rank.read_p):
+		return Vector2.ZERO
+	var side := float(hazard.side)
+	if is_zero_approx(side):
+		side = -1.0 if walking.x < 0.0 else 1.0
+	return Vector2(side, -1.0 if hazard.retreat else 0.0).normalized()
 
 
 ## Strafe between attacks. Close an open gap, or step out from behind

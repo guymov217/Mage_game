@@ -8,10 +8,42 @@ var buffer: Array[Dictionary] = []
 var reaction_s: float
 var enemy_input: CasterInput
 var blank := Color.hex((Tuning.i("trace.color_hex") << 8) | 0xff)
+var _ink := {}
 
 
 func _init(delay: float) -> void:
 	reaction_s = BotBrain.delay_s({"reaction_s": delay}, Tuning.f("bot.read_floor_s"))
+	for pair: String in Tuning.value("combo.duel_profiles"):
+		var name := pair.get_slice("+", 0)
+		if not _ink.has(name):
+			_ink[name] = Caster.school_color(name)
+
+
+## A straight ending can repeat the previous colour. Two distinct colours
+## are a clue, including on a feint, never proof of a completed spell.
+func ink_pair(colors: Array) -> String:
+	var first := ""
+	for col: Color in colors:
+		for school: String in _ink:
+			if not col.is_equal_approx(_ink[school]):
+				continue
+			if first == "":
+				first = school
+			elif school != first:
+				return first + "+" + school
+			break
+	return ""
+
+
+## Match only a visible moving body to its own two-school trail. A chip or
+## an unrelated orb in the same scene cannot disclose the second colour.
+static func _trail_pair(piece: SolidPieces.Piece) -> String:
+	var vd := VfxDirector.current
+	if is_instance_valid(vd):
+		for fx: SpellFx in vd.effects:
+			if fx.piece == piece and fx.phase == "travel" and fx.school2 != "" and fx.is_visible_in_tree():
+				return fx.school + "+" + fx.school2
+	return ""
 
 
 func observe(now: float, sighting: Dictionary) -> Dictionary:
@@ -37,6 +69,10 @@ static func self_state(w: Wizard, cs: Caster) -> Dictionary:
 func visible(cam: MagisterCam, p: Vector3) -> bool:
 	if not cam.is_position_in_frustum(p):
 		return false
+	if is_instance_valid(DuelSpells.current):
+		for effect in DuelSpells.current.get_children():
+			if effect.has_method("obscures") and effect.obscures(cam.global_position, p):
+				return false
 	var ray := PhysicsRayQueryParameters3D.create(cam.global_position, p, VoxelPart.LAYER_WORLD | Breakable.LAYER_RUBBLE)
 	return cam.get_world_3d().direct_space_state.intersect_ray(ray).is_empty()
 
@@ -65,12 +101,13 @@ func see(c: Courtyard, ci: CasterInput, now: float) -> Dictionary:
 			human.head = f.head.global_position
 		if enemy_input != null:
 			var trace := enemy_input.trace
-			if is_instance_valid(trace) and visible(ci.cam, trace.global_position):
+			if is_instance_valid(trace) and trace.is_visible_in_tree() and visible(ci.cam, trace.global_position):
 				human.drawing = true
 				for i in trace.part_count():
 					var col := trace.part_color(i)
 					if not col.is_equal_approx(blank):
 						human.colors.append(col)
+				human["pair"] = ink_pair(human.colors)
 			if enemy_input.caster != null and enemy_input.caster.charge != null and visible(ci.cam, other.tip()):
 				human.orb = enemy_input.caster.charge.seen()
 				human.orb["tip"] = other.tip()
@@ -81,6 +118,6 @@ func see(c: Courtyard, ci: CasterInput, now: float) -> Dictionary:
 		for p: SolidPieces.Piece in c.solid.pieces:
 			if p.caster == w.f or not p.in_flight() or not visible(ci.cam, p.pos):
 				continue
-			state.incoming.append({"pos": p.pos, "vel": p.vel, "school": p.school, "form": p.form,
+			state.incoming.append({"pos": p.pos, "vel": p.vel, "school": p.school, "form": p.form, "pair": _trail_pair(p),
 				"caster_slot": other.slot if p.caster == f else -1, "born_t": now - p.age, "radius": p.radius})
 	return observe(now, state)
