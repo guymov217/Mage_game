@@ -63,3 +63,30 @@ echo
 echo "behind/ahd = commits on main not in the branch / commits on the branch not in main."
 echo "in-integ   = yes if the branch head is an ancestor of ${integ#origin/}; no:N = N commits of the branch are missing there."
 echo "GATE.min   = tests/GATE.min on that branch (each branch measures its own tree; never add these numbers up)."
+
+# The machine-only work of 00_START.md section 0.6: is each branch on origin, does it contain the required commit, and
+# which "WIP saved at handover" commit (if any) sits on top of it.
+echo
+echo "machine-only work (00_START.md 0.6):"
+printf '%-26s %-8s %s\n' "branch" "needs" "result"
+for row in "sound/first-pass a646889" "sound/voices a76e943" "vfx/form-raise 8297526" "vfx/form-new b636940" \
+	"vfx/rune-sigils 492389c" "game/duel-core-C 3b4c8c3" "game/duel-core-A b4646aa" "ui/title-and-maker 5f23d40" \
+	"beasts/chapter1 1845061" "body/sever-anything 45d8df4" "beasts/bestiary-small_a 6ad8f27" "chore/workflow-scripts -"; do
+	set -- $row
+	b=$1; need=$2; ref=origin/$b
+	if ! git rev-parse -q --verify "$ref" >/dev/null; then
+		res="ABSENT on origin"
+	elif [ "$need" = "-" ]; then
+		res="present ($(git log -1 --format=%h "$ref"))"
+	elif ! git cat-file -e "$need^{commit}" 2>/dev/null; then
+		res="present ($(git log -1 --format=%h "$ref")), but $need is not in this clone: MISSING"
+	elif git merge-base --is-ancestor "$need" "$ref"; then
+		wip=$(git log --format=%h --grep='^WIP saved at handover' "$need..$ref" | head -n 1)
+		res="ok, contains $need${wip:+; WIP $wip}"
+	else
+		res="present ($(git log -1 --format=%h "$ref")), MISSING $need"
+	fi
+	printf '%-26s %-8s %s\n' "$b" "$need" "$res"
+done
+echo "Rows that need a WIP (form-raise, form-new, duel-core-C, title-and-maker, chapter1, bestiary-small_a) are complete"
+echo "only with a 'WIP' hash shown; sound/first-pass and sound/voices are complete with or without one."
