@@ -29,6 +29,8 @@ var clashes: Array = []       # (tests, film) spells that met in the air: {a, b,
 var ward_hp := {}             # fighter instance id -> the Ward's durability left (defense.ward_durability)
 var ward_log: Array = []      # {f, cost, push, hp, broken, kind}
 var delayed: Array = []       # the time school's second beats: {t, f, J, way, at, school}
+var media: Array = []         # Wall media (4.3, M3): analytic boxes {kind, school, cast, centre, basis, half, until, stop, flow, flow_dir}
+var crossings: Dictionary = {} # (tests, film) "piece id|medium" -> {cast, school, cls, kind, d, v_in, v_out, deflect_deg, dp, outcome}
 var stats := {"contacts": 0, "energy": 0, "ward": 0, "clash": 0, "react": 0, "arc": 0, "ripple": 0, "echo": 0, "streams": 0, "reflect": 0, "pair_tests": 0}
 var clock := 0.0
 var _n := 0
@@ -62,6 +64,8 @@ func clear() -> void:
 	ward_hp.clear()
 	ward_log.clear()
 	delayed.clear()
+	media.clear()
+	crossings.clear()
 
 
 # ------------------------------------------------------------------------------------------------ momentum (2.1)
@@ -422,7 +426,112 @@ func _physics_process(dt: float) -> void:
 			else:
 				keep.append(d)
 		delayed = keep
+	_media()
 	_pairs()
+
+
+# ------------------------------------------------------------------------------------------------ Wall media (4.3, M3)
+
+## A Wall of `school` standing at `floor_at` (its foot), its basis (x along its length, z through it) and size [length, height,
+## thickness]: a medium (data wall_media.medium: fire, air, telekinesis, water, shadow...) is an analytic box every live spell
+## body is tested against per tick; returns the medium's record ({} when the school's wall is solid or not built as a medium).
+func add_medium(school: String, cast: int, floor_at: Vector3, basis: Basis, size: Vector3, life_s: float) -> Dictionary:
+	var wm: Dictionary = SpellContact.data().get("wall_media", {})
+	var kind := String((wm.get("medium", {}) as Dictionary).get(school, ""))
+	if kind == "":
+		return {}
+	var md: Dictionary = (SpellContact.data().get("media", {}) as Dictionary).get(kind, {})
+	var th: Variant = md.get("thickness_m", size.z)
+	var thick := maxf(size.z, float(th) if (th is float or th is int) else size.z)
+	var b := basis.orthonormalized()
+	var fd := Vector3.ZERO
+	match String(md.get("flow_dir", "")):
+		"up":
+			fd = Vector3.UP
+		"":
+			fd = Vector3.ZERO
+		_:
+			fd = b.x   # (telekinesis: along the wall, the caster's bend side)
+	var rec := {"kind": kind, "school": school, "cast": cast, "centre": floor_at + Vector3.UP * size.y * 0.5, "basis": b,
+		"half": Vector3(size.x, size.y, thick) * 0.5, "until": clock + life_s, "stop": float(md.get("stop_Ns_per_m", 0.0)),
+		"flow": float(md.get("flow_Ns_per_m", 0.0)) if (md.get("flow_Ns_per_m") is float or md.get("flow_Ns_per_m") is int) else 0.0, "flow_dir": fd}
+	media.append(rec)
+	return rec
+
+
+## The length of segment a -> b inside the box (slab clipping in the box's frame).
+static func seg_in_box(a: Vector3, b: Vector3, centre: Vector3, basis: Basis, half: Vector3) -> float:
+	var inv := basis.inverse()
+	var la := inv * (a - centre)
+	var lb := inv * (b - centre)
+	var d := lb - la
+	var t0 := 0.0
+	var t1 := 1.0
+	for i in 3:
+		if absf(d[i]) < 1e-9:
+			if absf(la[i]) > half[i]:
+				return 0.0
+			continue
+		var u0 := (-half[i] - la[i]) / d[i]
+		var u1 := (half[i] - la[i]) / d[i]
+		if u0 > u1:
+			var tmp := u0
+			u0 = u1
+			u1 = tmp
+		t0 = maxf(t0, u0)
+		t1 = minf(t1, u1)
+		if t0 >= t1:
+			return 0.0
+	return (b - a).length() * (t1 - t0)
+
+
+## Every live spell body crossing a medium this tick: stop_Ns_per_m x the metres crossed off its momentum along its way, and
+## flow_Ns_per_m x the metres along the medium's flow (fire and air lift it, telekinesis bends it along the wall). Deflection
+## by momentum, never a fixed angle: a light fire bolt bends 27 deg through an air wall, a heavy stone 9. A fire body inside
+## a water wall becomes steam.
+func _media() -> void:
+	if media.is_empty():
+		return
+	media = media.filter(func(m: Dictionary) -> bool: return float(m.until) > clock)
+	var sp := SolidPieces.current
+	if sp == null or not is_instance_valid(sp) or media.is_empty():
+		return
+	for p: SolidPieces.Piece in sp.pieces:
+		if p.state != SolidPieces.FLY or p.mass_kg <= 0.0:
+			continue
+		for mi in media.size():
+			var md: Dictionary = media[mi]
+			var d := seg_in_box(p.prev, p.pos, md.centre, md.basis, md.half)
+			if d <= 0.0:
+				continue
+			var key := "%d|%d" % [p.id, mi]
+			var rec: Dictionary = crossings.get(key, {})
+			if rec.is_empty():
+				rec = {"cast": p.cast, "school": p.school, "cls": p.cls, "kind": md.kind, "d": 0.0, "v_in": p.vel, "v_out": p.vel, "deflect_deg": 0.0,
+					"dp": 0.0, "outcome": "through", "at": p.pos}
+				crossings[key] = rec
+			rec.d = float(rec.d) + d
+			if String(md.kind) == "water_wall" and p.cls == "plasma":
+				p.state = SolidPieces.GONE
+				p.outcome = "steam"
+				rec.outcome = "steam"
+				if SprayDraw.current != null and is_instance_valid(SprayDraw.current):
+					SprayDraw.current.add_puff(p.pos, Vector3.UP * 1.5, "liquid", 24, "Steam")
+				break
+			var P := p.vel * p.mass_kg
+			var pm := P.length()
+			var P2 := P - (P / maxf(pm, 1e-9)) * minf(float(md.stop) * d, pm) + (md.flow_dir as Vector3) * float(md.flow) * d
+			var v2 := P2 / p.mass_kg
+			rec.dp = float(rec.dp) + (P2 - P).length()
+			if v2.length() < SpellContact.t("stop_mps"):
+				p.state = SolidPieces.GONE
+				p.outcome = "stopped_in_" + String(md.kind)
+				rec.outcome = "stopped"
+				break
+			p.vel = v2
+			p.basis = SolidPieces.basis_fwd(v2)
+			rec.v_out = v2
+			rec.deflect_deg = rad_to_deg((rec.v_in as Vector3).angle_to(v2))
 
 
 ## Spell vs spell (section 5): sort-and-sweep along x of the live bodies' swept bounds, same-cast pairs skipped; the narrow

@@ -74,6 +74,9 @@ var _last_step := -1
 var _fuse_lit := -1
 var _wall: VoxelShape = null
 var _wall_rows := -1
+var _wall_brk: Breakable = null     # EVERY SPELL IS PHYSICAL (4.2): a solid Wall (earth, ice, metal...) is a Breakable the law strikes
+var _wall_med := {}                 # (4.3, M3): a medium Wall (fire, air, telekinesis, water...) is SpellPhysics' analytic box
+var _fall_at := -1                  # the frame the wall comes down early (its Breakable broke)
 var _glyph: VoxelShape = null
 var _glyph_cells: Array = []
 var _glyph_n := -1
@@ -934,7 +937,7 @@ func _wall_frame(k: int) -> void:
 	var fr: Dictionary = VfxData.dict("vfx.form.wall.frames")
 	var rise0 := fire_f + int(fr.arc)
 	var hold := int(VfxData.f("vfx.form.wall.hold_s") * FPS)
-	var fall0 := rise0 + int(fr.rise) + hold
+	var fall0 := rise0 + int(fr.rise) + hold if _fall_at < 0 else _fall_at
 	if k == fire_f:
 		_release(false)
 		phase = "travel"
@@ -963,6 +966,7 @@ func _wall_frame(k: int) -> void:
 		var li: Dictionary = VfxData.school(school, "light")
 		_light = director.lights.request("travel", pal.color(school, "light"), float(li.energy) * light_k, float(li.range), to + Vector3.UP,
 			{"flicker_hz": float(li.flicker_hz), "flicker_amp": float(li.flicker_amp)})
+		_wall_physics(fwd, float(fall0 - k) / FPS)
 		if school == "air" or school == "telekinesis":
 			_lens = FxDistort.make("heat" if school == "air" else "lens", 1.1, 0.0, _lens_rim(school), director.low_graphics)
 			_lens.position = to + Vector3.UP * 0.95
@@ -974,6 +978,9 @@ func _wall_frame(k: int) -> void:
 		phase = "tail"
 		director.governor.set_kind(id, "tail")
 	if k == fall0 + int(fr.collapse):
+		if _wall_brk != null and is_instance_valid(_wall_brk):
+			_wall_brk.queue_free()
+		_wall_brk = null
 		if _wall != null:
 			_free(_wall)
 			_wall = null
@@ -984,6 +991,35 @@ func _wall_frame(k: int) -> void:
 			director.lights.release(_light)
 			_light = -1
 		end_f = k + 60
+
+
+## EVERY SPELL IS PHYSICAL (docs/tech/spell_physics.md 4.2, 4.3): the risen Wall is physical. A solid school's wall (data
+## wall_media.solid: earth, ice, metal, bone, wood) is a Breakable box the law strikes (spells stop at it, it loses hp and comes
+## down early when it breaks); a medium's (fire, air, telekinesis, water, shadow) is SpellPhysics' analytic box: every spell body
+## that crosses it is slowed and bent by momentum (or, fire in water, turned to steam). Host-side: the director's physics.
+func _wall_physics(fwd: Vector3, life_s: float) -> void:
+	if not SpellPhysics.on():
+		return
+	var sz: Array = VfxData.arr("vfx.form.wall.size_m")
+	var length := float(sz[0]) * float(Tuning.arr("spell.size_radius")[size]) / float(Tuning.arr("spell.size_radius")[1])
+	var dims := Vector3(length, float(sz[1]), float(sz[2]))
+	var foot := Vector3(to.x, director.floor_y, to.z)
+	var basis := _basis_fwd(fwd)
+	var wm: Dictionary = SpellContact.data().get("wall_media", {})
+	var solid := String((wm.get("solid", {}) as Dictionary).get(school, ""))
+	if solid != "":
+		var holder := SolidPieces.current.get_parent() as Node3D if SolidPieces.current != null else null
+		if holder == null:
+			return
+		var model := String((wm.get("solid_model", {}) as Dictionary).get(solid, "sp_wall_stone"))
+		var box := BoxShape3D.new()
+		box.size = dims
+		_wall_brk = Breakable.make(holder, model, solid, foot, atan2(basis.z.x, basis.z.z), box, Vector3(0, dims.y * 0.5, 0), [], {}, false, float(wm.get("solid_hp_mul", 1.0)))
+		_wall_brk.broke.connect(func(_b: Breakable) -> void:
+			if _fall_at < 0:
+				_fall_at = int(t * FPS) + 1)
+		return
+	_wall_med = SpellPhysics.current.add_medium(school, id, foot, basis, dims, life_s)
 
 
 func _update_wall(eye: Vector3) -> void:
@@ -1001,7 +1037,7 @@ func _update_wall(eye: Vector3) -> void:
 	if _wall == null:
 		return
 	var rise0 := float(fire_f + int(fr.arc))
-	var fall0 := rise0 + float(fr.rise) + VfxData.f("vfx.form.wall.hold_s") * FPS
+	var fall0 := rise0 + float(fr.rise) + VfxData.f("vfx.form.wall.hold_s") * FPS if _fall_at < 0 else float(_fall_at)
 	var sz: Array = VfxData.arr("vfx.form.wall.size_m")
 	var rows_total := 19
 	var up := clampf((ff - rise0) / float(fr.rise), 0.0, 1.0)

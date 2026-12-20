@@ -93,3 +93,4 @@ test_spell_knock
 test_spell_vs_spell
 test_spell_ward
 test_air_tk_distinct
+test_spell_wall

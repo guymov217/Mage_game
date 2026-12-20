@@ -1,5 +1,5 @@
 {
- "_about": "EVERY SPELL IS PHYSICAL (Guy's order, 20 Dec; CLAUDE.md; docs/DESIGN.md \"כל קסם הוא פיזיקלי\"; design: docs/tech/spell_physics.md). Every school is one matter CLASS (or more): how much mass it has per unit, how hard and elastic it is, what it does on contact (lodge, bounce, shatter, splash, spread, wrap, reflect, arc, ripple, pool...), how its scatter leaves and what it leaves behind. One contact law (SpellContact.resolve) uses these numbers for every school and form against every surface (bodies, props, walls, the Ward, media and other spells). The matter schools' piece rules stay in data/solid_matter.json (vfx/solid-matter); this file adds the class layer above them, the energy schools, surfaces, media, spell vs spell, forms, net, perf and test tolerances. Global scalars are data/tuning.json spell_physics.*. Every number here is impl (chosen in design, to calibrate in the build). Revised after the critic pass (C1-C5, H1-H11, M1-M12, L1-L7: docs/tech/spell_physics.md 13). Not read by code yet. The predicted tables come from tools/spell_physics_table.gd (Grammar.compose + the reference law), never by hand.",
+ "_about": "EVERY SPELL IS PHYSICAL (Guy's order, 20 Dec; CLAUDE.md; docs/DESIGN.md \"כל קסם הוא פיזיקלי\"; design: docs/tech/spell_physics.md). Every school is one matter CLASS (or more): how much mass it has per unit, how hard and elastic it is, what it does on contact (lodge, bounce, shatter, splash, spread, wrap, reflect, arc, ripple, pool...), how its scatter leaves and what it leaves behind. One contact law (SpellContact.resolve) uses these numbers for every school and form against every surface (bodies, props, walls, the Ward, media and other spells). The matter schools' piece rules stay in data/solid_matter.json (vfx/solid-matter); this file adds the class layer above them, the energy schools, surfaces, media, spell vs spell, forms, net, perf and test tolerances. Global scalars are data/tuning.json spell_physics.*. Every number here is impl (chosen in design, to calibrate in the build). Revised after the critic pass (C1-C5, H1-H11, M1-M12, L1-L7: docs/tech/spell_physics.md 13). The predicted tables come from tools/spell_physics_table.gd (Grammar.compose + the reference law), never by hand.",
  "doc": "כל קסם הוא פיזיקלי",
  "classes": {
   "stone": {
@@ -1170,6 +1170,14 @@
    "p": "C1: each body mass / copies x v_ref x form_k (0.5)",
    "form_k": 0.5
   }
+ },
+ "wall_media": {
+  "_about": "M3 (section 4.3): which school's Wall is an analytic medium (a box from the wall's own data, tested per tick per live spell body: stop and flow per metre crossed) and which is solid matter (a Breakable the law strikes). Schools not listed: a medium of the class's nearest kind is not built yet (their Wall stays visual).",
+  "medium": {"fire": "fire_wall", "air": "air_wall", "telekinesis": "tk_wall", "water": "water_wall", "shadow": "shadow_cloud", "blood": "water_wall", "levitation": "tk_wall", "gravity": "tk_wall"},
+  "solid": {"earth": "stone", "ice": "ice", "metal": "stone", "necromancy": "stone", "nature": "wood", "life": "wood"},
+  "solid_model": {"stone": "sp_wall_stone", "ice": "sp_wall_ice", "wood": "sp_wall_stone"},
+  "solid_hp_mul": 1.0,
+  "steam": "a fire (plasma) body inside a water wall becomes steam: it goes, a puff stays (the named reaction Steam)"
  },
  "spell_vs_spell": {
   "test": "M6: every pair of live bodies from different casts, after a sort-and-sweep broadphase along x: closest approach of their RELATIVE motion within the tick < r1 + r2 (no physics query)",
