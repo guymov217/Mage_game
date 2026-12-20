@@ -788,7 +788,10 @@ static func _particles(root: Node3D, c: Dictionary, flame: bool) -> CPUParticles
 	var mat := StandardMaterial3D.new()
 	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	mat.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+	# Without this the billboard drops the particle scale and every puff is a metre wide.
+	mat.billboard_keep_scale = true
 	mat.vertex_color_use_as_albedo = true
+	mat.vertex_color_is_srgb = true  # the ramp is the DESIGN palette (sRGB): soot stays soot
 	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	# Mixed, not added: a pile of overlapping flames stays the colour of flame instead of
 	# stacking past the glow threshold into a white bloom that hides the page.

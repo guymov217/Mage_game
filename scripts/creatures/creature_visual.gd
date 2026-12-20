@@ -40,7 +40,7 @@ void fragment() {
         base = vec3(0.023,0.018,0.014);
     } else if (mark > 0.48) {
         base = vec3(1.0,0.32,0.027);
-        heat = 1.0;
+        heat = 0.35;  // a glowing ember, still orange: at full heat it washed out to a pale yellow line
     } else if (mark > 0.36) {
         base = vec3(0.147,0.068,0.025);
     } else if (mark > 0.22) {

@@ -102,6 +102,9 @@ class Core extends VoxelPart:
 		voxel.size = Vector3.ONE * unit
 		var material := StandardMaterial3D.new()
 		material.vertex_color_use_as_albedo = true
+		# The palettes are sRGB (as on every VoxelPart): read as linear, a piece that broke off
+		# came out pale, and burnt paper fell as cream strips instead of char and ash.
+		material.vertex_color_is_srgb = true
 		voxel.material = material
 		mm = MultiMesh.new()
 		mm.mesh = voxel
