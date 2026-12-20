@@ -265,7 +265,10 @@ func _seg_classes() -> void:
 	_clear_stage()
 	_side_cam()
 	await _secs(1.2)
+	var pick := OS.get_environment("SCHOOLS")   # (the film renders in parts: one Godot process grows with every wizard it spawns)
 	for school: String in FILM_SCHOOLS:
+		if pick != "" and not (pick.split(",") as Array).has(school):
+			continue
 		# (a fresh, standing wizard for every school: each push and scatter reads from the same stance)
 		_clear_stage()
 		_side_cam()
@@ -415,8 +418,16 @@ func _blast_text(c: int) -> String:
 			"wizard":
 				parts.append("%s: J %.1f N s, %d%% of the rays" % [(r.f as Fighter).name if is_instance_valid(r.f) else "?", float(r.J), int(round(float(r.share) * 100.0))])
 			"breakable":
-				parts.append("%s struck %.1f N s" % ["the screen" if float(r.share) < 0.99 or (r.b as Breakable).kind == "stone" else "the crate", float(r.J)])
+				parts.append(("the screen: %.1f N s" if float(r.d) < 1.2 else "a prop %.0f m out: %.1f N s") % ([float(r.J)] if float(r.d) < 1.2 else [float(r.d), float(r.J)]))
 	return "   ".join(parts) if not parts.is_empty() else "the front reached nothing"
+
+
+## Waits until every blast front has gone out to its radius (slowed, the front takes longer in steps), at most 4 s of steps.
+func _front_out() -> void:
+	var n := 0
+	while n < 480 and not SpellPhysics.current.fronts.is_empty():
+		await get_tree().physics_frame
+		n += 1
 
 
 ## Nova: the caster's ring goes out over the floor and throws each wizard in it once, away from him, by its share; the one
@@ -433,7 +444,7 @@ func _seg_nova() -> void:
 		extras.append(a.f)
 		var b := Wizard.spawn(court, AT + Vector3(0, 0, -1.7), AT + Vector3(0, 0, 10), Color(0.3, 0.42, 0.3), 1, "ice", "Covered", "adept")
 		extras.append(b.f)
-		var scr := Breakable.make(court, "sp_wall_stone", "stone", AT + Vector3(0, 0, -0.85), 0.0, Courtyard._box(Vector3(1.1, 2.0, 0.3)), Vector3(0, 1.0, 0), [], {}, true, 3.0)
+		var scr := Breakable.make(court, "sp_wall_stone", "stone", AT + Vector3(0.25, 0, -0.85), 0.0, Courtyard._box(Vector3(0.6, 2.0, 0.3)), Vector3(0, 1.0, 0), [], {}, true, 3.0)
 		scr.set_meta("film", true)
 		_say("%s Nova: a ring from the caster" % school.to_upper(), "it throws each wizard once, away from him, by the share of it that reaches him")
 		await _steps(60)
@@ -445,10 +456,9 @@ func _seg_nova() -> void:
 		while n < 240 and fx.front.is_empty():
 			await get_tree().physics_frame
 			n += 1
-		await _steps(4)
 		Engine.time_scale = SLOW
-		_slow_until = _clock + SLOW_S
-		await _secs(0.25)
+		_slow_until = _clock + SLOW_S * 2.0
+		await _front_out()
 		_say("%s Nova: a ring from the caster" % school.to_upper(), _blast_text(fx.id))
 		await _secs(SLOW_S + 0.9)
 
@@ -467,10 +477,9 @@ func _seg_rune() -> void:
 	while n < 600 and fx.front.is_empty():
 		await get_tree().physics_frame
 		n += 1
-	await _steps(4)
 	Engine.time_scale = SLOW
-	_slow_until = _clock + SLOW_S
-	await _secs(0.25)
+	_slow_until = _clock + SLOW_S * 2.0
+	await _front_out()
 	_say("EARTH Rune under him", _blast_text(fx.id))
 	await _secs(SLOW_S + 0.9)
 
