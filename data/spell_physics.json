@@ -1,0 +1,1139 @@
+{
+ "_about": "EVERY SPELL IS PHYSICAL (Guy's order, 20 Dec; CLAUDE.md; docs/DESIGN.md \"כל קסם הוא פיזיקלי\"; design: docs/tech/spell_physics.md). Every school is one matter CLASS (or more): how much mass it has per unit, how hard and elastic it is, what it does on contact (lodge, bounce, shatter, splash, spread, wrap, reflect, arc, ripple, pool...), how its scatter leaves and what it leaves behind. One contact law (SpellContact.resolve) uses these numbers for every school and form against every surface (bodies, props, walls, the Ward, media and other spells). The matter schools' piece rules stay in data/solid_matter.json (vfx/solid-matter); this file adds the class layer above them, the energy schools, surfaces, media, spell vs spell, forms, net, perf and test tolerances. Global scalars are data/tuning.json spell_physics.*. Every number here is impl (chosen in design, to calibrate in the build). Not read by code yet.",
+ "doc": "כל קסם הוא פיזיקלי",
+ "classes": {
+  "stone": {
+   "schools": [
+    "earth"
+   ],
+   "mass_unit": [
+    0.8,
+    1.2
+   ],
+   "hardness": 0.7,
+   "restitution": 0.2,
+   "friction": 0.6,
+   "absorb": 0.3,
+   "verbs": [
+    "lodge",
+    "snap",
+    "deflect",
+    "shatter"
+   ],
+   "head_on": "lodge (pebbles, shards) or stop and drop (chunks), shatter past the material's energy (solid_matter.json)",
+   "graze": "glance: keeps its tangential speed, a grey scrape on the robe",
+   "spray": {
+    "n": 12,
+    "cone_deg": 20,
+    "hard_widen_deg": 25,
+    "speed_keep": 0.6,
+    "gravity_k": 1.0,
+    "life_s": 0.9,
+    "what": "grit and stone flakes"
+   },
+   "leaves": "rubble at his feet (ammunition), lodged flakes, dust",
+   "reads": "grey chunks stop dead on him and drop; a grit fan bounces back off the mirror line",
+   "engine": "SolidPieces (vfx/solid-matter) as built; only the scatter axis changes (mirror, section 3)"
+  },
+  "brittle": {
+   "schools": [
+    "ice"
+   ],
+   "also": [
+    "blood (crystal)",
+    "alchemy (glass)"
+   ],
+   "mass_unit": [
+    0.4,
+    0.6
+   ],
+   "hardness": 0.9,
+   "restitution": 0.15,
+   "friction": 0.1,
+   "absorb": 0.2,
+   "verbs": [
+    "lodge",
+    "snap",
+    "shatter"
+   ],
+   "head_on": "sharp shards lodge, a lance snaps at the tip, a chunk shatters into a fan around the MIRROR axis",
+   "graze": "slides off (low friction) and keeps most of its speed, a frost streak on the surface",
+   "spray": {
+    "n": 10,
+    "cone_deg": 15,
+    "hard_widen_deg": 30,
+    "speed_keep": 0.7,
+    "gravity_k": 1.0,
+    "life_s": 0.8,
+    "what": "ice shards and frost dust (shards >= live size can hit again)"
+   },
+   "leaves": "lodged shards that melt, a frost patch, a ring of shards",
+   "reads": "a bright crack and a glittering fan thrown back along the mirror; wider off stone than off a robe",
+   "engine": "SolidPieces; _shatter's fan axis becomes the mirror (today: the normal)"
+  },
+  "liquid": {
+   "schools": [
+    "water",
+    "blood"
+   ],
+   "also": [
+    "mud (water+earth)",
+    "magma (earth+fire)",
+    "glue (alchemy)"
+   ],
+   "mass_unit": [
+    0.5,
+    0.7
+   ],
+   "hardness": 0.0,
+   "restitution": 0.0,
+   "friction": 0.3,
+   "absorb": 0.4,
+   "verbs": [
+    "splash",
+    "soak",
+    "pool"
+   ],
+   "head_on": "a splash crown in the struck surface's plane: no drop leaves the far side inside his silhouette; 40% soaks the part and its neighbours",
+   "graze": "a sheet that runs along the surface and leaves off the far edge along the mirror, wetting a stripe",
+   "spray": {
+    "n": 24,
+    "cone_deg": 35,
+    "hard_widen_deg": 30,
+    "speed_keep": 0.5,
+    "gravity_k": 1.0,
+    "life_s": 0.7,
+    "what": "droplets; sheets on stone fan wider than on cloth"
+   },
+   "leaves": "soaked robe (darker x0.6, heavy), drips 3 s, a puddle at his feet (conducts, freezes)",
+   "reads": "the sheet bursts flat on his front, droplets fall at his feet, the robe goes dark",
+   "sub": {
+    "mud": {
+     "speed_keep": 0.3,
+     "sticks": "slows feet 3 s"
+    },
+    "magma": {
+     "also_class": "plasma",
+     "burns": true
+    },
+    "blood": {
+     "stains": true
+    },
+    "glue": {
+     "sticks": "glues the part to the next thing it touches"
+    }
+   },
+   "engine": "SolidPieces splash as built; energy-free crown rule (section 3.3)"
+  },
+  "plasma": {
+   "schools": [
+    "fire"
+   ],
+   "mass_unit": [
+    0.1,
+    0.1
+   ],
+   "hardness": 0.0,
+   "restitution": 0.0,
+   "friction": 0.1,
+   "absorb": 0.5,
+   "verbs": [
+    "spread",
+    "wrap",
+    "ignite"
+   ],
+   "head_on": "the fireball flattens on him and spreads over the surface; flames lick round the part up to wrap_deg (never out through his front-to-back line)",
+   "graze": "a flame tongue that skids along the surface and leaves along the mirror, a scorch streak",
+   "wrap_deg": 110,
+   "spray": {
+    "n": 16,
+    "cone_deg": 30,
+    "hard_widen_deg": 20,
+    "speed_keep": 0.45,
+    "gravity_k": -0.2,
+    "life_s": 0.6,
+    "what": "embers (rise) and flame tongues along the surface"
+   },
+   "leaves": "burn spot (Fire.tick), scorched cloth, embers, smoke",
+   "reads": "orange sheet spreading over the struck side, tongues curling round his edges, embers thrown back and rising",
+   "engine": "EnergyBody + SpellContact (new); burn as today (Fire.tick)"
+  },
+  "light": {
+   "schools": [
+    "light"
+   ],
+   "mass_unit": [
+    0.0,
+    0.0
+   ],
+   "hardness": 0.0,
+   "restitution": 1.0,
+   "friction": 0.0,
+   "absorb": "1 - surface.shine x reflect (the rest reflects with restitution 1, friction 0)",
+   "reflect": 0.9,
+   "verbs": [
+    "reflect",
+    "glance",
+    "scorch"
+   ],
+   "head_on": "the absorbed share scorches the spot; the reflected share leaves as a LIVE ray along the mirror (it can hit the caster or another)",
+   "graze": "glances from graze_deg_light: almost all of it reflects at the mirror angle, a bright streak",
+   "graze_deg": 45,
+   "spray": {
+    "n": 6,
+    "cone_deg": 3,
+    "hard_widen_deg": 10,
+    "speed_keep": 1.0,
+    "gravity_k": 0.0,
+    "life_s": 0.25,
+    "what": "glints; rough surfaces widen the reflection"
+   },
+   "leaves": "a glare spot, a scorch streak",
+   "reads": "a hard white bounce at the exact mirror angle: the only school whose remainder keeps full speed",
+   "engine": "EnergyBody + SpellContact; reflected live body (one bounce, spell_physics.reflect_max)"
+  },
+  "electric": {
+   "schools": [
+    "lightning"
+   ],
+   "mass_unit": [
+    0.0,
+    0.0
+   ],
+   "hardness": 0.0,
+   "restitution": 0.0,
+   "friction": 0.0,
+   "absorb": 0.5,
+   "verbs": [
+    "arc",
+    "jolt",
+    "ground"
+   ],
+   "head_on": "a jolt (limp body for a beat), then arc_share of the remainder jumps to the nearest conductor within arc_m (wet body, metal, puddle, lodged metal); none: sparks along the mirror and a ground arc to the floor",
+   "graze": "the bolt skips along the surface to the next conductor, a fern burn",
+   "arc_m": 3.0,
+   "arc_share": 0.5,
+   "spray": {
+    "n": 20,
+    "cone_deg": 25,
+    "hard_widen_deg": 15,
+    "speed_keep": 0.8,
+    "gravity_k": 0.6,
+    "life_s": 0.3,
+    "what": "sparks"
+   },
+   "leaves": "entry and exit pits (chip pit), a fern burn on the robe, ozone",
+   "reads": "a jagged yellow jump to the nearest metal or water, never a spray cloud",
+   "engine": "EnergyBody + SpellContact; conductor query = one intersect_shape sphere of arc_m (section 8)"
+  },
+  "gust": {
+   "schools": [
+    "air"
+   ],
+   "mass_unit": [
+    0.0,
+    0.0
+   ],
+   "hardness": 0.05,
+   "restitution": 0.0,
+   "friction": 0.0,
+   "absorb": 0.2,
+   "verbs": [
+    "shove",
+    "flow_around",
+    "scatter"
+   ],
+   "head_on": "the gust breaks on him: it splits into two OPEN streams that flow round the silhouette (each side by the body's width), shoving him; it never closes into a ring",
+   "graze": "most of it bends away along the mirror and keeps going, dust whipped off the surface",
+   "stream_split": 2,
+   "spray": {
+    "n": 18,
+    "cone_deg": 40,
+    "hard_widen_deg": 15,
+    "speed_keep": 0.75,
+    "gravity_k": 0.3,
+    "life_s": 0.7,
+    "what": "pale dashed streaks, dust and grit, loose cloth"
+   },
+   "leaves": "a dust ring, robe flaps, loose things blown away",
+   "reads": "grey-white open streaks parting round him; things around scatter and bend away",
+   "engine": "EnergyBody + SpellContact; flow-around draws on the struck body's hull"
+  },
+  "field": {
+   "schools": [
+    "telekinesis",
+    "levitation",
+    "gravity",
+    "space",
+    "size"
+   ],
+   "mass_unit": [
+    0.0,
+    0.0
+   ],
+   "hardness": 0.4,
+   "restitution": 0.0,
+   "friction": 1.0,
+   "absorb": 1.0,
+   "verbs": [
+    "grip",
+    "bend",
+    "throw"
+   ],
+   "head_on": "the lens closes round the struck part (a CLOSED ring with a dark heart contracts), grips him (Knockback TK grip), then throws: all its momentum goes into the grip",
+   "graze": "the field bends round the part and drags it sideways (a turn), the lens slides on",
+   "spread_deg": 2,
+   "spray": {
+    "n": 0,
+    "cone_deg": 2,
+    "hard_widen_deg": 0,
+    "speed_keep": 0.9,
+    "gravity_k": 0.0,
+    "life_s": 0.8,
+    "what": "no spray: the voxel chips it squeezes out leave as ONE group along the mirror after the grip"
+   },
+   "leaves": "a fading violet rim on the part, a tidy cluster of squeezed chips",
+   "reads": "violet closed shapes, a hold then a throw, things move together",
+   "sub": {
+    "telekinesis": {
+     "verb": "grip then throw (Knockback TK)"
+    },
+    "levitation": {
+     "verb": "lift",
+     "lift_bias": 0.7
+    },
+    "gravity": {
+     "verb": "well",
+     "down_bias": 0.6,
+     "well_r_m": 1.5,
+     "well_s": 0.6
+    },
+    "space": {
+     "verb": "fold",
+     "rift_s": 0.3,
+     "note": "the remainder leaves from a small rift on the mirror line"
+    },
+    "size": {
+     "verb": "scale",
+     "note": "the remainder resizes the struck loose thing; carried matter keeps its own class"
+    }
+   },
+   "engine": "EnergyBody + SpellContact; the push is Knockback's TK grip (knockback.tk_*), never a second system"
+  },
+  "organic": {
+   "schools": [
+    "life",
+    "nature"
+   ],
+   "mass_unit": [
+    0.3,
+    0.3
+   ],
+   "hardness": 0.35,
+   "restitution": 0.1,
+   "friction": 0.8,
+   "absorb": 0.5,
+   "verbs": [
+    "lodge",
+    "wrap",
+    "snap"
+   ],
+   "head_on": "thorns and stakes lodge (solid_matter); vines and roots wrap the part (grab, transfer 0.5), they grow round it and never through",
+   "graze": "a thorn skids and catches the cloth, a vine whips round the limb it grazed",
+   "spray": {
+    "n": 10,
+    "cone_deg": 25,
+    "hard_widen_deg": 20,
+    "speed_keep": 0.5,
+    "gravity_k": 0.8,
+    "life_s": 0.8,
+    "what": "leaf bits, thorn tips, sap"
+   },
+   "leaves": "lodged thorns, a vine wrap, sap",
+   "reads": "green growth stopping on him and curling round",
+   "engine": "SolidPieces materials thorn, wood_stake, vine, root"
+  },
+  "metal": {
+   "schools": [
+    "metal"
+   ],
+   "mass_unit": [
+    0.8,
+    0.8
+   ],
+   "hardness": 0.85,
+   "restitution": 0.3,
+   "friction": 0.4,
+   "absorb": 0.2,
+   "verbs": [
+    "lodge",
+    "deflect",
+    "spark"
+   ],
+   "head_on": "needles lodge, ingots stop and drop, sparks off hard surfaces; the remainder bends toward metal within mag_m (magnetic)",
+   "graze": "a ringing ricochet along the mirror, sparks",
+   "mag_m": 1.5,
+   "mag_bias": 0.3,
+   "spray": {
+    "n": 12,
+    "cone_deg": 15,
+    "hard_widen_deg": 25,
+    "speed_keep": 0.65,
+    "gravity_k": 0.8,
+    "life_s": 0.5,
+    "what": "sparks on stone and metal, filings"
+   },
+   "leaves": "needles, ingots (rubble), filings; conducts lightning",
+   "reads": "steel glint, sparks, a clean ricochet",
+   "engine": "SolidPieces materials metal_*"
+  },
+  "bone": {
+   "schools": [
+    "necromancy"
+   ],
+   "mass_unit": [
+    0.5,
+    0.5
+   ],
+   "hardness": 0.65,
+   "restitution": 0.25,
+   "friction": 0.5,
+   "absorb": 0.25,
+   "verbs": [
+    "lodge",
+    "snap",
+    "deflect",
+    "shatter"
+   ],
+   "head_on": "splinters lodge or snap, large bones stop and bounce, a skull shatters into splinters along the mirror",
+   "graze": "a splinter skids and scores the robe",
+   "spray": {
+    "n": 10,
+    "cone_deg": 20,
+    "hard_widen_deg": 25,
+    "speed_keep": 0.55,
+    "gravity_k": 1.0,
+    "life_s": 0.8,
+    "what": "splinters and bone dust"
+   },
+   "leaves": "bones (necromancy ammunition), lodged splinters",
+   "reads": "off-white splinters, a dry crack",
+   "engine": "SolidPieces materials bone_*"
+  },
+  "edge": {
+   "schools": [
+    "blades"
+   ],
+   "mass_unit": [
+    0.2,
+    0.2
+   ],
+   "hardness": 0.85,
+   "restitution": 0.2,
+   "friction": 0.15,
+   "absorb": 0.2,
+   "verbs": [
+    "lodge",
+    "cut_glance",
+    "deflect"
+   ],
+   "head_on": "point first: lodges; edge first: cuts and slides off along the surface (a shallow cut, the slice direction = the tangential velocity); flat: deflects",
+   "graze": "the edge slices along the surface and leaves along the mirror",
+   "spray": {
+    "n": 6,
+    "cone_deg": 12,
+    "hard_widen_deg": 20,
+    "speed_keep": 0.7,
+    "gravity_k": 0.9,
+    "life_s": 0.5,
+    "what": "blade fragments, sparks on stone"
+   },
+   "leaves": "embedded blades, fragments, slit cloth",
+   "reads": "pale-gold steel that bites or skates, never a blunt stop",
+   "engine": "SolidPieces materials blade, blade_fragment"
+  },
+  "wave": {
+   "schools": [
+    "sound"
+   ],
+   "mass_unit": [
+    0.0,
+    0.0
+   ],
+   "hardness": 0.0,
+   "restitution": 0.0,
+   "friction": 0.0,
+   "absorb": 0.3,
+   "verbs": [
+    "ripple",
+    "resonate"
+   ],
+   "head_on": "the struck point becomes the centre of a ripple: ripple_share of the remainder is a small blast (Knockback blast path, falloff) of ripple_m round the contact; brittle things in it (ice, glass, lodged shards) take x resonance_k",
+   "graze": "the ripple runs along the surface as a travelling ring",
+   "ripple_m": 1.6,
+   "ripple_share": 0.5,
+   "resonance_k": 1.5,
+   "spray": {
+    "n": 0,
+    "cone_deg": 90,
+    "hard_widen_deg": 0,
+    "speed_keep": 0.0,
+    "gravity_k": 0.0,
+    "life_s": 0.5,
+    "what": "no particles: a dust ring on the floor, rattled loose things, rings in the air (hemisphere away from the surface)"
+   },
+   "leaves": "a dust ring, cracks in brittle things",
+   "reads": "concentric rings leaving the struck point, everything near shakes",
+   "engine": "EnergyBody + SpellContact + HitQueue.push_area for the ripple"
+  },
+  "mind": {
+   "schools": [
+    "psychic"
+   ],
+   "mass_unit": [
+    0.0,
+    0.0
+   ],
+   "hardness": 0.0,
+   "restitution": 0.0,
+   "friction": 0.0,
+   "absorb": 0.4,
+   "verbs": [
+    "crawl",
+    "echo"
+   ],
+   "head_on": "the push lands, then the remainder crawls over his body to his head (a ring travelling over the surface, never a pressure wave) and jump_share echoes to the nearest other head within jump_m",
+   "graze": "the ring skates over the surface toward the head",
+   "jump_m": 4.0,
+   "jump_share": 0.3,
+   "head_k": 0.6,
+   "spray": {
+    "n": 8,
+    "cone_deg": 20,
+    "hard_widen_deg": 10,
+    "speed_keep": 0.5,
+    "gravity_k": 0.0,
+    "life_s": 0.6,
+    "what": "distortion motes and thin rings on the skin"
+   },
+   "leaves": "a fading halo on the head",
+   "reads": "a ripple that runs over HIM (not the air) toward the head, his head snaps",
+   "engine": "EnergyBody + SpellContact; head_k raises Knockback point_share for the head"
+  },
+  "shade": {
+   "schools": [
+    "shadow"
+   ],
+   "mass_unit": [
+    0.0,
+    0.0
+   ],
+   "hardness": 0.0,
+   "restitution": 0.0,
+   "friction": 0.9,
+   "absorb": 0.3,
+   "verbs": [
+    "cling",
+    "pool"
+   ],
+   "head_on": "smoke clings and wraps the struck side (wrap_deg), the remainder runs down the surface and pools at his feet (slows them)",
+   "graze": "a smear that clings and drips",
+   "wrap_deg": 90,
+   "pool_m": 0.6,
+   "spray": {
+    "n": 14,
+    "cone_deg": 20,
+    "hard_widen_deg": 10,
+    "speed_keep": 0.3,
+    "gravity_k": 2.0,
+    "life_s": 1.2,
+    "what": "heavy smoke drops that fall fast"
+   },
+   "leaves": "a shadow pool at his feet, a darkened robe",
+   "reads": "dark matter that sticks and drips down, never bounces",
+   "engine": "EnergyBody + SpellContact"
+  },
+  "force": {
+   "schools": [
+    "arcane"
+   ],
+   "mass_unit": [
+    0.3,
+    0.3
+   ],
+   "hardness": 0.8,
+   "restitution": 0.7,
+   "friction": 0.2,
+   "absorb": 0.1,
+   "verbs": [
+    "ricochet",
+    "split"
+   ],
+   "head_on": "a hard bead of force: it bounces back along the mirror as one LIVE body when it keeps enough momentum, else bursts into motes; on hard surfaces it splits into split_n",
+   "graze": "a clean ricochet that keeps most of its speed",
+   "split_n": 3,
+   "spray": {
+    "n": 8,
+    "cone_deg": 10,
+    "hard_widen_deg": 20,
+    "speed_keep": 0.85,
+    "gravity_k": 0.0,
+    "life_s": 0.5,
+    "what": "glyph motes"
+   },
+   "leaves": "a ring decal, fading motes",
+   "reads": "the billiard ball of magic: crisp, elastic, predictable angles",
+   "engine": "EnergyBody + SpellContact"
+  },
+  "temporal": {
+   "schools": [
+    "time"
+   ],
+   "mass_unit": [
+    0.0,
+    0.0
+   ],
+   "hardness": 0.3,
+   "restitution": 0.0,
+   "friction": 0.5,
+   "absorb": 0.2,
+   "verbs": [
+    "delay",
+    "hang"
+   ],
+   "head_on": "the blow lands in two beats: now_share at once, the rest after delay_s; the scatter hangs still for hang_s then falls on with its velocity",
+   "graze": "a slowed smear along the surface",
+   "now_share": 0.4,
+   "delay_s": 0.35,
+   "hang_s": 0.4,
+   "spray": {
+    "n": 16,
+    "cone_deg": 25,
+    "hard_widen_deg": 15,
+    "speed_keep": 0.6,
+    "gravity_k": 1.0,
+    "life_s": 1.0,
+    "what": "sand grains that freeze in the air, then fall"
+   },
+   "leaves": "hanging grains, a slowed patch",
+   "reads": "the only school whose debris stops in mid-air",
+   "engine": "EnergyBody + SpellContact; the delayed share is a host-timed HitQueue push"
+  },
+  "phantom": {
+   "schools": [
+    "illusion"
+   ],
+   "mass_unit": [
+    0.0,
+    0.0
+   ],
+   "hardness": 0.0,
+   "restitution": 0.0,
+   "friction": 0.0,
+   "absorb": 1.0,
+   "verbs": [
+    "dissolve"
+   ],
+   "head_on": "it looks like the school it imitates until its first contact; there only real_share of its momentum is real, and it dissolves into the school's shimmer, mirrored (never through)",
+   "graze": "dissolves along the surface",
+   "real_share": 0.3,
+   "spray": {
+    "n": 10,
+    "cone_deg": 25,
+    "hard_widen_deg": 10,
+    "speed_keep": 0.4,
+    "gravity_k": 0.0,
+    "life_s": 0.4,
+    "what": "shimmer motes (no live secondaries)"
+   },
+   "leaves": "nothing (the tell that it was false)",
+   "reads": "a heavy-looking spell that pops into shimmer at the first surface",
+   "engine": "EnergyBody + SpellContact"
+  },
+  "body": {
+   "schools": [
+    "beasts",
+    "animation"
+   ],
+   "also": [
+    "raised summons of any school"
+   ],
+   "mass_unit": [
+    0.6,
+    0.7
+   ],
+   "hardness": 0.5,
+   "restitution": 0.25,
+   "friction": 0.6,
+   "absorb": 0.3,
+   "verbs": [
+    "bump",
+    "latch",
+    "bounce"
+   ],
+   "head_on": "a creature or animated object is a rigid body: it bumps him (pushes), may latch (bite, claw) up to latch_s, then falls and scrambles; sharp animated things lodge",
+   "graze": "it bounces off along the mirror and tumbles",
+   "latch_s": 1.0,
+   "spray": {
+    "n": 6,
+    "cone_deg": 25,
+    "hard_widen_deg": 10,
+    "speed_keep": 0.5,
+    "gravity_k": 1.0,
+    "life_s": 0.6,
+    "what": "paper, feathers, splinters (cosmetic)"
+   },
+   "leaves": "the creature or object itself (it stays a body)",
+   "reads": "a thing with weight that hits, bounces and gets up",
+   "engine": "SolidPieces materials creature_body, animated_*; Raise summons are bodies"
+  },
+  "borrow": {
+   "schools": [
+    "chaos",
+    "alchemy"
+   ],
+   "mass_unit": [
+    0.5,
+    0.5
+   ],
+   "hardness": null,
+   "restitution": null,
+   "friction": null,
+   "absorb": null,
+   "verbs": [
+    "as_rolled"
+   ],
+   "head_on": "chaos: the rolled school's class (by the cast's seed); alchemy: the made material's class (glass: brittle, lead: metal, glue: liquid, explosive lump: a push_area blast of blast_J at the contact)",
+   "graze": "as the borrowed class",
+   "blast_J": 50.0,
+   "spray": null,
+   "leaves": "as the borrowed class",
+   "reads": "as the borrowed class, with chaos's flicker or alchemy's tint",
+   "engine": "SolidMatter.alchemy_material / chaos roll"
+  }
+ },
+ "schools": {
+  "fire": {
+   "class": "plasma"
+  },
+  "water": {
+   "class": "liquid"
+  },
+  "earth": {
+   "class": "stone",
+   "also": [
+    "liquid (mud with water, magma with fire)"
+   ]
+  },
+  "air": {
+   "class": "gust",
+   "note": "what the gust carries (dust, debris) is matter of its own class"
+  },
+  "ice": {
+   "class": "brittle"
+  },
+  "lightning": {
+   "class": "electric"
+  },
+  "telekinesis": {
+   "class": "field",
+   "note": "sub telekinesis: grip then throw; what it throws keeps its own class (solid_matter carrier)"
+  },
+  "levitation": {
+   "class": "field",
+   "note": "sub levitation: lift"
+  },
+  "metal": {
+   "class": "metal"
+  },
+  "psychic": {
+   "class": "mind"
+  },
+  "shadow": {
+   "class": "shade"
+  },
+  "necromancy": {
+   "class": "bone",
+   "also": [
+    "body (raised skeletons)"
+   ],
+   "element_mass_target": 0.5
+  },
+  "life": {
+   "class": "organic",
+   "element_mass_target": 0.3
+  },
+  "blood": {
+   "class": "liquid",
+   "also": [
+    "brittle (blood crystal)"
+   ],
+   "element_mass_target": 0.5
+  },
+  "arcane": {
+   "class": "force"
+  },
+  "time": {
+   "class": "temporal"
+  },
+  "gravity": {
+   "class": "field",
+   "note": "sub gravity: well; thrown debris keeps its own class"
+  },
+  "space": {
+   "class": "field",
+   "note": "sub space: fold; matter through a portal keeps its rules"
+  },
+  "alchemy": {
+   "class": "borrow",
+   "element_mass_target": 0.5,
+   "note": "the made material's class"
+  },
+  "size": {
+   "class": "field",
+   "note": "sub size: scale; carried matter keeps its own class"
+  },
+  "illusion": {
+   "class": "phantom"
+  },
+  "sound": {
+   "class": "wave"
+  },
+  "nature": {
+   "class": "organic"
+  },
+  "light": {
+   "class": "light"
+  },
+  "animation": {
+   "class": "body",
+   "element_mass_target": 0.6
+  },
+  "beasts": {
+   "class": "body",
+   "element_mass_target": 0.7
+  },
+  "chaos": {
+   "class": "borrow",
+   "note": "the rolled school's class by the cast's seed"
+  },
+  "blades": {
+   "class": "edge",
+   "note": "on design/blades and integration; not yet in main's schools.json"
+  }
+ },
+ "surfaces": {
+  "robe": {
+   "hardness": 0.25,
+   "restitution": 0.35,
+   "friction": 0.6,
+   "shine": 0.0,
+   "conductive": "wet",
+   "mass": "spell_physics.body_eff_mass_kg",
+   "what": "a wizard's robe, sleeves, hat (clothes layer first)"
+  },
+  "skin": {
+   "hardness": 0.3,
+   "restitution": 0.3,
+   "friction": 0.5,
+   "shine": 0.05,
+   "conductive": "wet",
+   "mass": "spell_physics.body_eff_mass_kg",
+   "what": "face, hands, a bared wound"
+  },
+  "armour_metal": {
+   "hardness": 0.9,
+   "restitution": 0.7,
+   "friction": 0.3,
+   "shine": 0.6,
+   "conductive": "yes",
+   "mass": "spell_physics.body_eff_mass_kg",
+   "what": "metal armour pieces, metal props"
+  },
+  "wood": {
+   "hardness": 0.45,
+   "restitution": 0.4,
+   "friction": 0.6,
+   "shine": 0.0,
+   "conductive": "no",
+   "mass": "breakable",
+   "what": "screens, shelves, tables, the wooden gallery"
+  },
+  "stone": {
+   "hardness": 0.8,
+   "restitution": 0.6,
+   "friction": 0.7,
+   "shine": 0.05,
+   "conductive": "no",
+   "mass": "breakable",
+   "what": "masonry, columns, statues, the floor's top layer"
+  },
+  "ice": {
+   "hardness": 0.75,
+   "restitution": 0.6,
+   "friction": 0.05,
+   "shine": 0.5,
+   "conductive": "no",
+   "mass": "breakable",
+   "what": "ice walls, frozen floor, frozen limbs"
+  },
+  "glass": {
+   "hardness": 0.85,
+   "restitution": 0.6,
+   "friction": 0.2,
+   "shine": 0.7,
+   "conductive": "no",
+   "mass": "breakable",
+   "what": "windows, alchemy glass"
+  },
+  "water": {
+   "hardness": 0.0,
+   "restitution": 0.0,
+   "friction": 0.1,
+   "shine": 0.35,
+   "conductive": "yes",
+   "mass": "medium",
+   "what": "puddles, fountain basins, a water wall (a medium: section 4.3)"
+  },
+  "cloth": {
+   "hardness": 0.05,
+   "restitution": 0.05,
+   "friction": 0.8,
+   "shine": 0.0,
+   "conductive": "no",
+   "mass": "rigid",
+   "what": "banners, curtains, rugs (they move)"
+  },
+  "ward": {
+   "hardness": 1.0,
+   "restitution": 0.6,
+   "friction": 0.2,
+   "shine": 0.5,
+   "conductive": "no",
+   "mass": "ward",
+   "what": "the wizard's Ward pane (section 4.4)"
+  },
+  "arena_ward": {
+   "hardness": 1.0,
+   "restitution": 0.8,
+   "friction": 0.1,
+   "shine": 0.4,
+   "conductive": "no",
+   "mass": "static",
+   "what": "the academy's ward (the arena bound)"
+  },
+  "rubble": {
+   "hardness": "by material",
+   "restitution": "by material",
+   "friction": "by material",
+   "shine": 0.0,
+   "conductive": "by material",
+   "mass": "rigid",
+   "what": "fallen pieces, lodged or loose spell matter"
+  },
+  "spell": {
+   "hardness": "by class",
+   "restitution": "by class",
+   "friction": "by class",
+   "shine": "by class",
+   "conductive": "by class",
+   "mass": "spell",
+   "what": "another spell (section 5)"
+  }
+ },
+ "media": {
+  "water_wall": {
+   "stop_Ns_per_m": 60.0,
+   "flow_Ns_per_m": 0.0,
+   "adds": "wet; a fire missile inside it becomes steam",
+   "thickness_m": 0.4
+  },
+  "fire_wall": {
+   "stop_Ns_per_m": 5.0,
+   "flow_Ns_per_m": 6.0,
+   "flow_dir": "up",
+   "adds": "heat (ignites what crosses it)",
+   "thickness_m": 0.4
+  },
+  "air_wall": {
+   "stop_Ns_per_m": 8.0,
+   "flow_Ns_per_m": 25.0,
+   "flow_dir": "up",
+   "adds": "dust; deflection by momentum, never a fixed angle",
+   "thickness_m": 0.4
+  },
+  "tk_wall": {
+   "stop_Ns_per_m": 20.0,
+   "flow_Ns_per_m": 30.0,
+   "flow_dir": "wall tangent, the caster's bend side",
+   "adds": "grip (slows) then bend",
+   "thickness_m": 0.4
+  },
+  "steam_cloud": {
+   "stop_Ns_per_m": 2.0,
+   "flow_Ns_per_m": 2.0,
+   "flow_dir": "up",
+   "adds": "blinds; scalds",
+   "thickness_m": "cloud"
+  },
+  "shadow_cloud": {
+   "stop_Ns_per_m": 3.0,
+   "flow_Ns_per_m": 0.0,
+   "adds": "darkens",
+   "thickness_m": "cloud"
+  },
+  "beam_stream": {
+   "stop_Ns_per_m": "beam flux / beam speed",
+   "flow_Ns_per_m": "beam flux / beam speed",
+   "flow_dir": "along the beam",
+   "adds": "the beam's class",
+   "thickness_m": "2 x spell.radius_m.beam"
+  }
+ },
+ "forms": {
+  "bolt": {
+   "body": "one EnergyBody or SolidPieces piece",
+   "query": "sphere cast near bodies, ray elsewhere, each physics step",
+   "contact": "the law at the first contact; the remainder flies on as the class says",
+   "miss": "flies on to the first collider (spell_physics.miss_life_s at most), then fades by class",
+   "sever": true
+  },
+  "burst": {
+   "body": "matter: SolidPieces (as built); energy: a front of front_rays rays, each p / n",
+   "query": "front rays advance with the front (front_rays by size), each stops at its first contact",
+   "contact": "each ray is a small contact with the law; a body's push is the sum of the rays that reached it, sent as ONE Knockback blast with share = rays_hit / rays_aimed",
+   "sever": false
+  },
+  "beam": {
+   "body": "a stream: momentum flux F = p / spell.duration_s.beam per s",
+   "query": "1 ray + up to reflect_max reflected rays per physics step",
+   "contact": "each tick a contact with the law on F x tick; spray every tick along the mirror; light reflects as a live ray; beam vs beam: struggle",
+   "cap_s": "spell.duration_s.beam (3 s, kept)",
+   "sever": false
+  },
+  "wall": {
+   "body": "earth, ice, metal, bone, wood: Breakables (surfaces); fire, air, TK, water, shadow, sound...: media volumes on LAYER_SPELL",
+   "query": "spell bodies test media with their own sweep (a box overlap per wall per body near it)",
+   "contact": "surfaces: the law; media: stop and flow per metre crossed (section 4.3); a deflected missile stays LIVE",
+   "sever": false
+  },
+  "nova": {
+   "body": "a ring front of front_rays sectors from the caster",
+   "query": "sector rays at the front's radius each physics step while it expands",
+   "contact": "each sector stops at its first contact; a body's blast share = sectors_hit / sectors_aimed; matter rings cut per target (solid_matter ring_cut)",
+   "sever": false
+  },
+  "rune": {
+   "body": "the rising matter or field (RuneTrap)",
+   "query": "as RuneTrap",
+   "contact": "the law with the STEPPER's velocity (relative): a runner stepping in takes more; the rune's own push spec stays (data/runes.json, way_for)",
+   "sever": false
+  },
+  "raise": {
+   "body": "a pillar (rigid, rising) or a summon (body class)",
+   "query": "Jolt contacts",
+   "contact": "the law with the pillar's rising velocity as the struck/striking surface velocity",
+   "sever": false
+  },
+  "imbue": {
+   "body": "the hand, wand or item as a weapon of the class",
+   "query": "Wrecksmith weapon contacts",
+   "contact": "the weapon blow, then the class's scatter at the contact",
+   "sever": false
+  },
+  "mark": {
+   "body": "a dart (stick)",
+   "query": "as bolt",
+   "contact": "sticks: transfer 0 (Guy: the mark is not a hit); it is still stopped by cover and spells; its detonation is the detonating spell's contact",
+   "sever": false
+  },
+  "tether": {
+   "body": "a cord: a chain of segments on LAYER_SPELL",
+   "query": "spell bodies test the segments; the cord's ends are physics joints",
+   "contact": "a spell meeting the cord: the law with the cord as a cloth-like surface (cord.break_J cuts it); the cord's pull is Knockback's drive (as the TK grip), never its own impulse system",
+   "sever": false
+  },
+  "orbit": {
+   "body": "each orbiting body is a spell body",
+   "query": "as bolt",
+   "contact": "intercepts are spell vs spell (section 5) with the matrix's intercept kind",
+   "sever": false
+  }
+ },
+ "spell_vs_spell": {
+  "test": "every pair of live spell bodies: swept segment closest approach < r1 + r2 (no physics query)",
+  "order": [
+   "named reaction (interactions.json pairs / matrix kind named, subject = the larger momentum)",
+   "field grip (a TK, gravity or levitation body takes matter it meets)",
+   "mechanical clash (the law, two bodies)"
+  ],
+  "merge": "a named reaction makes ONE product at the meeting point: mass m1 + m2, velocity (p1 + p2) / (m1 + m2) (perfectly inelastic): head-on equals stay where they met",
+  "clash": "two-body law along the line of centres, e = e1 x e2, friction geometric mean; each loses |J|; a body whose loss share |J| / p_i >= break_share breaks into its class's scatter at the contact, else it flies on deflected; the larger momentum wins",
+  "products": {
+   "Steam": "steam_cloud medium drifting with the merged velocity",
+   "Freezing": "a brittle chunk (ice) with the merged momentum",
+   "Charged": "the water body carries charge: electric arcs at its contact",
+   "Firestorm": "plasma with the merged momentum, cone x subject_push_width",
+   "Magma": "liquid (magma sub) that burns",
+   "Mud": "liquid (mud sub)",
+   "Blizzard": "brittle shards spread wide (cone x 2)",
+   "Hurled Stone": "TK grips the stone body: it leaves along TK's direction with TK's momentum added",
+   "Conduction": "the arc follows the metal body",
+   "Floating Water": "the water body hangs (levitation) and blocks: a medium"
+  },
+  "counter_k": "a school whose schools.json counter is the other school clashes with this x its momentum (the counter wins ties)",
+  "beam_struggle": "two beams meeting: the meeting point moves toward the weaker flux at struggle_mps x (F1 - F2) / (F1 + F2); both spray there; the 3 s cap ends it",
+  "held_orb": "a charged orb held at a wand tip (draw-then-aim) is a spell body too: a spell that meets it clashes with it at the caster's hand"
+ },
+ "net": {
+  "authoritative": [
+   "contact outcome",
+   "the impulse vector J and its target, part and point",
+   "live secondaries (spawn, mass, velocity)",
+   "spell vs spell outcomes",
+   "Ward durability",
+   "delayed shares (time)",
+   "breakable damage"
+  ],
+  "cosmetic": [
+   "spray particles",
+   "dust, embers, droplets, sparks, motes",
+   "wrap and crawl drawing",
+   "decals' exact shape"
+  ],
+  "seed": "hash(cast_id, contact_index, class) -> the spray RNG; the same contact event gives the same spray on every machine",
+  "message": "NetMsg.CONTACT (proposed, a contract change for the net task): {cast, idx, t, class, kind, at, n, v_in, v_out, J, part, live: [...]} ~64 bytes, quantized per spell_physics.net_quantize",
+  "hitstop": "none in networked duels (CLAUDE.md, Guy 18 Dec); offline modes keep feel.hitstop_ms on the local clock only"
+ },
+ "perf": {
+  "bodies_max": "spell_physics.bodies_max",
+  "shape_casts_per_step": "spell_physics.shape_casts_per_step",
+  "rays_per_step": "spell_physics.rays_per_step",
+  "pairs": "spell vs spell: <= bodies_max^2 / 2 segment tests in GDScript, no physics queries",
+  "cosmetic_max": "spell_physics.cosmetic_max [PC, Steam Deck]",
+  "pools": {
+   "bodies": 48,
+   "contacts_ring": 128,
+   "emitters": 24,
+   "decals": 64
+  },
+  "guests": "guests run NO gameplay queries: they draw from contact events"
+ },
+ "tests": {
+  "mirror_deg": 10.0,
+  "mirror_deg_light": 3.0,
+  "transfer_pct": 10.0,
+  "conservation_pct": 2.0,
+  "through_frames": 0,
+  "air_cone_min_deg": 30.0,
+  "tk_spread_max_deg": 5.0,
+  "widen_ratio_min": 1.4,
+  "graze_transfer_max": 0.5,
+  "ward_cost": [
+   25,
+   40
+  ],
+  "deflect_aim_deg": 3.0,
+  "struggle_drift_pct": 15.0
+ }
+}
