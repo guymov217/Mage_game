@@ -9,6 +9,10 @@ const Spells = preload("res://scripts/creatures/creature_spells.gd")
 const Presentation = preload("res://scripts/creatures/trial_view.gd")
 const TABLE := "res://data/creatures/encounters.json"
 
+## Bestiary groups whose `wire(a, difficulty)` gives a creature its framework brain (docs/bestiary/FRAMEWORK.md). Append only.
+const BRAIN_WIRES := ["res://scripts/creatures/bestiary/small_a_brain.gd"]
+## The creatures' difficulty tier (CreatureDef.TIERS): trials by default.
+var difficulty := "trials"
 var yard: Courtyard
 var wizard: Wizard
 var caster: Caster
@@ -168,6 +172,9 @@ func spawn(cid: String, center: Vector3, model_key: String = "") -> Creature:
 	_next_id += 1
 	active.append(a)
 	_ai(a).enter(a)
+	for w in BRAIN_WIRES:   # (bestiary brains: each group's wire gives a framework brain to its own creatures; append only)
+		if load(w).wire(a, difficulty) != null:
+			break
 	return a
 
 

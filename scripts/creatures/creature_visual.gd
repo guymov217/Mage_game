@@ -548,6 +548,12 @@ func animate(a, dt: float) -> void:
 		"devouring_cloud":
 			rot.z = sin(t*1.4)*0.1
 			stretch *= (0.88 if mem.get("hungry",false) else 1.0+float(mem.get("charges",0))*0.07)
+	# A brain's drawn deformation (SmallABrain.shape: a hop's squash keys, a bank's roll, a coil): memory.shape_k on top.
+	var sk: Dictionary = mem.get("shape_k", {})
+	if not sk.is_empty():
+		stretch *= (sk.get("stretch", Vector3.ONE) as Vector3)
+		rot += (sk.get("rot", Vector3.ZERO) as Vector3)
+		rise += float(sk.get("rise", 0.0))
 	# A spell's blow leans it away at once and it eases back (CreatureDirector.react: memory.recoil; CLAUDE.md "CREATURES REACT
 	# TO EVERY SPELL": a hurt flinch from the hit's direction).
 	var rc: Dictionary = mem.get("recoil", {})

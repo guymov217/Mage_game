@@ -1,0 +1,380 @@
+{
+ "_about": {
+  "value": "Group A's build numbers (SmallABrain.num): the design's own numbers its files keep in prose, and the build's choices (impl: true) the design leaves open",
+  "doc": "docs/bestiary/FRAMEWORK.md"
+ },
+ "blow_speed_mps": {
+  "value": 5.0,
+  "doc": "docs/bestiary/FRAMEWORK.md",
+  "impl": true
+ },
+ "foldling": {
+  "dives_to_frog": {
+   "value": 2,
+   "doc": "docs/bestiary/foldling.md"
+  },
+  "kick_spring_mps": {
+   "value": 3.5,
+   "doc": "docs/bestiary/foldling.md",
+   "impl": true
+  },
+  "lift_min": {
+   "value": 0.9,
+   "doc": "docs/bestiary/foldling.md"
+  },
+  "pounce_after_hops": {
+   "value": 3,
+   "doc": "docs/bestiary/foldling.md",
+   "impl": true
+  },
+  "pounce_up_mps": {
+   "value": 2.0,
+   "doc": "docs/bestiary/foldling.md",
+   "impl": true
+  },
+  "slice_min_m": {
+   "value": 2.5,
+   "doc": "docs/bestiary/foldling.md",
+   "impl": true
+  }
+ },
+ "grain": {
+  "aimed_deg": {
+   "value": 15.0,
+   "doc": "docs/bestiary/star_grain.md",
+   "impl": true
+  },
+  "bend_k": {
+   "value": 64.0,
+   "doc": "docs/bestiary/star_grain.md"
+  },
+  "bend_max": {
+   "value": 60.0,
+   "doc": "docs/bestiary/star_grain.md"
+  },
+  "collapse_at_m": {
+   "value": 1.0,
+   "doc": "docs/bestiary/star_grain.md",
+   "impl": true
+  },
+  "dying_share": {
+   "value": 0.5,
+   "doc": "docs/bestiary/star_grain.md"
+  },
+  "jolt_lag_k": {
+   "value": 4.0,
+   "doc": "docs/bestiary/star_grain.md",
+   "impl": true
+  },
+  "moon_size_m": {
+   "value": 0.07,
+   "doc": "docs/bestiary/star_grain.md",
+   "impl": true
+  },
+  "sling_recoil_mps": {
+   "value": 2.0,
+   "doc": "docs/bestiary/star_grain.md"
+  },
+  "thrown_collapse_mps": {
+   "value": 6.5,
+   "doc": "docs/bestiary/star_grain.md"
+  },
+  "tug_bend": {
+   "value": 1.0,
+   "doc": "docs/bestiary/star_grain.md",
+   "impl": true
+  }
+ },
+ "ink": {
+  "climb_mps": {
+   "value": 0.4,
+   "doc": "docs/bestiary/ink_drops.md"
+  },
+  "cut_part_mps": {
+   "value": 1.5,
+   "doc": "docs/bestiary/ink_drops.md",
+   "impl": true
+  },
+  "drip_under_m": {
+   "value": 1.0,
+   "doc": "docs/bestiary/ink_drops.md"
+  },
+  "perch_min_m": {
+   "value": 1.5,
+   "doc": "docs/bestiary/ink_drops.md"
+  },
+  "perch_probe_m": {
+   "value": 3.5,
+   "doc": "docs/bestiary/ink_drops.md",
+   "impl": true
+  },
+  "perch_seek_m": {
+   "value": 2.0,
+   "doc": "docs/bestiary/ink_drops.md",
+   "impl": true
+  },
+  "wave_stain_m": {
+   "value": 0.35,
+   "doc": "docs/bestiary/ink_drops.md",
+   "impl": true
+  },
+  "wave_units": {
+   "value": 4,
+   "doc": "docs/bestiary/ink_drops.md"
+  },
+  "hop_keys": {
+   "value": [
+    [
+     0.0,
+     0.75
+    ],
+    [
+     0.08,
+     1.15
+    ],
+    [
+     0.3,
+     0.7
+    ],
+    [
+     0.42,
+     1.0
+    ]
+   ],
+   "doc": "docs/bestiary/ink_drops.md (hop: squash 0.75 -> 1.15 -> 0.7 -> 1.0; the times are the build's)",
+   "impl": true
+  }
+ },
+ "lurker": {
+  "burn_s": {
+   "value": 2.0,
+   "doc": "docs/bestiary/root_lurker.md"
+  },
+  "burr_fan_deg": {
+   "value": 12.0,
+   "doc": "docs/bestiary/root_lurker.md"
+  },
+  "burr_kg": {
+   "value": 0.02,
+   "doc": "docs/bestiary/root_lurker.md"
+  },
+  "burr_mps": {
+   "value": 14.0,
+   "doc": "docs/bestiary/root_lurker.md"
+  },
+  "burr_size_m": {
+   "value": 0.05,
+   "doc": "docs/bestiary/root_lurker.md",
+   "impl": true
+  },
+  "burrs": {
+   "value": 3,
+   "doc": "docs/bestiary/root_lurker.md"
+  },
+  "cradle_slack_m": {
+   "value": 0.5,
+   "doc": "docs/bestiary/root_lurker.md",
+   "impl": true
+  },
+  "dodge_m": {
+   "value": 0.85,
+   "doc": "docs/bestiary/root_lurker.md"
+  },
+  "lash_m": {
+   "value": 2.6,
+   "doc": "docs/bestiary/root_lurker.md"
+  },
+  "lash_snared_k": {
+   "value": 1.25,
+   "doc": "docs/bestiary/root_lurker.md"
+  },
+  "rehunt_m": {
+   "value": 9.0,
+   "doc": "docs/bestiary/root_lurker.md"
+  },
+  "rehunt_s": {
+   "value": 2.0,
+   "doc": "docs/bestiary/root_lurker.md"
+  },
+  "retreat_lost": {
+   "value": 0.3,
+   "doc": "docs/bestiary/root_lurker.md"
+  },
+  "retreat_m": {
+   "value": 6.0,
+   "doc": "docs/bestiary/root_lurker.md"
+  },
+  "snare_track_s": {
+   "value": 0.2,
+   "doc": "docs/bestiary/root_lurker.md"
+  },
+  "stab_every_s": {
+   "value": 0.5,
+   "doc": "docs/bestiary/root_lurker.md"
+  },
+  "stalk_gain": {
+   "value": 0.25,
+   "doc": "docs/bestiary/root_lurker.md",
+   "impl": true
+  },
+  "under_s": {
+   "value": 2.0,
+   "doc": "docs/bestiary/root_lurker.md"
+  },
+  "uproot_die_s": {
+   "value": 8.0,
+   "doc": "docs/bestiary/root_lurker.md"
+  },
+  "uproot_helpless_s": {
+   "value": 3.0,
+   "doc": "docs/bestiary/root_lurker.md"
+  },
+  "uproot_mps": {
+   "value": 1.5,
+   "doc": "docs/bestiary/root_lurker.md",
+   "impl": true
+  }
+ },
+ "shard": {
+  "dazzle_immune_s": {
+   "value": 3.0,
+   "doc": "docs/bestiary/mirror_shard.md"
+  },
+  "dazzle_s": {
+   "value": 1.0,
+   "doc": "docs/bestiary/mirror_shard.md"
+  },
+  "flee_lost": {
+   "value": 0.5,
+   "doc": "docs/bestiary/mirror_shard.md"
+  },
+  "flee_m": {
+   "value": 8.0,
+   "doc": "docs/bestiary/mirror_shard.md"
+  },
+  "frost_s": {
+   "value": 3.0,
+   "doc": "docs/bestiary/mirror_shard.md",
+   "impl": true
+  },
+  "frost_slow": {
+   "value": 2.0,
+   "doc": "docs/bestiary/mirror_shard.md",
+   "impl": true
+  },
+  "glint_light_m": {
+   "value": 6.0,
+   "doc": "docs/bestiary/mirror_shard.md"
+  },
+  "rake_r_m": {
+   "value": 0.6,
+   "doc": "docs/bestiary/mirror_shard.md"
+  },
+  "rake_spin_rps": {
+   "value": 3.0,
+   "doc": "docs/bestiary/mirror_shard.md",
+   "impl": true
+  },
+  "rake_tremor": {
+   "value": 0.02,
+   "doc": "docs/bestiary/mirror_shard.md"
+  },
+  "rake_tremor_s": {
+   "value": 0.3,
+   "doc": "docs/bestiary/mirror_shard.md"
+  },
+  "resonate_s": {
+   "value": 1.5,
+   "doc": "docs/bestiary/mirror_shard.md",
+   "impl": true
+  },
+  "splinter_size_m": {
+   "value": 0.06,
+   "doc": "docs/bestiary/mirror_shard.md",
+   "impl": true
+  },
+  "splinters": {
+   "value": 6,
+   "doc": "docs/bestiary/mirror_shard.md"
+  },
+  "spray_count": {
+   "value": 3,
+   "doc": "docs/bestiary/mirror_shard.md"
+  },
+  "spray_fan_deg": {
+   "value": 8.0,
+   "doc": "docs/bestiary/mirror_shard.md"
+  }
+ },
+ "snake": {
+  "cast_power": {
+   "value": 0.75,
+   "doc": "docs/bestiary/rune_snake.md"
+  },
+  "litany_casts": {
+   "value": 3,
+   "doc": "docs/bestiary/rune_snake.md"
+  },
+  "litany_gap_s": {
+   "value": 0.3,
+   "doc": "docs/bestiary/rune_snake.md"
+  },
+  "litany_lit": {
+   "value": 6,
+   "doc": "docs/bestiary/rune_snake.md"
+  },
+  "sweep_r_m": {
+   "value": 0.6,
+   "doc": "docs/bestiary/rune_snake.md",
+   "impl": true
+  },
+  "wave_hz": {
+   "value": 1.2,
+   "doc": "docs/bestiary/rune_snake.md",
+   "impl": true
+  },
+  "wave_lag": {
+   "value": 0.6,
+   "doc": "docs/bestiary/rune_snake.md",
+   "impl": true
+  },
+  "wave_rad": {
+   "value": 0.35,
+   "doc": "docs/bestiary/rune_snake.md",
+   "impl": true
+  },
+  "stunned_s": {
+   "value": 1.5,
+   "doc": "docs/bestiary/rune_snake.md (schools)"
+  },
+  "frozen_s": {
+   "value": 2.0,
+   "doc": "docs/bestiary/rune_snake.md (schools)"
+  },
+  "floating_s": {
+   "value": 3.0,
+   "doc": "docs/bestiary/rune_snake.md (schools)"
+  },
+  "heavy_s": {
+   "value": 3.0,
+   "doc": "docs/bestiary/rune_snake.md (schools)"
+  },
+  "confused_s": {
+   "value": 3.0,
+   "doc": "docs/bestiary/rune_snake.md (schools)"
+  },
+  "blinded_s": {
+   "value": 2.0,
+   "doc": "docs/bestiary/rune_snake.md (schools)"
+  }
+ },
+ "still_mps": {
+  "value": 0.6,
+  "doc": "docs/bestiary/FRAMEWORK.md",
+  "impl": true
+ },
+ "view_half_deg": {
+  "value": 50.0,
+  "doc": "docs/bestiary/ch1to4_shared.md (the off-camera rule)"
+ }
+}
