@@ -46,6 +46,7 @@ var _watch := -1
 var _hit := {}
 var _slow_until := -1.0
 var _clock := 0.0
+var extras: Array = []          # the blast segments' other wizards (freed with the stage)
 
 
 func _ready() -> void:
@@ -129,6 +130,15 @@ func _clear_stage() -> void:
 			Combat.current.fighters.erase(foe)
 		foe.get_parent().queue_free()
 	foe = null
+	for f: Fighter in extras:
+		if is_instance_valid(f):
+			if Combat.current != null:
+				Combat.current.fighters.erase(f)
+			f.get_parent().queue_free()
+	extras.clear()
+	for b in Breakable.all.duplicate():
+		if b is Breakable and is_instance_valid(b) and (b as Breakable).has_meta("film"):
+			(b as Breakable).queue_free()
 	for h: Node in get_tree().root.find_children("FlyingHat*", "RigidBody3D", true, false):
 		h.queue_free()
 
@@ -239,7 +249,7 @@ func _run() -> void:
 		await _sheet()
 		get_tree().quit(0)
 		return
-	var segs := {"a": _seg_classes, "b": _seg_graze, "c": _seg_ward, "d": _seg_clash, "e": _seg_walls, "f": _seg_cover, "g": _seg_duel}
+	var segs := {"a": _seg_classes, "b": _seg_graze, "c": _seg_ward, "d": _seg_clash, "e": _seg_walls, "f": _seg_cover, "h": _seg_nova, "i": _seg_rune, "g": _seg_duel}
 	for k: String in segs.keys():
 		if only != "" and not (only.split(",") as Array).has(k):
 			continue
@@ -394,6 +404,75 @@ func _seg_cover() -> void:
 		await _secs(SLOW_S + 0.5)
 		if is_instance_valid(scr):
 			scr.queue_free()
+
+
+func _blast_text(c: int) -> String:
+	var parts := []
+	for r: Dictionary in SpellPhysics.current.blasts:
+		if int(r.cast) != c:
+			continue
+		match String(r.what):
+			"wizard":
+				parts.append("%s: J %.1f N s, %d%% of the rays" % [(r.f as Fighter).name if is_instance_valid(r.f) else "?", float(r.J), int(round(float(r.share) * 100.0))])
+			"breakable":
+				parts.append("%s struck %.1f N s" % ["the screen" if float(r.share) < 0.99 or (r.b as Breakable).kind == "stone" else "the crate", float(r.J)])
+	return "   ".join(parts) if not parts.is_empty() else "the front reached nothing"
+
+
+## Nova: the caster's ring goes out over the floor and throws each wizard in it once, away from him, by its share; the one
+## behind a stone screen takes the few rays that pass it; the caster stands.
+func _seg_nova() -> void:
+	for school: String in ["fire", "air"]:
+		_clear_stage()
+		cam.fov = 58.0
+		cam.position = Vector3(LANE_X + SIDE_D, 3.1, AT.z - 0.2)
+		cam.look_at(Vector3(LANE_X, 0.8, AT.z))
+		var cw := Wizard.spawn(court, AT, AT + Vector3(-10, 0, 0), Color(0.55, 0.2, 0.15), 0, school, "Caster", "adept")
+		extras.append(cw.f)
+		var a := Wizard.spawn(court, AT + Vector3(0, 0, 1.6), AT + Vector3(0, 0, -10), Color(0.32, 0.28, 0.46), 1, "ice", "Open", "adept")
+		extras.append(a.f)
+		var b := Wizard.spawn(court, AT + Vector3(0, 0, -1.7), AT + Vector3(0, 0, 10), Color(0.3, 0.42, 0.3), 1, "ice", "Covered", "adept")
+		extras.append(b.f)
+		var scr := Breakable.make(court, "sp_wall_stone", "stone", AT + Vector3(0, 0, -0.85), 0.0, Courtyard._box(Vector3(1.1, 2.0, 0.3)), Vector3(0, 1.0, 0), [], {}, true, 3.0)
+		scr.set_meta("film", true)
+		_say("%s Nova: a ring from the caster" % school.to_upper(), "it throws each wizard once, away from him, by the share of it that reaches him")
+		await _steps(60)
+		cast += 1
+		var fx := director.play({"id": cast, "school": school, "form": "nova", "size": 1, "charge": 1.0, "from": cw.f.torso.global_position + Vector3(0.25, 0.35, 0), "to": a.f.torso.global_position,
+			"surface": "body", "hold_frames": 2})
+		fx.set_meta("caster_fighter", cw.f)
+		var n := 0
+		while n < 240 and fx.front.is_empty():
+			await get_tree().physics_frame
+			n += 1
+		await _steps(4)
+		Engine.time_scale = SLOW
+		_slow_until = _clock + SLOW_S
+		await _secs(0.25)
+		_say("%s Nova: a ring from the caster" % school.to_upper(), _blast_text(fx.id))
+		await _secs(SLOW_S + 0.9)
+
+
+## A rune's boom: the front from its glyph, rising: it throws the wizard on it up and back, and a trap never severs.
+func _seg_rune() -> void:
+	_clear_stage()
+	_side_cam(AT.z - 0.6, 56.0)
+	await _foe()
+	_say("EARTH Rune under him", "the boom is a front from the glyph: it lifts him by its share, and a trap never severs")
+	cast += 1
+	var feet := Vector3(foe.torso.global_position.x, 0.0, foe.torso.global_position.z - 0.35)
+	var fx := director.play({"id": cast, "school": "earth", "form": "rune", "size": 2, "charge": 1.4, "from": Vector3(LANE_X, 1.3, AT.z - 4.0), "to": feet,
+		"surface": "floor", "hold_frames": 2})
+	var n := 0
+	while n < 600 and fx.front.is_empty():
+		await get_tree().physics_frame
+		n += 1
+	await _steps(4)
+	Engine.time_scale = SLOW
+	_slow_until = _clock + SLOW_S
+	await _secs(0.25)
+	_say("EARTH Rune under him", _blast_text(fx.id))
+	await _secs(SLOW_S + 0.9)
 
 
 func _seg_duel() -> void:

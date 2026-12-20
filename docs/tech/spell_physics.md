@@ -769,10 +769,25 @@ Built on vfx/solid-matter (SolidPieces, SolidDraw, the solid hit path): no secon
   merged momentum (Steam a cloud); otherwise the two-body clash (equals both break; the heavier flies on bent and slowed).
 - **The scatter**: SprayDraw (CPU, seeded plans) draws every contact's spray, the class actions (arc, ripple, echo, streams) and
   reaction puffs.
+- **Nova** (6, M6): `SpellPhysics.blast`, a front from the caster's centre of mass going out at `spell_physics.front_mps` (12 m/s) to the
+  SpellSpec's radius. As it reaches each thing in the radius it strikes it ONCE: a wizard one `HitQueue.push_area` (Knockback.on_blast,
+  falling off with distance, and the area blow's voxels) at p x his unblocked share of target rays x the class's push share (the law
+  head-on on robe, at most 1: air 0.70, sound 0.70, illusion 0, the rest 1; a blast never bounces back as arcane's bead); a Breakable
+  one struck at p x (1 - d/R)^1.5 x its share; a live spell of another cast is bent outward by p x (1 - d/R)^1.5 x the front's
+  thickness (`media.blast_front`), so a light bolt bends far more than a stone, and a bolt faster than the front outruns it. The caster
+  is never struck. SpellFx form `nova`: the charged orb breaks at the caster into the front (it was drawn as a Bolt before); SprayDraw
+  draws the ring (air's open and dashed). test_spell_nova.
+- **Rune (this branch's boom)**: the VFX rune's boom (SpellFx form `rune`) is the same front from its glyph, rising, never severing.
+  The rune's own push spec (data/runes.json, RuneTrap) lives on combat/runes and takes over where it lands (forms.rune.built).
+- **After merging solid-matter's fix rounds** (fit boxes, push-out, carry by masses): the law's body normal is read toward the piece's
+  centre where it met him (a box corner on a box part is a manifold point, which leaned a head-on normal by 39 deg); a remainder the
+  Ward turned is never a blow on its holder; a blunt chunk's way off a body is the law's at no more than its own restitution speed.
 
 **Not built yet:**
-- **Nova and Rune**: neither form is executed on this branch (Nova has no executor; the Rune's RuneTrap is on its own branch).
-  Their momentum is in the grammar; wiring them is the same blast_share / push-spec path when they land.
+- **Nova's matter rings** (solid_matter ring_cut: stone heaving beneath his soles, ice) and the Nova's school looks (vfx/form-nova's
+  nova_fx and aura_wrap are on an old base): the ring here is the physics layer's own drawing.
+- **The Rune's own mechanics** (RuneTrap, runes.json dirs and tiers, the stepper's contact scatter): on combat/runes. Here only the
+  VFX rune's boom is physical (a blast front).
 - **The moving and turning target cases** of test_spell_through (the law handles u; the suite shoots standing wizards).
 - **Networking** (7): HitEvent and NetMsg fields need the lead's OK (contracts); `net_beam_hz`, `net_quantize` unread.
 - **Perf budget** (8): only the live body cap is enforced (`bodies_max`: SpellPhysics.cap_bodies retires the oldest body, a remainder
@@ -782,7 +797,8 @@ Built on vfx/solid-matter (SolidPieces, SolidDraw, the solid hit path): no secon
   test_spell_physics_data names every unread key and fails when one is read and not struck off.
 - **GPU particles**: the scatter is CPU only (SprayDraw).
 
-**Gates (20 Dec, 12 runs of 8 suites):** pure suites 166 tests, 0 failed; the physics gate 597 ok, 1 failed:
-test_verify_p3_1's column-on-a-wizard case is order-sensitive (it fails at 0.9 m, head moved 0.142 m, after the suites before
-it in its run of 8, and passes alone; the same at the commit before the budget change). GATE.min 597.
+**Gates (20 Dec, after merging solid-matter's fix rounds and the Nova; 12 runs of 8 suites, 96 suites):** pure suites 166 tests,
+0 failed; the physics gate 606 ok, 1 failed: test_verify_p3_1's column-on-a-wizard case is order-sensitive (it fails at 0.9 m, head
+moved 0.142 m, after the suites before it in its run of 8, and passes alone: 8 ok, 0 failed; the same as before this work).
+GATE.min 597 -> 606.
 **Deliverables:** the film (tests/spell_physics_film.gd) and the sheet (SHEET=1, one frame 80 ms after each contact).
