@@ -58,6 +58,20 @@ func test_leech_latches_drains_and_is_crushed_by_ward() -> void:
 	await _won(d)
 
 
+func test_fire_cast_burns_off_a_leech_on_the_wand_hand() -> void:
+	var d := await _open("mana_leech")
+	var a := d.active[0]
+	a.torso.global_position = d.wizard.f.hand_world(d.wizard.wand_side())
+	a.memory.leap_until = a.age + 0.5
+	CreatureDirector.Ordinary.tick(a, 0.1)
+	t.check(a.memory.attached, "the leech latches onto the wand hand")
+	var cells := a.visual.cell_count()
+	CreatureDirector.Ordinary.cast(a, "fire", "bolt", 1.0, a.pos() + d.aim() * 6.0, "")
+	t.check(not a.memory.attached and not a.memory.has("latch"), "the fire cast in its hand drives it off")
+	t.check(not a.alive or a.visual.cell_count() < cells, "the fire takes the leech's voxels")
+	await _won(d)
+
+
 func _hit(a: Creature, part: String, school: String, form := "bolt", power := 0.2, spell_id := 0) -> void:
 	var at := a.part_target(part)
 	t.eq(a.part_at(at), part, "target is a live voxel of " + part)

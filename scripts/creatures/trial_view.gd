@@ -20,7 +20,7 @@ var _next_drip := 0.0
 var _bead: BoxMesh
 var _flash_cfg := {}
 var _view_cfg: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/creatures/trial_view.json"))
-var _end_seen := -1
+var _end_age := -1.0  # game seconds since the room ended (frame time, so a slowed or recorded run waits as long)
 var _flash_mesh: SphereMesh
 var _spark_mesh: BoxMesh
 var _pigment: Color
@@ -58,8 +58,10 @@ func _ready() -> void:
 	d.add_child(_ward)
 
 
-func _process(_dt: float) -> void:
+func _process(dt: float) -> void:
 	_ui.queue_redraw()
+	if d.finished:
+		_end_age = maxf(_end_age, 0.0) + dt
 	if d.has_effect("ink") or _ink_left > 0.0:
 		_show_ink()
 	_ward.visible = d.warded()
@@ -177,18 +179,21 @@ func _paint() -> void:
 	if d.finished:
 		# Let the payoff (the shatter, the burn, the fall) play before the panel, and keep the
 		# panel in the lower third, off the target.
-		if _end_seen < 0:
-			_end_seen = Time.get_ticks_msec()
-		if Time.get_ticks_msec() - _end_seen >= int(float(_view_cfg.panel_delay_s.value) * 1000.0):
+		if _end_age >= float(_view_cfg.panel_delay_s.value):
 			var x := size.x * 0.5 - PANEL.x * 0.5
+			# Off whatever is left of the fight: of the lower third and the top, the place that covers
+			# the least of the remains' screen boxes (a tall floating tome as well as low shards).
 			var y := size.y * float(_view_cfg.panel_y.value)
-			# Off whatever is left of the fight: remains low on the screen push the panel to the top.
-			var camera := get_viewport().get_camera_3d()
-			for dead in d.fallen:
-				if camera and is_instance_valid(dead) and not camera.is_position_behind(dead.pos()):
-					var at := camera.unproject_position(dead.pos())
-					if at.y > size.y * 0.45 and absf(at.x - size.x * 0.5) < PANEL.x:
-						y = size.y * float(_view_cfg.panel_top_y.value)
+			var remains := _remains_on_screen()
+			var least := INF
+			for share in [float(_view_cfg.panel_y.value), float(_view_cfg.panel_top_y.value)]:
+				var place := Rect2(Vector2(x, size.y * share), PANEL)
+				var covered := 0.0
+				for box: Rect2 in remains:
+					covered += place.intersection(box).get_area()
+				if covered < least:
+					least = covered
+					y = size.y * share
 			_ui.draw_rect(Rect2(Vector2(x, y), PANEL),INK)
 			_label(word("Clear" if d.victory else "Defeat"), Vector2(x,y+53),37,GOLD,PANEL.x)
 			_label("Enter   ·   "+word("Next" if d.victory else "Retry"),Vector2(x,y+98),21,WHITE,PANEL.x)
@@ -229,6 +234,25 @@ func collect(at: Vector3, _id: String, boss: bool) -> void:
 ## A creature-sized impact flash at the contact point: a small hot core and a few sparks that
 ## are gone in a blink, so the hit itself (the voxels it took, the push) stays readable.
 ## Never a scaled cast flash: that swelled into pale domes over the creature and the caster.
+## Screen boxes of the fallen creatures (their body box around where each lies), for the end panel.
+func _remains_on_screen() -> Array[Rect2]:
+	var out: Array[Rect2] = []
+	var camera := get_viewport().get_camera_3d()
+	if camera == null:
+		return out
+	for dead in d.fallen:
+		if not is_instance_valid(dead) or camera.is_position_behind(dead.pos()):
+			continue
+		var half: Vector3 = dead.extent * 0.5
+		var box := Rect2(camera.unproject_position(dead.pos()), Vector2.ZERO)
+		for i in 8:
+			var corner: Vector3 = dead.pos() + Vector3(half.x * (1 if i & 1 else -1), half.y * (1 if i & 2 else -1), half.z * (1 if i & 4 else -1))
+			if not camera.is_position_behind(corner):
+				box = box.expand(camera.unproject_position(corner))
+		out.append(box)
+	return out
+
+
 func spark(at: Vector3, color: Color, size: float) -> void:
 	if _flash_cfg.is_empty():
 		var raw: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/creatures/creature_spells.json"))
