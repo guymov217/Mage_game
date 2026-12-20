@@ -16,6 +16,11 @@ func run(only: String) -> void:
 	for f in files:
 		if only != "" and not (only.split(",") as Array).any(func(o): return f.contains(o)):
 			continue
+		# (The build cache, Fighter._listed, is static and outlives a suite: a man built from what an earlier suite's men left
+		# in it is built in another order of work than one built cold, and a suite's outcome hung on which suites ran before it
+		# in the same process (test_skin_shells after test_blade_cuts). Each suite starts it empty, as when it runs alone; within
+		# a suite it fills as it always did, as in a match.)
+		Fighter._listed.clear()
 		var suite = load("res://tests/" + f).new()
 		suite.set("t", self)
 		add_child(suite)
@@ -30,7 +35,11 @@ func run(only: String) -> void:
 			# order it worked them in, and a test's fight came out one way after one set of tests
 			# and another way after a different set (a change to one beast's test failed another
 			# beast's, and a fight between two men, further on).
+			# Keep the old scenario alive until the viewport has detached it.
+			# In Godot 4.7 the setter can otherwise release the last reference early.
+			var previous_world := get_tree().root.world_3d
 			get_tree().root.world_3d = World3D.new()
+			previous_world = null
 			# Each test draws the same random numbers every run (Godot seeds its generator afresh
 			# at start-up): a blow's chips, a bot's whims and a wound's wander are the same each
 			# time, so a test passes or fails the same way, and a failure can be run again.

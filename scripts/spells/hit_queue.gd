@@ -45,13 +45,21 @@ func push(ev: HitEvent, f: Fighter, part: VoxelPart, J := -1.0, face: Variant = 
 	if ev.radius_m > 0.0 and not (face is Vector3):
 		push_warning("HitQueue.push: an area event (radius_m > 0) goes through push_area, or it pushes no one (Knockback.on_blast)")
 	var at: Vector3 = face if face is Vector3 else ev.point
+	# A new point hit on loose matter moves that piece only. Blows that were already
+	# waiting when it came off are still discarded in drain. Blasts use blast_loose.
+	if part.severed:
+		if ev.radius_m <= 0.0 and not part.missing and not part.freeze and part.is_inside_tree():
+			Knockback.on_hit(ev, f, part, j, at)
+		return
 	var d := at.distance_to(ev.point) if ev.radius_m > 0.0 else 0.0
 	var pj := j if ev.radius_m <= 0.0 else 0.0   # (a blast pushes all of him in push_area: only point events push in on_hit)
 	for e: Dictionary in _q:
 		if e.part == part and e.f == f:
 			e.J = sqrt(float(e.J) * float(e.J) + j * j)
 			e.pJ = sqrt(float(e.pJ) * float(e.pJ) + pj * pj)
-			if d < float(e.d):
+			# An area centred inside this part can tie a point hit at d = 0.
+			# Its push already landed in push_area. Keep the bolt for on_hit in either order.
+			if d < float(e.d) or (d == float(e.d) and ev.radius_m <= 0.0 and (e.ev as HitEvent).radius_m > 0.0):
 				e.d = d
 				e.face = face
 				e.ev = ev

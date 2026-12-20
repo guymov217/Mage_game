@@ -596,7 +596,7 @@ was added lately) lives on the host.
    - Rock: Fighter.reel's lean peaks within `tilt_rise` (0.1) of `tilt_s`, with a `roll_deg` roll to the struck side, and
      `head_snap` is 0.12. Measured: his head moves at least 0.08 m within 0.1 s, at least 0.10 m in all, and his trunk
      leans at least 8 degrees.
-   - Stagger: the step is `stagger_step_m` (0.7-0.95 m over the stagger's range) and the reel runs `2 x step / speed`,
+   - Stagger: the step is `stagger_step_m` (0.5-0.95 m over the stagger's range) and the reel runs `2 x step / speed`,
      held to `reel_s`..`reel_max_s`. His arms flare forward and out (`arm_flare_mps`), and the turn is front-loaded
      (`turn_kick`) and given back over `turn_s`. Measured: a medium bolt moves him 0.60 m, his feet 0.44 m, his first foot
      lifts within 0.25 s, and he does not go down.
@@ -689,3 +689,18 @@ guest needs only `NetMsg.KNOCK` (8.5) and the grip's start. `knock_push` is host
   again, so a thrown man can take far longer than `down_s` to stand. A gameplay cost to look at before balance.
 - **FeelService** (hitstop and kicks) is film-only. It is in the VFX branch's build and not on main.
 - **`HitEvent.push`** waits for the lead's OK (10.1, item 6).
+
+
+### Recovery and simultaneous hits on Windows
+
+A point hit wins a distance tie against an area centred inside the same part. Both still
+contribute to damage. Only the point hit contributes to the second push, irrespective
+of insertion order. A fresh point hit on a severed part moves just that loose piece.
+Earlier queued hits on that part expire when it comes off.
+
+Telekinesis checks the recovery guard from every school. On the floor and while rising,
+only a horizontal nudge up to the same lying cap applies. It cannot renew the existing flight,
+grant immunity to the owner of a loose limb, or leave a standing target in continuous collision mode.
+
+A flying hat clears its own wearer after `wizard.hat_clear_s` and leaves with the arena.
+With this change, the minimum stagger step is 0.50 m to retain the intended medium fire travel.

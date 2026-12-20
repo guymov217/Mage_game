@@ -106,7 +106,32 @@ $G --headless --path . --script res://tests/run_suites.gd -- grammar
   cheap (ambient life is pooled, LOD'd and sleeps off-screen), never clutters the 12 m duel lane or hides a wizard (wizards separate from
   the background by value), and everything still breaks.
 - INTEGRATE OFTEN (Guy's order): every few hours, and after any big feature lands on its branch, merge ALL active work branches together on a dated integration branch (integration/YYYY-MM-DD-x, cut from main) and prove they play together: resolve every conflict by understanding both sides (never by dropping one side), run the import, the pure suites and the full gate (GATE.min = the combined ok count), play the real duel and the trials headless, and render one combined clip where the features meet (a hit that pushes, chips voxels, lodges stone and severs; a rune; a creature). Cross-feature bugs are fixed on the integration branch and reported. A branch whose own workflow and critics are done is promoted to main from a green integration run. Branch work continues on its branch and merges main afterwards.
-- SPELL MATTER IS SOLID (Guy's order): stone, ice, metal and every other physical piece a spell throws (Burst chunks, Bolt bodies, shards, wall and pillar debris) is a physical object. It never passes through a wizard, a prop or a wall: it hits the first thing in its path, pushes it (knockback model), takes voxels there (voxel loss), and then lodges in the body (sharp shards and small stones stay stuck in the part they hit and move with it) or bounces and falls at his feet (large blunt chunks). This holds for EVERY school of physical matter, in every form: earth (stone), ice (shards), metal and magnetism, blades, necromancy (bone), life and nature (thorns, wood, vines and roots wrap a part, never pass through it), alchemy (whatever the matter became), animation (animated objects), beasts (creature bodies) and the debris gravity or telekinesis throws. Fluids (water, blood) never pass through either: they splash on the body, soak the robe and drip. Only pure energy (fire, light, air's gust, telekinesis's field, lightning, sound, psychic, shadow, arcane) may pass or wrap around a body. Visual-only debris is allowed only if it is too small to read as an object.
+- SPELL MATTER IS SOLID (Guy's order): stone, ice, metal and every other physical piece a spell throws (Burst chunks, Bolt bodies, shards, wall and pillar debris) is a physical object. It never passes through a wizard, a prop or a wall: it hits the first thing in its path, pushes it (knockback model), takes voxels there (voxel loss), and then lodges in the body (sharp shards and small stones stay stuck in the part they hit and move with it) or bounces and falls at his feet (large blunt chunks). This holds for EVERY school of physical matter, in every form: earth (stone), ice (shards), metal and magnetism, blades, necromancy (bone), life and nature (thorns, wood, vines and roots wrap a part, never pass through it), alchemy (whatever the matter became), animation (animated objects), beasts (creature bodies) and the debris gravity or telekinesis throws. Fluids (water, blood) never pass through either: they splash on the body, soak the robe and drip. Pure energy (fire, light, air's gust, telekinesis's field, lightning, sound, psychic, shadow, arcane) may wrap around a body but never ignores it (see EVERY SPELL IS PHYSICAL). Visual-only debris is allowed only if it is too small to read as an object.
+- EVERY SPELL IS PHYSICAL (Guy's order, 20 Dec): every spell of every school, in every form, is physically affected by
+  what it meets, not only the physical schools. It carries momentum (mass x speed, scaled by size/charge/perfect); when it
+  hits the foe, a prop, a wall, the Ward or another spell it pushes them (knockback model) and is itself changed by the
+  hit: it is stopped, deflected, splits, splashes or scatters from the contact, and the scatter follows the physics (the
+  incoming direction mirrored over the struck surface, widened by its hardness, slowed by what it lost to the victim).
+  A moving or turning target changes where it lands and how it scatters. Energy schools follow the same law with their
+  own matter: fire splashes and spreads over the surface and wraps him, light glances and reflects, lightning jumps to
+  the nearest conductor, air's gust breaks around him and shoves, telekinesis's field grips and bends, sound and psychic
+  ripple out from the struck point, shadow pools and clings. Nothing passes through a body as if he were not there.
+  Spells that meet in the air collide by their momentum and the school reactions. Cosmetic scatter is seeded so both
+  sides of a networked duel see the same; only the blow is authoritative. Design: docs/tech/spell_physics.md.
+- CREATURES REACT TO EVERY SPELL (Guy, 20 Dec: "monsters don't look affected by or reacting to the spells that hit them").
+  Every creature and boss is hit by spells exactly as a wizard is, through the same path (SpellHits / HitQueue / Knockback /
+  HitChips / solid matter): it is pushed by the spell's momentum (light ones flinch, heavy ones stagger, small ones fly), it
+  loses voxels at the point of impact in the element's own way, solid matter lodges in it, parts sever where its body allows,
+  and it reacts visibly at once: a hurt flinch from the hit's direction, its own cry, and the school's status on its own
+  matter (paper burns and curls, ink splashes, glass cracks, wax melts, a bell rings, frozen, soaked, gripped, cut). The hit
+  interrupts or delays its attack as its design says (bosses resist by phase, never ignore). Nothing absorbs a spell without
+  a visible answer. Design: docs/bestiary/REACTIONS.md.
+- RUNES AND SPELLS LOOK RICH (Guy, 20 Dec: "invest more in the visuals of the runes and the spells; the runes' floor mark
+  is too simple"). A rune's floor mark is never a plain thin ring with a small glyph: it is a carved, layered sigil (outer
+  band with its own micro-script, inner rings, the school's own geometry and matter, real voxel relief in the floor, living
+  idle motion, a build-up on carve and a crescendo on trigger, a scar after), different per school and readable at every
+  range. Every spell and form gets the same bar: no effect ships as a single flat shape, ring or blob. Judged by the
+  independent effect critics against docs/style/spell_vfx_bible.md; design: docs/style/rune_sigils.md.
 - EVERY RUNE IS DIFFERENT (Guy's order): each school's Rune (Snare) does its own thing when triggered (its own mechanic and
   status, not a recoloured burst) and its KNOCKBACK depends on the rune's type (direction and tier per school, through the
   knockback model, scaled by size/charge/perfect). Traps still never sever. Design: DESIGN "הרונות: כל רונה אחרת", data/runes.json.
@@ -115,6 +140,10 @@ $G --headless --path . --script res://tests/run_suites.gd -- grammar
   8 m, never hidden); networked duels have NO hitstop at all (offline modes keep it); the Ward stays neutral warm white #f3ead2
   (never a school colour); glowing-dust mode colours wound dust by the school that made it (accent, 40% energy), warm white for
   wounds with no school. Details: docs/style/spell_vfx_bible.md section 10.
+- GUY'S DUEL DECISIONS (20 Dec, docs/tech/duel_core.md section 9): a charged spell whose 1.5 s run out while the Ward is held
+  FIRES anyway (its mana is never lost); a time-out round with exactly equal voxels lost is a DRAW that nobody scores (no
+  extra round); the bot's tiers are the academy ranks Initiate, Student, Scholar, Magister, Archmage, and a new player meets
+  tier 2 (Student, wins about half against a beginner) first; between rounds the arena (the courtyard) is REBUILT whole.
 - HUD AND THE ACADEMY HUB GET REAL INVESTMENT (Guy's order), but never cluttered: no display that is not needed.
   DESIGN "ממשק": no health bar (the body is read from the robe and the wounds), mana reads at the wand tip; show on
   screen only what the player cannot read from the world (docs/style/hud_hub.md). The menu is the academy itself (the
