@@ -1278,5 +1278,142 @@
   "rule": "C5: for a wizard part, n = normalize(at - the nearest point on the part's axis segment), the point projected onto the stand-in; the box collider only finds the contact",
   "stand_in": "capsule along the part's longest box axis, radius = mean of the two shorter half-extents; head and hands: a sphere of the mean half-extent",
   "cost": "pure math on the part's cached transform and size: no query"
+ },
+ "draw": {
+  "_about": "The physics layer's own drawing (scripts/ordan/vfx/spray_draw.gd): the seeded CPU scatter plan of every contact (count, direction, speed from the law), the class actions (arc, ripple, streams, echo, grip) and the placeholder matter of schools with no built visuals (their Bolt body). Drawing only; the built school VFX stay on top where they exist. impl.",
+  "class_color": {
+   "stone": [
+    0.55,
+    0.5,
+    0.44
+   ],
+   "brittle": [
+    0.72,
+    0.88,
+    1.0
+   ],
+   "liquid": [
+    0.25,
+    0.5,
+    0.95
+   ],
+   "plasma": [
+    1.0,
+    0.55,
+    0.15
+   ],
+   "light": [
+    1.0,
+    0.96,
+    0.75
+   ],
+   "electric": [
+    0.65,
+    0.8,
+    1.0
+   ],
+   "gust": [
+    0.86,
+    0.88,
+    0.86
+   ],
+   "field": [
+    0.62,
+    0.3,
+    1.0
+   ],
+   "organic": [
+    0.35,
+    0.75,
+    0.25
+   ],
+   "metal": [
+    0.78,
+    0.78,
+    0.82
+   ],
+   "bone": [
+    0.9,
+    0.86,
+    0.74
+   ],
+   "edge": [
+    0.85,
+    0.87,
+    0.9
+   ],
+   "wave": [
+    0.95,
+    0.8,
+    0.5
+   ],
+   "mind": [
+    0.95,
+    0.4,
+    0.85
+   ],
+   "shade": [
+    0.18,
+    0.1,
+    0.28
+   ],
+   "force": [
+    0.45,
+    0.6,
+    1.0
+   ],
+   "temporal": [
+    0.95,
+    0.82,
+    0.45
+   ],
+   "phantom": [
+    0.8,
+    0.7,
+    1.0
+   ],
+   "body": [
+    0.7,
+    0.55,
+    0.4
+   ]
+  },
+  "class_emit": {
+   "stone": 0.0,
+   "brittle": 0.6,
+   "liquid": 0.3,
+   "plasma": 3.0,
+   "light": 4.0,
+   "electric": 4.0,
+   "gust": 0.0,
+   "field": 1.5,
+   "organic": 0.0,
+   "metal": 0.4,
+   "bone": 0.0,
+   "edge": 0.4,
+   "wave": 0.8,
+   "mind": 1.8,
+   "shade": 0.0,
+   "force": 2.2,
+   "temporal": 1.2,
+   "phantom": 1.0,
+   "body": 0.0
+  },
+  "particle_m": [
+   0.035,
+   0.06
+  ],
+  "body_m": 0.16,
+  "particles_max": [
+   2048,
+   1024
+  ],
+  "arc_life_s": 0.18,
+  "ripple_n": 28,
+  "ripple_speed_mps": 5.0,
+  "stream_n": 10,
+  "stream_speed_k": 0.6,
+  "floor_keep": 0.25,
+  "rest_s": 0.5
  }
 }

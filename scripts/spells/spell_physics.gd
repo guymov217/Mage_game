@@ -1,0 +1,695 @@
+class_name SpellPhysics
+extends Node
+## EVERY SPELL IS PHYSICAL (Guy's order, 20 Dec; CLAUDE.md; docs/tech/spell_physics.md). The scene side of the one contact law
+## (SpellContact): every spell body is a SolidPieces piece (matter as built by vfx/solid-matter, energy with its class: fire,
+## light, lightning, air's gust, telekinesis's field, sound, psychic, shadow, arcane, time, illusion), swept every physics
+## step, so nothing ever strikes at a point fixed at the cast, nothing passes through a body, and a spell that meets nothing
+## flies on and fades by its class (2.4). At a contact SolidPieces calls the law; this node does what the scene needs:
+##   energy_contact  the class's verb: stop and spread (fire), reflect a live ray (light off shiny things), jump to the nearest
+##                   conductor (lightning), break round him in two open streams (air), grip (telekinesis: Knockback's grip),
+##                   ripple push-only round the struck point (sound), echo push-only to another head (psychic), pool (shadow),
+##                   bounce back as one live bead (arcane), land in two beats (time), dissolve pushing nothing (illusion);
+##   the Ward        a contact on the curved pane in front of a warded wizard (4.4): the spell scatters off it, the holder gets
+##                   defense.ward_push x the incoming normal momentum, push only (no wound behind a Ward), the Ward loses
+##                   25-40 for an uncharged bolt and x charge^2 charged (a great charged spell breaks it at once);
+##   spell vs spell  live bodies of different casts that meet in the air (sort-and-sweep, closest approach of their relative
+##                   motion within the tick): a named reaction makes one product with their merged momentum, else the
+##                   two-body clash (the heavier flies on, bent and slowed; a body that loses break_share of its momentum breaks);
+##   the scatter     every contact's seeded CPU plan (VfxSeed, M1) handed to SprayDraw: the incoming direction mirrored over the
+##                   struck surface, widened by its hardness, slowed by what it gave the victim.
+## Blows go through the hit path that exists (HitQueue -> SpellHits -> Knockback + Fighter.apply_hit + HitChips), one per
+## (cast, wizard) per step, the law's impulse vector as the push's way. Host-side gameplay; the scatter is cosmetic and seeded.
+## One per courtyard (Courtyard.build), next to SolidPieces, HitQueue and Knockback.
+
+static var current: SpellPhysics = null
+
+var contacts: Array = []      # (tests, film) the last contacts: {cast, school, cls, kind, at, n, J, Jv, p_in, w, v_out, axis, plan_axis, surface, alpha, body, ward, q, seed}
+var actions: Array = []       # (tests, film) class actions: {cast, school, name, at, to, J}
+var clashes: Array = []       # (tests, film) spells that met in the air: {a, b, kind, J, at, product, broke_a, broke_b}
+var ward_hp := {}             # fighter instance id -> the Ward's durability left (defense.ward_durability)
+var ward_log: Array = []      # {f, cost, push, hp, broken, kind}
+var delayed: Array = []       # the time school's second beats: {t, f, J, way, at, school}
+var stats := {"contacts": 0, "energy": 0, "ward": 0, "clash": 0, "react": 0, "arc": 0, "ripple": 0, "echo": 0, "streams": 0, "reflect": 0, "pair_tests": 0}
+var clock := 0.0
+var _n := 0
+
+
+static func attach(holder: Node) -> SpellPhysics:
+	var s := SpellPhysics.new()
+	s.name = "SpellPhysics"
+	holder.add_child(s)
+	return s
+
+
+func _ready() -> void:
+	current = self
+	process_physics_priority = 6   # (after SolidPieces' sweeps (5), before HitQueue drains the step's blows (10))
+
+
+func _exit_tree() -> void:
+	if current == self:
+		current = null
+
+
+static func on() -> bool:
+	return current != null and is_instance_valid(current) and current.is_inside_tree()
+
+
+func clear() -> void:
+	contacts.clear()
+	actions.clear()
+	clashes.clear()
+	ward_hp.clear()
+	ward_log.clear()
+	delayed.clear()
+
+
+# ------------------------------------------------------------------------------------------------ momentum (2.1)
+
+## The grammar's momentum of a clean, standing cast of `school` as `form` (size 0..2, charge >= 1): SpellSpec.extra.momentum
+## (Grammar.compose: one source of momentum). Presentation and probes use it when no executor hands the SpellSpec's own.
+static func momentum(school: String, form: String, size := 1, charge := 1.0) -> float:
+	var spec := spec_of(school, form, size, charge)
+	return float(Grammar.extras(spec).get("momentum", 0.0)) if spec != null else 0.0
+
+
+static func spec_of(school: String, form: String, size := 1, charge := 1.0) -> SpellSpec:
+	var g := RecognitionResult.Glyph.new()
+	g.symbol = "M"
+	g.school = school
+	g.confidence = 0.8
+	var r := RecognitionResult.new()
+	r.glyphs.append(g)
+	r.ending = form
+	r.size_class = clampi(size, 0, 2)
+	r.size_ratio = [0.1, 0.25, 0.45][r.size_class]
+	r.speed_class = RecognitionResult.Speed.MEDIUM
+	r.speed = 1.6
+	var cmax := Tuning.f("casting.charge_power_max")
+	r.charge_s = clampf((charge - 1.0) / maxf(cmax - 1.0, 1e-6), 0.0, 1.0) * Tuning.f("casting.full_charge_s")
+	r.duration_s = 0.6 + r.charge_s
+	r.quality = RecognitionResult.Quality.CLEAN
+	r.accuracy = 0.8
+	r.perfect = false
+	return Grammar.compose(r, CastContext.new())
+
+
+# ------------------------------------------------------------------------------------------------ a Bolt of any school
+
+## A Bolt of `school` as a live body (o: school, from, to, size, charge, cast, caster, J (else the grammar's), speed (else the
+## grammar's), cubes (else the placeholder matter: a voxel ball of the class's colour), draw (SolidDraw draws it in flight),
+## on_contact). Matter schools with SolidMatter materials throw their material (earth stone_chunk, ice ice_shard, water
+## water); every other school is its class's energy body. Returns the piece (null: no SolidPieces in the scene).
+static func bolt(o: Dictionary) -> SolidPieces.Piece:
+	var sp := SolidPieces.current
+	if sp == null or not is_instance_valid(sp) or not sp.is_inside_tree():
+		return null
+	var school := String(o.get("school", "fire"))
+	var size := int(o.get("size", 1))
+	var charge := float(o.get("charge", 1.0))
+	var spec := spec_of(school, "bolt", size, charge)
+	var p := float(o.get("J", float(Grammar.extras(spec).get("momentum", 0.0))))
+	var speed := float(o.get("speed", spec.speed_mps))
+	var from: Vector3 = o.get("from", Vector3.ZERO)
+	var to: Vector3 = o.get("to", from + Vector3.FORWARD)
+	var aim := (to - from).normalized()
+	var cls := SpellContact.class_of(school)
+	if cls == "borrow":
+		cls = "stone"
+	var mat := String({"stone": "stone_chunk", "brittle": "ice_shard", "liquid": "water", "metal": "metal_ingot", "bone": "bone_chunk",
+		"organic": "wood_stake", "edge": "blade", "body": "animated_object"}.get(cls, ""))
+	var cast := int(o.get("cast", 0))
+	var dm := float(SpellContact.data().draw.body_m) * float(Tuning.arr("spell.size_radius")[clampi(size, 0, 2)]) / float(Tuning.arr("spell.size_radius")[1])
+	var cubes: Array = o.get("cubes", SprayDraw.body_cubes(cls, dm, VfxSeed.of(cast, "body")))
+	sp.set_cast_cap(cast, SpellContact.cast_cap(cls, p))
+	var q := {"mat": mat, "school": school, "form": "bolt", "cast": cast, "pos": from, "vel": aim * speed, "size_m": dm * 2.0,
+		"thick_m": dm * 2.0, "mass_kg": p / maxf(speed, 0.001), "g": 0.0, "basis": SolidPieces.basis_fwd(aim), "leading": "point" if cls in ["brittle", "edge", "organic"] else "flat",
+		"caster": o.get("caster", null), "cubes": cubes, "draw_fly": bool(o.get("draw", true)), "owner_id": cast, "cls": cls,
+		"energy": mat == "", "charge_k": charge, "count_mult": FxRecipes.count_mult(size, charge), "bounces": 1 if cls in ["light", "force"] else 0,
+		"clash": true, "clash_r": maxf(dm, 0.08), "can_sever": true}
+	if o.has("on_contact"):
+		q["on_contact"] = o.on_contact
+	if mat == "":
+		q["kind"] = String({"plasma": "burn", "electric": "burn", "gust": "push", "field": "push"}.get(cls, "blunt"))
+	return sp.spawn(q)
+
+
+# ------------------------------------------------------------------------------------------------ the contact (called by SolidPieces)
+
+## The class action's target, or null (lightning: the nearest conductor within arc_m in line of sight, never the caster or the
+## struck wizard; psychic: another head within jump_m in line of sight). Air's streams and sound's ripple need none.
+static func action_target(sp: SolidPieces, p: SolidPieces.Piece, struck: Object, at: Vector3) -> Object:
+	if p.cls != "electric" and p.cls != "mind":
+		return null
+	var reach := SpellContact.cf(p.cls, "arc_m") if p.cls == "electric" else SpellContact.cf(p.cls, "jump_m")
+	var best: Fighter = null
+	var bd := INF
+	var i := 0
+	for f: Fighter in SolidPieces.fighters():
+		i += 1
+		if is_same(f, struck) or is_same(f, p.caster) or not f.alive:
+			continue
+		var tp: Vector3 = f.head.global_position if p.cls == "mind" and f.head != null and is_instance_valid(f.head) and not f.head.severed else f.torso.global_position
+		var d := tp.distance_to(at)
+		if d > reach or d >= bd:
+			continue
+		if p.cls == "electric" and not _conducts(f):
+			continue
+		if not _sight(sp, at, tp, [struck, f]):
+			continue
+		best = f
+		bd = d
+	return best
+
+
+## A wizard conducts when part of him is wet (spell_physics.json classes.electric: wet parts, metal, puddles, a wet foe).
+static func _conducts(f: Fighter) -> bool:
+	if Matter.current == null:
+		return false
+	for q: VoxelPart in f.parts:
+		if is_instance_valid(q) and not q.severed and float(Matter.current.read(q).wet) > 0.05:
+			return true
+	return false
+
+
+## One line-of-sight ray (M8): nothing but `ignore` (fighters or parts) between a and b.
+static func _sight(sp: SolidPieces, a: Vector3, b: Vector3, ignore: Array) -> bool:
+	var space := sp.get_world_3d().direct_space_state
+	var q := PhysicsRayQueryParameters3D.create(a, b, VoxelPart.LAYER_WORLD | VoxelPart.LAYER_BODY | Breakable.LAYER_RUBBLE)
+	var ex: Array[RID] = []
+	for o: Variant in ignore:
+		if o is Fighter and is_instance_valid(o):
+			for pp: VoxelPart in (o as Fighter).parts:
+				if is_instance_valid(pp):
+					ex.append(pp.get_rid())
+		elif o is CollisionObject3D and is_instance_valid(o):
+			ex.append((o as CollisionObject3D).get_rid())
+	q.exclude = ex
+	return space.intersect_ray(q).is_empty()
+
+
+## Every contact (matter and energy): recorded, and its seeded scatter plan drawn (SprayDraw).
+static func note_contact(sp: SolidPieces, p: SolidPieces.Piece, info: Dictionary, law: SpellContact.Result, ward := false) -> Dictionary:
+	if not on() or law == null or not law.ok:
+		return {}
+	var s := current
+	s._n += 1
+	s.stats.contacts += 1
+	var seed_ := VfxSeed.of(p.cast, "contact", p.contacts + 7 * p.id)
+	var plan := SpellContact.spray_plan(law, seed_)
+	var at: Vector3 = info.at
+	var rec := {"cast": p.cast, "school": p.school, "cls": p.cls, "kind": law.kind, "at": at, "n": law.n, "J": law.J.length(), "Jv": law.J, "p_in": law.p_in,
+		"w": law.w, "v_out": law.v_out, "axis": law.axis, "plan_axis": SpellContact.plan_axis(plan), "plan_n": plan.size(), "surface": law.surface,
+		"alpha": law.alpha, "body": bool(info.get("body", false)), "ward": ward, "q": law.q, "seed": seed_, "live": law.live, "m_r": law.m_r,
+		"w_out": law.w_out, "e": law.e, "cone": law.cone_deg, "tick": Engine.get_physics_frames(), "fighter": info.get("fighter"), "part": info.get("part")}
+	s.contacts.append(rec)
+	if s.contacts.size() > 256:
+		s.contacts.pop_front()
+	if SprayDraw.current != null and is_instance_valid(SprayDraw.current):
+		SprayDraw.current.add_plan(plan, at + law.n * 0.02, p.cls, p.school)
+	return rec
+
+
+## An energy body's contact: its class's verb (spell_physics.md 3.3) on top of the law's numbers.
+static func energy_contact(sp: SolidPieces, p: SolidPieces.Piece, col: Object, part: VoxelPart, at: Vector3, n: Vector3, law: SpellContact.Result) -> void:
+	if not law.ok:
+		# (it touched something it was already leaving: no contact; it goes on clear of it)
+		p.pos = at + n * (p.radius + 0.004)
+		return
+	var body := part != null
+	var f: Fighter = part.fighter as Fighter if body else null
+	var J := law.J   # (the cast cap holds when the step's blows are flushed: SolidPieces._flush)
+	var school := p.school
+	if on():
+		current.stats.energy += 1
+	# The class action first: its share of the INCOMING momentum left before the law (C4).
+	var act := action_target(sp, p, f, at)
+	if law.q > 0.0:
+		_action(sp, p, law, at, n, act, f)
+	var temporal_rest := 0.0
+	if p.cls == "temporal" and J.length() > 0.0:
+		var now := SpellContact.cf("temporal", "now_share", 0.4)
+		temporal_rest = J.length() * (1.0 - now)
+		J *= now
+	if body and not part.severed:
+		if p.hits <= p.bounces and J.length() > 0.0:
+			sp._blow(p, f, part, at, J.normalized(), J.length(), law.w.length())
+		p.hits += 1
+		if temporal_rest > 0.0 and on():
+			current.delayed.append({"t": current.clock + SpellContact.cf("temporal", "delay_s", 0.35), "f": f, "J": temporal_rest, "way": J.normalized(), "at": at, "school": school})
+	elif body and part.severed:
+		part.apply_impulse(J, at - part.global_position)
+	elif col is RigidBody3D:
+		var rb := col as RigidBody3D
+		rb.sleeping = false
+		rb.apply_impulse(J, at - rb.global_position)
+	elif col is Breakable:
+		pass   # (summed per cast and Breakable this step: SolidPieces.add_breakable)
+	var floor_hit := not body and n.y > 0.7 and not (col is Breakable)
+	var info := {"kind": law.kind, "at": at, "normal": n, "body": body, "part": part, "fighter": f, "J": J.length(), "first": p.contacts == 1,
+		"floor": floor_hit, "speed": law.w.length(), "dir": law.w.normalized(), "collider": col, "v_out": law.v_out, "axis": law.axis, "law_kind": law.kind,
+		"Jv": J, "cls": p.cls}
+	note_contact(sp, p, info, law)
+	# The remainder: a live body flies on along the mirror (a glance, light's reflection, arcane's bead), else it is spent here.
+	if law.live and p.bounces > 0 and p.contacts <= p.bounces + 1:
+		p.vel = law.v_out
+		p.mass_kg = law.m_r
+		p.pos = at + n * (p.radius + 0.005)
+		p.state = SolidPieces.FLY
+		p.outcome = law.kind
+		if law.kind == "reflect" and on():
+			current.stats.reflect += 1
+	elif law.kind == "glance" and law.live:
+		p.vel = law.v_out
+		p.mass_kg = law.m_r
+		p.pos = at + n * (p.radius + 0.005)
+		p.outcome = "glance"
+		p.bounces = maxi(p.bounces, 1)
+	else:
+		p.state = SolidPieces.GONE
+		p.fade = 0.0
+		p.outcome = law.kind
+	if p.on_contact.is_valid():
+		p.on_contact.call(p, info)
+	sp.contacted.emit(p, info)
+
+
+## The class actions (3.3): lightning's arc, sound's ripple, psychic's echo, air's streams. Push-only except the arc, whose
+## jump is a second contact (a blow on the conductor, folded into that wizard's one blow of the step).
+static func _action(sp: SolidPieces, p: SolidPieces.Piece, law: SpellContact.Result, at: Vector3, n: Vector3, target: Object, struck: Fighter) -> void:
+	var Jq := law.q * law.p_in
+	var rec := {"cast": p.cast, "school": p.school, "name": "", "at": at, "to": at, "J": Jq}
+	match p.cls:
+		"electric":
+			var tf := target as Fighter
+			if tf == null:
+				return
+			var tp := tf.torso.global_position
+			var way := (tp - at).normalized()
+			var near: VoxelPart = tf.torso
+			var bd := INF
+			for q: VoxelPart in tf.parts:
+				if is_instance_valid(q) and not q.severed and q.global_position.distance_to(at) < bd:
+					bd = q.global_position.distance_to(at)
+					near = q
+			sp._blow(p, tf, near, near.global_position - way * 0.05, way, Jq, law.w.length())
+			rec.name = "arc"
+			rec.to = near.global_position
+			current.stats.arc += 1
+		"mind":
+			var tf2 := target as Fighter
+			if tf2 == null:
+				return
+			var hp := tf2.head.global_position
+			Knockback.push_only(tf2, Jq, (hp - at).normalized(), hp, p.school)
+			rec.name = "echo"
+			rec.to = hp
+			current.stats.echo += 1
+		"wave":
+			# A push-only ripple of radius ripple_m round the struck point, him included at d = 0 (Knockback's blast falloff).
+			var R := SpellContact.cf("wave", "ripple_m", 1.6)
+			for f: Fighter in SolidPieces.fighters():
+				if is_same(f, p.caster) or not f.alive:
+					continue
+				var d := Knockback.com(f).distance_to(at)
+				if is_same(f, struck):
+					d = 0.0
+				if d >= R:
+					continue
+				var away := Knockback.com(f) - at
+				away = away.normalized() if away.length() > 0.05 else law.w.normalized()
+				Knockback.push_only(f, Jq * pow(1.0 - d / R, 1.5), away, at, p.school)
+			for b: Breakable in Breakable.all:
+				if is_instance_valid(b) and not b.broken and b.global_position.distance_to(at) < R:
+					var k := SpellContact.cf("wave", "resonance_k", 1.5) if b.kind in ["ice", "clay"] else 1.0
+					sp.add_breakable(p, b, b.global_position, (b.global_position - at).normalized() * Jq * k * (1.0 - b.global_position.distance_to(at) / R))
+			rec.name = "ripple"
+			current.stats.ripple += 1
+		"gust":
+			# Two OPEN streams along his hull to both sides (never him): they blow loose things (props, rubble, severed parts) away.
+			var w := law.w.normalized()
+			var side := w.cross(Vector3.UP)
+			side = side.normalized() if side.length() > 0.1 else Vector3.RIGHT
+			for sd: float in [-1.0, 1.0]:
+				var dirv := (side * sd + w * 0.6).normalized()
+				for b in Breakable.pieces:
+					if b is RigidBody3D and is_instance_valid(b) and not (b as RigidBody3D).freeze:
+						var rel := (b as RigidBody3D).global_position - at
+						if rel.length() < 1.5 and rel.normalized().dot(dirv) > 0.3:
+							(b as RigidBody3D).apply_central_impulse(dirv * Jq * 0.5 * 0.2)
+			rec.name = "streams"
+			current.stats.streams += 1
+	current.actions.append(rec)
+	if current.actions.size() > 128:
+		current.actions.pop_front()
+	if SprayDraw.current != null and is_instance_valid(SprayDraw.current):
+		SprayDraw.current.add_action(String(rec.name), at, rec.to as Vector3, n, law.w, p.cls)
+
+
+# ------------------------------------------------------------------------------------------------ the Ward (4.4)
+
+## Does `f`'s Ward take this spell: Knockback.ward_check's coverage (every spell from the front), and his Ward not broken.
+static func warded(f: Fighter, p: SolidPieces.Piece) -> bool:
+	if f == null or not is_instance_valid(f) or not Knockback.ward_check.is_valid():
+		return false
+	if on() and float(current.ward_hp.get(f.get_instance_id(), Tuning.f("defense.ward_durability"))) <= 0.0:
+		return false
+	return bool(Knockback.ward_check.call(f, p.vel.normalized()))
+
+
+## The Ward's curved pane in front of `f` facing a spell coming from `from`: {at, n} (the pane is math, not a body).
+static func pane(f: Fighter, from: Vector3) -> Dictionary:
+	var c := f.torso.global_position
+	var fwd := from - c
+	fwd.y *= 0.3
+	fwd = fwd.normalized() if fwd.length() > 1e-3 else Vector3.FORWARD
+	var size: Array = VfxData.arr("vfx.ward.size_m")
+	var R := float(size[0]) / deg_to_rad(VfxData.f("vfx.ward.curve_deg"))
+	var centre := c + fwd * (SpellContact.t("ward_pane_front_m") - R)
+	var dir := (from - centre).normalized()
+	return {"at": centre + dir * R, "n": dir, "centre": centre, "R": R}
+
+
+## A spell meets a warded wizard: on the pane, never him (H1, H2).
+static func ward_contact(sp: SolidPieces, p: SolidPieces.Piece, f: Fighter, at_body: Vector3, _hit: Dictionary) -> void:
+	var pn := pane(f, p.prev if p.prev.distance_to(at_body) > 0.05 else at_body - p.vel.normalized())
+	var at: Vector3 = pn.at
+	var n: Vector3 = pn.n
+	var law := SpellContact.resolve(p.cls, "ward", p.mass_kg, p.vel, Vector3.ZERO, n, INF, false, p.count_mult)
+	p.ward_hit = true
+	p.contacts += 1
+	if p.hit_age < 0.0:
+		p.hit_age = p.age
+	if not law.ok:
+		return
+	var push := SpellContact.ward_push(p.mass_kg, law.w, n)
+	var cost := SpellContact.ward_cost(law.p_in, p.charge_k)
+	var fid := f.get_instance_id()
+	var hp := float(current.ward_hp.get(fid, Tuning.f("defense.ward_durability"))) - cost if on() else 0.0
+	if on():
+		current.ward_hp[fid] = hp
+		current.stats.ward += 1
+		current.ward_log.append({"f": f, "cost": cost, "push": push, "hp": hp, "broken": hp <= 0.0, "kind": law.kind, "school": p.school, "p_in": law.p_in})
+	Knockback.push_only(f, push, -n, at, p.school, true)
+	var info := {"kind": law.kind, "at": at, "normal": n, "body": false, "ward": true, "part": null, "fighter": f, "J": 0.0, "first": p.contacts == 1,
+		"floor": false, "speed": law.w.length(), "dir": law.w.normalized(), "collider": null, "v_out": law.v_out, "axis": law.axis, "law_kind": law.kind, "cls": p.cls}
+	note_contact(sp, p, info, law, true)
+	if p.energy and not law.live:
+		p.state = SolidPieces.GONE
+		p.fade = 0.0
+	else:
+		# (matter stops and drops in front of him; a live energy remainder (light, arcane) leaves along the mirror)
+		p.vel = law.v_out
+		p.pos = at + n * (p.radius + 0.01)
+		p.state = SolidPieces.FLY if p.energy else SolidPieces.LOOSE
+		p.g = maxf(p.g, 0.0 if p.energy else SolidPieces.rf("fly.gravity"))
+		p.hits = maxi(p.hits, 1)
+	p.outcome = "ward_" + law.kind
+	if p.on_contact.is_valid():
+		p.on_contact.call(p, info)
+	sp.contacted.emit(p, info)
+
+
+# ------------------------------------------------------------------------------------------------ the step: delayed beats, spells meeting
+
+func _physics_process(dt: float) -> void:
+	clock += dt
+	if not delayed.is_empty():
+		var keep := []
+		for d: Dictionary in delayed:
+			if float(d.t) <= clock:
+				Knockback.push_only(d.f, float(d.J), d.way, d.at, String(d.school))
+			else:
+				keep.append(d)
+		delayed = keep
+	_pairs()
+
+
+## Spell vs spell (section 5): sort-and-sweep along x of the live bodies' swept bounds, same-cast pairs skipped; the narrow
+## test is the closest approach of the two bodies' relative motion over this tick.
+func _pairs() -> void:
+	var sp := SolidPieces.current
+	if sp == null or not is_instance_valid(sp):
+		return
+	var live := []
+	for p: SolidPieces.Piece in sp.pieces:
+		if p.clash and p.state == SolidPieces.FLY:
+			live.append(p)
+	if live.size() < 2:
+		return
+	live.sort_custom(func(a: SolidPieces.Piece, b: SolidPieces.Piece) -> bool: return minf(a.prev.x, a.pos.x) - a.clash_r < minf(b.prev.x, b.pos.x) - b.clash_r)
+	var met := {}
+	for i in live.size():
+		var a: SolidPieces.Piece = live[i]
+		var ax1 := maxf(a.prev.x, a.pos.x) + a.clash_r
+		for j in range(i + 1, live.size()):
+			var b: SolidPieces.Piece = live[j]
+			if minf(b.prev.x, b.pos.x) - b.clash_r > ax1:
+				break
+			if a.cast == b.cast or met.has(a.id) or met.has(b.id) or a.state != SolidPieces.FLY or b.state != SolidPieces.FLY:
+				continue
+			stats.pair_tests += 1
+			var d0 := a.prev - b.prev
+			var dd := (a.pos - a.prev) - (b.pos - b.prev)
+			var tt := 0.0 if dd.length_squared() < 1e-12 else clampf(-d0.dot(dd) / dd.length_squared(), 0.0, 1.0)
+			var gap := (d0 + dd * tt).length()
+			if gap < a.clash_r + b.clash_r:
+				met[a.id] = true
+				met[b.id] = true
+				_meet(sp, a, b, tt)
+
+
+func _meet(sp: SolidPieces, a: SolidPieces.Piece, b: SolidPieces.Piece, tt: float) -> void:
+	var pa := a.prev.lerp(a.pos, tt)
+	var pb := b.prev.lerp(b.pos, tt)
+	var at := (pa + pb) * 0.5
+	stats.clash += 1
+	var p1 := a.mass_kg * a.vel.length()
+	var p2 := b.mass_kg * b.vel.length()
+	var rec := {"a": a.school, "b": b.school, "cast_a": a.cast, "cast_b": b.cast, "at": at, "pa": p1, "pb": p2, "kind": "clash", "J": 0.0, "product": "",
+		"broke_a": false, "broke_b": false, "va": a.vel, "vb": b.vel, "tick": Engine.get_physics_frames()}
+	var name_ := SpellContact.reaction(a.school, b.school) if a.school != b.school else ""
+	var n := (pb - pa).normalized() if (pb - pa).length() > 1e-4 else (a.vel - b.vel).normalized()
+	if name_ != "":
+		# A named reaction: ONE product at the meeting point, mass m1 + m2, velocity (p1 + p2) / (m1 + m2) (perfectly inelastic).
+		stats.react += 1
+		var subj := a if p1 >= p2 else b
+		var m := a.mass_kg + b.mass_kg
+		var v := (a.vel * a.mass_kg + b.vel * b.mass_kg) / m
+		rec.kind = "reaction"
+		rec.product = name_
+		rec.v = v
+		a.state = SolidPieces.GONE
+		b.state = SolidPieces.GONE
+		a.outcome = "reacted"
+		b.outcome = "reacted"
+		var pcls := String({"Steam": "", "Freezing": "brittle", "Mud": "liquid", "Magma": "liquid", "Firestorm": "plasma", "Blizzard": "brittle",
+			"Charged": "liquid", "Hurled Stone": "stone", "Conduction": "metal"}.get(name_, subj.cls))
+		if pcls != "" and v.length() > SpellContact.t("stop_mps"):
+			var mat := String({"brittle": "ice_chunk", "liquid": "mud" if name_ == "Mud" else ("magma" if name_ == "Magma" else "water"), "stone": "stone_chunk", "metal": "metal_ingot"}.get(pcls, ""))
+			var prod := sp.spawn({"mat": mat, "school": subj.school, "form": "bolt", "cast": subj.cast, "pos": at, "vel": v, "size_m": maxf(a.size_m, b.size_m) * 1.2,
+				"mass_kg": m, "g": SolidPieces.rf("fly.gravity") * 0.25, "caster": subj.caster, "cubes": SprayDraw.body_cubes(pcls, maxf(a.size_m, b.size_m) * 0.6, VfxSeed.of(subj.cast, "product")),
+				"owner_id": subj.owner_id, "cls": pcls, "energy": mat == "", "clash": false, "can_sever": a.can_sever and b.can_sever})
+			prod.hits = 0
+		if SprayDraw.current != null and is_instance_valid(SprayDraw.current):
+			SprayDraw.current.add_puff(at, v, "liquid" if name_ == "Steam" else pcls if pcls != "" else "wave", 24, name_)
+	else:
+		var k1 := SpellContact.counter_k(a.school, b.school)
+		var k2 := SpellContact.counter_k(b.school, a.school)
+		var c := SpellContact.clash(a.cls, a.mass_kg, a.vel, b.cls, b.mass_kg, b.vel, n, k1, k2)
+		rec.J = float(c.J)
+		rec.broke_a = bool(c.break1)
+		rec.broke_b = bool(c.break2)
+		for side in 2:
+			var q: SolidPieces.Piece = a if side == 0 else b
+			var broke: bool = c.break1 if side == 0 else c.break2
+			var vnew: Vector3 = c.v1 if side == 0 else c.v2
+			if broke:
+				q.state = SolidPieces.GONE
+				q.outcome = "broke_in_air"
+				# (its class's scatter at the contact: its own momentum goes on as spray around its way after the clash)
+				var r := SpellContact.resolve(q.cls, "spell", q.mass_kg, q.vel, Vector3.ZERO, -q.vel.normalized() if side == 0 else -q.vel.normalized(), INF, false, q.count_mult)
+				if r.ok and SprayDraw.current != null and is_instance_valid(SprayDraw.current):
+					SprayDraw.current.add_plan(SpellContact.spray_plan(r, VfxSeed.of(q.cast, "clash", q.id)), at, q.cls, q.school)
+			else:
+				q.vel = vnew
+				q.basis = SolidPieces.basis_fwd(vnew)
+				q.pos = (pa if side == 0 else pb) + vnew * (1.0 - tt) / float(Engine.physics_ticks_per_second)
+		rec.va = c.v1
+		rec.vb = c.v2
+	clashes.append(rec)
+	if clashes.size() > 64:
+		clashes.pop_front()
+
+
+# ------------------------------------------------------------------------------------------------ Burst and Nova: target rays (H4)
+
+## The share of a blast from `centre` that reaches `f` (wizards: spell_physics.target_rays[0] rays to head, chest, pelvis,
+## both upper arms, both thighs; the share is the unblocked ones over k). `ignore`: the caster. Returns {share, blocked: [colliders]}.
+static func blast_share(centre: Vector3, f: Fighter, ignore: Fighter = null) -> Dictionary:
+	var out := {"share": 1.0, "blocked": [], "rays": 0}
+	if f == null or not is_instance_valid(f) or SolidPieces.current == null or not SolidPieces.current.is_inside_tree():
+		return out
+	var space := SolidPieces.current.get_world_3d().direct_space_state
+	var pts := []
+	for nm: String in ["head", "torso", "pelvis", "upperArmL", "upperArmR", "thighL", "thighR"]:
+		var best: VoxelPart = null
+		for q: VoxelPart in f.parts:
+			if is_instance_valid(q) and not q.severed and String(q.part_name).begins_with(nm):
+				best = q
+				break
+		if best == null and nm == "pelvis":
+			best = f.torso
+		if best != null:
+			pts.append(best.global_position)
+	var k := mini(pts.size(), int(SpellContact.ta("target_rays")[0]))
+	if k == 0:
+		return out
+	var ex: Array[RID] = []
+	for who: Fighter in [f, ignore]:
+		if who != null and is_instance_valid(who):
+			for pp: VoxelPart in who.parts:
+				if is_instance_valid(pp):
+					ex.append(pp.get_rid())
+	var free := 0
+	for i in k:
+		var q := PhysicsRayQueryParameters3D.create(centre, pts[i], VoxelPart.LAYER_WORLD | Breakable.LAYER_RUBBLE)
+		q.exclude = ex
+		var h := space.intersect_ray(q)
+		if h.is_empty():
+			free += 1
+		else:
+			(out.blocked as Array).append(h.collider)
+	out.share = float(free) / float(k)
+	out.rays = k
+	return out
+
+
+## The same for a Breakable (target_rays[1] rays: its centre and two ends along its widest axis).
+static func blast_share_breakable(centre: Vector3, b: Breakable, ignore: Fighter = null) -> float:
+	if b == null or not is_instance_valid(b) or SolidPieces.current == null:
+		return 1.0
+	var space := SolidPieces.current.get_world_3d().direct_space_state
+	var c := b.global_position + Vector3.UP * 0.6
+	var side := b.global_basis.x.normalized() * 0.8
+	var pts := [c, c + side, c - side]
+	var k := mini(pts.size(), int(SpellContact.ta("target_rays")[1]))
+	var ex: Array[RID] = [b.get_rid()]
+	if ignore != null and is_instance_valid(ignore):
+		for pp: VoxelPart in ignore.parts:
+			if is_instance_valid(pp):
+				ex.append(pp.get_rid())
+	var free := 0
+	for i in k:
+		var q := PhysicsRayQueryParameters3D.create(centre, pts[i], VoxelPart.LAYER_WORLD | Breakable.LAYER_RUBBLE)
+		q.exclude = ex
+		if space.intersect_ray(q).is_empty():
+			free += 1
+	return float(free) / float(maxi(1, k))
+
+
+# ------------------------------------------------------------------------------------------------ Beam: the stream's contact (6, H3)
+
+## Where a beam from `from` toward `to` meets something first this window: {} or {at, n, collider, part, fighter}.
+static func beam_contact(from: Vector3, to: Vector3, caster: Fighter = null) -> Dictionary:
+	var sp := SolidPieces.current
+	if sp == null or not is_instance_valid(sp) or not sp.is_inside_tree():
+		return {}
+	var dir := (to - from).normalized()
+	var far := to + dir * 3.0
+	var q := PhysicsRayQueryParameters3D.create(from, far, SolidPieces.mask())
+	var ex: Array[RID] = []
+	if caster != null and is_instance_valid(caster):
+		for pp: VoxelPart in caster.parts:
+			if is_instance_valid(pp):
+				ex.append(pp.get_rid())
+	q.exclude = ex
+	var h := sp.get_world_3d().direct_space_state.intersect_ray(q)
+	if h.is_empty():
+		return {}
+	var col: Object = h.collider
+	var part := col as VoxelPart
+	var f: Fighter = part.fighter as Fighter if part != null and part.fighter is Fighter else null
+	var n: Vector3 = h.normal
+	if part != null:
+		n = SpellPhysics.part_normal(part, h.position).n
+	return {"at": h.position, "n": n, "collider": col, "part": part, "fighter": f, "from": from}
+
+
+## One beam window: F x window of momentum through the law at the stream's contact; a wizard takes one blow (HitQueue, the
+## cast's own entry), a Breakable accumulates until J_MIN then is struck once, a prop takes the impulse. Returns the law's
+## record (or {}): its J, kind, mirror axis and the steady spray along it.
+static func beam_window(cast: int, school: String, F: float, window_s: float, speed: float, c: Dictionary, acc: Dictionary, can_sever := false) -> Dictionary:
+	if c.is_empty():
+		return {}
+	var cls := SpellContact.class_of(school)
+	if cls == "borrow":
+		cls = "stone"
+	var pw := F * window_s
+	var from: Vector3 = c.get("from", (c.at as Vector3) + (c.n as Vector3))
+	var v := ((c.at as Vector3) - from).normalized() * speed
+	var col: Object = c.collider
+	var law := SpellContact.resolve(cls, SpellPhysics.surface_of(col), pw / maxf(speed, 0.001), v, Vector3.ZERO, c.n, INF, false)
+	if not law.ok:
+		return {}
+	var J := law.J
+	var rec := {"J": J.length(), "kind": law.kind, "axis": law.axis, "at": c.at, "n": c.n, "v_out": law.v_out}
+	var f: Fighter = c.fighter
+	if f != null and is_instance_valid(f) and c.part != null and is_instance_valid(c.part):
+		var ev := HitEvent.new()
+		ev.kind = String({"plasma": "burn", "electric": "burn", "gust": "push", "field": "push"}.get(cls, "blunt"))
+		ev.school = school
+		ev.spell_name = "beam"
+		ev.point = c.at
+		ev.normal = c.n
+		ev.velocity = J.normalized() * speed
+		ev.mass_kg = J.length() / maxf(speed, 0.001)
+		var el := Grammar.element(school)
+		ev.heat = float(el.get("heat", 0.0))
+		ev.wet = float(el.get("wet", 0.0))
+		ev.charge_e = float(el.get("charge", 0.0))
+		ev.can_sever = can_sever
+		if HitQueue.current != null and is_instance_valid(HitQueue.current):
+			HitQueue.current.push(ev, f, c.part, J.length(), c.at, cast, J.normalized())
+		rec["body"] = true
+	elif col is Breakable:
+		var key := (col as Breakable).get_instance_id()
+		var sum: Vector3 = acc.get(key, Vector3.ZERO) + J
+		if sum.length() >= Breakable.J_MIN:
+			(col as Breakable).struck(c.at, sum.length(), sum.normalized())
+			acc.erase(key)
+			rec["struck"] = sum.length()
+		else:
+			acc[key] = sum
+	elif col is RigidBody3D:
+		(col as RigidBody3D).apply_impulse(J, c.at - (col as RigidBody3D).global_position)
+	if on():
+		current.contacts.append({"cast": cast, "school": school, "cls": cls, "kind": law.kind, "at": c.at, "n": c.n, "J": J.length(), "Jv": J, "p_in": law.p_in,
+			"w": law.w, "v_out": law.v_out, "axis": law.axis, "plan_axis": law.axis, "plan_n": 0, "surface": law.surface, "alpha": law.alpha, "body": f != null,
+			"ward": false, "q": law.q, "seed": 0, "live": false, "beam": true, "tick": Engine.get_physics_frames()})
+		if current.contacts.size() > 256:
+			current.contacts.pop_front()
+		if SprayDraw.current != null and is_instance_valid(SprayDraw.current):
+			var plan := SpellContact.spray_plan(law, VfxSeed.of(cast, "beam", Engine.get_physics_frames()), 12)
+			SprayDraw.current.add_plan(plan, (c.at as Vector3) + (c.n as Vector3) * 0.02, cls, school)
+	return rec
+
+
+# ------------------------------------------------------------------------------------------------ reading the scene for the law
+
+## The smooth normal of a wizard's part at `at` (C5: SpellContact.body_normal on the part's transform and size).
+static func part_normal(part: VoxelPart, at: Vector3) -> Dictionary:
+	return SpellContact.body_normal(part.global_transform, part.half_ext, String(part.part_name), at)
+
+
+## The surface a collider is (data surfaces): a wizard's part is robe (skin on the head and hands; M10: robe stands for the
+## clothes layer until it lands), a Breakable its material's, a prop wood, the world stone.
+static func surface_of(col: Object) -> String:
+	if col is VoxelPart:
+		var nm := String((col as VoxelPart).part_name)
+		return "skin" if nm.begins_with("head") or nm.begins_with("hand") else "robe"
+	if col is Breakable:
+		return String({"wood": "wood", "stone": "stone", "marble": "stone", "clay": "stone", "ice": "ice", "straw": "cloth"}.get((col as Breakable).kind, "stone"))
+	if col is RigidBody3D:
+		return "wood"
+	return "stone"

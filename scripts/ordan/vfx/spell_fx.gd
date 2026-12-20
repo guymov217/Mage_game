@@ -89,6 +89,9 @@ var burst: BurstFx = null           # form "burst": the cone (scripts/ordan/vfx/
 var piece: SolidPieces.Piece = null  # a Bolt of matter (earth, ice, water): its missile is a solid piece, swept every step
 var solid_hit := {}                  # and where it first met something (the contact SolidPieces reported)
 var fuse_color := Color.WHITE       # the fuse's colour (the school's edge: tests read it)
+var impact_axis := Vector3.ZERO     # the scatter's axis at the contact (the mirror of the travel over the struck surface: SpellContact)
+var beam_hit := {}                  # the beam's contact this window (SpellPhysics.beam_contact) and its law
+var _beam_acc := {}                 # Breakable id -> the window blows summed until J_MIN (H3)
 
 
 func setup(d: VfxDirector, id_: int, o: Dictionary) -> void:
@@ -136,7 +139,11 @@ func setup(d: VfxDirector, id_: int, o: Dictionary) -> void:
 	mult = FxRecipes.count_mult(size, charge) * (float(vv.echo.secondaries) if variant == "echo" else 1.0)
 	light_k = VfxData.at("vfx.size.light_mult", size) * sqrt(charge)
 	var mass := Tuning.f("spell.missile_mass_kg") * float(Tuning.arr("spell.size_mass")[size])
-	J = float(o.get("J", mass * speed))
+	# (EVERY SPELL IS PHYSICAL, spell_physics.md 2.1: the spell's momentum is the grammar's, SpellSpec.extra.momentum, never one
+	# invented J for every school; an executor hands its SpellSpec's own as "J")
+	J = float(o.get("J", SpellPhysics.momentum(school, form, size, charge) if form in ["bolt", "burst", "beam", "nova", "wall", "rune"] else mass * speed))
+	if J <= 0.0:
+		J = mass * speed
 	fire_f = form_frames + hold_frames
 	if form == "burst":
 		fire_f = int(VfxData.dict("vfx.form.burst.frames").gather)
@@ -465,7 +472,11 @@ func _bolt_frame(k: int) -> void:
 	if variant == "backfire":
 		return
 	if piece != null:
-		# (a Bolt of matter strikes where its piece meets something: _on_bolt_piece; one that met nothing is spent)
+		# (a Bolt strikes where its piece meets something: _on_bolt_piece; one that met nothing is spent; a live remainder
+		# (a glance, light's reflection, arcane's bead) is drawn on until it too is spent)
+		if not solid_hit.is_empty() and piece.state != SolidPieces.FLY and _body != null and end_f == 0:
+			_end_body()
+			end_f = f + int(VfxData.dict("vfx.form.bolt.frames").dissipate)
 		if solid_hit.is_empty() and piece.state != SolidPieces.FLY and end_f == 0:
 			solid_hit = {"spent": true}
 			if _body != null:
@@ -502,22 +513,40 @@ func _bolt_frame(k: int) -> void:
 func _solid_bolt() -> void:
 	var sp := SolidPieces.current
 	var B := VfxData.dict("vfx.form.bolt.solid")
-	if sp == null or not is_instance_valid(sp) or not sp.is_inside_tree() or not school in (B.schools as Array) or school2 != "":
+	if sp == null or not is_instance_valid(sp) or not sp.is_inside_tree() or school2 != "":
+		return
+	if not school in (B.schools as Array):
+		# EVERY SPELL IS PHYSICAL: an energy Bolt (fire, air, telekinesis...) is a live body too, swept every step: it strikes the
+		# first thing in its way (cover, a prop, a wall, the Ward, him) where and when it gets there, never at a point fixed at
+		# the cast; meeting nothing it flies on and fades (spell_physics.md 2.4). Drawn by this effect while it flies.
+		piece = SpellPhysics.bolt({"school": school, "from": orb_pos(), "to": orb_pos() + aim * 30.0, "size": size, "charge": charge, "cast": id,
+			"caster": get_meta("caster_fighter") if has_meta("caster_fighter") else null, "J": J, "speed": speed, "draw": false, "on_contact": _on_bolt_piece})
+		if piece != null:
+			piece.count_mult = mult
+			impact_f = 1 << 30
 		return
 	var mats: Dictionary = B.mats
 	var mass := J / maxf(speed, 0.001)
 	var core_k := 1.0 - float(B.flake_share) if school == "earth" else 1.0
-	sp.set_cast_cap(id, J)
+	sp.set_cast_cap(id, SpellContact.cast_cap(SpellContact.class_of(school), J))
 	var at := orb_pos()
 	var cubes := VoxelShape.body(school, body_m, "travel", VfxSeed.rng(id, "body", 0), pal)
 	piece = sp.spawn({"mat": String(mats[school]), "school": school, "form": "bolt", "cast": id, "pos": at, "vel": aim * speed,
 		"size_m": body_m, "thick_m": body_m * float((B.thick_k as Dictionary)[school]), "mass_kg": mass * core_k, "g": 0.0, "basis": _basis_fwd(aim), "leading": "point" if school == "ice" else "flat",
-		"caster": get_meta("caster_fighter") if has_meta("caster_fighter") else null, "cubes": cubes, "draw_fly": false, "owner_id": id, "on_contact": _on_bolt_piece})
+		"caster": get_meta("caster_fighter") if has_meta("caster_fighter") else null, "cubes": cubes, "draw_fly": false, "owner_id": id, "on_contact": _on_bolt_piece,
+		"charge_k": charge, "count_mult": mult, "clash": true, "clash_r": body_m * 0.5})
 	impact_f = 1 << 30
 
 
 func _on_bolt_piece(p: SolidPieces.Piece, info: Dictionary) -> void:
-	if not solid_hit.is_empty() or done:
+	if done:
+		return
+	var again := not solid_hit.is_empty()
+	if again and p.energy and info.get("v_out") is Vector3:
+		# (a live remainder struck again: a smaller impact where it did, the law's scatter is SprayDraw's)
+		_spawn(school + ".impact", "impact", info.at, (info.normal as Vector3), mult * 0.4, "")
+		return
+	if again:
 		return
 	solid_hit = info
 	var at: Vector3 = info.at
@@ -525,18 +554,25 @@ func _on_bolt_piece(p: SolidPieces.Piece, info: Dictionary) -> void:
 	var body := bool(info.body)
 	if body:
 		surface = "body"
+	elif bool(info.get("ward", false)):
+		surface = "ward"
 	elif bool(info.floor):
 		surface = "floor"
+	elif info.get("collider") is Breakable:
+		surface = "wood" if (info.collider as Breakable).kind == "wood" else "stone"
 	impact_f = f
+	impact_axis = info.get("axis", Vector3.ZERO) if String(info.get("law_kind", "")) in ["scatter", "glance", "reflect"] else Vector3.ZERO
 	if school == "earth" and body:
 		_shed_flakes(p, info)
 	var keep := on_impact
-	if body or surface == "floor":
-		on_impact = Callable()   # (the piece made its own blow through HitQueue: never a second one)
+	on_impact = Callable()   # (the piece made its own blow: a wizard through HitQueue, a Breakable struck once, a prop pushed: never a second)
 	_impact(at, n, 1.0)
 	on_impact = keep
+	impact_axis = Vector3.ZERO
 	if body:
 		director.body_hit(self, info.part, at, n)
+	if p.state == SolidPieces.FLY:
+		return   # (a live remainder flies on, drawn on: _bolt_frame ends it when it is spent)
 	if _body != null:
 		_free(_body)
 		_body = null
@@ -548,6 +584,19 @@ func _on_bolt_piece(p: SolidPieces.Piece, info: Dictionary) -> void:
 		director.lights.release(_light)
 		_light = -1
 	end_f = f + int(VfxData.dict("vfx.form.bolt.frames").dissipate)
+
+
+func _end_body() -> void:
+	if _body != null:
+		_free(_body)
+		_body = null
+	if _lens != null:
+		_free(_lens)
+		_lens = null
+	_stop_follow("body")
+	if _light > 0:
+		director.lights.release(_light)
+		_light = -1
 
 
 ## Earth's chunk strikes a body: its loose flakes go on with its speed and lodge where they meet him (each its own blow,
@@ -681,7 +730,8 @@ func _impact(at: Vector3, n: Vector3, scale_k: float) -> void:
 		_spawn(school + ".impact", "impact", at, n, m * split, "")
 		_spawn(school2 + ".impact", "impact2", at, n, m * (1.0 - split), "", false, 1.0, school2)
 	else:
-		_spawn(school + ".impact", "impact", at, n, m, "")
+		# (the burst leaves along the scatter's axis: the incoming way mirrored over the struck surface, SpellContact)
+		_spawn(school + ".impact", "impact", at, impact_axis if impact_axis.length() > 0.5 else n, m, "")
 	if surface == "body":
 		_spawn(school + ".body", "body", at, n, m, "")
 	_spawn("surface." + surface, "surface", at, n, m, "")
@@ -820,11 +870,24 @@ func _beam_frame(k: int) -> void:
 		if surface in ["stone", "wood", "floor"]:
 			director.decals.place(String(VfxData.school(school, "decal")), to, normal, 1.0, id)
 	var every := int(VfxData.f("vfx.form.beam.flower_every_s") * FPS)
+	var win := maxi(1, int(round(SpellContact.t("beam_agg_s") * FPS)))
+	if SpellPhysics.on() and k >= reach_f and k < stop_f and (k - reach_f) % win == 0:
+		# EVERY SPELL IS PHYSICAL (spell_physics.md 6 Beam, H3): the stream meets the first thing in its way (cover stops it);
+		# each beam_agg_s window is ONE contact of the law on the flux x window: one blow on a wizard, a Breakable summed
+		# until J_MIN, a prop pushed; the spray streams along the mirror.
+		var caster: Fighter = get_meta("caster_fighter") if has_meta("caster_fighter") and get_meta("caster_fighter") is Fighter else null
+		var c := SpellPhysics.beam_contact(tip() + aim * 0.05, to, caster)
+		beam_hit = c
+		if not c.is_empty():
+			var rec := SpellPhysics.beam_window(id, school, J, SpellContact.t("beam_agg_s"), speed, c, _beam_acc, false)
+			beam_hit["axis"] = rec.get("axis", c.n)
+	var hit_at: Vector3 = beam_hit.at if not beam_hit.is_empty() else to
+	var hit_n: Vector3 = beam_hit.n if not beam_hit.is_empty() else normal
 	if k >= reach_f and k < stop_f and (k - reach_f) % every == 0:
-		_spawn(school + ".impact", "flower", to, normal, mult / 3.0, "")
+		_spawn(school + ".impact", "flower", hit_at, beam_hit.get("axis", hit_n) as Vector3, mult / 3.0, "")
 		if (k - reach_f) % (every * 3) == 0:
-			_spawn("surface." + surface, "surface", to, normal, mult / 3.0, "")
-		if on_impact.is_valid():
+			_spawn("surface." + surface, "surface", hit_at, hit_n, mult / 3.0, "")
+		if on_impact.is_valid() and not SpellPhysics.on():
 			on_impact.call(self, to, normal, J * 0.15)
 		if _contact_light > 0 and not director.lights.alive(_contact_light):
 			var li2: Dictionary = VfxData.school(school, "light")
@@ -853,7 +916,8 @@ func _update_beam(eye: Vector3) -> void:
 	var front := clampf((ff - float(fire_f)) / float(fr.strike), 0.0, 1.0)
 	var stop_f := float(fire_f + int(fr.strike)) + VfxData.f("vfx.form.beam.hold_s") * FPS
 	var back := clampf((ff - stop_f) / float(fr.retract), 0.0, 1.0)
-	var head := a.lerp(to, front * (1.0 - back))   # (the far end retracts first, toward the wand)
+	var end: Vector3 = beam_hit.at if not beam_hit.is_empty() else to   # (it ends where it meets something: never through cover)
+	var head := a.lerp(end, front * (1.0 - back))   # (the far end retracts first, toward the wand)
 	var thin := 1.0 - 0.4 * back
 	for rb: FxRibbon in _ribbons:
 		rb.set_line(head, a, 10)
@@ -861,7 +925,7 @@ func _update_beam(eye: Vector3) -> void:
 		rb.rebuild(eye)
 		rb.set_fade(thin * dim)
 	if _contact_light > 0:
-		director.lights.move(_contact_light, head + normal * 0.3)
+		director.lights.move(_contact_light, head + (beam_hit.n if not beam_hit.is_empty() else normal) * 0.3)
 
 
 # ------------------------------------------------------------------------------------------------ wall

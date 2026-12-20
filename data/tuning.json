@@ -569,5 +569,8 @@
   "spell_physics.way_vert_clamp": {"value": [-0.5, 0.7], "impl": true, "doc": "כל קסם הוא פיזיקלי: the vertical part (sine of the elevation) of a push direction passed to Knockback.on_hit as way: lift and down biases survive, a push into the floor is cut (docs/tech/spell_physics.md)"},
   "spell_physics.beam_agg_s": {"value": 0.1, "impl": true, "doc": "כל קסם הוא פיזיקלי: a beam's contacts are summed per (cast, collider) over windows this long: one Knockback blow and one Breakable.struck per window (docs/tech/spell_physics.md)"},
   "spell_physics.target_rays": {"value": [7, 3], "impl": true, "doc": "כל קסם הוא פיזיקלי: Burst and Nova: rays from the centre per target to decide its unblocked share: a wizard (head, chest, pelvis, upper arms, thighs), a Breakable (centre and two ends) (docs/tech/spell_physics.md)"},
-  "spell_physics.net_beam_hz": {"value": 20.0, "impl": true, "doc": "כל קסם הוא פיזיקלי: beam contacts are sent to guests at this rate (aggregated) (docs/tech/spell_physics.md)"}
+  "spell_physics.net_beam_hz": {"value": 20.0, "impl": true, "doc": "כל קסם הוא פיזיקלי: beam contacts are sent to guests at this rate (aggregated) (docs/tech/spell_physics.md)"},
+  "spell_physics.burst_prop_aim_m": {"value": 0.6, "impl": true, "doc": "כל קסם הוא פיזיקלי / פרץ: the height above a Breakable's origin a Burst aims its cone test and cover rays at (docs/tech/spell_physics.md 6, H4)"},
+  "spell_physics.burst_share_near_m": {"value": 1.2, "impl": true, "doc": "כל קסם הוא פיזיקלי / פרץ: a Burst contact is credited to the wizard nearest it within this distance, whose target rays give its unblocked share (docs/tech/spell_physics.md 6, H4)"},
+  "spell_physics.ward_pane_front_m": {"value": 0.45, "impl": true, "doc": "כל קסם הוא פיזיקלי / הגנה והתחמקות: how far in front of his trunk the Ward's curved pane stands (docs/tech/spell_physics.md 4.4: the contact point and normal are the pane's, its curvature vfx.ward.curve_deg over vfx.ward.size_m)"}
 }

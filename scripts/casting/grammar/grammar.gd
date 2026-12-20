@@ -46,7 +46,7 @@ extends RefCounted
 ##   discovery: bool (MIXTURE)   wand_damage: bool (BACKFIRE: the wand loses voxels)   echo, crescendo, spark: bool
 ##   channels: product of every boost before the cap (stance, rhythm, siphon, and a running caster's carry factor)
 ##   power_channels: the boosts on power only   carry: running's momentum factor (missile speed / speed without running)
-##   channels_capped: bool   repeats: int   momentum: float (mass x the missile's whole speed, carried sideways part included)
+##   channels_capped: bool   repeats: int   momentum: float (mass x the missile's whole speed, carried sideways part included; every form has one: spell_physics.md 2.1)   flux: Beam N s per s
 ##   summon: bool, max_summons: int, replaces_summons: int   topples_walls: int   beam_mana_per_s / beam_blood_per_s: float
 ##   combo_result / order_rule: text from data/interactions.json   cost_parts: every factor of the mana cost
 ##   spark_focus: the spark's focus price before burning   paid_in_blood: bool, blood_price: float (blood school)
@@ -430,6 +430,25 @@ static func compose(r: RecognitionResult, ctx: CastContext = null) -> SpellSpec:
 	elif form == "raise":
 		speed = Tuning.f("spell.raise_speed_mps")
 		momentum = mass * speed
+	else:
+		# EVERY SPELL IS PHYSICAL (C1, docs/tech/spell_physics.md 2.1): every form carries a momentum, set here (one place).
+		# v_ref is a medium Bolt's speed; form_k is data/spell_physics.json forms.<form>.form_k. Burst and Nova: a blast of
+		# mass x v_ref x form_k; Beam: a flux of that many N s per second while held (extra.flux); Wall and Rune: matter rising
+		# into what stands there, mass x raise speed (runes.json's own push spec rides on top, EVERY RUNE IS DIFFERENT); Orbit:
+		# per body; Tether none (a joint); Imbue the weapon's own swing.
+		var v_ref := _size_entry("spell.bolt_speed_mps", 1)
+		var fk: Variant = ((SpellContact.data().get("forms", {}) as Dictionary).get(form, {}) as Dictionary).get("form_k")
+		var k := float(fk) if (fk is float or fk is int) else 0.0
+		match form:
+			"burst", "nova", "mark":
+				momentum = mass * v_ref * k
+			"beam":
+				momentum = mass * v_ref * k
+				ex["flux"] = momentum
+			"wall", "rune":
+				momentum = mass * Tuning.f("spell.raise_speed_mps")
+			"orbit":
+				momentum = mass / maxf(1.0, float(copies)) * v_ref * k
 	spec.speed_mps = speed
 	spec.mass_kg = mass
 	ex["momentum"] = momentum

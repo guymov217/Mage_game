@@ -1,7 +1,7 @@
 extends SceneTree
 ## The predicted tables of docs/tech/spell_physics.md (2.2, 2.5, 4.4, 5): every momentum comes from Grammar.compose, never by
-## hand (critic C2), run through the REFERENCE contact law of section 3 (`law()` below). When SpellContact.resolve exists
-## (scripts/spells/spell_contact.gd) the build makes `law()` call it and keeps this tool as the doc's generator.
+## hand (critic C2), run through the contact law of section 3: SpellContact.resolve (scripts/spells/spell_contact.gd), the one the
+## game runs. This tool is the doc's generator.
 ## Headless, pure (no scene, no physics):
 ##   godot --headless --path . --script res://tools/spell_physics_table.gd [-- --out=/abs/path.txt]
 
@@ -58,62 +58,15 @@ static func _smooth(a: float, b: float, x: float) -> float:
 	return t * t * (3.0 - 2.0 * t)
 
 
-## The reference law (section 3). m kg, v the spell's velocity, u the struck point's, n out of the struck surface, M the struck
-## thing's mass for the contact (INF: a wizard's part, a wall, the Ward). `action` false: the class action has no target and folds
-## back. Returns {J (vector on the struck thing), Jn, Jt, m_r, w_out (relative, after), v_out, alpha, kind, q (action share)}.
+## The law (section 3): SpellContact.resolve, the one the game runs (scripts/spells/spell_contact.gd). m kg, v the spell's velocity,
+## u the struck point's, n out of the struck surface, M the struck thing's mass for the contact (INF: a wizard's part, a wall, the
+## Ward). `action` false: the class action has no target and folds back. Returns {J, Jn, Jt, m_r, w_out, v_out, alpha, kind, q, an, w}.
 func law(cls_id: String, surf_id: String, m: float, v: Vector3, u: Vector3, n: Vector3, M: float, action := false) -> Dictionary:
-	var c: Dictionary = SP.classes[cls_id]
-	var s: Dictionary = SP.surfaces[surf_id]
-	u = u.limit_length(_t("u_max_mps"))
-	var w := v - u
-	var wn := w.dot(n)
-	if wn >= 0.0:
+	var r := SpellContact.resolve(cls_id, surf_id, m, v, u, n, M, action)
+	if not r.ok:
 		return {}
-	var an := -wn
-	var wt := w - wn * n
-	var alpha := rad_to_deg(acos(clampf(an / w.length(), -1.0, 1.0)))
-	var q := 0.0
-	if action and c.get("action") is Dictionary:
-		q = float(c.action.share)
-	var mm := m * (1.0 - q)
-	var sg := _smooth(_t("head_on_deg"), _t("graze_deg"), alpha)
-	var e: float
-	var f: float
-	var absorb: float
-	if cls_id == "light":
-		var shine := float(s.shine)
-		var shiny := shine >= _t("live_shine_min")
-		var se := shine + (1.0 - shine) * _smooth(float(c.graze_deg), 90.0, alpha) if shiny else shine
-		absorb = 1.0 - se * float(c.reflect)
-		e = 1.0 if shiny else float(c.e_matte)
-		f = 0.0
-	else:
-		e = float(c.restitution) * lerpf(float(s.restitution), 1.0, float(c.get("e_own", 0.0)))
-		f = sqrt(float(c.friction) * float(s.friction))
-		absorb = float(c.absorb)
-	if cls_id != "field":
-		absorb *= lerpf(1.0, _t("graze_absorb"), sg)
-	var ms := mm * absorb
-	var mr := mm - ms
-	var kM := 1.0 if M == INF else M / (mm + M)
-	var Jn := (ms + (1.0 + e) * mr) * an * kM
-	var Jt := ms * wt.length() * kM + minf(f * (1.0 + e) * mr * an * kM, mr * wt.length() * kM)
-	var J := -n * Jn + (wt.normalized() * Jt if wt.length() > 1e-6 else Vector3.ZERO)
-	if cls_id == "phantom":
-		J *= float(c.real_share)
-	var w_out := Vector3.ZERO
-	if mr > 1e-6 and cls_id != "phantom":
-		var JM := Vector3.ZERO if M == INF else J * (mm / M)
-		w_out = (mm * w - J - JM) / mr
-	var v_out := u + (Vector3.ZERO if M == INF else J / M) + w_out
-	var kind := "scatter"
-	if w_out.length() < _t("stop_mps"):
-		kind = "stop"
-	elif alpha < _t("head_on_deg") and w_out.length() < _t("crown_k") * w.length():
-		kind = "crown"
-	elif alpha > _t("graze_deg"):
-		kind = "glance"
-	return {"J": J, "Jn": Jn, "Jt": Jt, "m_r": mr, "w_out": w_out, "v_out": v_out, "alpha": alpha, "kind": kind, "q": q, "an": an, "w": w.length()}
+	return {"J": r.J, "Jn": r.Jn, "Jt": r.Jt, "m_r": r.m_r, "w_out": r.w_out, "v_out": r.v_out, "alpha": r.alpha, "kind": r.kind,
+		"q": r.q, "an": r.an, "w": r.w.length()}
 
 
 ## The spray count of a contact (C4): from the incoming momentum, medium uncharged (count_mult 1).
