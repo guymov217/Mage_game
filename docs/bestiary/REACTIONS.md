@@ -113,12 +113,23 @@ to be found in the build, it is a "hit passes through" failure for test 5.6.
 
 ### 1.4 The clip
 
-`shots/reactions_today.mp4` (1600x900, 30 fps): fire, earth and air Bolts at the foldling, the living bell and the open tome with
-their AI live, from the trial camera. What it shows is described in 1.5.
+`shots/reactions_today_bell.mp4` (1600x900, 30 fps, 6 s; outside the repo, in the run's deliverables): the Living Bell room with
+its AI live; the wizard draws a fire, an earth and an air Bolt at the bell through the real wand path (`RENDER=1` mode of the probe,
+one room: the machine's shared memory killed every multi-room render at about 2 GB). Measured in that clip: fire took 287 cells,
+moved the bell 0.00 m; earth 488 cells, 0.10 m; air 210 cells, 0.10 m; `stagger` stayed 0 after each.
 
 ### 1.5 Looking at it
 
-(Filled from the clip: see the end of this section after the render.)
+Frame by frame around each impact (crops of the bell at 0.95-1.5 s, 3.0-3.7 s, 5.0-5.7 s):
+
+- **Fire**: a bright pale-yellow square flash at the lip, then a few dark pits on the shell. The bell goes on with its own idle swing
+  at the same phase and amplitude; no shudder, no ring, no heat glow, no smoke; nothing says "that hurt".
+- **Earth**: a puff of tan grit at the shoulder and a dark crater with a stone glint; the swing does not change; a few bronze
+  flecks fall. It reads as a hole appearing in a prop, not as a creature taking a blow.
+- **Air**: small pits and a few flecks; no push visible against the idle swing (0.10 m over 1.25 s). The one big white frame at
+  5.0 s is the bell's own ring tell while the air glyph was being drawn, not a reaction.
+- In all three the bell's motion after the hit is indistinguishable from its motion before it. Guy's complaint is exactly what
+  the clip shows: the only answer is the hole.
 
 ## 2. The shared reaction layer
 
