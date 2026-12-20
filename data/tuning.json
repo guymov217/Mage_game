@@ -303,6 +303,7 @@
   "wizard.hat_fly_spin": {"value": 6.0, "impl": true, "doc": "כובע: הכובע עף במכה חזקה, כמו לוח שריון: its spin (rad/s) as it flies"},
   "wizard.hat_jolt_mps": {"value": 2.5, "impl": true, "doc": "כובע: הכובע עף במכה חזקה, כמו לוח שריון: a jolt to his head this hard (its speed changed this much, m/s, in one physics step) knocks the hat off"},
   "wizard.hat_blow_dmg": {"value": 5.0, "impl": true, "doc": "כובע: הכובע עף במכה חזקה, כמו לוח שריון: a blow on his head that does this much hurt (Fighter dmg; a head blow is capped at 16) knocks the hat off"},
+  "wizard.hat_clear_s": {"value": 0.25, "impl": true, "doc": "כובע: הכובע עף במכה חזקה, כמו לוח שריון: this long (s) after it leaves his head, the flying hat no longer touches his body (he lands on it, it never heaves him up)"},
   "wizard.hat_fly_back_mps": {"value": 1.6, "impl": true, "doc": "כובע: הכובע עף במכה חזקה, כמו לוח שריון: and it is knocked back off his brow this fast"},
   "wizard.hat_scale_x": {"value": 1.06, "impl": true, "doc": "מראה: קוסמים, לא גלדיאטורים: the hat drawn this much wider than the head's cells it sits on (drawing only)"},
   "wizard.hat_scale_yz": {"value": 1.04, "impl": true, "doc": "מראה: קוסמים, לא גלדיאטורים: and this much taller and deeper (drawing only)"},
