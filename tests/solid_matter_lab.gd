@@ -52,7 +52,7 @@ static func row_title(r: Array) -> String:
 func _solid_reel() -> Array:
 	var out := []
 	var subs := {"earth": "stones and grit: the small ones lodge in him, the big chunks bounce and drop at his feet",
-		"ice": "frost shards stick in him", "water": "water is no solid: it splashes on him, never through",
+		"ice": "frost shards stick in him", "water": "water is no solid: it splashes on him and soaks him, never through (the sheet goes on only beside him)",
 		"earth_bolt": "the stone missile: its flakes lodge in him", "ice_bolt": "the ice missile snaps and its tip stays in him"}
 	for pass_: String in ["rt", "slow", "foe"]:
 		for r: Array in ROWS:
@@ -60,11 +60,12 @@ func _solid_reel() -> Array:
 			var m := {"name": "%s_%s" % [nm, pass_], "setup": "dummy", "settle_s": float(_sl.settle_s), "form": String(r[1]),
 				"play": [String(r[0]), 1, 1.0, "", {"glyph_at": _glyph_at(), "hold_frames": int(_sl.bolt_hold_frames)}],
 				"windup": true, "title": row_title(r), "row": nm}
+			var close := "sfluid" if nm in (_sl.fluid.rows as Array) else "sclose"
 			match pass_:
 				"rt":
-					m.merge({"cam": "sclose", "linger_s": float(_sl.rt_linger_s), "sub": "real time: " + String(subs[nm])})
+					m.merge({"cam": close, "linger_s": float(_sl.rt_linger_s), "sub": "real time: " + String(subs[nm])})
 				"slow":
-					m.merge({"cam": "sclose", "linger_s": float(_sl.slow_linger_s), "slowmo": float(_sl.slow),
+					m.merge({"cam": close, "linger_s": float(_sl.slow_linger_s), "slowmo": float(_sl.slow),
 						"sub": "slowed x4: " + String(subs[nm])})
 				"foe":
 					m.merge({"cam": "sfoe", "linger_s": float(_sl.foe_linger_s), "sub": "the duel view, 12 m away"})
@@ -133,7 +134,7 @@ func _end_moment() -> void:
 
 
 func _pose(c: Camera3D, which: String, m: Dictionary) -> void:
-	if not which in ["sclose", "sfoe"]:
+	if not which in ["sclose", "sfoe", "sfluid"]:
 		super._pose(c, which, m)
 		return
 	var cz := float(_st.caster_z)
@@ -147,6 +148,12 @@ func _pose(c: Camera3D, which: String, m: Dictionary) -> void:
 		var mid := Vector3(0, 0, cz).lerp(Vector3(dx, 0, dz), float(cc.look_k))
 		eye = Vector3(dx + float(cc.side_m), float(cc.up_m), dz + float(cc.back_m))
 		look = mid + Vector3(0, float(cc.look_up_m), 0)
+		fov = float(cc.fov)
+	elif which == "sfluid":
+		# (over the caster's shoulder: the sheet breaks on him and goes on only beside him)
+		var cc: Dictionary = _sl.fluid
+		eye = Vector3(float(cc.side_m), float(cc.up_m), cz + float(cc.behind_m))
+		look = Vector3(dx, float(cc.look_up_m), dz)
 		fov = float(cc.fov)
 	else:
 		var cc: Dictionary = _sl.foe

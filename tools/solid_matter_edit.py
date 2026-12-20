@@ -63,11 +63,16 @@ def main(argv):
     d, out, sheet = os.path.abspath(argv[1]), argv[2], argv[3]
     lead = int(round(float(_lab()["rec_lead_s"]) * FPS))
     found = {}
+    notes = {}
     for run in argv[4:]:
         log = open(os.path.join(d, run + ".log")).read()
         ins = {m.group(2): int(m.group(1)) for m in re.finditer(r"CUT in frame (\d+) \((\S+)\)", log)}
         outs = {m.group(2): int(m.group(1)) for m in re.finditer(r"CUT out frame (\d+) \((\S+)\)", log)}
         hits = {m.group(2): int(m.group(1)) for m in re.finditer(r"CONTACT frame (\d+) \((\S+)\)", log)}
+        for m in re.finditer(r"CONTACT frame \d+ \((\S+)\) (.+)", log):
+            notes[m.group(1)] = m.group(2).strip()
+        for m in re.finditer(r"SOLID (\S+): (.+)", log):
+            notes[m.group(1) + ":count"] = m.group(2).strip()
         for k in ins:
             if k in outs:
                 # (a log frame F is the movie's frame F-1; 3D starts `lead` frames before the CUT in)
@@ -95,17 +100,25 @@ def main(argv):
     subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-f", "concat", "-safe", "0", "-i", lst, "-c:v", "libx264", "-crf", "20",
                     "-pix_fmt", "yuv420p", "-r", str(FPS), "-movflags", "+faststart", out], check=True)
     # the contact sheet
-    lw, top = 210, 56
+    lw, top = 310, 56
     im = Image.new("RGB", (lw + TILE[0] * len(SHEET_COLS), top + TILE[1] * len(ROWS)), (14, 15, 22))
     dr = ImageDraw.Draw(im)
     f1, f2 = _font("Cinzel.ttf", 26), _font("AlegreyaSans-Regular.ttf", 22)
-    dr.text((12, 14), "Contact frames (slowed x4)", fill=(243, 234, 210), font=f2)
+    dr.text((12, 4), "Contact frames", fill=(243, 234, 210), font=f2)
+    dr.text((12, 28), "slowed x4", fill=(201, 194, 176), font=f2)
     for j, (cn, _o) in enumerate(SHEET_COLS):
         dr.text((lw + j * TILE[0] + 12, 18), cn, fill=(201, 194, 176), font=f2)
     for i, (row, title) in enumerate(ROWS):
         y = top + i * TILE[1]
-        dr.text((12, y + TILE[1] // 2 - 16), title, fill=(243, 234, 210), font=f1)
+        dr.text((12, y + TILE[1] // 2 - 40), title, fill=(243, 234, 210), font=f1)
         k = row + "_slow"
+        f3 = _font("AlegreyaSans-Regular.ttf", 17)
+        # the first contact (material, outcome, part, angle, speed) and the moment's counts, from the lab's log
+        note = notes.get(k, "")
+        note = note.replace(" on ", "\non ").replace(" at ", "\nat ")
+        cnt = notes.get(k + ":count", "").replace("pieces ", "pieces ").replace(", ", "\n")
+        dr.multiline_text((12, y + TILE[1] // 2 - 4), note, fill=(201, 194, 176), font=f3, spacing=1)
+        dr.multiline_text((165, y + TILE[1] // 2 - 4), cnt, fill=(160, 200, 150), font=f3, spacing=1)
         if k not in found or found[k][3] is None:
             dr.text((lw + 12, y + TILE[1] // 2), "no contact recorded", fill=(220, 90, 80), font=f2)
             continue
