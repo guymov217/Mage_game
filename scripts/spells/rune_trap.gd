@@ -485,23 +485,33 @@ func _trip(f: Fighter) -> void:
 	warn_t = 0.0
 	waiting.erase(self)
 	record["trip_t"] = age
+	record["trip_foot"] = foot_point(f)
 	if fx != null and is_instance_valid(fx) and fx.get("rune") != null:
 		fx.rune.feet_fn = func() -> Array: return feet_of(victim)
 		var prm: Dictionary = row.get("params", {})
 		if prm.has("pillar_h_m"):
 			(fx.rune.P as Dictionary)["H"] = float(prm.pillar_h_m)   # (fire: the pillar is the rune's own height, DESIGN's fire row)
 		if school in RuneFx.arr("rune.burst_at_feet"):
-			# (the pillar, the geyser and the lens rise under his feet in the circle, not at the glyph's centre)
-			var pts := feet_of(f).filter(func(p): return _in_circle(p))
-			if not pts.is_empty():
-				var m := Vector3.ZERO
-				for p: Vector3 in pts:
-					m += p
-				m /= float(pts.size())
-				fx.rune.C = Vector3(m.x, (fx.rune.C as Vector3).y, m.z)
-				(fx.rune.P as Dictionary)["on_body"] = true
+			# (one rule for every school: the burst rises from the trigger foot's ground point, not the glyph's centre)
+			var m: Vector3 = record.trip_foot
+			fx.rune.C = Vector3(m.x, (fx.rune.C as Vector3).y, m.z)
+			(fx.rune.P as Dictionary)["on_body"] = true
 		fx.rune.trip()
 	tripped.emit(self, f)
+
+
+## The ground point of `f`'s feet inside the circle (their mean; all his feet if none is in it now), on the glyph's floor.
+func foot_point(f: Fighter) -> Vector3:
+	var pts := feet_of(f).filter(func(p): return _in_circle(p))
+	if pts.is_empty():
+		pts = feet_of(f)
+	if pts.is_empty():
+		return global_position
+	var m := Vector3.ZERO
+	for p: Vector3 in pts:
+		m += p
+	m /= float(pts.size())
+	return Vector3(m.x, global_position.y, m.z)
 
 
 ## SpellFx.on_impact of its RuneFx: the effect's burst frame (the push lands on it).
@@ -526,8 +536,10 @@ func _burst() -> void:
 		bodies.append(_strike(f))
 	record["bodies"] = bodies
 	_floor_effects(caught)
-	if _placeholder != null:
-		_placeholder_burst()
+	if DisplayServer.get_name() != "headless" and not caught.is_empty():
+		# (what it leaves on the body, drawn; the blades' razor ring where no RuneFx plays, round the trigger foot)
+		var at: Vector3 = foot_point(victim) if victim != null and is_instance_valid(victim) and caught.has(victim) else record.get("trip_foot", global_position)
+		RuneBodyFx.start(self, bodies, at)
 	burst.emit(self, {"bodies": bodies})
 
 
@@ -1333,6 +1345,9 @@ func _make_placeholder() -> void:
 	m.render_priority = int(L.render_priority)
 	_look_mat = m
 	var w := float(L.line_m)
+	var ring := Node3D.new()
+	ring.name = "Ring"
+	_placeholder.add_child(ring)
 	var n := int(L.ring_segments)
 	var dash := float(L.air_dash) if school == "air" else 1.0
 	for i in n:
@@ -1342,22 +1357,78 @@ func _make_placeholder() -> void:
 		var a1 := TAU * float(i + 1) / float(n)
 		var seg := MeshInstance3D.new()
 		var bm := BoxMesh.new()
-		bm.size = Vector3(2.0 * R * sin((a1 - a0) * 0.5) + w * 0.5, float(L.thick_m), w)
+		bm.size = Vector3(2.0 * R * sin((a1 - a0) * MID) + w * MID, float(L.thick_m), w)
 		seg.mesh = bm
 		seg.material_override = m
-		var mid := (a0 + a1) * 0.5
-		seg.position = Vector3(cos(mid) * (R - w * 0.5), float(L.lift_m), sin(mid) * (R - w * 0.5))
-		seg.rotation.y = -mid + PI * 0.5
-		_placeholder.add_child(seg)
-	for i in int(L.bars):
-		var bar := MeshInstance3D.new()
+		var mid := (a0 + a1) * MID
+		seg.position = Vector3(cos(mid) * (R - w * MID), float(L.lift_m), sin(mid) * (R - w * MID))
+		seg.rotation.y = -mid + PI * MID
+		ring.add_child(seg)
+	# The inner mark: the school's own symbol (RuneFx.template, the canonical drawing), so the runes are told apart without
+	# their colour; the old three bars (rune.look.bars) only where a school has no symbol.
+	var sigil := Node3D.new()
+	sigil.name = "Sigil"
+	_placeholder.add_child(sigil)
+	var pts := RuneFx.template(school)
+	if pts.size() >= 2:
+		var lo := Vector2(INF, INF)
+		var hi := Vector2(-INF, -INF)
+		for q: Vector2 in pts:
+			lo = Vector2(minf(lo.x, q.x), minf(lo.y, q.y))
+			hi = Vector2(maxf(hi.x, q.x), maxf(hi.y, q.y))
+		var k := 2.0 * R * float(L.sigil_k) / maxf(maxf(hi.x - lo.x, hi.y - lo.y), 0.001)
+		var c2 := (lo + hi) * MID
+		for i in range(1, pts.size()):
+			var a: Vector2 = ((pts[i - 1] as Vector2) - c2) * k
+			var b: Vector2 = ((pts[i] as Vector2) - c2) * k
+			var d := b - a
+			if d.length() < 0.001:
+				continue
+			var seg := MeshInstance3D.new()
+			var bm := BoxMesh.new()
+			bm.size = Vector3(d.length() + w * MID, float(L.thick_m), w)
+			seg.mesh = bm
+			seg.material_override = m
+			var mid := (a + b) * MID
+			seg.position = Vector3(mid.x, float(L.lift_m), mid.y)
+			seg.rotation.y = -atan2(d.y, d.x)
+			sigil.add_child(seg)
+	else:
+		for i in int(L.bars):
+			var bar := MeshInstance3D.new()
+			var bm := BoxMesh.new()
+			bm.size = Vector3(R * float(L.bar_k), float(L.thick_m), w)
+			bar.mesh = bm
+			bar.material_override = m
+			bar.position.y = float(L.lift_m)
+			bar.rotation.y = PI * float(i) / float(L.bars)
+			sigil.add_child(bar)
+	# Its own idle: telekinesis's small closed lens and the blades' bright notch run round the ring.
+	var I: Dictionary = (L.idle as Dictionary).get(school, {})
+	if school == "telekinesis":
+		var lens := MeshInstance3D.new()
+		lens.name = "Idle"
+		var tm := TorusMesh.new()
+		tm.inner_radius = float(I.lens_r_m) - float(I.lens_w_m) * MID
+		tm.outer_radius = float(I.lens_r_m) + float(I.lens_w_m) * MID
+		lens.mesh = tm
+		lens.material_override = m
+		_placeholder.add_child(lens)
+	elif school == "blades":
+		var notch := MeshInstance3D.new()
+		notch.name = "Idle"
 		var bm := BoxMesh.new()
-		bm.size = Vector3(R * float(L.bar_k), float(L.thick_m), w)
-		bar.mesh = bm
-		bar.material_override = m
-		bar.position.y = float(L.lift_m)
-		bar.rotation.y = PI * float(i) / float(L.bars)
-		_placeholder.add_child(bar)
+		var nm: Array = I.notch_m
+		bm.size = Vector3(float(nm[0]), float(nm[1]), float(nm[2]))
+		notch.mesh = bm
+		var hot := StandardMaterial3D.new()
+		hot.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		hot.albedo_color = Color(1, 1, 1)
+		hot.emission_enabled = true
+		hot.emission = Color(1, 1, 1)
+		hot.emission_energy_multiplier = float(I.notch_energy)
+		notch.material_override = hot
+		_placeholder.add_child(notch)
 
 
 func _process(_dt: float) -> void:
@@ -1371,17 +1442,53 @@ func _process(_dt: float) -> void:
 		a = lerpf(1.0, float(L.far_floor), clampf((d - float(L.near_m)) / maxf(float(L.far_m) - float(L.near_m), 0.001), 0.0, 1.0))
 	var col := Wizard.school_color(school)
 	var e := float(L.energy)
+	var ring: Node3D = _placeholder.get_node_or_null("Ring")
+	var sigil: Node3D = _placeholder.get_node_or_null("Sigil")
+	var idle: Node3D = _placeholder.get_node_or_null("Idle")
 	if state == "wait":
-		var ph := 0.5 + 0.5 * sin(TAU * age / float(L.pulse_s))
-		e *= lerpf(float(L.pulse_low), 1.0, ph)
-		a *= lerpf(float(L.pulse_low), 1.0, ph) if school == "air" else 1.0
+		# Armed, with its own life: a pulse (quicker and dimmer over its last last_s: the countdown) and the school's idle.
+		var life := Tuning.f("spell.duration_s.rune")
+		var last := clampf((age - (life - float(L.last_s))) / maxf(float(L.last_s), 0.001), 0.0, 1.0)
+		var period := float(L.pulse_s) / lerpf(1.0, float(L.last_pulse_k), last)
+		var ph := MID + MID * sin(TAU * age / period)
+		e *= lerpf(float(L.pulse_low), 1.0, ph) * lerpf(1.0, float(L.last_dim), last)
+		a *= (lerpf(float(L.pulse_low), 1.0, ph) if school == "air" else 1.0) * lerpf(1.0, float(L.last_dim), last if school == "air" else 0.0)
+		var I: Dictionary = (L.idle as Dictionary).get(school, {})
+		match school:
+			"fire":
+				var hz: Array = I.flick_hz
+				e *= 1.0 + float(I.flick_amp) * (0.6 * sin(TAU * float(hz[0]) * age) + 0.4 * sin(TAU * float(hz[1]) * age + 1.3))
+			"water":
+				var rs := 1.0 + float(I.ripple_amp) * sin(TAU * float(I.ripple_hz) * age)
+				if ring != null:
+					ring.scale = Vector3(rs, 1.0, rs)
+				if sigil != null:
+					sigil.scale = Vector3(2.0 - rs, 1.0, 2.0 - rs)
+			"earth":
+				if sigil != null:
+					sigil.rotation.y = TAU * float(I.drift_rps) * age
+			"air":
+				if ring != null:
+					ring.rotation.y = TAU * float(I.spin_rps) * age
+			"ice":
+				var u := fmod(age, float(I.creep_s)) / float(I.creep_s)
+				e *= lerpf(float(I.creep_low), 1.0, u)
+			"telekinesis", "blades":
+				if idle != null:
+					var ang := TAU * float(I.get("orbit_rps", I.get("spin_rps", 0.0))) * age
+					idle.position = Vector3(cos(ang) * (R - float(L.line_m) * MID), float(L.lift_m) * 2.0, sin(ang) * (R - float(L.line_m) * MID))
+					idle.rotation.y = -ang
 		_placeholder.scale = Vector3.ONE
+		_placeholder.position = Vector3.ZERO
 	elif state == "warn":
-		# (the tell: white-hot, closing in over the warning beat)
+		# (the tell: white-hot, collapsing toward the trigger foot over the warning beat: the burst rises from there)
 		var u := clampf(warn_t / maxf(Tuning.f("rune.warning_s"), 0.001), 0.0, 1.0)
 		col = col.lerp(Color(1, 1, 1), float(L.tell_white))
 		e *= float(L.tell_energy_k)
-		_placeholder.scale = Vector3.ONE * lerpf(1.0, float(L.tell_shrink), u)
+		var sc := lerpf(1.0, float(L.tell_shrink), u)
+		_placeholder.scale = Vector3.ONE * sc
+		var foot: Vector3 = to_local(record.get("trip_foot", global_position))
+		_placeholder.position = Vector3(foot.x, 0.0, foot.z) * (1.0 - sc)
 	else:
 		var u2 := clampf(float(record.get("spent_t", 0.0)) / float(L.spent_s), 0.0, 1.0)
 		a *= 1.0 - u2
@@ -1398,46 +1505,7 @@ func _spend_look() -> void:
 	if float(record.spent_t) >= float(look().spent_s):
 		_spent = true
 		if _placeholder != null and is_instance_valid(_placeholder):
-			for c in _placeholder.get_children():
-				if c is MeshInstance3D:
-					(c as MeshInstance3D).visible = false
-
-
-func _placeholder_burst() -> void:
-	if fx != null and is_instance_valid(fx):
-		return   # (its RuneFx draws the burst)
-	var L := look()
-	var col := Wizard.school_color(school)
-	var m := StandardMaterial3D.new()
-	m.albedo_color = Color(L.blade_rgb[0], L.blade_rgb[1], L.blade_rgb[2]) if school == "blades" else col
-	m.metallic = float(L.blade_metallic) if school == "blades" else 0.0
-	m.roughness = float(L.blade_roughness)
-	m.emission_enabled = true
-	m.emission = col
-	m.emission_energy_multiplier = float(L.blade_energy)
-	var ringn := Node3D.new()
-	ringn.name = "RuneBurstLook"
-	add_child(ringn)
-	var n := int(L.blades)
-	var bs: Array = L.blade_size
-	for i in n:
-		var a := TAU * float(i) / float(n)
-		var blade := MeshInstance3D.new()
-		var bm := BoxMesh.new()
-		bm.size = Vector3(float(bs[0]), float(bs[1]), float(bs[2]))
-		blade.mesh = bm
-		blade.material_override = m
-		blade.position = Vector3(cos(a) * R, 0.0, sin(a) * R)
-		blade.rotation = Vector3(0.0, -a, float(L.blade_tilt))
-		ringn.add_child(blade)
-	var tw := create_tween()
-	tw.set_parallel(true)
-	var tt: Array = L.blade_tween_s
-	tw.tween_property(ringn, "position:y", float(L.blade_rise_m), float(tt[0]))
-	tw.tween_property(ringn, "scale", Vector3(float(L.blade_close), 1.0, float(L.blade_close)), float(tt[1]))
-	tw.tween_property(ringn, "rotation:y", PI * float(L.blade_turn), float(tt[2]))
-	tw.chain().tween_property(ringn, "position:y", -float(L.blade_sink_m), float(tt[3]))
-	tw.chain().tween_callback(ringn.queue_free)
+			_placeholder.visible = false
 
 
 ## Water's puddle on the floor (the wet ring of the soaked state): a dark wet disc a hair over the floor for puddle_s.
@@ -1472,6 +1540,10 @@ func _spike_look(base: float, h: float, tilt: float, params: Dictionary) -> Node
 	var c: Array = params.spike_rgb
 	m.albedo_color = Color(c[0], c[1], c[2])
 	m.roughness = 1.0
+	# (a share of its own colour as light, so the faces turned from the moon read as stone, not black placeholders)
+	m.emission_enabled = true
+	m.emission = Color(c[0], c[1], c[2])
+	m.emission_energy_multiplier = float(look().spike_fill)
 	var n := int(look().spike_steps)
 	var sh := h / float(n)
 	for i in n:
@@ -1481,6 +1553,9 @@ func _spike_look(base: float, h: float, tilt: float, params: Dictionary) -> Node
 		bm.size = Vector3(w, sh, w)
 		mi.mesh = bm
 		mi.material_override = m
-		mi.position = Vector3(0.0, (float(i) + 0.5) * sh, 0.0)
+		mi.position = Vector3(0.0, (float(i) + MID) * sh, 0.0)
 		root.add_child(mi)
+	# (it bursts up out of the floor over spike_grow_s: the look only, the stone's body stands at once)
+	root.scale = Vector3(1.0, 0.01, 1.0)
+	root.ready.connect(func(): root.create_tween().tween_property(root, "scale", Vector3.ONE, float(look().spike_grow_s)).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_BACK))
 	return root

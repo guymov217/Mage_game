@@ -88,6 +88,10 @@ func _pose(c: Camera3D, which: String, m: Dictionary) -> void:
 	if not m.has("pose"):
 		m["pose"] = [Transform3D(Basis.looking_at(look - eye, Vector3.UP), eye), float(cam.fov)]
 	c.transform = m.pose[0]
+	var dz := float(fm.get("cam_dz", 0.0))
+	if dz != 0.0:
+		# (a pan from the same eye, never a slide: a slide along the lane puts the set's columns between the lens and him)
+		c.transform = Transform3D(Basis.looking_at(look + Vector3(0.0, 0.0, dz) - eye, Vector3.UP), eye)
 	c.fov = float(m.pose[1])
 	director.feel._apply_camera()
 
@@ -138,12 +142,17 @@ func _walk() -> void:
 	var carved := true
 	var r: RuneFx = ms.get("rune")
 	if r != null:
-		carved = r.carved_f > 0 and _fx_f() >= r.carved_f + int(round(float(_rl.walk_after_carved_s) * SpellFx.FPS))
+		carved = r.carved_f > 0 and _fx_f() >= r.carved_f + int(round(float(film.walk_after_s) * SpellFx.FPS))
 	elif _first_fx() != null:
 		carved = false
 	else:
 		carved = Engine.get_physics_frames() - int(fm.play_pf) >= int(PHYS_HZ * 0.6)
 	var go := carved and trap.state == "wait"
+	var on: Dictionary = (film.walk_on as Dictionary).get(trap.school, {})
+	if not on.is_empty() and int(fm.burst_pf) >= 0:
+		# (walked on after the burst: the cut leg's limp, DESIGN's blades rune)
+		var s_ := float(Engine.get_physics_frames() - int(fm.burst_pf)) / PHYS_HZ
+		go = s_ >= float(on.after_s) and s_ < float(on.after_s) + float(on.for_s)
 	if go and ranged and not bool(fm.get("range_done", false)):
 		dummy.move_world = Vector3.ZERO
 		_range_step()
@@ -236,6 +245,13 @@ func _process(dt: float) -> void:
 			o.global_position = dummy.f.torso.global_position + (o.get_meta("at") as Vector3)
 	if trap == null or int(fm.trip_pf) < 0:
 		return
+	if dummy != null and is_instance_valid(dummy):
+		# (the side camera pans along the lane after him: the air and telekinesis landings stay in the frame)
+		var cz := _com(dummy.f).z
+		if not fm.has("com_z0"):
+			fm.com_z0 = cz
+		var to := clampf(cz - float(fm.com_z0), -float(film.follow_max_m), float(film.follow_max_m))
+		fm.cam_dz = lerpf(float(fm.get("cam_dz", 0.0)), to, 1.0 - exp(-float(film.follow_hz) * dt))
 	var since := float(Engine.get_physics_frames() - int(fm.trip_pf)) / PHYS_HZ
 	var i := int(fm.sheet_i)
 	if i < SHEET_S.size() and since >= float(SHEET_S[i]) - 0.0001:
@@ -259,7 +275,9 @@ func _over() -> bool:
 	var now := Engine.get_physics_frames()
 	if String(trap.spec.get("when", "")) == "release":
 		return int(fm.release_pf) >= 0 and now - int(fm.release_pf) >= int(PHYS_HZ * AFTER_REL_S) and now - int(fm.trip_pf) >= int(PHYS_HZ * AFTER_S)
-	return now - int(fm.trip_pf) >= int(PHYS_HZ * AFTER_S)
+	var on: Dictionary = (film.walk_on as Dictionary).get(trap.school, {})
+	var after := maxf(AFTER_S, float(on.get("after_s", 0.0)) + float(on.get("for_s", 0.0)) + float(on.get("after_s", 0.0)))
+	return now - int(fm.trip_pf) >= int(PHYS_HZ * after)
 
 
 func _end_moment() -> void:
