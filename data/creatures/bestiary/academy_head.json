@@ -120,7 +120,7 @@
      "impl": true
     },
     "theme": "every school the trials taught (arcane, blood, time and the advanced schools of chapter 8 too), draw-then-aim with held orbs, summons",
-    "she": "holds charged orbs and fires on the player's openings, chains three glyphs, summons two glyph moths (the beasts school, within the caps) and later a foldling, uses the gallery and breaks pillars onto the lane, and cancels a glyph on purpose to bait a counter (a feint)",
+    "she": "holds charged orbs and fires on the player's openings, chains three glyphs, summons a glyph-moth swarm (one beasts cast, three moths, as glyph_moth.md 7; within the caps) and later a foldling, uses the gallery and breaks pillars onto the lane, and cancels a glyph on purpose to bait a counter (a feint)",
     "lesson": "all of it, under pressure"
    }
   }
@@ -252,7 +252,7 @@
      "doc": "הבסטיארי הקסום: ראש האקדמיה, דו-קרב הסיום (docs/bestiary/academy_head.md 4)",
      "impl": true
     },
-    "what": "the beasts school: two glyph moths, then a foldling, within duel.max_summons and the 6-creature cap; they read only the player's strokes and vanish if she falls"
+    "what": "the beasts school: one glyph-moth swarm (one cast, three moths, as glyph_moth.md 7), then a foldling, within duel.max_summons and the 6-creature cap; they read only the player's strokes and vanish if she falls"
    },
    "structure_break": {
     "telegraph_s": {
@@ -527,7 +527,7 @@
    "her glyph mid-draw from the player's camera at 12 m (read size)",
    "a counter deflect of the player's Bolt",
    "a pillar dropped across the lane",
-   "her two glyph moths in round 3",
+   "her glyph-moth swarm (three moths) in round 3",
    "the yield and the academy's seal"
   ]
  },

@@ -11,6 +11,16 @@ extends OrdanTest
 ## - palette rules: accents bright and away from every school colour and the Ward (CIEDE2000), matter unsaturated;
 ## - every creature is at least 10 px wide from the foe camera at 12 m;
 ## - modes are filled (trials, waves, deathmatch, summon), names exist in i18n/creatures, tests and shots are listed.
+## Added with the answers to the critique of 80f0414 (docs/bestiary/<id>.md section 11):
+## - every attack has a pose track (joint targets in rad on the rig's own channels, root offsets, strike and contact frames, follow-through,
+##   recovery) whose last anticipation key is its telegraph; difficulty stretches only the hold, and on every tier the hold survives;
+## - every creature has knock.tier_dv and every attack says how it is interrupted;
+## - a point push carries m v for light bodies, or the documented effective-mass rule J = (1 + e) mu v (mu = M 59.3 / (M + 59.3)),
+##   or a documented cap; never an unexplained number;
+## - one colour rule: every colour CIE76 >= 10 from schools and the Ward, accents also CIEDE2000 >= 10 and >= 15 from the Ward,
+##   and each creature's accents >= 10 from every other creature's in the group;
+## - the specific fixes hold: the moth's comma reset and 1.0 s bite on every tier, the bell's swing-driven countdown, toll before death and
+##   real ring blast, the toad's mouth swallow and orb-free tongue, the eater's non-hooded silhouette, the moth summon count matching the Rector.
 
 const IDS := ["mana_leech", "lantern_eater", "glyph_moth", "wandering_echo", "alchemy_toad", "living_bell"]
 const SCHOOLS := ["fire", "water", "earth", "air", "ice", "lightning", "telekinesis", "levitation", "metal", "psychic",
@@ -29,6 +39,9 @@ const WARD := "#f3ead2"            # CLAUDE.md: the Ward stays neutral warm whit
 const BLADES_COLOR := "#fff096"    # design/blades: the 28th school's colour (not yet in this branch's schools.json)
 const TELEGRAPH_MIN_S := 0.3
 const CAP_PER_WIZARD := 6          # data/tuning.json creature.cap_per_wizard
+const HOLD_MIN_S := 0.05           # the stretched hold of a pose track never vanishes
+const LIGHT_BODY_KG := 6.0         # below this a contact's J is m v; above it the effective-mass rule is required
+const G := 9.81
 
 
 func _json(path: String) -> Variant:
@@ -145,6 +158,12 @@ func _de00(h1: String, h2: String) -> float:
 	return sqrt(pow(dl / sl, 2) + pow(dc / sc, 2) + pow(dhh / sh, 2) + rt * (dc / sc) * (dhh / sh))
 
 
+func _de76(h1: String, h2: String) -> float:
+	var p := _lab(h1)
+	var q := _lab(h2)
+	return sqrt(pow(p[0] - q[0], 2) + pow(p[1] - q[1], 2) + pow(p[2] - q[2], 2))
+
+
 func _reserved() -> Dictionary:
 	var out := {"ward": WARD, "blades": BLADES_COLOR}
 	var raw: Variant = _json("res://data/schools.json")
@@ -185,6 +204,79 @@ func _check_push(id: String, name: String, p: Dictionary) -> void:
 			eq(String(tiers[i]) if i < tiers.size() else "", _tier(dv), "%s.%s: blast tier at %.1f m" % [id, name, at[i]])
 	else:
 		check(false, "%s.%s: push kind %s" % [id, name, kind])
+
+
+## Critique M3 / H2: a contact's J is the body's m v (light bodies), the effective-mass rule (heavy bodies) or a documented cap.
+func _check_contact(id: String, name: String, h: Dictionary, j: float) -> void:
+	var m := float(_v(h.get("mass_kg")))
+	var v := float(_v(h.get("speed_mps")))
+	var rule := String(h.get("effective_rule", "mv"))
+	if rule == "effective_mass":
+		var e := float(_v(h.get("restitution")))
+		var mu := m * WIZ_KG / (m + WIZ_KG)
+		near(j, (1.0 + e) * mu * v, 0.02 * j + 0.05, "%s.%s: J = (1 + e) mu v (effective-mass rule)" % [id, name])
+	elif rule == "capped":
+		check(String(h.get("cap_note", "")).length() > 40, "%s.%s: a capped push says why" % [id, name])
+		at_most(j, m * v, "%s.%s: the cap is below m v" % [id, name])
+	else:
+		at_most(m, LIGHT_BODY_KG, "%s.%s: a body over 6 kg must use the effective-mass rule" % [id, name])
+		near(j, m * v, 0.05 * m * v + 0.05, "%s.%s: J = m v (light body)" % [id, name])
+
+
+func _tier_telegraphs(id: String, base: float, key: Variant) -> Array[float]:
+	var out: Array[float] = []
+	var dif: Dictionary = (_data(id).get("ai", {}) as Dictionary).get("difficulty", {})
+	for t: String in DIFFS:
+		if key == null or String(key) == "":
+			out.append(base)
+		else:
+			out.append(float(_v((dif.get(t, {}) as Dictionary).get(String(key)))))
+	return out
+
+
+func _check_keys(id: String, where: String, keys: Array, chans: Dictionary) -> void:
+	var last := -1.0
+	for k: Dictionary in keys:
+		var t := float(k.get("t", -1.0))
+		check(t > last, "%s %s: keys ascend" % [id, where])
+		last = t
+		check((k.get("root", []) as Array).size() == 3, "%s %s: a root offset [x, y, z]" % [id, where])
+		var jd: Dictionary = k.get("j", {})
+		check(not jd.is_empty(), "%s %s: joint targets" % [id, where])
+		for ch: String in jd.keys():
+			check(chans.has(ch), "%s %s: %s is a rig channel" % [id, where, ch])
+			if chans.has(ch):
+				at_most(absf(float(jd[ch])), float(chans[ch]) + 0.001, "%s %s: %s within its limit" % [id, where, ch])
+
+
+## Critique C2: per-attack pose tracks; difficulty stretches only the hold.
+func _check_track(id: String, name: String, a: Dictionary) -> void:
+	var tr: Variant = _v(a.get("anim"))
+	check(tr is Dictionary, "%s.%s has a pose track" % [id, name])
+	if not tr is Dictionary:
+		return
+	var chans: Dictionary = _v((_data(id).get("rig", {}) as Dictionary).get("channels", {}))
+	var ant: Array = tr.get("anticipation", [])
+	at_least(ant.size(), 3, "%s.%s: at least three anticipation keys" % [id, name])
+	_check_keys(id, name + " anticipation", ant, chans)
+	_check_keys(id, name + " active", tr.get("active", []), chans)
+	_check_keys(id, name + " recovery", tr.get("recovery", []), chans)
+	var base := float(_v(a.get("telegraph_s")))
+	var last := float((ant[ant.size() - 1] as Dictionary).get("t", 0.0)) if ant.size() > 0 else -1.0
+	near(last, base, 0.001, "%s.%s: the last anticipation key is the telegraph" % [id, name])
+	var hold: Array = tr.get("hold", [])
+	check(hold.size() == 2 and float(hold[0]) >= 0.0 and float(hold[1]) <= base + 0.001 and float(hold[1]) >= float(hold[0]), "%s.%s: the hold lies inside the anticipation" % [id, name])
+	if hold.size() == 2:
+		var tels := _tier_telegraphs(id, base, tr.get("tier_key"))
+		for i in tels.size():
+			var stretched := float(hold[1]) - float(hold[0]) + tels[i] - base
+			if tr.get("tier_key") != null:
+				at_least(stretched, HOLD_MIN_S, "%s.%s: the hold survives on %s (%.2f s)" % [id, name, DIFFS[i], stretched])
+			at_least(tels[i], TELEGRAPH_MIN_S, "%s.%s telegraph on %s" % [id, name, DIFFS[i]])
+	check(float(tr.get("contact_frame_s", -1.0)) >= float(tr.get("strike_frame_s", 0.0)), "%s.%s: contact at or after the strike frame" % [id, name])
+	at_most(float(tr.get("contact_frame_s", 0.0)), float(_v(a.get("active_s"))) + 0.001, "%s.%s: contact inside the active time" % [id, name])
+	var ft: Dictionary = tr.get("follow_through", {})
+	check(ft.has("overshoot_rad") and ft.has("settle_s"), "%s.%s: follow-through (overshoot and settle)" % [id, name])
 
 
 func test_files_and_docs() -> void:
@@ -261,8 +353,11 @@ func test_attacks() -> void:
 			var h: Dictionary = a.get("hit", {})
 			var hk := String(h.get("kind", "none"))
 			if hk in ["blunt", "stab", "cut", "push"] and String((a.get("push", {}) as Dictionary).get("kind", "")) == "point":
-				var mv := float(_v(h.get("mass_kg"))) * float(_v(h.get("speed_mps")))
-				at_least(float(_v(a["push"]["J_Ns"])), 0.95 * mv, "%s.%s: the push carries the body's momentum" % [id, name])
+				_check_contact(id, name, h, float(_v(a["push"]["J_Ns"])))
+			if hk == "blast":
+				check(float(_v(h.get("J_Ns"))) > 0.0, "%s.%s: a blast emitter has a real impulse (never 0 kg)" % [id, name])
+			check(String(a.get("interrupt", "")).length() > 10, "%s.%s says how it is interrupted" % [id, name])
+			_check_track(id, name, a)
 			if hk in ["blunt", "stab", "cut"]:
 				bodily += 1
 		check(bodily >= 1 or id == "glyph_moth", "%s hurts with its own body at least once" % id)
@@ -317,16 +412,97 @@ func test_palette_rules() -> void:
 			check(Color.html_is_valid(String(pal[k])), "%s colour %s" % [id, k])
 			check((lk.get("palette_roles", {}) as Dictionary).has(k), "%s colour %s has a role" % [id, k])
 		at_least(float(_v(lk.get("accent_cover"))), 0.08, "%s: the bright accent covers 8%% (bible 1.3)" % id)
+		at_least(float(_v(lk.get("reserved_de_min"))), 10.0, "%s: one bestiary threshold (>= 10)" % id)
 		for k: String in lk.get("accent_keys", []):
 			at_least(_lab(pal[k])[0], float(_v(lk.get("accent_lstar_min"))), "%s accent %s L*" % [id, k])
 			for s: String in res.keys():
 				at_least(_de00(pal[k], res[s]), float(_v(lk.get("reserved_de_min"))), "%s accent %s vs %s" % [id, k, s])
+			at_least(_de00(pal[k], WARD), float(_v(lk.get("ward_de_min"))), "%s accent %s keeps 15 from the Ward" % [id, k])
+		for k: String in pal.keys():
+			if id == "mana_leech" and k == "mana_sac":
+				continue
+			for s: String in res.keys():
+				at_least(_de76(pal[k], res[s]), float(_v(lk.get("reserved_min_de76"))), "%s colour %s vs %s (CIE76)" % [id, k, s])
 		for k: String in lk.get("matter_keys", []):
 			var l := _lab(pal[k])
 			at_most(sqrt(l[1] * l[1] + l[2] * l[2]), float(_v(lk.get("matter_chroma_max"))), "%s matter %s is not saturated" % [id, k])
 			for s: String in res.keys():
 				at_least(_de00(pal[k], res[s]), float(_v(lk.get("matter_de_min"))), "%s matter %s vs %s" % [id, k, s])
 		eq((lk.get("accent_keys", []) as Array).size() + (lk.get("matter_keys", []) as Array).size(), pal.size() - (1 if id == "mana_leech" else 0), "%s: every colour is matter or accent (the leech's sac is the HUD mana colour)" % id)
+
+
+func test_accents_are_each_creatures_own() -> void:
+	for i in IDS.size():
+		for j in range(i + 1, IDS.size()):
+			var a: Dictionary = _data(IDS[i])["look"]
+			var b: Dictionary = _data(IDS[j])["look"]
+			for ka: String in a.get("accent_keys", []):
+				for kb: String in b.get("accent_keys", []):
+					at_least(_de00(a["palette"][ka], b["palette"][kb]), 10.0, "%s %s vs %s %s: own accent family" % [IDS[i], ka, IDS[j], kb])
+
+
+func test_knock_tiers() -> void:
+	for id: String in IDS:
+		var kn: Dictionary = _data(id).get("knock", {})
+		var tv: Array[float] = _floats(kn.get("tier_dv"))
+		eq(tv.size(), 3, "%s: knock.tier_dv [stagger, knockdown, fly]" % id)
+		if tv.size() == 3:
+			check(tv[0] < tv[1] and tv[1] < tv[2], "%s: tiers ascend" % id)
+		check(String(kn.get("interrupt_rule", "")).length() > 20, "%s: the interrupt rule" % id)
+		eq(_floats(kn.get("shed_by_tier")).size(), 4, "%s: shed by tier (rock, stagger, knockdown, fly)" % id)
+		check(kn.has("bend_rad_per_mps") and kn.has("lag_s"), "%s: bend and lag chain" % id)
+
+
+func test_critique_fixes() -> void:
+	# glyph moth: commas reset the clock, the bite is never before 1.0 s, the dart reaches the segment in time
+	var moth := _data("glyph_moth")
+	var bite: Dictionary = moth["attacks"]["line_bite"]
+	check(String(bite.get("comma_resets", "")).contains("comma"), "the moth's clock resets on a comma pause (as the Mother of Moths)")
+	check(String(bite.get("dwell_rule", "")) != "", "the moth says what a bite during the dwell does")
+	for t: String in DIFFS:
+		at_least(float(_v(moth["ai"]["difficulty"][t]["bite_at_s"])), 1.0, "the moth bites at 1.0 s or later on %s" % t)
+	at_most(float(_v(bite["dart_reach_m"])) / float(_v(moth["locomotion"]["dart"]["speed_mps"])), float(_v(bite["arrive_by_s"])) + 0.001, "the dart arrives by commit + 0.25 s")
+	at_least(float(_v(moth["look"]["tell_read"]["flare_px_12m"])), 10.0, "the bite's tell reads >= 10 px at 12 m")
+	var rector := JSON.stringify(_json("res://data/creatures/bestiary/academy_head.json"))
+	check(not rector.contains("two glyph moths"), "the Rector summons a moth swarm like any beasts caster")
+	check(String(moth["appears"]["summon"]["text"]).contains("swarm of 3"), "one summon cast is a swarm of 3")
+	# living bell: a natural swing drives the ring, the toll comes before death, the ring is a real blast, no hold
+	var bell := _data("living_bell")
+	var period := 2.0 * PI * sqrt(float(_v(bell["body"]["poise"]["swing_len_m"])) / G)
+	near(period, float(_v(bell["body"]["poise"]["period_s"])), 0.02, "the bell's period is its pendulum's")
+	for t: String in DIFFS:
+		var tier: Dictionary = bell["ai"]["difficulty"][t]
+		check(not tier.has("hold_s"), "no tier holds a ring (%s)" % t)
+		near(float(_v(tier["interval_s"])), float(_v(tier["half_swings"])) * period / 2.0, 0.05, "the interval is whole half-swings (%s)" % t)
+	at_most(float(_v(bell["body"]["wear"]["toll_shell_lost"])), float(_v(bell["body"]["wear"]["shell_lost_dead"])) - 0.1, "the toll comes well before death")
+	at_least(float(_v(bell["look"]["geometry"]["clapper_px_12m"])), 10.0, "the clapper ball reads at 12 m")
+	at_most(float(_v(bell["look"]["geometry"]["lip_height_m"])) - float(_v(bell["look"]["geometry"]["clapper_below_lip_m"])) - float(_v(bell["look"]["geometry"]["clapper_ball_m"])) / 2.0, 1.8, "the clapper hangs at a standing wand's height")
+	check(bell["look"]["palette"].has("hour_marks") and not bell["look"]["palette"].has("runes"), "the bell has hour marks, not runes")
+	# alchemy toad: the mouth swallows, the tongue never takes orbs, the hop adds up
+	var toad := _data("alchemy_toad")
+	var sw: Dictionary = toad["body"]["swallow"]
+	for s: String in ["time", "arcane", "psychic"]:
+		check((sw["never_swallowed"] as Array).has(s), "the toad never swallows %s" % s)
+	check(not toad["body"]["wear"].has("front_cone_deg"), "no front cone: the swallow is at the mouth")
+	for t: String in DIFFS:
+		check(not (toad["ai"]["difficulty"][t] as Dictionary).has("tongue_takes_orbs"), "the tongue never takes orbs (%s)" % t)
+	var hop: Dictionary = toad["locomotion"]["hop"]
+	near(2.0 * float(_v(hop["launch_up_mps"])) * float(_v(hop["launch_fwd_mps"])) / G, 1.1, 0.05, "the hop's numbers give its 1.1 m")
+	# lantern eater: not a hooded figure, never cuts a stroke
+	var eater := _data("lantern_eater")
+	var sil := String(eater["look"]["silhouette"]).to_lower()
+	check(not sil.contains("hood") and not sil.contains("cloak") and not sil.contains("robe"), "the eater's silhouette is no hooded cloak")
+	var sz: Array[float] = _floats(eater["look"]["size_m"])
+	check(sz[0] > sz[1], "the eater is wider than tall (never reads as a wizard)")
+	check(not eater["attacks"].has("smother"), "no face-wrap smother")
+	check(not String(eater["attacks"]["orb_gulp"]["area"]).contains("drawing a glyph"), "the gulp takes held orbs only")
+	# the echo's chapter 7 lesson does not need sound (a chapter 8 school)
+	check(not String(_data("wandering_echo")["appears"]["trials"]["lesson"]).to_lower().contains("sound"), "the echo's lesson uses chapter 7 tools")
+	# stroke effects share one network rule
+	for id: String in ["glyph_moth", "living_bell", "mana_leech"]:
+		check(String(_data(id).get("net", "")).contains("tick"), "%s: stroke effects are judged on the sim tick" % id)
+	for id: String in IDS:
+		check(String((_data(id).get("tests", {}) as Dictionary).get("i18n", "")).contains("16"), "%s: an i18n line" % id)
 
 
 func test_readable_from_12m() -> void:

@@ -45,7 +45,7 @@ The wizard's full set, unchanged: idle, walk and run with IK feet, turn, the con
 | --- | --- | --- | --- |
 | 1. foundations | the first chapters: fire, earth, water, air, ice, lightning, telekinesis and levitation; Bolt, Burst, Wall, Beam, Rune and Raise; single glyphs, no chains | keeps 8-10 m, opens with a slow Bolt the player can read and counter, raises a Wall when the player charges an orb, and lets the player strike first | read her glyph, counter it, punish her recovery |
 | 2. counters | the counter glyph and the middle chapters: everything above plus necromancy, life, psychic, shadow and Imbue; chains of two | answers each readable spell of the player with its counter (a deflect) after a human reaction time, lays runes on the paths between pillars, imbues her wand with the counter of the player's most-used school | vary your spells (the Mirror Double's lesson), feint, chain |
-| 3. everything | every school the trials taught (arcane, blood, time and the advanced schools of chapter 8 too), draw-then-aim with held orbs, summons | holds charged orbs and fires on the player's openings, chains three glyphs, summons two glyph moths (the beasts school, within the caps) and later a foldling, uses the gallery and breaks pillars onto the lane, and cancels a glyph on purpose to bait a counter (a feint) | all of it, under pressure |
+| 3. everything | every school the trials taught (arcane, blood, time and the advanced schools of chapter 8 too), draw-then-aim with held orbs, summons | holds charged orbs and fires on the player's openings, chains three glyphs, summons a glyph-moth swarm (one beasts cast, three moths, as glyph_moth.md 7; within the caps) and later a foldling, uses the gallery and breaks pillars onto the lane, and cancels a glyph on purpose to bait a counter (a feint) | all of it, under pressure |
 
 She has no moves of her own beyond a wizard's: every spell is drawn by her bot as strokes through the recognizer (the bot rule), at a human drawing speed, shown to the player at the read size; its numbers (mana, power, push tier, voxel loss) are the spell system's, so her spells hit exactly as the player's do. Her tell is her drawing: no spell leaves her wand less than the tier's minimum drawing time after its first stroke.
 
@@ -56,7 +56,7 @@ She has no moves of her own beyond a wizard's: every spell is drawn by her bot a
 | rune_line | 1 | a Rune laid on a path between pillars; waiting runes are visible at every range (faint past 8 m) |
 | held_orb | 0.9 | draw-then-aim: she draws, holds the charged orb at her wand tip (visible) and fires on an opening, before the 1.5 s auto-fire |
 | chain | 1.4 | a chain of two (round 2) or three (round 3) glyphs with comma pauses the player can see |
-| summon | 1 | the beasts school: two glyph moths, then a foldling, within duel.max_summons and the 6-creature cap; they read only the player's strokes and vanish if she falls |
+| summon | 1 | the beasts school: one glyph-moth swarm (one cast, three moths, as glyph_moth.md 7), then a foldling, within duel.max_summons and the 6-creature cap; they read only the player's strokes and vanish if she falls |
 | structure_break | 0.8 | an earth or telekinesis spell at a pillar's cracked drum: the pillar falls across the lane (everything breaks) |
 | feint | 0.5 | a deliberate cancel to bait a counter (round 3 and hard only) |
 
@@ -142,7 +142,7 @@ Her VFX are the player's: her light thread, glyphs, spells, wounds and Ward are 
 - her glyph mid-draw from the player's camera at 12 m (read size)
 - a counter deflect of the player's Bolt
 - a pillar dropped across the lane
-- her two glyph moths in round 3
+- her glyph-moth swarm (three moths) in round 3
 - the yield and the academy's seal
 
 ## 10. Today on beasts/chapter1
