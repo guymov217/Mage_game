@@ -19,6 +19,9 @@ var who := ""
 
 func _ready() -> void:
 	sheet = OS.get_environment("SA_SHEET")
+	# The courtyard's dressing (props, plants, ambient life) is left out unless SA_DRESS=1: these clips are about the creature, and
+	# a shared machine's memory cannot always hold the dressed courtyard and a software renderer at once.
+	CourtyardDressing.off = OS.get_environment("SA_DRESS") != "1"
 	var steps := OS.get_environment("SHOT_STEPS")
 	if steps.is_valid_int():
 		Engine.max_physics_steps_per_frame = maxi(Engine.max_physics_steps_per_frame, steps.to_int())
@@ -64,25 +67,36 @@ func still(tag: String) -> void:
 	get_viewport().get_texture().get_image().save_png(sheet.path_join("%s_%02d_%s.png" % [who, beat, tag]))
 
 
-## A free camera on a 3/4 view of the creature and the wizard's near side; `close` frames the creature alone.
+## A free camera on a 3/4 front view of the creature's drawn bounds (with the wizard's when not `close`), between it and him.
 func frame(a: Creature, close := false) -> void:
 	if cam == null:
 		cam = Camera3D.new()
 		cam.fov = 45.0
 		d.yard.add_child(cam)
 	cam.current = true
+	for layer in d.yard.find_children("*", "CanvasLayer", true, false):
+		layer.visible = false
 	if not is_instance_valid(a):
 		return
-	var p := d.player()
-	var c := a.pos()
-	var mid := c.lerp(p, 0.0 if close else 0.45)
-	var across := (p - c)
-	across.y = 0.0
-	across = across.normalized() if across.length() > 0.01 else Vector3.FORWARD
-	var side := across.cross(Vector3.UP).normalized()
-	var span := maxf(a.extent.length() * 3.2, 1.2) if close else maxf(c.distance_to(p) * 1.15, 3.0)
-	cam.global_position = mid + side * span + Vector3.UP * (0.5 + span * 0.3) - across * span * 0.25
-	cam.look_at(Vector3(mid.x, maxf(0.4, c.y * 0.6 + 0.3), mid.z), Vector3.UP)
+	var box := AABB(a.pos() - Vector3.ONE * 0.2, Vector3.ONE * 0.4)
+	for p in a.parts:
+		if is_instance_valid(p) and not (p as VoxelPart).severed:
+			var h: Vector3 = (p as VoxelPart).half_ext
+			box = box.merge(AABB((p as VoxelPart).global_position - h, h * 2.0))
+	if not close:
+		var p := d.player()
+		box = box.merge(AABB(p - Vector3(0.4, 1.1, 0.4), Vector3(0.8, 2.0, 0.8)))
+	var center := box.get_center()
+	var toward := d.player() - a.pos()
+	toward.y = 0.0
+	toward = toward.normalized() if toward.length() > 0.01 else Vector3.BACK
+	var dir := toward.rotated(Vector3.UP, deg_to_rad(-60.0 if not close else 35.0))
+	dir = (dir * cos(deg_to_rad(18.0)) + Vector3.UP * sin(deg_to_rad(18.0))).normalized()
+	var r := maxf(box.size.length() * 0.5, 0.35) * 1.15
+	var dist := r / sin(deg_to_rad(cam.fov * 0.5))
+	cam.near = 0.05
+	cam.global_position = center + dir * dist
+	cam.look_at(center, Vector3.UP)
 
 
 func place(a: Creature, m: float, y := -1.0) -> void:
@@ -169,11 +183,11 @@ func _creature(cid: String) -> void:
 	hold(a)
 	frame(a, true)
 	say("idle")
-	await wait(1.6)
+	await wait(1.2)
 	await still("idle")
 	say("moving")
 	frame(a)
-	await wait(2.4)
+	await wait(1.8)
 	await still("move")
 	var forms := [""]
 	if cid == "foldling_crane":
@@ -219,6 +233,9 @@ func _creature(cid: String) -> void:
 	if is_instance_valid(a) and a.alive:
 		say("12 m: the duel camera")
 		cam.current = false
+		for layer in d.yard.find_children("*", "CanvasLayer", true, false):
+			layer.visible = true
+		caption.get_parent().visible = true
 		place(a, 12.0, a.pos().y if cid != "star_grain" else 1.65)
 		var ids := brain.allowed()
 		await wait(0.3)
