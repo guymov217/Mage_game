@@ -169,7 +169,7 @@ m/s). Columns: J (N s, share of the spell's relative momentum), then the remaind
 What this says:
 - **Head-on, the victim takes 0.94-1.14 of p.** Knockback's calibration (J = the whole momentum, knockback.md 9) therefore still holds
   for the common case. Elastic classes (arcane, metal, stone on stone) push up to x1.3 because they bounce.
-- **A graze gives 0.4-0.6.** The spell flies on along the mirror with most of its speed, so a grazing hit is visibly weaker and spills
+- **A graze gives 0.4-0.6** (telekinesis excepted: its field grips at any angle, so a graze drags him sideways). The spell flies on along the mirror with most of its speed, so a grazing hit is visibly weaker and spills
   past him.
 - **A moving target changes the blow.**
   - A fire bolt into a foe stepping toward it at 3 m/s: J 21.3 instead of 18.7.
@@ -556,7 +556,7 @@ suites go in tests/ and the gate.
 | suite | kind | checks |
 | --- | --- | --- |
 | test_spell_physics_data | pure | all 28 schools map to a class that exists; every class has every field; every `spell_physics.*` tuning key is used; no school is "pass"; air and telekinesis differ in class |
-| test_spell_contact_law | pure (SpellContact.resolve) | **mirror**: on a static surface, the direction of v_out is within `mirror_deg` 10° of the model's mirror (restitution and friction applied), and within `mirror_deg_light` 3° of the optical mirror for light and for e = 1. **Transfer**: |J| within `transfer_pct` 10% of the formula. **Conservation**: m w = J + m_r w' within 2%. **Graze**: alpha 70° gives <= `graze_transfer_max` 0.5 of head-on. **Moving target**: closing at 3 m/s raises J by (|w| + 3) / |w| within 5%. **Widening**: the cone on stone >= `widen_ratio_min` 1.4 x the cone on robe for the brittle, stone and liquid classes |
+| test_spell_contact_law | pure (SpellContact.resolve) | **mirror**: on a static surface, the direction of v_out is within `mirror_deg` 10° of the model's mirror (restitution and friction applied), and within `mirror_deg_light` 3° of the optical mirror for light and for e = 1. **Transfer**: |J| within `transfer_pct` 10% of the formula. **Conservation**: m w = J + m_r w' within 2%. **Graze**: alpha 70° gives <= `graze_transfer_max` 0.5 of head-on, for every class but field (its mass all sticks: a graze is a sideways drag, a turn) and light on shiny surfaces (Fresnel). **Moving target**: closing at 3 m/s raises J by (|w| + 3) / |w| within 5%. **Widening**: the cone on stone >= `widen_ratio_min` 1.4 x the cone on robe for the brittle, stone and liquid classes |
 | test_spell_through | physics | every class's medium Bolt at a wizard at 12 m: head-on, grazing, walking toward and away at 3 m/s, turning at 3 rad/s. **No live body or cosmetic particle is ever inside his hull or past his far side within his silhouette: `through_frames` 0.** One contact at the real tick; the struck part is the one the sweep met |
 | test_spell_cover | physics | the audit's cover case for every class: stops at the screen, the dummy behind moves < 2 cm, the screen loses hp (> 0, J >= J_MIN); an energy Burst behind cover reaches him with only the uncovered rays' share |
 | test_spell_empty | physics | a Bolt at nobody plays no impact, flash or blow before a real collider; it reaches the wall or fades by `miss_life_s` |
