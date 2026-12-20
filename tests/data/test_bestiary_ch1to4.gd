@@ -544,8 +544,10 @@ func test_shard_mass_and_align() -> void:
 	var m := float(_v(body.get("mass_kg")))
 	near(cells * GLASS_CELL_KG, m, m * 0.01, "shard: cells x 2.4 cm^3 x 2.5 g/cm3")
 	near(parts_kg, m, m * 0.01, "shard: the parts sum to the body")
-	for x in (((d.get("ai", {}) as Dictionary).get("tiers", {}) as Dictionary).get("notes", {}) as Dictionary).get("align_s", []):
-		at_least(float(x), 0.25, "shard align_s")
+	var align := _floats((((d.get("ai", {}) as Dictionary).get("tiers", {}) as Dictionary).get("notes", {}) as Dictionary).get("align_s"))
+	eq(align.size(), 4, "shard align_s on every tier")
+	for x in align:
+		at_least(x, 0.25, "shard align_s")
 	var dmg: Dictionary = ((d.get("attacks", {}) as Dictionary).get("splinter_spray", {}) as Dictionary).get("damage", {})
 	eq(int(_v(dmg.get("bodies"))), 6, "shard: 6 splinter bodies")
 	eq(int(_v(dmg.get("per_volley"))), 3, "shard: 3 per volley")
