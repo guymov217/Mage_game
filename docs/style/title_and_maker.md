@@ -35,7 +35,7 @@ subject, they win; where this file changes them, it says so (section 9).
 | What cannot be changed | Height, size, mass, the body's voxels, joints, organs and colliders; the linen under the robe; anything that glows | The physics body is the target and is tuned for hits, severing and knockback: it is the same for every wizard (4.1) |
 | How colours stay readable | Colours are curated swatches only (no free colour picker), each one measured against all 27 school accents and the Ward #f3ead2; one existing default is adjusted (4.6) | A rule that holds by construction, also on the wire: the look carries swatch ids, never RGB |
 | How the look travels | A small versioned dictionary of ids in the save and on the wire; every key is cleaned on arrival, unknown keys dropped, bad values replaced by that key's default | Section 7 |
-| Music | The current main theme `art/audio/music/menu.ogg` plays today; the Ordan theme candidate `theme_own.ogg` (music/first-pass) is wired behind the same key, and Guy picks | No main theme is recorded as approved by Guy on music/first-pass (section 2.6) |
+| Music | `art/music/ours/theme_own.ogg` carries from language selection through the maker into the academy | Use only the Ordan score throughout the game (section 2.6) |
 
 ---
 
@@ -229,20 +229,17 @@ sky or dark roof, never over the bright hall doors (the logo must read): checked
 
 ### 2.6 The music, and the handover to the hub
 
-- **Which theme:** music/first-pass has the Ordan main theme of our own (`art/music/ours/theme_own.ogg`: D dorian,
-  75 BPM, 53 bars, loops bars 38-53 from 118.4 s, written for "the title screen and the academy walk", music_brief.md
-  section 4), but **its docs record no approval by Guy**; the ElevenLabs version is blocked (free account). So the
-  title plays **the current main theme, `art/audio/music/menu.ogg`** (the game's present menu theme), and the build
-  reports that plainly. The track is one key, `title.theme` (path, loop start in seconds, whole-file loop when 0), so
-  Guy's choice of `theme_own.ogg` (loop start 118.4) or an ElevenLabs theme is a one-value change and nothing else.
-- **Fade-in:** from silence to -16 LUFS (the brief's theme level) over 4.0 s, starting with the first frame.
-- **Into the academy:** the theme does not restart and does not stop: the main theme is also the hub's music (music
-  brief section 4). On Continue / Done, the theme ducks 3 dB for the 0.6 s fade's whoosh, then returns; the hub's
-  ambience bed (wind, fountain, the hall's low murmur, lamp hiss) fades in under it over 3.0 s. The title has no
-  ambience of its own (the theme alone), so the arrival in the court is felt as the world's sound opening up.
-- **Into a duel:** the hub's existing behaviour (the battle music of the map, once it is wired); back in the hub the
-  theme resumes from its loop point with a 2.0 s fade-in.
-- **Back to the title** from the hub: the ambience fades out over 1.5 s; the theme carries on.
+- **Ordan's main theme** plays from `art/music/ours/theme_own.ogg`. The `title.theme` key selects `theme_own`
+  in `data/music.json`. Its 53 bars are in D Dorian at 75 BPM. Bars 38–53 loop from 118.4 s. An unknown key,
+  redirected path or missing recording leaves the player silent.
+- **Fade-in** lasts 4.0 s, starting with the first frame. The recording is mastered at -16 LUFS and follows
+  the Music bus. Direct entry through `--maker` or `--hub` uses the same player.
+- **Into the academy** the theme carries on through language selection, title and maker. On Continue or Done,
+  the theme ducks 3 dB for the 0.6 s fade's whoosh. The hub's ambience bed (wind, fountain, the hall's low
+  murmur, lamp hiss) fades in under it over 3.0 s.
+- **Into a duel** the theme fades to silence and stops before the map's battle score starts. On return to the
+  academy or title, the theme rejoins at its loop point with a 2.0 s fade-in.
+- **Back to the title** from the hub, the ambience fades out over 1.5 s and the theme carries on.
 
 ### 2.7 No clutter
 
@@ -911,8 +908,8 @@ What the first build does differently from the sections above, and why. Everythi
 - **Title -> Start** fades to the dais (no camera flight yet); the mirror's [E] fades to it the same way.
 - **Pause > Quit** reads "Quit to the title" (the title's own Quit exits the program), so neither is ambiguous in
   any language.
-- **Music**: the theme is `title.theme` = art/audio/music/menu.ogg until Guy picks the Ordan theme (one tuning value).
-  It carries on into the academy, fades out into a duel and back on return.
+- **Music** uses the Ordan recording `theme_own` through the shared score loader. It carries on into the academy,
+  fades out into a duel and rejoins its looping section on return.
 - **The wire**: `NetMsg.LOOK` is added to the contract (to be confirmed by the lead), with `LookNet.pack / unpack`
   (cleaned by `LookData.clean`) and `LookNet.send_mine` on Apply. The host (net.gd) takes a look only from a guest in
   the room, cleans it, keeps it with him (`peers[id].look`) and passes it on to the others with whose it is (`f`);

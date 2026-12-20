@@ -62,6 +62,10 @@ static func open(parent: Node, headless_: bool) -> Courtyard:
 	c.build(headless_)
 	c.spawn_duelists()
 	c.play()
+	if not headless_:
+		var music := OrdanScore.attach(c, "courtyard", c.wizards, c.columns + c.low_walls)
+		music.begin()
+		c.rules.round_over.connect(func(winner: int, _loser: int, _cause: String) -> void: music.finish(winner, false))
 	return c
 
 

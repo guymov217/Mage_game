@@ -79,6 +79,8 @@ static func open(parent: Node, headless_: bool) -> GreatLibrary:
 	g.build(headless_)
 	g.spawn_duelists()
 	g.play()
+	if not headless_:
+		OrdanScore.attach(g, "library", g.wizards, g.cover).begin()
 	return g
 
 

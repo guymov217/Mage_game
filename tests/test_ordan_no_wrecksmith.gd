@@ -47,6 +47,7 @@ func test_the_default_scene_builds_nothing_of_wrecksmith() -> void:
 			bad.append(n.name)
 	t.check(bad.is_empty(), "no Arena, Match, Hud, menu, beast or crowd in the tree (%s)" % [bad])
 	t.check(Sfx._ambience == null, "no crowd murmur")
+	t.check(Sfx.music == null and nodes.all(func(n): return not n is Music), "no old soundtrack or procedural player")
 	t.check(c.wizards.size() == 2 and c.wizards.all(func(w): return String(w.f.get_meta("physique", "")) == "human"), "the wizards are drawn in the detailed look, never the classic or strong blocks")
 	t.check(c.wizards.all(func(w): return String(w.f.build_pref) == WizardLook.build_of(w)), "in the build WizardLook picks, not a gladiator's (hero, brute)")
 	c.queue_free()

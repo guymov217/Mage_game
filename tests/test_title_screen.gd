@@ -47,6 +47,18 @@ func _session(boot: String) -> AcademySession:
 	return AcademySession.start(self, true, boot)
 
 
+func _check_theme(s: AcademySession, returning := false) -> void:
+	if not t.check(is_instance_valid(s.theme), "the academy has a theme on " + s.boot):
+		return
+	var song := s.theme.stream as AudioStreamOggVorbis
+	if not t.check(song != null, "the main theme was imported"):
+		return
+	t.eq(s.theme.bus, &"Music", "the theme respects the Music bus")
+	t.eq(song.get_meta("ordan_piece", ""), "theme_own", "the main theme is Ordan's own recording")
+	t.check(song.loop and is_equal_approx(song.loop_offset, 118.4), "loop from bar 38")
+	t.check(is_equal_approx(s.theme.entry_s, song.loop_offset if returning else 0.0), "start at the intro or rejoin at the loop")
+
+
 func _done(s: Node) -> void:
 	Loc.apply("en")
 	s.queue_free()
@@ -86,6 +98,8 @@ func test_the_first_run_goes_language_title_maker_court() -> void:
 	var s := _session("boot")
 	await _steps(5)
 	t.eq(s.state, "language", "language first")
+	_check_theme(s)
+	var theme := s.theme
 	# Keyboard: to Deutsch (the 7th name: one row down, two to the right in the 4-wide grid... from English).
 	s.title._set_lang_focus(0, false)
 	await _key(KEY_DOWN)
@@ -102,6 +116,7 @@ func test_the_first_run_goes_language_title_maker_court() -> void:
 	t.eq(((s.title.items[0][1] as Control).get_child(0) as Label).text, Loc.t("Start"), "in German (%s)" % Loc.t("Start"))
 	await _key(KEY_ENTER)
 	t.check(await _until(func() -> bool: return s.state == "maker"), "Start opens the maker")
+	t.check(s.theme == theme, "language, title and maker share one theme player")
 	t.check(s.maker != null and s.maker.first_run, "the first-run maker")
 	t.check(s.maker != null and s.maker.button_ids().has("done") and not s.maker.button_ids().has("cancel"), "Done only, no Cancel")
 	var hub := s.scene as AcademyHub
@@ -112,6 +127,7 @@ func test_the_first_run_goes_language_title_maker_court() -> void:
 	s.maker.set_key("hat", "crooked")
 	await _key(KEY_ENTER, true)
 	t.check(await _until(func() -> bool: return s.state == "hub" and not s._busy), "Done: into the academy")
+	t.check(s.theme == theme, "Done keeps the same theme player")
 	t.check(not AcademySession.is_first_run(), "the look is written")
 	t.eq(String(AcademySession.saved_look().robe), "wine", "the robe he chose is saved")
 	t.eq(str(Save.get_value("hub_place", "")), "court", "he arrives in the court")
@@ -173,6 +189,8 @@ func test_pause_quit_returns_to_the_title() -> void:
 	var s := _session("hub")
 	await _steps(30)
 	t.eq(s.state, "hub", "--hub: straight into the academy")
+	_check_theme(s)
+	var theme := s.theme
 	var hub := s.scene as AcademyHub
 	t.check(hub.wizard != null, "his wizard")
 	s.open_pause()
@@ -183,18 +201,21 @@ func test_pause_quit_returns_to_the_title() -> void:
 	s._on_pause("quit")
 	t.check(await _until(func() -> bool: return s.state == "title"), "Quit in the hub: the title at once")
 	t.check(s.scene == hub, "the same live academy behind it (no reload)")
+	t.check(s.theme == theme, "leaving the academy for the title keeps the theme")
 	t.check(hub.wizard == null, "his wizard gone from it")
 	await _key(KEY_ENTER)
 	t.check(await _until(func() -> bool: return s.state == "hub" and not s._busy), "Continue: back in")
 	# From a duel: it asks first, and counts as a loss.
 	s._to_duel("duel")
 	t.check(await _until(func() -> bool: return s.state == "duel" and not s._busy), "into a duel")
+	t.check(s.theme == null and not is_instance_valid(theme), "the academy theme is gone before battle")
 	s.open_pause()
 	s._on_pause("quit")
 	t.eq(s.ui.menu, "quit_duel", "Quit in a duel asks first")
 	s._on_pause("quit_yes")
 	t.check(await _until(func() -> bool: return s.state == "title" and not s._busy), "then the title, the academy rebuilt behind it")
 	t.check(s.scene is AcademyHub, "the academy behind the title")
+	_check_theme(s, true)
 	await _done(s)
 
 
@@ -222,6 +243,7 @@ func test_the_menu_and_the_maker_fit_in_every_language() -> void:
 	var s := _session("maker")
 	await _steps(5)
 	t.eq(s.state, "maker", "--maker opens the maker")
+	_check_theme(s)
 	var m := s.maker
 	var wide: Array = []
 	for l: Array in Loc.LANGS:

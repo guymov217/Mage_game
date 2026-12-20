@@ -235,7 +235,10 @@ func test_a_blow_draws_a_held_back_pain_and_death_a_last_breath() -> void:
 ## The same scene twice, sound off and on (and off again): a walk, a cast drawn through the input, a column struck down.
 func _scene(sound_on: bool) -> Dictionary:
 	SoundDirector.enabled = sound_on
+	# Detach the previous scenario before releasing its last reference (runner.gd).
+	var previous_world := get_tree().root.world_3d
 	get_tree().root.world_3d = World3D.new()
+	previous_world = null
 	seed(4242)
 	var c := _court()
 	SoundDirector.enabled = true

@@ -16,7 +16,6 @@ extends Node3D
 ## from the hit by tier (0.5 deg rock and stagger, 1.0 knockdown, 1.5 throw, at most 2 in all) and trauma on his own camera.
 ## Without it the film runs the same, with no stop and no kick (as online: the push alone sells the hit).
 
-const PANE := Vector2i(960, 540)
 const LINE_X := 6.0
 const CASTER := Vector3(6.0, 0.0, -7.0)
 const VICTIM_Z := -4.6
@@ -52,6 +51,10 @@ func _ready() -> void:
 		add_child(fx)
 	caster = Wizard.spawn(court, CASTER, Vector3(LINE_X, 0, 10), Color.hex(Tuning.i("look.robe_a_hex") << 8 | 0xff), 0, "fire", "Caster", "adept")
 	_panes()
+	if not court.headless:
+		var score := OrdanScore.attach(court, "courtyard", [caster], court.columns + court.low_walls)
+		court.knock.pushed.connect(score.exchange.unbind(2), CONNECT_ONE_SHOT)
+		score.begin()
 	_feel()
 	court.knock.pushed.connect(_on_pushed)
 	court.knock.impact.connect(func(f: Fighter, what: Object, J: float) -> void:
@@ -112,7 +115,24 @@ func _rig() -> void:
 		_cam_look = look
 		_cam_set = true
 	var k := 1.0 - exp(-(1.0 / 30.0) * 6.0)
-	_cam_p = _cam_p.lerp(want, k)
+	# During a throw the head can overtake an eased camera in a single
+	# frame. Ease the retreat only while the camera stays behind the
+	# shoulder. Recheck the eased path so it cannot cut a corner.
+	var eye := _cam_p.lerp(want, k)
+	if (eye - h).dot(-way) < CAM_CLEAR_M * 3.0:
+		eye = want
+	var pivot := h + Vector3.UP * 0.1
+	q.motion = eye - pivot
+	hit = space.cast_motion(q)
+	if hit.size() == 2:
+		eye = pivot.lerp(eye, hit[0])
+	if eye.distance_to(h) < CAM_CLEAR_M * 3.0:
+		q.motion = Vector3.UP * 1.3
+		hit = space.cast_motion(q)
+		var lifted := pivot + q.motion * (hit[0] if hit.size() == 2 else 1.0)
+		if lifted.distance_to(h) > eye.distance_to(h):
+			eye = lifted
+	_cam_p = eye
 	_cam_look = _cam_look.lerp(look, k)
 	c.position = _cam_p
 	c.look_at(_cam_look, Vector3.UP)
@@ -163,7 +183,7 @@ func _panes() -> void:
 	if which != 0:
 		lab.visible = false   # (the caption once, on the duel pane)
 	var tag := Label.new()
-	tag.position = Vector2(PANE.x - 230, PANE.y - 36)
+	tag.position = get_viewport().get_visible_rect().size - Vector2(230, 36)
 	tag.text = ["duel camera (caster)", "side camera", "victim's own camera", "overhead"][which]
 	tag.add_theme_font_size_override("font_size", 18)
 	tag.add_theme_color_override("font_outline_color", Color(0, 0, 0))
@@ -361,6 +381,10 @@ func _run() -> void:
 			continue
 		await (segs[i] as Callable).call()
 		await _clear()
+	set_process(false)
+	court.queue_free()
+	await get_tree().process_frame
+	await get_tree().process_frame
 	get_tree().quit(0)
 
 

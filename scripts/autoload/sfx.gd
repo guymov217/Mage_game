@@ -16,6 +16,8 @@ var _last_take := {}        # voice key -> the take heard last, never played twi
 var _ambience: AudioStreamPlayer = null
 var _crowd_want := 0.3
 var _duck := 0.0
+# Legacy matches guard their soundtrack calls with this nullable field.
+# Leave it empty in every mode, including windowed play and movie capture.
 var music: Music = null
 ## The Hand of Jupiter's hum, a loop (JupiterFx plays it from the held man while the grip lasts).
 func hum_stream() -> AudioStream:
@@ -29,8 +31,6 @@ func _ready() -> void:
 	if DisplayServer.get_name() == "headless":
 		return
 	_buses()
-	music = Music.new()
-	add_child(music)
 	_ui_player = AudioStreamPlayer.new()
 	_ui_player.bus = "SFX"
 	add_child(_ui_player)

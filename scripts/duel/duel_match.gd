@@ -48,8 +48,7 @@ var bowed: Array = [false, false]
 var inputs: Array = [null, null]   ## CasterInput per slot
 var casters: Array = [null, null]  ## Caster per slot
 var cams: Array = [null, null]     ## MagisterCam per slot (the replay films the loser's)
-var _music: Music
-var _prior_music := ""
+var _music: OrdanScore
 var bot: DuelBot
 var replay: DuelReplay
 var rounds: Array = []             ## every round_ended info
@@ -81,8 +80,6 @@ func _enter_tree() -> void:
 
 
 func _exit_tree() -> void:
-	if is_instance_valid(_music):
-		_music.set_state(_prior_music)
 	if current == self:
 		current = null
 		DuelWard.remove_hooks()
@@ -219,12 +216,7 @@ func _next_round() -> void:
 			ci.holds["bow"] = true
 			ci.walk_mods["bow"] = 0.0
 	if not headless():
-		var sfx := get_node_or_null("/root/Sfx")
-		if sfx != null and sfx.get("music") is Music:
-			if _music == null:
-				_music = sfx.get("music")
-				_prior_music = _music.state
-			_music.set_state("fight")
+		_music = OrdanScore.attach(c, "courtyard", c.wizards, c.columns + c.low_walls)
 	_set_phase("bow")
 	for k in Tuning.i("duel.bells"):
 		_world("duel_bell", k * Tuning.f("duel.bell_gap_s"))
@@ -281,6 +273,8 @@ func _physics_process(dt: float) -> void:
 				_fight()
 		"fight", "final_test":
 			clock += dt
+			if _music != null:
+				_music.advance(clock)
 			if replay != null:
 				replay.record(clock)
 			if phase == "fight" and clock >= final_test_at_s() - 1e-6:
@@ -316,6 +310,8 @@ func _fight() -> void:
 			ci.holds.erase("bow")
 			ci.walk_mods.erase("bow")
 	clock = 0.0
+	if _music != null:
+		_music.begin(final_test_at_s())
 	_set_phase("fight")
 
 
@@ -347,6 +343,11 @@ func _stop_casting() -> void:
 			cs.drop_charge("dropped")
 
 
+func fade_music(seconds: float) -> void:
+	if is_instance_valid(_music):
+		_music.leave(seconds)
+
+
 ## Leaving an offline match loses it outright, even between rounds. Keep the score of rounds actually played.
 func forfeit(slot: int) -> void:
 	if networked or decided or slot not in [0, 1]:
@@ -360,6 +361,8 @@ func forfeit(slot: int) -> void:
 		if fs != null:
 			fs.base_time_scale = 1.0
 	last = {"round": round_i, "winner_slot": winner, "loser_slot": slot, "cause": "forfeit", "score": score.duplicate()}
+	if is_instance_valid(_music):
+		_music.finish(winner, false)
 	_log("forfeit", {"slot": slot})
 	_end_match()
 
@@ -380,6 +383,8 @@ func _on_round_over(winner_slot: int, loser_slot: int, cause: String) -> void:
 	var r := match_result(score, round_i, rounds_to_win(), max_rounds())
 	decided = r != -2
 	winner = r
+	if _music != null:
+		_music.finish(winner_slot, cause in ["time", "draw"])
 	_set_phase("over")
 	_log("round_over", {"winner": winner_slot, "loser": loser_slot, "cause": cause, "voxels_lost": info.voxels_lost})
 	_slowmo = true
@@ -437,9 +442,6 @@ func _world(what: String, delay_s := 0.0) -> void:
 		var at: Vector3 = (court.spawns[0] as Marker3D).position.lerp((court.spawns[1] as Marker3D).position, 0.5)
 		d.cues.schedule(what, d.frame + int(round(delay_s * d.feel.fps)), at, round_seed(int(opts.get("seed", 0)), round_i) + events.size())
 	match what:
-		"music_final_test":
-			if is_instance_valid(_music):
-				_music.set_state("boss")
 		"academy_ward_flare":
 			if court.ward != null:
 				court.ward.flare()

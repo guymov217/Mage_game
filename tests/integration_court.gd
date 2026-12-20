@@ -59,6 +59,8 @@ func _ready() -> void:
 	add_child(key)
 	caster = Wizard.spawn(court, C, V, Color.hex(Tuning.i("look.robe_a_hex") << 8 | 0xff), 0, "earth", "Caster", "adept")
 	_spawn_foe()
+	if not headless:
+		OrdanScore.attach(court, "courtyard", [caster, foe], court.columns + court.low_walls).begin()
 	d.feel.attach_camera(cam)
 	var cl := CanvasLayer.new()
 	add_child(cl)

@@ -97,6 +97,9 @@ func open_hub(arrive: String) -> void:
 
 
 func _wire_hub(hub: AcademyHub) -> void:
+	# This is also the entry point for --hub and --maker, which skip the title.
+	if not is_instance_valid(theme):
+		theme = ThemePlayer.make(self, state == "duel")
 	hub.process_mode = Node.PROCESS_MODE_PAUSABLE
 	hub.ui = ui
 	hub.duel_requested.connect(_to_duel)
@@ -128,8 +131,6 @@ func open_title(language_first: bool) -> void:
 	hub.leave_queue()
 	ui.show_prompt("")
 	ui.show_card("", "")
-	if theme == null or not is_instance_valid(theme):
-		theme = ThemePlayer.make(self)
 	title = TitleScreen.make(self, hub, first_run, language_first)
 	title.chosen.connect(_on_title)
 	title.language_chosen.connect(_on_language)
@@ -362,9 +363,11 @@ func _to_duel(mode: String) -> void:
 	_busy = true
 	duel_mode = mode
 	Sfx.ui("whoosh", 0.4)
-	if theme != null and is_instance_valid(theme):
-		theme.fade(false, Tuning.f("hub.fade_s"))
+	theme.fade_out(Tuning.f("hub.fade_s"))
 	await ui.fade_to(1.0, Tuning.f("hub.fade_s")).finished
+	theme.stop()
+	theme.queue_free()
+	theme = null
 	_drop_scene()
 	var duel := DuelMatch.start(self, {"mode": "bot", "foe": "bot", "bot_tier": Tuning.i("bot.default_tier"),
 		"headless": headless, "seed": int(Save.get_value("duel_matches_played", 0)) + 1})
@@ -396,8 +399,6 @@ func back_to_academy() -> void:
 	ui.close_pause()
 	await _leave_duel()
 	open_hub("dais_" + duel_mode if duel_mode != "" else "court")
-	if theme != null and is_instance_valid(theme):
-		theme.fade(true, Tuning.f("hub.fade_s"))
 	ui.fade_to(0.0, Tuning.f("hub.fade_s"))
 	_busy = false
 
@@ -405,8 +406,10 @@ func back_to_academy() -> void:
 ## Leaving mid-match is a loss. The pause may have frozen hitstop at its lowest time scale, so fade in real time.
 func _leave_duel() -> void:
 	var duel := scene as DuelMatch
-	if duel != null and not duel.decided:
-		duel.forfeit(0)
+	if duel != null:
+		if not duel.decided:
+			duel.forfeit(0)
+		duel.fade_music(Tuning.f("hub.fade_s"))
 	await ui.fade_to(1.0, Tuning.f("hub.fade_s")).set_ignore_time_scale(true).finished
 
 
@@ -554,6 +557,4 @@ func quit_to_title() -> void:
 		ui.fade_to(0.0, Tuning.f("hub.fade_s"))
 	first_run = is_first_run()
 	open_title(false)
-	if theme != null and is_instance_valid(theme) and not theme.playing:
-		theme.fade(true, Tuning.f("title.theme_fade_s"))
 	_busy = false

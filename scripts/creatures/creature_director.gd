@@ -36,6 +36,7 @@ var squeezing := false
 var _toss := false
 var _view
 var _audio
+var _score: OrdanScore
 var _effects := {}
 var _pending: Array[CastEvent] = []
 var _next_id := 1
@@ -90,6 +91,9 @@ static func open(parent: Node, index: int, headless: bool, mixed_chapter := fals
 	d.caster = c.casting
 	d.caster.symbols = GlyphBank.launch_symbols() + GlyphBank.academy_symbols()
 	c.add_child(d)
+	if not headless:
+		d._score = OrdanScore.attach(c, "courtyard", c.wizards, c.columns)
+		d._score.begin()
 	d._begin(start)
 	return d
 
@@ -206,6 +210,8 @@ func defeat(a: Creature, reward: bool = true) -> void:
 func _finish(won: bool) -> void:
 	finished = true
 	victory = won
+	if _score != null:
+		_score.finish(0 if won else 1, false)
 	release_grip()
 	guard_button = 0
 	cancel()

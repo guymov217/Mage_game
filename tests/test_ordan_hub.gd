@@ -241,6 +241,7 @@ func test_session_walks_into_a_bot_match_and_back_to_the_same_dais() -> void:
 		m.wizard(1).f.die("decap")
 	t.check(await DuelKit.wait_phase(self, m, "match_over", 240), "the HUD gets the verdict before leaving")
 	t.check(await _until(s, "hub"), "a completed duel returns to the academy")
+	t.check(is_instance_valid(s.theme) and is_equal_approx(s.theme.entry_s, 118.4), "rejoin the academy theme at its loop")
 	t.check(results == [[0, [2, 0]]] and DuelMatch.current == null, "one victory and no lingering match (%s)" % [results])
 	h = s.scene as AcademyHub
 	if h == null:
@@ -252,6 +253,7 @@ func test_session_walks_into_a_bot_match_and_back_to_the_same_dais() -> void:
 	if not t.check(await _until(s, "duel"), "an explicit [F] starts another duel"):
 		await _done(s)
 		return
+	t.check(s.theme == null, "the theme releases the Music bus on rematch")
 	m = s.scene as DuelMatch
 	m.match_ended.connect(func(w: int, sc: Array) -> void: results.append([w, sc]))
 	await _key(KEY_ESCAPE)
@@ -260,6 +262,7 @@ func test_session_walks_into_a_bot_match_and_back_to_the_same_dais() -> void:
 	s.ui.pause_action.emit("forfeit_yes")
 	t.check(m.decided and m.winner == 1 and m.last.cause == "forfeit", "the confirmed forfeit is a loss")
 	t.check(await _until(s, "hub") and not get_tree().paused and not s.ui.paused, "a forfeit returns to a live academy")
+	t.check(is_instance_valid(s.theme) and is_equal_approx(s.theme.entry_s, 118.4), "forfeit also resumes the theme at its loop")
 	t.check(results == [[0, [2, 0]], [1, [0, 0]]], "one result per match with no invented rounds (%s)" % [results])
 	await _done(s)
 
