@@ -355,7 +355,7 @@
   },
   "lodge.snap_fall_mps": {
    "value": 0.6,
-   "doc": "החלטות על פיזיקה והרס: חומר של קסם הוא מוצק (the broken-off rest of a snapped piece falls from him at this speed along its travel)",
+   "doc": "החלטות על פיזיקה והרס: חומר של קסם הוא מוצק (the broken-off rest of a snapped piece falls from him at this speed, back off him against its travel: it never drives on into him)",
    "impl": true
   },
   "lodge.voxel_check_steps": {
@@ -374,8 +374,8 @@
    "impl": true
   },
   "deflect.stop_max_mps": {
-   "value": 2.0,
-   "doc": "החלטות על פיזיקה והרס: חומר של קסם הוא מוצק (a piece that stops dead on a body or a wall keeps at most deflect.stop_share of its speed and never more than this (m/s): it drops at his feet, it is not thrown back across the yard)",
+   "value": 3.0,
+   "doc": "החלטות על פיזיקה והרס: חומר של קסם הוא מוצק (a piece that stops dead on a body or a wall keeps at most deflect.stop_share of its speed and never more than this (m/s): it drops at his feet, it is not thrown back across the yard) (raised from 2.0: a chunk comes back off him by its restitution, 0.2 to 0.35 of the blow, instead of sliding down his front)",
    "impl": true
   },
   "loose.lift_probe_m": {
@@ -394,13 +394,78 @@
    "impl": true
   },
   "draw.cool_keep": {
-   "value": 0.3,
-   "doc": "החלטות על פיזיקה והרס: חומר של קסם הוא מוצק (drawing: a piece that is all glow (an ice shard: every cube lit from within) has no plain matter to cool to; after draw.cool_s its cubes keep their own colours at this share of their glow, shaded by the scene: a lodged ice tip still reads as pale ice, never as a dark block)",
+   "value": 0.65,
+   "doc": "החלטות על פיזיקה והרס: חומר של קסם הוא מוצק (drawing: a piece that is all glow (an ice shard: every cube lit from within) has no plain matter to cool to; after draw.cool_s its cubes keep their own colours at this share of their glow, shaded by the scene: a lodged ice tip still reads as pale ice, never as a dark block) (raised from 0.3: ice lodged in him keeps its two tones and pale edges, never a dark ribbon)",
    "impl": true
   },
   "draw.cool_s": {
    "value": 0.5,
    "doc": "החלטות על פיזיקה והרס: חומר של קסם הוא מוצק (drawing: a piece's glowing cubes (a chunk's seam and core, a shard's glint) cool over this long after its first contact and are then plain matter of its own darkest colour: what lodges in him or lies at his feet reads as stone or ice, not as a spell still flying)",
+   "impl": true
+  },
+  "sweep.push_max_m": {
+   "value": 0.12,
+   "doc": "החלטות על פיזיקה והרס: חומר של קסם הוא מוצק (a push out never moves a piece further than this past twice its own reach: it is moved out of what it touches, never jumped across a body; when no way out is that near it is put off the contact and met again next step)",
+   "impl": true
+  },
+  "sweep.push_probe_m": {
+   "value": 0.05,
+   "doc": "החלטות על פיזיקה והרס: חומר של קסם הוא מוצק (a piece found overlapping something is moved back in from this far out along the contact's normal (plus twice its reach) until it touches: pushed out, never left inside)",
+   "impl": true
+  },
+  "loose.rest_check_steps": {
+   "value": 4,
+   "doc": "החלטות על פיזיקה והרס: חומר של קסם הוא מוצק (rubble at rest near a wizard asks every this many physics steps whether his body overlaps it (he stepped, fell or landed on it); if so it is put out of him and falls again)",
+   "impl": true
+  },
+  "loose.rest_check_m": {
+   "value": 1.6,
+   "doc": "החלטות על פיזיקה והרס: חומר של קסם הוא מוצק (rubble at rest this near a wizard's trunk is asked whether his body covers it)",
+   "impl": true
+  },
+  "lodge.flesh_m": {
+   "value": 0.035,
+   "doc": "החלטות על פיזיקה והרס: חומר של קסם הוא מוצק (a piece lodges only where a living voxel of the part is within this of its tip; where the part's collider reaches past what is drawn (an empty box corner) it stops and drops instead: nothing sticks in air)",
+   "impl": true
+  },
+  "sweep.ahead_m": {
+   "value": 2.5,
+   "doc": "החלטות על פיזיקה והרס: חומר של קסם הוא מוצק (a flying or loose piece this near a wizard's trunk also asks whether one of his parts moves into it during this step (a fall, a stagger, a knockdown): met now, never found inside him after)",
+   "impl": true
+  },
+  "sweep.ahead_speed_mps": {
+   "value": 8.0,
+   "doc": "החלטות על פיזיקה והרס: חומר של קסם הוא מוצק (the fastest a part is looked for at, for that question (a knocked-down wizard's parts fall at 2 to 6 m/s))",
+   "impl": true
+  },
+  "deflect.tumble_step_s": {
+   "value": 0.1,
+   "doc": "החלטות על פיזיקה והרס: חומר של קסם הוא מוצק (a blunt piece that comes off a body tumbles a 90 degree step this often until it lands (bible 2.2 earth: crisp steps, never a wobble))",
+   "impl": true
+  },
+  "lodge.proud_max_m": {
+   "value": {
+    "head": 0.05,
+    "neck": 0.04,
+    "hand": 0.06,
+    "foot": 0.07,
+    "forearm": 0.12,
+    "upper_arm": 0.14,
+    "shin": 0.14,
+    "thigh": 0.16,
+    "trunk": 0.18
+   },
+   "doc": "החלטות על פיזיקה והרס: חומר של קסם הוא מוצק (how much of a lodged piece may stand out of a part of each kind; past it the rest snaps off and falls: a shard in the face is a short stub, never a plank across it)",
+   "impl": true
+  },
+  "lodge.sink_min_share": {
+   "value": 0.3,
+   "doc": "החלטות על פיזיקה והרס: חומר של קסם הוא מוצק (a lodged piece is sunk at least this share of its length along its travel (and never past lodge.part_depth_share of the part): its tail stands out at the angle it came in, it never lies on the robe like a ribbon)",
+   "impl": true
+  },
+  "sweep.voxel_overlap_m": {
+   "value": 0.014,
+   "doc": "החלטות על פיזיקה והרס: חומר של קסם הוא מוצק (a flying or loose piece whose middle is this near a living voxel of a wizard's part overlaps him even where his collider does not reach (a wound's crater, whose half-emptied cells are no longer solid): it is met and put out of him)",
    "impl": true
   }
  },

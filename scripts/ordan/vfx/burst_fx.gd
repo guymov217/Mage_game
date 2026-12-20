@@ -567,7 +567,7 @@ static func _water(a: float, p: Dictionary, pl: Dictionary, seed_: int, pal: Vfx
 	# The sheet: a continuous mass of rows from its back edge to its leading edge (never past the break line), each row
 	# an arc across the cone; it sags under gravity (the further out, the longer it has fallen); its leading row is the
 	# white crest for the front and the hold. In the tail it tears: the pieces fall, lie flat and drain away.
-	var r_front := minf(fr, brk)
+	var r_front := minf(minf(fr, brk), float(p.get("sheet_max", INF)))
 	var r_back := maxf(v, r_front - float(W.sheet_k) * L)
 	if r_front > r_back:
 		var rows := int((r_front - r_back) / v)
@@ -593,6 +593,8 @@ static func _water(a: float, p: Dictionary, pl: Dictionary, seed_: int, pal: Vfx
 					out.append(VoxelShape.cube(p3, sz, foam, float(W.e_crest) * ek, 0.0))
 				else:
 					out.append(VoxelShape.cube(p3, sz, body if (j / 2) % 2 == 0 else deep, 0.0, 1.0, sheen))
+	if bool(p.get("solid", false)):
+		return out   # (solid water: past the sheet its drops are solid blobs that splash where they meet something)
 	# The drops: beyond the break line the sheet is drops on arcs that come down, each carrying foam or spray; where a
 	# drop lands it splashes a white-tipped crown that drains away.
 	if fr > brk:
@@ -832,8 +834,12 @@ static func shard_cubes(hv: int, v: float, len_k: float, glint: float, pal: VfxP
 ## seam line and core, as _earth draws it in flight (its first look; SolidDraw draws it as a solid piece).
 static func chunk_cubes(c: Dictionary, v: float, pal: VfxPalette) -> Array:
 	var E := dict("burst.earth")
+	var SE: Dictionary = (dict("burst.solid").earth as Dictionary)
 	var cols := [pal.color("earth", "body"), pal.color("earth", "accent"), pal.color("earth", "edge")]
-	var seam := pal.color("earth", "core")
+	# (a thrown stone is shaded stone from its release (bible: matter shaded, energy glows): its seams a thin line of the
+	# school's light colour at a low glow, no glowing core in it to shine through the gaps)
+	var seam := pal.color("earth", String(SE.get("seam_layer", "core")))
+	var seam_e := float(SE.get("seam_energy", E.seam_skid_energy))
 	var cells: Array = c.cells
 	var nx := int(cells[0])
 	var ny := int(cells[1])
@@ -854,10 +860,14 @@ static func chunk_cubes(c: Dictionary, v: float, pal: VfxPalette) -> Array:
 				r.randf()   # (the crumble order _earth draws here: the same stream)
 				var lp := Vector3(float(i) - float(nx - 1) * 0.5, float(j) - float(ny - 1) * 0.5, float(kk) - float(nz - 1) * 0.5) * v
 				if i == nx / 2 and (j == ny / 2 or kk == 0 or kk == nz - 1):
-					out.append(VoxelShape.cube(lp, v, seam, float(E.seam_skid_energy), 0.0))
+					out.append(VoxelShape.cube(lp, v * float(SE.get("seam_k", 1.0)), seam, seam_e, 0.0))
 				else:
-					out.append(VoxelShape.cube(lp + off, v * float(E.block_fill), cols[ci], 0.0, 1.0))
-	out.append(VoxelShape.cube(Vector3.ZERO, v * (float(mini(nx, mini(ny, nz))) - float(E.seam_inset)), seam, float(E.seam_skid_energy), 0.0))
+					out.append(VoxelShape.cube(lp + off, v * float(SE.get("block_fill", E.block_fill)), cols[ci], 0.0, 1.0))
+	if bool(SE.get("core", true)):
+		out.append(VoxelShape.cube(Vector3.ZERO, v * (float(mini(nx, mini(ny, nz))) - float(E.seam_inset)), seam, seam_e, 0.0))
+	else:
+		# (the inside is stone too: a dark block fills it, so the gaps show stone, not air)
+		out.append(VoxelShape.cube(Vector3.ZERO, v * (float(mini(nx, mini(ny, nz))) - 0.5), cols[2], 0.0, 1.0))
 	return out
 
 
@@ -879,9 +889,10 @@ static func grit_cubes(size_m: float, flake: bool, seed_: int, pal: VfxPalette) 
 			if i > 0 and i < n - 1:
 				out.append(VoxelShape.cube(Vector3(sv, 0.0, z), sv, cols[(i + 1) % 2], 0.0, 1.0))
 	else:
-		for i in mini(n, 3):
-			var o := Vector3(float(i % 2), float(i / 2), 0.0) * sv - Vector3.ONE * sv * (0.5 if mini(n, 3) > 1 else 0.0)
-			out.append(VoxelShape.cube(o, sv, cols[r.randi_range(0, 2)], 0.0, 1.0))
+		var k := clampi(n, int((dict("burst.solid").earth as Dictionary).get("pebble_min_cubes", 1)), 3)
+		for i in k:
+			var o := Vector3(float(i % 2), float(i / 2), 0.0) * sv - Vector3.ONE * sv * (0.5 if k > 1 else 0.0)
+			out.append(VoxelShape.cube(o, sv, cols[r.randi_range(0, 1)] if i > 0 else cols[1], 0.0, 1.0))
 	return out
 
 
@@ -1134,6 +1145,8 @@ func _release() -> void:
 	plan = make_plan(school, P, fx.id)
 	solid = solid_on()
 	P["solid"] = solid
+	if solid and school == "water":
+		P["sheet_max"] = _sheet_max()
 	fx._cue("release", tip)
 	_released = true
 	shape.transform = Transform3D(basis, tip)
@@ -1159,6 +1172,10 @@ func _release() -> void:
 		var li: Dictionary = VfxData.school(school, "light")
 		var bl := dict("burst.light")
 		var mult := float(((bl.per_school as Dictionary).get(school, bl) as Dictionary).get("mult", bl.mult))
+		if solid:
+			# (solid matter: the stones and shards are shaded matter; the cone's light is a low seam glow that never paints a
+			# fiery flash on the body it reaches)
+			mult *= float((dict("burst.solid").get("light_k", {}) as Dictionary).get(school, 1.0))
 		if float(li.energy) > 0.0:
 			light = fx.director.lights.request("impact", fx.pal.color(school, "light"), float(li.energy) * fx.light_k * mult, float(li.range), tip,
 				{"flicker_hz": float(li.flicker_hz), "flicker_amp": float(li.flicker_amp)})
@@ -1318,18 +1335,26 @@ func _spawn_pieces() -> void:
 	match school:
 		"earth":
 			var E := dict("burst.earth")
-			var cv := vox(int(_per_size(E.chunk_vox, P)))
+			var G: Dictionary = S.earth
+			# (finer stones than the drawn plan's blocks (burst.solid.earth.chunk_vox_step): a thrown chunk reads as a rough
+			# stone, never a slab of four big cubes; each flies on its own: its own start along the throw, a turn off the plan's
+			# line, its own speed and its own tumble axis, so they never travel as one grid)
+			var cv := vox(maxi(0, int(_per_size(E.chunk_vox, P)) - int(G.get("chunk_vox_step", 0))))
 			var g := -float(E.gravity)
+			var rc := _rng(fx.id, "chunks")
 			for c: Dictionary in plan.chunks:
-				var d := dir(float(c.th), 0.0)
+				var d := dir(float(c.th) + deg_to_rad(rc.randf_range(-1.0, 1.0) * float(G.get("chunk_yaw_deg", 0.0))), 0.0)
 				var across := Vector3(-d.z, 0.0, d.x).normalized()
 				var cells: Array = c.cells
 				var size := float(maxi(int(cells[0]), maxi(int(cells[1]), int(cells[2])))) * cv
+				var vk := _rr(rc, G.get("chunk_speed_k", [1.0, 1.0]))
+				var aj: Array = G.chunk_axis_jitter
+				var axis := (across * float(c.spin) + d * rc.randf_range(-float(aj[0]), float(aj[0])) + Vector3.UP * rc.randf_range(-float(aj[1]), float(aj[1]))).normalized()
 				specs.append({"mat": "stone_chunk", "size_m": size, "w": pow(size, 2.0) * size, "leading": "flat",
-					"pos": tip, "vel": basis * (d * float(c.vx) + Vector3.UP * float(c.vy)), "basis": basis, "g": g,
-					"skid_v": float(c.sh), "skid_a": float(c.mu), "spin_axis": basis * across * float(c.spin),
-					"spin_every": float(E.rot_step_frames) / FPS, "cubes": chunk_cubes(c, cv, fx.pal)})
-			var G: Dictionary = S.earth
+					"pos": tip + basis * (d * rc.randf_range(0.0, float(G.get("chunk_stagger_m", 0.0))) + Vector3.UP * rc.randf_range(-1.0, 1.0) * float(G.get("chunk_dy_m", 0.0))),
+					"vel": basis * (d * float(c.vx) * vk + Vector3.UP * float(c.vy) * _rr(rc, G.chunk_vy_k)), "basis": basis * Basis(Vector3.UP, rc.randf_range(-1.0, 1.0) * float(G.chunk_turn_rad)), "g": g,
+					"skid_v": float(c.sh), "skid_a": float(c.mu), "spin_axis": basis * axis,
+					"spin_every": float(E.rot_step_frames) / FPS * _rr(rc, G.chunk_spin_k), "cubes": chunk_cubes(c, cv, fx.pal)})
 			var r := _rng(fx.id, "grit")
 			for kind: String in ["pebble", "flake"]:
 				for i in int(_per_size(G[kind + "s"], P)):
@@ -1345,15 +1370,19 @@ func _spawn_pieces() -> void:
 						"g": float(G.g), "cubes": grit_cubes(size, kind == "flake", r.randi(), fx.pal)})
 		"ice":
 			var I := dict("burst.ice")
-			var sv := vox(int(_per_size(I.shard_vox, P)))
+			var SI: Dictionary = S.get("ice", {})
+			# (solid shards are drawn in finer voxels and shorter than the plan's (burst.solid.ice): a spike of 0.15 to 0.3 m,
+			# never a half-metre plank across his chest)
+			var sv := vox(maxi(0, int(_per_size(I.shard_vox, P)) - int(SI.get("vox_step", 0))))
 			var hv := int(_per_size(I.half_vox, P))
+			var lk := float(SI.get("len_k", 1.0))
 			for sh: Dictionary in plan.shards:
 				var d := dir(float(sh.th), float(sh.ph))
-				var length := 2.0 * float(hv) * sv * float(I.aspect) * float(sh.len_k)
+				var length := 2.0 * float(hv) * sv * float(I.aspect) * float(sh.len_k) * lk
 				var v0 := 2.0 * float(sh.D) / T
 				specs.append({"mat": "ice_shard", "size_m": length, "thick_m": float(hv) * sv, "w": length * pow(2.0 * float(hv) * sv, 2.0), "leading": "point",
 					"pos": tip, "vel": basis * d * v0, "basis": basis * SpellFx._basis_fwd(d), "drag": v0 / float(sh.D),
-					"g_after": float(sh.drop) / FPS, "g": -float(I.gravity), "cubes": shard_cubes(hv, sv, float(sh.len_k), 0.0, fx.pal)})
+					"g_after": float(sh.drop) / FPS, "g": -float(I.gravity), "cubes": shard_cubes(hv, sv, float(sh.len_k) * lk, 0.0, fx.pal)})
 		"water":
 			var W := dict("burst.water")
 			var B: Dictionary = S.water
@@ -1382,6 +1411,10 @@ func _spawn_pieces() -> void:
 	if cw is Fighter:
 		caster = cw
 	for o: Dictionary in specs:
+		if String(o.mat) != "stone_chunk":
+			o["vel"] = _true_aim(o.pos, o.vel, caster)
+			if o.has("basis") and String(o.mat) == "ice_shard":
+				o["basis"] = SpellFx._basis_fwd(o.vel)
 		o["mass_kg"] = float(o.kg) if o.has("kg") else left * float(o.w) / maxf(wsum, 1e-6)
 		o["school"] = school
 		o["form"] = "burst"
@@ -1390,6 +1423,38 @@ func _spawn_pieces() -> void:
 		o["owner_id"] = fx.id
 		o["on_contact"] = _on_piece
 		pieces.append(sp.spawn(o))
+
+
+## A piece that would pass a wizard by a hair (burst.solid.near_miss: closer to his middle line than near_m, but not
+## within hit_m of it) is turned onto him: from where the caster stands a stone that brushes past his silhouette reads as
+## going through him, so it either strikes him or clearly misses. The rest keep their line.
+func _true_aim(at: Vector3, vel: Vector3, caster: Fighter) -> Vector3:
+	var NM: Dictionary = dict("burst.solid").get("near_miss", {})
+	if NM.is_empty() or vel.length() < float(NM.min_mps):
+		return vel
+	var d := vel.normalized()
+	for f: Fighter in SolidPieces.fighters():
+		if f == caster or f.torso == null or not is_instance_valid(f.torso):
+			continue
+		var c := f.torso.global_position
+		var top := f.head.global_position.y + float(NM.top_m) if f.head != null and is_instance_valid(f.head) else c.y + float(NM.mid_top_m)
+		# (his middle line, a vertical segment from the floor to the top of his head)
+		var a := Vector3(c.x, fx.director.floor_y + float(NM.floor_m), c.z)
+		var b := Vector3(c.x, top, c.z)
+		var along := (Vector3(c.x, at.y, c.z) - at).dot(d)
+		if along <= 0.0:
+			continue
+		var q := at + d * along
+		var y := clampf(q.y, a.y, b.y)
+		var axis_pt := Vector3(c.x, y, c.z)
+		var miss := Vector3(q.x - axis_pt.x, 0.0, q.z - axis_pt.z).length()
+		if q.y < a.y or q.y > b.y + float(NM.hit_m):
+			continue
+		if miss > float(NM.hit_m) and miss < float(NM.near_m):
+			var side := Vector3(q.x - axis_pt.x, 0.0, q.z - axis_pt.z).normalized()
+			var aim := axis_pt + side * float(NM.hit_m) * 0.5
+			return (aim - at).normalized() * vel.length()
+	return vel
 
 
 ## A piece of this cast met something: the first piece on a body is the cone's impact (its beat, the hitstop by the cone's
@@ -1401,6 +1466,8 @@ func _on_piece(p: SolidPieces.Piece, info: Dictionary) -> void:
 	var at: Vector3 = info.at
 	var n: Vector3 = info.normal
 	var m := fx.mult
+	if String(info.kind) == "splash":
+		_splash_fx(p, info)
 	if bool(info.body) and bool(info.first):
 		var H := dict("burst.hit")
 		if hits == 0:
@@ -1428,6 +1495,56 @@ func _on_piece(p: SolidPieces.Piece, info: Dictionary) -> void:
 		var sub := (value("burst.recipe." + school) as Array).size() + _lands
 		for raw: Dictionary in value("burst.recipe." + kind):
 			fx._spawn_spec(FxRecipes.to_spec(raw, m, fx.pal, school, fx.desat), "burst_" + kind, at, Vector3.UP, "", sub)
+
+
+## Solid water: the drawn sheet stops burst.solid.water.sheet_gap_m short of the first wizard in the cone (past that
+## the water is the solid blobs, which break on him into drops), so no rigid sheet ever floats at his chest.
+func _sheet_max() -> float:
+	var B: Dictionary = (dict("burst.solid").water as Dictionary)
+	var inv := basis.inverse()
+	var best := INF
+	for f: Fighter in SolidPieces.fighters():
+		var cw: Variant = fx.get_meta("caster_fighter") if fx.has_meta("caster_fighter") else null
+		if f == cw or f.torso == null or not is_instance_valid(f.torso):
+			continue
+		var q := inv * (f.torso.global_position - tip)
+		var along := -q.z
+		if along > 0.0 and absf(atan2(q.x, along)) < float(P.half) + float(B.sheet_side_rad):
+			best = minf(best, along - float(B.sheet_gap_m))
+	return maxf(best, float(P.v) * 2.0) if best < INF else INF
+
+
+## A water blob broke on what it met: it never passes, it bursts into drops thrown out along the surface it struck
+## (burst.solid.water.spray: the school's body recipe, a share of it per blob, its seed the blob's own), and on a body the
+## robe goes dark and glossy round the contact (the wound overlay's wet mode, once per part) and drips run off the part
+## for a while (water's tail recipe riding the part, burst.solid.water.drip_s).
+var _wet_parts := {}
+
+
+func _splash_fx(p: SolidPieces.Piece, info: Dictionary) -> void:
+	var B: Dictionary = (dict("burst.solid").water as Dictionary)
+	var at: Vector3 = info.at
+	var n: Vector3 = info.normal
+	var body := bool(info.body)
+	var k := float(B.spray_body_k if body else B.spray_floor_k) * fx.mult
+	var sub := 4000 + p.id
+	for sp: Dictionary in FxRecipes.specs("water.body", k, fx.pal, "water", fx.desat):
+		var e := fx._spawn_spec(sp, "burst_splash", at + n * float(B.spray_off_m), (n + Vector3.UP * float(B.spray_up_k)).normalized(), "", sub)
+		sub += 1
+		if e != null and body:
+			fx.ride(e, info.part)
+	if not body:
+		return
+	var part: VoxelPart = info.part
+	if part == null or not is_instance_valid(part) or _wet_parts.has(part.get_instance_id()):
+		return
+	_wet_parts[part.get_instance_id()] = true
+	fx.director.body_hit(fx, part, at, n)
+	for sp: Dictionary in FxRecipes.specs("water.tail", float(B.drip_k) * fx.mult, fx.pal, "water", fx.desat):
+		sp["emit_s"] = float(B.drip_s)
+		var e := fx._spawn_spec(sp, "burst_drip", at - n * float(B.drip_off_m), Vector3.DOWN, "", 5000 + p.id)
+		if e != null:
+			fx.ride(e, part)
 
 
 ## The cone's drawn matter (the water sheet, its drops and crowns) ends at the first body in its way: nothing drawn goes on

@@ -55,11 +55,38 @@ func _init(low_graphics_ := false) -> void:
 
 func _enter_tree() -> void:
 	current = self
+	HitChips.dust_hook = chip_dust
 
 
 func _exit_tree() -> void:
 	if current == self:
 		current = null
+	if HitChips.dust_hook.is_valid() and HitChips.dust_hook.get_object() == self:
+		HitChips.dust_hook = Callable()
+
+
+var dusts: Array = []                # VoxelEmitter: wounds' impact dust (chip_dust)
+var _dust_n := 0
+
+
+## A wound's impact dust (HitChips, every hit that takes voxels) in crisp shaded voxels (data vfx.chip_dust, bible: dust is
+## L-size matter cubes, never a soft blob): a few cubes in the dust's tint (its school's accent over grey, Guy's
+## glowing-dust decision) puffed off the wound along `normal`, settling and shrinking away.
+func chip_dust(at: Vector3, normal: Vector3, n: int, tint: Color, _school: String) -> void:
+	var raw: Dictionary = VfxData.dict("vfx.chip_dust").duplicate(true)
+	var c := Color(tint.r, tint.g, tint.b)
+	raw["colors"] = ["#" + c.to_html(false), "#" + c.darkened(float(raw.get("dark_k", 0.25))).to_html(false)]
+	raw.erase("dark_k")
+	var k := float(raw.get("per_grain", 0.5))
+	raw.erase("per_grain")
+	var sp := FxRecipes.to_spec(raw, 1.0, palette, "")
+	sp["amount"] = clampi(int(round(float(n) * k)), 1, int(raw.get("amount", 8)))
+	var e := VoxelEmitter.make(FxRecipes.emitter_spec(sp), VfxSeed.of(0x5d057, "dust", _dust_n), 0.5 if low_graphics else 1.0)
+	_dust_n += 1
+	e.transform = Transform3D(SpellFx._basis_fwd(normal), at)
+	add_child(e)
+	e.fire()
+	dusts.append(e)
 
 
 ## A new spell effect. opts (all optional but school/form): school, form (bolt, burst, beam, wall, rune), size (0..2),
@@ -131,6 +158,18 @@ func step(dt: float) -> void:
 			overlays.remove_at(j)
 			continue
 		j += 1
+	var di := 0
+	while di < dusts.size():
+		var de: VoxelEmitter = dusts[di]
+		if not is_instance_valid(de):
+			dusts.remove_at(di)
+			continue
+		de.step(0.0 if hold else dt, hold)
+		if de.finished():
+			de.queue_free()
+			dusts.remove_at(di)
+			continue
+		di += 1
 	lights.tick(dt, hold)
 	decals.tick(dt)
 	cues.tick(frame)
