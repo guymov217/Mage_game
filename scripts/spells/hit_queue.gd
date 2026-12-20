@@ -10,7 +10,7 @@ signal landed(ev: HitEvent, f: Fighter, part: VoxelPart, res: Dictionary)
 
 static var current: HitQueue = null
 
-var _q: Array = []          # {ev, f, part, J, face, d, seq, fo, sever}
+var _q: Array = []          # {ev, f, part, J, face, d, seq, fo, sever, pJ (the point events' own J: Knockback.point_J)}
 var _seq := 0
 var _order := {}            # fighter instance id -> the order it was first struck in
 var landed_n := 0           # blows landed in all (tests)
@@ -44,15 +44,39 @@ func size() -> int:
 
 
 ## A blow of `J` N s (< 0: ev.momentum()) from `ev` on `part` of `f`, at `face` (an area hit's point on the part; else ev.point).
-func push(ev: HitEvent, f: Fighter, part: VoxelPart, J := -1.0, face: Variant = null) -> void:
+## `cast` >= 0 (EVERY SPELL IS PHYSICAL, docs/tech/spell_physics.md 2.3, H6): the blow is one contact of the law, `way` its
+## impulse's direction. It merges only with a waiting blow of the SAME cast on the same part (vector sum: each cast keeps its
+## own school's element effect, and the other lands a step later); without a cast, blows merge as before (in quadrature).
+func push(ev: HitEvent, f: Fighter, part: VoxelPart, J := -1.0, face: Variant = null, cast := -1, way := Vector3.ZERO) -> void:
 	if f == null or part == null or not is_instance_valid(f) or not is_instance_valid(part):
 		return
 	var j := ev.momentum() if J < 0.0 else J
+	if ev.radius_m > 0.0 and not (face is Vector3):
+		push_warning("HitQueue.push: an area event (radius_m > 0) goes through push_area, or it pushes no one (Knockback.on_blast)")
 	var at: Vector3 = face if face is Vector3 else ev.point
 	var d := at.distance_to(ev.point) if ev.radius_m > 0.0 else 0.0
+	var pj := j if ev.radius_m <= 0.0 else 0.0   # (a blast pushes all of him in push_area: only point events push in on_hit)
+	if cast >= 0:
+		var jv := way.normalized() * j if way.length() > 1e-6 else SpellHits.dir_of(ev) * j
+		for e: Dictionary in _q:
+			if e.part == part and e.f == f and int(e.get("cast", -1)) == cast:
+				e.jv = (e.jv as Vector3) + jv
+				e.J = (e.jv as Vector3).length()
+				e.pJ = e.J
+				e.way = (e.jv as Vector3).normalized() if (e.jv as Vector3).length() > 1e-6 else e.way
+				e.sever = bool(e.sever) and ev.can_sever
+				return
+		var fid0 := f.get_instance_id()
+		if not _order.has(fid0):
+			_order[fid0] = _order.size()
+		_q.append({"ev": ev, "f": f, "part": part, "J": j, "face": face, "d": d, "seq": _seq, "fo": int(_order[fid0]), "sever": ev.can_sever, "pJ": pj,
+			"cast": cast, "jv": jv, "way": jv.normalized() if jv.length() > 1e-6 else Vector3.ZERO})
+		_seq += 1
+		return
 	for e: Dictionary in _q:
-		if e.part == part and e.f == f:
+		if e.part == part and e.f == f and int(e.get("cast", -1)) < 0:
 			e.J = sqrt(float(e.J) * float(e.J) + j * j)
+			e.pJ = sqrt(float(e.pJ) * float(e.pJ) + pj * pj)
 			if d < float(e.d):
 				e.d = d
 				e.face = face
@@ -64,11 +88,12 @@ func push(ev: HitEvent, f: Fighter, part: VoxelPart, J := -1.0, face: Variant = 
 	var fid := f.get_instance_id()
 	if not _order.has(fid):
 		_order[fid] = _order.size()
-	_q.append({"ev": ev, "f": f, "part": part, "J": j, "face": face, "d": d, "seq": _seq, "fo": int(_order[fid]), "sever": ev.can_sever})
+	_q.append({"ev": ev, "f": f, "part": part, "J": j, "face": face, "d": d, "seq": _seq, "fo": int(_order[fid]), "sever": ev.can_sever, "pJ": pj})
 	_seq += 1
 
 
-## Every part an area HitEvent reaches on `f` (SpellHits.area), queued.
+## Every part an area HitEvent reaches on `f` (SpellHits.area), queued. An area event (radius_m > 0) must come this way, not
+## through push: its push on the whole body is Knockback.on_blast's, here (on_hit pushes nothing for it).
 func push_area(ev: HitEvent, f: Fighter) -> int:
 	Knockback.on_blast(ev, f)   # (the blast throws him away from its centre, all of him this step: docs/tech/knockback.md)
 	var n := 0
@@ -140,7 +165,9 @@ func drain() -> void:
 			wait.append(e)
 			continue
 		count[fid] = int(count.get(fid, 0)) + 1
-		var res := SpellHits.apply(e.ev, e.f, e.part, float(e.J), e.face, bool(e.sever))
+		Knockback.point_J = float(e.pJ)   # (the push is the point events' own: docs/tech/knockback.md 10.1)
+		var res := SpellHits.apply(e.ev, e.f, e.part, float(e.J), e.face, bool(e.sever), e.get("way", Vector3.ZERO))
+		Knockback.point_J = -1.0
 		landed_n += 1
 		landed.emit(e.ev, e.f, e.part, res)
 	_q = wait

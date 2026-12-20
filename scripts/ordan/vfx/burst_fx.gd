@@ -1232,6 +1232,17 @@ func _contacts() -> void:
 		add.call(fx.to, fx.surface, fx.on_impact, true)
 	for c: Dictionary in fx.get_meta("burst_contacts", []):
 		add.call(c.at as Vector3, String(c.get("surface", "stone")), c.get("on_hit", Callable()), false)
+	if SpellPhysics.on():
+		# EVERY SPELL IS PHYSICAL (spell_physics.md 6, H4): every Breakable in the cone is struck too, by its unblocked share
+		# (target rays), once, summed: cover takes the blast it stops.
+		for b: Breakable in Breakable.all:
+			if is_instance_valid(b) and not b.broken and b.is_inside_tree():
+				var bat := b.global_position + Vector3.UP * Tuning.f("spell_physics.burst_prop_aim_m")
+				var cb := func(e: SpellFx, at: Vector3, nn: Vector3, J: float) -> void: _strike_breakable(b, at, nn, J)
+				var n0 := contacts.size()
+				add.call(bat, "wood" if b.kind == "wood" else "stone", cb, false)
+				if contacts.size() > n0:
+					(contacts.back() as Dictionary)["breakable"] = b
 
 
 func _hits(a: float) -> void:
@@ -1244,6 +1255,13 @@ func _hits(a: float) -> void:
 		var at: Vector3 = c.at
 		var n := basis.z
 		var J := fx.J * float(H.J_k) * (float(dict("burst.spark").size) if is_spark() else 1.0)
+		if SpellPhysics.on():
+			# (H4: the share of the blast that reaches what stands there: target rays from the cone's root; cover takes the rest)
+			var share := _share(c)
+			c["share"] = share
+			J *= share
+			if J <= 0.0:
+				continue
 		var m := fx.mult * (float(dict("burst.spark").secondaries) if is_spark() else 1.0)
 		if hits == 0:
 			fx._beat("impact")
@@ -1264,6 +1282,34 @@ func _hits(a: float) -> void:
 		var cb: Callable = c.cb
 		if cb.is_valid():
 			cb.call(fx, at, n, J)
+
+
+## The unblocked share of the cone at a contact (SpellPhysics target rays: a wizard's 7, a Breakable's 3).
+func _share(c: Dictionary) -> float:
+	var caster: Fighter = fx.get_meta("caster_fighter") if fx.has_meta("caster_fighter") and fx.get_meta("caster_fighter") is Fighter else null
+	var b: Variant = c.get("breakable")
+	if b is Breakable:
+		return SpellPhysics.blast_share_breakable(tip, b, caster)
+	var best: Fighter = null
+	var bd := Tuning.f("spell_physics.burst_share_near_m")
+	for f: Fighter in SolidPieces.fighters():
+		if is_same(f, caster) or f.torso == null or not is_instance_valid(f.torso):
+			continue
+		var d := f.torso.global_position.distance_to(c.at as Vector3)
+		if d < bd:
+			bd = d
+			best = f
+	if best == null:
+		return 1.0
+	var r := SpellPhysics.blast_share(tip, best, caster)
+	c["rays"] = r
+	return float(r.share)
+
+
+## A Breakable in the cone: its share of the blast (spell_physics 4.1: summed, ONE struck per cast).
+func _strike_breakable(b: Breakable, at: Vector3, _n: Vector3, J: float) -> void:
+	if is_instance_valid(b) and not b.broken:
+		b.struck(at, J, (-basis.z).normalized())
 
 
 func _events(a: float) -> void:

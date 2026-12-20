@@ -75,7 +75,9 @@ func _follow(f: Fighter, secs: float) -> Dictionary:
 	var fwd0 := tor.global_transform.basis.z
 	var h0 := f.head.global_position
 	var r := {"peak": 0.0, "air_s": 0.0, "vy": 0.0, "vh": 0.0, "yaw": 0.0, "down": false, "down_at": -1.0, "rose": false, "stood_at": -1.0, "min_x": INF, "max_x": -INF, "min_z": INF, "max_z": -INF, "up": 0.0,
-		"tilt": 0.0, "tilt15": 0.0, "head": 0.0, "head30": 0.0, "feet30": 0.0, "max_y": -INF}
+		"tilt": 0.0, "tilt15": 0.0, "head": 0.0, "head30": 0.0, "feet30": 0.0, "max_y": -INF, "head10": 0.0, "lift_at": -1.0}
+	var sl0: float = f.by_name.shinL.global_position.y
+	var sr0: float = f.by_name.shinR.global_position.y
 	var n := int(secs * 120.0)
 	for i in n:
 		await get_tree().physics_frame
@@ -96,6 +98,8 @@ func _follow(f: Fighter, secs: float) -> Dictionary:
 			r.tilt15 = tl
 		if is_instance_valid(f.head) and not f.head.severed:
 			r.head = maxf(float(r.head), Vector2(f.head.global_position.x - h0.x, f.head.global_position.z - h0.z).length())
+			if i == 11:
+				r.head10 = (f.head.global_position - h0).length()
 			if i == 35:
 				r.head30 = (f.head.global_position - h0).dot(AHEAD)
 				r.feet30 = (_feet(f) - feet0).dot(AHEAD)
@@ -110,6 +114,8 @@ func _follow(f: Fighter, secs: float) -> Dictionary:
 				r.max_y = maxf(float(r.max_y), q.global_position.y)
 		if low > 0.05:
 			r.air_s = float(r.air_s) + 1.0 / 120.0
+		if float(r.lift_at) < 0.0 and f.state == "stand" and maxf(f.by_name.shinL.global_position.y - sl0, f.by_name.shinR.global_position.y - sr0) > 0.025:
+			r.lift_at = float(i + 1) / 120.0
 		if f.state == "down" and not r.down:
 			r.down = true
 			r.down_at = float(i + 1) / 120.0
@@ -145,8 +151,8 @@ func _last(c: Courtyard, f: Fighter) -> Dictionary:
 
 # ------------------------------------------------------------------------------------------------ tiers
 
-## A small bolt rocks him (a sway, feet planted, never down); a medium one staggers him a step back on his own legs (still
-## standing); a great charged one takes him off his feet and sends him flying, and he gets up again. The push grows with
+## A small bolt rocks him (a snap of his upper body, feet planted, never down); a medium one staggers him a step back on
+## his own legs, 0.5-1 m, his first foot off the floor within 0.25 s (still standing); a great charged one takes him off his feet and sends him flying, and he gets up again. The push grows with
 ## the momentum (size and charge are in it).
 func test_tiers_small_rocks_medium_staggers_great_throws() -> void:
 	var c := _court()
@@ -171,8 +177,10 @@ func test_tiers_small_rocks_medium_staggers_great_throws() -> void:
 	t.eq(s.tier, Knockback.ROCK, "a small bolt is a rock")
 	t.check(float(s.peak) >= 0.03 and float(s.peak) <= 0.15 and float(s.feet) < 0.12 and not s.down, "a small bolt rocks him: trunk 3-15 cm (%.3f), feet stay (%.3f), never down" % [s.peak, s.feet])
 	t.check(float(s.head) >= 0.10 and float(s.tilt) >= 8.0, "an upper-body flinch, readable: his head goes %.2f m (>= 0.10), his trunk leans %.1f deg (>= 8)" % [s.head, s.tilt])
+	t.check(float(s.head10) >= 0.08, "a snap, not a nod: his head has gone %.2f m within 0.1 s (>= 0.08)" % s.head10)
 	t.eq(m.tier, Knockback.STAGGER, "a medium bolt is a stagger")
-	t.check(float(m.end) >= 0.3 and float(m.end) <= 0.9 and float(m.feet) >= 0.15 and not m.down, "a medium bolt staggers him a step: 0.3-0.9 m (%.2f), his feet stepped (%.2f), still standing" % [m.end, m.feet])
+	t.check(float(m.end) >= 0.5 and float(m.end) <= 1.0 and float(m.feet) >= 0.3 and not m.down, "a medium bolt staggers him a step: 0.5-1.0 m (%.2f), his feet stepped (%.2f), still standing" % [m.end, m.feet])
+	t.check(float(m.lift_at) > 0.0 and float(m.lift_at) <= 0.25, "his first foot lifts within 0.25 s (%.2f s)" % m.lift_at)
 	t.check(float(m.tilt) >= 10.0 and float(m.head) > float(m.end), "the stagger reads from in front: his trunk leans back %.1f deg (>= 10), his head goes further (%.2f) than his trunk" % [m.tilt, m.head])
 	t.eq(g.tier, Knockback.FLY, "a great charged bolt is a throw")
 	t.check(bool(g.down) and float(g.down_at) <= 0.1 and float(g.air_s) >= 0.4 and float(g.peak) >= 3.0 and float(g.peak) <= 7.0,
@@ -293,6 +301,9 @@ func test_air_water_push_more_ward_halves() -> void:
 
 ## A hit high on the shoulder turns him; a hit on the middle of his chest does not.
 func test_an_off_centre_hit_turns_him() -> void:
+	# (The turn by the push alone: the voxels a fire bolt chars off his chest (HitChips, body/voxel-loss) come off one
+	# side of the front and turned the centre hit 8.4 deg instead of 4.2 when the two branches met.)
+	HitChips.on = false
 	var c := _court()
 	var yaw := []
 	for side in [false, true]:
@@ -307,6 +318,7 @@ func test_an_off_centre_hit_turns_him() -> void:
 	print("   knockback turn: centre %.1f deg, right shoulder %.1f deg" % [yaw[0], yaw[1]])
 	t.check(float(yaw[0]) < 8.0, "a centre hit hardly turns him (%.1f deg)" % yaw[0])
 	t.check(float(yaw[1]) >= 15.0, "a shoulder hit turns him (%.1f deg)" % yaw[1])
+	HitChips.on = true
 	_done(c)
 
 
@@ -342,10 +354,11 @@ func test_thrown_into_a_breakable_breaks_it_and_caps_hold() -> void:
 	_done(c)
 
 
-## The dead are pushed as ragdolls (no fall, no rise); telekinesis grips (lifts him off his feet, holds him still) before
-## it throws; no juggling (risen from a knockdown, a second great push only staggers him); a thrown wizard who lands on
-## another knocks him over; the same push every run.
-func test_dead_telekinesis_guard_and_the_same_every_run() -> void:
+## The dead are pushed as ragdolls (no fall, no rise). Telekinesis grips, then throws, as one piece: a great grip lifts him
+## off his feet and holds him still before the throw; a small one (J 5, a rock; J 20, a stagger) holds him a moment with
+## his feet on the floor and never takes him off them; a corpse is gripped and thrown at one common velocity, an air bolt
+## of the same momentum scatters it (fix round 2).
+func test_dead_and_telekinesis_grip_then_throw() -> void:
 	var c := _court()
 	# The dead.
 	var d := await _wiz(c, OPEN)
@@ -364,35 +377,176 @@ func test_dead_telekinesis_guard_and_the_same_every_run() -> void:
 	var dmv := d.torso.global_position - d0
 	t.check(Vector2(dmv.x, dmv.z).length() > 0.05 and dv_h >= 0.5 and d.state == "dead" and not c.knock.flights.has(d.get_instance_id()), "a dead wizard is pushed as a ragdoll (%.2f m, trunk %.2f m/s across)" % [Vector2(dmv.x, dmv.z).length(), dv_h])
 	await _gone(d)
-	# Telekinesis: the grip lifts him and holds him (his trunk rises, he hardly goes along) before the throw takes him.
+	# A great grip: lifted and held (his trunk rises, he hardly goes along), then thrown.
 	var k := await _wiz(c, OPEN)
 	var k0 := k.torso.global_position
-	_bolt(c, k, k.torso, 62.0, "telekinesis")
-	var grip_s := Tuning.f("knockback.tk_grip_s")
-	await _steps(int(grip_s * 120.0) - 2)
+	_bolt(c, k, k.torso, 138.0, "telekinesis")
+	await _steps(int(Tuning.f("knockback.tk_grip_s") * 120.0) - 2)
 	var kg := k.torso.global_position - k0
-	t.check(c.knock.gripped(k) and kg.y > 0.08 and Vector2(kg.x, kg.z).length() < 0.15, "telekinesis grips: lifted %.2f m, %.2f m along, held" % [kg.y, Vector2(kg.x, kg.z).length()])
+	t.check(c.knock.gripped(k) and kg.y > 0.08 and Vector2(kg.x, kg.z).length() < 0.15, "a great telekinetic grip lifts him: %.2f m up, %.2f m along, held" % [kg.y, Vector2(kg.x, kg.z).length()])
 	await _steps(120)
 	var kt := k.torso.global_position - k0
 	t.check(not c.knock.gripped(k) and kt.dot(AHEAD) > 0.8, "then throws him (%.2f m)" % kt.dot(AHEAD))
 	t.check(c.knock.record.any(func(e): return is_same(e.f, k) and bool(e.tk) and e.has("grip")), "a grip on the record, then the throw")
 	await _gone(k)
-	# No juggling: knocked down, up again, and a second great push within 2 s only staggers him.
+	# Small grips: his feet stay on the floor, he is never felled, and it is a grip, not a gust.
+	for J in [5.0, 20.0]:
+		var s := await _wiz(c, OPEN)
+		var s0 := s.torso.global_position
+		_bolt(c, s, s.torso, J, "telekinesis")
+		var off_feet := 0
+		for i in 360:
+			await get_tree().physics_frame
+			if s.state != "stand":
+				off_feet += 1
+		var recs: Array = c.knock.record.filter(func(e): return is_same(e.f, s))
+		var mv := s.torso.global_position - s0
+		print("   knockback telekinesis J %d: tiers %s, off his feet %d steps, moved %.2f m" % [J, recs.map(func(e): return [e.tier, e.has("grip")]), off_feet, Vector2(mv.x, mv.z).length()])
+		t.check(off_feet == 0, "a small telekinetic push (J %d) never takes him off his feet (%d steps)" % [J, off_feet])
+		t.check(recs.size() >= 2 and recs[0].has("grip") and int(recs[-1].tier) <= Knockback.STAGGER and mv.dot(AHEAD) > 0.02, "it grips, then moves him at its own tier (%.2f m)" % mv.dot(AHEAD))
+		await _gone(s)
+	# A corpse: telekinesis grips it and throws it as one piece; air scatters it.
+	var dev := {}
+	for sc in ["air", "telekinesis"]:
+		var g := await _wiz(c, OPEN)
+		g.die("test")
+		await _steps(120)
+		_bolt(c, g, g.torso, 62.0, sc)
+		# (both 0.07 s after the throw: telekinesis's comes at the end of its grip, and lets go over tk_release_s)
+		await _steps(int(Tuning.f("knockback.tk_grip_s") * 120.0) + 8 if sc == "telekinesis" else 8)
+		var mean := Vector3.ZERO
+		var m := 0.0
+		for q: VoxelPart in g.parts:
+			if not q.severed:
+				mean += q.linear_velocity * q.mass
+				m += q.mass
+		mean /= m
+		var dmax := 0.0
+		for q: VoxelPart in g.parts:
+			if not q.severed:
+				dmax = maxf(dmax, (q.linear_velocity - mean).length())
+		dev[sc] = [dmax, mean.length(), c.knock.record.any(func(e): return is_same(e.f, g) and bool(e.tk) and e.has("grip"))]
+		await _gone(g)
+	print("   knockback on a corpse (J 62): air: parts' largest deviation %.2f m/s at %.2f; telekinesis: %.2f m/s at %.2f, gripped %s" % [dev.air[0], dev.air[1], dev.telekinesis[0], dev.telekinesis[1], dev.telekinesis[2]])
+	t.check(bool(dev.telekinesis[2]) and not bool(dev.air[2]), "telekinesis grips a corpse (on the record), air does not")
+	t.check(float(dev.telekinesis[0]) < 0.5 * float(dev.air[0]) and float(dev.telekinesis[1]) > 1.0, "thrown as one piece (%.2f m/s apart, against air's %.2f)" % [dev.telekinesis[0], dev.air[0]])
+	_done(c)
+
+
+## No juggling (DESIGN "נעילת יריב": "מי שקם מנפילה לא נזרק שוב ושוב", 2 s): the guard runs from the moment he is taken off
+## his feet until cc_immunity_s after he stands. A great bolt each time he starts to rise only nudges him (lying_k, no lift)
+## and never puts him down again (Wrecksmith's own unforced falls off: only the push is tested);
+## a great push a moment after he stands only staggers him; a tiny telekinetic push every 2.4 s for 12 s never keeps him
+## down (fix round 2: the probe floored him for good).
+func test_no_juggling() -> void:
+	var c := _court()
 	var j := await _wiz(c, OPEN)
-	_bolt(c, j, j.torso, 120.0, "water")
-	var up_at := -1
-	for i in 600:
+	var n := 0
+	var log := []
+	var was := ""
+	var rising_hits := 0
+	var stood := 0.0
+	var states := []
+	# (Only the push is this test's: Wrecksmith's own unforced falls are off, the blows' concussion and burns, and a rise
+	# that stalls and begins again. Every fall Knockback makes is forced, so this hides none of them.)
+	j.mods["unstoppable"] = true
+	_bolt(c, j, j.torso, 100.0, "fire")
+	for i in 1440:
 		await get_tree().physics_frame
-		if j.state == "stand" and i > 30:
+		j.blood = maxf(j.blood, 80.0)   # (unstoppable holds while blood > 40)
+		for e in c.knock.record.slice(n):
+			if is_same(e.f, j):
+				log.append(int(e.tier))
+		n = c.knock.record.size()
+		if j.state != was:
+			states.append("%s %.2f" % [j.state, i / 120.0])
+			if j.state == "rising" and j.alive and rising_hits < 3:
+				_bolt(c, j, j.torso, 100.0, "fire")   # (a great bolt as he starts to get up)
+				rising_hits += 1
+			was = j.state
+		if j.state == "stand":
+			stood += 1.0 / 120.0
+	print("   knockback juggling: great bolts as he rises, tiers %s, %d hits while rising, stood %.2f of 12 s, %s" % [log, rising_hits, stood, states])
+	t.check(rising_hits >= 1 and log.size() == rising_hits + 1, "hit while he rises")
+	t.check(log.slice(1).all(func(x): return int(x) <= Knockback.STAGGER), "a great bolt on a man getting up only staggers him (%s)" % [log])
+	var first_up := states.find(states.filter(func(x): return String(x).begins_with("rising"))[0]) if states.any(func(x): return String(x).begins_with("rising")) else -1
+	t.check(first_up > 0 and not states.slice(first_up).any(func(x): return String(x).begins_with("down")) and j.alive, "and no push while he rises puts him down again (%s)" % [states])
+	await _gone(j)
+	# A moment after he stands (0.5 s, under cc_immunity_s): still guarded.
+	var r := await _wiz(c, OPEN)
+	r.mods["unstoppable"] = true   # (as above: Wrecksmith's own rise can stall and fall again, by the tests run before)
+	_bolt(c, r, r.torso, 100.0, "fire")
+	var up_at := -1
+	var rst := []
+	var rwas := ""
+	for i in 1920:
+		await get_tree().physics_frame
+		r.blood = maxf(r.blood, 80.0)
+		if r.state != rwas:
+			rst.append("%s %.2f" % [r.state, i / 120.0])
+			rwas = r.state
+		if i > 30 and r.state == "stand":
 			up_at = i
 			break
-	t.check(up_at > 0, "knocked down and up again (%.2f s)" % (float(up_at) / 120.0))
-	await _steps(6)
-	_bolt(c, j, j.torso, 120.0, "water")
+	print("   knockback guard after he stands: %s" % [rst])
+	await _steps(60)
+	_bolt(c, r, r.torso, 120.0, "water")
 	await _steps(3)
-	t.eq(int(_last(c, j).tier), Knockback.STAGGER, "risen a moment ago, a great push only staggers him (no juggling)")
-	await _gone(j)
-	# The same push every run: two wizards in turn, the same bolt: the same push, the same tier, the same way.
+	t.check(up_at > 0, "he got up (%.2f s)" % (up_at / 120.0))
+	t.eq(int(_last(c, r).tier), Knockback.STAGGER, "risen a moment ago, a great push only staggers him")
+	await _gone(r)
+	# A tiny telekinetic push every 2.4 s for 12 s.
+	var f := await _wiz(c, OPEN)
+	var stand := 0.0
+	for i in 1440:
+		if i % 288 == 0:
+			_bolt(c, f, f.torso, 5.0, "telekinesis")
+		await get_tree().physics_frame
+		if f.state == "stand":
+			stand += 1.0 / 120.0
+	var grips: int = c.knock.record.filter(func(e): return is_same(e.f, f) and e.has("grip")).size()
+	print("   knockback telekinesis lock: J 5 every 2.4 s for 12 s: standing %.2f s, %d grips" % [stand, grips])
+	t.check(stand >= 0.85 * 12.0 and f.alive, "a tiny telekinetic push every 2.4 s keeps nobody down (standing %.2f of 12 s)" % stand)
+	t.check(grips >= 4, "and each is a grip again once the guard is over (%d)" % grips)
+	_done(c)
+
+
+## A bolt and a blast on the same part in one step: the bolt pushes by its own momentum only (the blast pushed all of him in
+## on_blast); a blast at his feet with a radius under his hip height pushes him (the nearest part's distance); the same push
+## every run; a thrown wizard landing on another knocks him over, and the two do not get up through each other.
+func test_one_push_per_spell_ground_blasts_and_the_same_every_run() -> void:
+	var c := _court()
+	var Ps := []
+	for with_blast in [false, true]:
+		var f := await _wiz(c, OPEN)
+		var ev := HitEvent.new()
+		ev.school = "fire"
+		ev.kind = "blunt"
+		ev.velocity = AHEAD * 22.0
+		ev.mass_kg = 31.0 / 22.0
+		ev.point = f.torso.global_position - AHEAD * (f.torso.half_ext.z + 0.01)
+		if with_blast:
+			c.hits.push_area(_burst(f.torso.global_position - AHEAD * 0.6, 3.0, 5.0, 12.0), f)
+		c.hits.push(ev, f, f.torso)
+		await _steps(12)
+		var bolt: Array = c.knock.record.filter(func(e): return is_same(e.f, f) and not bool(e.blast))
+		Ps.append(float(bolt[0].P) if not bolt.is_empty() else -1.0)
+		await _gone(f)
+	print("   knockback bolt alone P %.2f, with a Burst on the same part in the same step P %.2f" % [Ps[0], Ps[1]])
+	t.check(Ps[0] > 0.0 and absf(Ps[1] - Ps[0]) < 0.01, "the bolt's push is its own, the blast's share not added again (%.2f / %.2f)" % [Ps[0], Ps[1]])
+	# A Burst on the floor 0.3 m from his feet, radius 1 m (under his hips).
+	var g := await _wiz(c, OPEN)
+	var g0 := g.torso.global_position
+	var n0: int = c.knock.record.filter(func(e): return is_same(e.f, g)).size()
+	c.hits.push_area(_burst(Vector3(g0.x + 0.3, 0.05, g0.z), 1.0, 4.0, 12.0), g)
+	await _steps(120)
+	var pushes: Array = c.knock.record.filter(func(e): return is_same(e.f, g))
+	var gm := g.torso.global_position - g0
+	print("   knockback ground Burst at his feet: %d push(es), moved %.2f m, lift %s" % [pushes.size() - n0, gm.length(), pushes.map(func(e): return snappedf((e.v as Vector3).y, 0.01))])
+	t.check(pushes.size() - n0 == 1 and gm.length() > 0.3, "a blast at his feet pushes him (%.2f m)" % gm.length())
+	t.check(not pushes.is_empty() and (pushes[-1].v as Vector3).y > 0.3, "and lifts him (below his centre of mass)")
+	await _gone(g)
+	# The same push every run.
 	var recs := []
 	var ends := []
 	for i in 2:
@@ -405,16 +559,98 @@ func test_dead_telekinesis_guard_and_the_same_every_run() -> void:
 		await _gone(w)
 	t.eq(recs[0], recs[1], "the same push every run")
 	t.check(absf(float(ends[0]) - float(ends[1])) < 0.05, "and the same travel (%.3f / %.3f)" % [ends[0], ends[1]])
-	# A thrown wizard landing on another strikes him and knocks him over.
+	# A thrown wizard landing on another strikes him and knocks him over; they rise apart.
 	var a := await _wiz(c, OPEN)
 	var b_w := Wizard.spawn(c, OPEN + AHEAD * 1.6, OPEN, Color(0.2, 0.2, 0.4), 0, "ice", "Other", "adept")
 	await _steps(60)
 	_bolt(c, a, a.torso, 0.5 * 3.2 * 30.0 * 2.875, "fire")
 	var b_down := false
-	for i in 240:
+	var gap := INF
+	for i in 600:
 		await get_tree().physics_frame
 		b_down = b_down or b_w.f.state == "down"
+		if a.state == "rising" or b_w.f.state == "rising" or (i > 300 and a.state == "stand" and b_w.f.state == "stand"):
+			gap = minf(gap, Vector2(a.torso.global_position.x - b_w.f.torso.global_position.x, a.torso.global_position.z - b_w.f.torso.global_position.z).length())
+	print("   knockback thrown into another: struck %s, knocked over %s, nearest trunks while rising %.2f m, rises put off %d" % [c.knock.hits.any(func(h): return is_same(h.what, b_w.f)), b_down, gap, c.knock.rise_waits])
 	t.check(c.knock.hits.any(func(h): return is_same(h.what, b_w.f)) and b_down, "a wizard thrown into another strikes him and knocks him over")
+	t.check(gap >= 0.3, "and they do not get up through each other (trunks %.2f m apart at the nearest)" % gap)
+	_done(c)
+
+
+## The Ward (defense.ward_push) halves the push and keeps him on his feet: a warded great bolt (138 N s) staggers him and
+## he stands at +1.0 s (fix round 2: Wrecksmith's own stagger past 0.95 felled him). A rock tilts his hat, it stays on; a
+## throw's hat falls near him.
+func test_ward_keeps_his_feet_and_the_hat() -> void:
+	var c := _court()
+	var f := await _wiz(c, OPEN)
+	Knockback.ward_check = func(_f: Fighter, _dir: Vector3) -> bool: return true
+	_bolt(c, f, f.torso, 138.0, "fire")
+	var downs := false
+	for i in 120:
+		await get_tree().physics_frame
+		downs = downs or f.state == "down"
+	Knockback.ward_check = Callable()
+	print("   knockback warded great bolt: tier %d, %.2f m/s, down %s, state at +1 s %s" % [_last(c, f).tier, _last(c, f).dv, downs, f.state])
+	t.eq(int(_last(c, f).tier), Knockback.STAGGER, "a warded great bolt is a stagger")
+	t.check(not downs and f.state == "stand", "and he stays on his feet (at +1.0 s: %s)" % f.state)
+	await _gone(f)
+	# A rock on his head: the hat tilts, stays on.
+	var h := await _wiz(c, OPEN)
+	var wz: Wizard = h.get_parent()
+	_bolt(c, h, h.head, 12.65, "fire")
+	await _steps(60)
+	t.check(wz.hat != null and not wz.hat.flown, "a rock on his head leaves his hat on")
+	await _gone(h)
+	# A throw: the hat comes off and is held near him.
+	var g := await _wiz(c, OPEN)
+	wz = g.get_parent()
+	_bolt(c, g, g.torso, 138.0, "fire")
+	var hv := 0.0
+	var hu := 0.0
+	var tv := 0.0
+	for i in 120:
+		await get_tree().physics_frame
+		tv = maxf(tv, Vector2(g.torso.linear_velocity.x, g.torso.linear_velocity.z).length())
+		if wz.hat != null and wz.hat.flown and wz.hat.body_ != null and is_instance_valid(wz.hat.body_):
+			var v := wz.hat.body_.linear_velocity
+			hv = maxf(hv, Vector2(v.x, v.z).length())
+			hu = maxf(hu, v.y)
+	print("   knockback a throw's hat: %.2f m/s across (his trunk %.2f), %.2f up" % [hv, tv, hu])
+	t.check(hv <= Tuning.arr("knockback.hat_cap")[0] * tv + 0.3 and hu <= Tuning.arr("knockback.hat_cap")[1] + 0.3, "a thrown man's hat falls near him (%.2f m/s, %.2f up)" % [hv, hu])
+	_done(c)
+
+
+## Thrown, he is a body with weight, not a plank (fix round 2): his arc rises (the hips carry the lift) and drops, he tumbles
+## 80-150 degrees, he lands without bouncing and slides on 0.3-1.2 m, with dust where he lands.
+func test_a_throw_has_an_arc_and_a_skid() -> void:
+	var c := _court()
+	var f := await _wiz(c, OPEN)
+	var p0 := f.torso.global_position
+	var puffs0 := c.knock.puffs
+	_bolt(c, f, f.torso, 138.0, "fire")
+	var apex := 0.0
+	var pitch := 0.0
+	var land_z := -1.0
+	var vy_after := 0.0
+	var landed_at := -1
+	for i in 240:
+		await get_tree().physics_frame
+		apex = maxf(apex, f.torso.global_position.y - p0.y)
+		pitch = maxf(pitch, rad_to_deg(acos(clampf(f.torso.global_transform.basis.y.y, -1.0, 1.0))))
+		if land_z < 0.0 and i > 20 and f.torso.global_position.y < 0.4:
+			land_z = (f.torso.global_position - p0).dot(AHEAD)
+			landed_at = i
+		if landed_at > 0 and i > landed_at + 6:
+			vy_after = maxf(vy_after, f.torso.linear_velocity.y)
+		if f.state == "rising":
+			break
+	var end_z := (f.torso.global_position - p0).dot(AHEAD)
+	print("   knockback a throw: apex %.2f m, tumble %.0f deg, landed at %.2f m, came to rest at %.2f m (slid %.2f), trunk up after landing %.2f m/s, puffs %d" % [apex, pitch, land_z, end_z, end_z - land_z, vy_after, c.knock.puffs - puffs0])
+	t.check(apex >= 0.2, "his arc rises (%.2f m)" % apex)
+	t.check(pitch >= 80.0 and pitch <= 150.0, "he tumbles 80-150 deg (%.0f)" % pitch)
+	t.check(end_z - land_z >= 0.3 and end_z - land_z <= 1.2, "he slides on where he lands (%.2f m)" % (end_z - land_z))
+	t.check(vy_after <= Tuning.f("knockback.land_bounce_mps") + 0.3, "no bounce (%.2f m/s up)" % vy_after)
+	t.check(c.knock.puffs - puffs0 >= 3, "dust where he lands")
 	_done(c)
 
 

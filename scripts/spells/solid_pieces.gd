@@ -86,6 +86,19 @@ class Piece:
 	var can_sever := false
 	var through := false             # (tests) found inside a body it never touched
 	var draw_fly := true             # drawn by SolidDraw in flight (a Bolt's piece is drawn by its SpellFx until it lands)
+	# EVERY SPELL IS PHYSICAL (docs/tech/spell_physics.md): its matter class (SpellContact), whether it is energy (fire, air,
+	# telekinesis's field, light...: no SolidMatter material, the class's own verb at the contact), the cast's charge (the
+	# Ward's cost), the scatter's count multiplier, how many more blows a live remainder may make, whether it clashes with other
+	# casts' spells in the air, and its clash radius.
+	var cls := "stone"
+	var energy := false
+	var charge_k := 1.0
+	var count_mult := 1.0
+	var bounces := 0
+	var clash := false
+	var clash_r := 0.05
+	var p0 := 0.0                    # its momentum at spawn (N s)
+	var ward_hit := false            # (it met a Ward: never another)
 
 	func state_name() -> String:
 		return SolidPieces.STATE_NAMES[state]
@@ -102,6 +115,7 @@ var _sphere := SphereShape3D.new()
 var _ray := PhysicsRayQueryParameters3D.new()
 var _none: Array[RID] = []
 var blows: Array = []                # (tests, probes) every blow sent: {cast, fighter, part, J, tick, pieces}
+var _brk := {}                       # "cast|breakable id" -> {b, jv, at, J}: a cast's blows on a Breakable this step (summed, H3)
 var stats := {"spawned": 0, "contacts": 0, "body": 0, "lodge": 0, "snap": 0, "glance": 0, "deflect": 0, "shatter": 0, "splash": 0, "fell_out": 0, "evicted": 0, "through": 0, "out_knock": 0, "out_voxels": 0, "out_part": 0}
 
 
@@ -190,6 +204,16 @@ func spawn(o: Dictionary) -> Piece:
 	p.wet = float(o.get("wet", el.get("wet", 0.0)))
 	p.charge = float(o.get("charge", el.get("charge", 0.0)))
 	p.can_sever = bool(o.get("can_sever", form_severs(p.form)))
+	p.cls = String(o.get("cls", SpellContact.class_of(p.school) if p.school != "" else "stone"))
+	if p.cls == "borrow":
+		p.cls = "stone"
+	p.energy = bool(o.get("energy", SpellContact.is_energy(p.cls)))
+	p.charge_k = float(o.get("charge_k", 1.0))
+	p.count_mult = float(o.get("count_mult", 1.0))
+	p.bounces = int(o.get("bounces", 0))
+	p.clash = bool(o.get("clash", false))
+	p.clash_r = float(o.get("clash_r", p.radius))
+	p.p0 = p.mass_kg * p.vel.length()
 	pieces.append(p)
 	stats.spawned += 1
 	return p
@@ -271,6 +295,7 @@ func step(dt: float) -> void:
 			REST:
 				_rest(p, dt)
 	_flush()
+	_flush_breakables()
 	if _tick % 60 == 0:
 		_tidy()
 
@@ -281,6 +306,11 @@ func _fly(p: Piece, dt: float, space: PhysicsDirectSpaceState3D) -> void:
 	p.age += dt
 	if p.pos.y < rf("fly.lost_below_m"):
 		p.state = GONE   # (out of the world)
+		return
+	if p.energy and p.state == FLY and p.age > SpellContact.t("miss_life_s"):
+		# (energy that met nothing: it fades by its class where it is, never plays an impact in empty air: spell_physics 2.4)
+		p.state = GONE
+		p.outcome = "faded"
 		return
 	if p.state == FLY and p.age > rf("fly.life_max_s"):
 		p.state = LOOSE   # (spent: it touched nothing and falls)
@@ -358,9 +388,27 @@ func _contact(p: Piece, hit: Dictionary, dt: float) -> void:
 	var part := col as VoxelPart
 	var body := part != null and part.fighter is Fighter and is_instance_valid(part.fighter)
 	var pv := Vector3.ZERO
+	var M := INF   # (the struck thing's mass in the law: a wizard's part, a wall, a Breakable are immovable for it, C3)
 	if col is RigidBody3D:
 		var rb := col as RigidBody3D
 		pv = rb.linear_velocity + rb.angular_velocity.cross(at - rb.global_position)
+		if not body or part.severed:
+			M = rb.mass
+	# EVERY SPELL IS PHYSICAL (docs/tech/spell_physics.md 3): the ONE contact law gives the blow's vector and what is left of
+	# the spell. On a wizard the normal is his part's smooth stand-in's (C5), never the box face.
+	var ln := n
+	if body:
+		ln = SpellPhysics.part_normal(part, at).n
+		if body and not part.severed and not p.ward_hit and SpellPhysics.warded(part.fighter as Fighter, p):
+			SpellPhysics.ward_contact(self, p, part.fighter as Fighter, at, hit)
+			return
+	var law := SpellContact.resolve(p.cls, SpellPhysics.surface_of(col), p.mass_kg, p.vel, pv, ln, M,
+		SpellPhysics.action_target(self, p, part.fighter if body else null, at) != null, p.count_mult)
+	if col is Breakable and law.ok:
+		add_breakable(p, col as Breakable, at, law.J)
+	if p.energy:
+		SpellPhysics.energy_contact(self, p, col, part if body else null, at, ln, law)
+		return
 	var vrel := p.vel - pv
 	var speed := vrel.length()
 	if speed < 1e-4:
@@ -372,20 +420,21 @@ func _contact(p: Piece, hit: Dictionary, dt: float) -> void:
 	var kind := String(res.get("kind", "deflect"))
 	var first := p.hits == 0   # (its one blow: in flight, or skidding into him after it landed)
 	var J := 0.0
+	var jdir := law.J.normalized() if law.ok and law.J.length() > 1e-6 else dir
 	if body:
 		stats.body += 1
 		if first:
-			J = p.mass_kg * speed * float(res.get("blow_k", 1.0))
-			_blow(p, part.fighter as Fighter, part, at, dir, J)
+			J = law.J.length() if law.ok else p.mass_kg * speed * float(res.get("blow_k", 1.0))
+			_blow(p, part.fighter as Fighter, part, at, jdir, J, speed)
 			p.hits += 1
 		elif kind in ["lodge", "snap", "shatter"]:
 			kind = "deflect"   # (loose matter that meets him again only falls off him: one blow per piece)
 	elif col is RigidBody3D and not (col is VoxelPart):
 		# A prop: the piece's momentum pushes it (its own Breakable damage is the prop's affair).
 		var rb2 := col as RigidBody3D
-		J = p.mass_kg * speed * float(res.get("blow_k", 1.0))
+		J = law.J.length() if law.ok else p.mass_kg * speed * float(res.get("blow_k", 1.0))
 		rb2.sleeping = false
-		rb2.apply_impulse(dir * J, at - rb2.global_position)
+		rb2.apply_impulse(jdir * J, at - rb2.global_position)
 	var floor_hit := not body and n.y > 0.7
 	if (body and first) or p.outcome == "":
 		p.outcome = kind
@@ -397,20 +446,24 @@ func _contact(p: Piece, hit: Dictionary, dt: float) -> void:
 	p.drag = 0.0
 	var info := {"kind": kind, "at": at, "normal": n, "body": body, "part": part if body else null, "fighter": part.fighter if body else null,
 		"J": J, "first": p.contacts == 1, "floor": floor_hit, "speed": speed, "dir": dir, "collider": col}
+	SpellPhysics.note_contact(self, p, info, law)
 	match kind:
 		"lodge", "snap":
 			_lodge(p, part, at, dir, res)
 		"splash":
 			_splash(p, part if body else null, at)
 		"shatter":
-			_shatter(p, at, n, speed, res)
+			_shatter(p, at, n, speed, res, law.axis if law.ok and law.kind != "stop" and law.kind != "crown" else n)
 		"glance":
 			p.state = LOOSE
-			var vt := vrel - n * vrel.dot(n)
-			p.vel = vt * rf("loose.glance_keep") + pv
+			if law.ok:
+				p.vel = law.v_out   # (it leaves along the mirror, slowed by what it gave: the law)
+			else:
+				var vt := vrel - n * vrel.dot(n)
+				p.vel = vt * rf("loose.glance_keep") + pv
 			p.pos = at + n * (p.radius + 0.002)
 		_:
-			_deflect(p, at, n, vrel, pv, speed, res, floor_hit)
+			_deflect(p, at, n, vrel, pv, speed, res, floor_hit, law)
 	if p.on_contact.is_valid():
 		p.on_contact.call(p, info)
 	contacted.emit(p, info)
@@ -429,7 +482,7 @@ static func part_thickness(part: VoxelPart, dir: Vector3) -> float:
 	return 2.0 * t if t < INF else 2.0 * h.x
 
 
-func _deflect(p: Piece, at: Vector3, n: Vector3, vrel: Vector3, pv: Vector3, speed: float, res: Dictionary, floor_hit: bool) -> void:
+func _deflect(p: Piece, at: Vector3, n: Vector3, vrel: Vector3, pv: Vector3, speed: float, res: Dictionary, floor_hit: bool, law: SpellContact.Result = null) -> void:
 	var m := SolidMatter.material(p.mat)
 	var dd: Dictionary = m.get("deflect", {})
 	var rest := float(res.get("restitution", dd.get("restitution", 0.2)))
@@ -442,7 +495,10 @@ func _deflect(p: Piece, at: Vector3, n: Vector3, vrel: Vector3, pv: Vector3, spe
 		var h := Vector3(vrel.x, 0.0, vrel.z)
 		out = h.normalized() * minf(h.length(), p.skid_v) + Vector3.UP * (-vn * rest)
 	elif not floor_hit:
-		# (against a body or a wall: it stops dead, deflect.stop_share at most, and drops)
+		# (against a body or a wall: the law's remainder, mirrored over the struck surface and slowed by what it gave; a blunt
+		# chunk keeps at most deflect.stop_share of its speed, and drops)
+		if law != null and law.ok:
+			out = law.w_out
 		var cap := minf(rf("deflect.stop_share") * speed, rf("deflect.stop_max_mps"))
 		if out.length() > cap:
 			out = out.normalized() * cap
@@ -500,13 +556,14 @@ func _fade(p: Piece, dt: float) -> void:
 
 # ------------------------------------------------------------------------------------------------ the blow
 
-func _blow(p: Piece, f: Fighter, part: VoxelPart, at: Vector3, dir: Vector3, J: float) -> void:
+func _blow(p: Piece, f: Fighter, part: VoxelPart, at: Vector3, dir: Vector3, J: float, speed := -1.0) -> void:
 	var key := "%d|%d" % [p.cast, f.get_instance_id()]
 	var e: Dictionary = _pending.get(key, {})
 	if e.is_empty():
-		e = {"f": f, "part": part, "at": at, "dir": dir, "J": 0.0, "best": -1.0, "p": p, "n": 0, "speed": 1.0}
+		e = {"f": f, "part": part, "at": at, "dir": dir, "J": 0.0, "best": -1.0, "p": p, "n": 0, "speed": 1.0, "jv": Vector3.ZERO}
 		_pending[key] = e
 	e.J = float(e.J) + J
+	e.jv = (e.jv as Vector3) + dir.normalized() * J   # (the law's impulse vectors of the cast's pieces this step: H3, H6)
 	e.n = int(e.n) + 1
 	if J > float(e.best):
 		e.best = J
@@ -514,7 +571,7 @@ func _blow(p: Piece, f: Fighter, part: VoxelPart, at: Vector3, dir: Vector3, J: 
 		e.at = at
 		e.dir = dir
 		e.p = p
-		e.speed = J / maxf(p.mass_kg, 1e-4)
+		e.speed = speed if speed > 0.0 else J / maxf(p.mass_kg, 1e-4)
 
 
 ## The step's blows: one per cast per wizard (blow.merge_frame), at its strongest piece's point, capped at what is left of
@@ -540,9 +597,11 @@ func _flush() -> void:
 		ev.school = p.school
 		ev.spell_name = p.form
 		ev.point = e.at
-		ev.normal = -(e.dir as Vector3)
+		var jv: Vector3 = e.jv
+		var way: Vector3 = jv.normalized() if jv.length() > 1e-6 else (e.dir as Vector3)
+		ev.normal = -way
 		var speed := maxf(float(e.speed), 1.0)
-		ev.velocity = (e.dir as Vector3) * speed
+		ev.velocity = way * speed   # (the blow and its chips follow the law's impulse: spell_physics 2.3)
 		ev.mass_kg = J / speed
 		ev.heat = p.heat
 		ev.wet = p.wet
@@ -552,11 +611,47 @@ func _flush() -> void:
 		ev.time = float(_tick) / float(Engine.physics_ticks_per_second)
 		if J > 0.0 or p.wet > 0.0 or p.heat != 0.0:
 			if HitQueue.current != null and is_instance_valid(HitQueue.current):
-				HitQueue.current.push(ev, f, part, J, e.at)
+				HitQueue.current.push(ev, f, part, J, e.at, p.cast, way)
 			else:
-				SpellHits.apply(ev, f, part, J, e.at, p.can_sever)
-		blows.append({"cast": p.cast, "fighter": f, "part": String(part.part_name), "J": J, "tick": _tick, "pieces": int(e.n), "at": e.at})
+				SpellHits.apply(ev, f, part, J, e.at, p.can_sever, way)
+		blows.append({"cast": p.cast, "fighter": f, "part": String(part.part_name), "J": J, "tick": _tick, "pieces": int(e.n), "at": e.at, "way": way, "school": p.school})
 	_pending.clear()
+
+
+## A contact on a Breakable: summed as a vector per (cast, Breakable) per physics step, then ONE Breakable.struck (H3: split
+## into pieces or rays a blow would fall under J_MIN or lose its square). The blow lands on what it touched and nothing else.
+func add_breakable(p: Piece, b: Breakable, at: Vector3, J: Vector3) -> void:
+	if b == null or not is_instance_valid(b) or b.broken:
+		return
+	var key := "%d|%d" % [p.cast, b.get_instance_id()]
+	var e: Dictionary = _brk.get(key, {})
+	if e.is_empty():
+		e = {"b": b, "jv": Vector3.ZERO, "at": at, "best": 0.0, "cast": p.cast}
+		_brk[key] = e
+	e.jv = (e.jv as Vector3) + J
+	if J.length() > float(e.best):
+		e.best = J.length()
+		e.at = at
+
+
+func _flush_breakables() -> void:
+	if _brk.is_empty():
+		return
+	var keys := _brk.keys()
+	keys.sort()
+	for key: String in keys:
+		var e: Dictionary = _brk[key]
+		var b: Breakable = e.b
+		if not is_instance_valid(b) or b.broken:
+			continue
+		var jv: Vector3 = e.jv
+		if _cap.has(int(e.cast)):
+			var J := minf(jv.length(), float(_cap[int(e.cast)]))
+			_cap[int(e.cast)] = float(_cap[int(e.cast)]) - J
+			jv = jv.normalized() * J if jv.length() > 1e-6 else jv
+		b.struck(e.at, jv.length(), jv.normalized() if jv.length() > 1e-6 else Vector3.DOWN)
+		stats["breakable"] = int(stats.get("breakable", 0)) + 1
+	_brk.clear()
 
 
 # ------------------------------------------------------------------------------------------------ lodged
@@ -729,7 +824,7 @@ func _splash(p: Piece, part: VoxelPart, _at: Vector3) -> void:
 			Matter.current.wet_part(q, share)
 
 
-func _shatter(p: Piece, at: Vector3, n: Vector3, speed: float, res: Dictionary) -> void:
+func _shatter(p: Piece, at: Vector3, n: Vector3, speed: float, res: Dictionary, axis := Vector3.ZERO) -> void:
 	p.state = GONE
 	p.fade = 0.0
 	var pr: Array = res.get("pieces", [2, 3])
@@ -739,12 +834,16 @@ func _shatter(p: Piece, at: Vector3, n: Vector3, speed: float, res: Dictionary) 
 	var v := rf("deflect.stop_share") * speed
 	for i in k:
 		var a := TAU * float(i) / float(k) + float(p.id) * 0.7
-		var side := n.cross(Vector3.UP)
+		# (the fan opens round the MIRROR of its travel over the struck surface, not the normal: spell_physics 3.3)
+		var ax := axis if axis.length() > 0.5 else n
+		var side := ax.cross(Vector3.UP)
 		if side.length() < 0.1:
-			side = n.cross(Vector3.RIGHT)
+			side = ax.cross(Vector3.RIGHT)
 		side = side.normalized()
-		var up := side.cross(n).normalized()
-		var d := (n * 0.6 + side * cos(a) + up * sin(a)).normalized()
+		var up := side.cross(ax).normalized()
+		var d := (ax * 0.6 + side * cos(a) + up * sin(a)).normalized()
+		if d.dot(n) < 0.05:
+			d = (d - n * (2.0 * d.dot(n) - 0.1)).normalized()
 		var q := spawn({"mat": into, "school": p.school, "form": p.form, "cast": p.cast, "size_m": s, "mass_kg": p.mass_kg / float(k),
 			"pos": at + n * (p.radius + 0.01) + d * 0.02, "vel": d * v, "cubes": p.cubes, "leading": p.leading})
 		q.hits = 1
@@ -775,3 +874,4 @@ func clear() -> void:
 	spent.clear()
 	_pending.clear()
 	_cap.clear()
+	_brk.clear()

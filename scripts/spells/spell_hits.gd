@@ -137,7 +137,8 @@ static func area(ev: HitEvent, f: Fighter) -> Array:
 
 ## The blow lands (Fighter.apply_hit) and then the element's side of it. Returns apply_hit's result, with "side": the
 ## element effects that took (["burn", "cold", "wet", "heat", "charge"]).
-static func apply(ev: HitEvent, f: Fighter, part: VoxelPart, J := -1.0, face: Variant = null, sever := true) -> Dictionary:
+## `way` (optional): the contact law's impulse direction (docs/tech/spell_physics.md 2.3): the push follows it (Knockback.on_hit).
+static func apply(ev: HitEvent, f: Fighter, part: VoxelPart, J := -1.0, face: Variant = null, sever := true, way := Vector3.ZERO) -> Dictionary:
 	if f == null or not is_instance_valid(f) or part == null or not is_instance_valid(part):
 		return {}
 	# (One spell is one blow on each part it reaches: a Burst's several shares on one part, or its blow on a part it has already
@@ -153,8 +154,9 @@ static func apply(ev: HitEvent, f: Fighter, part: VoxelPart, J := -1.0, face: Va
 	var res: Dictionary = {}
 	if float(h.impulse) > 0.0:
 		# (The whole blow pushes him, robe or not: the push is taken before the clothes' share, so a hit the robe soaks
-		# still moves him. Every hit pushes him: docs/tech/knockback.md; blasts: HitQueue.push_area)
-		Knockback.on_hit(ev, f, part, float(h.impulse), h.point)
+		# still moves him. Every hit pushes him: docs/tech/knockback.md; blasts: HitQueue.push_area; the push follows the
+		# contact law's way when it has one: docs/tech/spell_physics.md 2.3)
+		Knockback.on_hit(ev, f, part, float(h.impulse), h.point, way)
 	HitChips.before(f, part, h)   # (the clothes' share of the blow first: HitChips)
 	var robed := ClothLayer.whole_at(part, h)   # (his cloth whole where it lands, asked before the blow: ClothLayer.took_whole)
 	if float(h.impulse) > 0.0:

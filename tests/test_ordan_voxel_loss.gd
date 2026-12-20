@@ -26,6 +26,7 @@ func _steps(n: int) -> void:
 
 
 func _setup() -> void:
+	HitChips.reset()
 	stage = Node3D.new()
 	add_child(stage)
 	Wizard.stage(stage, true)
@@ -46,7 +47,7 @@ func _done() -> void:
 	if stage != null and is_instance_valid(stage):
 		stage.queue_free()
 	stage = null
-	HitChips.cloth = Callable()
+	HitChips.reset()
 	Physique.forced = ""
 
 

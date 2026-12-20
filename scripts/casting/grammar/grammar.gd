@@ -47,7 +47,7 @@ extends RefCounted
 ##   discovery: bool (MIXTURE)   wand_damage: bool (BACKFIRE: the wand loses voxels)   echo, crescendo, spark: bool
 ##   channels: product of every boost before the cap (stance, rhythm, siphon, and a running caster's carry factor)
 ##   power_channels: the boosts on power only   carry: running's momentum factor (missile speed / speed without running)
-##   channels_capped: bool   repeats: int   momentum: float (mass x the missile's whole speed, carried sideways part included)
+##   channels_capped: bool   repeats: int   momentum: float (mass x the missile's whole speed, carried sideways part included; every form has one: spell_physics.md 2.1)   flux: Beam N s per s
 ##   summon: bool, max_summons: int, replaces_summons: int   topples_walls: int   beam_mana_per_s / beam_blood_per_s: float
 ##   combo_result / order_rule: text from data/interactions.json   cost_parts: every factor of the mana cost
 ##   combo_kind: the matrix entry's kind (double | named | plain)   combo_tier: plain | control   combo_mvp: bool
@@ -304,6 +304,12 @@ static func charge_cost_of(r: RecognitionResult) -> float:
 	return 1.0 + (Tuning.f("mana.charge_cost_max") - 1.0) * _charge_t(r)
 
 
+## data/spell_physics.json forms.<form>.form_k (0 when the form has none)
+static func _form_k(form: String) -> float:
+	var fk: Variant = ((SpellContact.data().get("forms", {}) as Dictionary).get(form, {}) as Dictionary).get("form_k")
+	return float(fk) if (fk is float or fk is int) else 0.0
+
+
 static func _size_entry(key: String, size: int) -> float:
 	var a := Tuning.arr(key)
 	return float(a[clampi(size, 0, a.size() - 1)])
@@ -496,11 +502,32 @@ static func compose(r: RecognitionResult, ctx: CastContext = null) -> SpellSpec:
 		momentum = mass * speed
 	elif form == "mark":
 		# the sigil dart flies at mark.speed x the Bolt speed and lands with no push and no voxel taken: the mark is no
-		# hit, its detonation is (DESIGN "סימן: בלי נזק")
+		# hit, its detonation is (DESIGN "סימן: בלי נזק"): mass_kg and momentum 0 (transfer 0 on a wizard). Its weight
+		# against cover and spells (C1, spell_physics.md forms.mark: mass x v_ref x form_k) rides as extra.cover_momentum
 		speed = _size_entry("spell.bolt_speed_mps", src.speed_class) * Tuning.f("mark.speed")
+		ex["cover_momentum"] = mass * _size_entry("spell.bolt_speed_mps", 1) * _form_k(form)
 		mass = 0.0
 	elif form == "tether":
+		# no momentum: the cord is a joint, its pull is Knockback's drive (docs/tech/spell_physics.md forms.tether)
 		speed = _size_entry("spell.bolt_speed_mps", src.speed_class) * Tuning.f("tether.head_speed")
+	else:
+		# EVERY SPELL IS PHYSICAL (C1, docs/tech/spell_physics.md 2.1): every form carries a momentum, set here (one place).
+		# v_ref is a medium Bolt's speed; form_k is data/spell_physics.json forms.<form>.form_k. Burst and Nova: a blast of
+		# mass x v_ref x form_k; Beam: a flux of that many N s per second while held (extra.flux); Wall and Rune: matter rising
+		# into what stands there, mass x raise speed (runes.json's own push spec rides on top, EVERY RUNE IS DIFFERENT); Orbit:
+		# per body; Imbue the weapon's own swing.
+		var v_ref := _size_entry("spell.bolt_speed_mps", 1)
+		var k := _form_k(form)
+		match form:
+			"burst", "nova":
+				momentum = mass * v_ref * k
+			"beam":
+				momentum = mass * v_ref * k
+				ex["flux"] = momentum
+			"wall", "rune":
+				momentum = mass * Tuning.f("spell.raise_speed_mps")
+			"orbit":
+				momentum = mass / maxf(1.0, float(copies)) * v_ref * k
 	spec.speed_mps = speed
 	spec.mass_kg = mass
 	ex["momentum"] = momentum
