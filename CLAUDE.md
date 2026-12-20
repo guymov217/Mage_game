@@ -118,6 +118,14 @@ $G --headless --path . --script res://tests/run_suites.gd -- grammar
   ripple out from the struck point, shadow pools and clings. Nothing passes through a body as if he were not there.
   Spells that meet in the air collide by their momentum and the school reactions. Cosmetic scatter is seeded so both
   sides of a networked duel see the same; only the blow is authoritative. Design: docs/tech/spell_physics.md.
+- CREATURES REACT TO EVERY SPELL (Guy, 20 Dec: "monsters don't look affected by or reacting to the spells that hit them").
+  Every creature and boss is hit by spells exactly as a wizard is, through the same path (SpellHits / HitQueue / Knockback /
+  HitChips / solid matter): it is pushed by the spell's momentum (light ones flinch, heavy ones stagger, small ones fly), it
+  loses voxels at the point of impact in the element's own way, solid matter lodges in it, parts sever where its body allows,
+  and it reacts visibly at once: a hurt flinch from the hit's direction, its own cry, and the school's status on its own
+  matter (paper burns and curls, ink splashes, glass cracks, wax melts, a bell rings, frozen, soaked, gripped, cut). The hit
+  interrupts or delays its attack as its design says (bosses resist by phase, never ignore). Nothing absorbs a spell without
+  a visible answer. Design: docs/bestiary/REACTIONS.md.
 - RUNES AND SPELLS LOOK RICH (Guy, 20 Dec: "invest more in the visuals of the runes and the spells; the runes' floor mark
   is too simple"). A rune's floor mark is never a plain thin ring with a small glyph: it is a carved, layered sigil (outer
   band with its own micro-script, inner rings, the school's own geometry and matter, real voxel relief in the floor, living
@@ -132,6 +140,10 @@ $G --headless --path . --script res://tests/run_suites.gd -- grammar
   8 m, never hidden); networked duels have NO hitstop at all (offline modes keep it); the Ward stays neutral warm white #f3ead2
   (never a school colour); glowing-dust mode colours wound dust by the school that made it (accent, 40% energy), warm white for
   wounds with no school. Details: docs/style/spell_vfx_bible.md section 10.
+- GUY'S DUEL DECISIONS (20 Dec, docs/tech/duel_core.md section 9): a charged spell whose 1.5 s run out while the Ward is held
+  FIRES anyway (its mana is never lost); a time-out round with exactly equal voxels lost is a DRAW that nobody scores (no
+  extra round); the bot's tiers are the academy ranks Initiate, Student, Scholar, Magister, Archmage, and a new player meets
+  tier 2 (Student, wins about half against a beginner) first; between rounds the arena (the courtyard) is REBUILT whole.
 - HUD AND THE ACADEMY HUB GET REAL INVESTMENT (Guy's order), but never cluttered: no display that is not needed.
   DESIGN "ממשק": no health bar (the body is read from the robe and the wounds), mana reads at the wand tip; show on
   screen only what the player cannot read from the world (docs/style/hud_hub.md). The menu is the academy itself (the
