@@ -123,3 +123,5 @@ test_trial_joints
 test_trial_ordinary
 test_trial_spells
 test_ordan_bisect
+test_creature_framework
+test_creature_reactions

@@ -99,9 +99,9 @@ static func take_k(row: Dictionary, J_ref := -1.0) -> float:
 ## The take for this hit: blasts take x blast_take_x; a vapour body takes its energy or its solid share by the school.
 static func take_for(row: Dictionary, school: String, blast: bool, J_ref := -1.0) -> float:
 	var m: Array = row.mount
-	if String(m[0]) == "vapour":
-		return float(m[2]) if school in ["earth", "ice", "metal", "necromancy"] else float(m[1])
 	var tk := take_k(row, J_ref)
+	if String(m[0]) == "vapour":
+		tk = float(m[2]) if school in ["earth", "ice", "metal", "necromancy"] else float(m[1])
 	return minf(1.0, tk * f("blast_take_x")) if blast else tk
 
 
@@ -148,7 +148,13 @@ static func predict(row: Dictionary, school: String, J: float, blast: Array = []
 		P = Tuning.f("knockback.gain_hit") * J * take * sk
 	else:
 		P = Tuning.f("knockback.gain_blast") * J * sk * maxf(0.0, 1.0 - float(blast[0]) / float(blast[1])) * take
-	var raw := P * conv(row, point, M)
+	return ladder(row, school, P * conv(row, point, M), sk, point, phase)
+
+
+## [dv, tier] for `raw` m/s of the tier point's speed change (P x take x conv): the school's named answer (point hits), else
+## KnockbackModel.tier_for on the creature's ladder (a stagger held to stagger_dv_k x b), at most its max tier. The one rule
+## predict and CreatureKnock share.
+static func ladder(row: Dictionary, school: String, raw: float, sk: float, point: bool, phase := "") -> Array:
 	var t := tiers(row, phase)
 	var hd := f("hit_down_k") * float(t[1])
 	var dv := 0.0
@@ -165,6 +171,19 @@ static func predict(row: Dictionary, school: String, J: float, blast: Array = []
 			dv = minf(dv, f("stagger_dv_k") * float(t[1]))
 	tier = mini(tier, max_tier(row))
 	return [dv, tier]
+
+
+## The boss phase a row's `phases` names for this creature now: memory.react_phase when its AI sets one, else the phase at its
+## memory.stage (the row's phases in order), else "" (no phase).
+static func phase_of(row: Dictionary, memory: Dictionary) -> String:
+	var ph: Dictionary = row.get("phases", {})
+	if ph.is_empty():
+		return ""
+	var named := String(memory.get("react_phase", ""))
+	if ph.has(named):
+		return named
+	var keys := ph.keys()
+	return String(keys[clampi(int(memory.get("stage", 0)), 0, keys.size() - 1)])
 
 
 ## The matter a section is made of (its row's section_matter, else the body's).

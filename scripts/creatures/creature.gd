@@ -63,6 +63,17 @@ var last_part := ""
 var last_spell_id := 0
 var last_cells: Array = []
 var death_age := 0.0
+# The shared framework (docs/bestiary/FRAMEWORK.md): its answer to spells (CreatureReact, made on first use), its moves
+# (CreatureMoves), its state machine (CreatureBrain) and its animation (CreatureAnimator). A creature with none of the last three
+# keeps the trial's own AI (CreatureDirector._ai); every creature has the first.
+var rx: CreatureReact = null
+var moves: CreatureMoves = null
+var brain: CreatureBrain = null
+var anim: CreatureAnimator = null
+var def: Dictionary = {}           # data/creatures/bestiary/<id>.json (CreatureDef.load), when it has one
+var last_knock: Dictionary = {}    # the last push it took (CreatureKnock.receive)
+var pending_hit: Dictionary = {}   # what the next apply_hit must know that SpellHits' hit dict cannot carry: {section, guarded, chip_share, axis}
+var _row: Dictionary = {}
 const QUEST_PARTS := ["bookmark", "left_binding", "right_binding", "spine", "roots", "heart", "glass_pot", "lantern", "whale", "vortex", "prism", "slate"]
 
 # Use the same indexed voxels as the drawing, without allocating a second
@@ -193,6 +204,35 @@ class Core extends VoxelPart:
 			fit_collider()
 		return indices
 
+	## HitChips takes its voxels through here (REACTIONS.md 2.4): the cells leave the creature's drawing and its colliders through
+	## Creature.erase_cells (no scatter: HitChips makes the pieces), and a boss's puzzle part keeps its guarded floor (only its own
+	## solution breaks it open). Returns VoxelPart.remove_voxels' records.
+	func remove_voxels(indices: Array, _smear := true, _notify := true) -> Array:
+		var a := fighter as Creature
+		if a == null or not is_instance_valid(a):
+			return super.remove_voxels(indices, _smear, _notify)
+		var out := []
+		var keys := []
+		var lps := local_positions()
+		var gt := global_transform
+		var keep := a.quest_floor()
+		for i in indices:
+			if i < 0 or i >= fx.size() or alive[i] == 0:
+				continue
+			var k := grid_key(i)
+			if not a.visual.cells.has(k):
+				continue
+			var sec := a._section(k)
+			if keep.has(sec):
+				if int(keep[sec]) <= 0:
+					continue
+				keep[sec] = int(keep[sec]) - 1
+			keys.append(k)
+			out.append({"p": gt * lps[i], "color": colors[i], "kind": kinds[i], "veil": false, "i": i})
+		if not keys.is_empty():
+			a.erase_cells(keys, false)
+		return out
+
 	func _integrate_forces(body_state: PhysicsDirectBodyState3D) -> void:
 		# Contacts go to Combat and a severed piece lies down, as on any VoxelPart.
 		super._integrate_forces(body_state)
@@ -265,6 +305,7 @@ func change_model(key: String) -> void:
 		push_error("Missing creature model " + key)
 		return
 	model_id = key
+	_row = {}
 	var model: Dictionary = _catalog[key]
 	var dim: Array = model.dimensions
 	var grid_size := Vector3i(int(dim[0]), int(dim[1]), int(dim[2]))
@@ -483,8 +524,8 @@ func pos() -> Vector3:
 
 
 func seek(goal: Vector3, speed: float, dt: float) -> void:
-	if not alive or dt <= 0.0:
-		return
+	if not alive or dt <= 0.0 or (rx != null and rx.busy()):
+		return   # (staggered, down, rising or gripped: its drive is off, CreatureReact)
 	var offset := goal - pos()
 	var desired := (offset * BRAKE_DISTANCE_RATE).limit_length(maxf(speed, 0.0))
 	var dv := desired - torso.linear_velocity
@@ -504,6 +545,8 @@ func seek(goal: Vector3, speed: float, dt: float) -> void:
 
 func face(at: Vector3, dt: float) -> void:
 	var offset := at - pos()
+	if rx != null and rx.busy():
+		return
 	if dt <= 0.0 or offset.x * offset.x + offset.z * offset.z < 0.00001:
 		return
 	yaw = torso.global_rotation.y
@@ -648,7 +691,7 @@ func _separate(part: Core, axis: Vector3, school: String) -> void:
 	erase_cells(rest, true, axis, school)
 
 
-func chip(at: Vector3, direction: Vector3, impulse: float, school: String, section := "", cut_normal := Vector3.ZERO, pointed := false, guarded := false) -> int:
+func chip(at: Vector3, direction: Vector3, impulse: float, school: String, section := "", cut_normal := Vector3.ZERO, pointed := false, guarded := false, push := true) -> int:
 	_last_removed = []
 	last_cells = []
 	_severed.clear()
@@ -662,7 +705,9 @@ func chip(at: Vector3, direction: Vector3, impulse: float, school: String, secti
 	if not is_instance_valid(struck):
 		return 0
 	var j := minf(impulse, total_mass() * MAX_HIT_SPEED)
-	if _collapsed:
+	if not push:
+		pass   # (a spell's blow: its push is Knockback's alone, CreatureKnock; REACTIONS.md 2.0)
+	elif _collapsed:
 		struck.apply_impulse(axis * minf(j, struck.mass * MAX_HIT_SPEED), at - struck.global_position)
 	else:
 		# A strike accelerates the whole assembly and twists the actual limb.
@@ -735,6 +780,19 @@ func apply_hit(part: VoxelPart, hit: Dictionary) -> Dictionary:
 	var result := {"removed": [], "severed": [], "dmg": 0.0}
 	if not parts.has(part) or untouchable:
 		return result
+	# A spell's blow (SpellHits.apply: it carries "chip") reads what the director or executor knew of it (pending_hit), pushes
+	# nothing itself (Knockback did) and hands HitChips its damage: J x chip_dmg_per_Ns x the matter's resistance, so HitChips
+	# takes the element's own shape on top of the crater, at most creature_max_share of its cells (REACTIONS.md 2.4).
+	var spell := hit.has("chip")
+	if spell and not pending_hit.is_empty():
+		hit = hit.duplicate()
+		for key in pending_hit:
+			hit[key] = pending_hit[key]
+		pending_hit = {}
+	if spell and not hit.has("school"):
+		hit = hit.duplicate()
+		hit.school = str((hit.chip as Dictionary).get("school", ""))
+		hit.kind = str((hit.chip as Dictionary).get("kind", ""))
 	var velocity: Vector3 = hit.get("dir", Vector3.UP)
 	var plane := Vector3.ZERO
 	if hit.get("type") == "edge" or hit.get("kind") == "cut":
@@ -744,7 +802,17 @@ func apply_hit(part: VoxelPart, hit: Dictionary) -> Dictionary:
 			plane = Vector3.UP.cross(velocity)
 	result.dmg = float(chip(hit.get("point", part.global_position), velocity,
 		float(hit.get("impulse", 0.0)), str(hit.get("school", "")), str(hit.get("section", "")), plane, hit.get("type") == "point",
-		bool(hit.get("guarded", false))))
+		bool(hit.get("guarded", false)), not spell))
+	if spell:
+		var row := react_row()
+		var school := str(hit.get("school", ""))
+		var matter := CreatureReactData.matter_of(row, last_part)
+		var resist := float(((CreatureReactData.shared().matter_resist as Dictionary).get(matter, {}) as Dictionary).get(school, 1.0))
+		var shares: Array = CreatureReactData.arr("creature_max_share")
+		var cap := float(shares[1] if str(hit.get("section", last_part)) in (row.get("sever", {}) as Dictionary) else shares[0]) * float(_whole_cells) / 0.8
+		var dmg := float(hit.get("impulse", 0.0)) * CreatureReactData.f("chip_dmg_per_Ns") * resist * float(hit.get("chip_share", 1.0))
+		result.dmg = maxf(float(result.dmg), minf(dmg, cap))
+		_sever_by_damage(part, hit, result)
 	result.removed = _last_removed
 	result.severed = _severed.duplicate()
 	return result
@@ -764,7 +832,7 @@ func collapse() -> void:
 		visual.spill(float(memory.spec.attacks.leap_splash.splash_radius_m[int(memory.units > 1)]))
 	_collapsed = true
 	state = "dead"
-	rig.clear()
+	rig.limp()   # (its joints go limp for anim.death_limp_s, then let go: _physics_process)
 	for part: Core in parts:
 		part.axis_lock_angular_x = false
 		part.axis_lock_angular_z = false
@@ -774,9 +842,16 @@ func collapse() -> void:
 		part.collision_layer = VoxelPart.LAYER_DEBRIS if part.alive_count > 0 else 0
 		part.severed = part != torso
 		if part.alive_count > 0:
+			# It dies the way the last blow pushed it (its speed and way; a spin about the axis square to it), else it slumps.
+			var v: Vector3 = last_knock.get("v", Vector3.ZERO)
 			var spread := (part.global_position - pos()).normalized()
-			part.apply_central_impulse((spread + Vector3.UP * 0.4) * part.mass)
-			part.angular_velocity += Vector3(0.35, -0.7, 0.6) * (1 + parts.find(part) % 3)
+			if v.length() > 0.05:
+				part.apply_central_impulse(v * part.mass)
+				var axis := Vector3.UP.cross(Vector3(v.x, 0.0, v.z).normalized()) if Vector3(v.x, 0.0, v.z).length() > 0.05 else Vector3.RIGHT
+				part.angular_velocity += axis * v.length() * CreatureReactData.f("anim.death_spin_k") * (1 + parts.find(part) % 3)
+			else:
+				part.apply_central_impulse((spread + Vector3.UP * 0.4) * part.mass)
+				part.angular_velocity += Vector3(0.35, -0.7, 0.6) * (1 + parts.find(part) % 3)
 	_sync_remains()
 	died.emit(self, "creature")
 
@@ -811,7 +886,122 @@ func _sync_remains() -> void:
 func _physics_process(dt: float) -> void:
 	if _collapsed:
 		death_age += dt
+		if death_age >= CreatureReactData.f("anim.death_limp_s") and not rig._links.is_empty():
+			rig.clear()   # (limp first, then the joints let go: a physical death, CreatureAnimator)
 		_sync_remains()
+		return
+	if rx != null:
+		rx.tick(dt)
+	if moves != null and alive:
+		moves.tick(dt)
+
+
+# ------------------------------------------------------------------------------------------------ the shared framework's side
+
+## Its answer to spells (CreatureReact), made on first use.
+func reactor() -> CreatureReact:
+	if rx == null:
+		rx = CreatureReact.new(self)
+	return rx
+
+
+## Its row in data/creatures/react.json (by cid, then model; a creature with no row reacts by its mass: CreatureReactData.of).
+func react_row() -> Dictionary:
+	if _row.is_empty():
+		_row = CreatureReactData.of(cid, model_id, total_mass())
+	return _row
+
+
+## The mass the push is reckoned on: its row's design mass (react.json M), or its bodies' when it has no row.
+func react_mass() -> float:
+	var row := react_row()
+	return total_mass() if row.has("_default") else float(row.M)
+
+
+## Knocked down or thrown: its upright lock lets go (the torso tips over, CreatureKnock).
+func unlock_upright() -> void:
+	if is_instance_valid(torso):
+		torso.axis_lock_angular_x = false
+		torso.axis_lock_angular_z = false
+
+
+## Its get-up (CreatureReact, over getup_s): the torso turned back upright about its own yaw in `left` s; `done`: set upright, the
+## lock back on, the whole assembly moved with it (set_pose keeps its joints' shape).
+func right_itself(left: float, done: bool) -> void:
+	if not is_instance_valid(torso):
+		return
+	var fwd := torso.global_basis.z
+	var yaw_now := atan2(fwd.x, fwd.z) if Vector2(fwd.x, fwd.z).length() > 0.05 else torso.global_rotation.y
+	var goal := Basis(Vector3.UP, yaw_now)
+	if done:
+		var p := torso.global_position
+		p.y = maxf(p.y, home.y)
+		set_pose(Transform3D(goal, p))
+		torso.angular_velocity = Vector3.ZERO
+		torso.axis_lock_angular_x = true
+		torso.axis_lock_angular_z = true
+		return
+	var q := (goal * torso.global_basis.orthonormalized().inverse()).get_rotation_quaternion()
+	var ang := q.get_angle()
+	if ang > 0.001:
+		torso.angular_velocity = q.get_axis().normalized() * ang / maxf(left, 0.05)
+
+
+## What its puzzle parts may still lose (section -> cells above the guarded floor) when it is a boss; {} otherwise.
+func quest_floor() -> Dictionary:
+	var keep := {}
+	if not boss or _collapsed:
+		return keep
+	var floor_share := float(CreatureDirector._balance.get("guarded_floor", 1.0))
+	for quest: String in QUEST_PARTS:
+		if _stock.has(quest) and not bool(pending_hit.get("solution", false)):
+			keep[quest] = int(_remaining.get(quest, 0)) - ceili(float(_stock[quest]) * floor_share)
+	return keep
+
+
+## Sever by damage (REACTIONS.md 2.10): a section its row lets come off (row.sever: stages) takes a deep blow first (its first stage:
+## the J past sever_Ns_per_kg23[0] x m^(2/3), x sever_blunt_k for a blunt blow) and comes off on a later spell past [1]; one part a
+## spell (SpellHits' "nosever" once a spell severed), never a puzzle part, never on a no_sever body.
+func _sever_by_damage(part: VoxelPart, hit: Dictionary, result: Dictionary) -> void:
+	var row := react_row()
+	if bool(row.get("no_sever", false)) or bool(hit.get("nosever", false)) or not alive:
+		return
+	var sec := str(hit.get("section", last_part))
+	var sv: Dictionary = row.get("sever", {})
+	if not sv.has(sec) or sec in QUEST_PARTS or not active_part(sec):
+		return
+	var body := body_for(sec)
+	if body == torso:
+		return
+	var th: Array = CreatureReactData.arr("sever_Ns_per_kg23")
+	var J := float(hit.get("impulse", 0.0))
+	var edge := str(hit.get("type", "")) in ["edge", "point"] or str(hit.get("kind", "")) == "cut"
+	var need_k := 1.0 if edge else CreatureReactData.f("sever_blunt_k")
+	var m23 := pow(maxf(0.001, body.mass), 2.0 / 3.0)
+	var dmgs: Dictionary = memory.get("sever_dmg", {})
+	var d := float(dmgs.get(sec, 0.0)) + J / (m23 * need_k)
+	dmgs[sec] = d
+	memory["sever_dmg"] = dmgs
+	var stages: Dictionary = memory.get("sever_stage", {})
+	var stage := int(stages.get(sec, 0))
+	var spell_id := int(hit.get("spell", last_spell_id))
+	var one := int(sv[sec]) <= 1
+	var off := false
+	if stage == 0 and d >= float(th[0]):
+		if one:
+			off = true
+		else:
+			stages[sec] = 1   # (deep-cut or cracked: the first stage)
+			memory["sever_spell"] = spell_id
+	elif stage == 1 and d >= float(th[1]) and (spell_id == 0 or spell_id != int(memory.get("sever_spell", -1))):
+		off = true
+	memory["sever_stage"] = stages
+	if off:
+		var n: int = visual.cell_count()
+		sever_piece(sec)
+		stages[sec] = 2
+		if visual.cell_count() < n:
+			result.severed = [body]
 
 
 func paper_knot_damage(local_at: Vector3, radius: float) -> int:

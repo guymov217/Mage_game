@@ -235,7 +235,10 @@ func _physics_process(dt: float) -> void:
 			continue
 		a.age += dt
 		a.stagger = maxf(0.0, a.stagger - dt)
-		if a.stagger <= 0.0:
+		if a.brain != null:
+			if a.stagger <= 0.0:
+				a.brain.tick(dt)   # (a framework creature: its own state machine and moves, docs/bestiary/FRAMEWORK.md)
+		elif a.stagger <= 0.0:
 			var ai = _ai(a)
 			if a.telegraph > 0.0:
 				a.telegraph = maxf(0.0, a.telegraph - dt)
@@ -299,48 +302,37 @@ func impact(a: Creature, school: String, form: String, power: float, at: Vector3
 			ev.velocity = -ev.normal * speed
 	elif school == "blades":
 		ev.kind = "cut"
+	if school == "blades" or ev.kind == "cut":
+		SpellHits.set_edge(ev, Vector3.UP.cross(direction))
+	# The spell's blow goes the wizard's way (docs/bestiary/REACTIONS.md 2.0): SpellHits.apply -> Knockback.on_hit (the push, by
+	# the spell's own momentum and its school's factor: CreatureKnock on the creature's mount, ladder and phase) -> HitChips (the
+	# element's voxels at the point) -> Creature.apply_hit (the crater, sever by damage) -> the element's side (heat, cold, wet,
+	# charge on its matter) -> CreatureReact (flinch, cry, interrupt, the school's first frame). The old flat push_multiplier and
+	# the director's own kick retire: air and water push harder by their school factor, as on a wizard.
 	var j := ev.momentum()
-	if school in ["air", "water", "telekinesis"]:
-		j *= float(_balance.push_multiplier)
-	if school == "air" and (a.model_id == "foldling_sheet" or a.cid == "ink_drops"):
-		j *= float(a.memory.spec.schools.air.push_mult)
 	var bounce: bool = school == "earth" and a.model_id == "foldling_box" and a.memory.get("chunk_hit", false)
 	var previous := int(a.memory.get("stage", 0)) if a.boss else 0
 	if a.alive and bounce:
-		a.kick(-ev.normal * j)
+		# A great stone rebounds off the box: it pushes, it takes nothing (the box's own rule).
+		Knockback.on_hit(ev, a, body, j, at)
 		a.last_cells.clear()
 	elif a.alive and a.boss and Boss.protects(a, school, at, payload):
-		# A puzzle part the wrong answer strikes still loses surface voxels where it was hit
-		# (every hit takes voxels), at a share of the blow, never below its guarded floor and
-		# never detached: only the puzzle's own solution breaks it open (Creature.chip).
-		var share := float(_balance.guarded_chip_share)
-		a.kick(-ev.normal * j * (1.0 - share))
-		var chipped := SpellHits.hit_dict(ev, body, j * share)
-		chipped.school = school
-		chipped.section = a.last_part
-		chipped.guarded = true
-		a.apply_hit(body, chipped)
-		react(a, ev, school, direction, j * (1.0 - share))
+		# A puzzle part the wrong answer strikes still loses surface voxels where it was hit (every hit takes voxels), at a share
+		# of the blow, never below its guarded floor and never detached: only the puzzle's own solution breaks it open
+		# (Creature.quest_floor). The push and the reaction are whole: a boss resists by phase, never by ignoring a spell.
+		a.pending_hit = {"section": a.last_part, "guarded": true, "chip_share": float(_balance.guarded_chip_share), "spell": spell_id}
+		SpellHits.apply(ev, a, body, j)
 	else:
-		var hit := SpellHits.hit_dict(ev, body, j)
-		hit.school = school
-		hit.section = a.last_part
+		a.pending_hit = {"section": a.last_part, "spell": spell_id, "solution": a.boss}
 		if ev.kind == "cut":
-			hit.axis = Vector3.UP.cross(direction)
-		a.apply_hit(body,hit)
-		react(a, ev, school, direction, j)
-		if body.alive_count > 0 and spell:
-			if ev.wet > 0.0:
-				yard.matter.wet_part(body,ev.wet)
-			if not is_zero_approx(ev.heat):
-				yard.matter.add_part(body,"heat" if ev.heat > 0.0 else "cold",absf(ev.heat))
-			if not is_zero_approx(ev.charge_e):
-				yard.matter.add_part(body,"charge",ev.charge_e)
+			a.pending_hit.axis = Vector3.UP.cross(direction)
+		SpellHits.apply(ev, a, body, j)
+	a.pending_hit = {}
 	if not a.alive:
 		return
 	_ai(a).hit(a, school, form, power, at, direction, payload)
-	if a.alive and a.cid not in ["ink_drops","foldling_crane"]:
-		cue(a, "weakness" if a.boss and previous != int(a.memory.get("stage", 0)) else "hit")
+	if a.alive and a.cid not in ["ink_drops","foldling_crane"] and a.boss and previous != int(a.memory.get("stage", 0)):
+		cue(a, "weakness")   # (its hurt cry is CreatureReact's, once a window: cry)
 	if a.alive and not a.boss and a.visual.cell_count() == 0:
 		defeat(a)
 
@@ -353,30 +345,22 @@ func impact(a: Creature, school: String, form: String, power: float, at: Vector3
 ## (memory.recoil, CreatureVisual.animate). A boss takes react.boss_k of the push and boss_flinch_k of the flinch: it
 ## resists, never ignores. Returns the tier (KnockbackModel: ROCK, STAGGER, DOWN, FLY).
 func react(a: Creature, ev: HitEvent, school: String, direction: Vector3, j_contact: float) -> int:
+	# (Kept for the trials' callers and tests: the push and the answer are CreatureKnock's and CreatureReact's, by the same
+	# Knockback model a wizard is pushed by. `j_contact` is the blow's J.)
 	if not is_instance_valid(a) or not a.alive or not is_instance_valid(a.torso):
 		return -1
-	var R: Dictionary = Creature._body.react
-	var M := maxf(0.001, a.total_mass())
-	var k := KnockbackModel.school_k(school)
-	var P := KnockbackModel.hit_P(ev.momentum(), k) * (float(R.boss_k) if a.boss else 1.0)
-	var tier := KnockbackModel.tier_for(P / M, k, false, true)
-	var dv := KnockbackModel.tier_cap(KnockbackModel.soft_dv(P / M), tier)
-	var way := Vector3(direction.x, 0.0, direction.z)
-	way = way.normalized() if way.length() > 0.001 else Vector3.ZERO
-	var given := minf(j_contact, M * Creature.MAX_HIT_SPEED) / M   # (Creature.chip's own kick, already given)
-	if dv > given and way != Vector3.ZERO:
-		a.kick(way * (dv - given) * M)
-	if tier >= KnockbackModel.DOWN:
-		a.kick(Vector3.UP * dv * float(Tuning.arr("knockback.tier_lift")[tier]) * M)
-	# (The flinch delays its next attack; it never stops the AI itself (a.stagger: a broken attack's, CreatureAI._break_attack):
-	# a creature's answer to a spell (a foldling opening under air, a tome's page burning, ink squeezed in a grip) is its AI's,
-	# and a stagger on every blow froze that answer. A warned attack goes on: its tell is the player's to read.)
-	var hold := float((R.flinch_s as Array)[tier]) * (float(R.boss_flinch_k) if a.boss else 1.0)
-	if a.telegraph <= 0.0:
-		a.next_attack = maxf(a.next_attack, a.age + hold)
-	a.memory.recoil = {"at": a.age, "dir": way if way != Vector3.ZERO else -ev.normal, "tier": tier, "dv": dv,
-		"deg": float((R.recoil_deg as Array)[tier]), "span": float(R.recoil_s), "rise": float(R.recoil_rise)}
-	return tier
+	if ev.school == "":
+		ev.school = school
+	var way := direction.normalized() if direction.length() > 0.001 else -ev.normal
+	var at := ev.point if ev.point != Vector3.ZERO else a.pos()
+	var info := CreatureKnock.receive(Knockback.current, ev, a, null, absf(Knockback.hit_P(j_contact, Knockback.event_k(ev))), way, at, false, at)
+	return int(info.get("tier", -1))
+
+
+## A creature's hurt cry (CreatureReact._cry): `<cid>_<key>` when its bank has it, else `<cid>_<fallback>`.
+func cry(a: Creature, key: String, fallback: String) -> void:
+	if _audio and is_instance_valid(a):
+		_audio.play(a, key if _audio.has(a, key) else fallback)
 
 
 func pool_hit(a: Creature, pool: Area3D, school: String, payload: String, at: Vector3) -> void:

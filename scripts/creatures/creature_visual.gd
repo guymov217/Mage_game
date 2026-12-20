@@ -19,6 +19,9 @@ uniform float luminous;
 instance uniform vec4 effects;
 instance uniform vec4 potion;
 instance uniform vec4 ink;
+instance uniform vec4 react;
+instance uniform vec4 status;
+instance uniform float rim;
 varying vec3 cell;
 void vertex() {
     cell = (VERTEX + origin) / unit_m - NORMAL * 0.125;
@@ -56,6 +59,7 @@ void fragment() {
     if (effects.w < 0.0 && luminous > 0.0) {
         base = vec3(0.17,0.15,0.14);
     }
+    base = mix(base, status.rgb, clamp(status.a, 0.0, 1.0));
     ALBEDO = base;
     METALLIC = metal;
     ROUGHNESS = effects.z < 0.0 ? 0.94 : gloss;
@@ -63,6 +67,8 @@ void fragment() {
     EMISSION = base * (mark > 0.0 ? heat : luminous * max(0.0, effects.w))
         + vec3(1.0,0.24,0.035) * (0.14+edge*1.15) * effects.x
         + vec3(0.64,0.81,1.0) * (effects.y+max(0.0,effects.z)*edge*0.7);
+    // A spell's first frame in its school's colour, and telekinesis's violet rim (CreatureReact.accent_now)
+    EMISSION += react.rgb * react.w * (0.6 + edge * 1.4) + vec3(0.54, 0.24, 1.0) * rim * (0.25 + edge * 2.0);
     if (ink.x > 0.0) {
         vec3 q = vec3(p);
         float grain = fract(sin(dot(q,vec3(2.1,1.4,3.9)))*491.7);
@@ -555,7 +561,15 @@ func animate(a, dt: float) -> void:
 			var local: Vector3 = a.torso.global_basis.orthonormalized().inverse() * (rc.dir as Vector3)
 			rot.x += local.z * amp
 			rot.z -= local.x * amp
+	if a is Creature and (a as Creature).rx != null:
+		# Its idle motion damped for a moment after a hit, so the hit's own motion reads (CreatureReact.idle_k; a tell is kept).
+		var ik: float = (a as Creature).rx.idle_k()
+		if ik < 1.0:
+			rot = Vector3(rot.x * ik - wind * 0.09 * (1.0 - ik), rot.y * ik, rot.z * ik)
+			rise *= ik
 	transform = Transform3D(Basis.from_euler(rot).scaled_local(stretch), Vector3.UP*rise)
+	var rx_acc: Array = (a as Creature).rx.accent_now() if a is Creature and (a as Creature).rx != null else []
+	var rx_tint: Array = (a as Creature).rx.status_tint() if not rx_acc.is_empty() else []
 
 	for i in _parts.size():
 		var node := _parts[i]
@@ -732,7 +746,15 @@ func animate(a, dt: float) -> void:
 		var basis_delta := Basis.from_euler(axis).scaled_local(size)
 		node.transform = Transform3D(basis_delta, pivot + basis_delta*(p-pivot) + offset)
 		node.set_instance_shader_parameter("effects",Vector4(wind+fire,_flash,frozen,glint))
+		if not rx_acc.is_empty():
+			var fc: Color = rx_acc[0]
+			var tc: Color = rx_tint[0]
+			node.set_instance_shader_parameter("react", Vector4(fc.r, fc.g, fc.b, float(rx_acc[1])))
+			node.set_instance_shader_parameter("rim", float(rx_acc[2]))
+			node.set_instance_shader_parameter("status", Vector4(tc.r, tc.g, tc.b, float(rx_tint[1])))
 	if a is Object and a.has_method("drive_joints"):
 		a.drive_joints(dt)
+	if a is Creature:
+		CreatureAnimator.post_visual(a as Creature, dt)   # (the flinch's drawn shove and squash, on top of the bodies: REACTIONS.md 2.5)
 	if _paper:
 		_paper.step(self,mem,age)

@@ -245,7 +245,16 @@ func drive(a: Creature, dt: float) -> void:
 			hinge.set_param(HingeJoint3D.PARAM_MOTOR_TARGET_VELOCITY, 0.0)
 			continue
 		var axis: Vector3 = link.axis
+		if a.rx != null and a.rx.lying() and a.rx.down_t > 0.0:
+			# Knocked down: its loose parts go limp while it lies (CreatureReact), its joints hold their shape loosely.
+			hinge.set_param(HingeJoint3D.PARAM_MOTOR_MAX_IMPULSE, float(link.inertia) * float(_settings.accel) * dt * 0.1)
+			hinge.set_param(HingeJoint3D.PARAM_MOTOR_TARGET_VELOCITY, 0.0)
+			continue
 		var goal := _target(a, key, axis)
+		if a.anim != null:
+			goal = a.anim.joint_goal(key, axis, goal)   # (keyed poses, layered secondary, flinch and status: CreatureAnimator)
+		elif a.rx != null:
+			goal = goal * a.rx.idle_k() + a.rx.rig_bias(key)   # (the idle damped after a hit; curl, sag: CreatureReact)
 		if link.rotary:
 			# A serial-dependent initial angle would launch distant orbiters
 			# at the speed limit while their hinges are still settling.
@@ -301,6 +310,15 @@ func detach(key: String) -> void:
 		if child == key or _links[child].parent == _bodies[key]:
 			_release(child)
 	_bodies.erase(key)
+
+
+## Its joints go limp (a physical death, CreatureAnimator; a knockdown's loose parts): the motors let go, the hinges still hold.
+func limp() -> void:
+	for link: Dictionary in _links.values():
+		var hinge: HingeJoint3D = link.joint
+		if is_instance_valid(hinge):
+			hinge.set_param(HingeJoint3D.PARAM_MOTOR_MAX_IMPULSE, 0.0)
+			hinge.set_param(HingeJoint3D.PARAM_MOTOR_TARGET_VELOCITY, 0.0)
 
 
 func clear() -> void:

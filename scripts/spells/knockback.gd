@@ -220,6 +220,9 @@ static func blast_loose(ev: HitEvent) -> int:
 # ------------------------------------------------------------------------------------------------ pushes
 
 static func _hit(k: Knockback, ev: HitEvent, f: Fighter, part: VoxelPart, J: float, at: Vector3) -> void:
+	if f is Creature:
+		CreatureKnock.on_hit(k, ev, f as Creature, part, J, at)   # (a creature's own mount, ladder and motion: REACTIONS.md 2.0)
+		return
 	var dir := SpellHits.dir_of(ev)
 	var ek := event_k(ev)
 	var tk := ev.school == "telekinesis"
@@ -272,6 +275,9 @@ static func blast_d(ev: HitEvent, f: Fighter) -> float:
 
 
 static func _blast(k: Knockback, ev: HitEvent, f: Fighter) -> void:
+	if f is Creature:
+		CreatureKnock.on_blast(k, ev, f as Creature)
+		return
 	var tor := f.torso
 	if tor == null or not is_instance_valid(tor) or tor.severed:
 		return

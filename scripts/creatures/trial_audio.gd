@@ -22,6 +22,10 @@ func _ready() -> void:
 		_pool.append(voice)
 
 
+func has(a: Creature, cue: String) -> bool:
+	return BANK.has_meta(a.cid + "_" + cue)
+
+
 func play(a: Creature, cue: String) -> void:
 	if _pool.is_empty() or Sfx.volume <= 0.0 or Sfx.backdrop_mul <= 0.0:
 		return
