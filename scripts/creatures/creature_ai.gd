@@ -246,7 +246,7 @@ static func _leech(a: Creature, dt: float) -> void:
 			d.drain(float(_t.leech_drain) * dt)
 			d.disrupt("leech", float(_t.leech_cling), float(_t.leech_penalty))
 		if not s.attached:
-			a.seek(s.get("target", arm), speed * 2.5, dt)
+			a.seek(s.get("target", arm), speed * float(_t.leech_approach_mult), dt)
 		return
 	p.y = 0.0
 	a.seek(p, speed, dt)

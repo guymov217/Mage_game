@@ -92,6 +92,8 @@
   "leap_splash": {
    "what": "coil, then leap at the wand hand (the wand, the hand, the forearm) where it was when the coil began; a miss splats on the floor and regathers",
    "range_m": {"value": [2.5, 3.5], "impl": true, "doc": "הבסטיארי הקסום: טיפות דיו (התקפה: small / great)"},
+   "strike_power": {"value": 0.3, "impl": true, "doc": "הבסטיארי הקסום: טיפות דיו (a leap that lands within reach of the caster strikes him with this share of a standard creature blow)"},
+   "tier_power": {"value": [1.4, 2.0], "impl": true, "doc": "הבסטיארי הקסום: טיפות דיו (with no cast spec, a hit of at least this power counts as a medium / great spell when the drop splits)"},
    "telegraph_s": {"value": [0.45, 0.7], "impl": true, "doc": "הבסטיארי הקסום: טיפות דיו (התקפה: the coil, small / great)"},
    "leap_mps": {"value": 6.0, "impl": true, "doc": "הבסטיארי הקסום: טיפות דיו (התקפה)"},
    "splash_radius_m": {"value": [0.25, 0.6], "impl": true, "doc": "הבסטיארי הקסום: טיפות דיו (התקפה: small / great; a great drop's splash is hard to keep the wand out of)"},
