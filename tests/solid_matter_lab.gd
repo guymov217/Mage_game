@@ -15,6 +15,7 @@ const ROWS := [["earth", "burst"], ["ice", "burst"], ["water", "burst"], ["earth
 
 var _sl: Dictionary = {}
 var _contact_seen := false
+var _aim_dy := 0.0                  # (a Bolt's aim moved down while it is cast: burst.solid_lab.bolt_aim_dy)
 
 
 func _ready() -> void:
@@ -51,7 +52,7 @@ static func row_title(r: Array) -> String:
 func _solid_reel() -> Array:
 	var out := []
 	var subs := {"earth": "stones and grit: the small ones lodge in him, the big chunks bounce and drop at his feet",
-		"ice": "frost shards stick in him", "water": "water is no solid: it splashes on him, never through",
+		"ice": "frost shards stick in him", "water": "water is no solid: it splashes on him and soaks him, never through (the sheet goes on only beside him)",
 		"earth_bolt": "the stone missile: its flakes lodge in him", "ice_bolt": "the ice missile snaps and its tip stays in him"}
 	for pass_: String in ["rt", "slow", "foe"]:
 		for r: Array in ROWS:
@@ -59,11 +60,12 @@ func _solid_reel() -> Array:
 			var m := {"name": "%s_%s" % [nm, pass_], "setup": "dummy", "settle_s": float(_sl.settle_s), "form": String(r[1]),
 				"play": [String(r[0]), 1, 1.0, "", {"glyph_at": _glyph_at(), "hold_frames": int(_sl.bolt_hold_frames)}],
 				"windup": true, "title": row_title(r), "row": nm}
+			var close := "sfluid" if nm in (_sl.fluid.rows as Array) else "sclose"
 			match pass_:
 				"rt":
-					m.merge({"cam": "sclose", "linger_s": float(_sl.rt_linger_s), "sub": "real time: " + String(subs[nm])})
+					m.merge({"cam": close, "linger_s": float(_sl.rt_linger_s), "sub": "real time: " + String(subs[nm])})
 				"slow":
-					m.merge({"cam": "sclose", "linger_s": float(_sl.slow_linger_s), "slowmo": float(_sl.slow),
+					m.merge({"cam": close, "linger_s": float(_sl.slow_linger_s), "slowmo": float(_sl.slow),
 						"sub": "slowed x4: " + String(subs[nm])})
 				"foe":
 					m.merge({"cam": "sfoe", "linger_s": float(_sl.foe_linger_s), "sub": "the duel view, 12 m away"})
@@ -76,7 +78,19 @@ func _solid_reel() -> Array:
 func _begin(m: Dictionary) -> void:
 	solid.clear()                   # (the last moment's pieces leave with its dummy)
 	_contact_seen = false
+	_behind_caster(String(m.get("cam", "")) != "sfoe")
 	super._begin(m)
+
+
+## The 12 m duel view stands where the stage's wall behind the caster is (its long wall 2.6 m behind him and the hall
+## beyond it): their walls and buildings are not drawn for that view (they are behind the camera; their torches still
+## light the stage), as the Burst lab hides the target row for its foe camera.
+func _behind_caster(show: bool) -> void:
+	var z0 := float(_st.caster_z) + float(_sl.foe.get("hide_beyond_m", 2.0))
+	for n: Node in get_children():
+		if n is Node3D and (n as Node3D).global_position.z > z0 and not n is Camera3D:
+			for g: Node in n.find_children("*", "GeometryInstance3D", true, false):
+				(g as GeometryInstance3D).visible = show
 
 
 ## Bursts through the Burst lab's own play; bolts the same way at the dummy's chest (the lab's play, form "bolt").
@@ -86,14 +100,25 @@ func _play(m: Dictionary) -> void:
 		return
 	ms.played = true
 	var p: Array = m.play
+	_aim_dy = float(_sl.get("bolt_aim_dy", 0.0))
 	ms.fx = [play(String(p[0]), "bolt", int(p[1]), float(p[2]), String(p[3]), "body", p[4])]
+	_aim_dy = 0.0
+
+
+## The Bolts aim at his belly, under the wand arm he holds out toward the caster (at his chest they met the forearm
+## edge-on and glanced, as they should, but the reel shows a piece that lodges).
+func target_point(target: String) -> Vector3:
+	return super.target_point(target) + (Vector3(0.0, _aim_dy, 0.0) if target == "body" else Vector3.ZERO)
 
 
 func _on_contact(p: SolidPieces.Piece, info: Dictionary) -> void:
 	if _contact_seen or mi < 0 or mi >= moments.size() or not bool(info.get("body", false)):
 		return
 	_contact_seen = true
-	print("CONTACT frame %d (%s) %s %s" % [_frames, moments[mi].name, p.mat, p.outcome])
+	var part: VoxelPart = info.get("part")
+	var ang := rad_to_deg(acos(clampf((info.dir as Vector3).dot(-(info.normal as Vector3)), -1.0, 1.0)))
+	print("CONTACT frame %d (%s) %s %s on %s at %.0f deg, %.1f m/s" % [_frames, moments[mi].name, p.mat, p.outcome,
+		part.name if part != null else "?", ang, float(info.get("speed", 0.0))])
 
 
 func _end_moment() -> void:
@@ -109,7 +134,7 @@ func _end_moment() -> void:
 
 
 func _pose(c: Camera3D, which: String, m: Dictionary) -> void:
-	if not which in ["sclose", "sfoe"]:
+	if not which in ["sclose", "sfoe", "sfluid"]:
 		super._pose(c, which, m)
 		return
 	var cz := float(_st.caster_z)
@@ -123,6 +148,12 @@ func _pose(c: Camera3D, which: String, m: Dictionary) -> void:
 		var mid := Vector3(0, 0, cz).lerp(Vector3(dx, 0, dz), float(cc.look_k))
 		eye = Vector3(dx + float(cc.side_m), float(cc.up_m), dz + float(cc.back_m))
 		look = mid + Vector3(0, float(cc.look_up_m), 0)
+		fov = float(cc.fov)
+	elif which == "sfluid":
+		# (over the caster's shoulder: the sheet breaks on him and goes on only beside him)
+		var cc: Dictionary = _sl.fluid
+		eye = Vector3(float(cc.side_m), float(cc.up_m), cz + float(cc.behind_m))
+		look = Vector3(dx, float(cc.look_up_m), dz)
 		fov = float(cc.fov)
 	else:
 		var cc: Dictionary = _sl.foe
