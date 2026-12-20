@@ -14,9 +14,11 @@
  },
  "disrupts": "the release (whatever is cast near it comes back)",
  "teaches": [
-  "cancel",
-  "sound",
-  "counter glyph"
+  "cancel near it",
+  "arcane",
+  "time",
+  "the counter glyph",
+  "sound (later chapters)"
  ],
  "look": {
   "voxel_m": {
@@ -49,15 +51,15 @@
    "ribbon": "#a4a0a8",
    "ribbon_dark": "#5c6878",
    "ribbon_edge": "#c8c0b0",
-   "core": "#cceeff",
-   "motes": "#ccddee"
+   "core": "#c8eeff",
+   "motes": "#c4e8fb"
   },
   "palette_roles": {
    "ribbon": "trace-glass, the greyed line (shaded, slightly translucent)",
    "ribbon_dark": "the far loops and the inner faces",
    "ribbon_edge": "lit edges of the ribbon",
    "core": "the bright core strand (accent)",
-   "motes": "the drifting motes round it (accent)"
+   "motes": "the drifting motes round it (accent; was #ccddee, 10.7 from metal)"
   },
   "matter_keys": [
    "ribbon",
@@ -84,8 +86,18 @@
    "impl": true
   },
   "reserved_de_min": {
-   "value": 9.5,
-   "doc": "הבסטיארי הקסום: הד תועה (docs/bestiary/wandering_echo.md 1)",
+   "value": 10.0,
+   "doc": "הבסטיארי הקסום: הד תועה (docs/bestiary/wandering_echo.md 1) (one bestiary rule (critique C3): accents CIEDE2000 >= 10 from every school colour and the Ward)",
+   "impl": true
+  },
+  "reserved_min_de76": {
+   "value": 10.0,
+   "doc": "הבסטיארי הקסום: הד תועה (docs/bestiary/wandering_echo.md 1) (the chapter 1-4 rule: every colour CIE76 >= 10 from schools and the Ward)",
+   "impl": true
+  },
+  "ward_de_min": {
+   "value": 15.0,
+   "doc": "הבסטיארי הקסום: הד תועה (docs/bestiary/wandering_echo.md 1) (critique M6: accents >= 15 CIEDE2000 from the Ward)",
    "impl": true
   },
   "matter_de_min": {
@@ -93,7 +105,8 @@
    "doc": "הבסטיארי הקסום: הד תועה (docs/bestiary/wandering_echo.md 1) (CIEDE2000: matter never reads as a school colour or the Ward)",
    "impl": true
   },
-  "echo_tint": "while it re-draws a spell, the core and the drawn glyph take that spell's school colour (that is magic, so the colour is allowed); idle it is grey"
+  "echo_tint": "while it re-draws a spell, the core and the drawn glyph take that spell's school colour (that is magic, so the colour is allowed); idle it is grey",
+  "accent_family": "cold cyan-white (a greyed wand trace's core); no other creature in the bestiary uses it"
  },
  "body": {
   "inside": "never hollow: trace-glass all the way through, a brittle faintly luminous solid ribbon 3 to 7 cells thick with a brighter core strand through its whole length; a cut or a crater opens onto the bright core, a shatter breaks it into ribbon pieces",
@@ -426,8 +439,9 @@
    "keys_s": {
     "value": [
      0.0,
-     0.6,
-     1.2
+     0.4,
+     1.2,
+     1.6
     ],
     "doc": "הבסטיארי הקסום: הד תועה (docs/bestiary/wandering_echo.md 3)",
     "impl": true
@@ -437,8 +451,8 @@
     "doc": "הבסטיארי הקסום: הד תועה (docs/bestiary/wandering_echo.md 3)",
     "impl": true
    },
-   "drive": "physics + rise",
-   "what": "knocked to the floor it clatters, then lifts back to 1.62 m over 0.6 s"
+   "drive": "physics + keyed re-draw",
+   "what": "knocked to the floor it clatters and falls apart into loose loops; then it re-forms loop by loop from the floor, each loop redrawn like a trace (a bright head running along it), and lifts back to 1.62 m over 1.2 s (critique L6: not the eater's rise)"
   },
   "death": {
    "keys_s": {
@@ -544,9 +558,131 @@
     "impl": true
    },
    "voxels": "as the copied spell",
-   "effect": "a copy of the spell (same school, form, size, mix and charge, power x0.8) cast from the echo at its caster: Bolt and Beam fly at him, a Burst fires from the echo toward him (only if he is in the cone's range), a Wall rises between them, a Rune is carved under his feet at the fire moment, a Nova goes off round the echo; summons, Echo-channel casts, other creatures' casts, sound and time are never echoed (no loops)",
+   "effect": "a copy of the spell (same school, form, size, mix and charge, power x0.8) cast from the echo at its caster: Bolt and Beam fly at him, a Burst fires from the echo toward him (only if he is in the cone's range), a Wall rises between them, a Nova goes off round the echo; a Rune copy is placed where the caster stood when the re-draw began: the spot is locked at the re-draw's start, shown on the floor in the school colour through the re-draw, and the rune arms after the standard rune arm time once the copy fires (critique M2: it can be stepped off and countered like any rune); summons, Echo-channel casts, other creatures' casts, sound and time are never echoed (no loops)",
    "dodge": "it is a normal spell: sidestep, Ward, or draw the counter glyph within 0.7 s before it lands (DESIGN's counter: it deflects); a deflected copy that hits the echo shatters it",
-   "draw_then_aim": "it hears the release, never the drawing; a charged orb is heard when it is fired, not when it is charged"
+   "draw_then_aim": "it hears the release, never the drawing; a charged orb is heard when it is fired, not when it is charged",
+   "rune_rule": "a Rune copy's spot is locked at the re-draw's start, shown on the floor through the re-draw, and arms after the standard rune arm time",
+   "interrupt": "not cancelled by a push (the re-draw continues from wherever it is thrown); a time hit erases the pending copy, arcane silences it 3 s (copy lost), a cancel within 7 m unravels it",
+   "anim": {
+    "value": {
+     "tier_key": "redraw_s",
+     "anticipation": [
+      {
+       "t": 0.0,
+       "j": {
+        "afterimage": 0.6,
+        "curl": 0.8
+       },
+       "root": [
+        0,
+        0,
+        0.05
+       ]
+      },
+      {
+       "t": 0.1,
+       "j": {
+        "afterimage": 0.6,
+        "curl": 0.8
+       },
+       "root": [
+        0,
+        0,
+        0.05
+       ]
+      },
+      {
+       "t": 0.5,
+       "j": {
+        "afterimage": 0.65,
+        "curl": 0.9
+       },
+       "root": [
+        0,
+        0,
+        0.05
+       ]
+      },
+      {
+       "t": 0.6,
+       "j": {
+        "afterimage": 0.7,
+        "curl": 1.0
+       },
+       "root": [
+        0,
+        0,
+        0.06
+       ]
+      }
+     ],
+     "hold": [
+      0.1,
+      0.5
+     ],
+     "strike_frame_s": 0.0,
+     "contact_frame_s": 0.0,
+     "active": [
+      {
+       "t": 0.0,
+       "j": {
+        "afterimage": -0.3,
+        "curl": -0.5
+       },
+       "root": [
+        0,
+        0,
+        -0.08
+       ]
+      },
+      {
+       "t": 0.1,
+       "j": {
+        "afterimage": -0.2,
+        "curl": -0.3
+       },
+       "root": [
+        0,
+        0,
+        -0.05
+       ]
+      }
+     ],
+     "follow_through": {
+      "overshoot_rad": 0.3,
+      "settle_s": 0.25
+     },
+     "recovery": [
+      {
+       "t": 0.0,
+       "j": {
+        "afterimage": 0.1,
+        "curl": 0.1
+       },
+       "root": [
+        0.0,
+        0.0,
+        0.0
+       ]
+      },
+      {
+       "t": 0.5,
+       "j": {
+        "afterimage": 0.0,
+        "curl": 0.0
+       },
+       "root": [
+        0.0,
+        0.0,
+        0.0
+       ]
+      }
+     ],
+     "note": "the loops draw tight toward the caster, the glyph is re-drawn stroke by stroke inside the spiral (the hold: the replay is time-stretched to the tier's redraw time, 0.45-0.9 s), the copy snaps out with a recoil of the whole spiral"
+    },
+    "doc": "הבסטיארי הקסום: הד תועה (docs/bestiary/wandering_echo.md 3, attack pose tracks) (critique C2: joint targets in rad, root offset in m [x side, y up, z toward the target]; difficulty stretches only the hold segment)",
+    "impl": true
+   }
   },
   "unravel_lash": {
    "title": "Unravel lash",
@@ -612,7 +748,140 @@
    "voxels": "a slit in the robe, then a shallow cut line in the skin (1-2 cm), never to bone",
    "effect": "a sting that keeps wizards from casting at it point blank",
    "dodge": "keep 2 m off; the Ward; break the curl off (it has no lash after)",
-   "draw_then_aim": "none special"
+   "draw_then_aim": "none special",
+   "interrupt": "a stagger or more during the pull-back cancels it",
+   "anim": {
+    "value": {
+     "tier_key": null,
+     "anticipation": [
+      {
+       "t": 0.0,
+       "j": {
+        "afterimage": 0.0,
+        "curl": 0.0
+       },
+       "root": [
+        0.0,
+        0.0,
+        0.0
+       ]
+      },
+      {
+       "t": 0.15,
+       "j": {
+        "afterimage": 0.0,
+        "curl": -0.9
+       },
+       "root": [
+        0.0,
+        0.0,
+        0.0
+       ]
+      },
+      {
+       "t": 0.35,
+       "j": {
+        "afterimage": 0.0,
+        "curl": -0.9
+       },
+       "root": [
+        0.0,
+        0.0,
+        0.0
+       ]
+      },
+      {
+       "t": 0.45,
+       "j": {
+        "afterimage": 0.1,
+        "curl": -1.2
+       },
+       "root": [
+        0.0,
+        0.0,
+        0.0
+       ]
+      }
+     ],
+     "hold": [
+      0.15,
+      0.35
+     ],
+     "strike_frame_s": 0.0,
+     "contact_frame_s": 0.06,
+     "active": [
+      {
+       "t": 0.0,
+       "j": {
+        "afterimage": 0.1,
+        "curl": -1.2
+       },
+       "root": [
+        0.0,
+        0.0,
+        0.0
+       ]
+      },
+      {
+       "t": 0.06,
+       "j": {
+        "afterimage": -0.1,
+        "curl": 1.2
+       },
+       "root": [
+        0.0,
+        0.0,
+        0.0
+       ]
+      },
+      {
+       "t": 0.12,
+       "j": {
+        "afterimage": -0.1,
+        "curl": 1.25
+       },
+       "root": [
+        0.0,
+        0.0,
+        0.0
+       ]
+      }
+     ],
+     "follow_through": {
+      "overshoot_rad": 0.35,
+      "settle_s": 0.2
+     },
+     "recovery": [
+      {
+       "t": 0.0,
+       "j": {
+        "afterimage": 0.0,
+        "curl": 0.6
+       },
+       "root": [
+        0.0,
+        0.0,
+        0.0
+       ]
+      },
+      {
+       "t": 0.4,
+       "j": {
+        "afterimage": 0.0,
+        "curl": 0.0
+       },
+       "root": [
+        0.0,
+        0.0,
+        0.0
+       ]
+      }
+     ],
+     "note": "the curl's end pulls back and brightens (the hold), whips through 2.4 rad and the glass edge lands at 0.06 s; it rings and settles"
+    },
+    "doc": "הבסטיארי הקסום: הד תועה (docs/bestiary/wandering_echo.md 3, attack pose tracks) (critique C2: joint targets in rad, root offset in m [x side, y up, z toward the target]; difficulty stretches only the hold segment)",
+    "impl": true
+   }
   },
   "resonance": {
    "title": "Resonance (a hit makes the echo louder)",
@@ -670,9 +939,130 @@
     "impl": true
    },
    "voxels": "as the copied spell",
-   "effect": "the copy of a spell that hit the echo comes back at full power (x1.0): blasting it with the wrong school is punished",
-   "dodge": "as A1; better, answer with sound or a cancel",
-   "draw_then_aim": "as A1"
+   "effect": "the spell that hit the echo first acts on it as matter or energy: it chips trace-glass at the point of impact and pushes it (dv = 2 J / 3), solid matter lodges in or shatters the ribbon; only then is it copied, and the copy comes back at full power (x1.0): blasting it with the wrong school is punished",
+   "dodge": "as A1; better, cancel a spell near it, or answer with arcane (silenced 3 s) or time (the pending copy erased)",
+   "draw_then_aim": "as A1",
+   "interrupt": "not cancelled by a push (the re-draw continues from wherever it is thrown); a time hit erases the pending copy, arcane silences it 3 s (copy lost), a cancel within 7 m unravels it",
+   "anim": {
+    "value": {
+     "tier_key": "redraw_s",
+     "anticipation": [
+      {
+       "t": 0.0,
+       "j": {
+        "afterimage": 0.2,
+        "curl": 0.3
+       },
+       "root": [
+        0,
+        0,
+        0.05
+       ]
+      },
+      {
+       "t": 0.1,
+       "j": {
+        "afterimage": 0.6,
+        "curl": 0.8
+       },
+       "root": [
+        0,
+        0,
+        0.05
+       ]
+      },
+      {
+       "t": 0.5,
+       "j": {
+        "afterimage": 0.65,
+        "curl": 0.9
+       },
+       "root": [
+        0,
+        0,
+        0.05
+       ]
+      },
+      {
+       "t": 0.6,
+       "j": {
+        "afterimage": 0.7,
+        "curl": 1.0
+       },
+       "root": [
+        0,
+        0,
+        0.06
+       ]
+      }
+     ],
+     "hold": [
+      0.1,
+      0.5
+     ],
+     "strike_frame_s": 0.0,
+     "contact_frame_s": 0.0,
+     "active": [
+      {
+       "t": 0.0,
+       "j": {
+        "afterimage": -0.3,
+        "curl": -0.5
+       },
+       "root": [
+        0,
+        0,
+        -0.08
+       ]
+      },
+      {
+       "t": 0.1,
+       "j": {
+        "afterimage": -0.2,
+        "curl": -0.3
+       },
+       "root": [
+        0,
+        0,
+        -0.05
+       ]
+      }
+     ],
+     "follow_through": {
+      "overshoot_rad": 0.3,
+      "settle_s": 0.25
+     },
+     "recovery": [
+      {
+       "t": 0.0,
+       "j": {
+        "afterimage": 0.1,
+        "curl": 0.1
+       },
+       "root": [
+        0.0,
+        0.0,
+        0.0
+       ]
+      },
+      {
+       "t": 0.5,
+       "j": {
+        "afterimage": 0.0,
+        "curl": 0.0
+       },
+       "root": [
+        0.0,
+        0.0,
+        0.0
+       ]
+      }
+     ],
+     "note": "the loops draw tight toward the caster, the glyph is re-drawn stroke by stroke inside the spiral (the hold: the replay is time-stretched to the tier's redraw time, 0.45-0.9 s), the copy snaps out with a recoil of the whole spiral"
+    },
+    "doc": "הבסטיארי הקסום: הד תועה (docs/bestiary/wandering_echo.md 3, attack pose tracks) (critique C2: joint targets in rad, root offset in m [x side, y up, z toward the target]; difficulty stretches only the hold segment)",
+    "impl": true
+   }
   }
  },
  "unravel": {
@@ -918,12 +1308,13 @@
  },
  "appears": {
   "trials": {
-   "text": "chapter 7 (arcane, blood, time): a lecture hall where a spell was left unfinished on the air. Lesson (existing line): silence the echo with sound or cancel a spell close to it. It is also the trials' best teacher of the counter glyph: it throws your own spell back, so you know what to counter.",
+   "text": "chapter 7 (arcane, blood, time): a lecture hall where a spell was left unfinished on the air. Lesson (critique M1: the chapter's own tools, since sound is a chapter 8 school): cancel a spell close to it; arcane silences it (x2 damage, 3 s), time erases its pending copy, and the counter glyph deflects the copy back into it. Sound becomes a later answer (chapter 8 and PvP). New lesson line for the build: \"Cancel a spell close to it, or answer it with arcane or time.\" (it replaces encounters.json's \"Silence the echo with sound or cancel a spell close to it.\", 16 languages in the same change). It is also the trials' best teacher of the counter glyph: it throws your own spell back, so you know what to counter.",
    "order": {
     "value": 1,
     "doc": "הבסטיארי הקסום: הד תועה (docs/bestiary/wandering_echo.md 7)",
     "impl": true
-   }
+   },
+   "lesson": "Cancel a spell close to it, or answer it with arcane or time."
   },
   "waves": {
    "text": "from wave 5, one or two per wave; it makes every wizard's big spells risky",
@@ -969,18 +1360,22 @@
    "test_echo_recast (gate)": [
     "a fire bolt released 6 m away comes back as a fire bolt at its caster 1.0 +- 0.05 s after the release, power x0.8",
     "the copy keeps school, form, size, mix and charge",
-    "an Echo-channel cast, a summon, a sound or a time spell is never echoed; two echoes never echo each other"
+    "an Echo-channel cast, a summon, a sound or a time spell is never echoed; two echoes never echo each other",
+    "a Rune copy's spot is the caster's position at the re-draw's start; a caster who steps 1 m off during the re-draw is not caught; it arms after the rune arm time",
+    "a stone bolt that hits it chips cells and pushes it (dv = 2 J / 3) before the copy is made"
    ],
    "test_echo_telegraph (gate)": [
     "the re-drawn glyph shows >= 0.3 s before the copy leaves on every difficulty",
-    "the copy can be deflected by the counter glyph within 0.7 s"
+    "the copy can be deflected by the counter glyph within 0.7 s",
+    "the pose track: the last anticipation key equals redraw_s on every tier; only the hold stretches"
    ],
    "test_echo_unravel (gate)": [
     "a deliberate cancel within 7 m kills it; a forced interruption does not; a cancel at 8 m does not"
    ],
    "test_echo_damage (gate)": [
     "earth x1.5, fire x0.5; it dies by plain damage when the arc loses 60%",
-    "a sound hit silences it 6 s; a sound Nova shatters it"
+    "a sound hit silences it 6 s; a sound Nova shatters it",
+    "arcane x2 and silenced 3 s; a time hit erases the pending copy (the chapter 7 lesson works without sound)"
    ],
    "test_echo_determinism (gate)": [
     "a chaos cast echoed twice with one seed gives the same roll"
@@ -991,8 +1386,11 @@
    "the copy flying back at its caster",
    "an unravel after a cancel",
    "a sound Nova shattering it into ribbon pieces",
-   "side by side with an air spell and a telekinesis spell: told apart in greyscale"
-  ]
+   "side by side with an air spell and a telekinesis spell: told apart in greyscale",
+   "the knockdown get-up: loops redrawn one by one from the floor",
+   "an echoed Rune: its locked spot shown on the floor during the re-draw"
+  ],
+  "i18n": "the page name is in i18n/creatures; the new chapter 7 lesson line ships with its 16 translations in the build change (it replaces the sound line)"
  },
  "forms": {
   "bolt": "echoed as a Bolt back at the caster",
@@ -1003,5 +1401,49 @@
   "rune": "echoed as a Rune carved under the caster's feet at the moment of the copy",
   "raise": "echoed at the echo's position",
   "imbue": "echoed on itself: its next lash carries the school"
- }
+ },
+ "rig": {
+  "channels": {
+   "value": {
+    "afterimage": 1.3,
+    "curl": 1.3
+   },
+   "doc": "הבסטיארי הקסום: הד תועה (docs/bestiary/wandering_echo.md 2) (joints.json wandering_echo: z hinges on the arc; positive draws the loop in toward the core)",
+   "impl": true
+  },
+  "pose_rule": "the ribbon pulse and loop lag are procedural on top"
+ },
+ "knock": {
+  "tier_dv": {
+   "value": [
+    1.5,
+    4.0,
+    8.0
+   ],
+   "doc": "הבסטיארי הקסום: הד תועה (docs/bestiary/wandering_echo.md 3) ([stagger, knockdown, fly] for a 3 kg floater)",
+   "impl": true
+  },
+  "interrupt_rule": "a stagger or more interrupts the lash; the echo and the resonance are copies already in flight: a push does not cancel them (the re-draw goes on from wherever it is thrown); only a time hit (erases the pending copy), arcane (silenced 3 s) or a cancel within 7 m (it unravels) stops one",
+  "bend_rad_per_mps": {
+   "value": 0.12,
+   "doc": "הבסטיארי הקסום: הד תועה (docs/bestiary/wandering_echo.md 3)",
+   "impl": true
+  },
+  "lag_s": {
+   "value": 0.05,
+   "doc": "הבסטיארי הקסום: הד תועה (docs/bestiary/wandering_echo.md 3) (the outer loops lag 0.05 s behind the arc)",
+   "impl": true
+  },
+  "shed_by_tier": {
+   "value": [
+    1,
+    3,
+    6,
+    10
+   ],
+   "doc": "הבסטיארי הקסום: הד תועה (docs/bestiary/wandering_echo.md 3) (trace-glass flakes per tier (real pieces, capped))",
+   "impl": true
+  }
+ },
+ "revision": "critique of 80f0414 answered in docs/bestiary/wandering_echo.md section 11"
 }

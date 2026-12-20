@@ -11,15 +11,15 @@ It speaks the wand trace's own language, greyed: a square ribbon with a bright c
 - **Silhouette:** a looping scribble of square-section ribbon hanging in the air at head height, like a glyph drawn by a hand that never lifted; a brighter core strand runs inside the ribbon; a slow pulse travels along it
 - **Original:** not a ghost or a spirit: it is a wand trace that never ended. It speaks the wand line's own visual language (constant square ribbon with a bright core, greyed like a cancelled trace), so it is never mistaken for air (open dusty gusts) or telekinesis (closed violet rings)
 - **Size:** 1.534 x 1.248 x 1.118 m (voxel 0.026 m). From the foe camera at 12 m: 74.6 x 60.7 x 54.3 px (minimum 10 px).
-- **Accent:** `core`, `motes` cover at least 0.1 of the silhouette at L* >= 82.
+- **Accent:** `core`, `motes` cover at least 0.1 of the silhouette at L* >= 82. Accent family: cold cyan-white, used by no other creature.
 
 | key | colour | role |
 | --- | --- | --- |
 | ribbon | `#a4a0a8` | trace-glass, the greyed line (shaded, slightly translucent) |
 | ribbon_dark | `#5c6878` | the far loops and the inner faces |
 | ribbon_edge | `#c8c0b0` | lit edges of the ribbon |
-| core | `#cceeff` | the bright core strand (accent) |
-| motes | `#ccddee` | the drifting motes round it (accent) |
+| core | `#c8eeff` | the bright core strand (accent) |
+| motes | `#c4e8fb` | the drifting motes round it (accent; was #ccddee, 10.7 from metal) |
 
 ## 2. Body plan and rig
 
@@ -70,8 +70,61 @@ Most of its life is procedural: a pulse running along the ribbon, loops lagging 
 | silenced | 0 / 6 | 0.1 | keyed | the pulse stops, the loops hang still and grey for 6 s |
 | hurt_flinch | 0 / 0.1 / 0.3 | 0 | physics + springs | the struck loop jerks away and rings, cracks spread from the crater |
 | stagger | 0 / 0.5 | 0 | physics | thrown, the loops whip and settle |
-| knockdown_getup | 0 / 0.6 / 1.2 | 0 | physics + rise | knocked to the floor it clatters, then lifts back to 1.62 m over 0.6 s |
+| knockdown_getup | 0 / 0.4 / 1.2 / 1.6 | 0 | physics + keyed re-draw | knocked to the floor it clatters and falls apart into loose loops; then it re-forms loop by loop from the floor, each loop redrawn like a trace (a bright head running along it), and lifts back to 1.62 m over 1.2 s (critique L6: not the eater's rise) |
 | death | 0 / 0.3 / 0.8 | 0 | physics + keyed by cause | unravelled, shattered, silenced or frozen as in the remains table |
+
+### Attack pose tracks (critique C2)
+
+Every attack has its own track in `attacks.<id>.anim` (data). Joint targets are radians on the rig channels below (a slider is in metres), root offsets are metres `[x side, y up, z toward the target]`; anticipation keys are seconds from the tell's start and the last one is the telegraph; active and recovery keys are seconds from the end of the anticipation. **Difficulty stretches only the hold segment** (the strike, the contact and the physics never change speed): on a tier whose telegraph is longer or shorter, the hold grows or shrinks by the difference and every key after it moves with it. The gate test checks that the last anticipation key equals the telegraph and that the hold survives on every tier.
+
+Rig channels (limit, rad): `afterimage` 1.3, `curl` 1.3. the ribbon pulse and loop lag are procedural on top.
+
+**Echo (re-cast)** (telegraph 0.6 s; hold 0.1-0.5 s; strike frame +0 s, contact frame +0 s; follow-through 0.3 rad overshoot, settles in 0.25 s). Tier telegraphs (`redraw_s`): trials 0.6, easy 0.9, normal 0.6, hard 0.45 s. the loops draw tight toward the caster, the glyph is re-drawn stroke by stroke inside the spiral (the hold: the replay is time-stretched to the tier's redraw time, 0.45-0.9 s), the copy snaps out with a recoil of the whole spiral
+
+| phase | t (s) | joint targets (rad) | root (m) |
+| --- | --- | --- | --- |
+| anticipation | 0 | afterimage 0.6, curl 0.8 | [0, 0, 0.05] |
+| anticipation | 0.1 | afterimage 0.6, curl 0.8 | [0, 0, 0.05] |
+| anticipation | 0.5 | afterimage 0.65, curl 0.9 | [0, 0, 0.05] |
+| anticipation | 0.6 | afterimage 0.7, curl 1 | [0, 0, 0.06] |
+| active | 0 | afterimage -0.3, curl -0.5 | [0, 0, -0.08] |
+| active | 0.1 | afterimage -0.2, curl -0.3 | [0, 0, -0.05] |
+| recovery | 0 | afterimage 0.1, curl 0.1 | - |
+| recovery | 0.5 | all 0 (rest) | - |
+
+**Unravel lash** (telegraph 0.45 s; hold 0.15-0.35 s; strike frame +0 s, contact frame +0.06 s; follow-through 0.35 rad overshoot, settles in 0.2 s). the curl's end pulls back and brightens (the hold), whips through 2.4 rad and the glass edge lands at 0.06 s; it rings and settles
+
+| phase | t (s) | joint targets (rad) | root (m) |
+| --- | --- | --- | --- |
+| anticipation | 0 | all 0 (rest) | - |
+| anticipation | 0.15 | curl -0.9 | - |
+| anticipation | 0.35 | curl -0.9 | - |
+| anticipation | 0.45 | afterimage 0.1, curl -1.2 | - |
+| active | 0 | afterimage 0.1, curl -1.2 | - |
+| active | 0.06 | afterimage -0.1, curl 1.2 | - |
+| active | 0.12 | afterimage -0.1, curl 1.25 | - |
+| recovery | 0 | curl 0.6 | - |
+| recovery | 0.4 | all 0 (rest) | - |
+
+**Resonance (a hit makes the echo louder)** (telegraph 0.6 s; hold 0.1-0.5 s; strike frame +0 s, contact frame +0 s; follow-through 0.3 rad overshoot, settles in 0.25 s). Tier telegraphs (`redraw_s`): trials 0.6, easy 0.9, normal 0.6, hard 0.45 s. the loops draw tight toward the caster, the glyph is re-drawn stroke by stroke inside the spiral (the hold: the replay is time-stretched to the tier's redraw time, 0.45-0.9 s), the copy snaps out with a recoil of the whole spiral
+
+| phase | t (s) | joint targets (rad) | root (m) |
+| --- | --- | --- | --- |
+| anticipation | 0 | afterimage 0.2, curl 0.3 | [0, 0, 0.05] |
+| anticipation | 0.1 | afterimage 0.6, curl 0.8 | [0, 0, 0.05] |
+| anticipation | 0.5 | afterimage 0.65, curl 0.9 | [0, 0, 0.05] |
+| anticipation | 0.6 | afterimage 0.7, curl 1 | [0, 0, 0.06] |
+| active | 0 | afterimage -0.3, curl -0.5 | [0, 0, -0.08] |
+| active | 0.1 | afterimage -0.2, curl -0.3 | [0, 0, -0.05] |
+| recovery | 0 | afterimage 0.1, curl 0.1 | - |
+| recovery | 0.5 | all 0 (rest) | - |
+
+### Hit reactions and interrupts (the chapter 1-4 convention, critique C3)
+
+- **Knock tiers** (`knock.tier_dv`, dv of its centre of mass): stagger from 1.5 m/s, knockdown from 4, fly from 8; below the first it rocks. [stagger, knockdown, fly] for a 3 kg floater.
+- **Interrupts:** a stagger or more interrupts the lash; the echo and the resonance are copies already in flight: a push does not cancel them (the re-draw goes on from wherever it is thrown); only a time hit (erases the pending copy), arcane (silenced 3 s) or a cancel within 7 m (it unravels) stops one.
+- **Hurt flinch:** the struck part bends away by 0.12 rad per m/s of dv (capped at its joint limit), the parts beyond it follow as a lag chain (0.05 s each), and it sheds by tier (rock / stagger / knockdown / fly: 1 / 3 / 6 / 10; real pieces, capped).
+- **Per attack:** Echo (re-cast): not cancelled by a push (the re-draw continues from wherever it is thrown); a time hit erases the pending copy, arcane silences it 3 s (copy lost), a cancel within 7 m unravels it; Unravel lash: a stagger or more during the pull-back cancels it; Resonance (a hit makes the echo louder): not cancelled by a push (the re-draw continues from wherever it is thrown); a time hit erases the pending copy, arcane silences it 3 s (copy lost), a cancel within 7 m unravels it.
 
 ## 4. Attacks
 
@@ -85,7 +138,7 @@ It has no attack of its own but the lash: everything else is the player's own sp
 - **Hit:** the copy is a real spell; its `HitEvent`s come from the spell executor exactly as for a wizard's cast.
 - **Push:** none.
 - **Voxels:** as the copied spell
-- **Effect:** a copy of the spell (same school, form, size, mix and charge, power x0.8) cast from the echo at its caster: Bolt and Beam fly at him, a Burst fires from the echo toward him (only if he is in the cone's range), a Wall rises between them, a Rune is carved under his feet at the fire moment, a Nova goes off round the echo; summons, Echo-channel casts, other creatures' casts, sound and time are never echoed (no loops)
+- **Effect:** a copy of the spell (same school, form, size, mix and charge, power x0.8) cast from the echo at its caster: Bolt and Beam fly at him, a Burst fires from the echo toward him (only if he is in the cone's range), a Wall rises between them, a Nova goes off round the echo; a Rune copy is placed where the caster stood when the re-draw began: the spot is locked at the re-draw's start, shown on the floor in the school colour through the re-draw, and the rune arms after the standard rune arm time once the copy fires (critique M2: it can be stepped off and countered like any rune); summons, Echo-channel casts, other creatures' casts, sound and time are never echoed (no loops)
 - **Counter / dodge:** it is a normal spell: sidestep, Ward, or draw the counter glyph within 0.7 s before it lands (DESIGN's counter: it deflects); a deflected copy that hits the echo shatters it
 - **Draw-then-aim:** it hears the release, never the drawing; a charged orb is heard when it is fired, not when it is charged
 
@@ -109,13 +162,13 @@ It has no attack of its own but the lash: everything else is the player's own sp
 - **Hit:** the copy is a real spell; its `HitEvent`s come from the spell executor exactly as for a wizard's cast.
 - **Push:** none.
 - **Voxels:** as the copied spell
-- **Effect:** the copy of a spell that hit the echo comes back at full power (x1.0): blasting it with the wrong school is punished
-- **Counter / dodge:** as A1; better, answer with sound or a cancel
+- **Effect:** the spell that hit the echo first acts on it as matter or energy: it chips trace-glass at the point of impact and pushes it (dv = 2 J / 3), solid matter lodges in or shatters the ribbon; only then is it copied, and the copy comes back at full power (x1.0): blasting it with the wrong school is punished
+- **Counter / dodge:** as A1; better, cancel a spell near it, or answer with arcane (silenced 3 s) or time (the pending copy erased)
 - **Draw-then-aim:** as A1
 
 ## 5. Mechanic and the 28 schools
 
-**It disrupts the release:** whatever you cast within 10 m comes back at you. **How the player beats it:** cancel a spell near it (DESIGN: the cancel channel; it costs focus and refunds 30%), hit it with sound, cast and move, deflect the copy with the counter glyph, or wear it down with earth while casting nothing it can use against you (a stone bolt echoed is a stone bolt you must dodge; an illusion echoed is nothing).
+**It disrupts the release:** whatever you cast within 10 m comes back at you. **How the player beats it** (with chapter 7's own tools, critique M1): cancel a spell near it (DESIGN: the cancel channel; it costs focus and refunds 30%), hit it with arcane (x2, silenced 3 s), erase its pending copy with time, deflect the copy back into it with the counter glyph; later (chapter 8 and PvP) sound silences it too; cast and move, deflect the copy with the counter glyph, or wear it down with earth while casting nothing it can use against you (a stone bolt echoed is a stone bolt you must dodge; an illusion echoed is nothing).
 
 | school | what happens to it |
 | --- | --- |
@@ -197,7 +250,7 @@ It listens; it does not hunt. It orbits the nearest wizard, turns to whoever cas
 
 In deathmatch and waves it changes the whole fight: big spells near it are dangerous to their own casters.
 
-- **Trials:** chapter 7 (arcane, blood, time): a lecture hall where a spell was left unfinished on the air. Lesson (existing line): silence the echo with sound or cancel a spell close to it. It is also the trials' best teacher of the counter glyph: it throws your own spell back, so you know what to counter.
+- **Trials:** chapter 7 (arcane, blood, time): a lecture hall where a spell was left unfinished on the air. Lesson (critique M1: the chapter's own tools, since sound is a chapter 8 school): cancel a spell close to it; arcane silences it (x2 damage, 3 s), time erases its pending copy, and the counter glyph deflects the copy back into it. Sound becomes a later answer (chapter 8 and PvP). New lesson line for the build: "Cancel a spell close to it, or answer it with arcane or time." (it replaces encounters.json's "Silence the echo with sound or cancel a spell close to it.", 16 languages in the same change). It is also the trials' best teacher of the counter glyph: it throws your own spell back, so you know what to counter.
 - **Waves:** from wave 5, one or two per wave; it makes every wizard's big spells risky
 - **Deathmatch:** a 60 s creature: it drifts to the busiest spot and throws everyone's spells back at them
 - **Summon:** not summonable.
@@ -232,16 +285,22 @@ Gate suites to write with the build; `tests/data/test_bestiary_hand_group.gd` ch
   - a fire bolt released 6 m away comes back as a fire bolt at its caster 1.0 +- 0.05 s after the release, power x0.8
   - the copy keeps school, form, size, mix and charge
   - an Echo-channel cast, a summon, a sound or a time spell is never echoed; two echoes never echo each other
+  - a Rune copy's spot is the caster's position at the re-draw's start; a caster who steps 1 m off during the re-draw is not caught; it arms after the rune arm time
+  - a stone bolt that hits it chips cells and pushes it (dv = 2 J / 3) before the copy is made
 - `test_echo_telegraph (gate)`:
   - the re-drawn glyph shows >= 0.3 s before the copy leaves on every difficulty
   - the copy can be deflected by the counter glyph within 0.7 s
+  - the pose track: the last anticipation key equals redraw_s on every tier; only the hold stretches
 - `test_echo_unravel (gate)`:
   - a deliberate cancel within 7 m kills it; a forced interruption does not; a cancel at 8 m does not
 - `test_echo_damage (gate)`:
   - earth x1.5, fire x0.5; it dies by plain damage when the arc loses 60%
   - a sound hit silences it 6 s; a sound Nova shatters it
+  - arcane x2 and silenced 3 s; a time hit erases the pending copy (the chapter 7 lesson works without sound)
 - `test_echo_determinism (gate)`:
   - a chaos cast echoed twice with one seed gives the same roll
+
+**Text (i18n):** the page name is in i18n/creatures; the new chapter 7 lesson line ships with its 16 translations in the build change (it replaces the sound line).
 
 **Shots the renders must show** (1600x900, foe camera at 12 m unless said):
 
@@ -250,10 +309,27 @@ Gate suites to write with the build; `tests/data/test_bestiary_hand_group.gd` ch
 - an unravel after a cancel
 - a sound Nova shattering it into ribbon pieces
 - side by side with an air spell and a telekinesis spell: told apart in greyscale
+- the knockdown get-up: loops redrawn one by one from the floor
+- an echoed Rune: its locked spot shown on the floor during the re-draw
 
 ## 10. Today on beasts/chapter1, and what changes
 
-Today (creature_ai.gd:426-433, 346-353): orbit, re-casts the player's last spell 1.0 s later as an exact CastEvent replay, dies to sound or a deliberate cancel within 7 m, otherwise immune. Changes: the copy is power x0.8 (x1.0 if it hit the echo), the re-draw becomes the visible telegraph in the school colour, loops can be broken, plain damage wears it down (x0.6, earth x1.5), the lash and the never-echoed list are new, and it hears any wizard (not only the player).
+Today (creature_ai.gd:426-433, 346-353): orbit, re-casts the player's last spell 1.0 s later as an exact CastEvent replay, dies to sound or a deliberate cancel within 7 m, otherwise immune. Changes: the copy is power x0.8 (x1.0 if it hit the echo), the re-draw becomes the visible telegraph in the school colour, loops can be broken, plain damage wears it down (x0.6, earth x1.5), the lash and the never-echoed list are new, and it hears any wizard (not only the player). With the critique: an echoed Rune locks its spot at the re-draw's start; a spell that hits it acts on it (chips, pushes) before it is copied; its get-up re-forms loop by loop; the chapter 7 lesson line changes (sound becomes a later answer).
+
+## 11. Answers to the critique of 80f0414
+
+The adversarial review of this group (hand group, 80f0414) and what changed. Every number is in the data file.
+
+| finding | answer |
+| --- | --- |
+| C2 animation is times only | section 3 "Attack pose tracks": the echo and the resonance stretch the re-draw replay with redraw_s (0.45-0.9 s), the lash has its own whip track; strike and contact frames, follow-through, recovery |
+| C3 knock tiers; echo interrupt unspecified | `knock.tier_dv` [1.5, 4.0, 8.0]; the lash is interrupted by a stagger; the echo and the resonance are said to be uninterruptible by a push (only time, arcane or a cancel stop the copy) |
+| C3 / M6 colours | core #c8eeff, motes #c4e8fb (cold cyan-white, its own family): >= 12 from every school, >= 21 from the Ward |
+| H5 a hit spell vanishes into the copy | the spell that hits it first acts as matter or energy (chips trace-glass, pushes it dv = 2 J / 3, solid matter lodges or shatters it), then it is copied |
+| M1 the lesson needs sound (chapter 8) | the chapter 7 lesson uses cancel, arcane (x2, silenced 3 s), time (erases the pending copy) and the counter glyph; new line "Cancel a spell close to it, or answer it with arcane or time." (16 languages in the build change); sound is a later answer |
+| M2 an echoed Rune cannot be dodged | the rune's spot is locked at the re-draw's start, shown on the floor through the re-draw, and arms after the standard rune arm time |
+| L6 the same rise as the eater | its get-up re-forms loop by loop from the floor like a trace being redrawn (the eater now scuttles and rolls over) |
+| L7 i18n | section 9 names the new lesson line and its 16 translations |
 
 ## Conventions (shared by every creature in this group)
 
@@ -279,6 +355,18 @@ Today (creature_ai.gd:426-433, 346-353): orbit, re-casts the player's last spell
 - **Damage to the creature:** every hit takes voxels at the point of impact by the hit's kind (chip() in creature.gd);
   no creature is immune. A creature's *puzzle* answer kills or opens it fast; plain damage wears it down by the wear rule
   in its body section (needed for waves and deathmatch).
-- **Colours:** school colours and the Ward's #f3ead2 are reserved. Matter colours keep chroma C* <= the file's
-  `matter_chroma_max`; bright accents reach L* >= `accent_lstar_min` and sit at least `reserved_de_min` (CIEDE2000) away
-  from every school colour and the Ward. Only magic is saturated.
+- **Colours (one rule for the whole bestiary, critique C3/M6):** school colours and the Ward's #f3ead2 are reserved. Every colour keeps
+  CIE76 >= 10 from every school colour and the Ward (`reserved_min_de76`, the chapter 1-4 rule); matter keeps chroma C* <= the file's
+  `matter_chroma_max`; bright accents reach L* >= `accent_lstar_min`, sit at least 10 (CIEDE2000, `reserved_de_min`) from every school
+  colour and the Ward and at least 15 from the Ward (`ward_de_min`), and each creature has its own accent hue family (at least 10 from
+  every other creature's accents in this group). Only magic is saturated.
+- **Contact momentum (critique M3/H2):** a creature blow is a real HitEvent from a real collider. For a light striking body (under 6 kg)
+  `J = m v`. A heavier body uses the shared effective-mass rule `J = (1 + e) mu v`, `mu = M x 59.3 / (M + 59.3)`, `e` the restitution of
+  the pair (0.1 flesh, 0.2 bronze): a 480 kg bell cannot pass on more momentum than a 59 kg wizard can take. A crush that would pass the
+  knockback model is capped and the file says why (`effective_rule: capped`). Pulls are forces over time, never a hit's J.
+- **Pose tracks and deformation (critique C2/M4):** every attack has a pose track (section 3); difficulty stretches only the hold, never
+  the strike or the physics. Deformation is never a free scale on a rigid voxel part: it is a sub-body on a slider or hinge, a splay of
+  existing hinged parts, voxel removal, or a visual-only mesh scale with the collider unchanged (each use says which).
+- **Network (critique M5):** One rule for every creature effect on a stroke (the moth's bite, the bell's erase, the leech's tremor): it is judged on the shared simulation clock against the stroke's own tick-stamped samples (StrokeSample.tick), never against local frame time. The drawing client predicts it with the same seeded sim; the server's result is final. On a mismatch the client shows the server's truth within 0.1 s: a stroke the server cut snaps back to the cut point and the trimmed tail fades grey (the same fade as a cancel); a cut the client predicted but the server did not re-lights the tail. Test: the same input recording and seed on host and client give the same tick for the bite or the erase.
+- **Text (critique L7):** every line a player reads (the bestiary page name, lesson lines, page text) ships with its 16 translations
+  in the same change (i18n/creatures); section 9 of each file says which lines are new.
