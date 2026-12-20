@@ -255,7 +255,10 @@ EXTRA = {
     "star_grain": {"matter": "star", "loose": ["orbit_0", "orbit_1", "orbit_2"], "cry_schools": ["telekinesis"]},
     "wandering_echo": {"matter": "glass", "cry_schools": ["air"]},
     "great_moth": {"matter": "vellum", "models": [], "cry_schools": ["air"]},
-    "lantern_eater": {"matter": "soot", "section_matter": {"snuffed_lantern": "bronze"}, "cry_schools": ["fire", "air"]},
+    "lantern_eater": {"matter": "soot", "section_matter": {"cap": "bronze", "flue_door": "bronze"},
+        "loose": ["neck_0", "neck_1", "neck_2", "flue_door", "leg_fl", "leg_ml", "leg_bl", "leg_fr", "leg_mr", "leg_br"],
+        "sever": {"neck_0": 2, "neck_1": 2, "neck_2": 2, "flue_door": 1, "leg_fl": 2, "leg_ml": 2, "leg_bl": 2, "leg_fr": 2,
+        "leg_mr": 2, "leg_br": 2}, "cry_schools": ["fire", "air"]},
     "rune_snake": {"matter": "stone", "section_matter": {"head": "bronze", "jaw": "bronze", "rattle": "bronze"}, "style": "chain",
         "cry_schools": ["earth"]},
     "alchemy_toad": {"matter": "flesh", "section_matter": {"jar": "glass", "jar_rim": "glass"}, "loose": ["head", "arm_left", "arm_right"],
@@ -263,7 +266,7 @@ EXTRA = {
     "root_lurker": {"matter": "wood", "loose": ["snare"], "sever": {"snare": 1}, "cry_schools": ["fire", "water"]},
     "mirror_shard": {"matter": "glass", "loose": [], "cry_schools": ["earth"]},
     "living_bell": {"matter": "bronze", "section_matter": {"pennant": "silk"}, "loose": ["pennant", "clapper"], "sever": {"clapper": 2},
-        "cry_schools": ["fire", "earth", "ice"]},
+        "cry_schools": ["fire", "earth", "ice"], "interrupt": "shift"},
     "pot_heart": {"matter": "wood", "section_matter": {"glass_pot": "glass"}, "loose": ["canopy"], "cry_schools": ["fire", "water"]},
     "devouring_cloud": {"matter": "vapour", "cry_schools": ["fire", "water", "ice"]},
     "open_tome": {"matter": "book", "section_matter": {"left_pages": "paper", "right_pages": "paper", "left_turning_leaf": "paper",
@@ -331,6 +334,8 @@ def write_json():
                "matter": matter, "style": x.get("style", STYLE_OF.get(matter, "soft")), "models": x.get("models", [rid]),
                "section_matter": x.get("section_matter", {}), "loose": x.get("loose", []), "sever": x.get("sever", {}),
                "no_sever": bool(x.get("no_sever", False)), "cry_schools": x.get("cry_schools", [])}
+        if x.get("interrupt"):
+            row["interrupt"] = x["interrupt"]   # (REACTIONS: "shift" only delays its attack, the bell's ring follows the swing)
         if c.get("take") is not None:
             row["take_k_why"] = "the lantern hangs from its bearers' threads: all of a Bolt's push reaches it (REACTIONS 4.3)"
         if name in PHASES:

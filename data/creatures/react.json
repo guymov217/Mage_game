@@ -549,10 +549,33 @@
     "lantern_eater"
    ],
    "section_matter": {
-    "snuffed_lantern": "bronze"
+    "cap": "bronze",
+    "flue_door": "bronze"
    },
-   "loose": [],
-   "sever": {},
+   "loose": [
+    "neck_0",
+    "neck_1",
+    "neck_2",
+    "flue_door",
+    "leg_fl",
+    "leg_ml",
+    "leg_bl",
+    "leg_fr",
+    "leg_mr",
+    "leg_br"
+   ],
+   "sever": {
+    "neck_0": 2,
+    "neck_1": 2,
+    "neck_2": 2,
+    "flue_door": 1,
+    "leg_fl": 2,
+    "leg_ml": 2,
+    "leg_bl": 2,
+    "leg_fr": 2,
+    "leg_mr": 2,
+    "leg_br": 2
+   },
    "no_sever": false,
    "cry_schools": [
     "fire",
@@ -736,7 +759,8 @@
     "fire",
     "earth",
     "ice"
-   ]
+   ],
+   "interrupt": "shift"
   },
   "pot_heart": {
    "M": 1800.0,

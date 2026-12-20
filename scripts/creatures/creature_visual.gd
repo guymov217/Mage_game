@@ -665,13 +665,11 @@ func animate(a, dt: float) -> void:
 				elif id == "pennant":
 					axis.x = 0.12*sin(t*3)
 			"lantern_eater":
-				if id == "snuffed_lantern":
-					axis.z = 0.14*sin(t*3)
-					offset.y = 0.04*cos(t*3)
-				elif id not in ["cowl","hood_tip"]:
-					pivot = _pivot("cowl")
-					axis.x = 0.075*cos(t*3+phase)
-					axis.z = 0.07*sin(t*3+phase)
+				# (the cage on six wick-legs, docs/bestiary/lantern_eater.md: its soot breathes against the bars, the heart glows)
+				if id == "heart":
+					size *= 1.0+0.06*sin(t*2.6)+0.2*wind
+				elif id == "mantle":
+					offset.y = 0.01*sin(t*2.6)
 			"star_grain":
 				if id=="sun":
 					size *= 1.0+0.12*sin(t*6)+wind*0.4

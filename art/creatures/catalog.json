@@ -333,31 +333,32 @@
     "category": "creature",
     "voxel_m": 0.032,
     "dimensions": [
-      59,
-      56,
-      32
+      51,
+      29,
+      47
     ],
     "size_m": [
-      1.888,
-      1.792,
-      1.024
+      1.632,
+      0.928,
+      1.504
     ],
-    "cell_count": 22399,
-    "triangles": 18946,
+    "cell_count": 6236,
+    "triangles": 7916,
     "parts": [
-      "cowl",
-      "cloak",
-      "tail_back",
-      "hem",
-      "cloak_mid",
-      "reaching",
-      "billow",
-      "tongue",
-      "shroud",
-      "scarf_back",
-      "shroud_lip",
-      "hood_tip",
-      "snuffed_lantern"
+      "cage",
+      "leg_ml",
+      "leg_bl",
+      "leg_fl",
+      "heart",
+      "neck_0",
+      "leg_br",
+      "leg_mr",
+      "leg_fr",
+      "mantle",
+      "neck_1",
+      "neck_2",
+      "cap",
+      "flue_door"
     ]
   },
   {

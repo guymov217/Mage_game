@@ -430,3 +430,52 @@ static func cue(a: Creature, key: String) -> void:
 	if heard.size() > 32:
 		heard.pop_front()
 	a.memory.cues = heard
+
+
+# ------------------------------------------------------------------------------------------------ spells a creature gives back
+
+## A copy of a cast (an echo's re-cast): the same SpellSpec fields (school, form, size, mix, charge), power x `power_k`.
+static func copy_cast(ev: CastEvent, power_k: float) -> CastEvent:
+	if ev == null or ev.spec == null:
+		return null
+	var s := SpellSpec.new()
+	for p: Dictionary in ev.spec.get_property_list():
+		if int(p.usage) & PROPERTY_USAGE_SCRIPT_VARIABLE:
+			var v: Variant = ev.spec.get(p.name)
+			s.set(p.name, v.duplicate() if v is Array or v is Dictionary else v)
+	s.power = ev.spec.power * power_k
+	var out := CastEvent.new()
+	out.spec = s
+	out.caster = ev.caster
+	out.result = ev.result
+	out.stroke = ev.stroke
+	out.lock_point = ev.lock_point
+	out.lock_normal = ev.lock_normal
+	out.tip = ev.tip
+	out.aim_dir = ev.aim_dir
+	out.time = ev.time
+	return out
+
+
+## The drawn glyph of `st` as up to `n` points in a plane facing `facing` round `center`, `size` m across (screen y up): the line an
+## echo re-draws for the 12 m read.
+static func glyph_points(st: Stroke, center: Vector3, facing: Vector3, size: float, n := 32) -> PackedVector3Array:
+	var out := PackedVector3Array()
+	if st == null or st.points.size() < 2:
+		return out
+	var lo := st.points[0]
+	var hi := st.points[0]
+	for p in st.points:
+		lo = Vector2(minf(lo.x, p.x), minf(lo.y, p.y))
+		hi = Vector2(maxf(hi.x, p.x), maxf(hi.y, p.y))
+	var span := maxf(maxf(hi.x - lo.x, hi.y - lo.y), 1.0)
+	var mid := (lo + hi) * 0.5
+	var f := Vector3(facing.x, 0.0, facing.z).normalized() if Vector3(facing.x, 0.0, facing.z).length() > 0.01 else Vector3.FORWARD
+	var right := Vector3.UP.cross(f).normalized()
+	var step := maxf(1.0, float(st.points.size() - 1) / float(n - 1))
+	var i := 0.0
+	while int(i) < st.points.size():
+		var q := (st.points[int(i)] - mid) / span
+		out.append(center + right * q.x * size - Vector3.UP * q.y * size)
+		i += step
+	return out

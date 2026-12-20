@@ -222,34 +222,85 @@ def _lantern(m):
 
 
 def _eater():
+    """A squat lantern cage on six wick-legs with a chimney-neck (docs/bestiary/lantern_eater.md 2, critique C1): wider than tall,
+    never upright, no cloth, hood or face. Never hollow: soot packed solid inside the brass frame and dark panes, the wick heart in
+    the middle; the legs are soot-stiffened wick, the neck a brass flue packed with soot. about 1.6 x 0.9 x 1.6 m at 0.032 m."""
     m = Model('lantern_eater',.032)
-    shade = ['0f0b24','171230','231838','30204d','45295e','623778']
-    fabric = ['120f2a','20143c','302148','422960','563573','754987']
-    edge = ['1d1232','2b1e47','392455','50346c','693d84','915b9b']
-    _wisp(m,'tail_back',[(9,10,-2,5),(6,1,-2,8),(-7,-4,-7,7),
-                         (-19,-8,-8,4),(-24,-15,-6,2),(-29,-14,-4,.7)],shade)
-    _wisp(m,'scarf_back',[(3,13,-3,5),(-9,8,-5,6),(-20,13,-4,3.8),
-                          (-27,12,-2,2.1),(-30,8,0,1.3),(-28,4,2,.65)],fabric)
-    _wisp(m,'cloak',[(7,9,2,7),(-1,0,0,10),(-9,-8,1,8),(-14,-17,4,5),
-                     (-19,-21,7,2),(-25,-21,9,.7)],shade)
-    _wisp(m,'shroud',[(-3,5,4,5),(-8,6,5,5.5),(-18,8,8,3.6),
-                      (-23,5,11,1.9),(-24,1,13,.8)],fabric)
-    _wisp(m,'shroud_lip',[(-3,7,8,2),(-10,9,10,2.3),(-16,10,11,1.7),
-                          (-21,7,13,.7)],edge)
-    _wisp(m,'cloak_mid',[(6,3,3,5),(-1,-5,7,4.5),(-5,-14,9,3.2),
-                         (-11,-21,7,1.9),(-12,-25,7,1.1),(-16,-27,4,.6)],fabric)
-    _wisp(m,'hem',[(13,11,-1,4),(13,3,1,4.1),(9,-5,4,3.4),(4,-9,4,2),
-                   (1,-16,1,2.4),(0,-21,-1,1.3),(-4,-23,1,.6)],fabric)
-    _wisp(m,'tongue',[(8,2,6,2.2),(6,-4,9,1.8),(0,-10,12,1.5),
-                      (-1,-16,14,1.),(-3,-18,12,.7)],edge)
-    _wisp(m,'billow',[(0,2,3,2.9),(-10,-1,7,3.7),(-18,-3,7,3.2),
-                      (-20,-10,9,2.1),(-27,-14,9,1),(-29,-18,8,.7)],fabric)
-    _wisp(m,'hood_tip',[(7,15,3,6),(2,21,1,6.5),(-7,25,-1,3.8),(-14,24,0,2.3),
-                        (-17,20,2,1.3),(-16,18,2,.7)],fabric)
-    _wisp(m,'reaching',[(14,8,-2,2.5),(17,4,0,2),(22,2,-1,1.8),
-                        (24,-2,-2,1.1),(22,-5,-2,.75)],fabric)
-    _hood(m,fabric)
-    _lantern(m)
+    rng = Random(23)
+    brass, brass_hi, brass_dk = 'a9803a~', 'e0b260~', '4e3a1c~'
+    soot = ['1c1815', '231e1a', '2b2520', '342c25']
+    pane = '1b1a26*'
+    # the cage: an eight-sided lantern box, solid soot inside, panes on the faces, brass on the edges and bands
+    m.part('cage')
+    W, H, D = 9, 6, 9
+    for x in range(-W, W+1):
+        for y in range(-H, H+1):
+            for z in range(-D, D+1):
+                if abs(x) + abs(z) > W + D - 5:
+                    continue
+                edge = abs(x) + abs(z) >= W + D - 6
+                face = abs(x) == W or abs(z) == D or edge
+                cap = abs(y) == H
+                if cap or (face and (abs(y) == H - 1 or y == 0)):
+                    col = brass_hi if (x + z) % 4 == 0 and cap else brass
+                elif face and (edge or abs(x) == W and abs(z) % 6 == 0 or abs(z) == D and abs(x) % 6 == 0):
+                    col = brass
+                elif face:
+                    col = pane
+                else:
+                    col = soot[rng.randrange(len(soot))]
+                m.put(x, y, z, col)
+    # the cage's door (front-left pane) with its latch, rivets on the bands
+    for y in range(-4, 5):
+        m.put(-3, y, D, '262433*')
+        m.put(-6, y, D, brass_dk)
+    m.put(-1, 1, D + 1, brass_hi)
+    # the wick heart: a knot of charred wicks round a warm core (it holds every light it ate)
+    m.part('heart')
+    m.ball((0, 0, 0), 3.2, '5a3a28')
+    m.ball((0, 0, 0), 2.2, 'fec6a1!')
+    m.ball((1, 1, 1), 1.0, 'fff1dc!')
+    # the mantle: loose soot tufts on the cage's top
+    m.part('mantle')
+    for i in range(26):
+        x, z = rng.randint(-7, 7), rng.randint(-7, 7)
+        if abs(x) + abs(z) > 11:
+            continue
+        for h in range(rng.randint(1, 3)):
+            m.put(x, H + 1 + h, z, soot[rng.randrange(2)])
+    # the chimney-neck: three brass flue segments packed with soot, rising from the cage's top-front in an S and curling down
+    knots = [(0, H, 5), (0, H + 4, 9), (0, H + 5, 15), (0, H + 4, 21), (0, H + 1, 26), (0, H - 2, 29)]
+    for i, (a, b) in enumerate([(0, 2), (2, 4), (4, 6)]):
+        m.part('neck_%d' % i)
+        pts = knots[a:b + 1] if b < len(knots) else knots[a:]
+        m.path(pts, 2.6, brass_dk)
+        m.path(pts, 1.9, soot[1])
+        for (x, y, z) in pts:
+            m.ball((x, y, z), 3.0, brass)
+            m.ball((x, y, z), 2.0, soot[0])
+    # the cap with the flue door (the door opens down and forward; the flue glow inside)
+    m.part('cap')
+    cx, cy, cz = 0, H - 4, 30
+    m.ball((cx, cy, cz), 3.6, brass_dk)
+    m.ball((cx, cy + 3, cz - 1), 2.4, brass)
+    m.ball((cx, cy - 1, cz + 1), 1.6, 'fccdbf!')
+    m.part('flue_door')
+    m.box((cx - 3, cy - 4, cz + 1), (cx + 3, cy - 3, cz + 3), brass_hi)
+    m.box((cx - 1, cy - 5, cz + 3), (cx + 1, cy - 5, cz + 3), brass_dk)
+    # six wick-legs: up and out to a knee, then down to a waxy sticky foot (a tripod gait: fl, mr, bl / fr, ml, br)
+    for side, sx in (('l', -1), ('r', 1)):
+        for row, zz in (('f', 6), ('m', 0), ('b', -6)):
+            m.part('leg_%s%s' % (row, side))
+            hip = (sx * (W - 1), -2, zz)
+            knee = (sx * (W + 8), 4, zz + (2 if row == 'f' else -2 if row == 'b' else 0))
+            ankle = (sx * (W + 13), -7, zz + (4 if row == 'f' else -4 if row == 'b' else 0))
+            foot = (sx * (W + 14), -13, zz + (5 if row == 'f' else -5 if row == 'b' else 0))
+            m.path([hip, knee], 1.7, '2a2420')
+            m.path([knee, ankle], 1.4, '2f2822')
+            m.path([ankle, foot], 1.1, '3a3028')
+            m.ball(knee, 2.0, '3b3129')
+            m.ell(foot, (2.2, 1.0, 2.2), 'd8cfae')
+            m.put(foot[0], foot[1] + 1, foot[2], 'efe6c8')
     return m
 
 

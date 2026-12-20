@@ -338,35 +338,18 @@
    }
   },
   "lantern_eater": {
-   "root": "cowl",
+   "root": "cage",
    "bodies": {
-    "cloak": {
-     "axis": "x",
-     "include": [
-      "cloak_mid",
-      "hem",
-      "billow",
-      "tail_back"
-     ],
-     "pivot": "cowl"
-    },
-    "reaching": {
-     "axis": "z",
-     "include": [
-      "tongue"
-     ]
-    },
-    "shroud": {
-     "axis": "x",
-     "include": [
-      "shroud_lip",
-      "scarf_back"
-     ],
-     "pivot": "cowl"
-    },
-    "snuffed_lantern": {
-     "axis": "z"
-    }
+    "neck_0": {"axis": "x"},
+    "neck_1": {"axis": "x", "parent": "neck_0"},
+    "neck_2": {"axis": "x", "parent": "neck_1", "include": ["cap"]},
+    "flue_door": {"axis": "x", "parent": "neck_2"},
+    "leg_fl": {"axis": "z"},
+    "leg_ml": {"axis": "z"},
+    "leg_bl": {"axis": "z"},
+    "leg_fr": {"axis": "z"},
+    "leg_mr": {"axis": "z"},
+    "leg_br": {"axis": "z"}
    }
   },
   "star_grain": {
