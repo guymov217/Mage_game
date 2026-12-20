@@ -14,8 +14,10 @@ extends "res://tests/ordan_sever_show.gd"
 ## spells are stand-ins drawn here (a glowing orb for a bolt, a pale air blade for a cut: the executors' VFX are P3-2).
 ## The cut helpers (_setup, _world, _faces, _ends, _open_view, _frame_on) are the sever probe's.
 
-const C := Vector3(-7.0, 0.0, -6.4)   # the caster (a lane between the columns and the long wall: no low wall or fountain
-const V := Vector3(5.0, 0.0, -6.4)    # in the duel camera's way); the victim 12 m from him
+const LANE_Z := [-6.4, -5.6, -6.4, -6.4]   # each chapter's lane (z): between the columns and the long wall, no low wall or
+										   # fountain in the duel camera's way (the limbs a little further off the wall: he
+										   # staggered into it and the camera with him)
+const CAM_WALL_M := 0.25     # the close camera keeps this far in front of a wall between it and what it watches
 const CUT_SCHOOL := "air"
 const CUT_J := 60.0          # a large cut (as test_ordan_bisect / the sever probe)
 const BLOW_GAP_S := 0.6      # between cuts
@@ -26,6 +28,9 @@ const TRAIL := 4             # the blade's fading copies behind it           # a
 var chapter := int(OS.get_environment("CHAPTER")) if OS.get_environment("CHAPTER") != "" else 1
 var view := OS.get_environment("CAM") if OS.get_environment("CAM") != "" else "close"
 var caster: Wizard
+var C := Vector3(-7.0, 0.0, -6.4)   # the caster
+var V := Vector3(5.0, 0.0, -6.4)    # the victim, 12 m from him (duel.spawn_distance_m)
+var _last_look := Vector3.ZERO
 var victims: Array = []
 var shot := {}
 var _tick := 0
@@ -39,6 +44,8 @@ var _over := ""
 
 func _ready() -> void:
 	seed(23 + chapter)
+	C.z = float(LANE_Z[clampi(chapter - 1, 0, 3)])
+	V.z = C.z
 	court = Courtyard.new()
 	add_child(court)
 	court.build(DisplayServer.get_name() == "headless")
@@ -111,6 +118,29 @@ func _process(dt: float) -> void:
 		_duel_cam()
 	else:
 		_close_cam(dt)
+		_keep_clear()
+
+
+func _frame_on(look: Vector3, from_dir: Vector3, dist: float, rate: float, dt: float) -> void:
+	_last_look = look
+	super._frame_on(look, from_dir, dist, rate, dt)
+
+
+## The close camera never behind a wall: a ray from what it watches back to it; a wall (the world) on the way brings it in
+## to CAM_WALL_M in front of the wall (he staggered against the courtyard's wall and the camera looked at its back side).
+func _keep_clear() -> void:
+	if _last_look == Vector3.ZERO:
+		return
+	var rq := PhysicsRayQueryParameters3D.create(_last_look, cam.global_position, VoxelPart.LAYER_WORLD)
+	var hit := get_world_3d().direct_space_state.intersect_ray(rq)
+	if hit.is_empty():
+		return
+	var hp: Vector3 = hit.position
+	var back := (_last_look - hp)
+	if back.length() < CAM_WALL_M * 2.0:
+		return
+	cam.global_position = hp + back.normalized() * CAM_WALL_M
+	cam.look_at(_last_look)
 
 
 func _mark(what: String) -> void:
@@ -134,8 +164,8 @@ func _secs(s: float) -> void:
 		await get_tree().physics_frame
 
 
-func _victim(at := V, face := C) -> Fighter:
-	var w := Wizard.spawn(court, at, face, Color.hex(Tuning.i("look.robe_b_hex") << 8 | 0xff), 1, "ice", "Victim", "master")
+func _victim(at: Variant = null) -> Fighter:
+	var w := Wizard.spawn(court, at if at != null else V, C, Color.hex(Tuning.i("look.robe_b_hex") << 8 | 0xff), 1, "ice", "Victim", "master")
 	victims.append(w)
 	return w.f
 
@@ -180,6 +210,12 @@ func _close_cam(dt: float) -> void:
 	match kind:
 		"side":
 			var look: Vector3 = shot.get("look", V + Vector3(1.2, 0.9, 0.0))
+			var fo: Variant = shot.get("follow")
+			if fo is Fighter and is_instance_valid(fo) and is_instance_valid((fo as Fighter).torso):
+				# (Along the lane with him as he is thrown: he left the frame flying.)
+				var tx: float = (fo as Fighter).torso.global_position.x
+				shot["fx"] = lerpf(float(shot.get("fx", look.x)), maxf(look.x, tx), 1.0 - exp(-3.0 * dt))
+				look.x = float(shot.fx)
 			var from: Vector3 = shot.get("from", Vector3(0.0, 0.25, 1.0))
 			cam.fov = float(shot.get("fov", 45.0))
 			_frame_on(look, from, float(shot.get("dist", 4.8)), 3.0 if shot.has("moved") else 0.0, dt)
@@ -253,6 +289,7 @@ func _both(e0: Vector3, e1: Vector3, f: Fighter, front: Vector3, dist: float, dt
 			want += off.normalized() * (CAM_CLEAR - off.length()) if off.length() > 0.001 else front * CAM_CLEAR
 	want.y = maxf(want.y, CAM_FLOOR)
 	cam.position = cam.position.lerp(want, 1.0 - exp(-2.5 * dt))
+	_last_look = mid
 	if cam.position.distance_to(mid) > 0.05:
 		cam.look_at(mid)
 	key.position = cam.position + Vector3(0, 0.6, 0) + (mid - cam.position) * 0.3
@@ -484,7 +521,7 @@ func _cut_off(s: Dictionary, title: String, slow_at := 99) -> int:
 
 func _knockback() -> void:
 	var f := _victim()
-	shot = {"kind": "side", "look": V + Vector3(1.3, 0.85, 0.0), "from": Vector3(0.05, 0.22, 1.0), "dist": 5.4, "fov": 42.0}
+	shot = {"kind": "side", "look": V + Vector3(1.0, 0.85, 0.0), "from": Vector3(0.05, 0.22, 1.0), "dist": 5.6, "fov": 44.0, "follow": f}
 	_say("1. Knockback", "a medium hit (31 N s): he staggers a step")
 	await _secs(0.4)
 	_mark("medium")
@@ -686,11 +723,11 @@ func _halves() -> void:
 	var lo_w := piece.global_transform * face_h
 	var pc := piece.global_transform * _chunk_centre(piece)
 	var nl := (lo_w - pc).normalized()
-	_view(piece, face_h, nl + Vector3.UP * 0.6, 0.85, null)
+	_view(piece, face_h, nl + Vector3.UP * 0.9, 1.15, null)
 	_say(title, "the lower half: hips and legs, the cut face - flesh, the spine, the guts" + ("  (round over: %s)" % _over if _over != "" else ""))
 	_mark("face_lower")
 	await _secs(1.9)
-	_view(torso, face_t, nu + Vector3.UP * 0.6, 0.85, torso)
+	_view(torso, face_t, nu + Vector3.UP * 0.9, 1.15, torso)
 	_say(title, "the upper half: his trunk, the cut face - flesh, the spine, blood")
 	_mark("face_upper")
 	await _secs(1.9)
