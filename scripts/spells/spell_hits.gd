@@ -186,8 +186,13 @@ static func apply(ev: HitEvent, f: Fighter, part: VoxelPart, J := -1.0, face: Va
 	var robed := ClothLayer.whole_at(part, h)   # (his cloth whole where it lands, asked before the blow: ClothLayer.took_whole)
 	if float(h.impulse) > 0.0:
 		# (how the voxels it takes fall: in pieces of at most piece_max, tinted by what did it, flung out: RuneTrap._vox_style)
-		Chunk.style = {"piece_max": int(ev.get_meta("piece_max", 0)), "tint": ev.get_meta("tint", Color(0, 0, 0, 0)), "fling_mps": float(ev.get_meta("fling_mps", 0.0))} \
+		var style: Dictionary = {"piece_max": int(ev.get_meta("piece_max", 0)), "tint": ev.get_meta("tint", Color(0, 0, 0, 0)), "fling_mps": float(ev.get_meta("fling_mps", 0.0))} \
 			if ev.has_meta("piece_max") or ev.has_meta("tint") or ev.has_meta("fling_mps") else {}
+		if not style.is_empty() and h.has("chip"):
+			# (and the chips HitChips takes round the point fall the same way: the rune's own way of taking voxels, every voxel
+			# its blow takes, not only the wound's first piece: integration fix round 1, fire and water runes)
+			(h.chip as Dictionary)["style"] = style
+		Chunk.style = style.duplicate()
 		res = f.apply_hit(part, h)
 		Chunk.style = {}
 		if not (res.get("severed", []) as Array).is_empty():
