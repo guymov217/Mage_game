@@ -232,7 +232,7 @@ func collect(at: Vector3, _id: String, boss: bool) -> void:
 func spark(at: Vector3, color: Color, size: float) -> void:
 	if _flash_cfg.is_empty():
 		var raw: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/creatures/creature_spells.json"))
-		for key in ["flash_max_m", "flash_min_m", "flash_s", "flash_sparks", "flash_spark_reach", "flash_energy", "flash_alpha"]:
+		for key in ["flash_max_m", "flash_min_m", "flash_s", "flash_sparks", "flash_spark_reach", "flash_energy", "flash_alpha", "flash_core_share"]:
 			_flash_cfg[key] = raw[key].value
 		_flash_mesh = SphereMesh.new()
 		_flash_mesh.radius = 1.0
@@ -259,11 +259,13 @@ func spark(at: Vector3, color: Color, size: float) -> void:
 	core.mesh = _flash_mesh
 	core.material_override = mat
 	core.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	core.scale = Vector3.ONE * r * 0.5
+	var core_r := r * float(_flash_cfg.flash_core_share)
+	core.scale = Vector3.ONE * core_r * 0.5
 	root.add_child(core)
 	var tween := root.create_tween().set_parallel(true)
-	tween.tween_property(core, "scale", Vector3.ONE * r, life * 0.4).set_ease(Tween.EASE_OUT)
-	tween.tween_property(mat, "albedo_color:a", 0.0, life).set_ease(Tween.EASE_IN)
+	tween.tween_property(core, "scale", Vector3.ONE * core_r, life * 0.4).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	# Bright at once and mostly gone by mid-life (ease out): a slow fade held a pale dome.
+	tween.tween_property(mat, "albedo_color:a", 0.0, life).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 	var n := int(_flash_cfg.flash_sparks)
 	for i in n:
 		var bit := MeshInstance3D.new()
