@@ -50,7 +50,7 @@ var _decal_done := false
 var _released := false
 var _cubes: Array = []
 var solid := false                  # the cone's matter is solid pieces (SolidPieces in the scene and a matter school)
-var pieces: Array = []              # SolidPieces.Piece of this cast
+var pieces: Array = []              # SolidPieces.Piece of this cast (untyped: SolidLink)
 var cut_n := 0                      # (the most cubes cut at a body in one frame: probes)
 var _lands := 0
 
@@ -1299,8 +1299,7 @@ func _decal() -> void:
 ## earth, ice, water). Without it (the headless effect suites: no physics world) the cone keeps its drawn plan and strikes
 ## what stands in it when the front gets there.
 func solid_on() -> bool:
-	var sp := SolidPieces.current
-	return sp != null and is_instance_valid(sp) and sp.is_inside_tree() and school in (dict("burst.solid").schools as Array) and not is_spark()
+	return SolidLink.live() != null and school in (dict("burst.solid").schools as Array) and not is_spark()
 
 
 ## The plan's matter as solid pieces (bible 4.2's paths, data burst.solid): earth's chunks (slammed down on the plan's arc,
@@ -1308,7 +1307,7 @@ func solid_on() -> bool:
 ## easing to the plan's reach, hanging, then falling); water's blobs (the sheet's mass: they splash). The cast's blows
 ## together are capped at the cone's momentum; the pieces share its mass by size.
 func _spawn_pieces() -> void:
-	var sp := SolidPieces.current
+	var sp: Variant = SolidLink.current
 	var S := dict("burst.solid")
 	var cap := fx.J * float(dict("burst.hit").J_k)
 	sp.set_cast_cap(fx.id, cap)
@@ -1377,9 +1376,9 @@ func _spawn_pieces() -> void:
 		else:
 			wsum += float(o.w)
 	left = maxf(left, mass * float(S.min_share))
-	var caster: Fighter = null
+	var caster: Variant = null
 	var cw: Variant = fx.get_meta("caster_fighter") if fx.has_meta("caster_fighter") else null
-	if cw is Fighter:
+	if SolidLink.is_fighter(cw):
 		caster = cw
 	for o: Dictionary in specs:
 		o["mass_kg"] = float(o.kg) if o.has("kg") else left * float(o.w) / maxf(wsum, 1e-6)
@@ -1395,7 +1394,7 @@ func _spawn_pieces() -> void:
 ## A piece of this cast met something: the first piece on a body is the cone's impact (its beat, the hitstop by the cone's
 ## momentum, the victim's kick, the sound, the school's body burst at that point); the first landings of chunks and shards
 ## on the floor raise the plan's dust and shatter puffs (burst.<school>.land_dust_max / shatter_max).
-func _on_piece(p: SolidPieces.Piece, info: Dictionary) -> void:
+func _on_piece(p: Variant, info: Dictionary) -> void:
 	if fx == null or not is_instance_valid(fx) or fx.done:
 		return
 	var at: Vector3 = info.at
@@ -1436,14 +1435,16 @@ func cut_at_bodies(cubes: Array) -> Array:
 	var S := dict("burst.solid")
 	var inv := basis.inverse()
 	var blocks := []
-	for f: Fighter in SolidPieces.fighters():
-		if f.torso == null or not is_instance_valid(f.torso):
+	for f: Variant in SolidLink.fighters():
+		var torso: Node3D = f.torso
+		if torso == null or not is_instance_valid(torso):
 			continue
-		var q := inv * (f.torso.global_position - tip)
+		var head: Node3D = f.head
+		var q: Vector3 = inv * (torso.global_position - tip)
 		var along := -q.z
 		if along <= 0.0:
 			continue
-		var top := (f.head.global_position.y if f.head != null and is_instance_valid(f.head) else f.torso.global_position.y) + float(S.head_up_m) - tip.y
+		var top: float = (head.global_position.y if head != null and is_instance_valid(head) else torso.global_position.y) + float(S.head_up_m) - tip.y
 		blocks.append({"d": along - float(S.body_front_m), "th": atan2(q.x, along), "w": atan(float(S.body_half_m) / along), "top": top})
 	if blocks.is_empty():
 		return cubes

@@ -90,6 +90,9 @@ class Piece:
 	func state_name() -> String:
 		return SolidPieces.STATE_NAMES[state]
 
+	func in_flight() -> bool:   # (SpellFx reads this through an untyped piece: SolidLink)
+		return state == FLY
+
 
 var pieces: Array = []               # Piece, in spawn order
 var spent: Array = []                # the last pieces gone (sweep.spent_keep: tests and probes read what a cast did)
@@ -115,6 +118,7 @@ static func attach(holder: Node) -> SolidPieces:
 
 func _ready() -> void:
 	current = self
+	SolidLink.current = self   # (the spell effects reach the sweep through SolidLink: no compile tie to it)
 	process_physics_priority = 5   # (before HitQueue's 10: a piece's blow lands in the step it struck)
 	_q.shape = _sphere
 	_q.collide_with_areas = false
@@ -126,6 +130,8 @@ func _ready() -> void:
 func _exit_tree() -> void:
 	if current == self:
 		current = null
+	if SolidLink.current == self:
+		SolidLink.current = null
 
 
 static func r(key: String) -> Variant:

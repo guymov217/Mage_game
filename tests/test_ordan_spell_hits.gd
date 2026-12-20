@@ -210,3 +210,37 @@ func test_the_hit_queue_lands_one_blow_per_wizard_per_step_nearest_first() -> vo
 	if orders[0] != orders[1]:
 		print("     run 1 %s\n     run 2 %s" % orders)
 	t.check(orders[0] == orders[1], "the same order, run after run")
+
+
+## (Integration fix round 1, runes x knockback) A rune's blow carries its own push (Knockback.own_push): it never merges with
+## another spell's blow on the same part, or the other spell's push was lost under the rune's event (on_hit skips an own-push
+## event), or the rune's push rode on the other's merged J and the rune pushed twice. Two ordinary blows on one part still wait
+## as one.
+func test_a_runes_own_push_blow_never_merges_with_another_spells() -> void:
+	var previous_world := get_tree().root.world_3d
+	get_tree().root.world_3d = World3D.new()
+	previous_world = null
+	var c := Courtyard.open(self, true)
+	await _steps(60)
+	var q := c.hits
+	var a: Wizard = c.wizards[0]
+	var b: Wizard = c.wizards[1]
+	var at := _face(b.f.torso, a.f.torso.global_position)
+	var bolt := _ev("blunt", "earth", at, Vector3(-6, 0, 0), 1.0)
+	var bolt2 := _ev("blunt", "fire", at, Vector3(-6, 0, 0), 0.5)
+	var rune := _ev("blunt", "earth", at, Vector3(0, 6, 0), 1.0)
+	rune.can_sever = false
+	Knockback.own_push[rune.get_instance_id()] = true
+	var n0 := q.size()
+	q.push(bolt, b.f, b.f.torso, 3.0)
+	q.push(bolt2, b.f, b.f.torso, 2.0)
+	var spells := q.size() - n0
+	q.push(rune, b.f, b.f.torso, 4.0)
+	var with_rune := q.size() - n0
+	t.check(spells == 1, "two spells' blows on one part wait as one (%d)" % spells)
+	t.check(with_rune == 2, "a rune's own-push blow on the same part waits apart from them (%d entries)" % with_rune)
+	await _steps(10)
+	t.check(q.size() == 0, "both landed")
+	Knockback.own_push.erase(rune.get_instance_id())
+	_done(c)
+	await _steps(2)

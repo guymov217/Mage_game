@@ -86,7 +86,7 @@ var _glyph_pts: Array = []          # [[world position, order along the stroke 0
 var _flatten := false               # the impact is on a Ward: the burst spreads along the pane (bible 4.1 "Ward")
 var hero_k := 1.0                   # the hero layers' size scale (this bolt's body over a medium bolt's)
 var burst: BurstFx = null           # form "burst": the cone (scripts/ordan/vfx/burst_fx.gd)
-var piece: SolidPieces.Piece = null  # a Bolt of matter (earth, ice, water): its missile is a solid piece, swept every step
+var piece: Variant = null            # (a SolidPieces.Piece, untyped: SolidLink) a Bolt of matter (earth, ice, water): its missile is a solid piece, swept every step
 var solid_hit := {}                  # and where it first met something (the contact SolidPieces reported)
 var wall: WallFx = null             # form "wall": the barrier (scripts/ordan/vfx/wall_fx.gd)
 ## (Wall, bible 4.4 / 4.1) what a surface the missile was stopped on does to its secondaries: (spec, key) -> spec. A wall
@@ -120,7 +120,7 @@ func setup(d: VfxDirector, id_: int, o: Dictionary) -> void:
 		on_impact = o.on_impact
 	if o.has("tip"):
 		tip_fn = o.tip
-	if o.get("caster_fighter", null) is Fighter:
+	if SolidLink.is_fighter(o.get("caster_fighter", null)):
 		set_meta("caster_fighter", o.caster_fighter)
 	threat = bool(o.get("threat", false))
 	view = String(o.get("view", ""))
@@ -479,7 +479,7 @@ func _bolt_frame(k: int) -> void:
 		return
 	if piece != null:
 		# (a Bolt of matter strikes where its piece meets something: _on_bolt_piece; one that met nothing is spent)
-		if solid_hit.is_empty() and piece.state != SolidPieces.FLY and end_f == 0:
+		if solid_hit.is_empty() and not bool(piece.in_flight()) and end_f == 0:
 			solid_hit = {"spent": true}
 			if _body != null:
 				_free(_body)
@@ -513,9 +513,9 @@ func _bolt_frame(k: int) -> void:
 ## chunk stops dead and drops, the flakes lodge); ice's a shard (its tip lodges, the rest snaps off); water's a blob (it
 ## splashes). The piece is drawn by this effect while it flies, by SolidDraw once it has struck.
 func _solid_bolt() -> void:
-	var sp := SolidPieces.current
+	var sp: Variant = SolidLink.live()
 	var B := VfxData.dict("vfx.form.bolt.solid")
-	if sp == null or not is_instance_valid(sp) or not sp.is_inside_tree() or not school in (B.schools as Array) or school2 != "":
+	if sp == null or not school in (B.schools as Array) or school2 != "":
 		return
 	var mats: Dictionary = B.mats
 	var mass := J / maxf(speed, 0.001)
@@ -529,7 +529,7 @@ func _solid_bolt() -> void:
 	impact_f = 1 << 30
 
 
-func _on_bolt_piece(p: SolidPieces.Piece, info: Dictionary) -> void:
+func _on_bolt_piece(p: Variant, info: Dictionary) -> void:
 	if not solid_hit.is_empty() or done:
 		return
 	solid_hit = info
@@ -565,9 +565,9 @@ func _on_bolt_piece(p: SolidPieces.Piece, info: Dictionary) -> void:
 
 ## Earth's chunk strikes a body: its loose flakes go on with its speed and lodge where they meet him (each its own blow,
 ## all within the cast's momentum).
-func _shed_flakes(p: SolidPieces.Piece, info: Dictionary) -> void:
+func _shed_flakes(_p: Variant, info: Dictionary) -> void:
 	var B := VfxData.dict("vfx.form.bolt.solid")
-	var sp := SolidPieces.current
+	var sp: Variant = SolidLink.current
 	var dir: Vector3 = info.dir
 	var spd := float(info.speed)
 	var n := int(B.flakes)
@@ -950,8 +950,8 @@ func _continuous(_dt: float, eye: Vector3) -> void:
 		var ff := t * FPS
 		var u := clampf((t - float(fire_f) / FPS) * speed / maxf((to - from).length(), 0.01), 0.0, 1.0)
 		var p := orb_pos().lerp(to, u) if ff < float(impact_f) else to
-		if piece != null and SolidPieces.current != null:
-			p = SolidPieces.current.world_xform(piece, true).origin
+		if piece != null and SolidLink.current != null and is_instance_valid(SolidLink.current):
+			p = (SolidLink.current.call("world_xform", piece, true) as Transform3D).origin
 		var step := int(floorf(t * VfxData.f("vfx.texture_step_hz")))
 		if step != _last_step or _body.count == 0:
 			_last_step = step

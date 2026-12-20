@@ -27,7 +27,7 @@ static func gather(parts: Array, robe: Color, floor_y: float, n: int, seed_: int
 	var centre := Vector3.ZERO
 	var cn := 0
 	for pv: Variant in parts:
-		var p := pv as VoxelPart
+		var p := pv as Node3D
 		if p == null or not is_instance_valid(p) or not p.is_inside_tree():
 			continue
 		centre += p.global_position
@@ -36,20 +36,27 @@ static func gather(parts: Array, robe: Color, floor_y: float, n: int, seed_: int
 		return []
 	centre /= float(cn)
 	for pv: Variant in parts:
-		var p := pv as VoxelPart
+		var p := pv as Node3D
 		if p == null or not is_instance_valid(p) or not p.is_inside_tree():
 			continue
-		var cm := p.cell_map()
-		var g := p.grid
+		# (the part is a VoxelPart, read untyped: the pure effect suites load this with no autoloads)
+		var cm: PackedInt32Array = p.call("cell_map")
+		var g: Vector3i = p.get("grid")
+		var pfx: PackedInt32Array = p.get("fx")
+		var pfy: PackedInt32Array = p.get("fy")
+		var pfz: PackedInt32Array = p.get("fz")
+		var palive: PackedByteArray = p.get("alive")
+		var pcolors: PackedColorArray = p.get("colors")
 		var gt := p.global_transform
 		var inv := gt.affine_inverse()
-		for i in p.fx.size():
-			if p.alive[i] == 0 or i >= p.colors.size():
+		for i in pfx.size():
+			if palive[i] == 0 or i >= pcolors.size():
 				continue
-			var c: Color = p.colors[i]
+			var c: Color = pcolors[i]
 			if absf(c.r - robe.r) + absf(c.g - robe.g) + absf(c.b - robe.b) > tol * 3.0:
 				continue
-			var wp := gt * p.local_of(i)
+			var lp: Vector3 = p.call("local_of", i)
+			var wp := gt * lp
 			var out := Vector3(wp.x - centre.x, 0.0, wp.z - centre.z)
 			if out.length() < 0.01:
 				continue
@@ -64,15 +71,15 @@ static func gather(parts: Array, robe: Color, floor_y: float, n: int, seed_: int
 				ax.y = signi(int(signf(ol.y)))
 			else:
 				ax.z = signi(int(signf(ol.z)))
-			var x := p.fx[i] + ax.x
-			var y := p.fy[i] + ax.y
-			var z := p.fz[i] + ax.z
+			var x := pfx[i] + ax.x
+			var y := pfy[i] + ax.y
+			var z := pfz[i] + ax.z
 			var open := x < 0 or y < 0 or z < 0 or x >= g.x or y >= g.y or z >= g.z
 			if not open:
 				var j := cm[(x * g.y + y) * g.z + z] - 1
-				open = j < 0 or p.alive[j] == 0
+				open = j < 0 or palive[j] == 0
 			if open:
-				cand.append([p, p.local_of(i), (inv.basis * out).normalized(), wp.y - floor_y])
+				cand.append([p, lp, (inv.basis * out).normalized(), wp.y - floor_y])
 	if cand.is_empty():
 		return []
 	# An even, seeded pick over the candidates (sorted by height, so the pick covers hem to shoulders).
@@ -94,7 +101,7 @@ static func axis(anchors: Array, floor_y: float) -> Array:
 	var n := 0
 	var top := 0.0
 	for an: Array in anchors:
-		var p := an[0] as VoxelPart
+		var p := an[0] as Node3D
 		if p == null or not is_instance_valid(p) or not p.is_inside_tree():
 			continue
 		var w := p.global_transform * (an[1] as Vector3)
@@ -137,7 +144,7 @@ static func draw(school: String, anchors: Array, floor_y: float, a: float, g: fl
 	# The anchors in the world this frame (hidden above the wrap line while it comes on).
 	var pts := []
 	for an: Array in anchors:
-		var p := an[0] as VoxelPart
+		var p := an[0] as Node3D
 		if p == null or not is_instance_valid(p) or not p.is_inside_tree():
 			continue
 		if float(an[3]) > top * g + 0.05 and g < 1.0:

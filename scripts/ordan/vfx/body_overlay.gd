@@ -18,7 +18,7 @@ extends Node3D
 const FPS := 60.0
 const NBR := [Vector3i(1, 0, 0), Vector3i(-1, 0, 0), Vector3i(0, 1, 0), Vector3i(0, -1, 0), Vector3i(0, 0, 1), Vector3i(0, 0, -1)]
 
-var part: VoxelPart = null
+var part: Node3D = null              # (a VoxelPart, read untyped: the pure effect suites load this with no autoloads)
 var mode := "flash"
 var school := "fire"
 var t := 0.0
@@ -38,7 +38,7 @@ var _last_step := -1
 
 
 ## An overlay of `mode_` on `part_` from a hit at `at` (world) on a surface facing `n` (world), `k` the spell's size scale.
-static func make(part_: VoxelPart, at: Vector3, n: Vector3, mode_: String, school_: String, k: float, seed__: int, aim := Vector3.FORWARD) -> BodyOverlay:
+static func make(part_: Node3D, at: Vector3, n: Vector3, mode_: String, school_: String, k: float, seed__: int, aim := Vector3.FORWARD) -> BodyOverlay:
 	var o := BodyOverlay.new()
 	o.part = part_
 	o.mode = mode_
@@ -55,7 +55,7 @@ static func make(part_: VoxelPart, at: Vector3, n: Vector3, mode_: String, schoo
 	var inv := part_.global_transform.affine_inverse()
 	o.cl = inv * at
 	o.nl = (inv.basis * n).normalized()
-	o.vs = part_.vf * part_.part_scale
+	o.vs = float(part_.get("vf")) * float(part_.get("part_scale"))
 	var pal := VfxPalette.get_default()
 	o.tint = pal.color(school_, String(o.cfg.get("tint_layer", "core")))
 	if mode_ == "shard":
@@ -79,9 +79,14 @@ static func make(part_: VoxelPart, at: Vector3, n: Vector3, mode_: String, schoo
 func _gather() -> void:
 	if part == null or not is_instance_valid(part):
 		return
-	var idx := part.voxels_within(cl, radius)
-	var cm := part.cell_map()
-	var g := part.grid
+	var idx: PackedInt32Array = part.call("voxels_within", cl, radius)
+	var cm: PackedInt32Array = part.call("cell_map")
+	var g: Vector3i = part.get("grid")
+	var pfx: PackedInt32Array = part.get("fx")
+	var pfy: PackedInt32Array = part.get("fy")
+	var pfz: PackedInt32Array = part.get("fz")
+	var palive: PackedByteArray = part.get("alive")
+	var pcolors: PackedColorArray = part.get("colors")
 	# the axis the surface faces most (a cell with no living neighbour that way is on the surface)
 	var ax := Vector3i.ZERO
 	var an := nl.abs()
@@ -94,27 +99,27 @@ func _gather() -> void:
 	var r := RandomNumberGenerator.new()
 	r.seed = VfxSeed.fnv("overlay|%d|%s" % [seed_, mode])
 	for i: int in idx:
-		var x := part.fx[i] + ax.x
-		var y := part.fy[i] + ax.y
-		var z := part.fz[i] + ax.z
+		var x := pfx[i] + ax.x
+		var y := pfy[i] + ax.y
+		var z := pfz[i] + ax.z
 		var open := x < 0 or y < 0 or z < 0 or x >= g.x or y >= g.y or z >= g.z
 		if not open:
 			var j := cm[(x * g.y + y) * g.z + z] - 1
-			open = j < 0 or part.alive[j] == 0
+			open = j < 0 or palive[j] == 0
 		if not open:
 			continue
-		var lp := part.local_of(i)
-		var c: Color = part.colors[i] if i < part.colors.size() else Color(0.5, 0.5, 0.5)
+		var lp: Vector3 = part.call("local_of", i)
+		var c: Color = pcolors[i] if i < pcolors.size() else Color(0.5, 0.5, 0.5)
 		# (the neighbours this cell has now: when one of them is taken by the damage path, the wound has opened beside it)
 		var nb := PackedInt32Array()
 		for d: Vector3i in NBR:
-			var nx := part.fx[i] + d.x
-			var ny := part.fy[i] + d.y
-			var nz := part.fz[i] + d.z
+			var nx := pfx[i] + d.x
+			var ny := pfy[i] + d.y
+			var nz := pfz[i] + d.z
 			if nx < 0 or ny < 0 or nz < 0 or nx >= g.x or ny >= g.y or nz >= g.z:
 				continue
 			var jn := cm[(nx * g.y + ny) * g.z + nz] - 1
-			if jn >= 0 and part.alive[jn] != 0:
+			if jn >= 0 and palive[jn] != 0:
 				nb.append(jn)
 		cells.append({"i": i, "lp": lp + nl * vs * float(cfg.get("lift_vox", 0.35)), "d": lp.distance_to(cl), "c": c, "h": r.randi(), "nb": nb})
 	cells.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return float(a.d) < float(b.d) or (float(a.d) == float(b.d) and int(a.i) < int(b.i)))

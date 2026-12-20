@@ -80,7 +80,7 @@ func play(opts: Dictionary) -> SpellFx:
 ## A spell struck a wizard's part (the HitEvent path: P3-2 wires it from the hit; the lab calls it from its own): the hit
 ## flash over the struck voxels (bible 6.3) and the school's wound surface (6.4: embers round the burn, rime, the stuck
 ## shard, the wet robe, the bruise, the clean cut). Drawing only: the wound itself is the damage path's.
-func body_hit(fx: SpellFx, part: VoxelPart, at: Vector3, n: Vector3) -> void:
+func body_hit(fx: SpellFx, part: Node3D, at: Vector3, n: Vector3) -> void:
 	if part == null or not is_instance_valid(part):
 		return
 	var modes: Array = ["flash"] + ((VfxData.dict("vfx.wound.modes")).get(fx.school, []) as Array)
