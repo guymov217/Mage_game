@@ -725,8 +725,14 @@ school figures are distinct at 4 m. The changes marked "critic fix 1-14" above w
   energy floor, the tell standing). They found and fixed: the blades' slats over the waiting budget at small and medium
   (now 2 cubes each), the ice and blades scars over 40 voxels (thinned evenly), telekinesis's heart not the darkest at
   small (its faint C dimmer there: `faint_rank`).
-- **Film and sheets:** tests/rune_sigils_film.gd (per school: carve, idle close, dolly to 12 m and 25 m, the foe's step,
-  the crescendo, the scar), joined by tools/rune_sigils_edit.py into shots/rune_sigils.mp4, shots/rune_sigils_sheet.png and
-  shots/rune_sigils_before_after.png (tests/runes_film.gd GLYPH_RANGE crops at 4 m, before the sigils and now).
+- **Film and sheets:** tests/rune_sigils_film.gd (per school, by the game's own path: the VfxDirector's Rune effect on a
+  RuneTrap, the blades' own trap sigil; carve, idle close, dolly to 12 m and 25 m, a wizard's step, the crescendo, the
+  scar; a lean stage, one wizard, so a take fits the shared machine), joined by tools/rune_sigils_edit.py into
+  shots/rune_sigils.mp4 (7 takes of 8.8 s, 61.6 s, 1600x900, 30 fps, H.264 yuv420p crf 20), shots/rune_sigils_sheet.png
+  (carve, idle close, idle 12 m as a 2x crop, trigger, scar) and shots/rune_sigils_before_after.png
+  (tests/rune_look_stills.gd's waiting rune 3/4 from 4 m on the build before the sigils and on this one).
+- **What the film shows still to fix (for the critics):** at the trigger every school's seal blooms to near-white for
+  ~0.3 s (by design the brightest beat, but the blades' and earth's read white-gold rather than their school); the
+  blades' band of slats reads light grey-white close up; earth's band is gold during the carve before it darkens.
 - **Still open:** the independent critics' pass on the film (7), the bible's rune row raised to this budget (2.5), Guy's
   palette call on the blades (6.7, 8).
