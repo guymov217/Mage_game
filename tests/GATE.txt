@@ -86,3 +86,4 @@ test_ordan_casting
 test_ordan_mana
 test_verify_phase2
 test_ordan_phase2_fixes
+test_ordan_bisect

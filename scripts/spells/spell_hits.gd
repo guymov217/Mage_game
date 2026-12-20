@@ -155,7 +155,8 @@ static func apply(ev: HitEvent, f: Fighter, part: VoxelPart, J := -1.0, face: Va
 		res = f.apply_hit(part, h)
 		if not (res.get("severed", []) as Array).is_empty():
 			ev.set_meta(&"severed_part", String((res.severed as Array)[0].part_name))   # (one spell, one part: severed_once)
-			if not f.sever_rules.is_empty():
+			# (A half of his trunk goes with the legs pinned on it, toppling as Fighter._drop_half sends it: not a limb flung.)
+			if not f.sever_rules.is_empty() and not res.has("halved"):
 				send_off((res.severed as Array)[0], h)
 		if ev.radius_m > 0.0 and f.alive and (part == f.torso or part == f.head) and float(h.impulse) >= Tuning.f("spell.blast_shock_min_J"):
 			f.blast_shock(part, float(h.impulse))   # (the shock goes through the trunk and the skull: Throwables.blast)
