@@ -125,3 +125,9 @@ test_trial_spells
 test_ordan_bisect
 test_creature_framework
 test_creature_reactions
+test_beast_toad
+test_beast_leech
+test_beast_moth
+test_beast_echo
+test_beast_bell
+test_beast_eater

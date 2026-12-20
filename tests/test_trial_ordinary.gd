@@ -20,12 +20,22 @@ func _won(d: CreatureDirector) -> void:
 
 
 func test_moths_interrupt_a_long_stroke_not_a_short_one() -> void:
+	# (the framework moths: docs/bestiary/glyph_moth.md; the bite comes at the tier's bite_at_s of one unbroken line, on the physics clock)
 	var d := await _open("glyph_moth")
-	d.yard.caster.begin(d.yard.caster.wand_hand())
+	var ci = d.yard.caster
+	ci.frame_clock = true
+	for i in 120:
+		await get_tree().physics_frame   # (they reach the wand hand)
+	ci.begin(ci.wand_hand())
+	ci.pen_to(Vector2(700, 450))
 	for i in 90:
+		ci.pen_to(ci.pen + Vector2(1.5, 0.5))
 		await get_tree().physics_frame
 	t.check(d.drawing(), "a short stroke is still safe")
-	for i in 45:
+	for i in 75:
+		if not d.drawing():
+			break
+		ci.pen_to(ci.pen + Vector2(1.5, 0.5))
 		await get_tree().physics_frame
 	t.check(not d.drawing(), "a moth consumes a line longer than a second")
 	for a: Creature in d.active.duplicate():
@@ -46,29 +56,43 @@ func test_echo_distinguishes_deliberate_and_forced_cancellation() -> void:
 
 
 func test_leech_latches_drains_and_is_crushed_by_ward() -> void:
+	# (the framework leech: docs/bestiary/mana_leech.md; pinned where its leap lands, it drains the tier's drain_per_s)
 	var d := await _open("mana_leech")
+	d.yard.caster.frame_clock = true
 	var a := d.active[0]
-	a.torso.global_position = d.wizard.f.hand_world(d.wizard.wand_side())
-	a.memory.leap_until = a.age + 0.5
-	var mana := d.caster.pool.mana
-	CreatureDirector.Ordinary.tick(a, 0.1)
+	var fore: VoxelPart = d.wizard.f.arm[d.wizard.wand_side()].fore
+	a.set_pose(Transform3D(Basis.IDENTITY, fore.global_position + Vector3.UP * 0.06))
+	await get_tree().physics_frame
+	a.brain.call("on_landed", "leap_latch", d.wizard.f, fore, 3.4)
+	await get_tree().physics_frame
 	t.check(a.memory.attached and d.has_effect("leech"), "the landing interferes with accuracy")
-	t.check(is_equal_approx(mana - d.caster.pool.mana, 0.3), "the leech takes three mana per second")
+	var mana := d.caster.pool.mana
+	for i in 120:
+		await get_tree().physics_frame
+	t.check(absf(mana - d.caster.pool.mana - 3.0) <= 0.35, "the leech takes three mana per second (%.2f)" % (mana - d.caster.pool.mana))
 	d.guard_button = MOUSE_BUTTON_RIGHT
+	for i in 6:
+		await get_tree().physics_frame
 	await _won(d)
 
 
 func test_fire_cast_burns_off_a_leech_on_the_wand_hand() -> void:
 	var d := await _open("mana_leech")
 	var a := d.active[0]
-	a.torso.global_position = d.wizard.f.hand_world(d.wizard.wand_side())
-	a.memory.leap_until = a.age + 0.5
-	CreatureDirector.Ordinary.tick(a, 0.1)
+	var fore: VoxelPart = d.wizard.f.arm[d.wizard.wand_side()].fore
+	a.set_pose(Transform3D(Basis.IDENTITY, fore.global_position + Vector3.UP * 0.06))
+	await get_tree().physics_frame
+	a.brain.call("on_landed", "leap_latch", d.wizard.f, fore, 3.4)
+	await get_tree().physics_frame
 	t.check(a.memory.attached, "the leech latches onto the wand hand")
 	var cells: int = a.visual.cell_count()   # (visual is a Node3D: its CreatureVisual method gives no type to infer)
-	CreatureDirector.Ordinary.cast(a, "fire", "bolt", 1.0, a.pos() + d.aim() * 6.0, "")
+	a.brain.call("cast", a, "fire", "bolt", 1.0, a.pos() + d.aim() * 6.0, "")
 	t.check(not a.memory.attached and not a.memory.has("latch"), "the fire cast in its hand drives it off")
 	t.check(not a.alive or a.visual.cell_count() < cells, "the fire takes the leech's voxels")
+	for i in 20:
+		if not a.alive:
+			break
+		d.impact(a, "fire", "bolt", 1.0, a.pos(), Vector3.RIGHT)
 	await _won(d)
 
 
@@ -165,26 +189,44 @@ func test_root_lurker_can_be_severed_by_a_bolt() -> void:
 
 
 func test_bell_ice_stops_the_chime_and_opens_a_window() -> void:
+	# (the framework bell: docs/bestiary/living_bell.md; it rings every half_swings x 1.0 s, ice on the clapper stills it 5 s)
 	var d := await _open("living_bell")
 	var a := d.active[0]
-	t.check(is_equal_approx(a.next_attack + float(a.cfg.windup), 4.0), "first chime at four seconds")
-	d.warn(a)
+	var first := -1.0
+	for i in 120 * 5:
+		await get_tree().physics_frame
+		if not (a.memory.rings as Array).is_empty():
+			first = float((a.memory.rings as Array).front().at)
+			break
+	t.check(absf(first - 4.0) <= 0.1, "first chime at four seconds (%.2f)" % first)
 	_hit(a, "shell", "ice")
-	t.check(a.telegraph > 0.0 and a.stagger == 0.0, "ice on the shell cannot stop the clapper")
-	_hit(a, "clapper", "ice")
-	t.check(a.alive and a.telegraph == 0.0 and a.stagger > 0.0, "the frozen clapper cannot swing")
-	d.impact(a, "earth", "bolt", 1.0, a.pos(), Vector3.RIGHT)
+	t.check(float(a.memory.get("clapper_frozen_until", -1.0)) < a.age, "ice on the shell cannot stop the clapper")
+	# (the clapper hangs inside the mouth: the spell that reaches it in through the mouth)
+	a.director.impact(a, "ice", "bolt", 0.2, a.brain.call("striker"), Vector3.UP, "", "clapper", 0)
+	var n := (a.memory.rings as Array).size()
+	for i in 120 * 4:
+		await get_tree().physics_frame
+	t.check(a.alive and (a.memory.rings as Array).size() == n, "the frozen clapper cannot swing (%s)" % str(a.memory.get("died", "alive")))
+	a.director.impact(a, "earth", "bolt", 1.0, a.brain.call("striker"), Vector3.UP, "", "clapper", 0)
+	t.eq(String(a.memory.get("died", "")), "clapper_shattered", "a blow on the frozen clapper shatters it")
 	await _won(d)
 
 
 func test_light_ends_the_lantern_eater_blackout() -> void:
+	# (the framework eater: docs/bestiary/lantern_eater.md; it snuffs the room, a light hit ends its dark and exposes it x1.5)
 	var d := await _open("lantern_eater")
 	var a := d.active[0]
-	CreatureDirector.Ordinary.fire(a)
+	for i in 120 * 3:
+		if d.has_effect("dark"):
+			break
+		await get_tree().physics_frame
 	t.check(d.has_effect("dark"), "the lamps go out")
 	d.impact(a, "light", "bolt", 1.0, a.pos(), Vector3.RIGHT)
-	t.check(not d.has_effect("dark") and a.stagger > 0.0, "light exposes the shadow")
-	d.impact(a, "fire", "bolt", 1.0, a.pos(), Vector3.RIGHT)
+	t.check(not d.has_effect("dark") and float(a.memory.get("exposed_until", -1.0)) > a.age, "light exposes the shadow")
+	for i in 40:
+		if not a.alive:
+			break
+		d.impact(a, "fire", "bolt", 1.0, a.part_target("heart"), Vector3.RIGHT, "", "heart", 60 + i)
 	await _won(d)
 
 
@@ -282,19 +324,28 @@ func test_dodging_a_snare_and_levitating_free() -> void:
 
 
 func test_echo_replays_the_last_actual_cast() -> void:
+	# (the framework echo: docs/bestiary/wandering_echo.md; it listens, re-draws the glyph and returns the real cast at x0.8)
 	var d := await _open("wandering_echo")
+	d.yard.caster.frame_clock = true
 	var a := d.active[0]
 	var synth := StrokeSynth.new(112)
 	var stroke := synth.draw({"symbol": "M", "ending": "bolt", "noise": 0.2, "size": 0.25,
 			"events": true, "hz": 120, "screen": get_viewport().get_visible_rect().size})
-	d.caster._on_released(stroke, a.pos())
+	d.caster._on_released(stroke, a.pos() + Vector3(0.0, 0.0, 6.0))
 	await get_tree().physics_frame
 	await get_tree().physics_frame
-	t.check(a.telegraph > 0.95 and a.telegraph <= 1.0, "the echo waits one second")
-	t.check(d.last_cast != null and a.memory.get("echo") == d.last_cast, "the real release is stored")
-	CreatureDirector.Ordinary.fire(a)
-	var shot: Dictionary = d.projectiles._shots.back()
-	t.check(shot.enemy and shot.school == "fire" and shot.spec == d.last_cast.spec, "replayed Bolt uses the actual school and spell form")
+	t.check(d.last_cast != null and a.brain.get("pending") == d.last_cast, "the real release is stored")
+	var t0 := a.age
+	var at := -1.0
+	for i in 160:
+		await get_tree().physics_frame
+		if not (a.memory.echoes as Array).is_empty():
+			at = float((a.memory.echoes as Array).back().at)
+			break
+	t.check(absf(at - t0 - 1.0) <= 0.05, "the echo waits one second (%.2f)" % (at - t0))
+	var shot: Dictionary = d.projectiles._shots.back() if not d.projectiles._shots.is_empty() else {}
+	t.check(bool(shot.get("enemy", false)) and String(shot.get("school", "")) == "fire" and String((a.memory.echoes as Array).back().form) == String(d.last_cast.spec.form),
+		"replayed Bolt uses the actual school and spell form")
 
 
 func test_mirror_preserves_the_drawn_beam_form() -> void:

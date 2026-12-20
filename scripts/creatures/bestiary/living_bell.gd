@@ -97,8 +97,8 @@ func hit(_a: Creature, school: String, _form: String, _power: float, _at: Vector
 		return
 	var pair := [school, payload]
 	var part := c.last_part
-	# (the clapper ball hangs inside the mouth: a spell that lands on it or within a hand of it is on the clapper)
-	var on_clapper := part == "clapper" or c.part_at(_at) == "clapper" or _at.distance_to(c.part_target("clapper")) <= 0.3
+	# (the clapper ball hangs inside the mouth: only a spell that reaches it is on the clapper, never one on the shell around it)
+	var on_clapper := part == "clapper" or c.part_at(_at) == "clapper"
 	if on_clapper and c.age < float(c.memory.get("clapper_frozen_until", -1.0)) and not "ice" in pair:
 		_die("clapper_shattered")
 		return
@@ -125,6 +125,20 @@ func hit(_a: Creature, school: String, _form: String, _power: float, _at: Vector
 	if int(k.get("tier", 0)) >= 1 and not c.moves.busy():
 		w = maxf(0.0, w - HALF_S)
 	_wear()
+
+
+## The striker: the amber ball at the clapper rod's free end (its lowest live cell, posed), where a spell in through the mouth meets it.
+func striker() -> Vector3:
+	var best := INF
+	var at := c.part_target("clapper")
+	for k: Vector3i in c.visual.cells:
+		if c._section(k) != "clapper":
+			continue
+		var p := c.torso.to_global(c.visual.posed_point(k))
+		if p.y < best:
+			best = p.y
+			at = p
+	return at
 
 
 func _shell_lost() -> float:

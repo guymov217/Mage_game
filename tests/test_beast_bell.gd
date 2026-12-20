@@ -109,15 +109,16 @@ func test_bell_telegraph() -> void:
 func test_bell_clapper() -> void:
 	var d := await _room()
 	var a: Creature = d.active[0]
-	var at := a.part_target("clapper")
-	d.impact(a, "ice", "bolt", 0.3, at, Vector3.RIGHT, "", "clapper", 5)
+	var at: Vector3 = a.brain.call("striker")
+	d.impact(a, "ice", "bolt", 0.3, at, Vector3.UP, "", "clapper", 5)
 	t.check(float(a.memory.get("clapper_frozen_until", -1.0)) > a.age + 4.9, "ice on the clapper freezes it 5 s (part %s, alive %s, until %.2f, age %.2f, clapper %s)" % [a.last_part, str(a.alive), float(a.memory.get("clapper_frozen_until", -1.0)), a.age, str(a.active_part("clapper"))])
 	var n0 := (a.memory.rings as Array).size()
 	await _steps(120 * 4)
 	t.eq((a.memory.rings as Array).size(), n0, "no ring while it is frozen")
-	d.impact(a, "earth", "bolt", 0.3, a.part_target("clapper"), Vector3.RIGHT, "", "clapper", 6)
+	t.check(a.alive and a.active_part("clapper"), "the ice stills the clapper, it does not take it off")
+	d.impact(a, "earth", "bolt", 0.3, a.brain.call("striker"), Vector3.UP, "", "clapper", 6)
 	await _steps(2)
-	t.check(not a.alive, "a hit on the frozen clapper shatters it (%s)" % a.memory.get("died", ""))
+	t.check(not a.alive and String(a.memory.get("died", "")) == "clapper_shattered", "a hit on the frozen clapper shatters it (%s)" % a.memory.get("died", ""))
 	d.yard.queue_free()
 
 
