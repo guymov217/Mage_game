@@ -130,3 +130,5 @@ test_spell_vs_spell
 test_spell_ward
 test_air_tk_distinct
 test_spell_wall
+# The VFX toolkit in play (docs/style/spell_look_audit.md 5.1: SpellPresenter, DuelSpells)
+test_spell_look_wired
