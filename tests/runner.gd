@@ -16,6 +16,11 @@ func run(only: String) -> void:
 	for f in files:
 		if only != "" and not (only.split(",") as Array).any(func(o): return f.contains(o)):
 			continue
+		# (The build cache, Fighter._listed, is static and outlives a suite: a man built from what an earlier suite's men left
+		# in it is built in another order of work than one built cold, and a suite's outcome hung on which suites ran before it
+		# in the same process (test_skin_shells after test_blade_cuts). Each suite starts it empty, as when it runs alone; within
+		# a suite it fills as it always did, as in a match.)
+		Fighter._listed.clear()
 		var suite = load("res://tests/" + f).new()
 		suite.set("t", self)
 		add_child(suite)
@@ -25,9 +30,6 @@ func run(only: String) -> void:
 				continue
 			current = "%s.%s" % [f.get_basename(), n]
 			Save.reset()
-			# (And the build cache: a man built from what an earlier test's men left in it is built in another order of work
-			# than one built cold, and a test's outcome hung on which tests ran before it: test_skin_shells after test_blade_cuts.)
-			Fighter._listed.clear()
 			# And in a physics world of its own: in the one world they all shared, the physics
 			# handed out its bodies' places as the tests before had left them, and with them the
 			# order it worked them in, and a test's fight came out one way after one set of tests

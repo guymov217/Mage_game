@@ -10979,7 +10979,7 @@ func _hold_on(part: VoxelPart, res: Dictionary, dir: Vector3, detached: bool) ->
 	# (Ordan, the two stages with the wand a broken arm keeps: a first-stage blow - not a trap's - that leaves the limb thin
 	# enough to hang hangs it, as break_loose does for a blow that takes nothing off. Hanging is a first stage (_stage_one)
 	# and nothing comes off by it; an arm hanging by a strip lets its wand fall (hang), where a broken arm keeps it
-	# (grip_when_broken).)
+	# (grip_when_broken). As integration/2026-12-19-a.)
 	elif bool(_nosever.get("stage", false)) and not detached and part != torso and not part.hanging and minf(part.thin_ratio(), _cut_left) < float(mods.get("sever", 0.3)) and may_hang(part):
 		hang(part, res)
 
