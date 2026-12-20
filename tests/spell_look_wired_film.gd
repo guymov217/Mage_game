@@ -80,7 +80,9 @@ func _read(sc: String, form: String) -> SpellSpec:
 func _split_screen() -> void:
 	if headless:
 		return
-	get_viewport().disable_3d = true                # (only the two views render)
+	var world := get_viewport().world_3d
+	if OS.get_environment("FILM_LEAN") == "1":
+		get_viewport().disable_3d = true            # (only the two views render: less memory on a crowded machine)
 	var layer := CanvasLayer.new()
 	add_child(layer)
 	var bg := ColorRect.new()
@@ -96,7 +98,7 @@ func _split_screen() -> void:
 		layer.add_child(box)
 		var vp := SubViewport.new()
 		vp.size = VIEW
-		vp.world_3d = get_viewport().world_3d        # (the stage's world, seen by both views)
+		vp.world_3d = world                          # (the stage's world, seen by both views)
 		vp.scaling_3d_scale = SCALE_3D
 		box.add_child(vp)
 		var c := Camera3D.new()
