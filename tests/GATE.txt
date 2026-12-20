@@ -127,6 +127,9 @@ test_ordan_bisect
 # duel A (draw-then-aim): its suites below
 # (end of duel A)
 # duel B (combat systems): its suites below
+test_duel_ward
+test_duel_dodge
+test_duel_injuries
 # (end of duel B)
 # duel C (round controller and HUD): its suites below
 # (end of duel C)

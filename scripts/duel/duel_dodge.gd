@@ -26,6 +26,7 @@ var pass_until := -1.0             ## the clock until which spells pass through 
 var clock := 0.0
 var dash_until := -1.0             ## the clock until which the dash drives his body
 var dash_dir := Vector3.ZERO
+var dash_from := Vector3.ZERO      ## his trunk where the dash began (the program steers the distance covered to defense.dodge_m)
 var dashes: Array = []             ## {t, dir, from, cancelled_stroke}
 var jumps := 0
 var cues: Array = []
@@ -113,7 +114,8 @@ func dodge(dir: Vector3) -> bool:
 	var f := wizard.f
 	f.keep_feet_t = maxf(f.keep_feet_t, Tuning.f("defense.dodge_s") + Tuning.f("defense.dodge_keep_feet_s"))
 	wizard.dash_v = dash_dir * _speed()
-	dashes.append({"t": clock, "dir": dash_dir, "from": f.torso.global_position, "cancelled_stroke": cut})
+	dash_from = f.torso.global_position
+	dashes.append({"t": clock, "dir": dash_dir, "from": dash_from, "cancelled_stroke": cut})
 	_cue("dash")   # (R7's DashFx.dust(w, dir) is called here once the VFX branch has it)
 	dodged.emit(wizard, dash_dir)
 	return true
@@ -145,7 +147,12 @@ func _physics_process(dt: float) -> void:
 		else:
 			input.walk_mods.erase("limp")
 	if dashing():
-		_drive(dash_dir * _speed(), 1.0)
+		# (closed on the distance: what is left of defense.dodge_m over what is left of defense.dodge_s, so friction and his
+		# feet never shorten it; held under defense.dodge_speed_cap_k x the plain dash speed)
+		var moved := (wizard.f.torso.global_position - dash_from).dot(dash_dir)
+		var left_s := maxf(dash_until - clock, dt)
+		var v := clampf((Tuning.f("defense.dodge_m") - moved) / left_s, 0.0, _speed() * Tuning.f("defense.dodge_speed_cap_k"))
+		_drive(dash_dir * v, 1.0)
 	elif _end_due:
 		_end_due = false
 		wizard.dash_v = Vector3.ZERO
