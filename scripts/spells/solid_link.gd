@@ -30,11 +30,16 @@ static func fighters() -> Array:
 
 ## True when `x` is a Fighter (its script, or one it extends, is the global class Fighter).
 static func is_fighter(x: Variant) -> bool:
+	return is_class(x, &"Fighter")
+
+
+## True when `x` is a node whose script, or one it extends, is the global class `cname` (Fighter, Breakable, VoxelPart).
+static func is_class(x: Variant, cname: StringName) -> bool:
 	if not (x is Node) or not is_instance_valid(x):
 		return false
 	var s: Script = (x as Node).get_script()
 	while s != null:
-		if s.get_global_name() == &"Fighter":
+		if s.get_global_name() == cname:
 			return true
 		s = s.get_base_script()
 	return false

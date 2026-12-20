@@ -14,6 +14,11 @@ extends Node3D
 ##   deflect        it stops dead (keeping at most deflect.stop_share of its speed), falls and rests at his feet as rubble
 ##   shatter        it bursts into smaller pieces of its "into" material that fall
 ##   splash         a fluid: it never passes; it soaks the part (and its neighbours) and is gone (the VFX draws the spray)
+## The piece is solid over all of its drawn self: it is swept as the box its cubes fill (a long shard's point meets a body
+## before its middle does), and every step it first asks whether it already overlaps something (a body that moved into it,
+## a wizard who fell on it, a piece let go inside a part): that is its contact this step, and it is put back outside along
+## the contact's normal. (A cast that starts inside a shape sees nothing: Jolt's cast_motion is [1, 1] there.) Rubble at
+## rest near a wizard is asked too, so his body never covers it. Loose matter let go from a lodge leaves from outside him.
 ## A piece never makes a second blow: after its one contact it is loose matter that still never passes through anything.
 ## Pieces are not physics bodies (no Jolt cost); they are drawn by SolidDraw (scripts/ordan/vfx/solid_draw.gd). Every
 ## number: data/solid_matter.json (rules.* and materials.*).
@@ -39,6 +44,7 @@ class Piece:
 	var mass_kg := 0.1
 	var leading := "point"
 	var radius := 0.01
+	var half := Vector3.ZERO         # its drawn box (own frame, half extents; ZERO: a sphere of `radius`): what is solid of it
 	var pos := Vector3.ZERO
 	var prev := Vector3.ZERO
 	var vel := Vector3.ZERO
@@ -103,10 +109,14 @@ var _pending := {}                   # "cast|fighter id" -> {f, part, at, dir, J
 var _tick := 0
 var _q := PhysicsShapeQueryParameters3D.new()
 var _sphere := SphereShape3D.new()
+var _box := BoxShape3D.new()
+var _q2 := PhysicsShapeQueryParameters3D.new()
+var _ahead_sphere := SphereShape3D.new()
 var _ray := PhysicsRayQueryParameters3D.new()
 var _none: Array[RID] = []
+var _hit_now := {}                   # the contact being resolved (an overlap is pushed out, a swept one set on its face)
 var blows: Array = []                # (tests, probes) every blow sent: {cast, fighter, part, J, tick, pieces}
-var stats := {"spawned": 0, "contacts": 0, "body": 0, "lodge": 0, "snap": 0, "glance": 0, "deflect": 0, "shatter": 0, "splash": 0, "fell_out": 0, "evicted": 0, "through": 0, "out_knock": 0, "out_voxels": 0, "out_part": 0}
+var stats := {"spawned": 0, "contacts": 0, "body": 0, "lodge": 0, "snap": 0, "glance": 0, "deflect": 0, "shatter": 0, "splash": 0, "fell_out": 0, "evicted": 0, "through": 0, "out_knock": 0, "out_voxels": 0, "out_part": 0, "overlap": 0, "pushed_out": 0, "rest_nudged": 0, "air_lodge": 0, "ground": 0}
 
 
 static func attach(holder: Node) -> SolidPieces:
@@ -123,6 +133,9 @@ func _ready() -> void:
 	_q.shape = _sphere
 	_q.collide_with_areas = false
 	_q.collide_with_bodies = true
+	_q2.shape = _ahead_sphere
+	_q2.collide_with_areas = false
+	_q2.collide_with_bodies = true
 	_ray.collide_with_areas = false
 	_ray.collide_with_bodies = true
 
@@ -197,6 +210,7 @@ func spawn(o: Dictionary) -> Piece:
 	p.wet = float(o.get("wet", el.get("wet", 0.0)))
 	p.charge = float(o.get("charge", el.get("charge", 0.0)))
 	p.can_sever = bool(o.get("can_sever", form_severs(p.form)))
+	fit(p)
 	pieces.append(p)
 	stats.spawned += 1
 	return p
@@ -206,6 +220,39 @@ func spawn(o: Dictionary) -> Piece:
 static func form_severs(form: String) -> bool:
 	var fd: Dictionary = (SolidMatter.data().get("forms", {}) as Dictionary).get(form, {})
 	return bool(fd.get("sever", false))
+
+
+## The box a piece's drawing fills (own frame, half extents), as it is drawn now (its cut and shift, its draw scale): what
+## of it is solid. A piece with no cubes is a sphere of its radius. Never thinner than sweep.radius_min_m.
+static func fit(p: Piece) -> void:
+	if p.cubes.is_empty():
+		p.half = Vector3.ZERO
+		return
+	var lo := Vector3.INF
+	var hi := -Vector3.INF
+	for c: Array in p.cubes:
+		var lp: Vector3 = c[0]
+		if lp.z < p.cut.x or lp.z > p.cut.y:
+			continue
+		lp.z += p.shift_z
+		var h := float(c[1]) * 0.5
+		lo = lo.min(lp - Vector3.ONE * h)
+		hi = hi.max(lp + Vector3.ONE * h)
+	if lo.x == INF:
+		p.half = Vector3.ZERO
+		return
+	# (the box round its middle: the pieces' places are their middles)
+	var m := rf("sweep.radius_min_m")
+	var hh := Vector3(maxf(absf(lo.x), absf(hi.x)), maxf(absf(lo.y), absf(hi.y)), maxf(absf(lo.z), absf(hi.z))) * p.draw_s
+	p.half = hh.max(Vector3.ONE * m)
+
+
+## How far a piece reaches from its middle along world direction `n` (its box's support; a sphere's radius).
+static func reach(p: Piece, n: Vector3) -> float:
+	if p.half == Vector3.ZERO:
+		return p.radius
+	var b := p.basis.orthonormalized()
+	return absf(n.dot(b.x)) * p.half.x + absf(n.dot(b.y)) * p.half.y + absf(n.dot(b.z)) * p.half.z
 
 
 ## A basis whose -Z is `fwd` (the pieces' own frame: their length along -Z, as the VFX shapes are drawn).
@@ -277,6 +324,8 @@ func step(dt: float) -> void:
 				_ride(p, dt)
 			REST:
 				_rest(p, dt)
+				if p.state == REST and (_tick + p.id) % int(r("loose.rest_check_steps")) == 0:
+					_rest_clear(p, space)
 	_flush()
 	if _tick % 60 == 0:
 		_tidy()
@@ -302,17 +351,39 @@ func _fly(p: Piece, dt: float, space: PhysicsDirectSpaceState3D) -> void:
 		p.vel.y -= p.g * dt
 	if p.ground:
 		_skid(p, dt, space)
-	if p.spin_every > 0.0 and p.state == FLY and p.spin_axis != Vector3.ZERO:
+	if p.spin_every > 0.0 and not p.ground and p.spin_axis != Vector3.ZERO:
 		var k0 := int(floorf((p.age - dt) / p.spin_every))
 		var k1 := int(floorf(p.age / p.spin_every))
 		if k1 != k0:
 			p.basis = Basis(p.spin_axis.normalized(), -PI * 0.5 * float(k1 - k0)) * p.basis
+	# (what it already overlaps first: a body that moved into it, a fall onto it; a cast from inside sees nothing)
+	var ov := overlap(space, p)
+	if ov.is_empty():
+		ov = _voxel_overlap(p)
+	if not ov.is_empty():
+		stats.overlap += 1
+		_contact(p, ov, dt)
+		return
 	var motion := p.vel * dt
 	if motion.length() < 1e-6:
 		return
 	var hit := sweep(space, p, motion)
 	if hit.is_empty():
+		# (skin drawn past a part's box, a crater's half-emptied cells: no collider there, his voxels all the same)
+		var from := p.pos
+		p.pos = from + motion
+		var vo := _voxel_overlap(p)
+		p.pos = from
+		if not vo.is_empty():
+			vo.overlap = false
+			stats.overlap += 1
+			_contact(p, vo, dt)
+			return
 		p.pos += motion
+		# (and a body that will move into it in this step's physics: met now, not found inside it next step)
+		var ah := _ahead(space, p, dt)
+		if not ah.is_empty():
+			_contact(p, ah, dt)
 		return
 	p.pos += motion * float(hit.safe)
 	_contact(p, hit, dt)
@@ -322,27 +393,24 @@ func _fly(p: Piece, dt: float, space: PhysicsDirectSpaceState3D) -> void:
 ## A sphere of the piece's own radius (sweep.radius_*) cast along the motion; the caster's own body is not met while
 ## sweep.caster_grace_s (the wand is in his hand).
 func sweep(space: PhysicsDirectSpaceState3D, p: Piece, motion: Vector3) -> Dictionary:
-	_sphere.radius = p.radius
-	_q.transform = Transform3D(Basis.IDENTITY, p.pos)
+	var b := _shape(p)
+	_q.transform = Transform3D(b, p.pos)
 	_q.motion = motion
 	_q.collision_mask = mask()
-	var ex: Array[RID] = []
-	if p.caster != null and is_instance_valid(p.caster) and p.age < rf("sweep.caster_grace_s"):
-		for cp: VoxelPart in p.caster.parts:
-			if is_instance_valid(cp):
-				ex.append(cp.get_rid())
+	var ex := _excluded(p)
 	_q.exclude = ex
 	var cm := space.cast_motion(_q)
 	if cm.is_empty() or float(cm[1]) >= 1.0:
 		return {}
 	var safe := float(cm[0])
 	var unsafe := float(cm[1])
-	_q.transform = Transform3D(Basis.IDENTITY, p.pos + motion * unsafe)
+	_q.transform = Transform3D(b, p.pos + motion * unsafe)
+	_q.motion = Vector3.ZERO
 	var info := space.get_rest_info(_q)
 	if info.is_empty():
 		# (the rest query missed by a hair: the ray along the motion finds the face)
 		_ray.from = p.pos
-		_ray.to = p.pos + motion * minf(1.0, unsafe + 0.05) + motion.normalized() * p.radius
+		_ray.to = p.pos + motion * minf(1.0, unsafe + 0.05) + motion.normalized() * reach(p, motion.normalized())
 		_ray.collision_mask = mask()
 		_ray.exclude = ex
 		var rh := space.intersect_ray(_ray)
@@ -352,9 +420,171 @@ func sweep(space: PhysicsDirectSpaceState3D, p: Piece, motion: Vector3) -> Dicti
 	return {"safe": safe, "collider": instance_from_id(int(info.collider_id)), "normal": info.normal, "point": info.point}
 
 
+## A wizard's part that moves into the piece during this step's physics (it falls, staggers or is knocked down onto it):
+## the piece's shape cast back along that part's own motion this step. {} or a contact with that part, whose "lead" is
+## the part's motion this step (the piece is put off the face where the part will be).
+func _ahead(space: PhysicsDirectSpaceState3D, p: Piece, dt: float) -> Dictionary:
+	var near := false
+	for f: Fighter in fighters():
+		if f.torso != null and is_instance_valid(f.torso) and f.torso.global_position.distance_to(p.pos) < rf("sweep.ahead_m"):
+			near = true
+			break
+	if not near:
+		return {}
+	var big := p.half.length() if p.half != Vector3.ZERO else p.radius
+	_ahead_sphere.radius = big + rf("sweep.ahead_speed_mps") * dt
+	_q2.shape = _ahead_sphere
+	_q2.transform = Transform3D(Basis.IDENTITY, p.pos)
+	_q2.collision_mask = VoxelPart.LAYER_BODY | VoxelPart.LAYER_CORPSE | VoxelPart.LAYER_DEBRIS
+	_q2.exclude = _excluded(p)
+	var best := {}
+	var best_t := 2.0
+	var found := space.intersect_shape(_q2, 8)
+	for h: Dictionary in found:
+		var rb := h.collider as RigidBody3D
+		if rb == null:
+			continue
+		var lead := (rb.linear_velocity + rb.angular_velocity.cross(p.pos - rb.global_position)) * dt
+		if lead.length() < 1e-5:
+			continue
+		var b := _shape(p)
+		_q.transform = Transform3D(b, p.pos)
+		_q.motion = -lead
+		_q.collision_mask = rb.collision_layer   # (only that part: the others near it are excluded below)
+		var ex := _excluded(p)
+		for h2: Dictionary in found:
+			if h2.collider != rb and h2.collider is CollisionObject3D:
+				ex.append((h2.collider as CollisionObject3D).get_rid())
+		_q.exclude = ex
+		var cm := space.cast_motion(_q)
+		if cm.is_empty() or float(cm[1]) >= 1.0 or float(cm[1]) >= best_t:
+			continue
+		_q.transform = Transform3D(b, p.pos - lead * float(cm[1]))
+		_q.motion = Vector3.ZERO
+		var info := space.get_rest_info(_q)
+		if info.is_empty() or instance_from_id(int(info.collider_id)) != rb:
+			continue
+		best_t = float(cm[1])
+		best = {"safe": 1.0, "collider": rb, "normal": info.normal, "point": info.point, "lead": lead}
+	return best
+
+
+## The query's shape set to the piece's own (its box, or its sphere) and the basis to place it with.
+func _shape(p: Piece) -> Basis:
+	if p.half == Vector3.ZERO:
+		_sphere.radius = p.radius
+		_q.shape = _sphere
+		return Basis.IDENTITY
+	_box.size = p.half * 2.0
+	_q.shape = _box
+	return p.basis.orthonormalized()
+
+
+## The caster's own parts while the piece is still leaving his wand (sweep.caster_grace_s).
+func _excluded(p: Piece) -> Array[RID]:
+	var ex: Array[RID] = []
+	if p.caster != null and is_instance_valid(p.caster) and p.age < rf("sweep.caster_grace_s"):
+		for cp: VoxelPart in p.caster.parts:
+			if is_instance_valid(cp):
+				ex.append(cp.get_rid())
+	return ex
+
+
+## What the piece already overlaps where it is (a body that moved into it, a fall onto it, a piece let go inside a part,
+## the floor it sank into): {} or {safe 0, collider, normal, point, overlap}. Asked before every sweep: a cast that starts
+## inside a shape does not see it.
+func overlap(space: PhysicsDirectSpaceState3D, p: Piece, layers := -1) -> Dictionary:
+	var b := _shape(p)
+	_q.transform = Transform3D(b, p.pos)
+	_q.motion = Vector3.ZERO
+	_q.collision_mask = mask() if layers < 0 else layers
+	_q.exclude = _excluded(p)
+	var info := space.get_rest_info(_q)
+	if info.is_empty():
+		return {}
+	var col := instance_from_id(int(info.collider_id))
+	var n: Vector3 = info.normal
+	if n.length() < 0.001:
+		n = Vector3.UP
+	return {"safe": 0.0, "collider": col, "normal": n.normalized(), "point": info.point, "overlap": true}
+
+
+## The place along `n` where the piece no longer overlaps anything (its shape moved in from outside along -n until it
+## touches): the push out of an overlap. Falls back to the contact point plus its reach.
+func push_out(space: PhysicsDirectSpaceState3D, p: Piece, n: Vector3, at: Vector3) -> Vector3:
+	# (never further than about its own reach and a little: it is moved out of what it touches, never jumped across a
+	# body. The contact's normal first; when that start is taken too (wedged between parts, or the normal of a deep
+	# overlap points the wrong way), out from the middle of what it touches, then up)
+	var b := _shape(p)
+	var ex := _excluded(p)
+	var ways := [n]
+	if _hit_now.get("collider") is Node3D:
+		var cn := _hit_now.collider as Node3D
+		var away := p.pos - cn.global_position
+		if away.length() > 0.001:
+			ways.append(away.normalized())
+		# (and out through each face of what it is sunk in: a deep overlap's nearest way out is one of them)
+		var cb := cn.global_basis.orthonormalized()
+		for ax in 3:
+			ways.append(cb[ax])
+			ways.append(-cb[ax])
+	ways.append(Vector3.UP)
+	# (the shortest way out wins: every way tried at one reach before any is tried from further; a deep overlap, a trunk
+	# the piece is sunk in, is tried from further out, still cast back in to the face it is under)
+	var k := 1.0
+	for i in 4:
+		var best := Vector3.INF
+		for w: Vector3 in ways:
+			var span := (2.0 * reach(p, w) + rf("sweep.push_probe_m")) * k
+			var start := p.pos + w * span
+			_q.transform = Transform3D(b, start)
+			_q.motion = Vector3.ZERO
+			_q.collision_mask = mask()
+			_q.exclude = ex
+			if not space.get_rest_info(_q).is_empty():
+				continue
+			_q.motion = -w * span
+			var cm := space.cast_motion(_q)
+			if cm.is_empty():
+				continue
+			var q := start - w * span * float(cm[0])
+			if q.distance_to(p.pos) > 2.0 * reach(p, w) + rf("sweep.push_max_m"):
+				continue   # (across a body or a fallen wizard: no jump)
+			if best == Vector3.INF or q.distance_to(p.pos) < best.distance_to(p.pos):
+				best = q
+		if best != Vector3.INF:
+			return best
+		k *= 1.6
+	return at + n * (reach(p, n) + 0.002)
+
+
+## A loose or flying piece whose middle lies among a part's living voxels where the part's collider does not reach (a
+## wound's crater, whose half-emptied cells are no longer solid; skin drawn past the boxes): an overlap all the same.
+## {} or a contact with that part, its normal out from the nearest such voxel.
+func _voxel_overlap(p: Piece, within := -1.0) -> Dictionary:
+	var r0 := rf("sweep.voxel_overlap_m") if within < 0.0 else within
+	for f: Fighter in fighters():
+		if f.torso == null or not is_instance_valid(f.torso) or f.torso.global_position.distance_to(p.pos) > 1.6:
+			continue
+		for vp: VoxelPart in f.parts:
+			if not is_instance_valid(vp) or vp.missing or not vp.is_inside_tree() or vp.global_position.distance_to(p.pos) > 0.7:
+				continue
+			var lp := vp.global_transform.affine_inverse() * p.pos
+			var ids := vp.voxels_within(lp, r0, 1)
+			if ids.is_empty():
+				continue
+			var vw := vp.global_transform * vp.local_of(ids[0])
+			var nrm := p.pos - vw
+			if nrm.length() < 1e-4:
+				nrm = p.pos - vp.global_position
+			return {"safe": 0.0, "collider": vp, "normal": nrm.normalized(), "point": vw, "overlap": true}
+	return {}
+
+
 # ------------------------------------------------------------------------------------------------ contact
 
 func _contact(p: Piece, hit: Dictionary, dt: float) -> void:
+	_hit_now = hit
 	var col: Object = hit.collider
 	var n: Vector3 = (hit.normal as Vector3).normalized() if (hit.normal as Vector3).length() > 0.001 else -p.vel.normalized()
 	var at: Vector3 = hit.point
@@ -364,6 +594,12 @@ func _contact(p: Piece, hit: Dictionary, dt: float) -> void:
 		p.hit_age = p.age
 	var part := col as VoxelPart
 	var body := part != null and part.fighter is Fighter and is_instance_valid(part.fighter)
+	if body and p.state == LOOSE and p.contacts > int(r("loose.wedged_contacts")) and p.size_m <= rf("loose.wedged_max_m"):
+		# (a grain wedged between his arm and his side, met again every step: it is ground to dust there, never left
+		# sitting inside him)
+		p.state = GONE
+		stats.ground += 1
+		return
 	var pv := Vector3.ZERO
 	if col is RigidBody3D:
 		var rb := col as RigidBody3D
@@ -377,6 +613,10 @@ func _contact(p: Piece, hit: Dictionary, dt: float) -> void:
 	var thick := part_thickness(part, dir) if body else 1.0
 	var res := SolidMatter.resolve(p.mat, p.size_m, p.mass_kg, speed, ang, p.leading, "body" if body else "world", -1.0, thick, p.form)
 	var kind := String(res.get("kind", "deflect"))
+	if body and kind in ["lodge", "snap"] and not flesh_at(part, at, dir, sunk_depth(p, part, dir, res)):
+		# (its collider's box reaches past what is drawn of him there: no flesh, nothing to stick in; it stops and drops)
+		kind = "deflect"
+		stats.air_lodge += 1
 	var first := p.hits == 0   # (its one blow: in flight, or skidding into him after it landed)
 	var J := 0.0
 	if body:
@@ -414,13 +654,32 @@ func _contact(p: Piece, hit: Dictionary, dt: float) -> void:
 		"glance":
 			p.state = LOOSE
 			var vt := vrel - n * vrel.dot(n)
-			p.vel = vt * rf("loose.glance_keep") + pv
-			p.pos = at + n * (p.radius + 0.002)
+			if vrel.dot(n) < 0.0:
+				p.vel = vt * rf("loose.glance_keep") + pv
+			p.pos = _outside(p, at, n)
 		_:
 			_deflect(p, at, n, vrel, pv, speed, res, floor_hit)
 	if p.on_contact.is_valid():
 		p.on_contact.call(p, info)
 	contacted.emit(p, info)
+
+
+## How deep a lodging piece's tip sits in `part`: the blow's own depth, but at least lodge.sink_min_share of its length and
+## never past lodge.part_depth_share of the part (it reads as IN him, its tail standing out along the way it came).
+static func sunk_depth(p: Piece, part: VoxelPart, dir: Vector3, res: Dictionary) -> float:
+	var tip := float(res.get("tip_m", p.size_m))
+	return maxf(float(res.get("depth_m", 0.0)), minf(rf("lodge.sink_min_share") * tip, part_thickness(part, dir) * rf("lodge.part_depth_share")))
+
+
+## Whether there is flesh to lodge in where a piece meets `part` at `at` going `dir` (its tip `depth` in): a living voxel
+## within lodge.flesh_m of its tip, where the part is drawn (a box corner of the collider, out of the drawn body, is air).
+static func flesh_at(part: VoxelPart, at: Vector3, dir: Vector3, depth: float) -> bool:
+	if part == null or not is_instance_valid(part):
+		return false
+	var lp := part.global_transform.affine_inverse() * (at + dir * depth)
+	if not part.drawn_at(lp) and part.slab_distance(lp) > rf("lodge.flesh_m"):
+		return false
+	return part.voxels_within(lp, rf("lodge.flesh_m"), 1).size() > 0
 
 
 ## How thick `part` is along `dir` through its middle (its box: the far side is never reached, lodge.part_depth_share).
@@ -442,6 +701,12 @@ func _deflect(p: Piece, at: Vector3, n: Vector3, vrel: Vector3, pv: Vector3, spe
 	var rest := float(res.get("restitution", dd.get("restitution", 0.2)))
 	var fr := float(res.get("friction", dd.get("friction", 0.5)))
 	var vn := vrel.dot(n)
+	if vn >= 0.0 and not floor_hit:
+		# (already leaving it: a part that moves away from a loose stone (he is thrown back) does not take the stone with
+		# him; the stone keeps its own way and falls, only put off the face)
+		p.pos = _outside(p, at, n)
+		p.state = LOOSE
+		return
 	var vt := vrel - n * vn
 	var out := vt * (1.0 - fr) - n * vn * rest
 	if floor_hit and p.skid_v >= 0.0 and p.state == FLY:
@@ -449,22 +714,77 @@ func _deflect(p: Piece, at: Vector3, n: Vector3, vrel: Vector3, pv: Vector3, spe
 		var h := Vector3(vrel.x, 0.0, vrel.z)
 		out = h.normalized() * minf(h.length(), p.skid_v) + Vector3.UP * (-vn * rest)
 	elif not floor_hit:
-		# (against a body or a wall: it stops dead, deflect.stop_share at most, and drops)
+		# (against a body or a wall: it stops dead, deflect.stop_share at most, and drops; it comes back off the face by its
+		# restitution and tumbles in crisp 90 degree steps about an axis across the blow (bible 2.2: stone never wobbles))
 		var cap := minf(rf("deflect.stop_share") * speed, rf("deflect.stop_max_mps"))
+		# (it never goes on the way it came: what is left of its speed along its travel is taken away, so a stone that hit
+		# the edge of his shin drops beside or before him, never carries on past his back)
+		var din := vrel / maxf(speed, 1e-4)
+		var on := out.dot(din)
+		if on > 0.0:
+			out -= din * on * (1.0 + rf("deflect.back_k"))
+		# (nor on along the floor the way it came: a stone off the top of his head does not fly on behind him)
+		var hd := Vector3(din.x, 0.0, din.z)
+		if hd.length() > 0.3:
+			hd = hd.normalized()
+			var oh := out.dot(hd)
+			if oh > 0.0:
+				out -= hd * oh * (1.0 + rf("deflect.back_k"))
 		if out.length() > cap:
 			out = out.normalized() * cap
+		if p.spin_axis == Vector3.ZERO or p.hits <= 1:
+			var ax := n.cross(vrel.normalized())
+			if ax.length() < 0.1:
+				ax = n.cross(Vector3.UP if absf(n.y) < 0.9 else Vector3.RIGHT)
+			p.spin_axis = ax.normalized() * (1.0 if p.id % 2 == 0 else -1.0)
+			p.spin_every = rf("deflect.tumble_step_s")
 	p.vel = out + pv
-	p.pos = at + n * (p.radius + 0.002)
+	p.pos = _outside(p, at, n)
 	p.state = LOOSE
 	if floor_hit and absf(p.vel.y) < rf("loose.ground_vy"):
 		p.ground = true
 		p.vel.y = 0.0
 
 
+## Where a piece that met something at `at` (normal `n`) is put: just off that face, or, when it was found overlapping
+## (or still is there), pushed out along the normal until it overlaps nothing.
+func _outside(p: Piece, at: Vector3, n: Vector3) -> Vector3:
+	var q := at + n * (reach(p, n) + 0.002) + (_hit_now.get("lead", Vector3.ZERO) as Vector3)
+	if not is_inside_tree():
+		return q
+	var space := get_world_3d().direct_space_state
+	var keep := p.pos
+	p.pos = q
+	if bool(_hit_now.get("overlap", false)) or not overlap(space, p).is_empty():
+		q = push_out(space, p, n, at)
+		stats.pushed_out += 1
+	p.pos = q
+	_clear_voxels(space, p)
+	q = p.pos
+	p.pos = keep
+	return q
+
+
+## A piece put by a part's collider can still lie among that part's living voxels where they are drawn past the box (skin,
+## a crater's half-emptied cells): it is stepped out of them, away from the nearest one, until it is clear of them and
+## of every collider (sweep.voxel_overlap_m, a few steps of it at most).
+func _clear_voxels(space: PhysicsDirectSpaceState3D, p: Piece) -> void:
+	var stepm := rf("sweep.voxel_overlap_m")
+	for i in 8:
+		var vo := _voxel_overlap(p)
+		if vo.is_empty():
+			return
+		var was := p.pos
+		p.pos += (vo.normal as Vector3) * stepm
+		if not overlap(space, p).is_empty():
+			p.pos = was
+			return
+
+
 func _skid(p: Piece, dt: float, space: PhysicsDirectSpaceState3D) -> void:
 	# On the floor: no fall, friction slows it to rest; it leaves the floor where the floor ends.
 	_ray.from = p.pos
-	_ray.to = p.pos + Vector3.DOWN * (p.radius + rf("loose.ground_probe_m"))
+	_ray.to = p.pos + Vector3.DOWN * (reach(p, Vector3.UP) + rf("loose.ground_probe_m"))
 	_ray.collision_mask = VoxelPart.LAYER_WORLD | Breakable.LAYER_RUBBLE
 	_ray.exclude = _none
 	if space.intersect_ray(_ray).is_empty():
@@ -497,6 +817,41 @@ func _rest(p: Piece, dt: float) -> void:
 		p.fade_s = 1.0 / rf("loose.fade_s")
 	if p.fade_s > 0.0:
 		_fade(p, dt)
+
+
+## Rubble at rest near a wizard who stepped, fell or landed on it is put out of his body (along the push's level way out
+## of the part, never down into the floor) and falls again: his body never covers it.
+func _rest_clear(p: Piece, space: PhysicsDirectSpaceState3D) -> void:
+	var near := false
+	for f: Fighter in fighters():
+		if f.torso != null and is_instance_valid(f.torso) and f.torso.global_position.distance_to(p.pos) < rf("loose.rest_check_m"):
+			near = true
+			break
+	if not near:
+		return
+	var ov := overlap(space, p, VoxelPart.LAYER_BODY | VoxelPart.LAYER_CORPSE | VoxelPart.LAYER_DEBRIS)
+	if ov.is_empty():
+		# (his living voxels drawn past a part's box, a boot or a sleeve on it: his body all the same)
+		ov = _voxel_overlap(p, rf("loose.rest_voxel_m"))
+	if ov.is_empty():
+		return
+	var col: Object = ov.collider
+	var n: Vector3 = ov.normal
+	if col is Node3D:
+		var away := p.pos - (col as Node3D).global_position
+		away.y = 0.0
+		var nh := Vector3(n.x, 0.0, n.z)
+		n = (nh if nh.length() > 0.2 else away).normalized() if (nh.length() > 0.2 or away.length() > 0.001) else Vector3.RIGHT
+	_hit_now = ov
+	p.pos = push_out(space, p, n, ov.point)
+	p.prev = p.pos
+	p.state = LOOSE
+	p.ground = false
+	p.vel = Vector3.ZERO
+	if col is RigidBody3D:
+		var lv := (col as RigidBody3D).linear_velocity
+		p.vel = Vector3(lv.x, maxf(lv.y, 0.0), lv.z)
+	stats.rest_nudged += 1
 
 
 func _fade(p: Piece, dt: float) -> void:
@@ -573,26 +928,35 @@ func _flush() -> void:
 
 func _lodge(p: Piece, part: VoxelPart, at: Vector3, dir: Vector3, res: Dictionary) -> void:
 	var tip := float(res.get("tip_m", p.size_m))
-	p.depth = float(res.get("depth_m", 0.0))
-	if String(res.kind) == "snap":
+	p.depth = sunk_depth(p, part, dir, res)
+	var snap := String(res.kind) == "snap"
+	var proud := float((r("lodge.proud_max_m") as Dictionary).get(part_group(String(part.part_name)), INF))
+	if tip - p.depth > proud:
+		# (what stands out of the part is capped by the part's size (a hand, the face): the rest breaks off and falls)
+		tip = p.depth + proud
+		snap = true
+	if snap and tip < p.size_m - 0.005:
 		# The tip stays in him, the rest of it breaks off and falls (its own piece, already spent: no blow).
 		var rest_len := maxf(p.size_m - tip, 0.0)
 		if rest_len > 0.005:
 			var q := spawn({"mat": p.mat, "school": p.school, "form": p.form, "cast": p.cast, "size_m": rest_len,
 				"mass_kg": p.mass_kg * rest_len / p.size_m, "pos": at - dir * (tip - p.depth + rest_len * 0.5 + p.radius),
-				"vel": dir * rf("lodge.snap_fall_mps") + Vector3.UP * 0.0, "basis": p.basis, "cubes": p.cubes, "leading": p.leading})
+				"vel": -dir * rf("lodge.snap_fall_mps"), "basis": p.basis, "cubes": p.cubes, "leading": p.leading})
 			q.hits = 1
 			q.hit_age = 0.0
 			q.state = LOOSE
 			# (its drawing: the original's from the break back; the piece's own z runs tail +S/2 .. point -S/2)
 			q.cut = Vector2(-p.size_m * 0.5 + tip, p.size_m * 0.5)
 			q.shift_z = -tip * 0.5
+			fit(q)
 			q.outcome = "snapped_off"
 			q.caster = p.caster
+			_settle_out(q)
 		p.cut = Vector2(-p.size_m * 0.5, -p.size_m * 0.5 + tip)
 		p.shift_z = (p.size_m - tip) * 0.5
 		p.mass_kg *= tip / p.size_m
 		p.size_m = tip
+		fit(p)
 	# Its tip `depth` in, along its travel; its middle half its length back from there.
 	var centre := at + dir * p.depth - dir * (tip * 0.5)
 	p.basis = basis_fwd(dir)
@@ -695,16 +1059,48 @@ func _fall_out(p: Piece, counted: bool) -> void:
 	var pv := p.part.linear_velocity if p.part != null and is_instance_valid(p.part) else Vector3.ZERO
 	p.state = LOOSE
 	p.ground = false
-	p.pos = x.origin
-	p.prev = p.pos
 	p.basis = x.basis.orthonormalized()
 	p.prev_basis = p.basis
+	# (it leaves from outside him: back along the way it went in, by its depth and its own length, then out of anything
+	# it still overlaps; never let go sunk inside the part)
+	var back := p.basis.z
+	p.pos = x.origin + back * (p.depth + reach(p, back) + 0.005)
+	p.prev = p.pos
 	p.vel = pv
 	p.part = null
 	p.out_at = INF
 	_lift_out(p)
+	if is_inside_tree():
+		var space := get_world_3d().direct_space_state
+		var ov := overlap(space, p)
+		if not ov.is_empty():
+			var keep := _hit_now
+			_hit_now = ov
+			p.pos = push_out(space, p, ov.normal, ov.point)
+			_hit_now = keep
+			p.prev = p.pos
+			stats.pushed_out += 1
+		_clear_voxels(space, p)
+		p.prev = p.pos
 	if counted:
 		stats.fell_out += 1
+
+
+## A piece made in a contact (a shatter's shards, a snapped-off rest) starts outside whatever it would overlap there.
+func _settle_out(q: Piece) -> void:
+	q.prev = q.pos
+	if not is_inside_tree():
+		return
+	var space := get_world_3d().direct_space_state
+	var ov := overlap(space, q)
+	if not ov.is_empty():
+		var keep := _hit_now
+		_hit_now = ov
+		q.pos = push_out(space, q, ov.normal, ov.point)
+		_hit_now = keep
+		stats.pushed_out += 1
+	_clear_voxels(space, q)
+	q.prev = q.pos
 
 
 ## A piece let go inside the floor (its part lay on it) is put on top of it first: loose matter never starts in the world.
@@ -713,12 +1109,13 @@ func _lift_out(p: Piece) -> void:
 		return
 	var space := get_world_3d().direct_space_state
 	_ray.from = p.pos + Vector3.UP * rf("loose.lift_probe_m")
-	_ray.to = p.pos + Vector3.DOWN * p.radius
+	var rch := reach(p, Vector3.UP)
+	_ray.to = p.pos + Vector3.DOWN * rch
 	_ray.collision_mask = VoxelPart.LAYER_WORLD
 	_ray.exclude = _none
 	var h := space.intersect_ray(_ray)
-	if not h.is_empty() and (h.position as Vector3).y > p.pos.y - p.radius:
-		p.pos.y = (h.position as Vector3).y + p.radius + 0.002
+	if not h.is_empty() and (h.position as Vector3).y > p.pos.y - rch:
+		p.pos.y = (h.position as Vector3).y + rch + 0.002
 		p.prev = p.pos
 
 
@@ -761,6 +1158,9 @@ func _shatter(p: Piece, at: Vector3, n: Vector3, speed: float, res: Dictionary) 
 		q.hit_age = 0.0
 		q.state = LOOSE
 		q.draw_s = s / maxf(p.size_m, 0.001)
+		fit(q)
+		q.pos = at + n * (reach(q, n) + 0.01) + d * 0.02
+		_settle_out(q)
 		q.outcome = "shard"
 		q.caster = p.caster
 
