@@ -595,6 +595,7 @@ static func _quench(a: Creature) -> void:
 	m.burning.clear()
 	m.charred.clear()
 	a.visual.clear_embers()
+	_burn_fx(a, [])
 
 
 static func _ignite(a: Creature, touched: Array) -> void:
@@ -618,6 +619,7 @@ static func _ignite(a: Creature, touched: Array) -> void:
 	m.burn_step = minf(m.burn_step,catches)
 	m.burn_until = a.age + flame.box_choke_s if a.model_id == BOX else INF
 	a.visual.mark_paper(edge.keys(),"ember")
+	_scorch(a, edge.keys())
 	if a.model_id not in [BOX,SHEET]:
 		_fold(a,BOX)
 
@@ -674,18 +676,148 @@ static func _burn(a: Creature) -> void:
 				new_embers.append(id)
 		a.visual.mark_paper(front,"burn")
 		a.visual.mark_paper(new_embers,"ember")
-		a.director.flash(a.pos(),Color("ff9a2e"),a.extent.y)
+		_scorch(a, new_embers)
 	m.burn_step = INF
 	for deadlines: Dictionary in [m.burning,m.charred]:
 		for time: float in deadlines.values():
 			m.burn_step = minf(m.burn_step,time)
 	if m.burn_step == INF:
 		m.burn_until = 0.0
+	_burn_fx(a, m.burning.keys())
 	if a.model_id == CRANE:
 		for side: String in ["wing_l","wing_r"]:
 			var lost: int = m.scorched.values().count(side)
 			if lost >= float(m.spec.forms.crane.parts[0].cells)*m.spec.schools.fire.crane_fall_share:
 				m.fallen = true
+
+
+## Paper browns and blackens just ahead of the flame: the ring beyond the ember edge is scorched.
+static func _scorch(a: Creature, embers: Array) -> void:
+	var m: Dictionary = a.memory
+	var ahead := []
+	for id: int in _border(a, embers):
+		if not m.burning.has(id) and not m.charred.has(id):
+			ahead.append(id)
+	a.visual.mark_paper(ahead, "scorch")
+
+
+## A defeated page keeps burning where it lies until the fire has eaten it (DESIGN: a burnt page
+## on the floor that can still burn): its remains are stepped here by the director.
+static func remains(a: Creature, dt: float) -> void:
+	if a.cid != CRANE or not a.memory.has("burning"):
+		return
+	a.age += dt
+	_burn(a)
+
+
+## Flames lick up from the ember edge and smoke rises over the burn (char and ash are the marks).
+## World-space particles, so the smoke stays where it rose as the page moves.
+static func _burn_fx(a: Creature, embers: Array) -> void:
+	var d = a.director
+	if d == null or d.yard.headless or not is_instance_valid(a.visual):
+		return
+	var m: Dictionary = a.memory
+	var fx: Array = m.get("burn_fx", [])
+	if fx.is_empty():
+		if embers.is_empty():
+			return
+		var fire: Dictionary = m.spec.schools.fire
+		var root := Node3D.new()
+		root.name = "BurnFX"
+		a.add_child(root)
+		root.top_level = true
+		root.global_transform = Transform3D.IDENTITY
+		fx = [_particles(root, fire.flame, true), _particles(root, fire.smoke, false)]
+		m.burn_fx = fx
+	var points := PackedVector3Array()
+	if not embers.is_empty():
+		var cap := int(m.spec.schools.fire.fx_points)
+		var stride := maxi(1, ceili(float(embers.size()) / cap))
+		var frames := a._frames()
+		for i in range(0, embers.size(), stride):
+			var key: Vector3i = a.visual.paper_key(int(embers[i]))
+			if key.x >= 0:
+				points.append(a.cell_world(key, frames))
+	for p: CPUParticles3D in fx:
+		if not is_instance_valid(p):
+			continue
+		if points.is_empty():
+			p.emitting = false
+		else:
+			p.emission_points = points
+			p.emitting = true
+
+
+static func _particles(root: Node3D, c: Dictionary, flame: bool) -> CPUParticles3D:
+	var p := CPUParticles3D.new()
+	p.name = "Flames" if flame else "Smoke"
+	root.add_child(p)
+	p.local_coords = false
+	p.amount = int(c.amount)
+	p.lifetime = float(c.life_s)
+	p.emission_shape = CPUParticles3D.EMISSION_SHAPE_POINTS
+	p.emission_points = PackedVector3Array([Vector3.ZERO])
+	p.direction = Vector3.UP
+	p.spread = 18.0 if flame else 30.0
+	p.initial_velocity_min = float(c.speed_mps[0])
+	p.initial_velocity_max = float(c.speed_mps[1])
+	p.gravity = Vector3.UP * float(c.rise_mps2)
+	p.scale_amount_min = float(c.size_m[0])
+	p.scale_amount_max = float(c.size_m[1])
+	var grow := Curve.new()
+	if flame:
+		grow.add_point(Vector2(0.0, 0.7))
+		grow.add_point(Vector2(0.3, 1.0))
+		grow.add_point(Vector2(1.0, 0.1))
+	else:
+		grow.add_point(Vector2(0.0, 0.4))
+		grow.add_point(Vector2(1.0, 1.0))
+	p.scale_amount_curve = grow
+	var ramp := Gradient.new()
+	var colors: Array = c.colors
+	var offsets := PackedFloat32Array()
+	var tints := PackedColorArray()
+	for i in colors.size():
+		offsets.append(float(i) / (colors.size() - 1))
+		tints.append(Color(colors[i]))
+	ramp.offsets = offsets
+	ramp.colors = tints
+	p.color_ramp = ramp
+	var quad := QuadMesh.new()
+	quad.size = Vector2.ONE
+	var mat := StandardMaterial3D.new()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+	# Without this the billboard drops the particle scale and every puff is a metre wide.
+	mat.billboard_keep_scale = true
+	mat.vertex_color_use_as_albedo = true
+	mat.vertex_color_is_srgb = true  # the ramp is the DESIGN palette (sRGB): soot stays soot
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	# Mixed, not added: a pile of overlapping flames stays the colour of flame instead of
+	# stacking past the glow threshold into a white bloom that hides the page.
+	mat.albedo_texture = _puff()
+	quad.material = mat
+	p.mesh = quad
+	p.emitting = false
+	return p
+
+
+## A soft round puff (radial falloff), shared by the flames and the smoke.
+static var _puff_tex: Texture2D
+static func _puff() -> Texture2D:
+	if _puff_tex == null:
+		var g := Gradient.new()
+		g.set_color(0, Color(1, 1, 1, 1))
+		g.set_color(1, Color(1, 1, 1, 0))
+		var t := GradientTexture2D.new()
+		t.gradient = g
+		t.fill = GradientTexture2D.FILL_RADIAL
+		t.fill_from = Vector2(0.5, 0.5)
+		t.fill_to = Vector2(0.5, 0.0)
+		t.width = 32
+		t.height = 32
+		_puff_tex = t
+	return _puff_tex
 
 
 static func _paper_dead(a: Creature) -> bool:

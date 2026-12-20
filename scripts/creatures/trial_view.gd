@@ -4,6 +4,7 @@ const GOLD := Color("eace94")
 const INK := Color("10182dee")
 const WHITE := Color("ffefd3")
 const MINT := Color("90dccc")
+const PANEL := Vector2(460, 130)
 var d
 var _ui: Control
 var _font: Font
@@ -17,6 +18,11 @@ var _ink_cfg := {}
 var _ink_left := 0.0
 var _next_drip := 0.0
 var _bead: BoxMesh
+var _flash_cfg := {}
+var _view_cfg: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/creatures/trial_view.json"))
+var _end_age := -1.0  # game seconds since the room ended (frame time, so a slowed or recorded run waits as long)
+var _flash_mesh: SphereMesh
+var _spark_mesh: BoxMesh
 var _pigment: Color
 
 static func strings() -> Dictionary:
@@ -52,8 +58,10 @@ func _ready() -> void:
 	d.add_child(_ward)
 
 
-func _process(_dt: float) -> void:
+func _process(dt: float) -> void:
 	_ui.queue_redraw()
+	if d.finished:
+		_end_age = maxf(_end_age, 0.0) + dt
 	if d.has_effect("ink") or _ink_left > 0.0:
 		_show_ink()
 	_ward.visible = d.warded()
@@ -169,10 +177,26 @@ func _paint() -> void:
 	var keys := "Tab   ·   %s      PgUp / PgDn   ·   %s / %s      Home   ·   %s      B   ·   %s" % [word("Bestiary"),word("Previous"),word("Next"),word("Retry"),word("Return")]
 	_label(keys,Vector2(28,size.y-28),18,WHITE,size.x-56)
 	if d.finished:
-		var x := size.x * 0.5 - 230
-		_ui.draw_rect(Rect2(x, size.y*0.35, 460,130),INK)
-		_label(word("Clear" if d.victory else "Defeat"), Vector2(x,size.y*0.35+53),37,GOLD,460)
-		_label("Enter   ·   "+word("Next" if d.victory else "Retry"),Vector2(x,size.y*0.35+98),21,WHITE,460)
+		# Let the payoff (the shatter, the burn, the fall) play before the panel, and keep the
+		# panel in the lower third, off the target.
+		if _end_age >= float(_view_cfg.panel_delay_s.value):
+			var x := size.x * 0.5 - PANEL.x * 0.5
+			# Off whatever is left of the fight: of the lower third and the top, the place that covers
+			# the least of the remains' screen boxes (a tall floating tome as well as low shards).
+			var y := size.y * float(_view_cfg.panel_y.value)
+			var remains := _remains_on_screen()
+			var least := INF
+			for share in [float(_view_cfg.panel_y.value), float(_view_cfg.panel_top_y.value)]:
+				var place := Rect2(Vector2(x, size.y * share), PANEL)
+				var covered := 0.0
+				for box: Rect2 in remains:
+					covered += place.intersection(box).get_area()
+				if covered < least:
+					least = covered
+					y = size.y * share
+			_ui.draw_rect(Rect2(Vector2(x, y), PANEL),INK)
+			_label(word("Clear" if d.victory else "Defeat"), Vector2(x,y+53),37,GOLD,PANEL.x)
+			_label("Enter   ·   "+word("Next" if d.victory else "Retry"),Vector2(x,y+98),21,WHITE,PANEL.x)
 	else:
 		var note: String = d.status if d.status_until > d.clock else word(row.lesson)
 		if is_instance_valid(d.held):
@@ -204,35 +228,160 @@ func _paint() -> void:
 
 func collect(at: Vector3, _id: String, boss: bool) -> void:
 	_reward_marks.append({"t":Time.get_ticks_msec(),"pos":d.yard.magister.unproject_position(at),"boss":boss})
-	_cue(at,880 if boss else 660,0.4)
+	_cue(at, boss)
+
+
+## A creature-sized impact flash at the contact point: a small hot core and a few sparks that
+## are gone in a blink, so the hit itself (the voxels it took, the push) stays readable.
+## Never a scaled cast flash: that swelled into pale domes over the creature and the caster.
+## Screen boxes of the fallen creatures (their body box around where each lies), for the end panel.
+func _remains_on_screen() -> Array[Rect2]:
+	var out: Array[Rect2] = []
+	var camera := get_viewport().get_camera_3d()
+	if camera == null:
+		return out
+	for dead in d.fallen:
+		if not is_instance_valid(dead) or camera.is_position_behind(dead.pos()):
+			continue
+		var half: Vector3 = dead.extent * 0.5
+		var box := Rect2(camera.unproject_position(dead.pos()), Vector2.ZERO)
+		for i in 8:
+			var corner: Vector3 = dead.pos() + Vector3(half.x * (1 if i & 1 else -1), half.y * (1 if i & 2 else -1), half.z * (1 if i & 4 else -1))
+			if not camera.is_position_behind(corner):
+				box = box.expand(camera.unproject_position(corner))
+		out.append(box)
+	return out
 
 
 func spark(at: Vector3, color: Color, size: float) -> void:
-	var fx := CastFlash.spawn(d,at,color,0 if size<0.3 else (1 if size<0.7 else 2),Vector3.UP)
-	fx.scale *= clampf(size / maxf(0.01,fx.radius),0.5,2.3)
+	if _flash_cfg.is_empty():
+		var raw: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/creatures/creature_spells.json"))
+		for key in ["flash_max_m", "flash_min_m", "flash_s", "flash_sparks", "flash_spark_reach", "flash_energy", "flash_alpha", "flash_core_share"]:
+			_flash_cfg[key] = raw[key].value
+		_flash_mesh = SphereMesh.new()
+		_flash_mesh.radius = 1.0
+		_flash_mesh.height = 2.0
+		_flash_mesh.radial_segments = 10
+		_flash_mesh.rings = 5
+		_spark_mesh = BoxMesh.new()
+		_spark_mesh.size = Vector3.ONE
+	var r := clampf(size, float(_flash_cfg.flash_min_m), float(_flash_cfg.flash_max_m))
+	var life := float(_flash_cfg.flash_s)
+	var root := Node3D.new()
+	d.add_child(root)
+	root.top_level = true
+	root.global_position = at
+	var mat := StandardMaterial3D.new()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	mat.albedo_color = Color(color.lightened(0.35), float(_flash_cfg.flash_alpha))
+	mat.emission_enabled = true
+	mat.emission = color
+	mat.emission_energy_multiplier = float(_flash_cfg.flash_energy)
+	var core := MeshInstance3D.new()
+	core.mesh = _flash_mesh
+	core.material_override = mat
+	core.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var core_r := r * float(_flash_cfg.flash_core_share)
+	core.scale = Vector3.ONE * core_r * 0.5
+	root.add_child(core)
+	var tween := root.create_tween().set_parallel(true)
+	tween.tween_property(core, "scale", Vector3.ONE * core_r, life * 0.4).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	# Bright at once and mostly gone by mid-life (ease out): a slow fade held a pale dome.
+	tween.tween_property(mat, "albedo_color:a", 0.0, life).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	var n := int(_flash_cfg.flash_sparks)
+	for i in n:
+		var bit := MeshInstance3D.new()
+		bit.mesh = _spark_mesh
+		bit.material_override = mat
+		bit.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		bit.scale = Vector3.ONE * r * 0.18
+		root.add_child(bit)
+		# Evenly spread over a sphere (golden angle), the same every time.
+		var y := 1.0 - 2.0 * (float(i) + 0.5) / n
+		var ring := sqrt(maxf(0.0, 1.0 - y * y))
+		var way := Vector3(cos(i * 2.39996) * ring, y, sin(i * 2.39996) * ring)
+		tween.tween_property(bit, "position", way * r * float(_flash_cfg.flash_spark_reach), life).set_ease(Tween.EASE_OUT)
+		tween.tween_property(bit, "scale", Vector3.ZERO, life)
+	tween.chain().tween_callback(root.queue_free)
 
 
-# Locally synthesized attack and collection cues. No streamed files or global RNG.
-func _cue(at: Vector3, hz: int, duration: float) -> void:
-	if not _tones.has(hz):
-		var rate := 22050
-		var count := int(duration*rate)
-		var samples := PackedByteArray()
-		samples.resize(count*2)
-		for i in count:
-			var u := float(i)/count
-			var a := TAU*hz*duration*(u+0.24*u*u)
-			var envelope := minf(1.0,u*50) * pow(1.0-u,2.0)
-			samples.encode_s16(i*2,int(9200.0*envelope*(sin(a)+0.21*sin(2.01*a))))
-		var stream := AudioStreamWAV.new()
-		stream.format = AudioStreamWAV.FORMAT_16_BITS
-		stream.mix_rate = rate
-		stream.data = samples
-		_tones[hz] = stream
+## The collection cue: the creature's page riffling into the bestiary and the book closing on
+## it. Filtered noise only (paper flicks, a breath of air, a soft low thump), seeded, baked once
+## per kind; never a tone, chip or beep (sound rules). A/B against a CC0 page riffle with Guy.
+func _cue(at: Vector3, boss: bool) -> void:
+	var which := int(boss)
+	if not _tones.has(which):
+		_tones[which] = _riffle(which)
 	var voice := AudioStreamPlayer3D.new()
-	voice.stream = _tones[hz]
+	voice.stream = _tones[which]
+	voice.bus = "SFX"
 	voice.unit_size = 6
+	voice.volume_db = float(_view_cfg.collect_trim_db.value) + linear_to_db(maxf(0.0001, Sfx.volume * Sfx.backdrop_mul))
 	voice.finished.connect(voice.queue_free)
 	d.add_child(voice)
 	voice.global_position = at
 	voice.play()
+
+
+func _riffle(which: int) -> AudioStreamWAV:
+	var c: Dictionary = _view_cfg
+	var rate := 22050
+	var duration := float(c.collect_s.value[which])
+	var count := int(duration * rate)
+	var mix := PackedFloat32Array()
+	mix.resize(count)
+	var roll := RandomNumberGenerator.new()
+	roll.seed = int(c.collect_seed.value) + which
+	var band: Array = c.collect_paper_hz.value
+	var flick_s: Array = c.collect_flick_s.value
+	var flicks := int(c.collect_flicks.value[which])
+	var thump_s := float(c.collect_thump_s.value)
+	var riffle_end := duration - thump_s * 1.5
+	# A riffle speeds up as the pages run out: flick times on a falling curve.
+	for k in flicks:
+		var u := float(k) / maxf(1.0, flicks - 1)
+		var t0 := riffle_end * (1.0 - pow(1.0 - u, 1.6)) * 0.92
+		var span := lerpf(float(flick_s[1]), float(flick_s[0]), u) * roll.randf_range(0.8, 1.25)
+		var hz := roll.randf_range(float(band[0]), float(band[1]))
+		var level := roll.randf_range(0.55, 1.0) * (0.7 + 0.3 * u)
+		_noise_burst(mix, rate, t0, span, hz, 1.4, level, roll)
+	# The breath of air the pages push, under the riffle.
+	_noise_burst(mix, rate, 0.0, riffle_end, float(band[0]) * 0.8, 0.6, float(c.collect_air.value), roll)
+	# The book closes on the page: a short soft low thump of noise, no pitch.
+	_noise_burst(mix, rate, riffle_end, thump_s, float(c.collect_thump_hz.value), 0.7, 0.9, roll)
+	var peak := 0.0001
+	for v in mix:
+		peak = maxf(peak, absf(v))
+	var gain := float(c.collect_gain.value) * 32767.0 / peak
+	var samples := PackedByteArray()
+	samples.resize(count * 2)
+	for i in count:
+		samples.encode_s16(i * 2, int(clampf(mix[i] * gain, -32767.0, 32767.0)))
+	var stream := AudioStreamWAV.new()
+	stream.format = AudioStreamWAV.FORMAT_16_BITS
+	stream.mix_rate = rate
+	stream.data = samples
+	return stream
+
+
+## Band-passed noise (a state-variable filter) under a quick-attack, smooth-decay envelope.
+func _noise_burst(mix: PackedFloat32Array, rate: int, t0: float, span: float, hz: float, q: float,
+		level: float, roll: RandomNumberGenerator) -> void:
+	var first := int(t0 * rate)
+	var n := int(span * rate)
+	var f := 2.0 * sin(PI * minf(hz, rate * 0.24) / rate)
+	var damp := 1.0 / q
+	var low := 0.0
+	var mid := 0.0
+	for i in n:
+		var at := first + i
+		if at < 0 or at >= mix.size():
+			continue
+		var u := float(i) / maxf(1.0, n)
+		var env := minf(1.0, u * 12.0) * pow(1.0 - u, 2.2)
+		var high := roll.randf_range(-1.0, 1.0) - low - damp * mid
+		mid += f * high
+		low += f * mid
+		mix[at] += mid * env * level

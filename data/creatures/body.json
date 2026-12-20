@@ -1,0 +1,20 @@
+{
+  "_about": "Academy creature bodies: drive, solver limits, damping, contacts and the crater a blow digs (Creature). SI units. See DESIGN הבסטיארי הקסום (כללים לכל היצורים) and the rule: every hit takes voxels at the point of impact.",
+  "drive_response": {"value": 12.0, "doc": "הבסטיארי הקסום / כללים לכל היצורים: how quickly the drive closes the gap to the wanted velocity, 1/s", "impl": true},
+  "brake_distance_rate": {"value": 4.8, "doc": "הבסטיארי הקסום / כללים לכל היצורים: wanted speed per metre left to the goal, 1/s (it brakes as it arrives)", "impl": true},
+  "max_acceleration": {"value": 32.0, "doc": "הבסטיארי הקסום / כללים לכל היצורים: largest acceleration the drive gives, m/s^2", "impl": true},
+  "max_velocity": {"value": 14.0, "doc": "הבסטיארי הקסום / כללים לכל היצורים: speed cap of a creature body, m/s", "impl": true},
+  "max_hit_speed": {"value": 6.0, "doc": "הבסטיארי הקסום / כללים לכל היצורים: one blow gives a creature at most this speed, m/s", "impl": true},
+  "turn_rate": {"value": 8.0, "doc": "הבסטיארי הקסום / כללים לכל היצורים: fastest turn, rad/s", "impl": true},
+  "standard_blow": {"value": 12.0, "doc": "הבסטיארי הקסום / כללים לכל היצורים: impulse of the blow that digs the reference crater, N s", "impl": true},
+  "piece_cap": {"value": 72, "doc": "הבסטיארי הקסום / כללים לכל היצורים: loose pieces a creature keeps at once (local, capped, sleeping)", "impl": true},
+  "piece_seconds": {"value": 5.0, "doc": "הבסטיארי הקסום / כללים לכל היצורים: remains and pieces lie this long, s", "impl": true},
+  "linear_damp": {"value": 0.25, "doc": "הבסטיארי הקסום / כללים לכל היצורים: linear damping of a creature body", "impl": true},
+  "angular_damp": {"value": 3.0, "doc": "הבסטיארי הקסום / כללים לכל היצורים: angular damping of a creature body", "impl": true},
+  "friction": {"value": 0.45, "doc": "הבסטיארי הקסום / כללים לכל היצורים: friction of a creature body", "impl": true},
+  "contacts": {"value": 8, "doc": "הבסטיארי הקסום / כללים לכל היצורים: contacts each body reports to Combat, as a wizard's VoxelPart", "impl": true},
+  "crater_width": {"value": {"fire": 0.36, "ice": 0.32, "earth": 0.32, "other": 0.27}, "doc": "הבסטיארי הקסום / כללים לכל היצורים: crater radius of the reference blow as a share of the body's size, by school (fire chars wide, frost and stone crack, the rest cut close)", "impl": true},
+  "crater_scale": {"value": [0.45, 1.7], "doc": "הבסטיארי הקסום / כללים לכל היצורים: the crater grows with the cube root of the blow, clamped to this share of the reference", "impl": true},
+  "twist_cap": {"value": 4.0, "doc": "הבסטיארי הקסום / כללים לכל היצורים: the twist a blow gives a limb is capped at this many times its inertia", "impl": true},
+  "slice_thickness": {"value": 0.68, "doc": "הבסטיארי הקסום / כללים לכל היצורים: thickness of an edge's cut, in voxels", "impl": true}
+}

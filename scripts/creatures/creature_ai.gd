@@ -114,13 +114,14 @@ static func tick(a: Creature, dt: float) -> void:
 				if s.last_cancel.get("reason", "") in ["button", "esc"] and distance <= float(_t.echo_cancel_radius):
 					d.defeat(a)
 					return
-			goal += _orbit(t * 0.58, 3.8)
-			height += 0.36 * sin(2.2 * t)
+			var o: Array = _t.circling.wandering_echo
+			goal += _orbit(t * float(o[0]), float(o[1]))
+			height += float(o[2]) * sin(float(o[3]) * t)
 		"mana_leech":
 			_leech(a, dt)
 			return
 		"rune_snake":
-			goal += offset.normalized() * 3.0 + Vector3.UP.cross(offset.normalized()) * sin(2.0 * t)
+			goal += offset.normalized() * float(_t.snake_keep_m) + Vector3.UP.cross(offset.normalized()) * sin(2.0 * t)
 			if ready and distance <= reach:
 				s.link = _next_link(a, int(s.link))
 				if int(s.link) < 0:
@@ -133,14 +134,15 @@ static func tick(a: Creature, dt: float) -> void:
 			var shard: bool = a.cid == "mirror_shard"
 			if not shard:
 				_digest(a)
-			var beat: float = fposmod(t, 1.0 if shard else 1.7)
-			if a.telegraph > 0.0 or beat > 0.62:
+			var hop: Dictionary = _t.hops[a.cid]
+			var beat: float = fposmod(t, float(hop.beat_s))
+			if a.telegraph > 0.0 or beat > float(_t.hop_rest_after_s):
 				goal = a.pos()
 			else:
-				goal += _orbit(t * (1.4 if shard else 0.6), 3.0)
+				goal += _orbit(t * float(hop.circle_rate), float(_t.hop_circle_m))
 				if float(s.get("hop_after", 0.0)) <= a.age:
-					a.kick(Vector3.UP * a.total_mass() * (2.8 if shard else 2.25))
-					s.hop_after = a.age + 0.85
+					a.kick(Vector3.UP * a.total_mass() * float(hop.lift_mps))
+					s.hop_after = a.age + float(_t.hop_gap_s)
 			if shard and ready and distance < float(_t.mirror_lunge):
 				_aim(a, p)
 		"root_lurker":
@@ -165,21 +167,23 @@ static func tick(a: Creature, dt: float) -> void:
 			# Remain suspended from the same point and swing as the clapper rises.
 			goal = a.home
 			if a.telegraph > 0.0:
-				goal += Vector3.RIGHT * sin(12.0 * a.telegraph) * 0.45
-			speed = 1.7
+				goal += Vector3.RIGHT * sin(12.0 * a.telegraph) * float(_t.bell_swing_m)
+			speed = float(_t.bell_speed_mps)
 			if ready:
 				d.warn(a)
 		"lantern_eater":
-			goal += _orbit(t * 0.76, 3.6)
-			height += sin(t * 3.0) * 0.18
+			var o: Array = _t.circling.lantern_eater
+			goal += _orbit(t * float(o[0]), float(o[1]))
+			height += float(o[2]) * sin(float(o[3]) * t)
 			if ready and distance <= reach:
 				_aim(a, p)
 		"star_grain":
 			if s.thrown:
 				d.defeat(a)
 				return
-			goal += _orbit(t * 1.4, 3.2)
-			height += sin(t * 2.8) * 0.48
+			var o: Array = _t.circling.star_grain
+			goal += _orbit(t * float(o[0]), float(o[1]))
+			height += float(o[2]) * sin(float(o[3]) * t)
 			if ready and distance <= reach:
 				d.warn(a)
 	goal.y = height
@@ -191,12 +195,13 @@ static func _moth(a: Creature, dt: float, t: float) -> void:
 	var s: Dictionary = a.memory
 	var drawing: bool = d.drawing()
 	var hand: Vector3 = d.hand()
-	var goal: Vector3 = hand + _orbit(t * 3.0, 1.35, 0.25 + sin(5.0 * t) * 0.23)
+	var o: Array = _t.circling.glyph_moth
+	var goal: Vector3 = hand + _orbit(t * float(o[0]), float(o[1]), float(_t.moth_hover_m[0]) + float(o[2]) * sin(float(o[3]) * t))
 	if a.age < float(s.lured):
 		goal = s.lure
 		drawing = false
 	elif drawing:
-		goal = hand + Vector3.UP * 0.2
+		goal = hand + Vector3.UP * float(_t.moth_hover_m[1])
 	s.line = float(s.line) + dt if drawing else 0.0
 	if not drawing:
 		a.telegraph = 0.0
@@ -416,7 +421,7 @@ static func cast(a: Creature, school: String, _form: String, power: float, aim: 
 			if "light" in [school, payload]:
 				d.cue(a, "weakness")
 				s.lured = a.age + float(_t.moth_lure)
-				s.lure = a.pos().move_toward(aim, 4.0)
+				s.lure = a.pos().move_toward(aim, float(_t.moth_lure_step_m))
 				d.flash(s.lure, Color("fff6e0"))
 		"wandering_echo":
 			if a.pos().distance_to(d.player()) <= float(a.cfg.reach):
@@ -426,6 +431,12 @@ static func cast(a: Creature, school: String, _form: String, power: float, aim: 
 				a.telegraph = 0.0 # The new stroke supersedes a pending replay.
 				s.payload = payload
 				_aim(a, d.player(), float(_t.echo_delay))
+		"mana_leech":
+			# Fire is born in the wand hand the leech clings to: the cast scorches it there before
+			# the spell leaves the tip (DESIGN עלוקת מאנה: אש מבריחה אותה). A bolt from the tip
+			# would fly away from it and never touch it.
+			if s.attached and "fire" in [school, payload]:
+				d.impact(a, "fire", _form, power, a.pos(), (a.pos() - d.player()).normalized(), payload)
 		"root_lurker":
 			if "levitation" in [school, payload] and float(s.snared_until) > a.age:
 				_release(a)
@@ -501,7 +512,7 @@ static func hit(a: Creature, school: String, form: String, power: float, at: Vec
 				d.defeat(a)
 			elif "telekinesis" in pair:
 				d.disrupt("gravity", 0.0)
-				a.kick(((a.pos() - d.player()).normalized() * float(_t.grain_throw) + Vector3.UP * 2.0) * a.total_mass())
+				a.kick(((a.pos() - d.player()).normalized() * float(_t.grain_throw) + Vector3.UP * float(_t.grain_throw_lift)) * a.total_mass())
 				s.thrown = true
 				_break_attack(a, float(_t.grain_flight))
 			else:

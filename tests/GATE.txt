@@ -116,6 +116,7 @@ test_trial_chapter
 test_trial_disassembly
 test_trial_entry
 test_trial_fold_map
+test_trial_hits
 test_trial_foldling_surface
 test_trial_ink_trace
 test_trial_joints

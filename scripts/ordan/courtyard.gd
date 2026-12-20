@@ -48,6 +48,10 @@ var lost_slot := -1              # the wizard whose round is lost ("הפסד ב�
 signal round_lost(slot: int, why: String)
 
 
+# The trial room's warm lantern fill (a look, not gameplay): colour and direction.
+const TRIAL_FILL_COLOR := Color("ffe1b0")
+const TRIAL_FILL_DEG := Vector3(-27, -124, 0)
+
 ## The default scene (main.gd): the courtyard built under `parent`, with its two duellists.
 static func open(parent: Node, headless_: bool) -> Courtyard:
 	var c := Courtyard.new()
@@ -172,9 +176,9 @@ func _light() -> void:
 		e.ambient_light_energy = Tuning.f("court.trial_ambient_energy")
 		var fill := DirectionalLight3D.new()
 		fill.name = "TrialLanterns"
-		fill.light_color = Color("ffe1b0")
+		fill.light_color = TRIAL_FILL_COLOR
 		fill.light_energy = Tuning.f("court.trial_fill_energy")
-		fill.rotation_degrees = Vector3(-27, -124, 0)
+		fill.rotation_degrees = TRIAL_FILL_DEG
 		add_child(fill)
 	var lamp := OmniLight3D.new()
 	lamp.name = "FountainLamp"

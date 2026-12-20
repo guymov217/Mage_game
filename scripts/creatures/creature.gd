@@ -6,19 +6,32 @@ const Rig := preload("res://scripts/creatures/creature_rig.gd")
 const Art := preload("res://scripts/creatures/creature_visual.gd")
 const CATALOG := "res://art/creatures/catalog.json"
 
-# Solver and local debris limits. World distances in metres, impulses in N s.
-const DRIVE_RESPONSE := 12.0
-const BRAKE_DISTANCE_RATE := 4.8
-const MAX_ACCELERATION := 32.0
-const MAX_VELOCITY := 14.0
-const MAX_HIT_SPEED := 6.0
-const TURN_RATE := 8.0
-const STANDARD_BLOW := 12.0
-const PIECE_CAP := 72
-const PIECE_SECONDS := 5.0
+# Solver and local debris limits (data/creatures/body.json). World distances in metres, impulses in N s.
+const BODY := "res://data/creatures/body.json"
+static var _body: Dictionary = _read_body()
+static var DRIVE_RESPONSE: float = _body.drive_response
+static var BRAKE_DISTANCE_RATE: float = _body.brake_distance_rate
+static var MAX_ACCELERATION: float = _body.max_acceleration
+static var MAX_VELOCITY: float = _body.max_velocity
+static var MAX_HIT_SPEED: float = _body.max_hit_speed
+static var TURN_RATE: float = _body.turn_rate
+static var STANDARD_BLOW: float = _body.standard_blow
+static var PIECE_CAP: int = int(_body.piece_cap)
+static var PIECE_SECONDS: float = _body.piece_seconds
 const CHIP_GROUP := &"academy_creature_chips"
 
 static var _catalog: Dictionary = {}
+
+
+static func _read_body() -> Dictionary:
+	var raw: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(BODY))
+	var out := {}
+	for key in raw:
+		if raw[key] is Dictionary:
+			out[key] = raw[key].value
+	return out
+
+
 static var _chapter_kg: Dictionary = {}
 var director
 var cid: String
@@ -89,6 +102,9 @@ class Core extends VoxelPart:
 		voxel.size = Vector3.ONE * unit
 		var material := StandardMaterial3D.new()
 		material.vertex_color_use_as_albedo = true
+		# The palettes are sRGB (as on every VoxelPart): read as linear, a piece that broke off
+		# came out pale, and burnt paper fell as cream strips instead of char and ash.
+		material.vertex_color_is_srgb = true
 		voxel.material = material
 		mm = MultiMesh.new()
 		mm.mesh = voxel
@@ -178,6 +194,8 @@ class Core extends VoxelPart:
 		return indices
 
 	func _integrate_forces(body_state: PhysicsDirectBodyState3D) -> void:
+		# Contacts go to Combat and a severed piece lies down, as on any VoxelPart.
+		super._integrate_forces(body_state)
 		if body_state.linear_velocity.length_squared() > speed_limit * speed_limit:
 			body_state.linear_velocity = body_state.linear_velocity.limit_length(speed_limit)
 
@@ -224,12 +242,15 @@ func _make_part(is_root: bool) -> Core:
 	body.collision_mask = VoxelPart.LAYER_WORLD | VoxelPart.LAYER_BODY | VoxelPart.LAYER_WEAPON
 	body.axis_lock_angular_x = is_root
 	body.axis_lock_angular_z = is_root
-	body.linear_damp = 0.25
-	body.angular_damp = 3.0
+	body.linear_damp = _body.linear_damp
+	body.angular_damp = _body.angular_damp
 	body.can_sleep = false
 	body.continuous_cd = true
+	# As every VoxelPart (VoxelPart.configure): its contacts reach Combat.report.
+	body.contact_monitor = true
+	body.max_contacts_reported = int(_body.contacts)
 	var material := PhysicsMaterial.new()
-	material.friction = 0.45
+	material.friction = _body.friction
 	body.physics_material_override = material
 	add_child(body)
 	return body
@@ -407,6 +428,15 @@ func _frames() -> Array[Transform3D]:
 	return frames
 
 
+## A cell's centre in the world, wherever its part is (posed, folding or lying in remains).
+func cell_world(key: Vector3i, frames: Array[Transform3D] = []) -> Vector3:
+	if _moving_paper():
+		return torso.to_global(visual.posed_point(key))
+	if frames.is_empty():
+		frames = _frames()
+	return frames[visual._ids[visual._slots[key]]] * (Vector3(key) * float(visual.voxel_m))
+
+
 func _moving_paper() -> bool:
 	return model_id.begins_with("foldling_") and not visual._paper.positions.is_empty()
 
@@ -537,7 +567,10 @@ func erase_cells(keys: Array, scatter: bool = false, axis := Vector3.DOWN, schoo
 			if not scatter:
 				continue
 			var tint: Color = part.colors[index]
-			if school == "fire":
+			if school == "fire" and model_id.begins_with("foldling_"):
+				# Burnt paper crumbles to char and ash flakes (DESIGN palette), never clean paper.
+				tint = Art.FoldlingSurface.ASH if index % 3 else Art.FoldlingSurface.INKS.burn
+			elif school == "fire":
 				tint = tint.darkened(0.56)
 			elif school == "ice":
 				tint = tint.lerp(Color("b2f1ff"), 0.5)
@@ -615,7 +648,7 @@ func _separate(part: Core, axis: Vector3, school: String) -> void:
 	erase_cells(rest, true, axis, school)
 
 
-func chip(at: Vector3, direction: Vector3, impulse: float, school: String, section := "", cut_normal := Vector3.ZERO, pointed := false) -> int:
+func chip(at: Vector3, direction: Vector3, impulse: float, school: String, section := "", cut_normal := Vector3.ZERO, pointed := false, guarded := false) -> int:
 	_last_removed = []
 	last_cells = []
 	_severed.clear()
@@ -635,10 +668,12 @@ func chip(at: Vector3, direction: Vector3, impulse: float, school: String, secti
 		# A strike accelerates the whole assembly and twists the actual limb.
 		kick(axis * j)
 		var torque := (at - struck.global_position).cross(axis * j)
-		struck.apply_torque_impulse(torque.limit_length(struck.inertia.length() * 4.0))
-	var width := 0.36 if school == "fire" else 0.32 if school in ["ice", "earth"] else 0.27
+		struck.apply_torque_impulse(torque.limit_length(struck.inertia.length() * float(_body.twist_cap)))
+	var widths: Dictionary = _body.crater_width
+	var width := float(widths.get(school, widths.other))
+	var scales: Array = _body.crater_scale
 	var volume_radius := pow(float(_whole_cells), 1.0/3.0) * struck.vf * struck.part_scale
-	var radius := maxf(struck.vf * struck.part_scale, volume_radius * width * clampf(pow(impulse / STANDARD_BLOW, 1.0/3.0), 0.45, 1.7))
+	var radius := maxf(struck.vf * struck.part_scale, volume_radius * width * clampf(pow(impulse / STANDARD_BLOW, 1.0/3.0), float(scales[0]), float(scales[1])))
 	if model_id.begins_with("foldling_") and age < float(memory.get("wet", 0.0)):
 		radius *= pow(float(memory.spec.damage.wet_tear_mult), 1.0/3.0)
 	var center := _nearest(at, last_part)
@@ -655,8 +690,16 @@ func chip(at: Vector3, direction: Vector3, impulse: float, school: String, secti
 	var plane := cut_normal.normalized()
 	var slice := not plane.is_zero_approx()
 	var limit := radius * radius * (4.0 if slice else 1.0)
-	var thickness := unit * struck.part_scale * 0.68
+	var thickness := unit * struck.part_scale * float(_body.slice_thickness)
 	var affected := {}
+	# A boss's puzzle parts lose surface cells to any blow but keep a guarded floor (their
+	# puzzle stays readable and solvable) unless this blow is the solution that strikes them.
+	var floor_share := float(CreatureDirector._balance.get("guarded_floor", 1.0))
+	var spare := {}
+	if boss and not _collapsed:
+		for quest: String in QUEST_PARTS:
+			if _stock.has(quest) and (guarded or quest != last_part):
+				spare[quest] = int(_remaining.get(quest, 0)) - ceili(float(_stock[quest]) * floor_share)
 	for key: Vector3i in visual.cells:
 		var point := torso.to_global(visual.posed_point(key)) if moving else frames[ids[slots[key]]] * (Vector3(key) * unit)
 		var delta := point - near
@@ -668,8 +711,10 @@ func chip(at: Vector3, direction: Vector3, impulse: float, school: String, secti
 		elif delta.length_squared() > limit or (slice and absf(plane.dot(delta)) > thickness):
 			continue
 		var name_ := _section(key)
-		if boss and not _collapsed and name_ in QUEST_PARTS and name_ != last_part:
-			continue
+		if spare.has(name_):
+			if int(spare[name_]) <= 0:
+				continue
+			spare[name_] = int(spare[name_]) - 1
 		var part := body_for(name_) as Core
 		affected[part] = true
 		last_cells.append(key)
@@ -698,7 +743,8 @@ func apply_hit(part: VoxelPart, hit: Dictionary) -> Dictionary:
 		if plane.is_zero_approx():
 			plane = Vector3.UP.cross(velocity)
 	result.dmg = float(chip(hit.get("point", part.global_position), velocity,
-		float(hit.get("impulse", 0.0)), str(hit.get("school", "")), str(hit.get("section", "")), plane, hit.get("type") == "point"))
+		float(hit.get("impulse", 0.0)), str(hit.get("school", "")), str(hit.get("section", "")), plane, hit.get("type") == "point",
+		bool(hit.get("guarded", false))))
 	result.removed = _last_removed
 	result.severed = _severed.duplicate()
 	return result

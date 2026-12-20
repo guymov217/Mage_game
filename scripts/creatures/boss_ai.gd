@@ -137,10 +137,10 @@ static func tick(a: Creature, dt: float) -> void:
 				return
 			goal = _breach(a, m.current)
 			if a.telegraph > 0.0:
-				goal.y += 0.8
+				goal.y += float(_rules.whale_breach_lift_m)
 		"moth_mother":
-			goal.z += 1.45 * sin(a.age)
-			goal.y += 0.32 * cos(2.0 * a.age)
+			goal.z += float(_rules.moth_sway_m[0]) * sin(a.age)
+			goal.y += float(_rules.moth_sway_m[1]) * cos(2.0 * a.age)
 			var line: Stroke = d.yard.caster.stroke
 			var pause: bool = line != null and not line.times.is_empty() and d.yard.caster.stroke_time() - line.times[-1] >= Tuning.f("casting.comma_pause_s")
 			m.drawing_time = float(m.drawing_time) + dt if d.drawing() and not pause else 0.0
@@ -153,10 +153,10 @@ static func tick(a: Creature, dt: float) -> void:
 				d.note("Moths ate the line. Cast a quick Water spell.")
 				m.drawing_time = 0.0
 		"mirror_double":
-			goal.z = clampf(2.0 * a.home.z - player.z, -4.5, 4.5)
+			goal.z = clampf(2.0 * a.home.z - player.z, -float(_rules.double_lane_m), float(_rules.double_lane_m))
 		"devouring_cloud":
 			_cloud(a)
-			goal.y += 0.32 * sin(a.age)
+			goal.y += float(_rules.cloud_bob_m) * sin(a.age)
 	a.seek(goal, speed, dt)
 	if a.telegraph > 0.0 or a.age < a.next_attack:
 		return
@@ -184,7 +184,7 @@ static func tick(a: Creature, dt: float) -> void:
 		"pot_heart":
 			var toward := (a.pos() - player) * Vector3(1,0,1)
 			var side := Vector3.UP.cross(toward.normalized())
-			var seed := player + toward.normalized() * float(_rules.seed_range) + side * (1.6 if int(m.turn) % 2 == 0 else -1.6)
+			var seed := player + toward.normalized() * float(_rules.seed_range) + side * float(_rules.seed_side_m) * (1.0 if int(m.turn) % 2 == 0 else -1.0)
 			seed.y = 0.06
 			m.seed = seed
 			m.sprout = _group(a, a.pos())
@@ -217,7 +217,7 @@ static func fire(a: Creature) -> void:
 				d.shoot_from(a, _board(a).origin, m.lesson, target)
 			m.lesson = ""
 		"ink_whale":
-			d.shoot(a, "water", target, 1.25)
+			d.shoot(a, "water", target, float(_rules.whale_shot_power))
 			if m.pools.size() > 1:
 				_dive(a)
 		"moth_mother":
@@ -228,7 +228,7 @@ static func fire(a: Creature) -> void:
 			else:
 				d.shoot(a, m.copied, target)
 			if not m.queue.is_empty():
-				a.next_attack = a.age + 0.3
+				a.next_attack = a.age + float(_rules.double_chain_s)
 		"pot_heart":
 			_grow(a)
 			d.shoot(a, "earth", target)
@@ -252,7 +252,7 @@ static func cast(a: Creature, school: String, _form: String, _power: float, _aim
 	if school != m.lesson:
 		m.wrong_spell = d.last_cast
 		d.note("Wrong glyph. Dodge the returning spell!")
-		a.telegraph = minf(a.telegraph, 0.45)
+		a.telegraph = minf(a.telegraph, float(_rules.lecturer_wrong_telegraph_s))
 		return
 	# The copy leaves the player's wand paid for by the lecturer. A wrong
 	# copy instead travels back with its original form and payload.
@@ -261,9 +261,9 @@ static func cast(a: Creature, school: String, _form: String, _power: float, _aim
 		d.caster.pool.mana = minf(Tuning.f("mana.max"), d.caster.pool.mana + maxf(0.0, paid))
 	m.lesson = ""
 	m.stage = int(m.stage) + 1
-	d.flash(a.pos(), COOL, 0.85)
+	d.flash(a.pos(), COOL, float(_rules.lecturer_flash_m))
 	a.telegraph = 0.0
-	a.next_attack = a.age + 1.15
+	a.next_attack = a.age + float(_rules.lecturer_rest_s)
 	_clear_marks(a)
 	if int(m.stage) >= int(_rules.chalk_rounds):
 		d.defeat(a)
@@ -418,15 +418,16 @@ static func _grow(a: Creature) -> void:
 		return
 	var seed: Vector3 = m.seed
 	var p: Vector3 = a.director.player()
-	if p.distance_to(seed) < 1.8 or a.pos().distance_to(seed) < 2.0:
+	if p.distance_to(seed) < float(_rules.seed_clear_m[0]) or a.pos().distance_to(seed) < float(_rules.seed_clear_m[1]):
 		return
 	for old in m.seeds:
-		if is_instance_valid(old) and not old.broken and old.global_position.distance_to(seed) < 1.2:
+		if is_instance_valid(old) and not old.broken and old.global_position.distance_to(seed) < float(_rules.seed_clear_m[2]):
 			return
 	var box := BoxShape3D.new()
-	box.size = Vector3(2.4, 1.82, 0.16)
+	var size: Array = _rules.screen_size_m
+	box.size = Vector3(size[0], size[1], size[2])
 	var yaw := atan2(p.x - seed.x, p.z - seed.z)
-	var wall := Breakable.make(a, "ac_wood_screen", "wood", a.to_local(seed), yaw, box, Vector3(0,0.91,0), [], {}, not a.director.yard.headless)
+	var wall := Breakable.make(a, "ac_wood_screen", "wood", a.to_local(seed), yaw, box, Vector3(0, 0.5 * box.size.y, 0), [], {}, not a.director.yard.headless)
 	wall.solid_rubble = true
 	m.seeds.append(wall)
 	if m.seeds.size() > int(_rules.screens):
@@ -532,15 +533,15 @@ static func _floor_tick(a: Creature) -> void:
 		return
 	var p: Vector3 = a.director.player()
 	var inside := absf(p.z - m.target.z) <= float(_rules.floor_half_width)
-	if absf(p.x - m.target.x) > float(_rules.floor_length)*0.5 or p.y >= 2.1:
+	if absf(p.x - m.target.x) > float(_rules.floor_length)*0.5 or p.y >= float(_rules.floor_reach_m):
 		return
 	if inside == (m.page == "earth"):
 		return
 	if m.page == "water":
-		a.director.disrupt("slow", float(_rules.floor_slow), 0.6)
+		a.director.disrupt("slow", float(_rules.floor_slow), float(_rules.floor_slow_amount))
 	elif not m.struck:
 		m.struck = true
-		a.director.strike_at(Vector3(p.x,0,p.z), m.page, 0.7)
+		a.director.strike_at(Vector3(p.x,0,p.z), m.page, float(_rules.floor_power))
 
 
 static func _board(a: Creature) -> Transform3D:

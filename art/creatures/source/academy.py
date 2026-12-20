@@ -291,12 +291,15 @@ def forgotten_lecturer():
     return m
 
 def mirror_double():
-    # Three mirrored schools live in the reflected mage's orbit. The facets
-    # are color-blocked so the reflected light survives a flat-lit arena.
+    # YOUR reflection: the player's own wizard (slender, robe to the shins with wide sleeves,
+    # a tall pointed hat, boots, a wand, never a staff) cut in mirror glass. The glass is the
+    # player's slate robe (look.robe_a_hex #4a4f63) in facets with silver and frost highlights;
+    # in play the facets are tinted toward the player's actual robe colour (creature_visual.gd).
+    # Three mirrored schools still live in its orbit.
     m = Model('mirror_double',0.028)
-    night, indigo, silver, frost, amethyst = '241e49','424580~','a2c6e6~','e1fcff~','a381db~'
-    star, ice, void = 'f59fff!','6ae6ff!','15142f'
-    palette = [indigo, '6662ac~',silver,'7279b3~',frost,'91b1db~','7686af~',amethyst,'564997~','9acbe1~']
+    night, indigo, silver, frost, amethyst = '23262f','4a4f63~','b9c7d6~','eef8ff~','6f7790~'
+    star, ice, void = 'f2f6ff!','9fe2ff!','c9d6e4~'
+    palette = [indigo, '5b6176~',silver,'3d4252~',frost,'8a93a8~','626a80~',amethyst,'2f3340~','a7b4c6~']
     def cut(x,y,z):
         # Rows of oblique triangular facets.
         p,q=(x+.4*y+.41*z)/7,(y-.24*x+.15*z)/9
@@ -315,7 +318,7 @@ def mirror_double():
                 for k in range(-d,d+1):
                     c=indigo if k<0 else silver if i>0 else amethyst
                     if k==d:
-                        c=frost if i<0 and j>=0 else '7383c0~' if i>=0 and j<0 else '8fc1e9~' if i<0 else '6753a2~'
+                        c=frost if i<0 and j>=0 else '7d879c~' if i>=0 and j<0 else 'a9b8cc~' if i<0 else '4f566a~'
                         if abs(i)<.7: c=tint
                         if abs(i)>=rx-.2: c=silver if i>0 else 'ccfaff'
                     m.put(cx+i,y+j,z+k,c)
@@ -383,11 +386,11 @@ def mirror_double():
     m.ell((0,54,3),(7,7,6),void)
     for s in (-1,1):
         m.line((s*1,54,9),(s*5,56,7),.6,star)
-        m.line((s*2,54,9),(s*4,55,8),.5,'ffdaff!')
+        m.line((s*2,54,9),(s*4,55,8),.5,'ffffff!')
         m.line((s*2,56,9),(s*6,58,6),.9,silver)
         m.line((s*2,47,6),(s*7,54,5),1,amethyst)
         m.line((s*6,53,7),(s*7,57,4),1,silver)
-        m.line((0,46,7),(s*4,50,8),.5,'7f78cb~')
+        m.line((0,46,7),(s*4,50,8),.5,'7d8599~')
     glint(m,0,50,9,ice,1)
     m.part('brim')
     for x in range(-18,19):
@@ -397,7 +400,7 @@ def mirror_double():
             y=round(60+.18*x+.005*x*x-.05*z)
             m.put(x,y-1,z,indigo if d<.93 else amethyst)
             m.put(x,y,z,cut(x,y,z) if d<.93 else frost)
-            if d>.98 and z>0: m.put(x,y-2,z,'dd84e6!')
+            if d>.98 and z>0: m.put(x,y-2,z,'d8f0ff!')
     m.part('crown')
     # Crooked taper with a little dangling star.
     for y in range(57,82):
@@ -415,14 +418,12 @@ def mirror_double():
     m.line((15,79,0),(16,75,0),0,amethyst)
     glint(m,16,74,0,star,2)
     sliver('hat_gem',-1,64,9,4,3,0,ice)
+    # The wand in the reflected hand (the player's own wand, a hand's length: no staff).
     m.part('staff')
-    m.line((20,4,9),(29,63,10),1.15,indigo)
-    m.line((20,4,10),(29,63,11),.5,frost)
-    for t in (.05,.52,.73,.94):
-        m.ball((20+9*t,4+t*59,10),1.6,amethyst)
-    for s in (-1,1):
-        m.path([(29,58,10),(29+s*6,64,10),(30+s*6,70,10),(30+s*3,72,10)],.8,frost)
-    sliver('staff_gem',30,68,10,8,3,1,star)
+    m.line((24,41,11),(31,54,13),.9,night)
+    m.line((24,42,12),(31,55,14),.35,frost)
+    m.part('staff_gem')
+    m.ball((31,55,13),1.6,star)
     sliver('echo_1',-31,49,10,9,4,3,ice)
     sliver('echo_2',-25,65,-3,6,3,-2,star)
     sliver('echo_3',26,18,0,8,3,3,ice)
