@@ -158,13 +158,17 @@ func test_rune_shot_leaves_the_active_stone_and_aims_at_the_warning_mark() -> vo
 
 
 func test_toad_needs_three_spells_not_three_pulses() -> void:
+	# (the framework toad: docs/bestiary/alchemy_toad.md; it swallows what reaches its open mouth, three spells in the window overload it)
 	var d := await _open("alchemy_toad")
 	var a := d.active[0]
+	_toad_hold(a)
+	a.memory.gape = true
 	for i in 3:
-		d.impact(a, "water", "beam", 0.15, a.pos(), Vector3.RIGHT)
-	t.eq(a.memory.meals.size(), 1, "a continuous beam only fills one third")
+		d.impact(a, "water", "beam", 0.15, a.part_target("head"), Vector3.RIGHT, "", "head")
+	t.eq((a.memory.jar as Array).size(), 1, "a continuous beam only fills one third")
 	for i in 2:
-		d.impact(a, "earth", "bolt", 1.0, a.pos(), Vector3.RIGHT)
+		d.impact(a, "earth", "bolt", 1.0, a.part_target("head"), Vector3.RIGHT, "", "head", 20 + i)
+	await _toad_bursts(a)
 	await _won(d)
 
 
@@ -266,24 +270,41 @@ func test_freed_mirror_piece_remains_a_reflector_after_the_core_shatters() -> vo
 func test_toad_spits_a_single_mixed_spell_and_ignores_duplicate_releases() -> void:
 	var d := await _open("alchemy_toad")
 	var a := d.active[0]
-	var tint: Color = a.memory.potion_tint
-	_hit(a, "jar", "water", "bolt", 0.1, 7)
-	_hit(a, "jar", "water", "bolt", 0.1, 7)
-	t.eq(a.memory.meals.size(), 1, "copies from the same gesture count once")
-	t.check(a.memory.potion_tint != tint, "the potion shows the absorbed school")
-	CreatureDirector.Ordinary.fire(a)
-	t.eq(d.projectiles._shots.size(), 1, "one mixed projectile leaves the mouth")
-	var shot: Dictionary = d.projectiles._shots[0]
-	t.eq(shot.school, "water", "the swallowed spell is returned")
-	t.eq(shot.payload, "fire", "amber potion adds a fiery payload")
-	t.check(shot.pos.is_equal_approx(a.part_target("head")), "the aim originates at the head")
+	_toad_hold(a)
+	a.memory.gape = true
+	a.brain.target = d.wizard.f
+	d.impact(a, "water", "bolt", 0.1, a.part_target("head"), Vector3.RIGHT, "", "head", 7)
+	d.impact(a, "water", "bolt", 0.1, a.part_target("head"), Vector3.RIGHT, "", "head", 7)
+	t.eq((a.memory.jar as Array).size(), 1, "copies from the same gesture count once")
+	d.impact(a, "fire", "bolt", 0.1, a.part_target("head"), Vector3.RIGHT, "", "head", 9)
+	var n0: int = d.projectiles._shots.size()
+	a.brain.call("_spit")
+	t.eq(d.projectiles._shots.size(), n0 + 1, "one mixed projectile leaves the mouth")
+	var shot: Dictionary = d.projectiles._shots.back() if not d.projectiles._shots.is_empty() else {}
+	t.eq(String(shot.get("school", "")), "fire", "the last swallowed spell is returned")
+	t.eq(String(shot.get("payload", "")), "water", "the layer below it is its payload")
+	t.check((shot.get("pos", Vector3.INF) as Vector3).distance_to(a.part_target("head")) < 0.6, "the aim originates at the mouth")
 	a.age += 7.0
-	_hit(a, "jar", "ice", "bolt", 0.1, 8)
-	t.eq(a.memory.meals.size(), 1, "old spells leave the overdose window")
-	_hit(a, "jar", "fire", "bolt", 0.1, 9)
-	t.eq(a.memory.payload, "ice", "the new mixture carries the previous dose")
-	_hit(a, "jar", "earth", "bolt", 0.1, 10)
+	d.impact(a, "ice", "bolt", 0.1, a.part_target("head"), Vector3.RIGHT, "", "head", 8)
+	t.eq((a.memory.swallows as Array).size(), 1, "old spells leave the overdose window")
+	d.impact(a, "earth", "bolt", 0.1, a.part_target("head"), Vector3.RIGHT, "", "head", 10)
+	d.impact(a, "metal", "bolt", 0.1, a.part_target("head"), Vector3.RIGHT, "", "head", 11)
+	await _toad_bursts(a)
 	await _won(d)
+
+
+## Its own moves held back (only the rules and the overload act).
+func _toad_hold(a: Creature) -> void:
+	for id: String in a.moves.list:
+		a.moves.ready_at[id] = 1e9
+
+
+## Three swallows in the window: the jar's tell, then the burst (its death).
+func _toad_bursts(a: Creature) -> void:
+	for i in 120 * 3:
+		if not a.alive:
+			return
+		await get_tree().physics_frame
 
 
 func test_hand_swap_unhooks_the_physical_leech() -> void:

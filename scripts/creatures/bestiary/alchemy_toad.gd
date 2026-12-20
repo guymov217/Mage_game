@@ -347,7 +347,7 @@ func _pull(dt: float) -> void:
 		return
 	pull_left -= dt
 	var pull_m := float(Kit.tv(c, "tongue_pull_m", Kit.f(c, "attacks.tongue_lash.pull.pull_m", 1.4)))
-	var f := pull_part.fighter
+	var f: Fighter = pull_part.fighter
 	var way := c.pos() - pull_part.global_position
 	way.y = 0.0
 	if f == null or way.length() <= 0.3:
