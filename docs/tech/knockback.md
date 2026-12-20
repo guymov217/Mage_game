@@ -804,8 +804,8 @@ the build is `scripts/spells/rune_trap.gd` (RuneTrap, one node per rune):
   shins and thighs; water: the feet first, so the column visibly lifts him from below), the rest on the body; a stagger's step is
   deferred to the end of the column so the step does not bend its direction.
 - **floor effects**: water leaves a puddle (`puddle_*` params: his grip x `puddle_friction` while a foot is in, soaked refreshed,
-  his parts wetted through Matter); earth leaves its spikes standing as real Breakables ("RuneSpike", a ring `spike_ring_k` x R,
-  never in the throw's sector or inside a body) for `spikes_stand`'s time, then they crumble. Both are on the floor, never on him
+  his parts wetted through Matter); earth leaves its spikes standing as real Breakables ("RuneSpike", at most `spikes` (3) of `spike_slots` round the
+  trigger foot at `spike_ring_m`, never past R + `spike_out_m`, never in the throw's sector or inside a body; fix round 8) for `spikes_stand`'s time, then they crumble. Both are on the floor, never on him
   (`"on": "floor"`). Burning, soaked and limp are read: soaked wets his parts, limp is the shins' own lost voxels.
 - **holds**: ice pins each shin where it stood for the root (1.5 s) and pulls his trunk back to where it stood (`rune.root_hip_k`), so a
   foe who keeps walking stays rooted (his feet stray 0.04 m, his trunk 0.02 m); then the crown shatters out low at the shins.
@@ -950,3 +950,43 @@ Still open, as before: the standing crown stands on the ring round the glyph and
 stands", cover), 5 s; air's 53 degree launch (a medium rune lifts his trunk 0.53 m in the film, 0.73 m in the gate's standing
 test) is DESIGN's number, Guy's call; no game path carves a rune (P3-2 not on main) and wizards have no jump or dash yet, so
 the warning-beat dodge test still teleports the stepper.
+
+### 11.x Fix round 8 (the feel critic's film and the verifier, 20 Dec)
+
+Rules:
+- **Charge pushes more, never less.** A rune's own push on a man it has just caught lands at its own tier (`Knockback.rune_push`
+  `fresh`: the juggling guard is for a man already down or flying before it burst, not for the burst's own blows, which had
+  knocked him down a frame earlier and capped a charged rune's push at a stagger). Gate (test_push_grows_with_size): every MVP
+  rune at sizes 0-2 x charge 1 / 1.5 / 2.5, tier and push non-decreasing with power (push within 0.15 m/s; the blades by their
+  twist), nothing severed, the legs working (>= 0.3) unless the size cracks bones (earth great).
+- **Leg damage capped**: the legs' blow impulse is `min(leg_J[size] x power, rune.leg_J_max)` (24 N s); the blades at most their
+  `rune_max_size` (medium) whatever the size or charge (voxels off at most 1.25 x medium's, a piece at most `blades.rune_piece_max`);
+  a rune's blow cracks no bone below its `vox.crack_size` (`bone_safe` hit key, Fighter.apply_hit).
+- **Each rune takes voxels its own way** (runes.json `vox`, through `Chunk.style`): fire chars (dark tint, small 2-voxel crumbs
+  falling slow), water and air sand-blast (1-4 voxel chips flung fast), earth craters (one wide heavy crater), telekinesis squeezes
+  (a crush radius scaled by the blow), ice shatters (pale rimed 2-voxel shards), blades slice (their own cut). Gate: every pair of
+  MVP runes differs in count, mean piece size or colour (`_vox_differ`; the old `_differ` no longer counts statuses).
+- **HitQueue** never merges a rune's own-push blow with another event (the merge had carried `own_push` off).
+- Magic numbers in rune_trap.gd (flicker weights, spike seeds, grow start) are named constants.
+
+Body and burst:
+- **Fire**: the column's updraft lifts him `updraft_m[size] x power` (0.14 / 0.28 / 0.42 m, held to 0.6; his legs let go as in
+  a jump), then the heat drives him back (`rune.react` recoil: 0.9 s at 1.1 m/s through his own legs, his free hand up). Medium:
+  rise 0.22 m, travel 0.81 m, stagger. The pillar wraps him: banded core / body / edge / dark tip, the tongues on the camera's
+  side thinned (`front_deg`, `front_k`) so he stays visible.
+- **Stone**: the spikes rise only round the trigger foot inside the glyph (above), in the floor's own slate (`rune.earth floor`).
+- **Ice**: shards are crystals (tapering to a white-rimmed point, leaning 24-48 deg), frost creeps up the rooted boots
+  (BodyOverlay "rime"), and he fights the root: his facing swings `struggle_deg` (28) either way through his own trunk while his
+  boots stay locked (34 deg peak to peak at medium, feet stray 0.06 m), his arms flailing.
+- **Razor**: the ring at the shin (rises to 0.38 m), closing from 1.1 to 0.7 m across over 0.3 s, spinning 2.5 rev/s, biting 0.35 s
+  with glints; a stagger twists him 3/4 of `twist_deg`; he limps on the spot (film: 0.6 s of walk-on).
+- **Thrown poses** (`rune.pose`): a knockdown or more slackens his arms and windmills them (thighs too in the air) for up to 0.9 s;
+  on landing his limbs settle one after another (legs, trunk, arms, head last). Air tumbles him backward (`tumble_dps` 300 / 480
+  at knockdown / fly x power up to 1.5: his trunk 167 deg from upright at a medium fly, feet over his head); telekinesis's throw
+  leaves his limbs trailing (`trail_k` 0.3 of the throw's speed moved from limbs to trunk, momentum kept).
+- **Contact**: a flash held 0.15 s at the trigger foot with a ripple running out over the floor (air's pale and unlit).
+- **Film**: captions say what the screen shows; a range clip opens the reel (the waiting rune from 4, 10 and 20 m).
+
+Still open: P3-2's cast-to-carve wiring (no game path carves a rune on this branch), payload runes, the chaos roll, and the 21
+non-MVP runes' own mechanics (data only).
+

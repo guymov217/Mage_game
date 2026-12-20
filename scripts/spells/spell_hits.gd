@@ -63,6 +63,11 @@ static func hit_dict(ev: HitEvent, part: VoxelPart, J := -1.0, face: Variant = n
 		h["chunk"] = float(ev.get_meta("depth_k"))   # (a surface blow: how deep it bites, x Fighter.apply_hit's own depth; ice's frost)
 	if ev.has_meta("wsz"):
 		h["wsz"] = float(ev.get_meta("wsz"))   # (how wide its point is, Fighter.apply_hit's weapon size: frost chips, not a spike)
+	for k in ["heavy", "crush"]:
+		if ev.has_meta(k):
+			h[k] = float(ev.get_meta(k))   # (a rune's own way of taking voxels: RuneTrap._vox_style, data/runes.json "vox")
+	if ev.has_meta("bone_safe"):
+		h["bone_safe"] = true   # (it bruises the bone and stops at it, never cracks it: a rune's blow, DESIGN rule 1)
 	if not ev.can_sever or not sever:
 		h["nosever"] = true   # (traps break but never sever; one spell severs at most one arm: Fighter.apply_hit)
 	return h
@@ -103,7 +108,11 @@ static func apply(ev: HitEvent, f: Fighter, part: VoxelPart, J := -1.0, face: Va
 	var res: Dictionary = {}
 	if float(h.impulse) > 0.0:
 		Knockback.on_hit(ev, f, part, float(h.impulse), h.point)   # (every hit pushes him: docs/tech/knockback.md; blasts: HitQueue.push_area)
+		# (how the voxels it takes fall: in pieces of at most piece_max, tinted by what did it, flung out: RuneTrap._vox_style)
+		Chunk.style = {"piece_max": int(ev.get_meta("piece_max", 0)), "tint": ev.get_meta("tint", Color(0, 0, 0, 0)), "fling_mps": float(ev.get_meta("fling_mps", 0.0))} \
+			if ev.has_meta("piece_max") or ev.has_meta("tint") or ev.has_meta("fling_mps") else {}
 		res = f.apply_hit(part, h)
+		Chunk.style = {}
 		if ev.radius_m > 0.0 and f.alive and (part == f.torso or part == f.head) and float(h.impulse) >= Tuning.f("spell.blast_shock_min_J"):
 			f.blast_shock(part, float(h.impulse))   # (the shock goes through the trunk and the skull: Throwables.blast)
 	var at: Vector3 = h.point

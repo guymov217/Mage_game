@@ -10064,7 +10064,7 @@ func apply_hit(part: VoxelPart, hit: Dictionary) -> Dictionary:
 		# A fist or a foot bruises, rocks and stuns a limb, it does not break its bone (a jab is felt, but
 		# an arm broke at the lightest touch: user) short of a giant's; nor does a soft weapon, a rubber
 		# chicken, a fish.
-		var bone_safe: bool = (bool(hit.get("unarmed", false)) and J < BONE_FIST_J * big) or (bool(hit.get("weapon", false)) and hardness < BONE_SOFT_H)
+		var bone_safe: bool = (bool(hit.get("unarmed", false)) and J < BONE_FIST_J * big) or (bool(hit.get("weapon", false)) and hardness < BONE_SOFT_H) or bool(hit.get("bone_safe", false))   # (Ordan: a rune's blow that may not crack a bone, DESIGN rule 1)
 		if not bone_safe and not detached and J > ((10.0 if cr else 16.0) - 9.0 * ck) * big and not part.fractured and part != torso and part != head and randf() < (J - ((8.0 if cr else 14.0) - 9.0 * ck) * big) * 0.06 * (1.0 + heavy) * (1.0 + 1.2 * ck) / (float(mods.toughness) * big):
 			# (The hard head makes the break worse, but out through the skin only a very hard
 			# blow goes, whatever struck it.)

@@ -30,6 +30,14 @@ for sc in SCHOOLS:
     clips.append({"school": sc, "a": a, "b": b, "sheet": sh, "m": m})
     print(sc, a, b, round((b - a) / FPS, 2), "s", sh, json.dumps(m))
 json.dump(clips, open(f"{d}/cuts.json", "w"), indent=1)
+# (fix round 8, the critic: the waiting rune far away was never shown) D/range.avi + range.log (RANGE_SHOW=1): opens the reel
+rng = None
+try:
+	rl = open(f"{d}/range.log").read()
+	rng = (int(re.findall(r"RANGE in frame (\d+)", rl)[0]), int(re.findall(r"RANGE out frame (\d+)", rl)[0]))
+	print("range", rng)
+except (OSError, IndexError):
+	pass
 
 # Each school: the take, then a slow-motion replay of its push (fix round 6, the critic's pacing: the waits trimmed in the
 # film, the saved time on the push). The replay runs from REPLAY_PRE before the push (the step; the release for the holds:
@@ -50,7 +58,14 @@ for k, c in enumerate(clips):
                   f"drawtext=fontfile={FONT}:textfile={tf}:x=w-tw-28:y=24:fontsize=h/30:fontcolor=white@0.85:box=1:boxcolor=black@0.4:boxborderw=8,"
                   f"format=yuv420p[r{k}]")
     labels.append(f"[v{k}][r{k}]")
-graph = ";".join(chains) + ";" + "".join(labels) + f"concat=n={2 * len(clips)}:v=1:a=0[v]"
+nseg = 2 * len(clips)
+if rng:
+	inputs += ["-i", f"{d}/range.avi"]
+	k = len(clips)
+	chains.append(f"[{k}:v]trim=start_frame={rng[0]}:end_frame={rng[1]},setpts=PTS-STARTPTS,fps={FPS},format=yuv420p[rg]")
+	labels.insert(0, "[rg]")
+	nseg += 1
+graph = ";".join(chains) + ";" + "".join(labels) + f"concat=n={nseg}:v=1:a=0[v]"
 subprocess.run(["ffmpeg", "-v", "error", "-y"] + inputs + ["-filter_complex", graph, "-map", "[v]", "-r", str(FPS), "-c:v", "libx264",
                 "-preset", "medium", "-crf", "20", "-pix_fmt", "yuv420p", "-movflags", "+faststart", out_mp4], check=True)
 

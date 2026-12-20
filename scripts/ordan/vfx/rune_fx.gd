@@ -209,6 +209,15 @@ static func _q4(u: float) -> float:
 
 
 ## A palette role of school `sc` (bible 2.3: every colour from the palette, never a literal): [layer, value_k, alpha].
+## The floor's own stone (rune.earth floor: [base, shades...] per surface), what earth's spikes are torn from; [] for none.
+static func floor_cols(surface: String) -> Array:
+	var F: Dictionary = (dict("rune.earth").get("floor", {}) as Dictionary)
+	var out := []
+	for h in (F.get(surface, []) as Array):
+		out.append(Color.html(String(h)))
+	return out
+
+
 static func pcol(sc: String, ref: Array, pal: VfxPalette = null) -> Color:
 	if pal == null:
 		pal = VfxPalette.get_default()
@@ -1256,6 +1265,15 @@ static func _fire_d(p: Dictionary, S: Dictionary, pal: VfxPalette) -> Dictionary
 	var cols := []
 	for l: String in F.band_layers:
 		cols.append(pal.color("fire", l))
+	if on_body:
+		# (fix round 8, the critic: a flat single-tone slab before him. Wrapped round him: a hot white-yellow core low, orange
+		# up the robe, red edges, dark red tips (body.band_layers; "tip" is the edge darkened by body.tip_dark_k), and on the
+		# eye's side (S.eye_ang, body.front_deg wide) the tongues only lick the hem (body.front_k): his body stays in sight)
+		bands = B.bands
+		e = B.e
+		cols = []
+		for l: String in B.band_layers:
+			cols.append(pal.color("fire", "edge").darkened(float(B.tip_dark_k)) if l == "tip" else pal.color("fire", l))
 	var rk: Array = F.ring_k
 	var iv: Array = F.inner_r_var
 	var ov: Array = F.outer_r_var
@@ -1271,6 +1289,8 @@ static func _fire_d(p: Dictionary, S: Dictionary, pal: VfxPalette) -> Dictionary
 			rad = float(B.hem_r_m) * (float(B.inner_k) if inner else 1.0)
 		var hk: Array = F.inner_h_k if inner else F.h_k
 		var hgt := H * lerpf(float(hk[0]), float(hk[1]), _h(i, step, sd + 5)) * up
+		if on_body and not inner and absf(wrapf(ang - float(S.get("eye_ang", 0.0)), -PI, PI)) < deg_to_rad(float(B.front_deg)) * 0.5:
+			hgt *= float(B.front_k)
 		var rows := int(hgt / L)
 		var now := int(floorf(float(rows) * (1.0 - sink)))
 		var base := Vector3(cos(ang) * rad, 0.0, sin(ang) * rad)
@@ -1490,6 +1510,13 @@ static func _earth_d(p: Dictionary, S: Dictionary, pal: VfxPalette) -> Dictionar
 	for ref: Array in E.albedo:
 		shades.append(pcol("earth", ref, pal))
 	var base_c := pcol("earth", E.base, pal)
+	var fl := floor_cols(String(p.get("floor", "")))
+	if not fl.is_empty():
+		# (fix round 8, the critic: sandy blocks on a slate floor read as wooden toys: the spikes are the floor's own stone torn up)
+		base_c = fl[0]
+		shades = fl.slice(1)
+	var on_body := bool(p.get("on_body", false))
+	var goff: Vector2 = p.get("glyph_off", Vector2.ZERO)   # (the glyph's centre from the burst's, in its frame: RuneTrap._trip)
 	var seam := pal.color("earth", "core")
 	var hv := float(E.h_var)
 	var top_max := int(ceil(float(rows_r[1]) * (1.0 + hv)))
@@ -1501,6 +1528,12 @@ static func _earth_d(p: Dictionary, S: Dictionary, pal: VfxPalette) -> Dictionar
 		var ang := TAU * (float(s) + 0.5 * _h(s, 1, sd)) / float(maxi(n - 1, 1))
 		var rk: Array = E.ring_k
 		var rad := R * (float(rk[0]) * float(E.centre_r_k) if centre else lerpf(float(rk[0]), float(rk[1]), _h(s, 2, sd)))
+		if on_body:
+			# (round his feet, in metres, inside the glyph: never further out than its rim plus out_m; fix round 8)
+			var bm: Array = E.body_ring_m
+			rad = float(bm[0]) * float(E.centre_r_k) if centre else lerpf(float(bm[0]), float(bm[1]), _h(s, 2, sd))
+			if Vector2(cos(ang) * rad - goff.x, sin(ang) * rad - goff.y).length() > R + float(E.out_m):
+				continue
 		var rows0 := float(rows_r[1]) if centre else lerpf(float(rows_r[0]), float(rows_r[1]), _h(s, 3, sd))
 		var rows := maxi(2, int(round(rows0 * (1.0 + hv * (2.0 * _h(s, 9, sd) - 1.0)))))
 		var ld: Array = E.lean_deg
@@ -1523,6 +1556,8 @@ static func _earth_d(p: Dictionary, S: Dictionary, pal: VfxPalette) -> Dictionar
 					var off := Vector3((float(bx) - float(w - 1) * 0.5) * L, 0.0, (float(bz) - float(w - 1) * 0.5) * L)
 					var hh := _h(s * 64 + j, bx * 4 + bz, sd)
 					var sz := L * float(E.block_fill) * (1.0 - float(E.jitter) * hh)
+					if w == 1:
+						sz *= lerpf(1.0, float(E.tip_k), clampf((hf - float(wa[1])) / maxf(1.0 - float(wa[1]), 0.001), 0.0, 1.0))   # (a point, not a flat tower)
 					var c: Color = base_c if j == 0 else shades[int(hh * (float(shades.size()) - 0.001))]
 					if top_row and j > 0:
 						c = Color(minf(c.r * float(E.top_k), 1.0), minf(c.g * float(E.top_k), 1.0), minf(c.b * float(E.top_k), 1.0))
@@ -1656,9 +1691,12 @@ static func _ice_d(p: Dictionary, S: Dictionary, pal: VfxPalette) -> Dictionary:
 			for bx in w:
 				for bz in w:
 					var off := side * (float(bx) - float(w - 1) * 0.5) * L * rk_ + out * (float(bz) - float(w - 1) * 0.5) * L * rk_
-					var ridge := w == 2 and bx == bz
+					# (a crystal, not a column: narrowing to its point, its upper part the white rim)
+					var rim := hf >= float(I.tip_rim_at)
+					var ridge := (w == 2 and bx == bz) or rim
 					var c := edge if ridge else (light_c if bz == 0 else (mid if bx == 0 else dark))
-					solid.append(_cube(c0 + off + shift, L * rk_ * keep, c, float(I.e_edge) if ridge else (float(ef[0]) if bz == 0 else float(ef[1])), 0.0 if ridge else 1.0, 0.6))
+					var sz := L * rk_ * keep * (1.0 - float(I.shard_taper) * hf if w == 1 else 1.0)
+					solid.append(_cube(c0 + off + shift, sz, c, float(I.e_edge) if ridge else (float(ef[0]) if bz == 0 else float(ef[1])), 0.0 if ridge else 1.0, 0.6))
 			if shf >= 0.0 and shf < float(I.glint_break) and j % 3 == 1:
 				solid.append(_cube(c0 + shift + out * L * rk_ * 0.6, M * float(gm[0]), glint, float(I.e_glint), 0.0))
 			if j == rows - 1 and shf <= 0.0:

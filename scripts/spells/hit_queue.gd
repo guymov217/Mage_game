@@ -47,8 +47,11 @@ func push(ev: HitEvent, f: Fighter, part: VoxelPart, J := -1.0, face: Variant = 
 	var at: Vector3 = face if face is Vector3 else ev.point
 	var d := at.distance_to(ev.point) if ev.radius_m > 0.0 else 0.0
 	var pj := j if ev.radius_m <= 0.0 else 0.0   # (a blast pushes all of him in push_area: only point events push in on_hit)
+	# (a rune's blow (Knockback.own_push: its push is the rune's own) never merges with another blow: merged, either the other
+	# spell's push was lost under the rune's event, or the rune's push rode on the other's and the rune pushed again)
+	var own := Knockback.own_push.has(ev.get_instance_id())
 	for e: Dictionary in _q:
-		if e.part == part and e.f == f:
+		if e.part == part and e.f == f and not own and not Knockback.own_push.has((e.ev as HitEvent).get_instance_id()):
 			e.J = sqrt(float(e.J) * float(e.J) + j * j)
 			e.pJ = sqrt(float(e.pJ) * float(e.pJ) + pj * pj)
 			if d < float(e.d):

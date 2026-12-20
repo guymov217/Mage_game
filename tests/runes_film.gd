@@ -16,13 +16,13 @@ extends "res://tests/vfx_rune.gd"
 
 const FILM := ["fire", "water", "earth", "air", "ice", "telekinesis", "blades"]
 const WHAT := {
-	"fire": "a pillar of fire climbs the robe: a small upward shove, and he burns",
+	"fire": "a pillar of fire wraps him: its updraft lifts his robe and heels, the heat drives him back, hand up before his face, and he burns",
 	"water": "a geyser lifts him on its column and drops him soaked",
 	"earth": "a crown of stone spikes heaves him up and away",
-	"air": "an open gust launches him up and out, higher than any other rune",
-	"ice": "frost roots his boots for 1.5 s, then the crown shatters outward",
-	"telekinesis": "a hidden hand hangs him by one ankle, then throws him where the caster aimed: on past the glyph, never back out of it like the gust",
-	"blades": "a spinning ring of blades bites the shins and twists him on the spot: a limp, never a cut-off",
+	"air": "an open gust launches him up and out tumbling backward, higher than any other rune",
+	"ice": "frost roots his boots for 1.5 s: he twists and flails against it, then the crown shatters outward",
+	"telekinesis": "a hidden hand grips his legs and lifts him off the floor, holds him, then throws him where the caster aimed, limbs trailing",
+	"blades": "a ring of blades closes on his shins and twists him on the spot; then he limps: never a cut-off",
 }
 const SHEET_S := [0.0, 0.15, 0.35, 0.6, 0.9, 1.25, 1.65, 2.0]
 const AFTER_S := 2.2          # the clip runs on this long after the step (after the release for ice and telekinesis: 1.2):
@@ -34,6 +34,7 @@ var film := {}                # data/vfx_rune.json rune.lab film: the side camer
 var lamps: Array[OmniLight3D] = []
 var fm := {}                  # this clip: {trip_pf, burst_pf, release_pf, com, vcom, shinv, yaw, sheet_i, legs0, down}
 var ranged := OS.get_environment("GLYPH_RANGE") != ""   # (the waiting glyph's rendered range check: film.range)
+var showing := OS.get_environment("RANGE_SHOW") != ""   # (the film's own range clip: film.range_show, the waiting rune from far away)
 var range_pose := Transform3D()
 var range_on := false
 
@@ -166,11 +167,44 @@ func _walk() -> void:
 		# (walked on after the burst: the cut leg's limp, DESIGN's blades rune)
 		var s_ := float(Engine.get_physics_frames() - int(fm.burst_pf)) / PHYS_HZ
 		go = s_ >= float(on.after_s) and s_ < float(on.after_s) + float(on.for_s)
+	if go and showing and not bool(fm.get("range_done", false)):
+		dummy.move_world = Vector3.ZERO
+		_range_show()
+		return
 	if go and ranged and not bool(fm.get("range_done", false)):
 		dummy.move_world = Vector3.ZERO
 		_range_step()
 		return
 	dummy.move_world = (Vector3(0.0, 0.0, 1.0) * float(_rl.walk)) if go else Vector3.ZERO
+
+
+## The film's range clip (fix round 8, the critic: "faint past 8 m, never hidden" was never shown): the waiting rune seen from a
+## man's eye at each of film.range_show.dist_m, held hold_s each, captioned with the distance. Prints RANGE in/out frames.
+func _range_show() -> void:
+	var rg: Dictionary = film.range_show
+	var dist: Array = rg.dist_m
+	var i := int(fm.get("range_i", 0))
+	var n := int(fm.get("range_n", 0))
+	if i == 0 and n == 0:
+		print("RANGE in frame %d" % _frames)
+	if n == 0:
+		fm.range_pf = Engine.get_physics_frames()
+	if i >= dist.size():
+		fm.range_done = true
+		range_on = false
+		print("RANGE out frame %d" % _frames)
+		return
+	var o := trap.global_position
+	var way := Vector3(float(rg.side_k), 0.0, 1.0).normalized()
+	var eye := o + way * float(dist[i]) + Vector3.UP * float(rg.eye_m)
+	range_pose = Transform3D(Basis.looking_at(o + Vector3.UP * float(rg.look_up_m) - eye, Vector3.UP), eye)
+	range_on = true
+	_cap_name.text = "A waiting rune, %.0f m away" % float(dist[i])
+	_cap_sub.text = String(rg.sub)
+	fm.range_n = n + 1
+	if Engine.get_physics_frames() - int(fm.range_pf) >= int(round(float(rg.hold_s) * PHYS_HZ)):
+		fm.range_i = i + 1
+		fm.range_n = 0
 
 
 ## The waiting glyph's range check, one render frame at a time: pose at the next distance, let it settle, read the frame.
@@ -281,7 +315,7 @@ func _process(dt: float) -> void:
 func _over() -> bool:
 	if not bool(ms.played) or trap == null:
 		return false
-	if ranged:
+	if ranged or showing:
 		return bool(fm.get("range_done", false))
 	if int(fm.trip_pf) < 0:
 		return Engine.get_physics_frames() - int(fm.play_pf) > int(PHYS_HZ * 12.0)

@@ -495,7 +495,9 @@ static func _push(k: Knockback, f: Fighter, P: float, way: Vector3, centre: Vect
 ## (a push spread over push_s: the plan is made once, with frac 0, then applied tick by tick with rune_push_part).
 ## Returns the plan {P, dv, tier, v, zone, share, splay, centre, school}: tier effects (fall, reel, followed flight) are
 ## done here, once, as _push does them; the no-juggling guard holds it to a stagger.
-static func rune_push(f: Fighter, P: float, way: Vector3, lift: float, zone: Array, share: float, vy_cap: float, school: String, frac := 1.0, splay := 0.0, centre := Vector3.ZERO, reel_way := Vector3.ZERO) -> Dictionary:
+## `fresh`: he was not guarded when this rune burst (RuneTrap._strike): the guard its own blows raised (a blow that felled him,
+## the burst's own knockdown) never holds the rune's own push under its tier (DESIGN rule 7: a charged rune pushes more).
+static func rune_push(f: Fighter, P: float, way: Vector3, lift: float, zone: Array, share: float, vy_cap: float, school: String, frac := 1.0, splay := 0.0, centre := Vector3.ZERO, reel_way := Vector3.ZERO, fresh := false) -> Dictionary:
 	var k := current if current != null and is_instance_valid(current) else null
 	var M := body_mass(f)
 	if M <= 0.0 or f.torso == null or not is_instance_valid(f.torso):
@@ -506,7 +508,7 @@ static func rune_push(f: Fighter, P: float, way: Vector3, lift: float, zone: Arr
 	var tier := tier_of(dv)
 	dv = KnockbackModel.tier_cap(dv, tier)
 	var fid := f.get_instance_id()
-	if tier > STAGGER and guarded(f):
+	if tier > STAGGER and not fresh and guarded(f):
 		tier = STAGGER
 		dv = minf(dv, KnockbackModel.tier_cap(float(Tuning.arr("knockback.tier_dv")[1]) * Tuning.f("knockback.tier_edge_k"), STAGGER))
 	if f.alive:

@@ -307,6 +307,7 @@ func _physics_process(dt: float) -> void:
 	else:
 		_held_yaw = NAN
 	f.yaw = conduct.body_yaw(face_yaw, dt) if conduct != null else face_yaw
+	f.yaw += RuneTrap.struggle_yaw(f)   # (frost's root: he twists on his frozen boots, fighting it; rune ice params.struggle_deg)
 	var ws := wand_side()
 	# A left-hander's wand is his main weapon: Fighter's main side is his left (its marks, and the mirrored grip of a blade
 	# held from the left; with the right hand's grip the left wand sagged and shook on its way to the point).
@@ -334,7 +335,11 @@ func drive_input() -> Dictionary:
 		inp[free] = {"x": float(cm[0]) * (-1.0 if wand_side() == "L" else 1.0), "y": float(cm[1]), "tuck": 0.0}
 	if react.has("kneel"):
 		inp["kneel"] = true
-	var local := Quaternion(Vector3.UP, f.yaw).inverse() * move_world
+	var walk := move_world
+	if react.has("recoil"):
+		# (fire's heat: he backs out of the pillar through his own legs, rune.react recoil_mps, whatever he was told)
+		walk = RuneTrap.reaction_way(f, "recoil") * float(Tuning.value("rune.react").recoil_mps)
+	var local := Quaternion(Vector3.UP, f.yaw).inverse() * walk
 	inp.mx = local.x
 	inp.mz = local.z
 	# What a rune's control takes from him (data/runes.json statuses: takes): ice's root takes his step and his dodge.
