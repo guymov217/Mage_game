@@ -113,6 +113,7 @@ func _play(m: Dictionary) -> void:
 				return
 			ms.played = true
 			ms["solid0"] = solid.pieces.size() + solid.spent.size()
+			ms["struck0"] = _pieces_struck()
 			ms["stats0"] = solid.stats.duplicate()
 			ms["v0"] = _vcom(dummy.f.parts)
 			ms["c0"] = _com(dummy.f)
@@ -194,11 +195,8 @@ func _end_moment() -> void:
 		"cut":
 			row.merge({"blows": int(_cut.get("blows", 0)), "off_at_blow": int(_cut.get("off", -1)), "stages": _cut.get("stages", [])}, true)
 		"stone":
-			var n := 0
-			var hit := 0
-			for q: SolidPieces.Piece in solid.pieces + solid.spent:
-				n += 1
-				hit += int(q.hits > 0)
+			var n := solid.pieces.size() + solid.spent.size()
+			var hit := _pieces_struck() - int(ms.get("struck0", 0))   # (this beat's pieces only: the earlier beats' stay in the lists)
 			var c1 := _com(f) if f != null else Vector3.ZERO
 			var sd := {}
 			for k in solid.stats:
@@ -368,6 +366,14 @@ static func grammar_momentum(school: String, size: int, charge: float) -> float:
 	var matter := Tuning.f("spell.missile_mass_kg") * (Tuning.f("spell.mass_floor") + float(el.get("mass", 0.0))) * float(Tuning.arr("spell.size_mass")[size])
 	return matter * float(Tuning.arr("spell.bolt_speed_mps")[1]) * charge * Tuning.f("casting.standing_power")
 
+## How many spell pieces so far have struck something.
+func _pieces_struck() -> int:
+	var hit := 0
+	for q: SolidPieces.Piece in solid.pieces + solid.spent:
+		hit += int(q.hits > 0)
+	return hit
+
+
 func _alive(f: Fighter) -> int:
 	var n := 0
 	for q in f.parts:
@@ -409,9 +415,9 @@ func _creature_ready() -> void:
 	layer.layer = 50
 	add_child(layer)
 	var box := VBoxContainer.new()
-	box.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
-	box.offset_top = -150
-	box.offset_bottom = -30
+	box.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)   # (the top middle: the trial's own lines own the bottom)
+	box.offset_top = 92
+	box.offset_bottom = 200
 	layer.add_child(box)
 	_clabel = Label.new()
 	_csub = Label.new()

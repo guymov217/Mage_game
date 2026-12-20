@@ -227,15 +227,21 @@ func _structure() -> void:
 ## The trial lane is open (CreatureDirector.open): the fountain's basin, pedestal and bowl are the structure's "fountain"
 ## blocks (maps/alive), so leaving out _fountain() no longer clears them. Its blocks go before the fight, quietly: nothing
 ## rests on them, they are hidden in the batch and their Breakables are freed (no pieces, no sound, no events but "lost").
+## All of them are gone before any is lost: a basin lost first would make the pedestal and bowl on it creak (dust, and the
+## groan's ChunkSound added to the root while the scene is still being set up: an error on a drawn trial).
 func _clear_fountain() -> void:
+	var ids := []
+	var bs := []
 	for n in (asset.get("by_tag", {}) as Dictionary).get("fountain", []):
-		var id := int(n)
-		var b: Breakable = structure.blocks[id]
+		ids.append(int(n))
+		bs.append(structure.blocks[int(n)])
+		structure.gone(int(n))
+	for id: int in ids:
 		structure.lost(id, Structure.CAUSE_AWAY)
-		structure.gone(id)
+	for b: Variant in bs:
 		if b != null and is_instance_valid(b):
 			Breakable.all.erase(b)
-			b.free()
+			(b as Node).free()
 
 
 ## Every element's pieces read now on a headless peer (the host: the rubble is cover for every peer), so the first blow on
