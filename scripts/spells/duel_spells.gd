@@ -14,21 +14,24 @@ extends Node
 ##          vfx/rune-sigils', the mechanics combat/runes').
 ##   Raise, Imbue, Mark, Tether, Orbit: SpellPresenter.form_hooks (TODO(new-forms VFX work)).
 ## Attached by the duel's entry points (main.gd, AcademySession), never by Courtyard.open itself: the trials have their own
-## executor (CreatureSpells), and the gate's courtyard tests cast nothing through it unless they attach it.
+## executor (CreatureSpells), and the gate's courtyard tests cast nothing through it unless they attach it. The stage is
+## any duel stage that lists its `wizards` (the Courtyard; a probe's stage, tests/spell_look_wired_film.gd); its `casting`
+## (a Caster), when it has one, is connected.
 
 static var current: DuelSpells
 
-var court: Courtyard
+var court: Node3D                    # the duel stage: its `wizards` (Wizard), its `casting` (Caster) if any
 var casts := 0                       # casts executed (tests)
 
 
-static func attach(c: Courtyard) -> DuelSpells:
+static func attach(c: Node3D) -> DuelSpells:
 	var x := DuelSpells.new()
 	x.name = "DuelSpells"
 	x.court = c
 	c.add_child(x)
-	if c.casting != null and not c.casting.cast.is_connected(x.execute):
-		c.casting.cast.connect(x.execute)
+	var cs: Variant = c.get("casting")
+	if cs is Caster and not (cs as Caster).cast.is_connected(x.execute):
+		(cs as Caster).cast.connect(x.execute)
 	return x
 
 
@@ -46,7 +49,7 @@ func foes_of(w: Wizard) -> Array:
 	var out := []
 	if court == null:
 		return out
-	for o: Wizard in court.wizards:
+	for o: Wizard in (court.get("wizards") as Array):
 		if o != w and is_instance_valid(o) and o.f != null and is_instance_valid(o.f) and o.f.torso != null:
 			out.append(o.f)
 	return out

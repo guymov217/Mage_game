@@ -98,3 +98,26 @@ sees today.
 3. FX for Raise, Imbue, Mark, Tether, Orbit (items 1-2) and the blades language (item 4).
 4. The lab's weakest: telekinesis/air/earth nova, earth beam, water wall/burst, earth/air burst, water geyser.
 5. The cross-form defects (puffs, rings, thin lines) and the bible text.
+
+## 6. Step 1 done: the toolkit is wired into play (20 Dec)
+
+One presentation path, scripts/ordan/vfx/spell_presenter.gd (SpellPresenter): every executor asks it for the form's look
+and the scene's VfxDirector plays it, with the director's budgets (light pool, decal pool, ClutterGovernor).
+
+| Executor | Mode | What plays |
+| --- | --- | --- |
+| The trials (scripts/creatures/creature_spells.gd) | draw-only: the executor owns the blow and the contact (creatures are traced cell by cell) | Bolt: SpellFx riding the live shot (`ride`), `strike()` at the sweep's contact (body, cover, floor, pool), `graze()` on a bounce, `spent()` out of range. Burst: BurstFx's cone, its strikes where the cone really landed. Beam: BeamFx on the executor's own sweep. Wall: WallFx curtains (fire, water, air, telekinesis); earth and ice stay the executor's Breakable panels. Nova: NovaFx's wave, then the school's aura while the field pulses. Rune: RuneFx, tripped by the field. Backfire: SpellFx's backfire at the wand. |
+| The duel (scripts/spells/duel_spells.gd, attached by main.gd and AcademySession) | physical: the effect IS the spell (docs/tech/spell_physics.md) | Bolt: SpellFx's live SolidPieces / EnergyBody piece. Burst and Nova: area blows through HitQueue (Knockback throws from the centre). Beam: SpellPhysics.beam_contact / beam_window. Wall: WallFx media and Breakables. Rune: RuneTrap carves the mechanic, RuneFx is its look. |
+
+Removed from play: `_missile_art` (the lit cube with sticks), `_sigil` (the ring with ticks), the 7-spark burst flash, the
+two-box beam, the glass-stick fence. Still in play and owned elsewhere: RuneTrap's lit glyph over the RuneFx (the
+visible-at-every-range mark until vfx/rune-sigils' carved sigil replaces it), creature behaviour flashes (beasts/bestiary).
+
+Schools with no look of their own are drawn as the nearest launch school's matter (data/vfx.json vfx.play.stand_in): the
+blades as ice shards until the blades language lands (TODO(blades group)), every academy school by its physics class.
+Forms with no FX (Raise, Imbue, Mark, Tether, Orbit) go through `SpellPresenter.form_hooks[form]` (TODO(new-forms VFX
+work)); until then Imbue wears the school's aura (NovaFx aura) and Raise is its Breakable pillar.
+
+Gate: tests/test_spell_look_wired.gd (every school x form drawn in the trials and in the duel plays its form's FX and
+frees it; the bolt's impact at the contact with one blow; the hooks; determinism). Film: tests/spell_look_wired_film.gd
+(the lab stage, both views, every cast through DuelSpells).
