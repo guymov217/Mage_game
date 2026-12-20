@@ -47,22 +47,32 @@
    "impl": true
   },
   "palette": {
-   "paper": "#d6c8a4",
+   "paper": "#c9b98e",
    "paper_shade": "#b9ae94",
    "print": "#7d7262",
    "crease": "#9d927a",
-   "torn_edge": "#dccfae",
+   "torn_edge": "#d2c094",
    "soot": "#2a2420",
    "ash": "#6d6658",
    "wet": "#a89d84",
    "knot_ink": "#1a1d33",
-   "knot_lines": "#ead9a0"
+   "knot_lines": "#b5475a"
   },
   "palette_override": {
-   "paper": "#d6c8a4",
-   "torn_edge": "#dccfae"
+   "paper": "#c9b98e",
+   "torn_edge": "#d2c094",
+   "status": "proposed, not applied in data/creatures/folding.json (the chapter-1 owner applies it); test_foldling_live_palette reports it as EXPECTED-FAIL until then"
   },
-  "palette_note": "PROPOSED CHANGE to data/creatures/folding.json (not edited here; the chapter-1 owner applies it): paper #ddd3bb is 8.1 Delta E from the Ward #f3ead2 and the torn edge #efe8d6 only 3.2 - a foldling next to a Ward reads as part of it; paper -> #d6c8a4 (13.9), torn edge -> #dccfae (10.8). Chroma stays under DESIGN's 25"
+  "palette_note": "PROPOSED CHANGE to data/creatures/folding.json (not edited here; the chapter-1 owner applies it): paper #ddd3bb is 8.1 Delta E from the Ward #f3ead2 and the torn edge #efe8d6 only 3.2 - a foldling next to a Ward reads as part of it; paper -> #c9b98e (20.6), torn edge -> #d2c094 (18.8), both over 15. The knot lines move from gold #ead9a0 (the ink stroke's colour) to seal red #b5475a, the creature's own accent.",
+  "accent": {
+   "colour": "#b5475a",
+   "where": "the printed knot rune and the crease tell (seal red, the stamp of the exercise book)",
+   "min_de76_to_other_accents": {
+    "value": 15.0,
+    "doc": "הבסטיארי הקסום: קיפולית: התכנון המפורט (docs/bestiary/ch1to4_shared.md section 6)",
+    "impl": true
+   }
+  }
  },
  "body": {
   "mass_kg": {
@@ -186,11 +196,11 @@
  "knock": {
   "tier_dv": {
    "value": [
-    1.5,
-    3.0,
+    1.0,
+    2.5,
     5.0
    ],
-   "doc": "הבסטיארי הקסום: קיפולית: התכנון המפורט (docs/bestiary/foldling.md section 3)",
+   "doc": "הבסטיארי הקסום: קיפולית: התכנון המפורט (docs/bestiary/foldling.md section 11): rock < a <= stagger < b <= knockdown < c <= fly (shared 1)",
    "impl": true
   },
   "down_s": {
@@ -207,7 +217,430 @@
    "doc": "הבסטיארי הקסום: קיפולית: התכנון המפורט (docs/bestiary/foldling.md section 3): crane, frog, box (a box has no 'up')",
    "impl": true
   },
-  "note": "1.8 kg of paper is pushed far (air x3 by DESIGN); knockdown: a crane tumbles out of the air, a frog flips on its back, a box simply tumbles; fly: thrown as a light body"
+  "note": "1.8 kg of paper takes 3.5% of a Bolt (it tears through); air pushes it 3x (DESIGN); knockdown: a crane tumbles out of the air, a frog flips on its back, a box simply tumbles; fly: thrown as a light body, crumpled at 6 m/s into a wall",
+  "take_k": {
+   "value": 0.035,
+   "doc": "הבסטיארי הקסום: קיפולית: התכנון המפורט (docs/bestiary/foldling.md section 11): paper: a Bolt tears through the plies and goes on; the page takes 3.5% of the push (a whole-page stop would throw 1.8 kg at the cap)",
+   "impl": true
+  },
+  "impact_mps": {
+   "value": 6.0,
+   "doc": "הבסטיארי הקסום: קיפולית: התכנון המפורט (docs/bestiary/foldling.md section 11): crumples: at 6 m/s or more into a wall it crumples into a paper ball for 3 s (never a kill by itself)",
+   "impl": true
+  },
+  "designed_impact": [
+   "air"
+  ],
+  "calib_mass_kg": {
+   "value": 1.8,
+   "doc": "הבסטיארי הקסום: קיפולית: התכנון המפורט (docs/bestiary/foldling.md section 11): the body the calibration table is for",
+   "impl": true
+  },
+  "push_mult": {
+   "air": {
+    "value": 3.0,
+    "doc": "הבסטיארי הקסום: קיפולית: התכנון המפורט (docs/bestiary/foldling.md section 11): DESIGN push_mult on this body",
+    "impl": true
+   }
+  },
+  "targets": {
+   "small_fire": "rock",
+   "medium_fire": "stagger",
+   "medium_any_below_impact": true,
+   "medium_never_fly": true
+  },
+  "calibration": [
+   {
+    "spell": "small fire bolt",
+    "school": "fire",
+    "size": "small",
+    "J_Ns": {
+     "value": 12.6,
+     "doc": "הבסטיארי הקסום: קיפולית: התכנון המפורט (docs/bestiary/foldling.md section 11)",
+     "impl": true
+    },
+    "school_k": {
+     "value": 1.15,
+     "doc": "הבסטיארי הקסום: קיפולית: התכנון המפורט (docs/bestiary/foldling.md section 11)",
+     "impl": true
+    },
+    "push_mult": {
+     "value": 1.0,
+     "doc": "הבסטיארי הקסום: קיפולית: התכנון המפורט (docs/bestiary/foldling.md section 11)",
+     "impl": true
+    },
+    "dv_mps": {
+     "value": 0.56,
+     "doc": "הבסטיארי הקסום: קיפולית: התכנון המפורט (docs/bestiary/foldling.md section 11)",
+     "impl": true
+    },
+    "tier": "rock"
+   },
+   {
+    "spell": "medium fire bolt",
+    "school": "fire",
+    "size": "medium",
+    "J_Ns": {
+     "value": 31.0,
+     "doc": "הבסטיארי הקסום: קיפולית: התכנון המפורט (docs/bestiary/foldling.md section 11)",
+     "impl": true
+    },
+    "school_k": {
+     "value": 1.15,
+     "doc": "הבסטיארי הקסום: קיפולית: התכנון המפורט (docs/bestiary/foldling.md section 11)",
+     "impl": true
+    },
+    "push_mult": {
+     "value": 1.0,
+     "doc": "הבסטיארי הקסום: קיפולית: התכנון המפורט (docs/bestiary/foldling.md section 11)",
+     "impl": true
+    },
+    "dv_mps": {
+     "value": 1.39,
+     "doc": "הבסטיארי הקסום: קיפולית: התכנון המפורט (docs/bestiary/foldling.md section 11)",
+     "impl": true
+    },
+    "tier": "stagger"
+   },
+   {
+    "spell": "great fire bolt",
+    "school": "fire",
+    "size": "great",
+    "J_Ns": {
+     "value": 138.0,
+     "doc": "הבסטיארי הקסום: קיפולית: התכנון המפורט (docs/bestiary/foldling.md section 11)",
+     "impl": true
+    },
+    "school_k": {
+     "value": 1.15,
+     "doc": "הבסטיארי הקסום: קיפולית: התכנון המפורט (docs/bestiary/foldling.md section 11)",
+     "impl": true
+    },
+    "push_mult": {
+     "value": 1.0,
+     "doc": "הבסטיארי הקסום: קיפולית: התכנון המפורט (docs/bestiary/foldling.md section 11)",
+     "impl": true
+    },
+    "dv_mps": {
+     "value": 5.74,
+     "doc": "הבסטיארי הקסום: קיפולית: התכנון המפורט (docs/bestiary/foldling.md section 11)",
+     "impl": true
+    },
+    "tier": "fly"
+   },
+   {
+    "spell": "small water bolt",
+    "school": "water",
+    "size": "small",
+    "J_Ns": {
+     "value": 25.2,
+     "doc": "הבסטיארי הקסום: קיפולית: התכנון המפורט (docs/bestiary/foldling.md section 11)",
+     "impl": true
+    },
+    "school_k": {
+     "value": 1.75,
+     "doc": "הבסטיארי הקסום: קיפולית: התכנון המפורט (docs/bestiary/foldling.md section 11)",
+     "impl": true
+    },
+    "push_mult": {
+     "value": 1.0,
+     "doc": "הבסטיארי הקסום: קיפולית: התכנון המפורט (docs/bestiary/foldling.md section 11)",
+     "impl": true
+    },
+    "dv_mps": {
+     "value": 1.72,
+     "doc": "הבסטיארי הקסום: קיפולית: התכנון המפורט (docs/bestiary/foldling.md section 11)",
+     "impl": true
+    },
+    "tier": "stagger"
+   },
+   {
+    "spell": "medium water bolt",
+    "school": "water",
+    "size": "medium",
+    "J_Ns": {
+     "value": 62.1,
+     "doc": "הבסטיארי הקסום: קיפולית: התכנון המפורט (docs/bestiary/foldling.md section 11)",
+     "impl": true
+    },
+    "school_k": {
+     "value": 1.75,
+     "doc": "הבסטיארי הקסום: קיפולית: התכנון המפורט (docs/bestiary/foldling.md section 11)",
+     "impl": true
+    },
+    "push_mult": {
+     "value": 1.0,
+     "doc": "הבסטיארי הקסום: קיפולית: התכנון המפורט (docs/bestiary/foldling.md section 11)",
+     "impl": true
+    },
+    "dv_mps": {
+     "value": 4.23,
+     "doc": "הבסטיארי הקסום: קיפולית: התכנון המפורט (docs/bestiary/foldling.md section 11)",
+     "impl": true
+    },
+    "tier": "knockdown"
+   },
+   {
+    "spell": "great water bolt",
+    "school": "water",
+    "size": "great",
+    "J_Ns": {
+     "value": 276.4,
+     "doc": "הבסטיארי הקסום: קיפולית: התכנון המפורט (docs/bestiary/foldling.md section 11)",
+     "impl": true
+    },
+    "school_k": {
+     "value": 1.75,
+     "doc": "הבסטיארי הקסום: קיפולית: התכנון המפורט (docs/bestiary/foldling.md section 11)",
+     "impl": true
+    },
+    "push_mult": {
+     "value": 1.0,
+     "doc": "הבסטיארי הקסום: קיפולית: התכנון המפורט (docs/bestiary/foldling.md section 11)",
+     "impl": true
+    },
+    "dv_mps": {
+     "value": 7.0,
+     "doc": "הבסטיארי הקסום: קיפולית: התכנון המפורט (docs/bestiary/foldling.md section 11)",
+     "impl": true
+    },
+    "tier": "fly"
+   },
+   {
+    "spell": "small earth bolt",
+    "school": "earth",
+    "size": "small",
+    "J_Ns": {
+     "value": 35.3,
+     "doc": "הבסטיארי הקסום: קיפולית: התכנון המפורט (docs/bestiary/foldling.md section 11)",
+     "impl": true
+    },
+    "school_k": {
+     "value": 1.45,
+     "doc": "הבסטיארי הקסום: קיפולית: התכנון המפורט (docs/bestiary/foldling.md section 11)",
+     "impl": true
+    },
+    "push_mult": {
+     "value": 1.0,
+     "doc": "הבסטיארי הקסום: קיפולית: התכנון המפורט (docs/bestiary/foldling.md section 11)",
+     "impl": true
+    },
+    "dv_mps": {
+     "value": 1.99,
+     "doc": "הבסטיארי הקסום: קיפולית: התכנון המפורט (docs/bestiary/foldling.md section 11)",
+     "impl": true
+    },
+    "tier": "stagger"
+   },
+   {
+    "spell": "medium earth bolt",
+    "school": "earth",
+    "size": "medium",
+    "J_Ns": {
+     "value": 86.9,
+     "doc": "הבסטיארי הקסום: קיפולית: התכנון המפורט (docs/bestiary/foldling.md section 11)",
+     "impl": true
+    },
+    "school_k": {
+     "value": 1.45,
+     "doc": "הבסטיארי הקסום: קיפולית: התכנון המפורט (docs/bestiary/foldling.md section 11)",
+     "impl": true
+    },
+    "push_mult": {
+     "value": 1.0,
+     "doc": "הבסטיארי הקסום: קיפולית: התכנון המפורט (docs/bestiary/foldling.md section 11)",
+     "impl": true
+    },
+    "dv_mps": {
+     "value": 4.9,
+     "doc": "הבסטיארי הקסום: קיפולית: התכנון המפורט (docs/bestiary/foldling.md section 11)",
+     "impl": true
+    },
+    "tier": "knockdown"
+   },
+   {
+    "spell": "great earth bolt",
+    "school": "earth",
+    "size": "great",
+    "J_Ns": {
+     "value": 386.4,
+     "doc": "הבסטיארי הקסום: קיפולית: התכנון המפורט (docs/bestiary/foldling.md section 11)",
+     "impl": true
+    },
+    "school_k": {
+     "value": 1.45,
+     "doc": "הבסטיארי הקסום: קיפולית: התכנון המפורט (docs/bestiary/foldling.md section 11)",
+     "impl": true
+    },
+    "push_mult": {
+     "value": 1.0,
+     "doc": "הבסטיארי הקסום: קיפולית: התכנון המפורט (docs/bestiary/foldling.md section 11)",
+     "impl": true
+    },
+    "dv_mps": {
+     "value": 7.0,
+     "doc": "הבסטיארי הקסום: קיפולית: התכנון המפורט (docs/bestiary/foldling.md section 11)",
+     "impl": true
+    },
+    "tier": "fly"
+   },
+   {
+    "spell": "small air bolt",
+    "school": "air",
+    "size": "small",
+    "J_Ns": {
+     "value": 10.1,
+     "doc": "הבסטיארי הקסום: קיפולית: התכנון המפורט (docs/bestiary/foldling.md section 11)",
+     "impl": true
+    },
+    "school_k": {
+     "value": 2.5,
+     "doc": "הבסטיארי הקסום: קיפולית: התכנון המפורט (docs/bestiary/foldling.md section 11)",
+     "impl": true
+    },
+    "push_mult": {
+     "value": 3.0,
+     "doc": "הבסטיארי הקסום: קיפולית: התכנון המפורט (docs/bestiary/foldling.md section 11)",
+     "impl": true
+    },
+    "dv_mps": {
+     "value": 2.95,
+     "doc": "הבסטיארי הקסום: קיפולית: התכנון המפורט (docs/bestiary/foldling.md section 11)",
+     "impl": true
+    },
+    "tier": "knockdown"
+   },
+   {
+    "spell": "medium air bolt",
+    "school": "air",
+    "size": "medium",
+    "J_Ns": {
+     "value": 24.8,
+     "doc": "הבסטיארי הקסום: קיפולית: התכנון המפורט (docs/bestiary/foldling.md section 11)",
+     "impl": true
+    },
+    "school_k": {
+     "value": 2.5,
+     "doc": "הבסטיארי הקסום: קיפולית: התכנון המפורט (docs/bestiary/foldling.md section 11)",
+     "impl": true
+    },
+    "push_mult": {
+     "value": 3.0,
+     "doc": "הבסטיארי הקסום: קיפולית: התכנון המפורט (docs/bestiary/foldling.md section 11)",
+     "impl": true
+    },
+    "dv_mps": {
+     "value": 6.11,
+     "doc": "הבסטיארי הקסום: קיפולית: התכנון המפורט (docs/bestiary/foldling.md section 11)",
+     "impl": true
+    },
+    "tier": "fly"
+   },
+   {
+    "spell": "great air bolt",
+    "school": "air",
+    "size": "great",
+    "J_Ns": {
+     "value": 110.4,
+     "doc": "הבסטיארי הקסום: קיפולית: התכנון המפורט (docs/bestiary/foldling.md section 11)",
+     "impl": true
+    },
+    "school_k": {
+     "value": 2.5,
+     "doc": "הבסטיארי הקסום: קיפולית: התכנון המפורט (docs/bestiary/foldling.md section 11)",
+     "impl": true
+    },
+    "push_mult": {
+     "value": 3.0,
+     "doc": "הבסטיארי הקסום: קיפולית: התכנון המפורט (docs/bestiary/foldling.md section 11)",
+     "impl": true
+    },
+    "dv_mps": {
+     "value": 7.0,
+     "doc": "הבסטיארי הקסום: קיפולית: התכנון המפורט (docs/bestiary/foldling.md section 11)",
+     "impl": true
+    },
+    "tier": "fly"
+   },
+   {
+    "spell": "small ice bolt",
+    "school": "ice",
+    "size": "small",
+    "J_Ns": {
+     "value": 20.2,
+     "doc": "הבסטיארי הקסום: קיפולית: התכנון המפורט (docs/bestiary/foldling.md section 11)",
+     "impl": true
+    },
+    "school_k": {
+     "value": 1.15,
+     "doc": "הבסטיארי הקסום: קיפולית: התכנון המפורט (docs/bestiary/foldling.md section 11)",
+     "impl": true
+    },
+    "push_mult": {
+     "value": 1.0,
+     "doc": "הבסטיארי הקסום: קיפולית: התכנון המפורט (docs/bestiary/foldling.md section 11)",
+     "impl": true
+    },
+    "dv_mps": {
+     "value": 0.9,
+     "doc": "הבסטיארי הקסום: קיפולית: התכנון המפורט (docs/bestiary/foldling.md section 11)",
+     "impl": true
+    },
+    "tier": "rock"
+   },
+   {
+    "spell": "medium ice bolt",
+    "school": "ice",
+    "size": "medium",
+    "J_Ns": {
+     "value": 49.7,
+     "doc": "הבסטיארי הקסום: קיפולית: התכנון המפורט (docs/bestiary/foldling.md section 11)",
+     "impl": true
+    },
+    "school_k": {
+     "value": 1.15,
+     "doc": "הבסטיארי הקסום: קיפולית: התכנון המפורט (docs/bestiary/foldling.md section 11)",
+     "impl": true
+    },
+    "push_mult": {
+     "value": 1.0,
+     "doc": "הבסטיארי הקסום: קיפולית: התכנון המפורט (docs/bestiary/foldling.md section 11)",
+     "impl": true
+    },
+    "dv_mps": {
+     "value": 2.22,
+     "doc": "הבסטיארי הקסום: קיפולית: התכנון המפורט (docs/bestiary/foldling.md section 11)",
+     "impl": true
+    },
+    "tier": "stagger"
+   },
+   {
+    "spell": "great ice bolt",
+    "school": "ice",
+    "size": "great",
+    "J_Ns": {
+     "value": 221.2,
+     "doc": "הבסטיארי הקסום: קיפולית: התכנון המפורט (docs/bestiary/foldling.md section 11)",
+     "impl": true
+    },
+    "school_k": {
+     "value": 1.15,
+     "doc": "הבסטיארי הקסום: קיפולית: התכנון המפורט (docs/bestiary/foldling.md section 11)",
+     "impl": true
+    },
+    "push_mult": {
+     "value": 1.0,
+     "doc": "הבסטיארי הקסום: קיפולית: התכנון המפורט (docs/bestiary/foldling.md section 11)",
+     "impl": true
+    },
+    "dv_mps": {
+     "value": 7.0,
+     "doc": "הבסטיארי הקסום: קיפולית: התכנון המפורט (docs/bestiary/foldling.md section 11)",
+     "impl": true
+    },
+    "tier": "fly"
+   }
+  ]
  },
  "motion": {
   "crane_alt_m": {
@@ -256,7 +689,17 @@
    "doc": "הבסטיארי הקסום: קיפולית: התכנון המפורט (docs/bestiary/foldling.md section 3): real lift: 18 N at full flap vs 17.7 N of weight; loses lift with wing cells (lift x wing share) and with 0.3 kg of stone",
    "impl": true
   },
-  "box_roll": "a real tumble: a torque impulse about the leading bottom edge each 0.5 s (not set_pose)"
+  "box_roll": "a real tumble: a torque impulse about the leading bottom edge each 0.5 s (not set_pose)",
+  "crane_lift": {
+   "rule": "lift = lift_k x (live wing cells / 600) x (downstroke rate / 3 Hz)^2 along the body's up; it holds 1.8 kg at 3 Hz with both wings whole; 50% of one wing lost (or 0.3 kg of lodged stone) and it sinks",
+   "lift_k_N": {
+    "value": 17.7,
+    "doc": "הבסטיארי הקסום: קיפולית: התכנון המפורט (docs/bestiary/foldling.md section 11.5): 1.8 kg x 9.81",
+    "impl": true
+   },
+   "tilt_lock": "the root's angular X/Z lock is off while it flies (banks and dives roll the body), on as frog and box"
+  },
+  "fold_clearance": "a fold starts only if a shape cast of the new form's colliders is clear; otherwise it waits (max 0.5 s) or depenetrates with a soft push-out over 0.1 s (never above 0.3 m/s)"
  },
  "anim": {
   "poses": {
@@ -303,12 +746,12 @@
    "crane_bank_edge": {
     "value": {
      "wing_l.z": 0.0,
-     "wing_r.z": -0.0,
+     "wing_r.z": 0.0,
      "neck.x": 0.0,
      "tail.x": 0.0,
      "body.roll": 1.3
     },
-    "doc": "הבסטיארי הקסום: קיפולית: התכנון המפורט (docs/bestiary/foldling.md section 3)",
+    "doc": "הבסטיארי הקסום: קיפולית: התכנון המפורט (docs/bestiary/foldling.md section 3): needs the root tilt lock off in flight (section 11.5)",
     "impl": true
    },
    "frog_sit": {
@@ -753,7 +1196,7 @@
      "same_as": "data/creatures/folding.json#attacks.crane_dive.cut_depth_max_m"
     }
    },
-   "push_tier": "none",
+   "push_tier": "rock",
    "counters": [
     "DESIGN: a 1 m sidestep (the dive is straight)",
     "Ward in front",
@@ -764,7 +1207,73 @@
     "doc": "הבסטיארי הקסום: קיפולית: התכנון המפורט (docs/bestiary/foldling.md section 4)",
     "same_as": "data/creatures/folding.json#attacks.crane_dive.cooldown_s"
    },
-   "draw": "the flinch bends the line; it never cancels the glyph"
+   "draw": "the flinch bends the line; it never cancels the glyph",
+   "class": "melee",
+   "view": "in_view_only",
+   "disrupts": [
+    {
+     "kind": "tremor",
+     "amount": {
+      "value": 0.02,
+      "doc": "הבסטיארי הקסום: קיפולית: התכנון המפורט (docs/bestiary/foldling.md section 11): stroke tremor, screen height, 0.3 s",
+      "impl": true
+     },
+     "note": "the flinch: 0.02 screen height for 0.3 s"
+    }
+   ],
+   "vfx_beats": {
+    "anticipation": {
+     "t": "0-0.5 s",
+     "look": "it climbs 0.5 m into his view and hangs in a V, beak on the wand hand; the seal-red knot lines pulse 0.3 -> 1.0"
+    },
+    "release": {
+     "t": "0.5 s",
+     "look": "a straight dive at 7 m/s, paper flutter streaks off the wing tips"
+    },
+    "impact": {
+     "t": "0.6-0.9 s",
+     "look": "a paper slit on the hand: 2-4 skin voxels and a thin cut, a burst of paper scraps off its beak"
+    },
+    "dissipation": {
+     "t": "0.9-1.7 s",
+     "look": "it climbs away with heavy flaps; scraps drift down"
+    },
+    "checks": {
+     "greyscale": "pale page on the dark yard; the V silhouette",
+     "colour_blind": "the V shape carries it; the red knot is extra",
+     "read_12m": "a 1.4 m V held still for 0.5 s"
+    }
+   },
+   "push": {
+    "kind": "point",
+    "mass_kg": {
+     "value": 1.8,
+     "doc": "הבסטיארי הקסום: קיפולית: התכנון המפורט (docs/bestiary/foldling.md section 11)",
+     "impl": true
+    },
+    "speed_mps": {
+     "value": 7.0,
+     "doc": "הבסטיארי הקסום: קיפולית: התכנון המפורט (docs/bestiary/foldling.md section 11)",
+     "impl": true
+    },
+    "share": {
+     "value": 1.0,
+     "doc": "הבסטיארי הקסום: קיפולית: התכנון המפורט (docs/bestiary/foldling.md section 11)",
+     "impl": true
+    },
+    "J_Ns": {
+     "value": 12.6,
+     "doc": "הבסטיארי הקסום: קיפולית: התכנון המפורט (docs/bestiary/foldling.md section 11)",
+     "impl": true
+    },
+    "dv_mps": {
+     "value": 0.42,
+     "doc": "הבסטיארי הקסום: קיפולית: התכנון המפורט (docs/bestiary/foldling.md section 11)",
+     "impl": true
+    },
+    "tier": "rock",
+    "why": "the whole crane stops on the hand"
+   }
   },
   "crane_slice": {
    "telegraph_s": {
@@ -803,7 +1312,7 @@
      "impl": true
     }
    },
-   "push_tier": "none",
+   "push_tier": "rock",
    "counters": [
     "crouch-step aside",
     "Ward",
@@ -815,7 +1324,68 @@
     "impl": true
    },
    "draw": "never touches the stroke; it cuts cloth to show the wizard it can",
-   "tiers": "normal and hard"
+   "tiers": "normal and hard",
+   "class": "melee",
+   "view": "in_view_only",
+   "disrupts": [
+    {
+     "kind": "none",
+     "note": "it cuts the hat: no stroke effect"
+    }
+   ],
+   "vfx_beats": {
+    "anticipation": {
+     "t": "0-0.4 s",
+     "look": "it banks onto its side, the wing edge turns vertical at the hat's height and a glint runs along it"
+    },
+    "release": {
+     "t": "0.4 s",
+     "look": "a low fast pass, a thin streak along the edge"
+    },
+    "impact": {
+     "t": "0.5 s",
+     "look": "the hat's crown or brim slit (cloth falls), a puff of felt fibres"
+    },
+    "dissipation": {
+     "t": "0.5-1.2 s",
+     "look": "the cut piece flutters down, the crane climbs"
+    },
+    "checks": {
+     "greyscale": "the edge glint is the brightest line",
+     "colour_blind": "shape: a vertical blade line",
+     "read_12m": "a 1.4 m edge-on silhouette turning to a line"
+    }
+   },
+   "push": {
+    "kind": "point",
+    "mass_kg": {
+     "value": 1.8,
+     "doc": "הבסטיארי הקסום: קיפולית: התכנון המפורט (docs/bestiary/foldling.md section 11)",
+     "impl": true
+    },
+    "speed_mps": {
+     "value": 6.0,
+     "doc": "הבסטיארי הקסום: קיפולית: התכנון המפורט (docs/bestiary/foldling.md section 11)",
+     "impl": true
+    },
+    "share": {
+     "value": 0.15,
+     "doc": "הבסטיארי הקסום: קיפולית: התכנון המפורט (docs/bestiary/foldling.md section 11)",
+     "impl": true
+    },
+    "J_Ns": {
+     "value": 1.62,
+     "doc": "הבסטיארי הקסום: קיפולית: התכנון המפורט (docs/bestiary/foldling.md section 11)",
+     "impl": true
+    },
+    "dv_mps": {
+     "value": 0.05,
+     "doc": "הבסטיארי הקסום: קיפולית: התכנון המפורט (docs/bestiary/foldling.md section 11)",
+     "impl": true
+    },
+    "tier": "rock",
+    "why": "a glancing cut: the edge slides through cloth and the crane flies on, losing 0.9 m/s"
+   }
   },
   "frog_pounce": {
    "telegraph_s": {
@@ -849,7 +1419,7 @@
      "impl": true
     }
    },
-   "push_tier": "stagger",
+   "push_tier": "rock",
    "counters": [
     "DESIGN: step back or jump",
     "Burst during the crouch"
@@ -859,7 +1429,73 @@
     "doc": "הבסטיארי הקסום: קיפולית: התכנון המפורט (docs/bestiary/foldling.md section 4)",
     "same_as": "data/creatures/folding.json#attacks.frog_pounce.cooldown_s"
    },
-   "draw": "the stagger shakes the stroke (tremor), it does not cancel it"
+   "draw": "the stagger shakes the stroke (tremor), it does not cancel it",
+   "class": "melee",
+   "view": "in_view_only",
+   "disrupts": [
+    {
+     "kind": "tremor",
+     "amount": {
+      "value": 0.02,
+      "doc": "הבסטיארי הקסום: קיפולית: התכנון המפורט (docs/bestiary/foldling.md section 11): stroke tremor, screen height, 0.3 s",
+      "impl": true
+     },
+     "note": "DESIGN's line shake: 0.02 for 0.3 s (the momentum gives only a rock)"
+    }
+   ],
+   "vfx_beats": {
+    "anticipation": {
+     "t": "0-0.4 s",
+     "look": "a deep crouch, hind legs folded, the knot lines glow seal red"
+    },
+    "release": {
+     "t": "0.4 s",
+     "look": "the leap: legs extend, the folds snap straight"
+    },
+    "impact": {
+     "t": "0.6 s",
+     "look": "it slaps flat on his chest or shins: a paper crumple at the contact, dust off the robe"
+    },
+    "dissipation": {
+     "t": "0.6-1.2 s",
+     "look": "it drops and shakes itself, creases settle"
+    },
+    "checks": {
+     "greyscale": "crouch silhouette halves its height",
+     "colour_blind": "shape and motion",
+     "read_12m": "a 0.6 m body dropping to 0.3 m"
+    }
+   },
+   "push": {
+    "kind": "point",
+    "mass_kg": {
+     "value": 1.8,
+     "doc": "הבסטיארי הקסום: קיפולית: התכנון המפורט (docs/bestiary/foldling.md section 11)",
+     "impl": true
+    },
+    "speed_mps": {
+     "value": 5.0,
+     "doc": "הבסטיארי הקסום: קיפולית: התכנון המפורט (docs/bestiary/foldling.md section 11)",
+     "impl": true
+    },
+    "share": {
+     "value": 1.0,
+     "doc": "הבסטיארי הקסום: קיפולית: התכנון המפורט (docs/bestiary/foldling.md section 11)",
+     "impl": true
+    },
+    "J_Ns": {
+     "value": 9.0,
+     "doc": "הבסטיארי הקסום: קיפולית: התכנון המפורט (docs/bestiary/foldling.md section 11)",
+     "impl": true
+    },
+    "dv_mps": {
+     "value": 0.3,
+     "doc": "הבסטיארי הקסום: קיפולית: התכנון המפורט (docs/bestiary/foldling.md section 11)",
+     "impl": true
+    },
+    "tier": "rock",
+    "why": "the frog stops on him"
+   }
   },
   "frog_kick": {
    "telegraph_s": {
@@ -893,7 +1529,7 @@
      "impl": true
     }
    },
-   "push_tier": "stagger",
+   "push_tier": "rock",
    "counters": [
     "do not stand behind a frog",
     "step aside"
@@ -904,7 +1540,68 @@
     "impl": true
    },
    "draw": "the stagger shakes the line",
-   "tiers": "easy, normal, hard"
+   "tiers": "easy, normal, hard",
+   "class": "melee",
+   "view": "in_view_only",
+   "disrupts": [
+    {
+     "kind": "none",
+     "note": "a rock on the shins"
+    }
+   ],
+   "vfx_beats": {
+    "anticipation": {
+     "t": "0-0.35 s",
+     "look": "it turns its back (0.15 s) and coils the hind legs"
+    },
+    "release": {
+     "t": "0.35 s",
+     "look": "both legs snap back; the frog springs away 1.5 m"
+    },
+    "impact": {
+     "t": "0.4 s",
+     "look": "a dust puff at the shins, a dent in the robe hem"
+    },
+    "dissipation": {
+     "t": "0.4-1.0 s",
+     "look": "the frog lands and turns"
+    },
+    "checks": {
+     "greyscale": "the turn-away reads by silhouette",
+     "colour_blind": "shape and motion",
+     "read_12m": "a 0.6 m body flipping its heading"
+    }
+   },
+   "push": {
+    "kind": "point",
+    "mass_kg": {
+     "value": 1.8,
+     "doc": "הבסטיארי הקסום: קיפולית: התכנון המפורט (docs/bestiary/foldling.md section 11)",
+     "impl": true
+    },
+    "speed_mps": {
+     "value": 4.0,
+     "doc": "הבסטיארי הקסום: קיפולית: התכנון המפורט (docs/bestiary/foldling.md section 11)",
+     "impl": true
+    },
+    "share": {
+     "value": 1.0,
+     "doc": "הבסטיארי הקסום: קיפולית: התכנון המפורט (docs/bestiary/foldling.md section 11)",
+     "impl": true
+    },
+    "J_Ns": {
+     "value": 7.2,
+     "doc": "הבסטיארי הקסום: קיפולית: התכנון המפורט (docs/bestiary/foldling.md section 11)",
+     "impl": true
+    },
+    "dv_mps": {
+     "value": 0.24,
+     "doc": "הבסטיארי הקסום: קיפולית: התכנון המפורט (docs/bestiary/foldling.md section 11)",
+     "impl": true
+    },
+    "tier": "rock",
+    "why": "the frog springs off him at 4 m/s: its own momentum is what he gets"
+   }
   },
   "box_snap": {
    "telegraph_s": {
@@ -938,7 +1635,7 @@
      "impl": true
     }
    },
-   "push_tier": "stagger",
+   "push_tier": "rock",
    "counters": [
     "DESIGN: stay out of 1.2 m, or step back when the plies tremble"
    ],
@@ -948,7 +1645,77 @@
     "impl": true
    },
    "draw": "the stagger shakes the line",
-   "note": "its base telegraph is DESIGN's 0.3 s and is not shortened on hard (the 0.3 s floor)"
+   "note": "its base telegraph is DESIGN's 0.3 s and is not shortened on hard (the 0.3 s floor)",
+   "class": "area",
+   "view": "in_view_only",
+   "disrupts": [
+    {
+     "kind": "tremor",
+     "amount": {
+      "value": 0.02,
+      "doc": "הבסטיארי הקסום: קיפולית: התכנון המפורט (docs/bestiary/foldling.md section 11): stroke tremor, screen height, 0.3 s",
+      "impl": true
+     },
+     "note": "DESIGN's line shake: 0.02 for 0.3 s"
+    }
+   ],
+   "vfx_beats": {
+    "anticipation": {
+     "t": "0-0.3 s",
+     "look": "the plies tremble and a ring of paper dust lifts off the floor at 1.2 m: the area mark"
+    },
+    "release": {
+     "t": "0.3 s",
+     "look": "all the plies open at once: a flat clap of paper"
+    },
+    "impact": {
+     "t": "0.3-0.45 s",
+     "look": "a ring of dust and paper scraps blown out to 1.2 m"
+    },
+    "dissipation": {
+     "t": "0.45-0.9 s",
+     "look": "it refolds into a frog in four stepped creases"
+    },
+    "checks": {
+     "greyscale": "the dust ring is lighter than the floor",
+     "colour_blind": "shape: a ring at the true radius",
+     "read_12m": "a 2.4 m ring"
+    }
+   },
+   "push": {
+    "kind": "blast",
+    "J_Ns": {
+     "value": 4.0,
+     "doc": "הבסטיארי הקסום: קיפולית: התכנון המפורט (docs/bestiary/foldling.md section 11)",
+     "impl": true
+    },
+    "radius_m": {
+     "value": 1.2,
+     "doc": "הבסטיארי הקסום: קיפולית: התכנון המפורט (docs/bestiary/foldling.md section 11)",
+     "impl": true
+    },
+    "at_m": {
+     "value": [
+      0.4,
+      1.0
+     ],
+     "doc": "הבסטיארי הקסום: קיפולית: התכנון המפורט (docs/bestiary/foldling.md section 11)",
+     "impl": true
+    },
+    "dv_mps": {
+     "value": [
+      0.31,
+      0.08
+     ],
+     "doc": "הבסטיארי הקסום: קיפולית: התכנון המפורט (docs/bestiary/foldling.md section 11)",
+     "impl": true
+    },
+    "tier": [
+     "rock",
+     "rock"
+    ],
+    "why": "the clap of opening plies: a small air blast"
+   }
   },
   "box_ram": {
    "telegraph_s": {
@@ -994,7 +1761,68 @@
     "impl": true
    },
    "draw": "a rock push does not disturb the stroke",
-   "tiers": "normal and hard"
+   "tiers": "normal and hard",
+   "class": "melee",
+   "view": "in_view_only",
+   "disrupts": [
+    {
+     "kind": "none",
+     "note": "a rock on the shin"
+    }
+   ],
+   "vfx_beats": {
+    "anticipation": {
+     "t": "0-0.4 s",
+     "look": "it rocks back on an edge twice, two dense thumps"
+    },
+    "release": {
+     "t": "0.4 s",
+     "look": "two fast tumbles"
+    },
+    "impact": {
+     "t": "0.65-0.9 s",
+     "look": "a thud on the shin, a scuff on the boot, paper dust"
+    },
+    "dissipation": {
+     "t": "0.9-1.4 s",
+     "look": "it settles flat"
+    },
+    "checks": {
+     "greyscale": "the rocking reads by silhouette",
+     "colour_blind": "shape and motion",
+     "read_12m": "a 0.4 m block tipping"
+    }
+   },
+   "push": {
+    "kind": "point",
+    "mass_kg": {
+     "value": 1.8,
+     "doc": "הבסטיארי הקסום: קיפולית: התכנון המפורט (docs/bestiary/foldling.md section 11)",
+     "impl": true
+    },
+    "speed_mps": {
+     "value": 4.0,
+     "doc": "הבסטיארי הקסום: קיפולית: התכנון המפורט (docs/bestiary/foldling.md section 11)",
+     "impl": true
+    },
+    "share": {
+     "value": 1.0,
+     "doc": "הבסטיארי הקסום: קיפולית: התכנון המפורט (docs/bestiary/foldling.md section 11)",
+     "impl": true
+    },
+    "J_Ns": {
+     "value": 7.2,
+     "doc": "הבסטיארי הקסום: קיפולית: התכנון המפורט (docs/bestiary/foldling.md section 11)",
+     "impl": true
+    },
+    "dv_mps": {
+     "value": 0.24,
+     "doc": "הבסטיארי הקסום: קיפולית: התכנון המפורט (docs/bestiary/foldling.md section 11)",
+     "impl": true
+    },
+    "tier": "rock",
+    "why": "the solid folded block stops on the shin"
+   }
   }
  },
  "mechanic": {
@@ -1303,12 +2131,12 @@
    },
    "trials": {
     "telegraph_k": {
-     "value": 1.2,
+     "value": 1.3,
      "doc": "הבסטיארי הקסום: קיפולית: התכנון המפורט (docs/bestiary/foldling.md section 6)",
      "impl": true
     },
     "cooldown_k": {
-     "value": 1.3,
+     "value": 1.5,
      "doc": "הבסטיארי הקסום: קיפולית: התכנון המפורט (docs/bestiary/foldling.md section 6)",
      "impl": true
     },
@@ -1333,7 +2161,7 @@
      "impl": true
     },
     "aggression": {
-     "value": 0.5,
+     "value": 0.4,
      "doc": "הבסטיארי הקסום: קיפולית: התכנון המפורט (docs/bestiary/foldling.md section 6)",
      "impl": true
     }
@@ -1481,7 +2309,11 @@
     "doc": "הבסטיארי הקסום: קיפולית: התכנון המפורט (docs/bestiary/foldling.md section 7)",
     "same_as": "data/creatures/folding.json#trial.room_count"
    },
-   "lesson": "DESIGN: choose the form for the target; the foe reads your glyph; cast fast or bluff"
+   "lesson": "fire burns the page; a Burst catches the frog as it lands; a Bolt through the root crease grounds the crane (air opens it from chapter 2 on)",
+   "counter_schools": [
+    "fire",
+    "earth"
+   ]
   },
   "waves": {
    "appear": [
@@ -1497,7 +2329,7 @@
        1,
        2
       ],
-      "doc": "הבסטיארי הקסום: קיפולית: התכנון המפורט (docs/bestiary/foldling.md section 7)",
+      "doc": "הבסטיארי הקסום: קיפולית: התכנון המפורט (docs/bestiary/foldling.md section 7): easy / normal / hard (shared 5 budget)",
       "impl": true
      },
      "role": "teaches the read in the open"
@@ -1514,7 +2346,7 @@
        2,
        2
       ],
-      "doc": "הבסטיארי הקסום: קיפולית: התכנון המפורט (docs/bestiary/foldling.md section 7)",
+      "doc": "הבסטיארי הקסום: קיפולית: התכנון המפורט (docs/bestiary/foldling.md section 7): easy / normal / hard (shared 5 budget)",
       "impl": true
      },
      "role": "cranes over the ink swarm"
@@ -1531,7 +2363,7 @@
        2,
        3
       ],
-      "doc": "הבסטיארי הקסום: קיפולית: התכנון המפורט (docs/bestiary/foldling.md section 7)",
+      "doc": "הבסטיארי הקסום: קיפולית: התכנון המפורט (docs/bestiary/foldling.md section 7): easy / normal / hard (shared 5 budget)",
       "impl": true
      },
      "role": "with mirror shards"
@@ -1545,10 +2377,10 @@
      "count": {
       "value": [
        2,
-       3,
-       3
+       1,
+       2
       ],
-      "doc": "הבסטיארי הקסום: קיפולית: התכנון המפורט (docs/bestiary/foldling.md section 7)",
+      "doc": "הבסטיארי הקסום: קיפולית: התכנון המפורט (docs/bestiary/foldling.md section 7): easy / normal / hard (shared 5 budget)",
       "impl": true
      },
      "role": "cranes harass while lurkers pin"
@@ -1563,14 +2395,15 @@
       "value": [
        1,
        2,
-       3
+       2
       ],
-      "doc": "הבסטיארי הקסום: קיפולית: התכנון המפורט (docs/bestiary/foldling.md section 7)",
+      "doc": "הבסטיארי הקסום: קיפולית: התכנון המפורט (docs/bestiary/foldling.md section 7): easy / normal / hard (shared 5 budget)",
       "impl": true
      },
      "role": "fast harassers in the late mix"
     }
-   ]
+   ],
+   "budget_note": "counts kept within this group's share of the arena cap (docs/bestiary/ch1to4_shared.md section 5); the lead owns the cross-bestiary table"
   },
   "deathmatch": {
    "eligible": true,
@@ -1591,7 +2424,7 @@
   "summon": {
    "summonable": true,
    "how": "DESIGN (kept): a beasts-school Raise; one cast is one foldling, counted once in the caps (6 per wizard, 24 in the arena) and the 2-summons limit",
-   "differences": "a page from the summoner's own spellbook: the knot's lines in gold with a thin band of the summoner's robe colour; it reads only his foes' glyphs, with the same read delay; it follows him within 6 m when it has no target; it vanishes (unfolds into a blank page that drifts down) when he falls; psychic drives it off; DESIGN: a burning summoned foldling drops burning scraps every 0.5 m for 8 s",
+   "differences": "A page from the summoner's own spellbook: the knot's lines in seal red with a thin band of the summoner's robe colour; it reads only his foes' glyphs, with the same read delay; it follows him within 6 m when it has no target; it vanishes (unfolds into a blank page that drifts down) when he falls; psychic drives it off; DESIGN: a burning summoned foldling drops burning scraps every 0.5 m for 8 s",
    "size": "Raise size small / medium / large = sheet x0.8 / 1 / 1.25 (cells and reach scale)",
    "size_k": {
     "value": [
@@ -1722,6 +2555,26 @@
    "suite": "test_foldling",
    "name": "test_summon_rules",
    "check": "a summoned foldling reads only foes' glyphs, follows within 6 m, vanishes when the summoner falls, counts once in the caps"
+  },
+  {
+   "suite": "tests/data/test_bestiary_ch1to4.gd (pure)",
+   "name": "test_knock_calibrated",
+   "check": "small fire rocks, medium fire staggers, no medium Bolt but air reaches the 6 m/s crumple"
+  },
+  {
+   "suite": "tests/data/test_bestiary_ch1to4.gd (pure)",
+   "name": "test_foldling_live_palette",
+   "check": "reads the live data/creatures/folding.json: while it still has the old paper the suite reports EXPECTED-FAIL with its Delta E from the Ward; once applied the paper and torn edge must equal this design and be >= 15 from the Ward"
+  },
+  {
+   "suite": "test_foldling (gate, to build)",
+   "name": "test_hit_reads",
+   "check": "a small fire Bolt on a crane: the struck wing folds >= 8 degrees, >= 4 paper scraps, a hole through the plies, within 0.1 s"
+  },
+  {
+   "suite": "test_foldling",
+   "name": "test_fold_clearance",
+   "check": "a fold starts only with clearance for the new form (a shape cast); against a wall it depenetrates within 0.1 s without a pop over 0.3 m/s"
   }
  ],
  "shots": [
@@ -1748,6 +2601,86 @@
   {
    "id": "foldling_paper_vs_ward",
    "shows": "a foldling beside a raised Ward: the paper reads apart from the Ward with the proposed colours"
+  },
+  {
+   "id": "pov_crane_dive",
+   "shows": "from the drawing wizard's own camera: the crane takes its V hover inside his view, then dives at the wand hand"
+  },
+  {
+   "id": "foldling_hit_reads_12m",
+   "shows": "small / medium / great fire Bolts on a crane from 12 m: wing flinch, height loss, tumble out of the air"
   }
- ]
+ ],
+ "hit_read": {
+  "latency_s": {
+   "value": 0.1,
+   "doc": "הבסטיארי הקסום: קיפולית: התכנון המפורט (docs/bestiary/ch1to4_shared.md section 2)",
+   "impl": true
+  },
+  "min_flinch_m": {
+   "value": 0.05,
+   "doc": "הבסטיארי הקסום: קיפולית: התכנון המפורט (docs/bestiary/ch1to4_shared.md section 2)",
+   "impl": true
+  },
+  "min_flinch_rad": {
+   "value": 0.14,
+   "doc": "הבסטיארי הקסום: קיפולית: התכנון המפורט (docs/bestiary/ch1to4_shared.md section 2)",
+   "impl": true
+  },
+  "min_chips": {
+   "value": 4,
+   "doc": "הבסטיארי הקסום: קיפולית: התכנון המפורט (docs/bestiary/ch1to4_shared.md section 2)",
+   "impl": true
+  },
+  "by_tier": {
+   "rock": "the struck wing folds back 0.3 rad (crane) or the frog skids 5 cm and flattens 10%; a hole opens through every ply the hit reached; 4+ paper scraps and torn fibres fly",
+   "stagger": "the crane loses 1 m of height and flails; the frog skids and spins; the box rocks on an edge; the telegraph is lost",
+   "knockdown": "the crane tumbles out of the air onto its back; the frog flips; the box tumbles over",
+   "fly": "thrown as a light body (air: forced open to the sheet and sailing); into a wall at 6 m/s it crumples into a ball"
+  },
+  "matter_flash": "the struck cells brighten 30% toward white for one frame"
+ },
+ "budget": {
+  "tremor_raw_max": {
+   "value": 0.06,
+   "doc": "הבסטיארי הקסום: קיפולית: התכנון המפורט (docs/bestiary/ch1to4_shared.md section 4): sum of active tremors (0.03 after the recognizer half filter)",
+   "impl": true
+  },
+  "pulls_at_once": {
+   "value": 1,
+   "doc": "הבסטיארי הקסום: קיפולית: התכנון המפורט (docs/bestiary/ch1to4_shared.md section 4)",
+   "impl": true
+  },
+  "views_at_once": {
+   "value": 1,
+   "doc": "הבסטיארי הקסום: קיפולית: התכנון המפורט (docs/bestiary/ch1to4_shared.md section 4)",
+   "impl": true
+  },
+  "immune_after_s": {
+   "value": 1.5,
+   "doc": "הבסטיארי הקסום: קיפולית: התכנון המפורט (docs/bestiary/ch1to4_shared.md section 4): after a pull or a view effect ends",
+   "impl": true
+  },
+  "accuracy": "never stacks: the strongest accuracy penalty applies"
+ },
+ "revision": {
+  "round": {
+   "value": 1,
+   "doc": "הבסטיארי הקסום: קיפולית: התכנון המפורט (docs/bestiary/foldling.md section 11): critic findings of 20 Dec",
+   "impl": true
+  },
+  "findings": {
+   "1 light bodies": "take_k 0.035, tier_dv [1, 2.5, 5], crumple (no kill) at 6 m/s; 11.1",
+   "2 frozen camera": "all six attacks in view only; pov_crane_dive",
+   "3 waves": "w6 hard 2, w8 hard 2 (group share)",
+   "4 trial schools": "chapter 1 lesson: fire, Burst, a Bolt through the crease; air only from chapter 2",
+   "13 push tiers": "dive 12.6 rock, slice 1.6 rock, pounce 9 rock, kick 7.2 rock, snap blast 4 rock, ram 7.2 rock; DESIGN stagger flagged",
+   "16 sameness": "seal-red accent; the frog hops at 0.7 s with legs (ink has none; the shard no longer hops)",
+   "19 VFX": "four beats per attack (11.4)",
+   "20 palette": "new colours >= 15 from the Ward; live-file test reports EXPECTED-FAIL until applied",
+   "21 buildability": "lift model, tilt lock off in flight, fold clearance / depenetration",
+   "22 reading the form": "it reads the form from the drawn glyph's ending (shown at 15% of the screen at 12 m), not from the charged orb, which shows only colour and size; see section 11.5 of mirror_shard",
+   "LOW": "slice at the hat; \"-0\" and \"a page\" fixed; trials differ from easy"
+  }
+ }
 }

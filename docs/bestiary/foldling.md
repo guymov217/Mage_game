@@ -45,21 +45,21 @@ reads the glyph you draw and folds into the form that stands it. No face, no eye
 - **Readability:** the printed lines turn with every fold, so it reads as a page at any range; the knot's gold lines are the
   only saturated thing (only magic is saturated).
 - **Colour (a proposed change):** paper `#ddd3bb` is 8.1 Delta E from the Ward's `#f3ead2` and the torn edge `#efe8d6`
-  only 3.2, so a foldling against a Ward reads as part of it. Proposed: paper `#d6c8a4`, torn edge `#dccfae` (chroma stays
+  only 3.2, so a foldling against a Ward reads as part of it. Proposed (revision 1, section 11.5): paper `#c9b98e`, torn edge `#d2c094`, both over 15 from the Ward (chroma stays
   under DESIGN's 25). This doc does not edit folding.json; the chapter-1 owner applies it.
 
 | role | colour | kind |
 | --- | --- | --- |
-| paper | `#d6c8a4` | body |
+| paper | `#c9b98e` | body |
 | paper_shade | `#b9ae94` | body |
 | print | `#7d7262` | body |
 | crease | `#9d927a` | body |
-| torn_edge | `#dccfae` | body |
+| torn_edge | `#d2c094` | body |
 | soot | `#2a2420` | body |
 | ash | `#6d6658` | body |
 | wet | `#a89d84` | body |
 | knot_ink | `#1a1d33` | body |
-| knot_lines | `#ead9a0` | body |
+| knot_lines | `#b5475a` | body (the accent, seal red) |
 
 ## 2. Body plan and rig
 
@@ -118,7 +118,7 @@ Key poses (hinge angles; crane wings about the body axis z, frog legs about x):
 | **crane_up** | 0.9 | -0.9 | 0.2 | 0.1 | 0 | 0 | 0 | 0 | 0 | 0 |
 | **crane_down** | -0.7 | 0.7 | 0 | -0.1 | 0 | 0 | 0 | 0 | 0 | 0 |
 | **crane_dive_v** | 1 | -1 | -0.5 | 0.3 | 0 | 0 | 0 | 0 | 0 | 0 |
-| **crane_bank_edge** | 0 | -0 | 0 | 0 | 1.3 | 0 | 0 | 0 | 0 | 0 |
+| **crane_bank_edge** | 0 | 0 | 0 | 0 | 1.3 | 0 | 0 | 0 | 0 | 0 |
 | **frog_sit** | 0 | 0 | 0 | 0 | 0 | -1 | -1 | 0.2 | 0.2 | 0.1 |
 | **frog_crouch** | 0 | 0 | 0 | 0 | 0 | -1.2 | -1.2 | 0.4 | 0.4 | -0.2 |
 | **frog_extend** | 0 | 0 | 0 | 0 | 0 | 0.4 | 0.4 | -0.4 | -0.4 | 0.3 |
@@ -134,11 +134,11 @@ box just tumbles.
 
 | attack | telegraph (what the player reads) | range and area | timing | damage | push tier | counters | cooldown s | draw-then-aim | tiers |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| **crane_dive** | 0.5 s: DESIGN (kept): climbs and hovers 0.5 s, wings raised in a V, beak at the wand hand | 6 m; a straight dive at 7 m/s at the wand hand or forearm | active 0.6 s, recover 0.8 s | DESIGN (kept): a paper cut on the hand or forearm (cut up to 1 cm deep, a few voxels, never a sever) and a flinch that bends the stroke being drawn: tremor 0.02 screen height for 0.3 s | none | DESIGN: a 1 m sidestep (the dive is straight); Ward in front; a Bolt during the hover | 3 | the flinch bends the line; it never cancels the glyph | all |
-| **crane_slice** | 0.4 s: it banks onto its side and the wing's edge turns vertical and glints, lined up with your head | 5 m; a low pass at 1.6 m height across the target | active 0.4 s, recover 0.8 s | the wing edge cuts what it meets at 1.6 m: the hat or the robe's shoulder first (cloth: slit, no wound), skin only if bare (cut 0.5 cm) | none | crouch-step aside; Ward; a Beam tracking it | 4 | never touches the stroke; it cuts cloth to show the wizard it can | normal and hard |
-| **frog_pounce** | 0.4 s: DESIGN (kept): it crouches 0.4 s, hind legs folded, the knot glowing | 2.5 m; a leap at 5 m/s at the chest or shins | active 0.5 s, recover 0.6 s | DESIGN (kept): a blunt shove of stagger tier (body contact of the frog's collider); a step in mid-stroke shakes the line | stagger | DESIGN: step back or jump; Burst during the crouch | 2.5 | the stagger shakes the stroke (tremor), it does not cancel it | all |
-| **frog_kick** | 0.35 s: a frog with a wizard behind it turns its back and coils its hind legs | 1 m; both hind legs behind it | active 0.15 s, recover 0.5 s | the hind legs' colliders kick: blunt J 30 on the shins (stagger), and the frog is launched 1.5 m away by the reaction | stagger | do not stand behind a frog; step aside | 3 | the stagger shakes the line | easy, normal, hard |
-| **box_snap** | 0.3 s: DESIGN (kept): the plies tremble 0.3 s | 1.2 m; a paper clap round the box | active 0.15 s, recover 0.4 s | DESIGN (kept): the plies open all at once in a paper clap that pushes at stagger tier, and it refolds into a frog | stagger | DESIGN: stay out of 1.2 m, or step back when the plies tremble | 3 | the stagger shakes the line | all |
+| **crane_dive** | 0.5 s: DESIGN (kept): climbs and hovers 0.5 s, wings raised in a V, beak at the wand hand | 6 m; a straight dive at 7 m/s at the wand hand or forearm | active 0.6 s, recover 0.8 s | DESIGN (kept): a paper cut on the hand or forearm (cut up to 1 cm deep, a few voxels, never a sever), 1.8 kg x 7 m/s = 12.6 N s (a rock), and a flinch that bends the stroke being drawn: tremor 0.02 screen height for 0.3 s | rock | DESIGN: a 1 m sidestep (the dive is straight); Ward in front; a Bolt during the hover | 3 | the flinch bends the line; it never cancels the glyph | all |
+| **crane_slice** | 0.4 s: it banks onto its side and the wing's edge turns vertical and glints, lined up with your head | 5 m; a pass at 1.95 m height (the hat's crown and brim) across the target | active 0.4 s, recover 0.8 s | the wing edge cuts what it meets at 1.6 m: the hat or the robe's shoulder first (cloth: slit, no wound), skin only if bare (cut 0.5 cm) | rock | crouch-step aside; Ward; a Beam tracking it | 4 | never touches the stroke; it cuts cloth to show the wizard it can | normal and hard |
+| **frog_pounce** | 0.4 s: DESIGN (kept): it crouches 0.4 s, hind legs folded, the knot glowing | 2.5 m; a leap at 5 m/s at the chest or shins | active 0.5 s, recover 0.6 s | DESIGN (kept as a line shake): the frog slaps on the chest or shins (1.8 kg x 5 m/s = 9 N s, a rock; DESIGN's stagger cannot come from a 1.8 kg body: flagged for Guy); the step in mid-stroke shakes the line (tremor 0.02, 0.3 s) | rock | DESIGN: step back or jump; Burst during the crouch | 2.5 | the stagger shakes the stroke (tremor), it does not cancel it | all |
+| **frog_kick** | 0.35 s: a frog with a wizard behind it turns its back and coils its hind legs | 1 m; both hind legs behind it | active 0.15 s, recover 0.5 s | the hind legs kick off his shins: 1.8 kg x 4 m/s = 7.2 N s (a rock), and the frog springs 1.5 m away by the reaction | rock | do not stand behind a frog; step aside | 3 | the stagger shakes the line | easy, normal, hard |
+| **box_snap** | 0.3 s: DESIGN (kept): the plies tremble 0.3 s | 1.2 m; a paper clap round the box | active 0.15 s, recover 0.4 s | DESIGN (kept as a line shake): the plies open in a paper clap (a 4 N s air blast, a rock; DESIGN's stagger flagged for Guy) and it refolds into a frog; tremor 0.02 for 0.3 s | rock | DESIGN: stay out of 1.2 m, or step back when the plies tremble | 3 | the stagger shakes the line | all |
 | **box_ram** | 0.4 s: the box rocks back on an edge twice | 2 m; two fast tumbles (0.25 s each) into the shins | active 0.5 s, recover 0.5 s | 1.8 kg of solid folded paper at 4 m/s: blunt J 7 on the shin (a rock push) | rock | step aside; a Wall; air opens it mid-roll | 4 | a rock push does not disturb the stroke | normal and hard |
 
 ## 5. Mechanic and school reactions
@@ -207,8 +207,8 @@ are DESIGN's; the rest are new here.
 
 |  | trials | easy | normal | hard |
 | --- | --- | --- | --- | --- |
-| telegraph_k | 1.2 | 1.15 | 1 | 0.85 |
-| cooldown_k | 1.3 | 1.25 | 1 | 0.8 |
+| telegraph_k | 1.3 | 1.15 | 1 | 0.85 |
+| cooldown_k | 1.5 | 1.25 | 1 | 0.8 |
 | damage_k | 0.6 | 0.7 | 1 | 1.25 |
 | count_k | 1 | 0.75 | 1 | 1.25 |
 | read_delay_s | 0.45 | 0.45 | 0.35 | 0.3 |
@@ -227,11 +227,11 @@ are DESIGN's; the rest are new here.
 | 1 | 0 / 1 / 2 | teaches the read in the open |
 | 2 | 1 / 2 / 2 | cranes over the ink swarm |
 | 4 | 2 / 2 / 3 | with mirror shards |
-| 6 | 2 / 3 / 3 | cranes harass while lurkers pin |
-| 8 | 1 / 2 / 3 | fast harassers in the late mix |
+| 6 | 2 / 1 / 2 | cranes harass while lurkers pin |
+| 8 | 1 / 2 / 2 | fast harassers in the late mix |
 
 - **Deathmatch:** eligible (weight 1.0): a page tears out of a book or noticeboard and folds into a crane.
-- **Beasts school summon:** DESIGN (kept): a beasts-school Raise; one cast is one foldling, counted once in the caps (6 per wizard, 24 in the arena) and the 2-summons limit. a page from the summoner's own spellbook: the knot's lines in gold with a thin band of the summoner's robe colour; it reads only his foes' glyphs, with the same read delay; it follows him within 6 m when it has no target; it vanishes (unfolds into a blank page that drifts down) when he falls; psychic drives it off; DESIGN: a burning summoned foldling drops burning scraps every 0.5 m for 8 s.
+- **Beasts school summon:** DESIGN (kept): a beasts-school Raise; one cast is one foldling, counted once in the caps (6 per wizard, 24 in the arena) and the 2-summons limit. A page from the summoner's own spellbook: the knot's lines in seal red with a thin band of the summoner's robe colour; it reads only his foes' glyphs, with the same read delay; it follows him within 6 m when it has no target; it vanishes (unfolds into a blank page that drifts down) when he falls; psychic drives it off; DESIGN: a burning summoned foldling drops burning scraps every 0.5 m for 8 s.
   Raise size small / medium / large = sheet x0.8 / 1 / 1.25 (cells and reach scale); lasts 30 s.
 
 ## 8. Sound and VFX
@@ -271,7 +271,7 @@ are DESIGN's; the rest are new here.
 | test_foldling | `test_box_roll_physical` | the box rolls by torque impulses (no set_pose), 90 deg per 0.5 s, and a Bolt on it moves it by the knockback model |
 | test_foldling | `test_fold_steps` | a fold takes 0.4 s in 4 steps of rigid crease rotations; the crease tell lights 0.15 s before |
 | test_foldling | `test_read_not_faster_than_human` | a glyph cancelled before 0.35 s after the live read is sure draws no fold; one held past it does (and only one per 2.5 s) |
-| test_foldling | `test_kick_and_ram_contact` | the frog kick's leg colliders and the box ram's body touch the wizard and give stagger / rock tiers |
+| test_foldling | `test_kick_and_ram_contact` | the frog kick's leg colliders and the box ram's body touch the wizard and give rock tiers (7.2 N s each) |
 | test_foldling | `test_summon_rules` | a summoned foldling reads only foes' glyphs, follows within 6 m, vanishes when the summoner falls, counts once in the caps |
 
 | shot | what it must show |
@@ -293,3 +293,117 @@ are DESIGN's; the rest are new here.
 - Knockdown and get-up per form (crane tumbles and rights itself, frog flips).
 - Palette: proposed change of paper and torn edge (Ward conflict) for the chapter-1 owner to apply to folding.json.
 - Summon details (beasts Raise): spellbook page, robe-colour band, follow 6 m, 30 s, size scaling.
+
+## 11. Revision 1: answers to the critique of 20 Dec
+
+The shared rules are in [ch1to4_shared.md](ch1to4_shared.md); this section applies them to this body and answers every
+finding (11.7). Where this section and sections 1-10 differ, this section wins.
+
+### 11.1 Knockback calibrated against real spell momentum (finding 1)
+
+Paper takes 3.5% of a Bolt's push (the Bolt tears through and goes on), so a small fire Bolt rocks it, a medium one staggers a crane out of its hover, a medium earth Bolt knocks it down, and only a great Bolt throws it. Air pushes paper 3x (DESIGN), so air throws it and opens it to the sheet: that is DESIGN's answer. A wall crumples it, never kills it, so no throw skips the fire or the knot.
+
+Body M = 1.8 kg, take_k = 0.035. dv = soft_cap(take_k x push_mult x 2.0 x J x school_k / M) (shared 1).
+
+| Bolt | J (N s) | school_k | push_mult | dv (m/s) | tier |
+| --- | --- | --- | --- | --- | --- |
+| small fire bolt | 12.6 | 1.15 | 1.0 | 0.56 | rock |
+| medium fire bolt | 31.0 | 1.15 | 1.0 | 1.39 | stagger |
+| great fire bolt | 138.0 | 1.15 | 1.0 | 5.74 | fly |
+| small water bolt | 25.2 | 1.75 | 1.0 | 1.72 | stagger |
+| medium water bolt | 62.1 | 1.75 | 1.0 | 4.23 | knockdown |
+| great water bolt | 276.4 | 1.75 | 1.0 | 7.0 | fly |
+| small earth bolt | 35.3 | 1.45 | 1.0 | 1.99 | stagger |
+| medium earth bolt | 86.9 | 1.45 | 1.0 | 4.9 | knockdown |
+| great earth bolt | 386.4 | 1.45 | 1.0 | 7.0 | fly |
+| small air bolt | 10.1 | 2.5 | 3.0 | 2.95 | knockdown |
+| medium air bolt | 24.8 | 2.5 | 3.0 | 6.11 | fly |
+| great air bolt | 110.4 | 2.5 | 3.0 | 7.0 | fly |
+| small ice bolt | 20.2 | 1.15 | 1.0 | 0.9 | rock |
+| medium ice bolt | 49.7 | 1.15 | 1.0 | 2.22 | stagger |
+| great ice bolt | 221.2 | 1.15 | 1.0 | 7.0 | fly |
+
+### 11.2 Every hit reads (Guy, 20 Dec)
+
+Within 0.1 s: the tier's push, at least 4 cells lost at the point as real pieces, the matter flash, a hurt sound by
+tier and the school's state. The smallest flinch that must read from 12 m: 0.05 m or 0.14 rad of the struck part.
+
+| tier | what the player sees |
+| --- | --- |
+| rock | the struck wing folds back 0.3 rad (crane) or the frog skids 5 cm and flattens 10%; a hole opens through every ply the hit reached; 4+ paper scraps and torn fibres fly |
+| stagger | the crane loses 1 m of height and flails; the frog skids and spins; the box rocks on an edge; the telegraph is lost |
+| knockdown | the crane tumbles out of the air onto its back; the frog flips; the box tumbles over |
+| fly | thrown as a light body (air: forced open to the sheet and sailing); into a wall at 6 m/s it crumples into a ball |
+
+### 11.3 Its blows on a wizard, from momentum (finding 13)
+
+| attack | class | blow (moving mass x speed x share, or force x time) | J (N s) | dv on 59.3 kg (m/s) | tier |
+| --- | --- | --- | --- | --- | --- |
+| crane_dive | melee | 1.8 kg x 7.0 m/s x 1.0: the whole crane stops on the hand | 12.6 | 0.42 | rock |
+| crane_slice | melee | 1.8 kg x 6.0 m/s x 0.15: a glancing cut: the edge slides through cloth and the crane flies on, losing 0.9 m/s | 1.62 | 0.05 | rock |
+| frog_pounce | melee | 1.8 kg x 5.0 m/s x 1.0: the frog stops on him | 9.0 | 0.3 | rock |
+| frog_kick | melee | 1.8 kg x 4.0 m/s x 1.0: the frog springs off him at 4 m/s: its own momentum is what he gets | 7.2 | 0.24 | rock |
+| box_snap | area | blast 4.0 N s, r 1.2 m, at 0.4 m, 1.0 m: the clap of opening plies: a small air blast | 4.0 | 0.31 / 0.08 | rock / rock |
+| box_ram | melee | 1.8 kg x 4.0 m/s x 1.0: the solid folded block stops on the shin | 7.2 | 0.24 | rock |
+
+
+
+### 11.4 Off-camera rule, disruption budget and the four VFX beats (findings 2, 3, 19)
+
+| attack | from outside the frozen drawing camera | disrupts |
+| --- | --- | --- |
+| crane_dive | in view only: the AI starts it only from inside the target's view while he draws | tremor 0.02 (the flinch: 0.02 screen height for 0.3 s) |
+| crane_slice | in view only: the AI starts it only from inside the target's view while he draws | none (it cuts the hat: no stroke effect) |
+| frog_pounce | in view only: the AI starts it only from inside the target's view while he draws | tremor 0.02 (DESIGN's line shake: 0.02 for 0.3 s (the momentum gives only a rock)) |
+| frog_kick | in view only: the AI starts it only from inside the target's view while he draws | none (a rock on the shins) |
+| box_snap | in view only: the AI starts it only from inside the target's view while he draws | tremor 0.02 (DESIGN's line shake: 0.02 for 0.3 s) |
+| box_ram | in view only: the AI starts it only from inside the target's view while he draws | none (a rock on the shin) |
+
+| attack | anticipation | release | impact | dissipation | greyscale / colour-blind / 12 m |
+| --- | --- | --- | --- | --- | --- |
+| crane_dive | 0-0.5 s: it climbs 0.5 m into his view and hangs in a V, beak on the wand hand; the seal-red knot lines pulse 0.3 -> 1.0 | 0.5 s: a straight dive at 7 m/s, paper flutter streaks off the wing tips | 0.6-0.9 s: a paper slit on the hand: 2-4 skin voxels and a thin cut, a burst of paper scraps off its beak | 0.9-1.7 s: it climbs away with heavy flaps; scraps drift down | pale page on the dark yard; the V silhouette / the V shape carries it; the red knot is extra / a 1.4 m V held still for 0.5 s |
+| crane_slice | 0-0.4 s: it banks onto its side, the wing edge turns vertical at the hat's height and a glint runs along it | 0.4 s: a low fast pass, a thin streak along the edge | 0.5 s: the hat's crown or brim slit (cloth falls), a puff of felt fibres | 0.5-1.2 s: the cut piece flutters down, the crane climbs | the edge glint is the brightest line / shape: a vertical blade line / a 1.4 m edge-on silhouette turning to a line |
+| frog_pounce | 0-0.4 s: a deep crouch, hind legs folded, the knot lines glow seal red | 0.4 s: the leap: legs extend, the folds snap straight | 0.6 s: it slaps flat on his chest or shins: a paper crumple at the contact, dust off the robe | 0.6-1.2 s: it drops and shakes itself, creases settle | crouch silhouette halves its height / shape and motion / a 0.6 m body dropping to 0.3 m |
+| frog_kick | 0-0.35 s: it turns its back (0.15 s) and coils the hind legs | 0.35 s: both legs snap back; the frog springs away 1.5 m | 0.4 s: a dust puff at the shins, a dent in the robe hem | 0.4-1.0 s: the frog lands and turns | the turn-away reads by silhouette / shape and motion / a 0.6 m body flipping its heading |
+| box_snap | 0-0.3 s: the plies tremble and a ring of paper dust lifts off the floor at 1.2 m: the area mark | 0.3 s: all the plies open at once: a flat clap of paper | 0.3-0.45 s: a ring of dust and paper scraps blown out to 1.2 m | 0.45-0.9 s: it refolds into a frog in four stepped creases | the dust ring is lighter than the floor / shape: a ring at the true radius / a 2.4 m ring |
+| box_ram | 0-0.4 s: it rocks back on an edge twice, two dense thumps | 0.4 s: two fast tumbles | 0.65-0.9 s: a thud on the shin, a scuff on the boot, paper dust | 0.9-1.4 s: it settles flat | the rocking reads by silhouette / shape and motion / a 0.4 m block tipping |
+
+### 11.5 Changes
+
+- **Calibration (finding 1):** take_k 0.035 and tier_dv [1.0, 2.5, 5.0] (was [1.5, 3.0, 5.0]); a wall at 6 m/s crumples it
+  (3 s), never kills it.
+- **Blows from momentum (finding 13):** dive 12.6 N s and slice (a glancing pass, 15%) are rocks, not "none"; the frog kick
+  is 7.2 N s (a 1.8 kg frog cannot give 30 N s: it would recoil at 16.7 m/s); the pounce is 9 N s, a rock. DESIGN's
+  "stagger" for the pounce and the snap cannot come from a 1.8 kg page; the gameplay DESIGN wanted (the line shakes) stays as
+  a 0.02 tremor. Flagged for Guy rather than inventing a contact multiplier.
+- **Slice height (LOW):** 1.95 m, the hat's crown and brim, so it is cloth only for a standing wizard; a jumping wizard meets
+  it with his face (a real cut).
+- **Off-camera (finding 2):** every foldling attack starts only from inside the drawing wizard's view (the crane takes its V
+  hover in front of him: it wants to be read).
+- **Palette (findings 16, 20):** paper `#c9b98e` (20.6 from the Ward), torn edge `#d2c094` (18.8); knot lines seal red
+  `#b5475a` instead of the ink's gold. folding.json is the chapter-1 owner's: the new pure test reads it live and reports
+  EXPECTED-FAIL until the owner applies the change, so no test passes on a palette the game does not use.
+- **Buildability (finding 21):** crane lift = lift_k x live wing cells x downstroke rate squared (it falls when it loses wing
+  cells or carries stone); the root tilt lock is off in flight (bank poses roll 1.3 rad); a fold starts only with clearance
+  for the new form, or depenetrates softly.
+- **Generator artifacts (LOW):** "-0" in the bank pose and the lowercase "a page" in the summon are fixed.
+
+### 11.6 Where it appears (finding 3)
+
+The section 7 wave table is the revised one (the group's share of the arena cap, shared 5).
+
+### 11.7 Findings answered
+
+| finding | answer |
+| --- | --- |
+| 1 light bodies | take_k 0.035, tier_dv [1, 2.5, 5], crumple (no kill) at 6 m/s; 11.1 |
+| 2 frozen camera | all six attacks in view only; pov_crane_dive |
+| 3 waves | w6 hard 2, w8 hard 2 (group share) |
+| 4 trial schools | chapter 1 lesson: fire, Burst, a Bolt through the crease; air only from chapter 2 |
+| 13 push tiers | dive 12.6 rock, slice 1.6 rock, pounce 9 rock, kick 7.2 rock, snap blast 4 rock, ram 7.2 rock; DESIGN stagger flagged |
+| 16 sameness | seal-red accent; the frog hops at 0.7 s with legs (ink has none; the shard no longer hops) |
+| 19 VFX | four beats per attack (11.4) |
+| 20 palette | new colours >= 15 from the Ward; live-file test reports EXPECTED-FAIL until applied |
+| 21 buildability | lift model, tilt lock off in flight, fold clearance / depenetration |
+| 22 reading the form | it reads the form from the drawn glyph's ending (shown at 15% of the screen at 12 m), not from the charged orb, which shows only colour and size; see section 11.5 of mirror_shard |
+| LOW | slice at the hat; "-0" and "a page" fixed; trials differ from easy |
