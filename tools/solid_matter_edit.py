@@ -79,7 +79,7 @@ def main(argv):
                 found[k] = (run, ins[k] - 1 - lead, outs[k] - 1, hits.get(k, 0) - 1 if k in hits else None)
     parts = [card(d, "title", "Spell matter is solid", ["stone, ice and water from a Burst and a Bolt meet the body:",
                                                         "they strike once, lodge in him, bounce off and rest, or splash",
-                                                        "each in real time and slowed x4 from the side, then all from the duel view at 12 m"], 3.0)]
+                                                        "each in real time and slowed x4 close up (water over the caster's shoulder), then all from the duel view at 12 m"], 3.0)]
     # (each school and form in real time, then slowed x4, from the side; then every one again from the duel's 12 m)
     order = [(row, ps) for row, _t in ROWS for ps in ("rt", "slow")] + [(row, "foe") for row, _t in ROWS]
     for row, ps in order:
