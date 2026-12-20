@@ -311,59 +311,6 @@ func _shots() -> void:
 		# front of a forearm's edge-on still, and three wizards' pieces lay in one pile.)
 		var hid := _robe_off(f) if s.slot in ["foot", "shin", "thigh"] else (_sleeve_off(f, s.side) if s.slot in ["hand", "fore", "upper"] else [])
 		var others := _others_hidden(s)
-		if OS.get_environment("DUMP") != "" and s.slot == "head":
-			var tor: VoxelPart = f.torso
-			var wm = tor.fine.get("wmm")
-			var at: Vector3 = (s.p as VoxelPart).pa
-			print("DUMP at ", at, " wmm ", wm != null, " ns ", tor.fine.get("neck_spine"))
-			if wm != null:
-				var mm: MultiMesh = wm
-				var kinds := {}
-				print("DUMP vis ", mm.visible_instance_count, " wound ", (tor.fine.wound as Dictionary).size())
-				for j in mm.visible_instance_count:
-					var tr := mm.get_instance_transform(j)
-					if tr.basis.get_scale().length() < 1e-4:
-						continue
-					var lp := tr.origin
-					var q := lp - at
-					if Vector2(q.x, q.z).length() > 0.1 or q.y < -0.08:
-						continue
-					var kd := roundi(mm.get_instance_custom_data(j).r * 16.0)
-					var key := "%d y%.2f r%.2f" % [kd, snappedf(q.y, 0.0125), snappedf(Vector2(q.x, q.z + 0.0275).length(), 0.0125)]
-					kinds[key] = int(kinds.get(key, 0)) + 1
-				var c6 := Color(0, 0, 0)
-				var n6 := 0
-				for j in mm.visible_instance_count:
-					if roundi(mm.get_instance_custom_data(j).r * 16.0) == 6:
-						c6 += mm.get_instance_color(j)
-						n6 += 1
-				print("DUMP c6 ", c6 / maxf(1.0, float(n6)), " n ", n6)
-				var inv := {}
-				for vi in (tor.fine.wound as Dictionary):
-					inv[int(tor.fine.wound[vi])] = vi
-				for j in mm.visible_instance_count:
-					var o3 := mm.get_instance_transform(j).origin - at
-					if Vector2(o3.x, o3.z + 0.0275).length() < 0.019 and o3.y > -0.02 and roundi(mm.get_instance_custom_data(j).r * 16.0) == 9:
-						var vi: int = inv.get(j / 8, -1)
-						var kk2 := j % 8
-						var pos := tor.local_positions()[vi] + (Vector3(float(kk2 & 1), float((kk2 >> 1) & 1), float((kk2 >> 2) & 1)) - Vector3(0.5, 0.5, 0.5)) * float(tor.fine.fsz)
-						print("DUMP f9 j%d v%d k%d code%d ns%s kind%d drawn%s pred%s" % [j, vi, kk2, ((tor.fine.code as PackedInt32Array)[vi] >> (2 * kk2)) & 3, str(FineBody.neck_spine(tor, vi, kk2)), tor.kinds[vi], str(o3 + at), str(pos)])
-				var gone: Dictionary = tor.fine.get("gone", {})
-				var par: PackedInt32Array = tor.fine.par
-				var xf0: Array = tor.fine.get("xf0", tor.fine.xf)
-				var cl: PackedInt32Array = tor.fine.cells
-				for sidx in xf0.size():
-					if gone.has(sidx) or par[sidx] < 0 or tor.alive[par[sidx]] == 0:
-						continue
-					var q2: Vector3 = (xf0[sidx] as Transform3D).origin - at
-					if Vector2(q2.x, q2.z).length() > 0.12 or q2.y < -0.06:
-						continue
-					var key2 := "shell paint%d y%.2f r%.2f" % [cl[sidx * 9 + 8] & 0xFF, snappedf(q2.y, 0.0125), snappedf(Vector2(q2.x, q2.z).length(), 0.0125)]
-					kinds[key2] = int(kinds.get(key2, 0)) + 1
-				var ks := kinds.keys()
-				ks.sort()
-				for kk in ks:
-					print("DUMP ", kk, " ", kinds[kk])
 		for k in 3:
 			if k == 2:
 				await _profile(s, nm)
@@ -669,8 +616,11 @@ func _head_hold(s: Dictionary, w: Wizard, dt: float) -> bool:
 	if since < 3.5:
 		look = (fc[0] as Array)[0]
 		var n: Vector3 = (fc[0] as Array)[1]
-		var front: Vector3 = w.f.torso.global_transform.basis.orthonormalized() * Vector3(0, 0, 1)
-		from = (n.normalized() + front * 0.45 + Vector3.UP * 0.3).normalized()
+		# (Down onto it from above, along the neck's line as he lies: from his front, as he lay face down, the camera went
+		# under the floor and grazed it.)
+		from = n.normalized()
+		from.y = maxf(from.y, 0.0)
+		from = (from + Vector3.UP * 0.9).normalized()
 		caption.text = "Both ends: the stump on his shoulders"
 	else:
 		look = (fc[1] as Array)[0]
@@ -686,8 +636,43 @@ func _head_hold(s: Dictionary, w: Wizard, dt: float) -> bool:
 	if (look + from * dist).y < 0.12:
 		from.y += (0.12 - (look + from * dist).y) / dist
 		from = from.normalized()
-	_frame_on(look, from, dist, 5.0 / maxf(0.05, Engine.time_scale), dt)
+	# (Each end's view chosen once, as the hold turns to it, where nothing but that end stands between the camera and its cut
+	# and the camera is in no body - the stump's view sat inside his arm, and the camera swept through him on its way - then
+	# cut to, not swept to.)
+	var key_ := "hold_stump" if since < 3.5 else "hold_head"
+	if not _sweep.has(key_):
+		_sweep[key_] = _open_view(look, from, dist, (w.f.torso if since < 3.5 else s.p) as VoxelPart)
+	_frame_on(look, _sweep[key_], dist, 0.0, dt)
 	return true
+
+
+## A way from `look` for a camera `dist` off: `d` turned round (and up) in steps until the camera is in no body and the line
+## from it to `look` meets nothing on the way but `mine` (or ends within a few cm of `look`). Else `d`.
+func _open_view(look: Vector3, d: Vector3, dist: float, mine: VoxelPart) -> Vector3:
+	var space := get_world_3d().direct_space_state
+	var ex: Array[RID] = []
+	for b in find_children("*", "CollisionObject3D", true, false):
+		if not (b as Node3D).is_visible_in_tree():
+			ex.append((b as CollisionObject3D).get_rid())
+	for up in [0.0, 0.3, 0.6]:
+		for turn in [0.0, 25.0, -25.0, 50.0, -50.0, 80.0, -80.0, 115.0, -115.0, 150.0, -150.0, 180.0]:
+			var w := d.rotated(Vector3.UP, deg_to_rad(turn))
+			w.y += up
+			w = w.normalized()
+			var from := look + w * dist
+			if from.y < 0.12:
+				continue
+			var pq := PhysicsPointQueryParameters3D.new()
+			pq.position = from
+			pq.exclude = ex
+			if not space.intersect_point(pq, 1).is_empty():
+				continue   # (the camera inside a body)
+			var rq := PhysicsRayQueryParameters3D.create(from, look - w * 0.01)
+			rq.exclude = ex
+			var hit := space.intersect_ray(rq)
+			if hit.is_empty() or (hit.collider == mine) or (hit.position as Vector3).distance_to(look) < 0.07:
+				return w
+	return d
 
 
 func _blade_mesh() -> MeshInstance3D:
