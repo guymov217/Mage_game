@@ -35,6 +35,7 @@ const SLOW := 0.3        # (the video: the moment a part comes off, played this 
 const SLOW_S := 1.6
 const CAM_MIN := 0.7     # (the sheet: no camera nearer a cut face than this, m: closer, it sat inside his shin)
 const PROFILE_DIST := 0.7
+const NEAR_CLOTH_M := 0.2   # (the sheet: cloth this near a stump is put out of its still's way)
 const ROBE_OFF_M := 0.03    # (the sheet: his trunk's cloth further than this off its box, below his waist, is his skirt)   # (the sheet: the edge-on still of a cut, from this far, m)
 const PROFILE_LINE_M := 0.36   # (and the line of the plane drawn across it, this long)
 const CAM_CLEAR := 0.8   # (the video: the camera keeps this far (m, level) from his trunk's middle, never inside him)
@@ -310,6 +311,9 @@ func _shots() -> void:
 		# after. Every other piece on the ground is put out of sight while this part's are taken: the severed head stood in
 		# front of a forearm's edge-on still, and three wizards' pieces lay in one pile.)
 		var hid := _robe_off(f) if s.slot in ["foot", "shin", "thigh"] else (_sleeve_off(f, s.side) if s.slot in ["hand", "fore", "upper"] else [])
+		# (And every bit of cloth near the stump, whatever part wears it: the upper arm's stump sat under his robe's shoulder,
+		# the foot's under the hem of his robe on the shin, and the stills showed cloth, not the cut.)
+		hid.append_array(_near_cloth_off(f, (faces[0] as Array)[0], NEAR_CLOTH_M))
 		var others := _others_hidden(s)
 		for k in 3:
 			if k == 2:
@@ -438,6 +442,25 @@ func _clear_view(look: Vector3, d: Vector3, dist: float, s: Dictionary, piece: b
 			if hit.is_empty() or ok.has((hit.collider as CollisionObject3D).get_rid()) or (hit.position as Vector3).distance_to(look) < 0.06:
 				return w
 	return d
+
+
+## Every cloth fine voxel of `f` (any part's: the robe, sleeves, hem, boots' cuffs) within `r` m of `at` (world) not drawn,
+## for a stump's still: [[part, the cells put away]], as _robe_off. Drawing only: under the cloth the body is whole.
+func _near_cloth_off(f: Fighter, at: Vector3, r: float) -> Array:
+	var out := []
+	for a: VoxelPart in f.parts:
+		if a == null or not is_instance_valid(a) or a.severed or a.fine.is_empty() or not a.fine.has("xf"):
+			continue
+		var gone: Dictionary = a.fine.get("gone", {})
+		var x0: Array = a.fine.get("xf0", a.fine.xf)
+		var cells := []
+		for c in (a.fine.get("over", PackedInt32Array()) as PackedInt32Array):
+			if not gone.has(c) and a.to_global((x0[c] as Transform3D).origin).distance_to(at) < r:
+				cells.append(c)
+		if not cells.is_empty():
+			FineBody.show_cells(a, cells, false)
+			out.append([a, cells])
+	return out
 
 
 ## His loose robe below the waist (the skirt's shares on his trunk and his legs) not drawn, for a still of a leg's stump:
