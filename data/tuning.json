@@ -1100,6 +1100,7 @@
   "defense.dodge_exit_k": {"value": 0.3, "impl": true, "doc": "הגנה והתחמקות: זינוק של 3 מטר: as the dash ends his flat speed is braked to this share of the dash's (he lands on his feet, the 3 m kept)"},
   "defense.dodge_keep_feet_s": {"value": 0.2, "impl": true, "doc": "הגנה והתחמקות: זינוק: his feet are kept under him (Fighter.keep_feet_t) for the dash and this long after it: a dash is a move of his own, never a fall"},
   "defense.dodge_speed_cap_k": {"value": 2.0, "impl": true, "doc": "הגנה והתחמקות: זינוק של 3 מטר: the dash's program steers the distance covered to defense.dodge_m over defense.dodge_s, never faster than this x the plain dash speed (dodge_m / dodge_s)"},
+  "defense.dodge_pass_forms": {"value": ["bolt", "mark"], "impl": true, "doc": "הגנה והתחמקות: זינוק עונה לקסמים שמכוונים ידנית (Bolt, שוטים, קרניים); סימן: זינוק עובר דרכו: the solid pieces of these forms pass through a dashing wizard (SolidPieces, R3); a Burst's chunks, debris and falls still land"},
   "_duel_c": "docs/tech/duel_core.md package C (round controller and HUD): its new keys go right below this line, nowhere else",
   "duel.between_rounds_s": {"value": 10.0, "doc": "לולאות המשחק: מולטיפלייר (בין הסיבובים יש 10 שניות עם חזרה על הקסם המכריע מנקודת המבט של המפסיד)"},
   "duel.round_end_slowmo_s": {"value": 0.5, "impl": true, "doc": "docs/style/hud_hub.md A7: the round's end runs in slow motion this long (offline only; never in a networked duel)"},

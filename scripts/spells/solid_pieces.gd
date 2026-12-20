@@ -325,6 +325,7 @@ func sweep(space: PhysicsDirectSpaceState3D, p: Piece, motion: Vector3) -> Dicti
 		for cp: VoxelPart in p.caster.parts:
 			if is_instance_valid(cp):
 				ex.append(cp.get_rid())
+	_dodge_exclude(p, ex)
 	_q.exclude = ex
 	var cm := space.cast_motion(_q)
 	if cm.is_empty() or float(cm[1]) >= 1.0:
@@ -344,6 +345,18 @@ func sweep(space: PhysicsDirectSpaceState3D, p: Piece, motion: Vector3) -> Dicti
 			return {}
 		return {"safe": safe, "collider": rh.collider, "normal": rh.normal, "point": rh.position}
 	return {"safe": safe, "collider": instance_from_id(int(info.collider_id)), "normal": info.normal, "point": info.point}
+
+
+## The dash (docs/tech/duel_core.md R3): an aimed piece (its form in defense.dodge_pass_forms: a Bolt's body) passes through
+## a wizard while Knockback.dodge_check says he is dashing; a Burst's chunks, debris and anything else still meet him.
+func _dodge_exclude(p: Piece, ex: Array[RID]) -> void:
+	if not Knockback.dodge_check.is_valid() or not (Tuning.arr("defense.dodge_pass_forms") as Array).has(p.form):
+		return
+	for f: Fighter in fighters():
+		if f != p.caster and bool(Knockback.dodge_check.call(f)):
+			for fp: VoxelPart in f.parts:
+				if is_instance_valid(fp):
+					ex.append(fp.get_rid())
 
 
 # ------------------------------------------------------------------------------------------------ contact
