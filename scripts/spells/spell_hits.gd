@@ -177,8 +177,11 @@ static func send_off(p: Variant, h: Dictionary) -> void:
 	way.y = maxf(way.y, 0.0)
 	var out: Vector3 = part.global_position - (part.parent_part.global_position if part.parent_part != null and is_instance_valid(part.parent_part) else part.global_position)
 	out.y = 0.0
-	var go := way.normalized() + (out.normalized() * 0.5 if out.length() > 0.001 else Vector3.ZERO) + Vector3.UP * 0.35
-	part.linear_velocity += go.normalized() * Tuning.f("wizard.sever_push_mps")
+	var head := part.part_name == "head"
+	# (A head sits on the stump it was cut from, between his shoulders: it leaves faster and higher (wizard.sever_head_*),
+	# or it rolled against his shoulders and hid the stump, and it read at 12 m as a head still on.)
+	var go := way.normalized() + (out.normalized() * 0.5 if out.length() > 0.001 else Vector3.ZERO) + Vector3.UP * (Tuning.f("wizard.sever_head_up") if head else 0.35)
+	part.linear_velocity += go.normalized() * Tuning.f("wizard.sever_head_push_mps" if head else "wizard.sever_push_mps")
 	var ax: Vector3 = h.get("axis", Vector3.ZERO)
 	if ax.length() > 0.001:
 		part.angular_velocity += ax.normalized() * Tuning.f("wizard.sever_spin_rps") * TAU
