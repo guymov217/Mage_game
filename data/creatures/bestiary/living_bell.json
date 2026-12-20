@@ -44,7 +44,7 @@
    "doc": "כללים לכל היצורים (10 פיקסלים לפחות)",
    "impl": false
   },
-  "silhouette": "a big bronze bell hung from a carved oak wall arm by bronze yoke rings, a velvet pennant on the arm; a band of engraved runes round its waist lights as it winds up to ring",
+  "silhouette": "a big bronze bell hung from a carved oak wall arm by bronze yoke rings, a velvet pennant on the arm; a band of engraved hour marks round its waist lights one mark at a time as the countdown to the next ring; the clapper ball shows below the lip",
   "original": "not a cursed church bell or a monster with a face: a lesson bell that rang for so long it learned the beat by heart; no eyes, no mouth, the clapper is the only thing that moves by itself",
   "palette": {
    "bronze": "#5a4a30",
@@ -55,8 +55,7 @@
    "clapper": "#2e2a22",
    "oak": "#3a2a20",
    "pennant": "#46304f",
-   "runes": "#ffddcc",
-   "ring_rim": "#eeccaa"
+   "hour_marks": "#a7deb4"
   },
   "palette_roles": {
    "bronze": "aged bronze shell",
@@ -67,8 +66,7 @@
    "clapper": "the wrought-iron clapper",
    "oak": "the corbel arm",
    "pennant": "the velvet pennant (dull plum)",
-   "runes": "the engraved waist runes, lit by the wind-up (accent)",
-   "ring_rim": "the ring wave's thin bright rim (accent)"
+   "hour_marks": "twelve engraved hour marks in a band round the waist (straight ticks, clock-like; never a ring of glyphs, so never the Rune form's shape language, critique M7), lit verdigris-mint one by one as the countdown (accent)"
   },
   "matter_keys": [
    "bronze",
@@ -81,12 +79,11 @@
    "pennant"
   ],
   "accent_keys": [
-   "runes",
-   "ring_rim"
+   "hour_marks"
   ],
   "accent_cover": {
    "value": 0.09,
-   "doc": "הבסטיארי הקסום: פעמון חי (docs/bestiary/living_bell.md 1) (the rune band; emission 0.25 at rest, 1.0 at the ring)",
+   "doc": "הבסטיארי הקסום: פעמון חי (docs/bestiary/living_bell.md 1) (the lit hour-mark band)",
    "impl": true
   },
   "accent_lstar_min": {
@@ -100,14 +97,58 @@
    "impl": true
   },
   "reserved_de_min": {
-   "value": 9.5,
-   "doc": "הבסטיארי הקסום: פעמון חי (docs/bestiary/living_bell.md 1)",
+   "value": 10.0,
+   "doc": "הבסטיארי הקסום: פעמון חי (docs/bestiary/living_bell.md 1) (one bestiary rule (critique C3): accents CIEDE2000 >= 10 from every school colour and the Ward)",
+   "impl": true
+  },
+  "reserved_min_de76": {
+   "value": 10.0,
+   "doc": "הבסטיארי הקסום: פעמון חי (docs/bestiary/living_bell.md 1) (the chapter 1-4 rule: every colour CIE76 >= 10 from schools and the Ward)",
+   "impl": true
+  },
+  "ward_de_min": {
+   "value": 15.0,
+   "doc": "הבסטיארי הקסום: פעמון חי (docs/bestiary/living_bell.md 1) (critique M6: accents >= 15 CIEDE2000 from the Ward)",
    "impl": true
   },
   "matter_de_min": {
    "value": 6.0,
    "doc": "הבסטיארי הקסום: פעמון חי (docs/bestiary/living_bell.md 1) (CIEDE2000: matter never reads as a school colour or the Ward)",
    "impl": true
+  },
+  "accent_family": "verdigris mint (the patina lit from inside); no other creature in the bestiary uses it; the ring wave has no warm-white rim",
+  "geometry": {
+   "text": "critique H2: the lip hangs 1.85 m above the floor at rest (head height: the swinging lip strikes heads and shoulders in its arc); the clapper ball (0.24 m) hangs 0.15 m below the lip, its centre 1.58 m up, so an ice Bolt from a standing wand at 12 m has a clear line to it",
+   "lip_height_m": {
+    "value": 1.85,
+    "doc": "הבסטיארי הקסום: פעמון חי (docs/bestiary/living_bell.md 1)",
+    "impl": true
+   },
+   "clapper_below_lip_m": {
+    "value": 0.15,
+    "doc": "הבסטיארי הקסום: פעמון חי (docs/bestiary/living_bell.md 1)",
+    "impl": true
+   },
+   "clapper_ball_m": {
+    "value": 0.24,
+    "doc": "הבסטיארי הקסום: פעמון חי (docs/bestiary/living_bell.md 1)",
+    "impl": true
+   },
+   "clapper_px_12m": {
+    "value": 11.7,
+    "doc": "הבסטיארי הקסום: פעמון חי (docs/bestiary/living_bell.md 1) (0.24 m at 48.6 px/m)",
+    "impl": true
+   },
+   "lip_radius_from_pivot_m": {
+    "value": 1.6,
+    "doc": "הבסטיארי הקסום: פעמון חי (docs/bestiary/living_bell.md 1)",
+    "impl": true
+   },
+   "mouth_r_m": {
+    "value": 0.9,
+    "doc": "הבסטיארי הקסום: פעמון חי (docs/bestiary/living_bell.md 1)",
+    "impl": true
+   }
   }
  },
  "body": {
@@ -276,18 +317,28 @@
     "value": 3,
     "doc": "הבסטיארי הקסום: פעמון חי (docs/bestiary/living_bell.md 2) (fire hits within 4 s that make it hot for 6 s)",
     "impl": true
+   },
+   "toll_shell_lost": {
+    "value": 0.25,
+    "doc": "הבסטיארי הקסום: פעמון חי (docs/bestiary/living_bell.md 4) (critique H2: the great toll comes at 25% of the shell lost (or the first crack line), before death at 45%)",
+    "impl": true
    }
   },
   "poise": {
-   "rule": "hung, a push becomes swing: dv at the lip = 2 J / 542; a medium bolt (31 N s) sways it about 2 degrees, a great charged earth bolt (386 N s) about 24 degrees. A stagger-tier dv (1.0 m/s) knocks its swing out of phase: the ring comes 0.5 s later; a knockdown-tier one restarts its wind-up. Fallen, it rocks and rolls like any heavy body.",
+   "rule": "hung, a push becomes swing: dv at the lip = 2 J / 542; a medium bolt (31 N s) sways it about 2 degrees, a great charged earth bolt (386 N s) about 24 degrees. A push changes the swing's phase and amplitude, and the hour band is recomputed from the real swing every tick, so the countdown never lies: a stagger-tier push (0.5 m/s at the lip) shifts the next ring, a knockdown-tier one (1.5) damps the swing below ring amplitude and the band empties and starts again. Fallen, it rocks and rolls like any heavy body.",
    "swing_len_m": {
-    "value": 1.2,
-    "doc": "הבסטיארי הקסום: פעמון חי (docs/bestiary/living_bell.md 2) (yoke to the lip's centre of percussion)",
+    "value": 0.994,
+    "doc": "הבסטיארי הקסום: פעמון חי (docs/bestiary/living_bell.md 3) (critique H1: the effective pendulum length (centre of percussion under the yoke pin): natural period 2 pi sqrt(0.994 / 9.81) = 2.0 s)",
+    "impl": true
+   },
+   "period_s": {
+    "value": 2.0,
+    "doc": "הבסטיארי הקסום: פעמון חי (docs/bestiary/living_bell.md 3) (the natural swing period; a half-swing is 1.0 s)",
     "impl": true
    }
   },
   "remains": {
-   "clapper shattered": "the bell sways to rest and hangs silent, runes dark: an ordinary bell; iron and ice shards below",
+   "clapper shattered": "the bell sways to rest and hangs silent, hour marks dark: an ordinary bell; iron and ice shards below",
    "clapper severed": "the clapper falls clanging; the bell hangs silent",
    "cracked": "its last ring is a dull broken clang; the crack glows and dims; it hangs cracked",
    "fallen and battered": "the bell split into 2-3 bronze pieces (sleeping Breakables)",
@@ -299,15 +350,15 @@
   "hung": {
    "speed_mps": {
     "value": 0,
-    "doc": "הבסטיארי הקסום / יצורים (encounters.json speed 0)",
-    "impl": false
+    "doc": "הבסטיארי הקסום: פעמון חי (docs/bestiary/living_bell.md 3)",
+    "impl": true
    },
    "cycle_s": {
-    "value": 4.0,
-    "doc": "הבסטיארי הקסום / יצורים (מצלצל כל 4 שניות)",
-    "impl": false
+    "value": 2.0,
+    "doc": "הבסטיארי הקסום: פעמון חי (docs/bestiary/living_bell.md 3) (the natural period)",
+    "impl": true
    },
-   "how": "it does not travel: it swings on its yoke (PD motor on the swing hinge) and turns its mouth slowly (yaw 0.5 rad/s) toward the nearest wizard"
+   "how": "it does not travel: it swings at its natural period (2.0 s) on its yoke, the amplitude building each half-swing toward the ring (a PD pump on the swing hinge adds energy at the bottom of each swing, never a keyed path); the swing plane yaws 0.5 rad/s toward the nearest wizard"
   },
   "rock_roll": {
    "speed_mps": {
@@ -317,10 +368,10 @@
    },
    "cycle_s": {
     "value": 0.9,
-    "doc": "הבסטיארי הקסום: פעמון חי (docs/bestiary/living_bell.md 3) (three rocks build each lurch)",
+    "doc": "הבסטיארי הקסום: פעמון חי (docs/bestiary/living_bell.md 3)",
     "impl": true
    },
-   "how": "fallen: it rolls on its lip, the clapper's swing inside driving the rock; it lurches toward the nearest wizard"
+   "how": "fallen on its side, a truncated cone rolls in a circle round its crown (radius 1.9 m, the slant height); the clapper's rocking inside drives it and steers the crown's pivot; the circle's centre (the crown) is the tell of where the lip will pass"
   }
  },
  "animations": {
@@ -340,7 +391,7 @@
     "impl": true
    },
    "drive": "physics swing + procedural",
-   "what": "variants: a slow 3 degree sway, the clapper drifting and ticking the wall softly, the pennant moving in the draught"
+   "what": "variants: a slow 3 degree sway, the clapper drifting and ticking the wall softly, the pennant moving in the draught; the hour band shows the countdown even at rest"
   },
   "locomotion": {
    "keys_s": {
@@ -359,7 +410,7 @@
     "impl": true
    },
    "drive": "physics (rocking body)",
-   "what": "fallen: rocks three times and lurches"
+   "what": "fallen: it rocks and rolls in an arc round its crown"
   },
   "turn": {
    "keys_s": {
@@ -376,7 +427,7 @@
     "impl": true
    },
    "drive": "PD yaw on the yoke",
-   "what": "the mouth turns toward the nearest wizard, 0.5 rad/s, the yoke creaking"
+   "what": "the swing plane turns toward the nearest wizard at 0.5 rad/s, the yoke creaking (the front of a bell is its swing plane: a mouth-down bell is symmetric under yaw)"
   },
   "alert": {
    "keys_s": {
@@ -411,7 +462,7 @@
     "impl": true
    },
    "drive": "PD swing targets + keyed clapper",
-   "what": "ring: backswing to 18 degrees, forward to -22 with the clapper drawn back, the rune band filling like a fuse, dust falling from the yoke; slam: a big 35 degree backswing, the yoke groans"
+   "what": "ring: the last 0.7 s of the final half-swing: all twelve hour marks lit, the clapper drawn back and glowing, dust falling from the yoke (the countdown before it, over the whole interval, is the band filling mark by mark with a swing that grows each half-swing); toll and fall: their own tracks"
   },
   "attack_active": {
    "keys_s": {
@@ -446,7 +497,7 @@
     "impl": true
    },
    "drive": "physics (swing decays)",
-   "what": "the swing dies away, the runes fade to rest"
+   "what": "the swing dies away, the hour marks fade to rest"
   },
   "frozen_clapper": {
    "keys_s": {
@@ -483,7 +534,7 @@
     "impl": true
    },
    "drive": "PD swing + keyed",
-   "what": "the pennant flares up, every rune lights at once, then three rings a second apart"
+   "what": "the pennant flares up, every hour mark lights at once, then three rings a second apart"
   },
   "hurt_flinch": {
    "keys_s": {
@@ -518,7 +569,7 @@
     "impl": true
    },
    "drive": "physics",
-   "what": "a big swing knocks its rhythm off: the ring is late by 0.5 s"
+   "what": "a push changes the swing: the band recomputes at once and shows the new countdown (it never lies)"
   },
   "knockdown_getup": {
    "keys_s": {
@@ -582,7 +633,7 @@
     "doc": "הבסטיארי הקסום / יצורים (encounters.json windup 0.7; מתנדנד לפני כן)",
     "impl": false
    },
-   "tell": "a two-beat swing (back 18 degrees, forward -22), the clapper drawn back and glowing, the rune band filling like a fuse round the waist, dust falling from the yoke",
+   "tell": "the countdown: the bell swings at its natural period and the twelve hour marks round its waist light one by one over the whole interval, starting the moment the last ring ends, while each half-swing grows; the strong tell is the last 0.7 s of the final half-swing: every mark lit, the clapper drawn back and glowing, dust falling from the yoke",
    "range_m": {
     "value": [
      0.0,
@@ -591,7 +642,7 @@
     "doc": "הבסטיארי הקסום / יצורים (רדיוס 8 מטר)",
     "impl": false
    },
-   "area": "a sphere expanding at 16 m/s to 8 m (0.5 s to the edge); behind the bell the radius is x0.6",
+   "area": "a sphere expanding at 16 m/s to 8 m (0.5 s to the edge); beside the swing plane the radius is x0.6",
    "active_s": {
     "value": 0.5,
     "doc": "הבסטיארי הקסום: פעמון חי (docs/bestiary/living_bell.md 4)",
@@ -608,39 +659,34 @@
     "impl": true
    },
    "hit": {
-    "kind": "push",
-    "mass_kg": {
-     "value": 0.0,
-     "doc": "הבסטיארי הקסום: פעמון חי (docs/bestiary/living_bell.md 4) (a pressure wave)",
-     "impl": true
-    },
-    "speed_mps": {
-     "value": 16,
-     "doc": "הבסטיארי הקסום: פעמון חי (docs/bestiary/living_bell.md 4) (the wave front's speed)",
-     "impl": true
-    },
-    "can_sever": false,
-    "radius_m": {
-     "value": 8.0,
-     "doc": "הבסטיארי הקסום: פעמון חי (docs/bestiary/living_bell.md 4)",
-     "impl": true
-    },
-    "extra": "a blast whose push reaches only 3 m"
-   },
-   "push": {
-    "kind": "none",
-    "tier": "none"
-   },
-   "push_wave": {
     "kind": "blast",
     "J_Ns": {
-     "value": 8,
-     "doc": "הבסטיארי הקסום: פעמון חי (docs/bestiary/living_bell.md 4) (the push part of the wave)",
+     "value": 8.0,
+     "doc": "הבסטיארי הקסום: פעמון חי (docs/bestiary/living_bell.md 4) (critique H2: the emitter is a blast of 8 N s whose push reaches 3 m; the erase front goes on to 8 m)",
      "impl": true
     },
     "radius_m": {
      "value": 3.0,
-     "doc": "הבסטיארי הקסום: פעמון חי (docs/bestiary/living_bell.md 4) (the push part of the wave)",
+     "doc": "הבסטיארי הקסום: פעמון חי (docs/bestiary/living_bell.md 4)",
+     "impl": true
+    },
+    "erase_radius_m": {
+     "value": 8.0,
+     "doc": "הבסטיארי הקסום: פעמון חי (docs/bestiary/living_bell.md 4)",
+     "impl": true
+    },
+    "can_sever": false
+   },
+   "push": {
+    "kind": "blast",
+    "J_Ns": {
+     "value": 8.0,
+     "doc": "הבסטיארי הקסום: פעמון חי (docs/bestiary/living_bell.md 4)",
+     "impl": true
+    },
+    "radius_m": {
+     "value": 3.0,
+     "doc": "הבסטיארי הקסום: פעמון חי (docs/bestiary/living_bell.md 4)",
      "impl": true
     },
     "at_m": {
@@ -649,7 +695,7 @@
       1.0,
       2.0
      ],
-     "doc": "הבסטיארי הקסום: פעמון חי (docs/bestiary/living_bell.md 4) (the push part of the wave)",
+     "doc": "הבסטיארי הקסום: פעמון חי (docs/bestiary/living_bell.md 4)",
      "impl": true
     },
     "dv_mps": {
@@ -658,7 +704,7 @@
       0.63,
       0.31
      ],
-     "doc": "הבסטיארי הקסום: פעמון חי (docs/bestiary/living_bell.md 4) (the push part of the wave) (dv = gain_blast x J x (1 - d/r) / 59.3 kg)",
+     "doc": "הבסטיארי הקסום: פעמון חי (docs/bestiary/living_bell.md 4)",
      "impl": true
     },
     "tier": [
@@ -669,11 +715,6 @@
    },
    "wave_mps": {
     "value": 16,
-    "doc": "הבסטיארי הקסום: פעמון חי (docs/bestiary/living_bell.md 4)",
-    "impl": true
-   },
-   "behind_k": {
-    "value": 0.6,
     "doc": "הבסטיארי הקסום: פעמון חי (docs/bestiary/living_bell.md 4)",
     "impl": true
    },
@@ -694,73 +735,402 @@
    },
    "voxels": "within 1.5 m of the lip a sand-blast of 1-3 surface voxels (cloth first); none farther out",
    "effect": "as the front passes a wizard, any stroke he is drawing is erased (DESIGN; no mana was paid, the focus spent is lost); a charged orb survives (the glyph was finished) but the aim shakes 0.02 rad for 0.3 s; glass, ice and crystal within 4 m crack (everything breaks)",
-   "dodge": "draw between rings (the wave reaches 8 m 1.2 s after the tell starts), draw short, stand past 8 m or behind it, use Echo, freeze the clapper, grip it with telekinesis, or cancel the ring with a sound spell in the wave's path",
-   "draw_then_aim": "the bell's lesson: draw right after a ring and hold the charge through the next one; the orb is safe, the stroke is not"
-  },
-  "swing_slam": {
-   "title": "Swing slam",
-   "telegraph_s": {
+   "dodge": "draw right after a ring (the band empties: a full interval to draw), draw short, stand past 8 m or beside the swing plane (x0.6), use Echo, freeze the clapper, grip it with telekinesis, or cancel the ring with a sound spell in the wave's path",
+   "draw_then_aim": "the bell's lesson: draw right after a ring and hold the charge through the next one; the orb is safe, the stroke is not",
+   "side_k": {
     "value": 0.6,
-    "doc": "הבסטיארי הקסום: פעמון חי (docs/bestiary/living_bell.md 4)",
+    "doc": "הבסטיארי הקסום: פעמון חי (docs/bestiary/living_bell.md 4) (beside the swing plane (90 degrees to it) the radius is x0.6; there is no \"behind\": behind is the wall)",
     "impl": true
    },
-   "tell": "a big backswing away from the wizard (35 degrees), the yoke groans, the pennant whips",
+   "self_ring": {
+    "text": "critique L4: a ring the players cause (a 40 N s hit, lightning, sound) gives a 0.3 s hum first: the marks flicker and the shell hums, then the wave",
+    "hum_s": {
+     "value": 0.3,
+     "doc": "הבסטיארי הקסום: פעמון חי (docs/bestiary/living_bell.md 4)",
+     "impl": true
+    }
+   },
+   "net": "one rule for every creature effect on a stroke (the moth's bite, the bell's erase, the leech's tremor): it is judged on the shared simulation clock against the stroke's own tick-stamped samples (StrokeSample.tick), never against local frame time. The drawing client predicts it with the same seeded sim; the server's result is final. On a mismatch the client shows the server's truth within 0.1 s: a stroke the server cut snaps back to the cut point and the trimmed tail fades grey (the same fade as a cancel); a cut the client predicted but the server did not re-lights the tail. Test: the same input recording and seed on host and client give the same tick for the bite or the erase.",
+   "interrupt": "the ring is never cancelled by a push: the ring follows the real swing and the band always shows the true next ring; a stagger shifts it, a knockdown damps the swing and the countdown restarts from empty; the fall cannot be stopped; a knockdown-tier push on a fallen bell stops its roll",
+   "anim": {
+    "value": {
+     "tier_key": "telegraph_s",
+     "anticipation": [
+      {
+       "t": 0.0,
+       "j": {
+        "yoke": -0.22,
+        "yoke_yaw": 0.0,
+        "clapper": 0.1,
+        "pennant": 0.1
+       },
+       "root": [
+        0.0,
+        0.0,
+        0.0
+       ]
+      },
+      {
+       "t": 0.15,
+       "j": {
+        "yoke": -0.12,
+        "yoke_yaw": 0.0,
+        "clapper": 0.2,
+        "pennant": 0.1
+       },
+       "root": [
+        0.0,
+        0.0,
+        0.0
+       ]
+      },
+      {
+       "t": 0.45,
+       "j": {
+        "yoke": 0.12,
+        "yoke_yaw": 0.0,
+        "clapper": 0.32,
+        "pennant": 0.05
+       },
+       "root": [
+        0.0,
+        0.0,
+        0.0
+       ]
+      },
+      {
+       "t": 0.7,
+       "j": {
+        "yoke": 0.38,
+        "yoke_yaw": 0.0,
+        "clapper": 0.0,
+        "pennant": 0.0
+       },
+       "root": [
+        0.0,
+        0.0,
+        0.0
+       ]
+      }
+     ],
+     "hold": [
+      0.0,
+      0.15
+     ],
+     "strike_frame_s": 0.0,
+     "contact_frame_s": 0.0,
+     "active": [
+      {
+       "t": 0.0,
+       "j": {
+        "yoke": 0.38,
+        "yoke_yaw": 0.0,
+        "clapper": -0.38,
+        "pennant": 0.0
+       },
+       "root": [
+        0.0,
+        0.0,
+        0.0
+       ]
+      },
+      {
+       "t": 0.05,
+       "j": {
+        "yoke": 0.37,
+        "yoke_yaw": 0.0,
+        "clapper": -0.2,
+        "pennant": 0.0
+       },
+       "root": [
+        0.0,
+        0.0,
+        0.0
+       ]
+      },
+      {
+       "t": 0.5,
+       "j": {
+        "yoke": 0.2,
+        "yoke_yaw": 0.0,
+        "clapper": 0.05,
+        "pennant": 0.0
+       },
+       "root": [
+        0.0,
+        0.0,
+        0.0
+       ]
+      }
+     ],
+     "follow_through": {
+      "overshoot_rad": 0.12,
+      "settle_s": 0.3
+     },
+     "recovery": [
+      {
+       "t": 0.0,
+       "j": {
+        "yoke": 0.2,
+        "yoke_yaw": 0.0,
+        "clapper": 0.05,
+        "pennant": 0.0
+       },
+       "root": [
+        0.0,
+        0.0,
+        0.0
+       ]
+      },
+      {
+       "t": 0.6,
+       "j": {
+        "yoke": -0.1,
+        "yoke_yaw": 0.0,
+        "clapper": 0.0,
+        "pennant": 0.0
+       },
+       "root": [
+        0.0,
+        0.0,
+        0.0
+       ]
+      }
+     ],
+     "note": "the swing is physics and is never stretched: the hold here is the full-band moment before the clapper draws back, so easier tiers light the whole band earlier in the same swing (trials 0.8, easy 0.9 s); the clapper strikes the far wall at the forward apex, rebounds 0.12 rad and settles in 0.3 s"
+    },
+    "doc": "הבסטיארי הקסום: פעמון חי (docs/bestiary/living_bell.md 3, attack pose tracks) (critique C2: joint targets in rad, root offset in m [x side, y up, z toward the target]; difficulty stretches only the hold segment)",
+    "impl": true
+   },
+   "countdown": {
+    "text": "the band fills over the whole interval: one mark per interval / 12, from the moment the last ring ends; it is recomputed from the real swing every tick",
+    "marks": {
+     "value": 12,
+     "doc": "הבסטיארי הקסום: פעמון חי (docs/bestiary/living_bell.md 4)",
+     "impl": true
+    }
+   }
+  },
+  "swing_slam": {
+   "title": "Swing strike (the arc)",
+   "telegraph_s": {
+    "value": 0.5,
+    "doc": "הבסטיארי הקסום: פעמון חי (docs/bestiary/living_bell.md 4) (critique H1/H2: a quarter period: from the backswing's apex the lip reaches the bottom of its arc in 0.5 s)",
+    "impl": true
+   },
+   "tell": "the backswing's apex: the bell hangs a moment at the top of its backswing, the yoke groans and the pennant whips, then the lip comes down through head height; the arc's plane is the plane it has turned toward you",
    "range_m": {
     "value": [
      0.0,
-     2.4
+     1.5
     ],
-    "doc": "הבסטיארי הקסום: פעמון חי (docs/bestiary/living_bell.md 4)",
+    "doc": "הבסטיארי הקסום: פעמון חי (docs/bestiary/living_bell.md 4) (along the swing plane: the shell's radius 0.9 m plus the lip's excursion 0.6 m at 22 degrees)",
     "impl": true
    },
-   "area": "the swing's arc under and beside the bell (a plane: 1 m sideways is out of it)",
+   "area": "the lip's arc at head and shoulder height: a band 1.5 m either side of the bell along the swing plane, 0.5 m across it",
    "active_s": {
     "value": 0.3,
     "doc": "הבסטיארי הקסום: פעמון חי (docs/bestiary/living_bell.md 4)",
     "impl": true
    },
    "recover_s": {
-    "value": 0.8,
+    "value": 0.5,
     "doc": "הבסטיארי הקסום: פעמון חי (docs/bestiary/living_bell.md 4)",
     "impl": true
    },
    "cooldown_s": {
-    "value": 5.0,
-    "doc": "הבסטיארי הקסום: פעמון חי (docs/bestiary/living_bell.md 4)",
+    "value": 1.0,
+    "doc": "הבסטיארי הקסום: פעמון חי (docs/bestiary/living_bell.md 4) (every pass: the swing is the hit)",
     "impl": true
    },
    "hit": {
     "kind": "blunt",
     "mass_kg": {
-     "value": 63,
-     "doc": "הבסטיארי הקסום: פעמון חי (docs/bestiary/living_bell.md 4) (the lip's effective mass at contact)",
+     "value": 480,
+     "doc": "הבסטיארי הקסום: פעמון חי (docs/bestiary/living_bell.md 4) (the real shell)",
      "impl": true
     },
     "speed_mps": {
-     "value": 2.06,
-     "doc": "הבסטיארי הקסום: פעמון חי (docs/bestiary/living_bell.md 4) (a 35 degree swing of 1.2 m)",
+     "value": 1.94,
+     "doc": "הבסטיארי הקסום: פעמון חי (docs/bestiary/living_bell.md 4) (the lip at the bottom of a 22 degree ring swing: 0.384 rad x 3.15 rad/s x 1.6 m)",
      "impl": true
     },
-    "can_sever": false
+    "can_sever": false,
+    "effective_rule": "effective_mass",
+    "restitution": {
+     "value": 0.2,
+     "doc": "הבסטיארי הקסום: פעמון חי (docs/bestiary/living_bell.md 4) (bronze on a body)",
+     "impl": true
+    }
    },
    "push": {
     "kind": "point",
     "J_Ns": {
-     "value": 130,
+     "value": 122.87,
      "doc": "הבסטיארי הקסום: פעמון חי (docs/bestiary/living_bell.md 4)",
      "impl": true
     },
     "dv_mps": {
-     "value": 4.38,
-     "doc": "הבסטיארי הקסום: פעמון חי (docs/bestiary/living_bell.md 4) (dv = gain_hit x J / 59.3 kg)",
+     "value": 4.14,
+     "doc": "הבסטיארי הקסום: פעמון חי (docs/bestiary/living_bell.md 4)",
      "impl": true
     },
     "tier": "knockdown"
    },
-   "voxels": "a blunt crater about 0.06 m where the lip strikes",
-   "effect": "a knockdown: the wizard is thrown 1-2 m off his feet",
-   "dodge": "do not stand under it; step 1 m sideways out of the swing plane during the backswing; the Ward halves it",
-   "draw_then_aim": "none special"
+   "voxels": "a blunt crater about 0.06 m where the lip strikes (hat, head or shoulder); on the head, DESIGN's head-hit penalty",
+   "effect": "a knockdown: the wizard is thrown 1-2 m off his feet away from the bell",
+   "dodge": "do not stand in the arc; step 0.5 m out of the swing plane during the backswing; duck under nothing (the lip is at head height); the Ward halves it",
+   "draw_then_aim": "none special",
+   "by_amplitude": {
+    "text": "the strike grows with the swing: a 6 degree build swing (lip 0.53 m/s) staggers, the 22 degree ring swing (1.94 m/s) knocks down",
+    "build_6deg_J": {
+     "value": 33.6,
+     "doc": "הבסטיארי הקסום: פעמון חי (docs/bestiary/living_bell.md 4)",
+     "impl": true
+    },
+    "ring_22deg_J": {
+     "value": 122.9,
+     "doc": "הבסטיארי הקסום: פעמון חי (docs/bestiary/living_bell.md 4)",
+     "impl": true
+    }
+   },
+   "interrupt": "physics, not a choice: a push changes the swing and so the strike; ice in the clapper does not stop the swing",
+   "anim": {
+    "value": {
+     "tier_key": null,
+     "anticipation": [
+      {
+       "t": 0.0,
+       "j": {
+        "yoke": -0.38,
+        "yoke_yaw": 0.0,
+        "clapper": 0.1,
+        "pennant": 0.0
+       },
+       "root": [
+        0.0,
+        0.0,
+        0.0
+       ]
+      },
+      {
+       "t": 0.1,
+       "j": {
+        "yoke": -0.36,
+        "yoke_yaw": 0.0,
+        "clapper": 0.1,
+        "pennant": -0.3
+       },
+       "root": [
+        0.0,
+        0.0,
+        0.0
+       ]
+      },
+      {
+       "t": 0.3,
+       "j": {
+        "yoke": -0.24,
+        "yoke_yaw": 0.0,
+        "clapper": 0.05,
+        "pennant": -0.1
+       },
+       "root": [
+        0.0,
+        0.0,
+        0.0
+       ]
+      },
+      {
+       "t": 0.5,
+       "j": {
+        "yoke": 0.0,
+        "yoke_yaw": 0.0,
+        "clapper": -0.05,
+        "pennant": 0.1
+       },
+       "root": [
+        0.0,
+        0.0,
+        0.0
+       ]
+      }
+     ],
+     "hold": [
+      0.0,
+      0.0
+     ],
+     "strike_frame_s": 0.0,
+     "contact_frame_s": 0.0,
+     "active": [
+      {
+       "t": 0.0,
+       "j": {
+        "yoke": 0.0,
+        "yoke_yaw": 0.0,
+        "clapper": -0.05,
+        "pennant": 0.0
+       },
+       "root": [
+        0.0,
+        0.0,
+        0.0
+       ]
+      },
+      {
+       "t": 0.3,
+       "j": {
+        "yoke": 0.3,
+        "yoke_yaw": 0.0,
+        "clapper": -0.1,
+        "pennant": 0.0
+       },
+       "root": [
+        0.0,
+        0.0,
+        0.0
+       ]
+      }
+     ],
+     "follow_through": {
+      "overshoot_rad": 0.0,
+      "settle_s": 0.0
+     },
+     "recovery": [
+      {
+       "t": 0.0,
+       "j": {
+        "yoke": 0.3,
+        "yoke_yaw": 0.0,
+        "clapper": -0.1,
+        "pennant": 0.0
+       },
+       "root": [
+        0.0,
+        0.0,
+        0.0
+       ]
+      },
+      {
+       "t": 0.5,
+       "j": {
+        "yoke": 0.38,
+        "yoke_yaw": 0.0,
+        "clapper": 0.0,
+        "pennant": 0.0
+       },
+       "root": [
+        0.0,
+        0.0,
+        0.0
+       ]
+      }
+     ],
+     "note": "the strike is the swing itself (a pendulum cannot pause at its apex): the keys are the physical swing from the backswing apex to the bottom, never stretched"
+    },
+    "doc": "הבסטיארי הקסום: פעמון חי (docs/bestiary/living_bell.md 3, attack pose tracks) (critique C2: joint targets in rad, root offset in m [x side, y up, z toward the target]; difficulty stretches only the hold segment)",
+    "impl": true
+   }
   },
   "great_toll": {
    "title": "Great toll",
@@ -769,7 +1139,7 @@
     "doc": "הבסטיארי הקסום: פעמון חי (docs/bestiary/living_bell.md 4)",
     "impl": true
    },
-   "tell": "the pennant flares straight up and every rune lights at once; a deep creak from the yoke",
+   "tell": "the pennant flares straight up and every hour mark blazes at once; a deep creak from the yoke and the swing pumped high (28 degrees)",
    "range_m": {
     "value": [
      0.0,
@@ -795,38 +1165,34 @@
     "impl": true
    },
    "hit": {
-    "kind": "push",
-    "mass_kg": {
-     "value": 0.0,
-     "doc": "הבסטיארי הקסום: פעמון חי (docs/bestiary/living_bell.md 4)",
-     "impl": true
-    },
-    "speed_mps": {
-     "value": 16,
-     "doc": "הבסטיארי הקסום: פעמון חי (docs/bestiary/living_bell.md 4)",
-     "impl": true
-    },
-    "can_sever": false,
-    "radius_m": {
-     "value": 10.0,
-     "doc": "הבסטיארי הקסום: פעמון חי (docs/bestiary/living_bell.md 4)",
-     "impl": true
-    }
-   },
-   "push": {
-    "kind": "none",
-    "tier": "none"
-   },
-   "push_wave": {
     "kind": "blast",
     "J_Ns": {
-     "value": 8,
-     "doc": "הבסטיארי הקסום: פעמון חי (docs/bestiary/living_bell.md 4) (each ring's push)",
+     "value": 8.0,
+     "doc": "הבסטיארי הקסום: פעמון חי (docs/bestiary/living_bell.md 4)",
      "impl": true
     },
     "radius_m": {
      "value": 3.0,
-     "doc": "הבסטיארי הקסום: פעמון חי (docs/bestiary/living_bell.md 4) (each ring's push)",
+     "doc": "הבסטיארי הקסום: פעמון חי (docs/bestiary/living_bell.md 4)",
+     "impl": true
+    },
+    "erase_radius_m": {
+     "value": 10.0,
+     "doc": "הבסטיארי הקסום: פעמון חי (docs/bestiary/living_bell.md 4)",
+     "impl": true
+    },
+    "can_sever": false
+   },
+   "push": {
+    "kind": "blast",
+    "J_Ns": {
+     "value": 8.0,
+     "doc": "הבסטיארי הקסום: פעמון חי (docs/bestiary/living_bell.md 4)",
+     "impl": true
+    },
+    "radius_m": {
+     "value": 3.0,
+     "doc": "הבסטיארי הקסום: פעמון חי (docs/bestiary/living_bell.md 4)",
      "impl": true
     },
     "at_m": {
@@ -835,7 +1201,7 @@
       1.0,
       2.0
      ],
-     "doc": "הבסטיארי הקסום: פעמון חי (docs/bestiary/living_bell.md 4) (each ring's push)",
+     "doc": "הבסטיארי הקסום: פעמון חי (docs/bestiary/living_bell.md 4)",
      "impl": true
     },
     "dv_mps": {
@@ -844,7 +1210,7 @@
       0.63,
       0.31
      ],
-     "doc": "הבסטיארי הקסום: פעמון חי (docs/bestiary/living_bell.md 4) (each ring's push) (dv = gain_blast x J x (1 - d/r) / 59.3 kg)",
+     "doc": "הבסטיארי הקסום: פעמון חי (docs/bestiary/living_bell.md 4)",
      "impl": true
     },
     "tier": [
@@ -863,20 +1229,185 @@
     "doc": "הבסטיארי הקסום: פעמון חי (docs/bestiary/living_bell.md 4)",
     "impl": true
    },
-   "when_shell_left": {
-    "value": 0.5,
-    "doc": "הבסטיארי הקסום: פעמון חי (docs/bestiary/living_bell.md 4) (its enrage: at half its shell, or after its clapper was frozen once)",
-    "impl": true
-   },
    "clapper_hitbox_k": {
     "value": 1.5,
     "doc": "הבסטיארי הקסום: פעמון חי (docs/bestiary/living_bell.md 4)",
     "impl": true
    },
    "voxels": "as the ring",
-   "effect": "three erasing rings; while it tolls the clapper swings wide out of the mouth and is easier to hit (x1.5 hitbox)",
+   "effect": "three erasing rings a half-swing apart (the clapper is let strike both walls); while it tolls the clapper swings wide out of the mouth and is easier to hit (x1.5 hitbox)",
    "dodge": "get out of 10 m during the 1.2 s tell, or draw only short glyphs in the 1.0 s gaps; freeze or strike the exposed clapper",
-   "draw_then_aim": "hold a charge from before the toll and fire between rings"
+   "draw_then_aim": "hold a charge from before the toll and fire between rings",
+   "when_shell_lost": {
+    "value": 0.25,
+    "doc": "הבסטיארי הקסום: פעמון חי (docs/bestiary/living_bell.md 4) (critique H2: was \"half its shell left\", impossible since it dies at 45% lost)",
+    "impl": true
+   },
+   "interrupt": "as the ring: never cancelled by a push; ice in the clapper ends it",
+   "anim": {
+    "value": {
+     "tier_key": null,
+     "anticipation": [
+      {
+       "t": 0.0,
+       "j": {
+        "yoke": 0.0,
+        "yoke_yaw": 0.0,
+        "clapper": 0.0,
+        "pennant": 0.0
+       },
+       "root": [
+        0.0,
+        0.0,
+        0.0
+       ]
+      },
+      {
+       "t": 0.3,
+       "j": {
+        "yoke": -0.3,
+        "yoke_yaw": 0.0,
+        "clapper": 0.1,
+        "pennant": -1.2
+       },
+       "root": [
+        0.0,
+        0.0,
+        0.0
+       ]
+      },
+      {
+       "t": 0.6,
+       "j": {
+        "yoke": -0.45,
+        "yoke_yaw": 0.0,
+        "clapper": 0.2,
+        "pennant": -1.2
+       },
+       "root": [
+        0.0,
+        0.0,
+        0.0
+       ]
+      },
+      {
+       "t": 0.9,
+       "j": {
+        "yoke": 0.0,
+        "yoke_yaw": 0.0,
+        "clapper": 0.1,
+        "pennant": -1.2
+       },
+       "root": [
+        0.0,
+        0.0,
+        0.0
+       ]
+      },
+      {
+       "t": 1.2,
+       "j": {
+        "yoke": 0.49,
+        "yoke_yaw": 0.0,
+        "clapper": 0.0,
+        "pennant": -1.2
+       },
+       "root": [
+        0.0,
+        0.0,
+        0.0
+       ]
+      }
+     ],
+     "hold": [
+      0.3,
+      0.6
+     ],
+     "strike_frame_s": 0.0,
+     "contact_frame_s": 0.0,
+     "active": [
+      {
+       "t": 0.0,
+       "j": {
+        "yoke": 0.49,
+        "yoke_yaw": 0.0,
+        "clapper": -0.45,
+        "pennant": -1.2
+       },
+       "root": [
+        0.0,
+        0.0,
+        0.0
+       ]
+      },
+      {
+       "t": 1.0,
+       "j": {
+        "yoke": -0.49,
+        "yoke_yaw": 0.0,
+        "clapper": 0.45,
+        "pennant": -1.2
+       },
+       "root": [
+        0.0,
+        0.0,
+        0.0
+       ]
+      },
+      {
+       "t": 2.0,
+       "j": {
+        "yoke": 0.49,
+        "yoke_yaw": 0.0,
+        "clapper": -0.45,
+        "pennant": -1.2
+       },
+       "root": [
+        0.0,
+        0.0,
+        0.0
+       ]
+      }
+     ],
+     "follow_through": {
+      "overshoot_rad": 0.15,
+      "settle_s": 0.4
+     },
+     "recovery": [
+      {
+       "t": 0.0,
+       "j": {
+        "yoke": 0.3,
+        "yoke_yaw": 0.0,
+        "clapper": 0.0,
+        "pennant": -0.6
+       },
+       "root": [
+        0.0,
+        0.0,
+        0.0
+       ]
+      },
+      {
+       "t": 1.0,
+       "j": {
+        "yoke": 0.0,
+        "yoke_yaw": 0.0,
+        "clapper": 0.0,
+        "pennant": 0.0
+       },
+       "root": [
+        0.0,
+        0.0,
+        0.0
+       ]
+      }
+     ],
+     "note": "the pennant flares and the swing is pumped to 28 degrees; three strikes at three apexes 1.0 s apart"
+    },
+    "doc": "הבסטיארי הקסום: פעמון חי (docs/bestiary/living_bell.md 3, attack pose tracks) (critique C2: joint targets in rad, root offset in m [x side, y up, z toward the target]; difficulty stretches only the hold segment)",
+    "impl": true
+   }
   },
   "fall": {
    "title": "Fall (when its mount breaks)",
@@ -885,19 +1416,19 @@
     "doc": "הבסטיארי הקסום: פעמון חי (docs/bestiary/living_bell.md 4)",
     "impl": true
    },
-   "tell": "the yoke cracks visibly, dust pours from the corbel, a long creak",
+   "tell": "the yoke cracks visibly, dust pours from the corbel, a long creak; its shadow on the floor sharpens",
    "range_m": {
     "value": [
      0.0,
-     1.6
+     0.9
     ],
-    "doc": "הבסטיארי הקסום: פעמון חי (docs/bestiary/living_bell.md 4)",
+    "doc": "הבסטיארי הקסום: פעמון חי (docs/bestiary/living_bell.md 4) (the mouth's radius)",
     "impl": true
    },
-   "area": "the floor under the mouth (radius 1.6 m)",
+   "area": "the lip circle (radius 0.9 m) under the mouth",
    "active_s": {
-    "value": 0.6,
-    "doc": "הבסטיארי הקסום: פעמון חי (docs/bestiary/living_bell.md 4)",
+    "value": 0.7,
+    "doc": "הבסטיארי הקסום: פעמון חי (docs/bestiary/living_bell.md 4) (the 1.85 m drop lands at 0.62 s)",
     "impl": true
    },
    "recover_s": {
@@ -918,30 +1449,191 @@
      "impl": true
     },
     "speed_mps": {
-     "value": 6.1,
-     "doc": "הבסטיארי הקסום: פעמון חי (docs/bestiary/living_bell.md 4) (a 1.9 m fall)",
+     "value": 6.0,
+     "doc": "הבסטיארי הקסום: פעמון חי (docs/bestiary/living_bell.md 4) (a 1.85 m drop)",
      "impl": true
     },
-    "can_sever": false
+    "can_sever": false,
+    "effective_rule": "capped",
+    "cap_note": "critique H2: the push is capped, not 480 kg x 6 m/s: the lip lands on a foot or a shin (a crush on that part, the two-stage break rule: first broken, then off on a second crush or the roll) and the body is shoved off the lip line at the knockback cap; a wizard inside the lip circle is not thrown at all: the inner crown strikes his hat and head, drives him to his knees and he is trapped"
    },
    "push": {
     "kind": "point",
     "J_Ns": {
-     "value": 2928,
-     "doc": "הבסטיארי הקסום: פעמון חי (docs/bestiary/living_bell.md 4) (a capped throw: dv soft-capped by knockback.dv_soft)",
+     "value": 120.0,
+     "doc": "הבסטיארי הקסום: פעמון חי (docs/bestiary/living_bell.md 4) (capped: the body push of a crush at the lip line)",
      "impl": true
     },
     "dv_mps": {
-     "value": 98.75,
-     "doc": "הבסטיארי הקסום: פעמון חי (docs/bestiary/living_bell.md 4) (a capped throw: dv soft-capped by knockback.dv_soft) (dv = gain_hit x J / 59.3 kg)",
+     "value": 4.05,
+     "doc": "הבסטיארי הקסום: פעמון חי (docs/bestiary/living_bell.md 4)",
      "impl": true
     },
-    "tier": "fly"
+    "tier": "knockdown"
    },
-   "voxels": "a large blunt crater on what it lands on; the floor's top layer cracks",
-   "effect": "it is not a choice: players break the yoke or the corbel; the bell drops, its ring is muffled ever after (radius 4 m, every 3 s) and it rolls (A5)",
+   "voxels": "at the lip line: a crush on the foot and shin it lands on (blunt, two-stage break); inside: a blunt crater on the hat and the crown of the head; the floor's top layer cracks in a ring",
+   "effect": "players break the yoke or the corbel; the bell drops. A wizard inside the lip circle is trapped under it (dark, muffled: the game's sound low-passed for him); he gets out by blasting (a knockdown-tier Burst or Nova inside lifts the lip 0.3 m for 0.6 s and he crawls out) or levering (telekinesis or an earth Raise lifts it); a ring from inside stuns him 2 s. Fallen, its ring is muffled (radius 4 m, every 3 s) and it rolls (A5)",
    "dodge": "step out from under it during the 0.5 s creak",
-   "draw_then_aim": "none special"
+   "draw_then_aim": "none special",
+   "trap": {
+    "lip_r_m": {
+     "value": 0.9,
+     "doc": "הבסטיארי הקסום: פעמון חי (docs/bestiary/living_bell.md 4)",
+     "impl": true
+    },
+    "lift_m": {
+     "value": 0.3,
+     "doc": "הבסטיארי הקסום: פעמון חי (docs/bestiary/living_bell.md 4)",
+     "impl": true
+    },
+    "lift_s": {
+     "value": 0.6,
+     "doc": "הבסטיארי הקסום: פעמון חי (docs/bestiary/living_bell.md 4)",
+     "impl": true
+    },
+    "ring_stun_s": {
+     "value": 2.0,
+     "doc": "הבסטיארי הקסום: פעמון חי (docs/bestiary/living_bell.md 4)",
+     "impl": true
+    }
+   },
+   "interrupt": "cannot be stopped once the yoke or the corbel breaks (it is gravity)",
+   "anim": {
+    "value": {
+     "tier_key": null,
+     "anticipation": [
+      {
+       "t": 0.0,
+       "j": {
+        "yoke": 0.0,
+        "yoke_yaw": 0.0,
+        "clapper": 0.0,
+        "pennant": 0.0
+       },
+       "root": [
+        0.0,
+        0.0,
+        0.0
+       ]
+      },
+      {
+       "t": 0.15,
+       "j": {
+        "yoke": 0.05,
+        "yoke_yaw": 0.0,
+        "clapper": 0.0,
+        "pennant": 0.0
+       },
+       "root": [
+        0.0,
+        0.0,
+        0.0
+       ]
+      },
+      {
+       "t": 0.35,
+       "j": {
+        "yoke": -0.05,
+        "yoke_yaw": 0.0,
+        "clapper": 0.0,
+        "pennant": 0.0
+       },
+       "root": [
+        0.0,
+        0.0,
+        0.0
+       ]
+      },
+      {
+       "t": 0.5,
+       "j": {
+        "yoke": 0.0,
+        "yoke_yaw": 0.0,
+        "clapper": 0.0,
+        "pennant": 0.0
+       },
+       "root": [
+        0,
+        -0.1,
+        0
+       ]
+      }
+     ],
+     "hold": [
+      0.15,
+      0.35
+     ],
+     "strike_frame_s": 0.0,
+     "contact_frame_s": 0.62,
+     "active": [
+      {
+       "t": 0.0,
+       "j": {
+        "yoke": 0.0,
+        "yoke_yaw": 0.0,
+        "clapper": 0.0,
+        "pennant": 0.0
+       },
+       "root": [
+        0,
+        -0.1,
+        0
+       ]
+      },
+      {
+       "t": 0.62,
+       "j": {
+        "yoke": 0.0,
+        "yoke_yaw": 0.0,
+        "clapper": 0.4,
+        "pennant": 0.0
+       },
+       "root": [
+        0,
+        -1.85,
+        0
+       ]
+      }
+     ],
+     "follow_through": {
+      "overshoot_rad": 0.1,
+      "settle_s": 0.4
+     },
+     "recovery": [
+      {
+       "t": 0.0,
+       "j": {
+        "yoke": 0.0,
+        "yoke_yaw": 0.0,
+        "clapper": -0.3,
+        "pennant": 0.0
+       },
+       "root": [
+        0.0,
+        0.0,
+        0.0
+       ]
+      },
+      {
+       "t": 1.0,
+       "j": {
+        "yoke": 0.0,
+        "yoke_yaw": 0.0,
+        "clapper": 0.0,
+        "pennant": 0.0
+       },
+       "root": [
+        0.0,
+        0.0,
+        0.0
+       ]
+      }
+     ],
+     "note": "the yoke shudders (the hold), it drops 1.85 m (contact at 0.62 s), the clapper clangs inside, the shell rings dull and rocks to rest"
+    },
+    "doc": "הבסטיארי הקסום: פעמון חי (docs/bestiary/living_bell.md 3, attack pose tracks) (critique C2: joint targets in rad, root offset in m [x side, y up, z toward the target]; difficulty stretches only the hold segment)",
+    "impl": true
+   }
   },
   "roll_over": {
    "title": "Roll over (fallen)",
@@ -950,7 +1642,7 @@
     "doc": "הבסטיארי הקסום: פעמון חי (docs/bestiary/living_bell.md 4)",
     "impl": true
    },
-   "tell": "three rocks of growing height toward the wizard, the clapper clanging inside",
+   "tell": "fallen on its side it rocks three times; the crown is the pivot and the lip sweeps a circle round it (radius 1.9 m): the crown and the swept dust show where the lip will pass",
    "range_m": {
     "value": [
      0.0,
@@ -959,7 +1651,7 @@
     "doc": "הבסטיארי הקסום: פעמון חי (docs/bestiary/living_bell.md 4)",
     "impl": true
    },
-   "area": "the lurch's path, one body length",
+   "area": "the lip's path on its circle round the crown, one body length per roll",
    "active_s": {
     "value": 0.6,
     "doc": "הבסטיארי הקסום: פעמון חי (docs/bestiary/living_bell.md 4)",
@@ -978,8 +1670,8 @@
    "hit": {
     "kind": "blunt",
     "mass_kg": {
-     "value": 100,
-     "doc": "הבסטיארי הקסום: פעמון חי (docs/bestiary/living_bell.md 4) (the effective mass of a rolling contact)",
+     "value": 480,
+     "doc": "הבסטיארי הקסום: פעמון חי (docs/bestiary/living_bell.md 4)",
      "impl": true
     },
     "speed_mps": {
@@ -987,18 +1679,24 @@
      "doc": "הבסטיארי הקסום: פעמון חי (docs/bestiary/living_bell.md 4)",
      "impl": true
     },
-    "can_sever": false
+    "can_sever": false,
+    "effective_rule": "effective_mass",
+    "restitution": {
+     "value": 0.1,
+     "doc": "הבסטיארי הקסום: פעמון חי (docs/bestiary/living_bell.md 4)",
+     "impl": true
+    }
    },
    "push": {
     "kind": "point",
     "J_Ns": {
-     "value": 60,
+     "value": 34.83,
      "doc": "הבסטיארי הקסום: פעמון חי (docs/bestiary/living_bell.md 4)",
      "impl": true
     },
     "dv_mps": {
-     "value": 2.02,
-     "doc": "הבסטיארי הקסום: פעמון חי (docs/bestiary/living_bell.md 4) (dv = gain_hit x J / 59.3 kg)",
+     "value": 1.17,
+     "doc": "הבסטיארי הקסום: פעמון חי (docs/bestiary/living_bell.md 4)",
      "impl": true
     },
     "tier": "stagger"
@@ -1013,10 +1711,147 @@
     "doc": "הבסטיארי הקסום: פעמון חי (docs/bestiary/living_bell.md 4)",
     "impl": true
    },
-   "voxels": "crushed feet: blunt voxels on the foot and shin it rolls on",
+   "voxels": "crushed feet: blunt voxels on the foot and shin it rolls on (the two-stage break rule)",
    "effect": "a stagger and crushed feet; fallen, its muffled ring still erases strokes within 4 m every 3 s",
-   "dodge": "walk aside: it is slow and its rocking tells the direction",
-   "draw_then_aim": "none special"
+   "dodge": "step off its circle: it can only roll round its crown; move toward the crown or out past the circle",
+   "draw_then_aim": "none special",
+   "interrupt": "a knockdown-tier push on it stops the roll",
+   "anim": {
+    "value": {
+     "tier_key": null,
+     "anticipation": [
+      {
+       "t": 0.0,
+       "j": {
+        "yoke": 0.0,
+        "yoke_yaw": 0.0,
+        "clapper": 0.3,
+        "pennant": 0.0
+       },
+       "root": [
+        0.0,
+        0.0,
+        0.0
+       ]
+      },
+      {
+       "t": 0.3,
+       "j": {
+        "yoke": 0.0,
+        "yoke_yaw": 0.0,
+        "clapper": -0.3,
+        "pennant": 0.0
+       },
+       "root": [
+        0.05,
+        0,
+        0
+       ]
+      },
+      {
+       "t": 0.6,
+       "j": {
+        "yoke": 0.0,
+        "yoke_yaw": 0.0,
+        "clapper": 0.4,
+        "pennant": 0.0
+       },
+       "root": [
+        -0.08,
+        0,
+        0
+       ]
+      },
+      {
+       "t": 0.9,
+       "j": {
+        "yoke": 0.0,
+        "yoke_yaw": 0.0,
+        "clapper": -0.45,
+        "pennant": 0.0
+       },
+       "root": [
+        0.1,
+        0,
+        0
+       ]
+      }
+     ],
+     "hold": [
+      0.3,
+      0.6
+     ],
+     "strike_frame_s": 0.0,
+     "contact_frame_s": 0.3,
+     "active": [
+      {
+       "t": 0.0,
+       "j": {
+        "yoke": 0.0,
+        "yoke_yaw": 0.0,
+        "clapper": -0.45,
+        "pennant": 0.0
+       },
+       "root": [
+        0.1,
+        0,
+        0
+       ]
+      },
+      {
+       "t": 0.6,
+       "j": {
+        "yoke": 0.0,
+        "yoke_yaw": 0.0,
+        "clapper": 0.3,
+        "pennant": 0.0
+       },
+       "root": [
+        0.0,
+        0,
+        0.6
+       ]
+      }
+     ],
+     "follow_through": {
+      "overshoot_rad": 0.1,
+      "settle_s": 0.3
+     },
+     "recovery": [
+      {
+       "t": 0.0,
+       "j": {
+        "yoke": 0.0,
+        "yoke_yaw": 0.0,
+        "clapper": 0.2,
+        "pennant": 0.0
+       },
+       "root": [
+        0.0,
+        0.0,
+        0.0
+       ]
+      },
+      {
+       "t": 0.6,
+       "j": {
+        "yoke": 0.0,
+        "yoke_yaw": 0.0,
+        "clapper": 0.0,
+        "pennant": 0.0
+       },
+       "root": [
+        0.0,
+        0.0,
+        0.0
+       ]
+      }
+     ],
+     "note": "the clapper rocks it three times (root x is the rock about the crown), then it rolls 0.6 m along its circle"
+    },
+    "doc": "הבסטיארי הקסום: פעמון חי (docs/bestiary/living_bell.md 3, attack pose tracks) (critique C2: joint targets in rad, root offset in m [x side, y up, z toward the target]; difficulty stretches only the hold segment)",
+    "impl": true
+   }
   }
  },
  "schools": {
@@ -1027,16 +1862,16 @@
    "does": "a splash; on a hot bell: steam and thermal shock (x3 crack)"
   },
   "earth": {
-   "does": "dents (blunt x0.6); stones bounce off and fall (they do not lodge in bronze); a blow of 40 N s or more on the shell rings it on its own (half radius, no tell: the player made it ring)"
+   "does": "dents (blunt x0.6); stones bounce off and fall (they do not lodge in bronze); a blow of 40 N s or more on the shell rings it on its own (half radius) after a 0.3 s hum"
   },
   "air": {
-   "does": "pushes its swing: an air hit during the ring's tell knocks the swing out of phase (the ring comes 0.5 s later); no damage"
+   "does": "pushes its swing: the band recomputes and shows the new countdown at once (the ring may come earlier or later); no damage"
   },
   "ice": {
    "does": "on the clapper: frozen 5 s (DESIGN), and any hit on the frozen clapper shatters it (dead); on the shell: frosted, the next ring is muffled (radius x0.5); a hot shell cracks x3"
   },
   "lightning": {
-   "does": "bronze conducts: it arcs to wizards within 1.5 m of it, and the jolt makes it ring on its own"
+   "does": "bronze conducts: it arcs to wizards within 1.5 m of it, and the jolt makes it ring on its own after a 0.3 s hum"
   },
   "telekinesis": {
    "does": "grips the clapper still for 3 s (no ring); squeezing the strap breaks it in two stages; the 480 kg shell cannot be lifted"
@@ -1066,10 +1901,10 @@
    "does": "unbinds its animation 3 s: no self-ring"
   },
   "time": {
-   "does": "rewinds its swing: the ring's tell restarts from the beginning"
+   "does": "rewinds its swing 2 s: the band drops back with it"
   },
   "gravity": {
-   "does": "a heavier swing: its interval is 2 s longer for 4 s; a strong well under it tears a damaged yoke (30% lost) and drops it"
+   "does": "a well under it drags the swing (damping): the amplitude builds slower and the next ring is one half-swing later (the band shows it); a strong well tears a damaged yoke (30% lost) and drops it"
   },
   "space": {
    "does": "nothing special"
@@ -1084,10 +1919,10 @@
    "does": "nothing"
   },
   "sound": {
-   "does": "a sound spell meeting the ring's wave cancels both (interference); sound on the bell makes it ring on its own (half); a charged sound Nova cracks it x2 (resonance)"
+   "does": "a sound spell meeting the ring's wave cancels both (interference); sound on the bell makes it ring on its own (half) after a 0.3 s hum; a charged sound Nova cracks it x2 (resonance)"
   },
   "nature": {
-   "does": "vines climb the corbel and bind the yoke 4 s: no swing, a ring at half radius"
+   "does": "vines climb the corbel and bind the yoke 4 s: no swing (the band freezes and dims), a ring at half radius when they break"
   },
   "light": {
    "does": "nothing"
@@ -1117,19 +1952,19 @@
     "exit": "0.3 s"
    },
    "wind": {
-    "enter": "the beat (every 4 s)",
-    "exit": "the ring"
+    "enter": "the last ring ended: the band starts filling and the swing builds",
+    "exit": "the ring, at the forward apex of the last half-swing"
    },
    "ring": {
     "enter": "wind done",
     "exit": "the wave has reached its radius"
    },
    "slam": {
-    "enter": "a wizard within 2.4 m in the swing plane and slam ready",
-    "exit": "after recovery"
+    "enter": "a wizard in the swing arc (physics: every pass strikes)",
+    "exit": "he leaves the arc"
    },
    "toll": {
-    "enter": "half its shell left or the clapper frozen once, toll ready",
+    "enter": "25% of its shell lost (or the first crack line) or the clapper frozen once, toll ready",
     "exit": "three rings"
    },
    "frozen_clapper": {
@@ -1143,12 +1978,16 @@
    "dead": {
     "enter": "the wear rule",
     "exit": "-"
+   },
+   "trapped": {
+    "enter": "fallen onto a wizard inside the lip circle",
+    "exit": "he blasts or levers out, or the bell is moved"
    }
   },
-  "target": "the ring is on its beat and hits everyone; the mouth turns to the nearest wizard (the wave is weaker behind); the slam takes whoever is under it",
-  "spacing": "none (it hangs); on hard it may hold a ring up to 0.4 s when a wizard starts a stroke in the last 0.5 s before the beat (a human would; never more than 0.4 s, never reading the glyph)",
+  "target": "the ring is on its beat and hits everyone; the swing plane turns to the nearest wizard (the wave is weaker beside the plane); the arc strikes whoever stands in it",
+  "spacing": "none (it hangs). It never holds a ring: the ring follows the swing, and a pendulum cannot pause at its apex (critique H1: the hard tier's 0.4 s hold is removed)",
   "cover": "cover does not stop the ring (it is a pressure wave through the room); glass, ice and crystal props within 4 m crack on every ring",
-  "group": "two bells ring half a beat apart, so the gaps are 2 s; on maps with bell anchors they hang on opposite walls",
+  "group": "two bells ring half a beat apart (their swings in opposite phase), so the gaps are half the interval; each has its own band, so the player reads both countdowns",
   "difficulty": {
    "trials": {
     "count": {
@@ -1161,12 +2000,17 @@
     },
     "interval_s": {
      "value": 4.0,
-     "doc": "הבסטיארי הקסום: פעמון חי (docs/bestiary/living_bell.md 6)",
+     "doc": "הבסטיארי הקסום: פעמון חי (docs/bestiary/living_bell.md 6) (half_swings x 1.0 s (the swing speed never changes, critique H1))",
+     "impl": true
+    },
+    "half_swings": {
+     "value": 4,
+     "doc": "הבסטיארי הקסום: פעמון חי (docs/bestiary/living_bell.md 6) (the half-swings the amplitude takes to build to the ring)",
      "impl": true
     },
     "telegraph_s": {
-     "value": 0.7,
-     "doc": "הבסטיארי הקסום: פעמון חי (docs/bestiary/living_bell.md 6)",
+     "value": 0.8,
+     "doc": "הבסטיארי הקסום: פעמון חי (docs/bestiary/living_bell.md 6) (the strong tell at the end of the countdown; the band fills over the whole interval)",
      "impl": true
     },
     "radius_m": {
@@ -1174,12 +2018,7 @@
      "doc": "הבסטיארי הקסום: פעמון חי (docs/bestiary/living_bell.md 6)",
      "impl": true
     },
-    "toll": false,
-    "hold_s": {
-     "value": 0.0,
-     "doc": "הבסטיארי הקסום: פעמון חי (docs/bestiary/living_bell.md 6)",
-     "impl": true
-    }
+    "toll": false
    },
    "easy": {
     "count": {
@@ -1192,12 +2031,17 @@
     },
     "interval_s": {
      "value": 5.0,
-     "doc": "הבסטיארי הקסום: פעמון חי (docs/bestiary/living_bell.md 6)",
+     "doc": "הבסטיארי הקסום: פעמון חי (docs/bestiary/living_bell.md 6) (half_swings x 1.0 s (the swing speed never changes, critique H1))",
+     "impl": true
+    },
+    "half_swings": {
+     "value": 5,
+     "doc": "הבסטיארי הקסום: פעמון חי (docs/bestiary/living_bell.md 6) (the half-swings the amplitude takes to build to the ring)",
      "impl": true
     },
     "telegraph_s": {
      "value": 0.9,
-     "doc": "הבסטיארי הקסום: פעמון חי (docs/bestiary/living_bell.md 6)",
+     "doc": "הבסטיארי הקסום: פעמון חי (docs/bestiary/living_bell.md 6) (the strong tell at the end of the countdown; the band fills over the whole interval)",
      "impl": true
     },
     "radius_m": {
@@ -1205,12 +2049,7 @@
      "doc": "הבסטיארי הקסום: פעמון חי (docs/bestiary/living_bell.md 6)",
      "impl": true
     },
-    "toll": false,
-    "hold_s": {
-     "value": 0.0,
-     "doc": "הבסטיארי הקסום: פעמון חי (docs/bestiary/living_bell.md 6)",
-     "impl": true
-    }
+    "toll": false
    },
    "normal": {
     "count": {
@@ -1223,12 +2062,17 @@
     },
     "interval_s": {
      "value": 4.0,
-     "doc": "הבסטיארי הקסום: פעמון חי (docs/bestiary/living_bell.md 6)",
+     "doc": "הבסטיארי הקסום: פעמון חי (docs/bestiary/living_bell.md 6) (half_swings x 1.0 s (the swing speed never changes, critique H1))",
+     "impl": true
+    },
+    "half_swings": {
+     "value": 4,
+     "doc": "הבסטיארי הקסום: פעמון חי (docs/bestiary/living_bell.md 6) (the half-swings the amplitude takes to build to the ring)",
      "impl": true
     },
     "telegraph_s": {
      "value": 0.7,
-     "doc": "הבסטיארי הקסום: פעמון חי (docs/bestiary/living_bell.md 6)",
+     "doc": "הבסטיארי הקסום: פעמון חי (docs/bestiary/living_bell.md 6) (the strong tell at the end of the countdown; the band fills over the whole interval)",
      "impl": true
     },
     "radius_m": {
@@ -1236,12 +2080,7 @@
      "doc": "הבסטיארי הקסום: פעמון חי (docs/bestiary/living_bell.md 6)",
      "impl": true
     },
-    "toll": true,
-    "hold_s": {
-     "value": 0.0,
-     "doc": "הבסטיארי הקסום: פעמון חי (docs/bestiary/living_bell.md 6)",
-     "impl": true
-    }
+    "toll": true
    },
    "hard": {
     "count": {
@@ -1253,13 +2092,18 @@
      "impl": true
     },
     "interval_s": {
-     "value": 3.5,
-     "doc": "הבסטיארי הקסום: פעמון חי (docs/bestiary/living_bell.md 6)",
+     "value": 3.0,
+     "doc": "הבסטיארי הקסום: פעמון חי (docs/bestiary/living_bell.md 6) (half_swings x 1.0 s (the swing speed never changes, critique H1))",
+     "impl": true
+    },
+    "half_swings": {
+     "value": 3,
+     "doc": "הבסטיארי הקסום: פעמון חי (docs/bestiary/living_bell.md 6) (the half-swings the amplitude takes to build to the ring)",
      "impl": true
     },
     "telegraph_s": {
-     "value": 0.55,
-     "doc": "הבסטיארי הקסום: פעמון חי (docs/bestiary/living_bell.md 6)",
+     "value": 0.7,
+     "doc": "הבסטיארי הקסום: פעמון חי (docs/bestiary/living_bell.md 6) (the strong tell at the end of the countdown; the band fills over the whole interval)",
      "impl": true
     },
     "radius_m": {
@@ -1267,12 +2111,7 @@
      "doc": "הבסטיארי הקסום: פעמון חי (docs/bestiary/living_bell.md 6)",
      "impl": true
     },
-    "toll": true,
-    "hold_s": {
-     "value": 0.4,
-     "doc": "הבסטיארי הקסום: פעמון חי (docs/bestiary/living_bell.md 6)",
-     "impl": true
-    }
+    "toll": true
    }
   }
  },
@@ -1310,22 +2149,25 @@
  },
  "sounds": {
   "ring": "a real bell strike (CC0 bell recordings), stylized L1: a hard attack, the tail cut to about 1.2 s, almost dry",
-  "wind": "the yoke's wooden creak on each swing (CC0 wood creak) and a rising metal hum",
+  "wind": "the yoke's wooden creak at the bottom of each swing (CC0 wood creak), louder as the swing grows, and a rising metal hum in the last 0.7 s",
   "tick": "a soft clapper tick on the wall",
   "slam": "a low bronze whoosh and a deep bonk on contact",
   "toll": "three rings a second apart, the first preceded by a long creak",
   "frozen": "a dull iron thunk and ice crackle",
   "crack": "a broken clang (the bell sound with a buzzing split)",
   "fall": "a groan, a splintering crack, a huge clang on the floor",
-  "muffled": "a choked clank from the fallen bell"
+  "muffled": "a choked clank from the fallen bell",
+  "hum": "a 0.3 s shell hum before a self-ring the players caused (synth on a real bell partial)",
+  "trapped": "inside a fallen bell: the world low-passed, a ring is a deafening dull boom"
  },
  "vfx": {
-  "fuse": "the waist runes light one by one through the wind-up like the orb's fuse ring",
-  "wave": "one thick expanding shell of refracting air with a thin bright rim, floor dust kicked as it passes (one shell, never the sound school's three nested arcs)",
+  "hour_band": "twelve engraved hour marks (straight ticks in a band, never glyphs or a rune circle) light one by one over the whole interval from the moment the last ring ends; in the last 0.7 s all twelve blaze and the clapper glows drawn back",
+  "wave": "one thick expanding shell of refracting air: a cool refraction rim with a faint mint edge, never a warm-white rim (it must never read as a Ward or a Ward burst, critique M6), floor dust kicked as it passes (one shell, never the sound school's three nested arcs)",
   "erase": "a stroke the wave passes shatters into fading grey flecks",
   "dust": "dust falling from the yoke on the wind-up",
   "hot": "a dull red glow on a hot shell, steam on thermal shock",
-  "crack": "a crack line glowing along the wall, then dimming"
+  "crack": "a crack line glowing along the wall, then dimming",
+  "trap": "a trapped wizard's screen: dark, the hour band glowing faintly through the bronze above him"
  },
  "tests": {
   "suites": {
@@ -1333,22 +2175,32 @@
     "a stroke in progress 6 m away is erased when the wave reaches it (0.375 s after the strike)",
     "a stroke at 9 m is not",
     "a charged orb survives; its aim shakes <= 0.02 rad",
-    "the ring comes every 4.0 +- 0.05 s"
+    "the ring comes every half_swings x 1.0 s (4.0 +- 1 tick on normal)",
+    "the ring blast is 8 N s and pushes only within 3 m"
    ],
    "test_bell_telegraph (gate)": [
-    "swing and rune fuse >= 0.3 s before every ring on every difficulty",
+    "the band fills over the whole interval from the end of the last ring and is recomputed from the swing every tick",
+    "a 31 N s push in the countdown changes the next ring tick and the band shows it on the same tick",
+    "the strong tell is >= 0.3 s on every difficulty; no tier holds a ring",
+    "the swing period is 2.0 s on every tier",
+    "a self-ring hums 0.3 s before its wave",
     "the great toll's tell is 1.2 s"
    ],
    "test_bell_clapper (gate)": [
     "ice on the clapper: no ring for 5 s; a hit on the frozen clapper kills it",
     "telekinesis on the clapper: no ring for 3 s",
-    "two cuts on the strap drop the clapper"
+    "two cuts on the strap drop the clapper",
+    "an ice Bolt from 12 m at standing wand height (1.4 m) hits the clapper ball on a clear line"
    ],
    "test_bell_slam (gate)": [
-    "a wizard under it is knocked down (dv >= 2.5); 1 m sideways out of the plane is untouched"
+    "a wizard in the arc at the ring swing is knocked down (dv >= 2.5); at a 6 degree build swing he staggers",
+    "0.5 m out of the swing plane is untouched"
    ],
    "test_bell_fall (gate)": [
-    "breaking the corbel drops it after a 0.5 s creak; fallen, it rings at 4 m every 3 s and rolls 0.6 m/s"
+    "breaking the corbel drops it after a 0.5 s creak",
+    "a wizard at the lip line takes a crush on a foot or shin and a capped push (120 N s)",
+    "a wizard inside the lip circle is trapped; a knockdown-tier Burst inside lifts the lip 0.3 m for 0.6 s",
+    "fallen, it rings at 4 m every 3 s and rolls on a circle round its crown"
    ],
    "test_bell_physics (gate)": [
     "a great charged earth bolt swings it about 24 degrees and delays the ring",
@@ -1357,25 +2209,91 @@
    ],
    "test_bell_determinism (gate)": [
     "the same seed rings on the same ticks"
+   ],
+   "test_bell_toll (gate)": [
+    "the toll comes at 25% of the shell lost (before death at 45%)"
+   ],
+   "test_bell_net (gate)": [
+    "the same input recording and seed on host and client give the same erase tick for every stroke"
    ]
   },
   "shots": [
-   "the wind-up: the rune fuse filling, foe camera at 12 m",
-   "the wave passing a wizard and his stroke breaking into grey flecks",
-   "the swing slam throwing a wizard",
-   "the frozen clapper",
-   "the fall after the corbel breaks",
+   "the countdown: the hour band filling over an interval, foe camera at 12 m",
+   "the strong tell: all marks lit, the clapper drawn back",
+   "the wave passing a wizard and his stroke breaking into grey flecks (no warm-white rim)",
+   "the arc strike throwing a wizard",
+   "the frozen clapper at 12 m (the ball below the lip)",
+   "the fall after the corbel breaks, and a wizard trapped under it",
+   "the fallen bell rolling round its crown",
    "the cracked bell's last clang"
-  ]
+  ],
+  "i18n": "the page name is in i18n/creatures; the lesson line stays (\"Freeze the clapper, then strike between rings.\"); any new line ships with its 16 translations in the build change"
  },
  "forms": {
-  "bolt": "dents and swings it; at 40 N s rings it; aimed at the clapper it is the ice answer",
-  "burst": "too short to reach a bell 2.75 m up unless under it",
+  "bolt": "dents and swings it; at 40 N s rings it (after a hum); aimed at the clapper ball below the lip (11.7 px at 12 m) it is the ice answer",
+  "burst": "reaches the lip (1.85 m) from within the cone's range; it pushes the swing (the band recomputes)",
   "beam": "a fire Beam heats it fast (hot in 1 s held); an ice Beam on the clapper freezes it in 0.3 s",
   "wall": "a Wall does not stop the ring (it is a pressure wave); glass and ice Walls within 4 m crack on each ring",
-  "nova": "under the bell a Nova pushes its swing out of phase",
+  "nova": "under or beside the bell a Nova pushes its swing; inside a fallen bell a knockdown-tier Nova lifts the lip and frees a trapped wizard",
   "rune": "it never touches the floor while it hangs; a fallen bell rolls onto runes",
-  "raise": "a raised pillar under the mouth stops a fallen bell's roll; under a hung bell it blocks the slam",
+  "raise": "a raised pillar under the mouth stops a fallen bell's roll or levers it up off a trapped wizard; beside a hung bell it blocks the arc",
   "imbue": "an ice imbue on the wand lets one touch of a Bolt freeze the clapper (no charge needed)"
- }
+ },
+ "rig": {
+  "channels": {
+   "value": {
+    "yoke": 0.61,
+    "yoke_yaw": 3.14,
+    "clapper": 0.5,
+    "pennant": 1.3
+   },
+   "doc": "הבסטיארי הקסום: פעמון חי (docs/bestiary/living_bell.md 2) (joints.json living_bell: yoke swing (z) and yaw (y), clapper hinge relative to the shell, pennant on the corbel; positive swings toward the wizard the plane faces)",
+   "impl": true
+  },
+  "pose_rule": "the yoke keys are the physical swing the PD pump drives (a pendulum cannot pause at its apex); they are never stretched"
+ },
+ "knock": {
+  "tier_dv": {
+   "value": [
+    0.5,
+    1.5,
+    99.0
+   ],
+   "doc": "הבסטיארי הקסום: פעמון חי (docs/bestiary/living_bell.md 3) (hung, dv at the lip [stagger: the swing shifts, knockdown: the swing is damped and the band restarts]; it cannot be thrown while hung)",
+   "impl": true
+  },
+  "fallen_tier_dv": {
+   "value": [
+    0.3,
+    1.0,
+    99.0
+   ],
+   "doc": "הבסטיארי הקסום: פעמון חי (docs/bestiary/living_bell.md 3)",
+   "impl": true
+  },
+  "interrupt_rule": "the ring is never cancelled by a push: the ring follows the real swing and the band always shows the true next ring; a stagger shifts it, a knockdown damps the swing and the countdown restarts from empty; the fall cannot be stopped; a knockdown-tier push on a fallen bell stops its roll",
+  "bend_rad_per_mps": {
+   "value": 0.0,
+   "doc": "הבסטיארי הקסום: פעמון חי (docs/bestiary/living_bell.md 3) (bronze does not bend: a hit becomes swing (poise rule))",
+   "impl": true
+  },
+  "lag_s": {
+   "value": 0.12,
+   "doc": "הבסטיארי הקסום: פעמון חי (docs/bestiary/living_bell.md 3) (the clapper lags the shell)",
+   "impl": true
+  },
+  "shed_by_tier": {
+   "value": [
+    0,
+    3,
+    8,
+    15
+   ],
+   "doc": "הבסטיארי הקסום: פעמון חי (docs/bestiary/living_bell.md 3) (patina flakes and dust per tier)",
+   "impl": true
+  }
+ },
+ "todo": "critique L8: data/creatures/encounters.json living_bell still has mass 80 (stale, beasts/chapter1 build); the build sets 542 with this design",
+ "net": "one rule for every creature effect on a stroke (the moth's bite, the bell's erase, the leech's tremor): it is judged on the shared simulation clock against the stroke's own tick-stamped samples (StrokeSample.tick), never against local frame time. The drawing client predicts it with the same seeded sim; the server's result is final. On a mismatch the client shows the server's truth within 0.1 s: a stroke the server cut snaps back to the cut point and the trimmed tail fades grey (the same fade as a cancel); a cut the client predicted but the server did not re-lights the tail. Test: the same input recording and seed on host and client give the same tick for the bite or the erase.",
+ "revision": "critique of 80f0414 answered in docs/bestiary/living_bell.md section 11"
 }
