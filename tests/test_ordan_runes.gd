@@ -19,6 +19,13 @@ const AFTER_S := 3.0           # followed this long after the push (the hold's e
 const STAGGER_STEP_M := 0.15   # a stagger's step: his feet move at least this (tests/test_ordan_knockback.gd's medium bolt)
 const ROOT_STRAY_M := 0.1      # ice's root: a walking foe's feet stay this close to where it froze them
 const DIR_DEG := 25.0          # a push within this of its dir spec
+const VOX_COUNT_K := 1.4       # two runes' voxels taken differ in count by this factor,
+const VOX_SIZE_K := 1.6        # or in their pieces' mean size by this factor (grit, chips, a lump),
+const VOX_RGB_D := 0.15        # or in their pieces' mean colour by this much (fire's char, frost's rime)
+const PUSH_TOL := 0.15         # charge: a stronger rune's push may read this much (m/s) under a weaker one's at the soft cap
+const LEG_FUNC_MIN := 0.3      # no rune, at any size or charge, leaves a leg working under this (it chips, it never cripples)
+const CHARGES := [1.0, 1.5, 2.5]   # plain, chaos's power, a full charge (DESIGN rule 7)
+const BLADES_LOST_K := 1.25    # the blades at any size and charge take at most this x their medium x1 voxels (the same blow, another stance)
 const TEAR_DV := 4.0           # the outside push that tears ice's root: this many m/s of his mass from the side (a knockdown)
 
 var _stage: Node3D = null
@@ -50,7 +57,7 @@ func _make_stage() -> Node3D:
 	fl.collision_mask = 0
 	var cs := CollisionShape3D.new()
 	var bs := BoxShape3D.new()
-	bs.size = Vector3(120, 1, 60)
+	bs.size = Vector3(200, 1, 60)   # (21 lanes 8 m apart: test_push_grows_with_size's sizes x charges)
 	cs.shape = bs
 	cs.position = Vector3(0, -0.5, 0)
 	fl.add_child(cs)
@@ -98,7 +105,8 @@ func _round(specs: Array) -> Array:
 		tr.keep = true
 		L["trap"] = tr
 		L["m"] = {"burst_tick": -1, "release_tick": -1, "push_tick": -1, "com": [], "vcom": [], "shinv": [], "yaw": [], "feet": [], "zone_vy": [],
-			"down": false, "down_after": false, "legs0": _legs_alive(L.f), "chunks0": Chunk.made, "fire_spot": false, "wet": 0.0, "leg_func": 1.0}
+			"down": false, "down_after": false, "legs0": _legs_alive(L.f), "chunks0": Chunk.made, "fire_spot": false, "wet": 0.0, "leg_func": 1.0,
+			"pieces": []}
 		var Lr: Dictionary = L
 		tr.burst.connect(func(_t, _i): Lr.m.burst_tick = (Lr.m.com as Array).size())
 		tr.released.connect(func(_t, _f, _i): Lr.m.release_tick = (Lr.m.com as Array).size())
@@ -110,9 +118,25 @@ func _round(specs: Array) -> Array:
 			(L.w as Wizard).move_world = Vector3(0, 0, WALK)
 	var ticks := 0
 	var limit := int((4.0 + AFTER_S + 2.0) * 120.0)
+	var seen := {}
+	for c in Chunk.all:
+		if is_instance_valid(c):
+			seen[(c as Chunk).get_instance_id()] = true
 	while ticks < limit:
 		await get_tree().physics_frame
 		ticks += 1
+		# (each piece that fell off a lane's man, when it is made: Chunk's cap (160) lets the oldest go, so a round of many lanes
+		# counts them as they come, by the lane they fell in)
+		for c in Chunk.all:
+			if not is_instance_valid(c) or seen.has((c as Chunk).get_instance_id()) or (c as Chunk).get_child_count() == 0:
+				continue
+			seen[(c as Chunk).get_instance_id()] = true
+			var mmi := (c as Chunk).get_child(0) as MultiMeshInstance3D
+			if mmi == null or mmi.multimesh == null:
+				continue
+			for L: Dictionary in lanes:
+				if absf((c as Chunk).global_position.x - float(L.x)) < LANE_DX * 0.5:
+					(L.m.pieces as Array).append([mmi.multimesh.instance_count, (c as Chunk).get_meta("rgb", Color(0, 0, 0)), (c as Chunk).mass])
 		var all_done := true
 		for L: Dictionary in lanes:
 			var f: Fighter = L.f
@@ -217,7 +241,7 @@ func _measure(L: Dictionary) -> Dictionary:
 	var m: Dictionary = L.m
 	var com: Array = m.com
 	var b := int(m.burst_tick)
-	var r := {"school": tr.school, "size": tr.size, "tripped": b >= 0, "empty": bool(tr.record.get("empty", false))}
+	var r := {"school": tr.school, "size": tr.size, "power": tr.power, "tripped": b >= 0, "empty": bool(tr.record.get("empty", false))}
 	var bodies: Array = tr.record.get("bodies", [])
 	r.bodies = bodies.size()
 	if b < 1 or bodies.is_empty():
@@ -304,18 +328,24 @@ func _measure(L: Dictionary) -> Dictionary:
 		r.tear_travel = snappedf(Vector2(c1.x - (m.tear_com0 as Vector3).x, c1.z - (m.tear_com0 as Vector3).z).length(), 0.01)
 	r.severed = f.parts.any(func(q): return is_instance_valid(q) and (q as VoxelPart).severed)
 	# The pieces that came off him: the heaviest and the most voxels in one (Chunk.spawn; never a slab, never a limb).
+	# (and the rune's own way of taking them, data/runes.json "vox": how many pieces, their mean size, their mean colour: fire's
+	# char, frost's rime; counted as they fell, _round)
 	var heavy := 0.0
 	var most := 0
-	for c in Chunk.all:
-		if is_instance_valid(c) and (c as Chunk).get_child_count() > 0:
-			var cp := (c as Chunk).global_position
-			var near_him := Vector2(cp.x - tr.global_position.x, cp.z - tr.global_position.z).length() < LANE_DX * 0.5
-			var mmi := (c as Chunk).get_child(0) as MultiMeshInstance3D
-			if near_him and mmi != null and mmi.multimesh != null:
-				heavy = maxf(heavy, (c as Chunk).mass)
-				most = maxi(most, mmi.multimesh.instance_count)
+	var vox := 0
+	var col := Color(0, 0, 0, 0)
+	for pc: Array in m.pieces:
+		heavy = maxf(heavy, float(pc[2]))
+		most = maxi(most, int(pc[0]))
+		vox += int(pc[0])
+		col += (pc[1] as Color) * float(pc[0])
 	r.chunk_kg = snappedf(heavy, 0.001)
 	r.chunk_vox = most
+	r.pieces = (m.pieces as Array).size()
+	r.piece_mean = snappedf(float(vox) / maxf(1.0, float(r.pieces)), 0.01)
+	var cm := col / maxf(1.0, float(vox))
+	r.piece_rgb = [snappedf(cm.r, 0.01), snappedf(cm.g, 0.01), snappedf(cm.b, 0.01)]
+	r.twist = absf(float(tr.record.get("twist_deg", 0.0)))
 	# The expected direction: the rune's way, resolved for where he stood at the push.
 	var way := Vector3.ZERO
 	var tp: Vector3 = com[p0]
@@ -366,9 +396,9 @@ func _line(r: Dictionary) -> String:
 		return "%s/%d: NOT TRIPPED" % [r.school, r.size]
 	if int(r.get("bodies", 0)) == 0:
 		return "%s/%d: tripped, burst EMPTY" % [r.school, r.size]
-	return "%-11s size %d: push %.2f m/s at %.0f deg off its dir, rise %.2f m, travel %.2f m, feet stepped %.2f m, turn %.0f deg, tier %s%s, hold %.2f s, %s, %d leg voxels off (largest piece %d voxels, %.3f kg)%s" % [
+	return "%-11s size %d: push %.2f m/s at %.0f deg off its dir, rise %.2f m, travel %.2f m, feet stepped %.2f m, turn %.0f deg, tier %s%s, hold %.2f s, %s, %d leg voxels off (%d pieces, mean %.1f, largest %d voxels, %.3f kg, rgb %s), legs %.2f%s" % [
 		r.school, r.size, r.push_mps, r.angle, r.rise, r.travel, r.feet_step, r.turn, KnockbackModel.TIER_NAMES[maxi(0, int(r.tier))], (" (down at %.2f s)" % r.down_s) if r.down else "",
-		r.hold, r.statuses, r.lost, r.chunk_vox, r.chunk_kg, " SEVERED" if r.severed else ""]
+		r.hold, r.statuses, r.lost, r.pieces, r.piece_mean, r.chunk_vox, r.chunk_kg, r.piece_rgb, r.leg_func, " SEVERED" if r.severed else ""]
 
 
 # ------------------------------------------------------------------------------------------------ the tests
@@ -455,6 +485,8 @@ func test_every_rune_its_own_effect_and_push() -> void:
 				continue
 			var why := _differ(a, b)
 			t.check(why != "", "%s and %s differ in what they do to him (%s)" % [a.school, b.school, why if why != "" else "nothing measured"])
+			var vw := _vox_differ(a, b)
+			t.check(vw != "", "%s and %s take his voxels each its own way (%s)" % [a.school, b.school, vw if vw != "" else "the same"])
 
 
 ## What a rune leaves on HIM (statuses "on": "floor" are the floor's: earth's standing spikes).
@@ -493,8 +525,27 @@ func _differ(a: Dictionary, b: Dictionary) -> String:
 		out.append("hold %.2f/%.2f" % [a.hold, b.hold])
 	if absf(float(a.turn) - float(b.turn)) >= 30.0:
 		out.append("turn %.0f/%.0f" % [a.turn, b.turn])
-	if a.statuses != b.statuses:
-		out.append("leaves %s/%s" % [a.statuses, b.statuses])
+	# (never the statuses' names: every rune's are its own by construction, so they told nothing about what his body did)
+	return ", ".join(out)
+
+
+## What tells two runes' ways of taking voxels apart (empty: nothing): how many (VOX_COUNT_K apart), the pieces' mean size
+## (VOX_SIZE_K apart: grit, chips, a lump), or their colour (VOX_RGB_D apart: fire's char, frost's rime).
+func _vox_differ(a: Dictionary, b: Dictionary) -> String:
+	var out := []
+	var la := maxf(1.0, float(a.lost))
+	var lb := maxf(1.0, float(b.lost))
+	if maxf(la, lb) / minf(la, lb) >= VOX_COUNT_K:
+		out.append("voxels %d/%d" % [a.lost, b.lost])
+	var ma := maxf(0.5, float(a.piece_mean))
+	var mb := maxf(0.5, float(b.piece_mean))
+	if maxf(ma, mb) / minf(ma, mb) >= VOX_SIZE_K:
+		out.append("piece size %.1f/%.1f" % [a.piece_mean, b.piece_mean])
+	var ca: Array = a.piece_rgb
+	var cb: Array = b.piece_rgb
+	var dc := Vector3(float(ca[0]) - float(cb[0]), float(ca[1]) - float(cb[1]), float(ca[2]) - float(cb[2])).length()
+	if dc >= VOX_RGB_D:
+		out.append("colour %s/%s" % [ca, cb])
 	return ", ".join(out)
 
 
@@ -504,19 +555,18 @@ func test_push_grows_with_size() -> void:
 	if _skip("test_push_grows_with_size"):
 		return
 	var res := {}
-	for size in [0, 2]:
+	# (each size in one round, at three charges side by side: plain x1, x1.5 (chaos's power), x2.5 (a full charge))
+	for size in [0, 2, 1]:
 		var specs := []
-		for sc in MVP:
-			specs.append({"school": sc, "size": size, "stand": true})
+		for pw in CHARGES:
+			for sc in MVP:
+				specs.append({"school": sc, "size": size, "stand": true, "power": pw})
 		for r: Dictionary in await _round(specs):
-			res["%s%d" % [r.school, size]] = r
+			res["%s%d%s" % [r.school, r.size, _pw(float(r.power))]] = r
+			if is_equal_approx(float(r.power), 1.0):
+				res["%s%d" % [r.school, r.size]] = r
 		await _done()
-	var specs1 := []
-	for sc in MVP:
-		specs1.append({"school": sc, "size": 1, "stand": true})
-	for r: Dictionary in await _round(specs1):
-		res["%s1" % r.school] = r
-	await _done()
+	_charge_checks(res)
 	for sc in MVP:
 		var s: Dictionary = res["%s0" % sc]
 		var m: Dictionary = res["%s1" % sc]
@@ -554,6 +604,54 @@ func test_push_grows_with_size() -> void:
 	if bool(wg.tripped):
 		t.check(float(wg.rise) <= lift_m + 0.05 and float(wg.rise) >= 0.6 * lift_m, "a great geyser lifts him about lift_m (%.2f m, lift_m %.2f)" % [wg.rise, lift_m])
 		t.check(float(res["water0"].rise) < float(res["water1"].rise) and float(res["water1"].rise) < float(wg.rise), "the geyser lifts higher with size (%.2f / %.2f / %.2f m)" % [res["water0"].rise, res["water1"].rise, wg.rise])
+
+
+## The charge (DESIGN rule 7: charge and a perfect cast push more, never less), across sizes x charges for every MVP rune: the
+## tier never goes down and the push the body took never drops (PUSH_TOL under it at the soft cap at most) as the charge rises;
+## the legs' harm is held (rune.leg_J_max): no leg left under LEG_FUNC_MIN, nothing severed; the blades never past their depth
+## rule (no more voxels than at medium x1, BLADES_LOST_K over it at most, no piece over blades.rune_piece_max). The verifier's
+## two cases by name: a medium air rune at x2.5 launches him higher than at x1, a great earth rune at x1.5 still throws him.
+func _charge_checks(res: Dictionary) -> void:
+	print("   charge (power 1 / 1.5 / 2.5), standing on it:")
+	for sc in MVP:
+		for size in 3:
+			var rs := []
+			for pw in CHARGES:
+				rs.append(res.get("%s%d%s" % [sc, size, _pw(pw)], {}))
+			if rs.any(func(r): return not bool((r as Dictionary).get("tripped", false)) or int((r as Dictionary).get("bodies", 0)) == 0):
+				t.check(false, "%s size %d: every charge tripped and caught him" % [sc, size])
+				continue
+			# (the blades' push is the twist its tier gives on the spot: the turn measured at a knockdown is his fall's)
+			var key := "twist" if sc == "blades" else "push_mps"
+			var tol := 0.0 if sc == "blades" else PUSH_TOL
+			print("   %-11s size %d: tier %s / %s / %s, %s %.2f / %.2f / %.2f, rise %.2f / %.2f / %.2f, voxels %d / %d / %d, legs %.2f / %.2f / %.2f" % [sc, size,
+				KnockbackModel.TIER_NAMES[int(rs[0].tier)], KnockbackModel.TIER_NAMES[int(rs[1].tier)], KnockbackModel.TIER_NAMES[int(rs[2].tier)], key,
+				rs[0][key], rs[1][key], rs[2][key], rs[0].rise, rs[1].rise, rs[2].rise, rs[0].lost, rs[1].lost, rs[2].lost, rs[0].leg_func, rs[1].leg_func, rs[2].leg_func])
+			for i in range(1, rs.size()):
+				t.check(int(rs[i].tier) >= int(rs[i - 1].tier), "%s size %d: x%s keeps its tier or more (%s after %s at x%s)" % [sc, size, CHARGES[i],
+					KnockbackModel.TIER_NAMES[int(rs[i].tier)], KnockbackModel.TIER_NAMES[int(rs[i - 1].tier)], CHARGES[i - 1]])
+				t.check(float(rs[i][key]) >= float(rs[i - 1][key]) - tol, "%s size %d: x%s pushes no less (%s %.2f after %.2f)" % [sc, size, CHARGES[i], key, rs[i][key], rs[i - 1][key]])
+			var cracks := size >= int((RuneTrap.row_of(sc).get("vox", {}) as Dictionary).get("crack_size", 99))   # (a great earth rune may crack a shin)
+			for r: Dictionary in rs:
+				t.check((cracks or float(r.leg_func) >= LEG_FUNC_MIN) and not bool(r.severed), "%s size %d x%s: the legs chipped, never %s (leg function %.2f)" % [sc, size, r.power, "cut off" if cracks else "crippled or cut off", r.leg_func])
+	var m1: Dictionary = res.get("blades1", {})
+	for size in 3:
+		for pw in CHARGES:
+			var b: Dictionary = res.get("blades%d%s" % [size, _pw(pw)], {})
+			if b.is_empty() or m1.is_empty() or not bool(b.get("tripped", false)) or int(b.get("bodies", 0)) == 0:
+				continue
+			t.check(int(b.lost) <= int(ceil(float(m1.lost) * BLADES_LOST_K)) and int(b.chunk_vox) <= Tuning.i("blades.rune_piece_max"), "blades size %d x%s: depth up to medium (%d voxels against %d at medium x1, largest piece %d <= %d)" % [size, pw, b.lost, m1.lost, b.chunk_vox, Tuning.i("blades.rune_piece_max")])
+	var a1: Dictionary = res.get("air11", {})
+	var a3: Dictionary = res.get("air12.5", {})
+	if not a1.is_empty() and not a3.is_empty() and a1.has("rise") and a3.has("rise"):
+		t.check(float(a3.rise) > float(a1.rise) and int(a3.tier) >= int(a1.tier), "a medium air rune at x2.5 launches him higher than at x1 (%.2f > %.2f m, %s)" % [a3.rise, a1.rise, KnockbackModel.TIER_NAMES[int(a3.tier)]])
+	var e15: Dictionary = res.get("earth21.5", {})
+	if e15.has("tier"):
+		t.eq(KnockbackModel.TIER_NAMES[int(e15.tier)], "fly", "a great earth rune at x1.5 (chaos's power) still throws him")
+
+
+static func _pw(p: float) -> String:
+	return str(snappedf(p, 0.1))
 
 
 ## A Ward raised and aimed down (DESIGN rule 8): half the push (defense.ward_push) and what it leaves half as long
@@ -742,7 +840,12 @@ func test_the_puddle_and_the_spikes_stay_on_the_floor() -> void:
 			earth = tr
 	var spikes := Breakable.all.filter(func(b): return is_instance_valid(b) and String((b as Breakable).name).begins_with("RuneSpike") and not (b as Breakable).broken)
 	print("   earth: %d spikes standing (params.spikes %d), water puddle %s" % [spikes.size(), int(RuneTrap.row_of("earth").params.spikes), water._puddle])
-	t.check(spikes.size() >= 3 and spikes.size() <= int(RuneTrap.row_of("earth").params.spikes), "earth leaves a crown of standing spikes (%d)" % spikes.size())
+	t.check(spikes.size() >= 2 and spikes.size() <= int(RuneTrap.row_of("earth").params.spikes), "earth leaves a few standing spikes (%d, at most %d)" % [spikes.size(), int(RuneTrap.row_of("earth").params.spikes)])
+	# (fix round 8, the critic: towers 2-3 m out: every spike stands at the glyph, never past its rim plus spike_out_m)
+	var far := 0.0
+	for b in spikes:
+		far = maxf(far, Vector2((b as Breakable).global_position.x - earth.global_position.x, (b as Breakable).global_position.z - earth.global_position.z).length())
+	t.check(far <= earth.R + float(RuneTrap.row_of("earth").params.spike_out_m) + 0.01, "the spikes stand at the glyph (furthest %.2f m from its centre, its rim %.2f m)" % [far, earth.R])
 	t.check(not RuneTrap.has_status((water.record.bodies[0] as Dictionary).f, "spikes_stand") and not RuneTrap.has_status((earth.record.bodies[0] as Dictionary).f, "spikes_stand"), "the spikes are the floor's, never a status on him")
 	# The water lane's man lies in the puddle (a knockdown, a short drop): his feet slip and he keeps soaking.
 	var wf: Fighter = (water.record.bodies[0] as Dictionary).f

@@ -525,6 +525,18 @@
       ],
       "damage_kind": "burn",
       "voxels": "char: chars and crumbles boot leather, shins and the robe hem (cloth burns first)",
+      "vox": {
+        "wsz": 0.9,
+        "piece_max": 2,
+        "tint": [
+          0.08,
+          0.05,
+          0.04,
+          0.8
+        ],
+        "fling_mps": 0.4,
+        "why": "char: the heat chars what it takes black and it crumbles off in crumbs (at most piece_max voxels a piece, tint 80% of the way to char); the Fire spot it leaves goes on charring"
+      },
       "knock": {
         "dir": "rise",
         "k": 1.07,
@@ -532,11 +544,17 @@
         "tier_small": "rock",
         "tier_medium": "stagger",
         "tier_great": "knockdown",
-        "why": "hot gas rising: a weak shove spread over the pillar's 0.6 s, all of it upward at the hem: on his toes at small, a step at medium, off his feet only at great; fire hurts more than it pushes"
+        "why": "hot gas rising: a weak shove spread over the pillar's 0.6 s, all of it upward at the hem: on his toes at small, a step at medium, off his feet only at great; fire hurts more than it pushes; the pillar's hot updraft bears his weight while it burns and lifts the robe and his heels params.updraft_m[size] x power (at most updraft_max_m), then the heat drives him back out of it a few steps, his free hand up before his face (rune.react recoil)"
       },
       "radius_scale": 0.9,
       "params": {
-        "pillar_h_m": 2.0
+        "pillar_h_m": 2.0,
+        "updraft_m": [
+          0.14,
+          0.28,
+          0.42
+        ],
+        "updraft_max_m": 0.6
       },
       "can_sever": false,
       "counter": "a wet robe does not catch; water on the glyph puffs it to steam; crouch-roll puts the robe out; jump it",
@@ -554,6 +572,12 @@
       ],
       "damage_kind": "blunt",
       "voxels": "spray: the jet blasts chips off soles and shins; the drop craters where he lands",
+      "vox": {
+        "wsz": 0.75,
+        "piece_max": 4,
+        "fling_mps": 1.4,
+        "why": "spray: the jet blasts small chips (at most piece_max voxels each) off the soles and shins, flung out in the spray; a narrow mouth (wsz)"
+      },
       "knock": {
         "dir": "lift_drop",
         "k": 2.05,
@@ -586,6 +610,12 @@
       ],
       "damage_kind": "blunt",
       "voxels": "crater: blunt craters in soles and shins; a great rune can crack a shin (a break, stage one, never off)",
+      "vox": {
+        "wsz": 1.15,
+        "heavy": 0.3,
+        "why": "crater: the stone heave craters the sole and shin, wide and deep (wsz, heavy: Fighter.apply_hit's blunt crater), and the crater falls as one lump; only a great one may crack the shin (crack_size: DESIGN rule 1); every other rune's crater stops at the bone",
+        "crack_size": 2
+      },
       "knock": {
         "dir": "up_away",
         "k": 2.9,
@@ -597,10 +627,12 @@
       },
       "radius_scale": 1.1,
       "params": {
-        "spikes": 7,
+        "spikes": 3,
         "spike_h_m": 1.2,
         "spike_base_m": 0.13,
-        "spike_ring_k": 0.9,
+        "spike_slots": 6,
+        "spike_ring_m": 0.75,
+        "spike_out_m": 0.5,
         "spike_clear_m": 0.3,
         "spike_tilt_deg": 18.0,
         "spike_hp_mul": 0.5
@@ -621,6 +653,12 @@
       ],
       "damage_kind": "push",
       "voxels": "blast: sand-blasts small grit chips off shins, boots and the robe hem",
+      "vox": {
+        "wsz": 1.25,
+        "piece_max": 1,
+        "fling_mps": 2.2,
+        "why": "blast: the gust sand-blasts a wide shallow patch (wsz) to single-voxel grit, flung far (fling_mps)"
+      },
       "knock": {
         "dir": "launch",
         "k": 3.8,
@@ -648,6 +686,17 @@
       ],
       "damage_kind": "stab",
       "voxels": "frost: the frost shatters surface voxels of boots and shins to frost chips; the boots freeze to the floor, the shins are never frozen through (no stage one from the rune)",
+      "vox": {
+        "piece_max": 2,
+        "tint": [
+          0.84,
+          0.93,
+          1.0,
+          0.6
+        ],
+        "fling_mps": 1.0,
+        "why": "frost: the surface voxels shatter (rune.frost_depth_k, rune.frost_wsz) to rimed shards of at most piece_max voxels, white-blue (tint)"
+      },
       "knock": {
         "dir": "shatter_out",
         "k": 1.16,
@@ -678,6 +727,13 @@
       ],
       "damage_kind": "blunt",
       "voxels": "squeeze: the hidden hand squeezes voxels out of the gripped ankle; the landing takes more",
+      "vox": {
+        "wsz": 0.6,
+        "crush": 0.045,
+        "piece_max": 6,
+        "fling_mps": 1.6,
+        "why": "squeeze: the hidden hand closes on the gripped ankle: a squeezing crater all round the point (crush, m at a medium rune's blow, growing with the blow) and its voxels squeezed out on every side in pieces of at most piece_max (fling_mps)"
+      },
       "knock": {
         "dir": "hang_throw",
         "k": 2.5,
@@ -1003,6 +1059,9 @@
       ],
       "damage_kind": "cut",
       "voxels": "slice: cuts along the ring's line on both shins, cloth first; depth up to medium at every size",
+      "vox": {
+        "why": "slice: the ring's edge cuts thin slivers along its line (an edge blow, Fighter.apply_hit's cut), each under blades.rune_piece_max"
+      },
       "knock": {
         "dir": "shear",
         "k": 0.93,

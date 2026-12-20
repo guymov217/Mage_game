@@ -53,6 +53,11 @@ static func start(tr: RuneTrap, bodies: Array, feet: Vector3) -> RuneBodyFx:
 			o._burn(f)
 	if o.school == "blades":
 		o._razor(feet)
+	if o.school == "ice":
+		for b: Dictionary in bodies:
+			if is_instance_valid(b.f) and (b.get("statuses", []) as Array).has("rooted"):
+				o._rime(b.f)
+	o._flash(feet)
 	if o.school == "telekinesis":
 		tr.released.connect(o._on_released)
 	if o.school == "air":
@@ -99,6 +104,51 @@ func _burn(f: Fighter) -> void:
 		var o := BodyOverlay.make(sh, at, n, "embers", "fire", float(L.fire_k), 1000 + i)
 		o.cfg = o.cfg.duplicate()
 		o.cfg["flames_s"] = s
+		o.life = s
+		add_child(o)
+		_overlays.append(o)
+		i += 1
+
+
+# ------------------------------------------------------------------------------------------------ the contact (every rune)
+
+## The contact read at full speed (fix round 8, the critic: a 0.1 s white flash was too short to read): a flash at the trigger
+## foot held contact_s (white-hot; air's pale and unlit: air never glows), and a thin ripple running out over the floor from it
+## (contact_ripple_m) over the same time.
+func _flash(at: Vector3) -> void:
+	var L := look()
+	var air := school == "air"
+	var col := _rgb(L.contact_air_rgb if air else L.contact_rgb)
+	var f := MeshInstance3D.new()
+	var sm := SphereMesh.new()
+	sm.radius = float(L.contact_r_m)
+	sm.height = float(L.contact_r_m) * 2.0 * MID
+	f.mesh = sm
+	f.material_override = _mat("flash" + school, col, 0.0 if air else float(L.contact_energy), 0.0, 1.0, true, float(L.contact_alpha)).duplicate()
+	add_child(f)
+	f.global_position = at + Vector3.UP * float(L.contact_r_m) * MID * MID
+	_bits.append({"node": f, "t": 0.0, "T": float(L.contact_s), "kind": "flash", "a0": float(L.contact_alpha)})
+	var rr: Array = L.contact_ripple_m
+	var ring := _torus(float(rr[0]), float(L.contact_ripple_w_m), col, 0.0 if air else float(L.contact_energy) * MID)
+	ring.global_position = at + Vector3.UP * float(L.contact_ripple_w_m)
+	_bits.append({"node": ring, "t": 0.0, "T": float(L.contact_s) * 2.0, "kind": "grow", "r0": float(rr[0]), "r1": float(rr[1])})
+
+
+# ------------------------------------------------------------------------------------------------ ice
+
+## Frost creeping up the frozen boots while the root holds (BodyOverlay "rime" on each shin, from the boot up, for the root's time).
+func _rime(f: Fighter) -> void:
+	var s := float(RuneTrap.statuses(f).get("rooted", 0.0))
+	if s <= 0.0:
+		return
+	var L := look()
+	var i := 0
+	for sh: VoxelPart in RuneTrap.shins_of(f):
+		var at: Vector3 = sh.global_transform * Vector3(0.0, -sh.half_ext.y * float(L.ice_rime_at_h), sh.half_ext.z)
+		var n: Vector3 = (sh.global_transform.basis * Vector3(0.0, 0.0, 1.0)).normalized()
+		var o := BodyOverlay.make(sh, at, n, "rime", "ice", float(L.ice_rime_k), 2000 + i)
+		o.cfg = o.cfg.duplicate()
+		o.cfg["grow_s"] = s * float(L.ice_rime_grow_k)
 		o.life = s
 		add_child(o)
 		_overlays.append(o)
@@ -240,7 +290,7 @@ func _razor(at: Vector3) -> void:
 			ed.rotation.y = lv.rotation.y
 			blade.add_child(ed)
 	root.position.y = -float(L.blade_h_m)
-	_bits.append({"node": root, "t": 0.0, "T": float(L.blade_close_s) + float(L.blade_hold_s) + float(L.blade_sink_s), "kind": "razor", "at": at, "sparked": false})
+	_bits.append({"node": root, "t": 0.0, "T": float(L.blade_close_s) + float(L.blade_hold_s) + float(L.blade_sink_s), "kind": "razor", "at": at, "sparked": false, "glints": 0})
 
 
 func _razor_step(b: Dictionary) -> void:
@@ -253,20 +303,27 @@ func _razor_step(b: Dictionary) -> void:
 	for pv in root.get_children():
 		var bl: Node3D = (pv as Node3D).get_node("Blade")
 		bl.position.x = r
-	root.rotation.y = float(L.blade_spin) * u
-	var y := lerpf(-float(L.blade_h_m), float(L.blade_rise_m), u)
+	# (fix round 8, the critic: a small star on the floor gone in 0.3 s: it spins the whole time, rises to the shin, closes
+	# on it over blade_close_s and bites there through blade_hold_s, glinting and sparking at every blade_glint_s)
+	root.rotation.y = TAU * float(L.blade_spin_rps) * tt
+	var y := lerpf(-float(L.blade_h_m), float(L.blade_rise_m), clampf(tt / float(L.blade_rise_s), 0.0, 1.0))
 	var sink := clampf((tt - close - float(L.blade_hold_s)) / float(L.blade_sink_s), 0.0, 1.0)
 	y -= sink * (float(L.blade_rise_m) + float(L.blade_h_m) * SINK_K)
 	root.global_position = (b.at as Vector3) + Vector3.UP * y
 	if u >= 1.0 and not bool(b.sparked):
 		b.sparked = true
 		_sparks((b.at as Vector3) + Vector3.UP * float(L.blade_rise_m))
+	var g := int(floorf((tt - close) / float(L.blade_glint_s)))
+	if u >= 1.0 and sink <= 0.0 and g > int(b.glints):
+		b.glints = g
+		var a := root.rotation.y + float(g) * float(SCRAMBLE[0]) * TAU
+		_sparks((b.at as Vector3) + Vector3(cos(a), 0.0, sin(a)) * r * MID + Vector3.UP * float(L.blade_rise_m), int(L.glint_n))
 
 
 ## Sparks where the steel bites the shin: small hot cubes thrown out and up, falling (directions by index: deterministic).
-func _sparks(at: Vector3) -> void:
+func _sparks(at: Vector3, count := -1) -> void:
 	var L := look()
-	var n := int(L.spark_n)
+	var n := int(L.spark_n) if count < 0 else count
 	var hot := _mat("spark", _rgb(L.spark_rgb), float(L.spark_energy), 0.0, 1.0, true)
 	for i in n:
 		var a := TAU * (float(i) + float(SCRAMBLE[0]) * float(i % 3)) / float(n)
@@ -316,6 +373,11 @@ func _process(dt: float) -> void:
 				m2.albedo_color.a = 1.0 - u
 			"razor":
 				_razor_step(b)
+			"flash":
+				# (held bright, then out over its last third: 0.15 s reads at full speed where 0.1 s did not)
+				var mf := (node as MeshInstance3D).material_override as StandardMaterial3D
+				mf.albedo_color.a = float(b.a0) * clampf((1.0 - u) * 3.0, 0.0, 1.0)
+				node.scale = Vector3.ONE * (1.0 + u)
 			"spark":
 				var tt := float(b.t)
 				node.global_position = (b.p0 as Vector3) + (b.v as Vector3) * tt + Vector3.DOWN * MID * g * tt * tt

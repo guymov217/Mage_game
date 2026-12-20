@@ -334,7 +334,11 @@ func drive_input() -> Dictionary:
 		inp[free] = {"x": float(cm[0]) * (-1.0 if wand_side() == "L" else 1.0), "y": float(cm[1]), "tuck": 0.0}
 	if react.has("kneel"):
 		inp["kneel"] = true
-	var local := Quaternion(Vector3.UP, f.yaw).inverse() * move_world
+	var walk := move_world
+	if react.has("recoil"):
+		# (fire's heat: he backs out of the pillar through his own legs, rune.react recoil_mps, whatever he was told)
+		walk = RuneTrap.reaction_way(f, "recoil") * float(Tuning.value("rune.react").recoil_mps)
+	var local := Quaternion(Vector3.UP, f.yaw).inverse() * walk
 	inp.mx = local.x
 	inp.mz = local.z
 	# What a rune's control takes from him (data/runes.json statuses: takes): ice's root takes his step and his dodge.

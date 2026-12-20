@@ -12,6 +12,10 @@ const REST_AFTER := 1.5
 const UNDER_EVERY := 0.5
 static var all: Array = []
 static var made := 0            # how many have ever been made (who keeps a list of some of them knows by it when to look again)
+## Ordan: how the blow being landed now lets its voxels fall (SpellHits.apply sets it round Fighter.apply_hit, then clears it):
+## {piece_max: the most voxels in one piece (0: as Wrecksmith, one piece a blow), tint: Color whose alpha is how far each
+## voxel's colour goes toward it (fire's char, frost's rime), fling_mps: the pieces thrown out from their middle at this speed}.
+static var style := {}
 
 ## The chunks that hang on a fighter's parts by a strip or a joint, straight off one or off another that does (a flap, the links of the guts): Match._at_rest puts them to
 ## sleep with the dead man they hang on.
@@ -60,6 +64,8 @@ func stop_passing(b: PhysicsBody3D) -> void:
 static func spawn(part: Node3D, voxels: Array, dir: Vector3, hold: Node3D = null, hold_at := Vector3.ZERO, hold_for := 2.0) -> Chunk:
 	if voxels.is_empty() or not is_instance_valid(part) or not part.is_inside_tree() or part.mm == null:
 		return null
+	if not style.is_empty() and hold == null:
+		return _spawn_styled(part, voxels, dir)
 	var wpn := part is Weapon
 	var host: Node = (part.get_parent() if wpn else part.get_parent().get_parent()) if part.get_parent() else null
 	if host == null:
@@ -114,6 +120,12 @@ static func spawn(part: Node3D, voxels: Array, dir: Vector3, hold: Node3D = null
 	var mmi := MultiMeshInstance3D.new()
 	mmi.multimesh = mm
 	ch.add_child(mmi)
+	# (Ordan: the mean colour of what fell, as data: a headless run keeps no instance colours; the runes' tests read how each
+	# rune took them, fire's char and frost's rime)
+	var rgb := Color(0, 0, 0)
+	for v in voxels:
+		rgb += Color((v.color as Color).r, (v.color as Color).g, (v.color as Color).b, 0.0)
+	ch.set_meta("rgb", rgb / float(voxels.size()))
 	if as_cells:
 		# (The cells lie in the part's frame: drawn under the piece where the part was.)
 		var fmm := MultiMesh.new()
@@ -308,3 +320,68 @@ func _physics_process(dt: float) -> void:
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_PREDELETE:
 		all.erase(self)
+
+
+## A styled blow's voxels (style): tinted, then cut into pieces of at most piece_max (in a fixed order: by height, then
+## across, so a piece is a run of neighbours), each its own Chunk, flung out from their middle. Returns the first piece.
+static func _spawn_styled(part: Node3D, voxels: Array, dir: Vector3) -> Chunk:
+	var st := style
+	style = {}
+	var tint: Color = st.get("tint", Color(0, 0, 0, 0))
+	var vs := []
+	for v: Dictionary in voxels:
+		var w := v.duplicate()
+		if tint.a > 0.0:
+			w.color = (v.color as Color).lerp(Color(tint.r, tint.g, tint.b, (v.color as Color).a), tint.a)
+		vs.append(w)
+	var n := int(st.get("piece_max", 0))
+	var groups := []
+	if n <= 0 or vs.size() <= n:
+		groups = [vs]
+	else:
+		vs.sort_custom(func(a, b):
+			var pa: Vector3 = a.p
+			var pb: Vector3 = b.p
+			if not is_equal_approx(pa.y, pb.y):
+				return pa.y < pb.y
+			if not is_equal_approx(pa.x, pb.x):
+				return pa.x < pb.x
+			return pa.z < pb.z)
+		var i := 0
+		while i < vs.size():
+			groups.append(vs.slice(i, i + n))
+			i += n
+	var mid := Vector3.ZERO
+	for v: Dictionary in vs:
+		mid += v.p as Vector3
+	mid /= float(vs.size())
+	var fling := float(st.get("fling_mps", 0.0))
+	var first: Chunk = null
+	for g: Array in groups:
+		var gc := Vector3.ZERO
+		for v: Dictionary in g:
+			gc += v.p as Vector3
+		gc /= float(g.size())
+		var out := gc - mid
+		var d := dir
+		if fling > 0.0 and out.length() > 0.0001:
+			d = dir + out.normalized() * fling
+		var ch := spawn(part, g, d)
+		if ch != null and tint.a > 0.0:
+			_tint_cells(ch, tint)
+		if first == null:
+			first = ch
+	return first
+
+
+## The finer look's cells of a tinted piece (VoxelPart.piece_cells: 20 floats a cell, its colour at 12..15) take the tint too.
+static func _tint_cells(ch: Chunk, tint: Color) -> void:
+	var fmi := ch.get_node_or_null("cells") as MultiMeshInstance3D
+	if fmi == null or fmi.multimesh == null:
+		return
+	var buf := fmi.multimesh.buffer
+	for i in range(0, buf.size() - 19, 20):
+		for k in 3:
+			buf[i + 12 + k] = lerpf(buf[i + 12 + k], [tint.r, tint.g, tint.b][k], tint.a)
+	fmi.multimesh.buffer = buf
+

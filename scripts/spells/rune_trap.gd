@@ -41,6 +41,11 @@ signal pushed(trap: RuneTrap, f: Fighter, rec: Dictionary)       ## the rune's p
 const DATA := "res://data/runes.json"
 const MVP := ["fire", "water", "earth", "air", "ice", "telekinesis", "blades"]
 const MID := 0.5                  ## geometry: half way (a spike's middle, where it crumbles from; the puddle between floor and glyph)
+const FLICK_W := [0.6, 0.4]       ## fire's idle flicker: the two sines' weights (rune.look.idle.fire flick_hz), summing to 1
+const FLICK_PHASE := 1.3          ## and the second's phase (rad), so the two never peak together
+const SEED_MOD := 9973            ## a standing spike's seed: its trap's id modulo this prime, plus SEED_STRIDE per spike
+const SEED_STRIDE := 131          ## (deterministic: a different look per spike and per rune)
+const GROW_FROM := 0.01           ## a standing spike's look starts this flat and grows to full height (rune.look.spike_grow_s)
 
 static var _data: Dictionary = {}
 static var waiting: Array = []    ## every rune still waiting, oldest first (rune.max_waiting per caster)
@@ -68,6 +73,7 @@ var fx: Object = null             ## the SpellFx playing its RuneFx (optional)
 var foes_fn: Callable             ## -> Array of the Fighters on its stage (default: Combat's fighters, every side: the burst
                                   ## catches the caster's side too, rule 3; _stepper skips them for the trip, rule 2)
 var keep := false
+var floor_surface := "stone"      ## what the floor under it is made of (rune.earth floor: the spikes are its stone; the academy's slate)
 var record: Dictionary = {}          ## what happened (tests, film): {trip_t, burst_t, bodies, releases}
 var _holds: Array = []            ## {f, kind, t, s, plan, why}
 var _drives: Array = []           ## {f, t, T, h, plan}
@@ -83,6 +89,7 @@ var _spikes_t := -1.0
 var _placeholder: Node3D = null
 var _look_mat: StandardMaterial3D = null
 var _spent := false
+var _fresh := {}                  ## fighter instance id -> true: not guarded from juggling when this rune burst (Knockback.rune_push fresh)
 
 
 # ------------------------------------------------------------------------------------------------ data
@@ -190,15 +197,23 @@ static func reaction(f: Fighter) -> Array:
 
 
 ## `f` reacts `kind` for `s` seconds from `after` seconds on (after the push has landed: the flinch never steers the push).
-func _react(f: Fighter, kind: String, s: float, after := 0.0) -> void:
+func _react(f: Fighter, kind: String, s: float, after := 0.0, way := Vector3.ZERO) -> void:
 	var fid := f.get_instance_id()
 	if not _reacts.has(fid):
 		_reacts[fid] = {}
-	_reacts[fid][kind] = [clock() + after, clock() + after + s]
+	_reacts[fid][kind] = [clock() + after, clock() + after + s, way]
 	var rs: Array = record.get("reactions", [])
 	if not rs.has(kind):
 		rs.append(kind)
 	record["reactions"] = rs
+
+
+## The way a reaction moves him (fire's recoil: away from the pillar, in the floor plane), ZERO where it has none.
+static func reaction_way(f: Fighter, kind: String) -> Vector3:
+	if f == null or not _reacts.has(f.get_instance_id()):
+		return Vector3.ZERO
+	var w: Array = (_reacts[f.get_instance_id()] as Dictionary).get(kind, [])
+	return w[2] if w.size() > 2 and w[2] is Vector3 else Vector3.ZERO
 
 
 # ------------------------------------------------------------------------------------------------ carving
@@ -524,8 +539,14 @@ func _trip(f: Fighter) -> void:
 		if school in RuneFx.arr("rune.burst_at_feet"):
 			# (one rule for every school: the burst rises from the trigger foot's ground point, not the glyph's centre)
 			var m: Vector3 = record.trip_foot
+			if prm.has("pillar_h_m") and f.torso != null:
+				m = f.torso.global_position   # (fire's pillar wraps him: its sheath round his trunk, not one foot: fix round 8)
+			var c0: Vector3 = fx.rune.C
 			fx.rune.C = Vector3(m.x, (fx.rune.C as Vector3).y, m.z)
 			(fx.rune.P as Dictionary)["on_body"] = true
+			var go: Vector3 = (fx.rune.basis as Basis).inverse() * (c0 - (fx.rune.C as Vector3))
+			(fx.rune.P as Dictionary)["glyph_off"] = Vector2(go.x, go.z)   # (earth: its spikes stay inside the glyph)
+		(fx.rune.P as Dictionary)["floor"] = floor_surface   # (earth's spikes are this floor's stone)
 		fx.rune.trip()
 	tripped.emit(self, f)
 
@@ -582,6 +603,9 @@ func _strike(f: Fighter) -> Dictionary:
 	var air := f.alive and f.in_air()
 	var P := push_of(school, size, power, perfect) * (Tuning.f("knockback.air_k") if air else 1.0) * ward
 	var rec := {"f": f, "P": snappedf(P, 0.01), "ward": warded, "airborne": air, "ally": ally, "statuses": [], "blows": 0}
+	# (guarded before its blows land? if not, what its own blows and its own push do to him never holds its push down: _fresh)
+	if not Knockback.guarded(f):
+		_fresh[f.get_instance_id()] = true
 	var evs := []
 	var shins0 := {}
 	for sh: VoxelPart in shins_of(f):
@@ -721,9 +745,15 @@ func _blows(f: Fighter, dmg_k: float, evs: Array = []) -> int:
 	if school == "telekinesis":
 		shins = [shins[0]]
 	var sz := size
+	var legs: Array = Tuning.arr("rune.leg_J")
+	# (charge raises the push, never the legs' harm past a cap (DESIGN rule 7): a charged rune's blow is held to rune.leg_J_max,
+	# a great rune's own; the blades to their depth rule's, a medium rune's plain blow, at every size and charge. Unheld, a great
+	# rune at x2.5 took 165 voxels and both legs from under him, and the fall it caused cut the rune's own push to a stagger)
+	var cap := Tuning.f("rune.leg_J_max")
 	if school == "blades":
 		sz = mini(size, Tuning.i("blades.rune_max_size"))
-	var J_full := float(Tuning.arr("rune.leg_J")[sz]) * power
+		cap = float(legs[Tuning.i("blades.rune_max_size")])
+	var J_full := minf(float(legs[sz]) * power, cap)
 	var J := J_full * dmg_k
 	if dmg_k < 1.0:
 		# (the caster's side takes its share, never less than a chip: every hit takes voxels, rule 10. At small the share is
@@ -762,9 +792,10 @@ func _blows(f: Fighter, dmg_k: float, evs: Array = []) -> int:
 		ev.wet = float(el.wet)
 		ev.charge_e = float(el.charge)
 		ev.can_sever = false
-		if String(row.get("damage_kind", "")) == "stab":
+		if row.get("mechanic", "") == "frost_root":
 			ev.set_meta("depth_k", Tuning.f("rune.frost_depth_k"))   # (surface frost: the stab shatters the outer voxels only,
-			ev.set_meta("wsz", Tuning.f("rune.frost_wsz"))           # in small chips)
+			ev.set_meta("wsz", Tuning.f("rune.frost_wsz"))           # in small chips; ice's alone, keyed on its mechanic)
+		_vox_style(ev, J)
 		ev.caster_id = caster.slot if caster != null else -1
 		Knockback.own_push[ev.get_instance_id()] = true
 		if not record.has("events"):
@@ -781,6 +812,28 @@ func _blows(f: Fighter, dmg_k: float, evs: Array = []) -> int:
 			_landed[ev.get_instance_id()] = true
 		n += 1
 	return n
+
+
+## Each rune takes its voxels its own way (CLAUDE.md, every hit takes voxels; data/runes.json row "vox"): written on its blow
+## for SpellHits.apply and Fighter.apply_hit: wsz (how wide the blow's mouth is: the crater's size), heavy (how deep a blunt
+## blow craters), crush (a squeezing crater round the point, telekinesis's grip), and for Chunk.spawn piece_max (the most
+## voxels one falling piece holds: grit, chips, a lump) and tint (what the element did to them: fire's char, frost's rime).
+## The crush grows with the blow (x J / rune.leg_J[1]: the hand squeezes harder at great). No rune's blow cracks a bone (bone_safe:
+## its crater stops at the bone) but at vox.crack_size and over (DESIGN rule 1: a great earth rune alone may crack a shin).
+func _vox_style(ev: HitEvent, J: float) -> void:
+	var v: Dictionary = row.get("vox", {})
+	for k in ["wsz", "heavy", "crush", "piece_max"]:
+		if v.has(k):
+			ev.set_meta(k, float(v[k]))
+	if v.has("crush"):
+		ev.set_meta("crush", float(v.crush) * J / float(Tuning.arr("rune.leg_J")[1]))
+	if size < int(v.get("crack_size", 99)):
+		ev.set_meta("bone_safe", true)
+	if v.has("tint"):
+		var c: Array = v.tint
+		ev.set_meta("tint", Color(float(c[0]), float(c[1]), float(c[2]), float(c[3])))
+	if v.has("fling_mps"):
+		ev.set_meta("fling_mps", float(v.fling_mps))
 
 
 # ------------------------------------------------------------------------------------------------ the push (2.10)
@@ -867,7 +920,7 @@ func _plan(f: Fighter, P: float, frac: float) -> Dictionary:
 		lift = -absf(lift)
 	# (a dir may land all of it on its zone, data/runes.json dirs.share: the blades carry the shins, never the man)
 	var share := 0.0 if whole else float(spec.get("share", Tuning.f("rune.at_share")))
-	return Knockback.rune_push(f, P, way_for(f), lift, zone, share, _vy_cap(), school, frac, splay, global_position, reel_way(f))
+	return Knockback.rune_push(f, P, way_for(f), lift, zone, share, _vy_cap(), school, frac, splay, global_position, reel_way(f), _fresh.has(f.get_instance_id()))
 
 
 ## Where a straight-up or straight-down push lets him step (Fighter.reel at a rock or a stagger): out from the glyph's centre,
@@ -893,7 +946,14 @@ func _drive(f: Fighter, P: float, T: float) -> void:
 	if plan.is_empty():
 		return
 	var vy := absf((plan.v as Vector3).y)
-	var h := minf(vy * vy / (2.0 * f.gravity), float((row.get("params", {}) as Dictionary).get("lift_m", INF)))
+	var prm: Dictionary = row.get("params", {})
+	var h := minf(vy * vy / (2.0 * f.gravity), float(prm.get("lift_m", INF)))
+	if prm.has("updraft_m"):
+		# (fire: the hot updraft bears his weight while the pillar burns and lifts the robe and his heels params.updraft_m[size]
+		# x power (held to updraft_max_m), whatever little its push is: a lift the column's weight-bearing gives, not its push)
+		h = maxf(h, minf(float((prm.updraft_m as Array)[clampi(size, 0, 2)]) * maxf(power, 0.0), float(prm.updraft_max_m)))
+		if f.alive and f.state == "stand":
+			f.jump_t = maxf(f.jump_t, T)   # (his feet leave the floor in it as in a jump of his own: his legs do not hold him down)
 	record["drive_h"] = snappedf(h, 0.001)
 	var share := float(spec.get("share", Tuning.f("rune.at_share")))
 	_drives.append({"f": f, "t": 0.0, "T": T, "h": h, "plan": plan, "zone": zone_parts(f), "share": share,
@@ -943,6 +1003,11 @@ func _run_drives(dt: float) -> void:
 		else:
 			# (the column has lifted him: a rock or a stagger steps him out of it, away from the glyph)
 			var rv: Vector3 = (d.plan as Dictionary).get("reel_later", Vector3.ZERO)
+			var RX: Dictionary = Tuning.value("rune.react")
+			if school == "fire" and f.alive and f.state == "stand":
+				# (the heat drives him back out of the pillar: he backs away from it a few steps, his free hand still up before his
+				# face, through his own legs: rune.react recoil_s at recoil_mps, away from where it rose)
+				_react(f, "recoil", float(RX.recoil_s), 0.0, reel_way(f))
 			if rv.length() > 0.001 and f.alive and f.state == "stand":
 				var tier := int((d.plan as Dictionary).tier)
 				f.reel(rv, Tuning.f("knockback.reel_s") if tier == Knockback.STAGGER else Tuning.f("knockback.rock_reel_s"))
@@ -1278,12 +1343,16 @@ func in_puddle(f: Fighter) -> bool:
 func _raise_spikes(caught: Array) -> void:
 	var params: Dictionary = row.get("params", {})
 	var n := int(params.spikes)
+	var slots := int(params.spike_slots)
 	var h := float(params.spike_h_m)
 	var base := float(params.spike_base_m)
-	var ring := R * float(params.spike_ring_k)
+	var ring := float(params.spike_ring_m)
 	var clear := float(params.spike_clear_m)
 	var tilt := deg_to_rad(float(params.spike_tilt_deg))
 	var c := global_position
+	# (fix round 8, the critic: a row of towers 2-3 m out, round the glyph's far rim: at most `spikes` of them stand, round the
+	# trigger foot spike_ring_m out, tilted out from it, none past the glyph's rim plus spike_out_m)
+	var foot: Vector3 = record.get("trip_foot", c)
 	var throws := []
 	for f: Fighter in caught:
 		var w := way_for(f)
@@ -1294,11 +1363,15 @@ func _raise_spikes(caught: Array) -> void:
 	for st: Dictionary in row.get("statuses", []):
 		if String(st.id) == "spikes_stand":
 			stand_s = float(st.s)
-	for i in n:
-		var a := TAU * float(i) / float(n) + atan2(aim.x, aim.z)
+	for i in slots:
+		if _spikes.size() >= n:
+			break
+		var a := TAU * float(i) / float(slots) + atan2(aim.x, aim.z)
 		var out := Vector3(sin(a), 0.0, cos(a))
-		var p := c + out * ring
-		if throws.any(func(w): return (w as Vector3).angle_to(out) < PI / float(n) + atan2(clear, ring)):
+		var p := Vector3(foot.x, c.y, foot.z) + out * ring
+		if Vector2(p.x - c.x, p.z - c.z).length() > R + float(params.spike_out_m):
+			continue
+		if throws.any(func(w): return (w as Vector3).angle_to(out) < PI / float(slots) + atan2(clear, ring)):
 			continue
 		var blocked := false
 		for f: Fighter in _candidates():
@@ -1493,7 +1566,7 @@ func _process(_dt: float) -> void:
 		match school:
 			"fire":
 				var hz: Array = I.flick_hz
-				e *= 1.0 + float(I.flick_amp) * (0.6 * sin(TAU * float(hz[0]) * age) + 0.4 * sin(TAU * float(hz[1]) * age + 1.3))
+				e *= 1.0 + float(I.flick_amp) * (FLICK_W[0] * sin(TAU * float(hz[0]) * age) + FLICK_W[1] * sin(TAU * float(hz[1]) * age + FLICK_PHASE))
 			"water":
 				var rs := 1.0 + float(I.ripple_amp) * sin(TAU * float(I.ripple_hz) * age)
 				if ring != null:
@@ -1579,10 +1652,14 @@ func _spike_look(base: float, h: float, tilt: float, _params: Dictionary) -> Nod
 	for ref: Array in E.albedo:
 		shades.append(RuneFx.pcol("earth", ref))
 	var foot := RuneFx.pcol("earth", E.base)
+	var fl := RuneFx.floor_cols(floor_surface)
+	if not fl.is_empty():
+		foot = fl[0]   # (the floor's own stone torn up, as the burst's: rune.earth floor)
+		shades = fl.slice(1)
 	var wa: Array = E.wide_at
 	var cell := 2.0 * base / float(look().spike_cells)   # (the widest row: spike_cells blocks across the spike's foot)
 	var rows := maxi(2, int(round(h / cell)))
-	var sd := get_instance_id() % 9973 + _spikes.size() * 131
+	var sd := get_instance_id() % SEED_MOD + _spikes.size() * SEED_STRIDE
 	var xf := []
 	var cols := []
 	for j in rows:
@@ -1592,6 +1669,8 @@ func _spike_look(base: float, h: float, tilt: float, _params: Dictionary) -> Nod
 			for bz in w:
 				var hh := RuneFx._h(sd + j, bx * 4 + bz, 7)
 				var sz := cell * float(E.block_fill) * (1.0 - float(E.jitter) * hh)
+				if w == 1:
+					sz *= lerpf(1.0, float(E.tip_k), clampf((hf - float(wa[1])) / maxf(1.0 - float(wa[1]), 0.001), 0.0, 1.0))   # (a point)
 				var c: Color = foot if j == 0 else shades[int(hh * (float(shades.size()) - 0.001))]
 				if j == rows - 1:
 					c = Color(minf(c.r * float(E.top_k), 1.0), minf(c.g * float(E.top_k), 1.0), minf(c.b * float(E.top_k), 1.0))
@@ -1621,6 +1700,6 @@ func _spike_look(base: float, h: float, tilt: float, _params: Dictionary) -> Nod
 	mi.material_override = m
 	root.add_child(mi)
 	# (it bursts up out of the floor over spike_grow_s: the look only, the stone's body stands at once)
-	root.scale = Vector3(1.0, 0.01, 1.0)
+	root.scale = Vector3(1.0, GROW_FROM, 1.0)
 	root.ready.connect(func(): root.create_tween().tween_property(root, "scale", Vector3.ONE, float(look().spike_grow_s)).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_BACK))
 	return root
