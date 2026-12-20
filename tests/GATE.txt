@@ -125,6 +125,9 @@ test_trial_spells
 test_ordan_bisect
 # --- duel core (docs/tech/duel_core.md): each package adds its suites under its own line, nowhere else ---
 # duel A (draw-then-aim): its suites below
+test_duel_charge
+test_duel_aim
+test_duel_controller
 # (end of duel A)
 # duel B (combat systems): its suites below
 # (end of duel B)
