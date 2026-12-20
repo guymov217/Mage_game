@@ -53,6 +53,10 @@ func _draw(input: CasterInput, caster: Caster, glyph: String, ending: String, ai
 	var synth := StrokeSynth.new(hash(glyph + ending + ("" if salt == 0 else str(salt))) & 0xffff)
 	var drawn := synth.draw({"symbol": glyph, "ending": ending, "noise": 0.12, "size": 0.25,
 			"events": true, "hz": 120, "screen": get_viewport().get_visible_rect().size})
+	return await _play_stroke(input, caster, drawn, aim, wiz, hold)
+
+
+func _play_stroke(input: CasterInput, caster: Caster, drawn: Stroke, aim: Vector3, wiz: Wizard, hold := Callable()) -> SpellSpec:
 	var count := caster.events.size()
 	input.begin(input.wand_hand())
 	input.lock_point = aim
@@ -264,8 +268,7 @@ func test_forms_with_no_look_go_through_the_hooks() -> void:
 	Physique.forced = ""
 
 
-## The duel: DuelSpells plays each drawn cast as the physical spell (the effect's own body and law).
-func test_duel_casts_play_the_physical_spell() -> void:
+func _duel_yard() -> Courtyard:
 	var c := Courtyard.new()
 	add_child(c)
 	c.build(true)
@@ -274,6 +277,12 @@ func test_duel_casts_play_the_physical_spell() -> void:
 	c.wizards.append(Wizard.spawn(c, DUEL_B, DUEL_A, Color(0.5, 0.2, 0.2), 1, "fire", "Wizard B", "adept"))
 	c.play()
 	c.caster.frame_clock = true
+	return c
+
+
+## The duel: DuelSpells plays each drawn cast as the physical spell (the effect's own body and law).
+func test_duel_casts_play_the_physical_spell() -> void:
+	var c := _duel_yard()
 	var ds := DuelSpells.attach(c)
 	await _steps(60)
 	var me: Wizard = c.wizards[0]
@@ -288,6 +297,51 @@ func test_duel_casts_play_the_physical_spell() -> void:
 			await _duel_cast(c, me, foe, aim, sc, form)
 	t.check(ds.casts >= n, "duel: every cast went through the executor (%d of %d)" % [ds.casts, n])
 	c.queue_free()
+
+
+## The same two glyphs in both orders exercise an energy missile and a water blob.
+## A successful picture alone used to pass through the defender without striking him.
+func test_mixed_bolts_hit_once_or_stop_at_cover() -> void:
+	for covered in [false, true]:
+		await _mixed_bolt("fire", "water", false, covered)
+		await _mixed_bolt("water", "fire", true, covered)
+
+
+func _mixed_bolt(first: String, second: String, perfect: bool, covered: bool) -> void:
+	var what := "%s + %s, cover=%s" % [first, second, covered]
+	var c := _duel_yard()
+	DuelSpells.attach(c)
+	var wall: Breakable
+	var hp0 := 0.0
+	if covered:
+		wall = Breakable.make(c, "sp_wall_stone", "stone", Vector3(6, 0, 2.5), 0.0,
+				Courtyard._box(Vector3(1.8, 2.4, 0.45)), Vector3(0, 1.2, 0), [], {}, false, 6.0)
+		hp0 = wall.hp
+	await _steps(60)
+	var me: Wizard = c.wizards[0]
+	var foe: Wizard = c.wizards[1]
+	var hits := [0]
+	foe.f.hit_taken.connect(func(_f: Fighter, _res: Dictionary): hits[0] += 1)
+	var drawn := StrokeSynth.new(2).draw({"symbols": [SYMBOL[first], SYMBOL[second]], "ending": "bolt",
+			"noise": 0.25 if perfect else 0.62, "size": 0.23, "speed": 1.2, "comma_s": 0.55,
+			"events": true, "hz": 120, "screen": get_viewport().get_visible_rect().size})
+	var n0 := _fresh_log()
+	var spec := await _play_stroke(c.caster, c.casting, drawn, foe.f.torso.global_position, me)
+	t.check(spec != null and spec.subject == first and spec.payload == second and spec.perfect == perfect,
+			what + ": both symbols and quality read")
+	await _steps(4)
+	var played := _since(n0, "bolt")
+	if t.check(played.size() == 1 and is_instance_valid(played[0].fx), what + ": one Bolt"):
+		var fx: SpellFx = played[0].fx
+		t.eq(fx.variant, "perfect" if perfect else "mix:" + second, what + ": cast variant")
+		t.eq(fx.school2, second, what + ": second school visible")
+		t.check(fx.piece != null, what + ": live missile")
+	await _steps(144)
+	t.eq(hits[0], 0 if covered else 1, what + ": blows on defender")
+	if covered:
+		t.check(wall.hp < hp0, what + ": stone took the blow")
+	c.queue_free()
+	await _steps(4)
 
 
 ## One drawn duel cast: its effect is the physical spell (not draw-only); fire's Bolt is followed to the foe it pushes.

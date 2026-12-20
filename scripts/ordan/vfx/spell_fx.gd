@@ -147,6 +147,8 @@ func setup(d: VfxDirector, id_: int, o: Dictionary) -> void:
 	glyph_m = float(o.get("glyph_m", VfxData.dict("vfx.glyph").size_m))
 	if variant.begins_with("mix:"):
 		school2 = variant.substr(4)
+	elif form == "bolt" and variant == "perfect":
+		school2 = String(o.get("school2", ""))
 	var vv: Dictionary = VfxData.dict("vfx.variant")
 	if variant == "crumble":
 		size_k = float(vv.crumble.size)
@@ -647,7 +649,8 @@ func _bolt_frame(k: int) -> void:
 func _solid_bolt() -> void:
 	var sp: Variant = SolidLink.live()
 	var B := VfxData.dict("vfx.form.bolt.solid")
-	if sp == null or not is_instance_valid(sp) or not sp.is_inside_tree() or school2 != "":
+	# A mixture still has one missile. Its primary school owns contact and its secondary colours the trail and impact.
+	if sp == null or not is_instance_valid(sp) or not sp.is_inside_tree():
 		return
 	if not school in (B.schools as Array):
 		if not SolidLink.has_physics():

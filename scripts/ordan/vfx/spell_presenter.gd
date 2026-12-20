@@ -69,11 +69,15 @@ static func variant_of(spec: SpellSpec) -> String:
 		return "crumble"
 	if spec.perfect:
 		return "perfect"
-	if spec.payload != "" and spec.payload != spec.subject:
-		var p2 := fx_school(spec.payload)
-		if p2 != fx_school(spec.subject):
-			return "mix:" + p2
-	return ""
+	var second := _mix_school(spec)
+	return "mix:" + second if second != "" else ""
+
+
+static func _mix_school(spec: SpellSpec) -> String:
+	if spec.payload == "" or spec.payload == spec.subject:
+		return ""
+	var second := fx_school(spec.payload)
+	return second if second != fx_school(spec.subject) else ""
 
 
 ## The options every form takes from a SpellSpec (school drawn, size, charge, variant, the grammar's own momentum as J),
@@ -81,6 +85,9 @@ static func variant_of(spec: SpellSpec) -> String:
 static func opts_of(spec: SpellSpec, from: Vector3, to: Vector3, extra := {}) -> Dictionary:
 	var o := {"school": fx_school(spec.subject), "size": clampi(spec.size_class, 0, 2), "charge": spec.charge, "variant": variant_of(spec),
 		"from": from, "to": to, "surface": "none", "J": float(Grammar.extras(spec).get("momentum", 0.0)), "spell_school": spec.subject}
+	# Perfect keeps its ring and pin-line without erasing a mixed Bolt's second trail.
+	if spec.form == "bolt" and o.variant == "perfect":
+		o["school2"] = _mix_school(spec)
 	o.merge(extra, true)
 	return o
 
