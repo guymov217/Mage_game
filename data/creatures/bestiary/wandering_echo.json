@@ -1,0 +1,1007 @@
+{
+ "_about": "Wandering Echo, chapter 7 (docs/bestiary/wandering_echo.md; DESIGN \"הבסטיארי הקסום\": table row and \"הד תועה: העיצוב המפורט\"). The hardened trace of a spell that was never finished: it re-draws any spell cast within 10 m and casts it back at its caster 1.0 s later. A deliberate cancel near it gives it the ending it lacks and it unravels; sound silences it. Every number is {value, doc, impl}. Checked by tests/data/test_bestiary_hand_group.gd.",
+ "id": "wandering_echo",
+ "design_section": "הד תועה: העיצוב המפורט",
+ "doc": "הבסטיארי הקסום: הד תועה",
+ "design_doc": "docs/bestiary/wandering_echo.md",
+ "names": {
+  "one": "Wandering Echo"
+ },
+ "chapter": {
+  "value": 7,
+  "doc": "מבחני האקדמיה: הצד ה-PvE (פרק 7: הדים תועים וקרפדות אלכימיה)",
+  "impl": false
+ },
+ "disrupts": "the release (whatever is cast near it comes back)",
+ "teaches": [
+  "cancel",
+  "sound",
+  "counter glyph"
+ ],
+ "look": {
+  "voxel_m": {
+   "value": 0.026,
+   "doc": "הבסטיארי הקסום: הד תועה (docs/bestiary/wandering_echo.md 1) (the built model's voxel)",
+   "impl": false
+  },
+  "size_m": {
+   "value": [
+    1.534,
+    1.248,
+    1.118
+   ],
+   "doc": "הבסטיארי הקסום: הד תועה (docs/bestiary/wandering_echo.md 1) (catalog size)",
+   "impl": false
+  },
+  "read_12m_px_per_m": {
+   "value": 48.6,
+   "doc": "כללים לכל היצורים (48.6 פיקסלים למטר ב-900p)",
+   "impl": false
+  },
+  "read_min_px": {
+   "value": 10,
+   "doc": "כללים לכל היצורים (10 פיקסלים לפחות)",
+   "impl": false
+  },
+  "silhouette": "a looping scribble of square-section ribbon hanging in the air at head height, like a glyph drawn by a hand that never lifted; a brighter core strand runs inside the ribbon; a slow pulse travels along it",
+  "original": "not a ghost or a spirit: it is a wand trace that never ended. It speaks the wand line's own visual language (constant square ribbon with a bright core, greyed like a cancelled trace), so it is never mistaken for air (open dusty gusts) or telekinesis (closed violet rings)",
+  "palette": {
+   "ribbon": "#a4a0a8",
+   "ribbon_dark": "#5c6878",
+   "ribbon_edge": "#c8c0b0",
+   "core": "#cceeff",
+   "motes": "#ccddee"
+  },
+  "palette_roles": {
+   "ribbon": "trace-glass, the greyed line (shaded, slightly translucent)",
+   "ribbon_dark": "the far loops and the inner faces",
+   "ribbon_edge": "lit edges of the ribbon",
+   "core": "the bright core strand (accent)",
+   "motes": "the drifting motes round it (accent)"
+  },
+  "matter_keys": [
+   "ribbon",
+   "ribbon_dark",
+   "ribbon_edge"
+  ],
+  "accent_keys": [
+   "core",
+   "motes"
+  ],
+  "accent_cover": {
+   "value": 0.1,
+   "doc": "הבסטיארי הקסום: הד תועה (docs/bestiary/wandering_echo.md 1) (the core strand along all loops)",
+   "impl": true
+  },
+  "accent_lstar_min": {
+   "value": 82,
+   "doc": "הבסטיארי הקסום: הד תועה (docs/bestiary/wandering_echo.md 1)",
+   "impl": true
+  },
+  "matter_chroma_max": {
+   "value": 35,
+   "doc": "הבסטיארי הקסום: הד תועה (docs/bestiary/wandering_echo.md 1)",
+   "impl": true
+  },
+  "reserved_de_min": {
+   "value": 9.5,
+   "doc": "הבסטיארי הקסום: הד תועה (docs/bestiary/wandering_echo.md 1)",
+   "impl": true
+  },
+  "matter_de_min": {
+   "value": 6.0,
+   "doc": "הבסטיארי הקסום: הד תועה (docs/bestiary/wandering_echo.md 1) (CIEDE2000: matter never reads as a school colour or the Ward)",
+   "impl": true
+  },
+  "echo_tint": "while it re-draws a spell, the core and the drawn glyph take that spell's school colour (that is magic, so the colour is allowed); idle it is grey"
+ },
+ "body": {
+  "inside": "never hollow: trace-glass all the way through, a brittle faintly luminous solid ribbon 3 to 7 cells thick with a brighter core strand through its whole length; a cut or a crater opens onto the bright core, a shatter breaks it into ribbon pieces",
+  "mass_kg": {
+   "value": 3.0,
+   "doc": "הבסטיארי הקסום / יצורים (encounters.json mass)",
+   "impl": false
+  },
+  "parts": {
+   "arc (root: arc, undertow, spell_line)": {
+    "mass_kg": {
+     "value": 1.7,
+     "doc": "הבסטיארי הקסום: הד תועה (docs/bestiary/wandering_echo.md 2)",
+     "impl": true
+    },
+    "matter": "trace-glass, core strand",
+    "joint": null,
+    "sever": "the root: when it has lost 60% it shatters (dead)"
+   },
+   "afterimage (with rebound)": {
+    "mass_kg": {
+     "value": 0.8,
+     "doc": "הבסטיארי הקסום: הד תועה (docs/bestiary/wandering_echo.md 2)",
+     "impl": true
+    },
+    "matter": "trace-glass",
+    "joint": {
+     "type": "hinge",
+     "parent": "arc",
+     "axis": "z",
+     "limit_rad": {
+      "value": 1.3,
+      "doc": "הבסטיארי הקסום: הד תועה (docs/bestiary/wandering_echo.md 2)",
+      "impl": true
+     },
+     "kp": {
+      "value": 16,
+      "doc": "הבסטיארי הקסום: הד תועה (docs/bestiary/wandering_echo.md 2)",
+      "impl": true
+     },
+     "kd": {
+      "value": 1.0,
+      "doc": "הבסטיארי הקסום: הד תועה (docs/bestiary/wandering_echo.md 2)",
+      "impl": true
+     }
+    },
+    "sever": "snaps off at the hinge at 2 strikes (glass breaks in one blow if it is frozen)"
+   },
+   "curl (with edge)": {
+    "mass_kg": {
+     "value": 0.5,
+     "doc": "הבסטיארי הקסום: הד תועה (docs/bestiary/wandering_echo.md 2)",
+     "impl": true
+    },
+    "matter": "trace-glass",
+    "joint": {
+     "type": "hinge",
+     "parent": "arc",
+     "axis": "z",
+     "limit_rad": {
+      "value": 1.3,
+      "doc": "הבסטיארי הקסום: הד תועה (docs/bestiary/wandering_echo.md 2)",
+      "impl": true
+     },
+     "kp": {
+      "value": 24,
+      "doc": "הבסטיארי הקסום: הד תועה (docs/bestiary/wandering_echo.md 2)",
+      "impl": true
+     },
+     "kd": {
+      "value": 1.0,
+      "doc": "הבסטיארי הקסום: הד תועה (docs/bestiary/wandering_echo.md 2)",
+      "impl": true
+     }
+    },
+    "sever": "snaps off at 2 strikes; without its curl it has no lash"
+   }
+  },
+  "suspended_light": "62 motes (visual only, too small to read as objects)",
+  "wear": {
+   "rule": "dies when the arc has lost 60% of its cells or when it unravels (a cancel within 7 m) or is shattered by sound; trace-glass takes x0.6 from most hits (it is light, hardened) and x1.5 from blunt matter",
+   "arc_lost_dead": {
+    "value": 0.6,
+    "doc": "הבסטיארי הקסום: הד תועה (docs/bestiary/wandering_echo.md 2)",
+    "impl": true
+   },
+   "dmg_k": {
+    "value": 0.6,
+    "doc": "הבסטיארי הקסום: הד תועה (docs/bestiary/wandering_echo.md 2)",
+    "impl": true
+   },
+   "blunt_k": {
+    "value": 1.5,
+    "doc": "הבסטיארי הקסום: הד תועה (docs/bestiary/wandering_echo.md 2)",
+    "impl": true
+   }
+  },
+  "poise": {
+   "rule": "3 kg floating: a small bolt (12.6 N s, dv 8.4) throws it; it drifts back to its orbit at 1.2 m/s and keeps echoing from wherever it is"
+  },
+  "remains": {
+   "unravelled (cancel)": "the ribbon untangles into a straight line, greys and fades over 0.8 s like a cancelled trace, then falls as fine glass flakes",
+   "shattered": "ribbon pieces fall and tinkle (real pieces, sleeping 10 s); the core fades",
+   "silenced by sound": "the loops stop pulsing, crack along the core and fall apart",
+   "frozen": "frosted pieces",
+   "in the trials": "the core strand flies to the book"
+  }
+ },
+ "locomotion": {
+  "drift": {
+   "speed_mps": {
+    "value": 1.2,
+    "doc": "הבסטיארי הקסום / יצורים (encounters.json speed)",
+    "impl": false
+   },
+   "cycle_s": {
+    "value": 10.5,
+    "doc": "הבסטיארי הקסום: הד תועה (docs/bestiary/wandering_echo.md 3) (one slow loop of the whole spiral: 0.6 rad/s)",
+    "impl": true
+   },
+   "how": "no gravity; orbits its target at 3.8 m (creature_ai.json circling) with a 0.36 m bob; the pulse along its ribbon travels 1.5 m/s"
+  },
+  "reposition": {
+   "speed_mps": {
+    "value": 2.0,
+    "doc": "הבסטיארי הקסום: הד תועה (docs/bestiary/wandering_echo.md 3)",
+    "impl": true
+   },
+   "cycle_s": {
+    "value": 1.0,
+    "doc": "הבסטיארי הקסום: הד תועה (docs/bestiary/wandering_echo.md 3)",
+    "impl": true
+   },
+   "how": "when the caster is behind cover it slides to see him before it fires"
+  }
+ },
+ "animations": {
+  "idle": {
+   "keys_s": {
+    "value": [
+     0.0,
+     2.0,
+     4.0
+    ],
+    "doc": "הבסטיארי הקסום: הד תועה (docs/bestiary/wandering_echo.md 3)",
+    "impl": true
+   },
+   "blend_in_s": {
+    "value": 0.3,
+    "doc": "הבסטיארי הקסום: הד תועה (docs/bestiary/wandering_echo.md 3)",
+    "impl": true
+   },
+   "drive": "procedural (ribbon pulse) + keyed",
+   "what": "variants: loop (a pulse runs along the ribbon), mutter (it re-draws the last cancelled glyph near it in grey, harmless, every 4 s), settle (loops slowly close and open)"
+  },
+  "locomotion": {
+   "keys_s": {
+    "value": [
+     0.0,
+     5.25,
+     10.5
+    ],
+    "doc": "הבסטיארי הקסום: הד תועה (docs/bestiary/wandering_echo.md 3)",
+    "impl": true
+   },
+   "blend_in_s": {
+    "value": 0.3,
+    "doc": "הבסטיארי הקסום: הד תועה (docs/bestiary/wandering_echo.md 3)",
+    "impl": true
+   },
+   "drive": "procedural",
+   "what": "the whole spiral turns slowly as it drifts; loops lag behind like ribbon"
+  },
+  "turn": {
+   "keys_s": {
+    "value": [
+     0.0,
+     0.4
+    ],
+    "doc": "הבסטיארי הקסום: הד תועה (docs/bestiary/wandering_echo.md 3)",
+    "impl": true
+   },
+   "blend_in_s": {
+    "value": 0.2,
+    "doc": "הבסטיארי הקסום: הד תועה (docs/bestiary/wandering_echo.md 3)",
+    "impl": true
+   },
+   "drive": "procedural",
+   "what": "the core loop faces the caster; the outer loops swing round after it"
+  },
+  "alert": {
+   "keys_s": {
+    "value": [
+     0.0,
+     0.4
+    ],
+    "doc": "הבסטיארי הקסום: הד תועה (docs/bestiary/wandering_echo.md 3)",
+    "impl": true
+   },
+   "blend_in_s": {
+    "value": 0.1,
+    "doc": "הבסטיארי הקסום: הד תועה (docs/bestiary/wandering_echo.md 3)",
+    "impl": true
+   },
+   "drive": "keyed",
+   "what": "listen: a spell released within 10 m: the loops draw tight and quiver toward the caster for 0.4 s"
+  },
+  "attack_anticipation": {
+   "keys_s": {
+    "value": [
+     0.0,
+     0.3,
+     0.6
+    ],
+    "doc": "הבסטיארי הקסום: הד תועה (docs/bestiary/wandering_echo.md 4)",
+    "impl": true
+   },
+   "blend_in_s": {
+    "value": 0.05,
+    "doc": "הבסטיארי הקסום: הד תועה (docs/bestiary/wandering_echo.md 4)",
+    "impl": true
+   },
+   "drive": "keyed + the glyph's own stroke",
+   "what": "echo: inside its spiral the heard glyph is drawn again in its school colour, over 0.6 s, at the size a foe reads at 12 m"
+  },
+  "attack_active": {
+   "keys_s": {
+    "value": [
+     0.0,
+     0.1
+    ],
+    "doc": "הבסטיארי הקסום: הד תועה (docs/bestiary/wandering_echo.md 4)",
+    "impl": true
+   },
+   "blend_in_s": {
+    "value": 0.0,
+    "doc": "הבסטיארי הקסום: הד תועה (docs/bestiary/wandering_echo.md 4)",
+    "impl": true
+   },
+   "drive": "keyed",
+   "what": "the drawn glyph snaps into the core and the copy leaves along the caster's line"
+  },
+  "attack_recovery": {
+   "keys_s": {
+    "value": [
+     0.0,
+     0.5
+    ],
+    "doc": "הבסטיארי הקסום: הד תועה (docs/bestiary/wandering_echo.md 4)",
+    "impl": true
+   },
+   "blend_in_s": {
+    "value": 0.1,
+    "doc": "הבסטיארי הקסום: הד תועה (docs/bestiary/wandering_echo.md 4)",
+    "impl": true
+   },
+   "drive": "keyed",
+   "what": "the ribbon dims and loosens; the colour drains back to grey"
+  },
+  "unravel": {
+   "keys_s": {
+    "value": [
+     0.0,
+     0.8
+    ],
+    "doc": "הבסטיארי הקסום: הד תועה (docs/bestiary/wandering_echo.md 5)",
+    "impl": true
+   },
+   "blend_in_s": {
+    "value": 0.0,
+    "doc": "הבסטיארי הקסום: הד תועה (docs/bestiary/wandering_echo.md 5)",
+    "impl": true
+   },
+   "drive": "keyed",
+   "what": "a cancel within 7 m: the knot pulls straight into one line, greys and fades"
+  },
+  "silenced": {
+   "keys_s": {
+    "value": [
+     0.0,
+     6.0
+    ],
+    "doc": "הבסטיארי הקסום: הד תועה (docs/bestiary/wandering_echo.md 5)",
+    "impl": true
+   },
+   "blend_in_s": {
+    "value": 0.1,
+    "doc": "הבסטיארי הקסום: הד תועה (docs/bestiary/wandering_echo.md 5)",
+    "impl": true
+   },
+   "drive": "keyed",
+   "what": "the pulse stops, the loops hang still and grey for 6 s"
+  },
+  "hurt_flinch": {
+   "keys_s": {
+    "value": [
+     0.0,
+     0.1,
+     0.3
+    ],
+    "doc": "הבסטיארי הקסום: הד תועה (docs/bestiary/wandering_echo.md 3)",
+    "impl": true
+   },
+   "blend_in_s": {
+    "value": 0.0,
+    "doc": "הבסטיארי הקסום: הד תועה (docs/bestiary/wandering_echo.md 3)",
+    "impl": true
+   },
+   "drive": "physics + springs",
+   "what": "the struck loop jerks away and rings, cracks spread from the crater"
+  },
+  "stagger": {
+   "keys_s": {
+    "value": [
+     0.0,
+     0.5
+    ],
+    "doc": "הבסטיארי הקסום: הד תועה (docs/bestiary/wandering_echo.md 3)",
+    "impl": true
+   },
+   "blend_in_s": {
+    "value": 0.0,
+    "doc": "הבסטיארי הקסום: הד תועה (docs/bestiary/wandering_echo.md 3)",
+    "impl": true
+   },
+   "drive": "physics",
+   "what": "thrown, the loops whip and settle"
+  },
+  "knockdown_getup": {
+   "keys_s": {
+    "value": [
+     0.0,
+     0.6,
+     1.2
+    ],
+    "doc": "הבסטיארי הקסום: הד תועה (docs/bestiary/wandering_echo.md 3)",
+    "impl": true
+   },
+   "blend_in_s": {
+    "value": 0.0,
+    "doc": "הבסטיארי הקסום: הד תועה (docs/bestiary/wandering_echo.md 3)",
+    "impl": true
+   },
+   "drive": "physics + rise",
+   "what": "knocked to the floor it clatters, then lifts back to 1.62 m over 0.6 s"
+  },
+  "death": {
+   "keys_s": {
+    "value": [
+     0.0,
+     0.3,
+     0.8
+    ],
+    "doc": "הבסטיארי הקסום: הד תועה (docs/bestiary/wandering_echo.md 3)",
+    "impl": true
+   },
+   "blend_in_s": {
+    "value": 0.0,
+    "doc": "הבסטיארי הקסום: הד תועה (docs/bestiary/wandering_echo.md 3)",
+    "impl": true
+   },
+   "drive": "physics + keyed by cause",
+   "what": "unravelled, shattered, silenced or frozen as in the remains table"
+  }
+ },
+ "anim": {
+  "slack_kp": {
+   "value": 4,
+   "doc": "הבסטיארי הקסום: הד תועה (docs/bestiary/wandering_echo.md 3)",
+   "impl": true
+  },
+  "slack_s": {
+   "value": 0.3,
+   "doc": "הבסטיארי הקסום: הד תועה (docs/bestiary/wandering_echo.md 3)",
+   "impl": true
+  },
+  "righting_nm": {
+   "value": 6,
+   "doc": "הבסטיארי הקסום: הד תועה (docs/bestiary/wandering_echo.md 3)",
+   "impl": true
+  }
+ },
+ "attacks": {
+  "echo": {
+   "title": "Echo (re-cast)",
+   "telegraph_s": {
+    "value": 0.6,
+    "doc": "הבסטיארי הקסום: הד תועה (docs/bestiary/wandering_echo.md 4) (the re-drawing; after a 0.4 s listen, 1.0 s from the original release)",
+    "impl": true
+   },
+   "tell": "the loops draw tight toward the caster (0.4 s), then the heard glyph is drawn again inside its spiral in the spell's school colour (0.6 s): the player reads exactly what is coming back",
+   "range_m": {
+    "value": [
+     0.0,
+     10.0
+    ],
+    "doc": "הבסטיארי הקסום / יצורים (encounters.json reach 10)",
+    "impl": true
+   },
+   "area": "any spell released by a wizard within 10 m; the copy goes at that wizard",
+   "active_s": {
+    "value": 0.1,
+    "doc": "הבסטיארי הקסום: הד תועה (docs/bestiary/wandering_echo.md 4)",
+    "impl": true
+   },
+   "recover_s": {
+    "value": 0.5,
+    "doc": "הבסטיארי הקסום: הד תועה (docs/bestiary/wandering_echo.md 4)",
+    "impl": true
+   },
+   "cooldown_s": {
+    "value": 2.8,
+    "doc": "הבסטיארי הקסום / יצורים (encounters.json interval)",
+    "impl": true
+   },
+   "hit": {
+    "kind": "spell",
+    "mass_kg": {
+     "value": 0.0,
+     "doc": "הבסטיארי הקסום: הד תועה (docs/bestiary/wandering_echo.md 4) (the copy is a real spell: its own HitEvents)",
+     "impl": true
+    },
+    "speed_mps": {
+     "value": 0.0,
+     "doc": "הבסטיארי הקסום: הד תועה (docs/bestiary/wandering_echo.md 4)",
+     "impl": true
+    },
+    "can_sever": true,
+    "extra": "the copy's HitEvents come from the spell executor as for any cast"
+   },
+   "push": {
+    "kind": "none",
+    "tier": "none"
+   },
+   "delay_s": {
+    "value": 1.0,
+    "doc": "הבסטיארי הקסום / יצורים (שנייה אחר כך)",
+    "impl": false
+   },
+   "listen_s": {
+    "value": 0.4,
+    "doc": "הבסטיארי הקסום: הד תועה (docs/bestiary/wandering_echo.md 4)",
+    "impl": true
+   },
+   "power_k": {
+    "value": 0.8,
+    "doc": "הבסטיארי הקסום: הד תועה (docs/bestiary/wandering_echo.md 4) (an echo is fainter; 1.0 if the spell hit the echo itself)",
+    "impl": true
+   },
+   "voxels": "as the copied spell",
+   "effect": "a copy of the spell (same school, form, size, mix and charge, power x0.8) cast from the echo at its caster: Bolt and Beam fly at him, a Burst fires from the echo toward him (only if he is in the cone's range), a Wall rises between them, a Rune is carved under his feet at the fire moment, a Nova goes off round the echo; summons, Echo-channel casts, other creatures' casts, sound and time are never echoed (no loops)",
+   "dodge": "it is a normal spell: sidestep, Ward, or draw the counter glyph within 0.7 s before it lands (DESIGN's counter: it deflects); a deflected copy that hits the echo shatters it",
+   "draw_then_aim": "it hears the release, never the drawing; a charged orb is heard when it is fired, not when it is charged"
+  },
+  "unravel_lash": {
+   "title": "Unravel lash",
+   "telegraph_s": {
+    "value": 0.45,
+    "doc": "הבסטיארי הקסום: הד תועה (docs/bestiary/wandering_echo.md 4)",
+    "impl": true
+   },
+   "tell": "the curl's loose end pulls back and brightens",
+   "range_m": {
+    "value": [
+     0.0,
+     2.0
+    ],
+    "doc": "הבסטיארי הקסום: הד תועה (docs/bestiary/wandering_echo.md 4)",
+    "impl": true
+   },
+   "area": "a 2 m whip arc toward the nearest wizard",
+   "active_s": {
+    "value": 0.12,
+    "doc": "הבסטיארי הקסום: הד תועה (docs/bestiary/wandering_echo.md 4)",
+    "impl": true
+   },
+   "recover_s": {
+    "value": 0.4,
+    "doc": "הבסטיארי הקסום: הד תועה (docs/bestiary/wandering_echo.md 4)",
+    "impl": true
+   },
+   "cooldown_s": {
+    "value": 3.0,
+    "doc": "הבסטיארי הקסום: הד תועה (docs/bestiary/wandering_echo.md 4)",
+    "impl": true
+   },
+   "hit": {
+    "kind": "cut",
+    "mass_kg": {
+     "value": 0.5,
+     "doc": "הבסטיארי הקסום: הד תועה (docs/bestiary/wandering_echo.md 4)",
+     "impl": true
+    },
+    "speed_mps": {
+     "value": 8.0,
+     "doc": "הבסטיארי הקסום: הד תועה (docs/bestiary/wandering_echo.md 4)",
+     "impl": true
+    },
+    "can_sever": false,
+    "extra": "a glass edge"
+   },
+   "push": {
+    "kind": "point",
+    "J_Ns": {
+     "value": 4.0,
+     "doc": "הבסטיארי הקסום: הד תועה (docs/bestiary/wandering_echo.md 4)",
+     "impl": true
+    },
+    "dv_mps": {
+     "value": 0.13,
+     "doc": "הבסטיארי הקסום: הד תועה (docs/bestiary/wandering_echo.md 4) (dv = gain_hit x J / 59.3 kg)",
+     "impl": true
+    },
+    "tier": "rock"
+   },
+   "voxels": "a slit in the robe, then a shallow cut line in the skin (1-2 cm), never to bone",
+   "effect": "a sting that keeps wizards from casting at it point blank",
+   "dodge": "keep 2 m off; the Ward; break the curl off (it has no lash after)",
+   "draw_then_aim": "none special"
+  },
+  "resonance": {
+   "title": "Resonance (a hit makes the echo louder)",
+   "telegraph_s": {
+    "value": 0.6,
+    "doc": "הבסטיארי הקסום: הד תועה (docs/bestiary/wandering_echo.md 4) (the same re-drawing tell as A1)",
+    "impl": true
+   },
+   "tell": "a spell that strikes it makes the whole spiral ring and flash the spell's colour before the re-draw",
+   "range_m": {
+    "value": [
+     0.0,
+     10.0
+    ],
+    "doc": "הבסטיארי הקסום: הד תועה (docs/bestiary/wandering_echo.md 4)",
+    "impl": true
+   },
+   "area": "the spell that hit it",
+   "active_s": {
+    "value": 0.1,
+    "doc": "הבסטיארי הקסום: הד תועה (docs/bestiary/wandering_echo.md 4)",
+    "impl": true
+   },
+   "recover_s": {
+    "value": 0.5,
+    "doc": "הבסטיארי הקסום: הד תועה (docs/bestiary/wandering_echo.md 4)",
+    "impl": true
+   },
+   "cooldown_s": {
+    "value": 2.8,
+    "doc": "הבסטיארי הקסום: הד תועה (docs/bestiary/wandering_echo.md 4)",
+    "impl": true
+   },
+   "hit": {
+    "kind": "spell",
+    "mass_kg": {
+     "value": 0.0,
+     "doc": "הבסטיארי הקסום: הד תועה (docs/bestiary/wandering_echo.md 4)",
+     "impl": true
+    },
+    "speed_mps": {
+     "value": 0.0,
+     "doc": "הבסטיארי הקסום: הד תועה (docs/bestiary/wandering_echo.md 4)",
+     "impl": true
+    },
+    "can_sever": true
+   },
+   "push": {
+    "kind": "none",
+    "tier": "none"
+   },
+   "power_k": {
+    "value": 1.0,
+    "doc": "הבסטיארי הקסום: הד תועה (docs/bestiary/wandering_echo.md 4)",
+    "impl": true
+   },
+   "voxels": "as the copied spell",
+   "effect": "the copy of a spell that hit the echo comes back at full power (x1.0): blasting it with the wrong school is punished",
+   "dodge": "as A1; better, answer with sound or a cancel",
+   "draw_then_aim": "as A1"
+  }
+ },
+ "unravel": {
+  "cancel_radius_m": {
+   "value": 7.0,
+   "doc": "הבסטיארי הקסום / יצורים (creature_ai.json echo_cancel_radius)",
+   "impl": false
+  },
+  "reasons": "a deliberate cancel (the middle button / R3), never a forced interruption"
+ },
+ "schools": {
+  "fire": {
+   "does": "fire washes over trace-glass: x0.5 damage; it glows and softens: its next echo comes 0.5 s later"
+  },
+  "water": {
+   "does": "blunt splash, x0.8; no special"
+  },
+  "earth": {
+   "does": "stone breaks the ribbon where it hits (blunt x1.5) and falls; the best plain damage"
+  },
+  "air": {
+   "does": "throws it (x2.5 push on 3 kg), x0.5 damage"
+  },
+  "ice": {
+   "does": "frozen 4 s: no echoes; a blunt hit then shatters the frozen loops (x2)"
+  },
+  "lightning": {
+   "does": "runs along the ribbon and comes straight back: the lightning echo uses the minimum 0.3 s tell (dangerous to cast at it)"
+  },
+  "telekinesis": {
+   "does": "gripped it cannot turn: its echo goes the way it faces, so a telekinetic can aim it at another wizard; squeezing cracks it (x1.5)"
+  },
+  "levitation": {
+   "does": "nothing"
+  },
+  "metal": {
+   "does": "blunt x1.5 as earth"
+  },
+  "psychic": {
+   "does": "confused 6 s: it echoes at a seeded random wizard instead of the caster"
+  },
+  "shadow": {
+   "does": "it cannot see glyphs in shadow: no echoes for 4 s (a counter)"
+  },
+  "necromancy": {
+   "does": "nothing"
+  },
+  "life": {
+   "does": "nothing"
+  },
+  "blood": {
+   "does": "echoed like any spell (the echo pays no blood)"
+  },
+  "arcane": {
+   "does": "x2 damage and silenced 3 s (it is a magic construct)"
+  },
+  "time": {
+   "does": "never echoed; a time hit erases its pending copy"
+  },
+  "gravity": {
+   "does": "pulled to the floor: its copies leave at floor height for 4 s"
+  },
+  "space": {
+   "does": "its copies use portals like any spell"
+  },
+  "alchemy": {
+   "does": "trace-glass to stone: a statue (dead) at medium size or more; to lead: it falls"
+  },
+  "size": {
+   "does": "shrunk: copies at 0.5 size; grown: copies x1.3 (dangerous)"
+  },
+  "illusion": {
+   "does": "an illusory cast fools it: it echoes nothing and wastes 2.8 s"
+  },
+  "sound": {
+   "does": "the answer: never echoed; any sound hit silences it 6 s; a sound Nova or a charged sound bolt shatters it (x3, glass resonance)"
+  },
+  "nature": {
+   "does": "nothing special"
+  },
+  "light": {
+   "does": "x0.5 (light passes through trace-glass); echoed like any spell"
+  },
+  "animation": {
+   "does": "nothing special"
+  },
+  "beasts": {
+   "does": "a summon is not echoed"
+  },
+  "chaos": {
+   "does": "a chaos cast is echoed as a new roll from the seeded generator"
+  },
+  "blades": {
+   "does": "cuts the ribbon (x1), severs loops at their hinges"
+  }
+ },
+ "plain_matter": "debris shatters trace-glass x1.5 where it hits; a thrown wizard crashing through it breaks loops.",
+ "ai": {
+  "states": {
+   "drift": {
+    "enter": "spawned or recovered",
+    "exit": "a release heard within 10 m"
+   },
+   "listen": {
+    "enter": "a release within 10 m, not on cooldown",
+    "exit": "0.4 s"
+   },
+   "echo": {
+    "enter": "listen done",
+    "exit": "the copy fired"
+   },
+   "cooldown": {
+    "enter": "fired",
+    "exit": "2.8 s"
+   },
+   "lash": {
+    "enter": "a wizard within 2 m and the curl intact",
+    "exit": "after recovery"
+   },
+   "silenced": {
+    "enter": "sound, shadow, arcane",
+    "exit": "its timer"
+   },
+   "frozen": {
+    "enter": "ice",
+    "exit": "4 s or shattered"
+   },
+   "unravel": {
+    "enter": "a deliberate cancel within 7 m",
+    "exit": "0.8 s (dead)"
+   },
+   "dead": {
+    "enter": "the wear rule, unravel, shatter",
+    "exit": "-"
+   }
+  },
+  "target": "the caster of the heard spell (the copy returns to its owner); if two wizards release in the same tick, the nearer",
+  "spacing": "orbits at 3.8 m, 1.62 m high, keeps 6-8 m from wizards when nothing is cast",
+  "cover": "it slides (2 m/s) to see the caster during the listen; if he is still behind cover the copy hits the cover (and cover breaks)",
+  "group": "two echoes take opposite sides of the player; each hears only the nearest release; echoes never echo each other's copies",
+  "difficulty": {
+   "trials": {
+    "count": {
+     "value": [
+      1,
+      2
+     ],
+     "doc": "הבסטיארי הקסום: הד תועה (docs/bestiary/wandering_echo.md 6)",
+     "impl": true
+    },
+    "delay_s": {
+     "value": 1.0,
+     "doc": "הבסטיארי הקסום: הד תועה (docs/bestiary/wandering_echo.md 6)",
+     "impl": true
+    },
+    "power_k": {
+     "value": 0.8,
+     "doc": "הבסטיארי הקסום: הד תועה (docs/bestiary/wandering_echo.md 6)",
+     "impl": true
+    },
+    "redraw_s": {
+     "value": 0.6,
+     "doc": "הבסטיארי הקסום: הד תועה (docs/bestiary/wandering_echo.md 6)",
+     "impl": true
+    }
+   },
+   "easy": {
+    "count": {
+     "value": [
+      1,
+      1
+     ],
+     "doc": "הבסטיארי הקסום: הד תועה (docs/bestiary/wandering_echo.md 6)",
+     "impl": true
+    },
+    "delay_s": {
+     "value": 1.3,
+     "doc": "הבסטיארי הקסום: הד תועה (docs/bestiary/wandering_echo.md 6)",
+     "impl": true
+    },
+    "power_k": {
+     "value": 0.6,
+     "doc": "הבסטיארי הקסום: הד תועה (docs/bestiary/wandering_echo.md 6)",
+     "impl": true
+    },
+    "redraw_s": {
+     "value": 0.9,
+     "doc": "הבסטיארי הקסום: הד תועה (docs/bestiary/wandering_echo.md 6)",
+     "impl": true
+    }
+   },
+   "normal": {
+    "count": {
+     "value": [
+      1,
+      2
+     ],
+     "doc": "הבסטיארי הקסום: הד תועה (docs/bestiary/wandering_echo.md 6)",
+     "impl": true
+    },
+    "delay_s": {
+     "value": 1.0,
+     "doc": "הבסטיארי הקסום: הד תועה (docs/bestiary/wandering_echo.md 6)",
+     "impl": true
+    },
+    "power_k": {
+     "value": 0.8,
+     "doc": "הבסטיארי הקסום: הד תועה (docs/bestiary/wandering_echo.md 6)",
+     "impl": true
+    },
+    "redraw_s": {
+     "value": 0.6,
+     "doc": "הבסטיארי הקסום: הד תועה (docs/bestiary/wandering_echo.md 6)",
+     "impl": true
+    }
+   },
+   "hard": {
+    "count": {
+     "value": [
+      2,
+      2
+     ],
+     "doc": "הבסטיארי הקסום: הד תועה (docs/bestiary/wandering_echo.md 6)",
+     "impl": true
+    },
+    "delay_s": {
+     "value": 0.8,
+     "doc": "הבסטיארי הקסום: הד תועה (docs/bestiary/wandering_echo.md 6)",
+     "impl": true
+    },
+    "power_k": {
+     "value": 1.0,
+     "doc": "הבסטיארי הקסום: הד תועה (docs/bestiary/wandering_echo.md 6)",
+     "impl": true
+    },
+    "redraw_s": {
+     "value": 0.45,
+     "doc": "הבסטיארי הקסום: הד תועה (docs/bestiary/wandering_echo.md 6)",
+     "impl": true
+    }
+   }
+  }
+ },
+ "appears": {
+  "trials": {
+   "text": "chapter 7 (arcane, blood, time): a lecture hall where a spell was left unfinished on the air. Lesson (existing line): silence the echo with sound or cancel a spell close to it. It is also the trials' best teacher of the counter glyph: it throws your own spell back, so you know what to counter.",
+   "order": {
+    "value": 1,
+    "doc": "הבסטיארי הקסום: הד תועה (docs/bestiary/wandering_echo.md 7)",
+    "impl": true
+   }
+  },
+  "waves": {
+   "text": "from wave 5, one or two per wave; it makes every wizard's big spells risky",
+   "first_wave": {
+    "value": 5,
+    "doc": "הבסטיארי הקסום: הד תועה (docs/bestiary/wandering_echo.md 7)",
+    "impl": true
+   },
+   "pack": {
+    "value": [
+     1,
+     2
+    ],
+    "doc": "הבסטיארי הקסום: הד תועה (docs/bestiary/wandering_echo.md 7)",
+    "impl": true
+   }
+  },
+  "deathmatch": {
+   "text": "a 60 s creature: it drifts to the busiest spot and throws everyone's spells back at them"
+  },
+  "summon": {
+   "text": "not summonable."
+  }
+ },
+ "sounds": {
+  "idle": "a soft looping shimmer: the wand line's hum played backwards and filtered (our synthesis)",
+  "listen": "the hum drawn in, rising",
+  "redraw": "the original school's drawing sound, pitched down and slowed slightly (a free shift, never quantised to a scale)",
+  "fire": "the school's release with a short slapback (120 ms): an echo you can hear",
+  "lash": "a glass whip (tsing)",
+  "unravel": "the cancel fizzle stretched, then fine glass tinkle",
+  "shatter": "glass breaking, short and dry (CC0 glass recordings)"
+ },
+ "vfx": {
+  "redraw": "the heard glyph drawn inside its spiral in the school colour, at the 15% read size",
+  "listen": "the loops tighten and point at the caster",
+  "colour": "the core takes the school colour while it holds the copy, then drains to grey",
+  "unravel": "the knot pulls straight, greys and fades like a cancelled trace",
+  "silence": "the pulse stops; a crack line runs along the core"
+ },
+ "tests": {
+  "suites": {
+   "test_echo_recast (gate)": [
+    "a fire bolt released 6 m away comes back as a fire bolt at its caster 1.0 +- 0.05 s after the release, power x0.8",
+    "the copy keeps school, form, size, mix and charge",
+    "an Echo-channel cast, a summon, a sound or a time spell is never echoed; two echoes never echo each other"
+   ],
+   "test_echo_telegraph (gate)": [
+    "the re-drawn glyph shows >= 0.3 s before the copy leaves on every difficulty",
+    "the copy can be deflected by the counter glyph within 0.7 s"
+   ],
+   "test_echo_unravel (gate)": [
+    "a deliberate cancel within 7 m kills it; a forced interruption does not; a cancel at 8 m does not"
+   ],
+   "test_echo_damage (gate)": [
+    "earth x1.5, fire x0.5; it dies by plain damage when the arc loses 60%",
+    "a sound hit silences it 6 s; a sound Nova shatters it"
+   ],
+   "test_echo_determinism (gate)": [
+    "a chaos cast echoed twice with one seed gives the same roll"
+   ]
+  },
+  "shots": [
+   "the re-drawn glyph inside the spiral at 12 m (fire colour)",
+   "the copy flying back at its caster",
+   "an unravel after a cancel",
+   "a sound Nova shattering it into ribbon pieces",
+   "side by side with an air spell and a telekinesis spell: told apart in greyscale"
+  ]
+ },
+ "forms": {
+  "bolt": "echoed as a Bolt back at the caster",
+  "burst": "echoed only if the caster stands in the cone's reach from the echo",
+  "beam": "echoed as a 1.0 s Beam",
+  "wall": "echoed as a Wall between it and the caster (it builds itself cover)",
+  "nova": "echoed round the echo itself",
+  "rune": "echoed as a Rune carved under the caster's feet at the moment of the copy",
+  "raise": "echoed at the echo's position",
+  "imbue": "echoed on itself: its next lash carries the school"
+ }
+}
