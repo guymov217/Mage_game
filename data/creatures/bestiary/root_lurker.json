@@ -49,11 +49,20 @@
    "heartwood": "#5a3a22",
    "sapwood": "#a7845a",
    "sap": "#c88d3a",
-   "sap_glow": "#ffe8a8",
+   "sap_glow": "#9fd36a",
    "talon": "#c88d3a",
-   "talon_tip": "#ffe8a8"
+   "talon_tip": "#e0b070"
   },
-  "palette_note": "changed from the chapter1 model: bark #965735 (beasts school 8.3) -> #8a5236; sap #ffe49b (blades 9.5) -> #ffe8a8; talon #c76b20 kept out (fire 17.9 but reads as fire next to a burn front) -> #c88d3a"
+  "palette_note": "changed from the chapter1 model: bark #965735 (beasts school 8.3) -> #8a5236; sap #ffe49b (blades 9.5) -> #ffe8a8; talon #c76b20 kept out (fire 17.9 but reads as fire next to a burn front) -> #c88d3a",
+  "accent": {
+   "colour": "#9fd36a",
+   "where": "the growth-tonic green of its sap channel, cut faces and the snare cracks; the talon stays amber #c88d3a",
+   "min_de76_to_other_accents": {
+    "value": 15.0,
+    "doc": "הבסטיארי הקסום: אורב שורשים: התכנון המפורט (docs/bestiary/ch1to4_shared.md section 6)",
+    "impl": true
+   }
+  }
  },
  "body": {
   "mass_kg": {
@@ -64,13 +73,24 @@
    {
     "id": "root_fan",
     "mass_kg": {
-     "value": 12.0,
-     "doc": "הבסטיארי הקסום: אורב שורשים: התכנון המפורט (docs/bestiary/root_lurker.md section 2)",
+     "value": 8.8,
+     "doc": "הבסטיארי הקסום: אורב שורשים: התכנון המפורט (docs/bestiary/root_lurker.md section 11): 12 kg of the old fan less the four root-claws",
      "impl": true
     },
     "joint": "root; pinned to the floor by a breakable anchor (uproot_J) while emerged",
     "matter": "root wood: bark shell 1 voxel, sapwood, heartwood core",
     "sever": "never severed; uprooted whole"
+   },
+   {
+    "id": "claw_0..3",
+    "mass_kg": {
+     "value": 0.8,
+     "doc": "הבסטיארי הקסום: אורב שורשים: התכנון המפורט (docs/bestiary/root_lurker.md section 11): each of four root-claws",
+     "impl": true
+    },
+    "joint": "four hinged root-claws round root_fan, hinge x -0.2..+1.4 rad (open flat .. closed round a leg), kp 90",
+    "matter": "root wood: bark, sapwood, a heartwood core, thorn cells on the inner face",
+    "sever": "two stages by a blade or two stone Bolts; a severed claw cannot close (the cradle needs 3 of 4)"
    },
    {
     "id": "stalk_0",
@@ -163,11 +183,11 @@
  "knock": {
   "tier_dv": {
    "value": [
-    0.6,
-    2.0,
+    1.2,
+    3.0,
     99.0
    ],
-   "doc": "הבסטיארי הקסום: אורב שורשים: התכנון המפורט (docs/bestiary/root_lurker.md section 3): anchored: it cannot be thrown while rooted (fly only once uprooted)",
+   "doc": "הבסטיארי הקסום: אורב שורשים: התכנון המפורט (docs/bestiary/root_lurker.md section 11): rock < a <= stagger < b <= knockdown < c <= fly (shared 1)",
    "impl": true
   },
   "rooted_bend_rad_per_mps": {
@@ -191,7 +211,426 @@
     2.0,
     4.0
    ],
-   "doc": "הבסטיארי הקסום: אורב שורשים: התכנון המפורט (docs/bestiary/root_lurker.md section 3)",
+   "doc": "הבסטיארי הקסום: אורב שורשים: התכנון המפורט (docs/bestiary/root_lurker.md section 11): uprooted: take_k 1",
+   "impl": true
+  },
+  "take_k": {
+   "value": 0.8,
+   "doc": "הבסטיארי הקסום: אורב שורשים: התכנון המפורט (docs/bestiary/root_lurker.md section 11): rooted: the breakable anchor passes 20% of a push into the floor; uprooted it takes all of it (take_k 1, tiers [0.8, 2, 4])",
+   "impl": true
+  },
+  "impact_mps": {
+   "value": 6.0,
+   "doc": "הבסטיארי הקסום: אורב שורשים: התכנון המפורט (docs/bestiary/root_lurker.md section 11): only uprooted: thrown into a wall at 6 m/s or more its segments crack (impact rule) and it dies if under 35% cells; rooted it is never thrown (it bends flat)",
+   "impl": true
+  },
+  "designed_impact": [],
+  "calib_mass_kg": {
+   "value": 36.0,
+   "doc": "הבסטיארי הקסום: אורב שורשים: התכנון המפורט (docs/bestiary/root_lurker.md section 11): rooted (emerged); uprooted it is a log: take_k 1, tier_dv [0.8, 2.0, 4.0], and any throw into a wall is the telekinesis lesson's reward",
+   "impl": true
+  },
+  "targets": {
+   "small_fire": "rock",
+   "medium_fire": "stagger",
+   "medium_any_below_impact": true,
+   "medium_never_fly": true
+  },
+  "calibration": [
+   {
+    "spell": "small fire bolt",
+    "school": "fire",
+    "size": "small",
+    "J_Ns": {
+     "value": 12.6,
+     "doc": "הבסטיארי הקסום: אורב שורשים: התכנון המפורט (docs/bestiary/root_lurker.md section 11)",
+     "impl": true
+    },
+    "school_k": {
+     "value": 1.15,
+     "doc": "הבסטיארי הקסום: אורב שורשים: התכנון המפורט (docs/bestiary/root_lurker.md section 11)",
+     "impl": true
+    },
+    "push_mult": {
+     "value": 1.0,
+     "doc": "הבסטיארי הקסום: אורב שורשים: התכנון המפורט (docs/bestiary/root_lurker.md section 11)",
+     "impl": true
+    },
+    "dv_mps": {
+     "value": 0.64,
+     "doc": "הבסטיארי הקסום: אורב שורשים: התכנון המפורט (docs/bestiary/root_lurker.md section 11)",
+     "impl": true
+    },
+    "tier": "rock"
+   },
+   {
+    "spell": "medium fire bolt",
+    "school": "fire",
+    "size": "medium",
+    "J_Ns": {
+     "value": 31.0,
+     "doc": "הבסטיארי הקסום: אורב שורשים: התכנון המפורט (docs/bestiary/root_lurker.md section 11)",
+     "impl": true
+    },
+    "school_k": {
+     "value": 1.15,
+     "doc": "הבסטיארי הקסום: אורב שורשים: התכנון המפורט (docs/bestiary/root_lurker.md section 11)",
+     "impl": true
+    },
+    "push_mult": {
+     "value": 1.0,
+     "doc": "הבסטיארי הקסום: אורב שורשים: התכנון המפורט (docs/bestiary/root_lurker.md section 11)",
+     "impl": true
+    },
+    "dv_mps": {
+     "value": 1.58,
+     "doc": "הבסטיארי הקסום: אורב שורשים: התכנון המפורט (docs/bestiary/root_lurker.md section 11)",
+     "impl": true
+    },
+    "tier": "stagger"
+   },
+   {
+    "spell": "great fire bolt",
+    "school": "fire",
+    "size": "great",
+    "J_Ns": {
+     "value": 138.0,
+     "doc": "הבסטיארי הקסום: אורב שורשים: התכנון המפורט (docs/bestiary/root_lurker.md section 11)",
+     "impl": true
+    },
+    "school_k": {
+     "value": 1.15,
+     "doc": "הבסטיארי הקסום: אורב שורשים: התכנון המפורט (docs/bestiary/root_lurker.md section 11)",
+     "impl": true
+    },
+    "push_mult": {
+     "value": 1.0,
+     "doc": "הבסטיארי הקסום: אורב שורשים: התכנון המפורט (docs/bestiary/root_lurker.md section 11)",
+     "impl": true
+    },
+    "dv_mps": {
+     "value": 6.04,
+     "doc": "הבסטיארי הקסום: אורב שורשים: התכנון המפורט (docs/bestiary/root_lurker.md section 11)",
+     "impl": true
+    },
+    "tier": "knockdown"
+   },
+   {
+    "spell": "small water bolt",
+    "school": "water",
+    "size": "small",
+    "J_Ns": {
+     "value": 25.2,
+     "doc": "הבסטיארי הקסום: אורב שורשים: התכנון המפורט (docs/bestiary/root_lurker.md section 11)",
+     "impl": true
+    },
+    "school_k": {
+     "value": 1.75,
+     "doc": "הבסטיארי הקסום: אורב שורשים: התכנון המפורט (docs/bestiary/root_lurker.md section 11)",
+     "impl": true
+    },
+    "push_mult": {
+     "value": 1.0,
+     "doc": "הבסטיארי הקסום: אורב שורשים: התכנון המפורט (docs/bestiary/root_lurker.md section 11)",
+     "impl": true
+    },
+    "dv_mps": {
+     "value": 1.96,
+     "doc": "הבסטיארי הקסום: אורב שורשים: התכנון המפורט (docs/bestiary/root_lurker.md section 11)",
+     "impl": true
+    },
+    "tier": "stagger"
+   },
+   {
+    "spell": "medium water bolt",
+    "school": "water",
+    "size": "medium",
+    "J_Ns": {
+     "value": 62.1,
+     "doc": "הבסטיארי הקסום: אורב שורשים: התכנון המפורט (docs/bestiary/root_lurker.md section 11)",
+     "impl": true
+    },
+    "school_k": {
+     "value": 1.75,
+     "doc": "הבסטיארי הקסום: אורב שורשים: התכנון המפורט (docs/bestiary/root_lurker.md section 11)",
+     "impl": true
+    },
+    "push_mult": {
+     "value": 1.0,
+     "doc": "הבסטיארי הקסום: אורב שורשים: התכנון המפורט (docs/bestiary/root_lurker.md section 11)",
+     "impl": true
+    },
+    "dv_mps": {
+     "value": 4.83,
+     "doc": "הבסטיארי הקסום: אורב שורשים: התכנון המפורט (docs/bestiary/root_lurker.md section 11)",
+     "impl": true
+    },
+    "tier": "knockdown"
+   },
+   {
+    "spell": "great water bolt",
+    "school": "water",
+    "size": "great",
+    "J_Ns": {
+     "value": 276.4,
+     "doc": "הבסטיארי הקסום: אורב שורשים: התכנון המפורט (docs/bestiary/root_lurker.md section 11)",
+     "impl": true
+    },
+    "school_k": {
+     "value": 1.75,
+     "doc": "הבסטיארי הקסום: אורב שורשים: התכנון המפורט (docs/bestiary/root_lurker.md section 11)",
+     "impl": true
+    },
+    "push_mult": {
+     "value": 1.0,
+     "doc": "הבסטיארי הקסום: אורב שורשים: התכנון המפורט (docs/bestiary/root_lurker.md section 11)",
+     "impl": true
+    },
+    "dv_mps": {
+     "value": 7.0,
+     "doc": "הבסטיארי הקסום: אורב שורשים: התכנון המפורט (docs/bestiary/root_lurker.md section 11)",
+     "impl": true
+    },
+    "tier": "knockdown"
+   },
+   {
+    "spell": "small earth bolt",
+    "school": "earth",
+    "size": "small",
+    "J_Ns": {
+     "value": 35.3,
+     "doc": "הבסטיארי הקסום: אורב שורשים: התכנון המפורט (docs/bestiary/root_lurker.md section 11)",
+     "impl": true
+    },
+    "school_k": {
+     "value": 1.45,
+     "doc": "הבסטיארי הקסום: אורב שורשים: התכנון המפורט (docs/bestiary/root_lurker.md section 11)",
+     "impl": true
+    },
+    "push_mult": {
+     "value": 1.0,
+     "doc": "הבסטיארי הקסום: אורב שורשים: התכנון המפורט (docs/bestiary/root_lurker.md section 11)",
+     "impl": true
+    },
+    "dv_mps": {
+     "value": 2.27,
+     "doc": "הבסטיארי הקסום: אורב שורשים: התכנון המפורט (docs/bestiary/root_lurker.md section 11)",
+     "impl": true
+    },
+    "tier": "stagger"
+   },
+   {
+    "spell": "medium earth bolt",
+    "school": "earth",
+    "size": "medium",
+    "J_Ns": {
+     "value": 86.9,
+     "doc": "הבסטיארי הקסום: אורב שורשים: התכנון המפורט (docs/bestiary/root_lurker.md section 11)",
+     "impl": true
+    },
+    "school_k": {
+     "value": 1.45,
+     "doc": "הבסטיארי הקסום: אורב שורשים: התכנון המפורט (docs/bestiary/root_lurker.md section 11)",
+     "impl": true
+    },
+    "push_mult": {
+     "value": 1.0,
+     "doc": "הבסטיארי הקסום: אורב שורשים: התכנון המפורט (docs/bestiary/root_lurker.md section 11)",
+     "impl": true
+    },
+    "dv_mps": {
+     "value": 5.54,
+     "doc": "הבסטיארי הקסום: אורב שורשים: התכנון המפורט (docs/bestiary/root_lurker.md section 11)",
+     "impl": true
+    },
+    "tier": "knockdown"
+   },
+   {
+    "spell": "great earth bolt",
+    "school": "earth",
+    "size": "great",
+    "J_Ns": {
+     "value": 386.4,
+     "doc": "הבסטיארי הקסום: אורב שורשים: התכנון המפורט (docs/bestiary/root_lurker.md section 11)",
+     "impl": true
+    },
+    "school_k": {
+     "value": 1.45,
+     "doc": "הבסטיארי הקסום: אורב שורשים: התכנון המפורט (docs/bestiary/root_lurker.md section 11)",
+     "impl": true
+    },
+    "push_mult": {
+     "value": 1.0,
+     "doc": "הבסטיארי הקסום: אורב שורשים: התכנון המפורט (docs/bestiary/root_lurker.md section 11)",
+     "impl": true
+    },
+    "dv_mps": {
+     "value": 7.0,
+     "doc": "הבסטיארי הקסום: אורב שורשים: התכנון המפורט (docs/bestiary/root_lurker.md section 11)",
+     "impl": true
+    },
+    "tier": "knockdown"
+   },
+   {
+    "spell": "small air bolt",
+    "school": "air",
+    "size": "small",
+    "J_Ns": {
+     "value": 10.1,
+     "doc": "הבסטיארי הקסום: אורב שורשים: התכנון המפורט (docs/bestiary/root_lurker.md section 11)",
+     "impl": true
+    },
+    "school_k": {
+     "value": 2.5,
+     "doc": "הבסטיארי הקסום: אורב שורשים: התכנון המפורט (docs/bestiary/root_lurker.md section 11)",
+     "impl": true
+    },
+    "push_mult": {
+     "value": 1.0,
+     "doc": "הבסטיארי הקסום: אורב שורשים: התכנון המפורט (docs/bestiary/root_lurker.md section 11)",
+     "impl": true
+    },
+    "dv_mps": {
+     "value": 1.12,
+     "doc": "הבסטיארי הקסום: אורב שורשים: התכנון המפורט (docs/bestiary/root_lurker.md section 11)",
+     "impl": true
+    },
+    "tier": "rock"
+   },
+   {
+    "spell": "medium air bolt",
+    "school": "air",
+    "size": "medium",
+    "J_Ns": {
+     "value": 24.8,
+     "doc": "הבסטיארי הקסום: אורב שורשים: התכנון המפורט (docs/bestiary/root_lurker.md section 11)",
+     "impl": true
+    },
+    "school_k": {
+     "value": 2.5,
+     "doc": "הבסטיארי הקסום: אורב שורשים: התכנון המפורט (docs/bestiary/root_lurker.md section 11)",
+     "impl": true
+    },
+    "push_mult": {
+     "value": 1.0,
+     "doc": "הבסטיארי הקסום: אורב שורשים: התכנון המפורט (docs/bestiary/root_lurker.md section 11)",
+     "impl": true
+    },
+    "dv_mps": {
+     "value": 2.76,
+     "doc": "הבסטיארי הקסום: אורב שורשים: התכנון המפורט (docs/bestiary/root_lurker.md section 11)",
+     "impl": true
+    },
+    "tier": "stagger"
+   },
+   {
+    "spell": "great air bolt",
+    "school": "air",
+    "size": "great",
+    "J_Ns": {
+     "value": 110.4,
+     "doc": "הבסטיארי הקסום: אורב שורשים: התכנון המפורט (docs/bestiary/root_lurker.md section 11)",
+     "impl": true
+    },
+    "school_k": {
+     "value": 2.5,
+     "doc": "הבסטיארי הקסום: אורב שורשים: התכנון המפורט (docs/bestiary/root_lurker.md section 11)",
+     "impl": true
+    },
+    "push_mult": {
+     "value": 1.0,
+     "doc": "הבסטיארי הקסום: אורב שורשים: התכנון המפורט (docs/bestiary/root_lurker.md section 11)",
+     "impl": true
+    },
+    "dv_mps": {
+     "value": 7.0,
+     "doc": "הבסטיארי הקסום: אורב שורשים: התכנון המפורט (docs/bestiary/root_lurker.md section 11)",
+     "impl": true
+    },
+    "tier": "knockdown"
+   },
+   {
+    "spell": "small ice bolt",
+    "school": "ice",
+    "size": "small",
+    "J_Ns": {
+     "value": 20.2,
+     "doc": "הבסטיארי הקסום: אורב שורשים: התכנון המפורט (docs/bestiary/root_lurker.md section 11)",
+     "impl": true
+    },
+    "school_k": {
+     "value": 1.15,
+     "doc": "הבסטיארי הקסום: אורב שורשים: התכנון המפורט (docs/bestiary/root_lurker.md section 11)",
+     "impl": true
+    },
+    "push_mult": {
+     "value": 1.0,
+     "doc": "הבסטיארי הקסום: אורב שורשים: התכנון המפורט (docs/bestiary/root_lurker.md section 11)",
+     "impl": true
+    },
+    "dv_mps": {
+     "value": 1.03,
+     "doc": "הבסטיארי הקסום: אורב שורשים: התכנון המפורט (docs/bestiary/root_lurker.md section 11)",
+     "impl": true
+    },
+    "tier": "rock"
+   },
+   {
+    "spell": "medium ice bolt",
+    "school": "ice",
+    "size": "medium",
+    "J_Ns": {
+     "value": 49.7,
+     "doc": "הבסטיארי הקסום: אורב שורשים: התכנון המפורט (docs/bestiary/root_lurker.md section 11)",
+     "impl": true
+    },
+    "school_k": {
+     "value": 1.15,
+     "doc": "הבסטיארי הקסום: אורב שורשים: התכנון המפורט (docs/bestiary/root_lurker.md section 11)",
+     "impl": true
+    },
+    "push_mult": {
+     "value": 1.0,
+     "doc": "הבסטיארי הקסום: אורב שורשים: התכנון המפורט (docs/bestiary/root_lurker.md section 11)",
+     "impl": true
+    },
+    "dv_mps": {
+     "value": 2.54,
+     "doc": "הבסטיארי הקסום: אורב שורשים: התכנון המפורט (docs/bestiary/root_lurker.md section 11)",
+     "impl": true
+    },
+    "tier": "stagger"
+   },
+   {
+    "spell": "great ice bolt",
+    "school": "ice",
+    "size": "great",
+    "J_Ns": {
+     "value": 221.2,
+     "doc": "הבסטיארי הקסום: אורב שורשים: התכנון המפורט (docs/bestiary/root_lurker.md section 11)",
+     "impl": true
+    },
+    "school_k": {
+     "value": 1.15,
+     "doc": "הבסטיארי הקסום: אורב שורשים: התכנון המפורט (docs/bestiary/root_lurker.md section 11)",
+     "impl": true
+    },
+    "push_mult": {
+     "value": 1.0,
+     "doc": "הבסטיארי הקסום: אורב שורשים: התכנון המפורט (docs/bestiary/root_lurker.md section 11)",
+     "impl": true
+    },
+    "dv_mps": {
+     "value": 7.0,
+     "doc": "הבסטיארי הקסום: אורב שורשים: התכנון המפורט (docs/bestiary/root_lurker.md section 11)",
+     "impl": true
+    },
+    "tier": "knockdown"
+   }
+  ],
+  "uprooted_take_k": {
+   "value": 1.0,
+   "doc": "הבסטיארי הקסום: אורב שורשים: התכנון המפורט (docs/bestiary/root_lurker.md section 11)",
    "impl": true
   }
  },
@@ -283,13 +722,13 @@
    },
    "snare_stab": {
     "value": {
-     "stalk_0.x": 0.2,
-     "stalk_1.x": 0.35,
-     "stalk_2.x": 0.45,
-     "stalk_3.x": 0.7,
+     "stalk_0.x": 0.45,
+     "stalk_1.x": 0.55,
+     "stalk_2.x": 0.65,
+     "stalk_3.x": 0.75,
      "talon.x": -0.9
     },
-    "doc": "הבסטיארי הקסום: אורב שורשים: התכנון המפורט (docs/bestiary/root_lurker.md section 3)",
+    "doc": "הבסטיארי הקסום: אורב שורשים: התכנון המפורט (docs/bestiary/root_lurker.md section 3): within the joint limits: the talon stabs the floor 1.1 m in front of its base (it never reaches its own base)",
     "impl": true
    },
    "snare_haul": {
@@ -345,6 +784,31 @@
      "talon.x": 0.0
     },
     "doc": "הבסטיארי הקסום: אורב שורשים: התכנון המפורט (docs/bestiary/root_lurker.md section 3)",
+    "impl": true
+   },
+   "lash_lean": {
+    "value": {
+     "stalk_0.x": 0.5,
+     "stalk_1.x": 0.5,
+     "stalk_2.x": 0.6,
+     "stalk_3.x": 0.7,
+     "talon.x": -0.3
+    },
+    "doc": "הבסטיארי הקסום: אורב שורשים: התכנון המפורט (docs/bestiary/root_lurker.md section 3): the lunge-lean end of the lash: reach 1.8 m at 1.0-1.6 m height",
+    "impl": true
+   },
+   "claws_open": {
+    "value": {
+     "claw.x": -0.2
+    },
+    "doc": "הבסטיארי הקסום: אורב שורשים: התכנון המפורט (docs/bestiary/root_lurker.md section 3)",
+    "impl": true
+   },
+   "claws_closed": {
+    "value": {
+     "claw.x": 1.4
+    },
+    "doc": "הבסטיארי הקסום: אורב שורשים: התכנון המפורט (docs/bestiary/root_lurker.md section 3): closed round a 0.12 m shin",
     "impl": true
    }
   },
@@ -779,8 +1243,8 @@
    },
    "area": "one foot: the nearer shin's position when the ridge arrives; missed if the foot is 0.85 m or more from it at the burst",
    "active_s": {
-    "value": 2.0,
-    "doc": "הבסטיארי הקסום: אורב שורשים: התכנון המפורט (docs/bestiary/root_lurker.md section 4)",
+    "value": 2.5,
+    "doc": "הבסטיארי הקסום: אורב שורשים: התכנון המפורט (docs/bestiary/root_lurker.md section 11)",
     "impl": true
    },
    "recover_s": {
@@ -789,43 +1253,103 @@
     "impl": true
    },
    "damage": {
-    "text": "2 thorn stabs on the shin (stab, J 3 each); then dragged 2 s at 5 m/s2 toward the stalk (a real force on the shin: he trips if running); reaching 0.8 m starts the cradle",
-    "kind": "stab",
-    "J": {
-     "value": 3.0,
-     "doc": "הבסטיארי הקסום: אורב שורשים: התכנון המפורט (docs/bestiary/root_lurker.md section 4)",
-     "impl": true
-    },
-    "drag_mps2": {
-     "value": 5.0,
-     "doc": "הבסטיארי הקסום: אורב שורשים: התכנון המפורט (docs/bestiary/root_lurker.md section 4)",
-     "impl": true
-    },
-    "dodge_m": {
-     "value": 0.85,
-     "doc": "הבסטיארי הקסום: אורב שורשים: התכנון המפורט (docs/bestiary/root_lurker.md section 4)",
-     "impl": true
-    }
+    "text": "2 thorn stabs on the shin (claw-thorn 0.8 kg at 2.5 m/s each: rock); the vine jerks (150 N for 0.3 s: 45 N s, a stagger; knockdown if he was running) and then reels him toward the stalk at 1.5 m/s at most for up to 2.5 s; reaching 0.8 m starts the cradle. Struggle: pulling away from the vine (moving against it) for 0.5 s snaps it, no glyph needed",
+    "kind": "stab"
    },
-   "push_tier": "stagger (the drag; knockdown if he was running)",
+   "push_tier": "stagger",
    "counters": [
     "step 0.85 m out of the heaving ring",
-    "jump or levitate (the vine slips off)",
+    "jump in the last 0.2 s of the windup (the foot is off the floor when the vine bursts); once snared a jump does not free",
+    "struggle: pull away from the vine for 0.5 s (no glyph)",
     "Ward (cuts the vine)",
-    "any Bolt, blade or fire on the vine",
-    "shadow step, portal, rewind"
+    "any Bolt or fire on the vine",
+    "levitation frees at once (chapter 4 on)",
+    "shadow step, portal, rewind (academy schools)"
    ],
    "cooldown_s": {
     "value": 3.0,
     "doc": "הבסטיארי הקסום: אורב שורשים: התכנון המפורט (docs/bestiary/root_lurker.md section 4)",
     "impl": true
    },
-   "draw": "a snared wizard can keep drawing; the drag jerks his body and adds stroke tremor 0.015 screen height while it pulls. It never cancels the glyph"
+   "draw": "a snared wizard can keep drawing; the drag jerks his body and adds stroke tremor 0.015 screen height while it pulls. It never cancels the glyph",
+   "class": "area",
+   "view": {
+    "tell_at_victim": "the 0.4 m ring of floor pieces heaves round his own foot (his feet are on his screen) and the ridge enters his view",
+    "audio": "a directional rising scrape under the floor from the stalk's side",
+    "extra_telegraph_s": {
+     "value": 0.2,
+     "doc": "הבסטיארי הקסום: אורב שורשים: התכנון המפורט (docs/bestiary/ch1to4_shared.md section 3)",
+     "impl": true
+    }
+   },
+   "disrupts": [
+    {
+     "kind": "pull",
+     "note": "the drag on the body (one pull at a time)"
+    },
+    {
+     "kind": "tremor",
+     "amount": {
+      "value": 0.015,
+      "doc": "הבסטיארי הקסום: אורב שורשים: התכנון המפורט (docs/bestiary/root_lurker.md section 11): stroke tremor, screen height",
+      "impl": true
+     },
+     "note": "while it pulls"
+    }
+   ],
+   "vfx_beats": {
+    "anticipation": {
+     "t": "0-0.7 s",
+     "look": "the talon stabs the floor 1.1 m in front of its base (dust, a crack star); a ridge of lifting floor pieces races to his foot; a 0.4 m ring of floor pieces heaves round that foot for the last 0.2 s, green sap light in the cracks"
+    },
+    "release": {
+     "t": "0.7 s",
+     "look": "the vine bursts up through the ring and wraps the shin in three turns"
+    },
+    "impact": {
+     "t": "0.7-0.8 s",
+     "look": "thorns bite: robe hem slit, 2-3 skin voxels, a jerk of the leg; soil spray"
+    },
+    "dissipation": {
+     "t": "0.8-3.2 s",
+     "look": "the vine creaks taut and reels; on release it withers brown in 0.3 s and the floor settles as a cracked decal (no new pieces)"
+    },
+    "checks": {
+     "greyscale": "the heaving ring is darker (lifted shadow) and lighter (dust) than the floor: value both ways",
+     "colour_blind": "the green sap glints are extra; the ring reads by motion",
+     "read_12m": "the 0.8 m ring at his feet is on his own screen; 12 m: a 4 px moving ridge plus dust"
+    }
+   },
+   "push": {
+    "kind": "hold",
+    "force_N": {
+     "value": 150.0,
+     "doc": "הבסטיארי הקסום: אורב שורשים: התכנון המפורט (docs/bestiary/root_lurker.md section 11)",
+     "impl": true
+    },
+    "time_s": {
+     "value": 0.3,
+     "doc": "הבסטיארי הקסום: אורב שורשים: התכנון המפורט (docs/bestiary/root_lurker.md section 11)",
+     "impl": true
+    },
+    "J_Ns": {
+     "value": 45.0,
+     "doc": "הבסטיארי הקסום: אורב שורשים: התכנון המפורט (docs/bestiary/root_lurker.md section 11)",
+     "impl": true
+    },
+    "dv_mps": {
+     "value": 1.52,
+     "doc": "הבסטיארי הקסום: אורב שורשים: התכנון המפורט (docs/bestiary/root_lurker.md section 11)",
+     "impl": true
+    },
+    "tier": "stagger",
+    "why": "the vine's jerk on the shin (then it reels at 1.5 m/s at most)"
+   }
   },
   "thorn_cradle": {
    "telegraph_s": {
     "value": 0.5,
-    "doc": "הבסטיארי הקסום: אורב שורשים: התכנון המפורט (docs/bestiary/root_lurker.md section 4)",
+    "doc": "הבסטיארי הקסום: אורב שורשים: התכנון המפורט (docs/bestiary/root_lurker.md section 11)",
     "impl": true
    },
    "read": "the dragged wizard reaches the stalk's base: stalk_0 and stalk_1 open round him (0.5 s), sap glows",
@@ -846,18 +1370,10 @@
     "impl": true
    },
    "damage": {
-    "text": "holds 1.5 s: 2 thorn stabs per second on the leg (stab, J 4), then flings him 2 m away (blunt J 110 on the trunk: 3.7 m/s, knockdown)",
-    "kind": "stab+blunt",
-    "J": {
-     "value": [
-      4.0,
-      110.0
-     ],
-     "doc": "הבסטיארי הקסום: אורב שורשים: התכנון המפורט (docs/bestiary/root_lurker.md section 4)",
-     "impl": true
-    }
+    "text": "the four root-claws close round the snared leg: thorn stabs 2 per second (claw 0.8 kg at 2.5 m/s: rock each), then the anchored fan heaves him away (550 N for 0.2 s = 110 N s: 3.7 m/s, a knockdown)",
+    "kind": "stab"
    },
-   "push_tier": "knockdown (the fling)",
+   "push_tier": "knockdown",
    "counters": [
     "anything that frees the snare before 0.8 m",
     "fire on the stalk (it lets go burning)",
@@ -868,7 +1384,71 @@
     "doc": "הבסטיארי הקסום: אורב שורשים: התכנון המפורט (docs/bestiary/root_lurker.md section 4)",
     "impl": true
    },
-   "draw": "a wizard in the cradle can still cast; the fling cancels a glyph in progress (knockdown)"
+   "draw": "a wizard in the cradle can still cast; the fling cancels a glyph in progress (knockdown)",
+   "class": "melee",
+   "view": {
+    "tell_at_victim": "the four root-claws rise round his own legs (on his screen) and glow green",
+    "audio": "a directional wet creak",
+    "extra_telegraph_s": {
+     "value": 0.2,
+     "doc": "הבסטיארי הקסום: אורב שורשים: התכנון המפורט (docs/bestiary/ch1to4_shared.md section 3)",
+     "impl": true
+    }
+   },
+   "disrupts": [
+    {
+     "kind": "cancel",
+     "note": "the fling is a knockdown"
+    }
+   ],
+   "vfx_beats": {
+    "anticipation": {
+     "t": "0-0.5 s",
+     "look": "four root-claws rise out of the floor round his own legs, green sap light running up their inner faces"
+    },
+    "release": {
+     "t": "0.5 s",
+     "look": "the claws snap shut round the leg"
+    },
+    "impact": {
+     "t": "0.5-2.0 s",
+     "look": "thorn bites (robe torn, skin voxels), sap and dust; at 2.0 s the heave: a burst of soil and leaves"
+    },
+    "dissipation": {
+     "t": "2.0-3.0 s",
+     "look": "the claws sink back, a crater ring of cracked floor stays (gameplay pieces: the emerge crater only)"
+    },
+    "checks": {
+     "greyscale": "claws are darker than the floor and rise round his feet",
+     "colour_blind": "shape: a closing ring of four claws",
+     "read_12m": "on his own screen at his feet; 12 m: the 0.8 m claw ring"
+    }
+   },
+   "push": {
+    "kind": "hold",
+    "force_N": {
+     "value": 550.0,
+     "doc": "הבסטיארי הקסום: אורב שורשים: התכנון המפורט (docs/bestiary/root_lurker.md section 11)",
+     "impl": true
+    },
+    "time_s": {
+     "value": 0.2,
+     "doc": "הבסטיארי הקסום: אורב שורשים: התכנון המפורט (docs/bestiary/root_lurker.md section 11)",
+     "impl": true
+    },
+    "J_Ns": {
+     "value": 110.0,
+     "doc": "הבסטיארי הקסום: אורב שורשים: התכנון המפורט (docs/bestiary/root_lurker.md section 11)",
+     "impl": true
+    },
+    "dv_mps": {
+     "value": 3.71,
+     "doc": "הבסטיארי הקסום: אורב שורשים: התכנון המפורט (docs/bestiary/root_lurker.md section 11)",
+     "impl": true
+    },
+    "tier": "knockdown",
+    "why": "the anchored fan heaves him away: a held push, the floor gives the reaction"
+   }
   },
   "thorn_lash": {
    "telegraph_s": {
@@ -878,8 +1458,8 @@
    },
    "read": "the stalk coils back like a spring, thorns bristle, leaves fold flat; the coil faces where the lash will come from",
    "range_m": {
-    "value": 2.6,
-    "doc": "הבסטיארי הקסום: אורב שורשים: התכנון המפורט (docs/bestiary/root_lurker.md section 4)",
+    "value": 1.8,
+    "doc": "הבסטיארי הקסום: אורב שורשים: התכנון המפורט (docs/bestiary/root_lurker.md section 11)",
     "impl": true
    },
    "area": "100 degree arc at 1.0-1.6 m height in front of the coil",
@@ -894,16 +1474,8 @@
     "impl": true
    },
    "damage": {
-    "text": "body contact of the stalk's real colliders: blunt J 32 (x gain_hit 2 = 1.08 m/s: a stagger) with thorn stabs where thorns touch (J 4)",
-    "kind": "blunt+stab",
-    "J": {
-     "value": [
-      32.0,
-      4.0
-     ],
-     "doc": "הבסטיארי הקסום: אורב שורשים: התכנון המפורט (docs/bestiary/root_lurker.md section 4)",
-     "impl": true
-    }
+    "text": "body contact of the stalk's real colliders after a lunge-lean (stalk_0 tips 0.5 rad toward him): the upper stalk and talon (6 kg) at 5.5 m/s = 33 N s, a stagger, with thorn stabs where thorns touch; on a SNARED wizard it only rocks him (it pulls the blow: 25%)",
+    "kind": "blunt"
    },
    "push_tier": "stagger",
    "counters": [
@@ -916,7 +1488,106 @@
     "doc": "הבסטיארי הקסום: אורב שורשים: התכנון המפורט (docs/bestiary/root_lurker.md section 4)",
     "impl": true
    },
-   "draw": "the stagger cancels a stroke in progress"
+   "draw": "the stagger cancels a stroke in progress",
+   "class": "melee",
+   "view": {
+    "tell_at_victim": "leaves shaken loose by the coil fall round him and the coiling stalk's shadow sweeps over him",
+    "audio": "a directional tight creak rising from its side",
+    "extra_telegraph_s": {
+     "value": 0.2,
+     "doc": "הבסטיארי הקסום: אורב שורשים: התכנון המפורט (docs/bestiary/ch1to4_shared.md section 3)",
+     "impl": true
+    }
+   },
+   "disrupts": [
+    {
+     "kind": "cancel",
+     "note": "the stagger cancels a stroke (not on a snared wizard: a rock)"
+    }
+   ],
+   "vfx_beats": {
+    "anticipation": {
+     "t": "0-0.5 s",
+     "look": "the stalk coils back like a spring and leans its base toward him, thorns bristle, the talon glints amber; leaves shaken loose fall round the target"
+    },
+    "release": {
+     "t": "0.5 s",
+     "look": "the whip: a smear of bark and leaves along a 100 degree arc"
+    },
+    "impact": {
+     "t": "0.55 s",
+     "look": "a woody thwack: robe dented, a few voxels, leaf shreds and bark chips burst at the contact"
+    },
+    "dissipation": {
+     "t": "0.55-1.15 s",
+     "look": "overshoot and settle; leaves drift down"
+    },
+    "checks": {
+     "greyscale": "the coiled stalk silhouette changes shape completely",
+     "colour_blind": "shape and motion",
+     "read_12m": "a 2 m stalk folding to 1.3 m"
+    }
+   },
+   "push": {
+    "kind": "point",
+    "mass_kg": {
+     "value": 6.0,
+     "doc": "הבסטיארי הקסום: אורב שורשים: התכנון המפורט (docs/bestiary/root_lurker.md section 11)",
+     "impl": true
+    },
+    "speed_mps": {
+     "value": 5.5,
+     "doc": "הבסטיארי הקסום: אורב שורשים: התכנון המפורט (docs/bestiary/root_lurker.md section 11)",
+     "impl": true
+    },
+    "share": {
+     "value": 1.0,
+     "doc": "הבסטיארי הקסום: אורב שורשים: התכנון המפורט (docs/bestiary/root_lurker.md section 11)",
+     "impl": true
+    },
+    "J_Ns": {
+     "value": 33.0,
+     "doc": "הבסטיארי הקסום: אורב שורשים: התכנון המפורט (docs/bestiary/root_lurker.md section 11)",
+     "impl": true
+    },
+    "dv_mps": {
+     "value": 1.11,
+     "doc": "הבסטיארי הקסום: אורב שורשים: התכנון המפורט (docs/bestiary/root_lurker.md section 11)",
+     "impl": true
+    },
+    "tier": "stagger",
+    "why": "the upper stalk and talon (stalk_2 upper half, stalk_3, talon) at the tip speed of the whip"
+   },
+   "push_snared": {
+    "kind": "point",
+    "mass_kg": {
+     "value": 6.0,
+     "doc": "הבסטיארי הקסום: אורב שורשים: התכנון המפורט (docs/bestiary/root_lurker.md section 11)",
+     "impl": true
+    },
+    "speed_mps": {
+     "value": 5.5,
+     "doc": "הבסטיארי הקסום: אורב שורשים: התכנון המפורט (docs/bestiary/root_lurker.md section 11)",
+     "impl": true
+    },
+    "share": {
+     "value": 0.25,
+     "doc": "הבסטיארי הקסום: אורב שורשים: התכנון המפורט (docs/bestiary/root_lurker.md section 11)",
+     "impl": true
+    },
+    "J_Ns": {
+     "value": 8.25,
+     "doc": "הבסטיארי הקסום: אורב שורשים: התכנון המפורט (docs/bestiary/root_lurker.md section 11)",
+     "impl": true
+    },
+    "dv_mps": {
+     "value": 0.28,
+     "doc": "הבסטיארי הקסום: אורב שורשים: התכנון המפורט (docs/bestiary/root_lurker.md section 11)",
+     "impl": true
+    },
+    "tier": "rock",
+    "why": "on a snared wizard it pulls the blow"
+   }
   },
   "burr_volley": {
    "telegraph_s": {
@@ -968,7 +1639,7 @@
      "impl": true
     }
    },
-   "push_tier": "none",
+   "push_tier": "rock",
    "counters": [
     "sidestep (they are slow and ballistic)",
     "Ward",
@@ -981,7 +1652,73 @@
     "doc": "הבסטיארי הקסום: אורב שורשים: התכנון המפורט (docs/bestiary/root_lurker.md section 4)",
     "impl": true
    },
-   "draw": "never cancels; burrs in the wand arm make drawing shakier: the lesson is to keep the wand arm out of the volley or burn them off"
+   "draw": "never cancels; burrs in the wand arm make drawing shakier: the lesson is to keep the wand arm out of the volley or burn them off",
+   "class": "ranged",
+   "view": "in_view_only",
+   "disrupts": [
+    {
+     "kind": "tremor",
+     "amount": {
+      "value": 0.006,
+      "doc": "הבסטיארי הקסום: אורב שורשים: התכנון המפורט (docs/bestiary/root_lurker.md section 11): stroke tremor, screen height",
+      "impl": true
+     },
+     "note": "each burr lodged in the wand hand or forearm 0.006, max 3 counted"
+    }
+   ],
+   "vfx_beats": {
+    "anticipation": {
+     "t": "0-0.6 s",
+     "look": "it leans back, the seed pod swells 20% and splits glow green, the talon points at him: an aim line"
+    },
+    "release": {
+     "t": "0.6 s",
+     "look": "three dry pops, three burrs in a 12 degree fan with short dust trails"
+    },
+    "impact": {
+     "t": "0.9 s",
+     "look": "burrs catch in the robe with a fibre puff; one in the skin draws a bead of blood"
+    },
+    "dissipation": {
+     "t": "0.9-6.9 s",
+     "look": "lodged burrs ride the cloth, then drop"
+    },
+    "checks": {
+     "greyscale": "the swollen pod is a new silhouette bump",
+     "colour_blind": "pod and talon point: shape",
+     "read_12m": "pod 6 px growing to 7 px; the talon line"
+    }
+   },
+   "push": {
+    "kind": "point",
+    "mass_kg": {
+     "value": 0.02,
+     "doc": "הבסטיארי הקסום: אורב שורשים: התכנון המפורט (docs/bestiary/root_lurker.md section 11)",
+     "impl": true
+    },
+    "speed_mps": {
+     "value": 14.0,
+     "doc": "הבסטיארי הקסום: אורב שורשים: התכנון המפורט (docs/bestiary/root_lurker.md section 11)",
+     "impl": true
+    },
+    "share": {
+     "value": 1.0,
+     "doc": "הבסטיארי הקסום: אורב שורשים: התכנון המפורט (docs/bestiary/root_lurker.md section 11)",
+     "impl": true
+    },
+    "J_Ns": {
+     "value": 0.28,
+     "doc": "הבסטיארי הקסום: אורב שורשים: התכנון המפורט (docs/bestiary/root_lurker.md section 11)",
+     "impl": true
+    },
+    "dv_mps": {
+     "value": 0.01,
+     "doc": "הבסטיארי הקסום: אורב שורשים: התכנון המפורט (docs/bestiary/root_lurker.md section 11)",
+     "impl": true
+    },
+    "tier": "rock",
+    "why": "one burr; it lodges"
+   }
   },
   "erupt": {
    "telegraph_s": {
@@ -1007,13 +1744,8 @@
     "impl": true
    },
    "damage": {
-    "text": "the stalk bursts up through him: blunt J 80 upward (2.7 m/s: knockdown) with lift 0.3 (knockdown), floor pieces thrown",
-    "kind": "blunt",
-    "J": {
-     "value": 80.0,
-     "doc": "הבסטיארי הקסום: אורב שורשים: התכנון המפורט (docs/bestiary/root_lurker.md section 4)",
-     "impl": true
-    }
+    "text": "the stalk bursts up through him: an anchored heave of 400 N for 0.2 s (80 N s: 2.7 m/s with lift 0.3, a knockdown); floor pieces thrown (the emerge crater: gameplay pieces)",
+    "kind": "blunt"
    },
    "push_tier": "knockdown",
    "counters": [
@@ -1027,7 +1759,71 @@
     "impl": true
    },
    "draw": "a knockdown cancels the stroke",
-   "tiers": "hard and waves only"
+   "tiers": "hard and waves only",
+   "class": "area",
+   "view": {
+    "tell_at_victim": "the 0.8 m ring under his own feet heaves and jets dust (on his screen)",
+    "audio": "a directional deep rumble under him",
+    "extra_telegraph_s": {
+     "value": 0.2,
+     "doc": "הבסטיארי הקסום: אורב שורשים: התכנון המפורט (docs/bestiary/ch1to4_shared.md section 3)",
+     "impl": true
+    }
+   },
+   "disrupts": [
+    {
+     "kind": "cancel",
+     "note": "knockdown"
+    }
+   ],
+   "vfx_beats": {
+    "anticipation": {
+     "t": "0-0.8 s",
+     "look": "the ridge stops under him; a 0.8 m ring of floor heaves and cracks, dust jets from the seams"
+    },
+    "release": {
+     "t": "0.8 s",
+     "look": "the stalk bursts up through the ring"
+    },
+    "impact": {
+     "t": "0.8-1.05 s",
+     "look": "he is thrown up and back, flagstone pieces and soil fly"
+    },
+    "dissipation": {
+     "t": "1.05-2 s",
+     "look": "a crater ring stays; dust settles"
+    },
+    "checks": {
+     "greyscale": "value both ways (lifted shadow, dust)",
+     "colour_blind": "motion",
+     "read_12m": "the 1.6 m ring under his feet (on his own screen)"
+    }
+   },
+   "push": {
+    "kind": "hold",
+    "force_N": {
+     "value": 400.0,
+     "doc": "הבסטיארי הקסום: אורב שורשים: התכנון המפורט (docs/bestiary/root_lurker.md section 11)",
+     "impl": true
+    },
+    "time_s": {
+     "value": 0.2,
+     "doc": "הבסטיארי הקסום: אורב שורשים: התכנון המפורט (docs/bestiary/root_lurker.md section 11)",
+     "impl": true
+    },
+    "J_Ns": {
+     "value": 80.0,
+     "doc": "הבסטיארי הקסום: אורב שורשים: התכנון המפורט (docs/bestiary/root_lurker.md section 11)",
+     "impl": true
+    },
+    "dv_mps": {
+     "value": 2.7,
+     "doc": "הבסטיארי הקסום: אורב שורשים: התכנון המפורט (docs/bestiary/root_lurker.md section 11)",
+     "impl": true
+    },
+    "tier": "knockdown",
+    "why": "the anchored stalk heaves up through him"
+   }
   }
  },
  "mechanic": {
@@ -1038,21 +1834,30 @@
  "schools": {
   "fire": {
    "state": "burning",
-   "effect": "Living wood catches after 0.3 s of contact (a fire Bolt catches at once). Burning wood loses cells at the burn front (2 cells per 0.1 s per front), the stalk thrashes (hurt state, no attacks) and every leaf burns off first. A burning snare vine parts in 0.3 s and frees the shin. Wet wood (water in the last 6 s) does not catch. Fire within 2 m makes it burrow if it can",
-   "kill": "yes: 2 s of burning kills it (charred stalk, see death)",
+   "effect": "Living wood catches after 0.3 s of contact (a fire Bolt catches at once). It burns by its front: each front eats cells as it goes and chokes on living sap after 2 s unless fed: a small fire Bolt takes about 25% of its cells, a medium one 35%, a great one 60%; held fire keeps feeding the front. While burning it thrashes (no attacks), leaves burn first, a burning snare vine parts in 0.3 s. It puts itself out by submerging (0.8 s, when not snaring); water puts it out too (and feeds it). Death by wear: under 35% cells",
+   "kill": "yes: by the cells the fronts take (two small fire Bolts and a third hit, or one great one and a hit); never by one chapter-1 Bolt alone",
    "catch_s": {
     "value": 0.3,
-    "doc": "הבסטיארי הקסום: אורב שורשים: התכנון המפורט (docs/bestiary/root_lurker.md section 5)",
-    "impl": true
-   },
-   "burn_kill_s": {
-    "value": 2.0,
     "doc": "הבסטיארי הקסום: אורב שורשים: התכנון המפורט (docs/bestiary/root_lurker.md section 5)",
     "impl": true
    },
    "flee_m": {
     "value": 2.0,
     "doc": "הבסטיארי הקסום: אורב שורשים: התכנון המפורט (docs/bestiary/root_lurker.md section 5)",
+    "impl": true
+   },
+   "burn_share": {
+    "value": [
+     0.25,
+     0.35,
+     0.6
+    ],
+    "doc": "הבסטיארי הקסום: אורב שורשים: התכנון המפורט (docs/bestiary/root_lurker.md section 5): share of its cells a small / medium / great fire Bolt's front takes before it chokes",
+    "impl": true
+   },
+   "choke_s": {
+    "value": 2.0,
+    "doc": "הבסטיארי הקסום: אורב שורשים: התכנון המפורט (docs/bestiary/root_lurker.md section 5): a front chokes on living sap unless fed",
     "impl": true
    }
   },
@@ -1395,12 +2200,12 @@
    },
    "trials": {
     "telegraph_k": {
-     "value": 1.2,
+     "value": 1.3,
      "doc": "הבסטיארי הקסום: אורב שורשים: התכנון המפורט (docs/bestiary/root_lurker.md section 6)",
      "impl": true
     },
     "cooldown_k": {
-     "value": 1.3,
+     "value": 1.5,
      "doc": "הבסטיארי הקסום: אורב שורשים: התכנון המפורט (docs/bestiary/root_lurker.md section 6)",
      "impl": true
     },
@@ -1425,7 +2230,7 @@
      "impl": true
     },
     "aggression": {
-     "value": 0.5,
+     "value": 0.4,
      "doc": "הבסטיארי הקסום: אורב שורשים: התכנון המפורט (docs/bestiary/root_lurker.md section 6)",
      "impl": true
     }
@@ -1553,9 +2358,26 @@
      "in front",
      "beside cover",
      "behind the target"
-    ]
+    ],
+    "erupt": "hard only (in waves and deathmatch on hard)"
    }
-  }
+  },
+  "snare_rules": {
+   "immune_after_release_s": {
+    "value": 3.0,
+    "doc": "הבסטיארי הקסום: אורב שורשים: התכנון המפורט (docs/bestiary/root_lurker.md section 11)",
+    "impl": true
+   },
+   "struggle_s": {
+    "value": 0.5,
+    "doc": "הבסטיארי הקסום: אורב שורשים: התכנון המפורט (docs/bestiary/root_lurker.md section 11): pulling against the vine for this long snaps it",
+    "impl": true
+   },
+   "one_damager": "at most one lurker damages a snared wizard; the others volley other targets or reposition",
+   "lash_on_snared": "a lash on a snared wizard is only a rock (25% of its blow)",
+   "jump": "a jump in the last 0.2 s of the windup dodges (the foot is off the floor at the burst); once snared a jump does not free; levitation does (chapter 4 on)"
+  },
+  "burrow_marks": "burrowing leaves crack decals only (no new floor pieces) except the emerge and erupt craters: the 220-piece cap and the network stay light"
  },
  "modes": {
   "trials": {
@@ -1569,7 +2391,12 @@
     "doc": "הבסטיארי הקסום: אורב שורשים: התכנון המפורט (docs/bestiary/root_lurker.md section 7)",
     "impl": true
    },
-   "lesson": "water and air, and Wall: watch the floor; a Wall stops the runner; levitation frees; cut the neck; do not water it"
+   "lesson": "watch the floor; step out of the heaving ring or pull free of the vine; a Wall stops the runner; cut the neck with an earth Bolt or burn it; do not water a plant",
+   "counter_schools": [
+    "fire",
+    "earth"
+   ],
+   "i18n_note": "the in-game trial line \"Fire cuts through roots. Levitate to escape their grip.\" teaches levitation two chapters early; the build replaces it with \"Watch the floor. Pull free of the vine, then cut the neck or burn it.\" in all 16 languages in the same change"
   },
   "waves": {
    "appear": [
@@ -1585,7 +2412,7 @@
        1,
        2
       ],
-      "doc": "הבסטיארי הקסום: אורב שורשים: התכנון המפורט (docs/bestiary/root_lurker.md section 7)",
+      "doc": "הבסטיארי הקסום: אורב שורשים: התכנון המפורט (docs/bestiary/root_lurker.md section 7): easy / normal / hard (shared 5 budget)",
       "impl": true
      },
      "role": "area denial at a gate"
@@ -1602,10 +2429,10 @@
        2,
        2
       ],
-      "doc": "הבסטיארי הקסום: אורב שורשים: התכנון המפורט (docs/bestiary/root_lurker.md section 7)",
+      "doc": "הבסטיארי הקסום: אורב שורשים: התכנון המפורט (docs/bestiary/root_lurker.md section 7): easy / normal / hard (shared 5 budget)",
       "impl": true
      },
-     "role": "pins players for the drops and foldlings"
+     "role": "pins players for the drops"
     },
     {
      "wave": {
@@ -1617,12 +2444,12 @@
       "value": [
        1,
        2,
-       3
+       2
       ],
-      "doc": "הבסטיארי הקסום: אורב שורשים: התכנון המפורט (docs/bestiary/root_lurker.md section 7)",
+      "doc": "הבסטיארי הקסום: אורב שורשים: התכנון המפורט (docs/bestiary/root_lurker.md section 7): easy / normal / hard (shared 5 budget)",
       "impl": true
      },
-     "role": "flanker (emerges behind)"
+     "role": "flanker (emerges beside cover; behind only on hard)"
     },
     {
      "wave": {
@@ -1634,9 +2461,9 @@
       "value": [
        2,
        2,
-       3
+       2
       ],
-      "doc": "הבסטיארי הקסום: אורב שורשים: התכנון המפורט (docs/bestiary/root_lurker.md section 7)",
+      "doc": "הבסטיארי הקסום: אורב שורשים: התכנון המפורט (docs/bestiary/root_lurker.md section 7): easy / normal / hard (shared 5 budget)",
       "impl": true
      },
      "role": "with mirror shards: snared wizards cannot angle their beams"
@@ -1649,16 +2476,17 @@
      },
      "count": {
       "value": [
+       1,
        2,
-       3,
-       3
+       2
       ],
-      "doc": "הבסטיארי הקסום: אורב שורשים: התכנון המפורט (docs/bestiary/root_lurker.md section 7)",
+      "doc": "הבסטיארי הקסום: אורב שורשים: התכנון המפורט (docs/bestiary/root_lurker.md section 7): easy / normal / hard (shared 5 budget)",
       "impl": true
      },
      "role": "with rune snakes"
     }
-   ]
+   ],
+   "budget_note": "counts kept within this group's share of the arena cap (docs/bestiary/ch1to4_shared.md section 5); the lead owns the cross-bestiary table"
   },
   "deathmatch": {
    "eligible": true,
@@ -1785,6 +2613,31 @@
    "suite": "test_root_lurker",
    "name": "test_determinism",
    "check": "two runs of 20 s with seed 7 give the same emerge spots and the same hash of body transforms"
+  },
+  {
+   "suite": "tests/data/test_bestiary_ch1to4.gd (pure)",
+   "name": "test_knock_calibrated",
+   "check": "rooted: small fire rocks, medium fire staggers, nothing throws it"
+  },
+  {
+   "suite": "test_root_lurker (gate, to build)",
+   "name": "test_hit_reads",
+   "check": "a small fire Bolt on stalk_2: the segment bends >= 8 degrees, >= 6 bark cells leave as pieces, sap at the wound, within 0.1 s"
+  },
+  {
+   "suite": "test_root_lurker",
+   "name": "test_snare_release_rules",
+   "check": "after any release the wizard is immune to snares 3 s; struggling against the vine for 0.5 s snaps it; a second lurker's lash on a snared wizard is a rock; only one lurker damages a snared wizard"
+  },
+  {
+   "suite": "test_root_lurker",
+   "name": "test_fire_burn_front",
+   "check": "one small fire Bolt burns about 25% of the cells over its front (+-5%) and chokes; it does not kill alone; submerging puts it out"
+  },
+  {
+   "suite": "test_root_lurker",
+   "name": "test_offcamera_lash",
+   "check": "a lash from behind a drawing wizard sheds leaves round him and plays a directional creak 0.7 s before contact"
   }
  ],
  "shots": [
@@ -1811,6 +2664,91 @@
   {
    "id": "lurker_uproot",
    "shows": "telekinesis tearing it out with a floor crater, then thrown into a pillar"
+  },
+  {
+   "id": "pov_lurker_snare",
+   "shows": "from the drawing wizard's own camera: the heaving ring round his foot, the vine, a struggle that snaps it"
+  },
+  {
+   "id": "pov_lurker_lash_behind",
+   "shows": "from his camera with the lurker behind him: leaves falling round him and the creak before the lash"
+  },
+  {
+   "id": "lurker_hit_reads_12m",
+   "shows": "small / medium / great Bolts on the stalk from 12 m: whip, spring-back, bent flat"
   }
- ]
+ ],
+ "hit_read": {
+  "latency_s": {
+   "value": 0.1,
+   "doc": "הבסטיארי הקסום: אורב שורשים: התכנון המפורט (docs/bestiary/ch1to4_shared.md section 2)",
+   "impl": true
+  },
+  "min_flinch_m": {
+   "value": 0.05,
+   "doc": "הבסטיארי הקסום: אורב שורשים: התכנון המפורט (docs/bestiary/ch1to4_shared.md section 2)",
+   "impl": true
+  },
+  "min_flinch_rad": {
+   "value": 0.14,
+   "doc": "הבסטיארי הקסום: אורב שורשים: התכנון המפורט (docs/bestiary/ch1to4_shared.md section 2)",
+   "impl": true
+  },
+  "min_chips": {
+   "value": 6,
+   "doc": "הבסטיארי הקסום: אורב שורשים: התכנון המפורט (docs/bestiary/ch1to4_shared.md section 2)",
+   "impl": true
+  },
+  "by_tier": {
+   "rock": "the struck segment bends away 0.35 rad per m/s (a small fire Bolt: 0.22 rad, 13 degrees) and the segments above whip after it; bark chips and green sap at the wound; 1 leaf sheds",
+   "stagger": "bent back by the push, it springs back with two overshoots (0.6 s); the telegraph is lost; 2 leaves shed",
+   "knockdown": "the stalk is bent flat to the floor in the push direction for 1.0 s (kp x0.2), the talon scrapes the floor, it rises base first; 4 leaves",
+   "fly": "never while rooted; uprooted it is thrown like a log"
+  },
+  "matter_flash": "the struck cells brighten 30% toward white for one frame"
+ },
+ "budget": {
+  "tremor_raw_max": {
+   "value": 0.06,
+   "doc": "הבסטיארי הקסום: אורב שורשים: התכנון המפורט (docs/bestiary/ch1to4_shared.md section 4): sum of active tremors (0.03 after the recognizer half filter)",
+   "impl": true
+  },
+  "pulls_at_once": {
+   "value": 1,
+   "doc": "הבסטיארי הקסום: אורב שורשים: התכנון המפורט (docs/bestiary/ch1to4_shared.md section 4)",
+   "impl": true
+  },
+  "views_at_once": {
+   "value": 1,
+   "doc": "הבסטיארי הקסום: אורב שורשים: התכנון המפורט (docs/bestiary/ch1to4_shared.md section 4)",
+   "impl": true
+  },
+  "immune_after_s": {
+   "value": 1.5,
+   "doc": "הבסטיארי הקסום: אורב שורשים: התכנון המפורט (docs/bestiary/ch1to4_shared.md section 4): after a pull or a view effect ends",
+   "impl": true
+  },
+  "accuracy": "never stacks: the strongest accuracy penalty applies"
+ },
+ "revision": {
+  "round": {
+   "value": 1,
+   "doc": "הבסטיארי הקסום: אורב שורשים: התכנון המפורט (docs/bestiary/root_lurker.md section 11): critic findings of 20 Dec",
+   "impl": true
+  },
+  "findings": {
+   "1 light bodies": "rooted take_k 0.8, tier_dv [1.2, 3, never]; uprooted [0.8, 2, 4]; 11.1",
+   "2 frozen camera": "lash from behind: leaves + creak + 0.2 s; snare/cradle/erupt tell at his feet; volley in view only; pov shots",
+   "3 waves and disruptions": "w6 hard 2, w7 hard 2; the drag is a pull (one at a time), the tremor counted in the budget",
+   "4 trial schools": "chapter 2 lesson: floor, struggle, Wall, earth Bolt, fire; no levitation",
+   "10 lock-down": "3 s immunity, struggle escape, lash on snared = rock, one damager, jump defined",
+   "11 rig": "root-claws, lash 1.8 m with lean, snare_stab within limits",
+   "12 fire": "burn-front share 25 / 35 / 60%, choke 2 s, submerge or water puts it out",
+   "13 push tiers": "lash 33 N s stagger; burrs 0.28 rock; cradle fling 110 N s knockdown; erupt 80 N s knockdown; snare jerk 45 N s stagger",
+   "16 sameness": "green sap accent; it burrows (no hops)",
+   "19 VFX": "four beats per attack (11.4)",
+   "21 buildability": "burrow decals only, craters only at emerge and erupt",
+   "LOW": "erupt hard only everywhere; trials differ from easy; the new trial line needs its 16 translations at build"
+  }
+ }
 }

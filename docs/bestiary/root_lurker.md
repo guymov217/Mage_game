@@ -60,9 +60,9 @@ talon, so the place to cut is obvious. No face, no eyes: it senses vibration.
 | heartwood | `#5a3a22` | body |
 | sapwood | `#a7845a` | body |
 | sap | `#c88d3a` | body |
-| sap_glow | `#ffe8a8` | body |
+| sap_glow | `#9fd36a` | body (the accent, green tonic sap) |
 | talon | `#c88d3a` | body |
-| talon_tip | `#ffe8a8` | body |
+| talon_tip | `#e0b070` | body |
 
 ## 2. Body plan and rig
 
@@ -144,11 +144,11 @@ overshoots (0.6 s) and loses the telegraph. **Knockdown** is the anchored versio
 
 | attack | telegraph (what the player reads) | range and area | timing | damage | push tier | counters | cooldown s | draw-then-aim | tiers |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| **ankle_snare** | 0.7 s: the talon stabs the floor, an underground ridge runs from the stalk to the target's foot, and a 0.4 m ring of floor pieces heaves round that foot for the last 0.2 s | 4.5 m; one foot: the nearer shin's position when the ridge arrives; missed if the foot is 0.85 m or more from it at the burst | active 2 s, recover 0.8 s | 2 thorn stabs on the shin (stab, J 3 each); then dragged 2 s at 5 m/s2 toward the stalk (a real force on the shin: he trips if running); reaching 0.8 m starts the cradle | stagger (the drag; knockdown if he was running) | step 0.85 m out of the heaving ring; jump or levitate (the vine slips off); Ward (cuts the vine); any Bolt, blade or fire on the vine; shadow step, portal, rewind | 3 | a snared wizard can keep drawing; the drag jerks his body and adds stroke tremor 0.015 screen height while it pulls. It never cancels the glyph | all |
-| **thorn_cradle** | 0.5 s: the dragged wizard reaches the stalk's base: stalk_0 and stalk_1 open round him (0.5 s), sap glows | 0.8 m; the snared leg | active 1.5 s, recover 1 s | holds 1.5 s: 2 thorn stabs per second on the leg (stab, J 4), then flings him 2 m away (blunt J 110 on the trunk: 3.7 m/s, knockdown) | knockdown (the fling) | anything that frees the snare before 0.8 m; fire on the stalk (it lets go burning); a stagger-tier hit on stalk_0 during the 0.5 s open | 6 | a wizard in the cradle can still cast; the fling cancels a glyph in progress (knockdown) | all |
-| **thorn_lash** | 0.5 s: the stalk coils back like a spring, thorns bristle, leaves fold flat; the coil faces where the lash will come from | 2.6 m; 100 degree arc at 1.0-1.6 m height in front of the coil | active 0.15 s, recover 0.6 s | body contact of the stalk's real colliders: blunt J 32 (x gain_hit 2 = 1.08 m/s: a stagger) with thorn stabs where thorns touch (J 4) | stagger | step back out of 2.6 m; Wall (the lash hits the wall and breaks into it); a stagger hit during the coil | 3.5 | the stagger cancels a stroke in progress | all |
-| **burr_volley** | 0.6 s: the stalk leans back, the seed pod swells 20% and its splits glow amber, the talon points at the target | 4.5 / 9 m; 3 burrs in a 12 degree fan, ballistic at 14 m/s | active 0.1 s, recover 0.5 s | each burr is solid matter (0.02 kg): a stab (J 0.28) that LODGES in cloth or skin and stays; each burr in the wand hand or forearm adds 0.006 screen height of stroke tremor (max 3 counted) until it falls off after 6 s, is burned off (any fire on him) or washed off (water) | none | sidestep (they are slow and ballistic); Ward; Wall; break line of sight (cover); shoot the pod off | 5 | never cancels; burrs in the wand arm make drawing shakier: the lesson is to keep the wand arm out of the volley or burn them off | all |
-| **erupt** | 0.8 s: the burrow ridge stops under the wizard and a 0.8 m ring of floor heaves and cracks, dust jets | 0 m; 0.8 m circle | active 0.25 s, recover 0.6 s | the stalk bursts up through him: blunt J 80 upward (2.7 m/s: knockdown) with lift 0.3 (knockdown), floor pieces thrown | knockdown | step out of the ring; jump (lands after); Wall of earth over the ring (it surfaces against it) | 10 | a knockdown cancels the stroke | hard and waves only |
+| **ankle_snare** | 0.7 s (+0.2 s when its stalk is off his camera): the talon stabs the floor in front of it, an underground ridge runs to the target's foot, and a 0.4 m ring of floor pieces heaves round that foot for the last 0.2 s | 4.5 m; one foot: the nearer shin's position when the ridge arrives; missed if the foot is 0.85 m or more from it at the burst | active 2 s, recover 0.8 s | 2 thorn stabs on the shin (rock each); the vine jerks (150 N x 0.3 s = 45 N s, a stagger; knockdown if he was running) and reels him toward the stalk at 1.5 m/s at most for up to 2.5 s; reaching 0.8 m starts the cradle. Struggle (pull away 0.5 s) snaps it; 3 s snare immunity after any release | stagger | step 0.85 m out of the heaving ring; jump or levitate (the vine slips off); Ward (cuts the vine); any Bolt, blade or fire on the vine; shadow step, portal, rewind | 3 | a snared wizard can keep drawing; the drag jerks his body and adds stroke tremor 0.015 screen height while it pulls. It never cancels the glyph | all |
+| **thorn_cradle** | 0.5 s: the dragged wizard reaches the stalk's base: stalk_0 and stalk_1 open round him (0.5 s), sap glows | 0.8 m; the snared leg | active 1.5 s, recover 1 s | four root-claws on the fan close round the leg 1.5 s: thorn stabs 2 per second (rock each), then the anchored fan heaves him 2 m (550 N x 0.2 s = 110 N s: 3.7 m/s, knockdown) | knockdown | anything that frees the snare before 0.8 m; fire on the stalk (it lets go burning); a stagger-tier hit on stalk_0 during the 0.5 s open | 6 | a wizard in the cradle can still cast; the fling cancels a glyph in progress (knockdown) | all |
+| **thorn_lash** | 0.5 s: the stalk coils back like a spring, thorns bristle, leaves fold flat; the coil faces where the lash will come from | 1.8 m (a lunge-lean of the base); 100 degree arc at 1.0-1.6 m height in front of the coil | active 0.15 s, recover 0.6 s | body contact of the upper stalk and talon (6 kg at 5.5 m/s = 33 N s, a stagger) with thorn stabs; on a snared wizard only a rock | stagger | step back out of 2.6 m; Wall (the lash hits the wall and breaks into it); a stagger hit during the coil | 3.5 | the stagger cancels a stroke in progress | all |
+| **burr_volley** | 0.6 s: the stalk leans back, the seed pod swells 20% and its splits glow amber, the talon points at the target | 4.5 / 9 m; 3 burrs in a 12 degree fan, ballistic at 14 m/s | active 0.1 s, recover 0.5 s | each burr is solid matter (0.02 kg): a stab (J 0.28) that LODGES in cloth or skin and stays; each burr in the wand hand or forearm adds 0.006 screen height of stroke tremor (max 3 counted) until it falls off after 6 s, is burned off (any fire on him) or washed off (water) | rock | sidestep (they are slow and ballistic); Ward; Wall; break line of sight (cover); shoot the pod off | 5 | never cancels; burrs in the wand arm make drawing shakier: the lesson is to keep the wand arm out of the volley or burn them off | all |
+| **erupt** | 0.8 s: the burrow ridge stops under the wizard and a 0.8 m ring of floor heaves and cracks, dust jets | 0 m; 0.8 m circle | active 0.25 s, recover 0.6 s | the stalk bursts up through him: blunt J 80 upward (2.7 m/s: knockdown) with lift 0.3 (knockdown), floor pieces thrown | knockdown | step out of the ring; jump (lands after); Wall of earth over the ring (it surfaces against it) | 10 | a knockdown cancels the stroke | hard only (waves and deathmatch on hard) |
 
 The **snare** is the signature: it reads the nearer shin when the ridge sets off, so stepping 0.85 m during the 0.7 s windup
 dodges it. While snared the wizard cannot walk but can cast; the drag is a real force on the shin (he trips if running) and
@@ -164,7 +164,7 @@ burn it. Water feeds it (the trap lesson of chapter 2, the water chapter).
 
 | school | state it leaves | what happens | can it kill? |
 | --- | --- | --- | --- |
-| **fire** | burning | Living wood catches after 0.3 s of contact (a fire Bolt catches at once). Burning wood loses cells at the burn front (2 cells per 0.1 s per front), the stalk thrashes (hurt state, no attacks) and every leaf burns off first. A burning snare vine parts in 0.3 s and frees the shin. Wet wood (water in the last 6 s) does not catch. Fire within 2 m makes it burrow if it can (catch_s 0.3, burn_kill_s 2, flee_m 2) | yes: 2 s of burning kills it (charred stalk, see death) |
+| **fire** | burning | (Revised, section 11.5: a front takes 25 / 35 / 60% of its cells for a small / medium / great fire Bolt and chokes after 2 s; no timed kill.) Living wood catches after 0.3 s of contact (a fire Bolt catches at once). Burning wood loses cells at the burn front (2 cells per 0.1 s per front), the stalk thrashes (hurt state, no attacks) and every leaf burns off first. A burning snare vine parts in 0.3 s and frees the shin. Wet wood (water in the last 6 s) does not catch. Fire within 2 m makes it burrow if it can (catch_s 0.3, burn_kill_s 2, flee_m 2) | yes: by the cells its fronts take (never one chapter-1 Bolt alone) |
 | **water** | fed | Water feeds it: for 6 s the snare drags 1.2x harder and the stalk re-grows 3% of its lost cells per second (never above 100%). It is also wet: fire cannot catch and lightning carries into it. Teaches the trap: do not water a plant (fed_s 6, drag_k 1.2, regrow_per_s 0.03) | no |
 | **earth** | - | Stone is solid: a stone Bolt notches the stalk where it lands (crater by momentum), lodges in the wood and weighs it (each kg lodged bends the stalk 0.1 rad and slows the lash 10%). On the thin neck (stalk_3) one medium stone Bolt severs. An earth Burst on its floor packs the soil: it cannot burrow for 4 s (lodge_bend_rad_per_kg 0.1, packed_s 4) | yes: severing stalk_3 or stalk_2 |
 | **air** | - | Rooted: a gust bends the stalk away (spring-back 0.6 s) and strips leaves (each leaf has 6 cells; an air Bolt takes 1-2 leaves). A bent stalk loses its telegraph (stagger tier). An air Burst over the burrow ridge blows the loose soil off: the travelling tip is exposed for 1 s (hittable) (expose_s 1) | only by wear |
@@ -221,14 +221,14 @@ burn it. Water feeds it (the trap lesson of chapter 2, the water chapter).
 - **Target:** the nearest wizard it can feel (footsteps), a snared one first for lash and cradle; in deathmatch the nearest player (DESIGN); never two snares on one wizard (group rule).
 - **Spacing:** emerges 3.0-4.5 m from the target; re-hunts if the target is beyond 9 m for 2 s.
 - **Cover and breakables:** emerges beside cover; uses breakables: it will lash a wooden screen or a crate between it and the target (everything breaks) and burr-volley over low cover (ballistic arc).
-- **Group:** up to 3 lurkers share one target list: one snares, the others lash or volley the snared wizard; they emerge at least 2 m apart.
+- **Group:** up to 3 lurkers share one target list: one snares and only that one damages the snared wizard; the others volley other targets or reposition; they emerge at least 2 m apart (revision 1, finding 10).
 
 **Tiers:**
 
 |  | trials | easy | normal | hard |
 | --- | --- | --- | --- | --- |
-| telegraph_k | 1.2 | 1.15 | 1 | 0.85 |
-| cooldown_k | 1.3 | 1.25 | 1 | 0.8 |
+| telegraph_k | 1.3 | 1.15 | 1 | 0.85 |
+| cooldown_k | 1.5 | 1.25 | 1 | 0.8 |
 | damage_k | 0.6 | 0.7 | 1 | 1.25 |
 | count_k | 1 | 0.75 | 1 | 1.25 |
 | read_delay_s | 0.45 | 0.45 | 0.35 | 0.3 |
@@ -240,16 +240,16 @@ burn it. Water feeds it (the trap lesson of chapter 2, the water chapter).
 ## 7. Where it appears
 
 - **Trials, chapter 2** (water, air, Wall): two lurkers in the greenhouse corner, then the Heart of the Pot. The lesson: watch
-  the floor, a Wall stops the runner, levitation frees, cut the neck, do not water a plant.
+  the floor, pull free of the vine, a Wall stops the runner, cut the neck or burn it, do not water a plant (no levitation: chapter 4).
 - **Players vs bots:**
 
 | wave | count easy / normal / hard | role in the wave |
 | --- | --- | --- |
 | 2 | 1 / 1 / 2 | area denial at a gate |
-| 3 | 1 / 2 / 2 | pins players for the drops and foldlings |
-| 4 | 1 / 2 / 3 | flanker (emerges behind) |
-| 6 | 2 / 2 / 3 | with mirror shards: snared wizards cannot angle their beams |
-| 7 | 2 / 3 / 3 | with rune snakes |
+| 3 | 1 / 2 / 2 | pins players for the drops |
+| 4 | 1 / 2 / 2 | flanker (emerges beside cover; behind only on hard) |
+| 6 | 2 / 2 / 2 | with mirror shards: snared wizards cannot angle their beams |
+| 7 | 1 / 2 / 2 | with rune snakes |
 
 - **Deathmatch** (a creature every 60 s attacks the nearest player): eligible, weight 1.0; emerges from a planter, a cracked
   flagstone or a bookcase's foot (seeded among the map's soil spots). A snared player is a gift to the others; points go to
@@ -291,8 +291,8 @@ art/CREDITS.md when built.
 | tests/data/test_bestiary_ch1to4.gd (pure) | `test_data_shape` | the JSON parses, no bare numbers, all 28 schools answered, every attack's effective telegraph >= 0.3 s on every tier, palette keeps Delta E >= 10 from schools and the Ward |
 | test_root_lurker (gate, to build) | `test_burrow_never_hollow` | while burrowed the tip collider exists and surfaces every 1.5 m (+-0.2); a fire Bolt on the surfaced tip forces emerge within 0.2 s |
 | test_root_lurker | `test_snare_dodge_distance` | a foot moved 0.85 m during the 0.7 s windup is not snared; 0.6 m is snared (deterministic seed) |
-| test_root_lurker | `test_snare_releases` | levitation, Ward, jump at the burst, a Bolt on the vine, fire on the vine each free the shin within 0.3 s |
-| test_root_lurker | `test_neck_sever` | one medium earth Bolt on stalk_3 severs it (separate body falls, voxels from the crater are real chunks); one medium fire Bolt on stalk_0 does not sever but sets it burning; 2 s burning kills |
+| test_root_lurker | `test_snare_releases` | levitation, Ward, a struggle of 0.5 s, a Bolt on the vine, fire on the vine each free the shin within 0.3 s; a jump in the last 0.2 s of the windup dodges it |
+| test_root_lurker | `test_neck_sever` | one medium earth Bolt on stalk_3 severs it (separate body falls, voxels from the crater are real chunks); one medium fire Bolt on stalk_0 does not sever but sets it burning (about 35% of its cells, then it chokes) |
 | test_root_lurker | `test_lash_contact_push` | the lash's stalk colliders touch the wizard and give dv 1.0-2.5 m/s (stagger tier) and take voxels at the contact |
 | test_root_lurker | `test_burrs_lodge` | burrs hit, lodge, move with the forearm, add tremor 0.006 each (max 3), fall at 6 s, burn off on fire |
 | test_root_lurker | `test_uproot` | a telekinetic grip of 2.5 s full charge uproots (crater, root lock off), a 1 s grip does not |
@@ -319,3 +319,119 @@ Shots the renders must show (12 m duel camera unless named):
 - New attacks: thorn_cradle, thorn_lash (body contact), burr_volley (lodging solid burrs), erupt (hard).
 - Death by fire 2 s, by severing stalk_3/stalk_2, or by wear (cells under 35%); never only by puzzle.
 - Inner matter: heartwood core, sap channel (inner colours, not the bark continued).
+
+## 11. Revision 1: answers to the critique of 20 Dec
+
+The shared rules are in [ch1to4_shared.md](ch1to4_shared.md); this section applies them to this body and answers every
+finding (11.7). Where this section and sections 1-10 differ, this section wins.
+
+### 11.1 Knockback calibrated against real spell momentum (finding 1)
+
+Rooted, the anchor takes a fifth of every push: a small fire Bolt rocks it (a visible whip of the stalk), a medium Bolt of any school staggers it (the telegraph is lost), a medium water or earth Bolt bends it flat (knockdown), and nothing throws it while it is rooted. Uprooted (telekinesis, levitation, a floor portal) it is a log.
+
+Body M = 36.0 kg, take_k = 0.8. dv = soft_cap(take_k x push_mult x 2.0 x J x school_k / M) (shared 1).
+
+| Bolt | J (N s) | school_k | push_mult | dv (m/s) | tier |
+| --- | --- | --- | --- | --- | --- |
+| small fire bolt | 12.6 | 1.15 | 1.0 | 0.64 | rock |
+| medium fire bolt | 31.0 | 1.15 | 1.0 | 1.58 | stagger |
+| great fire bolt | 138.0 | 1.15 | 1.0 | 6.04 | knockdown |
+| small water bolt | 25.2 | 1.75 | 1.0 | 1.96 | stagger |
+| medium water bolt | 62.1 | 1.75 | 1.0 | 4.83 | knockdown |
+| great water bolt | 276.4 | 1.75 | 1.0 | 7.0 | knockdown |
+| small earth bolt | 35.3 | 1.45 | 1.0 | 2.27 | stagger |
+| medium earth bolt | 86.9 | 1.45 | 1.0 | 5.54 | knockdown |
+| great earth bolt | 386.4 | 1.45 | 1.0 | 7.0 | knockdown |
+| small air bolt | 10.1 | 2.5 | 1.0 | 1.12 | rock |
+| medium air bolt | 24.8 | 2.5 | 1.0 | 2.76 | stagger |
+| great air bolt | 110.4 | 2.5 | 1.0 | 7.0 | knockdown |
+| small ice bolt | 20.2 | 1.15 | 1.0 | 1.03 | rock |
+| medium ice bolt | 49.7 | 1.15 | 1.0 | 2.54 | stagger |
+| great ice bolt | 221.2 | 1.15 | 1.0 | 7.0 | knockdown |
+
+### 11.2 Every hit reads (Guy, 20 Dec)
+
+Within 0.1 s: the tier's push, at least 6 cells lost at the point as real pieces, the matter flash, a hurt sound by
+tier and the school's state. The smallest flinch that must read from 12 m: 0.05 m or 0.14 rad of the struck part.
+
+| tier | what the player sees |
+| --- | --- |
+| rock | the struck segment bends away 0.35 rad per m/s (a small fire Bolt: 0.22 rad, 13 degrees) and the segments above whip after it; bark chips and green sap at the wound; 1 leaf sheds |
+| stagger | bent back by the push, it springs back with two overshoots (0.6 s); the telegraph is lost; 2 leaves shed |
+| knockdown | the stalk is bent flat to the floor in the push direction for 1.0 s (kp x0.2), the talon scrapes the floor, it rises base first; 4 leaves |
+| fly | never while rooted; uprooted it is thrown like a log |
+
+### 11.3 Its blows on a wizard, from momentum (finding 13)
+
+| attack | class | blow (moving mass x speed x share, or force x time) | J (N s) | dv on 59.3 kg (m/s) | tier |
+| --- | --- | --- | --- | --- | --- |
+| ankle_snare | area | 150.0 N for 0.3 s: the vine's jerk on the shin (then it reels at 1.5 m/s at most) | 45.0 | 1.52 | stagger |
+| thorn_cradle | melee | 550.0 N for 0.2 s: the anchored fan heaves him away: a held push, the floor gives the reaction | 110.0 | 3.71 | knockdown |
+| thorn_lash | melee | 6.0 kg x 5.5 m/s x 1.0: the upper stalk and talon (stalk_2 upper half, stalk_3, talon) at the tip speed of the whip | 33.0 | 1.11 | stagger |
+| thorn_lash (snared) | melee | 6.0 kg x 5.5 m/s x 0.25: on a snared wizard it pulls the blow | 8.25 | 0.28 | rock |
+| burr_volley | ranged | 0.02 kg x 14.0 m/s x 1.0: one burr; it lodges | 0.28 | 0.01 | rock |
+| erupt | area | 400.0 N for 0.2 s: the anchored stalk heaves up through him | 80.0 | 2.7 | knockdown |
+
+
+
+### 11.4 Off-camera rule, disruption budget and the four VFX beats (findings 2, 3, 19)
+
+| attack | from outside the frozen drawing camera | disrupts |
+| --- | --- | --- |
+| ankle_snare | allowed: tell at the victim: the 0.4 m ring of floor pieces heaves round his own foot (his feet are on his screen) and the ridge enters his view; audio: a directional rising scrape under the floor from the stalk's side; telegraph +0.2 s | pull (the drag on the body (one pull at a time)); tremor 0.015 (while it pulls) |
+| thorn_cradle | allowed: tell at the victim: the four root-claws rise round his own legs (on his screen) and glow green; audio: a directional wet creak; telegraph +0.2 s | cancel (the fling is a knockdown) |
+| thorn_lash | allowed: tell at the victim: leaves shaken loose by the coil fall round him and the coiling stalk's shadow sweeps over him; audio: a directional tight creak rising from its side; telegraph +0.2 s | cancel (the stagger cancels a stroke (not on a snared wizard: a rock)) |
+| burr_volley | in view only: the AI starts it only from inside the target's view while he draws | tremor 0.006 (each burr lodged in the wand hand or forearm 0.006, max 3 counted) |
+| erupt | allowed: tell at the victim: the 0.8 m ring under his own feet heaves and jets dust (on his screen); audio: a directional deep rumble under him; telegraph +0.2 s | cancel (knockdown) |
+
+| attack | anticipation | release | impact | dissipation | greyscale / colour-blind / 12 m |
+| --- | --- | --- | --- | --- | --- |
+| ankle_snare | 0-0.7 s: the talon stabs the floor 1.1 m in front of its base (dust, a crack star); a ridge of lifting floor pieces races to his foot; a 0.4 m ring of floor pieces heaves round that foot for the last 0.2 s, green sap light in the cracks | 0.7 s: the vine bursts up through the ring and wraps the shin in three turns | 0.7-0.8 s: thorns bite: robe hem slit, 2-3 skin voxels, a jerk of the leg; soil spray | 0.8-3.2 s: the vine creaks taut and reels; on release it withers brown in 0.3 s and the floor settles as a cracked decal (no new pieces) | the heaving ring is darker (lifted shadow) and lighter (dust) than the floor: value both ways / the green sap glints are extra; the ring reads by motion / the 0.8 m ring at his feet is on his own screen; 12 m: a 4 px moving ridge plus dust |
+| thorn_cradle | 0-0.5 s: four root-claws rise out of the floor round his own legs, green sap light running up their inner faces | 0.5 s: the claws snap shut round the leg | 0.5-2.0 s: thorn bites (robe torn, skin voxels), sap and dust; at 2.0 s the heave: a burst of soil and leaves | 2.0-3.0 s: the claws sink back, a crater ring of cracked floor stays (gameplay pieces: the emerge crater only) | claws are darker than the floor and rise round his feet / shape: a closing ring of four claws / on his own screen at his feet; 12 m: the 0.8 m claw ring |
+| thorn_lash | 0-0.5 s: the stalk coils back like a spring and leans its base toward him, thorns bristle, the talon glints amber; leaves shaken loose fall round the target | 0.5 s: the whip: a smear of bark and leaves along a 100 degree arc | 0.55 s: a woody thwack: robe dented, a few voxels, leaf shreds and bark chips burst at the contact | 0.55-1.15 s: overshoot and settle; leaves drift down | the coiled stalk silhouette changes shape completely / shape and motion / a 2 m stalk folding to 1.3 m |
+| burr_volley | 0-0.6 s: it leans back, the seed pod swells 20% and splits glow green, the talon points at him: an aim line | 0.6 s: three dry pops, three burrs in a 12 degree fan with short dust trails | 0.9 s: burrs catch in the robe with a fibre puff; one in the skin draws a bead of blood | 0.9-6.9 s: lodged burrs ride the cloth, then drop | the swollen pod is a new silhouette bump / pod and talon point: shape / pod 6 px growing to 7 px; the talon line |
+| erupt | 0-0.8 s: the ridge stops under him; a 0.8 m ring of floor heaves and cracks, dust jets from the seams | 0.8 s: the stalk bursts up through the ring | 0.8-1.05 s: he is thrown up and back, flagstone pieces and soil fly | 1.05-2 s: a crater ring stays; dust settles | value both ways (lifted shadow, dust) / motion / the 1.6 m ring under his feet (on his own screen) |
+
+### 11.5 Changes
+
+- **Calibration (finding 1):** take_k 0.8 (the anchor takes the rest), tier_dv [1.2, 3.0, never] rooted. A small Bolt
+  rocks it, a medium one staggers it, it is never thrown while rooted.
+- **Fire (finding 12):** no more "2 s of burning kills". Fire burns by a front that eats cells and chokes on living sap after
+  2 s: a small fire Bolt takes about 25%, a medium 35%, a great 60%; death is by wear (under 35% cells). It puts the fire out by
+  submerging (0.8 s) and water puts it out (and feeds it). A chapter-1 Bolt hurts it badly and never ends it, so the neck and
+  telekinesis lessons stay.
+- **Lock-down (finding 10):** 3 s snare immunity after any release; a glyph-free escape (struggle: pull away from the vine for
+  0.5 s); a lash on a snared wizard is only a rock; at most one lurker damages a snared wizard. The jump is defined: it dodges
+  only in the last 0.2 s of the windup; once snared it does not free (levitation does, from chapter 4).
+- **Drag (finding 13):** the vine reels at 1.5 m/s at most (not 5 m/s2 for 2 s); its jerk is 45 N s (a stagger); active 2.5 s.
+- **Rig (finding 11):** the cradle is done by four hinged root-claws on the fan (claw_0..3, 0.8 kg each, -0.2..+1.4 rad), not
+  by the stalk's +-0.5 rad joints; the lash range is 1.8 m with a lunge-lean of the base (pose lash_lean); snare_stab is keyed
+  within the joint limits and stabs the floor 1.1 m in front of the base.
+- **Off-camera (finding 2):** on hard it can emerge behind; then the lash sheds leaves round him and creaks from its side, and
+  its telegraph grows by 0.2 s; the snare and the cradle tell at his own feet (on his screen); the volley starts only in view.
+- **Burrowing (finding 21):** crack decals only, no new floor pieces, except the emerge and erupt craters.
+- **Trial (finding 4):** chapter 2 teaches water, air and Wall: the lesson no longer says "levitation frees". The in-game
+  line that says so is replaced at build in all 16 languages.
+- **Accent (finding 16):** green tonic sap `#9fd36a` (talon amber stays), off the group's gold.
+- **Tiers (LOW):** erupt is hard only (in waves and deathmatch on hard), as the tier table says; trials differ from easy.
+
+### 11.6 Where it appears (finding 3)
+
+The section 7 wave table is the revised one (the group's share of the arena cap, shared 5).
+
+### 11.7 Findings answered
+
+| finding | answer |
+| --- | --- |
+| 1 light bodies | rooted take_k 0.8, tier_dv [1.2, 3, never]; uprooted [0.8, 2, 4]; 11.1 |
+| 2 frozen camera | lash from behind: leaves + creak + 0.2 s; snare/cradle/erupt tell at his feet; volley in view only; pov shots |
+| 3 waves and disruptions | w6 hard 2, w7 hard 2; the drag is a pull (one at a time), the tremor counted in the budget |
+| 4 trial schools | chapter 2 lesson: floor, struggle, Wall, earth Bolt, fire; no levitation |
+| 10 lock-down | 3 s immunity, struggle escape, lash on snared = rock, one damager, jump defined |
+| 11 rig | root-claws, lash 1.8 m with lean, snare_stab within limits |
+| 12 fire | burn-front share 25 / 35 / 60%, choke 2 s, submerge or water puts it out |
+| 13 push tiers | lash 33 N s stagger; burrs 0.28 rock; cradle fling 110 N s knockdown; erupt 80 N s knockdown; snare jerk 45 N s stagger |
+| 16 sameness | green sap accent; it burrows (no hops) |
+| 19 VFX | four beats per attack (11.4) |
+| 21 buildability | burrow decals only, craters only at emerge and erupt |
+| LOW | erupt hard only everywhere; trials differ from easy; the new trial line needs its 16 translations at build |
