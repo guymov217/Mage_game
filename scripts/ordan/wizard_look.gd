@@ -55,6 +55,16 @@ static func identity(id: String) -> Dictionary:
 	return (data().get("identities", {}) as Dictionary).get(id, {})
 
 
+## The fine model replaces a coarse mesh, but its owner still needs the
+## visibility flag (SwingTrail reads it on the wand). Hide first so Forward+
+## removes light pairs under the old layer mask before it becomes zero.
+static func mask_coarse_mesh(mesh: VisualInstance3D) -> void:
+	var drawn := mesh.visible
+	mesh.hide()
+	mesh.layers = 0
+	mesh.visible = drawn
+
+
 static func hex(h: String) -> Color:
 	return Color.html(h)
 

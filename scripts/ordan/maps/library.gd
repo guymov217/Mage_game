@@ -113,6 +113,10 @@ func build(headless_: bool) -> void:
 		_sconce_riders()
 		_atmosphere()
 		_map_layer(self)
+	# The keys illuminate layer 1 only. Attach them after the scenery
+	# leaves that layer, so Forward+ never pairs a key with the hall.
+	for key: OmniLight3D in _keys:
+		add_child(key)
 	cam = Camera3D.new()
 	cam.name = "Overview"
 	cam.fov = 60.0
@@ -208,7 +212,6 @@ func _key_lights() -> void:
 		k.shadow_enabled = false
 		k.light_specular = 0.15
 		k.position = Vector3(sx * (half - Tuning.f("lib.key_ahead_m")), Tuning.f("lib.key_y_m"), 0.0)
-		add_child(k)
 		lights.append(k)
 		_keys.append(k)
 

@@ -861,3 +861,56 @@ func test_medium_bolts_never_knock_down() -> void:
 		t.eq(int(_last(c, g).tier), Knockback.STAGGER, "a medium %s bolt in a jump: a stagger (further, not a tier higher)" % sc[0])
 		await _gone(g)
 	_done(c)
+
+
+## Nominal 62-degree caster view at the two spawns, including the full
+## 3.4 m camera arm. The rendered 60 Hz check lives in rock_distance.
+func test_rock_roll_moves_the_drawing_only_then_releases_it() -> void:
+	var c := _court()
+	var f := await _wiz(c, OPEN)
+	_bolt(c, f, f.torso, 12.6, "fire")
+	await _steps(7)
+	t.check(f.rock_roll.length() > 0.0, "a light hit rolls his shoulders")
+	f._seat_drawing(false)
+	var before := f.head.global_transform
+	var settled := before.origin + f.head.draw_shift
+	var foot: VoxelPart = f._legs.L[1]
+	var shin := foot.draw_turn
+	var torso_v := f.torso.linear_velocity
+	f._draw_rock()
+	var shown := f.head.draw_turn * before.origin + f.head.draw_shift
+	var offset := Vector2(shown.x - settled.x, shown.y - settled.y)
+	var metres := Tuning.f("duel.spawn_distance_m") + Tuning.f("camera.distance_m")
+	var px := 270.0 * offset.length() / (metres * tan(deg_to_rad(Tuning.f("camera.fov_deg") * 0.5)))
+	t.check(px >= 15.0, "head moves at least 15 px at 12 m, measured %.2f" % px)
+	t.check(f.head.global_transform == before and f.torso.linear_velocity == torso_v, "colliders and impulses stay put")
+	t.check(foot.draw_turn == shin, "the shin stays beneath the robe")
+	t.check(f.head.draw_turn == f.torso.draw_turn, "one roll for the connected head and trunk")
+	await _steps(25)
+	f._seat_drawing(false)
+	f._draw_rock()
+	t.check(f.head.draw_turn == Transform3D.IDENTITY and f.state == "stand", "back in the simulated pose")
+	_done(c)
+
+
+func test_rock_respects_ward_and_disconnected_limbs() -> void:
+	var c := _court()
+	var f := await _wiz(c, OPEN)
+	Knockback.ward_check = func(_f: Fighter, _dir: Vector3) -> bool: return true
+	_bolt(c, f, f.torso, 12.6, "fire")
+	await _steps(7)
+	t.check(f.rock_roll == Vector3.ZERO, "the Ward takes the snap")
+	Knockback.ward_check = Callable()
+	await _steps(80)
+	_bolt(c, f, f.torso, 12.6, "fire")
+	await _steps(7)
+	var fore: VoxelPart = f.arm.L.fore
+	f._seat_drawing(false)
+	var saved := fore.severed
+	fore.severed = true
+	f._draw_rock()
+	fore.severed = saved
+	t.check(fore.draw_turn == Transform3D.IDENTITY and f.head.draw_turn != Transform3D.IDENTITY, "a severed forearm does not follow")
+	f.reel(Vector3.ZERO, 0.0)
+	t.check(f.rock_roll == Vector3.ZERO, "a new reaction releases the previous one")
+	_done(c)

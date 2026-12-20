@@ -460,6 +460,27 @@ func test_bursts_and_bolts_of_matter_strike_with_their_pieces() -> void:
 
 
 
+## A shin has just moved over stationary rubble. Four consecutive piece IDs
+## cover every phase of the old staggered check, regardless of the tick.
+func test_resting_rubble_clears_a_shin_on_the_first_step() -> void:
+	var c := _court()
+	var f := await _wiz(c, OPEN)
+	var sp := c.solid
+	var wt := _watcher(sp)
+	var shin: VoxelPart = f.by_name.shinR
+	var nudged := int(sp.stats.rest_nudged)
+	for i in 4:
+		var p := _fire(sp, shin, "stone_pebble", 0.0, AHEAD, CAST0 + i, 0.0)
+		p.pos += shin.global_basis.y * (float(i) - 1.5) * 0.04
+		p.prev = p.pos
+		p.hits = 1
+		p.state = SolidPieces.REST
+	await _steps(1)
+	t.eq(int(sp.stats.rest_nudged) - nudged, 4, "every pebble met the shin on the first step")
+	t.eq(wt.inside, 0, "no resting pebble inside the shin (%s)" % [wt.notes])
+	_done(c)
+
+
 ## A body that moves into matter meets it (verifier's repro): shards and pebbles hang behind him and rubble lies on the
 ## floor where he falls; he is knocked down backwards through the hanging pieces and onto the rubble. Not one piece is
 ## ever inside him: the hanging ones strike him as he comes (once each), the rubble is put out from under him.

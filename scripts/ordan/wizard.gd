@@ -311,7 +311,7 @@ func _update_wand() -> void:
 		_wand_draw.visible = false
 		return
 	if _wand.vis != null and _wand.vis.layers != 0:
-		_wand.vis.layers = 0   # (its voxels stay its body and its swing trail's; only the round wand is seen)
+		WizardLook.mask_coarse_mesh(_wand.vis)
 	var run := wand_run(_wand)
 	if run != _wand_len:
 		_wand_len = run
@@ -370,6 +370,10 @@ func _update_glow() -> void:
 	_tip_orb.visible = has_wand
 	if has_wand:
 		var p := tip()
+		# A spell originates at the physical tip. The crystal belongs on
+		# the seated wand, including the shoulder roll during a light hit.
+		if _wand_draw != null and _wand_draw.visible and held_wand() == _wand:
+			p = _wand_draw.global_transform * _wand.to_local(p)
 		_tip_light.global_position = p
 		_tip_orb.global_position = p
 

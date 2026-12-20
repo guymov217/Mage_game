@@ -414,8 +414,8 @@
    "impl": true
   },
   "loose.rest_check_steps": {
-   "value": 4,
-   "doc": "החלטות על פיזיקה והרס: חומר של קסם הוא מוצק (rubble at rest near a wizard asks every this many physics steps whether his body overlaps it (he stepped, fell or landed on it); if so it is put out of him and falls again)",
+   "value": 1,
+   "doc": "החלטות על פיזיקה והרס: חומר של קסם הוא מוצק (check nearby resting rubble every physics step so a moving limb cannot enter it between checks. Distant pieces skip the shape query via loose.rest_check_m)",
    "impl": true
   },
   "loose.rest_check_m": {

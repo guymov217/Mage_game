@@ -641,7 +641,10 @@ func test_same_blows_same_cuts() -> void:
 	# physics' own order stood him a millimetre apart, and the first scene of a process runs cold (caches the later
 	# ones find full): run alone, on main before this branch too, the first blow took 70 voxels and 71 by turns.)
 	for k in 3:
-		get_tree().root.world_3d = World3D.new()   # (each courtyard in a physics world of its own, as tests/runner.gd gives each test)
+		# Each courtyard gets a fresh world. Keep the old scenario alive through the swap.
+		var previous_world := get_tree().root.world_3d
+		get_tree().root.world_3d = World3D.new()
+		previous_world = null
 		var c := await _open(41)
 		var f := (c.wizards[1] as Wizard).f
 		var cases := [_setup(f, "upper", "R", "obl30"), _setup(f, "head", "", "across")]

@@ -270,7 +270,10 @@ func test_dressing_breakables_break_in_one_strong_hit_and_rest() -> void:
 ## with and without the dressing.
 func _stage1(dressed: bool) -> String:
 	# (In a physics world of its own, as the runner gives each test: the bodies' order in a shared world would differ.)
+	# Keep the old scenario alive until the viewport detaches it, as in runner.gd.
+	var previous_world := get_tree().root.world_3d
 	get_tree().root.world_3d = World3D.new()
+	previous_world = null
 	seed(5)
 	var c := _court(true, dressed)
 	c.spawn_duelists()

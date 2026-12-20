@@ -273,7 +273,7 @@ func test_an_arrow_in_the_skin_of_his_shoulder_strikes_him() -> void:
 	var f := _man(m)
 	await _steps(30)
 	var torso: VoxelPart = f.torso
-	var items := Items.new()
+	var items := m.items
 	var seen := {}
 	var arm_hits := 0
 	for cs: CollisionShape3D in torso.skin_shapes:
@@ -339,7 +339,7 @@ func test_an_arrows_questions_of_a_part_are_what_the_distance_to_the_box_and_the
 	await _steps(30)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 77
-	var items := Items.new()
+	var items := m.items
 	var bad := []
 	var asked := 0
 	var yes := 0

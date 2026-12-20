@@ -322,6 +322,7 @@ var reel_v := Vector3.ZERO       # (ORDAN, Knockback's stagger) the way and spee
 var reel_t := 0.0
 var reel_s := 0.0
 var reel_turn := 0.0             # (and how far it turns his trunk, rad, given and taken back over reel_t: a hit on the shoulder)
+var rock_roll := Vector3.ZERO    # visual roll in radians about the push, only for a standing wizard
 var reel_tilt := Vector3.ZERO    # (and how far it leans his trunk back, world axis x rad, given in a fifth of reel_tilt_s and taken back)
 var reel_tilt_t := 0.0
 var reel_tilt_s := 0.0
@@ -5490,11 +5491,57 @@ func _process_frame(_dt: float) -> void:
 		if p._dangle_due:
 			p.start_due()
 	_seat_drawing(true, _dt)
+	_draw_rock()
 	_draw_joint_caps()
 	_bend_drawing()
 	_foot_drawing()
 	_sway_hair(_dt)
 	_clip_arm_armor()
+
+## A light hit along the sightline has almost no screen travel. The hips
+## are the hinge. Keep the attached upper body, both grips and clothing
+## together and hand the reaction back to the simulated lean as it peaks.
+## This runs only after seating the drawing. No collider or aim ray moves.
+func _draw_rock() -> void:
+	if rock_roll == Vector3.ZERO or reel_tilt_t <= 0.0 or state != "stand" or not alive:
+		return
+	if torso.severed or head.severed or head.missing or head.hanging:
+		return
+	var age := reel_tilt_s - reel_tilt_t
+	var peak := reel_tilt_s * reel_tilt_rise
+	var duration := peak + Tuning.f("knockback.rock_draw_return_s")
+	if age >= duration:
+		return
+	var amount := _env(duration - age, duration, peak / duration)
+	var roll := Basis(rock_roll.normalized(), rock_roll.length() * amount)
+	var hip_l: VoxelPart = _legs.L[0]
+	var hip_r: VoxelPart = _legs.R[0]
+	var pivot := torso.get_global_transform_interpolated() * ((hip_l.pa + hip_r.pa) * 0.5)
+	var bend := Transform3D(roll, pivot - roll * pivot)
+	for p: VoxelPart in parts:
+		if p == torso or _rock_attached(p, hip_l, hip_r):
+			_rock_turn(p, bend)
+	for side in ["L", "R"]:
+		var weapon: Weapon = weapons[side]
+		if weapon == null or not _rock_attached(arm[side].fore, hip_l, hip_r):
+			continue
+		for piece in weapon.bodies():
+			if piece is Weapon:
+				_rock_turn(piece, bend)
+
+
+func _rock_attached(p: VoxelPart, left: VoxelPart, right: VoxelPart) -> bool:
+	while p != torso:
+		if p == null or p == left or p == right or p.severed or p.hanging or p.missing or p.joint == null:
+			return false
+		p = p.parent_part
+	return true
+
+
+static func _rock_turn(p: Variant, bend: Transform3D) -> void:
+	p.draw_turn = bend * p.draw_turn
+	p.draw_shift = bend.basis * p.draw_shift
+
 
 ## An arm's armour does not show through his chest's: a plate of it that has gone inside the
 ## chest (at the shoulder, an arm swung across him) is not drawn while it is there, when he
@@ -9470,6 +9517,7 @@ func daze(t: float) -> void:
 ## `tilt` (world axis x rad): how far it leans his trunk back, reached in `rise` of `tilt_time` and taken back by its end.
 ## `turn_time` (> 0): the turn's own time, most of it within its first `turn_rise` s (else over `t`).
 func reel(v: Vector3, t: float, turn := 0.0, tilt := Vector3.ZERO, tilt_time := 0.0, rise := 0.2, turn_time := -1.0, turn_rise := 0.15) -> void:
+	rock_roll = Vector3.ZERO
 	reel_v = Vector3(v.x, 0.0, v.z)
 	reel_t = t
 	reel_s = t

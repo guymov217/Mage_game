@@ -502,6 +502,9 @@ static func _push(k: Knockback, f: Fighter, P: float, way: Vector3, centre: Vect
 			# A rock: a snap of his upper body, his feet planted: the lean peaks within a tenth of tilt_s (tilt_rise) and
 			# comes back; his hips go with it a moment.
 			f.reel(vh, Tuning.f("knockback.rock_reel_s"), turn, tilt, Tuning.f("knockback.tilt_s"), Tuning.f("knockback.tilt_rise"), turn_s)
+			if not warded and not airborne and f.get_parent() is Wizard and vh.length_squared() > 0.0:
+				var strength := minf(1.0, vh.length() / Tuning.f("knockback.rock_draw_full_mps"))
+				f.rock_roll = vh.normalized() * side * strength * deg_to_rad(Tuning.f("knockback.rock_draw_deg"))
 			_hold_hat(f)
 		else:
 			# His feet go with the push for reel_s: he steps back on his own legs (Fighter.reel), the planted feet let off; his

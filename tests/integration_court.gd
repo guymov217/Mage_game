@@ -142,6 +142,12 @@ func _run() -> void:
 	print("CUT out frame %d (after)" % Engine.get_process_frames())
 	print("MEASURE_COURT all %s" % JSON.stringify(rows))
 	print("DONE integration_court")
+	# Release the room after the last cut. MovieWriter needs a mixer tick
+	# after the courtyard's sound players leave the tree.
+	set_process(false)
+	court.queue_free()
+	await get_tree().process_frame
+	await get_tree().process_frame
 	get_tree().quit()
 
 

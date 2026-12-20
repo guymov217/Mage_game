@@ -50,7 +50,7 @@ static func put_on(w: Node, identity: String, felt: Color, band: Color) -> Wizar
 			h.ad = a
 			# (Its coarse tiles are never drawn: the hat is these fine cells.)
 			if a.get("node") != null and is_instance_valid(a.node):
-				(a.node as VisualInstance3D).layers = 0
+				WizardLook.mask_coarse_mesh(a.node as VisualInstance3D)
 	return h
 
 
@@ -166,6 +166,10 @@ func fly() -> void:
 	if mi == null or not is_instance_valid(mi):
 		return
 	var at := mi.global_transform
+	# Discard only a transient shoulder roll when converting the hat to
+	# a rigid body. Leave ordinary impacts and headless physics unchanged.
+	if is_instance_valid(head) and f.rock_roll != Vector3.ZERO and f.reel_tilt_t > 0.0 and DisplayServer.get_name() != "headless":
+		at = head.global_transform
 	body_ = RigidBody3D.new()
 	body_.name = "FlyingHat"
 	body_.mass = Tuning.f("wizard.hat_mass_kg")

@@ -460,7 +460,7 @@ func _creature_casts(id: String) -> void:
 	var a: Creature = _d.active.front() if not _d.active.is_empty() else null
 	if a == null:
 		print("MEASURE_INTEG creature {\"error\": \"no creature\"}")
-		get_tree().quit(1)
+		await _close_trial(1)
 		return
 	var lost0 := a.lost_fraction()
 	print("CUT in frame %d (creature)" % Engine.get_process_frames())
@@ -491,8 +491,18 @@ func _creature_casts(id: String) -> void:
 		await _steps(int(PHYS_HZ * 1.6))
 	print("CUT out frame %d (creature)" % Engine.get_process_frames())
 	print("DONE integration_show creature")
+	await _close_trial(0)
+
+
+func _close_trial(status: int) -> void:
 	Physique.forced = ""
-	get_tree().quit(0)
+	# The night bed loops until the room exits. Let the audio mixer
+	# release its playback before MovieWriter shuts down.
+	set_process(false)
+	_d.yard.queue_free()
+	await get_tree().process_frame
+	await get_tree().process_frame
+	get_tree().quit(status)
 
 
 func _creature_draw(glyph: String, ending: String, aim: Vector3) -> void:

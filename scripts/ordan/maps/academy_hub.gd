@@ -723,6 +723,30 @@ var mirror_spot: HubSpot
 var robing_dais: Breakable
 
 
+## Godot 4.7.2's rendering device leaks the six reflection atlas views
+## and their colour buffer on shutdown (godotengine/godot#122498). Use
+## the same room baked once by tools/bake_robing_mirror.gd on that build.
+## The glass still reflects the room as the viewing angle changes.
+func _mirror_glass() -> Material:
+	var tint := Color(0.55, 0.57, 0.6)
+	var roughness := Tuning.f("robing.mirror_roughness")
+	var uses_rd := RenderingServer.get_current_rendering_method() in ["forward_plus", "mobile"]
+	if Engine.get_version_info().hex == 0x040702 and uses_rd and not probe_skip.has("mirror"):
+		var room := load("res://art/shaders/robing_room.res") as Cubemap
+		if room != null:
+			var baked := ShaderMaterial.new()
+			baked.shader = load("res://art/shaders/robing_mirror.gdshader") as Shader
+			baked.set_shader_parameter("room", room)
+			baked.set_shader_parameter("tint", tint)
+			baked.set_shader_parameter("glass_roughness", roughness)
+			return baked
+	var glass := StandardMaterial3D.new()
+	glass.albedo_color = tint
+	glass.metallic = 1.0
+	glass.roughness = roughness
+	return glass
+
+
 func _robing_room() -> void:
 	var before := kit.placed.size()
 	var xa := ROBING_X.x + 1.5
@@ -738,7 +762,8 @@ func _robing_room() -> void:
 	var cy := (ROBING_Y.x + ROBING_Y.y) * 0.5
 	var roof := HubKit.hull([Vector3(-3.0, 0, -half), Vector3(3.0, 0, -half), Vector3(-3.0, 0, half), Vector3(3.0, 0, half), Vector3(-3.0, rise, 0), Vector3(3.0, rise, 0)])
 	kit.piece("hub_robing_roof", "stone", HubKit.at(cx, cy, 5.0), 0.0, roof, Vector3.ZERO, Callable(), Vector3(NAN, 0, 0), 2.0)
-	# The mirror: its glass drawn over its cells (a dim reflection: a probe updated once, never a second camera).
+	# All three panes and their replacements on repair share the same glass.
+	var glass := _mirror_glass() if visuals else null
 	var mirror_dress := func(b: Breakable) -> void:
 		if not visuals:
 			return
@@ -746,11 +771,7 @@ func _robing_room() -> void:
 			var mi := MeshInstance3D.new()
 			var q := QuadMesh.new()
 			q.size = Vector2(float(leaf[2]), float(leaf[3]))
-			var m := StandardMaterial3D.new()
-			m.albedo_color = Color(0.55, 0.57, 0.6)
-			m.metallic = 1.0
-			m.roughness = Tuning.f("robing.mirror_roughness")
-			q.material = m
+			q.material = glass
 			mi.mesh = q
 			mi.position = Vector3(float(leaf[0]), 0.2 + float(leaf[3]) * 0.5, 0.025)
 			mi.rotation = Vector3(0, deg_to_rad(float(leaf[1])), 0)
@@ -780,6 +801,7 @@ func _robing_room() -> void:
 		# The fitting light: a warm lamp high by the door that lights the dais from the front (the robe's own colour
 		# reads in the mirror and the maker's view, not the moon's blue ambient), unshadowed.
 		_lamp(self, HubKit.at(ROBING_X.x + 1.2, ROBING_DAIS.y, 2.9), Color(1.0, 0.82, 0.62), Tuning.f("robing.front_lamp_energy"), 5.0)
+	if glass is StandardMaterial3D and not probe_skip.has("mirror"):
 		var probe := ReflectionProbe.new()
 		probe.name = "RobingProbe"
 		probe.update_mode = ReflectionProbe.UPDATE_ONCE

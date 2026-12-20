@@ -84,7 +84,10 @@ func _steps(n: int) -> void:
 
 func _open(sd: int) -> Courtyard:
 	seed(sd)
+	# Keep the old scenario alive until the viewport detaches it, as in runner.gd.
+	var previous_world := get_tree().root.world_3d
 	get_tree().root.world_3d = World3D.new()
+	previous_world = null
 	var c := Courtyard.open(self, true)
 	await _steps(60)
 	for w: Wizard in c.wizards:

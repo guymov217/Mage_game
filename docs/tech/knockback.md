@@ -761,11 +761,25 @@ was added lately) lives on the host.
 Unchanged from 9.6, with one difference: the school's push is no longer a HitEvent field. The host decides the push. A
 guest needs only `NetMsg.KNOCK` (8.5) and the grip's start. `knock_push` is host-side meta and never goes over the wire.
 
-### 10.6 Open
+### 10.6 Light hit at duel range and remaining checks
 
-- **The rock does not reach 15 px within 0.1 s at 12 m from the caster's camera.** His head moves at least 0.08 m in
-  0.1 s and peaks at about 0.25 m at 0.3 s. More than that, from physics alone, tipped a stagger over in the sweeps. It
-  needs a presentation layer (a pose on top of the ragdoll), which the film does not have.
+Run `godot --path . --resolution 1600x900 --fixed-fps 60 --write-movie rock.avi -- --probe rock_distance`.
+The caster and target stood 12.006 m apart in the court. The actual lens was 12.715 m from the head at 62 degrees.
+The probe puts a controlled 12.6 N s fire hit through the film's hit queue. It projects the head mesh and its pre-hit
+position through the same camera each frame to remove camera kick. Distances refer to a 960 x 540 image.
+
+| Capture | Peak in first 100 ms | At 200 ms | Final state |
+| --- | ---: | ---: | --- |
+| Physics alone | 0.21 px | — | standing |
+| Hip roll on top of the simulated lean | 19.57 px at 50 ms | 0.53 px | standing |
+
+The target is 15 px within 100 ms. The standing, unprotected wizard rolls the attached upper body, clothing and
+grips around his hips. The angle scales with the horizontal push and the drawing settles by 205 ms. A ward, an
+airborne hit or a stronger reaction skips or releases that pose. Feet, collision shapes, momentum and spell origin
+stay with the simulation. Check rapid follow-up aim in human play as the head may briefly look offset from its collider.
+
+Open items from the earlier film:
+
 - **The mid-flight hip flex is still small** (about 23-33 degrees; the peak comes at landing). The plank is broken, not
   gone.
 - **Wrecksmith's own rise can stall after a great throw.** In one test order he stood bent over (trunk tilt 1.0-1.6 rad)
