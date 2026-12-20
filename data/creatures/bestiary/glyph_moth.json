@@ -61,8 +61,8 @@
    "ruff": "#bfae98",
    "abdomen": "#7c6a70",
    "eyes": "#3a2a20",
-   "eyespot": "#ddcc99",
-   "fed_glow": "#ffddcc"
+   "eyespot": "#c7db70",
+   "fed_glow": "#bade6f"
   },
   "palette_roles": {
    "wing": "dusty mauve wing scale",
@@ -71,8 +71,8 @@
    "ruff": "the furred ruff",
    "abdomen": "the segmented abdomen",
    "eyes": "the moth's own eyes",
-   "eyespot": "gilt glyph-fragment eyespots (accent)",
-   "fed_glow": "the abdomen's glow after it bit a line (accent)"
+   "eyespot": "gilt-lime glyph-fragment eyespots (accent); recoloured from #ddcc99, which sat 9.7 from time (critique C3)",
+   "fed_glow": "the abdomen's lime glow after it bit a line (accent; was #ffddcc, 12 from the Ward, critique M6)"
   },
   "matter_keys": [
    "wing",
@@ -102,14 +102,38 @@
    "impl": true
   },
   "reserved_de_min": {
-   "value": 9.5,
-   "doc": "הבסטיארי הקסום: עש סמלים (docs/bestiary/glyph_moth.md 1)",
+   "value": 10.0,
+   "doc": "הבסטיארי הקסום: עש סמלים (docs/bestiary/glyph_moth.md 1) (one bestiary rule (critique C3): accents CIEDE2000 >= 10 from every school colour and the Ward)",
+   "impl": true
+  },
+  "reserved_min_de76": {
+   "value": 10.0,
+   "doc": "הבסטיארי הקסום: עש סמלים (docs/bestiary/glyph_moth.md 1) (the chapter 1-4 rule: every colour CIE76 >= 10 from schools and the Ward)",
+   "impl": true
+  },
+  "ward_de_min": {
+   "value": 15.0,
+   "doc": "הבסטיארי הקסום: עש סמלים (docs/bestiary/glyph_moth.md 1) (critique M6: accents >= 15 CIEDE2000 from the Ward)",
    "impl": true
   },
   "matter_de_min": {
    "value": 6.0,
    "doc": "הבסטיארי הקסום: עש סמלים (docs/bestiary/glyph_moth.md 1) (CIEDE2000: matter never reads as a school colour or the Ward)",
    "impl": true
+  },
+  "accent_family": "gilt lime (eaten wand light); no other creature in the bestiary uses it",
+  "tell_read": {
+   "text": "critique H4: the bite's tell is read from 12 m by the pose with the wings opened flat (span 0.365 m = 17.7 px) and the eyespots flaring into a 0.22 m glow pair (10.7 px), with the line under it glowing brighter; never by the edge-on V (5-11 px)",
+   "flare_m": {
+    "value": 0.22,
+    "doc": "הבסטיארי הקסום: עש סמלים (docs/bestiary/glyph_moth.md 1)",
+    "impl": true
+   },
+   "flare_px_12m": {
+    "value": 10.7,
+    "doc": "הבסטיארי הקסום: עש סמלים (docs/bestiary/glyph_moth.md 1)",
+    "impl": true
+   }
   }
  },
  "body": {
@@ -205,12 +229,12 @@
       "impl": true
      },
      "kp": {
-      "value": 84,
-      "doc": "הבסטיארי הקסום / יצורים (creature_rig: wing kp 84)",
-      "impl": false
+      "value": 6,
+      "doc": "הבסטיארי הקסום: עש סמלים (docs/bestiary/glyph_moth.md 2) (critique H4: the wing bodies only hold a glide pose for physics (hits, tears, lift area); the flap is a visual-only bone layer)",
+      "impl": true
      },
      "kd": {
-      "value": 2.0,
+      "value": 0.1,
       "doc": "הבסטיארי הקסום: עש סמלים (docs/bestiary/glyph_moth.md 2)",
       "impl": true
      }
@@ -234,12 +258,12 @@
       "impl": true
      },
      "kp": {
-      "value": 84,
-      "doc": "הבסטיארי הקסום / יצורים (creature_rig: wing kp 84)",
-      "impl": false
+      "value": 6,
+      "doc": "הבסטיארי הקסום: עש סמלים (docs/bestiary/glyph_moth.md 2) (critique H4: the wing bodies only hold a glide pose for physics (hits, tears, lift area); the flap is a visual-only bone layer)",
+      "impl": true
      },
      "kd": {
-      "value": 2.0,
+      "value": 0.1,
       "doc": "הבסטיארי הקסום: עש סמלים (docs/bestiary/glyph_moth.md 2)",
       "impl": true
      }
@@ -274,6 +298,19 @@
    "frozen": "it drops and shatters into frosted flakes",
    "blown into a wall": "a pale dust smudge (decal 20 s) and the body",
    "in the trials": "one gilt eyespot flies to the book"
+  },
+  "flight": {
+   "text": "lift is a force on the ruff (not the product of flapping PD bodies at 120 Hz): lift = weight x lift_k while it has two forewings; the visible wingbeat is a visual-only bone layer on the wing meshes, keyed on twos",
+   "lift_k": {
+    "value": 1.0,
+    "doc": "הבסטיארי הקסום: עש סמלים (docs/bestiary/glyph_moth.md 2)",
+    "impl": true
+   },
+   "visual_flap_hz": {
+    "value": 3.75,
+    "doc": "הבסטיארי הקסום: עש סמלים (docs/bestiary/glyph_moth.md 3) (four poses held two frames each at 30 fps: 15 poses/s = 3.75 flaps/s, the same number in the doc and the data)",
+    "impl": true
+   }
   }
  },
  "locomotion": {
@@ -284,11 +321,24 @@
     "impl": false
    },
    "cycle_s": {
-    "value": 0.167,
-    "doc": "הבסטיארי הקסום: עש סמלים (docs/bestiary/glyph_moth.md 3) (6 Hz wingbeat, 4 stepped keys: crisp at 30 fps)",
+    "value": 0.267,
+    "doc": "הבסטיארי הקסום: עש סמלים (docs/bestiary/glyph_moth.md 3) (critique H4: one frequency: a visible flap is 4 poses on twos at 30 fps (0.267 s, 3.75 Hz); lift is a force)",
     "impl": true
    },
    "how": "lift and thrust from the wingbeat; a seeded jitter of 0.15 m at 3 Hz on the path (moths never fly straight)"
+  },
+  "dart": {
+   "speed_mps": {
+    "value": 7.0,
+    "doc": "הבסטיארי הקסום: עש סמלים (docs/bestiary/glyph_moth.md 3) (critique H4: a burst gait)",
+    "impl": true
+   },
+   "cycle_s": {
+    "value": 0.25,
+    "doc": "הבסטיארי הקסום: עש סמלים (docs/bestiary/glyph_moth.md 3) (at most 0.25 s, then it lands or flutters)",
+    "impl": true
+   },
+   "how": "wings swept back, a straight burst at 7 m/s for at most 0.25 s (1.75 m): how it reaches the line's newest segment; it is the start of the bite's tell"
   },
   "glide": {
    "speed_mps": {
@@ -310,11 +360,11 @@
     "impl": true
    },
    "cycle_s": {
-    "value": 0.125,
-    "doc": "הבסטיארי הקסום: עש סמלים (docs/bestiary/glyph_moth.md 3) (8 Hz small flaps)",
+    "value": 0.267,
+    "doc": "הבסטיארי הקסום: עש סמלים (docs/bestiary/glyph_moth.md 3) (the same visual flap as the flutter, smaller)",
     "impl": true
    },
-   "how": "at a line or an orb, wings in a tight V"
+   "how": "at an orb: small flaps, feelers forward; on a line it lands flat (wings open)"
   },
   "crawl": {
    "speed_mps": {
@@ -366,11 +416,12 @@
    "keys_s": {
     "value": [
      0.0,
-     0.042,
-     0.083,
-     0.125
+     0.067,
+     0.133,
+     0.2,
+     0.267
     ],
-    "doc": "הבסטיארי הקסום: עש סמלים (docs/bestiary/glyph_moth.md 3)",
+    "doc": "הבסטיארי הקסום: עש סמלים (docs/bestiary/glyph_moth.md 3) (four poses on twos at 30 fps (critique H4))",
     "impl": true
    },
    "blend_in_s": {
@@ -378,8 +429,8 @@
     "doc": "הבסטיארי הקסום: עש סמלים (docs/bestiary/glyph_moth.md 3)",
     "impl": true
    },
-   "drive": "keyed wingbeat (4 stepped keys) + physics lift",
-   "what": "flutter, glide, hover, crawl, spiral"
+   "drive": "visual-only wingbeat bone layer (4 poses on twos) + lift force + seeded path jitter",
+   "what": "flutter (3.75 visible flaps/s), dart (wings swept back), glide, hover, crawl, spiral"
   },
   "turn": {
    "keys_s": {
@@ -419,10 +470,11 @@
    "keys_s": {
     "value": [
      0.0,
-     0.2,
+     0.25,
+     0.38,
      0.42
     ],
-    "doc": "הבסטיארי הקסום: עש סמלים (docs/bestiary/glyph_moth.md 4)",
+    "doc": "הבסטיארי הקסום: עש סמלים (docs/bestiary/glyph_moth.md 3)",
     "impl": true
    },
    "blend_in_s": {
@@ -431,7 +483,7 @@
     "impl": true
    },
    "drive": "keyed",
-   "what": "bite: hovers at the newest segment of the line, wings in a tight V, abdomen curled toward the line, the eyespots flash once"
+   "what": "bite: it darts to the newest segment (<= 0.25 s), lands flat on it with the wings opened, the eyespots flare and the line under it glows brighter; then the bite"
   },
   "attack_active": {
    "keys_s": {
@@ -580,7 +632,7 @@
     "doc": "הבסטיארי הקסום / יצורים (encounters.json windup 0.42: committed at 0.58 s of a stroke)",
     "impl": false
    },
-   "tell": "at 0.58 s into a stroke, a moth within 4 m darts to the newest segment and hovers there, wings in a tight V, abdomen curled, eyespots flashing once",
+   "tell": "at 0.58 s into a stroke the nearest moth within dart reach darts (7 m/s, wings swept back) to the newest segment, lands flat on it with its wings opened (17.7 px at 12 m), its eyespots flare and the line under it glows brighter; it bites at 1.0 s",
    "range_m": {
     "value": [
      0.0,
@@ -623,9 +675,159 @@
     "impl": false
    },
    "voxels": "none (it bites light, not the body)",
-   "effect": "the stroke ends at the bite as if released there: the recognizer judges what was drawn up to the bite, so a long glyph comes out cut (likely a crumble or a misfire); a chained glyph (a comma) is one stroke and is bitten too; one bite per stroke (the first moth wins)",
-   "dodge": "finish under 1.0 s (short glyphs), use Echo (no drawing) or a learned shortcut (half the line), lure them away with light, scatter them with air, kill them",
-   "draw_then_aim": "it reacts only to how long the stroke has lasted, never to which glyph it is; a released, charged orb cannot be bitten (see the perch)"
+   "effect": "the stroke ends at the bite as if released there: the recognizer judges what was drawn up to the bite, so a long glyph comes out cut (likely a crumble or a misfire); one bite per stroke (the first moth wins). Chains: a comma pause (a stop of 0.4 s or more, the line flashes) resets the moth clock, exactly as for the Mother of Moths (DESIGN), so a chained glyph is judged link by link; a dot (under 0.3 s) does not reset it. Dwell: the end-of-stroke dwell (DESIGN, up to 1.2 s, the charge) counts; a bite during the dwell does not cut the finished glyph: it releases it at the charge reached so far (it caps the charge)",
+   "dodge": "finish under 1.0 s (short glyphs), break a long chain into links with comma pauses (each link under 1.0 s), use Echo (no drawing) or a learned shortcut (half the line), lure them away with light, scatter them with air, kill them",
+   "draw_then_aim": "it reacts only to how long the stroke has lasted, never to which glyph it is; a released, charged orb cannot be bitten (see the perch)",
+   "dart_reach_m": {
+    "value": 1.75,
+    "doc": "הבסטיארי הקסום: עש סמלים (docs/bestiary/glyph_moth.md 4) (critique H4: 7 m/s for at most 0.25 s; moths circle the wand hand at 1.35 m, so one is normally in reach)",
+    "impl": true
+   },
+   "arrive_by_s": {
+    "value": 0.25,
+    "doc": "הבסטיארי הקסום: עש סמלים (docs/bestiary/glyph_moth.md 4) (on the segment by commit + 0.25 s)",
+    "impl": true
+   },
+   "comma_resets": "a comma pause (>= 0.4 s, the comma DESIGN uses for chains) resets the clock; dots do not",
+   "dwell_rule": "a bite during the dwell releases the finished glyph at the charge reached so far",
+   "interrupt": "any hit on the committed moth kills or throws it: the bite is lost (a second moth may commit only on the next stroke)",
+   "net": "one rule for every creature effect on a stroke (the moth's bite, the bell's erase, the leech's tremor): it is judged on the shared simulation clock against the stroke's own tick-stamped samples (StrokeSample.tick), never against local frame time. The drawing client predicts it with the same seeded sim; the server's result is final. On a mismatch the client shows the server's truth within 0.1 s: a stroke the server cut snaps back to the cut point and the trimmed tail fades grey (the same fade as a cancel); a cut the client predicted but the server did not re-lights the tail. Test: the same input recording and seed on host and client give the same tick for the bite or the erase.",
+   "anim": {
+    "value": {
+     "tier_key": null,
+     "anticipation": [
+      {
+       "t": 0.0,
+       "j": {
+        "forewing_l": -0.9,
+        "forewing_r": -0.9,
+        "hindwing_l": -0.9,
+        "hindwing_r": -0.9
+       },
+       "root": [
+        0.0,
+        0.0,
+        0.0
+       ]
+      },
+      {
+       "t": 0.25,
+       "j": {
+        "forewing_l": 0.0,
+        "forewing_r": 0.0,
+        "hindwing_l": 0.0,
+        "hindwing_r": 0.0
+       },
+       "root": [
+        0,
+        0,
+        1.75
+       ]
+      },
+      {
+       "t": 0.38,
+       "j": {
+        "forewing_l": 0.0,
+        "forewing_r": 0.0,
+        "hindwing_l": 0.0,
+        "hindwing_r": 0.0
+       },
+       "root": [
+        0,
+        -0.02,
+        1.75
+       ]
+      },
+      {
+       "t": 0.42,
+       "j": {
+        "forewing_l": 0.15,
+        "forewing_r": 0.15,
+        "hindwing_l": 0.0,
+        "hindwing_r": 0.0
+       },
+       "root": [
+        0,
+        -0.02,
+        1.75
+       ]
+      }
+     ],
+     "hold": [
+      0.25,
+      0.38
+     ],
+     "strike_frame_s": 0.0,
+     "contact_frame_s": 0.0,
+     "active": [
+      {
+       "t": 0.0,
+       "j": {
+        "forewing_l": 0.15,
+        "forewing_r": 0.15,
+        "hindwing_l": 0.0,
+        "hindwing_r": 0.0
+       },
+       "root": [
+        0,
+        -0.03,
+        1.75
+       ]
+      },
+      {
+       "t": 0.08,
+       "j": {
+        "forewing_l": 0.4,
+        "forewing_r": 0.4,
+        "hindwing_l": 0.2,
+        "hindwing_r": 0.2
+       },
+       "root": [
+        0,
+        0.02,
+        1.7
+       ]
+      }
+     ],
+     "follow_through": {
+      "overshoot_rad": 0.2,
+      "settle_s": 0.1
+     },
+     "recovery": [
+      {
+       "t": 0.0,
+       "j": {
+        "forewing_l": 0.6,
+        "forewing_r": 0.6,
+        "hindwing_l": 0.4,
+        "hindwing_r": 0.4
+       },
+       "root": [
+        0.1,
+        0.15,
+        1.5
+       ]
+      },
+      {
+       "t": 0.3,
+       "j": {
+        "forewing_l": 0.0,
+        "forewing_r": 0.0,
+        "hindwing_l": 0.0,
+        "hindwing_r": 0.0
+       },
+       "root": [
+        0.3,
+        0.3,
+        1.2
+       ]
+      }
+     ],
+     "note": "the dart (0-0.25 s, root z is the distance to the segment), the flat landing and flare (the hold), the bite at the stroke's 1.0 s; it tumbles away chewing"
+    },
+    "doc": "הבסטיארי הקסום: עש סמלים (docs/bestiary/glyph_moth.md 3, attack pose tracks) (critique C2: joint targets in rad, root offset in m [x side, y up, z toward the target]; difficulty stretches only the hold segment)",
+    "impl": true
+   }
   },
   "orb_perch": {
    "title": "Orb perch",
@@ -679,7 +881,144 @@
    "voxels": "none",
    "effect": "every 0.5 s perched, the orb's charge falls a step; at x1 the next step drops its size class (great -> medium -> small); the orb still fires and the moth on it burns",
    "dodge": "fire at once (the moth rides the orb and dies), swap hands, the Ward",
-   "draw_then_aim": "the attack on holding a charge: a waiting orb is light, and light is food"
+   "draw_then_aim": "the attack on holding a charge: a waiting orb is light, and light is food",
+   "anim": {
+    "value": {
+     "tier_key": null,
+     "anticipation": [
+      {
+       "t": 0.0,
+       "j": {
+        "forewing_l": 0.3,
+        "forewing_r": 0.3,
+        "hindwing_l": 0.3,
+        "hindwing_r": 0.3
+       },
+       "root": [
+        0.0,
+        0.0,
+        0.0
+       ]
+      },
+      {
+       "t": 0.1,
+       "j": {
+        "forewing_l": 0.3,
+        "forewing_r": 0.3,
+        "hindwing_l": 0.3,
+        "hindwing_r": 0.3
+       },
+       "root": [
+        0,
+        0,
+        0.1
+       ]
+      },
+      {
+       "t": 0.3,
+       "j": {
+        "forewing_l": 0.3,
+        "forewing_r": 0.3,
+        "hindwing_l": 0.3,
+        "hindwing_r": 0.3
+       },
+       "root": [
+        0,
+        0,
+        0.1
+       ]
+      },
+      {
+       "t": 0.4,
+       "j": {
+        "forewing_l": 0.6,
+        "forewing_r": 0.6,
+        "hindwing_l": 0.6,
+        "hindwing_r": 0.6
+       },
+       "root": [
+        0,
+        -0.05,
+        0.15
+       ]
+      }
+     ],
+     "hold": [
+      0.1,
+      0.3
+     ],
+     "strike_frame_s": 0.0,
+     "contact_frame_s": 0.05,
+     "active": [
+      {
+       "t": 0.0,
+       "j": {
+        "forewing_l": 0.6,
+        "forewing_r": 0.6,
+        "hindwing_l": 0.6,
+        "hindwing_r": 0.6
+       },
+       "root": [
+        0,
+        -0.05,
+        0.15
+       ]
+      },
+      {
+       "t": 0.05,
+       "j": {
+        "forewing_l": 0.8,
+        "forewing_r": 0.8,
+        "hindwing_l": 0.8,
+        "hindwing_r": 0.8
+       },
+       "root": [
+        0,
+        -0.07,
+        0.15
+       ]
+      }
+     ],
+     "follow_through": {
+      "overshoot_rad": 0.1,
+      "settle_s": 0.1
+     },
+     "recovery": [
+      {
+       "t": 0.0,
+       "j": {
+        "forewing_l": 0.0,
+        "forewing_r": 0.0,
+        "hindwing_l": 0.0,
+        "hindwing_r": 0.0
+       },
+       "root": [
+        0.0,
+        0.0,
+        0.0
+       ]
+      },
+      {
+       "t": 0.2,
+       "j": {
+        "forewing_l": 0.3,
+        "forewing_r": 0.3,
+        "hindwing_l": 0.3,
+        "hindwing_r": 0.3
+       },
+       "root": [
+        0.0,
+        0.0,
+        0.0
+       ]
+      }
+     ],
+     "note": "hover with feelers forward (the hold), then it lands on the orb with its wings folding up; it fans them slowly while perched"
+    },
+    "doc": "הבסטיארי הקסום: עש סמלים (docs/bestiary/glyph_moth.md 3, attack pose tracks) (critique C2: joint targets in rad, root offset in m [x side, y up, z toward the target]; difficulty stretches only the hold segment)",
+    "impl": true
+   },
+   "interrupt": "any hit kills or throws it; firing the orb carries it off and it burns"
   },
   "swarm_flutter": {
    "title": "Swarm flutter",
@@ -688,7 +1027,7 @@
     "doc": "הבסטיארי הקסום: עש סמלים (docs/bestiary/glyph_moth.md 4)",
     "impl": true
    },
-   "tell": "three or more moths gather into a visible ring above the wizard's head",
+   "tell": "three or more moths gather into a visible ring above the wizard's head; the ring's shadow and the falling wing scales show on the floor round his feet",
    "range_m": {
     "value": [
      0.0,
@@ -755,7 +1094,144 @@
    "voxels": "none (touches below the voxel-loss threshold; not a harmful hit)",
    "effect": "the line shakes by 0.01 screen height while they mob him; wings flick across his view",
    "dodge": "any Nova, an air Burst (and the walls kill them), a light lure",
-   "draw_then_aim": "it shakes the drawing, not the aim"
+   "draw_then_aim": "it shakes the drawing, not the aim",
+   "anim": {
+    "value": {
+     "tier_key": null,
+     "anticipation": [
+      {
+       "t": 0.0,
+       "j": {
+        "forewing_l": 0.0,
+        "forewing_r": 0.0,
+        "hindwing_l": 0.0,
+        "hindwing_r": 0.0
+       },
+       "root": [
+        0.0,
+        0.0,
+        0.0
+       ]
+      },
+      {
+       "t": 0.1,
+       "j": {
+        "forewing_l": 0.3,
+        "forewing_r": 0.3,
+        "hindwing_l": 0.3,
+        "hindwing_r": 0.3
+       },
+       "root": [
+        0,
+        0.4,
+        0
+       ]
+      },
+      {
+       "t": 0.3,
+       "j": {
+        "forewing_l": 0.3,
+        "forewing_r": 0.3,
+        "hindwing_l": 0.3,
+        "hindwing_r": 0.3
+       },
+       "root": [
+        0,
+        0.4,
+        0
+       ]
+      },
+      {
+       "t": 0.4,
+       "j": {
+        "forewing_l": -0.3,
+        "forewing_r": -0.3,
+        "hindwing_l": -0.3,
+        "hindwing_r": -0.3
+       },
+       "root": [
+        0,
+        0.3,
+        0
+       ]
+      }
+     ],
+     "hold": [
+      0.1,
+      0.3
+     ],
+     "strike_frame_s": 0.0,
+     "contact_frame_s": 0.1,
+     "active": [
+      {
+       "t": 0.0,
+       "j": {
+        "forewing_l": -0.3,
+        "forewing_r": -0.3,
+        "hindwing_l": -0.3,
+        "hindwing_r": -0.3
+       },
+       "root": [
+        0,
+        0.3,
+        0
+       ]
+      },
+      {
+       "t": 0.1,
+       "j": {
+        "forewing_l": 0.4,
+        "forewing_r": 0.4,
+        "hindwing_l": 0.4,
+        "hindwing_r": 0.4
+       },
+       "root": [
+        0,
+        0.1,
+        0
+       ]
+      }
+     ],
+     "follow_through": {
+      "overshoot_rad": 0.15,
+      "settle_s": 0.1
+     },
+     "recovery": [
+      {
+       "t": 0.0,
+       "j": {
+        "forewing_l": 0.0,
+        "forewing_r": 0.0,
+        "hindwing_l": 0.0,
+        "hindwing_r": 0.0
+       },
+       "root": [
+        0,
+        0.5,
+        0
+       ]
+      },
+      {
+       "t": 0.5,
+       "j": {
+        "forewing_l": 0.0,
+        "forewing_r": 0.0,
+        "hindwing_l": 0.0,
+        "hindwing_r": 0.0
+       },
+       "root": [
+        0.0,
+        0.0,
+        0.0
+       ]
+      }
+     ],
+     "note": "per moth: the ring forms over the head (the hold), then they mob the head and wand hand in seeded order"
+    },
+    "doc": "הבסטיארי הקסום: עש סמלים (docs/bestiary/glyph_moth.md 3, attack pose tracks) (critique C2: joint targets in rad, root offset in m [x side, y up, z toward the target]; difficulty stretches only the hold segment)",
+    "impl": true
+   },
+   "interrupt": "a Nova or an air Burst scatters the ring (each moth is thrown)"
   }
  },
  "schools": {
@@ -856,8 +1332,8 @@
     "exit": "a stroke reaches 0.58 s, an orb waits, or 3 moths are on one wizard"
    },
    "commit_bite": {
-    "enter": "a stroke at 0.58 s and the bite token free",
-    "exit": "bite at 1.0 s, or the stroke ended first"
+    "enter": "a stroke at bite_at - 0.42 s, a moth within dart reach (1.75 m) and the bite token free",
+    "exit": "bite at bite_at, or the stroke ended or a comma pause reset the clock first"
    },
    "perch": {
     "enter": "an orb waiting and no stroke",
@@ -917,7 +1393,7 @@
     },
     "bite_at_s": {
      "value": 1.2,
-     "doc": "הבסטיארי הקסום: עש סמלים (docs/bestiary/glyph_moth.md 6)",
+     "doc": "הבסטיארי הקסום: עש סמלים (docs/bestiary/glyph_moth.md 6) (commit at 0.78 s: the tell stays 0.42 s)",
      "impl": true
     },
     "perch": false,
@@ -950,18 +1426,19 @@
      "impl": true
     },
     "bite_at_s": {
-     "value": 0.9,
-     "doc": "הבסטיארי הקסום: עש סמלים (docs/bestiary/glyph_moth.md 6) (commit at 0.48 s: the tell stays 0.42 s)",
+     "value": 1.0,
+     "doc": "הבסטיארי הקסום: עש סמלים (docs/bestiary/glyph_moth.md 6) (critique L5: DESIGN says longer than a second; hard is harder through the count (5-7) and the dart, never an earlier bite)",
      "impl": true
     },
     "perch": true,
     "flutter": true
    }
-  }
+  },
+  "caps": "summoned moths are owned: each counts in creature.cap_per_wizard (6) and a summon cast is a swarm of 3. Wild moths (trials, waves, deathmatch) are owned by no wizard: they count only in the arena cap (24); a wave swarm is 3-7 and hard is 5-7 (critique M3)"
  },
  "appears": {
   "trials": {
-   "text": "chapter 6 (mental, shadow, Imbue): a reading room with open grimoires; three moths rise out of a book's margins. Lesson (existing line): draw short symbols or scatter the moths with air; shadow, the chapter's school, blinds them.",
+   "text": "chapter 6 (mental, shadow, Imbue): a reading room with open grimoires; three moths rise out of a book's margins. Lesson: draw short symbols or chain them with comma pauses, or scatter the moths with air; shadow, the chapter's school, blinds them. New lesson line for the build: \"Draw short symbols, pause between links, or scatter the moths with air.\" (16 languages in the same change)",
    "order": {
     "value": 1,
     "doc": "הבסטיארי הקסום: עש סמלים (docs/bestiary/glyph_moth.md 7)",
@@ -988,7 +1465,7 @@
    "text": "a 60 s creature: a swarm of 5 rises from a book shelf and goes for the brightest wand"
   },
   "summon": {
-   "text": "YES (beasts school, DESIGN \"אסכולות האקדמיה\"): one summon cast makes a swarm of 3 moths that come out of the three-slash tear; each counts in creature.cap_per_wizard (6) and the swarm counts once in duel.max_summons (2); they bite only the lines of the summoner's foes, perch only on foes' orbs, last 20 s, vanish when the summoner falls, and a psychic hit drives them off. A summoned moth's brooch carries the summoner's sigil.",
+   "text": "YES (beasts school, DESIGN \"אסכולות האקדמיה\"): one summon cast is always a swarm of 3 moths out of the three-slash tear (the Academy Rector's summon too: one cast, three moths); each moth counts in creature.cap_per_wizard (6) and the swarm counts once in duel.max_summons (2); they bite only the lines of the summoner's foes, perch only on foes' orbs, last 20 s, vanish when the summoner falls, and a psychic hit drives them off. A summoned moth's brooch carries the summoner's sigil.",
    "swarm": {
     "value": 3,
     "doc": "הבסטיארי הקסום: עש סמלים (docs/bestiary/glyph_moth.md 7)",
@@ -1021,14 +1498,18 @@
  "tests": {
   "suites": {
    "test_moth_bite (gate)": [
-    "a stroke lasting 1.2 s with a moth within 4 m ends at 1.0 +- 0.02 s",
+    "a stroke lasting 1.2 s with a moth within dart reach ends at 1.0 +- 1 tick",
     "a 0.9 s stroke is never bitten",
     "only one bite per stroke with three moths",
-    "the bite never depends on the glyph's identity (same timing for every template)"
+    "the bite never depends on the glyph's identity (same timing for every template)",
+    "a chain of two 0.8 s links joined by a 0.4 s comma pause is never bitten; the same with a 0.2 s dot is bitten at 1.0 s",
+    "a 0.7 s glyph dwelt 0.6 s: bitten at 1.0 s, it releases whole at the charge reached at the bite (x1 + 0.3/1.2 x 1.5)",
+    "hard bites at 1.0 s too"
    ],
    "test_moth_telegraph (gate)": [
     "commit to bite >= 0.3 s on every difficulty",
-    "the moth is at the line's newest segment within 0.1 s of committing"
+    "the moth is on the line's newest segment by commit + 0.25 s (dart 7 m/s)",
+    "the commit pose is >= 10 px at 12 m (wings flat 17.7 px, eyespot flare 10.7 px)"
    ],
    "test_moth_perch (gate)": [
     "an orb at x2.5 drops to x2.0 after 0.5 s perched; the orb still fires"
@@ -1043,16 +1524,21 @@
    ],
    "test_moth_determinism (gate)": [
     "the same seed gives the same jittered paths"
+   ],
+   "test_moth_net (gate)": [
+    "the same input recording and seed on host and client give the same bite tick"
    ]
   },
   "shots": [
    "three moths at 12 m: size and eyespots readable",
-   "the bite: a moth hovering on a long stroke, then the cut line",
+   "the bite: a moth landing flat on a long stroke, the flare, then the cut line (12 m)",
+   "a chain with a comma pause surviving a moth",
    "a moth perched on a charged orb",
    "a swarm ring over a wizard's head",
    "an air Burst scattering a swarm into a wall",
    "moths burning in a fire Burst"
-  ]
+  ],
+  "i18n": "the page name \"Glyph Moth\" is in i18n/creatures (16 languages); the new lesson line ships with its 16 translations in the build change"
  },
  "forms": {
   "bolt": "hard to hit (small, jittery); a released Bolt cannot be bitten",
@@ -1063,5 +1549,52 @@
   "rune": "they fly over runes",
   "raise": "nothing special",
   "imbue": "a light imbue on the wand lures them onto the wand tip, where a fire orb then burns them"
- }
+ },
+ "rig": {
+  "channels": {
+   "value": {
+    "forewing_l": 1.1,
+    "forewing_r": 1.1,
+    "hindwing_l": 1.1,
+    "hindwing_r": 1.1
+   },
+   "doc": "הבסטיארי הקסום: עש סמלים (docs/bestiary/glyph_moth.md 2) (joints.json glyph_moth: y hinges; positive sweeps the wing tip forward, mirrored per side; the visual flap rides on top)",
+   "impl": true
+  },
+  "pose_rule": "the physics wing pose (glide, swept, flat, folded) is keyed; the flap is visual only"
+ },
+ "knock": {
+  "tier_dv": {
+   "value": [
+    0.5,
+    1.5,
+    3.0
+   ],
+   "doc": "הבסטיארי הקסום: עש סמלים (docs/bestiary/glyph_moth.md 3) ([stagger, knockdown, fly]: it is 0.18 kg, so almost any touch throws it)",
+   "impl": true
+  },
+  "interrupt_rule": "any hit cancels a tell (a stagger is its smallest tier worth naming); a moth thrown into a wall at 4 m/s dies",
+  "bend_rad_per_mps": {
+   "value": 0.15,
+   "doc": "הבסטיארי הקסום: עש סמלים (docs/bestiary/glyph_moth.md 3) (the struck wing folds away by 0.15 rad per m/s)",
+   "impl": true
+  },
+  "lag_s": {
+   "value": 0.02,
+   "doc": "הבסטיארי הקסום: עש סמלים (docs/bestiary/glyph_moth.md 3)",
+   "impl": true
+  },
+  "shed_by_tier": {
+   "value": [
+    1,
+    3,
+    6,
+    10
+   ],
+   "doc": "הבסטיארי הקסום: עש סמלים (docs/bestiary/glyph_moth.md 3) (puffs of wing scale per tier)",
+   "impl": true
+  }
+ },
+ "net": "one rule for every creature effect on a stroke (the moth's bite, the bell's erase, the leech's tremor): it is judged on the shared simulation clock against the stroke's own tick-stamped samples (StrokeSample.tick), never against local frame time. The drawing client predicts it with the same seeded sim; the server's result is final. On a mismatch the client shows the server's truth within 0.1 s: a stroke the server cut snaps back to the cut point and the trimmed tail fades grey (the same fade as a cancel); a cut the client predicted but the server did not re-lights the tail. Test: the same input recording and seed on host and client give the same tick for the bite or the erase.",
+ "revision": "critique of 80f0414 answered in docs/bestiary/glyph_moth.md section 11"
 }
