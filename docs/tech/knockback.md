@@ -260,7 +260,10 @@ his step at the ankles (the feet stop, the trunk pitches forward: face down) and
 shoot ahead: on his back); necromancy's `down` buckles the knees where he stands, blades' `shear` carries the shins along the spinning
 ring's tangent (he turns up to `twist_deg` 90 degrees and drops toward the cut leg); arcane's `ring_out` is flat at the knees (the legs go
 out, he falls toward the glyph) and sound's `away` flat at the chest (the trunk goes, he falls away from it). Ice stores its burst and
-applies it at release (`shatter_out`); an outside knockdown or fly tears him free first and the stored push is lost.
+applies it at release (`shatter_out`); an outside knockdown or fly tears him free first and lands one tier lower (its speed held under
+that tier's top: `RuneTrap.tear_root`, called inside `_push` and `rune_push` before the push lands), and the crown's stored push is lost
+(DESIGN "פגיעה ביריב שנעוץ בקרח"; fix round 5: rounds 2-4 let the outside push land whole and added the crown's, so being frozen made
+the hit worse).
 
 **Air's lift.** `knockback.vy_max` (4.5 m/s) caps every push's rise (about 1.03 m of trunk), so a straight-up rune could never be "the
 one that throws you high". The air rune alone has its own cap, `rune.air_vy_max` = 6.5 m/s, and launches at lift 0.8 (53 degrees): small /
@@ -628,7 +631,154 @@ was added lately) lives on the host.
 - **For Guy**: can a wizard who is down (knocked down or thrown, about 1.2-1.4 s plus the rise) raise the Ward or cast?
   Knockback does not decide it and the casting side has no rule for it yet; it is his decision.
 
-## 10. Runes in play (branch combat/runes)
+## 10. Fix round 2 (the critics' second findings)
+
+### 10.1 What changed, by finding
+
+1. **A tiny telekinetic hit floored him, and kept him down** (high). Telekinesis below a knockdown is now a hold, not a lift:
+   `_grip` holds him `tk_hold_s` with his feet on the floor (only his drift and spin are stopped), then moves him at the
+   push's own tier. Fighter.fall is never called for it. Only a knockdown or more lifts him (the "lift" grip, as before).
+   From the grip until `cc_immunity_s` after he stands he is guarded (below). Measured: J 5 and J 20 keep him on his feet
+   (0 steps off them; moved 0.07 m and 0.50 m). J 5 every 2.4 s for 12 s: on his feet 12.00 of 12 s, 5 grips.
+2. **Juggling while he rises** (high). `Knockback.guarded(f)`: down, rising, gripped, or within `cc_immunity_s` after he
+   stands (`_guards` keeps the clock from the moment he is taken off his feet). A push on a guarded man is a stagger at most.
+   The old "re-fall while rising" is gone. On a man down or rising (`lying_k`) the push is at most 0.5 x tier_dv[0], with no
+   lift and no pitch: a man halfway up, pitched, could not stand. `fall` is only called on a man standing, at a knockdown or
+   more. Measured: a great bolt as he starts to rise is a stagger (tiers [2, 1]); a great push 0.5 s after he stands is a
+   stagger.
+3. **A bolt and a blast on the same part counted the push twice** (medium). HitQueue keeps each wizard's point events' J in
+   quadrature (`pJ`) and hands it to `on_hit` (`Knockback.point_J`). The blast's push went through `on_blast` already.
+   Measured: bolt alone P 71.30, bolt plus a Burst on the same part in the same step P 71.30.
+4. **A ground blast at his feet did not push him** (medium). `blast_d` is the nearest live part's face distance, measured the
+   way SpellHits.area measures. The way out runs from the blast's centre to his centre of mass (`com`). Measured: a Burst on
+   the floor 0.3 m from his feet, radius 1 m: one push, 1.54 m, up 4.07 m/s.
+5. **Telekinesis on a corpse or a severed part acted like air** (low). `_grip_dead`: the grip lifts the corpse (or the one
+   part) at `tk_float_mps` for `tk_grip_s`. Then it throws it as one piece: every held part gets the common velocity plus the
+   throw, its spin stilled. The grip then lets go over `tk_release_s`, the parts drawn to their common velocity, because the
+   joints kicked the limbs apart in the first steps. Measured 0.07 s after the throw (J 62): the parts' largest deviation is
+   0.19 m/s with telekinesis, 1.81 m/s with air.
+6. **Process** (low).
+   - The `HitEvent.push` contract field did not have the lead's OK, so it is withdrawn. `hit_event.gd` is main's again. A
+     school's push rides as `ev.set_meta("knock_push", k)` (`KnockbackModel.set_push`; `event_k` reads it). The field can come
+     back when the lead agrees.
+   - main is merged (GATE.min 542 then; see 10.4).
+   - "Every rune is different": the per-rune hook is on `combat/runes` (`Knockback.rune_push`, `own_push`, `rune_ward_k`).
+     When it merges, its own "rising: fall again" branch must use `Knockback.guarded()` instead, or it brings juggling back.
+   - Area events: `HitQueue.push_area` is the only way in for them (its doc says so). An area event that comes through
+     `push` without a face vector logs a warning.
+7. **The Ward did not keep him on his feet** (high). Wrecksmith's own `apply_hit` felled him when the blow's stagger passed
+   0.95. That code is not ours to change, so a warded push sets `Fighter.keep_feet_t` (`ward_keep_s`). While it runs,
+   Fighter.fall unforced is refused, and `_wards` keeps only `ward_stagger_k` of the stagger the blow adds. Measured: a
+   warded great bolt is a stagger, 2.60 m/s, not down, standing at +1 s.
+8. **He flew as a rigid plank, then stopped dead** (high).
+   - Thrown, his legs take one flat share of the push (`leg_k`). His hips and knees go loose for a moment (`legs_loose`), so
+     his legs trail behind the trunk's pitch (`pitch_radps` 8 for a throw).
+   - The first `hip_lift_s` of a throw keeps his centre of mass's upward speed at the push's own, less gravity. It does this
+     with impulses on the trunk and thighs, at most `hip_lift_max`, each part held under `vy_max`. The Fighter lost about
+     0.8-1.3 m/s of it to the floor in the first steps. The lift goes into the hips first (`lift_k` 0.2 / 1.0).
+   - Landing: no part goes up faster than `land_bounce_mps` for `land_hold_s`, because the floor's contact threw him back up
+     at 3-4 m/s. He skids on (`skid`) with dust where the floor ahead is clear.
+   - Measured: his trunk's apex is 0.24 m up, he tumbles 113 degrees, lands at 3.37 m and slides on 0.58 m, up 0.55 m/s
+     after landing, 3 puffs.
+9. **The rock and stagger tiers did not read from the caster's camera** (high).
+   - Rock: Fighter.reel's lean peaks within `tilt_rise` (0.1) of `tilt_s`, with a `roll_deg` roll to the struck side, and
+     `head_snap` is 0.12. Measured: his head moves at least 0.08 m within 0.1 s, at least 0.10 m in all, and his trunk
+     leans at least 8 degrees.
+   - Stagger: the step is `stagger_step_m` (0.7-0.95 m over the stagger's range) and the reel runs `2 x step / speed`,
+     held to `reel_s`..`reel_max_s`. His arms flare forward and out (`arm_flare_mps`), and the turn is front-loaded
+     (`turn_kick`) and given back over `turn_s`. Measured: a medium bolt moves him 0.60 m, his feet 0.44 m, his first foot
+     lifts within 0.25 s, and he does not go down.
+   - The off-centre turn: centre 4.2 degrees, right shoulder 25.6.
+10. **The hitstop fell on an empty frame and the camera kick could not be seen** (medium, film). The stop now starts on the
+    frame the orb touches him: the orb is held 4 steps, and a flash in the school's colour, with a light and sparks, swells
+    there. The push lands as the stop ends. On a throw the duel camera kicks 1.2 degrees up over 2 frames and comes back in
+    0.12 s. FeelService clamps the total at 2.
+11. **Two thrown wizards got up through each other** (medium). `_rises`: a man about to rise whose trunk or hips lie in
+    another live wizard waits `rise_wait_s`, and the two are pushed apart at `rise_part_mps`. Measured: the trunks are 0.68 m
+    apart at the nearest while rising (7 rises put off).
+12. **The victim's camera was hidden** (medium, film). A sphere cast (`CAM_CLEAR_M` 0.25 m) runs from his head out to the
+    camera's place, against the world only (LAYER_WORLD: walls, columns, the fountain). The camera comes in before the
+    world, and it cuts rather than sliding through a wall. Bodies, debris and rubble are not cast against.
+13. **Hats flew off like confetti** (low). A rock holds the hat on (`WizardHat.hold_t`, `hat_hold_s`): no jolt test, and a
+    blow on the head does not knock it off. From a stagger up, a hat that comes off is held once to `hat_cap` (x his push
+    across, and up). Measured on a throw: the hat moves at 5.35 m/s across, his trunk at 5.96 m/s, and 1.92 m/s up.
+14. **Glowing dust puffs, orange chips at his feet** (low). In the courtyard `Fx.lit_dust` makes dust shaded ("dust_lit":
+    lit by the scene, darkened by `fx.dust_lit_dark`), and its grains are grey stone (`fx.dust_lit_grain_rgb`). A landing's
+    debris is `chip_rgb`. This is a small change in the shared `scripts/game/fx.gd`, and it is off unless a map turns it on.
+15. **The body sounds did not come through** (low). The `sound_gain` values are up (0.45 / 0.65 / 1.0 / 1.0). A knockdown or a
+    throw plays a thump under the thud. A thrown man striking a prop plays the prop's own break or blow sound and a thud
+    (`prop_sound_J`). In the film the release whoosh is 6 dB lower.
+16. **The shoulder turn read late** (low). The turn is front-loaded: an angular kick at the hit (`turn_kick`), and Fighter.reel
+    gives it back over `turn_s` with its own rise (`reel_turn_rise`), not at the lean's time.
+
+### 10.2 Hooks (outside knockback.gd)
+
+- `scripts/fighter/fighter.gd`, outside `apply_hit`:
+  - `keep_feet_t`: `fall()` unforced is refused while it runs.
+  - `legs_loose_t` / `legs_loose_k`: the leg drive is scaled down while it runs.
+  - `reel(...)` has two more arguments, the lean's rise and the turn's own time.
+- `scripts/ordan/wizard_hat.gd`: `hold_t`.
+- `scripts/game/fx.gd`: `lit_dust`, and the kind "dust_lit".
+- `scripts/spells/hit_queue.gd`: `pJ` and the `push_area` rule.
+- `scripts/spells/spell_hits.gd`: unchanged.
+
+### 10.3 Measured (tests/test_ordan_knockback.gd, open ground, 13/13)
+
+| case | measured |
+|---|---|
+| small / medium / great bolt | 0.08 m / 0.60 m (feet 0.44, not down) / 3.95 m, 0.46 s in the air |
+| medium bolt standing / in a jump | 0.60 m / 1.64 m |
+| same J 31: fire / air / water / warded fire | 0.59 / 0.97 / 0.76 / 0.10 m |
+| warded great bolt | stagger, 2.60 m/s, standing at +1 s |
+| TK J 5 / J 20 | held, 0 steps off his feet, 0.07 / 0.50 m |
+| TK J 5 every 2.4 s for 12 s | standing 12.00 s |
+| corpse J 62, parts' deviation | TK 0.19 m/s, air 1.81 m/s |
+| bolt alone / with a Burst, same part, same step | P 71.30 / 71.30 |
+| ground Burst at his feet | 1 push, 1.54 m |
+| throw: apex, tumble, slide, bounce | 0.24 m, 113 deg, 0.58 m, 0.55 m/s up |
+| caps: trunk across / up, worst case | 6.89 m/s / 4.87 m/s (vy_max 4.5 + 0.6 allowed) |
+
+### 10.4 Checks
+
+- `run_suites`: 109 tests, 0 failed.
+- test_ordan_knockback: 13/13.
+- The physics gate, on this branch with main merged (86318f0): 84 suites in 11 chunks of at most 8, one Godot at a time:
+  545 unique tests, 545 ok, 0 failed. `GATE.min` is 555: counted the way main's 542 was (the full gate in 4 chunks, where
+  the runner's prefix filter runs test_verify_p3_1's `_foot` and `_warm` suites twice), that is 542 + the 13 here. The
+  default 3-chunk run counts 545 (main's own would count 532 against its 542: the count depends on the split, not on us).
+- Two tests failed only in one order of suites (column_topple, spell_hits, spell_never_hollow, knockback, verify_p3_1) and
+  pass alone. Both are made robust in the test, with no change to the game:
+  - `test_verify_p3_1` (column on a wizard, 1.6 m): it read "moved or still down" 5 s on, and in that order he had been
+    put down and had risen where he stood (head 0.073 m off). It now also counts "put down at some point", which is
+    what its own comment says the column does (`cover.topple_fell_J`). Knockback has no part in it: the column's blow is
+    on no push record.
+  - `test_no_juggling`, the "risen a moment ago" part: he did not stand within 8 s. It now turns his unforced falls off
+    as the first part does and waits up to 16 s. In that order he stood at 10.6 s: see the stalled rise in 10.6.
+
+### 10.5 On the wire
+
+Unchanged from 9.6, with one difference: the school's push is no longer a HitEvent field. The host decides the push. A
+guest needs only `NetMsg.KNOCK` (8.5) and the grip's start. `knock_push` is host-side meta and never goes over the wire.
+
+### 10.6 Open
+
+- **The rock does not reach 15 px within 0.1 s at 12 m from the caster's camera.** His head moves at least 0.08 m in
+  0.1 s and peaks at about 0.25 m at 0.3 s. More than that, from physics alone, tipped a stagger over in the sweeps. It
+  needs a presentation layer (a pose on top of the ragdoll), which the film does not have.
+- **The mid-flight hip flex is still small** (about 23-33 degrees; the peak comes at landing). The plank is broken, not
+  gone.
+- **Wrecksmith's own rise can stall after a great throw.** In one test order he stood bent over (trunk tilt 1.0-1.6 rad)
+  until his rise ran out, fell again, and rose a second time. It happens with no hit while he rises, so it is not the
+  push. The juggling test turns his unforced falls off (`mods.unstoppable`; every fall Knockback makes is forced) so that
+  it tests the push alone. This is for the Fighter's owner. Measured in the gate order above (a great fire bolt, J 100):
+  his rise began at 1.21 s; at 3.0 s his trunk was at standing height (1.1 m) but bent 0.87 rad, and it bent on to
+  1.83 rad by 10 s (rise_t 1, rise_stall cycling) before he came upright at 10.6 s. Nothing lay on him (his own wand
+  0.7 m off). With his unforced falls on, Wrecksmith's restart (fall 0.4 after 3 x RISE_STALL) puts him down and up
+  again, so a thrown man can take far longer than `down_s` to stand. A gameplay cost to look at before balance.
+- **FeelService** (hitstop and kicks) is film-only. It is in the VFX branch's build and not on main.
+- **`HitEvent.push`** waits for the lead's OK (10.1, item 6).
+
+## 11. Runes in play (branch combat/runes)
 
 Guy's order: "תוודא שכל רונה עושה השפעה אחרת, וגם שיהיה הדף תלוי בסוג הרונה". The design is section 2.10 and data/runes.json;
 the build is `scripts/spells/rune_trap.gd` (RuneTrap, one node per rune):
@@ -637,37 +787,206 @@ the build is `scripts/spells/rune_trap.gd` (RuneTrap, one node per rune):
   of the glyph trips it (the caster and his side never do; a foot over it in a jump does not). Fighters by slot, no RNG.
 - **warn**: `rune.warning_s` (the 0.1 s beat); with a RuneFx the burst lands on the effect's own burst frame (`attach_fx`: the
   SpellFx's on_impact is the trap's burst), so the picture and the push are one frame.
-- **burst**: every body with a foot in the circle takes the rune: one blow per shin caught (`rune.leg_J[size]` x power, the school's
+- **carve**: a rune is never carved where its push could throw a man off the map (DESIGN's ledge rule): `clear_of_ledge` steps it
+  back toward the caster until no floor edge lies within `rune.ledge_clear_m` (rings of `rune.ledge_probe_dirs` rays every
+  `rune.ledge_step_m`), and while its push runs a part whose next step would leave the floor loses its outward speed (the lip).
+- **burst**: every body with a foot in the circle at the burst takes the rune (a foe who stepped out in the warning beat is let
+  through: the rune fires empty): one blow per shin caught (`rune.leg_J[size]` x power, the school's
   damage kind, `can_sever = false`) through HitQueue -> SpellHits -> Fighter.apply_hit (voxels off the feet and shins, never a part
-  off; the blades' depth capped at medium's blow), its statuses (one control at most, `rune.control_max_s`, the control immunity; a
-  Ward aimed down `rune.ward_status_k` as long), and its own push through `Knockback.rune_push` (the dir spec, k, `push_s`, the
-  zone share). The blows' own push is switched off (`Knockback.own_push`): the rune's push is the rune's.
-- **holds**: ice pins each shin where it stood for the root (1.5 s), then the crown shatters out low at the shins; telekinesis hangs him
-  by the gripped ankle (lifted `hang_m` in `tk_grip_s`, held still to 0.8 s), then throws him as one piece along the caster's carve aim.
-  An outside knockdown tears the root (no push); a hit on the hung foe drops him (the throw is lost).
+  off; the blades cut from outside the ring, `blades.rune_leg_k`), its statuses (one control at most, `rune.control_max_s`, the
+  control immunity; a Ward aimed down `rune.ward_status_k` as long; the clock runs once a physics frame however many runes wait,
+  and `RuneTrap.reset` clears it with the world), and its own push through `Knockback.rune_push` (the dir spec, k, `push_s`, the
+  zone share). The push lands once his blows have landed (HitQueue's `landed`; at most `ceil(blows / per tick) + 1` ticks), so the
+  chunks the blows cut fly with the body's speed before the push, not the push's. The blows' own push is switched off
+  (`Knockback.own_push`): the rune's push is the rune's. The tier is `tier_of(dv)` capped by `KnockbackModel.tier_cap`;
+  `tier_ref_k` is deliberately not applied to runes (DESIGN's rune tiers are the k column's own).
+- **zones**: a spread push puts `share` (`rune.at_share`, or the dir's own) of every part's correction on its zone (fire: the hem,
+  shins and thighs; water: the feet first, so the column visibly lifts him from below), the rest on the body; a stagger's step is
+  deferred to the end of the column so the step does not bend its direction.
+- **floor effects**: water leaves a puddle (`puddle_*` params: his grip x `puddle_friction` while a foot is in, soaked refreshed,
+  his parts wetted through Matter); earth leaves its spikes standing as real Breakables ("RuneSpike", at most `spikes` (3) of `spike_slots` round the
+  trigger foot at `spike_ring_m`, never past R + `spike_out_m`, never in the throw's sector or inside a body; fix round 8) for `spikes_stand`'s time, then they crumble. Both are on the floor, never on him
+  (`"on": "floor"`). Burning, soaked and limp are read: soaked wets his parts, limp is the shins' own lost voxels.
+- **holds**: ice pins each shin where it stood for the root (1.5 s) and pulls his trunk back to where it stood (`rune.root_hip_k`), so a
+  foe who keeps walking stays rooted (his feet stray 0.04 m, his trunk 0.02 m); then the crown shatters out low at the shins.
+  Telekinesis hangs him by the gripped ankle (lifted `hang_m` 0.45 m over `hang_rise_s` 0.45 s, turning slowly, held to 0.8 s), then
+  throws him as one piece along the caster's carve aim; a throw below DOWN stands him back up first. An outside knockdown tears the
+  root and lands a tier lower; the crown shatters with no push of its own (fix round 5); a hit on the hung foe drops him (the throw is
+  lost).
+- **the waiting glyph**: whenever there is a screen, RuneTrap draws a lit glyph for every school (`rune.look`: a segmented ring and
+  bars, the air's dashed and unlit, the others lit): it breathes while it waits, fades with distance to `far_floor` (never hidden),
+  goes white-hot and shrinks in the warning beat, and fades out `spent_s` after it fires. Its range is checked on the render
+  (tests/runes_film.gd, `GLYPH_RANGE=1`, `rune.lab` film.range): a man's eye at 4, 8 and 15 m from the waiting glyph, the sRGB luma
+  along its ring against the bare floor round it must stand `min_lift` over it at every range.
 - **the look follows the mechanic**: `RuneFx.P.mech` (set by the trap at the burst from the hold he actually got): ice's frost crown
   shatters on the frame the root frees him; the telekinesis lens rises as high as the hand lifts him and lets go as it throws.
   Fire's pillar, water's geyser and the telekinesis lens rise under his feet inside the circle (`rune.burst_at_feet`), not at the
-  glyph's centre: the pillar climbs his robe, the geyser lifts him on its column; earth, air and ice stay on the glyph. The
+  glyph's centre: the pillar climbs his robe (fix round 3: on him it is one sheath of 18 tongues on the hem's 0.3 m radius,
+  climbing over 0.3 s, `rune.fire` body; it was five separate tongues round him that read as candles), the geyser lifts him on its column; since fix round 2 earth's spikes and ice's crown
+  do too (they erupted behind him); only air's gust stays on the glyph. The
   blades have no RuneFx yet (bible 4.5's TODO): the trap draws a placeholder ring that is seen at every range, and a ring of pale
   blades at the burst.
 
-Measured (tests/test_ordan_runes.gd, in the gate; a dummy wizard walks onto a medium rune on open ground, plain cast; push = the
-change of his centre of mass's speed over the push, the blades' of his shins; a spread push over its spread, along the column):
+Measured (tests/test_ordan_runes.gd, in the gate, after runes fix round 3 and the merge of knockback fix round 2 (Knockback.guarded:
+the no-juggling guard now also holds a man down or rising, and rune_push uses it); a dummy wizard walks onto
+a medium rune on open ground, plain cast; push = the change of his centre of mass's speed over the push (the blades' too, since
+fix round 2: the shins' speed read the cut, not the push), an impulse over the one tick it lands on (a standing man's support
+spring takes a stagger's heave back on the next), a spread push over its spread, along the column; the tier is checked on his body:
+a stagger steps his feet at least 0.15 m, a knockdown puts him down):
 
-| rune | push m/s | off its dir | rise m | travel m | turn | tier | hold s | leaves | leg voxels off |
-|---|---|---|---|---|---|---|---|---|---|
-| fire (pillar) | 0.46 | 13 deg | 0.12 | 0.03 | 3 deg | stagger | - | burning | 40 |
-| water (geyser) | 2.11 | 1 deg | 0.40 | 0.17 | 28 deg | knockdown | - | soaked | 22 |
-| earth (spikes) | 3.20 | 4 deg | 0.16 | 1.89 | 122 deg | knockdown | - | spikes_stand | 16 |
-| air (launch) | 4.91 | 7 deg | 0.61 | 3.44 | 75 deg | fly | - | airborne | 16 |
-| ice (root) | 1.61 | 5 deg | 0.06 | 0.50 | 5 deg | stagger | 1.51 | rooted | 77 |
-| telekinesis (hang, throw) | 3.28 | 4 deg | 0.33 | 2.34 | 104 deg | knockdown | 0.81 | hung | 15 |
-| blades (ring) | 7.25 (shins) | 6 deg | 0.08 | 0.41 | 48 deg | stagger | - | limp | 239 |
+| rune | push m/s | off its dir | rise m | travel m | tier | hold s | on the body |
+|---|---|---|---|---|---|---|---|
+| fire (pillar) | 0.43 | 15 deg | 0.07 | 0.45 | stagger | - | feet step 0.42 m; the push leads on the hem |
+| water (geyser) | 2.12 | 0 deg | 0.39 | 0.43 | knockdown | - | the feet lead the trunk upward by 1.84 m/s |
+| earth (spikes) | 3.25 | 2 deg | 0.14 | 1.95 | knockdown | - | 5 of 7 spikes stand after him |
+| air (launch) | 5.01 | 6 deg | 0.59 | 3.49 | fly | - | |
+| ice (root) | 1.19 | 4 deg | 0.07 | 0.49 | stagger | 1.51 | walking on through it: feet stray 0.04 m |
+| telekinesis (hang, throw) | 3.33 | 1 deg | 0.49 | 2.37 | knockdown | 0.81 | |
+| blades (ring) | 1.26 | 5 deg | 0.08 | 0.43 | stagger | - | turn 47 deg; 46 voxels off, the largest piece 46 voxels (0.05 kg) |
 
-Nothing severed in any run. Small < medium < great for every school (push; the blades by the turn: 33 / 46 / 180 deg), the small and
-great tiers are the table's; a Ward aimed down takes earth from 3.20 to 2.24 m/s (a tier lower) and halves ice's root (1.51 -> 0.76 s);
-the caster walks over his own glyph and it waits, the foe after him trips it; two runs in fresh worlds give the same numbers.
+Standing on it, by size (small / medium / great; every push within 25 deg of its dir, the tier the table's; leg voxels off):
+
+| rune | push m/s | tier | leg voxels |
+|---|---|---|---|
+| fire | 0.23 / 0.36 / 1.28 | rock / stagger / knockdown | 22 / 34 / 48 |
+| water | 0.49 / 2.08 / 5.39 | stagger / knockdown / fly | 21 / 34 / 49 |
+| earth | 1.91 / 3.21 / 4.65 | stagger / knockdown / fly | 19 / 32 / 48 |
+| air | 2.46 / 5.01 / 6.81 | knockdown / fly / fly | 20 / 34 / 48 |
+| ice | 0.78 / 1.56 / 2.76 | rock / stagger / knockdown | 56 / 79 / 89 |
+| telekinesis | 1.65 / 3.33 / 5.89 | stagger / knockdown / fly | 9 / 16 / 26 |
+| blades | 0.63 / 1.25 / 2.32 | rock / stagger / knockdown | 53 / 58 / 58 |
+
+Nothing severed in any run. A Ward aimed down takes earth to 1.95 m/s at 3 deg (a stagger) and halves ice's root (0.76 s); a foe who
+steps out in the warning beat leaves the rune empty; a torn root still pushes (torn at 0.50 s: 1.56 m/s, as the timed release); a
+rune carved 2 m from a ledge is moved back and the man thrown toward the edge stops 0.30 m short of it (one lip stop); the puddle
+holds his grip at x0.30 and wets his shins through; three runes waiting at once run the status clock 1.000 s in 120 steps; the
+caster walks over his own glyph and it waits, the foe after him trips it; two runs in fresh worlds give the same numbers.
+Known gap: the stagger heave of a small earth rune is real on the push's tick but the standing support spring takes it back on the
+next, so it does not show; Fighter's spring is not the runes' to change.
 The film: tests/runes_film.gd (not in the gate; the 7 runes in play from the side, captioned with the numbers measured on his body).
 Not built: the other 21 schools' own mechanics (portals, glass, the mirrored control...): they take their blows, statuses and push
 from the dir spec only; the spell executor that carves a rune from a drawn glyph (P3-2); payload runes.
+
+### 11.x Fix round 4 (the re-issued findings, 19 Dec evening)
+
+The findings list was re-issued in full. Its code findings (rule 4's empty burst, ice's root against a walking foe and its torn
+release, the ledge rule, the puddle and the standing spikes, the zones, tiers checked on the body at every size and under the
+Ward, the status clock, the literals) were already fixed in fix rounds 1-3 above; re-checked here on the merged build
+(gate test_compile, test_ordan_runes, test_ordan_knockback: 24 ok, 0 failed; run_suites 164 ok). What this round did:
+- Merged origin/combat/knockback (09d5223: GATE.min 555) and origin/vfx/form-rune up to f5e8faf (the Rune critic's fix round
+  1: chips thrown clear of the glyph, water's tapered mid-blue jet with a lit strip and droplets, earth's palette stone, ice's
+  shatter, telekinesis rings at the trigger radius, the night academy set). Conflicts kept both sides: fire's sheath on a body
+  over the critic's tongue shape, water's skin_gap before the lit strip, the critic's stone for earth (stone_rgb / stone_mix
+  gone), the trap's telekinesis times with the critic's end_frames. Its WIP tip (3986efa: lab test and editor) is not taken.
+- tests/runes_film.gd after the merge: the lab now draws no 3D before a take's CUT in, so the film turns it on in its own
+  _play; and the lab's stage moved the foe to his 12 m spawn with the rune 1.5 m from him (earth's and ice's circles were
+  under his feet at the carve: tripped at once), so the film keeps its own stage (rune.lab film.rune_m 5, foe_back_m 2.4).
+- The film re-shot on the merged build (7 clips, 1600x900 at 30 fps, H.264 yuv420p, 40 s; the night academy set): every
+  waiting glyph lit in its own colour and clear of chips, the white-hot tell on the step, fire's sheath on his robe and a
+  burning hem after, water's broken light jet lifting him 0.38 m before he falls, earth's stone spikes on his feet and the
+  standing crown, air's open gust throwing him out of the frame, ice's crown on his boots then the shatter and a step,
+  telekinesis lifting him 0.50 m in the violet rings and throwing him, the razor ring closing on his shins and turning him
+  48 deg (no piece of him leaves; the glyph goes out after it fires). Measured on his body in the film (push m/s, rise m,
+  travel m, tier): fire 0.56 / 0.07 / 0.48 stagger; water 2.15 / 0.38 / 0.17 knockdown; earth 3.26 / 0.13 / 1.65 knockdown;
+  air 5.03 / 0.53 / 2.88 fly; ice 1.60 / 0.06 / 0.53 stagger, hold 1.51 s; telekinesis 3.33 / 0.50 / 2.25 knockdown, hold
+  0.81 s; blades 1.26 / 0.07 / 0.43 stagger. Nothing severed.
+- Open: the walking ice step in the film took only 2 leg voxels (79 standing in the gate): the frost's blows land where the
+  boot is at the burst and a boot in mid-stride takes the edge of it. The boots do not dip on the tell (no sink beat: moving
+  the feet into the floor would fight the support spring); the tell is the glyph's flash and close-in. Air's throw leaves the
+  side camera's frame.
+
+### 11.x Fix round 5-6 (the critic's look findings, 20 Dec)
+
+The rules findings were fixed in fix round 5 (commit bb5d185: allies chip at rune.ally_chip_J, ice's torn root a tier lower,
+water's lift_m, hung takes draw and turn, a crater puts a glyph out, ice's frost surface chips, blades turn toward the cut leg).
+The look findings, in code (tests/runes_film.gd shows them; RuneBodyFx draws what a rune leaves on the body it caught):
+- One anchor for every school: the burst rises from the trigger foot's ground point (`RuneTrap.foot_point`, record.trip_foot;
+  vfx_rune.json rune.burst_at_feet now has air too), and the waiting glyph collapses toward that point in the warning beat.
+- The waiting glyph has its own life: each school's own symbol as its inner mark (RuneFx.template, not an asterisk for all), a
+  per-school idle (fire flickers, water ripples, earth's mark drifts, air's dashed ring turns, frost creeps up and snaps back, a
+  violet lens orbits telekinesis's ring, a bright notch runs round the blades'), and over its last 3 s it pulses 4x faster and
+  dims (the countdown). tuning rune.look idle, last_s, last_pulse_k, last_dim.
+- Razor Snare: the placeholder planks are gone; RuneBodyFx's ring of thin curved steel blades with a bright edge rises round the
+  caught FOOT, closes on the shin in 0.08 s (2-3 frames at 30 fps), bites with a spark burst at the contact, then sinks. At a
+  stagger the cut leg buckles him to one knee for 0.5 s (rune.react kneel, Fighter's own kneel), and the film walks him on for
+  2 s after the burst so the cut leg's limp reads.
+- Fire Snare: an ember edge with flames licking up each caught shin for the whole burn (BodyOverlay embers, its life the
+  burning status's), and once the pillar's push has run (push_s) his free hand flies up before his face for 0.7 s (rune.react
+  cover, through Fighter.control: never the wand hand, so it takes nothing he draws with; the gate checks no other rune does it).
+- Wind Snare: open pale streaks trail his trunk and hands through the flight (air: open, unlit, never a closed ring); the side
+  camera pans after his centre of mass (film.follow_hz, at most follow_max_m) so the landing stays in the frame.
+- Mind-Hand Snare: at the hang's end a violet pulse opens round the gripped ankle, a closed violet ring holds round his trunk
+  through the throw and drops small closed rings along his path. In the film the caster carves it from behind the foe's walk
+  (film.caster_behind), so the throw along the caster's aim (DESIGN) carries him on past the glyph while air's gust throws him
+  back out of it: opposite ways on the screen.
+- Stone Snare: the standing spikes are the burst's stone (RuneFx rune.earth shades: a darker foot row, a lighter top row, a
+  share of their own colour as light so no face reads black; runes.json spike_rgb gone) and grow out of the floor in 0.1 s.
+- The reel: the foe sets off 1 s after the carve (was ~2.5 s), the take ends 2.2 s after the step (1.2 s after a release), and
+  tools/runes_film_edit.py follows each take with a x0.4 slow-motion replay of its push (0.2 s before to 1.2 s after).
+Not changed, and why: the standing spikes stay their 5 s (runes.json spikes_stand: DESIGN's cover, "the only rune that leaves
+its weapon standing"); the burst's own spikes already rise a row a frame and sink after 26 frames. Air's launch angle stays
+DESIGN's 53 degrees (lift 0.8; a medium rune lifts his trunk ~0.55-0.75 m, a great one ~1.2-1.6 m): a steeper launch is Guy's
+call. The robe's hem is not cut at shin height by a separate rule: the blades' blows go through the clothes rule (cloth first).
+
+### 11.x Fix round 7 (the findings re-issued, 20 Dec morning)
+
+The list came back whole. Its rules findings were already in code (fix round 5, bb5d185) and its look findings in fix round 6
+(72f88ed); re-checked on this build: gate test_ordan_runes, test_ordan_knockback, test_ordan_spell_hits, test_ordan_casting,
+test_compile 37 ok, 0 failed; run_suites 166 ok, 0 failed. The ally lane (an ally's foot in a medium earth rune: 8 leg voxels
+against the foe's 19), the torn root (4 m/s outside push on a rooted man: stagger, 0.97 m, its stored push 0.00 m/s), ice
+16/16/16 leg voxels against earth's 19/32/48, the geyser's 0.01 / 0.39 / 0.87 m under lift_m 1.0, the hung wizard who cannot
+start a stroke, the crater that puts a glyph out and the blades' turn toward the cut leg are all gate tests. What this round
+changed, from the film re-shot on the round-6 build (it had not been re-shot since round 4):
+- Stone Snare's standing spikes still read as smooth tan props beside the burst's blocky stone: `_spike_look` now builds them
+  as the burst builds its spikes (RuneFx rune.earth: small blocks, spike_cells (3) across the foot, then 2, then 1 at wide_at,
+  each block its own seeded shade at block_fill with jitter so the seams show, the foot row darker, the top lighter), one
+  MultiMesh per spike, its palette colours read as sRGB (as linear they washed out to cream). tuning rune.look spike_steps
+  gives way to spike_cells.
+- The side camera's pan after a thrown man (air, earth) swung the set's near column, on the camera's side of the lane, across
+  the landing: the film no longer draws the columns more than film.cam_side_clear_m (2 m) from the lane toward the camera.
+- The reel's pacing: tools/runes_film_edit.py opens each take LEAD_S (1.4 s) before his step (the living glyph and his walk
+  onto it), not at the carve (was ~2.2 s of waiting).
+Still open, as before: the standing crown stands on the ring round the glyph and never under him (DESIGN: "none where a body
+stands", cover), 5 s; air's 53 degree launch (a medium rune lifts his trunk 0.53 m in the film, 0.73 m in the gate's standing
+test) is DESIGN's number, Guy's call; no game path carves a rune (P3-2 not on main) and wizards have no jump or dash yet, so
+the warning-beat dodge test still teleports the stepper.
+
+### 11.x Fix round 8 (the feel critic's film and the verifier, 20 Dec)
+
+Rules:
+- **Charge pushes more, never less.** A rune's own push on a man it has just caught lands at its own tier (`Knockback.rune_push`
+  `fresh`: the juggling guard is for a man already down or flying before it burst, not for the burst's own blows, which had
+  knocked him down a frame earlier and capped a charged rune's push at a stagger). Gate (test_push_grows_with_size): every MVP
+  rune at sizes 0-2 x charge 1 / 1.5 / 2.5, tier and push non-decreasing with power (push within 0.15 m/s; the blades by their
+  twist), nothing severed, the legs working (>= 0.3) unless the size cracks bones (earth great).
+- **Leg damage capped**: the legs' blow impulse is `min(leg_J[size] x power, rune.leg_J_max)` (24 N s); the blades at most their
+  `rune_max_size` (medium) whatever the size or charge (voxels off at most 1.25 x medium's, a piece at most `blades.rune_piece_max`);
+  a rune's blow cracks no bone below its `vox.crack_size` (`bone_safe` hit key, Fighter.apply_hit).
+- **Each rune takes voxels its own way** (runes.json `vox`, through `Chunk.style`): fire chars (dark tint, small 2-voxel crumbs
+  falling slow), water and air sand-blast (1-4 voxel chips flung fast), earth craters (one wide heavy crater), telekinesis squeezes
+  (a crush radius scaled by the blow), ice shatters (pale rimed 2-voxel shards), blades slice (their own cut). Gate: every pair of
+  MVP runes differs in count, mean piece size or colour (`_vox_differ`; the old `_differ` no longer counts statuses).
+- **HitQueue** never merges a rune's own-push blow with another event (the merge had carried `own_push` off).
+- Magic numbers in rune_trap.gd (flicker weights, spike seeds, grow start) are named constants.
+
+Body and burst:
+- **Fire**: the column's updraft lifts him `updraft_m[size] x power` (0.14 / 0.28 / 0.42 m, held to 0.6; his legs let go as in
+  a jump), then the heat drives him back (`rune.react` recoil: 0.9 s at 1.1 m/s through his own legs, his free hand up). Medium:
+  rise 0.22 m, travel 0.81 m, stagger. The pillar wraps him: banded core / body / edge / dark tip, the tongues on the camera's
+  side thinned (`front_deg`, `front_k`) so he stays visible.
+- **Stone**: the spikes rise only round the trigger foot inside the glyph (above), in the floor's own slate (`rune.earth floor`).
+- **Ice**: shards are crystals (tapering to a white-rimmed point, leaning 24-48 deg), frost creeps up the rooted boots
+  (BodyOverlay "rime"), and he fights the root: his facing swings `struggle_deg` (28) either way through his own trunk while his
+  boots stay locked (34 deg peak to peak at medium, feet stray 0.06 m), his arms flailing.
+- **Razor**: the ring at the shin (rises to 0.38 m), closing from 1.1 to 0.7 m across over 0.3 s, spinning 2.5 rev/s, biting 0.35 s
+  with glints; a stagger twists him 3/4 of `twist_deg`; he limps on the spot (film: 0.6 s of walk-on).
+- **Thrown poses** (`rune.pose`): a knockdown or more slackens his arms and windmills them (thighs too in the air) for up to 0.9 s;
+  on landing his limbs settle one after another (legs, trunk, arms, head last). Air tumbles him backward (`tumble_dps` 300 / 480
+  at knockdown / fly x power up to 1.5: his trunk 167 deg from upright at a medium fly, feet over his head); telekinesis's throw
+  leaves his limbs trailing (`trail_k` 0.3 of the throw's speed moved from limbs to trunk, momentum kept).
+- **Contact**: a flash held 0.15 s at the trigger foot with a ripple running out over the floor (air's pale and unlit).
+- **Film**: captions say what the screen shows; a range clip opens the reel (the waiting rune from 4, 10 and 20 m).
+
+Still open: P3-2's cast-to-carve wiring (no game path carves a rune on this branch), payload runes, the chaos roll, and the 21
+non-MVP runes' own mechanics (data only).
+

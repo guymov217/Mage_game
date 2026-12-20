@@ -34,6 +34,7 @@ var beard := false
 var school := "ice"
 var glow_color := Color(0.36, 0.89, 0.98)
 var face_yaw := 0.0
+var _held_yaw := NAN              # his facing while a rune's control takes his turning (NAN: free)
 var identity := "adept"        # who he is drawn as (data/wizard_identities.json, WizardLook)
 var hat: WizardHat             # his hat (WizardLook.dress)
 var hands := {}                # his hands drawn smooth with fingers over the forearms' cells (WizardLook.put_hands)
@@ -318,7 +319,16 @@ func _update_glow() -> void:
 func _physics_process(dt: float) -> void:
 	if f == null or not is_instance_valid(f) or f.torso == null:
 		return
+	# A rune's control that takes his turning (telekinesis's hang: data/runes.json statuses "takes"): his facing is held
+	# where it was when it caught him, whoever asks it to turn (the player's camera, a bot).
+	if RuneTrap.takes(f).has("turn"):
+		if is_nan(_held_yaw):
+			_held_yaw = face_yaw
+		face_yaw = _held_yaw
+	else:
+		_held_yaw = NAN
 	f.yaw = conduct.body_yaw(face_yaw, dt) if conduct != null else face_yaw
+	f.yaw += RuneTrap.struggle_yaw(f)   # (frost's root: he twists on his frozen boots, fighting it; rune ice params.struggle_deg)
 	var ws := wand_side()
 	# A left-hander's wand is his main weapon: Fighter's main side is his left (its marks, and the mirrored grip of a blade
 	# held from the left; with the right hand's grip the left wand sagged and shook on its way to the point).
@@ -334,10 +344,23 @@ func _physics_process(dt: float) -> void:
 ## What he is told this physics step (Fighter.control's input): the stance, the walk (move_world in his own frame) and,
 ## while drawing, the wand arm pointed at the locked point (wand_mark).
 func drive_input() -> Dictionary:
-	if move_world.length_squared() < 1e-6 and aim_point == null:
+	var react := RuneTrap.reaction(f)
+	if move_world.length_squared() < 1e-6 and aim_point == null and react.is_empty():
 		return _stance
 	var inp := _stance.duplicate(true)
-	var local := Quaternion(Vector3.UP, f.yaw).inverse() * move_world
+	# What a rune's hit makes his body do itself for a moment (RuneTrap.reaction, rune.react): never the wand hand.
+	if react.has("cover"):
+		var RX: Dictionary = Tuning.value("rune.react")
+		var cm: Array = RX.cover_mark
+		var free := "off" if wand_side() == f.two_side else "main"
+		inp[free] = {"x": float(cm[0]) * (-1.0 if wand_side() == "L" else 1.0), "y": float(cm[1]), "tuck": 0.0}
+	if react.has("kneel"):
+		inp["kneel"] = true
+	var walk := move_world
+	if react.has("recoil"):
+		# (fire's heat: he backs out of the pillar through his own legs, rune.react recoil_mps, whatever he was told)
+		walk = RuneTrap.reaction_way(f, "recoil") * float(Tuning.value("rune.react").recoil_mps)
+	var local := Quaternion(Vector3.UP, f.yaw).inverse() * walk
 	inp.mx = local.x
 	inp.mz = local.z
 	if sprint:

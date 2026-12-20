@@ -303,6 +303,7 @@ func struck(at: Vector3, J: float, dir: Vector3) -> bool:
 	hp -= J * J * DAMAGE_K    # (what a blow does goes up with its square, as its energy does: a heavy hammer breaks what a sword only chips)
 	_hits += 1
 	hit.emit(self, at, J, dir)
+	RuneTrap.floor_struck(at, J)   # (a heavy blow on a floor piece under a waiting glyph breaks it: DESIGN's runes, rule 2)
 	if hp <= 0.0:
 		collapse(at, dir, J)
 		return true

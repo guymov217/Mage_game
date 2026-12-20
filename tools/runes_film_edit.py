@@ -13,6 +13,7 @@ FONTB = "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"
 SCHOOLS = ["fire", "water", "earth", "air", "ice", "telekinesis", "blades"]
 SHEET_S = [0.0, 0.15, 0.35, 0.6, 0.9, 1.25, 1.65, 2.0]
 FPS = 30
+LEAD_S = 1.4
 
 d, out_mp4, out_png = sys.argv[1], sys.argv[2], sys.argv[3]
 clips = []
@@ -22,26 +23,59 @@ for sc in SCHOOLS:
     b = int(re.findall(r"CUT out frame (\d+)", log)[0])
     sh = [int(f) for _s, _i, f, _t in re.findall(r"SHEET (\w+) (\d+) (\d+) ([\d.]+)", log)]
     m = json.loads(re.findall(r"MEASURE \w+ (\{.*\})", log)[0])
+    # (fix round 7, the critic's pacing: the take opens LEAD_S before his step: the living glyph and his walk onto it, not the
+    # carve's whole wait)
+    if sh:
+        a = max(a, sh[0] - int(LEAD_S * FPS))
     clips.append({"school": sc, "a": a, "b": b, "sheet": sh, "m": m})
     print(sc, a, b, round((b - a) / FPS, 2), "s", sh, json.dumps(m))
 json.dump(clips, open(f"{d}/cuts.json", "w"), indent=1)
+# (fix round 8, the critic: the waiting rune far away was never shown) D/range.avi + range.log (RANGE_SHOW=1): opens the reel
+rng = None
+try:
+	rl = open(f"{d}/range.log").read()
+	rng = (int(re.findall(r"RANGE in frame (\d+)", rl)[0]), int(re.findall(r"RANGE out frame (\d+)", rl)[0]))
+	print("range", rng)
+except (OSError, IndexError):
+	pass
 
+# Each school: the take, then a slow-motion replay of its push (fix round 6, the critic's pacing: the waits trimmed in the
+# film, the saved time on the push). The replay runs from REPLAY_PRE before the push (the step; the release for the holds:
+# ice's root, telekinesis's hang) to REPLAY_POST after it, at REPLAY_SPEED, captioned.
+REPLAY_PRE, REPLAY_POST, REPLAY_SPEED = 0.2, 1.2, 0.4
 inputs, chains, labels = [], [], []
 for k, c in enumerate(clips):
     inputs += ["-i", f"{d}/{c['school']}.avi"]
-    chains.append(f"[{k}:v]trim=start_frame={c['a']}:end_frame={c['b']},setpts=PTS-STARTPTS,fps={FPS},format=yuv420p[v{k}]")
-    labels.append(f"[v{k}]")
-graph = ";".join(chains) + ";" + "".join(labels) + f"concat=n={len(labels)}:v=1:a=0[v]"
+    step = c["sheet"][0] if c["sheet"] else c["a"]
+    push = step + int(round(float(c["m"].get("hold", 0.0)) * FPS))
+    r0 = max(c["a"], push - int(REPLAY_PRE * FPS))
+    r1 = min(c["b"], push + int(REPLAY_POST * FPS))
+    tf = f"{d}/_replay.txt"
+    open(tf, "w").write("replay  x%.1f" % REPLAY_SPEED)
+    chains.append(f"[{k}:v]split[s{k}a][s{k}b]")
+    chains.append(f"[s{k}a]trim=start_frame={c['a']}:end_frame={c['b']},setpts=PTS-STARTPTS,fps={FPS},format=yuv420p[v{k}]")
+    chains.append(f"[s{k}b]trim=start_frame={r0}:end_frame={r1},setpts=(PTS-STARTPTS)/{REPLAY_SPEED},fps={FPS},"
+                  f"drawtext=fontfile={FONT}:textfile={tf}:x=w-tw-28:y=24:fontsize=h/30:fontcolor=white@0.85:box=1:boxcolor=black@0.4:boxborderw=8,"
+                  f"format=yuv420p[r{k}]")
+    labels.append(f"[v{k}][r{k}]")
+nseg = 2 * len(clips)
+if rng:
+	inputs += ["-i", f"{d}/range.avi"]
+	k = len(clips)
+	chains.append(f"[{k}:v]trim=start_frame={rng[0]}:end_frame={rng[1]},setpts=PTS-STARTPTS,fps={FPS},format=yuv420p[rg]")
+	labels.insert(0, "[rg]")
+	nseg += 1
+graph = ";".join(chains) + ";" + "".join(labels) + f"concat=n={nseg}:v=1:a=0[v]"
 subprocess.run(["ffmpeg", "-v", "error", "-y"] + inputs + ["-filter_complex", graph, "-map", "[v]", "-r", str(FPS), "-c:v", "libx264",
                 "-preset", "medium", "-crf", "20", "-pix_fmt", "yuv420p", "-movflags", "+faststart", out_mp4], check=True)
 
-TW, TH, LW, CAP = 360, 168, 300, 22
-CROP = "crop=1200:560:240:190"
+TW, TH, LW, CAP = 360, 168, 300, 22  # (TW:TH = the crop's 2.14)
+CROP = "crop=1600:747:0:90"  # (the 4.6 m side camera: the whole width, the sky and the caption trimmed)
 GAME = {"fire": "Fire Snare", "water": "Water Snare", "earth": "Stone Snare", "air": "Wind Snare", "ice": "Frost Snare", "telekinesis": "Mind-Hand Snare", "blades": "Razor Snare"}
 img = Image.new("RGB", (LW + TW * 8, 30 + (TH + CAP) * len(clips)), (18, 18, 22))
 dr = ImageDraw.Draw(img)
 fb, fs, ft = ImageFont.truetype(FONTB, 20), ImageFont.truetype(FONT, 15), ImageFont.truetype(FONT, 14)
-dr.text((8, 6), "Runes in play: a medium rune, the foe steps on it. 8 frames from the step to 2 s after (cropped to the action). Push = change of his centre-of-mass speed (Razor: his shins).", font=fs, fill=(230, 230, 230))
+dr.text((8, 6), "Runes in play: a medium rune, the foe steps on it. 8 frames from the step to 2 s after (cropped to the action). Push = change of his centre-of-mass speed at the push.", font=fs, fill=(230, 230, 230))
 for r, c in enumerate(clips):
     y = 30 + r * (TH + CAP)
     for i, f in enumerate(c["sheet"][:8]):

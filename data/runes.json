@@ -122,7 +122,7 @@
       "lift": 0.15,
       "at": "shins",
       "when": "release",
-      "rule": "flat out from the centre, low at the shins, when the root ends or is broken: the stored burst",
+      "rule": "flat out from the centre, low at the shins, when the root ends on its time: the stored burst (torn free first by an outside push, it is lost)",
       "fallback": "on the centre: back along his own heading"
     },
     "hang_throw": {
@@ -525,6 +525,18 @@
       ],
       "damage_kind": "burn",
       "voxels": "char: chars and crumbles boot leather, shins and the robe hem (cloth burns first)",
+      "vox": {
+        "wsz": 0.9,
+        "piece_max": 2,
+        "tint": [
+          0.08,
+          0.05,
+          0.04,
+          0.8
+        ],
+        "fling_mps": 0.4,
+        "why": "char: the heat chars what it takes black and it crumbles off in crumbs (at most piece_max voxels a piece, tint 80% of the way to char); the Fire spot it leaves goes on charring"
+      },
       "knock": {
         "dir": "rise",
         "k": 1.07,
@@ -532,11 +544,17 @@
         "tier_small": "rock",
         "tier_medium": "stagger",
         "tier_great": "knockdown",
-        "why": "hot gas rising: a weak shove spread over the pillar's 0.6 s, all of it upward at the hem: on his toes at small, a step at medium, off his feet only at great; fire hurts more than it pushes"
+        "why": "hot gas rising: a weak shove spread over the pillar's 0.6 s, all of it upward at the hem: on his toes at small, a step at medium, off his feet only at great; fire hurts more than it pushes; the pillar's hot updraft bears his weight while it burns and lifts the robe and his heels params.updraft_m[size] x power (at most updraft_max_m), then the heat drives him back out of it a few steps, his free hand up before his face (rune.react recoil)"
       },
       "radius_scale": 0.9,
       "params": {
-        "pillar_h_m": 2.0
+        "pillar_h_m": 2.0,
+        "updraft_m": [
+          0.14,
+          0.28,
+          0.42
+        ],
+        "updraft_max_m": 0.6
       },
       "can_sever": false,
       "counter": "a wet robe does not catch; water on the glyph puffs it to steam; crouch-roll puts the robe out; jump it",
@@ -554,6 +572,12 @@
       ],
       "damage_kind": "blunt",
       "voxels": "spray: the jet blasts chips off soles and shins; the drop craters where he lands",
+      "vox": {
+        "wsz": 0.75,
+        "piece_max": 4,
+        "fling_mps": 1.4,
+        "why": "spray: the jet blasts small chips (at most piece_max voxels each) off the soles and shins, flung out in the spray; a narrow mouth (wsz)"
+      },
       "knock": {
         "dir": "lift_drop",
         "k": 2.05,
@@ -561,7 +585,7 @@
         "tier_small": "stagger",
         "tier_medium": "knockdown",
         "tier_great": "fly",
-        "why": "a column of water carries mass and pushes harder than it hurts (water's x1.75): a hard jet up the soles held 0.3 s that lifts him about lift_m (knockback.vy_max caps it), then the column falls away and drops him; a great geyser throws him clear of it"
+        "why": "a column of water carries mass and pushes harder than it hurts (water's x1.75): a hard jet up the soles held 0.3 s that lifts him at most lift_m (a great one about that: the column's cap, under knockback.vy_max), then the column falls away and drops him; a great geyser throws him clear of it"
       },
       "radius_scale": 0.9,
       "params": {
@@ -586,6 +610,12 @@
       ],
       "damage_kind": "blunt",
       "voxels": "crater: blunt craters in soles and shins; a great rune can crack a shin (a break, stage one, never off)",
+      "vox": {
+        "wsz": 1.15,
+        "heavy": 0.3,
+        "why": "crater: the stone heave craters the sole and shin, wide and deep (wsz, heavy: Fighter.apply_hit's blunt crater), and the crater falls as one lump; only a great one may crack the shin (crack_size: DESIGN rule 1); every other rune's crater stops at the bone",
+        "crack_size": 2
+      },
       "knock": {
         "dir": "up_away",
         "k": 2.9,
@@ -597,18 +627,15 @@
       },
       "radius_scale": 1.1,
       "params": {
-        "spikes": 7,
+        "spikes": 3,
         "spike_h_m": 1.2,
         "spike_base_m": 0.13,
-        "spike_ring_k": 0.9,
+        "spike_slots": 6,
+        "spike_ring_m": 0.75,
+        "spike_out_m": 0.5,
         "spike_clear_m": 0.3,
         "spike_tilt_deg": 18.0,
-        "spike_hp_mul": 0.5,
-        "spike_rgb": [
-          0.58,
-          0.5,
-          0.42
-        ]
+        "spike_hp_mul": 0.5
       },
       "can_sever": false,
       "counter": "jump or float over it; a heavy blunt hit or arcane on the glyph breaks the slab first; the spikes are cover for you too",
@@ -626,6 +653,12 @@
       ],
       "damage_kind": "push",
       "voxels": "blast: sand-blasts small grit chips off shins, boots and the robe hem",
+      "vox": {
+        "wsz": 1.25,
+        "piece_max": 1,
+        "fling_mps": 2.2,
+        "why": "blast: the gust sand-blasts a wide shallow patch (wsz) to single-voxel grit, flung far (fling_mps)"
+      },
       "knock": {
         "dir": "launch",
         "k": 3.8,
@@ -633,10 +666,16 @@
         "tier_small": "knockdown",
         "tier_medium": "fly",
         "tier_great": "fly",
-        "why": "the pushing school (x2.5): one fast gust under every part at once, limbs splayed, up and out at 53 degrees, and no hold; the only push allowed past knockback.vy_max (rune.air_vy_max): a great one launches his trunk about 1.6 m (the push's soft cap, knockback.dv_soft, holds a charged one there too), the highest throw of any rune, and even a small one takes him off his feet"
+        "why": "the pushing school (x2.5): one fast gust under every part at once, limbs splayed, up and out at 53 degrees, and no hold; the only push allowed past knockback.vy_max (rune.air_vy_max): a great one launches his trunk about 1.6 m (the push's soft cap, knockback.dv_soft, holds a charged one there too), the highest throw of any rune, and even a small one takes him off his feet; launched a knockdown or more he tumbles backward (params.tumble_dps [knockdown, fly], times power up to tumble_power_max): his feet come up and over at a fly (fix round 8)"
       },
       "radius_scale": 0.8,
-      "params": {},
+      "params": {
+        "tumble_dps": [
+          300.0,
+          480.0
+        ],
+        "tumble_power_max": 1.5
+      },
       "can_sever": false,
       "counter": "an earth Imbue (stone-coated, heavy) launches one tier lower; levitation turns it into a held float; a Ward aimed down halves it",
       "hook": "The only rune that launches you: up and out in one gust, higher than anything else throws you, helpless and with no grip at all: for the caster's next spell (x1.5 in the air).",
@@ -653,6 +692,17 @@
       ],
       "damage_kind": "stab",
       "voxels": "frost: the frost shatters surface voxels of boots and shins to frost chips; the boots freeze to the floor, the shins are never frozen through (no stage one from the rune)",
+      "vox": {
+        "piece_max": 2,
+        "tint": [
+          0.84,
+          0.93,
+          1.0,
+          0.6
+        ],
+        "fling_mps": 1.0,
+        "why": "frost: the surface voxels shatter (rune.frost_depth_k, rune.frost_wsz) to rimed shards of at most piece_max voxels, white-blue (tint)"
+      },
       "knock": {
         "dir": "shatter_out",
         "k": 1.16,
@@ -660,12 +710,15 @@
         "tier_small": "rock",
         "tier_medium": "stagger",
         "tier_great": "knockdown",
-        "why": "ice holds before it pushes: the bloom stores the burst in the frost crown, and when the root ends or is broken it shatters outward low at the shins, so a great one throws him down as he is freed"
+        "why": "ice holds before it pushes: the bloom stores the burst in the frost crown, and when the root ends on its time it shatters outward low at the shins, so a great one throws him down as he is freed; an outside knockdown that tears him free first lands a tier lower (tear_tier_drop) and the stored push is lost (DESIGN: פגיעה ביריב שנעוץ בקרח); rooted, he fights it: his trunk twists on his locked boots (his facing swung params.struggle_deg either way at struggle_hz, through his own trunk) and his arms flail for balance (struggle_arm_k of rune.pose's flail; fix round 8)"
       },
       "radius_scale": 1.1,
       "params": {
         "tear_free_tier": 2,
-        "tear_tier_drop": 1
+        "tear_tier_drop": 1,
+        "struggle_hz": 1.4,
+        "struggle_arm_k": 0.6,
+        "struggle_deg": 28.0
       },
       "can_sever": false,
       "counter": "fire melts it at once, a fire Imbue walks through; a Ward aimed down halves the hold; a blunt hit on the frozen boots breaks the ice, not the foot",
@@ -683,6 +736,13 @@
       ],
       "damage_kind": "blunt",
       "voxels": "squeeze: the hidden hand squeezes voxels out of the gripped ankle; the landing takes more",
+      "vox": {
+        "wsz": 0.6,
+        "crush": 0.045,
+        "piece_max": 6,
+        "fling_mps": 1.6,
+        "why": "squeeze: the hidden hand closes on the gripped ankle: a squeezing crater all round the point (crush, m at a medium rune's blow, growing with the blow) and its voxels squeezed out on every side in pieces of at most piece_max (fling_mps)"
+      },
       "knock": {
         "dir": "hang_throw",
         "k": 2.5,
@@ -690,13 +750,14 @@
         "tier_small": "stagger",
         "tier_medium": "knockdown",
         "tier_great": "fly",
-        "why": "telekinesis grips and throws on its own terms: no push at the burst; the hand lifts him by one ankle hang_m in hang_rise_s (feet dangling, turning slowly at hang_turn_dps), holds him still to the end of the 0.8 s hang, then throws him as one piece, a third of it up, in the caster's carve aim; a hit during the hang drops him and the throw is lost (never the throw and an air hit both)"
+        "why": "telekinesis grips and throws on its own terms: no push at the burst; the hand lifts him by one ankle hang_m in hang_rise_s (feet dangling, turning slowly at hang_turn_dps), holds him still to the end of the 0.8 s hang, then throws him as one piece, a third of it up, in the caster's carve aim; a hit during the hang drops him and the throw is lost (never the throw and an air hit both); thrown, his limbs trail behind the way he goes (params.trail_k of the throw's speed moved from his limbs to his trunk; fix round 8)"
       },
       "radius_scale": 0.7,
       "params": {
         "hang_m": 0.45,
         "hang_rise_s": 0.45,
-        "hang_turn_dps": 40.0
+        "hang_turn_dps": 40.0,
+        "trail_k": 0.3
       },
       "can_sever": false,
       "counter": "arcane breaks the hand; blades (Imbue or Burst) cut any grip; a hit on him during the hang drops him before the throw; the 2 s control immunity",
@@ -1008,6 +1069,9 @@
       ],
       "damage_kind": "cut",
       "voxels": "slice: cuts along the ring's line on both shins, cloth first; depth up to medium at every size",
+      "vox": {
+        "why": "slice: the ring's edge cuts thin slivers along its line (an edge blow, Fighter.apply_hit's cut), each under blades.rune_piece_max"
+      },
       "knock": {
         "dir": "shear",
         "k": 0.93,

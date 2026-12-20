@@ -53,6 +53,8 @@ var preview: VoxelShape = null
 var dive: VoxelShape = null
 var dive_rb: FxRibbon = null
 var head: VoxelShape = null
+var chips: VoxelShape = null       # the carve's and the strike's chips (rune.chips), drawn by the rune
+var _chips: Array = []             # [{f: spawn frame, p: Vector3 local, v: Vector3 local m/s, c: Color}]
 var solid: VoxelShape = null
 var glow: VoxelShape = null
 var decal: Decal = null
@@ -206,6 +208,24 @@ static func _q4(u: float) -> float:
 	return floorf(clampf(u, 0.0, 1.0) * 4.0 + 0.999) / 4.0
 
 
+## A palette role of school `sc` (bible 2.3: every colour from the palette, never a literal): [layer, value_k, alpha].
+## The floor's own stone (rune.earth floor: [base, shades...] per surface), what earth's spikes are torn from; [] for none.
+static func floor_cols(surface: String) -> Array:
+	var F: Dictionary = (dict("rune.earth").get("floor", {}) as Dictionary)
+	var out := []
+	for h in (F.get(surface, []) as Array):
+		out.append(Color.html(String(h)))
+	return out
+
+
+static func pcol(sc: String, ref: Array, pal: VfxPalette = null) -> Color:
+	if pal == null:
+		pal = VfxPalette.get_default()
+	var c := pal.color(sc, String(ref[0]))
+	var k := float(ref[1]) if ref.size() > 1 else 1.0
+	return Color(minf(c.r * k, 1.0), minf(c.g * k, 1.0), minf(c.b * k, 1.0), float(ref[2]) if ref.size() > 2 else 1.0)
+
+
 static func line_color(sc: String, pal: VfxPalette = null) -> Color:
 	if pal == null:
 		pal = VfxPalette.get_default()
@@ -306,9 +326,9 @@ static func paint(sc: String, size: int, kind: String) -> Array:
 	var px := int(p.px)
 	var N := int(p.n) * px
 	var alb := Image.create(N, N, false, Image.FORMAT_RGBA8)
-	alb.fill(Color(0, 0, 0, 0))
+	alb.fill(Color.TRANSPARENT)
 	var emi := Image.create(N, N, false, Image.FORMAT_RGB8)
-	emi.fill(Color(0, 0, 0))
+	emi.fill(Color.BLACK)
 	var pal := VfxPalette.get_default()
 	var gr: Dictionary = dict("rune.groove")
 	var gc := Color.html(String(gr.color))
@@ -346,22 +366,13 @@ static func paint(sc: String, size: int, kind: String) -> Array:
 		img.fill_rect(Rect2i(x, y, px - 2 * inset, px - 2 * inset), c)
 	# the groove: the cut cells dark, their neighbours darkened (the floor voxels darken, bible 4.5)
 	var groove := gc
-	var after_c := Color(0, 0, 0, 0)
-	if what == "after":
-		match sc:
-			"fire":
-				after_c = Color.html("#140f0d")
-			"water":
-				after_c = Color.html("#0a1530")
-			"air":
-				after_c = Color.html("#9a958a")
-			"ice":
-				after_c = Color.html("#d6f6ff")
-			_:
-				after_c = gc
-		groove = after_c
+	var ad: Dictionary = (dict("rune.after") as Dictionary).get(sc, {})
+	if what == "after" and ad.has("cut"):
+		# (the cut becomes what the school left in it: a palette role, rune.after.<school>.cut)
+		groove = pcol(sc, ad.cut, pal)
+	var rim_a := float(gr.rim_a) * (float(ad.get("rim_a_k", 1.0)) if what == "after" else 1.0)
 	for ci: Vector2i in rim:
-		put.call(alb, ci, Color(groove.r, groove.g, groove.b, float(gr.rim_a) * (0.6 if what == "after" and sc == "air" else 1.0)))
+		put.call(alb, ci, Color(groove.r, groove.g, groove.b, rim_a))
 	for ci: Vector2i in lit:
 		put.call(alb, ci, Color(groove.r, groove.g, groove.b, float(gr.line_a)))
 	# the line in the cut
@@ -383,9 +394,10 @@ static func paint(sc: String, size: int, kind: String) -> Array:
 					col = col.lerp(core, hk)
 					v = lerpf(line_rel, 1.0, hk)
 			"trig":
-				var front := float(step + 1) / float(p.trigger) * (1.0 + float(dict("rune.trigger").ring_k))
+				var tg := dict("rune.trigger")
+				var front := float(step + 1) / float(p.trigger) * (1.0 + float(tg.ring_k))
 				if float(c.d) <= front:
-					col = col.lerp(core, 0.35)
+					col = col.lerp(core, float(tg.core_mix))
 				else:
 					v = VfxData.f("vfx.form.rune.wait_energy") * float(em.line) / float(em.trigger)
 			"groove":
@@ -394,87 +406,123 @@ static func paint(sc: String, size: int, kind: String) -> Array:
 				v = 0.0
 		if v > 0.0:
 			put.call(emi, c.i, Color(col.r * v, col.g * v, col.b * v), maxi(1, px / 8))
+	if what == "trig":
+		_paint_trigger_rim(cs, step, emi, put, p, core)
 	if what == "after":
 		_paint_after(sc, cs, lit, alb, emi, put, p, pal)
 	return [alb, emi]
 
 
-## The aftermath (bible 4.5, 2.1 decal left behind): burned, wet, cracked, swept, frosted, crushed.
+## The trigger's front (bible 4.5, critic fix): a 1-cell ring of the school's core running out from the glyph's centre
+## with the lit front, past the glyph's reach to rim_out of it, over the floor round the cut too.
+static func _paint_trigger_rim(cs: Array, step: int, emi: Image, put: Callable, p: Dictionary, core: Color) -> void:
+	var tg := dict("rune.trigger")
+	var reach := 0.001
+	for c: Dictionary in cs:
+		reach = maxf(reach, (c.p as Vector2).length())
+	var cell := float(p.cell)
+	var u := float(step + 1) / float(p.trigger)
+	var r := u * reach * float(tg.rim_out) / cell
+	var w := float(tg.rim_cells) * 0.5
+	var half := int(p.half)
+	for i in range(-half, half + 1):
+		for j in range(-half, half + 1):
+			if absf(Vector2(i, j).length() - r) <= w:
+				put.call(emi, Vector2i(i, j), core)
+
+
+## The aftermath (bible 4.5, 2.1 decal left behind): burned, wet, cracked, swept, frosted, crushed. Every colour is a
+## palette role of the school's own and every share a number in rune.after.<school> (critic fix: no literal here).
 static func _paint_after(sc: String, cs: Array, lit: Dictionary, alb: Image, emi: Image, put: Callable, p: Dictionary, pal: VfxPalette) -> void:
 	var half := int(p.half)
+	var px := int(p.px)
+	var A: Dictionary = (dict("rune.after") as Dictionary).get(sc, {})
 	match sc:
 		"fire":
 			# soot round the char, and ember specks in the cut that glow 3 s (the decal's glow_s)
+			var soot := pcol(sc, A.soot, pal)
 			for ci: Vector2i in lit:
 				for d: Vector2i in [Vector2i(2, 0), Vector2i(-2, 0), Vector2i(0, 2), Vector2i(0, -2), Vector2i(1, 1), Vector2i(-1, -1)]:
 					var q: Vector2i = ci + d
-					if not lit.has(q) and _h(q.x, q.y, 3) < 0.45:
-						put.call(alb, q, Color(0.05, 0.04, 0.035, 0.45))
-				if _h(ci.x, ci.y, 7) < 0.35:
-					var c := pal.color("fire", "accent" if _h(ci.x, ci.y, 9) < 0.4 else "body")
-					put.call(emi, ci, c, maxi(1, int(p.px) / 4))
+					if not lit.has(q) and _h(q.x, q.y, 3) < float(A.soot_p):
+						put.call(alb, q, soot)
+				if _h(ci.x, ci.y, 7) < float(A.ember_p):
+					var c := pal.color("fire", "accent" if _h(ci.x, ci.y, 9) < float(A.ember_accent_p) else "body")
+					put.call(emi, ci, c, maxi(1, px / int(A.ember_inset)))
 		"water":
-			# the spill: wet floor darkened round the cut, two cells further, ragged
+			# the spill: wet floor darkened round the cut, spill_cells further, ragged
+			var wet := pcol(sc, A.spill, pal)
+			var n := int(A.spill_cells)
 			for ci: Vector2i in lit:
-				for dx in range(-2, 3):
-					for dz in range(-2, 3):
+				for dx in range(-n, n + 1):
+					for dz in range(-n, n + 1):
 						var q := ci + Vector2i(dx, dz)
-						if not lit.has(q) and _h(q.x, q.y, 5) < 0.55:
-							put.call(alb, q, Color(0.04, 0.07, 0.16, 0.42))
+						if not lit.has(q) and _h(q.x, q.y, 5) < float(A.spill_p):
+							put.call(alb, q, wet)
 		"earth":
 			# stepped radial cracks out of the cut (axis steps, away from the centre), their seams glowing a moment
+			var crack := pcol(sc, A.crack, pal)
+			var seam := pcol(sc, A.seam, pal)
+			var rubble := pcol(sc, A.rubble, pal)
+			var cl: Array = A.crack_len
 			var k := 0
 			for c: Dictionary in cs:
 				k += 1
-				if _h(k, 11, 2) > 0.16:
+				if _h(k, 11, 2) > float(A.crack_p):
 					continue
 				var q: Vector2i = c.i
 				var out := Vector2(q).normalized() if Vector2(q).length() > 0.1 else Vector2(1, 0)
-				for s in 2 + int(_h(k, 12, 2) * 4.0):
+				for s in int(cl[0]) + int(_h(k, 12, 2) * float(int(cl[1]) - int(cl[0]))):
 					var step := Vector2i(int(signf(out.x)), 0) if (s + k) % 2 == 0 else Vector2i(0, int(signf(out.y)))
 					q += step
 					if absi(q.x) > half or absi(q.y) > half:
 						break
-					put.call(alb, q, Color(0.03, 0.025, 0.02, 0.85))
-					put.call(emi, q, pal.color("earth", "core") * 0.5, maxi(1, int(p.px) / 3))
+					put.call(alb, q, crack)
+					put.call(emi, q, seam, maxi(1, px / int(A.seam_inset)))
 			for ci: Vector2i in lit:
-				if _h(ci.x, ci.y, 13) < 0.2:
-					put.call(alb, ci + Vector2i(1, 1), Color.html("#6d6658"))
+				if _h(ci.x, ci.y, 13) < float(A.rubble_p):
+					put.call(alb, ci + Vector2i(1, 1), rubble)
 		"air":
 			# swept clean: the cut pale, the dust heaped at the rim of the box
+			var dust := pcol(sc, A.dust, pal)
 			for i in range(-half, half + 1):
 				for j in range(-half, half + 1):
 					var r := maxi(absi(i), absi(j))
-					if r >= half - 1 and _h(i, j, 17) < 0.5:
-						put.call(alb, Vector2i(i, j), Color(0.24, 0.22, 0.2, 0.5))
+					if r >= half - 1 and _h(i, j, 17) < float(A.dust_p):
+						put.call(alb, Vector2i(i, j), dust)
 		"ice":
 			# rime: branching stepped crystals off the cut at +-45 deg, glints in it
+			var rime := pcol(sc, A.rime, pal)
+			var rl: Array = A.rime_len
 			var k := 0
 			for c: Dictionary in cs:
 				k += 1
 				var q: Vector2i = c.i
-				if _h(k, 21, 4) < 0.4:
+				if _h(k, 21, 4) < float(A.rime_p):
 					var dg := Vector2i(1 if _h(k, 22, 4) < 0.5 else -1, 1 if _h(k, 23, 4) < 0.5 else -1)
-					for s in 1 + int(_h(k, 24, 4) * 3.0):
+					for s in int(rl[0]) + int(_h(k, 24, 4) * float(int(rl[1]) - int(rl[0]))):
 						q += dg
 						if absi(q.x) > half or absi(q.y) > half:
 							break
-						put.call(alb, q, Color(0.84, 0.96, 1.0, 0.7))
-				if _h(k, 25, 4) < 0.12:
-					put.call(emi, c.i, pal.color("ice", "core"), maxi(1, int(p.px) / 4))
+						put.call(alb, q, rime)
+				if _h(k, 25, 4) < float(A.glint_p):
+					put.call(emi, c.i, pal.color("ice", "core"), maxi(1, px / int(A.glint_inset)))
 		"telekinesis":
 			# a round dent: concentric crush rings, dashed; the inner one glows violet a moment
-			for rr: float in [0.45, 0.75, 1.0]:
+			var ring := pcol(sc, A.ring, pal)
+			var glow := pcol(sc, A.glow, pal)
+			var dash := int(A.dash)
+			for rr: float in A.rings:
 				var rad := rr * float(half - 1)
 				var m := int(TAU * rad)
 				for s in m:
-					if s % 3 == 2:
+					if s % dash == dash - 1:
 						continue
 					var a := TAU * float(s) / float(maxi(m, 1))
 					var q := Vector2i(int(round(cos(a) * rad)), int(round(sin(a) * rad)))
-					put.call(alb, q, Color(0.07, 0.05, 0.09, 0.55))
-					if rr < 0.5:
-						put.call(emi, q, pal.color("telekinesis", "body") * 0.8, maxi(1, int(p.px) / 4))
+					put.call(alb, q, ring)
+					if rr < float(A.glow_below):
+						put.call(emi, q, glow, maxi(1, px / int(A.glow_inset)))
 
 
 # ------------------------------------------------------------------------------------------------ the beats (60 fps)
@@ -597,16 +645,13 @@ func _strike() -> void:
 	pin.position = C + Vector3.UP * float(P.S)
 	fx.add_child(pin)
 	fx._part(pin, "flash", float(st.flash_frames) / FPS, {})
-	_emit("rune.recipe.strike", "rune_strike", Vector3(0, 0.02, 0), 1.0, "")
-	var sub := 0
-	for sp: Dictionary in FxRecipes.specs("surface.floor", fx.mult * float(st.chips_k), fx.pal, school):
-		var e := fx._spawn_spec(sp, "rune_chips", C + Vector3.UP * 0.02, Vector3.UP, "", sub)
-		if e != null:
-			e.set_meta("rune_phase", "carve")
-		sub += 1
+	_emit("rune.recipe.strike", "rune_strike", Vector3.ZERO, 1.0, "")
+	# (the floor's own chips, thrown out of the point and out of the cut, gone within a second: never a heap on the glyph)
+	_make_chips(float(st.chips_k) * fx.mult)
 	fx._cue("rune_carve", C)
 	var li: Dictionary = VfxData.school(school, "light")
-	fx.director.lights.request("impact", fx.pal.color(school, "light"), float(li.energy) * fx.light_k * float(st.light_k), float(li.range), C + Vector3.UP * 0.3)
+	var lu := dict("rune.light_up")
+	fx.director.lights.request("impact", fx.pal.color(school, "light"), float(li.energy) * fx.light_k * float(st.light_k), float(li.range), C + Vector3.UP * float(lu.strike_m))
 	if light > 0:
 		fx.director.lights.set_energy(light, float(li.energy) * fx.light_k * float(dict("rune.head").light_k))
 	fx.director.feel.impact_near(int(st.trauma_class), fx.director.eye_pos().distance_to(C))
@@ -624,7 +669,6 @@ func _strike() -> void:
 	head = VoxelShape.new()
 	head.name = "RuneCutter"
 	fx.add_child(head)
-	_emit("rune.recipe.carve", "rune_carve", Vector3.ZERO, fx.mult, "rune_head", true)
 
 
 ## N+20: the glyph is carved; it waits. Its motes begin (the waiting budget: 40 voxels, 1 draw, no light).
@@ -663,7 +707,7 @@ func _trigger() -> void:
 	var li: Dictionary = VfxData.school(school, "light")
 	light_e = float(li.energy) * fx.light_k * float(dict("rune.burst_light").k)
 	light = fx.director.lights.request("travel", fx.pal.color(school, "light"), light_e * float(dict("rune.trigger").light_k), float(li.range),
-		C + Vector3.UP * 0.4, {"flicker_hz": float(li.flicker_hz), "flicker_amp": float(li.flicker_amp)})
+		C + Vector3.UP * float(dict("rune.light_up").trigger_m), {"flicker_hz": float(li.flicker_hz), "flicker_amp": float(li.flicker_amp)})
 
 
 ## T+6: the school's burst, upward (bible 4.5). The blow goes through the game's own path (on_impact: an area HitEvent).
@@ -681,19 +725,29 @@ func _burst() -> void:
 	glow.transform = Transform3D(basis, C)
 	fx.add_child(glow)
 	glow.set_fade(0.998, 1.0)
+	# (the trigger's motes have been drawn in to the centre: the burst takes their place, bible 3.1)
+	var drawn_in := []
+	for p: Dictionary in fx.parts:
+		if is_instance_valid(p.node) and String((p.node as Node).get_meta("rune_beat", "")) == "rune_trigger":
+			drawn_in.append(p.node)
+	for n: Node in drawn_in:
+		SpellFx._free(n)
 	_emit("rune.recipe.%s.burst" % school, "rune_burst", Vector3.ZERO, fx.mult, "")
 	fx._cue("impact", C)
 	fx._cue("impact_floor", C)
 	if school == "air":
 		var A := dict("rune.air")
+		var lu := dict("rune.light_up")
+		var tint := pcol("air", lu.air_tint, fx.pal)
+		tint.a = float(VfxData.dict("vfx.air.spiral").distort_tint_a)
 		var dz := FxDistort.make(String(VfxData.school("air", "distort")), float(P.R) * float(A.distort_k), float(A.distort_s),
-			Color(0.88, 0.97, 0.93, float(VfxData.dict("vfx.air.spiral").distort_tint_a)), fx.director.low_graphics)
-		dz.position = C + Vector3.UP * 0.35
-		dz.grow = VfxData.f("vfx.distort.ring_speed_mps") * 0.25
+			tint, fx.director.low_graphics)
+		dz.position = C + Vector3.UP * float(lu.air_distort_m)
+		dz.grow = VfxData.f("vfx.distort.ring_speed_mps") * float(lu.air_grow_k)
 		fx.add_child(dz)
 		fx._part(dz, "distort", float(A.distort_s), {})
 	elif school == "telekinesis":
-		lens = FxDistort.make("lens", 0.1, 0.0, fx._lens_rim(school), fx.director.low_graphics)
+		lens = FxDistort.make("lens", float(dict("rune.telekinesis").lens_r0_m), 0.0, fx._lens_rim(school), fx.director.low_graphics)
 		fx.add_child(lens)
 	if school == "ice" and feet_fn.is_valid():
 		var feet: Array = feet_fn.call()
@@ -711,8 +765,17 @@ func _burst() -> void:
 	var hit := dict("rune.hit")
 	var J := float(hit.J) * float(hit.get(school, 1.0)) * float(P.k)
 	var flags := {"charge": fx.charge, "great": fx.size == 2 and fx.charge >= VfxData.f("vfx.charge.hitstop_class_at")}
-	fx.director.feel.hit(J, flags)
-	fx.director.feel.impact_near(FeelService.klass_of(J, flags), fx.director.eye_pos().distance_to(C))
+	# (the burst lands (bible 6.1): offline at least a solid hit's stop; the feel's J only, the HitEvent keeps its own)
+	var klass := maxi(FeelService.klass_of(J, flags), int(hit.min_klass))
+	var bounds: Array = VfxData.arr("vfx.hitstop.class_J_mult")
+	var J_feel := maxf(J, float(bounds[clampi(klass - 1, 0, bounds.size() - 1)]) * Tuning.f("cover.strong_hit_J")) if klass > 0 else J
+	fx.director.feel.hit(J_feel, flags)
+	if fx.view == "victim":
+		# (his own camera: kicked away from the blow, from below, and shaken: bible 6.2)
+		var vd: Array = hit.victim_dir
+		fx.director.feel.victim_kick(klass, Vector3(float(vd[0]), float(vd[1]), float(vd[2])))
+	else:
+		fx.director.feel.impact_near(klass, fx.director.eye_pos().distance_to(C))
 	if fx.on_impact.is_valid():
 		fx.on_impact.call(fx, C - Vector3.UP * float(hit.below_m), Vector3.UP, J)
 
@@ -773,14 +836,14 @@ static func burst_life(sc: String, p: Dictionary, gripped := false) -> int:
 	match sc:
 		"fire":
 			var F := dict("rune.fire")
-			return int(F.rise) + int(F.hold) + int(F.sink)
+			return (int((F.body as Dictionary).rise) if bool(p.get("on_body", false)) else int(F.rise)) + int(F.hold) + int(F.sink)
 		"water":
 			var W := dict("rune.water")
-			return int(W.rise) + int(W.hold) + int(ceil(_fall_s(p) * FPS)) + int(ceil(0.45 * FPS))
+			return int(W.rise) + int(W.hold) + int(ceil(_fall_s(p) * FPS)) + int(ceil(float(W.tail_s) * FPS))
 		"earth":
 			var E := dict("rune.earth")
-			var rows: Array = E.rows
-			return int(rows[1]) + int(E.spikes) + int(E.hold) + int(rows[1]) * int(E.sink_every)
+			var top := int(ceil(float((E.rows as Array)[1]) * (1.0 + float(E.h_var))))
+			return top + int(E.spikes) + int(E.hold) + top * int(E.sink_every)
 		"air":
 			var A := dict("rune.air")
 			return int(A.rise) + int(A.hold) + int(A.out)
@@ -794,7 +857,7 @@ static func burst_life(sc: String, p: Dictionary, gripped := false) -> int:
 			return hold + int(I.shatter)
 		"telekinesis":
 			var T := _tk_t(p)
-			return int(T.open) + int(T.rise) + int(T.hold) + int(T.drop) + int(T.ripple_life)
+			return int(T.open) + int(T.rise) + int(T.hold) + int(T.drop) + int(T.end_frames)
 	return int(p.burst)
 
 
@@ -829,6 +892,13 @@ func update(eye: Vector3, dt: float) -> void:
 			fx.director.lights.move(light, p)
 	if head != null:
 		_update_carve(ff, step)
+	if chips != null:
+		var cc := chip_cubes(_chips, ff, P)
+		chips.set_cubes(cc)
+		chips.set_fade(1.0, fx.dim)
+		if cc.is_empty() and ff > float(carved_f):
+			SpellFx._free(chips)
+			chips = null
 	if decal != null and not handed:
 		_update_glyph(ff, eye)
 	if trig_f < 0 and not expired and fx.f >= carved_f and feet_fn.is_valid():
@@ -864,18 +934,79 @@ func _update_carve(ff: float, step: int) -> void:
 	var S := float(P.S)
 	cubes.append(_cube(Vector3.ZERO, float(hd.core_m), core, float(hd.energy), 0.0))
 	var rot := PI * 0.25 * float(step % 2)
+	var st := dict("rune.head_star")
+	var se: Array = st.e
 	for d: Vector3 in [Vector3.RIGHT, Vector3.LEFT, Vector3.FORWARD, Vector3.BACK, Vector3.UP]:
 		var dd := Basis(Vector3.UP, rot) * d
 		for s in int(hd.star_arm):
-			cubes.append(_cube(dd * S * float(s + 1) * 1.2, S * (1.0 - 0.3 * float(s)), core.lerp(line_color(school, fx.pal), 0.4 * float(s)), float(hd.energy) * (0.7 - 0.25 * float(s)), 0.0))
+			cubes.append(_cube(dd * S * float(s + 1) * float(st.step_k), S * (1.0 - float(st.shrink) * float(s)), core.lerp(line_color(school, fx.pal), float(st.mix) * float(s)), float(hd.energy) * (float(se[0]) - float(se[1]) * float(s)), 0.0))
 	head.set_cubes(cubes)
 	head.transform = Transform3D(Basis.IDENTITY, at)
 	head.set_fade(1.0, fx.dim)
 	fx._follow("rune_head", at)
 	if light > 0:
-		fx.director.lights.move(light, at + Vector3.UP * 0.2)
+		fx.director.lights.move(light, at + Vector3.UP * float(dict("rune.light_up").carve_m))
 	var s_k := clampi(int(floorf(ff - float(strike_f))), 0, int(P.carve) - 1)
 	_set_stage("carve:%d" % s_k, float(dict("rune.emission").fresh) * float((dict("rune.emission") as Dictionary).get(school, 1.0)) * fx.dim)
+
+
+## The chips (rune.chips; critic fix: their heap buried the waiting glyph): one every `every` cells, thrown as the cutter
+## reaches its cell, and strike_n at the strike; each flies OUT from the glyph's centre through its cell, lands outside
+## the glyph's box, bounces once, lies, and shrinks out in quarter steps. Deterministic (hashes of the rune's seed).
+func _make_chips(k: float) -> void:
+	var ch := dict("rune.chips")
+	var cols := []
+	for c: String in ch.colors:
+		cols.append(Color(c))
+	var ov: Array = ch.out_mps
+	var uv: Array = ch.up_mps
+	var n := cells.size()
+	var lift := float(ch.lift_m)
+	var add := func(f0: int, p: Vector2, i: int) -> void:
+		var out := Vector3(p.x, 0.0, p.y)
+		if out.length() < 0.01:
+			var a := TAU * _h(i, 91, _seed)
+			out = Vector3(cos(a), 0.0, sin(a))
+		out = out.normalized()
+		var v := out * lerpf(float(ov[0]), float(ov[1]), _h(i, 92, _seed)) + Vector3.UP * lerpf(float(uv[0]), float(uv[1]), _h(i, 93, _seed))
+		_chips.append({"f": f0, "p": Vector3(p.x, lift, p.y), "v": v, "c": cols[int(_h(i, 94, _seed) * (float(cols.size()) - 0.001))]})
+	for i in int(round(float(ch.strike_n) * k)):
+		add.call(strike_f, Vector2.ZERO, 1000 + i)
+	for j in range(0, n, maxi(1, int(round(float(ch.every) / maxf(k, 0.1))))):
+		add.call(strike_f + int(floorf(float(j) / float(n) * float(P.carve))), (cells[j] as Dictionary).p, j)
+	chips = VoxelShape.new()
+	chips.name = "RuneChips"
+	chips.transform = Transform3D(basis, C)
+	fx.add_child(chips)
+
+
+## The chips at effect frame `ff` (local frame, the floor at y 0): ballistic, one bounce, then lying; shrinking out.
+static func chip_cubes(list: Array, ff: float, p: Dictionary) -> Array:
+	var ch := dict("rune.chips")
+	var sz := float((VfxData.arr("vfx.voxel_m"))[int(ch.size)])
+	var g := float(ProjectSettings.get_setting("physics/3d/default_gravity"))
+	var life := float(ch.life_s)
+	var shrink := float(ch.shrink_s)
+	var out := []
+	for c: Dictionary in list:
+		var t := (ff - float(c.f)) / FPS
+		if t < 0.0 or t >= life:
+			continue
+		var v: Vector3 = c.v
+		var p0: Vector3 = c.p
+		var hc := sz * 0.5
+		var t1 := (v.y + sqrt(v.y * v.y + 2.0 * g * maxf(p0.y - hc, 0.0))) / g
+		var vb := (g * t1 - v.y) * float(ch.bounce)
+		var t2 := t1 + 2.0 * vb / g
+		var tt := minf(t, t2)
+		var y := p0.y + v.y * t - 0.5 * g * t * t
+		if t >= t1:
+			var tb := tt - t1
+			y = hc + maxf(vb * tb - 0.5 * g * tb * tb, 0.0)
+		var q := Vector3(p0.x + v.x * tt, y, p0.z + v.z * tt)
+		var k := _q4((life - t) / shrink)
+		out.append(_cube(q, sz * k, c.c, 0.0, 1.0))
+	return out
 
 
 ## The waiting glyph breathes (8 levels, 2 s) at 15% energy, full within 8 m of the eye and faint beyond; the trigger's
@@ -915,8 +1046,11 @@ func _update_burst(ff: float, step: int, dt: float) -> void:
 		for i: int in grips:
 			if i < all.size():
 				feet.append(inv * ((all[i] as Vector3) - C))
-	var S := {"a": a, "step": step, "seed": _seed, "feet": feet, "gripped": not grips.is_empty()}
-	var key := "%d|%d|%d" % [int(floorf(a)), step, feet.size()]
+	# (the eye's side in the burst's frame, in 8 sectors: water's bright strip faces it)
+	var el := basis.inverse() * (fx.director.eye_pos() - C)
+	var sector := int(posmod(int(round(atan2(el.z, el.x) / (TAU / 8.0))), 8))
+	var S := {"a": a, "step": step, "seed": _seed, "feet": feet, "gripped": not grips.is_empty(), "eye_ang": float(sector) * TAU / 8.0}
+	var key := "%d|%d|%d|%d" % [int(floorf(a)), step, feet.size(), sector]
 	if not feet.is_empty() or school == "telekinesis" or school == "air":
 		key += "|%.3f" % a
 	if key != _key:
@@ -938,7 +1072,7 @@ func _update_burst(ff: float, step: int, dt: float) -> void:
 		var tau := float(bl.fire_tau_s) if school == "fire" else float(bl.tau_s)
 		var c := clampf(a / float(bl.attack), 0.0, 1.0) if a < float(bl.attack) else exp(-(a - float(bl.attack)) / FPS / tau)
 		fx.director.lights.set_energy(light, light_e * c)
-		fx.director.lights.move(light, C + Vector3.UP * (lift_y(a) + 0.5))
+		fx.director.lights.move(light, C + Vector3.UP * (lift_y(a) + float(dict("rune.light_up").burst_m)))
 	if lens != null:
 		var T := _tk_t(P)
 		var y := lift_y(a)
@@ -946,7 +1080,7 @@ func _update_burst(ff: float, step: int, dt: float) -> void:
 		var drop0 := float(T.open) + float(T.rise) + float(T.hold)
 		var gone := clampf((a - drop0) / float(T.drop), 0.0, 1.0)
 		lens.radius = maxf(r * float(T.lens_k) * (1.0 - gone), 0.01)
-		lens.position = C + Vector3.UP * (y + 0.05)
+		lens.position = C + Vector3.UP * (y + float(T.lens_up_m))
 		lens.visible = gone < 1.0
 		lens.step(dt)
 		if gone > 0.0 and not _drop_spawned:
@@ -1008,7 +1142,7 @@ func _measure(ph: String) -> void:
 	var cubes := 0
 	var draws := 0
 	var em := 0.0
-	var shapes := {"preview": [preview], "carve": [head], "wait": [], "burst": [solid, glow], "after": [solid, glow]}
+	var shapes := {"preview": [preview], "carve": [head, chips], "wait": [], "burst": [solid, glow], "after": [solid, glow]}
 	for s: Variant in shapes[ph]:
 		if s != null and is_instance_valid(s):
 			var vs := s as VoxelShape
@@ -1059,16 +1193,22 @@ func _emit(key: String, beat: String, at_local: Vector3, m: float, follow: Strin
 	if not has(key):
 		return
 	var sub := 0
-	var ph := {"rune_carve": "carve", "rune_wait": "wait", "rune_strike": "carve", "rune_trigger": "burst", "rune_burst": "burst",
+	var ph := {"rune_wait": "wait", "rune_strike": "carve", "rune_trigger": "burst", "rune_burst": "burst",
 		"rune_shatter": "burst", "rune_drop": "burst"}.get(beat, "burst")
 	for raw: Dictionary in arr(key):
 		var sp := FxRecipes.to_spec(raw, m, fx.pal, school, fx.desat)
+		if bool(sp.get("at_peak", false)):
+			# (thrown from the head only once the jet has peaked: rune.<school>.rise frames after the burst, at its height)
+			sp.erase("at_peak")
+			sp["delay_s"] = float(dict("rune." + school).rise) / FPS
+			sp["offset"] = Vector3.UP * float(P.H)
 		if stream and not bool(sp.get("one_shot", true)) and not sp.has("emit_s"):
 			sp["emit_s"] = 1000.0   # (until the beat that rides it stops it)
 		var e := fx._spawn_spec(sp, beat, C + basis * at_local, Vector3.UP, follow, sub)
 		if e != null:
 			e.set_meta("rune_own", true)
 			e.set_meta("rune_phase", ph)
+			e.set_meta("rune_beat", beat)
 		sub += 1
 
 
@@ -1095,8 +1235,11 @@ static func draw(sc: String, p: Dictionary, S: Dictionary, pal: VfxPalette = nul
 	return {"solid": [], "glow": []}
 
 
-## Fire: a pillar of tongues. Outer and inner tongues of L cubes (M at the tips), bright bottom, orange body, red tips,
-## a white core only at the base; up in 5 frames, re-rolled at 15 Hz, then sinking into the floor row by row; smoke above.
+## Fire: a pillar of tongues (critic fix: never upside down). Each tongue is one cell wide at its foot, two cells wide and
+## brightest at about 30% of its height, one cell again above, pointed in M at the tip; its bands go body -> accent ->
+## body -> edge up it (bible 2.2: stepped tongues, red tips); a white core only over the bottom few rows, never brighter
+## than 1.5x the body (the base keeps its cube edges). Up in 5 frames, re-rolled at 15 Hz, then each tongue shortens from
+## the top; smoke puffs leave the outer tongues' tips, rising as the tongue did, and shrink out in quarter steps.
 static func _fire_d(p: Dictionary, S: Dictionary, pal: VfxPalette) -> Dictionary:
 	var F := dict("rune.fire")
 	var solid := []
@@ -1107,59 +1250,119 @@ static func _fire_d(p: Dictionary, S: Dictionary, pal: VfxPalette) -> Dictionary
 	var H := float(p.H)
 	var L := float(p.L)
 	var M := float(p.M)
-	var up := _ease_out(a / float(F.rise))
-	var sink := clampf((a - float(F.rise) - float(F.hold)) / float(F.sink), 0.0, 1.0)
-	var n := int(F.tongues)
+	# On a body (RuneTrap: the burst rises under his feet) the pillar is one sheath round his robe that climbs it: the
+	# tongues close up on the hem's radius, more of them, and they climb over `body.rise` (bible 4.5, fire: "climbs the robe").
+	var on_body := bool(p.get("on_body", false))
+	var B: Dictionary = F.body
+	var rise := float(B.rise) if on_body else float(F.rise)
+	var up := _ease_out(a / rise)
+	var sink := pow(clampf((a - rise - float(F.hold)) / float(F.sink), 0.0, 1.0), float(F.sink_ease))
+	var n := int(B.tongues) if on_body else int(F.tongues)
 	var ni := int(F.inner)
 	var e: Array = F.e
-	var cols := [pal.color("fire", "accent"), pal.color("fire", "body"), pal.color("fire", "edge")]
+	var bands: Array = F.bands
+	var wide: Array = F.wide
+	var cols := []
+	for l: String in F.band_layers:
+		cols.append(pal.color("fire", l))
+	if on_body:
+		# (fix round 8, the critic: a flat single-tone slab before him. Wrapped round him: a hot white-yellow core low, orange
+		# up the robe, red edges, dark red tips (body.band_layers; "tip" is the edge darkened by body.tip_dark_k), and on the
+		# eye's side (S.eye_ang, body.front_deg wide) the tongues only lick the hem (body.front_k): his body stays in sight)
+		bands = B.bands
+		e = B.e
+		cols = []
+		for l: String in B.band_layers:
+			cols.append(pal.color("fire", "edge").darkened(float(B.tip_dark_k)) if l == "tip" else pal.color("fire", l))
+	var rk: Array = F.ring_k
+	var iv: Array = F.inner_r_var
+	var ov: Array = F.outer_r_var
+	var smoke_c := pal.color("fire", "matter")
 	for i in n:
 		var inner := i < ni
 		var cnt := ni if inner else n - ni
 		var idx := i if inner else i - ni
-		var ang := TAU * (float(idx) + 0.5 * _h(i, 1, sd)) / float(cnt) + (0.4 if inner else 0.0)
-		var rk: Array = F.ring_k
-		var rad := R * (float(rk[0]) * (0.5 + 0.5 * _h(i, 2, sd)) if inner else float(rk[1]) * (0.8 + 0.2 * _h(i, 3, sd)))
+		var ang := TAU * (float(idx) + 0.5 * _h(i, 1, sd)) / float(cnt) + (float(F.inner_turn) if inner else 0.0)
+		var rad := R * (float(rk[0]) * lerpf(float(iv[0]), float(iv[1]), _h(i, 2, sd)) if inner else float(rk[1]) * lerpf(float(ov[0]), float(ov[1]), _h(i, 3, sd)))
+		if on_body:
+			ang = TAU * (float(idx) + float(B.jitter) * _h(i, 1, sd)) / float(cnt) + (float(F.inner_turn) if inner else 0.0)
+			rad = float(B.hem_r_m) * (float(B.inner_k) if inner else 1.0)
 		var hk: Array = F.inner_h_k if inner else F.h_k
 		var hgt := H * lerpf(float(hk[0]), float(hk[1]), _h(i, step, sd + 5)) * up
+		if on_body and not inner and absf(wrapf(ang - float(S.get("eye_ang", 0.0)), -PI, PI)) < deg_to_rad(float(B.front_deg)) * 0.5:
+			hgt *= float(B.front_k)
 		var rows := int(hgt / L)
 		var now := int(floorf(float(rows) * (1.0 - sink)))
 		var base := Vector3(cos(ang) * rad, 0.0, sin(ang) * rad)
 		var side := Vector3(-sin(ang), 0.0, cos(ang))
+		var radial := Vector3(cos(ang), 0.0, sin(ang))
 		for j in now:
 			var hf := float(j) / maxf(float(rows), 1.0)
 			var sz := L if hf < float(F.tip_k) else M
 			var y := (float(j) + 0.5) * L
-			var lean := 1.0 - float(F.lean_in) * hf
-			var wob := sin(float(step) * 1.7 + float(i) * 2.3) * float(F.wobble) * L * hf
+			var lean := 1.0 - (float(B.lean_in) if on_body else float(F.lean_in)) * hf
+			var wob := sin(float(step) * float(F.wob_step) + float(i) * float(F.wob_tongue)) * float(F.wobble) * L * hf
 			var cpos := Vector3(base.x * lean, y, base.z * lean) + side * wob
-			var band := 0 if hf < 0.22 else (1 if hf < 0.62 else 2)
-			var w := 2 if j < int(F.base_rows) else 1
+			var band := bands.size()
+			for b in bands.size():
+				if hf < float(bands[b]):
+					band = b
+					break
+			var w := 2 if hf >= float(wide[0]) and hf < float(wide[1]) else 1
 			for bx in w:
-				for bz in w:
-					var off := Vector3((float(bx) - float(w - 1) * 0.5) * sz, 0.0, (float(bz) - float(w - 1) * 0.5) * sz)
-					solid.append(_cube((cpos + off).snapped(Vector3.ONE * M * 0.5), sz, cols[band], float(e[band]), 0.0))
-	# the white core, at the base only (bible 2.2: only the core goes white)
+				# (two wide across the tongue's face and one deep: a flat tongue, never a 2x2 blob)
+				var off := side * (float(bx) - float(w - 1) * 0.5) * sz
+				solid.append(_cube((cpos + off).snapped(Vector3.ONE * M * float(F.snap_k)), sz, cols[band], float(e[band]), 0.0))
+		# smoke from the tip of every outer tongue (it rises as the tongue did, damped, growing; quarter-step shrink at its end)
+		if not inner and a > rise:
+			var every := int(F.smoke_every)
+			var life := float(F.smoke_life)
+			var first := int(ceil((a - life) / float(every)))
+			for q in range(maxi(first, int(ceil(rise / float(every)))), int(floorf(a / float(every))) + 1):
+				var age := (a - float(q * every)) / FPS
+				if age < 0.0:
+					continue
+				var tq := float(q * every)
+				var hq := H * lerpf(float(hk[0]), float(hk[1]), _h(i, int(floorf(tq / FPS * f("rune.fps_step"))), sd + 5))
+				var sq := pow(clampf((tq - rise - float(F.hold)) / float(F.sink), 0.0, 1.0), float(F.sink_ease))
+				var top := hq * (1.0 - sq)
+				var damp := float(F.smoke_damp)
+				var srise := float(F.smoke_v0_mps) * (1.0 - exp(-damp * age)) / damp
+				var lean_t := 1.0 - (float(B.lean_in) if on_body else float(F.lean_in))
+				var sp := Vector3(base.x * lean_t, top + srise, base.z * lean_t) + radial * srise * float(F.smoke_from)
+				var g := _q4(1.0 - age * FPS / life)
+				var ssz := L * (1.0 + float(F.smoke_grow) * age * FPS / life) * g
+				if ssz > 0.001:
+					solid.append(_cube(sp.snapped(Vector3.ONE * M * float(F.snap_k)), ssz, smoke_c, 0.0, 1.0))
+	# the white core, at the base only (bible 2.2: only the core goes white), 1.5x the body at most
 	var crow := int(floorf(H * float(F.core_h_k) * up * (1.0 - sink) / M))
 	var cw := int(F.core_w)
 	for j in crow:
 		for bx in cw:
 			for bz in cw:
-				solid.append(_cube(Vector3((float(bx) - 0.5) * M, (float(j) + 0.5) * M, (float(bz) - 0.5) * M), M, pal.color("fire", "core"), float(F.core_e), 0.0))
-	# the smoke cap: shaded, dark, rising and growing (it shrinks out in quarter steps as the pillar dies)
-	if a > float(F.rise):
-		var age := (a - float(F.rise)) / FPS
-		var gone := _q4(1.0 - sink)
-		for k in int(F.smoke):
-			var sp := Vector3((_h(k, 31, sd) - 0.5) * R * 0.7, H * up * (0.8 + 0.2 * _h(k, 32, sd)) + age * float(F.smoke_rise_mps), (_h(k, 33, sd) - 0.5) * R * 0.7)
-			var sz := L * (1.0 + 0.6 * _h(k, 34, sd)) * gone
-			if sz > 0.001:
-				solid.append(_cube(sp.snapped(Vector3.ONE * M * 0.5), sz, pal.color("fire", "matter"), 0.0, 1.0))
+				solid.append(_cube(Vector3((float(bx) - float(cw - 1) * 0.5) * M, (float(j) + 0.5) * M, (float(bz) - float(cw - 1) * 0.5) * M), M, pal.color("fire", "core"), float(F.core_e), 0.0))
 	return {"solid": solid, "glow": []}
 
 
-## Water: a geyser that falls back. A dark shaded column with rising bands and a white crest; its top breaks into a ragged
-## crown of sheets that come down; the column falls back under gravity and lands in broken splash arcs.
+## Water's jet height at burst frame `a` (it rises eased, holds, then falls back under g).
+static func _water_top(a: float, H: float) -> float:
+	var W := dict("rune.water")
+	var g := absf(float((VfxData.school("water", "motion") as Dictionary).gravity))
+	var rise := float(W.rise)
+	var hold := float(W.hold)
+	if a < rise:
+		return H * _ease_out(a / rise)
+	if a < rise + hold:
+		return H
+	var ft := (a - rise - hold) / FPS
+	return maxf(0.0, H - 0.5 * g * ft * ft)
+
+
+## Water: a geyser that falls back (critic fix: never a bucket with a lid, never a piston). A tapering ragged jet: every
+## row wobbles and shifts, its blocks sit in and out; a mid-blue shaded body with a brighter strip on the eye's side and
+## foam streaks riding up; its crest the pale cyan core broken into tongues. The crown rides the head and is thrown at the
+## peak; falling, the top drops row by row and each released row breaks into droplets that arc out and down to the floor;
+## the splash where the column lands runs in broken arcs.
 static func _water_d(p: Dictionary, S: Dictionary, pal: VfxPalette) -> Dictionary:
 	var W := dict("rune.water")
 	var solid := []
@@ -1174,76 +1377,126 @@ static func _water_d(p: Dictionary, S: Dictionary, pal: VfxPalette) -> Dictionar
 	var g := absf(float((VfxData.school("water", "motion") as Dictionary).gravity))
 	var rise := float(W.rise)
 	var hold := float(W.hold)
-	var top := 0.0
-	var fall_t := maxf(0.0, (a - rise - hold) / FPS)
-	if a < rise:
-		top = H * _ease_out(a / rise)
-	elif a < rise + hold:
-		top = H
-	else:
-		top = maxf(0.0, H - 0.5 * g * fall_t * fall_t)
+	var top := _water_top(a, H)
 	var rc := R * float(W.col_r_k)
 	var rows := int(top / L)
-	var eb: Array = W.e_body
-	var flare: Array = W.flare_k
-	for j in rows:
-		var wob := 1.0 + float(W.wobble) * sin(TAU * float(W.wobble_hz) * a / FPS + float(j) * 0.7)
-		# (narrow where it leaves the floor, flaring as it climbs: a jet, not a pole)
-		var r := rc * wob * lerpf(float(flare[0]), float(flare[1]), float(j) / maxf(float(rows), 1.0))
+	var peak_rows := int(H / L)
+	var tp: Array = W.taper
+	var body := pal.color("water", "body").lerp(pal.color("water", "accent"), float(W.body_lift))
+	var strip := pal.color("water", "body").lerp(pal.color("water", "accent"), float(W.strip_lift))
+	var core := pal.color("water", "core")
+	var eye_ang := float(S.get("eye_ang", PI * 0.5))
+	var strip_w := deg_to_rad(float(W.strip_deg))
+	var nt := int(W.tongues)
+	var trows := int(W.tongue_rows)
+	var t_now := a / FPS
+	# (each row's own wobble and shift: the jet's silhouette is ragged and alive)
+	var row_c := func(j: int) -> Vector3:
+		var ph := TAU * float(W.wobble_hz) * t_now + float(j) * float(W.row_phase)
+		return Vector3(sin(ph + _h(j, 3, sd) * TAU), 0.0, cos(ph * 0.8 + _h(j, 4, sd) * TAU)) * L * float(W.row_off_k)
+	var row_r := func(j: int, of: int) -> float:
+		var wob := 1.0 + float(W.wobble) * sin(TAU * float(W.wobble_hz) * t_now + float(j) * float(W.row_phase))
+		return rc * wob * lerpf(float(tp[0]), float(tp[1]), float(j) / maxf(float(of), 1.0))
+	for j in rows + trows:
+		var r: float = row_r.call(j, peak_rows)
 		var cnt := maxi(6, int(TAU * r / L))
-		var crest := j >= rows - int(W.crest_rows)
+		var ctr: Vector3 = row_c.call(j)
 		for k in cnt:
 			var ang := TAU * (float(k) + 0.5 * float(j % 2)) / float(cnt)
-			# (a ragged skin: every block sits in or out a little, so the column never draws a clean cylinder)
+			# (the crest in tongues: some angular columns stand proud by up to tongue_rows, the rest end lower)
+			var tg := 0.5 + 0.5 * cos(float(nt) * ang + _h(nt, 7, sd) * TAU)
+			var col_top := rows - 1 + int(round(float(trows) * tg)) - trows / 2
+			if j > col_top:
+				continue
 			var rr := r * (1.0 + float(W.rag) * (_h(k, j, sd + 7) - 0.5))
-			var q := Vector3(cos(ang) * rr, (float(j) + 0.5) * L, sin(ang) * rr).snapped(Vector3.ONE * M * 0.5)
-			# (white water: streaks of foam riding up the jet, band_speed rows a step; never whole rings)
+			var q := (ctr + Vector3(cos(ang) * rr, (float(j) + 0.5) * L, sin(ang) * rr)).snapped(Vector3.ONE * M * 0.5)
+			var crest := j > col_top - int(W.crest_rows)
 			var foam := _h(k, j - step * int(W.band_speed), sd + 9) < float(W.foam)
+			var facing := absf(wrapf(ang - eye_ang, -PI, PI)) < strip_w
 			if crest:
-				solid.append(_cube(q, L, pal.color("water", "core"), float(W.e_crest), 0.0))
+				solid.append(_cube(q, L, core, float(W.e_crest), 0.0))
 			elif foam:
 				solid.append(_cube(q, L, pal.color("water", "accent"), float(W.e_band), 0.0))
+			elif _h(k, j, sd + 11) < float(W.skin_gap):
+				continue   # (a broken jet: the man inside shows through, never a solid blue box)
+			elif facing:
+				solid.append(_cube(q, L, strip, float(W.e_strip), 1.0, 0.5))
 			else:
-				solid.append(_cube(q, L, pal.color("water", "body") if j > rows / 2 else pal.color("water", "edge"), float(eb[0]) if j > rows / 2 else float(eb[1]), 1.0, 0.5))
-	# the crown: ragged rings of sheet thrown off the top as it peaks, falling (g) and gone as they land
+				solid.append(_cube(q, L, body, float(W.e_body), 1.0, 0.5))
+	# the crown: thrown off the head at the peak (never before it), ragged rings of sheet arcing out and down
+	var cov: Array = W.crown_out_var
+	var cuv: Array = W.crown_up_var
 	for c in int(W.crown_rings):
-		var a0 := rise - 1.0 + float(c) * 3.0
+		var a0 := rise + float(c) * float(W.crown_gap)
 		var tc := (a - a0) / FPS
 		if tc < 0.0:
 			continue
 		var n := int(W.crown_n)
 		for k in n:
-			if _h(k, c, sd + 41) < float(W.crown_gap):
+			if _h(k, c, sd + 41) < float(W.crown_skip):
 				continue
 			var ang := TAU * (float(k) + _h(k, c, sd + 42)) / float(n)
 			var dir := Vector3(cos(ang), 0.0, sin(ang))
-			var vo := float(W.crown_out_mps) * (0.7 + 0.6 * _h(k, c, sd + 43))
-			var vu := float(W.crown_up_mps) * (0.4 + 0.8 * _h(k, c, sd + 44))
-			var q := dir * (rc + vo * tc) + Vector3.UP * (H + vu * tc - 0.5 * g * tc * tc)
+			var vo := float(W.crown_out_mps) * lerpf(float(cov[0]), float(cov[1]), _h(k, c, sd + 43))
+			var vu := float(W.crown_up_mps) * lerpf(float(cuv[0]), float(cuv[1]), _h(k, c, sd + 44))
+			var q := dir * (rc * float(tp[1]) + vo * tc) + Vector3.UP * (H + vu * tc - 0.5 * g * tc * tc)
 			if q.y <= M * 0.5:
 				continue
-			var lead := _h(k, c, sd + 45) < 0.45
-			solid.append(_cube(q.snapped(Vector3.ONE * M * 0.5), M, pal.color("water", "core") if lead else pal.color("water", "body"), float(W.e_crest) if lead else float(eb[0]), 0.0 if lead else 1.0, 0.5))
+			var lead := _h(k, c, sd + 45) < float(W.crown_lead_p)
+			solid.append(_cube(q.snapped(Vector3.ONE * M * 0.5), M, core if lead else body, float(W.e_crest) if lead else float(W.e_body), 0.0 if lead else 1.0, 0.5))
+	# falling: every row the top has left breaks into droplets that arc out and down under g, and go out as they land
+	if a > rise + hold:
+		var dov: Array = W.drop_out_mps
+		var duv: Array = W.drop_up_mps
+		var every := int(W.drop_every)
+		var land_f := float(W.drop_land_frames)
+		for j in range(rows, peak_rows):
+			var y0 := (float(j) + 0.5) * L
+			var t0 := sqrt(2.0 * maxf(H - y0, 0.0) / g)
+			var tj := (a - rise - hold) / FPS - t0
+			if tj < 0.0:
+				continue
+			var r: float = row_r.call(j, peak_rows)
+			var cnt := maxi(6, int(TAU * r / L))
+			var ctr: Vector3 = row_c.call(j)
+			for k in range(j % every, cnt, every):
+				var ang := TAU * (float(k) + 0.5 * float(j % 2)) / float(cnt)
+				var dir := Vector3(cos(ang), 0.0, sin(ang))
+				var vo := lerpf(float(dov[0]), float(dov[1]), _h(k, j, sd + 61))
+				var vy := lerpf(float(duv[0]), float(duv[1]), _h(k, j, sd + 62)) - g * t0
+				var land := (vy + sqrt(vy * vy + 2.0 * g * maxf(y0 - M * 0.5, 0.0))) / g
+				var tt := minf(tj, land)
+				var q := ctr + dir * (r + vo * tt) + Vector3.UP * maxf(y0 + vy * tt - 0.5 * g * tt * tt, M * 0.5)
+				var over := (tj - land) * FPS
+				if over < 0.0:
+					solid.append(_cube(q.snapped(Vector3.ONE * M * 0.5), M, body if k % 2 == 0 else pal.color("water", "accent"), float(W.e_body) if k % 2 == 0 else float(W.e_band), 1.0 if k % 2 == 0 else 0.0, 0.5))
+				elif over < land_f:
+					var fk := 1.0 - over / land_f
+					glow.append(_cube(q.snapped(Vector3.ONE * M * 0.5), M, pal.color("water", "accent"), float(W.e_band) * fk * fk, 0.0))
 	# the splash where the column lands: broken arcs along the floor, never a clean white rim
 	var land := rise + hold + sqrt(2.0 * H / g) * FPS
 	var ts := (a - land) / FPS
-	if ts >= 0.0 and ts < 0.45:
-		var r := rc + float(W.splash_mps) * ts
+	var sps := float(W.splash_s)
+	if ts >= 0.0 and ts < sps:
+		var r := rc * float(tp[0]) + float(W.splash_mps) * ts
 		var arcs := int(W.splash_arcs)
 		var cnt := int(TAU * r / M)
-		var fade := 1.0 - ts / 0.45
+		var fade := 1.0 - ts / sps
+		var sv: Array = W.splash_var
 		for k in cnt:
 			var u := float(k) / float(cnt)
 			var arc := int(floorf(u * float(arcs)))
 			var within := fmod(u * float(arcs), 1.0)
-			if within > float(W.splash_arc_frac) * float(arcs) * (0.6 + 0.8 * _h(arc, 51, sd)):
+			if within > float(W.splash_arc_frac) * float(arcs) * lerpf(float(sv[0]), float(sv[1]), _h(arc, 51, sd)):
 				continue
-			glow.append(_cube(Vector3(cos(TAU * u) * r, M * 0.5 + M * float(k % 2), sin(TAU * u) * r), M, pal.color("water", "core"), float(W.e_splash) * fade * fade, 0.0))
+			glow.append(_cube(Vector3(cos(TAU * u) * r, M * 0.5 + M * float(k % 2), sin(TAU * u) * r), M, pal.color("water", "accent"), float(W.e_splash) * fade * fade, 0.0))
 	return {"solid": solid, "glow": glow}
 
 
-## Earth: spikes of stone. Each spike rises one row of L blocks a frame (3-wide, then 2, then 1: tapering), leaning out;
-## its seams glow between the blocks and flash once as it stands; then it sinks back row by row.
+## Earth: spikes of stone (critic fix: matter, never candles). Shaded blocks in the school's warm grey-brown (palette
+## matter and accent), each column's top block lighter (the key light's top face), a darker ring of one row at the foot;
+## 3 cells wide low, 2, then 1, heights varied +-30% (seeded): a heaving mass. Each rises one row a frame leaning out; its
+## seams flash once (2 frames) as it stands, then it is stone only; it sinks back row by row.
 static func _earth_d(p: Dictionary, S: Dictionary, pal: VfxPalette) -> Dictionary:
 	var E := dict("rune.earth")
 	var solid := []
@@ -1253,18 +1506,38 @@ static func _earth_d(p: Dictionary, S: Dictionary, pal: VfxPalette) -> Dictionar
 	var L := float(p.L)
 	var rows_r: Array = E.rows
 	var n := int(E.spikes)
-	var shades := [pal.color("earth", "body"), pal.color("earth", "accent"), pal.color("earth", "edge")]
+	var shades := []
+	for ref: Array in E.albedo:
+		shades.append(pcol("earth", ref, pal))
+	var base_c := pcol("earth", E.base, pal)
+	var fl := floor_cols(String(p.get("floor", "")))
+	if not fl.is_empty():
+		# (fix round 8, the critic: sandy blocks on a slate floor read as wooden toys: the spikes are the floor's own stone torn up)
+		base_c = fl[0]
+		shades = fl.slice(1)
+	var on_body := bool(p.get("on_body", false))
+	var goff: Vector2 = p.get("glyph_off", Vector2.ZERO)   # (the glyph's centre from the burst's, in its frame: RuneTrap._trip)
 	var seam := pal.color("earth", "core")
-	var max_rows := int(rows_r[1])
-	var sink0 := float(max_rows + n) + float(E.hold)
+	var hv := float(E.h_var)
+	var top_max := int(ceil(float(rows_r[1]) * (1.0 + hv)))
+	var sink0 := float(top_max + n) + float(E.hold)
+	var wa: Array = E.wide_at
+	var sk: Array = E.seam_k
 	for s in n:
 		var centre := s == 0
 		var ang := TAU * (float(s) + 0.5 * _h(s, 1, sd)) / float(maxi(n - 1, 1))
 		var rk: Array = E.ring_k
-		var rad := R * (float(rk[0]) * 0.3 if centre else lerpf(float(rk[0]), float(rk[1]), _h(s, 2, sd)))
-		var rows := max_rows if centre else int(lerpf(float(rows_r[0]), float(rows_r[1]) - 3.0, _h(s, 3, sd)))
+		var rad := R * (float(rk[0]) * float(E.centre_r_k) if centre else lerpf(float(rk[0]), float(rk[1]), _h(s, 2, sd)))
+		if on_body:
+			# (round his feet, in metres, inside the glyph: never further out than its rim plus out_m; fix round 8)
+			var bm: Array = E.body_ring_m
+			rad = float(bm[0]) * float(E.centre_r_k) if centre else lerpf(float(bm[0]), float(bm[1]), _h(s, 2, sd))
+			if Vector2(cos(ang) * rad - goff.x, sin(ang) * rad - goff.y).length() > R + float(E.out_m):
+				continue
+		var rows0 := float(rows_r[1]) if centre else lerpf(float(rows_r[0]), float(rows_r[1]), _h(s, 3, sd))
+		var rows := maxi(2, int(round(rows0 * (1.0 + hv * (2.0 * _h(s, 9, sd) - 1.0)))))
 		var ld: Array = E.lean_deg
-		var lean := deg_to_rad(lerpf(float(ld[0]), float(ld[1]), _h(s, 4, sd)) * (0.3 if centre else 1.0))
+		var lean := deg_to_rad(lerpf(float(ld[0]), float(ld[1]), _h(s, 4, sd)) * (float(E.centre_lean_k) if centre else 1.0))
 		var out := Vector3(cos(ang), 0.0, sin(ang))
 		var base := out * rad
 		var now := mini(rows, int(floorf(a * float(E.rise_per_frame))) - s)
@@ -1274,29 +1547,30 @@ static func _earth_d(p: Dictionary, S: Dictionary, pal: VfxPalette) -> Dictionar
 		var flash := a >= full_at and a < full_at + float(E.flash_frames)
 		for j in maxi(now, 0):
 			var hf := float(j) / float(rows)
-			var w := 3 if hf < 0.34 else (2 if hf < 0.67 else 1)
+			var w := 3 if hf < float(wa[0]) else (2 if hf < float(wa[1]) else 1)
 			var y := (float(j) + 0.5) * L
 			var c0 := base + out * tan(lean) * y + Vector3.UP * y
+			var top_row := j == now - 1
 			for bx in w:
 				for bz in w:
-					if w == 3 and (bx != 1 and bz != 1):
-						continue   # (corners off: never a perfect square)
 					var off := Vector3((float(bx) - float(w - 1) * 0.5) * L, 0.0, (float(bz) - float(w - 1) * 0.5) * L)
 					var hh := _h(s * 64 + j, bx * 4 + bz, sd)
 					var sz := L * float(E.block_fill) * (1.0 - float(E.jitter) * hh)
-					solid.append(_cube(c0 + off, sz, shades[int(hh * 2.999)], 0.0, 1.0))
-			if w > 1 and j % int(E.seam_every) == int(E.seam_every) - 1:
-				# (the seam: a glowing core inside the row, seen only through the thin gaps between its blocks: no bigger than
-				# the row's middle, or it would show whole through the cut-off corners)
-				var sk: Array = E.seam_k
-				solid.append(_cube(c0, L * float(sk[0] if w == 3 else sk[1]), seam, float(E.seam_e) * (float(E.flash_k) if flash else 1.0), 0.0))
-			elif w == 1 and j == now - 1 and flash:
-				solid.append(_cube(c0 + Vector3.UP * L * 0.55, L * 0.5, seam, float(E.seam_e) * float(E.flash_k), 0.0))
+					if w == 1:
+						sz *= lerpf(1.0, float(E.tip_k), clampf((hf - float(wa[1])) / maxf(1.0 - float(wa[1]), 0.001), 0.0, 1.0))   # (a point, not a flat tower)
+					var c: Color = base_c if j == 0 else shades[int(hh * (float(shades.size()) - 0.001))]
+					if top_row and j > 0:
+						c = Color(minf(c.r * float(E.top_k), 1.0), minf(c.g * float(E.top_k), 1.0), minf(c.b * float(E.top_k), 1.0))
+					solid.append(_cube(c0 + off, sz, c, 0.0, 1.0))
+			if flash and w > 1 and j % int(E.seam_every) == int(E.seam_every) - 1:
+				# (the eruption frame's hot flash: a glowing core seen through the gaps between the row's blocks, 2 frames only)
+				solid.append(_cube(c0, L * float(sk[0] if w == 3 else sk[1]), seam, float(E.flash_e), 0.0))
 	return {"solid": solid, "glow": []}
 
 
-## Air: an open gust that launches. Three open arms climb in a turning spiral (never a closed ring), widen at the top,
-## then open out and thin away; fast rising streaks. All see-through and faint (glow only, no light).
+## Air: a gust that launches (critic fix: no closed helix of beads). Short broken streaks, one cell wide, each climbing
+## its own spiral and drawn back along its own path (stretched along its velocity), the head brightest; faint (the air
+## body at value_k: the faintest school), thinning away over the top and as the gust opens out. Glow only, no light.
 static func _air_d(p: Dictionary, S: Dictionary, pal: VfxPalette) -> Dictionary:
 	var A := dict("rune.air")
 	var glow := []
@@ -1305,48 +1579,52 @@ static func _air_d(p: Dictionary, S: Dictionary, pal: VfxPalette) -> Dictionary:
 	var R := float(p.R)
 	var H := float(p.H)
 	var M := float(p.M)
-	var climb := _ease_out(a / float(A.rise))
 	var open := clampf((a - float(A.rise) - float(A.hold)) / float(A.out), 0.0, 1.0)
-	var r := R * lerpf(float(A.r0_k), float(A.r1_k), _ease_out(open) * 0.7 + 0.3 * climb)
-	var rot := TAU * float(A.spin_rps) * a / FPS
-	var arms := int(A.arms)
 	var fade := (1.0 - open) * (1.0 - open)
-	for s in arms:
-		var length := TAU * r * float(A.turns) + H
-		var n := maxi(8, int(length / (M * 1.2)))
-		for k in n:
-			var u := float(k) / float(n - 1)
-			if u > climb:
+	if fade <= 0.0:
+		return {"solid": [], "glow": []}
+	var col := pcol("air", ["body", float(A.value_k)], pal)
+	var head_c := pcol("air", ["core", float(A.value_k)], pal)
+	var nc: Array = A.streak_cells
+	var rk: Array = A.streak_r_k
+	var vr: Array = A.streak_rise_mps
+	var wr: Array = A.streak_spin_rps
+	var st: Array = A.streak_start
+	var ftop := float(A.fade_top_m)
+	for k in int(A.streaks):
+		var t0 := lerpf(float(st[0]), float(st[1]), _h(k, 71, sd))
+		var t := (a - t0) / FPS
+		if t <= 0.0:
+			continue
+		var r := R * lerpf(float(rk[0]), float(rk[1]), _h(k, 72, sd))
+		var vy := lerpf(float(vr[0]), float(vr[1]), _h(k, 73, sd))
+		var w := TAU * lerpf(float(wr[0]), float(wr[1]), _h(k, 74, sd)) * (1.0 if k % 2 == 0 else -1.0)
+		var a0 := TAU * _h(k, 75, sd)
+		var cells := int(nc[0]) + int(_h(k, 76, sd) * float(int(nc[1]) - int(nc[0]) + 1) - 0.001)
+		var speed := sqrt(vy * vy + w * w * r * r)
+		var dt := M / maxf(speed, 0.01)
+		for c in cells:
+			var tc := t - float(c) * dt
+			if tc < 0.0:
 				break
-			if (k + int(a / 2.0)) % int(A.dash_every) == 0:
+			var y := vy * tc
+			if y > H:
 				continue
-			if _h(s, k, sd) < open:
+			var ang := a0 + w * tc
+			var q := Vector3(cos(ang) * r, y, sin(ang) * r)
+			var top_k := clampf((H - y) / ftop, 0.0, 1.0)
+			var along := 1.0 - float(c) / float(maxi(cells, 1))
+			var e := lerpf(float(A.e_tail), float(A.e_head), along) * fade * top_k
+			if e <= 0.0:
 				continue
-			var ang := rot + TAU * float(s) / float(arms) + TAU * float(A.turns) * u * float(A.arc_turns) / 0.75
-			var rr := r * (0.55 + 0.45 * u)
-			var q := Vector3(cos(ang) * rr, H * u, sin(ang) * rr)
-			var tip := u > climb - 0.12
-			var c := pal.color("air", "core") if tip else (pal.color("air", "body") if s == 0 else pal.color("air", "edge"))
-			var e := float(A.e_tip) if tip else (float(A.e_arm) if s == 0 else float(A.e_edge))
-			glow.append(_cube(q.snapped(Vector3.ONE * M * 0.5), M, c, e * fade, 0.0))
-	# rising streaks: short vertical dashes racing up the gust
-	if open < 0.5:
-		for k in int(A.streaks):
-			var ang := TAU * _h(k, 61, sd)
-			var rr := R * (0.35 + 0.5 * _h(k, 62, sd))
-			var y0 := fmod(a / FPS * float(A.streak_mps) + _h(k, 63, sd) * H, H)
-			for q in int(A.streak_len):
-				var y := y0 + float(q) * M
-				if y > H * climb:
-					break
-				glow.append(_cube(Vector3(cos(ang) * rr, y, sin(ang) * rr).snapped(Vector3.ONE * M * 0.5), M * 0.5, pal.color("air", "body"), float(A.e_streak) * (1.0 - 2.0 * open), 0.0))
+			glow.append(_cube(q.snapped(Vector3.ONE * M * 0.5), M, head_c if c == 0 else col, e, 0.0))
 	return {"solid": [], "glow": glow}
 
 
 ## Ice: a frost bloom that grips the feet. Faceted shards (two-tone, hard dark edge lines) grow out of the glyph a row every
 ## 2 frames, leaning out; rime creeps out over the floor in 0.12 m segments branching +-45 deg; a crust of ice closes round
-## each gripped foot; star glints flash as each shard completes; at the end it all shatters (shrinks out in quarter steps
-## while the shatter's crisp pieces fly).
+## each gripped foot; star glints flash as each shard completes. Critic fix (it popped): at the end each shard breaks into
+## 3-6 chunks (by rows) that tip out and fall under g, bounce once, glint on the break, and shrink out in quarter steps.
 static func _ice_d(p: Dictionary, S: Dictionary, pal: VfxPalette) -> Dictionary:
 	var I := _ice_t(p)
 	var solid := []
@@ -1357,54 +1635,84 @@ static func _ice_d(p: Dictionary, S: Dictionary, pal: VfxPalette) -> Dictionary:
 	var L := float(p.L)
 	var M := float(p.M)
 	var life := burst_life("ice", p, bool(S.gripped))
-	var sh := clampf((a - float(life - int(I.shatter))) / float(I.shatter), 0.0, 1.0)
-	var keep := _q4(1.0 - sh)
+	var sh0 := float(life - int(I.shatter))
+	var ts := (a - sh0) / FPS
+	var shf := a - sh0
+	var keep := _q4(clampf((float(life) - a) / float(I.shrink_frames), 0.0, 1.0)) if shf > 0.0 else 1.0
 	if keep <= 0.0:
 		return {"solid": [], "glow": []}
+	var g := float(ProjectSettings.get_setting("physics/3d/default_gravity"))
 	var light_c := pal.color("ice", "accent")
 	var mid := pal.color("ice", "body")
 	var dark := pal.color("ice", "matter")
 	var edge := pal.color("ice", "edge")
 	var glint := pal.color("ice", "core")
 	var ef: Array = I.e_face
+	var gm: Array = I.glint_m
+	var rk_: float = float(I.row_k)
 	var total := int(I.shards) + int(I.centre)
+	var ch: Array = I.chunks
+	var cov: Array = I.chunk_out_mps
+	var cuv: Array = I.chunk_up_mps
 	for s in total:
 		var centre := s < int(I.centre)
 		var ang := TAU * (float(s) + 0.5 * _h(s, 1, sd)) / float(int(I.centre) if centre else int(I.shards))
 		var rk: Array = I.ring_k
-		var rad := R * (0.12 * _h(s, 2, sd) if centre else lerpf(float(rk[0]), float(rk[1]), _h(s, 3, sd)))
+		var rad := R * (float(I.centre_r_k) * _h(s, 2, sd) if centre else lerpf(float(rk[0]), float(rk[1]), _h(s, 3, sd)))
 		var rr: Array = I.centre_rows if centre else I.rows
 		var rows := int(lerpf(float(rr[0]), float(rr[1]), _h(s, 4, sd)))
 		var ld: Array = I.lean_deg
-		var lean := deg_to_rad(lerpf(float(ld[0]), float(ld[1]), _h(s, 5, sd)) * (0.4 if centre else 1.0))
+		var lean := deg_to_rad(lerpf(float(ld[0]), float(ld[1]), _h(s, 5, sd)) * (float(I.centre_lean_k) if centre else 1.0))
 		var out := Vector3(cos(ang), 0.0, sin(ang))
 		var side := Vector3(-out.z, 0.0, out.x)
 		var now := mini(rows, int(floorf(a / float(I.grow_every))) - s / 3)
+		var nch := int(ch[0]) + int(_h(s, 6, sd) * float(int(ch[1]) - int(ch[0]) + 1) - 0.001)
 		for j in maxi(now, 0):
 			var hf := float(j) / float(rows)
-			var w := 2 if hf < 0.55 else 1
-			var y := (float(j) + 0.5) * L * 0.8
+			var w := 2 if hf < float(I.wide_at) else 1
+			var y := (float(j) + 0.5) * L * rk_
 			var c0 := out * (rad + tan(lean) * y) + Vector3.UP * y
+			# (the break: this row's chunk tips out (the higher, the farther) and falls under g, bounces once at the floor)
+			var shift := Vector3.ZERO
+			if shf > 0.0:
+				var cj := int(floorf(float(j) * float(nch) / float(rows)))
+				var vo := lerpf(float(cov[0]), float(cov[1]), _h(s * 8 + cj, 31, sd)) * (0.5 + hf)
+				var vu := lerpf(float(cuv[0]), float(cuv[1]), _h(s * 8 + cj, 32, sd))
+				var dir := (out + side * (_h(s * 8 + cj, 33, sd) - 0.5)).normalized()
+				var hc := L * rk_ * 0.5 * keep
+				var h0 := maxf(y - hc, 0.0)
+				var t_land := (vu + sqrt(vu * vu + 2.0 * g * h0)) / g
+				var yy := y + vu * ts - 0.5 * g * ts * ts
+				if ts >= t_land:
+					var vb := (g * t_land - vu) * float(I.bounce)
+					var tb := ts - t_land
+					yy = hc + maxf(vb * tb - 0.5 * g * tb * tb, 0.0)
+				shift = dir * vo * ts + Vector3.UP * (yy - y)
 			for bx in w:
 				for bz in w:
-					var off := side * (float(bx) - float(w - 1) * 0.5) * L * 0.8 + out * (float(bz) - float(w - 1) * 0.5) * L * 0.8
-					var ridge := w == 2 and bx == bz
+					var off := side * (float(bx) - float(w - 1) * 0.5) * L * rk_ + out * (float(bz) - float(w - 1) * 0.5) * L * rk_
+					# (a crystal, not a column: narrowing to its point, its upper part the white rim)
+					var rim := hf >= float(I.tip_rim_at)
+					var ridge := (w == 2 and bx == bz) or rim
 					var c := edge if ridge else (light_c if bz == 0 else (mid if bx == 0 else dark))
-					solid.append(_cube(c0 + off, L * 0.8 * keep, c, float(I.e_edge) if ridge else (float(ef[0]) if bz == 0 else float(ef[1])), 0.0 if ridge else 1.0, 0.6))
-			if j == rows - 1:
+					var sz := L * rk_ * keep * (1.0 - float(I.shard_taper) * hf if w == 1 else 1.0)
+					solid.append(_cube(c0 + off + shift, sz, c, float(I.e_edge) if ridge else (float(ef[0]) if bz == 0 else float(ef[1])), 0.0 if ridge else 1.0, 0.6))
+			if shf >= 0.0 and shf < float(I.glint_break) and j % 3 == 1:
+				solid.append(_cube(c0 + shift + out * L * rk_ * 0.6, M * float(gm[0]), glint, float(I.e_glint), 0.0))
+			if j == rows - 1 and shf <= 0.0:
 				var age := a - float(rows + s / 3) * float(I.grow_every)
 				if age >= 0.0 and age < float(I.glint_frames) * 4.0:
 					var gk := 1.0 - age / (float(I.glint_frames) * 4.0)
-					var tipp := c0 + Vector3.UP * L * 0.6
-					glow.append(_cube(tipp, M * 0.6, glint, float(I.e_glint) * gk * gk, 0.0))
+					var tipp := c0 + Vector3.UP * L * float(I.tip_up_k)
+					glow.append(_cube(tipp, M * float(gm[0]), glint, float(I.e_glint) * gk * gk, 0.0))
 					for d: Vector3 in [Vector3.UP, Vector3.DOWN, side, -side]:
-						glow.append(_cube(tipp + d * M * 0.6, M * 0.4, glint, float(I.e_glint) * 0.6 * gk * gk, 0.0))
+						glow.append(_cube(tipp + d * M * float(gm[0]), M * float(gm[1]), glint, float(I.e_glint) * float(I.glint_side_k) * gk * gk, 0.0))
 	# frost creep: stepped segments out over the floor, forking +-45 deg (one 0.12 m segment per 4 frames)
 	var br := int(I.creep_branches)
 	var segs := mini(int(I.creep_segs), int(floorf(a / float(I.creep_every))))
 	for b in br:
 		var ang := TAU * (float(b) + 0.5 * _h(b, 71, sd)) / float(br)
-		var at := Vector3(cos(ang), 0.0, sin(ang)) * R * 0.35
+		var at := Vector3(cos(ang), 0.0, sin(ang)) * R * float(I.creep_r_k)
 		var dir := Vector3(cos(ang), 0.0, sin(ang))
 		for sg in segs:
 			var turn := deg_to_rad(float(I.creep_fork_deg)) * (1.0 if _h(b, sg, sd + 72) < 0.5 else -1.0) * 0.5
@@ -1414,7 +1722,7 @@ static func _ice_d(p: Dictionary, S: Dictionary, pal: VfxPalette) -> Dictionary:
 				at += dir * M
 				solid.append(_cube(Vector3(at.x, M * 0.25, at.z).snapped(Vector3(M, 1.0, M) * 0.5), M * keep, light_c, float(I.e_creep), 0.0))
 			var twig := dir.rotated(Vector3.UP, deg_to_rad(float(I.creep_fork_deg)) * (1.0 if sg % 2 == 0 else -1.0))
-			solid.append(_cube(Vector3(at.x, M * 0.25, at.z) + twig * M, M * keep, light_c, float(I.e_creep) * 0.8, 0.0))
+			solid.append(_cube(Vector3(at.x, M * 0.25, at.z) + twig * M, M * keep, light_c, float(I.e_creep) * float(I.twig_e_k), 0.0))
 	# the grip: a crust of ice closing round each foot in the radius, row by row
 	for q: Vector3 in S.feet:
 		var gr := int(ceil(float(I.grip_rows) * clampf(a / float(I.grip_grow), 0.0, 1.0)))
@@ -1423,16 +1731,18 @@ static func _ice_d(p: Dictionary, S: Dictionary, pal: VfxPalette) -> Dictionary:
 		for j in gr:
 			for k in cnt:
 				var an := TAU * (float(k) + 0.5 * float(j % 2)) / float(cnt)
-				var pos := Vector3(q.x + cos(an) * rg * (1.0 - 0.08 * float(j)), M * (float(j) + 0.5), q.z + sin(an) * rg * (1.0 - 0.08 * float(j)))
+				var tap := 1.0 - float(I.grip_taper) * float(j)
+				var pos := Vector3(q.x + cos(an) * rg * tap, M * (float(j) + 0.5), q.z + sin(an) * rg * tap)
 				var top := j == gr - 1
-				var c := edge if top else (light_c if k % 3 == 0 else mid)
+				var c := edge if top else (light_c if k % int(I.grip_light_every) == 0 else mid)
 				solid.append(_cube(pos, M * keep, c, float(I.e_edge) if top else float(ef[0]), 0.0 if top else 1.0, 0.7))
 	return {"solid": solid, "glow": glow}
 
 
 ## Telekinesis: a lens that lifts. A closed violet rim (a near-white voxel every 3rd) round a dark warped heart opens on the
-## floor, then rises with the floor's stones orbiting under it (each with a violet underglow), hangs, and lets them drop;
-## two ripples run out along the floor at a constant speed.
+## floor, then rises with the floor's stones orbiting under it (each with a violet underglow), hangs, and lets them drop.
+## Critic fix (its rings drew a hit area twice the real one): the floor ripples run out at 3 m/s and stop AT the trigger
+## radius; one faint shockwave goes on to 1.25 x R and is gone before the lift ends.
 static func _tk_d(p: Dictionary, S: Dictionary, pal: VfxPalette) -> Dictionary:
 	var T := _tk_t(p)
 	var solid := []
@@ -1459,31 +1769,50 @@ static func _tk_d(p: Dictionary, S: Dictionary, pal: VfxPalette) -> Dictionary:
 	# the floor's stones, lifted and orbiting under the lens, each with its violet underglow; dropped, they fall and lie
 	var orbit := TAU * float(T.orbit_rps) * maxf(a - float(T.open), 0.0) / FPS
 	var life := float(burst_life("telekinesis", p))
-	var end_k := _q4(clampf((life - a) / 8.0, 0.0, 1.0))
+	var end_k := _q4(clampf((life - a) / float(T.end_frames), 0.0, 1.0))
+	var stone := pcol("telekinesis", T.pebble, pal)
+	var stone2 := pcol("telekinesis", T.pebble_alt, pal)
+	var ov: Array = T.pebble_orbit_var
+	var prv: Array = T.pebble_r
+	var phv: Array = T.pebble_h
+	var psv: Array = T.pebble_sz
 	for k in int(T.pebbles):
-		var an := TAU * _h(k, 81, sd) + orbit * (0.6 + 0.4 * _h(k, 82, sd))
-		var pr := R * 0.75 * (0.3 + 0.7 * _h(k, 83, sd))
-		var hy := y * (0.45 + 0.4 * _h(k, 84, sd))   # (they drop with the lens: lens_y falls under gravity's ease)
-		var sz := M * (0.8 + 0.8 * _h(k, 85, sd)) * end_k
+		var an := TAU * _h(k, 81, sd) + orbit * lerpf(float(ov[0]), float(ov[1]), _h(k, 82, sd))
+		var pr := R * float(T.pebble_r_k) * lerpf(float(prv[0]), float(prv[1]), _h(k, 83, sd))
+		var hy := y * lerpf(float(phv[0]), float(phv[1]), _h(k, 84, sd))   # (they drop with the lens: lens_y falls under gravity's ease)
+		var sz := M * lerpf(float(psv[0]), float(psv[1]), _h(k, 85, sd)) * end_k
 		if sz <= 0.001:
 			continue
 		var q := Vector3(cos(an) * pr, hy + sz * 0.5, sin(an) * pr)
-		solid.append(_cube(q, sz, Color.html("#6d6658") if k % 2 == 0 else Color.html("#857c6c"), 0.0, 1.0))
-		if hy > 0.04:
-			glow.append(_cube(q - Vector3.UP * sz * 0.7, sz * 0.7, pal.color("telekinesis", "body"), float(T.e_under) * (1.0 - gone), 0.0))
-	# the ripples, out along the floor at a constant 3 m/s (bible 2.2), dashed so they read as rings, not a disc
+		solid.append(_cube(q, sz, stone if k % 2 == 0 else stone2, 0.0, 1.0))
+		if hy > M:
+			glow.append(_cube(q - Vector3.UP * sz * float(T.under_k), sz * float(T.under_k), pal.color("telekinesis", "body"), float(T.e_under) * (1.0 - gone), 0.0))
+	# the ripples, out along the floor at a constant 3 m/s (bible 2.2), dashed so they read as rings, not a disc: they stop
+	# at the trigger radius (the hit area is the aim circle's, bible 4.5); a single faint shockwave to shock_k x R
 	var sp := VfxData.f("vfx.distort.ripple_speed_mps")
-	for r in int(T.ripples):
+	var r0 := R * float(T.rim_k) * float(T.r0_k)
+	var reach_f := (R - r0) / sp * FPS
+	var lift_end := float(T.open) + float(T.rise)
+	for r in int(T.ripples) + 1:
+		var shock := r == int(T.ripples)
 		var a0 := float(T.open) + float(r) * float(T.ripple_gap)
 		var age := a - a0
-		if age < 0.0 or age > float(T.ripple_life):
+		var end := reach_f
+		var rad := r0 + sp * age / FPS
+		var ek := 1.0
+		if shock:
+			# (the shockwave: the last ring goes on past R to shock_k x R at a third of the energy, gone before the lift ends)
+			end = (R * float(T.shock_k) - r0) / sp * FPS
+			end = minf(end, lift_end - a0)
+			ek = float(T.shock_e_k) if rad > R else 1.0
+		if age < 0.0 or age > end:
 			continue
-		var rad := rr + sp * age / FPS
+		rad = minf(rad, R * (float(T.shock_k) if shock else 1.0))
 		var n := int(TAU * rad / M)
-		var fk := 1.0 - age / float(T.ripple_life)
+		var fk := 1.0 - age / maxf(end, 1.0)
 		for k in n:
 			if k % int(T.ripple_every) != 0:
 				continue
 			var an := TAU * float(k) / float(n)
-			glow.append(_cube(Vector3(cos(an) * rad, M * 0.4, sin(an) * rad), M, pal.color("telekinesis", "body"), float(T.e_ripple) * fk * fk, 0.0))
+			glow.append(_cube(Vector3(cos(an) * rad, M * 0.4, sin(an) * rad), M, pal.color("telekinesis", "body"), float(T.e_ripple) * ek * fk * fk, 0.0))
 	return {"solid": solid, "glow": glow}

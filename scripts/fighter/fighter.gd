@@ -325,6 +325,13 @@ var reel_turn := 0.0             # (and how far it turns his trunk, rad, given a
 var reel_tilt := Vector3.ZERO    # (and how far it leans his trunk back, world axis x rad, given in a fifth of reel_tilt_s and taken back)
 var reel_tilt_t := 0.0
 var reel_tilt_s := 0.0
+var reel_tilt_rise := 0.2        # (the share of reel_tilt_s the lean takes to reach its peak: a rock's snap is quicker)
+var reel_turn_t := 0.0           # (the turn's own time: front-loaded, most of it in its first reel_turn_rise s, then his balance takes it back)
+var reel_turn_s := 0.0
+var reel_turn_rise := 0.15
+var legs_loose_t := 0.0          # (ORDAN, Knockback: thrown) his hips and knees are driven at legs_loose_k of their strength this long:
+var legs_loose_k := 1.0          # (they trail and whip behind his trunk, no plank in flight)
+var keep_feet_t := 0.0           # (ORDAN, Knockback: a warded push) while > 0 a blow's own stagger does not fell him (fall() unforced is refused)
 var arm_slack_t := 0.0           # (ORDAN, Knockback) his arms go slack (arm_slack_k of their strength) this long, the last arm_slack_back s coming back
 var arm_slack_back := 0.0
 var player := false              # a man's own fighter, his or a guest's (not a bot's)
@@ -5055,6 +5062,9 @@ func control(dt: float, inp_in: Dictionary) -> void:
 		if standing and not rising:
 			move_world = reel_v * (reel_t / maxf(reel_s, 0.001))   # (a push's stagger: his feet go with it: reel)
 	reel_tilt_t = maxf(0.0, reel_tilt_t - dt)
+	reel_turn_t = maxf(0.0, reel_turn_t - dt)
+	keep_feet_t = maxf(0.0, keep_feet_t - dt)
+	legs_loose_t = maxf(0.0, legs_loose_t - dt)
 	arm_slack_t = maxf(0.0, arm_slack_t - dt)
 	if grounded and standing:
 		# He moves himself by pushing off the sand: with no foot down there is next to nothing to push on.
@@ -5127,8 +5137,8 @@ func control(dt: float, inp_in: Dictionary) -> void:
 			var sway := 7.0 if one_leg else 1.0
 			lean = Quaternion(Vector3(0, 0, 1), 0.01 * sway * sin(time * 0.6 * sqrt(sway) + slot * 2)) * Quaternion(Vector3(1, 0, 0), 0.012 * sway * sin(time * 0.9 * sqrt(sway) + slot)) * lean
 		var twist := jab_twist
-		if reel_t > 0.0 and reel_turn != 0.0:
-			twist += reel_turn * sin(PI * (1.0 - reel_t / maxf(reel_s, 0.001)))   # (an off-centre push turns him and he comes back: reel)
+		if reel_turn_t > 0.0 and reel_turn != 0.0:
+			twist += reel_turn * _env(reel_turn_t, reel_turn_s, reel_turn_rise / maxf(reel_turn_s, 0.001))   # (an off-centre push turns him at once and he comes back: reel)
 		if stance_k > 0.0:
 			twist += _stance_twist()
 		# (How fast that turn is meant to go, for the drive below: held to the turn alone, the
@@ -5265,6 +5275,8 @@ func control(dt: float, inp_in: Dictionary) -> void:
 			continue
 		var leg_f: float = leg_now[side]
 		var f := maxf(0.15, leg_f) * (0.12 + 0.88 * e1 if rising else 1.0) if standing else 0.03
+		if legs_loose_t > 0.0:
+			f *= legs_loose_k   # (thrown: Knockback)
 		# A bone of the leg broken through: it is not driven (the muscle cannot move what the bone
 		# no longer holds), only held loosely; he hops on the other.
 		if thigh.fractured or shin.fractured:
@@ -9455,21 +9467,31 @@ func daze(t: float) -> void:
 ## Staggered by a push (ORDAN: Knockback's stagger tier): for `t` seconds his feet go with it, at `v` (horizontal, m/s)
 ## easing to nothing, instead of holding him where he stood: he steps back on his own legs (the gait steps by his speed).
 ## `turn` (rad, + to his left): how far an off-centre hit turns his trunk on its way, given and taken back in that time.
-## `tilt` (world axis x rad): how far it leans his trunk back, reached in a fifth of `tilt_time` and taken back by its end.
-func reel(v: Vector3, t: float, turn := 0.0, tilt := Vector3.ZERO, tilt_time := 0.0) -> void:
+## `tilt` (world axis x rad): how far it leans his trunk back, reached in `rise` of `tilt_time` and taken back by its end.
+## `turn_time` (> 0): the turn's own time, most of it within its first `turn_rise` s (else over `t`).
+func reel(v: Vector3, t: float, turn := 0.0, tilt := Vector3.ZERO, tilt_time := 0.0, rise := 0.2, turn_time := -1.0, turn_rise := 0.15) -> void:
 	reel_v = Vector3(v.x, 0.0, v.z)
 	reel_t = t
 	reel_s = t
 	reel_turn = turn
+	reel_turn_s = turn_time if turn_time > 0.0 else t
+	reel_turn_t = reel_turn_s if turn != 0.0 else 0.0
+	reel_turn_rise = turn_rise if turn_time > 0.0 else 0.5 * t
 	reel_tilt = tilt
 	reel_tilt_t = tilt_time if tilt.length() > 0.0 else 0.0
 	reel_tilt_s = tilt_time
+	reel_tilt_rise = clampf(rise, 0.02, 0.9)
 
 func _tilt_env() -> float:
-	var u := 1.0 - reel_tilt_t / maxf(reel_tilt_s, 0.001)
-	if u < 0.2:
-		return sin(0.5 * PI * u / 0.2)
-	return 0.5 * (1.0 + cos(PI * (u - 0.2) / 0.8))
+	return _env(reel_tilt_t, reel_tilt_s, reel_tilt_rise)
+
+## A give-and-take envelope: 0 -> 1 over the first `rise` share of `whole` (a quarter sine), back to 0 by its end (a half
+## cosine); `left` is the time still to run.
+static func _env(left: float, whole: float, rise: float) -> float:
+	var u := 1.0 - left / maxf(whole, 0.001)
+	if u < rise:
+		return sin(0.5 * PI * u / rise)
+	return 0.5 * (1.0 + cos(PI * (u - rise) / maxf(1.0 - rise, 0.001)))
 
 ## His arms go slack (pushed: ORDAN Knockback): `k` of their strength for `hold` s, back to all of it over `back` s.
 var arm_slack_k := 1.0
@@ -9490,6 +9512,8 @@ func fall(duration: float, force := false) -> void:
 		fall_stack = get_stack()
 	if bool(mods.get("unstoppable", false)) and not force and blood > 40.0:
 		return
+	if keep_feet_t > 0.0 and not force:
+		return   # (ORDAN: a push his Ward took: the blow's own stagger does not fell him, Knockback)
 	state = "down"
 	down_timer = duration
 	set_standing(false)
@@ -10078,7 +10102,7 @@ func apply_hit(part: VoxelPart, hit: Dictionary) -> Dictionary:
 		# A fist or a foot bruises, rocks and stuns a limb, it does not break its bone (a jab is felt, but
 		# an arm broke at the lightest touch: user) short of a giant's; nor does a soft weapon, a rubber
 		# chicken, a fish.
-		var bone_safe: bool = (bool(hit.get("unarmed", false)) and J < BONE_FIST_J * big) or (bool(hit.get("weapon", false)) and hardness < BONE_SOFT_H)
+		var bone_safe: bool = (bool(hit.get("unarmed", false)) and J < BONE_FIST_J * big) or (bool(hit.get("weapon", false)) and hardness < BONE_SOFT_H) or bool(hit.get("bone_safe", false))   # (Ordan: a rune's blow that may not crack a bone, DESIGN rule 1)
 		if not bone_safe and not detached and J > ((10.0 if cr else 16.0) - 9.0 * ck) * big and not part.fractured and part != torso and part != head and randf() < (J - ((8.0 if cr else 14.0) - 9.0 * ck) * big) * 0.06 * (1.0 + heavy) * (1.0 + 1.2 * ck) / (float(mods.toughness) * big):
 			# (The hard head makes the break worse, but out through the skin only a very hard
 			# blow goes, whatever struck it.)

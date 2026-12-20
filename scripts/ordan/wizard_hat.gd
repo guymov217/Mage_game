@@ -26,6 +26,7 @@ var cell_xf: Array = []       # each cell's transform in the head's frame (what 
 var _was := Vector3.ZERO      # his head's velocity the step before (the jolt)
 var _seen := false
 var _struck := false          # a hard blow on his head this step (_on_hit): off it goes
+var hold_t := 0.0             # (ORDAN, Knockback: a rock tilts the hat, never knocks it off) the jolt test is off this long
 
 
 ## The hat of `identity` drawn on wizard `w`'s head (WizardLook.dress), in `felt` and `band` colours.
@@ -127,12 +128,16 @@ func tip_world() -> Vector3:
 	return mi.global_transform * Vector3(0.0, top_local, 0.0)
 
 
-func _physics_process(_dt: float) -> void:
+func _physics_process(dt: float) -> void:
 	if flown or ad.is_empty() or head == null or not is_instance_valid(head):
 		return
 	var gone: bool = int(ad.get("alive", 0)) < (ad.on as PackedByteArray).size() or head.severed or head.missing
 	var v := head.linear_velocity
-	if _struck or (_seen and (v - _was).length() > Tuning.f("wizard.hat_jolt_mps")):
+	if hold_t > 0.0:
+		hold_t = maxf(0.0, hold_t - dt)
+		_was = v   # (a rock's snap: the hat tilts with his head and stays on)
+		_struck = false   # (a rock on his head too: its blow is no hat-blow)
+	if _struck or (_seen and hold_t <= 0.0 and (v - _was).length() > Tuning.f("wizard.hat_jolt_mps")):
 		gone = true
 	_was = v
 	_seen = true
