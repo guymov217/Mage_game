@@ -9630,7 +9630,7 @@ func die(cause := "") -> void:
 
 ## The deaths no friend's hands undo: the head cut off, the brain torn through, the heart torn (a man falls to these, he is not
 ## beaten by them).
-const UNSAVED_CAUSES := ["decap", "brain", "heart", "neck", "shattered"]
+const UNSAVED_CAUSES := ["decap", "brain", "heart", "neck", "shattered", "bisect"]
 ## The trunk so far gone (this share of it left, as apply_hit counts a torso dead) that no one lifts what is left of him.
 const TRUNK_RUIN := 0.4
 
@@ -10390,8 +10390,10 @@ func apply_hit(part: VoxelPart, hit: Dictionary) -> Dictionary:
 			res.stage_one = true   # (the first of the two stages: what would come off is held on, broken)
 		# (Ordan: what comes off him comes off by this blow, while it is worked out, and by no other time: _sever_ok.)
 		_sever_ok = _nosever.is_empty()
+		_blow = {"J": float(hit.get("impulse", 0.0)), "type": type, "blast": hit.has("blast")}
 		break_loose(part, res, hit.dir, detached)
 		_sever_ok = false
+		_blow = {}
 		_nosever = {}
 		if part != torso and part.integrity < SHED_BELOW:
 			shed_armor(part, hit.dir)
@@ -10408,6 +10410,15 @@ func apply_hit(part: VoxelPart, hit: Dictionary) -> Dictionary:
 			torso.bleed = minf(torso.bleed, torso_bleed0 + BLEED_BLOW + POINT_ORGAN_BLEED)
 		if not part.severed and part.integrity < (HEAD_DEATH if part == head else 0.4):
 			part.hp = 0.0
+	# (Ordan) A great cut through the slot lesser ones cut all the way across his trunk finds nothing left to take there, but
+	# what they cut loose and left on him comes away now: he is cut in two (DESIGN "גוף נחתך לשניים"; _bisect_ok).
+	elif part == torso and not detached and not sever_rules.is_empty() and stage_ok and not bool(hit.get("nosever", false)) and type == "edge":
+		_blow = {"J": float(hit.get("impulse", 0.0)), "type": type, "blast": hit.has("blast")}
+		if _bisect_ok() and not part.loose_lumps().is_empty():
+			_sever_ok = true
+			break_loose(part, res, hit.dir, detached)
+			_sever_ok = false
+		_blow = {}
 	# One knock rings the head and may floor him, all it does at once (the blow, the crater, the
 	# brain shaken) together; it takes another before the first has cleared, or a skull already
 	# cracked, to leave him senseless (CONC_PER_BLOW).
@@ -10902,6 +10913,10 @@ func break_loose(part: VoxelPart, res: Dictionary, dir: Vector3, detached := fal
 		var big_lump: bool = lump.size() > 0.25 * before
 		var root_cut: bool = part.near_child_anchor(lump) and lump.size() > 0.08 * before and cut_force > 14.0
 		if part == torso and not detached and (big_lump or root_cut):
+			# (Ordan: his trunk comes in two only under a great cut or blast: _bisect_ok. A lesser blow that cut it loose leaves
+			# it on him, cut most of the way through, for such a blow to finish.)
+			if not sever_rules.is_empty() and not _bisect_ok():
+				continue
 			_drop_half(part, lump, res, dir)
 			continue
 		var amputation: bool = not detached and part != torso and not whole and (part.near_child_anchor(lump) or lump.size() >= 0.4 * before or lump.size() == before or _limb_end(part, lump))
@@ -11230,6 +11245,30 @@ func _neck_through(before: int) -> PackedInt32Array:
 			out.append(i)
 	return out
 
+## (Ordan) His head off: the trunk's voxels at the root of his neck (its top rows within neck_stump_r_m of the head's joint
+## `at`, trunk-local) drawn bared, as deep in him as they lie (FineBody.bare: the flesh, the top of the spine - drawn up the
+## neck's line, FineBody.neck_spine: the trunk's own spine runs at his back - the skin's cut lips round them). What the head's box covered of his trunk was seen from inside, all one flat red lid as wide as the
+## head (the inner flesh drawn on the underside of his skin), with no neck and no bone in it: it read as hollow.
+func _neck_stump(tor: VoxelPart, at: Vector3) -> void:
+	if tor == null or not is_instance_valid(tor) or tor.fine.is_empty() or not tor.fine.has("code"):
+		return
+	var r := float(sever_rules.get("neck_stump_r_m", 0.0))
+	var deep := 2.0 * tor.vf * tor.part_scale
+	var lps := tor.local_positions()
+	var al := tor.alive
+	var list := PackedInt32Array()
+	for i in lps.size():
+		if al[i] == 0:
+			continue
+		var q: Vector3 = lps[i] - at
+		if q.y < -deep or Vector2(q.x, q.z).length() > r:
+			continue
+		list.append(i)
+	# (The top of his spine runs on up the middle of it, a little behind the neck's line, as the head's own does: drawn as
+	# bone in the cells round that line, FineBody.neck_spine.)
+	tor.fine["neck_spine"] = [at + Vector3(0.0, 0.0, -float(sever_rules.get("neck_spine_back_m", 0.0))), float(sever_rules.get("neck_spine_r_m", 0.0)), at.y - deep]
+	FineBody.bare(tor, list)
+
 ## (Ordan) Whether his hand on `side` is off: cut off at the wrist (the forearm's end: _limb_end) or with the arm above it,
 ## or gone to nothing at the forearm's end without being cut off (burnt away; a blast that may not sever never leaves it at
 ## nothing, _blast_spare, so a trap alone never ends a round by his hands).
@@ -11382,6 +11421,10 @@ func _drop_half(part: VoxelPart, lump: PackedInt32Array, res: Dictionary, dir: V
 	var at := {}
 	for ch in carried:
 		at[ch] = part.global_transform * ch.pa
+	# (Ordan: his halves bleed from their own cut faces, not from where his hips were jointed on: _bisect. The faces are
+	# found before the half's voxels leave him: a trunk cut clean through finds them from both sides of the slot.)
+	var ord := not sever_rules.is_empty()
+	var face := _half_face(part, lump) if ord else []
 	var vox := part.remove_voxels(idx, false)
 	res.removed.append({"part": part, "indices": idx, "voxels": vox, "chunk": true})
 	var piece = Chunk.spawn(part, vox, dir) if not part.freeze else null
@@ -11393,7 +11436,7 @@ func _drop_half(part: VoxelPart, lump: PackedInt32Array, res: Dictionary, dir: V
 	var names := []
 	for ch in carried:
 		names.append(ch.part_name)
-		detach_limb(ch, res)
+		detach_limb(ch, res, ord)
 		if piece:
 			var pieces := [ch]
 			var stack := [ch]
@@ -11441,6 +11484,138 @@ func _drop_half(part: VoxelPart, lump: PackedInt32Array, res: Dictionary, dir: V
 	stagger = 1.0
 	if state == "stand":
 		fall(99.0, true)
+	if ord:
+		res.half_piece = piece   # (the half as a body of its own: tests and probes)
+		res.half_idx = lump
+		_bisect(part, piece, face, res, names, float(lump.size()) / maxf(1.0, part.fx.size()))
+
+## (Ordan) Whether the blow being worked out (_blow) may cut his trunk in two: a cut of wizard.bisect_min_J or more, or a
+## blast of wizard.bisect_blast_min_J (DESIGN "גוף נחתך לשניים": a great or charged cut, a great blast; a medium bolt cuts
+## into him, it does not halve him).
+var _blow := {}
+func _bisect_ok() -> bool:
+	if _blow.is_empty():
+		return false
+	if bool(_blow.get("blast", false)):
+		return float(_blow.J) >= float(sever_rules.get("bisect_blast_min_J", INF))
+	return String(_blow.type) == "edge" and float(_blow.J) >= float(sever_rules.get("bisect_min_J", INF))
+
+## (Ordan) The two cut faces of a trunk about to be halved: [the trunk's face (local, the middle of his voxels that touch the
+## lump), the lump's face (local, the middle of its voxels that touch him), the way out of his face (local, toward the lump)].
+func _half_face(part: VoxelPart, lump: PackedInt32Array) -> Array:
+	var cm := part.cell_map()
+	var gy := part.grid.y
+	var gz := part.grid.z
+	var inl := {}
+	for i in lump:
+		inl[i] = true
+	var a := Vector3.ZERO
+	var na := 0
+	var b := Vector3.ZERO
+	var nb := 0
+	var al := part.alive
+	for i in lump:
+		var x: int = part.fx[i]
+		var y: int = part.fy[i]
+		var z: int = part.fz[i]
+		var touch := false
+		for d in _NB:
+			var xx: int = x + d.x
+			var yy: int = y + d.y
+			var zz: int = z + d.z
+			if xx < 0 or yy < 0 or zz < 0 or xx >= part.grid.x or yy >= gy or zz >= gz:
+				continue
+			var k := cm[(xx * gy + yy) * gz + zz]
+			if k == 0 or not al[k - 1] or inl.has(k - 1):
+				continue
+			touch = true
+			a += part.local_of(k - 1)
+			na += 1
+		if touch:
+			b += part.local_of(i)
+			nb += 1
+	# (Cut clean through, nothing of him touches the lump any more: the faces are the two sides of the slot, the lump's
+	# voxels nearest his and his nearest the lump.)
+	if na == 0 or nb == 0:
+		var lc := Vector3.ZERO
+		for i in lump:
+			lc += part.local_of(i)
+		lc /= float(maxi(1, lump.size()))
+		var mc := Vector3.ZERO
+		var nm := 0
+		for i in al.size():
+			if al[i] and not inl.has(i):
+				mc += part.local_of(i)
+				nm += 1
+		mc /= float(maxi(1, nm))
+		var way := (lc - mc).normalized()
+		var best_a := -INF
+		var best_b := INF
+		for i in al.size():
+			if not al[i]:
+				continue
+			var t := (part.local_of(i) - mc).dot(way)
+			if inl.has(i):
+				best_b = minf(best_b, t)
+			else:
+				best_a = maxf(best_a, t)
+		if best_a == -INF:
+			best_a = 0.0
+		if best_b == INF:
+			best_b = best_a
+		a = mc + way * best_a
+		b = mc + way * best_b
+		na = 1
+		nb = 1
+	a /= float(na)
+	b /= float(nb)
+	return [a, b, (b - a).normalized() if (b - a).length() > 1e-5 else Vector3.DOWN]
+
+## (Ordan) His trunk cut in two (DESIGN "גוף נחתך לשניים"): both cut faces bleed - his trunk's (a stump, its stream with the
+## beat, then the drip) and the half's (a stream from the piece's own face, wizard.bisect_stream_s) - his guts spill from
+## the cut if it opened them (Wrecksmith's gut rope), and he is dead: "bisect" (the round ends: RoundRules) - when the half
+## is his hips with both legs, or bisect_half_share of his trunk or more (`share`); a lesser lump with a limb rooted in it
+## (a shoulder with its arm, a hip with its leg) bleeds as much, and he lives on it.
+func _bisect(part: VoxelPart, piece: Variant, face: Array, res: Dictionary, names: Array, share: float) -> void:
+	if face.is_empty():
+		return
+	var at: Vector3 = face[0]
+	part.stump = true
+	part.stump_t = 0.0
+	part.set_meta("cut_face", at)
+	part.add_drip(at)
+	part.add_stream(at)
+	part.wound(at, float(sever_rules.get("bisect_soak_m", 0.0)), "blood", false)
+	if piece is Node3D and is_instance_valid(piece) and Fx.current != null and not Fx.current.headless:
+		var w: Vector3 = part.global_transform * (face[1] as Vector3)
+		var lp: Vector3 = (piece as Node3D).global_transform.affine_inverse() * w
+		var out: Vector3 = ((piece as Node3D).global_transform.basis.orthonormalized().inverse() * (part.global_transform.basis.orthonormalized() * -(face[2] as Vector3))).normalized()
+		_half_stream(piece as Node3D, lp, out, part.vf * part.part_scale * 0.9)
+	_check_belly(res)
+	if (names.has("thighL") and names.has("thighR")) or share >= float(sever_rules.get("bisect_half_share", 1.0)):
+		res.bisected = names
+		die("bisect")
+
+## A pouring stream from the cut face of a half (a Chunk, no VoxelPart to bleed): as VoxelPart.add_stream, for
+## wizard.bisect_stream_s, then it goes.
+func _half_stream(piece: Node3D, lp: Vector3, out: Vector3, r: float) -> void:
+	var ps: GPUParticles3D = Fx.current.emitter(String(VoxelPart.POURS["spurt"][1]), piece, 70, r)
+	if ps == null:
+		return
+	ps.position = lp
+	var axis := Vector3.UP.cross(out)
+	if axis.length_squared() > 1e-6:
+		ps.basis = Basis(axis.normalized(), Vector3.UP.angle_to(out))
+	ps.emitting = true
+	var tt := float(sever_rules.get("bisect_stream_s", 3.0))
+	var pulse := func(t: float) -> void:
+		var beat := pow(0.5 + 0.5 * cos(t * TAU * 1.4), 2.0)
+		ps.amount_ratio = clampf(0.2 + 0.8 * beat * (1.0 - t / tt), 0.05, 1.0)
+	var tw := ps.create_tween()
+	tw.tween_method(pulse, 0.0, tt, tt)
+	tw.tween_callback(func() -> void: ps.emitting = false)
+	tw.tween_interval(1.2)
+	tw.tween_callback(ps.queue_free)
 
 ## A limb left on a strip of a few voxels does not hold for long: the thinner the strip, the
 ## gentler the swing that tears it off (character.js tearStrips).
@@ -11642,6 +11817,9 @@ func detach_limb(part: VoxelPart, res: Dictionary, bloodless := false) -> void:
 		# (A head that left with all it had, or pulped, leaves his neck an empty tube of clean skin; the blood from it soaks the flesh and the skin round the base of it: NECK_SOAK.)
 		if part == head and get("kind") != "beast":
 			part.parent_part.wound(at, NECK_SOAK * V * S, "blood", false)
+		# (Ordan) His neck's stump on the trunk opens onto the flesh round the top of his spine, never a lid: _neck_stump.
+		if part == head and not sever_rules.is_empty():
+			_neck_stump(part.parent_part, part.pa)
 	for side in arm:
 		if pieces.has(arm[side].fore) and weapons[side]:
 			release(side)

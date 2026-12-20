@@ -113,10 +113,15 @@ static func spawn(holder: Node3D, at: Vector3, face_to: Vector3, robe_: Color, s
 static func sever_rules() -> Dictionary:
 	return {"stage_lost_share": Tuning.f("wizard.sever_stage_lost_share"), "neck_band_m": Tuning.f("wizard.neck_band_m"),
 		"neck_trunk_m": Tuning.f("wizard.neck_trunk_m"), "neck_r_m": Tuning.f("wizard.neck_r_m"),
+		"neck_stump_r_m": Tuning.f("wizard.neck_stump_r_m"), "neck_spine_r_m": Tuning.f("wizard.neck_spine_r_m"),
+		"neck_spine_back_m": Tuning.f("wizard.neck_spine_back_m"),
 		"neck_hp_share": Tuning.f("wizard.neck_hp_share"), "end_min_share": Tuning.f("wizard.end_min_share"),
 		"end_gone_share": Tuning.f("wizard.end_gone_share"), "stage_window": Tuning.f("wizard.sever_stage_window"),
 		"neck_tilt_max": Tuning.f("wizard.neck_tilt_max_deg"), "blast_keep_share": Tuning.f("wizard.blast_keep_share"),
-		"legs_drop": Tuning.i("wizard.legs_drop") != 0}
+		"legs_drop": Tuning.i("wizard.legs_drop") != 0,
+		"bisect_min_J": Tuning.f("wizard.bisect_min_J"), "bisect_blast_min_J": Tuning.f("wizard.bisect_blast_min_J"),
+		"bisect_half_share": Tuning.f("wizard.bisect_half_share"), "bisect_soak_m": Tuning.f("wizard.bisect_soak_m"),
+		"bisect_stream_s": Tuning.f("wizard.bisect_stream_s")}
 
 
 ## The colour of a school (data/schools.json), for the wand's glow.

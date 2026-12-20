@@ -121,3 +121,4 @@ test_trial_ink_trace
 test_trial_joints
 test_trial_ordinary
 test_trial_spells
+test_ordan_bisect

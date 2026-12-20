@@ -337,6 +337,18 @@ func test_head_off_is_death_and_ends_the_round() -> void:
 	t.check(fb.head.severed and int(s.off) >= 2, "a living wizard's head comes off at the neck (blow %d)" % int(s.off))
 	t.eq(died, ["decap"], "a head off is death by decap")
 	t.check(c.rules.over and c.rules.cause == "decap" and c.rules.winner_slot == 0, "the round is over: decap, wizard A wins (%s %s %d)" % [str(c.rules.over), c.rules.cause, c.rules.winner_slot])
+	# His neck's stump on the trunk is bared - flesh round the top of his spine (Fighter._neck_stump), never a hollow lid.
+	var tw: Dictionary = fb.torso.fine.get("wound", {})
+	var spine := 0
+	var flesh := 0
+	for i in tw:
+		for k in 8:
+			var cc := ((fb.torso.fine.code as PackedInt32Array)[i] >> (2 * k)) & 3
+			if FineBody.neck_spine(fb.torso, i, k):
+				spine += 1
+			elif cc == 3:
+				flesh += 1
+	t.check(spine >= 8 and flesh >= 4 * spine, "his neck's stump opens onto flesh round the top of his spine (spine %d, flesh %d cells, %d voxels bared)" % [spine, flesh, tw.size()])
 	await _close(c)
 	# A cut that meets the trunk just under the head's joint, by the neck's line, is at his neck: it goes on into the neck's rows.
 	c = await _open(33)
@@ -596,4 +608,31 @@ func test_blood_look_reaches_the_drawing() -> void:
 	var br := Tuning.arr("wizard.blood_red")
 	var g := (Fx._process_mat("blood").color_ramp as GradientTexture1D).gradient if Fx._process_mat("blood").color_ramp is GradientTexture1D else null
 	t.check(g != null and absf(g.get_color(0).r - float(br[0])) < 1e-3, "the blood thrown is the wizard's red")
+	await _close(c)
+
+
+## A cut across a wizard's limb opens onto red flesh round its bones, never a cream cap of fat or a slab of bone (the critic:
+## the wrist's and the ankle's cut faces were bone over most of them, and the slim limbs were skin and fat all through):
+## the piece's cut face as the game draws it (FineBody.taken, the C++ core's cells too), at the wrist, mid forearm, the
+## ankle, mid shin, mid thigh, mid upper arm: flesh the most of it, bone a small share and there.
+func test_cut_faces_flesh_round_bones() -> void:
+	var c := await _open(5)
+	var f := (c.wizards[0] as Wizard).f
+	for pc: Array in [["forearmR", 12], ["forearmR", 7], ["shinL", 14], ["shinL", 8], ["thighR", 8], ["upperArmL", 7]]:
+		var p: VoxelPart = f.by_name[pc[0]]
+		var L: int = pc[1]
+		var idx := PackedInt32Array()
+		for i in p.fx.size():
+			if p.fy[i] >= L:
+				idx.append(i)
+		var buf: PackedFloat32Array = FineBody.taken(p, idx).get("buf", PackedFloat32Array())
+		var y0: float = (float(L) - float(p.grid.y) * 0.5 + 0.25) * p.vf * p.part_scale
+		var kinds := {}
+		for o in range(0, buf.size() - 19, 20):
+			if absf(buf[o + 7] - y0) <= 0.003:
+				var kd := roundi(buf[o + 16] * 16.0)
+				kinds[kd] = int(kinds.get(kd, 0)) + 1
+		var bone := int(kinds.get(6, 0))
+		var flesh := int(kinds.get(9, 0))
+		t.check(bone > 0 and flesh >= 3 * bone and bone <= 16, "%s cut at layer %d: flesh round its bone (bone %d, flesh %d cells, %s)" % [pc[0], L, bone, flesh, str(kinds)])
 	await _close(c)
