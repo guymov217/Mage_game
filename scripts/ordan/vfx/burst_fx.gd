@@ -1222,6 +1222,15 @@ func _secondaries() -> void:
 		at += aim * float(P.L) * along
 		if raw.has("floor_dy"):
 			at.y = fx.director.floor_y + float(raw.floor_dy)
+		elif solid:
+			# (a cone's drawn matter in the air (ice's frost mist) never hangs past a wizard in the cone: from the side it
+			# reads as ice gone through him. Its middle is pulled back to burst.solid.cone_gap_m short of him)
+			var off: Vector3 = sp.get("offset", Vector3.ZERO)
+			var b := Basis.IDENTITY if bool(sp.get("world_up", false)) else SpellFx._basis_fwd(aim)
+			var lim := _front_max(float((dict("burst.solid") as Dictionary).get("cone_gap_m", 0.0)))
+			var past := (at + b * off - tip).dot(aim) - lim
+			if past > 0.0:
+				at -= aim * past
 		var dl := float(sp.get("delay_s", 0.0))
 		match String(raw.get("beat", "")):
 			"body":
@@ -1532,6 +1541,22 @@ func _on_piece(p: SolidPieces.Piece, info: Dictionary) -> void:
 		var sub := (value("burst.recipe." + school) as Array).size() + _lands
 		for raw: Dictionary in value("burst.recipe." + kind):
 			fx._spawn_spec(FxRecipes.to_spec(raw, m, fx.pal, school, fx.desat), "burst_" + kind, at, Vector3.UP, "", sub)
+
+
+## How far down the cone (from the tip, along its aim) the first wizard standing in it is, less `gap`; INF with none.
+func _front_max(gap: float) -> float:
+	var inv := basis.inverse()
+	var best := INF
+	var side := float((dict("burst.solid").water as Dictionary).get("sheet_side_rad", 0.0))
+	var cw: Variant = fx.get_meta("caster_fighter") if fx.has_meta("caster_fighter") else null
+	for f: Fighter in SolidPieces.fighters():
+		if f == cw or f.torso == null or not is_instance_valid(f.torso):
+			continue
+		var q := inv * (f.torso.global_position - tip)
+		var along := -q.z
+		if along > 0.0 and absf(atan2(q.x, along)) < float(P.half) + side:
+			best = minf(best, along - gap)
+	return best
 
 
 ## Solid water: the drawn sheet stops burst.solid.water.sheet_gap_m short of the first wizard in the cone (past that
