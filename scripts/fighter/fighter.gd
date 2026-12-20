@@ -11397,6 +11397,10 @@ func _drop_half(part: VoxelPart, lump: PackedInt32Array, res: Dictionary, dir: V
 	var at := {}
 	for ch in carried:
 		at[ch] = part.global_transform * ch.pa
+	# (Ordan: his halves bleed from their own cut faces, not from where his hips were jointed on: _bisect. The faces are
+	# found before the half's voxels leave him: a trunk cut clean through finds them from both sides of the slot.)
+	var ord := not sever_rules.is_empty()
+	var face := _half_face(part, lump) if ord else []
 	var vox := part.remove_voxels(idx, false)
 	res.removed.append({"part": part, "indices": idx, "voxels": vox, "chunk": true})
 	var piece = Chunk.spawn(part, vox, dir) if not part.freeze else null
@@ -11406,9 +11410,6 @@ func _drop_half(part: VoxelPart, lump: PackedInt32Array, res: Dictionary, dir: V
 		piece.collision_mask = VoxelPart.LAYER_WORLD | VoxelPart.LAYER_BODY | VoxelPart.LAYER_DEBRIS | VoxelPart.LAYER_CORPSE
 		piece.angular_damp = 0.3
 	var names := []
-	# (Ordan: his halves bleed from their own cut faces, not from where his hips were jointed on: _bisect.)
-	var ord := not sever_rules.is_empty()
-	var face := _half_face(part, lump) if ord else []
 	for ch in carried:
 		names.append(ch.part_name)
 		detach_limb(ch, res, ord)
@@ -11534,6 +11535,10 @@ func _half_face(part: VoxelPart, lump: PackedInt32Array) -> Array:
 				best_b = minf(best_b, t)
 			else:
 				best_a = maxf(best_a, t)
+		if best_a == -INF:
+			best_a = 0.0
+		if best_b == INF:
+			best_b = best_a
 		a = mc + way * best_a
 		b = mc + way * best_b
 		na = 1
