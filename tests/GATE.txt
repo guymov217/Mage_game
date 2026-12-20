@@ -123,3 +123,12 @@ test_trial_joints
 test_trial_ordinary
 test_trial_spells
 test_ordan_bisect
+# --- duel core (docs/tech/duel_core.md): each package adds its suites under its own line, nowhere else ---
+# duel A (draw-then-aim): its suites below
+# (end of duel A)
+# duel B (combat systems): its suites below
+# (end of duel B)
+# duel C (round controller and HUD): its suites below
+# (end of duel C)
+# duel D (the bot): its suites below
+# (end of duel D)
