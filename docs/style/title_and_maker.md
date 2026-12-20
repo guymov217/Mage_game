@@ -902,3 +902,9 @@ What the first build does differently from the sections above, and why. Everythi
 - **Fonts**: HubFonts shares one SystemFont per list and weight across every language's face (one per language
   each loading the CJK files grew past 2 GB with the maker's 16 languages). Bundling Noto CJK and Noto Thai Looped is
   still the shipping plan; this machine resolves every name through WenQuanYi Zen Hei and Loma.
+- **The logo's mark** (2.2) is the ring with a small diamond at its heart on the rule; the stroke up through the ring's
+  top is left out of the logo, because alone and lit over the hall it read as a power-button icon. The hub's banners
+  keep the full mark.
+- **Throwaway saves**: tests and probes each play on `user://test_save_<pid>.json` (and `--first-run` on
+  `user://first_run_save_<pid>.json`), removed when the run ends. Every clone of the project shares `user://`, and one
+  shared file was rewritten by a run elsewhere in the middle of the maker's save round-trip.

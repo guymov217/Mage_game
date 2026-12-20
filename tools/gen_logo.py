@@ -130,7 +130,8 @@ def letter(ch, w):
 
 
 def mark(w):
-    """The academy mark (ring, stroke up through its top, small diamond) as a thin carved rule under the word."""
+    """The academy mark (a ring with a small diamond at its heart) on a thin carved rule under the word. (The stroke up
+    through the ring's top is left out here: on the title, alone and lit, ring-and-stroke read as a power button.)"""
     cells = []
     for i in range(w):
         x = i + 0.5 - w / 2
@@ -140,7 +141,7 @@ def mark(w):
     for i in range(-6, 7):
         for j in range(-6, 7):
             r = math.hypot(i, j)
-            if abs(r - 4.2) < 0.9 or (abs(i) < 1 and 0 <= j <= 6) or (abs(i) + abs(j - 6) <= 2 and j > 4):
+            if abs(r - 4.2) < 0.9 or abs(i) + abs(j) <= 2:
                 for z in range(3):
                     cells.append([w // 2 + i, j, z, 1 if z == 2 else 0])
     return cells
