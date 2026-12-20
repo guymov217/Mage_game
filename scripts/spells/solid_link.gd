@@ -9,6 +9,9 @@ extends RefCounted
 
 static var current: Node = null      # the SolidPieces in the scene (SolidPieces.current), or null
 static var combat: Node = null       # the scene's Combat (Combat.current), or null: its fighters
+## Who draws a wound's impact dust (HitChips._dust) instead of Fx's soft puff: Callable(at: Vector3, normal: Vector3,
+## n: int, tint: Color, school: String). VfxDirector sets it while it is in the scene; empty: Fx's puff.
+static var dust_hook := Callable()
 
 
 ## The scene's SolidPieces when it is live (in the tree), else null.
@@ -30,11 +33,11 @@ static func fighters() -> Array:
 
 ## True when `x` is a Fighter (its script, or one it extends, is the global class Fighter).
 static func is_fighter(x: Variant) -> bool:
-	return is_class(x, &"Fighter")
+	return is_global(x, &"Fighter")
 
 
 ## True when `x` is a node whose script, or one it extends, is the global class `cname` (Fighter, Breakable, VoxelPart).
-static func is_class(x: Variant, cname: StringName) -> bool:
+static func is_global(x: Variant, cname: StringName) -> bool:
 	if not (x is Node) or not is_instance_valid(x):
 		return false
 	var s: Script = (x as Node).get_script()

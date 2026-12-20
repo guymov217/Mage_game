@@ -582,8 +582,9 @@ static func _mark(part: VoxelPart, gone: Array, sp: Dictionary) -> void:
 ## school, 40% energy; warm white with no school), chip.dust_n [light, heavy] grains by the damage; fire's char smokes too.
 ## Drawing only (none in a game with no screen).
 ## Who draws the impact dust instead of Fx's soft puff: Callable(at: Vector3, normal: Vector3, n: int, tint: Color, school: String)
-## (VfxDirector sets it while it is in the scene). Empty: Fx's puff.
-static var dust_hook: Callable
+## (VfxDirector sets it while it is in the scene). Empty: Fx's puff. It is kept on SolidLink.dust_hook, the effects' door with
+## no compile-time tie: a VfxDirector writing HitChips.dust_hook pulled HitChips' chain (VoxelPart, Fighter, the autoloads)
+## into the pure effect suites' compile (integration fix round 1).
 
 
 static func _dust(part: VoxelPart, at_w: Vector3, dir_w: Vector3, dmg: float, school: String, sp: Dictionary) -> void:
@@ -596,6 +597,7 @@ static func _dust(part: VoxelPart, at_w: Vector3, dir_w: Vector3, dmg: float, sc
 	var e := Tuning.f("chip.dust_energy")
 	var tint := Color(lerpf(0.5, col.r, e), lerpf(0.5, col.g, e), lerpf(0.5, col.b, e), Tuning.f("chip.dust_alpha"))
 	var normal := (-dir_w + Vector3.UP * 0.3).normalized()
+	var dust_hook := SolidLink.dust_hook
 	if dust_hook.is_valid():
 		# (a scene with the spell VFX toolkit draws the dust in its own crisp voxels: the bible's dust is shaded cubes, never
 		# a soft blob over the body)

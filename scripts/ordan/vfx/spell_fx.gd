@@ -626,11 +626,11 @@ func _on_bolt_piece(p: Variant, info: Dictionary) -> void:
 
 
 ## The Breakable a collider belongs to (itself, or a node above it), or null.
-## (untyped, through SolidLink.is_class: a typed Breakable here pulled the props' chain into the pure effect suites' compile)
+## (untyped, through SolidLink.is_global: a typed Breakable here pulled the props' chain into the pure effect suites' compile)
 static func _breakable_of(col: Object) -> Node:
 	var n := col as Node
 	while n != null:
-		if SolidLink.is_class(n, &"Breakable"):
+		if SolidLink.is_global(n, &"Breakable"):
 			return n
 		n = n.get_parent()
 	return null

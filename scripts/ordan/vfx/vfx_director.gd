@@ -55,21 +55,21 @@ func _init(low_graphics_ := false) -> void:
 
 func _enter_tree() -> void:
 	current = self
-	HitChips.dust_hook = chip_dust
+	SolidLink.dust_hook = chip_dust   # (HitChips draws its wound dust through it)
 
 
 func _exit_tree() -> void:
 	if current == self:
 		current = null
-	if HitChips.dust_hook.is_valid() and HitChips.dust_hook.get_object() == self:
-		HitChips.dust_hook = Callable()
+	if SolidLink.dust_hook.is_valid() and SolidLink.dust_hook.get_object() == self:
+		SolidLink.dust_hook = Callable()
 
 
 var dusts: Array = []                # VoxelEmitter: wounds' impact dust (chip_dust)
 var _dust_n := 0
 
 
-## A wound's impact dust (HitChips, every hit that takes voxels) in crisp shaded voxels (data vfx.chip_dust, bible: dust is
+## A wound's impact dust (HitChips through SolidLink.dust_hook, every hit that takes voxels) in crisp shaded voxels (data vfx.chip_dust, bible: dust is
 ## L-size matter cubes, never a soft blob): a few cubes in the dust's tint (its school's accent over grey, Guy's
 ## glowing-dust decision) puffed off the wound along `normal`, settling and shrinking away.
 func chip_dust(at: Vector3, normal: Vector3, n: int, tint: Color, _school: String) -> void:

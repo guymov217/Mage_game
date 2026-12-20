@@ -1470,7 +1470,8 @@ func _true_aim(at: Vector3, vel: Vector3, caster: Variant) -> Vector3:
 		if f == caster or torso == null or not is_instance_valid(torso):
 			continue
 		var c := torso.global_position
-		var top := f.head.global_position.y + float(NM.top_m) if f.head != null and is_instance_valid(f.head) else c.y + float(NM.mid_top_m)
+		var head: Node3D = f.get("head")
+		var top: float = head.global_position.y + float(NM.top_m) if head != null and is_instance_valid(head) else c.y + float(NM.mid_top_m)
 		# (his middle line, a vertical segment from the floor to the top of his head)
 		var a := Vector3(c.x, fx.director.floor_y + float(NM.floor_m), c.z)
 		var b := Vector3(c.x, top, c.z)
@@ -1566,7 +1567,7 @@ func _splash_fx(p: Variant, info: Dictionary) -> void:
 	var n: Vector3 = info.normal
 	var body := bool(info.body)
 	var k := float(B.spray_body_k if body else B.spray_floor_k) * fx.mult
-	var sub := 4000 + p.id
+	var sub: int = 4000 + int(p.id)
 	for sp: Dictionary in FxRecipes.specs("water.body", k, fx.pal, "water", fx.desat):
 		var e := fx._spawn_spec(sp, "burst_splash", at + n * float(B.spray_off_m), (n + Vector3.UP * float(B.spray_up_k)).normalized(), "", sub)
 		sub += 1
