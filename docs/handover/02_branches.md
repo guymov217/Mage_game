@@ -16,8 +16,10 @@ Repo [Mage_game](https://github.com/guymov217/Mage_game.git). All heads in §2.1
 | `integration/2026-12-19-a-gpt` at `7d5ce64` | Reconciled the original `88ecebd` with `faa3d87`, `7b85aa2` and `d014027`. 758 distinct physics checks, 260 pure, video recheck accepted |
 | `game/duel-core-gpt` at `456d4d50` | Tracking base for step 0c only. The five temporary gitlinks from `8f34cf5` were removed |
 | `game/duel-offline-2026-12-20` | Playable offline branch at `b71fca7f`. B → A → C → D and shared hooks |
-| `integration/2026-12-20-b` | Active combination at `f70e678b`, including the academy session, duel, spell presentation, physical hits, creature groups, maker and sound. Check the actual tested head in [PROGRESS.md](PROGRESS.md) |
-| `docs/handover-gpt` | Current documentation. Original snapshot preserved at `docs/handover` |
+| `integration/2026-12-20-b` | Earlier combination at `f70e678b`, including the academy session, duel, spell presentation, physical hits, creature groups, maker and sound. Check the actual tested head in [PROGRESS.md](PROGRESS.md) |
+| `game/ordan-music-2026-12-20` | Ordan playback at `c79aaf96` |
+| `integration/2026-12-20-c` | Active integration at `def3b3d5` with the score and balance data |
+| `docs/handover-2026-12-20-c` | Current documentation. Previous continuation at `docs/handover-gpt`. Original snapshot preserved at `docs/handover` |
 
 Use the new dated branch for coverage checks. An equivalent fix applied in a new merge can have different ancestry. Check the diff before treating it as missing.
 
@@ -48,37 +50,40 @@ git merge-tree --write-tree --name-only --no-messages origin/<x> origin/<y>   # 
 
 ### Published branch coverage on 20 Dec 2026
 
-These 53 remote heads were fetched just before publishing this documentation. The table excludes this documentation branch and the symbolic default. The last column counts commits reachable only from the named head compared with `integration/2026-12-20-b`. Zero means the tip is an ancestor of the integration, including any explicit conflict resolutions. See [PROGRESS.md](PROGRESS.md) for the five exceptions. The test floor belongs to each branch at the time it was measured. Older floors can count repeated test IDs.
+These 56 remote heads were fetched just before publishing this documentation. The table excludes this documentation branch and the symbolic default. The last column counts commits reachable only from the named head compared with `integration/2026-12-20-c`. Zero means the tip is an ancestor of the integration, including any explicit conflict resolutions. See [PROGRESS.md](PROGRESS.md) for the six exceptions. The test floor belongs to each branch at the time it was measured. Older floors can count repeated test IDs.
 
 | Branch | Commit | Committed UTC | Behind / ahead of main | Test floor | Outside integration |
 |---|---|---|---|---|---|
 | `backup/env-courtyard-wip` | [`13b9eae2`](https://github.com/guymov217/Mage_game/commit/13b9eae2ea20c5d6fec2af130b662489ff51471f) | 2026-12-20 16:32 | 59 / 4 | 474 | 1 |
 | `backup/maps-library-wip` | [`0a3bd206`](https://github.com/guymov217/Mage_game/commit/0a3bd206a000df236c9e3d999fdfc22029e834b0) | 2026-12-20 16:32 | 45 / 4 | 501 | 1 |
-| `beasts/bestiary` | [`3660a1c7`](https://github.com/guymov217/Mage_game/commit/3660a1c76c543eb62fba06b7a32646f6596b421d) | 2026-12-20 14:01 | 1 / 325 | 739 | 0 |
 | `beasts/bestiary-small_a` | [`8d175c96`](https://github.com/guymov217/Mage_game/commit/8d175c9664b7c46dc54fd4936aad66c6ed530a43) | 2026-12-20 16:35 | 1 / 329 | 769 | 0 |
 | `beasts/bestiary-small_b` | [`6e9742ca`](https://github.com/guymov217/Mage_game/commit/6e9742cad420bcbc26dc8f2472cc27635c4916aa) | 2026-12-20 16:35 | 1 / 333 | 768 | 0 |
+| `beasts/bestiary` | [`3660a1c7`](https://github.com/guymov217/Mage_game/commit/3660a1c76c543eb62fba06b7a32646f6596b421d) | 2026-12-20 14:01 | 1 / 325 | 739 | 0 |
 | `beasts/chapter1` | [`9f5368a6`](https://github.com/guymov217/Mage_game/commit/9f5368a6ec638ec22e6dbc5cc3cd9a5e9b59407e) | 2026-12-20 16:35 | 5 / 15 | 619 | 0 |
 | `body/clothes` | [`0309b33f`](https://github.com/guymov217/Mage_game/commit/0309b33fb4c3cf23ac4de1018e7fcd01f5c8f83e) | 2026-12-17 13:19 | 61 / 5 | 502 | 0 |
 | `body/sever-anything` | [`45d8df48`](https://github.com/guymov217/Mage_game/commit/45d8df48acd7cd9d8efeba0927e03aa8483528a5) | 2026-12-20 16:14 | 4 / 51 | 581 | 0 |
 | `body/voxel-loss` | [`01857daf`](https://github.com/guymov217/Mage_game/commit/01857daf22a76e57c7b44d19a5a4b247c1bbd55a) | 2026-12-19 15:01 | 4 / 14 | 546 | 0 |
 | `chore/workflow-scripts` | [`887381df`](https://github.com/guymov217/Mage_game/commit/887381dffe9edce90f9fa0cbe529572657418f3b) | 2026-12-20 16:31 | 0 / 1 | 542 | 1 |
-| `combat/knockback` | [`09d5223b`](https://github.com/guymov217/Mage_game/commit/09d5223bf2a88d764fc6af5a78ca872b243bfe98) | 2026-12-19 14:45 | 4 / 12 | 555 | 0 |
 | `combat/knockback-gpt` | [`d0140278`](https://github.com/guymov217/Mage_game/commit/d0140278345fdffa4e72f9b504559764c6aecfca) | 2026-12-20 17:11 | 0 / 14 | 548 | 0 |
+| `combat/knockback` | [`09d5223b`](https://github.com/guymov217/Mage_game/commit/09d5223bf2a88d764fc6af5a78ca872b243bfe98) | 2026-12-19 14:45 | 4 / 12 | 555 | 0 |
 | `combat/runes` | [`7205d795`](https://github.com/guymov217/Mage_game/commit/7205d79573991e368bb4b6bf4f37371e4749131c) | 2026-12-20 09:23 | 4 / 57 | 555 | 0 |
-| `design/blades` | [`d9d78692`](https://github.com/guymov217/Mage_game/commit/d9d78692efc6a982ab018de40d9d9ee666c2dfdb) | 2026-12-17 12:49 | 46 / 2 | 486 | 0 |
 | `design/blades-names` | [`d3d84e36`](https://github.com/guymov217/Mage_game/commit/d3d84e365ba6bee0350731195e20ab5994a1e17a) | 2026-12-17 13:11 | 33 / 4 | 514 | 0 |
+| `design/blades` | [`d9d78692`](https://github.com/guymov217/Mage_game/commit/d9d78692efc6a982ab018de40d9d9ee666c2dfdb) | 2026-12-17 12:49 | 46 / 2 | 486 | 0 |
 | `design/combinations` | [`b1687630`](https://github.com/guymov217/Mage_game/commit/b1687630a304ab62130af940fbf93a0ebaf7a056) | 2026-12-18 20:20 | 33 / 16 | 514 | 0 |
 | `design/new-forms` | [`629d663d`](https://github.com/guymov217/Mage_game/commit/629d663d2766617bf93d3ae12008d688ec2d7c39) | 2026-12-18 09:42 | 33 / 13 | 514 | 0 |
+| `docs/handover-gpt` | [`10deac01`](https://github.com/guymov217/Mage_game/commit/10deac01c23c0cf5c3cbd91d8ce8413c95e9a552) | 2026-12-20 17:57 | 0 / 7 | 542 | 7 |
 | `docs/handover` | [`e2c6e206`](https://github.com/guymov217/Mage_game/commit/e2c6e2068a1b871b3b0e7c099dd43aacb0d396f1) | 2026-12-20 16:35 | 0 / 6 | 542 | 6 |
-| `game/duel-core` | [`8f34cf5d`](https://github.com/guymov217/Mage_game/commit/8f34cf5d31316fbd34a6442b110f57caf750271c) | 2026-12-20 16:35 | 0 / 273 | 727 | 0 |
 | `game/duel-core-A` | [`b4646aa6`](https://github.com/guymov217/Mage_game/commit/b4646aa6908e305ca04c0812ed990e5e1a1c6e8a) | 2026-12-20 16:11 | 0 / 280 | 727 | 0 |
 | `game/duel-core-B` | [`097360a8`](https://github.com/guymov217/Mage_game/commit/097360a82c2c75820eb430581ed5bebb5a85dc99) | 2026-12-20 15:19 | 0 / 279 | 727 | 0 |
 | `game/duel-core-C` | [`d43f4251`](https://github.com/guymov217/Mage_game/commit/d43f425115b8ac5f405ee5cde08ebebb581dd35f) | 2026-12-20 16:35 | 0 / 273 | 727 | 0 |
 | `game/duel-core-gpt` | [`456d4d50`](https://github.com/guymov217/Mage_game/commit/456d4d50cc59d101ca2c7898e6cb17ca1e448426) | 2026-12-20 17:05 | 0 / 315 | 765 | 0 |
+| `game/duel-core` | [`8f34cf5d`](https://github.com/guymov217/Mage_game/commit/8f34cf5d31316fbd34a6442b110f57caf750271c) | 2026-12-20 16:35 | 0 / 273 | 727 | 0 |
 | `game/duel-offline-2026-12-20` | [`b71fca7f`](https://github.com/guymov217/Mage_game/commit/b71fca7f9fd7c71ccd6c2580ab1d6855c239a5a3) | 2026-12-20 17:34 | 0 / 337 | 849 | 0 |
-| `integration/2026-12-19-a` | [`88ecebd5`](https://github.com/guymov217/Mage_game/commit/88ecebd597e926871542b40038a4589c702211e2) | 2026-12-20 15:37 | 0 / 283 | 765 | 0 |
+| `game/ordan-music-2026-12-20` | [`c79aaf96`](https://github.com/guymov217/Mage_game/commit/c79aaf96591f542b3f158498e365f297d4d80474) | 2026-12-20 18:25 | 0 / 455 | 962 | 0 |
 | `integration/2026-12-19-a-gpt` | [`7d5ce646`](https://github.com/guymov217/Mage_game/commit/7d5ce6469037440dbd24fabb3010b0e392622b9c) | 2026-12-20 17:15 | 0 / 288 | 758 | 0 |
+| `integration/2026-12-19-a` | [`88ecebd5`](https://github.com/guymov217/Mage_game/commit/88ecebd597e926871542b40038a4589c702211e2) | 2026-12-20 15:37 | 0 / 283 | 765 | 0 |
 | `integration/2026-12-20-b` | [`f70e678b`](https://github.com/guymov217/Mage_game/commit/f70e678bbce3ef7d410d6c295d52acbbee93e076) | 2026-12-20 17:56 | 0 / 454 | 958 | 0 |
+| `integration/2026-12-20-c` | [`def3b3d5`](https://github.com/guymov217/Mage_game/commit/def3b3d5d1a4d8a7603386be1a530075a553faab) | 2026-12-20 18:36 | 0 / 456 | 962 | 0 |
 | `look/wizard-detail` | [`6b676256`](https://github.com/guymov217/Mage_game/commit/6b67625684c885cfe6deb4bb1522867719fbda98) | 2026-12-17 13:20 | 60 / 2 | 496 | 0 |
 | `main` | [`9814e7a6`](https://github.com/guymov217/Mage_game/commit/9814e7a65fd3ec10ab52132bec9a4fe72d3de8ec) | 2026-12-20 12:03 | 0 / 0 | 542 | 0 |
 | `maps/alive` | [`847c301e`](https://github.com/guymov217/Mage_game/commit/847c301e2de01edee8ca1c868fa38866bd63f2f3) | 2026-12-18 09:05 | 32 / 14 | 504 | 0 |
@@ -102,8 +107,8 @@ These 53 remote heads were fetched just before publishing this documentation. Th
 | `vfx/language` | [`cd340800`](https://github.com/guymov217/Mage_game/commit/cd34080022442870ba6bad2872060b22fbf3842b) | 2026-12-18 10:00 | 62 / 10 | 475 | 0 |
 | `vfx/rune-sigils` | [`b75c1cda`](https://github.com/guymov217/Mage_game/commit/b75c1cdad672eb34e91b604362e0de9e9c46fe70) | 2026-12-20 16:26 | 2 / 71 | 555 | 0 |
 | `vfx/solid-matter` | [`7b85aa29`](https://github.com/guymov217/Mage_game/commit/7b85aa296af68a797b98e76590cdb42bbe8604d2) | 2026-12-20 16:35 | 4 / 65 | 568 | 0 |
-| `vfx/spell-look` | [`1ba19739`](https://github.com/guymov217/Mage_game/commit/1ba19739accbbefc61d63c13cee376efefdb5243) | 2026-12-20 14:31 | 0 / 237 | 754 | 0 |
 | `vfx/spell-look-audit` | [`9dda92e8`](https://github.com/guymov217/Mage_game/commit/9dda92e8770c2d32ddcb8ac349c009d92caab525) | 2026-12-20 10:00 | 2 / 198 | 727 | 0 |
+| `vfx/spell-look` | [`1ba19739`](https://github.com/guymov217/Mage_game/commit/1ba19739accbbefc61d63c13cee376efefdb5243) | 2026-12-20 14:31 | 0 / 237 | 754 | 0 |
 | `vfx/spell-physics` | [`097fa9f1`](https://github.com/guymov217/Mage_game/commit/097fa9f1dbfc141954d2d482812219c6d68ff098) | 2026-12-20 16:35 | 3 / 82 | 606 | 0 |
 
 ## 2.1 All 48 remote branches at handover

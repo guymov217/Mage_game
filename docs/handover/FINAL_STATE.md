@@ -1,6 +1,6 @@
 # Original stop report (20 Dec 2026, ~16:40 UTC)
 
-> **Resume with [PROGRESS.md](PROGRESS.md)** and [00_START.md](00_START.md). The approved six-hour check is active locally. The playable integration is `integration/2026-12-20-b` at `f70e678b`. The old scheduler and original branches stay untouched. The remaining text is the original report.
+> **Resume with [PROGRESS.md](PROGRESS.md)** and [00_START.md](00_START.md). The approved six-hour check is active locally. The playable integration is `integration/2026-12-20-c` at `def3b3d5`. The old scheduler and original branches stay untouched. The remaining text is the original report.
 
 Claude reached its weekly usage limit. At handover:
 - Every running workflow was STOPPED mid-stage. Uncommitted work in each clone was committed as "WIP saved at handover" (unreviewed) and pushed to GitHub.

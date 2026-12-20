@@ -1,6 +1,6 @@
 # ORDAN: handover from Claude to ChatGPT. START HERE
 
-- **Where:** branch `docs/handover-gpt` of https://github.com/guymov217/Mage_game.git, directory `docs/handover/`. This file
+- **Where:** branch `docs/handover-2026-12-20-c` of https://github.com/guymov217/Mage_game.git, directory `docs/handover/`. This file
   is self-contained. The companion script is `tools/handover_status.sh` on the same branch.
 - **Original snapshot** of 20 Dec 2026 at 16:35 UTC. See [FINAL_STATE.md](FINAL_STATE.md), the 48 origin branches in §2.1 and the saved work in §0.6.
 - **At the original handoff** All running workflows stopped mid-stage and the six-hour check was disabled. Review WIP diffs before using them. Render scratch files and sample libraries may still need to be regenerated or downloaded.
@@ -58,7 +58,9 @@ of phases 4, 6, 7 and 8 are built on about 35 branches, most combined on the int
 | `integration/2026-12-19-a-gpt` | `7d5ce64` passed 758 distinct physics checks and 260 pure checks. Round 1 video review accepted | The court casts are scripted. The toad sequence uses a drawn spell. Keep remaining coverage separate |
 | `game/duel-core-gpt` | `456d4d50` records the 0c base only | Use the playable branch below for the duel |
 | `game/duel-offline-2026-12-20` | Published at `b71fca7f`. Packages B → A → C → D and hooks combined. Five short bot rounds and one synthetic mouse round with three actual casts | Check the published head and remaining reviews in [PROGRESS.md](PROGRESS.md) |
-| `integration/2026-12-20-b` | `f70e678b` combines the active branches and the playable academy bot. 414 pure tests and 958 distinct physics checks across 160 suites with focused reruns | See [PROGRESS.md](PROGRESS.md) for the reruns, balance work and camera review |
+| `integration/2026-12-20-b` | `f70e678b` combines the active branches and the playable academy bot. 414 pure tests and 958 distinct physics checks across 160 suites with focused reruns | See [PROGRESS.md](PROGRESS.md) for the earlier checks |
+| `game/ordan-music-2026-12-20` | `c79aaf96` introduced the 13-cue Ordan score | Use the integration below for the shared bus constant |
+| `integration/2026-12-20-c` | `def3b3d5` includes the score, impact camera updates and the balance report | See [PROGRESS.md](PROGRESS.md) for the 962 distinct physics checks, 414 pure tests and 100 rounds |
 
 The new six-hour integration check runs locally on Guy's device for new work on active branches. The old workflow stays disabled. A missed local run or an unchanged remote is no evidence of a passing build.
 
@@ -134,8 +136,8 @@ options are in its `##` header (Part 1 §5). The wizard body is generated: after
 ## 0.4 Priorities, the concurrency rule, and the first actions
 
 1. Fetch and compare the branch heads with [PROGRESS.md](PROGRESS.md). Read Part 1 §2 and the relevant chapter card. Work from a fresh branch. Keep existing source refs intact regardless of age.
-2. Finish verifying `integration/2026-12-20-b` on its actual head. Import with Godot 4.7.2, run the pure suites, then the full physics gate. Check each expected test ID once, every batch exit and any script errors. Investigate missing tests and failures before changing the floor.
-3. Exercise `-- --hub` and `-- --duel-bot` separately. Repeat `--fixed-fps 120 -- --probe duel_acceptance`. Keep the film review and remaining human input checks separate from the automated results.
+2. Start from `integration/2026-12-20-c` and verify each new candidate on its actual head. Import with Godot 4.7.2, run the pure suites, then the full physics gate. Check each expected test ID once, every batch exit and any script errors. Investigate missing tests and failures before changing the floor.
+3. Exercise `-- --hub` and `-- --duel-bot` separately. Repeat `--fixed-fps 120 -- --probe duel_acceptance`. Run the music tour with a display and confirm seven single-track checks. Preserve the Ordan-only music rule when merging features. Keep the film review and remaining human input checks separate from the automated results.
 4. Review outstanding visual and gameplay findings by workstream. Use new dated integrations for later changes. Keep all promotion actions on hold.
 
 ### Archived first-run instructions for the original refs
@@ -256,7 +258,7 @@ The full checklist is `01_orientation.md` §3; CLAUDE.md on main is the original
 | `origin/integration/2026-12-19-a-gpt` | `7d5ce64` includes both saved solid-matter changes and knockback |
 | `origin/game/duel-core-gpt` | `456d4d50` records 0c. Five accidental worktree links removed |
 | `origin/game/duel-offline-2026-12-20` | `b71fca7f` combines the duel packages and earlier integration |
-| `origin/integration/2026-12-20-b` | `f70e678b` is the playable build. See [PROGRESS.md](PROGRESS.md) |
+| `origin/integration/2026-12-20-c` | `def3b3d5` is the playable build. See [PROGRESS.md](PROGRESS.md) |
 
 ### Preserved source inventory
 
