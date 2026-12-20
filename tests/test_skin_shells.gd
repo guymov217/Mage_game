@@ -186,7 +186,10 @@ func test_shells_go_with_the_skin_cut_away_from_under_them() -> void:
 ## it lands, {part, at (his trunk's frame)}.
 func _chop(m: Match, f: Fighter, thrower: Fighter, design: Dictionary, mid: Vector3, sx: float) -> Dictionary:
 	var hits := []
-	var on := func(h): hits.append(h)
+	# (His own hits only: the man chopped before lies dead and limp nearby, and a knock of his collapsing body, taken for the
+	# chop, put this one's first hit 24 m off in another man's trunk - only after test_blade_cuts in the same process, its
+	# men having filled Fighter._listed, the build cache tests/runner.gd now empties before each test.)
+	var on := func(h): if h.get("part") is VoxelPart and f.parts.has(h.part): hits.append(h)
 	m.combat.hit.connect(on)
 	var tx := f.torso.global_transform
 	var tb := tx.basis.orthonormalized()

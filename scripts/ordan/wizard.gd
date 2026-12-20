@@ -34,6 +34,7 @@ var beard := false
 var school := "ice"
 var glow_color := Color(0.36, 0.89, 0.98)
 var face_yaw := 0.0
+var _held_yaw := NAN              # his facing while a rune's control takes his turning (NAN: free)
 var identity := "adept"        # who he is drawn as (data/wizard_identities.json, WizardLook)
 var hat: WizardHat             # his hat (WizardLook.dress)
 var hands := {}                # his hands drawn smooth with fingers over the forearms' cells (WizardLook.put_hands)
@@ -51,6 +52,8 @@ var slot := 0                    # his place in the duel (0: A, 1: B); the magis
 ## and the point the wand arm points at while a stroke is drawn (null: the calm stance).
 var move_world := Vector3.ZERO
 var aim_point: Variant = null
+## The hub's stride (docs/style/hud_hub.md B1: the Fighter's sprint pace, no fatigue): HubInput sets it while he walks the academy.
+var sprint := false
 var conduct: WandConduct      # his wand conducts the glyph while he draws (WandConduct: the hand's small motion, the thread)
 
 
@@ -59,6 +62,10 @@ var conduct: WandConduct      # his wand conducts the glyph while he draws (Wand
 static func stage(holder: Node, headless: bool) -> void:
 	if Combat.current == null or not is_instance_valid(Combat.current) or not Combat.current.is_inside_tree():
 		holder.add_child(Combat.new())
+	# (The blood a cut throws: drops no bigger than his fine voxels, brighter red, a touch lit, read at 12 m: Fx. Set before
+	# Fx is made - it makes its meshes and materials as it starts, with the values of the time - and made again if it was.)
+	var br := Tuning.arr("wizard.blood_red")
+	Fx.set_blood(Tuning.f("wizard.blood_drop_k"), Tuning.f("wizard.blood_glow"), Color(float(br[0]), float(br[1]), float(br[2])))
 	if Fx.current == null or not is_instance_valid(Fx.current) or not Fx.current.is_inside_tree():
 		holder.add_child(Fx.new(headless))
 	Physique.forced = PHYSIQUE
@@ -81,6 +88,7 @@ static func spawn(holder: Node3D, at: Vector3, face_to: Vector3, robe_: Color, s
 	var d := face_to - at
 	w.face_yaw = atan2(d.x, d.z)
 	w.f = Fighter.new()
+	w.f.sever_rules = sever_rules()
 	WizardLook.prepare(w)
 	w.add_child(w.f)
 	w.f.build(at, w.face_yaw, {"main": wand_design(), "off": "", "armor": WizardLook.kit(w)},
@@ -89,12 +97,31 @@ static func spawn(holder: Node3D, at: Vector3, face_to: Vector3, robe_: Color, s
 	# A broken arm still casts ("זרוע שבורה עדיין מטילה, עם העונש מטבלת הפציעות"): its hand keeps the wand, and the line
 	# shakes (Caster, CastBody); only a cut-off hand lets it fall.
 	w.f.grip_when_broken = true
+	for p: VoxelPart in w.f.parts:
+		p.cloth_soak_reach = Tuning.f("wizard.cloth_soak_reach")
+	w.f.head.blood_reach_k = Tuning.f("wizard.head_blood_reach")
 	if Combat.current != null and not Combat.current.fighters.has(w.f):
 		Combat.current.fighters.append(w.f)
 	w._wand = w.f.weapons.get("R")
 	w._make_glow()
 	w.conduct = WandConduct.attach(w)
 	return w
+
+
+## Fighter.sever_rules for a wizard (data/tuning.json "wizard.*"): every part of him comes off, the head included, from any
+## angle, in two stages (CLAUDE.md, Guy's order; DESIGN "כריתה דורשת שני שלבים").
+static func sever_rules() -> Dictionary:
+	return {"stage_lost_share": Tuning.f("wizard.sever_stage_lost_share"), "neck_band_m": Tuning.f("wizard.neck_band_m"),
+		"neck_trunk_m": Tuning.f("wizard.neck_trunk_m"), "neck_r_m": Tuning.f("wizard.neck_r_m"),
+		"neck_stump_r_m": Tuning.f("wizard.neck_stump_r_m"), "neck_spine_r_m": Tuning.f("wizard.neck_spine_r_m"),
+		"neck_spine_back_m": Tuning.f("wizard.neck_spine_back_m"),
+		"neck_hp_share": Tuning.f("wizard.neck_hp_share"), "end_min_share": Tuning.f("wizard.end_min_share"),
+		"end_gone_share": Tuning.f("wizard.end_gone_share"), "stage_window": Tuning.f("wizard.sever_stage_window"),
+		"neck_tilt_max": Tuning.f("wizard.neck_tilt_max_deg"), "blast_keep_share": Tuning.f("wizard.blast_keep_share"),
+		"legs_drop": Tuning.i("wizard.legs_drop") != 0,
+		"bisect_min_J": Tuning.f("wizard.bisect_min_J"), "bisect_blast_min_J": Tuning.f("wizard.bisect_blast_min_J"),
+		"bisect_half_share": Tuning.f("wizard.bisect_half_share"), "bisect_soak_m": Tuning.f("wizard.bisect_soak_m"),
+		"bisect_stream_s": Tuning.f("wizard.bisect_stream_s")}
 
 
 ## The colour of a school (data/schools.json), for the wand's glow.
@@ -297,7 +324,16 @@ func _update_glow() -> void:
 func _physics_process(dt: float) -> void:
 	if f == null or not is_instance_valid(f) or f.torso == null:
 		return
+	# A rune's control that takes his turning (telekinesis's hang: data/runes.json statuses "takes"): his facing is held
+	# where it was when it caught him, whoever asks it to turn (the player's camera, a bot).
+	if RuneTrap.takes(f).has("turn"):
+		if is_nan(_held_yaw):
+			_held_yaw = face_yaw
+		face_yaw = _held_yaw
+	else:
+		_held_yaw = NAN
 	f.yaw = conduct.body_yaw(face_yaw, dt) if conduct != null else face_yaw
+	f.yaw += RuneTrap.struggle_yaw(f)   # (frost's root: he twists on his frozen boots, fighting it; rune ice params.struggle_deg)
 	var ws := wand_side()
 	# A left-hander's wand is his main weapon: Fighter's main side is his left (its marks, and the mirrored grip of a blade
 	# held from the left; with the right hand's grip the left wand sagged and shook on its way to the point).
@@ -313,12 +349,36 @@ func _physics_process(dt: float) -> void:
 ## What he is told this physics step (Fighter.control's input): the stance, the walk (move_world in his own frame) and,
 ## while drawing, the wand arm pointed at the locked point (wand_mark).
 func drive_input() -> Dictionary:
-	if move_world.length_squared() < 1e-6 and aim_point == null:
+	var react := RuneTrap.reaction(f)
+	if move_world.length_squared() < 1e-6 and aim_point == null and react.is_empty():
 		return _stance
 	var inp := _stance.duplicate(true)
-	var local := Quaternion(Vector3.UP, f.yaw).inverse() * move_world
+	# What a rune's hit makes his body do itself for a moment (RuneTrap.reaction, rune.react): never the wand hand.
+	if react.has("cover"):
+		var RX: Dictionary = Tuning.value("rune.react")
+		var cm: Array = RX.cover_mark
+		var free := "off" if wand_side() == f.two_side else "main"
+		inp[free] = {"x": float(cm[0]) * (-1.0 if wand_side() == "L" else 1.0), "y": float(cm[1]), "tuck": 0.0}
+	if react.has("kneel"):
+		inp["kneel"] = true
+	var walk := move_world
+	if react.has("recoil"):
+		# (fire's heat: he backs out of the pillar through his own legs, rune.react recoil_mps, whatever he was told)
+		walk = RuneTrap.reaction_way(f, "recoil") * float(Tuning.value("rune.react").recoil_mps)
+	var local := Quaternion(Vector3.UP, f.yaw).inverse() * walk
 	inp.mx = local.x
 	inp.mz = local.z
+	if sprint:
+		inp["sprint"] = true
+	# What a rune's control takes from him (data/runes.json statuses: takes): ice's root takes his step and his dodge.
+	var taken := RuneTrap.takes(f)
+	if taken.has("step"):
+		inp.mx = 0.0
+		inp.mz = 0.0
+		inp.erase("sprint")   # (a rooted wizard cannot sprint either: the rune's root is taken after his sprint)
+	if taken.has("dodge"):
+		inp.erase("jump")
+		inp.erase("dash")
 	if aim_point is Vector3:
 		var side := wand_side()
 		var mk := wand_mark(aim_point, side)

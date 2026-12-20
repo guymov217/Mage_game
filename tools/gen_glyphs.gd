@@ -18,7 +18,7 @@ extends SceneTree
 
 const OUT := "res://data/glyphs.json"
 const PATH_POINTS := 64
-const POLARITY := ["wave", "spiral", "Z", "C", "crescent", "S", "less_than", "question", "three_arcs", "claws", "three_loops"]
+const POLARITY := ["wave", "spiral", "Z", "C", "crescent", "barb", "S", "less_than", "question", "three_arcs", "claws", "three_loops"]
 const ALTERNATE := ["X", "two_bars", "Y", "plus", "T"]
 ## How far the templates spread around the canonical shape (template shapes, not gameplay numbers). Players draw
 ## wider than the parametric ranges: an M with upright or splayed legs, a spiral of 1.7 to 3 turns, rotated by
@@ -52,7 +52,7 @@ func _init() -> void:
 	var school_of := _schools()
 	var symbols: Dictionary = {}
 	var lines: Array[String] = []
-	for sym: String in GlyphShapes.all_symbols():
+	for sym: String in GlyphShapes.generation_order():   # earlier symbols first, so an added one leaves their templates as they were
 		# a pool of POOL variations (pool[0] = the canonical drawing), then farthest-point selection: each next template is
 		# the pool member the templates chosen so far match worst ($Q distance), so the set covers the pool evenly
 		# instead of leaving the holes a plain random draw leaves

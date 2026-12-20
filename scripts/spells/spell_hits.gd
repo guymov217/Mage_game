@@ -8,6 +8,8 @@ extends RefCounted
 ##   burn (or heat > 0)  Fire.add_spot "fire" at the contact (Fire.tick, run by Matter, chars the robe, then the flesh, to bone)
 ##   cold (heat < 0)     VoxelPart.frozen_until + a "frost" spot + Fighter.slow (the sapphire's rule, match.gd:4546)
 ##   wet, heat, charge   written into Matter on the part (Matter owns what they do together: douse, steam, freeze...)
+## Every blow carries a "chip" block: the voxels it takes at the point of impact, by its damage, the element's way (HitChips:
+## before the blow the clothes' share, after it the chips; Guy's order "every hit takes voxels"; Fighter is not touched).
 ## Missiles are not hit here: they are Weapons and Combat computes their blows (task P3-2).
 ## Area hits (ev.radius_m > 0): ev.point is the centre; `area` gives each part its share as Throwables.blast does, and the
 ## blows go through HitQueue (at most one Fighter.apply_hit per fighter per physics step).
@@ -50,8 +52,19 @@ static func hit_dict(ev: HitEvent, part: VoxelPart, J := -1.0, face: Variant = n
 	if ev.radius_m > 0.0 and part != null:
 		var away := at - ev.point
 		dir = away.normalized() if away.length() > 0.001 else dir
-	var h := {"impulse": (ev.momentum() if J < 0.0 else J), "type": type, "hardness": hardness_of(ev.school),
-		"sharpness": sharpness_of(ev.school, type), "point": at, "dir": dir, "axis": dir, "crush": 0.0, "heavy": 0.0}
+	var hard := hardness_of(ev.school)
+	var axis := dir
+	var h := {}
+	if type == "edge":
+		# A cut is a blade's: its plane holds the edge line and the way it moves (Fighter.apply_hit's n = axis x dir), as a
+		# Wrecksmith weapon hands it (Combat: axis = the blade's line, edge = the way the edge faces), so a part comes off
+		# along the line the spell actually cut, at any angle. And no school's matter is too soft to cut: air's blade cuts
+		# (docs/DESIGN.md "להב רוח = חתך"; CLAUDE.md: no school may forbid a part from coming off).
+		axis = edge_line(ev, dir)
+		hard = maxf(hard, Tuning.f("spell.cut_hardness_min"))
+		h["edge"] = dir
+	h.merge({"impulse": (ev.momentum() if J < 0.0 else J), "type": type, "hardness": hard,
+		"sharpness": sharpness_of(ev.school, type), "point": at, "dir": dir, "axis": axis, "crush": 0.0, "heavy": 0.0}, false)
 	if ev.radius_m > 0.0:
 		var power := ev.momentum()
 		var crater: Array = Tuning.arr("spell.blast_crater_m")
@@ -59,9 +72,63 @@ static func hit_dict(ev: HitEvent, part: VoxelPart, J := -1.0, face: Variant = n
 		h["blast_r"] = float(crater[0]) + float(crater[1]) * power
 		h["blast_power"] = power
 		h["blast_radius"] = ev.radius_m
+	h["chip"] = {"school": ev.school, "kind": ev.kind, "area": ev.radius_m > 0.0}   # (only Ordan's blows: HitChips)
+	if ev.has_meta("depth_k"):
+		h["chunk"] = float(ev.get_meta("depth_k"))   # (a surface blow: how deep it bites, x Fighter.apply_hit's own depth; ice's frost)
+	if ev.has_meta("wsz"):
+		h["wsz"] = float(ev.get_meta("wsz"))   # (how wide its point is, Fighter.apply_hit's weapon size: frost chips, not a spike)
+	for k in ["heavy", "crush"]:
+		if ev.has_meta(k):
+			h[k] = float(ev.get_meta(k))   # (a rune's own way of taking voxels: RuneTrap._vox_style, data/runes.json "vox")
+	if ev.has_meta("bone_safe"):
+		h["bone_safe"] = true   # (it bruises the bone and stops at it, never cracks it: a rune's blow, DESIGN rule 1)
 	if not ev.can_sever or not sever:
-		h["nosever"] = true   # (traps break but never sever; one spell severs at most one arm: Fighter.apply_hit)
+		h["nosever"] = true   # (traps break but never sever; one spell severs at most one part: Fighter.apply_hit)
 	return h
+
+
+## A cut's edge line (world): the line of the blade that made it, which with the way it flies holds the cut's plane. Kept
+## on the event object (its meta "edge", as "severed_part" and "touched" are), never a field of the HitEvent contract: the
+## host works the hit out, so it need not go over the wire. ZERO (or none): across the way it flies (edge_line).
+static func set_edge(ev: HitEvent, e: Vector3) -> void:
+	ev.set_meta(&"edge", e)
+
+static func edge_of(ev: HitEvent) -> Vector3:
+	return ev.get_meta(&"edge", Vector3.ZERO)
+
+
+## A cut's edge line (world, square to `dir`): the HitEvent's own (edge_of), else level and across the way it flies (a blade
+## spun flat), else, flying straight up or down, across the world's X (the plane then holds X and the fall).
+static func edge_line(ev: HitEvent, dir: Vector3) -> Vector3:
+	var e0 := edge_of(ev)
+	var e := e0 - dir * e0.dot(dir)
+	if e.length() > 0.001:
+		return e.normalized()
+	e = dir.cross(Vector3.UP)
+	if e.length() < 0.1:
+		e = Vector3.RIGHT - dir * dir.x
+	return e.normalized()
+
+
+## Whether `ev` has severed a part already (DESIGN "קסם אחד כורת לכל היותר זרוע אחת", every part now): then its other
+## blows, on this wizard or another, may break but not take off. Kept on the event object itself (its meta, never a field of
+## the contract: "severed_part", and "touched", the parts it has struck): one Burst's event is queued for many parts and
+## wizards, and goes when the spell does.
+static func severed_once(ev: HitEvent) -> bool:
+	return ev.has_meta(&"severed_part") or spell_state(ev).has("severed_part")
+
+
+## One spell's own record across all its HitEvents: a caster's executor that lands one cast as several events over several
+## steps (SolidPieces: a Bolt's chunk, then its flakes a step later, each step its own HitEvent) shares one Dictionary on
+## them all (meta "cast", set_cast), so "severed_part" and "touched" hold for the whole spell, not for one event object:
+## its flakes may not finish a cut its chunk began, nor take off a second part. An event with no cast has its own.
+static func spell_state(ev: HitEvent) -> Dictionary:
+	return ev.get_meta(&"cast", {}) if ev.has_meta(&"cast") else {}
+
+
+## Ties `ev` to its spell's shared record (`state`: one Dictionary per cast, kept by the executor; spell_state).
+static func set_cast(ev: HitEvent, state: Dictionary) -> void:
+	ev.set_meta(&"cast", state)
 
 
 ## Each part of `f` an area hit reaches, with its share of the blow: [{part, face, J, d}], strongest first. The share falls
@@ -95,15 +162,98 @@ static func area(ev: HitEvent, f: Fighter) -> Array:
 static func apply(ev: HitEvent, f: Fighter, part: VoxelPart, J := -1.0, face: Variant = null, sever := true) -> Dictionary:
 	if f == null or not is_instance_valid(f) or part == null or not is_instance_valid(part):
 		return {}
-	var h := hit_dict(ev, part, J, face, sever)
+	# (One spell is one blow on each part it reaches: a Burst's several shares on one part, or its blow on a part it has already
+	# struck, do not make the first stage and the second of the two (DESIGN "כריתה דורשת שני שלבים"): what it struck once it
+	# may not take off.)
+	# (A spell landed as several events, a Bolt's chunk and then its flakes, keeps one record for all of them: spell_state.)
+	var shared := ev.has_meta(&"cast")
+	var cast := spell_state(ev)
+	var touched: Dictionary = cast.get("touched", {}) if shared else ev.get_meta(&"touched", {})
+	var key := part.get_instance_id()
+	var h := hit_dict(ev, part, J, face, sever and not severed_once(ev) and not touched.has(key))
+	touched[key] = true
+	ev.set_meta(&"touched", touched)
+	if shared:
+		cast["touched"] = touched
+	if ev.kind == "push" and ClothLayer.on():
+		h.impulse = float(h.impulse) * ClothLayer.push_k(f)   # (a soaked robe weighs him down: pushed less)
 	var res: Dictionary = {}
 	if float(h.impulse) > 0.0:
+		# (The whole blow pushes him, robe or not: the push is taken before the clothes' share, so a hit the robe soaks
+		# still moves him. Every hit pushes him: docs/tech/knockback.md; blasts: HitQueue.push_area)
+		Knockback.on_hit(ev, f, part, float(h.impulse), h.point)
+	HitChips.before(f, part, h)   # (the clothes' share of the blow first: HitChips)
+	var robed := ClothLayer.whole_at(part, h)   # (his cloth whole where it lands, asked before the blow: ClothLayer.took_whole)
+	if float(h.impulse) > 0.0:
+		# (how the voxels it takes fall: in pieces of at most piece_max, tinted by what did it, flung out: RuneTrap._vox_style)
+		Chunk.style = {"piece_max": int(ev.get_meta("piece_max", 0)), "tint": ev.get_meta("tint", Color(0, 0, 0, 0)), "fling_mps": float(ev.get_meta("fling_mps", 0.0))} \
+			if ev.has_meta("piece_max") or ev.has_meta("tint") or ev.has_meta("fling_mps") else {}
 		res = f.apply_hit(part, h)
+		Chunk.style = {}
+		if not (res.get("severed", []) as Array).is_empty():
+			ev.set_meta(&"severed_part", String((res.severed as Array)[0].part_name))   # (one spell, one part: severed_once)
+			if ev.has_meta(&"cast"):
+				spell_state(ev)["severed_part"] = ev.get_meta(&"severed_part")
+			# (A half of his trunk goes with the legs pinned on it, toppling as Fighter._drop_half sends it: not a limb flung.)
+			if not f.sever_rules.is_empty() and not res.has("halved"):
+				send_off((res.severed as Array)[0], h)
 		if ev.radius_m > 0.0 and f.alive and (part == f.torso or part == f.head) and float(h.impulse) >= Tuning.f("spell.blast_shock_min_J"):
 			f.blast_shock(part, float(h.impulse))   # (the shock goes through the trunk and the skull: Throwables.blast)
 	var at: Vector3 = h.point
 	res["side"] = element_side(ev, f, part, at)
+	if robed and h.has("chip") and ClothLayer.took_whole(part, h, res):
+		(h.chip as Dictionary)["through"] = 0.0   # (the robe took it whole: no voxels under whole cloth, CLAUDE.md voxel loss)
+	HitChips.after(f, part, h, res)   # (every hit takes voxels at the point of impact, the element's way: HitChips)
+	ClothLayer.after_chips(f, part, res)   # (and the cloth opens over what the chips took: never a chip under whole cloth)
 	return res
+
+
+## A part a spell has just taken off a wizard leaves along the blow's way (wizard.sever_push_mps, a little out from him and
+## up) turning about the blade's edge line (wizard.sever_spin_rps), so a gap opens between it and the stump within a few
+## frames and it lands clear of him, not in a heap under him (read from 12 m).
+static func send_off(p: Variant, h: Dictionary) -> void:
+	if not (p is VoxelPart) or not is_instance_valid(p):
+		return
+	var part := p as VoxelPart
+	var way: Vector3 = (h.get("dir", Vector3.ZERO) as Vector3)
+	way.y = maxf(way.y, 0.0)
+	var out: Vector3 = part.global_position - (part.parent_part.global_position if part.parent_part != null and is_instance_valid(part.parent_part) else part.global_position)
+	out.y = 0.0
+	var head := part.part_name == "head"
+	# (A head sits on the stump it was cut from, between his shoulders: it leaves faster and higher (wizard.sever_head_*),
+	# or it rolled against his shoulders and hid the stump, and it read at 12 m as a head still on.)
+	var go := way.normalized() + (out.normalized() * 0.5 if out.length() > 0.001 else Vector3.ZERO) + Vector3.UP * (Tuning.f("wizard.sever_head_up") if head else 0.35)
+	part.linear_velocity += go.normalized() * Tuning.f("wizard.sever_head_push_mps" if head else "wizard.sever_push_mps")
+	var ax: Vector3 = h.get("axis", Vector3.ZERO)
+	if ax.length() > 0.001:
+		part.angular_velocity += ax.normalized() * Tuning.f("wizard.sever_spin_rps") * TAU
+	_cut_flash(part, h)
+
+
+## A bright line along the blade's edge where a part came off, for a frame or two (wizard.cut_flash_s): the moment it
+## goes reads at 12 m. Drawing only (none in a game with no screen).
+static func _cut_flash(part: VoxelPart, h: Dictionary) -> void:
+	if Fx.current == null or Fx.current.headless or not part.is_inside_tree():
+		return
+	var ax: Vector3 = h.get("axis", Vector3.ZERO)
+	var way: Vector3 = h.get("dir", Vector3.ZERO)
+	if ax.length() < 0.001 or way.length() < 0.001:
+		return
+	ax = ax.normalized()
+	way = (way - ax * way.dot(ax)).normalized()
+	var mi := MeshInstance3D.new()
+	var bm := BoxMesh.new()
+	var ln := Tuning.f("wizard.cut_flash_m")
+	bm.size = Vector3(ln, 0.006, 0.006)
+	mi.mesh = bm
+	var m := StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.albedo_color = Color(1.0, 0.93, 0.88)
+	mi.material_override = m
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	Fx.current.add_child(mi)
+	mi.global_transform = Transform3D(Basis(ax, way.cross(ax).normalized(), way), h.get("point", part.global_position))
+	part.get_tree().create_timer(Tuning.f("wizard.cut_flash_s"), true, true).timeout.connect(mi.queue_free)
 
 
 ## The element's side of a hit on `part` at `at` (no blow): what the spell's matter does to the body it touches.
@@ -116,7 +266,11 @@ static func element_side(ev: HitEvent, f: Fighter, part: VoxelPart, at: Vector3)
 	if ev.kind == "burn" and heat <= 0.0:
 		heat = 1.0
 	if heat > 0.0:
-		if not Fire.add_spot(part, "fire", Tuning.f("matter.burn_spot_s") * heat, at).is_empty():
+		# (The cloth burns before the skin: where his robe is whole and dry the fire takes it, ClothLayer; wet, it steams;
+		# where it is gone, the flesh, as before.)
+		if ClothLayer.ignite(f, part, at, heat):
+			side.append("burn")
+		elif not Fire.add_spot(part, "fire", Tuning.f("matter.burn_spot_s") * heat, at).is_empty():
 			side.append("burn")
 		if m != null:
 			m.add_part(part, "heat", heat)
@@ -129,12 +283,15 @@ static func element_side(ev: HitEvent, f: Fighter, part: VoxelPart, at: Vector3)
 		if f != null and is_instance_valid(f):
 			f.slow(t, Tuning.f("matter.chill_slow"))
 		side.append("cold")
+		ClothLayer.frost(f, part, at, k)
 		if m != null:
 			m.add_part(part, "cold", k)
 	if ev.wet > 0.0 and m != null:
 		m.wet_part(part, ev.wet)
+		ClothLayer.soak(f, part, at, ev.wet)
 		side.append("wet")
 	if absf(ev.charge_e) > 0.0 and m != null:
 		m.add_part(part, "charge", ev.charge_e)
+		ClothLayer.scorch(f, part, at, ev.charge_e)
 		side.append("charge")
 	return side

@@ -67,6 +67,9 @@ test_ordan_courtyard
 test_ordan_column_topple
 test_ordan_spell_hits
 test_ordan_spell_never_hollow
+test_ordan_knockback
+test_ordan_voxel_loss
+test_ordan_runes
 test_verify_p3_1
 test_verify_p3_1_foot
 test_verify_p3_1_warm
@@ -83,6 +86,29 @@ test_ordan_casting
 test_ordan_mana
 test_verify_phase2
 test_ordan_phase2_fixes
+test_solid_matter
+test_ordan_sever_any
+test_ds_room
+test_map_library
+test_env_courtyard
+test_court_breaks
+test_lib_breaks
+# Clothes as their own breakable layer (docs/tech/clothes.md 7)
+test_cloth_layout
+test_cloth_light_hits
+test_cloth_wound_framed
+test_cloth_no_damage_change
+test_cloth_never_hollow
+test_cloth_loose_cutoff
+test_cloth_pieces
+test_cloth_flaps
+test_cloth_fire
+test_cloth_wet
+test_cloth_ice
+test_cloth_hat
+test_cloth_determinism
+test_cloth_readability
+# (test_cloth_budget: a timing suite, run alone on a quiet machine)
 test_trial_audio
 test_trial_bodies
 test_trial_bosses
@@ -96,3 +122,4 @@ test_trial_ink_trace
 test_trial_joints
 test_trial_ordinary
 test_trial_spells
+test_ordan_bisect

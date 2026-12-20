@@ -23,19 +23,36 @@ const CAP_LOW := 70
 ## Per material: hit points (N s of blow it takes), density (kg per litre), the colours of its dust and its chips, and what it sounds like. (Twice what they were: user, the scenery
 ## broke far too easily. A sword's blows take a wooden table in ten, a stone in thirty; a war hammer's, a stone in three.)
 const KINDS := {
-	"marble": {"hp": 300.0, "density": 2.7, "dust": Color(0.86, 0.83, 0.77, 0.5), "chip": Color(0.9, 0.87, 0.8), "snd": ["crunch", "thud"]},
-	"stone": {"hp": 420.0, "density": 2.5, "dust": Color(0.66, 0.62, 0.55, 0.5), "chip": Color(0.62, 0.58, 0.5), "snd": ["crunch", "thud"]},
-	"wood": {"hp": 140.0, "density": 0.6, "dust": Color(0.6, 0.46, 0.3, 0.35), "chip": Color(0.55, 0.38, 0.2), "snd": ["chop", "crunch"]},
-	"straw": {"hp": 56.0, "density": 0.15, "dust": Color(0.85, 0.72, 0.4, 0.4), "chip": Color(0.88, 0.75, 0.3), "snd": ["thump", "slap"]},
-	"clay": {"hp": 32.0, "density": 1.6, "dust": Color(0.78, 0.5, 0.35, 0.4), "chip": Color(0.8, 0.42, 0.25), "snd": ["shatter", "shatter"]},
-	# (Ordan: the ice of a spell wall. Light, brittle, it cracks and shatters; the wall that uses it sets its own hp_mul.)
-	"ice": {"hp": 240.0, "density": 0.92, "dust": Color(0.85, 0.93, 1.0, 0.45), "chip": Color(0.8, 0.92, 1.0), "snd": ["crack", "shatter"]},
+	"marble": {"hp": 300.0, "density": 2.7, "dust": Color(0.86, 0.83, 0.77, 0.5), "chip": Color(0.9, 0.87, 0.8), "snd": ["crunch", "thud"], "chunk": "marble"},
+	"stone": {"hp": 420.0, "density": 2.5, "dust": Color(0.66, 0.62, 0.55, 0.5), "chip": Color(0.62, 0.58, 0.5), "snd": ["crunch", "thud"], "chunk": "stone"},
+	"wood": {"hp": 140.0, "density": 0.6, "dust": Color(0.6, 0.46, 0.3, 0.35), "chip": Color(0.55, 0.38, 0.2), "snd": ["chop", "crunch"], "chunk": "wood"},
+	"straw": {"hp": 56.0, "density": 0.15, "dust": Color(0.85, 0.72, 0.4, 0.4), "chip": Color(0.88, 0.75, 0.3), "snd": ["thump", "slap"], "chunk": "wood"},
+	"clay": {"hp": 32.0, "density": 1.6, "dust": Color(0.78, 0.5, 0.35, 0.4), "chip": Color(0.8, 0.42, 0.25), "snd": ["shatter", "shatter"], "chunk": "stone"},
+	# (Ordan) the ice of a spell wall. Light, brittle, it cracks and shatters; the wall that uses it sets its own hp_mul.
+	"ice": {"hp": 240.0, "density": 0.92, "dust": Color(0.85, 0.93, 1.0, 0.45), "chip": Color(0.8, 0.92, 1.0), "snd": ["crack", "shatter"], "chunk": "ice"},
+	# (Ordan, everything in a map breaks: docs/tech/destruction.md section 4) slate floor bands and coping, leaded glass,
+	# iron gates and chains, plaster vault panels, the rammed earth behind outer walls, bronze fittings. `chunk` is the
+	# grain set of the voxel chunk sound (docs/style/sound_style.md 3.2; metal has none yet: it plays stone's).
+	"slate": {"hp": 260.0, "density": 2.8, "dust": Color(0.33, 0.34, 0.38, 0.4), "chip": Color(0.28, 0.29, 0.34), "snd": ["crunch", "thud"], "chunk": "stone"},
+	"glass": {"hp": 40.0, "density": 2.5, "dust": Color(0.9, 0.85, 0.7, 0.0), "chip": Color(0.92, 0.82, 0.58), "snd": ["shatter", "shatter"], "chunk": "ice"},
+	"iron": {"hp": 900.0, "density": 7.8, "dust": Color(0.2, 0.2, 0.2, 0.0), "chip": Color(0.24, 0.24, 0.26), "snd": ["clang", "clang"], "chunk": "stone"},
+	"plaster": {"hp": 60.0, "density": 1.4, "dust": Color(0.9, 0.88, 0.84, 0.7), "chip": Color(0.92, 0.9, 0.86), "snd": ["crunch", "thud"], "chunk": "stone"},
+	"earth": {"hp": 180.0, "density": 1.8, "dust": Color(0.42, 0.33, 0.23, 0.6), "chip": Color(0.34, 0.25, 0.17), "snd": ["thump", "thud"], "chunk": "stone"},
+	"bronze": {"hp": 700.0, "density": 8.5, "dust": Color(0.4, 0.32, 0.2, 0.0), "chip": Color(0.62, 0.46, 0.25), "snd": ["clang", "clang"], "chunk": "marble"},
 }
 
 static var all: Array = []        # every whole or part-broken prop of the scene
 static var pieces: Array = []     # the pieces lying about, oldest first
 static var quiet := false         # a headless match draws and plays nothing
 static var _shapes := {}          # "model:index" -> the piece's convex shape (made once)
+## (Ordan) "model" -> its pieces read once (docs/tech/destruction.md 3.2): names, meshes, their materials, middles, litres,
+## ground flags, neighbours. A burst builds its pieces from this instead of instancing the chunk scene each time (that was
+## 2.2-3.1 ms a Breakable in the probe).
+static var _tpl := {}
+## (Ordan) "model" -> {"whole": hull points, "chunks": [hull points per piece, template order]} read from a structure
+## asset's <name>_hulls.json (tools/gen_masonry_art.py): shapes made from these points instead of hulling the voxel
+## meshes at load (50 s for the destruction test room's 122 models).
+static var hulls := {}
 
 ## One of the lumps: a body of its own on the rubble's layer, still after a while and then fixed where it lies (a frozen body costs the solver nothing).
 class Piece extends RigidBody3D:
@@ -59,6 +76,7 @@ class Piece extends RigidBody3D:
 
 	func _exit_tree() -> void:
 		Breakable.pieces.erase(self)
+		Debris.forget(self)
 
 signal hit(prop: Breakable, at: Vector3, J: float, dir: Vector3)   # a blow it took (the host's: told to the guests)
 signal broke(prop: Breakable)
@@ -92,6 +110,18 @@ var topples := false
 ## (Ordan) Its pieces exist even where nothing is drawn (a headless host, a test): the rubble is cover for every peer, not a
 ## look. No dust and no sound when quiet; only the bodies. Set per prop (Courtyard), so Wrecksmith's own props are unchanged.
 var solid_rubble := false
+## (Ordan, docs/tech/destruction.md) A masonry block, floor tile or prop in a map's support graph: `structure` is the map's
+## Structure and `node` its index there; `carrying` turns false (once) when it no longer holds up what rests on it (broken,
+## burnt through, chipped below masonry.carry_frac of its litres, gone to fall): the graph is told and what it carried falls.
+var structure: Structure = null
+var node := -1
+var carrying := true
+## A masonry block: a blow chips specks and dust until its hit points are below masonry.chip_below_frac (then each blow
+## sheds one chunk); chunks under debris.gameplay_litres are drawn specks only, never bodies.
+var masonry := false
+var family := ""
+var litres_total := 0.0
+var local_box := AABB()          # its solid's box in its own frame (StructureHits: the face nearest a blast)
 
 ## `shape` (at `shape_at`, in the prop's frame) is what a man runs into; `foot` is its entry in `obs` (removed when the prop is as good as gone).
 static func make(holder: Node3D, model_: String, kind_: String, at: Vector3, yaw: float, shape: Shape3D, shape_at: Vector3, obs_: Array, foot_: Dictionary, visuals: bool, hp_mul := 1.0) -> Breakable:
@@ -110,9 +140,11 @@ static func make(holder: Node3D, model_: String, kind_: String, at: Vector3, yaw
 	cs.position = shape_at
 	b.add_child(cs)
 	b.whole_shape = cs
-	holder.add_child(b)
+	# (Put in its place before it enters the world: a static body added at the origin and moved after was met there by
+	# every query until the next physics step (a man's first step stood on what was under the tiles).)
 	b.position = at
 	b.rotation.y = yaw
+	holder.add_child(b)
 	b._pieces_of = holder
 	if visuals:
 		b.visual = VoxelArt.make(model_)
@@ -130,25 +162,100 @@ func _exit_tree() -> void:
 static func warm(model_: String, headless_too := false) -> void:
 	if (quiet and not headless_too) or _shapes.has("%s:0" % model_):
 		return
+	var hp: Array = (hulls[model_] as Dictionary).get("chunks", []) if hulls.has(model_) else []
+	if not hp.is_empty():
+		# (Its pieces' hulls were made beforehand: the shapes come from them, and the pieces' meshes are read only when
+		# a block of it first breaks. A map holds every model's shapes, not every model's pieces.)
+		for i in hp.size():
+			_shapes["%s:%d" % [model_, i]] = shape_of_points(hp[i]) if (hp[i] as Array).size() >= 12 else null
+		return
+	var t := template(model_)
+	if t.is_empty():
+		return
+	for i in (t.names as Array).size():
+		if i < hp.size() and (hp[i] as Array).size() >= 12:
+			_shapes["%s:%d" % [model_, i]] = shape_of_points(hp[i])
+		else:
+			_shapes["%s:%d" % [model_, i]] = _shape_of_mesh((t.meshes as Array)[i])
+
+## A convex shape of hull points (flat x, y, z list).
+static func shape_of_points(flat: Array) -> Shape3D:
+	var pts := PackedVector3Array()
+	for k in range(0, flat.size() - 2, 3):
+		pts.append(Vector3(float(flat[k]), float(flat[k + 1]), float(flat[k + 2])))
+	var c := ConvexPolygonShape3D.new()
+	c.points = pts
+	return c
+
+## (Ordan) A model's pieces, read once (the chunk scene is instanced here and never again): {names, meshes, mats (per mesh,
+## its surfaces' materials), xf, c (middles), ground, nb, litres}. Empty when the model has no pieces.
+static func template(model_: String) -> Dictionary:
+	if _tpl.has(model_):
+		return _tpl[model_]
 	var tpl := VoxelArt.make(model_ + "_chunks")
 	if tpl == null:
-		return
-	var names := []
-	var by := {}
+		_tpl[model_] = {}
+		return {}
+	var named := {}
 	for ch in tpl.get_children():
 		if ch is MeshInstance3D:
-			names.append(String(ch.name))
-			by[String(ch.name)] = ch
-	names.sort()   # (as Strings: a StringName sorts by where it is interned, not by its letters; see _assemble)
-	for i in names.size():
-		_shapes["%s:%d" % [model_, i]] = _shape_of(by[names[i]] as MeshInstance3D)
+			named[String(ch.name)] = ch
+	# (Ordan) By the names' letters, as Strings, for every model (masonry and the older props alike): a node's name is a
+	# StringName, and an Array of StringNames sorts by where each was interned, not by its letters, so piece i would not be
+	# the piece the "n" neighbours (`n4-6`, piece numbers) count by, and the order would depend on what the process had
+	# done before (the same fall landed 0.9 m apart after other tests).
+	var names: Array = named.keys()
+	names.sort()
+	var t := {"names": names, "meshes": [], "mats": [], "xf": [], "c": [], "ground": [], "nb": [], "litres": []}
+	for nm in names:
+		var mi: MeshInstance3D = named[nm]
+		var parts: PackedStringArray = String(nm).split("_")
+		var nb := []
+		var ground := false
+		var litres := 1.0
+		for p in parts:
+			if p.begins_with("l") and p.length() > 1:
+				litres = float(p.substr(1))
+			elif p.begins_with("g"):
+				ground = p.substr(1) == "1"
+			elif p.begins_with("n") and p.length() > 1 and p != "nx":
+				for q in p.substr(1).split("-"):
+					nb.append(int(q))
+		var mats := []
+		for i in mi.mesh.get_surface_count():
+			mats.append(mi.get_surface_override_material(i))
+		(t.meshes as Array).append(mi.mesh)
+		(t.mats as Array).append(mats)
+		(t.xf as Array).append(mi.transform)
+		(t.c as Array).append(mi.mesh.get_aabb().get_center())
+		(t.ground as Array).append(ground)
+		(t.nb as Array).append(nb)
+		(t.litres as Array).append(litres)
 	tpl.free()
+	_tpl[model_] = t
+	return t
+
+## A MeshInstance3D of piece `i` of a template (its mesh shared, its materials set).
+static func piece_mesh(t: Dictionary, i: int) -> MeshInstance3D:
+	var mi := MeshInstance3D.new()
+	mi.name = String((t.names as Array)[i])
+	mi.mesh = (t.meshes as Array)[i]
+	mi.transform = (t.xf as Array)[i]
+	var mats: Array = (t.mats as Array)[i]
+	for k in mats.size():
+		if mats[k] != null:
+			mi.set_surface_override_material(k, mats[k])
+	mi.lod_bias = 128.0
+	return mi
 
 static func _shape_of(mi: MeshInstance3D) -> Shape3D:
-	var sh: Shape3D = mi.mesh.create_convex_shape(true, true)
+	return _shape_of_mesh(mi.mesh)
+
+static func _shape_of_mesh(mesh: Mesh) -> Shape3D:
+	var sh: Shape3D = mesh.create_convex_shape(true, true)
 	if sh == null:
 		var box := BoxShape3D.new()
-		box.size = mi.mesh.get_aabb().size.max(Vector3.ONE * 0.05)
+		box.size = mesh.get_aabb().size.max(Vector3.ONE * 0.05)
 		sh = box
 	return sh
 
@@ -196,6 +303,7 @@ func struck(at: Vector3, J: float, dir: Vector3) -> bool:
 	hp -= J * J * DAMAGE_K    # (what a blow does goes up with its square, as its energy does: a heavy hammer breaks what a sword only chips)
 	_hits += 1
 	hit.emit(self, at, J, dir)
+	RuneTrap.floor_struck(at, J)   # (a heavy blow on a floor piece under a waiting glyph breaks it: DESIGN's runes, rule 2)
 	if hp <= 0.0:
 		collapse(at, dir, J)
 		return true
@@ -221,12 +329,53 @@ func away() -> void:
 		return
 	broken = true
 	hp = 0.0
+	_lost(1)
 	_gone()
 	broke.emit(self)
+
+## (Ordan) It no longer holds up what rests on it: the support graph is told once (Structure.lost), and what only it held
+## creaks and falls. `cause`: Structure.CAUSE_*.
+func _lost(cause: int) -> void:
+	if not carrying:
+		return
+	carrying = false
+	if structure != null and is_instance_valid(structure) and node >= 0:
+		structure.lost(node, cause)
+
+## (Ordan) Its litres still on it (its pieces not yet knocked off), as a share of the whole: below masonry.carry_frac it
+## stops carrying.
+func _left_frac() -> float:
+	if not _assembled or _chunks.is_empty():
+		return 1.0
+	var tot := 0.0
+	var left := 0.0
+	for c in _chunks:
+		tot += float(c.litres)
+		if c.alive:
+			left += float(c.litres)
+	return left / maxf(tot, 0.001)
+
+func _check_carry() -> void:
+	if structure != null and carrying and _left_frac() < Tuning.f("masonry.carry_frac"):
+		_lost(2)
+
+## (Ordan) The block leaves its place as ONE body (FallingBlock: its whole shape and mesh), from rest, to break where it
+## lands. The Breakable itself is gone (its shapes, its footprint, its node). Null when it is already broken.
+func fall_whole(cause: int) -> FallingBlock:
+	if broken:
+		return null
+	broken = true
+	carrying = false
+	var fb := FallingBlock.make(self, cause)
+	_gone()
+	return fb
 
 ## What a blow that does not break it shows: dust, its sound, and the pieces nearest it knocked off.
 func _show_blow(at: Vector3, J: float, dir: Vector3) -> void:
 	var info: Dictionary = KINDS.get(kind, KINDS.stone)
+	if masonry:
+		_masonry_blow(at, J, dir, info)
+		return
 	_dust(at, dir, J, 0.5)
 	var now := Time.get_ticks_msec() * 0.001
 	if now - _last_sound > 0.15:
@@ -240,12 +389,39 @@ func _show_blow(at: Vector3, J: float, dir: Vector3) -> void:
 			n += 1
 		_chip(at, dir, J, mini(n, 3))
 
+## (Ordan) A masonry block struck and still standing: chips and dust fly from the blow (Fx specks, the material's grains),
+## and only once its hit points are below masonry.chip_below_frac does each blow shed a chunk (so a strong first hit leaves
+## a column drum standing and carrying: the cover rule, two strong hits). Below masonry.carry_frac of its litres it stops
+## carrying.
+func _masonry_blow(at: Vector3, J: float, dir: Vector3, info: Dictionary) -> void:
+	_dust(at, dir, J, 0.45)
+	DustFx.chips(at, dir, J, info.chip, kind)
+	var now := Time.get_ticks_msec() * 0.001
+	if now - _last_sound > 0.08:
+		ChunkSound.burst(String(info.get("chunk", "stone")), clampi(int(J * 0.6), 2, 40), at, clampf(J / 50.0, 0.35, 0.9))
+		_last_sound = now
+	if hp < hp_max * Tuning.f("masonry.chip_below_frac") and (not quiet or solid_rubble):
+		if structure != null:
+			structure.unbatch(node)
+		_assemble()
+		_chip(at, dir, J, 1)
+		_check_carry()
+
 ## Every piece goes at once.
 func collapse(at: Vector3, dir: Vector3, J: float) -> void:
 	if broken:
 		return
 	broken = true
 	var info: Dictionary = KINDS.get(kind, KINDS.stone)
+	if masonry:
+		# (Ordan) It stops carrying now; its pieces come off now, or on the next step when this step's bursts are spent
+		# (structure.burst_per_tick: a blow beyond it is applied in full, its pieces follow a step later).
+		_lost(3)
+		if structure != null and is_instance_valid(structure) and not structure.take_burst():
+			structure.defer_burst(self, at, dir, J)
+			return
+		burst_now(at, dir, J)
+		return
 	# (Ordan) A column goes over whole and breaks where it lands (FallingShaft); if it cannot (too few pieces), it bursts.
 	if topples and (solid_rubble or not quiet):
 		_assemble()
@@ -269,8 +445,31 @@ func collapse(at: Vector3, dir: Vector3, J: float) -> void:
 	_gone()
 	broke.emit(self)
 
+## (Ordan) A masonry block bursts: every piece comes off (the gameplay-sized ones as bodies, the rest as specks), with the
+## release's dust and the material's chunk burst. Called by collapse, or a step later by Structure (the burst budget).
+func burst_now(at: Vector3, dir: Vector3, J: float) -> void:
+	if not is_inside_tree():
+		return
+	var info: Dictionary = KINDS.get(kind, KINDS.stone)
+	if structure != null and is_instance_valid(structure):
+		structure.unbatch(node)
+		structure.note_burst(self)
+	if not quiet or solid_rubble:
+		_assemble()
+		for i in _chunks.size():
+			if _chunks[i].alive:
+				_release(i, at, dir, J, 1.0)
+	_dust(at, dir, maxf(J, 40.0), 1.4)
+	DustFx.burst_cloud(global_position, info.dust, litres_total, kind)
+	ChunkSound.burst(String(info.get("chunk", "stone")), int(litres_total * 8.0), at, 1.0)
+	_sound(at, String((info.snd as Array)[1]), clampf(J / 80.0, 0.35, 0.8))
+	_gone()
+	broke.emit(self)
+
 ## Remove its shapes and its footprint; the node itself goes at the end of the frame.
 func _gone() -> void:
+	if structure != null and is_instance_valid(structure) and node >= 0:
+		structure.gone(node)
 	if is_instance_valid(whole_shape):
 		whole_shape.queue_free()
 	for c in get_children():
@@ -299,41 +498,20 @@ func _assemble() -> void:
 	if _assembled:
 		return
 	_assembled = true
-	var tpl := VoxelArt.make(model + "_chunks")
-	if tpl == null:
+	var t := template(model)
+	if t.is_empty():
 		return
-	_root = tpl
+	_root = Node3D.new()
+	_root.name = model + "_chunks"
 	add_child(_root)
 	if is_instance_valid(visual):
 		visual.visible = false
 		visual.queue_free()
 		visual = null
-	var named := {}
-	for ch in _root.get_children():
-		if ch is MeshInstance3D:
-			named[String(ch.name)] = ch
-	# (Ordan fix: by the names' letters, as Strings. A node's name is a StringName, and an Array of StringNames sorts by
-	# where each was interned, not by its letters: the pieces came in an order that depended on what the process had done
-	# before (the same fall landed 0.9 m apart after other tests), and piece i was not the piece the "n" neighbours of the
-	# chunk names count by, so what held what up (_let_fall) was read wrong.)
-	var names: Array = named.keys()
-	names.sort()
-	for nm in names:
-		var mi: MeshInstance3D = named[nm]
-		var parts: PackedStringArray = String(nm).split("_")
-		var nb := []
-		var ground := false
-		var litres := 1.0
-		for p in parts:
-			if p.begins_with("l") and p.length() > 1:
-				litres = float(p.substr(1))
-			elif p.begins_with("g"):
-				ground = p.substr(1) == "1"
-			elif p.begins_with("n") and p.length() > 1 and p != "nx":
-				for q in p.substr(1).split("-"):
-					nb.append(int(q))
-		var ab: AABB = mi.mesh.get_aabb()
-		_chunks.append({"node": mi, "c": ab.get_center(), "alive": true, "ground": ground, "nb": nb, "litres": litres, "shape": null})
+	for i in (t.names as Array).size():
+		var mi := piece_mesh(t, i)
+		_root.add_child(mi)
+		_chunks.append({"node": mi, "c": (t.c as Array)[i], "alive": true, "ground": (t.ground as Array)[i], "nb": (t.nb as Array)[i], "litres": (t.litres as Array)[i], "shape": null})
 	# The whole shape gives way to the pieces' own.
 	if is_instance_valid(whole_shape):
 		whole_shape.queue_free()
@@ -428,6 +606,12 @@ func burn_away(i: int) -> void:
 	var at: Vector3 = to_global(_chunks[i].c)
 	_release(i, at, Vector3.DOWN, J_MIN, 0.1)
 	_let_fall(at, Vector3.DOWN, J_MIN)
+	_check_carry()
+	if _alive_count() == 0 and not broken:
+		broken = true
+		_lost(4)
+		_gone()
+		broke.emit(self)
 
 ## One piece becomes a body of its own, thrown away from the blow.
 func _release(i: int, at: Vector3, dir: Vector3, J: float, spread: float) -> void:
@@ -443,6 +627,14 @@ func _release(i: int, at: Vector3, dir: Vector3, J: float, spread: float) -> voi
 	var info: Dictionary = KINDS.get(kind, KINDS.stone)
 	var kg := maxf(0.3, float(c.litres) * float(info.density))
 	var com: Vector3 = c.c
+	if masonry and float(c.litres) < Tuning.f("debris.gameplay_litres"):
+		# (Ordan) Too small to matter to play: drawn specks where it was, flung the way it would have flown; no body.
+		var p0: Vector3 = to_global(com)
+		var away := (p0 - at)
+		away = away.normalized() if away.length() > 0.01 else dir
+		DustFx.specks(p0, away, float(c.litres), info.chip, J)
+		mi.queue_free()
+		return
 	var piece := Piece.new()
 	piece.collision_layer = LAYER_RUBBLE
 	# (Solid to a man, a weapon and the dead too, as the prop was: user, the pieces were "transparent", a man walked through the rubble. Still a piece at rest is fixed, a static
@@ -476,12 +668,17 @@ func _release(i: int, at: Vector3, dir: Vector3, J: float, spread: float) -> voi
 	v.y += 1.0 + rng.randf() * 1.2 * spread
 	piece.linear_velocity = v
 	piece.angular_velocity = Vector3(rng.randf() - 0.5, rng.randf() - 0.5, rng.randf() - 0.5) * 9.0 * spread
-	pieces.append(piece)
-	trim()
+	if masonry:
+		piece.set_meta("kind", kind)
+		piece.set_meta("litres", float(c.litres))
+		piece.add_to_group("ammo")
+		ChunkSound.knocker(piece, String(info.get("chunk", "stone")), float(c.litres))
+	Debris.count(piece)
 
 ## Over the cap (CAP, CAP_LOW on low quality), the oldest pieces go. (Ordan) Never a piece marked "cover" (a fallen
 ## column's stump and long pieces, FallingShaft): they are the cover the fight is played around, a few per column, and
 ## the chips go before them.
+## (Kept for callers that count no new piece; Debris.count does the same when one is added.)
 static func trim() -> void:
 	var cap := CAP_LOW if (Fx.current != null and Fx.current.quality == "low") else CAP
 	var k := 0

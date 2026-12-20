@@ -5,7 +5,7 @@ extends OrdanTest
 ## StrokeSynth and read by Recognizer.recognize.
 ##   (d) dots, comma, charge, size, arc, echo (+ speed, beam hold, loops, polarity, quality options)
 ##   (e) Stroke.from_net(stroke.to_net()) reads the same: symbol, ending, size class; confidence within 0.03
-##   (f) time per recognize() after warm-up, 16 symbols (the budget is 1 ms; reported)
+##   (f) time per recognize() after warm-up, every launch symbol (the budget is 1 ms; reported)
 
 const N := 30                    ## drawings per case
 const RATE := 0.9                ## a stroke feature must be read right this often (synthetic hand)
@@ -295,7 +295,7 @@ func test_timing() -> void:
 		r.live(st2)
 	var live_ms := float(Time.get_ticks_usec() - lt) / 1000.0 / strokes.size()
 	at_most(mean, TIME_SANITY_MS, "mean ms per recognize (regression guard)")
-	report("(f) recognize(), 16 symbols x 5 endings after warm-up: mean %.2f ms, median %.2f, p95 %.2f, max %.2f; bursts %.2f ms; live() %.2f ms. Budget 1 ms: %s" % [
+	report("(f) recognize(), launch symbols x 5 endings after warm-up: mean %.2f ms, median %.2f, p95 %.2f, max %.2f; bursts %.2f ms; live() %.2f ms. Budget 1 ms: %s" % [
 		mean, times[times.size() / 2], times[int(times.size() * 0.95)], times[times.size() - 1], burst_mean, live_ms,
 		"met" if mean < 1.0 else "NOT met (GDScript $Q; see the recognizer report)"])
 

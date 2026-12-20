@@ -28,7 +28,7 @@ func _init() -> void:
 		rec.q.runner_starts = int(OS.get_environment("Q_RUNNER_STARTS"))
 	var quiet := OS.has_environment("QUIET")
 	var charge := float(a[6]) if a.size() > 6 else 0.0
-	var syms: Array = Hand.SYMS16 if which == "all" else [which]
+	var syms: Array = Hand.LAUNCH_SYMS if which == "all" else [which]
 	var tot := 0
 	var ok := 0
 	var us := 0
@@ -37,7 +37,7 @@ func _init() -> void:
 		var good := 0
 		for j in n:
 			var chain: Array = s.split("+")
-			var sd := base + Hand.SYMS16.find(chain[0]) * 1000 + j + (chain.size() - 1) * 50000
+			var sd := base + Hand.LAUNCH_SYMS.find(chain[0]) * 1000 + j + (chain.size() - 1) * 50000
 			var spec := {"syms": chain, "ending": ending}
 			if charge > 0.0:
 				spec["charge"] = charge

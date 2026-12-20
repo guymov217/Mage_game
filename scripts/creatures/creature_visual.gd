@@ -542,6 +542,19 @@ func animate(a, dt: float) -> void:
 		"devouring_cloud":
 			rot.z = sin(t*1.4)*0.1
 			stretch *= (0.88 if mem.get("hungry",false) else 1.0+float(mem.get("charges",0))*0.07)
+	# A spell's blow leans it away at once and it eases back (CreatureDirector.react: memory.recoil; CLAUDE.md "CREATURES REACT
+	# TO EVERY SPELL": a hurt flinch from the hit's direction).
+	var rc: Dictionary = mem.get("recoil", {})
+	if not rc.is_empty() and a.torso != null and is_instance_valid(a.torso):
+		var since := age - float(rc.at)
+		var span := float(rc.span)
+		if since >= 0.0 and since < span:
+			var rise_k := float(rc.rise)
+			var shape := since / (span * rise_k) if since < span * rise_k else pow(1.0 - (since - span * rise_k) / (span * (1.0 - rise_k)), 2.0)
+			var amp := deg_to_rad(float(rc.deg)) * shape
+			var local: Vector3 = a.torso.global_basis.orthonormalized().inverse() * (rc.dir as Vector3)
+			rot.x += local.z * amp
+			rot.z -= local.x * amp
 	transform = Transform3D(Basis.from_euler(rot).scaled_local(stretch), Vector3.UP*rise)
 
 	for i in _parts.size():

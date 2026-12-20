@@ -13,6 +13,10 @@ const NON_LATIN := ["zh_CN", "zh_TW", "ja", "ko", "th", "ru", "uk"]
 const COGNATES := {"fr": ["lance", "nova", "magma", "blizzard"], "it": ["nova", "magma"], "es": ["nova", "magma"],
 	"es_419": ["nova", "magma"], "pt_BR": ["nova", "magma"], "de": ["nova", "magma", "chaos", "phantom", "portal", "frost", "wind"],
 	"pl": [], "tr": ["nova", "magma"]}
+## The matrix's reaction names that are the same word in the language (DESIGN "מטריצת השילובים").
+const REACTION_COGNATES := {"de": ["meteor"], "es": ["eclipse"], "es_419": ["eclipse"], "pt_BR": ["bronze", "eclipse"],
+	"fr": ["boomerang", "bronze", "cascade", "conduction", "cyclone", "glacier", "lotus", "mirage", "torrent", "transfusion"],
+	"tr": ["gong"]}
 const S := RecognitionResult.Size
 
 ## The names every language must show without a gap (the task's sample and the MVP combos).
@@ -28,12 +32,18 @@ const SAMPLES := [
 	["water", "ice", "wall", false, "", S.LARGE, "Great Freezing Wall"],
 	["water", "earth", "rune", false, "", S.SMALL, "Mud Snare"],
 	["earth", "telekinesis", "beam", false, "", S.MEDIUM, "Hurled Stone Ray"],
-	["fire", "ice", "bolt", false, "", S.MEDIUM, "Fire-Frost Lance"],
+	["blades", "water", "bolt", false, "", S.MEDIUM, "Razor-Water Lance"],
 	["water", "", "wall", false, "", S.MEDIUM, "Water Wall"],
 	["ice", "", "rune", false, "", S.SMALL, "Frost Snare"],
 	["air", "", "beam", false, "", S.MEDIUM, "Wind Ray"],
 	["telekinesis", "", "burst", false, "", S.LARGE, "Great Mind-Hand Burst"],
 	["fire", "water", "bolt", true, "ice", S.LARGE, "Great Inverse Steam Frost Lance"],
+	# the blades (DESIGN "אסכולת הלהבים"): the adjective, its two named pairs and an unnamed reverse order
+	["blades", "", "bolt", false, "", S.MEDIUM, "Razor Lance"],
+	["blades", "", "bolt", true, "", S.MEDIUM, "Inverse Razor Lance"],
+	["blades", "fire", "bolt", false, "", S.MEDIUM, "Searing Lance"],
+	["blades", "ice", "wall", false, "", S.LARGE, "Great Frostbite Wall"],
+	["ice", "blades", "burst", false, "", S.MEDIUM, "Frost-Razor Burst"],
 ]
 
 
@@ -57,6 +67,9 @@ func _parts_from_data() -> Dictionary:
 		out[String(p["name"])] = "modifier"
 	for r: Dictionary in inter["order_rules"]:
 		out[String(r["name"])] = "modifier"
+	for m: Dictionary in inter["matrix"]:
+		if m.has("name"):
+			out[String(m["name"])] = "modifier"
 	for k: String in inter["size_words"]:
 		if not k.begins_with("_"):
 			out[String(inter["size_words"][k])] = "size"
@@ -111,6 +124,12 @@ func test_every_language_has_a_rule_and_every_part() -> void:
 		for k: String in lex:
 			if not cat.has(k):
 				bad.append("%s (not a part)" % k)
+		if bool(r.get("pair_gen", false)):
+			# an unnamed pair keeps its order through the school's genitive (SpellNames._keep_pair_order)
+			for k: String in _json("res://data/interactions.json")["subject_adjectives"].values():
+				var se: Variant = lex.get(k, null)
+				if se is Dictionary and (se as Dictionary).has("m") and String((se as Dictionary).get("gen", "")).strip_edges() == "":
+					bad.append("%s (no genitive (gen) for a mixed pair)" % k)
 		check(missing.is_empty(), "%s: every one of the %d parts is translated (%d are not: %s)" % [c, cat.size(), missing.size(), ", ".join(missing.slice(0, 4))])
 		check(bad.is_empty(), "%s: every entry has the forms its rule needs (%s)" % [c, ", ".join(bad.slice(0, 4))])
 
@@ -189,6 +208,7 @@ func test_the_sample_names_render_in_all_16_languages() -> void:
 				var left := _english_left(nm, String(s[6]), COGNATES.get(c, []))
 				check(left == "", "%s: no English word left in '%s' (%s)" % [c, nm, left])
 		report("%-6s %s" % [c, " | ".join(shown.slice(0, 6))])
+		report("%-6s %s" % [c, " | ".join(shown.slice(shown.size() - 5))])
 
 
 func test_every_name_renders_in_every_language() -> void:
@@ -210,27 +230,100 @@ func test_every_name_renders_in_every_language() -> void:
 		check(gaps.is_empty(), "%s: all %d names render whole (%d do not: %s)" % [c, n, gaps.size(), ", ".join(gaps.slice(0, 3))])
 
 
+func test_every_ordered_pair_reads_differently_in_every_language() -> void:
+	# Every one of the 784 combinations is its own spell ("מטריצת השילובים", Guy's decision: every combination unique; the
+	# order matters): two different English names never read the same in a language, so no order and no reaction is lost
+	# in translation (Russian Fire-Chaos and Chaos-Fire: копьё огня и хаоса, копьё хаоса и огня).
+	var ids: Array = []
+	for s: Dictionary in _json("res://data/schools.json")["schools"]:
+		ids.append(String(s["id"]))
+	for c: String in LANGS:
+		var seen := {}
+		var clash: Array = []
+		for subj: String in ids:
+			for pay: String in [""] + ids:
+				var p := Grammar.name_parts(subj, pay, "bolt", false, "", S.MEDIUM)
+				var en := SpellNames.render(p, "en")
+				var nm := SpellNames.render(p, c)
+				if seen.has(nm) and String(seen[nm]) != en:
+					clash.append("%s = %s = %s" % [seen[nm], en, nm])
+				seen[nm] = en
+		check(clash.is_empty(), "%s: every combination reads as its own name (%d clash: %s)" % [c, clash.size(), ", ".join(clash.slice(0, 3))])
+
+
+func test_every_reaction_name_reads_in_every_language() -> void:
+	# Every named reaction and double of the matrix (data/interactions.json "matrix", DESIGN "מטריצת השילובים") in every
+	# form, plain and reversed-large with a third glyph: no gap, no Hebrew, no stray space, no Latin letter in a non-Latin
+	# script, no English word of the canonical name left (cognates aside), every letter drawn by the language's name face.
+	var entries: Array = []
+	for m: Dictionary in _json("res://data/interactions.json")["matrix"]:
+		if m.has("name"):
+			entries.append(m)
+	var latin := RegEx.create_from_string("[A-Za-z]")
+	for c: String in LANGS:
+		var font := OrdanFonts.name_font(c)
+		var bad: Array = []
+		var n := 0
+		for m: Dictionary in entries:
+			for form: String in Grammar.FORMS:
+				for rev: bool in [false, true]:
+					var p := Grammar.name_parts(String(m["subject"]), String(m["payload"]), form, rev, "fire" if rev else "",
+						S.LARGE if rev else S.MEDIUM)
+					var nm := SpellNames.render(p, c)
+					var en := SpellNames.render(p, "en")
+					n += 1
+					var why := ""
+					if nm.contains(SpellNames.MISSING_L) or nm.strip_edges() == "":
+						why = "gap"
+					elif _hebrew(nm):
+						why = "Hebrew"
+					elif nm != nm.strip_edges() or nm.contains("  "):
+						why = "spaces"
+					elif not OrdanFonts.covers(font, nm):
+						why = "font"
+					elif c != "en" and NON_LATIN.has(c) and latin.search(nm) != null:
+						why = "Latin"
+					elif c != "en" and not NON_LATIN.has(c):
+						var cog: Array = COGNATES.get(c, []) + REACTION_COGNATES.get(c, [])
+						var left := _english_left(nm, en, cog)
+						if left != "":
+							why = "English '%s'" % left
+					if why != "":
+						bad.append("%s (%s)" % [nm, why])
+		check(bad.is_empty(), "%s: all %d reaction names read whole (%d do not: %s)" % [c, n, bad.size(), ", ".join(bad.slice(0, 3))])
+
+
 func test_word_order_and_agreement() -> void:
 	var fire_lance := SAMPLES[0] as Array
 	var great := SAMPLES[1] as Array
 	var pit := SAMPLES[2] as Array
 	var inverse := SAMPLES[3] as Array
-	var pair := SAMPLES[10] as Array
+	# a plain pair's combining forms (two school adjectives): the parts the matrix gives a plain pair, built directly since
+	# frost then stone became the reaction Hailstone in the second pass of "מטריצת השילובים"
+	var pair := {"size": "", "inverse": false, "main": ["Frost", "Stone"], "main_kind": "pair", "third": "", "noun": "Lance"}
 	var want := [
-		["ru", great, "Великое огненное копьё"], ["ru", pit, "Великая каменная яма"], ["ru", pair, "Огненно-ледяное копьё"],
+		["ru", great, "Великое огненное копьё"], ["ru", pit, "Великая каменная яма"], ["ru", pair, "Ледяно-каменное копьё"],
 		["uk", great, "Великий вогняний спис"], ["pl", great, "Wielka ognista włócznia"], ["pl", pit, "Wielka kamienna jama"],
-		["de", great, "Große Feuerlanze"], ["de", pit, "Große Steingrube"], ["de", pair, "Feuer-Frost-Lanze"],
+		["de", great, "Große Feuerlanze"], ["de", pit, "Große Steingrube"], ["de", pair, "Frost-Stein-Lanze"],
 		["fr", great, "Grande lance de feu"], ["fr", inverse, "Lance de feu inversée"], ["fr", pit, "Grande fosse de pierre"],
 		["es", inverse, "Lanza de fuego inversa"], ["it", fire_lance, "Lancia di fuoco"], ["pt_BR", great, "Grande lança de fogo"],
 		["tr", great, "Büyük Ateş Mızrağı"], ["tr", pit, "Büyük Taş Çukuru"],
 		["ja", great, "大いなる炎の槍"], ["ja", inverse, "炎の槍・反転"], ["zh_CN", great, "巨型火焰之矛"], ["zh_TW", pit, "巨型岩石深坑"],
-		["ko", great, "거대한 화염의 창"], ["ko", pair, "화염과 냉기의 창"], ["th", great, "มหาหอกเพลิง"], ["th", inverse, "หอกเพลิงพลิกกลับ"],
+		["ko", great, "거대한 화염의 창"], ["ko", pair, "냉기와 암석의 창"], ["th", great, "มหาหอกเพลิง"], ["th", inverse, "หอกเพลิงพลิกกลับ"],
 		# a pair that shares its preposition says it once (pair_shared); French repeats it, as French does
-		["es", pair, "Lanza de fuego y escarcha"], ["es_419", pair, "Lanza de fuego y escarcha"], ["it", pair, "Lancia di fuoco e gelo"],
-		["pt_BR", pair, "Lança de fogo e geada"], ["fr", pair, "Lance de feu et de givre"],
+		["es", pair, "Lanza de escarcha y piedra"], ["es_419", pair, "Lanza de escarcha y piedra"], ["it", pair, "Lancia di gelo e pietra"],
+		["pt_BR", pair, "Lança de geada e pedra"], ["fr", pair, "Lance de givre et de pierre"],
 	]
 	for w: Array in want:
-		eq(SpellNames.render(_parts(w[1]), String(w[0])), String(w[2]), String(w[0]))
+		var parts: Dictionary = w[1] if w[1] is Dictionary else _parts(w[1])
+		eq(SpellNames.render(parts, String(w[0])), String(w[2]), String(w[0]))
+	# a mixed pair keeps the order rule's order (pair_gen): both schools after the noun, the adjective one as a genitive
+	var fire_chaos := {"size": "", "inverse": false, "main": ["Fire", "Chaos"], "main_kind": "pair", "third": "", "noun": "Lance"}
+	var chaos_fire := {"size": "", "inverse": false, "main": ["Chaos", "Fire"], "main_kind": "pair", "third": "", "noun": "Lance"}
+	eq(SpellNames.render(fire_chaos, "ru"), "Копьё огня и хаоса", "ru fire then chaos")
+	eq(SpellNames.render(chaos_fire, "ru"), "Копьё хаоса и огня", "ru chaos then fire")
+	eq(SpellNames.render(chaos_fire, "uk"), "Спис хаосу і вогню", "uk chaos then fire")
+	eq(SpellNames.render(fire_chaos, "pl"), "Włócznia ognia i chaosu", "pl fire then chaos")
 	# Korean particle by the last syllable: 와 after a vowel (증기와), 과 after a final consonant (화염과)
 	eq(SpellNames.render(Grammar.name_parts("water", "ice", "bolt", false, "", S.MEDIUM), "ko"), "빙결의 창", "ko combo")
 	check(SpellNames._final_consonant("화염") and not SpellNames._final_consonant("증기"), "ko final consonant")

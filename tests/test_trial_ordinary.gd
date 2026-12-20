@@ -65,7 +65,7 @@ func test_fire_cast_burns_off_a_leech_on_the_wand_hand() -> void:
 	a.memory.leap_until = a.age + 0.5
 	CreatureDirector.Ordinary.tick(a, 0.1)
 	t.check(a.memory.attached, "the leech latches onto the wand hand")
-	var cells: int = a.visual.cell_count()
+	var cells: int = a.visual.cell_count()   # (visual is a Node3D: its CreatureVisual method gives no type to infer)
 	CreatureDirector.Ordinary.cast(a, "fire", "bolt", 1.0, a.pos() + d.aim() * 6.0, "")
 	t.check(not a.memory.attached and not a.memory.has("latch"), "the fire cast in its hand drives it off")
 	t.check(not a.alive or a.visual.cell_count() < cells, "the fire takes the leech's voxels")

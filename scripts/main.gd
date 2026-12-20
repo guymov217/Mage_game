@@ -1,9 +1,13 @@
 extends Node
 ## Ordan's entry point (scenes/main.tscn).
-##   (no args)          the Academy courtyard (build step 1: a robed wizard stands, a click fells a column)
-##   -- --trials [id]   single-player Academy trials. B switches between modes.
+##   (no args)          the Academy courtyard (build step 1: a robed wizard stands, a click fells a column);
+##                      ORDAN_MAP=library: the Great Library instead (also scenes/library.tscn)
+##   -- --trials [id]   single-player Academy trials. B switches between the trials and the home room (the courtyard,
+##                      or the ORDAN_MAP room)
 ##   -- --test a,b,c    the physics gate: tests/runner.gd runs res://tests/test_*.gd whose names contain a, b or c
 ##   -- --probe name    res://tests/<name>.gd as a scene (shots, determinism hashes); quits 2 if it does not load
+##   ORDAN_MAP=destruction_room   the destruction test room (docs/tech/destruction.md section 17) instead of the courtyard
+##   -- --hub           the academy hub (AcademySession: walk to the great hall to find a duel)
 ## Never builds Wrecksmith's Arena, Match, Hud or menus.
 
 const TrialIndex = preload("res://scripts/creatures/trial_index.gd")
@@ -13,6 +17,7 @@ const TRIAL_PROMPT_FONT := 21
 const TRIAL_PROMPT_OUTLINE := 5
 const TRIAL_PROMPT_BOX := Rect2(-460, 24, 432, 36)   # offsets from the top-right corner
 var _court: Courtyard
+var _map: Node3D                # the ORDAN_MAP room (DestructionRoom or GreatLibrary) when it is the home room
 var _trial: CreatureDirector
 var _changing := false
 
@@ -39,6 +44,9 @@ func _ready() -> void:
 			return
 		add_child(scr.new())
 		return
+	if args.has("--hub"):   # the academy hub owns its scenes and keys (AcademySession); B does not switch to the trials there
+		AcademySession.start(self, DisplayServer.get_name() == "headless")
+		return
 	var trial_flag := args.find("--trials")
 	if trial_flag >= 0:
 		var id := args[trial_flag + 1] if trial_flag + 1 < args.size() else "ink_drops"
@@ -58,10 +66,18 @@ func _open(index: int, mixed := false) -> void:
 	_trial = null
 	if is_instance_valid(_court):
 		_court.free()
+	if is_instance_valid(_map):
+		_map.free()
+	_court = null
+	_map = null
 	var headless := DisplayServer.get_name() == "headless"
 	if index >= 0:
 		_trial = CreatureDirector.open(self,index,headless,mixed)
 		_court = _trial.yard
+	elif OS.get_environment("ORDAN_MAP") == "destruction_room":
+		_map = DestructionRoom.open(self, headless)
+	elif OS.get_environment("ORDAN_MAP") == "library":   # the Great Library (scripts/ordan/maps/library.gd); the courtyard stays the default
+		_map = GreatLibrary.open(self, headless)
 	else:
 		_court = Courtyard.open(self,headless)
 		if not headless:
@@ -82,7 +98,7 @@ func _open(index: int, mixed := false) -> void:
 
 
 func _unhandled_key_input(ev: InputEvent) -> void:
-	if _changing or not is_instance_valid(_court) or not ev is InputEventKey or not ev.pressed or ev.echo:
+	if _changing or not (is_instance_valid(_court) or is_instance_valid(_map)) or not ev is InputEventKey or not ev.pressed or ev.echo:
 		return
 	var next := -1
 	var mixed := false

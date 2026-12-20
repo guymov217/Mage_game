@@ -22,9 +22,11 @@ var flown := false
 var body_: RigidBody3D
 var cell_count := 0
 var top_local := 0.0          # the hat's tip, the head's frame (its highest cell's top)
+var cell_xf: Array = []       # each cell's transform in the head's frame (what the multimesh draws; ClothLayout.of_hat)
 var _was := Vector3.ZERO      # his head's velocity the step before (the jolt)
 var _seen := false
 var _struck := false          # a hard blow on his head this step (_on_hit): off it goes
+var hold_t := 0.0             # (ORDAN, Knockback: a rock tilts the hat, never knocks it off) the jolt test is off this long
 
 
 ## The hat of `identity` drawn on wizard `w`'s head (WizardLook.dress), in `felt` and `band` colours.
@@ -85,6 +87,7 @@ func _draw(hat_d: Dictionary, felt: Color, band: Color) -> void:
 		var tr := Transform3D(Basis().scaled(sc * hs), pivot + (lp * sc - pivot) * hs)
 		top_local = maxf(top_local, tr.origin.y + fsz * hs * 0.5)
 		mm.set_instance_transform(s, tr)
+		cell_xf.append(tr)
 		var col: Color = cols[clampi(int(c[3]), 0, 2)]
 		var k := float(c[4])
 		own[s] = Color(col.r * k, col.g * k, col.b * k)
@@ -125,12 +128,16 @@ func tip_world() -> Vector3:
 	return mi.global_transform * Vector3(0.0, top_local, 0.0)
 
 
-func _physics_process(_dt: float) -> void:
+func _physics_process(dt: float) -> void:
 	if flown or ad.is_empty() or head == null or not is_instance_valid(head):
 		return
 	var gone: bool = int(ad.get("alive", 0)) < (ad.on as PackedByteArray).size() or head.severed or head.missing
 	var v := head.linear_velocity
-	if _struck or (_seen and (v - _was).length() > Tuning.f("wizard.hat_jolt_mps")):
+	if hold_t > 0.0:
+		hold_t = maxf(0.0, hold_t - dt)
+		_was = v   # (a rock's snap: the hat tilts with his head and stays on)
+		_struck = false   # (a rock on his head too: its blow is no hat-blow)
+	if _struck or (_seen and hold_t <= 0.0 and (v - _was).length() > Tuning.f("wizard.hat_jolt_mps")):
 		gone = true
 	_was = v
 	_seen = true
@@ -169,7 +176,10 @@ func fly() -> void:
 	shape.shape = cyl
 	shape.position = Vector3(0.0, head.half_ext.y + cyl.height * 0.5, 0.0) if head != null and is_instance_valid(head) else Vector3.ZERO
 	body_.add_child(shape)
-	var world := get_tree().current_scene if get_tree().current_scene != null else get_tree().root
+	# (Into the scene that holds him - the courtyard, the arena - and so gone with it: left at the tree's root, a hat
+	# outlived its round, lay at the next round's wizard's feet and moved him; the same blows came out a voxel apart.)
+	var w := get_parent()
+	var world: Node = w.get_parent() if w != null and w.get_parent() != null else (get_tree().current_scene if get_tree().current_scene != null else get_tree().root)
 	world.add_child(body_)
 	body_.global_transform = Transform3D(at.basis.orthonormalized(), at.origin)
 	mi.get_parent().remove_child(mi)
@@ -182,3 +192,12 @@ func fly() -> void:
 	back.y = 0.0
 	body_.linear_velocity = v * Tuning.f("wizard.hat_fly_share") + Vector3.UP * up + back.normalized() * Tuning.f("wizard.hat_fly_back_mps")
 	body_.angular_velocity = Vector3(v.z, 0.0, -v.x).normalized() * Tuning.f("wizard.hat_fly_spin") if v.length() > 0.01 else Vector3(1.0, 0.0, 0.0) * Tuning.f("wizard.hat_fly_spin")
+	# (Once it is clear of his head, it never props him up: a 0.25 kg felt hat he was thrown down onto heaved his trunk up at
+	# 2 m/s. He lies on it, it does not lift him.)
+	var hb := body_
+	var fi := f
+	get_tree().create_timer(Tuning.f("wizard.hat_clear_s"), true, true).timeout.connect(func() -> void:
+		if is_instance_valid(hb) and is_instance_valid(fi):
+			for p: VoxelPart in fi.parts:
+				if is_instance_valid(p):
+					hb.add_collision_exception_with(p))

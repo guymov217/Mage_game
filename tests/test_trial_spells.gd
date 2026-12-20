@@ -268,3 +268,58 @@ func test_drawn_beam_stops_at_the_first_visible_part() -> void:
 	await _steps(6)
 	t.check(d.caster.pool.mana < before, "a sustained beam spends mana continuously")
 	d.yard.queue_free()
+
+
+## A creature answers a drawn spell as a wizard does (CLAUDE.md "CREATURES REACT TO EVERY SPELL"; integration critic: the
+## toad lost voxels but neither moved nor flinched, and the stone fell out of it after 3 s while a wizard keeps his): a drawn
+## earth Bolt pushes the toad along the shot by the knockback model's push (CreatureDirector.react), leans it away from the
+## blow (memory.recoil) and holds its attack (stagger); its stone stays in it past the trial's old fragment_s, as stone does
+## in a wizard (lodge.stay "knock": until a hard knock), and a hard knock shakes it out.
+func test_a_drawn_stone_pushes_the_toad_and_stays_in_it() -> void:
+	var d := _room()
+	await _steps(30)
+	var toad := d.active[0]
+	var p0 := toad.pos()
+	var shot := Vector3(p0.x - d.wizard.f.torso.global_position.x, 0.0, p0.z - d.wizard.f.torso.global_position.z).normalized()
+	await _draw(d, "square", "bolt", toad.pos())
+	var peak := 0.0
+	var struck := false
+	for i in 120:
+		await _steps(1)
+		if not struck and toad.memory.has("recoil"):
+			struck = true
+			p0 = toad.pos()
+		if struck:
+			var v: Vector3 = toad.torso.linear_velocity
+			peak = maxf(peak, Vector3(v.x, 0.0, v.z).dot(shot))
+	if not t.check(struck, "the drawn stone struck the toad"):
+		d.yard.queue_free()
+		return
+	var rc: Dictionary = toad.memory.recoil
+	t.check(float(rc.dv) > 0.0 and peak >= 0.6 * float(rc.dv), "the knockback model's push moved it along the shot (dv %.2f m/s, measured %.2f m/s, tier %s)" % [float(rc.dv), peak, KnockbackModel.TIER_NAMES[int(rc.tier)]])
+	t.check(Vector3(toad.pos().x - p0.x, 0.0, toad.pos().z - p0.z).dot(shot) > 0.02, "it moved away from the caster (%.3f m)" % Vector3(toad.pos().x - p0.x, 0.0, toad.pos().z - p0.z).dot(shot))
+	# (the AI was held for the draw: the flinch is asked of the same blow again, on a free toad, its attack due now)
+	toad.stagger = 0.0
+	toad.telegraph = 0.0
+	toad.next_attack = toad.age
+	var ev := HitEvent.new()
+	ev.school = "earth"
+	ev.mass_kg = 0.5
+	ev.velocity = shot * 20.0
+	ev.normal = -shot
+	var tier := d.react(toad, ev, "earth", shot, ev.momentum())
+	t.check(tier >= 0 and toad.next_attack > toad.age and toad.stagger == 0.0, "a blow delays its next attack a moment, its AI still running (tier %d, by %.2f s)" % [tier, toad.next_attack - toad.age])
+	t.check((rc.dir as Vector3).dot(shot) > 0.7, "it leans away from the blow")
+	var lodged: Array = d.projectiles._debris.filter(func(e: Dictionary) -> bool: return e.get("actor") == toad)
+	t.check(not lodged.is_empty() and String(lodged[0].get("mat", "")) != "", "the stone lodged in it by a solid-matter rule (%s)" % (String(lodged[0].get("mat", "")) if not lodged.is_empty() else "none"))
+	toad.stagger = 30.0   # (held still now: only time passes)
+	await _steps(int(4.0 * Engine.physics_ticks_per_second))
+	lodged = d.projectiles._debris.filter(func(e: Dictionary) -> bool: return e.get("actor") == toad)
+	t.check(not lodged.is_empty(), "4 s on (past the old 3 s fragment_s) the stone is still in it")
+	if not lodged.is_empty():
+		toad.kick(Vector3.UP * 4.0 * toad.total_mass())   # (a hard knock: 4 m/s in one step, past its hold_dv)
+		await _steps(3)
+		lodged = d.projectiles._debris.filter(func(e: Dictionary) -> bool: return e.get("actor") == toad)
+		t.check(lodged.is_empty(), "a hard knock shakes it out")
+	d.yard.queue_free()
+	Physique.forced = ""

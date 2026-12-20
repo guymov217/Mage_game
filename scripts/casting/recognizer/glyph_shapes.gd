@@ -11,12 +11,25 @@ extends RefCounted
 ## Used by tools/gen_glyphs.gd (templates in data/glyphs.json) and by StrokeSynth (human-like drawings).
 
 const LAUNCH := ["M", "wave", "square", "spiral", "triangle", "Z", "C", "omega", "horseshoe", "eye", "crescent", "star",
-	"heart", "drop", "infinity", "hourglass"]
+	"heart", "drop", "infinity", "hourglass", "barb"]
 const ACADEMY := ["X", "two_bars", "S", "less_than", "question", "three_arcs", "Y", "plus", "T", "claws", "three_loops"]
+## Symbols added after the first set of templates was generated (the blades' "cut and barb", Guy's decision). Their
+## templates are generated after all the others (generation_order), so adding one leaves every earlier symbol's templates
+## exactly as they were (tools/gen_glyphs.gd draws them all from one seeded RNG, in this order).
+const ADDED := ["barb"]
 
 
 static func all_symbols() -> Array:
 	return LAUNCH + ACADEMY
+
+
+## The order tools/gen_glyphs.gd generates templates in: the first set, then ADDED.
+static func generation_order() -> Array:
+	var out: Array = []
+	for sym: String in all_symbols():
+		if not ADDED.has(sym):
+			out.append(sym)
+	return out + ADDED
 
 
 static func has(symbol: String) -> bool:
@@ -160,6 +173,33 @@ static func build(symbol: String, v: Array = [0.0, 0.0, 0.0, 0.0], style: Dictio
 			var pinch := 0.03 * b
 			_poly([Vector2(0, 0), Vector2(w, 0.0), Vector2(0.0 + pinch, 1.0), Vector2(w, 1.0 + 0.03 * c), Vector2(0.0 + 0.03 * d, -0.03)],
 				out, rnd, over)
+		"barb":
+			# cut and barb (the blades, docs/DESIGN.md "אסכולת הלהבים: הסמל: חתך ועוקץ"): a long rising cut from the
+			# bottom-right to a point at the top-left, its belly toward the top-right (quadratic Bezier, control (0.75, 0.25)
+			# +-0.05), then a short straight barb flicked back down-right into the arc's hollow (41 deg below the horizontal
+			# +-6, ~0.6 long +-0.06: about 30% of the stroke, so the point stays in the middle of the line where the corner
+			# check looks); the turn at the point is ~157 deg. Rounding softens the point, overshoot runs past it along the
+			# arc before turning back.
+			var p0 := Vector2(1.0, 1.0)
+			var ctl := Vector2(0.75 + 0.05 * a, 0.25 - 0.05 * b)
+			var cusp := Vector2(0.0, 0.0)
+			var barb_dir := Vector2.from_angle(deg_to_rad(41.0 - 6.0 * d))
+			var barb_end := cusp + barb_dir * (0.6 + 0.06 * c)
+			_bez2(p0, ctl, cusp, out, 40)
+			var arc_dir := (cusp - ctl).normalized()
+			if over > 0.0:
+				_line(cusp, cusp + arc_dir * over, out, 3)
+			var cut := clampf(rnd, 0.0, 1.0) * 0.5 * 0.12
+			if cut > 1e-4:
+				# round the point: cut both legs back and join them with a small curve
+				var last := out[out.size() - 1]
+				while out.size() > 2 and out[out.size() - 1].distance_to(last) < cut:
+					out.remove_at(out.size() - 1)
+				var p2 := cusp + barb_dir * cut
+				_bez2(out[out.size() - 1], last, p2, out, 8)
+				_line(p2, barb_end, out, 12)
+			else:
+				_line(out[out.size() - 1], barb_end, out, 14)
 		"X":
 			_poly([Vector2(0, 0), Vector2(0.9 + 0.08 * a, 1.0), Vector2(0.9 + 0.08 * a, 0.0 + 0.05 * b), Vector2(0.0 + 0.05 * c, 1.0)],
 				out, rnd, over)
@@ -215,7 +255,6 @@ static func build(symbol: String, v: Array = [0.0, 0.0, 0.0, 0.0], style: Dictio
 		_:
 			push_error("GlyphShapes: unknown symbol '%s'" % symbol)
 	return out
-
 
 # --- helpers (append to out) ---
 
