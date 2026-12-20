@@ -216,11 +216,11 @@
    },
    "counter_deflect": {
     "telegraph_s": {
-     "value": 0.6,
-     "doc": "הבסטיארי הקסום: ראש האקדמיה, דו-קרב הסיום (docs/bestiary/academy_head.md 4) (the counter glyph drawn after her reaction time)",
+     "value": 0.55,
+     "doc": "הבסטיארי הקסום: ראש האקדמיה, דו-קרב הסיום (docs/bestiary/academy_head.md 4) (the counter symbol drawn in full view (trials counter_draw_s; normal and hard 0.5, easy 0.6))",
      "impl": true
     },
-    "what": "she draws the counter of the player's spell after seeing it released (never before), deflecting it as DESIGN's counter rule says"
+    "what": "she reads the player's glyph as it is drawn, as a human does (only after its distinguishing stroke and her reaction time), draws the counter symbol in full view and finishes it inside the 0.7 s window before his spell arrives (DESIGN's counter rule); she can reach slow Bolts on every tier, medium ones on normal and hard, and any held orb"
    },
    "rune_line": {
     "telegraph_s": {
@@ -268,7 +268,7 @@
      "doc": "הבסטיארי הקסום: ראש האקדמיה, דו-קרב הסיום (docs/bestiary/academy_head.md 4)",
      "impl": true
     },
-    "what": "a deliberate cancel to bait a counter (round 3 and hard only)"
+    "what": "a deliberate cancel to bait a counter (round 3 only, on normal and hard)"
    }
   }
  },
@@ -295,8 +295,8 @@
     "exit": "the spell leaves"
    },
    "counter": {
-    "enter": "the player released a spell she can read and her reaction time has passed",
-    "exit": "the counter is drawn and released, or too late"
+    "enter": "the player's stroke has passed its distinguishing stroke and her reaction time has passed (a held orb counts: she has seen it drawn)",
+    "exit": "the counter is finished inside the 0.7 s window before impact (a deflect), or the spell lands first (too late)"
    },
    "ward": {
     "enter": "a spell she cannot counter will hit and she has focus",
@@ -326,7 +326,7 @@
   "target": "the player only (single player); summons read only the player's strokes",
   "spacing": "round 1: 8-10 m; round 2: 6-9 m, closing behind runes; round 3: any range, closing when the player holds an orb behind cover",
   "cover": "she uses pillars and her own Walls and Raises as cover, breaks the player's cover with earth and telekinesis, and drops pillars across the lane",
-  "fairness": "she sees what a human foe sees: the player's drawn glyph at the read size, his held orb, his position; she never reads the recognizer's answer before the release, and every reaction waits at least the tier's reaction time after the event it reacts to",
+  "fairness": "she sees what a human foe sees and reads it as a human does: the player's drawn glyph at the read size as it is drawn, his held orb, his position. She may commit to a counter only after his stroke has passed the glyph's distinguishing stroke (the point after which its drawn shape can no longer be another symbol of the round's pool) plus her reaction time; she never uses the recognizer's answer, before or after the release, and every reaction waits at least the tier's reaction time after the event it reacts to",
   "difficulty": {
    "trials": {
     "draw_speed_k": {
@@ -357,6 +357,11 @@
     "feints": {
      "value": false,
      "doc": "הבסטיארי הקסום: ראש האקדמיה, דו-קרב הסיום (docs/bestiary/academy_head.md 6)",
+     "impl": true
+    },
+    "counter_draw_s": {
+     "value": 0.55,
+     "doc": "הבסטיארי הקסום: ראש האקדמיה, דו-קרב הסיום (docs/bestiary/academy_head.md 6) (a bare counter symbol (no form, no ending) drawn in full view; min_draw_s is for casts (glyph and ending); never under min_draw_floor_s)",
      "impl": true
     }
    },
@@ -390,6 +395,11 @@
      "value": false,
      "doc": "הבסטיארי הקסום: ראש האקדמיה, דו-קרב הסיום (docs/bestiary/academy_head.md 6)",
      "impl": true
+    },
+    "counter_draw_s": {
+     "value": 0.6,
+     "doc": "הבסטיארי הקסום: ראש האקדמיה, דו-קרב הסיום (docs/bestiary/academy_head.md 6) (a bare counter symbol (no form, no ending) drawn in full view; min_draw_s is for casts (glyph and ending); never under min_draw_floor_s)",
+     "impl": true
     }
    },
    "normal": {
@@ -420,7 +430,12 @@
     },
     "feints": {
      "value": true,
-     "doc": "הבסטיארי הקסום: ראש האקדמיה, דו-קרב הסיום (docs/bestiary/academy_head.md 6)",
+     "doc": "הבסטיארי הקסום: ראש האקדמיה, דו-קרב הסיום (docs/bestiary/academy_head.md 6) (round 3 only)",
+     "impl": true
+    },
+    "counter_draw_s": {
+     "value": 0.5,
+     "doc": "הבסטיארי הקסום: ראש האקדמיה, דו-קרב הסיום (docs/bestiary/academy_head.md 6) (a bare counter symbol (no form, no ending) drawn in full view; min_draw_s is for casts (glyph and ending); never under min_draw_floor_s)",
      "impl": true
     }
    },
@@ -452,7 +467,12 @@
     },
     "feints": {
      "value": true,
-     "doc": "הבסטיארי הקסום: ראש האקדמיה, דו-קרב הסיום (docs/bestiary/academy_head.md 6)",
+     "doc": "הבסטיארי הקסום: ראש האקדמיה, דו-קרב הסיום (docs/bestiary/academy_head.md 6) (round 3 only)",
+     "impl": true
+    },
+    "counter_draw_s": {
+     "value": 0.5,
+     "doc": "הבסטיארי הקסום: ראש האקדמיה, דו-קרב הסיום (docs/bestiary/academy_head.md 6) (a bare counter symbol (no form, no ending) drawn in full view; min_draw_s is for casts (glyph and ending); never under min_draw_floor_s)",
      "impl": true
     }
    }
@@ -466,6 +486,47 @@
    "value": 0.5,
    "doc": "הבסטיארי הקסום: ראש האקדמיה, דו-קרב הסיום (docs/bestiary/academy_head.md 6) (no glyph of hers is finished in less)",
    "impl": true
+  },
+  "counter": {
+   "read_rule": "commit at (the distinguishing stroke's time in the player's stroke) + reaction_s; the distinguishing stroke is precomputed per template against the round's pool (tell_frac of the glyph); she never starts a counter from the recognizer's result",
+   "window_rule": "DESIGN 939 (\"a counter stroke that ends within 0.7 s before the foe's spell hits deflects it\"): she draws the counter up to its last stroke and finishes it once the incoming spell is inside the 0.7 s window; it must be finished before impact",
+   "glyph_s": {
+    "value": 1.0,
+    "doc": "הבסטיארי הקסום: ראש האקדמיה, דו-קרב הסיום (docs/bestiary/academy_head.md 6) (assumed median single glyph with its ending, start to release; the build replaces it with recorded human strokes (no recorded set exists yet))",
+    "impl": true
+   },
+   "tell_frac": {
+    "value": 0.6,
+    "doc": "הבסטיארי הקסום: ראש האקדמיה, דו-קרב הסיום (docs/bestiary/academy_head.md 6) (assumed: the distinguishing stroke ends at 60% of the glyph; per template at build)",
+    "impl": true
+   },
+   "lane_m": {
+    "value": 12,
+    "doc": "הבסטיארי הקסום: ראש האקדמיה, דו-קרב הסיום (docs/bestiary/academy_head.md 6) (duel.spawn_distance_m)",
+    "impl": true
+   },
+   "bolt_speed_mps": {
+    "value": [
+     14,
+     22,
+     30
+    ],
+    "doc": "הבסטיארי הקסום: ראש האקדמיה, דו-קרב הסיום (docs/bestiary/academy_head.md 6) (data/tuning.json spell.bolt_speed_mps: slow / medium / fast stroke)",
+    "impl": true
+   },
+   "margin_s": {
+    "value": 0.05,
+    "doc": "הבסטיארי הקסום: ראש האקדמיה, דו-קרב הסיום (docs/bestiary/academy_head.md 6) (she must be ready this long before impact)",
+    "impl": true
+   },
+   "check": "ready = glyph_s x tell_frac + reaction_s + counter_draw_s; she can counter a Bolt of a speed class only if ready <= glyph_s + lane_m / speed - margin_s; a held orb adds its hold to her time",
+   "result": {
+    "trials": "slow Bolts and held orbs (ready 1.60 s; slow impact 1.86, medium 1.55)",
+    "easy": "slow Bolts (barely: ready 1.80 against 1.81) and held orbs",
+    "normal": "slow and medium Bolts and held orbs (ready 1.48 against medium 1.50)",
+    "hard": "slow and medium Bolts and held orbs (ready 1.38; fast 1.40 minus the margin stays out of reach)"
+   },
+   "lesson": "round 2 teaches what a human counter-player teaches: a slow stroke makes a slow Bolt she can read and answer, a held orb gives her time; draw fast, release at once, or feint"
   }
  },
  "reward": {
@@ -495,12 +556,13 @@
   }
  },
  "sounds": {
-  "voice": "her breaths, efforts, pain and the quiet wordless mumble are built from real CC0 human recordings, as for every wizard: never AI, never text-to-speech; she never speaks words",
+  "voice": "her breaths, efforts, pain and the quiet wordless mumble are built from real CC0 human recordings of a woman, as for every wizard: never AI, never text-to-speech; she never speaks words. Source: Warfork's female player voices (CC0, already used and credited for Medusa in art/CREDITS.md) for efforts, pain and death, pitched to her age with the formants kept; the wordless mumble needs a woman's CC0 mumble set that the voice work has not sourced yet (a dependency of this encounter)",
   "spells": "her spells sound exactly as the player's (the same cues)",
   "steps": "boots on the hall's stone",
   "bell": "the academy bell once at the start of each round (CC0 bell, L1)",
   "ward": "the academy ward's chime when a round ends",
-  "hall": "the hall's ambience: banners, a draught, the gallery's creak"
+  "hall": "the hall's ambience: banners, a draught, the gallery's creak",
+  "voice_dependency": "a woman's CC0 wordless-mumble recording set (the existing mumble work uses men's voices); efforts, pain and death are covered by Warfork female (CC0)"
  },
  "tests": {
   "suites": {
@@ -509,11 +571,12 @@
     "each glyph is presented at >= 15% of the player's screen height at 12 m"
    ],
    "test_head_fair (gate)": [
-    "she never reacts to a glyph before its release; every reaction waits >= reaction_s (>= 0.25 s on every tier)",
-    "no spell of hers leaves the wand < min_draw_s after its first stroke"
+    "she never commits to a counter before the player's stroke passes its distinguishing stroke plus reaction_s (>= 0.25 s on every tier), and never from the recognizer's result",
+    "no cast of hers leaves the wand < min_draw_s after its first stroke; no counter symbol is finished in < counter_draw_s",
+    "with the recorded-stroke corpus: per tier, the speed classes she can counter match ai.counter.result"
    ],
    "test_head_rounds (gate)": [
-    "best of three, 90 s rounds; round 1 uses only the first chapters' schools and no chains; round 3 summons within duel.max_summons and the 6-creature cap"
+    "best of three, 90 s rounds; round 1 uses only the first chapters' schools and no chains; round 3 summons within duel.max_summons (one moth swarm cast, one foldling cast) and the 6-creature cap; feints only in round 3 on normal and hard"
    ],
    "test_head_rules (gate)": [
     "voxel loss, clothes, knockback and two-stage severing apply to her exactly as to the player (the PvP suites run with her as the foe)"
@@ -540,5 +603,6 @@
   "rune": "as against any wizard (the spell system's rules)",
   "raise": "as against any wizard (the spell system's rules)",
   "imbue": "as against any wizard (the spell system's rules)"
- }
+ },
+ "revision": "critique of 80f0414 (late group) answered in docs/bestiary/academy_head.md section 11"
 }
