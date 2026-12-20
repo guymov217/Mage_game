@@ -39,6 +39,7 @@ var fired_at := -1.0               ## the caster's clock when it left the wand (
 var auto_fired := false            ## it left by itself (casting.charge_max_s ran out)
 var aim_fn: Callable = Callable()  ## () -> Vector3: the point under the caster's crosshair NOW (a Beam follows it, aim.beam_follow_deg_s)
 var held_fn: Callable = Callable() ## () -> bool: the fire button is still held (a Beam lasts while it is)
+var fire_stance := ""              ## his stance at the fire (a charged form: the running carry and the airborne launch); "" until fired
 
 
 func school() -> String:
@@ -51,4 +52,6 @@ func to_dict() -> Dictionary:
 		"aim": [snappedf(aim_dir.x, 0.001), snappedf(aim_dir.y, 0.001), snappedf(aim_dir.z, 0.001)],
 		"hand": hand, "time": snappedf(time, 0.0001), "name_local": name_local,
 		"mana": [snappedf(mana_before, 0.001), snappedf(mana_after, 0.001)], "focus": [snappedf(focus_before, 0.001), snappedf(focus_after, 0.001)],
-		"debt": snappedf(blood_debt, 0.001), "wand_lost": wand_voxels_lost, "stance": stance}
+		"debt": snappedf(blood_debt, 0.001), "wand_lost": wand_voxels_lost, "stance": stance,
+		"press": [snappedf(press_point.x, 0.001), snappedf(press_point.y, 0.001), snappedf(press_point.z, 0.001)],
+		"charged_at": snappedf(charged_at, 0.0001), "fired_at": snappedf(fired_at, 0.0001), "auto": auto_fired, "fire_stance": fire_stance}

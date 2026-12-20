@@ -40,6 +40,8 @@ var _wizard: Wizard
 var _offset := Vector3.ZERO      # the glyph's centre from his trunk at the lock (it walks with him while drawn)
 var _min_step := 1.5
 var centre_px := Vector2.ZERO     # the glyph's middle on the screen so far (px from the crosshair), eased: it is kept centred
+var shrink := -1.0                # >= 0: the released glyph is shrinking into the wand's tip (a charged spell), this far (0..1)
+var _shrink_from := Transform3D()
 
 # UV.x is cumulative path length in metres. Both light passes and the dark
 # deposit share this edge. It stays fixed on the line when the pen moves.
@@ -294,7 +296,33 @@ func release() -> void:
 		sparks.emitting = false
 
 
+## Draw-then-aim (DESIGN "צייר, ואז כוון": "הסמל מתכווץ אל הקצה והופך לכדור זוהר בצבע האסכולה"): the released glyph,
+## in its final colours, is drawn into `w`'s wand tip over trace.shrink_s (it eases in, accelerating into the tip),
+## shrinking to nothing as it arrives; the orb there is the VFX's (ChargeView). It is freed when it is in.
+func shrink_into(w: Wizard) -> void:
+	_wizard = w
+	released = true
+	shrink = 0.0
+	_shrink_from = global_transform
+	if sparks != null:
+		sparks.emitting = false
+
+
+func _shrink_step(dt: float) -> void:
+	shrink = minf(1.0, shrink + dt / maxf(0.01, Tuning.f("trace.shrink_s")))
+	var k := shrink * shrink   # (eases in: it accelerates into the tip)
+	var tip := _wizard.tip() if _wizard != null and is_instance_valid(_wizard) else _shrink_from.origin
+	var b := _shrink_from.basis.orthonormalized().scaled(Vector3.ONE * maxf(1.0 - k, 0.001))
+	global_transform = Transform3D(b, _shrink_from.origin.lerp(tip, k))
+	if shrink >= 1.0:
+		fade = 0.0
+		queue_free()
+
+
 func _process(dt: float) -> void:
+	if shrink >= 0.0:
+		_shrink_step(dt)
+		return
 	if flash_k > 0.0:
 		flash_k = maxf(0.0, flash_k - dt / maxf(0.01, Tuning.f("trace.comma_flash_s")))
 		_apply()

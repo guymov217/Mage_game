@@ -20,7 +20,14 @@ extends Node
 ##      after the recognizer's filter) and each pen sample of the stroke is shaken by a seeded HandTremor (the cursor is not).
 ##   J ("J מחליף ידיים"): the wand goes over to the other hand in casting.hand_swap_s, never while drawing; no stroke begins
 ##      while it is on its way.
-## An empty hand (no wand in it) does not draw: its button is the Ward's (a later step), never a stroke.
+## An empty hand (no wand in it) does not draw: its button is the Ward's (ward_button, DuelWard), never a stroke.
+## DRAW-THEN-AIM (DESIGN "צייר, ואז כוון", "שתי ידיים, שני כפתורים"; docs/tech/duel_core.md 4.1): every button, key and mouse
+##   motion goes through the virtual controller below (press / unpress / look / dodge / jump), the same path a bot drives.
+##   Each press is routed by the wizard's input state, in this order: bow (holds["bow"]), hold (any other hold), ward
+##   (DuelWard.held), drawing, charged (the Caster holds a fired form at the tip), grace (casting.fire_grace_s after the
+##   charge left) and idle. A press of the wand hand while charged FIRES (Caster.fire) and is CONSUMED until its release:
+##   no stroke, no camera freeze, no Echo; a Beam streams while that button stays down (fire_held). A press in the grace
+##   or under a hold is consumed too (the click a frame after an auto-fire is never a 60% Echo that costs mana).
 ## WASD moves him relative to the camera; standing or walking he turns to face where the camera looks (aim.turn_rate).
 ## Settings: `dominant_hand` (where the wand is; a left-hander's wand goes to his left hand) and `swap_buttons`
 ## (accessibility: the left button is the right hand and back).
@@ -75,6 +82,13 @@ var walk_mods := {}
 var holds := {}
 ## (duel core stub) the bot's walk, as WASD would give it (x right, y forward, length <= 1); used when human is false.
 var move_axis := Vector2.ZERO
+## The Caster reading this input (set by Caster.attach): the charged spell's state routes the presses.
+var caster: Caster
+## The wand hand's button that fired the charged spell is still down (consumed until its release; a Beam lasts while it is).
+var fire_held := false
+var fire_hand := -1
+var _consumed := {}               # hand -> true: its press was consumed; its release does nothing else
+var _ward_down := {}              # hand -> true: its press raised the Ward (ward_button(true)); its release lowers it
 var _clock := 0.0
 var _t0 := 0.0
 var _swapped := false
@@ -161,11 +175,7 @@ func _input(ev: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 		return
 	if ev is InputEventMouseMotion:
-		var mm := ev as InputEventMouseMotion
-		if drawing:
-			pen_to(pen + mm.relative)
-		else:
-			cam.turn(mm.relative)
+		look((ev as InputEventMouseMotion).relative)
 		get_viewport().set_input_as_handled()
 	elif ev is InputEventMouseButton:
 		var mb := ev as InputEventMouseButton
@@ -177,11 +187,14 @@ func _input(ev: InputEvent) -> void:
 		if mb.button_index != MOUSE_BUTTON_LEFT and mb.button_index != MOUSE_BUTTON_RIGHT:
 			return
 		var h := hand_of_button(mb.button_index)
-		if mb.pressed and not drawing and can_begin(h):
-			begin(h)
-			get_viewport().set_input_as_handled()
-		elif not mb.pressed and drawing and stroke != null and h == stroke.hand:
-			release()
+		# (The wand hand's button is this input's own; the empty hand's is left to others too: the trials read it as
+		# their guard button, creature_director.gd.)
+		var mine := h == wand_hand() or drawing
+		if mb.pressed:
+			press(h)
+		else:
+			unpress(h)
+		if mine:
 			get_viewport().set_input_as_handled()
 	elif ev is InputEventKey:
 		var k := ev as InputEventKey
@@ -191,12 +204,50 @@ func _input(ev: InputEvent) -> void:
 			keys[m[code]] = k.pressed
 		elif code == KEY_J and k.pressed and not k.echo:
 			swap_hand()
+		elif code == KEY_SHIFT and k.pressed and not k.echo:
+			dodge()
+		elif code == KEY_SPACE and k.pressed and not k.echo:
+			jump()
 
 
 ## Whether a stroke may begin with hand `h` now: he can cast, the wand is in that hand and not on its way to the other, and
 ## no rune's control takes his drawing (data/runes.json statuses "takes": telekinesis's hang, DESIGN rules 9 and 14).
 func can_begin(h: int) -> bool:
-	return can_cast and holds.is_empty() and not trial_guard and swap_t < 0.0 and h == wand_hand() and holds_wand(h) and not held_from("draw")
+	return can_cast and holds.is_empty() and not trial_guard and swap_t < 0.0 and h == wand_hand() and holds_wand(h) and not held_from("draw") \
+		and not ward_held() and not charged() and not in_grace()
+
+
+## The state the input table (docs/tech/duel_core.md 4.1) routes by, in its order: "bow", "hold", "ward", "drawing",
+## "charged", "grace", "idle".
+func state() -> String:
+	if holds.has("bow"):
+		return "bow"
+	if not holds.is_empty():
+		return "hold"
+	if ward_held():
+		return "ward"
+	if drawing:
+		return "drawing"
+	if charged():
+		return "charged"
+	if in_grace():
+		return "grace"
+	return "idle"
+
+
+## His Ward is up (DuelWard, package B; never in the trials).
+func ward_held() -> bool:
+	return wizard != null and DuelWard.held(wizard)
+
+
+## A fired form waits charged at his wand's tip.
+func charged() -> bool:
+	return caster != null and caster.charge != null
+
+
+## Within casting.fire_grace_s after his charged spell left the wand (fired or by itself).
+func in_grace() -> bool:
+	return caster != null and caster.in_grace()
 
 
 ## Whether a rune's control on him takes `what` now (RuneTrap.takes: "draw", "turn", "step"...).
@@ -371,29 +422,60 @@ func _physics_process(dt: float) -> void:
 # (duel core stub, docs/tech/duel_core.md section 4: package A owns these and routes the mouse and keys through them, so a
 # bot and a player press the very same buttons; package D's bot calls them, never begin() or the Caster directly)
 
-## A hand's button went down (Stroke.Hand). The wand's hand: a stroke begins (A: or fires the charged spell / an Echo tap);
-## the empty hand: the Ward's button (ward_button, package B).
+## A hand's button went down (Stroke.Hand), routed by state() (docs/tech/duel_core.md 4.1, one row of the table each):
+## the wand hand begins a stroke (idle), fires the charged spell (charged), or is consumed (bow: the bow; hold, ward, grace);
+## the empty hand raises the Ward (ward_button) unless a stroke is being drawn (no Ward mid-stroke) or a hold is set.
 func press(h: int) -> void:
-	if holds.has("bow"):
-		bow_pressed.emit()   # (the bow phase: a press is the bow, nothing else; docs/tech/duel_core.md 4.1)
+	var st := state()
+	if st == "bow":
+		_consumed[h] = true
+		bow_pressed.emit()   # (the bow phase: a press is the bow, nothing else)
 		return
-	if drawing:
+	if drawing and stroke != null and h == stroke.hand:
+		return   # (already down)
+	var wand := h == wand_hand()
+	if st == "hold" or (st == "drawing"):
+		_consumed[h] = true   # (a hold: nothing begins or fires; drawing: the other hand raises no Ward mid-stroke)
 		return
-	if can_begin(h):
-		begin(h)
-	elif h != wand_hand():
-		ward_button.emit(true)
+	if not wand:
+		_ward_down[h] = true
+		ward_button.emit(true)   # (with a charge waiting: the Ward rises, the charge waits; only the auto-fire leaves)
+		return
+	match st:
+		"charged":
+			_consumed[h] = true
+			fire_held = true
+			fire_hand = h
+			caster.fire()        # (refused under the Ward: then it was only consumed)
+		"idle":
+			if can_begin(h):
+				begin(h)
+			else:
+				_consumed[h] = true
+		_:
+			_consumed[h] = true  # (ward: R-B1's counter stroke when B builds the deflect; grace: the click a frame late)
 
 
-## A hand's button came up.
+## A hand's button came up. A consumed press's release does nothing else (it only ends a Beam's hold); the drawing hand's
+## releases the stroke; the empty hand's lowers the Ward (but in the bow).
 func unpress(h: int) -> void:
+	if h == fire_hand:
+		fire_held = false
+		fire_hand = -1
+	if _consumed.has(h):
+		_consumed.erase(h)
+		return
 	if drawing and stroke != null and h == stroke.hand:
 		release()
-	elif h != wand_hand():
-		ward_button.emit(false)
+		return
+	if _ward_down.has(h) or h != wand_hand():
+		_ward_down.erase(h)
+		if not holds.has("bow"):
+			ward_button.emit(false)
 
 
-## The mouse moved `rel` px with no stroke drawn (the camera turns); while drawing it is the pen's motion.
+## The mouse moved `rel` px: the pen's motion while a stroke is drawn, else the camera turns (free aim, a charge waiting
+## included). The bot's only pen path (pen_to stays internal).
 func look(rel: Vector2) -> void:
 	if drawing:
 		pen_to(pen + rel)
@@ -401,8 +483,10 @@ func look(rel: Vector2) -> void:
 		cam.turn(rel)
 
 
-## Shift: a dash (package B decides whether he can).
+## Shift: a dash (package B decides whether he can; it cancels a stroke free, keeps a charge). Nothing in a bow or a hold.
 func dodge() -> void:
+	if not holds.is_empty():
+		return
 	var fwd := cam.flat_forward() if cam != null else Vector3.FORWARD
 	var right := cam.flat_right() if cam != null else Vector3.RIGHT
 	var ax := move_axis if not human else Vector2(float(keys.d) - float(keys.a), float(keys.w) - float(keys.s))
@@ -410,8 +494,10 @@ func dodge() -> void:
 	dodge_pressed.emit(d.normalized() if d.length() > 1e-3 else Vector3.ZERO)
 
 
-## Space: a jump (package B).
+## Space: a jump (package B; a charge is kept). Nothing in a bow or a hold.
 func jump() -> void:
+	if not holds.is_empty():
+		return
 	jump_pressed.emit()
 
 
@@ -421,6 +507,8 @@ func jump() -> void:
 func swap_hand() -> bool:
 	if trial_guard or drawing or swap_t >= 0.0 or wizard == null or wizard.f == null:
 		return false
+	if not holds.is_empty() or ward_held() or charged():
+		return false   # (docs/tech/duel_core.md 4.1: a bow, a hold, the Ward up, a charge waiting: the wand stays where it is)
 	var from := wand_hand()
 	if from < 0:
 		return false

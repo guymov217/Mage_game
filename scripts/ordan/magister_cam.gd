@@ -153,8 +153,16 @@ func _process(dt: float) -> void:
 ## The point under the crosshair: a ray from the camera through the middle of the screen against the world, the bodies and fallen rubble (cover)
 ## (not his own), out to aim.max_range_m. {point, normal, collider (null: nothing hit, the point is on the ray at range)}.
 func aim_hit() -> Dictionary:
+	return aim_hit_px(Vector2.ZERO)
+
+
+## The same through a point `off` px from the middle of the screen (a broken wand arm shakes the charged reticle, and the
+## spell fires along the shaken ray: DESIGN "זרוע שבורה מרעידה את הכוונת כמו את הקו").
+func aim_hit_px(off: Vector2) -> Dictionary:
 	var from := global_position
 	var dir := -global_transform.basis.z
+	if off.length_squared() > 1e-6 and is_inside_tree():
+		dir = project_ray_normal(get_viewport().get_visible_rect().size * 0.5 + off)
 	var to := from + dir * Tuning.f("aim.max_range_m")
 	var q := PhysicsRayQueryParameters3D.create(from, to, VoxelPart.LAYER_WORLD | VoxelPart.LAYER_BODY | Breakable.LAYER_RUBBLE, own_rids())
 	var hit: Dictionary = creature_ray.call(from, to) if creature_ray.is_valid() else get_world_3d().direct_space_state.intersect_ray(q)
