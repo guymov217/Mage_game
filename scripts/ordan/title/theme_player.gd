@@ -28,7 +28,7 @@ static func make(parent: Node, returning := false) -> ThemePlayer:
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	OrdanScore.prepare_bus()
-	bus = &"Music"
+	bus = OrdanScore.BUS
 	var theme := OrdanScore.track(String(Tuning.value("title.theme")))
 	if theme == null:
 		return

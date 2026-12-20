@@ -4,6 +4,7 @@ extends Node
 ## duel. Open practice rooms and trials run on their own clock. See
 ## docs/style/music_brief.md sections 2 and 5 and data/music.json.
 
+const BUS := &"Music"
 const MANIFEST := "res://data/music.json"
 const FOLDER := "res://art/music/ours/"
 const MAPS := ["courtyard", "library"]
@@ -64,10 +65,10 @@ static func track(key: String) -> AudioStreamOggVorbis:
 
 
 static func prepare_bus() -> void:
-	if AudioServer.get_bus_index("Music") < 0:
+	if AudioServer.get_bus_index(BUS) < 0:
 		SoundBank.build_buses()
 	# Ordan's rooms are already in the recordings. Preserve mute and level.
-	var bus := AudioServer.get_bus_index("Music")
+	var bus := AudioServer.get_bus_index(BUS)
 	for i in range(AudioServer.get_bus_effect_count(bus) - 1, -1, -1):
 		if AudioServer.get_bus_effect(bus, i) is AudioEffectReverb:
 			AudioServer.remove_bus_effect(bus, i)
@@ -174,7 +175,7 @@ func _play(part: String) -> void:
 	if stream == null:
 		return
 	_player = AudioStreamPlayer.new()
-	_player.bus = &"Music"
+	_player.bus = BUS
 	_player.stream = stream
 	_player.volume_db = -_duck_db
 	add_child(_player)

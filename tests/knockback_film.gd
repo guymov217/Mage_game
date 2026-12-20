@@ -35,8 +35,7 @@ var extra: Array = []
 var feel: Node = null
 var focus: Fighter = null       # the victim his own camera follows
 var focus_from := Vector3.ZERO  # where his foe stands (the camera looks that way, a fixed way per segment: it never spins with him)
-var _cam_p := Vector3.ZERO
-var _cam_look := Vector3.ZERO
+var _cam_arm := Vector3.ZERO
 var _cam_set := false
 var last_J := 0.0
 
@@ -95,47 +94,55 @@ func _rig() -> void:
 	var right := way.cross(Vector3.UP).normalized()
 	var want := h - way * 2.3 + Vector3.UP * 0.55 + right * 0.45
 	want.y = maxf(want.y, 0.6)
-	# (fix round 2: debris and walls hid him) a sphere cast from his head out to the place: the camera comes in before the
-	# world (walls, columns, the fountain: LAYER_WORLD); bodies, debris and rubble are not cast against (they pass, small).
+	var pivot := h + Vector3.UP * 0.1
 	var space := get_viewport().world_3d.direct_space_state
 	var sph := SphereShape3D.new()
 	sph.radius = CAM_CLEAR_M
 	var q := PhysicsShapeQueryParameters3D.new()
 	q.shape = sph
 	q.collision_mask = VoxelPart.LAYER_WORLD
-	q.transform = Transform3D(Basis.IDENTITY, h + Vector3.UP * 0.1)
-	q.motion = want - (h + Vector3.UP * 0.1)
-	var hit: PackedFloat32Array = space.cast_motion(q)
-	if hit.size() == 2 and hit[0] < 1.0:
-		want = (h + Vector3.UP * 0.1).lerp(want, maxf(0.15, hit[0]))
-		_cam_set = _cam_set and (_cam_p - want).length() < 0.6   # (cut in, do not slide through the wall)
-	var look := h + way * 6.0 + Vector3.DOWN * 0.4
-	if not _cam_set:
-		_cam_p = want
-		_cam_look = look
-		_cam_set = true
-	var k := 1.0 - exp(-(1.0 / 30.0) * 6.0)
-	# During a throw the head can overtake an eased camera in a single
-	# frame. Ease the retreat only while the camera stays behind the
-	# shoulder. Recheck the eased path so it cannot cut a corner.
-	var eye := _cam_p.lerp(want, k)
-	if (eye - h).dot(-way) < CAM_CLEAR_M * 3.0:
-		eye = want
-	var pivot := h + Vector3.UP * 0.1
-	q.motion = eye - pivot
-	hit = space.cast_motion(q)
-	if hit.size() == 2:
-		eye = pivot.lerp(eye, hit[0])
-	if eye.distance_to(h) < CAM_CLEAR_M * 3.0:
-		q.motion = Vector3.UP * 1.3
-		hit = space.cast_motion(q)
-		var lifted := pivot + q.motion * (hit[0] if hit.size() == 2 else 1.0)
-		if lifted.distance_to(h) > eye.distance_to(h):
-			eye = lifted
-	_cam_p = eye
-	_cam_look = _cam_look.lerp(look, k)
-	c.position = _cam_p
-	c.look_at(_cam_look, Vector3.UP)
+	q.transform = Transform3D(Basis.IDENTITY, pivot)
+	# Ease the boom relative to the head. A fast throw cannot overtake
+	# the camera and a landing cannot leave its aim at the old height.
+	var k := 1.0 - exp(-8.0 / 30.0)
+	var offset := want - pivot
+	var previous := _cam_arm if _cam_set else offset
+	var boom := previous.lerp(offset, k)
+	var eye := _clear_boom(space, q, pivot, boom)
+	# Roll up and over low cover. Prefer a clear position near the last
+	# one so the camera stays on the same side as loose rubble passes.
+	if eye.distance_to(pivot) < 1.8:
+		var best := INF
+		for pitch: float in [0.0, 0.32, 0.62, 0.9, 1.18, 1.4]:
+			var raised := offset.rotated(right, -pitch)
+			if raised.y < offset.y:
+				continue
+			var candidate := _clear_boom(space, q, pivot, raised)
+			var arm := candidate - pivot
+			var cost := arm.distance_to(previous) + 0.3 * arm.distance_to(offset)
+			cost += 4.0 * maxf(0.0, 1.8 - arm.length())
+			if cost < best:
+				best = cost
+				eye = candidate
+	# A small object crossing the pivot can block every sweep for a
+	# frame or two. Keep the last usable arm in that case. Collapsing
+	# the boom puts the lens inside the tumbling wizard.
+	if eye.distance_to(pivot) < 1.1:
+		eye = pivot + previous
+	_cam_set = true
+	_cam_arm = eye - pivot
+	c.position = eye
+	# Keep the subject visible even against the fountain. A distant
+	# look target loses him as soon as the camera rises over the wall.
+	var aim := h + (way * 0.32 + Vector3.DOWN * 0.14) * minf(1.0, _cam_arm.length() / 2.0)
+	if (aim - eye).cross(Vector3.UP).length_squared() > 0.00001:
+		c.look_at(aim, Vector3.UP)
+
+
+func _clear_boom(space: PhysicsDirectSpaceState3D, q: PhysicsShapeQueryParameters3D, pivot: Vector3, arm: Vector3) -> Vector3:
+	q.motion = arm
+	var hit := space.cast_motion(q)
+	return pivot + arm * (hit[0] if hit.size() == 2 else 1.0)
 
 
 func _follow(f: Fighter, from: Vector3) -> void:
@@ -469,9 +476,10 @@ func _seg_jump() -> void:
 	_chalk(Vector3(LINE_X - 0.5, 0, za), 1.2, 4)
 	_chalk(Vector3(LINE_X + 0.5, 0, zb), 1.2, 4)
 	var c0: Camera3D = cams[0]
-	c0.fov = 40.0
+	# Both the jump apex and the chalk at the grounded wizard's feet.
+	c0.fov = 57.0
 	c0.position = CASTER + Vector3(1.6, 2.6, -1.0)
-	c0.look_at(Vector3(LINE_X, 1.0, (za + zb) * 0.5))
+	c0.look_at(Vector3(LINE_X, 1.65, (za + zb) * 0.5))
 	var c1: Camera3D = cams[1]
 	c1.fov = 60.0
 	c1.position = Vector3(LINE_X + 4.0, 1.5, (za + zb) * 0.5 + 0.6)

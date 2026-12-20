@@ -1,0 +1,101 @@
+player	opponent	seed	seconds	winner_slot	cause	hits_taken_0	hits_taken_1	voxels_lost_0	voxels_lost_1
+Student	scripted beginner	1	90.000	1	time	5	4	270	121
+Student	scripted beginner	2	90.000	1	time	19	5	607	233
+Student	scripted beginner	3	90.000	0	time	7	8	251	357
+Student	scripted beginner	4	30.683	0	bleed	1	13	64	343
+Student	scripted beginner	5	57.817	0	bleed	4	5	356	284
+Student	scripted beginner	6	37.925	0	bleed	1	5	75	217
+Student	scripted beginner	7	66.083	1	bleed	16	4	594	115
+Student	scripted beginner	8	90.000	0	time	16	18	452	695
+Student	scripted beginner	9	75.842	0	bleed	6	6	278	411
+Student	scripted beginner	10	49.775	0	bleed	2	9	132	336
+Student	scripted beginner	11	90.000	1	time	19	0	148	0
+Student	scripted beginner	12	90.000	1	time	23	3	2355	76
+Student	scripted beginner	13	90.000	0	time	3	5	162	347
+Student	scripted beginner	14	36.967	0	heart	0	10	0	389
+Student	scripted beginner	15	90.000	0	time	3	8	35	229
+Student	scripted beginner	16	90.000	0	time	7	5	253	318
+Student	scripted beginner	17	52.142	1	bleed	9	7	644	449
+Student	scripted beginner	18	75.875	1	ko	57	9	1044	113
+Student	scripted beginner	19	90.000	0	time	10	35	168	386
+Student	scripted beginner	20	90.000	1	time	8	2	256	85
+Student	Initiate	1	90.000	0	time	13	24	154	986
+Student	Initiate	2	57.533	0	bleed	8	7	141	381
+Student	Initiate	3	90.000	1	time	36	57	1022	181
+Student	Initiate	4	71.367	0	ko	2	15	16	640
+Student	Initiate	5	90.000	1	time	4	3	337	55
+Student	Initiate	6	47.542	0	bleed	0	8	0	673
+Student	Initiate	7	46.858	0	bleed	5	9	82	525
+Student	Initiate	8	90.000	0	time	7	6	66	345
+Student	Initiate	9	25.533	0	wounds	0	15	0	355
+Student	Initiate	10	26.333	0	bleed	0	7	0	481
+Student	Initiate	11	90.000	1	time	7	1	267	14
+Student	Initiate	12	65.583	0	bleed	4	6	20	597
+Student	Initiate	13	90.000	0	time	1	12	56	661
+Student	Initiate	14	90.000	0	time	1	15	57	402
+Student	Initiate	15	90.000	0	time	1	22	74	347
+Student	Initiate	16	56.100	0	bleed	2	8	41	403
+Student	Initiate	17	90.000	0	time	22	11	35	333
+Student	Initiate	18	90.000	1	time	4	1	120	57
+Student	Initiate	19	90.000	0	time	8	2	75	80
+Student	Initiate	20	76.325	0	bleed	0	12	0	176
+Scholar	Student	1	74.342	0	bleed	3	13	44	566
+Scholar	Student	2	82.842	0	bleed	4	23	107	925
+Scholar	Student	3	90.000	0	time	11	12	157	1323
+Scholar	Student	4	62.175	0	bleed	9	12	303	482
+Scholar	Student	5	52.900	0	wounds	7	6	370	244
+Scholar	Student	6	90.000	0	time	3	21	5	593
+Scholar	Student	7	33.808	0	bleed	0	8	0	701
+Scholar	Student	8	85.983	1	bleed	11	9	258	280
+Scholar	Student	9	66.817	1	bleed	13	7	345	105
+Scholar	Student	10	83.108	1	bleed	9	6	500	231
+Scholar	Student	11	90.000	1	time	6	16	355	205
+Scholar	Student	12	90.000	0	time	5	10	70	350
+Scholar	Student	13	90.000	0	time	2	6	60	254
+Scholar	Student	14	87.925	0	bleed	9	4	456	133
+Scholar	Student	15	90.000	0	time	5	13	43	735
+Scholar	Student	16	89.175	0	wounds	3	20	74	822
+Scholar	Student	17	31.033	1	bleed	6	2	312	64
+Scholar	Student	18	90.000	0	time	6	8	123	376
+Scholar	Student	19	90.000	0	time	3	13	207	554
+Scholar	Student	20	75.900	0	bleed	6	13	283	793
+Magister	Scholar	1	41.717	1	wounds	32	5	690	153
+Magister	Scholar	2	52.258	0	bleed	28	6	161	444
+Magister	Scholar	3	47.750	0	bleed	31	11	363	315
+Magister	Scholar	4	43.183	0	bleed	13	9	298	392
+Magister	Scholar	5	31.567	0	bleed	5	6	85	345
+Magister	Scholar	6	52.992	0	ko	6	18	128	535
+Magister	Scholar	7	45.550	0	bleed	27	5	132	307
+Magister	Scholar	8	53.317	0	bleed	8	15	205	525
+Magister	Scholar	9	65.550	1	bleed	12	12	709	521
+Magister	Scholar	10	69.092	1	wounds	33	6	602	234
+Magister	Scholar	11	90.000	0	time	13	14	307	541
+Magister	Scholar	12	38.500	0	wounds	9	10	257	362
+Magister	Scholar	13	42.242	0	bleed	5	9	189	367
+Magister	Scholar	14	76.383	1	bleed	26	15	1178	361
+Magister	Scholar	15	40.975	1	bleed	19	2	708	104
+Magister	Scholar	16	24.458	0	heart	6	5	326	231
+Magister	Scholar	17	70.817	0	bleed	56	10	605	623
+Magister	Scholar	18	90.000	1	time	17	6	795	192
+Magister	Scholar	19	68.867	1	wounds	42	11	667	580
+Magister	Scholar	20	38.258	0	bleed	6	7	226	427
+Archmage	Magister	1	53.075	0	wounds	5	9	461	345
+Archmage	Magister	2	73.642	1	bleed	10	12	459	440
+Archmage	Magister	3	83.925	0	bleed	15	21	657	872
+Archmage	Magister	4	37.442	0	wounds	6	8	413	506
+Archmage	Magister	5	53.683	0	bleed	15	23	213	570
+Archmage	Magister	6	67.692	0	bleed	13	11	468	320
+Archmage	Magister	7	41.800	0	bleed	14	6	295	167
+Archmage	Magister	8	42.317	1	bleed	12	5	643	267
+Archmage	Magister	9	43.283	0	bleed	7	10	78	470
+Archmage	Magister	10	35.808	0	bleed	4	7	366	326
+Archmage	Magister	11	87.917	0	wounds	16	15	576	761
+Archmage	Magister	12	26.258	0	wounds	1	7	57	304
+Archmage	Magister	13	37.108	0	ko	4	9	215	476
+Archmage	Magister	14	44.433	0	wounds	10	8	508	507
+Archmage	Magister	15	44.825	0	bleed	14	7	353	473
+Archmage	Magister	16	15.033	0	bleed	2	3	138	546
+Archmage	Magister	17	53.692	0	bleed	8	6	179	266
+Archmage	Magister	18	34.033	0	wounds	9	12	96	215
+Archmage	Magister	19	18.267	0	wounds	3	7	236	160
+Archmage	Magister	20	64.925	0	bleed	8	23	373	704
