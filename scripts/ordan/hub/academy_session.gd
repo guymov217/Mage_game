@@ -135,6 +135,7 @@ func _to_duel(mode: String) -> void:
 	await ui.fade_to(1.0, Tuning.f("hub.fade_s")).finished
 	_drop_scene()
 	scene = Courtyard.open(self, headless)
+	DuelSpells.attach(scene as Courtyard)   # (the duel's executor: every cast plays as its physical spell and its look)
 	in_hub = false
 	move_child(input, -1)
 	move_child(ui, -1)

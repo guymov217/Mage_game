@@ -76,6 +76,7 @@ func _open(index: int, mixed := false) -> void:
 		_map = GreatLibrary.open(self, headless)
 	else:
 		_court = Courtyard.open(self,headless)
+		DuelSpells.attach(_court)   # (the duel's executor: every cast plays as its physical spell and its look)
 		if not headless:
 			var prompt := Label.new()
 			prompt.text = "B   ·   " + str(TrialView.strings().get("Academy trials","Academy trials"))
