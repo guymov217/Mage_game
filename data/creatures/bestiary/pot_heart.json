@@ -1,0 +1,2260 @@
+{
+ "_about": "Heart of the Pot, chapter 2 boss: the detailed design (docs/bestiary/pot_heart.md). Every number is {value, doc, impl?}. Units: m, s, kg, N s, rad; colours sRGB hex.",
+ "id": "pot_heart",
+ "name_en": "Heart of the Pot",
+ "doc": "הבסטיארי הקסום: לב העציץ",
+ "md": "docs/bestiary/pot_heart.md",
+ "base": "data/creatures/encounters.json#pot_heart",
+ "chapter": {
+  "value": 2,
+  "doc": "הבסטיארי הקסום: לב העציץ: התכנון המפורט (docs/bestiary/pot_heart.md section 7)"
+ },
+ "look": {
+  "origin": "the greenhouse's oldest tree, planted in the academy's first teaching pot and fed for a century on the growth tonics students spilled into its soil; its sap pooled into a heart that the tree hung in a glass bell jar, and its roots learned to run under every floor tile of the greenhouse",
+  "original": "not a dryad, ent or any tree-spirit of legend: a potted greenhouse specimen with a bark face that grew where a teaching label was nailed, and a heart that is a lump of sap, not an organ",
+  "silhouette": "a gnarled leaning trunk with a bark mask and amber eyes, a domed canopy of leaf clumps with pink blossoms, a long bough reaching right that holds a brass chain and a hanging glass bell jar with a glowing garnet sap heart, and six thick roots fanning across the floor",
+  "size_m": {
+   "value": [
+    6.525,
+    6.75,
+    4.65
+   ],
+   "doc": "הבסטיארי הקסום: לב העציץ: התכנון המפורט (docs/bestiary/pot_heart.md section 1): the model's bounds (art/creatures/catalog.json)"
+  },
+  "voxel_m": {
+   "value": 0.075,
+   "doc": "הבסטיארי הקסום: לב העציץ: התכנון המפורט (docs/bestiary/pot_heart.md section 1): art/creatures/catalog.json"
+  },
+  "read_12m_px": {
+   "value": 328,
+   "doc": "הבסטיארי הקסום: לב העציץ: התכנון המפורט (docs/bestiary/pot_heart.md section 1): 6.75 m tall x 48.6 px per m at 12 m (900p)",
+   "impl": true
+  },
+  "jar_12m_px": {
+   "value": 68,
+   "doc": "הבסטיארי הקסום: לב העציץ: התכנון המפורט (docs/bestiary/pot_heart.md section 1): the jar is 1.4 m tall: the target is 68 px at 12 m",
+   "impl": true
+  },
+  "accent_share": {
+   "value": 0.11,
+   "doc": "הבסטיארי הקסום: לב העציץ: התכנון המפורט (docs/bestiary/pot_heart.md section 1): blossoms, the heart's glow, the sap veins in the glass and the amber eyes",
+   "impl": true
+  },
+  "reserved_min_de76": {
+   "value": 10.0,
+   "doc": "הבסטיארי הקסום: לב העציץ: התכנון המפורט (docs/bestiary/pot_heart.md section 1)",
+   "impl": true
+  },
+  "palette": {
+   "bark_dark": "#352139",
+   "bark": "#502930",
+   "bark_warm": "#723b2b",
+   "bark_light": "#8a5236",
+   "sapwood": "#a7845a",
+   "moss_dark": "#243f38",
+   "moss": "#285741",
+   "leaf": "#437340",
+   "leaf_light": "#6e9737",
+   "leaf_tip": "#9fb837",
+   "blossom": "#e8b8c8",
+   "blossom_eye": "#fcbc32",
+   "glass": "#5aa4ab",
+   "glass_dark": "#44798b",
+   "glass_hi": "#9ce7e7",
+   "glass_rim": "#b3e1e7",
+   "sap": "#c88d3a",
+   "sap_glow": "#ffe8a8",
+   "heart_dark": "#7a0f30",
+   "heart": "#a8123c",
+   "heart_glow": "#e0306a",
+   "chain": "#b08858",
+   "eyes": "#ff9415",
+   "mask_line": "#2a1930"
+  },
+  "palette_note": "changed from the chapter1 model: blossoms #fdeed4 (3.1 from the Ward) -> #e8b8c8 pink; heart #d9133e / #ef1433 (9.4 / 10.7 from blood) -> garnet #a8123c / #e0306a; bark #965735 and #b5723e (8.3 from beasts, 8.5 from animation) -> #8a5236 and sapwood #a7845a; gold #9c4a27 (3.4 from beasts) and #f5bb4f (10.2 from alchemy) -> one brass chain #b08858",
+  "magic_palette": {
+   "school_scorch": "a lifted or burnt root glows in the colour of the school that tore it (levitation, telekinesis, air, fire) for the thirst window: the player sees what opened the glass"
+  }
+ },
+ "body": {
+  "mass_kg": {
+   "value": 1800.0,
+   "doc": "הבסטיארי הקסום: לב העציץ: התכנון המפורט (docs/bestiary/pot_heart.md section 2): was 300 (impl) on beasts/chapter1: too light for a 6.75 m tree; the tree is anchored, so mass only sets how its parts sway and how it topples",
+   "impl": true
+  },
+  "parts": [
+   {
+    "id": "root_crown",
+    "mass_kg": {
+     "value": 530.0,
+     "doc": "הבסטיארי הקסום: לב העציץ: התכנון המפורט (docs/bestiary/pot_heart.md section 2)",
+     "impl": true
+    },
+    "joint": "fixed to the floor's bedrock (the anchor); released only when all six arena roots are severed",
+    "matter": "bark over pale root-wood, a dark heartwood core with the sap column rising through it",
+    "sever": "cannot come off; it is where the trunk breaks when the tree topples"
+   },
+   {
+    "id": "trunk",
+    "mass_kg": {
+     "value": 640.0,
+     "doc": "הבסטיארי הקסום: לב העציץ: התכנון המפורט (docs/bestiary/pot_heart.md section 2)",
+     "impl": true
+    },
+    "joint": "two hinges at the root crown: pitch and roll +-0.18 rad, yaw +-0.35 rad (it turns to face), kp 9000 / kd 900",
+    "matter": "bark 1 voxel, sapwood 3 voxels, heartwood to the core, the amber sap column (0.3 m wide) up the middle",
+    "sever": "never severed; splits along the grain only in death; chips and burns at the point of impact"
+   },
+   {
+    "id": "mask",
+    "mass_kg": {
+     "value": 40.0,
+     "doc": "הבסטיארי הקסום: לב העציץ: התכנון המפורט (docs/bestiary/pot_heart.md section 2)",
+     "impl": true
+    },
+    "joint": "fixed to the trunk (its own VoxelPart so it chips and cracks on its own)",
+    "matter": "thick bark plates over heartwood, two amber resin eyes 2 voxels deep",
+    "sever": "the eyes go out when 60% of their resin is lost (the tree is blind on that side: its aim error +12 degrees); the mask cracks off at 50% cells as one bark plate"
+   },
+   {
+    "id": "bough_jar",
+    "mass_kg": {
+     "value": 110.0,
+     "doc": "הבסטיארי הקסום: לב העציץ: התכנון המפורט (docs/bestiary/pot_heart.md section 2)",
+     "impl": true
+    },
+    "joint": "hinge to the trunk: pitch -0.6..+0.4, yaw +-0.3, kp 2400 / kd 240",
+    "matter": "bark over wood with the sap line running inside to the chain",
+    "sever": "breaks in two stages (deep cut or charred to 50%, then off) only after the heart is bare: before that it is a guarded puzzle part (chips, never below 75%)"
+   },
+   {
+    "id": "bough_left",
+    "mass_kg": {
+     "value": 90.0,
+     "doc": "הבסטיארי הקסום: לב העציץ: התכנון המפורט (docs/bestiary/pot_heart.md section 2)",
+     "impl": true
+    },
+    "joint": "hinge to the trunk: yaw -0.7..+0.8 (the sweep), pitch -0.9..+0.6 (the slam), kp 2600 / kd 200",
+    "matter": "bark over wood, thorn studs on the outer edge",
+    "sever": "two stages (blades, a great earth bolt, or fire burning through 2 s): once off, bough_sweep and bough_slam are gone; it falls as a log (a real body, 90 kg, it rolls)"
+   },
+   {
+    "id": "bough_rear",
+    "mass_kg": {
+     "value": 70.0,
+     "doc": "הבסטיארי הקסום: לב העציץ: התכנון המפורט (docs/bestiary/pot_heart.md section 2)",
+     "impl": true
+    },
+    "joint": "hinge to the trunk: pitch +-0.5, kp 1800 / kd 160",
+    "matter": "bark over wood",
+    "sever": "two stages; it carries two canopy clumps that fall with it"
+   },
+   {
+    "id": "canopy_x4",
+    "mass_kg": {
+     "value": 120.0,
+     "doc": "הבסטיארי הקסום: לב העציץ: התכנון המפורט (docs/bestiary/pot_heart.md section 2): four leaf clumps of 30 kg",
+     "impl": true
+    },
+    "joint": "spring hinge to its bough +-0.3 rad, kp 300 (they lag and whip)",
+    "matter": "dense leaf matter to the centre over a twig mesh, blossoms on the outside (never a shell of leaves)",
+    "sever": "cut or burnt away clump by clump (leaves fall as light pieces, capped); each clump lost exposes the heart's hoist 25% more"
+   },
+   {
+    "id": "arena_roots_x6",
+    "mass_kg": {
+     "value": 150.0,
+     "doc": "הבסטיארי הקסום: לב העציץ: התכנון המפורט (docs/bestiary/pot_heart.md section 2): six roots of 25 kg, three segments each",
+     "impl": true
+    },
+    "joint": "a hinge chain (+-0.4 rad per segment) from the root crown; each tip held in the floor by a soil anchor (a breakable fixed joint, 900 N)",
+    "matter": "bark over pale root-wood with a sap thread at the core",
+    "sever": "a root is cut in two stages (blades, fire 2 s, a great earth bolt) and stays cut; a lifted root (see the puzzle) tears its anchor out but stays attached"
+   },
+   {
+    "id": "hanging_chain",
+    "mass_kg": {
+     "value": 6.0,
+     "doc": "הבסטיארי הקסום: לב העציץ: התכנון המפורט (docs/bestiary/pot_heart.md section 2): six brass links of 1 kg",
+     "impl": true
+    },
+    "joint": "pin joints link to link, from the bough tip",
+    "matter": "solid brass links with the sap tube threaded through them",
+    "sever": "one blades or metal hit on a link, or a frozen link struck: the jar falls (see the puzzle: an alternative answer)"
+   },
+   {
+    "id": "glass_pot",
+    "mass_kg": {
+     "value": 32.0,
+     "doc": "הבסטיארי הקסום: לב העציץ: התכנון המפורט (docs/bestiary/pot_heart.md section 2)",
+     "impl": true
+    },
+    "joint": "pin to the last chain link",
+    "matter": "living glass two voxels thick with amber sap veins running inside it; brass rim bands",
+    "sever": "the puzzle part: cracks seal while sap flows; broken by earth, ice, sound or a blunt total during the thirst window (section 5)"
+   },
+   {
+    "id": "heart",
+    "mass_kg": {
+     "value": 12.0,
+     "doc": "הבסטיארי הקסום: לב העציץ: התכנון המפורט (docs/bestiary/pot_heart.md section 2)",
+     "impl": true
+    },
+    "joint": "a sap stalk (hinge +-0.5, kp 60) from the jar's lid",
+    "matter": "a garnet sap heart: hard resin rind, soft garnet sap flesh, a seed stone (the core) at the centre",
+    "sever": "the target: each solving hit takes a crater of sap; it never comes off before death"
+   }
+  ],
+  "anchored": "the root crown is fixed to the floor's bedrock: the tree never slides; it sways, reels and (with all roots cut) topples",
+  "matter": {
+   "inside": "never hollow: bark over sapwood over dark heartwood to the core, an amber sap column up the trunk and along the jar bough, sap threads in every root; leaf clumps are solid leaf matter; the glass is two voxels of living glass with sap veins; the heart is resin rind over garnet sap around a seed stone",
+   "wound": "bark chips fly as real pieces and pale sapwood shows, deeper hits weep amber sap that runs down the bark; fire chars bark black then glows in the cracks; cuts show the grain and the rings",
+   "remains": "the tree stays where it stood as a dead, leafless trunk (a map Breakable of 1800 kg that can still be broken up), boughs and roots that came off lie as logs, the leaves cover the floor, the jar's glass is in shards; the seed stone (the core) drops from the heart; trial: the seed stone flies to the book"
+  },
+  "remains_by_cause": {
+   "heart_pierced": "leaves brown in a wave from the top, blossoms fall, the trunk sags and splits along the grain",
+   "burned": "the canopy burns out, ash falls, the trunk stands charred and smoking",
+   "frozen": "frost climbs from the roots, the tree stands grey-white and cracks into chunks when struck",
+   "toppled": "it lies across the room where it fell, roots in the air"
+  }
+ },
+ "knock": {
+  "tier_dv": {
+   "value": [
+    0.25,
+    0.8,
+    2.0
+   ],
+   "doc": "הבסטיארי הקסום: לב העציץ: התכנון המפורט (docs/bestiary/pot_heart.md section 3): dv of the trunk's top at 6 m: stagger, reel (its knockdown), and the topple threshold when un-anchored",
+   "impl": true
+  },
+  "down_s": {
+   "value": 1.5,
+   "doc": "הבסטיארי הקסום: לב העציץ: התכנון המפורט (docs/bestiary/pot_heart.md section 3): a reel: the trunk is bent back, the mask dazed",
+   "impl": true
+  },
+  "getup_s": {
+   "value": 1.0,
+   "doc": "הבסטיארי הקסום: לב העציץ: התכנון המפורט (docs/bestiary/pot_heart.md section 3): springs upright with two overshoots",
+   "impl": true
+  },
+  "part_share": {
+   "value": 0.35,
+   "doc": "הבסטיארי הקסום: לב העציץ: התכנון המפורט (docs/bestiary/pot_heart.md section 3): the share of a point push that goes into the struck bough or root before the trunk",
+   "impl": true
+  },
+  "note": "anchored, the whole-body dv is small: a great charged earth bolt (386 N s) gives the trunk top 0.43 m/s (a stagger); its reel needs a blast or two great bolts together; the boughs and roots take their own share and flinch hard"
+ },
+ "motion": {
+  "speed_mps": {
+   "value": 0.0,
+   "doc": "הבסטיארי הקסום: לב העציץ: התכנון המפורט (docs/bestiary/pot_heart.md section 3): it never travels"
+  },
+  "turn_rad_s": {
+   "value": 0.6,
+   "doc": "הבסטיארי הקסום: לב העציץ: התכנון המפורט (docs/bestiary/pot_heart.md section 3): the trunk's yaw toward the target (within +-0.35 rad), the mask leading",
+   "impl": true
+  },
+  "root_creep_mps": {
+   "value": 0.3,
+   "doc": "הבסטיארי הקסום: לב העציץ: התכנון המפורט (docs/bestiary/pot_heart.md section 3): a torn root's tip crawls back under the floor to re-seat",
+   "impl": true
+  },
+  "reseat_s": {
+   "value": 8.0,
+   "doc": "הבסטיארי הקסום: לב העציץ: התכנון המפורט (docs/bestiary/pot_heart.md section 3): a torn root re-seats itself (the thirst window ends)",
+   "impl": true
+  }
+ },
+ "anim": {
+  "poses": {
+   "rest": {
+    "value": {
+     "trunk.pitch": 0.0,
+     "trunk.yaw": 0.0,
+     "bough_jar.pitch": 0.0,
+     "bough_left.yaw": 0.0,
+     "bough_left.pitch": 0.0,
+     "bough_rear.pitch": 0.0
+    },
+    "doc": "הבסטיארי הקסום: לב העציץ: התכנון המפורט (docs/bestiary/pot_heart.md section 3): hinge targets, rad",
+    "impl": true
+   },
+   "seed_cock": {
+    "value": {
+     "trunk.pitch": -0.05,
+     "trunk.yaw": 0.1,
+     "bough_jar.pitch": -0.4,
+     "bough_left.yaw": 0.0,
+     "bough_left.pitch": 0.1,
+     "bough_rear.pitch": 0.1
+    },
+    "doc": "הבסטיארי הקסום: לב העציץ: התכנון המפורט (docs/bestiary/pot_heart.md section 3): hinge targets, rad",
+    "impl": true
+   },
+   "seed_throw": {
+    "value": {
+     "trunk.pitch": 0.06,
+     "trunk.yaw": -0.05,
+     "bough_jar.pitch": 0.35,
+     "bough_left.yaw": 0.0,
+     "bough_left.pitch": 0.0,
+     "bough_rear.pitch": -0.1
+    },
+    "doc": "הבסטיארי הקסום: לב העציץ: התכנון המפורט (docs/bestiary/pot_heart.md section 3): hinge targets, rad",
+    "impl": true
+   },
+   "sweep_cock": {
+    "value": {
+     "trunk.pitch": 0.0,
+     "trunk.yaw": -0.3,
+     "bough_jar.pitch": 0.1,
+     "bough_left.yaw": -0.6,
+     "bough_left.pitch": 0.1,
+     "bough_rear.pitch": 0.0
+    },
+    "doc": "הבסטיארי הקסום: לב העציץ: התכנון המפורט (docs/bestiary/pot_heart.md section 3): hinge targets, rad",
+    "impl": true
+   },
+   "sweep_end": {
+    "value": {
+     "trunk.pitch": 0.02,
+     "trunk.yaw": 0.3,
+     "bough_jar.pitch": -0.1,
+     "bough_left.yaw": 0.75,
+     "bough_left.pitch": 0.15,
+     "bough_rear.pitch": 0.0
+    },
+    "doc": "הבסטיארי הקסום: לב העציץ: התכנון המפורט (docs/bestiary/pot_heart.md section 3): hinge targets, rad",
+    "impl": true
+   },
+   "slam_raise": {
+    "value": {
+     "trunk.pitch": -0.1,
+     "trunk.yaw": 0.0,
+     "bough_jar.pitch": -0.2,
+     "bough_left.yaw": 0.1,
+     "bough_left.pitch": -0.9,
+     "bough_rear.pitch": 0.2
+    },
+    "doc": "הבסטיארי הקסום: לב העציץ: התכנון המפורט (docs/bestiary/pot_heart.md section 3): hinge targets, rad",
+    "impl": true
+   },
+   "slam_end": {
+    "value": {
+     "trunk.pitch": 0.12,
+     "trunk.yaw": 0.0,
+     "bough_jar.pitch": 0.1,
+     "bough_left.yaw": 0.1,
+     "bough_left.pitch": 0.55,
+     "bough_rear.pitch": -0.1
+    },
+    "doc": "הבסטיארי הקסום: לב העציץ: התכנון המפורט (docs/bestiary/pot_heart.md section 3): hinge targets, rad",
+    "impl": true
+   },
+   "hoist": {
+    "value": {
+     "trunk.pitch": -0.04,
+     "trunk.yaw": 0.0,
+     "bough_jar.pitch": -0.55,
+     "bough_left.yaw": 0.0,
+     "bough_left.pitch": -0.2,
+     "bough_rear.pitch": 0.0
+    },
+    "doc": "הבסטיארי הקסום: לב העציץ: התכנון המפורט (docs/bestiary/pot_heart.md section 3): hinge targets, rad",
+    "impl": true
+   },
+   "reel": {
+    "value": {
+     "trunk.pitch": -0.18,
+     "trunk.yaw": 0.0,
+     "bough_jar.pitch": 0.3,
+     "bough_left.yaw": 0.2,
+     "bough_left.pitch": 0.4,
+     "bough_rear.pitch": 0.4
+    },
+    "doc": "הבסטיארי הקסום: לב העציץ: התכנון המפורט (docs/bestiary/pot_heart.md section 3): hinge targets, rad",
+    "impl": true
+   }
+  },
+  "states": {
+   "idle": {
+    "dur_s": {
+     "value": [
+      3.0,
+      6.0
+     ],
+     "doc": "הבסטיארי הקסום: לב העציץ: התכנון המפורט (docs/bestiary/pot_heart.md section 3)",
+     "impl": true
+    },
+    "driver": "keyed rest + procedural sway (0.12 Hz, 0.015 rad trunk, 0.08 rad canopy springs) + seeded wind gusts",
+    "keys": {
+     "value": [
+      [
+       0.0,
+       "rest"
+      ],
+      [
+       2.0,
+       "rest (trunk yaw drifts +-0.05 toward the nearest wizard)"
+      ]
+     ],
+     "doc": "הבסטיארי הקסום: לב העציץ: התכנון המפורט (docs/bestiary/pot_heart.md section 3): [time s, pose]",
+     "impl": true
+    },
+    "secondary": "the mask blinks its amber eyes every 3-7 s (seeded), leaves shiver, a blossom falls every few seconds; the heart beats (glow 0.7 -> 1.0, 1.4 s period) and the sap veins in the glass pulse with it; variation: 1 in 3 idles the canopy shakes off petals; 1 in 4 a root shifts under the floor (tiles click)"
+   },
+   "root_creep": {
+    "dur_s": {
+     "value": "while re-seating",
+     "doc": "הבסטיארי הקסום: לב העציץ: התכנון המפורט (docs/bestiary/pot_heart.md section 3)",
+     "impl": true
+    },
+    "driver": "procedural: the torn root's chain is drawn back under the floor at 0.3 m/s; the floor tiles over it lift 2 cm and settle",
+    "keys": {
+     "value": [
+      [
+       0.0,
+       "rest"
+      ]
+     ],
+     "doc": "הבסטיארי הקסום: לב העציץ: התכנון המפורט (docs/bestiary/pot_heart.md section 3): [time s, pose]",
+     "impl": true
+    },
+    "secondary": "tiles click; the root's bark scrapes; it is its only locomotion (the tree never travels)"
+   },
+   "turn": {
+    "dur_s": {
+     "value": 0.6,
+     "doc": "הבסטיארי הקסום: לב העציץ: התכנון המפורט (docs/bestiary/pot_heart.md section 3)",
+     "impl": true
+    },
+    "driver": "PD yaw of the trunk to the target (0.6 rad/s, +-0.35), mask leading by 0.1 s, canopy lagging on springs",
+    "keys": {
+     "value": [
+      [
+       0.0,
+       "rest"
+      ],
+      [
+       0.6,
+       "rest (yawed)"
+      ]
+     ],
+     "doc": "הבסטיארי הקסום: לב העציץ: התכנון המפורט (docs/bestiary/pot_heart.md section 3): [time s, pose]",
+     "impl": true
+    },
+    "secondary": "creak of the trunk; leaves whip on the side that turns away"
+   },
+   "intro": {
+    "dur_s": {
+     "value": 3.2,
+     "doc": "הבסטיארי הקסום: לב העציץ: התכנון המפורט (docs/bestiary/pot_heart.md section 3)",
+     "impl": true
+    },
+    "driver": "keyed: the tree wakes when the room's trial starts or a wizard comes within 14 m",
+    "keys": {
+     "value": [
+      [
+       0.0,
+       "rest"
+      ],
+      [
+       1.0,
+       "hoist"
+      ],
+      [
+       2.2,
+       "sweep_cock"
+      ],
+      [
+       3.2,
+       "rest"
+      ]
+     ],
+     "doc": "הבסטיארי הקסום: לב העציץ: התכנון המפורט (docs/bestiary/pot_heart.md section 3): [time s, pose]",
+     "impl": true
+    },
+    "secondary": "0-1 s: the amber eyes open in the bark mask, sap floods into the glass veins (they light bottom to top); 1-2.2 s: the roots heave under the floor in a ring (tiles lift and crack), the jar bough lifts the jar; 2.2-3.2 s: the canopy shakes and throws a burst of blossoms (a petal cloud) - the fight starts"
+   },
+   "alert": {
+    "dur_s": {
+     "value": 0.5,
+     "doc": "הבסטיארי הקסום: לב העציץ: התכנון המפורט (docs/bestiary/pot_heart.md section 3)",
+     "impl": true
+    },
+    "driver": "keyed: the mask turns to a new threat (a wizard who lifts a root or draws at the jar)",
+    "keys": {
+     "value": [
+      [
+       0.0,
+       "rest"
+      ],
+      [
+       0.5,
+       "rest (yawed to the threat)"
+      ]
+     ],
+     "doc": "הבסטיארי הקסום: לב העציץ: התכנון המפורט (docs/bestiary/pot_heart.md section 3): [time s, pose]",
+     "impl": true
+    },
+    "secondary": "eyes flare; a low creak"
+   },
+   "seed_windup": {
+    "dur_s": {
+     "value": 0.9,
+     "doc": "הבסטיארי הקסום: לב העציץ: התכנון המפורט (docs/bestiary/pot_heart.md section 3)",
+     "impl": true
+    },
+    "driver": "keyed seed_cock; a seed pod swells at the bough tip",
+    "keys": {
+     "value": [
+      [
+       0.0,
+       "rest"
+      ],
+      [
+       0.55,
+       "seed_cock"
+      ],
+      [
+       0.9,
+       "seed_cock"
+      ]
+     ],
+     "doc": "הבסטיארי הקסום: לב העציץ: התכנון המפורט (docs/bestiary/pot_heart.md section 3): [time s, pose]",
+     "impl": true
+    },
+    "secondary": "the pod glows amber from 0.3 to 1.0; the landing spot shows a growing seed shadow and a ring of lifting soil from 0.4 s"
+   },
+   "seed_throw": {
+    "dur_s": {
+     "value": 0.25,
+     "doc": "הבסטיארי הקסום: לב העציץ: התכנון המפורט (docs/bestiary/pot_heart.md section 3)",
+     "impl": true
+    },
+    "driver": "physics: the bough's PD target jumps to seed_throw; the pod is released at the top of the arc as a real body (1.2 kg)",
+    "keys": {
+     "value": [
+      [
+       0.0,
+       "seed_cock"
+      ],
+      [
+       0.25,
+       "seed_throw"
+      ]
+     ],
+     "doc": "הבסטיארי הקסום: לב העציץ: התכנון המפורט (docs/bestiary/pot_heart.md section 3): [time s, pose]",
+     "impl": true
+    },
+    "secondary": "leaves whip forward; creak"
+   },
+   "screen_grow": {
+    "dur_s": {
+     "value": 0.8,
+     "doc": "הבסטיארי הקסום: לב העציץ: התכנון המפורט (docs/bestiary/pot_heart.md section 3)",
+     "impl": true
+    },
+    "driver": "the seed's voxels grow (a scripted voxel growth, collision live as it grows) into a 2.4 x 1.82 x 0.16 m wooden screen",
+    "keys": {
+     "value": [
+      [
+       0.0,
+       "seed"
+      ],
+      [
+       0.8,
+       "screen"
+      ]
+     ],
+     "doc": "הבסטיארי הקסום: לב העציץ: התכנון המפורט (docs/bestiary/pot_heart.md section 3): [time s, pose]",
+     "impl": true
+    },
+    "secondary": "the screen pushes loose things aside as it grows (real impulses); green shoots at its foot"
+   },
+   "sweep_windup": {
+    "dur_s": {
+     "value": 0.7,
+     "doc": "הבסטיארי הקסום: לב העציץ: התכנון המפורט (docs/bestiary/pot_heart.md section 3)",
+     "impl": true
+    },
+    "driver": "keyed sweep_cock",
+    "keys": {
+     "value": [
+      [
+       0.0,
+       "rest"
+      ],
+      [
+       0.7,
+       "sweep_cock"
+      ]
+     ],
+     "doc": "הבסטיארי הקסום: לב העציץ: התכנון המפורט (docs/bestiary/pot_heart.md section 3): [time s, pose]",
+     "impl": true
+    },
+    "secondary": "bark creaks, leaves rustle along the bough, the mask turns toward the target, thorn studs glint"
+   },
+   "sweep": {
+    "dur_s": {
+     "value": 0.35,
+     "doc": "הבסטיארי הקסום: לב העציץ: התכנון המפורט (docs/bestiary/pot_heart.md section 3)",
+     "impl": true
+    },
+    "driver": "physics: the bough's yaw target jumps to sweep_end; its collider hits what it meets",
+    "keys": {
+     "value": [
+      [
+       0.0,
+       "sweep_cock"
+      ],
+      [
+       0.35,
+       "sweep_end"
+      ]
+     ],
+     "doc": "הבסטיארי הקסום: לב העציץ: התכנון המפורט (docs/bestiary/pot_heart.md section 3): [time s, pose]",
+     "impl": true
+    },
+    "secondary": "leaves trail; on contact the bough flexes back 0.1 rad"
+   },
+   "thorn_windup": {
+    "dur_s": {
+     "value": 0.6,
+     "doc": "הבסטיארי הקסום: לב העציץ: התכנון המפורט (docs/bestiary/pot_heart.md section 3)",
+     "impl": true
+    },
+    "driver": "keyed: the trunk's thorn cluster stands up facing the target (voxel bristle), trunk leans back 0.04",
+    "keys": {
+     "value": [
+      [
+       0.0,
+       "rest"
+      ],
+      [
+       0.6,
+       "rest (leaned)"
+      ]
+     ],
+     "doc": "הבסטיארי הקסום: לב העציץ: התכנון המפורט (docs/bestiary/pot_heart.md section 3): [time s, pose]",
+     "impl": true
+    },
+    "secondary": "the thorn tips glow amber, a dry crackle"
+   },
+   "snare_windup": {
+    "dur_s": {
+     "value": 0.75,
+     "doc": "הבסטיארי הקסום: לב העציץ: התכנון המפורט (docs/bestiary/pot_heart.md section 3)",
+     "impl": true
+    },
+    "driver": "procedural: a ridge runs along the chosen arena root toward the target's foot (2.5 m/s), lifting and cracking tiles",
+    "keys": {
+     "value": [
+      [
+       0.0,
+       "rest"
+      ]
+     ],
+     "doc": "הבסטיארי הקסום: לב העציץ: התכנון המפורט (docs/bestiary/pot_heart.md section 3): [time s, pose]",
+     "impl": true
+    },
+    "secondary": "the mask looks down; soil spits from the cracks"
+   },
+   "sap_windup": {
+    "dur_s": {
+     "value": 0.5,
+     "doc": "הבסטיארי הקסום: לב העציץ: התכנון המפורט (docs/bestiary/pot_heart.md section 3)",
+     "impl": true
+    },
+    "driver": "keyed: the mask's mouth bulges amber, the trunk leans back 0.06",
+    "keys": {
+     "value": [
+      [
+       0.0,
+       "rest"
+      ],
+      [
+       0.5,
+       "seed_cock"
+      ]
+     ],
+     "doc": "הבסטיארי הקסום: לב העציץ: התכנון המפורט (docs/bestiary/pot_heart.md section 3): [time s, pose]",
+     "impl": true
+    },
+    "secondary": "sap gurgle"
+   },
+   "root_stab_windup": {
+    "dur_s": {
+     "value": 0.6,
+     "doc": "הבסטיארי הקסום: לב העציץ: התכנון המפורט (docs/bestiary/pot_heart.md section 3)",
+     "impl": true
+    },
+    "driver": "keyed: a torn root rears up 1.2 m (its chain curls), tip glowing; the target spot's tiles crack in a 0.8 m circle",
+    "keys": {
+     "value": [
+      [
+       0.0,
+       "rest"
+      ],
+      [
+       0.6,
+       "rest (root reared)"
+      ]
+     ],
+     "doc": "הבסטיארי הקסום: לב העציץ: התכנון המפורט (docs/bestiary/pot_heart.md section 3): [time s, pose]",
+     "impl": true
+    },
+    "secondary": "dust and soil fall from the root"
+   },
+   "heave_windup": {
+    "dur_s": {
+     "value": 0.8,
+     "doc": "הבסטיארי הקסום: לב העציץ: התכנון המפורט (docs/bestiary/pot_heart.md section 3)",
+     "impl": true
+    },
+    "driver": "procedural: a fast ridge runs from the trunk to the target (8 m/s) and the line of tiles lifts",
+    "keys": {
+     "value": [
+      [
+       0.0,
+       "rest"
+      ],
+      [
+       0.8,
+       "seed_cock"
+      ]
+     ],
+     "doc": "הבסטיארי הקסום: לב העציץ: התכנון המפורט (docs/bestiary/pot_heart.md section 3): [time s, pose]",
+     "impl": true
+    },
+    "secondary": "the whole tree leans toward the line; roots groan"
+   },
+   "slam_windup": {
+    "dur_s": {
+     "value": 1.0,
+     "doc": "הבסטיארי הקסום: לב העציץ: התכנון המפורט (docs/bestiary/pot_heart.md section 3)",
+     "impl": true
+    },
+    "driver": "keyed slam_raise; the bough's shadow lands on the floor at the slam spot and darkens",
+    "keys": {
+     "value": [
+      [
+       0.0,
+       "rest"
+      ],
+      [
+       1.0,
+       "slam_raise"
+      ]
+     ],
+     "doc": "הבסטיארי הקסום: לב העציץ: התכנון המפורט (docs/bestiary/pot_heart.md section 3): [time s, pose]",
+     "impl": true
+    },
+    "secondary": "leaves shed from the raised bough; the trunk creaks back"
+   },
+   "slam": {
+    "dur_s": {
+     "value": 0.3,
+     "doc": "הבסטיארי הקסום: לב העציץ: התכנון המפורט (docs/bestiary/pot_heart.md section 3)",
+     "impl": true
+    },
+    "driver": "physics: the bough's pitch target jumps to slam_end; it strikes the floor",
+    "keys": {
+     "value": [
+      [
+       0.0,
+       "slam_raise"
+      ],
+      [
+       0.3,
+       "slam_end"
+      ]
+     ],
+     "doc": "הבסטיארי הקסום: לב העציץ: התכנון המפורט (docs/bestiary/pot_heart.md section 3): [time s, pose]",
+     "impl": true
+    },
+    "secondary": "the floor cracks; the bough is stuck 1.5 s (recover)"
+   },
+   "recover": {
+    "dur_s": {
+     "value": 0.6,
+     "doc": "הבסטיארי הקסום: לב העציץ: התכנון המפורט (docs/bestiary/pot_heart.md section 3)",
+     "impl": true
+    },
+    "driver": "keyed back to rest",
+    "keys": {
+     "value": [
+      [
+       0.0,
+       "any"
+      ],
+      [
+       0.6,
+       "rest"
+      ]
+     ],
+     "doc": "הבסטיארי הקסום: לב העציץ: התכנון המפורט (docs/bestiary/pot_heart.md section 3): [time s, pose]",
+     "impl": true
+    },
+    "secondary": "boughs settle with an overshoot"
+   },
+   "hurt": {
+    "dur_s": {
+     "value": [
+      0.15,
+      0.4
+     ],
+     "doc": "הבסטיארי הקסום: לב העציץ: התכנון המפורט (docs/bestiary/pot_heart.md section 3)",
+     "impl": true
+    },
+    "driver": "physics impulse at the point + additive flinch of the struck part (0.25 rad per m/s of its dv) away from the hit",
+    "keys": {
+     "value": [],
+     "doc": "הבסטיארי הקסום: לב העציץ: התכנון המפורט (docs/bestiary/pot_heart.md section 3): [time s, pose]",
+     "impl": true
+    },
+    "secondary": "by strength: bark chips (rock), sap weeps (stagger), a bough bends back and leaves shower (bigger); by direction: the struck side's leaves whip away; the mask grimaces (bark lines tighten) on hits near it"
+   },
+   "stagger": {
+    "dur_s": {
+     "value": 0.6,
+     "doc": "הבסטיארי הקסום: לב העציץ: התכנון המפורט (docs/bestiary/pot_heart.md section 3)",
+     "impl": true
+    },
+    "driver": "physics: the trunk sways from the push with 2 overshoots (kp x0.5 for 0.4 s)",
+    "keys": {
+     "value": [],
+     "doc": "הבסטיארי הקסום: לב העציץ: התכנון המפורט (docs/bestiary/pot_heart.md section 3): [time s, pose]",
+     "impl": true
+    },
+    "secondary": "the telegraph in progress is lost; leaves shower"
+   },
+   "knockdown": {
+    "dur_s": {
+     "value": 1.5,
+     "doc": "הבסטיארי הקסום: לב העציץ: התכנון המפורט (docs/bestiary/pot_heart.md section 3)",
+     "impl": true
+    },
+    "driver": "physics: the reel - the trunk is bent back by the push to -0.18 rad (kp x0.2), boughs whip, the mask dazed (eyes dim)",
+    "keys": {
+     "value": [
+      [
+       0.0,
+       "reel"
+      ]
+     ],
+     "doc": "הבסטיארי הקסום: לב העציץ: התכנון המפורט (docs/bestiary/pot_heart.md section 3): [time s, pose]",
+     "impl": true
+    },
+    "secondary": "its knockdown is a reel: anchored, it cannot fall; un-anchored (all roots cut) it is a real topple (death)"
+   },
+   "getup": {
+    "dur_s": {
+     "value": 1.0,
+     "doc": "הבסטיארי הקסום: לב העציץ: התכנון המפורט (docs/bestiary/pot_heart.md section 3)",
+     "impl": true
+    },
+    "driver": "PD back to rest with two overshoots",
+    "keys": {
+     "value": [
+      [
+       0.0,
+       "reel"
+      ],
+      [
+       1.0,
+       "rest"
+      ]
+     ],
+     "doc": "הבסטיארי הקסום: לב העציץ: התכנון המפורט (docs/bestiary/pot_heart.md section 3): [time s, pose]",
+     "impl": true
+    },
+    "secondary": "eyes relight, leaves settle"
+   },
+   "thirst": {
+    "dur_s": {
+     "value": 8.0,
+     "doc": "הבסטיארי הקסום: לב העציץ: התכנון המפורט (docs/bestiary/pot_heart.md section 3)",
+     "impl": true
+    },
+    "driver": "special: a root is torn (lifted out); the sap stops",
+    "keys": {
+     "value": [
+      [
+       0.0,
+       "reel"
+      ],
+      [
+       1.0,
+       "rest"
+      ]
+     ],
+     "doc": "הבסטיארי הקסום: לב העציץ: התכנון המפורט (docs/bestiary/pot_heart.md section 3): [time s, pose]",
+     "impl": true
+    },
+    "secondary": "the sap veins in the glass go grey from the top down in 0.4 s, the heart's glow drops to 0.5, the tree thrashes its boughs once (a shriek of wood), leaves fall; the torn root writhes on the floor and its tip glows in the colour of the school that tore it"
+   },
+   "phase_change": {
+    "dur_s": {
+     "value": 1.6,
+     "doc": "הבסטיארי הקסום: לב העציץ: התכנון המפורט (docs/bestiary/pot_heart.md section 3)",
+     "impl": true
+    },
+    "driver": "keyed: glass_break (P2 to P3): the jar shatters; the heart drops 0.3 m on its stalk; the bough hoists the bare heart into the canopy edge",
+    "keys": {
+     "value": [
+      [
+       0.0,
+       "reel"
+      ],
+      [
+       0.6,
+       "hoist"
+      ],
+      [
+       1.6,
+       "rest"
+      ]
+     ],
+     "doc": "הבסטיארי הקסום: לב העציץ: התכנון המפורט (docs/bestiary/pot_heart.md section 3): [time s, pose]",
+     "impl": true
+    },
+    "secondary": "glass shards fall as real pieces; sap spills; the canopy bristles"
+   },
+   "heart_hit": {
+    "dur_s": {
+     "value": 1.2,
+     "doc": "הבסטיארי הקסום: לב העציץ: התכנון המפורט (docs/bestiary/pot_heart.md section 3)",
+     "impl": true
+    },
+    "driver": "physics + keyed: a solving hit on the heart: the whole tree convulses (reel) and the glass starts regrowing from the rim",
+    "keys": {
+     "value": [
+      [
+       0.0,
+       "reel"
+      ],
+      [
+       1.2,
+       "rest"
+      ]
+     ],
+     "doc": "הבסטיארי הקסום: לב העציץ: התכנון המפורט (docs/bestiary/pot_heart.md section 3): [time s, pose]",
+     "impl": true
+    },
+    "secondary": "sap sprays from the heart; every leaf shivers; a deep wooden groan"
+   },
+   "death": {
+    "dur_s": {
+     "value": 2.5,
+     "doc": "הבסטיארי הקסום: לב העציץ: התכנון המפורט (docs/bestiary/pot_heart.md section 3)",
+     "impl": true
+    },
+    "driver": "physics: the trunk's motors go limp (kp 0); by cause",
+    "keys": {
+     "value": [],
+     "doc": "הבסטיארי הקסום: לב העציץ: התכנון המפורט (docs/bestiary/pot_heart.md section 3): [time s, pose]",
+     "impl": true
+    },
+    "secondary": "by cause: heart pierced (the leaves brown in a wave from the top, blossoms fall, the trunk sags and splits along the grain, the seed stone drops), burned (the canopy burns out, ash falls, the trunk stands charred), frozen (frost climbs from the roots, it stands grey-white and cracks into chunks when struck), toppled (all roots cut: it falls by its lean, the jar smashes)"
+   }
+  }
+ },
+ "attacks": {
+  "seed_lob": {
+   "telegraph_s": {
+    "value": 0.9,
+    "doc": "הבסטיארי הקסום: לב העציץ: התכנון המפורט (docs/bestiary/pot_heart.md section 4)",
+    "impl": true
+   },
+   "read": "the jar bough draws back, a seed pod swells glowing amber at its tip; from 0.4 s a seed shadow and a ring of lifting soil mark where it will land",
+   "range_m": {
+    "value": [
+     4.0,
+     13.0
+    ],
+    "doc": "הבסטיארי הקסום: לב העציץ: התכנון המפורט (docs/bestiary/pot_heart.md section 4)",
+    "impl": true
+   },
+   "area": "an arc; it lands on the line between the target and the jar (1.6 m to the side of the target, never closer than 1.8 m), then grows a screen",
+   "active_s": {
+    "value": 0.25,
+    "doc": "הבסטיארי הקסום: לב העציץ: התכנון המפורט (docs/bestiary/pot_heart.md section 4)",
+    "impl": true
+   },
+   "recover_s": {
+    "value": 0.6,
+    "doc": "הבסטיארי הקסום: לב העציץ: התכנון המפורט (docs/bestiary/pot_heart.md section 4)",
+    "impl": true
+   },
+   "damage": {
+    "text": "the seed is solid: a 1.2 kg nut at 9 m/s, blunt J 10.8 if it lands on someone; the screen that grows is cover for both sides",
+    "kind": "blunt",
+    "J": {
+     "value": 10.8,
+     "doc": "הבסטיארי הקסום: לב העציץ: התכנון המפורט (docs/bestiary/pot_heart.md section 4): N s at normal",
+     "impl": true
+    }
+   },
+   "push": {
+    "kind": "point",
+    "J_Ns": {
+     "value": 10.8,
+     "doc": "הבסטיארי הקסום: לב העציץ: התכנון המפורט (docs/bestiary/pot_heart.md section 4)",
+     "impl": true
+    }
+   },
+   "counters": [
+    "hit the seed in flight (any Bolt pops it: no screen)",
+    "burn or break the screen (fire, earth)",
+    "move to a new line"
+   ],
+   "cooldown_s": {
+    "value": 4.8,
+    "doc": "הבסטיארי הקסום: לב העציץ: התכנון המפורט (docs/bestiary/pot_heart.md section 4)",
+    "impl": true
+   },
+   "draw": "its point is the line of fire: the screen grows across the line from you to the jar, so a spell drawn and aimed at the jar must be re-aimed",
+   "phases": [
+    "rooted",
+    "thirst",
+    "bare_heart"
+   ],
+   "screen_size_m": {
+    "value": [
+     2.4,
+     1.82,
+     0.16
+    ],
+    "doc": "הבסטיארי הקסום: לב העציץ: התכנון המפורט (docs/bestiary/pot_heart.md section 4)",
+    "same_as": "data/creatures/boss_ai.json#screen_size_m"
+   },
+   "max_screens": {
+    "value": [
+     3,
+     3,
+     3,
+     5
+    ],
+    "doc": "הבסטיארי הקסום: לב העציץ: התכנון המפורט (docs/bestiary/pot_heart.md section 4): trials, easy, normal, hard (5 also when enraged)",
+    "impl": true
+   },
+   "seed_clear_m": {
+    "value": 1.8,
+    "doc": "הבסטיארי הקסום: לב העציץ: התכנון המפורט (docs/bestiary/pot_heart.md section 4): no screen grows closer than this to a wizard",
+    "impl": true
+   },
+   "push_tier": "rock (J 11 N s point: dv 0.36 m/s)"
+  },
+  "root_snare": {
+   "telegraph_s": {
+    "value": 0.75,
+    "doc": "הבסטיארי הקסום: לב העציץ: התכנון המפורט (docs/bestiary/pot_heart.md section 4)",
+    "impl": true
+   },
+   "read": "a ridge runs along an arena root toward the target's foot, lifting and cracking floor tiles, soil spitting from the cracks",
+   "range_m": {
+    "value": [
+     0.0,
+     9.0
+    ],
+    "doc": "הבסטיארי הקסום: לב העציץ: התכנון המפורט (docs/bestiary/pot_heart.md section 4)",
+    "impl": true
+   },
+   "area": "the nearer shin; the ridge's path is visible the whole 0.75 s",
+   "active_s": {
+    "value": 0.2,
+    "doc": "הבסטיארי הקסום: לב העציץ: התכנון המפורט (docs/bestiary/pot_heart.md section 4)",
+    "impl": true
+   },
+   "recover_s": {
+    "value": 0.5,
+    "doc": "הבסטיארי הקסום: לב העציץ: התכנון המפורט (docs/bestiary/pot_heart.md section 4)",
+    "impl": true
+   },
+   "damage": {
+    "text": "a shoot wraps the shin (blunt J 6), then drags the wizard toward the trunk 2 s at 4 m/s2 (a real force on the shin)",
+    "kind": "blunt",
+    "J": {
+     "value": 6.0,
+     "doc": "הבסטיארי הקסום: לב העציץ: התכנון המפורט (docs/bestiary/pot_heart.md section 4): N s at normal",
+     "impl": true
+    }
+   },
+   "push": {
+    "kind": "point",
+    "J_Ns": {
+     "value": 20.0,
+     "doc": "הבסטיארי הקסום: לב העציץ: התכנון המפורט (docs/bestiary/pot_heart.md section 4): the grab's jerk on the shin",
+     "impl": true
+    }
+   },
+   "counters": [
+    "step 0.9 m sideways during the ridge",
+    "jump",
+    "a Wall across the ridge stops it",
+    "cut the shoot (any Bolt, it is 4 kg of wood)",
+    "levitation frees"
+   ],
+   "cooldown_s": {
+    "value": 6.0,
+    "doc": "הבסטיארי הקסום: לב העציץ: התכנון המפורט (docs/bestiary/pot_heart.md section 4)",
+    "impl": true
+   },
+   "draw": "the drag shakes the wand line (tremor 0.02 screen) but never cancels it; a wizard dragged to 2 m of the trunk meets the bough sweep",
+   "phases": [
+    "rooted",
+    "thirst",
+    "bare_heart"
+   ],
+   "drag_mps2": {
+    "value": 4.0,
+    "doc": "הבסטיארי הקסום: לב העציץ: התכנון המפורט (docs/bestiary/pot_heart.md section 4)",
+    "impl": true
+   },
+   "drag_s": {
+    "value": 2.0,
+    "doc": "הבסטיארי הקסום: לב העציץ: התכנון המפורט (docs/bestiary/pot_heart.md section 4)",
+    "impl": true
+   },
+   "dodge_m": {
+    "value": 0.9,
+    "doc": "הבסטיארי הקסום: לב העציץ: התכנון המפורט (docs/bestiary/pot_heart.md section 4)",
+    "impl": true
+   },
+   "push_tier": "rock (J 20 N s point: dv 0.67 m/s)"
+  },
+  "bough_sweep": {
+   "telegraph_s": {
+    "value": 0.7,
+    "doc": "הבסטיארי הקסום: לב העציץ: התכנון המפורט (docs/bestiary/pot_heart.md section 4)",
+    "impl": true
+   },
+   "read": "the left bough cocks back with a creak, leaves rustle along it, the mask turns to the target and the thorn studs glint",
+   "range_m": {
+    "value": [
+     0.0,
+     4.0
+    ],
+    "doc": "הבסטיארי הקסום: לב העציץ: התכנון המפורט (docs/bestiary/pot_heart.md section 4)",
+    "impl": true
+   },
+   "area": "a 140 degree arc round the trunk at 1.0-1.6 m height (the bough's collider)",
+   "active_s": {
+    "value": 0.35,
+    "doc": "הבסטיארי הקסום: לב העציץ: התכנון המפורט (docs/bestiary/pot_heart.md section 4)",
+    "impl": true
+   },
+   "recover_s": {
+    "value": 0.6,
+    "doc": "הבסטיארי הקסום: לב העציץ: התכנון המפורט (docs/bestiary/pot_heart.md section 4)",
+    "impl": true
+   },
+   "damage": {
+    "text": "body contact: the bough (effective 40 kg at 2.2 m/s) hits blunt J 88 where it meets, thorn studs stab J 3",
+    "kind": "blunt+stab",
+    "J": {
+     "value": 88.0,
+     "doc": "הבסטיארי הקסום: לב העציץ: התכנון המפורט (docs/bestiary/pot_heart.md section 4): N s at normal",
+     "impl": true
+    }
+   },
+   "push": {
+    "kind": "point",
+    "J_Ns": {
+     "value": 88.0,
+     "doc": "הבסטיארי הקסום: לב העציץ: התכנון המפורט (docs/bestiary/pot_heart.md section 4)",
+     "impl": true
+    }
+   },
+   "counters": [
+    "step out past 4 m",
+    "Ward (half the push)",
+    "a Wall in the arc takes the blow (it breaks)",
+    "a stagger-tier hit on the cocked bough"
+   ],
+   "cooldown_s": {
+    "value": 5.0,
+    "doc": "הבסטיארי הקסום: לב העציץ: התכנון המפורט (docs/bestiary/pot_heart.md section 4)",
+    "impl": true
+   },
+   "draw": "the knockdown cancels any stroke; drawing at the trunk's foot is the mistake it punishes",
+   "phases": [
+    "rooted",
+    "thirst",
+    "bare_heart"
+   ],
+   "push_tier": "knockdown (J 88 N s point: dv 2.97 m/s)"
+  },
+  "thorn_volley": {
+   "telegraph_s": {
+    "value": 0.6,
+    "doc": "הבסטיארי הקסום: לב העציץ: התכנון המפורט (docs/bestiary/pot_heart.md section 4)",
+    "impl": true
+   },
+   "read": "a cluster of thorns stands up on the trunk facing the target, tips glowing amber, the trunk leans back",
+   "range_m": {
+    "value": [
+     2.0,
+     12.0
+    ],
+    "doc": "הבסטיארי הקסום: לב העציץ: התכנון המפורט (docs/bestiary/pot_heart.md section 4)",
+    "impl": true
+   },
+   "area": "7 thorns in a 6 degree cone",
+   "active_s": {
+    "value": 0.15,
+    "doc": "הבסטיארי הקסום: לב העציץ: התכנון המפורט (docs/bestiary/pot_heart.md section 4)",
+    "impl": true
+   },
+   "recover_s": {
+    "value": 0.5,
+    "doc": "הבסטיארי הקסום: לב העציץ: התכנון המפורט (docs/bestiary/pot_heart.md section 4)",
+    "impl": true
+   },
+   "damage": {
+    "text": "solid thorns 0.04 kg at 28 m/s: stab J 1.1 each, they lodge in robe and flesh (solid matter rule)",
+    "kind": "stab",
+    "J": {
+     "value": 1.1,
+     "doc": "הבסטיארי הקסום: לב העציץ: התכנון המפורט (docs/bestiary/pot_heart.md section 4): N s at normal",
+     "impl": true
+    }
+   },
+   "push": {
+    "kind": "point",
+    "J_Ns": {
+     "value": 7.7,
+     "doc": "הבסטיארי הקסום: לב העציץ: התכנון המפורט (docs/bestiary/pot_heart.md section 4): all seven on one body",
+     "impl": true
+    }
+   },
+   "counters": [
+    "cover (a screen it grew works for you too)",
+    "Wall",
+    "Ward",
+    "sidestep 1 m"
+   ],
+   "cooldown_s": {
+    "value": 7.0,
+    "doc": "הבסטיארי הקסום: לב העציץ: התכנון המפורט (docs/bestiary/pot_heart.md section 4)",
+    "impl": true
+   },
+   "draw": "a thorn lodged in the wand forearm jerks the line (tremor 0.03 for 0.4 s): finish short strokes between volleys",
+   "phases": [
+    "rooted",
+    "thirst",
+    "bare_heart"
+   ],
+   "push_tier": "rock (J 8 N s point: dv 0.26 m/s)"
+  },
+  "sap_spit": {
+   "telegraph_s": {
+    "value": 0.5,
+    "doc": "הבסטיארי הקסום: לב העציץ: התכנון המפורט (docs/bestiary/pot_heart.md section 4)",
+    "impl": true
+   },
+   "read": "the bark mouth bulges amber and gurgles, the trunk leans back",
+   "range_m": {
+    "value": [
+     2.0,
+     10.0
+    ],
+    "doc": "הבסטיארי הקסום: לב העציץ: התכנון המפורט (docs/bestiary/pot_heart.md section 4)",
+    "impl": true
+   },
+   "area": "a 0.8 kg glob on an arc",
+   "active_s": {
+    "value": 0.2,
+    "doc": "הבסטיארי הקסום: לב העציץ: התכנון המפורט (docs/bestiary/pot_heart.md section 4)",
+    "impl": true
+   },
+   "recover_s": {
+    "value": 0.5,
+    "doc": "הבסטיארי הקסום: לב העציץ: התכנון המפורט (docs/bestiary/pot_heart.md section 4)",
+    "impl": true
+   },
+   "damage": {
+    "text": "splash J 8.8; it sticks: on the wand hand the stroke drags (stroke points lag 0.04 s) for 4 s; water washes it, fire burns it off (and the robe)",
+    "kind": "splash",
+    "J": {
+     "value": 8.8,
+     "doc": "הבסטיארי הקסום: לב העציץ: התכנון המפורט (docs/bestiary/pot_heart.md section 4): N s at normal",
+     "impl": true
+    }
+   },
+   "push": {
+    "kind": "point",
+    "J_Ns": {
+     "value": 8.8,
+     "doc": "הבסטיארי הקסום: לב העציץ: התכנון המפורט (docs/bestiary/pot_heart.md section 4)",
+     "impl": true
+    }
+   },
+   "counters": [
+    "sidestep",
+    "Ward",
+    "water on the hand washes it"
+   ],
+   "cooldown_s": {
+    "value": 5.0,
+    "doc": "הבסטיארי הקסום: לב העציץ: התכנון המפורט (docs/bestiary/pot_heart.md section 4)",
+    "impl": true
+   },
+   "draw": "the sticky hand makes long strokes slower: draw short glyphs until it is washed",
+   "phases": [
+    "thirst",
+    "bare_heart"
+   ],
+   "stick_s": {
+    "value": 4.0,
+    "doc": "הבסטיארי הקסום: לב העציץ: התכנון המפורט (docs/bestiary/pot_heart.md section 4)",
+    "impl": true
+   },
+   "lag_s": {
+    "value": 0.04,
+    "doc": "הבסטיארי הקסום: לב העציץ: התכנון המפורט (docs/bestiary/pot_heart.md section 4)",
+    "impl": true
+   },
+   "push_tier": "rock (J 9 N s point: dv 0.30 m/s)"
+  },
+  "root_stab": {
+   "telegraph_s": {
+    "value": 0.6,
+    "doc": "הבסטיארי הקסום: לב העציץ: התכנון המפורט (docs/bestiary/pot_heart.md section 4)",
+    "impl": true
+   },
+   "read": "a torn root rears 1.2 m, its tip glowing; the floor where it will strike cracks in a 0.8 m circle",
+   "range_m": {
+    "value": [
+     0.0,
+     6.0
+    ],
+    "doc": "הבסטיארי הקסום: לב העציץ: התכנון המפורט (docs/bestiary/pot_heart.md section 4)",
+    "impl": true
+   },
+   "area": "a 0.8 m circle where the torn root re-seats itself",
+   "active_s": {
+    "value": 0.15,
+    "doc": "הבסטיארי הקסום: לב העציץ: התכנון המפורט (docs/bestiary/pot_heart.md section 4)",
+    "impl": true
+   },
+   "recover_s": {
+    "value": 0.4,
+    "doc": "הבסטיארי הקסום: לב העציץ: התכנון המפורט (docs/bestiary/pot_heart.md section 4)",
+    "impl": true
+   },
+   "damage": {
+    "text": "the root tip drives into the floor: stab J 60 on whoever stands in the circle",
+    "kind": "stab",
+    "J": {
+     "value": 60.0,
+     "doc": "הבסטיארי הקסום: לב העציץ: התכנון המפורט (docs/bestiary/pot_heart.md section 4): N s at normal",
+     "impl": true
+    }
+   },
+   "push": {
+    "kind": "point",
+    "J_Ns": {
+     "value": 60.0,
+     "doc": "הבסטיארי הקסום: לב העציץ: התכנון המפורט (docs/bestiary/pot_heart.md section 4)",
+     "impl": true
+    }
+   },
+   "counters": [
+    "step out of the cracked circle",
+    "hold the root up with levitation or telekinesis (it cannot re-seat)"
+   ],
+   "cooldown_s": {
+    "value": 8.0,
+    "doc": "הבסטיארי הקסום: לב העציץ: התכנון המפורט (docs/bestiary/pot_heart.md section 4)",
+    "impl": true
+   },
+   "draw": "it comes when a root re-seats (the thirst window ends); the wizard who lifted the root is usually the one standing there",
+   "phases": [
+    "thirst",
+    "bare_heart"
+   ],
+   "push_tier": "stagger (J 60 N s point: dv 2.02 m/s)"
+  },
+  "root_heave": {
+   "telegraph_s": {
+    "value": 0.8,
+    "doc": "הבסטיארי הקסום: לב העציץ: התכנון המפורט (docs/bestiary/pot_heart.md section 4)",
+    "impl": true
+   },
+   "read": "a fast ridge runs from the trunk to the target and the whole line of floor tiles lifts; the tree leans toward the line",
+   "range_m": {
+    "value": [
+     3.0,
+     9.0
+    ],
+    "doc": "הבסטיארי הקסום: לב העציץ: התכנון המפורט (docs/bestiary/pot_heart.md section 4)",
+    "impl": true
+   },
+   "area": "a line 6 m long and 1.2 m wide from the trunk through the target",
+   "active_s": {
+    "value": 0.3,
+    "doc": "הבסטיארי הקסום: לב העציץ: התכנון המפורט (docs/bestiary/pot_heart.md section 4)",
+    "impl": true
+   },
+   "recover_s": {
+    "value": 0.8,
+    "doc": "הבסטיארי הקסום: לב העציץ: התכנון המפורט (docs/bestiary/pot_heart.md section 4)",
+    "impl": true
+   },
+   "damage": {
+    "text": "roots surge up along the line: a blast (J 28, radius 1.2 m from the line), the floor's top layer breaks into rubble",
+    "kind": "blunt",
+    "J": {
+     "value": 28.0,
+     "doc": "הבסטיארי הקסום: לב העציץ: התכנון המפורט (docs/bestiary/pot_heart.md section 4): N s at normal",
+     "impl": true
+    }
+   },
+   "push": {
+    "kind": "blast",
+    "J_Ns": {
+     "value": 28.0,
+     "doc": "הבסטיארי הקסום: לב העציץ: התכנון המפורט (docs/bestiary/pot_heart.md section 4)",
+     "impl": true
+    },
+    "radius_m": {
+     "value": 1.2,
+     "doc": "הבסטיארי הקסום: לב העציץ: התכנון המפורט (docs/bestiary/pot_heart.md section 4)",
+     "impl": true
+    }
+   },
+   "counters": [
+    "step off the line sideways",
+    "levitation (a jumping wizard is thrown higher)",
+    "a Wall on the line takes the first 2 m"
+   ],
+   "cooldown_s": {
+    "value": 8.0,
+    "doc": "הבסטיארי הקסום: לב העציץ: התכנון המפורט (docs/bestiary/pot_heart.md section 4)",
+    "impl": true
+   },
+   "draw": "a knockdown cancels any stroke",
+   "phases": [
+    "bare_heart"
+   ],
+   "push_tier": "knockdown (J 28 N s at the centre, falling off to 0 at 1.2 m: dv 3.31 m/s)"
+  },
+  "bough_slam": {
+   "telegraph_s": {
+    "value": 1.0,
+    "doc": "הבסטיארי הקסום: לב העציץ: התכנון המפורט (docs/bestiary/pot_heart.md section 4)",
+    "impl": true
+   },
+   "read": "the left bough rises high overhead shedding leaves; its shadow lands on the floor at the slam spot and darkens",
+   "range_m": {
+    "value": [
+     0.0,
+     5.0
+    ],
+    "doc": "הבסטיארי הקסום: לב העציץ: התכנון המפורט (docs/bestiary/pot_heart.md section 4)",
+    "impl": true
+   },
+   "area": "a 2.2 m circle under the bough's tip",
+   "active_s": {
+    "value": 0.3,
+    "doc": "הבסטיארי הקסום: לב העציץ: התכנון המפורט (docs/bestiary/pot_heart.md section 4)",
+    "impl": true
+   },
+   "recover_s": {
+    "value": 1.5,
+    "doc": "הבסטיארי הקסום: לב העציץ: התכנון המפורט (docs/bestiary/pot_heart.md section 4)",
+    "impl": true
+   },
+   "damage": {
+    "text": "the bough strikes the floor: a blast (J 45, radius 2.2 m) and a crater in the floor; it stays stuck 1.5 s (open to cutting)",
+    "kind": "blunt",
+    "J": {
+     "value": 45.0,
+     "doc": "הבסטיארי הקסום: לב העציץ: התכנון המפורט (docs/bestiary/pot_heart.md section 4): N s at normal",
+     "impl": true
+    }
+   },
+   "push": {
+    "kind": "blast",
+    "J_Ns": {
+     "value": 45.0,
+     "doc": "הבסטיארי הקסום: לב העציץ: התכנון המפורט (docs/bestiary/pot_heart.md section 4)",
+     "impl": true
+    },
+    "radius_m": {
+     "value": 2.2,
+     "doc": "הבסטיארי הקסום: לב העציץ: התכנון המפורט (docs/bestiary/pot_heart.md section 4)",
+     "impl": true
+    }
+   },
+   "counters": [
+    "leave the shadow",
+    "Ward (half)",
+    "cut the bough while it is stuck"
+   ],
+   "cooldown_s": {
+    "value": 10.0,
+    "doc": "הבסטיארי הקסום: לב העציץ: התכנון המפורט (docs/bestiary/pot_heart.md section 4)",
+    "impl": true
+   },
+   "draw": "a fly-tier throw cancels the stroke and the charged orb",
+   "phases": [
+    "bare_heart"
+   ],
+   "push_tier": "fly (J 45 N s at the centre, falling off to 0 at 2.2 m: dv 5.31 m/s)"
+  }
+ },
+ "mechanic": {
+  "disrupts": "the line of fire (where you cast from): it grows screens across your line to its heart and drags you to its trunk",
+  "beat": "tear a root out of the floor (levitation, telekinesis or an air updraft) to stop the sap, break the glass while it cannot heal (earth, ice, sound, or enough blunt force), then hit the bare heart; keep moving to a clear line as screens grow",
+  "sap_flow": "while every seated root drinks, sap runs up the trunk, along the bough, down the chain into veins in the glass: each crack seals in heal_s with amber",
+  "heal_s": {
+   "value": 1.2,
+   "doc": "הבסטיארי הקסום: לב העציץ: התכנון המפורט (docs/bestiary/pot_heart.md section 5): a crack in the living glass seals while the sap flows",
+   "impl": true
+  },
+  "lift_m": {
+   "value": 0.6,
+   "doc": "הבסטיארי הקסום: לב העציץ: התכנון המפורט (docs/bestiary/pot_heart.md section 5): a root segment lifted this high",
+   "impl": true
+  },
+  "lift_hold_s": {
+   "value": 0.8,
+   "doc": "הבסטיארי הקסום: לב העציץ: התכנון המפורט (docs/bestiary/pot_heart.md section 5): and held this long tears its anchor out of the soil",
+   "impl": true
+  },
+  "thirst_s": {
+   "value": 8.0,
+   "doc": "הבסטיארי הקסום: לב העציץ: התכנון המפורט (docs/bestiary/pot_heart.md section 5): the sap stops: the glass cannot heal",
+   "impl": true
+  },
+  "glass_break": "earth (any Bolt), ice (a frozen jar breaks on the next hit), sound (a sound wave within 6 m) break it at once in the thirst window; any blunt hits totalling glass_break_J within 2 s do too; outside the window three cracks open at once (glass_cracks_open) break it (the wear path)",
+  "glass_break_J": {
+   "value": 60.0,
+   "doc": "הבסטיארי הקסום: לב העציץ: התכנון המפורט (docs/bestiary/pot_heart.md section 5): blunt N s within 2 s in the thirst window",
+   "impl": true
+  },
+  "glass_cracks_open": {
+   "value": 3,
+   "doc": "הבסטיארי הקסום: לב העציץ: התכנון המפורט (docs/bestiary/pot_heart.md section 5): three unhealed cracks at once break even healing glass",
+   "impl": true
+  },
+  "glass_regrow_s": {
+   "value": 10.0,
+   "doc": "הבסטיארי הקסום: לב העציץ: התכנון המפורט (docs/bestiary/pot_heart.md section 5): after a heart hit the glass regrows from the rim and is whole again in this time unless a root is torn",
+   "impl": true
+  },
+  "chain_cut": "cutting the chain (blades, metal) drops the jar; it cracks on the floor if the sap is stopped, otherwise it lands whole and the tree hauls it back up in 4 s",
+  "chain_haul_s": {
+   "value": 4.0,
+   "doc": "הבסטיארי הקסום: לב העציץ: התכנון המפורט (docs/bestiary/pot_heart.md section 5)",
+   "impl": true
+  }
+ },
+ "boss": {
+  "phases": [
+   {
+    "id": "rooted",
+    "enter": "the intro ends",
+    "attacks": [
+     "seed_lob",
+     "root_snare",
+     "bough_sweep",
+     "thorn_volley"
+    ],
+    "cadence": "one attack per interval (4.8 s), melee pre-empts",
+    "change": "the glass heals; the heart is out of reach"
+   },
+   {
+    "id": "thirst",
+    "enter": "a root is torn out (lift_m for lift_hold_s)",
+    "attacks": [
+     "seed_lob",
+     "root_snare",
+     "bough_sweep",
+     "thorn_volley",
+     "sap_spit",
+     "root_stab"
+    ],
+    "cadence": "interval x0.85; the tree turns to whoever tore the root",
+    "change": "8 s with no healing; it ends with root_stab as the root re-seats; after the first thirst the tree stays in this attack set"
+   },
+   {
+    "id": "bare_heart",
+    "enter": "the glass breaks",
+    "attacks": [
+     "seed_lob",
+     "root_snare",
+     "bough_sweep",
+     "thorn_volley",
+     "sap_spit",
+     "root_stab",
+     "root_heave",
+     "bough_slam"
+    ],
+    "cadence": "interval x0.8; the bough hoists the heart into the canopy edge between attacks (hit it through the leaves or burn them away)",
+    "change": "each solving hit on the heart reels the tree and starts the glass regrowing (glass_regrow_s): the loop repeats until heart_hits"
+   }
+  ],
+  "heart_hits": {
+   "value": [
+    1,
+    2,
+    2,
+    3
+   ],
+   "doc": "הבסטיארי הקסום: לב העציץ: התכנון המפורט (docs/bestiary/pot_heart.md section 5): solving hits on the bare heart to win: trials, easy, normal, hard",
+   "impl": true
+  },
+  "puzzle": "DESIGN: 'its heart hangs in a glass pot: levitate a root out, break the glass, hit the heart'. Kept and made physical: the glass heals while all roots drink; a lifted root stops the sap 8 s (air updrafts count, for chapter 2's air lesson); earth, ice or sound break the glass in that window; any spell on the bare heart is a solving hit",
+  "guarded": "glass, heart and the jar bough are guarded while the puzzle is not at their step (a wrong answer chips 30% of the blow, never below 75% of the part, as on beasts/chapter1)",
+  "wear": "players vs bots: three cracks open at once break even healing glass (four wizards hitting together); cutting all six roots un-anchors it: it topples by physics, the jar smashes, the heart is bare on the floor for 6 s and any hit counts; burning the bare heart 3 s counts as a solving hit",
+  "topple_bare_s": {
+   "value": 6.0,
+   "doc": "הבסטיארי הקסום: לב העציץ: התכנון המפורט (docs/bestiary/pot_heart.md section 5): the heart lies bare after a topple",
+   "impl": true
+  },
+  "burn_heart_s": {
+   "value": 3.0,
+   "doc": "הבסטיארי הקסום: לב העציץ: התכנון המפורט (docs/bestiary/pot_heart.md section 5): fire held on the bare heart counts as a solving hit",
+   "impl": true
+  },
+  "enrage": "after the second solving hit (or 240 s): Bloom - every blossom opens, seed lobs come in pairs, up to 5 screens, cooldowns x0.85",
+  "enrage_s": {
+   "value": 240.0,
+   "doc": "הבסטיארי הקסום: לב העציץ: התכנון המפורט (docs/bestiary/pot_heart.md section 5)",
+   "impl": true
+  },
+  "end": "heart_hits solving hits, or the topple plus one hit; it never ends by damage to the trunk",
+  "intro": "the eyes open in the bark mask, sap floods the glass veins, the roots heave in a ring under the floor, a burst of blossoms (3.2 s; the camera holds the jar)",
+  "defeat": "the last solving hit: the heart cracks, its glow pours out as a wave of light down the trunk, the leaves brown from the top, the seed stone drops from the heart",
+  "core": {
+   "name": "Heartseed",
+   "school": "nature",
+   "trait": "Regrowth: a Wall you cast that is broken regrows half its cells from its base over 3 s, once per Wall. The name enters i18n/creatures with the core system (design only here).",
+   "regrow_share": {
+    "value": 0.5,
+    "doc": "הבסטיארי הקסום: לב העציץ: התכנון המפורט (docs/bestiary/pot_heart.md section 5)",
+    "impl": true
+   },
+   "regrow_s": {
+    "value": 3.0,
+    "doc": "הבסטיארי הקסום: לב העציץ: התכנון המפורט (docs/bestiary/pot_heart.md section 5)",
+    "impl": true
+   }
+  }
+ },
+ "schools": {
+  "fire": {
+   "state": "burning",
+   "effect": "Wood burns: bark chars and the fire spreads 0.25 m/s over leaves (a clump burns out in 4 s, its leaves fall as ash); a root burnt 2 s is cut. Fire on the glass does nothing (glass); fire on the bare heart 3 s is a solving hit. A wet tree (water) does not catch for 6 s",
+   "kill": "yes: burning the bare heart, or burning roots and boughs off",
+   "spread_mps": {
+    "value": 0.25,
+    "doc": "הבסטיארי הקסום: לב העציץ: התכנון המפורט (docs/bestiary/pot_heart.md section 5)",
+    "impl": true
+   },
+   "root_burn_s": {
+    "value": 2.0,
+    "doc": "הבסטיארי הקסום: לב העציץ: התכנון המפורט (docs/bestiary/pot_heart.md section 5)",
+    "impl": true
+   }
+  },
+  "water": {
+   "state": "wet",
+   "effect": "Water feeds it (chapter 2's trap): a water hit on a root or the trunk heals 2 open cracks at once and adds 2 s to the next sap flow; it also puts out its fires and makes it unburnable 6 s",
+   "kill": "no",
+   "heal_cracks": {
+    "value": 2,
+    "doc": "הבסטיארי הקסום: לב העציץ: התכנון המפורט (docs/bestiary/pot_heart.md section 5)",
+    "impl": true
+   }
+  },
+  "earth": {
+   "state": "-",
+   "effect": "The glass-breaker: an earth Bolt on the jar breaks it in the thirst window; out of it the crack seals. On wood: full blunt (bark craters); a great earth bolt cuts a root in one stage",
+   "kill": "yes: breaks the glass (step 2)"
+  },
+  "air": {
+   "state": "-",
+   "effect": "An air Burst or Nova under a root lifts it (an updraft): it counts as a lift if it raises a segment lift_m for lift_hold_s (chapter 2's air lesson). A gust strips leaves (a clump thins) and blows seeds off course (+-2 m)",
+   "kill": "opens step 1"
+  },
+  "ice": {
+   "state": "frozen",
+   "effect": "Frost on the jar freezes the sap veins 4 s (no healing even while roots drink) and the next hit breaks the frozen glass; frost on a root freezes it in the floor (it cannot snare 4 s); a frozen chain link breaks on a blow (the jar falls)",
+   "kill": "yes: breaks the glass",
+   "freeze_s": {
+    "value": 4.0,
+    "doc": "הבסטיארי הקסום: לב העציץ: התכנון המפורט (docs/bestiary/pot_heart.md section 5)",
+    "impl": true
+   }
+  },
+  "lightning": {
+   "state": "charged",
+   "effect": "The sap conducts: a lightning hit runs down the roots and stuns every root 1.5 s (no snare, no stab); wet wood stuns 3 s. It does not open the glass",
+   "kill": "no",
+   "stun_s": {
+    "value": 1.5,
+    "doc": "הבסטיארי הקסום: לב העציץ: התכנון המפורט (docs/bestiary/pot_heart.md section 5)",
+    "impl": true
+   }
+  },
+  "telekinesis": {
+   "state": "gripped",
+   "effect": "Grips a root segment and lifts it: the cleanest way to tear a root (step 1). Grips a seed in flight and throws it back (it grows a screen where it lands). The jar cannot be pulled off its chain (the chain holds 900 N)",
+   "kill": "opens step 1"
+  },
+  "levitation": {
+   "state": "floating",
+   "effect": "Levitation on a root lifts it out (DESIGN's answer: step 1). Levitation on a wizard frees him from a snare and lifts him over the root heave",
+   "kill": "opens step 1"
+  },
+  "metal": {
+   "state": "-",
+   "effect": "The chain is brass: a metal spell cannot pull it, but a metal blade cuts a link (the jar falls). Metal shards lodge in bark",
+   "kill": "with the chain cut"
+  },
+  "psychic": {
+   "state": "confused",
+   "effect": "The mask is a mind: psychic confuses it 3 s: seeds land at random (they can grow screens that help you), sweeps aim at the nearest prop",
+   "kill": "no",
+   "confuse_s": {
+    "value": 3.0,
+    "doc": "הבסטיארי הקסום: לב העציץ: התכנון המפורט (docs/bestiary/pot_heart.md section 5)",
+    "impl": true
+   }
+  },
+  "shadow": {
+   "state": "blinded",
+   "effect": "Shadow over the mask blinds it 3 s: it keeps lobbing seeds at the last place it saw you and cannot place screens on your new line",
+   "kill": "no",
+   "blind_s": {
+    "value": 3.0,
+    "doc": "הבסטיארי הקסום: לב העציץ: התכנון המפורט (docs/bestiary/pot_heart.md section 5)",
+    "impl": true
+   }
+  },
+  "necromancy": {
+   "state": "-",
+   "effect": "It is alive, but wood is not flesh: necromancy withers a leaf clump (it browns and drops) and makes no undead. A severed bough can be raised as a log that rolls at the foes 6 s",
+   "kill": "no"
+  },
+  "life": {
+   "state": "grown",
+   "effect": "Life heals it (heals 3 cracks and regrows one leaf clump): a mistake. Life on a screen makes it bloom (it grows 30% taller): a mistake too",
+   "kill": "no"
+  },
+  "blood": {
+   "state": "-",
+   "effect": "Sap is not blood: a blood cut is an ordinary cut on bark; it does not bleed",
+   "kill": "only by wear"
+  },
+  "arcane": {
+   "state": "-",
+   "effect": "Raw force: full blunt on whatever it hits; on the glass it is blunt (counts toward glass_break_J)",
+   "kill": "through the wear path"
+  },
+  "time": {
+   "state": "slowed",
+   "effect": "A slow zone on the tree halves its sap flow: cracks seal in 2.4 s (heal_s x2), its attacks are telegraphed x2. A rewind on the glass undoes one healed crack",
+   "kill": "no",
+   "slow_k": {
+    "value": 2.0,
+    "doc": "הבסטיארי הקסום: לב העציץ: התכנון המפורט (docs/bestiary/pot_heart.md section 5)",
+    "impl": true
+   }
+  },
+  "gravity": {
+   "state": "heavy",
+   "effect": "Heavy on the jar pulls it down on its chain (the chain links strain; a heavy jar dropped by a chain cut breaks); heavy on a root presses it in (cannot be lifted 4 s: a mistake)",
+   "kill": "no",
+   "heavy_s": {
+    "value": 4.0,
+    "doc": "הבסטיארי הקסום: לב העציץ: התכנון המפורט (docs/bestiary/pot_heart.md section 5)",
+    "impl": true
+   }
+  },
+  "space": {
+   "state": "-",
+   "effect": "A portal under the jar swallows it: the jar is pulled through and falls from the exit 2 m up (it breaks if the sap is stopped)",
+   "kill": "can open the glass"
+  },
+  "alchemy": {
+   "state": "transmuted",
+   "effect": "Turns a root to stone (it cannot snare, cannot be lifted) or the glass to brittle crystal (the next blunt hit shatters it even while healing)",
+   "kill": "yes: glass to crystal, then a hit",
+   "transmute_s": {
+    "value": 6.0,
+    "doc": "הבסטיארי הקסום: לב העציץ: התכנון המפורט (docs/bestiary/pot_heart.md section 5)",
+    "impl": true
+   }
+  },
+  "size": {
+   "state": "resized",
+   "effect": "Shrink on the jar makes it a small target but does not break it; shrink on a root makes it easy to lift (half the hold time). Grow: a mistake",
+   "kill": "no"
+  },
+  "illusion": {
+   "state": "-",
+   "effect": "A decoy draws its next seed lob and its next snare (it reads the decoy as a wizard)",
+   "kill": "no"
+  },
+  "sound": {
+   "state": "rattled",
+   "effect": "A sound wave within 6 m of the jar shatters it in the thirst window (glass) and rattles the screens (they crack); out of the window it opens two cracks",
+   "kill": "yes: breaks the glass",
+   "reach_m": {
+    "value": 6.0,
+    "doc": "הבסטיארי הקסום: לב העציץ: התכנון המפורט (docs/bestiary/pot_heart.md section 5)",
+    "impl": true
+   }
+  },
+  "nature": {
+   "state": "bound",
+   "effect": "Nature is its own school: a nature spell feeds it like water (heals 2 cracks); nature roots on its roots do nothing",
+   "kill": "no"
+  },
+  "light": {
+   "state": "dazzled",
+   "effect": "A light flash on the mask dazzles it 1.5 s; light does not burn wood",
+   "kill": "no",
+   "dazzle_s": {
+    "value": 1.5,
+    "doc": "הבסטיארי הקסום: לב העציץ: התכנון המפורט (docs/bestiary/pot_heart.md section 5)",
+    "impl": true
+   }
+  },
+  "animation": {
+   "state": "-",
+   "effect": "An animated object is a foe: it snares and sweeps it",
+   "kill": "no"
+  },
+  "beasts": {
+   "state": "-",
+   "effect": "A beasts summon fights it (it is snared like a wizard); a beasts spell has no grip on a tree",
+   "kill": "no"
+  },
+  "chaos": {
+   "state": "-",
+   "effect": "A random school at 150%: that school's rule applies",
+   "kill": "via that school"
+  },
+  "blades": {
+   "state": "-",
+   "effect": "The cutter: a blade cuts a root in two stages, a bough in two stages, a chain link in one (the jar falls)",
+   "kill": "through roots (topple) and the chain"
+  }
+ },
+ "forms": {
+  "bolt": "The main answer: an earth Bolt breaks the glass in the thirst window; any Bolt on the bare heart is a solving hit; a Bolt pops a seed in flight.",
+  "burst": "An air Burst under a root lifts it (step 1); a Burst on the trunk's foot hits several roots at once (each takes its own school rule).",
+  "beam": "A fire Beam held on a root burns it through in 2 s; a Beam on the heart through the leaves burns them away and then the heart (3 s).",
+  "wall": "A Wall across a root's ridge stops the snare; a Wall in the bough's arc takes the sweep and breaks; its screens and your Walls are both cover.",
+  "nova": "A Nova round you breaks the shoot that holds you and throws seeds off; an air Nova near a root lifts it.",
+  "rune": "A rune on a root's path triggers when the ridge passes (a fire rune burns the root, an ice rune freezes it in the floor).",
+  "raise": "A beasts Raise summon fights it; a necromancy Raise on a severed bough rolls it at foes.",
+  "imbue": "An imbued wand touch on the chain counts as that school's hit (blades: the chain is cut)."
+ },
+ "ai": {
+  "states": {
+   "dormant": "the tree before the intro; -> intro when the trial starts or a wizard comes within 14 m",
+   "rooted": "phase rooted: every interval pick the attack: bough_sweep if a wizard is within 4 m; seed_lob if screens < max and the most threatening wizard has a clear line to the jar; else root_snare (target within 9 m) or thorn_volley",
+   "protect": "when a wizard holds a charged orb aimed within 1 m of the jar (read after read_delay_s): it turns the jar bough so the trunk is between (0.6 s) and lobs a seed on that line",
+   "thirst": "a root is torn: it turns to the wizard who tore it, adds sap_spit, and re-seats the root after thirst_s with root_stab on whoever stands at the spot",
+   "bare_heart": "the glass is broken: it hoists the heart into the canopy edge between attacks and adds root_heave and bough_slam",
+   "reel": "after a knockdown-tier push or a heart hit: no attacks for down_s, then getup"
+  },
+  "target": "the most threatening wizard: the one with a clear line to the jar holding a charged orb, else the one near a torn root, else the nearest; ties by the seeded RNG",
+  "spacing_m": {
+   "value": [
+    0.0,
+    13.0
+   ],
+   "doc": "הבסטיארי הקסום: לב העציץ: התכנון המפורט (docs/bestiary/pot_heart.md section 6): it never moves; its reach",
+   "impl": true
+  },
+  "spacing_note": "Anchored: it shapes the space instead of moving in it (screens, snares that drag to its foot).",
+  "cover": "it builds cover for its heart: each seed lands on the line from the most threatening wizard to the jar; its own screens never break by its attacks; it never uses map cover (it is rooted) but a snare's root breaks through floor tiles and props in its path (everything breaks)",
+  "group": "in waves it is escorted by root lurkers that rise from its root tips (they share its roots: a lifted root also stuns the lurker on it); in co-op it splits threats: snare on the lifter, sweep on the one at its foot, seeds on the shooter",
+  "tiers": {
+   "telegraph_floor_s": {
+    "value": 0.3,
+    "doc": "הבסטיארי הקסום: לב העציץ: התכנון המפורט (docs/bestiary/pot_heart.md section 6): CLAUDE.md: every attack telegraphed at least 0.3 s"
+   },
+   "trials": {
+    "telegraph_k": {
+     "value": 1.25,
+     "doc": "הבסטיארי הקסום: לב העציץ: התכנון המפורט (docs/bestiary/pot_heart.md section 6)",
+     "impl": true
+    },
+    "cooldown_k": {
+     "value": 1.4,
+     "doc": "הבסטיארי הקסום: לב העציץ: התכנון המפורט (docs/bestiary/pot_heart.md section 6)",
+     "impl": true
+    },
+    "damage_k": {
+     "value": 0.5,
+     "doc": "הבסטיארי הקסום: לב העציץ: התכנון המפורט (docs/bestiary/pot_heart.md section 6)",
+     "impl": true
+    },
+    "count_k": {
+     "value": 1.0,
+     "doc": "הבסטיארי הקסום: לב העציץ: התכנון המפורט (docs/bestiary/pot_heart.md section 6)",
+     "impl": true
+    },
+    "read_delay_s": {
+     "value": 0.45,
+     "doc": "הבסטיארי הקסום: לב העציץ: התכנון המפורט (docs/bestiary/pot_heart.md section 6)",
+     "impl": true
+    },
+    "toughness_k": {
+     "value": 0.8,
+     "doc": "הבסטיארי הקסום: לב העציץ: התכנון המפורט (docs/bestiary/pot_heart.md section 6)",
+     "impl": true
+    },
+    "aggression": {
+     "value": 0.4,
+     "doc": "הבסטיארי הקסום: לב העציץ: התכנון המפורט (docs/bestiary/pot_heart.md section 6)",
+     "impl": true
+    },
+    "phases": {
+     "value": 3,
+     "doc": "הבסטיארי הקסום: לב העציץ: התכנון המפורט (docs/bestiary/pot_heart.md section 6)",
+     "impl": true
+    },
+    "moves": [
+     "seed_lob",
+     "root_snare",
+     "bough_sweep",
+     "thorn_volley",
+     "root_stab"
+    ]
+   },
+   "easy": {
+    "telegraph_k": {
+     "value": 1.15,
+     "doc": "הבסטיארי הקסום: לב העציץ: התכנון המפורט (docs/bestiary/pot_heart.md section 6)",
+     "impl": true
+    },
+    "cooldown_k": {
+     "value": 1.25,
+     "doc": "הבסטיארי הקסום: לב העציץ: התכנון המפורט (docs/bestiary/pot_heart.md section 6)",
+     "impl": true
+    },
+    "damage_k": {
+     "value": 0.7,
+     "doc": "הבסטיארי הקסום: לב העציץ: התכנון המפורט (docs/bestiary/pot_heart.md section 6)",
+     "impl": true
+    },
+    "count_k": {
+     "value": 1.0,
+     "doc": "הבסטיארי הקסום: לב העציץ: התכנון המפורט (docs/bestiary/pot_heart.md section 6)",
+     "impl": true
+    },
+    "read_delay_s": {
+     "value": 0.45,
+     "doc": "הבסטיארי הקסום: לב העציץ: התכנון המפורט (docs/bestiary/pot_heart.md section 6)",
+     "impl": true
+    },
+    "toughness_k": {
+     "value": 0.9,
+     "doc": "הבסטיארי הקסום: לב העציץ: התכנון המפורט (docs/bestiary/pot_heart.md section 6)",
+     "impl": true
+    },
+    "aggression": {
+     "value": 0.5,
+     "doc": "הבסטיארי הקסום: לב העציץ: התכנון המפורט (docs/bestiary/pot_heart.md section 6)",
+     "impl": true
+    },
+    "phases": {
+     "value": 3,
+     "doc": "הבסטיארי הקסום: לב העציץ: התכנון המפורט (docs/bestiary/pot_heart.md section 6)",
+     "impl": true
+    },
+    "moves": [
+     "seed_lob",
+     "root_snare",
+     "bough_sweep",
+     "thorn_volley",
+     "sap_spit",
+     "root_stab",
+     "root_heave"
+    ]
+   },
+   "normal": {
+    "telegraph_k": {
+     "value": 1.0,
+     "doc": "הבסטיארי הקסום: לב העציץ: התכנון המפורט (docs/bestiary/pot_heart.md section 6)",
+     "impl": true
+    },
+    "cooldown_k": {
+     "value": 1.0,
+     "doc": "הבסטיארי הקסום: לב העציץ: התכנון המפורט (docs/bestiary/pot_heart.md section 6)",
+     "impl": true
+    },
+    "damage_k": {
+     "value": 1.0,
+     "doc": "הבסטיארי הקסום: לב העציץ: התכנון המפורט (docs/bestiary/pot_heart.md section 6)",
+     "impl": true
+    },
+    "count_k": {
+     "value": 1.0,
+     "doc": "הבסטיארי הקסום: לב העציץ: התכנון המפורט (docs/bestiary/pot_heart.md section 6)",
+     "impl": true
+    },
+    "read_delay_s": {
+     "value": 0.35,
+     "doc": "הבסטיארי הקסום: לב העציץ: התכנון המפורט (docs/bestiary/pot_heart.md section 6)",
+     "impl": true
+    },
+    "toughness_k": {
+     "value": 1.0,
+     "doc": "הבסטיארי הקסום: לב העציץ: התכנון המפורט (docs/bestiary/pot_heart.md section 6)",
+     "impl": true
+    },
+    "aggression": {
+     "value": 0.75,
+     "doc": "הבסטיארי הקסום: לב העציץ: התכנון המפורט (docs/bestiary/pot_heart.md section 6)",
+     "impl": true
+    },
+    "phases": {
+     "value": 3,
+     "doc": "הבסטיארי הקסום: לב העציץ: התכנון המפורט (docs/bestiary/pot_heart.md section 6)",
+     "impl": true
+    },
+    "moves": [
+     "all"
+    ]
+   },
+   "hard": {
+    "telegraph_k": {
+     "value": 0.9,
+     "doc": "הבסטיארי הקסום: לב העציץ: התכנון המפורט (docs/bestiary/pot_heart.md section 6)",
+     "impl": true
+    },
+    "cooldown_k": {
+     "value": 0.8,
+     "doc": "הבסטיארי הקסום: לב העציץ: התכנון המפורט (docs/bestiary/pot_heart.md section 6)",
+     "impl": true
+    },
+    "damage_k": {
+     "value": 1.25,
+     "doc": "הבסטיארי הקסום: לב העציץ: התכנון המפורט (docs/bestiary/pot_heart.md section 6)",
+     "impl": true
+    },
+    "count_k": {
+     "value": 1.25,
+     "doc": "הבסטיארי הקסום: לב העציץ: התכנון המפורט (docs/bestiary/pot_heart.md section 6)",
+     "impl": true
+    },
+    "read_delay_s": {
+     "value": 0.3,
+     "doc": "הבסטיארי הקסום: לב העציץ: התכנון המפורט (docs/bestiary/pot_heart.md section 6)",
+     "impl": true
+    },
+    "toughness_k": {
+     "value": 1.2,
+     "doc": "הבסטיארי הקסום: לב העציץ: התכנון המפורט (docs/bestiary/pot_heart.md section 6)",
+     "impl": true
+    },
+    "aggression": {
+     "value": 1.0,
+     "doc": "הבסטיארי הקסום: לב העציץ: התכנון המפורט (docs/bestiary/pot_heart.md section 6)",
+     "impl": true
+    },
+    "phases": {
+     "value": 3,
+     "doc": "הבסטיארי הקסום: לב העציץ: התכנון המפורט (docs/bestiary/pot_heart.md section 6)",
+     "impl": true
+    },
+    "moves": [
+     "all"
+    ]
+   }
+  }
+ },
+ "modes": {
+  "trials": {
+   "chapter": {
+    "value": 2,
+    "doc": "הבסטיארי הקסום: לב העציץ: התכנון המפורט (docs/bestiary/pot_heart.md section 7)"
+   },
+   "room": "the greenhouse: two root lurkers in the corner bed, then the Heart of the Pot in the old teaching pot",
+   "count": {
+    "value": 1,
+    "doc": "הבסטיארי הקסום: לב העציץ: התכנון המפורט (docs/bestiary/pot_heart.md section 7)",
+    "impl": true
+   },
+   "lesson": "chapter 2 (water, air, Wall): the floor is its roots - levitation or an air updraft lifts a root out, earth, ice or sound break the glass, then any spell hits the heart; a Wall stops its snares; do not water a plant; move when a screen grows across your line"
+  },
+  "waves": {
+   "appear": [
+    {
+     "wave": {
+      "value": 5,
+      "doc": "הבסטיארי הקסום: לב העציץ: התכנון המפורט (docs/bestiary/pot_heart.md section 7): the wave number (1-10)",
+      "impl": true
+     },
+     "count": {
+      "value": [
+       1,
+       1,
+       1
+      ],
+      "doc": "הבסטיארי הקסום: לב העציץ: התכנון המפורט (docs/bestiary/pot_heart.md section 7)",
+      "impl": true
+     },
+     "role": "the first boss wave on maps with soil beds or a greenhouse (it grows up through the floor where its intro starts): escorted by 2 / 3 / 4 root lurkers that rise from its root tips"
+    }
+   ]
+  },
+  "deathmatch": {
+   "eligible": false,
+   "why": "not eligible: a boss is a wave prize and a 6.75 m anchored tree would own an arena; the 60 s creature is drawn from the creature list only"
+  },
+  "summon": {
+   "summonable": false,
+   "why": "not a summon: bosses are never summoned (DESIGN 341 lists glyph moths, foldlings and the rune snake)"
+  }
+ },
+ "sound": {
+  "creak": {
+   "source": "CC0 creaking tree trunk / old wooden beam, shortened",
+   "sound": "a dry wooden creak under every windup and turn"
+  },
+  "rustle": {
+   "source": "CC0 leaves rustling in wind",
+   "sound": "short leaf rustle on sweeps and hits"
+  },
+  "seed_launch": {
+   "source": "CC0 wooden thunk + a short swish",
+   "sound": "a hollow wooden pop and a swish"
+  },
+  "screen_grow": {
+   "source": "CC0 bending branch + twigs cracking, time-squeezed (no pitch tuning)",
+   "sound": "a quick woody stretch and crackle"
+  },
+  "ridge": {
+   "source": "CC0 stone tiles cracking, gravel",
+   "sound": "tiles ticking and cracking along the root (the snare's tell)"
+  },
+  "thorns": {
+   "source": "CC0 dart whoosh x7, staggered",
+   "sound": "a dry crackle then a fan of short whips"
+  },
+  "sap": {
+   "source": "CC0 mud bubble / thick liquid gurgle",
+   "sound": "a thick gurgle and a wet slap"
+  },
+  "glass_crack": {
+   "source": "CC0 glass crack",
+   "sound": "a bright tick of a crack"
+  },
+  "glass_heal": {
+   "source": "synth: a soft filtered resin squeak (noise band, short envelope)",
+   "sound": "a tiny squeak as amber fills the crack"
+  },
+  "glass_break": {
+   "source": "CC0 glass jar breaking",
+   "sound": "a heavy jar shattering, a few big shards"
+  },
+  "heart": {
+   "source": "synth: a low wooden thump (filtered noise + 55 Hz body), not a human heartbeat",
+   "sound": "a slow woody beat when the heart is bare"
+  },
+  "slam": {
+   "source": "CC0 log dropped on stone",
+   "sound": "a heavy wooden crash with stone crack"
+  },
+  "death": {
+   "source": "CC0 tree creaking and cracking, leaves falling",
+   "sound": "a long creak, a split, a rush of leaves"
+  }
+ },
+ "vfx": {
+  "sap_veins": "amber veins in the glass glow while the sap flows (the healing tell); a crack fills with amber light as it seals",
+  "thirst": "the veins go grey from the top down; the torn root's tip glows in the colour of the school that tore it",
+  "seed_mark": "a seed shadow and a ring of lifting soil where a seed will land, from 0.4 s into the windup",
+  "ridge": "a line of tiles lifting and cracking along a root's path (the snare and heave tells)",
+  "petals": "pink blossoms fall in idle and burst at the intro and the Bloom",
+  "bark": "bark chips (real pieces) and pale sapwood at hits; amber sap runs down the bark",
+  "heart_glow": "the heart pulses garnet; bare, it lights the canopy's underside"
+ },
+ "tests": [
+  {
+   "suite": "tests/data/test_bestiary_bosses_a.gd (pure)",
+   "name": "test_files_and_numbers",
+   "check": "parses, no bare numbers, 28 schools and 8 forms, telegraphs >= 0.3 s on all tiers, push tiers recomputed from J, parts add up to the mass, palette Delta E >= 10"
+  },
+  {
+   "suite": "test_pot_heart (gate, to build)",
+   "name": "test_glass_heals_while_drinking",
+   "check": "with all six roots seated a crack seals in 1.2 s +-0.1; with one root torn no crack seals for 8 s"
+  },
+  {
+   "suite": "test_pot_heart",
+   "name": "test_root_lift_tears",
+   "check": "levitation raising a root segment 0.6 m for 0.8 s tears its anchor (the floor tiles over it break) and starts thirst; 0.4 m or 0.5 s does nothing; an air Burst under the root also tears it"
+  },
+  {
+   "suite": "test_pot_heart",
+   "name": "test_seed_blocks_line",
+   "check": "the seed lands within 0.3 m of the line from the target to the jar, at least 1.8 m from any wizard; the grown screen stops a Bolt aimed at the jar"
+  },
+  {
+   "suite": "test_pot_heart",
+   "name": "test_bough_sweep_contact",
+   "check": "the bough's collider meets the wizard and gives his centre of mass 2.5-3.5 m/s (knockdown); a wizard at 4.5 m is untouched"
+  },
+  {
+   "suite": "test_pot_heart",
+   "name": "test_heart_hits_by_tier",
+   "check": "normal: two solving hits on the bare heart end the fight; between them the glass regrows in 10 s; trials: one"
+  },
+  {
+   "suite": "test_pot_heart",
+   "name": "test_wear_topple",
+   "check": "cutting all six roots releases the anchor; the trunk tilts past 60 degrees within 3 s by physics and the jar breaks"
+  },
+  {
+   "suite": "test_pot_heart",
+   "name": "test_telegraph_floor",
+   "check": "on hard every attack's windup state lasts >= 0.3 s from its first frame to the active frame"
+  },
+  {
+   "suite": "test_pot_heart",
+   "name": "test_deterministic",
+   "check": "two runs with the same room seed give the same attack sequence and seed spots"
+  }
+ ],
+ "shots": [
+  {
+   "id": "pot_intro_12m",
+   "shows": "from 12 m: the eyes open, the sap veins light, the roots heave in a ring, the blossom burst"
+  },
+  {
+   "id": "pot_root_lift",
+   "shows": "levitation lifting a root: tiles bursting, the veins going grey, the torn root glowing in the levitation colour"
+  },
+  {
+   "id": "pot_glass_break",
+   "shows": "an earth Bolt shattering the jar in the thirst window and the bare heart hoisted"
+  },
+  {
+   "id": "pot_seed_screen",
+   "shows": "the seed arc, the landing mark, the screen growing across the line to the jar"
+  },
+  {
+   "id": "pot_sweep_contact",
+   "shows": "the bough sweep hitting a wizard who stood at the trunk's foot (knockdown)"
+  },
+  {
+   "id": "pot_topple",
+   "shows": "all six roots cut: the tree falls by physics and the jar smashes"
+  }
+ ]
+}
