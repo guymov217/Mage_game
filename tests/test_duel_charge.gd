@@ -346,7 +346,7 @@ func test_off_is_the_phase2_behaviour_and_the_same_strokes_give_the_same_events(
 	var pts: Array = [[], []]
 	for k in 2:
 		for d: Dictionary in runs[k]:
-			for key: String in ["lock", "press", "aim"]:
+			for key: String in ["lock", "aim"]:
 				pts[k].append(Vector3(d[key][0], d[key][1], d[key][2]))
 				d.erase(key)
 	t.check(str(runs[0]) == str(runs[1]), "the same strokes give the same events (spells, mana, fire times and stances)")
