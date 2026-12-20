@@ -576,7 +576,15 @@ branches and combined on `integration/2026-12-19-a`. Do not develop new work on 
 
 ## 5. How to run things
 
-Set `G=/opt/godot/Godot_v4.7.2-stable_linux.x86_64` (or your Godot 4.7.2). Run everything from the clone's root.
+Set the Godot binary in BOTH variables (Part 0 section 0.4.0):
+
+```
+export G=/opt/godot/Godot_v4.7.2-stable_linux.x86_64    # or your Godot 4.7.2; the commands in these files use $G
+export GODOT="$G"   # tools/gate.sh, check.sh and run_tests.sh read $GODOT; without it they fall back to /opt/godot/...
+```
+
+Without `GODOT`, on a machine where Godot is not at that /opt path, `tools/gate.sh` fails every chunk with "godot exited
+127" and `check.sh` prints "Godot not found" and exits 2. Run everything from the clone's root.
 After adding any new `class_name` script, run the import once (it also regenerates `.uid` files; commit those).
 
 ### 5.1 Getting a clone
@@ -707,7 +715,9 @@ ffmpeg -y -i out.avi -c:v libx264 -pix_fmt yuv420p -crf 20 -movflags +faststart 
   `WIP saved when the usage limit stopped the agent (resume continues from here)` (an interrupted agent's safety commit);
   `CLAUDE.md: <rule> (Guy): ...` (rules on main only).
 - Small commits. Every commit Claude made ended with two trailer lines (Co-Authored-By naming the Claude model, and a
-  Claude-Session URL). ChatGPT should use its own attribution line if Guy wants one; never put model names inside files.
+  Claude-Session URL). ChatGPT must NOT copy them (not even from the prompts in `P_stage_prompts.md` or
+  `chore/workflow-scripts`, where they are redacted to `<model>` / `<session link>`): use your own attribution line only
+  if Guy wants one; never put model names inside files.
 - Commit the generated `.uid` and `.import` files that the import creates for new scripts/assets; never commit
   `override.cfg`, `.godot/`, AVI files, dev logs (e.g. `hitches.txt`).
 
@@ -779,12 +789,14 @@ stage, from the caster's view AND the foe's 12 m view, real time then x0.5 for i
 - Lead notes (`lead_followups.md`) and the runes verifier/feel findings (`runes_r3_findings.md`): their content is copied
   into the workstream parts.
 - Uncommitted work in some clones at 16:18 UTC (title 3 files, creatures 1, bestiary small_a 1, duel package C 36 on the
-  unpushed branch `game/duel-core-C`, form-raise 6, form-new 25; sound and voices are whole unpushed branches). The lead's pre-handover
+  unpushed branch `game/duel-core-C`, form-raise 2 real files (+4 junk), form-new 25; sound and voices are whole unpushed branches). The lead's pre-handover
   checklist (`docs/handover/A_lead_prehandover.md`) WIP-commits and pushes them; Part 0 section 0.6 is the table you
-  verify with `git ls-remote origin`. The small ones are also pasted in `docs/handover/D_uncommitted_diffs.md`.
+  verify with `git ls-remote origin`. **At 16:24 UTC none of it was on origin yet** (the checklist had not run). The small ones (title, creatures, small_a,
+  form-raise, rune-sigils `492389c`) are also pasted in `docs/handover/D_uncommitted_diffs.md`.
   Anything not on origin and not in that appendix is lost to you: rely on `origin/<branch>` only.
-- A Claude scheduled task set for 2026-12-20T18:41Z ("promote critic-passed branches ... resume stopped workflows").
-  The lead's checklist cancels it; if it was not cancelled it may still push (Part 0 section 0.4, concurrency rule).
+- A Claude scheduled task, `trig_0193dA2mpEsszjD2Smn17yzr`, set for 2026-12-20T18:41Z ("promote critic-passed branches
+  ... resume stopped workflows"); still enabled at 16:24 UTC. The lead's checklist A.1 deletes it (Part 0 section 0.2
+  item 11 records it); if it was not deleted it may still push (Part 0 section 0.4, concurrency rule).
 - This handover itself: branch `docs/handover` on origin, first pushed as `2ee833a` (later refreshes are newer commits on
   it; see `git log origin/docs/handover`), directory `docs/handover/` (`00_START.md` first).
 

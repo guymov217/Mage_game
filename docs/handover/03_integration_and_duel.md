@@ -252,8 +252,8 @@ Other open items from the play test and the merges. They are recorded, not fixed
 ### 3A.7 What remains (REMAINING, ordered)
 
 0. **Correct GATE.min** (fix-round finding of the handover check). Re-measure: run every GATE.txt suite in chunks of ≤ 8
-   with `GATE_MIN_OK=0` and a `GATE_LOG` per chunk (3A.8), then
-   `grep -hoE '^ok +[^ ]+' /tmp/chunk_*.log | sort -u | wc -l`. Expect **754**, 0 failed. Commit `tests/GATE.min` = 754 with
+   with `GATE_MIN_OK=0` and a `GATE_LOG` per chunk, in a fresh directory (the exact loop is in 3A.8; it is safe to
+   re-run after an OOM), then `grep -hoE '^ok +[^ ]+' $D/*.log | sort -u | wc -l`. Expect **754**, 0 failed. Commit `tests/GATE.min` = 754 with
    the message "Gate: GATE.min 754 (765 summed 11 repeats from substring matching: test_ordan_wizard_look x7, _inside x3,
    test_verify_p3_1_warm x1; no test lost)" and push. Acceptance: `sh tools/gate.sh` (default, 3 chunks) prints
    "gate: 754 ok, 0 failed" and PASSES.
@@ -307,18 +307,31 @@ Other open items from the play test and the merges. They are recorded, not fixed
    the gate on main and push. Promote only branches whose own workflow and critics have passed:
    - combat/runes passes only after its follow-up workflow `wf_63eea826-4ad` (see the runes section).
    - body/sever-anything passes only after the gore showcase `wf_6d699947-104`.
-4. **Next integration run** on a NEW dated branch (e.g. `integration/2026-12-20-a`) that also includes the branches started
-   since:
-   - vfx/spell-physics (18 commits not in the integration)
-   - vfx/spell-look (22; it contains vfx/spell-look-audit and most of spell-physics)
-   - vfx/rune-sigils (12)
-   - beasts/bestiary (56; it contains beasts/chapter1 and part of the integration)
-   - ui/title-and-maker (14)
-   - game/duel-core (8) with game/duel-core-A and -B (15 each)
+4. **Next integration run** on a NEW dated branch (e.g. `integration/2026-12-20-a`), cut from the new `main`. This is
+   the **complete** merge list (the single source: `00_START.md` 0.4 action 10 points here). Counts are commits not in
+   `integration/2026-12-19-a`, measured at 16:24 UTC; re-measure with
+   `git rev-list --count origin/integration/2026-12-19-a..origin/<branch>`:
+   - everything already in `integration/2026-12-19-a` (merge that branch first, after its fix round 1 and recheck r1);
+   - vfx/solid-matter `faa3d87` (1 commit), if 3A.7 step 1 did not already bring it in;
+   - body/sever-anything `45d8df4` (1 commit: `Fx.ground_only` + 2 `.uid`) and any later gore-showcase commits;
+   - vfx/spell-physics `271eca9` (18)
+   - vfx/spell-look `1ba1973` (22; it contains vfx/spell-look-audit and 11 of spell-physics' 21 commits)
+   - vfx/rune-sigils (12 at `270fc9e`; 13 once `492389c` is pushed)
+   - beasts/bestiary `3660a1c` (56; it contains beasts/chapter1 and part of the integration)
+   - beasts/bestiary-small_a `6ad8f27`+ (59; 3 beyond beasts/bestiary, plus the WIP of `00_START.md` 0.6)
+   - beasts/bestiary-small_b `e3af906`+ (62; 6 beyond beasts/bestiary)
+   - ui/title-and-maker `5f23d40`+ (14, plus the WIP)
+   - game/duel-core `3b4c8c3` (8) with game/duel-core-A `b4646aa` (16) and -B `097360a` (15); better, merge
+     game/duel-core after 3B.6 step 4 has merged B, A and C into it
+   - game/duel-core-C (if pushed; WIP on `3b4c8c3`, unreviewed: merge it only through game/duel-core, 3B.6 steps 3-4)
+   - beasts/chapter1, combat/runes, combat/knockback, body/voxel-loss: already in (0 commits missing at 16:24); re-merge
+     if their heads moved.
 
-   Lead plan: a scheduled task was set to run at 2026-12-20T18:41Z to "promote critic-passed branches one by one, run a
-   fresh integration on a new dated branch including the newer branches, resume stopped workflows". The lead's
-   pre-handover checklist cancels it, so ChatGPT does this step by hand. In this run also fix issue 5 properly: add a
+   Lead plan: scheduled task `trig_0193dA2mpEsszjD2Smn17yzr` (run at 2026-12-20T18:41Z) was to "promote critic-passed
+   branches one by one, run a fresh integration on a new dated branch including the newer branches, resume stopped
+   workflows". It was still enabled at 16:24 UTC; the lead's checklist A.1 deletes it (check `00_START.md` 0.2 item 11),
+   so ChatGPT does this step by hand. If an `integration/2026-12-20-*` branch already exists on origin, the task fired:
+   read its commits and continue from it instead of cutting a new one. In this run also fix issue 5 properly: add a
    drawn-cast sever beat and a rune beat to `tests/integration_court.gd` (step 1).
 
 ### 3A.8 Exact procedure to repeat an integration (as the workflow does it)
@@ -362,7 +375,8 @@ git fetch -q origin
 git merge --no-ff origin/<branch> -m "Integration: merge <branch> (<what is new>)"
 ```
 
-Add the two trailer lines. On a conflict, put a "Conflicts:" list in the message saying what each side did and what you
+End the message with your own attribution line, if any (never Claude's trailer lines; Part 0 section 0.5 rule 12).
+On a conflict, put a "Conflicts:" list in the message saying what each side did and what you
 kept.
 
 Conflict policy:
@@ -393,9 +407,12 @@ Then:
 - Full gate in chunks:
 
   ```
-  grep -vE '^\s*(#|$)' tests/GATE.txt | split -l 8 - /tmp/chunk_
-  for c in /tmp/chunk_*; do GATE_LOG=$c.log GATE_MIN_OK=0 sh tools/gate.sh "$(paste -sd, $c)" > $c.out 2>&1; tail -2 $c.out; done
-  grep -hoE '^ok +[^ ]+' /tmp/chunk_*.log | sort -u | wc -l     # -> tests/GATE.min (the UNIQUE count; never the sum)
+  export GODOT="$G"                                              # gate.sh reads $GODOT, not $G (Part 0 section 0.4.0)
+  D=$(mktemp -d)                                                 # a fresh directory every run: re-runnable after an OOM
+  grep -vE '^\s*(#|$)' tests/GATE.txt | split -l 8 - $D/c_
+  for c in $D/c_??; do GATE_LOG=$c.log GATE_MIN_OK=0 sh tools/gate.sh "$(paste -sd, $c)" > $c.out 2>&1; tail -2 $c.out; done
+  grep -h '^FAIL ' $D/*.log                                      # must print nothing
+  grep -hoE '^ok +[^ ]+' $D/*.log | sort -u | wc -l              # -> tests/GATE.min (the UNIQUE count; never the sum)
   ```
 
 - For each failure, decide whether it comes from the combination (fix it on the integration branch, commit as
@@ -816,7 +833,7 @@ Phases of `wf_ea645fbc-030`:
    - Each package's own gate suites green.
    - test_ordan_mana, test_ordan_casting, test_ordan_phase2_fixes, test_ordan_conducting, test_ordan_magister and the
      trial suites green, apart from the 2 known base `test_ordan_runes` failures.
-2. **Step 0c, late.** In `/home/user/work/duel`:
+2. **Step 0c, late.** In your clone of `game/duel-core` (`git checkout -B game/duel-core origin/game/duel-core`):
    - `git fetch -q origin`;
    - merge the finished `origin/integration/2026-12-19-a` (this brings the runes and test_trial_ordinary fixes);
    - merge `origin/vfx/spell-look` (10 conflicts, 3B.3; keep both sides);

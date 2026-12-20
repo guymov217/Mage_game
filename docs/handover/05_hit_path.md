@@ -25,7 +25,8 @@ Ground rules for all five: CLAUDE.md on `main` (Part 1 §3 checklist, Part 0.5).
 ## 0. How to work on these branches (commands)
 
 ```
-G=/opt/godot/Godot_v4.7.2-stable_linux.x86_64            # Godot 4.7.2 stable, Jolt physics at 120 Hz
+export G=/opt/godot/Godot_v4.7.2-stable_linux.x86_64     # Godot 4.7.2 stable, Jolt physics at 120 Hz (or your own path)
+export GODOT="$G"   # tools/gate.sh, check.sh and run_tests.sh read $GODOT; without it they fall back to /opt/godot/...
 $G --headless --path . --import                          # once per fresh clone (no .godot folder yet)
 $G --headless --path . --script res://tests/run_suites.gd   # the pure suites (tests/data/*), fast
 sh tools/gate.sh test_a,test_b,...                        # the physics gate; AT MOST 8 suites per run, ONE Godot at a time
@@ -38,7 +39,8 @@ ffmpeg -i out.avi -c:v libx264 -pix_fmt yuv420p out.mp4
 - The runner's suite filter is a SUBSTRING match (`tests/runner.gd`, `f.contains(o)`): count unique test names across chunks, never the sum.
 - Memory on the build machine was ~15 GB shared by many agents: renders peaked at 2-2.6 GB and were often OOM-killed (exit 137).
   The probes support resuming a render from a time (RFROM for the gore probe; SEG for the spell physics film; ONLY for the solid lab).
-- Commit messages ended with the two trailer lines (Co-Authored-By / Claude-Session). No model names in repo files.
+- Claude's commit messages ended with two trailer lines (Co-Authored-By / Claude-Session); do not copy them (use your own
+  attribution only if Guy wants one). No model names in repo files.
 - Never push to `main` directly; promotion to main is a separate step (section 8).
 - Deliverables (videos and contact sheets for Guy) were written to a scratch folder on Claude's machine, which ChatGPT will NOT have.
   Earlier copies were already sent to Guy. None of the mp4/png deliverables are in the repo: re-render them from the probes below.

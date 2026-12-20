@@ -200,7 +200,7 @@ Then, 20 Dec: "it does not look like the monsters are affected by or react to th
 | Design, 4 groups | DONE, 2 rounds each (design → independent critic → revise). See B.5 |
 | Reactions: probe, design, critic, revise | DONE. REACTIONS.md revision 2 (55e5e42) after the critic's FAIL on 35ec64b |
 | Framework | DONE, commits 4604d48, 0271cf0, ad54205, 3660a1c (B.4) |
-| Build groups | **IN PROGRESS.** An earlier attempt at all 4 failed at once (4 "failed" records: worktree setup). A merge agent then started with empty build reports, added only 3660a1c's `react` shot action, and was stopped at the 14:12 restart. Now running: `build:small_a` (agent aa2b5c7ca0e18c51e) and `build:small_b` (a275b5f3246242318). **boss_a and boss_b builds have not started**; they are queued in the same pipeline |
+| Build groups | **IN PROGRESS.** An earlier attempt at all 4 failed at once (4 "failed" records: worktree setup). A merge agent then started with empty build reports, added only 3660a1c's `react` shot action, and was stopped at the 14:12 restart. Now running: `build:small_a` (branch `beasts/bestiary-small_a`, `6ad8f27` at 16:24) and `build:small_b` (branch `beasts/bestiary-small_b`, `e3af906` at 16:24). **boss_a and boss_b builds have not started**; they are queued in the same pipeline |
 | Merge, Verify (3 rounds), Fix | NOT STARTED |
 
 ### B.3 The audit: what ChatGPT's creatures lacked, ranked

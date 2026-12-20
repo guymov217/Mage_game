@@ -5,18 +5,24 @@ with the table in `00_START.md` §0.6.
 
 Claude (the lead): run it when usage nears the limit, in this order, one step at a time. Never `git add -A`: add the named
 files only. Never commit `hitches.txt`, `tools/dev2_*.gd.uid` or `screens/*.png.import` junk. Every commit ends with the
-two trailer lines. State at 16:20 UTC, 20 Dec 2026.
+two trailer lines (these are Claude's own commits, so its own attribution is correct here). State at 16:24 UTC, 20 Dec
+2026: **none of A.1-A.4 has been run yet** (origin re-checked with `git ls-remote origin`).
+
+Status line (the lead updates it as each step finishes): A.1 not run · A.2 not run · A.3 not run · A.4 not run.
 
 ## A.1 Stop the concurrency sources
 
-1. Cancel (or disable) the scheduled task set for 2026-12-20T18:41Z ("promote critic-passed branches one by one, run a
-   fresh integration on a new dated branch including the newer branches, resume stopped workflows"): list the scheduled
-   tasks, delete that one.
+1. Delete the scheduled task **`trig_0193dA2mpEsszjD2Smn17yzr`** ("Integration check every 6 hours", `run_once_at`
+   2026-12-20T18:41Z, bound to this session; it promotes critic-passed branches to main, runs a fresh integration on a new
+   dated branch, resumes stopped workflows and starts the queued ones). Still enabled at 16:24 UTC. Delete it with the
+   scheduled-task delete tool (`delete_trigger`, id above), then list the scheduled tasks and check none is left. Write
+   the deletion time into `00_START.md` §0.2 item 11 ("scheduled task deleted at <time>").
 2. For each running workflow (integration `wf_a1910444-d29`, title `wf_a18322d3-081`, solid `wf_c5c9e6b9-e93`, creatures
    `wf_7f5a3b7f-861`, spell physics `wf_c3e5db93-792`, gore `wf_6d699947-104`, rune sigils `wf_71fbf798-26d`, runes
    `wf_63eea826-4ad`, duel `wf_ea645fbc-030`, spell look `wf_25221d15-0fd`, bestiary `wf_3619b2be-2a9`): either let the
    current stage finish and push, or stop it. Do not start the queued knockback, voxel-loss or forms A workflows.
-3. Record in `00_START.md` §0.2 item 11 which of these happened.
+3. Record in `00_START.md` §0.2 item 11 which of these happened (per workflow: "finished stage X and pushed <hash>" or
+   "stopped at stage X").
 
 ## A.2 Save every machine-only change (WIP commits, then push)
 
@@ -45,7 +51,7 @@ git -C $D/wf_ea645fbc-030-6 add data/tuning.json i18n tests/GATE.txt scripts/due
 git -C $D/wf_ea645fbc-030-6 status --short                                  # check nothing else is staged
 git -C $D/wf_ea645fbc-030-6 commit -m "WIP saved at handover: duel package C (DuelMatch, HUD, replay, round tests), unreviewed"
 git -C $D/wf_ea645fbc-030-6 push -u origin game/duel-core-C
-# form-raise: 2 real files on top of 8297526, branch never pushed
+# form-raise: 2 real files on top of 8297526, branch never pushed (the other 4 dirty paths are junk: hitches.txt, tools/dev2_*.gd.uid)
 git -C $W/vfxf_raise add data/vfx_raise.json tests/vfx_raise.gd
 git -C $W/vfxf_raise commit -m "WIP saved at handover: form-raise tuning"
 git -C $W/vfxf_raise push -u origin vfx/form-raise
@@ -73,6 +79,9 @@ git -C /home/user/mage_game fetch -q origin
 git -C /home/user/mage_game worktree add -b chore/workflow-scripts /tmp/wfs origin/main
 mkdir -p /tmp/wfs/tools/workflows
 cp $S/*.js /tmp/claude-0/s/000975821764/scratchpad/forms_wf.js /tmp/claude-0/s/000975821764/scratchpad/forms_wfA.js /tmp/wfs/tools/workflows/
+# no AI model names or session links in committed files (00_START 0.5 rule 12): redact the trailer lines inside the prompts
+sed -i 's/Claude Opus [0-9.]*/<model>/g; s#https://claude\.ai/code/session_[A-Za-z0-9]*#<session link>#g' /tmp/wfs/tools/workflows/*.js
+grep -nE 'Opus|Sonnet|Haiku|claude\.ai/code/session_' /tmp/wfs/tools/workflows/*.js                  # must print nothing
 # secret and e-mail check: the only address allowed is the commit-trailer noreply
 grep -ohE '[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[a-z]{2,}' /tmp/wfs/tools/workflows/*.js | sort -u
 grep -nE 'sk-[A-Za-z0-9]{8}|ghp_|xi-api-key: *[A-Za-z0-9]' /tmp/wfs/tools/workflows/*.js       # must print nothing
@@ -87,7 +96,14 @@ Checked at 16:20 UTC: the 48 scripts and the two forms scripts contain no addres
 
 ## A.4 Refresh and push the handover
 
-1. `sh tools/handover_status.sh` in `/home/user/work/handover`; update `00_START.md` §0.2, §0.3 (a changelog row), §0.6
-   (put the WIP hashes in the "Must show" column) and `02_branches.md` 2.1; correct moved values in place in the parts.
+1. `sh tools/handover_status.sh` in `/home/user/work/handover`; then update, with the real hashes from `git ls-remote
+   origin`:
+   - `00_START.md` header: the "Lead's pre-handover checklist" line → "run at <time>; saved: <branch @ hash, ...>;
+     scheduled task deleted at <time>";
+   - §0.2 items 6, 10 and 11 from "not yet saved / still enabled" to fact ("saved: `game/duel-core-C` @ `<hash>`", ...);
+   - §0.3 (a changelog row); §0.6 and `07_backlog.md` 7.0: replace every `<WIP hash>` with the real hash and the
+     "On origin at 16:24" column with "saved <time>";
+   - `02_branches.md` 2.1 and `03_integration_and_duel.md` 3A.7 step 4 (the C row); correct moved values in place.
 2. `git -C /home/user/work/handover add docs tools && git commit -m "Handover: <what changed>" && git push origin docs/handover`.
-3. `git ls-remote origin` must list every branch of §0.6.
+3. `git ls-remote origin` must list every branch of §0.6 at (or after) the hash in its "Must show" column, and
+   `grep -n '<WIP hash>' docs/handover/00_START.md docs/handover/07_backlog.md` must print nothing. Then update the status line at the top of this file.

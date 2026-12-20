@@ -1,7 +1,13 @@
 # Appendix P. Stage prompts of three Claude workflows (verbatim)
 
 Several REMAINING steps say "run the X prompt of workflow Y". Claude ran these as JavaScript workflow scripts on its own
-machine; ChatGPT cannot run the scripts, but it can use the prompts. Below is the full text of each script, unchanged.
+machine; ChatGPT cannot run the scripts, but it can use the prompts. Below is the full text of each script, unchanged
+except one redaction: the model name and session link in the commit-trailer lines are replaced by `<model>` and
+`<session link>` (no AI model names in committed files, `00_START.md` §0.5 rule 12).
+
+**Where a prompt contains the `Co-Authored-By:` / `Claude-Session:` trailer lines, drop them** (and "ending with the two
+trailer lines"): they were Claude's attribution. Use your own attribution line only if Guy wants one
+(`01_orientation.md` 6.1 on commits). Never sign a commit as a Claude model.
 
 How to read them:
 - Each `agent(\`...\`, { label: 'x', phase: 'Y' })` call is one stage; the template string is the prompt that agent got.
@@ -9,7 +15,8 @@ How to read them:
 - `${...}` are script variables. `${SP}` / `${SH}` = Claude's scratch and shots folders: use your own deliverables folder.
   `${RULES}` / `${BASE}` / `${CTX}`-style constants are defined at the top of the same script: prepend their text.
   `${JSON.stringify(fails)}` = the findings of the previous stage, as JSON.
-- Paths under `/home/user/work/...` are Claude's clones: use your own clone of the named branch.
+- Paths under `/home/user/work/...` are Claude's clones: use your own clone of the named branch. `/opt/godot/...` and
+  `/opt/lavapipe/...` are Claude's install paths: use your own `$G` and `export GODOT="$G"` (`00_START.md` §0.4.0).
 - `schema: REP` asks for a structured report: return ok/fail plus a list of issues with evidence.
 - When you run a critic or verifier stage yourself, run it as a separate conversation that did not build the work and
   does not trust the builder's report (Part 1 §7, Part 8).
@@ -38,8 +45,8 @@ Work clone: /home/user/work/creatures, branch beasts/chapter1 at 0ea8317 (fast-f
 Project rules that apply (CLAUDE.md on main): bodies are never hollow; everything in a map breaks; spell matter is solid (stone/ice hit and lodge or bounce, never pass through a body); every hit takes voxels at the impact point and knocks back; creatures are original (DESIGN "הבסטיארי הקסום": only Wrecksmith's systems are reused, never its monsters; tests/test_ordan_no_wrecksmith.gd); all player text in the 16 languages with no Hebrew in the game; sound: no ElevenLabs, synthesized magic sounds must be organic and never chip/beep/bitcrush-like; contracts in scripts/contracts change only with the lead's OK; no magic numbers outside data/tuning.json; draw-then-aim; deterministic seeded RNG.
 Renders: VK_ICD_FILENAMES=/opt/lavapipe/lvp_icd.json xvfb-run -a -s "-screen 0 1600x900x24" $G --path . --resolution 1600x900 --fixed-fps 30 --write-movie ..., or screenshots from a probe scene; then ffmpeg (H.264 yuv420p). The machine (15 GB) is shared with six other workflows: ONE Godot process at a time per agent, each under about 2.5 GB. Gate: sh tools/gate.sh <test names, at most 8 per run>; suites: $G --headless --path . --script res://tests/run_suites.gd. Run $G --headless --path . --import first.
 Commit fixes on beasts/chapter1 with messages ending in the two lines:
-Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
-Claude-Session: https://claude.ai/code/session_01L62WZU55ki5hLCGynBFgUN
+Co-Authored-By: <model> <noreply@anthropic.com>
+Claude-Session: <session link>
 Push with git push -u origin beasts/chapter1 (retry network errors up to 4 times). No model names in the repo.`
 
 const REP = { type: 'object', properties: { ok: { type: 'boolean' }, summary: { type: 'string' }, failures: { type: 'array', items: { type: 'object', properties: { what: { type: 'string' }, evidence: { type: 'string' }, severity: { type: 'string', enum: ['blocker', 'major', 'minor'] }, fix: { type: 'string' } }, required: ['what', 'severity', 'fix'] } } }, required: ['ok', 'summary', 'failures'] }
@@ -97,8 +104,8 @@ Read CLAUDE.md first. Rules that matter here: bodies are never hollow (each crea
 Guy's words (Hebrew): "It's also important that you create animations, mechanics, attacks and meticulous planning for all the monsters in the game."
 Machine rules: shared machine (about 15 GB RAM, several agents). At most ONE Godot process at a time and check free -m first (wait if under 2000 MB available); check df -h / and keep renders small (delete your intermediate .avi once the mp4 is made). Gate: sh tools/gate.sh <suites>, at most 8 suites per run; pure suites: $G --headless --path . --script res://tests/run_suites.gd. Renders: VK_ICD_FILENAMES=/opt/lavapipe/lvp_icd.json xvfb-run -a -s "-screen 0 1600x900x24" $G --path . --resolution 1600x900 --fixed-fps 30 --write-movie <file.avi> -- <args>, then ffmpeg to H.264 yuv420p mp4. Deliverables go to /tmp/claude-0/s/000975821764/scratchpad/shots/.
 Git: small commits with clear messages ending with the two trailer lines
-Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
-Claude-Session: https://claude.ai/code/session_01L62WZU55ki5hLCGynBFgUN
+Co-Authored-By: <model> <noreply@anthropic.com>
+Claude-Session: <session link>
 and push (retry on network errors). Never push to main. Contracts (scripts/contracts) change only with the lead's OK. Do not modify /home/user/guymov217/voxel_arena.`
 
 const GROUPS = [
@@ -255,8 +262,8 @@ Work clone: ${CL}, branch ${BR}. If ${CL} does not exist: git clone -q /home/use
 What exists to build on: the academy hub on ui/hud-and-hub (scripts/ordan/maps/academy_hub.gd, tests/academy_hub.gd, the pause overlay with settings B8, i18n; style doc docs/style/hud_hub.md: PART B the academy hub, A11 settings); the wizard's look code scripts/ordan/wizard_look.gd, scripts/voxel/skin.gd, shaders/cloth.gdshader, tests/test_ordan_wizard_look.gd and the detail plan docs/style/wizard_detail.md; the clothes layer scripts/body/cloth_*.gd, docs/tech/clothes.md, tools/gen_wizard_body.py; the save system scripts/autoload/save.gd; the network layer scripts/net (the foe must see your look in an online duel). Music: art/audio/music/menu.ogg / menu2.ogg; newer main-theme candidates on origin/music/first-pass (use the one its docs say Guy approved; if none, the current main theme, and say so).
 Godot: G=/opt/godot/Godot_v4.7.2-stable_linux.x86_64. Import: $G --headless --path . --import. Pure suites: $G --headless --path . --script res://tests/run_suites.gd. Gate: sh tools/gate.sh <suites> (max 8 per run; list tests/GATE.txt; floor tests/GATE.min). Renders: VK_ICD_FILENAMES=/opt/lavapipe/lvp_icd.json xvfb-run -a -s "-screen 0 1600x900x24" $G --path . --resolution 1600x900 --fixed-fps 30 --write-movie <file.avi> ..., then ffmpeg to H.264 yuv420p (wait until ffprobe reads the final file).
 The machine is shared and short of RAM: ONE Godot process at a time, and before each launch wait until free -m shows at least 2000 MB available (sleep 30, recheck, up to 20 min). Never kill processes you did not start. Do not touch other clones under /home/user/work or /home/user/guymov217/voxel_arena. Push only ${BR} (git push -u origin ${BR}, retry 4x with backoff). Commit messages end with:
-Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
-Claude-Session: https://claude.ai/code/session_01L62WZU55ki5hLCGynBFgUN
+Co-Authored-By: <model> <noreply@anthropic.com>
+Claude-Session: <session link>
 No model names in anything committed.`
 
 const ISSUES = { type: 'object', properties: { pass: { type: 'boolean' }, summary: { type: 'string' },

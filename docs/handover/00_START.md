@@ -2,7 +2,11 @@
 
 - **Where:** branch `docs/handover` of https://github.com/guymov217/Mage_game.git, directory `docs/handover/`. This file
   is self-contained. The companion script is `tools/handover_status.sh` on the same branch.
-- **State as of:** 20 Dec 2026, 16:20 UTC (heads re-checked with the status script at 16:18 UTC).
+- **State as of:** 20 Dec 2026, 16:20 UTC (heads re-checked with the status script at 16:18 UTC; origin and the
+  machine-only work re-checked at 16:24 UTC).
+- **Lead's pre-handover checklist (`A_lead_prehandover.md` A.1-A.4): NOT RUN at 16:24 UTC.** When the lead runs it, it
+  replaces this line with "run at <time>; saved: <branch @ hash, ...>; scheduled task deleted at <time>". If this line
+  still says NOT RUN, trust only `git ls-remote origin` and the 0.6 table.
 - **Who wrote it, and for whom:** Claude ("the lead", the orchestrating session) wrote it for ChatGPT, who continues while
   Claude's weekly usage is exhausted (reset quoted as "Dec 23, 7pm UTC"). Guy, the owner, will come back to Claude later,
   so leave everything in a state that either assistant can pick up (`10_refreshing.md`).
@@ -25,7 +29,7 @@ followed by the detail and the critic findings.
 | `08_how_claude_worked.md` | the build → independent critic → fix loop, and how to run it as ChatGPT; script index (8.3); Claude's tracker (8.4) |
 | `09_glossary.md`, `10_refreshing.md` | terms; how to keep these files current |
 | `P_stage_prompts.md` | the exact stage prompts of three workflows that REMAINING steps tell you to run |
-| `D_uncommitted_diffs.md` | the small uncommitted changes that were only on Claude's machine (fallback if the lead did not push them) |
+| `D_uncommitted_diffs.md` | the changes that were only on Claude's machine and can be pasted as text: D.1-D.5 (fallback if the lead did not push them) |
 | `A_lead_prehandover.md` | Claude's own checklist, run before the handover. You only verify its result (0.6) |
 
 Conventions: "Part 3A.7" = `03_integration_and_duel.md`, section 3A.7; section numbers are local to each part. Hebrew in
@@ -66,8 +70,9 @@ of phases 4, 6, 7 and 8 are built on about 35 branches, most combined on the int
    started. **Walls go first** (Guy, 20 Dec).
 6. **Duel core vs bot** (Part 3B): plan rev 2 done (`docs/tech/duel_core.md` on `game/duel-core` @ `3b4c8c3`). Package A
    (`game/duel-core-A` @ `b4646aa`) and B (`game/duel-core-B` @ `097360a`) built and pushed. Package C started 15:57 on a
-   local branch `game/duel-core-C` (36 uncommitted files at 16:18; saved as WIP by the lead, verify in 0.6). A's check
-   clip probe was pushed at 16:11 (`b4646aa`). D not started. Plan step 0c (merge integration, then `vfx/spell-look`) was skipped and must be done.
+   local branch `game/duel-core-C` (36 uncommitted files, base `3b4c8c3`, no upstream; **NOT on origin at 16:24**, its
+   agent still writing). A.2 pushes it as WIP; the 0.6 row says whether that happened. A's check
+   clip probe was pushed at 16:11 (`b4646aa`; A is 16 commits ahead of integration, B 15). D not started. Plan step 0c (merge integration, then `vfx/spell-look`) was skipped and must be done.
 7. **Creatures** (Part 06): ChatGPT's 12 creatures + 7 bosses (`beasts/chapter1` @ `1845061`) were fixed by Claude; no
    independent recheck has completed. Deep bestiary (`beasts/bestiary` @ `3660a1c`): 20 design docs, REACTIONS.md,
    FRAMEWORK.md; groups small_a (`6ad8f27`) and small_b (`e3af906`, 16:14) built, still building and rendering; boss groups A and B not built.
@@ -76,13 +81,21 @@ of phases 4, 6, 7 and 8 are built on about 35 branches, most combined on the int
 9. **In integration but not on main**: VFX bible and toolkit, forms Burst/Beam/Wall/Rune/Nova, blades school, the design of
    Mark/Tether/Orbit, the 784 combinations, maps alive, everything breaks, clothes break, wizard detail, HUD and hub,
    music first pass, SFX L1 "game-crisp".
-10. **Machine-only work** (sound system, voices, form-raise, form-new, rune-sigils `492389c`, and the uncommitted changes
-    in the title, creatures, duel C and bestiary small_a clones, plus the workflow scripts) is saved by the
-    lead's checklist before the handover. **Verify it with the table in 0.6.** What is missing there is lost, except the
-    small diffs pasted in `D_uncommitted_diffs.md`.
-11. **Claude's scheduled task** (2026-12-20T18:41Z, "promote critic-passed branches ... resume stopped workflows") and the
-    eleven running workflows: the lead's checklist (`A_lead_prehandover.md` A.1) cancels the task and stops or finishes
-    the workflows before the handover. If a branch still moves after that, follow the concurrency rule in 0.4.
+10. **Machine-only work, NOT YET SAVED at 16:24 UTC** (checked with `git ls-remote origin` and `git status` in each
+    clone): `sound/first-pass`, `sound/voices`, `vfx/form-raise`, `vfx/form-new`, `game/duel-core-C` and
+    `chore/workflow-scripts` are absent from origin; `vfx/rune-sigils` is still `270fc9e` (without `492389c`);
+    `ui/title-and-maker` (`5f23d40`), `beasts/chapter1` (`1845061`) and `beasts/bestiary-small_a` (`6ad8f27`) have no WIP
+    commit, their clones are still dirty. Saving them is the lead's checklist A.2-A.3, which had not been run at 16:24.
+    **Verify the outcome with the table in 0.6 (its "On origin at 16:24" column is the state before the checklist).**
+    Whatever is still missing is lost, except the diffs pasted in `D_uncommitted_diffs.md` (D.1-D.3 probe changes,
+    D.4 form-raise tuning, D.5 rune-sigils `492389c`). Lost for good if missing: the sound system, the voices,
+    form-new, duel package C and the Raise form itself (`8297526` was never pushed; D.4 keeps only its tuning diff).
+11. **Claude's scheduled task `trig_0193dA2mpEsszjD2Smn17yzr`** ("Integration check every 6 hours", one run at
+    2026-12-20T18:41Z: promote critic-passed branches, run a fresh integration on a new dated branch, resume stopped
+    workflows, start the queued ones) was **still enabled at 16:24 UTC**, and the eleven workflows were still running.
+    A.1 deletes the task and stops or finishes the workflows. If the task fired anyway, a branch named
+    `integration/2026-12-20-*` and new heads on the promoted branches or `main` appear on origin after 18:41Z: read their
+    messages and follow the concurrency rule in 0.4. Either way, follow that rule for any branch that moves.
 12. **Not started at all:** networked play (DESIGN step 9), the grimoire and lab (step 11), the 20-duel playtest (step 12),
     modes, ranking and Steam.
 
@@ -100,6 +113,7 @@ of phases 4, 6, 7 and 8 are built on about 35 branches, most combined on the int
 | 16:15 | `beasts/bestiary-small_b` `5e1215d` → `a9bf02a` (the check reel probe), 1/330, 61 not in integration |
 | 16:15 | integration court render try 1 OOM-killed at 16:11; decision: drop the lab act for recheck r1 (Part 3A.7 step 1) |
 | 16:15 | duel priority reconciled (0.4); C/A/B old-base rule (Part 3B.6 step 3) |
+| 16:24 | origin re-checked: the lead's checklist not yet run (0.2 items 10-11, 0.6 column "On origin at 16:24"); scheduled task `trig_0193dA2mpEsszjD2Smn17yzr` still enabled; `GODOT` export added (0.4.0); the gate chunk loop made re-runnable (0.4 action 4); 3A.7 step 4 made the complete merge list; D.4 (form-raise) and D.5 (rune-sigils `492389c`) pasted |
 | 16:18 | `body/sever-anything` `0bfa8c4` → `45d8df4` (Fx.ground_only + 2 `.uid`, was uncommitted); `game/duel-core-A` `7f59309` → `b4646aa` (check-clip probe, was uncommitted); `beasts/bestiary-small_b` → `e3af906` (GATE.min 767) |
 
 ## 0.4.0 Environment (a fresh machine)
@@ -108,6 +122,8 @@ of phases 4, 6, 7 and 8 are built on about 35 branches, most combined on the int
 # Godot 4.7.2-stable exactly (official build): https://godotengine.org/download/archive/4.7.2-stable/
 #   Linux: Godot_v4.7.2-stable_linux.x86_64.zip -> unzip, chmod +x. Jolt is built in; project.godot selects it.
 export G=/path/to/Godot_v4.7.2-stable_linux.x86_64
+export GODOT="$G"   # tools/gate.sh, check.sh and run_tests.sh read $GODOT; without it they fall back to /opt/godot/...
+                    # (gate.sh: every chunk fails "godot exited 127"; check.sh: "Godot not found", exit 2)
 # Headless renders without a GPU (skip lavapipe and xvfb if you have a GPU and a display):
 sudo apt-get install -y xvfb ffmpeg mesa-vulkan-drivers        # mesa-vulkan-drivers ships lavapipe
 export VK_ICD_FILENAMES=/usr/share/vulkan/icd.d/lvp_icd.x86_64.json   # Claude's machine: /opt/lavapipe/lvp_icd.json
@@ -131,7 +147,7 @@ it was not cancelled, after the limit resets on 23 Dec). Before touching a branc
 in the last 2 hours (`git log -1 --format=%cr origin/<branch>`), assume a Claude agent is still on it: work on a sibling
 branch `<branch>-gpt` and merge later. Never force-push. Never rebase a pushed branch.
 
-Run everything from a clone root.
+Run everything from a clone root, with `G` and `GODOT` exported (0.4.0).
 
 1. **Take stock.** `git clone https://github.com/guymov217/Mage_game.git && cd Mage_game && git fetch origin`, then
    `git show origin/docs/handover:tools/handover_status.sh > /tmp/hs.sh && sh /tmp/hs.sh .` Compare with
@@ -147,9 +163,12 @@ Run everything from a clone root.
    $G --headless --path . --import
    sh check.sh                                                   # must print nothing
    $G --headless --path . --script res://tests/run_suites.gd     # expect 259 tests, 0 failed, 0 compile errors
-   grep -vE '^\s*(#|$)' tests/GATE.txt | split -l 8 - /tmp/chunk_
-   for c in /tmp/chunk_*; do GATE_LOG=$c.log GATE_MIN_OK=0 sh tools/gate.sh "$(paste -sd, $c)" > $c.out 2>&1; tail -1 $c.out; done
-   grep -hoE '^ok +[^ ]+' /tmp/chunk_*.log | sort -u | wc -l   # THE canonical GATE.min count: expect 754, 0 FAIL lines
+   D=$(mktemp -d)                                                # a fresh directory every run: safe to re-run after an OOM
+   grep -vE '^\s*(#|$)' tests/GATE.txt | split -l 8 - $D/c_
+   for c in $D/c_??; do GATE_LOG=$c.log GATE_MIN_OK=0 sh tools/gate.sh "$(paste -sd, $c)" > $c.out 2>&1; tail -1 $c.out; done
+   grep -h '^FAIL ' $D/*.log                                     # must print nothing
+   ls $D/c_?? | wc -l; grep -l 'gate: PASS' $D/*.out | wc -l     # the two counts must be equal (every chunk PASSED)
+   grep -hoE '^ok +[^ ]+' $D/*.log | sort -u | wc -l             # THE canonical GATE.min count: expect 754
    ```
 
    **GATE.min = the UNIQUE ok count, on every branch, always** (`tests/runner.gd` matches suites by substring, so a sum
@@ -179,8 +198,7 @@ Run everything from a clone root.
    critic); then the **walls** upgrade group first (`vfx/spell-look-walls`, 3 critic rounds), then blades, boltburst, nova
    and beam; then the rune sigils critics (4 §3.5).
 10. **The next integration run, then the queues.** Cut `integration/2026-12-2x-a` from the new `main` and merge everything
-    in Part 3A.7 step 4 (spell-physics, spell-look, rune-sigils, bestiary + small_a + small_b, title-and-maker,
-    duel-core + A, B, C); add the drawn-cast sever and rune beats to `tests/integration_court.gd` (closes issue 5). Then
+    in the complete list of Part 3A.7 step 4 (that list is the single source; do not merge from memory); add the drawn-cast sever and rune beats to `tests/integration_court.gd` (closes issue 5). Then
     spell physics critics (5D.7), the title/maker cuffs (6C.5), the bestiary bosses (6B.8), the backlog (7.1.3 order).
     After every finished step, send Guy the video and stills with 1-3 Hebrew lines, and refresh these files (Part 10).
 
@@ -219,27 +237,33 @@ The full checklist is `01_orientation.md` §3; CLAUDE.md on main is the original
 11. **Machine discipline on small machines:** one Godot process at a time; ≤ 8 suites per `tools/gate.sh <list>` call;
     never kill a process you did not start; never commit `override.cfg`, `.godot/`, `.avi`, `hitches.txt` or stray probe
     `.uid`/`.import` files; do commit the `.uid` and `.import` files of the scripts and assets you add.
-12. **Never put secrets or the owner's e-mail in any file or commit.** No AI model names inside committed files.
+12. **Never put secrets or the owner's e-mail in any file or commit.** No AI model names inside committed files, and no
+    commit signed as another assistant: Claude's commits ended with a `Co-Authored-By: <Claude model>` line and a
+    `Claude-Session:` link; yours must not (use your own attribution line only if Guy wants one; `01_orientation.md`
+    6.1). The archived prompts (`P_stage_prompts.md`, `chore/workflow-scripts`) have the model name redacted to
+    `<model>`; drop their trailer lines when you use them.
 
-## 0.6 Verification table: the machine-only work (the lead saved it before the handover)
+## 0.6 Verification table: the machine-only work (the lead's checklist saves it before the handover)
 
-Run `git fetch origin && git ls-remote origin` and check each row. "WIP" = a commit titled "WIP saved at handover: <what>".
+Run `git fetch origin && git ls-remote origin` (or `sh tools/handover_status.sh`, whose last table checks these rows) and check each row. "WIP" = a commit titled "WIP saved at handover: <what>".
+The column "On origin at 16:24" is the state measured BEFORE the lead's checklist ran; the lead's A.4 replaces each
+`<WIP hash>` with the real hash. A row still "absent" in your own `git ls-remote origin` means the work was not saved.
 
-| Branch on origin | Must show | What it holds | If missing |
-|---|---|---|---|
-| `docs/handover` | `2ee833a` or newer | these files and `tools/handover_status.sh` | (you are reading it) |
-| `sound/first-pass` | `a646889` or a WIP on it | sound system: 64 events, SoundBank, SoundDirector, tests | lost; tell Guy (7.8) |
-| `sound/voices` | `a76e943` or a WIP on it | wordless wizard voices from CC0 recordings | lost; tell Guy (7.8.2) |
-| `vfx/form-raise` | WIP on `8297526` | Raise form (Rising + reversed Pit) + lab, 6 dirty files | rebuild later (7.2) |
-| `vfx/form-new` | WIP on `b636940` | Mark/Tether/Orbit VFX, 25 files, never critiqued | rebuild from 7.3 |
-| `vfx/rune-sigils` | contains `492389c` | the lean film stage | recreate (Part 4 §3.5 step 1) |
-| `game/duel-core-C` | WIP on `3b4c8c3` | package C: DuelMatch, HUD, replay, round tests | rebuild (3B.4 Package C) |
-| `game/duel-core-A` | `b4646aa` (pushed 16:11) | `tests/duel_a_clip.gd` + `.uid` | - |
-| `ui/title-and-maker` | WIP on `5f23d40` | look_maker fixed_seeds, test_loc, title_shots | `D_uncommitted_diffs.md` D.1 |
-| `beasts/chapter1` | WIP on `1845061` | `tests/creature_shots.gd` | D.2 |
-| `body/sever-anything` | `45d8df4` (pushed 16:14) | `Fx.ground_only`, courtyard, 2 `.uid` | - |
-| `beasts/bestiary-small_a` | WIP on `6ad8f27` | `tests/bestiary_small_a_shots.gd` | D.3 |
-| `chore/workflow-scripts` | any head | `tools/workflows/*.js`: the 48 workflow scripts + `forms_wf.js`, `forms_wfA.js` | `P_stage_prompts.md` holds the prompts you need |
+| Branch on origin | Must show | On origin at 16:24 | What it holds | If missing |
+|---|---|---|---|---|
+| `docs/handover` | `2ee833a` or newer | `564228f` | these files and `tools/handover_status.sh` | (you are reading it) |
+| `sound/first-pass` | `a646889` (or a WIP `<WIP hash>` on it) | **absent** | sound system: 64 events, SoundBank, SoundDirector, tests | lost; tell Guy (7.8) |
+| `sound/voices` | `a76e943` (or a WIP `<WIP hash>` on it) | **absent** | wordless wizard voices from CC0 recordings | lost; tell Guy (7.8.2) |
+| `vfx/form-raise` | WIP `<WIP hash>` on `8297526` | **absent** | Raise form (Rising + reversed Pit) + lab; the WIP adds 2 changed files (`data/vfx_raise.json`, `tests/vfx_raise.gd`) | rebuild (7.2); tuning diff in D.4 |
+| `vfx/form-new` | WIP `<WIP hash>` on `b636940` | **absent** | Mark/Tether/Orbit VFX, 25 files, never critiqued | rebuild from 7.3 |
+| `vfx/rune-sigils` | contains `492389c` | `270fc9e` (**without** `492389c`) | the lean film stage | apply D.5 |
+| `game/duel-core-C` | WIP `<WIP hash>` on `3b4c8c3` | **absent** | package C: DuelMatch, HUD, replay, round tests (36 files) | rebuild (3B.4 Package C) |
+| `game/duel-core-A` | `b4646aa` | `b4646aa` (pushed 16:11) | `tests/duel_a_clip.gd` + `.uid` | - |
+| `ui/title-and-maker` | WIP `<WIP hash>` on `5f23d40` | `5f23d40` (no WIP) | look_maker fixed_seeds, test_loc, title_shots | `D_uncommitted_diffs.md` D.1 |
+| `beasts/chapter1` | WIP `<WIP hash>` on `1845061` | `1845061` (no WIP) | `tests/creature_shots.gd` | D.2 |
+| `body/sever-anything` | `45d8df4` | `45d8df4` (pushed 16:14) | `Fx.ground_only`, courtyard, 2 `.uid` | - |
+| `beasts/bestiary-small_a` | WIP `<WIP hash>` on `6ad8f27` | `6ad8f27` (no WIP) | `tests/bestiary_small_a_shots.gd` | D.3 |
+| `chore/workflow-scripts` | any head (`<WIP hash>`) | **absent** | `tools/workflows/*.js`: the 48 workflow scripts + `forms_wf.js`, `forms_wfA.js` (model name redacted) | `P_stage_prompts.md` holds the prompts you need |
 
 A WIP commit was never reviewed: read its diff before building on it. A head that moved beyond these: read the messages
 and apply the concurrency rule (0.4).
@@ -248,7 +272,8 @@ and apply the concurrency rule (0.4).
 
 `tools/handover_status.sh` (branch `docs/handover`; full text in `10_refreshing.md` 10.3) is POSIX sh and read-only: it
 runs `git fetch` and git queries. For every branch on origin it prints the head hash, date and subject; behind/ahead of
-`origin/main`; `tests/GATE.min`; and whether the head is contained in the newest `integration/*` branch.
+`origin/main`; `tests/GATE.min`; and whether the head is contained in the newest `integration/*` branch. Its last table checks the
+machine-only rows of 0.6 (ABSENT / MISSING <commit> / ok, with the WIP hash if there is one).
 
 ```sh
 sh tools/handover_status.sh [path-to-clone]      # NOFETCH=1 to skip the fetch

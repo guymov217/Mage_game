@@ -29,25 +29,26 @@ Workflow files on Claude's machine (ChatGPT cannot run these, so the briefs and 
 
 ## 7.0 First: verify that the machine-only work reached origin
 
-Claude's lead saves this work BEFORE the handover (`docs/handover/A_lead_prehandover.md` has its commands). You cannot
-push from Claude's machine, so your job is only to verify. Run `git fetch origin` and `git ls-remote origin`, and compare
-with the table below (it is the same table as `00_START.md` §0.6).
+Claude's lead saves this work BEFORE the handover (`docs/handover/A_lead_prehandover.md` has its commands). **At 16:24
+UTC the checklist had not been run yet** (column "On origin at 16:24"); the lead's A.4 replaces each `<WIP hash>` below
+with the real hash. You cannot push from Claude's machine, so your job is only to verify. Run `git fetch origin` and
+`git ls-remote origin`, and compare with the table below (it is the same table as `00_START.md` §0.6).
 
-| What | Branch on origin | Must be at | If it is missing |
-|---|---|---|---|
-| Sound system (64 events, sound bank, sound director) | `sound/first-pass` | `a646889`, or a later "WIP saved at handover" commit on it | Lost. Tell Guy; do not rebuild before he decides (7.8) |
-| Wizard mumble voices (212 files) | `sound/voices` | `a76e943`, or a later WIP commit | Lost. Tell Guy (7.8.2) |
-| Raise form (Rising + reversed Pit + Raise lab) | `vfx/form-raise` | a "WIP saved at handover" commit on top of `8297526` (6 dirty files, incl. `data/vfx_raise.json`, `tests/vfx_raise.gd`) | Rebuild from 7.2 when forms resume |
-| New-forms VFX (Mark, Tether, Orbit) | `vfx/form-new` | a "WIP saved at handover" commit on top of `b636940` (25 files) | Rebuild from 7.3 and `design/new-forms` |
-| Rune sigils lean film stage | `vfx/rune-sigils` | contains `492389c` | Recreate (Part 4 §3.5 step 1) |
-| Duel package C (rounds, HUD, replay) | `game/duel-core-C` | a "WIP saved at handover" commit on `3b4c8c3` | Rebuild from Part 3B.4 Package C and plan 4.4/5C |
-| Duel package A check clip | `game/duel-core-A` | `b4646aa` (pushed 16:11) | - |
-| Title probe changes | `ui/title-and-maker` | a WIP commit on top of `5f23d40` (3 files) | Appendix D.1 |
-| Creature shots probe change | `beasts/chapter1` | a WIP commit on top of `1845061` | Appendix D.2 |
-| Gore Fx.ground_only + `.uid` files | `body/sever-anything` | `45d8df4` (pushed 16:14) | - |
-| Bestiary small_a shots probe change | `beasts/bestiary-small_a` | a WIP commit on top of `6ad8f27` | Appendix D.3 |
-| The 48 workflow scripts + `forms_wf.js`, `forms_wfA.js` | `chore/workflow-scripts` (`tools/workflows/*.js`) | any commit | The prompts you need are in `docs/handover/P_stage_prompts.md`; the rest are summarised in the parts |
-| SFX voxel restyle (rejected by Guy) | `sound/sfx-voxel` | optional archive `544e809` | Not needed; never merge it |
+| What | Branch on origin | Must be at | On origin at 16:24 | If it is missing |
+|---|---|---|---|---|
+| Sound system (64 events, sound bank, sound director) | `sound/first-pass` | `a646889`, or a later WIP `<WIP hash>` on it | **absent** | Lost. Tell Guy; do not rebuild before he decides (7.8) |
+| Wizard mumble voices (212 files) | `sound/voices` | `a76e943`, or a later WIP `<WIP hash>` | **absent** | Lost. Tell Guy (7.8.2) |
+| Raise form (Rising + reversed Pit + Raise lab) | `vfx/form-raise` | WIP `<WIP hash>` on top of `8297526`: 2 changed files (`data/vfx_raise.json`, `tests/vfx_raise.gd`) | **absent** | Rebuild from 7.2 when forms resume; the tuning diff is Appendix D.4 |
+| New-forms VFX (Mark, Tether, Orbit) | `vfx/form-new` | WIP `<WIP hash>` on top of `b636940` (25 files) | **absent** | Rebuild from 7.3 and `design/new-forms` |
+| Rune sigils lean film stage | `vfx/rune-sigils` | contains `492389c` | `270fc9e` (without it) | Apply Appendix D.5 |
+| Duel package C (rounds, HUD, replay) | `game/duel-core-C` | WIP `<WIP hash>` on `3b4c8c3` (36 files) | **absent** | Rebuild from Part 3B.4 Package C and plan 4.4/5C |
+| Duel package A check clip | `game/duel-core-A` | `b4646aa` (pushed 16:11) | `b4646aa` | - |
+| Title probe changes | `ui/title-and-maker` | WIP `<WIP hash>` on top of `5f23d40` (3 files) | `5f23d40` (no WIP) | Appendix D.1 |
+| Creature shots probe change | `beasts/chapter1` | WIP `<WIP hash>` on top of `1845061` | `1845061` (no WIP) | Appendix D.2 |
+| Gore Fx.ground_only + `.uid` files | `body/sever-anything` | `45d8df4` (pushed 16:14) | `45d8df4` | - |
+| Bestiary small_a shots probe change | `beasts/bestiary-small_a` | WIP `<WIP hash>` on top of `6ad8f27` | `6ad8f27` (no WIP) | Appendix D.3 |
+| The 48 workflow scripts + `forms_wf.js`, `forms_wfA.js` | `chore/workflow-scripts` (`tools/workflows/*.js`) | any commit (`<WIP hash>`) | **absent** | The prompts you need are in `docs/handover/P_stage_prompts.md`; the rest are summarised in the parts |
+| SFX voxel restyle (rejected by Guy) | `sound/sfx-voxel` | optional archive `544e809` | absent | Not needed; never merge it |
 
 A branch whose head moved after the hash given here may have been moved by a Claude agent that was still running. Read
 the new commit messages first, then follow the concurrency rule in `00_START.md` §0.4.

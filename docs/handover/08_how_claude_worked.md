@@ -124,7 +124,7 @@ ChatGPT cannot spawn independent agents the way Claude's workflows did. Emulate 
 | ordan-duel-core-wf_ea645fbc-030 | game/duel-core, -A, -B (-C, -D) | `build:C` running |
 | ordan-handover-wf_a23cadcd-806 | docs/handover (this handover) | - |
 
-A Claude scheduled task was set for 2026-12-20T18:41Z: "promote critic-passed branches one by one, run a fresh integration on a new dated branch including the newer branches, resume stopped workflows". It lives only in Claude's infrastructure. The lead's pre-handover checklist cancels it; do these steps by hand (Part 3A.7 step 4). If it was not cancelled, it may push when Claude's limits reset (23 Dec): follow the concurrency rule in Part 0 section 0.4.
+A Claude scheduled task (`trig_0193dA2mpEsszjD2Smn17yzr`, "Integration check every 6 hours", still enabled at 16:24 UTC) was set for 2026-12-20T18:41Z: "promote critic-passed branches one by one, run a fresh integration on a new dated branch including the newer branches, resume stopped workflows". It lives only in Claude's infrastructure. The lead's pre-handover checklist A.1 deletes it (check `00_START.md` §0.2 item 11); do these steps by hand (Part 3A.7 step 4). If it was not cancelled, it may push when Claude's limits reset (23 Dec): follow the concurrency rule in Part 0 section 0.4.
 
 ## 8.4 Claude's task tracker at handover (labels lag the branches; the chapters are authoritative)
 

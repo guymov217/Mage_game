@@ -519,7 +519,7 @@ never alike, not cluttered, independent critics."
 | `1de498d` | Invariant tests tests/data/test_rune_sigil.gd (pure suite) and the fixes they found (blades slats over budget at small/medium -> 2 cubes each; ice and blades scars over 40 voxels thinned; TK heart not darkest at small -> `faint_rank`) |
 | `18761a7`, `c231d69` | Film probe, edit tool tools/rune_sigils_edit.py, lab tests/rune_sigil_lab.gd, doc build notes (section 10) |
 | `270fc9e` | shots/rune_sigils_before_after.png (old ring + glyph decal vs carved sigil, per school, waiting rune 3/4 view from 4 m) and its stills probe tests/rune_look_stills.gd |
-| `492389c` **not on origin at 16:15** (the lead's checklist pushes it; verify in `00_START.md` §0.6) | tests/rune_sigils_film.gd rewritten as a lean stage (the game's Rune effect on a RuneTrap, courtyard floor, one wizard) so a take fits memory. If it never reaches GitHub, recreate it: the previous version used the full lab stage and was OOM-killed. |
+| `492389c` **not on origin at 16:15** (the lead's checklist pushes it; verify in `00_START.md` §0.6) | tests/rune_sigils_film.gd rewritten as a lean stage (the game's Rune effect on a RuneTrap, courtyard floor, one wizard) so a take fits memory. If it never reaches GitHub, apply `D_uncommitted_diffs.md` D.5 (the whole commit as a diff); otherwise recreate it: the previous version used the full lab stage and was OOM-killed. |
 
 Relief technique chosen: option 3 (baked relief with stepped parallax in the plate + raised MultiMesh) = high setting.
 The stencil plate was NOT built (blind A/B still open). Tests in test_rune_sigil.gd: test_every_school_has_every_layer,
