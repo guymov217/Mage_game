@@ -55,7 +55,7 @@ func _ready() -> void:
 				if only.is_empty() or key in only:
 					await _portrait(key)
 		"action":
-			for part in ["ink", "merge", "hit", "fold", "tome", "clear", "shot"]:
+			for part in ["ink", "merge", "hit", "fold", "tome", "clear", "shot", "react"]:
 				if only.is_empty() or part in only:
 					await call("_action_" + part)
 		"tour":
@@ -291,6 +291,31 @@ func _action_hit() -> void:
 	await _shot("a3_hit_voxels")
 	await _wait(0.12)
 	await _shot("a3_hit_voxels_b")
+
+
+func _action_react() -> void:
+	# 8. The shared reaction layer (docs/bestiary/REACTIONS.md): drawn Bolts of five schools at the toad, from the player's view.
+	# Each is pushed by its momentum (CreatureKnock), takes voxels its element's way (HitChips), and answers at once (CreatureReact:
+	# flinch, cry, the school's first frame; air: grit, no flash; telekinesis: violet rim, held, then thrown). AI held: only the
+	# reactions move it. For --write-movie (the whole run is the clip).
+	await _open("alchemy_toad")
+	await _wait(0.6)
+	var toad: Creature = d.active[0]
+	toad.stagger = 600.0
+	for school: String in ["fire", "ice", "air", "telekinesis", "earth"]:
+		if not toad.alive:
+			break
+		caption.text = "%s Bolt" % school
+		toad.last_knock = {}
+		await _cast(d.glyph(school), toad.pos() + Vector3.UP * toad.extent.y * 0.4)
+		for i in 240:
+			await get_tree().physics_frame
+			if not toad.last_knock.is_empty():
+				break
+		if not toad.last_knock.is_empty():
+			caption.text = "%s Bolt: %s, %.1f m/s, cry %s" % [school, KnockbackModel.TIER_NAMES[int(toad.last_knock.tier)], float(toad.last_knock.dv), toad.rx.last_cry]
+			print("react ", school, " ", toad.last_knock.tier, " ", toad.last_knock.dv)
+		await _wait(1.4)
 
 
 func _action_fold() -> void:
