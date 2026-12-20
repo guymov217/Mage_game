@@ -2,7 +2,9 @@
 
 # Part 7. Backlog: not started, paused, and the rest of the DESIGN plan
 
-> Snapshot of this part: 20 Dec 2026, ~15:50 UTC (read-only, nothing re-run). **Heads, GATE.min values and states in this part were corrected in place at the 16:15 UTC refresh (changelog: `00_START.md` §0.3).** Cross-references "01..07" / "section 0N" mean Part 1..7 of this handover.
+> **20 Dec continuation.** Use [PROGRESS.md](PROGRESS.md) and [00_START §0.2](00_START.md#02-current-work-on-20-dec-2026) for the new branches and the latest test evidence. Guy requires new branches only. Leave `main` and the original source branches untouched. The original workflows, branch operations and pending lists below are historical.
+
+> Original notes from 20 Dec 2026, ~15:50 UTC. The 16:35 UTC handover snapshot is in 00_START §0.6. All workflows stopped. Earlier journals, attempts and render paths below are historical. Cross-references "01..07" / "section 0N" mean Part 1..7 of this handover.
 
 Snapshot: 2026-12-20, about 15:50 UTC. Read only. Nothing in this section was re-run: Godot and the gate were NOT run while it was written, because the machine was short of memory. Every number below comes from commits, workflow journals, critic outputs or the lead's messages to Guy. Re-verify a number before you rely on it in a promotion.
 
@@ -12,14 +14,14 @@ Status tags:
 - **REMAINING**: not started, or must be redone. Written as ordered steps, each with acceptance criteria and the critic check to repeat.
 
 Cross references:
-- Section 01 has the rules (CLAUDE.md), run recipes, the critic process (01 §7) and the machine-only items (01 §9).
-- Section 02 has the branch map, the merge order (02 §2.5) and the LOCAL ONLY branches (02 §2.6).
+- Section 01 has the rules (CLAUDE.md), run recipes, the critic process (01 §7) and the saved and local resources (01 §9).
+- Section 02 has the branch map, the merge order (02 §2.5) and the archived branches (02 §2.6).
 - Section 03 has the integration and the duel core (packages A to D).
 - Section 04 has looks, runes and the VFX bible. 04 §5 is the short version of the 21-school VFX item.
 - Section 05 has knockback, voxel loss, solid matter, spell physics and gore. Their open critic findings are listed there, not here.
 - Section 06 has beasts and the title/character maker.
 
-**Forms scripts.** Forms B (`wf_35df39a6-199`, `vfx/form-nova`) used `forms_wf.js`; forms A (`wf_17285e8b-ace`) used `forms_wfA.js`. Both were machine-only scratch; the lead's checklist commits them to `chore/workflow-scripts:tools/workflows/` (verify in 7.0). Their briefs are summarised in 7.2.
+**Forms scripts.** Forms B (`wf_35df39a6-199`, `vfx/form-nova`) used `forms_wf.js`; forms A (`wf_17285e8b-ace`) used `forms_wfA.js`. Both are saved in `chore/workflow-scripts:tools/workflows/` (verify in 7.0). Their briefs are summarised in 7.2.
 
 Workflow files on Claude's machine (ChatGPT cannot run these, so the briefs and acceptance criteria are copied into this section):
 - Run records: `/root/.claude/projects/-home-user/ba139d2d-dc60-57c8-ac78-ff84ba288c97/workflows/wf_<id>.json`
@@ -27,33 +29,40 @@ Workflow files on Claude's machine (ChatGPT cannot run these, so the briefs and 
 
 ---
 
-## 7.0 First: verify that the machine-only work reached origin
+## 7.0 Work saved at handover
 
-Claude's lead saves this work BEFORE the handover (`docs/handover/A_lead_prehandover.md` has its commands). **At 16:24
-UTC the checklist had not been run yet** (column "On origin at 16:24"); the lead's A.4 replaces each `<WIP hash>` below
-with the real hash. You cannot push from Claude's machine, so your job is only to verify. Run `git fetch origin` and
-`git ls-remote origin`, and compare with the table below (it is the same table as `00_START.md` §0.6).
+**20 Dec continuation.** The combined candidate includes the saved spell, audio, creature and title packages. The offline duel is playable. Keep online matchmaking, ranking, progression and human playtesting on the backlog. Coverage of a saved branch in integration establishes neither critic approval nor approval of a main-branch release.
 
-| What | Branch on origin | Must be at | On origin at 16:24 | If it is missing |
-|---|---|---|---|---|
-| Sound system (64 events, sound bank, sound director) | `sound/first-pass` | `a646889`, or a later WIP `<WIP hash>` on it | **absent** | Lost. Tell Guy; do not rebuild before he decides (7.8) |
-| Wizard mumble voices (212 files) | `sound/voices` | `a76e943`, or a later WIP `<WIP hash>` | **absent** | Lost. Tell Guy (7.8.2) |
-| Raise form (Rising + reversed Pit + Raise lab) | `vfx/form-raise` | WIP `<WIP hash>` on top of `8297526`: 2 changed files (`data/vfx_raise.json`, `tests/vfx_raise.gd`) | **absent** | Rebuild from 7.2 when forms resume; the tuning diff is Appendix D.4 |
-| New-forms VFX (Mark, Tether, Orbit) | `vfx/form-new` | WIP `<WIP hash>` on top of `b636940` (25 files) | **absent** | Rebuild from 7.3 and `design/new-forms` |
-| Rune sigils lean film stage | `vfx/rune-sigils` | contains `492389c` | `270fc9e` (without it) | Apply Appendix D.5 |
-| Duel package C (rounds, HUD, replay) | `game/duel-core-C` | WIP `<WIP hash>` on `3b4c8c3` (36 files) | **absent** | Rebuild from Part 3B.4 Package C and plan 4.4/5C |
-| Duel package A check clip | `game/duel-core-A` | `b4646aa` (pushed 16:11) | `b4646aa` | - |
-| Title probe changes | `ui/title-and-maker` | WIP `<WIP hash>` on top of `5f23d40` (3 files) | `5f23d40` (no WIP) | Appendix D.1 |
-| Creature shots probe change | `beasts/chapter1` | WIP `<WIP hash>` on top of `1845061` | `1845061` (no WIP) | Appendix D.2 |
-| Gore Fx.ground_only + `.uid` files | `body/sever-anything` | `45d8df4` (pushed 16:14) | `45d8df4` | - |
-| Bestiary small_a shots probe change | `beasts/bestiary-small_a` | WIP `<WIP hash>` on top of `6ad8f27` | `6ad8f27` (no WIP) | Appendix D.3 |
-| The 48 workflow scripts + `forms_wf.js`, `forms_wfA.js` | `chore/workflow-scripts` (`tools/workflows/*.js`) | any commit (`<WIP hash>`) | **absent** | The prompts you need are in `docs/handover/P_stage_prompts.md`; the rest are summarised in the parts |
-| SFX voxel restyle (rejected by Guy) | `sound/sfx-voxel` | optional archive `544e809` | absent | Not needed; never merge it |
+### Original saved refs
 
-A branch whose head moved after the hash given here may have been moved by a Claude agent that was still running. Read
-the new commit messages first, then follow the concurrency rule in `00_START.md` §0.4.
+The lead's checklist is complete. The original clone-only inventory is preserved in Appendix A.
+This table matches Part 0 §0.6 at the handover. Review the diffs before resuming any unfinished work.
 
-Untracked junk in the clones (`hitches.txt`, `*.uid`, `*.import` of probes) is not work and is never committed.
+| Branch | Verified head | Evidence and next step |
+|---|---|---|
+| `docs/handover` | `e2c6e20` | Final state and the original checklist are preserved. |
+| `sound/first-pass` | `a646889` | 64 sound events, SoundBank, SoundDirector and tests. Integrate the selected L1 set in 7.8. |
+| `sound/voices` | `a76e943` | Real, wordless wizard recordings. Voice review is pending. |
+| `sound/sfx-voxel` | `544e809` | Rejected restyle archived for reference. Keep L1. |
+| `vfx/form-raise` | `4e45615` | WIP tuning and probe on `8297526` (Raise, Pit and lab). See D.4. |
+| `vfx/form-new` | `197beab` | WIP on `b636940`, 25 files for Mark, Tether and Orbit. Critique pending. |
+| `vfx/rune-sigils` | `b75c1cd` | Includes `492389c` (D.5), the seven-school film and its contact sheet. |
+| `vfx/solid-matter` | `7b85aa2` | WIP on `faa3d87`, two files to stop frost mist behind the target. Use SolidLink when integrating. |
+| `vfx/spell-physics` | `097fa9f` | WIP on `271eca9` adds the SCHOOLS filter to the Nova film probe. |
+| `game/duel-core` | `8f34cf5` | Only five temporary worktree gitlinks on top of plan `3b4c8c3`. Keep them out of the game. |
+| `game/duel-core-A` | `b4646aa` | Includes the check clip probe and UID. |
+| `game/duel-core-B` | `097360a` | Dodge test and combat package. |
+| `game/duel-core-C` | `d43f425` | WIP on `3b4c8c3`, 36 files for DuelMatch, HUD, replay and round tests. |
+| `ui/title-and-maker` | `43d5f0a` | WIP on `5f23d40`, three files for fixed seeds, localization tests and captures. See D.1. |
+| `beasts/chapter1` | `9f5368a` | WIP on `1845061`, creature shots probe. See D.2. |
+| `body/sever-anything` | `45d8df4` | Ground-only decals and two UIDs. |
+| `beasts/bestiary-small_a` | `8d175c9` | WIP on `6ad8f27`, shots probe. See D.3. |
+| `beasts/bestiary-small_b` | `6e9742c` | WIP on `ec09d6e`, toad and ordinary trial test changes. Inspect both before use. |
+| `backup/env-courtyard-wip` | `13b9eae` | Compare the old dressing to maps/alive before reuse. |
+| `backup/maps-library-wip` | `0a3bd20` | Old library probe. Diff before reuse. |
+| `chore/workflow-scripts` | `887381d` | 50 scripts under `tools/workflows/`, including the two forms workflows. |
+
+Keep generated scratch files out of commits.
 
 ---
 
@@ -84,15 +93,15 @@ Total estimate: 4 to 6 weeks of work, in 5 stages.
 4. Modes: 6-10 days. Network, waves, deathmatch, hub, progression.
 5. Polish and launch: 3-5 days.
 
-Guy's standing order (20 Dec, 10:18): "בינתיים לא, תמשיך לממש את שאר התוכנית ותאחד אחד לשלב". In English: "Not for now. Keep building the rest of the plan and merge stage by stage." So:
+Original instruction (20 Dec, 10:18, before Guy restricted work to new branches): "בינתיים לא, תמשיך לממש את שאר התוכנית ותאחד אחד לשלב". In English: "Not for now. Keep building the rest of the plan and merge stage by stage." So:
 - no download build yet;
 - don't jump the duel ahead of the plan;
-- keep merging into main one stage at a time.
+- the original main promotion plan is suspended. Keep stage merges on new branches.
 
 ### 7.1.3 Recommended order for the backlog in this section
 
 Do these after section 03 lands and after `vfx/spell-look` (wf_25221d15) lands:
-1. 7.0: verify the machine-only work reached origin.
+1. Review the WIP diffs for your workstream (7.0).
 2. Forms A and B (7.2), because every other form and school builds on them.
 3. The 21-school VFX (7.4), one school at a time.
 4. New forms VFX (7.3), then the combos round-3 fixes (7.10).
@@ -100,7 +109,7 @@ Do these after section 03 lands and after `vfx/spell-look` (wf_25221d15) lands:
 6. Maps alive and everything breaks (7.5). The Ward (7.9.4).
 7. Clothes, wizard detail, HUD and hub (7.9).
 8. Blades VFX (7.11), only if `vfx/spell-look` did not already cover it.
-9. Stage 4: bot, then network (7.1.1).
+9. Stage 4 originally listed bot, then network (7.1.1). The offline opponent is now playable. Keep networking separate.
 10. Steam build (7.13), only when Guy asks.
 
 ---
@@ -167,7 +176,7 @@ Guy's rule (18 Dec): a rune is visible at any range. It is clear up to 8 m, fain
 
 Evidence directories (machine-only, not in the repo): `burstcrit/`, `crit_beam/`, `critic_wall/`, `critic_rune/`.
 
-**Overlap to settle first.** `vfx/spell-look` (wf_25221d15, running) upgrades the IN-PLAY look of walls, beam, nova and burst, with a walls group and 3 critic rounds. Guy's 20 Dec 13:25 "improve the magical walls" means the Wall SPELL, and spell-look owns that. Before resuming forms A:
+**Overlap to settle first.** `vfx/spell-look` (wf_25221d15, paused) upgrades the IN-PLAY look of walls, beam, nova and burst, with a walls group and 3 critic rounds. Guy's 20 Dec 13:25 "improve the magical walls" means the Wall SPELL, and spell-look owns that. Before resuming forms A:
 - Diff `vfx/spell-look` against `vfx/form-wall` and `vfx/form-beam`.
 - One owner per look: in-game look from spell-look, showcase reels from forms A, and the reels must render the spell-look code.
 - Otherwise the merge will conflict on `wall_fx.gd` and the beam scripts.
@@ -203,12 +212,12 @@ Items and deliverables:
 
 Status: all 4 builds errored on the usage limit (17 Dec, 14:10). Still:
 - **Nova**: IN PROGRESS. `vfx/form-nova` at `d300b98` is on origin and in integration: a floor wave and a robe aura for the 6 MVP schools. Clone `/home/user/work/vfxf_nova` has dirty `aura_wrap.gd` and `tests/vfx_nova.gd`; check them and commit if useful. Never critiqued.
-- **Raise**: IN PROGRESS, LOCAL ONLY. `vfx/form-raise` at `8297526` ("every MVP school's Rising and the reversed Pit, and the Raise lab"), in `/home/user/work/vfxf_raise`. Never pushed, never critiqued. See 7.0.
+- **Raise** is on `vfx/form-raise` at `4e45615`. The tuning and probe accompany Rising, the reversed Pit and the lab at `8297526`. Critique is pending.
 - **Imbue**: REMAINING. Never built.
 - **Variants**: REMAINING. Never built.
 
 REMAINING, in order:
-1. 7.0: verify `vfx/form-raise` is on origin.
+1. Review the Raise WIP at `4e45615`.
 2. Nova: run the critic.
    Acceptance: the nova matrix and reel exist; air vs TK distinct; `pass: true` within 3 rounds. Spell-look also touches nova, so apply the 7.2.1 overlap rule.
 3. Raise: render the deliverables and run the critic.
@@ -259,7 +268,7 @@ Other problems:
 - The question mark reads as Mark 1-3% of the time; the target is 0.5% or less.
 - Fallback recorded in the design doc: teach "pause then tick". If that also fails, replace the Mark gesture with a new one (ask Guy; he approved the gesture sheet).
 
-IN PROGRESS: VFX. All stages failed. Uncommitted work is only in `/home/user/work/vfxf_newforms` (branch `vfx/form-new` on `b636940`, 25 files):
+IN PROGRESS. `vfx/form-new` has 25 WIP files at `197beab` on `b636940`. Review before continuing.
 - `data/vfx_new_forms.json`
 - `mark_fx.gd`, `tether_fx.gd`, `orbit_fx.gd`, `nf_data.gd`
 - bible edits
@@ -267,7 +276,7 @@ IN PROGRESS: VFX. All stages failed. Uncommitted work is only in `/home/user/wor
 The VFX brief is in the workflow script, lines 90-125.
 
 REMAINING, in order:
-1. 7.0: verify `vfx/form-new` is on origin.
+1. Inspect the saved VFX diff at `197beab`.
 2. Recognizer:
    - Get Mark and Orbit apart from spiral and wave, and restore Nova to at least 95%.
    - Bring `recognize()` under 1 ms mean.
@@ -461,7 +470,7 @@ REMAINING:
 
 How Guy got to L1:
 - 17 Dec, 06:04: SFX must fit voxels, but not be fully realistic.
-- The voxel restyle (`sound/sfx-voxel` `544e809`, LOCAL ONLY) was rejected at 09:03: "the processed version sounds very very weird and not good".
+- The voxel restyle (`sound/sfx-voxel` `544e809`, archived on origin) was rejected at 09:03: "the processed version sounds very very weird and not good".
 - The grounded set was "too realistic" (11:35).
 - A style ladder L0-L3 was sent at 13:54. Guy picked **L1** at 13:57.
 - CLAUDE.md now says: SFX at L1, "game-crisp".
@@ -489,7 +498,11 @@ REMAINING:
 
 ---
 
-## 7.8 Sound system and voices (machine-only until the lead's checklist pushes them; verify in 7.0)
+## 7.8 Sound system and voices (saved on origin)
+
+**Continuation** · `7d5ce64` restores short release cues and tests each take. `8cfbc563` wires courtyard sound while retaining the selected L1 mixes. Guy's listening review still governs sound approval. Preserve the original voice restrictions.
+
+**Original scope**
 
 ### 7.8.1 Sound system
 
@@ -500,10 +513,10 @@ Branch `sound/first-pass`, clone `/home/user/work/sound`.
   - `tests/data/test_sounds.gd` and `tests/test_ordan_sound.gd`;
   - GATE.min raised from 466 to 472.
 - `a646889`: `test_verify_sound`.
-No origin branch has `sound_director.gd`.
+Verified `scripts/ordan/sound_director.gd` on `sound/first-pass`.
 
 REMAINING:
-1. Verify it is on origin (7.0).
+1. Review `a646889` against the current integration branch.
 2. Merge the newest integration branch into it (never rebase a pushed branch). GATE.min will conflict: re-measure the unique count.
 3. Connect the L1 set (7.7) and the music layers (7.6).
 4. Acceptance: the sound tests pass in the gate; a duel in the courtyard plays every event with no missing file.
@@ -538,7 +551,7 @@ Source recordings (from the branch's CREDITS; download again from these pins):
 The URLs are `https://github.com/<owner>/<repo>` at the pinned commit, and `https://freesound.org/s/<id>/`.
 
 REMAINING:
-1. Verify it is on origin (7.0).
+1. Review the recordings and source credits at `a76e943`.
 2. Audit that no output contains understandable words. Play the files and run a speech-to-text check: it should find no words.
 3. Critic: a "voice" critic checks for no words, a quiet level, and the 3 identities being distinct.
 4. Send Guy a sample. He has not heard the voices yet.
@@ -551,6 +564,10 @@ REMAINING:
 All four branches are in integration. None has passed a critic.
 
 ### 7.9.1 HUD and academy hub (`ui/hud-and-hub`)
+
+**Continuation** · Part 3B now covers playable best-of-three matches, the actual package C HUD, offline pause, explicit rematches and quitting. `tests/test_ordan_hub.gd` exercises the path from the academy. Check the original visual criteria and any open HUD findings in [PROGRESS.md](PROGRESS.md).
+
+**Original scope**
 
 DONE:
 - `d4db250`: `docs/style/hud_hub.md` plus mockups.

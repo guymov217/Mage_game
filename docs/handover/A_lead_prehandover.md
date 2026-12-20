@@ -1,14 +1,13 @@
 # Appendix A. The lead's pre-handover checklist (Claude runs this on its own machine BEFORE Guy hands over)
 
-ChatGPT: you cannot run this (the paths are on Claude's machine). It is here so you know what was done; check the result
-with the table in `00_START.md` §0.6.
+**Historical checklist, completed.** FINAL_STATE records the final save and disabled schedule. The verified heads are in Part 0 §0.6. The instructions and partial status below describe the original machine before the save. Do not rerun them.
 
 Claude (the lead): run it in this order, one step at a time. Never `git add -A`: add the named files only. Never commit
 `hitches.txt`, `tools/dev2_*.gd.uid` or `screens/*.png.import` junk. Every commit ends with the two trailer lines (these
 are Claude's own commits, so its own attribution is correct here). A.1 and the rest of A.2 are for the moment of the
 handover (when Guy's usage runs out), not before: while Guy still has usage, the workflows keep running.
 
-Status line (re-checked with `git ls-remote https://github.com/guymov217/Mage_game.git` at 16:33 UTC, 20 Dec 2026):
+Historical status at 16:33 UTC, 20 Dec 2026, before the final save at 16:35 UTC.
 **A.1 not run (handover time only; correctly not run yet) · A.2 partly done (16:30-16:32 UTC: sound/first-pass `a646889`,
 sound/voices `a76e943`, sound/sfx-voxel `544e809`, vfx/form-raise WIP `4e45615`, vfx/form-new WIP `197beab`,
 backup/env-courtyard-wip `13b9eae`, backup/maps-library-wip `0a3bd20`; vfx/rune-sigils `492389c` pushed by its own agent,

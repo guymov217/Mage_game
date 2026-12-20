@@ -2,7 +2,9 @@
 
 # Part 1. Orientation: the project, the rules, the architecture, how to work
 
-> Snapshot of this part: 20 Dec 2026, ~15:30 UTC (read-only, nothing re-run). **Heads, GATE.min values and states in this part were corrected in place at the 16:15 UTC refresh (changelog: `00_START.md` §0.3).** Cross-references "01..07" / "section 0N" mean Part 1..7 of this handover.
+> **20 Dec continuation.** Use [PROGRESS.md](PROGRESS.md) and [00_START §0.2](00_START.md#02-current-work-on-20-dec-2026) for the new branches and the latest test evidence. Guy requires new branches only. Leave `main` and the original source branches untouched. The original workflows, branch operations and pending lists below are historical.
+
+> Original notes from 20 Dec 2026, ~15:30 UTC. The 16:35 UTC handover snapshot is in 00_START §0.6. All workflows stopped. Earlier journals, attempts and render paths below are historical. Cross-references "01..07" / "section 0N" mean Part 1..7 of this handover.
 
 Written 20 Dec 2026 (~15:30 UTC) from the live machine. Everything below is either in the GitHub repo
 (https://github.com/guymov217/Mage_game.git, pointed to by branch + path) or was only on Claude's machine and is copied here
@@ -261,6 +263,8 @@ which is why `game/duel-core` exists.
 
 | Date (UTC) | Decision (Guy's words translated) | Where it lives |
 | --- | --- | --- |
+| 20 Dec, continuation | “Only new branches, no main or source branch changes.” Includes documentation and promotion. | §6 and [00_START](00_START.md) §0.5 |
+| 20 Dec, continuation | Automate integration every six hours when the active work changes. | Local task on Guy's device. See [PROGRESS.md](PROGRESS.md) |
 | 16 Dec | Ship in Steam's 16 most played languages, **no Hebrew** (an earlier commit c81201b added Hebrew; reverted by 0b2b76f/424c2c5) | CLAUDE.md, DESIGN "שפות ותרגום", test_loc |
 | 16-17 Dec | Wizards never blocky, never gladiators; bodies never hollow; everything breaks; clothes break; sever any part; voxel loss and knockback per hit; maps alive; air vs telekinesis never alike; sound L1 "game-crisp" picked by ear; ElevenLabs only paid, never voices | CLAUDE.md rules |
 | 17 Dec 18:39 | Approved adding music-sample sites theremin.music.uiowa.edu and karoryfer.com (and shop.karoryfer.com on 18 Dec) to the environment allowlist | environment setting (Claude's machine) |
@@ -679,6 +683,10 @@ ffmpeg -y -i out.avi -c:v libx264 -pix_fmt yuv420p -crf 20 -movflags +faststart 
 
 ## 6. Branch policy, integration and promotion
 
+**Current policy.** Fetch and inspect new commits. Create a fresh working branch for the change, with a separate worktree when running parallel packages. Only write to the new branches created for this continuation. No promotion, rule edit on main, reset or push to a source branch. Record the resolution and compare both sides before testing. Keep the six-hour check device-local. When nothing active has changed, skip the integration. When work has changed, test a new dated combination and report its exact revisions and failures.
+
+### Historical procedure before the new-branch instruction
+
 - **Work branches** by area: `phase*/`, `vfx/*`, `combat/*`, `body/*`, `maps/*`, `design/*`, `beasts/*`, `ui/*`,
   `music/*`, `sound/*`, `look/*`, `game/*`. Parallel packages of one workflow get their own sub-branches
   (`game/duel-core-A`, `-B`; `beasts/bestiary-small_a`, `-small_b`; `vfx/spell-look-<group>`), built in separate git
@@ -725,8 +733,7 @@ ffmpeg -y -i out.avi -c:v libx264 -pix_fmt yuv420p -crf 20 -movflags +faststart 
 
 ## 7. The critic process Claude used (how a result "passes")
 
-Every piece of work ran as a scripted pipeline (Claude's "workflow" scripts; they exist only on Claude's machine, so their
-procedures are copied here and in the workstream parts):
+The archived workflows (`chore/workflow-scripts`) follow the procedure below.
 
 1. **Plan / design** (when the feature is large): a planning agent audits what exists and writes a design doc
    (`docs/tech/*.md`, `docs/style/*.md`, `docs/bestiary/*.md`) with numbers -> an independent critic checks it against
@@ -778,25 +785,17 @@ stage, from the caster's view AND the foe's 12 m view, real time then x0.5 for i
 
 ---
 
-## 9. Things that exist only on Claude's machine (not in the repo)
+## 9. Saved work and local resources
 
-- Workflow scripts (pipelines with briefs and acceptance criteria) and run journals: copied into the workstream parts of
-  this handover; not available to you otherwise.
+- The workflow scripts are on `chore/workflow-scripts` at `887381d` in `tools/workflows/`. The workstream chapters preserve journal findings.
 - The deliverables folder (renders already sent to Guy): `shots/` in Claude's scratch space and each clone's untracked
   `shots/` - recent ones include wizard_maker.png, title_screen.png, spell_physics.mp4, spell_physics_sheet.png,
   reactions_today_bell.mp4, creatures_action.png, creatures_bosses.png, creatures_lineup.png. To reproduce any of them,
   rerun the probe named in the workstream part with the render recipe in 5.5.
 - Lead notes (`lead_followups.md`) and the runes verifier/feel findings (`runes_r3_findings.md`): their content is copied
   into the workstream parts.
-- Uncommitted work in some clones at 16:18 UTC (title 3 files, creatures 1, bestiary small_a 1, duel package C 36 on the
-  unpushed branch `game/duel-core-C`, form-raise 2 real files (+4 junk), form-new 25; sound and voices are whole unpushed branches). The lead's pre-handover
-  checklist (`docs/handover/A_lead_prehandover.md`) WIP-commits and pushes them; Part 0 section 0.6 is the table you
-  verify with `git ls-remote origin`. **At 16:24 UTC none of it was on origin yet** (the checklist had not run). The small ones (title, creatures, small_a,
-  form-raise, rune-sigils `492389c`) are also pasted in `docs/handover/D_uncommitted_diffs.md`.
-  Anything not on origin and not in that appendix is lost to you: rely on `origin/<branch>` only.
-- A Claude scheduled task, `trig_0193dA2mpEsszjD2Smn17yzr`, set for 2026-12-20T18:41Z ("promote critic-passed branches
-  ... resume stopped workflows"); still enabled at 16:24 UTC. The lead's checklist A.1 deletes it (Part 0 section 0.2
-  item 11 records it); if it was not deleted it may still push (Part 0 section 0.4, concurrency rule).
+- All code and work in progress are on origin. See Part 0 §0.6 before using any WIP.
+- The six-hour scheduled check was disabled at handover. Continue integration manually.
 - This handover itself: branch `docs/handover` on origin, first pushed as `2ee833a` (later refreshes are newer commits on
   it; see `git log origin/docs/handover`), directory `docs/handover/` (`00_START.md` first).
 
@@ -804,7 +803,7 @@ stage, from the caster's view AND the foe's 12 m view, real time then x0.5 for i
 - DO: read CLAUDE.md + DESIGN.md on the branch you work on; work on a branch; keep tests/gate green and GATE.min honest;
   put every number in tuning.json with its doc section; translate every new line into 16 languages; cast via drawn
   strokes in tests/bots; render and look at your own frames; get an independent review; send Guy the result in Hebrew.
-- DON'T: push to main except promotions/rules; change contracts inside a feature; drop a side in a merge; leave a body
+- DON'T: update main or source branches; change contracts inside a feature; drop a side in a merge; leave a body
   hollow or a cloth tear that reads as a wound; ship a flat ring/blob/box effect; make air and telekinesis look alike;
   add hitstop to online duels; colour the Ward; use AI/TTS for human voices or ElevenLabs without a paid plan or for
   voices; put Hebrew in the game; use Harry Potter names/symbols; run several heavy Godot processes at once on a small

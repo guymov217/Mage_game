@@ -1,6 +1,6 @@
 # ORDAN: handover from Claude to ChatGPT
 
-The handover was split into one file per part so that a reader loads only what it needs.
+**[Current build, evidence and next checks](handover/PROGRESS.md)** • [Original stop report](handover/FINAL_STATE.md)
 
 **Start with [`docs/handover/00_START.md`](handover/00_START.md).** It is self-contained and says which part to load
 for each workstream. The status script is `tools/handover_status.sh`.

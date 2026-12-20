@@ -1,7 +1,7 @@
 # Appendix D. Uncommitted changes that existed only on Claude's machine (snapshot 20 Dec 2026, 16:24 UTC)
 
-Use this appendix ONLY if the lead's "WIP saved at handover" commit for the branch is missing on origin (check
-`00_START.md` §0.6). Each block is `git diff HEAD` output against the named base commit. Apply it with:
+**Historical evidence only.** All five changes are saved on origin. See Part 0 §0.6. Do not apply these diffs over the saved versions.
+The original emergency procedure below was for a missing commit.
 
 ```sh
 git checkout <branch>            # at the named base commit (or later, if the hunks still apply)
@@ -12,14 +12,10 @@ Copy a block (the text between the ```diff fences) into a file first. These chan
 read them before you build on them. Never commit `hitches.txt` or stray `.import` files.
 
 Pasted here: D.1-D.3 (three small probe diffs, re-checked byte-for-byte against the clones at 16:24 UTC), D.4 (the
-form-raise tuning diff) and D.5 (rune-sigils commit `492389c`, a committed but never-pushed film stage).
-
-NOT pasted here, and lost if the lead's checklist (`A_lead_prehandover.md`) did not push them (check `00_START.md` §0.6):
-- package C of the duel (`game/duel-core-C`: 24 modified + 12 new files, about 2,400 lines, still being written by a
-  running agent at 16:24): rebuild from Part 3B.4 (Package C) and plan sections 4.4/5C;
-- the Mark/Tether/Orbit VFX (`vfx/form-new`, 25 files): rebuild from Part 7.3 and `design/new-forms`;
-- the sound system (`sound/first-pass` @ `a646889`) and the voices (`sound/voices` @ `a76e943`): whole local branches
-  with generated audio, which cannot be pasted as text. Tell Guy; do not rebuild before he decides (Part 7.8).
+form-raise tuning diff) and D.5 (rune-sigils commit `492389c`). The larger changes are in their own branches.
+- `game/duel-core-C` at `d43f425` has 36 files (Part 3B).
+- `vfx/form-new` at `197beab` has the 25 Mark/Tether/Orbit files (Part 7.3).
+- `sound/first-pass` at `a646889` and `sound/voices` at `a76e943` include generated audio (Part 7.8).
 
 ## D.1 `ui/title-and-maker` on `5f23d40`: `look_maker.gd` fixed_seeds, `test_loc.gd`, `title_shots.gd`
 

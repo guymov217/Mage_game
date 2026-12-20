@@ -2,6 +2,8 @@
 
 # Part 8. How Claude worked, and how to emulate it with ChatGPT
 
+> **20 Dec continuation.** Use [PROGRESS.md](PROGRESS.md) and [00_START §0.2](00_START.md#02-current-work-on-20-dec-2026) for the new branches and the latest test evidence. Guy requires new branches only. Leave `main` and the original source branches untouched. The original workflows, branch operations and pending lists below are historical.
+
 ## 8.1 The loop
 
 Every piece of work, from a rule fix to a whole system, ran as a scripted pipeline. Claude calls these "workflows". There are 48 scripts on Claude's machine, at `/root/.claude/projects/-home-user/ba139d2d-dc60-57c8-ac78-ff84ba288c97/workflows/scripts/*.js`. Each run left a journal of what every agent returned. The shape was always the same:
@@ -34,9 +36,13 @@ Audit / Plan ─► (Design critic ─► Revise) ─► Build ─► Render ─
 
 Two practical habits kept this working:
 - **Interrupted agents commit a safety WIP:** `WIP saved when the usage limit stopped the agent (resume continues from here)`. Every restart continues from the pushed commits.
-- **Everything machine-only was eventually copied into the repo or this handover.** Renders are not in git; they are re-made from probes. Each probe's `##` header lists its env vars.
+- **The saved heads are listed in Part 0 §0.6.** Regenerate scratch renders with the probe headers. The seven-school sigil film and sheet are already on `vfx/rune-sigils`.
 
 ## 8.2 Emulating it with ChatGPT (one conversation or several)
+
+**Current operating procedure.** The new six-hour check is local to Guy's device. Fetch active changes, compare their heads against the last run, and integrate only when they changed. Keep new work on new branches. Review actual game frames independently, record the tested commit and report missing checks. Leave the original scheduled job disabled.
+
+**Historical implementation**
 
 ChatGPT cannot spawn independent agents the way Claude's workflows did. Emulate independence with **separate conversations** (or separate passes with a fresh context) that see only the brief, the repo state and the rendered frames, never the builder's reasoning.
 
@@ -84,7 +90,9 @@ ChatGPT cannot spawn independent agents the way Claude's workflows did. Emulate 
    - bestiary: B.8;
    - title: C.5.
 
-## 8.3 Workflow script index (ChatGPT cannot run them; text: `chore/workflow-scripts:tools/workflows/<script>.js` if the lead pushed that branch, and the stage prompts ChatGPT needs are verbatim in `docs/handover/P_stage_prompts.md`)
+## 8.3 Workflow script index
+
+The 50 archived scripts are in `chore/workflow-scripts:tools/workflows/` at `887381d`. Appendix P preserves the three detailed review briefs.
 
 | Script (`.js`) | Branch(es) produced | State |
 |---|---|---|
@@ -95,36 +103,36 @@ ChatGPT cannot spawn independent agents the way Claude's workflows did. Emulate 
 | ordan-p3-1-foundations-wf_ec891e93-d51, ordan-phase3-plan-wf_28eabc32-91e | phase3/foundations | done, on main |
 | ordan-effects-critique-1-wf_061f2b9c-2c9 | (critique) | done |
 | ordan-spell-vfx-language-wf_392d6d94-e68 | vfx/language (+ toolkit) | stopped after critic r1-r3; in integration |
-| (forms A) scratchpad `forms_wfA.js` = wf_17285e8b-ace; (forms B) `forms_wf.js` = wf_35df39a6-199 | vfx/form-burst, -beam, -wall, -rune; vfx/form-nova, form-raise (local) | paused (Part 7.2) |
+| (forms A) scratchpad `forms_wfA.js` = wf_17285e8b-ace; (forms B) `forms_wf.js` = wf_35df39a6-199 | vfx/form-burst, -beam, -wall, -rune; vfx/form-nova, form-raise (4e45615) | paused (Part 7.2) |
 | ordan-academy-ward-look-wf_7f5e7b24-e1e | vfx/academy-ward | finished; in integration |
-| ordan-everything-breaks-wf_16f6c0d8-6ed, ordan-environment-and-maps-wf_f53b02cc-1fd, ordan-maps-alive-wf_162ba5be-42d | maps/everything-breaks, env/courtyard (local), maps/library (local), maps/alive | finished; in integration |
+| ordan-everything-breaks-wf_16f6c0d8-6ed, ordan-environment-and-maps-wf_f53b02cc-1fd, ordan-maps-alive-wf_162ba5be-42d | maps/everything-breaks, backup/env-courtyard-wip, backup/maps-library-wip, maps/alive | finished; in integration |
 | ordan-clothes-break-wf_fc0f216c-532 | body/clothes | finished; in integration |
 | ordan-wizard-detail-wf_ce42b7d1-2a7 | look/wizard-detail | spec and audit; in integration |
 | ordan-hud-and-hub-wf_6ef41692-be0 | ui/hud-and-hub | finished; in integration |
 | ordan-blades-school-wf_7800e205-14a | design/blades, design/blades-names | finished; in integration |
 | ordan-school-combinations-wf_4a3d07d7-ad1, ordan-combinations-pass2-unique-wf_d9da124d-f7e | design/combinations | finished; in integration |
-| ordan-new-forms-mark-tether-orbit-wf_637b0224-bc9 | design/new-forms; vfx/form-new (local, uncommitted) | design done; VFX unfinished |
+| ordan-new-forms-mark-tether-orbit-wf_637b0224-bc9 | design/new-forms; vfx/form-new (197beab) | design done; VFX unfinished |
 | ordan-music-first-pass-wf_1bbf15b4-4d5, ordan-music-quality-wf_7979e02a-c8c, ordan-music-round5-horns-wf_dd6e100b-d40 | music/first-pass | 5 rounds; in integration (Part 7.6) |
-| ordan-sound-first-pass-wf_0831ad63-1a7 | sound/first-pass, sound/voices | machine-only until the lead pushes them (Part 7.0, 7.8) |
-| ordan-sound-voxel-style-wf_1fb03041-33a | sound/sfx-voxel (local) | rejected by Guy |
+| ordan-sound-first-pass-wf_0831ad63-1a7 | sound/first-pass, sound/voices | saved on origin (Part 7.0, 7.8) |
+| ordan-sound-voxel-style-wf_1fb03041-33a | sound/sfx-voxel (archive) | rejected by Guy |
 | ordan-sfx-style-ladder-wf_f499ee4f-8be, ordan-sfx-grounded-wf_5766fc87-483, ordan-sfx-grounded-full-wf_10945768-9bd, ordan-sfx-l1-full-wf_b7484ead-ed0 | sound/sfx-grounded | Guy picked L1; in integration |
 | ordan-knockback-wf_f9446fff-a72 | combat/knockback | queued (round 3) |
 | ordan-voxel-loss-every-hit-wf_f1d62d8a-583 | body/voxel-loss | queued (round 2) |
-| ordan-sever-anything-wf_3306415e-e8d, ordan-gore-showcase-wf_6d699947-104 | body/sever-anything | gore build running |
-| ordan-runes-unique-wf_59ff1a55-6e8, ordan-runes-fix-followup-wf_63eea826-4ad | combat/runes | follow-up `fix:r1` running |
-| ordan-solid-spell-matter-wf_c5c9e6b9-e93 | vfx/solid-matter | `fix:r1` running |
-| ordan-spell-physics-wf_c3e5db93-792 | vfx/spell-physics | build running |
-| ordan-rune-sigils-and-spell-look-wf_71fbf798-26d | vfx/rune-sigils, vfx/spell-look-audit | `build:sigils` running |
-| ordan-spell-look-upgrade-wf_25221d15-0fd | vfx/spell-look | `wire` running |
+| ordan-sever-anything-wf_3306415e-e8d, ordan-gore-showcase-wf_6d699947-104 | body/sever-anything | gore build paused |
+| ordan-runes-unique-wf_59ff1a55-6e8, ordan-runes-fix-followup-wf_63eea826-4ad | combat/runes | follow-up `fix:r1` paused |
+| ordan-solid-spell-matter-wf_c5c9e6b9-e93 | vfx/solid-matter | `fix:r1` paused |
+| ordan-spell-physics-wf_c3e5db93-792 | vfx/spell-physics | build paused |
+| ordan-rune-sigils-and-spell-look-wf_71fbf798-26d | vfx/rune-sigils, vfx/spell-look-audit | film complete at b75c1cd, critics pending |
+| ordan-spell-look-upgrade-wf_25221d15-0fd | vfx/spell-look | `wire` paused |
 | ordan-creatures-ch1-wf_c28d0740-55d | (design only, commit bad1fd9) | done |
-| ordan-creatures-verify-wf_7f5a3b7f-861 | beasts/chapter1 | `fix:r1` running |
-| ordan-bestiary-deep-wf_3619b2be-2a9 | beasts/bestiary, -small_a, -small_b | group builds running |
-| ordan-title-screen-wf_62237f23-c4a, ordan-title-and-wizard-maker-wf_a18322d3-081 | ui/title-screen (local, superseded), ui/title-and-maker | `build` running |
-| ordan-integrate-all-wf_a1910444-d29 | integration/2026-12-19-a | `fix:r1` running |
-| ordan-duel-core-wf_ea645fbc-030 | game/duel-core, -A, -B (-C, -D) | `build:C` running |
+| ordan-creatures-verify-wf_7f5a3b7f-861 | beasts/chapter1 | `fix:r1` paused |
+| ordan-bestiary-deep-wf_3619b2be-2a9 | beasts/bestiary, -small_a, -small_b | group builds paused |
+| ordan-title-screen-wf_62237f23-c4a, ordan-title-and-wizard-maker-wf_a18322d3-081 | ui/title-screen (local, superseded), ui/title-and-maker | `build` paused |
+| ordan-integrate-all-wf_a1910444-d29 | integration/2026-12-19-a | `fix:r1` paused |
+| ordan-duel-core-wf_ea645fbc-030 | game/duel-core, -A, -B, -C | C saved at d43f425, D pending |
 | ordan-handover-wf_a23cadcd-806 | docs/handover (this handover) | - |
 
-A Claude scheduled task (`trig_0193dA2mpEsszjD2Smn17yzr`, "Integration check every 6 hours", still enabled at 16:24 UTC) was set for 2026-12-20T18:41Z: "promote critic-passed branches one by one, run a fresh integration on a new dated branch including the newer branches, resume stopped workflows". It lives only in Claude's infrastructure. The lead's pre-handover checklist A.1 deletes it (check `00_START.md` §0.2 item 11); do these steps by hand (Part 3A.7 step 4). If it was not cancelled, it may push when Claude's limits reset (23 Dec): follow the concurrency rule in Part 0 section 0.4.
+All workflows stopped at handover. The original six-hour check (`trig_0193dA2mpEsszjD2Smn17yzr`), scheduled for 18:41 UTC, was disabled per FINAL_STATE. Continue the promotion and integration plan manually.
 
 ## 8.4 Claude's task tracker at handover (labels lag the branches; the chapters are authoritative)
 
@@ -132,7 +140,7 @@ A Claude scheduled task (`trig_0193dA2mpEsszjD2Smn17yzr`, "Integration check eve
 |---|---|---|
 | completed | Wrecksmith physics map; phase 0 (skeleton, contracts, harness, style guide); phase 1 (wizard, courtyard, camera, wand trail); phase 2 casting (mana, focus, failure, hold, cancel, translated names); conducting wand arm | on `main` (Part 1 §1.15) |
 | in progress | Phase 3 spells | Parts 4 and 5 |
-| in progress | Sound (voices, effects, system) | Parts 7.7 and 7.8; voices and system are LOCAL ONLY |
+| in progress | Sound (voices, effects, system) | Parts 7.7 and 7.8; voices and system saved at a76e943 and a646889 |
 | in progress | Effects critique loop | Part 8; every chapter |
 | in progress | Maps alive | Part 7.5 |
 | in progress | Step 7 combat systems | Part 3B (package B) |
@@ -147,4 +155,4 @@ A Claude scheduled task (`trig_0193dA2mpEsszjD2Smn17yzr`, "Integration check eve
 | in progress | Solid matter | Part 5C |
 | pending in the tracker but BUILT on branches (critics pending) | Everything breaks, spell VFX language panel, HUD and hub, blades school, clothes break, wizard detail, forms showcase, voxel loss per hit, knockback, gore showcase | Parts 7.5, 7.2, 7.9, 7.11, 5B, 5A, 5E |
 | pending | Air vs telekinesis distinct in every form | a standing rule checked by every critic (Part 1 §3.3); no dedicated branch |
-| pending | New forms Mark/Tether/Orbit (VFX) | Part 7.3; the design is on `design/new-forms`; the VFX are uncommitted on Claude's machine |
+| pending | New forms Mark/Tether/Orbit (VFX) | Part 7.3; the design is on `design/new-forms`; the VFX are saved at 197beab |

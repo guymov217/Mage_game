@@ -2,7 +2,9 @@
 
 # Part 3. Integration (3A) and the duel core vs bot (3B)
 
-> Snapshot of this part: 20 Dec 2026, ~15:35 UTC (read-only, nothing re-run). **Heads, GATE.min values and states in this part were corrected in place at the 16:15 UTC refresh (changelog: `00_START.md` §0.3).** Cross-references "01..07" / "section 0N" mean Part 1..7 of this handover.
+> **20 Dec continuation.** Use [PROGRESS.md](PROGRESS.md) and [00_START §0.2](00_START.md#02-current-work-on-20-dec-2026) for the new branches and the latest test evidence. Guy requires new branches only. Leave `main` and the original source branches untouched. The original workflows, branch operations and pending lists below are historical.
+
+> Original notes from 20 Dec 2026, ~15:35 UTC. The 16:35 UTC handover snapshot is in 00_START §0.6. All workflows stopped. Earlier journals, attempts and render paths below are historical. Cross-references "01..07" / "section 0N" mean Part 1..7 of this handover.
 
 State as of 2026-12-20, about 15:35 UTC. Everything below was read from the clones, the branches on origin, the
 workflow scripts and the workflow journals. Nothing was run to produce it.
@@ -18,13 +20,23 @@ Commands, the render recipe and commit conventions used below are in Part 1 §5-
 
 ## 3A. Integration
 
+> **Current chapter card, 20 Dec**
+>
+> - **DONE** · `integration/2026-12-19-a-gpt` at `7d5ce64` reconciles the saved matter changes behind SolidLink, the shove and recovery logic, rubble cleanup, rendering caches and release sounds. The old 765 lines were 754 IDs. Three knockback checks and another torso recovery case bring the count to 758 passing IDs. All 260 pure checks passed.
+> - **Review** · Round 1 video recheck accepted with scripted court casts and a drawn cast against the toad. The dropped lab act and the remaining drawn-cast coverage in issue 5 are outside that acceptance.
+> - **COMBINED** · `integration/2026-12-20-b` at `f70e678b` brings the active work together. All 414 pure checks passed. The campaign covered all 958 distinct physics tests in 160 suites, including reruns after fixes. See [PROGRESS.md](PROGRESS.md) for the outstanding checks.
+> - **NEXT** · Compare new changes every six hours on Guy's device. Verify each candidate on its own checkout. Report unique test IDs, missing suites, exit errors and review findings in [PROGRESS.md](PROGRESS.md).
+> - **OPEN** · Keep older issue reports for reproduction. Recheck any unverified physical or visual cases before closing them. Stage merges stay on new branches.
+
+### Preserved source card for `88ecebd`
+
 > **Chapter card**
 >
 > - **Goal:** Guy, 19 Dec 09:49: merge all branches periodically to check that everything plays together (CLAUDE.md "INTEGRATE OFTEN").
 > - **Branch / clone:** `integration/2026-12-19-a` @ **`88ecebd`** (GATE.min **765** committed; the true unique count is **754**, 3A.7 step 0). Clone on Claude's machine: `/home/user/work/integ`. Workflow `wf_a1910444-d29`.
 > - **Design docs:** The workflow procedure is copied in 3A.8. The resolution policy is in Part 2.5. There is no design doc.
 > - **DONE:** Merges of 23 branches in groups (3A.3). The full gate green (765 ok lines summed over 16 chunk logs = 754 unique tests, 0 failed). Fix round 1 for critic issues 2, 3, 4, 7 and 8, the freshness re-merges (issue 1), and the test-change records (issue 6, in the `88ecebd` message). Pushed.
-> - **IN PROGRESS at handover (16:15 UTC):** The workflow is still in stage `fix:r1`. Its render script (court, lab and creature acts) started the court act; try 1 was OOM-killed at 16:11 (exit 137, a 1.2 MB partial `court.avi`). Recheck r1 has not started.
+> - **IN PROGRESS at handover (16:15 UTC):** The workflow stopped during `fix:r1`. Its render script (court, lab and creature acts) started the court act; try 1 was OOM-killed at 16:11 (exit 137, a 1.2 MB partial `court.avi`). Recheck r1 has not started.
 > - **REMAINING:** 3A.7: (0) commit `tests/GATE.min` = 754. (1) merge `vfx/solid-matter` `faa3d87` and render `integration_play.mp4` plus `integration_sheet.png` (court + creature acts; the lab act is dropped, 3A.5 decision). (2) Recheck r1, checks a-d. (3) Promote branches in Guy's order. (4) Run a new dated integration with the newer branches.
 > - **OPEN DEFECTS:** 3A.6 has the table, verbatim in substance, plus the "Other open items" list after it: shards of the great charged stone Bolt glance and do not lodge; contact stats are inflated; `Breakable.pieces` keeps debris; defaults that wait on Guy (Strut vs Brace, blades `element.chip`).
 > - **Deliverables to show Guy:** `integration_play.mp4` (25-45 s, courtyard, captioned) and `integration_sheet.png`.
@@ -62,7 +74,7 @@ Guy's promotion policy (20 Dec, lead notes):
 | Clone | `/home/user/work/integ`. It was cloned from `/home/user/mage_game` because a direct GitHub clone failed with curl 18; origin was then reset to `https://github.com/guymov217/Mage_game.git`. |
 | Local state | Clean and equal to origin. `8a964ba` (a solid-matter commit brought in by the merge), `72d7b7a` "Integration: merge vfx/solid-matter (a light chip cannot fling a heavy stone)" and `88ecebd` (the styled chips, 3A.5) are pushed. |
 | Base | origin/main `86318f0` (19 Dec 09:52), the CLAUDE.md "integrate often" commit. main has since been merged in twice (`a31f8cc`, `add4898`). |
-| Workflow script | `/root/.claude/projects/-home-user/ba139d2d-dc60-57c8-ac78-ff84ba288c97/workflows/scripts/ordan-integrate-all-wf_a1910444-d29.js`. This is on Claude's machine only; its logic is restated in 3A.8. |
+| Workflow script | `chore/workflow-scripts:tools/workflows/ordan-integrate-all-wf_a1910444-d29.js`. Procedure in 3A.8. |
 | Old deliverables | `shots/integration_play.mp4` (40.9 s) and `shots/integration_sheet.png`. They were sent to Guy on 20 Dec, then **lost in container restart #1**. The fix round re-renders them (3A.5). |
 
 ### 3A.3 What was merged, in order (first-parent history of the branch)
@@ -169,15 +181,15 @@ Known noise:
   must use a duplicate-key hook (`json.load(..., object_pairs_hook=...)`), because `python3 -m json.tool` misses
   duplicates.
 
-### 3A.5 What is running now (IN PROGRESS): fix round 1
+### 3A.5 Fix round 1 before the final save
 
-The Claude workflow is in phase **Fix, round 1** (`fix:r1`). It was restarted three times: container restart #1 at
-~10:46, a usage stop, and restart #2 at ~14:12. The current agent started at 14:12.
+The workflow stopped in phase **Fix, round 1** (`fix:r1`). It was restarted three times: container restart #1 at
+~10:46, a usage stop, and restart #2 at ~14:12. The last agent started at 14:12.
 
 The critic r1 found 3 major and 5 minor issues (full list in 3A.6). Since 14:12 the agent has:
 1. Re-merged vfx/solid-matter (`72d7b7a`, now pushed).
 2. Run the full gate in 16 chunks: all pass after the styled-chips fix.
-3. Written the **uncommitted styled-chips fix**, which makes runes' own way of taking voxels apply to HitChips' chips
+3. Written the **styled-chips fix** (committed at `88ecebd`), which makes runes' own way of taking voxels apply to HitChips' chips
    too, not only the first wound piece:
    - `SpellHits.apply` builds `style = {piece_max, tint, fling_mps}` from the event's meta and writes it on `h.chip.style`.
    - `HitChips._chips` uses one group when `piece_max > 0` and sets `Chunk.style` around `Chunk.spawn`.
@@ -224,7 +236,7 @@ Critic r1 ran on `50cc0f3` and returned **pass=false**. It also confirmed:
 
 | # | Severity | Issue | Status at 15:35 |
 | --- | --- | --- | --- |
-| 1 | major | **Stale integration.** The hit branches had moved by 3, 19, 21 and 19 commits, form-wall by 2, beasts by 8, main by 3. The clip showed the old flat rune ring and a toad that did not react | Re-merged (round 2 above). Still missing: vfx/solid-matter `faa3d87` (14:41, 1 commit). The newer branches (3A.7) are deliberately NOT in this run. On `blades.rune_leg_k` the critic said to keep runes' leg cap and drop the 0.5 if the test passes; the fixer kept **0.5 together with the cap** (`f0e5c84`). The recheck should judge that |
+| 1 | major | **Stale integration.** The hit branches had moved by 3, 19, 21 and 19 commits, form-wall by 2, beasts by 8, main by 3. The clip showed the old flat rune ring and a toad that did not react | Re-merged (round 2 above). At handover two solid-matter commits were missing, `faa3d87` and `7b85aa2`. The newer branches (3A.7) are deliberately NOT in this run. On `blades.rune_leg_k` the critic said to keep runes' leg cap and drop the 0.5 if the test passes; the fixer kept **0.5 together with the cap** (`f0e5c84`). The recheck should judge that |
 | 2 | major | **Creatures bypass the shared hit path.** They had no knockback and no flinch, and lodged stones fell out after 3 s (`fragment_s`) | Fixed in `cb595a2` + `47e795e`. `CreatureDirector.react` applies the KnockbackModel push / tier, a lift, a flinch that holds the attack (`react.flinch_s`) and a lean (`CreatureVisual.animate`). Bosses take half. Lodging follows `data/solid_matter.json` `lodge.stay`. Test: `test_trial_spells.test_a_drawn_stone_pushes_the_toad_and_stays_in_it`. Creatures still do not go through `SpellHits.apply` itself; the bestiary workstream owns the deeper version |
 | 3 | major (plausible) | **Solid matter x sever.** `SolidPieces._flush` made a new HitEvent per step, so a Bolt's flakes could finish a second sever stage or cut a second part | Fixed in `cb595a2`: `SpellHits.set_cast` / `spell_state` gives one shared record per cast. Test: `test_ordan_sever_any.test_one_cast_over_several_events_is_one_spell` |
 | 4 | minor | Dark earth dust "matter" cubes floated about 4 s over the landed chunk | Fixed: `cb595a2`, data/vfx.json pale dust that settles in 0.8-0.9 s, combined with solid-matter's fix in `1f6ad51` |
@@ -249,7 +261,9 @@ Other open items from the play test and the merges. They are recorded, not fixed
   - pt_BR lower-casing of the new reaction names;
   - the forms text in interactions.json still names pass-1 reactions.
 
-### 3A.7 What remains (REMAINING, ordered)
+### 3A.7 Original integration checklist
+
+**Completed on continuation branches** · The recount, matter merge, render and round 1 recheck are recorded above. The next combined branch exists and awaits final evidence. Step 3 promotions are suspended. Use this earlier list only for the original acceptance criteria.
 
 0. **Correct GATE.min** (fix-round finding of the handover check). Re-measure: run every GATE.txt suite in chunks of ≤ 8
    with `GATE_MIN_OK=0` and a `GATE_LOG` per chunk, in a fresh directory (the exact loop is in 3A.8; it is safe to
@@ -258,7 +272,7 @@ Other open items from the play test and the merges. They are recorded, not fixed
    test_verify_p3_1_warm x1; no test lost)" and push. Acceptance: `sh tools/gate.sh` (default, 3 chunks) prints
    "gate: 754 ok, 0 failed" and PASSES.
 1. **Finish fix round 1** (3A.5, items 4-5).
-   - Merge `origin/vfx/solid-matter` (`faa3d87`, 1 commit); re-run `sh tools/gate.sh test_solid_matter,test_ordan_spell_hits,test_ordan_knockback` and recount (step 0 rule).
+   - Integration was missing two solid-matter commits at handover. Merge `faa3d87` (pinned crush), then review the frost mist WIP `7b85aa2`. Preserve `SolidLink.fighters()` and untyped actor references in `burst_fx.gd` to avoid pulling autoloads into pure tests. Re-run `sh tools/gate.sh test_solid_matter,test_ordan_spell_hits,test_ordan_knockback` and recount (step 0).
    - **Render decision (taken for recheck r1):** drop `ACT=lab`. Render only `--probe integration_court` (court.avi) and
      `--probe integration_show` with `ACT=creature` (creature.avi). Issue 5's remaining part (the court act's spells are
      played by the VFX director, and the sever beat is not in the court act) is recorded as **"open, accepted"** for r1:
@@ -309,29 +323,25 @@ Other open items from the play test and the merges. They are recorded, not fixed
    - body/sever-anything passes only after the gore showcase `wf_6d699947-104`.
 4. **Next integration run** on a NEW dated branch (e.g. `integration/2026-12-20-a`), cut from the new `main`. This is
    the **complete** merge list (the single source: `00_START.md` 0.4 action 10 points here). Counts are commits not in
-   `integration/2026-12-19-a`, measured at 16:24 UTC; re-measure with
+   `integration/2026-12-19-a`, measured at 16:35 UTC; re-measure with
    `git rev-list --count origin/integration/2026-12-19-a..origin/<branch>`:
    - everything already in `integration/2026-12-19-a` (merge that branch first, after its fix round 1 and recheck r1);
-   - vfx/solid-matter `faa3d87` (1 commit), if 3A.7 step 1 did not already bring it in;
+   - vfx/solid-matter `7b85aa2` (2, including `faa3d87`) if not already integrated
    - body/sever-anything `45d8df4` (1 commit: `Fx.ground_only` + 2 `.uid`) and any later gore-showcase commits;
-   - vfx/spell-physics `271eca9` (18)
-   - vfx/spell-look `1ba1973` (22; it contains vfx/spell-look-audit and 11 of spell-physics' 21 commits)
-   - vfx/rune-sigils (12 at `270fc9e`; 13 once `492389c` is pushed)
-   - beasts/bestiary `3660a1c` (56; it contains beasts/chapter1 and part of the integration)
-   - beasts/bestiary-small_a `6ad8f27`+ (59; 3 beyond beasts/bestiary, plus the WIP of `00_START.md` 0.6)
-   - beasts/bestiary-small_b `e3af906`+ (62; 6 beyond beasts/bestiary)
-   - ui/title-and-maker `5f23d40`+ (14, plus the WIP)
-   - game/duel-core `3b4c8c3` (8) with game/duel-core-A `b4646aa` (16) and -B `097360a` (15); better, merge
-     game/duel-core after 3B.6 step 4 has merged B, A and C into it
-   - game/duel-core-C (if pushed; WIP on `3b4c8c3`, unreviewed: merge it only through game/duel-core, 3B.6 steps 3-4)
-   - beasts/chapter1, combat/runes, combat/knockback, body/voxel-loss: already in (0 commits missing at 16:24); re-merge
-     if their heads moved.
+   - vfx/spell-physics `097fa9f` (19)
+   - vfx/spell-look `1ba1973` (22, includes spell-look-audit and an older spell-physics)
+   - vfx/rune-sigils `b75c1cd` (14, includes `492389c`)
+   - beasts/chapter1 `9f5368a` (1, the shots probe)
+   - beasts/bestiary `3660a1c` (56, includes chapter1 through `1845061`)
+   - beasts/bestiary-small_a `8d175c9` (60, four beyond bestiary)
+   - beasts/bestiary-small_b `6e9742c` (64, eight beyond bestiary)
+   - ui/title-and-maker `43d5f0a` (15)
+   - game/duel-core `8f34cf5` (9, includes five temporary worktree links to remove), A `b4646aa` (16),
+     B `097360a` (15) and C `d43f425` (9, unreviewed). Combine through the duel branch after 3B.6 steps 3-4.
+   - combat/runes, combat/knockback, body/voxel-loss had no missing commits. Re-merge if they moved.
 
-   Lead plan: scheduled task `trig_0193dA2mpEsszjD2Smn17yzr` (run at 2026-12-20T18:41Z) was to "promote critic-passed
-   branches one by one, run a fresh integration on a new dated branch including the newer branches, resume stopped
-   workflows". It was still enabled at 16:24 UTC; the lead's checklist A.1 deletes it (check `00_START.md` 0.2 item 11),
-   so ChatGPT does this step by hand. If an `integration/2026-12-20-*` branch already exists on origin, the task fired:
-   read its commits and continue from it instead of cutting a new one. In this run also fix issue 5 properly: add a
+   The six-hour check was disabled per FINAL_STATE. Check the fetched branches before starting a new dated run.
+   If another run exists, read its commits and continue from it. In this run also fix issue 5 properly. Add a
    drawn-cast sever beat and a rune beat to `tests/integration_court.gd` (step 1).
 
 ### 3A.8 Exact procedure to repeat an integration (as the workflow does it)
@@ -460,13 +470,24 @@ Container restart #2 at ~14:12 restarted fix:r1 and the duel package builders A 
 
 ## 3B. The duel core (stage 2: the first playable duel vs a bot)
 
+> **Current chapter card, 20 Dec**
+>
+> - **DONE** · `game/duel-core-gpt` at `456d4d50` is the 0c tracking base. The playable work combines B → A → C → D and the hooks on `game/duel-offline-2026-12-20` at `b71fca7f`. The original package branches remain intact.
+> - **Play** · Use `-- --duel-bot` for the direct match. On `integration/2026-12-20-b`, use `-- --hub`, walk onto Duel or Training, then press F. Both start an offline Student match by default. Ranked play and online matchmaking remain closed.
+> - **Academy** · `d75de043` connects the real best of three. Esc pauses the offline simulation. A confirmed forfeit counts once as a loss and returns to the dais. Quit asks first and returns to the title. The normal verdict returns to the original dais. F requests a rematch. Standing still never requeues. `7924b5d7` keeps the exit fade in real time during hitstop. `3cc3b10b` releases Burst contacts.
+> - **Evidence** · `tests/duel_acceptance.gd` (`54925e98`) uses five six-second Scholar vs Student rounds and one synthetic mouse round against Student. Three real spells were cast through the player input path. Run `--headless --path . --fixed-fps 120 -- --probe duel_acceptance`. This exercises input routing and recognition. Manual mouse feel still needs human play.
+> - **Regression** · `test_ordan_hub.test_session_walks_into_a_bot_match_and_back_to_the_same_dais` covers walking in, bows, pause, a 2–0 result, return, explicit rematch and forfeit. The hub, title and match suites passed 23/23 together without retained resources after the Burst fix.
+> - **NEXT** · Check the candidate refs, film and outstanding rules, feel and HUD reviews in [PROGRESS.md](PROGRESS.md).
+
+### Preserved source card for the separate packages
+
 > **Chapter card**
 >
 > - **Goal:** Guy, 20 Dec 11:31: "Can't you run stage 2 in parallel with what you are doing now?" This is stage 2 of the lead's 5-stage estimate: the first playable duel against a bot. Guy's four duel decisions are in 3B.1.
-> - **Branch / clone:** `game/duel-core` @ `3b4c8c3` (the plan). Packages: `game/duel-core-A` @ `b4646aa` and `game/duel-core-B` @ `097360a`; `-C` exists only in Claude's worktree `wf_ea645fbc-030-6` (36 uncommitted files at 16:18, no upstream, base `3b4c8c3`; the lead's checklist pushes it as WIP); `-D` does not exist. Clone: `/home/user/work/duel`; package worktrees are under `/home/user/work/duel/.claude/worktrees/`. Workflow `wf_ea645fbc-030`.
+> - **Branch / clone:** `game/duel-core` at `8f34cf5` on plan `3b4c8c3`. A `b4646aa`, B `097360a`, C `d43f425`. See 3B.2 for paths.
 > - **Design docs:** `docs/tech/duel_core.md` on `game/duel-core`, 755 lines (**read it first**). DESIGN "צייר, ואז כוון", "הגנה והתחמקות", "מצבי משחק". `docs/style/hud_hub.md`.
 > - **DONE:** Plan rev 1, then the critic's 18 findings, then rev 2. Stubs, tuning markers and the gate lock. Package A (7 commits). Package B (7 commits; its builder has finished, see 3B.8).
-> - **IN PROGRESS at handover (16:00 UTC):** Stage `build:C` started at ~15:57 (round controller and minimal HUD). D starts after C.
+> - **PAUSED:** C has a 36-file WIP on origin. Review it before building D.
 > - **REMAINING:** 3B.6 steps 1-8: step 0c (merge integration, then `vfx/spell-look`), C, D, merge back in the order B, A, C, D, the R-hook wiring, a headless play, `duel_vs_bot.mp4`, and the 3 critics (rules, feel, HUD).
 > - **OPEN DEFECTS:** The plan-critic findings and how rev 2 answers them are in `duel_core.md` §11. Package B's "Not done" list (3B.8): R8 call sites, deflect, R6/R7 assets, no check clip. Base failures on every package: 2× `test_ordan_runes` (the blades leg piece of 67-71 voxels over the cap of 60) and a parse error in `test_trial_ordinary.gd`. Both are fixed on the integration branch.
 > - **Deliverables to show Guy:** `shots/duel_vs_bot.mp4` (60-90 s, courtyard, the player's camera) and `duel_vs_bot_sheet.png`.
@@ -502,16 +523,16 @@ Other binding rules for the duel, from CLAUDE.md and DESIGN:
 
 | Item | Value |
 | --- | --- |
-| Main duel branch | `game/duel-core` at **`3b4c8c3`**: plan rev 2 |
+| Main duel branch | `8f34cf5` on `3b4c8c3` (plan rev 2). The WIP contains only five worktree gitlinks, which must stay out of gameplay merges. |
 | Its base | integration `7398d72` plus main (`525e703` merged origin/main `9814e7a`). It does **not** have the integration's later fixes (cb595a2 onward is partly in, `0d86dbd`+ are not) and does **not** have vfx/spell-look |
 | Clone | `/home/user/work/duel` (on game/duel-core, clean except untracked files) |
 | Package A branch | `game/duel-core-A` at **`b4646aa`** (pushed 16:11; it adds A's check-clip probe `tests/duel_a_clip.gd` + `.uid` on top of `7f59309`). Worktree `/home/user/work/duel/.claude/worktrees/wf_ea645fbc-030-4` |
 | Package B branch | `game/duel-core-B` at **`097360a`** (pushed). Worktree `/home/user/work/duel/.claude/worktrees/wf_ea645fbc-030-5` |
-| Package C branch | `game/duel-core-C`: local only at 16:18 (36 uncommitted files, base `3b4c8c3`, no upstream), worktree `/home/user/work/duel/.claude/worktrees/wf_ea645fbc-030-6`. The lead's checklist pushes it as a WIP; verify in `00_START.md` §0.6 |
+| Package C branch | `game/duel-core-C` at `d43f425`, 36 unreviewed files on `3b4c8c3`. |
 | Stale worktrees (ignore) | `/home/user/mage_game/.claude/worktrees/wf_ea645fbc-030-4` (local commit `806454b`, superseded by `7f59309`; untracked `tests/duel_a_film.gd`) and `-5` (at `743eb9b`). They are from the first attempt before restart #2. Do not use them |
 | Package branch names | The plan text says `game/duel-a .. game/duel-d`, but **the real names are `game/duel-core-A`, `-B`, `-C`, `-D`** |
 | The plan | `docs/tech/duel_core.md` on game/duel-core (755 lines). **Read it first.** Sections: 1 audit with file:line, 2 the DESIGN numbers, 3 what is missing, 4 interfaces, 5 packages, 6 file ownership, 7 stubs, 8 order and requests R1-R9, 9 decisions, 10 gate per package, 11 critic findings mapped to fixes |
-| Workflow script | `/root/.claude/projects/-home-user/ba139d2d-dc60-57c8-ac78-ff84ba288c97/workflows/scripts/ordan-duel-core-wf_ea645fbc-030.js` (Claude only; restated in 3B.7) |
+| Workflow script | `chore/workflow-scripts:tools/workflows/ordan-duel-core-wf_ea645fbc-030.js` (3B.7) |
 | Deliverable (not made yet) | `shots/duel_vs_bot.mp4` and `shots/duel_vs_bot_sheet.png` |
 
 `tools/gate.sh` on game/duel-core only (`67dfb5c`): a machine-wide lock (`flock /tmp/ordan_gate.lock`) plus a wait while
@@ -658,7 +679,7 @@ trial suites gave 56 ok, PASS (`/tmp/claude-0/s/000975821764/scratchpad/gate3.ou
   - `test_reticle_per_form_and_fuse_ticks`
 - Helper: `tests/duel_a_kit.gd`.
 
-In progress at 15:35: rendering A's check clip. The probe is `tests/duel_a_clip.gd` (uncommitted), writing
+In progress at 15:35: rendering A's check clip. The probe is `tests/duel_a_clip.gd` (`b4646aa`), writing
 `/tmp/claude-0/s/000975821764/scratchpad/clip.avi`. An earlier attempt is in `.../scratchpad/duelA_clip/duel_a.avi`.
 
 Left for A:
@@ -732,9 +753,7 @@ Left for B:
 
 #### Package C: round controller and minimal HUD (`game/duel-core-C`): IN PROGRESS (started ~15:57)
 
-At 16:18 UTC the builder had 36 uncommitted files (incl. new `test_duel_round`, `test_duel_match`, `test_duel_hud`) in Claude's worktree on a local branch `game/duel-core-C` cut from
-`3b4c8c3` (list in Part 2.6). Nothing is on origin unless the lead's checklist pushed it as WIP (Part 0 section 0.6). On
-origin only the stub `scripts/duel/duel_match.gd` (rev 2) exists on game/duel-core. Build per plan 4.4 and 5C:
+The 36 files at `d43f425` include `test_duel_round`, `test_duel_match` and `test_duel_hud`. The parent duel branch still contains the stub. Review the package diff against `3b4c8c3` and verify it against plan 4.4 and 5C.
 - **DuelMatch**: `start(parent, {mode:"bot", bot_tier, seed, headless, rounds_to_win, max_rounds, round_s,
   final_test_at_s, foe})`.
   - Phases: bow -> fight -> final_test -> over -> match_over.
@@ -819,11 +838,13 @@ Only the stub `scripts/duel/bot/duel_bot.gd` (rev 2) exists. Build per plan 4.5 
 
 Phases of `wf_ea645fbc-030`:
 1. Plan: done.
-2. Build: A and B built and pushed; C running since ~15:57; D after C.
+2. Build: A and B built and pushed; C paused at `d43f425`, started at ~15:57; D after C.
 3. Merge+play.
 4. Verify: up to 3 rounds of three parallel critics, each followed by a fix.
 
-### 3B.6 REMAINING, ordered, with acceptance criteria
+### 3B.6 Original package order and acceptance criteria
+
+Step 0c, the four packages and hook integration have advanced on the new branches above. Retain the original briefs as checks for remaining review. Do not merge back into the source refs.
 
 1. **Finish A and B.**
    - A's `tests/duel_a_clip.gd` (+ `.uid`): DONE, `b4646aa` (16:11), "duel A: check-clip probe (main.gd --probe
@@ -835,15 +856,16 @@ Phases of `wf_ea645fbc-030`:
      trial suites green, apart from the 2 known base `test_ordan_runes` failures.
 2. **Step 0c, late.** In your clone of `game/duel-core` (`git checkout -B game/duel-core origin/game/duel-core`):
    - `git fetch -q origin`;
+   - exclude the five `.claude/worktrees/` gitlinks introduced by `8f34cf5`. They refer to other checkouts on the original machine.
    - merge the finished `origin/integration/2026-12-19-a` (this brings the runes and test_trial_ordinary fixes);
    - merge `origin/vfx/spell-look` (10 conflicts, 3B.3; keep both sides);
    - run the import, the pure suites and the full gate in chunks of ≤ 8, and re-measure GATE.min;
    - push game/duel-core.
 
    Acceptance: 0 failed, 0 compile errors.
-3. **Build C, then D**, from the step-2 commit, on `game/duel-core-C` and `game/duel-core-D`. Follow plan sections 4.4, 4.5,
+3. **Finish C, then build D**, from the step-2 commit, on `game/duel-core-C` and `game/duel-core-D`. Follow plan sections 4.4, 4.5,
    5C and 5D and the ownership table. Acceptance: each package's gate suites (3B.4), plus `test_loc` for C.
-   - **If `origin/game/duel-core-C` exists, it is based on `3b4c8c3`** (cut before step 0c). Do step 0c on game/duel-core
+   - **`origin/game/duel-core-C` is based on `3b4c8c3`** (cut before step 0c). Do step 0c on game/duel-core
      first, then `git checkout game/duel-core-C && git merge origin/game/duel-core` (do NOT rebase a pushed branch), re-run
      C's suites (`test_duel_round`, `test_duel_match`, `test_duel_hud`, `test_loc`), then continue C from there.
    - **`game/duel-core-A` and `-B` are on the old base too** (`3b4c8c3`). Do the same before step 4: merge

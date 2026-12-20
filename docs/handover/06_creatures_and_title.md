@@ -2,7 +2,9 @@
 
 # Part 6. Creatures (ChatGPT's chapter 1), the deep bestiary, title screen + wizard maker
 
-> Snapshot of this part: 20 Dec 2026, ~15:45 UTC (read-only, nothing re-run). **Heads, GATE.min values and states in this part were corrected in place at the 16:15 UTC refresh (changelog: `00_START.md` §0.3).** Cross-references "01..07" / "section 0N" mean Part 1..7 of this handover.
+> **20 Dec continuation.** Use [PROGRESS.md](PROGRESS.md) and [00_START §0.2](00_START.md#02-current-work-on-20-dec-2026) for the new branches and the latest test evidence. Guy requires new branches only. Leave `main` and the original source branches untouched. The original workflows, branch operations and pending lists below are historical.
+
+> Original notes from 20 Dec 2026, ~15:45 UTC. The 16:35 UTC handover snapshot is in 00_START §0.6. All workflows stopped. Earlier journals, attempts and render paths below are historical. Cross-references "01..07" / "section 0N" mean Part 1..7 of this handover.
 
 Snapshot taken 20 Dec 2026, about 15:45 UTC, by reading the repository, the clones and the workflow journals. Nothing was run to take it.
 This section covers three workstreams:
@@ -27,12 +29,16 @@ Guy's standing order of 20 Dec (from the lead's notes): "continue the rest of th
 
 > **Chapter card**
 >
+> **20 Dec continuation** · `51a36d6b` brings the saved shot probe into the combined branch. The court and toad video passed integration recheck r1. Review the whole creature set separately.
+>
+> **Original branch record**
+>
 > - **Goal:** Guy, 18 Dec 21:34: "I gave ChatGPT the creatures to build; saved in BEASTS/CHAPTER1. Check it works, send pictures, continue the rest."
-> - **Branch / clone:** `beasts/chapter1` @ `1845061` (GATE.min 619). It is contained in the integration branch. Clone: `/home/user/work/creatures`, which has 1 uncommitted probe change. Workflow `wf_7f5a3b7f-861`.
+> - **Branch** `beasts/chapter1` at `9f5368a` (GATE.min 619). Integration includes the gameplay through `1845061`. The one later change is the shots probe. Workflow `wf_7f5a3b7f-861`.
 > - **Design docs:** DESIGN's bestiary sections; `docs/CREATURE_TRIALS.md` (Hebrew); `data/creatures/*`.
 > - **DONE:** The Check stage (A.2) and the fix commits (Part 6 §D).
-> - **IN PROGRESS at handover (16:00 UTC):** Stage `fix:r1` (6th attempt) is rendering the tour segments window by window.
-> - **REMAINING:** A.5: finish the renders; commit `creature_shots.gd`; the independent recheck; the visual critic; the minor list (do it on `beasts/bestiary`); promote LAST.
+> - **PAUSED** after saving `tests/creature_shots.gd` at `9f5368a`. Resume the tour render.
+> - **REMAINING:** A.5: finish the renders; the independent recheck; the visual critic; the minor list (do it on `beasts/bestiary`); promote LAST.
 > - **OPEN DEFECTS:** A.2 has the major findings and their status. A.4 has the minor list, not yet addressed.
 > - **Deliverables to show Guy:** `creatures_trials.mp4` (all 19 encounters), plus `creatures_lineup.png`, `creatures_bosses.png` and `creatures_action.png` (the stills were sent at 11:36).
 
@@ -40,9 +46,9 @@ Guy's standing order of 20 Dec (from the lead's notes): "continue the rest of th
 
 | what | where |
 | --- | --- |
-| Branch | `beasts/chapter1`, head **1845061** (origin, 20 Dec 11:51) |
+| Branch | `beasts/chapter1`, head `9f5368a` (20 Dec 16:35 UTC) |
 | Clone | `/home/user/work/creatures` (on `beasts/chapter1`) |
-| Uncommitted in the clone (running fix agent) | `tests/creature_shots.gd`: star_grain gets 4 earth casts instead of 2, glyph_moth 7 air casts instead of 4 (tour2 segments last until the creature is beaten). `hitches.txt` is untracked noise. |
+| WIP `9f5368a` | `tests/creature_shots.gd`: star_grain gets 4 earth casts instead of 2, glyph_moth 7 air casts instead of 4 (tour2 segments last until the creature is beaten). `hitches.txt` is untracked noise. |
 | Workflow script | `/root/.claude/projects/-home-user/ba139d2d-dc60-57c8-ac78-ff84ba288c97/workflows/scripts/ordan-creatures-verify-wf_7f5a3b7f-861.js`. Stages: Check (tests, review, renders, in parallel) → Critique → Fix (at most 2 rounds of fix + independent recheck) |
 | Journal | `.../subagents/workflows/wf_7f5a3b7f-861/journal.jsonl` |
 | ChatGPT's code | `scripts/creatures/*`, `art/creatures/*` (GLB and VOX models built by `art/creatures/source/*.py`, exported by `export_models.py`), `data/creatures/*` (encounters.json, creature_ai.json, boss_ai.json, creature_spells.json, joints.json, body.json, ink_drops.json, folding.json), `i18n/creatures/*`, `tests/test_trial_*.gd`, `tests/ordan_trials.gd`, `docs/CREATURE_TRIALS.md` (Hebrew: controls and encounter order) |
@@ -71,7 +77,7 @@ Guy's standing order of 20 Dec (from the lead's notes): "continue the rest of th
 - Every windup is at least 0.42 s.
 - The changes to main.gd, caster.gd, caster_input.gd, courtyard.gd, magister_cam.gd, wand_trace.gd, recognizer.gd (line 1322: `conf = max(0, conf*(1-leech) - ink)`), chunk.gd and voxel_art.gd do nothing outside `--trials`.
 
-**Majors from the review, critic and renderer, and what happened to each.** All seven review majors are fixed. The renderer and critic majors are fixed except the half-roster video, which is still rendering, and nothing has been independently re-checked:
+**Majors from the review, critic and renderer, and what happened to each.** All seven review majors are fixed. The renderer and critic majors are fixed except the half-roster video, whose render was interrupted, and nothing has been independently re-checked:
 
 | # | finding (severity) | status and commit |
 | --- | --- | --- |
@@ -137,8 +143,7 @@ The fix stage `fix:r1` is on its 6th attempt. Earlier attempts and every `rechec
    - Join the tour and tour2 windows into `shots/creatures_trials.mp4`: every encounter in play, chapter 1 first, about 60-120 s, 1600×900, H.264 yuv420p, English captions.
    - Re-make `creatures_lineup.png`, `creatures_bosses.png` and `creatures_action.png` if any visual changed.
    - Acceptance: every one of the 19 encounters appears in action, its disruption on the caster is visible, and its counter visibly lands with a state change.
-2. **The pending `tests/creature_shots.gd` change**: use the WIP commit the lead pushed on `beasts/chapter1` (Part 0
-   section 0.6). If it is not there, apply the diff in `docs/handover/D_uncommitted_diffs.md` (D.2), commit and push.
+2. Review the WIP at `9f5368a`. Appendix D.2 preserves the probe diff.
 3. **Run the independent recheck**: the `recheck:r${r}` prompt of `ordan-creatures-verify` (verbatim in
    `docs/handover/P_stage_prompts.md`, P.1), run by a fresh agent that does not trust the fix report.
    - Import, pure suites, the full gate in chunks of 8 (ok ≥ GATE.min 619, 0 failed).
@@ -159,11 +164,15 @@ The fix stage `fix:r1` is on its 6th attempt. Earlier attempts and every `rechec
 
 > **Chapter card**
 >
+> **20 Dec continuation** · `2484390d`, `c0c9f20a` and `0a99e52b` bring the framework and both small groups into `integration/2026-12-20-b`. `180b4c0d` verifies a drawn fire strike on the new toad. Keep the boss builds and full group reviews on the backlog.
+>
+> **Original branch record**
+>
 > - **Goal:** Guy, 20 Dec 07:47: "create animations, mechanics, attacks and meticulous planning for all the monsters". Guy, 20 Dec 09:09: "the monsters don't look affected by or react to the spells that hit them" (CLAUDE.md "CREATURES REACT TO EVERY SPELL").
-> - **Branch / clone:** `beasts/bestiary` @ `3660a1c` (GATE.min 739); `-small_a` @ `6ad8f27` (769); `-small_b` @ `e3af906` (767); `-boss_a` and `-boss_b` do not exist. Clone: `/home/user/work/bestiary`. Workflow `wf_3619b2be-2a9`.
+> - **Branch / clone:** `beasts/bestiary` @ `3660a1c` (GATE.min 739); `-small_a` at `8d175c9` (769), `-small_b` at `6e9742c` (768); `-boss_a` and `-boss_b` do not exist. Clone: `/home/user/work/bestiary`. Workflow `wf_3619b2be-2a9`.
 > - **Design docs:** `docs/bestiary/<id>.md` for 20 bodies, plus `ch1to4_shared.md`, `boss_rules.md`, `REACTIONS.md` (rev 2) and `FRAMEWORK.md`. `data/creatures/bestiary/*.json`, `data/creatures/react.json`, `react_oracle.json`.
 > - **DONE:** The audit; the designs of all 4 groups, 2 rounds each; the reactions design and its critic; the framework (B.2-B.6). The small_a and small_b builds are pushed (B.7).
-> - **IN PROGRESS at handover (16:00 UTC):** Both small groups are rendering their films.
+> - **PAUSED** after both groups saved their progress. The films and critics are pending.
 > - **REMAINING:** B.8 steps 1-10: finish the small groups; build boss_a and boss_b; merge; the reel and reaction renders; the every-school × every-creature verifier; the animation critic; fix rounds; close the framework deviations; promote after chapter 1.
 > - **OPEN DEFECTS:** The audit ranking is in B.3. The framework deviations are in B.4. The design critics' findings and their answers are in B.5 and B.6.
 > - **Deliverables to show Guy:** `bestiary_small_a.mp4` and `bestiary_small_b.mp4` with sheets; `bestiary_boss_a.mp4` and `boss_b.mp4`; `bestiary_reel.mp4`; `bestiary_reactions.mp4` and their sheets. `reactions_today_bell.mp4` was already sent (12:33).
@@ -181,8 +190,8 @@ Then, 20 Dec: "it does not look like the monsters are affected by or react to th
 
 | what | where |
 | --- | --- |
-| Main branch | `beasts/bestiary`, head **3660a1c** (20 Dec 14:01). It includes all of `beasts/chapter1` (1008fd8) and `integration/2026-12-19-a` (merge **08b2818**, REACTIONS "build step 0": knockback, voxel-loss, sever, solid-matter, runes) and origin/main's 20 Dec CLAUDE.md rules (910f735). 315 commits ahead of chapter1; 57 commits not in integration. |
-| Group branches | `beasts/bestiary-small_a` head **6ad8f27** (3 commits on 3660a1c); `beasts/bestiary-small_b` head **e3af906** (6 commits on 3660a1c). `beasts/bestiary-boss_a` and `-boss_b` **do not exist yet** |
+| Main branch | `beasts/bestiary` at `3660a1c`, 56 commits outside integration. Includes chapter1 through `1845061`, part of integration (`08b2818`) and the 20 Dec reaction rules. |
+| Group branches | `beasts/bestiary-small_a` at `8d175c9` (4 beyond the framework) and `beasts/bestiary-small_b` at `6e9742c` (8 beyond it). The two boss branches are pending. |
 | Clones | `/home/user/work/bestiary` (beasts/bestiary, clean); `/home/user/work/fw` (local branch `fw/framework` at 3660a1c, the framework agent's worktree, nothing extra); `/home/user/work/bossA` (detached at d34d5ca, the boss-A design agent's worktree, already in bestiary). The group builders work in isolated worktrees of their own. |
 | Script | `/root/.claude/projects/-home-user/ba139d2d-dc60-57c8-ac78-ff84ba288c97/workflows/scripts/ordan-bestiary-deep-wf_3619b2be-2a9.js`. A pre-"Reactions" backup is at `/tmp/claude-0/s/000975821764/scratchpad/bestiary_script_backup.js`. Stages: Audit → Design (4 groups) → Design critic → design fix → Reactions (probe and design → critic → revise) → Framework → Build groups (4, worktree isolation) → Merge → Verify (verifier + animation and combat critic, up to 3 rounds) → Fix |
 | Journal | `.../subagents/workflows/wf_3619b2be-2a9/journal.jsonl` |
@@ -200,7 +209,7 @@ Then, 20 Dec: "it does not look like the monsters are affected by or react to th
 | Design, 4 groups | DONE, 2 rounds each (design → independent critic → revise). See B.5 |
 | Reactions: probe, design, critic, revise | DONE. REACTIONS.md revision 2 (55e5e42) after the critic's FAIL on 35ec64b |
 | Framework | DONE, commits 4604d48, 0271cf0, ad54205, 3660a1c (B.4) |
-| Build groups | **IN PROGRESS.** An earlier attempt at all 4 failed at once (4 "failed" records: worktree setup). A merge agent then started with empty build reports, added only 3660a1c's `react` shot action, and was stopped at the 14:12 restart. Now running: `build:small_a` (branch `beasts/bestiary-small_a`, `6ad8f27` at 16:24) and `build:small_b` (branch `beasts/bestiary-small_b`, `e3af906` at 16:24). **boss_a and boss_b builds have not started**; they are queued in the same pipeline |
+| Build groups | The original four-way attempt failed during worktree setup. Group builds small_a and small_b paused at `8d175c9` and `6e9742c`. Neither boss group has started. |
 | Merge, Verify (3 rounds), Fix | NOT STARTED |
 
 ### B.3 The audit: what ChatGPT's creatures lacked, ranked
@@ -498,17 +507,17 @@ Momentum basis: docs/tech/knockback.md 2.5, the grammar on integration. Small fi
 
 ### B.7 Group builds
 
-**`beasts/bestiary-small_a`** (6ad8f27, 54bbebb, bafe88d). Pushed; the agent is still rendering.
+**`beasts/bestiary-small_a`** includes `6ad8f27`, `54bbebb`, `bafe88d` and the saved shots probe `8d175c9`.
 - `scripts/creatures/bestiary/small_a_brain.gd` (SmallABrain base), plus `ink_drops_brain.gd`, `foldling_brain.gd`, `root_lurker_brain.gd`, `mirror_shard_brain.gd`, `rune_snake_brain.gd`, `star_grain_brain.gd`.
 - `data/creatures/small_a.json` (its build numbers).
 - `creature_director.gd`: `const BRAIN_WIRES := ["res://scripts/creatures/bestiary/small_a_brain.gd"]`, a `var difficulty := "trials"`, and a loop in `spawn()` calling `load(w).wire(a, difficulty)`.
 - `creature_visual.gd`: `memory.shape_k` (stretch, rot, rise) on top of the animation.
 - 6 gate suites: `test_bestiary_ink_drops`, `_star_grain`, `_rune_snake`, `_mirror_shard`, `_root_lurker`, `_foldling` (30 tests). Kit `tests/bestiary_small_a_kit.gd`. GATE.min 769.
 - Render probe `tests/bestiary_small_a_shots.gd`: `SA_ONLY=<cid> ... --write-movie f.avi -- --probe bestiary_small_a_shots`, `SA_SHEET=<dir>`. Each creature on its hard tier: idle, move, each attack real time and half speed, hurt, knockdown and get-up, a 12 m shot, death.
-- Current state: rendering the rune_snake clip into `/tmp/claude-0/s/000975821764/scratchpad/sa/`.
+- The original attempt was rendering the rune_snake clip when interrupted.
 - Expected deliverables: `shots/bestiary_small_a.mp4` and `bestiary_small_a_sheet.png`. Not made yet.
 
-**`beasts/bestiary-small_b`** (fad77e5, b0ee082, b1dd015, 5e1215d, a9bf02a "the check reel probe", e3af906 "Wandering Echo: psychic confuses it"). Pushed; the agent is still building and rendering.
+**`beasts/bestiary-small_b`** includes `fad77e5`, `b0ee082`, `b1dd015`, `5e1215d`, the reel probe `a9bf02a`, the psychic echo fix `e3af906` and leech ring severing `ec09d6e`. Inspect the WIP at `6e9742c` (toad and `tests/test_trial_ordinary.gd`).
 - `scripts/creatures/bestiary/beast_kit_b.gd`, `beast_animator_b.gd` (track animator), and per-creature `alchemy_toad.gd`, `mana_leech.gd`, `glyph_moth.gd`, `wandering_echo.gd`, `living_bell.gd`, `lantern_eater.gd`.
 - The Lantern Eater's new model.
 - Edits to `joints.json`, `react.json` and `tools/react_oracle.py`.
@@ -516,8 +525,8 @@ Momentum basis: docs/tech/knockback.md 2.5, the grammar on integration. Small fi
   - its own `var difficulty`;
   - `_ai(a)` returns `a.brain` when it has `hit` and `cast`;
   - `spawn()` loads `res://scripts/creatures/bestiary/<cid>.gd` if it exists and calls `.wire(a, difficulty)`.
-- 6 gate suites: `test_beast_toad`, `_leech`, `_moth`, `_echo`, `_bell`, `_eater`. Data suite `tests/data/test_bestiary_small_b_data.gd`. `tests/test_trial_ordinary.gd` rewritten to the framework creatures. Smoke `tests/beast_smoke_b.gd`. GATE.min 766.
-- Current state: rendering all six with `/tmp/claude-0/s/000975821764/scratchpad/render_all.sh`.
+- 6 gate suites: `test_beast_toad`, `_leech`, `_moth`, `_echo`, `_bell`, `_eater`. Data suite `tests/data/test_bestiary_small_b_data.gd`. `tests/test_trial_ordinary.gd` rewritten to the framework creatures. Smoke `tests/beast_smoke_b.gd`. GATE.min 768 at `ec09d6e`.
+- The six-creature film is pending.
 - Expected deliverables: `shots/bestiary_small_b.mp4` and `_sheet.png`.
 
 **Merge hazards between the two:**
@@ -582,11 +591,15 @@ Momentum basis: docs/tech/knockback.md 2.5, the grammar on integration. Small fi
 
 > **Chapter card**
 >
+> **20 Dec continuation** · `c4c53fc0` includes the first-run flow and maker in the combined build. `d75de043` connects the hall to the offline bot. Pause → Quit asks before leaving a duel and returns to the title. The combined hub, match and title tests passed 23/23. Check the original cuff defects in rendered frames before signing off on appearance.
+>
+> **Original branch record**
+>
 > - **Goal:** Guy, 19 Dec 10:34: a main menu; on the first launch the player designs his wizard, and he can change the look later in the lobby. Built as: title, then the first-run maker, then the academy court, with a robing room inside the academy.
-> - **Branch / clone:** `ui/title-and-maker` @ `5f23d40` (GATE.min 589; not in integration). Clone: `/home/user/work/title`, which has 3 uncommitted probe files. Workflow `wf_a18322d3-081`.
+> - **Branch** `ui/title-and-maker` at `43d5f0a` (GATE.min 589, outside integration). Three unreviewed probe files. Workflow `wf_a18322d3-081`.
 > - **Design docs:** `docs/style/title_and_maker.md`; DESIGN "האקדמיה כתפריט" (commit `ce9619f`); `hud_hub.md`, `wizard_detail.md`, `clothes.md`.
 > - **DONE:** C.2: the title, the maker, the robing room, the tests (7 + 8 + 7 plus a pure suite), and the stills.
-> - **IN PROGRESS at handover (16:00 UTC):** Stage `build` (6th start) is rendering the language stills. It has not started on the look fixes.
+> - **PAUSED** after saving probes at `43d5f0a`. Language stills and look fixes remain.
 > - **REMAINING:** C.5 steps 1-9: commit the probes; fix the 5 open items (cuffs first); the deliverables; the gate; the verifier; the look critic; fix rounds; `NetMsg.LOOK` (a contract decision); merge main and integrate.
 > - **OPEN DEFECTS:** C.3, from the lead's reviews: the donut sleeve cuffs, puffy shoulders, a stiff wand arm, the same silhouette for everyone, small faces, and faces 7/9/11 maybe too dark.
 > - **Deliverables to show Guy:** `title_screen.png`, `wizard_maker.png` and `wizard_variety.png` (sent); `title_languages.png` and `title_and_maker.mp4` (not made).
@@ -599,9 +612,9 @@ Guy's decisions:
 
 | what | where |
 | --- | --- |
-| Branch | `ui/title-and-maker`, head **5f23d40** (20 Dec 13:41). Cut from `ui/hud-and-hub` (af95689), then merged with origin/main (fc79857), `body/clothes` (33cef8f) and `look/wizard-detail` (1ece2d1) on 19 Dec. It has **not** merged main's 20 Dec CLAUDE.md commits and is **not** in the integration branch (25 commits not there). GATE.min **589**, 104 suites |
+| Branch | `ui/title-and-maker` at `43d5f0a`. Based on `ui/hud-and-hub` (`af95689`), main through `fc79857`, body/clothes (`33cef8f`) and look/wizard-detail (`1ece2d1`). Fifteen commits outside integration. GATE.min 589 over 100 suites. |
 | Clone | `/home/user/work/title` |
-| Uncommitted in the clone (running build agent) | `scripts/ordan/look/look_maker.gd`: `var fixed_seeds := false`, so a film drawn in windows gets the same Randomise looks. `tests/data/test_loc.gd`: adds "Aldric Venn" to NOT_LINES. `tests/title_shots.gd`: `FAST=1` (draw only near still times), `FILM_FROM` / `FILM_TO` (film one window), `shot_ts` |
+| WIP `43d5f0a` | `scripts/ordan/look/look_maker.gd`: `var fixed_seeds := false`, so a film drawn in windows gets the same Randomise looks. `tests/data/test_loc.gd`: adds "Aldric Venn" to NOT_LINES. `tests/title_shots.gd`: `FAST=1` (draw only near still times), `FILM_FROM` / `FILM_TO` (film one window), `shot_ts` |
 | Script | `/root/.claude/projects/-home-user/ba139d2d-dc60-57c8-ac78-ff84ba288c97/workflows/scripts/ordan-title-and-wizard-maker-wf_a18322d3-081.js`. Stages: spec → build → (independent verifier + look-and-feel critic in parallel) → fix, up to 3 rounds |
 | Journal | `.../subagents/workflows/wf_a18322d3-081/journal.jsonl` |
 | Older title workflow | wf_62237f23-c4a, script `ordan-title-screen-wf_62237f23-c4a.js`: title only, no maker. Superseded by this one; it returned no results |
@@ -698,13 +711,13 @@ Liked, keep: the UI panel (clean, uncluttered, house parchment style); skin tone
 The `build` stage is on its 6th start (earlier attempts were stopped by usage limits; each restart continues from the commits). No verifier, look-critic or fix result has ever been recorded in the journal. The current agent:
 - re-rendered `wizard_variety.png` (15:33);
 - is rendering the language stills (`MODE=langs`) into `scratchpad/tm5/sh/` for `title_languages.png`;
-- has the uncommitted probe changes listed in C.1.
+- saved the probe changes listed in C.1 at `43d5f0a`.
 
 As far as the transcript shows, it has not started on the cuffs, shoulders, arm, silhouettes or face framing.
 
 ### C.5 Remaining steps for C, in order, with acceptance criteria
 
-1. **The pending probe changes** (`look_maker.gd` `fixed_seeds`, `test_loc.gd`, `title_shots.gd`): use the WIP commit the lead pushed on `ui/title-and-maker` (Part 0 section 0.6). If it is not there, apply the diff in `docs/handover/D_uncommitted_diffs.md` (D.1), commit and push.
+1. Review `43d5f0a` for the `fixed_seeds` setting, `test_loc.gd` and `title_shots.gd`. Appendix D.1 preserves the original diff.
 2. **Fix the five open items in C.3**, cuffs first. After editing `tools/gen_wizard_body.py`, regenerate the build with
    `python3 tools/gen_wizard_body.py data/wizard_body.json` (needs numpy; it imports `tools/gen_fine_body.py`, so run it from
    the repo root), then `$G --headless --path . --import`. Commit the script and the regenerated `data/wizard_body.json`
@@ -742,13 +755,13 @@ As far as the transcript shows, it has not started on the cuffs, shoulders, arm,
 
 ## D. Quick reference: every hash and path in this section
 
-- `beasts/chapter1` 1845061. Fix commits: 0694904, 611eee5, aa3a98c, 47d62ee, 2090f18, 41f5792, 1845061 (WIP saves c869530, 5015258). Base 0ea8317 (ChatGPT), bad1fd9 (our ch1 design).
+- `beasts/chapter1` at `9f5368a`. Fix commits: 0694904, 611eee5, aa3a98c, 47d62ee, 2090f18, 41f5792, 1845061 (WIP saves c869530, 5015258). Base 0ea8317 (ChatGPT), bad1fd9 (our ch1 design).
 - `beasts/bestiary` 3660a1c.
   - Framework: 4604d48, 0271cf0, ad54205, 3660a1c.
   - Integration merge: 08b2818.
   - REACTIONS: 620e7d5, 35ec64b, 55e5e42.
   - Designs: 84b85ba, 3bb5252, 8092c10, d9285bf, d186fdf, 1baa06c, d7359dd.
   - Revisions: a74a9c1..bab0045 (ch1-4), 5e830ab..45f73b4 (hand group), 753878d..d34d5ca (boss A), 5a20b03..da56fb6 (late bosses).
-- `beasts/bestiary-small_a` 6ad8f27. `beasts/bestiary-small_b` e3af906.
-- `ui/title-and-maker` 5f23d40: spec ce9619f; build 9f83528, ae3c162, 2f8e218, f3ed79c, f95befd, 1d9613d, 4322c9d, 95531e9, 5f23d40.
+- `beasts/bestiary-small_a` at `8d175c9`. `beasts/bestiary-small_b` at `6e9742c`.
+- `ui/title-and-maker` at `43d5f0a`, spec ce9619f; build 9f83528, ae3c162, 2f8e218, f3ed79c, f95befd, 1d9613d, 4322c9d, 95531e9, 5f23d40.
 - Workflow journals: `/root/.claude/projects/-home-user/ba139d2d-dc60-57c8-ac78-ff84ba288c97/subagents/workflows/{wf_7f5a3b7f-861,wf_3619b2be-2a9,wf_a18322d3-081}/journal.jsonl`. These exist only on the old machine; this section carries what matters from them.

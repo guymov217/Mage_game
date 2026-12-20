@@ -2,7 +2,9 @@
 
 # Part 4. Spell looks, rune sigils, runes behaviour
 
-> Snapshot of this part: 20 Dec 2026, ~15:40 UTC (read-only, nothing re-run). **Heads, GATE.min values and states in this part were corrected in place at the 16:15 UTC refresh (changelog: `00_START.md` §0.3).** Cross-references "01..07" / "section 0N" mean Part 1..7 of this handover.
+> **20 Dec continuation.** Use [PROGRESS.md](PROGRESS.md) and [00_START §0.2](00_START.md#02-current-work-on-20-dec-2026) for the new branches and the latest test evidence. Guy requires new branches only. Leave `main` and the original source branches untouched. The original workflows, branch operations and pending lists below are historical.
+
+> Original notes from 20 Dec 2026, ~15:40 UTC. The 16:35 UTC handover snapshot is in 00_START §0.6. All workflows stopped. Earlier journals, attempts and render paths below are historical. Cross-references "01..07" / "section 0N" mean Part 1..7 of this handover.
 
 Snapshot: 20 Dec 2026, ~15:40 UTC, taken read-only from Claude's machine. Three workstreams live here:
 
@@ -20,12 +22,16 @@ commands) is copied below in full. Repo things are given as `branch:path` + comm
 
 ## 0. Status at a glance
 
+**Combined work on `integration/2026-12-20-b`.** `1082a020` brings in the spell presenter, `9ecc3aea` brings in the school sigils and `b9a9f5f1` connects the Ward, dash and final seals. Check the HUD and all of these effects at normal play distance. The original visual review criteria below still apply. Keep walls first among the upgrade groups.
+
+### Original source status
+
 | Workstream | Branch (remote head) | Clone on Claude's machine | State |
 | --- | --- | --- | --- |
 | A runes behaviour | `combat/runes` @ `7205d79` (20 Dec 09:23) | /home/user/work/runes | Round 8 fixes committed and pushed. Workflow `wf_63eea826-4ad` stage `fix:r1` (3rd attempt after restarts) has run the full gate (**569 ok lines summed over 11 batches of <= 8 suites, 0 failed**; 569 is a SUM, the unique count is lower; GATE.min must be the unique count) and was re-rendering the film (fire clip in progress at 15:35). Critics (verifier + feel) for round 8 have NOT run yet. |
-| B1 rune sigils | `vfx/rune-sigils` @ `270fc9e` on origin; Claude's clone is **1 commit ahead** (`492389c`; the lead's checklist pushes it, verify in Part 0 section 0.6) | /home/user/work/runelook | Design + design critic DONE. Build DONE in code (sigil model, shaders, tests, before/after sheet). In progress: the film takes (fire, water, earth rendered; air rendering; ice, telekinesis, blades to go), then the film + sheet edit, then the 2-critic loop (up to 3 rounds). |
+| B1 rune sigils | `vfx/rune-sigils` at `b75c1cd` | /home/user/work/runelook | Seven-school film and sheet committed. Review trigger whiteout, visibility at 12 m and air versus telekinesis. |
 | B2 spell-look audit | `vfx/spell-look-audit` @ `9dda92e` | /home/user/work/spellaudit | DONE (deliverable only; already merged into `vfx/spell-look`). |
-| C spell look upgrade | `vfx/spell-look` @ `1ba1973` (14:31) | /home/user/work/spelllook | Stage 1 "Wire" DONE in code (SpellPresenter, trials + duel executors, gate test). In progress: rendering the wired film `spell_look_wired.mp4` (fire segment done, OOM retries). Then: wire check (verifier + in-play critic, <= 2 rounds), then 5 upgrade groups, merge, 3-critic panel. **No group has started.** |
+| C spell look upgrade | `vfx/spell-look` @ `1ba1973` (14:31) | /home/user/work/spelllook | Stage 1 "Wire" DONE in code (SpellPresenter, trials + duel executors, gate test). Paused while rendering the wired film `spell_look_wired.mp4` (fire segment done, OOM retries). Then: wire check (verifier + in-play critic, <= 2 rounds), then 5 upgrade groups, merge, 3-critic panel. **No group has started.** |
 | D non-MVP VFX | - | - | Not started. Needs a new workflow after C lands. |
 
 Merge situation (checked with `git merge-base --is-ancestor`):
@@ -82,6 +88,10 @@ when its own workflow + critics are done AND it is green on an integration run. 
 ## 2. Workstream A - Runes behaviour (`combat/runes`)
 
 > **Chapter card**
+>
+> **20 Dec continuation** · `956faf5d` ages rune scars on the director clock and releases them on clear. `bb840126` handles procedural spike debris without looking up an absent chunk scene. Keep the round 8 review separate.
+>
+> **Original branch record**
 >
 > - **Goal:** Guy, 18 Dec 14:34: "Make sure every rune has a different effect, and the knockback depends on the rune's type" (CLAUDE.md "EVERY RUNE IS DIFFERENT").
 > - **Branch / clone:** `combat/runes` @ `7205d79` (GATE.min 555 on the branch; the running round summed 569 ok over 11 batches, which double-counts substring matches: set GATE.min to the UNIQUE count, not 569). Clone: `/home/user/work/runes`. Workflow `wf_63eea826-4ad` (follow-up). The original was `wf_59ff1a55-6e8`.
@@ -373,13 +383,17 @@ python3 tools/runes_film_edit.py $D shots/runes_effects.mp4 shots/runes_effects_
 
 > **Chapter card**
 >
+> **20 Dec continuation** · The sigils and trap visuals are in the combined build. Compare air and telekinesis from 12 m and check whiteout at trigger time before closing the review.
+>
+> **Original branch record**
+>
 > - **Goal:** Guy, 20 Dec ~08:15: invest more in the rune and spell visuals; the rune floor mark is too simple (CLAUDE.md "RUNES AND SPELLS LOOK RICH": a carved, layered sigil per school, never a plain ring).
-> - **Branch / clone:** `vfx/rune-sigils` @ `270fc9e` (1 more commit, `492389c`, exists only on Claude's machine) and `vfx/spell-look-audit` @ `9dda92e` (DONE). Clones: `/home/user/work/runelook`, `/home/user/work/spellaudit`. Workflow `wf_71fbf798-26d`.
+> - **Branch / clone:** `vfx/rune-sigils` at `b75c1cd` includes `492389c`. Audit `vfx/spell-look-audit` at `9dda92e`. Workflow `wf_71fbf798-26d`.
 > - **Design docs:** `docs/style/rune_sigils.md` (sections 1-10) on `vfx/rune-sigils`. `docs/style/spell_look_audit.md`. A Hebrew paragraph in DESIGN's runes section (`ca62fcf`).
 > - **DONE:** Design, then the design critic (REVISE, applied as `c12fdd2`), then the build: sigil model, shaders, tests and the before/after sheet (3.2-3.3). The audit is DONE (3.6).
-> - **IN PROGRESS at handover (16:00 UTC):** Stage `build:sigils` (3rd attempt) is rendering 7 film takes; fire, water and earth were done by 15:35.
-> - **REMAINING:** 3.5: push or recreate `492389c`; finish `rune_sigils.mp4` and its sheet; run the rune suites and the gate; run LOOK and READABILITY/STYLE critics for up to 3 rounds; settle the open items for Guy; integrate after runes.
-> - **OPEN DEFECTS:** The design critic's changes are in 3.2 ("critic fix N"). Still owed: repaint the concept board in the foe's perspective. No build critic has run yet.
+> - **DONE:** The lean stage (`492389c`) and the film and sheet for all seven schools (`b75c1cd`) are on origin.
+> - **REMAINING:** Run the rune suites, the gate and both critics (3.5). Integrate after runes.
+> - **OPEN DEFECTS:** The trigger washes to white, the mark is faint at 12 m and telekinesis looks too much like air. The foe perspective concept board and independent critique are pending.
 > - **Deliverables to show Guy:** `shots/rune_sigils.mp4`, `rune_sigils_sheet.png`, `rune_sigils_before_after.png` (done), `rune_sigils_concept.png` (done).
 
 ### 3.1 The workflow plan (script ordan-rune-sigils-and-spell-look), copied
@@ -519,7 +533,7 @@ never alike, not cluttered, independent critics."
 | `1de498d` | Invariant tests tests/data/test_rune_sigil.gd (pure suite) and the fixes they found (blades slats over budget at small/medium -> 2 cubes each; ice and blades scars over 40 voxels thinned; TK heart not darkest at small -> `faint_rank`) |
 | `18761a7`, `c231d69` | Film probe, edit tool tools/rune_sigils_edit.py, lab tests/rune_sigil_lab.gd, doc build notes (section 10) |
 | `270fc9e` | shots/rune_sigils_before_after.png (old ring + glyph decal vs carved sigil, per school, waiting rune 3/4 view from 4 m) and its stills probe tests/rune_look_stills.gd |
-| `492389c` **not on origin at 16:15** (the lead's checklist pushes it; verify in `00_START.md` §0.6) | tests/rune_sigils_film.gd rewritten as a lean stage (the game's Rune effect on a RuneTrap, courtyard floor, one wizard) so a take fits memory. If it never reaches GitHub, apply `D_uncommitted_diffs.md` D.5 (the whole commit as a diff); otherwise recreate it: the previous version used the full lab stage and was OOM-killed. |
+| `492389c` (on origin in `b75c1cd`) | tests/rune_sigils_film.gd rewritten as a lean stage (the game's Rune effect on a RuneTrap, courtyard floor, one wizard) so a take fits memory. If it never reaches GitHub, apply `D_uncommitted_diffs.md` D.5 (the whole commit as a diff); otherwise recreate it: the previous version used the full lab stage and was OOM-killed. |
 
 Relief technique chosen: option 3 (baked relief with stepped parallax in the plate + raised MultiMesh) = high setting.
 The stencil plate was NOT built (blind A/B still open). Tests in test_rune_sigil.gd: test_every_school_has_every_layer,
@@ -531,9 +545,9 @@ data/vfx_rune.json, docs/DESIGN.md, docs/style/rune_sigils.md, rune_fx.gd, rune_
 tests, tools). **Conflict hotspots with combat/runes and vfx/spell-look: scripts/spells/rune_trap.gd,
 scripts/ordan/vfx/rune_fx.gd, data/vfx_rune.json.**
 
-### 3.4 IN PROGRESS (stage `build:sigils`, 3rd attempt)
+### 3.4 Film and sheet completed in `b75c1cd`
 
-Rendering the 7 takes one at a time with /tmp/claude-0/s/000975821764/scratchpad/sigfilm/takes.sh:
+The original seven-take render recipe follows for revisions.
 ```sh
 cd <runelook clone>
 ONLY=$sc VK_ICD_FILENAMES=/opt/lavapipe/lvp_icd.json timeout 3600 xvfb-run -a -s "-screen 0 1600x900x24" $G --path . \
@@ -541,13 +555,12 @@ ONLY=$sc VK_ICD_FILENAMES=/opt/lavapipe/lvp_icd.json timeout 3600 xvfb-run -a -s
 # a take is good when its log has "CUT out" and 6 "SHEET" lines; then:
 python3 tools/rune_sigils_edit.py $D shots/rune_sigils.mp4 shots/rune_sigils_sheet.png [BEFORE_DIR AFTER_DIR shots/rune_sigils_before_after.png]
 ```
-Done at 15:35: fire, water, earth (earth needed a retry). Running: air. To go: ice, telekinesis, blades. Then the edit,
-ffprobe, commit + push (incl. `492389c`), then the critics loop.
+All seven takes, the edit and the contact sheet are committed.
+For revisions, verify the replacement edit with ffprobe before submitting it to the critics.
 
 ### 3.5 REMAINING for B1 (ordered)
 
-1. Push `492389c` (or recreate the lean film stage). Render the remaining takes; build shots/rune_sigils.mp4 (~45-60 s)
-   and shots/rune_sigils_sheet.png; ffprobe; commit, push `vfx/rune-sigils`.
+1. Use `shots/rune_sigils.mp4` and `shots/rune_sigils_sheet.png` at `b75c1cd`. Re-render when fixes change a take.
 2. Run the rune suites (test_ordan_runes, test_rune_sigil, test_vfx_rune, test_runes_data) and the gate in <= 8-suite
    batches; GATE.min = the measured count.
 3. Critics round 1 (LOOK + READABILITY/STYLE, briefs in 3.1), each returning PASS/FAIL + defects with school, frame time,
@@ -625,6 +638,10 @@ bible 4.2 and 4.6 contradict the newer rules. Suggested order: (1) wire VfxDirec
 ## 4. Workstream C - Spell look upgrade (workflow `wf_25221d15-0fd`, branch `vfx/spell-look`)
 
 > **Chapter card**
+>
+> **20 Dec continuation** · The combined build uses the presenter during actual bot play. `3cc3b10b` removes the self-reference in Burst prop contacts. Presentation upgrades and independent visual acceptance remain separate.
+>
+> **Original branch record**
 >
 > - **Goal:** Guy, 20 Dec: richer looks for every spell ("RUNES AND SPELLS LOOK RICH"). Guy, 20 Dec 13:25: in parallel, improve the aesthetics of the **magic walls**.
 > - **Branch / clone:** `vfx/spell-look` @ `1ba1973` (GATE.min 754). Clone: `/home/user/work/spelllook`. Workflow `wf_25221d15-0fd`. The group branches `vfx/spell-look-<group>` are not created yet.
@@ -767,7 +784,7 @@ Temporary rules in code (to be replaced later):
 
 ### 4.5 IN PROGRESS (stage `Wire`, 4th attempt after restarts)
 
-Code is done; the agent is rendering `spell_look_wired.mp4` per school with /tmp/claude-0/s/000975821764/scratchpad/wfilm/
+Code is done. The interrupted run was rendering `spell_look_wired.mp4` per school with /tmp/claude-0/s/000975821764/scratchpad/wfilm/
 (seg.sh, all.sh; schools fire water earth air ice telekinesis blades). Fire segment exists (2 casts logged, Godot was
 OOM-killed with exit 137 at the end and retried). The film + sheet (spell_look_wired_sheet.png) are not done; then the
 agent commits/pushes and the Wire check starts.
@@ -830,10 +847,10 @@ must be checked against the Ward's #f3ead2 rule.
 | docs/style/rune_sigils.md | `vfx/rune-sigils` | done (sections 1-10) |
 | shots/rune_sigils_concept.png, tools/rune_sigils_concept.py | `vfx/rune-sigils` | done (board not yet repainted to critic rules) |
 | shots/rune_sigils_before_after.png | `vfx/rune-sigils` @ 270fc9e | done |
-| shots/rune_sigils.mp4, shots/rune_sigils_sheet.png | `vfx/rune-sigils` | rendering (3 of 7 takes) |
+| shots/rune_sigils.mp4, shots/rune_sigils_sheet.png | `vfx/rune-sigils` | done at `b75c1cd` |
 | docs/style/spell_look_audit.md, shots/spell_look_audit.png, shots/spell_look_audit/*.jpg | `vfx/spell-look-audit`, `vfx/spell-look` | done (section 6 only on spell-look) |
-| runes_effects.mp4 / runes_effects_sheet.png | Claude's machine shots dir (not in git) | re-rendering for round 8 |
-| spell_look_wired.mp4 / _sheet.png | Claude's machine shots dir | rendering |
+| runes_effects.mp4 / runes_effects_sheet.png | Claude's machine shots dir (not in git) | round 8 render interrupted |
+| spell_look_wired.mp4 / _sheet.png | Claude's machine shots dir | interrupted |
 | spell_look_<group>.mp4 / _sheet.png, spell_look.mp4, spell_look_before_after.png | Claude's machine shots dir | not started |
 | docs/tech/knockback.md section 11 (runes in play, 11.x round 8) | `combat/runes` | done |
 
