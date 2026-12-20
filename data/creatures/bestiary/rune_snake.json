@@ -10,7 +10,7 @@
  },
  "look": {
   "origin": "the teaching chain of the first-year school stones (one carved stone per school, used to drill the symbols) woke in a drawer of the rune hall and taught itself to crawl",
-  "silhouette": "a chain of 10 slate rune stones joined by brass links with gilt beads, a slate-and-brass head with a single gem, a hinged jaw and a forked tongue, and a brass rattle at the tail",
+  "silhouette": "a chain of 10 slate rune stones joined by brass links with verdigris beads, a slate-and-brass head with a single gem, a hinged jaw and a forked tongue, and a brass rattle at the tail",
   "size_m": {
    "value": [
     1.4,
@@ -52,16 +52,25 @@
    "slate_shadow": "#494663",
    "rune_cut": "#25233c",
    "brass": "#976030",
-   "gilt": "#d4ae6a",
-   "gilt_light": "#f0d49a",
+   "gilt": "#6f9e8c",
+   "gilt_light": "#9cc4b2",
    "head_shell": "#435075",
    "jaw": "#624761",
    "dark_stone": "#2b2a36"
   },
-  "palette_note": "changed from the chapter1 model: gilt #ebaa40 (alchemy 4.3) -> #d4ae6a; #ffda75 (time 6.8) -> #f0d49a; eyes #fbb833 -> #f0d49a; the head gem #64f9ff (ice 11.9) becomes the colour of the CURRENT first link's counter school",
+  "palette_note": "changed from the chapter1 model: gilt #ebaa40 (alchemy 4.3) -> #d4ae6a; #ffda75 (time 6.8) -> #f0d49a; eyes #fbb833 -> #f0d49a; the head gem #64f9ff (ice 11.9) becomes the colour of the CURRENT first link's counter school; revision 1: gilt -> verdigris #6f9e8c / #9cc4b2 (per-creature accents 15 apart, shared 6)",
   "magic_palette": {
    "runes": "each stone's rune glows in its own school's colour (data/schools.json): the colour means that school, as the rule allows",
-   "gem": "the head gem glows in the colour of the counter of the first link's school: the hint for the kill"
+   "gem": "the head gem shows the glyph shape of the counter of the first link's school, in that school's colour: the hint for the kill"
+  },
+  "accent": {
+   "colour": "#6f9e8c",
+   "where": "verdigris on the link beads and the rattle (was pale gilt); the runes and sigils carry the school colours",
+   "min_de76_to_other_accents": {
+    "value": 15.0,
+    "doc": "הבסטיארי הקסום: נחש רונות: התכנון המפורט (docs/bestiary/ch1to4_shared.md section 6)",
+    "impl": true
+   }
   }
  },
  "body": {
@@ -112,7 +121,7 @@
      "impl": true
     },
     "joint": "6DOF chain: yaw +-0.6, pitch +-0.35, roll +-0.2; kp 50 with a travelling wave",
-    "matter": "solid slate with the rune carved on four sides; a rune seed (2x2x2, the school colour) at the centre",
+    "matter": "solid slate with the rune carved on the crown and both flanks (the belly is plain); a rune seed (2x2x2, the school colour) at the centre",
     "sever": "cracks (rune flickers) at 60% cells, goes dark at 40%: the stone no longer casts; links between stones are the split points"
    },
    {
@@ -182,11 +191,11 @@
  "knock": {
   "tier_dv": {
    "value": [
-    0.8,
-    2.2,
-    4.5
+    1.0,
+    2.5,
+    5.0
    ],
-   "doc": "הבסטיארי הקסום: נחש רונות: התכנון המפורט (docs/bestiary/rune_snake.md section 3)",
+   "doc": "הבסטיארי הקסום: נחש רונות: התכנון המפורט (docs/bestiary/rune_snake.md section 11): rock < a <= stagger < b <= knockdown < c <= fly (shared 1)",
    "impl": true
   },
   "down_s": {
@@ -199,7 +208,421 @@
    "doc": "הבסטיארי הקסום: נחש רונות: התכנון המפורט (docs/bestiary/rune_snake.md section 3)",
    "impl": true
   },
-  "per_stone": "a hit pushes the struck stone (point share 0.25 by the knockback model) and the chain by mass; a hard hit on a middle stone kinks the chain (stagger) before it splits it"
+  "per_stone": "a hit pushes the struck stone (point share 0.25 by the knockback model) and the chain by mass; a hard hit on a middle stone kinks the chain (stagger) before it splits it",
+  "take_k": {
+   "value": 0.4,
+   "doc": "הבסטיארי הקסום: נחש רונות: התכנון המפורט (docs/bestiary/rune_snake.md section 11): a loose chain: the struck stone and its two neighbours take the Bolt, the rest drags behind on its links (0.4 of the push moves the whole 21 kg)",
+   "impl": true
+  },
+  "impact_mps": {
+   "value": 6.0,
+   "doc": "הבסטיארי הקסום: נחש רונות: התכנון המפורט (docs/bestiary/rune_snake.md section 11): cracks the stones that hit (2 rings each, a split if a link takes it); never a kill by itself: only great Bolts throw it that fast",
+   "impl": true
+  },
+  "designed_impact": [],
+  "calib_mass_kg": {
+   "value": 21.0,
+   "doc": "הבסטיארי הקסום: נחש רונות: התכנון המפורט (docs/bestiary/rune_snake.md section 11): the body the calibration table is for",
+   "impl": true
+  },
+  "targets": {
+   "small_fire": "rock",
+   "medium_fire": "stagger",
+   "medium_any_below_impact": true,
+   "medium_never_fly": true
+  },
+  "calibration": [
+   {
+    "spell": "small fire bolt",
+    "school": "fire",
+    "size": "small",
+    "J_Ns": {
+     "value": 12.6,
+     "doc": "הבסטיארי הקסום: נחש רונות: התכנון המפורט (docs/bestiary/rune_snake.md section 11)",
+     "impl": true
+    },
+    "school_k": {
+     "value": 1.15,
+     "doc": "הבסטיארי הקסום: נחש רונות: התכנון המפורט (docs/bestiary/rune_snake.md section 11)",
+     "impl": true
+    },
+    "push_mult": {
+     "value": 1.0,
+     "doc": "הבסטיארי הקסום: נחש רונות: התכנון המפורט (docs/bestiary/rune_snake.md section 11)",
+     "impl": true
+    },
+    "dv_mps": {
+     "value": 0.55,
+     "doc": "הבסטיארי הקסום: נחש רונות: התכנון המפורט (docs/bestiary/rune_snake.md section 11)",
+     "impl": true
+    },
+    "tier": "rock"
+   },
+   {
+    "spell": "medium fire bolt",
+    "school": "fire",
+    "size": "medium",
+    "J_Ns": {
+     "value": 31.0,
+     "doc": "הבסטיארי הקסום: נחש רונות: התכנון המפורט (docs/bestiary/rune_snake.md section 11)",
+     "impl": true
+    },
+    "school_k": {
+     "value": 1.15,
+     "doc": "הבסטיארי הקסום: נחש רונות: התכנון המפורט (docs/bestiary/rune_snake.md section 11)",
+     "impl": true
+    },
+    "push_mult": {
+     "value": 1.0,
+     "doc": "הבסטיארי הקסום: נחש רונות: התכנון המפורט (docs/bestiary/rune_snake.md section 11)",
+     "impl": true
+    },
+    "dv_mps": {
+     "value": 1.36,
+     "doc": "הבסטיארי הקסום: נחש רונות: התכנון המפורט (docs/bestiary/rune_snake.md section 11)",
+     "impl": true
+    },
+    "tier": "stagger"
+   },
+   {
+    "spell": "great fire bolt",
+    "school": "fire",
+    "size": "great",
+    "J_Ns": {
+     "value": 138.0,
+     "doc": "הבסטיארי הקסום: נחש רונות: התכנון המפורט (docs/bestiary/rune_snake.md section 11)",
+     "impl": true
+    },
+    "school_k": {
+     "value": 1.15,
+     "doc": "הבסטיארי הקסום: נחש רונות: התכנון המפורט (docs/bestiary/rune_snake.md section 11)",
+     "impl": true
+    },
+    "push_mult": {
+     "value": 1.0,
+     "doc": "הבסטיארי הקסום: נחש רונות: התכנון המפורט (docs/bestiary/rune_snake.md section 11)",
+     "impl": true
+    },
+    "dv_mps": {
+     "value": 5.69,
+     "doc": "הבסטיארי הקסום: נחש רונות: התכנון המפורט (docs/bestiary/rune_snake.md section 11)",
+     "impl": true
+    },
+    "tier": "fly"
+   },
+   {
+    "spell": "small water bolt",
+    "school": "water",
+    "size": "small",
+    "J_Ns": {
+     "value": 25.2,
+     "doc": "הבסטיארי הקסום: נחש רונות: התכנון המפורט (docs/bestiary/rune_snake.md section 11)",
+     "impl": true
+    },
+    "school_k": {
+     "value": 1.75,
+     "doc": "הבסטיארי הקסום: נחש רונות: התכנון המפורט (docs/bestiary/rune_snake.md section 11)",
+     "impl": true
+    },
+    "push_mult": {
+     "value": 1.0,
+     "doc": "הבסטיארי הקסום: נחש רונות: התכנון המפורט (docs/bestiary/rune_snake.md section 11)",
+     "impl": true
+    },
+    "dv_mps": {
+     "value": 1.68,
+     "doc": "הבסטיארי הקסום: נחש רונות: התכנון המפורט (docs/bestiary/rune_snake.md section 11)",
+     "impl": true
+    },
+    "tier": "stagger"
+   },
+   {
+    "spell": "medium water bolt",
+    "school": "water",
+    "size": "medium",
+    "J_Ns": {
+     "value": 62.1,
+     "doc": "הבסטיארי הקסום: נחש רונות: התכנון המפורט (docs/bestiary/rune_snake.md section 11)",
+     "impl": true
+    },
+    "school_k": {
+     "value": 1.75,
+     "doc": "הבסטיארי הקסום: נחש רונות: התכנון המפורט (docs/bestiary/rune_snake.md section 11)",
+     "impl": true
+    },
+    "push_mult": {
+     "value": 1.0,
+     "doc": "הבסטיארי הקסום: נחש רונות: התכנון המפורט (docs/bestiary/rune_snake.md section 11)",
+     "impl": true
+    },
+    "dv_mps": {
+     "value": 4.14,
+     "doc": "הבסטיארי הקסום: נחש רונות: התכנון המפורט (docs/bestiary/rune_snake.md section 11)",
+     "impl": true
+    },
+    "tier": "knockdown"
+   },
+   {
+    "spell": "great water bolt",
+    "school": "water",
+    "size": "great",
+    "J_Ns": {
+     "value": 276.4,
+     "doc": "הבסטיארי הקסום: נחש רונות: התכנון המפורט (docs/bestiary/rune_snake.md section 11)",
+     "impl": true
+    },
+    "school_k": {
+     "value": 1.75,
+     "doc": "הבסטיארי הקסום: נחש רונות: התכנון המפורט (docs/bestiary/rune_snake.md section 11)",
+     "impl": true
+    },
+    "push_mult": {
+     "value": 1.0,
+     "doc": "הבסטיארי הקסום: נחש רונות: התכנון המפורט (docs/bestiary/rune_snake.md section 11)",
+     "impl": true
+    },
+    "dv_mps": {
+     "value": 7.0,
+     "doc": "הבסטיארי הקסום: נחש רונות: התכנון המפורט (docs/bestiary/rune_snake.md section 11)",
+     "impl": true
+    },
+    "tier": "fly"
+   },
+   {
+    "spell": "small earth bolt",
+    "school": "earth",
+    "size": "small",
+    "J_Ns": {
+     "value": 35.3,
+     "doc": "הבסטיארי הקסום: נחש רונות: התכנון המפורט (docs/bestiary/rune_snake.md section 11)",
+     "impl": true
+    },
+    "school_k": {
+     "value": 1.45,
+     "doc": "הבסטיארי הקסום: נחש רונות: התכנון המפורט (docs/bestiary/rune_snake.md section 11)",
+     "impl": true
+    },
+    "push_mult": {
+     "value": 1.0,
+     "doc": "הבסטיארי הקסום: נחש רונות: התכנון המפורט (docs/bestiary/rune_snake.md section 11)",
+     "impl": true
+    },
+    "dv_mps": {
+     "value": 1.95,
+     "doc": "הבסטיארי הקסום: נחש רונות: התכנון המפורט (docs/bestiary/rune_snake.md section 11)",
+     "impl": true
+    },
+    "tier": "stagger"
+   },
+   {
+    "spell": "medium earth bolt",
+    "school": "earth",
+    "size": "medium",
+    "J_Ns": {
+     "value": 86.9,
+     "doc": "הבסטיארי הקסום: נחש רונות: התכנון המפורט (docs/bestiary/rune_snake.md section 11)",
+     "impl": true
+    },
+    "school_k": {
+     "value": 1.45,
+     "doc": "הבסטיארי הקסום: נחש רונות: התכנון המפורט (docs/bestiary/rune_snake.md section 11)",
+     "impl": true
+    },
+    "push_mult": {
+     "value": 1.0,
+     "doc": "הבסטיארי הקסום: נחש רונות: התכנון המפורט (docs/bestiary/rune_snake.md section 11)",
+     "impl": true
+    },
+    "dv_mps": {
+     "value": 4.8,
+     "doc": "הבסטיארי הקסום: נחש רונות: התכנון המפורט (docs/bestiary/rune_snake.md section 11)",
+     "impl": true
+    },
+    "tier": "knockdown"
+   },
+   {
+    "spell": "great earth bolt",
+    "school": "earth",
+    "size": "great",
+    "J_Ns": {
+     "value": 386.4,
+     "doc": "הבסטיארי הקסום: נחש רונות: התכנון המפורט (docs/bestiary/rune_snake.md section 11)",
+     "impl": true
+    },
+    "school_k": {
+     "value": 1.45,
+     "doc": "הבסטיארי הקסום: נחש רונות: התכנון המפורט (docs/bestiary/rune_snake.md section 11)",
+     "impl": true
+    },
+    "push_mult": {
+     "value": 1.0,
+     "doc": "הבסטיארי הקסום: נחש רונות: התכנון המפורט (docs/bestiary/rune_snake.md section 11)",
+     "impl": true
+    },
+    "dv_mps": {
+     "value": 7.0,
+     "doc": "הבסטיארי הקסום: נחש רונות: התכנון המפורט (docs/bestiary/rune_snake.md section 11)",
+     "impl": true
+    },
+    "tier": "fly"
+   },
+   {
+    "spell": "small air bolt",
+    "school": "air",
+    "size": "small",
+    "J_Ns": {
+     "value": 10.1,
+     "doc": "הבסטיארי הקסום: נחש רונות: התכנון המפורט (docs/bestiary/rune_snake.md section 11)",
+     "impl": true
+    },
+    "school_k": {
+     "value": 2.5,
+     "doc": "הבסטיארי הקסום: נחש רונות: התכנון המפורט (docs/bestiary/rune_snake.md section 11)",
+     "impl": true
+    },
+    "push_mult": {
+     "value": 1.0,
+     "doc": "הבסטיארי הקסום: נחש רונות: התכנון המפורט (docs/bestiary/rune_snake.md section 11)",
+     "impl": true
+    },
+    "dv_mps": {
+     "value": 0.96,
+     "doc": "הבסטיארי הקסום: נחש רונות: התכנון המפורט (docs/bestiary/rune_snake.md section 11)",
+     "impl": true
+    },
+    "tier": "rock"
+   },
+   {
+    "spell": "medium air bolt",
+    "school": "air",
+    "size": "medium",
+    "J_Ns": {
+     "value": 24.8,
+     "doc": "הבסטיארי הקסום: נחש רונות: התכנון המפורט (docs/bestiary/rune_snake.md section 11)",
+     "impl": true
+    },
+    "school_k": {
+     "value": 2.5,
+     "doc": "הבסטיארי הקסום: נחש רונות: התכנון המפורט (docs/bestiary/rune_snake.md section 11)",
+     "impl": true
+    },
+    "push_mult": {
+     "value": 1.0,
+     "doc": "הבסטיארי הקסום: נחש רונות: התכנון המפורט (docs/bestiary/rune_snake.md section 11)",
+     "impl": true
+    },
+    "dv_mps": {
+     "value": 2.36,
+     "doc": "הבסטיארי הקסום: נחש רונות: התכנון המפורט (docs/bestiary/rune_snake.md section 11)",
+     "impl": true
+    },
+    "tier": "stagger"
+   },
+   {
+    "spell": "great air bolt",
+    "school": "air",
+    "size": "great",
+    "J_Ns": {
+     "value": 110.4,
+     "doc": "הבסטיארי הקסום: נחש רונות: התכנון המפורט (docs/bestiary/rune_snake.md section 11)",
+     "impl": true
+    },
+    "school_k": {
+     "value": 2.5,
+     "doc": "הבסטיארי הקסום: נחש רונות: התכנון המפורט (docs/bestiary/rune_snake.md section 11)",
+     "impl": true
+    },
+    "push_mult": {
+     "value": 1.0,
+     "doc": "הבסטיארי הקסום: נחש רונות: התכנון המפורט (docs/bestiary/rune_snake.md section 11)",
+     "impl": true
+    },
+    "dv_mps": {
+     "value": 7.0,
+     "doc": "הבסטיארי הקסום: נחש רונות: התכנון המפורט (docs/bestiary/rune_snake.md section 11)",
+     "impl": true
+    },
+    "tier": "fly"
+   },
+   {
+    "spell": "small ice bolt",
+    "school": "ice",
+    "size": "small",
+    "J_Ns": {
+     "value": 20.2,
+     "doc": "הבסטיארי הקסום: נחש רונות: התכנון המפורט (docs/bestiary/rune_snake.md section 11)",
+     "impl": true
+    },
+    "school_k": {
+     "value": 1.15,
+     "doc": "הבסטיארי הקסום: נחש רונות: התכנון המפורט (docs/bestiary/rune_snake.md section 11)",
+     "impl": true
+    },
+    "push_mult": {
+     "value": 1.0,
+     "doc": "הבסטיארי הקסום: נחש רונות: התכנון המפורט (docs/bestiary/rune_snake.md section 11)",
+     "impl": true
+    },
+    "dv_mps": {
+     "value": 0.88,
+     "doc": "הבסטיארי הקסום: נחש רונות: התכנון המפורט (docs/bestiary/rune_snake.md section 11)",
+     "impl": true
+    },
+    "tier": "rock"
+   },
+   {
+    "spell": "medium ice bolt",
+    "school": "ice",
+    "size": "medium",
+    "J_Ns": {
+     "value": 49.7,
+     "doc": "הבסטיארי הקסום: נחש רונות: התכנון המפורט (docs/bestiary/rune_snake.md section 11)",
+     "impl": true
+    },
+    "school_k": {
+     "value": 1.15,
+     "doc": "הבסטיארי הקסום: נחש רונות: התכנון המפורט (docs/bestiary/rune_snake.md section 11)",
+     "impl": true
+    },
+    "push_mult": {
+     "value": 1.0,
+     "doc": "הבסטיארי הקסום: נחש רונות: התכנון המפורט (docs/bestiary/rune_snake.md section 11)",
+     "impl": true
+    },
+    "dv_mps": {
+     "value": 2.18,
+     "doc": "הבסטיארי הקסום: נחש רונות: התכנון המפורט (docs/bestiary/rune_snake.md section 11)",
+     "impl": true
+    },
+    "tier": "stagger"
+   },
+   {
+    "spell": "great ice bolt",
+    "school": "ice",
+    "size": "great",
+    "J_Ns": {
+     "value": 221.2,
+     "doc": "הבסטיארי הקסום: נחש רונות: התכנון המפורט (docs/bestiary/rune_snake.md section 11)",
+     "impl": true
+    },
+    "school_k": {
+     "value": 1.15,
+     "doc": "הבסטיארי הקסום: נחש רונות: התכנון המפורט (docs/bestiary/rune_snake.md section 11)",
+     "impl": true
+    },
+    "push_mult": {
+     "value": 1.0,
+     "doc": "הבסטיארי הקסום: נחש רונות: התכנון המפורט (docs/bestiary/rune_snake.md section 11)",
+     "impl": true
+    },
+    "dv_mps": {
+     "value": 6.97,
+     "doc": "הבסטיארי הקסום: נחש רונות: התכנון המפורט (docs/bestiary/rune_snake.md section 11)",
+     "impl": true
+    },
+    "tier": "fly"
+   }
+  ]
  },
  "motion": {
   "serpentine_mps": {
@@ -348,7 +771,7 @@
      "doc": "הבסטיארי הקסום: נחש רונות: התכנון המפורט (docs/bestiary/rune_snake.md section 3)",
      "impl": true
     },
-    "driver": "procedural travelling wave of yaw targets (1.1 Hz, 0.45 rad, 0.09 s lag per stone) with anisotropic floor friction (0.15 along, 0.9 across): real propulsion",
+    "driver": "procedural travelling wave of yaw targets (1.1 Hz, 0.45 rad, 0.09 s lag per stone) with a lateral damping force per stone (F = -c x the stone's velocity across its own axis, c 40 N s/m; free along it): real propulsion (Jolt has no anisotropic friction)",
     "keys": {
      "value": [],
      "doc": "הבסטיארי הקסום: נחש רונות: התכנון המפורט (docs/bestiary/rune_snake.md section 3): [time s, pose]",
@@ -568,13 +991,13 @@
      "doc": "הבסטיארי הקסום: נחש רונות: התכנון המפורט (docs/bestiary/rune_snake.md section 3)",
      "impl": true
     },
-    "driver": "physics: root lock off; the chain flips and rolls; runes face down",
+    "driver": "physics: root lock off; the chain flips belly-up and rolls (the runes are carved on the crown and flanks; the belly is plain slate)",
     "keys": {
      "value": [],
      "doc": "הבסטיארי הקסום: נחש רונות: התכנון המפורט (docs/bestiary/rune_snake.md section 3): [time s, pose]",
      "impl": true
     },
-    "secondary": "cannot cast while runes face down"
+    "secondary": "cannot cast while belly-up"
    },
    "getup": {
     "dur_s": {
@@ -641,7 +1064,7 @@
     "doc": "הבסטיארי הקסום: נחש רונות: התכנון המפורט (docs/bestiary/rune_snake.md section 4)",
     "impl": true
    },
-   "read": "the next stone in the order (always the one behind the last that fired) lifts, the chain turns it to you, its rune glows to full in its school's colour with that school's casting sound",
+   "read": "the next stone in the order lifts, the chain turns it to you, and it projects its school's sigil (a 2.1 m carved, layered glyph: the school's shape, a micro-script ring and voxel relief) that builds over 0.55 s with that school's casting sound and peaks as it fires",
    "range_m": {
     "value": 12.0,
     "doc": "הבסטיארי הקסום: נחש רונות: התכנון המפורט (docs/bestiary/rune_snake.md section 4)",
@@ -667,9 +1090,9 @@
      "impl": true
     }
    },
-   "push_tier": "as_spell (a small Bolt of that school: rock; air and water stagger)",
+   "push_tier": "as_spell",
    "counters": [
-    "the counter symbol of that school within 0.7 s of impact (DESIGN: deflect, refunds 50%)",
+    "the counter symbol of that school within 0.7 s of impact (DESIGN: deflect, refunds 50%): the sigil's shape tells which",
     "Ward",
     "Wall",
     "cover"
@@ -679,7 +1102,146 @@
     "doc": "הבסטיארי הקסום: נחש רונות: התכנון המפורט (docs/bestiary/rune_snake.md section 4)",
     "impl": true
    },
-   "draw": "the order is fixed and readable, so the player can draw the counter while the stone winds up: it teaches counter-deflection. Dark stones are skipped"
+   "draw": "the order is fixed and readable, so the player can draw the counter while the stone winds up: it teaches counter-deflection. Dark stones are skipped",
+   "class": "ranged",
+   "view": "in_view_only",
+   "disrupts": [
+    {
+     "kind": "none",
+     "note": "a real Bolt: its own effects (push as_spell)"
+    }
+   ],
+   "sigil": "the casting stone projects its school's glyph as a carved, layered sigil in the air in front of it, facing the target: (1) the school's own geometry (the glyph the player draws for that school) etched as a 2-cell deep groove of light, (2) a ring of micro-script (the school's glyph repeated small, 24 times) turning round it, (3) voxel relief: the groove walls rise 2 cells as slate-coloured light with a bright rim. Diameter 2.1 m = 15% of the screen height at 12 m (the 18 Dec read rule). It builds over the 0.55 s windup (geometry 0-0.2 s, ring 0.2-0.4 s, relief 0.4-0.55 s; glow 0.3 -> 1.0) and peaks on firing, when it collapses into the Bolt. The SHAPE names the school (colour-blind safe); the colour only confirms it",
+   "vfx_beats": {
+    "anticipation": {
+     "t": "0-0.55 s",
+     "look": "the stone lifts 0.1 m; its sigil builds in front of it: the school's geometry etched (0-0.2), the micro-script ring turns in (0.2-0.4), the relief rises 2 cells (0.4-0.55); a thin aim line runs from the sigil's centre to the target"
+    },
+    "release": {
+     "t": "0.55 s",
+     "look": "the sigil flares to full and collapses into its centre; the Bolt leaves from there; the stone kicks back 0.05 m"
+    },
+    "impact": {
+     "t": "impact",
+     "look": "the school's own Bolt impact (spell executor): voxels, push, school state"
+    },
+    "dissipation": {
+     "t": "0.55-1.05 s",
+     "look": "the sigil's fragments fall as glowing flakes that fade in 0.5 s; the rune dims to idle"
+    },
+    "checks": {
+     "greyscale": "the sigil is the brightest thing on the snake; the slate is dark",
+     "colour_blind": "the sigil's SHAPE names the school (fire / lightning / earth and ice / air differ by geometry, not hue)",
+     "read_12m": "a 2.1 m sigil = 15% of the screen height at 12 m"
+    }
+   },
+   "push": {
+    "kind": "as_spell",
+    "tier": "as_spell",
+    "rows": [
+     {
+      "spell": "small fire Bolt x0.75",
+      "school": "fire",
+      "J_Ns": {
+       "value": 9.45,
+       "doc": "הבסטיארי הקסום: נחש רונות: התכנון המפורט (docs/bestiary/rune_snake.md section 11)",
+       "impl": true
+      },
+      "school_k": {
+       "value": 1.15,
+       "doc": "הבסטיארי הקסום: נחש רונות: התכנון המפורט (docs/bestiary/rune_snake.md section 11)",
+       "impl": true
+      },
+      "dv_mps": {
+       "value": 0.37,
+       "doc": "הבסטיארי הקסום: נחש רונות: התכנון המפורט (docs/bestiary/rune_snake.md section 11)",
+       "impl": true
+      },
+      "tier": "rock"
+     },
+     {
+      "spell": "small water Bolt x0.75",
+      "school": "water",
+      "J_Ns": {
+       "value": 18.9,
+       "doc": "הבסטיארי הקסום: נחש רונות: התכנון המפורט (docs/bestiary/rune_snake.md section 11)",
+       "impl": true
+      },
+      "school_k": {
+       "value": 1.75,
+       "doc": "הבסטיארי הקסום: נחש רונות: התכנון המפורט (docs/bestiary/rune_snake.md section 11)",
+       "impl": true
+      },
+      "dv_mps": {
+       "value": 1.12,
+       "doc": "הבסטיארי הקסום: נחש רונות: התכנון המפורט (docs/bestiary/rune_snake.md section 11)",
+       "impl": true
+      },
+      "tier": "stagger"
+     },
+     {
+      "spell": "small earth Bolt x0.75",
+      "school": "earth",
+      "J_Ns": {
+       "value": 26.5,
+       "doc": "הבסטיארי הקסום: נחש רונות: התכנון המפורט (docs/bestiary/rune_snake.md section 11)",
+       "impl": true
+      },
+      "school_k": {
+       "value": 1.45,
+       "doc": "הבסטיארי הקסום: נחש רונות: התכנון המפורט (docs/bestiary/rune_snake.md section 11)",
+       "impl": true
+      },
+      "dv_mps": {
+       "value": 1.3,
+       "doc": "הבסטיארי הקסום: נחש רונות: התכנון המפורט (docs/bestiary/rune_snake.md section 11)",
+       "impl": true
+      },
+      "tier": "stagger"
+     },
+     {
+      "spell": "small air Bolt x0.75",
+      "school": "air",
+      "J_Ns": {
+       "value": 7.6,
+       "doc": "הבסטיארי הקסום: נחש רונות: התכנון המפורט (docs/bestiary/rune_snake.md section 11)",
+       "impl": true
+      },
+      "school_k": {
+       "value": 2.5,
+       "doc": "הבסטיארי הקסום: נחש רונות: התכנון המפורט (docs/bestiary/rune_snake.md section 11)",
+       "impl": true
+      },
+      "dv_mps": {
+       "value": 0.64,
+       "doc": "הבסטיארי הקסום: נחש רונות: התכנון המפורט (docs/bestiary/rune_snake.md section 11)",
+       "impl": true
+      },
+      "tier": "rock"
+     },
+     {
+      "spell": "small ice Bolt x0.75",
+      "school": "ice",
+      "J_Ns": {
+       "value": 15.1,
+       "doc": "הבסטיארי הקסום: נחש רונות: התכנון המפורט (docs/bestiary/rune_snake.md section 11)",
+       "impl": true
+      },
+      "school_k": {
+       "value": 1.15,
+       "doc": "הבסטיארי הקסום: נחש רונות: התכנון המפורט (docs/bestiary/rune_snake.md section 11)",
+       "impl": true
+      },
+      "dv_mps": {
+       "value": 0.59,
+       "doc": "הבסטיארי הקסום: נחש רונות: התכנון המפורט (docs/bestiary/rune_snake.md section 11)",
+       "impl": true
+      },
+      "tier": "rock"
+     }
+    ],
+    "why": "a small Bolt of the stone's school at 0.75 power"
+   }
   },
   "head_bite": {
    "telegraph_s": {
@@ -705,22 +1267,22 @@
     "impl": true
    },
    "damage": {
-    "text": "body contact: blunt J 14 by the head and two stab teeth (J 4 each) where the jaw closes",
+    "text": "body contact: the head and jaw (2.8 kg) at 6 m/s = 16.8 N s: blunt 12.8 by the head and two stab teeth (2 each) where the jaw closes; on the wand forearm it jerks the arm and cancels the stroke",
     "kind": "blunt+stab",
     "J": {
      "value": [
-      14.0,
-      4.0
+      12.8,
+      2.0
      ],
-     "doc": "הבסטיארי הקסום: נחש רונות: התכנון המפורט (docs/bestiary/rune_snake.md section 4)",
+     "doc": "הבסטיארי הקסום: נחש רונות: התכנון המפורט (docs/bestiary/rune_snake.md section 4): head blunt, each tooth (revision 1: from 2.8 kg x 6 m/s)",
      "impl": true
     }
    },
-   "push_tier": "stagger on the arm (rock on the body)",
+   "push_tier": "rock",
    "counters": [
     "step back 1 m",
     "Ward",
-    "a stagger-tier hit on the reared head",
+    "a stagger-tier hit on the reared head (a small water or earth Bolt)",
     "move the wand arm away"
    ],
    "cooldown_s": {
@@ -728,7 +1290,68 @@
     "doc": "הבסטיארי הקסום: נחש רונות: התכנון המפורט (docs/bestiary/rune_snake.md section 4)",
     "impl": true
    },
-   "draw": "a bite on the wand forearm jerks the arm and cancels the stroke in progress (telegraphed 0.4 s: draw short or step back)"
+   "draw": "a bite on the wand forearm jerks the arm and cancels the stroke in progress (telegraphed 0.4 s: draw short or step back)",
+   "class": "melee",
+   "view": "in_view_only",
+   "disrupts": [
+    {
+     "kind": "cancel",
+     "note": "a bite on the wand forearm cancels the stroke (telegraphed 0.4 s)"
+    }
+   ],
+   "vfx_beats": {
+    "anticipation": {
+     "t": "0-0.4 s",
+     "look": "the head rears 0.6 m, the jaw opens to 0.9 rad, the gem flares showing the counter glyph; hiss"
+    },
+    "release": {
+     "t": "0.4 s",
+     "look": "the lunge: 1.6 m at 6 m/s, a dust puff where the chain pushes off"
+    },
+    "impact": {
+     "t": "0.45 s",
+     "look": "the jaw clacks shut: slate tooth sparks, a cloth tear, forearm voxels and a bead of blood"
+    },
+    "dissipation": {
+     "t": "0.45-0.95 s",
+     "look": "it recoils to coil, head low (open to a Bolt)"
+    },
+    "checks": {
+     "greyscale": "the open jaw and the flaring gem against dark slate",
+     "colour_blind": "shape: the rear and the open jaw",
+     "read_12m": "a 0.6 m rear of a 2.6 m chain"
+    }
+   },
+   "push": {
+    "kind": "point",
+    "mass_kg": {
+     "value": 2.8,
+     "doc": "הבסטיארי הקסום: נחש רונות: התכנון המפורט (docs/bestiary/rune_snake.md section 11)",
+     "impl": true
+    },
+    "speed_mps": {
+     "value": 6.0,
+     "doc": "הבסטיארי הקסום: נחש רונות: התכנון המפורט (docs/bestiary/rune_snake.md section 11)",
+     "impl": true
+    },
+    "share": {
+     "value": 1.0,
+     "doc": "הבסטיארי הקסום: נחש רונות: התכנון המפורט (docs/bestiary/rune_snake.md section 11)",
+     "impl": true
+    },
+    "J_Ns": {
+     "value": 16.8,
+     "doc": "הבסטיארי הקסום: נחש רונות: התכנון המפורט (docs/bestiary/rune_snake.md section 11)",
+     "impl": true
+    },
+    "dv_mps": {
+     "value": 0.57,
+     "doc": "הבסטיארי הקסום: נחש רונות: התכנון המפורט (docs/bestiary/rune_snake.md section 11)",
+     "impl": true
+    },
+    "tier": "rock",
+    "why": "the head and jaw lunging"
+   }
   },
   "tail_sweep": {
    "telegraph_s": {
@@ -762,7 +1385,7 @@
      "impl": true
     }
    },
-   "push_tier": "stagger (knockdown if he was running)",
+   "push_tier": "stagger",
    "counters": [
     "jump",
     "step out of the arc",
@@ -773,7 +1396,68 @@
     "doc": "הבסטיארי הקסום: נחש רונות: התכנון המפורט (docs/bestiary/rune_snake.md section 4)",
     "impl": true
    },
-   "draw": "the stagger cancels a stroke"
+   "draw": "the stagger cancels a stroke",
+   "class": "melee",
+   "view": "in_view_only",
+   "disrupts": [
+    {
+     "kind": "cancel",
+     "note": "the stagger cancels a stroke"
+    }
+   ],
+   "vfx_beats": {
+    "anticipation": {
+     "t": "0-0.45 s",
+     "look": "the rattle shakes and its verdigris beads glow; the rear four stones coil to the side"
+    },
+    "release": {
+     "t": "0.45 s",
+     "look": "the rear chain whips through a 120 degree arc at shin height, a dust arc on the floor"
+    },
+    "impact": {
+     "t": "0.5 s",
+     "look": "stones clack on the shins: slate chips, a robe hem torn, a dust ring"
+    },
+    "dissipation": {
+     "t": "0.5-1.1 s",
+     "look": "the chain slides back into line, rattle trailing"
+    },
+    "checks": {
+     "greyscale": "the rattle's glow and the coil silhouette",
+     "colour_blind": "motion and the rattle sound carry it",
+     "read_12m": "a 1.5 m arc of the rear chain"
+    }
+   },
+   "push": {
+    "kind": "point",
+    "mass_kg": {
+     "value": 6.4,
+     "doc": "הבסטיארי הקסום: נחש רונות: התכנון המפורט (docs/bestiary/rune_snake.md section 11)",
+     "impl": true
+    },
+    "speed_mps": {
+     "value": 5.0,
+     "doc": "הבסטיארי הקסום: נחש רונות: התכנון המפורט (docs/bestiary/rune_snake.md section 11)",
+     "impl": true
+    },
+    "share": {
+     "value": 1.0,
+     "doc": "הבסטיארי הקסום: נחש רונות: התכנון המפורט (docs/bestiary/rune_snake.md section 11)",
+     "impl": true
+    },
+    "J_Ns": {
+     "value": 32.0,
+     "doc": "הבסטיארי הקסום: נחש רונות: התכנון המפורט (docs/bestiary/rune_snake.md section 11)",
+     "impl": true
+    },
+    "dv_mps": {
+     "value": 1.08,
+     "doc": "הבסטיארי הקסום: נחש רונות: התכנון המפורט (docs/bestiary/rune_snake.md section 11)",
+     "impl": true
+    },
+    "tier": "stagger",
+    "why": "the rear four stones whipping at the shins"
+   }
   },
   "litany": {
    "telegraph_s": {
@@ -781,7 +1465,7 @@
     "doc": "הבסטיארי הקסום: נחש רונות: התכנון המפורט (docs/bestiary/rune_snake.md section 4)",
     "impl": true
    },
-   "read": "a ripple of light runs across every lit rune head to tail, then three consecutive stones lift together",
+   "read": "a ripple of light runs across every lit rune head to tail, then three consecutive stones lift and build their three sigils one after another (the shapes name the three schools)",
    "range_m": {
     "value": 12.0,
     "doc": "הבסטיארי הקסום: נחש רונות: התכנון המפורט (docs/bestiary/rune_snake.md section 4)",
@@ -807,7 +1491,7 @@
      "impl": true
     }
    },
-   "push_tier": "as_spell (the three bolts')",
+   "push_tier": "as_spell",
    "counters": [
     "cover",
     "Wall",
@@ -820,12 +1504,150 @@
     "impl": true
    },
    "draw": "three schools in 0.7 s: the player cannot counter all; the lesson is to break line of sight",
-   "tiers": "normal and hard, and only with 6+ lit stones"
+   "tiers": "normal and hard, and only with 6+ lit stones",
+   "class": "ranged",
+   "view": "in_view_only",
+   "disrupts": [
+    {
+     "kind": "none",
+     "note": "three real Bolts"
+    }
+   ],
+   "vfx_beats": {
+    "anticipation": {
+     "t": "0-1 s",
+     "look": "the ripple runs head to tail; three sigils build in turn (0.3 s apart), each with its aim line"
+    },
+    "release": {
+     "t": "1-1.7 s",
+     "look": "three Bolts, 0.3 s apart, each from its collapsing sigil"
+    },
+    "impact": {
+     "t": "impact",
+     "look": "each Bolt's own impact"
+    },
+    "dissipation": {
+     "t": "1.7-2.5 s",
+     "look": "the three sigils' flakes fall; the runes dim together"
+    },
+    "checks": {
+     "greyscale": "three sigils, the brightest values",
+     "colour_blind": "three different shapes",
+     "read_12m": "three 2.1 m sigils in a row"
+    }
+   },
+   "push": {
+    "kind": "as_spell",
+    "tier": "as_spell",
+    "rows": [
+     {
+      "spell": "small fire Bolt x0.75",
+      "school": "fire",
+      "J_Ns": {
+       "value": 9.45,
+       "doc": "הבסטיארי הקסום: נחש רונות: התכנון המפורט (docs/bestiary/rune_snake.md section 11)",
+       "impl": true
+      },
+      "school_k": {
+       "value": 1.15,
+       "doc": "הבסטיארי הקסום: נחש רונות: התכנון המפורט (docs/bestiary/rune_snake.md section 11)",
+       "impl": true
+      },
+      "dv_mps": {
+       "value": 0.37,
+       "doc": "הבסטיארי הקסום: נחש רונות: התכנון המפורט (docs/bestiary/rune_snake.md section 11)",
+       "impl": true
+      },
+      "tier": "rock"
+     },
+     {
+      "spell": "small water Bolt x0.75",
+      "school": "water",
+      "J_Ns": {
+       "value": 18.9,
+       "doc": "הבסטיארי הקסום: נחש רונות: התכנון המפורט (docs/bestiary/rune_snake.md section 11)",
+       "impl": true
+      },
+      "school_k": {
+       "value": 1.75,
+       "doc": "הבסטיארי הקסום: נחש רונות: התכנון המפורט (docs/bestiary/rune_snake.md section 11)",
+       "impl": true
+      },
+      "dv_mps": {
+       "value": 1.12,
+       "doc": "הבסטיארי הקסום: נחש רונות: התכנון המפורט (docs/bestiary/rune_snake.md section 11)",
+       "impl": true
+      },
+      "tier": "stagger"
+     },
+     {
+      "spell": "small earth Bolt x0.75",
+      "school": "earth",
+      "J_Ns": {
+       "value": 26.5,
+       "doc": "הבסטיארי הקסום: נחש רונות: התכנון המפורט (docs/bestiary/rune_snake.md section 11)",
+       "impl": true
+      },
+      "school_k": {
+       "value": 1.45,
+       "doc": "הבסטיארי הקסום: נחש רונות: התכנון המפורט (docs/bestiary/rune_snake.md section 11)",
+       "impl": true
+      },
+      "dv_mps": {
+       "value": 1.3,
+       "doc": "הבסטיארי הקסום: נחש רונות: התכנון המפורט (docs/bestiary/rune_snake.md section 11)",
+       "impl": true
+      },
+      "tier": "stagger"
+     },
+     {
+      "spell": "small air Bolt x0.75",
+      "school": "air",
+      "J_Ns": {
+       "value": 7.6,
+       "doc": "הבסטיארי הקסום: נחש רונות: התכנון המפורט (docs/bestiary/rune_snake.md section 11)",
+       "impl": true
+      },
+      "school_k": {
+       "value": 2.5,
+       "doc": "הבסטיארי הקסום: נחש רונות: התכנון המפורט (docs/bestiary/rune_snake.md section 11)",
+       "impl": true
+      },
+      "dv_mps": {
+       "value": 0.64,
+       "doc": "הבסטיארי הקסום: נחש רונות: התכנון המפורט (docs/bestiary/rune_snake.md section 11)",
+       "impl": true
+      },
+      "tier": "rock"
+     },
+     {
+      "spell": "small ice Bolt x0.75",
+      "school": "ice",
+      "J_Ns": {
+       "value": 15.1,
+       "doc": "הבסטיארי הקסום: נחש רונות: התכנון המפורט (docs/bestiary/rune_snake.md section 11)",
+       "impl": true
+      },
+      "school_k": {
+       "value": 1.15,
+       "doc": "הבסטיארי הקסום: נחש רונות: התכנון המפורט (docs/bestiary/rune_snake.md section 11)",
+       "impl": true
+      },
+      "dv_mps": {
+       "value": 0.59,
+       "doc": "הבסטיארי הקסום: נחש רונות: התכנון המפורט (docs/bestiary/rune_snake.md section 11)",
+       "impl": true
+      },
+      "tier": "rock"
+     }
+    ],
+    "why": "three link-casts, 0.3 s apart"
+   }
   }
  },
  "mechanic": {
   "disrupts": "school choice and counters: the player must read which school comes next and answer with its counter",
-  "beat": "split it with a hit on a middle link, darken stones with their counters, and kill it with a Bolt of the counter of the first link's school on the head (the gem shows that colour)",
+  "beat": "split it with a hit on a middle link, darken stones with their counters, and kill it with a Bolt of the counter of the first link's school on the head (the gem shows its glyph shape and colour)",
   "stone_rules": {
    "counter_darkens": "a hit on a stone with the counter of its school darkens it at once (it no longer casts)",
    "same_feeds": "a hit with the stone's own school feeds it: its next bolt x1.5",
@@ -834,8 +1656,21 @@
     "doc": "הבסטיארי הקסום: נחש רונות: התכנון המפורט (docs/bestiary/rune_snake.md section 5)",
     "impl": true
    },
-   "head_kill": "a Bolt on the head of the school that counters the CURRENT first link (the first lit stone behind the head) kills that piece; another school only damages",
+   "head_kill": "a Bolt on the head of the school that counters the CURRENT first link (the first lit stone behind the head; the gem shows its glyph shape) kills that piece; another school only damages",
    "stub_head": "a tail half's front stone is its head; its first link is the stone behind it"
+  },
+  "cast_clock": {
+   "text": "the pieces of a split snake share ONE cast clock (link_cast cooldown 3 s for the whole snake) and ONE order pointer: the next lit stone in the original order casts from whichever piece holds it; when that piece has a stub head, the clock waits twice as long after its cast (half rate). Bites and sweeps stay per piece (melee only). Splitting never adds casts: it adds a second head to kill and a pincer",
+   "stub_rate_k": {
+    "value": 0.5,
+    "doc": "הבסטיארי הקסום: נחש רונות: התכנון המפורט (docs/bestiary/rune_snake.md section 11): a stub-head piece casts at half rate",
+    "impl": true
+   },
+   "shared_cooldown_s": {
+    "value": 3.0,
+    "doc": "הבסטיארי הקסום: נחש רונות: התכנון המפורט (docs/bestiary/rune_snake.md section 11): one clock for all pieces",
+    "impl": true
+   }
   }
  },
  "schools": {
@@ -866,7 +1701,7 @@
   },
   "air": {
    "state": "-",
-   "effect": "Air is the counter of earth: darkens the earth stone. A gust rolls the chain over (stagger), a strong one flips it (knockdown: runes face down, it cannot cast until it rights itself)",
+   "effect": "Air is the counter of earth: darkens the earth stone. A medium gust staggers the chain (2.2 m/s: it slides), a great one throws it; a small one only kinks it (0.96 m/s)",
    "kill": "via the stone rules"
   },
   "ice": {
@@ -1089,10 +1924,10 @@
   "states": {
    "idle": "coiled; -> hunt when a wizard is within 14 m",
    "hunt": "serpentine toward 3-5 m from the target, keeping the head toward him and the chain broadside (so the casting stone can face him)",
-   "cast": "every cooldown: link_cast with the next lit stone; litany when 6+ stones are lit and the target is in the open",
+   "cast": "when the shared clock allows: link_cast with the next lit stone in the order (whichever piece holds it); litany when 6+ stones are lit and the target is in the open",
    "melee": "bite if the target is within 1.6 m in front; sweep if he is beside or behind the rear chain within 1.5 m",
    "kite": "back off to 4 m after a bite (the head is its weak point)",
-   "split_halves": "after a split the head half keeps hunting; the tail half circles to the other side of the target (a pincer)"
+   "split_halves": "after a split the head half keeps hunting; the tail half circles to the other side of the target (a pincer); both share one cast clock and order pointer (mechanic.cast_clock)"
   },
   "target": "the nearest wizard in its gem's sight; in deathmatch the nearest player; a summoned snake: the summoner's foes only",
   "spacing_m": {
@@ -1112,12 +1947,12 @@
    },
    "trials": {
     "telegraph_k": {
-     "value": 1.2,
+     "value": 1.3,
      "doc": "הבסטיארי הקסום: נחש רונות: התכנון המפורט (docs/bestiary/rune_snake.md section 6)",
      "impl": true
     },
     "cooldown_k": {
-     "value": 1.3,
+     "value": 1.5,
      "doc": "הבסטיארי הקסום: נחש רונות: התכנון המפורט (docs/bestiary/rune_snake.md section 6)",
      "impl": true
     },
@@ -1142,7 +1977,7 @@
      "impl": true
     },
     "aggression": {
-     "value": 0.5,
+     "value": 0.4,
      "doc": "הבסטיארי הקסום: נחש רונות: התכנון המפורט (docs/bestiary/rune_snake.md section 6)",
      "impl": true
     }
@@ -1223,7 +2058,7 @@
    },
    "hard": {
     "telegraph_k": {
-     "value": 0.85,
+     "value": 0.9,
      "doc": "הבסטיארי הקסום: נחש רונות: התכנון המפורט (docs/bestiary/rune_snake.md section 6)",
      "impl": true
     },
@@ -1286,7 +2121,25 @@
     "doc": "הבסטיארי הקסום: נחש רונות: התכנון המפורט (docs/bestiary/rune_snake.md section 7)",
     "impl": true
    },
-   "lesson": "telekinesis, levitation and Rune: read the next stone and draw its counter (deflect); split the chain; counter the first link on the head"
+   "lesson": "read the next stone's sigil and draw its counter (deflect); split the chain; kill with the counter of the first link on the head. The trial snake's stones are fire, water, earth, air, ice, lightning, metal: every counter (water, ice, air, earth, fire, earth, lightning) is taught by chapter 4",
+   "counter_schools": [
+    "water",
+    "ice",
+    "air",
+    "earth",
+    "fire",
+    "lightning"
+   ],
+   "stone_order": [
+    "fire",
+    "water",
+    "earth",
+    "air",
+    "ice",
+    "lightning",
+    "metal"
+   ],
+   "stone_order_why": "the full order includes telekinesis (counter arcane, chapter 7), psychic (counter light, chapter 8) and necromancy (counter life, chapter 5); the trial snake leaves them out, so the gem never names an untaught school. Waves and deathmatch keep the full order"
   },
   "waves": {
    "appear": [
@@ -1302,7 +2155,7 @@
        1,
        1
       ],
-      "doc": "הבסטיארי הקסום: נחש רונות: התכנון המפורט (docs/bestiary/rune_snake.md section 7)",
+      "doc": "הבסטיארי הקסום: נחש רונות: התכנון המפורט (docs/bestiary/rune_snake.md section 7): easy / normal / hard (shared 5 budget)",
       "impl": true
      },
      "role": "the first elite: teaches the order"
@@ -1317,9 +2170,9 @@
       "value": [
        1,
        1,
-       2
+       1
       ],
-      "doc": "הבסטיארי הקסום: נחש רונות: התכנון המפורט (docs/bestiary/rune_snake.md section 7)",
+      "doc": "הבסטיארי הקסום: נחש רונות: התכנון המפורט (docs/bestiary/rune_snake.md section 7): easy / normal / hard (shared 5 budget)",
       "impl": true
      },
      "role": "ranged pressure behind root lurkers"
@@ -1333,10 +2186,10 @@
      "count": {
       "value": [
        1,
-       2,
+       1,
        2
       ],
-      "doc": "הבסטיארי הקסום: נחש רונות: התכנון המפורט (docs/bestiary/rune_snake.md section 7)",
+      "doc": "הבסטיארי הקסום: נחש רונות: התכנון המפורט (docs/bestiary/rune_snake.md section 7): easy / normal / hard (shared 5 budget)",
       "impl": true
      },
      "role": "with root lurkers"
@@ -1350,10 +2203,10 @@
      "count": {
       "value": [
        1,
-       2,
-       2
+       1,
+       1
       ],
-      "doc": "הבסטיארי הקסום: נחש רונות: התכנון המפורט (docs/bestiary/rune_snake.md section 7)",
+      "doc": "הבסטיארי הקסום: נחש רונות: התכנון המפורט (docs/bestiary/rune_snake.md section 7): easy / normal / hard (shared 5 budget)",
       "impl": true
      },
      "role": "with star grains bending the players' answers"
@@ -1368,14 +2221,15 @@
       "value": [
        2,
        2,
-       3
+       2
       ],
-      "doc": "הבסטיארי הקסום: נחש רונות: התכנון המפורט (docs/bestiary/rune_snake.md section 7)",
+      "doc": "הבסטיארי הקסום: נחש רונות: התכנון המפורט (docs/bestiary/rune_snake.md section 7): easy / normal / hard (shared 5 budget)",
       "impl": true
      },
      "role": "behind mirror shards"
     }
-   ]
+   ],
+   "budget_note": "counts kept within this group's share of the arena cap (docs/bestiary/ch1to4_shared.md section 5); the lead owns the cross-bestiary table"
   },
   "deathmatch": {
    "eligible": true,
@@ -1396,7 +2250,7 @@
   "summon": {
    "summonable": true,
    "how": "a Raise of the beasts school",
-   "stones": "the summoner's last 5 cast schools in order (fallback: fire, water, earth, air, ice); 5 stones, so a summoned snake is 1.3 m and 11 kg",
+   "stones": "the summoner's last distinct cast schools, as many as the Raise's size gives stones (4 / 5 / 6), in order (fallback: fire, water, earth, air, ice, lightning); 5 stones make a 1.3 m, 11 kg snake",
    "stones_count": {
     "value": 5,
     "doc": "הבסטיארי הקסום: נחש רונות: התכנון המפורט (docs/bestiary/rune_snake.md section 7)",
@@ -1438,7 +2292,7 @@
    "sound": "dry rattle (the sweep tell, the alert)"
   },
   "hiss": {
-   "source": "synth: filtered noise burst with a short envelope (not a voice)",
+   "source": "CC0 recording: air from a slow puncture or a steam valve, stylized L1 (not a voice, not synth)",
    "sound": "a dry stony hiss"
   },
   "link_windup": {
@@ -1467,12 +2321,13 @@
   }
  },
  "vfx": {
-  "rune_glow": "each rune in its school colour; the casting stone's glow rises to full in the windup (the tell)",
-  "gem": "the head gem shows the counter colour of the first lit link",
-  "litany": "a ripple of light running head to tail",
+  "rune_glow": "each rune in its school colour, carved on the crown and both flanks; the casting stone projects its sigil (cast_sigil) rather than only glowing",
+  "gem": "the head gem shows the GLYPH SHAPE of the counter school of the first lit link, cut in light inside it (and that school's colour): the kill hint is readable without colour",
+  "litany": "a ripple of light running head to tail, then three sigils in a row",
   "darken": "the rune goes grey, a puff of its school colour",
   "split": "a brass spark at the snapped link",
-  "thermal_shock": "steam from a hot stone hit by water, then a crack"
+  "thermal_shock": "steam from a hot stone hit by water, then a crack",
+  "cast_sigil": "the casting stone projects its school's glyph as a carved, layered sigil in the air in front of it, facing the target: (1) the school's own geometry (the glyph the player draws for that school) etched as a 2-cell deep groove of light, (2) a ring of micro-script (the school's glyph repeated small, 24 times) turning round it, (3) voxel relief: the groove walls rise 2 cells as slate-coloured light with a bright rim. Diameter 2.1 m = 15% of the screen height at 12 m (the 18 Dec read rule). It builds over the 0.55 s windup (geometry 0-0.2 s, ring 0.2-0.4 s, relief 0.4-0.55 s; glow 0.3 -> 1.0) and peaks on firing, when it collapses into the Bolt. The SHAPE names the school (colour-blind safe); the colour only confirms it"
  },
  "tests": [
   {
@@ -1483,7 +2338,7 @@
   {
    "suite": "test_rune_snake (gate, to build)",
    "name": "test_serpentine_propulsion",
-   "check": "the travelling wave with anisotropic friction moves it 1.6-2.4 m/s; with friction isotropic it stalls (the motion is physical)"
+   "check": "the travelling wave with the lateral damping force moves it 1.6-2.4 m/s; with the force off it stalls (the motion is physical)"
   },
   {
    "suite": "test_rune_snake",
@@ -1513,12 +2368,37 @@
   {
    "suite": "test_rune_snake",
    "name": "test_knockdown_no_cast",
-   "check": "a knockdown flips it; no link-cast fires while runes face down; it rights within 0.6 s of the down time"
+   "check": "a knockdown flips it; no link-cast fires while belly-up; it rights within 0.6 s of the down time"
   },
   {
    "suite": "test_rune_snake",
    "name": "test_summon_team",
-   "check": "a summoned snake has the summoner's last 5 schools, never hits him, unravels when he falls"
+   "check": "a summoned snake has the summoner's last distinct schools (4 / 5 / 6 by size), never hits him, unravels when he falls"
+  },
+  {
+   "suite": "tests/data/test_bestiary_ch1to4.gd (pure)",
+   "name": "test_knock_calibrated",
+   "check": "small fire rocks the 21 kg chain; medium fire staggers; nothing medium reaches 6 m/s"
+  },
+  {
+   "suite": "tests/data/test_bestiary_ch1to4.gd (pure)",
+   "name": "test_snake_shared_clock",
+   "check": "mechanic.cast_clock: one clock, stub_rate_k 0.5; trial stone_order counters are all taught by chapter 4"
+  },
+  {
+   "suite": "test_rune_snake (gate, to build)",
+   "name": "test_split_no_more_casts",
+   "check": "over 30 s a split snake (two or three pieces) makes no more link-casts than the whole one did; a stub-head piece casts at half rate"
+  },
+  {
+   "suite": "test_rune_snake",
+   "name": "test_sigil_read",
+   "check": "the cast sigil is >= 15% of the screen height at 12 m at its peak, and each school's sigil differs in shape (greyscale render diff > threshold between fire / lightning / earth and ice / air)"
+  },
+  {
+   "suite": "test_rune_snake",
+   "name": "test_hit_reads",
+   "check": "a small fire Bolt on a stone: the chain kinks >= 0.14 rad, >= 6 chips, within 0.1 s"
   }
  ],
  "shots": [
@@ -1545,6 +2425,90 @@
   {
    "id": "snake_serpentine_12m",
    "shows": "the crawl's wave and the clicking stones"
+  },
+  {
+   "id": "snake_sigil_12m",
+   "shows": "link-casts of fire, lightning and earth from 12 m: the three sigils build and fire; then the same in greyscale (shapes still read)"
+  },
+  {
+   "id": "snake_split_clock",
+   "shows": "a split snake: the two pieces take turns on one clock; the stub head casts half as often"
+  },
+  {
+   "id": "snake_hit_reads_12m",
+   "shows": "small / medium / great Bolts on the snake: kink, stagger slide, belly-up flip"
   }
- ]
+ ],
+ "hit_read": {
+  "latency_s": {
+   "value": 0.1,
+   "doc": "הבסטיארי הקסום: נחש רונות: התכנון המפורט (docs/bestiary/ch1to4_shared.md section 2)",
+   "impl": true
+  },
+  "min_flinch_m": {
+   "value": 0.05,
+   "doc": "הבסטיארי הקסום: נחש רונות: התכנון המפורט (docs/bestiary/ch1to4_shared.md section 2)",
+   "impl": true
+  },
+  "min_flinch_rad": {
+   "value": 0.14,
+   "doc": "הבסטיארי הקסום: נחש רונות: התכנון המפורט (docs/bestiary/ch1to4_shared.md section 2)",
+   "impl": true
+  },
+  "min_chips": {
+   "value": 6,
+   "doc": "הבסטיארי הקסום: נחש רונות: התכנון המפורט (docs/bestiary/ch1to4_shared.md section 2)",
+   "impl": true
+  },
+  "by_tier": {
+   "rock": "the struck stone kicks 3-6 cm and the chain kinks 0.15-0.3 rad there, 6+ slate chips fly, the rune flickers through the crack, a dry hiss",
+   "stagger": "the chain kinks and slides 0.3-0.6 m, the head drops; a link-cast in windup is lost (its sigil shatters into falling flakes of light)",
+   "knockdown": "it flips belly-up (plain slate up, runes on the floor and flanks hidden) and rolls; it cannot cast until it rights stone by stone, head to tail (0.6 s)",
+   "fly": "only great Bolts: it tumbles as a loose chain, stones clacking; into a wall at 6 m/s the stones that hit crack (2 rings)"
+  },
+  "matter_flash": "the struck cells brighten 30% toward white for one frame"
+ },
+ "budget": {
+  "tremor_raw_max": {
+   "value": 0.06,
+   "doc": "הבסטיארי הקסום: נחש רונות: התכנון המפורט (docs/bestiary/ch1to4_shared.md section 4): sum of active tremors (0.03 after the recognizer half filter)",
+   "impl": true
+  },
+  "pulls_at_once": {
+   "value": 1,
+   "doc": "הבסטיארי הקסום: נחש רונות: התכנון המפורט (docs/bestiary/ch1to4_shared.md section 4)",
+   "impl": true
+  },
+  "views_at_once": {
+   "value": 1,
+   "doc": "הבסטיארי הקסום: נחש רונות: התכנון המפורט (docs/bestiary/ch1to4_shared.md section 4)",
+   "impl": true
+  },
+  "immune_after_s": {
+   "value": 1.5,
+   "doc": "הבסטיארי הקסום: נחש רונות: התכנון המפורט (docs/bestiary/ch1to4_shared.md section 4): after a pull or a view effect ends",
+   "impl": true
+  },
+  "accuracy": "never stacks: the strongest accuracy penalty applies"
+ },
+ "revision": {
+  "round": {
+   "value": 1,
+   "doc": "הבסטיארי הקסום: נחש רונות: התכנון המפורט (docs/bestiary/rune_snake.md section 11): critic findings of 20 Dec",
+   "impl": true
+  },
+  "findings": {
+   "1 light bodies": "21 kg, take_k 0.4: small fire rocks, medium stagger; a wall cracks, never kills",
+   "3 waves": "w4/w6/w8 1 each, w7 hard 2, w9 2 (shared 5)",
+   "4 trial schools": "trial order fire, water, earth, air, ice, lightning, metal; every counter taught by chapter 4",
+   "5 colour-only tells, flat runes": "2.1 m carved layered sigil per cast (shape names the school), gem shows the counter glyph, runes on crown and flanks only",
+   "6 split gets stronger": "one shared cast clock and order pointer; stub heads at half rate; test",
+   "13 push tiers": "link-cast table per school (air is a rock); bite 16.8 N s; sweep 32 N s stagger",
+   "16 sameness": "verdigris accent; the ranged tell is a sigil and an aim line (shared 6)",
+   "18 sound": "the hiss is a CC0 recording",
+   "19 VFX": "four beats per attack with checks (11.4)",
+   "21 buildability": "lateral damping force per stone",
+   "LOW": "summon stones by Raise size; trials differ from easy; hard telegraph_k 0.9"
+  }
+ }
 }
