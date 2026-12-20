@@ -496,7 +496,7 @@ func cue(a: Creature, key: String) -> void:
 
 
 func warn(a: Creature, seconds: float = 0.0) -> void:
-	a.telegraph = maxf(0.3, seconds if seconds > 0.0 else float(a.cfg.windup))
+	a.telegraph = maxf(float(_balance.telegraph_min_s), seconds if seconds > 0.0 else float(a.cfg.windup))
 	if a.cid not in ["ink_drops","foldling_crane"]:
 		cue(a, "windup")
 

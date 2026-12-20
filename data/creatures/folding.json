@@ -132,6 +132,7 @@
   "crane_dive": {
    "what": "climbs, hovers with its wings raised in a V and its beak at the wand hand, then dives straight: a paper-edge cut on the hand or forearm (shallow, a few voxels, never severs) and a flinch that kinks the stroke being drawn",
    "telegraph_s": {"value": 0.5, "impl": true, "doc": "הבסטיארי הקסום: קיפולית (עגור: the hover)"},
+   "strike_power": {"value": 0.45, "impl": true, "doc": "הבסטיארי הקסום: קיפולית (עגור: the dive's cut or blow, as a share of a standard creature blow)"},
    "dive_mps": {"value": 7.0, "impl": true, "doc": "הבסטיארי הקסום: קיפולית (עגור)"},
    "cut_depth_max_m": {"value": 0.01, "impl": true, "doc": "הבסטיארי הקסום: קיפולית (עגור: a paper cut: skin deep, never a sever)"},
    "flinch_tremor": {"value": 0.02, "impl": true, "doc": "הבסטיארי הקסום: קיפולית (שיבוש: tremor added to the drawing hand, in screen heights)"},

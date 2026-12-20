@@ -319,7 +319,7 @@ func _travel(s: Dictionary, dt: float) -> bool:
 			if a.cid == "star_grain":
 				var towards := a.pos() - start
 				var tangent := towards.cross(Vector3.UP)
-				var pull := float(_cfg.star_pull) * (1.9 if spec.homing else 1.0)
+				var pull := float(_cfg.star_pull) * (float(_cfg.star_pull_homing_mult) if spec.homing else 1.0)
 				v += (towards.normalized() + tangent.normalized()) * pull * dt / maxf(1.0, towards.length() * 0.5)
 	var step := v * dt + Vector3.DOWN * (0.5 * float(s.gravity) * dt * dt)
 	s.v = v + Vector3.DOWN * float(s.gravity) * dt
