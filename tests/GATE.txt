@@ -86,3 +86,10 @@ test_ordan_mana
 test_verify_phase2
 test_ordan_phase2_fixes
 test_solid_matter
+test_spell_through
+test_spell_cover
+test_spell_empty
+test_spell_knock
+test_spell_vs_spell
+test_spell_ward
+test_air_tk_distinct
