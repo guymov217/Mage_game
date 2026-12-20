@@ -73,6 +73,13 @@ func cast(_a: Creature, school: String, _form: String, _power: float, _aim: Vect
 		return
 	if _silenced() or pending != null or c.moves.busy() or not c.moves.ready("echo"):
 		return
+	if "illusion" in [school, payload]:
+		# an illusory cast fools it: it echoes nothing and wastes illusion_waste_s re-drawing a glyph that is not there
+		c.moves.ready_at["echo"] = c.moves.clock + Kit.f(c, "schools.illusion.waste_s", 2.8)
+		c.memory.fooled_at = c.age
+		c.memory.state = "fooled"
+		Kit.cue(c, "listen")
+		return
 	pending = ev
 	pending_k = float(Kit.tv(c, "power_k", Kit.f(c, "attacks.echo.power_k", 0.8)))
 	var delay := float(Kit.tv(c, "delay_s", Kit.f(c, "attacks.echo.delay_s", 1.0)))
@@ -114,6 +121,8 @@ func hit(_a: Creature, school: String, form: String, _power: float, _at: Vector3
 		c.memory.soft_until = c.age + 6.0
 	if "gravity" in pair:
 		c.memory.low_until = c.age + 4.0
+	if "psychic" in pair:
+		c.memory.confused_until = c.age + Kit.f(c, "schools.psychic.confused_s", 6.0)   # (it echoes at a seeded random wizard)
 	# resonance: the spell that struck it is the one it heard: it comes back at full power
 	if pending != null and not school in NEVER and not _silenced():
 		var heard: Dictionary = c.memory.get("heard", {})
@@ -287,9 +296,18 @@ func _fire() -> void:
 	if copy == null:
 		return
 	var w := Kit.wiz(c)
+	if c.age < float(c.memory.get("confused_until", -1.0)) and d.yard != null and not (d.yard.wizards as Array).is_empty():
+		# confused (psychic): a seeded random wizard instead of the caster
+		var all: Array = d.yard.wizards
+		w = all[Kit.rng(c, 41).randi_range(0, all.size() - 1)].f
 	var at: Vector3 = w.torso.global_position if w != null else c.pos() + c.torso.global_basis.z * 5.0
 	if rune_spot.is_finite():
 		at = rune_spot
+	if c.rx != null and c.rx.gripped():
+		# gripped by telekinesis it cannot turn: the copy goes the way it faces (a telekinetic can aim it at another wizard)
+		var ahead := c.torso.global_basis.z
+		ahead.y = 0.0
+		at = c.part_target("arc") + (ahead.normalized() if ahead.length() > 0.01 else Vector3.BACK) * Kit.reach(c, "echo", 10.0)
 	var origin := c.part_target("arc")
 	if c.age < float(c.memory.get("low_until", -1.0)):
 		origin.y = 0.3   # (pulled to the floor: its copies leave at floor height)

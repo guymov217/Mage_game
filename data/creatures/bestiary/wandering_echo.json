@@ -1102,7 +1102,12 @@
    "does": "blunt x1.5 as earth"
   },
   "psychic": {
-   "does": "confused 6 s: it echoes at a seeded random wizard instead of the caster"
+   "does": "confused 6 s: it echoes at a seeded random wizard instead of the caster",
+   "confused_s": {
+    "value": 6.0,
+    "doc": "הבסטיארי הקסום: הד נודד (docs/bestiary/wandering_echo.md 7, psychic row)",
+    "impl": true
+   }
   },
   "shadow": {
    "does": "it cannot see glyphs in shadow: no echoes for 4 s (a counter)"
@@ -1135,7 +1140,12 @@
    "does": "shrunk: copies at 0.5 size; grown: copies x1.3 (dangerous)"
   },
   "illusion": {
-   "does": "an illusory cast fools it: it echoes nothing and wastes 2.8 s"
+   "does": "an illusory cast fools it: it echoes nothing and wastes 2.8 s",
+   "waste_s": {
+    "value": 2.8,
+    "doc": "הבסטיארי הקסום: הד נודד (docs/bestiary/wandering_echo.md 7, illusion row)",
+    "impl": true
+   }
   },
   "sound": {
    "does": "the answer: never echoed; any sound hit silences it 6 s; a sound Nova or a charged sound bolt shatters it (x3, glass resonance)"

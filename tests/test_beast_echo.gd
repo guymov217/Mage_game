@@ -6,6 +6,7 @@ extends Node
 ## - test_echo_telegraph: the re-draw (the tier's redraw_s) is >= 0.3 s on every tier and the last anticipation key equals it
 ## - test_echo_unravel: a deliberate cancel within 7 m kills it; a forced one does not
 ## - test_echo_counters: a time hit erases the pending copy; arcane silences it (copy lost); a sound Nova shatters it
+## - test_echo_fooled: an illusory cast wastes 2.8 s and leaves no copy; psychic confuses it 6 s (a seeded random wizard)
 
 var t
 
@@ -110,4 +111,20 @@ func test_echo_counters() -> void:
 	t.check(a.brain.get("pending") == null and float(a.memory.get("silenced_until", -1.0)) > a.age + 2.5, "arcane silences it 3 s and the copy is lost")
 	a.brain.call("hit", a, "sound", "nova", 0.2, a.pos(), Vector3.RIGHT, "")
 	t.check(not a.alive and String(a.memory.get("died", "")) == "shattered", "a sound Nova shatters it")
+	d.yard.queue_free()
+
+
+func test_echo_fooled() -> void:
+	var d := await _room()
+	var a: Creature = d.active[0]
+	_release(d, a, a.pos() + Vector3(0.0, 0.0, 6.0))
+	await _steps(2)
+	a.brain.set("pending", null)
+	a.brain.set("listen_left", -1.0)
+	a.moves.ready_at["echo"] = 0.0
+	a.brain.call("cast", a, "illusion", "bolt", 1.0, a.pos(), "")
+	t.check(a.brain.get("pending") == null and absf(float(a.moves.ready_at["echo"]) - a.moves.clock - 2.8) < 0.01,
+		"an illusory cast fools it: no copy, 2.8 s wasted")
+	a.brain.call("hit", a, "psychic", "bolt", 1.0, a.pos(), Vector3.RIGHT, "")
+	t.check(absf(float(a.memory.get("confused_until", -1.0)) - a.age - 6.0) < 0.01, "psychic confuses it 6 s")
 	d.yard.queue_free()
