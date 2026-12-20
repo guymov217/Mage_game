@@ -1,0 +1,1379 @@
+{
+ "_about": "Ink Drops, chapter 1 creature: the detailed design (docs/bestiary/ink_drops.md) on top of the chapter-1 data (data/creatures/ink_drops.json, DESIGN 'טיפות דיו: העיצוב המלא'), which stays the source for what it already fixed: entries with same_as repeat a number of that file and the pure test checks they are equal. Every number is {value, doc, impl?}.",
+ "id": "ink_drops",
+ "doc": "הבסטיארי הקסום: טיפות דיו",
+ "md": "docs/bestiary/ink_drops.md",
+ "base": "data/creatures/ink_drops.json",
+ "chapter": {
+  "value": 1,
+  "doc": "הבסטיארי הקסום: טיפות דיו: התכנון המפורט (docs/bestiary/ink_drops.md section 7)",
+  "same_as": "data/creatures/ink_drops.json#chapter"
+ },
+ "look": {
+  "origin": "DESIGN (kept): ink that ran out of the library's open books; each drop carries one gilded letter-stroke",
+  "silhouette": "DESIGN (kept): a low glossy dome, wider than tall, with a gilded stroke riding its skin; a great drop shows one stroke per merged drop",
+  "size_m": {
+   "value": [
+    0.24,
+    0.16,
+    0.24
+   ],
+   "doc": "הבסטיארי הקסום: טיפות דיו: התכנון המפורט (docs/bestiary/ink_drops.md section 1)"
+  },
+  "great_size_m": {
+   "value": [
+    0.44,
+    0.28,
+    0.44
+   ],
+   "doc": "הבסטיארי הקסום: טיפות דיו: התכנון המפורט (docs/bestiary/ink_drops.md section 1)"
+  },
+  "voxel_m": {
+   "value": 0.04,
+   "doc": "הבסטיארי הקסום: טיפות דיו: התכנון המפורט (docs/bestiary/ink_drops.md section 1)",
+   "same_as": "data/creatures/ink_drops.json#look.voxel_m"
+  },
+  "read_12m_px": {
+   "value": 12,
+   "doc": "הבסטיארי הקסום: טיפות דיו: התכנון המפורט (docs/bestiary/ink_drops.md section 1): small drop 0.24 m x 48.6 (DESIGN: about 12 px); great 21 px",
+   "impl": true
+  },
+  "accent_share": {
+   "value": 0.1,
+   "doc": "הבסטיארי הקסום: טיפות דיו: התכנון המפורט (docs/bestiary/ink_drops.md section 1)",
+   "same_as": "data/creatures/ink_drops.json#look.stroke_cover"
+  },
+  "reserved_min_de76": {
+   "value": 10.0,
+   "doc": "הבסטיארי הקסום: טיפות דיו: התכנון המפורט (docs/bestiary/ink_drops.md section 1)",
+   "impl": true
+  },
+  "palette": {
+   "body": "#141936",
+   "sheen": "#2c3a78",
+   "heart": "#070914",
+   "stain": "#1b2140",
+   "dried": "#2a2622",
+   "dried_crack": "#4a4038",
+   "frozen": "#33476e",
+   "diluted": "#2c3f78",
+   "stroke": "#ead9a0"
+  },
+  "palette_note": "kept from the chapter-1 data (all at least 10 Delta E from every school colour and the Ward)"
+ },
+ "body": {
+  "mass_kg": {
+   "value": 1.2,
+   "doc": "הבסטיארי הקסום: טיפות דיו: התכנון המפורט (docs/bestiary/ink_drops.md section 2): per unit; a great drop of n units weighs n x 1.2",
+   "same_as": "data/creatures/ink_drops.json#body.unit_mass_kg"
+  },
+  "parts": [
+   {
+    "id": "body",
+    "mass_kg": {
+     "value": 1.2,
+     "doc": "הבסטיארי הקסום: טיפות דיו: התכנון המפורט (docs/bestiary/ink_drops.md section 2)",
+     "same_as": "data/creatures/ink_drops.json#body.unit_mass_kg"
+    },
+    "joint": "root: one rigid body per drop (a great drop is one body of n units)",
+    "matter": "ink to the core; a thick dark heart at the bottom centre (2x2x2, up to 4x3x4)",
+    "sever": "no limbs: a cut along a plane splits it into two drops by the units on each side (each at least 1 unit, else a stain); the heart under 50% = it loses cohesion: a great drop bursts into small drops, a small one dies"
+   }
+  ],
+  "heart_loss_burst": {
+   "value": 0.5,
+   "doc": "הבסטיארי הקסום: טיפות דיו: התכנון המפורט (docs/bestiary/ink_drops.md section 2)",
+   "impl": true
+  },
+  "matter": {
+   "inside": "DESIGN (kept): ink to the heart; a wound spills ink (inkspurt fluid, stains what it falls on), never blood, never hollow",
+   "wound": "a hit dents the dome and spills ink in the hit direction (stains); chips are droplets that land as stains",
+   "remains": "DESIGN (kept): stains (20 s decal), dried crumbs (6-10 per drop, real pieces), ink-ice shards that melt to stains; the gilded stroke rises 0.6 m and fades (trial: it flies to the book)"
+  }
+ },
+ "knock": {
+  "tier_dv": {
+   "value": [
+    1.0,
+    2.5,
+    4.0
+   ],
+   "doc": "הבסטיארי הקסום: טיפות דיו: התכנון המפורט (docs/bestiary/ink_drops.md section 3): 4.0 = the wall-splat speed of the chapter-1 data (damage.wall_splat_mps)",
+   "impl": true
+  },
+  "smear_s": {
+   "value": 0.4,
+   "doc": "הבסטיארי הקסום: טיפות דיו: התכנון המפורט (docs/bestiary/ink_drops.md section 3)",
+   "impl": true
+  },
+  "regather_s": {
+   "value": [
+    1.2,
+    1.5
+   ],
+   "doc": "הבסטיארי הקסום: טיפות דיו: התכנון המפורט (docs/bestiary/ink_drops.md section 3)",
+   "same_as": "data/creatures/ink_drops.json#attacks.leap_splash.regather_s"
+  },
+  "note": "ink has no 'up': knockdown = it smears into a puddle that slides with the push (friction 0.6) and regathers; fly = an airborne blob that splats on what it meets"
+ },
+ "motion": {
+  "hop_period_s": {
+   "value": [
+    0.5,
+    0.8
+   ],
+   "doc": "הבסטיארי הקסום: טיפות דיו: התכנון המפורט (docs/bestiary/ink_drops.md section 3)",
+   "same_as": "data/creatures/ink_drops.json#motion.hop_period_s"
+  },
+  "hop_len_m": {
+   "value": [
+    0.5,
+    0.7
+   ],
+   "doc": "הבסטיארי הקסום: טיפות דיו: התכנון המפורט (docs/bestiary/ink_drops.md section 3)",
+   "same_as": "data/creatures/ink_drops.json#motion.hop_len_m"
+  },
+  "hop_height_m": {
+   "value": [
+    0.12,
+    0.18
+   ],
+   "doc": "הבסטיארי הקסום: טיפות דיו: התכנון המפורט (docs/bestiary/ink_drops.md section 3)",
+   "same_as": "data/creatures/ink_drops.json#motion.hop_height_m"
+  },
+  "climb_mps": {
+   "value": 0.4,
+   "doc": "הבסטיארי הקסום: טיפות דיו: התכנון המפורט (docs/bestiary/ink_drops.md section 3)",
+   "same_as": "data/creatures/ink_drops.json#motion.climb_mps"
+  },
+  "light_pull_mult": {
+   "value": 1.6,
+   "doc": "הבסטיארי הקסום: טיפות דיו: התכנון המפורט (docs/bestiary/ink_drops.md section 3)",
+   "same_as": "data/creatures/ink_drops.json#motion.light_pull_mult"
+  }
+ },
+ "anim": {
+  "shader": "InkSurface (render only: the physics stays one rigid body): squash_y, stretch_xz, lean (bulge toward the heading), dent (at a hit point), ripple (ring speed 1.2 m/s), stroke_glow",
+  "states": {
+   "pooled": {
+    "dur_s": {
+     "value": "until a wizard is within 8 m",
+     "doc": "הבסטיארי הקסום: טיפות דיו: התכנון המפורט (docs/bestiary/ink_drops.md section 3)",
+     "impl": true
+    },
+    "driver": "shader: squash_y 0.5, stroke_glow 0.3",
+    "keys": {
+     "value": [],
+     "doc": "הבסטיארי הקסום: טיפות דיו: התכנון המפורט (docs/bestiary/ink_drops.md section 3): [time s, pose]",
+     "impl": true
+    },
+    "secondary": "a slow surface ripple 0.6 Hz; strokes breathe in 8 steps per 2.4 s (DESIGN); variation: 1 in 4 cycles a bubble rises and pops (seeded)"
+   },
+   "idle": {
+    "dur_s": {
+     "value": [
+      1.0,
+      2.0
+     ],
+     "doc": "הבסטיארי הקסום: טיפות דיו: התכנון המפורט (docs/bestiary/ink_drops.md section 3)",
+     "impl": true
+    },
+    "driver": "shader: squash_y 1.0 +-0.04 at 1.2 Hz",
+    "keys": {
+     "value": [],
+     "doc": "הבסטיארי הקסום: טיפות דיו: התכנון המפורט (docs/bestiary/ink_drops.md section 3): [time s, pose]",
+     "impl": true
+    },
+    "secondary": "the dome leans 5% toward the nearest light line"
+   },
+   "hop": {
+    "dur_s": {
+     "value": [
+      0.5,
+      0.8
+     ],
+     "doc": "הבסטיארי הקסום: טיפות דיו: התכנון המפורט (docs/bestiary/ink_drops.md section 3)",
+     "same_as": "data/creatures/ink_drops.json#motion.hop_period_s"
+    },
+    "driver": "physics impulse (real hop) + shader squash and stretch",
+    "keys": {
+     "value": [
+      [
+       0.0,
+       "anticipation: squash_y 0.75, stretch_xz 1.15"
+      ],
+      [
+       0.12,
+       "launch: squash_y 1.15, stretch_xz 0.92 (impulse)"
+      ],
+      [
+       0.2,
+       "air: elongated along the arc"
+      ],
+      [
+       0.4,
+       "land: squash_y 0.7, stretch_xz 1.25"
+      ],
+      [
+       0.5,
+       "settle: 3 Hz jiggle 0.4 s"
+      ]
+     ],
+     "doc": "הבסטיארי הקסום: טיפות דיו: התכנון המפורט (docs/bestiary/ink_drops.md section 3): [time s, pose]",
+     "impl": true
+    },
+    "secondary": "the stroke slides back on the skin in the air (drag)"
+   },
+   "climb": {
+    "dur_s": {
+     "value": "while climbing",
+     "doc": "הבסטיארי הקסום: טיפות דיו: התכנון המפורט (docs/bestiary/ink_drops.md section 3)",
+     "impl": true
+    },
+    "driver": "physics: a wall-normal stick force and 0.4 m/s up; shader flattens against the wall",
+    "keys": {
+     "value": [],
+     "doc": "הבסטיארי הקסום: טיפות דיו: התכנון המפורט (docs/bestiary/ink_drops.md section 3): [time s, pose]",
+     "impl": true
+    },
+    "secondary": "drips a thin trail behind (stain decal)"
+   },
+   "turn": {
+    "dur_s": {
+     "value": 0.15,
+     "doc": "הבסטיארי הקסום: טיפות דיו: התכנון המפורט (docs/bestiary/ink_drops.md section 3)",
+     "impl": true
+    },
+    "driver": "no front: the lean bulge moves to the new heading",
+    "keys": {
+     "value": [],
+     "doc": "הבסטיארי הקסום: טיפות דיו: התכנון המפורט (docs/bestiary/ink_drops.md section 3): [time s, pose]",
+     "impl": true
+    },
+    "secondary": "-"
+   },
+   "alert": {
+    "dur_s": {
+     "value": 0.3,
+     "doc": "הבסטיארי הקסום: טיפות דיו: התכנון המפורט (docs/bestiary/ink_drops.md section 3)",
+     "impl": true
+    },
+    "driver": "shader: squash_y 1.0 -> 1.15 (it 'perks up'), stroke_glow 0.3 -> 0.6",
+    "keys": {
+     "value": [],
+     "doc": "הבסטיארי הקסום: טיפות דיו: התכנון המפורט (docs/bestiary/ink_drops.md section 3): [time s, pose]",
+     "impl": true
+    },
+    "secondary": "a soft rising suck"
+   },
+   "bridge": {
+    "dur_s": {
+     "value": 0.3,
+     "doc": "הבסטיארי הקסום: טיפות דיו: התכנון המפורט (docs/bestiary/ink_drops.md section 4)",
+     "same_as": "data/creatures/ink_drops.json#ai.merge_telegraph_s"
+    },
+    "driver": "shader: a neck of ink stretches between two drops",
+    "keys": {
+     "value": [],
+     "doc": "הבסטיארי הקסום: טיפות דיו: התכנון המפורט (docs/bestiary/ink_drops.md section 3): [time s, pose]",
+     "impl": true
+    },
+    "secondary": "DESIGN: the merge tell"
+   },
+   "merge": {
+    "dur_s": {
+     "value": 0.5,
+     "doc": "הבסטיארי הקסום: טיפות דיו: התכנון המפורט (docs/bestiary/ink_drops.md section 4)",
+     "same_as": "data/creatures/ink_drops.json#ai.merge_s"
+    },
+    "driver": "the two bodies are replaced by one of the summed units at the mass-weighted centre; shader rolls them together",
+    "keys": {
+     "value": [],
+     "doc": "הבסטיארי הקסום: טיפות דיו: התכנון המפורט (docs/bestiary/ink_drops.md section 3): [time s, pose]",
+     "impl": true
+    },
+    "secondary": "strokes count up; the vulnerable moment"
+   },
+   "coil": {
+    "dur_s": {
+     "value": [
+      0.45,
+      0.7
+     ],
+     "doc": "הבסטיארי הקסום: טיפות דיו: התכנון המפורט (docs/bestiary/ink_drops.md section 4)",
+     "same_as": "data/creatures/ink_drops.json#attacks.leap_splash.telegraph_s"
+    },
+    "driver": "shader: squash_y 0.6, the far side rises (lean -0.2), stroke_glow 1.0 climbing to the top",
+    "keys": {
+     "value": [],
+     "doc": "הבסטיארי הקסום: טיפות דיו: התכנון המפורט (docs/bestiary/ink_drops.md section 3): [time s, pose]",
+     "impl": true
+    },
+    "secondary": "rising suck"
+   },
+   "leap": {
+    "dur_s": {
+     "value": 0.4,
+     "doc": "הבסטיארי הקסום: טיפות דיו: התכנון המפורט (docs/bestiary/ink_drops.md section 4)",
+     "impl": true
+    },
+    "driver": "physics: ballistic at 6 m/s toward where the wand hand was when the coil began",
+    "keys": {
+     "value": [],
+     "doc": "הבסטיארי הקסום: טיפות דיו: התכנון המפורט (docs/bestiary/ink_drops.md section 3): [time s, pose]",
+     "impl": true
+    },
+    "secondary": "stretched teardrop"
+   },
+   "splash": {
+    "dur_s": {
+     "value": 0.2,
+     "doc": "הבסטיארי הקסום: טיפות דיו: התכנון המפורט (docs/bestiary/ink_drops.md section 4)",
+     "impl": true
+    },
+    "driver": "the drop is replaced by splash stains (radius 0.25 / 0.6 m)",
+    "keys": {
+     "value": [],
+     "doc": "הבסטיארי הקסום: טיפות דיו: התכנון המפורט (docs/bestiary/ink_drops.md section 3): [time s, pose]",
+     "impl": true
+    },
+    "secondary": "spray of droplets (visual) and real stains"
+   },
+   "wave_windup": {
+    "dur_s": {
+     "value": 0.6,
+     "doc": "הבסטיארי הקסום: טיפות דיו: התכנון המפורט (docs/bestiary/ink_drops.md section 4)",
+     "impl": true
+    },
+    "driver": "shader: a great drop spreads flat and wide (stretch_xz 1.6), strokes run to the front edge",
+    "keys": {
+     "value": [],
+     "doc": "הבסטיארי הקסום: טיפות דיו: התכנון המפורט (docs/bestiary/ink_drops.md section 3): [time s, pose]",
+     "impl": true
+    },
+    "secondary": "a heavy slosh"
+   },
+   "wave": {
+    "dur_s": {
+     "value": 0.75,
+     "doc": "הבסטיארי הקסום: טיפות דיו: התכנון המפורט (docs/bestiary/ink_drops.md section 4)",
+     "impl": true
+    },
+    "driver": "physics: a flat box collider 1.4 m wide rolls forward 3 m at 4 m/s, then re-beads",
+    "keys": {
+     "value": [],
+     "doc": "הבסטיארי הקסום: טיפות דיו: התכנון המפורט (docs/bestiary/ink_drops.md section 3): [time s, pose]",
+     "impl": true
+    },
+    "secondary": "a curling lip"
+   },
+   "drip_windup": {
+    "dur_s": {
+     "value": 0.4,
+     "doc": "הבסטיארי הקסום: טיפות דיו: התכנון המפורט (docs/bestiary/ink_drops.md section 4)",
+     "impl": true
+    },
+    "driver": "on a ledge or cover top: shader stretches the drop down as a teardrop 0.2 m, the stroke turns to point down",
+    "keys": {
+     "value": [],
+     "doc": "הבסטיארי הקסום: טיפות דיו: התכנון המפורט (docs/bestiary/ink_drops.md section 3): [time s, pose]",
+     "impl": true
+    },
+    "secondary": "a thin tick-tick"
+   },
+   "regather": {
+    "dur_s": {
+     "value": [
+      1.2,
+      1.5
+     ],
+     "doc": "הבסטיארי הקסום: טיפות דיו: התכנון המפורט (docs/bestiary/ink_drops.md section 3)",
+     "same_as": "data/creatures/ink_drops.json#attacks.leap_splash.regather_s"
+    },
+    "driver": "the stains within 0.6 m flow back into one body",
+    "keys": {
+     "value": [],
+     "doc": "הבסטיארי הקסום: טיפות דיו: התכנון המפורט (docs/bestiary/ink_drops.md section 3): [time s, pose]",
+     "impl": true
+    },
+    "secondary": "a slurp"
+   },
+   "hurt": {
+    "dur_s": {
+     "value": [
+      0.1,
+      0.3
+     ],
+     "doc": "הבסטיארי הקסום: טיפות דיו: התכנון המפורט (docs/bestiary/ink_drops.md section 3)",
+     "impl": true
+    },
+    "driver": "physics impulse + shader dent at the hit point (depth 0.02 / 0.04 / 0.06 m by tier) and a ripple ring; the dome shears away from the hit (10 / 18 / 25%)",
+    "keys": {
+     "value": [],
+     "doc": "הבסטיארי הקסום: טיפות דיו: התכנון המפורט (docs/bestiary/ink_drops.md section 3): [time s, pose]",
+     "impl": true
+    },
+    "secondary": "ink droplets thrown away from the hit (stains)"
+   },
+   "stagger": {
+    "dur_s": {
+     "value": 0.4,
+     "doc": "הבסטיארי הקסום: טיפות דיו: התכנון המפורט (docs/bestiary/ink_drops.md section 3)",
+     "impl": true
+    },
+    "driver": "shader: spills flat for 0.4 s (squash 0.5)",
+    "keys": {
+     "value": [],
+     "doc": "הבסטיארי הקסום: טיפות דיו: התכנון המפורט (docs/bestiary/ink_drops.md section 3): [time s, pose]",
+     "impl": true
+    },
+    "secondary": "the coil in progress is lost"
+   },
+   "knockdown": {
+    "dur_s": {
+     "value": 0.4,
+     "doc": "הבסטיארי הקסום: טיפות דיו: התכנון המפורט (docs/bestiary/ink_drops.md section 3)",
+     "impl": true
+    },
+    "driver": "smear: the body slides with the push as a puddle (friction 0.6) leaving a stain trail, then regathers",
+    "keys": {
+     "value": [],
+     "doc": "הבסטיארי הקסום: טיפות דיו: התכנון המפורט (docs/bestiary/ink_drops.md section 3): [time s, pose]",
+     "impl": true
+    },
+    "secondary": "-"
+   },
+   "dried": {
+    "dur_s": {
+     "value": 4.0,
+     "doc": "הבסטיארי הקסום: טיפות דיו: התכנון המפורט (docs/bestiary/ink_drops.md section 5)",
+     "same_as": "data/creatures/ink_drops.json#schools.fire.crumble_s"
+    },
+    "driver": "matte crust shader, no motion",
+    "keys": {
+     "value": [],
+     "doc": "הבסטיארי הקסום: טיפות דיו: התכנון המפורט (docs/bestiary/ink_drops.md section 3): [time s, pose]",
+     "impl": true
+    },
+    "secondary": "cracks spread; then crumbles"
+   },
+   "frozen": {
+    "dur_s": {
+     "value": 4.0,
+     "doc": "הבסטיארי הקסום: טיפות דיו: התכנון המפורט (docs/bestiary/ink_drops.md section 5)",
+     "same_as": "data/creatures/ink_drops.json#schools.ice.thaw_s"
+    },
+    "driver": "frost shader, pinned to the floor",
+    "keys": {
+     "value": [],
+     "doc": "הבסטיארי הקסום: טיפות דיו: התכנון המפורט (docs/bestiary/ink_drops.md section 3): [time s, pose]",
+     "impl": true
+    },
+    "secondary": "frost rim emits"
+   },
+   "death": {
+    "dur_s": {
+     "value": 0.8,
+     "doc": "הבסטיארי הקסום: טיפות דיו: התכנון המפורט (docs/bestiary/ink_drops.md section 3)",
+     "impl": true
+    },
+    "driver": "physics/remains",
+    "keys": {
+     "value": [],
+     "doc": "הבסטיארי הקסום: טיפות דיו: התכנון המפורט (docs/bestiary/ink_drops.md section 3): [time s, pose]",
+     "impl": true
+    },
+    "secondary": "by cause: dried (crust cracks and crumbles to 6-10 crumbs), frozen-shattered (ink-ice shards melt to stains in 3 s), cut (two halves slump to stains), diluted (melts into a pale stain), squeezed (sprayed out of the grip), splatted (a wall splat star); the stroke rises 0.6 m and fades"
+   }
+  }
+ },
+ "attacks": {
+  "leap_splash": {
+   "telegraph_s": {
+    "value": [
+     0.45,
+     0.7
+    ],
+    "doc": "הבסטיארי הקסום: טיפות דיו: התכנון המפורט (docs/bestiary/ink_drops.md section 4)",
+    "same_as": "data/creatures/ink_drops.json#attacks.leap_splash.telegraph_s"
+   },
+   "read": "DESIGN (kept): it presses down, rises on the far side, and its gilded strokes climb to its top and brighten",
+   "range_m": {
+    "value": [
+     2.5,
+     3.5
+    ],
+    "doc": "הבסטיארי הקסום: טיפות דיו: התכנון המפורט (docs/bestiary/ink_drops.md section 4)",
+    "same_as": "data/creatures/ink_drops.json#attacks.leap_splash.range_m"
+   },
+   "area": "splash radius 0.25 m (small) / 0.6 m (great) at the wand hand as it was when the coil began",
+   "active_s": {
+    "value": 0.4,
+    "doc": "הבסטיארי הקסום: טיפות דיו: התכנון המפורט (docs/bestiary/ink_drops.md section 4)",
+    "impl": true
+   },
+   "recover_s": {
+    "value": [
+     1.2,
+     1.5
+    ],
+    "doc": "הבסטיארי הקסום: טיפות דיו: התכנון המפורט (docs/bestiary/ink_drops.md section 4)",
+    "same_as": "data/creatures/ink_drops.json#attacks.leap_splash.regather_s"
+   },
+   "damage": {
+    "text": "a liquid splash: no harm; on the wand or wand hand: accuracy -0.1 for 5 s (refreshes, never stacks); elsewhere it stains the robe and pushes like a liquid splash (J = 1.2 kg x 6 m/s = 7.2 per unit: a rock); on the Ward costs 8 / 20",
+    "kind": "splash",
+    "J_per_unit": {
+     "value": 7.2,
+     "doc": "הבסטיארי הקסום: טיפות דיו: התכנון המפורט (docs/bestiary/ink_drops.md section 4)",
+     "impl": true
+    }
+   },
+   "push_tier": "rock",
+   "counters": [
+    "DESIGN: a 1 m sidestep, a jump, moving the wand hand during the coil, Ward in front, hitting it during the coil",
+    "water on the wand clears the stain"
+   ],
+   "cooldown_s": {
+    "value": 2.2,
+    "doc": "הבסטיארי הקסום: טיפות דיו: התכנון המפורט (docs/bestiary/ink_drops.md section 4): encounters.json interval",
+    "impl": true
+   },
+   "draw": "it is drawn by the light line: a long glyph near the swarm invites leaps; the penalty lowers the grammar's accuracy, never the recognizer"
+  },
+  "ink_wave": {
+   "telegraph_s": {
+    "value": 0.6,
+    "doc": "הבסטיארי הקסום: טיפות דיו: התכנון המפורט (docs/bestiary/ink_drops.md section 4)",
+    "impl": true
+   },
+   "read": "a great drop of 4+ units spreads flat and wide and its strokes run to its front edge",
+   "range_m": {
+    "value": 3.0,
+    "doc": "הבסטיארי הקסום: טיפות דיו: התכנון המפורט (docs/bestiary/ink_drops.md section 4)",
+    "impl": true
+   },
+   "area": "a 1.4 m wide low wave rolling 3 m at 4 m/s at shin height",
+   "active_s": {
+    "value": 0.75,
+    "doc": "הבסטיארי הקסום: טיפות דיו: התכנון המפורט (docs/bestiary/ink_drops.md section 4)",
+    "impl": true
+   },
+   "recover_s": {
+    "value": 1.0,
+    "doc": "הבסטיארי הקסום: טיפות דיו: התכנון המפורט (docs/bestiary/ink_drops.md section 4)",
+    "impl": true
+   },
+   "damage": {
+    "text": "a liquid hit on the shins: stains the boots and hem (robe x0.5 darker), boots slick: walk speed -15% for 2 s; push J 8 (a rock); no accuracy loss",
+    "kind": "splash",
+    "J": {
+     "value": 8.0,
+     "doc": "הבסטיארי הקסום: טיפות דיו: התכנון המפורט (docs/bestiary/ink_drops.md section 4)",
+     "impl": true
+    },
+    "slow": {
+     "value": 0.15,
+     "doc": "הבסטיארי הקסום: טיפות דיו: התכנון המפורט (docs/bestiary/ink_drops.md section 4)",
+     "impl": true
+    },
+    "slow_s": {
+     "value": 2.0,
+     "doc": "הבסטיארי הקסום: טיפות דיו: התכנון המפורט (docs/bestiary/ink_drops.md section 4)",
+     "impl": true
+    }
+   },
+   "push_tier": "rock",
+   "counters": [
+    "jump",
+    "step aside 1 m",
+    "a Wall",
+    "fire dries the wave front (it stops)"
+   ],
+   "cooldown_s": {
+    "value": 6.0,
+    "doc": "הבסטיארי הקסום: טיפות דיו: התכנון המפורט (docs/bestiary/ink_drops.md section 4)",
+    "impl": true
+   },
+   "draw": "does not touch the wand: it punishes standing still to draw",
+   "tiers": "normal and hard (great drops of 4+)"
+  },
+  "ceiling_drip": {
+   "telegraph_s": {
+    "value": 0.4,
+    "doc": "הבסטיארי הקסום: טיפות דיו: התכנון המפורט (docs/bestiary/ink_drops.md section 4)",
+    "impl": true
+   },
+   "read": "on a ledge or cover top above a wizard it stretches down into a hanging teardrop and its stroke points down",
+   "range_m": {
+    "value": 1.0,
+    "doc": "הבסטיארי הקסום: טיפות דיו: התכנון המפורט (docs/bestiary/ink_drops.md section 4)",
+    "impl": true
+   },
+   "area": "the wand hand within 1 m horizontally below a perch at least 1.5 m high",
+   "active_s": {
+    "value": 0.3,
+    "doc": "הבסטיארי הקסום: טיפות דיו: התכנון המפורט (docs/bestiary/ink_drops.md section 4)",
+    "impl": true
+   },
+   "recover_s": {
+    "value": [
+     1.2,
+     1.5
+    ],
+    "doc": "הבסטיארי הקסום: טיפות דיו: התכנון המפורט (docs/bestiary/ink_drops.md section 4)",
+    "same_as": "data/creatures/ink_drops.json#attacks.leap_splash.regather_s"
+   },
+   "damage": {
+    "text": "as leap_splash on the wand hand (accuracy -0.1 for 5 s)",
+    "kind": "splash"
+   },
+   "push_tier": "none",
+   "counters": [
+    "step aside",
+    "look up: the teardrop is visible",
+    "Ward overhead",
+    "hit the perch (everything breaks: the cover top falls with it)"
+   ],
+   "cooldown_s": {
+    "value": 4.0,
+    "doc": "הבסטיארי הקסום: טיפות דיו: התכנון המפורט (docs/bestiary/ink_drops.md section 4)",
+    "impl": true
+   },
+   "draw": "the drip happens while the wizard stands still to draw under cover: cover is not free",
+   "tiers": "easy, normal, hard"
+  }
+ },
+ "mechanic": {
+  "disrupts": "accuracy: DESIGN (kept) -0.1 for 5 s on the wand; ink on the robe and boots",
+  "beat": "DESIGN (kept): scatter with a Burst before they merge, dry with fire, Bolt the great drop, keep glyphs short near the swarm, water on the wand clears it"
+ },
+ "schools": {
+  "fire": {
+   "state": "dried",
+   "effect": "DESIGN (kept): dries 2 / 3 / 5 units (S / M / L, charge doubles) into a matte cracked crust that cannot move or merge; it crumbles alone after 4 s or shatters on the next hit. A great drop dries in layers (the dried units flake off as crumbs, the rest lives)",
+   "kill": "yes",
+   "units": {
+    "value": [
+     2,
+     3,
+     5
+    ],
+    "doc": "הבסטיארי הקסום: טיפות דיו: התכנון המפורט (docs/bestiary/ink_drops.md section 5)",
+    "same_as": "data/creatures/ink_drops.json#schools.fire.units"
+   },
+   "crumble_s": {
+    "value": 4.0,
+    "doc": "הבסטיארי הקסום: טיפות דיו: התכנון המפורט (docs/bestiary/ink_drops.md section 5)",
+    "same_as": "data/creatures/ink_drops.json#schools.fire.crumble_s"
+   }
+  },
+  "water": {
+   "state": "diluted",
+   "effect": "DESIGN (kept): washes 1 / 1.5 / 2.5 units away as a pale stain; it pales and slows 10% per fifth lost; under 40% it melts. Water on the wand clears the ink penalty",
+   "kill": "yes (dilution)",
+   "units": {
+    "value": [
+     1.0,
+     1.5,
+     2.5
+    ],
+    "doc": "הבסטיארי הקסום: טיפות דיו: התכנון המפורט (docs/bestiary/ink_drops.md section 5)",
+    "same_as": "data/creatures/ink_drops.json#schools.water.units"
+   }
+  },
+  "earth": {
+   "state": "split",
+   "effect": "DESIGN (kept): a stone splits a great drop into 2-4 drops flung 1.5-3 m; the stone stops inside the largest piece and is carried (solid matter). A small drop bursts round the stone and dies. Burst grit lodges: 0.3 unit smeared per grain, 10% less hop each (to 50%)",
+   "kill": "yes (small drops)",
+   "pieces": {
+    "value": [
+     2,
+     4
+    ],
+    "doc": "הבסטיארי הקסום: טיפות דיו: התכנון המפורט (docs/bestiary/ink_drops.md section 5)",
+    "same_as": "data/creatures/ink_drops.json#schools.earth.split_pieces"
+   },
+   "fling_m": {
+    "value": [
+     1.5,
+     3.0
+    ],
+    "doc": "הבסטיארי הקסום: טיפות דיו: התכנון המפורט (docs/bestiary/ink_drops.md section 5)",
+    "same_as": "data/creatures/ink_drops.json#schools.earth.fling_m"
+   }
+  },
+  "air": {
+   "state": "-",
+   "effect": "DESIGN (kept): pushes drops 3x (they are light), breaks a merge mid-way, sprays 0.2 unit off a small drop, deflects a drop mid-leap; kills only by throwing it into a wall (4 m/s splat takes half)",
+   "kill": "by wall splat",
+   "push_mult": {
+    "value": 3.0,
+    "doc": "הבסטיארי הקסום: טיפות דיו: התכנון המפורט (docs/bestiary/ink_drops.md section 5)",
+    "same_as": "data/creatures/ink_drops.json#schools.air.push_mult"
+   }
+  },
+  "ice": {
+   "state": "frozen",
+   "effect": "DESIGN (kept): freezes 2 / 3 / 5 units to the floor for 4 s; a blunt blow shatters frozen ink into ink-ice shards that melt to stains; an ice shard lodges and freezes what is round it",
+   "kill": "yes (frozen then struck)",
+   "units": {
+    "value": [
+     2,
+     3,
+     5
+    ],
+    "doc": "הבסטיארי הקסום: טיפות דיו: התכנון המפורט (docs/bestiary/ink_drops.md section 5)",
+    "same_as": "data/creatures/ink_drops.json#schools.ice.units"
+   },
+   "thaw_s": {
+    "value": 4.0,
+    "doc": "הבסטיארי הקסום: טיפות דיו: התכנון המפורט (docs/bestiary/ink_drops.md section 5)",
+    "same_as": "data/creatures/ink_drops.json#schools.ice.thaw_s"
+   }
+  },
+  "lightning": {
+   "state": "spattered",
+   "effect": "Ink is wet and conducts: a lightning hit boils the struck unit into a spatter (0.5 unit lost as stains in a 1 m ring) and the charge jumps to every drop within 1 m (each loses 0.2 unit); a pool of ink stains under a wizard carries a lightning rune's shock",
+   "kill": "yes (small drops)",
+   "boil_units": {
+    "value": 0.5,
+    "doc": "הבסטיארי הקסום: טיפות דיו: התכנון המפורט (docs/bestiary/ink_drops.md section 5)",
+    "impl": true
+   },
+   "chain_m": {
+    "value": 1.0,
+    "doc": "הבסטיארי הקסום: טיפות דיו: התכנון המפורט (docs/bestiary/ink_drops.md section 5)",
+    "impl": true
+   },
+   "chain_units": {
+    "value": 0.2,
+    "doc": "הבסטיארי הקסום: טיפות דיו: התכנון המפורט (docs/bestiary/ink_drops.md section 5)",
+    "impl": true
+   }
+  },
+  "telekinesis": {
+   "state": "held",
+   "effect": "DESIGN (kept): holds a drop of up to 6 units as a quivering ball with a violet rim; squeezing sprays 1.6 units/s; a throw splatters it where it lands; thrown onto a foe's wand it stains it (not the thrower's in the first 0.5 s)",
+   "kill": "yes (squeezed)",
+   "squeeze": {
+    "value": 1.6,
+    "doc": "הבסטיארי הקסום: טיפות דיו: התכנון המפורט (docs/bestiary/ink_drops.md section 5)",
+    "same_as": "data/creatures/ink_drops.json#schools.telekinesis.squeeze_units_per_s"
+   }
+  },
+  "levitation": {
+   "state": "floating",
+   "effect": "Lifted ink cannot hop: a floating drop drifts and its leap has no footing (no attack) for 3 s; it beads into a sphere",
+   "kill": "no",
+   "float_s": {
+    "value": 3.0,
+    "doc": "הבסטיארי הקסום: טיפות דיו: התכנון המפורט (docs/bestiary/ink_drops.md section 5)",
+    "impl": true
+   }
+  },
+  "metal": {
+   "state": "-",
+   "effect": "Ink is not metal: nothing; metal shards are solid and split it like small stones (a third of the effect)",
+   "kill": "as earth x0.33"
+  },
+  "psychic": {
+   "state": "-",
+   "effect": "No mind: it is drawn to the light line, not thinking. Psychic does nothing (it would drive off a summoned drop if ever summonable)",
+   "kill": "no"
+  },
+  "shadow": {
+   "state": "lost",
+   "effect": "Shadow hides the light line from the ink: a wizard drawing inside his own shadow cloud does not pull drops (no 1.6x attraction) for its duration",
+   "kill": "no"
+  },
+  "necromancy": {
+   "state": "-",
+   "effect": "Ink is not a body: nothing to raise",
+   "kill": "no"
+  },
+  "life": {
+   "state": "-",
+   "effect": "Ink is not alive: no heal and no growth. A life vine grips a drop like nature's roots (no hop for 3 s)",
+   "kill": "no"
+  },
+  "blood": {
+   "state": "mixed",
+   "effect": "Blood mixes into ink: the drop darkens red-black and grows by the blood's volume (+0.5 unit per blood hit): a mistake; a blood cut through it splits it like a blade",
+   "kill": "no (it grows)",
+   "grow_units": {
+    "value": 0.5,
+    "doc": "הבסטיארי הקסום: טיפות דיו: התכנון המפורט (docs/bestiary/ink_drops.md section 5)",
+    "impl": true
+   }
+  },
+  "arcane": {
+   "state": "-",
+   "effect": "Raw force: splits a great drop like stone (without lodging) and kills a small one; ignores grit and the dried crust's hardness",
+   "kill": "yes"
+  },
+  "time": {
+   "state": "slowed",
+   "effect": "A slow zone halves its hops and coil; rewind on the wand removes the ink penalty (the wand returns to 2 s ago)",
+   "kill": "no",
+   "slow_k": {
+    "value": 2.0,
+    "doc": "הבסטיארי הקסום: טיפות דיו: התכנון המפורט (docs/bestiary/ink_drops.md section 5)",
+    "impl": true
+   }
+  },
+  "gravity": {
+   "state": "pooled",
+   "effect": "Heavy ink flattens into a pool (no hop, no leap) for 4 s; a gravity well gathers every drop within 3 m into one great drop (a mistake)",
+   "kill": "no",
+   "heavy_s": {
+    "value": 4.0,
+    "doc": "הבסטיארי הקסום: טיפות דיו: התכנון המפורט (docs/bestiary/ink_drops.md section 5)",
+    "impl": true
+   },
+   "well_m": {
+    "value": 3.0,
+    "doc": "הבסטיארי הקסום: טיפות דיו: התכנון המפורט (docs/bestiary/ink_drops.md section 5)",
+    "impl": true
+   }
+  },
+  "space": {
+   "state": "-",
+   "effect": "A leaping drop that enters a portal comes out the other side still leaping (it can hit the portal's owner)",
+   "kill": "no"
+  },
+  "alchemy": {
+   "state": "transmuted",
+   "effect": "Ink to stone: the struck drop becomes a stone dome (it cannot move; a blunt hit breaks it, and the stone stays); ink to water: it is washed out (dies)",
+   "kill": "yes",
+   "transmute_s": {
+    "value": 6.0,
+    "doc": "הבסטיארי הקסום: טיפות דיו: התכנון המפורט (docs/bestiary/ink_drops.md section 5)",
+    "impl": true
+   }
+  },
+  "size": {
+   "state": "resized",
+   "effect": "Shrink: units x0.5 (a great drop of 6 counts as 3: its leap reach shrinks); grow: x1.5 (a mistake)",
+   "kill": "no",
+   "shrink_k": {
+    "value": 0.5,
+    "doc": "הבסטיארי הקסום: טיפות דיו: התכנון המפורט (docs/bestiary/ink_drops.md section 5)",
+    "impl": true
+   }
+  },
+  "illusion": {
+   "state": "-",
+   "effect": "A decoy that draws a fake trail pulls the drops 1.6x like a real light line (they leap at the decoy): a working lure",
+   "kill": "no"
+  },
+  "sound": {
+   "state": "rippled",
+   "effect": "A sound wave ripples the ink: a merge in progress breaks, drops within 3 m are stunned 0.6 s (they wobble flat)",
+   "kill": "no",
+   "stun_s": {
+    "value": 0.6,
+    "doc": "הבסטיארי הקסום: טיפות דיו: התכנון המפורט (docs/bestiary/ink_drops.md section 5)",
+    "impl": true
+   },
+   "reach_m": {
+    "value": 3.0,
+    "doc": "הבסטיארי הקסום: טיפות דיו: התכנון המפורט (docs/bestiary/ink_drops.md section 5)",
+    "impl": true
+   }
+  },
+  "nature": {
+   "state": "-",
+   "effect": "Roots grip a drop (it cannot hop 3 s); thorns split it like a blade",
+   "kill": "as blades"
+  },
+  "light": {
+   "state": "lured",
+   "effect": "Light is the light line's kin: a light spell's glow pulls drops like a drawing wizard (1.6x toward it) for its duration: a lure",
+   "kill": "no"
+  },
+  "animation": {
+   "state": "-",
+   "effect": "An animated object is matter: drops leap at it if it carries a light (an animated lantern lures them)",
+   "kill": "no"
+  },
+  "beasts": {
+   "state": "-",
+   "effect": "Summoned foldlings and moths are foes; drops splash on them (a soaked foldling: see foldling water)",
+   "kill": "no"
+  },
+  "chaos": {
+   "state": "-",
+   "effect": "As the random school at 150%",
+   "kill": "as that school"
+  },
+  "blades": {
+   "state": "cut",
+   "effect": "A blade cuts a drop along its plane: a great drop splits into two drops with the units on each side (each at least 1 unit, else a stain); a small drop is cut in two stains",
+   "kill": "yes (small drops)"
+  }
+ },
+ "forms": {
+  "bolt": "DESIGN (kept): one drop: a small one dies, a great one splits (earth), dries (fire), freezes (ice) or washes (water). The tool for the great drop.",
+  "burst": "DESIGN (kept): every drop in the cone at once: the tool for scattering, best before they merge.",
+  "beam": "DESIGN (kept): a held stream: fire dries 3 units/s along it, water washes, earth grinds; sweep it over the swarm before it merges.",
+  "wall": "DESIGN (kept): stops leaps (a drop smears on it and runs down); they climb earth and ice Walls slowly; a fire Wall shuts them out; a water Wall washes.",
+  "nova": "A Nova round the wizard flings every drop within its radius outward (3x push): a swarm on him is thrown off and splats on walls.",
+  "rune": "DESIGN (kept): drops trigger runes: a fire rune dries the passing swarm, earth spikes fling them, an ice rune freezes them in a ring.",
+  "raise": "Nothing to raise from ink.",
+  "imbue": "A fire-imbued wand tip dries a drop it touches; a water-imbued wand clears its own stain at once."
+ },
+ "ai": {
+  "states": {
+   "pooled": "a spill; -> seek when a wizard is within 8 m (DESIGN)",
+   "seek": "toward the wizard drawing within 10 m (1.6x), else the nearest; spread in an arc of 120 degrees round him (normal) so one Burst cone cannot catch all",
+   "gather": "two drops within 1.5 m pull together; bridge 0.3 s; merge 0.5 s (DESIGN)",
+   "coil_leap": "within 2.5 m (great 3.5 m) of the wand hand: coil and leap",
+   "perch": "if a ledge or cover top 1.5 m+ is within 3 m and the wizard stands still drawing under it: climb (0.4 m/s) and drip",
+   "wave": "a great drop of 4+ units within 3 m of a wizard standing still: ink wave",
+   "regather": "after a splash, split or smear: 1.2-1.5 s, stunned, no merge for 3 s after a split",
+   "avoid": "keep 1.5 m from fire, burning spots, fire Walls and water pools (DESIGN)"
+  },
+  "target": "DESIGN (kept): the wizard drawing within 10 m, else the nearest; in deathmatch the nearest player unless someone draws within 10 m",
+  "spread_deg": {
+   "value": [
+    60,
+    90,
+    120,
+    160
+   ],
+   "doc": "הבסטיארי הקסום: טיפות דיו: התכנון המפורט (docs/bestiary/ink_drops.md section 6): trials, easy, normal, hard",
+   "impl": true
+  },
+  "cover": "climbs cover to perch and drip; flows round Walls; avoids fire; a dried crust on cover top falls when the cover breaks",
+  "group": "a swarm of 6-8 merges in pairs toward one great drop; on hard the great drop forms behind the small ones (they screen it)",
+  "tiers": {
+   "telegraph_floor_s": {
+    "value": 0.3,
+    "doc": "הבסטיארי הקסום: טיפות דיו: התכנון המפורט (docs/bestiary/ink_drops.md section 6): CLAUDE.md: every attack telegraphed at least 0.3 s"
+   },
+   "trials": {
+    "telegraph_k": {
+     "value": 1.2,
+     "doc": "הבסטיארי הקסום: טיפות דיו: התכנון המפורט (docs/bestiary/ink_drops.md section 6)",
+     "impl": true
+    },
+    "cooldown_k": {
+     "value": 1.3,
+     "doc": "הבסטיארי הקסום: טיפות דיו: התכנון המפורט (docs/bestiary/ink_drops.md section 6)",
+     "impl": true
+    },
+    "damage_k": {
+     "value": 0.6,
+     "doc": "הבסטיארי הקסום: טיפות דיו: התכנון המפורט (docs/bestiary/ink_drops.md section 6)",
+     "impl": true
+    },
+    "count_k": {
+     "value": 1.0,
+     "doc": "הבסטיארי הקסום: טיפות דיו: התכנון המפורט (docs/bestiary/ink_drops.md section 6)",
+     "impl": true
+    },
+    "read_delay_s": {
+     "value": 0.45,
+     "doc": "הבסטיארי הקסום: טיפות דיו: התכנון המפורט (docs/bestiary/ink_drops.md section 6)",
+     "impl": true
+    },
+    "toughness_k": {
+     "value": 1.0,
+     "doc": "הבסטיארי הקסום: טיפות דיו: התכנון המפורט (docs/bestiary/ink_drops.md section 6)",
+     "impl": true
+    },
+    "aggression": {
+     "value": 0.5,
+     "doc": "הבסטיארי הקסום: טיפות דיו: התכנון המפורט (docs/bestiary/ink_drops.md section 6)",
+     "impl": true
+    }
+   },
+   "easy": {
+    "telegraph_k": {
+     "value": 1.15,
+     "doc": "הבסטיארי הקסום: טיפות דיו: התכנון המפורט (docs/bestiary/ink_drops.md section 6)",
+     "impl": true
+    },
+    "cooldown_k": {
+     "value": 1.25,
+     "doc": "הבסטיארי הקסום: טיפות דיו: התכנון המפורט (docs/bestiary/ink_drops.md section 6)",
+     "impl": true
+    },
+    "damage_k": {
+     "value": 0.7,
+     "doc": "הבסטיארי הקסום: טיפות דיו: התכנון המפורט (docs/bestiary/ink_drops.md section 6)",
+     "impl": true
+    },
+    "count_k": {
+     "value": 0.75,
+     "doc": "הבסטיארי הקסום: טיפות דיו: התכנון המפורט (docs/bestiary/ink_drops.md section 6)",
+     "impl": true
+    },
+    "read_delay_s": {
+     "value": 0.45,
+     "doc": "הבסטיארי הקסום: טיפות דיו: התכנון המפורט (docs/bestiary/ink_drops.md section 6)",
+     "impl": true
+    },
+    "toughness_k": {
+     "value": 0.8,
+     "doc": "הבסטיארי הקסום: טיפות דיו: התכנון המפורט (docs/bestiary/ink_drops.md section 6)",
+     "impl": true
+    },
+    "aggression": {
+     "value": 0.5,
+     "doc": "הבסטיארי הקסום: טיפות דיו: התכנון המפורט (docs/bestiary/ink_drops.md section 6)",
+     "impl": true
+    }
+   },
+   "normal": {
+    "telegraph_k": {
+     "value": 1.0,
+     "doc": "הבסטיארי הקסום: טיפות דיו: התכנון המפורט (docs/bestiary/ink_drops.md section 6)",
+     "impl": true
+    },
+    "cooldown_k": {
+     "value": 1.0,
+     "doc": "הבסטיארי הקסום: טיפות דיו: התכנון המפורט (docs/bestiary/ink_drops.md section 6)",
+     "impl": true
+    },
+    "damage_k": {
+     "value": 1.0,
+     "doc": "הבסטיארי הקסום: טיפות דיו: התכנון המפורט (docs/bestiary/ink_drops.md section 6)",
+     "impl": true
+    },
+    "count_k": {
+     "value": 1.0,
+     "doc": "הבסטיארי הקסום: טיפות דיו: התכנון המפורט (docs/bestiary/ink_drops.md section 6)",
+     "impl": true
+    },
+    "read_delay_s": {
+     "value": 0.35,
+     "doc": "הבסטיארי הקסום: טיפות דיו: התכנון המפורט (docs/bestiary/ink_drops.md section 6)",
+     "impl": true
+    },
+    "toughness_k": {
+     "value": 1.0,
+     "doc": "הבסטיארי הקסום: טיפות דיו: התכנון המפורט (docs/bestiary/ink_drops.md section 6)",
+     "impl": true
+    },
+    "aggression": {
+     "value": 0.75,
+     "doc": "הבסטיארי הקסום: טיפות דיו: התכנון המפורט (docs/bestiary/ink_drops.md section 6)",
+     "impl": true
+    }
+   },
+   "hard": {
+    "telegraph_k": {
+     "value": 0.85,
+     "doc": "הבסטיארי הקסום: טיפות דיו: התכנון המפורט (docs/bestiary/ink_drops.md section 6)",
+     "impl": true
+    },
+    "cooldown_k": {
+     "value": 0.8,
+     "doc": "הבסטיארי הקסום: טיפות דיו: התכנון המפורט (docs/bestiary/ink_drops.md section 6)",
+     "impl": true
+    },
+    "damage_k": {
+     "value": 1.25,
+     "doc": "הבסטיארי הקסום: טיפות דיו: התכנון המפורט (docs/bestiary/ink_drops.md section 6)",
+     "impl": true
+    },
+    "count_k": {
+     "value": 1.25,
+     "doc": "הבסטיארי הקסום: טיפות דיו: התכנון המפורט (docs/bestiary/ink_drops.md section 6)",
+     "impl": true
+    },
+    "read_delay_s": {
+     "value": 0.3,
+     "doc": "הבסטיארי הקסום: טיפות דיו: התכנון המפורט (docs/bestiary/ink_drops.md section 6)",
+     "impl": true
+    },
+    "toughness_k": {
+     "value": 1.2,
+     "doc": "הבסטיארי הקסום: טיפות דיו: התכנון המפורט (docs/bestiary/ink_drops.md section 6)",
+     "impl": true
+    },
+    "aggression": {
+     "value": 1.0,
+     "doc": "הבסטיארי הקסום: טיפות דיו: התכנון המפורט (docs/bestiary/ink_drops.md section 6)",
+     "impl": true
+    }
+   },
+   "notes": {
+    "moves": [
+     "leap",
+     "leap, drip",
+     "leap, drip, wave",
+     "leap, drip, wave"
+    ],
+    "merge_cooldown_s": [
+     "4",
+     "3.5",
+     "3",
+     "2.5"
+    ]
+   }
+  }
+ },
+ "modes": {
+  "trials": {
+   "chapter": {
+    "value": 1,
+    "doc": "הבסטיארי הקסום: טיפות דיו: התכנון המפורט (docs/bestiary/ink_drops.md section 7)",
+    "same_as": "data/creatures/ink_drops.json#chapter"
+   },
+   "room": "DESIGN (kept): the library spill, 6 drops; then 8 drops with two foldlings",
+   "count": {
+    "value": [
+     6,
+     8
+    ],
+    "doc": "הבסטיארי הקסום: טיפות דיו: התכנון המפורט (docs/bestiary/ink_drops.md section 7)",
+    "same_as": "data/creatures/ink_drops.json#trial.room_count"
+   },
+   "lesson": "DESIGN: scatter with Burst before they merge, dry with fire, Bolt the great drop"
+  },
+  "waves": {
+   "appear": [
+    {
+     "wave": {
+      "value": 1,
+      "doc": "הבסטיארי הקסום: טיפות דיו: התכנון המפורט (docs/bestiary/ink_drops.md section 7): the wave number (1-10)",
+      "impl": true
+     },
+     "count": {
+      "value": [
+       4,
+       6,
+       8
+      ],
+      "doc": "הבסטיארי הקסום: טיפות דיו: התכנון המפורט (docs/bestiary/ink_drops.md section 7)",
+      "impl": true
+     },
+     "role": "the opening swarm (one spill per gate)"
+    },
+    {
+     "wave": {
+      "value": 2,
+      "doc": "הבסטיארי הקסום: טיפות דיו: התכנון המפורט (docs/bestiary/ink_drops.md section 7): the wave number (1-10)",
+      "impl": true
+     },
+     "count": {
+      "value": [
+       4,
+       6,
+       6
+      ],
+      "doc": "הבסטיארי הקסום: טיפות דיו: התכנון המפורט (docs/bestiary/ink_drops.md section 7)",
+      "impl": true
+     },
+     "role": "with foldlings"
+    },
+    {
+     "wave": {
+      "value": 3,
+      "doc": "הבסטיארי הקסום: טיפות דיו: התכנון המפורט (docs/bestiary/ink_drops.md section 7): the wave number (1-10)",
+      "impl": true
+     },
+     "count": {
+      "value": [
+       0,
+       6,
+       8
+      ],
+      "doc": "הבסטיארי הקסום: טיפות דיו: התכנון המפורט (docs/bestiary/ink_drops.md section 7)",
+      "impl": true
+     },
+     "role": "fodder that pins players for root lurkers"
+    },
+    {
+     "wave": {
+      "value": 6,
+      "doc": "הבסטיארי הקסום: טיפות דיו: התכנון המפורט (docs/bestiary/ink_drops.md section 7): the wave number (1-10)",
+      "impl": true
+     },
+     "count": {
+      "value": [
+       0,
+       4,
+       6
+      ],
+      "doc": "הבסטיארי הקסום: טיפות דיו: התכנון המפורט (docs/bestiary/ink_drops.md section 7)",
+      "impl": true
+     },
+     "role": "pre-merged great drops (2-3 units) with mirror shards"
+    },
+    {
+     "wave": {
+      "value": 7,
+      "doc": "הבסטיארי הקסום: טיפות דיו: התכנון המפורט (docs/bestiary/ink_drops.md section 7): the wave number (1-10)",
+      "impl": true
+     },
+     "count": {
+      "value": [
+       4,
+       6,
+       8
+      ],
+      "doc": "הבסטיארי הקסום: טיפות דיו: התכנון המפורט (docs/bestiary/ink_drops.md section 7)",
+      "impl": true
+     },
+     "role": "noise round the rune snakes"
+    }
+   ]
+  },
+  "deathmatch": {
+   "eligible": true,
+   "weight": {
+    "value": 1.0,
+    "doc": "הבסטיארי הקסום: טיפות דיו: התכנון המפורט (docs/bestiary/ink_drops.md section 7)",
+    "impl": true
+   },
+   "entry": "an inkwell or an open book prop spills (seeded) and the spill rises to 6 drops in 1.2 s",
+   "count": {
+    "value": 6,
+    "doc": "הבסטיארי הקסום: טיפות דיו: התכנון המפורט (docs/bestiary/ink_drops.md section 7)",
+    "impl": true
+   },
+   "target": "the nearest player, or whoever draws within 10 m",
+   "lifetime_s": {
+    "value": 60.0,
+    "doc": "הבסטיארי הקסום: טיפות דיו: התכנון המפורט (docs/bestiary/ink_drops.md section 7)",
+    "impl": true
+   },
+   "note": "the swarm counts as one creature event; DESIGN fairness kept: the penalty refreshes and never stacks, stains are visible to all"
+  },
+  "summon": {
+   "summonable": false,
+   "note": "DESIGN (kept): not on the launch summon list; if ever, each drop counts once in the caps and a great drop counts once"
+  }
+ },
+ "sound": {
+  "hop": {
+   "source": "DESIGN: CC0 wet sounds, stylized",
+   "sound": "a soft dry-ish wet 'flip'"
+  },
+  "merge": {
+   "source": "CC0 thick liquid",
+   "sound": "a thick 'glorp' falling in pitch"
+  },
+  "coil": {
+   "source": "CC0 suction, stylized",
+   "sound": "a rising suck over the tell, cut sharp"
+  },
+  "splash_wand": {
+   "source": "CC0 splat + pen scratch",
+   "sound": "a sharp smear with a pen-scratch grain on top"
+  },
+  "splash": {
+   "source": "CC0 splat",
+   "sound": "the smear alone"
+  },
+  "wave": {
+   "source": "CC0 water slosh (thick), stylized",
+   "sound": "a heavy slosh and a rolling lap"
+  },
+  "drip": {
+   "source": "CC0 drip, pitched down",
+   "sound": "a fat drop 'plip'"
+  },
+  "dry": {
+   "source": "CC0 sizzle + crackle",
+   "sound": "a short hiss ending in a dry crackle"
+  },
+  "crumble": {
+   "source": "CC0 flaking",
+   "sound": "crisp flakes"
+  },
+  "freeze": {
+   "source": "CC0 ice tick",
+   "sound": "glassy ticking"
+  },
+  "shatter": {
+   "source": "CC0 ice break",
+   "sound": "a crisp break with a dull core"
+  },
+  "regather": {
+   "source": "CC0 slurp",
+   "sound": "a short slurp"
+  }
+ },
+ "vfx": {
+  "stroke": "DESIGN (kept): the gilded stroke breathes in 8 steps per 2.4 s; it climbs and brightens in the coil (the tell)",
+  "squash": "squash and stretch on the InkSurface shader (render only)",
+  "stain": "decals 20 s, fading in the last 2 s; on robes: darkened cloth, drips",
+  "wave": "a flat curling ink lip with strokes riding its front",
+  "dried": "matte crust, cracks spreading, crumbs",
+  "frozen": "dark glossy ink-ice with an emissive frost rim"
+ },
+ "tests": [
+  {
+   "suite": "tests/data/test_bestiary_ch1to4.gd (pure)",
+   "name": "test_data_shape",
+   "check": "parses, no bare numbers, 28 schools, telegraphs >= 0.3 s on all tiers, palette Delta E >= 10"
+  },
+  {
+   "suite": "tests/data/test_bestiary_ch1to4.gd (pure)",
+   "name": "test_same_as_base",
+   "check": "every same_as number equals data/creatures/ink_drops.json at that path (no drift from DESIGN's chapter-1 numbers)"
+  },
+  {
+   "suite": "test_ink_drops (gate, to build)",
+   "name": "test_squash_cycle",
+   "check": "over one hop the shader's squash_y passes 0.75 -> 1.15 -> 0.7 -> 1.0 (+-0.05) at the keyed times while the body stays one rigid body"
+  },
+  {
+   "suite": "test_ink_drops",
+   "name": "test_cut_split_units",
+   "check": "a blade plane through a 4-unit drop gives two drops whose units sum to 4 minus the stains, each at least 1"
+  },
+  {
+   "suite": "test_ink_drops",
+   "name": "test_knock_smear",
+   "check": "dv 3 m/s smears it into a sliding puddle that regathers in 1.2-1.5 s; dv 4.5 into a wall splats half of it"
+  },
+  {
+   "suite": "test_ink_drops",
+   "name": "test_wave_telegraph",
+   "check": "a great drop of 4+ units spreads 0.6 s before the wave; a jump over it takes no stain"
+  },
+  {
+   "suite": "test_ink_drops",
+   "name": "test_ceiling_drip",
+   "check": "a drop perched 1.8 m on a cover top over a still drawing wizard drips after 0.4 s; breaking the cover drops it without a splash on him"
+  },
+  {
+   "suite": "test_ink_drops",
+   "name": "test_death_by_cause",
+   "check": "fire leaves crumbs, ice+blunt leaves ink-ice shards, water leaves a pale stain, a blade leaves two stains"
+  },
+  {
+   "suite": "test_ink_drops",
+   "name": "test_determinism",
+   "check": "same seed, same merges and leaps for 20 s"
+  }
+ ],
+ "shots": [
+  {
+   "id": "ink_coil_vs_idle_12m",
+   "shows": "a coiled drop beside an idle one from 12 m: the climbing strokes read"
+  },
+  {
+   "id": "ink_merge_bridge",
+   "shows": "the bridge and the merge, strokes counting up"
+  },
+  {
+   "id": "ink_wave",
+   "shows": "a great drop spreading and rolling its wave, a wizard jumping it"
+  },
+  {
+   "id": "ink_drip",
+   "shows": "a drop hanging from a cover top and dripping on the wand hand"
+  },
+  {
+   "id": "ink_deaths",
+   "shows": "dried crumbs, ink-ice shatter, pale stain, cut halves side by side"
+  }
+ ]
+}
