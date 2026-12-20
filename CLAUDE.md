@@ -118,6 +118,14 @@ $G --headless --path . --script res://tests/run_suites.gd -- grammar
   ripple out from the struck point, shadow pools and clings. Nothing passes through a body as if he were not there.
   Spells that meet in the air collide by their momentum and the school reactions. Cosmetic scatter is seeded so both
   sides of a networked duel see the same; only the blow is authoritative. Design: docs/tech/spell_physics.md.
+- CREATURES REACT TO EVERY SPELL (Guy, 20 Dec: "monsters don't look affected by or reacting to the spells that hit them").
+  Every creature and boss is hit by spells exactly as a wizard is, through the same path (SpellHits / HitQueue / Knockback /
+  HitChips / solid matter): it is pushed by the spell's momentum (light ones flinch, heavy ones stagger, small ones fly), it
+  loses voxels at the point of impact in the element's own way, solid matter lodges in it, parts sever where its body allows,
+  and it reacts visibly at once: a hurt flinch from the hit's direction, its own cry, and the school's status on its own
+  matter (paper burns and curls, ink splashes, glass cracks, wax melts, a bell rings, frozen, soaked, gripped, cut). The hit
+  interrupts or delays its attack as its design says (bosses resist by phase, never ignore). Nothing absorbs a spell without
+  a visible answer. Design: docs/bestiary/REACTIONS.md.
 - RUNES AND SPELLS LOOK RICH (Guy, 20 Dec: "invest more in the visuals of the runes and the spells; the runes' floor mark
   is too simple"). A rune's floor mark is never a plain thin ring with a small glyph: it is a carved, layered sigil (outer
   band with its own micro-script, inner rings, the school's own geometry and matter, real voxel relief in the floor, living
