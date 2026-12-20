@@ -48,8 +48,12 @@ func _panel(rect: Rect2) -> void:
 		a + Vector2(5, 0), a + Vector2(0, 5)]), GOLD)
 
 
-func _line(at: Vector2, words: String, px: int, colour: Color, strong := false) -> void:
-	draw_string(_bold if strong else _font, at, words, HORIZONTAL_ALIGNMENT_LEFT, -1, px, colour)
+func _line(at: Vector2, words: String, px: int, colour: Color, strong := false, limit := -1.0) -> void:
+	var face := _bold if strong else _font
+	var width := limit if limit > 0.0 else _width - 34.0
+	while px > 13 and face.get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x > width:
+		px -= 1
+	draw_string(face, at, words, HORIZONTAL_ALIGNMENT_LEFT, width, px, colour)
 
 
 func _size(words: String, px: int, width: float, strong := false) -> float:
@@ -138,7 +142,7 @@ func _targets(at: Vector2) -> void:
 		var pos := at + Vector2(x, 65)
 		var col := MINT if i == lab.selected else PAPER
 		_line(pos, str(i + 1), 18, GOLD, true)
-		_line(pos + Vector2(18, 0), Loc.t(MATERIALS[i]), 20, col, true)
+		_line(pos + Vector2(18, 0), Loc.t(MATERIALS[i]), 20, col, true, (_width - 32) / 3.0 - 20)
 		if i == lab.selected:
 			draw_line(pos + Vector2(0, 8), pos + Vector2(60, 8), col, 2.0)
 
@@ -148,8 +152,13 @@ func _outcome(at: Vector2) -> void:
 		return
 	var rows: Array = lab.comparison if lab.comparing else [lab.last]
 	for row: Dictionary in rows:
-		var title := Book.title(row)
+		var title := Book.caption(row)
 		var text := Book.effect(row)
+		if title != Book.title(row):
+			text = Book.title(row)
+			var rule: Dictionary = Tuning.value("combo.duel_profiles")[row.subject + "+" + row.payload]
+			if float(rule.life_s) > 0.0:
+				text += "    /    %.1f s" % float(rule.life_s)
 		if text == "":
 			text = Loc.t("Try again and land the spell to identify it.")
 		var w := _width - 40.0
@@ -167,7 +176,7 @@ func _outcome(at: Vector2) -> void:
 		var h := 96.0 + title_h + _size(text, 19, w)
 		_panel(Rect2(at, Vector2(_width, h)))
 		var pos := at + Vector2(20, 30)
-		_line(pos, heading, 18, GOLD, true)
+		_line(pos, heading, 18, GOLD, true, _width - 105.0)
 		_wrap(pos + Vector2(0, 33), title, 25, w, PAPER, true)
 		_wrap(pos + Vector2(0, 39 + title_h), text, 19, w, PAPER)
 		_line(at + Vector2(20, h - 16), "    ·    ".join(stats), 17, MINT, true)
@@ -193,7 +202,7 @@ func _footer(area: Vector2) -> void:
 		var key: String = items[i][0]
 		_line(pos, key, 18, GOLD, true)
 		var space := _bold.get_string_size(key, HORIZONTAL_ALIGNMENT_LEFT, -1, 18).x
-		_line(pos + Vector2(space + 9.0, 0), Loc.t(items[i][1]), 19, PAPER)
+		_line(pos + Vector2(space + 9.0, 0), Loc.t(items[i][1]), 19, PAPER, (width - 20.0) / items.size() - space - 18.0)
 
 
 ## Beside the player's trace, chalk faces the caster. The physical trace uses

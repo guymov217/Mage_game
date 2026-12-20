@@ -83,7 +83,7 @@ func _select(index: int) -> void:
 		var y := 214 + (i - first) * 91
 		var b := _button("", 67, y, 582, 82, _select.bind(i), false, i == active)
 		b.name = "Row" + str(i)
-		var title := Loc.t(String(r.subject).capitalize()) if primer else Book.title(r)
+		var title := Loc.t(String(r.subject).capitalize()) if primer else Book.caption(r)
 		var subtitle := Loc.t("Practice glyph") if primer else _formula(r)
 		_label(title, 157, y + 3, 333, 43, 28, INK, false, false)
 		_label(subtitle, 157, y + 43, 449, 32, 21, TEAL, false, false)
@@ -180,7 +180,14 @@ func _label(line: String, x: int, y: int, w: int, h: int, px: int, colour: Color
 		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	else:
 		l.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-	l.add_theme_font_override("font", _title if display and Loc.code() == "en" else HubFonts.face(px >= 25))
+	var face := _title if display and Loc.code() == "en" else HubFonts.face(px >= 25)
+	l.add_theme_font_override("font", face)
+	while px > 16:
+		if wrap and face.get_multiline_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, w, px).y <= h:
+			break
+		if not wrap and face.get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x <= w:
+			break
+		px -= 1
 	l.add_theme_font_size_override("font_size", px)
 	l.add_theme_color_override("font_color", colour)
 	_place(l, x, y, w, h)
@@ -203,7 +210,10 @@ func _button(line: String, x: int, y: int, w: int, h: int, action: Callable, dar
 	b.clip_text = true
 	b.mouse_default_cursor_shape = CURSOR_POINTING_HAND
 	b.add_theme_font_override("font", HubFonts.face(true))
-	b.add_theme_font_size_override("font_size", 22)
+	var px := 22
+	while px > 15 and HubFonts.face(true).get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x > w - 24:
+		px -= 1
+	b.add_theme_font_size_override("font_size", px)
 	for k in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]:
 		b.add_theme_color_override(k, PAPER if dark else INK)
 	b.add_theme_stylebox_override("normal", _box(TEAL if dark else Color(RULE, 0.21 if selected else 0.02), TEAL if selected else Color(RULE, 0.56)))

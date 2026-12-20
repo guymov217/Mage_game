@@ -214,12 +214,23 @@ static func effect(row: Dictionary) -> String:
 	return Loc.t(String(Grammar.school(row.subject).get("damage", "")).capitalize())
 
 
+## A shared grammar name (e.g. Steam Lance) is not enough to tell the
+## two orders apart in a list. Lead with the confirmed reaction or alias.
+static func caption(row: Dictionary) -> String:
+	if row.get("state") == "known" and row.get("alias", "") == "" and row.get("payload", "") != "":
+		var k := "%s+%s" % [row.subject, row.payload]
+		var rule: Dictionary = Tuning.value("combo.duel_profiles").get(k, {})
+		if not rule.is_empty() and row.get("effect") == String(rule.id).capitalize():
+			return effect(row)
+	return title(row)
+
+
 ## Count different launch payloads tried with this subject, across all forms.
 ## Seeing a spell or using its subject alone never ticks a box.
 static func count_for(subject: String) -> int:
 	var tried := {}
 	for row: Variant in _saved():
-		if not row is Dictionary or row.get("subject") != subject or row.get("state") not in ["tried", "known"]:
+		if not row is Dictionary or not row.get("subject") is String or row.subject != subject or row.get("state") not in ["tried", "known"]:
 			continue
 		var key := _key(row)
 		if key.is_empty() or not row.get("key") is String or row.key != key or row.get("payload", "") == "":

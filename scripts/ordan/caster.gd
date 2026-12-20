@@ -66,7 +66,7 @@ signal hands_lost(wizard: Wizard)                     ## both hands gone: he can
 # fire click or by itself after casting.charge_max_s; an instant form (Burst, Nova, Imbue, Orbit) leaves at the release.
 signal charged(ev: CastEvent)                         ## released, paid, the orb at the tip (ev.charged_at): free aim begins
 signal charge_ended(ev: CastEvent, how: String)       ## "fired" | "auto" | "fizzled" (wand arm or wand lost) | "dropped" (round over)
-signal refused(ev: CastEvent)                         ## a form outside forms_allowed: paid as a crumble, no spell left (C's caption)
+signal refused(ev: CastEvent)                         ## unpaid draft ban (banned_school), or a form paid as a crumble
 
 var wizard: Wizard
 var input: CasterInput
@@ -105,6 +105,8 @@ const FREE_CANCEL := ["wand_lost", "held", "dodge", "round"]
 var draw_then_aim := false
 ## The forms that have power here (the duel: duel.forms); empty: every form. Any other crumbles (`refused`).
 var forms_allowed: Array = []
+## The draft limits execution only. Keep the complete alphabet in read_opts.
+var schools_banned: Array = []
 ## The charged spell's look at the tip (ChargeView: the orb through the VFX, the reticle, the world ghosts); off in silent tests.
 var show_charge_view := true
 var _grace_until := -INF               ## the clock until which a press of the wand hand is consumed (casting.fire_grace_s)
@@ -415,6 +417,17 @@ func form_allowed(form: String) -> bool:
 	return forms_allowed.is_empty() or forms_allowed.has(form)
 
 
+## Check the finished spell as well as the drawing. A mixture can substitute
+## the runner-up for the second glyph, and an Echo has no glyphs of its own.
+func _banned_school(spec: SpellSpec, source: RecognitionResult) -> String:
+	if schools_banned.is_empty():
+		return ""
+	for id: String in [spec.subject, spec.payload, Grammar.extras(spec).get("payload2", ""), Grammar.school_of(source.payload())]:
+		if id in schools_banned:
+			return id
+	return ""
+
+
 ## The release: the stroke is one cast.
 func _on_released(s: Stroke, lock: Vector3) -> void:
 	pool.drawing = false
@@ -434,10 +447,17 @@ func _on_released(s: Stroke, lock: Vector3) -> void:
 	var repeated := ctx.last_result
 	var mana0 := pool.mana
 	var focus0 := pool.focus
-	var spec := Grammar.cast(r, ctx, pool)
+	# Split Grammar.cast at the payment step. A draft refusal neither spends
+	# mana nor replaces the last spell an Echo could repeat.
+	pool.sync(ctx)
+	var spec := Grammar.compose(r, ctx)
 	if spec == null:
 		fizzled.emit(s, lock)
 		return
+	var banned := _banned_school(spec, repeated if r.echo else r)
+	if banned.is_empty():
+		pool.spend(spec)
+		ctx.record(spec, r)
 	refuse = refuse and not spec.backfire
 	var ev := CastEvent.new()
 	ev.caster = wizard
@@ -463,6 +483,12 @@ func _on_released(s: Stroke, lock: Vector3) -> void:
 	ev.focus_after = pool.focus
 	ev.stance = ctx.stance
 	ev.velocity = ctx.caster_velocity
+	if not banned.is_empty():
+		ev.set_meta("banned_school", banned)
+		ev.out_time = clock
+		_final_colors(r, spec)
+		refused.emit(ev)
+		return
 	ev.blood_debt = spec.blood_debt
 	if spec.blood_debt > 0.0:
 		ev.wound_bleed = _debt_wound(s.hand, spec.blood_debt)

@@ -49,7 +49,7 @@ static func _source(m: DuelMatch, role: String) -> String:
 	if role == "bot" or m.bot != null:
 		return "bot"
 	var flags := OS.get_cmdline_user_args()
-	if not m.networked or m.headless() or DisplayServer.get_name() == "headless" \
+	if m.opts.get("bans", []) != [] or not m.networked or m.headless() or DisplayServer.get_name() == "headless" \
 			or m.opts.get("probe", false) or m.opts.get("clear_lane", false) \
 			or "--probe" in flags or "--test" in flags or "--write-movie" in OS.get_cmdline_args() \
 			or int(m.opts.get("local_slot", -1)) != (0 if role == "host" else 1) \

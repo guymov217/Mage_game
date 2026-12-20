@@ -199,3 +199,5 @@ test_cast_record
 test_spell_lab
 test_book_flow
 test_duel_report
+# Stage 6. Private school picks, joint reveal and casting enforcement.
+test_duel_draft

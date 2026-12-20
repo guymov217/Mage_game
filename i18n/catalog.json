@@ -350,5 +350,343 @@
  ],
  "Replay": [
   "scripts/duel/duel_replay.gd"
+ ],
+ "First lesson": [
+  "scripts/ordan/book/book_view.gd:74",
+  "scripts/ordan/book/book_view.gd:109",
+  "scripts/ordan/book/lab_slate.gd:96",
+  "scripts/ordan/hub/academy_session.gd:445",
+  "scripts/ordan/hub/academy_session.gd:538"
+ ],
+ "Field notes": [
+  "scripts/ordan/book/book_view.gd:74"
+ ],
+ "All schools": [
+  "scripts/ordan/book/book_view.gd:76"
+ ],
+ "Filter by school": [
+  "scripts/ordan/book/book_view.gd:76"
+ ],
+ "Pairings tried": [
+  "scripts/ordan/book/book_view.gd:77"
+ ],
+ "Choose a glyph to study its stroke.": [
+  "scripts/ordan/book/book_view.gd:80"
+ ],
+ "Practice glyph": [
+  "scripts/ordan/book/book_view.gd:87"
+ ],
+ "Previous": [
+  "scripts/ordan/book/book_view.gd:94"
+ ],
+ "Next": [
+  "scripts/ordan/book/book_view.gd:96"
+ ],
+ "Start at the red dot": [
+  "scripts/ordan/book/book_view.gd:101"
+ ],
+ "Trace and release for a Burst. For a Bolt, flick diagonally, release, aim and click.": [
+  "scripts/ordan/book/book_view.gd:104"
+ ],
+ "Every spell can be cast before it appears here.": [
+  "scripts/ordan/book/book_view.gd:105"
+ ],
+ "Enter the lab": [
+  "scripts/ordan/book/book_view.gd:109",
+  "scripts/ordan/hub/academy_session.gd:539",
+  "scripts/ordan/maps/academy_hub.gd:675"
+ ],
+ "Seen across the court. Try the drawing yourself.": [
+  "scripts/ordan/book/book_view.gd:120"
+ ],
+ "Try again. A successful cast reveals the name and effect.": [
+  "scripts/ordan/book/book_view.gd:120"
+ ],
+ "Attempts": [
+  "scripts/ordan/book/book_view.gd:124"
+ ],
+ "Successes": [
+  "scripts/ordan/book/book_view.gd:125"
+ ],
+ "Your name for this spell": [
+  "scripts/ordan/book/book_view.gd:131"
+ ],
+ "Rename": [
+  "scripts/ordan/book/book_view.gd:142"
+ ],
+ "Spell laboratory": [
+  "scripts/ordan/book/lab_slate.gd:84"
+ ],
+ "Free practice": [
+  "scripts/ordan/book/lab_slate.gd:94"
+ ],
+ "Press R to rebuild": [
+  "scripts/ordan/book/lab_slate.gd:134"
+ ],
+ "Targets": [
+  "scripts/ordan/book/lab_slate.gd:138"
+ ],
+ "Try again and land the spell to identify it.": [
+  "scripts/ordan/book/lab_slate.gd:158"
+ ],
+ "Mana": [
+  "scripts/ordan/book/lab_slate.gd:165"
+ ],
+ "Reverse the glyphs with the same ending.": [
+  "scripts/ordan/book/lab_slate.gd:184"
+ ],
+ "Target lost. Press R to rebuild.": [
+  "scripts/ordan/book/spell_lab.gd:154"
+ ],
+ "Try a larger, steadier stroke.": [
+  "scripts/ordan/book/spell_lab.gd:184",
+  "scripts/ordan/book/spell_lab.gd:218"
+ ],
+ "right": [
+  "scripts/ordan/book/spell_lab.gd:276",
+  "scripts/ordan/book/spell_lab.gd:291"
+ ],
+ "left": [
+  "scripts/ordan/book/spell_lab.gd:276",
+  "scripts/ordan/book/spell_lab.gd:291",
+  "scripts/ordan/hub/academy_session.gd:87",
+  "scripts/ordan/hub/academy_session.gd:90",
+  "scripts/ordan/hub/academy_session.gd:568",
+  "scripts/ordan/hub/academy_session.gd:636"
+ ],
+ "Aim now. Click the %s mouse button to fire.": [
+  "scripts/ordan/book/spell_lab.gd:278"
+ ],
+ "Hold the %s mouse button to draw. Release, then aim a Bolt and click again.": [
+  "scripts/ordan/book/spell_lab.gd:280"
+ ],
+ "Hold the %s mouse button. Draw an M from the lower left and release for a close Burst.": [
+  "scripts/ordan/book/spell_lab.gd:283"
+ ],
+ "Draw a wave. Flick diagonally toward the centre and release to charge a Bolt.": [
+  "scripts/ordan/book/spell_lab.gd:285"
+ ],
+ "Draw a square. Finish with a long horizontal line. Release, aim and click to place the Wall.": [
+  "scripts/ordan/book/spell_lab.gd:287"
+ ],
+ "Trace a spiral. Release at the end for an Air Burst.": [
+  "scripts/ordan/book/spell_lab.gd:289"
+ ],
+ "Hold the %s mouse button to raise your Ward.": [
+  "scripts/ordan/book/spell_lab.gd:291"
+ ],
+ "Lower the Ward. Hold a movement key and press Shift to dash.": [
+  "scripts/ordan/book/spell_lab.gd:293"
+ ],
+ "Keep holding. Pause over %.1f s after the first glyph, draw the second, flick diagonally and release.": [
+  "scripts/ordan/book/spell_lab.gd:295"
+ ],
+ "Compare both orders with C. Open your book with B or press Enter for a duel.": [
+  "scripts/ordan/book/spell_lab.gd:296"
+ ],
+ "Cast two different glyphs to compare their order.": [
+  "scripts/ordan/book/spell_lab.gd:329"
+ ],
+ "Courtyard": [
+  "scripts/duel/draft_view.gd:53"
+ ],
+ "Ban one school": [
+  "scripts/duel/draft_view.gd:54"
+ ],
+ "Both choices stay hidden until you lock in. The bans apply to both players for the entire match.": [
+  "scripts/duel/draft_view.gd:55"
+ ],
+ "Select a glyph or press 1–7.": [
+  "scripts/duel/draft_view.gd:64"
+ ],
+ "Lock in": [
+  "scripts/duel/draft_view.gd:65"
+ ],
+ "Best of three": [
+  "scripts/duel/draft_view.gd:68"
+ ],
+ "90 seconds per round": [
+  "scripts/duel/draft_view.gd:68"
+ ],
+ "Banned": [
+  "scripts/duel/draft_view.gd:143"
+ ],
+ "Your choice": [
+  "scripts/duel/draft_view.gd:160",
+  "scripts/duel/draft_view.gd:182"
+ ],
+ "Waiting for your opponent to lock in.": [
+  "scripts/duel/draft_view.gd:171"
+ ],
+ "Schools revealed": [
+  "scripts/duel/draft_view.gd:180"
+ ],
+ "Both players chose the same school. Only one school is banned.": [
+  "scripts/duel/draft_view.gd:181"
+ ],
+ "These two schools are out for this match.": [
+  "scripts/duel/draft_view.gd:181"
+ ],
+ "Opponent": [
+  "scripts/duel/draft_view.gd:183"
+ ],
+ "Practice spells and compare their order at the tower door.": [
+  "scripts/ordan/maps/academy_hub.gd:410"
+ ],
+ "L": [
+  "scripts/ordan/book/lab_slate.gd:190",
+  "scripts/ordan/hub/academy_session.gd:445"
+ ],
+ "Seen": [
+  "scripts/ordan/book/book_view.gd:15"
+ ],
+ "Tried": [
+  "scripts/ordan/book/book_view.gd:15"
+ ],
+ "Discovered": [
+  "scripts/ordan/book/book_view.gd:15"
+ ],
+ "Fire": [
+  "scripts/ordan/book/book_view.gd",
+  "scripts/ordan/book/lab_slate.gd"
+ ],
+ "Water": [
+  "scripts/ordan/book/book_view.gd",
+  "scripts/ordan/book/lab_slate.gd"
+ ],
+ "Earth": [
+  "scripts/ordan/book/book_view.gd",
+  "scripts/ordan/book/lab_slate.gd"
+ ],
+ "Air": [
+  "scripts/ordan/book/book_view.gd",
+  "scripts/ordan/book/lab_slate.gd"
+ ],
+ "Ice": [
+  "scripts/ordan/book/book_view.gd",
+  "scripts/ordan/book/lab_slate.gd"
+ ],
+ "Telekinesis": [
+  "scripts/ordan/book/book_view.gd",
+  "scripts/ordan/book/lab_slate.gd"
+ ],
+ "Blades": [
+  "scripts/ordan/book/book_view.gd",
+  "scripts/ordan/book/lab_slate.gd"
+ ],
+ "Fire Burst": [
+  "scripts/ordan/book/lab_slate.gd:10"
+ ],
+ "Water Bolt": [
+  "scripts/ordan/book/lab_slate.gd:10"
+ ],
+ "Earth Wall": [
+  "scripts/ordan/book/lab_slate.gd:10"
+ ],
+ "Air Burst": [
+  "scripts/ordan/book/lab_slate.gd:10"
+ ],
+ "Ward": [
+  "scripts/ordan/book/lab_slate.gd:10"
+ ],
+ "Dodge": [
+  "scripts/ordan/book/lab_slate.gd:10"
+ ],
+ "Fire then water": [
+  "scripts/ordan/book/lab_slate.gd:11"
+ ],
+ "Water then fire": [
+  "scripts/ordan/book/lab_slate.gd:11"
+ ],
+ "Lesson complete": [
+  "scripts/ordan/book/lab_slate.gd:11"
+ ],
+ "Wizard": [
+  "scripts/ordan/book/lab_slate.gd:12"
+ ],
+ "Oak": [
+  "scripts/ordan/book/lab_slate.gd:12"
+ ],
+ "Stone": [
+  "scripts/ordan/book/lab_slate.gd:12"
+ ],
+ "Reset": [
+  "scripts/ordan/book/lab_slate.gd:190"
+ ],
+ "Lesson": [
+  "scripts/ordan/book/lab_slate.gd:190"
+ ],
+ "Compare": [
+  "scripts/ordan/book/lab_slate.gd:190"
+ ],
+ "Book": [
+  "scripts/ordan/book/lab_slate.gd:190"
+ ],
+ "Leave": [
+  "scripts/ordan/book/lab_slate.gd:191"
+ ],
+ "Burst": [
+  "scripts/ordan/book/book_view.gd",
+  "scripts/ordan/book/lab_slate.gd"
+ ],
+ "Wall": [
+  "scripts/ordan/book/book_view.gd",
+  "scripts/ordan/book/lab_slate.gd"
+ ],
+ "Bolt": [
+  "scripts/ordan/book/book_view.gd",
+  "scripts/ordan/book/lab_slate.gd"
+ ],
+ "Rune": [
+  "scripts/ordan/book/book_view.gd",
+  "scripts/ordan/book/lab_slate.gd"
+ ],
+ "Nova": [
+  "scripts/ordan/book/book_view.gd",
+  "scripts/ordan/book/lab_slate.gd"
+ ],
+ "Beam": [
+  "scripts/ordan/book/book_view.gd",
+  "scripts/ordan/book/lab_slate.gd"
+ ],
+ "Raise": [
+  "scripts/ordan/book/book_view.gd",
+  "scripts/ordan/book/lab_slate.gd"
+ ],
+ "Imbue": [
+  "scripts/ordan/book/book_view.gd",
+  "scripts/ordan/book/lab_slate.gd"
+ ],
+ "Ground": [
+  "scripts/ordan/book/book_view.gd",
+  "scripts/ordan/book/lab_slate.gd"
+ ],
+ "Weapon": [
+  "scripts/ordan/book/book_view.gd",
+  "scripts/ordan/book/lab_slate.gd"
+ ],
+ "Wall raised": [
+  "scripts/ordan/book/cast_record.gd:118"
+ ],
+ "Rune carved": [
+  "scripts/ordan/book/cast_record.gd:118"
+ ],
+ "Ground reshaped": [
+  "scripts/ordan/book/cast_record.gd:118"
+ ],
+ "Weapon imbued": [
+  "scripts/ordan/book/cast_record.gd:119"
+ ],
+ "You fell": [
+  "scripts/ordan/ordan_hud.gd:268"
+ ],
+ "Your foe fell": [
+  "scripts/ordan/ordan_hud.gd:268"
+ ],
+ "Last hit": [
+  "scripts/ordan/ordan_hud.gd:269"
+ ],
+ "%s is banned for this duel.": [
+  "scripts/ordan/ordan_hud.gd:318"
  ]
 }

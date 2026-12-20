@@ -29,12 +29,16 @@ echo    G    Open your spellbook
 echo    H    Host one duel on your local network
 echo    J    Join another computer on your local network
 echo    B    Duel the Student bot
+echo    D    Practice school bans against the Student bot
+echo    V    Host a LAN duel with school bans - guest chooses J
 echo    P    Practice spells at the wooden target
 echo    T    Host a test duel with 120 ms added round-trip delay
 echo    Q    Quit
 echo.
-choice /C HJBPTALYGQ /N /M "Choose a mode   "
-if errorlevel 10 exit /b 0
+choice /C HJBPTALYGDVQ /N /M "Choose a mode   "
+if errorlevel 12 exit /b 0
+if errorlevel 11 goto DraftHost
+if errorlevel 10 goto DraftBot
 if errorlevel 9 goto Grimoire
 if errorlevel 8 goto Lab
 if errorlevel 7 goto Lesson
@@ -56,6 +60,12 @@ set "MODE=--lab"
 goto Play
 :Grimoire
 set "MODE=--grimoire"
+goto Play
+:DraftBot
+set "MODE=--duel-bot 2 %RANDOM% --duel-draft"
+goto Play
+:DraftHost
+set "MODE=--duel-host 27642 --duel-lan --duel-draft"
 goto Play
 :Timed
 set "MODE=--duel-host 27642 --duel-lan --duel-120"

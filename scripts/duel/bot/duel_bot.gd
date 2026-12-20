@@ -142,7 +142,10 @@ func _physics_process(dt: float) -> void:
 			input.look(Vector2(deg_to_rad(float(brain.rank.turn_deg_s)) * dt / deg_to_rad(Tuning.f("camera.sensitivity_deg_per_px")), 0.0))
 		return
 	if clock >= _next_attack and _ward_button < 0 and not input.fire_held and input.can_begin(input.wand_hand()):
-		_intent = brain.attack(me, foe, caster.symbols)
+		var choices := caster.symbols
+		if not caster.schools_banned.is_empty():
+			choices = choices.filter(func(glyph): return GlyphBank.school_of(glyph) not in caster.schools_banned)
+		_intent = brain.attack(me, foe, choices)
 		_aim_error = brain.aim_error()
 		_next_attack = clock + float(brain.rank.think_s)
 		if not _intent.is_empty():

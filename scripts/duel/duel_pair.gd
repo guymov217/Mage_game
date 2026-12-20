@@ -7,6 +7,7 @@ const Pose = preload("res://scripts/duel/duel_pose.gd")
 const World = preload("res://scripts/duel/duel_world.gd")
 const Frames = preload("res://scripts/duel/duel_frames.gd")
 const Report = preload("res://scripts/duel/duel_report.gd")
+const DraftRoom = preload("res://scripts/duel/draft_room.gd")
 const VERSION := 1
 const SEND_HZ := 30.0
 const FRAME_HZ := 20.0
@@ -52,6 +53,7 @@ var _ping_token := 0
 var _ping_at := -1
 var host_rtt_ms := 0.0
 var report := Report.new()
+var draft: DraftRoom
 var _session := 0
 var _room_looks: Array
 var _names: Array
@@ -70,6 +72,7 @@ static func launch(parent: Node, args: PackedStringArray) -> bool:
 		var pair: Variant = load("res://scripts/duel/duel_pair.gd").new()
 		parent.add_child(pair)
 		pair.open(server, {"steam": steam, "address": address, "port": port,
+			"draft": server and args.has("--duel-draft"),
 			"rtt_ms": 120 if args.has("--duel-120") else 0,
 			"loopback": not args.has("--duel-lan"), "password": OS.get_environment("ORDAN_DUEL_PASSWORD")})
 		return true
@@ -169,6 +172,8 @@ func _pause() -> void:
 
 func _lost_line() -> void:
 	_opening = false
+	if draft != null:
+		draft.active = false
 	_connection += 1
 	report.reconnect()
 	_ping_at = -1
@@ -210,14 +215,17 @@ func _disconnected() -> void:
 func _joined(id: int, info: Dictionary) -> void:
 	if not host or closed:
 		return
-	if peer != 0 or (m != null and not info.get("back", false)):
+	if peer != 0 or ((m != null or draft != null) and not info.get("back", false)):
 		net.kick(id)
 		return
 	peer = id
 	_back = m != null
 	_pause()
 	_names = [net.my_name, net.clean_name(info.get("name", "Wizard B"))]
-	net.send_to(peer, "duel_out", {"op": "welcome", "version": VERSION, "session": _session, "test120": _options.get("rtt_ms", 0) == 120})
+	var welcome := {"op": "welcome", "version": VERSION, "session": _session, "test120": _options.get("rtt_ms", 0) == 120}
+	if _options.get("draft", false):
+		welcome.draft = true
+	net.send_to(peer, "duel_out", welcome)
 
 
 func _look() -> Dictionary:
@@ -236,12 +244,23 @@ func _message(kind: String, data: Variant, sender: int) -> void:
 			"respond":
 				if not waiting or _opening or data.get("version") != VERSION:
 					return
+				if _options.get("draft", false) and data.get("draft") != true:
+					_fail("This duel requires draft support.")
+					return
 				_opening = true
 				if not _back:
 					_room_looks = [LookData.from_wire(_look()), LookData.from_wire(data.get("look"))]
-					_start()
+					if _options.get("draft", false):
+						if draft == null:
+							draft = DraftRoom.new(self, true, _session)
+						draft.begin(peer)
+					else:
+						_start()
 				else:
 					_host_round()
+			"draft":
+				if m == null and waiting and _opening and draft != null:
+					draft.receive(data)
 			"ready":
 				if not _opening or not waiting or m == null or data.get("round") != m.round_i or m._building:
 					return
@@ -280,9 +299,25 @@ func _message(kind: String, data: Variant, sender: int) -> void:
 					_options.rtt_ms = 120
 					net.set_lag(60)
 					net.jitter_ms = 0
-				net.send_host("duel_in", {"op": "respond", "version": VERSION, "look": _look()})
+				var response := {"op": "respond", "version": VERSION, "look": _look()}
+				if data.get("draft") == true:
+					if draft == null:
+						draft = DraftRoom.new(self, false, _session)
+					response.draft = true
+				net.send_host("duel_in", response)
+			"draft":
+				if m == null and waiting and draft != null:
+					draft.receive(data)
 			"build":
 				if not _opening:
+					if draft != null:
+						if not draft.accepts_build(data.get("bans")):
+							_fail("The duel selections did not match.")
+							return
+						draft.close()
+					elif data.has("bans"):
+						_fail("Unexpected duel selections.")
+						return
 					_guest_round(data)
 			"part":
 				if _same_round(data) and not _first:
@@ -311,6 +346,8 @@ func _same_round(d: Dictionary) -> bool:
 func _start() -> void:
 	var options := {"mode": "net", "foe": "dummy", "seed": int(_options.get("seed", 1)),
 		"room_looks": _room_looks, "peer_name": _names[1 if host else 0], "local_slot": 0 if host else 1}
+	if draft != null:
+		options.bans = draft.bans.duplicate()
 	if _options.get("probe", false):
 		options.merge({"probe": true, "clear_lane": _options.get("clear_lane", false), "round_s": 18.0, "final_test_at_s": 14.0, "between_s": 0.5})
 	m = DuelMatch.start(self, options)
@@ -343,8 +380,11 @@ func _host_round() -> void:
 	_ready_round = m.round_i
 	_status_text("Preparing round %d..." % m.round_i)
 	if peer != 0:
-		net.send_to(peer, "duel_out", {"op": "build", "round": m.round_i, "seed": m.opts.seed,
-			"looks": [LookData.to_wire(_room_looks[0]), LookData.to_wire(_room_looks[1])], "names": _names})
+		var build := {"op": "build", "round": m.round_i, "seed": m.opts.seed,
+			"looks": [LookData.to_wire(_room_looks[0]), LookData.to_wire(_room_looks[1])], "names": _names}
+		if draft != null:
+			build.bans = draft.bans.duplicate()
+		net.send_to(peer, "duel_out", build)
 
 
 func _journal(data: Dictionary, which: int) -> void:
@@ -471,6 +511,10 @@ func _physics_process(dt: float) -> void:
 	if _deadline > 0 and Time.get_ticks_msec() > _deadline:
 		_fail("The other duelist did not respond.")
 		return
+	if waiting and m == null and draft != null and draft.ready() and host:
+		draft.close()
+		_start()
+		return
 	if waiting or m == null or m._building or m.court == null:
 		return
 	_clock += dt
@@ -528,6 +572,8 @@ func close() -> void:
 	if closed or net == null:
 		return
 	closed = true
+	if draft != null:
+		draft.close()
 	if is_instance_valid(m) and m.is_inside_tree():
 		m.queue_free()
 	net.leave()

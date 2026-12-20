@@ -112,6 +112,8 @@ func test_reverse_order_compare_uses_two_physical_impacts_and_survives_reset() -
 		await frames(8)
 	t.check(lab.comparing and lab.comparison.size() == 2, "both orders available")
 	if lab.comparison.size() == 2:
+		const Pages := preload("res://scripts/ordan/book/grimoire.gd")
+		t.check(Pages.caption(lab.comparison[0]) != Pages.caption(lab.comparison[1]), "two reaction titles despite the common Steam Lance noun")
 		t.check(lab.comparison[0].subject == lab.comparison[1].payload and
 			lab.comparison[0].payload == lab.comparison[1].subject, "compare only reverse pairs")
 	lab.reset_room()

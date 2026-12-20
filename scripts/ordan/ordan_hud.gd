@@ -308,14 +308,23 @@ func _on_cast(ev: CastEvent) -> void:
 		_pending_caption = {"text": ev.name_local, "at": t + float((Tuning.arr("hud.caption_s"))[0])}
 
 
-func _on_refused(_ev: CastEvent) -> void:
-	_show_caption(Loc.t("That form has no power in a duel yet."), "refused", Tuning.f("hud.verdict_s"))
+func _on_refused(ev: CastEvent) -> void:
+	_refusal(ev.get_meta("banned_school", "") if ev != null else "")
+
+
+func _refusal(ban: Variant) -> void:
+	var line := Loc.t("That form has no power in a duel yet.")
+	if ban is String and ban in VfxData.arr("vfx.bolt_schools"):
+		line = Loc.t("%s is banned for this duel.") % Loc.t(ban.capitalize())
+	_show_caption(line, "refused", Tuning.f("hud.verdict_s"))
 
 
 ## A one-shot HUD event for the guest's own spell. Send only naming inputs.
 ## The recipient uses its own language and teaching history, never the host's.
 static func duel_notice(ev: CastEvent, refused := false) -> Dictionary:
 	if refused:
+		if ev != null and ev.has_meta("banned_school"):
+			return {"refused": true, "ban": ev.get_meta("banned_school")}
 		return {"refused": true}
 	if ev == null or ev.spec == null:
 		return {}
@@ -331,7 +340,7 @@ func apply_notice(data: Variant) -> void:
 	if not v2 or not data is Dictionary or duel == null or duel.phase not in ["fight", "final_test"]:
 		return
 	if data.get("refused") is bool and data.refused:
-		_on_refused(null)
+		_refusal(data.get("ban", ""))
 		return
 	for key in ["school", "payload", "form", "third"]:
 		if not data.get(key) is String or data[key].length() > 64:

@@ -4,6 +4,7 @@ extends RefCounted
 ## title's edits to main.gd merge cleanly (main.gd has ONE line for it):
 ##   -- --duel-bot [tier] [seed]   an offline best of three in the courtyard against the bot (tier 1..bot.levels, default
 ##                                 bot.default_tier: Student, the tier a new player meets first; seed default 1)
+##   --duel-draft adds a blind ban per player when hosting or training against the bot.
 ##   -- --duel-host [port] [--duel-lan]   loopback by default, explicit LAN opt-in
 ##   -- --duel-join [address] [port]      connect to the host
 ##   -- --duel-steam-host                 friends room when the Steam extension is available
@@ -23,11 +24,37 @@ static func maybe_start(main: Node, args: PackedStringArray) -> bool:
 		tier = clampi(int(args[i + 1]), 1, Tuning.i("bot.levels"))
 	if args.size() > i + 2 and String(args[i + 2]).is_valid_int():
 		seed_ = int(args[i + 2])
-	var duel := DuelMatch.start(main, {"mode": "bot", "bot_tier": tier, "seed": seed_, "foe": "bot",
-		"headless": DisplayServer.get_name() == "headless"})
+	var opts := {"mode": "bot", "bot_tier": tier, "seed": seed_, "foe": "bot",
+		"headless": DisplayServer.get_name() == "headless"}
+	if args.has("--duel-draft"):
+		_bot_selection(main, opts)
+	else:
+		_bot_start(main, opts)
+	return true
+
+
+static func _bot_selection(main: Node, opts: Dictionary) -> void:
+	const Rules = preload("res://scripts/duel/duel_draft.gd")
+	var rules := Rules.new()
+	var schools := Rules.allowed([])
+	var rng := RandomNumberGenerator.new()
+	rng.seed = opts.seed
+	rules.pick(1, schools[rng.randi_range(0, schools.size() - 1)])
+	var view: Variant = load("res://scripts/duel/draft_view.gd").open(main, 0)
+	var pick: String = await view.chosen
+	rules.pick(0, pick)
+	opts.bans = rules.reveal()
+	view.show_result(opts.bans)
+	await main.get_tree().create_timer(0.001 * preload("res://scripts/duel/draft_room.gd").REVEAL_MS).timeout
+	if is_instance_valid(main) and main.is_inside_tree():
+		view.queue_free()
+		_bot_start(main, opts)
+
+
+static func _bot_start(main: Node, opts: Dictionary) -> void:
+	var duel := DuelMatch.start(main, opts)
 	if not OS.get_environment("ORDAN_DUEL_RESULTS").is_empty():
 		const Report = preload("res://scripts/duel/duel_report.gd")
 		var report := Report.new()
 		duel.set_meta("playtest_report", report)
 		report.attach(duel, "bot", Report.session_id())
-	return true

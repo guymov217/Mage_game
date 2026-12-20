@@ -15,10 +15,11 @@ def main():
     p.add_argument("--rtt", type=int, default=120)
     p.add_argument("--logs", type=Path)
     p.add_argument("--natural", action="store_true", help="Use real 18-second timeouts and damage verdicts")
-    p.add_argument("--rejoin", action="store_true", help="Disconnect the guest in round one and rejoin")
+    p.add_argument("--rejoin", action="store_true", help="Rejoin during round one and, with --draft, during the reveal")
     p.add_argument("--ward", action="store_true", help="Fire at a raised Ward from each seat")
+    p.add_argument("--draft", action="store_true", help="Host opens a blind two-seat draft before the duel")
     args = p.parse_args()
-    if args.ward and (args.natural or args.rejoin):
+    if args.ward and (args.natural or args.rejoin or args.draft):
         p.error("--ward runs a separate exchange")
     probe = "duel_ward_peer_probe" if args.ward else "duel_pair_probe"
     root = Path(__file__).resolve().parents[1]
@@ -36,6 +37,8 @@ def main():
                 command.append("--natural")
             if args.rejoin:
                 command.append("--rejoin")
+            if args.draft and role == "host":
+                command.append("--draft")
             log = user / "run.log"
             with log.open("wb") as dst:
                 proc = subprocess.Popen(command, stdout=dst, stderr=subprocess.STDOUT, env=env)
@@ -67,6 +70,14 @@ def main():
             ok = both[0]["reason"] == both[1]["reason"] and both[0]["round"] == both[1]["round"]
             if not ok:
                 print("Duel verdicts diverged")
+            if args.draft and args.rejoin and not both[1]["reveal_restored"]:
+                print("Draft reveal did not survive reconnect")
+                return 1
+            for result in both:
+                expected = ["water", "earth"] if args.draft else []
+                if result["bans"] != expected or result["draft_rounds"] != (result["round"] if args.draft else 0):
+                    print("Draft mismatch", result)
+                    return 1
             reports = []
             for role in ("host", "guest"):
                 files = list((logs / role / "reports").glob("Ordan_*.json"))
@@ -74,6 +85,9 @@ def main():
                     print("Missing local duel report", role)
                     return 1
                 reports.append(json.loads(max(files, key=lambda x: x.stat().st_mtime_ns).read_text("utf-8")))
+                if reports[-1].get("evidence", {}).get("source") != "simulation":
+                    print("Automated game marked as human", role)
+                    return 1
             for key in ("session", "score", "winner", "rounds", "ward_hits"):
                 if reports[0][key] != reports[1][key] or not all(r["finished"] for r in reports):
                     print("Report mismatch", key)

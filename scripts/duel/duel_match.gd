@@ -264,6 +264,8 @@ func _duellists(rs: int) -> void:
 		ci.bow_pressed.connect(_bow.bind(s))
 		cs.draw_then_aim = true
 		cs.forms_allowed = Tuning.arr("duel.forms").duplicate()
+		if opts.has("bans"):
+			preload("res://scripts/duel/duel_draft.gd").apply(cs, opts.bans)
 		if not cs.cast.is_connected(spells.execute):
 			cs.cast.connect(spells.execute)
 		DuelWard.attach(w, ci, cs.pool)

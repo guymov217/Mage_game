@@ -23,7 +23,7 @@ static func attach(c: Courtyard, casters: Array) -> Node:
 
 
 func _refused(ev: CastEvent) -> void:
-	if ev != null and ev.spec != null:
+	if ev != null and ev.spec != null and not ev.has_meta("banned_school"):
 		_finish(ev, "")
 
 
@@ -74,6 +74,7 @@ func _finish(ev: CastEvent, surface: String, notify := true) -> void:
 	var s := ev.spec
 	var data := {"slot": ev.slot, "subject": s.subject, "payload": s.payload, "form": s.form,
 		"inverse": s.polarity != RecognitionResult.Polarity.NORMAL, "trace": Book.trace_of(ev.stroke),
+		"mixed": s.quality == RecognitionResult.Quality.CLEAN and s.form in SpellPresenter.FORMS_FX,
 		"outcome": "known" if surface != "" else "tried", "surface": surface}
 	var row := _save(data, 0)
 	if not notify or row.is_empty():
@@ -98,6 +99,8 @@ static func receive(data: Variant) -> Dictionary:
 	var schools := VfxData.arr("vfx.bolt_schools")
 	if data.get("subject") not in schools or (data.get("payload") != "" and data.get("payload") not in schools):
 		return {}
+	if not data.get("mixed", true) is bool:
+		return {}
 	if data.get("form") not in Tuning.arr("duel.forms") or data.get("outcome") not in ["tried", "known"]:
 		return {}
 	if data.get("surface") != "" and data.get("surface") not in SURFACES:
@@ -112,11 +115,15 @@ static func _save(data: Dictionary, local_slot: int) -> Dictionary:
 		"trace": data.trace, "outcome": data.outcome if data.slot == local_slot else "seen", "surface": data.surface}
 	if attempt.outcome == "known":
 		var profile: Dictionary = Tuning.value("combo.duel_profiles").get(data.subject + "+" + data.payload, {})
-		if not profile.is_empty():
+		if data.surface == "ward":
+			attempt.effect = "Ward"
+		elif not profile.is_empty() and data.get("mixed", true):
 			attempt.effect = String(profile.id).capitalize()
 		elif data.form in ["wall", "rune", "raise", "imbue"]:
 			attempt.effect = {"wall": "Wall raised", "rune": "Rune carved", "raise": "Ground reshaped",
 				"imbue": "Weapon imbued"}[data.form]
+		elif data.payload != "":
+			attempt.effect = String(Grammar.school(data.subject).get("damage", "")).capitalize()
 	var row := Book.record(attempt)
 	if not row.is_empty():
 		row.outcome = attempt.outcome
