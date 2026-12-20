@@ -1,5 +1,5 @@
 {
- "_about": "EVERY SPELL IS PHYSICAL (Guy's order, 20 Dec; CLAUDE.md; docs/DESIGN.md \"כל קסם הוא פיזיקלי\"; design: docs/tech/spell_physics.md). Every school is one matter CLASS (or more): how much mass it has per unit, how hard and elastic it is, what it does on contact (lodge, bounce, shatter, splash, spread, wrap, reflect, arc, ripple, pool...), how its scatter leaves and what it leaves behind. One contact law (SpellContact.resolve) uses these numbers for every school and form against every surface (bodies, props, walls, the Ward, media and other spells). The matter schools' piece rules stay in data/solid_matter.json (vfx/solid-matter); this file adds the class layer above them, the energy schools, surfaces, media, spell vs spell, forms, net, perf and test tolerances. Global scalars are data/tuning.json spell_physics.*. Every number here is impl (chosen in design, to calibrate in the build). Not read by code yet.",
+ "_about": "EVERY SPELL IS PHYSICAL (Guy's order, 20 Dec; CLAUDE.md; docs/DESIGN.md \"כל קסם הוא פיזיקלי\"; design: docs/tech/spell_physics.md). Every school is one matter CLASS (or more): how much mass it has per unit, how hard and elastic it is, what it does on contact (lodge, bounce, shatter, splash, spread, wrap, reflect, arc, ripple, pool...), how its scatter leaves and what it leaves behind. One contact law (SpellContact.resolve) uses these numbers for every school and form against every surface (bodies, props, walls, the Ward, media and other spells). The matter schools' piece rules stay in data/solid_matter.json (vfx/solid-matter); this file adds the class layer above them, the energy schools, surfaces, media, spell vs spell, forms, net, perf and test tolerances. Global scalars are data/tuning.json spell_physics.*. Every number here is impl (chosen in design, to calibrate in the build). Revised after the critic pass (C1-C5, H1-H11, M1-M12, L1-L7: docs/tech/spell_physics.md 13). Not read by code yet. The predicted tables come from tools/spell_physics_table.gd (Grammar.compose + the reference law), never by hand.",
  "doc": "כל קסם הוא פיזיקלי",
  "classes": {
   "stone": {
@@ -33,7 +33,9 @@
    },
    "leaves": "rubble at his feet (ammunition), lodged flakes, dust",
    "reads": "grey chunks stop dead on him and drop; a grit fan bounces back off the mirror line",
-   "engine": "SolidPieces (vfx/solid-matter) as built; only the scatter axis changes (mirror, section 3)"
+   "engine": "SolidPieces (vfx/solid-matter) as built; only the scatter axis changes (mirror, section 3)",
+   "e_own": 0.0,
+   "action": null
   },
   "brittle": {
    "schools": [
@@ -69,7 +71,9 @@
    },
    "leaves": "lodged shards that melt, a frost patch, a ring of shards",
    "reads": "a bright crack and a glittering fan thrown back along the mirror; wider off stone than off a robe",
-   "engine": "SolidPieces; _shatter's fan axis becomes the mirror (today: the normal)"
+   "engine": "SolidPieces; _shatter's fan axis becomes the mirror (today: the normal)",
+   "e_own": 0.0,
+   "action": null
   },
   "liquid": {
    "schools": [
@@ -123,7 +127,9 @@
      "sticks": "glues the part to the next thing it touches"
     }
    },
-   "engine": "SolidPieces splash as built; energy-free crown rule (section 3.3)"
+   "engine": "SolidPieces splash as built; energy-free crown rule (section 3.3)",
+   "e_own": 0.0,
+   "action": null
   },
   "plasma": {
    "schools": [
@@ -156,7 +162,9 @@
    },
    "leaves": "burn spot (Fire.tick), scorched cloth, embers, smoke",
    "reads": "orange sheet spreading over the struck side, tongues curling round his edges, embers thrown back and rising",
-   "engine": "EnergyBody + SpellContact (new); burn as today (Fire.tick)"
+   "engine": "EnergyBody + SpellContact (new); burn as today (Fire.tick)",
+   "e_own": 0.0,
+   "action": null
   },
   "light": {
    "schools": [
@@ -169,7 +177,7 @@
    "hardness": 0.0,
    "restitution": 1.0,
    "friction": 0.0,
-   "absorb": "1 - surface.shine x reflect (the rest reflects with restitution 1, friction 0)",
+   "absorb": "shine_eff = surface.shine + (1 - surface.shine) x smoothstep(graze_deg, 90, alpha) on SHINY surfaces (shine >= spell_physics.live_shine_min); on matte ones shine_eff = surface.shine. absorb = 1 - shine_eff x reflect. The reflected share leaves with e 1 and friction 0 on shiny surfaces (a LIVE ray), with e_matte on matte ones (a glare that skims along the surface, cosmetic)",
    "reflect": 0.9,
    "verbs": [
     "reflect",
@@ -190,7 +198,11 @@
    },
    "leaves": "a glare spot, a scorch streak",
    "reads": "a hard white bounce at the exact mirror angle: the only school whose remainder keeps full speed",
-   "engine": "EnergyBody + SpellContact; reflected live body (one bounce, spell_physics.reflect_max)"
+   "engine": "EnergyBody + SpellContact; reflected live body (one bounce, spell_physics.reflect_max)",
+   "e_own": 0.0,
+   "action": null,
+   "e_matte": 0.0,
+   "fresnel_note": "L6: smoothstep(45, 90, 70) = 0.58: 58% of a 70 degree graze reflects off ice, glass, metal, the Ward; a matte robe reflects nothing live"
   },
   "electric": {
    "schools": [
@@ -224,7 +236,15 @@
    },
    "leaves": "entry and exit pits (chip pit), a fern burn on the robe, ozone",
    "reads": "a jagged yellow jump to the nearest metal or water, never a spray cloud",
-   "engine": "EnergyBody + SpellContact; conductor query = one intersect_shape sphere of arc_m (section 8)"
+   "engine": "EnergyBody + SpellContact; conductor query = one intersect_shape sphere of arc_m (section 8)",
+   "e_own": 0.0,
+   "action": {
+    "name": "arc",
+    "share": 0.5,
+    "needs": "a conductor within arc_m in line of sight (one ray), never the caster, nearest by distance then stable id (fighter index, part name)",
+    "else": "the share folds back into the first blow (it grounds through him); sparks and a ground arc are cosmetic",
+    "blow": "a second contact on the conductor; on a wizard it folds into his one blow of the step (HitQueue)"
+   }
   },
   "gust": {
    "schools": [
@@ -257,7 +277,16 @@
    },
    "leaves": "a dust ring, robe flaps, loose things blown away",
    "reads": "grey-white open streaks parting round him; things around scatter and bend away",
-   "engine": "EnergyBody + SpellContact; flow-around draws on the struck body's hull"
+   "engine": "EnergyBody + SpellContact; flow-around draws on the struck body's hull",
+   "e_own": 0.0,
+   "action": {
+    "name": "streams",
+    "share": 0.3,
+    "needs": "always",
+    "blow": "two OPEN streams leave along his hull to both sides, each share/2 x p; they push loose things, props and dust they meet (Knockback.blast_loose style, push only); never him",
+    "else": "-"
+   },
+   "stream_share": 0.3
   },
   "field": {
    "schools": [
@@ -318,7 +347,11 @@
      "note": "the remainder resizes the struck loose thing; carried matter keeps its own class"
     }
    },
-   "engine": "EnergyBody + SpellContact; the push is Knockback's TK grip (knockback.tk_*), never a second system"
+   "engine": "EnergyBody + SpellContact; the push is Knockback's TK grip (knockback.tk_*), never a second system",
+   "e_own": 0.0,
+   "action": null,
+   "chips": "M11: the field sticks whole (absorb 1), so it has no remainder and no mirror: squeezed chips leave as ONE group along J (the throw way), spread <= spread_deg",
+   "absorb_graze": "1.0 at every angle (the grip); the graze_absorb rule does not apply"
   },
   "organic": {
    "schools": [
@@ -351,7 +384,9 @@
    },
    "leaves": "lodged thorns, a vine wrap, sap",
    "reads": "green growth stopping on him and curling round",
-   "engine": "SolidPieces materials thorn, wood_stake, vine, root"
+   "engine": "SolidPieces materials thorn, wood_stake, vine, root",
+   "e_own": 0.0,
+   "action": null
   },
   "metal": {
    "schools": [
@@ -385,7 +420,9 @@
    },
    "leaves": "needles, ingots (rubble), filings; conducts lightning",
    "reads": "steel glint, sparks, a clean ricochet",
-   "engine": "SolidPieces materials metal_*"
+   "engine": "SolidPieces materials metal_*",
+   "e_own": 0.0,
+   "action": null
   },
   "bone": {
    "schools": [
@@ -418,7 +455,9 @@
    },
    "leaves": "bones (necromancy ammunition), lodged splinters",
    "reads": "off-white splinters, a dry crack",
-   "engine": "SolidPieces materials bone_*"
+   "engine": "SolidPieces materials bone_*",
+   "e_own": 0.0,
+   "action": null
   },
   "edge": {
    "schools": [
@@ -450,7 +489,9 @@
    },
    "leaves": "embedded blades, fragments, slit cloth",
    "reads": "pale-gold steel that bites or skates, never a blunt stop",
-   "engine": "SolidPieces materials blade, blade_fragment"
+   "engine": "SolidPieces materials blade, blade_fragment",
+   "e_own": 0.0,
+   "action": null
   },
   "wave": {
    "schools": [
@@ -471,7 +512,7 @@
    "head_on": "the struck point becomes the centre of a ripple: ripple_share of the remainder is a small blast (Knockback blast path, falloff) of ripple_m round the contact; brittle things in it (ice, glass, lodged shards) take x resonance_k",
    "graze": "the ripple runs along the surface as a travelling ring",
    "ripple_m": 1.6,
-   "ripple_share": 0.5,
+   "ripple_share": 0.3,
    "resonance_k": 1.5,
    "spray": {
     "n": 0,
@@ -484,7 +525,15 @@
    },
    "leaves": "a dust ring, cracks in brittle things",
    "reads": "concentric rings leaving the struck point, everything near shakes",
-   "engine": "EnergyBody + SpellContact + HitQueue.push_area for the ripple"
+   "engine": "EnergyBody + SpellContact + HitQueue.push_area for the ripple",
+   "e_own": 0.0,
+   "action": {
+    "name": "ripple",
+    "share": 0.3,
+    "needs": "always",
+    "blow": "a PUSH-ONLY blast of power share x p, radius ripple_m, at the contact (Knockback.on_blast through push_only: no SpellHits.area craters, no apply_hit); the struck wizard is inside it at d = 0",
+    "resonance": "Breakables of brittle material in it take resonance_k x their share"
+   }
   },
   "mind": {
    "schools": [
@@ -518,7 +567,15 @@
    },
    "leaves": "a fading halo on the head",
    "reads": "a ripple that runs over HIM (not the air) toward the head, his head snaps",
-   "engine": "EnergyBody + SpellContact; head_k raises Knockback point_share for the head"
+   "engine": "EnergyBody + SpellContact; head_k raises Knockback point_share for the head",
+   "e_own": 0.0,
+   "action": {
+    "name": "echo",
+    "share": 0.3,
+    "needs": "another head (wizard or creature) within jump_m in line of sight, never the caster, nearest then stable id",
+    "else": "folds back into the first blow",
+    "blow": "push only (no damage, no chips) until Guy decides (section 12 Q8)"
+   }
   },
   "shade": {
    "schools": [
@@ -551,7 +608,10 @@
    },
    "leaves": "a shadow pool at his feet, a darkened robe",
    "reads": "dark matter that sticks and drips down, never bounces",
-   "engine": "EnergyBody + SpellContact"
+   "engine": "EnergyBody + SpellContact",
+   "e_own": 0.0,
+   "action": null,
+   "pool_slows": "not until Guy decides (section 12 Q8): the pool is a decal only"
   },
   "force": {
    "schools": [
@@ -583,7 +643,10 @@
    },
    "leaves": "a ring decal, fading motes",
    "reads": "the billiard ball of magic: crisp, elastic, predictable angles",
-   "engine": "EnergyBody + SpellContact"
+   "engine": "EnergyBody + SpellContact",
+   "e_own": 0.5,
+   "action": null,
+   "e_own_why": "L1: a hard bead keeps half its own bounce on soft cloth: e = restitution x lerp(surface e, 1, e_own); on a robe 0.47, so it springs back about 8 m/s instead of dropping"
   },
   "temporal": {
    "schools": [
@@ -617,7 +680,10 @@
    },
    "leaves": "hanging grains, a slowed patch",
    "reads": "the only school whose debris stops in mid-air",
-   "engine": "EnergyBody + SpellContact; the delayed share is a host-timed HitQueue push"
+   "engine": "EnergyBody + SpellContact; the delayed share is a host-timed HitQueue push",
+   "e_own": 0.0,
+   "action": null,
+   "delayed_blow": "the delayed 60% is a push-only Knockback call on the host clock (no second apply_hit: the chips came with the first beat); Guy decides whether the two beats stay (section 12 Q8)"
   },
   "phantom": {
    "schools": [
@@ -636,7 +702,7 @@
    ],
    "head_on": "it looks like the school it imitates until its first contact; there only real_share of its momentum is real, and it dissolves into the school's shimmer, mirrored (never through)",
    "graze": "dissolves along the surface",
-   "real_share": 0.3,
+   "real_share": 0.0,
    "spray": {
     "n": 10,
     "cone_deg": 25,
@@ -648,7 +714,10 @@
    },
    "leaves": "nothing (the tell that it was false)",
    "reads": "a heavy-looking spell that pops into shimmer at the first surface",
-   "engine": "EnergyBody + SpellContact"
+   "engine": "EnergyBody + SpellContact",
+   "e_own": 0.0,
+   "action": null,
+   "real_share_why": "M12: DESIGN 498 (illusion fakes \"did not exist\"): an illusion pushes nothing until Guy says otherwise; it still STOPS at the first contact (never passes through) and dissolves there"
   },
   "body": {
    "schools": [
@@ -685,7 +754,9 @@
    },
    "leaves": "the creature or object itself (it stays a body)",
    "reads": "a thing with weight that hits, bounces and gets up",
-   "engine": "SolidPieces materials creature_body, animated_*; Raise summons are bodies"
+   "engine": "SolidPieces materials creature_body, animated_*; Raise summons are bodies",
+   "e_own": 0.0,
+   "action": null
   },
   "borrow": {
    "schools": [
@@ -709,7 +780,10 @@
    "spray": null,
    "leaves": "as the borrowed class",
    "reads": "as the borrowed class, with chaos's flicker or alchemy's tint",
-   "engine": "SolidMatter.alchemy_material / chaos roll"
+   "engine": "SolidMatter.alchemy_material / chaos roll",
+   "e_own": 0.0,
+   "action": null,
+   "deflect": "chaos can never be deflected (DESIGN 504, 1209): a counter-glyph deflect treats a chaos body as a plain Ward contact"
   }
  },
  "schools": {
@@ -829,8 +903,10 @@
    "friction": 0.6,
    "shine": 0.0,
    "conductive": "wet",
-   "mass": "spell_physics.body_eff_mass_kg",
-   "what": "a wizard's robe, sleeves, hat (clothes layer first)"
+   "mass": "infinite in the law (C3): Knockback moves the whole body with its own inertia",
+   "what": "a wizard's robe, sleeves, hat (clothes layer first)",
+   "normal": "C5: from the part's smooth stand-in (capsule or sphere), never the BoxShape3D face",
+   "until": "M10: maps to skin until the clothes layer (HitChips.cloth) lands"
   },
   "skin": {
    "hardness": 0.3,
@@ -838,8 +914,9 @@
    "friction": 0.5,
    "shine": 0.05,
    "conductive": "wet",
-   "mass": "spell_physics.body_eff_mass_kg",
-   "what": "face, hands, a bared wound"
+   "mass": "infinite in the law (C3): Knockback moves the whole body with its own inertia",
+   "what": "face, hands, a bared wound",
+   "normal": "C5: from the part's smooth stand-in (capsule or sphere), never the BoxShape3D face"
   },
   "armour_metal": {
    "hardness": 0.9,
@@ -847,7 +924,7 @@
    "friction": 0.3,
    "shine": 0.6,
    "conductive": "yes",
-   "mass": "spell_physics.body_eff_mass_kg",
+   "mass": "a wizard's part: infinite (C3); a prop: its RigidBody mass",
    "what": "metal armour pieces, metal props"
   },
   "wood": {
@@ -866,7 +943,8 @@
    "shine": 0.05,
    "conductive": "no",
    "mass": "breakable",
-   "what": "masonry, columns, statues, the floor's top layer"
+   "what": "masonry, columns, statues, the floor's top layer",
+   "normal": "box faces are right for world geometry"
   },
   "ice": {
    "hardness": 0.75,
@@ -910,8 +988,11 @@
    "friction": 0.2,
    "shine": 0.5,
    "conductive": "no",
-   "mass": "ward",
-   "what": "the wizard's Ward pane (section 4.4)"
+   "mass": "infinite for the contact; the holder's push is ward_push x the INCOMING normal momentum, once, push-only (H1)",
+   "what": "the wizard's Ward pane (section 4.4)",
+   "coverage": "H2: ward_check's direction rule decides what the Ward stops (DESIGN: every spell from the front); the curved pane (WardFx: curve_deg, size_m) gives the contact point and normal, extended over the front hemisphere",
+   "rewind": "H2: the host checks the contact against the pane pose rewound by the guest's latency, up to defense.rewind_ms (a pose ring of 20 physics steps)",
+   "cost": "uncharged: lerp(ward_bolt_damage) over spell_physics.ward_p_range by the INCOMING momentum, clamped to [25, 40]; charged: x charge^spell_physics.ward_charge_exp (a great charged spell breaks it)"
   },
   "arena_ward": {
    "hardness": 1.0,
@@ -946,48 +1027,62 @@
    "stop_Ns_per_m": 60.0,
    "flow_Ns_per_m": 0.0,
    "adds": "wet; a fire missile inside it becomes steam",
-   "thickness_m": 0.4
+   "thickness_m": 0.4,
+   "test": "M3: analytic overlap per tick (segment vs the wall's box), never Area3D or cast_motion"
   },
   "fire_wall": {
    "stop_Ns_per_m": 5.0,
    "flow_Ns_per_m": 6.0,
    "flow_dir": "up",
    "adds": "heat (ignites what crosses it)",
-   "thickness_m": 0.4
+   "thickness_m": 0.4,
+   "test": "M3: analytic overlap per tick (segment vs the wall's box), never Area3D or cast_motion"
   },
   "air_wall": {
    "stop_Ns_per_m": 8.0,
    "flow_Ns_per_m": 25.0,
    "flow_dir": "up",
    "adds": "dust; deflection by momentum, never a fixed angle",
-   "thickness_m": 0.4
+   "thickness_m": 0.4,
+   "test": "M3: analytic overlap per tick (segment vs the wall's box), never Area3D or cast_motion"
   },
   "tk_wall": {
    "stop_Ns_per_m": 20.0,
    "flow_Ns_per_m": 30.0,
    "flow_dir": "wall tangent, the caster's bend side",
    "adds": "grip (slows) then bend",
-   "thickness_m": 0.4
+   "thickness_m": 0.4,
+   "test": "M3: analytic overlap per tick (segment vs the wall's box), never Area3D or cast_motion"
   },
   "steam_cloud": {
    "stop_Ns_per_m": 2.0,
    "flow_Ns_per_m": 2.0,
    "flow_dir": "up",
    "adds": "blinds; scalds",
-   "thickness_m": "cloud"
+   "thickness_m": "cloud",
+   "test": "M3: analytic overlap per tick (segment vs the wall's box), never Area3D or cast_motion"
   },
   "shadow_cloud": {
    "stop_Ns_per_m": 3.0,
    "flow_Ns_per_m": 0.0,
    "adds": "darkens",
-   "thickness_m": "cloud"
+   "thickness_m": "cloud",
+   "test": "M3: analytic overlap per tick (segment vs the wall's box), never Area3D or cast_motion"
   },
   "beam_stream": {
    "stop_Ns_per_m": "beam flux / beam speed",
    "flow_Ns_per_m": "beam flux / beam speed",
    "flow_dir": "along the beam",
    "adds": "the beam's class",
-   "thickness_m": "2 x spell.radius_m.beam"
+   "thickness_m": "2 x spell.radius_m.beam",
+   "test": "M3: analytic overlap per tick (segment vs the wall's box), never Area3D or cast_motion"
+  },
+  "blast_front": {
+   "stop_Ns_per_m": 0.0,
+   "flow_Ns_per_m": "the blast's p x falloff per m, outward",
+   "adds": "a Burst or Nova front pushes a live bolt it crosses outward by momentum",
+   "thickness_m": 0.5,
+   "test": "M3: analytic overlap per tick (segment vs the wall's box), never Area3D or cast_motion"
   }
  },
  "forms": {
@@ -996,72 +1091,88 @@
    "query": "sphere cast near bodies, ray elsewhere, each physics step",
    "contact": "the law at the first contact; the remainder flies on as the class says",
    "miss": "flies on to the first collider (spell_physics.miss_life_s at most), then fades by class",
-   "sever": true
+   "sever": true,
+   "p": "grammar as built: SpellSpec.extra.momentum (mass x speed0, channels, carry)"
   },
   "burst": {
-   "body": "matter: SolidPieces (as built); energy: a front of front_rays rays, each p / n",
-   "query": "front rays advance with the front (front_rays by size), each stops at its first contact",
-   "contact": "each ray is a small contact with the law; a body's push is the sum of the rays that reached it, sent as ONE Knockback blast with share = rays_hit / rays_aimed",
-   "sever": false
+   "body": "matter: SolidPieces (as built); energy: a visual front only",
+   "query": "H4: per target inside the radius, k rays from the centre to its parts' faces (wizards spell_physics.target_rays 7: head, chest, pelvis, both upper arms, both thighs; Breakables 3: centre and two ends), once, when the front first reaches it; share = unblocked / k",
+   "contact": "a wizard: ONE Knockback.on_blast at power p x share; a Breakable: ONE struck(at, p x falloff x share, away from the centre); scatter leaves from each unblocked ray's contact",
+   "sever": false,
+   "p": "C1: mass x v_ref x form_k (v_ref = spell.bolt_speed_mps[medium] 22, form_k 1.0): a medium fire Burst is 22.8 N s, close to knockback.md's 24",
+   "form_k": 1.0
   },
   "beam": {
-   "body": "a stream: momentum flux F = p / spell.duration_s.beam per s",
+   "body": "a stream: momentum flux F N s per s",
    "query": "1 ray + up to reflect_max reflected rays per physics step",
-   "contact": "each tick a contact with the law on F x tick; spray every tick along the mirror; light reflects as a live ray; beam vs beam: struggle",
+   "contact": "H3: J summed (as a vector) per (cast, collider) over spell_physics.beam_agg_s windows; each window is ONE contact of the law on F x window: one Knockback blow, one Breakable.struck; the spray is a continuous emission rate proportional to F (spray.n x (F / spray_p_ref_Ns)^spray_p_exp per s)",
    "cap_s": "spell.duration_s.beam (3 s, kept)",
-   "sever": false
+   "sever": false,
+   "p": "C1: flux F = mass x v_ref x form_k per s (form_k 0.5: half a medium bolt of momentum per second, 1.5 bolts over the 3 s cap; a balance knob)",
+   "form_k": 0.5
   },
   "wall": {
    "body": "earth, ice, metal, bone, wood: Breakables (surfaces); fire, air, TK, water, shadow, sound...: media volumes on LAYER_SPELL",
-   "query": "spell bodies test media with their own sweep (a box overlap per wall per body near it)",
+   "query": "M3: media are analytic boxes from the wall's own data, tested per tick per body (segment vs box, no Area3D, no cast_motion)",
    "contact": "surfaces: the law; media: stop and flow per metre crossed (section 4.3); a deflected missile stays LIVE",
-   "sever": false
+   "sever": false,
+   "p": "C1: a rising wall pushes like Raise: mass x spell.raise_speed_mps while it rises into something; media numbers scale with the spell's power"
   },
   "nova": {
    "body": "a ring front of front_rays sectors from the caster",
-   "query": "sector rays at the front's radius each physics step while it expands",
-   "contact": "each sector stops at its first contact; a body's blast share = sectors_hit / sectors_aimed; matter rings cut per target (solid_matter ring_cut)",
-   "sever": false
+   "query": "as Burst (H4): target rays when the ring first reaches each target; the sector front is visual",
+   "contact": "as Burst: one on_blast per wizard at p x share; one struck per Breakable; matter rings cut per target (solid_matter ring_cut)",
+   "sever": false,
+   "p": "C1: mass x v_ref x form_k (1.0), the ring's power for every target (a blast, as Burst)",
+   "form_k": 1.0
   },
   "rune": {
    "body": "the rising matter or field (RuneTrap)",
    "query": "as RuneTrap",
-   "contact": "the law with the STEPPER's velocity (relative): a runner stepping in takes more; the rune's own push spec stays (data/runes.json, way_for)",
-   "sever": false
+   "contact": "the rune's push spec stays (runes.json dirs and tiers); the law gives the scatter at the stepper's contact. Scaling by the stepper's speed is a Guy question (section 12 Q8)",
+   "sever": false,
+   "p": "C1: the rune's own momentum, data/runes.json (rune.burst_J[size] x power x k): the law adds the scatter only, never a new push (EVERY RUNE IS DIFFERENT)"
   },
   "raise": {
    "body": "a pillar (rigid, rising) or a summon (body class)",
    "query": "Jolt contacts",
    "contact": "the law with the pillar's rising velocity as the struck/striking surface velocity",
-   "sever": false
+   "sever": false,
+   "p": "grammar as built: mass x spell.raise_speed_mps"
   },
   "imbue": {
    "body": "the hand, wand or item as a weapon of the class",
    "query": "Wrecksmith weapon contacts",
    "contact": "the weapon blow, then the class's scatter at the contact",
-   "sever": false
+   "sever": false,
+   "p": "the weapon swing's own momentum (Wrecksmith); the grammar adds no momentum, only the class"
   },
   "mark": {
    "body": "a dart (stick)",
    "query": "as bolt",
    "contact": "sticks: transfer 0 (Guy: the mark is not a hit); it is still stopped by cover and spells; its detonation is the detonating spell's contact",
-   "sever": false
+   "sever": false,
+   "p": "C1: mass x v_ref x form_k (0.25): only for cover and spells stopping it; transfer 0 on a wizard",
+   "form_k": 0.25
   },
   "tether": {
    "body": "a cord: a chain of segments on LAYER_SPELL",
    "query": "spell bodies test the segments; the cord's ends are physics joints",
    "contact": "a spell meeting the cord: the law with the cord as a cloth-like surface (cord.break_J cuts it); the cord's pull is Knockback's drive (as the TK grip), never its own impulse system",
-   "sever": false
+   "sever": false,
+   "p": "none: the cord is a joint; its pull is Knockback's drive; tether.cut_J cuts it"
   },
   "orbit": {
    "body": "each orbiting body is a spell body",
    "query": "as bolt",
    "contact": "intercepts are spell vs spell (section 5) with the matrix's intercept kind",
-   "sever": false
+   "sever": false,
+   "p": "C1: each body mass / copies x v_ref x form_k (0.5)",
+   "form_k": 0.5
   }
  },
  "spell_vs_spell": {
-  "test": "every pair of live spell bodies: swept segment closest approach < r1 + r2 (no physics query)",
+  "test": "M6: every pair of live bodies from different casts, after a sort-and-sweep broadphase along x: closest approach of their RELATIVE motion within the tick < r1 + r2 (no physics query)",
   "order": [
    "named reaction (interactions.json pairs / matrix kind named, subject = the larger momentum)",
    "field grip (a TK, gravity or levitation body takes matter it meets)",
@@ -1081,9 +1192,12 @@
    "Conduction": "the arc follows the metal body",
    "Floating Water": "the water body hangs (levitation) and blocks: a medium"
   },
-  "counter_k": "a school whose schools.json counter is the other school clashes with this x its momentum (the counter wins ties)",
+  "counter_k": "a school whose schools.json counter is the OTHER school (fire.counter = water: water beats fire) clashes with counter_k x its momentum; never for self-counters (alchemy, size) or the same school. Named reactions come first, so it applies only to pairs with no named reaction",
   "beam_struggle": "two beams meeting: the meeting point moves toward the weaker flux at struggle_mps x (F1 - F2) / (F1 + F2); both spray there; the 3 s cap ends it",
-  "held_orb": "a charged orb held at a wand tip (draw-then-aim) is a spell body too: a spell that meets it clashes with it at the caster's hand"
+  "held_orb": "M5: a held orb (draw-then-aim) is NOT a clash target and spells pass it by (it is anchored to the caster's hand: a spell that meets it meets the caster's hand). Whether orbs can be shot is a Guy question (section 12 Q5)",
+  "order_in_tick": "the earliest time of impact within the tick wins, a body contact before a clash at equal times",
+  "fronts_and_beams": "Burst and Nova fronts and beam streams are media for live bodies (media.beam_stream, media.blast_front); a named reaction between a front and a body still makes its product",
+  "owner": "a product belongs to the caster of the subject (the larger momentum): kill credit, caster grace (both casters, solid_matter caster_grace_s), deflect; it has a sever token only if both inputs still had theirs"
  },
  "net": {
   "authoritative": [
@@ -1101,15 +1215,17 @@
    "wrap and crawl drawing",
    "decals' exact shape"
   ],
-  "seed": "hash(cast_id, contact_index, class) -> the spray RNG; the same contact event gives the same spray on every machine",
-  "message": "NetMsg.CONTACT (proposed, a contract change for the net task): {cast, idx, t, class, kind, at, n, v_in, v_out, J, part, live: [...]} ~64 bytes, quantized per spell_physics.net_quantize",
-  "hitstop": "none in networked duels (CLAUDE.md, Guy 18 Dec); offline modes keep feel.hitstop_ms on the local clock only"
+  "seed": "M1: the plan is seeded, not the GPU: VfxSeed.rng(cast_id, \"contact\", contact_index) gives the count, and each particle's direction, speed and size, on the CPU; the Steam Deck draws a seeded prefix of the same list",
+  "message": "H11: no new message: HIT (HitEvent) gains optional contact fields {kind, n, J (vector), v_out, live: [{id, m, v}]}, quantized per spell_physics.net_quantize; still a contract change for the lead. Beams send at spell_physics.net_beam_hz; a Burst or Nova sends ONE message per cast with each target's share",
+  "hitstop": "none in networked duels (CLAUDE.md, Guy 18 Dec); offline modes keep feel.hitstop_ms on the local clock only",
+  "in_flight": "H11: live spell bodies ride in STATE (30 Hz, quantized) only while their motion is not ballistic (homing, a well, a medium, magnetic bend, a held stream); ballistic bodies are sent at spawn and at each contact and guests integrate them",
+  "time_base": "H11: guests draw remote spells and the remote foe on the same interpolated time; they run COSMETIC-only sweeps against the interpolated silhouettes so a drawn spell stops at his surface and waits for the host's contact (never drawn through him)"
  },
  "perf": {
   "bodies_max": "spell_physics.bodies_max",
   "shape_casts_per_step": "spell_physics.shape_casts_per_step",
   "rays_per_step": "spell_physics.rays_per_step",
-  "pairs": "spell vs spell: <= bodies_max^2 / 2 segment tests in GDScript, no physics queries",
+  "pairs": "M6: sort-and-sweep broadphase along x, same-cast pairs skipped; about 10-30 narrow tests in a duel (budget the narrow tests, not 276)",
   "cosmetic_max": "spell_physics.cosmetic_max [PC, Steam Deck]",
   "pools": {
    "bodies": 48,
@@ -1117,7 +1233,11 @@
    "emitters": 24,
    "decals": 64
   },
-  "guests": "guests run NO gameplay queries: they draw from contact events"
+  "guests": "guests run NO gameplay queries: they draw from contact events",
+  "near": "M4: the floor is an analytic plane; \"near\" is math against fighter AABBs (from the parts) and the Breakables list, never a query",
+  "apply_hit": "H5: one Fighter.apply_hit per (cast, wizard) per step at most and one per wizard per step overall (HitQueue); every action, secondary, echo, jump, ripple and delayed beat folds into that blow or is push-only",
+  "media": "M3: segment vs box per body per wall: <= 4 walls x 24 bodies",
+  "ward_poses": "H2: 20 poses per Ward (ring), 2 Wards"
  },
  "tests": {
   "mirror_deg": 10.0,
@@ -1134,6 +1254,29 @@
    40
   ],
   "deflect_aim_deg": 3.0,
-  "struggle_drift_pct": 15.0
+  "struggle_drift_pct": 15.0,
+  "conservation": "H8: in the struck thing's frame before the contact, m w - J = m_r w' + m J / M (M infinite: m w - J = m_r w'); w' is always derived from it, so a capped J recomputes w'",
+  "graze_exempt": [
+   "field (a grip at any angle: a turn)",
+   "light on shiny surfaces (Fresnel)"
+  ],
+  "ward_cost_note": "uncharged bolts of every school and size (C2); a great charged spell breaks a full Ward",
+  "through": "M2: live bodies (sweeps) and the CPU spray plan (no starting direction into the hull; ballistic first 0.1 s outside the part capsules); GPU particles are best effort",
+  "seed": "M1: the CPU plan is bit-identical for the same event; GPU positions are never compared",
+  "knock": "L4: asserts on Knockback.record P against the law's |J| x gain_hit x school_k, never on the body's motion",
+  "budget": "counts per step: queries, live bodies, narrow pair tests and apply_hit calls (H5)"
+ },
+ "classes_rules": {
+  "restitution": "e = class.restitution x lerp(surface.restitution, 1, class.e_own) (L1); light: 1 on shiny surfaces, e_matte on matte ones",
+  "friction": "sqrt(class.friction x surface.friction) (as Jolt combines friction)",
+  "absorb": "absorb_eff = class.absorb x lerp(1, spell_physics.graze_absorb, s), s = smoothstep(head_on_deg, graze_deg, alpha): at a graze most of a splash runs off instead of sticking (H10). Field: 1 at every angle. Light: its own rule",
+  "action": "C4: a class action (arc, ripple, echo, streams) takes its share of the INCOMING momentum before the contact; J is computed on the rest. When the action has no target the share folds back into the first blow",
+  "spray": "C4: count from the incoming momentum p_in = m |w|: n = round(spray.n x FxRecipes.count_mult x (p_in / spray_p_ref_Ns)^spray_p_exp); speed from |w_n| and the remainder (spray.speed_rule)",
+  "spray_speed": "C4: each particle leaves at max(|w_out| x speed_keep, spell_physics.crown_speed_k x |w_n|) x jitter (a crown sprays even when the remainder stops)"
+ },
+ "body_normals": {
+  "rule": "C5: for a wizard part, n = normalize(at - the nearest point on the part's axis segment), the point projected onto the stand-in; the box collider only finds the contact",
+  "stand_in": "capsule along the part's longest box axis, radius = mean of the two shorter half-extents; head and hands: a sphere of the mean half-extent",
+  "cost": "pure math on the part's cached transform and size: no query"
  }
 }
