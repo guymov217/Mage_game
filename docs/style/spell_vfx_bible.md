@@ -19,7 +19,7 @@ Contents:
 1. Principles that apply to every effect
 2. Schools: the six MVP schools, the value ladder, the other 21 schools
 3. Beats, sizes and charge
-4. Forms: Burst, Bolt, Beam, Wall, Rune (and summons, Nova, Imbue in one line each)
+4. Forms: Burst, Bolt, Beam, Wall, Rune (and summons, Nova, Imbue in one line each), Mark, Tether, Orbit
 5. Quality variants: Perfect cast, crumble, mixture, backfire, Echo, copies, homing
 6. Combat feel: hitstop, camera, hit flashes, bodies and wounds, Ward, deflect, beam struggle, round end, the foe's read, clutter, performance
 7. Interactions at a glance
@@ -511,6 +511,150 @@ like an iris.
 - **Imbue:** the glyph collapses into the target (wand, body, held object) and the school's idle plays on it, small,
   with a 1-voxel rim of the school colour.
 
+### 4.7 Mark (a sigil sealed on a foe or an object; no damage; the next spell on it detonates; DESIGN "שלוש צורות חדשות", סימן)
+
+The Mark is a *sign*, not a blow. Everything about its look says so: it flies flat like a stamp, it lands with a ring
+that closes *inward*, it never throws secondaries at the body when it lands, and it sits on the robe in the school's
+own glyph until a spell finds it. Its detonation is the only loud beat, and it must read as "two spells, one blow".
+
+| Beat | Frames | Size | What |
+| --- | --- | --- | --- |
+| Charge | 3.2 | orb 0.22 m | the orb, as every shot spell |
+| Release | N | ring as 4.1 | pinpoint and the school's release ring; the **sigil-dart** leaves the tip |
+| Travel | 12 m at x1.2 a bolt (`mark.speed`) = 28 frames | dart 0.16 / 0.20 / 0.26 m | the school's glyph itself, flat, its face toward where it flies (the foe sees the sign coming at him), lit toward the core, a thin 0.05 m trail (0.18 s), 35% of a bolt's travel secondaries. No body, no mass, no nose: a flying sign, never a missile |
+| Land | L..L+8 | sigil 0.15 / 0.22 / 0.33 m (DESIGN: the drawn size) | **the stamp**: the sigil slams flat on the cloth (x1.4 to x1 in 3 frames), a ring of S voxels *closes* from 0.42 m to 0.10 m onto it (sealed, not struck), a 4-frame flash at x2.4 its idle energy, 25% of the school's release secondaries, the seat tick. **No hitstop, no knock, no wound, no decal**: the mark is not a hit (Guy's decision) |
+| Idle | up to 8 s (+0.5 per loop) | sigil + beacon 1.0 m | the sigil rides the part it struck, pulsing on 8 steps at 1 Hz; over it the **beacon**, a thin column (0.10 m wide, M voxels) of the school's motes that keeps the school's motion law, so the mark reads at 12 m and over the body's shoulder (DESIGN, readability) |
+| Detonate | D..D+3 flare, D..D+45 | rings to 0.7 m x size | (the next spell hits within `spell.radius_m.mark` x size) the sigil flares white-hot for 3 frames; its own lines fly out as shards (3 m/s, 0.45 s) by the school's law; the school's hero burst and impact secondaries at 0.9; the school's extras (air's gust spirals, telekinesis's ripples, ice's spikes); **two rings**, the mark's school and the trigger's, 3 frames apart: the eye reads two spells; the hitstop takes the doubled energy (great class) |
+| Clear | C..C+30, then 0.6 s | | (the school's counter, the Ward held 0.6 s, the robe piece lost, or time) the sigil **unravels** in reverse stroke order, each line leaving by the school's law; the counter's touch puffs at the point (water hisses on a fire mark); the beacon sinks into the point in 12 frames |
+
+The trigger keeps its own impact point (DESIGN: the mark never moves a hit): its burst plays where it struck, and the
+mark's detonation plays at the sigil, which is within the radius. Echo, homing spells, ticks, debris and the tether's
+bite never detonate: they pass and the sigil keeps pulsing (no beat at all, so nobody misreads a fizzle).
+
+| School | Sigil (idle) | Beacon | Detonation (on top of the shared beats) | Clear (its counter) |
+| --- | --- | --- | --- | --- |
+| Fire | a smouldering M singed into the robe: orange lines, a dark char ring 0.62 x its size round it, embers flickering off its top edge | embers rising (g +0.9), a wisp of shaded smoke at the top | flare, then the robe there catches: fire's tail keeps licking up from the point (Fire.tick at the mark) | water: the lines peel upward as embers and a white hiss of steam where it was |
+| Water | a dark wet print: shaded blue lines (sheen), a bright crest on every top edge, a drip hanging and falling from its lowest cell | a fine jet: drops spurting up 0.65 m and falling back | a heavy splash: the extra water burst 2 frames after the flare, the limb soaked | heat: the lines fall as drops (g -9.8) |
+| Earth | a stud of packed grit: shaded blocks standing 2 voxels out of the cloth, a gold seam voxel every third | a plumb line of gold seam light, grit falling down it | the stud bursts into gravel: earth's impact chunks from the point | air or a blunt hit: the blocks drop off (g -12) |
+| Air | a whorl turning on the cloth: the spiral's lines at half density, turning in steps, the middle empty | a twin spiral of dashes winding up, mostly empty | gust spirals thrown off the point (never a closed ring) | earth or pressing to stone: the dashes blow sideways and thin out |
+| Ice | a rime triangle in two-tone facets cut by dark edge lines; a star glint walks its corners | a line of five hanging glints that flash in turn, cold vapour sinking | a frost shell grows over the joint one row at a time (10 frames), holds 1 s (the lock), then cracks off | fire: the facets melt down as slow drips |
+| Telekinesis | a lens: the only dark heart, gripping and puckering the cloth; the C in a violet rim with a near-white voxel every third, its ripple ring puckering out and back | three pebbles hanging in a slow turn round a faint violet thread | the hand closes: a ring pulled INTO the point in 8 frames, then the throw along the trigger's flight line (never a blast away from the mark: that is air) | Arcane or the Ward: the pebbles hang 0.3 s, then drop |
+
+The other 21 schools (one line each, from DESIGN "מה כל אסכולה עושה: סימן"; their sigil is their glyph in their 2.4
+shape and motion): lightning a crackling Z, the cloth's fibres standing up in S-voxel spikes, an arc to the nearest
+conductor on detonation; levitation a pale feather Ω, the cloth floating up a voxel, a column of rising pale motes, the
+body lifted straight up on detonation; metal a crust of filings in arcs that bend toward passing metal; psychic an open
+eye on the forehead or chest seen by both, double outlines; shadow an ink stain that dims the light round it, an ink puff
+on the head on detonation; necromancy a pale green grave star, threads to the wound; life a seed of green light, vines
+bursting to the nearest floor; blood a drop drawn in the caster's blood, every nearby wound reopening; arcane a thin
+perfect white ring, a clean white impact; time an amber hourglass ticking, a ghost replay of the hit 0.5 s later at 50%;
+gravity a dark dimple, the
+body slammed down with a pressed crater; space a tiny portal ring, the two wizards blinking places through paired frames;
+alchemy a gold sigil, the layer under it wiped to glass and shattering; size nested squares, the body pulsing one step
+smaller; illusion another school's sigil with a 1-voxel shimmer every 6 frames; sound a humming ((( whose arcs crack
+glass and ice; nature a seed that roots, thorns pinning the limb; light a bright + that makes the whole body glow and
+show through thin cover; animation puppet threads sewn in, the garment jerked one step toward the caster; beasts a
+three-claw scent mark, three spectral claw swipes; chaos a magenta-flickering sigil in the rolled school's colour.
+
+### 4.8 Tether (a cord of the school's matter pulling two things together; DESIGN "שלוש צורות חדשות", קשירה)
+
+The Tether is a *line under tension*. Its whole language is the cord's shape: slack it sags, taut it is straight, under
+strain it trembles and glows at its weakest point, and when it breaks it whips. Its matter flows toward the end that
+reels, so a still frame already says which way it pulls. The pull itself is physics (a spring constraint whose rest
+length reels in); the effect is drawn from the tension and slack the physics hands it every frame, never the other way.
+
+| Beat | Frames | Size | What |
+| --- | --- | --- | --- |
+| Charge | 3.2 | orb 0.22 m | the orb |
+| Release | N | ring as 4.1 | pinpoint and ring; the **head** leaves: the school's travel body at 0.16 / 0.20 / 0.26 m with three barbs swept back 32 deg (a hook, never a bolt's nose) |
+| Travel | 12 m at x0.8 a bolt = 41 frames | cord width per school | the cord pays out behind the head from the wand, slack (12% longer than the gap) and sagging |
+| Latch | L..L+6 | bite at 0.35 of a bolt's hero | the head bites (DESIGN: a small hit at 0.2 of the power: the school's burst small, a few voxels and a small knock through the damage path) and its barbs clamp from 32 to 8 deg in 6 frames. Until the second end is set the cord hangs slack from the wand; the shrinking ring on the crosshair is the HUD's |
+| Second | S..S+8 | | the second click: the cord's wand end lashes to the point in 8 frames on an arc 0.6 m high and bites at 0.2 |
+| Pull | while it reels | sag from slack, `sqrt(3/8 x gap x slack)` x the school's sag | the cord straightens as the slack goes; its matter flows toward the reeling end at 2.5 m/s; its core brightens with the tension (x1 to x1.6); its light rides the cord's middle and rises with the tension |
+| Strain | tension over 70% of break | jitter 0.05 m x strain | it trembles sideways at 15 Hz (stepped), gaps open in it (up to 35% of its cells at the middle), cells within 15% of the middle go toward the core colour, and every 6 frames it sheds the school's tail at its middle; the creak cue |
+| Snap | B..B+10, halves to B+50 | flash 0.08 m | a white pinpoint at the break; the school's release burst both ways off the break; the two halves whip back to their anchors in 10 frames (0.5 m lateral whip) and end by the school's law (below); a camera bump for anyone within 8 m |
+| End | 4 s (+0.5 per loop) | | at its time it goes slack where it is and dissolves from the middle outward in 0.5 s |
+
+| School | Cord | Head | Snap |
+| --- | --- | --- | --- |
+| Fire | a braided rope of flame: two strands of body and edge twisting along it, an accent core, tongues of 1-3 voxels licking up off its top, sag 0.6 | a fireball hook | the halves gutter out in 0.6 s, a puff of smoke at the break |
+| Water | a dark flowing rope (shaded, sheen) with a white crest along its top, bright bands running toward the reeling end; sag 1.0 | a water slug hook | a splash at the break, the halves fall as water (g -9.8) |
+| Earth | a chain of stone links (shaded blocks alternating their plane every link) pinned by gold seam voxels; the heaviest, sag 1.35 | a stone block hook | the links fall and lie on the floor (g -12), earth's chunks at the break |
+| Air | **no rope**: a draft line, twin dashed spirals streaming along it, mostly empty (the emptiest cord, the test checks it), never sags | a gust-spiral hook | two gust spirals off the break, the dashes thin out |
+| Ice | a frozen rope of two-tone faceted segments with dark edge lines and glints, frost patches at both anchors; sag 0.45; at its shortest it goes rigid for 1 s (straight, glints) | an ice shard hook | it shatters into crisp triangles along its length (three ice bursts, 2 frames apart) |
+| Telekinesis | the unseen hand's **rod**: dead straight (never sags), a thin violet line with a near-white voxel every third, lens beads (a ring round a dark heart) sliding along it toward the reeling end, a dark-hearted grip ring at each end | a lens hook | two ripple rings and a lens at the break; the rod simply lets go |
+
+Air and telekinesis never look alike here either (Guy's order): air has no cord, only moving dashes and no grips;
+telekinesis is a solid straight line with dark-hearted beads and grips.
+
+**Brace** (the reversed tether, a rod pushing the ends apart): the same cord held dead straight at its full length, its
+flow running *outward* from the middle to both ends, the grips flattened into plates. Not built in the lab yet.
+
+The other 21 schools (DESIGN "מה כל אסכולה עושה: קשירה"): lightning a live jagged arc redrawn every 2 frames, a spasm
+flash at the bite and at the snap; levitation a buoyant pale cord that bows *upward*; metal a magnetised iron chain with
+filings creeping along it; psychic a thin double-outlined thread; shadow a rope of smoke that dims the light along it;
+necromancy a spine of linked vertebrae; life a living vine that grows tighter, leaves along it; blood a dark red cord with
+a wet highlight; arcane a perfect white line, no sag, no element; time an amber cord with ghost copies of the tied end
+along its path; gravity a dark cord whose ends fall toward
+each other (it sags *toward the heavier end*); space a folded cord in two portal frames, the end blinking through;
+alchemy a cord that turns what it holds to lead (a grey wipe at both ends); size nested squares along it; illusion a
+cord that shimmers by a voxel every 6 frames; sound a humming string with three arcs when plucked; nature a root from
+the floor; light a beam, rigid at its shortest, dazzling along its length; animation a puppet string from above;
+beasts a rune serpent drawn as the cord itself, coiling shorter; chaos the rolled school's cord with the magenta flicker.
+
+### 4.9 Orbit (3-5 bodies circling the caster; DESIGN "שלוש צורות חדשות", מסלול)
+
+The Orbit is an *active defence around*, never a pane in front (the Ward is the pane, and it is not a school's colour).
+Its bodies are the school's charged orb at fist size, so the foe reads "five fire orbs" as "five interceptions": each
+body is spent once. The circle itself is never drawn after it forms; only the bodies and their short arc trails show it.
+
+| Beat | Frames | Size | What |
+| --- | --- | --- | --- |
+| Gather | N-8..N | | the glyph collapses into the tip and motes spiral in (not shot: no orb, no fuse) |
+| Release | N | | a pinpoint at the tip; the caster's push-back kick (6.2, as Burst and Nova) |
+| Form | N..N+22 (3 bodies) | ring 0.9 / 1.2 / 1.6 m at 1.2 m high; bodies 0.16 / 0.20 / 0.26 m x charge^0.25 | the bodies leave the tip one by one, 4 frames apart, each on an arc rising 0.45 m to its slot in 14 frames (growing from 40% to full); a faint dotted guide ring in the school's edge (energy 0.35) fades in and out over 36 frames, once |
+| Circle | 8 s (+0.5 per loop) | | 1 turn a second (earth x0.7), a gentle 0.04 m bob, a 0.16 s arc trail per body; one light at the circle's centre at 60% of the school's |
+| Intercept | 6 frames | the body's burst at 0.55 | the nearest body darts to where the missile will be in 6 frames and they meet on that frame: the body's hero burst, impact secondaries and extras; the missile's own impact plays there (stopped: within the body's share) or, for air, the missile is turned up and over the caster, its body carried on climbing for 0.6 s, never striking; the others close the gap in 12 frames |
+| Strike | 8 frames | a small bolt's impact at 0.5 | a body breaks off at whoever comes within 0.6 m of the ring (at most one each 0.5 s), easing in; it lands as a small bolt of the school: hero burst, hitstop by its energy, the hit through the damage path (voxels at the point, knock by power) |
+| Expire | 24 frames | | each body leaves by its school's law: fire gutters up to smoke, water falls, earth drops to the floor, air unwinds outward, ice melts down as glints, telekinesis lets its stones fall |
+
+| School | Body | Intercept | Strike |
+| --- | --- | --- | --- |
+| Fire | a fist-sized fireball (the charged orb: tongues licking up, embers) | bursts on the missile | darts in, the robe catches |
+| Water | a wobbling dripping globe with its crest | bursts to spray, the missile stopped and wet | a slap of water |
+| Earth | a 3x3 stone block stepping 90 deg, slow (x0.7) | the most solid stop: earth's chunks | a blunt blow that takes voxels |
+| Air | a small whirlwind: 3 open arms turning about its outward axis, never a ring | **deflects**: the missile climbs away over the caster | a gust that shoves |
+| Ice | a shard pointing the way it turns, its star glint on the nose | shatters into triangles | a stab |
+| Telekinesis | a lifted stone (real loose debris in play, 0.2-5 kg; effect stones in the lab) hung in a violet rim laid flat round it | the stone smashes into the missile | the stone thrown (blunt) |
+
+The other 21 schools (DESIGN "מה כל אסכולה עושה: מסלול"): lightning ball sparks with no body that strobe; levitation pale
+motes rising and settling as they turn; metal iron ingots snapping along a field line; psychic three open eyes circling;
+shadow ink wisps that dim the light; necromancy small skulls or bone shards; life seed motes with green tips; blood drops
+that harden into red shards when something comes; arcane rings of pure white force; time amber ticks with ghost copies
+every 4 frames; gravity dark marbles, small wells that pull dust in; space small portal
+frames; alchemy bright motes with a wipe line; size nested squares pulsing; illusion mirror shards showing three false
+casters; sound humming triple arcs; nature thorny seed pods; light motes of hard light; animation small objects nearby
+that wake and hop into the circle; beasts rune moths; chaos each body a different rolled school, each with the magenta
+flicker frame.
+
+### 4.10 The three new forms in combination, in the foe's read, and against clutter
+
+- **Combinations (DESIGN "צירופים: נושא ומטען בשלוש הצורות"; 7):** the subject school draws the form's body (the sigil,
+  the cord, the bodies); a payload school draws only its contact: the mark's detonation, the cord's bite and snap, the
+  orbit body's burst take the payload's secondaries at 40% and its interaction look where the matrix names one (a fire
+  sigil detonated by a water Lance is Steam at the point, never a fire burst plus a water burst).
+- **Polarity:** a reversed school flips its look as its effect flips (a reversed fire sigil is a cold blue-white char, a
+  reversed air orbit's whirls turn inward); the reversed Tether is the Brace (4.8).
+- **Copies:** 2-3 darts in a fan (one sigil per target); 2-3 cords from one release, only the main one bright enough
+  to hold a foe (copies at 60% energy); 4-5 orbit bodies.
+- **The foe's read from 12 m (6.9):** the sigil 0.22 m is 11 px, its beacon 1.0 m is 49 px tall and 5 px wide: the beacon carries the
+  read, the sigil the school. A cord is a line 3-5 px wide across the whole view. An orbit body 0.20 m is 10 px, and
+  five of them round a caster read as a crown of the school's orbs.
+- **Clutter (6.10):** the sigil and beacon are "tail" for the governor (they dim to 50% under clutter, never vanish);
+  the cord is "travel"; the orbit's bodies are "release" while forming and "travel" while circling; a mark's
+  detonation, a snap and an intercept are "impact". Lights: one per form at most (the dart / the head / the cord's
+  middle / the circle's centre), released when the form ends.
+
 ---
 
 ## 5. Quality variants (DESIGN "כשל הטלה", "Perfect cast")
@@ -695,6 +839,10 @@ At fov 62° on a 900-high screen that is **48.6 px per metre** (58 px/m at 1080p
 | Wall | 800 (fire / water / air) | 6 | 1 | 4% | earth and ice walls are Breakable meshes, 0 effect voxels |
 | Rune (waiting) | 40 | 1 | 0 | 0.2% | |
 | Steam cloud | 250 | 2 | 0 | 6% (alpha blend, shaded) | |
+| Mark (idle on a foe) | 60 | 2 | 0 | 0.3% | sigil + beacon; the dart in travel is a Bolt's |
+| Mark detonation | 700 (first 0.3 s) | 7 | 1 (0.25 s) | 3% peak | two rings, shards, the hero burst |
+| Tether (pulling) | 350 | 2 | 1 (the cord's middle) | 1.5% | the cord is rebuilt every frame from the physics (one MultiMesh) |
+| Orbit (5 bodies circling) | 400 | 7 | 1 | 1% | one MultiMesh per body + one arc ribbon each |
 
 - Low graphics: half the voxels, no distortion (an outline ring instead), one glow radius, decals 16, lights 4. The
   shapes stay the same; only the counts drop. No effect is allowed to turn into a flat blob at low.
@@ -742,6 +890,12 @@ the arena or the body, so it can last.
   `release_fx.gd`, `bolt_fx.gd`, `impact_fx.gd`, `beam_fx.gd`, `wall_fx.gd`, `rune_fx.gd`, `ward_fx.gd`,
   `hit_flash.gd`, `hitstop.gd`, `camera_kick.gd`, `decal_pool.gd`, `light_pool.gd` (the 6-light budget),
   `fx_director.gd` (priority, clutter dimming, budgets).
+- The three new forms (4.7-4.9): `mark_fx.gd`, `tether_fx.gd`, `orbit_fx.gd` (created lazily by `spell_fx.gd` for the
+  forms `mark`, `tether`, `orbit`), their numbers in `data/vfx_new_forms.json` (read by `nf_data.gd`; the gameplay
+  numbers mirror DESIGN "שלוש צורות חדשות" and say so), the lab `tests/vfx_new_forms.gd` (`VFX_SCENE=mark_matrix |
+  tether_matrix | orbit_matrix | nf_reel`, `ONLY=`), its suite `tests/data/test_vfx_new_forms.gd`.
+  The lab's tether pull is a spring constraint on real bodies (the dummy's torso, a RigidBody crate) with impulses;
+  the pillar is a Breakable column. The game's own pull belongs to the gameplay work; the effect only reads tension.
 - `art/shaders/vfx/` - `fx_emissive_voxel.gdshader` (energy-faded per C1, quantised flicker), `fx_matter_voxel.gdshader`
   (shaded, bevel), `fx_ribbon.gdshader` (trails and beams, stepped scroll), `fx_distort.gdshader` (air ring/tube and
   TK lens; bounded mesh), `fx_decal_*.gdshader` (scorch, wet, rime, cracks, dent).
@@ -779,6 +933,9 @@ the sound work (CC0 / own synthesis / ElevenLabs on the paid plan, per CLAUDE.md
 | Wall / Rune | world_column_crack/crash/groan, world_rubble (earth wall break) | wall rise (per school), rune carve, rune trigger |
 | Interactions | world_wood_burn_loop (burning) | steam puff, freeze, mud plops, magma, firestorm |
 | Hitstop / camera | none needed (the impact carries it) | |
+| Mark | cast_lock_1-3 for the stamp as a stand-in | mark stamp (a seal pressed: soft thud and a rising tone), mark idle hum (quiet, per school), mark detonate (the school's impact plus a bright double crack), mark clear (an unravelling tick-tick) |
+| Tether | the bite uses the school's impact | tether shoot (a cord paying out), latch (a clamp), reel loop (creak per school), strain (a rising creak), snap (a whip crack) |
+| Orbit | the release uses the school's release | orbit form (motes spiralling in), circle loop (a soft per-school hum), intercept (the school's impact, short), expire (per school) |
 
 ### 8.5 The critic's checklist for this bible (in addition to effects_bar.md)
 

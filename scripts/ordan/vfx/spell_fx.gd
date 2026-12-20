@@ -86,6 +86,8 @@ var _glyph_pts: Array = []          # [[world position, order along the stroke 0
 var _flatten := false               # the impact is on a Ward: the burst spreads along the pane (bible 4.1 "Ward")
 var hero_k := 1.0                   # the hero layers' size scale (this bolt's body over a medium bolt's)
 var fuse_color := Color.WHITE       # the fuse's colour (the school's edge: tests read it)
+var nf: RefCounted = null           # forms mark / tether / orbit: their own file (MarkFx, TetherFx, OrbitFx; bible 4.7-4.9)
+var hit_k := 1.0                    # form "hit": the bare impact's scale (a detonation, an orbit body's blow, a tether's bite)
 
 
 func setup(d: VfxDirector, id_: int, o: Dictionary) -> void:
@@ -135,6 +137,18 @@ func setup(d: VfxDirector, id_: int, o: Dictionary) -> void:
 	fire_f = form_frames + hold_frames
 	if form == "burst":
 		fire_f = int(VfxData.dict("vfx.form.burst.frames").gather)
+	match form:
+		# (bible 4.7-4.9: the Mark's sigil-dart flies at x1.2 a bolt, the Tether's head at x0.8; the Orbit is not shot, it
+		# gathers like a Burst; "hit" is a bare impact on frame 1, no orb, no flight)
+		"mark":
+			speed *= float(NfData.dict("nf.rule.mark").speed)
+		"tether":
+			speed *= float(NfData.dict("nf.rule.tether").head_speed)
+		"orbit":
+			fire_f = int(NfData.dict("nf.orbit.form").gather_frames)
+		"hit":
+			fire_f = 0
+			hit_k = float(o.get("k", 1.0))
 	var tf := int(ceil((to - from).length() / speed * FPS))
 	impact_f = fire_f + maxi(1, tf)
 	director.governor.admit(id, "threat" if threat else "release", 0, 0, director.frame, threat)
@@ -179,6 +193,8 @@ func finish_now() -> void:
 	for h in [_light, _contact_light]:
 		if h > 0 and is_instance_valid(director):
 			director.lights.release(h)
+	if nf != null:
+		nf.call("dispose")
 
 
 ## The governor needed this effect's room for a higher one: its particles go (those alive and those still to come); the
@@ -238,6 +254,15 @@ func _frame(k: int) -> void:
 		"rune":
 			_charge_frame(k)
 			_rune_frame(k)
+		"mark", "tether":
+			_charge_frame(k)
+			_nf_frame(k)
+		"orbit":
+			_nf_frame(k)
+		"hit":
+			if k == 1:
+				_impact(to, normal, hit_k)
+				end_f = k + int(VfxData.dict("vfx.form.bolt.frames").dissipate)
 		_:
 			_charge_frame(k)
 			_bolt_frame(k)
@@ -1070,6 +1095,37 @@ func _continuous(_dt: float, eye: Vector3) -> void:
 	_update_beam(eye)
 	_update_wall(eye)
 	_update_rune()
+	if nf != null:
+		nf.call("update", eye, _dt)
+
+
+# ------------------------------------------------------------------------------------------------ mark, tether, orbit
+
+## The three new forms live in their own files (bible 4.7-4.9): SpellFx hands them every 60-fps frame and every rendered
+## frame, as it does the Wall.
+func _nf_frame(k: int) -> void:
+	if nf == null:
+		match form:
+			"mark":
+				nf = MarkFx.new(self)
+			"tether":
+				nf = TetherFx.new(self)
+			"orbit":
+				nf = OrbitFx.new(self)
+	nf.call("frame", k)
+
+
+## Spawn emitters from raw recipe entries (a form's own data, the same keys as data/vfx.json's vfx.recipe.*).
+func spawn_raw(raws: Array, beat: String, anchor: Vector3, fwd: Vector3, m: float, follow: String, sc := "") -> void:
+	var sub := 0
+	for raw: Dictionary in raws:
+		_spawn_spec(FxRecipes.to_spec(raw, m, pal, sc if sc != "" else school, desat), beat, anchor, fwd, follow, 100 + sub)
+		sub += 1
+
+
+## A beat of a form's own file (tests and the lab read fx.beats).
+func mark_beat(name_: String) -> void:
+	_beat(name_)
 
 
 # ------------------------------------------------------------------------------------------------ parts
@@ -1156,6 +1212,9 @@ func _animate_one(p: Dictionary) -> bool:
 			s.scale = Vector3(1.0, floorf(g * 6.0) / 6.0 + 0.001, 1.0)
 			s.set_fade(clampf((life - age) / 0.5, 0.0, 1.0), dim)
 			return age < life
+		"call":
+			# (a part drawn by its form's own file: data.fn(age) -> false once spent)
+			return bool((d.fn as Callable).call(age))
 		"fade":
 			var u := clampf(age / life, 0.0, 1.0)
 			if p.node is FxRibbon:
