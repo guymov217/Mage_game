@@ -33,6 +33,20 @@ func _wiz(c: Courtyard, at := AT) -> Fighter:
 	return w.f
 
 
+## A fresh wizard on the lane: the last one is freed with the hat a hit knocked off him (it flies as its own body in the scene,
+## and a later shot would rightly strike it first).
+func _fresh(c: Courtyard, old: Fighter) -> Fighter:
+	if old != null and is_instance_valid(old):
+		if Combat.current != null:
+			Combat.current.fighters.erase(old)
+		old.get_parent().queue_free()
+	var root := get_tree().current_scene if get_tree().current_scene != null else get_tree().root
+	for h: Node in root.find_children("FlyingHat*", "RigidBody3D", true, false):
+		h.queue_free()
+	await _steps(4)
+	return await _wiz(c)
+
+
 static func schools() -> Array:
 	var raw: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/schools.json"))
 	var out := []
@@ -56,7 +70,7 @@ static func inside(f: Fighter, p: Vector3) -> bool:
 func test_every_school_strikes_him_and_never_passes_through() -> void:
 	var c := _court()
 	await _steps(4)
-	var f := await _wiz(c)
+	var f: Fighter = null
 	var sp := SolidPieces.current
 	var phys := SpellPhysics.current
 	var missed := []
@@ -70,6 +84,7 @@ func test_every_school_strikes_him_and_never_passes_through() -> void:
 		n += 1
 		phys.clear()
 		sp.clear()   # (a live remainder of the last shot flying back would meet this one in the air: spells clash)
+		f = await _fresh(c, f)   # (a fresh wizard each: the last one is staggered, his hat flying)
 		var rec0 := c.knock.record.size()
 		var from := Vector3(LANE_X, 1.3, FROM_Z)
 		var target := f.torso.global_position
@@ -99,7 +114,7 @@ func test_every_school_strikes_him_and_never_passes_through() -> void:
 			unpushed.append(school)
 		if school == "illusion":
 			t.check(pushes.is_empty(), "illusion pushes nothing (DESIGN 498) (%d pushes)" % pushes.size())
-		await _steps(60)   # (he settles; HitQueue drains)
+		await _steps(30)   # (HitQueue drains)
 	t.check(missed.is_empty(), "every school's Bolt met HIM (%s)" % [missed])
 	t.check(through.is_empty(), "no live spell body was ever inside his hull without meeting him (%s)" % [through])
 	t.check(beyond.is_empty(), "none went on past his far side within his silhouette (%s)" % [beyond])
@@ -116,11 +131,12 @@ func test_head_on_blow_is_the_laws() -> void:
 	var sp := SolidPieces.current
 	var n := 0
 	var heads := 0
+	var f: Fighter = null
 	for school: String in ["fire", "earth", "air", "lightning", "arcane", "sound", "water"]:
 		var cast := CAST0 + 100 + n
 		n += 1
 		sp.clear()   # (the last shot's live remainder, an arcane bead flying back, would meet this one in the air: spells clash)
-		var f := await _wiz(c)   # (a fresh wizard each, on the clear lane: the last one is staggered, his hat flying)
+		f = await _fresh(c, f)   # (a fresh wizard each, on the clear lane: the last one is staggered, his hat flying)
 		var b0 := sp.blows.size()
 		# (at the head's centre: he leans into his stance, the head is the first thing on the lane and its normal is a sphere's)
 		var aim := f.head.global_position
@@ -143,10 +159,6 @@ func test_head_on_blow_is_the_laws() -> void:
 			var way: Vector3 = mine[0].way
 			t.check(way.z > 0.5, "%s: it pushes him along its travel (way %s)" % [school, way])
 		heads += 1 if alpha < 30.0 else 0
-		if Combat.current != null:
-			Combat.current.fighters.erase(f)
-		f.get_parent().queue_free()
-		await _steps(4)
 	t.check(heads >= 4, "most met him head-on (%d)" % heads)
 	c.queue_free()
 

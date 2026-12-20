@@ -103,7 +103,7 @@
    "spray": {
     "n": 24,
     "cone_deg": 35,
-    "hard_widen_deg": 30,
+    "hard_widen_deg": 32,
     "speed_keep": 0.5,
     "gravity_k": 1.0,
     "life_s": 0.7,
