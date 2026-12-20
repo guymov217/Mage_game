@@ -87,6 +87,41 @@ func test_three_metres_along_the_move_or_back_and_the_pass_window() -> void:
 	await _done(c)
 
 
+## A stone Bolt's body shot at `f`'s trunk from `dist` m in front of him (no gravity: straight in), its cast `cast`.
+func _bolt_at(c: Courtyard, f: Fighter, cast: int, form := "bolt", dist := 1.2) -> SolidPieces.Piece:
+	var target := f.torso.global_position
+	var dir := Vector3(-sin(c.wizards[0].face_yaw), 0.0, -cos(c.wizards[0].face_yaw))
+	return c.solid.spawn({"mat": "stone_chunk", "school": "earth", "form": form, "cast": cast, "pos": target - dir * dist,
+		"vel": dir * 30.0, "size_m": 0.12, "mass_kg": 0.3, "thick_m": 0.12, "g": 0.0, "leading": "flat"})
+
+
+func test_a_bolt_passes_through_during_the_window_and_meets_him_after() -> void:
+	var c := _court()
+	await _steps(120)
+	var d := _gear(c)
+	var f: Fighter = c.wizards[0].f
+	var met := {}
+	c.solid.contacted.connect(func(p: SolidPieces.Piece, info: Dictionary) -> void:
+		if info.get("fighter") == f:
+			met[p.cast] = true)
+	# in the window: a Bolt's body and the chunk of a Burst, side by side
+	c.caster.dodge()
+	await _steps(2)
+	t.check(DuelDodge.passing(f), "he is inside the dash's pass window")
+	_bolt_at(c, f, 901, "bolt")
+	_bolt_at(c, f, 902, "burst")
+	await _steps(12)
+	t.check(not met.has(901), "a Bolt's body passes through him during the %.2f s (R3: SolidPieces asks Knockback.dodge_check)" % Tuning.f("defense.dodge_iframes_s"))
+	t.check(met.has(902), "a Burst's chunk still meets him mid-dash (aimed forms only: %s)" % [Tuning.arr("defense.dodge_pass_forms")])
+	# after the window: the same Bolt meets him
+	await _secs(1.0)
+	t.check(not DuelDodge.passing(f) and d.dashing() == false, "the dash is over")
+	_bolt_at(c, f, 903, "bolt")
+	await _steps(12)
+	t.check(met.has(903), "out of the window the Bolt meets him")
+	await _done(c)
+
+
 func test_a_burst_still_lands_on_a_dashing_wizard() -> void:
 	var c := _court()
 	await _steps(120)
