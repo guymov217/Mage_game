@@ -1,0 +1,60 @@
+@echo off
+setlocal DisableDelayedExpansion
+cd /d "%~dp0"
+set "GAME=%~dp0Mage_game"
+if not exist "%GAME%\project.godot" if exist "%~dp0..\..\project.godot" set "GAME=%~dp0..\.."
+set "ENGINE=%~dp0Godot.exe"
+if not exist "%ENGINE%" set "ENGINE=D:\godot\Godot_v4.7.2-stable_win64.exe"
+if not exist "%ENGINE%" (
+  echo Install Godot 4.7.2 or put Godot.exe beside this launcher.
+  pause
+  exit /b 1
+)
+if not exist "%GAME%\.godot\global_script_class_cache.cfg" (
+  echo Preparing the Ordan courtyard on this computer. Please wait...
+  "%ENGINE%" --headless --path "%GAME%" --import
+  if errorlevel 1 (
+    echo Import failed. Check available disk space and the Godot log.
+    pause
+    exit /b 1
+  )
+)
+echo.
+echo    O R D A N   /   Academy Courtyard
+echo.
+echo    H    Host one duel on your local network
+echo    J    Join another computer on your local network
+echo    B    Duel the Student bot
+echo    P    Practice spells at the wooden target
+echo    T    Host a test duel with 120 ms added round-trip delay
+echo    Q    Quit
+echo.
+choice /C HJBPTQ /N /M "Choose a mode   "
+if errorlevel 6 exit /b 0
+if errorlevel 5 goto Timed
+if errorlevel 4 goto Practice
+if errorlevel 3 goto Bot
+if errorlevel 2 goto Join
+if errorlevel 1 goto Host
+exit /b 1
+:Timed
+set "MODE=--duel-host 27642 --duel-lan --duel-120"
+goto Play
+:Host
+echo On the second computer choose J and enter this computer's LAN address.
+set "MODE=--duel-host 27642 --duel-lan"
+goto Play
+:Join
+set "ORDAN_DUEL_ADDRESS="
+set /p "ORDAN_DUEL_ADDRESS=Host LAN address   "
+if not defined ORDAN_DUEL_ADDRESS exit /b 1
+set "MODE=--duel-join"
+goto Play
+:Bot
+set "MODE=--duel-bot 2 %RANDOM%"
+goto Play
+:Practice
+set "MODE=--spell-practice"
+:Play
+set "ORDAN_DUEL_RESULTS=%~dp0Ordan_Results"
+start "" "%ENGINE%" --path "%GAME%" -- %MODE%

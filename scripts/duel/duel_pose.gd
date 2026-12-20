@@ -1,0 +1,307 @@
+extends RefCounted
+## Host poses at 20 Hz. The two courts must have the same round and fighter builds.
+## Round transitions and the local look direction belong to the connection.
+## The guest displays host results without running a second combat simulation.
+
+const STRIDE := 10 # xyz, quaternion xyzw, body flags, remaining cells, part health
+const WOUNDS := 64 # indices per wizard per packet, swept cyclically to survive loss
+const POINTS := 48
+var _offset := [0, 0]
+
+
+func freeze(m: DuelMatch) -> void:
+	m.set_physics_process(false)
+	var c := m.court
+	if not is_instance_valid(c):
+		return
+	for n: Node in [c, c.rules, c.hits, c.knock, c.matter, c.solid, c.physics, c.cloth, c.structure, Combat.current, m.bot]:
+		if is_instance_valid(n):
+			n.set_physics_process(false)
+	c.set_process_unhandled_input(false)
+	for node in c.find_children("*", "RigidBody3D", true, false):
+		var body := node as RigidBody3D
+		body.freeze = true
+		body.set_physics_process(false)
+	var spells := c.get_node_or_null("DuelSpells") as DuelSpells
+	for s in 2:
+		var w := m.wizard(s)
+		var ci: CasterInput = m.inputs[s]
+		var cs: Caster = m.casters[s]
+		for n: Node in [w, w.f, w.hat, w.conduct, ci, cs, DuelDodge.of(w), DuelWard.of(w)]:
+			if is_instance_valid(n):
+				n.set_physics_process(false)
+		# The connection forwards commands and previews the pen on the local
+		# crosshair. Ordinary input must never spend or execute a second cast.
+		ci.human = false
+		ci.set_process_input(false)
+		ci.set_process(false)
+		cs.set_process(false)
+		if spells != null and cs.cast.is_connected(spells.execute):
+			cs.cast.disconnect(spells.execute)
+	m.cams[1].current = true
+
+
+func capture(m: DuelMatch) -> Dictionary:
+	if not is_instance_valid(m.court) or m.wizard(0) == null or m.wizard(1) == null:
+		return {}
+	return {"round": m.round_i, "step": m.step_n, "clock": m.clock, "phase_t": m.phase_t,
+		"bowed": m.bowed.duplicate(), "score": m.score.duplicate(),
+		"fighters": [_fighter(m, 0), _fighter(m, 1)]}
+
+
+func _fighter(m: DuelMatch, s: int) -> Dictionary:
+	var w := m.wizard(s)
+	var f := w.f
+	var ci: CasterInput = m.inputs[s]
+	var cs: Caster = m.casters[s]
+	var wd := DuelWard.of(w)
+	var dash := DuelDodge.of(w)
+	var body := PackedFloat32Array()
+	body.resize(f.parts.size() * STRIDE)
+	var scars := PackedInt32Array()
+	var total := 0
+	for i in f.parts.size():
+		var p: VoxelPart = f.parts[i]
+		var j := i * STRIDE
+		if not is_instance_valid(p):
+			body[j + 7] = 8
+			continue
+		var pos := p.global_position
+		var q := p.global_basis.get_rotation_quaternion()
+		body[j] = pos.x
+		body[j + 1] = pos.y
+		body[j + 2] = pos.z
+		body[j + 3] = q.x
+		body[j + 4] = q.y
+		body[j + 5] = q.z
+		body[j + 6] = q.w
+		body[j + 7] = int(p.severed) | int(p.missing) << 1 | int(p.fractured) << 2 | int(not p.visible) << 3
+		body[j + 8] = p.alive_count
+		body[j + 9] = p.hp
+		if p.alive_count < p.alive.size():
+			var dead := p.dead_voxels()
+			var start := maxi(0, int(_offset[s]) - total)
+			for k in range(start, mini(dead.size(), start + WOUNDS - scars.size())):
+				scars.append((i << 24) | dead[k])
+			total += dead.size()
+	_offset[s] = 0 if int(_offset[s]) + scars.size() >= total else int(_offset[s]) + scars.size()
+	var data := {"body": body, "scars": scars, "state": f.state, "blood": f.blood, "ground": f.on_ground,
+		"lost": m.court.rules.voxels_lost(w), "yaw": ci.cam.yaw, "pitch": ci.cam.pitch, "face": f.yaw,
+		"wand": w.wand_side() if w.held_wand() != null else "", "drawing": ci.drawing,
+		"mana": cs.pool.mana, "focus": cs.pool.focus, "charged": cs.charge != null, "time": cs.clock,
+		"spent": cs.pool.last_cast_time,
+		"up": wd.up, "hp": wd.hp, "ward_strikes": wd.strikes.size(), "sealed": wd.sealed, "broken": maxf(0, wd.broken_until - wd.clock),
+		"dash": dash.charges, "refill": dash.refill.duplicate()}
+	# The remote player gets only their own quill estimate. Missing on the
+	# next frame means the drawing ended or no spell is currently legible.
+	if s == 1 and ci.drawing and not cs.preview.is_empty():
+		data.ink = Vector3(cs.preview.cost, cs.preview.debt, 1.0 if cs.preview.perfect else 0.0)
+	if dash.dashing():
+		data.dir = dash.dash_dir
+	if not wd.strikes.is_empty() and (wd.up or wd.clock < wd.broken_until):
+		var strike: Dictionary = wd.strikes.back()
+		data.impact = [strike.at, strike.school]
+	if is_instance_valid(w._wand):
+		data.rod = w._wand.global_transform
+		data.cells = w._wand.alive.duplicate()
+	if is_instance_valid(w.hat) and is_instance_valid(w.hat.body_):
+		data.hat = w.hat.body_.global_transform
+	if cs.charge != null:
+		var ch := cs.charge
+		var spec := ch.ev.spec
+		data.orb = [ch.t0, ch.hand, ch.school, ch.form, spec.payload, spec.size_class, spec.radius_m,
+			spec.speed_mps, spec.arc, spec.color, spec.charge, spec.polarity, spec.copies]
+	if ci.drawing and ci.stroke != null and is_instance_valid(ci.trace):
+		var tr := ci.trace
+		var samples := PackedVector2Array()
+		var count := mini(POINTS, tr.pts.size())
+		for k in count:
+			samples.append(tr.pts[roundi(float(k * (tr.pts.size() - 1)) / maxi(1, count - 1))])
+		data.line = [ci.strokes_begun, ci.lock_point, ci.stroke.screen_size, samples, tr.part_color(0),
+			tr.part_color(tr.part_count() - 1), ci.stroke.hand, ci.stroke.duration()]
+	return data
+
+
+func apply(m: DuelMatch, snap: Dictionary) -> void:
+	if not is_instance_valid(m.court) or int(snap.get("round", -1)) != m.round_i:
+		return
+	var fighters: Array = snap.get("fighters", [])
+	if fighters.size() != 2:
+		return
+	for s in 2:
+		var w := m.wizard(s)
+		if w == null or not fighters[s] is Dictionary or not fighters[s].get("body") is PackedFloat32Array:
+			return
+		if fighters[s].body.size() != w.f.parts.size() * STRIDE:
+			return
+	m.step_n = snap.step
+	m.clock = snap.clock
+	m.phase_t = snap.phase_t
+	m.bowed = snap.bowed.duplicate()
+	m.score = snap.score.duplicate()
+	for s in 2:
+		_restore(m, s, fighters[s])
+
+
+func _restore(m: DuelMatch, s: int, data: Dictionary) -> void:
+	var w := m.wizard(s)
+	var f := w.f
+	var ci: CasterInput = m.inputs[s]
+	var cs: Caster = m.casters[s]
+	var wd := DuelWard.of(w)
+	var dash := DuelDodge.of(w)
+	if s == 0:
+		ci.cam.yaw = data.yaw
+		ci.cam.pitch = data.pitch
+	w.face_yaw = data.yaw
+	f.yaw = data.face
+	f.state = data.state
+	f.blood = data.blood
+	f.on_ground = data.ground
+	var hurt := m.court.rules.voxels_lost(w) < int(data.lost)
+	_parts(f, data.body, data.scars)
+	if hurt and is_instance_valid(m.court.hud) and m.court.hud.slot == s:
+		m.court.hud._on_hit(f, {})
+	if is_instance_valid(w._wand):
+		w._wand.visible = data.has("rod")
+		if data.has("rod"):
+			w._wand.global_transform = data.rod
+			if data.cells.size() == w._wand.alive.size():
+				w._wand.alive = data.cells.duplicate()
+		f.weapons.R = w._wand if data.wand == "R" else null
+		f.weapons.L = w._wand if data.wand == "L" else null
+	if data.has("hat") and is_instance_valid(w.hat) and is_instance_valid(w.hat.mi):
+		w.hat.flown = true
+		f.head.draw_with.erase(w.hat.mi)
+		w.hat.mi.global_transform = data.hat
+	cs.clock = data.time
+	cs.pool.time = data.time
+	cs.pool.last_cast_time = data.spent
+	cs.pool.mana = data.mana
+	cs.pool.focus = data.focus
+	cs.pool.drawing = data.drawing
+	cs.pool.final_test = data.sealed
+	cs.preview = {}
+	if s == 1 and data.drawing and data.get("ink") is Vector3 and data.ink.is_finite():
+		# A hatched segment is drawn per few screen pixels. Always bound the
+		# visual length, even if a malformed estimate comes over the wire.
+		var cost := clampf(data.ink.x, 0.0, 2.0 * Tuning.f("mana.max"))
+		cs.preview = {"cost": cost, "debt": clampf(data.ink.y, 0.0, cost), "perfect": data.ink.z == 1.0}
+	w.set_mana_glow(cs.pool.mana / maxf(Tuning.f("mana.max"), 1e-6))
+	dash.clock = cs.clock
+	if dash.charges > data.dash and data.has("dir"):
+		dash._cue("dash")
+		DuelDodge.DashFx.dust(w, data.dir)
+	dash.charges = data.dash
+	dash.refill = data.refill.duplicate()
+	var dt := maxf(0.0, cs.clock - wd.clock)
+	wd.clock = cs.clock
+	if wd.up and wd.hp > data.hp and data.has("impact"):
+		if is_instance_valid(wd.fx):
+			var school := String(data.impact[1])
+			wd.fx.hit(data.impact[0], Caster.school_color(school) if school != "" else Color.WHITE, wd.hp - data.hp)
+		if data.hp <= 0.0:
+			wd._cue("ward_break")
+	wd.hp = data.hp
+	wd.sealed = data.sealed
+	wd.broken_until = wd.clock + float(data.broken)
+	if data.up and not wd.up:
+		wd._raise()
+	elif not data.up and wd.up:
+		wd._lower()
+	cs.pool.ward_up = wd.up
+	if is_instance_valid(wd.fx):
+		wd.fx.durability = wd.hp
+		wd._place_fx()
+		wd.fx.step(dt)
+	wd._restage(wd.up)
+	_trace(ci, data.get("line", []))
+	_charge(cs, data.get("orb", []))
+
+
+func _parts(f: Fighter, a: PackedFloat32Array, scars: PackedInt32Array) -> void:
+	var cuts := {}
+	for code in scars:
+		var i := code >> 24
+		if not cuts.has(i):
+			cuts[i] = []
+		cuts[i].append(code & 0xffffff)
+	for i in f.parts.size():
+		var p: VoxelPart = f.parts[i]
+		if not is_instance_valid(p):
+			continue
+		var j := i * STRIDE
+		var flags := int(a[j + 7])
+		p.visible = (flags & 8) == 0
+		var q := Quaternion(a[j + 3], a[j + 4], a[j + 5], a[j + 6])
+		if q.length_squared() < 0.001:
+			continue
+		p.global_transform = Transform3D(Basis(q.normalized()), Vector3(a[j], a[j + 1], a[j + 2]))
+		p.severed = (flags & 1) != 0
+		p.missing = (flags & 2) != 0
+		p.fractured = (flags & 4) != 0
+		p.hp = a[j + 9]
+		if cuts.has(i):
+			# A previous count may include wounds not yet painted. Restore the
+			# actual mesh count before remove_voxels updates the collision shape.
+			p.alive_count = p.alive.size() - p.dead_voxels().size()
+			p.remove_voxels(cuts[i], true, false)
+		# A large wound can take several packets to paint. The verdict and
+		# HUD use the exact count immediately, even after a lost packet.
+		p.alive_count = int(a[j + 8])
+
+
+func _trace(ci: CasterInput, line: Array) -> void:
+	if ci.drawing and (line.is_empty() or ci.strokes_begun != line[0]):
+		if is_instance_valid(ci.trace):
+			ci.trace.release()
+		ci.drawing = false
+		ci.trace = null
+		ci.stroke = null
+	if line.is_empty():
+		return
+	if not ci.drawing:
+		ci.drawing = true
+		ci.strokes_begun = line[0]
+		ci.lock_point = line[1]
+		ci.stroke = Stroke.new()
+		ci.stroke.screen_size = line[2]
+		ci.stroke.crosshair = ci.stroke.screen_size * 0.5
+		ci.stroke.hand = line[6]
+		ci.trace = WandTrace.start(ci.wizard, ci.lock_point, ci.stroke)
+		ci.last_trace = ci.trace
+	# This stroke is presentation only. Keep its arrays paired so a round
+	# transition can still use CasterInput.cancel("round") safely.
+	ci.stroke.points = line[3]
+	ci.stroke.times.resize(ci.stroke.size())
+	for i in ci.stroke.size():
+		ci.stroke.times[i] = float(line[7]) * i / maxi(1, ci.stroke.size() - 1)
+	ci.trace.pts = ci.stroke.points
+	ci.trace.set_part_gradient(0, line[4], line[5])
+
+
+func _charge(cs: Caster, orb: Array) -> void:
+	if cs.charge != null:
+		if not orb.is_empty() and is_equal_approx(cs.charge.t0, float(orb[0])):
+			return
+		cs._end_charge()
+	if orb.is_empty():
+		return
+	var ev := CastEvent.new()
+	var spec := SpellSpec.new()
+	ev.spec = spec
+	ev.hand = orb[1]
+	spec.subject = orb[2]
+	spec.form = orb[3]
+	spec.payload = orb[4]
+	spec.size_class = orb[5]
+	spec.radius_m = orb[6]
+	spec.speed_mps = orb[7]
+	spec.arc = orb[8]
+	spec.color = orb[9]
+	spec.charge = orb[10]
+	spec.polarity = orb[11]
+	spec.copies = orb[12]
+	cs._charge(ev)
+	cs.charge.t0 = orb[0]
+	ev.charged_at = orb[0]

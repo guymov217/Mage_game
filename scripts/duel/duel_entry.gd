@@ -4,10 +4,16 @@ extends RefCounted
 ## title's edits to main.gd merge cleanly (main.gd has ONE line for it):
 ##   -- --duel-bot [tier] [seed]   an offline best of three in the courtyard against the bot (tier 1..bot.levels, default
 ##                                 bot.default_tier: Student, the tier a new player meets first; seed default 1)
+##   -- --duel-host [port] [--duel-lan]   loopback by default, explicit LAN opt-in
+##   -- --duel-join [address] [port]      connect to the host
+##   -- --duel-steam-host                 friends room when the Steam extension is available
+##   -- --duel-steam-join NUMBER          room displayed by the Steam host
 ## Returns whether it started a duel (main.gd then builds nothing else).
 
 
 static func maybe_start(main: Node, args: PackedStringArray) -> bool:
+	if args.has("--duel-host") or args.has("--duel-join") or args.has("--duel-steam-host") or args.has("--duel-steam-join"):
+		return load("res://scripts/duel/duel_pair.gd").launch(main, args)
 	var i := args.find("--duel-bot")
 	if i < 0:
 		return false
@@ -17,6 +23,11 @@ static func maybe_start(main: Node, args: PackedStringArray) -> bool:
 		tier = clampi(int(args[i + 1]), 1, Tuning.i("bot.levels"))
 	if args.size() > i + 2 and String(args[i + 2]).is_valid_int():
 		seed_ = int(args[i + 2])
-	DuelMatch.start(main, {"mode": "bot", "bot_tier": tier, "seed": seed_, "foe": "bot",
+	var duel := DuelMatch.start(main, {"mode": "bot", "bot_tier": tier, "seed": seed_, "foe": "bot",
 		"headless": DisplayServer.get_name() == "headless"})
+	if not OS.get_environment("ORDAN_DUEL_RESULTS").is_empty():
+		const Report = preload("res://scripts/duel/duel_report.gd")
+		var report := Report.new()
+		duel.set_meta("playtest_report", report)
+		report.attach(duel, "bot", Report.session_id())
 	return true

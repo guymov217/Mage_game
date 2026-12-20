@@ -164,6 +164,8 @@ static func tier_name(tier: int) -> String:
 
 ## The foe's name the HUD shows at the bow (English; the HUD translates).
 func foe_name() -> String:
+	if networked:
+		return String(opts.get("peer_name", "Duelist"))
 	return tier_name(int(opts.get("bot_tier", Tuning.i("bot.default_tier"))))
 
 
@@ -195,7 +197,10 @@ func _next_round() -> void:
 	c.build_seed = rs if rs != 0 else 1
 	add_child(c)
 	c.build(headless())
-	c.spawn_duelists()
+	if opts.get("probe", false) and opts.get("clear_lane", false):
+		c.spawns[0].position = Vector3(6.0, 0.0, 4.5)
+		c.spawns[1].position = Vector3(6.0, 0.0, -7.5)
+	c.spawn_duelists(opts.get("room_looks", []))
 	c.rules.floor_y = (c.spawns[0] as Marker3D).position.y
 	c.play()
 	court = c
@@ -205,7 +210,7 @@ func _next_round() -> void:
 	c.rules.round_over.connect(_on_round_over)
 	replay = DuelReplay.attach(c, self)
 	if c.hud != null:
-		c.hud.bind_duel(self, 0)
+		c.hud.bind_duel(self, int(opts.get("local_slot", 0)))
 	clock = 0.0
 	phase_t = 0.0
 	step_n = 0

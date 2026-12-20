@@ -5,10 +5,15 @@ extends RefCounted
 const Kit := preload("res://tests/duel_c_kit.gd")
 
 
-static func play(parent: Node, a: int, b: int, sd: int, seconds: float, beginner := false) -> Dictionary:
+## With reverse, A plays slot 1. Keep match and seat seeds unchanged and
+## leave every result indexed by the actual slot (including winner_slot).
+static func play(parent: Node, a: int, b: int, sd: int, seconds: float, beginner := false, reverse := false) -> Dictionary:
+	var left_tier := b if reverse else a
+	var right_tier := a if reverse else b
+	var left_profile: Dictionary = Tuning.value("bot.beginner") if beginner and reverse else {}
 	var m := DuelMatch.start(parent, {"seed": sd, "round_s": seconds, "headless": true, "max_rounds": 1,
-		"bot_tier": b, "foe": "beginner" if beginner else "bot"})
-	var left := DuelBot.drive(m.court, m.casters[0], a, DuelMatch.round_seed(sd, 1))
+		"bot_tier": right_tier, "foe": "beginner" if beginner and not reverse else "bot"})
+	var left := DuelBot.drive(m.court, m.casters[0], left_tier, DuelMatch.round_seed(sd, 1), left_profile)
 	var right := m.bot
 	var hits := [0, 0]
 	for slot in 2:
@@ -23,7 +28,7 @@ static func play(parent: Node, a: int, b: int, sd: int, seconds: float, beginner
 	result["mana"] = [left.caster.pool.mana, right.caster.pool.mana]
 	result["wards"] = [DuelWard.of(left.wizard).hp, DuelWard.of(right.wizard).hp]
 	print("duel %d / %d seed %d t %.2f winner %d (%s) hits %s mana %s Wards %s lost %s" %
-		[a, b, sd, m.clock, int(result.get("winner_slot", -1)), result.get("cause", "unfinished"),
+		[left_tier, right_tier, sd, m.clock, int(result.get("winner_slot", -1)), result.get("cause", "unfinished"),
 			hits, result.mana, result.wards, result.get("voxels_lost", [])])
 	await Kit.close(parent, m)
 	return result

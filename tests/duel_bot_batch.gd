@@ -1,5 +1,5 @@
 extends Node
-## --headless --fixed-fps 120 -- --probe duel_bot_batch <tier> <first seed>
+## --headless --fixed-fps 120 -- --probe duel_bot_batch <tier> <first seed> [--reverse]
 ## Run one of five four-seed blocks per pairing. Tier 0 measures the default
 ## against the scripted beginner. A result line contains no scene references.
 const Duel := preload("res://tests/duel_bot_kit.gd")
@@ -10,7 +10,8 @@ const SAMPLES := 20
 func _ready() -> void:
 	var args := OS.get_cmdline_user_args()
 	var i := args.find("--probe") + 2
-	if args.size() != i + 2 or not args[i].is_valid_int() or not args[i + 1].is_valid_int():
+	var reverse := args.size() == i + 3 and args[i + 2] == "--reverse"
+	if (not reverse and args.size() != i + 2) or not args[i].is_valid_int() or not args[i + 1].is_valid_int():
 		_usage()
 		return
 	var tier := int(args[i])
@@ -23,11 +24,14 @@ func _ready() -> void:
 	var a := Tuning.i("bot.default_tier") if beginner else tier
 	var b := a if beginner else a - 1
 	var cap := Tuning.f("duel.round_s")
-	print("START ", JSON.stringify({"tier": a, "foe_tier": b, "beginner": beginner,
-		"start": first, "hz": Engine.physics_ticks_per_second, "seconds": cap}))
+	var header := {"tier": a, "foe_tier": b, "beginner": beginner,
+		"start": first, "hz": Engine.physics_ticks_per_second, "seconds": cap}
+	if reverse:
+		header["reverse"] = true
+	print("START ", JSON.stringify(header))
 	var failed := false
 	for sd in range(first, first + BLOCK):
-		var r := await Duel.play(self, a, b, sd, cap, beginner)
+		var r := await Duel.play(self, a, b, sd, cap, beginner, reverse)
 		r.erase("history")
 		r["seed"] = sd
 		print("RESULT ", JSON.stringify(r))
@@ -37,5 +41,5 @@ func _ready() -> void:
 
 
 func _usage() -> void:
-	printerr("duel_bot_batch expects a tier (0 or 2 to %d) and first seed (1, 5, 9, 13 or 17)" % Tuning.i("bot.levels"))
+	printerr("duel_bot_batch expects a tier (0 or 2 to %d) and first seed (1, 5, 9, 13 or 17), optionally --reverse" % Tuning.i("bot.levels"))
 	get_tree().quit(2)

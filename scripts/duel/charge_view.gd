@@ -66,7 +66,7 @@ func _overlay() -> RuneCrosshair:
 func _open_orb(holder: Node) -> void:
 	if DisplayServer.get_name() == "headless":
 		return
-	var player := caster.wizard.slot == 0
+	var player := caster.input != null and is_instance_valid(caster.input.cam) and caster.input.cam.current
 	orb = SpellPresenter.orb(SpellPresenter.director(holder), ch.ev.spec, caster.wizard.tip,
 		{"mana_frac": caster.pool.mana / maxf(Tuning.f("mana.max"), 1e-6),
 		"view": "caster" if player else "", "threat": not player})

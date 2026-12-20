@@ -1,0 +1,317 @@
+extends RefCounted
+## Ordered, reliable duel input. One instance per peer per round. On the host
+## gameplay always goes through slot 1's CasterInput, including drawing, tremor,
+## cancellation, bow, Ward, dodge, a charge's second click and beam button-up.
+## The wire contains no clock, spell, cost, world target or damage.
+
+enum { LOOK, DOWN, UP, CANCEL, DODGE, JUMP, SWAP, AIM, PEN }
+const REMOTE := 1
+const LIMIT := 48  # one batch, below NetMsg.MAX_STROKE_POINTS
+const RESERVE := 8     # leave room for a mouse-up even on a high-rate mouse
+const RATE := 60.0
+const BURST := 12.0
+const MAX_REL := 8192.0
+const MAX_DRAW := 2048
+
+# Guest presentation only. These hints cannot change how the host routes a press.
+var wand: int = Stroke.Hand.RIGHT
+var charged := false
+var playing := true
+var _keys := {}
+var _axis := Vector2.ZERO
+var _batch := PackedVector3Array()
+var _seq := 0
+var _pen := -1
+var _ink: Line2D
+var _scripted: Stroke
+var _cursor := 0
+var _start := 0
+
+# Host. Limits and sample times are measured on the host's physics clock.
+var _last := 0
+var _tick := 0
+var _credit := BURST
+var _down := {}
+var _dispatch := 0.0
+
+
+func _push(op: int, value := Vector2.ZERO) -> void:
+	if _batch.size() >= LIMIT:
+		return
+	if op == AIM and not _batch.is_empty() and int(_batch[-1].x) == AIM:
+		_batch[-1] = Vector3(op, value.x, value.y)
+		return
+	if _batch.size() >= LIMIT - RESERVE and op in [LOOK, AIM, PEN]:
+		var last := _batch.size() - 1
+		if _batch[last].x == float(op):
+			if op != AIM:
+				value = (value + Vector2(_batch[last].y, _batch[last].z)).limit_length(8.0 if op == PEN else MAX_REL)
+			_batch[last] = Vector3(op, value.x, value.y)
+		return
+	_batch.append(Vector3(op, value.x, value.y))
+
+
+func look(rel: Vector2) -> void:
+	_push(LOOK, rel.limit_length(MAX_REL))
+
+
+# As in Stroke.to_net(), measure the pen in screen heights so two window
+# sizes can play together. A clamped cursor sends the actual motion only.
+func _draw(delta: Vector2, height: float) -> void:
+	_push(PEN, (delta / maxf(1.0, height)).limit_length(8.0))
+
+
+func aim(yaw: float, pitch: float) -> void:
+	_push(AIM, Vector2(wrapf(yaw, -PI, PI), clampf(pitch, -PI / 2.0, PI / 2.0)))
+
+
+func move(axis: Vector2) -> void:
+	_axis = axis.limit_length(1.0)
+
+
+func press(hand: int) -> void:
+	_push(DOWN, Vector2(hand, 0))
+
+
+func unpress(hand: int) -> void:
+	_push(UP, Vector2(hand, 0))
+
+
+func dodge() -> void:
+	_push(DODGE)
+
+
+func jump() -> void:
+	_push(JUMP)
+
+
+func swap() -> void:
+	_push(SWAP)
+
+
+func cancel() -> void:
+	_push(CANCEL)
+
+
+func clear_input(ci: CasterInput) -> void:
+	# Mouse focus loss can swallow button-up and key-up events.
+	_keys.clear()
+	_axis = Vector2.ZERO
+	_scripted = null
+	_batch.clear()
+	cancel()
+	unpress(Stroke.Hand.LEFT)
+	unpress(Stroke.Hand.RIGHT)
+	_pen_up(ci)
+
+
+func _pen_up(ci: CasterInput) -> void:
+	_pen = -1
+	if is_instance_valid(_ink):
+		_ink.queue_free()
+		_ink = null
+	if not is_instance_valid(ci) or not is_instance_valid(ci.cam):
+		return
+	ci.cam.overlay.pen = null
+	ci.cam.overlay.dim = false
+
+
+## Caller owns mouse capture and invokes this in place of the guest controller.
+## A local crosshair and camera react immediately. Only the host actually casts.
+func input(ev: InputEvent, ci: CasterInput) -> bool:
+	if ev is InputEventMouseMotion:
+		if _pen >= 0:
+			var vs := ci.get_viewport().get_visible_rect().size
+			var at: Vector2 = ci.cam.overlay.pen if ci.cam.overlay.pen != null else vs * 0.5
+			var next := (at + (ev as InputEventMouseMotion).relative).clamp(Vector2.ZERO, vs)
+			ci.cam.overlay.pen = next
+			if is_instance_valid(_ink) and _ink.get_point_count() < MAX_DRAW:
+				# Once the authoritative coloured trace arrives, let it take
+				# the lead. A faint local tip still tracks this frame's motion.
+				_ink.modulate.a = 0.22 if ci.drawing else 1.0
+				_ink.add_point(next)
+			_draw(next - at, vs.y)
+		else:
+			ci.cam.turn(ev.relative)
+			aim(ci.cam.yaw, ci.cam.pitch)
+		return true
+	if ev is InputEventMouseButton:
+		if ev.button_index == MOUSE_BUTTON_MIDDLE:
+			if ev.pressed:
+				cancel()
+				_pen_up(ci)
+			return true
+		if ev.button_index not in [MOUSE_BUTTON_LEFT, MOUSE_BUTTON_RIGHT]:
+			return false
+		var hand := ci.hand_of_button(ev.button_index)
+		if ev.pressed:
+			press(hand)
+			if playing and hand == wand and not charged and not ci.charged() and not ci.ward_held() and _pen < 0:
+				_pen = hand
+				ci.cam.overlay.pen = ci.get_viewport().get_visible_rect().size * 0.5
+				ci.cam.overlay.dim = true
+				_ink = Line2D.new()
+				_ink.width = maxf(1.5, ci.get_viewport().get_visible_rect().size.y / 350.0)
+				_ink.default_color = VfxData.col("vfx.ref_chalk")
+				_ink.add_point(ci.cam.overlay.pen)
+				ci.cam.overlay.add_child(_ink)
+		else:
+			unpress(hand)
+			if hand == _pen:
+				_pen_up(ci)
+		return true
+	if ev is InputEventKey and not ev.echo:
+		var key: int = ev.physical_keycode if ev.physical_keycode != KEY_NONE else ev.keycode
+		if key in [KEY_W, KEY_A, KEY_S, KEY_D]:
+			_keys[key] = int(ev.pressed)
+			move(Vector2(_keys.get(KEY_D, 0) - _keys.get(KEY_A, 0), _keys.get(KEY_W, 0) - _keys.get(KEY_S, 0)))
+			return true
+		if ev.pressed:
+			match key:
+				KEY_SHIFT:
+					dodge()
+					_pen_up(ci)
+				KEY_SPACE:
+					jump()
+				KEY_J:
+					swap()
+				KEY_ESCAPE:
+					clear_input(ci)
+					return false  # session handles cursor capture
+				_:
+					return false
+			return true
+	return false
+
+
+## A probe can give the guest a real StrokeSynth path. It drives the exact same
+## sequence of button and mouse motions over time as the human. Never sent whole.
+func stroke(s: Stroke) -> bool:
+	if s == null or s.size() < 2 or _scripted != null:
+		return false
+	_scripted = s
+	_cursor = 1
+	_start = Engine.get_physics_frames()
+	press(s.hand)
+	return true
+
+
+func stroke_running() -> bool:
+	return _scripted != null
+
+
+func sample(round_i: int) -> Dictionary:
+	if _scripted != null:
+		var age := float(Engine.get_physics_frames() - _start) / Engine.physics_ticks_per_second
+		while _cursor < _scripted.size() and _scripted.times[_cursor] <= age:
+			_draw(_scripted.points[_cursor] - _scripted.points[_cursor - 1], _scripted.screen_height())
+			_cursor += 1
+		if _cursor == _scripted.size() and age >= _scripted.duration():
+			unpress(_scripted.hand)
+			_scripted = null
+	_seq += 1
+	var packet := {"round": round_i, "seq": _seq, "move": _axis, "ops": _batch}
+	_batch = PackedVector3Array()
+	return packet
+
+
+static func _valid(packet: Dictionary) -> bool:
+	if packet.size() != 4 or not packet.get("round") is int or not packet.get("seq") is int:
+		return false
+	if not packet.get("move") is Vector2 or not packet.get("ops") is PackedVector3Array:
+		return false
+	var axis: Vector2 = packet.move
+	if not axis.is_finite() or axis.length_squared() > 1.0001 or packet.ops.size() > LIMIT:
+		return false
+	var actions := 0
+	for e: Vector3 in packet.ops:
+		if not e.is_finite() or e.x < LOOK or e.x > PEN or e.x != floorf(e.x):
+			return false
+		if int(e.x) not in [LOOK, AIM, PEN]:
+			actions += 1
+			if actions > RESERVE:
+				return false
+		match int(e.x):
+			LOOK:
+				if absf(e.y) > MAX_REL or absf(e.z) > MAX_REL:
+					return false
+			PEN:
+				if Vector2(e.y, e.z).length_squared() > 64.001:
+					return false
+			DOWN, UP:
+				if e.y not in [0.0, 1.0] or e.z != 0.0:
+					return false
+			AIM:
+				if absf(e.y) > PI + 0.001 or absf(e.z) > PI / 2.0 + 0.001:
+					return false
+			_:
+				if e.y != 0.0 or e.z != 0.0:
+					return false
+	return true
+
+
+func apply(m: DuelMatch, packet: Dictionary) -> bool:
+	if not is_instance_valid(m) or not m.networked or m._building or m.decided or m.phase not in ["bow", "fight", "final_test"]:
+		return false
+	if not _valid(packet) or packet.round != m.round_i or packet.seq <= _last:
+		return false
+	var ci: CasterInput = m.inputs[REMOTE]
+	if not is_instance_valid(ci) or ci.human or ci.wizard.slot != REMOTE or m.bot != null:
+		return false
+	_credit = minf(BURST, _credit + maxf(0.0, m.step_n - _tick) * RATE / Engine.physics_ticks_per_second)
+	_tick = m.step_n
+	if _credit < 1.0:
+		return false
+	_credit -= 1.0
+	_last = packet.seq
+	ci.move_axis = (packet.move as Vector2).limit_length(1.0)
+	var count := 0
+	for op: Vector3 in packet.ops:
+		if int(op.x) in [LOOK, PEN]:
+			count += 1
+	var start := _dispatch
+	var index := 0
+	for e: Vector3 in packet.ops:
+		var value := Vector2(e.y, e.z)
+		match int(e.x):
+			AIM:
+				if not ci.drawing and not ci.held_from("turn"):
+					var delta := Vector2(wrapf(value.x - ci.cam.yaw, -PI, PI), value.y - ci.cam.pitch)
+					var k := deg_to_rad(Tuning.f("camera.sensitivity_deg_per_px"))
+					if k > 0.0:
+						ci.look(-delta / k)
+			LOOK, PEN:
+				index += 1
+				if e.x == PEN:
+					if not ci.drawing:
+						continue
+					value *= ci.stroke.screen_height()
+				if (ci.drawing and ci.stroke.size() >= MAX_DRAW) or (not ci.drawing and ci.held_from("turn")):
+					continue
+				ci.look(value)
+				if ci.drawing:
+					# Spread the host's batch just like CasterInput._spread_batch.
+					# A pause consumes packets with zero samples. No guest clock.
+					var i := ci.stroke.size() - 1
+					ci.stroke.times[i] = maxf(ci.stroke.times[i - 1], lerpf(start, ci.stroke_time(), float(index) / count))
+			DOWN:
+				var h := int(e.y)
+				if not _down.has(h):
+					_down[h] = true
+					ci.press(h)
+					if ci.drawing and ci.stroke.size() == 1:
+						start = 0.0
+			UP:
+				var h := int(e.y)
+				if _down.erase(h):
+					ci.unpress(h)
+			CANCEL:
+				ci.cancel("button")
+			DODGE:
+				ci.dodge()
+			JUMP:
+				ci.jump()
+			SWAP:
+				ci.swap_hand()
+	_dispatch = ci.stroke_time()
+	return true

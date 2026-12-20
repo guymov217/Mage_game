@@ -1,0 +1,366 @@
+extends RefCounted
+## Ordered, reliable world events for one seeded DuelMatch court. The round number
+## lives in the transport envelope. No Object, callable or scene path on the wire.
+## Slots in the initial Breakable array stay fixed even as entries disappear.
+## Spell walls have their own lifetimes. Only the host executes DuelSpells.
+
+const MAX_BATCH := 512
+const MAX_FX := 128
+const SHAPES := ["front", "cone", "corridor", "cloud", "pool", "roll", "ring", "burst", "fan",
+	"wave", "vortex", "star", "lift", "drip", "line", "plane", "orbit", "grip"]
+const SURFACES := ["body", "ward", "floor", "wood", "stone", "none", "water", "metal"]
+var _court: Courtyard
+var _host := false
+var _director: VfxDirector
+var _props: Array = []
+var _pending: Array = []
+var _live := {}
+var _last_id := 0
+var _generation := 0
+var _lethal := {}
+var _mixes := {}
+var _fields := {}
+var _next_field := 0
+
+
+# A replica has no SpellMix node, so a pool can never apply a second hit locally.
+class Field extends VoxelShape:
+	const Art := preload("res://scripts/ordan/vfx/mixed_fx.gd")
+	var data := {}
+	var age := 0.0
+	var kind := ""
+	var schools: PackedStringArray
+
+	func refresh(a: Array) -> void:
+		schools = a[2].split("+")
+		kind = a[3]
+		data = {"shape": a[4], "at": a[5], "to": a[6], "radius": a[7], "life": a[9]}
+		age = a[8]
+		_process(0.0)
+
+	func _process(dt: float) -> void:
+		age += dt
+		if age >= float(data.life):
+			queue_free()
+		else:
+			Art.draw(self, data, age, kind, schools[0], schools[1])
+
+
+func bind(m: DuelMatch, is_host: bool) -> void:
+	# A resumed connection keeps the original prop indices and running effects.
+	if is_instance_valid(_court) and _court == m.court and is_host == _host:
+		return
+	_generation += 1
+	_host = is_host
+	_court = m.court
+	_director = SpellPresenter.director(_court)
+	_pending = []
+	_live.clear()
+	_props.clear()
+	_last_id = 0
+	_lethal.clear()
+	_mixes.clear()
+	_fields.clear()
+	_next_field = 0
+	for b: Breakable in Breakable.all:
+		if not _court.is_ancestor_of(b):
+			continue
+		var i := _props.size()
+		_props.append(b)
+		if is_host:
+			b.hit.connect(_hit.bind(i, _generation))
+			# Stacked drums and whole falling blocks leave without emitting broke.
+			b.tree_exiting.connect(_gone.bind(i, _generation))
+	if is_host:
+		for slot in 2:
+			var caster: Caster = m.casters[slot]
+			# Connected after DuelSpells.execute, so this sees the actual copies,
+			# placements and backfires, never an uncommitted orb or preview.
+			caster.cast.connect(_cast.bind(slot, _generation))
+	else:
+		_court.structure.set_physics_process(false)
+		_court.child_entered_tree.connect(_cosmetic_rubble)
+
+
+func _cosmetic_rubble(child: Node) -> void:
+	# Debris can settle against the scenery. It may not strike either wizard.
+	if child is Breakable.Piece or child is FallingBlock or child is FallingShaft:
+		var body := child as RigidBody3D
+		body.collision_layer = 0
+		body.collision_mask = VoxelPart.LAYER_WORLD
+
+
+func _hit(b: Breakable, at: Vector3, J: float, dir: Vector3, index: int, gen: int) -> void:
+	if _host and gen == _generation:
+		if b.hp <= 0.0:
+			_lethal[index] = true
+		_pending.append(["hit", index, at, J, dir, maxf(b.hp, 0.0)])
+
+
+func _gone(index: int, gen: int) -> void:
+	if not _host or gen != _generation or not is_instance_valid(_court) or _court.is_queued_for_deletion():
+		return
+	if _lethal.has(index) or not is_instance_valid(_court.structure):
+		return
+	var b: Breakable = _props[index]
+	var falling := b.node >= 0 and _court.structure.state[b.node] == Structure.FALLING
+	_pending.append(["gone", index, falling])
+
+
+func _cast(ev: CastEvent, slot: int, gen: int) -> void:
+	if not _host or gen != _generation or not is_instance_valid(_director):
+		return
+	for fx: SpellFx in _director.effects:
+		if not is_instance_valid(fx) or fx.id <= _last_id or not fx.has_meta("spell_form"):
+			continue
+		if fx.form not in SpellPresenter.FORMS_FX or not fx.has_meta("caster_fighter") or fx.get_meta("caster_fighter") != ev.caster.f:
+			continue
+		_last_id = fx.id
+		if fx.has_meta("mixed_cast"):
+			var mix: Node = fx.get_meta("mixed_cast")
+			_mixes[mix.get_instance_id()] = mix
+		_pending.append(["cast", fx.id, slot, fx.form, fx.school, fx.school2, fx.from, fx.to,
+			fx.size, fx.charge, fx.J, ev.spec.duration_s, fx.variant])
+		_live[fx.id] = {"fx": fx, "reported": false, "sample": -1}
+
+
+func drain() -> Array:
+	if not _host or not is_instance_valid(_court):
+		return []
+	for id: int in _live.keys():
+		var state: Dictionary = _live[id]
+		if not is_instance_valid(state.fx) or state.fx.done:
+			_pending.append(["end", id])
+			_live.erase(id)
+			continue
+		var fx: SpellFx = state.fx
+		if state.reported:
+			continue
+		match fx.form:
+			"bolt":
+				if fx.solid_hit.has("at") and fx.solid_hit.has("normal"):
+					_pending.append(["impact", id, fx.solid_hit.at, fx.solid_hit.normal, fx.surface])
+					state.reported = true
+				elif fx.struck_at.is_finite():
+					_pending.append(["impact", id, fx.struck_at, -fx.aim, fx.surface])
+					state.reported = true
+			"wall":
+				if fx.wall != null and fx.wall.break_f >= 0:
+					_pending.append(["break", id])
+					state.reported = true
+			"rune":
+				if fx.rune != null and (fx.rune.trig_f > 0 or fx.rune.expired):
+					_pending.append(["rune", id, fx.rune.C, fx.rune.expired])
+					state.reported = true
+			"beam":
+				var beam := fx as BeamFx
+				if beam != null and beam.f >= beam.stop_f:
+					_pending.append(["stop", id])
+					state.reported = true
+				elif beam != null and beam.f >= int(state.sample) + 4 and beam.contact.has("point"):
+					state.sample = beam.f
+					_pending.append(["aim", id, beam.contact.point])
+	_fields_tick()
+	var out := _pending
+	_pending = []
+	return out
+
+
+# Active reactions may outlive the missile. Send their footprint at birth,
+# after motion (at most 20 Hz), and at removal, including early dispersal.
+func _fields_tick() -> void:
+	var seen := {}
+	for key: int in _mixes.keys():
+		if not is_instance_valid(_mixes[key]):
+			_mixes.erase(key)
+			continue
+		var mix: Variant = _mixes[key]
+		for v: Dictionary in mix.active:
+			if float(v["until"]) <= mix.age:
+				continue
+			var id := -1
+			for n: int in _fields:
+				if is_same(_fields[n].field, v):
+					id = n
+					break
+			if id < 0:
+				_next_field += 1
+				id = _next_field
+				_fields[id] = {"field": v, "sample": -1.0, "previous": []}
+			seen[id] = true
+			var state: Dictionary = _fields[id]
+			if mix.age - float(state.sample) < 0.05:
+				continue
+			state.sample = mix.age
+			var pose := [v.shape, v.at, v.to, v.radius, v["until"]]
+			if pose == state.previous:
+				continue
+			state.previous = pose
+			_pending.append(["field", id, mix.key, mix.kind, v.shape, v.at, v.to,
+				v.radius, mix.age - float(v.born), float(v["until"]) - float(v.born)])
+	for id: int in _fields.keys():
+		if not seen.has(id):
+			_pending.append(["clear", id])
+			_fields.erase(id)
+
+
+static func _vec(v: Variant) -> bool:
+	return v is Vector3 and v.is_finite() and v.length_squared() < 1.0e8
+
+
+static func _scalar(v: Variant, limit: float) -> bool:
+	return (v is float or v is int) and is_finite(v) and v >= 0.0 and v <= limit
+
+
+func _valid(a: Variant) -> bool:
+	if not a is Array or a.size() < 2 or not a[0] is String or not a[1] is int or a[1] < 0 or a[1] > 2147483647:
+		return false
+	match a[0]:
+		"hit":
+			return a.size() == 6 and a[1] < _props.size() and _vec(a[2]) and _scalar(a[3], 1.0e6) and _vec(a[4]) and _scalar(a[5], 1.0e7)
+		"gone":
+			return a.size() == 3 and a[1] < _props.size() and a[2] is bool
+		"cast":
+			if a.size() != 13 or not a[2] is int or a[2] not in [0, 1] or not a[3] is String or a[3] not in SpellPresenter.FORMS_FX:
+				return false
+			var schools := VfxData.arr("vfx.bolt_schools")
+			if not a[4] is String or a[4] not in schools or not a[5] is String or (a[5] != "" and a[5] not in schools):
+				return false
+			return _vec(a[6]) and _vec(a[7]) and a[8] is int and a[8] in [0,1,2] and _scalar(a[9], 100.0) and _scalar(a[10], 1.0e6) and _scalar(a[11], 180.0) and a[12] is String and a[12] in ["", "backfire", "crumble", "perfect", "mix:" + a[5]]
+		"impact":
+			return a.size() == 5 and _vec(a[2]) and _vec(a[3]) and a[4] is String and a[4] in SURFACES
+		"rune":
+			return a.size() == 4 and _vec(a[2]) and a[3] is bool
+		"aim":
+			return a.size() == 3 and _vec(a[2])
+		"field":
+			if a.size() != 10 or not a[2] is String or not a[3] is String or not a[4] is String or a[4] not in SHAPES:
+				return false
+			var rules: Dictionary = Tuning.value("combo.duel_profiles")
+			return rules.has(a[2]) and a[3] in [rules[a[2]].id, "inverse"] and _vec(a[5]) and _vec(a[6]) \
+				and _scalar(a[7], 128.0) and _scalar(a[8], 180.0) and _scalar(a[9], 180.0) and a[8] < a[9]
+		"break", "stop", "end", "clear":
+			return a.size() == 2
+	return false
+
+
+func apply(events: Array) -> bool:
+	if _host or not is_instance_valid(_court) or not is_instance_valid(_director) or events.size() > MAX_BATCH:
+		return false
+	for a in events:
+		if not _valid(a):
+			return false
+	for a: Array in events:
+		match a[0]:
+			"hit", "gone":
+				_prop(a)
+			"cast":
+				_play(a)
+			"field", "clear":
+				_field(a)
+			_:
+				_update(a)
+	return true
+
+
+func _field(a: Array) -> void:
+	var id: int = a[1]
+	if a[0] == "clear":
+		if is_instance_valid(_fields.get(id)):
+			_fields[id].queue_free()
+		_fields.erase(id)
+		return
+	if not is_instance_valid(_fields.get(id)) or _fields[id].is_queued_for_deletion():
+		if _fields.size() >= MAX_FX:
+			return
+		var node := Field.new()
+		node.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+		_court.add_child(node)
+		_fields[id] = node
+	_fields[id].refresh(a)
+
+
+func _prop(a: Array) -> void:
+	if not is_instance_valid(_props[a[1]]):
+		return
+	var b: Breakable = _props[a[1]]
+	if b.broken:
+		return
+	if a[0] == "gone":
+		if a[2] and b.masonry:
+			b.fall_whole(Structure.CAUSE_FELL)
+		else:
+			b.away()
+		return
+	var hp := float(a[5])
+	if hp == 0.0 and b.masonry:
+		# Structure is not ticking here. Do not leave a burst on its deferred queue.
+		b.broken = true
+		b.burst_now(a[2], a[4], a[3])
+	else:
+		b.told(a[2], a[3], a[4], hp == 0.0)
+	b.hp = hp
+
+
+func _play(a: Array) -> void:
+	var id: int = a[1]
+	if id <= _last_id or _live.size() >= MAX_FX:
+		return
+	_last_id = id
+	var w: Wizard = _court.wizards[a[2]]
+	var o := {"draw_only": true, "caster_fighter": w.f, "view": "caster" if a[2] == 1 else "",
+		"threat": a[2] == 0, "school": a[4], "school2": a[5], "from": a[6], "to": a[7],
+		"size": a[8], "charge": a[9], "J": a[10], "hold_s": a[11], "variant": a[12]}
+	match a[3]:
+		"wall":
+			o["meta"] = {"wall_hold_s": a[11], "wall_preview": false}
+		"rune":
+			o["meta"] = {"rune_wait_s": a[11], "rune_preview": false, "rune_auto": false}
+			o["surface"] = "stone"
+		"nova":
+			o["origin"] = Vector3(w.f.torso.global_position.x, 0, w.f.torso.global_position.z)
+		"beam":
+			o["tip"] = w.tip
+	var fx := SpellPresenter.play(_director, a[3], o)
+	if not is_instance_valid(fx):
+		return
+	_live[id] = fx
+	if fx is BeamFx:
+		var beam := fx as BeamFx
+		var target := {"point": a[7]}
+		beam.set_meta("remote_target", target)
+		beam.aim_fn = func(_time: float) -> Vector3: return target.point
+		beam.contact_fn = func(_from: Vector3, dir: Vector3, _range: float) -> Dictionary:
+			return {"point": target.point, "hit": true, "normal": -dir, "surface": "stone", "collider": null}
+
+
+func _update(a: Array) -> void:
+	var id: int = a[1]
+	if not is_instance_valid(_live.get(id)):
+		_live.erase(id)
+		return
+	var fx: SpellFx = _live[id]
+	match a[0]:
+		"impact":
+			if fx.form == "bolt":
+				fx.strike(a[2], a[3], a[4])
+		"break":
+			if fx.wall != null:
+				fx.wall.start_break(true, fx.wall.fwd)
+		"rune":
+			if fx.rune != null and not fx.rune.expired and fx.rune.trig_f < 0:
+				if a[3]:
+					fx.rune._expire()
+				else:
+					fx.rune.C = a[2]
+					fx.rune.trig_f = maxi(fx.f + 1, fx.rune.carved_f + 1)
+		"aim":
+			if fx is BeamFx:
+				fx.get_meta("remote_target").point = a[2]
+		"stop":
+			if fx is BeamFx:
+				var beam := fx as BeamFx
+				beam.stop_f = mini(beam.stop_f, beam.f + 1)
+		"end":
+			SpellPresenter.drop(fx)
+			_live.erase(id)

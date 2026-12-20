@@ -138,14 +138,18 @@ func build(headless_: bool) -> void:
 
 
 ## The two duellists on their spawns, in the two robes of the style guide.
-func spawn_duelists() -> void:
+func spawn_duelists(room_looks: Array = []) -> void:
 	var a: Marker3D = spawns[0]
 	var b: Marker3D = spawns[1]
 	# The player's wizard in the look he made (title_and_maker.md 7.1); a save without one keeps the default identity.
 	var mine: Variant = Save.get_value("look", null)
 	var look: Dictionary = LookData.migrate(mine) if mine is Dictionary else {}
+	var other := {}
+	if room_looks.size() == 2:
+		look = room_looks[0]
+		other = room_looks[1]
 	wizards.append(Wizard.spawn(self, a.position, b.position, Color.hex(Tuning.i("look.robe_a_hex") << 8 | 0xff), 0, "ice", "Wizard A", "adept", look))
-	wizards.append(Wizard.spawn(self, b.position, a.position, Color.hex(Tuning.i("look.robe_b_hex") << 8 | 0xff), 1, "fire", "Wizard B", "master"))
+	wizards.append(Wizard.spawn(self, b.position, a.position, Color.hex(Tuning.i("look.robe_b_hex") << 8 | 0xff), 1, "fire", "Wizard B", "master", other))
 	for w: Wizard in wizards:
 		rules.watch(w)
 	if ward != null:

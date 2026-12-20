@@ -46,6 +46,7 @@ var cues: Array = []               ## every sound cue asked: {cue, t}
 var fx: WardFx                     ## the pane's look (null headless or when fx_on is false)
 var fx_on := true                  ## draw the pane (off: headless, tests)
 var _fid := 0
+var bolt_grace_ticks := 0           ## Zero unless the host measures a remote defender's round trip.
 
 
 ## The Ward for `w` (its input's empty-hand button, its pool), under `w`'s parent. Connects the input's ward_button and
@@ -165,6 +166,33 @@ static func remove_hooks() -> void:
 ## What the HUD's Ward arc shows: {up, hp, max, broken_left_s, sealed}.
 func state() -> Dictionary:
 	return {"up": up, "hp": hp, "max": Tuning.f("defense.ward_durability"), "broken_left_s": maxf(0.0, broken_until - clock), "sealed": sealed}
+
+
+## Host receives RTT samples from its own transport. No timestamp from a
+## client enters this decision. Round down so a step cannot exceed the cap.
+func set_host_rtt_ms(rtt_ms: float) -> void:
+	var m := DuelMatch.current
+	if not is_instance_valid(m) or not m.networked or int(m.opts.get("local_slot", 0)) != 0 \
+			or m.wizard(1) != wizard or not is_instance_valid(m.court.solid):
+		return
+	var ms := clampf(rtt_ms * 0.5, 0.0, Tuning.f("defense.rewind_ms")) if is_finite(rtt_ms) else 0.0
+	bolt_grace_ticks = floori(ms * Engine.physics_ticks_per_second / 1000.0)
+	m.court.solid.ward_window = _bolt_window if bolt_grace_ticks > 0 else Callable()
+
+
+## Only a frontal first contact on the remote wizard can wait. The original
+## sweep already excluded dodges. The ordinary Ward law still decides at
+## resolution, including its facing, a broken pane and competing impacts.
+func _bolt_window(p: SolidPieces.Piece, part: VoxelPart) -> int:
+	if up or not is_instance_valid(wizard) or part.fighter != wizard.f or part.severed or part.missing:
+		return 0
+	var m := DuelMatch.current
+	if not is_instance_valid(m) or m.phase != "fight" or m.wizard(1) != wizard or p.caster != m.wizard(0).f:
+		return 0
+	if not can_raise() or not covers_dir(p.vel):
+		return 0
+	var left := minf(m.final_test_at_s(), m.round_s()) - m.clock
+	return mini(bolt_grace_ticks, maxi(0, floori(left * Engine.physics_ticks_per_second) - 1))
 
 
 ## The final test seals it (DuelMatch): lowered at once and never raised again this round.

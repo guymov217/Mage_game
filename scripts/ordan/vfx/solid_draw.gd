@@ -62,7 +62,7 @@ func redraw() -> void:
 			skip[(lodged[i] as SolidPieces.Piece).id] = true
 	drawn_lodged = mini(lodged.size(), keep_l)
 	for p: SolidPieces.Piece in src.pieces:
-		if p.state == SolidPieces.GONE or p.fade <= 0.0 or skip.has(p.id) or p.cubes.is_empty() or (p.state == SolidPieces.FLY and not p.draw_fly):
+		if p.state == SolidPieces.GONE or p.fade <= 0.0 or skip.has(p.id) or p.cubes.is_empty() or (p.in_flight() and not p.draw_fly):
 			continue
 		var x := src.world_xform(p, true)
 		var k := p.draw_s * (p.fade if p.fade < 1.0 else 1.0)

@@ -262,7 +262,11 @@ static func clean_kind(v) -> String:
 	return KIND_ARENA if (v is String and v == KIND_ARENA) else KIND_CAMPAIGN
 
 ## How many a room takes (the host and his guests): four for a campaign room, eight for an Arena room.
+var duel_room := false  # Opt-in only. The normal campaign and arena keep their existing channels.
+
 func room_cap() -> int:
+	if duel_room:
+		return 2
 	return CAMPAIGN_PLAYERS if room_kind == KIND_CAMPAIGN else MAX_PLAYERS
 
 ## ---------- Who is in the room ----------
@@ -751,9 +755,11 @@ func steam_report() -> Array:
 const DTLS_NAME := "wrecksmith-host"
 var dtls := true
 
-func host_enet(port := PORT, pw := "") -> Error:
+func host_enet(port := PORT, pw := "", loopback_only := false) -> Error:
 	_close_dying()
 	var p := ENetMultiplayerPeer.new()
+	if loopback_only:
+		p.set_bind_ip("127.0.0.1")
 	var err := p.create_server(port, room_cap() - 1)   # (the guests: the host is one of the room's four or eight)
 	if err != OK:
 		return err
@@ -851,6 +857,8 @@ func _notification(what: int) -> void:
 		say_goodbye()   # (the window is closed in a room: the others are told, as when it is left)
 
 func leave(keep_rejoin := false) -> void:
+	if not keep_rejoin:
+		duel_room = false
 	var said := false
 	if not keep_rejoin:
 		said = say_goodbye()
@@ -910,7 +918,11 @@ func _on_peer_connected(id: int) -> void:
 	if transport == "enet" and is_host() and multiplayer.multiplayer_peer is ENetMultiplayerPeer:
 		var pp: ENetPacketPeer = (multiplayer.multiplayer_peer as ENetMultiplayerPeer).get_peer(id)
 		if pp:
-			pp.set_timeout(0, 4000, 8000)
+			# Building a full court can block networking during first shader compilation.
+			if duel_room:
+				pp.set_timeout(0, 16000, 45000)
+			else:
+				pp.set_timeout(0, 4000, 8000)
 			_no_throttle(pp)
 			_peer_local[id] = is_this_computer(pp.get_remote_address())
 			_set_local(_peer_local.values().has(true))
@@ -1121,6 +1133,8 @@ func _on_connected() -> void:
 	if transport == "enet" and multiplayer.multiplayer_peer is ENetMultiplayerPeer:
 		var hp: ENetPacketPeer = (multiplayer.multiplayer_peer as ENetMultiplayerPeer).get_peer(1)
 		if hp:
+			if duel_room:
+				hp.set_timeout(0, 16000, 45000)
 			_no_throttle(hp)
 	connected.emit()
 	if reconnecting:
@@ -1528,6 +1542,16 @@ func _receive(type: String, data, from: int) -> void:
 	# Only the host may tell guests what happens; guests may only say hello and send input.
 	if not is_host() and from != 1:
 		return
+	if type == "duel_in" or type == "duel_out":
+		if not duel_room or not data is Dictionary:
+			return
+		if is_host():
+			if type != "duel_in" or not peers.has(from) or _flooding(from):
+				return
+		elif type != "duel_out" or from != 1:
+			return
+		message.emit(type, data, from)
+		return
 	if is_host() and from != 1 and (not FROM_GUESTS.has(type) or _flooding(from)):
 		return
 	# The host says what the room is for (a guest keeps the sandbox of an Arena room: Menu).
@@ -1656,6 +1680,8 @@ func _receive(type: String, data, from: int) -> void:
 			"bye":
 				if peers.has(from):
 					peers[from].bye = true
+					if duel_room:
+						message.emit("duel_leave", {}, from)
 				return
 			"chat":
 				if peers.has(from) and LobbyChat.allowed(_chat_last, from, Time.get_ticks_msec()):

@@ -1,0 +1,38 @@
+<!doctype html><html lang="he" dir="rtl"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+<title>Ordan · השוואת קרבות</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#101626;color:#e1e6f5;font:18px/1.55 Arial,sans-serif}main{width:min(1040px,96%);margin:4vh auto;padding:22px}h1{font-size:clamp(29px,4vw,45px);line-height:1.18;margin:14px 0}small,h2,strong{color:#f1cc8c}h2{margin:0 0 10px;font-size:21px}p{max-width:73ch;margin:8px 0}section{background:#192338;padding:20px 24px;margin:18px 0;border-radius:10px;border-inline-start:4px solid #8295b5;overflow-x:auto}
+button{border:0;background:#edc686;color:#14213b;font:700 18px Arial;cursor:pointer;padding:14px 27px;border-radius:7px;margin:14px 0}
+button:focus,button:hover{outline:2px solid white;outline-offset:4px}table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}td,th{text-align:right;border-bottom:1px solid #334059;padding:9px;white-space:nowrap}th{color:#a6b9d6;font-size:15px}bdi{display:inline-block}.ok{border-color:#70cfbf}.bad{border-color:#ff9584}.ok h2{color:#97e0ce}.bad h2{color:#ffb1a4}footer{font-size:15px;color:#b1c1df;margin-top:24px}</style>
+<main><small>ORDAN &nbsp; / &nbsp; שלב 4</small>
+<h1>השוואת תוצאות הדו־קרב</h1>
+<p>בחרו דוחות JSON מתוך התיקייה <bdi>Ordan_Results</bdi>. לכל קרב ברשת צרפו את הקבצים של המארח והאורח. אפשר לצרף גם דוחות ממשחקים מול הבוט. הקבצים נקראים מקומית בדפדפן.</p>
+<input id="files" type="file" accept=".json" multiple hidden><button id="choose">בחירת דוחות</button>
+<div id="summary" aria-live="polite"></div>
+<footer>התאמה מעידה ששני המחשבים דיווחו על אותו ניקוד, משך, מנצח, סיבת הכרעה ונזק בסוף כל סיבוב. בדקו בנפרד אם התנועה חלקה, אם רואים את הציור בזמן ואם מגן עוצר קליע משני הכיוונים.</footer></main>
+<script>
+const get = id => document.getElementById(id);
+get("choose").onclick=()=>get("files").click();
+const put=(parent,tag,text,cls="")=>{const n=document.createElement(tag);n.textContent=text;n.className=cls;parent.append(n);return n}
+const pair=a=>a.map(Number).join(" – ");
+function line(t,heading,values){const row=put(t,"tr","");for(const v of values){const c=put(row,heading?"th":"td","");const e=put(c,"bdi",v);e.dir="auto"}}
+function valid(d){return d && d.game==="Ordan" && d.version===1 && ["bot","host","guest"].includes(d.role) && /^\d+$/.test(d.session) && typeof d.finished==="boolean" && [d.score,d.ward_hits,d.trace_seen].every(q=>Array.isArray(q)&&q.length===2) && Array.isArray(d.rounds) && d.rounds.length<=3 && d.rounds.every(q=>q && Array.isArray(q.score)&&Array.isArray(q.lost)) && (!d.finished || [-1,0,1].includes(d.winner))}
+function signature(d){return JSON.stringify([d.winner,d.score,d.added_rtt_ms,d.rounds.map(r=>[r.round,r.winner,r.score,r.cause,r.lost,Math.round(r.duration_s*1000)])])}
+function show(records,invalid=0){
+ const main=get("summary");main.replaceChildren();const sessions=new Map(),bots=new Map();let partial=0;
+ for(const d of records){if(!valid(d)){invalid++;continue}if(!d.finished)partial++;
+  if(d.role==="bot"){if(d.finished)bots.set(d.session,d);continue}
+  if(!sessions.has(d.session))sessions.set(d.session,{});sessions.get(d.session)[d.role]=d}
+ put(main,"p",records.length+" דוחות שנקראו · "+partial+" דוחות חלקיים · "+invalid+" קבצים לא תקינים");
+ if(bots.size){const b=[...bots.values()];const s=put(main,"section","");put(s,"h2","משחקים מול הבוט");for(const tier of new Set(b.map(d=>d.bot_tier))){const row=b.filter(d=>d.bot_tier===tier), n=row.filter(d=>d.winner===1).length, w=row.filter(d=>d.winner===0).length;put(s,"p","דרגה "+tier+" · "+row.length+" קרבות מלאים · "+w+" ניצחונות לשחקן · "+n+" ניצחונות לבוט ("+(100*n/row.length).toFixed(1)+"%) · "+(row.length-n-w)+" תיקו")}}
+ for(const [id,{host:h,guest:g}] of sessions){const complete=h&&g&&h.finished&&g.finished;const ok=complete&&signature(h)===signature(g);
+ const s=put(main,"section","",!complete?"":ok?"ok":"bad");put(s,"h2",(!h?"חסר דוח המארח":!g?"חסר דוח האורח":!complete?"משחק חלקי":ok?"תוצאות הסיבובים תואמות":"נמצאה אי־התאמה")+" · "+id);
+ const t=put(s,"table","");line(t,true,["צד","ניקוד","השהיה שנוספה","חציון בפועל","חזרות","פגיעות במגן","שובלים שנצפו"]);
+ for(const d of [h,g])if(d)line(t,false,[d===h?"מארח":"אורח",pair(d.score),d.added_rtt_ms+" ms",d.median_rtt_ms?d.median_rtt_ms+" ms":"—",d.reconnects,pair(d.ward_hits),d.trace_seen.filter(Boolean).length+" / 2"]);
+ if(complete){const r=put(s,"table","");line(r,true,["סיבוב","ניקוד המארח","ניקוד האורח","אובדן ווקסלים במארח","אובדן ווקסלים באורח"]);for(let i=0;i<Math.max(h.rounds.length,g.rounds.length);i++){const a=h.rounds[i],b=g.rounds[i];line(r,false,[i+1,a?pair(a.score):"—",b?pair(b.score):"—",a?pair(a.lost):"—",b?pair(b.lost):"—"])}}
+ put(s,"p","בכל זוג מספרים הערך השמאלי שייך למארח והימני לאורח.");
+ if(h&&g&&pair(h.ward_hits)!==pair(g.ward_hits))put(s,"strong","מספר פגיעות המגן שונה בין הדוחות.");
+ }}
+get("files").onchange=async e=>{let rows=[],invalid=0;for(const f of e.target.files){try{if(f.size>200000)throw Error();rows.push(JSON.parse(await f.text()))}catch{invalid++}}show(rows,invalid);e.target.value=""};
+</script></html>

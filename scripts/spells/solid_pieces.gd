@@ -26,9 +26,9 @@ extends Node3D
 
 signal contacted(p: Piece, info: Dictionary)   # each contact: {kind, at, normal, body (bool), part, fighter, J, first, floor}
 
-enum {FLY, LODGED, LOOSE, REST, GONE}
+enum {FLY, LODGED, LOOSE, REST, GONE, WAIT_WARD}
 
-const STATE_NAMES := ["fly", "lodged", "loose", "rest", "gone"]
+const STATE_NAMES := ["fly", "lodged", "loose", "rest", "gone", "wait_ward"]
 
 static var current: SolidPieces = null
 
@@ -111,9 +111,11 @@ class Piece:
 		return SolidPieces.STATE_NAMES[state]
 
 	func in_flight() -> bool:   # (SpellFx reads this through an untyped piece: SolidLink)
-		return state == FLY
+		return state == FLY or state == WAIT_WARD
 
 
+var ward_window: Callable             # Optional host-only contact grace, in physics ticks.
+var _waiting := {}                    # piece id -> the original, as yet uncommitted body contact
 var blade_walls: Array[Node] = []     # the live curtains of this courtyard only
 var pieces: Array = []               # Piece, in spawn order
 var spent: Array = []                # the last pieces gone (sweep.spent_keep: tests and probes read what a cast did)
@@ -347,6 +349,8 @@ func step(dt: float) -> void:
 					continue
 				swept[p.cast] = n + 1
 				_fly(p, dt, space)
+			WAIT_WARD:
+				_recheck(p, dt)
 			LODGED:
 				_ride(p, dt)
 			REST:
@@ -684,7 +688,41 @@ func _voxel_overlap(p: Piece, within := -1.0) -> Dictionary:
 
 # ------------------------------------------------------------------------------------------------ contact
 
-func _contact(p: Piece, hit: Dictionary, dt: float) -> void:
+## Save the swept contact before it can take durability, wound a fighter,
+## emit the hit or trigger a mixed field. A waiting projectile has no second
+## sweep, clash or medium interaction. Its deadline never moves with RTT.
+func _recheck(p: Piece, dt: float) -> void:
+	var saved: Dictionary = _waiting[p.id]
+	var hit: Dictionary = saved.hit
+	var part: VoxelPart = hit.collider if is_instance_valid(hit.collider) else null
+	if part == null or part.severed or part.missing or not is_instance_valid(part.fighter) or not part.fighter.alive:
+		_waiting.erase(p.id)
+		p.state = GONE
+		return
+	if _tick < int(saved.deadline) and ward_window.is_valid() and int(ward_window.call(p, part)) > 0:
+		return
+	_waiting.erase(p.id)
+	# Keep the same point on the moving part. A later step must not move
+	# the impact to a different limb or grant a second dodge sweep.
+	var delta := part.to_global(saved.local_point) - (hit.point as Vector3)
+	hit.point += delta
+	p.pos += delta
+	p.prev = saved.prev + delta
+	p.state = FLY
+	_contact(p, hit, dt, true)
+
+
+func _contact(p: Piece, hit: Dictionary, dt: float, rechecked := false) -> void:
+	if not rechecked and ward_window.is_valid() and p.state == FLY and p.form == "bolt" \
+			and p.contacts == 0 and not p.ward_hit and hit.collider is VoxelPart:
+		var target := hit.collider as VoxelPart
+		var ticks := int(ward_window.call(p, target))
+		if ticks > 0:
+			_waiting[p.id] = {"deadline": _tick + ticks, "hit": hit, "prev": p.prev,
+				"local_point": target.to_local(hit.point)}
+			p.prev = p.pos
+			p.state = WAIT_WARD
+			return
 	_hit_now = hit
 	var col: Object = hit.collider
 	var n: Vector3 = (hit.normal as Vector3).normalized() if (hit.normal as Vector3).length() > 0.001 else -p.vel.normalized()
