@@ -1,0 +1,544 @@
+{
+ "_about": "The Academy Rector: the duel that ends the academy trials (DESIGN \"הבסטיארי הקסום\": \"במבחני האקדמיה הבוס האחרון הוא דו-קרב מול ראש האקדמיה, קוסם ולא יצור\", and \"ראש האקדמיה: דו-קרב הסיום\"). She is a wizard, not a creature: the wizard body, the wizard rules and a duel bot that casts by drawing strokes through the recognizer. This file is the encounter design only. Every number is {value, doc, impl}. Checked by tests/data/test_bestiary_late_bosses.gd.",
+ "id": "academy_head",
+ "kind": "wizard_duel",
+ "design_section": "ראש האקדמיה: דו-קרב הסיום",
+ "doc": "הבסטיארי הקסום: ראש האקדמיה",
+ "design_doc": "docs/bestiary/academy_head.md",
+ "names": {
+  "one": "Academy Rector",
+  "i18n": "a working name; added to i18n with its 16 translations in the change that builds the encounter (no player-readable text is added by this design)"
+ },
+ "chapter": {
+  "value": 8,
+  "doc": "מבחני האקדמיה: הצד ה-PvE (פרק 8: ובסוף דו-קרב מול ראש האקדמיה)",
+  "impl": false
+ },
+ "tests_the": "everything the trials taught: reading a foe's glyph, the counter glyph, chains, draw-then-aim, cover and the new schools, in a real duel under the PvP rules",
+ "look": {
+  "body": "the wizard body (Physique \"human\": FineBody / FineHead / FineSmooth at half-size voxels), slender and upright, an original older face with a strong nose and short grey hair under a tall hat; a loose robe to the shins with wide sleeves, a sash with the academy's knot, boots; never blocky, never a gladiator",
+  "silhouette_mark": "a tall hat with a broad, slightly bent brim and a long sash end that streams behind her: one read from 12 m that no student's wizard has",
+  "palette": {
+   "robe": "#34343e",
+   "trim": "#8a7a5a",
+   "collar": "#c0b8a8",
+   "hat": "#2a2830",
+   "sash": "#4a4250",
+   "boots": "#5a5048"
+  },
+  "palette_roles": {
+   "robe": "charcoal-indigo robe",
+   "trim": "old gold thread at hems and cuffs",
+   "collar": "a pale linen collar and cuffs (value contrast at her head and hands)",
+   "hat": "the tall hat",
+   "sash": "the sash with the academy's knot",
+   "boots": "worn leather boots"
+  },
+  "matter_keys": [
+   "robe",
+   "trim",
+   "collar",
+   "hat",
+   "sash",
+   "boots"
+  ],
+  "matter_chroma_max": {
+   "value": 35,
+   "doc": "הבסטיארי הקסום: ראש האקדמיה, דו-קרב הסיום (docs/bestiary/academy_head.md 1)",
+   "impl": true
+  },
+  "matter_de_min": {
+   "value": 6.0,
+   "doc": "הבסטיארי הקסום: ראש האקדמיה, דו-קרב הסיום (docs/bestiary/academy_head.md 1) (CIEDE2000: her clothes never read as a school colour or the Ward)",
+   "impl": true
+  },
+  "rule": "no accent of her own: like every wizard, the only saturated colour on her is her magic (the wand's light thread, glyphs and spells in school colours); she separates from the hall by value (the pale collar and cuffs against the dark robe)"
+ },
+ "body": {
+  "rule": "the standard wizard body with Wrecksmith's full inside (flesh, bones that crack and break, organs); every PvP body rule applies to her unchanged: voxel loss at every hit, clothes break first, knockback by spell power and blasts, two-stage severing of any part from any angle, the body cut in two; a severed head or a killing blow ends the round, as in PvP",
+  "mass_kg": {
+   "value": 59.3,
+   "doc": "docs/tech/knockback.md 1 (the measured wizard)",
+   "impl": false
+  },
+  "made_whole": "between rounds she and the player are made whole, as between PvP rounds"
+ },
+ "encounter": {
+  "where": "the academy's great hall, cleared for the exam: a 12 m duel lane between two rows of pillars (breakable masonry), banners, a gallery above (breakable wooden floor), the academy's ward as the bound",
+  "format": "a duel under the PvP rules, best of three rounds (duel.rounds_to_win 2), 90 s rounds (duel.round_s); between rounds she announces the next round's theme with a gesture (no speech): one raised finger, two, three",
+  "rounds_to_win": {
+   "value": 2,
+   "doc": "data/tuning.json duel.rounds_to_win",
+   "impl": false
+  },
+  "round_s": {
+   "value": 90,
+   "doc": "data/tuning.json duel.round_s",
+   "impl": false
+  },
+  "max_summons": {
+   "value": 2,
+   "doc": "data/tuning.json duel.max_summons",
+   "impl": false
+  },
+  "cap_per_wizard": {
+   "value": 6,
+   "doc": "data/tuning.json creature.cap_per_wizard",
+   "impl": false
+  },
+  "glyph_read_frac": {
+   "value": 0.15,
+   "doc": "CLAUDE.md (Guy, 18 Dec): the foe sees a drawn glyph at no less than 15% of his screen height at 12 m",
+   "impl": false
+  },
+  "hitstop": "offline: the trial keeps hitstop (Guy, 18 Dec: only networked duels drop it)",
+  "rounds": {
+   "foundations": {
+    "order": {
+     "value": 1,
+     "doc": "הבסטיארי הקסום: ראש האקדמיה, דו-קרב הסיום (docs/bestiary/academy_head.md 4)",
+     "impl": true
+    },
+    "theme": "the first chapters: fire, earth, water, air, ice, lightning, telekinesis and levitation; Bolt, Burst, Wall, Beam, Rune and Raise; single glyphs, no chains",
+    "she": "keeps 8-10 m, opens with a slow Bolt the player can read and counter, raises a Wall when the player charges an orb, and lets the player strike first",
+    "lesson": "read her glyph, counter it, punish her recovery"
+   },
+   "counters": {
+    "order": {
+     "value": 2,
+     "doc": "הבסטיארי הקסום: ראש האקדמיה, דו-קרב הסיום (docs/bestiary/academy_head.md 4)",
+     "impl": true
+    },
+    "theme": "the counter glyph and the middle chapters: everything above plus necromancy, life, psychic, shadow and Imbue; chains of two",
+    "she": "answers each readable spell of the player with its counter (a deflect) after a human reaction time, lays runes on the paths between pillars, imbues her wand with the counter of the player's most-used school",
+    "lesson": "vary your spells (the Mirror Double's lesson), feint, chain"
+   },
+   "everything": {
+    "order": {
+     "value": 3,
+     "doc": "הבסטיארי הקסום: ראש האקדמיה, דו-קרב הסיום (docs/bestiary/academy_head.md 4)",
+     "impl": true
+    },
+    "theme": "every school the trials taught (arcane, blood, time and the advanced schools of chapter 8 too), draw-then-aim with held orbs, summons",
+    "she": "holds charged orbs and fires on the player's openings, chains three glyphs, summons two glyph moths (the beasts school, within the caps) and later a foldling, uses the gallery and breaks pillars onto the lane, and cancels a glyph on purpose to bait a counter (a feint)",
+    "lesson": "all of it, under pressure"
+   }
+  }
+ },
+ "animations": {
+  "set": "the wizard's full set, unchanged: idle, walk and run with IK feet, turn, the conducting wand arm while drawing, hold and aim, release, the Ward, dodge step, hurt flinch by direction and strength, stagger, knockdown and get-up through the ragdoll and the knockback model, death; all physics as for any wizard",
+  "own": {
+   "intro_bow": {
+    "keys_s": {
+     "value": [
+      0.0,
+      1.0,
+      2.0,
+      3.0
+     ],
+     "doc": "הבסטיארי הקסום: ראש האקדמיה, דו-קרב הסיום (docs/bestiary/academy_head.md 3)",
+     "impl": true
+    },
+    "what": "she walks to her mark, plants her wand point-down, bows from the waist, then lifts the wand to her brow in the academy's salute and steps into her stance"
+   },
+   "round_theme": {
+    "keys_s": {
+     "value": [
+      0.0,
+      0.6,
+      1.2
+     ],
+     "doc": "הבסטיארי הקסום: ראש האקדמיה, דו-קרב הסיום (docs/bestiary/academy_head.md 3)",
+     "impl": true
+    },
+    "what": "between rounds she raises one, two or three fingers: the theme of the next round"
+   },
+   "round_won": {
+    "keys_s": {
+     "value": [
+      0.0,
+      0.8
+     ],
+     "doc": "הבסטיארי הקסום: ראש האקדמיה, דו-קרב הסיום (docs/bestiary/academy_head.md 3)",
+     "impl": true
+    },
+    "what": "she lowers her wand and inclines her head to the player"
+   },
+   "round_lost": {
+    "keys_s": {
+     "value": [
+      0.0,
+      1.0,
+      1.8
+     ],
+     "doc": "הבסטיארי הקסום: ראש האקדמיה, דו-קרב הסיום (docs/bestiary/academy_head.md 3)",
+     "impl": true
+    },
+    "what": "she rises from where the round left her, straightens her hat, and nods: well struck"
+   },
+   "yield": {
+    "keys_s": {
+     "value": [
+      0.0,
+      1.2,
+      2.5,
+      4.0
+     ],
+     "doc": "הבסטיארי הקסום: ראש האקדמיה, דו-קרב הסיום (docs/bestiary/academy_head.md 3)",
+     "impl": true
+    },
+    "what": "when the player wins the duel she lowers to one knee, lays her wand flat on her palms and offers the salute; the hall's banners lift and the academy's seal appears above the player"
+   },
+   "feint": {
+    "keys_s": {
+     "value": [
+      0.0,
+      0.5,
+      0.7
+     ],
+     "doc": "הבסטיארי הקסום: ראש האקדמיה, דו-קרב הסיום (docs/bestiary/academy_head.md 3)",
+     "impl": true
+    },
+    "what": "she begins a glyph with a full arm and cancels it with a flick (the cancel's grey fade), watching for the player's counter"
+   }
+  }
+ },
+ "moves": {
+  "rule": "she has no moves of her own beyond a wizard's: every spell is drawn by her bot as strokes through the recognizer (the bot rule), at a human drawing speed, shown to the player at the read size; its numbers (mana, power, push tier, voxel loss) are the spell system's, so her spells hit exactly as the player's do. Her tell is her drawing: no spell leaves her wand less than the tier's minimum drawing time after its first stroke",
+  "signature": {
+   "reading_bolt": {
+    "telegraph_s": {
+     "value": 0.8,
+     "doc": "הבסטיארי הקסום: ראש האקדמיה, דו-קרב הסיום (docs/bestiary/academy_head.md 4) (her shortest single glyph on trials and normal)",
+     "impl": true
+    },
+    "what": "a single-glyph Bolt, drawn in full view; on the first round she draws slowly so the player can read and counter it"
+   },
+   "counter_deflect": {
+    "telegraph_s": {
+     "value": 0.6,
+     "doc": "הבסטיארי הקסום: ראש האקדמיה, דו-קרב הסיום (docs/bestiary/academy_head.md 4) (the counter glyph drawn after her reaction time)",
+     "impl": true
+    },
+    "what": "she draws the counter of the player's spell after seeing it released (never before), deflecting it as DESIGN's counter rule says"
+   },
+   "rune_line": {
+    "telegraph_s": {
+     "value": 1.0,
+     "doc": "הבסטיארי הקסום: ראש האקדמיה, דו-קרב הסיום (docs/bestiary/academy_head.md 4)",
+     "impl": true
+    },
+    "what": "a Rune laid on a path between pillars; waiting runes are visible at every range (faint past 8 m)"
+   },
+   "held_orb": {
+    "telegraph_s": {
+     "value": 0.9,
+     "doc": "הבסטיארי הקסום: ראש האקדמיה, דו-קרב הסיום (docs/bestiary/academy_head.md 4)",
+     "impl": true
+    },
+    "what": "draw-then-aim: she draws, holds the charged orb at her wand tip (visible) and fires on an opening, before the 1.5 s auto-fire"
+   },
+   "chain": {
+    "telegraph_s": {
+     "value": 1.4,
+     "doc": "הבסטיארי הקסום: ראש האקדמיה, דו-קרב הסיום (docs/bestiary/academy_head.md 4) (two glyphs with a comma pause)",
+     "impl": true
+    },
+    "what": "a chain of two (round 2) or three (round 3) glyphs with comma pauses the player can see"
+   },
+   "summon": {
+    "telegraph_s": {
+     "value": 1.0,
+     "doc": "הבסטיארי הקסום: ראש האקדמיה, דו-קרב הסיום (docs/bestiary/academy_head.md 4)",
+     "impl": true
+    },
+    "what": "the beasts school: two glyph moths, then a foldling, within duel.max_summons and the 6-creature cap; they read only the player's strokes and vanish if she falls"
+   },
+   "structure_break": {
+    "telegraph_s": {
+     "value": 0.8,
+     "doc": "הבסטיארי הקסום: ראש האקדמיה, דו-קרב הסיום (docs/bestiary/academy_head.md 4)",
+     "impl": true
+    },
+    "what": "an earth or telekinesis spell at a pillar's cracked drum: the pillar falls across the lane (everything breaks)"
+   },
+   "feint": {
+    "telegraph_s": {
+     "value": 0.5,
+     "doc": "הבסטיארי הקסום: ראש האקדמיה, דו-קרב הסיום (docs/bestiary/academy_head.md 4)",
+     "impl": true
+    },
+    "what": "a deliberate cancel to bait a counter (round 3 and hard only)"
+   }
+  }
+ },
+ "ai": {
+  "states": {
+   "intro": {
+    "enter": "the duel starts",
+    "exit": "3.0 s"
+   },
+   "spacing": {
+    "enter": "nothing to answer",
+    "exit": "a plan is chosen (draw) or a threat is seen (defend)"
+   },
+   "draw": {
+    "enter": "a plan: the spell for the current round and range",
+    "exit": "the glyph is finished (hold or release) or she is interrupted (a hit cuts her stroke as it would the player's)"
+   },
+   "hold": {
+    "enter": "a charged orb is waiting",
+    "exit": "an opening (the player recovering, drawing, or out of cover), or the auto-fire"
+   },
+   "release": {
+    "enter": "hold done or a quick cast",
+    "exit": "the spell leaves"
+   },
+   "counter": {
+    "enter": "the player released a spell she can read and her reaction time has passed",
+    "exit": "the counter is drawn and released, or too late"
+   },
+   "ward": {
+    "enter": "a spell she cannot counter will hit and she has focus",
+    "exit": "the Ward is spent"
+   },
+   "dodge": {
+    "enter": "a spell will hit and the Ward is not worth it",
+    "exit": "the step"
+   },
+   "reposition": {
+    "enter": "the player has cover she cannot hit around, or she is under the gallery's edge",
+    "exit": "a new line"
+   },
+   "summon": {
+    "enter": "round 3, fewer than 2 summons, the player at range",
+    "exit": "the cast"
+   },
+   "between_rounds": {
+    "enter": "a round ends",
+    "exit": "the theme gesture"
+   },
+   "yield": {
+    "enter": "the player wins two rounds",
+    "exit": "-"
+   }
+  },
+  "target": "the player only (single player); summons read only the player's strokes",
+  "spacing": "round 1: 8-10 m; round 2: 6-9 m, closing behind runes; round 3: any range, closing when the player holds an orb behind cover",
+  "cover": "she uses pillars and her own Walls and Raises as cover, breaks the player's cover with earth and telekinesis, and drops pillars across the lane",
+  "fairness": "she sees what a human foe sees: the player's drawn glyph at the read size, his held orb, his position; she never reads the recognizer's answer before the release, and every reaction waits at least the tier's reaction time after the event it reacts to",
+  "difficulty": {
+   "trials": {
+    "draw_speed_k": {
+     "value": 0.85,
+     "doc": "הבסטיארי הקסום: ראש האקדמיה, דו-קרב הסיום (docs/bestiary/academy_head.md 6) (x the measured average human drawing speed)",
+     "impl": true
+    },
+    "accuracy": {
+     "value": 0.85,
+     "doc": "הבסטיארי הקסום: ראש האקדמיה, דו-קרב הסיום (docs/bestiary/academy_head.md 6) (target recognizer score)",
+     "impl": true
+    },
+    "reaction_s": {
+     "value": 0.45,
+     "doc": "הבסטיארי הקסום: ראש האקדמיה, דו-קרב הסיום (docs/bestiary/academy_head.md 6)",
+     "impl": true
+    },
+    "counter_chance": {
+     "value": 0.5,
+     "doc": "הבסטיארי הקסום: ראש האקדמיה, דו-קרב הסיום (docs/bestiary/academy_head.md 6)",
+     "impl": true
+    },
+    "min_draw_s": {
+     "value": 0.8,
+     "doc": "הבסטיארי הקסום: ראש האקדמיה, דו-קרב הסיום (docs/bestiary/academy_head.md 6)",
+     "impl": true
+    },
+    "feints": {
+     "value": false,
+     "doc": "הבסטיארי הקסום: ראש האקדמיה, דו-קרב הסיום (docs/bestiary/academy_head.md 6)",
+     "impl": true
+    }
+   },
+   "easy": {
+    "draw_speed_k": {
+     "value": 0.7,
+     "doc": "הבסטיארי הקסום: ראש האקדמיה, דו-קרב הסיום (docs/bestiary/academy_head.md 6)",
+     "impl": true
+    },
+    "accuracy": {
+     "value": 0.8,
+     "doc": "הבסטיארי הקסום: ראש האקדמיה, דו-קרב הסיום (docs/bestiary/academy_head.md 6)",
+     "impl": true
+    },
+    "reaction_s": {
+     "value": 0.6,
+     "doc": "הבסטיארי הקסום: ראש האקדמיה, דו-קרב הסיום (docs/bestiary/academy_head.md 6)",
+     "impl": true
+    },
+    "counter_chance": {
+     "value": 0.25,
+     "doc": "הבסטיארי הקסום: ראש האקדמיה, דו-קרב הסיום (docs/bestiary/academy_head.md 6)",
+     "impl": true
+    },
+    "min_draw_s": {
+     "value": 1.0,
+     "doc": "הבסטיארי הקסום: ראש האקדמיה, דו-קרב הסיום (docs/bestiary/academy_head.md 6)",
+     "impl": true
+    },
+    "feints": {
+     "value": false,
+     "doc": "הבסטיארי הקסום: ראש האקדמיה, דו-קרב הסיום (docs/bestiary/academy_head.md 6)",
+     "impl": true
+    }
+   },
+   "normal": {
+    "draw_speed_k": {
+     "value": 0.95,
+     "doc": "הבסטיארי הקסום: ראש האקדמיה, דו-קרב הסיום (docs/bestiary/academy_head.md 6)",
+     "impl": true
+    },
+    "accuracy": {
+     "value": 0.88,
+     "doc": "הבסטיארי הקסום: ראש האקדמיה, דו-קרב הסיום (docs/bestiary/academy_head.md 6)",
+     "impl": true
+    },
+    "reaction_s": {
+     "value": 0.38,
+     "doc": "הבסטיארי הקסום: ראש האקדמיה, דו-קרב הסיום (docs/bestiary/academy_head.md 6)",
+     "impl": true
+    },
+    "counter_chance": {
+     "value": 0.6,
+     "doc": "הבסטיארי הקסום: ראש האקדמיה, דו-קרב הסיום (docs/bestiary/academy_head.md 6)",
+     "impl": true
+    },
+    "min_draw_s": {
+     "value": 0.7,
+     "doc": "הבסטיארי הקסום: ראש האקדמיה, דו-קרב הסיום (docs/bestiary/academy_head.md 6)",
+     "impl": true
+    },
+    "feints": {
+     "value": true,
+     "doc": "הבסטיארי הקסום: ראש האקדמיה, דו-קרב הסיום (docs/bestiary/academy_head.md 6)",
+     "impl": true
+    }
+   },
+   "hard": {
+    "draw_speed_k": {
+     "value": 1.15,
+     "doc": "הבסטיארי הקסום: ראש האקדמיה, דו-קרב הסיום (docs/bestiary/academy_head.md 6)",
+     "impl": true
+    },
+    "accuracy": {
+     "value": 0.93,
+     "doc": "הבסטיארי הקסום: ראש האקדמיה, דו-קרב הסיום (docs/bestiary/academy_head.md 6)",
+     "impl": true
+    },
+    "reaction_s": {
+     "value": 0.28,
+     "doc": "הבסטיארי הקסום: ראש האקדמיה, דו-קרב הסיום (docs/bestiary/academy_head.md 6) (never under 0.25 s: a fast human)",
+     "impl": true
+    },
+    "counter_chance": {
+     "value": 0.8,
+     "doc": "הבסטיארי הקסום: ראש האקדמיה, דו-קרב הסיום (docs/bestiary/academy_head.md 6)",
+     "impl": true
+    },
+    "min_draw_s": {
+     "value": 0.55,
+     "doc": "הבסטיארי הקסום: ראש האקדמיה, דו-קרב הסיום (docs/bestiary/academy_head.md 6)",
+     "impl": true
+    },
+    "feints": {
+     "value": true,
+     "doc": "הבסטיארי הקסום: ראש האקדמיה, דו-קרב הסיום (docs/bestiary/academy_head.md 6)",
+     "impl": true
+    }
+   }
+  },
+  "reaction_floor_s": {
+   "value": 0.25,
+   "doc": "הבסטיארי הקסום: ראש האקדמיה, דו-קרב הסיום (docs/bestiary/academy_head.md 6) (no tier reacts faster than a fast human)",
+   "impl": true
+  },
+  "min_draw_floor_s": {
+   "value": 0.5,
+   "doc": "הבסטיארי הקסום: ראש האקדמיה, דו-קרב הסיום (docs/bestiary/academy_head.md 6) (no glyph of hers is finished in less)",
+   "impl": true
+  }
+ },
+ "reward": {
+  "trials": "the academy's seal (the trials are complete; the book's last page) and the Rector as a rematch in the hub's duel hall",
+  "core": "none: she is a wizard, not a creature (cores come from bosses)"
+ },
+ "appears": {
+  "trials": {
+   "text": "the end of chapter 8 and of the trials: after the Forgotten Lecturer, the great hall",
+   "order": {
+    "value": 3,
+    "doc": "הבסטיארי הקסום: ראש האקדמיה, דו-קרב הסיום (docs/bestiary/academy_head.md 7)",
+    "impl": true
+   }
+  },
+  "waves": {
+   "text": "not in the waves (creatures only); her bot profile is the template for wizard bots in duels against bots"
+  },
+  "deathmatch": {
+   "text": "not in deathmatch"
+  },
+  "summon": {
+   "text": "not summonable (a wizard)"
+  },
+  "hub": {
+   "text": "after the trials, a rematch at easy, normal or hard in the hub's duel hall (the academy is the menu)"
+  }
+ },
+ "sounds": {
+  "voice": "her breaths, efforts, pain and the quiet wordless mumble are built from real CC0 human recordings, as for every wizard: never AI, never text-to-speech; she never speaks words",
+  "spells": "her spells sound exactly as the player's (the same cues)",
+  "steps": "boots on the hall's stone",
+  "bell": "the academy bell once at the start of each round (CC0 bell, L1)",
+  "ward": "the academy ward's chime when a round ends",
+  "hall": "the hall's ambience: banners, a draught, the gallery's creak"
+ },
+ "tests": {
+  "suites": {
+   "test_head_draws (gate)": [
+    "every spell she casts comes from strokes through the recognizer (no SpellSpec built directly)",
+    "each glyph is presented at >= 15% of the player's screen height at 12 m"
+   ],
+   "test_head_fair (gate)": [
+    "she never reacts to a glyph before its release; every reaction waits >= reaction_s (>= 0.25 s on every tier)",
+    "no spell of hers leaves the wand < min_draw_s after its first stroke"
+   ],
+   "test_head_rounds (gate)": [
+    "best of three, 90 s rounds; round 1 uses only the first chapters' schools and no chains; round 3 summons within duel.max_summons and the 6-creature cap"
+   ],
+   "test_head_rules (gate)": [
+    "voxel loss, clothes, knockback and two-stage severing apply to her exactly as to the player (the PvP suites run with her as the foe)"
+   ],
+   "test_head_determinism (gate)": [
+    "the same seed and the same player input give the same duel, tick for tick"
+   ]
+  },
+  "shots": [
+   "the intro bow and salute in the great hall",
+   "her glyph mid-draw from the player's camera at 12 m (read size)",
+   "a counter deflect of the player's Bolt",
+   "a pillar dropped across the lane",
+   "her two glyph moths in round 3",
+   "the yield and the academy's seal"
+  ]
+ },
+ "forms": {
+  "bolt": "as against any wizard (the spell system's rules)",
+  "burst": "as against any wizard (the spell system's rules)",
+  "beam": "as against any wizard (the spell system's rules)",
+  "wall": "as against any wizard (the spell system's rules)",
+  "nova": "as against any wizard (the spell system's rules)",
+  "rune": "as against any wizard (the spell system's rules)",
+  "raise": "as against any wizard (the spell system's rules)",
+  "imbue": "as against any wizard (the spell system's rules)"
+ }
+}
