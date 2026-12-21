@@ -141,6 +141,9 @@ func tick(dt: float) -> void:
 		# release. Never layer a fresh lane over that opening or a windup.
 		for actor: Creature in _d.active:
 			var m := actor.memory
+			if m.has("vault") and (m.mode in ["surface","breach"] or m.move != ""):
+				left = 0.38
+				return
 			if m.has("atlas") and (m.move != "" or actor.age < m.floor_until or actor.age < m.echo_at):
 				left = 0.38
 				return

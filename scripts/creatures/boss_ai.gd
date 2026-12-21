@@ -4,6 +4,7 @@ extends RefCounted
 ## No timers outside the director's simulation. All temporary props belong to
 ## the creature and leave the tree with it, including a shattered screen.
 
+const Whale := preload("res://scripts/creatures/ink_whale_boss.gd")
 const Atlas := preload("res://scripts/creatures/atlas_boss.gd")
 const Green := preload("res://scripts/creatures/greenheart.gd")
 const Storm := preload("res://scripts/creatures/storm_boss.gd")
@@ -53,6 +54,9 @@ static func enter(a: Creature) -> void:
 			a.next_attack = minf(a.next_attack, 1.0)
 			d.note("Copy the glowing glyph before the lecturer finishes it.")
 		"ink_whale":
+			if d.yard.trial_room and d.yard.name == "InkVault":
+				Whale.enter(a)
+				return
 			# The static display includes an ink stain. The three interactive
 			# pools replace it here so it cannot follow a swimming whale.
 			_replace_still(a, "ink_pool")
@@ -128,6 +132,8 @@ static func _cleanup(a: Creature, _cause: String) -> void:
 		Storm.CloudArt.cleanup(a)
 	if a.memory.has("atlas"):
 		Atlas.cleanup(a)
+	if a.memory.has("vault"):
+		Whale.cleanup(a)
 	for pool in a.memory.get("pools", []):
 		if is_instance_valid(pool):
 			pool.collision_layer = 0
@@ -151,6 +157,9 @@ static func tick(a: Creature, dt: float) -> void:
 	var speed := float(a.cfg.speed)
 	if m.has("atlas"):
 		Atlas.tick(a,dt)
+		return
+	if m.has("vault"):
+		Whale.tick(a,dt)
 		return
 	# A burned book turns around and offers its leather covers.
 	if a.cid == "open_tome" and int(m.stage) > 0:
@@ -264,6 +273,9 @@ static func tick(a: Creature, dt: float) -> void:
 
 
 static func fire(a: Creature) -> void:
+	if a.memory.has("vault"):
+		Whale.fire(a)
+		return
 	if a.memory.has("atlas"):
 		Atlas.fire(a)
 		return
@@ -386,6 +398,8 @@ static func protects(a: Creature, school: String, _at: Vector3, payload: String)
 		"moth_mother":
 			return part == "lantern" and "water" not in elements
 		"ink_whale":
+			if a.memory.has("vault"):
+				return part == "whale" or (a.memory.pools.size() > 1 and not a.memory.exhausted)
 			return part == "whale" and (a.memory.mode != "breach" or a.memory.pools.size() > 1)
 	return false
 
@@ -405,6 +419,9 @@ static func hit(a: Creature, school: String, _form: String, _power: float, at: V
 	var elements := [school, payload]
 	if m.has("atlas"):
 		Atlas.hit(a,school,_form,_power,at,payload)
+		return
+	if m.has("vault"):
+		Whale.hit(a,school,payload,at)
 		return
 	if m.has("anchors"):
 		var before := int(m.heart_hits)
@@ -775,6 +792,13 @@ static func _spawn_pools(a: Creature) -> void:
 
 static func pool_hit(a: Creature, pool: Area3D, school: String, payload: String, at: Vector3) -> void:
 	var m := a.memory
+	if m.has("vault"):
+		var spec := SpellSpec.new()
+		spec.subject = school
+		spec.payload = payload
+		spec.form = "bolt"
+		Whale.seal(a,pool,spec,at)
+		return
 	if a.cid != "ink_whale" or not m.pools.has(pool) or m.pools.size() <= 1:
 		return
 	var elements := [school, payload]

@@ -10,7 +10,7 @@ const SNOW := Color("fff1ca")
 const BLUE := Color("8cdeec")
 const LEAF := Color("79e0ae")
 const PROFILES := {
-	"atlas": Color("b87568"), "academy": Color("647298"), "library": Color("a57178"),
+	"ink": Color("388898"), "atlas": Color("b87568"), "academy": Color("647298"), "library": Color("a57178"),
 	"greenhouse": Color("45958d"), "observatory": Color("7769a3"),
 	"duel": Color("926078"), "practice": Color("59869b"),
 	"maker": Color("b57162"), "league": Color("88638b"),
@@ -238,10 +238,44 @@ static func _brazier(c: Control, p: Vector2, tint: Color, t: float) -> void:
 	_cut(c,[-17,-18,3,-74+wind,7,-39,17,-54,9,-18],SNOW,p)
 
 
+## The whale's constellations map the same first letter as the living book.
+static func _whale(c: Control, origin: Vector2, t: float) -> void:
+	var p := origin+Vector2(4*cos(t*0.59),11*sin(t*0.82))
+	_aura(c,p,265,Color(BLUE,0.68))
+	var fin := p+Vector2(-156,-27)
+	var blue := Color("244167")
+	_cut(c,[8,10,-22,-8,-58,-19,-92,-57,-54,-64,-22,-46,-19,-80,0,-119,5,-77,-5,-32,23,-6],INK,fin)
+	_cut(c,[-119,-25,-68,-74,-47,-86,-36,-56,5,-29],INK,p)
+	_cut(c,[-182,-55,-137,-28,-63,-56,2,-78,94,-93,135,-75,169,-28,171,3,154,36,111,63,50,66,-9,52,-84,13,-119,-6,-166,-18],INK,p)
+	_cut(c,[-156,-23,-64,-46,8,-66,89,-83,131,-64,156,-28,101,-32,67,-14,4,-10,-43,-25,-93,-20],blue,p)
+	_cut(c,[-80,9,-7,44,48,54,112,48,164,13,154,35,109,63,45,66,-12,49],Color("386582"),p)
+	_cut(c,[-3,14,-38,55,-85,83,-52,83,-14,71,24,42,41,19],INK,p)
+	c.draw_polyline([p+Vector2(101,23),p+Vector2(131,14),p+Vector2(167,-8)],BLUE,2.4,true)
+	c.draw_circle(p+Vector2(87,3),5.0,GOLD,true,-1,true)
+	var last := p+Vector2(-127,-24)
+	for i in 8:
+		var at := p+Vector2(i*28-93,-23+sin(i*2.15)*13)
+		c.draw_line(last,at,Color(GOLD,0.67),1.4,true)
+		_star(c,at,5.8+2*sin(i+t),GOLD)
+		last = at
+	for i in 21:
+		var f := fposmod(i*0.76+t*0.32,1.0)
+		var spray := p+Vector2(63+f*f*98*sin(i*1.9),-78-112*sin(f*2.42))
+		_star(c,spray,(1-f)*6.0,BLUE if i%3 else SNOW)
+	for i in range(-3,4):
+		var arch := origin+Vector2(55*i-26,194)
+		_arch(c,arch,55,65,INK)
+		_light(c,arch+Vector2(27,-26),0.56,GOLD)
+
+
 static func _destination(c: Control, place: String, t: float) -> void:
 	var base := Vector2(1091,554)
 	_cut(c,[795,588,862,523,935,537,1064,524,1209,536,1305,524,1370,596],INK)
 	match place:
+		"ink":
+			for side in [-1,1]:
+				_tower(c,base+Vector2(side*198,0),0.65,t)
+			_whale(c,base+Vector2(12,-207),t)
 		"atlas":
 			for side in [-1,1]:
 				_tower(c,base+Vector2(side*176,0),0.9,t)

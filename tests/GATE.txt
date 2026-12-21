@@ -281,3 +281,8 @@ test_academy_art
 test_atlas_chapter
 test_atlas_puzzle
 test_atlas_boss
+# Ink Vault, five story beats and local input and camera preferences.
+test_cast_preferences
+test_ink_chapter
+test_ink_puzzle
+test_ink_whale

@@ -92,6 +92,7 @@ static func open(parent: Node, index: int, headless: bool, mixed_chapter := fals
 			(c as College).theme = "greenhouse"
 		3: c = load("res://scripts/ordan/maps/observatory.gd").new()
 		4: c = load("res://scripts/ordan/maps/atlas_hall.gd").new()
+		5: c = load("res://scripts/ordan/maps/ink_vault.gd").new()
 		_: c = Courtyard.new()
 	c.trial_room = true
 	parent.add_child(c)
@@ -114,7 +115,7 @@ static func open(parent: Node, index: int, headless: bool, mixed_chapter := fals
 	if not headless:
 		if chapter == 1:
 			(c as LibraryDuel).hall.light_duelists(c.wizards)
-		d._score = OrdanScore.attach(c, "library" if chapter in [1,4] else "courtyard", c.wizards, c.columns)
+		d._score = OrdanScore.attach(c, "library" if chapter in [1,4,5] else "courtyard", c.wizards, c.columns)
 		d._score.begin()
 	d._begin(start)
 	return d
@@ -142,10 +143,12 @@ func _begin(start: Vector3) -> void:
 		add_child(visitors)
 		visitors.start(self)
 		first = player() + Vector3(6.4,0.1,0)
-	elif activity in ["scribe","canal","frost","prism","lift","seal"]:
+	elif activity in ["scribe","canal","frost","prism","lift","seal","bones","sluice"]:
 		var puzzle := "observatory_puzzle" if activity in ["frost","prism"] else "academy_mystery"
 		if activity in ["lift","seal"]:
 			puzzle = "atlas_puzzle"
+		elif activity in ["bones","sluice"]:
+			puzzle = "ink_puzzle"
 		mystery = load("res://scripts/creatures/%s.gd" % puzzle).new()
 		add_child(mystery)
 		mystery.start(self)
@@ -173,7 +176,10 @@ func _begin(start: Vector3) -> void:
 		spawn(key, first)
 	# Point the camera toward the encounter (never snap the aim during the fight).
 	var target := first if key != "ink_drops" else first + Vector3.UP * 0.15
-	if key == "glyph_moth":
+	if key == "ink_whale" and yard.name=="InkVault":
+		# Begin at the waterline with both nearby pools in the frame.
+		target = Vector3(1.35,0.45,0.0)
+	elif key == "glyph_moth":
 		target.y = cfg.lift
 	elif mixed:
 		target.y = 0.25
@@ -225,6 +231,8 @@ func spawn(cid: String, center: Vector3, model_key: String = "") -> Creature:
 	var profile: Dictionary = _profiles[cid].duplicate()
 	if cid == "open_tome" and yard.trial_room and yard.name == "AtlasHall":
 		profile.mass = Boss.Atlas.mass_kg()
+	if cid == "ink_whale" and yard.trial_room and yard.name == "InkVault":
+		profile.mass = Boss.Whale.mass_kg()
 	a.setup(self, cid, _next_id, profile, center, key)
 	var facing := player() - center
 	a.set_pose(Transform3D(Basis(Vector3.UP, atan2(facing.x, facing.z)), center))

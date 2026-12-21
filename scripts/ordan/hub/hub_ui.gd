@@ -252,7 +252,7 @@ func reveal(seconds: float) -> Tween:
 
 ## Open the pause overlay with `list` ([id, label (catalog key or a language's own name)]); `heading` (a catalog key):
 ## one line above the column (a question: "Leave the duel? It counts as a loss.").
-func open_pause(list: Array, which := "main", heading := "") -> void:
+func open_pause(list: Array, which := "main", heading := "", focus_id := "") -> void:
 	close_pause()
 	paused = true
 	menu = which
@@ -266,7 +266,7 @@ func open_pause(list: Array, which := "main", heading := "") -> void:
 	scrim.color = Color(0, 0, 0, Tuning.f("hub.pause_scrim"))
 	scrim.size = vs
 	root.add_child(scrim)
-	var colw := vs.x * 0.28
+	var colw := vs.x * (0.39 if which=="settings" else 0.28)
 	var colbg := ColorRect.new()
 	colbg.color = Color(PARCHMENT, 0.96)
 	colbg.position = Vector2(vs.x * 0.04, 0)
@@ -290,7 +290,7 @@ func open_pause(list: Array, which := "main", heading := "") -> void:
 	for it in list:
 		var b := _menu_button(String(it[1]), String(it[0]), colw * 0.76)
 		col.add_child(b)
-		if first == null:
+		if first == null or it[0] == focus_id:
 			first = b
 	# The device's hints along the bottom.
 	var hints := HBoxContainer.new()
@@ -311,7 +311,9 @@ func _menu_button(label: String, id: String, w: float) -> Button:
 	b.custom_minimum_size = Vector2(w, Tuning.f("hub.menu_px") * k() * 1.7)
 	var code := id.trim_prefix("lang:") if id.begins_with("lang:") else Loc.code()
 	b.add_theme_font_override("font", HubFonts.face(false, code))
-	b.add_theme_font_size_override("font_size", HubFonts.size_for(Tuning.f("hub.menu_px") * k(), code))
+	var px := HubFonts.size_for(Tuning.f("hub.menu_px") * k(), code)
+	var width := HubFonts.face(false,code).get_string_size(b.text,HORIZONTAL_ALIGNMENT_LEFT,-1,px).x
+	b.add_theme_font_size_override("font_size",mini(px,maxi(10,floori(px*(w-10)/maxf(1.0,width)))))
 	for st in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]:
 		b.add_theme_color_override(st, INK)
 	var none := StyleBoxEmpty.new()

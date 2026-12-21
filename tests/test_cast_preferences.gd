@@ -1,0 +1,48 @@
+extends "res://tests/duel_a_kit.gd"
+## Input and presentation preferences on a fresh device, in a live world
+## and after re-entering through the menu. No change to the physical hand.
+
+func test_cast_and_shake_survive_reentry() -> void:
+	var before: Variant = Save.get_value("settings",{})
+	var old: Variant = Save.get_value("hub_place","")
+	Save.set_value("settings",{"arrive":"court","language":"en"})
+	var s := AcademySession.start(self,true)
+	var h := s.scene as AcademyHub
+	var ci := h.caster
+	var feel := FeelService.new()
+	add_child(feel)
+	await frames(2)
+	var hand := ci.wand_hand()
+	t.eq(ci.hand_of_button(MOUSE_BUTTON_LEFT),hand,"left draws by default")
+	s.open_pause("settings")
+	s.ui.pause_action.emit("buttons")
+	t.eq(ci.hand_of_button(MOUSE_BUTTON_RIGHT),hand,"right now draws")
+	t.check(ci.hand_of_button(MOUSE_BUTTON_LEFT)!=hand,"left now wards")
+	t.eq(ci.wand_hand(),hand,"wand stayed in the same hand")
+	s.ui.pause_action.emit("motion")
+	t.check(feel.reduce_motion and feel.shake_scale>0,"reduced kick without shake")
+	s.ui.pause_action.emit("motion")
+	t.eq(feel.shake_scale,0.0,"no kick or shake")
+	feel.add_trauma(1.0)
+	t.eq(feel.offset(),[Vector3.ZERO,Vector3.ZERO],"no camera drift")
+	s.close_pause()
+	feel.queue_free()
+	s.queue_free()
+	await frames(3)
+	var again := AcademySession.start(self,true)
+	var other := FeelService.new()
+	add_child(other)
+	await frames(2)
+	t.check(again.scene.caster.swap_buttons,"swapped binding restored")
+	t.eq(other.shake_scale,0.0,"camera preference restored")
+	again.open_pause("settings")
+	again.ui.pause_action.emit("motion")
+	t.check(not other.reduce_motion and other.shake_scale>0.0,"restore normal camera")
+	t.eq(Save.get_value("settings",{}).get("arrive"),"court","unrelated preference untouched")
+	again.close_pause()
+	again.queue_free()
+	other.queue_free()
+	await frames(3)
+	Save.set_value("settings",before)
+	Save.set_value("hub_place",old)
+	Physique.forced = ""

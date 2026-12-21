@@ -44,6 +44,8 @@ func key_press(key: Key) -> void:
 		choose(26)
 	elif key == KEY_F9:
 		choose(27)
+	elif key == KEY_F10:
+		choose(28)
 	elif key == KEY_F7:
 		choose(25)
 	elif key == KEY_F6:
@@ -59,8 +61,8 @@ func choose(id: int) -> void:
 		leave("track", id)
 	elif id == 20:
 		leave("trial", selected if cleared >= spans[selected].y else -1)
-	elif id in [22,23,24,25,26,27]:
-		leave(["story","garden","visitors","expert","sky","atlas"][id-22])
+	elif id in [22,23,24,25,26,27,28]:
+		leave(["story","garden","visitors","expert","sky","atlas","ink"][id-22])
 	elif id == 21:
 		leave()
 	elif id >= 10 and id < 10+spans.size() and spans[id-10].x <= cleared:
@@ -71,34 +73,35 @@ func choose(id: int) -> void:
 func _draw() -> void:
 	draw_rect(Rect2(Vector2.ZERO,size), Color("060817ad"))
 	begin()
-	plate(Rect2(121,65,1158,705))
+	plate(Rect2(121,38,1158,736))
 	var current := Course.resume_chapter()
-	var names := [Loc.t("The missing page"),Loc.t("The dry canal"),Loc.t("The observatory"),Loc.t("The living atlas")]
-	var hotkeys := ['F5','Shift+F5','F8','F9']
+	var names := [Loc.t("The missing page"),Loc.t("The dry canal"),Loc.t("The observatory"),Loc.t("The living atlas"),Loc.t("The ink vault")]
+	var hotkeys := ['F5','Shift+F5','F8','F9','F10']
 	for i in names.size():
 		var label := "%s    %s   %d/%d" % [hotkeys[i],names[i],Course.bookmark(i),Course.pages(i)]
-		button([22,23,26,27][i],Rect2(155+i*217,699,210,49),label)
+		var rect := Rect2(155+(i%4)*272,661+int(i/4.0)*52,264,45)
+		button([22,23,26,27,28][i],rect,label)
 		if i==current:
-			draw_rect(Rect2(155+i*217,746,210,2),MINT)
-	button(24,Rect2(1023,699,212,49),'F6    '+Loc.t("Garden visitors"))
-	line("ORDAN    /    "+Loc.t("Class journal").to_upper(),Vector2(158,119),498,23,GOLD,true)
-	button(25,Rect2(675,87,343,46),'F7    '+Loc.t("Master trials")+"   %d/%d" % [Course.checkpoint(Course.MASTER),spans[-1].y])
-	button(21,Rect2(1033,87,205,46),'Esc    '+Loc.t("Back"))
-	draw_line(Vector2(157,153),Vector2(1237,153),Color("6d5c42"),1.0)
-	draw_line(Vector2(638,186),Vector2(638,678),SURFACE,2.0)
-	line(Loc.t("Four seals"),Vector2(158,210),445,38,PAPER,true)
-	line(Loc.t("Find a class"),Vector2(158,246),430,21,GOLD)
+			draw_rect(Rect2(rect.position+Vector2(0,43),Vector2(rect.size.x,2)),MINT)
+	button(24,Rect2(456,56,205,46),'F6    '+Loc.t("Garden visitors"))
+	line("ORDAN    /    "+Loc.t("Class journal").to_upper(),Vector2(158,88),287,23,GOLD,true)
+	button(25,Rect2(675,56,343,46),'F7    '+Loc.t("Master trials")+"   %d/%d" % [Course.checkpoint(Course.MASTER),spans[-1].y])
+	button(21,Rect2(1033,56,205,46),'Esc    '+Loc.t("Back"))
+	draw_line(Vector2(157,122),Vector2(1237,122),Color("6d5c42"),1.0)
+	draw_line(Vector2(638,152),Vector2(638,642),SURFACE,2.0)
+	line(Loc.t("Four seals"),Vector2(158,175),445,38,PAPER,true)
+	line(Loc.t("Find a class"),Vector2(158,211),430,21,GOLD)
 	for i in SUBJECTS.size():
-		var y := 270 + i*77
+		var y := 235 + i*77
 		button(i,Rect2(155,y,447,65),"")
 		seal(i,Vector2(197,y+32),22)
 		line(str(i+1)+"     "+Loc.t(SUBJECTS[i].capitalize()),Vector2(237,y+40),175,23,TINT[i],true)
 		line(Loc.t(FORMS[i].capitalize()),Vector2(438,y+40),146,21,DIM)
-	paragraph(Loc.t("Follow the gold star. Talk to the students with E."),Vector2(158,614),430,77,23,DIM)
-	line(Loc.t("Trials"),Vector2(675,210),392,38,PAPER,true)
-	line("%02d    /    %02d" % [cleared,spans[-1].y],Vector2(1104,206),132,23,MINT,true)
+	paragraph(Loc.t("Follow the gold star. Talk to the students with E."),Vector2(158,579),430,77,23,DIM)
+	line(Loc.t("Trials"),Vector2(675,175),392,38,PAPER,true)
+	line("%02d    /    %02d" % [cleared,spans[-1].y],Vector2(1104,171),132,23,MINT,true)
 	for i in spans.size():
-		var r := Rect2(676,232+45*i,559,41)
+		var r := Rect2(676,197+45*i,559,41)
 		var unlocked := cleared >= spans[i].x
 		var complete := cleared >= spans[i].y
 		if unlocked:
@@ -113,4 +116,4 @@ func _draw() -> void:
 		for step in range(spans[i].x,spans[i].y):
 			var point := r.position+Vector2(486+(step-spans[i].x)*23,21)
 			draw_circle(point,6,MINT if step < cleared else (GOLD if step == cleared else Color("404d66")))
-	button(20,Rect2(675,615,560,60),'Enter     '+Loc.t("Replay chapter" if cleared >= spans[selected].y else "Start trial"),true)
+	button(20,Rect2(675,580,560,60),'Enter     '+Loc.t("Replay chapter" if cleared >= spans[selected].y else "Start trial"),true)

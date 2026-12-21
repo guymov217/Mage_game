@@ -159,6 +159,11 @@ func _ready() -> void:
 	if not human:
 		_make_rune()
 		return
+	add_to_group(&"ordan_button_preferences")
+	var save := get_node_or_null("/root/Save")
+	var prefs: Variant = save.get_value("settings",{}) if save else {}
+	if prefs is Dictionary and prefs.get("swap_buttons") is bool:
+		swap_buttons = prefs.swap_buttons
 	Input.use_accumulated_input = false   # every mouse sample reaches the stroke, not one per frame
 	capture_mouse = capture_mouse and DisplayServer.get_name() != "headless"
 	if capture_mouse:

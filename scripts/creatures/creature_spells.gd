@@ -241,7 +241,8 @@ func _sweep(start: Vector3, delta: Vector3, radius: float, skip: Array, enemy: b
 		if not is_instance_valid(a) or a.is_queued_for_deletion() or skip.has(a.torso.get_rid()):
 			continue
 		if a.alive and a.cid == "ink_whale" and a.memory.get("mode","") != "breach":
-			continue
+			if enemy or not director.Boss.Whale.rising_target(a):
+				continue
 		var local := Trace.actor(a,start,delta,radius,limit)
 		if not local.is_empty() and (hit.is_empty() or local.fraction < limit):
 			hit = local
@@ -430,7 +431,10 @@ func _pool(area: Area3D, spec: SpellSpec, p: Vector3) -> void:
 	if area.has_meta("pool_owner") and spec != null:
 		var whale = area.get_meta("pool_owner")
 		if is_instance_valid(whale) and whale.alive:
-			director.pool_hit(whale, area, spec.subject, spec.payload, p)
+			if whale.memory.has("vault"):
+				director.Boss.Whale.seal(whale,area,spec,p)
+			else:
+				director.pool_hit(whale, area, spec.subject, spec.payload, p)
 
 
 func _cover(body, at: Vector3, direction: Vector3, school: String, power: float) -> void:
@@ -450,6 +454,8 @@ func _cover(body, at: Vector3, direction: Vector3, school: String, power: float)
 func _strike_wizard(origin: Vector3, school: String, power: float, payload: String, hit: Dictionary,
 		velocity: Vector3, spec: SpellSpec) -> void:
 	var landed: bool = director.strike_at(origin, school, power, payload, null, hit, velocity, spec)
+	if landed and school == "water" and not director.active.is_empty() and director.active[0].memory.has("vault"):
+		director.disrupt("ink",2.0,0.14)
 	if not hit.has("position"):
 		return
 	var p: Vector3 = hit.position
@@ -617,6 +623,8 @@ func _field(spec: SpellSpec, at: Vector3, axis: Vector3, source: Creature = null
 				director.mystery.wall(field)
 	field["fx"] = _field_look(field, at, axis, source)
 	_fields.append(field)
+	if kind == "raise" and source == null and field.fx != null and spec.subject in ["life","necromancy"]:
+		director.Boss.Whale.raise_lid(director.active,at,spec)
 
 
 ## The field's look through the one presentation path (SpellPresenter): the Beam (BeamFx, its contact the executor's own
@@ -755,6 +763,8 @@ func _field_step(field: Dictionary, dt: float) -> bool:
 			return true
 		if field.fx.reversed or field.fx.top_y <= 0.0:
 			return field.life <= 0.0
+		if not field.enemy and director.activity == "sluice" and director.mystery:
+			director.mystery.terrain(field)
 	if field.next > 0.0:
 		return field.life <= 0.0
 	var generation := _epoch

@@ -51,6 +51,20 @@ func _init() -> void:
 	_noise_seed = VfxSeed.fnv("feel")
 
 
+func _ready() -> void:
+	add_to_group(&"ordan_motion_preferences")
+	var save := get_node_or_null("/root/Save")
+	var prefs: Variant = save.get_value("settings",{}) if save else {}
+	if prefs is Dictionary and prefs.has("camera_motion"):
+		set_motion_preference(str(prefs.camera_motion))
+
+
+## This is purely a camera preference. It never changes hit timing or aim.
+func set_motion_preference(mode: String) -> void:
+	reduce_motion = mode in ["reduced","off"]
+	shake_scale = 0.0 if mode == "off" else VfxData.f("vfx.cam.scale_default")
+
+
 # ------------------------------------------------------------------------------------------------ hitstop
 
 ## The hitstop class of an impact: 0 graze .. 4 great. `J`: the HitEvent's momentum (N s). flags: bone (a broken bone:

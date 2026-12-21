@@ -564,7 +564,7 @@ func _leave_duel() -> void:
 
 # ================================================================================================ the pause overlay
 
-func open_pause(which := "main") -> void:
+func open_pause(which := "main", focus_id := "") -> void:
 	if _busy or (scene is DuelMatch and (scene as DuelMatch).decided):
 		return
 	# The local simulation stops, including the bot, projectiles and Jolt bodies. The menu itself always processes.
@@ -590,6 +590,13 @@ func open_pause(which := "main") -> void:
 			list.append(["quit", "Quit to the title"])
 		"settings":
 			list.append(["language", "Language"])
+			var prefs: Variant = Save.get_value("settings",{})
+			var swapped: bool = prefs is Dictionary and prefs.get("swap_buttons") is bool and prefs.swap_buttons
+			list.append(["buttons","Draw with right click" if swapped else "Draw with left click"])
+			match str(prefs.get("camera_motion","normal") if prefs is Dictionary else "normal"):
+				"reduced": list.append(["motion","Reduced shake"])
+				"off": list.append(["motion","Shake off"])
+				_: list.append(["motion","Normal shake"])
 			list.append(["back", "Back"])
 		"quit_duel":
 			list.append(["quit_yes", "Forfeit the duel"])
@@ -603,7 +610,7 @@ func open_pause(which := "main") -> void:
 			list.append(["back", "Back"])
 	if not ui.pause_action.is_connected(_on_pause):
 		ui.pause_action.connect(_on_pause)
-	ui.open_pause(list, which, "Leave the duel? It counts as a loss." if which in ["quit_duel", "forfeit"] else "")
+	ui.open_pause(list, which, "Leave the duel? It counts as a loss." if which in ["quit_duel", "forfeit"] else "", focus_id)
 	ui.show_prompt("")
 	if not headless:
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
@@ -655,6 +662,20 @@ func _on_pause(id: String) -> void:
 		Save.set_value("settings", d)
 		Loc.apply(id.trim_prefix("lang:"))
 		open_pause("language")
+		return
+	if id in ["buttons","motion"]:
+		var saved: Variant = Save.get_value("settings",{})
+		var prefs: Dictionary = saved.duplicate() if saved is Dictionary else {}
+		if id=="buttons":
+			var swapped: bool = prefs.get("swap_buttons") is bool and prefs.swap_buttons
+			prefs.swap_buttons = not swapped
+			get_tree().set_group(&"ordan_button_preferences","swap_buttons",not swapped)
+		else:
+			var modes := ["normal","reduced","off"]
+			prefs.camera_motion = modes[(modes.find(str(prefs.get("camera_motion","normal")))+1)%modes.size()]
+			get_tree().call_group(&"ordan_motion_preferences","set_motion_preference",prefs.camera_motion)
+		Save.set_value("settings",prefs)
+		open_pause("settings",id)
 		return
 	match id:
 		"resume":
@@ -842,5 +863,5 @@ func _leave_class(action: String, target: int) -> void:
 				ui.add_child(class_guide)
 			class_guide.call("follow",target)
 		"trial": enter_course(false,target)
-		"story", "garden", "sky", "atlas", "visitors", "expert": enter_course(false,-1,action)
+		"story", "garden", "sky", "atlas", "ink", "visitors", "expert": enter_course(false,-1,action)
 		"journal": open_class()

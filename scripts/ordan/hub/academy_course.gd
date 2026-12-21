@@ -3,11 +3,12 @@ extends Node
 ## never advances the student's record. Free bestiary practice is separate.
 # Bookmarks are offsets within a chapter. Extending the story must not
 # invalidate a completed chapter or award battles on a direct visit.
-const BOOK := ["academy_page_v1","academy_seed_v1","academy_storm_v1","academy_atlas_v1"]
-const ROOMS := [0,0,1,2,3,3,4,5,5,6,6,7,7,8,8,9]
-const TASKS := ["scribe","","","","canal","","","frost","","prism","","lift","","seal","",""]
+const BOOK := ["academy_page_v1","academy_seed_v1","academy_storm_v1","academy_atlas_v1","academy_ink_v1"]
+const PATHS := ["story","garden","sky","atlas","ink"]
+const ROOMS := [0,0,1,2,3,3,4,5,5,6,6,7,7,8,8,9,10,10,11,11,12]
+const TASKS := ["scribe","","","","canal","","","frost","","prism","","lift","","seal","","","bones","","sluice","",""]
 const BREAK := 4
-const STARTS := [0,BREAK,7,11]
+const STARTS := [0,BREAK,7,11,16]
 const MASTER := "academy_master_v1"
 var expert := false
 var mode := ""
@@ -75,7 +76,7 @@ static func bookmark(chapter: int) -> int:
 
 
 static func hub_stage() -> int:
-	if bookmark(3) > 0 or bookmark(2) == pages(2) or checkpoint() >= 7:
+	if bookmark(4) > 0 or bookmark(3) > 0 or bookmark(2) == pages(2) or checkpoint() >= 7:
 		return 3
 	if bookmark(1) == pages(1) or checkpoint() >= 5:
 		return 2
@@ -95,8 +96,8 @@ func prepare(silent: bool, restart := false, review := -1, path := "") -> void:
 	if mode == "visitors":
 		index = 3
 		return
-	if mode in ["story","garden","sky","atlas"]:
-		var chapter := resume_chapter() if mode=="story" else ["","garden","sky","atlas"].find(mode)
+	if mode in PATHS:
+		var chapter := resume_chapter() if mode=="story" else PATHS.find(mode)
 		var mark := bookmark(chapter)
 		beat = STARTS[chapter]+(0 if mark==pages(chapter) else mark)
 		return
@@ -113,14 +114,14 @@ func prepare(silent: bool, restart := false, review := -1, path := "") -> void:
 
 
 func destination() -> String:
-	var story := mode in ["story","garden","sky","atlas"]
+	var story := mode in PATHS
 	if story:
 		match TASKS[beat]:
 			"scribe": return "lamp"
 			"canal": return "seed"
 			"frost": return "dial"
 			"prism": return "jar"
-			"lift","seal": return TASKS[beat]
+			"lift","seal","bones","sluice": return TASKS[beat]
 	var next: int = ROOMS[beat] if story else index
 	match next:
 		0,1,2: return "library"
@@ -130,6 +131,9 @@ func destination() -> String:
 		7: return "snake"
 		8: return "orbit"
 		9: return "atlas"
+		10: return "leech"
+		11: return "eater"
+		12: return "whale"
 	return "trials"
 
 

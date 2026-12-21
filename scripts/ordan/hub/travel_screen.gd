@@ -14,6 +14,11 @@ const PAGES := {
 	"seal": ["The sealed atlas", "Cut both ribbons with Blades Bolts."],
 	"orbit": ["The living atlas", "Stars spill from the torn map."],
 	"atlas": ["The living atlas", "Burn the red bookmark with a Fire Bolt."],
+	"bones": ["The bone bird", "Awaken the bones with a Necromancy Bolt."],
+	"leech": ["The ink vault", "Something is drinking the light from your wand."],
+	"sluice": ["The ink sluice", "Cast Earth Raise on the gold seal."],
+	"eater": ["The ink vault", "Even the last lantern has a shadow."],
+	"whale": ["The ink vault", "Seal all but one pool with Ice Bolts."],
 	"jar": ["The observatory", "Keep a Lightning Beam on the left lens."],
 	"academy": ["The Academy", "Follow the gold star. Talk to the students with E."],
 	"library": ["The Library", "Dry nearby drops before they merge."],
@@ -30,6 +35,7 @@ const PAGES := {
 }
 const ART := {"lamp":"library","seed":"greenhouse","dial":"observatory","jar":"observatory",
 		"lift":"atlas","snake":"atlas","seal":"atlas","orbit":"atlas",
+		"bones":"ink","leech":"ink","sluice":"ink","eater":"ink","whale":"ink",
 		"trials":"duel","coop":"league","storm":"observatory","lesson":"practice"}
 var place := "academy"
 var page := Control.new()

@@ -1698,5 +1698,94 @@
  ],
  "Step off the glowing page!": [
   "scripts/creatures/trial_view.gd"
+ ],
+ "A song rises through the stones. The keeper sends you below.": [
+  "scripts/creatures/trial_view.gd"
+ ],
+ "Something is drinking the light from your wand.": [
+  "scripts/creatures/trial_view.gd",
+  "scripts/ordan/hub/travel_screen.gd"
+ ],
+ "A buried sluice stands between you and the first letter.": [
+  "scripts/creatures/trial_view.gd"
+ ],
+ "Even the last lantern has a shadow.": [
+  "scripts/creatures/trial_view.gd",
+  "scripts/ordan/hub/travel_screen.gd"
+ ],
+ "Seal the pools. The whale must surface to sing.": [
+  "scripts/creatures/trial_view.gd"
+ ],
+ "A golden letter floats free. A moth steals it.": [
+  "scripts/creatures/trial_view.gd"
+ ],
+ "The ink vault": [
+  "scripts/ordan/hub/academy_journal.gd",
+  "scripts/ordan/hub/travel_screen.gd"
+ ],
+ "The bone bird": [
+  "scripts/creatures/trial_view.gd",
+  "scripts/ordan/hub/travel_screen.gd"
+ ],
+ "The ink sluice": [
+  "scripts/creatures/trial_view.gd",
+  "scripts/ordan/hub/travel_screen.gd"
+ ],
+ "Awaken the bones with a Necromancy Bolt.": [
+  "scripts/creatures/ink_puzzle.gd",
+  "scripts/ordan/hub/travel_screen.gd"
+ ],
+ "Give the bird wings with a Life Bolt.": [
+  "scripts/creatures/ink_puzzle.gd"
+ ],
+ "Cast Earth Raise on the gold seal.": [
+  "scripts/creatures/ink_puzzle.gd",
+  "scripts/ordan/hub/travel_screen.gd"
+ ],
+ "Wake the lotus with a Life Bolt.": [
+  "scripts/creatures/ink_puzzle.gd"
+ ],
+ "Draw a square, flick straight up and release. Aim at the gold seal.": [
+  "scripts/creatures/trial_view.gd"
+ ],
+ "Seal all but one pool with Ice Bolts.": [
+  "scripts/creatures/trial_view.gd",
+  "scripts/ordan/hub/travel_screen.gd"
+ ],
+ "Charge an Earth Bolt. Fire when the whale surfaces.": [
+  "scripts/creatures/trial_view.gd"
+ ],
+ "The pool is swelling. Step back!": [
+  "scripts/creatures/trial_view.gd"
+ ],
+ "Dodge the ink jet!": [
+  "scripts/creatures/trial_view.gd"
+ ],
+ "Keep clear of the falling whale!": [
+  "scripts/creatures/trial_view.gd"
+ ],
+ "Move away from the whirlpool!": [
+  "scripts/creatures/trial_view.gd"
+ ],
+ "Strike the whale with an Earth Bolt!": [
+  "scripts/creatures/trial_view.gd"
+ ],
+ "Draw with left click": [
+  "scripts/ordan/hub/academy_session.gd"
+ ],
+ "Draw with right click": [
+  "scripts/ordan/hub/academy_session.gd"
+ ],
+ "Normal shake": [
+  "scripts/ordan/hub/academy_session.gd"
+ ],
+ "Reduced shake": [
+  "scripts/ordan/hub/academy_session.gd"
+ ],
+ "Shake off": [
+  "scripts/ordan/hub/academy_session.gd"
+ ],
+ "Use a Lightning Bolt or raise your Ward when it latches.": [
+  "scripts/creatures/trial_view.gd"
  ]
 }

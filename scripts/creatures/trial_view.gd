@@ -176,6 +176,8 @@ static func controls(plan: Dictionary, swapped: bool, charge_mode: bool, charged
 		return Loc.t("Draw, flick up and left, hold for 0.5 s, then release.")
 	if plan.get("combo",false):
 		return Loc.t("Draw Fire. Pause until the ring fills. Keep holding and draw Water, flick up and left, then release.")
+	if plan.get("raise",false):
+		return Loc.t("Draw a square, flick straight up and release. Aim at the gold seal.")
 	if plan.get("rune",false):
 		return Loc.t("Draw Fire, flick straight down and release. Aim at the gold seal.")
 	if plan.get("wall",false):
@@ -227,10 +229,11 @@ func _trace(line: PackedVector2Array, tint: Color, bolt: bool, second := false) 
 		_ui.draw_line(line[-1],finish,GOLD,2.5,true)
 		if phase>1.4:
 			nib = line[-1].lerp(finish,minf(1.0,(phase-1.4)/0.23))
-	elif _lesson.get("rune",false):
-		var tip := line[-1]+Vector2(0,16)
+	elif _lesson.get("rune",false) or _lesson.get("raise",false):
+		var sign_y := -1.0 if _lesson.get("raise",false) else 1.0
+		var tip := line[-1]+Vector2(0,16*sign_y)
 		_ui.draw_line(line[-1],tip,GOLD,2.4,true)
-		_ui.draw_polyline([tip+Vector2(-5,-6),tip,tip+Vector2(5,-6)],GOLD,2.0,true)
+		_ui.draw_polyline([tip+Vector2(-5,-6*sign_y),tip,tip+Vector2(5,-6*sign_y)],GOLD,2.0,true)
 		if phase>1.4:
 			nib = line[-1].lerp(tip,minf(1.0,(phase-1.4)/0.16))
 	elif bolt:
@@ -287,6 +290,8 @@ func _icon(school: String, origin: Vector2) -> void:
 			var form := Loc.t("Bolt") if _lesson.bolt else Loc.t("Burst")
 			if _lesson.get("rune",false):
 				form = Loc.t("Rune")
+			if _lesson.get("raise",false):
+				form = Loc.t("Raise")
 			if _lesson.get("wall",false):
 				form = Loc.t("Wall")
 			if _lesson.get("beam",false):
@@ -320,6 +325,8 @@ func _paint() -> void:
 	var title := word(d.label_for(row.id))
 	if d.mystery:
 		match d.activity:
+			"bones": title = Loc.t("The bone bird")
+			"sluice": title = Loc.t("The ink sluice")
 			"lift": title = Loc.t("The floating type")
 			"seal": title = Loc.t("The sealed atlas")
 			"frost": title = Loc.t("The frozen dial")
@@ -387,12 +394,20 @@ func _paint() -> void:
 		var hints: Array = ["fire", "earth", "air", "water"] if d.mixed else row.hints
 		if d.mystery:
 			match d.activity:
+				"bones": hints = ["necromancy","life"]
+				"sluice": hints = ["earth","life"]
 				"lift": hints = ["levitation","telekinesis"]
 				"seal": hints = ["blades","fire"]
 				"frost": hints = ["ice","lightning"]
 				"prism": hints = ["lightning","fire","water"]
 				"scribe": hints = ["fire","earth"]
 				"canal": hints = ["water","air","earth"]
+		elif _whale():
+			hints = ["ice","earth","fire"]
+		elif row.id == "lantern_eater":
+			hints = ["light","fire"]
+		elif row.id == "mana_leech":
+			hints = ["lightning","fire"]
 		elif _atlas():
 			hints = ["fire","earth","blades"]
 		elif row.id == "rune_snake" and not _lesson.is_empty():
@@ -613,8 +628,20 @@ const STORY := [
 	"The letters stir. One line has fangs.",
 	"The keeper is trapped between two pages.",
 	"Stars spill from the torn map.",
-	"The atlas is writing you into its next page."
+	"The atlas is writing you into its next page.",
+	"A song rises through the stones. The keeper sends you below.",
+	"Something is drinking the light from your wand.",
+	"A buried sluice stands between you and the first letter.",
+	"Even the last lantern has a shadow.",
+	"Seal the pools. The whale must surface to sing."
 ]
+
+
+func _whale() -> Creature:
+	for actor: Creature in d.active:
+		if actor.memory.has("vault"):
+			return actor
+	return null
 
 
 func _atlas() -> Creature:
@@ -634,6 +661,13 @@ func _guide() -> Dictionary:
 		return d.mystery.lesson()
 	if d.visitors:
 		return {"goal":Loc.t(d.visitors.hud_hint()), "school":"water" if d.visitors.actors[0].hp > 0 else "air","bolt":true}
+	if _whale():
+		var m := _whale().memory
+		if m.pools.size()>1 and not m.exhausted:
+			return {"goal":Loc.t("Seal all but one pool with Ice Bolts."),"school":"ice","bolt":true}
+		if m.mode=="breach" and not m.scored:
+			return {"goal":Loc.t("Strike the whale with an Earth Bolt!"),"school":"earth","bolt":true}
+		return {"goal":Loc.t("Charge an Earth Bolt. Fire when the whale surfaces."),"school":"earth","bolt":true}
 	if _atlas():
 		var a := _atlas()
 		if a.memory.stage == 1 or a.memory.burn_until > a.age:
@@ -655,6 +689,12 @@ func _guide() -> Dictionary:
 			1: return {"goal":Loc.t("Earth Bolt: shatter the glass."),"school":"earth","bolt":true}
 			2: return {"goal":word("Glass shattered. Strike the exposed heart!"),"school":"fire","bolt":true}
 	match d.encounters()[d.room].id:
+		"mana_leech":
+			return {"goal":Loc.t("Use a Lightning Bolt or raise your Ward when it latches."),"school":"lightning","bolt":true}
+		"lantern_eater":
+			if not d.active.is_empty() and d.active[0].age<float(d.active[0].memory.get("exposed_until",-1.0)):
+				return {"goal":word("Exposed! Strike before the light fades."),"school":"fire","bolt":true}
+			return {"goal":word(d.encounters()[d.room].lesson),"school":"light","bolt":true}
 		"rune_snake":
 			if not d.active.is_empty():
 				var school: String = d.Ordinary._counter(d.active[0].memory.first)
@@ -685,6 +725,8 @@ func _chapter_ui(size: Vector2) -> void:
 				line = Loc.t("The storm clears. A rune glows inside the empty jar.")
 			elif beat==15:
 				line = Loc.t("The keeper steps out. A whale sings beneath the ink.")
+			elif beat==20:
+				line = Loc.t("A golden letter floats free. A moth steals it.")
 		elif not d.finished and d.clock < 8.0:
 			line = Loc.t(STORY[beat])
 	var danger := false
@@ -706,6 +748,18 @@ func _chapter_ui(size: Vector2) -> void:
 					"downdraft": line = Loc.t("Get clear of the downdraft!")
 					"inhale": line = Loc.t("The storm pulls you in! Move back.")
 				break
+	if _whale() and not d.finished:
+		var m := _whale().memory
+		var alert := ""
+		match m.move:
+			"spout": alert = Loc.t("Dodge the ink jet!")
+			"flop": alert = Loc.t("Keep clear of the falling whale!")
+			"undertow": alert = Loc.t("Move away from the whirlpool!")
+		if m.mode=="surface" and d.player().distance_to(m.current.global_position)<3.6:
+			alert = Loc.t("The pool is swelling. Step back!")
+		if alert != "":
+			line = alert
+			danger = true
 	if _atlas() and not d.finished:
 		var m := _atlas().memory
 		if m.move == "floor_page" or m.floor_until > _atlas().age:
@@ -738,6 +792,20 @@ func _chapter_ui(size: Vector2) -> void:
 				_ui.draw_rect(Rect2(p,Vector2(163,36)),INK)
 				for j in 3:
 					_ui.draw_rect(Rect2(p+Vector2(10+j*49,14),Vector2(44,8)),MINT if j<progress else Color("465575"))
+	elif _whale():
+		var a := _whale()
+		var m := a.memory
+		point = d.Boss.Whale.aim(a)
+		var status := "%d / %d" % [m.hits,m.goal]
+		var exposed: bool = m.mode=="breach" and m.pools.size()==1 and not m.scored
+		if exposed and is_finite(m.up_until):
+			status += "    ·    %.1f s" % maxf(0,m.up_until-a.age)
+		_ui.draw_rect(Rect2(28,116,207,42),INK)
+		_label(status,Vector2(37,145),22,GOLD if exposed else MINT,189)
+		for i in m.pools.size():
+			var p := Vector2(258+i*27,137)
+			_ui.draw_circle(p,9,INK)
+			_ui.draw_arc(p,7,0,TAU,24,GOLD if m.pools.size()==1 else MINT,2.0,true)
 	elif _atlas():
 		var a := _atlas()
 		var m := a.memory
