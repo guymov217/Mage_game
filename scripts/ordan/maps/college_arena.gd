@@ -32,6 +32,16 @@ func build(headless_: bool) -> void:
 		for i in 4:
 			var angle := PI * (0.25 + i * 0.5)
 			_inner(Vector3(cos(angle), 0, sin(angle)))
+	# Fly the college's colours over the approaches, halfway between lanes.
+	# Never block the opening shot or occupy a spawn pad.
+	var seats := spawns.size()
+	var a: Vector3 = spawns[0].position
+	var start := atan2(a.z, a.x) + PI / seats
+	var distance := 7.1 if open_arena else clampf(_radius * 0.48, 3.9, 5.1)
+	for i in seats:
+		var angle := start + TAU * i / seats
+		var n := Vector3(cos(angle), 0, sin(angle))
+		relics.hang(n * distance, atan2(-n.x, -n.z), theme)
 	structure.finalize()
 	cam = Camera3D.new()
 	add_child(cam)

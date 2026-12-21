@@ -3,6 +3,7 @@ extends CanvasLayer
 ## eligibility, placement, rating and outcome. A button sends one request.
 signal join_requested(ranked: bool)
 signal party_requested
+signal doubles_requested
 signal cancel_requested
 signal leave_requested
 
@@ -29,6 +30,7 @@ const COLUMN := 410
 var state := ""
 var ranked := false
 var _party := false
+var _doubles := false
 var _profile := {}
 var _buttons: Array[Button] = []
 var _blocked := false
@@ -111,7 +113,8 @@ func _begin(next: String) -> void:
 	if visible:
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	page.queue_redraw()
-	_text("Ordan", "O R D A N", 800, 54, 400, 35, 22, GOLD, true)
+	var brand: String = "O R D A N   /   MAP TEST" if _profile.get("evaluate_maps") == true else "O R D A N"
+	_text("Ordan", brand, 800, 54, 480, 35, 22, GOLD, true)
 
 
 func _text(id: String, line: String, x: int, y: int, w: int, h: int, px: int, col: Color,
@@ -186,6 +189,8 @@ func _focus_first() -> void:
 
 
 func _mode() -> String:
+	if _doubles:
+		return Loc.t("Ranked duel") + "    /    " + Teams.title(4)
 	if _party:
 		return Loc.t("Party duel")
 	return Loc.t("Ranked duel") if ranked else Loc.t("Casual duel")
@@ -195,10 +200,11 @@ func _wins() -> String:
 	return Loc.t("Casual wins") + "    " + str(int(_profile.get("wins", 0)))
 
 
-func _rating() -> String:
-	if int(_profile.get("placements", 0)) < 5:
-		return Loc.t("Placements") + "    %d / 5" % int(_profile.get("placements", 0))
-	return Loc.t(String(_profile.get("rank", ""))) + "     /     " + Loc.t("Rating") + "    %d" % roundi(_profile.get("rating", 0.0))
+func _rating(pair := false) -> String:
+	var p: Dictionary = _profile.doubles if pair else _profile
+	if int(p.get("placements", 0)) < 5:
+		return Loc.t("Placements") + "    %d / 5" % int(p.get("placements", 0))
+	return Loc.t(String(p.get("rank", ""))) + "     /     " + Loc.t("Rating") + "    %d" % roundi(p.get("rating", 0.0))
 
 
 func _eligible() -> bool:
@@ -250,6 +256,8 @@ func show_status(message: String) -> void:
 
 func show_lobby(profile: Dictionary) -> void:
 	_profile = profile.duplicate(true)
+	_doubles = false
+	var pairs := _profile.get("doubles") is Dictionary
 	_party = false
 	ranked = false
 	_begin("lobby")
@@ -259,7 +267,10 @@ func show_lobby(profile: Dictionary) -> void:
 	_seal(Vector2(RANKED_X, 311), 60.0, GOLD, true)
 	_seal(Vector2(PARTY_X, 311), 60.0, LILAC, false, true)
 	_text("CasualTime", DraftView.round_duration(false), CASUAL_X, 377, COLUMN, 33, 20, SOFT)
-	_text("RankedTime", DraftView.round_duration(false), RANKED_X, 377, COLUMN, 33, 20, SOFT)
+	var clock := DraftView.round_duration(false)
+	if pairs:
+		clock = "1 × 1    %d s      /      2 × 2    %d s" % [Tuning.i("duel.round_s"), Tuning.i("teams.round_s")]
+	_text("RankedTime", clock, RANKED_X, 377, COLUMN, 33, 20, SOFT)
 	_text("PartyTime", DraftView.round_duration(true), PARTY_X, 377, COLUMN, 33, 20, LILAC)
 	_text("CasualTitle", Loc.t("Casual duel"), CASUAL_X, 410, COLUMN, 61, 41, PAPER, true, true)
 	_text("RankedTitle", Loc.t("Ranked duel"), RANKED_X, 410, COLUMN, 61, 41, PAPER, true, true)
@@ -268,7 +279,11 @@ func show_lobby(profile: Dictionary) -> void:
 	_text("Wins", _wins(), CASUAL_X, 519, COLUMN, 47, 30, SEA, true)
 	_text("Unranked", Loc.t("Unranked"), PARTY_X, 477, COLUMN, 41, 24, SOFT)
 	_text("Events", Loc.t("Rotating gravity events"), PARTY_X, 519, COLUMN, 47, 30, LILAC, true)
-	if _eligible():
+	if _eligible() and pairs:
+		_text("Standing", "1 × 1    " + _rating(), RANKED_X, 477, COLUMN, 41, 23, GOLD, true)
+		_text("PairStanding", "2 × 2    " + _rating(true), RANKED_X, 519, COLUMN, 47, 23, SEA, true)
+		_text("Season", Loc.t("Season") + "    " + str(_profile.get("season", "")), 338, 762, 440, 38, 23, SOFT)
+	elif _eligible():
 		_text("Season", Loc.t("Season") + "    " + str(_profile.get("season", "")), RANKED_X, 477, COLUMN, 41, 24, SOFT)
 		_text("Standing", _rating(), RANKED_X, 519, COLUMN, 47, 30, GOLD, true)
 	else:
@@ -279,7 +294,11 @@ func show_lobby(profile: Dictionary) -> void:
 		_text("NeedWins", Loc.t("Casual wins") + "    %d / 10" % wins, RANKED_X, 519, COLUMN, 47, 30, SEA if wins == 10 else GOLD, true)
 	_button("Casual", "[1]     " + Loc.t("Find opponent"), CASUAL_X, 596, 370, _join.bind(false), true)
 	var action := "[2]     " + Loc.t("Find opponent") if _eligible() else Loc.t("Locked")
-	_button("Ranked", action, RANKED_X, 596, 370, _join.bind(true), false, not _eligible())
+	if pairs:
+		_button("Ranked", "[2]    1 × 1", RANKED_X - 97, 596, 175, _join.bind(true), false, not _eligible())
+		_button("Doubles", "[4]    2 × 2", RANKED_X + 97, 596, 175, _join_doubles, false, not _eligible())
+	else:
+		_button("Ranked", action, RANKED_X, 596, 370, _join.bind(true), false, not _eligible())
 	_button("Party", "[3]     " + Loc.t("Find opponent"), PARTY_X, 596, 370, _join_party)
 	var casual_maps := _arena_names(false)
 	var ranked_maps := _arena_names(true)
@@ -288,8 +307,17 @@ func show_lobby(profile: Dictionary) -> void:
 		listed = _rotation(733, casual_maps)
 	else:
 		_door_arenas("CasualArenas", CASUAL_X, casual_maps)
-		_door_arenas("RankedArenas", RANKED_X, ranked_maps)
+		if pairs:
+			_text("RankedArenas", "1 × 1    " + ranked_maps, RANKED_X, 660, COLUMN, 29, 19, SOFT)
+			_text("PairArena", "2 × 2    " + DraftView.arena_title("library"), RANKED_X, 690, COLUMN, 28, 19, SOFT)
+		else:
+			_door_arenas("RankedArenas", RANKED_X, ranked_maps)
 		_door_arenas("PartyArenas", PARTY_X, casual_maps)
+	var weekend: Dictionary = profile.get("weekend", {})
+	if int(weekend.get("points", 0)) > 0 or weekend.get("champion", false):
+		_text("CupPoints", Loc.t("Tournament points") + "    " + str(weekend.get("points", 0)), 1262, 742, 472, 38, 22, SOFT)
+		if weekend.get("champion", false):
+			_text("CupChampion", Loc.t("Academy Champion"), 1262, 778, 472, 42, 25, GOLD, true)
 	_button("Leave", Loc.t("Leave") + "    [Esc]", 800, 778 if listed else 750, 316, _leave)
 	_focus_first()
 
@@ -303,23 +331,30 @@ func _pool_hint(games: int) -> void:
 	_pool.text = Loc.t("New players only · Fewer than 10 casual duels") if count < 10 else Loc.t("Experienced players only · 10 or more casual duels")
 
 
-func show_queue(is_ranked: bool, position: int, games: int = -1, party := false) -> void:
+func show_queue(is_ranked: bool, position: int, games: int = -1, party := false, doubles := false) -> void:
 	var place := Loc.t("Queue position") + "    " + str(position)
 	party = party and not is_ranked
-	if state == "queue" and ranked == is_ranked and _party == party:
+	if state == "queue" and ranked == is_ranked and _party == party and _doubles == doubles:
 		_queue_position.text = place
 		_pool_hint(games)
 		return
 	ranked = is_ranked
 	_party = party
+	_doubles = doubles
 	_begin("queue")
-	var listed := _rotation(158, _arena_names(ranked))
+	var pool: String = _arena_names(ranked)
+	if doubles:
+		var names := PackedStringArray()
+		for id: String in DuelMatch.Arenas.ranked_pool(true, _profile.get("evaluate_maps") == true):
+			names.append(DraftView.arena_title(id))
+		pool = " · ".join(names)
+	var listed := _rotation(158, pool)
 	_text("Title", _mode(), 800, 90 if listed else 99, 1170, 65 if listed else 77, 50, PAPER, true, true)
 	if ranked:
 		_emblem = _seal(Vector2(800, 352), 122.0, GOLD, true)
 	else:
 		_emblem = _seal(Vector2(800, 305 if listed else 295), 85.0 if listed else 91.0, LILAC if _party else SEA, false, _party)
-	_text("Search", Loc.t("Searching for an opponent"), 800, 511 if ranked else 420, 1150, 62, 42, PAPER, true)
+	_text("Search", Loc.t("Searching for an opponent") + ("    /    2 × 2" if doubles else ""), 800, 511 if ranked else 420, 1150, 62, 42, PAPER, true)
 	if _party:
 		_text("Events", Loc.t("Rotating gravity events"), 800, 483, 1320, 42, 27, LILAC, true)
 		var events := "    ·    ".join([Loc.t("Gravity pull"), Loc.t("Sky launch"), Loc.t("Repulsion")])
@@ -346,9 +381,9 @@ func _process(dt: float) -> void:
 
 
 ## A friends server has no public queues. Its only exit is leave_requested.
-func show_friends(joined: int, total: int, arena := "lake", teams := false, seat := -1, open_arena := false) -> void:
+func show_friends(joined: int, total: int, arena := "lake", teams := false, seat := -1, open_arena := false, doubles := false) -> void:
 	var count := "%d / %d" % [joined, total]
-	var map_name := Loc.t("Unranked")
+	var map_name := Loc.t("Ranked duel") if doubles else Loc.t("Unranked")
 	var hint := DraftView.arena_hint(arena)
 	if not hint.is_empty():
 		map_name = DraftView.arena_title(arena) + "     /     " + map_name
@@ -622,7 +657,8 @@ func _solo_scores(score: Array, seat: int, winner: int) -> void:
 			_text("Winner", Loc.t("Winner"), x, 505, 274, 48, 28, GOLD, true)
 
 
-func show_result(profile: Dictionary, won: int, score: Array, delta: float, is_ranked: bool, reason: String, party := false) -> void:
+func show_result(profile: Dictionary, won: int, score: Array, delta: float, is_ranked: bool, reason: String, party := false, doubles := false) -> void:
+	_doubles = doubles
 	_profile = profile.duplicate(true)
 	ranked = is_ranked
 	_party = party and not ranked
@@ -636,13 +672,16 @@ func show_result(profile: Dictionary, won: int, score: Array, delta: float, is_r
 	for i in 2:
 		var x := 542 if i == 0 else 1058
 		var col := SEA if i == 0 else GOLD
-		_text("Seat%d" % i, Loc.t("You") if i == 0 else Loc.t("Opponent"), x, 307, 325, 44, 27, col, true)
+		var label := Loc.t("You") if i == 0 else Loc.t("Opponent")
+		if doubles:
+			label = Loc.t("Your team") if i == 0 else Loc.t("Opponents")
+		_text("Seat%d" % i, label, x, 307, 325, 44, 27, col, true)
 		_text("Score%d" % i, str(int(score[i])) if i < score.size() else "–", x, 351, 330, 132, 100, PAPER, true, true)
 	_seal(Vector2(800, 392), 73.0, ink, ranked, _party)
 	var detail := Loc.t(reason) if reason != "" else ""
 	_text("Reason", detail if detail != outcome else "", 800, 501, 1210, 53, 26, SOFT)
 	if ranked and won != -2:
-		_text("Standing", _rating(), 800, 567, 1220, 59, 37, PAPER, true)
+		_text("Standing", _rating(doubles), 800, 567, 1220, 59, 37, PAPER, true)
 		var colour := SEA if delta > 0.0 else (ROSE if delta < 0.0 else SOFT)
 		_text("Delta", "Glicko-2     %+.1f" % delta, 800, 624, 720, 47, 26, colour, true)
 	elif _party:
@@ -650,7 +689,7 @@ func show_result(profile: Dictionary, won: int, score: Array, delta: float, is_r
 	elif not ranked:
 		_text("Wins", _wins() + "     /     " + Loc.t("Duels played") + "    " + str(int(_profile.get("games", 0))),
 			800, 580, 1250, 58, 33, SEA, true)
-	_button("Again", Loc.t("Duel again"), 577, 727, 396, _join_party if _party else _join.bind(ranked), true, ranked and not _eligible())
+	_button("Again", Loc.t("Duel again"), 577, 727, 396, _join_doubles if doubles else (_join_party if _party else _join.bind(ranked)), true, ranked and not _eligible())
 	_button("Lobby", Loc.t("Return to lobby") + "    [Esc]", 1023, 727, 396, _back)
 	_focus_first()
 
@@ -666,6 +705,12 @@ func _join(value: bool) -> void:
 		return
 	_lock()
 	join_requested.emit(value)
+
+
+func _join_doubles() -> void:
+	if visible and not _blocked and _eligible() and _profile.has("doubles"):
+		_lock()
+		doubles_requested.emit()
 
 
 func _join_party() -> void:
@@ -701,9 +746,11 @@ func _input(ev: InputEvent) -> void:
 			"queue": _cancel()
 			"result": _back()
 			_: _leave()
-	elif state == "lobby" and code in [KEY_1, KEY_2, KEY_3]:
+	elif state == "lobby" and code in [KEY_1, KEY_2, KEY_3, KEY_4]:
 		get_viewport().set_input_as_handled()
-		if code == KEY_3:
+		if code == KEY_4:
+			_join_doubles()
+		elif code == KEY_3:
 			_join_party()
 		else:
 			_join(code == KEY_2)

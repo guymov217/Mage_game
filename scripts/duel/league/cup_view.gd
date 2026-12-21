@@ -14,6 +14,7 @@ static func open(parent: Node) -> Node:
 class Bracket extends Hall:
 	signal veto_requested(arena: String)
 
+	const Weekend := preload("res://scripts/duel/league/cup_weekend.gd")
 	const MID := Vector2(800, 420)
 	const MAPS := ["courtyard", "library"]
 	var _cup := {}
@@ -92,6 +93,8 @@ class Bracket extends Hall:
 			return
 		var seconds := ceili(maxi(0, _deadline - Time.get_ticks_msec()) / 1000.0)
 		_clock.text = "%02d:%02d" % [floori(seconds / 60.0), seconds % 60]
+		if seconds >= 3600:
+			_clock.text = "%02d:%02d:%02d" % [floori(seconds / 3600.0), floori(seconds / 60.0) % 60, seconds % 60]
 		_clock.add_theme_color_override("font_color", ROSE if seconds <= 10 else GOLD)
 
 
@@ -101,6 +104,8 @@ class Bracket extends Hall:
 		if id < 0:
 			return "—"
 		if _cup.phase == "register" and id < _cup.tree.humans and not _cup.present[id]:
+			if _cup.has("weekend") and id < _cup.weekend.booked:
+				return Loc.t("Wizard") + " " + _cup.names[id].trim_prefix("Wizard ") + "  ·"
 			return Loc.t("Open seat")
 		var tag: String = _cup.names[id]
 		if tag.begins_with("Bot "):
@@ -112,14 +117,23 @@ class Bracket extends Hall:
 
 	func _header() -> void:
 		var champion: bool = _cup.get("title", false) or (_cup.phase == "complete" and _cup.tree.champion == _cup.me)
-		_text("Title", Loc.t("Private tournament"), 800, 92, 720, 60, 42, PAPER, true, true)
+		var title := Loc.t("Private tournament")
+		var points: int = _cup.points
+		if _cup.has("weekend"):
+			title = Loc.t("Weekend rehearsal") if _cup.weekend.rehearsal else Loc.t("Weekend tournament")
+			champion = _cup.weekend.award.champion
+			points = _cup.weekend.award.points
+		_text("Title", title, 800, 92, 720, 60, 42, PAPER, true, true)
 		_text("Local", Loc.t("You") + "    " + _name_of(_cup.me), 233, 87, 360, 37, 26, SEA, true)
 		_text("Distinction", Loc.t("Academy Champion") if champion else Loc.t("Unranked"),
 			233, 124, 360, 28, 19, GOLD if champion else SOFT, true)
-		_text("Points", Loc.t("Tournament points") + "    %d" % _cup.points, 1367, 87, 360, 37, 24, GOLD, true)
+		_text("Points", Loc.t("Tournament points") + "    %d" % points, 1367, 87, 360, 37, 24, GOLD, true)
 		var connected := "%d / %d" % [_cup.present.count(true), _cup.tree.humans]
 		var bots := int(_cup.tree.size) - int(_cup.tree.humans)
-		_text("Registration", Loc.t("Wizard") + "   " + connected + "     ·     " + Loc.t("Bot") + "   %d" % bots,
+		var status := Loc.t("Wizard") + "   " + connected + "     ·     " + Loc.t("Bot") + "   %d" % bots
+		if _cup.has("weekend"):
+			status = Loc.t("Registered") + "   %d / %d     ·     " % [_cup.weekend.booked, _cup.tree.humans] + Loc.t("Online") + "   %d" % _cup.present.count(true)
+		_text("Registration", status,
 			1367, 124, 360, 28, 19, SOFT)
 		_emblem = _seal(Vector2(800, 253), 64.0, GOLD, true)
 		_text("Final", Loc.t("Final"), 800, 328, 245, 35, 24, GOLD, true, true)
@@ -205,6 +219,11 @@ class Bracket extends Hall:
 			"register", "paused":
 				status = Loc.t("Waiting for friends") if _cup.phase == "register" else Loc.t("Waiting for the other player")
 				hint = Loc.t("After 3 minutes, an absent player forfeits.")
+				if _cup.phase == "register" and _cup.has("weekend"):
+					footer = Loc.t("Rehearsal only. No rewards.") if _cup.weekend.rehearsal else Loc.t("Registered") + "     ·     " + Loc.t("After 3 minutes, an absent player forfeits.")
+					status = Loc.t("Waiting for the other player") if _cup.weekend.check_in else Weekend.label(_cup.weekend.start)
+					if not _cup.weekend.check_in:
+						hint = Loc.t("Your seat is saved. Return here by the start time.")
 			"veto":
 				if _interactive:
 					status = Loc.t("Ban one arena")
@@ -232,7 +251,8 @@ class Bracket extends Hall:
 					status = Loc.t("Match cancelled")
 				elif _cup.tree.champion == _cup.me:
 					status = Loc.t("Victory")
-					hint = Loc.t("Academy Champion")
+					if not _cup.has("weekend") or _cup.weekend.award.champion:
+						hint = Loc.t("Academy Champion")
 				else:
 					status = Loc.t("Tournament complete")
 		if _cup.phase in ["veto", "draft", "play"] and not pair.is_empty() and not _interactive:

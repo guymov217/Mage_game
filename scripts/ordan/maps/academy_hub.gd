@@ -15,7 +15,7 @@ extends Node3D
 ##   library          its vestibule x -20.5..-12.5, y 2.5..14.5 (door from the court at (-12.5, 8.5)) with the spellbook
 ##                    lectern; the library's own mass behind it (lit windows; its door closed: not built yet)
 ##   lab tower        12-sided, centre (24, 8.5), through the east door into the practice lab
-##   wand house       x 14..31, y -18..-5, door (16.5, -5) (closed and dark-ish: wands do not exist yet)
+##   wand house       x 14..31, y -18..-5, door (16.5, -5) with a working counter
 ##   practice yard    x -39..-15, y -29..-5, gate (-15, -7): free casting at dummies and cover; the academy repairs
 ##   five towers      Elements (-32, 46), Forces (-24, 70), Mind (0, 78), Life and Death (24, 70), Meta (32, 46): each its
 ##                    own roof and banners, doors closed until the trials exist
@@ -65,6 +65,8 @@ const TOWERS := [
 const PATH_TO_HALL := [Vector2(0, 0), Vector2(0, 19.0), Vector2(0, 25.6)]
 const PATH_TO_DAIS := [Vector2(0, 0), Vector2(0, 19.0), Vector2(0, 26.0), Vector2(-4.0, 30.0), Vector2(-4.5, 44.0)]
 
+signal workshop_requested
+signal course_requested
 signal lab_requested
 signal duel_requested(mode: String)
 signal book_toggled(open: bool)
@@ -148,6 +150,10 @@ func build(visuals_: bool) -> void:
 		_yard()
 	if not probe_skip.has("towers"):
 		_towers()
+	if visuals:
+		var life := preload("res://scripts/ordan/hub/academy_life.gd").new()
+		life.name = "evening_classes"
+		add_child(life)
 	ward = HubWard.make(self, WARD.position.x, WARD.end.x, WARD.position.y, WARD.end.y, visuals)
 
 
@@ -181,6 +187,8 @@ func spawn_player(arrive: String, look_ := {}, controls := true) -> void:
 		look = HubKit.at(0, 48, hall_floor_y)
 	var l: Dictionary = LookData.clean(look_) if not look_.is_empty() else LookData.default_look()
 	wizard = Wizard.spawn(self, at, look, LookData.color("robe", String(l.robe)), 0, "ice", String(l.name).replace(" ", "_"), "adept", l)
+	if controls:
+		wizard.show_wand_build(preload("res://scripts/duel/wand_parts.gd").saved(Save))
 	if ward != null and wizard.f != null:
 		ward.watch = wizard.f.torso
 	_arrive_t = 1.2 if arrive == "court" and controls else 0.0
@@ -394,6 +402,7 @@ func _court() -> void:
 		_pier(sx * 7.5, y1)
 	# The Waystand, off the hall's axis (never in front of the doors).
 	var ws := kit.piece("hub_waystand", "stone", HubKit.at(-4.5, 6.5), 0.0, HubKit.cyl(0.18, 3.4), Vector3(0, 1.7, 0), Callable(), Vector3(NAN, 0, 0), 0.8)
+	spots.append(HubSpot.make(self,HubKit.at(-4.5,6.18,1.45),"use","Academy trials","","",0.65,course_requested.emit))
 	if visuals:
 		for k in 5:
 			_lamp(ws, Vector3(0, 2.3 + 0.22 * k, 0), Color(1.0, 0.72, 0.45), 0.35, 2.5)
@@ -713,7 +722,11 @@ func _wand_house() -> void:
 		for side in [-1.0, 1.0]:
 			var yaw := HubKit.yaw_to(0, side)
 			kit.piece("hub_roof_s", "stone", HubKit.at(cx, -11.5, ridge), yaw, HubKit.box(Vector3(4.0, 0.35, 8.1)), Vector3(0, 0.17, 4.05), Callable(), Vector3(pitch, yaw, 0.0))
-	_closed_door(WAND_DOOR.x, WAND_DOOR.y + 0.45, 0, 1, "The Wand House")
+	var counter := _closed_door(WAND_DOOR.x, WAND_DOOR.y + 0.45, 0, 1, "The Wand House")
+	counter.kind = "use"
+	counter.body = ""
+	counter.verb = "Build a wand"
+	counter.action = workshop_requested.emit
 	_banner("wand", WAND_DOOR.x + 4.0, y1 + 0.4, 0, 1)
 	if visuals:
 		_lamp(self, HubKit.at(24.5, -4.2, 1.8), Color(1.0, 0.45, 0.18), 0.9, 4.5)

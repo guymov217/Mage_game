@@ -441,6 +441,12 @@ static func compose(r: RecognitionResult, ctx: CastContext = null) -> SpellSpec:
 		boosts *= Tuning.f("casting.crescendo_power")
 	if ctx.siphon:
 		boosts *= Tuning.f("casting.siphon_volume")
+	const Parts := preload("res://scripts/duel/wand_parts.gd")
+	var wand := Vector3.ONE
+	if ctx.wand_code != 0 and not ctx.ranked and not backfire:
+		wand = Parts.traits(Parts.clean(ctx.wand_code), subject, form == "bolt")
+		boosts *= wand.x
+		ex["wand"] = ctx.wand_code
 	var cap := Tuning.f("casting.channel_power_cap")
 	var homing_k := Tuning.f("homing.power") if homing else 1.0
 	ex["power_channels"] = boosts
@@ -473,7 +479,7 @@ static func compose(r: RecognitionResult, ctx: CastContext = null) -> SpellSpec:
 		var v0 := _size_entry("spell.bolt_speed_mps", src.speed_class)
 		var hs := Tuning.f("homing.speed") if homing else 1.0
 		var slow := _size_entry("spell.size_speed", size) * pow(charge, -Tuning.f("spell.charge_speed_exp")) / (1.0 + float(e1["mass"]) * Tuning.f("spell.mass_speed_drag"))
-		var speed0 := v0 * hs * slow
+		var speed0 := v0 * hs * slow * wand.y
 		speed = speed0
 		mass = matter * v0 * hs * power / maxf(speed0, 1e-6)
 		momentum = mass * speed0
@@ -578,6 +584,8 @@ static func compose(r: RecognitionResult, ctx: CastContext = null) -> SpellSpec:
 	parts["water"] = Tuning.f("mana.in_water_cost") if ctx.stance == CastContext.IN_WATER and subject == "water" else 1.0
 	parts["siphon"] = Tuning.f("casting.siphon_mana") if ctx.siphon else 1.0
 	parts["echo"] = Tuning.f("mana.echo_cost") if echo else 1.0
+	if wand.z != 1.0:
+		parts["wand"] = wand.z
 	var cost := 1.0
 	for k: String in parts:
 		cost *= float(parts[k])

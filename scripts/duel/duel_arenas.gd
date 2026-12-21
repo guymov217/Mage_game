@@ -7,6 +7,15 @@ const EXHIBITS := ["alchemy_lab", "greenhouse", "graveyard"]
 const GROUP := ["lake", "library"] + EXHIBITS
 const CASUAL := ["courtyard", "library", "lake"] + EXHIBITS
 const RANKED := ["courtyard", "library"]
+const RANKED_DOUBLES := ["library"]
+
+
+## A separate, mutually opted-in test league can exercise the candidates.
+## Do not expand valid(id, true), which also governs approved cup vetoes.
+static func ranked_pool(doubles := false, evaluate_maps := false) -> Array:
+	if doubles:
+		return GROUP if evaluate_maps else RANKED_DOUBLES
+	return CASUAL if evaluate_maps else RANKED
 
 
 ## Size alone is ambiguous. Four seats can play four different rulesets.

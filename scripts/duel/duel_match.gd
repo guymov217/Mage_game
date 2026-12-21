@@ -79,7 +79,9 @@ static func start(parent: Node, o: Dictionary) -> DuelMatch:
 	m.opts = o.duplicate()
 	var wants_open: bool = o.get("open_arena") == true
 	m.opts.party = (wants_open or bool(o.get("party", false))) and not bool(o.get("ranked", false))
-	if not Arenas.valid(m.opts.get("arena"), bool(o.get("ranked", false))):
+	var testing: bool = o.get("evaluate_maps") == true and o.get("mode") == "net" and o.get("ranked") == true \
+		and (o.get("dedicated") == true or o.get("replica") == true) and not o.get("cup", false)
+	if not Arenas.valid(m.opts.get("arena"), bool(o.get("ranked", false)) and not testing):
 		m.opts.arena = "courtyard"
 	m.networked = String(o.get("mode", "bot")) == "net"
 	# A bot room needs explicit training and the same sizes as LAN.
@@ -100,6 +102,12 @@ static func start(parent: Node, o: Dictionary) -> DuelMatch:
 		m.opts.players = seats
 	elif m.opts.training:
 		m.opts.players = seats
+	elif m.networked and o.get("doubles") == true and o.get("ranked") == true and o.get("teams") == true \
+			and room and o.get("players") == 4 and m.opts.arena in Arenas.ranked_pool(true, testing) and not o.get("party", false) \
+			and not o.get("coop", false) and not o.get("cup", false) \
+			and (o.get("dedicated", false) or o.get("replica", false)):
+		# Never admit a map without four valid spawn points.
+		m.opts.players = seats
 	elif m.opts.party and m.opts.arena in Arenas.GROUP and m.networked \
 			and (o.get("dedicated", false) or o.get("replica", false)) \
 			and Arenas.valid_room(o.get("players"), o.get("teams", false), wants_open):
@@ -107,10 +115,10 @@ static func start(parent: Node, o: Dictionary) -> DuelMatch:
 	if m.opts.players > 2 or m.opts.coop:
 		m.score.resize(m.opts.players)
 		m.score.fill(0)
-	# A private team match uses the friends lobby with its own clock and rules.
+	# Both ranked pairs and private teams use the team clock and rules.
 	m.opts.teams = m.opts.players in [4, 6] and o.get("teams", false) == true
 	m.opts.open_arena = wants_open and m.opts.players >= 4 and not m.opts.teams
-	if m.opts.party or m.opts.training:
+	if m.opts.party or m.opts.training or m.opts.teams:
 		m.opts.erase("bans")
 		var mode := "teams" if m.opts.teams else "party"
 		m.opts.merge({"round_s": Tuning.f(mode + ".round_s"), "final_test_at_s": Tuning.f(mode + ".final_test_at_s")})
@@ -381,6 +389,10 @@ func _duellists(rs: int) -> void:
 		var ci: CasterInput = inputs[s]
 		var cs: Caster = casters[s]
 		cs.ctx.ranked = bool(opts.get("ranked", false))
+		var wands: Variant = opts.get("wands", [])
+		if not cs.ctx.ranked and not opts.get("cup", false) and wands is Array and s < wands.size():
+			cs.ctx.wand_code = preload("res://scripts/duel/wand_parts.gd").clean(wands[s])
+			w.show_wand_build(cs.ctx.wand_code)
 		if opts.get("dedicated", false):
 			ci.human = false
 			ci.frame_clock = true

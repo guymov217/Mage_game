@@ -16,6 +16,9 @@ var last_result := {}
 var bans := []
 var ranked := false
 var teams := false
+var doubles := false
+var evaluate_maps := false
+var _wands := []
 var open_arena := false
 var coop := false
 var difficulty := 2
@@ -28,23 +31,26 @@ var _theme: ThemePlayer
 
 
 func _private_room() -> bool:
-	return coop or players > 2
+	return coop or (players > 2 and not doubles)
 
 
 ## The hall fixes the rules before the guest takes a seat. Never let a
 ## later lobby update, build or result silently change the agreed mode.
 func _same_mode(data: Dictionary) -> bool:
 	return is_same(data.get("teams", false), teams) and is_same(data.get("open_arena", false), open_arena) \
+		and is_same(data.get("doubles", false), doubles) and is_same(data.get("evaluate_maps", false), evaluate_maps) \
 		and is_same(data.get("coop", false), coop) and (not coop or is_same(data.get("difficulty"), difficulty))
 
 
 func open_client(options: Dictionary) -> void:
 	var port := int(options.get("port", 27643))
+	evaluate_maps = options.get("evaluate_maps") == true
 	if DisplayServer.get_name() != "headless":
 		_theme = ThemePlayer.make(self, options.get("embedded", false))
 		view = View.open(self)
 		view.join_requested.connect(join)
 		view.party_requested.connect(join.bind(false, true))
+		view.doubles_requested.connect(join.bind(true, false, true))
 		view.cancel_requested.connect(_cancel)
 		view.leave_requested.connect(_leave)
 	var opts := options.duplicate()
@@ -84,14 +90,20 @@ func _send_guest(data: Dictionary) -> void:
 	super._send_guest(data)
 
 
-func join(want_ranked: bool, want_party := false) -> void:
+func join(want_ranked: bool, want_party := false, want_doubles := false) -> void:
+	if want_doubles and (not want_ranked or _private_room() or not profile.get("doubles") is Dictionary):
+		return
 	if (want_ranked and want_party) or (_private_room() and not want_party):
 		return
 	if state in ["lobby", "result"] and (not want_ranked or profile.get("eligible", false)):
 		state = "joining"
 		party = want_party and not coop
 		ranked = want_ranked
-		_send_guest({"op": "join", "ranked": ranked, "party": party, "coop": coop, "difficulty": difficulty})
+		if not _private_room():
+			doubles = want_doubles
+			players = 4 if doubles else 2
+			teams = doubles
+		_send_guest({"op": "join", "doubles": doubles, "ranked": ranked, "party": party, "coop": coop, "difficulty": difficulty})
 
 
 func veto(map_id: String) -> void:
@@ -191,6 +203,28 @@ func _disconnected() -> void:
 	_fail("Connection lost")
 
 
+## The lobby and results both feed the same ledger view. Refuse
+## mismatched trial profiles and incomplete ranking snapshots before
+## updating the active account or invoking any typed UI helpers.
+func _valid_profile(p: Variant) -> bool:
+	if not p is Dictionary or not is_same(p.get("evaluate_maps", false), evaluate_maps):
+		return false
+	if not p.get("eligible") is bool or not p.get("lesson") is bool or not p.get("games") is int or not p.get("wins") is int:
+		return false
+	if p.games < 0 or p.wins < 0 or p.wins > p.games or not p.get("season") is String:
+		return false
+	if p.has("weekend") and (evaluate_maps or not preload("res://scripts/duel/league/cup_weekend.gd").valid_award(p.weekend)):
+		return false
+	if (doubles and not p.has("doubles")) or (p.has("doubles") and not p.doubles is Dictionary):
+		return false
+	for row: Dictionary in [p, p.get("doubles", p)]:
+		if not row.get("placements") is int or row.placements < 0 or row.placements > Store.PLACEMENTS:
+			return false
+		if not row.get("rating") is float or not is_finite(row.rating) or row.get("rank") not in Store.RANKS:
+			return false
+	return true
+
+
 func _message(kind: String, data: Variant, sender: int) -> void:
 	if closed or sender != 1 or kind != "duel_out" or not data is Dictionary or not data.get("op") is String:
 		return
@@ -198,6 +232,9 @@ func _message(kind: String, data: Variant, sender: int) -> void:
 		return
 	match data.op:
 		"cup_hall":
+			if evaluate_maps:
+				_fail("Server unavailable")
+				return
 			if state != "connecting":
 				return
 			var hello := _cup.hello(data, _options)
@@ -214,7 +251,8 @@ func _message(kind: String, data: Variant, sender: int) -> void:
 			_bracket(data)
 		"hall":
 			var shared: Variant = data.get("coop", false)
-			if data.get("v") != Arenas.VERSION or not Arenas.valid_room(data.get("players"), data.get("teams", false), data.get("open_arena", false), shared) \
+			if not is_same(data.get("evaluate_maps", false), evaluate_maps) or (evaluate_maps and (shared == true or not is_same(data.get("players"), 2))) \
+					or data.get("v") != Arenas.VERSION or not Arenas.valid_room(data.get("players"), data.get("teams", false), data.get("open_arena", false), shared) \
 					or data.players < 2 or (shared and (not data.get("difficulty") is int or data.difficulty not in [1, 2, 3])):
 				_fail("Server unavailable")
 				return
@@ -228,19 +266,24 @@ func _message(kind: String, data: Variant, sender: int) -> void:
 				party = not coop
 				state = "joining"
 				_send_guest({"op": "identity", "v": Arenas.VERSION, "players": players, "teams": teams, "open_arena": open_arena,
-					"coop": coop, "difficulty": difficulty, "handle": "", "look": _look()})
+					"coop": coop, "difficulty": difficulty, "handle": "", "look": _look(),
+					"wand": preload("res://scripts/duel/wand_parts.gd").saved(Save)})
 			elif state == "connecting" and Store.valid_id(data.get("server_id")):
-				_save_key = "league_server_" + data.server_id
-				_send_guest({"op": "identity", "v": Arenas.VERSION, "handle": str(Save.get_value(_save_key, "")),
+				_save_key = ("arena_eval_" if evaluate_maps else "league_server_") + data.server_id
+				_send_guest({"op": "identity", "v": Arenas.VERSION, "evaluate_maps": evaluate_maps, "handle": str(Save.get_value(_save_key, "")),
 					"lesson": Save.get_value("first_lesson_done", false) == true, "look": _look()})
 		"error":
 			_fail(str(data.get("reason", "")))
 		"lobby":
-			if _private_room() or _save_key.is_empty() or not Store.valid_id(data.get("handle")) or not data.get("profile") is Dictionary:
+			if state not in ["connecting", "joining", "queued"] or _private_room() or _save_key.is_empty() \
+					or not Store.valid_id(data.get("handle")) or not _valid_profile(data.get("profile")):
 				return
 			_deadline = 0
 			if data.handle != Save.get_value(_save_key, ""):
 				Save.set_value(_save_key, data.handle)
+			players = 2
+			teams = false
+			doubles = false
 			state = "lobby"
 			profile = data.profile
 			if is_instance_valid(view):
@@ -262,20 +305,21 @@ func _message(kind: String, data: Variant, sender: int) -> void:
 				else:
 					view.show_friends(data.joined, players, arena, teams, _waiting_seat, open_arena)
 		"queued":
-			if _private_room() or data.get("party") != party or data.get("ranked") != ranked:
+			if _private_room() or data.get("party") != party or data.get("ranked") != ranked or not is_same(data.get("doubles", false), doubles):
 				return
 			if state not in ["joining", "queued"] or not data.get("ranked") is bool or not data.get("position") is int:
 				return
 			state = "queued"
 			ranked = data.ranked
 			if is_instance_valid(view):
-				view.show_queue(ranked, data.position, int(profile.games), party)
+				view.show_queue(ranked, data.position, int(profile.games), party, doubles)
 		"draft":
 			if state != "queued" or data.get("party") != party or data.get("ranked") != ranked or not data.get("session") is int \
 					or data.session <= _session or not data.get("seat") is int or data.seat < 0 or data.seat >= players:
 				return
-			if not _same_mode(data) or not Arenas.valid(data.get("arena"), ranked) or (_private_room() and data.arena != arena) \
-					or ((teams or open_arena or coop) and data.seat != _waiting_seat):
+			if not _same_mode(data) or not Arenas.valid(data.get("arena"), ranked and not evaluate_maps) or (_private_room() and data.arena != arena) \
+					or (doubles and data.arena not in Arenas.ranked_pool(true, evaluate_maps)) \
+					or ((_private_room() and (teams or open_arena or coop)) and data.seat != _waiting_seat):
 				_fail("Server unavailable")
 				return
 			if not _cup.room.is_empty():
@@ -291,14 +335,14 @@ func _message(kind: String, data: Variant, sender: int) -> void:
 			local_seat = data.seat
 			_choice = ""
 			bans = []
-			if party or coop:
+			if party or coop or doubles:
 				state = "reveal"
 				# Keep the final teams visible for the reveal beat. Otherwise
 				# the last player can miss the team screen entirely.
 				if coop and is_instance_valid(view):
 					view.show_coop(players, players, arena, local_seat, difficulty)
 				elif (teams or open_arena) and is_instance_valid(view):
-					view.show_friends(players, players, arena, teams, local_seat, open_arena)
+					view.show_friends(players, players, arena, teams, local_seat, open_arena, doubles)
 				else:
 					_status_text("Preparing the arena")
 				if is_instance_valid(_theme):
@@ -325,13 +369,18 @@ func _match_packet(data: Dictionary) -> void:
 		"build":
 			if not _cup.room.is_empty() and (not is_same(data.get("cup"), true) or not is_same(data.get("best_of"), _cup.best_of)):
 				return
-			if state in ["reveal", "play"] and not _opening and data.get("bans") == bans and (bans.is_empty() if party or coop else Rules.valid(bans)):
+			if state in ["reveal", "play"] and not _opening and data.get("bans") == bans and (bans.is_empty() if party or coop or doubles else Rules.valid(bans)):
 				if not _same_mode(data) or (coop and (state != "reveal" or not is_same(data.get("round"), 1))):
 					_fail("Server unavailable")
 					return
 				if is_instance_valid(_picker):
 					_picker.queue_free()
 					_picker = null
+				_wands.clear()
+				var codes: Variant = data.get("wands")
+				if _private_room() and codes is Array and codes.size() == players:
+					for code: Variant in codes:
+						_wands.append(preload("res://scripts/duel/wand_parts.gd").clean(code))
 				Server.loading(net, 1, true)
 				state = "build"
 				_guest_round(data)
@@ -371,9 +420,14 @@ func _match_packet(data: Dictionary) -> void:
 					reason = "Opponent left"
 				view.show_standings(data.score, local_seat, data.winner, reason, teams, open_arena)
 		"result":
-			if _private_room() or data.get("party") != party or not data.get("profile") is Dictionary or not data.get("score") is Array or data.score.size() != 2 \
-					or data.get("won") not in [-2, -1, 0, 1] or data.get("ranked") != ranked:
+			if _private_room() or not is_same(data.get("party"), party) or not _valid_profile(data.get("profile")) \
+					or not data.get("score") is Array or data.score.size() != 2 or not data.get("reason") is String \
+					or not data.get("won") is int or data.won not in [-2, -1, 0, 1] or not is_same(data.get("ranked"), ranked) \
+					or not is_same(data.get("doubles", false), doubles) or not data.get("delta") is float or not is_finite(data.delta):
 				return
+			for points: Variant in data.score:
+				if not points is int or points < 0 or points > 3:
+					return
 			last_result = data
 			profile = data.profile
 			_clear_court()
@@ -383,7 +437,7 @@ func _match_packet(data: Dictionary) -> void:
 					_theme.stop()
 					_theme.queue_free()
 				_theme = ThemePlayer.make(self, true)
-				view.show_result(profile, data.won, data.score, data.delta, ranked, data.reason, party)
+				view.show_result(profile, data.won, data.score, data.delta, ranked, data.reason, party, doubles)
 		"state", "part", "world", "journal", "hud", "ice":
 			if state in ["play", "build"]:
 				super._message("duel_out", data, 1)
@@ -394,8 +448,8 @@ func _start() -> void:
 		_theme.stop()
 		_theme.queue_free()
 		_theme = null
-	var opts := {"party": party, "teams": teams, "players": players, "arena": arena, "mode": "net", "seed": _options.seed, "ranked": ranked, "replica": true,
-		"open_arena": open_arena, "room_looks": _room_looks, "local_slot": local_seat, "coop": coop, "difficulty": difficulty}
+	var opts := {"party": party, "teams": teams, "players": players, "arena": arena, "mode": "net", "seed": _options.seed, "ranked": ranked, "evaluate_maps": evaluate_maps, "replica": true,
+		"open_arena": open_arena, "room_looks": _room_looks, "wands": _wands.duplicate(), "doubles": doubles, "local_slot": local_seat, "coop": coop, "difficulty": difficulty}
 	if coop:
 		opts.merge({"foe": "coop", "probe": _options.get("probe", false)})
 	else:

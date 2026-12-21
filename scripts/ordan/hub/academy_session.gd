@@ -111,6 +111,8 @@ func _wire_hub(hub: AcademyHub) -> void:
 	hub.ui = ui
 	hub.duel_requested.connect(_to_duel)
 	hub.lab_requested.connect(enter_lab)
+	hub.course_requested.connect(enter_course)
+	hub.workshop_requested.connect(open_workshop)
 	hub.book_toggled.connect(_on_book)
 	hub.maker_requested.connect(_on_mirror)
 	scene = hub
@@ -482,7 +484,8 @@ func _to_duel(mode: String) -> void:
 		_enter_league()
 		return
 	var duel := DuelMatch.start(self, {"mode": "bot", "foe": "bot", "bot_tier": Tuning.i("bot.default_tier"),
-		"headless": headless, "seed": int(Save.get_value("duel_matches_played", 0)) + 1})
+		"headless": headless, "wands": [preload("res://scripts/duel/wand_parts.gd").saved(Save)],
+		"seed": int(Save.get_value("duel_matches_played", 0)) + 1})
 	duel.process_mode = Node.PROCESS_MODE_PAUSABLE
 	duel.match_ended.connect(_on_match_ended.bind(duel))
 	scene = duel
@@ -705,3 +708,66 @@ func quit_to_title() -> void:
 	first_run = is_first_run()
 	open_title(false)
 	_busy = false
+
+
+func open_workshop() -> void:
+	if _busy or state!="hub" or overlay!=null or ui.paused or ui.book!=null:
+		return
+	input.release_controls()
+	ui.show_prompt("")
+	ui.show_card("","")
+	var shop := preload("res://scripts/ordan/hub/wand_workshop.gd").new()
+	overlay=shop
+	add_child(shop)
+	shop.closed.connect(_leave_workshop)
+	if not get_tree().paused:
+		_paused_world=true
+		get_tree().paused=true
+	if not headless:
+		Input.mouse_mode=Input.MOUSE_MODE_VISIBLE
+
+
+func _leave_workshop() -> void:
+	if scene is AcademyHub and is_instance_valid(scene.wizard):
+		scene.wizard.show_wand_build(preload("res://scripts/duel/wand_parts.gd").saved(Save))
+	overlay=null
+	_resume_world()
+	if not headless:
+		Input.mouse_mode=Input.MOUSE_MODE_CAPTURED
+
+
+func enter_course(restart := false) -> void:
+	if _busy or not in_hub or state!="hub" or overlay!=null or ui.paused or ui.book!=null:
+		return
+	_busy=true
+	input.release_controls()
+	theme.fade_out(Tuning.f("hub.fade_s"))
+	await ui.fade_to(1.0,Tuning.f("hub.fade_s")).finished
+	theme.stop()
+	theme.queue_free()
+	theme=null
+	_drop_scene()
+	in_hub=false
+	state="course"
+	await get_tree().process_frame
+	var course := preload("res://scripts/ordan/hub/academy_course.gd").new()
+	add_child(course)
+	scene=course
+	course.returned.connect(_leave_course)
+	course.start(headless,restart)
+	move_child(input,-1)
+	move_child(ui,-1)
+	await ui.fade_to(0.0,Tuning.f("hub.fade_s")).finished
+	_busy=false
+
+
+func _leave_course() -> void:
+	if _busy or state!="course":
+		return
+	_busy=true
+	await ui.fade_to(1.0,Tuning.f("hub.fade_s")).finished
+	_drop_scene()
+	await get_tree().process_frame
+	open_hub("court")
+	await ui.fade_to(0.0,Tuning.f("hub.fade_s")).finished
+	_busy=false

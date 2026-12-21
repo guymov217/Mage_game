@@ -2,6 +2,7 @@
 setlocal DisableDelayedExpansion
 set "ORDAN_COOP="
 set "ORDAN_CUP="
+set "ORDAN_WEEKEND="
 cd /d "%~dp0"
 set "GAME=%~dp0Mage_game"
 if not exist "%GAME%\project.godot" if exist "%~dp0..\..\project.godot" set "GAME=%~dp0..\.."
@@ -29,6 +30,8 @@ echo.
 echo    O R D A N   /   Academy and multiplayer
 echo.
 echo    A    Academy - title, wizard maker and library
+echo    I    Visit the academy now - I builds a wand, F3 starts the trials
+echo    W    Weekend cup or 90-second rehearsal on this LAN
 echo    L    First lesson
 echo    Y    Spell lab - change target and compare combinations
 echo    G    Open your spellbook
@@ -51,10 +54,14 @@ echo    S    Run the dedicated duel server on this trusted LAN
 echo    M    Join a tournament, a friends room or the duel hall
 echo    C    Academy with a duel server address
 echo    N    School lab - try 28 schools against a bot (F2)
+echo    E    Map evaluation on LAN - separate test ratings
 echo    Q    Quit
 echo.
-choice /C HJBPTALYGDVSMCFK2348OUNQ /N /M "Choose a mode   "
-if errorlevel 24 exit /b 0
+choice /C HJBPTALYGDVSMCFK2348OUNIWEQ /N /M "Choose a mode   "
+if errorlevel 27 exit /b 0
+if errorlevel 26 goto Evaluation
+if errorlevel 25 goto Weekend
+if errorlevel 24 goto AcademyWalk
 if errorlevel 23 goto SchoolLab
 if errorlevel 22 goto Cup
 if errorlevel 21 goto Coop
@@ -79,6 +86,27 @@ if errorlevel 3 goto Bot
 if errorlevel 2 goto Join
 if errorlevel 1 goto Host
 exit /b 1
+:AcademyWalk
+set "MODE=--hub"
+goto Play
+:Weekend
+echo    1   Saturday at 18:00 UTC, 8 human seats
+echo    2   Saturday at 18:00 UTC, 16 human seats
+echo    3   Rehearsal with bots, 90-second countdown, no awards
+choice /C 123 /N /M "Choose an event   "
+if errorlevel 4 exit /b 1
+if not errorlevel 1 exit /b 1
+set "EVENT_CHOICE=%ERRORLEVEL%"
+set "ORDAN_WEEKEND=1"
+if "%EVENT_CHOICE%"=="3" (
+  set "ORDAN_WEEKEND=2"
+  goto Cup
+)
+set "ORDAN_CUP=8"
+if "%EVENT_CHOICE%"=="2" set "ORDAN_CUP=16"
+set "ORDAN_SEATS=%ORDAN_CUP%"
+set "ORDAN_CUP_TIER=2"
+goto CupHost
 :Cup
 echo.
 echo    Single elimination. First to 2 wins. First to 3 in the final.
@@ -183,7 +211,7 @@ echo This window runs the room. Keep it open until everyone is done.
 echo Use a trusted LAN only. Do not forward the port to the Internet.
 :RunRoom
 set "ORDAN_DUEL_ADDRESS=127.0.0.1"
-powershell.exe -NoProfile -Command "$env:ORDAN_DUEL_LAUNCHER_PID=[string]$PID; $serverArgs=@('--headless','--path','.','--','--duel-server','27643','--duel-friends',$env:ORDAN_SEATS); if([int]$env:ORDAN_SEATS -gt 1){$serverArgs+='--duel-lan'}; if($env:ORDAN_CUP){$serverArgs+=@('--duel-tournament',$env:ORDAN_CUP,'--cup-tier',$env:ORDAN_CUP_TIER)}else{$serverArgs+=@('--duel-map',$env:ORDAN_GROUP_MAP); if($env:ORDAN_TEAMS -eq '1'){$serverArgs+='--duel-teams'}; if($env:ORDAN_OPEN -eq '1'){$serverArgs+='--duel-open'}; if($env:ORDAN_COOP){$serverArgs+='--duel-coop'; $serverArgs+=$env:ORDAN_COOP}}; $proc=Start-Process -WindowStyle Hidden -FilePath $env:ENGINE -WorkingDirectory $env:GAME -ArgumentList $serverArgs -PassThru; Write-Host 'Opening a private room on UDP 27643...'; if($proc.WaitForExit(8000)){Write-Host 'Could not open the room. Check whether a duel server is already running.';exit 1}; Start-Process -FilePath $env:ENGINE -WorkingDirectory $env:GAME -ArgumentList '--path','.','--','--duel-queue'; Read-Host 'Press Enter to close the room for everyone' | Out-Null"
+powershell.exe -NoProfile -Command "$env:ORDAN_DUEL_LAUNCHER_PID=[string]$PID; $serverArgs=@('--headless','--single-threaded-scene','--path','.','--','--duel-server','27643','--duel-friends',$env:ORDAN_SEATS); if([int]$env:ORDAN_SEATS -gt 1){$serverArgs+='--duel-lan'}; if($env:ORDAN_CUP){$serverArgs+=@('--duel-tournament',$env:ORDAN_CUP,'--cup-tier',$env:ORDAN_CUP_TIER); if($env:ORDAN_WEEKEND){$serverArgs+='--cup-weekend'}; if($env:ORDAN_WEEKEND -eq '2'){$serverArgs+='--cup-rehearsal'}}else{$serverArgs+=@('--duel-map',$env:ORDAN_GROUP_MAP); if($env:ORDAN_TEAMS -eq '1'){$serverArgs+='--duel-teams'}; if($env:ORDAN_OPEN -eq '1'){$serverArgs+='--duel-open'}; if($env:ORDAN_COOP){$serverArgs+='--duel-coop'; $serverArgs+=$env:ORDAN_COOP}}; $proc=Start-Process -WindowStyle Hidden -FilePath $env:ENGINE -WorkingDirectory $env:GAME -ArgumentList $serverArgs -PassThru; Write-Host 'Opening a private room on UDP 27643...'; if($proc.WaitForExit(8000)){Write-Host 'Could not open the room. Check whether a duel server is already running.';exit 1}; Start-Process -FilePath $env:ENGINE -WorkingDirectory $env:GAME -ArgumentList '--path','.','--','--duel-queue'; Read-Host 'Press Enter to close the room for everyone' | Out-Null"
 if errorlevel 1 pause
 exit /b
 :OpenTraining
@@ -258,10 +286,25 @@ if "%PICK%"=="6" set "ORDAN_GROUP_MAP=graveyard"
 if %PICK% lss 1 exit /b 1
 if %PICK% gtr 6 exit /b 1
 exit /b 0
+:Evaluation
+echo    EVALUATION ONLY - ratings are separate from the regular league.
+echo    Use a trusted LAN. Keep this server open and join via E then 2.
+choice /C 12 /N /M "1 Host a test league   2 Join a test league    "
+if errorlevel 3 exit /b 1
+if errorlevel 2 goto EvaluationClient
+if not errorlevel 1 exit /b 1
+powershell.exe -NoProfile -Command "$env:ORDAN_DUEL_LAUNCHER_PID=[string]$PID; $proc=Start-Process -WindowStyle Hidden -FilePath $env:ENGINE -WorkingDirectory $env:GAME -ArgumentList '--headless','--single-threaded-scene','--path','.','--','--duel-server','27644','--duel-lan','--duel-evaluate-maps' -PassThru; Write-Host 'Starting Ordan on UDP 27644...'; if($proc.WaitForExit(8000)){Write-Host 'Startup failed. Check the port and Godot log.';exit 1}; Read-Host 'Press Enter to shut down this server after all matches' | Out-Null"
+if errorlevel 1 pause
+exit /b
+:EvaluationClient
+set "ORDAN_DUEL_ADDRESS=127.0.0.1"
+set /p "ORDAN_DUEL_ADDRESS=Test server LAN address [Enter for this computer]   "
+set "MODE=--duel-evaluate-maps --duel-queue"
+goto Play
 :Server
 echo Keep this window open. On both computers use M with the same server address.
 echo Use only on a trusted LAN. Do not forward the port to the Internet.
-powershell.exe -NoProfile -Command "$env:ORDAN_DUEL_LAUNCHER_PID=[string]$PID; $proc=Start-Process -WindowStyle Hidden -FilePath $env:ENGINE -WorkingDirectory $env:GAME -ArgumentList '--headless','--path','.','--','--duel-server','27643','--duel-lan' -PassThru; Write-Host 'Starting Ordan on UDP 27643...'; if($proc.WaitForExit(8000)){Write-Host 'Startup failed. Check the port and Godot log.';exit 1}; Read-Host 'Press Enter to shut down this server after all matches' | Out-Null"
+powershell.exe -NoProfile -Command "$env:ORDAN_DUEL_LAUNCHER_PID=[string]$PID; $proc=Start-Process -WindowStyle Hidden -FilePath $env:ENGINE -WorkingDirectory $env:GAME -ArgumentList '--headless','--single-threaded-scene','--path','.','--','--duel-server','27643','--duel-lan' -PassThru; Write-Host 'Starting Ordan on UDP 27643...'; if($proc.WaitForExit(8000)){Write-Host 'Startup failed. Check the port and Godot log.';exit 1}; Read-Host 'Press Enter to shut down this server after all matches' | Out-Null"
 if errorlevel 1 pause
 exit /b
 :Connected

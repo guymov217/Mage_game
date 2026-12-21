@@ -17,9 +17,14 @@ var server_id: String:
 	get:
 		return _server_id
 var _server_id := ""
+var _evaluation := false
 var _path := ""
 var _players := {}
 var _settled := {}
+
+
+func ledger_path() -> String:
+	return _path
 
 
 static func valid_id(id: Variant) -> bool:
@@ -73,8 +78,8 @@ static func rank_for(rating: float, placements: int) -> String:
 	return RANKS[tier]
 
 
-static func _eligible(p: Dictionary) -> bool:
-	return p.lesson and p.wins >= WIN_REQUIREMENT
+func _eligible(p: Dictionary) -> bool:
+	return _evaluation or (p.lesson and p.wins >= WIN_REQUIREMENT)
 
 
 ## The public snapshot omits private volatility and has no live references.
@@ -87,7 +92,25 @@ func profile(id: String) -> Dictionary:
 		"wins": int(p.wins), "games": int(p.games), "lesson": p.lesson, "eligible": _eligible(p)}
 
 
-## Apply quarter boundaries lazily. A single timestamp covers both seats.
+## Legacy ledgers gain the second rating only after the first ranked
+## team game. The same quarter boundary resets both ladders.
+static func _team_record(p: Dictionary) -> Dictionary:
+	if p.has("doubles"):
+		return p.doubles.duplicate()
+	var record := Rating.initial()
+	record.placements = 0
+	return record
+
+
+func doubles_profile(id: String) -> Dictionary:
+	if not known(id):
+		return {}
+	var pair := _team_record(_player(id, _season()))
+	return {"rating": float(pair.rating), "rd": float(pair.rd), "placements": int(pair.placements),
+		"rank": rank_for(pair.rating, pair.placements)}
+
+
+## Apply quarter boundaries lazily. A single timestamp covers all seats.
 func _player(id: String, season: String) -> Dictionary:
 	var p: Dictionary = _players.get(id, {})
 	if p.get("season", "") == season:
@@ -144,8 +167,54 @@ func settle(match_id: String, ids: Array, winner: int, ranked: bool) -> bool:
 	return _commit(players, matches)
 
 
+## One 2v2 game is a single Glicko period and one placement. Each
+## player faces one virtual opponent with the other side's mean rating
+## and RMS uncertainty. All four see the same pre-match snapshot.
+func settle_doubles(match_id: String, ids: Array, winner: int) -> bool:
+	if _path.is_empty() or not _match_key(match_id) or _settled.has(match_id):
+		return false
+	if ids.size() != 4 or winner not in [-1, 0, 2]:
+		return false
+	var season := _season()
+	var before := []
+	var updated := _players.duplicate()
+	for seat in 4:
+		var id: Variant = ids[seat]
+		if not id is String or ids.find(id) != seat or not known(id):
+			return false
+		var p := _player(id, season)
+		if not _eligible(p):
+			return false
+		updated[id] = p
+		before.append(_team_record(p))
+	for seat in 4:
+		var leader := 0 if seat < 2 else 2
+		var left: Dictionary = before[2 - leader]
+		var right: Dictionary = before[3 - leader]
+		var result := {"rating": (left.rating + right.rating) * 0.5,
+			"rd": sqrt((left.rd * left.rd + right.rd * right.rd) * 0.5),
+			"score": 0.5 if winner < 0 else float(winner == leader)}
+		var next := Rating.period(before[seat], [result])
+		next.placements = mini(PLACEMENTS, before[seat].placements + 1)
+		updated[ids[seat]].doubles = next
+	var matches := _settled.duplicate()
+	matches[match_id] = true
+	return _commit(updated, matches)
+
+
 ## Return false on malformed files. Never silently start a second ledger.
 func open(path: String = DEFAULT_PATH) -> bool:
+	return _open(path, false)
+
+
+## No custom path is accepted for test ratings. Check both path and
+## on-disk mode so even a renamed ledger cannot cross between pools.
+func open_evaluation(port: int) -> bool:
+	return port >= 1024 and port <= 65535 and _open("user://arena_eval_%d.json" % port, true)
+
+
+func _open(path: String, evaluation: bool) -> bool:
+	_evaluation = evaluation
 	_path = ""
 	_server_id = ""
 	_players = {}
@@ -171,7 +240,7 @@ func open(path: String = DEFAULT_PATH) -> bool:
 	var parsed := JSON.new()
 	var error := parsed.parse(f.get_as_text())
 	f.close()
-	if error != OK or not _valid_file(parsed.data):
+	if error != OK or not _valid_file(parsed.data) or not is_same(parsed.data.get("evaluation", false), _evaluation):
 		return false
 	_path = dest
 	_players = parsed.data.players
@@ -179,6 +248,8 @@ func open(path: String = DEFAULT_PATH) -> bool:
 	for p: Dictionary in _players.values():
 		for key in ["games", "wins", "placements"]:
 			p[key] = int(p[key])
+		if p.has("doubles"):
+			p.doubles.placements = int(p.doubles.placements)
 	if not parsed.data.has("server_id"):
 		return _assign_identity()
 	_server_id = parsed.data.server_id
@@ -218,6 +289,16 @@ static func _valid_file(data: Variant) -> bool:
 				return false
 			if key in ["games", "wins", "placements"] and (n < 0 or n != floor(n) or n > 2147483647):
 				return false
+		if p.has("doubles"):
+			if not p.doubles is Dictionary:
+				return false
+			for key in ["rating", "rd", "volatility", "placements"]:
+				var number: Variant = p.doubles.get(key)
+				if not (number is int or number is float) or not is_finite(number):
+					return false
+			var count: float = p.doubles.placements
+			if count != floor(count) or count < 0 or count > PLACEMENTS or p.doubles.rd <= 0.0 or p.doubles.volatility <= 0.0:
+				return false
 		if p.wins > p.games or p.placements > PLACEMENTS or p.rd <= 0.0 or p.volatility <= 0.0:
 			return false
 	return true
@@ -231,6 +312,8 @@ func _commit(players: Dictionary, matches: Dictionary) -> bool:
 	if f == null:
 		return false
 	var data := {"version": 1, "server_id": _server_id, "players": players, "settled": matches}
+	if _evaluation:
+		data.evaluation = true
 	f.store_string(JSON.stringify(data, "", false, true))
 	f.flush()
 	var error := f.get_error()

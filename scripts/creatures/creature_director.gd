@@ -24,6 +24,7 @@ var history: Array[String] = []
 var clock := 0.0
 var room := 0
 var mixed := false
+signal resolved(won: bool)
 var finished := false
 var victory := false
 var status := ""
@@ -226,6 +227,7 @@ func _finish(won: bool) -> void:
 		for cid in _rewards:
 			book[cid] = {"core": bool(_profiles[cid].boss), "chapter": int(_profiles[cid].chapter)}
 		Save.set_value("ordan_bestiary", book)
+	resolved.emit(won)
 
 
 func _physics_process(dt: float) -> void:

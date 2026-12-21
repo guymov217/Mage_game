@@ -10,6 +10,8 @@ const PULSE = preload("res://scripts/duel/party_rules.gd")
 var fog := 0.0
 var layout := []
 var props := []
+const Sign := preload("res://scripts/ordan/maps/hanging_sign.gd")
+var signs: Array[Sign] = []
 var _court: Courtyard
 var _match: DuelMatch
 var _replica := false
@@ -74,7 +76,18 @@ func place(kind: String, foot: Vector3, yaw: float) -> void:
 		p.view.setup(kind, radius)
 
 
+func hang(at: Vector3, yaw: float, theme: String) -> void:
+	var signboard := Sign.new()
+	add_child(signboard)
+	signboard.setup(at, yaw, theme, not _court.headless, signs.size())
+	signs.append(signboard)
+	layout.append(["sign", signboard.transform])
+
+
 func safe(at: Vector3) -> bool:
+	for board in signs:
+		if not board.safe(at):
+			return false
 	for p: Dictionary in props:
 		if p.state == ACTIVE and at.distance_to(p.foot) < p.radius + Tuning.f("open.return_margin_m"):
 			return false
@@ -114,7 +127,14 @@ func _stage(p: Dictionary, state: int, due: float, owner: int) -> void:
 ## another court. A beam can hit the same surface for many frames.
 func contact(body: Object, school: String, slot: int, temperature := NAN) -> bool:
 	if _replica or not is_instance_valid(_match) or _match.phase not in ["fight", "final_test"] \
-			or _match.decided or not is_instance_valid(body) or not body.has_meta("arena_id"):
+			or _match.decided or not is_instance_valid(body):
+		return false
+	if body.has_meta("hanging_sign"):
+		var j: int = body.get_meta("hanging_sign")
+		if j < 0 or j >= signs.size() or signs[j].body != body:
+			return false
+		return signs[j].contact(_match, school, slot, temperature > 0 if is_finite(temperature) else school == "fire")
+	if not body.has_meta("arena_id"):
 		return false
 	var i: int = body.get_meta("arena_id")
 	if i < 0 or i >= props.size() or props[i].body != body:
@@ -217,6 +237,20 @@ func _wave(wave: Dictionary) -> bool:
 			continue
 		if _clear(p, origin, centre):
 			contact(p.body, fx.school, wave.slot, _heat(fx))
+	# Ground-level novas strike fallen cover. Elevated bursts can also
+	# hit a hanging face or its bindings.
+	for board in signs:
+		if board.body.collision_layer == 0 or (nova and board.state != Sign.COVER):
+			continue
+		var centre := board.body.global_position
+		var delta := centre - origin
+		var d := delta.length()
+		if d <= wave.last or d > radius:
+			continue
+		if not nova and delta.normalized().dot(-fx.burst.basis.z) < cos(float(fx.burst.P.half)):
+			continue
+		if _clear({"body": board.body}, origin, centre):
+			contact(board.body, fx.school, wave.slot, _heat(fx))
 	wave.last = radius
 	return false
 
@@ -247,6 +281,8 @@ func advance() -> void:
 	for i in range(_waves.size() - 1, -1, -1):
 		if _wave(_waves[i]):
 			_waves.remove_at(i)
+	for board in signs:
+		board.advance(_match)
 	var now := _match.clock
 	for p: Dictionary in props:
 		if p.state == READY or p.state == GROWN:
@@ -340,12 +376,17 @@ func capture() -> PackedFloat32Array:
 		values.append(p.state)
 		values.append(p.due)
 		values.append(p.owner)
+	for board in signs:
+		board.capture(values)
 	return values
 
 
 func valid(values: Variant) -> bool:
-	if not values is PackedFloat32Array or values.size() != props.size() * 3:
+	if not values is PackedFloat32Array or values.size() != props.size() * 3 + signs.size() * Sign.STRIDE:
 		return false
+	for i in signs.size():
+		if not Sign.valid(values, props.size() * 3 + i * Sign.STRIDE, _match.round_s() + 1.0):
+			return false
 	for i in props.size():
 		var state: float = values[i * 3]
 		var due: float = values[i * 3 + 1]
@@ -361,5 +402,7 @@ func valid(values: Variant) -> bool:
 func restore(values: PackedFloat32Array) -> void:
 	if not _replica or not valid(values):
 		return
+	for i in signs.size():
+		signs[i].restore(values, props.size() * 3 + i * Sign.STRIDE, _match.clock)
 	for i in props.size():
 		_stage(props[i], int(values[3*i]), values[3*i + 1], int(values[3*i + 2]))

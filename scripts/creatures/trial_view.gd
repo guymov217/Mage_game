@@ -175,6 +175,10 @@ func _paint() -> void:
 		title += "  ×%d" % d.active.size()
 	_label(title,top+Vector2(12,65),28,WHITE,306)
 	var keys := "Tab   ·   %s      PgUp / PgDn   ·   %s / %s      Home   ·   %s      B   ·   %s" % [word("Bestiary"),word("Previous"),word("Next"),word("Retry"),word("Return")]
+	if d.has_meta("course_step"):
+		keys = "Trial %02d / %02d      Home   ·   %s      Esc   ·   %s" % [d.get_meta("course_step"), d.get_meta("course_total"),word("Retry"),word("Return")]
+		if d.room == 0 and not d.finished and not d.drawing():
+			_label("Aim at an ink drop. Hold left, draw M, flick up-right and release.",Vector2(28,size.y-62),21,GOLD,size.x-56)
 	_label(keys,Vector2(28,size.y-28),18,WHITE,size.x-56)
 	if d.finished:
 		# Let the payoff (the shatter, the burn, the fall) play before the panel, and keep the
@@ -196,7 +200,8 @@ func _paint() -> void:
 					y = size.y * share
 			_ui.draw_rect(Rect2(Vector2(x, y), PANEL),INK)
 			_label(word("Clear" if d.victory else "Defeat"), Vector2(x,y+53),37,GOLD,PANEL.x)
-			_label("Enter   ·   "+word("Next" if d.victory else "Retry"),Vector2(x,y+98),21,WHITE,PANEL.x)
+			var last: bool = d.has_meta("course_step") and d.get_meta("course_step")==d.get_meta("course_total")
+			_label("Enter   ·   "+word(("Return" if last else "Next") if d.victory else "Retry"),Vector2(x,y+98),21,WHITE,PANEL.x)
 	else:
 		var note: String = d.status if d.status_until > d.clock else word(row.lesson)
 		if is_instance_valid(d.held):

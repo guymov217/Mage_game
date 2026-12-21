@@ -21,6 +21,9 @@ static func dress(parent: Node3D, kind: String) -> Node3D:
 			"glass": kit._panel()
 			"tomb": kit._tomb()
 			"bones": kit._guard()
+			"sign_anchor": kit._anchor()
+			"sign_rope": kit._ropes()
+			"sign_alchemy_lab", "sign_greenhouse", "sign_graveyard": kit._sign(kind)
 			_: kit._trim(kind)
 		_models[kind] = kit._batches()
 	var model := Node3D.new()
@@ -360,3 +363,64 @@ func _trim(kind: String) -> void:
 					var tilt := Basis(Vector3.BACK, PI / 4)
 					_box(p, Vector3(0.191, 0.191, 0.072), IRON, 0, 0, tilt)
 					_box(p + Vector3(0, 0, 0.038 * s), Vector3(0.119, 0.119, 0.046), "939498", 0, 0, tilt)
+
+
+# The copper yoke stays aloft on two levitation gems after a sever.
+func _anchor() -> void:
+	_box(Vector3.ZERO, Vector3(2.55, 0.13, 0.21), IRON)
+	_box(Vector3(0, 0.074, 0), Vector3(2.72, 0.05, 0.22), BRASS)
+	for s: float in [-1.0, 1.0]:
+		var p := Vector3(0.86 * s, 0, 0)
+		_box(p, Vector3(0.23, 0.20, 0.25), BRASS)
+		_box(p + Vector3.UP * 0.23, Vector3(0.16, 0.26, 0.16), SOUL, 1.18, 0.025, Basis(Vector3.BACK, PI * 0.25))
+		_box(p + Vector3.UP * 0.48, Vector3.ONE * 0.075, SOUL, 1.62, 0.043)
+		_box(Vector3(1.30 * s, 0.055, 0), Vector3(0.16, 0.23, 0.23), GOLD, 0.18)
+		for j in 5:
+			_box(Vector3(s * (0.18 + j * 0.124), 0, 0), Vector3(0.052, 0.062, 0.22), SOUL, 0.72)
+
+
+func _ropes() -> void:
+	for s: float in [-1.0, 1.0]:
+		var x := s * 0.86
+		_box(Vector3(x, 1.31, 0), Vector3(0.069, 1.04, 0.069), "895536")
+		for i in 10:
+			_box(Vector3(x, 0.83 + i * 0.103, 0), Vector3(0.085, 0.05, 0.085), "f1c586", 0.16, 0.0, Basis(Vector3.BACK, 0.34))
+		_box(Vector3(x, 0.80, 0), Vector3(0.18, 0.158, 0.22), BRASS)
+		_box(Vector3(x, 1.30, 0), Vector3(0.133, 0.15, 0.132), "ff9b54", 0.92)
+
+
+func _sign(kind: String) -> void:
+	# Two readable faces, inset woven heraldry and a different device for
+	# each arena. The plank extends to the full width of the collision face.
+	var field := "31586d"
+	var thread := "9af8f7"
+	var crest := ["..###..", "...#...", "...#...", "..#.#..", ".#####.", ".#####.", "..###.."]
+	if kind == "sign_greenhouse":
+		field = "28634c"
+		thread = "d2fe92"
+		crest = ["...#...", "..###..", "...#...", "##.#.##", ".#####.", "...#...", "..###.."]
+	elif kind == "sign_graveyard":
+		field = "653555"
+		thread = "ffcde7"
+		crest = ["..###..", ".#####.", "#######", "#..#..#", ".#####.", "..#.#..", "..###.."]
+	for i in 5:
+		_box(Vector3(0, (i - 2) * 0.262, 0), Vector3(2.30, 0.255, 0.174), "98553b" if i % 2 else "793e32")
+	for s: float in [-1.0, 1.0]:
+		_box(Vector3(0, s * 0.71, 0), Vector3(2.36, 0.15, 0.25), "473742")
+		_box(Vector3(0, s * 0.68, 0), Vector3(2.36, 0.031, 0.261), GOLD, 0.32)
+		_box(Vector3(0.86 * s, 0, 0), Vector3(0.14, 1.48, 0.22), "473742")
+		for y: float in [-0.58, -0.33, 0.33, 0.58]:
+			_box(Vector3(s * 0.86, y, 0), Vector3(0.068, 0.071, 0.26), GOLD, 0.18)
+		for p: float in [-1.0, 1.0]:
+			_box(Vector3(s * 1.08, p * 0.654, 0), Vector3(0.18, 0.261, 0.271), BRASS)
+			_box(Vector3(s * 0.63, p * 0.31, 0), Vector3(0.18, 0.042, 0.23), GOLD)
+	_box(Vector3.ZERO, Vector3(1.08, 1.27, 0.206), BRASS)
+	_box(Vector3.ZERO, Vector3(1.002, 1.27, 0.218), field)
+	for j in 7:
+		for i in 7:
+			if crest[j][i] == "#":
+				_box(Vector3((i - 3) * 0.12, (3 - j) * 0.12, 0), Vector3(0.119, 0.119, 0.239), thread, 0.8)
+	for s: float in [-1.0, 1.0]:
+		_box(Vector3(0, s * 0.552, 0), Vector3(0.84, 0.035, 0.225), GOLD, 0.23)
+		_box(Vector3(0.86 * s, 0, 0), Vector3(0.222, 0.222, 0.245), GOLD, 0.24, 0.0, Basis(Vector3.BACK, PI / 4.0))
+		_box(Vector3(0.86 * s, 0, 0), Vector3(0.116, 0.116, 0.27), thread, 0.89, 0.0, Basis(Vector3.BACK, PI / 4.0))

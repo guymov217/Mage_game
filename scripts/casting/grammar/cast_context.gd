@@ -27,6 +27,7 @@ var bleeding: bool = false                 ## focus regenerates slower (ManaPool
 var head_hit: bool = false                 ## the 15 s after a head hit: the reading is less forgiving
 
 # match
+var wand_code := 0                       ## Approved by the host. Standard in ranked and cup play.
 var ranked: bool = false                   ## perfect needs quality.perfect_min_ranked; perfect is a discount only
 var final_test: bool = false               ## mana regen x duel.final_test_mana_regen (ManaPool)
 

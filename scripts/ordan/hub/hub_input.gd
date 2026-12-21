@@ -28,7 +28,8 @@ func _caster() -> CasterInput:
 	if s == null or not is_instance_valid(s):
 		return null
 	if s is DuelMatch:
-		return (s as DuelMatch).inputs[0] as CasterInput   # null between courts
+		var seats := (s as DuelMatch).inputs
+		return seats[0] as CasterInput if not seats.is_empty() and is_instance_valid(seats[0]) else null
 	return s.get("caster") as CasterInput if s is AcademyHub else null
 
 
@@ -93,6 +94,17 @@ func _input(ev: InputEvent) -> void:
 			get_viewport().set_input_as_handled()
 		return
 	if session.get("_busy"):
+		return
+	if session.get("state") == "course":
+		if key != KEY_NONE and session.get("scene").press(key):
+			get_viewport().set_input_as_handled()
+		return
+	if session.get("state") == "hub" and key in [KEY_I,KEY_F3]:
+		if key == KEY_I:
+			session.call("open_workshop")
+		else:
+			session.call("enter_course",ev.shift_pressed)
+		get_viewport().set_input_as_handled()
 		return
 	var lab: bool = session.get("state") == "lab"
 	if lab or session.get("state") == "hub":

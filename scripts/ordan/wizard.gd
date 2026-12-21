@@ -45,6 +45,15 @@ var tip_light_off := false     # the wand's light out (the maker's preview: his 
 var mana_glow := 1.0                 ## the share of the wand-tip glow his mana gives (set_mana_glow)
 var _wand: Weapon                # the wand he was given (kept when it leaves his hand: still drawn round)
 var _wand_draw: Node3D           # the wand drawn smooth and round over the weapon's voxels (never a stack of cubes)
+var _workshop_code := 0
+
+
+func show_wand_build(code: int) -> void:
+	if code != _workshop_code:
+		_workshop_code = code
+		_wand_len = -1
+
+
 var _wand_len := -1              # how many of its voxels the drawing reaches (the run left from its foot)
 var _tip_orb: MeshInstance3D
 var _headless := true
@@ -317,7 +326,15 @@ func _update_wand() -> void:
 		_wand_len = run
 		for c in _wand_draw.get_children():
 			c.queue_free()
-		for m: Array in wand_meshes(run, _wand.vox.size() - 1, _wand.vs, wand_wood):
+		var pieces := wand_meshes(run, _wand.vox.size() - 1, _wand.vs, wand_wood)
+		if _workshop_code != 0:
+			const Parts := preload("res://scripts/duel/wand_parts.gd")
+			for i in 3:
+				var which := Parts.part(_workshop_code,i)
+				var piece := int([0,3,4][i])
+				if which!=0 and piece < pieces.size():
+					pieces[piece][2]=Color(Parts.PAINT[i][which])
+		for m: Array in pieces:
 			var mi := MeshInstance3D.new()
 			mi.mesh = m[0]
 			mi.position = m[1]

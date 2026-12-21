@@ -1181,5 +1181,110 @@
  ],
  "Aim at your feet and click to jump forward.": [
   "scripts/duel/school_picker.gd"
+ ],
+ "ORDAN    /    ACADEMY": [
+  "scripts/ordan/hub/wand_workshop.gd"
+ ],
+ "64 builds     /     Standard wand in ranked games and cups": [
+  "scripts/ordan/hub/wand_workshop.gd"
+ ],
+ "Esc    Cancel": [
+  "scripts/ordan/hub/wand_workshop.gd"
+ ],
+ "Shaft": [
+  "scripts/ordan/hub/wand_workshop.gd"
+ ],
+ "Core": [
+  "scripts/ordan/hub/wand_workshop.gd"
+ ],
+ "Gem": [
+  "scripts/ordan/hub/wand_workshop.gd"
+ ],
+ "Total bonuses are capped at +12% power and +22% bolt speed.": [
+  "scripts/ordan/hub/wand_workshop.gd"
+ ],
+ "Choose with arrows or click a row.    R    Reset": [
+  "scripts/ordan/hub/wand_workshop.gd"
+ ],
+ "Equipped for training, academy trials and private group rooms.": [
+  "scripts/ordan/hub/wand_workshop.gd"
+ ],
+ "Enter     Equip wand": [
+  "scripts/ordan/hub/wand_workshop.gd"
+ ],
+ "Academy trials": [
+  "scripts/ordan/maps/academy_hub.gd"
+ ],
+ "Build a wand": [
+  "scripts/ordan/maps/academy_hub.gd"
+ ],
+ "Feather": [
+  "scripts/duel/wand_parts.gd"
+ ],
+ "Lead": [
+  "scripts/duel/wand_parts.gd"
+ ],
+ "Icewood": [
+  "scripts/duel/wand_parts.gd"
+ ],
+ "Plain": [
+  "scripts/duel/wand_parts.gd"
+ ],
+ "Griffin quill": [
+  "scripts/duel/wand_parts.gd"
+ ],
+ "Salamander": [
+  "scripts/duel/wand_parts.gd"
+ ],
+ "River pearl": [
+  "scripts/duel/wand_parts.gd"
+ ],
+ "Quartz": [
+  "scripts/duel/wand_parts.gd"
+ ],
+ "Ruby": [
+  "scripts/duel/wand_parts.gd"
+ ],
+ "Sapphire": [
+  "scripts/duel/wand_parts.gd"
+ ],
+ "Emerald": [
+  "scripts/duel/wand_parts.gd"
+ ],
+ "Standard speed and force": [
+  "scripts/duel/wand_parts.gd"
+ ],
+ "Bolts 12% faster, 8% less force": [
+  "scripts/duel/wand_parts.gd"
+ ],
+ "Bolts 14% slower, 8% more force": [
+  "scripts/duel/wand_parts.gd"
+ ],
+ "Ice bolts 10% stronger, others 5% weaker": [
+  "scripts/duel/wand_parts.gd"
+ ],
+ "No affinity": [
+  "scripts/duel/wand_parts.gd"
+ ],
+ "Air bolts 15% faster, other spells cost 4% more": [
+  "scripts/duel/wand_parts.gd"
+ ],
+ "Fire costs 9% less, other spells cost 4% more": [
+  "scripts/duel/wand_parts.gd"
+ ],
+ "Water costs 9% less, other spells cost 4% more": [
+  "scripts/duel/wand_parts.gd"
+ ],
+ "Standard power": [
+  "scripts/duel/wand_parts.gd"
+ ],
+ "Water & ice": [
+  "scripts/duel/wand_parts.gd"
+ ],
+ "Earth & life": [
+  "scripts/duel/wand_parts.gd"
+ ],
+ "%s +6% power, other schools -4%": [
+  "scripts/ordan/hub/wand_workshop.gd"
  ]
 }

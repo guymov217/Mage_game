@@ -15,7 +15,8 @@ extends RefCounted
 ##   --duel-coop 1|2|3 alone, or with --duel-server and --duel-friends 2..4.
 ##   --duel-draft adds a blind ban per player when hosting or training against the bot.
 ##   --headless -- --duel-server [port] [--duel-lan]   non-playing authority, default 27643
-##   -- --duel-queue [address] [port]   casual or ranked, two separate clients
+##   -- --duel-queue [address] [port]   casual, party, ranked duels or pairs
+##   --duel-evaluate-maps on both league ends uses an isolated map trial.
 ##   -- --duel-host [port] [--duel-lan]   loopback by default, explicit LAN opt-in
 ##   -- --duel-join [address] [port]      connect to the host
 ##   -- --duel-steam-host                 friends room when the Steam extension is available
@@ -24,6 +25,17 @@ extends RefCounted
 
 
 static func maybe_start(main: Node, args: PackedStringArray) -> bool:
+	if args.has("--duel-evaluate-maps"):
+		var valid := args.has("--duel-server") != args.has("--duel-queue")
+		for flag in ["--duel-tournament", "--duel-coop", "--duel-friends", "--duel-open", "--duel-teams",
+				"--duel-party", "--duel-map", "--duel-bot", "--duel-join", "--duel-host", "--duel-steam-join",
+				"--duel-steam-host", "--duel-draft", "--cup-weekend", "--cup-rehearsal"]:
+			if args.has(flag):
+				valid = false
+		if not valid:
+			printerr("Map evaluation requires a dedicated league server or a league guest.")
+			main.get_tree().quit(1)
+			return true
 	if args.has("--duel-tournament"):
 		_tournament(main, args)
 		return true
@@ -110,7 +122,8 @@ static func _tournament(main: Node, args: PackedStringArray) -> void:
 		var server := CupServer.new()
 		main.add_child(server)
 		if server.open_server({"port": int(Pair._arg(args, port + 1, str(CupServer.PORT))), "size": int(total),
-				"humans": int(seats), "bot_tier": int(level), "loopback": not args.has("--duel-lan")}):
+				"humans": int(seats), "bot_tier": int(level),
+				"weekend": args.has("--cup-weekend"), "rehearsal": args.has("--cup-rehearsal"), "loopback": not args.has("--duel-lan")}):
 			return
 	printerr("Tournament requires a dedicated server, 8 or 16 seats, 1 to capacity human players and an available port.")
 	main.get_tree().quit(1)
@@ -119,17 +132,18 @@ static func _tournament(main: Node, args: PackedStringArray) -> void:
 static func _league(main: Node, args: PackedStringArray) -> void:
 	const Server = preload("res://scripts/duel/league/league_server.gd")
 	const Pair = preload("res://scripts/duel/duel_pair.gd")
+	var default_port := "27644" if args.has("--duel-evaluate-maps") else str(Server.PORT)
 	var i := args.find("--duel-server")
 	if i >= 0:
 		var server := Server.new()
 		main.add_child(server)
-		var port := int(Pair._arg(args, i + 1, str(Server.PORT)))
+		var port := int(Pair._arg(args, i + 1, default_port))
 		var n := args.find("--duel-friends")
 		var capacity := Pair._arg(args, n + 1, "").to_int() if n >= 0 else 2
 		var map_id := DuelMatch.Arenas.from_args(args) if args.has("--duel-map") else "lake"
 		if not server.open_server({"port": port, "players": capacity, "teams": args.has("--duel-teams"), "open_arena": args.has("--duel-open"),
 				"coop": args.has("--duel-coop"), "difficulty": int(args[args.find("--duel-coop") + 1]) if args.has("--duel-coop") else 2,
-				"friends_arena": map_id, "loopback": not args.has("--duel-lan")}):
+				"friends_arena": map_id, "loopback": not args.has("--duel-lan"), "evaluate_maps": args.has("--duel-evaluate-maps")}):
 			printerr("Ordan server failed. Check --headless, port and ledger.")
 			main.get_tree().quit(1)
 		return
@@ -138,7 +152,7 @@ static func _league(main: Node, args: PackedStringArray) -> void:
 	var client: Variant = load("res://scripts/duel/league/league_client.gd").new()
 	main.add_child(client)
 	client.open_client({"address": Pair._arg(args, i + 1, "127.0.0.1" if address.is_empty() else address),
-		"port": int(Pair._arg(args, i + 2, str(Server.PORT)))})
+		"port": int(Pair._arg(args, i + 2, default_port)), "evaluate_maps": args.has("--duel-evaluate-maps")})
 
 
 static func _bot_selection(main: Node, opts: Dictionary) -> void:
@@ -162,6 +176,7 @@ static func _bot_selection(main: Node, opts: Dictionary) -> void:
 
 
 static func _bot_start(main: Node, opts: Dictionary) -> void:
+	opts.wands = [preload("res://scripts/duel/wand_parts.gd").saved(Save)]
 	var duel := DuelMatch.start(main, opts)
 	if duel.opts.training or duel.opts.coop:
 		if not duel.headless():
