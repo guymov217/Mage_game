@@ -24,6 +24,13 @@ func _ready() -> void:
 			selected = i
 
 
+func handle_input(ev: InputEvent) -> bool:
+	if ev is InputEventKey and ev.pressed and not ev.echo and ev.shift_pressed and (ev.physical_keycode==KEY_F5 or ev.keycode==KEY_F5):
+		choose(23)
+		return true
+	return super.handle_input(ev)
+
+
 func key_press(key: Key) -> void:
 	if key >= KEY_1 and key <= KEY_4:
 		choose(key-KEY_1)
@@ -31,6 +38,12 @@ func key_press(key: Key) -> void:
 		choose(key-KEY_KP_1)
 	elif key in [KEY_UP,KEY_DOWN]:
 		choose(10 + clampi(selected+(-1 if key==KEY_UP else 1),0,spans.size()-1))
+	elif key == KEY_F5:
+		choose(22)
+	elif key == KEY_F7:
+		choose(25)
+	elif key == KEY_F6:
+		choose(24)
 	elif key == KEY_F3:
 		leave("trial")
 	elif key in [KEY_ENTER,KEY_KP_ENTER]:
@@ -42,6 +55,8 @@ func choose(id: int) -> void:
 		leave("track", id)
 	elif id == 20:
 		leave("trial", selected if cleared >= spans[selected].y else -1)
+	elif id in [22,23,24,25]:
+		leave(["story","garden","visitors","expert"][id-22])
 	elif id == 21:
 		leave()
 	elif id >= 10 and id < 10+spans.size() and spans[id-10].x <= cleared:
@@ -52,8 +67,12 @@ func choose(id: int) -> void:
 func _draw() -> void:
 	draw_rect(Rect2(Vector2.ZERO,size), Color("060817ad"))
 	begin()
-	plate(Rect2(121,65,1158,659))
-	line("ORDAN    /    "+Loc.t("Class journal").to_upper(),Vector2(158,119),733,23,GOLD,true)
+	plate(Rect2(121,65,1158,705))
+	button(22,Rect2(155,699,361,49),'F5    '+Loc.t("The missing page")+"   %d/%d" % [Course.bookmark(0),Course.BREAK])
+	button(23,Rect2(527,699,372,49),'Shift+F5    '+Loc.t("The dry canal")+"   %d/%d" % [Course.bookmark(1),Course.ROOMS.size()-Course.BREAK])
+	button(24,Rect2(910,699,325,49),'F6    '+Loc.t("Garden visitors"))
+	line("ORDAN    /    "+Loc.t("Class journal").to_upper(),Vector2(158,119),498,23,GOLD,true)
+	button(25,Rect2(675,87,343,46),'F7    '+Loc.t("Master trials")+"   %d/%d" % [Course.checkpoint(Course.MASTER),spans[-1].y])
 	button(21,Rect2(1033,87,205,46),'Esc    '+Loc.t("Back"))
 	draw_line(Vector2(157,153),Vector2(1237,153),Color("6d5c42"),1.0)
 	draw_line(Vector2(638,186),Vector2(638,678),SURFACE,2.0)

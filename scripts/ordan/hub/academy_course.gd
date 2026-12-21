@@ -1,6 +1,16 @@
 extends Node
 ## Campaign route through the real bestiary encounters. A loss or an exit
 ## never advances the student's record. Free bestiary practice is separate.
+# The two stories have their own bookmarks. A visit to the greenhouse
+# through its journal tab must never grant the three library wins.
+const BOOK := ["academy_page_v1","academy_seed_v1"]
+const ROOMS := [0,0,1,2,3,3,4]
+const TASKS := ["scribe","","","","canal","",""]
+const BREAK := 4
+const MASTER := "academy_master_v1"
+var expert := false
+var mode := ""
+var beat := 0
 const KEY := "academy_trials_v1"
 const Parts := preload("res://scripts/duel/wand_parts.gd")
 signal returned
@@ -20,8 +30,8 @@ static func route() -> Array:
 	return list
 
 
-static func checkpoint() -> int:
-	var value: Variant = Save.get_value(KEY, "")
+static func checkpoint(slot := KEY) -> int:
+	var value: Variant = Save.get_value(slot, "")
 	if value is String and value == "completed":
 		return route().size()
 	return maxi(0,route().find(value)) if value is String else 0
@@ -41,9 +51,36 @@ static func chapters() -> Array[Vector2i]:
 	return result
 
 
-func start(silent: bool, restart := false, review := -1) -> void:
+static func bookmark(chapter: int) -> int:
+	var value: Variant = Save.get_value(BOOK[chapter],0)
+	var limit := BREAK if chapter==0 else ROOMS.size()-BREAK
+	if (value is int or value is float) and value >= 0 and value <= limit and value == int(value):
+		return int(value)
+	return 0
+
+
+static func hub_stage() -> int:
+	if bookmark(1) == ROOMS.size()-BREAK or checkpoint() >= 5:
+		return 2
+	return int(bookmark(0) == BREAK or checkpoint() >= 3)
+
+
+func start(silent: bool, restart := false, review := -1, path := "") -> void:
 	headless = silent
-	index = checkpoint()
+	expert = path == "expert"
+	mode = "" if expert else path
+	if mode == "visitors":
+		index = 3
+		_open()
+		return
+	if mode in ["story","garden"]:
+		var second := mode == "garden" or (bookmark(0)==BREAK and bookmark(1)<ROOMS.size()-BREAK)
+		beat = BREAK+bookmark(1) if second else bookmark(0)
+		if beat==ROOMS.size() or (not second and beat==BREAK):
+			beat = BREAK if second else 0
+		_open()
+		return
+	index = checkpoint(MASTER if expert else KEY)
 	_end = route().size()
 	var groups := chapters()
 	# Replaying a completed chapter stays inside it. Current and locked
@@ -57,15 +94,30 @@ func start(silent: bool, restart := false, review := -1) -> void:
 
 
 func _open() -> void:
+	var task := "expert" if expert else ""
+	if mode == "visitors":
+		task = mode
+	elif mode != "":
+		index = ROOMS[beat]
+		task = TASKS[beat]
 	var step := String(route()[index])
 	var mixed := step=="ink_and_paper"
-	trial = CreatureDirector.open(self,CreatureDirector.index_of("foldling_crane" if mixed else step),headless,mixed,AcademySession.saved_look())
+	trial = CreatureDirector.open(self,CreatureDirector.index_of("foldling_crane" if mixed else step),headless,mixed,AcademySession.saved_look(),task)
 	trial.caster.draw_then_aim = true
 	trial.caster.ctx.wand_code = Parts.saved(Save)
 	trial.wizard.show_wand_build(trial.caster.ctx.wand_code)
-	trial.set_meta("course_step",index+1)
-	trial.set_meta("course_total",route().size())
-	trial.set_meta("course_end",_end)
+	var page := index+1
+	var total := route().size()
+	if mode == "visitors":
+		page = 1
+		total = 1
+	elif mode != "":
+		trial.set_meta("story_beat",beat)
+		page = beat+1
+		total = ROOMS.size()
+	trial.set_meta("course_step",page)
+	trial.set_meta("course_total",total)
+	trial.set_meta("course_end",_end if mode == "" else total)
 	trial.resolved.connect(_record,CONNECT_ONE_SHOT)
 	_changing=false
 	if not headless:
@@ -73,10 +125,20 @@ func _open() -> void:
 
 
 func _record(won: bool) -> void:
-	if not won or index < checkpoint():
+	if not won or mode == "visitors":
+		return
+	if mode != "":
+		var chapter := int(beat>=BREAK)
+		var next := beat+1-chapter*BREAK
+		if next > bookmark(chapter):
+			Save.set_value(BOOK[chapter],next)
+		if TASKS[beat] != "":
+			return
+	var slot := MASTER if expert else KEY
+	if index != checkpoint(slot):
 		return
 	var path := route()
-	Save.set_value(KEY,"completed" if index+1==path.size() else path[index+1])
+	Save.set_value(slot,"completed" if index+1==path.size() else path[index+1])
 
 
 func press(key: Key) -> bool:
@@ -88,8 +150,12 @@ func press(key: Key) -> bool:
 	elif key==KEY_HOME or (key in [KEY_ENTER,KEY_KP_ENTER] and trial.finished):
 		_changing=true
 		if key!=KEY_HOME and trial.victory:
-			index+=1
-		if index>=_end:
+			if mode == "":
+				index += 1
+			else:
+				beat += 1
+		var done := index>=_end if mode=="" else beat>=(1 if mode=="visitors" else ROOMS.size())
+		if done:
 			returned.emit.call_deferred()
 		else:
 			_restart.call_deferred()

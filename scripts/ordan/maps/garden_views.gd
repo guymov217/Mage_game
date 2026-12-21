@@ -3,6 +3,7 @@ extends Node3D
 ## +z going outwards. Nothing in the playable area has an invisible blocker:
 ## the floor is a painting of the physics plane, the rest is outside the Ward.
 enum Surface { MASONRY, COPPER, LAMP, GLASS }
+const Orchids := preload("res://scripts/ordan/maps/moon_orchids.gd")
 const IRON := Color("30313d")
 const OAK := Color("674536")
 const PATINA := Color("447171")
@@ -25,6 +26,8 @@ func dress(court: Courtyard, bounds: Rect2, id: String) -> void:
 	_paving(court, bounds, room)
 	if id == "greenhouse":
 		_rig(court, bounds)
+		if court.trial_room:
+			_lesson(court)
 	for i in 4:
 		# Reseed opposite walls together. Variation in a gable or a row of
 		# stained glass must never favour one end of a ranked duel.
@@ -34,7 +37,10 @@ func dress(court: Courtyard, bounds: Rect2, id: String) -> void:
 		_frame = Transform3D(axis, axis * Vector3(0, 0, bounds.size[1 - i % 2] * 0.5))
 		match id:
 			"alchemy_lab": _workshop(half, i)
-			"greenhouse": _conservatory(half, i)
+			"greenhouse":
+				_conservatory(half, i)
+				if court.trial_room:
+					_blossom_arch(half, i)
 			"graveyard": _necropolis(half, i)
 		_flush(i)
 
@@ -356,6 +362,109 @@ func _rig(court: Courtyard, bounds: Rect2) -> void:
 	for i: float in [-1.0, 0.0, 1.0]:
 		_block(Vector3(0, 11.91, i * bounds.size.y * 0.31), Vector3(bounds.size.x + 3.82, 0.22, 0.18), IRON)
 	_flush(4)
+
+
+## The teaching garden gets its own afternoon light through the roof.
+## Pollen stays above the beds, never over the encounter's floor clues.
+func _lesson(court: Courtyard) -> void:
+	var light := SpotLight3D.new()
+	light.name = "Sunbreak"
+	light.position = Vector3(-3.6,10.9,1.3)
+	light.spot_range = 17.0
+	light.spot_angle = 36.0
+	light.spot_attenuation = 1.35
+	light.light_energy = Tuning.f("court.trial_fill_energy") * 2.1
+	light.light_color = Color("ffe2ae")
+	add_child(light)
+	light.look_at(Vector3(-1.4,0,0))
+	# Small flowering shoots ride the breakable model. When it chips they
+	# disappear with the intact stone, leaving just the physical fragments.
+	for i in court.low_walls.size():
+		var wall: Breakable = court.low_walls[i]
+		if not is_instance_valid(wall.visual):
+			continue
+		var shoots := Orchids.new()
+		wall.visual.add_child(shoots)
+		shoots.plant(Vector3.UP*0.92, i, false)
+		shoots.scale = Vector3(0.87,0.26,0.52)
+	var pollen := BoxMesh.new()
+	pollen.size = Vector3.ONE*0.029
+	var dust := StandardMaterial3D.new()
+	dust.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	dust.albedo_color = Color("ffe3a0")
+	pollen.material = dust
+	for side: float in [-1.0, 1.0]:
+		var stream := GPUParticles3D.new()
+		stream.name = "Pollen"
+		stream.position = Vector3(0,2.4,side*8.4)
+		var drift := ParticleProcessMaterial.new()
+		drift.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
+		drift.emission_box_extents = Vector3(9.2,1.3,2.1)
+		drift.gravity = Vector3(0.03,0.05,0)
+		drift.direction = Vector3(0,1,0)
+		drift.spread = 80.0
+		drift.initial_velocity_min = 0.03
+		drift.initial_velocity_max = 0.23
+		drift.scale_min = 0.43
+		drift.scale_max = 1.23
+		stream.process_material = drift
+		stream.draw_pass_1 = pollen
+		stream.amount = 78
+		stream.lifetime = 6.0
+		stream.preprocess = 3.0
+		stream.use_fixed_seed = true
+		stream.seed = 7883+int(side)
+		stream.visibility_aabb = AABB(Vector3(-11,-2,-4),Vector3(23,8,8))
+		stream.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(stream)
+
+
+## The paired trees climb the doors outside the Ward. Each flowering
+## branch bends towards the light and carries hanging wisteria racemes.
+func _blossom_arch(h: float, side: int) -> void:
+	var bark := Color("694133")
+	var jade := Color("286151")
+	var flower := Color("ef9a98") if side%2 == 1 else Color("c592cc")
+	for sign_x: float in [-1.0,1.0]:
+		var base := Vector3(sign_x*3.75,0.0,1.26)
+		var bend := base+Vector3(-sign_x*0.53,2.61,0.19)
+		var fork := base+Vector3(0.19*sign_x,4.94,0.25)
+		_strut(base,bend,0.57,bark)
+		_strut(bend,fork,0.42,bark.lightened(0.1))
+		for k in 7:
+			var t := float(k)/6
+			var start := bend.lerp(fork,0.26+t*0.74)
+			var crown := Vector3(sign_x*(0.44+t*6.58),5.6+2.1*cos(2.6*t)+0.51*sin(k*2.31),1.30)
+			var joint := start.lerp(crown,0.59)+Vector3(0,0.58,-0.23)
+			_strut(start,joint,0.255,bark)
+			_strut(joint,crown,0.17,bark.lightened(0.09))
+			for j in 9:
+				var a := float(j)*2.40
+				var pos := crown+Vector3(0.74*cos(a),0.24*sin(a*1.8),0.46*sin(a))
+				var hue := jade.lerp(Color("83ac51"),_rng.randf_range(0.06,0.8))
+				_block(pos,Vector3(0.82,0.57,0.72),hue,Surface.MASONRY,Basis(Vector3.UP,a))
+				if j%3 != 0:
+					continue
+				var length := _rng.randi_range(3,8)
+				for bud in length:
+					var w := 0.32-0.18*float(bud)/length
+					var p := pos+Vector3(0.061*sin(1.7*bud),-0.165*bud,-0.35)
+					_block(p,Vector3(w,0.214,w),flower.lerp(CREAM,float(bud)/length*0.78))
+				if j == 0:
+					_block(pos+Vector3(0,-0.165*length,-0.35),Vector3.ONE*0.128,CANDLE,Surface.LAMP)
+		var bed := Orchids.new()
+		add_child(bed)
+		bed.plant(Vector3.ZERO, side*2+int(sign_x>0), false)
+		bed.transform = _frame * Transform3D(Basis(Vector3.UP,PI),Vector3((h-1.65)*sign_x,1.32,1.29))
+	# A lit botanical medallion rises above the dark doorway.
+	var heart := Vector3(0,5.63,0.95)
+	for j in 10:
+		var axes := Basis(Vector3.BACK,TAU*j/10)
+		var pos := heart + axes.y * 0.67
+		_block(pos,Vector3(0.19,0.71,0.094),GOLD,Surface.COPPER,axes)
+		_block(pos+Vector3.FORWARD*0.055,Vector3(0.09,0.47,0.035),CANDLE,Surface.LAMP,axes)
+		_strut(heart+axes.y,heart+axes.y.rotated(Vector3.BACK,TAU/10),0.085,PATINA,Surface.COPPER)
+	_block(heart,Vector3(0.48,0.48,0.22),Color("caffc7"),Surface.LAMP,Basis(Vector3.BACK,PI/4))
 
 
 ## A wrought-iron winter garden. The operable panels lower from the high

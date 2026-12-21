@@ -17,6 +17,10 @@ var yard: Courtyard
 var wizard: Wizard
 var caster: Caster
 var projectiles
+var challenge: Variant
+var visitors: Variant
+var mystery: Variant
+var activity := ""
 var active: Array[Creature] = []
 var fallen: Array[Creature] = []
 var last_cast: CastEvent
@@ -75,11 +79,15 @@ static func index_of(id: String) -> int:
 	return -1
 
 
-static func open(parent: Node, index: int, headless: bool, mixed_chapter := false, student := {}) -> CreatureDirector:
+static func open(parent: Node, index: int, headless: bool, mixed_chapter := false, student := {}, assignment := "") -> CreatureDirector:
+	const College = preload("res://scripts/ordan/maps/college_arena.gd")
 	const LibraryDuel = preload("res://scripts/ordan/maps/library_duel.gd")
 	var room_index := wrapi(index, 0, encounters().size())
 	var library := not student.is_empty() and int(encounters()[room_index].stats.chapter.value) == 1
-	var c: Courtyard = LibraryDuel.new() if library else Courtyard.new()
+	var greenhouse := not student.is_empty() and int(encounters()[room_index].stats.chapter.value) == 2
+	var c: Courtyard = LibraryDuel.new() if library else (College.new() if greenhouse else Courtyard.new())
+	if greenhouse:
+		(c as College).theme = "greenhouse"
 	c.trial_room = true
 	parent.add_child(c)
 	c.build(headless)
@@ -89,6 +97,9 @@ static func open(parent: Node, index: int, headless: bool, mixed_chapter := fals
 	var d := CreatureDirector.new()
 	d.name = "CreatureDirector"
 	d.room = room_index
+	d.activity = assignment
+	if assignment == "expert":
+		d.difficulty = "hard"
 	d.mixed = mixed_chapter and encounters()[d.room].id == "foldling_crane"
 	d.yard = c
 	d.wizard = c.wizards[0]
@@ -121,7 +132,17 @@ func _begin(start: Vector3) -> void:
 	var key: String = row.id
 	var cfg: Dictionary = _profiles[key]
 	var first := start + Vector3.RIGHT * float(cfg.distance)
-	if key == "ink_drops" or mixed:
+	if activity == "visitors":
+		visitors = load("res://scripts/creatures/garden_visitors.gd").new()
+		add_child(visitors)
+		visitors.start(self)
+		first = player() + Vector3(6.4,0.1,0)
+	elif activity in ["scribe","canal"]:
+		mystery = load("res://scripts/creatures/academy_mystery.gd").new()
+		add_child(mystery)
+		mystery.start(self)
+		first = mystery.focus()
+	elif key == "ink_drops" or mixed:
 		var ink: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/creatures/ink_drops.json"))
 		var drops := int(ink.trial.room_count.value[int(mixed)])
 		for i in drops:
@@ -152,6 +173,10 @@ func _begin(start: Vector3) -> void:
 	var pitch := atan2(sight.y, sqrt(maxf(0.0, horizontal * horizontal - side * side)))
 	cam.pitch = clampf(pitch, deg_to_rad(Tuning.f("camera.pitch_min_deg")), deg_to_rad(Tuning.f("camera.pitch_max_deg")))
 	cam.place(0.0)
+	if activity == "expert":
+		challenge = load("res://scripts/creatures/trial_challenge.gd").new()
+		add_child(challenge)
+		challenge.start(self)
 	_started = true
 
 
@@ -221,6 +246,8 @@ func defeat(a: Creature, reward: bool = true) -> void:
 func _finish(won: bool) -> void:
 	finished = true
 	victory = won
+	if challenge:
+		challenge.stop()
 	if _score != null:
 		_score.finish(0 if won else 1, false)
 	release_grip()
@@ -282,8 +309,17 @@ func _physics_process(dt: float) -> void:
 			release_grip()
 		if a.alive and is_instance_valid(a.visual):
 			a.visual.animate(a, dt)
+	if challenge and not active.is_empty():
+		challenge.tick(dt)
+	if visitors:
+		visitors.tick(dt)
+		if visitors.alive_count() > 0:
+			return
+	elif mystery:
+		if not mystery.tick(dt):
+			return
 	if active.is_empty():
-		_finish(true)
+		_finish(wizard.f.alive)
 
 
 func _cast(ev: CastEvent) -> void:

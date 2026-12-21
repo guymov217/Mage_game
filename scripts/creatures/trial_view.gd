@@ -64,8 +64,8 @@ func _process(dt: float) -> void:
 	_ui.queue_redraw()
 	if d.has_meta("course_step") and not d.finished:
 		_beat += dt
-		if d.encounters()[d.room].id in ["ink_drops","foldling_crane"] and not d.drawing() and not d.yard.caster.charged():
-			var plan := _choose_lesson()
+		if not d.drawing() and not d.yard.caster.charged():
+			var plan := _guide()
 			if plan != _lesson:
 				_beat = 0.0
 				_lesson = plan
@@ -170,6 +170,8 @@ static func controls(plan: Dictionary, swapped: bool, charge_mode: bool, charged
 		return Loc.t("Aim now. Click the %s mouse button to fire.") % hand
 	if plan.is_empty():
 		return ""
+	if plan.get("wall",false):
+		return Loc.t("Draw a square. Finish with a long horizontal line. Release, aim and click to place the Wall.")
 	if not plan.bolt:
 		if plan.school == "air":
 			return Loc.t("Trace a spiral. Release at the end for an Air Burst.")
@@ -209,7 +211,12 @@ func _trace(line: PackedVector2Array, tint: Color, bolt: bool) -> void:
 	if end > 0:
 		_ui.draw_polyline(line.slice(0, end + 1), tint, 3.5, true)
 	var nib := line[end]
-	if bolt:
+	if _lesson.get("wall",false):
+		var finish := line[-1]+Vector2(32,0)
+		_ui.draw_line(line[-1],finish,GOLD,2.5,true)
+		if phase>1.4:
+			nib = line[-1].lerp(finish,minf(1.0,(phase-1.4)/0.23))
+	elif bolt:
 		var tip := line[-1] + Vector2(-20, -20)
 		_ui.draw_line(line[-1], tip, Color(GOLD, 0.7), 2.0, true)
 		_ui.draw_polyline([tip+Vector2(0,8),tip,tip+Vector2(8,0)], GOLD, 2.0, true)
@@ -244,7 +251,7 @@ func _icon(school: String, origin: Vector2) -> void:
 	_ui.draw_set_transform(Vector2.ZERO)
 	var name_text := word(school.capitalize())
 	if active:
-		name_text += " · " + (Loc.t("Bolt") if _lesson.bolt else Loc.t("Burst"))
+		name_text += " · " + (Loc.t("Wall") if _lesson.get("wall",false) else (Loc.t("Bolt") if _lesson.bolt else Loc.t("Burst")))
 	_label(name_text,origin + Vector2(-55,49),17,GOLD if active else WHITE,110)
 
 
@@ -269,9 +276,13 @@ func _paint() -> void:
 	var course: bool = d.has_meta("course_step")
 	var step: int = d.get_meta("course_step") if course else d.room+1
 	var total: int = d.get_meta("course_total") if course else d.encounters().size()
-	_label("%s   /   %02d     ·     %02d / %02d" % [word("Academy trials"),int(row.stats.chapter.value),step,total],top+Vector2(12,29),19,GOLD,306)
+	_label("%s   /   %02d     ·     %02d / %02d" % [Loc.t("Master trials") if d.challenge else word("Academy trials"),int(row.stats.chapter.value),step,total],top+Vector2(12,29),19,GOLD,306)
 	var title := word(d.label_for(row.id))
-	if d.mixed:
+	if d.mystery:
+		title = Loc.t("The missing page" if d.mystery.library else "The dry canal")
+	elif d.visitors:
+		title = Loc.t("Garden visitors")
+	elif d.mixed:
 		title = word("Ink Drops") + " + " + word("Foldling")
 	elif d.active.size() == 1 and row.id == "foldling_crane":
 		title += "  ·  " + word(String(d.active[0].model_id).trim_prefix("foldling_").capitalize())
@@ -280,6 +291,8 @@ func _paint() -> void:
 	elif d.active.size() > 1:
 		title += "  ×%d" % d.active.size()
 	_label(title,top+Vector2(12,65),28,WHITE,306)
+	if course or d.challenge:
+		_chapter_ui(size)
 	var keys := "Tab   ·   %s      PgUp / PgDn   ·   %s / %s      Home   ·   %s      B   ·   %s" % [word("Bestiary"),word("Previous"),word("Next"),word("Retry"),word("Return")]
 	if course:
 		keys = "Home   ·   %s      Esc   ·   %s" % [word("Retry"),word("Return")]
@@ -313,20 +326,31 @@ func _paint() -> void:
 			var how := controls(_lesson, ci.swap_buttons, d.caster.draw_then_aim, ci.charged(), d.warded())
 			if not how.is_empty():
 				_label(how,Vector2(28,size.y-58),19,MINT,size.x-56)
-			if not _lesson.is_empty() and d.status_until <= d.clock:
+			if d.mystery and d.mystery.completed >= 0:
+				note = word("Clear")
+			elif not _lesson.is_empty() and d.status_until <= d.clock:
 				note = _lesson.goal
 		if is_instance_valid(d.held):
 			note = word("Q  Squeeze     ·     E  Throw")
 		_label(note, Vector2(0, size.y-82),22,GOLD if d.status_until > d.clock else WHITE,size.x)
 		var right := size.x - 28
 		var hints: Array = ["fire", "earth", "air", "water"] if d.mixed else row.hints
-		if course and d.mixed:
+		if d.mystery:
+			hints = ["fire","earth"] if d.mystery.library else ["water","air","earth"]
+		elif d.visitors:
+			hints = ["water","air"]
+		elif _boss():
+			hints = ["air","earth","fire"]
+		elif d.challenge and row.id == "forgotten_lecturer":
+			hints = ["fire","earth","ice","water"]
+		elif course and d.mixed:
 			hints = ["fire","earth","air"]
 		var n: int = hints.size()
 		_ui.draw_rect(Rect2(right-116*n,26,116*n,107),INK)
 		for i in n:
 			var center := Vector2(right-116*n+116*i+58,68)
-			if _lesson.get("school","") == hints[i]:
+			var examination: bool = d.challenge != null and row.id=="forgotten_lecturer" and d.active.size()>0
+			if _lesson.get("school","") == hints[i] or (examination and d.active[0].memory.get("lesson","")==hints[i]):
 				_ui.draw_rect(Rect2(center-Vector2(56,40),Vector2(112,103)), Color(GOLD,0.12))
 				_ui.draw_rect(Rect2(center+Vector2(-56,61),Vector2(112,2)), GOLD)
 			_icon(hints[i], center)
@@ -507,3 +531,125 @@ func _noise_burst(mix: PackedFloat32Array, rate: int, t0: float, span: float, hz
 		mid += f * high
 		low += f * mid
 		mix[at] += mid * env * level
+
+
+const STORY := [
+	"Nera lost a page. Its ink is still moving.",
+	"The lamp reveals a map in the ink. Catch the drops!",
+	"One corner folds itself into a bird.",
+	"Follow the ink before the flock carries it away.",
+	"Liri found ink in the water. Save her last seedling.",
+	"A hungry root follows the water upstream.",
+	"A century of growth potions. Now the old tree has tasted ink."
+]
+
+
+func _boss() -> Creature:
+	if d.active.size() == 1 and d.active[0].memory.has("anchors"):
+		return d.active[0]
+	return null
+
+
+func _guide() -> Dictionary:
+	if d.mystery:
+		return d.mystery.lesson()
+	if d.visitors:
+		return {"goal":Loc.t(d.visitors.hud_hint()), "school":"water" if d.visitors.actors[0].hp > 0 else "air","bolt":true}
+	if _boss():
+		match _boss().memory.stage:
+			0: return {"goal":Loc.t("Step close. Use Air Burst on a glowing root."),"school":"air","bolt":false}
+			1: return {"goal":Loc.t("Earth Bolt: shatter the glass."),"school":"earth","bolt":true}
+			2: return {"goal":word("Glass shattered. Strike the exposed heart!"),"school":"fire","bolt":true}
+	match d.encounters()[d.room].id:
+		"ink_drops","foldling_crane":
+			return _choose_lesson()
+		"root_lurker":
+			return {"goal":word(d.encounters()[d.room].lesson),"school":"fire","bolt":true}
+	return {}
+
+
+func _chapter_ui(size: Vector2) -> void:
+	var beat: int = d.get_meta("story_beat",-1)
+	var line := ""
+	if beat >= 0:
+		if d.finished and d.victory:
+			if beat==3:
+				line = Loc.t("The trail runs under the library, straight to the greenhouse.")
+			elif beat==6:
+				line = Loc.t("The ink clears. A single seed falls into your hand.")
+		elif not d.finished and d.clock < 8.0:
+			line = Loc.t(STORY[beat])
+	var danger := false
+	if d.challenge and not d.finished and d.challenge.warning() != "":
+		line = Loc.t(d.challenge.warning())
+		danger = true
+	if _boss() and not d.finished:
+		var move: String = _boss().memory.get("phase_move","")
+		if move in ["thorn_volley","root_heave"]:
+			line = Loc.t("Thorns! Ward or sidestep." if move=="thorn_volley" else "Roots! Leave the gold lane.")
+			danger = true
+	if line != "":
+		var width := minf(740.0,size.x-54)
+		var y := 32.0 if size.x>=1370 else 174.0
+		if y==32:
+			width = minf(width,size.x-(1010 if d.challenge else 770))
+		var origin := Vector2((size.x-width)*0.5,y)
+		var accent := Color("ff9965") if danger else GOLD
+		_ui.draw_rect(Rect2(origin,Vector2(width,45)),Color("381827f5") if danger else INK)
+		_ui.draw_rect(Rect2(origin,Vector2(3,45)),accent)
+		_label(line,origin+Vector2(12,30),21,accent if danger else WHITE,width-24)
+	if d.finished:
+		return
+	var point := Vector3.INF
+	if d.mystery and d.mystery.completed < 0:
+		point = d.mystery.focus()
+	elif d.visitors:
+		var i := 0
+		for a in d.visitors.actors:
+			var origin := Vector2(28.0,116.0+i*40.0)
+			_ui.draw_rect(Rect2(origin,Vector2(226,38)),INK)
+			_label(Loc.t(a.label),origin+Vector2(4,22),17,WHITE,218)
+			_ui.draw_rect(Rect2(origin+Vector2(8,29),Vector2(210*clampf(a.hp/a.maximum,0,1),4)),MINT if i==0 else Color("ee9bca"))
+			i += 1
+	elif _boss():
+		var a := _boss()
+		var m := a.memory
+		var status := "%d / %d" % [m.heart_hits,m.heart_goal]
+		if m.stage==0:
+			var gap := INF
+			for anchor: Node3D in m.anchors:
+				var dist := anchor.global_position.distance_to(d.player())
+				if dist<gap:
+					gap = dist
+					point = anchor.global_position
+		else:
+			point = a.part_target("heart")
+			var until: float = m.thirst_until if m.stage==1 else m.regrow_until
+			status += "     ·     %.1f s" % maxf(0,until-a.age)
+		_ui.draw_rect(Rect2(28,116,207,42),INK)
+		_label(status,Vector2(37,145),22,MINT,189)
+		for j in m.heart_goal:
+			var center := Vector2(256+32*j,137)
+			var fill := Color("ff755f") if j<m.heart_hits else Color("705966")
+			_ui.draw_colored_polygon([center+Vector2(-11,-5),center+Vector2(-6,-10),center+Vector2(0,-5),center+Vector2(6,-10),center+Vector2(11,-5),center+Vector2(0,9)],fill)
+	if point.is_finite() and not d.drawing():
+		_pointer(point,size)
+
+
+func _pointer(point: Vector3, size: Vector2) -> void:
+	var cam: Camera3D = d.yard.magister
+	var where := cam.unproject_position(point)
+	var mid := size*0.5
+	var delta := where-mid
+	var behind := cam.is_position_behind(point)
+	if behind:
+		delta = -delta
+	var tip := where+Vector2.UP*(26.0+3.0*sin(d.clock*5))
+	var direction := Vector2.DOWN
+	if behind or not Rect2(Vector2(32,64),size-Vector2(64,180)).has_point(tip):
+		direction = delta.normalized() if delta.length()>0.01 else Vector2.LEFT
+		tip = mid+direction*minf((mid.x-34)/maxf(0.01,absf(direction.x)),(mid.y-124)/maxf(0.01,absf(direction.y)))
+	var base := tip-direction*11
+	var side := direction.orthogonal()*10
+	for width in [7,3]:
+		_ui.draw_polyline([base-side,tip,base+side],INK if width==7 else GOLD,width,true)

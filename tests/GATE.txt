@@ -262,3 +262,9 @@ test_hanging_signs
 test_lesson_slate
 test_academy_coach
 test_living_classes
+# Chapter story, living greenhouse, guest creatures and the harder trial route.
+test_story_garden
+test_greenheart
+test_garden_visitors
+test_trial_challenge
+test_expert_brains

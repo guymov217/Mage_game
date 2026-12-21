@@ -1,6 +1,7 @@
 extends Node3D
 ## Evening classes. All moving objects are scenery on the hub's visual pass.
 ## The fleet does not add fighters, consume match RNG or join spell targeting.
+const Orchids := preload("res://scripts/ordan/maps/moon_orchids.gd")
 const A := Vector3.UP
 const BRASS := Color("cd8946")
 const GOLD := Color("ffe593")
@@ -38,6 +39,9 @@ var _cube: BoxMesh
 var _items := []
 var _people := []
 var _books := []
+var _beds: Array[Orchids] = []
+var _couriers: Array = []
+var _story_stage := 0
 var _rings: Array[Node3D] = []
 const SCHOOLS := ["fire", "earth", "water", "air"]
 const LESSON_COLORS := [Color("ff8c35"), Color("f3bf6a"), Color("4ec9ff"), Color("a6f6df")]
@@ -152,6 +156,7 @@ func _ready() -> void:
 	_gardens()
 	_hall()
 	_students()
+	_post_and_gardens()
 
 
 func _swag(a: Vector3, b: Vector3, drop: float, flags: bool) -> void:
@@ -386,6 +391,137 @@ func _students() -> void:
 			add_child(_chime)
 
 
+## Visual echoes of completed chapters. Books always deliver letters.
+## The first lesson frees a paper escort, the second attracts butterflies.
+func set_story_stage(stage: int) -> void:
+	_story_stage = clampi(stage,0,2)
+	for bed in _beds:
+		bed.set_stage(_story_stage)
+	for row: Array in _couriers:
+		row[3] = -1.0
+
+
+func _post_and_gardens() -> void:
+	# Along the south orchard, the green strips beside the hall, and past
+	# the towers. Keep the arch, ward, stairs and all class approaches open.
+	for p in [Vector2(8.6,2.5),Vector2(-7.3,16.85),Vector2(-17.0,4.15),
+			Vector2(9.5,-8.2),Vector2(-10,-7.5),Vector2(-4.0,-17),Vector2(3.6,-18.5),
+			Vector2(11.3,-26.0),Vector2(-23,26.6),Vector2(22.4,24.5),
+			Vector2(19.7,47.5),Vector2(-19.7,48.0),Vector2(-13.4,64.5),Vector2(14.1,65.4)]:
+		var bed := Orchids.new()
+		add_child(bed)
+		var pos := HubKit.at(p.x,p.y)
+		bed.plant(pos,_beds.size(),true)
+		bed.set_stage(_story_stage)
+		_beds.append(bed)
+		var yaw := atan2(-p.x, p.y-17.0)
+		bed.rotation.y = yaw
+		for k in 3:
+			_garden(pos+bed.basis.x*(k-1)*0.94,0.69,k+_beds.size())
+	_batch("apprentice_gardens")
+	# Routes stay within walkable courtyards. The first courier alone
+	# threads the open library door at north 8.5, beneath its lintel.
+	for path in [
+			[-18.15,8.5, 3.6,8.5, 2.31], [-5.0,5.3, 5.7,14.93, 2.34],
+			[-8.2,29.1, -8.2,52.4, 3.34],[5.1,36.0, 5.1,50, 3.38],
+			[-19.1,28.1, -19.1,54.5, 2.55],[19.2,29.8, 19.2,56.6, 2.55],
+			[-10.0,65.8, 10.8,63.5, 2.35],[-12.0,-5.8, 12.3,-7.5, 2.54],
+			[-7.2,-9.1, -5.35,-28.5, 2.42],[9.0,-8.9, 10.2,-25.0, 2.42]]:
+		var from := HubKit.at(path[0],path[1],path[4])
+		var to := HubKit.at(path[2],path[3],path[4])
+		var book := _batch("winged_courier", from, true)
+		var mm := book.multimesh
+		mm.instance_count = 84
+		mm.visible_instance_count = 0
+		mm.custom_aabb = AABB(Vector3(-1.4,-1.75,-2.3),Vector3(2.8,3.1,3.6))
+		_couriers.append([book,from,to,-1.0])
+
+
+func _deliver(cam: Camera3D) -> void:
+	var eye := to_local(cam.global_position)
+	for i in _couriers.size():
+		var row: Array = _couriers[i]
+		var book: MultiMeshInstance3D = row[0]
+		var from: Vector3 = row[1]
+		var to: Vector3 = row[2]
+		var travel := from.distance_to(to)/3.16
+		var lap := travel+2.64
+		var cycle := fposmod(_time+4.7*i+travel*0.56,lap*2.0)
+		var returning := cycle >= lap
+		var t := fposmod(cycle,lap)
+		var u := smoothstep(0.0,travel,t)
+		var dir := from.direction_to(to)
+		var flying := sin(u*PI)
+		var beat := _time*8.2+i*1.07
+		var p := from.lerp(to,1.0-u if returning else u) + A*(0.60*flying+0.066*cos(beat))
+		var dist := eye.distance_squared_to(p)
+		book.visible = dist > 2.89 and dist < 1210 and not cam.is_position_behind(to_global(p))
+		if not book.visible:
+			continue
+		var yaw := atan2(dir.x,dir.z)+PI*(float(returning)+smoothstep(travel+1.58,lap,t))
+		book.position = p
+		book.rotation = Vector3(0.22*sin(beat*0.5)*flying,yaw,0.11*cos(_time*3.8+i))
+		if _time - float(row[3]) < (0.029 if dist < 144 else 0.079):
+			continue
+		row[3] = _time
+		_painting = book.multimesh
+		_painted = 0
+		_courier(i,beat,flying,t-travel)
+		_painting.visible_instance_count = _painted
+		_painting = null
+
+
+func _courier(i: int, beat: float, flying: float, rest: float) -> void:
+	var leather := Color(ROBES[i%ROBES.size()])
+	var ink := Color("5c3645")
+	var flap := 0.27+(0.24+0.52*flying)*sin(beat)
+	_box(Vector3.ZERO,Vector3(0.11,0.115,0.46),leather,0.42)
+	for side: float in [-1.0,1.0]:
+		var turn := Basis(Vector3.BACK,side*flap)
+		var page := turn.x*side*0.20
+		_box(page,Vector3(0.40,0.06,0.46),leather,0.48,turn)
+		_box(page+turn.y*0.054,Vector3(0.36,0.065,0.43),PALE,0.80,turn)
+		for j in 4:
+			_box(page+turn.y*0.093+turn.z*(0.077*j-0.11),Vector3(0.18+0.025*(j%3),0.012,0.017),ink,0.21,turn)
+		var joint := page*2
+		for k in 5:
+			var arch := turn*Basis(Vector3.BACK,side*(0.32*sin(beat-0.76)-0.12*k))
+			var length := 0.39-0.047*k
+			var centre := joint+turn.z*(0.15-0.084*k)+arch.x*(0.5*length*side)
+			_box(centre,Vector3(length,0.046,0.078),PALE,0.84,arch)
+			_box(centre+arch.x*side*length*0.46,Vector3(0.037,0.049,0.079),GOLD,1.45,arch)
+	# A sealed letter descends on a strand of light, opens, then dissolves
+	# into written lines. A fresh letter joins the returning messenger.
+	var drop := smoothstep(0.0,0.84,rest)
+	var fresh := smoothstep(1.84,2.51,rest)
+	var reveal := smoothstep(0.81,1.45,rest)
+	var at := Vector3(0,-0.22-0.81*drop*(1.0-fresh),0.27*drop)
+	var size := 1.0-reveal+fresh
+	if size > 0.01:
+		_bar(Vector3.ZERO,at,0.015*size,GOLD,1.42)
+		_box(at,Vector3(0.38,0.23,0.046)*size,PALE,0.64)
+		for side: float in [-1.0,1.0]:
+			_box(at+Vector3(0.09*side,0.052,0.026)*size,Vector3(0.19,0.019,0.018)*size,BRASS,0.58,Basis(Vector3.BACK,side*0.53))
+		_box(at+Vector3.BACK*0.048*size,Vector3.ONE*0.082*size,Color("e44446"),0.84,Basis(Vector3.BACK,PI/4))
+	if reveal > 0 and reveal < 1:
+		for k in 9:
+			var ray := Vector3.RIGHT.rotated(A,2.4*k)*reveal*0.52
+			_box(at+ray+A*(reveal*(0.4+0.14*k)),Vector3(0.072,0.04,0.039)*sin(PI*reveal),GOLD,2.35)
+	if _story_stage > 0:
+		var escort := Vector3(0.46*sin(0.35*beat),0.35+0.13*sin(beat),-0.87)
+		var paper := Color("fff4c4")
+		_box(escort,Vector3(0.11,0.12,0.33),paper,0.92,Basis(Vector3.RIGHT,0.22))
+		_bar(escort,escort+Vector3(0,0.24,0.20),0.059,paper,1.1)
+		_bar(escort+Vector3(0,0.24,0.20),escort+Vector3(0,0.19,0.31),0.046,GOLD,1.5)
+		for s: float in [-1.0,1.0]:
+			var wing := Basis(Vector3.BACK,s*(0.42+0.79*sin(beat*1.5)))
+			for k in 3:
+				_box(escort+wing.x*s*(0.064+0.086*k),Vector3(0.09,0.035,0.23-k*0.066),paper,0.98,wing)
+		for k in 7:
+			var u := fposmod(beat*0.17+k/7.0,1.0)
+			_box(escort+Vector3(0.07*sin(11*u),-0.19*u,-1.02*u),Vector3.ONE*0.047*(1-u),GOLD,2.45)
+
+
 func _class_clock(cam: Camera3D, dt: float) -> Vector3:
 	var player := Vector3.INF
 	var hub: Variant = get_parent()
@@ -450,6 +586,7 @@ func _process(dt: float) -> void:
 		return
 	for i in _rings.size():
 		_rings[i].rotation = Vector3(i*0.82, _time*(0.25+i*0.18), 0.5*sin(_time+i))
+	_deliver(cam)
 	var player := _class_clock(cam,dt)
 	for i in _people.size():
 		var row: Array = _people[i]

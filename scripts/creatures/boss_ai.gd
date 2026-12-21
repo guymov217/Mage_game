@@ -4,6 +4,7 @@ extends RefCounted
 ## No timers outside the director's simulation. All temporary props belong to
 ## the creature and leave the tree with it, including a shattered screen.
 
+const Green := preload("res://scripts/creatures/greenheart.gd")
 const PAGES := ["earth", "fire", "water"]
 const LESSON := ["fire", "earth", "ice", "water"]
 const INK := Color("3535a7")
@@ -41,6 +42,8 @@ static func enter(a: Creature) -> void:
 		"forgotten_lecturer":
 			m.lesson = ""
 			m.wrong_spell = null
+			if d.activity == "expert":
+				m.paper = _exam(a)
 			_replace_still(a, "proof")
 			a.next_attack = minf(a.next_attack, 1.0)
 			d.note("Copy the glowing glyph before the lecturer finishes it.")
@@ -61,12 +64,40 @@ static func enter(a: Creature) -> void:
 			_counter_hint(a)
 		"pot_heart":
 			m.seeds = []
-			d.note("Lift a root with Telekinesis, then shatter the glass.")
+			if d.yard.trial_room and d.yard.name == "Greenhouse":
+				Green.enter(a)
+			else:
+				d.note("Lift a root with Telekinesis, then shatter the glass.")
 		"devouring_cloud":
 			m.fed = a.age
 			m.charges = 0
 			m.hungry = false
+			if d.activity == "expert":
+				# The ordinary first attack is later than the hunger threshold.
+				# Leave a windup's grace and a full tell before the first bolt.
+				a.next_attack = a.age + float(a.cfg.windup)
 			d.note("Stop feeding the storm. Wait for its core to cool.")
+
+
+## Each attempt at the same course gets a new paper. Use a private,
+## reproducible permutation so a retry never perturbs spell or hit RNG.
+static func _exam(a: Creature) -> Array:
+	var session: Node = a.director.yard.get_parent()
+	var attempt := int(session.get_meta(&"lecturer_attempt",0))
+	session.set_meta(&"lecturer_attempt",attempt+1)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash([a.cid,a.serial,attempt])
+	var pool := LESSON.duplicate()
+	# Rotate the opener on every retry. Shuffle the other pages once,
+	# retaining the same glyph on a failed copy until the student solves it.
+	var paper := [pool.pop_at((attempt+1)%LESSON.size())]
+	while not pool.is_empty():
+		paper.append(pool.pop_at(rng.randi_range(0,pool.size()-1)))
+	return paper
+
+
+static func _chalk_goal(a: Creature) -> int:
+	return a.memory.paper.size() if a.memory.has("paper") else int(_rules.chalk_rounds)
 
 
 # The display assets have baked chalk and ink. Remove them before the
@@ -83,6 +114,8 @@ static func _cleanup(a: Creature, _cause: String) -> void:
 	# Props must stop blocking casts as soon as the boss falls. The fallen
 	# creature itself stays in the arena for a few more seconds.
 	_clear_marks(a)
+	if a.memory.has("anchors"):
+		Green.cleanup(a)
 	for pool in a.memory.get("pools", []):
 		if is_instance_valid(pool):
 			pool.collision_layer = 0
@@ -118,6 +151,8 @@ static func tick(a: Creature, dt: float) -> void:
 				elif m.has("floor_until"):
 					_floor_tick(a)
 		"pot_heart":
+			if m.has("anchors"):
+				Green.tick(a, dt)
 			if a.telegraph > 0.0 and is_instance_valid(m.get("sprout")):
 				var t := 1.0 - a.telegraph / float(a.cfg.windup)
 				var arc := float(_rules.seed_arc) * 4.0 * t * (1.0 - t)
@@ -132,6 +167,13 @@ static func tick(a: Creature, dt: float) -> void:
 					var progress := 1.0 - a.telegraph / float(_rules.chalk_seconds)
 					for i in board.get_child_count():
 						board.get_child(i).visible = i <= progress * board.get_child_count()
+			elif m.has("paper") and m.lesson != "":
+				# A physical stagger can interrupt a tell without calling fire().
+				# Remove the old chalk before the same question is attempted again.
+				_clear_marks(a)
+				m.wrong_spell = null
+				m.lesson = ""
+				d.status_until = d.clock
 		"ink_whale":
 			if _swimming(a):
 				return
@@ -171,9 +213,15 @@ static func tick(a: Creature, dt: float) -> void:
 			_page(a, player)
 		"forgotten_lecturer":
 			seconds = float(_rules.chalk_seconds)
-			m.lesson = LESSON[int(m.stage) % LESSON.size()]
+			var paper: Array = m.get("paper", LESSON)
+			m.lesson = paper[int(m.stage) % paper.size()]
 			_trace(a, String(m.lesson))
-			d.note("Copy %s before the chalk stops!  %d/%d", [d.glyph(m.lesson), int(m.stage), int(_rules.chalk_rounds)])
+			d.note("Copy %s before the chalk stops!  %d/%d", [d.glyph(m.lesson), int(m.stage), _chalk_goal(a)])
+			if m.has("paper"):
+				d.status_until = d.clock + seconds
+		"devouring_cloud":
+			if d.activity == "expert":
+				_storm_tell(a, player)
 		"mirror_double":
 			if m.queue.is_empty():
 				m.queue = m.pattern.duplicate()
@@ -182,6 +230,8 @@ static func tick(a: Creature, dt: float) -> void:
 				m.copied = m.echo.spec.subject
 			_counter_hint(a)
 		"pot_heart":
+			if m.has("anchors") and Green.warn_attack(a):
+				return
 			var toward := (a.pos() - player) * Vector3(1,0,1)
 			var side := Vector3.UP.cross(toward.normalized())
 			var seed := player + toward.normalized() * float(_rules.seed_range) + side * float(_rules.seed_side_m) * (1.0 if int(m.turn) % 2 == 0 else -1.0)
@@ -216,6 +266,8 @@ static func fire(a: Creature) -> void:
 			elif m.lesson != "":
 				d.shoot_from(a, _board(a).origin, m.lesson, target)
 			m.lesson = ""
+			if m.has("paper"):
+				a.next_attack = a.age + float(_rules.lecturer_rest_s)
 		"ink_whale":
 			d.shoot(a, "water", target, float(_rules.whale_shot_power))
 			if m.pools.size() > 1:
@@ -230,8 +282,15 @@ static func fire(a: Creature) -> void:
 			if not m.queue.is_empty():
 				a.next_attack = a.age + float(_rules.double_chain_s)
 		"pot_heart":
-			_grow(a)
-			d.shoot(a, "earth", target)
+			if m.get("heart_hits", 0) > 0:
+				a.next_attack = a.age + float(a.cfg.interval) * Green.BARE_CADENCE
+			if m.get("phase_move", "") != "":
+				Green.fire_attack(a)
+			elif m.get("snare", false):
+				Green.fire_snare(a)
+			else:
+				_grow(a)
+				d.shoot(a, "earth", target)
 		"devouring_cloud":
 			d.shoot(a, "lightning", target, 1.0 + float(m.charges) * float(_rules.per_charge))
 	m.turn = int(m.turn) + 1
@@ -241,6 +300,8 @@ static func fire(a: Creature) -> void:
 static func cast(a: Creature, school: String, _form: String, _power: float, _aim: Vector3, _payload: String) -> void:
 	var d = a.director
 	var m := a.memory
+	if m.has("anchors"):
+		Green.release(a, school, _form, _aim)
 	if a.cid == "mirror_double" and d.last_cast != null:
 		m.pattern.append(d.last_cast)
 		if m.pattern.size() > int(_rules.replays):
@@ -252,7 +313,8 @@ static func cast(a: Creature, school: String, _form: String, _power: float, _aim
 	if school != m.lesson:
 		m.wrong_spell = d.last_cast
 		d.note("Wrong glyph. Dodge the returning spell!")
-		a.telegraph = minf(a.telegraph, float(_rules.lecturer_wrong_telegraph_s))
+		var warning := float(_rules.lecturer_wrong_telegraph_s)
+		a.telegraph = warning if m.has("paper") else minf(a.telegraph, warning)
 		return
 	# The copy leaves the player's wand paid for by the lecturer. A wrong
 	# copy instead travels back with its original form and payload.
@@ -265,7 +327,7 @@ static func cast(a: Creature, school: String, _form: String, _power: float, _aim
 	a.telegraph = 0.0
 	a.next_attack = a.age + float(_rules.lecturer_rest_s)
 	_clear_marks(a)
-	if int(m.stage) >= int(_rules.chalk_rounds):
+	if int(m.stage) >= _chalk_goal(a):
 		d.defeat(a)
 	else:
 		d.note("Spell stolen! Watch the next glyph.")
@@ -288,6 +350,8 @@ static func protects(a: Creature, school: String, _at: Vector3, payload: String)
 		"open_tome":
 			return part == "bookmark" or (stage == 0 and part in ["right_binding", "left_binding", "spine"])
 		"pot_heart":
+			if a.memory.has("anchors"):
+				return part in ["roots", "glass_pot", "heart", "bough", "hanging_chain"]
 			return part in ["roots", "glass_pot"] or (stage < 2 and part == "heart")
 		"moth_mother":
 			return part == "lantern" and "water" not in elements
@@ -309,6 +373,13 @@ static func hit(a: Creature, school: String, _form: String, _power: float, at: V
 		if m.resolved.size() > 32:
 			m.resolved.pop_front()
 	var elements := [school, payload]
+	if m.has("anchors"):
+		var before := int(m.heart_hits)
+		Green.hit(a, school, _form, at, payload)
+		if a.alive and before != m.heart_hits:
+			_clear_marks(a)
+			m.erase("sprout")
+		return
 	match a.cid:
 		"open_tome":
 			if int(m.stage) > 0:
@@ -385,14 +456,48 @@ static func _counter_hint(a: Creature) -> void:
 	d.note("Mirror: %s. Counter with %s.  %d/%d", [d.glyph(school), d.glyph(_counter(school)), int(a.memory.stage), int(_rules.mirrors)])
 
 
+## Forked amber bolts point at the original aim. The shot is an ordinary
+## moving projectile, so a sidestep, a Ward or fresh cover can still stop it.
+static func _storm_tell(a: Creature, aim: Vector3) -> void:
+	var mark := _group(a, Vector3(aim.x,0.036,aim.z))
+	a.memory.marks.append(mark)
+	var axis := a.pos()-aim
+	mark.rotation.y = atan2(axis.x,axis.z)
+	for s: float in [-1.0, 1.0]:
+		var last := Vector3(s*0.84,0,1.28)
+		for point: Vector3 in [Vector3(s*0.33,0,0.66),Vector3(s*0.61,0,0.65),Vector3(s*0.16,0,0.06)]:
+			var step := point-last
+			var edge := _box(mark,(point+last)*0.5,Vector3(0.069,0.031,step.length()+0.022),GOLD)
+			edge.rotation.y = atan2(step.x,step.z)
+			last = point
+
+
 static func _cloud(a: Creature) -> void:
 	var m := a.memory
+	var d = a.director
+	if d.activity == "expert":
+		if m.hungry:
+			# Never close the solution while a lane is crossing the floor.
+			if a.age < float(m.cool_until) or (d.challenge and d.challenge.phase in ["tell","fire"]):
+				return
+			m.hungry = false
+			m.fed = a.age
+			a.next_attack = a.age
+			d.note("Stop feeding the storm. Wait for its core to cool.")
+		elif a.telegraph > 0.0:
+			return
+		elif not m.marks.is_empty():
+			_clear_marks(a)  # the windup was physically interrupted
 	if not m.hungry and a.age - float(m.fed) >= float(_rules.fast):
+		if d.activity == "expert":
+			m.cool_until = a.age + float(a.cfg.interval)
 		m.hungry = true
 		m.charges = 0
 		a.telegraph = 0.0
 		a.director.flash(a.pos(), COOL, 1.0)
 		a.director.note("Storm starved! Chain Water and Fire in one spell.")
+		if d.activity == "expert":
+			d.status_until = d.clock + float(a.cfg.interval)
 
 
 static func _absorb(a: Creature, elements: Array, at: Vector3) -> void:
@@ -410,6 +515,14 @@ static func _absorb(a: Creature, elements: Array, at: Vector3) -> void:
 	m.charges = mini(int(m.charges) + 1, int(_rules.charge_cap))
 	d.flash(at, VIOLET, 0.6)
 	d.note("It fed on your spell. Stop casting until the storm cools.")
+
+
+static func root_hit(area: Area3D, spec: SpellSpec, at: Vector3) -> void:
+	Green.root_hit(area, spec, at)
+
+
+static func updraft(actors: Array, spec: SpellSpec, at: Vector3) -> void:
+	Green.updraft(actors, spec, at)
 
 
 static func _grow(a: Creature) -> void:

@@ -230,6 +230,11 @@ func _sweep(start: Vector3, delta: Vector3, radius: float, skip: Array, enemy: b
 			ignored.append(f.curtain.get_rid())
 	var hit := _world_hit(start,delta,radius,ignored,enemy)
 	var limit := float(hit.get("fraction",1.0))
+	if not enemy and director.visitors:
+		var guest: Dictionary = director.visitors.raycast(start,start+delta,radius)
+		if not guest.is_empty() and (hit.is_empty() or guest.fraction < limit):
+			hit = guest
+			limit = guest.fraction
 	for a: Creature in targets:
 		if not is_instance_valid(a) or a.is_queued_for_deletion() or skip.has(a.torso.get_rid()):
 			continue
@@ -282,7 +287,7 @@ func _world_hit(start: Vector3, delta: Vector3, radius: float, skip: Array[RID],
 			if hit.is_empty():
 				return {}
 			hit.fraction = start.distance_to(hit.position)/delta.length()
-		if not enemy or not hit.collider is Area3D or not hit.collider.has_meta("pool_owner"):
+		if not enemy or not hit.collider is Area3D or not (hit.collider.has_meta("pool_owner") or hit.collider.has_meta("root_owner")):
 			return hit
 		# A whale can shoot from a pool without catching its own attack.
 		skip.append(hit.rid)
@@ -354,7 +359,12 @@ func _travel(s: Dictionary, dt: float) -> bool:
 	var direction := step.normalized()
 	var fx: SpellFx = s.get("fx") if s.get("fx") != null and is_instance_valid(s.fx) else null
 	var face := normal if not normal.is_zero_approx() and normal.dot(direction) < 0.0 else -direction
-	if body is VoxelPart:
+	if hit.has("visitor"):
+		director.visitors.impact(hit.visitor, spec, spec.power, hit.position)
+		if fx:
+			fx.strike(p, face, "body", body)
+		return true
+	elif body is VoxelPart:
 		if enemy and body.fighter == director.wizard.f:
 			if fx:
 				fx.strike(p, face, "body", body)
@@ -409,6 +419,12 @@ func _travel(s: Dictionary, dt: float) -> bool:
 
 
 func _pool(area: Area3D, spec: SpellSpec, p: Vector3) -> void:
+	if area.has_meta("lesson_target") and spec != null and director.mystery:
+		director.mystery.hit(area.get_meta("lesson_target"), spec)
+		return
+	if area.has_meta("root_owner") and spec != null:
+		director.Boss.root_hit(area, spec, p)
+		return
 	if area.has_meta("pool_owner") and spec != null:
 		var whale = area.get_meta("pool_owner")
 		if is_instance_valid(whale) and whale.alive:
@@ -521,6 +537,8 @@ func _burst(tip: Vector3, aim: Vector3, spec: SpellSpec, source: Creature = null
 	var targets: Array = director.active.duplicate()
 	targets.append_array(director.fallen)
 	var contacts: Array = []   # (where the cone really landed: BurstFx draws its strikes there)
+	if source == null and director.visitors:
+		contacts.append_array(director.visitors.burst(tip,aim,spec,angle,reach))
 	if source != null:
 		var diff: Vector3 = director.player() - tip
 		if diff.length() <= reach and diff.normalized().dot(aim) >= cos(angle):
@@ -554,6 +572,8 @@ func _burst(tip: Vector3, aim: Vector3, spec: SpellSpec, source: Creature = null
 				return
 			break
 	var cover := _sweep(tip, aim*reach, 0.0, _parts(source) if source else [], source != null)
+	if source == null and spec.subject == "air" and aim.y < 0.0 and not cover.is_empty() and cover.position.y <= 0.35 and not cover.collider is Area3D and not cover.has("actor"):
+		director.Boss.updraft(director.active, spec, cover.position)
 	if not cover.is_empty() and not cover.has("actor"):
 		if not cover.collider is VoxelPart:
 			contacts.append({"at": cover.position, "surface": SpellPresenter.surface_of(cover.collider)})
@@ -591,6 +611,8 @@ func _field(spec: SpellSpec, at: Vector3, axis: Vector3, source: Creature = null
 	match kind:
 		"wall":
 			_wall(field)
+			if director.mystery:
+				director.mystery.wall(field)
 	field["fx"] = _field_look(field, at, axis, source)
 	_fields.append(field)
 
@@ -736,6 +758,8 @@ func _field_step(field: Dictionary, dt: float) -> bool:
 	var generation := _epoch
 	var center: Vector3 = field.center
 	var fired := false
+	if not field.enemy and director.visitors:
+		fired = director.visitors.field_hit(field)
 	var axis: Vector3 = field.axis
 	var right := Vector3.UP.cross(axis)
 	var targets: Array = [null] if field.enemy else director.active.duplicate()
@@ -846,7 +870,9 @@ func _beam(field: Dictionary, dt: float) -> bool:
 		field.next = float(_cfg.pulse_s)
 		var body = hit.collider
 		var power := spec.power * float(_cfg.beam_power)
-		if body is VoxelPart:
+		if hit.has("visitor"):
+			director.visitors.impact(hit.visitor, spec, power, hit.position)
+		elif body is VoxelPart:
 			if enemy and body.fighter == director.wizard.f:
 				_strike_wizard(start, spec.subject, power, spec.payload, hit, Vector3.ZERO, spec)
 			elif enemy and body.fighter is Creature:

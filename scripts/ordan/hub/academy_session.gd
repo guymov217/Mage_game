@@ -105,6 +105,9 @@ func open_hub(arrive: String) -> void:
 
 
 func _wire_hub(hub: AcademyHub) -> void:
+	var campus := hub.get_node_or_null("evening_classes")
+	if campus != null:
+		campus.call("set_story_stage",preload("res://scripts/ordan/hub/academy_course.gd").hub_stage())
 	# This is also the entry point for --hub and --maker, which skip the title.
 	if not is_instance_valid(theme):
 		theme = ThemePlayer.make(self, state in ["duel", "league"])
@@ -742,7 +745,7 @@ func _leave_workshop() -> void:
 		Input.mouse_mode=Input.MOUSE_MODE_CAPTURED
 
 
-func enter_course(restart := false, review := -1) -> void:
+func enter_course(restart := false, review := -1, path := "") -> void:
 	if _busy or not in_hub or state!="hub" or overlay!=null or ui.paused or ui.book!=null:
 		return
 	_busy=true
@@ -760,7 +763,7 @@ func enter_course(restart := false, review := -1) -> void:
 	add_child(course)
 	scene=course
 	course.returned.connect(_leave_course)
-	course.start(headless,restart,review)
+	course.start(headless,restart,review,path)
 	move_child(input,-1)
 	move_child(ui,-1)
 	await ui.fade_to(0.0,Tuning.f("hub.fade_s")).finished
@@ -836,4 +839,5 @@ func _leave_class(action: String, target: int) -> void:
 				ui.add_child(class_guide)
 			class_guide.call("follow",target)
 		"trial": enter_course(false,target)
+		"story", "garden", "visitors", "expert": enter_course(false,-1,action)
 		"journal": open_class()

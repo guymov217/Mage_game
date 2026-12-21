@@ -1416,5 +1416,116 @@
  ],
  "Completed": [
   "scripts/ordan/hub/academy_journal.gd"
+ ],
+ "Spring Pea": [
+  "scripts/creatures/garden_visitors.gd"
+ ],
+ "Spore Kite": [
+  "scripts/creatures/garden_visitors.gd"
+ ],
+ "Water stops a Spring Pea mid-leap.": [
+  "scripts/creatures/garden_visitors.gd"
+ ],
+ "Use Air when the Spore Kite inhales.": [
+  "scripts/creatures/garden_visitors.gd"
+ ],
+ "Sidestep the leap!": [
+  "scripts/creatures/garden_visitors.gd"
+ ],
+ "Dodge the spores!": [
+  "scripts/creatures/garden_visitors.gd"
+ ],
+ "The missing page": [
+  "scripts/creatures/trial_view.gd",
+  "scripts/ordan/hub/academy_journal.gd",
+  "scripts/ordan/hub/study_group.gd"
+ ],
+ "Garden visitors": [
+  "scripts/creatures/trial_view.gd",
+  "scripts/ordan/hub/academy_journal.gd"
+ ],
+ "The dry canal": [
+  "scripts/creatures/trial_view.gd",
+  "scripts/ordan/hub/academy_journal.gd",
+  "scripts/ordan/hub/study_group.gd"
+ ],
+ "Light the reading lamp with a Fire Bolt.": [
+  "scripts/creatures/academy_mystery.gd"
+ ],
+ "Strike the brass lock with an Earth Bolt.": [
+  "scripts/creatures/academy_mystery.gd"
+ ],
+ "Water the wilted seed with a Water Bolt.": [
+  "scripts/creatures/academy_mystery.gd"
+ ],
+ "Step close. Use Air Burst on a glowing root.": [
+  "scripts/creatures/trial_view.gd"
+ ],
+ "Earth Bolt: shatter the glass.": [
+  "scripts/creatures/trial_view.gd"
+ ],
+ "The ink clears. A single seed falls into your hand.": [
+  "scripts/creatures/trial_view.gd"
+ ],
+ "Nera lost a page. Its ink is still moving.": [
+  "scripts/creatures/trial_view.gd"
+ ],
+ "The lamp reveals a map in the ink. Catch the drops!": [
+  "scripts/creatures/trial_view.gd"
+ ],
+ "One corner folds itself into a bird.": [
+  "scripts/creatures/trial_view.gd"
+ ],
+ "Follow the ink before the flock carries it away.": [
+  "scripts/creatures/trial_view.gd"
+ ],
+ "The trail runs under the library, straight to the greenhouse.": [
+  "scripts/creatures/trial_view.gd"
+ ],
+ "Step close. Spin the mill with an Air Burst.": [
+  "scripts/creatures/academy_mystery.gd"
+ ],
+ "Block the ink at the gold grate with an Earth Wall.": [
+  "scripts/creatures/academy_mystery.gd"
+ ],
+ "Liri found ink in the water. Save her last seedling.": [
+  "scripts/creatures/trial_view.gd"
+ ],
+ "A hungry root follows the water upstream.": [
+  "scripts/creatures/trial_view.gd"
+ ],
+ "A century of growth potions. Now the old tree has tasted ink.": [
+  "scripts/creatures/trial_view.gd"
+ ],
+ "Master trials": [
+  "scripts/creatures/trial_view.gd",
+  "scripts/ordan/hub/academy_journal.gd"
+ ],
+ "Sidestep the ink trail!": [
+  "scripts/creatures/trial_challenge.gd"
+ ],
+ "Move between the crossed lines!": [
+  "scripts/creatures/trial_challenge.gd"
+ ],
+ "Move forward or back to dodge the volley!": [
+  "scripts/creatures/trial_challenge.gd"
+ ],
+ "Find the gap in the thorn wave!": [
+  "scripts/creatures/trial_challenge.gd"
+ ],
+ "We planted your seed. Look at the butterflies!": [
+  "scripts/ordan/hub/study_group.gd"
+ ],
+ "The ink runs all the way to the greenhouse.": [
+  "scripts/ordan/hub/study_group.gd"
+ ],
+ "I lost a page. Will you help me find it?": [
+  "scripts/ordan/hub/study_group.gd"
+ ],
+ "Thorns! Ward or sidestep.": [
+  "scripts/creatures/trial_view.gd"
+ ],
+ "Roots! Leave the gold lane.": [
+  "scripts/creatures/trial_view.gd"
  ]
 }

@@ -23,6 +23,33 @@ func build(headless_: bool) -> void:
 	_spawns()
 	if group_size > 2:
 		party_spawns(group_size)
+	if trial_room and theme == "greenhouse":
+		_teaching_beds()
+	else:
+		_duel_cover()
+	structure.finalize()
+	cam = Camera3D.new()
+	add_child(cam)
+	cam.position = Vector3(-8, 5, 9)
+	cam.look_at(Vector3.UP)
+	cam.current = true
+	if not headless:
+		var scene: Variant = load("res://scripts/ordan/maps/garden_views.gd").new()
+		add_child(scene)
+		scene.dress(self, bounds, theme)
+	sound = SoundDirector.attach(self)
+
+
+## The introductory encounter uses breakable stone beds, without referee-
+## controlled traps. Keep the saplings, creatures and starting camera clear.
+func _teaching_beds() -> void:
+	for side: float in [-1.0, 1.0]:
+		for x: float in [-5.0, 0.0, 5.0]:
+			_wall(Vector3(x, 0, side * 7.5), 0.0 if side < 0.0 else PI)
+		_wall(Vector3(8.5, 0, side * 5.0), side * 0.65)
+
+
+func _duel_cover() -> void:
 	for i in spawns.size():
 		var axis: Vector3 = spawns[i].position.normalized()
 		_lane(axis)
@@ -42,17 +69,6 @@ func build(headless_: bool) -> void:
 		var angle := start + TAU * i / seats
 		var n := Vector3(cos(angle), 0, sin(angle))
 		relics.hang(n * distance, atan2(-n.x, -n.z), theme)
-	structure.finalize()
-	cam = Camera3D.new()
-	add_child(cam)
-	cam.position = Vector3(-8, 5, 9)
-	cam.look_at(Vector3.UP)
-	cam.current = true
-	if not headless:
-		var scene: Variant = load("res://scripts/ordan/maps/garden_views.gd").new()
-		add_child(scene)
-		scene.dress(self, bounds, theme)
-	sound = SoundDirector.attach(self)
 
 
 func party_spawns(count: int) -> void:
