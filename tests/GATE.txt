@@ -247,3 +247,8 @@ test_surf_cast
 test_party_spring
 test_school_picker
 test_school_bolt
+# Ground spell silhouettes, material cues and enemy warnings.
+test_ground_relief
+test_rune_relief
+test_hazard_art
+test_mixed_fields

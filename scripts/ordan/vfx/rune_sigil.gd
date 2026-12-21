@@ -219,6 +219,14 @@ static func _band(cv: Canvas, col: Color, script_col: Color, shape := "circle", 
 			var outer := r >= Rc - cut
 			var inner := r <= cv.bi + cut
 			if outer or inner:
+				# Open short staggered seams in the bevels. Leave the letters
+				# intact and the outermost cut at the true trigger radius.
+				if arcs.is_empty() and fposmod(u * 12.0 + (0.0 if outer else 0.5), 1.0) > 0.74:
+					# The mind-hand prison is closed even between the lights.
+					# Its dark, unlit cut sets it apart from the open air rune.
+					if cv.sc == "telekinesis":
+						cv.mark(i, j, BAND, cv.dep, t, u, false, Color())
+					continue
 				var c0 := (Rc - cut * 0.5) if outer else (cv.bi + cut * 0.5)
 				var lit := absf(r - c0) <= inl * 0.5 + 0.01
 				cv.mark(i, j, BAND, cv.dep, t, u, lit, col)
@@ -1629,6 +1637,19 @@ func _fill() -> void:
 						p.y += cell
 					if bursting:
 						continue   # (the spikes burst out of the teeth: the burst draws them)
+					if tag.begins_with("tooth") and not scar:
+						# Three unequal rock strata. The split seam rises with
+						# them, in place of three cubes mostly buried in the floor.
+						var layer := clampi(3 - roundi(s / (2.0 * cell)), 0, 2)
+						var a := atan2(p.x, -p.z)
+						var h := R * (0.046 + 0.064 * _h(ti, seed, 113)) * up * (1.0 + maxf(warn, 0.0))
+						if h > 0.001:
+							var tilt := 0.16 * (2.0 * _h(ti, 1, 19) - 1.0)
+							var axis := Basis(Vector3.UP, -a) * Basis(Vector3.BACK, tilt)
+							var at := Vector3(p.x, 0, p.z) + axis.y * h * (layer + 0.45)
+							var width := R * (0.20 - 0.045 * layer)
+							_block(at, axis, Vector3(width, 1.08 * h, width * 0.85), c, 0.0)
+						continue
 					if scar and tag.begins_with("block"):
 						var bx := int(tag.substr(5))
 						p.x += (cell * 2.0) * (-1.0 if bx < 2 else 1.0)   # (the focal block split in two)
@@ -1649,13 +1670,22 @@ func _fill() -> void:
 						p = Vector3(p.x * cos(ang) - p.z * sin(ang), p.y, p.x * sin(ang) + p.z * cos(ang))
 					if warn >= 0.0:
 						p.y += cell
-					if bursting:
-						# (the slats ARE the burst: they scythe up out of their slots and spin closed on the shins)
-						var bu := clampf(burst_f / 18.0, 0.0, 1.0)
-						var ang2 := bu * 1.2
-						var rr := Vector2(p.x, p.z).length() * (1.0 - 0.55 * bu)
-						var a0 := atan2(p.z, p.x) + ang2
-						p = Vector3(cos(a0) * rr, p.y + 0.35 * sin(PI * bu), sin(a0) * rr)
+					if not scar:
+						# Thin alternating angled edges. They rise through the
+						# existing ratchet and follow the scythe motion on release.
+						var outer := p.y >= cell * 0.8 + (cell if warn >= 0.0 else 0.0)
+						var height := R * (0.10 + 0.14 * _h(si, seed, 32)) if outer else R * 0.07
+						height *= (1.0 + maxf(0.0, warn) * 0.7)
+						var angle := atan2(p.x, -p.z)
+						var grip := Vector3(p.x, 0, p.z)
+						if bursting:
+							var u := clampf(burst_f / 18.0, 0.0, 1.0)
+							angle += u * 1.2
+							grip = grip.rotated(Vector3.UP, -u * 1.2) * (1.0 - u * 0.55)
+							grip.y += 0.35 * sin(PI * u)
+						var edge := Basis(Vector3.UP, -angle) * Basis(Vector3.BACK, -0.46)
+						_block(grip + edge.y * height * 0.5, edge, Vector3(R * 0.078, height, R * 0.034), c.lightened(0.12), 0.0, 0.9)
+						continue
 					if scar:
 						if scar_t > float(d("scar").fallen_s):
 							continue
@@ -1669,6 +1699,18 @@ func _fill() -> void:
 					if scar:
 						s *= clampf(1.0 - scar_t / float(d("scar").melt_s), 0.0, 1.0)
 					if bursting and tag == "crystal":
+						continue
+					if tag == "crystal" and not scar:
+						# Taper the stacked facets towards a sharp tip. Roots
+						# remain inside the hexagon even at the distant LOD.
+						var layer := floori(p.y / cell)
+						var a := atan2(p.x, -p.z)
+						var height := _ice_step(a) * g * (1.0 + 0.5 * maxf(0.0, warn))
+						if height > 0.001:
+							var axis := Basis(Vector3.UP, -a) * Basis(Vector3.RIGHT, -0.16)
+							var at := Vector3(p.x, 0, p.z) * 0.92 + axis.y * height * (layer + 0.48)
+							var width := (0.122 - 0.037 * layer) * R
+							_block(at, axis, Vector3(width, height * 1.06, width * 0.87), c.lightened(0.07 * layer), 0.0, 0.8)
 						continue
 			"air":
 				if bursting and tag == "heap":
@@ -1688,9 +1730,86 @@ func _fill() -> void:
 		_school_matter(t, arrive, warn, mk, S, cell, pal)
 	if far and phase in ["wait", "warn", "carve"]:
 		_tell_far(t, Lc, pal)
+	if phase in ["wait", "warn", "carve"] and arrive > 0.01:
+		_rim_matter(wait_t + clock if phase == "warn" else t, arrive, maxf(0.0, warn), pal)
 	if bursting:
 		_letters()
 	_commit()
+
+
+func _ice_step(angle: float) -> float:
+	return R * (0.105 + 0.04 * sin(2.0 * angle + 0.5))
+
+
+## Populate the empty spaces between the school's carved lines with solid
+## material. These use the two existing instance buffers, including at 12 m.
+func _rim_matter(t: float, arrive: float, warn: float, pal: VfxPalette) -> void:
+	var lift := arrive * (1.0 + warn * 0.6)
+	match school:
+		"fire":
+			var coal := pal.color("fire", "matter")
+			var ember := pal.color("fire", "edge")
+			var flame := pal.color("fire", "body")
+			var hot := pal.color("fire", "accent")
+			for k in 6:
+				var angle := (k + 0.5) * PI / 3
+				var base := _pt3(rad_to_deg(angle), R * 0.79)
+				var axis := Basis(Vector3.UP, -angle)
+				var flick := sin(t * 9.0 + k * 1.7)
+				var height := R * lift * (0.16 + 0.13 * _h(k, seed, 101) + 0.045 * flick)
+				var size_m := R * arrive
+				var slant := sin(t * 6 + k) * 0.22
+				if not far:
+					_block(base, axis, Vector3(0.16, 0.07, 0.13) * size_m, coal, 0.0)
+					# The two side flames rise out of phase across the coal.
+					for side: float in [-1.0, 1.0]:
+						var tongue := axis * Basis(Vector3.BACK, -side * 0.42 + slant)
+						var h := height * (0.48 + 0.17 * flick * side)
+						var at := base + axis.x * side * 0.032 * size_m + tongue.y * (h * 0.5)
+						_block(at, tongue, Vector3(0.036 * size_m, h, 0.043 * size_m), ember.lerp(flame, 0.38), 0.94 + warn)
+				var core := axis * Basis(Vector3.BACK, slant - 0.18)
+				var curl := axis * Basis(Vector3.BACK, 0.40 - slant)
+				var knee := base + core.y * height * 0.59
+				_block(base.lerp(knee, 0.5), core, Vector3(0.075 * size_m, height * 0.62, 0.078 * size_m), flame, 1.04 + warn)
+				_block(knee + curl.y * height * 0.19, curl, Vector3(0.033 * size_m, height * 0.41, 0.031 * size_m), hot, 1.14 + warn)
+		"water", "air":
+			var wet := school == "water"
+			var count := 2 if wet else 3
+			var steps := 4 if far else 6
+			var body := pal.color(school, "body")
+			var edge := pal.color(school, "core")
+			for k in count:
+				# Two breaking waves run against each other. Wind climbs
+				# in three separated, narrowing ribbons around the spiral.
+				var start := k * TAU / count + (0.36 * sin(t * 2.1 + k * PI) if wet else t * 1.2)
+				for j in steps:
+					var u := float(j) / (steps - 1)
+					var a := start + u * (1.12 if wet else 0.85)
+					var axis := Basis(Vector3.UP, -a)
+					var radius := R * (0.80 - (0.04 if wet else 0.26) * u)
+					var at := -axis.z * radius
+					var size_m := R * arrive
+					var width := radius * (1.28 if wet else 1.02) / (steps - 1)
+					if wet:
+						var h := R * lift * (0.045 + 0.21 * sin(PI * u * 0.86) * (0.77 + 0.23 * sin(4.0 * t - 5.0 * u)))
+						_block(at + Vector3.UP * h * 0.47, axis, Vector3(width, h, 0.10 * size_m), body, 0.0, 0.9)
+						_block(at + Vector3.UP * h + axis.z * 0.022, axis, Vector3(width, 0.042 * size_m, 0.072 * size_m), edge, 0.68 + warn)
+					else:
+						var gust := axis * Basis(Vector3.BACK, 0.42)
+						at.y = R * lift * (0.045 + u * 0.32 + 0.03 * sin(t * 4.0 + k))
+						_block(at, gust, Vector3(width, 0.048 * size_m, 0.05 * size_m),
+							body.lerp(edge, u), 0.0, 0.5)
+		"telekinesis":
+			# Tilt floor slabs into the orbit, with the bright cut facing down.
+			for k in 4:
+				var angle := TAU * k / 4 + t * 0.49
+				var axis := Basis(Vector3.UP, -angle) * Basis(Vector3.BACK, 0.56 * sin(angle + t))
+				var at := _pt3(rad_to_deg(angle), R * (0.76 - warn * 0.42))
+				at.y = R * lift * (0.23 + 0.085 * sin(t * 2.6 + float(k) * 1.7))
+				var scale_m := R * arrive * (0.75 + 0.35 * _h(k, seed, 102))
+				_block(at, axis, Vector3(0.16, 0.13, 0.11) * scale_m, scol("floor_lip"), 0.0)
+				_block(at - axis.y * 0.075 * scale_m, axis, Vector3(0.17, 0.028, 0.12) * scale_m,
+					pal.color("telekinesis", "body"), 1.5 + warn)
 
 
 func _is_tell(tag: String) -> bool:
@@ -1830,8 +1949,13 @@ func _school_matter(t: float, arrive: float, warn: float, mk: float, S: float, c
 				if not on or arrive < 1.0:
 					continue
 				var q: Vector2 = verts[k]
-				var hgt := (3.0 if (k == 0 or k == 3) else 2.0) * cell
-				_star(Vector3(q.x * cell, hgt + S * 0.5, q.y * cell), S, core, 2.2)
+				var a := atan2(q.x, -q.y)
+				var hgt := (3.0 if (k == 0 or k == 3) else 2.0) * _ice_step(a) * (1.0 + maxf(0.0, warn) * 0.5)
+				var tip := Vector3(q.x, 0, q.y) * (cell * 0.92) + Basis(Vector3.UP, -a) * Basis(Vector3.RIGHT, -0.16).y * hgt
+				if k == cur:
+					_star(tip, S * 1.5, core, 2.2)
+				else:
+					_put(tip, S * 1.8, core, 2.2, 0.0, 0.0)
 		"telekinesis":
 			var floor_c := scol("floor_lip").darkened(0.35)
 			var body := pal.color("telekinesis", "body")
@@ -1973,12 +2097,20 @@ static func _pt3(psi_deg: float, r: float) -> Vector3:
 
 ## One cube into the matter (e = 0) or energy (e > 0) buffer, in place.
 func _put(p: Vector3, s: float, c: Color, e: float, bevel: float, sheen: float) -> void:
+	_write(p, Basis.from_scale(Vector3.ONE * s), c, e, bevel, sheen)
+
+
+func _block(p: Vector3, axis: Basis, dimensions: Vector3, c: Color, e: float, sheen := 0.0) -> void:
+	_write(p, axis * Basis.from_scale(dimensions), c, e, 1.0, sheen)
+
+
+func _write(p: Vector3, axis: Basis, c: Color, e: float, bevel: float, sheen: float) -> void:
 	var energy := e > 0.0
 	var mm: MultiMesh = vox.light.multimesh if energy else vox.multimesh
 	var i := _ne if energy else _nm
 	if i >= _cap:
 		return
-	mm.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3(s, s, s)), p))
+	mm.set_instance_transform(i, Transform3D(axis, p))
 	mm.set_instance_color(i, c)
 	mm.set_instance_custom_data(i, Color(e, 0.0 if energy else bevel, sheen, 0.0))
 	if energy:

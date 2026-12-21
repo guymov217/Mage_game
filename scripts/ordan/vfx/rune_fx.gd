@@ -559,8 +559,8 @@ func trip() -> void:
 		trig_f = fx.f + 1
 
 
-## The aim preview (bible 3.2): a ground circle of the trigger radius, dashed and turning in steps (air: 3 open arcs;
-## telekinesis: closed), the glyph faint inside; on the caster's own layer only (MagisterCam.caster_layer).
+## The spell preview holds the school glyph upright, with a broken edge
+## at the trigger radius and short rising teeth on the caster's own layer.
 func _make_preview() -> void:
 	preview = VoxelShape.new()
 	preview.name = "RunePreview"
@@ -592,12 +592,14 @@ static func preview_cubes(sc: String, p: Dictionary, pal: VfxPalette = null) -> 
 			"air":
 				var arcs := int(pv.air_arcs)
 				keep = fmod(u * float(arcs), 1.0) < float(pv.air_arc_frac) * float(arcs)
-			"telekinesis":
-				keep = true
 			_:
 				keep = fmod(u * float(pv.dashes), 1.0) < float(pv.fill)
 		if keep:
-			out.append(_cube(Vector3(cos(TAU * u) * R, cell * 0.12, sin(TAU * u) * R), cell, c, float(pv.energy), 0.0))
+			var tooth := k % maxi(1, n / 12) == 0
+			var offset := Vector3(cos(TAU * u), 0, sin(TAU * u))
+			out.append(_cube(offset * R + Vector3.UP * cell * 0.12, cell, c, float(pv.energy), 0.0))
+			if tooth:
+				out.append(_cube(offset * (R - cell) + Vector3.UP * cell, cell, c, float(pv.energy), 0.0))
 	for g: Dictionary in glyph(sc, int(p.size)):
 		var q: Vector2 = g.p
 		out.append(_cube(Vector3(q.x, cell * 0.12, q.y), cell, c, float(pv.glyph_energy), 0.0))
@@ -885,8 +887,7 @@ func update(eye: Vector3, dt: float) -> void:
 		var pv := dict("rune.preview")
 		var lv := float(pv.levels)
 		var w := 0.5 + 0.5 * sin(TAU * float(pv.pulse_hz) * fx.t)
-		var turn := TAU * float(pv.turn_hz) * float(step) / f("rune.fps_step")
-		preview.transform = Transform3D(basis * Basis(Vector3.UP, turn), C)
+		preview.transform = Transform3D(basis, C)
 		preview.set_fade(1.0, (0.75 + 0.5 * floorf(w * (lv - 1.0) + 0.5) / (lv - 1.0)) * fx.dim)
 	if dive != null:
 		var dv := dict("rune.dive")

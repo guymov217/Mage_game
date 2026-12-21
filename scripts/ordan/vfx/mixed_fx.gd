@@ -2,12 +2,14 @@ extends RefCounted
 ## Deliberate two-glyph casts. The subject's physical body is unchanged. Its front carries
 ## a payload silhouette, even when the trailing ribbon points straight away from the camera.
 ## The reaction at contact is a separate world-space drawing, driven by the live field.
-## No extra moving nodes, random draws, damage, hit timers or frame-dependent integration.
+## Shared surfaces and wisps follow the field clock. No gameplay RNG, damage or hit timers.
 
 const UP := Vector3.UP
 const X := Vector3.RIGHT
 const Z := Vector3.BACK
 const O := Vector3.ZERO
+const Terrain := preload("res://scripts/ordan/vfx/mixed_terrain.gd")
+const Vapor := preload("res://scripts/ordan/vfx/mixed_vapor.gd")
 
 
 # Draw on the same two material passes as the parent VoxelShape. Every parameter is local
@@ -245,37 +247,55 @@ static func draw(node: VoxelShape, field: Dictionary, age: float, kind: String, 
 		node.global_transform = xf
 	else:
 		node.transform = xf
+	if shape in ["pool", "roll", "corridor", "cloud", "vortex"]:
+		var end := basis.inverse() * (to - at) if shape == "corridor" else O
+		var bias := float(cfg.collider_bias_m)
+		var ground := Terrain.TYPES.has(kind)
+		if ground:
+			Terrain.show_on(node, kind, end, r, age, fade, bias)
+		# Each live zone keeps its own VoxelShape. Move/fade it every frame,
+		# rebuilding its cells at 30 Hz or immediately if its bounds change.
+		if node.is_inside_tree():
+			var stamp := Vector4(r, end.z, end.y, floorf(age * VfxData.f("vfx.texture_step_hz") * 2.0))
+			if node.get_meta(&"field_sample", Vector4.ZERO) == stamp:
+				node.set_fade(fade)
+				return
+			node.set_meta(&"field_sample", stamp)
+		if ground:
+			Terrain.relief(out, kind, r, age, end, bias, pal)
+			node.set_cubes(out)
+			node.set_fade(fade)
+			return
 	match shape:
 		"front", "cone":
 			_front(out, kind, r, ph, edge, pal, v)
 		"corridor":
 			var end := basis.inverse() * (to - at)
-			var lift := steam_lift(age, cfg) if kind == "steam_lane" else 0.0
-			var n := clampi(ceili(end.length() / maxf(0.12, r * 0.56)), 4, 52)
+			var lift := steam_lift(age, cfg)
+			var mist := Vapor.begin(node, age, fade)
+			var n := clampi(ceili(end.length() / maxf(0.12, r * 0.42)), 4, 54)
 			for i in n + 1:
 				var t := float(i) / float(n)
-				var q := end * t
 				var side := 1.0 if i % 2 == 0 else -1.0
-				if kind == "steam_lane":
-					_puff(out, q + UP * lift + Vector3(0.22 * side, 0.15 + 0.12 * sin(i + ph), 0) * r, r * 0.37, false)
-				elif kind == "freeze_lane":
-					_cell(out, q + UP * 0.035, r * 0.64, wave, 0.33)
-					var spread := X * side * r * (0.75 + 0.16 * sin(i * 2.0))
-					_line(out, q, q + spread + UP * 0.07, r * 0.18, frost, 0.76)
-				else:
-					_cell(out, q, r * 0.93, base if i % 5 == 0 else edge, 0.36)
-					_cell(out, q + X * side * r * 0.48 + UP * 0.035, r * 0.31, wave, 0.9)
+				var wavelet := sin(t * end.length() * 4.0 - ph * 1.45)
+				var q := end * t + UP * lift + Vector3(0.23 * side, 0.21 + 0.17 * wavelet, 0.0) * r
+				Vapor.puff(mist, q, r * (0.57 + wavelet * 0.09), wavelet < -0.36)
+				if i % 2 == 0:
+					Vapor.puff(mist, q + Vector3(side * 0.22, 0.37, 0.18) * r, 0.38 * r, false)
+					_cell(out, q - X * side * 0.67 * r, r * 0.046, wave, 0.57)
 		"cloud":
 			# First clear the feet. Then the shaded billows climb out of the sight line.
 			var lift := steam_lift(age, cfg)
-			for i in 17:
-				var a := float(i) * 2.4 + ph * 0.05
-				var h := float(i % 5) / 4.0
-				var width := r * (0.22 + 0.52 * fposmod(i * 0.618, 1.0)) * (0.48 + 0.52 * growth)
-				var q := Vector3(cos(a) * width, lift + (0.25 + h * 0.98) * r, sin(a) * width)
-				_puff(out, q, r * (0.17 + 0.17 * h), h < 0.22)
-		"pool", "roll":
-			_pool(out, kind, r, age, ph, pal)
+			var mist := Vapor.begin(node, age, fade)
+			for i in 28:
+				var a := float(i) * 2.4 + ph * 0.088
+				var h := fposmod(i * 0.291 + age * 0.42, 1.0)
+				var width := r * (0.18 + 0.57 * fposmod(i * 0.618, 1.0)) * (0.67 + 0.33 * growth)
+				var size := r * (0.19 + 0.22 * sin(h * PI))
+				var q := Vector3(cos(a) * width, lift + (0.13 + h) * r, sin(a) * width)
+				Vapor.puff(mist, q, size, h < 0.19)
+				if i % 2 == 0:
+					_cell(out, q + Vector3(0.17, 0.29, 0.0) * r, v * 0.25, wave, 0.67)
 		"ring":
 			for i in 28:
 				var a := TAU * float(i) / 28.0
@@ -339,11 +359,20 @@ static func draw(node: VoxelShape, field: Dictionary, age: float, kind: String, 
 				_cell(out, lead, 0.29, stone)
 				_cell(out, lead - Z * 0.22 - UP * 0.07, 0.22, base)
 		"vortex":
-			for i in 50:
-				var a := float(i) * 2.4 + ph * 1.74
-				var q := Vector3(cos(a), float(i % 11) * 0.12, sin(a)) * r
-				_line(out, q * 0.88, q, v * 0.72, frost, 0.8)
-				_cell(out, q - UP * v, v, hi, 0.64)
+			# Three broken snow squalls curl towards the cold eye.
+			for i in 3:
+				for j in 26:
+					var t := j / 25.0
+					var a := i * TAU / 3.0 + ph * 1.22 - 4.3 * t
+					var d := Vector3(cos(a), 0, sin(a))
+					var reach := 0.90 - 0.39 * t + 0.07 * sin(1.72 * j)
+					var h := 0.11 + t * 0.79 + 0.09 * sin(a * 2.0 - ph)
+					var q := (d * reach + UP * h) * r
+					var tail := d.rotated(UP, 0.14) - d
+					_cell(out, q, v * (1.46 - t * 0.66), frost, 0.84)
+					_cell(out, q + tail * r * reach * 0.63, v * 0.83, hi, 0.73)
+					var drift := fposmod(t * 6.1 - age * 1.52, 1.0)
+					_cell(out, (d * drift * 0.89 + UP * (1.0 - drift)) * r, v * 0.67, sky, 0.92)
 		"star":
 			for i in 7:
 				var a := TAU * float(i) / 7.0
@@ -390,71 +419,6 @@ static func draw(node: VoxelShape, field: Dictionary, age: float, kind: String, 
 			_contact(out, kind, u, r, ph, pal)
 	node.set_cubes(out)
 	node.set_fade(fade)
-
-
-# Billows have a blue-grey underside and reflect the orange contact briefly at their base.
-static func _puff(out: Array, p: Vector3, w: float, warm: bool) -> void:
-	var cloud := Color.html("#d8e4e8")
-	var shade := Color.html("#8fa3b0")
-	_cell(out, p, w * 1.28, shade)
-	_cell(out, p + UP * w * 0.59, w, cloud)
-	_cell(out, p + (X * 0.63 + UP * 0.15) * w, w * 0.9, cloud)
-	_cell(out, p - (X * 0.48 + UP * 0.28) * w, w * 0.86, Color.html("#e9bb85") if warm else shade)
-
-
-# Mark the whole active footprint promptly. Each concentric band uses the same deterministic
-# angular offset each frame. Only the magma seams, foam and frost growth change with age.
-static func _pool(out: Array, kind: String, r: float, age: float, ph: float, pal: VfxPalette) -> void:
-	var lava := kind in ["magma_pool", "magma_roll"]
-	var col := Color.html("#3a2a1a")
-	var lip := Color.html("#866047")
-	if lava:
-		col = Color.html("#271a1c")
-		lip = pal.color("fire", "body")
-	elif kind == "permafrost":
-		col = pal.color("ice", "matter")
-		lip = pal.color("ice", "accent")
-	elif kind in ["torrent", "move_pool"]:
-		col = pal.color("water", "body")
-		lip = pal.color("water", "accent")
-	var width := r * 0.225
-	for band in 5:
-		var n := maxi(1, band * 7)
-		for j in n:
-			var a := TAU * float(j) / float(n) + float(band) * 0.35
-			var d := Vector3(cos(a), 0, sin(a))
-			var q := d * float(band) * width
-			q.y = -width * 0.37 + 0.017
-			var e := 0.0
-			if lava and (j + band) % 4 == 0:
-				e = 0.68 + 0.25 * sin(ph + a * 2.0)
-			elif kind in ["torrent", "move_pool", "permafrost"]:
-				e = 0.26
-			var skin := lip if (lava and e > 0.0) or (not lava and band == 4 and j % 3 == 0) else col
-			out.append(VoxelShape.cube(q, width * (1.04 if j % 2 == 0 else 1.1), skin, e, 1.0, 0.9))
-			if band == 4:
-				var lip_at := d * 0.94 * r + UP * 0.064
-				match kind:
-					"permafrost":
-						if j % 4 == 0:
-							_line(out, lip_at * 0.25, lip_at, 0.074, lip, 0.76)
-							_line(out, lip_at, lip_at + UP * minf(0.26, age), 0.068, lip, 0.84)
-					"torrent":
-						var crest := 0.09 + 0.36 * maxf(0.0, sin(a * 2 + ph))
-						_line(out, lip_at, lip_at + UP * crest, 0.15, col, 0.54)
-						_cell(out, lip_at + UP * (crest + 0.065), 0.14, lip, 0.95)
-					"mud_pool":
-						_cell(out, lip_at, width * 0.44, lip)
-					_:
-						_cell(out, lip_at, width * 0.22, lip, 0.96 if lava else 0.61)
-	if kind == "magma_roll":
-		for i in 11:
-			var a := ph + i * TAU / 11.0
-			var p := Vector3(0, 0.29 + 0.21 * cos(a), 0.21 * sin(a))
-			_cell(out, p, 0.18, col)
-			_cell(out, p + X * 0.1, 0.092, lip, 1.04)
-	elif kind == "move_pool":
-		_grip(out, UP * 0.21, 0.27, 0.5, pal)
 
 
 # Transverse front on a moving cone. Keep mint strokes open. The separate purple grip on

@@ -1,6 +1,6 @@
 extends Node3D
-## One batched ring of light plus one batch of moving fragments, with
-## deterministic trajectories on all cameras. No physics on the guest.
+## Two sets of 48 fragments in one batch. Spills also share a single
+## procedural surface. Every viewer uses the same referee clock.
 const Models = preload("res://scripts/ordan/maps/relic_models.gd")
 const COUNT := 48
 const COLORS := {"acid":"bcf043", "oil":"ff9d27", "flask":"ff5038",
@@ -14,6 +14,65 @@ var _bits: MultiMesh
 var _effect: MultiMeshInstance3D
 var _light: OmniLight3D
 var _pool: MeshInstance3D
+static var _film: PlaneMesh
+
+const SPILL := """
+shader_type spatial;
+render_mode unshaded, blend_mix, cull_disabled, depth_draw_never, shadows_disabled;
+instance uniform vec2 spill; // elapsed seconds, ignited oil flag
+varying vec2 site;
+void vertex() {
+	site = VERTEX.xz * 2.0;
+}
+
+float seed_of(vec2 p) {
+	vec3 v = fract(p.xyx * vec3(0.1031, 0.1030, 0.0973));
+	v += dot(v, v.yzx + 33.33);
+	return fract((v.x + v.y) * v.z);
+}
+
+void fragment() {
+	float age = spill.x;
+	float r = length(site);
+	float aa = clamp(length(fwidth(site)), 0.001, 0.035);
+	// The damage boundary stays fixed. Let the liquid move within it.
+	vec2 p = site * 6.0;
+	p += 0.46 * sin(p.yx * 1.6 + vec2(age * 1.2, -age * 0.65));
+	float depth = 0.50 + 0.25 * sin(p.x * 1.8 + p.y + age) + 0.25 * cos(p.y * 2.1 - p.x - age);
+	// Forks of fluid and isolated droplets break up the contact edge. The
+	// outermost warning fragments still mark the actual spill radius.
+	float bank = min(1.0, 0.80 + 0.24 * depth + 0.046 * sin(4.0*p.x + p.y) * cos(3.0*p.y));
+	float shore = smoothstep(bank - 0.064, bank, r);
+	float film = 1.0 - smoothstep(bank - aa, bank + aa, r);
+	float flecks = smoothstep(0.77, 0.98, 0.5 + 0.5 * cos(4.6*p.x) * sin(6.2*p.y));
+	vec3 tint;
+	float opacity;
+	if (spill.y < 0.5) {
+		// Bubbles swell, catch light on one side, then leave a rippling rim.
+		vec2 grid = site * 6.3 + 0.10 * sin(p.yx + age);
+		float k = seed_of(floor(grid));
+		float phase = fract(k * 4.0 + age * (0.65 + 0.76 * k));
+		vec2 q = fract(grid) - vec2(0.33 + 0.34 * k, 0.49);
+		float size = (0.13 + k * 0.16) * sqrt(phase) + 0.065 * smoothstep(0.70, 1.0, phase);
+		float bubble = (1.0 - smoothstep(0.72, 1.0, phase)) * smoothstep(0.02, 0.12, phase);
+		float edge = 1.0 - smoothstep(0.002, 0.038 + aa * 4.0, abs(length(q) - size));
+		float glint = 1.0 - smoothstep(0.012, 0.088, length(q + vec2(0.41, 0.38) * size));
+		tint = mix(vec3(0.022, 0.055, 0.001), vec3(0.30, 0.57, 0.012), depth);
+		tint = mix(tint, vec3(0.61, 0.89, 0.11), max(shore, bubble * max(edge, glint)));
+		opacity = 0.52 + 0.24 * max(shore, bubble * edge);
+	} else {
+		// Bands of reflected blue and copper under a hot, broken flame front.
+		float band = 0.5 + 0.5 * sin(19.0 * depth + 7.0 * r - age);
+		float hot = max(shore, smoothstep(0.64, 0.97, depth));
+		tint = mix(vec3(0.013, 0.009, 0.033), vec3(0.076, 0.064, 0.19), band);
+		tint = mix(tint, vec3(0.64, 0.095, 0.008), hot);
+		tint += vec3(0.35, 0.30, 0.04) * hot * band;
+		opacity = 0.71 + 0.15 * hot;
+	}
+	ALBEDO = tint;
+	ALPHA = opacity * max(film, flecks) * (1.0 - smoothstep(1.0 - aa, 1.0, r));
+}
+"""
 
 
 func setup(id: String, reach: float) -> void:
@@ -51,19 +110,17 @@ func setup(id: String, reach: float) -> void:
 	_light.position.y = 0.9
 	_effect.add_child(_light)
 	if kind in ["acid", "oil"]:
+		if _film == null:
+			var shader := Shader.new()
+			shader.code = SPILL
+			var slick := ShaderMaterial.new()
+			slick.shader = shader
+			_film = PlaneMesh.new()
+			_film.size = Vector2.ONE
+			_film.material = slick
 		_pool = MeshInstance3D.new()
-		var mesh := CylinderMesh.new()
-		mesh.radial_segments = 24
-		mesh.top_radius = reach
-		mesh.bottom_radius = reach
-		mesh.height = 0.02
-		var slick := StandardMaterial3D.new()
-		slick.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		slick.albedo_color = Color(color.darkened(0.44), 0.76)
-		slick.emission_enabled = true
-		slick.emission = color * 0.27
-		mesh.material = slick
-		_pool.mesh = mesh
+		_pool.mesh = _film
+		_pool.scale = Vector3(2.0 * reach, 1.0, 2.0 * reach)
 		_pool.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		_effect.add_child(_pool)
 		_pool.position.y = 0.025
@@ -89,9 +146,10 @@ func update_effect(state: int, left: float, duration: float) -> void:
 			active = false
 			_effect.hide()
 			return
-	var rim := maxf(radius, 1.35)
 	var pulse := 0.5 + 0.5 * sin(t * TAU * 3.0)
 	_light.light_energy = 4.0 * (1.0 - t) if burst else 0.85 + pulse
+	if _pool != null:
+		_pool.set_instance_shader_parameter(&"spill", Vector2(t * duration, 1.0 if kind == "oil" else 0.0))
 	if _other != null and not burst:
 		_other.scale.y = lerpf(0.08, 1.0, smoothstep(0, 1, t if kind == "seed" else t * 3))
 		if kind == "tomb":
@@ -99,25 +157,73 @@ func update_effect(state: int, left: float, duration: float) -> void:
 	for i in COUNT:
 		var a := TAU * i / COUNT
 		var dir := Vector3(cos(a), 0, sin(a))
-		var r := rim * (0.18 + t * 0.96 if burst else 1.0)
-		var h := (1.0 - t) * 0.34 if burst else 0.045 + pulse * 0.035
-		var scale_step := Vector3(0.08, h, 0.084 * r)
-		_bits.set_instance_transform(i, Transform3D(Basis(Vector3.UP, -a).scaled_local(scale_step), dir * r + Vector3.UP * (0.04 + h * 0.5)))
 		var k := fposmod(i * 0.61803, 1.0)
 		var phase := fposmod(k + t * (6.0 if _pool != null else 1.0), 1.0)
-		var pos := dir * rim * sqrt(k)
+		var pos := dir * radius * sqrt(k)
 		var size := Vector3.ONE * 0.085
+		var mark := dir * radius
+		var step := Vector3(0.15, 0.046 + pulse * 0.04, 0.075)
+		var spin := Basis(Vector3.RIGHT, a + 5.0 * t)
 		if burst:
-			pos *= t
-			pos.y = 0.08 + (4.2 * k + 1.4) * t * (1.0 - t)
-			size *= (1.0 - t) * 2.8
+			var rise := t * (1.0 - t)
+			var front := 1.0 - pow(1.0 - t, 3)
+			mark *= front * (0.65 + 0.35 * k)
+			pos *= front
+			if kind == "glass":
+				step = Vector3(0.45, 0.03, 0.066)
+				pos.y = 0.10 + (0.45 + k * 2.1) * rise
+				size = Vector3(0.17, 0.033, 0.29)
+			elif kind == "tomb":
+				step = Vector3(0.10, 0.9 * k + 0.16, 0.10)
+				pos.y = 0.12 + (4.0 + k * 6.0) * rise
+				size = Vector3(0.09, 0.39, 0.085)
+			else:
+				step = Vector3(0.37, 0.20 * k + 0.09, 0.12)
+				pos.y = 0.12 + (1.4 + k * 5.2) * rise
+				size *= 2.8
+			size *= 1.0 - t
+			step *= 1.0 - t
+		elif kind == "seed":
+			# The hedge is a box in local space, with no circular damage zone.
+			mark = Vector3(2.6 * (k - 0.5), 0, 0.41 if i % 2 else -0.41)
+			step = Vector3(0.056, 0.11 + k * 0.17, 0.056)
+			pos = mark + Vector3.UP * (0.15 + t * 2.35) + dir * 0.13
+			size = Vector3(0.16, 0.053, 0.085)
 		elif kind == "glass":
 			pos.y = Tuning.f("relics.roof_m") * (1.0 - t*t)
 			size = Vector3(0.22, 0.09, 0.36)
+			# Radial slivers of reflected light under a failing roof.
+			if i % 3 != 0:
+				mark *= 0.22 + k * 0.65
+				step = Vector3(0.18 + k * 0.32, 0.033, 0.042)
 		elif _pool != null:
-			pos.y = 0.09 + phase * (0.66 if kind == "acid" else 1.1)
-			size = Vector3(0.15, 0.18 if kind == "acid" else 0.46, 0.15) * (1.0 - phase)
+			if i % 3 != 0:
+				mark *= 0.40 + 0.55 * k
+			if kind == "acid":
+				step = Vector3.ONE * (0.052 + phase * 0.058)
+				pos.y = 0.05 + (1.35 + 1.5 * k) * phase * (1.0 - phase)
+				size *= 1.0 - phase * 0.62
+			else:
+				step = Vector3(0.08 + 0.16 * k, 0.15 + 0.46 * sin(phase * PI), 0.12)
+				pos += Vector3(0.22, 0, 0.16) * phase * sin(phase * TAU + a)
+				pos.y = 0.21 + phase * (0.51 + k)
+				size = Vector3(0.18, 0.48 + 0.23 * k, 0.14) * (1.0 - phase)
+				spin = Basis(Vector3.RIGHT, 0.28 * sin(phase * TAU + a))
+		elif kind == "tomb":
+			# Pairs of teeth rise in sequence as the sentinel takes shape.
+			step = Vector3(0.092, 0.18 + (1.0 - phase) * 0.42, 0.10)
+			if i % 3 != 0:
+				mark *= 1.0 - phase * 0.65
+			pos.y = phase * 2.4
+			pos *= 1.0 - 0.72 * t
 		else:
+			# Ember trails close in on the fuse. Leave every third tick
+			# at the full detonation radius until it bursts or is doused.
+			if i % 3 != 0:
+				mark *= 1.0 - t * (0.51 + 0.31 * k)
+				step.x = 0.28 + 0.26 * k
 			pos *= (1.0 - t) * 0.85 + 0.12
 			pos.y = phase * 2.4
-		_bits.set_instance_transform(i + COUNT, Transform3D(Basis(Vector3.RIGHT, a + 5.0 * t).scaled_local(size), pos))
+		mark.y = 0.04 + step.y * 0.5
+		_bits.set_instance_transform(i, Transform3D(Basis(Vector3.UP, -a).scaled_local(step), mark))
+		_bits.set_instance_transform(i + COUNT, Transform3D(spin.scaled_local(size), pos))

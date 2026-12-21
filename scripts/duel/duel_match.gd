@@ -301,6 +301,7 @@ func _next_round() -> void:
 		load("res://scripts/duel/party_magic.gd").attach(self)
 		if not headless():
 			SpellPresenter.director(c).set_meta(&"social_impacts", true)
+			preload("res://scripts/duel/surf_fx.gd").prepare()
 		if opts.school_lab:
 			load("res://scripts/duel/school_picker.gd").attach(self)
 		elif not headless():

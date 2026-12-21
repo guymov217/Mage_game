@@ -10,7 +10,7 @@ extends Node3D
 ##   The WORLD GHOST (the caster's own layer, MagisterCam.caster_layer: the foe never sees it), cream ink at hud.ghost_alpha:
 ##     a Wall's footprint on the floor under the crosshair, across the view, with faint upright edges, turning with the
 ##     view; when this wall is one too many (duel.max_walls, Caster.walls_standing) the wall that will fall is crossed out
-##     ("חומה שלישית מפילה את הראשונה"). A Rune's ground circle (its trigger radius, 6 notches) where it will REALLY be
+##     ("חומה שלישית מפילה את הראשונה"). A Rune's glyph and broken trigger edge where the seal will be
 ##     carved: moved back from a ledge as RuneTrap.clear_of_ledge moves it (rune.ledge_clear_m), with a dotted line from the
 ##     crosshair's point; the oldest of his waiting runes that will go out (rune.max_waiting) is crossed out. A summon's
 ##     ground ring with its upright tick. An arcing Bolt's dotted trajectory and landing ring. Straight Bolts and Beams have
@@ -199,7 +199,7 @@ func _draw_ghost() -> void:
 			var carve := carve_point(at)
 			var R := RuneTrap.radius_of(spec.subject, spec.size_class)
 			ghost_info = {"at": at, "carve_at": carve, "radius": R, "goes_out": null}
-			_ring(carve, R, col, w, Tuning.i("hud.rune_ghost_notches"))
+			_rune_preview(carve, R, fwd, col, w)
 			if carve.distance_to(at) > Tuning.f("rune.ledge_step_m") * 0.5:
 				_dotted(at, carve, col, w)
 			var mine := RuneTrap.waiting.filter(func(o): return is_instance_valid(o) and (o as RuneTrap).caster == caster.wizard.f and (o as RuneTrap).state == "wait")
@@ -312,6 +312,52 @@ func _seg(a: Vector3, b: Vector3, col: Color, w: float) -> void:
 
 func _upright(at: Vector3, h: float, across: Vector3, col: Color, w: float) -> void:
 	_quad(at, at + Vector3.UP * h, across.normalized() * w * 0.5, col)
+
+
+## The edge remains at the true trigger radius. The caster sees the same
+## glyph, in the same direction, before releasing and after the carve.
+func _rune_preview(center: Vector3, radius: float, fwd: Vector3, ink_col: Color, width: float) -> void:
+	var side := fwd.cross(Vector3.UP).normalized()
+	var shade := Caster.school_color(ch.school).lerp(ink_col, 0.42)
+	shade.a = ink_col.a
+	var edge := Color(shade, shade.a * 0.72)
+	var n := Tuning.i("hud.rune_ghost_notches")
+	for i in n:
+		var mid := TAU * float(i) / n
+		var axis := fwd.rotated(Vector3.UP, mid)
+		var tangent := axis.cross(Vector3.UP)
+		var base := center + axis * radius
+		_upright(base, radius * (0.14 if i % 2 == 0 else 0.08), tangent, shade, width * 1.4)
+		for sign_: float in [-1.0, 1.0]:
+			var previous := base
+			for step in range(1, 4):
+				var angle := sign_ * PI * step / (4.0 * n)
+				var next := center + axis.rotated(Vector3.UP, angle) * radius
+				_seg(previous, next, edge, width)
+				previous = next
+			_seg(base, base - axis * radius * 0.13 + tangent * sign_ * radius * 0.065, shade, width)
+	var path := _rune_glyph(ch.school)
+	for i in range(1, path.size()):
+		var a := path[i - 1] * radius
+		var b := path[i] * radius
+		_seg(center + side * a.x - fwd * a.y, center + side * b.x - fwd * b.y, ink_col, width * 1.9)
+
+
+var _glyph_points := PackedVector2Array()
+
+
+func _rune_glyph(id: String) -> PackedVector2Array:
+	if not _glyph_points.is_empty():
+		return _glyph_points
+	var path := GlyphShapes.build(Grammar.school(id).symbol)
+	var bounds := Rect2(path[0], Vector2.ZERO)
+	for p in path:
+		bounds = bounds.expand(p)
+	for i in path.size():
+		var p := (path[i] - bounds.get_center()) * (0.94 / maxf(bounds.size.x, bounds.size.y))
+		if i == 0 or i == path.size() - 1 or p.distance_to(_glyph_points[-1]) > 0.10:
+			_glyph_points.append(p)
+	return _glyph_points
 
 
 func _ring(c: Vector3, r: float, col: Color, w: float, notches: int) -> void:
