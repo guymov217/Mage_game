@@ -1,0 +1,146 @@
+extends RefCounted
+## Instrumented play. These policies read live targets and clocks and feed
+## strokes to real input. No puzzle writes, early round exits or stat changes.
+const Board := preload("res://scripts/ordan/hub/exam_board.gd")
+var _answer := -1
+var _mirror: WeakRef
+
+
+func next(beat:int, d:CreatureDirector, _n:int, _elapsed:float) -> Dictionary:
+	if d.mystery:
+		var task: Dictionary = d.mystery.lesson()
+		if task.is_empty() or d.caster.pool.mana < (42.0 if task.has("payload") else 29.0):
+			return {"wait":0.18}
+		return {"school":task.school, "payload":task.get("payload",""),"aim":d.mystery.focus,
+				"size":0.25,"delay":0.55}
+	if d.active.is_empty():
+		return {"wait":0.12}
+	var a:=d.active[0]
+	var m:=a.memory
+	match beat:
+		26,31:
+			var bell:=beat==31
+			var frozen:=a.age<float(m.get("clapper_frozen_until" if bell else "frozen_until",-1.0))
+			var target:=func() -> Vector3:
+				if not bell:
+					return a.pos()
+				return a.brain.call("striker") if a.brain and a.brain.has_method("striker") else a.part_target("clapper")
+			return {"school":"earth" if frozen else "ice","aim":target,"delay":0.4,"size":0.27}
+		28:
+			return {"school":"earth","aim":func(): return a.part_target("head") if a.active_part("head") else a.pos(),"delay":0.34}
+		29:
+			return _double(d,a)
+		33:
+			if m.move!="lesson":
+				return {"guard":d.caster.pool.mana>48.0, "wait":0.08}
+			return {"school":m.subject,"payload":m.payload, "size":0.25,"delay":0.18,
+					"aim":func(): return d.Boss.Lecturer.aim(a)}
+	return {"error":"Unexpected last chapter room "+str(beat)}
+
+
+func _double(d: CreatureDirector, a: Creature) -> Dictionary:
+	if not _mirror or _mirror.get_ref()!=a:
+		_mirror=weakref(a)
+		_answer=-1
+	var m:=a.memory
+	var index:int=m.fresh.size()
+	if d.Boss.Prism.in_window(a):
+		if _answer!=m.snapshot and m.answer!="" and not m.known.has(m.answer):
+			_answer=m.snapshot
+			return {"school":m.answer,"aim":func(): return d.Boss.Prism.aim(a),"size":0.25,"delay":0.48}
+		return {"wait":0.14,"guard":true}
+	if index>=3 or m.move=="reflection":
+		return {"wait":0.08,"guard":true}
+	if d.caster.pool.mana < 17.0*(4-index):
+		return {"wait":0.14}
+	var phrase := [["fire","earth","ice"],["water","earth","fire"],["ice","earth","water"]]
+	var school: String=phrase[mini(m.stage,2)][index]
+	if index:
+		var prohibited:String=m.counters.get(m.fresh[0].school,"")
+		if school==prohibited:
+			school="air" if prohibited=="earth" else "earth"
+	return {"school":school,"aim":Vector3(3.3,1.95,6.4),"size":0.25,"delay":0.16}
+
+
+## Use the same controller drawing samples as a local player. Estimate the
+## lead from observed motion. Never stop the opponent or modify the clock.
+func rector(h: Node,s:AcademySession) -> bool:
+	if not s.scene is DuelMatch or not s.scene.rector:
+		return false
+	var m:=s.scene as DuelMatch
+	var shots:=0
+	var before: int=h.casts
+	m.round_ended.connect(func(info: Dictionary):
+		print("CAMPAIGN_ROUND ",JSON.stringify(info))
+	)
+	var bowed:=0
+	var until:=Engine.get_physics_frames()+Engine.physics_ticks_per_second*335
+	while is_instance_valid(m) and Engine.get_physics_frames()<until:
+		await h.get_tree().physics_frame
+		if m.phase=="match_over":
+			print("CAMPAIGN_EXAM ",JSON.stringify({"score":m.score,"casts":h.casts-before,
+				"winner":m.winner,"graduated":Board.graduated()}))
+			return m.winner==0 and Board.graduated()
+		if m._building or m.court==null:
+			continue
+		if m.phase=="bow" and bowed!=m.round_i:
+			bowed=m.round_i
+			var ci:CasterInput=m.inputs[0]
+			h.exam_input(ci,m.round_i)
+			ci.press(ci.wand_hand())
+			ci.unpress(ci.wand_hand())
+			shots=0
+		if m.phase=="fight" or m.phase=="final_test":
+			var wand: CasterInput=m.inputs[0]
+			# Let the pool refill before another stroke. No free mana, and
+			# ordinary repeat costs can still put the player into debt.
+			if wand.caster.pool.mana<16.0 and m.phase=="fight":
+				BotAim.turn(wand,aim(m),Vector2.ZERO,310.0,1.0/120.0)
+				continue
+			if wand.wand_hand()<0 or not wand.can_begin(wand.wand_hand()):
+				continue
+			await _attack(h,m,shots)
+			shots+=1
+	return false
+
+
+func aim(m: DuelMatch) -> Vector3:
+	var f := m.wizard(1).f
+	var body: RigidBody3D=f.torso
+	var pos: Vector3=body.global_position+Vector3.UP*0.33
+	var lead:=pos.distance_to(m.wizard(0).f.torso.global_position)/32.0
+	var v:=body.linear_velocity
+	v.y=0.0
+	return pos+v.limit_length(5.0)*lead
+
+func _attack(h: Node, m: DuelMatch, i: int) -> void:
+	var ci: CasterInput=m.inputs[0]
+	var symbol:String=["triangle","M","square","triangle","M"][i%5]
+	var st:Stroke=h.stroke(symbol,"bolt",0.34,0.0,5823,{"speed":1.9})
+	for t in 15:
+		if m.phase not in ["fight","final_test"]:return
+		BotAim.turn(ci,aim(m),Vector2.ZERO,390.0,1.0/120.0)
+		await h.get_tree().physics_frame
+	h.exam_gesture(symbol,aim(m),m.clock)
+	ci.press(ci.wand_hand())
+	var n:=1
+	var ts:=0.0
+	while n<st.size() or ts<st.released_at:
+		if m.phase not in ["fight","final_test"]:return
+		ts+=1.0/120.0
+		while n<st.size() and st.times[n]<=ts:
+			ci.look(st.points[n]-st.points[n-1])
+			n+=1
+		await h.get_tree().physics_frame
+	ci.unpress(ci.wand_hand())
+	for t in 22:
+		if m.phase not in ["fight","final_test"]:return
+		BotAim.turn(ci,aim(m),Vector2.ZERO,330.0,1.0/120)
+		await h.get_tree().physics_frame
+	if m.phase not in ["fight","final_test"]:return
+	var ok:=ci.charged()
+	if ok:
+		ci.press(ci.wand_hand())
+		ci.unpress(ci.wand_hand())
+	for tick in 30:
+		await h.get_tree().physics_frame

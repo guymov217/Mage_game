@@ -2049,5 +2049,11 @@
  ],
  "Color aid · High contrast": [
   "scripts/ordan/vision.gd"
+ ],
+ "Hold the %s mouse button. Draw an M, circle it once and release.": [
+  "scripts/creatures/trial_view.gd"
+ ],
+ "Dry the ink at your feet with a Fire Nova.": [
+  "scripts/creatures/trial_view.gd"
  ]
 }

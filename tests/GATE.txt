@@ -310,3 +310,6 @@ test_double_support
 test_lodged_respawn
 test_double_force
 test_double_perception
+test_mixed_order
+test_hud_motion
+test_paper_flight

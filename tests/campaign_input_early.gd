@@ -1,0 +1,152 @@
+extends RefCounted
+## Chapters 1–4. This controller knows the live lesson and enemy poses.
+## All progress is left to spells, collisions, survival and campaign logic.
+
+static func puzzle(d: CreatureDirector) -> Dictionary:
+	var lesson: Dictionary = d.mystery.lesson()
+	if lesson.is_empty():
+		return {"wait":0.12}
+	var at: Vector3 = d.mystery.focus()
+	if d.activity == "canal" and d.mystery.phase == 1:
+		# Approach from the left and stay far enough to angle the camera.
+		var stand := at - Vector3.RIGHT*1.60
+		if (d.player()-stand).slide(Vector3.UP).length() > 0.50:
+			return {"toward":stand,"stop":0.24}
+		return {"school":"air","form":"burst","size":0.37,"aim":at,"delay":0.50}
+	if d.activity == "canal" and d.mystery.phase == 2:
+		# The mill blocks a shot from the Burst position. Walk around the
+		# seedling, then lay the wall across the grate from the open bank.
+		var bank := Vector3(-3.82,0,-3.93)
+		if (d.player()-bank).slide(Vector3.UP).length() > 0.65:
+			return {"toward":bank,"stop":0.18,"timeout":3.6}
+		return {"school":"earth","form":"wall","size":0.30,"aim":at,"delay":0.95,"mana":34.0}
+	var form := "bolt"
+	for key: String in ["wall","rune","beam","raise","imbue"]:
+		if lesson.get(key,false):
+			form = key
+	var result := {"school":lesson.school,"payload":lesson.get("payload",""),"form":form,
+		"aim":Callable(d.mystery,"focus"),"size":0.31,"delay":0.59}
+	if form == "beam":
+		# Do not chase a new focus partway through the same channel.
+		result.aim = at
+		result.hold = 1.04
+		result.mana = 38.0
+	if lesson.get("payload","") != "":
+		result.merge(_steam_parameters(),true)
+	if d.activity in ["lift","bones","sluice"] and d.mystery.phase == 1 and d.clock < d.mystery.opened+0.82:
+		return {"wait":0.11}
+	return result
+
+
+static func _steam_parameters() -> Dictionary:
+	return {"seed":17,"comma_s":0.55,"size":0.23,"speed":1.20,"noise":0.25,"mana":41.0}
+
+
+static func nearest(d: CreatureDirector) -> Creature:
+	var chosen: Creature
+	var cost := INF
+	for a: Creature in d.active:
+		if not a.alive:
+			continue
+		var distance := d.hand().distance_to(a.pos())
+		# Ink first in the mixed-room exercise. Target the other drop
+		# while a dried one is already crumbling.
+		if a.cid == "ink_drops" and a.memory.get("state","") != "dried":
+			distance -= 40.0
+		if distance < cost:
+			cost = distance
+			chosen = a
+	return chosen
+
+
+static func lead(a: Creature, speed := 30.0) -> Vector3:
+	if not is_instance_valid(a) or not a.alive:
+		return Vector3.INF
+	var p := a.pos()
+	var hand: Vector3 = a.director.hand()
+	var velocity := a.torso.linear_velocity.limit_length(5.0)
+	return p + velocity*minf(0.28,p.distance_to(hand)/speed)
+
+
+func _library(d: CreatureDirector, a: Creature, n: int) -> Dictionary:
+	var near := d.hand().distance_to(a.pos())
+	if a.cid == "ink_drops":
+		if a.memory.get("state","") == "dried":
+			return {"wait":0.10}
+		# A low target inside the camera's pitch limit is below the
+		# crosshair. A Nova centered on the wizard also dries merged ink.
+		var feet := (a.pos()-d.player()).slide(Vector3.UP).length()
+		if feet < 2.18:
+			return {"school":"fire","form":"nova","aim":a.pos,"size":0.34,"delay":0.36,"mana":30.0}
+		if a.memory.get("units",1) > 1:
+			return {"school":"earth","aim":a.pos,"delay":0.30,"size":0.24}
+		if near < 3.12:
+			return {"school":"fire","form":"burst","aim":a.pos,"size":0.37,"delay":0.26}
+		return {"school":"fire","aim":func(): return lead(a),"size":0.28,"delay":0.28}
+	# A crane dodges aimed bolts. A burst can catch it on the next dive.
+	if near < 1.55:
+		return {"school":"fire","form":"nova","aim":a.pos,"size":0.34}
+	if a.model_id == "foldling_box":
+		return {"school":"air","form":"burst" if near<3.0 else "bolt","size":0.37,"aim":a.pos}
+	if near < 3.15:
+		return {"school":"fire","form":"burst","size":0.37,"aim":a.pos,"delay":0.18}
+	if n%4 == 3:
+		return {"school":"fire","form":"beam","aim":a.pos,"hold":1.22,"mana":34.0}
+	return {"school":"fire","aim":func(): return lead(a),"size":0.32,"delay":0.26}
+
+
+func _greenheart(a: Creature) -> Dictionary:
+	var m := a.memory
+	if m.stage == 0:
+		var at: Vector3 = m.anchors[0].global_position + Vector3.RIGHT*0.85
+		return {"school":"telekinesis","aim":at,"delay":0.38,"size":0.25,"mana":53.0}
+	return {"school":"earth" if m.stage==1 else "fire","size":0.25,"delay":0.45,
+		"aim":func(): return a.part_target("heart") if is_instance_valid(a) and a.alive else Vector3.INF}
+
+
+func _storm(d: CreatureDirector) -> Dictionary:
+	for a: Creature in d.active:
+		if a.memory.hungry and a.age >= a.memory.recover_until:
+			var action := _steam_parameters()
+			action.merge({"school":"fire","payload":"water","aim":a.pos,"delay":0.38})
+			return action
+	# Don't feed a charging storm. Sidestep the marked discharge.
+	for a: Creature in d.active:
+		if a.telegraph > 0.0 and a.telegraph < 0.34 and a.memory.storm_move in ["storm_bolt","downdraft"]:
+			return {"move":Vector2.RIGHT if d.player().z < 0.0 else Vector2.LEFT,"wait":0.32}
+	return {"wait":0.12}
+
+
+func next(beat: int, d: CreatureDirector, n: int, _elapsed: float) -> Dictionary:
+	if d.mystery:
+		return puzzle(d)
+	var a := nearest(d)
+	if a == null:
+		return {"wait":0.08}
+	var m := a.memory
+	match beat:
+		1,2,3:
+			return _library(d,a,n)
+		5:
+			return {"school":"fire","aim":a.pos,"size":0.30}
+		6:
+			return _greenheart(a)
+		8:
+			var frosted := a.age < float(m.get("facet_frost_until",-1.0))
+			return {"school":"earth" if frosted or m.get("cracked",false) else "ice","aim":a.pos,
+				"size":0.27,"delay":0.37}
+		10:
+			return _storm(d)
+		12:
+			var point := func() -> Vector3:
+				return a.part_target(m.head) if is_instance_valid(a) and a.alive else Vector3.INF
+			return {"school":d.Ordinary._counter(m.first),"aim":point,"delay":0.31,"size":0.26}
+		14:
+			return {"school":"telekinesis" if n==0 else "arcane","aim":a.pos,"delay":0.54}
+		15:
+			if m.stage == 0:
+				if m.burn_until > 0.0:
+					return {"wait":0.10}
+				return {"school":"fire", "aim":func(): return d.Boss.Atlas.ribbon(a), "delay":0.46}
+			return {"school":"earth","aim":func(): return d.Boss.Atlas.cover(a),"size":0.28,"delay":0.45}
+	return {"error":"Unexpected room %d" % beat}

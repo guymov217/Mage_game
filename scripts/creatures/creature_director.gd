@@ -733,7 +733,9 @@ func _input(event: InputEvent) -> void:
 			KEY_Q: squeezing = event.pressed
 			KEY_E: _toss = event.pressed or _toss
 	if event is InputEventMouseButton and event.button_index in [MOUSE_BUTTON_LEFT,MOUSE_BUTTON_RIGHT]:
-		if event.pressed and not drawing() and yard.caster.swap_t < 0.0 and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
+		# Follow CasterInput's capture rule. Headless input replays have no OS cursor.
+		var listening := not yard.caster.capture_mouse or Input.mouse_mode == Input.MOUSE_MODE_CAPTURED
+		if event.pressed and not drawing() and yard.caster.swap_t < 0.0 and listening:
 			if yard.caster.hand_of_button(event.button_index) != yard.caster.wand_hand():
 				guard_button = event.button_index
 		elif not event.pressed and event.button_index == guard_button:

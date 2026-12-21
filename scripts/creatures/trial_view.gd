@@ -190,6 +190,8 @@ static func controls(plan: Dictionary, swapped: bool, charge_mode: bool, charged
 		return Loc.t("Draw Fire, flick straight down and release. Aim at the gold seal.")
 	if plan.get("wall",false):
 		return Loc.t("Draw a square. Finish with a long horizontal line. Release, aim and click to place the Wall.")
+	if plan.get("nova",false):
+		return Loc.t("Hold the %s mouse button. Draw an M, circle it once and release.") % hand
 	if not plan.bolt:
 		if plan.school == "air":
 			return Loc.t("Trace a spiral. Release at the end for an Air Burst.")
@@ -217,7 +219,21 @@ func _choose_lesson() -> Dictionary:
 	if nearest == null:
 		return {}
 	var wet := nearest.age < float(nearest.memory.get("wet", 0.0))
+	# A drop can sit below the steepest camera ray. Prefer a centred wave
+	# while it is at the player's feet and keep the old lesson farther out.
+	var gap_xz: float = (nearest.pos()-d.player()).slide(Vector3.UP).length()
+	if nearest.cid=="ink_drops" and gap_xz<2.18 and not wet:
+		return {"school":"fire", "bolt":false, "nova":true, "goal":Loc.t("Dry the ink at your feet with a Fire Nova.")}
 	return lesson(nearest.model_id, best <= Tuning.f("spell.radius_m.burst"), d.mixed, wet)
+
+
+static func nova_ring(start: Vector2) -> PackedVector2Array:
+	var ring := PackedVector2Array([start])
+	for i in range(1,49):
+		var u := i/48.0
+		var radius := lerpf(start.length(),33.0,minf(1.0,5*u))
+		ring.append(Vector2.from_angle(start.angle()+u*TAU*1.045)*radius)
+	return ring
 
 
 func _trace(line: PackedVector2Array, tint: Color, bolt: bool, second := false) -> void:
@@ -232,7 +248,14 @@ func _trace(line: PackedVector2Array, tint: Color, bolt: bool, second := false) 
 	if end > 0:
 		_ui.draw_polyline(line.slice(0, end + 1), tint, 3.5, true)
 	var nib := line[end]
-	if _lesson.get("imbue",false):
+	if _lesson.get("nova",false):
+		var loop := nova_ring(line[-1])
+		var k := int(clampf((phase-1.4)/0.77,0.0,1.0)*(loop.size()-1))
+		_ui.draw_polyline(loop,Color(GOLD,0.42),2.0,true)
+		if k>0:
+			_ui.draw_polyline(loop.slice(0,k+1),GOLD,2.7,true)
+			nib=loop[k]
+	elif _lesson.get("imbue",false):
 		# Demonstrate the recognizer's outward stroke and tight U-turn.
 		var hook := PackedVector2Array()
 		for offset: Vector2 in [Vector2.ZERO,Vector2(2,-10),Vector2(5,-15),Vector2(10,-17),Vector2(15,-14),Vector2(16,-9),Vector2(12,0),Vector2(6,10)]:
@@ -296,6 +319,8 @@ func _icon(school: String, origin: Vector2) -> void:
 	var second: bool = chain and school==_lesson.get("payload","water")
 	var active: bool = _lesson.get("school","") == school or second
 	if active:
+		if _lesson.get("nova",false):
+			_ui.draw_set_transform(origin,0.0,Vector2.ONE*0.82)
 		_trace(line, _school_colors[school], second or _lesson.get("beam",false) or (_lesson.bolt and not chain), second)
 	else:
 		_ui.draw_polyline(line, _school_colors[school], 3.0, true)
@@ -307,6 +332,8 @@ func _icon(school: String, origin: Vector2) -> void:
 			name_text = ("2   " if second else "1   ")+name_text
 		if second or not chain:
 			var form := Loc.t("Bolt") if _lesson.bolt else Loc.t("Burst")
+			if _lesson.get("nova",false):
+				form = Loc.t("Nova")
 			if _lesson.get("imbue",false):
 				form = Loc.t("Imbue")
 			if _lesson.get("rune",false):

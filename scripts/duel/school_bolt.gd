@@ -1,6 +1,7 @@
 extends Node
 ## Local school trial. A bolt spends its regular cast cost before release.
 ## One swept body per dot, and a single shared contact budget for all dots.
+const MixedOrder := preload("res://scripts/duel/mixed_order.gd")
 const VisionContact := preload("res://scripts/ordan/vfx/vision_impact.gd")
 const Art := preload("res://scripts/duel/school_fx.gd")
 const Rules := preload("res://scripts/duel/party_rules.gd")
@@ -85,6 +86,8 @@ func launch(ev: CastEvent) -> bool:
 			p.wet = 0.0
 			p.charge = 0.0
 			p.set_meta(&"school_trial", true)
+			if plan.effects.size() == 2:
+				MixedOrder.track(self, p, s.payload, ev.lock_point)
 			last_body = p
 			Art.Missile.missile(duel.court, p, s.payload)
 	return true

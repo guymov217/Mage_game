@@ -1,6 +1,7 @@
 extends Node3D
 ## Evening classes. All moving objects are scenery on the hub's visual pass.
 ## The fleet does not add fighters, consume match RNG or join spell targeting.
+const Paper := preload("res://scripts/ordan/hub/paper_flight.gd")
 const Orchids := preload("res://scripts/ordan/maps/moon_orchids.gd")
 const A := Vector3.UP
 const BRASS := Color("cd8946")
@@ -42,6 +43,8 @@ var _books := []
 var _beds: Array[Orchids] = []
 var _couriers: Array = []
 var _story_stage := 0
+var _air_mastered := false
+var _paper_still := false
 var _sky_club := {}
 var _planetarium: MultiMeshInstance3D
 var _last_orbit := -1.0
@@ -104,9 +107,35 @@ func assignment(i: int) -> void:
 func celebrate(i: int) -> void:
 	_solved = i == _assignment
 	if i >= 0 and i < _success.size():
+		if school_at(i) == "air":
+			_read_air_seal()
 		_success[i] = _time + PRAISE_S
 		_wave_ends[i] = _success[i]
 		_last_sample[i] = -1.0
+
+
+## Read the journal's validated flag only on entry or after passing a class.
+## The journal references our schedule, so load it after both scripts are ready.
+func _read_air_seal() -> void:
+	var panel = load("res://scripts/ordan/hub/lesson_panel.gd")
+	var air := int(panel.SUBJECTS.find("air"))
+	_air_mastered = air >= 0 and (int(panel.saved_seals()) & (1 << air)) != 0
+	_refresh_flights()
+
+
+func set_motion_preference(mode: String) -> void:
+	_paper_still = mode in ["reduced", "off"]
+	_refresh_flights()
+
+
+func _refresh_flights() -> void:
+	for i in [Paper.GATE, Paper.TERRACE]:
+		if i < _last_sample.size():
+			_last_sample[i] = -1.0
+
+
+func _paper_beat(lesson: float) -> float:
+	return 3.26 if _paper_still else Paper.beat(lesson, PRACTICE_S, BREAK_S)
 
 
 func _box(p: Vector3, size: Vector3, c: Color, energy := 0.14, rot := Basis.IDENTITY) -> void:
@@ -150,6 +179,11 @@ func _batch(id: String, place := Vector3.ZERO, moving := false) -> MultiMeshInst
 
 
 func _ready() -> void:
+	add_to_group(&"ordan_motion_preferences")
+	var prefs: Variant = Save.get_value("settings", {})
+	if prefs is Dictionary:
+		set_motion_preference(str(prefs.get("camera_motion", "normal")))
+	_read_air_seal()
 	_seed.seed = 32185
 	var sh := Shader.new()
 	sh.code = GLOW
@@ -385,6 +419,9 @@ func _students() -> void:
 		mm.instance_count = FX_CAPACITY
 		mm.visible_instance_count = 0
 		mm.custom_aabb = AABB(Vector3(-1.4,0,-1.4), Vector3(2.8,3.7,2.8))
+		if Paper.hosts(_sky.size()):
+			# The pupil can turn to greet a visitor while the bird is perched.
+			mm.custom_aabb = AABB(Vector3(-1.85,0,-1.4), Vector3(3.7,3.7,2.8))
 		_sky.append(model)
 		_paint_lesson(_sky.size()-1, true)
 	if DisplayServer.get_name() != "headless":
@@ -696,6 +733,14 @@ func _gesture(row: Array, i: int, yaw: float, player: Vector3) -> float:
 	elif cycle < BREAK_S:
 		var taking_turn := (i-_desk_start)%2 == (0 if cycle < PRACTICE_S else 1)
 		raise_hand = (0.20+0.12*sin(_time*2.7+group)) if taking_turn else 0.0
+	if Paper.hosts(group):
+		if _paper_still:
+			raise_hand = 0.57 if group == _assignment and _solved else 0.14
+			sway = 0.0
+		elif cycle < BREAK_S and group != _assignment:
+			var novice := cycle >= PRACTICE_S and not _air_mastered
+			var response := Paper.reaction(_paper_beat(cycle), novice, i % 2 == 1)
+			raise_hand = maxf(raise_hand, response)
 	var pivot := Vector3(0.23,1.14,0)
 	var gesture := Basis(Vector3.BACK,-raise_hand*(0.55+sway))*Basis(Vector3.RIGHT,-1.70*raise_hand)
 	var motion := Transform3D(gesture, pivot - gesture*pivot)
@@ -758,9 +803,17 @@ func _process(dt: float) -> void:
 		if watching:
 			_observe(i,person,yaw)
 			continue
+		var duck := 0.0
 		if i >= _desk_start:
 			yaw = _gesture(row, i, yaw, player)
-		person.rotation=Vector3(0.032*sin(beat),yaw+0.052*cos(beat),0.027*sin(beat*2.0))
+			var group := (i - _desk_start) / 2
+			if Paper.hosts(group):
+				var lesson := fposmod(_time, CYCLE_S)
+				if _paper_still:
+					beat = 0.0
+				elif group != _assignment and i % 2 == 0 and not _air_mastered and lesson >= PRACTICE_S and lesson < BREAK_S:
+					duck = 0.16 * Paper.reaction(_paper_beat(lesson), true, false)
+		person.rotation=Vector3(0.032*sin(beat) + duck,yaw+0.052*cos(beat),0.027*sin(beat*2.0))
 		book.position=person.transform*Vector3(0.03*sin(beat),1.03+0.08*sin(beat),0.48)
 		book.rotation=Vector3(-0.33+0.09*sin(beat),yaw,0.07*cos(beat))
 
@@ -783,10 +836,22 @@ func _paint_lesson(i: int, detail: bool) -> void:
 	# The lead moves between the books. During practice the exercise
 	# bobs more, with a distinct pause before the next demonstration.
 	var centre := A*(1.46+0.074*sin(2.5*t))
+	var still := Paper.hosts(i) and _paper_still
+	if still:
+		centre = A * 1.46
 	if i == _assignment:
-		_exercise(centre, i, t)
-		if praise:
+		_exercise(centre, i, 0.0 if still else t)
+		if praise and not still:
 			_salute(centre, ink, PRAISE_S + _time - _success[i])
+		_painting.visible_instance_count = _painted
+		_painting = null
+		return
+	if Paper.hosts(i):
+		if lesson >= BREAK_S:
+			_bell(centre, 0.0 if still else lesson - BREAK_S, ink)
+		else:
+			var novice := doing and not _air_mastered
+			Paper.paint(self, i, _paper_beat(lesson), novice, _air_mastered and doing, detail, still)
 		_painting.visible_instance_count = _painted
 		_painting = null
 		return
@@ -943,6 +1008,8 @@ func _salute(p: Vector3, ink: Color, age: float) -> void:
 ## group's batch and cannot count as hits or targets in the training yard.
 func _exercise(p: Vector3, i: int, t: float) -> void:
 	var age := maxf(0.0, PRAISE_S + _time - _success[i]) if _solved else 0.0
+	if _solved and _paper_still and Paper.hosts(i):
+		age = PRAISE_S
 	var lift := smoothstep(0.05, 0.85, age)
 	var face := get_viewport().get_camera_3d()
 	var front := to_local(face.global_position) - _class_feet[i]

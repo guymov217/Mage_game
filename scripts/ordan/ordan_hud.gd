@@ -34,6 +34,7 @@ const Vision := preload("res://scripts/ordan/vision.gd")
 const Teams := preload("res://scripts/duel/team_insignia.gd")
 
 var _profile := "standard"
+var reduce_motion := false
 var pool: ManaPool
 var bars: Control
 var shown := {"mana": 0.0, "focus": 0.0}      # the value drawn (eased a little)
@@ -84,6 +85,24 @@ static func attach(parent: Node, p: ManaPool) -> OrdanHud:
 			h.shown[k] = h._value(k)
 			h.ghost[k] = h.shown[k]
 	return h
+
+
+func _ready() -> void:
+	add_to_group(&"ordan_motion_preferences")
+	var save := get_node_or_null("/root/Save")
+	var prefs: Variant = save.get_value("settings", {}) if save != null else {}
+	if prefs is Dictionary and prefs.has("camera_motion"):
+		set_motion_preference(str(prefs.camera_motion))
+
+
+## A11: use the same live choice as the camera. Only presentation changes.
+## Keep the player's real focus penalty, combat clock, resource costs and cues.
+func set_motion_preference(mode: String) -> void:
+	reduce_motion = mode in ["reduced", "off"]
+	if v2 and is_instance_valid(duel):
+		_place_labels()
+	if bars != null:
+		bars.queue_redraw()
 
 
 ## The HUD's ink (cream) and the dark soft rim under it (hud_hub.md A2 rule 6).
@@ -592,6 +611,10 @@ func _rects_v1() -> Dictionary:
 	var gap := Tuning.f("hud.gap_px") * k
 	var focus_r := Rect2(m, vs.y - m - fh, w, fh)
 	var mana_r := Rect2(m, focus_r.position.y - gap - mh, w, mh)
+	var tremor := pool.tremor() if not reduce_motion and pool != null else 0.0
+	if tremor > 0.0:
+		var amp := Tuning.f("hud.shake_px") * k * tremor
+		focus_r.position += Vector2(sin(t * 53.0), cos(t * 41.0)) * amp
 	return {"mana": mana_r, "focus": focus_r}
 
 
@@ -607,6 +630,8 @@ func _quill_rect() -> Rect2:
 
 ## The dial's scale now: x hud.dial_start[0] for hud.dial_start[1] s at a round's start; x hud.round_end_dial[1] at its end.
 func _dial_scale() -> float:
+	if reduce_motion:
+		return 1.0
 	if duel != null and (duel.phase == "over" or duel.phase == "match_over"):
 		var u := clampf((t - _end_t) / maxf(1e-3, Tuning.f("hud.fade_s")), 0.0, 1.0)
 		return lerpf(1.0, float(Tuning.arr("hud.round_end_dial")[1]), u)
@@ -619,7 +644,7 @@ func _dial_scale() -> float:
 func _dial_centre() -> Vector2:
 	var vs := _vs()
 	var y := vs.y * Tuning.f("hud.dial_top_frac")
-	if duel != null and (duel.phase == "over" or duel.phase == "match_over"):
+	if not reduce_motion and duel != null and (duel.phase == "over" or duel.phase == "match_over"):
 		var u := clampf((t - _end_t) / maxf(1e-3, Tuning.f("hud.fade_s")), 0.0, 1.0)
 		y = lerpf(y, vs.y * float(Tuning.arr("hud.round_end_dial")[0]), u)
 	return Vector2(vs.x * 0.5, y)
@@ -678,12 +703,31 @@ func _draw_bars() -> void:
 	var rs := _rects_v1()
 	var k := bars.get_viewport_rect().size.y / 900.0
 	_bar(rs["mana"], "mana", _hex("hud.mana_hex"), k)
-	var fr: Rect2 = rs["focus"]
-	var low := Tuning.f("focus.low_tremor_below")
-	if pool.focus < low and low > 0.0:
-		var amp := Tuning.f("hud.shake_px") * k * clampf((low - pool.focus) / low, 0.0, 1.0)
-		fr.position += Vector2(sin(t * 53.0), cos(t * 41.0)) * amp
-	_bar(fr, "focus", _hex("hud.focus_hex"), k)
+	_bar(rs["focus"], "focus", _hex("hud.focus_hex"), k)
+	_draw_warning(rs["focus"], "focus", 1.0)
+
+
+## A still chevron points at the recovery threshold. It stays visible at zero
+## and clear of the sliding resource tip, the cost preview and the debt hatches.
+func _warning_points(r: Rect2, key: String) -> PackedVector2Array:
+	var low := Tuning.f("focus.low_tremor_below" if key == "focus" else "hud.low_mana")
+	if not reduce_motion or float(shown[key]) >= low:
+		return PackedVector2Array()
+	var k := _k()
+	var tip := Vector2(r.position.x + r.size.x * low / _max(key), r.end.y + 8.0 * k)
+	return PackedVector2Array([tip + Vector2(-6, 5) * k, tip, tip + Vector2(6, 5) * k])
+
+
+func _draw_warning(r: Rect2, key: String, a: float) -> void:
+	if not reduce_motion:
+		return
+	var points := _warning_points(r, key)
+	if points.is_empty():
+		return
+	var k := _k()
+	var warn := Vision.tone(_profile, true, _hex("hud.focus_hex", a))
+	bars.draw_polyline(points, Color(Vision.RIM, a), maxf(4.0, 6.0 * k), true)
+	bars.draw_polyline(points, warn, maxf(1.75, 2.75 * k), true)
 
 
 func _bar(r: Rect2, key: String, c: Color, k: float) -> void:
@@ -760,6 +804,12 @@ func _draw_v2() -> void:
 				bars.draw_polyline(arrow,Color(Vision.RIM,ca) if pass_i==0 else Color(Color.WHITE,ca),width,true)
 
 
+func _quill_tip_alpha(a: float) -> float:
+	if reduce_motion or float(shown["mana"]) >= Tuning.f("hud.low_mana"):
+		return a
+	return a * lerpf(0.45, 1.0, 0.5 + 0.5 * sin(TAU * Tuning.f("hud.low_pulse_hz") * t))
+
+
 func _draw_quill(k: float, a: float) -> void:
 	if a <= 0.0 or pool == null:
 		return
@@ -778,9 +828,7 @@ func _draw_quill(k: float, a: float) -> void:
 	var pv: Dictionary = caster.preview if caster != null and is_instance_valid(caster) else {}
 	var cost := float(pv.get("cost", 0.0)) / mx
 	var debt := float(pv.get("debt", 0.0)) / mx
-	var end_a := a
-	if float(shown["mana"]) < Tuning.f("hud.low_mana"):
-		end_a = a * lerpf(0.45, 1.0, 0.5 + 0.5 * sin(TAU * Tuning.f("hud.low_pulse_hz") * t))
+	var end_a := _quill_tip_alpha(a)
 	if u > 0.0:
 		bars.draw_line(Vector2(q.position.x, y), Vector2(q.position.x + q.size.x * u, y), Color(c, a), th, true)
 		bars.draw_circle(Vector2(q.position.x + q.size.x * u, y), th * 0.5, Color(c.lerp(Color.WHITE, 0.3), end_a))
@@ -812,6 +860,7 @@ func _draw_quill(k: float, a: float) -> void:
 			var stroke := Vision.tone(_profile,true,Color(_hex("hud.debt_hex"),a))
 			bars.draw_line(Vector2(x,y+th),Vector2(minf(x+th*2.0,q.position.x),y-th),stroke,maxf(1.0,k*(1.65 if assist else 1.0)),true)
 			x += step
+	_draw_warning(q, "mana", a)
 
 
 func _draw_ward(k: float, a: float) -> void:
