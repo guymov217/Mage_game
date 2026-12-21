@@ -29,6 +29,7 @@ var theme: ThemePlayer
 var _place_t := 0.0
 var _league_address := ""
 const Exam = preload("res://scripts/ordan/hub/exam_board.gd")
+const Vision = preload("res://scripts/ordan/vision.gd")
 var class_guide: Control
 
 
@@ -605,6 +606,7 @@ func open_pause(which := "main", focus_id := "") -> void:
 				"reduced": list.append(["motion","Reduced shake"])
 				"off": list.append(["motion","Shake off"])
 				_: list.append(["motion","Normal shake"])
+			list.append(["vision", Vision.caption(prefs)])
 			list.append(["back", "Back"])
 		"quit_duel":
 			list.append(["quit_yes", "Forfeit the duel"])
@@ -671,13 +673,15 @@ func _on_pause(id: String) -> void:
 		Loc.apply(id.trim_prefix("lang:"))
 		open_pause("language")
 		return
-	if id in ["buttons","motion"]:
+	if id in ["buttons","motion","vision"]:
 		var saved: Variant = Save.get_value("settings",{})
 		var prefs: Dictionary = saved.duplicate() if saved is Dictionary else {}
 		if id=="buttons":
 			var swapped: bool = prefs.get("swap_buttons") is bool and prefs.swap_buttons
 			prefs.swap_buttons = not swapped
 			get_tree().set_group(&"ordan_button_preferences","swap_buttons",not swapped)
+		elif id=="vision":
+			prefs.color_vision = Vision.next_mode(prefs.get("color_vision","standard"))
 		else:
 			var modes := ["normal","reduced","off"]
 			prefs.camera_motion = modes[(modes.find(str(prefs.get("camera_motion","normal")))+1)%modes.size()]

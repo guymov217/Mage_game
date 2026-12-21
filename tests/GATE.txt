@@ -303,3 +303,4 @@ test_rector
 test_rector_summons
 test_rector_match
 test_graduation
+test_color_vision

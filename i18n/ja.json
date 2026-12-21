@@ -634,5 +634,10 @@
  "Academy seal": "学院の印章",
  "Win two rounds to earn the Academy seal.": "2ラウンド勝利して学院の印章を手に入れよう。",
  "Practice duel. Finish all eight chapters to earn the seal.": "練習試合です。印章に挑むには全8章をクリアしよう。",
- "The last page is yours. The Rector awaits your next challenge.": "最後のページは君のものだ。学院長が次の挑戦を待っている。"
+ "The last page is yours. The Rector awaits your next challenge.": "最後のページは君のものだ。学院長が次の挑戦を待っている。",
+ "Color aid off": "色覚サポート オフ",
+ "Color aid · Deuteranopia": "色覚サポート · 2型",
+ "Color aid · Protanopia": "色覚サポート · 1型",
+ "Color aid · Tritanopia": "色覚サポート · 3型",
+ "Color aid · High contrast": "色覚サポート · 高コントラスト"
 }

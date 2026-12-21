@@ -634,5 +634,10 @@
  "Academy seal": "아카데미 인장",
  "Win two rounds to earn the Academy seal.": "두 라운드를 이기고 아카데미 인장을 받으세요.",
  "Practice duel. Finish all eight chapters to earn the seal.": "연습 결투입니다. 인장을 얻으려면 8개 장을 모두 완료하세요.",
- "The last page is yours. The Rector awaits your next challenge.": "마지막 페이지는 당신의 것입니다. 학장이 다음 도전을 기다립니다."
+ "The last page is yours. The Rector awaits your next challenge.": "마지막 페이지는 당신의 것입니다. 학장이 다음 도전을 기다립니다.",
+ "Color aid off": "색각 보조 끄기",
+ "Color aid · Deuteranopia": "색각 보조 · 녹색맹",
+ "Color aid · Protanopia": "색각 보조 · 적색맹",
+ "Color aid · Tritanopia": "색각 보조 · 청색맹",
+ "Color aid · High contrast": "색각 보조 · 고대비"
 }

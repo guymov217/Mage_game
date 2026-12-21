@@ -634,5 +634,10 @@
  "Academy seal": "Akademi mührü",
  "Win two rounds to earn the Academy seal.": "Akademi mührünü kazanmak için iki tur kazan.",
  "Practice duel. Finish all eight chapters to earn the seal.": "Antrenman düellosu. Mühür için önce sekiz bölümü de tamamla.",
- "The last page is yours. The Rector awaits your next challenge.": "Son sayfa senin. Rektör yeni bir düello için seni bekliyor."
+ "The last page is yours. The Rector awaits your next challenge.": "Son sayfa senin. Rektör yeni bir düello için seni bekliyor.",
+ "Color aid off": "Renk desteği kapalı",
+ "Color aid · Deuteranopia": "Renk · Döteranopi",
+ "Color aid · Protanopia": "Renk · Protanopi",
+ "Color aid · Tritanopia": "Renk · Tritanopi",
+ "Color aid · High contrast": "Renk · Yüksek kontrast"
 }

@@ -1,6 +1,7 @@
 extends Node
 ## Local school trial. A bolt spends its regular cast cost before release.
 ## One swept body per dot, and a single shared contact budget for all dots.
+const VisionContact := preload("res://scripts/ordan/vfx/vision_impact.gd")
 const Art := preload("res://scripts/duel/school_fx.gd")
 const Rules := preload("res://scripts/duel/party_rules.gd")
 const MASK := VoxelPart.LAYER_WORLD | Breakable.LAYER_RUBBLE
@@ -102,7 +103,9 @@ func _impact(p: SolidPieces.Piece, hit: Dictionary, shared: Dictionary) -> void:
 	var impulse := Vector3.ZERO
 	var names: Array = shared.effects.keys()
 	if not names.is_empty():
-		Art.Impact.play(duel.court, at, names[0], names[1] if names.size() > 1 else (names[0] if shared.double else ""))
+		var second: String = names[1] if names.size()>1 else (names[0] if shared.double else "")
+		Art.Impact.play(duel.court,at,names[0],second)
+		VisionContact.play(duel.court,hit.at,hit.normal,names[0],second)
 	# Only pure, clean, terrain hits write a portal. Mixed strikes and
 	# direct body hits retain the existing ordered reaction budget.
 	if not hit.body and names.size() == 1:

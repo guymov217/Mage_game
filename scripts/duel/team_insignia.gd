@@ -1,6 +1,7 @@
 extends RefCounted
 ## Private teams sit together. Show the same sign in the hall, the score
 ## and the world, so identifying a target never depends on hue alone.
+const Vision := preload("res://scripts/ordan/vision.gd")
 const LETTERS := "ABCDEFGH"
 const ALLY := Color("94ecd9")
 const FOE := Color("ffb19b")
@@ -44,11 +45,25 @@ static func leader(seat: int, side: int, players: int) -> int:
 	return own if side == 0 else (players >> 1) - own
 
 
+static func tint(ally: bool) -> Color:
+	return Vision.tone(Vision.mode(),not ally,ALLY if ally else FOE)
+
+
 static func mark(canvas: CanvasItem, at: Vector2, r: float, ally: bool, faded := false) -> void:
-	var ink := ALLY if ally else FOE
+	var profile := Vision.mode()
+	var ink := Vision.tone(profile,not ally,ALLY if ally else FOE)
 	if faded:
 		ink.a = 0.41
 	var stroke := maxf(1.2, r * 0.10)
+	if profile!="standard":
+		stroke = maxf(1.2,r*0.15)
+		var edge := Color(Vision.RIM,0.63 if faded else 1.0)
+		if ally:
+			canvas.draw_arc(at,r,0,TAU,36,edge,stroke+2.15,true)
+		else:
+			var x := Vector2.RIGHT*r*1.2
+			var y := Vector2.DOWN*r*1.2
+			canvas.draw_polyline(PackedVector2Array([at-y,at+x,at+y,at-x,at-y]),edge,stroke+2.15,true)
 	if ally:
 		canvas.draw_circle(at, r, BASE, true, -1.0, true)
 		canvas.draw_arc(at, r, 0, TAU, 36, ink, stroke, true)

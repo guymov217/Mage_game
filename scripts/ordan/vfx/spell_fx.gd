@@ -30,6 +30,8 @@ var form := "bolt"
 var size := 1
 var charge := 1.0
 const MixedLook = preload("res://scripts/ordan/vfx/mixed_fx.gd")
+const VisionContact := preload("res://scripts/ordan/vfx/vision_impact.gd")
+var _source_school := ""
 var _mix_spec: SpellSpec
 var cast_heat := NAN
 var variant := ""
@@ -136,6 +138,9 @@ func setup(d: VfxDirector, id_: int, o: Dictionary) -> void:
 	charge = clampf(float(o.get("charge", 1.0)), float(cr[0]), float(cr[1]))
 	variant = String(o.get("variant", ""))
 	_mix_spec = o.get("mix_spec")
+	# A visual stand-in (e.g. an advanced school sharing a projectile
+	# family) should never lend its glyph to the spell it illustrates.
+	_source_school = str(o.get("spell_school",school))
 	cast_heat = float(o.get("cast_heat", NAN))
 	surface = String(o.get("surface", "stone"))
 	from = o.get("from", Vector3(0, 1.4, 0))
@@ -937,6 +942,11 @@ func _impact(at: Vector3, n: Vector3, scale_k: float) -> void:
 	director.governor.set_kind(id, "impact")
 	var k := scale_k * (float(VfxData.dict("vfx.variant").crumble.impact) if variant == "crumble" else 1.0)
 	_cue("impact", at)
+	if form=="bolt" and not director.manual and variant not in ["crumble","backfire"] and surface!="none":
+		if _mix_spec!=null:
+			VisionContact.play(director,at,n,_mix_spec.subject,_mix_spec.payload,str(Grammar.extras(_mix_spec).get("payload2","")))
+		else:
+			VisionContact.play(director,at,n,_source_school,school2)
 	if form == "bolt" and director.has_meta(&"social_impacts") and surface not in ["ward", "none"] and variant not in ["crumble", "backfire"]:
 		preload("res://scripts/duel/school_impact.gd").play(director, at, school, school2, 0.67, 0.78)
 	for sc: String in ["impact_" + surface, "impact_%s_%s" % [school, surface], "impact_" + school]:

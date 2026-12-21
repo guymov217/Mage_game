@@ -16,6 +16,7 @@ extends Node3D
 ##     ground ring with its upright tick. An arcing Bolt's dotted trajectory and landing ring. Straight Bolts and Beams have
 ##     no ghost (the beam shows itself).
 
+const Vision := preload("res://scripts/ordan/vision.gd")
 const SchoolCharge := preload("res://scripts/duel/school_charge.gd")
 
 var caster: Caster
@@ -26,6 +27,7 @@ var hummed := false                 ## the hum's rise was cued (the last hud.fus
 var ghost: MeshInstance3D
 var ghost_kind := ""                ## what the ghost drew last frame: "" | wall | rune | summon | arc (tests)
 var ghost_info := {}                ## and where: {at, carve_at, falls: [walls' points], goes_out: rune point} (tests)
+var _profile := "standard"
 var _im: ImmediateMesh
 static var _mat: StandardMaterial3D
 var _rune_cache := {}               ## {from: Vector3, at: Vector3}: the carve point last worked out (ledge probes are rays)
@@ -57,6 +59,7 @@ func close(fired := false) -> void:
 	var ov := _overlay()
 	if ov != null:
 		ov.form = ""
+		ov.held_spec = null
 		ov.fuse = -1.0
 		ov.fuse_left_s = -1.0
 		ov.shake = Vector2.ZERO
@@ -101,6 +104,7 @@ func _update(_dt: float) -> void:
 	var ov := _overlay()
 	if ov != null:
 		ov.form = RuneCrosshair.reticle_of(ch.form)
+		ov.held_spec = ch.ev.spec
 		ov.fuse = frac
 		ov.fuse_left_s = left_s
 		ov.fuse_color = Caster.school_color(ch.school)
@@ -176,8 +180,12 @@ func _draw_ghost() -> void:
 	var at := floor_under(hit.point as Vector3)
 	var cam := caster.input.cam if caster.input != null else null
 	var fwd := cam.flat_forward() if cam != null and is_instance_valid(cam) else Vector3(sin(caster.wizard.face_yaw), 0.0, cos(caster.wizard.face_yaw))
+	_profile = Vision.mode()
 	var col := ink()
 	var w := Tuning.f("hud.ghost_line_m")
+	if _profile!="standard":
+		col = Color(Color.WHITE,0.94)
+		w *= 1.37
 	_im.surface_begin(Mesh.PRIMITIVE_TRIANGLES)
 	var drew := false
 	match ch.form:
@@ -292,7 +300,16 @@ func clear_of_ledge(at: Vector3) -> Vector3:
 # ------------------------------------------------------------------------------------------------ ghost ink
 
 func _quad(a: Vector3, b: Vector3, side: Vector3, col: Color) -> void:
-	var v := [a - side, a + side, b + side, b - side]
+	if _profile!="standard":
+		# Two adjacent dark strokes, never a second translucent surface on
+		# the same pixels. Same depth test, collision and private eye layer.
+		for edge: float in [-1.0,1.0]:
+			var d := side*edge
+			_strip([a+d,a+d*1.92,b+d*1.92,b+d], Color(Vision.RIM,0.88))
+	_strip([a-side,a+side,b+side,b-side],col)
+
+
+func _strip(v: Array, col: Color) -> void:
 	for idx: int in [0, 1, 2, 0, 2, 3]:
 		_im.surface_set_color(col)
 		_im.surface_add_vertex(v[idx])
@@ -319,6 +336,8 @@ func _upright(at: Vector3, h: float, across: Vector3, col: Color, w: float) -> v
 func _rune_preview(center: Vector3, radius: float, fwd: Vector3, ink_col: Color, width: float) -> void:
 	var side := fwd.cross(Vector3.UP).normalized()
 	var shade := Caster.school_color(ch.school).lerp(ink_col, 0.42)
+	if _profile!="standard":
+		shade = Vision.tone(_profile,false,ink_col)
 	shade.a = ink_col.a
 	var edge := Color(shade, shade.a * 0.72)
 	var n := Tuning.i("hud.rune_ghost_notches")

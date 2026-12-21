@@ -2034,5 +2034,20 @@
  ],
  "The last page is yours. The Rector awaits your next challenge.": [
   "scripts/ordan/hub/exam_board.gd"
+ ],
+ "Color aid off": [
+  "scripts/ordan/vision.gd"
+ ],
+ "Color aid · Deuteranopia": [
+  "scripts/ordan/vision.gd"
+ ],
+ "Color aid · Protanopia": [
+  "scripts/ordan/vision.gd"
+ ],
+ "Color aid · Tritanopia": [
+  "scripts/ordan/vision.gd"
+ ],
+ "Color aid · High contrast": [
+  "scripts/ordan/vision.gd"
  ]
 }

@@ -634,5 +634,10 @@
  "Academy seal": "ตราแห่งสถาบัน",
  "Win two rounds to earn the Academy seal.": "ชนะสองยกเพื่อรับตราแห่งสถาบัน",
  "Practice duel. Finish all eight chapters to earn the seal.": "ดวลฝึกซ้อม ผ่านให้ครบแปดบทเพื่อชิงตรา",
- "The last page is yours. The Rector awaits your next challenge.": "หน้าสุดท้ายเป็นของคุณแล้ว อธิการบดีรอการท้าทายครั้งต่อไป"
+ "The last page is yours. The Rector awaits your next challenge.": "หน้าสุดท้ายเป็นของคุณแล้ว อธิการบดีรอการท้าทายครั้งต่อไป",
+ "Color aid off": "ปิดตัวช่วยแยกสี",
+ "Color aid · Deuteranopia": "ตัวช่วยแยกสี · ตาบอดสีเขียว",
+ "Color aid · Protanopia": "ตัวช่วยแยกสี · ตาบอดสีแดง",
+ "Color aid · Tritanopia": "ตัวช่วยแยกสี · ตาบอดสีน้ำเงิน",
+ "Color aid · High contrast": "ตัวช่วยแยกสี · คอนทราสต์สูง"
 }

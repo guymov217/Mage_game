@@ -13,10 +13,13 @@ extends Control
 ## clockwise from the top; in the last hud.fuse_flash_s they flash white as the hum rises. `shake` moves the reticle (a
 ## broken wand arm, Caster.reticle_shake). No text.
 
+const Vision := preload("res://scripts/ordan/vision.gd")
 const INK := Color(1.0, 0.93, 0.76, 0.92)
 const RIM := Color(0.02, 0.03, 0.07, 0.55)
 const PEN := Color(1.0, 0.9, 0.62, 1.0)
 
+var held_spec: SpellSpec   # local caster only, cleared with the charge
+var _profile := "standard"
 var pen: Variant = null          # Vector2 while a stroke is drawn (the cursor), else null
 var pen_fit := 1.0               # uniform display scale, never fed back to the recognizer
 var _pen_origin := Vector2.ZERO
@@ -98,6 +101,7 @@ static func rune_lines(s: float) -> Array:
 
 
 func _draw() -> void:
+	_profile = Vision.mode()
 	var vs := get_viewport_rect().size
 	var k := vs.y / 900.0
 	var c := vs * 0.5
@@ -119,7 +123,11 @@ func _draw() -> void:
 			draw_set_transform(Vector2.ZERO)
 		draw_circle(p, 9.0 * k, Color(PEN.r, PEN.g, PEN.b, 0.18))
 		draw_circle(p, 5.0 * k, Color(PEN.r, PEN.g, PEN.b, 0.45))
-		draw_circle(p, 2.4 * k, PEN)
+		if _profile!="standard":
+			draw_circle(p, maxf(4.0,5.2*k), Vision.RIM)
+			draw_circle(p, maxf(2.5,3.4*k), Color.WHITE)
+		else:
+			draw_circle(p, 2.4 * k, PEN)
 
 
 func _draw_reticle(r: String, c: Vector2, k: float, a: float) -> void:
@@ -128,14 +136,20 @@ func _draw_reticle(r: String, c: Vector2, k: float, a: float) -> void:
 	var sh := reticle_shapes(r, c, k, Tuning.f("aim.crosshair_px"))
 	for pass_i in 2:
 		var col := RIM if pass_i == 0 else INK
-		col.a *= a
 		var wdt := (3.4 if pass_i == 0 else 1.6) * k
+		if _profile!="standard":
+			col = Vision.RIM if pass_i==0 else Color.WHITE
+			wdt = maxf(4.2,5.1*k) if pass_i==0 else maxf(1.7,2.1*k)
+		col.a *= a
 		for ln: Array in sh.lines:
 			draw_line(ln[0], ln[1], col, wdt, true)
 		for ar: Array in sh.arcs:
 			draw_arc(ar[0], float(ar[1]), float(ar[2]), float(ar[3]), 32, col, wdt, true)
 		for d: Vector2 in sh.dots:
-			draw_circle(d, (2.6 if pass_i == 0 else 1.5) * k, col)
+			var dot_size := (2.6 if pass_i == 0 else 1.5) * k
+			if _profile!="standard":
+				dot_size = maxf(3.0,3.7*k) if pass_i==0 else maxf(1.5,1.9*k)
+			draw_circle(d,dot_size,col)
 
 
 ## The fuse ring: hud.fuse_ticks ticks round the reticle, lit in the school's colour, going out clockwise; white in the
@@ -148,14 +162,34 @@ func _draw_fuse(c: Vector2, k: float) -> void:
 	var w := float(R.fuse_w) * k
 	var hot := fuse_left_s >= 0.0 and fuse_left_s <= Tuning.f("hud.fuse_flash_s")
 	var lit := fuse_lit(fuse, n)
+	var assist := _profile!="standard"
+	if assist:
+		w = maxf(1.7,w*1.38)
+		tl *= 1.36
+		if held_spec!=null:
+			var schools := Vision.order_of(held_spec.subject,held_spec.payload,str(Grammar.extras(held_spec).get("payload2","")))
+			var span := maxf(14.0,18.0*k)
+			Vision.held(self,_profile,schools,c+Vector2.DOWN*(r+tl+span),span)
+		if hot:
+			# Final beat has two inward chevrons, even in monochrome.
+			for s: float in [-1.0,1.0]:
+				var p := c+Vector2.RIGHT*s*(r+tl+maxf(2.0,3.0*k))
+				var v := PackedVector2Array([p+Vector2(s,-1)*tl,p,p+Vector2(s,1)*tl])
+				draw_polyline(v,Vision.RIM,w+2.4,true)
+				draw_polyline(v,Vision.tone(_profile,true,Color.WHITE),w,true)
 	for i in n:
 		var ang := -PI * 0.5 + TAU * (float(i) + 0.5) / float(n)
 		var d := Vector2(cos(ang), sin(ang))
 		var p0 := c + d * (r - tl * 0.5)
 		var p1 := c + d * (r + tl * 0.5)
 		var on: bool = lit[i]
-		var rim := RIM
+		var rim := Vision.RIM if assist else RIM
+		if assist and not on:
+			p0 = c+d*(r-0.5*k)
+			p1 = c+d*(r+0.5*k)
 		rim.a *= 1.0 if on else 0.5
 		draw_line(p0, p1, rim, w + 1.8 * k, true)
 		var col := (Color.WHITE if hot else fuse_color) if on else Color(INK.r, INK.g, INK.b, 0.18)
+		if assist:
+			col = Vision.tone(_profile,hot,fuse_color) if on else Color(Color.WHITE,0.4)
 		draw_line(p0, p1, col, w, true)

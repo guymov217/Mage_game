@@ -634,5 +634,10 @@
  "Academy seal": "学院印章",
  "Win two rounds to earn the Academy seal.": "赢得两回合，获得学院印章。",
  "Practice duel. Finish all eight chapters to earn the seal.": "练习决斗。完成全部八章后方可争取印章。",
- "The last page is yours. The Rector awaits your next challenge.": "最后一页属于你。院长期待你的再次挑战。"
+ "The last page is yours. The Rector awaits your next challenge.": "最后一页属于你。院长期待你的再次挑战。",
+ "Color aid off": "色觉辅助已关闭",
+ "Color aid · Deuteranopia": "色觉辅助 · 绿色盲",
+ "Color aid · Protanopia": "色觉辅助 · 红色盲",
+ "Color aid · Tritanopia": "色觉辅助 · 蓝色盲",
+ "Color aid · High contrast": "色觉辅助 · 高对比度"
 }

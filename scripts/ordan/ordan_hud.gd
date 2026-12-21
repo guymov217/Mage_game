@@ -30,8 +30,10 @@ extends CanvasLayer
 ## It reads only: the Caster (pool, preview), DuelWard.state(), DuelDodge.state(), DuelMatch (phase, clock, score), the
 ## player's Fighter.hit_taken and the round's verdict. It writes nothing.
 
+const Vision := preload("res://scripts/ordan/vision.gd")
 const Teams := preload("res://scripts/duel/team_insignia.gd")
 
+var _profile := "standard"
 var pool: ManaPool
 var bars: Control
 var shown := {"mana": 0.0, "focus": 0.0}      # the value drawn (eased a little)
@@ -667,6 +669,7 @@ static func _hex(key: String, a := 1.0) -> Color:
 
 
 func _draw_bars() -> void:
+	_profile = Vision.mode()
 	if v2:
 		_draw_v2()
 		return
@@ -684,6 +687,7 @@ func _draw_bars() -> void:
 
 
 func _bar(r: Rect2, key: String, c: Color, k: float) -> void:
+	c = Vision.tone(_profile,key=="focus",c)
 	var mx := _max(key)
 	var u := clampf(float(shown[key]) / mx, 0.0, 1.0)
 	var g := clampf(float(ghost[key]) / mx, 0.0, 1.0)
@@ -691,7 +695,7 @@ func _bar(r: Rect2, key: String, c: Color, k: float) -> void:
 	var plate := r.grow(pad)
 	# a soft dark shadow so it reads on the moonlit stone, then the plate and its brass rim
 	bars.draw_rect(plate.grow(2.0 * k), Color(0, 0, 0, 0.25))
-	bars.draw_rect(plate, _hex("hud.plate_hex", 0.82))
+	bars.draw_rect(plate, _hex("hud.plate_hex", 0.82) if _profile=="standard" else Vision.RIM)
 	bars.draw_rect(plate, _hex("hud.frame_hex", 0.55), false, maxf(1.0, 1.0 * k))
 	# what was just taken, pale
 	if g > u:
@@ -703,10 +707,27 @@ func _bar(r: Rect2, key: String, c: Color, k: float) -> void:
 	bars.draw_rect(fill.grow(1.5 * k), Color(c, 0.22))
 	bars.draw_rect(fill, c)
 	bars.draw_rect(Rect2(fill.position, Vector2(fill.size.x, maxf(1.0, fill.size.y * 0.3))), Color(c.lerp(Color.WHITE, 0.45), 0.8))
+	if _profile!="standard":
+		if key=="focus":
+			# Short diagonal cuts distinguish focus from mana even when grey.
+			var x := r.position.x+r.size.y
+			while x<fill.end.x:
+				bars.draw_line(Vector2(x-r.size.y,fill.end.y),Vector2(x,r.position.y),Vision.RIM,maxf(1.05,k*1.5),true)
+				x += maxf(8.0,14.0*k)
+		else:
+			_quarters(r,u,1.0)
 	# mana refilling: its leading edge lit
 	if key == "mana" and pool.time >= pool.last_cast_time + Tuning.f("mana.regen_delay_s") and u < 1.0 and not pool.ward_up:
 		var ex := r.position.x + r.size.x * u
 		bars.draw_rect(Rect2(Vector2(ex - 2.0 * k, r.position.y - 1.0 * k), Vector2(3.0 * k, r.size.y + 2.0 * k)), Color(c.lerp(Color.WHITE, 0.7), 0.9))
+
+
+func _quarters(q: Rect2, fraction: float, alpha_: float) -> void:
+	for i in range(1,4):
+		if fraction<=i*0.25:
+			break
+		var x := roundf(q.position.x+q.size.x*i*0.25)
+		bars.draw_line(Vector2(x,q.position.y),Vector2(x,q.end.y),Color(Vision.RIM,alpha_),maxf(1.0,q.size.y*0.25))
 
 
 func _draw_v2() -> void:
@@ -724,8 +745,19 @@ func _draw_v2() -> void:
 		var at := _crescent_at()
 		var r := Tuning.f("hud.crescent_px") * k * 0.5
 		var a0 := crescent_ang - PI * 0.5 - 0.6
-		bars.draw_arc(at, r, a0, a0 + 1.2, 16, rim(0.55 * ca), 6.0 * k, true)
-		bars.draw_arc(at, r, a0, a0 + 1.2, 16, Color(_hex("hud.crescent_rim_hex"), 0.8 * ca), 2.0 * k, true)
+		if _profile=="standard":
+			bars.draw_arc(at, r, a0, a0 + 1.2, 16, rim(0.55 * ca), 6.0 * k, true)
+			bars.draw_arc(at, r, a0, a0 + 1.2, 16, Color(_hex("hud.crescent_rim_hex"), 0.8 * ca), 2.0 * k, true)
+		else:
+			var direction := Vector2(sin(crescent_ang),-cos(crescent_ang))
+			var point := at+direction*r*0.76
+			var side := direction.orthogonal()
+			var arrow := PackedVector2Array([point-(direction+side)*r*0.29,point,point-(direction-side)*r*0.29])
+			var warn := Vision.tone(_profile,true,Color(Color.WHITE,ca))
+			for pass_i in 2:
+				var width := maxf(5.6,8.0*k) if pass_i==0 else maxf(2.0,3.55*k)
+				bars.draw_arc(at,r,a0,a0+1.2,16,Color(Vision.RIM,ca) if pass_i==0 else warn,width,true)
+				bars.draw_polyline(arrow,Color(Vision.RIM,ca) if pass_i==0 else Color(Color.WHITE,ca),width,true)
 
 
 func _draw_quill(k: float, a: float) -> void:
@@ -735,11 +767,12 @@ func _draw_quill(k: float, a: float) -> void:
 	var mx := _max("mana")
 	var u := clampf(float(shown["mana"]) / mx, 0.0, 1.0)
 	var g := clampf(float(ghost["mana"]) / mx, 0.0, 1.0)
-	var c := _hex("hud.mana_hex")
+	var c := Vision.tone(_profile,false,_hex("hud.mana_hex"))
+	var assist := _profile!="standard"
 	var y := q.get_center().y
 	var th := q.size.y
 	# the soft dark shadow under the whole quill (no plate, no frame)
-	bars.draw_line(Vector2(q.position.x, y), Vector2(q.end.x, y), rim(0.55 * a), th + 4.0 * k, true)
+	bars.draw_line(Vector2(q.position.x, y), Vector2(q.end.x, y), rim((0.96 if assist else 0.55) * a), th + 4.0 * k, true)
 	if g > u:
 		bars.draw_line(Vector2(q.position.x + q.size.x * u, y), Vector2(q.position.x + q.size.x * g, y), Color(c.lerp(Color.WHITE, 0.6), 0.45 * a), th, true)
 	var pv: Dictionary = caster.preview if caster != null and is_instance_valid(caster) else {}
@@ -757,13 +790,27 @@ func _draw_quill(k: float, a: float) -> void:
 		bars.draw_line(Vector2(q.position.x + q.size.x * from, y), Vector2(q.position.x + q.size.x * u, y), Color(ink(), 0.75 * a), th, true)
 		if bool(pv.get("perfect", false)):
 			bars.draw_circle(Vector2(q.position.x + q.size.x * from, y), th, Color(1, 1, 1, 0.9 * a))
+	if assist:
+		_quarters(q,maxf(0.0,u-cost),a)
+		if cost>0.0:
+			var start := Vector2(q.position.x+q.size.x*maxf(0.0,u-cost),y)
+			bars.draw_line(start-Vector2.UP*th,start+Vector2.UP*th,Color(Vision.RIM,a),maxf(2.9,4.3*k))
+			bars.draw_line(start-Vector2.UP*th,start+Vector2.UP*th,Color(Color.WHITE,a),maxf(1.3,1.95*k))
+		if float(shown["mana"])<Tuning.f("hud.low_mana"):
+			# The last drop remains visible even at the dimmest pulse.
+			var tip := Vector2(q.position.x+q.size.x*u,y)
+			bars.draw_circle(tip,th*1.25,Color(Vision.RIM,a))
+			bars.draw_circle(tip,th*0.85,Vision.tone(_profile,true,Color(Color.WHITE,a)))
 	if debt > 0.0:
 		# the debt: hatched, left of zero, past the quill's start ("this will cut your arm")
 		var x0 := q.position.x - q.size.x * debt
 		var step := 4.0 * k
-		var x := x0
+		var x := maxf(0.0,x0) if assist else x0
+		if assist:
+			bars.draw_line(Vector2(x,y),Vector2(q.position.x,y),Color(Vision.RIM,a),th*2.3)
 		while x < q.position.x:
-			bars.draw_line(Vector2(x, y + th), Vector2(minf(x + th * 2.0, q.position.x), y - th), Color(_hex("hud.debt_hex"), a), maxf(1.0, k), true)
+			var stroke := Vision.tone(_profile,true,Color(_hex("hud.debt_hex"),a))
+			bars.draw_line(Vector2(x,y+th),Vector2(minf(x+th*2.0,q.position.x),y-th),stroke,maxf(1.0,k*(1.65 if assist else 1.0)),true)
 			x += step
 
 
@@ -790,12 +837,24 @@ func _draw_ward(k: float, a: float) -> void:
 			col = rim(0.8 * a)
 		elif i >= lit:
 			col = ink(0.2 * a)
-		bars.draw_arc(c + off, r, a0, a1, 6, rim(0.55 * a), 4.0 * k, true)
-		bars.draw_arc(c + off, r, a0, a1, 6, col, 2.0 * k, true)
+		if _profile=="standard":
+			bars.draw_arc(c + off, r, a0, a1, 6, rim(0.55 * a), 4.0 * k, true)
+			bars.draw_arc(c + off, r, a0, a1, 6, col, 2.0 * k, true)
+		else:
+			bars.draw_arc(c+off,r,a0,a1,6,Color(Vision.RIM,a),maxf(4.1,6.4*k),true)
+			var lit_up := not broken and i<lit
+			bars.draw_arc(c+off,r,a0,a1,6,Color(Color.WHITE,a if lit_up else a*0.44),maxf(1.0,3.0*k) if lit_up else 1.0,true)
+	if _profile!="standard" and broken and not bool(st.sealed):
+		# Shattered Ward. A cross is distinct from the single seal slash.
+		var p := c+Vector2(-0.25,-0.35)*r
+		for sign_x: float in [-1.0,1.0]:
+			var d := Vector2(sign_x,1.0)*r*0.31
+			bars.draw_line(p-d,p+d,Color(Vision.RIM,a),maxf(4.1,6.0*k),true)
+			bars.draw_line(p-d,p+d,Vision.tone(_profile,true,Color(Color.WHITE,a)),maxf(1.65,2.3*k),true)
 	if bool(st.sealed):
 		# the sealed mark: a bar through the arc
-		bars.draw_line(c + Vector2(-r * 1.1, -r * 0.2), c + Vector2(r * 0.2, -r * 1.1), rim(0.6 * a), 4.0 * k, true)
-		bars.draw_line(c + Vector2(-r * 1.1, -r * 0.2), c + Vector2(r * 0.2, -r * 1.1), Color(_hex("hud.seal_hex"), a), 2.0 * k, true)
+		bars.draw_line(c + Vector2(-r * 1.1, -r * 0.2), c + Vector2(r * 0.2, -r * 1.1), rim((0.6 if _profile=="standard" else 1.0)*a), (4.0 if _profile=="standard" else 6.0)*k, true)
+		bars.draw_line(c+Vector2(-r*1.1,-r*0.2),c+Vector2(r*0.2,-r*1.1),Vision.tone(_profile,true,Color(_hex("hud.seal_hex"),a)),(2.0 if _profile=="standard" else 2.8)*k,true)
 
 
 func _draw_dash(k: float, a: float) -> void:
@@ -810,8 +869,13 @@ func _draw_dash(k: float, a: float) -> void:
 		var cx := box.position.x + s * 0.5 + float(i) * s * 1.5
 		var cy := box.get_center().y
 		var pts := PackedVector2Array([Vector2(cx, cy - s * 0.5), Vector2(cx + s * 0.5, cy), Vector2(cx, cy + s * 0.5), Vector2(cx - s * 0.5, cy), Vector2(cx, cy - s * 0.5)])
-		bars.draw_polyline(pts, rim(0.55 * a), 3.0 * k, true)
-		bars.draw_polyline(pts, ink(a), 1.4 * k, true)
+		if _profile!="standard":
+			bars.draw_colored_polygon(pts.slice(0,4),Color(Vision.RIM,a))
+			bars.draw_polyline(pts,Color(Vision.RIM,a),maxf(3.6,5.2*k),true)
+			bars.draw_polyline(pts,Color(Color.WHITE,a),maxf(1.1,1.55*k),true)
+		else:
+			bars.draw_polyline(pts, rim(0.55 * a), 3.0 * k, true)
+			bars.draw_polyline(pts, ink(a), 1.4 * k, true)
 		var spent := int(st["max"]) - int(st.charges)
 		var full := 1.0
 		if i >= int(st.charges):
@@ -836,16 +900,18 @@ func _draw_dial(k: float) -> void:
 		var line := Teams.time_text(seconds)
 		var px := maxi(12, roundi(k * 26))
 		var at := (c + Vector2(-54, 9) * k).round()
-		var color := Teams.FOE if seconds <= Tuning.f("hud.dial_bright_s") else ink()
+		var color := Teams.tint(false) if seconds <= Tuning.f("hud.dial_bright_s") else ink()
 		bars.draw_rect(Rect2(c - Vector2(51, 19) * k, Vector2(102, 38) * k), Teams.BASE)
 		bars.draw_string(font, at, line, HORIZONTAL_ALIGNMENT_CENTER, 108 * k, px, color)
 		return
 	var sc := _dial_scale()
 	var r := Tuning.f("hud.dial_r_px") * k * sc
 	var a := dial_alpha()
+	if _profile!="standard":
+		a = maxf(0.86,a)
 	var left := clampf(duel.time_left() / maxf(1e-3, duel.round_s()), 0.0, 1.0) if duel.phase != "bow" else 1.0
 	var top := -PI * 0.5
-	bars.draw_arc(c, r, 0.0, TAU, 32, rim(0.55 * a), 4.0 * k, true)
+	bars.draw_arc(c, r, 0.0, TAU, 32, rim((0.55 if _profile=="standard" else 1.0) * a), (4.0 if _profile=="standard" else 6.0) * k, true)
 	if left > 0.0:
 		# empties clockwise: what is left runs from the hand's place on to the top
 		bars.draw_arc(c, r, top + TAU * (1.0 - left), top + TAU, 32, ink(a), 2.0 * k, true)
@@ -881,6 +947,16 @@ func _draw_pips(c: Vector2, r: float, k: float, sc: float, a: float) -> void:
 		var sgn := -1.0 if side == 0 else 1.0
 		for i in n:
 			var p := c + Vector2(sgn * (r + pr * 3.0 + float(i) * pr * 3.0), 0.0)
+			if _profile!="standard":
+				var radius := maxf(2.0,pr)
+				Teams.mark(bars,p,radius,side==0)
+				if i<int(duel.score[who]):
+					if side==0:
+						bars.draw_circle(p,radius,Teams.tint(true))
+					else:
+						var d := radius*1.2
+						bars.draw_colored_polygon(PackedVector2Array([p+Vector2.UP*d,p+Vector2.RIGHT*d,p+Vector2.DOWN*d,p+Vector2.LEFT*d]),Teams.tint(false))
+				continue
 			bars.draw_circle(p, pr + 1.5 * k, rim(0.55 * a))
 			if i < int(duel.score[who]):
 				bars.draw_circle(p, pr, ink(a))

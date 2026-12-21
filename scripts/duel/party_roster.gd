@@ -203,11 +203,11 @@ func _draw_allies() -> void:
 		_text(LETTERS[i], centre, 30 * _scale, 19, OrdanHud.ink(0.55 if out else 1.0))
 		if out:
 			var d := Vector2(12, -12) * _scale
-			draw_line(centre - d, centre + d, Teams.FOE, 2 * _scale, true)
+			draw_line(centre - d, centre + d, Teams.tint(false), 2 * _scale, true)
 		if i == slot or out:
-			_text(_you if i == slot else _out, centre + Vector2(0, 24) * _scale, 50 * _scale, 14, MINT if i == slot else Teams.FOE)
-	_text(Loc.t("Your team") + "   %d / %d" % [alive, count], Vector2(114, 14) * _scale, 220 * _scale, 19, MINT)
-	draw_line(Vector2(0, 29) * _scale, Vector2(228, 29) * _scale, Color(MINT, 0.5), _scale)
+			_text(_you if i == slot else _out, centre + Vector2(0, 24) * _scale, 50 * _scale, 14, Teams.tint(i==slot))
+	_text(Loc.t("Your team") + "   %d / %d" % [alive, count], Vector2(114, 14) * _scale, 220 * _scale, 19, Teams.tint(true))
+	draw_line(Vector2(0, 29) * _scale, Vector2(228, 29) * _scale, Color(Teams.tint(true), 0.5), _scale)
 
 
 func _refresh_scores() -> void:
@@ -310,7 +310,7 @@ func _draw_teams() -> void:
 	# from top to bottom, even after this player is knocked out.
 	var members := duel.score.size() >> 1
 	for row in 2:
-		var col := Teams.ALLY if row == 0 else Teams.FOE
+		var col := Teams.tint(row==0)
 		var y := 24 + 48 * row
 		var leader := Teams.leader(slot, row, duel.score.size())
 		draw_line(Vector2(1, y - 17) * _scale, Vector2(1, y + 17) * _scale, col, 2 * _scale, true)
