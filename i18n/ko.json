@@ -265,5 +265,12 @@
  "Both symbols must be in one stroke. Wait for the flash between them.": "두 기호를 한 획으로 그리세요. 두 기호 사이에 빛이 번쩍일 때까지 기다리세요.",
  "Any ending works. For a Bolt, follow the arrow.": "어떤 마무리든 괜찮아요. 마력탄을 쏘려면 화살표를 따라 그으세요.",
  "Getting up…": "일어나는 중…",
- "Recovering…": "회복 중…"
+ "Recovering…": "회복 중…",
+ "Team battle": "팀 전투",
+ "Your team": "우리 팀",
+ "Opponents": "상대 팀",
+ "Time. %s lost fewer voxels.": "시간 종료. %s 팀의 복셀 손실이 더 적습니다.",
+ "Friendly fire deals %d%% damage.": "아군에게는 피해의 %d%%를 줍니다.",
+ "Cast one glyph each at the same spot within %s s. The second spell combines both.": "%s초 이내에 팀원과 같은 지점을 향해 단일 학파 주문을 하나씩 시전하세요. 두 번째 주문이 둘을 결합합니다.",
+ "Shared spell": "합동 주문"
 }

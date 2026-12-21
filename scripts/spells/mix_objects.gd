@@ -14,6 +14,7 @@ var _kind: String
 var _cut_kind := ""
 var _target: Vector3
 var _cast: int
+var _caster_id := -1
 var _charge: float
 var _speed: float
 var _J: float
@@ -103,6 +104,7 @@ static func _take(fx: SpellFx, mix: Node, origin: Vector3, dest: Vector3, second
 			grip._cut_kind = material
 		grip._target = dest
 		grip._cast = fx.id
+		grip._caster_id = f.slot if is_instance_valid(f) else -1
 		grip._charge = fx.charge
 		grip._J = fx.J * (float(cfg.aftershock_k) if second else float(profile.push_k))
 		grip._speed = fx.speed
@@ -334,6 +336,7 @@ func _contact(col: Object, at: Vector3, n: Vector3, v: Vector3, J: float) -> voi
 				var touched: Dictionary = _mix.get("touched")
 				touched[f.get_instance_id()] = true
 			var ev := HitEvent.new()
+			ev.caster_id = _caster_id
 			ev.kind = "blunt"
 			ev.school = "fire" if burning else "earth"
 			ev.spell_name = _kind

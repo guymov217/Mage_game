@@ -186,6 +186,9 @@ func _sheet(shader: String, cells: int, height: float) -> MultiMesh:
 	mm.mesh = mesh
 	mm.instance_count = cells
 	var instance := MultiMeshInstance3D.new()
+	# A plate switches between its cell and a hidden slot below the map.
+	# It must never interpolate across those 100 metres, even on rematch.
+	instance.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	instance.multimesh = mm
 	instance.layers |= Fx.GROUND_LAYER
 	instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF

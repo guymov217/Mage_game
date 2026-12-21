@@ -265,5 +265,12 @@
  "Both symbols must be in one stroke. Wait for the flash between them.": "Dibuja ambos símbolos en un solo trazo. Espera el destello entre los dos.",
  "Any ending works. For a Bolt, follow the arrow.": "Vale cualquier remate. Para una lanza, sigue la flecha.",
  "Getting up…": "Levantándose…",
- "Recovering…": "Recuperándose…"
+ "Recovering…": "Recuperándose…",
+ "Team battle": "Batalla por equipos",
+ "Your team": "Tu equipo",
+ "Opponents": "Rivales",
+ "Time. %s lost fewer voxels.": "Se acabó el tiempo. %s perdieron menos vóxeles.",
+ "Friendly fire deals %d%% damage.": "El fuego amigo inflige un %d%% del daño.",
+ "Cast one glyph each at the same spot within %s s. The second spell combines both.": "Lanzad un glifo cada uno al mismo punto en %s s. El segundo hechizo combina ambos.",
+ "Shared spell": "Hechizo conjunto"
 }

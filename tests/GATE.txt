@@ -223,3 +223,8 @@ test_library_friends
 # Phase 6. Mouse controls, practical aiming, canvas, lesson, impacts and recovery.
 test_blast_landing
 test_practice_recovery
+# Phase 6. Private two-on-two, shared releases, friendly fire and team practice.
+test_team_battle
+test_team_damage
+test_team_hud
+test_team_bots

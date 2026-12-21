@@ -1279,7 +1279,8 @@ func _strike_wizards(f: Fighter, fl: Dictionary, vel: Vector3) -> void:
 		var bh: Array = Tuning.arr("knockback.body_hit")
 		var J := minf(float(bh[1]), float(bh[0]) * sp)
 		var dir := vel.normalized()
-		of.apply_hit(of.torso, {"impulse": J, "type": "blunt", "hardness": 0.5, "sharpness": 0.0, "point": of.torso.global_position, "dir": dir, "nosever": true})
+		var hurt := J * SpellHits.damage_scale(f.slot, of)
+		of.apply_hit(of.torso, {"impulse": hurt, "type": "blunt", "hardness": 0.5, "sharpness": 0.0, "point": of.torso.global_position, "dir": dir, "nosever": true})
 		# The bodies meet: a man flying into another takes him off his feet (Wrecksmith's flying_hits), and half his momentum
 		# goes into him (an inelastic meeting of two men), through the same push.
 		if (of.state == "stand" or of.state == "rising") and not guarded(of):

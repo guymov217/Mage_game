@@ -65,9 +65,14 @@ func push(ev: HitEvent, f: Fighter, part: VoxelPart, J := -1.0, face: Variant = 
 	# (a rune's blow (Knockback.own_push: its push is the rune's own) never merges with another blow: merged, either the other
 	# spell's push was lost under the rune's event, or the rune's push rode on the other's and the rune pushed again)
 	var own := Knockback.own_push.has(ev.get_instance_id())
+	# A teammate and an opponent may hit the same part in the same tick.
+	# Never apply the first caster's damage reduction to the other's blow.
+	var teams := f.has_meta(&"duel_side")
 	if cast >= 0:
 		var jv := way.normalized() * j if way.length() > 1e-6 else SpellHits.dir_of(ev) * j
 		for e: Dictionary in _q:
+			if teams and (e.ev as HitEvent).caster_id != ev.caster_id:
+				continue
 			if e.part == part and e.f == f and not own and not Knockback.own_push.has((e.ev as HitEvent).get_instance_id()) and int(e.get("cast", -1)) == cast:
 				e.jv = (e.jv as Vector3) + jv
 				e.J = (e.jv as Vector3).length()
@@ -83,6 +88,8 @@ func push(ev: HitEvent, f: Fighter, part: VoxelPart, J := -1.0, face: Variant = 
 		_seq += 1
 		return
 	for e: Dictionary in _q:
+		if teams and (e.ev as HitEvent).caster_id != ev.caster_id:
+			continue
 		if e.part == part and e.f == f and not own and not Knockback.own_push.has((e.ev as HitEvent).get_instance_id()) and int(e.get("cast", -1)) < 0:
 			e.J = sqrt(float(e.J) * float(e.J) + j * j)
 			e.pJ = sqrt(float(e.pJ) * float(e.pJ) + pj * pj)

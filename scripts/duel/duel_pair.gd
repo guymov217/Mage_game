@@ -537,7 +537,8 @@ func _apply_pose(d: Dictionary) -> void:
 					m._set_phase("over")
 					if is_instance_valid(m._music):
 						var slot := int(m.last.get("winner_slot", -1))
-						m._music.finish(-1 if slot < 0 else int(slot != local_seat), m.last.get("cause", "") in ["time", "draw"])
+						var won := slot == local_seat or m.same_team(slot, local_seat)
+						m._music.finish(-1 if slot < 0 else int(not won), m.last.get("cause", "") in ["time", "draw"])
 					m.round_ended.emit(m.last)
 				if d.phase == "match_over":
 					m.winner = int(d.winner)

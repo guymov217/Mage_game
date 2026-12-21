@@ -23,6 +23,7 @@ var _bowed := false
 var _next_attack := 0.0
 var _next_walk := 0.0
 var _fire_at := 0.0
+var _bolt_speed := 0.0
 var _review_s := 0.0
 var _beam_end := 0.0
 var _ward_end := 0.0
@@ -36,6 +37,11 @@ var _intent := {}
 var _aim_error := Vector2.ZERO
 var _seen := {}
 var _last_pos := Vector3.INF
+var _last_seen_at := -INF
+var _route := PackedVector3Array()
+var _waypoint := 0
+var _check_at := 0.0
+var _check_pos := Vector3.INF
 
 
 static func attach(c: Courtyard, w: Wizard, tier_: int, seed_: int, profile := {}) -> DuelBot:
@@ -106,8 +112,14 @@ func _physics_process(dt: float) -> void:
 	if _seen.is_empty():
 		return
 	var foe: Dictionary = _seen.foe
+	# The roster announces eliminations to everyone. A sighting which
+	# is still in the reaction queue must not revive an eliminated foe.
+	if court.rules.teams and not foe.is_empty() and court.rules.out.has(court.wizards[foe.slot].get_instance_id()):
+		foe = {}
+		_last_pos = Vector3.INF
 	if not foe.is_empty():
 		_last_pos = foe.pos
+		_last_seen_at = clock
 	if clock >= _next_walk:
 		var dist := (me.pos as Vector3).distance_to(_last_pos)
 		input.move_axis = brain.footwork(dist, foe.is_empty())
@@ -116,32 +128,45 @@ func _physics_process(dt: float) -> void:
 		input.unpress(_ward_button)
 		_ward_button = -1
 		_note("lower")
-	if input.fire_held and clock >= _beam_end:
+	if input.fire_held and (clock >= _beam_end or (court.rules.teams and foe.is_empty())):
 		input.unpress(input.fire_hand)
 		_note("end_beam")
 	_answer(me, foe)
 	if hand.path != null:
+		if court.rules.teams and input.drawing and _unsafe(me.pos, input.lock_point):
+			input.cancel("button")
 		var action := hand.advance(input)
 		if action != "":
 			_note(action)
+			if input.charged() and caster.charge.form == "bolt":
+				_bolt_speed = BotAim.bolt_speed(caster.charge.school, _intent, input.last_stroke)
 			_fire_at = clock + maxf(_review_s, float(_intent.delay))
 			if input.charged() and caster.charge.form == "wall":
 				var sweep := BotAim.place_s(float(brain.rules.wall_m), float(brain.rank.turn_deg_s))
 				_fire_at = maxf(_fire_at, clock + sweep)
 			_next_attack = clock + float(brain.rank.think_s)
 		return
-	if foe.is_empty() and _last_pos.is_finite() and input.charged() and caster.charge.form in ["wall", "rune"]:
+	if foe.is_empty() and _last_pos.is_finite() and input.charged() and caster.charge.form in ["wall", "rune"] \
+			and not _unsafe(me.pos, _last_pos):
 		# Place the prepared cover across the last visible lane even after
 		# the other wizard disappears. No new information comes through it.
 		foe = {"pos": _last_pos, "arm": _last_pos, "head": _last_pos, "vel": Vector3.ZERO}
 	if foe.is_empty():
 		# Search toward the last sighting, without following through a wall.
-		if _last_pos.is_finite():
+		if court.rules.teams and input.charged() and _unsafe(me.pos, cam.global_position + cam.look_dir() * float(brain.rules.close_from_m)):
+			# A charge cannot be cancelled. Lift the wand away from the
+			# partner before the normal automatic release.
+			_aim_high(me.pos, dt)
+		elif court.rules.teams and (not _last_pos.is_finite() or clock - _last_seen_at > float(brain.rules.walk_s)):
+			_search(me.pos, dt)
+		elif _last_pos.is_finite():
 			BotAim.turn(input, _last_pos, Vector2.ZERO, float(brain.rank.turn_deg_s), dt)
 		else:
 			input.look(Vector2(deg_to_rad(float(brain.rank.turn_deg_s)) * dt / deg_to_rad(Tuning.f("camera.sensitivity_deg_per_px")), 0.0))
 		return
 	if clock >= _next_attack and _ward_button < 0 and not input.fire_held and input.can_begin(input.wand_hand()):
+		if court.rules.teams and not BotAim.turn(input, foe.pos, Vector2.ZERO, float(brain.rank.turn_deg_s), dt):
+			return
 		var choices := caster.symbols
 		if not caster.schools_banned.is_empty():
 			choices = choices.filter(func(glyph): return GlyphBank.school_of(glyph) not in caster.schools_banned)
@@ -153,14 +178,23 @@ func _physics_process(dt: float) -> void:
 				_note("echo" if _intent.echo else "draw", {"symbols": _intent.symbols, "ending": _intent.ending})
 			return
 	var form := caster.charge.form if input.charged() else "bolt"
-	var target := BotAim.target(me, foe, clock - float(_seen.t), float(Tuning.arr("spell.bolt_speed_mps")[1]),
+	# Estimate from the visible school and the drawing we attempted.
+	# A heavy stone and a fast small bolt need different leads.
+	var speed := float(Tuning.arr("spell.bolt_speed_mps")[1])
+	if form == "bolt" and input.charged() and _bolt_speed > 0.0:
+		speed = _bolt_speed
+	var target := BotAim.target(me, foe, clock - float(_seen.t), speed,
 		float(brain.rank.lead_k), bool(_intent.get("arm", false)), bool(_intent.get("high", false)), form, float(brain.rules.wall_m))
+	if _unsafe(me.pos, target):
+		if input.charged():
+			_aim_high(me.pos, dt)
+		return
 	var ready := BotAim.turn(input, target, _aim_error, float(brain.rank.turn_deg_s), dt)
 	if input.state() == "charged" and clock >= _fire_at:
 		# Steering is continuous. Decide whether to click at regular
 		# intervals, not on the first physics frame a moving sight aligns.
 		_fire_at = clock + _review_s
-		if not ready:
+		if not ready or _unsafe(me.pos, cam.global_position + cam.look_dir() * cam.global_position.distance_to(target)):
 			return
 		var h := input.wand_hand()
 		if h < 0:
@@ -171,6 +205,45 @@ func _physics_process(dt: float) -> void:
 		else:
 			input.unpress(h)
 		_note("fire", {"form": form})
+
+
+func _unsafe(origin: Vector3, aim: Vector3) -> bool:
+	return court.rules.teams and BotAim.ally_in_lane(origin, aim, _seen.ally, float(brain.rules.danger_m))
+
+
+func _aim_high(origin: Vector3, dt: float) -> void:
+	BotAim.turn(input, origin + Vector3.UP * float(brain.rules.close_from_m), Vector2.ZERO, float(brain.rank.turn_deg_s), dt)
+
+
+## Search known terrain, never an unseen player's transform. The library
+## has tall cases between every starting pair. Cut inside the nearest
+## shelf before circling the cistern. On the lake take the open centre.
+func _search(pos: Vector3, dt: float) -> void:
+	var margin := float(brain.rules.danger_m)
+	if _route.is_empty():
+		var spawn: Vector3 = court.spawns[wizard.slot].position
+		if court.name == "LibraryDuel":
+			var aisle := (absf(spawn.x) + Tuning.f("lib.case_x_m")) * 0.5
+			_route.append(Vector3(signf(spawn.x) * aisle, 0, signf(spawn.z) * margin))
+			_route.append(Vector3(signf(spawn.x) * float(brain.rules.duel_m), 0, signf(spawn.z) * margin))
+		var corner := spawn.normalized() * float(brain.rules.retreat_at_m)
+		for i in 4:
+			_route.append(corner.rotated(Vector3.UP, i * PI * 0.5))
+	var here := Vector3(pos.x, 0, pos.z)
+	var advance := here.distance_to(_route[_waypoint]) < margin
+	if clock >= _check_at:
+		# A new wall can block a patrol leg. Try the next opening.
+		advance = advance or here.distance_to(_check_pos) < margin
+		_check_at = clock + float(brain.rules.walk_s)
+		_check_pos = here
+	if advance:
+		_waypoint = (_waypoint + 1) % _route.size()
+	var dir := here.direction_to(_route[_waypoint])
+	if _escape == Vector2.ZERO:
+		input.move_axis = Vector2(dir.dot(cam.flat_right()), dir.dot(cam.flat_forward()))
+		_next_walk = clock
+	var gaze := pos + dir * float(brain.rules.close_from_m)
+	BotAim.turn(input, gaze, Vector2.ZERO, float(brain.rank.turn_deg_s), dt)
 
 
 func _answer(me: Dictionary, foe: Dictionary) -> void:

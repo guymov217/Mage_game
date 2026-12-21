@@ -78,6 +78,11 @@ func _finish(ev: CastEvent, surface: String, notify := true) -> void:
 		"inverse": s.polarity != RecognitionResult.Polarity.NORMAL, "trace": Book.trace_of(ev.stroke),
 		"mixed": s.quality == RecognitionResult.Quality.CLEAN and s.form in SpellPresenter.FORMS_FX,
 		"outcome": "known" if surface != "" else "tried", "surface": surface}
+	if ev.has_meta("shared_with"):
+		# Credit both contributors without overwriting a real two-glyph
+		# example in the book with only the second player's drawing.
+		data.shared_with = ev.get_meta("shared_with")
+		data.trace = PackedVector2Array()
 	if relay_only:
 		if notify:
 			resolved.emit(data)
@@ -93,6 +98,8 @@ func _finish(ev: CastEvent, surface: String, notify := true) -> void:
 ## A guest gets only the authority's result, never a nickname, file data or a client claim.
 static func receive(data: Variant, local_slot := 1, players := 2) -> Dictionary:
 	if not data is Dictionary or not data.get("slot") is int or data.slot < 0 or data.slot >= mini(players, 4):
+		return {}
+	if data.has("shared_with") and (players != 4 or not is_same(data.shared_with, data.slot ^ 1)):
 		return {}
 	if not data.get("inverse") is bool or not data.get("trace") is PackedVector2Array or data.trace.size() > Book.MAX_TRACE:
 		return {}
@@ -117,8 +124,9 @@ static func receive(data: Variant, local_slot := 1, players := 2) -> Dictionary:
 
 
 static func _save(data: Dictionary, local_slot: int) -> Dictionary:
+	var contributed: bool = data.slot == local_slot or data.get("shared_with", -1) == local_slot
 	var attempt := {"subject": data.subject, "payload": data.payload, "form": data.form, "inverse": data.inverse,
-		"trace": data.trace, "outcome": data.outcome if data.slot == local_slot else "seen", "surface": data.surface}
+		"trace": data.trace, "outcome": data.outcome if contributed else "seen", "surface": data.surface}
 	if attempt.outcome == "known":
 		var profile: Dictionary = Tuning.value("combo.duel_profiles").get(data.subject + "+" + data.payload, {})
 		if data.surface == "ward":

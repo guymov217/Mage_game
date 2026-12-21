@@ -793,6 +793,7 @@ func _front_step(fr: Dictionary, r: float) -> void:
 		if P <= 0.0:
 			continue
 		var ev := HitEvent.new()
+		ev.caster_id = caster.slot if is_instance_valid(caster) else -1
 		ev.kind = String({"plasma": "burn", "electric": "burn", "gust": "push", "field": "push"}.get(String(fr.cls), "blunt"))
 		ev.school = String(fr.school)
 		ev.spell_name = String(fr.form)
@@ -888,12 +889,13 @@ static func beam_contact(from: Vector3, to: Vector3, caster: Fighter = null) -> 
 	var part := col as VoxelPart
 	var f: Fighter = part.fighter as Fighter if part != null and part.fighter is Fighter else null
 	var n: Vector3 = h.normal
+	var seat := caster.slot if is_instance_valid(caster) else -1
 	if f != null and DuelWard.covers(f, dir):
 		var pn := pane(f, from)
-		return {"at": pn.at, "n": pn.n, "collider": col, "part": part, "fighter": f, "from": from, "ward": true}
+		return {"at": pn.at, "n": pn.n, "collider": col, "part": part, "fighter": f, "from": from, "ward": true, "caster_id": seat}
 	if part != null:
 		n = SpellPhysics.part_normal(part, h.position).n
-	return {"at": h.position, "n": n, "collider": col, "part": part, "fighter": f, "from": from}
+	return {"at": h.position, "n": n, "collider": col, "part": part, "fighter": f, "from": from, "caster_id": seat}
 
 
 ## One beam window: F x window of momentum through the law at the stream's contact; a wizard takes one blow (HitQueue, the
@@ -922,6 +924,7 @@ static func beam_window(cast: int, school: String, F: float, window_s: float, sp
 	var f: Fighter = c.fighter
 	if f != null and is_instance_valid(f) and c.part != null and is_instance_valid(c.part):
 		var ev := HitEvent.new()
+		ev.caster_id = int(c.get("caster_id", -1))
 		ev.kind = String({"plasma": "burn", "electric": "burn", "gust": "push", "field": "push"}.get(cls, "blunt"))
 		ev.school = school
 		ev.spell_name = "beam"

@@ -179,6 +179,8 @@ func _gone(index: int, gen: int) -> void:
 func _cast(ev: CastEvent, slot: int, gen: int) -> void:
 	if not _host or gen != _generation or not is_instance_valid(_director):
 		return
+	if ev.has_meta("shared_with") and _court.rules.teams:
+		_pending.append(["shared", slot, ev.spec.subject, ev.spec.payload])
 	for fx: SpellFx in _director.effects:
 		if not is_instance_valid(fx) or fx.id <= _last_id or not fx.has_meta("spell_form"):
 			continue
@@ -297,6 +299,9 @@ func _valid(a: Variant) -> bool:
 			return a.size() == 6 and a[1] < _props.size() and _vec(a[2]) and _scalar(a[3], 1.0e6) and _vec(a[4]) and _scalar(a[5], 1.0e7)
 		"gone":
 			return a.size() == 3 and a[1] < _props.size() and a[2] is bool
+		"shared":
+			return _court.rules.teams and a.size() == 4 and a[1] < _court.wizards.size() \
+				and a[2] is String and a[3] is String and a[2] in VfxData.arr("vfx.bolt_schools") and a[3] in VfxData.arr("vfx.bolt_schools")
 		"cast":
 			if a.size() != 13 or not a[2] is int or a[2] < 0 or a[2] >= _court.wizards.size() or not a[3] is String or a[3] not in SpellPresenter.FORMS_FX:
 				return false
@@ -340,6 +345,9 @@ func apply(events: Array) -> bool:
 					_surfaces = SurfaceView.new()
 					_court.add_child(_surfaces)
 				_surfaces.apply(_props[a[1]], a)
+			"shared":
+				if (a[1] >> 1) == (_local_slot >> 1):
+					preload("res://scripts/duel/team_cast.gd").show_pair(_court.hud, a[2], a[3])
 			"cast":
 				_play(a)
 			"field", "clear":

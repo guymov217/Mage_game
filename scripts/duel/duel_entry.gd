@@ -6,6 +6,8 @@ extends RefCounted
 ##                                 bot.default_tier: Student, the tier a new player meets first; seed default 1)
 ##   --duel-map courtyard|library|lake chooses the initial map for a bot or a private host.
 ##   --duel-party short social rounds without bans (bot or host). --duel-friends 3|4 on a dedicated server.
+##   --duel-friends 4 --duel-teams opens an unranked 2v2 room. All guests use --duel-queue.
+##   --duel-bot 2 --duel-teams selects offline practice with one teammate and two opposing bots.
 ##   --duel-draft adds a blind ban per player when hosting or training against the bot.
 ##   --headless -- --duel-server [port] [--duel-lan]   non-playing authority, default 27643
 ##   -- --duel-queue [address] [port]   casual or ranked, two separate clients
@@ -38,6 +40,12 @@ static func maybe_start(main: Node, args: PackedStringArray) -> bool:
 		seed_ = int(args[i + 2])
 	var opts := {"arena": arena, "mode": "bot", "bot_tier": tier, "seed": seed_, "foe": "bot",
 		"headless": DisplayServer.get_name() == "headless"}
+	if args.has("--duel-teams"):
+		opts.teams = true
+		opts.training = true
+		opts.arena = arena if arena in DuelMatch.Arenas.GROUP else "lake"
+		_bot_start(main, opts)
+		return true
 	opts.party = args.has("--duel-party")
 	if args.has("--duel-draft") and not opts.party:
 		_bot_selection(main, opts)
@@ -57,7 +65,8 @@ static func _league(main: Node, args: PackedStringArray) -> void:
 		var n := args.find("--duel-friends")
 		var capacity := Pair._arg(args, n + 1, "").to_int() if n >= 0 else 2
 		var map_id := DuelMatch.Arenas.from_args(args) if args.has("--duel-map") else "lake"
-		if not server.open_server({"port": port, "players": capacity, "friends_arena": map_id, "loopback": not args.has("--duel-lan")}):
+		if not server.open_server({"port": port, "players": capacity, "teams": args.has("--duel-teams"),
+				"friends_arena": map_id, "loopback": not args.has("--duel-lan")}):
 			printerr("Ordan server failed. Check --headless, port and ledger.")
 			main.get_tree().quit(1)
 		return
@@ -91,8 +100,31 @@ static func _bot_selection(main: Node, opts: Dictionary) -> void:
 
 static func _bot_start(main: Node, opts: Dictionary) -> void:
 	var duel := DuelMatch.start(main, opts)
+	if duel.opts.training:
+		if not duel.headless():
+			duel.match_ended.connect(_training_result.bind(main, duel, opts), CONNECT_ONE_SHOT)
+		return
 	if not OS.get_environment("ORDAN_DUEL_RESULTS").is_empty():
 		const Report = preload("res://scripts/duel/duel_report.gd")
 		var report := Report.new()
 		duel.set_meta("playtest_report", report)
 		report.attach(duel, "bot", Report.session_id())
+
+
+static func _training_result(winner: int, score: Array, main: Node, duel: DuelMatch, opts: Dictionary) -> void:
+	await main.get_tree().create_timer(Tuning.f("duel.match_end_s")).timeout
+	if not is_instance_valid(main) or not is_instance_valid(duel):
+		return
+	duel.queue_free()
+	await main.get_tree().process_frame
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	var hall: Variant = load("res://scripts/duel/league/queue_view.gd").open(main)
+	hall.show_standings(score, 0, winner, "", true)
+	hall.leave_requested.connect(main.get_tree().quit, CONNECT_ONE_SHOT)
+	hall.party_requested.connect(func():
+		hall.queue_free()
+		var next := opts.duplicate()
+		next.seed = randi()
+		await main.get_tree().physics_frame
+		_bot_start(main, next)
+	, CONNECT_ONE_SHOT)

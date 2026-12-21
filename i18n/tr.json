@@ -265,5 +265,12 @@
  "Both symbols must be in one stroke. Wait for the flash between them.": "İki simgeyi tek hamlede çiz. Arada ışığın parlamasını bekle.",
  "Any ending works. For a Bolt, follow the arrow.": "Her bitiriş olur. Mızrak için oku takip et.",
  "Getting up…": "Ayağa kalkıyor…",
- "Recovering…": "Toparlanıyor…"
+ "Recovering…": "Toparlanıyor…",
+ "Team battle": "Takım savaşı",
+ "Your team": "Takımın",
+ "Opponents": "Rakipler",
+ "Time. %s lost fewer voxels.": "Süre doldu. %s daha az voksel kaybetti.",
+ "Friendly fire deals %d%% damage.": "Dost ateşi %%%d hasar verir.",
+ "Cast one glyph each at the same spot within %s s. The second spell combines both.": "%s sn içinde aynı noktaya birer glif gönderin. İkinci büyü ikisini birleştirir.",
+ "Shared spell": "Ortak büyü"
 }

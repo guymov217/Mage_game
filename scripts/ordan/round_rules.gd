@@ -17,6 +17,7 @@ signal round_over(winner_slot: int, loser_slot: int, cause: String)
 var wizards: Array = []     # the Wizard nodes it watches
 var out := {}               # Wizard instance id -> cause
 var over := false
+var teams := false          # private pairs, represented by seats 0 and 2, even when that seat is out
 var cause := ""             # the cause that ended the round ("decap", "hands", "time", "draw", ...)
 var winner_slot := -1
 var loser_slot := -1
@@ -128,7 +129,8 @@ func _decide() -> void:
 				last_out = o
 				last_cause = String(out[id])
 		else:
-			left[int(o.get("slot"))] = true
+			var slot := int(o.get("slot"))
+			left[(slot & ~1) if teams else slot] = true
 	if left.size() > 1:
 		_decide_frame = -1
 		return
@@ -159,6 +161,14 @@ func time_up() -> Dictionary:
 		res.loser = loser_slot
 		res.cause = cause
 		return res
+	if teams:
+		# Both bodies count, including the losses of an eliminated partner.
+		var delta := int(lost[0]) + int(lost[1]) - int(lost[2]) - int(lost[3])
+		if absi(delta) > Tuning.i("duel.time_tie_voxels"):
+			res.cause = "time"
+			res.winner = 0 if delta < 0 else 2
+			res.loser = 2 - res.winner
+		return _finish_time(res)
 	var live := []
 	for slot in lost.size():
 		var w := wizard_of(slot)
@@ -169,6 +179,10 @@ func time_up() -> Dictionary:
 		res.cause = "time"
 		res.winner = live[0]
 		res.loser = live[1] if live.size() == 2 else -1
+	return _finish_time(res)
+
+
+func _finish_time(res: Dictionary) -> Dictionary:
 	over = true
 	cause = String(res.cause)
 	winner_slot = int(res.winner)

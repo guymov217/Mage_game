@@ -2,6 +2,7 @@ extends Control
 ## Group HUD. The connection owns the local seat. Following another wizard
 ## only switches the view, leaving the seat and its commands untouched.
 const LETTERS := "ABCD"
+const Teams := preload("res://scripts/duel/team_insignia.gd")
 const MINT := Color("94ecd9")
 const LILAC := Color("dec3ff")
 const MASK := VoxelPart.LAYER_WORLD | VoxelPart.LAYER_BODY | Breakable.LAYER_RUBBLE
@@ -16,6 +17,8 @@ var _font: Font
 var _scale := 1.0
 var _you: String
 var _out: String
+var _teams := false
+var _sides := []
 
 
 static func attach(hud: OrdanHud) -> Control:
@@ -27,6 +30,9 @@ static func attach(hud: OrdanHud) -> Control:
 	roster._font = OrdanFonts.name_font(Loc.code())
 	roster._you = Loc.t("You")
 	roster._out = Loc.t("Out")
+	roster._teams = hud.duel.opts.get("teams", false)
+	if roster._teams:
+		roster._sides = [Loc.t("Your team"), Loc.t("Opponents")]
 	hud.add_child(roster)
 	roster.get_viewport().size_changed.connect(roster._fit)
 	roster._fit()
@@ -36,7 +42,7 @@ static func attach(hud: OrdanHud) -> Control:
 func _fit() -> void:
 	var screen := get_viewport_rect().size
 	_scale = clampf(minf(screen.y / 900.0, screen.x / 1300.0), 0.6, 3.0)
-	size = Vector2(220, 31 * (duel.score.size() + 1)) * _scale
+	size = (Vector2(254, 127) if _teams else Vector2(220, 31 * (duel.score.size() + 1))) * _scale
 	position = Vector2(screen.x * 0.95 - size.x, screen.y * 0.05)
 
 
@@ -55,6 +61,8 @@ func _follow() -> void:
 		watching = -1
 		for offset in range(1, duel.score.size()):
 			var i := (start + offset) % duel.score.size()
+			if _teams and not duel.same_team(slot, i):
+				continue
 			if not duel.is_out(i) and is_instance_valid(duel.cams[i]):
 				watching = i
 				break
@@ -108,7 +116,7 @@ func refresh() -> void:
 			var at := head.global_position + Vector3.UP * 0.62
 			if _camera.is_position_in_frustum(at):
 				var point := _camera.unproject_position(at)
-				if not get_rect().grow(14 * _scale).has_point(point):
+				if not get_rect().grow((24 if _teams else 14) * _scale).has_point(point):
 					markers[i] = point
 	queue_redraw()
 
@@ -126,9 +134,48 @@ func _draw() -> void:
 	if not _active():
 		return
 	# Tower lights can pass directly behind the score as the camera turns.
-	var h := (31 * duel.score.size() + (31 if watching >= 0 else 0)) * _scale
+	var h := size.y - (0.0 if watching >= 0 else 31.0 * _scale)
 	var panel := Rect2(-7 * _scale, -4 * _scale, size.x + 14 * _scale, h + 8 * _scale)
 	draw_rect(panel, Color(0.035, 0.055, 0.105, 0.67))
+	if _teams:
+		_draw_pairs()
+	else:
+		_draw_solos(panel)
+	if watching >= 0:
+		var label := Loc.t("Watching %s") % LETTERS.substr(watching, 1)
+		_text(label, Vector2(size.x * 0.5, size.y - 14 * _scale), size.x, 17, LILAC)
+	for i: int in markers:
+		var point: Vector2 = markers[i] - position
+		if _teams:
+			Teams.mark(self, point, 15 * _scale, duel.same_team(slot, i))
+		_text(LETTERS.substr(i, 1), point, 36 * _scale, 19, OrdanHud.ink(0.94))
+
+
+func _draw_pairs() -> void:
+	# One point total per team. Mirror the lobby's left-to-right order
+	# from top to bottom, even after this player is knocked out.
+	for row in 2:
+		var col := Teams.ALLY if row == 0 else Teams.FOE
+		var y := 24 + 48 * row
+		var leader := Teams.leader(slot, row)
+		draw_line(Vector2(1, y - 17) * _scale, Vector2(1, y + 17) * _scale, col, 2 * _scale, true)
+		_text(_sides[row], Vector2(63, y) * _scale, 114 * _scale, 18, col)
+		_text(str(duel.score[leader]), Vector2(236, y) * _scale, 32 * _scale, 26, OrdanHud.ink())
+		for member in 2:
+			var i := leader + member
+			var centre := Vector2(148 + 47 * member, y) * _scale
+			var out := duel.is_out(i)
+			Teams.mark(self, centre, 14 * _scale, row == 0, out)
+			_text(LETTERS[i], centre, 30 * _scale, 18, OrdanHud.ink(0.5 if out else 1.0))
+			if out:
+				var d := Vector2(11, -11) * _scale
+				draw_line(centre - d, centre + d, col, 2 * _scale, true)
+			if i == slot:
+				var tip := centre - Vector2(16, 0) * _scale
+				draw_colored_polygon([tip + Vector2(-6, -5) * _scale, tip, tip + Vector2(-6, 5) * _scale], col)
+
+
+func _draw_solos(panel: Rect2) -> void:
 	draw_line(panel.position, panel.position + Vector2(panel.size.x, 0), Color(LILAC, 0.68), 1.5 * _scale)
 	for i in duel.score.size():
 		var out := duel.is_out(i)
@@ -147,8 +194,3 @@ func _draw() -> void:
 		_text(str(duel.score[i]), Vector2(203 * _scale, y), 34 * _scale, 21, col)
 		if out:
 			draw_line(id - Vector2(11, 0) * _scale, id + Vector2(11, 0) * _scale, col, 2 * _scale, true)
-	if watching >= 0:
-		var label := Loc.t("Watching %s") % LETTERS.substr(watching, 1)
-		_text(label, Vector2(110 * _scale, size.y - 14 * _scale), size.x, 17, LILAC)
-	for i: int in markers:
-		_text(LETTERS.substr(i, 1), markers[i] - position, 36 * _scale, 19, OrdanHud.ink(0.94))

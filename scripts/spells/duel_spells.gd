@@ -29,6 +29,7 @@ static var current: DuelSpells
 var court: Node3D                    # the duel stage: its `wizards` (Wizard), its `casting` (Caster) if any
 var _walls := {}                    # slot -> live walls, oldest first
 var casts := 0                       # casts executed (tests)
+var team_cast: RefCounted           # per-round authority, private pairs only
 
 
 static func attach(c: Node3D) -> DuelSpells:
@@ -84,6 +85,8 @@ func _track_wall(slot: int, fx: SpellFx) -> void:
 
 ## One cast, as it left the wand. Returns the effect played (the first copy's), or null.
 func execute(ev: CastEvent) -> SpellFx:
+	if team_cast != null:
+		team_cast.offer(ev)
 	var copies := []
 	var fx := _play_cast(ev, copies)
 	if fx != null and copies.is_empty():

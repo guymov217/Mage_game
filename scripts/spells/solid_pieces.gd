@@ -1118,6 +1118,7 @@ func _flush() -> void:
 		if not is_instance_valid(f) or not is_instance_valid(part):
 			continue
 		var ev := HitEvent.new()
+		ev.caster_id = p.caster.slot if is_instance_valid(p.caster) else -1
 		ev.kind = p.kind
 		ev.school = p.school
 		ev.spell_name = p.form
@@ -1140,7 +1141,7 @@ func _flush() -> void:
 			way = combo.prepare(ev, f, part, e.at, way, J)
 			ev.velocity = way * speed
 			ev.normal = -way
-			if is_instance_valid(p.caster) and f != p.caster and f.team == p.caster.team:
+			if not f.has_meta(&"duel_side") and is_instance_valid(p.caster) and f != p.caster and f.team == p.caster.team:
 				J *= Tuning.f("rune.ally_k")
 				ev.mass_kg = J / speed
 		ev.part = String(part.part_name)

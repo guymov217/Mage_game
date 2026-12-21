@@ -4,6 +4,7 @@ extends "res://tests/duel_a_kit.gd"
 var actor: Variant
 var role := ""
 var count := 0
+var teams := false
 var deadline := 0
 var done_testing := false
 var rounds := []
@@ -30,6 +31,7 @@ func _ready() -> void:
 	role = args[i]
 	var port := int(args[i + 1])
 	count = OS.get_environment("ORDAN_FRIENDS_PROBE").to_int()
+	teams = OS.get_environment("ORDAN_PROBE_TEAMS") == "1"
 	arena = OS.get_environment("ORDAN_PROBE_ARENA")
 	scratch = OS.get_environment("ORDAN_LEAGUE_PROBE_DIR").replace("\\", "/").simplify_path()
 	var user := OS.get_user_data_dir().replace("\\", "/").simplify_path()
@@ -42,7 +44,7 @@ func _ready() -> void:
 	if role == "server":
 		actor = preload("res://scripts/duel/league/league_server.gd").new()
 		add_child(actor)
-		if not actor.open_server({"probe": true, "port": port, "players": count, "friends_arena": arena}):
+		if not actor.open_server({"probe": true, "port": port, "players": count, "teams": teams, "friends_arena": arena}):
 			_finish(false, "server startup")
 			return
 		actor.net.message.connect(_watch_input)
@@ -87,9 +89,12 @@ func _physics_process(_dt: float) -> void:
 		scores.resize(count)
 		scores.fill(0)
 		scores[count - 1] = 2
+		if teams:
+			scores[2] = 2
 		var marker := FileAccess.open(scratch.path_join(role + ".done"), FileAccess.WRITE)
 		marker.close()
-		_finish(observed == 2 and out_seen and fired and verdict.winner == count - 1 \
+		_finish(observed == 2 and out_seen and fired and verdict.winner == (2 if teams else count - 1) \
+			and verdict.teams == teams and not verdict.forfeit \
 			and verdict.score == scores and actor.profile.is_empty(), "standing")
 		return
 	if actor.state != "play" or (not server and actor.waiting):
@@ -98,7 +103,8 @@ func _physics_process(_dt: float) -> void:
 	if not is_instance_valid(m) or m._building:
 		return
 	if m.opts.arena != arena or actor.arena != arena or not actor.party or actor.ranked or actor.players != count or m.score.size() != count \
-			or m.court.wizards.size() != count or m.court.has_node("PartyRules") != server:
+			or actor.teams != teams or m.opts.teams != teams or m.opts.party == teams \
+			or m.court.wizards.size() != count or m.court.has_node("PartyRules") != (server and not teams):
 		_finish(false, "wrong mode")
 		return
 	if observed != m.round_i:
@@ -116,6 +122,9 @@ func _physics_process(_dt: float) -> void:
 				cs.refused.connect(func(ev: CastEvent): print("REFUSED ",ev.slot," ",ev.spec.form))
 		if observed == 2 and (m.is_out(0) or m.score.back() != 1 or (arena == "lake" and not m.court.ice.snapshot().is_empty())):
 			_finish(false, "round not restored")
+			return
+		if teams and observed == 2 and m.score != [0, 0, 1, 1]:
+			_finish(false, "first round did not score for both teammates")
 			return
 	if m.phase == "bow" and not server and not bow:
 		bow = true
@@ -157,8 +166,11 @@ func _physics_process(_dt: float) -> void:
 	if server:
 		if observed == 1 and m.clock > 5.0 and not m.is_out(0):
 			m.court.rules._out(m.wizard(0), "ko")
+		if teams and observed == 2 and m.clock > 1.5 and not m.is_out(2):
+			# D wins even though the captain of team CD is out.
+			m.court.rules._out(m.wizard(2), "ko")
 		if m.clock > (6.5 if observed == 1 else 2.0):
-			for i in count - 1:
+			for i in (2 if teams else count - 1):
 				m.court.rules._out(m.wizard(i), "ko")
 
 
@@ -172,9 +184,9 @@ func _finish(ok: bool, reason: String) -> void:
 	if done_testing:
 		return
 	done_testing = true
-	ok = ok and movement > 0.4 and dash_m > 1.0 and (holes >= 2 if arena == "lake" else holes == 0)
+	ok = ok and (teams or movement > 0.4) and dash_m > 1.0 and (holes >= 2 if arena == "lake" else holes == 0)
 	print("LEAGUE_RESULT ", JSON.stringify({"passed": ok, "reason": reason, "role": role, "seat": seat,
-		"rounds": rounds, "arena": arena, "dodge_m": dash_m, "casts": casts.keys(), "holes": holes, "pull_m": movement, "out_seen": out_seen}))
+		"rounds": rounds, "arena": arena, "teams": teams, "dodge_m": dash_m, "casts": casts.keys(), "holes": holes, "pull_m": movement, "out_seen": out_seen}))
 	if is_instance_valid(actor):
 		if actor.has_method("close"):
 			actor.close()

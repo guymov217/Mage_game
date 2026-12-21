@@ -265,5 +265,12 @@
  "Both symbols must be in one stroke. Wait for the flash between them.": "一筆畫完兩個符號。畫完第一個後，等閃光出現再畫第二個。",
  "Any ending works. For a Bolt, follow the arrow.": "任何收筆方式都可以。要施放魔箭，請順著箭頭畫。",
  "Getting up…": "正在起身…",
- "Recovering…": "正在恢復…"
+ "Recovering…": "正在恢復…",
+ "Team battle": "團隊對戰",
+ "Your team": "我方",
+ "Opponents": "對手",
+ "Time. %s lost fewer voxels.": "時間到。%s 損失的體素較少。",
+ "Friendly fire deals %d%% damage.": "友軍傷害為正常傷害的 %d%%。",
+ "Cast one glyph each at the same spot within %s s. The second spell combines both.": "和隊友在 %s 秒內對同一處各施放一個單學派法術，第二個法術會融合兩者。",
+ "Shared spell": "合擊法術"
 }

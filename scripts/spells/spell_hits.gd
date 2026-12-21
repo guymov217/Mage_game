@@ -18,6 +18,18 @@ extends RefCounted
 const TYPE_OF := {"stab": "point", "cut": "edge", "blunt": "blunt", "push": "blunt", "burn": "blunt"}
 
 
+## Only the team referee marks a target. HitEvent ids in these rounds are
+## authoritative seats, including seat zero. Unowned debris and self hits
+## keep their usual rules. The older Fighter.team is used outside duels.
+static func teammate(caster_id: int, target: Fighter) -> bool:
+	return caster_id >= 0 and is_instance_valid(target) and target.has_meta(&"duel_side") \
+		and caster_id != target.slot and (caster_id >> 1) == int(target.get_meta(&"duel_side"))
+
+
+static func damage_scale(caster_id: int, target: Fighter) -> float:
+	return Tuning.f("teams.friendly_damage") if teammate(caster_id, target) else 1.0
+
+
 ## How hard a school's matter strikes (data/schools.json element.hardness; spell.hardness_default when it has none).
 static func hardness_of(school: String) -> float:
 	var e: Dictionary = Grammar.school(school).get("element", {})
@@ -63,10 +75,13 @@ static func hit_dict(ev: HitEvent, part: VoxelPart, J := -1.0, face: Variant = n
 		axis = edge_line(ev, dir)
 		hard = maxf(hard, Tuning.f("spell.cut_hardness_min"))
 		h["edge"] = dir
-	h.merge({"impulse": (ev.momentum() if J < 0.0 else J), "type": type, "hardness": hard,
+	# One area event may reach both teams. Scale its local wound and crater
+	# before cloth/armour and never alter the projectile or shared event.
+	var damage := damage_scale(ev.caster_id, part.fighter as Fighter) if part != null else 1.0
+	h.merge({"impulse": (ev.momentum() if J < 0.0 else J) * damage, "type": type, "hardness": hard,
 		"sharpness": sharpness_of(ev.school, type), "point": at, "dir": dir, "axis": axis, "crush": 0.0, "heavy": 0.0}, false)
 	if ev.radius_m > 0.0:
-		var power := ev.momentum()
+		var power := ev.momentum() * damage
 		var crater: Array = Tuning.arr("spell.blast_crater_m")
 		h["blast"] = ev.point
 		h["blast_r"] = float(crater[0]) + float(crater[1]) * power
@@ -178,7 +193,8 @@ static func apply(ev: HitEvent, f: Fighter, part: VoxelPart, J := -1.0, face: Va
 	ev.set_meta(&"touched", touched)
 	if shared:
 		cast["touched"] = touched
-	var push_J := float(h.impulse) if point_J < 0.0 else point_J
+	# Damage scales per side, momentum still moves the whole body.
+	var push_J := (ev.momentum() if J < 0.0 else J) if point_J < 0.0 else point_J
 	if ev.kind == "push" and ClothLayer.on():
 		var wet_k := ClothLayer.push_k(f)
 		h.impulse = float(h.impulse) * wet_k
@@ -278,6 +294,7 @@ static func element_side(ev: HitEvent, f: Fighter, part: VoxelPart, at: Vector3)
 	if ev.kind == "burn" and heat == 0.0 and not ev.has_meta("no_auto_ignite"):
 		heat = 1.0
 	if heat > 0.0:
+		heat *= damage_scale(ev.caster_id, f)
 		# (The cloth burns before the skin: where his robe is whole and dry the fire takes it, ClothLayer; wet, it steams;
 		# where it is gone, the flesh, as before.)
 		if ClothLayer.ignite(f, part, at, heat):
@@ -303,7 +320,8 @@ static func element_side(ev: HitEvent, f: Fighter, part: VoxelPart, at: Vector3)
 		ClothLayer.soak(f, part, at, ev.wet)
 		side.append("wet")
 	if absf(ev.charge_e) > 0.0 and m != null:
-		m.add_part(part, "charge", ev.charge_e)
-		ClothLayer.scorch(f, part, at, ev.charge_e)
+		var charge := ev.charge_e * damage_scale(ev.caster_id, f)
+		m.add_part(part, "charge", charge)
+		ClothLayer.scorch(f, part, at, charge)
 		side.append("charge")
 	return side

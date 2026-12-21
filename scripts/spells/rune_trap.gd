@@ -531,7 +531,7 @@ func _candidates() -> Array:
 ## A foe's foot in the circle (rule 2: never the caster nor his side).
 func _stepper() -> Fighter:
 	for f: Fighter in _candidates():
-		if caster != null and (f == caster or f.team == caster.team):
+		if caster != null and (f == caster or f.team == caster.team or SpellHits.teammate(caster.slot, f)):
 			continue
 		if _foot_in(f):
 			return f
@@ -626,7 +626,8 @@ static func claim_control(f: Fighter, seconds: float) -> bool:
 
 func _strike(f: Fighter) -> Dictionary:
 	var kn: Dictionary = row.knock
-	var ally := caster != null and (f == caster or f.team == caster.team)
+	var partner := is_instance_valid(caster) and SpellHits.teammate(caster.slot, f)
+	var ally := caster != null and (f == caster or f.team == caster.team or partner)
 	var ward := Knockback.rune_ward_k(f)
 	var warded := ward < 1.0
 	var air := f.alive and f.in_air()
@@ -639,7 +640,9 @@ func _strike(f: Fighter) -> Dictionary:
 	var shins0 := {}
 	for sh: VoxelPart in shins_of(f):
 		shins0[sh.get_instance_id()] = sh.alive_count   # (the blades turn him toward the leg they cut deeper: _twist)
-	rec.blows = _blows(f, Tuning.f("rune.ally_k") if ally else 1.0, evs)
+	# SpellHits applies a duel partner's share once, including the burn.
+	# Preserve the rune's existing self-hit and non-duel ally rules.
+	rec.blows = _blows(f, Tuning.f("rune.ally_k") if ally and not partner else 1.0, evs)
 	rec["evs"] = evs
 	# What it leaves (rule 9: at most one control, inside the control immunity; a Ward aimed down halves it).
 	var sk := Tuning.f("rune.ward_status_k") if warded else 1.0

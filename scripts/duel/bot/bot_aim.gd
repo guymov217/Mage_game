@@ -4,12 +4,47 @@ extends RefCounted
 ## since this sighting. The aim error is drawn once per spell, never per tick.
 
 
+## A teammate obscures a shooting lane even if the camera can see over
+## their shoulder. Use the delayed, visible body position and allow for
+## shots aimed high or down at the ground by testing the footprint.
+static func ally_in_lane(origin: Vector3, target_point: Vector3, ally: Vector3, margin: float) -> bool:
+	if not ally.is_finite():
+		return false
+	var lane := Vector2(target_point.x - origin.x, target_point.z - origin.z)
+	var friend := Vector2(ally.x - origin.x, ally.z - origin.z)
+	if lane.dot(friend) <= 0.0:
+		return false
+	return Geometry2D.get_closest_point_to_segment(friend, Vector2.ZERO, lane).distance_to(friend) < margin
+
+
 ## Sweep down from a level view to the near edge of the wall footprint.
 ## Give the hand the same time to do that on each attempt, even when the
 ## moving camera happens to bring the marker into place a frame earlier.
 static func place_s(wall_m: float, rate: float) -> float:
 	var height := Tuning.f("camera.pivot_h_m") + Tuning.f("camera.height_m")
 	return atan2(height, wall_m) / deg_to_rad(rate)
+
+
+## No access to a hidden reading. A misshapen glyph, a badly timed charge
+## or an unexpected size can fool this estimate just as they fool a player.
+static func bolt_speed(school: String, drawing: Dictionary, own_pen: Stroke) -> float:
+	var pace := float(drawing.speed)
+	var size := float(drawing.size)
+	var pause := float(drawing.charge_s)
+	# Measure our own hand once at release. A late flick changes the
+	# average speed and the actual hold can differ from the intended one.
+	if own_pen != null and own_pen.size() >= 2:
+		var motion := StrokeFeatures.new(own_pen)
+		pace = motion.mean_speed(motion.first_k, motion.last_k)
+		if pause > 0.0 and not motion.stops.is_empty():
+			pause = float(motion.stops.back().dur)
+	var band := 0 if pace < Tuning.f("casting.speed_slow_max") else (2 if pace >= Tuning.f("casting.speed_fast_min") else 1)
+	var width := 0 if size < Tuning.f("casting.size_small_max") else (2 if size > Tuning.f("casting.size_medium_max") else 1)
+	var hold := clampf(pause / Tuning.f("casting.full_charge_s"), 0.0, 1.0)
+	var charge := lerpf(1.0, Tuning.f("casting.charge_power_max"), hold)
+	var drag := 1.0 + float(Grammar.element(school).mass) * Tuning.f("spell.mass_speed_drag")
+	var base := float(Tuning.arr("spell.bolt_speed_mps")[band]) * float(Tuning.arr("spell.size_speed")[width])
+	return base * pow(charge, -Tuning.f("spell.charge_speed_exp")) / drag
 
 
 static func target(me: Dictionary, foe: Dictionary, age: float, speed: float,

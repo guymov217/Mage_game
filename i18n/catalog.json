@@ -857,5 +857,30 @@
  ],
  "Recovering…": [
   "scripts/ordan/spell_practice.gd"
+ ],
+ "Team battle": [
+  "scripts/duel/team_insignia.gd"
+ ],
+ "Your team": [
+  "scripts/duel/league/queue_view.gd",
+  "scripts/ordan/ordan_hud.gd",
+  "scripts/duel/party_roster.gd"
+ ],
+ "Opponents": [
+  "scripts/duel/league/queue_view.gd",
+  "scripts/ordan/ordan_hud.gd",
+  "scripts/duel/party_roster.gd"
+ ],
+ "Time. %s lost fewer voxels.": [
+  "scripts/ordan/ordan_hud.gd"
+ ],
+ "Friendly fire deals %d%% damage.": [
+  "scripts/duel/league/queue_view.gd"
+ ],
+ "Cast one glyph each at the same spot within %s s. The second spell combines both.": [
+  "scripts/duel/league/queue_view.gd"
+ ],
+ "Shared spell": [
+  "scripts/duel/team_cast.gd"
  ]
 }

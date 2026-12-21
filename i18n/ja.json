@@ -265,5 +265,12 @@
  "Both symbols must be in one stroke. Wait for the flash between them.": "2つの印を一筆で描こう。次の印を描く前に光るのを待とう。",
  "Any ending works. For a Bolt, follow the arrow.": "どの締め方でも大丈夫。魔弾を撃つなら矢印に沿って引こう。",
  "Getting up…": "起き上がり中…",
- "Recovering…": "回復中…"
+ "Recovering…": "回復中…",
+ "Team battle": "チーム戦",
+ "Your team": "味方",
+ "Opponents": "相手",
+ "Time. %s lost fewer voxels.": "時間切れ。失ったボクセルが少ないのは %s です。",
+ "Friendly fire deals %d%% damage.": "味方に与えるダメージは%d%%です。",
+ "Cast one glyph each at the same spot within %s s. The second spell combines both.": "%s秒以内に、味方と同じ場所を狙って単一流派の呪文を1つずつ放とう。2つ目の呪文で両者が融合する。",
+ "Shared spell": "連携呪文"
 }

@@ -180,10 +180,14 @@ func set_host_rtt_ms(rtt_ms: float) -> void:
 		return
 	var ms := clampf(rtt_ms * 0.5, 0.0, Tuning.f("defense.rewind_ms")) if is_finite(rtt_ms) else 0.0
 	bolt_grace_ticks = floori(ms * Engine.physics_ticks_per_second / 1000.0)
-	# One callback for the whole court. An update from one connection must
-	# never replace the other defender's window or turn it off.
-	var other := of(m.wizard(1 - wizard.slot))
-	var active := bolt_grace_ticks > 0 or (other != null and other.bolt_grace_ticks > 0)
+	# One callback for the whole court. A new sample from any connection
+	# must leave every other defender's window intact.
+	var active := false
+	for w: Wizard in m.court.wizards:
+		var ward := of(w)
+		if ward != null and ward.bolt_grace_ticks > 0:
+			active = true
+			break
 	m.court.solid.ward_window = DuelWard._bolt_window if active else Callable()
 
 
@@ -198,7 +202,12 @@ static func _bolt_window(p: SolidPieces.Piece, part: VoxelPart) -> int:
 		return 0
 	var m := DuelMatch.current
 	var slot := ward.wizard.slot
-	if not is_instance_valid(m) or m.phase != "fight" or m.wizard(slot) != ward.wizard or p.caster != m.wizard(1 - slot).f:
+	if not is_instance_valid(m) or m.phase != "fight" or m.wizard(slot) != ward.wizard:
+		return 0
+	if not is_instance_valid(p.caster) or p.caster == ward.wizard.f:
+		return 0
+	var shooter := m.wizard(p.caster.slot)
+	if not is_instance_valid(shooter) or shooter.f != p.caster:
 		return 0
 	if not ward.can_raise() or not ward.covers_dir(p.vel):
 		return 0

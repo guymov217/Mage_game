@@ -176,3 +176,77 @@ func test_friends_room_reserves_departed_seats_and_can_start_again() -> void:
 	server.net = null
 	server.queue_free()
 	await Kit.steps(self, 3)
+
+
+func _team_guest(server: Server, peer: int) -> void:
+	server._joined(peer, {})
+	server._message("duel_in", {"op": "identity", "v": Server.PROTOCOL, "handle": "", "teams": true, "seat": 0}, peer)
+
+
+func test_team_lobby_requires_four_compatible_clients_and_reseats_before_lock() -> void:
+	var server := Server.new()
+	t.check(not server.open_server({"players": 3, "teams": true}), "no uneven teams")
+	t.check(not server.open_server({"players": 2, "teams": true}), "teams cannot alter ranked matchmaking")
+	var mail := Mailbox.new()
+	server.net = mail
+	server.players = 4
+	server.teams = true
+	server._joined(9, {})
+	t.check(mail.inbox.back()[2].teams, "team mode announced on connection")
+	server._message("duel_in", {"op": "identity", "v": Server.PROTOCOL, "handle": ""}, 9)
+	t.check(server.profiles.is_empty() and mail.inbox.back()[2].op == "error", "incompatible client never occupies a seat")
+	for peer in [6, 3, 8]:
+		_team_guest(server, peer)
+	t.eq(mail.inbox.back()[2].seat, 2, "third arrival sees team CD")
+	server._left(3)
+	t.check(mail.inbox.back()[0] == 8 and mail.inbox.back()[2].seat == 1, "remaining guests see updated positions")
+	_team_guest(server, 4)
+	_team_guest(server, 7)
+	server._pair()
+	t.eq(server.seats, [6, 8, 4, 7], "server seats by actual arrival, ignoring client seat claims")
+	t.check(server.state == "reveal" and not server.ranked and mail.inbox.back()[2].teams, "private match skips draft")
+	server._left(8)
+	t.check(mail.inbox.back()[2].winner == -2 and mail.inbox.back()[2].teams, "incomplete team before combat cancels")
+	server.net = null
+	server.free()
+
+
+func test_team_disconnect_reserves_one_seat_then_forfeits_without_inventing_rounds() -> void:
+	var server := Server.new()
+	var mail := Mailbox.new()
+	server.net = mail
+	server.players = 4
+	server.teams = true
+	server._probe = true
+	add_child(server)
+	server.set_physics_process(false)
+	for peer in [3, 4, 5, 6]:
+		_team_guest(server, peer)
+	server._pair()
+	server._start()
+	var m := server.m
+	for peer in server.seats:
+		server._message("duel_in", {"op": "ready", "session": 1, "arena": "lake", "round": 1, "layout": server._layout}, peer)
+	m._fight()
+	server._left(5)
+	server._left(5)
+	t.check(m.is_out(2) and not m.is_out(3) and server.state == "play", "single departure still lets D play")
+	m.court.rules._out(m.wizard(0), "ko")
+	m.court.rules._out(m.wizard(1), "ko")
+	await Kit.steps(self, 3)
+	t.eq(m.score, [0, 0, 1, 1], "D won alone")
+	await m._next_round()
+	t.check(m.is_out(2) and server._ready_seats.has(2), "departed slot remains out through rebuild")
+	for peer in [3, 6]:
+		server._message("duel_in", {"op": "ready", "session": 1, "arena": "lake", "round": 2, "layout": server._layout}, peer)
+	server._deadline = -1
+	server._physics_process(0.0)
+	t.check(server.state == "play" and m.is_out(1) and not server.profiles.has(4), "one stalled teammate cannot erase round one")
+	server._left(6)
+	var result: Dictionary = mail.inbox.back()[2]
+	t.check(server.state == "closing" and result.teams and result.forfeit and result.winner == 0, "CD abandoned after combat, AB win")
+	t.eq(result.score, [0, 0, 1, 1], "forfeit does not rewrite the completed round")
+	t.check(server.store.server_id.is_empty(), "no team lobby ledger")
+	server.net = null
+	server.queue_free()
+	await Kit.steps(self, 3)

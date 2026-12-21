@@ -286,7 +286,7 @@ func _seek(dt: float) -> void:
 	for f: Fighter in SolidPieces.fighters():
 		if not is_instance_valid(f) or f == caster or not f.alive or not is_instance_valid(f.torso):
 			continue
-		if is_instance_valid(caster) and f.team == caster.team:
+		if is_instance_valid(caster) and (f.team == caster.team or SpellHits.teammate(caster.slot, f)):
 			continue
 		var d := f.torso.global_position.distance_to(blade_at)
 		if d < near and _clear(blade_at, f.torso.global_position):

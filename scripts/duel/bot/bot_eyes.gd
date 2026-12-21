@@ -7,6 +7,7 @@ extends RefCounted
 var buffer: Array[Dictionary] = []
 var reaction_s: float
 var enemy_input: CasterInput
+var _margin := float(Tuning.value("bot.tactics").danger_m)
 var blank := Color.hex((Tuning.i("trace.color_hex") << 8) | 0xff)
 var _ink := {}
 
@@ -79,19 +80,49 @@ func visible(cam: MagisterCam, p: Vector3) -> bool:
 	return cam.get_world_3d().direct_space_state.intersect_ray(ray).is_empty()
 
 
+## Exclude public eliminations, then keep only what this camera can see.
+## Prefer a clear shot over a shorter one through a teammate. A small
+## bias to the current target keeps crossing foes from swapping each tick.
+func _opponent(c: Courtyard, ci: CasterInput, state: Dictionary) -> Wizard:
+	var own := ci.wizard
+	var ally: Wizard = c.wizards[own.slot ^ 1]
+	state.ally = Vector3.INF
+	if not c.rules.out.has(ally.get_instance_id()) and is_instance_valid(ally.f.torso) and visible(ci.cam, ally.f.torso.global_position):
+		state.ally = ally.f.torso.global_position
+	var nearest := INF
+	var selected: Wizard
+	var origin := own.f.torso.global_position
+	for w: Wizard in c.wizards:
+		if (w.slot >> 1) == (own.slot >> 1) or c.rules.out.has(w.get_instance_id()):
+			continue
+		if not w.f.alive or not is_instance_valid(w.f.torso):
+			continue
+		var here := w.f.torso.global_position
+		if not visible(ci.cam, here) or BotAim.ally_in_lane(origin, here, state.ally, _margin):
+			continue
+		var distance := here.distance_to(origin)
+		if is_instance_valid(enemy_input) and enemy_input.wizard == w:
+			distance -= _margin
+		if distance < nearest:
+			nearest = distance
+			selected = w
+	return selected
+
+
 func see(c: Courtyard, ci: CasterInput, now: float) -> Dictionary:
 	var w := ci.wizard
-	var other: Wizard = c.wizards[1 - w.slot]
 	var state := {"t": now, "foe": {}, "incoming": []}
-	if not is_instance_valid(enemy_input):
+	var other: Wizard = _opponent(c, ci, state) if c.rules.teams else c.wizards[1 - w.slot]
+	if other != null and (not is_instance_valid(enemy_input) or enemy_input.wizard != other):
+		enemy_input = null
 		for child in c.get_children():
 			if child is CasterInput and child.wizard == other:
 				enemy_input = child
 				break
-	var f := other.f
-	if is_instance_valid(f.torso) and visible(ci.cam, f.torso.global_position):
+	var f := other.f if other != null else null
+	if f != null and is_instance_valid(f.torso) and (c.rules.teams or visible(ci.cam, f.torso.global_position)):
 		var arm: VoxelPart = f.by_name.get("forearm" + other.wand_side())
-		var human := {"pos": f.torso.global_position, "vel": f.torso.linear_velocity,
+		var human := {"slot": other.slot, "pos": f.torso.global_position, "vel": f.torso.linear_velocity,
 			"facing": other.face_yaw, "airborne": other.airborne(), "down": f.state != "stand",
 			"hands": [CastBody.hand_there(other, "L"), CastBody.hand_there(other, "R")],
 			"arm": f.torso.global_position, "head": f.torso.global_position,
@@ -121,5 +152,5 @@ func see(c: Courtyard, ci: CasterInput, now: float) -> Dictionary:
 			if p.caster == w.f or not p.in_flight() or not visible(ci.cam, p.pos):
 				continue
 			state.incoming.append({"pos": p.pos, "vel": p.vel, "school": p.school, "form": p.form, "pair": _trail_pair(p),
-				"caster_slot": other.slot if p.caster == f else -1, "born_t": now - p.age, "radius": p.radius})
+				"caster_slot": other.slot if other != null and p.caster == f else -1, "born_t": now - p.age, "radius": p.radius})
 	return observe(now, state)

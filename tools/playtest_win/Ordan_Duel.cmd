@@ -26,7 +26,8 @@ echo    A    Academy - title, wizard maker and library
 echo    L    First lesson
 echo    Y    Spell lab - change target and compare combinations
 echo    G    Open your spellbook
-echo    F    Friends - host a 2, 3 or 4 player party on this LAN
+echo    2    Train 2v2 offline with a teammate against two bots
+echo    F    Friends - host 2v2 or a 2, 3 or 4 player party on this LAN
 echo    K    Try party spells and gravity against the Student bot
 echo    H    Host one duel on your local network
 echo    J    Join another computer on your local network
@@ -36,12 +37,13 @@ echo    V    Host a LAN duel with school bans - guest chooses J
 echo    P    Practice spells at the wooden target
 echo    T    Host a test duel with 120 ms added round-trip delay
 echo    S    Run the dedicated duel server on this trusted LAN
-echo    M    Join a 3 or 4 player room, or enter the duel hall
+echo    M    Join 2v2, a 3 or 4 player party, or the duel hall
 echo    C    Academy with a duel server address
 echo    Q    Quit
 echo.
-choice /C HJBPTALYGDVSMCFKQ /N /M "Choose a mode   "
-if errorlevel 17 exit /b 0
+choice /C HJBPTALYGDVSMCFK2Q /N /M "Choose a mode   "
+if errorlevel 18 exit /b 0
+if errorlevel 17 goto TeamTraining
 if errorlevel 16 goto PartyBot
 if errorlevel 15 goto Friends
 if errorlevel 14 goto Connected
@@ -61,8 +63,12 @@ if errorlevel 1 goto Host
 exit /b 1
 :Friends
 echo.
-echo   Invite your friends on this LAN. Choose the number INCLUDING yourself.
-choice /C 234 /N /M "Players [2, 3 or 4]   "
+set "ORDAN_TEAMS=0"
+echo   T    Teams - 2 vs 2
+echo   2    Duel with gravity events
+echo   3/4  Last wizard standing - number of players INCLUDING yourself
+choice /C 234T /N /M "Choose a friends room [T, 2, 3 or 4]   "
+if errorlevel 4 goto Teams
 if errorlevel 3 goto Four
 if errorlevel 2 goto Three
 echo Your guest should choose J and enter your LAN address.
@@ -71,6 +77,10 @@ goto Arena
 :Three
 set "ORDAN_SEATS=3"
 goto Room
+:Teams
+set "ORDAN_TEAMS=1"
+echo   First two to join play together as A and B against C and D.
+echo   Ask your partner to join first. Check the pairings in the lobby.
 :Four
 set "ORDAN_SEATS=4"
 :Room
@@ -85,9 +95,19 @@ echo Your friends should choose M and enter your LAN address.
 echo This window runs the room. Keep it open until everyone is done.
 echo Use a trusted LAN only. Do not forward the port to the Internet.
 set "ORDAN_DUEL_ADDRESS=127.0.0.1"
-powershell.exe -NoProfile -Command "$env:ORDAN_DUEL_LAUNCHER_PID=[string]$PID; $proc=Start-Process -WindowStyle Hidden -FilePath $env:ENGINE -WorkingDirectory $env:GAME -ArgumentList '--headless','--path','.','--','--duel-server','27643','--duel-lan','--duel-friends',$env:ORDAN_SEATS,'--duel-map',$env:ORDAN_GROUP_MAP -PassThru; Write-Host 'Opening a private room on UDP 27643...'; if($proc.WaitForExit(8000)){Write-Host 'Could not open the room. Check whether a duel server is already running.';exit 1}; Start-Process -FilePath $env:ENGINE -WorkingDirectory $env:GAME -ArgumentList '--path','.','--','--duel-queue'; Read-Host 'Press Enter to close the room for everyone' | Out-Null"
+powershell.exe -NoProfile -Command "$env:ORDAN_DUEL_LAUNCHER_PID=[string]$PID; $serverArgs=@('--headless','--path','.','--','--duel-server','27643','--duel-lan','--duel-friends',$env:ORDAN_SEATS,'--duel-map',$env:ORDAN_GROUP_MAP); if($env:ORDAN_TEAMS -eq '1'){$serverArgs+='--duel-teams'}; $proc=Start-Process -WindowStyle Hidden -FilePath $env:ENGINE -WorkingDirectory $env:GAME -ArgumentList $serverArgs -PassThru; Write-Host 'Opening a private room on UDP 27643...'; if($proc.WaitForExit(8000)){Write-Host 'Could not open the room. Check whether a duel server is already running.';exit 1}; Start-Process -FilePath $env:ENGINE -WorkingDirectory $env:GAME -ArgumentList '--path','.','--','--duel-queue'; Read-Host 'Press Enter to close the room for everyone' | Out-Null"
 if errorlevel 1 pause
 exit /b
+:TeamTraining
+echo    You are A. Protect B. Defeat C and D.
+echo    1  Frozen Lake    2  Great Library
+choice /C 12 /N /M "Choose a team arena   "
+if errorlevel 2 (
+  set "MODE=--duel-bot 2 %RANDOM% --duel-teams --duel-map library"
+) else (
+  set "MODE=--duel-bot 2 %RANDOM% --duel-teams --duel-map lake"
+)
+goto Play
 :PartyBot
 set "MODE=--duel-bot 2 %RANDOM% --duel-party"
 goto Arena

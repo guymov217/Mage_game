@@ -265,5 +265,12 @@
  "Both symbols must be in one stroke. Wait for the flash between them.": "Начертите оба символа одним росчерком. Между ними дождитесь вспышки.",
  "Any ending works. For a Bolt, follow the arrow.": "Подойдёт любое завершение. Для копья ведите по стрелке.",
  "Getting up…": "Подъём…",
- "Recovering…": "Восстановление…"
+ "Recovering…": "Восстановление…",
+ "Team battle": "Командный бой",
+ "Your team": "Ваша команда",
+ "Opponents": "Соперники",
+ "Time. %s lost fewer voxels.": "Время вышло. У %s меньше потерь вокселей.",
+ "Friendly fire deals %d%% damage.": "Урон по союзнику составляет %d%%.",
+ "Cast one glyph each at the same spot within %s s. The second spell combines both.": "За %s с направьте с напарником в одну точку по одному глифу. Второе заклинание объединит оба.",
+ "Shared spell": "Совместное заклинание"
 }

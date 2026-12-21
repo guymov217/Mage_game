@@ -119,7 +119,7 @@ func prepare(h: HitEvent, f: Fighter, part: VoxelPart, at: Vector3, direction: V
 		h.can_sever = false
 	if kind in ["steam_lane", "steam_cloud", "thaw_splash"] and h.kind == "burn":
 		h.kind = "blunt"
-	if source != null and is_instance_valid(source) and f != source and source.team == f.team:
+	if is_instance_valid(source) and f != source and (source.team == f.team or SpellHits.teammate(source.slot, f)):
 		h.can_sever = false
 	if h.spell_name != "rune":
 		KnockbackModel.set_push(h, KnockbackModel.school_k(spec.subject) * float(rule.push_k))
@@ -432,7 +432,7 @@ func _secondary(f: Fighter, at: Vector3, way: Vector3, J: float, ward_origin := 
 	h.normal = -way
 	h.velocity = way.normalized() * float(cfg.shard_speed_mps)
 	h.mass_kg = J / float(cfg.shard_speed_mps)
-	if is_instance_valid(source) and source.team == f.team and f != source:
+	if not f.has_meta(&"duel_side") and is_instance_valid(source) and source.team == f.team and f != source:
 		J *= float(cfg.ally_k)
 	touched[id] = true
 	_control(f, p, h.point, way)
@@ -585,8 +585,9 @@ func _field(v: Dictionary) -> void:
 		if blocked.has(f.get_instance_id()) or not touched.has(f.get_instance_id()):
 			continue
 		if kind in ["magma_pool","magma_roll","inferno"]:
+			var heat_k := SpellHits.damage_scale(source.slot, f) if is_instance_valid(source) else 1.0
 			for sh: VoxelPart in RuneTrap.shins_of(f):
-				ClothLayer.ignite(f, sh, sh.global_position, share)
+				ClothLayer.ignite(f, sh, sh.global_position, share * heat_k)
 		elif kind in ["torrent","move_pool","wet_line","mud_pool"]:
 			if is_instance_valid(Matter.current):
 				for sh: VoxelPart in RuneTrap.shins_of(f):
@@ -691,6 +692,7 @@ func _physics_process(dt: float) -> void:
 					if not is_instance_valid(q) or q.severed or q.global_position.distance_to(v.at) > radius:
 						continue
 					var cut := HitEvent.new()
+					cut.caster_id = source.slot if is_instance_valid(source) else -1
 					cut.school = "blades"
 					cut.kind = "cut"
 					cut.point = v.at

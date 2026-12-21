@@ -265,5 +265,12 @@
  "Both symbols must be in one stroke. Wait for the flash between them.": "วาดทั้งสองสัญลักษณ์ในเส้นเดียว รอให้แสงวาบก่อนวาดสัญลักษณ์ที่สอง",
  "Any ending works. For a Bolt, follow the arrow.": "จบเส้นแบบไหนก็ได้ หากต้องการศรเวท ให้ลากตามลูกศร",
  "Getting up…": "กำลังลุกขึ้น…",
- "Recovering…": "กำลังฟื้นตัว…"
+ "Recovering…": "กำลังฟื้นตัว…",
+ "Team battle": "การต่อสู้แบบทีม",
+ "Your team": "ทีมของคุณ",
+ "Opponents": "คู่ต่อสู้",
+ "Time. %s lost fewer voxels.": "หมดเวลา %s เสียวอกเซลน้อยกว่า",
+ "Friendly fire deals %d%% damage.": "การโจมตีเพื่อนร่วมทีมสร้างความเสียหาย %d%%",
+ "Cast one glyph each at the same spot within %s s. The second spell combines both.": "เล็งเวทสำนักเดี่ยวคนละบทไปที่จุดเดียวกันภายใน %s วินาที เวทบทที่สองจะรวมทั้งสองบทเข้าด้วยกัน",
+ "Shared spell": "เวทประสาน"
 }

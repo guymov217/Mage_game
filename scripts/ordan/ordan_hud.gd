@@ -30,6 +30,8 @@ extends CanvasLayer
 ## It reads only: the Caster (pool, preview), DuelWard.state(), DuelDodge.state(), DuelMatch (phase, clock, score), the
 ## player's Fighter.hit_taken and the round's verdict. It writes nothing.
 
+const Teams := preload("res://scripts/duel/team_insignia.gd")
+
 var pool: ManaPool
 var bars: Control
 var shown := {"mana": 0.0, "focus": 0.0}      # the value drawn (eased a little)
@@ -248,7 +250,9 @@ func _on_phase(p: String, round_i: int) -> void:
 			_start_t = t
 			_end_t = -1e9
 			var title := Loc.t("Round %d") % round_i
-			if roster != null:
+			if duel.opts.get("teams", false):
+				title += "    /    " + Teams.title() + "    /    " + Loc.t("You") + "  " + "ABCD"[slot]
+			elif roster != null:
 				title += "    /    " + Loc.t("Last wizard standing")
 			else:
 				foe_label.text = Loc.t(duel.foe_name())
@@ -271,7 +275,9 @@ func _on_round_ended(info: Dictionary) -> void:
 	if roster != null:
 		var winner := int(info.get("winner_slot", -1))
 		var verdict := Loc.t("Round drawn")
-		if winner >= 0:
+		if duel.opts.get("teams", false) and info.get("cause") == "time" and winner >= 0:
+			verdict = Loc.t("Time. %s lost fewer voxels.") % Teams.pair(winner)
+		elif winner >= 0:
 			verdict = (Loc.t("Round %d") % duel.round_i) + "    /    " + _group_winner(winner)
 		_show_caption(verdict, "verdict", Tuning.f("hud.verdict_s"))
 		return
@@ -309,6 +315,9 @@ static func word_of(winner: int, slot_: int) -> String:
 
 
 func _group_winner(winner: int) -> String:
+	if duel.opts.get("teams", false):
+		var side := Loc.t("Your team") if duel.same_team(winner, slot) else Loc.t("Opponents")
+		return Loc.t("Winner") + "    " + Teams.pair(winner) + "    ·    " + side
 	var title := Loc.t("Winner") + "    " + "ABCD".substr(winner, 1)
 	if winner == slot:
 		title += "    ·    " + Loc.t("You")
@@ -316,7 +325,8 @@ func _group_winner(winner: int) -> String:
 
 
 func _on_match_ended(winner: int, score: Array) -> void:
-	word.text = Loc.t(word_of(winner, slot))
+	var won_together := winner >= 0 and score.size() > 2 and duel.same_team(winner, slot)
+	word.text = Loc.t("Victory") if won_together else Loc.t(word_of(winner, slot))
 	word_until = t + Tuning.f("duel.match_end_s")
 	if score.size() > 2:
 		if winner >= 0:

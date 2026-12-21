@@ -21,6 +21,7 @@ var arena := "courtyard"
 var players := 2  # 3–4 opens an isolated friends room, without a league ledger.
 var friends_arena := "lake"
 var party := false
+var teams := false # Fixed by the private host. Never selected by a client.
 var _next := [0, 0, 2]
 var _looks := []
 var _gone := {}
@@ -56,6 +57,9 @@ func open_server(options: Dictionary) -> bool:
 	_probe = options.get("probe", false)
 	_launcher_pid = OS.get_environment("ORDAN_DUEL_LAUNCHER_PID").to_int()
 	players = int(options.get("players", 2))
+	if not options.get("teams", false) is bool or (options.get("teams", false) and players != 4):
+		return false
+	teams = options.get("teams", false)
 	if players > 2:
 		if options.get("friends_arena", "lake") not in Arenas.GROUP:
 			return false
@@ -81,7 +85,7 @@ func open_server(options: Dictionary) -> bool:
 
 func _joined(peer: int, _info: Dictionary) -> void:
 	_pending[peer] = Time.get_ticks_msec() + WAIT
-	net.send_to(peer, "duel_out", {"op": "hall", "v": PROTOCOL, "players": players, "server_id": store.server_id if players == 2 else ""})
+	net.send_to(peer, "duel_out", {"op": "hall", "v": PROTOCOL, "players": players, "teams": teams, "server_id": store.server_id if players == 2 else ""})
 
 
 func _identify(peer: int, d: Dictionary) -> void:
@@ -89,6 +93,11 @@ func _identify(peer: int, d: Dictionary) -> void:
 		return
 	_pending.erase(peer)
 	if players > 2:
+		# An older client may still play free-for-all, but cannot build
+		# the team spawns or display the shared score.
+		if not is_same(d.get("teams", false), teams):
+			net.send_to(peer, "duel_out", {"op": "error", "reason": "Server unavailable"})
+			return
 		if state not in ["idle", "closing"] or profiles.size() >= players:
 			net.send_to(peer, "duel_out", {"op": "error", "reason": "Server busy"})
 			return
@@ -130,8 +139,10 @@ func _invite(peer: int) -> void:
 
 func _positions() -> void:
 	if players > 2:
+		var seat := 0
 		for peer: int in line.entries:
-			net.send_to(peer, "duel_out", {"op": "friends", "arena": friends_arena, "joined": line.entries.size()})
+			net.send_to(peer, "duel_out", {"op": "friends", "arena": friends_arena, "joined": line.entries.size(), "teams": teams, "seat": seat})
+			seat += 1
 		return
 	for peer: int in line.entries:
 		net.send_to(peer, "duel_out", {"op": "queued", "party": line.entries[peer].party, "ranked": line.entries[peer].ranked,
@@ -145,7 +156,7 @@ func _left(peer: int) -> void:
 	if line.entries.erase(peer):
 		_positions()
 	var seat := seats.find(peer)
-	if seat >= 0:
+	if seat >= 0 and not _gone.has(seat):
 		_depart(seat)
 
 
@@ -154,7 +165,13 @@ func _depart(seat: int) -> void:
 		_finish(m.winner)
 	elif players > 2:
 		_gone[seat] = true
-		if not _started or players - _gone.size() < 2:
+		if not _started:
+			_finish(-2)
+		elif teams and _gone.has(seat ^ 1):
+			# Both members have left. Award the match to the other
+			# pair, retaining the score of rounds actually played.
+			_finish(2 if seat < 2 else 0, seat)
+		elif players - _gone.size() < 2:
 			_finish(-2)
 		elif not m._building:
 			m.court.rules._out(m.wizard(seat), "left")
@@ -260,6 +277,21 @@ func _check_ready() -> void:
 		_send_frames(true)
 
 
+## A stalled teammate cannot cancel a match already in progress. Treat
+## missing acknowledgements like departures and keep the same seats.
+func _expire_team_build() -> void:
+	var stalled := []
+	for s in players:
+		if not _ready_seats.has(s):
+			stalled.append(seats[s])
+	if stalled.size() + _gone.size() == players:
+		_finish(-2)
+		return
+	for peer: int in stalled:
+		net.send_to(peer, "duel_out", {"op": "error", "reason": "Connection lost"})
+		_left(peer)
+
+
 func _send(slot: int, data: Dictionary, reliable := true) -> void:
 	if not _gone.has(slot) and profiles.has(seats[slot]):
 		data.session = _session
@@ -309,11 +341,11 @@ func _pair() -> void:
 	_deadline = Time.get_ticks_msec() + (Pair.DraftRoom.REVEAL_MS if party else WAIT)
 	_positions()
 	for s in players:
-		_send(s, {"op": "draft", "party": party, "arena": arena, "seat": s, "ranked": ranked})
+		_send(s, {"op": "draft", "party": party, "teams": teams, "arena": arena, "seat": s, "ranked": ranked})
 
 
 func _start() -> void:
-	var opts := {"party": party, "players": players, "arena": arena, "dedicated": true, "mode": "net", "foe": "dummy", "seed": randi(),
+	var opts := {"party": party, "teams": teams, "players": players, "arena": arena, "dedicated": true, "mode": "net", "foe": "dummy", "seed": randi(),
 		"ranked": ranked, "room_looks": _looks, "bans": _rules.reveal()}
 	if _probe:
 		opts.merge({"probe": true, "clear_lane": true, "round_s": 18.0, "final_test_at_s": 14.0, "between_s": 0.5})
@@ -360,7 +392,7 @@ func _phase(phase: String, round_i: int) -> void:
 		m.casters[s].cast.connect(_notice.bind(false, s, round_i))
 		m.casters[s].refused.connect(_notice.bind(true, s, round_i))
 		DuelWard.of(m.wizard(s)).set_host_rtt_ms(_rtt[s])
-	_both({"op": "build", "party": party, "arena": arena, "thawed": [], "round": round_i, "seed": m.opts.seed, "bans": _rules.reveal(),
+	_both({"op": "build", "party": party, "teams": teams, "arena": arena, "thawed": [], "round": round_i, "seed": m.opts.seed, "bans": _rules.reveal(),
 		"names": names, "looks": looks})
 
 
@@ -433,7 +465,7 @@ func _finish(winner: int, leaver := -1) -> void:
 		_next[2 if party else int(ranked)] += 1
 	for s in players:
 		if players > 2:
-			_send(s, {"op": "standings", "winner": winner, "score": score})
+			_send(s, {"op": "standings", "teams": teams, "winner": winner, "score": score, "forfeit": leaver >= 0})
 			continue
 		var profile := _public_profile(ids[s])
 		var reason := ""
@@ -444,7 +476,7 @@ func _finish(winner: int, leaver := -1) -> void:
 		_send(s, {"op": "result", "party": party, "profile": profile, "ranked": ranked,
 			"score": [score[s], score[1 - s]], "won": (int(winner == s) if winner >= 0 else winner) if saved else -2,
 			"delta": profile.rating - before[s].rating, "reason": reason})
-	print("LEAGUE end session=", _session, " arena=", arena, " winner=", winner, " ranked=", ranked, " party=", party, " seats=", players, " saved=", saved and not party)
+	print("LEAGUE end session=", _session, " arena=", arena, " winner=", winner, " ranked=", ranked, " party=", party, " teams=", teams, " seats=", players, " saved=", saved and not party)
 	for peer: int in seats:
 		loading(net, peer, false)
 	seats.clear()
@@ -485,6 +517,8 @@ func _physics_process(dt: float) -> void:
 				# must not let a duelist erase the match by stalling the build.
 				if players == 2 and state == "build" and _started and _ready_seats.size() == 1:
 					_depart(1 - int(_ready_seats.keys()[0]))
+				elif teams and state == "build" and _started:
+					_expire_team_build()
 				else:
 					_finish(-2)
 		"reveal":

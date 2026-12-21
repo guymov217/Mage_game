@@ -113,7 +113,7 @@ func _physics_process(_dt: float) -> void:
 		h.point = at
 		h.part = String(f.torso.part_name)
 		var J := fx.J
-		if is_instance_valid(caster) and f.team == caster.team:
+		if not f.has_meta(&"duel_side") and is_instance_valid(caster) and f.team == caster.team:
 			J *= Tuning.f("rune.ally_k")
 		var mc: Variant = fx.get_meta("mixed_cast") if fx.has_meta("mixed_cast") else null
 		if is_instance_valid(mc):
