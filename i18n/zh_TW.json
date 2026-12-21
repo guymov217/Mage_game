@@ -143,12 +143,10 @@
  "Aim now. Click the %s mouse button to fire.": "現在瞄準，按一下滑鼠%s鍵發射。",
  "Hold the %s mouse button to draw. Release, then aim a Bolt and click again.": "按住滑鼠%s鍵繪製。放開後瞄準，再按一下發射魔箭。",
  "Hold the %s mouse button. Draw an M from the lower left and release for a close Burst.": "按住滑鼠%s鍵，從左下角開始畫 M，放開施放近距離衝擊。",
- "Draw a wave. Flick diagonally toward the centre and release to charge a Bolt.": "畫一道波浪，朝中心斜向快速一劃，放開為魔箭蓄力。",
  "Draw a square. Finish with a long horizontal line. Release, aim and click to place the Wall.": "畫一個正方形，最後橫著拉一條長線。放開後瞄準，點擊立起法牆。",
  "Trace a spiral. Release at the end for an Air Burst.": "描出螺旋線，畫完放開施放狂風衝擊。",
  "Hold the %s mouse button to raise your Ward.": "按住滑鼠%s鍵舉起護盾。",
  "Lower the Ward. Hold a movement key and press Shift to dash.": "放下護盾。按住移動鍵，再按 Shift 衝刺。",
- "Keep holding. Pause over %.1f s after the first glyph, draw the second, flick diagonally and release.": "按住不放。畫完第一個符文後停頓超過 %.1f 秒，畫第二個符文，斜向快速一劃後放開。",
  "Compare both orders with C. Open your book with B or press Enter for a duel.": "按 C 比較兩種順序。按 B 開啟法術書，或按 Enter 開始決鬥。",
  "Cast two different glyphs to compare their order.": "組合兩個不同的符文施法，比較先後順序。",
  "Courtyard": "庭院",
@@ -259,5 +257,13 @@
  "%d seconds per round": "每局 %d 秒",
  "Watching %s": "觀戰 %s",
  "Hide behind the shelves. Press Shift to dodge across an aisle.": "躲在書架後。橫越走道時按 Shift 閃避。",
- "Take cover behind pillars. Press Shift while moving to dodge.": "利用石柱掩護。移動時按 Shift 閃避。"
+ "Take cover behind pillars. Press Shift while moving to dodge.": "利用石柱掩護。移動時按 Shift 閃避。",
+ "Hold the %s mouse button. Draw %s. Stop until the ring fills.": "按住滑鼠%s鍵，畫出%s。停住不動，直到圓環填滿。",
+ "Keep holding. Draw %s from the same point, then release.": "繼續按住，從同一點畫出%s，然後放開。",
+ "Draw a wave. Make a quick straight line up and left, then release.": "畫一道波浪，往左上方快速畫一條直線，然後放開。",
+ "Try a slant. Move left as far as you move up.": "試著斜著畫。往左和往上移動相同的距離。",
+ "Both symbols must be in one stroke. Wait for the flash between them.": "一筆畫完兩個符號。畫完第一個後，等閃光出現再畫第二個。",
+ "Any ending works. For a Bolt, follow the arrow.": "任何收筆方式都可以。要施放魔箭，請順著箭頭畫。",
+ "Getting up…": "正在起身…",
+ "Recovering…": "正在恢復…"
 }

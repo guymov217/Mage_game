@@ -37,12 +37,14 @@ func _throwaway(p: String) -> void:
 
 ## A throwaway save goes with its run.
 func _exit_tree() -> void:
+	_flush()
 	if _scratch:
 		for q in [path, path + ".bak", path + ".tmp"]:
 			DirAccess.remove_absolute(ProjectSettings.globalize_path(q))
 
 ## Back to a new player's save (the test runner, before each test).
 func reset() -> void:
+	_flush()
 	data = DEFAULTS.duplicate(true)
 	boxed = false
 	box_kind = ""
@@ -50,6 +52,7 @@ func reset() -> void:
 	_box = {}
 
 func load_save() -> void:
+	_flush()
 	if not FileAccess.file_exists(path):
 		_migrate_old_name()
 	# The save, or, when it cannot be read (a write cut off by a crash or the power), the copy
@@ -71,32 +74,79 @@ static func _read(p: String):
 		return null
 	return JSON.parse_string(f.get_as_text())
 
-## Written to a file beside it and moved into place whole, the last good save kept as .bak:
-## a crash or the power going mid-write leaves one of the two readable.
+## One writer, one snapshot. Only the main thread touches the live save.
+## Later spell hits coalesce while the previous snapshot is going to disk.
+var _writer := -1
+var _dirty := false
+
+
+func _flush() -> void:
+	if _writer >= 0:
+		WorkerThreadPool.wait_for_task_completion(_writer)
+		_writer = -1
+	if _dirty:
+		_dirty = false
+		_write(ProjectSettings.globalize_path(path), data)
+
+
 func save() -> void:
-	var tmp := path + ".tmp"
+	_dirty = false  # this full snapshot already includes pending entries
+	_flush()
+	_write(ProjectSettings.globalize_path(path), data)
+
+
+func _queue_save() -> void:
+	if _writer >= 0:
+		_dirty = true
+		return
+	_writer = WorkerThreadPool.add_task(_write.bind(ProjectSettings.globalize_path(path), data.duplicate(true)), false, "Ordan journal")
+	set_process(true)
+
+
+func _process(_delta: float) -> void:
+	if _writer >= 0:
+		if not WorkerThreadPool.is_task_completed(_writer):
+			return
+		WorkerThreadPool.wait_for_task_completion(_writer)
+		_writer = -1
+		if _dirty:
+			_dirty = false
+			_queue_save()
+			return
+	set_process(false)
+
+
+## Keep the previous complete save as a backup.
+static func _write(dest: String, snapshot: Dictionary) -> void:
+	var tmp := dest + ".tmp"
 	var f := FileAccess.open(tmp, FileAccess.WRITE)
 	if f == null:
 		return
-	f.store_string(JSON.stringify(data))
+	f.store_string(JSON.stringify(snapshot))
+	f.flush()
+	var ok := f.get_error() == OK
 	f.close()
-	var abs_path := ProjectSettings.globalize_path(path)
-	if FileAccess.file_exists(path):
-		DirAccess.rename_absolute(abs_path, ProjectSettings.globalize_path(path + ".bak"))
-	DirAccess.rename_absolute(ProjectSettings.globalize_path(tmp), abs_path)
+	if not ok:
+		return
+	if FileAccess.file_exists(dest) and DirAccess.rename_absolute(dest, dest + ".bak") != OK:
+		return
+	DirAccess.rename_absolute(tmp, dest)
 
 func get_value(key: String, default = null):
 	if boxed and BOX_KEYS.has(key):
 		return _box.get(key, default)
 	return data.get(key, default)
 
-func set_value(key: String, value) -> void:
+func set_value(key: String, value, background := false) -> void:
 	if boxed and BOX_KEYS.has(key):
 		_box[key] = value
 		save()
 		return
 	data[key] = value
-	save()
+	if background:
+		_queue_save()
+	else:
+		save()
 
 ## The key gone from the save (read again as its default).
 func erase(key: String) -> void:

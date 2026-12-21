@@ -1,7 +1,7 @@
 extends Node3D
 ## Build step 2's probe (main.gd --probe ordan_magister): the courtyard through the first wizard's magister camera. A
 ## synthetic mouse drives the REAL input path (Input.parse_input_event of mouse buttons, mouse motion and keys, into
-## CasterInput): the player sweeps the crosshair onto the foe, holds the right button (the wand's hand) to lock, draws an
+## CasterInput): the player sweeps the crosshair onto the foe, holds the left button (the wand's hand) to lock, draws an
 ## M and a flick, holds a moment and lets go; the trace fades. Then he strafes right (D) and casts the same again while
 ## walking at 0.7 of his pace. Deterministic: seeded, the caster on the physics clock, the pen a function of time.
 ##   SHOT_DIR=dir   stills: stage2_magister_view (aiming, before the lock), stage2_drawing (the flick just drawn, before the
@@ -30,7 +30,7 @@ var strokes := 0
 ## The timeline (s).
 const AIM_FROM := 0.9           # the crosshair starts off to the left and up, then sweeps onto the foe
 const AIM_TO := 2.1
-const LOCK_1 := 2.4             # the right button down
+const LOCK_1 := 2.4             # the left button down
 const DRAW_1 := 2.5             # the pen starts moving
 const RELEASE_HOLD := 0.15      # held still this long after the flick, then let go
 const WALK_ON := 4.6            # D down (strafe right)
@@ -93,7 +93,7 @@ func _motion(rel_vp: Vector2) -> void:
 
 func _button(down: bool) -> void:
 	var ev := InputEventMouseButton.new()
-	ev.button_index = MOUSE_BUTTON_LEFT if lefty else MOUSE_BUTTON_RIGHT
+	ev.button_index = MOUSE_BUTTON_LEFT
 	ev.pressed = down
 	ev.position = Vector2(get_window().size) * 0.5
 	Input.parse_input_event(ev)

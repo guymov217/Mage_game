@@ -1,8 +1,8 @@
 class_name WandTrace
 extends Node3D
 ## The stroke's trace in the world (docs/DESIGN.md, "היריב עדיין קורא את הקסם"): the glyph glows about a metre in front of
-## the wand (trace.distance_m), on a plane that faces the locked point, laid out so that a wizard standing in front of the
-## caster reads it the right way round, not as in a mirror (the caster, behind it, sees it mirrored). It lives in the world,
+## the wand (trace.distance_m). Screen-right moves the pen to the caster's right.
+## The light is readable from either side of its plane. It lives in the world,
 ## so every camera sees it (the foe's too). It grows while the stroke is drawn, unshaded and additive, white-gold until the
 ## glyph's school is known (set_trace_color), sparks at the pen's end; released, it fades out in trace.fade_s and is gone.
 ## Parts (step 3, the caster's live reading): a comma starts a new part (mark_part) and each part takes its own glyph's
@@ -10,8 +10,8 @@ extends Node3D
 ## ברגע שהפסיק נקלט").
 ##
 ## The plane: n = from the wand's tip toward the locked point; up = the world's up laid on the plane; the stroke's screen x
-## runs along up x n (the right hand of a man looking back at the caster along -n), its screen y (down) along -up. The
-## node's own basis is (up x n, up, n): a point of the glyph is (dx, -dy, 0) * k in it, k = trace.size_m_per_screen_h / the
+## runs along n x up for the caster and up x n for an opponent facing the caster, its screen y (down) along -up. The
+## actor basis remains (up x n, up, n): a point of the glyph is (view_x * dx, -dy, 0) * k in it, k = trace.size_m_per_screen_h / the
 ## screen's height, (dx, dy) the pen's offset from the crosshair (where the stroke starts).
 
 var lock_point := Vector3.ZERO
@@ -19,6 +19,7 @@ var normal := Vector3.FORWARD     # n: toward the locked point
 var up_dir := Vector3.UP
 var crosshair := Vector2(800, 450)
 var m_per_px := 0.0026
+var _unscaled_m_per_px := m_per_px
 var pts := PackedVector2Array()   # the pen's samples kept for the line (screen px)
 var released := false
 var fade := 1.0                   # 1 while drawn and at the release, down to 0 over trace.fade_s, then freed
@@ -39,9 +40,11 @@ var _ink_mat: ShaderMaterial
 var _wizard: Wizard
 var _offset := Vector3.ZERO      # the glyph's centre from his trunk at the lock (it walks with him while drawn)
 var _min_step := 1.5
+var _line_dirty := false
 var centre_px := Vector2.ZERO     # the glyph's middle on the screen so far (px from the crosshair), eased: it is kept centred
 var shrink := -1.0                # >= 0: the released glyph is shrinking into the wand's tip (a charged spell), this far (0..1)
 var _shrink_from := Transform3D()
+var _view_x := -1.0
 
 # UV.x is cumulative path length in metres. Both light passes and the dark
 # deposit share this edge. It stays fixed on the line when the pen moves.
@@ -119,6 +122,7 @@ func begin(w: Wizard, lock: Vector3, stroke: Stroke) -> void:
 	lock_point = lock
 	crosshair = stroke.crosshair
 	m_per_px = Tuning.f("trace.size_m_per_screen_h") / stroke.screen_height()
+	_unscaled_m_per_px = m_per_px
 	_min_step = Tuning.f("trace.min_step_px") * stroke.screen_height() / 900.0
 	var tip := w.tip()
 	var n := lock - tip
@@ -130,6 +134,7 @@ func begin(w: Wizard, lock: Vector3, stroke: Stroke) -> void:
 	var centre := tip + normal * Tuning.f("trace.distance_m") + up_dir * Tuning.f("trace.lift_m")
 	_offset = centre - _trunk()
 	global_transform = Transform3D(Basis(up_dir.cross(normal), up_dir, normal), centre)
+	_face_view()
 	color = Color.hex((Tuning.i("trace.color_hex") << 8) | 0xff)
 	part_colors = [color]
 	part_ends = [Color(0, 0, 0, 0)]
@@ -144,9 +149,21 @@ func _trunk() -> Vector3:
 	return global_position
 
 
-## The glyph's right hand as the foe sees it (the screen's x), its up, and the way it faces (toward the locked point).
+## Only the displayed ink changes sides. The actor's conducting basis, input
+## and network samples stay independent of which camera a spectator chooses.
+func _face_view() -> void:
+	var eye := get_viewport().get_camera_3d()
+	if eye == null:
+		return
+	var side := (eye.global_position - global_position).dot(normal)
+	var x := 1.0 if side > 0.0 else -1.0
+	if x != _view_x:
+		_view_x = x
+		_line_dirty = true
+
+
 func right_dir() -> Vector3:
-	return global_transform.basis.x
+	return global_transform.basis.x * _view_x
 
 
 ## Where the pen's screen point `p` lies on the glyph, in the world.
@@ -156,7 +173,7 @@ func world_of(p: Vector2) -> Vector3:
 
 func local_of(p: Vector2) -> Vector3:
 	var q := p - crosshair - centre_px
-	return Vector3(q.x, -q.y, 0.0) * m_per_px
+	return Vector3(_view_x * q.x, -q.y, 0.0) * m_per_px
 
 
 ## The middle of the glyph's box so far, from the crosshair (px).
@@ -178,7 +195,25 @@ func add_point(p: Vector2) -> void:
 	if pts.size() > 0 and pts[pts.size() - 1].distance_to(p) < _min_step:
 		return
 	pts.append(p)
-	_rebuild()
+	_fit_sample(p)
+	# A polling mouse can deliver dozens of motions in one frame. Keep all
+	# points available to the reader now, but upload only the final ribbons.
+	_line_dirty = true
+
+
+## The pen and the world trace both shrink uniformly for a large drawing.
+## The controller, ribbon widths and sparks use this same world transform.
+func _fit_sample(p: Vector2) -> void:
+	m_per_px = minf(m_per_px, _unscaled_m_per_px * RuneCrosshair.fit_pen(p - crosshair, crosshair))
+
+
+## Replicas get whole, downsampled paths. An earlier extreme may have been
+## skipped in a later packet, so the scale can only shrink until release.
+func replace_samples(samples: PackedVector2Array) -> void:
+	pts = samples
+	for p in samples:
+		_fit_sample(p)
+	_line_dirty = true
 
 
 ## The glyph's colour once its school is known (the recognizer's hook; white-gold until then): the whole trace, every part.
@@ -187,7 +222,7 @@ func set_trace_color(c: Color) -> void:
 	for i in part_colors.size():
 		part_colors[i] = c
 		part_ends[i] = Color(0, 0, 0, 0)
-	_rebuild()
+	_line_dirty = true
 	_apply()
 
 
@@ -214,7 +249,7 @@ func set_part_color(i: int, c: Color) -> void:
 	part_ends[i] = Color(0, 0, 0, 0)
 	if part_colors.size() == 1:
 		color = c
-	_rebuild()
+	_line_dirty = true
 
 
 ## A mixture ("תערובת: יוצא צירוף של שני הסמלים הקרובים"): part `i` runs from colour `a` at its start into `b` at its end,
@@ -226,7 +261,7 @@ func set_part_gradient(i: int, a: Color, b: Color) -> void:
 	part_ends[i] = Color(b.r, b.g, b.b, 1.0)
 	if part_colors.size() == 1:
 		color = a
-	_rebuild()
+	_line_dirty = true
 
 
 ## The colour the line has at its sample `k` (a gradient part's blend included).
@@ -263,7 +298,7 @@ func set_blur(b: float) -> void:
 	if is_equal_approx(b, blur):
 		return
 	blur = b
-	_rebuild()
+	_line_dirty = true
 	_apply()
 
 
@@ -320,6 +355,11 @@ func _shrink_step(dt: float) -> void:
 
 
 func _process(dt: float) -> void:
+	_face_view()
+	# Finish the final batch even when the button came up in the same
+	# frame. A released or shrinking line no longer recentres.
+	if released and _line_dirty:
+		_rebuild()
 	if shrink >= 0.0:
 		_shrink_step(dt)
 		return
@@ -336,6 +376,8 @@ func _process(dt: float) -> void:
 		var cw := box_centre()
 		if centre_px.distance_to(cw) > 0.01:
 			centre_px = centre_px.lerp(cw, clampf(dt * Tuning.f("trace.centre_rate"), 0.0, 1.0))
+			_line_dirty = true
+		if _line_dirty:
 			_rebuild()
 		return
 	fade -= dt / maxf(0.01, Tuning.f("trace.fade_s"))
@@ -489,6 +531,7 @@ static func ribbon(points: Array, half_w: float, colors: PackedColorArray = Pack
 func _rebuild() -> void:
 	if core == null:
 		return
+	_line_dirty = false
 	var local: Array = []
 	var cols := PackedColorArray()
 	for k in pts.size():

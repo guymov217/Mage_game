@@ -77,6 +77,11 @@ func _draw() -> void:
 	_targets(right)
 	_outcome(right + Vector2.DOWN * 105)
 	_footer(area)
+	if lab.lesson and lab.lesson_step in [6, 7] and lab.court.caster.drawing:
+		var pen: Variant = lab.court.magister.overlay.pen
+		if pen is Vector2:
+			var point: Vector2 = pen / k + Vector2(30, -32)
+			_pause_ring(point.clamp(Vector2.ONE * 22.0, area - Vector2.ONE * 22.0), lab.pause_progress(), 14.0)
 
 
 func _lesson(corner: Vector2) -> void:
@@ -84,9 +89,12 @@ func _lesson(corner: Vector2) -> void:
 	var title := Loc.t(NAMES[lab.lesson_step]) if lab.lesson else Loc.t("Spell laboratory")
 	var text: String = lab.instruction()
 	var w := _width - 40.0
-	var glyph_h := 90.0 if not glyphs.is_empty() else 0.0
+	var sequence: bool = lab.lesson and lab.lesson_step in [1, 6, 7]
+	var glyph_h := 124.0 if sequence else (90.0 if not glyphs.is_empty() else 0.0)
 	var h := 96.0 + glyph_h + _size(text, 21, w)
 	var tip: String = lab.notice
+	if tip.is_empty() and glyphs.size() == 2 and not lab.court.caster.charged():
+		tip = Loc.t("Any ending works. For a Bolt, follow the arrow.")
 	if not tip.is_empty():
 		h += 10.0 + _size(tip, 19, w)
 	_panel(Rect2(corner, Vector2(_width, h)))
@@ -96,7 +104,9 @@ func _lesson(corner: Vector2) -> void:
 		heading = Loc.t("First lesson") + "    %02d / %02d" % [mini(lab.lesson_step + 1, lab.LESSON.size()), lab.LESSON.size()]
 	_line(pos, heading.to_upper(), 16, GOLD, true)
 	_line(pos + Vector2.DOWN * 34, title, 30, PAPER, true)
-	if not glyphs.is_empty():
+	if sequence:
+		_sequence(pos, w, glyphs)
+	elif not glyphs.is_empty():
 		var stride := w / float(glyphs.size())
 		for i in glyphs.size():
 			var sym: String = glyphs[i]
@@ -110,6 +120,75 @@ func _lesson(corner: Vector2) -> void:
 	_wrap(body, text, 21, w, MINT if lab.court.caster.charged() else PAPER)
 	if not tip.is_empty():
 		_wrap(body + Vector2.DOWN * (_size(text, 21, w) + 10.0), tip, 19, w, GOLD)
+
+
+## Demonstrate one continuous stroke. The second path starts exactly
+## where the first ends. A live gauge replaces the demo during input.
+func _sequence(pos: Vector2, width: float, symbols: Array) -> void:
+	var pair := symbols.size() == 2
+	var ci: CasterInput = lab.court.caster
+	var pause_s := Tuning.f("casting.comma_pause_s")
+	var period := 1.05
+	var second_at := period + pause_s
+	var tail_at := (second_at if pair else 0.0) + period
+	var beat := fposmod(_time, tail_at + 1.1)
+	var pause := clampf((beat - period) / pause_s, 0.0, 1.0)
+	if ci.drawing and pair:
+		pause = lab.pause_progress()
+		beat = period if pause < 1.0 else second_at + fposmod(ci.stroke_time(), period)
+	if ci.charged():
+		pause = 1.0
+		beat = tail_at + 1.0
+	var span := 73.0
+	var here := pos + Vector2(width * 0.37 - span * (1.0 if pair else 0.5), 120.0 if pair else 100.0)
+	var joint := here
+	for i in symbols.size():
+		var path := GlyphBank.canonical_path(symbols[i])
+		if path.size() < 2:
+			return
+		var col := GlyphBank.color_of(symbols[i]).lerp(PAPER, 0.28)
+		var points := PackedVector2Array()
+		for p in path:
+			points.append(here + (p - path[0]) * span)
+		var t := clampf((beat - (second_at if i else 0.0)) / period, 0.0, 1.0)
+		draw_polyline(points, Color(col, 0.50), 3.0, true)
+		var end := int(t * (points.size() - 1))
+		if end > 0:
+			draw_polyline(points.slice(0, end + 1), col, 4.0, true)
+		if i == 0:
+			draw_circle(points[0], 5.0, GOLD)
+			joint = points[-1]
+		if t > 0.0 and t < 1.0:
+			draw_circle(points[end], 4.0, Color.WHITE)
+		here = points[-1]
+	if pair:
+		_pause_ring(joint, pause, 13.0)
+		_line(pos + Vector2(6, 161), "%.1f s" % pause_s, 17, MINT if pause >= 1.0 else GOLD, true, 66)
+		draw_line(pos + Vector2(57, 155), joint + Vector2(-8, 16), Color(GOLD, 0.65), 1.5, true)
+	# Equal horizontal and vertical components put the stroke between
+	# the Wall and Raise sectors. A vertical arrow would teach Raise.
+	var end := pos + Vector2(width - 20, 121)
+	var tip := end - Vector2(42, 42)
+	var f := clampf((beat - tail_at) / 0.2, 0.0, 1.0)
+	draw_line(pos + Vector2(width - 91, 74), pos + Vector2(width - 91, 159), Color(PAPER, 0.18), 1.0)
+	draw_line(end, tip, Color(MINT, 0.6), 3.0, true)
+	draw_circle(end, 4, GOLD)
+	draw_polyline([tip + Vector2(0, 16), tip, tip + Vector2(16, 0)], MINT, 3, true)
+	if f > 0.0:
+		draw_line(end, end.lerp(tip, f), MINT, 4, true)
+	_line(pos + Vector2(width - 72, 152), Loc.t("Bolt"), 17, MINT, true, 72)
+
+
+func _pause_ring(at: Vector2, progress: float, radius: float) -> void:
+	draw_circle(at, radius + 3.0, Color(DARK, 0.9))
+	draw_arc(at, radius, 0, TAU, 36, Color(GOLD, 0.5), 2.0, true)
+	if progress > 0.0:
+		draw_arc(at, radius, -PI/2, -PI/2 + TAU * progress, 40, MINT, 3.5, true)
+	if progress >= 1.0:
+		draw_polyline([at + Vector2(-6,0), at + Vector2(-2,4), at + Vector2(6,-4)], MINT, 2.5, true)
+	else:
+		for x in [-3, 3]:
+			draw_line(at + Vector2(x, -5), at + Vector2(x, 5), GOLD, 2.5)
 
 
 func _glyph(mid: Vector2, span: float, symbol: String, moving: bool) -> void:

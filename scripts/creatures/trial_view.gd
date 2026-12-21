@@ -208,8 +208,8 @@ func _paint() -> void:
 		_ui.draw_rect(Rect2(right-116*n,26,116*n,107),INK)
 		for i in n:
 			_icon(hints[i], Vector2(right-116*n+116*i+58,63))
-		var left_hand: bool = d.yard.caster.wand_hand() == Stroke.Hand.LEFT
-		_label("%s   %s      ·      %s   %s" % ["LMB" if left_hand else "RMB",word("Draw"),"RMB" if left_hand else "LMB",word("Ward")],Vector2(right-332,162),18,MINT,332)
+		var primary_left: bool = not d.yard.caster.swap_buttons
+		_label("%s   %s      ·      %s   %s" % ["LMB" if primary_left else "RMB",word("Draw"),"RMB" if primary_left else "LMB",word("Ward")],Vector2(right-332,162),18,MINT,332)
 		if d.warded() or d.ward_strength < Tuning.f("defense.ward_durability"):
 			var bar := Rect2(size.x*0.5-75,size.y*0.5+56,150,5)
 			_ui.draw_rect(bar, INK)

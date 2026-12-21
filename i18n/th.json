@@ -143,12 +143,10 @@
  "Aim now. Click the %s mouse button to fire.": "เล็งแล้วคลิก%sเพื่อยิง",
  "Hold the %s mouse button to draw. Release, then aim a Bolt and click again.": "กดเมาส์ปุ่ม%sค้างเพื่อวาด ปล่อยแล้วเล็ง คลิกอีกครั้งเพื่อยิงศรเวท",
  "Hold the %s mouse button. Draw an M from the lower left and release for a close Burst.": "กดเมาส์ปุ่ม%sค้าง วาด M จากมุมซ้ายล่างแล้วปล่อยเพื่อใช้ระเบิดระยะใกล้",
- "Draw a wave. Flick diagonally toward the centre and release to charge a Bolt.": "วาดคลื่น สะบัดเฉียงเข้าหาจุดกึ่งกลางแล้วปล่อยเพื่อชาร์จศรเวท",
  "Draw a square. Finish with a long horizontal line. Release, aim and click to place the Wall.": "วาดสี่เหลี่ยมจัตุรัส จบด้วยเส้นแนวนอนยาว ปล่อย เล็ง แล้วคลิกเพื่อตั้งกำแพง",
  "Trace a spiral. Release at the end for an Air Burst.": "ลากตามเส้นก้นหอยแล้วปล่อยที่ปลายเส้นเพื่อใช้ระเบิดวายุ",
  "Hold the %s mouse button to raise your Ward.": "กดเมาส์ปุ่ม%sค้างเพื่อยกโล่เวท",
  "Lower the Ward. Hold a movement key and press Shift to dash.": "ลดโล่เวท กดปุ่มเคลื่อนที่ค้างแล้วกด Shift เพื่อพุ่งตัว",
- "Keep holding. Pause over %.1f s after the first glyph, draw the second, flick diagonally and release.": "กดค้างไว้ หลังวาดตัวแรกให้หยุดนานกว่า %.1f วินาที วาดตัวที่สอง สะบัดเฉียงแล้วปล่อย",
  "Compare both orders with C. Open your book with B or press Enter for a duel.": "กด C เพื่อเทียบทั้งสองลำดับ กด B เพื่อเปิดตำรา หรือกด Enter เพื่อดวล",
  "Cast two different glyphs to compare their order.": "ร่ายด้วยอักษรเวทสองตัวที่ต่างกันเพื่อเทียบลำดับ",
  "Courtyard": "ลานหน้า",
@@ -259,5 +257,13 @@
  "%d seconds per round": "ยกละ %d วินาที",
  "Watching %s": "กำลังชม %s",
  "Hide behind the shelves. Press Shift to dodge across an aisle.": "ซ่อนตัวหลังชั้นหนังสือ กด Shift เพื่อพุ่งหลบข้ามทางเดิน",
- "Take cover behind pillars. Press Shift while moving to dodge.": "หลบหลังเสา กด Shift ขณะเคลื่อนที่เพื่อพุ่งหลบ"
+ "Take cover behind pillars. Press Shift while moving to dodge.": "หลบหลังเสา กด Shift ขณะเคลื่อนที่เพื่อพุ่งหลบ",
+ "Hold the %s mouse button. Draw %s. Stop until the ring fills.": "กดเมาส์ปุ่ม%sค้างไว้ วาด %s แล้วหยุดนิ่งจนกว่าวงแหวนจะเต็ม",
+ "Keep holding. Draw %s from the same point, then release.": "กดค้างไว้ วาด %s จากจุดเดิมแล้วปล่อย",
+ "Draw a wave. Make a quick straight line up and left, then release.": "วาดคลื่น ลากเส้นตรงเฉียงขึ้นทางซ้ายอย่างรวดเร็ว แล้วปล่อย",
+ "Try a slant. Move left as far as you move up.": "ลองลากเฉียงไปทางซ้ายและขึ้นด้านบนเป็นระยะเท่ากัน",
+ "Both symbols must be in one stroke. Wait for the flash between them.": "วาดทั้งสองสัญลักษณ์ในเส้นเดียว รอให้แสงวาบก่อนวาดสัญลักษณ์ที่สอง",
+ "Any ending works. For a Bolt, follow the arrow.": "จบเส้นแบบไหนก็ได้ หากต้องการศรเวท ให้ลากตามลูกศร",
+ "Getting up…": "กำลังลุกขึ้น…",
+ "Recovering…": "กำลังฟื้นตัว…"
 }

@@ -143,12 +143,10 @@
  "Aim now. Click the %s mouse button to fire.": "이제 조준하고 마우스 %s 버튼을 눌러 발사하세요.",
  "Hold the %s mouse button to draw. Release, then aim a Bolt and click again.": "마우스 %s 버튼을 누른 채 그리세요. 놓고 조준한 뒤 다시 클릭하면 마력탄을 쏩니다.",
  "Hold the %s mouse button. Draw an M from the lower left and release for a close Burst.": "마우스 %s 버튼을 누른 채 왼쪽 아래에서 M을 그리고 놓으면 근거리에서 분출합니다.",
- "Draw a wave. Flick diagonally toward the centre and release to charge a Bolt.": "물결을 그리고 중앙을 향해 대각선으로 빠르게 그은 뒤 놓으면 마력탄이 충전됩니다.",
  "Draw a square. Finish with a long horizontal line. Release, aim and click to place the Wall.": "정사각형을 그리고 긴 가로선으로 마무리하세요. 놓고 조준한 뒤 클릭하면 장벽이 세워집니다.",
  "Trace a spiral. Release at the end for an Air Burst.": "나선을 따라 그린 뒤 끝에서 놓으면 바람이 분출합니다.",
  "Hold the %s mouse button to raise your Ward.": "마우스 %s 버튼을 길게 눌러 보호막을 펼치세요.",
  "Lower the Ward. Hold a movement key and press Shift to dash.": "보호막을 내리세요. 이동 키를 누른 채 Shift 키를 누르면 돌진합니다.",
- "Keep holding. Pause over %.1f s after the first glyph, draw the second, flick diagonally and release.": "계속 누른 채 첫 문양 뒤에 %.1f초 넘게 멈추세요. 다음 문양을 그리고 대각선으로 빠르게 그은 뒤 놓으세요.",
  "Compare both orders with C. Open your book with B or press Enter for a duel.": "C 키로 두 순서를 비교하세요. B 키로 주문서를 열거나 Enter 키로 결투를 시작하세요.",
  "Cast two different glyphs to compare their order.": "서로 다른 두 문양으로 주문을 시전해 순서를 비교해 보세요.",
  "Courtyard": "안뜰",
@@ -259,5 +257,13 @@
  "%d seconds per round": "라운드당 %d초",
  "Watching %s": "%s 관전 중",
  "Hide behind the shelves. Press Shift to dodge across an aisle.": "책장 뒤에 숨으세요. 통로를 건널 때 Shift를 눌러 피하세요.",
- "Take cover behind pillars. Press Shift while moving to dodge.": "기둥 뒤에 숨으세요. 이동 중에 Shift를 눌러 피하세요."
+ "Take cover behind pillars. Press Shift while moving to dodge.": "기둥 뒤에 숨으세요. 이동 중에 Shift를 눌러 피하세요.",
+ "Hold the %s mouse button. Draw %s. Stop until the ring fills.": "마우스 %s 버튼을 누른 채 %s 모양을 그리세요. 고리가 찰 때까지 멈추세요.",
+ "Keep holding. Draw %s from the same point, then release.": "버튼을 누른 채 같은 지점에서 %s 모양을 그린 다음 놓으세요.",
+ "Draw a wave. Make a quick straight line up and left, then release.": "물결을 그리세요. 왼쪽 위로 빠르게 직선을 긋고 버튼을 놓으세요.",
+ "Try a slant. Move left as far as you move up.": "대각선으로 그어 보세요. 위로 움직인 만큼 왼쪽으로 움직이세요.",
+ "Both symbols must be in one stroke. Wait for the flash between them.": "두 기호를 한 획으로 그리세요. 두 기호 사이에 빛이 번쩍일 때까지 기다리세요.",
+ "Any ending works. For a Bolt, follow the arrow.": "어떤 마무리든 괜찮아요. 마력탄을 쏘려면 화살표를 따라 그으세요.",
+ "Getting up…": "일어나는 중…",
+ "Recovering…": "회복 중…"
 }

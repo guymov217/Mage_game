@@ -59,7 +59,7 @@ func _motion(rel_vp: Vector2) -> void:
 
 ## A stroke drawn through the real input with `button` (the wand's hand), each sample in the frame its time falls in.
 ## `upto` < 1: stop drawing at that share of the samples and leave the button down (a cancel follows).
-func _play(st: Stroke, button := MOUSE_BUTTON_RIGHT, upto := 1.0) -> void:
+func _play(st: Stroke, button := MOUSE_BUTTON_LEFT, upto := 1.0) -> void:
 	await _button(button, true)
 	var end_t := maxf(st.released_at, st.times[st.size() - 1])
 	var last_i := int(float(st.size() - 1) * upto)
@@ -90,7 +90,7 @@ func stroke(symbol: String, ending: String, size: float, noise: float, seed_v: i
 func clean(symbol: String, ending := "bolt") -> Stroke:
 	return stroke(symbol, ending, 0.25, 0.4, hash(symbol + ending) & 0xffff)
 
-func _cast(c: Courtyard, st: Stroke, button := MOUSE_BUTTON_RIGHT) -> CastEvent:
+func _cast(c: Courtyard, st: Stroke, button := MOUSE_BUTTON_LEFT) -> CastEvent:
 	var n := c.casting.events.size()
 	await _play(st, button)
 	await _frames(2)
@@ -123,8 +123,8 @@ func test_an_echo_shows_its_glyph_before_it_goes_out() -> void:
 	await _frames(30)
 	var n := cs.events.size()
 	var traces0 := _traces(c).size()
-	await _button(MOUSE_BUTTON_RIGHT, true)
-	await _button(MOUSE_BUTTON_RIGHT, false)
+	await _button(MOUSE_BUTTON_LEFT, true)
+	await _button(MOUSE_BUTTON_LEFT, false)
 	await _frames(2)
 	var echo: CastEvent = cs.last_event if cs.events.size() == n + 1 else null
 	t.check(echo != null and echo.result.echo, "the tap is an Echo, paid and recorded at the tap")
@@ -132,8 +132,8 @@ func test_an_echo_shows_its_glyph_before_it_goes_out() -> void:
 	var shown := _traces(c).filter(func(tr: WandTrace) -> bool: return not tr.released and tr.pts.size() > 10)
 	t.check(_traces(c).size() > traces0 and shown.size() == 1 and _col_near((shown[0] as WandTrace).part_color(0), Caster.school_color("fire")), "the repeated M shows in the world in fire's colour, where the foe reads it")
 	# a second tap while it shows: no Echo twice
-	await _button(MOUSE_BUTTON_RIGHT, true)
-	await _button(MOUSE_BUTTON_RIGHT, false)
+	await _button(MOUSE_BUTTON_LEFT, true)
+	await _button(MOUSE_BUTTON_LEFT, false)
 	var waited := 0
 	while out.size() < 2 and waited < 120:
 		await get_tree().physics_frame
@@ -158,22 +158,22 @@ func test_a_cancel_right_after_the_press_costs_no_mana() -> void:
 	await _frames(60)
 	p.mana = Tuning.f("mana.max")
 	p.focus = Tuning.f("focus.max")
-	await _button(MOUSE_BUTTON_RIGHT, true)
+	await _button(MOUSE_BUTTON_LEFT, true)
 	await _frames(3)
 	var m0 := p.mana
 	var f0 := p.focus
 	await _button(MOUSE_BUTTON_MIDDLE, true)
 	await _button(MOUSE_BUTTON_MIDDLE, false)
-	await _button(MOUSE_BUTTON_RIGHT, false)
+	await _button(MOUSE_BUTTON_LEFT, false)
 	await _frames(2)
 	t.check(cs.last_cancel.get("estimate") == null and _near(m0 - p.mana, 0.0, 1e-3), "nothing drawn: no mana (%.2f)" % (m0 - p.mana))
 	t.check(_near(float(cs.last_cancel.get("focus_cost", 0.0)), Tuning.f("casting.cancel_focus_cost"), 1e-3) and f0 > p.focus, "every cancel costs focus (%.1f)" % float(cs.last_cancel.get("focus_cost", 0.0)))
 	# a real feint still pays 70% of what was drawn
 	p.mana = Tuning.f("mana.max")
-	await _play(clean("wave", "wall"), MOUSE_BUTTON_RIGHT, 0.7)
+	await _play(clean("wave", "wall"), MOUSE_BUTTON_LEFT, 0.7)
 	await _button(MOUSE_BUTTON_MIDDLE, true)
 	await _button(MOUSE_BUTTON_MIDDLE, false)
-	await _button(MOUSE_BUTTON_RIGHT, false)
+	await _button(MOUSE_BUTTON_LEFT, false)
 	await _frames(2)
 	var est: SpellSpec = cs.last_cancel.get("estimate")
 	t.check(est != null and float(cs.last_cancel["mana_lost"]) > 0.0 and _near(float(cs.last_cancel["mana_lost"]), est.mana_cost * (1.0 - Tuning.f("casting.cancel_mana_refund")), 0.05), "a wave drawn and cancelled pays 70%% of its price")
@@ -189,12 +189,12 @@ func test_one_name_over_his_hat_and_none_while_he_draws_again() -> void:
 	await _frames(2)
 	var ls := _labels(c)
 	t.check(ls.size() == 1 and (ls[0] as SpellLabel).text == c.casting.last_event.name_local, "two casts: one name, the last (%d)" % ls.size())
-	await _play(clean("triangle"), MOUSE_BUTTON_RIGHT, 0.5)
+	await _play(clean("triangle"), MOUSE_BUTTON_LEFT, 0.5)
 	await _frames(1)
 	t.check(_labels(c).is_empty(), "a new stroke takes the last name away")
 	await _button(MOUSE_BUTTON_MIDDLE, true)
 	await _button(MOUSE_BUTTON_MIDDLE, false)
-	await _button(MOUSE_BUTTON_RIGHT, false)
+	await _button(MOUSE_BUTTON_LEFT, false)
 	await _frames(2)
 	t.check(_labels(c).is_empty(), "so a cancel shows no spell's name")
 	_done(c)
@@ -227,19 +227,19 @@ func test_a_ringing_head_blurs_the_line() -> void:
 	var c := _court()
 	await _frames(60)
 	var cs := c.casting
-	await _play(clean("M"), MOUSE_BUTTON_RIGHT, 0.6)
+	await _play(clean("M"), MOUSE_BUTTON_LEFT, 0.6)
 	var tr: WandTrace = c.caster.trace
 	t.check(is_instance_valid(tr) and is_zero_approx(tr.blur), "a sound head draws a sharp line")
-	await _button(MOUSE_BUTTON_RIGHT, false)
+	await _button(MOUSE_BUTTON_LEFT, false)
 	await _frames(30)
 	cs.head_hit_until = cs.clock + Tuning.f("injury.head_hit_s")
-	await _play(clean("M"), MOUSE_BUTTON_RIGHT, 0.6)
+	await _play(clean("M"), MOUSE_BUTTON_LEFT, 0.6)
 	tr = c.caster.trace
 	t.check(is_instance_valid(tr) and is_equal_approx(tr.blur, 1.0), "while the head rings the line is blurred")
 	if is_instance_valid(tr) and tr.core != null and tr.core.mesh != null:
 		var ab := tr.core.mesh.get_aabb()
 		t.check(ab.size.length() > 0.0, "and still drawn")
-	await _button(MOUSE_BUTTON_RIGHT, false)
+	await _button(MOUSE_BUTTON_LEFT, false)
 	_done(c)
 
 

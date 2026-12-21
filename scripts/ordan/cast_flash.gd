@@ -33,6 +33,11 @@ var _halo_mat: StandardMaterial3D
 var _ring_mat: StandardMaterial3D
 var _energy := 1.0
 
+# Keep the shader variants resident between flashes. Instance-specific
+# colour and brightness still belong to each orb's material override.
+static var _sphere: SphereMesh
+static var _spark_mesh: QuadMesh
+
 
 ## A flash at `at` in colour `c` for a spell of size class `size`, its sparks thrown along `dir`. `look`: {second: Color,
 ## quality: RecognitionResult.Quality, perfect: bool} (Caster.flash_look).
@@ -75,14 +80,16 @@ func _mat(c: Color, alpha: float) -> StandardMaterial3D:
 
 
 func _orb(nm: String, mat: StandardMaterial3D) -> MeshInstance3D:
-	var sm := SphereMesh.new()
-	sm.radius = 1.0
-	sm.height = 2.0
-	sm.radial_segments = 24
-	sm.rings = 12
+	if _sphere == null:
+		_sphere = SphereMesh.new()
+		_sphere.radius = 1.0
+		_sphere.height = 2.0
+		_sphere.radial_segments = 24
+		_sphere.rings = 12
+		_sphere.material = mat
 	var mi := MeshInstance3D.new()
 	mi.name = nm
-	mi.mesh = sm
+	mi.mesh = _sphere
 	mi.material_override = mat
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(mi)
@@ -102,16 +109,17 @@ func _spray(nm: String, c: Color, dir: Vector3, n: int) -> CPUParticles3D:
 	p.initial_velocity_min = 1.5
 	p.initial_velocity_max = 4.0
 	p.gravity = Vector3(0, -2.0, 0)
-	var qm := QuadMesh.new()
-	qm.size = Vector2(0.03, 0.03)
-	var pm := StandardMaterial3D.new()
-	pm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	pm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	pm.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
-	pm.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
-	pm.vertex_color_use_as_albedo = true
-	qm.material = pm
-	p.mesh = qm
+	if _spark_mesh == null:
+		_spark_mesh = QuadMesh.new()
+		_spark_mesh.size = Vector2(0.03, 0.03)
+		var pm := StandardMaterial3D.new()
+		pm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		pm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		pm.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+		pm.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+		pm.vertex_color_use_as_albedo = true
+		_spark_mesh.material = pm
+	p.mesh = _spark_mesh
 	var grad := Gradient.new()
 	grad.set_color(0, Color(c.lerp(Color.WHITE, 0.5), 1.0))
 	grad.set_color(1, Color(c, 0.0))

@@ -168,7 +168,7 @@ static func record(attempt: Dictionary) -> Dictionary:
 		if not trace.is_empty():
 			row.trace = trace
 	rows.push_front(row)
-	Save.set_value(SAVE_KEY, rows)
+	Save.set_value(SAVE_KEY, rows, true)
 	return row.duplicate(true)
 
 

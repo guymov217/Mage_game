@@ -24,7 +24,7 @@ var ghost: MeshInstance3D
 var ghost_kind := ""                ## what the ghost drew last frame: "" | wall | rune | summon | arc (tests)
 var ghost_info := {}                ## and where: {at, carve_at, falls: [walls' points], goes_out: rune point} (tests)
 var _im: ImmediateMesh
-var _mat: StandardMaterial3D
+static var _mat: StandardMaterial3D
 var _rune_cache := {}               ## {from: Vector3, at: Vector3}: the carve point last worked out (ledge probes are rays)
 
 
@@ -53,6 +53,7 @@ func close(fired := false) -> void:
 	if ov != null:
 		ov.form = ""
 		ov.fuse = -1.0
+		ov.fuse_left_s = -1.0
 		ov.shake = Vector2.ZERO
 	queue_free()
 
@@ -81,13 +82,18 @@ func _update(_dt: float) -> void:
 		return
 	var now := caster.clock
 	var frac := ch.frac_left(now)
+	var left_s := ch.left_s(now)
+	if is_instance_valid(orb):
+		orb.orb_left_s = left_s
+		orb.orb_fraction_left = frac
 	var ov := _overlay()
 	if ov != null:
 		ov.form = RuneCrosshair.reticle_of(ch.form)
 		ov.fuse = frac
+		ov.fuse_left_s = left_s
 		ov.fuse_color = Caster.school_color(ch.school)
 		ov.shake = caster.reticle_shake()
-	if not hummed and ch.left_s(now) <= Tuning.f("hud.fuse_flash_s"):
+	if not hummed and left_s <= Tuning.f("hud.fuse_flash_s"):
 		hummed = true
 		var d := VfxDirector.current
 		if d != null and is_instance_valid(d) and d.cues != null:
@@ -105,14 +111,21 @@ func _ghost_nodes() -> void:
 	ghost.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	ghost.layers = MagisterCam.caster_layer(caster.wizard.slot)
 	ghost.top_level = true
-	_mat = StandardMaterial3D.new()
-	_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
-	_mat.vertex_color_use_as_albedo = true
-	_mat.no_depth_test = false
-	ghost.material_override = _mat
+	ghost.material_override = ghost_material()
 	add_child(ghost)
+
+
+static func ghost_material() -> StandardMaterial3D:
+	# Only the vertices vary between previews. Retain the shared shader
+	# even when nobody is aiming, so release never rebuilds it.
+	if _mat == null:
+		_mat = StandardMaterial3D.new()
+		_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+		_mat.vertex_color_use_as_albedo = true
+		_mat.no_depth_test = false
+	return _mat
 
 
 ## The ghost's ink: cream at hud.ghost_alpha.
@@ -137,6 +150,12 @@ func _draw_ghost() -> void:
 	ghost_info = {}
 	var spec := ch.ev.spec
 	var hit := caster.aim_at()
+	if is_instance_valid(orb):
+		# Seat the orb beyond the tip in the current aiming direction.
+		# The temporary bolt's placeholder target is fixed in world space.
+		var dir := caster.wizard.tip().direction_to(hit.point)
+		if not dir.is_zero_approx():
+			orb.aim = dir
 	var at := floor_under(hit.point as Vector3)
 	var cam := caster.input.cam if caster.input != null else null
 	var fwd := cam.flat_forward() if cam != null and is_instance_valid(cam) else Vector3(sin(caster.wizard.face_yaw), 0.0, cos(caster.wizard.face_yaw))

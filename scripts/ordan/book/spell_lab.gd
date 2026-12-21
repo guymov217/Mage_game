@@ -14,7 +14,7 @@ const SCREEN := Vector3(8.25, 0, 0.0)
 const SYMBOL := {"fire":"M", "water":"wave", "earth":"square", "air":"spiral",
 	"ice":"triangle", "telekinesis":"C", "blades":"barb"}
 const LESSON := [["fire", "", "burst"], ["water", "", "bolt"], ["earth", "", "wall"],
-	["air", "", "burst"], ["ward"], ["dodge"], ["fire", "water", "bolt"], ["water", "fire", "bolt"]]
+	["air", "", "burst"], ["ward"], ["dodge"], ["fire", "water"], ["water", "fire"]]
 var court: Courtyard
 var spells: DuelSpells
 var ward: DuelWard
@@ -181,7 +181,16 @@ func _process(dt: float) -> void:
 
 
 func _fizzled(_stroke: Stroke, _at: Vector3) -> void:
-	_hint(Loc.t("Try a larger, steadier stroke."))
+	_retry()
+
+
+func _retry() -> void:
+	if lesson and lesson_step in [6, 7]:
+		_hint(Loc.t("Both symbols must be in one stroke. Wait for the flash between them."))
+	elif lesson and lesson_step == 1:
+		_hint(Loc.t("Try a slant. Move left as far as you move up."))
+	else:
+		_hint(Loc.t("Try a larger, steadier stroke."))
 
 
 func _raised(_w: Wizard) -> void:
@@ -215,11 +224,18 @@ func _cast(ev: CastEvent, effects: Array) -> void:
 	# Keep only candidates from this release, including a fan of bolts.
 	_recent[k] = {"cost": maxf(0.0, ev.mana_before - ev.mana_after), "tip": ev.tip, "effects": effects}
 	if effects.is_empty() or s.backfire or s.quality != RecognitionResult.Quality.CLEAN:
-		_hint(Loc.t("Try a larger, steadier stroke."))
+		_retry()
 		return
 	_clean[s.subject] = int(_clean.get(s.subject, 0)) + 1
-	if lesson and lesson_step < LESSON.size() and LESSON[lesson_step] == [s.subject, s.payload, s.form]:
+	if not lesson or lesson_step >= LESSON.size() or lesson_step in [4, 5]:
+		return
+	# The last two exercises teach ordering. A clean two-glyph Raise,
+	# Burst or other real cast demonstrates it as well as a Bolt.
+	var actual := [s.subject, s.payload] if lesson_step in [6, 7] else [s.subject, s.payload, s.form]
+	if LESSON[lesson_step] == actual and not ev.result.echo:
 		_advance()
+	else:
+		_retry()
 
 
 static func _key(subject: String, payload: String, form: String) -> String:
@@ -270,6 +286,18 @@ func lesson_glyphs() -> Array:
 	return symbols
 
 
+## Use the same pause as the live recognizer. A partially filled ring
+## resets on motion. A completed ring stays lit through the second glyph.
+func pause_progress() -> float:
+	var ci := court.caster
+	if not ci.drawing or ci.stroke == null or ci.stroke.size() < 2:
+		return 0.0
+	if court.casting.part > 0:
+		return 1.0
+	var still := ci.stroke_time() - ci.stroke.times[-1]
+	return clampf(still / Tuning.f("casting.comma_pause_s"), 0.0, 0.999)
+
+
 func instruction() -> String:
 	var ci := court.caster
 	var right := ci.wand_hand() == ci.hand_of_button(MOUSE_BUTTON_RIGHT)
@@ -282,7 +310,7 @@ func instruction() -> String:
 		0:
 			return Loc.t("Hold the %s mouse button. Draw an M from the lower left and release for a close Burst.") % hand
 		1:
-			return Loc.t("Draw a wave. Flick diagonally toward the centre and release to charge a Bolt.")
+			return Loc.t("Draw a wave. Make a quick straight line up and left, then release.")
 		2:
 			return Loc.t("Draw a square. Finish with a long horizontal line. Release, aim and click to place the Wall.")
 		3:
@@ -292,11 +320,16 @@ func instruction() -> String:
 		5:
 			return Loc.t("Lower the Ward. Hold a movement key and press Shift to dash.")
 		6, 7:
-			return Loc.t("Keep holding. Pause over %.1f s after the first glyph, draw the second, flick diagonally and release.") % Tuning.f("casting.comma_pause_s")
+			var first := "M" if lesson_step == 6 else "~"
+			var second := "~" if lesson_step == 6 else "M"
+			if pause_progress() >= 1.0:
+				return Loc.t("Keep holding. Draw %s from the same point, then release.") % second
+			return Loc.t("Hold the %s mouse button. Draw %s. Stop until the ring fills.") % [hand, first]
 	return Loc.t("Compare both orders with C. Open your book with B or press Enter for a duel.")
 
 
 func _show_guide(_hand: int, _point: Vector3) -> void:
+	notice = ""
 	if _headless or not lesson:
 		return
 	var symbols := lesson_glyphs()

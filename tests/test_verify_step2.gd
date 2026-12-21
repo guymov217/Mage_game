@@ -86,7 +86,7 @@ func _inner(p: VoxelPart) -> Dictionary:
 func test_never_hollow_while_drawing_and_a_cut_on_the_wand_arm_opens_onto_flesh() -> void:
 	var c := _court()
 	await _steps(90)
-	await _button(MOUSE_BUTTON_RIGHT, true)
+	await _button(MOUSE_BUTTON_LEFT, true)
 	for i in 10:
 		await _move(Vector2(6, -8))
 	t.check(c.caster.drawing, "drawing (the wand arm out toward the lock)")
@@ -150,7 +150,7 @@ func test_never_hollow_while_drawing_and_a_cut_on_the_wand_arm_opens_onto_flesh(
 	print("     wand upper arm cut x%d: %d voxels gone; half cells skin %d fat %d flesh %d; opened onto flesh %d bone %d" % [k, dead, codes[1], codes[2], codes[3], flesh, bone])
 	t.check(dead > 0 and flesh + bone > 0, "the cut opens the arm onto inner flesh/bone (%d/%d)" % [flesh, bone])
 	t.check(codes[3] > 0, "flesh half cells under the sleeve (%d)" % codes[3])
-	await _button(MOUSE_BUTTON_RIGHT, false)
+	await _button(MOUSE_BUTTON_LEFT, false)
 	t.check(not c.caster.drawing, "release after the cut still ends the stroke")
 	_done(c)
 
@@ -160,7 +160,7 @@ func test_the_foe_camera_sees_the_trace_but_not_the_casters_rune() -> void:
 	await _steps(60)
 	var foe_cam := MagisterCam.attach(c.wizards[1], false)
 	await _frames(2)
-	await _button(MOUSE_BUTTON_RIGHT, true)
+	await _button(MOUSE_BUTTON_LEFT, true)
 	for i in 8:
 		await _move(Vector2(10, -10))
 	var ci := c.caster
@@ -182,8 +182,8 @@ func test_a_tap_is_a_one_sample_stroke_and_leaves_nothing_behind() -> void:
 	await _steps(60)
 	var got := []
 	c.caster.stroke_released.connect(func(s: Stroke, _at: Vector3) -> void: got.append(s))
-	_button(MOUSE_BUTTON_RIGHT, true, false)
-	_button(MOUSE_BUTTON_RIGHT, false, false)
+	_button(MOUSE_BUTTON_LEFT, true, false)
+	_button(MOUSE_BUTTON_LEFT, false, false)
 	await _frames(1)
 	t.check(got.size() == 1 and not c.caster.drawing and not c.magister.frozen, "a press and release in one frame: one stroke, camera free")
 	if got.size() == 1:
@@ -200,7 +200,7 @@ func test_a_lock_straight_down_keeps_the_glyph_above_the_floor() -> void:
 	await _steps(60)
 	await _move(Vector2(0, 5000))   # the lowest pitch
 	await _frames(3)
-	await _button(MOUSE_BUTTON_RIGHT, true)
+	await _button(MOUSE_BUTTON_LEFT, true)
 	for i in 20:
 		await _move(Vector2(4, -10))
 	var ci := c.caster
@@ -212,7 +212,7 @@ func test_a_lock_straight_down_keeps_the_glyph_above_the_floor() -> void:
 	print("     pitch %.0f deg: lock %s (%.2f m from his feet), trace centre y %.2f, lowest glyph point y %.2f, plane normal %s" % [rad_to_deg(c.magister.pitch), ci.lock_point, Vector2(ci.lock_point.x - a.f.torso.global_position.x, ci.lock_point.z - a.f.torso.global_position.z).length(), tr.global_position.y, lo, tr.normal])
 	t.check(tr.global_position.y > 0.3, "the glyph's centre is above the floor (%.2f)" % tr.global_position.y)
 	t.check(lo > 0.0, "no part of the glyph under the floor (%.2f)" % lo)
-	await _button(MOUSE_BUTTON_RIGHT, false)
+	await _button(MOUSE_BUTTON_LEFT, false)
 	_done(c)
 
 
@@ -222,14 +222,14 @@ func test_a_lock_into_the_sky_goes_on_the_ray_at_range() -> void:
 	await _move(Vector2(0, -5000))   # the highest pitch
 	await _frames(3)
 	var h := c.magister.aim_hit()
-	await _button(MOUSE_BUTTON_RIGHT, true)
+	await _button(MOUSE_BUTTON_LEFT, true)
 	for i in 6:
 		await _move(Vector2(10, 0))
 	var ci := c.caster
 	print("     pitch %.0f deg: lock %s collider %s, trace normal %s" % [rad_to_deg(c.magister.pitch), ci.lock_point, h.collider, ci.trace.normal])
 	t.check(ci.drawing and ci.trace != null, "it locks and draws")
 	t.check(ci.trace.normal.dot((ci.lock_point - ci.trace.global_position).normalized()) > 0.95, "the glyph faces the point")
-	await _button(MOUSE_BUTTON_RIGHT, false)
+	await _button(MOUSE_BUTTON_LEFT, false)
 	_done(c)
 
 
@@ -267,7 +267,7 @@ func test_the_wand_arm_lost_mid_stroke() -> void:
 	var c := _court()
 	await _steps(60)
 	var a: Wizard = c.wizards[0]
-	await _button(MOUSE_BUTTON_RIGHT, true)
+	await _button(MOUSE_BUTTON_LEFT, true)
 	await _move(Vector2(20, -20))
 	var fo: VoxelPart = a.f.arm.R.fore
 	var k := 0
@@ -282,14 +282,14 @@ func test_the_wand_arm_lost_mid_stroke() -> void:
 		await _steps(3)
 		await _move(Vector2(3, 3))
 	print("     forearm severed=%s after %d blasts; still drawing=%s; wand R=%s" % [fo.severed, k, c.caster.drawing, a.f.weapons.get("R")])
-	await _button(MOUSE_BUTTON_RIGHT, false)
+	await _button(MOUSE_BUTTON_LEFT, false)
 	t.check(not c.caster.drawing and not c.magister.frozen, "the release ends the stroke after the arm is gone")
 	await _steps(30)
-	await _button(MOUSE_BUTTON_RIGHT, true)
-	print("     with no wand: right button drawing=%s (wand_hand %d)" % [c.caster.drawing, c.caster.wand_hand()])
+	await _button(MOUSE_BUTTON_LEFT, true)
+	print("     with no wand: left button drawing=%s (wand_hand %d)" % [c.caster.drawing, c.caster.wand_hand()])
 	if c.caster.drawing:
 		print("     a stroke began with no wand in hand: trace from %s" % a.tip())
-	await _button(MOUSE_BUTTON_RIGHT, false)
+	await _button(MOUSE_BUTTON_LEFT, false)
 	t.check(not c.caster.drawing, "and nothing is stuck")
 	_done(c)
 
@@ -324,7 +324,7 @@ func test_a_lock_through_fallen_rubble() -> void:
 func test_play_clock_stamps_of_samples_arriving_in_one_frame() -> void:
 	var c := _court(false)
 	await _steps(60)
-	await _button(MOUSE_BUTTON_RIGHT, true)
+	await _button(MOUSE_BUTTON_LEFT, true)
 	await _frames(2)
 	var s := c.caster.stroke
 	var n0 := s.size()
@@ -335,5 +335,5 @@ func test_play_clock_stamps_of_samples_arriving_in_one_frame() -> void:
 	var spread := s.times[n1 - 1] - s.times[n0]
 	print("     %d samples delivered in one frame got times spread over %.6f s" % [n1 - n0, spread])
 	t.check(n1 - n0 == 8, "all 8 samples recorded")
-	await _button(MOUSE_BUTTON_RIGHT, false)
+	await _button(MOUSE_BUTTON_LEFT, false)
 	_done(c)

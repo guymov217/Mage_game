@@ -2,8 +2,7 @@ class_name CasterInput
 extends Node
 ## The player's mouse and keys on his wizard (docs/DESIGN.md, "כיוון, מצלמה וידיים"): aim, then draw.
 ##   1. Aim: no button down, the mouse turns the magister camera and the crosshair marks a point in the world.
-##   2. Lock: the button of the wand's hand (the left button for the left hand, the right button for the right hand; the
-##      wand is in his dominant hand, right by default) locks the direction on the point under the crosshair (a ray against
+##   2. Lock: the primary button (left by default) locks the direction on the point under the crosshair (a ray against
 ##      the world and the bodies). A small rune stays there, seen by the caster only. The camera stops turning.
 ##   3. Draw: the pen appears at the crosshair and the mouse draws the glyph: every movement is a sample of the Stroke
 ##      (contract scripts/contracts/stroke.gd). He keeps walking, at casting.walk_speed_while_drawing of his pace. The
@@ -30,10 +29,10 @@ extends Node
 ##   or under a hold is consumed too (the click a frame after an auto-fire is never a 60% Echo that costs mana).
 ## WASD moves him relative to the camera; standing or walking he turns to face where the camera looks (aim.turn_rate).
 ## Settings: `dominant_hand` (where the wand is; a left-hander's wand goes to his left hand) and `swap_buttons`
-## (accessibility: the left button is the right hand and back).
+## (accessibility: exchange draw/fire and guard). A wand transfer does not change the player's controls.
 ## The mouse stays captured while drawing: the pen is the crosshair plus the mouse's movement since the lock (relative
 ## motion, never clipped by the window's edge, the same for a real mouse and a synthetic one), drawn as a glowing cursor
-## by the camera's RuneCrosshair; clamped to the screen.
+## by the camera's RuneCrosshair. Only the preview scales to fit the screen.
 
 signal stroke_started(hand: int, lock_point: Vector3)
 signal stroke_released(stroke: Stroke, lock_point: Vector3)
@@ -51,6 +50,7 @@ var trial_walk := 1.0
 var trial_guard := false
 var dominant_hand := Stroke.Hand.RIGHT
 var swap_buttons := false
+var _pressed_hands := {}
 ## The mouse is captured in play (Esc lets it go, a click takes it back without casting); off in probes and headless.
 var capture_mouse := true
 ## Seconds by the physics clock (tests and probes: deterministic) instead of the wall clock (play: the mouse's own timing).
@@ -146,10 +146,25 @@ func holds_wand(h: int) -> bool:
 	return w != null and is_instance_valid(w)
 
 
-## The hand a mouse button stands for: the left button the left hand, the right button the right (swapped in the settings).
-func hand_of_button(b: int) -> int:
-	var h := Stroke.Hand.LEFT if b == MOUSE_BUTTON_LEFT else Stroke.Hand.RIGHT
-	return 1 - h if swap_buttons else h
+## Bind physical buttons to actions. The authoritative caster still receives a hand.
+func hand_of_button(b: int, wand := -1) -> int:
+	if wand < 0:
+		wand = wand_hand()
+	if wand < 0:
+		wand = dominant_hand
+	return wand if (b == MOUSE_BUTTON_LEFT) != swap_buttons else 1 - wand
+
+
+## A swap or lost wand while a button is held must not redirect its release.
+func mouse_hand(ev: InputEventMouseButton, wand := -1) -> int:
+	var b := ev.button_index
+	var h := hand_of_button(b, wand)
+	if ev.pressed:
+		_pressed_hands[b] = h
+	elif _pressed_hands.has(b):
+		h = _pressed_hands[b]
+		_pressed_hands.erase(b)
+	return h
 
 
 func now() -> float:
@@ -189,7 +204,7 @@ func _input(ev: InputEvent) -> void:
 			return
 		if mb.button_index != MOUSE_BUTTON_LEFT and mb.button_index != MOUSE_BUTTON_RIGHT:
 			return
-		var h := hand_of_button(mb.button_index)
+		var h := mouse_hand(mb)
 		# (The wand hand's button is this input's own; the empty hand's is left to others too: the trials read it as
 		# their guard button, creature_director.gd.)
 		var mine := h == wand_hand() or drawing
@@ -287,27 +302,28 @@ func begin(h: int) -> void:
 	last_trace = trace
 	rune.global_position = lock_point + lock_normal * 0.03
 	rune.visible = true
-	cam.overlay.pen = pen
-	cam.overlay.dim = true
+	cam.overlay.begin_pen(vs, stroke)
 	stroke_started.emit(h, lock_point)
 
 
 ## The pen to screen point `p` (a sample of the stroke now). The mouse's path; also for a bot or a replay that draws by hand.
 func pen_to(p: Vector2) -> void:
-	var vs := stroke.screen_size
-	pen = Vector2(clampf(p.x, 0.0, vs.x), clampf(p.y, 0.0, vs.y))
+	if not p.is_finite():
+		return
+	# Preserve the full relative path, including reversals outside the viewport.
+	# The recognizer uses its true distances, speed and gesture size.
+	pen = p
 	var t := maxf(now() - _t0, stroke.times[stroke.times.size() - 1])
 	if not frame_clock and _batch_from < 0:
 		_batch_from = stroke.size()
 	# the hand shakes the line, not the cursor (the shake never walks the pen away)
 	var at := pen
 	if tremor_frac + trial_tremor > 0.0:
-		var o := tremor.offset(t, (tremor_frac + trial_tremor) * vs.y)
-		at = Vector2(clampf(pen.x + o.x, 0.0, vs.x), clampf(pen.y + o.y, 0.0, vs.y))
+		at += tremor.offset(t, (tremor_frac + trial_tremor) * stroke.screen_height())
 	stroke.add(at, t)
 	if trace != null and is_instance_valid(trace):
 		trace.add_point(at)
-	cam.overlay.pen = pen
+	cam.overlay.move_pen(pen)
 
 
 ## Play clock: the OS hands a frame's mouse samples over in one batch, all stamped at nearly the same instant; the
@@ -370,8 +386,7 @@ func _end_stroke(grey: bool) -> Stroke:
 		trace.release()
 	trace = null
 	rune.visible = false
-	cam.overlay.pen = null
-	cam.overlay.dim = false
+	cam.overlay.end_pen()
 	last_stroke = stroke
 	var s := stroke
 	stroke = null

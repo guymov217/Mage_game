@@ -1,6 +1,6 @@
 extends Node3D
 ## Build steps 3-4's probe (main.gd --probe ordan_cast): casting in the courtyard through the first wizard's magister
-## camera. A synthetic mouse drives the REAL input path (Input.parse_input_event of the right button and relative mouse
+## camera. A synthetic mouse drives the REAL input path (Input.parse_input_event of the left button and relative mouse
 ## motion into CasterInput); the pen follows strokes a player's hand draws (StrokeSynth, seeded); the Caster reads them live
 ## (the trace turns the school's colour), and at each release the Recognizer and the Grammar make the spell: the
 ## placeholder flash at the wand's tip and the name above the caster. Deterministic: seeded, on the physics clock.
@@ -106,7 +106,7 @@ func _motion(rel_vp: Vector2) -> void:
 
 func _button(down: bool) -> void:
 	var ev := InputEventMouseButton.new()
-	ev.button_index = MOUSE_BUTTON_RIGHT
+	ev.button_index = MOUSE_BUTTON_LEFT
 	ev.pressed = down
 	ev.position = Vector2(get_window().size) * 0.5
 	Input.parse_input_event(ev)

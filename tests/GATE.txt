@@ -220,3 +220,6 @@ test_party_roster
 test_lake_routes
 test_lake_cargo
 test_library_friends
+# Phase 6. Mouse controls, practical aiming, canvas, lesson, impacts and recovery.
+test_blast_landing
+test_practice_recovery

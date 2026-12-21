@@ -50,11 +50,11 @@ func _motion(rel_vp: Vector2) -> void:
 	Input.parse_input_event(ev)
 
 ## A player's stroke (StrokeSynth: a hand's shape, speed, pauses and tremor; a mouse that reports only motion) drawn
-## through the real input: the right button (the wand's hand) down, each sample's movement in the frame its time falls
+## through the real input: the left button (the wand's hand) down, each sample's movement in the frame its time falls
 ## in (120 a second), held still where the hand holds still, the button up at its release time. `each(u)` runs every
 ## frame with u = the share of the stroke drawn (0..1).
 func _play(st: Stroke, each: Callable = Callable()) -> void:
-	await _button(MOUSE_BUTTON_RIGHT, true)
+	await _button(MOUSE_BUTTON_LEFT, true)
 	var end_t := maxf(st.released_at, st.times[st.size() - 1])
 	var i := 1
 	var fr := 0
@@ -69,7 +69,7 @@ func _play(st: Stroke, each: Callable = Callable()) -> void:
 			each.call(clampf(tt / end_t, 0.0, 1.0))
 		if tt >= end_t and i >= st.size():
 			break
-	await _button(MOUSE_BUTTON_RIGHT, false)
+	await _button(MOUSE_BUTTON_LEFT, false)
 
 ## The stroke a player draws for `symbol` ending in `ending` (seeded per pair: the same every run), on this screen (sizes
 ## are shares of its height: headless, the viewport is 1600 x 1600).
@@ -197,6 +197,15 @@ func test_the_release_shows_the_flash_and_the_name_in_the_players_language() -> 
 	t.check(label != null and label.text == "Великое огненное копьё" and ev.name_local == label.text, "the name above him in the player's language (%s)" % (label.text if label else "-"))
 	t.check(label != null and label.global_position.y > c.wizards[0].f.head.global_position.y + 0.3, "over his head")
 	t.check(label != null and OrdanFonts.covers(label.font, label.text), "its face draws every letter")
+	if flash != null:
+		var other := CastFlash.spawn(c, ev.tip, Color.BLUE, 0, ev.aim_dir)
+		t.check(flash.core.mesh == other.core.mesh and flash.sparks.mesh == other.sparks.mesh,
+			"simultaneous flashes reuse the same geometry")
+		var before := flash._core_mat.albedo_color
+		other._pose(Tuning.f("cast_fx.flash_s"))
+		t.check(flash._core_mat.albedo_color == before and other._core_mat.albedo_color.a < before.a,
+			"each spell keeps an independent colour and fade")
+		other.queue_free()
 	await _frames(int((Tuning.f("name_label.show_s") + 0.3) * 120.0))
 	t.check(not is_instance_valid(flash) and not is_instance_valid(label), "both gone after name_label.show_s")
 	# Japanese and Thai too (the face's CJK and Thai fallbacks)
@@ -212,13 +221,13 @@ func test_a_cancelled_stroke_casts_nothing() -> void:
 	var cs := c.casting
 	var n := cs.events.size()
 	var st := stroke_for("M", "bolt", 0.3, 0.4)
-	await _button(MOUSE_BUTTON_RIGHT, true)
+	await _button(MOUSE_BUTTON_LEFT, true)
 	for i in 40:
 		_motion(st.points[i + 1] - st.points[i])
 		await _frames(1)
 	await _button(MOUSE_BUTTON_MIDDLE, true)
 	await _button(MOUSE_BUTTON_MIDDLE, false)
-	await _button(MOUSE_BUTTON_RIGHT, false)
+	await _button(MOUSE_BUTTON_LEFT, false)
 	await _frames(10)
 	t.check(cs.events.size() == n and not c.caster.drawing, "the middle button drops the stroke: no spell")
 	_done(c)

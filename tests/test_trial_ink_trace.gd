@@ -13,6 +13,7 @@ func test_active_ink_is_a_world_deposit_that_washes_off() -> void:
 	input.pen_to(input.stroke.crosshair + Vector2(140, 0))
 	input.pen_to(input.stroke.crosshair + Vector2(140, 90))
 	var trace := input.trace
+	trace._process(0.0)   # Render the two pen motions together.
 	var samples := trace.pts.duplicate()
 	var core := trace.core.mesh
 	var uv: PackedVector2Array = core.surface_get_arrays(0)[Mesh.ARRAY_TEX_UV]
@@ -46,3 +47,31 @@ func test_active_ink_is_a_world_deposit_that_washes_off() -> void:
 	t.check(trace._core_mat.next_pass == null and trace._halo_mat.get_shader_parameter("ink_blot") == Vector3.ZERO, "washing restores all light immediately")
 	view.free()
 	Physique.forced = ""
+
+
+func test_fast_pen_batches_keep_every_vertex_and_final_colour() -> void:
+	var tr := WandTrace.new()
+	add_child(tr)
+	tr.part_colors = [Color.WHITE]
+	tr.part_ends = [Color.TRANSPARENT]
+	tr._build_nodes()
+	tr.add_point(tr.crosshair)
+	tr.add_point(tr.crosshair + Vector2(2, 0))
+	tr._process(0.0)
+	var old := tr.core.mesh
+	for i in range(2, 256):
+		tr.add_point(tr.crosshair + Vector2(i * 2, i % 2))
+	tr.set_part_color(0, Color.RED)
+	tr.release()
+	t.check(old == tr.core.mesh, "the mouse batch and release have not uploaded intermediate meshes")
+	t.eq(tr.pts.size(), 256, "all samples immediately available")
+	tr._process(0.0)
+	for mesh in [tr.core.mesh, tr.halo.mesh]:
+		var a: Array = mesh.surface_get_arrays(0)
+		t.eq(a[Mesh.ARRAY_VERTEX].size(), 512, "two ribbon vertices per point")
+		t.eq(a[Mesh.ARRAY_COLOR][-1], Color.RED, "final colour survives release before render")
+	t.check(tr.sparks.position.is_equal_approx(tr.local_of(tr.pts[-1])), "sparks followed the last point")
+	var final := tr.core.mesh
+	tr._process(0.01)
+	t.check(final == tr.core.mesh, "fading the line does not rebuild geometry")
+	tr.queue_free()

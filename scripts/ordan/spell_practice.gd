@@ -3,6 +3,8 @@ extends Node
 const TARGETS := ["body", "wand", "item"]
 var court: Courtyard
 var index := 0
+var ward: DuelWard
+var _status := ""
 var label: Label
 var club: Weapon
 var restore_left := false
@@ -16,7 +18,13 @@ static func attach(c: Courtyard) -> Node:
 
 
 func _ready() -> void:
+	# This practice lane allows extra time to find a target after drawing.
+	# It uses the same recognizer, charged reticle and firing click as a duel.
+	court.casting.draw_then_aim = true
+	court.casting.charge_max_s = Tuning.f("casting.practice_aim_s")
 	var w: Wizard = court.wizards[0]
+	ward = DuelWard.attach(w, court.caster, court.casting.pool)
+	DuelDodge.attach(w, court.caster)
 	var screen: Breakable = court.screens[0]
 	var delta := screen.global_position - w.f.torso.global_position
 	var distance := Vector2(delta.x, delta.z).length()
@@ -39,6 +47,7 @@ func _ready() -> void:
 		label.add_theme_constant_override("outline_size", 5)
 		label.add_theme_color_override("font_color", preload("res://scripts/creatures/trial_view.gd").GOLD)
 	_set_target(0)
+	preload("res://scripts/ordan/practice_warmup.gd").prepare(court)
 
 
 static func club_design() -> Dictionary:
@@ -117,8 +126,42 @@ func _set_target(n: int) -> void:
 			n = 0
 	index = n
 	w.set_meta("practice_imbue", TARGETS[index])
-	if label != null:
-		label.text = "SPELL PRACTICE    ·    R   Reset courtyard    ·    V   Imbue %s\nDraw M for fire or ~ for water, then flick to centre and release.\n↑   Raise      ↩   Imbue" % TARGETS[index].capitalize()
+	_status = ""
+
+
+func _exit_tree() -> void:
+	if not is_instance_valid(DuelMatch.current):
+		DuelWard.remove_hooks()
+
+
+func _process(_dt: float) -> void:
+	if label == null:
+		return
+	var f: Fighter = court.wizards[0].f
+	var ci := court.caster
+	var phase := ci.state() if f.alive else "over"
+	if f.alive and f.state in ["down", "rising"]:
+		phase = f.state
+	if phase == _status:
+		return
+	_status = phase
+	var primary := "RMB" if ci.swap_buttons else "LMB"
+	var guard := "LMB" if ci.swap_buttons else "RMB"
+	var controls := "%s   %s     ·     %s   %s     ·     R   %s" % [primary, Loc.t("Draw"), guard, Loc.t("Ward"), Loc.t("Reset")]
+	var line := "M   %s      ~   %s      ·      ↖   %s" % [Loc.t("Fire"), Loc.t("Water"), Loc.t("Bolt")]
+	match phase:
+		"down":
+			line = Loc.t("Recovering…")
+		"rising":
+			line = Loc.t("Getting up…")
+		"over":
+			line = Loc.t("Press R to rebuild")
+		"ward":
+			line = Loc.t("Ward")
+		"charged":
+			line = Loc.t("Aim now. Click the %s mouse button to fire.") % (Loc.t("right") if ci.swap_buttons else Loc.t("left"))
+	var target := Loc.t(["Body", "Wand", "Weapon"][index])
+	label.text = controls + "\n" + line + "\n↑   %s      ↩   %s    ·    V   %s" % [Loc.t("Raise"), Loc.t("Imbue"), target]
 
 
 func _unhandled_key_input(ev: InputEvent) -> void:

@@ -64,11 +64,43 @@ static func open(parent: Node, headless_: bool, practice := false) -> Courtyard:
 	c.build(headless_)
 	c.spawn_duelists()
 	c.play()
+	if practice:
+		var recovery := PracticeRecovery.new()
+		recovery.player = c.wizards[0]
+		recovery.knock = c.knock
+		recovery.player.add_child(recovery)
 	if not headless_:
 		var music := OrdanScore.attach(c, "courtyard", c.wizards, c.columns + c.low_walls)
 		music.begin()
 		c.rules.round_over.connect(func(winner: int, _loser: int, _cause: String) -> void: music.finish(winner, false))
 	return c
+
+
+## Only the local student in free spell practice gets the fighter's assisted
+## rise. Keep the flight, landing, injuries and the real support springs.
+class PracticeRecovery extends Node:
+	var player: Wizard
+	var knock: Knockback
+	var assisted := false
+
+	func _physics_process(_dt: float) -> void:
+		var f := player.f
+		if not is_instance_valid(f) or not f.alive:
+			return
+		if f.state != "down":
+			assisted = false
+			return
+		if assisted or f.limp or not f.can_stand() or knock.gripped(f) or is_instance_valid(f.grabbed_by):
+			return
+		# on_ground measures support by the legs. Lying bodies use the
+		# height over the same ground ray and the speed of the trunk.
+		if f.torso.global_position.y - f.ground_level > Tuning.f("court.practice_landed_m") * f.S:
+			return
+		if absf(f.torso.linear_velocity.y) > Tuning.f("court.practice_landed_mps"):
+			return
+		assisted = true
+		f.help_up()
+		f.down_timer = minf(f.down_timer, Tuning.f("court.practice_rest_s"))
 
 
 ## Build step 2: the player takes the first wizard: the magister camera behind and above him, aim, lock, draw, release

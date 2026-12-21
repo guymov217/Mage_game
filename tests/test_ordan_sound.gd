@@ -68,7 +68,7 @@ static func m_path(size: float, n: int) -> Array:
 	return out
 
 static func _first(list: PackedStringArray, prefix: String, from := 0) -> int:
-	for i in range(from, list.size()):
+	for i in range(maxi(0, from), list.size()):
 		if list[i].begins_with(prefix):
 			return i
 	return -1
@@ -92,7 +92,7 @@ func test_a_cast_plays_lock_then_hum_and_murmur_then_the_release_breath() -> voi
 	var who := String(a.name)
 	t.check(sd.played("court").has("amb.night") and sd.played("court").has("amb.fountain"), "the night bed and the fountain play (%s)" % [sd.played("court")])
 	var n0 := sd.events_log.size()
-	await _button(MOUSE_BUTTON_RIGHT, true)
+	await _button(MOUSE_BUTTON_LEFT, true)
 	for rel: Vector2 in m_path(260.0, 45):
 		await _move(rel)
 	var mouths: Array = sd._wiz[a].mouths
@@ -105,7 +105,7 @@ func test_a_cast_plays_lock_then_hum_and_murmur_then_the_release_breath() -> voi
 	t.check(sd.busy(hum) and hum.pitch_scale > Tuning.f("sound.draw_pitch_min") + 0.1, "the hum plays and has risen with the charge (pitch %.2f)" % hum.pitch_scale)
 	t.check(float(sd._wiz[a].intensity) > 0.5, "the murmur's intensity follows the stroke (%.2f)" % float(sd._wiz[a].intensity))
 	await _frames(40)
-	await _button(MOUSE_BUTTON_RIGHT, false)
+	await _button(MOUSE_BUTTON_LEFT, false)
 	await _frames(150)
 	var evs := PackedStringArray()
 	for e: Dictionary in sd.events_log.slice(n0):
@@ -136,7 +136,7 @@ func test_a_cancel_cuts_the_murmur_and_fizzles_without_a_breath() -> void:
 	var a: Wizard = c.wizards[0]
 	var who := String(a.name)
 	var n0 := sd.events_log.size()
-	await _button(MOUSE_BUTTON_RIGHT, true)
+	await _button(MOUSE_BUTTON_LEFT, true)
 	for rel: Vector2 in m_path(260.0, 20):
 		await _move(rel)
 	var mouths: Array = sd._wiz[a].mouths
@@ -145,7 +145,7 @@ func test_a_cancel_cuts_the_murmur_and_fizzles_without_a_breath() -> void:
 	await _frames(int(Tuning.f("sound.cancel_cut_s") * 120.0) + 4)
 	t.check(mouths.all(func(p): return not sd.busy(p)), "the murmur is cut off at once")
 	await _button(MOUSE_BUTTON_MIDDLE, false)
-	await _button(MOUSE_BUTTON_RIGHT, false)
+	await _button(MOUSE_BUTTON_LEFT, false)
 	await _frames(90)
 	var evs := PackedStringArray()
 	for e: Dictionary in sd.events_log.slice(n0):
@@ -247,10 +247,10 @@ func _scene(sound_on: bool) -> Dictionary:
 	c.caster.stroke_released.connect(func(s: Stroke, _at: Vector3) -> void: strokes.append(JSON.stringify(s.to_dict())))
 	await _key(KEY_W, true)
 	await _steps(60)
-	await _button(MOUSE_BUTTON_RIGHT, true)
+	await _button(MOUSE_BUTTON_LEFT, true)
 	for rel: Vector2 in m_path(240.0, 10):
 		await _move(rel)
-	await _button(MOUSE_BUTTON_RIGHT, false)
+	await _button(MOUSE_BUTTON_LEFT, false)
 	await _key(KEY_W, false)
 	var col: Breakable = c.columns[0]
 	var dir := Vector3(0.3, 0, -1).normalized()
@@ -279,3 +279,24 @@ func test_sound_never_changes_the_physics_or_the_stroke() -> void:
 	t.eq(String(on.bodies), String(off.bodies), "with sound the bodies end the same")
 	t.eq(String(on.stroke), String(off.stroke), "with sound the stroke is the same")
 	print("   bodies %s  stroke %s  (off, on, off)" % [String(on.bodies), String(on.stroke)])
+
+
+func test_practice_warmup_is_silent_and_reuses_one_shots() -> void:
+	var cues := SoundCues.new()
+	add_child(cues)
+	SoundBank.warm_cast("adept")
+	cues.warm_cast()
+	t.check(cues.pending.is_empty() and cues.fired.is_empty() and cues._players.is_empty(), "silent room preparation")
+	var loop_path := SoundBank.files_of("cast.draw.shimmer")[0]
+	var hum := SoundBank.stream(loop_path) as AudioStreamWAV
+	var rise := cues._one_shot(loop_path) as AudioStreamWAV
+	t.check(hum.loop_mode != AudioStreamWAV.LOOP_DISABLED and rise.loop_mode == AudioStreamWAV.LOOP_DISABLED,
+		"the live pen still loops and the borrowed cue plays once")
+	var prepared := cues._streams.size()
+	for id in ["release", "impact", "impact_stone", "impact_wood", "charge_hum_rise"]:
+		for take in cues.takes:
+			cues.schedule(id, 1, Vector3.ZERO, take)
+	cues.tick(1)
+	t.check(cues._streams.size() == prepared and rise == cues._one_shot(loop_path), "no second load or loop copy")
+	t.check(cues.fired.size() == 5 * cues.takes and cues.gaps.is_empty(), "every tested beat fired")
+	cues.queue_free()

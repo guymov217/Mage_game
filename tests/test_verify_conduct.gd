@@ -99,7 +99,7 @@ static func shape_at(kind: String, u: float) -> Vector2:
 func _draw(c: Courtyard, kind: String, dur: float, delay := 0.4, hold := 0.1, end := "release", mid: Callable = Callable()) -> Dictionary:
 	var ci := c.caster
 	var a: Wizard = c.wizards[0]
-	var btn := MOUSE_BUTTON_LEFT if ci.dominant_hand == Stroke.Hand.LEFT else MOUSE_BUTTON_RIGHT
+	var btn := MOUSE_BUTTON_LEFT
 	var k := get_viewport().get_visible_rect().size.y / 900.0
 	var rec := {"tip": [], "pen": [], "off_deg": [], "ang_hand": [], "vel": [], "cancelled": false, "max_step": 0.0, "max_dv": 0.0}
 	_button(btn, true)
@@ -353,21 +353,21 @@ func test_v_cancel_mid_stroke() -> void:
 	t.check(st[0] >= 0.0 and st[0] <= 0.5, "cancel: settled %.3f" % st[0])
 	t.check(not a.conduct.thread_core.visible, "cancel: thread gone after the fade")
 	# release immediately (button down and up the same frame)
-	_button(MOUSE_BUTTON_RIGHT, true)
-	_button(MOUSE_BUTTON_RIGHT, false)
+	_button(MOUSE_BUTTON_LEFT, true)
+	_button(MOUSE_BUTTON_LEFT, false)
 	await _frames(1)
 	print("   V same-frame press/release: drawing %s, last_stroke points %d, aim_point %s, off %.4f" % [ci.drawing, ci.last_stroke.size() if ci.last_stroke else -1, str(a.aim_point), a.conduct.off.length()])
 	t.check(not ci.drawing and a.aim_point == null, "same-frame press/release: no stuck stroke")
 	await _frames(80)
 	t.check(not a.conduct.thread_core.visible and a.conduct.off.length() < 0.005, "same-frame: thread gone, offset zero")
 	# press and release, then press again within the fade (trace of the old one still fading)
-	_button(MOUSE_BUTTON_RIGHT, true)
+	_button(MOUSE_BUTTON_LEFT, true)
 	for i in 20:
 		_motion(Vector2(5, -3))
 		await _frames(1)
-	_button(MOUSE_BUTTON_RIGHT, false)
+	_button(MOUSE_BUTTON_LEFT, false)
 	await _frames(5)
-	_button(MOUSE_BUTTON_RIGHT, true)
+	_button(MOUSE_BUTTON_LEFT, true)
 	for i in 20:
 		_motion(Vector2(-4, 2))
 		await _frames(1)
@@ -375,7 +375,7 @@ func test_v_cancel_mid_stroke() -> void:
 	var b := tr2.world_of(tr2.pts[tr2.pts.size() - 1])
 	var xf := a.conduct.thread_core.global_transform
 	t.check((xf * Vector3(0, 0.5, 0)).distance_to(b) < 0.02, "a new stroke inside the old one's fade: the thread goes to the new pen")
-	_button(MOUSE_BUTTON_RIGHT, false)
+	_button(MOUSE_BUTTON_LEFT, false)
 	await _frames(100)
 	_done(c)
 

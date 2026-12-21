@@ -117,7 +117,7 @@ func _drive() -> void:
 func _stroke(id: int, lock_t: float, draw_t: float, glyph: Array, cancel_t: float) -> void:
 	if t >= lock_t and not done.has("lock%d" % id):
 		done["lock%d" % id] = true
-		_button(MOUSE_BUTTON_RIGHT, true)
+		_button(MOUSE_BUTTON_LEFT, true)
 		pen_prev = Vector2.ZERO
 		print("LOG t=%.2f lock %d at %s (on %s) from %s" % [t, id, ci.lock_point, cam.aim_hit().get("collider"), a.f.torso.global_position])
 	var glen := float(glyph[glyph.size() - 1][0])
@@ -131,11 +131,11 @@ func _stroke(id: int, lock_t: float, draw_t: float, glyph: Array, cancel_t: floa
 			done["rel%d" % id] = t
 			_button(MOUSE_BUTTON_MIDDLE, true)
 			_button(MOUSE_BUTTON_MIDDLE, false)
-			_button(MOUSE_BUTTON_RIGHT, false)
+			_button(MOUSE_BUTTON_LEFT, false)
 			print("LOG t=%.2f cancel %d" % [t, id])
 	elif t >= draw_t + glen + HOLD_1 and not done.has("rel%d" % id):
 		done["rel%d" % id] = t
-		_button(MOUSE_BUTTON_RIGHT, false)
+		_button(MOUSE_BUTTON_LEFT, false)
 		print("LOG t=%.2f release %d" % [t, id])
 
 

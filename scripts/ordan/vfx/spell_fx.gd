@@ -55,6 +55,10 @@ var beats := {}                    # name -> {f: effect frame, frame: director f
 var parts: Array = []              # {node, kind, t0, life, data}
 var _pending: Array = []           # delayed spawns: {at, key, beat, anchor, fwd, mult, follow}
 var phase := "charge"
+## Draw-then-aim preview. The caster's clock owns the fuse and its release.
+var orb_only := false
+var orb_left_s := INF
+var orb_fraction_left := 1.0
 
 # derived
 var form_frames := 10
@@ -220,7 +224,7 @@ func at_release() -> void:
 ## is a wizard's or a creature's VoxelPart, and the body ends. The blow itself is the executor's (draw-only). Before the
 ## release frame (a point-blank contact on the cast's own step) the release is played first.
 func strike(at: Vector3, n: Vector3, surface_ := "stone", part: Object = null) -> void:
-	if done or _struck:
+	if done or _struck or orb_only:
 		return
 	while f < fire_f and not done:
 		f += 1
@@ -243,7 +247,7 @@ func strike(at: Vector3, n: Vector3, surface_ := "stone", part: Object = null) -
 ## The executor's live body glanced off something and flies on (a bounce off cover, a reflection): a smaller impact of the
 ## school's matter there (the scatter's way `out`), the body keeps riding.
 func graze(at: Vector3, n: Vector3, out := Vector3.ZERO) -> void:
-	if done or _struck or f < fire_f:
+	if done or _struck or orb_only or f < fire_f:
 		return
 	_spawn(school + ".impact", "impact", at, out if out.length() > 0.5 else n, mult * VfxData.f("vfx.play.graze_k"), "")
 	_cue("impact", at)
@@ -251,7 +255,7 @@ func graze(at: Vector3, n: Vector3, out := Vector3.ZERO) -> void:
 
 ## The executor's live body is spent without a contact (out of range, swallowed): it fades where it is.
 func spent() -> void:
-	if done or _struck:
+	if done or _struck or orb_only:
 		return
 	_struck = true
 	_end_body()
@@ -352,6 +356,9 @@ func orb_pos() -> Vector3:
 
 
 func _frame(k: int) -> void:
+	if orb_only:
+		_charge_frame(k)
+		return
 	match form:
 		"burst":
 			_burst_frame(k)
@@ -417,7 +424,7 @@ func _charge_frame(k: int) -> void:
 			var rr: Array = VfxData.dict("vfx.variant").perfect.ring_m
 			_part(pr, "ring", 12.0 / FPS, {"r0": float(rr[0]), "r1": float(rr[1]), "at": orb_pos(), "axis": aim})
 			_cue("perfect", orb_pos())
-	if k == fire_f and _orb != null:
+	if not orb_only and k == fire_f and _orb != null:
 		_orb_gone()
 
 
@@ -517,7 +524,8 @@ func _update_orb(eye: Vector3) -> void:
 	var since := maxf(0.0, t - _t_formed)
 	var auto_s := VfxData.f("vfx.orb.auto_fire_s")
 	var hz: Array = VfxData.arr("vfx.orb.pulse_hz")
-	var last := since > auto_s - VfxData.f("vfx.orb.fuse_last_s")
+	var remaining := orb_left_s if orb_only else auto_s - since
+	var last := remaining < VfxData.f("vfx.orb.fuse_last_s")
 	var levels := float(VfxData.i("vfx.orb.pulse_levels"))
 	var w := 0.5 + 0.5 * sin(TAU * float(hz[1] if last else hz[0]) * since)
 	var pulse := 0.85 + 0.3 * floorf(w * (levels - 1.0) + 0.5) / (levels - 1.0)
@@ -543,7 +551,7 @@ func _update_orb(eye: Vector3) -> void:
 	_orb.transform = Transform3D(basis.scaled(Vector3.ONE * maxf(sc, 0.01)), at)
 	_orb.set_fade(1.0, pulse * dim * float((VfxData.dict("vfx.orb.school_energy") as Dictionary).get(school, 1.0)))
 	if _fuse != null and formed:
-		var frac := clampf(since / auto_s, 0.0, 1.0)
+		var frac := 1.0 - orb_fraction_left if orb_only else clampf(since / auto_s, 0.0, 1.0)
 		var lit := int(floorf(frac * float(VfxData.i("vfx.orb.fuse_voxels"))))
 		if lit != _fuse_lit:
 			_fuse_lit = lit

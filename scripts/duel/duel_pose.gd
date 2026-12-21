@@ -312,7 +312,7 @@ func _trace(ci: CasterInput, line: Array) -> void:
 	ci.stroke.times.resize(ci.stroke.size())
 	for i in ci.stroke.size():
 		ci.stroke.times[i] = float(line[7]) * i / maxi(1, ci.stroke.size() - 1)
-	ci.trace.pts = ci.stroke.points
+	ci.trace.replace_samples(ci.stroke.points)
 	ci.trace.set_part_gradient(0, line[4], line[5])
 
 

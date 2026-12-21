@@ -38,6 +38,19 @@ func schedule(cue: String, frame: int, pos: Vector3, seed_ := 0) -> void:
 	pending.append({"cue": cue, "frame": frame, "pos": pos, "seed": seed_})
 
 
+## Practice loads the common wand beats and the target's two materials
+## before control passes to the player. Resolving a take must not consume
+## a seed, schedule a cue, change the gap report or start a voice.
+func warm_cast() -> void:
+	for cue in ["orb_seat", "charge_hum_rise", "release", "release_earth", "release_ice", "release_blades",
+			"perfect", "impact", "impact_stone", "impact_wood", "impact_earth", "impact_ice"]:
+		var info: Dictionary = cues.get(cue, {})
+		for take in range(1, takes + 1):
+			var path := _take_path(info, take)
+			if not path.is_empty():
+				_one_shot(path)
+
+
 ## Fire everything due at or before `frame` (a cue never fires early; one scheduled for a frame already past fires now and
 ## is marked late).
 func tick(frame: int) -> void:
@@ -58,11 +71,7 @@ func _fire(p: Dictionary, frame: int) -> void:
 	var played := false
 	var path := ""
 	if file != "":
-		# (the voxel sound set's own name first, then the files that stand in for it until it lands: "alt")
-		for cand: String in [file] + (info.get("alt", []) as Array):
-			path = _resolve(cand, take)
-			if path != "":
-				break
+		path = _take_path(info, take)
 		if path == "":
 			if not gaps.has(file):
 				gaps[file] = p.cue
@@ -74,6 +83,16 @@ func _fire(p: Dictionary, frame: int) -> void:
 	fired.append({"cue": p.cue, "frame": frame, "want": int(p.frame), "file": path, "played": played})
 	if fired.size() > FIRED_KEEP:
 		fired = fired.slice(fired.size() - FIRED_KEEP / 2)
+
+
+func _take_path(info: Dictionary, take: int) -> String:
+	var file := String(info.get("file", ""))
+	if not file.is_empty():
+		for cand: String in [file] + (info.get("alt", []) as Array):
+			var path := _resolve(cand, take)
+			if path != "":
+				return path
+	return ""
 
 
 func _resolve(file: String, take: int) -> String:
@@ -94,24 +113,29 @@ func _resolve(file: String, take: int) -> String:
 	return found
 
 
-func _play(path: String, pos: Vector3, db: float, pitch := 1.0, from_s := 0.0) -> bool:
-	if not is_inside_tree():
-		return false
-	var st: AudioStream = null
-	if path.begins_with("res://"):
-		st = load(path)
-	else:
-		if not _streams.has(path):
-			_streams[path] = AudioStreamWAV.load_from_file(path)
-		st = _streams[path]
-	if st == null:
-		return false
+## Keep a reference for the room's lifetime. The resource cache alone
+## loses a stream once a pooled player has moved to a different sound.
+func _one_shot(path: String) -> AudioStream:
+	if _streams.has(path):
+		return _streams[path]
+	var st: AudioStream = load(path) if path.begins_with("res://") else AudioStreamWAV.load_from_file(path)
 	# These cues fire once. A rising hum borrows a looping draw sample.
 	# Keep the shared stream looping for the live pen, never for the cue.
 	if st is AudioStreamWAV and st.loop_mode != AudioStreamWAV.LOOP_DISABLED:
 		var one_shot := st.duplicate() as AudioStreamWAV
 		one_shot.loop_mode = AudioStreamWAV.LOOP_DISABLED
 		st = one_shot
+	if st != null:
+		_streams[path] = st
+	return st
+
+
+func _play(path: String, pos: Vector3, db: float, pitch := 1.0, from_s := 0.0) -> bool:
+	if not is_inside_tree():
+		return false
+	var st := _one_shot(path)
+	if st == null:
+		return false
 	var pl: AudioStreamPlayer3D = null
 	for q: AudioStreamPlayer3D in _players:
 		if not q.playing:

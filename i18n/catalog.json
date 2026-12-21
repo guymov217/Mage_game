@@ -463,9 +463,6 @@
  "Hold the %s mouse button. Draw an M from the lower left and release for a close Burst.": [
   "scripts/ordan/book/spell_lab.gd:283"
  ],
- "Draw a wave. Flick diagonally toward the centre and release to charge a Bolt.": [
-  "scripts/ordan/book/spell_lab.gd:285"
- ],
  "Draw a square. Finish with a long horizontal line. Release, aim and click to place the Wall.": [
   "scripts/ordan/book/spell_lab.gd:287"
  ],
@@ -477,9 +474,6 @@
  ],
  "Lower the Ward. Hold a movement key and press Shift to dash.": [
   "scripts/ordan/book/spell_lab.gd:293"
- ],
- "Keep holding. Pause over %.1f s after the first glyph, draw the second, flick diagonally and release.": [
-  "scripts/ordan/book/spell_lab.gd:295"
  ],
  "Compare both orders with C. Open your book with B or press Enter for a duel.": [
   "scripts/ordan/book/spell_lab.gd:296"
@@ -611,7 +605,8 @@
   "scripts/ordan/book/lab_slate.gd:12"
  ],
  "Reset": [
-  "scripts/ordan/book/lab_slate.gd:190"
+  "scripts/ordan/book/lab_slate.gd:190",
+  "scripts/ordan/spell_practice.gd"
  ],
  "Lesson": [
   "scripts/ordan/book/lab_slate.gd:190"
@@ -838,5 +833,29 @@
  ],
  "Take cover behind pillars. Press Shift while moving to dodge.": [
   "scripts/duel/league/queue_view.gd"
+ ],
+ "Hold the %s mouse button. Draw %s. Stop until the ring fills.": [
+  "scripts/ordan/book/spell_lab.gd"
+ ],
+ "Keep holding. Draw %s from the same point, then release.": [
+  "scripts/ordan/book/spell_lab.gd"
+ ],
+ "Draw a wave. Make a quick straight line up and left, then release.": [
+  "scripts/ordan/book/spell_lab.gd"
+ ],
+ "Try a slant. Move left as far as you move up.": [
+  "scripts/ordan/book/spell_lab.gd"
+ ],
+ "Both symbols must be in one stroke. Wait for the flash between them.": [
+  "scripts/ordan/book/spell_lab.gd"
+ ],
+ "Any ending works. For a Bolt, follow the arrow.": [
+  "scripts/ordan/book/spell_lab.gd"
+ ],
+ "Getting up…": [
+  "scripts/ordan/spell_practice.gd"
+ ],
+ "Recovering…": [
+  "scripts/ordan/spell_practice.gd"
  ]
 }

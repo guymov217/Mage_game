@@ -85,7 +85,7 @@ static func glyph_len() -> float:
 func _draw_m(c: Courtyard, bot := false, mid_hit: Callable = Callable(), delay := 0.0) -> Dictionary:
 	var ci := c.caster
 	var a: Wizard = c.wizards[0]
-	var btn := MOUSE_BUTTON_LEFT if ci.dominant_hand == Stroke.Hand.LEFT else MOUSE_BUTTON_RIGHT
+	var btn := MOUSE_BUTTON_LEFT
 	var k := get_viewport().get_visible_rect().size.y / 900.0
 	var rec := {"tip": [], "pen": [], "hand": [], "off_deg": [], "thread": [], "cancelled": false, "max_step": 0.0}
 	if bot:
@@ -272,7 +272,7 @@ func test_the_thread_runs_from_the_tip_to_the_pen_and_fades_with_the_trace() -> 
 	var ci := c.caster
 	var cd := a.conduct
 	t.check(not cd.thread_core.visible and not cd.tip_glow.visible, "no thread before a stroke")
-	_button(MOUSE_BUTTON_RIGHT, true)
+	_button(MOUSE_BUTTON_LEFT, true)
 	await _frames(2)
 	for i in 30:
 		_motion(Vector2(3, -4))
@@ -291,14 +291,14 @@ func test_the_thread_runs_from_the_tip_to_the_pen_and_fades_with_the_trace() -> 
 	await _frames(1)
 	var tint: Color = (cd.thread_core.material_override as ShaderMaterial).get_shader_parameter("tint")
 	t.check(Color(tint.r, tint.g, tint.b).is_equal_approx(Color(1.0, 0.35, 0.1)), "set_trace_color tints the thread too")
-	_button(MOUSE_BUTTON_RIGHT, false)
+	_button(MOUSE_BUTTON_LEFT, false)
 	await _frames(int(0.2 * 120))
 	var fade_mid: float = (cd.thread_core.material_override as ShaderMaterial).get_shader_parameter("fade")
 	t.check(cd.thread_core.visible and fade_mid < 0.7 and fade_mid > 0.2, "released, it fades with the trace (%.2f at 0.2 s)" % fade_mid)
 	await _frames(int(0.35 * 120))
 	t.check(not is_instance_valid(tr) and not cd.thread_core.visible and not cd.tip_glow.visible, "gone with the trace")
 	# Cancelled: grey, as the trace.
-	_button(MOUSE_BUTTON_RIGHT, true)
+	_button(MOUSE_BUTTON_LEFT, true)
 	await _frames(2)
 	for i in 10:
 		_motion(Vector2(4, 2))
@@ -308,7 +308,7 @@ func test_the_thread_runs_from_the_tip_to_the_pen_and_fades_with_the_trace() -> 
 	var grey := Color.hex((Tuning.i("trace.cancel_hex") << 8) | 0xff)
 	tint = (cd.thread_core.material_override as ShaderMaterial).get_shader_parameter("tint")
 	t.check(cd.thread_core.visible and Color(tint.r, tint.g, tint.b).is_equal_approx(grey), "cancelled, the thread turns grey with the trace")
-	_button(MOUSE_BUTTON_RIGHT, false)
+	_button(MOUSE_BUTTON_LEFT, false)
 	await _frames(70)
 	t.check(not cd.thread_core.visible, "and fades out")
 	_done(c)
@@ -539,13 +539,13 @@ func test_released_or_cancelled_he_turns_back_gently_and_the_arm_is_not_thrown_o
 		if lefty:
 			await _draw_m(c, false, Callable(), PROBE_DELAY)
 		else:
-			_button(MOUSE_BUTTON_RIGHT, true)
+			_button(MOUSE_BUTTON_LEFT, true)
 			await _frames(int(0.4 * Engine.physics_ticks_per_second))
 			for i in 40:
 				_motion(Vector2(5, -3))
 				await _frames(1)
 			c.caster.cancel()
-			_button(MOUSE_BUTTON_RIGHT, false)
+			_button(MOUSE_BUTTON_LEFT, false)
 		var yaw_at := a.f.yaw
 		var swung := 0
 		var settle := -1.0

@@ -6,8 +6,8 @@ extends Node
 
 var t
 
-const R := Stroke.Hand.RIGHT     # the wand's hand (the right button)
-const L := Stroke.Hand.LEFT      # the empty hand (the left button: the Ward's)
+const R := Stroke.Hand.RIGHT     # the wand's hand (the left button)
+const L := Stroke.Hand.LEFT      # the empty hand (the right button: the Ward's)
 
 
 func frames(n: int) -> void:
@@ -68,7 +68,7 @@ func draw(c: Courtyard, st: Stroke, h := R) -> void:
 ## The same through the real mouse (the wand hand's button and relative motion).
 ## (Parsed events reach the game at the next frame's flush: the press is parsed with the first motions, unawaited, so the
 ## samples fall in the same frames after the press as through draw().)
-func mouse_draw(st: Stroke, button := MOUSE_BUTTON_RIGHT) -> void:
+func mouse_draw(st: Stroke, button := MOUSE_BUTTON_LEFT) -> void:
 	_button(button, true)
 	var end_t := maxf(st.released_at, st.times[st.size() - 1])
 	var i := 1

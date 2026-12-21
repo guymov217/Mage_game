@@ -144,3 +144,51 @@ func test_book_overlay_suspends_input_and_shortcuts_resume() -> void:
 	await _key(KEY_ENTER)
 	t.check(lab.lesson and lab.court.caster.can_process() and go.size() == 1, "lesson and duel keyboard paths")
 	await _close(lab)
+
+
+func test_lesson_pairs_count_an_actual_raise_and_require_the_reverse_order() -> void:
+	var lab := await _open(true)
+	lab.lesson_step = 6
+	var c := lab.court
+	var finished := []
+	lab.lesson_finished.connect(func(): finished.append(true))
+	var progress := [0.0]
+	c.caster.stroke_started.connect(func(_hand: int, _at: Vector3): progress[0] = lab.pause_progress())
+	var pair := stroke("M", "raise", 0.23, 0.12, 2, {"symbols": ["M", "wave"], "speed": 1.2, "comma_s": 0.55})
+	await draw(c, pair)
+	t.eq(progress[0], 0.0, "the pause gauge starts empty")
+	t.check(c.caster.charged() and lab.lesson_step == 6, "still have to fire the charge")
+	await tap(c)
+	t.eq(c.casting.last_event.spec.form, "raise", "the exact ending from the playtest")
+	t.eq(lab.lesson_step, 7, "fire then water advances even with Raise")
+	await Kit.steps(self, 80)
+	await draw(c, stroke("M", "burst", 0.23, 0.12, 2, {"symbols": ["M", "wave"], "speed": 1.2, "comma_s": 0.55}))
+	t.eq(lab.lesson_step, 7, "the same order cannot finish the lesson")
+	await Kit.steps(self, 80)
+	await draw(c, stroke("wave", "burst", 0.23, 0.12, 2, {"symbols": ["wave", "M"], "speed": 1.2, "comma_s": 0.55}))
+	t.check(lab.lesson_step == 8 and finished.size() == 1, "reverse order without a flick finishes once")
+	await _close(lab)
+
+
+func test_lesson_pause_gauge_tracks_the_recognizer_and_next_symbol() -> void:
+	var lab := await _open(true)
+	lab.lesson_step = 6
+	var c := lab.court
+	var ci := c.caster
+	var first := lab.instruction()
+	var glyph := stroke("M", "burst", 0.22, 0.12, 2)
+	ci.press(R)
+	for i in range(1, glyph.size()):
+		ci.look(glyph.points[i] - glyph.points[i - 1])
+		await frames(1)
+	await frames(20)
+	t.check(lab.pause_progress() > 0.0 and lab.pause_progress() < 1.0, "pause underway")
+	await frames(36)
+	t.check(lab.pause_progress() == 1.0 and lab.instruction() != first and "~" in lab.instruction(), "cue the wave when the comma is real")
+	ci.look(Vector2(10, -5))
+	await frames(2)
+	t.eq(lab.pause_progress(), 1.0, "the second glyph cannot clear the signal")
+	ci.cancel()
+	ci.unpress(R)
+	t.eq(lab.pause_progress(), 0.0, "the next attempt starts with an empty ring")
+	await _close(lab)

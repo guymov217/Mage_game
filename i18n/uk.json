@@ -143,12 +143,10 @@
  "Aim now. Click the %s mouse button to fire.": "Прицілься й натисни %s кнопку миші, щоб вистрілити.",
  "Hold the %s mouse button to draw. Release, then aim a Bolt and click again.": "Затисни %s кнопку миші й малюй. Відпусти, прицілься і клацни ще раз, щоб метнути спис.",
  "Hold the %s mouse button. Draw an M from the lower left and release for a close Burst.": "Затисни %s кнопку миші. Накресли M знизу ліворуч і відпусти кнопку для спалаху зблизька.",
- "Draw a wave. Flick diagonally toward the centre and release to charge a Bolt.": "Намалюй хвилю. Різко проведи по діагоналі до центру й відпусти кнопку, щоб зарядити спис.",
  "Draw a square. Finish with a long horizontal line. Release, aim and click to place the Wall.": "Накресли квадрат і заверши довгою горизонтальною лінією. Відпусти кнопку, прицілься й клацни, щоб звести стіну.",
  "Trace a spiral. Release at the end for an Air Burst.": "Обведи спіраль. Наприкінці відпусти кнопку для вихрового спалаху.",
  "Hold the %s mouse button to raise your Ward.": "Затисни %s кнопку миші, щоб підняти щит.",
  "Lower the Ward. Hold a movement key and press Shift to dash.": "Опусти щит. Утримуй клавішу руху й натисни Shift для ривка.",
- "Keep holding. Pause over %.1f s after the first glyph, draw the second, flick diagonally and release.": "Не відпускай кнопку. Після першого гліфа зачекай понад %.1f с, накресли другий, різко проведи по діагоналі й відпусти.",
  "Compare both orders with C. Open your book with B or press Enter for a duel.": "Натисни C, щоб порівняти обидва порядки, B для книги або Enter для дуелі.",
  "Cast two different glyphs to compare their order.": "Поєднай два різні гліфи, щоб порівняти їхній порядок.",
  "Courtyard": "Подвір’я",
@@ -259,5 +257,13 @@
  "%d seconds per round": "%d секунд на раунд",
  "Watching %s": "Спостереження за %s",
  "Hide behind the shelves. Press Shift to dodge across an aisle.": "Ховайтеся за стелажами. Перетинаючи прохід, натисніть Shift для ривка.",
- "Take cover behind pillars. Press Shift while moving to dodge.": "Ховайтеся за колонами. Для ривка натисніть Shift під час руху."
+ "Take cover behind pillars. Press Shift while moving to dodge.": "Ховайтеся за колонами. Для ривка натисніть Shift під час руху.",
+ "Hold the %s mouse button. Draw %s. Stop until the ring fills.": "Затисни %s кнопку миші. Намалюй %s. Завмри, доки кільце не заповниться.",
+ "Keep holding. Draw %s from the same point, then release.": "Не відпускаючи кнопку, намалюй %s з тієї ж точки, а тоді відпусти.",
+ "Draw a wave. Make a quick straight line up and left, then release.": "Намалюй хвилю. Швидко проведи пряму лінію вгору й ліворуч, тоді відпусти кнопку.",
+ "Try a slant. Move left as far as you move up.": "Спробуй навскіс. Веди мишу ліворуч на ту саму відстань, що й угору.",
+ "Both symbols must be in one stroke. Wait for the flash between them.": "Намалюй обидва символи одним рухом. Між ними дочекайся спалаху.",
+ "Any ending works. For a Bolt, follow the arrow.": "Підійде будь-яке завершення. Для списа веди за стрілкою.",
+ "Getting up…": "Підйом…",
+ "Recovering…": "Відновлення…"
 }

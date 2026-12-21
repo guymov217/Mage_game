@@ -143,12 +143,10 @@
  "Aim now. Click the %s mouse button to fire.": "狙いを定めてマウスの%sボタンで発射。",
  "Hold the %s mouse button to draw. Release, then aim a Bolt and click again.": "マウスの%sボタンを押したまま描こう。離して狙い、もう一度押すと魔弾を放つ。",
  "Hold the %s mouse button. Draw an M from the lower left and release for a close Burst.": "マウスの%sボタンを押したまま左下から M を描き、離すと近距離で炸裂。",
- "Draw a wave. Flick diagonally toward the centre and release to charge a Bolt.": "波線を描き、中心に向かって斜めに素早く払って離すと魔弾を溜める。",
  "Draw a square. Finish with a long horizontal line. Release, aim and click to place the Wall.": "正方形を描き、長い横線で締めくくろう。離して狙い、クリックで壁を立てる。",
  "Trace a spiral. Release at the end for an Air Burst.": "渦巻きをなぞり、最後に離して風の炸裂を放とう。",
  "Hold the %s mouse button to raise your Ward.": "マウスの%sボタンを押し続けて結界を張ろう。",
  "Lower the Ward. Hold a movement key and press Shift to dash.": "結界を解き、移動キーを押しながら Shift でダッシュ。",
- "Keep holding. Pause over %.1f s after the first glyph, draw the second, flick diagonally and release.": "押したまま最初のグリフの後で %.1f 秒より長く止める。次を描き、斜めに払って離そう。",
  "Compare both orders with C. Open your book with B or press Enter for a duel.": "C で二つの順番を比較。B で呪文書を開き、Enter で決闘へ。",
  "Cast two different glyphs to compare their order.": "異なるグリフを二つ組み合わせて唱え、順番の違いを比べよう。",
  "Courtyard": "中庭",
@@ -259,5 +257,13 @@
  "%d seconds per round": "1ラウンド%d秒",
  "Watching %s": "%s を観戦中",
  "Hide behind the shelves. Press Shift to dodge across an aisle.": "本棚の陰に隠れよう。通路を横切るときは Shift で回避。",
- "Take cover behind pillars. Press Shift while moving to dodge.": "柱の陰に身を隠そう。移動中に Shift で回避。"
+ "Take cover behind pillars. Press Shift while moving to dodge.": "柱の陰に身を隠そう。移動中に Shift で回避。",
+ "Hold the %s mouse button. Draw %s. Stop until the ring fills.": "マウスの%sボタンを押したまま、%sを描こう。輪が満ちるまで手を止めよう。",
+ "Keep holding. Draw %s from the same point, then release.": "ボタンを押したまま、同じ点から%sを描いて離そう。",
+ "Draw a wave. Make a quick straight line up and left, then release.": "波線を描き、左上へ素早くまっすぐ線を引いて離そう。",
+ "Try a slant. Move left as far as you move up.": "斜めに引こう。上に動かすのと同じだけ左に動かそう。",
+ "Both symbols must be in one stroke. Wait for the flash between them.": "2つの印を一筆で描こう。次の印を描く前に光るのを待とう。",
+ "Any ending works. For a Bolt, follow the arrow.": "どの締め方でも大丈夫。魔弾を撃つなら矢印に沿って引こう。",
+ "Getting up…": "起き上がり中…",
+ "Recovering…": "回復中…"
 }

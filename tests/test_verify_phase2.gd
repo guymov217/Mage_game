@@ -59,7 +59,7 @@ func _motion(rel_vp: Vector2) -> void:
 	Input.parse_input_event(ev)
 
 ## Draw `st` with `button`; `upto` < 1 stops at that share of the samples with the button still down.
-func _play(st: Stroke, button := MOUSE_BUTTON_RIGHT, upto := 1.0) -> void:
+func _play(st: Stroke, button := MOUSE_BUTTON_LEFT, upto := 1.0) -> void:
 	await _button(button, true)
 	var end_t := maxf(st.released_at, st.times[st.size() - 1])
 	var last_i := int(float(st.size() - 1) * upto)
@@ -85,7 +85,7 @@ func stroke(symbol: String, ending: String, size: float, noise: float, seed_v: i
 	spec.merge(extra, true)
 	return syn.draw(spec)
 
-func _cast(c: Courtyard, st: Stroke, button := MOUSE_BUTTON_RIGHT) -> CastEvent:
+func _cast(c: Courtyard, st: Stroke, button := MOUSE_BUTTON_LEFT) -> CastEvent:
 	var n := c.casting.events.size()
 	await _play(st, button)
 	await _frames(2)
@@ -248,9 +248,9 @@ func test_v_break_attempts() -> void:
 	# a tap with nothing to repeat: fizzles, nothing paid
 	var m0 := p.mana
 	var n := cs.events.size()
-	await _button(MOUSE_BUTTON_RIGHT, true)
+	await _button(MOUSE_BUTTON_LEFT, true)
 	await _frames(3)
-	await _button(MOUSE_BUTTON_RIGHT, false)
+	await _button(MOUSE_BUTTON_LEFT, false)
 	await _frames(3)
 	t.check(cs.events.size() == n and fizz.size() == 1 and _near(p.mana, m0, 1e-3), "a tap with nothing to repeat fizzles, nothing paid (%d fizzles, mana %.2f -> %.2f)" % [fizz.size(), m0, p.mana])
 	# the middle button and Esc while not drawing: nothing happens, nothing paid
@@ -267,9 +267,9 @@ func test_v_break_attempts() -> void:
 	t.check(ev != null and ev.spec.subject == "fire", "a fire cast")
 	await _frames(30)
 	n = cs.events.size()
-	await _button(MOUSE_BUTTON_RIGHT, true)
+	await _button(MOUSE_BUTTON_LEFT, true)
 	await _frames(3)
-	await _button(MOUSE_BUTTON_RIGHT, false)
+	await _button(MOUSE_BUTTON_LEFT, false)
 	await _frames(3)
 	var echo1: CastEvent = cs.last_event if cs.events.size() == n + 1 else null
 	t.check(echo1 != null and echo1.result.echo and echo1.spec.subject == "fire", "a tap after it is an Echo of it (%s)" % (echo1.spec.name if echo1 != null else "nothing"))
@@ -278,9 +278,9 @@ func test_v_break_attempts() -> void:
 	await _frames(30)
 	n = cs.events.size()
 	var fz := fizz.size()
-	await _button(MOUSE_BUTTON_RIGHT, true)
+	await _button(MOUSE_BUTTON_LEFT, true)
 	await _frames(3)
-	await _button(MOUSE_BUTTON_RIGHT, false)
+	await _button(MOUSE_BUTTON_LEFT, false)
 	await _frames(3)
 	var second_echo := cs.events.size() == n + 1 and cs.last_event.result.echo and bool(Grammar.extras(cs.last_event.spec).get("echo", true))
 	print("   second tap: events +%d, fizzles +%d, %s" % [cs.events.size() - n, fizz.size() - fz, cs.last_event.spec.name if cs.events.size() == n + 1 else "-"])
@@ -292,14 +292,14 @@ func test_v_break_attempts() -> void:
 	await _frames(10)
 	n = cs.events.size()
 	var chain := StrokeSynth.new(515).draw({"symbols": ["wave", "M"], "ending": "bolt", "noise": 0.4, "size": 0.25, "events": true, "hz": 120, "comma_s": 0.6, "screen": get_viewport().get_visible_rect().size})
-	await _play(chain, MOUSE_BUTTON_RIGHT, 0.8)
+	await _play(chain, MOUSE_BUTTON_LEFT, 0.8)
 	var tr: WandTrace = c.caster.trace
 	var parts := tr.part_count() if is_instance_valid(tr) else 0
 	m0 = p.mana
 	f0 = p.focus
 	await _button(MOUSE_BUTTON_MIDDLE, true)
 	await _button(MOUSE_BUTTON_MIDDLE, false)
-	await _button(MOUSE_BUTTON_RIGHT, false)
+	await _button(MOUSE_BUTTON_LEFT, false)
 	await _frames(2)
 	var info := cs.last_cancel
 	var est: SpellSpec = info.get("estimate")
@@ -321,18 +321,18 @@ func test_v_break_attempts() -> void:
 	t.check(big != null and big.spec.form == "bolt" and big.spec.size_class == RecognitionResult.Size.LARGE and big.blood_debt > 5.0 and p.mana >= 0.0, "at zero mana a Great bolt still goes out, its cost in blood (%.2f debt)" % (big.blood_debt if big != null else -1.0))
 	# a cancel at zero mana: never below zero
 	p.mana = 0.0
-	await _play(stroke("wave", "wall", 0.25, 0.4, 4444), MOUSE_BUTTON_RIGHT, 0.7)
+	await _play(stroke("wave", "wall", 0.25, 0.4, 4444), MOUSE_BUTTON_LEFT, 0.7)
 	await _button(MOUSE_BUTTON_MIDDLE, true)
 	await _button(MOUSE_BUTTON_MIDDLE, false)
-	await _button(MOUSE_BUTTON_RIGHT, false)
+	await _button(MOUSE_BUTTON_LEFT, false)
 	await _frames(2)
 	t.check(p.mana >= 0.0 and p.mana < 0.5, "a cancel at zero mana takes nothing it does not have (%.3f)" % p.mana)
 	await _frames(30)
 	# both buttons in one frame: one stroke at most, one cast at most
 	p.mana = Tuning.f("mana.max")
 	n = cs.events.size()
-	await _button(MOUSE_BUTTON_RIGHT, true, false)
 	await _button(MOUSE_BUTTON_LEFT, true, false)
+	await _button(MOUSE_BUTTON_RIGHT, true, false)
 	await _frames(2)
 	var st := stroke("M", "bolt", 0.25, 0.4, 4545)
 	for i in range(1, st.size()):
@@ -340,18 +340,18 @@ func test_v_break_attempts() -> void:
 		if i % 3 == 0:
 			await _frames(1)
 	await _frames(2)
-	await _button(MOUSE_BUTTON_RIGHT, false, false)
 	await _button(MOUSE_BUTTON_LEFT, false, false)
+	await _button(MOUSE_BUTTON_RIGHT, false, false)
 	await _frames(3)
 	t.check(cs.events.size() - n <= 1 and not c.caster.drawing, "both buttons in one frame: at most one cast (%d)" % (cs.events.size() - n))
 	# two releases in one frame (the signal twice): the second release is ignored
 	n = cs.events.size()
-	await _play(stroke("M", "bolt", 0.25, 0.4, 4646), MOUSE_BUTTON_RIGHT, 0.999)
+	await _play(stroke("M", "bolt", 0.25, 0.4, 4646), MOUSE_BUTTON_LEFT, 0.999)
 	c.caster.release()
 	c.caster.release()
 	await _frames(3)
 	t.check(cs.events.size() == n + 1, "a release twice in one frame casts once (%d)" % (cs.events.size() - n))
-	await _button(MOUSE_BUTTON_RIGHT, false)
+	await _button(MOUSE_BUTTON_LEFT, false)
 	_done(c)
 
 
@@ -364,7 +364,7 @@ func test_v_wand_arm_cut_mid_stroke() -> void:
 	var p := cs.pool
 	var w: Wizard = c.wizards[0]
 	var n := cs.events.size()
-	await _play(stroke("M", "bolt", 0.25, 0.4, 5151), MOUSE_BUTTON_RIGHT, 0.5)
+	await _play(stroke("M", "bolt", 0.25, 0.4, 5151), MOUSE_BUTTON_LEFT, 0.5)
 	t.check(c.caster.drawing, "drawing")
 	var tr: WandTrace = c.caster.trace
 	var m0 := p.mana
@@ -374,7 +374,7 @@ func test_v_wand_arm_cut_mid_stroke() -> void:
 	t.check(w.f.arm.R.fore.severed and not c.caster.drawing and c.caster.cancel_reason == "wand_lost", "the wand hand cut off mid-stroke drops the stroke")
 	t.check(cs.events.size() == n and _near(float(cs.last_cancel.get("mana_lost", -1.0)), 0.0, 1e-4) and p.mana >= m0 - 1e-3, "no spell and nothing paid for it")
 	t.check(is_instance_valid(tr) and tr.dim < 1.0, "its trace greys")
-	await _button(MOUSE_BUTTON_RIGHT, false)
+	await _button(MOUSE_BUTTON_LEFT, false)
 	var waited := 0
 	while w.f.weapons.get("L") == null and waited < 240:
 		await get_tree().physics_frame
@@ -404,10 +404,10 @@ func _run_det() -> Array:
 		var ev := await _cast(c, s)
 		await _frames(30)
 		out.append("%s q%d c%.4f m%.4f" % [ev.spec.name, ev.spec.quality, ev.spec.mana_cost, ev.mana_after] if ev != null else "none")
-	await _play(stroke("wave", "wall", 0.25, 0.4, 6464), MOUSE_BUTTON_RIGHT, 0.6)
+	await _play(stroke("wave", "wall", 0.25, 0.4, 6464), MOUSE_BUTTON_LEFT, 0.6)
 	await _button(MOUSE_BUTTON_MIDDLE, true)
 	await _button(MOUSE_BUTTON_MIDDLE, false)
-	await _button(MOUSE_BUTTON_RIGHT, false)
+	await _button(MOUSE_BUTTON_LEFT, false)
 	await _frames(2)
 	out.append("cancel %.4f" % float(cs.last_cancel.get("mana_lost", -1.0)))
 	_done(c)
@@ -425,7 +425,7 @@ func test_v_cancel_before_drawing_anything() -> void:
 	t.check(ev != null, "a Great fire bolt (%.2f mana)" % (ev.spec.mana_cost if ev != null else 0.0))
 	await _frames(240)
 	p.mana = Tuning.f("mana.max")
-	await _button(MOUSE_BUTTON_RIGHT, true)
+	await _button(MOUSE_BUTTON_LEFT, true)
 	_motion(Vector2(2, 1))
 	await _frames(2)
 	_motion(Vector2(1, 2))
@@ -433,7 +433,7 @@ func test_v_cancel_before_drawing_anything() -> void:
 	var m0 := p.mana
 	await _button(MOUSE_BUTTON_MIDDLE, true)
 	await _button(MOUSE_BUTTON_MIDDLE, false)
-	await _button(MOUSE_BUTTON_RIGHT, false)
+	await _button(MOUSE_BUTTON_LEFT, false)
 	await _frames(2)
 	var est: SpellSpec = cs.last_cancel.get("estimate")
 	print("   cancel after a 3 px wiggle: estimate %s (%.2f mana, echo %s), mana lost %.2f" % [est.name if est != null else "-", est.mana_cost if est != null else 0.0, str(bool(Grammar.extras(est).get("echo", false))) if est != null else "-", m0 - p.mana])

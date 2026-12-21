@@ -159,7 +159,9 @@ static func orb(d: VfxDirector, spec: SpellSpec, tip_fn: Callable, opts := {}) -
 	o.merge({"tip": tip_fn, "charge_too": true, "draw_only": true}, true)
 	var fx := play(d, "bolt", o)
 	if fx != null:
-		fx.fire_f = 0x7fffffff
+		# A bolt schedules impact independently of release. A preview must
+		# run neither event, even if held well past the nominal flight time.
+		fx.orb_only = true
 	return fx
 
 

@@ -103,6 +103,8 @@ var preview: Dictionary = {}
 const FREE_CANCEL := ["wand_lost", "held", "dodge", "round"]
 ## Fired forms charge at the tip and wait for the fire (the duel); off, every form leaves at the release (the trials).
 var draw_then_aim := false
+## Seconds to aim after release. Only the wooden-target practice lane extends this.
+var charge_max_s := Tuning.f("casting.charge_max_s")
 ## The forms that have power here (the duel: duel.forms); empty: every form. Any other crumbles (`refused`).
 var forms_allowed: Array = []
 ## The draft limits execution only. Keep the complete alphabet in read_opts.
@@ -613,6 +615,7 @@ func _charge(ev: CastEvent) -> void:
 	ch.form = ev.spec.form
 	ch.school = ev.spec.subject
 	ch.t0 = clock
+	ch.duration_s = charge_max_s
 	charge = ch
 	pool.charged = true
 	if input != null:
@@ -635,7 +638,7 @@ func _charge_step(_dt: float) -> void:
 	if not CastBody.hand_there(wizard, side) or input == null or not input.holds_wand(charge.hand):
 		drop_charge("fizzled")   # ("אם זרוע השרביט נכרתת, הקסם הטעון מתפוגג")
 		return
-	if clock + 1e-6 >= charge.t0 + Tuning.f("casting.charge_max_s"):
+	if charge.left_s(clock) <= 1e-6:
 		_fire_now(true, {})
 		return
 	if not input.drawing and input.cam != null and is_instance_valid(input.cam):

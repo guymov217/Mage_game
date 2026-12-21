@@ -1,7 +1,7 @@
 extends Node3D
 ## Build step 7's probe (main.gd --probe ordan_systems): mana, focus, failure by confidence and cancel in the courtyard,
 ## through the first wizard's magister camera. A synthetic mouse drives the REAL input path (Input.parse_input_event of
-## the right button, the middle button and relative mouse motion into CasterInput); the pen follows strokes a player's
+## the left button, the middle button and relative mouse motion into CasterInput); the pen follows strokes a player's
 ## hand draws (StrokeSynth, seeded: a clean hand, and its sloppy hand for the crooked glyph). Deterministic, on the physics
 ## clock; the pen's samples go out once a render frame (FRAME_HZ), and the crooked glyph is the first seeded one that this
 ## recognizer reads, as this probe records it, as a MIXTURE of two bright schools (ice and fire).
@@ -221,7 +221,7 @@ func _drive() -> void:
 			sent = 1
 			press_t = t
 			press_tick = ticks
-			_button(MOUSE_BUTTON_RIGHT, true)
+			_button(MOUSE_BUTTON_LEFT, true)
 			print("LOG t=%.2f lock %d (%s) mana %.1f focus %.1f" % [t, cur, (casts[cur] as Dictionary)["what"], cs.pool.mana, cs.pool.focus])
 		return
 	var c: Dictionary = casts[cur]
@@ -236,11 +236,11 @@ func _drive() -> void:
 			done["rel%d" % cur] = true
 			_button(MOUSE_BUTTON_MIDDLE, true)
 			_button(MOUSE_BUTTON_MIDDLE, false)
-			_button(MOUSE_BUTTON_RIGHT, false)
+			_button(MOUSE_BUTTON_LEFT, false)
 		return
 	if sent >= st.size() and el >= st.released_at and not done.has("rel%d" % cur):
 		done["rel%d" % cur] = true
-		_button(MOUSE_BUTTON_RIGHT, false)
+		_button(MOUSE_BUTTON_LEFT, false)
 
 
 func _on_cast(ev: CastEvent) -> void:

@@ -217,3 +217,165 @@ func test_a_runes_ghost_is_where_it_will_be_carved_and_marks_the_rune_that_goes_
 			r.put_out("test")
 	await tap(c)
 	done(c)
+
+
+## Match main.gd's P entry. No test override of draw_then_aim or charge length.
+func _practice_court() -> Courtyard:
+	var c := Courtyard.open(self, true, true)
+	c.caster.frame_clock = true
+	preload("res://scripts/ordan/spell_practice.gd").attach(c)
+	DuelSpells.attach(c)
+	return c
+
+
+func test_practice_mouse_release_waits_for_the_retargeted_shot() -> void:
+	var c := _practice_court()
+	await frames(60)
+	var cs := c.casting
+	var cam := c.magister
+	var shots: Array = []
+	var at_fire := {}
+	DuelSpells.current.released.connect(func(ev: CastEvent, _effects: Array) -> void:
+		shots.append(ev)
+		at_fire["point"] = cam.aim_hit().point)
+	await mouse_draw(stroke("M", "bolt"), MOUSE_BUTTON_LEFT)
+	await frames(2)
+	if not t.check(cs.charge != null and cs.charge.form == "bolt" and shots.is_empty(), "practice release charges a Bolt"):
+		done(c)
+		return
+	var ev := cs.charge.ev
+	var yaw := cam.yaw
+	var pitch := cam.pitch
+	t.check(not cam.frozen and not c.caster.drawing and cam.overlay.pen == null, "the mouse is free to aim")
+	# Wait longer than a duel would allow. The practice ring and hum must
+	# still count the actual remaining time, independently of the duel fuse.
+	var limit := Tuning.f("casting.practice_aim_s")
+	t.check(limit > Tuning.f("casting.charge_max_s"), "practice gives extra time")
+	await frames(ceili(Tuning.f("casting.charge_max_s") * Engine.physics_ticks_per_second) + 10)
+	if not t.check(cs.charge != null and shots.is_empty(), "the practice Bolt still waits for its click"):
+		done(c)
+		return
+	var left := limit - (cs.clock - ev.charged_at)
+	t.check(absf(cam.overlay.fuse_left_s - left) < 0.02 and absf(cam.overlay.fuse - left / limit) < 0.02, "reticle uses the practice timer")
+	# The final motion and click may arrive in a single input batch.
+	motion_ev(turn_px(40.0) + Vector2(0, -30))
+	await button_ev(MOUSE_BUTTON_LEFT, true)
+	await button_ev(MOUSE_BUTTON_LEFT, false)
+	await frames(2)
+	t.check(absf(angle_difference(yaw, cam.yaw)) > deg_to_rad(30.0) and cam.pitch > pitch, "free yaw and pitch")
+	if t.check(shots == [ev] and not ev.auto_fired, "one manual shot, no second glyph"):
+		t.check(ev.lock_point.distance_to(ev.press_point) > 1.0, "the old aim point was discarded")
+		t.check(ev.lock_point.distance_to(at_fire.point) < 0.05, "the shot goes to the new crosshair")
+		t.check(ev.aim_dir.dot(ev.tip.direction_to(ev.lock_point)) > 0.999, "physical launch direction")
+	t.check(cam.overlay.fuse_left_s < 0.0 and not cs.echo_pending(), "the ring cleared without an Echo")
+	done(c)
+
+
+func test_practice_keeps_close_burst_instant_and_auto_fires_an_unattended_wall() -> void:
+	var c := _practice_court()
+	await frames(60)
+	var shots: Array = []
+	c.casting.cast.connect(func(ev: CastEvent) -> void: shots.append(ev))
+	await mouse_draw(stroke("M", "burst"), MOUSE_BUTTON_LEFT)
+	await frames(2)
+	t.check(shots.size() == 1 and shots[0].spec.form == "burst" and c.casting.charge == null, "close Burst remains instant")
+	await frames(40)
+	await mouse_draw(stroke("square", "wall"), MOUSE_BUTTON_LEFT)
+	await frames(2)
+	var view := _view(c)
+	if not t.check(view != null and view.ghost_kind == "wall", "a placeable Wall has a practice preview"):
+		done(c)
+		return
+	var first: Vector3 = view.ghost_info.at
+	motion_ev(turn_px(-30.0))
+	await frames(3)
+	t.check(first.distance_to(view.ghost_info.at) > 1.0, "the preview follows the mouse")
+	var duration := Tuning.f("casting.practice_aim_s")
+	await frames(ceili(duration * Engine.physics_ticks_per_second))
+	if t.check(shots.size() == 2 and shots[1].auto_fired, "unattended Wall still fires once"):
+		var ev: CastEvent = shots[1]
+		t.check(absf(ev.fired_at - ev.charged_at - duration) < 0.01, "practice auto-fire uses its own duration")
+	done(c)
+
+
+func test_the_held_orb_has_no_impact_or_flight_before_the_firing_click() -> void:
+	var c := _practice_court()
+	await frames(60)
+	await charge_bolt(c)
+	var v := _view(c)
+	if not t.check(v != null, "charging a Bolt in the practice lane"):
+		done(c)
+		return
+	# Headless play normally hides this one visual. Run the real presenter
+	# on a separate visual clock, past the old preview's impact frame.
+	var d := SpellPresenter.director(c)
+	d.manual = true
+	v.orb = SpellPresenter.orb(d, c.casting.charge.ev.spec, c.casting.wizard.tip)
+	var orb := v.orb
+	if not t.check(orb != null, "a practice orb was created"):
+		done(c)
+		return
+	var n := floori(Tuning.f("casting.practice_aim_s") * SpellFx.FPS)
+	for i in n:
+		d.step(1.0 / SpellFx.FPS)
+		if orb.done or orb.phase != "charge":
+			break
+	t.check(orb.phase == "charge" and not orb.done and orb._orb != null, "the visual orb stays at the tip until its owner fires")
+	t.check(not orb.beats.has("impact") and not orb.beats.has("release"), "no phantom impact or release while aiming")
+	await tap(c)
+	t.check(orb.done and not orb.beats.has("impact"), "the firing click retires the preview without striking")
+	done(c)
+
+
+func test_practice_oversized_glyph_preserves_pen_path_and_recognition() -> void:
+	var c := _practice_court()
+	await frames(60)
+	var ci := c.caster
+	var ov := ci.cam.overlay
+	var st := stroke("M", "bolt", 0.25, 0.15)
+	# Expand the entire gesture, keeping the relative sample times. Its
+	# starting point is the crosshair and several strokes leave the screen.
+	for i in range(1, st.size()):
+		st.points[i] = st.points[0] + 6.0 * (st.points[i] - st.points[0])
+	await mouse_draw(st, MOUSE_BUTTON_LEFT)
+	await frames(2)
+	var raw := ci.last_stroke
+	if not t.check(raw != null and raw.size() == st.size(), "all relative motions reached the recognizer"):
+		done(c)
+		return
+	var outside := false
+	var error := 0.0
+	for i in raw.size():
+		var expected := raw.crosshair + st.points[i] - st.points[0]
+		outside = outside or not Rect2(Vector2.ZERO, raw.screen_size).has_point(expected)
+		error = maxf(error, raw.points[i].distance_to(expected))
+	t.check(outside and error < 0.1, "no edge clipping or lost motion on the way back (%.3f px)" % error)
+	t.check(ci.charged() and c.casting.charge.school == "fire" and c.casting.charge.form == "bolt", "the oversized M still charges a Fire Bolt")
+	t.check(ci.last_trace.m_per_px < Tuning.f("trace.size_m_per_screen_h") / raw.screen_height(), "only the world ink was reduced")
+	t.check(ov.pen == null and ov.pen_fit == 1.0, "pen scale resets on release")
+	done(c)
+
+
+func test_practice_left_draws_right_guards_even_after_transferring_the_wand() -> void:
+	var c := Courtyard.open(self, true, true)
+	var kit: Variant = preload("res://scripts/ordan/spell_practice.gd").attach(c)
+	DuelSpells.attach(c)
+	var ci := c.caster
+	ci.frame_clock = true
+	await frames(45)
+	for side in [R, L]:
+		t.eq(ci.wand_hand(), side, "physical wand hand")
+		await button_ev(MOUSE_BUTTON_RIGHT, true)
+		t.check(kit.ward.up and not ci.drawing, "right holds the real pane")
+		await button_ev(MOUSE_BUTTON_RIGHT, false)
+		t.check(not kit.ward.up, "the pane lowers on release")
+		await button_ev(MOUSE_BUTTON_LEFT, true)
+		t.check(ci.drawing and ci.stroke.hand == side, "left still draws with the actual wand")
+		await button_ev(MOUSE_BUTTON_MIDDLE, true)
+		await button_ev(MOUSE_BUTTON_LEFT, false)
+		await button_ev(MOUSE_BUTTON_MIDDLE, false)
+		if side == R:
+			t.check(ci.swap_hand(), "transfer to the other hand")
+			await frames(ceili(Tuning.f("casting.hand_swap_s") * 120.0) + 6)
+	done(c)
+	await frames(3)

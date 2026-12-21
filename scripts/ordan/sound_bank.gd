@@ -67,6 +67,15 @@ static func stream(path: String) -> AudioStream:
 	return _streams[path]
 
 
+## Hold the practice player's drawing layers and breaths across repeated
+## casts. No player, random selection or change to the live voice mix.
+static func warm_cast(identity: String) -> void:
+	for ev in ["cast.lock", "cast.draw.core", "cast.draw.shimmer", "cast.draw.air",
+			"cast.spark", "cast.release", "voice.breath_in", "voice.release_breath", "voice.mumble"]:
+		for path in files_of(resolve(ev), identity):
+			stream(path)
+
+
 ## The buses (default_bus_layout.tres holds them; this makes any that are missing and sets every level and effect from
 ## tuning, so data/tuning.json stays the one place for the numbers): Master with a limiter; Voices and SFX with the
 ## courtyard's stone (a delay of two bright early slaps, then a medium reverb tail); Ambience; Music.

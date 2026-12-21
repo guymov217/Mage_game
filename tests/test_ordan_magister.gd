@@ -209,13 +209,13 @@ func test_lock_draw_release_through_the_mouse() -> void:
 	ci.stroke_released.connect(func(s: Stroke, at: Vector3) -> void: got.append([s, at]))
 	var started := []
 	ci.stroke_started.connect(func(h: int, at: Vector3) -> void: started.append(h))
-	# The left button is the left hand: his is empty, it does not draw.
-	await _button(MOUSE_BUTTON_LEFT, true)
-	t.check(not ci.drawing, "the left button (the empty left hand) does not draw")
-	await _button(MOUSE_BUTTON_LEFT, false)
-	var expect: Vector3 = cam.aim_hit().point
+	# The right button guards with the empty hand, it does not draw.
 	await _button(MOUSE_BUTTON_RIGHT, true)
-	t.check(ci.drawing and started == [Stroke.Hand.RIGHT], "the right button (the wand's hand) locks and starts the stroke")
+	t.check(not ci.drawing, "the right button (the empty left hand) does not draw")
+	await _button(MOUSE_BUTTON_RIGHT, false)
+	var expect: Vector3 = cam.aim_hit().point
+	await _button(MOUSE_BUTTON_LEFT, true)
+	t.check(ci.drawing and started == [Stroke.Hand.RIGHT], "the left button (the wand's hand) locks and starts the stroke")
 	t.check(ci.lock_point.distance_to(expect) < 0.05, "locked on the point under the crosshair (%s vs %s)" % [ci.lock_point, expect])
 	t.check(ci.rune.visible and ci.rune.global_position.distance_to(ci.lock_point) < 0.1, "the rune is on the locked point")
 	t.check(ci.rune.layers == MagisterCam.caster_layer(0) and (cam.cull_mask & ci.rune.layers) != 0, "on the caster's own layer, which his camera draws")
@@ -247,19 +247,19 @@ func test_lock_draw_release_through_the_mouse() -> void:
 	t.check(s.hand == Stroke.Hand.RIGHT and s.dominant_hand == Stroke.Hand.RIGHT and s.screen_size == cam.get_viewport().get_visible_rect().size, "hand, dominant hand and screen size")
 	t.check(s.caster_screen.y > s.crosshair.y, "his body below the crosshair on the screen (%.0f)" % s.caster_screen.y)
 	await _frames(6)
-	await _button(MOUSE_BUTTON_RIGHT, false)
+	await _button(MOUSE_BUTTON_LEFT, false)
 	t.check(not ci.drawing and got.size() == 1 and got[0][0] == s, "the release ends it and hands the stroke on")
 	t.check(s.released_at >= s.times[s.size() - 1] and s.released_at > 0.0 and s.end_hold() > 0.03, "released_at set, after the last sample (hold %.3f s)" % s.end_hold())
 	t.check((got[0][1] as Vector3).distance_to(lock0) < 1e-6, "with the locked point")
 	t.check(not ci.rune.visible, "the rune goes")
 	await _move(Vector2(100, 0))
 	t.check(cam.yaw < yaw0 - 0.05, "the camera turns again after the release")
-	# Accessibility: the buttons swapped, the left button is the right hand.
+	# Accessibility: the buttons swapped, the right button is the right hand.
 	ci.swap_buttons = true
-	await _button(MOUSE_BUTTON_LEFT, true)
-	t.check(ci.drawing and ci.stroke.hand == Stroke.Hand.RIGHT, "swapped, the left button draws with the wand's (right) hand")
+	await _button(MOUSE_BUTTON_RIGHT, true)
+	t.check(ci.drawing and ci.stroke.hand == Stroke.Hand.RIGHT, "swapped, the right button draws with the wand's (right) hand")
 	await _move(Vector2(30, 30))
-	await _button(MOUSE_BUTTON_LEFT, false)
+	await _button(MOUSE_BUTTON_RIGHT, false)
 	t.check(not ci.drawing and got.size() == 2, "and its release ends it")
 	_done(c)
 
@@ -273,12 +273,12 @@ func test_walking_slows_to_seventy_percent_while_drawing() -> void:
 	await _steps(120)
 	var free := await _horiz_speed(a, 120)
 	t.check(is_equal_approx(a.move_world.length(), 1.0), "walking: the full pace asked")
-	await _button(MOUSE_BUTTON_RIGHT, true)
+	await _button(MOUSE_BUTTON_LEFT, true)
 	await _steps(2)
 	t.check(absf(a.move_world.length() - 0.7) < 1e-4 and absf(Tuning.f("casting.walk_speed_while_drawing") - 0.7) < 1e-6, "drawing: 0.7 of it asked (%.3f)" % a.move_world.length())
 	await _steps(100)
 	var drawing := await _horiz_speed(a, 120)
-	await _button(MOUSE_BUTTON_RIGHT, false)
+	await _button(MOUSE_BUTTON_LEFT, false)
 	await _key(KEY_D, false)
 	var ratio := drawing / maxf(0.01, free)
 	print("   walk %.3f m/s, drawing %.3f m/s, ratio %.3f" % [free, drawing, ratio])
@@ -287,13 +287,13 @@ func test_walking_slows_to_seventy_percent_while_drawing() -> void:
 	_done(c)
 
 
-func test_the_trace_grows_faces_the_point_reads_right_for_the_foe_and_fades() -> void:
+func test_the_trace_tracks_the_mouse_from_both_sides_and_fades() -> void:
 	var c := _court()
 	await _steps(90)
 	var ci := c.caster
 	var a: Wizard = c.wizards[0]
 	var b: Wizard = c.wizards[1]
-	await _button(MOUSE_BUTTON_RIGHT, true)
+	await _button(MOUSE_BUTTON_LEFT, true)
 	var tr := ci.trace
 	t.check(tr != null and is_instance_valid(tr) and tr.is_inside_tree(), "a trace in the world from the lock")
 	t.check(tr.get_parent() == a.get_parent() and tr.core.layers == 1, "in the world (the scene, visual layer 1): every camera sees it")
@@ -321,18 +321,24 @@ func test_the_trace_grows_faces_the_point_reads_right_for_the_foe_and_fades() ->
 	mine.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	add_child(mine)
 	mine.global_transform = c.magister.global_transform
-	var lft := tr.world_of(Vector2(700, 450))
-	var rgt := tr.world_of(Vector2(900, 450))
-	var top := tr.world_of(Vector2(800, 350))
-	var bot := tr.world_of(Vector2(800, 550))
-	t.check(foe_eye.unproject_position(rgt).x > foe_eye.unproject_position(lft).x, "the foe sees the stroke's right on his right (not mirrored)")
-	t.check(foe_eye.unproject_position(top).y < foe_eye.unproject_position(bot).y, "and its top on top")
-	t.check(mine.unproject_position(rgt).x < mine.unproject_position(lft).x, "the caster, behind it, sees it mirrored")
-	# The flick's end (up and to the right on the caster's screen) is up and to the foe's right.
 	var last := tr.pts[tr.pts.size() - 1]
 	var vee := tr.pts[tr.pts.size() - 4]
-	t.check(foe_eye.unproject_position(tr.world_of(last)).x > foe_eye.unproject_position(tr.world_of(vee)).x, "the flick runs to the foe's right")
-	await _button(MOUSE_BUTTON_RIGHT, false)
+	var samples := tr.pts.duplicate()
+	var basis := tr.global_transform.basis
+	for eye: Camera3D in [mine, foe_eye, mine]:
+		eye.current = true
+		await _frames(2)
+		var lft := tr.world_of(Vector2(700, 450))
+		var rgt := tr.world_of(Vector2(900, 450))
+		var top := tr.world_of(Vector2(800, 350))
+		var bot := tr.world_of(Vector2(800, 550))
+		t.check(eye.unproject_position(rgt).x > eye.unproject_position(lft).x, "pen goes right from either view")
+		t.check(eye.unproject_position(top).y < eye.unproject_position(bot).y, "up remains up")
+		t.check(eye.unproject_position(tr.world_of(last)).x > eye.unproject_position(tr.world_of(vee)).x, "right flick reads right")
+		t.check(tr.sparks.global_position.distance_to(tr.world_of(last)) < 0.001, "lit tip follows displayed ink")
+		t.check(tr.pts == samples and tr.global_transform.basis == basis, "changing the view cannot change the spell or wand")
+	c.magister.current = true
+	await _button(MOUSE_BUTTON_LEFT, false)
 	t.check(is_instance_valid(tr) and tr.released, "released, it is still there, fading")
 	var c_after := tr.global_position
 	await _frames(int(0.2 * 120))
@@ -341,11 +347,11 @@ func test_the_trace_grows_faces_the_point_reads_right_for_the_foe_and_fades() ->
 	await _frames(int(0.3 * 120))
 	t.check(not is_instance_valid(tr), "gone 0.5 s after the release")
 	# A colour once the school is known (the recognizer's hook).
-	await _button(MOUSE_BUTTON_RIGHT, true)
+	await _button(MOUSE_BUTTON_LEFT, true)
 	var tr2 := ci.trace
 	tr2.set_trace_color(Color(1.0, 0.35, 0.1))
 	t.check(tr2.color.is_equal_approx(Color(1.0, 0.35, 0.1)), "set_trace_color tints it")
-	await _button(MOUSE_BUTTON_RIGHT, false)
+	await _button(MOUSE_BUTTON_LEFT, false)
 	foe_eye.queue_free()
 	mine.queue_free()
 	_done(c)
@@ -362,13 +368,13 @@ func test_the_wand_arm_points_at_the_locked_point() -> void:
 	# Aimed a little up, at the far wall's top: the arm lifts the wand toward it.
 	await _move(Vector2(0, -90))
 	await _steps(30)
-	await _button(MOUSE_BUTTON_RIGHT, true)
+	await _button(MOUSE_BUTTON_LEFT, true)
 	await _steps(90)
 	var ang := _wand_angle(wand, ci.lock_point)
 	var hand_y := a.f.hand_world("R").y
 	print("   wand to the locked point %.1f deg (calm stance to the foe %.1f deg), hand at %.2f m" % [ang, calm, hand_y])
 	t.check(ang < 30.0, "the wand points at the locked point within 30 degrees (%.1f)" % ang)
-	await _button(MOUSE_BUTTON_RIGHT, false)
+	await _button(MOUSE_BUTTON_LEFT, false)
 	await _steps(90)
 	t.check(a.aim_point == null and a.f.hand_world("R").y < hand_y, "released, the arm goes back to the calm stance")
 	_done(c)
@@ -419,7 +425,7 @@ func test_the_middle_button_cancels_the_stroke_without_casting() -> void:
 	var can := []
 	ci.stroke_released.connect(func(s: Stroke, at: Vector3) -> void: rel.append(s))
 	ci.stroke_cancelled.connect(func(s: Stroke, at: Vector3) -> void: can.append(s))
-	await _button(MOUSE_BUTTON_RIGHT, true)
+	await _button(MOUSE_BUTTON_LEFT, true)
 	await _move(Vector2(30, -40))
 	var tr := ci.trace
 	await _button(MOUSE_BUTTON_MIDDLE, true)
@@ -428,13 +434,13 @@ func test_the_middle_button_cancels_the_stroke_without_casting() -> void:
 	var grey := Color.hex((Tuning.i("trace.cancel_hex") << 8) | 0xff)
 	t.check(is_instance_valid(tr) and tr.color.is_equal_approx(grey), "the trace turns grey")
 	await _button(MOUSE_BUTTON_MIDDLE, false)
-	await _button(MOUSE_BUTTON_RIGHT, false)
+	await _button(MOUSE_BUTTON_LEFT, false)
 	t.check(rel.is_empty(), "the button coming up afterwards casts nothing")
 	# Esc's path (letting the mouse go) calls the same cancel.
-	await _button(MOUSE_BUTTON_RIGHT, true)
+	await _button(MOUSE_BUTTON_LEFT, true)
 	ci.cancel()
 	t.check(not ci.drawing and rel.is_empty() and can.size() == 2, "cancel() drops a stroke without releasing it")
-	await _button(MOUSE_BUTTON_RIGHT, false)
+	await _button(MOUSE_BUTTON_LEFT, false)
 	_done(c)
 
 
@@ -449,7 +455,7 @@ func test_the_wand_lost_mid_stroke_cancels_and_an_empty_hand_never_draws() -> vo
 	var can := []
 	ci.stroke_released.connect(func(s: Stroke, at: Vector3) -> void: rel.append(s))
 	ci.stroke_cancelled.connect(func(s: Stroke, at: Vector3) -> void: can.append(s))
-	await _button(MOUSE_BUTTON_RIGHT, true)
+	await _button(MOUSE_BUTTON_LEFT, true)
 	await _move(Vector2(20, -20))
 	t.check(ci.drawing, "drawing")
 	# (Blasts on the forearm, as the verifier's test does, until it is off and the wand with it.)
@@ -470,9 +476,9 @@ func test_the_wand_lost_mid_stroke_cancels_and_an_empty_hand_never_draws() -> vo
 	await _steps(2)
 	t.check(not ci.drawing and not c.magister.frozen, "the stroke is dropped with the wand")
 	t.check(rel.is_empty() and can.size() == 1, "cancelled, not cast (released %d, cancelled %d)" % [rel.size(), can.size()])
-	await _button(MOUSE_BUTTON_RIGHT, false)
+	await _button(MOUSE_BUTTON_LEFT, false)
 	t.eq(ci.wand_hand(), -1, "no wand hand")
-	for b in [MOUSE_BUTTON_RIGHT, MOUSE_BUTTON_LEFT]:
+	for b in [MOUSE_BUTTON_LEFT, MOUSE_BUTTON_RIGHT]:
 		await _button(b, true)
 		t.check(not ci.drawing, "with no wand, button %d draws nothing" % b)
 		await _button(b, false)
@@ -513,7 +519,7 @@ func test_play_clock_spreads_a_frames_batch_of_samples_over_the_frame() -> void:
 	var c := Courtyard.open(self, true)
 	c.caster.frame_clock = false
 	await _steps(60)
-	await _button(MOUSE_BUTTON_RIGHT, true)
+	await _button(MOUSE_BUTTON_LEFT, true)
 	await _frames(2)
 	var s := c.caster.stroke
 	var n0 := s.size()
@@ -539,6 +545,6 @@ func test_play_clock_spreads_a_frames_batch_of_samples_over_the_frame() -> void:
 	t.check(mono and s.times[n0] > t_prev, "each later than the one before")
 	t.check(s.times[n1 - 1] - s.times[n0] > 0.001, "spread over the frame (%.5f s), not stamped at once" % (s.times[n1 - 1] - s.times[n0]))
 	t.check(hi - lo < 1e-4 + 0.05 * hi, "evenly")
-	await _button(MOUSE_BUTTON_RIGHT, false)
+	await _button(MOUSE_BUTTON_LEFT, false)
 	t.check(s.released_at >= s.times[n1 - 1], "released after the last")
 	_done(c)

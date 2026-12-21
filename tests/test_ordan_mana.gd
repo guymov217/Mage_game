@@ -56,7 +56,7 @@ func _motion(rel_vp: Vector2) -> void:
 
 ## A stroke drawn through the real input with `button` (the wand's hand), each sample in the frame its time falls in.
 ## `upto` < 1: stop drawing at that share of the samples and leave the button down (a cancel follows).
-func _play(st: Stroke, button := MOUSE_BUTTON_RIGHT, upto := 1.0) -> void:
+func _play(st: Stroke, button := MOUSE_BUTTON_LEFT, upto := 1.0) -> void:
 	await _button(button, true)
 	var end_t := maxf(st.released_at, st.times[st.size() - 1])
 	var last_i := int(float(st.size() - 1) * upto)
@@ -101,7 +101,7 @@ func _flashes(c: Courtyard) -> Array:
 			out.append(n)
 	return out
 
-func _cast(c: Courtyard, st: Stroke, button := MOUSE_BUTTON_RIGHT) -> CastEvent:
+func _cast(c: Courtyard, st: Stroke, button := MOUSE_BUTTON_LEFT) -> CastEvent:
 	var n := c.casting.events.size()
 	await _play(st, button)
 	await _frames(2)
@@ -250,7 +250,7 @@ func test_a_cancel_leaves_a_grey_trace_that_fades_and_costs_per_the_doc() -> voi
 		await _frames(30)
 		var n := cs.events.size()
 		var st := clean("wave", "wall")
-		await _play(st, MOUSE_BUTTON_RIGHT, 0.7)
+		await _play(st, MOUSE_BUTTON_LEFT, 0.7)
 		var tr: WandTrace = c.caster.trace
 		var m0 := p.mana
 		var f0 := p.focus
@@ -260,7 +260,7 @@ func test_a_cancel_leaves_a_grey_trace_that_fades_and_costs_per_the_doc() -> voi
 		else:
 			await _key(KEY_ESCAPE, true)
 			await _key(KEY_ESCAPE, false)
-		await _button(MOUSE_BUTTON_RIGHT, false)
+		await _button(MOUSE_BUTTON_LEFT, false)
 		await _frames(2)
 		t.check(cs.events.size() == n and not c.caster.drawing and c.caster.cancel_reason == way, "%s: the stroke is dropped, no spell" % way)
 		t.check(is_instance_valid(tr) and tr.released and _col_near(tr.part_color(0), grey) and _col_near(tr.line_color(tr.pts.size() - 1), grey) and is_equal_approx(tr.dim, Tuning.f("trace.cancel_energy")) and tr.dim < 1.0, "%s: the trace turns grey and dull (\"העקבה הופכת אפורה\")" % way)
@@ -414,7 +414,7 @@ func test_a_cut_off_wand_hand_drops_the_wand_the_other_catches_it_and_no_hands_l
 	var n := cs.events.size()
 	await _play(clean("M"), MOUSE_BUTTON_RIGHT)
 	await _frames(2)
-	t.check(cs.events.size() == n, "the cut-off hand's button draws nothing")
+	t.check(cs.events.size() == n, "the guard button draws nothing")
 	var ev := await _cast(c, stroke("M", "bolt", 0.25, 0.4, 31, {"hand": Stroke.Hand.LEFT, "dominant": Stroke.Hand.RIGHT}), MOUSE_BUTTON_LEFT)
 	t.check(ev != null and ev.hand == Stroke.Hand.LEFT, "the hand that is left casts")
 	await _cut_forearm(f, "L")
@@ -476,10 +476,10 @@ func _run_all() -> Array:
 		await _frames(20)
 		var ev: CastEvent = c.casting.last_event
 		out.append(_numbers(ev))
-	await _play(clean("square", "rune"), MOUSE_BUTTON_RIGHT, 0.6)
+	await _play(clean("square", "rune"), MOUSE_BUTTON_LEFT, 0.6)
 	await _button(MOUSE_BUTTON_MIDDLE, true)
 	await _button(MOUSE_BUTTON_MIDDLE, false)
-	await _button(MOUSE_BUTTON_RIGHT, false)
+	await _button(MOUSE_BUTTON_LEFT, false)
 	out.append("cancel %.4f %.4f" % [float(c.casting.last_cancel.get("mana_lost", -1.0)), float(c.casting.last_cancel.get("focus_cost", -1.0))])
 	c.casting.pool.focus = 0.0
 	await get_tree().physics_frame

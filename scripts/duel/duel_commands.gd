@@ -21,6 +21,8 @@ var _axis := Vector2.ZERO
 var _batch := PackedVector3Array()
 var _seq := 0
 var _pen := -1
+var _raw_pen := Vector2.ZERO
+var _canvas := Vector2.ZERO
 var _ink: Line2D
 var _scripted: Stroke
 var _cursor := 0
@@ -59,7 +61,7 @@ func look(rel: Vector2) -> void:
 
 
 # As in Stroke.to_net(), measure the pen in screen heights so two window
-# sizes can play together. A clamped cursor sends the actual motion only.
+# sizes can play together. Send the original motion, never a display scale.
 func _draw(delta: Vector2, height: float) -> void:
 	_push(PEN, (delta / maxf(1.0, height)).limit_length(8.0))
 
@@ -115,8 +117,7 @@ func _pen_up(ci: CasterInput) -> void:
 		_ink = null
 	if not is_instance_valid(ci) or not is_instance_valid(ci.cam):
 		return
-	ci.cam.overlay.pen = null
-	ci.cam.overlay.dim = false
+	ci.cam.overlay.end_pen()
 
 
 ## Caller owns mouse capture and invokes this in place of the guest controller.
@@ -124,16 +125,23 @@ func _pen_up(ci: CasterInput) -> void:
 func input(ev: InputEvent, ci: CasterInput) -> bool:
 	if ev is InputEventMouseMotion:
 		if _pen >= 0:
-			var vs := ci.get_viewport().get_visible_rect().size
-			var at: Vector2 = ci.cam.overlay.pen if ci.cam.overlay.pen != null else vs * 0.5
-			var next := (at + (ev as InputEventMouseMotion).relative).clamp(Vector2.ZERO, vs)
-			ci.cam.overlay.pen = next
+			var rel := (ev as InputEventMouseMotion).relative
+			if not rel.is_finite():
+				return true
+			var ov := ci.cam.overlay
+			var previous := ov.pen_fit
+			_raw_pen += rel
+			ov.move_pen(_raw_pen)
 			if is_instance_valid(_ink) and _ink.get_point_count() < MAX_DRAW:
 				# Once the authoritative coloured trace arrives, let it take
 				# the lead. A faint local tip still tracks this frame's motion.
 				_ink.modulate.a = 0.22 if ci.drawing else 1.0
-				_ink.add_point(next)
-			_draw(next - at, vs.y)
+				_ink.add_point(_raw_pen)
+				if ov.pen_fit != previous:
+					_ink.position = _canvas * 0.5 * (1.0 - ov.pen_fit)
+					_ink.scale = Vector2.ONE * ov.pen_fit
+					_ink.width = maxf(1.5, _canvas.y / 350.0) / ov.pen_fit
+			_draw(rel, _canvas.y)
 		else:
 			ci.cam.turn(ev.relative)
 			aim(ci.cam.yaw, ci.cam.pitch)
@@ -146,17 +154,18 @@ func input(ev: InputEvent, ci: CasterInput) -> bool:
 			return true
 		if ev.button_index not in [MOUSE_BUTTON_LEFT, MOUSE_BUTTON_RIGHT]:
 			return false
-		var hand := ci.hand_of_button(ev.button_index)
+		var hand := ci.mouse_hand(ev, wand)
 		if ev.pressed:
 			press(hand)
 			if playing and hand == wand and not charged and not ci.charged() and not ci.ward_held() and _pen < 0:
 				_pen = hand
-				ci.cam.overlay.pen = ci.get_viewport().get_visible_rect().size * 0.5
-				ci.cam.overlay.dim = true
+				_canvas = ci.get_viewport().get_visible_rect().size
+				_raw_pen = _canvas * 0.5
+				ci.cam.overlay.begin_pen(_canvas)
 				_ink = Line2D.new()
-				_ink.width = maxf(1.5, ci.get_viewport().get_visible_rect().size.y / 350.0)
+				_ink.width = maxf(1.5, _canvas.y / 350.0)
 				_ink.default_color = VfxData.col("vfx.ref_chalk")
-				_ink.add_point(ci.cam.overlay.pen)
+				_ink.add_point(_raw_pen)
 				ci.cam.overlay.add_child(_ink)
 		else:
 			unpress(hand)

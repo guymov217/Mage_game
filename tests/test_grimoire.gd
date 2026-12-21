@@ -125,3 +125,19 @@ func test_bad_rows_are_isolated_and_unreadable_attempts_do_not_add_spells() -> v
 	Save.data[Book.SAVE_KEY] = "corrupt"
 	t.check(Book.entries().is_empty(), "bad top level")
 	t.eq(Book.record(_attempt("tried")).attempts, 1, "new progress still saves")
+
+
+
+func test_many_hits_keep_the_latest_page_across_an_immediate_reload() -> void:
+	for i in 12:
+		Book.record(_attempt("known"))
+	Save.set_value("untouched", "new value")
+	for i in 7:
+		Book.record(_attempt("tried"))
+	t.eq(Book.entries()[0].attempts, 19, "the page updates on the same frame")
+	Save.reset()
+	Save.load_save()
+	var page: Dictionary = Book.entries()[0]
+	t.eq(page.attempts, 19, "no newer entry was overwritten by an old snapshot")
+	t.eq(page.hits, 12, "all successes persist")
+	t.eq(Save.get_value("untouched"), "new value", "normal profile updates serialize behind the writer")

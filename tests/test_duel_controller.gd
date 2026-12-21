@@ -302,10 +302,10 @@ func test_a_bot_input_ignores_the_real_mouse() -> void:
 	bot.stroke_started.connect(func(_h: int, _p: Vector3) -> void: began[0] += 1)
 	var dodged := [0]
 	bot.dodge_pressed.connect(func(_d: Vector3) -> void: dodged[0] += 1)
-	await button_ev(MOUSE_BUTTON_RIGHT, true)
+	await button_ev(MOUSE_BUTTON_LEFT, true)
 	motion_ev(Vector2(80, 0))
 	await frames(2)
-	await button_ev(MOUSE_BUTTON_RIGHT, false)
+	await button_ev(MOUSE_BUTTON_LEFT, false)
 	motion_ev(Vector2(120, 0))
 	await key_ev(KEY_SHIFT, true)
 	await key_ev(KEY_SHIFT, false)

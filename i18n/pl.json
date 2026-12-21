@@ -143,12 +143,10 @@
  "Aim now. Click the %s mouse button to fire.": "Wyceluj i naciśnij %s przycisk myszy, by strzelić.",
  "Hold the %s mouse button to draw. Release, then aim a Bolt and click again.": "Przytrzymaj %s przycisk myszy i rysuj. Puść, wyceluj i kliknij ponownie, by rzucić włócznię.",
  "Hold the %s mouse button. Draw an M from the lower left and release for a close Burst.": "Przytrzymaj %s przycisk myszy. Narysuj M od lewego dolnego rogu i puść przycisk, by wywołać rozbłysk z bliska.",
- "Draw a wave. Flick diagonally toward the centre and release to charge a Bolt.": "Narysuj falę. Machnij po skosie do środka i puść przycisk, by naładować włócznię.",
  "Draw a square. Finish with a long horizontal line. Release, aim and click to place the Wall.": "Narysuj kwadrat i zakończ go długą poziomą linią. Puść przycisk, wyceluj i kliknij, by postawić mur.",
  "Trace a spiral. Release at the end for an Air Burst.": "Obrysuj spiralę. Na końcu puść przycisk, by wywołać wichrowy rozbłysk.",
  "Hold the %s mouse button to raise your Ward.": "Przytrzymaj %s przycisk myszy, by podnieść tarczę.",
  "Lower the Ward. Hold a movement key and press Shift to dash.": "Opuść tarczę. Przytrzymaj klawisz ruchu i naciśnij Shift, by wykonać zryw.",
- "Keep holding. Pause over %.1f s after the first glyph, draw the second, flick diagonally and release.": "Nie puszczaj przycisku. Po pierwszym glifie odczekaj ponad %.1f s, narysuj drugi, machnij po skosie i puść.",
  "Compare both orders with C. Open your book with B or press Enter for a duel.": "Porównaj obie kolejności klawiszem C. Naciśnij B, by otworzyć księgę, lub Enter, by rozpocząć pojedynek.",
  "Cast two different glyphs to compare their order.": "Połącz dwa różne glify, by porównać ich kolejność.",
  "Courtyard": "Dziedziniec",
@@ -259,5 +257,13 @@
  "%d seconds per round": "%d sekund na rundę",
  "Watching %s": "Obserwujesz %s",
  "Hide behind the shelves. Press Shift to dodge across an aisle.": "Schowaj się za regałami. Naciśnij Shift, by przeskoczyć na drugą stronę alejki.",
- "Take cover behind pillars. Press Shift while moving to dodge.": "Ukryj się za filarami. W ruchu naciśnij Shift, aby zrobić unik."
+ "Take cover behind pillars. Press Shift while moving to dodge.": "Ukryj się za filarami. W ruchu naciśnij Shift, aby zrobić unik.",
+ "Hold the %s mouse button. Draw %s. Stop until the ring fills.": "Przytrzymaj %s przycisk myszy. Narysuj %s. Poczekaj, aż pierścień się wypełni.",
+ "Keep holding. Draw %s from the same point, then release.": "Trzymaj przycisk. Narysuj %s od tego samego punktu, potem puść.",
+ "Draw a wave. Make a quick straight line up and left, then release.": "Narysuj falę. Szybko poprowadź prostą linię w lewo i w górę, potem puść przycisk.",
+ "Try a slant. Move left as far as you move up.": "Spróbuj po skosie. Przesuń mysz tak samo daleko w lewo jak w górę.",
+ "Both symbols must be in one stroke. Wait for the flash between them.": "Narysuj oba symbole jednym pociągnięciem. Poczekaj na błysk między nimi.",
+ "Any ending works. For a Bolt, follow the arrow.": "Każde zakończenie działa. Aby rzucić włócznię, podążaj za strzałką.",
+ "Getting up…": "Wstawanie…",
+ "Recovering…": "Odzyskiwanie sił…"
 }

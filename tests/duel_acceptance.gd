@@ -53,7 +53,7 @@ func _match(mouse: bool) -> void:
 
 func _button(ci: CasterInput, down: bool) -> void:
 	var event := InputEventMouseButton.new()
-	event.button_index = MOUSE_BUTTON_RIGHT if ci.wand_hand() == Stroke.Hand.RIGHT else MOUSE_BUTTON_LEFT
+	event.button_index = MOUSE_BUTTON_RIGHT if ci.swap_buttons else MOUSE_BUTTON_LEFT
 	event.pressed = down
 	ci._input(event)
 

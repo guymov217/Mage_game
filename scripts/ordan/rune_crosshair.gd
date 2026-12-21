@@ -9,7 +9,7 @@ extends Control
 ## ChargeView) the crosshair morphs over hud.reticle_morph_s (a crossfade, never a one-frame swap) into the form's
 ## reticle: "bolt" a dot and four short ticks (Bolts, flowing spells, Mark, Tether), "beam" an open ring, "wall" a short
 ## horizontal bar, "rune" a small circle, "summon" a small up-chevron; "" the rune crosshair. Round it the FUSE RING
-## (`fuse` 1 -> 0 over casting.charge_max_s): hud.fuse_ticks ticks in the school's colour over the dark rim, going out
+## (`fuse` 1 -> 0 over this charge's aim time): hud.fuse_ticks ticks in the school's colour over the dark rim, going out
 ## clockwise from the top; in the last hud.fuse_flash_s they flash white as the hum rises. `shake` moves the reticle (a
 ## broken wand arm, Caster.reticle_shake). No text.
 
@@ -18,9 +18,13 @@ const RIM := Color(0.02, 0.03, 0.07, 0.55)
 const PEN := Color(1.0, 0.9, 0.62, 1.0)
 
 var pen: Variant = null          # Vector2 while a stroke is drawn (the cursor), else null
+var pen_fit := 1.0               # uniform display scale, never fed back to the recognizer
+var _pen_origin := Vector2.ZERO
+var _path: Stroke                # local hand only. Guests have a predicted Line2D instead.
 var dim := false                 # a stroke is being drawn: the crosshair steps back, the pen leads
 var form := ""                   # the charged form's reticle ("" the crosshair): bolt | beam | wall | rune | summon
 var fuse := -1.0                 # the charged spell's fuse left, 1..0 (< 0: none)
+var fuse_left_s := -1.0          # seconds, so the flash starts with the hum even in extended practice
 var fuse_color := Color.WHITE    # the school's colour
 var shake := Vector2.ZERO        # px: a broken wand arm shakes the charged reticle
 var shown := ""                  # the reticle drawn now (after the morph); tests
@@ -31,6 +35,40 @@ var _morph := 1.0
 func _ready() -> void:
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+
+## Zoom out about the crosshair before the pen hits an edge. The response
+## eases toward the rim, so a continuing motion still advances the cursor.
+## Taking the minimum over a stroke keeps every previous point visible.
+static func fit_pen(offset: Vector2, half: Vector2) -> float:
+	var reach := maxf(absf(offset.x) / maxf(half.x, 1.0), absf(offset.y) / maxf(half.y, 1.0))
+	const START := 0.80
+	const RIM_GAP := 0.03
+	const SPAN := 1.0 - RIM_GAP - START
+	if reach <= START:
+		return 1.0
+	return (START + SPAN * (reach - START) / (SPAN + reach - START)) / reach
+
+
+func begin_pen(viewport_size: Vector2, path: Stroke = null) -> void:
+	_pen_origin = viewport_size * 0.5
+	pen_fit = 1.0
+	_path = path
+	pen = _pen_origin
+	dim = true
+
+
+func move_pen(raw: Vector2) -> void:
+	var offset := raw - _pen_origin
+	pen_fit = minf(pen_fit, fit_pen(offset, _pen_origin))
+	pen = _pen_origin + offset * pen_fit
+
+
+func end_pen() -> void:
+	pen = null
+	pen_fit = 1.0
+	_path = null
+	dim = false
 
 
 func _process(dt: float) -> void:
@@ -73,6 +111,12 @@ func _draw() -> void:
 		_draw_fuse(cs, k)
 	if pen is Vector2:
 		var p: Vector2 = pen
+		if pen_fit < 1.0 and _path != null and _path.size() > 1:
+			# A faint, unmirrored copy shows the new scale during a large
+			# stroke. Draw the original points in one transform per frame.
+			draw_set_transform(_pen_origin * (1.0 - pen_fit), 0.0, Vector2.ONE * pen_fit)
+			draw_polyline(_path.points, Color(PEN.r, PEN.g, PEN.b, 0.45), maxf(1.5, 2.0 * k) / pen_fit, true)
+			draw_set_transform(Vector2.ZERO)
 		draw_circle(p, 9.0 * k, Color(PEN.r, PEN.g, PEN.b, 0.18))
 		draw_circle(p, 5.0 * k, Color(PEN.r, PEN.g, PEN.b, 0.45))
 		draw_circle(p, 2.4 * k, PEN)
@@ -102,8 +146,7 @@ func _draw_fuse(c: Vector2, k: float) -> void:
 	var R: Dictionary = Tuning.value("hud.reticle_px")
 	var tl := float(R.fuse_tick) * k
 	var w := float(R.fuse_w) * k
-	var left_s := fuse * Tuning.f("casting.charge_max_s")
-	var hot := left_s <= Tuning.f("hud.fuse_flash_s")
+	var hot := fuse_left_s >= 0.0 and fuse_left_s <= Tuning.f("hud.fuse_flash_s")
 	var lit := fuse_lit(fuse, n)
 	for i in n:
 		var ang := -PI * 0.5 + TAU * (float(i) + 0.5) / float(n)

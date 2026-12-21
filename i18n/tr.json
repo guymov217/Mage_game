@@ -143,12 +143,10 @@
  "Aim now. Click the %s mouse button to fire.": "Nişan al. Ateş etmek için farenin %s tuşuna bas.",
  "Hold the %s mouse button to draw. Release, then aim a Bolt and click again.": "Çizmek için farenin %s tuşunu basılı tut. Bırak, nişan al ve mızrağı fırlatmak için tekrar tıkla.",
  "Hold the %s mouse button. Draw an M from the lower left and release for a close Burst.": "Farenin %s tuşunu basılı tut. Sol alttan başlayıp M çiz ve yakında bir patlama yaratmak için bırak.",
- "Draw a wave. Flick diagonally toward the centre and release to charge a Bolt.": "Bir dalga çiz. Mızrağı yüklemek için çapraz bir hamleyle merkeze doğru ilerle ve bırak.",
  "Draw a square. Finish with a long horizontal line. Release, aim and click to place the Wall.": "Bir kare çiz. Uzun, yatay bir çizgiyle bitir. Duvarı dikmek için bırak, nişan al ve tıkla.",
  "Trace a spiral. Release at the end for an Air Burst.": "Spirali takip et. Rüzgâr patlaması için sonunda bırak.",
  "Hold the %s mouse button to raise your Ward.": "Kalkanı kaldırmak için farenin %s tuşunu basılı tut.",
  "Lower the Ward. Hold a movement key and press Shift to dash.": "Kalkanı indir. Hareket tuşunu basılı tutup Shift'e basarak atıl.",
- "Keep holding. Pause over %.1f s after the first glyph, draw the second, flick diagonally and release.": "Tuşu basılı tut. İlk gliften sonra %.1f saniyeden fazla bekle, ikinciyi çiz, çapraz bir hamle yap ve bırak.",
  "Compare both orders with C. Open your book with B or press Enter for a duel.": "İki sıralamayı C ile karşılaştır. Kitabını açmak için B'ye, düello için Enter'a bas.",
  "Cast two different glyphs to compare their order.": "Sıralamaları karşılaştırmak için iki farklı glifle büyü yap.",
  "Courtyard": "Avlu",
@@ -259,5 +257,13 @@
  "%d seconds per round": "Raunt başına %d saniye",
  "Watching %s": "%s izleniyor",
  "Hide behind the shelves. Press Shift to dodge across an aisle.": "Rafların arkasına saklan. Koridoru geçerken sıyrılmak için Shift tuşuna bas.",
- "Take cover behind pillars. Press Shift while moving to dodge.": "Sütunların arkasına siper al. Sıyrılmak için hareket ederken Shift tuşuna bas."
+ "Take cover behind pillars. Press Shift while moving to dodge.": "Sütunların arkasına siper al. Sıyrılmak için hareket ederken Shift tuşuna bas.",
+ "Hold the %s mouse button. Draw %s. Stop until the ring fills.": "Farenin %s tuşunu basılı tut. %s çiz. Halka dolana kadar dur.",
+ "Keep holding. Draw %s from the same point, then release.": "Tuşu basılı tut. Aynı noktadan %s çiz, sonra tuşu bırak.",
+ "Draw a wave. Make a quick straight line up and left, then release.": "Bir dalga çiz. Hızla sol üste doğru düz bir çizgi çek ve tuşu bırak.",
+ "Try a slant. Move left as far as you move up.": "Çapraz çizmeyi dene. Yukarı gittiğin kadar sola git.",
+ "Both symbols must be in one stroke. Wait for the flash between them.": "İki simgeyi tek hamlede çiz. Arada ışığın parlamasını bekle.",
+ "Any ending works. For a Bolt, follow the arrow.": "Her bitiriş olur. Mızrak için oku takip et.",
+ "Getting up…": "Ayağa kalkıyor…",
+ "Recovering…": "Toparlanıyor…"
 }

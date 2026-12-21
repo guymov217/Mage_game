@@ -143,12 +143,10 @@
  "Aim now. Click the %s mouse button to fire.": "Vise maintenant. Clique avec le bouton %s de la souris pour tirer.",
  "Hold the %s mouse button to draw. Release, then aim a Bolt and click again.": "Maintiens le bouton %s de la souris pour tracer. Relâche, vise avec la lance et clique à nouveau.",
  "Hold the %s mouse button. Draw an M from the lower left and release for a close Burst.": "Maintiens le bouton %s de la souris. Trace un M en partant du bas à gauche et relâche pour une gerbe à courte portée.",
- "Draw a wave. Flick diagonally toward the centre and release to charge a Bolt.": "Trace une vague. Fais un trait vif en diagonale vers le centre et relâche pour charger une lance.",
  "Draw a square. Finish with a long horizontal line. Release, aim and click to place the Wall.": "Trace un carré. Termine par un long trait horizontal. Relâche, vise et clique pour placer le mur.",
  "Trace a spiral. Release at the end for an Air Burst.": "Trace une spirale. Relâche à la fin pour une gerbe d’air.",
  "Hold the %s mouse button to raise your Ward.": "Maintiens le bouton %s de la souris pour lever ton bouclier.",
  "Lower the Ward. Hold a movement key and press Shift to dash.": "Baisse ton bouclier. Maintiens une touche de déplacement et appuie sur Maj pour esquiver.",
- "Keep holding. Pause over %.1f s after the first glyph, draw the second, flick diagonally and release.": "Garde le bouton enfoncé. Après le premier glyphe, attends plus de %.1f s, trace le second, fais un trait vif en diagonale et relâche.",
  "Compare both orders with C. Open your book with B or press Enter for a duel.": "Compare les deux ordres avec C. Ouvre ton grimoire avec B ou appuie sur Entrée pour un duel.",
  "Cast two different glyphs to compare their order.": "Lance deux glyphes différents pour comparer les deux ordres.",
  "Courtyard": "Cour",
@@ -259,5 +257,13 @@
  "%d seconds per round": "%d secondes par manche",
  "Watching %s": "En vue de %s",
  "Hide behind the shelves. Press Shift to dodge across an aisle.": "Cache-toi derrière les étagères. Appuie sur Shift pour traverser une allée en esquivant.",
- "Take cover behind pillars. Press Shift while moving to dodge.": "Abrite-toi derrière les piliers. Appuie sur Shift en te déplaçant pour esquiver."
+ "Take cover behind pillars. Press Shift while moving to dodge.": "Abrite-toi derrière les piliers. Appuie sur Shift en te déplaçant pour esquiver.",
+ "Hold the %s mouse button. Draw %s. Stop until the ring fills.": "Maintiens le bouton %s de la souris. Trace %s. Attends que l’anneau se remplisse.",
+ "Keep holding. Draw %s from the same point, then release.": "Sans relâcher, trace %s à partir du même point, puis relâche.",
+ "Draw a wave. Make a quick straight line up and left, then release.": "Trace une vague. Tire vite un trait droit vers le haut à gauche, puis relâche.",
+ "Try a slant. Move left as far as you move up.": "Essaie en diagonale. Va autant à gauche que vers le haut.",
+ "Both symbols must be in one stroke. Wait for the flash between them.": "Trace les deux symboles d’un seul trait. Attends le flash entre les deux.",
+ "Any ending works. For a Bolt, follow the arrow.": "Toutes les fins conviennent. Pour une lance, suis la flèche.",
+ "Getting up…": "Se relève…",
+ "Recovering…": "Récupération…"
 }

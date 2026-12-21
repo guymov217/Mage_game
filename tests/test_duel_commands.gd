@@ -118,7 +118,7 @@ func test_guest_preview_is_immediate_but_cannot_cast_locally() -> void:
 	t.check(not is_equal_approx(ci.cam.yaw, yaw), "immediate camera")
 	yaw = ci.cam.yaw
 	var button := InputEventMouseButton.new()
-	button.button_index = MOUSE_BUTTON_RIGHT
+	button.button_index = MOUSE_BUTTON_LEFT
 	button.pressed = true
 	guest.input(button, ci)
 	guest.input(turn, ci)
@@ -173,7 +173,7 @@ func test_mouse_events_roundtrip_as_bounded_batches_without_a_guest_spell() -> v
 	await MatchKit.steps(self, 45)
 	var st := stroke("M", "bolt", 0.25, 0.15)
 	var button := InputEventMouseButton.new()
-	button.button_index = MOUSE_BUTTON_RIGHT
+	button.button_index = MOUSE_BUTTON_LEFT
 	button.pressed = true
 	guest.input(button, preview)
 	host.apply(m, guest.sample(m.round_i))
@@ -206,4 +206,45 @@ func test_mouse_events_roundtrip_as_bounded_batches_without_a_guest_spell() -> v
 	guest.input(button, preview)
 	host.apply(m, guest.sample(m.round_i))
 	t.check(not ci.charged() and not ci.fire_held and ci.caster.events.size() == 1, "one guest cast")
+	await MatchKit.close(self, m)
+
+
+func test_large_guest_motion_scales_the_preview_and_keeps_host_samples() -> void:
+	var m := MatchKit.start(self, NET)
+	var guest := Commands.new()
+	var host := Commands.new()
+	var preview: CasterInput = m.inputs[0]
+	var ci: CasterInput = m.inputs[1]
+	await MatchKit.fight(self, m)
+	await MatchKit.steps(self, 45)
+	var button := InputEventMouseButton.new()
+	button.button_index = MOUSE_BUTTON_LEFT
+	button.pressed = true
+	guest.input(button, preview)
+	host.apply(m, guest.sample(m.round_i))
+	var motion := InputEventMouseMotion.new()
+	var ov := preview.cam.overlay
+	var size := preview.get_viewport().get_visible_rect().size
+	var offsets := [Vector2(1.2, -1.1), Vector2(-1.7, 0.8), Vector2.ZERO]
+	var last := Vector2.ZERO
+	for p: Vector2 in offsets:
+		await MatchKit.steps(self, 4)
+		motion.relative = (p - last) * size.y
+		guest.input(motion, preview)
+		var packet: Dictionary = bytes_to_var(var_to_bytes(guest.sample(m.round_i)))
+		t.check(host.apply(m, packet), "the host accepts a bounded relative sample beyond the window")
+		var target := ci.stroke.crosshair + p * ci.stroke.screen_height()
+		t.check(ci.stroke.points[-1].distance_to(target) < 0.01, "raw sampled position survives the roundtrip")
+		t.check(ov.pen_fit < 1.0 and ov.pen_fit > 0.0 and Rect2(Vector2.ZERO, size).has_point(ov.pen), "cursor stays in view")
+		t.check(guest._ink.scale.is_equal_approx(Vector2.ONE * ov.pen_fit), "one scale for the entire preview")
+		var end := guest._ink.transform * guest._ink.get_point_position(guest._ink.get_point_count() - 1)
+		t.check(end.distance_to(ov.pen) < 0.01, "chalk and pen agree after zoom")
+		last = p
+	t.check(ci.pen.distance_to(ci.stroke.crosshair) < 0.01, "return to centre has no clipping drift")
+	var bad := guest.sample(m.round_i)
+	bad.ops = PackedVector3Array([Vector3(Commands.PEN, 9.0, 0.0)])
+	t.check(not host.apply(m, bad), "the per-packet motion bound is unchanged")
+	guest.clear_input(preview)
+	host.apply(m, guest.sample(m.round_i))
+	t.check(ov.pen == null and ov.pen_fit == 1.0, "guest fit reset on cancel")
 	await MatchKit.close(self, m)
