@@ -1,0 +1,326 @@
+extends Node
+## One paid, finite Ice Orbit on the local wizard. The displayed shards
+## and the physics share the very same slots. A spent slot cannot strike
+## after it has intercepted, even twice in the same physics tick.
+const NAME := "SchoolOrbit"
+const MASK := VoxelPart.LAYER_WORLD | Breakable.LAYER_RUBBLE
+var court: Courtyard
+var duel: DuelMatch
+var fx: SpellFx
+var ring: OrbitFx
+var source: Fighter
+var data := {}
+var remaining := 0.0
+var body_J := 0.0
+var strikes := 0
+var intercepts := 0
+var melted := 0
+var last_shard: SolidPieces.Piece
+var _pool: ManaPool
+var _forming := 0.0
+var _cooldown := 0.0
+var _exposure := 0.0
+
+
+static func attach(c: Courtyard) -> Node:
+	if not is_instance_valid(c) or not c.is_inside_tree() or not is_instance_valid(c.casting) \
+			or not is_instance_valid(c.solid) or not c.has_node("DuelSpells") or not _room(c):
+		return null
+	if c.has_node(NAME):
+		return c.get_node(NAME)
+	var orbit := new()
+	orbit.court = c
+	orbit.duel = c.get_parent() as DuelMatch
+	orbit.name = NAME
+	c.add_child(orbit)
+	c.casting.set_meta(&"orbit_gate", orbit.allowed)
+	return orbit
+
+
+static func _room(c: Courtyard) -> bool:
+	var m := c.get_parent() as DuelMatch
+	if m == null:
+		return c.training or c.get_parent().name == "SpellLab"
+	return not m.networked and m.opts.get("school_lab", false) and m.opts.players == 2 \
+		and not m.opts.get("replica", false) and m.opts.get("mode") == "bot" \
+		and not m.opts.get("ranked", false) and not m.opts.get("coop", false) and not m.opts.get("cup", false)
+
+
+func _ready() -> void:
+	process_physics_priority = court.solid.process_physics_priority - 1
+	set_physics_process(false)
+
+
+func _exit_tree() -> void:
+	_clear(false)
+
+
+func _live() -> bool:
+	return is_instance_valid(court) and court.is_inside_tree() and not court.is_queued_for_deletion() \
+		and _room(court) and (court.get_parent().name != "SpellLab" or not court.get_parent().get("lesson")) \
+		and not court.rules.over and not court.casting.pool.final_test \
+		and (duel == null or (duel.court == court and not duel.decided and duel.phase == "fight"))
+
+
+func allowed(r: RecognitionResult) -> bool:
+	if not _live() or r == null or r.echo or r.ending != "orbit" or r.glyphs.size() != 1:
+		return false
+	var g := r.subject()
+	return g != null and Grammar.school_of(g) == "ice" and g.polarity == RecognitionResult.Polarity.NORMAL \
+		and Grammar.judge_quality(r, court.casting.ctx) == RecognitionResult.Quality.CLEAN
+
+
+func launch(ev: CastEvent, copies: Array) -> SpellFx:
+	if not _live() or ev == null or ev.slot != 0 or not is_instance_valid(ev.caster) \
+			or ev.caster != court.wizards[0] or not ev.caster.f.alive:
+		return null
+	var s := ev.spec
+	if s == null or s.form != "orbit" or s.subject != "ice" or not s.payload.is_empty() \
+			or s.quality != RecognitionResult.Quality.CLEAN or s.polarity != RecognitionResult.Polarity.NORMAL \
+			or s.backfire or s.homing or Grammar.extras(s).get("echo", false) or (ev.result != null and ev.result.echo):
+		return null
+	var d: Dictionary = Grammar.extras(s).get("orbit", {})
+	if d.is_empty() or d.get("control", true) or d.bodies < 3 or d.bodies > 5 or s.duration_s <= 0.0:
+		return null
+	_clear(false)
+	source = ev.caster.f
+	data = d
+	# Grammar's mass includes size, charge and the capped channels.
+	# Dots divide the same 1.5 medium-speed Bolt equivalents among more shards.
+	body_J = s.mass_kg * float(Tuning.arr("spell.bolt_speed_mps")[1]) * float(d.body_power) / maxf(s.power, 0.001)
+	var opts := SpellPresenter.opts_of(s, ev.tip, ev.tip + ev.aim_dir, {
+		"form":"orbit", "view":"caster", "caster_fighter":source, "draw_only":true})
+	fx = SpellPresenter.director(court).play(opts)
+	fx.set_meta(&"nf_centre", centre)
+	fx.set_meta(&"nf_copies", int(d.bodies) - 3)
+	fx.at_release()
+	fx.advance(1.0 / OrbitFx.FPS, false, ev.tip)
+	ring = fx.nf as OrbitFx
+	var form := NfData.dict("nf.orbit.form")
+	_forming = (float(form.fly_frames) + (int(d.bodies) - 1) * float(form.stagger_frames)) / OrbitFx.FPS
+	_cooldown = 0.0
+	_exposure = 0.0
+	remaining = s.duration_s
+	_pool = court.casting.pool
+	_pool.orbit_regen = float(d.regen_mult)
+	court.solid.blade_walls.append(self)
+	set_physics_process(true)
+	copies.append(fx)
+	return fx
+
+
+func centre() -> Vector3:
+	if is_instance_valid(source) and is_instance_valid(source.torso):
+		return source.torso.global_position
+	return Vector3.ZERO
+
+
+func left() -> int:
+	if ring == null:
+		return 0
+	var count := 0
+	for b: Dictionary in ring.bodies:
+		if b.state in ["wait", "fly", "circle"]:
+			count += 1
+	return count
+
+
+func _clear(fade: bool) -> void:
+	if _pool != null:
+		_pool.orbit_regen = 1.0
+		_pool = null
+	if is_instance_valid(court) and is_instance_valid(court.solid):
+		court.solid.blade_walls.erase(self)
+	if is_instance_valid(fx) and not fx.done and not is_queued_for_deletion():
+		if fade and ring != null and ring.state == "circling":
+			if left() > 0:
+				ring._expire()
+			# An interception dart already in flight finishes its own tail.
+		else:
+			fx.finish_now()
+	ring = null
+	fx = null
+	remaining = 0.0
+	set_physics_process(false)
+
+
+func _physics_process(dt: float) -> void:
+	remaining -= dt
+	if not _live() or not is_instance_valid(source) or not source.alive or not is_instance_valid(source.torso) \
+			or not is_instance_valid(fx) or fx.done or SolidPieces.current != court.solid:
+		_clear(false)
+		return
+	if remaining <= 0.0:
+		_clear(true)
+		return
+	_forming -= dt
+	if _forming > 0.0:
+		return
+	# At low render rates the physics clock can reach deployment before
+	# the last visual slot has arrived. Finish the fly-out exactly once.
+	if ring.state == "forming":
+		var target_f := int(ring.bodies.back().born_f) + int(NfData.dict("nf.orbit.form").fly_frames)
+		fx.advance(float(target_f - fx.f) / OrbitFx.FPS, false, centre())
+	if ring.state != "circling":
+		_clear(false)
+		return
+	ring.expire_f = 1 << 30 # the paid spec includes duration modifiers
+	_beams(dt)
+	_cooldown -= dt
+	if ring == null or _cooldown > 0.0:
+		return
+	for w: Wizard in court.wizards:
+		if is_instance_valid(w) and _foe(w.f) and w.f.alive and not w.f.untouchable \
+				and is_instance_valid(w.f.torso) and not DuelDodge.passing(w.f):
+			_strike(w.f.torso.global_position)
+			if ring == null or _cooldown > 0.0:
+				break
+
+
+func _foe(f: Fighter) -> bool:
+	return is_instance_valid(f) and f != source and f.team != source.team and not SpellHits.teammate(source.slot, f)
+
+
+func _clear_line(a: Vector3, b: Vector3) -> bool:
+	if a.is_equal_approx(b):
+		return true
+	var ray := PhysicsRayQueryParameters3D.create(a, b, MASK)
+	ray.hit_from_inside = true
+	return court.get_world_3d().direct_space_state.intersect_ray(ray).is_empty()
+
+
+func _strike(target: Vector3) -> void:
+	if centre().distance_to(target) > float(data.ring_radius_m) + float(data.strike_reach_m):
+		return
+	var b := ring._nearest(target)
+	if b.is_empty() or not _clear_line(centre(), target) or not _clear_line(b.at, target):
+		return
+	var at: Vector3 = b.at
+	var axis := at.direction_to(target)
+	if axis.is_zero_approx():
+		axis = centre().direction_to(target)
+	var cubes := OrbitFx.body_cubes("ice", ring.body_m, fx.f, fx.id * 8 + int(b.k), fx.pal)
+	# A real short-range ice missile. Its geometry can miss a moving target,
+	# hit cover, lodge, shatter or meet a raised Ward. No homing or second hit.
+	last_shard = SpellPhysics.bolt({"cast":fx.id, "school":"ice", "caster":source, "from":at, "to":at + axis,
+		"size":0, "charge":fx.charge, "J":body_J, "cubes":cubes, "on_contact":_impact})
+	if last_shard == null:
+		return
+	last_shard.set_meta(&"ice_orbit_share", Tuning.f("orbit.total_power") / float(data.bodies))
+	last_shard.kind = "stab"
+	last_shard.can_sever = false
+	last_shard.heat = 0.0 # the ice strike is a stab, never repeated slow
+	strikes += 1
+	_cooldown = float(data.strike_interval_s)
+	_spend(b, target, true)
+
+
+func _impact(p: SolidPieces.Piece, hit: Dictionary) -> void:
+	if not is_inside_tree() or not hit.get("first", false) or hit.get("ward", false):
+		return
+	var at: Vector3 = hit.at
+	SpellPresenter.director(court).play({"school":"ice", "form":"hit", "size":0, "from":p.prev,
+		"to":at, "normal":hit.normal, "surface":"body" if hit.body else "stone",
+		"k":float(NfData.dict("nf.orbit.strike").burst_k)})
+
+
+func _spend(b: Dictionary, at: Vector3, strike: bool) -> void:
+	ring.spend_body(b, at, strike)
+	if left() == 0:
+		_clear(true)
+
+
+## Use the same swept segment as a blade curtain or a portal. SolidPieces
+## already clips this segment to the first physical collision and sorts
+## candidates along the path. Loose props are not spell missiles.
+func crossing(_start: Vector3, _motion: Vector3, _kind: String, _reach := 0.0) -> Dictionary:
+	return {}
+
+
+func cross_piece(p: SolidPieces.Piece, motion: Vector3) -> Dictionary:
+	if ring == null or _forming > 0.0 or ring.state != "circling" or p.state != SolidPieces.FLY \
+			or p.form not in ["bolt", "burst"] or p.ward_hit or p.contacts > 0 or p.has_meta(&"ice_intercept") \
+			or not _foe(p.caster) or not _live():
+		return {}
+	return _cross(p.pos, motion)
+
+
+func _cross(start: Vector3, motion: Vector3) -> Dictionary:
+	var length := motion.length()
+	var radius := float(data.ring_radius_m)
+	var reach := float(data.intercept_reach_m)
+	var c := centre()
+	if length < 0.00001 or start.distance_to(c) > radius + reach + length:
+		return {}
+	# Walk the swept centre towards a circular tube, never stepping farther
+	# than its current clearance. High arcs and shots below the ring miss.
+	var axis := motion / length
+	var dist := 0.0
+	for i in 20:
+		var at := start + axis * dist
+		var offset := at - c
+		var radial := Vector2(offset.x, offset.z).length() - radius
+		var gap := Vector2(radial, offset.y).length() - reach
+		if gap <= 0.001:
+			var b := ring._nearest(at)
+			if b.is_empty() or not _clear_line(c, at) or not _clear_line(b.at, at):
+				return {}
+			return {"curtain":self, "fraction":dist / length, "at":at, "shard":b}
+		dist += gap
+		if dist > length:
+			break
+	return {}
+
+
+func intercept(p: SolidPieces.Piece, cut: Dictionary) -> bool:
+	if ring == null or not _live() or cut.shard.state != "circle" or p.has_meta(&"ice_intercept"):
+		return false
+	# One crossing per incoming body. Strong shots must not pay the same
+	# toll again every physics step or when leaving on the far side.
+	p.set_meta(&"ice_intercept", true)
+	_spend(cut.shard, cut.at, false)
+	if p.school == "fire":
+		melted += 1
+		return false
+	intercepts += 1
+	var incoming := p.mass_kg * p.vel.length()
+	if incoming > body_J:
+		var keep := (incoming - body_J) / incoming
+		p.mass_kg *= keep
+		p.heat *= keep
+		p.wet *= keep
+		p.charge *= keep
+		return false # same heading and sweep, with only the surviving budget
+	p.pos = cut.at
+	p.state = SolidPieces.GONE
+	p.outcome = "intercept"
+	p.contacts += 1
+	p.hit_age = p.age
+	var hit := {"at":p.pos, "body":false, "ward":true, "curtain":true, "kind":"intercept",
+		"normal":-p.vel.normalized(), "floor":false, "J":0.0, "first":true, "part":null,
+		"fighter":null, "collider":null, "dir":p.vel.normalized(), "speed":p.vel.length()}
+	if p.on_contact.is_valid():
+		p.on_contact.call(p, hit)
+	court.solid.contacted.emit(p, hit)
+	return true
+
+
+## The beam reaches its natural contact regardless of the ring. Eat one
+## shard per continuous exposure window and reset when aim moves away.
+func _beams(dt: float) -> void:
+	for effect: SpellFx in fx.director.effects:
+		var beam := effect as BeamFx
+		if beam == null or beam.done or beam.f >= beam.stop_f or beam.front <= 0.0 \
+				or not beam.has_meta(&"caster_fighter") or not _foe(beam.get_meta(&"caster_fighter")):
+			continue
+		var cut := _cross(beam._origin, beam.beam_dir * beam.front)
+		if cut.is_empty():
+			continue
+		_exposure += dt
+		var interval := Tuning.f("orbit.beam_eat_s")
+		if _exposure >= interval:
+			_exposure -= interval
+			melted += 1
+			_spend(cut.shard, cut.at, false)
+		return
+	_exposure = 0.0

@@ -644,5 +644,13 @@
  "Dry the ink at your feet with a Fire Nova.": "炎のノヴァで足元のインクを乾かそう。",
  "For a Fire Mark, draw M, pause 0.2 s, then go down-right and up-right.": "炎の印は、M を描いて0.2秒止め、右下、右上の順に線を引こう。",
  "Release the %s mouse button. Aim and click. Hit the mark with a Bolt.": "マウスの%sボタンを離し、狙ってクリック。その後、印に魔弾を当てよう。",
- "Hit the mark with a single Bolt. Water releases steam.": "印に魔弾を一発当てよう。水なら蒸気が出る。"
+ "Hit the mark with a single Bolt. Water releases steam.": "印に魔弾を一発当てよう。水なら蒸気が出る。",
+ "For an Earth Tether, draw a clockwise square, a straight line and a small loop at its tip.": "大地の綱は、時計回りに正方形を描き、直線を引いて先端に小さな輪を描こう。",
+ "Release, aim and click. Click a second point or spend one dash to pull yourself.": "離して狙い、クリック。別の地点をクリックするか、ダッシュを1回分使って自分を引き寄せよう。",
+ "Draw a triangle, then a wide flat loop below it. Release to orbit ice shards.": "三角形を描き、その下に横長の平たい輪を描こう。離すと氷のかけらが周りを回る。",
+ "Mark": "刻印",
+ "Tether": "束縛",
+ "Orbit": "公転",
+ "Click a second point now. Wait to pull yourself for one dash.": "今すぐ2点目をクリック。待つとダッシュを1回消費して自分を引き寄せます。",
+ "Move close to attack. Shards also catch bolts. Fire melts them.": "近づくと攻撃。氷片は弾も防ぎますが、炎で溶けます。"
 }

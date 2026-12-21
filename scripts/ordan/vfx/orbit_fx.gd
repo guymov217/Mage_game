@@ -40,6 +40,7 @@ var strikes := 0
 var _light := -1
 var _diverted: Array = []           # {shape, rb, p, vel, age, school, body_m}
 var _end_f := -1
+var _crest := []
 
 
 func _init(owner: SpellFx) -> void:
@@ -124,12 +125,21 @@ func _release() -> void:
 	fx.add_child(pin)
 	fx._part(pin, "flash", 3.0 / FPS, {})
 	var fd: Dictionary = NfData.dict("nf.orbit.form")
+	if school == "ice" and fx.view == "caster" and fx.has_meta(&"caster_fighter"):
+		_crest = _frost_crest()
 	for i in n_bodies:
 		var s := VoxelShape.new()
 		s.name = "OrbitBody%d" % i
 		fx.add_child(s)
 		var rb := FxRibbon.make(school, float(fd.trail_w), fx.id + 10 + i)
 		rb.keep_s = float(fd.trail_keep_s)
+		if not _crest.is_empty():
+			s.set_cubes(_crest)
+			rb.width = body_m * 0.72
+			rb.keep_s = minf(0.26, 0.86 / n_bodies)
+			rb.max_points = 36
+			rb.taper = 0.82
+			rb.set_energy(1.0)
 		fx.add_child(rb)
 		var off := TAU * float(i) / float(n_bodies)
 		bodies.append({"state": "wait", "k": i, "born_f": fx.fire_f + i * int(fd.stagger_frames), "shape": s, "rb": rb, "from": at, "at": at,
@@ -191,6 +201,26 @@ func strike(target_fn: Callable, on_hit: Callable) -> bool:
 	b["target_fn"] = target_fn
 	_respace()
 	return true
+
+
+## A physical court already knows which missile crossed the ring and where.
+## Do not redirect its renderer or schedule a second blow. For a strike,
+## SolidPieces takes over the actual shard, including contact and the Ward.
+func spend_body(b: Dictionary, at: Vector3, physical_strike: bool) -> void:
+	if physical_strike:
+		b.state = "gone"
+		_kill(b.shape)
+		fx._part(b.rb, "fade", 0.2, {})
+		strikes += 1
+		fx.mark_beat("strike")
+	else:
+		b.state = "dart"
+		b.kind = "intercept"
+		b.dart_f = fx.f
+		b.dart_n = int(NfData.dict("nf.orbit.intercept").dart_frames)
+		b.from = b.at
+		b.dart_to = at
+	_respace()
 
 
 func _missile_pos(m: SpellFx, ahead: int) -> Vector3:
@@ -378,8 +408,8 @@ func update(eye: Vector3, dt: float) -> void:
 		if s == null:
 			continue
 		s.visible = true
-		var cubes := body_cubes(school, body_m, step, fx.id * 8 + int(b.k), fx.pal)
-		s.set_cubes(cubes)
+		if _crest.is_empty():
+			s.set_cubes(body_cubes(school, body_m, step, fx.id * 8 + int(b.k), fx.pal))
 		var tangent := Vector3(-sin(_angle(float(b.off))), 0.0, cos(_angle(float(b.off))))
 		var basis := Basis.IDENTITY
 		match school:
@@ -393,7 +423,7 @@ func update(eye: Vector3, dt: float) -> void:
 			basis = SpellFx._basis_fwd(((b.dart_to as Vector3) - p).normalized() if ((b.dart_to as Vector3) - p).length() > 0.01 else tangent) if school == "ice" else basis
 		s.transform = Transform3D(basis.scaled(Vector3.ONE * maxf(sc_k, 0.01)), p)
 		s.set_fade(clampf(e, 0.0, 1.0), fx.dim * float(NfData.school("nf.orbit.energy", school)))
-		cubes_total += cubes.size()
+		cubes_total += s.count
 		shapes += 1
 		var rb: FxRibbon = b.rb
 		if rb != null and is_instance_valid(rb):
@@ -472,6 +502,51 @@ func _leave_pos(b: Dictionary, u: float) -> Vector3:
 		"ice":
 			return p + Vector3.DOWN * 0.3 * tt
 	return p + Vector3.DOWN * 3.0 * maxf(0.0, tt - 0.15) * maxf(0.0, tt - 0.15)
+
+
+## The player's ring passes across the bottom of the follow camera. A
+## swept crystal crest with a dark keel and two pale facets stays legible
+## there even when the needle points straight toward the camera. Bake one
+## skin per ring. The free-flying shard keeps its original solid geometry.
+func _frost_crest() -> Array:
+	var out := []
+	var v := clampf(body_m * 0.15, 0.026, 0.035)
+	var edge := fx.pal.color("ice", "edge")
+	var deep := fx.pal.color("ice", "matter")
+	var cyan := fx.pal.color("ice", "body")
+	var frost := fx.pal.color("ice", "accent")
+	var star := fx.pal.color("ice", "core")
+	# Side profile, tip to tail. The two steps behind the high ridge leave
+	# a fork in silhouette. Only the outermost faces are drawn.
+	var upper := [0, 1, 1, 2, 2, 3, 3, 4, 5, 6, 7, 8, 2, 3, 4]
+	var lower := [0, 0,-1,-1,-2,-2,-3,-3,-3,-2,-1, 0, 1, 2, 4]
+	for i in upper.size():
+		var z := i - 8
+		var top := int(upper[i])
+		var bottom := int(lower[i])
+		for y in range(bottom, top + 1):
+			var span := mini(3, mini(top - y, y - bottom))
+			for x in range(-span, span + 1):
+				if absi(x) != span and y != top and y != bottom and i != 11:
+					continue
+				var tint := edge if y <= bottom + 1 else deep
+				if y >= 0:
+					tint = cyan if y < top - 1 else frost
+				if y == maxi(0, z + 1):
+					tint = edge
+				if y == top and i < 8:
+					tint = cyan
+				var glint := (i == 0 or i == 11) and y == top
+				if glint:
+					tint = star
+				out.append(VoxelShape.cube(Vector3(x, y, z) * v, v, tint,
+					1.4 if glint else (0.65 if y > 0 else 0.38), 0.0 if glint else 1.0, 0.75))
+	# Chips lift from the wake and taper away. These are part of the
+	# same two MultiMeshes, with no extra lights, emitters or timers.
+	for i in 5:
+		var p := Vector3(1 if i % 2 else -1, 3 + (i * 3) % 7, 7 + i * 2)
+		out.append(VoxelShape.cube(p * v, v * (1.0 - 0.12 * i), frost if i % 2 else cyan, 0.85, 0.0))
+	return out
 
 
 ## One body's cubes (bible 4.9, per school), local, re-rolled at 15 Hz.

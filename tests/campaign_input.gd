@@ -31,6 +31,9 @@ func _ready() -> void:
 		printerr("Campaign replay requires a dedicated empty campaign-* APPDATA and ORDAN_CAMPAIGN_HOME. Use --resume only with a saved scene run.")
 		get_tree().quit(2)
 		return
+	# The persistent scene bypasses main.gd. Probe entry already has its observer.
+	if persistent and OS.get_environment("ORDAN_QA_CAPTURE") == "script":
+		add_child(load("res://scripts/qa/play_coverage.gd").new())
 	call_deferred("_start")
 
 

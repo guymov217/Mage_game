@@ -402,7 +402,10 @@ static func ward_contact(sp: SolidPieces, p: SolidPieces.Piece, f: Fighter, at_b
 	if not law.ok:
 		return
 	var push := SpellContact.ward_push(p.mass_kg, law.w, n)
-	var cost := SpellContact.ward_cost(law.p_in, p.charge_k)
+	# Each practice Orbit shard carries a fraction of one Bolt. Splitting
+	# the ring into five must not charge the full Ward minimum five times.
+	var share := clampf(float(p.get_meta(&"ice_orbit_share", 1.0)), 0.01, 1.0)
+	var cost := SpellContact.ward_cost(law.p_in / share, p.charge_k) * share
 	var fid := f.get_instance_id()
 	var hp := 0.0
 	if Knockback.ward_take.is_valid():

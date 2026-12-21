@@ -30,6 +30,8 @@ var _changing := false
 
 func _ready() -> void:
 	var args := OS.get_cmdline_user_args()
+	if OS.get_environment("ORDAN_QA_CAPTURE") in ["person","agent","script"] and not args.has("--test"):
+		add_child(load("res://scripts/qa/play_coverage.gd").new())
 	if args.has("--test"):
 		var runner_scr: Script = load("res://tests/runner.gd")
 		if runner_scr == null:

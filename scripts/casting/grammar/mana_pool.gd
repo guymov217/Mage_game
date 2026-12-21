@@ -18,6 +18,7 @@ var drawing: bool = false             ## the wand button is down and a stroke is
 var bleeding: bool = false
 var final_test: bool = false
 var ward_up: bool = false
+var orbit_regen := 1.0                ## only the offline Orbit executor changes this while its ring is live
 var charged: bool = false             ## a spell waits charged at the tip: no refill ("בזמן שקסם טעון ... המאנה לא מתמלאת")
 var blood_debt_total: float = 0.0     ## all debt taken this round (stats, tests)
 
@@ -37,7 +38,7 @@ func step(dt: float) -> void:
 		var start := last_cast_time + Tuning.f("mana.regen_delay_s")
 		var eligible := clampf(time - maxf(start, t0), 0.0, dt)
 		var rate := Tuning.f("mana.regen_per_s") * (Tuning.f("duel.final_test_mana_regen") if final_test else 1.0)
-		mana = minf(Tuning.f("mana.max"), mana + rate * eligible)
+		mana = minf(Tuning.f("mana.max"), mana + rate * eligible * orbit_regen)
 	# focus
 	if drawing:
 		focus = maxf(0.0, focus - Tuning.f("focus.drain_drawing_per_s") * dt)

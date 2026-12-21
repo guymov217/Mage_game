@@ -644,5 +644,13 @@
  "Dry the ink at your feet with a Fire Nova.": "Ayaklarının dibindeki mürekkebi Ateş Novası ile kurut.",
  "For a Fire Mark, draw M, pause 0.2 s, then go down-right and up-right.": "Ateş İşareti için M çiz, 0,2 sn dur, önce sağ alta sonra sağ üste doğru çiz.",
  "Release the %s mouse button. Aim and click. Hit the mark with a Bolt.": "Farenin %s tuşunu bırak. Nişan al ve tıkla. Sonra işareti bir Mızrakla vur.",
- "Hit the mark with a single Bolt. Water releases steam.": "İşareti tek bir Mızrakla vur. Su buhar çıkarır."
+ "Hit the mark with a single Bolt. Water releases steam.": "İşareti tek bir Mızrakla vur. Su buhar çıkarır.",
+ "For an Earth Tether, draw a clockwise square, a straight line and a small loop at its tip.": "Toprak Bağı için saat yönünde kare çiz, ardından düz bir çizgi çekip ucuna küçük bir halka ekle.",
+ "Release, aim and click. Click a second point or spend one dash to pull yourself.": "Bırak, nişan al ve tıkla. İkinci noktaya tıkla veya kendini çekmek için bir atılma hakkı harca.",
+ "Draw a triangle, then a wide flat loop below it. Release to orbit ice shards.": "Bir üçgen çiz, sonra altına geniş ve yassı bir halka ekle. Bıraktığında buz parçaları etrafında döner.",
+ "Mark": "İşaret",
+ "Tether": "Bağ",
+ "Orbit": "Yörünge",
+ "Click a second point now. Wait to pull yourself for one dash.": "Şimdi ikinci noktaya tıkla. Beklersen bir atılma harcayıp kendini çekersin.",
+ "Move close to attack. Shards also catch bolts. Fire melts them.": "Saldırmak için yaklaş. Parçalar atışları da durdurur. Ateş onları eritir."
 }

@@ -71,7 +71,7 @@ func frame(k: int) -> void:
 		_latch()
 	if state == "lashing" and k >= lash_f + int(NfData.dict("nf.tether.latch").lash_frames):
 		_bite_b()
-	if latch_f >= 0 and state in ["latched", "tied"] and k >= latch_f + int(float(NfData.dict("nf.rule.tether").duration_s) * FPS):
+	if not fx.has_meta(&"tether_head") and latch_f >= 0 and state in ["latched", "tied"] and k >= latch_f + int(float(NfData.dict("nf.rule.tether").duration_s) * FPS):
 		_end()
 	if state == "tied" and not strained and tension_k >= float(NfData.dict("nf.tether.strain").at):
 		strained = true
@@ -268,7 +268,7 @@ func update(eye: Vector3, _dt: float) -> void:
 	var ff := fx.t * FPS
 	if state == "fly":
 		var u := clampf((fx.t - float(fx.fire_f) / FPS) * fx.speed / maxf((fx.to - fx.from).length(), 0.01), 0.0, 1.0)
-		a_world = fx.orb_pos().lerp(fx.to, u)
+		a_world = fx.get_meta(&"tether_head", fx.orb_pos().lerp(fx.to, u))
 		b_world = fx.tip()
 		_paid = a_world.distance_to(b_world)
 		# (paid out behind the head: slack and sagging while it flies)
@@ -293,7 +293,8 @@ func update(eye: Vector3, _dt: float) -> void:
 		_draw_head(ff)
 	if cord != null:
 		var step := int(floorf(fx.t * VfxData.f("vfx.texture_step_hz")))
-		var cubes := cord_cubes(school, a_world, b_world, _sag(), tension_k, fx.t, step, fx.id, fx.pal)
+		var cubes := _stone_chain() if school == "earth" and fx.has_meta(&"tether_head") \
+			else cord_cubes(school, a_world, b_world, _sag(), tension_k, fx.t, step, fx.id, fx.pal)
 		cord.set_cubes(cubes)
 		cord.transform = Transform3D.IDENTITY
 		cord.set_fade(1.0, fx.dim)
@@ -323,6 +324,54 @@ func update(eye: Vector3, _dt: float) -> void:
 
 func director_floor() -> float:
 	return fx.director.floor_y
+
+
+## Open alternating links, with the gold pins running towards the second
+## anchor. One existing MultiMesh, fewer cells than the fine preview braid.
+## A caster looking straight down the chain still sees the side-facing links.
+func _stone_chain() -> Array:
+	var out := []
+	var span := b_world - a_world
+	var gap := span.length()
+	if gap < 0.05:
+		return out
+	var width := float(NfData.school("nf.tether.school", "earth").w)
+	var links := clampi(ceili(gap / (width * 2.55)), 1, 80)
+	var pitch := gap / links
+	var sag := _sag()
+	var load_k := clampf(tension_k, 0.0, 1.0)
+	var stress := smoothstep(0.7, 1.0, load_k)
+	var stone := fx.pal.color("earth", "body")
+	var seam := fx.pal.color("earth", "core")
+	var amber := seam.lerp(Color("ffbf4d"), 0.52)
+	var bright := seam.lerp(Color("fff1be"), 0.55)
+	var pace := float(NfData.dict("nf.tether.cord").flow_mps)
+	for i in links:
+		var u := (i + 0.5) / links
+		var bell := 4.0 * u * (1.0 - u)
+		var at := a_world + span * u + Vector3.DOWN * (sag * bell)
+		var axis := (span + Vector3.DOWN * (4.0 * sag * (1.0 - 2.0 * u))).normalized()
+		var side := axis.cross(Vector3.UP)
+		side = side.normalized() if side.length_squared() > 0.0001 else Vector3.RIGHT
+		at += side * (0.021 * stress * bell * sin(fx.t * 53.0 + u * TAU))
+		var rib := side.rotated(axis, (i % 2) * PI * 0.5 + 0.28)
+		var pulse := pow(maxf(0.0, cos(TAU * (u * gap - pace * fx.t) / 1.55)), 4.0)
+		var hot := clampf(pulse * 0.75 + load_k * 0.32 + stress * bell * 0.4, 0.0, 1.0)
+		var edge := stone.lerp(amber, 0.34 + 0.42 * hot)
+		var length := pitch * 0.60
+		var radius := width * 0.73
+		# Chamfered stone corners and polished studs at each crossing.
+		for sign_: float in [-1.0, 1.0]:
+			for k in range(-2, 3):
+				var corner := absi(k) == 2
+				var p := at + axis * (k * length * 0.405) + rib * (sign_ * radius * (0.7 if corner else 1.0))
+				var gold := k == 0 or (corner and i % 3 == 0)
+				var pigment := amber.lerp(bright, hot) if gold else edge
+				var glow := 0.92 + 0.92 * hot if gold else 0.22 + 0.26 * hot
+				out.append(VoxelShape.cube(p, width * (0.84 if gold else 0.77), pigment, glow, 1.0))
+		out.append(VoxelShape.cube(at + axis * length, width * 0.86, bright, 1.18 + hot, 0.0))
+		out.append(VoxelShape.cube(at - axis * length, width * 0.86, amber, 0.92 + hot, 0.0))
+	return out
 
 
 ## The head: the school's travel body at head size, three barbs swept back from its nose; once latched it rests at end A,

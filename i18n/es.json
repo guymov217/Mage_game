@@ -644,5 +644,13 @@
  "Dry the ink at your feet with a Fire Nova.": "Seca la tinta a tus pies con una nova de fuego.",
  "For a Fire Mark, draw M, pause 0.2 s, then go down-right and up-right.": "Para la Marca de Fuego, dibuja una M, para 0,2 s y traza hacia abajo y luego arriba, siempre a la derecha.",
  "Release the %s mouse button. Aim and click. Hit the mark with a Bolt.": "Suelta el botón %s del ratón. Apunta y haz clic. Luego acierta en la marca con una Lanza.",
- "Hit the mark with a single Bolt. Water releases steam.": "Acierta en la marca con una sola Lanza. El Agua libera vapor."
+ "Hit the mark with a single Bolt. Water releases steam.": "Acierta en la marca con una sola Lanza. El Agua libera vapor.",
+ "For an Earth Tether, draw a clockwise square, a straight line and a small loop at its tip.": "Para la Amarra de tierra, dibuja un cuadrado en sentido horario y una recta con un pequeño lazo al final.",
+ "Release, aim and click. Click a second point or spend one dash to pull yourself.": "Suelta, apunta y haz clic. Haz clic en otro punto o gasta una esquiva para impulsarte hacia el anclaje.",
+ "Draw a triangle, then a wide flat loop below it. Release to orbit ice shards.": "Dibuja un triángulo y debajo un óvalo ancho y aplanado. Suelta para rodearte de esquirlas de hielo.",
+ "Mark": "Marca",
+ "Tether": "Lazo",
+ "Orbit": "Órbita",
+ "Click a second point now. Wait to pull yourself for one dash.": "Haz clic en otro punto. Si esperas, usarás un impulso para acercarte.",
+ "Move close to attack. Shards also catch bolts. Fire melts them.": "Acércate para atacar. Los fragmentos interceptan proyectiles. El fuego los derrite."
 }

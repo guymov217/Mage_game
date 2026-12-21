@@ -644,5 +644,13 @@
  "Dry the ink at your feet with a Fire Nova.": "Висуши чорнило під ногами вогняною новою.",
  "For a Fire Mark, draw M, pause 0.2 s, then go down-right and up-right.": "Для Вогняної мітки намалюй M, завмри на 0,2 с і веди праворуч униз, а потім праворуч угору.",
  "Release the %s mouse button. Aim and click. Hit the mark with a Bolt.": "Відпусти %s кнопку миші. Прицілься й клацни. Потім влуч у мітку Списом.",
- "Hit the mark with a single Bolt. Water releases steam.": "Влуч у мітку одним Списом. Вода утворить пару."
+ "Hit the mark with a single Bolt. Water releases steam.": "Влуч у мітку одним Списом. Вода утворить пару.",
+ "For an Earth Tether, draw a clockwise square, a straight line and a small loop at its tip.": "Для Земляної прив’язі намалюй квадрат за годинниковою стрілкою, тоді пряму з петелькою на кінці.",
+ "Release, aim and click. Click a second point or spend one dash to pull yourself.": "Відпусти, прицілься й клацни. Клацни в іншій точці або витрать один ривок, щоб підтягнутися.",
+ "Draw a triangle, then a wide flat loop below it. Release to orbit ice shards.": "Намалюй трикутник, а під ним широкий плаский овал. Відпусти, щоб навколо тебе закружляли крижинки.",
+ "Mark": "Мітка",
+ "Tether": "Прив’язь",
+ "Orbit": "Орбіта",
+ "Click a second point now. Wait to pull yourself for one dash.": "Клацніть другу точку. Зачекайте, щоб підтягнутися ціною одного ривка.",
+ "Move close to attack. Shards also catch bolts. Fire melts them.": "Наблизьтеся для атаки. Уламки також перехоплюють снаряди. Вогонь їх плавить."
 }

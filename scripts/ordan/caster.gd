@@ -453,8 +453,8 @@ func will_charge(r: RecognitionResult) -> bool:
 func form_allowed(form: String, r: RecognitionResult = null) -> bool:
 	# Only a local practice court can register power for a new ending.
 	if form in Grammar.DESIGNED_FORMS and has_meta(&"mark_gate"):
-		var gate: Callable = get_meta(&"mark_gate")
-		return form == "mark" and gate.is_valid() and gate.call(r)
+		var gate: Callable = get_meta(StringName(form + "_gate"), Callable())
+		return gate.is_valid() and gate.call(r)
 	if forms_allowed.is_empty() or forms_allowed.has(form):
 		return true
 	# Parties admit one extra drawing. Keep pits, mixtures, Echoes and
@@ -479,6 +479,12 @@ func _banned_school(spec: SpellSpec, source: RecognitionResult) -> String:
 ## The release: the stroke is one cast.
 func _on_released(s: Stroke, lock: Vector3) -> void:
 	pool.drawing = false
+	# A short same-hand tap can tie the second end while the line is slack.
+	# Resolve it before recognition, payment and recording of an Echo.
+	if has_meta(&"tether_tap"):
+		var tie: Callable = get_meta(&"tether_tap")
+		if tie.is_valid() and tie.call(s, lock):
+			return
 	var t0 := Time.get_ticks_usec()
 	var r := recognizer.recognize(s, read_opts())
 	var us := Time.get_ticks_usec() - t0
@@ -646,7 +652,7 @@ func drop_charge(how: String) -> void:
 
 ## Within casting.fire_grace_s after his charged spell left the wand (CasterInput consumes a press of the wand hand then).
 func in_grace() -> bool:
-	return clock < _grace_until
+	return clock < _grace_until and not has_meta(&"tether_tap")
 
 
 ## The release of a fired form, paid: it waits at the tip.

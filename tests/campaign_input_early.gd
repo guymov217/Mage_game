@@ -138,9 +138,19 @@ func next(beat: int, d: CreatureDirector, n: int, _elapsed: float) -> Dictionary
 		10:
 			return _storm(d)
 		12:
+			# Don't chase a weaving head indefinitely. Bank enough mana for
+			# the counter before spending a shot to stop the chain with ice.
+			var counter := String(d.Ordinary._counter(m.first))
+			var frozen: bool = a.brain is RuneSnakeBrain and a.brain.until("frozen")
+			var setup := not frozen and counter != "ice" and n % 3 == 0
 			var point := func() -> Vector3:
-				return a.part_target(m.head) if is_instance_valid(a) and a.alive else Vector3.INF
-			return {"school":d.Ordinary._counter(m.first),"aim":point,"delay":0.31,"size":0.26}
+				if not is_instance_valid(a) or not a.alive:
+					return Vector3.INF
+				var head := a.part_target(m.head)
+				var travel := minf(0.24, d.hand().distance_to(head) / 29.0)
+				return head + a.torso.linear_velocity.limit_length(3.8) * travel
+			return {"school":"ice" if setup else counter, "aim":point,
+				"delay":0.22, "mana":42.0 if setup else 22.0, "size":0.27, "speed":1.6}
 		14:
 			return {"school":"telekinesis" if n==0 else "arcane","aim":a.pos,"delay":0.54}
 		15:

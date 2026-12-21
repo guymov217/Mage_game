@@ -69,6 +69,8 @@ func _build() -> void:
 	SpellLabel.policy = "world"
 	spells = DuelSpells.attach(court)
 	preload("res://scripts/duel/school_marks.gd").attach(court)
+	preload("res://scripts/duel/school_tether.gd").attach(court)
+	preload("res://scripts/duel/school_orbit.gd").attach(court)
 	var w: Wizard = court.wizards[0]
 	ward = DuelWard.attach(w, court.caster, court.casting.pool)
 	dodge = DuelDodge.attach(w, court.caster)

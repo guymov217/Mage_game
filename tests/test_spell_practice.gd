@@ -11,6 +11,13 @@ func test_practice_selects_real_carriers_and_resets_without_changing_the_duel() 
 		await get_tree().physics_frame
 	t.eq(c.screens.size(), 1, "one practice board")
 	t.check(c.has_node("SchoolMarks") and c.casting.has_meta(&"mark_gate"), "launcher practice can also place a Fire Mark")
+	t.check(c.has_node("SchoolTether") and c.casting.has_meta(&"tether_gate"), "launcher accepts Earth Tether")
+	t.check(c.has_node("SchoolOrbit") and c.casting.has_meta(&"orbit_gate"), "launcher accepts Ice Orbit")
+	var slate := preload("res://scripts/ordan/book/lab_slate.gd")
+	for i in slate.ENDING.size():
+		var r := c.casting.recognizer.recognize(slate.example(i), c.casting.read_opts())
+		t.eq(r.ending, slate.ENDING[i], "demonstrated ending")
+		t.check(c.casting.form_allowed(r.ending, r), "the displayed path actually works")
 	var ray := c.magister.aim_hit()
 	t.check(ray.collider == c.screens[0], "the default view targets the wooden screen")
 	t.check(absf(ray.point.y - 0.9) < 0.35, "the reticle starts near the centre of the wood")

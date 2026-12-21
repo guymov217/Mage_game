@@ -2064,5 +2064,29 @@
  ],
  "Hit the mark with a single Bolt. Water releases steam.": [
   "scripts/ordan/book/lab_slate.gd"
+ ],
+ "For an Earth Tether, draw a clockwise square, a straight line and a small loop at its tip.": [
+  "scripts/ordan/book/lab_slate.gd"
+ ],
+ "Release, aim and click. Click a second point or spend one dash to pull yourself.": [
+  "scripts/ordan/book/lab_slate.gd"
+ ],
+ "Draw a triangle, then a wide flat loop below it. Release to orbit ice shards.": [
+  "scripts/ordan/book/lab_slate.gd"
+ ],
+ "Mark": [
+  "scripts/ordan/book/lab_slate.gd"
+ ],
+ "Tether": [
+  "scripts/ordan/book/lab_slate.gd"
+ ],
+ "Orbit": [
+  "scripts/ordan/book/lab_slate.gd"
+ ],
+ "Click a second point now. Wait to pull yourself for one dash.": [
+  "scripts/ordan/book/lab_slate.gd"
+ ],
+ "Move close to attack. Shards also catch bolts. Fire melts them.": [
+  "scripts/ordan/book/lab_slate.gd"
  ]
 }

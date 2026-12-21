@@ -644,5 +644,13 @@
  "Dry the ink at your feet with a Fire Nova.": "用火焰新星烘干脚下的墨水。",
  "For a Fire Mark, draw M, pause 0.2 s, then go down-right and up-right.": "画出 M，停 0.2 秒，向右下再向右上画，完成火焰印记。",
  "Release the %s mouse button. Aim and click. Hit the mark with a Bolt.": "松开鼠标%s键，瞄准并点击。再用魔箭击中印记。",
- "Hit the mark with a single Bolt. Water releases steam.": "用一支魔箭击中印记。激流会产生蒸汽。"
+ "Hit the mark with a single Bolt. Water releases steam.": "用一支魔箭击中印记。激流会产生蒸汽。",
+ "For an Earth Tether, draw a clockwise square, a straight line and a small loop at its tip.": "施放大地之索时，顺时针画正方形，再画一条直线，末端画个小圈。",
+ "Release, aim and click. Click a second point or spend one dash to pull yourself.": "松开、瞄准并点击。再点第二处，或消耗一次冲刺把自己拉过去。",
+ "Draw a triangle, then a wide flat loop below it. Release to orbit ice shards.": "画一个三角形，再在下方画个扁宽的圈。松开后冰片会绕你旋转。",
+ "Mark": "印记",
+ "Tether": "牵引索",
+ "Orbit": "环绕",
+ "Click a second point now. Wait to pull yourself for one dash.": "现在点击第二个位置。等待会消耗一次冲刺并拉动自己。",
+ "Move close to attack. Shards also catch bolts. Fire melts them.": "靠近即可攻击。碎冰还能拦截飞弹，但会被火融化。"
 }

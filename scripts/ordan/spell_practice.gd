@@ -49,13 +49,19 @@ func _ready() -> void:
 		label.add_theme_color_override("font_color", preload("res://scripts/creatures/trial_view.gd").GOLD)
 	_set_target(0)
 	# The direct practice launcher installs DuelSpells after this kit.
-	_enable_marks.call_deferred()
+	_enable_forms.call_deferred()
 	preload("res://scripts/ordan/practice_warmup.gd").prepare(court)
 
 
-func _enable_marks() -> void:
+func _enable_forms() -> void:
 	if is_inside_tree() and is_instance_valid(court) and not court.is_queued_for_deletion():
 		_marks = preload("res://scripts/duel/school_marks.gd").attach(court)
+		preload("res://scripts/duel/school_tether.gd").attach(court)
+		preload("res://scripts/duel/school_orbit.gd").attach(court)
+		if not court.headless:
+			var slate := preload("res://scripts/ordan/book/lab_slate.gd").new()
+			slate.practice = court
+			court.hud.add_child(slate)
 		_status = ""
 
 

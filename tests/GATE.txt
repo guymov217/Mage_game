@@ -315,3 +315,6 @@ test_hud_motion
 test_paper_flight
 test_school_marks
 test_heap_retirement
+test_school_tether
+test_school_orbit
+test_play_coverage

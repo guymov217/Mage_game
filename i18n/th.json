@@ -644,5 +644,13 @@
  "Dry the ink at your feet with a Fire Nova.": "ใช้โนวาไฟทำให้หมึกที่เท้าแห้ง",
  "For a Fire Mark, draw M, pause 0.2 s, then go down-right and up-right.": "วาด M เพื่อสร้างตราเพลิง หยุด 0.2 วินาที แล้วลากลงขวาและขึ้นขวา",
  "Release the %s mouse button. Aim and click. Hit the mark with a Bolt.": "ปล่อยเมาส์ปุ่ม%s เล็งแล้วคลิก จากนั้นใช้ศรเวทยิงให้โดนตรา",
- "Hit the mark with a single Bolt. Water releases steam.": "ใช้ศรเวทดอกเดียวยิงให้โดนตรา วารีจะทำให้เกิดไอน้ำ"
+ "Hit the mark with a single Bolt. Water releases steam.": "ใช้ศรเวทดอกเดียวยิงให้โดนตรา วารีจะทำให้เกิดไอน้ำ",
+ "For an Earth Tether, draw a clockwise square, a straight line and a small loop at its tip.": "ใช้บ่วงปฐพีโดยวาดสี่เหลี่ยมจัตุรัสตามเข็มนาฬิกา ลากเส้นตรงแล้ววาดห่วงเล็ก ๆ ที่ปลายเส้น",
+ "Release, aim and click. Click a second point or spend one dash to pull yourself.": "ปล่อย เล็ง แล้วคลิก คลิกอีกจุดหนึ่งหรือใช้การพุ่งหนึ่งครั้งเพื่อดึงตัวเองเข้าไป",
+ "Draw a triangle, then a wide flat loop below it. Release to orbit ice shards.": "วาดสามเหลี่ยมแล้ววาดวงรีแบนกว้างด้านล่าง ปล่อยเพื่อให้เศษน้ำแข็งโคจรรอบตัว",
+ "Mark": "ตรา",
+ "Tether": "พันธนาการ",
+ "Orbit": "วงโคจร",
+ "Click a second point now. Wait to pull yourself for one dash.": "คลิกจุดที่สองตอนนี้ หากรอจะใช้การพุ่งหนึ่งครั้งเพื่อดึงตัวเอง",
+ "Move close to attack. Shards also catch bolts. Fire melts them.": "เข้าใกล้เพื่อโจมตี เศษน้ำแข็งยังสกัดกระสุนได้ แต่จะละลายเมื่อโดนไฟ"
 }

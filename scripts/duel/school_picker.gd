@@ -57,6 +57,8 @@ static func attach(m: DuelMatch) -> Node:
 	(m.casters[0] as Caster).recognizer = LabReader.new()
 	m.court.add_child(picker)
 	preload("res://scripts/duel/school_marks.gd").attach(m.court)
+	preload("res://scripts/duel/school_tether.gd").attach(m.court)
+	preload("res://scripts/duel/school_orbit.gd").attach(m.court)
 	picker._apply()
 	if not m.headless():
 		picker.open()
@@ -280,8 +282,17 @@ func _draw_page() -> void:
 		ending = Loc.t("Raise")
 		hint = Loc.t("Hold the %s mouse button. Draw a square clockwise, flick up and release.") % hand
 		how = Loc.t("Aim at your feet and click to jump forward.")
-	_text(_page, hint, Vector2(245, 779), 900, 24, MINT)
-	_text(_page, how, Vector2(245, 819), 900, 24, PAPER)
+		# Keep both the spring and the lasso instructions visible.
+		_text(_page, hint, Vector2(245, 751), 900, 22, MINT)
+		_text(_page, how, Vector2(245, 782), 900, 22, PAPER)
+		hint = Loc.t("For an Earth Tether, draw a clockwise square, a straight line and a small loop at its tip.")
+		how = Loc.t("Release, aim and click. Click a second point or spend one dash to pull yourself.")
+	elif _choices == ["triangle"]:
+		hint = Loc.t("Draw a triangle, then a wide flat loop below it. Release to orbit ice shards.")
+		how = Loc.t("Bolt") + "    " + how
+	var y := 822 if _choices == ["square"] else 779
+	_text(_page, hint, Vector2(245, y), 900, 23, MINT)
+	_text(_page, how, Vector2(245, y + 32), 900, 23, PAPER)
 	_text(_page, ending, Vector2(96, 828), 150, 22, MINT)
 	_arrow(_page, Vector2(171, 771), 40)
 
@@ -325,6 +336,26 @@ func _draw_slot(button: Button, index: int) -> void:
 	var symbol: String = _choices[index]
 	var pause := Tuning.f("casting.comma_pause_s")
 	var progress := clampf(_beat - index * (1.0 + pause), 0.0, 1.0)
+	if _choices == ["square"]:
+		_glyph(button, symbol, Vector2(88, 60), 60, progress)
+		# The end of the clockwise square is the start of a straight lead.
+		# Continue out to a small closed loop at its far end.
+		var shape: PackedVector2Array = _paths[symbol]
+		var corner := Vector2(88, 60) + shape[-1] * 60.0
+		var line := PackedVector2Array([corner])
+		for i in range(1, 12):
+			line.append(corner + Vector2.LEFT * (34.0 * i / 11.0))
+		var base := line[-1]
+		for i in range(1, 25):
+			line.append(base + (Vector2.from_angle(TAU * i / 24.0) - Vector2.RIGHT) * 8.0)
+		var count := int(clampf((_beat - 1.0) / 0.56, 0.0, 1.0) * (line.size() - 1))
+		button.draw_polyline(line, Color(MINT, 0.45), 3.0, true)
+		if count > 0:
+			button.draw_polyline(line.slice(0, count + 1), MINT, 3.5, true)
+			button.draw_circle(line[count], 4.0, Color.WHITE)
+		_arrow(button, Vector2(152, 56), 24)
+		_text(button, Loc.t("Earth"), Vector2(182, 82), 260, 34, PAPER)
+		return
 	_glyph(button, symbol, Vector2(64, 56), 73, progress)
 	if _choices == ["M"]:
 		# Keep the separate Bolt arrow in the footer. On the Fire card the

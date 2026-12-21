@@ -18,6 +18,99 @@ var _bold: Font
 var _width := 0.0
 
 
+## The demonstration is an actual reproducible recognizer input. The clock
+## follows its sampled timestamps, including the pause before the fire tick.
+const SCHOOL := ["Fire", "Earth", "Ice"]
+const GLYPH := ["M", "square", "triangle"]
+const ENDING := ["mark", "tether", "orbit"]
+var practice: Courtyard
+var _example := 0
+var _started := 0.0
+var _samples: Array[Stroke] = []
+
+
+static func example(index: int) -> Stroke:
+	return StrokeSynth.new(12).draw({"symbol":GLYPH[index], "ending":ENDING[index],
+		"size":0.39 if index == 1 else 0.23, "speed":1.2, "noise":0.0,
+		"tick_side":1, "tick_pause_s":0.23, "events":true})
+
+
+func _unhandled_key_input(ev: InputEvent) -> void:
+	if not ev is InputEventKey or not ev.pressed or ev.echo or ev.is_command_or_control_pressed() or ev.alt_pressed:
+		return
+	if ev.physical_keycode != KEY_G and ev.keycode != KEY_G:
+		return
+	var court: Courtyard = practice if practice != null else lab.court
+	if not is_instance_valid(court) or court.caster.drawing or court.caster.charged():
+		return
+	if lab != null and (lab.lesson or lab._suspended):
+		return
+	_example = (_example + 1) % GLYPH.size()
+	_started = _time
+	queue_redraw()
+	get_viewport().set_input_as_handled()
+
+
+func _guide(at: Vector2, court: Courtyard) -> void:
+	var hint: String = [
+		Loc.t("For a Fire Mark, draw M, pause 0.2 s, then go down-right and up-right."),
+		Loc.t("For an Earth Tether, draw a clockwise square, a straight line and a small loop at its tip."),
+		Loc.t("Draw a triangle, then a wide flat loop below it. Release to orbit ice shards.")
+	][_example]
+	var slot := _example
+	var tether: Node = court.get_node_or_null("SchoolTether")
+	var marks: Node = court.get_node_or_null("SchoolMarks")
+	var orbit: Node = court.get_node_or_null("SchoolOrbit")
+	var active := ""
+	if tether != null and tether.state == "waiting":
+		slot = 1
+		hint = Loc.t("Click a second point now. Wait to pull yourself for one dash.")
+		active = "%.1f s" % tether.window
+	elif marks != null and marks.armed():
+		slot = 0
+		hint = Loc.t("Hit the mark with a single Bolt. Water releases steam.")
+	elif orbit != null and orbit.left() > 0:
+		slot = 2
+		hint = Loc.t("Move close to attack. Shards also catch bolts. Fire melts them.")
+		active = "× %d    %.1f s" % [orbit.left(), orbit.remaining]
+	var w := _width - 40.0
+	_panel(Rect2(at, Vector2(_width, 179.0 + _size(hint, 19, w))))
+	var pos := at + Vector2(20, 28)
+	var form: String = [Loc.t("Mark"), Loc.t("Tether"), Loc.t("Orbit")][slot]
+	_line(pos, Loc.t(SCHOOL[slot]).to_upper() + "   /   " + form, 18, MINT, true, w * 0.59)
+	var next := "G    " + Loc.t("Next") if active.is_empty() else active
+	_line(pos + Vector2(w * 0.61, 0), next, 17, GOLD, true, w * 0.39)
+	_trace(pos + Vector2(w * 0.5, 61), slot, court.hud.reduce_motion)
+	_wrap(pos + Vector2(0, 137), hint, 19, w, PAPER)
+
+
+func _trace(mid: Vector2, slot: int, still: bool) -> void:
+	if _samples.is_empty():
+		for i in GLYPH.size():
+			_samples.append(example(i))
+	var st := _samples[slot]
+	var bounds := Rect2(st.points[0], Vector2.ZERO)
+	for point in st.points:
+		bounds = bounds.expand(point)
+	var scale_px := minf(92.0 / bounds.size.y, 225.0 / bounds.size.x)
+	var pts := PackedVector2Array()
+	var ink := GlyphBank.color_of(GLYPH[slot]).lerp(PAPER, 0.35)
+	var progress := fposmod(_time - _started, 3.3) / 2.35
+	var now := st.released_at * progress
+	var head := 0
+	for i in st.size():
+		pts.append(mid + (st.points[i] - bounds.get_center()) * scale_px)
+		if still or st.times[i] <= now:
+			head = i
+	draw_polyline(pts, Color(ink, 0.42), 3.0, true)
+	if head > 0:
+		draw_polyline(pts.slice(0, head + 1), ink, 4.0, true)
+	draw_circle(pts[0], 5.0, GOLD)
+	draw_circle(pts[head], 3.6, Color.WHITE)
+	if head < st.size() - 1 and st.times[head + 1] - st.times[head] > 0.12:
+		_pause_ring(pts[head], inverse_lerp(st.times[head], st.times[head + 1], now), 12)
+
+
 func _ready() -> void:
 	name = "CombinationSlate"
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -66,12 +159,17 @@ func _wrap(at: Vector2, words: String, px: int, width: float, colour: Color, str
 
 
 func _draw() -> void:
-	if not is_instance_valid(lab) or not is_instance_valid(lab.court) or size.x <= 0.0 or size.y <= 0.0:
+	if size.x <= 0.0 or size.y <= 0.0:
 		return
 	var k := minf(size.x / 1280.0, size.y / 900.0)
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE * k)
 	var area := size / k
 	_width = minf(380.0, area.x * 0.285)
+	if is_instance_valid(practice):
+		_guide(Vector2(24, 26), practice)
+		return
+	if not is_instance_valid(lab) or not is_instance_valid(lab.court):
+		return
 	_lesson(Vector2(24, 26))
 	var right := Vector2(area.x - 24 - _width, 26)
 	_targets(right)
@@ -88,16 +186,19 @@ func _lesson(corner: Vector2) -> void:
 	var glyphs: Array = lab.lesson_glyphs()
 	var title := Loc.t(NAMES[lab.lesson_step]) if lab.lesson else Loc.t("Spell laboratory")
 	var text: String = lab.instruction()
+	if not lab.lesson and not lab.court.caster.charged():
+		text = Loc.t("Draw with right click") if lab.court.caster.swap_buttons else Loc.t("Draw with left click")
+		if lab.court.caster.drawing and _example == 1:
+			text = Loc.t("Release, aim and click. Click a second point or spend one dash to pull yourself.")
+		elif lab.court.caster.drawing and _example == 0:
+			text = Loc.t("Release the %s mouse button. Aim and click. Hit the mark with a Bolt.") % (Loc.t("right") if lab.court.caster.swap_buttons else Loc.t("left"))
 	var w := _width - 40.0
 	var sequence: bool = lab.lesson and lab.lesson_step in [1, 6, 7]
 	var glyph_h := 124.0 if sequence else (90.0 if not glyphs.is_empty() else 0.0)
 	var h := 96.0 + glyph_h + _size(text, 21, w)
 	var tip: String = lab.notice
-	if tip.is_empty() and not lab.lesson and not lab.court.caster.charged():
-		var marks: Node = lab.court.get_node_or_null("SchoolMarks")
-		if marks != null:
-			tip = Loc.t("Hit the mark with a single Bolt. Water releases steam.") if marks.armed() \
-				else Loc.t("For a Fire Mark, draw M, pause 0.2 s, then go down-right and up-right.")
+	if not lab.lesson and not lab.court.caster.charged():
+		_guide(corner + Vector2(0, h + (10.0 + _size(tip, 19, w) if not tip.is_empty() else 0.0) + 16.0), lab.court)
 	if tip.is_empty() and glyphs.size() == 2 and not lab.court.caster.charged():
 		tip = Loc.t("Any ending works. For a Bolt, follow the arrow.")
 	if not tip.is_empty():

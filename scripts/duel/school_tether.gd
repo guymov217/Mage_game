@@ -1,0 +1,518 @@
+extends Node
+## One real Earth Tether per offline practice caster. Physics runs on the court's
+## clock. TetherFx gets anchor-local endpoints and tension, never controls motion.
+const Marks := preload("res://scripts/duel/school_marks.gd")
+const NAME := "SchoolTether"
+var court: Courtyard
+var access: Marks
+var state := "off"
+var fx: SpellFx
+var head: SolidPieces.Piece
+var source: Wizard
+var a: End
+var b: End
+var spec: SpellSpec
+var cfg: Dictionary
+var hand := -1
+var time_left := 0.0
+var window := 0.0
+var distance := 0.0
+var rest := 0.0
+var tension := 0.0
+var peak := 0.0
+var tied_count := 0
+var last_reason := ""
+var _cc_key := 0
+var _cc_end := 0.0
+var _hold := 0.0
+var _lash := 0.0
+var _dashes := 0
+var _passing := false
+var _ring: TieTimer
+
+
+class End:
+	var host: Node3D
+	var local := Vector3.ZERO
+	var normal := Vector3.ZERO
+	var fighter: Fighter
+
+	func at() -> Vector3:
+		return host.to_global(local)
+
+	func behind(direction: Vector3) -> bool:
+		return normal != Vector3.ZERO and (host.global_basis * normal).normalized().dot(direction) < -0.01
+
+	func valid() -> bool:
+		if not is_instance_valid(host) or not host.is_inside_tree() or host.is_queued_for_deletion():
+			return false
+		if host is VoxelPart:
+			var part := host as VoxelPart
+			return not part.missing and not part.severed and is_instance_valid(fighter) and part.fighter == fighter \
+				and fighter.alive and not fighter.untouchable and fighter.state == "stand" and is_instance_valid(fighter.torso)
+		return not (host is Breakable and host.broken)
+
+
+class TieTimer extends Control:
+	var ratio := 1.0
+
+	func _draw() -> void:
+		var center := get_viewport_rect().size * 0.5
+		var radius := clampf(center.y * 0.062, 19.0, 44.0)
+		draw_arc(center, radius, 0.0, TAU, 56, Color(0.03, 0.05, 0.12, 0.82), 5.0, true)
+		draw_arc(center, radius, -PI / 2, -PI / 2 + TAU * ratio, 56, Color("ffda87"), 3.0, true)
+		draw_circle(center + Vector2.from_angle(-PI / 2 + TAU * ratio) * radius, 3.5, Color("fff6dc"))
+
+
+static func attach(c: Courtyard) -> Node:
+	if not is_instance_valid(c) or not c.is_inside_tree():
+		return null
+	var marks := c.get_node_or_null("SchoolMarks") as Marks
+	if marks == null or Marks.attach(c) != marks:
+		return null
+	if c.has_node(NAME):
+		return c.get_node(NAME)
+	var line := new()
+	line.name = NAME
+	line.court = c
+	line.access = marks
+	c.add_child(line)
+	c.casting.set_meta(&"tether_gate", line.allowed)
+	return line
+
+
+func _ready() -> void:
+	# See this step's swept bolt paths, including Ward outcomes.
+	process_physics_priority = court.solid.process_physics_priority + 1
+	set_physics_process(false)
+	if not court.headless and is_instance_valid(court.hud):
+		_ring = TieTimer.new()
+		_ring.name = "TetherWindow"
+		_ring.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_ring.hide()
+		court.hud.add_child(_ring)
+
+
+func allowed(r: RecognitionResult) -> bool:
+	if not access._compatible() or r == null or r.echo or r.ending != "tether" or r.glyphs.size() != 1:
+		return false
+	var g := r.subject()
+	return g != null and Grammar.school_of(g) == "earth" and g.polarity == RecognitionResult.Polarity.NORMAL \
+		and g.dots == 0 and Grammar.judge_quality(r, court.casting.ctx) == RecognitionResult.Quality.CLEAN
+
+
+func launch(ev: CastEvent, copies: Array) -> SpellFx:
+	if ev == null or not access._live() or ev.slot != 0 or ev.caster != court.wizards[0] \
+			or not is_instance_valid(ev.caster) or not ev.caster.f.alive or ev.aim_dir.is_zero_approx():
+		return null
+	var s := ev.spec
+	if not Marks._plain(s) or s.form != "tether" or s.subject != "earth" or s.copies != 1 or s.speed_mps <= 0.0:
+		return null
+	var data: Dictionary = Grammar.extras(s).get("tether", {})
+	if data.is_empty() or data.brace or data.cords != 1 or float(data.max_length_m) <= 0.0:
+		return null
+	_end("replace")
+	source = ev.caster
+	hand = ev.hand
+	spec = s
+	cfg = data
+	_hold = 0.0
+	_dashes = 0
+	_passing = false
+	peak = 0.0
+	distance = 0.0
+	tension = 0.0
+	head = SolidPieces.Piece.new()
+	head.form = "tether"
+	head.caster = source.f
+	head.school = "earth"
+	head.pos = ev.tip
+	head.vel = ev.aim_dir.normalized() * s.speed_mps
+	head.g = 0.0
+	head.basis = SolidPieces.basis_fwd(head.vel)
+	head.radius = NfData.by_size("nf.tether.head_m", s.size_class) * 0.5
+	head.mass_kg = Tuning.f("spell.missile_mass_kg") * (Tuning.f("spell.mass_floor") + float(Grammar.element("earth").mass)) \
+		* float(Tuning.arr("spell.size_mass")[s.size_class]) * float(cfg.head_power)
+	var to := ev.tip + head.vel.normalized() * float(cfg.max_length_m)
+	var opts := SpellPresenter.opts_of(s, ev.tip, to, {"form":"tether", "draw_only":true, "tip":source.tip})
+	fx = SpellPresenter.director(court).play(opts)
+	fx.set_meta(&"tether_head", head.pos)
+	fx.impact_f = 1 << 30
+	fx.at_release()
+	fx.advance(1.0 / TetherFx.FPS, false, head.pos)
+	copies.append(fx)
+	state = "fly"
+	set_physics_process(true)
+	return fx
+
+
+func _fly(dt: float) -> void:
+	var space := court.get_world_3d().direct_space_state
+	var motion := (head.vel * dt).limit_length(maxf(0.0, float(cfg.max_length_m) - distance))
+	var hit := court.solid.overlap(space, head)
+	if hit.is_empty():
+		hit = court.solid.sweep(space, head, motion)
+	if hit.is_empty():
+		head.age += dt
+		head.pos += motion
+		fx.set_meta(&"tether_head", head.pos)
+		distance += motion.length()
+		if distance + 0.00001 >= float(cfg.max_length_m):
+			_end("range")
+		return
+	var at: Vector3 = hit.point
+	a = _anchor(hit.collider, at, head.vel.normalized(), hit.normal)
+	if a == null:
+		_end("blocked")
+		return
+	head.pos = at
+	fx.to = at
+	fx.normal = hit.normal if not hit.normal.is_zero_approx() else -head.vel.normalized()
+	fx.surface = SpellPresenter.surface_of(a.host)
+	fx.set_meta(&"nf_host", a.host)
+	(fx.nf as TetherFx)._latch()
+	fx.physical_contact.emit(fx.surface)
+	_bite(at)
+	if not a.valid():
+		_end("lost")
+		return
+	state = "waiting"
+	window = cfg.second_end_s
+	time_left = spec.duration_s
+	court.casting.set_meta(&"tether_tap", _tap)
+	if is_instance_valid(_ring):
+		_ring.ratio = 1.0
+		_ring.show()
+		_ring.queue_redraw()
+
+
+func _anchor(collider: Object, at: Vector3, incoming: Vector3, normal: Vector3) -> End:
+	var end := End.new()
+	var part := collider as VoxelPart
+	if part != null:
+		var f := part.fighter as Fighter
+		if not is_instance_valid(f) or f == source.f or not f.alive or f.untouchable or DuelDodge.passing(f):
+			return null
+		if DuelWard.covers(f, incoming):
+			DuelWard.take(f, float(Tuning.arr("defense.ward_bolt_damage")[0]) * Tuning.f("tether.head_power"), at, "earth")
+			return null
+		end.fighter = f
+		end.host = part
+	elif collider == court.floor_body:
+		end.host = court.floor_body
+	elif collider is RigidBody3D and (collider.collision_layer & Breakable.LAYER_RUBBLE) != 0:
+		end.host = collider
+	else:
+		end.host = SolidPieces.breakable_of(collider)
+	if not end.valid():
+		return null
+	end.local = end.host.to_local(at)
+	if end.host is StaticBody3D:
+		end.normal = end.host.global_basis.inverse() * normal
+	return end
+
+
+func _bite(at: Vector3) -> void:
+	var impulse := head.mass_kg * head.vel.length()
+	if a.fighter != null:
+		var ev := HitEvent.new()
+		ev.caster_id = source.slot
+		ev.spell_name = "tether"
+		ev.school = "earth"
+		ev.point = at
+		ev.normal = fx.normal
+		ev.velocity = head.vel
+		ev.mass_kg = head.mass_kg
+		ev.can_sever = false
+		court.hits.push(ev, a.fighter, a.host as VoxelPart, impulse, null, fx.id)
+	elif a.host is Breakable:
+		(a.host as Breakable).struck(at, impulse, head.vel.normalized())
+	elif a.host is RigidBody3D:
+		(a.host as RigidBody3D).apply_central_impulse(head.vel * head.mass_kg)
+
+
+func _tap(stroke: Stroke, lock: Vector3) -> bool:
+	if state != "waiting" or not access._live() or hand != stroke.hand or not a.valid():
+		return false
+	if StrokeFeatures.new(stroke).max_excursion >= Tuning.f("casting.echo_move_max_frac"):
+		_self_tie()
+		return false # This is a new drawing. The ordinary recognition path keeps it.
+	# The camera locked the point on press. Trace from the wand as well so a
+	# shoulder camera looking over a low wall cannot pin through that wall.
+	var from := source.tip()
+	var ray := PhysicsRayQueryParameters3D.create(from, lock + from.direction_to(lock) * 0.06,
+		SolidPieces.mask(), court.caster.cam.own_rids())
+	var hit := court.get_world_3d().direct_space_state.intersect_ray(ray)
+	if hit.is_empty() or (hit.position as Vector3).distance_to(lock) > 0.12:
+		_end("miss")
+		return true
+	var at: Vector3 = hit.position
+	if not _in_reach(at):
+		_end("range")
+		return true
+	var other := _anchor(hit.collider, at, from.direction_to(at), hit.normal)
+	if other == null or other.host == a.host or (a.fighter != null and a.fighter == other.fighter):
+		_end("blocked")
+	else:
+		_tie(other, false)
+	return true
+
+
+func _in_reach(point: Vector3) -> bool:
+	return a.at().distance_to(point) <= float(cfg.max_length_m) + head.radius
+
+
+func _self_tie() -> void:
+	var end := End.new()
+	end.fighter = source.f
+	end.host = source.f.torso
+	if not end.valid() or not _in_reach(end.at()):
+		_end("range")
+		return
+	_tie(end, true)
+
+
+func _close_window() -> void:
+	window = 0.0
+	court.casting.remove_meta(&"tether_tap")
+	if is_instance_valid(_ring):
+		_ring.hide()
+
+
+func _tie(other: End, self_pull: bool) -> void:
+	b = other
+	rest = a.at().distance_to(b.at())
+	if rest < float(cfg.min_length_m) or (_fixed(a) and _fixed(b)):
+		_end("static")
+		return
+	if _blocked():
+		_end("blocked")
+		return
+	var dodge := DuelDodge.of(source)
+	var cost := Tuning.i("tether.grapple_dodge_cost")
+	if self_pull and (dodge == null or not dodge.can_dash() or dodge.charges < cost):
+		_end("no_dash")
+		return
+	# A two-seat offline court has at most one opponent. Only that opponent
+	# enters the control clock. The caster's movement costs a dash instead.
+	var foe := a.fighter if a.fighter != null else b.fighter
+	if foe != null and foe != source.f:
+		if DuelDodge.passing(foe) or not RuneTrap.claim_control(foe, time_left):
+			_end("immune")
+			return
+		_cc_key = foe.get_instance_id()
+		_cc_end = float(RuneTrap._cc_until[_cc_key])
+	if self_pull:
+		dodge.charges -= cost
+		for i in cost:
+			dodge.refill.append(0.0)
+	_close_window()
+	(fx.nf as TetherFx).anchor_b(b.host, b.at())
+	_lash = float(NfData.dict("nf.tether.latch").lash_frames) / TetherFx.FPS
+	state = "tied"
+	tied_count += 1
+
+
+func _fixed(point: End) -> bool:
+	return point.fighter == null and (not point.host is RigidBody3D or (point.host as RigidBody3D).freeze)
+
+
+func _blocked() -> bool:
+	var from := a.at()
+	var to := b.at()
+	var axis := from.direction_to(to)
+	if from.distance_squared_to(to) < 0.01:
+		return false
+	# A hit on wood replaces the board's original box with individual
+	# chunk shapes. Do not let the new relief obscure its own hook. Keep
+	# both anchors on their visible side, including after a body circles.
+	if a.behind(axis) or b.behind(-axis):
+		return true
+	var omit: Array[RID] = []
+	for point: End in [a, b]:
+		if point.host is CollisionObject3D:
+			omit.append((point.host as CollisionObject3D).get_rid())
+	var span := axis * 0.04
+	# Observe other cover, including newly raised walls and fallen blocks.
+	# Never pull a body through a column because both anchors were visible.
+	var ray := PhysicsRayQueryParameters3D.create(from + span, to - span, VoxelPart.LAYER_WORLD | Breakable.LAYER_RUBBLE, omit)
+	ray.hit_from_inside = true
+	var space := court.get_world_3d().direct_space_state
+	var hit := space.intersect_ray(ray)
+	# A chipped board can leave a loose voxel chunk overlapping the barb.
+	# Ignore that one chip, then test the rest of the entire span again.
+	if not hit.is_empty() and a.host is Breakable and hit.collider is Breakable.Piece \
+			and from.distance_to(hit.position) <= head.radius:
+		omit.append(hit.rid)
+		ray.exclude = omit
+		hit = space.intersect_ray(ray)
+	return not hit.is_empty()
+
+func _dodging() -> bool:
+	var passing := (a.fighter != null and DuelDodge.passing(a.fighter)) or (b.fighter != null and DuelDodge.passing(b.fighter))
+	if passing and not _passing:
+		_dashes += 1
+	_passing = passing
+	if not passing:
+		return false
+	if spec.size_class <= Tuning.i("tether.dodge_snaps_max_size") or _dashes > 1:
+		_end("dodge")
+	else:
+		# One great chain survives a dash. Let the burst of speed finish
+		# before it tightens again, without resetting the short-hold clock.
+		rest = minf(float(cfg.max_length_m), maxf(rest, a.at().distance_to(b.at())))
+		(fx.nf as TetherFx).set_pull(0.0, 0.0)
+	return true
+
+
+func _cut() -> bool:
+	# The school uses stone links. Blades only scratch them. Check the true
+	# swept segment of each unblocked blunt missile against the hanging chain.
+	var rope := fx.nf as TetherFx
+	rope.a_world = a.at()
+	rope.b_world = b.at()
+	for p: SolidPieces.Piece in court.solid.pieces:
+		if p.state != SolidPieces.FLY or p.form != "bolt" or p.kind != "blunt" or p.ward_hit or p.contacts != 0:
+			continue
+		if 0.5 * p.mass_kg * p.vel.length_squared() < Tuning.f("tether.cut_J") or p.prev.is_equal_approx(p.pos):
+			continue
+		var r := p.radius + float(NfData.by_size("nf.tether.head_m", spec.size_class)) * 0.2
+		var prev := rope.a_world
+		for i in 6:
+			var next := rope.point_at(float(i + 1) / 6.0)
+			var pair := Geometry3D.get_closest_points_between_segments(prev, next, p.prev, p.pos)
+			if pair[0].distance_squared_to(pair[1]) <= r * r:
+				var u := (i + prev.distance_to(pair[0]) / maxf(prev.distance_to(next), 0.001)) / 6.0
+				_end("cut", u)
+				return true
+			prev = next
+	return false
+
+
+func _pull(point: End, direction: Vector3, impulse: float, dt: float) -> void:
+	if _fixed(point) or impulse <= 0.0:
+		return
+	# Give the body a common horizontal impulse by mass. No teleport, no
+	# change to input, posture, Ward, turning, airborne state or vertical speed.
+	if point.fighter != null:
+		var f := point.fighter
+		var mass := maxf(0.1, Knockback.body_mass(f))
+		var along := f.torso.linear_velocity.dot(direction)
+		var dv := minf(impulse / mass, maxf(0.0, float(cfg.reel_mps) - along))
+		# Fighter.control recentres the hips over idle feet every step.
+		# Let the feet follow the speed the capped impulse has ALREADY
+		# produced. Never add speed via the stance or overrule a walk or hit.
+		if f.last_move.is_zero_approx() and f.on_ground and f.reel_t <= dt + 0.00001:
+			var carried := clampf(along, 0.0, float(cfg.reel_mps))
+			f.reel_v = direction * carried
+			f.reel_s = dt
+			f.reel_t = 2.0 * dt
+			for step: Variant in f.feet.values():
+				if step != null and not step.swing:
+					step.anchor += direction * (carried * dt)
+		for part: VoxelPart in f.parts:
+			if is_instance_valid(part) and not part.severed and not part.missing and not part.freeze:
+				part.apply_central_impulse(direction * dv * part.mass)
+	else:
+		var body := point.host as RigidBody3D
+		var cap := maxf(0.0, float(cfg.reel_mps) - body.linear_velocity.dot(direction))
+		body.apply_central_impulse(direction * minf(impulse, body.mass * cap))
+
+
+func _reel(dt: float) -> void:
+	if not b.valid():
+		_end("lost")
+		return
+	if _dodging():
+		return
+	if _blocked():
+		_end("cover")
+		return
+	_lash -= dt
+	if _lash > 0.0 or _cut():
+		return
+	var delta := b.at() - a.at()
+	var gap := delta.length()
+	var limit := float(cfg.max_length_m)
+	if gap > limit + head.radius:
+		_end("range")
+		return
+	var smallest := float(cfg.min_length_m)
+	rest = maxf(smallest, rest - float(cfg.reel_mps) * dt)
+	if rest <= smallest:
+		_hold += dt
+		if _hold >= float(cfg.short_hold_max_s):
+			_end("loose")
+			return
+	# Size-dependent spring constant. A stretch of a quarter of its full
+	# length breaks the chain, well before a blocked pull could pin a body.
+	tension = maxf(gap - rest, 0.0) * float(cfg.break_n) / maxf(smallest, limit * 0.25)
+	if tension > float(cfg.break_n):
+		_end("strain")
+		return
+	(fx.nf as TetherFx).set_pull(tension / float(cfg.break_n), maxf(rest - gap, 0.0))
+	var flat := Vector3(delta.x, 0.0, delta.z)
+	if flat.length() <= smallest or tension <= 0.0:
+		return
+	var force := minf(tension, float(cfg.pull_n)) * flat.length() / gap
+	peak = maxf(peak, force)
+	_pull(a, flat.normalized(), force * dt, dt)
+	_pull(b, -flat.normalized(), force * dt, dt)
+
+
+func _physics_process(dt: float) -> void:
+	if not access._live() or not is_instance_valid(source) or not source.f.alive or not is_instance_valid(fx) or fx.done:
+		_end("closed")
+		return
+	if state == "fly":
+		_fly(dt)
+		return
+	if not a.valid():
+		_end("lost")
+		return
+	time_left -= dt
+	if time_left <= 0.0:
+		_end("expired")
+	elif state == "waiting":
+		if a.fighter != null and DuelDodge.passing(a.fighter):
+			_end("dodge")
+			return
+		window -= dt
+		if is_instance_valid(_ring):
+			_ring.ratio = clampf(window / float(cfg.second_end_s), 0.0, 1.0)
+			_ring.queue_redraw()
+		if window <= 0.0:
+			_self_tie()
+	elif state == "tied":
+		_reel(dt)
+
+
+func _end(reason: String, where := 0.5) -> void:
+	if state == "off":
+		return
+	if state == "waiting":
+		_close_window()
+	if _cc_key != 0:
+		# Release only our own reservation. A break moves the immunity window
+		# to now, without changing any newer claim made by another system.
+		if float(RuneTrap._cc_until.get(_cc_key, -1.0)) == _cc_end:
+			RuneTrap._cc_until[_cc_key] = RuneTrap.clock() + Tuning.f("defense.cc_immunity_s")
+		_cc_key = 0
+	if is_instance_valid(fx) and not fx.done:
+		var line := fx.nf as TetherFx
+		if line != null and line.state in ["latched", "tied"]:
+			if reason in ["expired", "loose", "closed", "replace"]:
+				line._end()
+			else:
+				line.snap(where)
+		else:
+			fx.finish_now()
+	last_reason = reason
+	state = "off"
+	fx = null
+	head = null
+	a = null
+	b = null
+	source = null
+	spec = null
+	set_physics_process(false)

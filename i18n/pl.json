@@ -644,5 +644,13 @@
  "Dry the ink at your feet with a Fire Nova.": "Wysusz atrament pod stopami ognistą nową.",
  "For a Fire Mark, draw M, pause 0.2 s, then go down-right and up-right.": "Aby nałożyć Znak Ognia, narysuj M, odczekaj 0,2 s i prowadź w prawo w dół, potem w prawo w górę.",
  "Release the %s mouse button. Aim and click. Hit the mark with a Bolt.": "Puść %s przycisk myszy. Wyceluj i kliknij. Potem traf Włócznią w znak.",
- "Hit the mark with a single Bolt. Water releases steam.": "Traf w znak jedną Włócznią. Woda wytworzy parę."
+ "Hit the mark with a single Bolt. Water releases steam.": "Traf w znak jedną Włócznią. Woda wytworzy parę.",
+ "For an Earth Tether, draw a clockwise square, a straight line and a small loop at its tip.": "Aby stworzyć Uwięź Ziemi, narysuj kwadrat zgodnie z ruchem wskazówek zegara i prostą z pętelką na końcu.",
+ "Release, aim and click. Click a second point or spend one dash to pull yourself.": "Puść, wyceluj i kliknij. Kliknij drugi punkt lub zużyj jeden zryw, by się przyciągnąć.",
+ "Draw a triangle, then a wide flat loop below it. Release to orbit ice shards.": "Narysuj trójkąt, a pod nim szeroki, płaski owal. Puść, by odłamki lodu zaczęły wokół ciebie krążyć.",
+ "Mark": "Znak",
+ "Tether": "Więź",
+ "Orbit": "Orbita",
+ "Click a second point now. Wait to pull yourself for one dash.": "Kliknij drugi punkt. Poczekaj, aby przyciągnąć się kosztem jednego uniku.",
+ "Move close to attack. Shards also catch bolts. Fire melts them.": "Podejdź, by zaatakować. Odłamki przechwytują też pociski. Ogień je topi."
 }
