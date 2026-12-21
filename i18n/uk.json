@@ -285,5 +285,18 @@
  "Protected for %d s": "Захист на %d с",
  "Drawing ends protection.": "Захист зникає з першим штрихом.",
  "Knockout +%d": "Нокаут +%d",
- "Both hands severed +%d": "Відтято обидві кисті +%d"
+ "Both hands severed +%d": "Відтято обидві кисті +%d",
+ "Living spark": "Жива іскра",
+ "You glow! Chase a rival": "Ви сяєте! Наздоженіть суперника",
+ "Avoid %s or dash": "Відійдіть від %s або зробіть ривок",
+ "Ground quake": "Землетрус",
+ "Jump or dash": "Стрибок або ривок",
+ "Alchemy Toad": "Алхімічна ропуха",
+ "Living Bell": "Живий дзвін",
+ "Glyph Moth": "Міль гліфів",
+ "Leave the landing circle": "Вийдіть із кола приземлення",
+ "Dash through the shockwave": "Пройдіть хвилю ривком",
+ "Dodge the dive": "Ухиліться від атаки згори",
+ "Arrives in %d s": "За %d с",
+ "Targeting you": "Ви під прицілом"
 }

@@ -285,5 +285,18 @@
  "Protected for %d s": "保护剩余 %d 秒",
  "Drawing ends protection.": "开始绘制就会解除保护。",
  "Knockout +%d": "击倒 +%d",
- "Both hands severed +%d": "斩断双手 +%d"
+ "Both hands severed +%d": "斩断双手 +%d",
+ "Living spark": "活力火花",
+ "You glow! Chase a rival": "你在发光！追上对手",
+ "Avoid %s or dash": "远离 %s 或冲刺",
+ "Ground quake": "地震",
+ "Jump or dash": "跳跃或冲刺",
+ "Alchemy Toad": "炼金蟾蜍",
+ "Living Bell": "活体钟",
+ "Glyph Moth": "符文蛾",
+ "Leave the landing circle": "离开落地圈",
+ "Dash through the shockwave": "冲刺穿过冲击波",
+ "Dodge the dive": "躲开俯冲",
+ "Arrives in %d s": "%d 秒后出现",
+ "Targeting you": "你被盯上了"
 }

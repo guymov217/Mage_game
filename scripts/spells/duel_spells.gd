@@ -101,6 +101,11 @@ func foes_of(w: Wizard) -> Array:
 	for o: Wizard in (court.get("wizards") as Array):
 		if o != w and is_instance_valid(o) and o.f != null and is_instance_valid(o.f) and o.f.torso != null:
 			out.append(o.f)
+	var visitors := court.get_node_or_null("OpenCreatures")
+	if visitors != null:
+		for actor: Creature in visitors.active:
+			if actor.alive:
+				out.append(actor)
 	return out
 
 

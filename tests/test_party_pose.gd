@@ -55,6 +55,7 @@ func test_four_seats_share_one_frame_with_private_ink_and_independent_wound_page
 	if snap.is_empty():
 		await Kit.close(self, m)
 		return
+	t.check(not snap.has("beasts") and not snap.has("arrival"), "no creature channel in short parties")
 	for s in 4:
 		var f: Dictionary = snap.fighters[s]
 		t.eq(f.has("ink"), s == 3, "only local quill estimates")
@@ -157,6 +158,64 @@ func test_eight_seat_return_rebuilds_only_changed_fighters_and_rejects_stale_liv
 	t.check(fresh != old and first == m.wizard(0) and m.score[0] == 1, "replace only H and keep score")
 	t.check(fresh.f.torso.dead_voxels().is_empty() and fresh.f.torso.freeze and m.cams[7].current, "whole frozen body and local camera")
 	t.check(not pose.apply(m, out) and pose.apply(m, back) and m.wizard(7) == fresh, "old and duplicate snapshots cannot reset life")
+	await Kit.close(self, m)
+
+
+func test_eight_seat_beast_snapshots_are_atomic_and_recover_missed_arrivals_and_departures() -> void:
+	var m := _party(8)
+	var pose := Pose.new()
+	m._fight()
+	await Kit.steps(self, 24)
+	t.eq(pose.capture(m, 7).get("beasts"), [], "open room starts empty")
+	m.clock = Tuning.f("open.creature_every_s") - 1.0
+	await Kit.steps(self, 4)
+	var warning := _wire(pose.capture(m, 7))
+	m.clock = Tuning.f("open.creature_every_s") + 0.1
+	await Kit.steps(self, 12)
+	# Exercise the wire limit with all eight pens and wound pages in use.
+	for s in 8:
+		m.wizard(s).f.torso.remove_voxels(range(Pose.WOUNDS + 3), false, false)
+		var ci: CasterInput = m.inputs[s]
+		ci.press(ci.wand_hand())
+		for k in 100:
+			ci.look(Vector2(1.0 + s * 0.3, sin((k + s) * 0.2) * 3.0))
+	var snap := _wire(pose.capture(m, 7))
+	await Kit.close(self, m)
+	if warning.is_empty() or snap.is_empty() or not t.check(snap.beasts.size() == 1, "first intruder on wire"):
+		return
+	var row: Dictionary = snap.beasts[0]
+	m = _party(8, 7)
+	pose.freeze(m, 7)
+	m._fight()
+	t.check(pose.apply(m, warning) and not warning.arrival.is_empty() and m.open_rules.beasts.arrival == warning.arrival,
+		"remote players see the same entry warning")
+	var before := m.clock
+	var bad := snap.duplicate(true)
+	bad.erase("beasts")
+	t.check(not pose.apply(m, bad), "absent creature list cannot clear a previous frame")
+	bad = snap.duplicate(true)
+	bad.erase("arrival")
+	t.check(not pose.apply(m, bad), "absent warning cannot clear a previous frame")
+	bad = snap.duplicate(true)
+	bad.beasts[0].at = Vector3.INF
+	t.check(not pose.apply(m, bad), "non-finite positions refused")
+	bad = snap.duplicate(true)
+	bad.beasts[0].cid = "unknown"
+	t.check(not pose.apply(m, bad), "unknown model refused")
+	t.check(m.clock == before and m.wizard(7).f.torso.dead_voxels().is_empty() and m.open_rules.beasts.active.is_empty(),
+		"no partial pose on a malformed creature")
+	if t.check(pose.apply(m, snap) and m.open_rules.beasts.active.size() == 1, "recover without any spawn event"):
+		var a: Creature = m.open_rules.beasts.active[0]
+		t.check(m.open_rules.beasts.arrival.is_empty(), "warning cleared after the arrival")
+		t.check(a.serial == row.serial and a.cid == row.cid and a.pos().is_equal_approx(row.at), "host species and position")
+		t.check(a.torso.freeze and is_instance_valid(a.visual), "visible replica without independent physics")
+		t.check(pose.apply(m, snap) and m.open_rules.beasts.active.size() == 1 and m.open_rules.beasts.active[0] == a,
+			"repeated snapshots keep one body")
+		await Kit.steps(self, 6)
+		t.check(a.pos().is_equal_approx(row.at), "no local hunt between packets")
+		var gone := snap.duplicate(true)
+		gone.beasts.clear()
+		t.check(pose.apply(m, gone) and m.open_rules.beasts.active.is_empty(), "an empty list retires stale bodies")
 	await Kit.close(self, m)
 
 

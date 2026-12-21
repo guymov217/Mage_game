@@ -285,5 +285,18 @@
  "Protected for %d s": "%d sn koruma",
  "Drawing ends protection.": "Çizmeye başlayınca koruma biter.",
  "Knockout +%d": "Nakavt +%d",
- "Both hands severed +%d": "İki eli de kesme +%d"
+ "Both hands severed +%d": "İki eli de kesme +%d",
+ "Living spark": "Canlı kıvılcım",
+ "You glow! Chase a rival": "Parlıyorsun! Rakibini kovala",
+ "Avoid %s or dash": "%s karakterinden kaç veya atıl",
+ "Ground quake": "Deprem",
+ "Jump or dash": "Zıpla veya atıl",
+ "Alchemy Toad": "Simya kurbağası",
+ "Living Bell": "Canlı çan",
+ "Glyph Moth": "Tılsım güvesi",
+ "Leave the landing circle": "İniş çemberinden çık",
+ "Dash through the shockwave": "Şok dalgasının içinden atıl",
+ "Dodge the dive": "Dalıştan sıyrıl",
+ "Arrives in %d s": "%d sn sonra gelir",
+ "Targeting you": "Hedef sensin"
 }

@@ -293,6 +293,8 @@ func _next_round() -> void:
 		replay = DuelReplay.attach(c, self)
 	if c.hud != null:
 		c.hud.bind_duel(self, int(opts.get("local_slot", 0)))
+		if opts.open_arena and not headless():
+			load("res://scripts/duel/beast_view.gd").attach(self)
 	clock = 0.0
 	phase_t = 0.0
 	step_n = 0
@@ -386,7 +388,7 @@ func _physics_process(dt: float) -> void:
 			if phase == "fight" and clock >= final_test_at_s() - 1e-6:
 				_final_test()
 			if opts.open_arena:
-				open_rules.tick()
+				open_rules.tick(dt)
 			elif clock >= round_s() - 1e-6 and not court.rules.over:
 				court.rules.time_up()
 		"over":

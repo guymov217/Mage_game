@@ -1,6 +1,8 @@
 extends "res://tests/duel_a_kit.gd"
 ## Real ENet inputs, poses, gravity, ice, elimination and round transitions.
 ## Only this isolated test authority scripts knockouts to finish both rounds.
+const Party := preload("res://scripts/duel/party_rules.gd")
+
 var actor: Variant
 var role := ""
 var count := 0
@@ -8,6 +10,8 @@ var teams := false
 var open_arena := false
 var lean := false
 var returned := false
+var intruder := ""
+var impact_at := -1.0
 var dodge_requested := false
 var shield_end := 0.0
 var knockout := false
@@ -54,7 +58,7 @@ func _ready() -> void:
 			or DisplayServer.get_name() != "headless" or Save.path != "user://test_save_%d.json" % OS.get_process_id():
 		_finish(false, "use tools/league_probe.py --friends with a valid group")
 		return
-	deadline = Time.get_ticks_msec() + 300000
+	deadline = Time.get_ticks_msec() + (420000 if open_arena else 300000)
 	if role == "server":
 		actor = preload("res://scripts/duel/league/league_server.gd").new()
 		add_child(actor)
@@ -147,7 +151,7 @@ func _physics_process(_dt: float) -> void:
 		return
 	if observed == 1:
 		if not teams:
-			var next: Dictionary = preload("res://scripts/duel/party_rules.gd").current(m)
+			var next: Dictionary = Party.current(m)
 			if next.index == 1 and next.due > 0.0 and next.due <= Tuning.f("party.warning_s"):
 				warning = next.id
 			if next.index == 1 and next.due < -0.1 and pulse.is_empty():
@@ -233,9 +237,44 @@ func _open_play(m: DuelMatch, server: bool) -> void:
 			dodged = true
 			if not server and seat == 0:
 				actor.commands.move(Vector2.ZERO)
+	# The first bonus falls halfway between the second and third regular
+	# cues. Each peer reconstructs the warning from the shared clock/seed.
+	var bonus := Tuning.f("party.first_s") + Tuning.f("party.interval_s") * 1.5
+	if warning.is_empty() and m.clock >= bonus - Tuning.f("party.warning_s") and m.clock < bonus:
+		var beat := Party.schedule(m.round_i, m.clock, m.opts.seed, count, true) if lean else Party.current(m)
+		warning = beat.id
+	if server and pulse.is_empty() and m.clock > bonus:
+		for event: Dictionary in m.round_log:
+			if event.what == "party" and event.index == 2:
+				pulse = event.id
+	var wave := Tuning.f("open.creature_every_s")
+	if impact_at < 0.0 and m.clock >= wave and m.clock < wave * 2:
+		if lean:
+			# Lean clients validate the actual incoming pose without
+			# constructing any local creatures or simulating their AI.
+			if actor.incoming.size() == 1:
+				var row: Dictionary = actor.incoming[0]
+				if row.serial == 1 and row.at.is_finite():
+					intruder = row.cid
+					if row.impact_time >= wave:
+						impact_at = row.impact_time
+		elif m.open_rules.beasts.active.size() == 1:
+			var a: Creature = m.open_rules.beasts.active[0]
+			if a.serial == 1 and a.pos().is_finite() and is_instance_valid(a.visual) and (server or a.torso.freeze):
+				intruder = a.cid
+				if a.memory.impact_time >= wave:
+					impact_at = a.memory.impact_time
 	if server and returned and dodged and m.clock > shield_end + 0.5 and m.clock < m.round_s() - 1.0:
-		# Exercise the normal time verdict, skipping idle minutes only.
-		m.clock = m.round_s() - 0.1
+		# Keep the lead-in, first actual hunt, and final verdict on the
+		# ordinary network clock. Skip the idle portions in this probe.
+		if m.clock < bonus - 1.5:
+			m.clock = bonus - 1.5
+		elif m.clock > bonus + 0.5 and m.clock < wave - 1.0:
+			m.clock = wave - 1.0
+		elif impact_at >= wave and m.clock > impact_at + 1.0:
+			m.clock = m.round_s() - 0.1
+		elif m.clock > wave + 12.0:
+			_finish(false, "first creature did not strike")
 	elif server and not dodged and m.clock > 25.0:
 		_finish(false, "no dodge after return")
 
@@ -258,12 +297,14 @@ func _finish(ok: bool, reason: String) -> void:
 		return
 	done_testing = true
 	if open_arena:
-		ok = ok and out_seen and returned and dodged
+		ok = ok and out_seen and returned and dodged and not intruder.is_empty() and impact_at > 0.0 \
+			and warning in Party.EXTRAS and (role != "server" or warning == pulse)
 	else:
 		ok = ok and (teams or (movement > 0.4 and warning == pulse and pulse in ["whirl", "leap", "rush"])) \
 			and dash_m > 1.0 and (holes >= 2 if arena == "lake" else holes == 0)
 	print("LEAGUE_RESULT ", JSON.stringify({"passed": ok, "reason": reason, "role": role, "seat": seat,
 		"open_arena": open_arena, "lean": lean, "returned": returned, "dodged": dodged,
+		"intruder": intruder, "impact_at": impact_at, "warning": warning,
 		"rounds": rounds, "arena": arena, "teams": teams, "pulse": pulse, "dodge_m": dash_m, "casts": casts.keys(), "holes": holes, "pull_m": movement, "out_seen": out_seen}))
 	if is_instance_valid(actor):
 		if actor.has_method("close"):
@@ -278,13 +319,14 @@ func _finish(ok: bool, reason: String) -> void:
 ## every pose and validate the score. Full peers also restore all eight bodies.
 class LeanPeer extends "res://scripts/duel/league/league_client.gd":
 	var first: Dictionary
+	var incoming := []
 
 	func _guest_round(d: Dictionary) -> void:
 		if d.round != 1 or d.arena != arena or not d.open_arena or local_seat == 0:
 			_fail("Expected a full first seat")
 			return
 		m = DuelMatch.new()
-		m.opts = {"open_arena": true, "party": true, "teams": false, "arena": arena}
+		m.opts = {"open_arena": true, "party": true, "teams": false, "arena": arena, "seed": d.seed}
 		m.round_i = d.round
 		m.inputs.resize(players)
 		add_child(m)
@@ -318,6 +360,7 @@ class LeanPeer extends "res://scripts/duel/league/league_client.gd":
 		_seq = d.seq
 		m.phase = d.phase
 		m.clock = d.clock
+		incoming = d.beasts
 		m.score = d.score
 		m.life.clear()
 		for fighter in d.fighters:

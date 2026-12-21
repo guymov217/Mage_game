@@ -60,8 +60,14 @@ func capture(m: DuelMatch, recipient: int = 1) -> Dictionary:
 		if not is_instance_valid(m.wizard(s)):
 			return {}
 		fighters.append(_fighter(m, s, recipient))
-	return {"round": m.round_i, "step": m.step_n, "clock": m.clock, "phase_t": m.phase_t,
+	var frame := {"round": m.round_i, "step": m.step_n, "clock": m.clock, "phase_t": m.phase_t,
 		"bowed": m.bowed.duplicate(), "score": m.score.duplicate(), "fighters": fighters}
+	if m.opts.open_arena:
+		# Include an empty list after a kill. Lost spawn and removal frames
+		# both recover without replaying an attack or relying on an event.
+		frame.beasts = m.open_rules.beasts.capture()
+		frame.arrival = m.open_rules.beasts.upcoming().duplicate()
+	return frame
 
 
 func _fighter(m: DuelMatch, s: int, recipient: int) -> Dictionary:
@@ -151,8 +157,17 @@ func _fighter(m: DuelMatch, s: int, recipient: int) -> Dictionary:
 	return data
 
 
+func valid_beasts(m: DuelMatch, snap: Dictionary) -> bool:
+	if not m.opts.open_arena:
+		return not snap.has("beasts") and not snap.has("arrival")
+	return m.open_rules.beasts.valid_snapshot(snap.get("beasts")) \
+		and m.open_rules.beasts.valid_arrival(snap.get("arrival"))
+
+
 func apply(m: DuelMatch, snap: Dictionary) -> bool:
 	if not is_instance_valid(m.court) or int(snap.get("round", -1)) != m.round_i:
+		return false
+	if not valid_beasts(m, snap):
 		return false
 	var count := m.court.wizards.size()
 	if not DuelMatch.Arenas.valid_room(count, m.opts.teams, m.opts.open_arena) or count != m.score.size() or _local_slot < 0 or _local_slot >= count:
@@ -215,6 +230,9 @@ func apply(m: DuelMatch, snap: Dictionary) -> bool:
 		if s != _local_slot:
 			_restore(m, s, fighters[s])
 	_restore(m, _local_slot, fighters[_local_slot])
+	if m.opts.open_arena:
+		m.open_rules.beasts.restore(snap.beasts)
+		m.open_rules.beasts.arrival = snap.arrival.duplicate()
 	return true
 
 

@@ -285,5 +285,18 @@
  "Protected for %d s": "無敵時間 残り %d 秒",
  "Drawing ends protection.": "描き始めると無敵が解除されます。",
  "Knockout +%d": "撃破 +%d",
- "Both hands severed +%d": "両手を切断 +%d"
+ "Both hands severed +%d": "両手を切断 +%d",
+ "Living spark": "生きた火花",
+ "You glow! Chase a rival": "光っている！相手を追え",
+ "Avoid %s or dash": "%sから離れるかダッシュ",
+ "Ground quake": "地震",
+ "Jump or dash": "ジャンプかダッシュ",
+ "Alchemy Toad": "錬金ガマ",
+ "Living Bell": "生きた鐘",
+ "Glyph Moth": "グリフの蛾",
+ "Leave the landing circle": "着地点の円から出よう",
+ "Dash through the shockwave": "ダッシュで衝撃波を抜けよう",
+ "Dodge the dive": "急降下をかわそう",
+ "Arrives in %d s": "あと%d秒で出現",
+ "Targeting you": "狙われている"
 }

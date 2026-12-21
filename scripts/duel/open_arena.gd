@@ -2,6 +2,7 @@ extends RefCounted
 ## One clock, persistent world, fresh bodies. The server decides credit,
 ## distance and timing. A replica only restores lives from its snapshots.
 var m: DuelMatch
+var beasts: Node3D
 var _last := {}
 var _departed := {}
 
@@ -14,6 +15,10 @@ func _init(duel: DuelMatch) -> void:
 
 
 func begin() -> void:
+	beasts = preload("res://scripts/duel/open_creatures.gd").new()
+	beasts.name = "OpenCreatures"
+	m.court.add_child(beasts)
+	beasts.setup(m)
 	for slot in m.score.size():
 		m.wizard(slot).f.set_meta(&"open_match", m)
 		var input: CasterInput = m.inputs[slot]
@@ -71,7 +76,7 @@ func eliminated(w: Wizard, cause: String) -> void:
 		_finish(attacker, "score")
 
 
-func tick() -> void:
+func tick(dt: float) -> void:
 	if m.opts.get("replica", false) or m.decided or m.court.rules.over:
 		return
 	if m.clock >= m.round_s() - 1e-6:
@@ -87,6 +92,7 @@ func tick() -> void:
 				leader = -1
 		_finish(leader, "time" if leader >= 0 else "draw")
 		return
+	beasts.advance(dt)
 	for i in m.score.size():
 		if m.protected_until[i] > 0.0 and m.clock >= m.protected_until[i] - 1e-6:
 			_clear_shield(i)
@@ -124,7 +130,7 @@ func _destination(slot: int) -> Vector3:
 		var nearest := INF
 		for rival in positions:
 			nearest = minf(nearest, pos.distance_squared_to(rival))
-		if nearest <= farthest or not m.court.safe_return(point):
+		if nearest <= farthest or not beasts.clear_of_creatures(point) or not m.court.safe_return(point):
 			continue
 		best = point
 		farthest = nearest

@@ -285,5 +285,18 @@
  "Protected for %d s": "Защита на %d с",
  "Drawing ends protection.": "Защита исчезает с первым штрихом.",
  "Knockout +%d": "Нокаут +%d",
- "Both hands severed +%d": "Отсечены обе кисти +%d"
+ "Both hands severed +%d": "Отсечены обе кисти +%d",
+ "Living spark": "Живая искра",
+ "You glow! Chase a rival": "Вы сияете! Догоните врага",
+ "Avoid %s or dash": "Отойдите от %s или сделайте рывок",
+ "Ground quake": "Землетрясение",
+ "Jump or dash": "Прыжок или рывок",
+ "Alchemy Toad": "Алхимическая жаба",
+ "Living Bell": "Живой колокол",
+ "Glyph Moth": "Мотылёк глифов",
+ "Leave the landing circle": "Покиньте круг приземления",
+ "Dash through the shockwave": "Пройдите волну рывком",
+ "Dodge the dive": "Уклонитесь от атаки сверху",
+ "Arrives in %d s": "Через %d с",
+ "Targeting you": "Вы под прицелом"
 }

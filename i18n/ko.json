@@ -285,5 +285,18 @@
  "Protected for %d s": "보호 시간 %d초",
  "Drawing ends protection.": "그리기를 시작하면 보호가 해제됩니다.",
  "Knockout +%d": "처치 +%d",
- "Both hands severed +%d": "양손 절단 +%d"
+ "Both hands severed +%d": "양손 절단 +%d",
+ "Living spark": "살아 있는 불꽃",
+ "You glow! Chase a rival": "빛나고 있어요! 상대를 쫓으세요",
+ "Avoid %s or dash": "%s 피하기 또는 돌진",
+ "Ground quake": "지진",
+ "Jump or dash": "점프 또는 돌진",
+ "Alchemy Toad": "연금술 두꺼비",
+ "Living Bell": "살아 있는 종",
+ "Glyph Moth": "문양 나방",
+ "Leave the landing circle": "착지 지점의 원을 벗어나세요",
+ "Dash through the shockwave": "돌진으로 충격파를 통과하세요",
+ "Dodge the dive": "급강하를 피하세요",
+ "Arrives in %d s": "%d초 후 등장",
+ "Targeting you": "당신이 표적입니다"
 }

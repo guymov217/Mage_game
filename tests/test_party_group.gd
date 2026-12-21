@@ -242,6 +242,87 @@ func test_party_leap_follows_facing_then_rush_helps_only_survivors() -> void:
 	await Kit.close(self, m)
 
 
+func test_spark_carrier_is_safe_and_push_scales_with_distance() -> void:
+	var opts := GROUP.duplicate()
+	opts.seed = 8
+	var m := Kit.start(self, opts)
+	await _start(m)
+	await Kit.steps(self, 52)
+	m.clock = 15.94
+	var event := Pulse.current(m)
+	t.check(event.id == "spark" and event.get("holder") == 0, "A carries the spark")
+	var source := m.wizard(0).f.torso.global_position
+	var far := m.wizard(1).f.torso.global_position
+	var near := m.wizard(2).f.torso.global_position
+	var axis := (near - source).normalized()
+	t.check(Pulse.spark_strength(source, source) > Pulse.spark_strength(source, near) and Pulse.spark_strength(source, near) > 0.0 and Pulse.spark_strength(source, far) == 0.0, "strength falls to zero outside the ring")
+	t.check(DuelDodge.of(m.wizard(3)).dodge((source - m.wizard(3).f.torso.global_position).normalized()), "D dashes inside the radius")
+	await Kit.steps(self, 74)
+	var push := (m.wizard(2).f.torso.global_position - near).dot(axis)
+	print("   spark outward travel ", push)
+	t.check(push > 0.30, "C travels away from A")
+	t.check(source.distance_to(m.wizard(0).f.torso.global_position) < 0.3 and far.distance_to(m.wizard(1).f.torso.global_position) < 0.3, "carrier and distant rival stay put")
+	t.check(m.round_log.any(func(e): return e.what == "pulse_dodged" and e.slot == 3), "D timed the dash")
+	t.eq(m.round_log.filter(func(e): return e.what == "party" and e.id == "spark").size(), 1, "one detonation")
+	await Kit.close(self, m)
+
+
+func test_quake_rewards_jumps_and_spares_shielded_and_eliminated_wizards() -> void:
+	var opts := GROUP.duplicate()
+	opts.open_arena = true
+	opts.seed = 7
+	var m := Kit.start(self, opts)
+	await _start(m)
+	await Kit.steps(self, 52)
+	m.clock = 15.94
+	t.eq(Pulse.current(m).id, "quake", "ground wave announced")
+	m.leave_open(3)
+	m.protected_until[2] = m.clock + Tuning.f("open.protection_s")
+	m.wizard(2).f.untouchable = true
+	var stand := m.wizard(0).f.torso.global_position
+	var jump := m.wizard(1).f.torso.global_position
+	var shield := m.wizard(2).f.torso.global_position
+	var away := -Pulse.facing(m, 0)
+	t.check(m.wizard(1).jump(), "B takes off")
+	var peak := 0.0
+	for i in 92:
+		await get_tree().physics_frame
+		peak = maxf(peak, m.wizard(0).f.torso.global_position.y - stand.y)
+	var move := (m.wizard(0).f.torso.global_position - stand).dot(away)
+	var jumped := m.round_log.filter(func(e): return e.what == "pulse_jumped")
+	print("   quake height ", peak, " backwards ", move)
+	t.check(peak > 0.35 and move > 0.45, "A is thrown up and back")
+	t.check(jumped.size() == 1 and jumped[0].slot == 1 and absf((m.wizard(1).f.torso.global_position - jump).dot(away)) < 0.3, "B clears the quake")
+	t.check(m.wizard(2).f.torso.global_position.distance_to(shield) < 0.3 and m.is_out(3), "C is immune and D remains out")
+	t.eq(m.court.rules.voxels_lost(m.wizard(0)), 0, "the pulse itself does no damage")
+	await Kit.close(self, m)
+
+
+func test_spark_guest_sees_transfer_after_departure_and_no_duplicate_push() -> void:
+	var opts := GROUP.duplicate()
+	opts.erase("dedicated")
+	opts.merge({"local_slot": 2, "replica": true, "open_arena": true, "seed": 8}, true)
+	var m := Kit.start(self, opts)
+	preload("res://scripts/duel/duel_pose.gd").new().freeze(m, 2)
+	var view: Variant = preload("res://scripts/duel/party_view.gd").attach(m)
+	m._set_phase("fight")
+	m.clock = 14.5
+	await Kit.steps(self, 4)
+	t.check(view._holder == 0 and view._hint.text == Loc.t("Avoid %s or dash") % "A", "guest sees carrier by letter")
+	m.court.rules.out[m.wizard(0).get_instance_id()] = "left"
+	m.protected_until[1] = 16.5
+	m.clock = 15.2
+	await Kit.steps(self, 4)
+	t.check(view._holder == 2 and view._hint.text == Loc.t("You glow! Chase a rival") and view._glints.count > 0, "spark skips protected B and reaches local C")
+	m.clock = 16.1
+	await Kit.steps(self, 3)
+	t.check(view._fired == 2 and not m.court.has_node("PartyRules"), "one local flash and no local impulses")
+	m.clock = 31.5
+	await Kit.steps(self, 3)
+	t.check(view._id == "quake" and view._hint.text == Loc.t("Jump or dash"), "late poses still show the right cue")
+	await Kit.close(self, m)
+
+
 func test_offline_party_every_other_wizard_is_a_target() -> void:
 	for arena in ["lake", "library"]:
 		var m := Kit.start(self, {"mode": "bot", "training": true, "foe": "bot", "party": true,

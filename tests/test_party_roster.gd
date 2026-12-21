@@ -161,6 +161,59 @@ func test_letters_disappear_in_steam_and_blizzards_without_a_solid_wall() -> voi
 	await Kit.close(self, m)
 
 
+func test_open_beast_warning_target_and_concealment() -> void:
+	var m := Kit.start(self, {"mode": "net", "arena": "lake", "party": true, "players": 4,
+		"open_arena": true, "dedicated": true, "probe": true})
+	var view: Variant = preload("res://scripts/duel/beast_view.gd").attach(m)
+	m._fight()
+	await Kit.steps(self, 8)
+	t.check(not view.visible and view._marks == null, "no premature notices or headless world geometry")
+	m.clock = Tuning.f("open.creature_every_s") - 2.0
+	await Kit.steps(self, 4)
+	t.check(not view.cid.is_empty() and not view.targeting and ceili(view.due) == 2, "shared arrival countdown")
+	t.check(not view.get_rect().intersects(m.court.hud.roster.life_rect()), "warning below the return notice")
+	var announced: String = view.cid
+	m.clock = Tuning.f("open.creature_every_s") + 0.01
+	await Kit.steps(self, 4)
+	if not t.check(m.open_rules.beasts.active.size() == 1, "arrival"):
+		await Kit.close(self, m)
+		return
+	var a: Creature = m.open_rules.beasts.active[0]
+	t.eq(a.cid, announced, "the advertised species arrives")
+	var cam := Camera3D.new()
+	m.court.add_child(cam)
+	cam.global_position = a.pos() + Vector3(0, 3, 0.6)
+	cam.look_at(a.pos())
+	cam.current = true
+	await Kit.steps(self, 4)
+	t.check(view.markers.has(a.serial), "visible beast has a label")
+	var matter := m.court.matter
+	matter.surface._cloud(matter, 1, a.pos().lerp(cam.global_position, 0.5))
+	await Kit.steps(self, 4)
+	t.check(not view.markers.has(a.serial), "steam conceals the world label")
+	# Simulate a tell on the local seat, including an attack from out of sight.
+	a.memory.target_slot = 0
+	a.memory.warn_until = m.clock + 0.5
+	view._process(0.0)
+	t.check(view.targeting and view.cid == a.cid and view.markers.is_empty(), "personal hint without tracking through cover")
+	m.protected_until[0] = m.clock + 1.0
+	view._process(0.0)
+	t.check(not view.targeting, "no false danger on a protected return")
+	m.protected_until[0] = 0.0
+	a.memory.target_slot = 2
+	view._process(0.0)
+	t.check(not view.targeting, "no alert for the wrong wizard")
+	# Only sample the deterministic vertices in the headless test.
+	var shapes := {}
+	for id: String in ["alchemy_toad", "living_bell", "glyph_moth"]:
+		var cells := []
+		preload("res://scripts/duel/beast_marks.gd")._windup(cells, id, Vector3.ZERO, 2.0, 0.5)
+		t.check(not cells.is_empty(), "telegraph for " + id)
+		shapes[hash(cells.map(func(c): return c[0]))] = true
+	t.eq(shapes.size(), 3, "independent attack shapes without color")
+	await Kit.close(self, m)
+
+
 func test_two_seats_keep_their_original_dial() -> void:
 	var m := _guest(2, 1)
 	var hud := m.court.hud

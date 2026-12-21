@@ -5,8 +5,9 @@ process logs survive. Scripted round verdicts cover the first two casual wins.
 Both clients thaw and refreeze the lake before casual and ranked forfeits.
 Party runs last, with no picks or player movement and no profile change.
 Use --friends 4 --teams or --friends 6 --teams for two complete team rounds.
-Use --friends 8 --open for respawning free-for-all. Add --lean [N] to keep
-N full clients and run the remaining ENet peers without ragdoll replicas.
+Use --friends 8 --open for respawning free-for-all with a first-minute creature.
+Add --lean [N] to keep N full clients. The other peers send inputs and
+receive ENet snapshots without building ragdolls.
 """
 import argparse
 import json
@@ -103,7 +104,7 @@ def run(root, logs, scratch, port, friends=0, arena="lake", teams=False, open_ar
     try:
         children["server"] = launch("server", root, scratch, port, friends, arena, teams, open_arena)
         server, log = children["server"]
-        deadline = time.monotonic() + 150
+        deadline = time.monotonic() + (210 if open_arena else 150)
         while "LEAGUE_READY" not in log.read_text(errors="replace"):
             if server.poll() is not None or "SCRIPT ERROR" in log.read_text(errors="replace") or time.monotonic() > deadline:
                 print("League server failed to open", sanitized(log)[-1200:])
@@ -119,7 +120,7 @@ def run(root, logs, scratch, port, friends=0, arena="lake", teams=False, open_ar
                         print("First full client failed to queue", sanitized(log)[-1200:])
                         return 1
                     time.sleep(0.1)
-        deadline = time.monotonic() + 350
+        deadline = time.monotonic() + (470 if open_arena else 350)
         results = {}
         while len(results) < len(roles):
             for role, (proc, log) in children.items():
@@ -142,14 +143,19 @@ def run(root, logs, scratch, port, friends=0, arena="lake", teams=False, open_ar
         if friends:
             seats = sorted(results[r]["seat"] for r in roles[1:])
             if open_arena:
+                intruder = results["server"]["intruder"]
+                pulse = results["server"]["pulse"]
                 agreed = all(r["rounds"] == results["server"]["rounds"] and r["arena"] == arena
                              and r["open_arena"] and r["out_seen"] and r["returned"] and r["dodged"]
+                             and intruder and r["intruder"] == intruder and r["warning"] == pulse
+                             and abs(r["impact_at"] - results["server"]["impact_at"]) < 0.001
                              for r in results.values())
                 replicas = sum(not results[r]["lean"] for r in roles[1:])
                 if seats != list(range(friends)) or not agreed or replicas != (full or friends) or (full and results["alice"]["seat"] != 0):
                     print("Open arena clients disagree")
                     return 1
-                print(f"Open arena passed. {friends} clients ({replicas} full), {arena}, all seats cast, KO, return, dodge and timed result.")
+                print(f"Open arena passed. {friends} clients ({replicas} full), {arena}, "
+                      f"all seats cast, KO, return, dodge, {pulse}, {intruder} strike and timed result.")
                 return 0
             agreed = all(r["rounds"] == results["server"]["rounds"] and r["holes"] == results["server"]["holes"]
                          and r["out_seen"] and r["arena"] == arena and r["teams"] == teams and r["pulse"] == results["server"]["pulse"]

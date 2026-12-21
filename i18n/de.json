@@ -285,5 +285,18 @@
  "Protected for %d s": "Schutz für %d s",
  "Drawing ends protection.": "Der erste Strich beendet den Schutz.",
  "Knockout +%d": "K. o. +%d",
- "Both hands severed +%d": "Beide Hände abgetrennt +%d"
+ "Both hands severed +%d": "Beide Hände abgetrennt +%d",
+ "Living spark": "Lebender Funke",
+ "You glow! Chase a rival": "Du leuchtest! Jage Gegner",
+ "Avoid %s or dash": "Meide %s oder sprinte",
+ "Ground quake": "Erdbeben",
+ "Jump or dash": "Spring oder sprinte",
+ "Alchemy Toad": "Alchemiekröte",
+ "Living Bell": "Lebende Glocke",
+ "Glyph Moth": "Glyphenmotte",
+ "Leave the landing circle": "Verlass den Landekreis",
+ "Dash through the shockwave": "Sprinte durch die Stoßwelle",
+ "Dodge the dive": "Weich dem Sturzflug aus",
+ "Arrives in %d s": "Kommt in %d s",
+ "Targeting you": "Du bist das Ziel"
 }

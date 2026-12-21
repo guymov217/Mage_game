@@ -522,6 +522,10 @@ func _apply_pose(d: Dictionary) -> void:
 		return
 	if not d.get("fighters") is Array or d.fighters.size() != players or not d.fighters[local_seat] is Dictionary:
 		return
+	# Validate this before a phase transition can resume the match or
+	# change the standings. Direct Pose consumers perform the same check.
+	if not pose.valid_beasts(m, d):
+		return
 	if _first:
 		_first = false
 		_resume()

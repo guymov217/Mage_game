@@ -1,7 +1,7 @@
 extends RefCounted
 ## All network arena IDs are data, never resource paths supplied by a peer.
 ## First-time lake play is casual while the environmental rule is playtested.
-const VERSION := 3
+const VERSION := 4 # Open poses always carry the authority's active creatures.
 const GROUP := ["lake", "library"]
 const CASUAL := ["courtyard", "library", "lake"]
 const RANKED := ["courtyard", "library"]

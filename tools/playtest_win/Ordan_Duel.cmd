@@ -29,7 +29,7 @@ echo    G    Open your spellbook
 echo    2    Train 2v2 offline with a teammate against two bots
 echo    3    Train 3v3 offline with two teammates against three bots
 echo    4    Party - everyone against everyone with three bots
-echo    8    Open arena - 4 to 8 wizards with respawns, offline with bots
+echo    8    Open arena - 4 to 8 wizards, creatures and respawns, offline with bots
 echo    F    Friends - host teams, a short party or an open arena on this LAN
 echo    K    Try party spells and gravity against the Student bot
 echo    H    Host one duel on your local network
@@ -91,6 +91,7 @@ call :OpenSeats
 goto Room
 :OpenSeats
 echo    First to 15 points or highest score at 8 minutes. Return after 5 seconds.
+echo    A creature arrives every minute. Watch the warning and dodge its attack.
 choice /C 45678 /N /M "How many wizards INCLUDING yourself [4-8]   "
 set /a "ORDAN_SEATS=%ERRORLEVEL%+3" >nul
 exit /b 0

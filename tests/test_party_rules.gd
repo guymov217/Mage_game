@@ -47,6 +47,28 @@ func test_party_cue_is_derived_from_the_round_clock_for_both_seats() -> void:
 					order.append(event.id)
 
 
+func test_extra_pulses_rotate_without_colliding_with_creature_entrances() -> void:
+	for seats in [2, 3, 4, 8]:
+		for match_seed in [2, 7]:
+			var received := []
+			var beats := [4, 12, 20, 24, 28, 36, 40, 44] if seats == 2 else [4, 12, 16, 20, 28, 32, 36, 44]
+			for at in beats:
+				var event := Rules.schedule(1, at, match_seed, seats, seats == 8)
+				var warning := Rules.schedule(1, at - Tuning.f("party.warning_s"), match_seed, seats, seats == 8)
+				t.check(event.index == received.size() and event.due == 0.0 and warning.id == event.id and warning.index == event.index, "full warning and one distinct deadline")
+				t.check(event.id not in received, "never the same event twice in one short round")
+				received.append(event.id)
+			t.check("spark" in received and "quake" in received and "rush" in received, "all original events and both new ones")
+			t.check(Rules.schedule(1, 52, match_seed, seats, true).id != received[0], "fresh rotation after 48s")
+	var spawn := Tuning.f("open.creature_every_s")
+	while spawn < Tuning.f("open.match_s"):
+		var start := spawn - Tuning.f("open.creature_warning_s")
+		for tick in roundi((spawn + Tuning.f("open.creature_grace_s") - start) * 4):
+			var event := Rules.schedule(1, start + tick * 0.25, 7, 8, true)
+			t.check(event.id == "" or event.due > Tuning.f("party.warning_s"), "creature enters without a competing pulse")
+		spawn += Tuning.f("open.creature_every_s")
+
+
 func test_party_moves_both_bodies_once_per_pulse_without_automatic_damage() -> void:
 	var m := Kit.start(self, SOCIAL)
 	if not t.check(m.court.get_node_or_null("PartyRules") != null, "social round attached"):

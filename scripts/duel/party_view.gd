@@ -5,9 +5,12 @@ extends CanvasLayer
 ## point along the pulse's direction, even when the players swap sides.
 
 const TINT := {"pull": Color("d6a1ff"), "launch": Color("ffbe54"), "repel": Color("60f3ed"),
+	"spark": Color("fff380"), "quake": Color("ff956c"),
 	"whirl": Color("ff92cb"), "leap": Color("ffd983"), "rush": Color("76eaff")}
 const IMPACT := {"pull": "cast.release", "launch": "cast.perfect", "repel": "ward.crack",
+	"spark": "cast.perfect", "quake": "ward.crack",
 	"whirl": "cast.release", "leap": "cast.perfect", "rush": "cast.perfect"}
+const LETTERS := preload("res://scripts/duel/team_insignia.gd").LETTERS
 
 var duel: DuelMatch
 var _rules: Script = load("res://scripts/duel/party_rules.gd")
@@ -25,6 +28,8 @@ var _warning: float
 var _after: float
 var _starts := []
 var _centre := Vector3.ZERO
+var _holder := -1
+var _carrier_foot := -1
 var _scale := 1.0
 
 
@@ -107,14 +112,19 @@ func _process(_dt: float) -> void:
 		return
 	var cue: Dictionary = _rules.current(duel)
 	_due = cue.due
-	if _due > _warning or _due <= -_after:
+	if cue.id == "" or _due > _warning or _due <= -_after:
 		_display(false)
 		return
 	var feet := []
-	if _due > 0.0 or _fired < cue.index:
+	var track: bool = _due > 0.0 or _fired < cue.index
+	var carrier := int(cue.get("holder", -1))
+	if track:
 		_directions.clear()
+		_carrier_foot = -1
 	for slot in duel.court.wizards.size():
 		if duel.is_out(slot):
+			continue
+		if _rules.shielded(duel, slot):
 			continue
 		var w := duel.wizard(slot)
 		if not is_instance_valid(w) or not is_instance_valid(w.f) or not is_instance_valid(w.f.torso):
@@ -124,17 +134,21 @@ func _process(_dt: float) -> void:
 		for shin: VoxelPart in RuneTrap.shins_of(w.f):
 			low = minf(low, shin.to_global(Vector3.DOWN * shin.half_ext.y).y)
 		at.y = (low if is_finite(low) else at.y) + 0.12
-		feet.append(at)
-		if _due > 0.0 or _fired < cue.index:
+		if track:
+			if slot == carrier:
+				_carrier_foot = feet.size()
 			_directions.append(_rules.facing(duel, slot))
-	if feet.size() < 2:
+		feet.append(at)
+	if feet.size() < 2 or (cue.id == "spark" and _carrier_foot < 0):
 		_display(false)
 		return
 	_display(true)
 	_id = cue.id
 	_count.text = "%.1f" % maxf(0, _due) if _due > 0 else ""
-	if cue.index > _warned:
+	if cue.index > _warned or (track and carrier != _holder):
+		var new_event: bool = cue.index > _warned
 		_warned = cue.index
+		_holder = carrier
 		match _id:
 			"pull": _title.text = Loc.t("Gravity pull")
 			"launch": _title.text = Loc.t("Sky launch")
@@ -142,16 +156,25 @@ func _process(_dt: float) -> void:
 			"whirl": _title.text = Loc.t("Whirlwind")
 			"leap": _title.text = Loc.t("Wild leap")
 			"rush": _title.text = Loc.t("Mana rush")
+			"spark": _title.text = Loc.t("Living spark")
+			"quake": _title.text = Loc.t("Ground quake")
 		_hint.text = Loc.t("Dash to dodge")
 		if _id == "leap":
 			_hint.text = Loc.t("Face your landing")
 		elif _id == "rush":
 			_hint.text = Loc.t("Mana and dashes restored")
+		elif _id == "quake":
+			_hint.text = Loc.t("Jump or dash")
+		elif _id == "spark":
+			if _holder == int(duel.opts.get("local_slot", 0)):
+				_hint.text = Loc.t("You glow! Chase a rival")
+			else:
+				_hint.text = Loc.t("Avoid %s or dash") % LETTERS.substr(_holder, 1)
 		_hint.add_theme_color_override("font_color", TINT[_id])
 		_count.add_theme_color_override("font_color", TINT[_id])
 		_fit_label(_title, 21)
 		_fit_label(_hint, 16)
-		if _due > 0.0:
+		if _due > 0.0 and new_event:
 			_sound("cast.spark")
 	if _due <= 0.0 and cue.index > _fired:
 		_fired = cue.index
@@ -195,6 +218,21 @@ func _draw_mark() -> void:
 		_mark.draw_rect(Rect2(-11, -3, 22, 6), col)
 		_mark.draw_rect(Rect2(-3, -11, 6, 22), col)
 		return
+	if _id == "spark":
+		var rays := PackedVector2Array()
+		for i in 16:
+			var radius := 14.0 if i % 4 == 0 else (9.0 if i % 2 == 0 else 4.0)
+			rays.append(Vector2.from_angle(i * TAU / 16.0 - _due) * radius)
+		_mark.draw_colored_polygon(rays, col)
+		_mark.draw_circle(Vector2.ZERO, 4.0, Color.WHITE)
+		return
+	if _id == "quake":
+		var shift := 2.0 * sin(_due * 23.0)
+		var crack := PackedVector2Array([Vector2(-14, 7), Vector2(-6, 7 + shift),
+			Vector2(-2, -1), Vector2(1, 10), Vector2(6, 6 - shift), Vector2(14, 6)])
+		_mark.draw_polyline(crack, col, 2.5, true)
+		_mark.draw_circle(Vector2(0, -7 - absf(shift)), 4.0, OrdanHud.ink())
+		return
 	for i in 2:
 		var dir := Vector2.RIGHT if i == 0 else Vector2.LEFT
 		if _id == "pull":
@@ -227,22 +265,32 @@ func _sparks(feet: Array, fade: float) -> void:
 	var cubes := []
 	var age := maxf(0.0, -_due)
 	var charge := clampf(1.0 - _due / _warning, 0.0, 1.0)
+	if _id == "spark":
+		_centre = feet[_carrier_foot]
+		_live_spark(cubes, tint, charge, age)
 	for idx in feet.size():
 		var foot: Vector3 = feet[idx]
+		if _id == "spark" and (idx == _carrier_foot or _rules.spark_strength(_centre, foot) <= 0.0):
+			continue
 		var dir := _centre - foot
 		dir.y = 0.0
 		dir = dir.normalized()
-		if _id == "repel":
+		if _id in ["repel", "spark"]:
 			dir = -dir
 		if _id == "launch":
 			dir = Vector3.UP
 		elif _id == "leap":
 			dir = _directions[idx]
+		elif _id == "quake":
+			dir = -_directions[idx]
+			if _due > 0.0:
+				_fissures(cubes, foot, tint, charge)
+				continue
 		elif _id == "whirl":
 			dir = Vector3(-dir.z, 0, dir.x)
 		elif _id == "rush":
 			dir = Vector3.UP
-		if _due > 0.0 and _id in ["leap", "whirl"]:
+		if _due > 0.0 and _id in ["leap", "whirl", "spark"]:
 			# Point along the actual launch axis so the player can turn
 			# during the countdown to choose an opening between obstacles.
 			for j in 8:
@@ -271,6 +319,8 @@ func _sparks(feet: Array, fade: float) -> void:
 				var velocity := dir * (1.6 + spread) + radial * (spread - 0.9 if _id == "pull" else spread)
 				if _id == "rush":
 					velocity = Vector3.UP * (2.0 + spread) - radial * 1.55
+				elif _id == "quake":
+					velocity += Vector3.UP * (2.2 + spread)
 				elif _id == "whirl":
 					velocity += Vector3(-radial.z, 0, radial.x) * 2.5
 				velocity += Vector3.UP * (1.0 + spread)
@@ -280,3 +330,43 @@ func _sparks(feet: Array, fade: float) -> void:
 					cubes.append(VoxelShape.cube(q, (0.08 - k * 0.022) * fade, ink, 2.1 - k * 0.45, 0.0))
 	_glints.set_cubes(cubes)
 	_glints.set_fade(fade, 1.0 + maxf(0.0, 1.0 - absf(_due) * 5))
+
+
+## A three-dimensional star floats over the carrier's hat. A dotted
+## boundary tracks the actual radius, then races out from the carrier.
+func _live_spark(cubes: Array, tint: Color, charge: float, age: float) -> void:
+	var reach := Tuning.f("party.spark_radius_m")
+	var radius := reach if _due > 0.0 else reach * (1.0 - pow(1.0 - age / _after, 3.0))
+	for i in 96:
+		var a := TAU * i / 96.0 + charge * 0.3
+		var radial := Vector3(cos(a), 0, sin(a))
+		var p := _centre + radial * radius
+		p.y = 0.09
+		cubes.append(VoxelShape.cube(p, 0.13 if i % 4 == 0 else 0.08, tint, 1.45, 0.0))
+	if _due <= 0.0:
+		return
+	# In the close shoulder view the mark must leave the reticle clear.
+	var close: bool = duel.cams[_holder] == get_viewport().get_camera_3d()
+	var size := 0.52 if close else 1.0
+	var star := _centre + Vector3.UP * (2.45 + 0.11 * sin(15.0 * charge))
+	cubes.append(VoxelShape.cube(star, 0.22 * size, Color.WHITE, 2.5, 0.0))
+	for axis: Vector3 in [Vector3.UP, Vector3.RIGHT, Vector3.FORWARD]:
+		var ray := axis.rotated(Vector3.UP, TAU * charge)
+		for k in [-3, -2, -1, 1, 2, 3]:
+			var p := star + ray * float(k) * 0.12 * size
+			cubes.append(VoxelShape.cube(p, (0.15 - absf(k) * 0.025) * size, tint, 2.2, 0.0))
+	for i in 16:
+		var a := TAU * i / 16.0
+		var p := _centre + Vector3(cos(a), 0, sin(a)) * lerpf(0.95, 0.45, charge)
+		cubes.append(VoxelShape.cube(p, 0.096, tint, 2.0, 0.0))
+
+
+## Four cracks converge under each threatened player in jagged steps.
+func _fissures(cubes: Array, foot: Vector3, tint: Color, charge: float) -> void:
+	for arm in 4:
+		var axis := Vector3.RIGHT.rotated(Vector3.UP, arm * PI * 0.5 + 0.4)
+		for i in 10:
+			var length := lerpf(1.3, 0.25, charge) + i * 0.11
+			var point := foot + axis * length + axis.cross(Vector3.UP) * 0.09 * (1 if (i & 2) != 0 else -1)
+			point.y += absf(sin(charge * 24.0 + i)) * charge * 0.16
+			cubes.append(VoxelShape.cube(point, 0.1, OrdanHud.ink() if i == 0 else tint, 1.75, 0.0))

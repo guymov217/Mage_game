@@ -285,5 +285,18 @@
  "Protected for %d s": "คุ้มกัน %d วิ",
  "Drawing ends protection.": "เริ่มวาดแล้วการคุ้มกันจะสิ้นสุด",
  "Knockout +%d": "ล้มคู่ต่อสู้ +%d",
- "Both hands severed +%d": "ตัดมือทั้งสองข้าง +%d"
+ "Both hands severed +%d": "ตัดมือทั้งสองข้าง +%d",
+ "Living spark": "ประกายมีชีวิต",
+ "You glow! Chase a rival": "คุณเรืองแสง! ไล่ตามคู่แข่ง",
+ "Avoid %s or dash": "หลบ %s หรือพุ่งตัว",
+ "Ground quake": "แผ่นดินไหว",
+ "Jump or dash": "กระโดดหรือพุ่งตัว",
+ "Alchemy Toad": "คางคกเล่นแร่แปรธาตุ",
+ "Living Bell": "ระฆังมีชีวิต",
+ "Glyph Moth": "ผีเสื้อราตรีอักขระ",
+ "Leave the landing circle": "ออกจากวงลงพื้น",
+ "Dash through the shockwave": "พุ่งฝ่าคลื่นกระแทก",
+ "Dodge the dive": "หลบการพุ่งลงมา",
+ "Arrives in %d s": "มาใน %d วินาที",
+ "Targeting you": "คุณคือเป้าหมาย"
 }

@@ -926,5 +926,44 @@
  ],
  "Both hands severed +%d": [
   "scripts/duel/league/queue_view.gd"
+ ],
+ "Living spark": [
+  "scripts/duel/party_view.gd"
+ ],
+ "You glow! Chase a rival": [
+  "scripts/duel/party_view.gd"
+ ],
+ "Avoid %s or dash": [
+  "scripts/duel/party_view.gd"
+ ],
+ "Ground quake": [
+  "scripts/duel/party_view.gd"
+ ],
+ "Jump or dash": [
+  "scripts/duel/party_view.gd"
+ ],
+ "Alchemy Toad": [
+  "scripts/duel/beast_view.gd"
+ ],
+ "Living Bell": [
+  "scripts/duel/beast_view.gd"
+ ],
+ "Glyph Moth": [
+  "scripts/duel/beast_view.gd"
+ ],
+ "Leave the landing circle": [
+  "scripts/duel/beast_view.gd"
+ ],
+ "Dash through the shockwave": [
+  "scripts/duel/beast_view.gd"
+ ],
+ "Dodge the dive": [
+  "scripts/duel/beast_view.gd"
+ ],
+ "Arrives in %d s": [
+  "scripts/duel/beast_view.gd"
+ ],
+ "Targeting you": [
+  "scripts/duel/beast_view.gd"
  ]
 }
