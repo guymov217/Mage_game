@@ -278,5 +278,12 @@
  "Time. %s lost fewer voxels.": "หมดเวลา %s เสียวอกเซลน้อยกว่า",
  "Friendly fire deals %d%% damage.": "การโจมตีเพื่อนร่วมทีมสร้างความเสียหาย %d%%",
  "Cast one glyph each at the same spot within %s s. The second spell combines both.": "เล็งเวทสำนักเดี่ยวคนละบทไปที่จุดเดียวกันภายใน %s วินาที เวทบทที่สองจะรวมทั้งสองบทเข้าด้วยกัน",
- "Shared spell": "เวทประสาน"
+ "Shared spell": "เวทประสาน",
+ "Deathmatch": "เดธแมตช์",
+ "First to %d points": "ใครถึง %d แต้มก่อนชนะ",
+ "Respawn in %d s": "เกิดใหม่ใน %d วิ",
+ "Protected for %d s": "คุ้มกัน %d วิ",
+ "Drawing ends protection.": "เริ่มวาดแล้วการคุ้มกันจะสิ้นสุด",
+ "Knockout +%d": "ล้มคู่ต่อสู้ +%d",
+ "Both hands severed +%d": "ตัดมือทั้งสองข้าง +%d"
 }

@@ -184,6 +184,59 @@ func _team_guest(server: Server, peer: int) -> void:
 		"players": server.players, "seat": 0}, peer)
 
 
+func test_open_room_negotiates_eight_seats_and_discards_pre_respawn_input() -> void:
+	for n in range(2, 10):
+		t.eq(Server.Arenas.valid_room(n, false, true), n >= 4 and n <= 8, "open room capacity")
+		t.check(not Server.Arenas.valid_room(n, true, true), "no open teams")
+	t.check(not Server.Arenas.valid_room(8, false, 1), "explicit boolean mode")
+	var server := Server.new()
+	var mail := Mailbox.new()
+	server.net = mail
+	server.players = 8
+	server.open_arena = true
+	server._probe = true
+	add_child(server)
+	server.set_physics_process(false)
+	server._joined(12, {})
+	t.check(mail.inbox.back()[2].open_arena, "open mode announced")
+	server._message("duel_in", {"op": "identity", "v": Server.PROTOCOL, "handle": "", "players": 8}, 12)
+	t.check(server.profiles.is_empty(), "old client cannot join open play")
+	for peer in range(2, 10):
+		server._joined(peer, {})
+		server._message("duel_in", {"op": "identity", "v": Server.PROTOCOL, "handle": "",
+			"players": 8, "open_arena": true}, peer)
+	server._pair()
+	t.eq(server.seats, range(2, 10), "one connection per wizard")
+	server._start()
+	for peer in server.seats:
+		server._message("duel_in", {"op": "ready", "session": 1, "arena": "lake", "round": 1, "layout": server._layout}, peer)
+	var m := server.m
+	m._fight()
+	m.credit(0, 7)
+	m.wizard(0).f.die("heart")
+	await Kit.steps(self, 4)
+	t.check(m.is_out(0) and m.return_at[0] > m.clock and m.score[7] == 1, "H earned one point")
+	m.clock = m.return_at[0] - 0.01
+	await Kit.steps(self, 4)
+	t.check(m.life[0] == 1 and server._life_changed, "new life forces a reliable snapshot")
+	server._physics_process(0.0)
+	var last: Dictionary = mail.inbox.back()[2]
+	t.check(last.op == "state" and last.frame.fighters[0].life == 1, "all seats informed of the return")
+	var packet := {"op": "input", "session": 1, "life": 0, "body": {"round": 1, "seq": 1,
+		"move": Vector2.RIGHT, "ops": PackedVector3Array()}}
+	server._message("duel_in", packet, 2)
+	t.eq(m.inputs[0].move_axis, Vector2.ZERO, "reject delayed movement")
+	packet.life = 1
+	server._message("duel_in", packet, 2)
+	t.eq(m.inputs[0].move_axis, Vector2.RIGHT, "accept the new input sequence")
+	m.court.rules._out(m.wizard(3), "ko")
+	server._left(5)
+	t.check(m.is_out(3) and m.return_at[3] == 0.0 and server.state == "play", "no return after leaving")
+	server.net = null
+	server.queue_free()
+	await Kit.steps(self, 3)
+
+
 func test_six_seat_lobby_needs_explicit_trios_and_every_member_to_forfeit() -> void:
 	var server := Server.new()
 	t.check(not server.open_server({"players": 6}), "six seats cannot start an ordinary friends room")

@@ -11,6 +11,7 @@ const World := preload("res://scripts/duel/duel_world.gd")
 
 func _party(n: int, local := -1) -> DuelMatch:
 	return Kit.start(self, {"mode": "net", "arena": "lake", "party": true, "players": n, "teams": n == 6,
+		"open_arena": n == 8,
 		"dedicated": local < 0, "replica": local >= 0, "local_slot": maxi(0, local), "seed": 441,
 		"round_s": 45.0, "final_test_at_s": 30.0})
 
@@ -117,6 +118,45 @@ func test_six_simultaneous_traces_and_wounds_reach_the_last_seat() -> void:
 	t.check(m.cams[5].current and m.casters[5].preview.get("cost") == 21.0, "F keeps its camera and drawing")
 	for s in 6:
 		t.check(m.wizard(s).f.torso.freeze and m.inputs[s].drawing, "all six traces visible on replica")
+	await Kit.close(self, m)
+
+
+func test_eight_seat_return_rebuilds_only_changed_fighters_and_rejects_stale_lives() -> void:
+	var m := _party(8)
+	var pose := Pose.new()
+	m._fight()
+	await Kit.steps(self, 40)
+	for s in 8:
+		m.wizard(s).f.torso.remove_voxels(range(Pose.WOUNDS + 3), false, false)
+		var ci: CasterInput = m.inputs[s]
+		ci.press(ci.wand_hand())
+		for k in 100:
+			ci.look(Vector2(1.0 + s * 0.3, sin((k + s) * 0.2) * 3.0))
+	var wounded := _wire(pose.capture(m, 7))
+	t.check(pose.capture(m, 8).is_empty(), "no ninth player")
+	m.credit(7, 0)
+	m.court.rules._out(m.wizard(7), "ko")
+	var out := _wire(pose.capture(m, 7))
+	m.respawn(7, m.court.spawns[7].position, 0.3)
+	pose.reset_wounds(7)
+	var back := _wire(pose.capture(m, 7))
+	await Kit.close(self, m)
+	if wounded.is_empty() or out.is_empty() or back.is_empty():
+		return
+	m = _party(8, 7)
+	pose.freeze(m, 7)
+	var first := m.wizard(0)
+	var old := m.wizard(7)
+	t.check(pose.apply(m, wounded) and old.f.torso.dead_voxels().size() == Pose.WOUNDS, "old wounds visible")
+	t.check(pose.apply(m, out) and m.is_out(7) and m.return_at[7] > m.clock, "replica sees countdown")
+	var bad := back.duplicate(true)
+	bad.fighters[7].protected_until = NAN
+	t.check(not pose.apply(m, bad) and m.wizard(7) == old, "reject malformed return before replacing")
+	t.check(pose.apply(m, back) and not m.is_out(7) and m.life[7] == 1, "H returns in the same round")
+	var fresh := m.wizard(7)
+	t.check(fresh != old and first == m.wizard(0) and m.score[0] == 1, "replace only H and keep score")
+	t.check(fresh.f.torso.dead_voxels().is_empty() and fresh.f.torso.freeze and m.cams[7].current, "whole frozen body and local camera")
+	t.check(not pose.apply(m, out) and pose.apply(m, back) and m.wizard(7) == fresh, "old and duplicate snapshots cannot reset life")
 	await Kit.close(self, m)
 
 

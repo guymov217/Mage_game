@@ -278,5 +278,12 @@
  "Time. %s lost fewer voxels.": "Temps écoulé. %s ont perdu moins de voxels.",
  "Friendly fire deals %d%% damage.": "Les tirs alliés infligent %d %% des dégâts.",
  "Cast one glyph each at the same spot within %s s. The second spell combines both.": "Lancez chacun un glyphe au même endroit en %s s. Le second sort combine les deux.",
- "Shared spell": "Sort commun"
+ "Shared spell": "Sort commun",
+ "Deathmatch": "Match à mort",
+ "First to %d points": "Premier à %d points",
+ "Respawn in %d s": "Retour dans %d s",
+ "Protected for %d s": "Protection pendant %d s",
+ "Drawing ends protection.": "Le premier trait annule la protection.",
+ "Knockout +%d": "K.-O. +%d",
+ "Both hands severed +%d": "Deux mains tranchées +%d"
 }

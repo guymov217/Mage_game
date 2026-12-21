@@ -82,9 +82,10 @@ func _range(bounds: Rect2) -> void:
 				size.y = 0.19
 				_box(at + Vector3.UP * (height - 0.55), size, snow)
 	# Overlapping steps are drawn together in one instanced mesh.
+	var extra := maxf(0.0, bounds.size.x * 0.5 - 16.0)
 	for i in 42:
 		var a := TAU*i/42.0
-		var base := Vector3(sin(a), 0, cos(a)) * _rng.randf_range(41.0, 56.0)
+		var base := Vector3(sin(a), 0, cos(a)) * (_rng.randf_range(41.0, 56.0) + extra * sqrt(2.0))
 		var n := _rng.randi_range(9, 22)
 		for j in n:
 			var r := 0.86 * (n - j) + 1.7
@@ -213,7 +214,10 @@ func _academy(offset: float) -> void:
 			var building := VoxelArt.make(spec[0])
 			if building != null:
 				add_child(building)
-				building.position = spec[1] * s
+				var at: Vector3 = spec[1]
+				if at.x > 10:
+					at.x += maxf(0.0, offset - 6.0)
+				building.position = at * s
 				building.rotation.y = -s * PI * 0.5 if absf(building.position.x) > 10 else PI * int(s > 0)
 
 

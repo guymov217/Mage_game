@@ -182,6 +182,13 @@ static func area(ev: HitEvent, f: Fighter) -> Array:
 static func apply(ev: HitEvent, f: Fighter, part: VoxelPart, J := -1.0, face: Variant = null, sever := true, way := Vector3.ZERO, point_J := -1.0) -> Dictionary:
 	if f == null or not is_instance_valid(f) or part == null or not is_instance_valid(part):
 		return {}
+	if f.has_meta(&"open_match"):
+		if f.untouchable:
+			return {}
+		# A lethal hit can notify RoundRules during apply_hit, before
+		# HitQueue.landed. Attribute it at contact, not after death.
+		if ev.school != "" and (J > 0.0 or (J < 0.0 and ev.momentum() > 0.0)):
+			f.get_meta(&"open_match").credit(f.slot, ev.caster_id)
 	# (One spell is one blow on each part it reaches: a Burst's several shares on one part, or its blow on a part it has already
 	# struck, do not make the first stage and the second of the two (DESIGN "כריתה דורשת שני שלבים"): what it struck once it
 	# may not take off.)

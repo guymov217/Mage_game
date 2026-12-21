@@ -6,6 +6,8 @@ const LETTERS := Teams.LETTERS
 const BADGE_STEP := 47
 const MINT := Color("94ecd9")
 const LILAC := Color("dec3ff")
+const SKY := Color("83defe")
+const GOLD := Color("f0c87b")
 const MASK := VoxelPart.LAYER_WORLD | VoxelPart.LAYER_BODY | Breakable.LAYER_RUBBLE
 
 var duel: DuelMatch
@@ -20,6 +22,11 @@ var _you: String
 var _out: String
 var _teams := false
 var _sides := []
+var _open := false
+var _goal := ""
+var _scores := []
+var _order := []
+var _departed := 0
 
 
 static func attach(hud: OrdanHud) -> Control:
@@ -32,6 +39,9 @@ static func attach(hud: OrdanHud) -> Control:
 	roster._you = Loc.t("You")
 	roster._out = Loc.t("Out")
 	roster._teams = hud.duel.opts.get("teams", false)
+	roster._open = hud.duel.opts.get("open_arena", false)
+	if roster._open:
+		roster._goal = Loc.t("First to %d points") % Tuning.i("open.score_target")
 	if roster._teams:
 		roster._sides = [Loc.t("Your team"), Loc.t("Opponents")]
 	hud.add_child(roster)
@@ -43,7 +53,9 @@ static func attach(hud: OrdanHud) -> Control:
 func _fit() -> void:
 	var screen := get_viewport_rect().size
 	_scale = clampf(minf(screen.y / 900.0, screen.x / 1300.0), 0.6, 3.0)
-	if _teams:
+	if _open:
+		size = Vector2(213, 33 + 28 * duel.score.size() + 31) * _scale
+	elif _teams:
 		size = Vector2(160 + BADGE_STEP * (duel.score.size() >> 1), 127) * _scale
 	else:
 		size = Vector2(220, 31 * (duel.score.size() + 1)) * _scale
@@ -122,15 +134,19 @@ func refresh() -> void:
 		return
 	show()
 	_follow()
+	if _open:
+		_refresh_scores()
 	if is_instance_valid(_camera) and _camera.current and duel.phase in ["bow", "fight", "final_test"]:
 		for i: int in _clear:
+			if i == watching or duel.is_out(i) or not is_instance_valid(_clear[i]):
+				continue
 			var head: VoxelPart = _clear[i]
-			if i == watching or duel.is_out(i) or not is_instance_valid(head):
+			if not head.is_inside_tree() or head != duel.wizard(i).f.head:
 				continue
 			var at := head.global_position + Vector3.UP * 0.62
 			if _camera.is_position_in_frustum(at):
 				var point := _camera.unproject_position(at)
-				if not get_rect().grow((24 if _teams else 14) * _scale).has_point(point):
+				if not get_rect().grow((24 if _teams or _open else 14) * _scale).has_point(point):
 					markers[i] = point
 	queue_redraw()
 
@@ -151,7 +167,9 @@ func _draw() -> void:
 	var h := size.y - (0.0 if watching >= 0 else 31.0 * _scale)
 	var panel := Rect2(-7 * _scale, -4 * _scale, size.x + 14 * _scale, h + 8 * _scale)
 	draw_rect(panel, Color(0.035, 0.055, 0.105, 0.67))
-	if _teams:
+	if _open:
+		_draw_open()
+	elif _teams:
 		_draw_teams()
 	else:
 		_draw_solos(panel)
@@ -162,7 +180,104 @@ func _draw() -> void:
 		var point: Vector2 = markers[i] - position
 		if _teams:
 			Teams.mark(self, point, 15 * _scale, duel.same_team(slot, i))
+		elif _open and _protected(i):
+			_shield(point, 17 * _scale)
 		_text(LETTERS.substr(i, 1), point, 36 * _scale, 19, OrdanHud.ink(0.94))
+
+
+func _refresh_scores() -> void:
+	# The referee ignores disconnected players at the time limit. A
+	# temporarily eliminated player stays in contention at the same rank.
+	var departed := _departed
+	if duel.phase in ["bow", "fight"] and not duel.court.rules.over:
+		departed = 0
+		for i in duel.score.size():
+			if duel.is_out(i) and float(duel.return_at[i]) == 0.0:
+				departed |= 1 << i
+	if _scores != duel.score or _departed != departed:
+		_departed = departed
+		_scores = duel.score.duplicate()
+		_order = Teams.score_order(_scores, _departed)
+
+
+func _protected(i: int) -> bool:
+	return float(duel.protected_until[i]) > duel.clock and not duel.is_out(i)
+
+
+## Use only authoritative times. A disconnected seat never counts down,
+## and a late pose or a missed elimination signal can still restore play.
+func life_notice() -> String:
+	if not _open or duel.phase != "fight" or duel.decided:
+		return ""
+	if duel.is_out(slot) and float(duel.return_at[slot]) > 0.0:
+		return Loc.t("Respawn in %d s") % maxi(0, ceili(float(duel.return_at[slot]) - duel.clock))
+	if _protected(slot):
+		return Loc.t("Protected for %d s") % ceili(float(duel.protected_until[slot]) - duel.clock)
+	return ""
+
+
+func life_rect() -> Rect2:
+	var screen := get_viewport_rect().size
+	var width := minf(screen.x * 0.44, 412 * _scale)
+	var height := (42 if duel.is_out(slot) else 68) * _scale
+	var corner := Vector2((screen.x - width) * 0.5, screen.y * 0.14 - 20 * _scale)
+	return Rect2(corner, Vector2(width, height))
+
+
+func _shield(point: Vector2, r: float) -> void:
+	var outline := PackedVector2Array()
+	for p: Vector2 in [Vector2(-0.85, -0.73), Vector2(0, -1), Vector2(0.85, -0.73),
+			Vector2(0.8, 0.37), Vector2(0, 1.09), Vector2(-0.8, 0.37)]:
+		outline.append(point + p * r)
+	draw_colored_polygon(outline, Teams.BASE)
+	outline.append(outline[0])
+	draw_polyline(outline, SKY, maxf(1.2, r * 0.12), true)
+
+
+func _draw_open() -> void:
+	_text(_goal, Vector2(106, 15) * _scale, 202 * _scale, 18, GOLD)
+	draw_line(Vector2(0, 31) * _scale, Vector2(213, 31) * _scale, Color(GOLD, 0.7), _scale)
+	var rank := 1
+	for row in _order.size():
+		var i: int = _order[row]
+		var y := 47 + row * 28
+		if row > 0 and _scores[i] != _scores[_order[row - 1]]:
+			rank = row + 1
+		var color := MINT if i == slot else (LILAC if i == watching else OrdanHud.ink())
+		if i == slot:
+			draw_rect(Rect2(Vector2(0, y - 13) * _scale, Vector2(213, 26) * _scale), Color(MINT, 0.14))
+			draw_line(Vector2(0, y - 12) * _scale, Vector2(0, y + 12) * _scale, MINT, 2 * _scale)
+		var status := _you if i == slot else ""
+		if duel.is_out(i):
+			color.a = 0.64
+			status = _out
+			if float(duel.return_at[i]) > 0.0:
+				status = Teams.time_text(float(duel.return_at[i]) - duel.clock)
+		elif _protected(i):
+			_shield(Vector2(53, y) * _scale, 12 * _scale)
+		if (_departed & (1 << i)) == 0:
+			_text(str(rank), Vector2(17, y) * _scale, 25 * _scale, 15, GOLD if rank == 1 and int(_scores[i]) > 0 else OrdanHud.ink(0.66))
+		_text(LETTERS[i], Vector2(53, y) * _scale, 32 * _scale, 18, color)
+		_text(status, Vector2(116, y) * _scale, 91 * _scale, 15, color)
+		_text(str(_scores[i]), Vector2(191, y) * _scale, 38 * _scale, 21, color)
+	var notice := life_notice()
+	if notice.is_empty():
+		return
+	var returning := duel.is_out(slot)
+	var tone := LILAC if returning else SKY
+	var duration := Tuning.f("open.respawn_s") if returning else Tuning.f("open.protection_s")
+	var until := float(duel.return_at[slot]) if returning else float(duel.protected_until[slot])
+	var fraction := clampf((until - duel.clock) / duration, 0.0, 1.0)
+	var panel := life_rect()
+	panel.position -= position
+	var width := panel.size.x
+	var centre := panel.position + Vector2(width * 0.5, 20 * _scale)
+	draw_rect(panel, Teams.BASE)
+	_text(notice, centre, width - 16 * _scale, 23, tone)
+	if not returning:
+		_text(Loc.t("Drawing ends protection."), centre + Vector2(0, 29) * _scale, width - 16 * _scale, 17, OrdanHud.ink())
+	draw_line(Vector2(panel.position.x, panel.end.y), panel.end, Color(tone, 0.25), 3 * _scale)
+	draw_line(Vector2(panel.end.x - width * fraction, panel.end.y), panel.end, tone, 3 * _scale)
 
 
 func _draw_teams() -> void:

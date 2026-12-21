@@ -18,6 +18,7 @@ var wizards: Array = []     # the Wizard nodes it watches
 var out := {}               # Wizard instance id -> cause
 var over := false
 var teams := false          # first seat represents its side even after elimination
+var open_arena := false     # the match clock and points decide, even if every wizard is out
 var cause := ""             # the cause that ended the round ("decap", "hands", "time", "draw", ...)
 var winner_slot := -1
 var loser_slot := -1
@@ -47,6 +48,18 @@ func watch(w: Node) -> void:
 		for p: VoxelPart in fi.parts:
 			counts[p.get_instance_id()] = p.alive_count
 		_start[w.get_instance_id()] = counts
+
+
+func replace_wizard(old: Wizard, fresh: Wizard) -> void:
+	var id := old.get_instance_id()
+	_start.erase(id)
+	_out_frame.erase(id)
+	out.erase(id)
+	var index := wizards.find(old)
+	wizards.erase(old)
+	watch(fresh)
+	if index >= 0:
+		wizards.insert(index, wizards.pop_back())
 
 
 ## Every body voxel `w` lost since he was watched (this round): a severed or missing part counted whole.
@@ -100,7 +113,7 @@ func _physics_process(_dt: float) -> void:
 
 
 func _out(w: Node, why: String) -> void:
-	if not is_instance_valid(w) or out.has(w.get_instance_id()):
+	if not is_instance_valid(w) or out.has(w.get_instance_id()) or not wizards.has(w):
 		return
 	# A later step cannot turn a result from the previous step into a draw.
 	if _decide_frame >= 0 and Engine.get_physics_frames() > _decide_frame:
@@ -110,7 +123,7 @@ func _out(w: Node, why: String) -> void:
 	out[w.get_instance_id()] = why
 	_out_frame[w.get_instance_id()] = Engine.get_physics_frames()
 	wizard_out.emit(w, why)
-	if over:
+	if over or open_arena:
 		return
 	# (decided on the next step, so a second out in this same step is simultaneous: a drawn round)
 	if _decide_frame < 0:

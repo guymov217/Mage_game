@@ -42,6 +42,7 @@ var _queue_position: Label
 var _friends_count: Label
 var _friends_total := 0
 var _team_seat := -1
+var _open_seat := -1
 var _joined := 0
 var _pool: Label
 var _room_tip: Label
@@ -95,6 +96,7 @@ func _begin(next: String) -> void:
 	_queue_position = null
 	_friends_count = null
 	_team_seat = -1
+	_open_seat = -1
 	_pool = null
 	_room_tip = null
 	_elapsed = 0.0
@@ -331,7 +333,7 @@ func _process(dt: float) -> void:
 
 
 ## A friends server has no public queues. Its only exit is leave_requested.
-func show_friends(joined: int, total: int, arena := "lake", teams := false, seat := -1) -> void:
+func show_friends(joined: int, total: int, arena := "lake", teams := false, seat := -1, open_arena := false) -> void:
 	var count := "%d / %d" % [joined, total]
 	var map_name := Loc.t("Unranked")
 	var hint := ""
@@ -341,11 +343,14 @@ func show_friends(joined: int, total: int, arena := "lake", teams := false, seat
 			hint = Loc.t("Hide behind the shelves. Press Shift to dodge across an aisle.")
 		else:
 			hint = Loc.t("Take cover behind pillars. Press Shift while moving to dodge.")
+	if open_arena and not teams and total >= 4 and total <= Teams.LETTERS.length() and seat >= 0 and seat < joined:
+		_open_room(joined, total, seat, count, map_name)
+		return
 	if teams and seat < joined and RoundRules.team_leader(seat, total) >= 0:
 		_team_room(joined, total, seat, count, map_name)
 		return
 	_friends_total = total
-	if state == "friends" and _team_seat < 0:
+	if state == "friends" and _team_seat < 0 and _open_seat < 0:
 		_friends_count.text = count
 		page.get_node("Arena").text = map_name
 		page.get_node("ArenaHint").text = hint
@@ -362,6 +367,50 @@ func show_friends(joined: int, total: int, arena := "lake", teams := false, seat
 	tip.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_button("Leave", Loc.t("Leave") + "    [Esc]", 800, 737, 364, _leave)
 	_focus_first()
+
+
+func _open_room(joined: int, total: int, seat: int, count: String, map_name: String) -> void:
+	var waiting := Loc.t("Preparing the arena") if joined == total else Loc.t("Waiting for friends")
+	if state == "friends" and _open_seat == seat and _friends_total == total:
+		_friends_count.text = count
+		page.get_node("Arena").text = map_name
+		page.get_node("Waiting").text = waiting
+		_joined = joined
+		for i in total:
+			page.get_node("Seat%d" % i).modulate.a = 1.0 if i < joined else 0.35
+		page.queue_redraw()
+		return
+	ranked = false
+	_party = true
+	_begin("friends")
+	_open_seat = seat
+	_friends_total = total
+	_joined = joined
+	_text("Title", Loc.t("Deathmatch"), 800, 95, 1350, 78, 54, PAPER, true, true)
+	_text("Arena", map_name, 800, 172, 1280, 37, 25, GOLD, true)
+	var goal := Loc.t("First to %d points") % Tuning.i("open.score_target")
+	_text("Rules", goal + "     ·     " + Teams.time_text(Tuning.f("open.match_s")), 800, 210, 1280, 35, 23, SOFT)
+	_text("Knockout", Loc.t("Knockout +%d") % Tuning.i("open.ko_points"), 470, 286, 412, 50, 26, PAPER, true)
+	_text("Hands", Loc.t("Both hands severed +%d") % Tuning.i("open.hands_points"), 1130, 286, 412, 50, 26, PAPER, true)
+	_emblem = _seal(Vector2(800, 311), 49.0, LILAC, false, true)
+	_text("Waiting", waiting, 800, 374, 1140, 40, 25, PAPER, true)
+	_friends_count = _text("FriendsCount", count, 800, 414, 305, 54, 36, GOLD, true)
+	for i in total:
+		var cx := _open_x(i)
+		var badge := _text("Seat%d" % i, Teams.LETTERS[i], cx, 479, 60, 56, 32, SEA if i == seat else PAPER, true)
+		badge.modulate.a = 1.0 if i < joined else 0.35
+		if i == seat:
+			_text("You", Loc.t("You"), cx, 542, 145, 36, 21, SEA, true)
+	var delay := Loc.t("Respawn in %d s") % Tuning.i("open.respawn_s")
+	var protection := Loc.t("Protected for %d s") % Tuning.i("open.protection_s")
+	_text("Respawn", delay + "     ·     " + protection, 800, 582, 1330, 48, 27, PAPER, true)
+	_text("Protection", Loc.t("Drawing ends protection."), 800, 631, 1340, 44, 24, SEA)
+	_button("Leave", Loc.t("Leave") + "    [Esc]", 800, 737, 364, _leave)
+	_focus_first()
+
+
+func _open_x(i: int) -> int:
+	return 800 + 75 * (2 * i - _friends_total + 1)
 
 
 func _team_room(joined: int, total: int, seat: int, count: String, map_name: String) -> void:
@@ -435,7 +484,7 @@ func _team_folios() -> void:
 			Teams.mark(page, Vector2(_badge_x(side, j), 395), 32, side == 0, captain + j >= _joined)
 
 
-func show_standings(score: Array, seat: int, winner: int, reason: String, teams := false) -> void:
+func show_standings(score: Array, seat: int, winner: int, reason: String, teams := false, open_arena := false) -> void:
 	ranked = false
 	_party = not teams
 	_begin("standings")
@@ -444,6 +493,8 @@ func show_standings(score: Array, seat: int, winner: int, reason: String, teams 
 		_friends_total = score.size()
 		_joined = _friends_total
 	var mode := Teams.title(_friends_total) if teams else Loc.t("Last wizard standing")
+	if open_arena:
+		mode = Loc.t("Deathmatch")
 	_text("Mode", mode, 800, 99, 1310, 47, 28, LILAC, true)
 	var won := winner == Teams.leader(seat, 0, _friends_total) if teams else winner == seat
 	var title := Loc.t("Match cancelled") if winner == -2 else Loc.t("Draw")
@@ -461,6 +512,8 @@ func show_standings(score: Array, seat: int, winner: int, reason: String, teams 
 		if winner >= 0:
 			_text("Winner", Loc.t("Winner"), 800, 492, 285, 43, 27, GOLD, true)
 			_text("WinningPair", Teams.lineup(winner, _friends_total), 800, 531, 285, 42, 29, PAPER, true)
+	elif open_arena:
+		_open_scores(score, seat, winner)
 	else:
 		_solo_scores(score, seat, winner)
 	var detail := Loc.t(reason) if reason != "" else ""
@@ -468,6 +521,33 @@ func show_standings(score: Array, seat: int, winner: int, reason: String, teams 
 	_button("Again", Loc.t("Play again"), 577, 734, 396, _join_party, true)
 	_button("Leave", Loc.t("Leave") + "    [Esc]", 1023, 734, 396, _leave)
 	_focus_first()
+
+
+func _open_scores(score: Array, seat: int, winner: int) -> void:
+	var order := Teams.score_order(score)
+	# Departed players keep their scores but cannot win at the time limit.
+	# Give the referee's winner the first card even in that case.
+	if winner >= 0 and winner < score.size():
+		order.erase(winner)
+		order.push_front(winner)
+	var rows := (order.size() + 1) >> 1
+	for index in order.size():
+		var i: int = order[index]
+		var x := 475 if index < rows else 1125
+		var y := 442 + (2 * (index % rows) - rows + 1) * 42
+		var card := Panel.new()
+		var tint := GOLD if i == winner else (SEA if i == seat else DULL)
+		card.add_theme_stylebox_override("panel", _box(SLATE.lerp(tint, 0.055), tint, 2 if i == winner else 1))
+		card.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		page.add_child(card)
+		card.position = Vector2(x - 304, y - 36)
+		card.size = Vector2(608, 72)
+		_text("Seat%d" % i, Teams.LETTERS[i], x - 239, y - 27, 70, 54, 34, SEA if i == seat else PAPER, true)
+		if i == seat:
+			_text("You", Loc.t("You"), x - 108, y - 20, 170, 40, 23, SEA, true)
+		if i == winner:
+			_text("Winner", Loc.t("Winner"), x + 82, y - 20, 188, 40, 23, GOLD, true)
+		_text("Score%d" % i, str(score[i]), x + 239, y - 29, 101, 58, 36, GOLD if i == winner else PAPER, true)
 
 
 func _solo_scores(score: Array, seat: int, winner: int) -> void:
@@ -632,6 +712,12 @@ func _draw_ledger() -> void:
 	_rule(800, 852, 1378, GOLD)
 	if _team_seat >= 0:
 		_team_folios()
+	elif _open_seat >= 0:
+		for i in _friends_total:
+			var at := Vector2(_open_x(i), 507)
+			var tint := SEA if i == _open_seat else (GOLD if i < _joined else DULL)
+			page.draw_circle(at, 31, SLATE)
+			page.draw_arc(at, 31, 0, TAU, 36, Color(tint, 1.0 if i < _joined else 0.35), 2.5, true)
 	match state:
 		"lobby":
 			for i in 3:

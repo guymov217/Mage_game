@@ -3,8 +3,8 @@ extends RefCounted
 ## Use equal-size unreliable chunks below the ENet MTU. Phase changes bypass
 ## this cache and travel reliably in a single message.
 const CHUNK := 1024
-const LIMIT := 12
-const MAX_RAW := CHUNK * LIMIT * 2
+const LIMIT := 24 # include eight traces, wound pages, rods and return metadata
+const MAX_RAW := CHUNK * LIMIT
 var newest := -1
 var parts := []
 var missing := 0
@@ -15,8 +15,8 @@ var _round := -1
 static func split(frame: Dictionary) -> Array:
 	var data := var_to_bytes(frame)
 	var raw := 0
-	# Repeated fighter fields compress well. Keep the same fragment and
-	# datagram limits even with six wound pages and six live traces.
+	# Repeated fighter fields compress well. Keep the same datagram size
+	# even with eight wound pages and eight live traces.
 	# The ordinary duel keeps its original, uncompressed representation.
 	if data.size() > MAX_RAW:
 		return []

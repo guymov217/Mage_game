@@ -29,7 +29,8 @@ echo    G    Open your spellbook
 echo    2    Train 2v2 offline with a teammate against two bots
 echo    3    Train 3v3 offline with two teammates against three bots
 echo    4    Party - everyone against everyone with three bots
-echo    F    Friends - host 2v2, 3v3 or a 2, 3 or 4 player party on this LAN
+echo    8    Open arena - 4 to 8 wizards with respawns, offline with bots
+echo    F    Friends - host teams, a short party or an open arena on this LAN
 echo    K    Try party spells and gravity against the Student bot
 echo    H    Host one duel on your local network
 echo    J    Join another computer on your local network
@@ -39,12 +40,13 @@ echo    V    Host a LAN duel with school bans - guest chooses J
 echo    P    Practice spells at the wooden target
 echo    T    Host a test duel with 120 ms added round-trip delay
 echo    S    Run the dedicated duel server on this trusted LAN
-echo    M    Join 2v2, 3v3, a 3 or 4 player party, or the duel hall
+echo    M    Join a group of friends or the duel hall
 echo    C    Academy with a duel server address
 echo    Q    Quit
 echo.
-choice /C HJBPTALYGDVSMCFK234Q /N /M "Choose a mode   "
-if errorlevel 20 exit /b 0
+choice /C HJBPTALYGDVSMCFK2348Q /N /M "Choose a mode   "
+if errorlevel 21 exit /b 0
+if errorlevel 20 goto OpenTraining
 if errorlevel 19 goto PartyTraining
 if errorlevel 18 goto TrioTraining
 if errorlevel 17 goto TeamTraining
@@ -68,11 +70,14 @@ exit /b 1
 :Friends
 echo.
 set "ORDAN_TEAMS=0"
+set "ORDAN_OPEN=0"
+echo   8    Open arena - everyone against everyone, with respawns
 echo   T    Teams - 2 vs 2
 echo   6    Teams - 3 vs 3
 echo   2    Duel with gravity events
 echo   3/4  Last wizard standing - number of players INCLUDING yourself
-choice /C 234T6 /N /M "Choose a friends room [T, 6, 2, 3 or 4]   "
+choice /C 234T68 /N /M "Choose a friends room [8, T, 6, 2, 3 or 4]   "
+if errorlevel 6 goto OpenFriends
 if errorlevel 5 goto Trios
 if errorlevel 4 goto Teams
 if errorlevel 3 goto Four
@@ -80,6 +85,15 @@ if errorlevel 2 goto Three
 echo Your guest should choose J and enter your LAN address.
 set "MODE=--duel-host 27642 --duel-lan --duel-party"
 goto Arena
+:OpenFriends
+set "ORDAN_OPEN=1"
+call :OpenSeats
+goto Room
+:OpenSeats
+echo    First to 15 points or highest score at 8 minutes. Return after 5 seconds.
+choice /C 45678 /N /M "How many wizards INCLUDING yourself [4-8]   "
+set /a "ORDAN_SEATS=%ERRORLEVEL%+3" >nul
+exit /b 0
 :Three
 set "ORDAN_SEATS=3"
 goto Room
@@ -107,9 +121,13 @@ echo Your friends should choose M and enter your LAN address.
 echo This window runs the room. Keep it open until everyone is done.
 echo Use a trusted LAN only. Do not forward the port to the Internet.
 set "ORDAN_DUEL_ADDRESS=127.0.0.1"
-powershell.exe -NoProfile -Command "$env:ORDAN_DUEL_LAUNCHER_PID=[string]$PID; $serverArgs=@('--headless','--path','.','--','--duel-server','27643','--duel-lan','--duel-friends',$env:ORDAN_SEATS,'--duel-map',$env:ORDAN_GROUP_MAP); if($env:ORDAN_TEAMS -eq '1'){$serverArgs+='--duel-teams'}; $proc=Start-Process -WindowStyle Hidden -FilePath $env:ENGINE -WorkingDirectory $env:GAME -ArgumentList $serverArgs -PassThru; Write-Host 'Opening a private room on UDP 27643...'; if($proc.WaitForExit(8000)){Write-Host 'Could not open the room. Check whether a duel server is already running.';exit 1}; Start-Process -FilePath $env:ENGINE -WorkingDirectory $env:GAME -ArgumentList '--path','.','--','--duel-queue'; Read-Host 'Press Enter to close the room for everyone' | Out-Null"
+powershell.exe -NoProfile -Command "$env:ORDAN_DUEL_LAUNCHER_PID=[string]$PID; $serverArgs=@('--headless','--path','.','--','--duel-server','27643','--duel-lan','--duel-friends',$env:ORDAN_SEATS,'--duel-map',$env:ORDAN_GROUP_MAP); if($env:ORDAN_TEAMS -eq '1'){$serverArgs+='--duel-teams'}; if($env:ORDAN_OPEN -eq '1'){$serverArgs+='--duel-open'}; $proc=Start-Process -WindowStyle Hidden -FilePath $env:ENGINE -WorkingDirectory $env:GAME -ArgumentList $serverArgs -PassThru; Write-Host 'Opening a private room on UDP 27643...'; if($proc.WaitForExit(8000)){Write-Host 'Could not open the room. Check whether a duel server is already running.';exit 1}; Start-Process -FilePath $env:ENGINE -WorkingDirectory $env:GAME -ArgumentList '--path','.','--','--duel-queue'; Read-Host 'Press Enter to close the room for everyone' | Out-Null"
 if errorlevel 1 pause
 exit /b
+:OpenTraining
+set "ORDAN_FORMAT=--duel-open"
+call :OpenSeats
+goto TrainingMap
 :PartyTraining
 set "ORDAN_SEATS=4"
 set "ORDAN_FORMAT=--duel-party"

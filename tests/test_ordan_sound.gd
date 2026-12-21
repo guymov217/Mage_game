@@ -5,6 +5,7 @@ extends Node
 ## groans and crashes; a blow draws a held-back pain and death a last breath; the beds play (night, fountain). And sound
 ## never touches the physics: the same scene with and without it ends in the same bodies and the same stroke.
 
+const Kit := preload("res://tests/duel_c_kit.gd")
 var t
 
 func _steps(n: int) -> void:
@@ -279,6 +280,40 @@ func test_sound_never_changes_the_physics_or_the_stroke() -> void:
 	t.eq(String(on.bodies), String(off.bodies), "with sound the bodies end the same")
 	t.eq(String(on.stroke), String(off.stroke), "with sound the stroke is the same")
 	print("   bodies %s  stroke %s  (off, on, off)" % [String(on.bodies), String(on.stroke)])
+
+
+func test_respawn_retires_the_old_voice_and_keeps_one_cast_listener() -> void:
+	var m := Kit.start(self, {"mode": "net", "party": true, "players": 4, "open_arena": true,
+		"arena": "lake", "replica": true, "local_slot": 3})
+	var sd := m.court.sound
+	await _frames(2) # Include the permanent ambient loops in the baseline.
+	sd._scan()
+	sd._scan_t = 1.0
+	var old := m.wizard(3)
+	var caster: Caster = m.casters[3]
+	var before := sd.get_child_count()
+	sd._on_started(Stroke.Hand.RIGHT, Vector3.ZERO, m.inputs[3])
+	var hum: AudioStreamPlayer3D = sd._wiz[old].hum[0]
+	t.check(sd.busy(hum), "hum and mouth active on the departing body")
+	m.court.rules._out(old, "ko")
+	m.respawn(3, m.court.spawns[3].position, 0.0)
+	t.check(not sd._wiz.has(old) and not sd._info.has(hum), "drop the retired voice before freeing its wizard")
+	await _frames(2)
+	t.check(not is_instance_valid(old) and not is_instance_valid(hum), "retired players leave with their wizard")
+	# Deliver an isolated sound event through the original caster's real
+	# signal binding, before another periodic scan finds the new body.
+	var launches := 0
+	for connection: Dictionary in caster.cast.get_connections():
+		var callback: Callable = connection.callable
+		if callback.get_object() == sd:
+			launches += 1
+			callback.call(CastEvent.new())
+	t.eq(launches, 1, "one listener follows the retained caster")
+	var fresh := m.wizard(3)
+	t.check(sd._wiz.has(fresh) and "cast.release" in sd.played(String(fresh.name)), "the first cast on the next life is audible")
+	sd._scan()
+	t.check(sd._wiz.size() == 4 and sd.get_child_count() == before, "one set of voices and hums per seat")
+	await Kit.close(self, m)
 
 
 func test_practice_warmup_is_silent_and_reuses_one_shots() -> void:

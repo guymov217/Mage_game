@@ -278,5 +278,12 @@
  "Time. %s lost fewer voxels.": "時間到。%s 損失的體素較少。",
  "Friendly fire deals %d%% damage.": "友軍傷害為正常傷害的 %d%%。",
  "Cast one glyph each at the same spot within %s s. The second spell combines both.": "和隊友在 %s 秒內對同一處各施放一個單學派法術，第二個法術會融合兩者。",
- "Shared spell": "合擊法術"
+ "Shared spell": "合擊法術",
+ "Deathmatch": "死亡競賽",
+ "First to %d points": "率先達到 %d 分獲勝",
+ "Respawn in %d s": "%d 秒後重生",
+ "Protected for %d s": "保護剩餘 %d 秒",
+ "Drawing ends protection.": "開始繪製就會解除保護。",
+ "Knockout +%d": "擊倒 +%d",
+ "Both hands severed +%d": "斬斷雙手 +%d"
 }

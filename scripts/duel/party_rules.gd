@@ -90,6 +90,8 @@ func _physics_process(_dt: float) -> void:
 	duel._log("party", {"id": event.id, "index": _last})
 	var origin := center(duel)
 	for w: Wizard in live:
+		if duel.opts.open_arena and duel.protected_until[w.slot] > duel.clock:
+			continue
 		if event.id == "rush":
 			duel.casters[w.slot].pool.mana = Tuning.f("mana.max")
 			var dash := DuelDodge.of(w)

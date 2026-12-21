@@ -278,5 +278,12 @@
  "Time. %s lost fewer voxels.": "Zeit vorbei. %s haben weniger Voxel verloren.",
  "Friendly fire deals %d%% damage.": "Treffer im eigenen Team verursachen %d%% Schaden.",
  "Cast one glyph each at the same spot within %s s. The second spell combines both.": "Wirkt innerhalb von %s s je eine Glyphe auf dieselbe Stelle. Der zweite Zauber vereint beide.",
- "Shared spell": "Gemeinsamer Zauber"
+ "Shared spell": "Gemeinsamer Zauber",
+ "Deathmatch": "Deathmatch",
+ "First to %d points": "Wer zuerst %d Punkte hat, gewinnt",
+ "Respawn in %d s": "Wiedereinstieg in %d s",
+ "Protected for %d s": "Schutz für %d s",
+ "Drawing ends protection.": "Der erste Strich beendet den Schutz.",
+ "Knockout +%d": "K. o. +%d",
+ "Both hands severed +%d": "Beide Hände abgetrennt +%d"
 }

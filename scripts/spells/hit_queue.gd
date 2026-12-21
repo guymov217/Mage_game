@@ -50,6 +50,8 @@ func size() -> int:
 func push(ev: HitEvent, f: Fighter, part: VoxelPart, J := -1.0, face: Variant = null, cast := -1, way := Vector3.ZERO) -> void:
 	if f == null or part == null or not is_instance_valid(f) or not is_instance_valid(part):
 		return
+	if f.untouchable and f.has_meta(&"open_match"):
+		return
 	var j := ev.momentum() if J < 0.0 else J
 	if ev.radius_m > 0.0 and not (face is Vector3):
 		push_warning("HitQueue.push: an area event (radius_m > 0) goes through push_area, or it pushes no one (Knockback.on_blast)")
@@ -67,7 +69,7 @@ func push(ev: HitEvent, f: Fighter, part: VoxelPart, J := -1.0, face: Variant = 
 	var own := Knockback.own_push.has(ev.get_instance_id())
 	# A teammate and an opponent may hit the same part in the same tick.
 	# Never apply the first caster's damage reduction to the other's blow.
-	var teams := f.has_meta(&"duel_side")
+	var teams := f.has_meta(&"duel_side") or f.has_meta(&"open_match")
 	if cast >= 0:
 		var jv := way.normalized() * j if way.length() > 1e-6 else SpellHits.dir_of(ev) * j
 		for e: Dictionary in _q:

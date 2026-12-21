@@ -278,5 +278,12 @@
  "Time. %s lost fewer voxels.": "Час вийшов. %s втратили менше вокселів.",
  "Friendly fire deals %d%% damage.": "Вогонь по союзнику завдає %d%% шкоди.",
  "Cast one glyph each at the same spot within %s s. The second spell combines both.": "За %s с спрямуйте з напарником в одну точку по одному гліфу. Друге закляття поєднає обидва.",
- "Shared spell": "Спільне закляття"
+ "Shared spell": "Спільне закляття",
+ "Deathmatch": "Бій на смерть",
+ "First to %d points": "До %d очок",
+ "Respawn in %d s": "Відродження за %d с",
+ "Protected for %d s": "Захист на %d с",
+ "Drawing ends protection.": "Захист зникає з першим штрихом.",
+ "Knockout +%d": "Нокаут +%d",
+ "Both hands severed +%d": "Відтято обидві кисті +%d"
 }

@@ -97,7 +97,7 @@ func _finish(ev: CastEvent, surface: String, notify := true) -> void:
 
 ## A guest gets only the authority's result, never a nickname, file data or a client claim.
 static func receive(data: Variant, local_slot := 1, players := 2) -> Dictionary:
-	if players not in [2, 3, 4, 6] or not data is Dictionary or not data.get("slot") is int or data.slot < 0 or data.slot >= players:
+	if players < 2 or players > 8 or not data is Dictionary or not data.get("slot") is int or data.slot < 0 or data.slot >= players:
 		return {}
 	if data.has("shared_with"):
 		if players not in [4, 6] or not data.shared_with is int or data.shared_with == data.slot \

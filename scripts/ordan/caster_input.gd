@@ -65,6 +65,7 @@ var pen := Vector2.ZERO
 var trace: WandTrace              # the trace of the stroke being drawn (and fading after it: last_trace)
 var last_trace: WandTrace
 var rune: Sprite3D                # the caster-only rune on the locked point
+const DIRECTION_KEYS := {KEY_W: "w", KEY_A: "a", KEY_S: "s", KEY_D: "d"}
 var keys := {"w": false, "a": false, "s": false, "d": false}
 var cancel_reason := ""           # why the last stroke was dropped: "button" | "esc" | "wand_lost" | "held" (a rune's control)
 var tremor_frac := 0.0            # the hand's shake on the line, RMS per axis in screen heights (the Caster sets it)
@@ -107,12 +108,51 @@ static func attach(w: Wizard, c: MagisterCam, human_ := true) -> CasterInput:
 	ci.cam = c
 	ci.human = human_
 	var venue := w.get_parent()
-	ci._party_run = venue is Courtyard and venue.group_size in [3, 4, 6]
+	ci._party_run = venue is Courtyard and venue.group_size >= 3
 	if not human_:
 		ci.capture_mouse = false
 		ci.frame_clock = true   # (a bot's samples are stamped on the physics clock: deterministic)
 	w.get_parent().add_child(ci)
 	return ci
+
+
+## Only movement continues across a return, and only while this window
+## still has focus. Never synthesize a cast, dash or guard button.
+func held_directions() -> Dictionary:
+	var held := {}
+	if Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and get_window().has_focus():
+		for code in DIRECTION_KEYS:
+			held[code] = int(Input.is_physical_key_pressed(code))
+	return held
+
+
+## Preserve the device and button preferences, discard the previous
+## hand's queued inputs. No held press can draw on a fresh life.
+func reset_life(fresh: Wizard) -> void:
+	wizard = fresh
+	can_cast = true
+	drawing = false
+	fire_held = false
+	fire_hand = -1
+	_pressed_hands.clear()
+	_consumed.clear()
+	_ward_down.clear()
+	_batch_from = -1
+	_swapped = false
+	swap_t = -1.0
+	move_axis = Vector2.ZERO
+	var held := held_directions() if human else {}
+	for key in DIRECTION_KEYS:
+		keys[DIRECTION_KEYS[key]] = bool(held.get(key, 0))
+	holds.clear()
+	walk_mods.clear()
+	stroke = null
+	last_stroke = null
+	last_trace = null
+	trace = null
+	tremor_frac = 0.0
+	if is_instance_valid(rune):
+		rune.hide()
 
 
 func _ready() -> void:
@@ -217,9 +257,8 @@ func _input(ev: InputEvent) -> void:
 	elif ev is InputEventKey:
 		var k := ev as InputEventKey
 		var code := k.physical_keycode if k.physical_keycode != KEY_NONE else k.keycode
-		var m := {KEY_W: "w", KEY_A: "a", KEY_S: "s", KEY_D: "d"}
-		if m.has(code) and not k.echo:
-			keys[m[code]] = k.pressed
+		if DIRECTION_KEYS.has(code) and not k.echo:
+			keys[DIRECTION_KEYS[code]] = k.pressed
 		elif code == KEY_J and k.pressed and not k.echo:
 			swap_hand()
 		elif code == KEY_SHIFT and k.pressed and not k.echo:

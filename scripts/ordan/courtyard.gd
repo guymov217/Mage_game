@@ -20,6 +20,8 @@ var trial_room := false # An open practice lane for the academy encounters, incl
 var columns: Array = []          # Breakable
 var low_walls: Array = []        # Breakable
 var group_size := 2
+var open_arena := false
+var _return_query: PhysicsShapeQueryParameters3D
 var spawns: Array = []           # Marker3D in seat order
 var wizards: Array = []          # Wizard
 var matter: Matter               # (phase 3) the state of matter: burning and stone run here (Fire.tick, Stone.tick)
@@ -182,14 +184,14 @@ func party_spawns(count: int) -> void:
 	for i in count:
 		if i >= spawns.size():
 			var m := Marker3D.new()
-			m.name = "Spawn" + "ABCDEF"[i]
+			m.name = "Spawn" + "ABCDEFGH"[i]
 			add_child(m)
 			spawns.append(m)
 		var marker: Marker3D = spawns[i]
 		if count == 3:
 			var theta := deg_to_rad(Tuning.f("party.triangle_deg")) + TAU * float(i) / 3.0
 			marker.position = Vector3(cos(theta), 0, sin(theta)) * (side / sqrt(3.0))
-		elif count == 6:
+		elif count == 6 or open_arena:
 			var angle := TAU * i / count
 			marker.position = Vector3(cos(angle), 0, sin(angle)) * side * 0.5
 		else:
@@ -200,28 +202,75 @@ func party_spawns(count: int) -> void:
 ## Personal looks in network seat order. The original pair may also play
 ## locally using the saved look. Group defaults never depend on a local save.
 func spawn_duelists(room_looks: Array = []) -> void:
-	var mine: Variant = Save.get_value("look", null) if spawns.size() == 2 else null
 	for i in spawns.size():
 		var point: Marker3D = spawns[i]
 		var target: Vector3 = spawns[1-i].position if spawns.size() == 2 else Vector3.ZERO
-		var look: Dictionary = {}
-		if room_looks.size() == spawns.size() and room_looks[i] is Dictionary:
-			look = room_looks[i]
-		elif i == 0 and mine is Dictionary:
-			look = LookData.migrate(mine)
-		var robe := Color.hex(Tuning.i("look.robe_a_hex" if i == 0 else "look.robe_b_hex") << 8 | 0xff)
-		if spawns.size() == 6:
-			# Distinguish the training teams even before a marker appears.
-			# A player's own saved robe still takes precedence in Wizard.spawn.
-			robe = LookData.color("robe", ["storm", "deep_teal", "juniper", "brick", "wine", "clay"][i])
-		elif i >= 2:
-			robe = LookData.color("robe", LookData.options("robe")[i])
-		var w := Wizard.spawn(self, point.position, target, robe, i, ["ice", "fire", "earth", "air", "water", "telekinesis"][i],
-			"Wizard " + "ABCDEF"[i], "adept" if i % 2 == 0 else "master", look)
+		var w := spawn_wizard(i, point.position, target, room_looks)
 		wizards.append(w)
 		rules.watch(w)
 	if ward != null:
 		ward.wizards = wizards
+
+
+## Build a fresh body with the same face, colours and wand on every life.
+## The referee owns the roster and the listener for this seat.
+func spawn_wizard(slot: int, at: Vector3, target: Vector3, room_looks: Array = []) -> Wizard:
+	var look: Dictionary = {}
+	if room_looks.size() == spawns.size() and room_looks[slot] is Dictionary:
+		look = room_looks[slot]
+	elif slot == 0 and spawns.size() == 2:
+		var mine: Variant = Save.get_value("look", null)
+		if mine is Dictionary:
+			look = LookData.migrate(mine)
+	var robe := Color.hex(Tuning.i("look.robe_a_hex" if slot == 0 else "look.robe_b_hex") << 8 | 0xff)
+	if open_arena:
+		robe = LookData.color("robe", ["storm", "wine", "oat", "forest", "clay", "deep_teal", "dusty_rose", "olive"][slot])
+	elif spawns.size() == 6:
+		robe = LookData.color("robe", ["storm", "deep_teal", "juniper", "brick", "wine", "clay"][slot])
+	elif slot >= 2:
+		robe = LookData.color("robe", LookData.options("robe")[slot])
+	var glow := ["ice", "fire", "earth", "air", "water", "telekinesis", "blades", "fire"]
+	return Wizard.spawn(self, at, target, robe, slot, glow[slot],
+		"Wizard " + "ABCDEFGH"[slot], "adept" if slot % 2 == 0 else "master", look)
+
+
+func _return_bounds() -> Rect2:
+	return Rect2(ward.x0, ward.z0, ward.x1 - ward.x0, ward.z1 - ward.z0)
+
+
+## A reserve grid supplements the starting positions. Ask safe_return
+## at the instant of use because a wall can fall or rise during a life.
+func return_points() -> Array[Vector3]:
+	var points: Array[Vector3] = []
+	for marker: Marker3D in spawns:
+		points.append(marker.position)
+	var area := _return_bounds()
+	var step := Tuning.f("open.return_step_m")
+	var nx := floori(area.size.x / step)
+	var nz := floori(area.size.y / step)
+	for iz in nz:
+		for ix in nx:
+			points.append(Vector3(area.position.x + (ix + 0.5) * area.size.x / nx, 0,
+				area.position.y + (iz + 0.5) * area.size.y / nz))
+	return points
+
+
+func safe_return(point: Vector3) -> bool:
+	var radius := Tuning.f("open.return_margin_m")
+	if not point.is_finite() or not is_zero_approx(point.y) or point.x < ward.x0 + radius or point.x > ward.x1 - radius \
+			or point.z < ward.z0 + radius or point.z > ward.z1 - radius:
+		return false
+	# Ignore floor seams. Check all the way above the head for shelves,
+	# new spell walls, columns and settled solid debris. Distances to
+	# active players are evaluated by the referee, including fresh returns.
+	var bottom := Tuning.f("env.lane_y0_m")
+	var top := Tuning.f("env.lane_y1_m")
+	if _return_query == null:
+		_return_query = PhysicsShapeQueryParameters3D.new()
+		_return_query.shape = _cyl(radius, top - bottom)
+		_return_query.collision_mask = VoxelPart.LAYER_WORLD | Breakable.LAYER_RUBBLE
+	_return_query.transform = Transform3D(Basis.IDENTITY, point + Vector3.UP * ((top + bottom) * 0.5))
+	return get_world_3d().direct_space_state.intersect_shape(_return_query, 1).is_empty()
 
 
 # ------------------------------------------------------------------------------------------------ light

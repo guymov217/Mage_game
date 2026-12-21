@@ -98,6 +98,15 @@ func cancel() -> void:
 	_push(CANCEL)
 
 
+func resume_movement(ci: CasterInput) -> void:
+	_keys = ci.held_directions()
+	_update_axis()
+
+
+func _update_axis() -> void:
+	move(Vector2(_keys.get(KEY_D, 0) - _keys.get(KEY_A, 0), _keys.get(KEY_W, 0) - _keys.get(KEY_S, 0)))
+
+
 func clear_input(ci: CasterInput) -> void:
 	# Mouse focus loss can swallow button-up and key-up events.
 	_keys.clear()
@@ -176,7 +185,7 @@ func input(ev: InputEvent, ci: CasterInput) -> bool:
 		var key: int = ev.physical_keycode if ev.physical_keycode != KEY_NONE else ev.keycode
 		if key in [KEY_W, KEY_A, KEY_S, KEY_D]:
 			_keys[key] = int(ev.pressed)
-			move(Vector2(_keys.get(KEY_D, 0) - _keys.get(KEY_A, 0), _keys.get(KEY_W, 0) - _keys.get(KEY_S, 0)))
+			_update_axis()
 			return true
 		if ev.pressed:
 			match key:

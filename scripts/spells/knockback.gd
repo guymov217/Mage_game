@@ -172,6 +172,8 @@ static func on_hit(ev: HitEvent, f: Fighter, part: VoxelPart, J: float, at: Vect
 static func on_blast(ev: HitEvent, f: Fighter) -> void:
 	if ev.radius_m <= 0.0 or f == null or not is_instance_valid(f):
 		return
+	if f.untouchable and f.has_meta(&"open_match"):
+		return
 	var k := current if current != null and is_instance_valid(current) else null
 	_blast(k, ev, f)
 	if k != null and not k._loose_ev.has(ev.get_instance_id()):

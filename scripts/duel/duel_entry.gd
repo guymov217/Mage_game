@@ -9,6 +9,7 @@ extends RefCounted
 ##   --duel-friends 4|6 --duel-teams opens a private team room. All guests use --duel-queue.
 ##   --duel-bot 2 --duel-teams [--duel-friends 6] selects offline pairs or trios.
 ##   --duel-bot 2 --duel-party --duel-friends 4 is an offline free-for-all.
+##   --duel-open --duel-friends 4..8 on a bot or server enables respawning deathmatch.
 ##   --duel-draft adds a blind ban per player when hosting or training against the bot.
 ##   --headless -- --duel-server [port] [--duel-lan]   non-playing authority, default 27643
 ##   -- --duel-queue [address] [port]   casual or ranked, two separate clients
@@ -41,15 +42,21 @@ static func maybe_start(main: Node, args: PackedStringArray) -> bool:
 		seed_ = int(args[i + 2])
 	var opts := {"arena": arena, "mode": "bot", "bot_tier": tier, "seed": seed_, "foe": "bot",
 		"headless": DisplayServer.get_name() == "headless"}
-	opts.party = args.has("--duel-party")
-	if args.has("--duel-teams") or (opts.party and args.has("--duel-friends")):
+	opts.open_arena = args.has("--duel-open")
+	opts.party = args.has("--duel-party") or opts.open_arena
+	if opts.open_arena or args.has("--duel-teams") or (opts.party and args.has("--duel-friends")):
 		var count := args.find("--duel-friends")
-		opts.players = 4
+		opts.players = 8 if opts.open_arena else 4
 		opts.teams = args.has("--duel-teams")
+		if opts.teams and opts.open_arena:
+			main.get_tree().quit(1)
+			return true
 		if count >= 0:
 			var sizes := ["4", "6"] if opts.teams else ["3", "4"]
+			if opts.open_arena:
+				sizes = ["4", "5", "6", "7", "8"]
 			if count + 1 >= args.size() or args[count + 1] not in sizes:
-				printerr("Choose 4 or 6 for teams, 3 or 4 for a party.")
+				printerr("Choose 4 to 8 for deathmatch, 4 or 6 for teams, 3 or 4 for a party.")
 				main.get_tree().quit(1)
 				return true
 			opts.players = args[count + 1].to_int()
@@ -75,7 +82,7 @@ static func _league(main: Node, args: PackedStringArray) -> void:
 		var n := args.find("--duel-friends")
 		var capacity := Pair._arg(args, n + 1, "").to_int() if n >= 0 else 2
 		var map_id := DuelMatch.Arenas.from_args(args) if args.has("--duel-map") else "lake"
-		if not server.open_server({"port": port, "players": capacity, "teams": args.has("--duel-teams"),
+		if not server.open_server({"port": port, "players": capacity, "teams": args.has("--duel-teams"), "open_arena": args.has("--duel-open"),
 				"friends_arena": map_id, "loopback": not args.has("--duel-lan")}):
 			printerr("Ordan server failed. Check --headless, port and ledger.")
 			main.get_tree().quit(1)
@@ -129,7 +136,7 @@ static func _training_result(winner: int, score: Array, main: Node, duel: DuelMa
 	await main.get_tree().process_frame
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	var hall: Variant = load("res://scripts/duel/league/queue_view.gd").open(main)
-	hall.show_standings(score, 0, winner, "", opts.teams)
+	hall.show_standings(score, 0, winner, "", opts.teams, opts.get("open_arena", false))
 	hall.leave_requested.connect(main.get_tree().quit, CONNECT_ONE_SHOT)
 	hall.party_requested.connect(func():
 		hall.queue_free()

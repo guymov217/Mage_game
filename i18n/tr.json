@@ -278,5 +278,12 @@
  "Time. %s lost fewer voxels.": "Süre doldu. %s daha az voksel kaybetti.",
  "Friendly fire deals %d%% damage.": "Dost ateşi %%%d hasar verir.",
  "Cast one glyph each at the same spot within %s s. The second spell combines both.": "%s sn içinde aynı noktaya birer glif gönderin. İkinci büyü ikisini birleştirir.",
- "Shared spell": "Ortak büyü"
+ "Shared spell": "Ortak büyü",
+ "Deathmatch": "Ölüm maçı",
+ "First to %d points": "%d puana ilk ulaşan kazanır",
+ "Respawn in %d s": "%d sn sonra doğacaksın",
+ "Protected for %d s": "%d sn koruma",
+ "Drawing ends protection.": "Çizmeye başlayınca koruma biter.",
+ "Knockout +%d": "Nakavt +%d",
+ "Both hands severed +%d": "İki eli de kesme +%d"
 }

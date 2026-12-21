@@ -104,6 +104,47 @@ func _fire_from_centre(m: DuelMatch, s: int) -> void:
 	t.check(fx != null, "launch at the sheltered body")
 
 
+func test_open_lake_has_eight_clear_lanes_and_dry_return_points() -> void:
+	for count in range(4, 8):
+		var lake := preload("res://scripts/ordan/maps/frozen_lake.gd").new()
+		lake.group_size = count
+		lake.open_arena = true
+		lake.party_spawns(count)
+		t.eq(lake.spawns.size(), count, "each open room has its own launch circle")
+		for i in count:
+			var start: Vector3 = lake.spawns[i].position
+			var next: Vector3 = lake.spawns[(i + 1) % count].position
+			t.check(start.distance_to(next) >= Tuning.f("open.return_m"), "adjacent launch points are spaced")
+		lake.free()
+	var m := Kit.start(self, {"mode": "net", "arena": "lake", "party": true, "players": 8,
+		"open_arena": true, "dedicated": true, "seed": 707})
+	await Kit.steps(self, 40)
+	var room: Variant = m.court
+	if not t.check(m.opts.players == 8, "eight players admitted"):
+		await Kit.close(self, m)
+		return
+	t.eq(room.plates.size(), 1024, "same ice cell budget as the team lake")
+	for i in 8:
+		var at: Vector3 = room.spawns[i].position
+		t.check(room.safe_return(at), "dry launch point %d" % i)
+		t.check(_ray(m, at, Vector3.ZERO, 1.3).is_empty(), "open spoke %d" % i)
+		t.check(m.cams[i].arm_k > 0.8, "clear camera at %d" % i)
+		for j in i:
+			t.check(at.distance_to(room.spawns[j].position) >= Tuning.f("open.return_m"), "start spacing")
+	t.check(not room.safe_return(room.screens[0].position), "a screen blocks a return")
+	var cell: Vector2i = room.ice.cell_at(Vector3.ZERO)
+	t.check(room.safe_return(Vector3.ZERO) and room.ice.melt(cell), "centre was available before thaw")
+	t.check(not room.safe_return(Vector3.ZERO), "one open cell crossing a seam invalidates the entire footprint")
+	t.check(room.ice.freeze(cell) and room.safe_return(Vector3.ZERO), "ice restores the return point")
+	var footings := 0
+	for point: Vector3 in room.return_points():
+		if maxf(absf(point.x), absf(point.z)) > 22.0 and not room.ice.valid_cell(room.ice.cell_at(point)):
+			t.check(room.safe_return(point), "bank stays available if the main floor thaws")
+			footings += 1
+	t.eq(footings, 8, "one dry reserve per player")
+	await Kit.close(self, m)
+
+
 func test_trios_have_six_clear_shots_and_six_distinct_shelters() -> void:
 	var m := await _start_party(6)
 	if m.court.wizards.size() != 6:

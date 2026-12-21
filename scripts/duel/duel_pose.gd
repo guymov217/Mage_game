@@ -10,6 +10,12 @@ var _offset := {} # independent wound pages per (recipient, fighter)
 var _local_slot := 1
 
 
+func reset_wounds(slot: int) -> void:
+	for key: Vector2i in _offset.keys():
+		if key.y == slot:
+			_offset.erase(key)
+
+
 func freeze(m: DuelMatch, local_slot: int = 1) -> void:
 	if not is_instance_valid(m.court) or local_slot < 0 or local_slot >= m.court.wizards.size():
 		return
@@ -47,7 +53,7 @@ func capture(m: DuelMatch, recipient: int = 1) -> Dictionary:
 	if not is_instance_valid(m.court):
 		return {}
 	var count := m.court.wizards.size()
-	if not DuelMatch.Arenas.valid_room(count, m.opts.teams) or count != m.score.size() or recipient < 0 or recipient >= count:
+	if not DuelMatch.Arenas.valid_room(count, m.opts.teams, m.opts.open_arena) or count != m.score.size() or recipient < 0 or recipient >= count:
 		return {}
 	var fighters := []
 	for s in count:
@@ -106,6 +112,13 @@ func _fighter(m: DuelMatch, s: int, recipient: int) -> Dictionary:
 	if m.court.wizards.size() > 2:
 		# Includes players who left the room with their body still intact.
 		data.out = m.court.rules.out.has(w.get_instance_id())
+	if m.opts.open_arena:
+		# Every snapshot is self-sufficient, even if the client missed a KO.
+		data.life = m.life[s]
+		data.return_at = float(m.return_at[s])
+		data.protected_until = float(m.protected_until[s])
+		var center: Vector3 = f.torso.global_position if is_instance_valid(f.torso) else m.court.spawns[s].global_position
+		data.at = Vector3(center.x, m.court.rules.floor_y, center.z)
 	# The remote player gets only their own quill estimate. Missing on the
 	# next frame means the drawing ended or no spell is currently legible.
 	if s == recipient and ci.drawing and not cs.preview.is_empty():
@@ -138,31 +151,61 @@ func _fighter(m: DuelMatch, s: int, recipient: int) -> Dictionary:
 	return data
 
 
-func apply(m: DuelMatch, snap: Dictionary) -> void:
+func apply(m: DuelMatch, snap: Dictionary) -> bool:
 	if not is_instance_valid(m.court) or int(snap.get("round", -1)) != m.round_i:
-		return
+		return false
 	var count := m.court.wizards.size()
-	if not DuelMatch.Arenas.valid_room(count, m.opts.teams) or count != m.score.size() or _local_slot < 0 or _local_slot >= count:
-		return
+	if not DuelMatch.Arenas.valid_room(count, m.opts.teams, m.opts.open_arena) or count != m.score.size() or _local_slot < 0 or _local_slot >= count:
+		return false
 	for key in ["fighters", "score", "bowed"]:
 		if not snap.get(key) is Array or snap[key].size() != count:
-			return
+			return false
 	var fighters: Array = snap.fighters
+	var fresh: Array[int] = []
 	for s in count:
 		var w := m.wizard(s)
 		if not is_instance_valid(w) or not fighters[s] is Dictionary or not fighters[s].get("body") is PackedFloat32Array:
-			return
+			return false
 		if fighters[s].body.size() != w.f.parts.size() * STRIDE:
-			return
+			return false
 		if count > 2 and not fighters[s].get("out") is bool:
-			return
+			return false
+		if m.opts.open_arena:
+			var state: Dictionary = fighters[s]
+			if not state.get("life") is int or state.life < m.life[s] \
+					or not state.get("return_at") is float or not is_finite(state.return_at) \
+					or not state.get("protected_until") is float or not is_finite(state.protected_until) \
+					or not state.get("at") is Vector3 or not state.at.is_finite() \
+					or not state.get("yaw") is float or not is_finite(state.yaw) \
+					or not snap.score[s] is int or snap.score[s] < 0 or snap.score[s] > Tuning.i("open.score_target") + 1:
+				return false
+			if state.life > m.life[s]:
+				fresh.append(s)
 	m.step_n = snap.step
 	m.clock = snap.clock
 	m.phase_t = snap.phase_t
 	m.bowed = snap.bowed.duplicate()
 	m.score = snap.score.duplicate()
+	# All seats have passed validation before replacing any body. Rebuild
+	# only once for a newer life even if several updates arrived together.
+	for s in fresh:
+		var next: Dictionary = fighters[s]
+		m.respawn(s, next.at, next.yaw)
+		m.life[s] = next.life
+		m.cams[s].pitch = next.pitch
+	if not fresh.is_empty():
+		# New limbs, hat and wand must be frozen before the next physics step.
+		# Retain the spectator camera when somebody else has returned.
+		var previous := m.get_viewport().get_camera_3d()
+		freeze(m, _local_slot)
+		if not fresh.has(_local_slot) and is_instance_valid(previous):
+			previous.current = true
 	# Restore all opponents before the local HUD reads their positions.
 	for s in count:
+		if m.opts.open_arena:
+			m.return_at[s] = fighters[s].return_at
+			m.protected_until[s] = fighters[s].protected_until
+			m.wizard(s).f.untouchable = m.protected_until[s] > m.clock
 		if count > 2:
 			var id := m.wizard(s).get_instance_id()
 			if fighters[s].out:
@@ -172,6 +215,7 @@ func apply(m: DuelMatch, snap: Dictionary) -> void:
 		if s != _local_slot:
 			_restore(m, s, fighters[s])
 	_restore(m, _local_slot, fighters[_local_slot])
+	return true
 
 
 func _restore(m: DuelMatch, s: int, data: Dictionary) -> void:

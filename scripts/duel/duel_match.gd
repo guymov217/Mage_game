@@ -26,6 +26,7 @@ extends Node
 ## Deterministic: every RNG of a round is seeded by round_seed; `log` holds every decision by physics step.
 
 signal phase_changed(phase: String, round_i: int)
+signal respawned(slot: int)
 signal round_ended(info: Dictionary)          ## {round, winner_slot (-1 draw), loser_slot, cause, time_s, voxels_lost: [a, b], score: [a, b]}
 signal match_ended(winner_slot: int, score: Array)   ## winner_slot -1: a drawn match (equal score after duel.max_rounds)
 
@@ -52,6 +53,10 @@ var cams: Array = [null, null]     ## MagisterCam per slot (the replay films the
 var _music: OrdanScore
 var bot: DuelBot
 var training_bots: Array[DuelBot] = []
+var life := []
+var return_at := []
+var protected_until := []
+var open_rules: RefCounted
 var replay: DuelReplay
 var rounds: Array = []             ## every round_ended info
 var round_log: Array = []          ## the deterministic log: {round, step, what, ...}
@@ -71,13 +76,14 @@ static func start(parent: Node, o: Dictionary) -> DuelMatch:
 	var m := DuelMatch.new()
 	m.name = "DuelMatch"
 	m.opts = o.duplicate()
-	m.opts.party = bool(o.get("party", false)) and not bool(o.get("ranked", false))
+	var wants_open: bool = o.get("open_arena") == true
+	m.opts.party = (wants_open or bool(o.get("party", false))) and not bool(o.get("ranked", false))
 	if not Arenas.valid(m.opts.get("arena"), bool(o.get("ranked", false))):
 		m.opts.arena = "courtyard"
 	m.networked = String(o.get("mode", "bot")) == "net"
 	# A bot room needs explicit training and the same sizes as LAN.
 	var seats: Variant = o.get("players", 4)
-	var room: bool = Arenas.valid_room(seats, o.get("teams", false)) and seats > 2
+	var room: bool = Arenas.valid_room(seats, o.get("teams", false), wants_open) and seats > 2
 	m.opts.training = o.get("mode") == "bot" and o.get("foe") == "bot" and o.get("training") == true \
 		and room and (o.get("teams") == true or m.opts.party) and m.opts.arena in Arenas.GROUP and not o.get("ranked", false) \
 		and not o.get("replica", false) and not o.get("dedicated", false)
@@ -86,18 +92,24 @@ static func start(parent: Node, o: Dictionary) -> DuelMatch:
 		m.opts.players = seats
 	elif m.opts.party and m.opts.arena in Arenas.GROUP and m.networked \
 			and (o.get("dedicated", false) or o.get("replica", false)) \
-			and Arenas.valid_room(o.get("players"), o.get("teams", false)):
+			and Arenas.valid_room(o.get("players"), o.get("teams", false), wants_open):
 		m.opts.players = o.players
 	if m.opts.players > 2:
 		m.score.resize(m.opts.players)
 		m.score.fill(0)
 	# A private team match uses the friends lobby with its own clock and rules.
 	m.opts.teams = m.opts.players in [4, 6] and o.get("teams", false) == true
+	m.opts.open_arena = wants_open and m.opts.players >= 4 and not m.opts.teams
 	if m.opts.party or m.opts.training:
 		m.opts.erase("bans")
 		var mode := "teams" if m.opts.teams else "party"
 		m.opts.merge({"round_s": Tuning.f(mode + ".round_s"), "final_test_at_s": Tuning.f(mode + ".final_test_at_s")})
 		m.opts.party = not m.opts.teams
+	if m.opts.open_arena:
+		m.opts.round_s = Tuning.f("open.match_s")
+		m.opts.final_test_at_s = m.opts.round_s + 1.0
+		m.opts.max_rounds = 1
+		m.open_rules = preload("res://scripts/duel/open_arena.gd").new(m)
 	m.first_matches = bool(o.get("first_matches", _played() < Tuning.i("duel.final_test_caption_matches")))
 	parent.add_child(m)
 	m._next_round()
@@ -231,6 +243,7 @@ func _next_round() -> void:
 	seed(rs)
 	var c := Arenas.make(opts.arena)
 	c.group_size = opts.players
+	c.open_arena = opts.open_arena
 	c.build_seed = rs if rs != 0 else 1
 	add_child(c)
 	c.build(headless())
@@ -247,6 +260,7 @@ func _next_round() -> void:
 		c.spawns[1] = c.spawns[partner]
 		c.spawns[partner] = spot
 	c.rules.teams = opts.teams
+	c.rules.open_arena = opts.open_arena
 	c.spawn_duelists(opts.get("room_looks", []))
 	if opts.teams:
 		for w: Wizard in c.wizards:
@@ -256,6 +270,8 @@ func _next_round() -> void:
 	c.play()
 	court = c
 	_duellists(rs)
+	if opts.open_arena:
+		open_rules.begin()
 	if opts.party:
 		load("res://scripts/duel/party_rules.gd").attach(self)
 		if not headless():
@@ -369,7 +385,9 @@ func _physics_process(dt: float) -> void:
 				replay.record(clock)
 			if phase == "fight" and clock >= final_test_at_s() - 1e-6:
 				_final_test()
-			if clock >= round_s() - 1e-6 and not court.rules.over:
+			if opts.open_arena:
+				open_rules.tick()
+			elif clock >= round_s() - 1e-6 and not court.rules.over:
 				court.rules.time_up()
 		"over":
 			if _slowmo and phase_t >= Tuning.f("duel.round_end_slowmo_s") - 1e-6:
@@ -420,6 +438,21 @@ func _final_test() -> void:
 	_world("palm_runes_seal")
 
 
+func respawn(slot: int, at: Vector3, yaw: float) -> void:
+	if opts.open_arena and slot >= 0 and slot < score.size() and at.is_finite() and is_finite(yaw):
+		open_rules.restore(slot, at, yaw)
+
+
+func credit(victim: int, attacker: int) -> void:
+	if opts.open_arena:
+		open_rules.credit(victim, attacker)
+
+
+func leave_open(slot: int) -> void:
+	if opts.open_arena:
+		open_rules.leave(slot)
+
+
 func _eliminated(w: Wizard, why: String) -> void:
 	# Losing a seat does not end the remaining players' fight. Also
 	# release the bow barrier if a player leaves during the countdown.
@@ -434,6 +467,8 @@ func _eliminated(w: Wizard, why: String) -> void:
 	var wd := DuelWard.of(w)
 	if wd != null:
 		wd.seal(true)
+	if opts.open_arena:
+		open_rules.eliminated(w, why)
 	_log("out", {"slot": w.slot, "cause": why})
 
 
@@ -492,7 +527,7 @@ func _on_round_over(winner_slot: int, loser_slot: int, cause: String) -> void:
 	if phase == "over" or phase == "match_over":
 		return
 	_stop_casting()
-	if winner_slot >= 0:
+	if winner_slot >= 0 and not opts.open_arena:
 		score[winner_slot] = int(score[winner_slot]) + 1
 		if opts.teams:
 			for i in range(1, score.size() >> 1):
@@ -508,7 +543,7 @@ func _on_round_over(winner_slot: int, loser_slot: int, cause: String) -> void:
 		replay.decisive = _decisive()
 	# One result per side, mirrored across seats in snapshots.
 	var half := score.size() >> 1
-	var r := match_result([score[0], score[half]] if opts.teams else score, round_i, rounds_to_win(), max_rounds())
+	var r := winner_slot if opts.open_arena else match_result([score[0], score[half]] if opts.teams else score, round_i, rounds_to_win(), max_rounds())
 	if opts.teams and r >= 0:
 		r *= half
 	decided = r != -2

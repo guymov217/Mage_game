@@ -14,6 +14,7 @@ var last_result := {}
 var bans := []
 var ranked := false
 var teams := false
+var open_arena := false
 var _waiting_seat := -1
 var view: Variant
 var _picker: Variant
@@ -62,6 +63,8 @@ func _send_guest(data: Dictionary) -> void:
 				return
 	if data.op == "input":
 		data.seen = _seq
+		if open_arena:
+			data.life = m.life[local_seat]
 	data.session = _session
 	super._send_guest(data)
 
@@ -154,15 +157,16 @@ func _message(kind: String, data: Variant, sender: int) -> void:
 		return
 	match data.op:
 		"hall":
-			if data.get("v") != Arenas.VERSION or not Arenas.valid_room(data.get("players"), data.get("teams", false)):
+			if data.get("v") != Arenas.VERSION or not Arenas.valid_room(data.get("players"), data.get("teams", false), data.get("open_arena", false)):
 				_fail("Server unavailable")
 				return
 			if state == "connecting" and data.players > 2:
 				players = data.players
 				teams = data.get("teams", false)
+				open_arena = data.get("open_arena", false)
 				party = true
 				state = "joining"
-				_send_guest({"op": "identity", "v": Arenas.VERSION, "players": players, "teams": teams, "handle": "", "look": _look()})
+				_send_guest({"op": "identity", "v": Arenas.VERSION, "players": players, "teams": teams, "open_arena": open_arena, "handle": "", "look": _look()})
 			elif state == "connecting" and Store.valid_id(data.get("server_id")):
 				_save_key = "league_server_" + data.server_id
 				_send_guest({"op": "identity", "v": Arenas.VERSION, "handle": str(Save.get_value(_save_key, "")),
@@ -182,15 +186,16 @@ func _message(kind: String, data: Variant, sender: int) -> void:
 		"friends":
 			if players <= 2 or data.get("arena") not in Arenas.GROUP or state not in ["joining", "queued"] or not data.get("joined") is int or data.joined < 1 or data.joined > players:
 				return
-			if not is_same(data.get("teams", false), teams) or (teams and (not data.get("seat") is int or data.seat < 0 or data.seat >= data.joined)):
+			if not is_same(data.get("teams", false), teams) or not is_same(data.get("open_arena", false), open_arena) \
+					or ((teams or open_arena) and (not data.get("seat") is int or data.seat < 0 or data.seat >= data.joined)):
 				_fail("Server unavailable")
 				return
-			_waiting_seat = data.seat if teams else -1
+			_waiting_seat = data.seat if teams or open_arena else -1
 			arena = data.arena
 			_deadline = 0
 			state = "queued"
 			if is_instance_valid(view):
-				view.show_friends(data.joined, players, arena, teams, _waiting_seat)
+				view.show_friends(data.joined, players, arena, teams, _waiting_seat, open_arena)
 		"queued":
 			if players != 2 or data.get("party") != party or data.get("ranked") != ranked:
 				return
@@ -205,7 +210,8 @@ func _message(kind: String, data: Variant, sender: int) -> void:
 					or data.session <= _session or not data.get("seat") is int or data.seat < 0 or data.seat >= players:
 				return
 			if not Arenas.valid(data.get("arena"), ranked) or (players > 2 and data.arena != arena) \
-					or not is_same(data.get("teams", false), teams) or (teams and data.seat != _waiting_seat):
+					or not is_same(data.get("teams", false), teams) or not is_same(data.get("open_arena", false), open_arena) \
+					or ((teams or open_arena) and data.seat != _waiting_seat):
 				_fail("Server unavailable")
 				return
 			arena = data.arena
@@ -219,8 +225,8 @@ func _message(kind: String, data: Variant, sender: int) -> void:
 				state = "reveal"
 				# Keep the final teams visible for the reveal beat. Otherwise
 				# the last player can miss the team screen entirely.
-				if teams and is_instance_valid(view):
-					view.show_friends(players, players, arena, teams, local_seat)
+				if (teams or open_arena) and is_instance_valid(view):
+					view.show_friends(players, players, arena, teams, local_seat, open_arena)
 				else:
 					_status_text("Preparing the arena")
 				if is_instance_valid(_theme):
@@ -246,7 +252,7 @@ func _match_packet(data: Dictionary) -> void:
 					_theme.fade_out(2.5)
 		"build":
 			if state in ["reveal", "play"] and not _opening and data.get("bans") == bans and (bans.is_empty() if party else Rules.valid(bans)):
-				if not is_same(data.get("teams", false), teams):
+				if not is_same(data.get("teams", false), teams) or not is_same(data.get("open_arena", false), open_arena):
 					_fail("Server unavailable")
 					return
 				if is_instance_valid(_picker):
@@ -260,10 +266,12 @@ func _match_packet(data: Dictionary) -> void:
 				net.send_host("duel_in", {"op": "pong", "session": _session, "token": data.token}, false)
 		"standings":
 			if players <= 2 or not is_same(data.get("teams", false), teams) or not data.get("winner") is int or data.winner < -2 or data.winner >= players \
-					or not data.get("score") is Array or data.score.size() != players:
+					or not is_same(data.get("open_arena", false), open_arena) or not data.get("score") is Array or data.score.size() != players:
 				return
+			# A double-point finish may overshoot the open arena goal by one.
+			var top := Tuning.i("open.score_target") + 1 if open_arena else 3
 			for points: Variant in data.score:
-				if not points is int or points < 0 or points > 3:
+				if not points is int or points < 0 or points > top:
 					return
 			if teams:
 				if data.winner >= 0 and data.winner != RoundRules.team_leader(data.winner, players):
@@ -280,7 +288,7 @@ func _match_packet(data: Dictionary) -> void:
 				var reason := "Match cancelled" if data.winner == -2 else ""
 				if teams and data.winner >= 0 and is_same(data.get("forfeit"), true):
 					reason = "Opponent left"
-				view.show_standings(data.score, local_seat, data.winner, reason, teams)
+				view.show_standings(data.score, local_seat, data.winner, reason, teams, open_arena)
 		"result":
 			if players != 2 or data.get("party") != party or not data.get("profile") is Dictionary or not data.get("score") is Array or data.score.size() != 2 \
 					or data.get("won") not in [-2, -1, 0, 1] or data.get("ranked") != ranked:
@@ -306,7 +314,7 @@ func _start() -> void:
 		_theme.queue_free()
 		_theme = null
 	var opts := {"party": party, "teams": teams, "players": players, "arena": arena, "mode": "net", "foe": "dummy", "seed": _options.seed, "ranked": ranked, "replica": true,
-		"room_looks": _room_looks, "peer_name": _names[(local_seat + 1) % players], "local_slot": local_seat, "bans": bans}
+		"open_arena": open_arena, "room_looks": _room_looks, "peer_name": _names[(local_seat + 1) % players], "local_slot": local_seat, "bans": bans}
 	if _options.get("probe", false):
 		opts.merge({"probe": true, "clear_lane": true, "round_s": 18.0, "final_test_at_s": 14.0, "between_s": 0.5})
 	m = DuelMatch.start(self, opts)

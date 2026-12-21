@@ -545,6 +545,8 @@ func _victim_feet() -> Array:
 
 
 func _trip(f: Fighter) -> void:
+	if f.untouchable and f.has_meta(&"open_match"):
+		return
 	victim = f
 	state = "warn"
 	warn_t = 0.0

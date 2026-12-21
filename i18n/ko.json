@@ -278,5 +278,12 @@
  "Time. %s lost fewer voxels.": "시간 종료. %s 팀의 복셀 손실이 더 적습니다.",
  "Friendly fire deals %d%% damage.": "아군에게는 피해의 %d%%를 줍니다.",
  "Cast one glyph each at the same spot within %s s. The second spell combines both.": "%s초 이내에 팀원과 같은 지점을 향해 단일 학파 주문을 하나씩 시전하세요. 두 번째 주문이 둘을 결합합니다.",
- "Shared spell": "합동 주문"
+ "Shared spell": "합동 주문",
+ "Deathmatch": "데스매치",
+ "First to %d points": "먼저 %d점 획득 시 승리",
+ "Respawn in %d s": "%d초 후 부활",
+ "Protected for %d s": "보호 시간 %d초",
+ "Drawing ends protection.": "그리기를 시작하면 보호가 해제됩니다.",
+ "Knockout +%d": "처치 +%d",
+ "Both hands severed +%d": "양손 절단 +%d"
 }

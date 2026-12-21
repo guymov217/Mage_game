@@ -15,6 +15,7 @@ extends StaticBody3D
 ## Planes: x0, x1 (west, east), z0, z1 (north, south), the lid at `lid`. Deterministic: its look is no part of play.
 
 const RIPPLES := 8
+const MAX_WIZARDS := 8             # Matches the wizards uniform in academy_ward.gdshader
 
 var x0 := -9.0
 var x1 := 9.0
@@ -24,7 +25,7 @@ var lid := 12.0
 var floor_y := -0.2
 var drawn := false
 var touches := 0                   # every touch reported (tests)
-var wizards: Array = []            # what the shimmer follows (Node3D; the first four)
+var wizards: Array = []            # live roster shared with the arena, including replacement bodies
 var _mats: Array = []              # ShaderMaterial per plane
 var _shows: Array = []             # [MeshInstance3D, normal, a point of the plane] per plane: hidden while nothing is near
 var style := 0                     # the look (ward.style)
@@ -258,7 +259,7 @@ func _process(dt: float) -> void:
 		return
 	var wz := []
 	for w in wizards:
-		if wz.size() >= 4:
+		if wz.size() >= MAX_WIZARDS:
 			break
 		if is_instance_valid(w) and w is Node3D:
 			var p := (w as Node3D).global_position + Vector3(0, 1.0, 0)
@@ -267,7 +268,7 @@ func _process(dt: float) -> void:
 			if f is Object and is_instance_valid(f) and f.get("torso") is Node3D:
 				p = (f.get("torso") as Node3D).global_position
 			wz.append(Vector4(p.x, p.y, p.z, 1.0))
-	while wz.size() < 4:
+	while wz.size() < MAX_WIZARDS:
 		wz.append(Vector4(0, 0, 0, 0))
 	var rp := []
 	var pw := []

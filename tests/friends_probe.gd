@@ -5,6 +5,12 @@ var actor: Variant
 var role := ""
 var count := 0
 var teams := false
+var open_arena := false
+var lean := false
+var returned := false
+var dodge_requested := false
+var shield_end := 0.0
+var knockout := false
 var winner := -1
 var deadline := 0
 var done_testing := false
@@ -35,27 +41,30 @@ func _ready() -> void:
 	var port := int(args[i + 1])
 	count = OS.get_environment("ORDAN_FRIENDS_PROBE").to_int()
 	teams = OS.get_environment("ORDAN_PROBE_TEAMS") == "1"
+	open_arena = OS.get_environment("ORDAN_PROBE_OPEN") == "1"
+	lean = OS.get_environment("ORDAN_PROBE_LEAN") == "1"
 	winner = (count >> 1) if teams else count - 1
 	arena = OS.get_environment("ORDAN_PROBE_ARENA")
 	scratch = OS.get_environment("ORDAN_LEAGUE_PROBE_DIR").replace("\\", "/").simplify_path()
 	var user := OS.get_user_data_dir().replace("\\", "/").simplify_path()
 	if not scratch.is_absolute_path() or not scratch.get_file().begins_with("run-") or count <= 2 \
-			or not DuelMatch.Arenas.valid_room(count, teams) or arena not in DuelMatch.Arenas.GROUP \
+			or not DuelMatch.Arenas.valid_room(count, teams, open_arena) or arena not in DuelMatch.Arenas.GROUP \
+			or (lean and (not open_arena or role == "server")) \
 			or not user.to_lower().begins_with(scratch.path_join(role).to_lower() + "/") \
 			or DisplayServer.get_name() != "headless" or Save.path != "user://test_save_%d.json" % OS.get_process_id():
-		_finish(false, "use tools/league_probe.py --friends 3 or 4, or --friends 6 --teams")
+		_finish(false, "use tools/league_probe.py --friends with a valid group")
 		return
 	deadline = Time.get_ticks_msec() + 300000
 	if role == "server":
 		actor = preload("res://scripts/duel/league/league_server.gd").new()
 		add_child(actor)
-		if not actor.open_server({"probe": true, "port": port, "players": count, "teams": teams, "friends_arena": arena}):
+		if not actor.open_server({"probe": true, "port": port, "players": count, "teams": teams, "friends_arena": arena, "open_arena": open_arena}):
 			_finish(false, "server startup")
 			return
 		actor.net.message.connect(_watch_input)
 		print("LEAGUE_READY")
 	else:
-		actor = preload("res://scripts/duel/league/league_client.gd").new()
+		actor = LeanPeer.new() if lean else preload("res://scripts/duel/league/league_client.gd").new()
 		add_child(actor)
 		actor.open_client({"probe": true, "port": port, "address": "127.0.0.1"})
 
@@ -84,17 +93,18 @@ func _physics_process(_dt: float) -> void:
 		_state = actor.state
 		print("STATE ", role, " ", _state, " ", Time.get_ticks_msec())
 	var server := role == "server"
+	var expected := 1 if open_arena else 2
 	if server and actor.state == "idle" and observed > 0:
 		if DirAccess.get_files_at(scratch).size() >= count:
-			_finish(observed == 2 and casts.size() == count and actor.store.server_id.is_empty(), "referee")
+			_finish(observed == expected and casts.size() == count and actor.store.server_id.is_empty(), "referee")
 		return
 	if actor.state == "result":
 		var verdict: Dictionary = actor.last_result
 		var marker := FileAccess.open(scratch.path_join(role + ".done"), FileAccess.WRITE)
 		marker.close()
-		_finish(observed == 2 and out_seen and fired and verdict.winner == winner \
-			and verdict.teams == teams and not verdict.forfeit \
-			and verdict.score == _scores(2) and actor.profile.is_empty(), "standing")
+		_finish(observed == expected and out_seen and fired and verdict.winner == winner \
+			and verdict.teams == teams and verdict.open_arena == open_arena and not verdict.forfeit \
+			and verdict.score == _scores(expected) and actor.profile.is_empty(), "standing")
 		return
 	if actor.state != "play" or (not server and actor.waiting):
 		return
@@ -103,7 +113,8 @@ func _physics_process(_dt: float) -> void:
 		return
 	if m.opts.arena != arena or actor.arena != arena or not actor.party or actor.ranked or actor.players != count or m.score.size() != count \
 			or actor.teams != teams or m.opts.teams != teams or m.opts.party == teams \
-			or m.court.wizards.size() != count or m.court.has_node("PartyRules") != (server and not teams):
+			or actor.open_arena != open_arena or m.opts.open_arena != open_arena \
+			or (not lean and m.court.wizards.size() != count) or m.court.has_node("PartyRules") != (server and not teams):
 		_finish(false, "wrong mode")
 		return
 	if observed != m.round_i:
@@ -130,6 +141,9 @@ func _physics_process(_dt: float) -> void:
 		actor.commands.press(R)
 		actor.commands.unpress(R)
 	if m.phase != "fight":
+		return
+	if open_arena:
+		_open_play(m, server)
 		return
 	if observed == 1:
 		if not teams:
@@ -189,6 +203,43 @@ func _physics_process(_dt: float) -> void:
 				m.court.rules._out(m.wizard(i), "ko")
 
 
+func _open_play(m: DuelMatch, server: bool) -> void:
+	if not server:
+		if not drawn and m.clock > 0.6 + 0.1 * seat:
+			drawn = actor.commands.stroke(stroke("M", "bolt", 0.25, 0.15, -1, {"screen": Vector2(1280, 720)}))
+		elif drawn and actor.commands.charged and not fired:
+			actor.commands.aim(0.0, 1.1)
+			actor.commands.press(R)
+			actor.commands.unpress(R)
+			fired = true
+	if server and not knockout and casts.size() == count and m.clock > 3.0:
+		knockout = true
+		m.credit(0, winner)
+		m.wizard(0).f.die("heart")
+	var out: bool = actor.first.out if lean else m.is_out(0)
+	if out and m.return_at[0] > m.clock and m.score == _scores(1):
+		out_seen = true
+	if not out and m.life[0] == 1 and m.score == _scores(1):
+		var mana: float = actor.first.mana if lean else m.casters[0].pool.mana
+		if m.return_at[0] == 0.0 and m.protected_until[0] > m.clock and is_equal_approx(mana, Tuning.f("mana.max")):
+			returned = true
+			shield_end = m.protected_until[0]
+		if not server and seat == 0 and returned and not dodge_requested and m.wizard(0).f.on_ground:
+			actor.commands.move(Vector2.RIGHT)
+			actor.commands.dodge()
+			dodge_requested = true
+		var charges: int = actor.first.dash if lean else DuelDodge.of(m.wizard(0)).charges
+		if charges < Tuning.i("defense.dodge_charges"):
+			dodged = true
+			if not server and seat == 0:
+				actor.commands.move(Vector2.ZERO)
+	if server and returned and dodged and m.clock > shield_end + 0.5 and m.clock < m.round_s() - 1.0:
+		# Exercise the normal time verdict, skipping idle minutes only.
+		m.clock = m.round_s() - 0.1
+	elif server and not dodged and m.clock > 25.0:
+		_finish(false, "no dodge after return")
+
+
 func _scores(points: int) -> Array:
 	var scores := []
 	for s in count:
@@ -206,9 +257,13 @@ func _finish(ok: bool, reason: String) -> void:
 	if done_testing:
 		return
 	done_testing = true
-	ok = ok and (teams or (movement > 0.4 and warning == pulse and pulse in ["whirl", "leap", "rush"])) \
-		and dash_m > 1.0 and (holes >= 2 if arena == "lake" else holes == 0)
+	if open_arena:
+		ok = ok and out_seen and returned and dodged
+	else:
+		ok = ok and (teams or (movement > 0.4 and warning == pulse and pulse in ["whirl", "leap", "rush"])) \
+			and dash_m > 1.0 and (holes >= 2 if arena == "lake" else holes == 0)
 	print("LEAGUE_RESULT ", JSON.stringify({"passed": ok, "reason": reason, "role": role, "seat": seat,
+		"open_arena": open_arena, "lean": lean, "returned": returned, "dodged": dodged,
 		"rounds": rounds, "arena": arena, "teams": teams, "pulse": pulse, "dodge_m": dash_m, "casts": casts.keys(), "holes": holes, "pull_m": movement, "out_seen": out_seen}))
 	if is_instance_valid(actor):
 		if actor.has_method("close"):
@@ -217,3 +272,58 @@ func _finish(ok: bool, reason: String) -> void:
 			actor.queue_free()
 		await frames(6)
 	get_tree().quit(0 if ok else 1)
+
+
+## Optional peers still build and hash the real arena, send commands, decode
+## every pose and validate the score. Full peers also restore all eight bodies.
+class LeanPeer extends "res://scripts/duel/league/league_client.gd":
+	var first: Dictionary
+
+	func _guest_round(d: Dictionary) -> void:
+		if d.round != 1 or d.arena != arena or not d.open_arena or local_seat == 0:
+			_fail("Expected a full first seat")
+			return
+		m = DuelMatch.new()
+		m.opts = {"open_arena": true, "party": true, "teams": false, "arena": arena}
+		m.round_i = d.round
+		m.inputs.resize(players)
+		add_child(m)
+		m.set_physics_process(false)
+		var rs := DuelMatch.round_seed(d.seed, m.round_i)
+		seed(rs)
+		var c := Arenas.make(arena)
+		c.group_size = players
+		c.open_arena = true
+		c.build_seed = rs if rs != 0 else 1
+		m.add_child(c)
+		c.build(true)
+		c.party_spawns(players)
+		c.process_mode = Node.PROCESS_MODE_DISABLED
+		m.court = c
+		initial_layout = Arenas.layout(c)
+		commands = Commands.new()
+		_ready_round = m.round_i
+		_send_guest({"op": "ready", "round": m.round_i, "arena": arena, "layout": initial_layout})
+
+	func _match_packet(data: Dictionary) -> void:
+		if data.op not in ["world", "ice", "journal", "hud"]:
+			super._match_packet(data)
+
+	func _apply_pose(d: Dictionary) -> void:
+		if d.seq <= _seq or d.round != m.round_i or d.fighters.size() != players:
+			return
+		if _first:
+			_first = false
+			_resume()
+		_seq = d.seq
+		m.phase = d.phase
+		m.clock = d.clock
+		m.score = d.score
+		m.life.clear()
+		for fighter in d.fighters:
+			m.life.append(fighter.life)
+		first = d.fighters[0]
+		m.return_at = [first.return_at]
+		m.protected_until = [first.protected_until]
+		commands.charged = d.fighters[local_seat].charged
+		commands.playing = m.phase == "fight"

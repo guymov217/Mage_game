@@ -37,6 +37,47 @@ func _close(view: View) -> void:
 	await get_tree().process_frame
 
 
+func test_deathmatch_hall_updates_and_winner_keeps_their_letter() -> void:
+	var hall := View.open(self) as View
+	hall.show_friends(6, 8, "lake", false, 5, true)
+	var waiting := hall.page
+	t.eq(waiting.get_node("FriendsCount").text, "6 / 8", "counts friends in the new mode")
+	t.check(waiting.get_node("Seat7").modulate.a < 1.0, "empty seat is dimmed")
+	t.eq(waiting.get_node("You").get_rect().get_center().x, waiting.get_node("Seat5").get_rect().get_center().x, "local seat")
+	hall.show_friends(8, 8, "lake", false, 5, true)
+	t.check(hall.page == waiting and waiting.get_node("Seat7").modulate.a == 1.0, "last friend joins in place")
+	t.eq(waiting.get_node("Waiting").text, Loc.t("Preparing the arena"), "room full")
+	hall.show_standings([3, 9, 4, 9, 13, 2, 10, 15], 7, 7, "", false, true)
+	t.eq(hall.page.get_node("Outcome").text, Loc.t("Victory"), "local wizard wins")
+	t.eq(hall.page.get_node("Seat7").text, "H", "still H at the top")
+	t.check(hall.page.get_node("Seat7").position.y < hall.page.get_node("Seat4").position.y, "highest score first")
+	t.eq(hall.page.get_node("Score7").text, "15", "points stay with the winner")
+	hall.show_standings([8, 8, 0, 0], 1, -1, "", false, true)
+	t.check(not hall.page.has_node("Winner") and not hall.page.has_node("Score7"), "draw resets standings")
+	hall.show_friends(4, 4, "lake", false, 3, true)
+	hall.show_friends(4, 4, "lake")
+	t.eq(hall.page.get_node("Title").text, Loc.t("Last wizard standing"), "classic lobby restores its own rules")
+	await _close(hall)
+
+
+func test_deathmatch_instructions_fit_every_language() -> void:
+	var previous := Loc.code()
+	var hall := View.open(self) as View
+	for lang: Array in Loc.LANGS:
+		Loc.apply(lang[0])
+		hall.show_friends(8, 8, "library", false, 7, true)
+		await get_tree().process_frame
+		for id: String in ["Title", "Rules", "Knockout", "Hands", "Respawn", "Protection"]:
+			var label := hall.page.get_node(id) as Label
+			var font := label.get_theme_font("font")
+			var px := label.get_theme_font_size("font_size")
+			t.check(font.get_string_size(label.text, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x <= label.size.x, "%s fits %s" % [id, lang[0]])
+		hall.show_standings([0, 0, 1, 2, 2, 5, 9, 10], 7, 7, "", false, true)
+		t.eq(hall.page.get_node("Mode").text, Loc.t("Deathmatch"), "results in " + lang[0])
+	await _close(hall)
+	Loc.apply(previous)
+
+
 func test_lobby_requires_server_eligibility_and_only_emits_once() -> void:
 	var view := View.open(self) as View
 	var joins := []

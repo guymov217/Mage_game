@@ -19,6 +19,8 @@ extends Node
 ## (a Caster), when it has one, is connected.
 
 const SpellMix = preload("res://scripts/spells/spell_mix.gd")
+const BladeWall = preload("res://scripts/spells/blade_wall.gd")
+const DuelRaise = preload("res://scripts/spells/duel_raise.gd")
 
 ## Observation only. There is one release per drawing, even for a fan of bolts.
 signal released(ev: CastEvent, effects: Array)
@@ -50,6 +52,45 @@ func _enter_tree() -> void:
 func _exit_tree() -> void:
 	if current == self:
 		current = null
+
+
+## Open battles replace bodies while a spell can still be active. Preserve
+## ownership, not wounds or holds. Never restart a timer or rewrite the
+## original cast event. A rune in its warning beat has already left the
+## waiting list, so include all traps belonging to this court.
+func rebind_owner(old: Wizard, fresh: Wizard) -> void:
+	for node in court.get_children():
+		if node.is_queued_for_deletion():
+			continue
+		if node is RuneTrap and node.caster == old.f:
+			node.caster = fresh.f
+			if is_instance_valid(node.fx):
+				node.fx.set_meta("caster_fighter", fresh.f)
+		elif node is DuelRaise and node.caster == old.f:
+			if node.guarding:
+				# A blade that orbited the old body cannot follow it home.
+				node.retire()
+				continue
+			node.caster = fresh.f
+			node.set_meta("raised_by", fresh.f.get_instance_id())
+			if is_instance_valid(node.fx):
+				node.fx.set_meta("caster_fighter", fresh.f)
+		elif node is SolidPieces:
+			for piece: SolidPieces.Piece in node.pieces:
+				if piece.caster == old.f:
+					piece.caster = fresh.f
+		elif node is SpellPhysics:
+			for front: Dictionary in node.fronts:
+				if front.caster == old.f:
+					front.caster = fresh.f
+	for node in get_children():
+		if node is SpellMix and node.source == old.f:
+			node.source = fresh.f
+		elif node is BladeWall and node.caster == old.f:
+			node.caster = fresh.f
+	for wall in _walls.get(old.slot, []):
+		if is_instance_valid(wall) and not wall.done:
+			wall.set_meta("caster_fighter", fresh.f)
 
 
 ## The wizards `w` fights (their Fighters, alive).
@@ -178,8 +219,9 @@ func _play_cast(ev: CastEvent, copies: Array) -> SpellFx:
 			var fx := SpellPresenter.play(d, "wall", o)
 			_track_wall(ev.slot, fx)
 			if s.subject == "blades" and fx != null:
-				var curtain := preload("res://scripts/spells/blade_wall.gd").new()
+				var curtain := BladeWall.new()
 				curtain.ev = ev
+				curtain.caster = me
 				curtain.fx = fx
 				add_child(curtain)
 			return fx
@@ -203,7 +245,7 @@ func _play_cast(ev: CastEvent, copies: Array) -> SpellFx:
 			o.merge({"origin": feet, "targets": tg, "on_hit": on_hit})
 			return SpellPresenter.play(d, "nova", o)
 		"raise":
-			return preload("res://scripts/spells/duel_raise.gd").play(court, ev, d, base)
+			return DuelRaise.play(court, ev, d, base)
 		"rune":
 			var at := Vector3(ev.lock_point.x, 0.0, ev.lock_point.z)
 			var o := SpellPresenter.opts_of(s, ev.tip, at, base)

@@ -11,6 +11,42 @@ func _guest(count: int, seat: int) -> DuelMatch:
 		"replica": true, "local_slot": seat, "round_s": 45.0, "final_test_at_s": 30.0})
 
 
+func test_deathmatch_spectates_then_returns_to_a_protected_body() -> void:
+	var m := Kit.start(self, {"mode": "net", "arena": "lake", "party": true, "players": 8,
+		"open_arena": true, "replica": true, "local_slot": 7})
+	Pose.new().freeze(m, 7)
+	var hud := m.court.hud
+	await Kit.steps(self, 3)
+	t.check(Loc.t("Deathmatch") in hud.caption_text() and "H" in hud.caption_text(), "bow identifies the eighth wizard")
+	m._set_phase("fight")
+	m.clock = 10.0
+	m.score[6] = 11
+	m.court.rules._out(m.wizard(7), "ko")
+	m.return_at[7] = 15.0
+	await Kit.steps(self, 3)
+	t.check(hud.roster._order[0] == 6 and hud.roster.watching == 0 and m.cams[0].current, "scores update while spectating")
+	t.eq(hud.roster.life_notice(), Loc.t("Respawn in %d s") % 5, "countdown starts")
+	t.check("life" in hud.visible_elements() and not hud.rects().life.intersects(hud.rects().dial), "countdown clears match clock")
+	m.score[2] = 13
+	m.court.rules._out(m.wizard(2), "left")
+	await Kit.steps(self, 3)
+	t.check(hud.roster._order[0] == 6 and hud.roster._order.back() == 2, "a disconnected leader is out of contention")
+	m.clock = 14.2
+	t.eq(hud.roster.life_notice(), Loc.t("Respawn in %d s") % 1, "round up last second")
+	m.clock = 15.0
+	m.respawn(7, m.court.spawns[7].position, 0.0)
+	await Kit.steps(self, 3)
+	t.check(hud.roster.watching == -1 and m.cams[7].current, "restore the local camera")
+	t.check(hud.caster == m.casters[7] and hud.pool == m.casters[7].pool, "keep local resources")
+	t.check(m.wizard(7).f.hit_taken.is_connected(hud._on_hit), "damage indicators follow the new body")
+	t.eq(hud.roster.life_notice(), Loc.t("Protected for %d s") % Tuning.i("open.protection_s"), "shield countdown")
+	m.protected_until[7] = 0.0
+	t.eq(hud.roster.life_notice(), "", "shield disappears as soon as it ends")
+	m.clock = m.round_s() - 0.5
+	t.eq(hud.dial_numeral(), 1, "clock counts down to time, with no final test")
+	await Kit.close(self, m)
+
+
 func test_spectator_follows_late_frames_and_keeps_local_identity() -> void:
 	var m := _guest(4, 3)
 	var pose := Pose.new()

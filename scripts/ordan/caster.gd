@@ -127,6 +127,38 @@ var _last_trace_result: RecognitionResult
 var _pending: Array = []              ## Echoes shown and waiting to go out: [{ev, due, trace}]
 
 
+## The seat owns the recognizer and the observer connections. Injuries,
+## echoes, resources and charged gestures belong to one life only.
+func reset_life(fresh: Wizard) -> void:
+	if is_instance_valid(wizard) and wizard.f.hit_taken.is_connected(_on_hit):
+		wizard.f.hit_taken.disconnect(_on_hit)
+	wizard = fresh
+	wizard.f.hit_taken.connect(_on_hit)
+	pool.mana = Tuning.f("mana.max")
+	pool.focus = Tuning.f("focus.max")
+	pool.last_cast_time = -INF
+	pool.ward_up = false
+	pool.drawing = false
+	pool.charged = false
+	pool.bleeding = false
+	ctx = CastContext.new()
+	charge = null
+	preview.clear()
+	_beam.clear()
+	_pending.clear()
+	_last_stroke = null
+	_last_trace_result = null
+	last_event = null
+	_was_down = false
+	_catch_t = -1.0
+	_grace_until = -INF
+	velocity_avg = Vector3.ZERO
+	head_hit_until = -1.0
+	lost_hands = false
+	ink_penalty = 0.0
+	leech_penalty = 0.0
+
+
 ## A caster for `ci`'s wizard: listens to its strokes.
 static func attach(ci: CasterInput) -> Caster:
 	var c := Caster.new()

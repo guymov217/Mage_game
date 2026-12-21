@@ -151,6 +151,54 @@ func test_group_starts_have_solid_shelter_and_an_unobstructed_camera() -> void:
 		await Kit.close(self, guest)
 
 
+func test_open_library_has_eight_seats_and_clear_alternate_returns() -> void:
+	for count in range(4, 8):
+		var hall := GreatLibrary.new()
+		hall.open_arena = true
+		hall.seats = count
+		hall.place_spawns()
+		t.eq(hall.spawns.size(), count, "one library seat per player")
+		hall.free()
+	var opts := GROUP.duplicate()
+	opts.players = 8
+	opts.open_arena = true
+	var m := Kit.start(self, opts)
+	await Kit.steps(self, 50)
+	var room := m.court as Room
+	if not t.check(room != null and m.opts.players == 8, "eight friends in the library"):
+		await Kit.close(self, m)
+		return
+	for i in 8:
+		var at: Vector3 = room.spawns[i].position
+		t.check(room.safe_return(at), "standing room at %d" % i)
+		t.check(m.cams[i].arm_k > 0.6, "usable camera %d %.2f" % [i, m.cams[i].arm_k])
+		t.eq(room.rules.voxels_lost(m.wizard(i)), 0, "unhurt at the bow")
+		for j in i:
+			t.check(at.distance_to(room.spawns[j].position) > 3.0, "separate seats")
+	t.check(not room.safe_return(Vector3.ZERO), "keep out of the cistern")
+	t.check(not room.safe_return(room.columns[0].position), "keep out of the shelves")
+	var layout := DuelMatch.Arenas.layout(room)
+	var available: Array[Vector3] = []
+	for point in room.return_points():
+		if room.safe_return(point):
+			available.append(point)
+	t.check(available.size() >= 16, "a full set of alternate exits beyond the initial seats")
+	await Kit.close(self, m)
+	opts.merge({"replica": true, "dedicated": false, "local_slot": 7}, true)
+	var guest := Kit.start(self, opts)
+	await Kit.steps(self, 3)
+	t.eq(DuelMatch.Arenas.layout(guest.court), layout, "same eight seats, dividers and desks on guest")
+	var client_points: Array[Vector3] = []
+	for point in guest.court.return_points():
+		if guest.court.safe_return(point):
+			client_points.append(point)
+	t.eq(client_points, available, "guest geometry agrees with every host return before combat")
+	var ward := guest.court.ward
+	t.check(ward.wizards.size() == 8 and ward.wizards[7] == guest.wizard(7) and AcademyWard.MAX_WIZARDS >= 8,
+		"the last local seat is covered by the arena warning")
+	await Kit.close(self, guest)
+
+
 func test_trios_have_a_central_lane_and_two_protected_flanks() -> void:
 	var m := await _start(6)
 	if m == null:

@@ -2,6 +2,7 @@ extends Node
 ## A blade curtain is permeable. Resolve one cut on entry into the animated plane, even at high speed.
 var fx: SpellFx
 var ev: CastEvent
+var caster: Fighter
 var previous := {}
 var inside := {}
 var ledger := {}
@@ -81,7 +82,6 @@ func _physics_process(_dt: float) -> void:
 		return
 	if fx.wall == null or fx.wall.break_f >= 0 or not is_instance_valid(HitQueue.current):
 		return
-	var caster: Fighter = ev.caster.f if is_instance_valid(ev.caster) else null
 	for f: Fighter in SolidPieces.fighters():
 		if not is_instance_valid(f) or not f.alive or not is_instance_valid(f.torso):
 			continue

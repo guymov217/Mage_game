@@ -9,6 +9,7 @@ func build(headless_: bool) -> void:
 	name = "LibraryDuel"
 	hall = GreatLibrary.new()
 	hall.seats = group_size
+	hall.open_arena = open_arena
 	add_child(hall)
 	hall.build(headless_, false)
 	spawns = hall.spawns
@@ -37,6 +38,20 @@ func build(headless_: bool) -> void:
 func party_spawns(count: int) -> void:
 	assert(count == hall.seats)
 	hall.place_spawns()
+
+
+## The upper galleries and the racks behind the parapet are dressing.
+## Sample only the nave so a damaged outer wall cannot admit a player
+## behind the library, and preserve return options along both side lanes.
+func _return_bounds() -> Rect2:
+	var half := Vector2(0.5 * Tuning.f("lib.size_x_m"), Tuning.f("lib.nave_half_z_m"))
+	return Rect2(-half, 2.0 * half)
+
+
+func safe_return(point: Vector3) -> bool:
+	var margin := Tuning.f("open.return_margin_m")
+	return _return_bounds().grow(-margin).has_point(Vector2(point.x, point.z)) \
+		and point.length() > Tuning.f("lib.cistern_r_m") + margin and super.safe_return(point)
 
 
 func spawn_duelists(room_looks: Array = []) -> void:

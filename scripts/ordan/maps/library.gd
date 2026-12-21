@@ -38,6 +38,7 @@ const OVERVIEW_LOOK := Vector3(1.0, 1.6, -1.5)
 
 var headless := true
 var seats := 2
+var open_arena := false
 var spawns: Array = []           # Marker3D in seat order
 var wizards: Array = []          # Wizard
 var water: Area3D
@@ -442,7 +443,7 @@ func _cover() -> void:
 func _group_cover(cx: float) -> void:
 	var end := Tuning.f("lib.party_spawn_x_m")
 	var cz := Tuning.f("lib.party_case_z_m")
-	var tz := Tuning.f("lib.party_table_z_m")
+	var tz := _desk_z()
 	for z in [-tz, tz]:
 		_table(Vector3(0, 0, z), signf(z) * PI * 0.5)
 	for sx in [-1.0, 1.0]:
@@ -455,11 +456,19 @@ func _group_cover(cx: float) -> void:
 		else:
 			for z in [-cz, cz]:
 				_case(Vector3(sx * cx, 0, z), sx * PI * 0.5)
-			if seats == 6:
+			if _split_dividers():
 				for side in [-1.0, 1.0]:
 					_case(_trio_divider(sx, side), 0.0 if side > 0.0 else PI)
 			else:
 				_case(Vector3(sx * end, 0, 0), 0.0 if sx < 0.0 else PI)
+
+
+func _split_dividers() -> bool:
+	return seats >= 7 if open_arena else seats == 6
+
+
+func _desk_z() -> float:
+	return Tuning.f("lib.open_desk_z_m" if open_arena and seats > 4 else "lib.party_table_z_m")
 
 
 func _trio_divider(sx: float, side: float) -> Vector3:
@@ -534,7 +543,7 @@ func _equipment(spec: Array, at: Vector3, yaw: float) -> Breakable:
 ## each divider, leaving the outside running lane and central passages open.
 func _group_equipment() -> void:
 	var end := Tuning.f("lib.party_spawn_x_m")
-	var tz := Tuning.f("lib.party_table_z_m")
+	var tz := _desk_z()
 	var desk_half := ((tables[0] as Breakable).whole_shape.shape as BoxShape3D).size.z * 0.5
 	for spec: Array in AISLE:
 		for sign_x in [-1.0, 1.0]:
@@ -549,7 +558,7 @@ func _group_equipment() -> void:
 					var side: float = sign_x if spec[0] == "lib_scroll_rack" else -sign_x
 					var single: bool = seats == 3 and sign_x < 0
 					face = -side if single else side
-					if seats == 6:
+					if _split_dividers():
 						point = _trio_divider(sign_x, side) + Vector3.BACK * face * 0.7
 					else:
 						point = Vector3(sign_x * end + side * 0.65, 0, (side * tz if single else 0.0) + face * 0.7)
@@ -564,6 +573,13 @@ func _start_points() -> Array:
 		return [Vector3(-half, 0, 0), Vector3(half, 0, 0)]
 	var x := Tuning.f("lib.party_spawn_x_m")
 	var z := Tuning.f("lib.party_spawn_z_m")
+	if open_arena:
+		# The two reading desks guard the new side lanes. Stand between
+		# the arcade piers so the chase camera clears the stonework.
+		var side := Vector3(CASE_SIZE.x * 0.5, 0, Tuning.f("lib.open_spawn_z_m"))
+		var pads := [Vector3(-x, 0, -z), Vector3(x, 0, z), Vector3(x, 0, -z), Vector3(-x, 0, z),
+			side, -side, Vector3(-x, 0, 0), Vector3(x, 0, 0)]
+		return pads.slice(0, seats)
 	if seats == 3:
 		return [Vector3(-x, 0, 0), Vector3(x, 0, z), Vector3(x, 0, -z)]
 	if seats == 6:
@@ -577,7 +593,7 @@ func place_spawns() -> void:
 		return
 	for point: Vector3 in _start_points():
 		var marker := Marker3D.new()
-		marker.name = "Spawn" + "ABCDEF"[spawns.size()]
+		marker.name = "Spawn" + "ABCDEFGH"[spawns.size()]
 		marker.position = point
 		marker.rotation.y = atan2(-point.x, -point.z)
 		add_child(marker)

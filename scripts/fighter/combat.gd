@@ -1099,6 +1099,8 @@ func _blow(g: Dictionary) -> Dictionary:
 		if on.x != INF and on.x > 0.5 * vic.vf * vic.part_scale:
 			p += dir * on.x
 	var prior := 0.0
+	if attacker is Fighter and vic_char is Fighter and vic_char.has_meta(&"open_match") and J > 0.0:
+		vic_char.get_meta(&"open_match").credit(vic_char.slot, attacker.slot)
 	if attacker is Fighter and vic_char is Fighter and attacker.has_meta(&"duel_side"):
 		hurt_share *= SpellHits.damage_scale(attacker.slot, vic_char)
 	var dealt_key := "dealt:%d:%d" % [att.get_instance_id(), vic.get_instance_id()]

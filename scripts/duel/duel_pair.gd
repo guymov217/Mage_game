@@ -545,7 +545,19 @@ func _apply_pose(d: Dictionary) -> void:
 					m.decided = true
 					m.score = d.score
 					m._end_match()
-	pose.apply(m, d)
+	var previous_life := int(m.life[local_seat]) if m.opts.open_arena else 0
+	var was_out: bool = m.opts.open_arena and m.is_out(local_seat)
+	if not pose.apply(m, d):
+		return
+	if m.opts.open_arena:
+		# Drop the former life's pressed buttons, buffered stroke and axis.
+		# The server creates an independent input sequence at the same boundary.
+		if previous_life != m.life[local_seat]:
+			commands.clear_input(m.inputs[local_seat])
+			commands = Commands.new()
+			commands.resume_movement(m.inputs[local_seat])
+		elif not was_out and m.is_out(local_seat):
+			commands.clear_input(m.inputs[local_seat])
 	_seq = d.seq
 	var mine: Dictionary = d.fighters[local_seat]
 	commands.wand = Stroke.Hand.LEFT if mine.get("wand") == "L" else Stroke.Hand.RIGHT

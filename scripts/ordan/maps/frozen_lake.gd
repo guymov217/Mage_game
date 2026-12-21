@@ -18,10 +18,12 @@ func build(headless_: bool) -> void:
 	_stage_duel(headless_)
 	name = "FrozenLake"
 	var size := Vector2(Tuning.f("lake.width_m"), Tuning.f("lake.depth_m"))
-	if group_size > 2:
+	if open_arena:
+		size = Vector2.ONE * Tuning.f("lake.open_side_m")
+	elif group_size > 2:
 		size = Vector2.ONE * Tuning.f("lake.group_side_%d_m" % group_size)
 	bounds = Rect2(-0.5 * size, size)
-	pitch = Tuning.f("lake.pitch_m")
+	pitch = Tuning.f("lake.open_pitch_m" if open_arena else "lake.pitch_m")
 	var bed := Tuning.f("lake.bed_y_m")
 	_thickness = -bed
 	floor_body = FloorLayer.build(self, bounds.grow(1.0), bed, false)
@@ -70,13 +72,29 @@ func _water_source() -> void:
 ## on the other. The inner beacons block adjacent crossfire. Leave the
 ## outer bank walkable, including behind each of the six trio spawns.
 func _lake_radius() -> float:
-	return Tuning.f("lake.spawn_%d_m" % group_size)
+	return Tuning.f("lake.open_spawn_m" if open_arena else "lake.spawn_%d_m" % group_size)
 
 
 func party_spawns(count: int) -> void:
 	super.party_spawns(count)
 	for marker: Marker3D in spawns:
 		marker.position = marker.position.normalized() * _lake_radius()
+
+
+## Reject a thawed cell under either foot, including along cell seams.
+## Check the authoritative cell state even before the physics broadphase
+## catches up with a fire bolt from this very step.
+func safe_return(point: Vector3) -> bool:
+	if not super.safe_return(point):
+		return false
+	var pad := Vector3(1, 0, 1) * Tuning.f("open.return_margin_m")
+	var lo: Vector2i = ice.cell_at(point - pad)
+	var hi: Vector2i = ice.cell_at(point + pad)
+	for z in range(lo.y, hi.y + 1):
+		for x in range(lo.x, hi.x + 1):
+			if not ice.frozen(Vector2i(x, z)):
+				return false
+	return true
 
 
 func _group_cover() -> void:
@@ -108,6 +126,10 @@ func _group_cover() -> void:
 		# A radial wing behind the beacon hides a moving player on either side.
 		var wing := bisector + (1.6 if group_size == 3 else -1.6)
 		add_wood_screen(radial * wing, -mid)
+		if open_arena:
+			# Relay cover halfway to the centre. The open spokes remain
+			# clear and either side of a screen leads to another lane.
+			add_wood_screen(radial * (r * 0.5), atan2(radial.x, radial.z))
 	for model in ["ac_column", "ac_low_wall"]:
 		Breakable.warm(model, true)
 
@@ -219,6 +241,10 @@ func _plates() -> Array:
 			add_child(plate)
 			plates[cell] = plate
 			_slots[cell] = z * count.x + x
+			if open_arena and _shore_footing(cell, count):
+				locked.append(cell)
+				_visual(cell, true)
+				continue
 			# Shore rock directly below the heavy footings and provisions.
 			for b: Breakable in columns + low_walls + screens + cargo:
 				var delta := b.transform.affine_inverse() * frame.origin
@@ -236,6 +262,16 @@ func _plates() -> Array:
 					break
 			_visual(cell, true)
 	return locked
+
+
+## An ice patch at each corner and halfway down each bank leaves eight
+## dry, widely separated pads even after every exposed floe has melted.
+func _shore_footing(cell: Vector2i, count: Vector2i) -> bool:
+	var edge_x := cell.x < 2 or cell.x >= count.x - 2
+	var edge_z := cell.y < 2 or cell.y >= count.y - 2
+	var middle := Vector2i(Vector2(count) * 0.5)
+	return (edge_x and edge_z) or (edge_x and cell.y in [middle.y, middle.y + 1]) \
+		or (edge_z and cell.x in [middle.x, middle.x + 1])
 
 
 func _changed(cell: Vector2i, frozen: bool) -> void:

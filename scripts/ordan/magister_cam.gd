@@ -9,10 +9,9 @@ extends Camera3D
 ## camera does not turn.
 ## Numbers: data/tuning.json camera.* and aim.crosshair_px (impl).
 
-## Visual layers 15 through 20 reserve one private aim preview per wizard.
-## The overview can see all six. Each player's camera only sees their own.
-const CASTER_LAYER_FIRST := 14
-const CASTER_COUNT := 6
+## Visual layers 13 through 20 reserve one private aim preview per wizard.
+const CASTER_LAYER_FIRST := 12
+const CASTER_COUNT := 8
 const ALL_LAYERS := 0xFFFFF
 
 var wizard: Wizard
@@ -59,6 +58,16 @@ func _ready() -> void:
 	add_child(_ui)
 	overlay = RuneCrosshair.new()
 	_ui.add_child(overlay)
+
+
+func reset_life(fresh: Wizard) -> void:
+	wizard = fresh
+	frozen = false
+	arm_k = 1.0
+	_pivot_y = NAN
+	yaw = fresh.face_yaw
+	pitch = deg_to_rad(Tuning.f("camera.pitch_default_deg"))
+	place(0.0)
 
 
 ## The mouse moved `rel` pixels (not while a stroke is drawn): right turns right, up looks up.

@@ -900,5 +900,31 @@
  ],
  "Shared spell": [
   "scripts/duel/team_cast.gd"
+ ],
+ "Deathmatch": [
+  "scripts/duel/league/queue_view.gd",
+  "scripts/ordan/ordan_hud.gd"
+ ],
+ "First to %d points": [
+  "scripts/duel/league/queue_view.gd",
+  "scripts/duel/party_roster.gd"
+ ],
+ "Respawn in %d s": [
+  "scripts/duel/league/queue_view.gd",
+  "scripts/duel/party_roster.gd"
+ ],
+ "Protected for %d s": [
+  "scripts/duel/league/queue_view.gd",
+  "scripts/duel/party_roster.gd"
+ ],
+ "Drawing ends protection.": [
+  "scripts/duel/league/queue_view.gd",
+  "scripts/duel/party_roster.gd"
+ ],
+ "Knockout +%d": [
+  "scripts/duel/league/queue_view.gd"
+ ],
+ "Both hands severed +%d": [
+  "scripts/duel/league/queue_view.gd"
  ]
 }

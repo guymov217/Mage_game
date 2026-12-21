@@ -278,5 +278,12 @@
  "Time. %s lost fewer voxels.": "Koniec czasu. %s stracili mniej wokseli.",
  "Friendly fire deals %d%% damage.": "Trafienie sojusznika zadaje %d%% obrażeń.",
  "Cast one glyph each at the same spot within %s s. The second spell combines both.": "W ciągu %s s rzućcie po jednym glifie w to samo miejsce. Drugie zaklęcie połączy oba.",
- "Shared spell": "Wspólne zaklęcie"
+ "Shared spell": "Wspólne zaklęcie",
+ "Deathmatch": "Każdy na każdego",
+ "First to %d points": "Wygrywa pierwszy z %d pkt",
+ "Respawn in %d s": "Powrót za %d s",
+ "Protected for %d s": "Ochrona przez %d s",
+ "Drawing ends protection.": "Pierwsza kreska kończy ochronę.",
+ "Knockout +%d": "Nokaut +%d",
+ "Both hands severed +%d": "Odcięcie obu dłoni +%d"
 }

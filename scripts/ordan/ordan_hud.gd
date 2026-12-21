@@ -112,6 +112,8 @@ func bind_duel(m: DuelMatch, slot_ := 0) -> void:
 	m.phase_changed.connect(_on_phase)
 	m.round_ended.connect(_on_round_ended)
 	m.match_ended.connect(_on_match_ended)
+	if m.opts.get("open_arena", false):
+		m.respawned.connect(_on_respawned)
 	caption = _label("Caption", Tuning.f("hud.caption_px"))
 	word = _label("Word", Tuning.f("hud.word_px"))
 	foe_label = _label("FoeName", Tuning.f("hud.caption_px"))
@@ -121,6 +123,28 @@ func bind_duel(m: DuelMatch, slot_ := 0) -> void:
 	for l: Label in [caption, word, foe_label, prompt]:
 		l.visible = false
 	_on_phase(m.phase, m.round_i)
+
+
+## A fresh body shares the seat's wand, pool, camera and spell history.
+## Reconnect the hit cue once, without adding duplicate HUDs or listeners.
+func _on_respawned(seat: int) -> void:
+	if seat != slot:
+		return
+	var body := duel.wizard(slot).f
+	if is_instance_valid(body) and not body.hit_taken.is_connected(_on_hit):
+		body.hit_taken.connect(_on_hit)
+	pool = caster.pool
+	for key: String in ["mana", "focus"]:
+		shown[key] = _value(key)
+		ghost[key] = shown[key]
+		ghost_t[key] = 0.0
+	_prev.clear()
+	_pending_caption.clear()
+	caption_until = t
+	crescent_t = -1e9
+	for key: String in alpha:
+		alpha[key] = 0.0
+		last_change[key] = -1e9
 
 
 func _label(n: String, px: float) -> Label:
@@ -250,7 +274,9 @@ func _on_phase(p: String, round_i: int) -> void:
 			_start_t = t
 			_end_t = -1e9
 			var title := Loc.t("Round %d") % round_i
-			if duel.opts.get("teams", false):
+			if duel.opts.get("open_arena", false):
+				title = Loc.t("Deathmatch") + "    /    " + Loc.t("You") + "  " + Teams.LETTERS[slot]
+			elif duel.opts.get("teams", false):
 				title += "    /    " + Teams.title(duel.score.size()) + "    /    " + Loc.t("You") + "  " + Teams.LETTERS[slot]
 			elif roster != null:
 				title += "    /    " + Loc.t("Last wizard standing")
@@ -275,7 +301,9 @@ func _on_round_ended(info: Dictionary) -> void:
 	if roster != null:
 		var winner := int(info.get("winner_slot", -1))
 		var verdict := Loc.t("Round drawn")
-		if duel.opts.get("teams", false) and info.get("cause") == "time" and winner >= 0:
+		if duel.opts.get("open_arena", false):
+			verdict = _group_winner(winner) if winner >= 0 else Loc.t("Draw")
+		elif duel.opts.get("teams", false) and info.get("cause") == "time" and winner >= 0:
 			verdict = Loc.t("Time. %s lost fewer voxels.") % Teams.lineup(winner, duel.score.size())
 		elif winner >= 0:
 			verdict = (Loc.t("Round %d") % duel.round_i) + "    /    " + _group_winner(winner)
@@ -484,7 +512,7 @@ func _place_labels() -> void:
 # ------------------------------------------------------------------------------------------------ v2: what is seen
 
 ## The elements on the screen now (the calm budget, A2 rule 1): "crosshair" (package A's, always), "dial", "quill",
-## "ward", "dash", "crescent", "caption", "word", "foe", "prompt".
+## "ward", "dash", "crescent", "caption", "word", "foe", "prompt", "roster", "life".
 func visible_elements() -> Array:
 	var out := ["crosshair"]
 	if not v2:
@@ -492,6 +520,8 @@ func visible_elements() -> Array:
 	out.append("dial")
 	if roster != null and roster.visible:
 		out.append("roster")
+		if not roster.life_notice().is_empty():
+			out.append("life")
 	var ek := _end_k()
 	for e: String in ["quill", "ward", "dash"]:
 		if float(alpha[e]) * ek > 0.01:
@@ -522,6 +552,10 @@ func rects() -> Dictionary:
 	var cr := Tuning.f("hud.crescent_px") * k
 	if roster != null:
 		out["roster"] = roster.get_rect()
+		if duel.opts.get("open_arena", false):
+			out["dial"] = Rect2(dc - Vector2(51, 19) * k, Vector2(102, 38) * k)
+			if not roster.life_notice().is_empty():
+				out["life"] = roster.life_rect()
 	out["crescent"] = Rect2(_crescent_at() - Vector2(cr, cr) * 0.5, Vector2(cr, cr))
 	for pair: Array in [["caption", caption], ["word", word], ["foe", foe_label], ["prompt", prompt]]:
 		if pair[1] != null:
@@ -583,7 +617,7 @@ func dial_numeral() -> int:
 		return -1
 	var b := Tuning.f("hud.dial_bright_s")
 	var to_ft := duel.final_test_at_s() - duel.clock
-	if duel.phase == "fight" and to_ft > 0.0 and to_ft <= b:
+	if not duel.opts.get("open_arena", false) and duel.phase == "fight" and to_ft > 0.0 and to_ft <= b:
 		return int(ceil(to_ft))
 	var to_end := duel.round_s() - duel.clock
 	if to_end > 0.0 and to_end <= b:
@@ -777,6 +811,17 @@ func _draw_dash(k: float, a: float) -> void:
 
 func _draw_dial(k: float) -> void:
 	var c := _dial_centre()
+	if duel.opts.get("open_arena", false):
+		# One continuous clock. There is no final-test notch or round pip.
+		var font := OrdanFonts.name_font("en")
+		var seconds := duel.time_left()
+		var line := Teams.time_text(seconds)
+		var px := maxi(12, roundi(k * 26))
+		var at := (c + Vector2(-54, 9) * k).round()
+		var color := Teams.FOE if seconds <= Tuning.f("hud.dial_bright_s") else ink()
+		bars.draw_rect(Rect2(c - Vector2(51, 19) * k, Vector2(102, 38) * k), Teams.BASE)
+		bars.draw_string(font, at, line, HORIZONTAL_ALIGNMENT_CENTER, 108 * k, px, color)
+		return
 	var sc := _dial_scale()
 	var r := Tuning.f("hud.dial_r_px") * k * sc
 	var a := dial_alpha()

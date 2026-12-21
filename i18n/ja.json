@@ -278,5 +278,12 @@
  "Time. %s lost fewer voxels.": "時間切れ。失ったボクセルが少ないのは %s です。",
  "Friendly fire deals %d%% damage.": "味方に与えるダメージは%d%%です。",
  "Cast one glyph each at the same spot within %s s. The second spell combines both.": "%s秒以内に、味方と同じ場所を狙って単一流派の呪文を1つずつ放とう。2つ目の呪文で両者が融合する。",
- "Shared spell": "連携呪文"
+ "Shared spell": "連携呪文",
+ "Deathmatch": "デスマッチ",
+ "First to %d points": "先に %d 点取れば勝利",
+ "Respawn in %d s": "復活まであと %d 秒",
+ "Protected for %d s": "無敵時間 残り %d 秒",
+ "Drawing ends protection.": "描き始めると無敵が解除されます。",
+ "Knockout +%d": "撃破 +%d",
+ "Both hands severed +%d": "両手を切断 +%d"
 }

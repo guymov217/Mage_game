@@ -1026,7 +1026,13 @@ func _on_peer_disconnected(id: int) -> void:
 			seats.keep(String(gone.token), String(gone.get("name", "Guest")), int(gone.get("seq", 0)), Time.get_ticks_msec())
 		_presence_size()
 		peer_left.emit(id)
-		send_roster()
+		if transport == "enet" and is_host():
+			# A single ENet poll can close several peers' channels before
+			# reporting their departures one by one. Publish one roster from
+			# _meter after polling has removed all of them from broadcasts.
+			_roster_t = ROSTER_EVERY
+		else:
+			send_roster()
 	_chat_last.erase(id)
 	inputs.erase(id)
 

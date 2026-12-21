@@ -9,7 +9,7 @@ shader_type spatial;
 //     pattern as it passes, a brief bright core, a fading wake);
 //   - depth: two or three layers behind the face, offset by the view (parallax: layer_uv = uv + view_t * depth), the
 //     deeper ones dimmer, cooler and softer; a veil seen edge-on reads thicker (fresnel);
-//   - cheap: the mask (4 wizards, 8 ripples) is computed first and a pixel with nothing to show is discarded before any
+//   - cheap: the mask (8 wizards, 8 ripples) is computed first and a pixel with nothing to show is discarded before any
 //     pattern work; no loops over many steps (the leaded veil's pane search is 2 x 9 cells).
 // style 0 WOVEN LIGHT: a loose tapestry of slubbed warp and weft threads, over-under at the crossings, carved rune knots
 //   on some crossings, three woven layers at different depths drifting slowly apart; a hit plucks the threads.
@@ -27,7 +27,7 @@ uniform vec3 flare_color : source_color = vec3(1.0, 0.97, 0.88);   // the impact
 uniform vec3 plane_n = vec3(0.0, 0.0, 1.0);     // the plane's normal (world)
 uniform vec3 axis_u = vec3(1.0, 0.0, 0.0);      // the pattern's axes on the plane (world); v is "up" on the walls
 uniform vec3 axis_v = vec3(0.0, 1.0, 0.0);
-uniform vec4 wizards[4];                        // xyz, w = 1 when there
+uniform vec4 wizards[8];                        // xyz, w = 1 when there
 uniform vec4 ripples[8];                        // xyz the contact, w its age (s); < 0 none
 uniform float ripple_power[8];
 uniform float show_m = 3.0;
@@ -386,7 +386,7 @@ void fragment() {
 	float px = max(duv.x, duv.y);
 	// The mask first: the shimmer under each wizard near the plane, then the ripples.
 	float near = 0.0;
-	for (int i = 0; i < 4; i++) {
+	for (int i = 0; i < 8; i++) {
 		if (wizards[i].w < 0.5) { continue; }
 		vec3 d = wizards[i].xyz - wp;
 		float dp = abs(dot(d, plane_n));

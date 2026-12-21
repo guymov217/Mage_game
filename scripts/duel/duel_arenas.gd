@@ -7,10 +7,13 @@ const CASUAL := ["courtyard", "library", "lake"]
 const RANKED := ["courtyard", "library"]
 
 
-## Six seats are reserved for trios. Never turn malformed requests into
-## a free-for-all or let a missing team flag open a larger room.
-static func valid_room(players: Variant, teams: Variant) -> bool:
-	return players is int and teams is bool and (players in [4, 6] if teams else players in [2, 3, 4])
+## Size alone is ambiguous. Four seats can play three different rulesets.
+static func valid_room(players: Variant, teams: Variant, open_arena: Variant = false) -> bool:
+	if not players is int or not teams is bool or not open_arena is bool:
+		return false
+	if open_arena:
+		return not teams and players >= 4 and players <= 8
+	return players in [4, 6] if teams else players in [2, 3, 4]
 
 
 static func valid(id: Variant, ranked := false) -> bool:

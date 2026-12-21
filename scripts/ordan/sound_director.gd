@@ -279,9 +279,13 @@ func _scan() -> void:
 	var ws: Variant = court.get("wizards")
 	if ws is Array:
 		for w in ws:
-			if w is Wizard and is_instance_valid(w) and not _wiz.has(w):
+			if is_instance_valid(w) and w is Wizard and w.is_inside_tree() and not _wiz.has(w):
 				_add_wizard(w)
 	for ch in court.get_children():
+		# In a duel the caster is a child of the input. Its cast signal
+		# marks the actual launch, which may follow the release by seconds.
+		if ch is CasterInput and is_instance_valid(ch.caster) and ch.caster.draw_then_aim:
+			_watch_caster(ch.caster)
 		var id := ch.get_instance_id()
 		if _known.has(id):
 			continue
@@ -292,13 +296,20 @@ func _scan() -> void:
 			ci.stroke_released.connect(_on_released.bind(ci))
 			ci.stroke_cancelled.connect(_on_cancelled.bind(ci))
 		elif ch.has_signal("cast") and ch.get("wizard") is Wizard:
-			_known[id] = true
-			ch.connect("cast", _on_cast.bind(ch.get("wizard")))
+			_watch_caster(ch)
 	for b in Breakable.all:
 		if b is Breakable and is_instance_valid(b) and not _known.has(b.get_instance_id()):
 			_known[b.get_instance_id()] = true
 			(b as Breakable).hit.connect(_on_prop_hit)
 			(b as Breakable).broke.connect(_on_prop_broke)
+
+
+func _watch_caster(source: Node) -> void:
+	var id := source.get_instance_id()
+	if not _known.has(id):
+		_known[id] = true
+		# The same caster can launch spells from several successive bodies.
+		source.connect("cast", _on_cast.bind(source))
 
 
 func _add_wizard(w: Wizard) -> void:
@@ -321,9 +332,29 @@ func _add_wizard(w: Wizard) -> void:
 		"mouths": mouths, "mi": 0, "mumble": false, "phrase": false, "next_phrase": 0.0, "breath_pending": -1.0,
 		"hum": hum, "hum_env": 0.0, "hum_rate": 0.0, "spark_t": 0.0,
 		"swing": {}, "walking": false, "yaw": w.face_yaw, "turning": 0, "turn_t": -1.0, "turn_deg": 0.0, "t0": clock, "last_pain": -99.0, "dead": false}
+	w.tree_exiting.connect(_remove_wizard.bind(w), CONNECT_ONE_SHOT)
 	if w.f != null:
 		w.f.hit_taken.connect(_on_hit_taken.bind(w))
 		w.f.died.connect(_on_died.bind(w))
+
+
+func _remove_wizard(w: Wizard) -> void:
+	var st: Dictionary = _wiz[w]
+	_wiz.erase(w)
+	if is_instance_valid(w.f):
+		w.f.hit_taken.disconnect(_on_hit_taken.bind(w))
+		w.f.died.disconnect(_on_died.bind(w))
+	# Mouth and hum players belong to this body. Pooled one-shots can
+	# finish in place, but must stop following the old wand and torso.
+	for group: Array in [st.mouths, st.hum]:
+		for p: AudioStreamPlayer3D in group:
+			_info.erase(p)
+			p.stop()
+			p.queue_free()
+	for inf: Dictionary in _info.values():
+		var follow: Callable = inf.follow
+		if not follow.is_null() and follow.get_bound_arguments().has(w):
+			inf.follow = Callable()
 
 
 func _beds() -> void:
@@ -412,7 +443,7 @@ func _on_released(_s: Stroke, _lock: Vector3, ci: CasterInput) -> void:
 	_end_draw(st, false)
 	var w: Wizard = st.w
 	# The cast: a Caster (once wired) names the school (_on_cast); until then the neutral placeholder.
-	if not _has_caster(w):
+	if not _has_caster(ci):
 		play("cast.release", _tip.bind(w), st.who)
 
 
@@ -438,17 +469,22 @@ func _end_draw(st: Dictionary, cancel: bool) -> void:
 	st.hum_rate = -1.0 / maxf(Tuning.f("sound.hum_cancel_fade_s") if cancel else Tuning.f("sound.hum_release_fade_s"), 0.001)
 
 
-func _has_caster(w: Wizard) -> bool:
+func _has_caster(ci: CasterInput) -> bool:
+	if is_instance_valid(ci.caster) and _known.has(ci.caster.get_instance_id()):
+		return true
 	for ch in court.get_children():
-		if ch.has_signal("cast") and ch.get("wizard") == w:
+		if ch.has_signal("cast") and ch.get("wizard") == ci.wizard:
 			return true
 	return false
 
 
 ## A Caster's cast (duck-typed: build step 3's CastEvent with its SpellSpec).
-func _on_cast(ev: Object, w: Wizard) -> void:
-	if not _wiz.has(w):
+func _on_cast(ev: Object, source: Node) -> void:
+	var w := source.get("wizard") as Wizard
+	if not is_instance_valid(w) or not w.is_inside_tree():
 		return
+	if not _wiz.has(w):
+		_add_wizard(w) # A first cast can arrive before the next scan.
 	var st: Dictionary = _wiz[w]
 	var spec: Variant = ev.get("spec") if ev != null else null
 	if spec is SpellSpec:

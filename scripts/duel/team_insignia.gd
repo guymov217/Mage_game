@@ -1,10 +1,28 @@
 extends RefCounted
 ## Private teams sit together. Show the same sign in the hall, the score
 ## and the world, so identifying a target never depends on hue alone.
-const LETTERS := "ABCDEF"
+const LETTERS := "ABCDEFGH"
 const ALLY := Color("94ecd9")
 const FOE := Color("ffb19b")
 const BASE := Color("0a1424", 0.92)
+
+
+## Deathmatch uses one score per wizard. Stable seat order breaks display
+## ties only; the referee decides the outcome.
+static func score_order(scores: Array, departed := 0) -> Array:
+	var order := range(scores.size())
+	order.sort_custom(func(a: int, b: int) -> bool:
+		var left_a := (departed & (1 << a)) != 0
+		var left_b := (departed & (1 << b)) != 0
+		if left_a != left_b:
+			return left_b
+		return a < b if scores[a] == scores[b] else scores[a] > scores[b])
+	return order
+
+
+static func time_text(seconds: float) -> String:
+	var left := maxi(0, ceili(seconds))
+	return "%d:%02d" % [floori(left / 60.0), left % 60]
 
 
 static func title(players: int) -> String:

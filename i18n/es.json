@@ -278,5 +278,12 @@
  "Time. %s lost fewer voxels.": "Se acabó el tiempo. %s perdieron menos vóxeles.",
  "Friendly fire deals %d%% damage.": "El fuego amigo inflige un %d%% del daño.",
  "Cast one glyph each at the same spot within %s s. The second spell combines both.": "Lanzad un glifo cada uno al mismo punto en %s s. El segundo hechizo combina ambos.",
- "Shared spell": "Hechizo conjunto"
+ "Shared spell": "Hechizo conjunto",
+ "Deathmatch": "Todos contra todos",
+ "First to %d points": "Gana el primero en llegar a %d puntos",
+ "Respawn in %d s": "Reapareces en %d s",
+ "Protected for %d s": "Protección durante %d s",
+ "Drawing ends protection.": "El primer trazo anula la protección.",
+ "Knockout +%d": "Derribo +%d",
+ "Both hands severed +%d": "Cortar ambas manos +%d"
 }
