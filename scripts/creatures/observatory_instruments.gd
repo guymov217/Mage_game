@@ -66,9 +66,10 @@ func build(frost: bool, targets: Array[Vector3]) -> void:
 
 func _part(cells: Array, p: Vector3) -> VoxelShape:
 	var shape := VoxelShape.new()
-	add_child(shape)
-	shape.position = p
+	# Initialise the static cells before the renderer starts interpolating them.
 	shape.set_cubes(cells)
+	shape.position = p
+	add_child(shape)
 	return shape
 
 
