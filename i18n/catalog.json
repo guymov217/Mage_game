@@ -1853,5 +1853,82 @@
  ],
  "F11   The Moth Hall": [
   "scripts/ordan/hub/academy_journal.gd"
+ ],
+ "The clockwork heart": [
+  "scripts/creatures/trial_view.gd",
+  "scripts/ordan/hub/travel_screen.gd"
+ ],
+ "The missing hour": [
+  "scripts/creatures/trial_view.gd",
+  "scripts/ordan/hub/travel_screen.gd"
+ ],
+ "Erase both reflections with Arcane Bolts.": [
+  "scripts/ordan/hub/travel_screen.gd",
+  "scripts/creatures/mirror_puzzle.gd"
+ ],
+ "Wake the heart with a Blood Bolt.": [
+  "scripts/creatures/mirror_puzzle.gd"
+ ],
+ "Rewind the pendulum with a Time Bolt.": [
+  "scripts/ordan/hub/travel_screen.gd",
+  "scripts/creatures/mirror_puzzle.gd"
+ ],
+ "Silence the glowing bell with an Arcane Bolt.": [
+  "scripts/creatures/mirror_puzzle.gd"
+ ],
+ "The Mirror Hall": [
+  "scripts/ordan/hub/academy_course.gd",
+  "scripts/ordan/hub/travel_screen.gd"
+ ],
+ "Mirror Hall cleared": [
+  "scripts/creatures/trial_view.gd"
+ ],
+ "Only one heart in the mirrors has a pulse.": [
+  "scripts/creatures/trial_view.gd"
+ ],
+ "The hall remembers every spell. Listen for the echo.": [
+  "scripts/creatures/trial_view.gd",
+  "scripts/ordan/hub/travel_screen.gd"
+ ],
+ "The bells rang before the clock stopped. Undo their song.": [
+  "scripts/creatures/trial_view.gd"
+ ],
+ "The toad swallowed the missing hour. Watch the jar.": [
+  "scripts/creatures/trial_view.gd",
+  "scripts/ordan/hub/travel_screen.gd"
+ ],
+ "The double will copy three spells. Break its rhythm.": [
+  "scripts/creatures/trial_view.gd",
+  "scripts/ordan/hub/travel_screen.gd"
+ ],
+ "At midnight a forgotten voice calls from the lecture hall.": [
+  "scripts/creatures/trial_view.gd"
+ ],
+ "Cast three different Bolts.": [
+  "scripts/creatures/trial_view.gd"
+ ],
+ "Answer the first reflection with a counter.": [
+  "scripts/creatures/trial_view.gd"
+ ],
+ "Move out of the path of your own spells.": [
+  "scripts/creatures/trial_view.gd"
+ ],
+ "F12   The Mirror Hall": [
+  "scripts/ordan/hub/academy_journal.gd"
+ ],
+ "Freeze the echo with an Ice Bolt.": [
+  "scripts/creatures/trial_view.gd"
+ ],
+ "Shatter the frozen echo with an Earth Bolt.": [
+  "scripts/creatures/trial_view.gd"
+ ],
+ "Wait for the first reflection.": [
+  "scripts/creatures/trial_view.gd"
+ ],
+ "Clear the memory with an Arcane Bolt.": [
+  "scripts/creatures/trial_view.gd"
+ ],
+ "Cast one Bolt.": [
+  "scripts/creatures/trial_view.gd"
  ]
 }

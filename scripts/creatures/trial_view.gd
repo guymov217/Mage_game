@@ -66,7 +66,7 @@ func _process(dt: float) -> void:
 		_beat += dt
 		# A bite starts during a stroke. Do not suppress its release cue
 		# just because the pen is still held or its orb is charged.
-		if _mother() or (not d.drawing() and not d.yard.caster.charged()):
+		if _mother() or _double() or (not d.drawing() and not d.yard.caster.charged()):
 			var plan := _guide()
 			if plan != _lesson:
 				_beat = 0.0
@@ -299,7 +299,7 @@ func _icon(school: String, origin: Vector2) -> void:
 		_ui.draw_polyline(line, _school_colors[school], 3.0, true)
 	_ui.draw_circle(line[0], 3.5, GOLD)
 	_ui.draw_set_transform(Vector2.ZERO)
-	var name_text := word(school.capitalize())
+	var name_text := Loc.t(school.capitalize()) if d.yard.name == "MirrorHall" else word(school.capitalize())
 	if active:
 		if chain:
 			name_text = ("2   " if second else "1   ")+name_text
@@ -346,6 +346,8 @@ func _paint() -> void:
 		match d.activity:
 			"eyes": title = Loc.t("The dreaming eye")
 			"loom": title = Loc.t("The silk loom")
+			"pulse": title = Loc.t("The clockwork heart")
+			"chimes": title = Loc.t("The missing hour")
 			"bones": title = Loc.t("The bone bird")
 			"sluice": title = Loc.t("The ink sluice")
 			"lift": title = Loc.t("The floating type")
@@ -395,6 +397,8 @@ func _paint() -> void:
 			var result := word("Clear" if d.victory else "Defeat")
 			if d.victory and d.get_meta("story_beat",-1)==24:
 				result = Loc.t("Moth Hall cleared")
+			elif d.victory and d.get_meta("story_beat",-1)==29:
+				result = Loc.t("Mirror Hall cleared")
 			_label(result, Vector2(x,y+53),37,GOLD,PANEL.x)
 			var last: bool = course and step == d.get_meta("course_end", total)
 			_label("Enter   ·   "+word(("Return" if last else "Next") if d.victory else "Retry"),Vector2(x,y+98),21,WHITE,PANEL.x)
@@ -411,7 +415,7 @@ func _paint() -> void:
 				_label(how,Vector2(28,size.y-58),19,MINT,size.x-56)
 			if d.mystery and d.mystery.completed >= 0:
 				note = word("Clear")
-			elif not _lesson.is_empty() and (_mother() or d.status_until <= d.clock):
+			elif not _lesson.is_empty() and (_mother() or _double() or d.status_until <= d.clock):
 				note = _lesson.goal
 		if is_instance_valid(d.held):
 			note = word("Q  Squeeze     ·     E  Throw")
@@ -422,6 +426,8 @@ func _paint() -> void:
 			match d.activity:
 				"eyes": hints = ["psychic","shadow"]
 				"loom": hints = ["fire"]
+				"pulse": hints = ["arcane","blood"]
+				"chimes": hints = ["time","arcane"]
 				"bones": hints = ["necromancy","life"]
 				"sluice": hints = ["earth","life"]
 				"lift": hints = ["levitation","telekinesis"]
@@ -430,6 +436,12 @@ func _paint() -> void:
 				"prism": hints = ["lightning","fire","water"]
 				"scribe": hints = ["fire","earth"]
 				"canal": hints = ["water","air","earth"]
+		elif _double():
+			hints = ["fire","earth","ice"]
+			if _lesson.has("school") and _lesson.school not in hints:
+				hints[2] = _lesson.school
+		elif row.id == "wandering_echo" and course:
+			hints = ["ice","earth","sound"]
 		elif _mother():
 			hints = ["earth","water","air"]
 		elif _whale():
@@ -667,8 +679,101 @@ const STORY := [
 	"A sealed letter sleeps behind the eye. Follow the moth to read it.",
 	"The ink is alive. Finish each glyph before the moth feeds.",
 	"The silk archive has gone dark. Carry a flame between the braziers.",
-	"The Mother stole the last lamp. Put it out to break her hold."
+	"The Mother stole the last lamp. Put it out to break her hold.",
+	"Only one heart in the mirrors has a pulse.",
+	"The hall remembers every spell. Listen for the echo.",
+	"The bells rang before the clock stopped. Undo their song.",
+	"The toad swallowed the missing hour. Watch the jar.",
+	"The double will copy three spells. Break its rhythm."
 ]
+
+
+func _double() -> Creature:
+	for actor: Creature in d.active:
+		if actor.memory.has("double"):
+			return actor
+	return null
+
+
+# Offer a fresh counter to the first release. The counter itself starts
+# the next phrase, so never suggest it among the two intervening casts.
+func _double_guide(a: Creature) -> Dictionary:
+	var m := a.memory
+	if d.Boss.Prism.in_window(a):
+		if m.answer == "" or m.answer in m.known or (a.age < m.pane_until and m.pane == m.answer):
+			if "arcane" not in m.known and (a.age >= m.pane_until or m.pane != "arcane"):
+				return {"goal":Loc.t("Clear the memory with an Arcane Bolt."),"school":"arcane","bolt":true}
+			return {"goal":Loc.t("Move out of the path of your own spells."),"release":true}
+		return {"goal":Loc.t("Answer the first reflection with a counter."),"school":m.answer,"bolt":true}
+	var lone: bool = a.age >= m.lone_at
+	if m.fresh.size() >= (1 if lone else 3):
+		return {"goal":Loc.t("Wait for the first reflection."),"release":true}
+	var used := []
+	for row: Dictionary in m.fresh:
+		used.append(row.school)
+	var avoid: String = m.counters.get(used[0],"") if not used.is_empty() else ""
+	var school := "fire"
+	for next: String in ["earth","fire","ice","water","air"]:
+		if not used.is_empty() and next != avoid and next not in used:
+			school = next
+			break
+	if lone:
+		school = "earth"
+		for candidate: String in ["fire","earth","ice","water","air"]:
+			var fresh := true
+			for j in mini(2,m.recent.size()):
+				if m.recent[-1-j].school == m.counters.get(candidate,""):
+					fresh = false
+			if fresh:
+				school = candidate
+				break
+	var goal := Loc.t("Cast three different Bolts.") if not lone else Loc.t("Cast one Bolt.")
+	return {"goal":goal,"school":school,"bolt":true}
+
+
+func _double_meter(a: Creature) -> void:
+	var m := a.memory
+	var window: bool = d.Boss.Prism.in_window(a)
+	var status := "%d / %d" % [m.stage,m.goal]
+	if window:
+		status += "   ·   %.1f s" % maxf(0.0,m.window_until-a.age)
+	_ui.draw_rect(Rect2(28,116,330,42),INK)
+	_label(status,Vector2(34,145),21,GOLD if window else MINT,177)
+	var phrase: Array = m.phrase if window else m.fresh
+	var n := phrase.size() if window else (1 if a.age >= m.lone_at else 3)
+	for j in n:
+		var p := Vector2(235 + j*43,137)
+		var color := Color("435479")
+		if j < phrase.size():
+			color = Wizard.school_color(phrase[j].school).lightened(0.26)
+		_ui.draw_colored_polygon([p+Vector2.UP*12,p+Vector2.RIGHT*9,p+Vector2.DOWN*12,p+Vector2.LEFT*9],color)
+		if window and j == 0:
+			_ui.draw_arc(p,16,0,TAU,26,GOLD,1.9,true)
+	if window:
+		var answer := String(_lesson.get("school",""))
+		if answer != "":
+			var pair := "%s   →   %s" % [Loc.t(String(m.copied).capitalize()),Loc.t(answer.capitalize())]
+			_ui.draw_rect(Rect2(28,160,330,35),INK)
+			_label(pair,Vector2(33,184),19,GOLD,320)
+	else:
+		# Budget for each missing short bolt and the answer. Longer strokes
+		# can cost more. The meter never locks or changes an actual cast.
+		var reserve := _phrase_budget(n, phrase.size())
+		if reserve > 0:
+			var mana := clampf(d.caster.pool.mana,0.0,Tuning.f("mana.max"))
+			var ready := mana >= reserve
+			var tint := MINT if ready else GOLD
+			var caption := Loc.t("Lower your Ward to cast.") if not ready and d.warded() else "%s  %d   ·   ≥ %d" % [Loc.t("Mana"),floori(mana),reserve]
+			_ui.draw_rect(Rect2(28,160,330,35),INK)
+			_label(caption,Vector2(34,184),18,tint,244)
+			_ui.draw_rect(Rect2(287,174,57,5),Color("435479"))
+			_ui.draw_rect(Rect2(287,174,57.0*minf(1.0,mana/float(reserve)),5),tint)
+			if ready:
+				_ui.draw_polyline(PackedVector2Array([Vector2(265,176),Vector2(271,182),Vector2(280,169)]),MINT,2.0,true)
+
+
+static func _phrase_budget(length: int, used: int) -> int:
+	return 17 * (length - used + 1) if used < length else 0
 
 
 func _mother() -> Creature:
@@ -716,6 +821,8 @@ func _guide() -> Dictionary:
 		return d.mystery.lesson()
 	if d.visitors:
 		return {"goal":Loc.t(d.visitors.hud_hint()), "school":"water" if d.visitors.actors[0].hp > 0 else "air","bolt":true}
+	if _double():
+		return _double_guide(_double())
 	if _mother():
 		return _mother_guide(_mother())
 	if _whale():
@@ -746,6 +853,12 @@ func _guide() -> Dictionary:
 			1: return {"goal":Loc.t("Earth Bolt: shatter the glass."),"school":"earth","bolt":true}
 			2: return {"goal":word("Glass shattered. Strike the exposed heart!"),"school":"fire","bolt":true}
 	match d.encounters()[d.room].id:
+		"wandering_echo":
+			if not d.active.is_empty() and d.active[0].age < float(d.active[0].memory.get("frozen_until",-1.0)):
+				return {"goal":Loc.t("Shatter the frozen echo with an Earth Bolt."),"school":"earth","bolt":true}
+			return {"goal":Loc.t("Freeze the echo with an Ice Bolt."),"school":"ice","bolt":true}
+		"alchemy_toad":
+			return {"goal":word(d.encounters()[d.room].lesson),"school":"earth","bolt":true}
 		"glyph_moth":
 			return {"goal":word(d.encounters()[d.room].lesson),"school":"air","bolt":false}
 		"mana_leech":
@@ -788,12 +901,19 @@ func _chapter_ui(size: Vector2) -> void:
 				line = Loc.t("A golden letter floats free. A moth steals it.")
 			elif beat==24:
 				line = Loc.t("The silk parts. Beyond the lamps, you hear the tick of a clock.")
+			elif beat==29:
+				line = Loc.t("At midnight a forgotten voice calls from the lecture hall.")
 		elif not d.finished and d.clock < 8.0:
 			line = Loc.t(STORY[beat])
 	var danger := false
 	if d.challenge and not d.finished and d.challenge.warning() != "":
 		line = Loc.t(d.challenge.warning())
 		danger = true
+	if _double() and not d.finished:
+		var a := _double()
+		if not a.memory.returns.is_empty() or (d.Boss.Prism.in_window(a) and a.memory.cursor < a.memory.phrase.size()):
+			line = Loc.t("Move out of the path of your own spells.")
+			danger = true
 	if _storm() and not d.finished:
 		for a: Creature in d.active:
 			var move: String = a.memory.get("storm_move","")
@@ -853,6 +973,14 @@ func _chapter_ui(size: Vector2) -> void:
 				_ui.draw_rect(Rect2(p,Vector2(163,36)),INK)
 				for j in 3:
 					_ui.draw_rect(Rect2(p+Vector2(10+j*49,14),Vector2(44,8)),MINT if j<progress else Color("465575"))
+	elif _double():
+		var a := _double()
+		point = d.Boss.Prism.aim(a)
+		_double_meter(a)
+	elif not d.active.is_empty() and d.active[0].cid == "wandering_echo":
+		point = d.active[0].pos()
+	elif not d.active.is_empty() and d.active[0].cid == "alchemy_toad":
+		point = d.active[0].part_target("head")
 	elif _mother():
 		var a := _mother()
 		var m := a.memory

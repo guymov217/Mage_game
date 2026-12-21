@@ -23,6 +23,11 @@ const PAGES := {
 	"moth": ["The Moth Hall", "The ink is alive. Finish each glyph before the moth feeds."],
 	"loom": ["The silk loom", "Light both braziers with Fire Imbue."],
 	"mother": ["Mother of Moths", "Crack the glass with two Earth Bolts."],
+	"pulse": ["The clockwork heart", "Erase both reflections with Arcane Bolts."],
+	"echo": ["The Mirror Hall", "The hall remembers every spell. Listen for the echo."],
+	"chimes": ["The missing hour", "Rewind the pendulum with a Time Bolt."],
+	"toad": ["The Mirror Hall", "The toad swallowed the missing hour. Watch the jar."],
+	"double": ["The Mirror Hall", "The double will copy three spells. Break its rhythm."],
 	"jar": ["The observatory", "Keep a Lightning Beam on the left lens."],
 	"academy": ["The Academy", "Follow the gold star. Talk to the students with E."],
 	"library": ["The Library", "Dry nearby drops before they merge."],
@@ -41,6 +46,7 @@ const ART := {"lamp":"library","seed":"greenhouse","dial":"observatory","jar":"o
 		"lift":"atlas","snake":"atlas","seal":"atlas","orbit":"atlas",
 		"bones":"ink","leech":"ink","sluice":"ink","eater":"ink","whale":"ink",
 		"eyes":"moth","moth":"moth","loom":"moth","mother":"moth",
+		"pulse":"mirror","echo":"mirror","chimes":"mirror","toad":"mirror","double":"mirror",
 		"trials":"duel","coop":"league","storm":"observatory","lesson":"practice"}
 var place := "academy"
 var page := Control.new()

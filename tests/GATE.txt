@@ -291,3 +291,6 @@ test_school_portals
 test_moth_boss
 test_moth_puzzle
 test_moth_chapter
+test_mirror_boss
+test_mirror_puzzle
+test_mirror_chapter

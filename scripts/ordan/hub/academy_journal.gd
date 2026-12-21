@@ -44,6 +44,8 @@ func key_press(key: Key) -> void:
 		choose(26)
 	elif key == KEY_F9:
 		choose(27)
+	elif key == KEY_F12:
+		choose(30)
 	elif key == KEY_F11:
 		choose(29)
 	elif key == KEY_F10:
@@ -63,8 +65,8 @@ func choose(id: int) -> void:
 		leave("track", id)
 	elif id == 20:
 		leave("trial", selected if cleared >= spans[selected].y else -1)
-	elif id in [22,23,24,25,26,27,28,29]:
-		leave(["story","garden","visitors","expert","sky","atlas","ink","moth"][id-22])
+	elif id in [22,23,24,25,26,27,28,29,30]:
+		leave(["story","garden","visitors","expert","sky","atlas","ink","moth","mirror"][id-22])
 	elif id == 21:
 		leave()
 	elif id >= 10 and id < 10+spans.size() and spans[id-10].x <= cleared:
@@ -77,12 +79,16 @@ func _draw() -> void:
 	begin()
 	plate(Rect2(121,38,1158,736))
 	var current := Course.resume_chapter()
-	var hotkeys := ['F5','Shift+F5','F8','F9','F10','F11']
+	var hotkeys := ['F5','Shift+F5','F8','F9','F10','F11','F12']
 	for i in Course.TITLES.size():
-		var title := Loc.t("F11   The Moth Hall") if hotkeys[i]=='F11' else "%s    %s" % [hotkeys[i],Loc.t(Course.TITLES[i])]
+		var title := "%s    %s" % [hotkeys[i],Loc.t(Course.TITLES[i])]
+		if hotkeys[i]=='F11':
+			title = Loc.t("F11   The Moth Hall")
+		elif hotkeys[i]=='F12':
+			title = Loc.t("F12   The Mirror Hall")
 		var label := "%s   %d/%d" % [title,Course.bookmark(i),Course.pages(i)]
 		var rect := Rect2(155+(i%4)*272,661+int(i/4.0)*52,264,45)
-		button([22,23,26,27,28,29][i],rect,label)
+		button([22,23,26,27,28,29,30][i],rect,label)
 		if i==current:
 			draw_rect(Rect2(rect.position+Vector2(0,43),Vector2(rect.size.x,2)),MINT)
 	button(24,Rect2(456,56,205,46),'F6    '+Loc.t("Garden visitors"))

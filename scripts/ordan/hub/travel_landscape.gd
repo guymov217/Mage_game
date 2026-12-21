@@ -10,7 +10,7 @@ const SNOW := Color("fff1ca")
 const BLUE := Color("8cdeec")
 const LEAF := Color("79e0ae")
 const PROFILES := {
-	"moth": Color("775478"), "ink": Color("388898"), "atlas": Color("b87568"), "academy": Color("647298"), "library": Color("a57178"),
+	"mirror": Color("367577"), "moth": Color("775478"), "ink": Color("388898"), "atlas": Color("b87568"), "academy": Color("647298"), "library": Color("a57178"),
 	"greenhouse": Color("45958d"), "observatory": Color("7769a3"),
 	"duel": Color("926078"), "practice": Color("59869b"),
 	"maker": Color("b57162"), "league": Color("88638b"),
@@ -324,10 +324,51 @@ static func _moth(c: Control, t: float) -> void:
 		c.draw_line(at+Vector2(-6+i,15+8*i),at+Vector2(6-i,15+8*i),feather,2.3,true)
 
 
+static func _mirrors(c: Control, base: Vector2, t: float) -> void:
+	# Three gilded clocks. The two reflected hands turn the other way.
+	for side: float in [-1.0,1.0]:
+		_tower(c,base+Vector2(228*side,0),0.81,t)
+		_hall(c,base+Vector2(134*side,0),0.78,BLUE,-t)
+		_tower(c,base+Vector2(112*side,0),0.58,t)
+	_cut(c,[-94,0,-89,-214,0,-305,88,-214,94,0],INK,base)
+	_cut(c,[-74,0,-63,-158,0,-222,64,-158,74,0],SLATE,base)
+	for j in range(-2,3):
+		var p := base+Vector2(j*26,-14)
+		_cut(c,[-10,0,-9,-79,0,-103,9,-79,10,0],EDGE,p)
+		_cut(c,[-6,0,-5,-73,0,-91,5,-73,6,0],INK,p)
+		_light(c,p+Vector2(0,-63),0.52,BLUE)
+	var dial := base+Vector2(0,-238)
+	_aura(c,dial,201,Color(BLUE,0.43))
+	for i in 24:
+		var ray := Vector2.from_angle(PI*i/12)
+		var far := ray * (136 if i%3==0 else 123)
+		var cross := ray.orthogonal()*9
+		c.draw_colored_polygon([dial+ray*100-cross,dial+far,dial+ray*100+cross],GOLD if i%3==0 else EDGE)
+	_dial(c,dial,101.0,GOLD,t)
+	c.draw_arc(dial,109,0,TAU,100,BLUE,1.5,true)
+	var swing := Vector2.DOWN.rotated(0.21*sin(t*1.93))
+	c.draw_line(dial,dial+swing*181,SNOW,4.0,true)
+	_dial(c,dial+swing*181,19.0,GOLD,-t)
+	for side: float in [-1.0,1.0]:
+		var p := base+Vector2(140*side,-226)
+		_cut(c,[-28,63,-31,-48,0,-106,28,-54,29,52,0,97],GOLD,p)
+		_cut(c,[-25,58,-28,-46,0,-100,25,-51,26,50,0,91],INK,p)
+		_cut(c,[-20,32,-20,-36,0,-84,19,-50,20,-14],EDGE,p)
+		_cut(c,[-20,23,20,-25,20,-10,-20,38],Color(BLUE,0.38),p)
+		_cut(c,[-17,45,20,0,20,17,-8,55],Color(BLUE,0.19),p)
+		_star(c,p+Vector2(1,-54+6*sin(t*1.74)),10,SNOW)
+		for k in 5:
+			var at := p+Vector2(side*(34+k*17),-109+k*20)
+			var h := 12 + 3*cos(k+t)
+			_cut(c,[-0.35,0,0,-1,0.41,0,0,0.86],BLUE if k%2 else SNOW,at,h)
+
+
 static func _destination(c: Control, place: String, t: float) -> void:
 	var base := Vector2(1091,554)
 	_cut(c,[795,588,862,523,935,537,1064,524,1209,536,1305,524,1370,596],INK)
 	match place:
+		"mirror":
+			_mirrors(c,base,t)
 		"moth":
 			for side in [-1,1]:
 				_tower(c,base+Vector2(194*side,0),0.78,t)

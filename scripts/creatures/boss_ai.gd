@@ -4,6 +4,7 @@ extends RefCounted
 ## No timers outside the director's simulation. All temporary props belong to
 ## the creature and leave the tree with it, including a shattered screen.
 
+const Prism := preload("res://scripts/creatures/mirror_boss.gd")
 const Mother := preload("res://scripts/creatures/moth_boss.gd")
 const Whale := preload("res://scripts/creatures/ink_whale_boss.gd")
 const Atlas := preload("res://scripts/creatures/atlas_boss.gd")
@@ -70,6 +71,9 @@ static func enter(a: Creature) -> void:
 			m.drawing_time = 0.0
 			d.note("Short strokes evade the swarm. Douse the lantern with Water.")
 		"mirror_double":
+			if d.yard.trial_room and d.yard.name == "MirrorHall":
+				Prism.enter(a,_counters)
+				return
 			m.copied = "fire"
 			m.queue = []
 			m.pattern = []
@@ -140,6 +144,8 @@ static func _cleanup(a: Creature, _cause: String) -> void:
 		Whale.cleanup(a)
 	if a.memory.has("mother"):
 		Mother.cleanup(a)
+	if a.memory.has("double"):
+		Prism.cleanup(a)
 	for pool in a.memory.get("pools", []):
 		if is_instance_valid(pool):
 			pool.collision_layer = 0
@@ -169,6 +175,9 @@ static func tick(a: Creature, dt: float) -> void:
 		return
 	if m.has("mother"):
 		Mother.tick(a,dt)
+		return
+	if m.has("double"):
+		Prism.tick(a,dt)
 		return
 	# A burned book turns around and offers its leather covers.
 	if a.cid == "open_tome" and int(m.stage) > 0:
@@ -282,6 +291,9 @@ static func tick(a: Creature, dt: float) -> void:
 
 
 static func fire(a: Creature) -> void:
+	if a.memory.has("double"):
+		Prism.fire(a)
+		return
 	if a.memory.has("mother"):
 		Mother.fire(a)
 		return
@@ -356,6 +368,9 @@ static func cast(a: Creature, school: String, _form: String, _power: float, _aim
 		Atlas.release(a,d.last_cast)
 	if m.has("mother"):
 		Mother.release(a,school,_form,_aim,_payload)
+	if m.has("double"):
+		Prism.release(a,d.last_cast)
+		return
 	if a.cid == "mirror_double" and d.last_cast != null:
 		m.pattern.append(d.last_cast)
 		if m.pattern.size() > int(_rules.replays):
@@ -398,6 +413,8 @@ static func protects(a: Creature, school: String, _at: Vector3, payload: String)
 		"devouring_cloud":
 			return part == "vortex"
 		"mirror_double":
+			if a.memory.has("double"):
+				return part in ["prism","mantle","collar","clasp"]
 			return part == "prism"
 		"forgotten_lecturer":
 			return part == "slate"
@@ -442,6 +459,9 @@ static func hit(a: Creature, school: String, _form: String, _power: float, at: V
 		return
 	if m.has("vault"):
 		Whale.hit(a,school,payload,at)
+		return
+	if m.has("double"):
+		Prism.hit(a,school,_form,_power,at,_direction,payload)
 		return
 	if m.has("anchors"):
 		var before := int(m.heart_hits)

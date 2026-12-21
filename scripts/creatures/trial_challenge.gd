@@ -147,6 +147,9 @@ func tick(dt: float) -> void:
 					or actor.age < m.guard_until or actor.age < m.open_until):
 				left = 0.38
 				return
+			if m.has("double") and (m.move != "" or actor.age < m.window_until or not m.returns.is_empty()):
+				left = 0.38
+				return
 			if m.has("vault") and (m.mode in ["surface","breach"] or m.move != ""):
 				left = 0.38
 				return
