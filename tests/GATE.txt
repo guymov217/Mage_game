@@ -286,3 +286,5 @@ test_cast_preferences
 test_ink_chapter
 test_ink_puzzle
 test_ink_whale
+test_duel_full_replay
+test_school_portals

@@ -377,7 +377,9 @@ func _start() -> void:
 		options.bans = draft.bans.duplicate()
 	if _options.get("probe", false):
 		options.merge({"probe": true, "clear_lane": _options.get("clear_lane", false), "round_s": 18.0, "final_test_at_s": 14.0, "between_s": 0.5})
+	options.full_replay = DisplayServer.get_name() != "headless"
 	m = DuelMatch.start(self, options)
+	m.match_ended.connect(m.review_standalone, CONNECT_ONE_SHOT)
 	report.attach(m, "host" if host else "guest", _session, int(_options.get("rtt_ms", 0)))
 	if host:
 		m.phase_changed.connect(_phase)
@@ -568,6 +570,10 @@ func _apply_pose(d: Dictionary) -> void:
 					m._end_match()
 	if not terminal and not pose.apply(m, d):
 		return
+	# A guest has no match physics tick. Film accepted poses only, at
+	# the incoming rate. Never add traffic or run a second simulation.
+	if m.archive != null and m.phase in ["fight", "final_test"]:
+		m.replay.record(m.clock)
 	if returns:
 		# Drop the former life's pressed buttons, buffered stroke and axis.
 		# The server creates an independent input sequence at the same boundary.

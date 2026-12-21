@@ -866,11 +866,20 @@ func _tick_pass(hyps: Array, pts: PackedVector2Array, cum: PackedFloat32Array, t
 				gp = lp["pts"]
 			var sr := _search(gp, syms, opts, strict)
 			if sr["label"] != "":
-				var leg := _search(pts.slice(0, int(hy["apex"]) + 1), syms, opts, strict, [sr["label"]], -1, float(sr["score"]) + _mark_own_leg)
+				var labels := [sr["label"]]
+				var apex := int(hy["apex"])
+				# Cutting off the last lobe of a heart can make it look like an omega.
+				# At a return to the start, also score closed glyphs allowed by this
+				# caster. A deliberate tick after a pause or loop keeps its own cue.
+				if hy["closes"] and int(lp["loops"]) == 0 and pts[apex].distance_to(pts[0]) <= CLOSED_END_FRAC * _bbox(gp).size.length():
+					for label: String in Tuning.arr("structure.closed"):
+						if label in syms and label not in labels:
+							labels.append(label)
+				var leg := _search(pts.slice(0, apex + 1), syms, opts, strict, labels, -1, float(sr["score"]) + _mark_own_leg)
 				if leg["label"] != "" and float(leg["score"]) >= float(sr["score"]) + _mark_own_leg:
 					dead[hi] = true
 					if debug:
-						last_debug["guard"] = "%s@%.2f: the dip is the symbol's own leg (%s %.3f -> %.3f)" % [hy["kind"], cum[int(hy["cut"])] / total, sr["label"], sr["score"], leg["score"]]
+						last_debug["guard"] = "%s@%.2f: the dip is the symbol's own leg (%s %.3f -> %s %.3f)" % [hy["kind"], cum[int(hy["cut"])] / total, sr["label"], sr["score"], leg["label"], leg["score"]]
 					continue
 		corners.append(int(hy["apex"]))
 	for hi in hyps.size():

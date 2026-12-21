@@ -14,6 +14,7 @@ var ready_at := {}
 var mirrors := {}
 var trick_after := -1.0
 var last_body: SolidPieces.Piece
+var portals: Node
 
 
 func _ready() -> void:
@@ -102,6 +103,16 @@ func _impact(p: SolidPieces.Piece, hit: Dictionary, shared: Dictionary) -> void:
 	var names: Array = shared.effects.keys()
 	if not names.is_empty():
 		Art.Impact.play(duel.court, at, names[0], names[1] if names.size() > 1 else (names[0] if shared.double else ""))
+	# Only pure, clean, terrain hits write a portal. Mixed strikes and
+	# direct body hits retain the existing ordered reaction budget.
+	if not hit.body and names.size() == 1:
+		if names[0] == "space" and (hit.normal as Vector3).y > 0.72:
+			if portals == null:
+				portals = load("res://scripts/duel/school_portals.gd").new()
+				add_child(portals)
+			portals.mark(hit.at, axis, shared.double, p.caster)
+		elif names[0] == "arcane" and portals != null:
+			portals.dispel(hit.at)
 	var debris := {}
 	for id: String in shared.effects:
 		var k: float = shared.effects[id]

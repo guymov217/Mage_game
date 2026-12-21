@@ -226,11 +226,21 @@ func test_lights_within_budget_symmetric_and_the_moon_across_the_duel() -> void:
 		t.check(not k.shadow_enabled and k.light_cull_mask == 1 and absf(k.light_energy - (keys[0] as Light3D).light_energy) < 1e-6, "a key: unshadowed, layer 1 only, the same energy")
 	var on_one := 0
 	var marked_floor := 0
+	var invisible := 0
+	var shared := MagisterCam.ALL_LAYERS
+	for slot in MagisterCam.CASTER_COUNT:
+		var mask := MagisterCam.view_mask(slot)
+		shared &= mask
+		for owner in MagisterCam.CASTER_COUNT:
+			t.eq(bool(mask & MagisterCam.caster_layer(owner)), owner == slot, "private reticle per caster")
 	for g: GeometryInstance3D in c.find_children("*", "GeometryInstance3D", true, false):
 		if g.layers & 1:
 			on_one += 1
 		if g.layers & Fx.GROUND_LAYER:
 			marked_floor += 1
+		if not (g.layers & shared):
+			invisible += 1
+	t.eq(invisible, 0, "every piece of courtyard scenery is visible to all eight player cameras")
 	t.eq(on_one, 0, "nothing of the courtyard is on the key's layer")
 	t.check(marked_floor > 0, "the floor still receives projected ground marks")
 	_done(c)

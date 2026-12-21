@@ -59,6 +59,8 @@ func record(t: float) -> void:
 		cams.append((cam as Camera3D).global_transform if cam is Camera3D and is_instance_valid(cam) and (cam as Camera3D).is_inside_tree() else null)
 		traces.append(_trace_of(s))
 	tape.append({"t": t, "bodies": bodies, "cams": cams, "traces": traces})
+	if duel != null and duel.archive != null:
+		duel.archive.capture(duel, tape[-1])
 	var keep := Tuning.f("duel.replay_s")
 	while tape.size() > 1 and float(tape[-1].t) - float(tape[0].t) > keep + 1e-6:
 		tape.pop_front()

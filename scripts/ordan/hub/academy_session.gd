@@ -490,7 +490,7 @@ func _to_duel(mode: String) -> void:
 	if online:
 		_enter_league()
 		return
-	var duel := DuelMatch.start(self, {"mode": "bot", "foe": "bot", "bot_tier": Tuning.i("bot.default_tier"),
+	var duel := DuelMatch.start(self, {"mode": "bot", "full_replay": not headless, "foe": "bot", "bot_tier": Tuning.i("bot.default_tier"),
 		"headless": headless, "wands": [preload("res://scripts/duel/wand_parts.gd").saved(Save)],
 		"seed": int(Save.get_value("duel_matches_played", 0)) + 1})
 	duel.process_mode = Node.PROCESS_MODE_PAUSABLE
@@ -536,8 +536,12 @@ func _on_match_ended(_winner: int, _score: Array, duel: DuelMatch) -> void:
 	if _busy:
 		return
 	await get_tree().create_timer(Tuning.f("duel.match_end_s")).timeout
-	if is_instance_valid(duel) and scene == duel:
-		back_to_academy()
+	if is_instance_valid(duel) and scene == duel and not _busy:
+		if duel.show_review(back_to_academy):
+			# The results must receive Escape before HubInput sees a pause.
+			move_child(duel, -1)
+		else:
+			back_to_academy()
 
 
 ## Back from a duel (forfeited, or over): on the dais it left from, facing the arch.

@@ -31,6 +31,12 @@ static func caster_layer(slot: int) -> int:
 	return 1 << (CASTER_LAYER_FIRST + clampi(slot, 0, CASTER_COUNT - 1))
 
 
+## All eight seats see the same world. Only the local aiming preview is private.
+static func view_mask(slot: int) -> int:
+	var previews := ((1 << CASTER_COUNT) - 1) << CASTER_LAYER_FIRST
+	return (ALL_LAYERS & ~previews) | caster_layer(slot)
+
+
 ## A magister camera on `w`, looking the way he faces, made the current camera if `make_current`.
 static func attach(w: Wizard, make_current := true) -> MagisterCam:
 	var c := MagisterCam.new()
@@ -50,9 +56,7 @@ func _ready() -> void:
 	top_level = true
 	fov = Tuning.f("camera.fov_deg")
 	near = Tuning.f("camera.near_m")
-	var mine := caster_layer(wizard.slot if wizard != null else 0)
-	var previews := ((1 << CASTER_COUNT) - 1) << CASTER_LAYER_FIRST
-	cull_mask = (ALL_LAYERS & ~previews) | mine
+	cull_mask = view_mask(wizard.slot if wizard != null else 0)
 	_ui = CanvasLayer.new()
 	_ui.name = "MagisterUI"
 	add_child(_ui)

@@ -185,7 +185,9 @@ static func _bot_start(main: Node, opts: Dictionary) -> void:
 		if not is_instance_valid(main) or not main.is_inside_tree():
 			return
 	opts.wands = [preload("res://scripts/duel/wand_parts.gd").saved(Save)]
+	opts.full_replay = DisplayServer.get_name() != "headless"
 	var duel := DuelMatch.start(main, opts)
+	duel.match_ended.connect(duel.review_standalone, CONNECT_ONE_SHOT)
 	if sheet:
 		sheet.leave()
 	if duel.opts.training or duel.opts.coop:

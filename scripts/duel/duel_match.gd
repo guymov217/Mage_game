@@ -59,6 +59,7 @@ var protected_until := []
 var open_rules: RefCounted
 var coop_rules: RefCounted
 var replay: DuelReplay
+var archive: Variant  ## Match lifetime only, opt-in by the 1v1 results surfaces.
 var rounds: Array = []             ## every round_ended info
 var round_log: Array = []          ## the deterministic log: {round, step, what, ...}
 var events: Array = []             ## the world's events (bells, flare, seal): {round, step, what}
@@ -342,6 +343,11 @@ func _next_round() -> void:
 		c.rules.wizard_out.connect(_eliminated)
 	if opts.players == 2 and not opts.coop and not opts.get("dedicated", false):
 		replay = DuelReplay.attach(c, self)
+		if opts.get("full_replay", false) and not opts.get("probe", false) and not opts.get("cup", false) \
+				and not opts.get("ranked", false) and not opts.school_lab:
+			if archive == null:
+				archive = load("res://scripts/duel/replay_archive.gd").new()
+			archive.begin_round(self)
 	if c.hud != null:
 		c.hud.bind_duel(self, int(opts.get("local_slot", 0)))
 		if opts.coop and not headless():
@@ -485,6 +491,8 @@ func _fight() -> void:
 	if _music != null:
 		_music.begin(INF if opts.coop else final_test_at_s())
 	_set_phase("fight")
+	if archive != null and not opts.get("replica", false):
+		replay.record(0.0)
 
 
 func _final_test() -> void:
@@ -632,6 +640,25 @@ func _end_match() -> void:
 	if not opts.coop and not opts.school_lab and not opts.get("cup", false) and not headless() and not bool(opts.get("probe", false)):
 		Save.set_value("duel_matches_played", _played() + 1)
 	match_ended.emit(winner, score.duplicate())
+
+
+## A caller with its own exit flow (the academy) can retain its usual
+## timed return if this game is not reviewable.
+func show_review(done: Callable, standalone := false) -> bool:
+	if headless() or phase != "match_over" or last.get("cause") == "forfeit" or archive == null \
+			or not archive.complete(round_i) or not is_inside_tree() or is_queued_for_deletion() or has_node("DuelReview"):
+		return false
+	load("res://scripts/duel/replay_view.gd").open(self, done, standalone)
+	return true
+
+
+## Direct desktop duels already use Esc to leave the game.
+func review_standalone(_winner: int, _score: Array) -> void:
+	if archive == null or headless():
+		return
+	await get_tree().create_timer(Tuning.f("duel.match_end_s")).timeout
+	if is_inside_tree():
+		show_review(get_tree().quit, true)
 
 
 ## The decisive spell: the winner's last cast in the round (its name and glyph for the replay), or {}.

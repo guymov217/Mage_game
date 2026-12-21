@@ -628,7 +628,7 @@
   "env.end_torch_z_m": {"value": 6.25, "impl": true, "doc": "חצר הדו-קרבות: the end walls' torches move out to the outer pilasters (at 3.75 the flame stood right behind a foe strafing to z = 3: gate 4)"},
   "env.key_energy": {"value": 1.35, "impl": true, "doc": "כללי בניית מפות ל-PvP: each of the two wizard key lights (they light the wizards only: gate 4's fallback lever)"},
   "env.key_pitch_deg": {"value": -35.0, "impl": true, "doc": "כללי בניית מפות ל-PvP: the wizard keys' elevation; one shines along +x, one along -x, so each foe's front is lit (fair by symmetry)"},
-  "env.scene_layer": {"value": 17, "impl": true, "doc": "כללי בניית מפות ל-PvP: the visual layer the courtyard's own geometry moves to, so the wizard key light (layer 1) misses it"},
+  "env.scene_layer": {"value": 2, "impl": true, "doc": "כללי בניית מפות ל-PvP: the visual layer the courtyard's own geometry moves to, so the wizard key light (layer 1) misses it"},
   "env.end_torch_range_m": {"value": 5.0, "impl": true, "doc": "חצר הדו-קרבות: and their reach"},
   "env.torch_flicker": {"value": 0.08, "impl": true, "doc": "חצר הדו-קרבות: torch flicker: +- this share of the energy (drawn only)"},
   "env.fountain_lamp_energy": {"value": 0.8, "impl": true, "doc": "חצר הדו-קרבות: the warm light over the fountain (it lies on the line between the duellists: it must not glare)"},
