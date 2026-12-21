@@ -1636,5 +1636,67 @@
  ],
  "Loading": [
   "scripts/ordan/hub/travel_screen.gd"
+ ],
+ "The rune leads to a letter carved in stone.": [
+  "scripts/creatures/trial_view.gd"
+ ],
+ "The letters stir. One line has fangs.": [
+  "scripts/creatures/trial_view.gd",
+  "scripts/ordan/hub/travel_screen.gd"
+ ],
+ "The keeper is trapped between two pages.": [
+  "scripts/creatures/trial_view.gd"
+ ],
+ "Stars spill from the torn map.": [
+  "scripts/creatures/trial_view.gd",
+  "scripts/ordan/hub/travel_screen.gd"
+ ],
+ "The atlas is writing you into its next page.": [
+  "scripts/creatures/trial_view.gd"
+ ],
+ "The keeper steps out. A whale sings beneath the ink.": [
+  "scripts/creatures/trial_view.gd"
+ ],
+ "The living atlas": [
+  "scripts/ordan/hub/academy_journal.gd",
+  "scripts/ordan/hub/travel_screen.gd"
+ ],
+ "The floating type": [
+  "scripts/creatures/trial_view.gd",
+  "scripts/ordan/hub/travel_screen.gd"
+ ],
+ "The sealed atlas": [
+  "scripts/creatures/trial_view.gd",
+  "scripts/ordan/hub/travel_screen.gd"
+ ],
+ "Lift the stone letter with a Levitation Bolt.": [
+  "scripts/creatures/atlas_puzzle.gd",
+  "scripts/ordan/hub/travel_screen.gd"
+ ],
+ "Align the floating letter with a Telekinesis Bolt.": [
+  "scripts/creatures/atlas_puzzle.gd"
+ ],
+ "Cut both ribbons with Blades Bolts.": [
+  "scripts/creatures/atlas_puzzle.gd",
+  "scripts/ordan/hub/travel_screen.gd"
+ ],
+ "Place a Fire Rune on the gold seal.": [
+  "scripts/creatures/atlas_puzzle.gd"
+ ],
+ "Draw Fire, flick straight down and release. Aim at the gold seal.": [
+  "scripts/creatures/trial_view.gd"
+ ],
+ "Burn the red bookmark with a Fire Bolt.": [
+  "scripts/creatures/trial_view.gd",
+  "scripts/ordan/hub/travel_screen.gd"
+ ],
+ "Strike the gold cover with an Earth Bolt.": [
+  "scripts/creatures/trial_view.gd"
+ ],
+ "Stay on the stone bridge!": [
+  "scripts/creatures/trial_view.gd"
+ ],
+ "Step off the glowing page!": [
+  "scripts/creatures/trial_view.gd"
  ]
 }

@@ -217,8 +217,10 @@ func _tree(p: Vector3, h: float, i: int) -> void:
 
 
 func _court() -> void:
-	for y in [5.4,15.8]:
-		_swag(HubKit.at(-12.2,y,6.0),HubKit.at(12.2,y,6.0),2.1,true)
+	# Split the nearest festoon at the gate to keep the clock face in view.
+	for side: float in [-1.,1.]:
+		_swag(HubKit.at(2.52*side,-1.94,5.85),HubKit.at(12.12*side,8.5,6.3),1.82,true)
+	_swag(HubKit.at(-12.2,15.8,6.),HubKit.at(12.2,15.8,6.),2.1,true)
 	for side in [-1,1]:
 		for y in [0.8,5.3,11.8,16.8]:
 			_garden(HubKit.at(side*10.35,y),1.45,int(y)+side+1)

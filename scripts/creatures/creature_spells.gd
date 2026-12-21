@@ -762,6 +762,8 @@ func _field_step(field: Dictionary, dt: float) -> bool:
 	var fired := false
 	if not field.enemy and director.visitors:
 		fired = director.visitors.field_hit(field)
+	if not field.enemy and director.activity == "seal" and director.mystery and spec.form == "rune":
+		fired = director.mystery.rune(field)
 	var axis: Vector3 = field.axis
 	var right := Vector3.UP.cross(axis)
 	var targets: Array = [null] if field.enemy else director.active.duplicate()
@@ -794,7 +796,13 @@ func _field_step(field: Dictionary, dt: float) -> bool:
 				direction = axis if diff.dot(axis) >= 0.0 else -axis
 				power *= float(_cfg.beam_power)
 			"rune":
-				if Vector2(diff.x, diff.z).length() > spec.radius_m + radius or diff.y - height > 0.14:
+				# The dangling bookmark catches the flame below the floating book.
+				if not field.enemy and a.memory.has("atlas") and "fire" in [spec.subject,spec.payload] and a.memory.stage == 0:
+					pos = director.Boss.Atlas.ribbon(a)
+					diff = pos - center
+					if Vector2(diff.x,diff.z).length() > spec.radius_m + 0.6:
+						continue
+				elif Vector2(diff.x, diff.z).length() > spec.radius_m + radius or diff.y - height > 0.14:
 					continue
 				if not _ray(center + Vector3.UP * 0.1, pos).is_empty():
 					continue

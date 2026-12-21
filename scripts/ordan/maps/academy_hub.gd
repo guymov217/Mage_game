@@ -75,6 +75,7 @@ signal maker_requested                 # [E] at the robing room's mirror (Academ
 
 var league_available := false       # explicit server configured by AcademySession
 var visuals := true
+var trim: RefCounted
 var kit: HubKit
 var repair: HubRepair
 var ward: HubWard
@@ -164,6 +165,18 @@ func build(visuals_: bool) -> void:
 		var life := Life.new()
 		life.name = "evening_classes"
 		add_child(life)
+		var crown := preload("res://scripts/ordan/maps/academy_crown.gd").new()
+		crown.name = &'GreatClock'
+		add_child(crown)
+		crown.build(self)
+		var gallery := preload("res://scripts/ordan/maps/academy_gallery.gd").new()
+		gallery.name = &'HighGallery'
+		add_child(gallery)
+		gallery.build(self)
+		var gardens := preload("res://scripts/ordan/maps/academy_gardens.gd").new()
+		gardens.name = &'AcademyGardens'
+		add_child(gardens)
+		gardens.build()
 	ward = HubWard.make(self, WARD.position.x, WARD.end.x, WARD.position.y, WARD.end.y, visuals)
 
 
@@ -204,6 +217,10 @@ func spawn_player(arrive: String, look_ := {}, controls := true) -> void:
 	_arrive_t = 1.2 if arrive == "court" and controls else 0.0
 	if controls:
 		attach_controls()
+		# Frame the astronomical clock and its doorway on arrival only.
+		if arrive == "court" or arrive == "hall":
+			magister.pitch = deg_to_rad(1.45 if arrive=="court" else 0.2)
+			magister.place(0.0)
 
 
 ## The player's camera and keys on his wizard (after the maker: he walks off the dais in the look he chose).
@@ -257,18 +274,23 @@ func _light() -> void:
 	e.background_mode = Environment.BG_SKY
 	e.sky = sky
 	e.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	e.ambient_light_color = Color(0.30, 0.36, 0.60)
+	e.ambient_light_color = Color(0.39, 0.46, 0.66)
 	e.ambient_light_energy = Tuning.f("hub.ambient_energy")
 	e.tonemap_mode = Environment.TONE_MAPPER_FILMIC
-	e.tonemap_exposure = 1.15
+	e.tonemap_exposure = 1.22
 	e.glow_enabled = true
-	e.glow_intensity = 0.6
+	e.glow_intensity = 0.53
 	e.glow_bloom = 0.04
 	e.glow_hdr_threshold = 1.3
 	e.fog_enabled = true
-	e.fog_light_color = Color(0.05, 0.065, 0.13)
-	e.fog_density = 0.008
+	e.fog_light_color = Color("2e3e68")
+	e.fog_density = 0.0067
 	e.fog_sky_affect = 0.0
+	if visuals:
+		var horizon := preload("res://scripts/ordan/maps/academy_horizon.gd").new()
+		horizon.name = &'Moonrise'
+		add_child(horizon)
+		horizon.build(e)
 	env_node.environment = e
 	add_child(env_node)
 	var moon := DirectionalLight3D.new()
@@ -316,6 +338,21 @@ func _ground() -> void:
 		if v != null:
 			bed.add_child(v)
 			v.position = Vector3(0, float(spec[1]), 0)
+	# Thin stone and woven finishes over the original bedrock. The gameplay
+	# surfaces and the vertical faces of the podium remain unchanged.
+	for hall in [false,true]:
+		var finish := MeshInstance3D.new()
+		var plane := PlaneMesh.new()
+		var mat := ShaderMaterial.new()
+		mat.shader = preload("res://scripts/ordan/maps/academy_inlay.gdshader")
+		mat.set_shader_parameter("hall",hall)
+		plane.material = mat
+		plane.size = Vector2(29.98,33.98) if hall else Vector2(25.98,21.98)
+		finish.name = &'Runner' if hall else &'CompassCourt'
+		finish.mesh = plane
+		finish.position = HubKit.at(0,42,hall_floor_y+0.008) if hall else HubKit.at(0,8,0.008)
+		finish.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		bed.add_child(finish)
 	# Beyond the ward: dark ground so the horizon is not empty.
 	var mi := MeshInstance3D.new()
 	var pm := PlaneMesh.new()
@@ -381,6 +418,7 @@ func _lamp_post(px: float, py: float, h := 0.0, zone := "") -> void:
 # ================================================================================================ the entrance court
 
 func _court() -> void:
+	trim = preload("res://scripts/ordan/maps/academy_cloister.gd").new() if visuals else null
 	var x0 := COURT.position.x
 	var x1 := COURT.end.x
 	var y0 := COURT.position.y
@@ -392,8 +430,8 @@ func _court() -> void:
 		AABB(Vector3(2.0, 0, -0.5), Vector3(1.0, 6.0, 1.0)), AABB(Vector3(-2.0, 5.4, -0.5), Vector3(4.0, 1.1, 1.0))]), Vector3.ZERO)
 	gate.name = "ArrivalArch"
 	for sx in [-1.0, 1.0]:
-		_bay("hub_wall", sx * 5.0, y0, 0, -1)
-		_bay("hub_wall_top", sx * 5.0, y0, 0, -1, 5.0)
+		_bay("hub_wall", sx * 5.0, y0, 0, -1, 0.0, "stone", trim.install.bind(0) if trim else Callable())
+		_bay("hub_wall_top", sx * 5.0, y0, 0, -1, 5.0, "stone", trim.install.bind(0) if trim else Callable())
 		_pier(sx * 7.5, y0)
 	if visuals:
 		arrival_shimmer = _lattice_quad(HubKit.at(0, y0, 0.0), Vector2(4.0, 5.4), 0.0)
@@ -401,14 +439,14 @@ func _court() -> void:
 	for i in 5:
 		var py := y0 + 2.5 + 4.0 * float(i)
 		var door := absf(py - LIBRARY_DOOR.y) < 0.1
-		_bay("hub_door_wall" if door else "hub_wall", x0, py, -1, 0)
-		_bay("hub_wall_top", x0, py, -1, 0, 5.0)
-		_bay("hub_door_wall" if door or absf(py - ROBING_DOOR.y) < 0.1 else "hub_wall", x1, py, 1, 0)
-		_bay("hub_wall_top", x1, py, 1, 0, 5.0)
+		_bay("hub_door_wall" if door else "hub_wall", x0, py, -1, 0, 0.0, "stone", trim.install.bind((i+1)%3) if trim else Callable())
+		_bay("hub_wall_top", x0, py, -1, 0, 5.0, "stone", trim.install.bind((i+1)%3) if trim else Callable())
+		_bay("hub_door_wall" if door or absf(py - ROBING_DOOR.y) < 0.1 else "hub_wall", x1, py, 1, 0, 0.0, "stone", trim.install.bind((i+1)%3) if trim else Callable())
+		_bay("hub_wall_top", x1, py, 1, 0, 5.0, "stone", trim.install.bind((i+1)%3) if trim else Callable())
 	# North: a bay and a pier each side of the steps.
 	for sx in [-1.0, 1.0]:
-		_bay("hub_wall", sx * 10.0, y1, 0, 1)
-		_bay("hub_wall_top", sx * 10.0, y1, 0, 1, 5.0)
+		_bay("hub_wall", sx * 10.0, y1, 0, 1, 0.0, "stone", trim.install.bind(1) if trim else Callable())
+		_bay("hub_wall_top", sx * 10.0, y1, 0, 1, 5.0, "stone", trim.install.bind(1) if trim else Callable())
 		_pier(sx * 7.5, y1)
 	# The Waystand, off the hall's axis (never in front of the doors).
 	var ws := kit.piece("hub_waystand", "stone", HubKit.at(-4.5, 6.5), 0.0, HubKit.cyl(0.18, 3.4), Vector3(0, 1.7, 0), Callable(), Vector3(NAN, 0, 0), 0.8)
@@ -548,7 +586,10 @@ func _hall() -> void:
 	kit.piece("hub_board", "stone", HubKit.at(x0 + 0.4, 37.5, h), HubKit.yaw_to(1, 0), HubKit.box(Vector3(6.3, 3.5, 0.2)), Vector3(0, 2.6, 0.1))
 	var pool := kit.piece("hub_pool", "stone", HubKit.at(0, 33.5, h), 0.0, HubKit.cyl(2.5, 0.55), Vector3(0, 0.27, 0), Callable(), Vector3(NAN, 0, 0), 2.0)
 	if visuals:
-		HubKit.water(pool, Vector3(0, 0.44, 0), 2.08)
+		var water := HubKit.water(pool, Vector3(0, 0.44, 0), 2.08)
+		var ripples := ShaderMaterial.new()
+		ripples.shader = preload("res://scripts/ordan/maps/academy_water.gdshader")
+		water.material_override = ripples
 		_lamp(pool, Vector3(0, 0.9, 0), Color(0.55, 0.65, 0.85), 0.5, 3.5)
 
 

@@ -176,6 +176,8 @@ static func controls(plan: Dictionary, swapped: bool, charge_mode: bool, charged
 		return Loc.t("Draw, flick up and left, hold for 0.5 s, then release.")
 	if plan.get("combo",false):
 		return Loc.t("Draw Fire. Pause until the ring fills. Keep holding and draw Water, flick up and left, then release.")
+	if plan.get("rune",false):
+		return Loc.t("Draw Fire, flick straight down and release. Aim at the gold seal.")
 	if plan.get("wall",false):
 		return Loc.t("Draw a square. Finish with a long horizontal line. Release, aim and click to place the Wall.")
 	if not plan.bolt:
@@ -210,7 +212,7 @@ func _choose_lesson() -> Dictionary:
 
 func _trace(line: PackedVector2Array, tint: Color, bolt: bool, second := false) -> void:
 	# The white nib draws in screen space. The gold tail is part of the
-	# same stroke, and appears only for a Bolt.
+	# same stroke and demonstrates the form ending.
 	var phase := fposmod(_beat, 2.4)
 	var chain: bool = _lesson.get("combo",false)
 	if chain:
@@ -225,6 +227,12 @@ func _trace(line: PackedVector2Array, tint: Color, bolt: bool, second := false) 
 		_ui.draw_line(line[-1],finish,GOLD,2.5,true)
 		if phase>1.4:
 			nib = line[-1].lerp(finish,minf(1.0,(phase-1.4)/0.23))
+	elif _lesson.get("rune",false):
+		var tip := line[-1]+Vector2(0,16)
+		_ui.draw_line(line[-1],tip,GOLD,2.4,true)
+		_ui.draw_polyline([tip+Vector2(-5,-6),tip,tip+Vector2(5,-6)],GOLD,2.0,true)
+		if phase>1.4:
+			nib = line[-1].lerp(tip,minf(1.0,(phase-1.4)/0.16))
 	elif bolt:
 		var tip := line[-1] + Vector2(-20, -20)
 		_ui.draw_line(line[-1], tip, Color(GOLD, 0.7), 2.0, true)
@@ -277,6 +285,8 @@ func _icon(school: String, origin: Vector2) -> void:
 			name_text = ("2   " if second else "1   ")+name_text
 		if second or not chain:
 			var form := Loc.t("Bolt") if _lesson.bolt else Loc.t("Burst")
+			if _lesson.get("rune",false):
+				form = Loc.t("Rune")
 			if _lesson.get("wall",false):
 				form = Loc.t("Wall")
 			if _lesson.get("beam",false):
@@ -310,6 +320,8 @@ func _paint() -> void:
 	var title := word(d.label_for(row.id))
 	if d.mystery:
 		match d.activity:
+			"lift": title = Loc.t("The floating type")
+			"seal": title = Loc.t("The sealed atlas")
 			"frost": title = Loc.t("The frozen dial")
 			"prism": title = Loc.t("The weather jar")
 			"scribe": title = Loc.t("The missing page")
@@ -375,10 +387,16 @@ func _paint() -> void:
 		var hints: Array = ["fire", "earth", "air", "water"] if d.mixed else row.hints
 		if d.mystery:
 			match d.activity:
+				"lift": hints = ["levitation","telekinesis"]
+				"seal": hints = ["blades","fire"]
 				"frost": hints = ["ice","lightning"]
 				"prism": hints = ["lightning","fire","water"]
 				"scribe": hints = ["fire","earth"]
 				"canal": hints = ["water","air","earth"]
+		elif _atlas():
+			hints = ["fire","earth","blades"]
+		elif row.id == "rune_snake" and not _lesson.is_empty():
+			hints = [_lesson.school]
 		elif _storm():
 			hints = ["ice","fire","water"]
 		elif _mirror():
@@ -590,8 +608,19 @@ const STORY := [
 	"The seed casts a shadow toward the observatory.",
 	"A mirror shard is guarding the last lens.",
 	"The weather jar cracked. Its keeper is missing.",
-	"Listen. The storm is repeating our spells."
+	"Listen. The storm is repeating our spells.",
+	"The rune leads to a letter carved in stone.",
+	"The letters stir. One line has fangs.",
+	"The keeper is trapped between two pages.",
+	"Stars spill from the torn map.",
+	"The atlas is writing you into its next page."
 ]
+
+
+func _atlas() -> Creature:
+	if not d.active.is_empty() and d.active[0].memory.has("atlas"):
+		return d.active[0]
+	return null
 
 
 func _boss() -> Creature:
@@ -605,6 +634,11 @@ func _guide() -> Dictionary:
 		return d.mystery.lesson()
 	if d.visitors:
 		return {"goal":Loc.t(d.visitors.hud_hint()), "school":"water" if d.visitors.actors[0].hp > 0 else "air","bolt":true}
+	if _atlas():
+		var a := _atlas()
+		if a.memory.stage == 1 or a.memory.burn_until > a.age:
+			return {"goal":Loc.t("Strike the gold cover with an Earth Bolt."),"school":"earth","bolt":true}
+		return {"goal":Loc.t("Burn the red bookmark with a Fire Bolt."),"school":"fire","bolt":true}
 	if _storm():
 		var m := _storm().memory
 		if m.hungry and _storm().age>=m.recover_until:
@@ -621,6 +655,12 @@ func _guide() -> Dictionary:
 			1: return {"goal":Loc.t("Earth Bolt: shatter the glass."),"school":"earth","bolt":true}
 			2: return {"goal":word("Glass shattered. Strike the exposed heart!"),"school":"fire","bolt":true}
 	match d.encounters()[d.room].id:
+		"rune_snake":
+			if not d.active.is_empty():
+				var school: String = d.Ordinary._counter(d.active[0].memory.first)
+				return {"goal":word(d.encounters()[d.room].lesson),"school":school,"bolt":true}
+		"star_grain":
+			return {"goal":word(d.encounters()[d.room].lesson),"school":"telekinesis","bolt":true}
 		"ink_drops","foldling_crane":
 			return _choose_lesson()
 		"root_lurker":
@@ -643,6 +683,8 @@ func _chapter_ui(size: Vector2) -> void:
 				line = Loc.t("A note from the keeper. Let the storm go hungry.")
 			elif beat==10:
 				line = Loc.t("The storm clears. A rune glows inside the empty jar.")
+			elif beat==15:
+				line = Loc.t("The keeper steps out. A whale sings beneath the ink.")
 		elif not d.finished and d.clock < 8.0:
 			line = Loc.t(STORY[beat])
 	var danger := false
@@ -664,6 +706,11 @@ func _chapter_ui(size: Vector2) -> void:
 					"downdraft": line = Loc.t("Get clear of the downdraft!")
 					"inhale": line = Loc.t("The storm pulls you in! Move back.")
 				break
+	if _atlas() and not d.finished:
+		var m := _atlas().memory
+		if m.move == "floor_page" or m.floor_until > _atlas().age:
+			line = Loc.t("Stay on the stone bridge!") if m.page == "earth" else Loc.t("Step off the glowing page!")
+			danger = true
 	if _boss() and not d.finished:
 		var move: String = _boss().memory.get("phase_move","")
 		if move in ["thorn_volley","root_heave"]:
@@ -691,6 +738,18 @@ func _chapter_ui(size: Vector2) -> void:
 				_ui.draw_rect(Rect2(p,Vector2(163,36)),INK)
 				for j in 3:
 					_ui.draw_rect(Rect2(p+Vector2(10+j*49,14),Vector2(44,8)),MINT if j<progress else Color("465575"))
+	elif _atlas():
+		var a := _atlas()
+		var m := a.memory
+		var open: bool = m.stage == 1 or m.burn_until > a.age
+		point = d.Boss.Atlas.cover(a) if open else d.Boss.Atlas.ribbon(a)
+		var status := "%d / %d" % [m.hits,m.goal]
+		if m.stage == 1 and not m.wear:
+			status += "    ·    %.1f s" % maxf(0.0,m.jam_until-a.age)
+		_ui.draw_rect(Rect2(28,116,207,42),INK)
+		_label(status,Vector2(37,145),22,GOLD if open else MINT,189)
+	elif not d.active.is_empty() and d.active[0].cid == "rune_snake":
+		point = d.active[0].part_target(d.active[0].memory.head)
 	elif _storm():
 		_sky_meter(_storm())
 		if _storm().memory.hungry:

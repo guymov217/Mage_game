@@ -9,6 +9,11 @@ const PAGES := {
 	"lamp": ["The Library", "Light the reading lamp with a Fire Bolt."],
 	"seed": ["Greenhouse", "Water the wilted seed with a Water Bolt."],
 	"dial": ["The observatory", "Freeze the fountain with an Ice Bolt."],
+	"lift": ["The floating type", "Lift the stone letter with a Levitation Bolt."],
+	"snake": ["The living atlas", "The letters stir. One line has fangs."],
+	"seal": ["The sealed atlas", "Cut both ribbons with Blades Bolts."],
+	"orbit": ["The living atlas", "Stars spill from the torn map."],
+	"atlas": ["The living atlas", "Burn the red bookmark with a Fire Bolt."],
 	"jar": ["The observatory", "Keep a Lightning Beam on the left lens."],
 	"academy": ["The Academy", "Follow the gold star. Talk to the students with E."],
 	"library": ["The Library", "Dry nearby drops before they merge."],
@@ -24,6 +29,7 @@ const PAGES := {
 	"lesson": ["First lesson", "A Bolt travels far. A Burst hits nearby targets."],
 }
 const ART := {"lamp":"library","seed":"greenhouse","dial":"observatory","jar":"observatory",
+		"lift":"atlas","snake":"atlas","seal":"atlas","orbit":"atlas",
 		"trials":"duel","coop":"league","storm":"observatory","lesson":"practice"}
 var place := "academy"
 var page := Control.new()

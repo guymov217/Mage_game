@@ -276,3 +276,8 @@ test_observatory_puzzle
 test_storm_boss
 # Illustrated travel and status screens.
 test_travel_screen
+# Moonlit campus, chapter four, the living atlas and its keeper.
+test_academy_art
+test_atlas_chapter
+test_atlas_puzzle
+test_atlas_boss

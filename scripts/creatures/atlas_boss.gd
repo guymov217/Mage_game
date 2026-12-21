@@ -1,0 +1,379 @@
+extends RefCounted
+## The chapter-four Atlas. Progress is per spell, never per contact.
+## The ribbon is a real part of the tome's posed voxel mesh. Hide it while
+## burnt so CreatureTrace can't hit an invisible ribbon on the other side.
+const Art := preload("res://scripts/creatures/atlas_boss_art.gd")
+const TABLE := "res://data/creatures/bestiary/open_tome.json"
+const PAGES := ["earth","fire","water"]
+const BINDINGS := ["spine","left_binding","right_binding"]
+const GOLD := Color("ffce70")
+const RED := Color("fc3054")
+static var _cfg := {}
+
+
+static func _read(row: Dictionary) -> Dictionary:
+	var out := {}
+	for key in row:
+		var item: Variant = row[key]
+		if item is Dictionary:
+			out[key] = item.value if item.has("value") else _read(item)
+	return out
+
+
+static func mass_kg() -> float:
+	if _cfg.is_empty():
+		_cfg = _read(JSON.parse_string(FileAccess.get_file_as_string(TABLE)))
+	return float(_cfg.body.mass_kg)
+
+
+static func enter(a: Creature) -> void:
+	mass_kg()
+	var hard: bool = a.director.activity == "expert"
+	a.memory.merge({"atlas":true,"hard":hard,"page":"earth","move":"","wind":0.0,
+		"jam_until":0.0,"burn_until":0.0,"regrowths":0,"hits":0,
+		"goal":int(_cfg.boss.solving_hits[3 if hard else 2]),"unbound":false,
+		"floor_until":0.0,"lanes":[0.0],"floor_start":0.0,"floor_center":Vector3.ZERO,
+		"strike_at":0.0,"next":"","ready":{},"echo_at":0.0,"echo_target":Vector3.ZERO,
+		"freeze_until":0.0,"grip_until":0.0,"seen":-1.0,"shut":false,
+		"guard_until":0.0,"smear":false,"wear":false,"sheets":a._remaining.duplicate(),
+		"hit_at":-1.0,"last_hit":Vector3.ZERO,"stamp":0.0},true)
+	a.next_attack = a.age + 1.55
+	Art.enter(a)
+
+
+# Coordinates in the source volume, transformed by the animated part
+# instead of its physics proxy. The ribbon's lower tassel is the widest.
+static func _mark(a: Creature, part: String, local: Vector3) -> Vector3:
+	var model: Node3D = a.visual.get_node(part)
+	return model.to_global(local - a.visual._pivot(part))
+
+
+static func ribbon(a: Creature) -> Vector3:
+	return _mark(a,"bookmark",Vector3(0.99,-2.12,2.22))
+
+
+static func cover(a: Creature, side := -1.0) -> Vector3:
+	return _mark(a,"left_binding" if side < 0 else "right_binding",Vector3(side*1.45,0.22,-1.25))
+
+
+static func _ribbon_visible(a: Creature, show: bool) -> void:
+	var node := a.visual.get_node("bookmark")
+	node.visible = show
+
+
+static func _jam(a: Creature) -> void:
+	var m := a.memory
+	m.stage = 1
+	m.shut = false
+	m.seen = -1.0
+	m.burn_until = 0.0
+	m.jam_until = a.age + float(_cfg.mechanic.jam_s)
+	_ribbon_visible(a,false)
+	a.director.flash(ribbon(a),GOLD,0.74)
+	a.director.cue(a,"weakness")
+
+
+static func _wear(a: Creature) -> bool:
+	for part in ["left_pages","right_pages"]:
+		var original := float(a.memory.sheets.get(part,0))
+		if original <= 0.0 or float(a._remaining.get(part,0)) > (1.0-float(_cfg.boss.pages_jam_share))*original:
+			return false
+	return true
+
+
+static func hit(a: Creature, school: String, form: String, power: float, at: Vector3, payload: String) -> void:
+	var m := a.memory
+	var d = a.director
+	var elements := [school,payload]
+	var part := a.last_part
+	if "ice" in elements:
+		m.freeze_until = a.age + float(_cfg.schools.ice.freeze_s)
+	if "water" in elements:
+		m.smear = true
+	if "telekinesis" in elements or "shadow" in elements:
+		m.grip_until = a.age + float(_cfg.schools.telekinesis.grip_s if "telekinesis" in elements else _cfg.schools.shadow.blind_s)
+		m.guard_until = 0.0
+		m.shut = false
+	if "lightning" in elements and m.move == "page_cast":
+		a.telegraph = 0.0
+		m.move = ""
+		a.next_attack = a.age + float(_cfg.schools.lightning.stun_s)
+	if not m.wear and _wear(a):
+		m.wear = true
+		if m.stage == 0:
+			_jam(a)
+		return
+	if m.stage == 0:
+		if m.burn_until > 0.0:
+			return
+		if m.move == "leaf_cut" and part.ends_with("turning_leaf") and ("fire" in elements or "blades" in elements):
+			m.move = ""
+			a.telegraph = 0.0
+			a.next_attack = a.age + float(_cfg.motion.turn_page_s)
+		var touches := part == "bookmark" or at.distance_to(ribbon(a)) < 0.66
+		if touches and "blades" in elements:
+			_jam(a)
+		elif "fire" in elements and (form == "rune" or (touches and not m.shut and a.age >= m.guard_until)):
+			m.burn_until = a.age + float(_cfg.mechanic.ribbon_burn_s)
+			m.seen = -1.0
+			m.shut = false
+			d.flash(ribbon(a),RED,0.52)
+		return
+	if part not in BINDINGS or (not m.wear and a.age >= m.jam_until):
+		return
+	# Stone lodges in the stitching for two marks. Other heavy Bolts use
+	# their actual momentum, not the spell's visual size.
+	var stone := "earth" in elements and form == "bolt"
+	var ev: CastEvent = d.projectiles.event_for(a.last_spell_id)
+	var force := power * float(CreatureDirector._balance.spell_impulse)
+	if ev != null and ev.spec != null:
+		force = ev.spec.speed_mps * ev.spec.mass_kg
+	if not stone and force < float(_cfg.mechanic.solving_hit_J):
+		return
+	m.hits = mini(m.goal,int(m.hits)+(2 if stone else 1))
+	m.hit_at = a.age
+	m.last_hit = at
+	m.unbound = int(m.hits)*2 >= int(m.goal)
+	d.flash(at,GOLD,0.83)
+	if m.hits >= m.goal:
+		d.flash(a.pos(),Color.WHITE,1.4)
+		d.defeat(a)
+
+
+# The Master tries to catch a held fire orb, but can't defend while
+# writing. Register the condition at release, never retroactively in flight.
+static func release(a: Creature, shot: CastEvent) -> void:
+	if shot == null or shot.spec == null:
+		return
+	var m := a.memory
+	if m.shut and shot.spec.form == "bolt" and shot.spec.subject == "fire":
+		m.guard_until = a.age + minf(0.9,shot.tip.distance_to(ribbon(a))/maxf(shot.spec.speed_mps,1.0)+0.12)
+
+
+static func _watch(a: Creature) -> void:
+	var m := a.memory
+	var ch: ChargedSpell = a.director.caster.charge
+	if not m.hard or ch == null or ch.ev.spec.subject != "fire" or m.move != "" or m.stage == 1 or m.burn_until > 0.0 or a.age < m.grip_until:
+		m.seen = -1.0
+		m.shut = false
+		return
+	if m.seen < 0.0:
+		m.seen = a.age
+	m.shut = a.age - float(m.seen) > float(_cfg.ai.tiers.hard.read_delay_s)+0.52
+
+
+static func _warn(a: Creature, move: String) -> void:
+	var m := a.memory
+	m.move = move
+	var data: Dictionary = _cfg.attacks[move]
+	var tier: Dictionary = _cfg.ai.tiers.hard if m.hard else _cfg.ai.tiers.trials
+	m.wind = float(data.telegraph_s) * maxf(1.0 if move == "page_cast" else 0.9,float(tier.telegraph_k))
+	m.target = a.director.player()
+	if move == "floor_page":
+		# Commit the footprint now. Cracking the spine during the warning
+		# must never add a new dangerous lane under a moving student.
+		m.lanes = [0.0,-4.8,4.8] if m.unbound and m.page != "earth" else [0.0]
+		m.floor_center = Vector3(m.target.x,0.0,m.target.z)
+	a.director.warn(a,m.wind)
+
+
+static func _choose(a: Creature) -> void:
+	var m := a.memory
+	var d = a.director
+	if d.challenge and d.challenge.phase in ["tell","fire"]:
+		return
+	var gap := a.pos().slide(Vector3.UP).distance_to(d.player().slide(Vector3.UP))
+	if m.next != "":
+		var request: String = m.next
+		m.next = ""
+		_warn(a,request)
+		return
+	for move in ["spine_slam","cover_clap","leaf_cut"]:
+		if move == "spine_slam" and not m.unbound:
+			continue
+		if move == "leaf_cut" and (m.stage == 1 or a.age < m.freeze_until):
+			continue
+		if a.age >= float(m.ready.get(move,0.0)) and gap <= float(_cfg.attacks[move].range_m[1]):
+			_warn(a,move)
+			return
+	if m.stage == 0 and m.burn_until == 0.0 and a.age >= m.freeze_until:
+		m.page = PAGES[int(m.turn)%3]
+	_warn(a,"page_cast")
+
+
+static func tick(a: Creature, dt: float) -> void:
+	var m := a.memory
+	var d = a.director
+	if m.burn_until > 0.0 and a.age >= m.burn_until:
+		_jam(a)
+	if m.stage == 1 and not m.wear and a.age >= m.jam_until:
+		m.stage = 0
+		m.regrowths += 1
+		m.grip_until = a.age + 1.0
+		_ribbon_visible(a,true)
+		d.flash(ribbon(a),RED,0.43)
+	var away: bool = m.stage == 1 or (m.burn_until > 0.0 and m.burn_until-a.age < 0.43)
+	a.face(a.pos()*2.0-d.player() if away else d.player(),dt)
+	var goal := a.home + Vector3.UP*(0.09*sin(a.age*1.6))
+	if m.move == "spine_slam":
+		goal.y += 1.6
+	elif m.move == "cover_clap":
+		goal.y -= 0.87
+	a.seek(goal,3.3 if m.move in ["spine_slam","cover_clap"] else float(a.cfg.speed),dt)
+	_watch(a)
+	if m.floor_until > 0.0:
+		_floor_tick(a)
+	if m.echo_at > 0.0 and a.age >= m.echo_at:
+		m.echo_at = 0.0
+		d.shoot_from(a,Art.pen(a),m.page,m.echo_target,0.55)
+	if a.telegraph > 0.0:
+		if m.move in ["page_cast","page_storm"] and a.telegraph > float(_cfg.attacks[m.move].aim.lock_s):
+			m.target = d.player()
+	else:
+		if m.move != "":
+			m.move = "" # Interrupted windup
+			a.next_attack = maxf(a.next_attack,a.age+0.65)
+		if a.age >= a.next_attack and a.age >= m.floor_until:
+			_choose(a)
+	if not d.yard.headless and a.age >= m.stamp:
+		Art.draw(a,ribbon(a),cover(a),cover(a,1.0))
+
+
+static func fire(a: Creature) -> void:
+	var m := a.memory
+	var d = a.director
+	var move: String = m.move
+	if move == "":
+		return
+	var attack: Dictionary = _cfg.attacks[move]
+	m.move = ""
+	m.ready[move] = a.age + float(attack.cooldown_s)
+	a.next_attack = a.age + float(attack.recover_s)
+	var enraged: bool = m.regrowths >= 2 or a.age >= float(_cfg.boss.enrage_s)
+	match move:
+		"page_cast":
+			var power := float(attack.power)*(0.5 if m.smear else 1.0)
+			m.smear = false
+			d.shoot_from(a,Art.pen(a),m.page,m.target,power)
+			m.turn += 1
+			if enraged:
+				m.echo_at = a.age + float(_cfg.mechanic.echo_s)
+				m.echo_target = m.target
+				a.next_attack = m.echo_at + 0.3
+			var fan: bool = (m.stage == 1 or m.unbound) and m.turn % 2 == 0
+			m.next = "page_storm" if fan and a.age >= float(m.ready.get("page_storm",0.0)) else "floor_page"
+		"floor_page":
+			m.floor_start = a.age
+			m.floor_until = a.age + float(attack.page_s)
+			m.strike_at = a.age
+			if m.page == "earth":
+				_bridge(a)
+			var k := float(_cfg.mechanic.jam_cadence_k if m.stage == 1 else _cfg.mechanic.regrow_speedup if m.regrowths > 0 else 1.0)
+			a.next_attack = m.floor_until + (0.11 if m.hard else 0.47)*k
+		"page_storm":
+			# Light paper leaves are independent sweeps. Ward and intact
+			# scenery resolve each one through the trial projectile path.
+			var start := Art.pen(a)
+			var axis := start.direction_to(m.target)
+			var skip: Array[RID] = d.projectiles._parts(a)
+			for i in 8:
+				var v := axis.rotated(Vector3.UP,deg_to_rad(-15.0+30.0*i/7.0))*11.0
+				d.projectiles._shot(start,v,0.10,"air",0.084,null,skip,0.0,true)
+				d.projectiles._shots.back()["atlas_fan"] = i
+			a.next_attack = a.age + (0.82 if m.hard else 1.15)
+		_:
+			_contact(a,move,attack)
+
+
+static func _contact(a: Creature, move: String, attack: Dictionary) -> void:
+	var d = a.director
+	var p: Vector3 = d.player()
+	var source := a.pos()
+	source.y = p.y
+	var slam := move == "spine_slam"
+	if slam:
+		source = a.memory.target
+		source.y = p.y
+		d.flash(Vector3(source.x,0.1,source.z),GOLD,1.75)
+	var reach := float(attack.push.radius_m if slam else attack.range_m[1])
+	if source.distance_to(p) > reach:
+		return
+	var wall: Dictionary = d.projectiles._ray(source,p)
+	if not wall.is_empty():
+		if move == "cover_clap" and wall.collider is Breakable:
+			for field in d.projectiles._fields:
+				if wall.collider in field.panels:
+					wall.collider.burst_now(wall.position,source.direction_to(p),float(attack.push.J_Ns))
+					a.stagger = float(attack.wall_stun_s)
+					break
+		return
+	if move == "leaf_cut":
+		d.paper_cut(a,0.36)
+		if not d.warded():
+			d.disrupt("tremor",0.30,0.03)
+		return
+	var impulse := float(attack.push.J_Ns)
+	if slam:
+		impulse *= 1.0 - 0.5 * source.distance_to(p)/reach
+	var way := a.pos().direction_to(p)
+	if slam:
+		way = (way.slide(Vector3.UP) + Vector3.UP*0.63).normalized()
+	d.strike_at(a.pos(),"earth",impulse/24.0,"",null,{},way)
+
+
+static func _bridge(a: Creature) -> void:
+	var deck := StaticBody3D.new()
+	deck.collision_layer = VoxelPart.LAYER_WORLD
+	deck.name = "RaisedFolio"
+	var col := CollisionShape3D.new()
+	var shape := BoxShape3D.new()
+	var strip: Array = _cfg.attacks.floor_page.strip_m
+	shape.size = Vector3(strip[0],0.10,strip[1])
+	col.shape = shape
+	deck.add_child(col)
+	a.director.add_child(deck)
+	deck.global_position = a.memory.floor_center + Vector3.UP*0.05
+	a.memory.bridge = deck
+
+
+static func cleanup(a: Creature) -> void:
+	_remove_bridge(a)
+	if is_instance_valid(a.memory.get("scripture")):
+		a.memory.scripture.queue_free()
+
+
+static func _remove_bridge(a: Creature) -> void:
+	var deck: StaticBody3D = a.memory.get("bridge")
+	if is_instance_valid(deck):
+		deck.collision_layer = 0
+		deck.queue_free()
+	a.memory.erase("bridge")
+
+
+static func _floor_tick(a: Creature) -> void:
+	var m := a.memory
+	if a.age >= m.floor_until:
+		m.floor_until = 0.0
+		_remove_bridge(a)
+		return
+	var d = a.director
+	var p: Vector3 = d.player()
+	if p.y > float(_cfg.motion.floor_reach_m) or a.age < m.strike_at:
+		return
+	var floor_spec: Dictionary = _cfg.attacks.floor_page
+	var offset: Vector3 = (p - m.floor_center).slide(Vector3.UP)
+	var on_strip := false
+	for lane: float in m.lanes:
+		if absf(offset.z - lane) <= float(floor_spec.strip_m[1])*0.5 and absf(offset.x) <= float(floor_spec.strip_m[0])*0.5:
+			on_strip = true
+			break
+	var earth: bool = m.page == "earth"
+	if earth == on_strip or offset.length() > float(floor_spec.earth_reach_m):
+		return
+	if m.page == "water":
+		d.disrupt("slow",0.24,float(floor_spec.slow))
+		d.disrupt("atlas_soaked",float(_cfg.schools.water.soak_s))
+		m.strike_at = a.age+0.16
+	else:
+		d.strike_at(Vector3(p.x,0.01,p.z),m.page,float(floor_spec.push.J_Ns)/24.0 if earth else 0.17)
+		m.strike_at = a.age + (0.5 if earth else 0.25)

@@ -10,7 +10,7 @@ const SNOW := Color("fff1ca")
 const BLUE := Color("8cdeec")
 const LEAF := Color("79e0ae")
 const PROFILES := {
-	"academy": Color("647298"), "library": Color("a57178"),
+	"atlas": Color("b87568"), "academy": Color("647298"), "library": Color("a57178"),
 	"greenhouse": Color("45958d"), "observatory": Color("7769a3"),
 	"duel": Color("926078"), "practice": Color("59869b"),
 	"maker": Color("b57162"), "league": Color("88638b"),
@@ -242,6 +242,29 @@ static func _destination(c: Control, place: String, t: float) -> void:
 	var base := Vector2(1091,554)
 	_cut(c,[795,588,862,523,935,537,1064,524,1209,536,1305,524,1370,596],INK)
 	match place:
+		"atlas":
+			for side in [-1,1]:
+				_tower(c,base+Vector2(side*176,0),0.9,t)
+				_hall(c,base+Vector2(side*115,0),0.75,GOLD,t)
+			_hall(c,base,0.92,BLUE,t)
+			var seal := base-Vector2(0,292)
+			_aura(c,seal,140,Color(GOLD,0.42))
+			for i in 2:
+				c.draw_arc(seal,79+i*7,0,TAU,96,GOLD,1.4,true)
+			for i in 12:
+				var spoke := Vector2.from_angle(i*PI/6)
+				c.draw_line(seal+spoke*68,seal+spoke*84,GOLD,1.5,true)
+				_star(c,seal+spoke*93,4 if i%3 else 8,SNOW)
+			_star(c,seal,20,BLUE)
+			var spine := seal+Vector2(0,61+sin(t*1.6)*4)
+			for side: float in [-1.0,1.0]:
+				_cut(c,[0,7,73*side,-10,90*side,-64,34*side,-54,0,-34],INK,spine)
+				_cut(c,[0,2,72*side,-13,88*side,-62,32*side,-53,0,-31],GOLD,spine)
+				_cut(c,[0,-4,62*side,-20,76*side,-62,34*side,-53,0,-32],SNOW,spine)
+				for i in 3:
+					var p := spine+Vector2(13*side,-29+i*7)
+					c.draw_line(p,p+Vector2(42*side,-14),Color("ac7453"),2,true)
+			_cut(c,[0,-9,9,-10,12,25,5,20,0,26],Color("ef404e"),spine)
 		"library":
 			for j in 2:
 				var p := base+Vector2(-132+264*j,0)

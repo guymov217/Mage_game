@@ -42,6 +42,8 @@ func key_press(key: Key) -> void:
 		choose(22)
 	elif key == KEY_F8:
 		choose(26)
+	elif key == KEY_F9:
+		choose(27)
 	elif key == KEY_F7:
 		choose(25)
 	elif key == KEY_F6:
@@ -57,8 +59,8 @@ func choose(id: int) -> void:
 		leave("track", id)
 	elif id == 20:
 		leave("trial", selected if cleared >= spans[selected].y else -1)
-	elif id in [22,23,24,25,26]:
-		leave(["story","garden","visitors","expert","sky"][id-22])
+	elif id in [22,23,24,25,26,27]:
+		leave(["story","garden","visitors","expert","sky","atlas"][id-22])
 	elif id == 21:
 		leave()
 	elif id >= 10 and id < 10+spans.size() and spans[id-10].x <= cleared:
@@ -71,14 +73,14 @@ func _draw() -> void:
 	begin()
 	plate(Rect2(121,65,1158,705))
 	var current := Course.resume_chapter()
-	var names := [Loc.t("The missing page"),Loc.t("The dry canal"),Loc.t("The observatory")]
-	var hotkeys := ['F5','Shift+F5','F8']
-	for i in 3:
+	var names := [Loc.t("The missing page"),Loc.t("The dry canal"),Loc.t("The observatory"),Loc.t("The living atlas")]
+	var hotkeys := ['F5','Shift+F5','F8','F9']
+	for i in names.size():
 		var label := "%s    %s   %d/%d" % [hotkeys[i],names[i],Course.bookmark(i),Course.pages(i)]
-		button([22,23,26][i],Rect2(155+i*281,699,272,49),label)
+		button([22,23,26,27][i],Rect2(155+i*217,699,210,49),label)
 		if i==current:
-			draw_rect(Rect2(155+i*281,746,272,2),MINT)
-	button(24,Rect2(998,699,237,49),'F6    '+Loc.t("Garden visitors"))
+			draw_rect(Rect2(155+i*217,746,210,2),MINT)
+	button(24,Rect2(1023,699,212,49),'F6    '+Loc.t("Garden visitors"))
 	line("ORDAN    /    "+Loc.t("Class journal").to_upper(),Vector2(158,119),498,23,GOLD,true)
 	button(25,Rect2(675,87,343,46),'F7    '+Loc.t("Master trials")+"   %d/%d" % [Course.checkpoint(Course.MASTER),spans[-1].y])
 	button(21,Rect2(1033,87,205,46),'Esc    '+Loc.t("Back"))

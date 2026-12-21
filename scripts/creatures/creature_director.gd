@@ -91,6 +91,7 @@ static func open(parent: Node, index: int, headless: bool, mixed_chapter := fals
 			c = College.new()
 			(c as College).theme = "greenhouse"
 		3: c = load("res://scripts/ordan/maps/observatory.gd").new()
+		4: c = load("res://scripts/ordan/maps/atlas_hall.gd").new()
 		_: c = Courtyard.new()
 	c.trial_room = true
 	parent.add_child(c)
@@ -113,7 +114,7 @@ static func open(parent: Node, index: int, headless: bool, mixed_chapter := fals
 	if not headless:
 		if chapter == 1:
 			(c as LibraryDuel).hall.light_duelists(c.wizards)
-		d._score = OrdanScore.attach(c, "library" if chapter == 1 else "courtyard", c.wizards, c.columns)
+		d._score = OrdanScore.attach(c, "library" if chapter in [1,4] else "courtyard", c.wizards, c.columns)
 		d._score.begin()
 	d._begin(start)
 	return d
@@ -141,8 +142,10 @@ func _begin(start: Vector3) -> void:
 		add_child(visitors)
 		visitors.start(self)
 		first = player() + Vector3(6.4,0.1,0)
-	elif activity in ["scribe","canal","frost","prism"]:
+	elif activity in ["scribe","canal","frost","prism","lift","seal"]:
 		var puzzle := "observatory_puzzle" if activity in ["frost","prism"] else "academy_mystery"
+		if activity in ["lift","seal"]:
+			puzzle = "atlas_puzzle"
 		mystery = load("res://scripts/creatures/%s.gd" % puzzle).new()
 		add_child(mystery)
 		mystery.start(self)
@@ -219,7 +222,10 @@ func spawn(cid: String, center: Vector3, model_key: String = "") -> Creature:
 	var a := Creature.new()
 	a.name = "%s_%d" % [cid, _next_id]
 	add_child(a)
-	a.setup(self, cid, _next_id, _profiles[cid].duplicate(), center, key)
+	var profile: Dictionary = _profiles[cid].duplicate()
+	if cid == "open_tome" and yard.trial_room and yard.name == "AtlasHall":
+		profile.mass = Boss.Atlas.mass_kg()
+	a.setup(self, cid, _next_id, profile, center, key)
 	var facing := player() - center
 	a.set_pose(Transform3D(Basis(Vector3.UP, atan2(facing.x, facing.z)), center))
 	_next_id += 1

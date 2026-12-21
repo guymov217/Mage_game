@@ -4,6 +4,7 @@ extends RefCounted
 ## No timers outside the director's simulation. All temporary props belong to
 ## the creature and leave the tree with it, including a shattered screen.
 
+const Atlas := preload("res://scripts/creatures/atlas_boss.gd")
 const Green := preload("res://scripts/creatures/greenheart.gd")
 const Storm := preload("res://scripts/creatures/storm_boss.gd")
 const PAGES := ["earth", "fire", "water"]
@@ -39,6 +40,9 @@ static func enter(a: Creature) -> void:
 	m.merge({"stage": 0, "resolved": [], "turn": 0, "marks": [], "target": d.player()}, true)
 	match a.cid:
 		"open_tome":
+			if d.yard.trial_room and d.yard.name == "AtlasHall":
+				Atlas.enter(a)
+				return
 			d.note("Burn the red bookmark with Fire, then strike the cover.")
 		"forgotten_lecturer":
 			m.lesson = ""
@@ -122,6 +126,8 @@ static func _cleanup(a: Creature, _cause: String) -> void:
 		Green.cleanup(a)
 	if a.memory.has("storm"):
 		Storm.CloudArt.cleanup(a)
+	if a.memory.has("atlas"):
+		Atlas.cleanup(a)
 	for pool in a.memory.get("pools", []):
 		if is_instance_valid(pool):
 			pool.collision_layer = 0
@@ -143,6 +149,9 @@ static func tick(a: Creature, dt: float) -> void:
 		goal.y = 0.0
 	var player: Vector3 = d.player()
 	var speed := float(a.cfg.speed)
+	if m.has("atlas"):
+		Atlas.tick(a,dt)
+		return
 	# A burned book turns around and offers its leather covers.
 	if a.cid == "open_tome" and int(m.stage) > 0:
 		a.face(2.0*a.pos() - player, dt)
@@ -255,6 +264,9 @@ static func tick(a: Creature, dt: float) -> void:
 
 
 static func fire(a: Creature) -> void:
+	if a.memory.has("atlas"):
+		Atlas.fire(a)
+		return
 	if a.memory.has("storm"):
 		Storm.fire(a)
 		return
@@ -316,6 +328,8 @@ static func cast(a: Creature, school: String, _form: String, _power: float, _aim
 		Green.release(a, school, _form, _aim)
 	if m.has("storm"):
 		Storm.on_release(a, d.last_cast)
+	if m.has("atlas"):
+		Atlas.release(a,d.last_cast)
 	if a.cid == "mirror_double" and d.last_cast != null:
 		m.pattern.append(d.last_cast)
 		if m.pattern.size() > int(_rules.replays):
@@ -362,6 +376,8 @@ static func protects(a: Creature, school: String, _at: Vector3, payload: String)
 		"forgotten_lecturer":
 			return part == "slate"
 		"open_tome":
+			if a.memory.has("atlas"):
+				return part == "bookmark" or part in Atlas.BINDINGS
 			return part == "bookmark" or (stage == 0 and part in ["right_binding", "left_binding", "spine"])
 		"pot_heart":
 			if a.memory.has("anchors"):
@@ -387,6 +403,9 @@ static func hit(a: Creature, school: String, _form: String, _power: float, at: V
 		if m.resolved.size() > 32:
 			m.resolved.pop_front()
 	var elements := [school, payload]
+	if m.has("atlas"):
+		Atlas.hit(a,school,_form,_power,at,payload)
+		return
 	if m.has("anchors"):
 		var before := int(m.heart_hits)
 		Green.hit(a, school, _form, at, payload)
