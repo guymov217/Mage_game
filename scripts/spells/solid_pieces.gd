@@ -1122,6 +1122,8 @@ func _flush() -> void:
 		ev.kind = p.kind
 		ev.school = p.school
 		ev.spell_name = p.form
+		if p.has_meta(&"fixed_throw"):
+			ev.set_meta(&"fixed_throw", true)
 		ev.point = e.at
 		var jv: Vector3 = e.jv
 		var way: Vector3 = jv.normalized() if jv.length() > 1e-6 else (e.dir as Vector3)

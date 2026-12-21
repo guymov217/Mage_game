@@ -238,3 +238,6 @@ test_college_arenas
 # Phase 6. Private brackets, vetoes, saved seats, finals and local awards.
 test_cup_draw
 test_cup_room
+# Phase 6. Aimed party throws, wall contacts and guest effects.
+test_party_throw
+test_party_slam_wire

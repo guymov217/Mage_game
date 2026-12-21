@@ -37,6 +37,8 @@ const DOWN := KnockbackModel.DOWN
 const FLY := KnockbackModel.FLY
 const TIER_NAMES := KnockbackModel.TIER_NAMES
 
+const PartyThrow := preload("res://scripts/duel/party_throw.gd")
+signal wall_slam(at: Vector3, normal: Vector3, speed: float)
 signal pushed(f: Fighter, info: Dictionary)       ## every push of a wizard: {P, dv, tier, dir, at, blast, tk}
 signal impact(f: Fighter, what: Object, J: float) ## a thrown wizard struck a prop, a wizard or the floor (what: null)
 
@@ -256,7 +258,8 @@ static func _hit(k: Knockback, ev: HitEvent, f: Fighter, part: VoxelPart, J: flo
 	if vert:
 		way = dir   # (the law's own direction, its vertical part clamped: _push keeps it)
 	if tk:
-		_grip(k, f, absf(P), way, part, at)
+		var slot := PartyThrow.source(ev, f) if wk == 1.0 and P > 0.0 and ek > 0.0 else -1
+		_grip(k, f, absf(P), way, part, at, slot)
 		return
 	_push(k, f, absf(P), way, Vector3.ZERO, part, at, false, ev, wk < 1.0, vert)
 
@@ -876,7 +879,7 @@ func _note(f: Fighter, info: Dictionary, follow: bool) -> void:
 ## (his drift and spin stopped), then moved at that tier (a rock, a stagger's step), never felled (Fighter.fall is not
 ## called). Gripped since its start, until cc_immunity_s after he stands, he cannot be gripped again (the throw alone) and
 ## a push on him is held to a stagger (guarded). A corpse: _grip_dead.
-static func _grip(k: Knockback, f: Fighter, P: float, way: Vector3, part: VoxelPart, at: Vector3) -> void:
+static func _grip(k: Knockback, f: Fighter, P: float, way: Vector3, part: VoxelPart, at: Vector3, thrower := -1) -> void:
 	var M := body_mass(f)
 	if M <= 0.0:
 		return
@@ -905,11 +908,19 @@ static func _grip(k: Knockback, f: Fighter, P: float, way: Vector3, part: VoxelP
 	var info := {"P": snappedf(P, 0.01), "dv": snappedf(dv, 0.001), "tier": tier, "dir": v.normalized(), "at": at, "blast": false, "tk": true, "school": "telekinesis", "held": held}
 	var can_grip := k != null and not held and float(k.grip_guard.get(fid, -1.0)) <= k.clock
 	if can_grip:
+		# A deliberate bolt can scoop up a standing rival without requiring
+		# a perfect large glyph. A weak graze still gives the short nudge.
+		if thrower >= 0 and P / M >= Tuning.f("party.throw_min_dv") and tier < DOWN:
+			tier = DOWN
+			info.tier = tier
 		var lift := tier >= DOWN and f.state == "stand"
 		if lift:
 			var dn: Array = Tuning.arr("knockback.down_s")
 			f.fall(Tuning.f("knockback.tk_grip_s") + float(dn[0 if tier <= DOWN else 1]), true)
 		k.grips.append({"f": f, "t": Tuning.f("knockback.tk_grip_s") if lift else Tuning.f("knockback.tk_hold_s"), "v": v, "tier": tier, "mode": "lift" if lift else "hold", "parts": []})
+		if lift and thrower >= 0:
+			k.grips.back()["thrower"] = thrower
+			info.thrower = thrower
 		k.grip_guard[fid] = INF   # (until he stands again, then cc_immunity_s: _guards)
 		k.downs[fid] = f          # (and the no-juggling guard with it)
 		k.record.append(info.merged({"f": f, "grip": true}))
@@ -983,6 +994,11 @@ static func _throw(k: Knockback, f: Fighter, v: Vector3, info: Dictionary, parts
 	_sound(f, tier, at)
 	if k != null:
 		k._note(f, info, live and tier >= DOWN)
+		if live and tier >= DOWN and info.has("thrower"):
+			var flight: Dictionary = k.flights[f.get_instance_id()]
+			flight.thrower = info.thrower
+			flight.v = v
+			flight.launch = v
 
 
 func _grips(dt: float) -> void:
@@ -1017,9 +1033,14 @@ func _grips(dt: float) -> void:
 			continue
 		if float(g.t) <= 0.0:
 			var at: Vector3 = f.torso.global_position if parts.is_empty() or not is_instance_valid(parts[0]) else (parts[0] as VoxelPart).global_position
+			var steer := g.has("thrower") and PartyThrow.eligible(DuelMatch.current, g.thrower, f)
+			if steer:
+				g.v = PartyThrow.aimed(DuelMatch.current, g.thrower, (g.v as Vector3).length())
 			var info := {"P": 0.0, "dv": (g.v as Vector3).length(), "tier": g.tier, "dir": (g.v as Vector3).normalized(), "at": at, "blast": false, "tk": true, "school": "telekinesis"}
 			if String(g.mode) == "dead":
 				info["dead"] = true
+			if steer:
+				info.thrower = g.thrower
 			_throw(self, f, g.v, info, parts)
 			if String(g.mode) == "dead":
 				g.thrown = true
@@ -1133,11 +1154,32 @@ func _flights(dt: float) -> void:
 		var speed := vel.length()
 		var peak := float(fl.peak)
 		var before: Vector3 = fl.v
-		if speed > 3.5:
+		if fl.has("thrower") and not fl.has("helped") and not gripped(f) and PartyThrow.recover(f):
+			fl.helped = true
+		if fl.has("thrower") and not fl.has("landed") and not fl.has("slammed"):
+			# A hand often meets the wall a step before the torso. Remember
+			# the approaching speed briefly while the joints absorb the blow.
+			var recent := float(fl.age) - float(fl.get("approach", 0.0)) <= 0.11
+			if Vector2(before.x, before.z).length() >= 2.4 and (not recent or before.length() >= (fl.launch as Vector3).length()):
+				fl.launch = before
+				fl.approach = fl.age
+				recent = true
+			if recent:
+				var hit := PartyThrow.contact(f, fl.launch)
+				if not hit.is_empty():
+					fl.slammed = true
+					fl.landed = true
+					PartyThrow.rebound(f, hit.normal, hit.speed)
+					PartyThrow.show_slam(hit.at, hit.normal, hit.speed)
+					wall_slam.emit(hit.at, hit.normal, hit.speed)
+		if speed > 3.5 and not fl.has("slammed"):
 			_strike_props(f, fl, vel, before)
 			_strike_wizards(f, fl, vel)
 		fl.peak = maxf(peak, speed)
-		if float(fl.peak) >= Tuning.f("knockback.impact_min_mps") and speed < float(fl.peak) * 0.5 and not fl.has("landed"):
+		# A limb may hit first. During aimed throws a sudden drop in
+		# midair is not ground contact and must not silence the wall hit.
+		var grounded := not fl.has("thrower") or tor.global_position.y - f.ground_level <= 0.8 * f.S
+		if grounded and float(fl.peak) >= Tuning.f("knockback.impact_min_mps") and speed < float(fl.peak) * 0.5 and not fl.has("landed"):
 			fl.landed = true
 			_land(f, float(fl.peak) - speed, before)
 			_skid(f, before)
@@ -1272,6 +1314,8 @@ func _strike_wizards(f: Fighter, fl: Dictionary, vel: Vector3) -> void:
 			continue
 		var of = (p as VoxelPart).fighter
 		if not (of is Fighter) or not (of as Fighter).alive or (fl.struck as Dictionary).has(of.get_instance_id()) or met.has(of):
+			continue
+		if fl.has("thrower") and ((of as Fighter).untouchable or guarded(of)):
 			continue
 		met.append(of)
 	met.sort_custom(func(a, b): return (a as Fighter).slot < (b as Fighter).slot)

@@ -35,7 +35,7 @@ echo    8    Open arena - 4 to 8 wizards, creatures and respawns, offline with b
 echo    O    Co-op - 10 waves, 2 bosses, 1 to 4 wizards solo or on LAN
 echo    U    Private tournament - 8 or 16 entrants, solo or LAN, bots fill vacancies
 echo    F    Friends - host teams, a short party or an open arena on this LAN
-echo    K    Try party spells and gravity against the Student bot
+echo    K    Party vs Student - throw a rival with a large C, aim during lift
 echo    H    Host one duel on your local network
 echo    J    Join another computer on your local network
 echo    B    Duel the Student bot

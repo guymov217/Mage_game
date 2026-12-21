@@ -1,0 +1,137 @@
+extends RefCounted
+## Social rooms only. The referee reads normal player aim when the grip
+## expires. No client chooses a victim, a force or a collision point.
+const Rules := preload("res://scripts/duel/party_rules.gd")
+
+
+static func eligible(m: DuelMatch, slot: int, f: Fighter) -> bool:
+	if not is_instance_valid(m) or not Rules._authority(m) or m.decided or m.phase not in ["fight", "final_test"] \
+			or m.opts.get("cup", false) or m.opts.get("teams", false) or m.opts.get("coop", false) \
+			or not is_instance_valid(m.court) or m.court.rules.over or not is_instance_valid(f) \
+			or slot == f.slot or slot < 0 or slot >= m.cams.size() or not is_instance_valid(m.cams[slot]) \
+			or m.is_out(slot) or m.is_out(f.slot) or m.wizard(f.slot).f != f:
+		return false
+	return f.alive and not f.untouchable and m.wizard(slot).f.alive and not Rules.shielded(m, f.slot)
+
+
+static func source(ev: HitEvent, f: Fighter) -> int:
+	if ev.spell_name != "bolt" or ev.school != "telekinesis" or ev.radius_m > 0.0 \
+			or ev.has_meta(&"mix") or ev.has_meta(&"fixed_throw") or f.state != "stand" \
+			or not eligible(DuelMatch.current, ev.caster_id, f):
+		return -1
+	return ev.caster_id
+
+
+static func aimed(m: DuelMatch, slot: int, strength: float) -> Vector3:
+	# A little clearance over the floor for the default downward view.
+	# A high aim makes a lob. The normal per-wizard speed cap still applies.
+	var look: Vector3 = m.cams[slot].look_dir()
+	var lift := clampf(look.y + 0.25, -0.22, 0.58)
+	var speed := clampf(4.0 + 0.5 * strength, 4.6, 7.0)
+	return (Rules.facing(m, slot) + Vector3.UP * lift).normalized() * speed
+
+
+## Contact normals from the solver distinguish a masonry hit from a skid,
+## a brush along a wall, or the loss of velocity when a prop splinters.
+static func contact(f: Fighter, incoming: Vector3) -> Dictionary:
+	if not f.alive or f.untouchable:
+		return {}
+	for part: VoxelPart in [f.torso, f.head]:
+		if not is_instance_valid(part) or part.severed or not part.is_inside_tree():
+			continue
+		var state := PhysicsServer3D.body_get_direct_state(part.get_rid())
+		if state == null:
+			continue
+		for i in state.get_contact_count():
+			var wall := state.get_contact_collider_object(i)
+			if not wall is StaticBody3D or wall.is_queued_for_deletion() or not (wall.collision_layer & VoxelPart.LAYER_WORLD):
+				continue
+			var normal := state.get_contact_local_normal(i).normalized()
+			var speed := -incoming.dot(normal)
+			# A neighbouring limb may have taken the solver impulse first.
+			var stopped := state.linear_velocity.dot(normal) > -0.45 * speed
+			if absf(normal.y) <= 0.5 and speed >= 2.4 and (stopped or state.get_contact_impulse(i).length() > 0.01):
+				return {"at": state.get_contact_collider_position(i), "normal": normal, "speed": minf(speed, 12.0)}
+	return {}
+
+
+## Apply the existing get-up assistance once, after landing. The motor
+## still owns the rise. A wall touch in midair is not a landing.
+static func recover(f: Fighter) -> bool:
+	if not f.alive or f.limp or f.state != "down" or not f.can_stand() or is_instance_valid(f.grabbed_by):
+		return false
+	if f.torso.global_position.y - f.ground_level > Tuning.f("court.practice_landed_m") * f.S \
+			or absf(f.torso.linear_velocity.y) > Tuning.f("court.practice_landed_mps"):
+		return false
+	f.help_up()
+	f.down_timer = minf(f.down_timer, Tuning.f("court.practice_rest_s"))
+	return true
+
+
+static func rebound(f: Fighter, normal: Vector3, speed: float) -> void:
+	var away := Vector3(normal.x, 0.0, normal.z).normalized()
+	# One soft recoil. Do not restart the fall timer or apply another hit.
+	var dv := clampf(speed * 0.27, 0.6, 1.65) - Knockback.com_velocity(f).dot(away)
+	if dv > 0.0:
+		var push := Knockback._cap(f, away * minf(dv, 2.2))
+		for p: VoxelPart in f.parts:
+			if is_instance_valid(p) and not p.severed:
+				p.apply_central_impulse(push * p.mass)
+	var m := DuelMatch.current
+	if is_instance_valid(m) and is_instance_valid(m.wizard(f.slot)) and m.wizard(f.slot).f == f:
+		var hat := m.wizard(f.slot).hat
+		if is_instance_valid(hat) and not hat.flown:
+			hat.fly()
+
+
+static func show_slam(at: Vector3, normal: Vector3, speed: float) -> void:
+	var fx := Fx.current
+	if not is_instance_valid(fx) or fx.headless:
+		return
+	var pos := at + normal * 0.08
+	Sfx.play("thud", pos, clampf(speed / 6.0, 0.5, 1.0))
+	fx.burst("dust", pos, 9, normal, 0.5, Color("c5a2db"))
+	fx.burst("debris", pos, 8, normal, 0.6, Color("d2b086"))
+	var sparks := Stars.new()
+	fx.add_child(sparks)
+	sparks.global_position = pos
+	sparks.build(normal)
+
+
+## Three little stars spring from the stone and tumble back under gravity.
+## The meshes are cosmetic, scoped to this round, and never block the wand.
+class Stars extends Node3D:
+	var age := 0.0
+	var velocities: Array[Vector3] = []
+
+	func build(normal: Vector3) -> void:
+		var tangent := Vector3.UP.cross(normal).normalized()
+		var block := BoxMesh.new()
+		block.size = Vector3(0.105, 0.105, 0.105)
+		var gold := StandardMaterial3D.new()
+		gold.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		gold.albedo_color = Color(1.9, 1.36, 0.38)
+		var lilac := gold.duplicate() as StandardMaterial3D
+		lilac.albedo_color = Color(1.32, 0.6, 2.0)
+		for j in [-1, 0, 1]:
+			var star := Node3D.new()
+			add_child(star)
+			velocities.append(normal * 1.4 + tangent * j * 1.9 + Vector3.UP * (4.6 if j == 0 else 3.7))
+			for axis in [Vector3.RIGHT, Vector3.UP, Vector3.BACK]:
+				var beam := MeshInstance3D.new()
+				beam.mesh = block
+				beam.scale = Vector3.ONE * 0.68 + axis * 2.4
+				beam.material_override = lilac if j == 0 else gold
+				beam.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+				star.add_child(beam)
+
+	func _process(dt: float) -> void:
+		age += dt
+		if age >= 0.7:
+			queue_free()
+			return
+		for i in velocities.size():
+			var star := get_child(i) as Node3D
+			star.position = velocities[i] * age + Vector3.DOWN * (5.7 * age * age)
+			star.rotation = Vector3(age * 3.2, age * 4.0, (age + i) * 7.0)
+			star.scale = Vector3.ONE * maxf(0.01, 1.0 - smoothstep(0.32, 0.7, age))

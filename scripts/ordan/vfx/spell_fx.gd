@@ -692,6 +692,8 @@ func _solid_bolt() -> void:
 			options["cubes"] = _solid_cubes(0)
 		piece = SolidLink.physics.bolt(options)
 		if piece != null:
+			if school == "telekinesis" and (_mix_spec != null or is_finite(cast_heat)):
+				piece.set_meta(&"fixed_throw", true)
 			piece.count_mult = mult
 			impact_f = 1 << 30
 		return

@@ -6,6 +6,7 @@ extends RefCounted
 
 const MAX_BATCH := 512
 const MAX_FX := 128
+const MAX_SLAMS := 16 # One landing per player across two physics ticks.
 const SHAPES := ["front", "cone", "corridor", "cloud", "pool", "roll", "ring", "burst", "fan",
 	"wave", "vortex", "star", "lift", "drip", "line", "plane", "orbit", "grip"]
 const SURFACES := ["body", "ward", "floor", "wood", "stone", "none", "water", "metal"]
@@ -17,6 +18,9 @@ var _props: Array = []
 var _fuel := {}
 var _surfaces: SurfaceView
 var _pending: Array = []
+var _party := false
+var _slams: Array = []
+var _slam_due := false
 var _live := {}
 var _last_id := 0
 var _generation := 0
@@ -104,9 +108,12 @@ func bind(m: DuelMatch, is_host: bool) -> void:
 		return
 	_generation += 1
 	_host = is_host
+	_party = m.opts.get("party", false) and not m.opts.get("ranked", false)
 	_court = m.court
 	_director = SpellPresenter.director(_court)
 	_pending = []
+	_slams = []
+	_slam_due = false
 	_live.clear()
 	_props.clear()
 	_fuel.clear()
@@ -136,6 +143,8 @@ func bind(m: DuelMatch, is_host: bool) -> void:
 			b.tree_exiting.connect(_gone.bind(i, _generation))
 	if is_host:
 		_court.matter.surface.reaction.connect(_surface.bind(_generation))
+		if _party:
+			_court.knock.wall_slam.connect(_slam.bind(_generation))
 		for slot in _court.wizards.size():
 			var caster: Caster = m.casters[slot]
 			# Connected after DuelSpells.execute, so this sees the actual copies,
@@ -148,6 +157,15 @@ func bind(m: DuelMatch, is_host: bool) -> void:
 		var room := _court.structure.get_parent()
 		if room != _court:
 			room.child_entered_tree.connect(_cosmetic_rubble)
+
+
+func _slam(at: Vector3, normal: Vector3, speed: float, gen: int) -> void:
+	if not _host or gen != _generation or not is_instance_valid(_court) or _court.is_queued_for_deletion():
+		return
+	# No object or spell ID is needed. The host already resolved the collision.
+	var event := ["slam", 0, at, normal, speed]
+	if _slams.size() < MAX_SLAMS and _valid(event):
+		_slams.append(event)
 
 
 func _surface(pid: int, cue: Array, gen: int) -> void:
@@ -239,6 +257,14 @@ func drain() -> Array:
 					state.sample = beam.f
 					_pending.append(["aim", id, beam.contact.point])
 	_fields_tick()
+	# Older peers ignore an entire batch for one unknown event. Isolate these
+	# cosmetics, yielding to simultaneous prop damage for at most one tick.
+	if not _slams.is_empty() and (_pending.is_empty() or _slam_due):
+		var cues := _slams
+		_slams = []
+		_slam_due = false
+		return cues
+	_slam_due = not _slams.is_empty()
 	var out := _pending
 	_pending = []
 	return out
@@ -318,6 +344,9 @@ func _valid(a: Variant) -> bool:
 			return _vec(a[6]) and _vec(a[7]) and a[8] is int and a[8] in [0,1,2] and _scalar(a[9], 100.0) and _scalar(a[10], 1.0e6) and _scalar(a[11], 180.0) and a[12] is String and a[12] in ["", "backfire", "crumble", "perfect", "mix:" + a[5]]
 		"impact":
 			return a.size() == 5 and _vec(a[2]) and _vec(a[3]) and a[4] is String and a[4] in SURFACES
+		"slam":
+			return _party and a.size() == 5 and a[1] == 0 and _vec(a[2]) and _vec(a[3]) \
+				and a[3].is_normalized() and absf(a[3].y) <= 0.5 and _scalar(a[4], 40.0) and a[4] >= 0.1
 		"rune":
 			return a.size() == 4 and _vec(a[2]) and a[3] is bool
 		"aim":
@@ -336,13 +365,20 @@ func _valid(a: Variant) -> bool:
 func apply(events: Array) -> bool:
 	if _host or not is_instance_valid(_court) or not is_instance_valid(_director) or events.size() > MAX_BATCH:
 		return false
+	var slams := 0
 	for a in events:
 		if not _valid(a):
 			return false
+		if a[0] == "slam":
+			slams += 1
+			if slams > MAX_SLAMS:
+				return false
 	for a: Array in events:
 		match a[0]:
 			"hit", "gone":
 				_prop(a)
+			"slam":
+				preload("res://scripts/duel/party_throw.gd").show_slam(a[2], a[3], a[4])
 			"light", "char", "steam", "douse":
 				if not is_instance_valid(_props[a[1]]):
 					continue
