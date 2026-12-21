@@ -3,12 +3,13 @@ extends Node
 ## never advances the student's record. Free bestiary practice is separate.
 # Bookmarks are offsets within a chapter. Extending the story must not
 # invalidate a completed chapter or award battles on a direct visit.
-const BOOK := ["academy_page_v1","academy_seed_v1","academy_storm_v1","academy_atlas_v1","academy_ink_v1"]
-const PATHS := ["story","garden","sky","atlas","ink"]
-const ROOMS := [0,0,1,2,3,3,4,5,5,6,6,7,7,8,8,9,10,10,11,11,12]
-const TASKS := ["scribe","","","","canal","","","frost","","prism","","lift","","seal","","","bones","","sluice","",""]
+const BOOK := ["academy_page_v1","academy_seed_v1","academy_storm_v1","academy_atlas_v1","academy_ink_v1","academy_moth_v1"]
+const PATHS := ["story","garden","sky","atlas","ink","moth"]
+const TITLES := ["The missing page","The dry canal","The observatory","The living atlas","The ink vault","The Moth Hall"]
+const ROOMS := [0,0,1,2,3,3,4,5,5,6,6,7,7,8,8,9,10,10,11,11,12,13,13,14,14]
+const TASKS := ["scribe","","","","canal","","","frost","","prism","","lift","","seal","","","bones","","sluice","","","eyes","","loom",""]
 const BREAK := 4
-const STARTS := [0,BREAK,7,11,16]
+const STARTS := [0,BREAK,7,11,16,21]
 const MASTER := "academy_master_v1"
 var expert := false
 var mode := ""
@@ -76,7 +77,7 @@ static func bookmark(chapter: int) -> int:
 
 
 static func hub_stage() -> int:
-	if bookmark(4) > 0 or bookmark(3) > 0 or bookmark(2) == pages(2) or checkpoint() >= 7:
+	if bookmark(5) > 0 or bookmark(4) > 0 or bookmark(3) > 0 or bookmark(2) == pages(2) or checkpoint() >= 7:
 		return 3
 	if bookmark(1) == pages(1) or checkpoint() >= 5:
 		return 2
@@ -121,7 +122,7 @@ func destination() -> String:
 			"canal": return "seed"
 			"frost": return "dial"
 			"prism": return "jar"
-			"lift","seal","bones","sluice": return TASKS[beat]
+			"lift","seal","bones","sluice","eyes","loom": return TASKS[beat]
 	var next: int = ROOMS[beat] if story else index
 	match next:
 		0,1,2: return "library"
@@ -134,6 +135,8 @@ func destination() -> String:
 		10: return "leech"
 		11: return "eater"
 		12: return "whale"
+		13: return "moth"
+		14: return "mother"
 	return "trials"
 
 

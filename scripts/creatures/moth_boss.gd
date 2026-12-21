@@ -1,0 +1,778 @@
+extends RefCounted
+## Chapter 6. The existing eight moths are eight independent rigid bodies,
+## still seen by the actor's voxel trace. Their flight, hits and silk are
+## simulated on the director's clock. No spells are fired on the player's behalf.
+const Art := preload("res://scripts/creatures/moth_boss_art.gd")
+const FRAME := ["lantern","filigree","handle","finial"]
+const PHASE := ["blaze","flame","ember"]
+const WATER := Color("93d9ef")
+const GOLD := Color("fccaa8")
+const HONEY := Color("deeb93")
+const UP := Vector3.UP
+const DATA := "res://data/creatures/bestiary/moth_mother.json"
+static var _cfg := {}
+
+
+static func _values(data: Dictionary) -> Dictionary:
+	var result := {}
+	for k in data:
+		var row: Variant = data[k]
+		if row is Dictionary:
+			result[k] = row.value if row.has("value") else _values(row)
+	return result
+
+
+static func enter(a: Creature) -> void:
+	if _cfg.is_empty():
+		_cfg = _values(JSON.parse_string(FileAccess.get_file_as_string(DATA)))
+	var m := a.memory
+	var d = a.director
+	var hard: bool = d.activity=="expert"
+	var tier := "hard" if hard else "trials"
+	m.merge({"mother":true,"tier":tier,"hard":hard,"goal":int(_cfg.ai.difficulty[tier].douses),
+		"stage":0,"pane":0,"half":false,"wear":0.0,"frost_until":0.0,"dim_until":0.0,
+		"lure_until":0.0,"lure":Vector3.ZERO,"quiet_until":0.0,"shadow_until":0.0,
+		"open_until":0.0,"guard_until":0.0,"last_douse":-5.0,"fed_until":0.0,
+		"last_contact":-5.0,"bruise":"","bruise_until":0.0,"beam_hits":{},
+		"move":"","wind":0.0,"warn_at":0.0,"ready":{},"diver":"","dive_until":0.0,
+		"scorch":Vector3.ZERO,"burn_until":0.0,"next_burn":0.0,"gale_until":0.0,
+		"low_until":0.0,"grounded":false,"fell":false,"drop_at":0.0,"drop_hit":false,
+		"moths":{},"biter":"","bite_at":0.0,"drawing_time":0.0,"stroke":null,
+		"sipper":"","sip_at":0.0,"sips":0,"charged":null,"next_dart":0.0,
+		"next_draw":0.0,"vines_until":0.0,
+		"rekindle_at":INF,"rekindle_stop":0.0,"kindling":0},true)
+	# Free the display hinges without deleting the bodies from the rig.
+	# Its post-animation pass continues to pose each mesh on its rigid body.
+	a.visual.get_node("mote_trail").visible = false
+	for i in 8:
+		var id := "moth_%02d" % i
+		var body := a.body_for(id) as Creature.Core
+		if body==a.torso:
+			continue
+		if a.rig._links.has(id):
+			a.rig._release(id)
+		_mass(body,float(_cfg.knock.bodies.hunter.calib_mass_kg))
+		body.gravity_scale = 0.0
+		# Hunters can reach a wand without pushing a fighter just by
+		# hovering. The dive has its own committed swept contact below.
+		body.collision_mask = VoxelPart.LAYER_WORLD
+		body.collision_layer = 0
+		m.moths[id] = {"id":id,"index":i,"body":body,"role":"bearer" if i<4 else "hunter",
+			"socket":i%4,"until":0.0,"torn":0,"stun":0.0,"from":body.global_position,
+			"waypoint":Vector3.ZERO,"start":a.age,"hit":-5.0,"last":body.global_position}
+	# Start each hunter on the nearer flank. Sending them through the
+	# centre together made the first on-target Bolt hit an unannounced
+	# moving screen before the opening attack had even begun.
+	var side: Vector3 = (a.pos() - d.player()).cross(UP).normalized()
+	var hunters: Array = m.moths.values().filter(func(bug: Dictionary): return bug.role == "hunter")
+	hunters.sort_custom(func(left: Dictionary, right: Dictionary):
+		return side.dot(left.from) < side.dot(right.from))
+	for i in hunters.size():
+		hunters[i].flank = -1.0 if i < 2 else 1.0
+	_mass(a.torso as Creature.Core,float(_cfg.body.lift.lantern_kg))
+	a.body_mass = a.total_mass()
+	if hard and d.active.size()<Tuning.i("creature.cap_arena"):
+		# The fifth hunter is the chapter's familiar, a fully independent
+		# glyph moth. It can be swatted away without harming the lamp.
+		m.fifth = d.spawn("glyph_moth",a.home+Vector3(-1.85,-0.35,2.3))
+	a.next_attack = a.age+float(_cfg.boss.intro.length_s)
+	Art.enter(a)
+
+
+static func _mass(body: Creature.Core, kg: float) -> void:
+	body.inertia *= kg/body.mass
+	body.mass = kg
+	body.nominal_mass = kg
+	body.material_kg = kg
+
+
+static func cleanup(a: Creature) -> void:
+	var m := a.memory
+	if is_instance_valid(m.get("fifth")) and m.fifth.alive:
+		a.director.defeat(m.fifth,false)
+	if is_instance_valid(m.get("silk")):
+		m.silk.queue_free()
+	m.stroke = null
+	m.charged = null
+
+
+static func aim(a: Creature) -> Vector3:
+	# Centre of the glazed face, slightly above the grille.
+	return a.torso.to_global(Vector3(0.025,-0.26,0.54))
+
+
+static func opening(a: Creature) -> bool:
+	return a.memory.pane >= int(_cfg.body.wear.pane_hits) or a.age < a.memory.open_until
+
+
+static func _count(a: Creature, role: String) -> int:
+	var n := 0
+	for bug: Dictionary in a.memory.moths.values():
+		if bug.role == role:
+			n += 1
+	return n
+
+
+static func _select(a: Creature, role: String, target: Vector3, reach: float = INF) -> String:
+	var best := ""
+	for bug: Dictionary in a.memory.moths.values():
+		if bug.role!=role or a.age<bug.stun or bug.body.severed or bug.body.alive_count<=0:
+			continue
+		if bug.id in [a.memory.diver,a.memory.sipper,a.memory.biter]:
+			continue
+		var at: Vector3 = bug.body.global_position
+		var distance := target.distance_to(at)
+		if distance>reach:
+			continue
+		if role=="hunter" and not a.director.projectiles._ray(at,target).is_empty():
+			continue
+		reach = distance
+		best = bug.id
+	return best
+
+
+static func _stop(a: Creature) -> void:
+	var m := a.memory
+	if m.move=="lantern_flare":
+		m.open_until = 0.0
+	if m.move=="moth_dive":
+		m.diver = ""
+	m.move = ""
+	a.telegraph = 0.0
+	a.next_attack = maxf(a.next_attack,a.age+0.7)
+
+
+static func _flit(a: Creature, bug: Dictionary, role: String) -> void:
+	var m := a.memory
+	if m.biter==bug.id:
+		m.biter = ""
+	if m.sipper==bug.id:
+		m.sipper = ""
+	if m.diver==bug.id:
+		m.diver = ""
+		if m.move=="moth_dive":
+			_stop(a)
+	bug.role = role
+	bug.start = a.age
+	bug.from = bug.body.global_position
+
+
+static func _send_off(a: Creature, role: String) -> void:
+	var pick: Dictionary = {}
+	for bug: Dictionary in a.memory.moths.values():
+		if bug.role==role:
+			pick = bug
+			break
+	if pick.is_empty():
+		return
+	_flit(a,pick,"fled")
+	var side := -1.0 if int(pick.index)%2==0 else 1.0
+	pick.waypoint = Vector3(7.9-1.5*int(pick.index%4),4.25+sin(pick.index),7.3*side)
+
+
+static func _douse(a: Creature, half: bool, at: Vector3) -> void:
+	var m := a.memory
+	if a.age<m.guard_until:
+		return
+	if half and not m.half:
+		m.half = true
+		a.director.flash(at,WATER,0.53)
+		return
+	m.half = false
+	m.stage += 1
+	m.last_douse = a.age
+	m.wear = 0.0
+	m.guard_until = a.age+float(_cfg.animations.doused.keys_s[2])
+	m.rekindle_at = a.age+float(_cfg.boss.enrage.ember_rekindle_s)
+	m.kindling = 0
+	m.biter = ""
+	m.sipper = ""
+	m.open_until = 0.0
+	_stop(a)
+	a.director.flash(aim(a),WATER,1.15)
+	if m.stage>=m.goal:
+		a.director.defeat(a)
+		return
+	_send_off(a,"bearer")
+	_send_off(a,"hunter")
+	a.next_attack = m.guard_until+0.30
+	if m.stage==2:
+		m.burn_until = 0.0
+		m.ready.moth_dive = m.guard_until
+
+
+static func _feed(a: Creature) -> void:
+	var m := a.memory
+	m.half = false
+	m.stage = maxi(0,int(m.stage)-1)
+	m.kindling = 0
+	m.fed_until = a.age+1.6
+	m.rekindle_at = a.age+float(_cfg.boss.enrage.ember_rekindle_s)
+	m.fell = false
+	a.director.flash(aim(a),HONEY,1.08)
+
+
+static func _flee(a: Creature, duration: float) -> void:
+	var m := a.memory
+	m.quiet_until = a.age+duration
+	m.biter = ""
+	m.sipper = ""
+	if m.move=="moth_dive":
+		_stop(a)
+	m.diver = ""
+
+
+static func release(a: Creature, school: String, form: String, at: Vector3, payload: String) -> void:
+	var m := a.memory
+	var spells := [school,payload]
+	if m.sipper!="" and m.sips>0 and m.charged!=null and a.director.last_cast==m.charged.ev:
+		_kill(a,m.moths[m.sipper])
+	if "shadow" in spells and form=="imbue":
+		m.shadow_until = a.age+4.0
+		m.biter = ""
+		m.sipper = ""
+	if "light" in spells or "illusion" in spells:
+		m.lure = Vector3(clampf(at.x,-10,10),clampf(at.y,1,6),clampf(at.z,-8,8))
+		m.lure_until = a.age+4.0
+		_flee(a,4.0)
+	if "psychic" in spells and form in ["burst","nova","imbue"]:
+		_flee(a,3.0)
+	if "air" in spells and form in ["burst","nova"]:
+		_flee(a,2.0)
+	if "water" in spells and form in ["burst","nova"] and a.age<m.burn_until:
+		if a.director.player().distance_to(m.scorch)<3.0:
+			m.burn_until = 0.0
+
+
+static func _kill(a: Creature, bug: Dictionary) -> void:
+	if bug.role=="dead":
+		return
+	_flit(a,bug,"dead")
+	if not bug.body.severed and bug.body.alive_count>0:
+		bug.body.gravity_scale = 1.0
+		bug.body.apply_central_impulse(Vector3.DOWN*bug.body.mass)
+		bug.body.angular_velocity = Vector3(1.57,0.92,2.21)
+		a.director.flash(bug.body.global_position,GOLD,0.23)
+
+
+static func _wing_hit(a: Creature, bug: Dictionary, elements: Array, power: float) -> void:
+	if bug.role=="dead":
+		return
+	bug.hit = a.age
+	var body: VoxelPart = bug.body
+	if body.severed or body.alive_count<=0:
+		_kill(a,bug)
+		return
+	if "water" in elements or "psychic" in elements or "life" in elements:
+		bug.stun = a.age+(3.0 if "life" in elements else 2.0)
+		body.gravity_scale = 1.0
+		_flit(a,bug,bug.role)
+		return
+	var heavy := power*float(CreatureDirector._balance.spell_impulse)>=float(_cfg.body.lift.heavy_hit_J)
+	bug.torn += 1
+	if heavy or bug.torn>=2 or "arcane" in elements or "blades" in elements or "fire" in elements or "ice" in elements:
+		_kill(a,bug)
+	elif bug.role!="bearer" and ("earth" in elements or "air" in elements or power>=1.0):
+		_kill(a,bug)
+	else:
+		bug.stun = a.age+0.32
+		_flit(a,bug,bug.role)
+
+
+static func _once(a: Creature, form: String) -> bool:
+	var m := a.memory
+	var serial := a.last_spell_id
+	if serial<=0:
+		return true
+	if m.resolved.has(serial):
+		return false
+	if form=="beam":
+		var row: Dictionary = m.beam_hits.get(serial,{"since":a.age,"last":a.age})
+		var interval := float(a.director.projectiles._cfg.pulse_s)
+		if a.age-float(row.last)>interval*1.45:
+			row.since = a.age
+		row.last = a.age
+		m.beam_hits[serial] = row
+		if m.beam_hits.size()>12:
+			m.beam_hits.erase(m.beam_hits.keys()[0])
+		if a.age-float(row.since)+0.0001<float(_cfg.body.flame.douse_beam_s):
+			return false
+		m.beam_hits.erase(serial)
+	m.resolved.append(serial)
+	if m.resolved.size()>32:
+		m.resolved.pop_front()
+	return true
+
+
+static func hit(a: Creature, school: String, form: String, power: float, at: Vector3, payload: String) -> void:
+	var m := a.memory
+	if not _once(a,form):
+		return
+	var spells := [school,payload]
+	if m.moths.has(a.last_part):
+		_wing_hit(a,m.moths[a.last_part],spells,power)
+		return
+	if a.last_part not in FRAME:
+		return
+	m.last_contact = a.age
+	m.bruise = school
+	m.bruise_until = a.age+0.54
+	if "shadow" in spells:
+		m.dim_until = a.age+3.0
+		if m.move=="lantern_flare":
+			_stop(a)
+	if "psychic" in spells:
+		_flee(a,3.0)
+	if "time" in spells:
+		m.rekindle_stop = a.age+5.0
+		for bug: Dictionary in m.moths.values():
+			if bug.role=="return":
+				_flit(a,bug,"fled")
+		m.rekindle_at = maxf(a.age+5.0,m.rekindle_at)
+	if "nature" in spells and (m.stage==2 or m.grounded):
+		m.vines_until = a.age+4.0
+	if "blades" in spells or "arcane" in spells:
+		var closest := _select(a,"bearer",at)
+		if closest!="":
+			_flit(a,m.moths[closest],"hunter")
+			a.director.flash(m.moths[closest].from,GOLD,0.35)
+	if "gravity" in spells or "lightning" in spells:
+		m.low_until = a.age+(3.0 if "gravity" in spells else 1.0)
+	if "lightning" in spells:
+		for bug: Dictionary in m.moths.values():
+			if bug.role=="bearer":
+				bug.stun = a.age+1.0
+	if a.age<m.guard_until:
+		return
+	var pane := a.last_part in ["lantern","filigree"]
+	var grate: bool = m.stage==2 and (a.torso.to_local(at).y < -1.34 or (form in ["burst","nova"] and a.director.player().distance_to(a.pos())<=2.6))
+	var exposed: bool = (pane and opening(a)) or grate
+	if exposed and "water" in spells:
+		_douse(a,grate and m.fell,at)
+		return
+	if exposed and "fire" in spells:
+		_feed(a)
+		return
+	if exposed and "air" in spells:
+		if m.move=="lantern_flare":
+			_stop(a)
+		m.dim_until = a.age+1.5
+	if pane and m.pane<int(_cfg.body.wear.pane_hits):
+		if "earth" in spells or "sound" in spells or "ice" in spells or ("water" in spells and m.stage==0):
+			m.pane += 1
+			if "ice" in spells:
+				m.frost_until = a.age+4.0
+				if m.move=="lantern_flare":
+					_stop(a)
+			a.director.flash(at,WATER if m.pane==1 else GOLD,0.64)
+			return
+	elif exposed and ("earth" in spells or "ice" in spells):
+		_douse(a,true,at)
+		return
+	# Independently of the minimum quest material retained by Creature,
+	# ordinary blows wear down the frame. One quarter costs one stage.
+	m.wear += float(a.last_cells.size())/maxf(1.0,float(a._whole_cells))
+	if m.wear>=float(_cfg.body.wear.frame_step_lost):
+		_douse(a,false,at)
+
+
+static func _tell(a: Creature, id: String) -> float:
+	var m := a.memory
+	var phase: String = PHASE[mini(m.stage,2)]
+	return float(_cfg.ai.matrix[m.tier][phase].get(id,_cfg.attacks[id].telegraph_s))
+
+
+static func _lane(a: Creature) -> bool:
+	var challenge = a.director.challenge
+	return challenge!=null and challenge.phase in ["tell","fire"]
+
+
+static func _can(a: Creature, id: String) -> bool:
+	return a.age>=float(a.memory.ready.get(id,0.0))
+
+
+static func _warn(a: Creature, id: String) -> void:
+	var m := a.memory
+	m.move = id
+	m.wind = _tell(a,id)
+	m.warn_at = a.age
+	m.target = a.director.player()
+	if id=="lantern_flare":
+		m.open_until = a.age+float(m.wind)+float(_cfg.attacks.lantern_flare.recover_s)
+	elif id=="ember_rain":
+		m.scorch = a.pos().slide(UP)+UP*0.055
+	elif id=="moth_dive":
+		m.moths[m.diver].waypoint = m.moths[m.diver].body.global_position
+	a.director.warn(a,m.wind)
+
+
+static func _choose(a: Creature) -> void:
+	var d = a.director
+	var m := a.memory
+	if m.move!="" or m.diver!="" or a.age<a.next_attack or a.age<m.guard_until or _lane(a):
+		return
+	var reach: float = (a.pos()-d.player()).slide(UP).length()
+	if m.stage>=1 and reach<=2.5 and _can(a,"ember_rain"):
+		_warn(a,"ember_rain")
+	elif m.stage<2 and a.age>=m.dim_until and a.age>=m.frost_until and reach<=13.0 and _can(a,"lantern_flare"):
+		_warn(a,"lantern_flare")
+	elif m.stage<2 and a.age>=m.vines_until and reach<=6.0 and _can(a,"wing_gale") and _count(a,"bearer")>=2:
+		_warn(a,"wing_gale")
+	elif m.stage==2 and _can(a,"moth_dive") and m.biter=="" and m.sipper=="" and a.age>=m.quiet_until:
+		m.diver = _select(a,"hunter",d.player(),6.0)
+		if m.diver!="":
+			_warn(a,"moth_dive")
+
+
+static func fire(a: Creature) -> void:
+	var m := a.memory
+	var d = a.director
+	var id: String = m.move
+	if id=="":
+		return
+	var spec: Dictionary = _cfg.attacks[id]
+	m.move = ""
+	m.ready[id] = a.age+float(spec.cooldown_s)
+	a.next_attack = a.age+float(spec.recover_s)+0.46
+	match id:
+		"lantern_flare":
+			m.open_until = a.age+float(spec.recover_s)
+			var start := a.torso.to_global(Vector3(0.0,-0.26,1.32))
+			d.shoot_from(a,start,"fire",m.target,1.0)
+			a.torso.apply_central_impulse((start-m.target).normalized()*float(spec.push.J_Ns))
+			d.flash(start,GOLD,0.73)
+		"wing_gale":
+			m.gale_until = a.age+float(spec.active_s)
+			m.burn_until = 0.0
+			var here: Vector3 = d.player()
+			var dir := (here-a.pos()).slide(UP)
+			if dir.length()<=float(spec.hit.radius_m) and dir.normalized().dot(a.torso.global_basis.z)>0.45 and d.projectiles._ray(aim(a),here).is_empty():
+				d.strike(a,"air",0.66 if d.warded() else 1.0)
+				if not d.warded():
+					d.disrupt("tremor",0.3,0.02)
+			a.torso.apply_central_impulse(UP*a.torso.mass*1.24)
+		"ember_rain":
+			m.burn_until = a.age+float(spec.burn_floor_s)
+			m.next_burn = a.age
+		"moth_dive":
+			if m.diver=="":
+				return
+			var bug: Dictionary = m.moths[m.diver]
+			var point: Vector3 = bug.body.global_position
+			bug.waypoint = point+point.direction_to(m.target)*float(spec.range_m[1])
+			bug.last = point
+			m.dive_until = a.age+float(spec.active_s)
+		"lantern_fall":
+			m.fell = true
+			m.drop_at = a.age
+			m.drop_hit = false
+			a.torso.gravity_scale = 1.0
+
+
+static func _hazards(a: Creature) -> void:
+	var m := a.memory
+	var d = a.director
+	var p: Vector3 = d.player()
+	if a.age<m.burn_until and a.age>=m.next_burn:
+		m.next_burn = a.age+0.70
+		if p.distance_to(m.scorch+UP)<2.5 and not d.warded() and d.projectiles._ray(m.scorch,p).is_empty():
+			d.strike_at(m.scorch,"fire",0.32)
+	if m.fell and not m.drop_hit and (a.pos().y<=2.52 or a.age-m.drop_at>=0.6):
+		m.drop_hit = true
+		d.flash(a.pos().slide(UP)+UP*0.13,GOLD,1.16)
+		if (p-a.pos()).slide(UP).length()<=1.0:
+			d.strike(a,"earth",0.75 if d.warded() else 1.6)
+	if m.diver=="" or m.move=="moth_dive":
+		return
+	var bug: Dictionary = m.moths[m.diver]
+	var now: Vector3 = bug.body.global_position
+	var origin: Vector3 = bug.last
+	var near := now if origin.is_equal_approx(now) else Geometry3D.get_closest_point_to_segment(p,origin,now)
+	if near.distance_to(p)<0.66 and d.projectiles._ray(origin,p).is_empty():
+		d.strike_at(origin,"fire",0.28 if d.warded() else 0.96)
+		_kill(a,bug)
+	elif a.age>=m.dive_until or not d.projectiles._ray(origin,now).is_empty():
+		# A sidestep or a wall makes the committed dive miss.
+		bug.stun = a.age+float(_cfg.attacks.moth_dive.recover_s)
+		m.diver = ""
+	bug.last = now
+
+
+static func _climb(a: Creature) -> void:
+	var m := a.memory
+	var n := _count(a,"bearer")
+	var limit := int(_cfg.body.lift.grounded_below)
+	m.grounded = n<limit
+	if m.stage==2:
+		if n==0 and not m.fell and m.move=="" and not _lane(a):
+			_warn(a,"lantern_fall")
+		return
+	if _count(a,"climb")>0 or n>=4-int(m.stage) or a.age<m.guard_until:
+		return
+	var id := _select(a,"hunter",a.pos())
+	if id=="":
+		return
+	var free := [0,1,2,3]
+	for row: Dictionary in m.moths.values():
+		if row.role=="bearer":
+			free.erase(row.socket)
+	if free.is_empty():
+		return
+	var bug: Dictionary = m.moths[id]
+	bug.socket = free.front()
+	_flit(a,bug,"climb")
+	bug.until = a.age+float(_cfg.body.lift.climb_s)
+
+
+static func _tip(a: Creature) -> Vector3:
+	var d = a.director
+	return d.hand()+d.aim()*0.23
+
+
+static func _feast(a: Creature, dt: float) -> void:
+	var m := a.memory
+	var d = a.director
+	var line: Stroke = d.yard.caster.stroke
+	var paused: bool = line==null or line.times.is_empty() or d.yard.caster.stroke_time()-line.times[-1]>=Tuning.f("casting.comma_pause_s")
+	var concealed: bool = a.age<m.shadow_until or a.age<m.quiet_until or d.warded() or a.age<m.guard_until
+	if is_instance_valid(m.get("fifth")) and concealed:
+		m.fifth.stagger = maxf(m.fifth.stagger,0.08)
+	if m.stroke!=line or not d.drawing() or paused or concealed:
+		m.stroke = line
+		m.drawing_time = 0.0
+		m.biter = ""
+		return
+	m.drawing_time += dt
+	var cue := float(_cfg.ai.difficulty[m.tier].feast_commit_s)
+	if m.drawing_time<cue or a.age<m.next_dart:
+		return
+	var tip := _tip(a)
+	var spec: Dictionary = _cfg.attacks.line_feast
+	if m.biter=="":
+		m.biter = _select(a,"hunter",tip,float(spec.range_m[1]))
+		if m.biter=="" or m.biter==m.diver:
+			m.biter = ""
+			return
+		var chosen: Dictionary = m.moths[m.biter]
+		chosen.start = a.age
+		chosen.from = chosen.body.global_position
+		chosen.hover = 0.0
+		var distance := tip.distance_to(chosen.from)
+		chosen.travel = maxf(0.04,distance/float(spec.dart_mps))
+		m.bite_at = a.age+maxf(_tell(a,"line_feast"),float(chosen.travel)+float(spec.hover_min_s))
+		d.flash(chosen.from,GOLD,0.27)
+	var bug: Dictionary = m.moths[m.biter]
+	var point: Vector3 = bug.body.global_position
+	if point.distance_to(tip)>0.65 or not d.projectiles._ray(point,tip).is_empty():
+		bug.hover = 0.0
+		return
+	bug.hover += dt
+	if a.age<m.bite_at or float(bug.hover)<float(spec.hover_min_s):
+		return
+	d.flash(tip,HONEY,0.45)
+	d.cancel()
+	d.note("Moths ate the line. Cast a quick Water spell.")
+	m.biter = ""
+	m.next_dart = a.age+float(spec.cooldown_s)
+	m.drawing_time = 0.0
+
+
+static func _sip(a: Creature, _dt: float) -> void:
+	var m := a.memory
+	var d = a.director
+	var orb: ChargedSpell = d.caster.charge
+	if m.charged!=orb:
+		m.charged = orb
+		m.sipper = ""
+		m.sips = 0
+	if orb==null or d.drawing() or d.warded() or a.age<m.quiet_until or a.age<m.shadow_until or a.age<m.guard_until:
+		m.sipper = ""
+		return
+	var spec: Dictionary = _cfg.attacks.orb_sip
+	var tip := _tip(a)
+	if m.sipper=="":
+		m.sipper = _select(a,"hunter",tip,float(spec.range_m[1]))
+		if m.sipper=="" or m.sipper==m.diver:
+			m.sipper = ""
+			return
+		m.sip_at = a.age+_tell(a,"orb_sip")+float(spec.sip_step_s)
+	var bug: Dictionary = m.moths[m.sipper]
+	var pos: Vector3 = bug.body.global_position
+	if a.age<m.sip_at or m.sips>=3 or pos.distance_to(tip)>0.67 or not d.projectiles._ray(pos,tip).is_empty():
+		return
+	# A nibble weakens the waiting orb by one step. It cannot change
+	# its school, fire it early, advance its fuse or take the player's aim.
+	if orb.ev!=null and orb.ev.spec!=null and orb.ev.spec.power>0.0:
+		orb.ev.spec.power *= 0.84
+		m.sips += 1
+		m.sip_at = a.age+float(spec.sip_step_s)
+		d.flash(pos,HONEY,0.27)
+
+
+static func _fly(body: VoxelPart, dest: Vector3, max_speed: float, acceleration: float, dt: float, response := 11.0) -> void:
+	if dt<=0.0:
+		return
+	var goal := ((dest-body.global_position)*response).limit_length(max_speed)
+	var dv := (goal-body.linear_velocity).limit_length(acceleration*dt)
+	body.apply_central_impulse(dv*body.mass)
+
+
+static func _carrier(a: Creature, dt: float) -> void:
+	var m := a.memory
+	var lamp := a.torso
+	if a.rx!=null and a.rx.busy():
+		return
+	a.face(a.director.player(),dt)
+	if m.fell:
+		lamp.gravity_scale = 1.0
+		return
+	lamp.gravity_scale = 0.0
+	var at: Vector3 = a.director.player()
+	var lateral := (a.pos()-at).slide(UP).normalized()
+	var point := at+lateral*9.0
+	point.x = clampf(point.x,-8.7,8.7)
+	point.z = clampf(point.z,-6.7,6.7)
+	if m.move!="" or a.age<m.guard_until or a.age<m.vines_until:
+		point = a.pos()
+	var drift := sin(a.age*1.47)*0.23
+	var target_y := float(_cfg.body.lift.height_m[int(m.stage)])
+	if a.age<m.low_until:
+		target_y -= 0.8
+	if m.grounded:
+		target_y = 1.80
+	point.y = target_y+0.12*sin(2.4*a.age)
+	if a.age>=m.vines_until:
+		point += lateral.cross(UP)*drift
+	var speed := float(_cfg.locomotion.grounded_drag.speed_mps if m.grounded else _cfg.locomotion.carried.speed_mps)
+	_fly(lamp,point,speed,7.1,dt,2.7)
+
+
+static func _socket(a: Creature, slot: int) -> Vector3:
+	var t := slot*TAU/4.0+0.26*sin(1.72*a.age)
+	return a.torso.to_global(Vector3(1.36*cos(t)+0.35,3.10+0.17*sin(a.age*5+t),1.19*sin(t)-0.2))
+
+
+static func _patrol(a: Creature, bug: Dictionary) -> Vector3:
+	var m := a.memory
+	var t := a.age+float(bug.index)*0.86
+	var sign_x := float(bug.get("flank", 1.0 if int(bug.index)%2==0 else -1.0))
+	var p: Vector3 = a.director.player()
+	var dir := (a.pos()-p).slide(UP).normalized()
+	var spread := dir.cross(UP)*sign_x
+	var q := p+spread*(2.32+0.62*cos(t)) + dir*(2.35+0.72*sin(t*0.81))
+	if int(bug.index)%4>=2:
+		q += spread*0.57+dir*0.93+UP*0.85
+	q.y += 0.87+sin(2.0*t)*0.58
+	if a.age<m.lure_until:
+		q = m.lure+Vector3(cos(t),0.26*sin(t*2.4),sin(t))
+	elif a.age<m.quiet_until:
+		q += spread*2.23+UP*1.74
+	q.x = clampf(q.x,-10.9,10.9)
+	q.z = clampf(q.z,-8.9,8.9)
+	return q
+
+
+static func _swarm(a: Creature, dt: float) -> void:
+	var m := a.memory
+	var t := a.age
+	if t>=m.rekindle_at and m.stage>0 and t>=m.rekindle_stop:
+		m.rekindle_at = INF
+		var pair := 0
+		for row: Dictionary in m.moths.values():
+			if row.role=="fled":
+				_flit(a,row,"return")
+				pair += 1
+				if pair==2:
+					break
+	var dir: Vector3 = (a.pos()-a.director.player()).slide(UP).normalized()
+	for bug: Dictionary in m.moths.values():
+		var part: VoxelPart = bug.body
+		if bug.role=="dead":
+			continue
+		if part.severed or part.alive_count<=0:
+			_kill(a,bug)
+			continue
+		if a.age<bug.stun:
+			continue
+		part.gravity_scale = 0.0
+		var max_speed := float(_cfg.locomotion.hunter_patrol.speed_mps)
+		var goal := part.global_position
+		var accel := 30.0
+		var elapsed := t-float(bug.start)
+		var flap := 0.35*sin(23.0*t+float(bug.index)*1.21)
+		match bug.role:
+			"bearer","climb":
+				goal = _socket(a,bug.socket)
+				max_speed = 6.8
+				if bug.role=="climb":
+					var u := clampf(elapsed/float(_cfg.body.lift.climb_s),0.0,1.0)
+					goal = (bug.from as Vector3).lerp(goal,u)+Vector3(sin(u*TAU),0,cos(u*TAU))*sin(u*PI)
+					if t>=bug.until and part.global_position.distance_to(goal)<0.75:
+						_flit(a,bug,"bearer")
+				else:
+					# A flexible thread pulls only under tension. Apply the
+					# opposite impulse to the lamp and the individual bearer.
+					var anchor := a.torso.to_global(Vector3(0.38,2.04,-0.20))
+					var delta := part.global_position-anchor
+					var pull := delta.normalized()*clampf((delta.length()-1.60)*56.0,0.0,48.0)*dt
+					a.torso.apply_central_impulse(pull)
+					part.apply_central_impulse(-pull)
+			"fled":
+				goal = bug.waypoint+UP*0.32*cos(t*1.7+float(bug.index))
+			"return":
+				var vent := a.torso.to_global(UP*1.48)
+				var u := clampf(elapsed/4.0,0.0,1.0)
+				goal = (bug.from as Vector3).lerp(vent,u)+Vector3(cos(t*4.0),0.3,sin(t*4.0))*sin(u*PI)*0.74
+				max_speed = 3.0
+				if part.global_position.distance_to(vent)<0.42:
+					m.kindling += 1
+					_kill(a,bug)
+					if m.kindling>=2:
+						_feed(a)
+					continue
+			"hunter":
+				if m.diver==bug.id:
+					goal = bug.waypoint
+					max_speed = float(_cfg.attacks.moth_dive.hit.speed_mps)
+					accel = 130.0
+					flap = 0.64
+				elif m.biter==bug.id or m.sipper==bug.id:
+					var side := dir.cross(UP)*(0.42 if int(bug.index)%2==0 else -0.42)
+					goal = _tip(a)+side+UP*0.28
+					if m.biter==bug.id:
+						var u := clampf(elapsed/float(bug.travel),0.0,1.0)
+						goal += UP*0.64*sin(u*PI)
+					max_speed = float(_cfg.attacks.line_feast.dart_mps)
+					accel = 89.0
+				else:
+					goal = _patrol(a,bug)
+		# During lift-off, peel outward before approaching the wand.
+		# The front of the lantern stays clear for a fast opening shot.
+		if t < 1.45 and bug.role == "hunter" and m.diver != bug.id:
+			var flank := float(bug.get("flank", 1.0 if int(bug.index)%2==0 else -1.0))
+			var peel := a.pos() + dir.cross(UP)*flank*3.4 - dir*2.2 + UP*0.82
+			goal = peel.lerp(goal,smoothstep(0.52,1.45,t))
+		_fly(part,goal,max_speed,accel,dt,17.0)
+		var yaw := atan2(-dir.x,-dir.z)
+		var roll := 0.15*sin(4.1*t+float(bug.index))
+		var desired := Vector3(flap,yaw,roll)
+		var error := desired-part.global_rotation
+		error.y = angle_difference(part.global_rotation.y,yaw)
+		part.angular_velocity = (error*12.0).limit_length(7.5)
+
+
+static func tick(a: Creature, dt: float) -> void:
+	var m := a.memory
+	if m.move!="" and a.telegraph<=0.0:
+		_stop(a)
+	if m.move=="lantern_flare" and a.telegraph>0.34:
+		m.target = a.director.player()
+	_climb(a)
+	_feast(a,dt)
+	_sip(a,dt)
+	_hazards(a)
+	_choose(a)
+	_carrier(a,dt)
+	_swarm(a,dt)
+	if a.age>=m.next_draw and not a.director.yard.headless:
+		Art.draw(a)

@@ -4,6 +4,7 @@ extends RefCounted
 ## No timers outside the director's simulation. All temporary props belong to
 ## the creature and leave the tree with it, including a shattered screen.
 
+const Mother := preload("res://scripts/creatures/moth_boss.gd")
 const Whale := preload("res://scripts/creatures/ink_whale_boss.gd")
 const Atlas := preload("res://scripts/creatures/atlas_boss.gd")
 const Green := preload("res://scripts/creatures/greenheart.gd")
@@ -63,6 +64,9 @@ static func enter(a: Creature) -> void:
 			_spawn_pools(a)
 			d.note("Seal the ink pools with Ice or Fire. Leave one open.")
 		"moth_mother":
+			if d.yard.trial_room and d.yard.name == "MothHall":
+				Mother.enter(a)
+				return
 			m.drawing_time = 0.0
 			d.note("Short strokes evade the swarm. Douse the lantern with Water.")
 		"mirror_double":
@@ -134,6 +138,8 @@ static func _cleanup(a: Creature, _cause: String) -> void:
 		Atlas.cleanup(a)
 	if a.memory.has("vault"):
 		Whale.cleanup(a)
+	if a.memory.has("mother"):
+		Mother.cleanup(a)
 	for pool in a.memory.get("pools", []):
 		if is_instance_valid(pool):
 			pool.collision_layer = 0
@@ -160,6 +166,9 @@ static func tick(a: Creature, dt: float) -> void:
 		return
 	if m.has("vault"):
 		Whale.tick(a,dt)
+		return
+	if m.has("mother"):
+		Mother.tick(a,dt)
 		return
 	# A burned book turns around and offers its leather covers.
 	if a.cid == "open_tome" and int(m.stage) > 0:
@@ -273,6 +282,9 @@ static func tick(a: Creature, dt: float) -> void:
 
 
 static func fire(a: Creature) -> void:
+	if a.memory.has("mother"):
+		Mother.fire(a)
+		return
 	if a.memory.has("vault"):
 		Whale.fire(a)
 		return
@@ -342,6 +354,8 @@ static func cast(a: Creature, school: String, _form: String, _power: float, _aim
 		Storm.on_release(a, d.last_cast)
 	if m.has("atlas"):
 		Atlas.release(a,d.last_cast)
+	if m.has("mother"):
+		Mother.release(a,school,_form,_aim,_payload)
 	if a.cid == "mirror_double" and d.last_cast != null:
 		m.pattern.append(d.last_cast)
 		if m.pattern.size() > int(_rules.replays):
@@ -396,6 +410,8 @@ static func protects(a: Creature, school: String, _at: Vector3, payload: String)
 				return part in ["roots", "glass_pot", "heart", "bough", "hanging_chain"]
 			return part in ["roots", "glass_pot"] or (stage < 2 and part == "heart")
 		"moth_mother":
+			if a.memory.has("mother"):
+				return part in Mother.FRAME
 			return part == "lantern" and "water" not in elements
 		"ink_whale":
 			if a.memory.has("vault"):
@@ -407,6 +423,10 @@ static func protects(a: Creature, school: String, _at: Vector3, payload: String)
 static func hit(a: Creature, school: String, _form: String, _power: float, at: Vector3, _direction: Vector3, payload: String) -> void:
 	var d = a.director
 	var m := a.memory
+	if m.has("mother"):
+		# Beam pulses need to contact the wick continuously for a douse.
+		Mother.hit(a,school,_form,_power,at,payload)
+		return
 	# Several shots of the same school may arrive out of order. A single
 	# spell never completes two successive steps, even in a sustained beam.
 	var part: String = a.last_part

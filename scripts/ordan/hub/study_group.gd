@@ -134,8 +134,7 @@ func _draw() -> void:
 		button(4,Rect2(546,650,344,56),'F3    '+Loc.t("Start trial"))
 		button(5,Rect2(902,650,310,56),'R    '+Loc.t("Try again"))
 	if step!=Step.DRAW:
-		var titles := ["The missing page","The dry canal","The observatory"]
-		button(6,Rect2(568,733,351,41),'F5    '+Loc.t(titles[Course.resume_chapter()]))
+		button(6,Rect2(568,733,351,41),'F5    '+Loc.t(Course.TITLES[Course.resume_chapter()]))
 	var footer := 'Esc    '+Loc.t("Back")
 	draw_rect(Rect2(19,733,244,41),INK)
 	line(footer,Vector2(32,760),216,20,DIM,true)

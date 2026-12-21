@@ -141,6 +141,12 @@ func tick(dt: float) -> void:
 		# release. Never layer a fresh lane over that opening or a windup.
 		for actor: Creature in _d.active:
 			var m := actor.memory
+			# Leave the dousing window, bite and committed dive to the
+			# lantern. Its own AI waits while an arena attack is active.
+			if m.has("mother") and (m.move != "" or m.biter != "" or m.diver != "" \
+					or actor.age < m.guard_until or actor.age < m.open_until):
+				left = 0.38
+				return
 			if m.has("vault") and (m.mode in ["surface","breach"] or m.move != ""):
 				left = 0.38
 				return

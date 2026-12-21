@@ -10,7 +10,7 @@ const SNOW := Color("fff1ca")
 const BLUE := Color("8cdeec")
 const LEAF := Color("79e0ae")
 const PROFILES := {
-	"ink": Color("388898"), "atlas": Color("b87568"), "academy": Color("647298"), "library": Color("a57178"),
+	"moth": Color("775478"), "ink": Color("388898"), "atlas": Color("b87568"), "academy": Color("647298"), "library": Color("a57178"),
 	"greenhouse": Color("45958d"), "observatory": Color("7769a3"),
 	"duel": Color("926078"), "practice": Color("59869b"),
 	"maker": Color("b57162"), "league": Color("88638b"),
@@ -21,7 +21,7 @@ static func paint(c: Control, place: String, t: float) -> void:
 	var dusk: Color = PROFILES.get(place, PROFILES.academy)
 	_wash(c, 0, 558, Color("090f26"), Color("161a40"), Color("354467"), dusk)
 	_wash(c, 558, 900, Color("354467"), dusk, INK, SLATE)
-	_sky(c, dusk, t)
+	_sky(c, dusk, t, place=="moth")
 	_range(c, 536, 185, 0.0, dusk.lerp(SLATE,0.44))
 	_mist(c, 498, t, Color(SNOW,0.12))
 	_range(c, 600, 153, 1.6, dusk.lerp(SLATE,0.74))
@@ -67,8 +67,8 @@ static func _star(c: Control, p: Vector2, r: float, tint: Color) -> void:
 	_cut(c,[-0.72,0,-0.12,-0.13,0,-1,0.12,-0.13,0.72,0,0.12,0.13,0,1,-0.12,0.13],tint,p,r)
 
 
-static func _sky(c: Control, dusk: Color, t: float) -> void:
-	var moon := Vector2(1254,222)
+static func _sky(c: Control, dusk: Color, t: float, moth := false) -> void:
+	var moon := Vector2(1102,247) if moth else Vector2(1254,222)
 	_aura(c,moon,495,Color(dusk.lightened(0.15),0.55))
 	_aura(c,moon,237,Color(SNOW,0.52))
 	for i in 139:
@@ -78,16 +78,19 @@ static func _sky(c: Control, dusk: Color, t: float) -> void:
 			_star(c,p,7.0*k,SNOW)
 		else:
 			c.draw_circle(p,1.1 if i%3 else 1.75,Color(BLUE,k),true,-1.0,true)
+	var radius := 112 if moth else 89
 	for i in 4:
-		c.draw_arc(moon,109+i*9,-2.98+i*1.32,-2.10+i*1.32,40,Color(SNOW,0.26),1.1,true)
-	c.draw_circle(moon,89,SNOW,true,-1.0,true)
-	c.draw_circle(moon,82,Color("ffdfaa"),false,1.6,true)
+		c.draw_arc(moon,radius+20+i*9,-2.98+i*1.32,-2.10+i*1.32,40,Color(SNOW,0.26),1.1,true)
+	c.draw_circle(moon,radius,SNOW,true,-1.0,true)
+	c.draw_circle(moon,radius-7,Color("ffdfaa"),false,1.6,true)
 	_cut(c,[-86,-18,-54,-36,-62,-17,-33,0,-68,-7,-58,16,-86,5],Color(GOLD,0.32),moon)
 	_cut(c,[18,36,52,13,43,36,69,27,42,62,-4,74,31,57],Color(GOLD,0.29),moon)
 	for i in 3:
 		var w := Vector2(1150+i*97+12*sin(i+t*0.15),260+i*25)
 		_cut(c,[-322,13,-78,0,-101,-6,17,-4,78,-24,132,-14,207,-12,269,0,457,5,210,8,12,5],
 				Color(SNOW,0.095),w)
+	if moth:
+		return
 	# Swallows, visible as a few pen strokes over the moon.
 	for i in 5:
 		var p := Vector2(1194+i*27+6*sin(t*0.5+i*0.5),217+19*cos(i*2.5))
@@ -268,10 +271,69 @@ static func _whale(c: Control, origin: Vector2, t: float) -> void:
 		_light(c,arch+Vector2(27,-26),0.56,GOLD)
 
 
+static func _wing(c: Control, at: Vector2, axis: Vector2, xy: Array, tint: Color) -> void:
+	var points := PackedVector2Array()
+	for i in range(0,xy.size(),2):
+		points.append(at+axis*Vector2(xy[i],xy[i+1]))
+	c.draw_colored_polygon(points,tint)
+
+
+## A gilt eyespot, folded silk tails and a stolen letter on a thread.
+## The two wing silhouettes share a hinge in front of the harvest moon.
+static func _moth(c: Control, t: float) -> void:
+	var at := Vector2(1102,252+sin(t*2.4)*3.0)
+	var feather := Color("ca96a4")
+	var plum := Color("633952")
+	var honey := Color("e1efaa")
+	var span := 0.946+0.054*cos(t*4.6)
+	var sway := sin(t*1.7)*7.0
+	var letter := at+Vector2(9+sway,104)
+	c.draw_polyline([at,at+Vector2(8,65),letter],Color(SNOW,0.72),1.3,true)
+	_cut(c,[-20,-12,16,-16,21,9,-15,14],INK,letter)
+	_cut(c,[-18,-10,15,-14,19,7,-14,12],GOLD,letter)
+	_cut(c,[-18,-10,15,-14,-2,4],SNOW,letter)
+	c.draw_circle(letter+Vector2(-2,2),3.8,plum)
+	for sign_x: float in [-1.0,1.0]:
+		var axis := Vector2(sign_x*span,1)
+		_wing(c,at,axis,[6,-1,97,-27,110,15,96,32,88,55,72,66,61,65,58,81,66,118,48,100,34,72,22,66,15,43,4,27],INK)
+		_wing(c,at,axis,[12,16,89,-19,97,17,82,48,62,53,46,62,51,91,32,63],feather)
+		_wing(c,at,axis,[15,22,83,2,75,34,57,43,40,60,31,42],plum)
+		_wing(c,at,axis,[5,-7,30,-43,77,-72,133,-83,161,-70,142,-56,131,-28,104,-1,85,16,58,13,35,27,11,17],INK)
+		_wing(c,at,axis,[13,-4,34,-39,78,-66,129,-77,149,-70,132,-59,121,-34,82,8,56,6,36,20,14,11],GOLD)
+		_wing(c,at,axis,[16,0,44,-37,90,-62,134,-69,114,-33,82,1,53,-2,34,14],plum)
+		_wing(c,at,axis,[20,6,75,-48,118,-61,100,-30,77,-6,52,-9],feather)
+		for i in 4:
+			var fleck := Vector2(90+12*i,-4-13*i)
+			c.draw_circle(at+axis*fleck,3.5 if i%2 else 2.3,SNOW)
+		for p: Vector2 in [Vector2(56,-45),Vector2(112,-50),Vector2(79,-5),Vector2(48,9)]:
+			c.draw_line(at+axis*Vector2(12,8),at+axis*p,INK,1.6,true)
+		for p: Vector2 in [Vector2(76,-31),Vector2(51,26)]:
+			var r := 17.5 if p.y<0 else 9.5
+			c.draw_circle(at+axis*p,r,INK,true,-1,true)
+			c.draw_circle(at+axis*p,r*0.80,honey,true,-1,true)
+			c.draw_circle(at+axis*(p+Vector2(-2,1)),r*0.57,SLATE,true,-1,true)
+			_star(c,at+axis*(p+Vector2(3,-3)),r*0.47,SNOW)
+		# Feathery feelers, fixed to the head during the wingbeat.
+		c.draw_polyline([at+axis*Vector2(3,-15),at+axis*Vector2(8,-38),at+axis*Vector2(20,-55),at+axis*Vector2(32,-61)],INK,2.4,true)
+		for i in 6:
+			var tuft := Vector2(8+2.4*i,-38-3.4*i)
+			c.draw_line(at+tuft*axis,at+axis*(tuft+Vector2(-1,-9+i)),plum,1.4,true)
+	_cut(c,[-6,-19,0,-29,7,-17,14,-9,9,1,12,13,5,39,0,48,-7,34,-10,12,-8,0,-14,-10],INK,at)
+	_cut(c,[-10,-10,-2,-13,0,-9,8,-12,10,-5,3,1,0,8,-7,1],GOLD,at)
+	for i in 3:
+		c.draw_line(at+Vector2(-6+i,15+8*i),at+Vector2(6-i,15+8*i),feather,2.3,true)
+
+
 static func _destination(c: Control, place: String, t: float) -> void:
 	var base := Vector2(1091,554)
 	_cut(c,[795,588,862,523,935,537,1064,524,1209,536,1305,524,1370,596],INK)
 	match place:
+		"moth":
+			for side in [-1,1]:
+				_tower(c,base+Vector2(194*side,0),0.78,t)
+				_hall(c,base+Vector2(90*side,0),0.52,Color("d2908f"),t)
+			_hall(c,base,0.64,GOLD,t)
+			_moth(c,t)
 		"ink":
 			for side in [-1,1]:
 				_tower(c,base+Vector2(side*198,0),0.65,t)

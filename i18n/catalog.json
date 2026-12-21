@@ -1033,7 +1033,9 @@
  ],
  "Mother of Moths": [
   "scripts/duel/coop_view.gd",
-  "scripts/duel/beast_view.gd"
+  "scripts/duel/beast_view.gd",
+  "scripts/creatures/trial_view.gd",
+  "scripts/ordan/hub/travel_screen.gd"
  ],
  "Mirror Double": [
   "scripts/duel/beast_view.gd"
@@ -1787,5 +1789,69 @@
  ],
  "Use a Lightning Bolt or raise your Ward when it latches.": [
   "scripts/creatures/trial_view.gd"
+ ],
+ "The dreaming eye": [
+  "scripts/creatures/trial_view.gd",
+  "scripts/ordan/hub/travel_screen.gd"
+ ],
+ "The silk loom": [
+  "scripts/creatures/trial_view.gd",
+  "scripts/ordan/hub/travel_screen.gd"
+ ],
+ "Open the eye with a Psychic Bolt.": [
+  "scripts/creatures/moth_puzzle.gd",
+  "scripts/ordan/hub/travel_screen.gd"
+ ],
+ "Hit the lantern under the moth with a Shadow Bolt.": [
+  "scripts/creatures/moth_puzzle.gd"
+ ],
+ "Light both braziers with Fire Imbue.": [
+  "scripts/creatures/moth_puzzle.gd",
+  "scripts/ordan/hub/travel_screen.gd"
+ ],
+ "Carry the flame to the other brazier.": [
+  "scripts/creatures/moth_puzzle.gd"
+ ],
+ "Draw Fire, hook back toward your wizard and release. Walk to the brazier.": [
+  "scripts/creatures/trial_view.gd"
+ ],
+ "The Moth Hall": [
+  "scripts/ordan/hub/academy_course.gd",
+  "scripts/ordan/hub/travel_screen.gd"
+ ],
+ "Release now. The moth will bite!": [
+  "scripts/creatures/trial_view.gd"
+ ],
+ "Keep your strokes short.": [
+  "scripts/creatures/trial_view.gd"
+ ],
+ "Water Bolt through the opening!": [
+  "scripts/creatures/trial_view.gd"
+ ],
+ "Crack the glass with two Earth Bolts.": [
+  "scripts/creatures/trial_view.gd",
+  "scripts/ordan/hub/travel_screen.gd"
+ ],
+ "A sealed letter sleeps behind the eye. Follow the moth to read it.": [
+  "scripts/creatures/trial_view.gd"
+ ],
+ "The ink is alive. Finish each glyph before the moth feeds.": [
+  "scripts/creatures/trial_view.gd",
+  "scripts/ordan/hub/travel_screen.gd"
+ ],
+ "The silk archive has gone dark. Carry a flame between the braziers.": [
+  "scripts/creatures/trial_view.gd"
+ ],
+ "The Mother stole the last lamp. Put it out to break her hold.": [
+  "scripts/creatures/trial_view.gd"
+ ],
+ "The silk parts. Beyond the lamps, you hear the tick of a clock.": [
+  "scripts/creatures/trial_view.gd"
+ ],
+ "Moth Hall cleared": [
+  "scripts/creatures/trial_view.gd"
+ ],
+ "F11   The Moth Hall": [
+  "scripts/ordan/hub/academy_journal.gd"
  ]
 }

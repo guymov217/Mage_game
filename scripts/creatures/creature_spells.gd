@@ -756,6 +756,8 @@ func _field_step(field: Dictionary, dt: float) -> bool:
 				return true
 			if field.fx.has_method("contact_origin"):
 				field.center = field.fx.contact_origin()
+				if director.activity == "loom" and director.mystery:
+					director.mystery.imbue(field,dt)
 		field.visual.global_position = field.center
 		field.visual.rotate_y(dt * 1.8)
 	if spec.form == "raise":

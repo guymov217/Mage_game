@@ -867,5 +867,5 @@ func _leave_class(action: String, target: int) -> void:
 				ui.add_child(class_guide)
 			class_guide.call("follow",target)
 		"trial": enter_course(false,target)
-		"story", "garden", "sky", "atlas", "ink", "visitors", "expert": enter_course(false,-1,action)
+		"story", "garden", "sky", "atlas", "ink", "moth", "visitors", "expert": enter_course(false,-1,action)
 		"journal": open_class()

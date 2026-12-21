@@ -12,7 +12,7 @@ func test_itinerary() -> void:
 	c.mode = "story"
 	var expected := ["lamp","library","library","library","seed","greenhouse","greenhouse",
 		"dial","observatory","jar","storm","lift","snake","seal","orbit","atlas",
-		"bones","leech","sluice","eater","whale"]
+		"bones","leech","sluice","eater","whale","eyes","moth","loom","mother"]
 	t.eq(expected.size(),Course.ROOMS.size(),"every story beat has a travel card")
 	for i in expected.size():
 		c.beat = i

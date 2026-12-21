@@ -19,6 +19,10 @@ const PAGES := {
 	"sluice": ["The ink sluice", "Cast Earth Raise on the gold seal."],
 	"eater": ["The ink vault", "Even the last lantern has a shadow."],
 	"whale": ["The ink vault", "Seal all but one pool with Ice Bolts."],
+	"eyes": ["The dreaming eye", "Open the eye with a Psychic Bolt."],
+	"moth": ["The Moth Hall", "The ink is alive. Finish each glyph before the moth feeds."],
+	"loom": ["The silk loom", "Light both braziers with Fire Imbue."],
+	"mother": ["Mother of Moths", "Crack the glass with two Earth Bolts."],
 	"jar": ["The observatory", "Keep a Lightning Beam on the left lens."],
 	"academy": ["The Academy", "Follow the gold star. Talk to the students with E."],
 	"library": ["The Library", "Dry nearby drops before they merge."],
@@ -36,6 +40,7 @@ const PAGES := {
 const ART := {"lamp":"library","seed":"greenhouse","dial":"observatory","jar":"observatory",
 		"lift":"atlas","snake":"atlas","seal":"atlas","orbit":"atlas",
 		"bones":"ink","leech":"ink","sluice":"ink","eater":"ink","whale":"ink",
+		"eyes":"moth","moth":"moth","loom":"moth","mother":"moth",
 		"trials":"duel","coop":"league","storm":"observatory","lesson":"practice"}
 var place := "academy"
 var page := Control.new()

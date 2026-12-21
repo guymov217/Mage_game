@@ -64,7 +64,9 @@ func _process(dt: float) -> void:
 	_ui.queue_redraw()
 	if d.has_meta("course_step") and not d.finished:
 		_beat += dt
-		if not d.drawing() and not d.yard.caster.charged():
+		# A bite starts during a stroke. Do not suppress its release cue
+		# just because the pen is still held or its orb is charged.
+		if _mother() or (not d.drawing() and not d.yard.caster.charged()):
 			var plan := _guide()
 			if plan != _lesson:
 				_beat = 0.0
@@ -164,6 +166,8 @@ static func lesson(model: String, close: bool, mixed: bool, wet := false) -> Dic
 
 static func controls(plan: Dictionary, swapped: bool, charge_mode: bool, charged: bool, ward: bool) -> String:
 	var hand := Loc.t("right") if swapped else Loc.t("left")
+	if plan.get("release",false):
+		return ""
 	if ward:
 		return Loc.t("Lower your Ward to cast.")
 	if charged and plan.get("beam",false):
@@ -176,6 +180,8 @@ static func controls(plan: Dictionary, swapped: bool, charge_mode: bool, charged
 		return Loc.t("Draw, flick up and left, hold for 0.5 s, then release.")
 	if plan.get("combo",false):
 		return Loc.t("Draw Fire. Pause until the ring fills. Keep holding and draw Water, flick up and left, then release.")
+	if plan.get("imbue",false):
+		return Loc.t("Draw Fire, hook back toward your wizard and release. Walk to the brazier.")
 	if plan.get("raise",false):
 		return Loc.t("Draw a square, flick straight up and release. Aim at the gold seal.")
 	if plan.get("rune",false):
@@ -224,7 +230,18 @@ func _trace(line: PackedVector2Array, tint: Color, bolt: bool, second := false) 
 	if end > 0:
 		_ui.draw_polyline(line.slice(0, end + 1), tint, 3.5, true)
 	var nib := line[end]
-	if _lesson.get("wall",false):
+	if _lesson.get("imbue",false):
+		# Demonstrate the recognizer's outward stroke and tight U-turn.
+		var hook := PackedVector2Array()
+		for offset: Vector2 in [Vector2.ZERO,Vector2(2,-10),Vector2(5,-15),Vector2(10,-17),Vector2(15,-14),Vector2(16,-9),Vector2(12,0),Vector2(6,10)]:
+			hook.append(line[-1]+offset)
+		_ui.draw_polyline(hook,GOLD,2.5,true)
+		var tip := hook[-1]
+		_ui.draw_polyline([tip+Vector2(0,-7),tip,tip+Vector2(7,-4)],GOLD,2.1,true)
+		if phase>1.4:
+			var u := clampf((phase-1.4)/0.36,0.0,1.0)*(hook.size()-1)
+			nib = hook[floori(u)].lerp(hook[ceili(u)],u-floorf(u))
+	elif _lesson.get("wall",false):
 		var finish := line[-1]+Vector2(32,0)
 		_ui.draw_line(line[-1],finish,GOLD,2.5,true)
 		if phase>1.4:
@@ -288,6 +305,8 @@ func _icon(school: String, origin: Vector2) -> void:
 			name_text = ("2   " if second else "1   ")+name_text
 		if second or not chain:
 			var form := Loc.t("Bolt") if _lesson.bolt else Loc.t("Burst")
+			if _lesson.get("imbue",false):
+				form = Loc.t("Imbue")
 			if _lesson.get("rune",false):
 				form = Loc.t("Rune")
 			if _lesson.get("raise",false):
@@ -325,6 +344,8 @@ func _paint() -> void:
 	var title := word(d.label_for(row.id))
 	if d.mystery:
 		match d.activity:
+			"eyes": title = Loc.t("The dreaming eye")
+			"loom": title = Loc.t("The silk loom")
 			"bones": title = Loc.t("The bone bird")
 			"sluice": title = Loc.t("The ink sluice")
 			"lift": title = Loc.t("The floating type")
@@ -333,6 +354,8 @@ func _paint() -> void:
 			"prism": title = Loc.t("The weather jar")
 			"scribe": title = Loc.t("The missing page")
 			"canal": title = Loc.t("The dry canal")
+	elif _mother():
+		title = Loc.t("Mother of Moths")
 	elif d.visitors:
 		title = Loc.t("Garden visitors")
 	elif d.mixed:
@@ -369,7 +392,10 @@ func _paint() -> void:
 					least = covered
 					y = size.y * share
 			_ui.draw_rect(Rect2(Vector2(x, y), PANEL),INK)
-			_label(word("Clear" if d.victory else "Defeat"), Vector2(x,y+53),37,GOLD,PANEL.x)
+			var result := word("Clear" if d.victory else "Defeat")
+			if d.victory and d.get_meta("story_beat",-1)==24:
+				result = Loc.t("Moth Hall cleared")
+			_label(result, Vector2(x,y+53),37,GOLD,PANEL.x)
 			var last: bool = course and step == d.get_meta("course_end", total)
 			_label("Enter   ·   "+word(("Return" if last else "Next") if d.victory else "Retry"),Vector2(x,y+98),21,WHITE,PANEL.x)
 	else:
@@ -385,7 +411,7 @@ func _paint() -> void:
 				_label(how,Vector2(28,size.y-58),19,MINT,size.x-56)
 			if d.mystery and d.mystery.completed >= 0:
 				note = word("Clear")
-			elif not _lesson.is_empty() and d.status_until <= d.clock:
+			elif not _lesson.is_empty() and (_mother() or d.status_until <= d.clock):
 				note = _lesson.goal
 		if is_instance_valid(d.held):
 			note = word("Q  Squeeze     ·     E  Throw")
@@ -394,6 +420,8 @@ func _paint() -> void:
 		var hints: Array = ["fire", "earth", "air", "water"] if d.mixed else row.hints
 		if d.mystery:
 			match d.activity:
+				"eyes": hints = ["psychic","shadow"]
+				"loom": hints = ["fire"]
 				"bones": hints = ["necromancy","life"]
 				"sluice": hints = ["earth","life"]
 				"lift": hints = ["levitation","telekinesis"]
@@ -402,6 +430,8 @@ func _paint() -> void:
 				"prism": hints = ["lightning","fire","water"]
 				"scribe": hints = ["fire","earth"]
 				"canal": hints = ["water","air","earth"]
+		elif _mother():
+			hints = ["earth","water","air"]
 		elif _whale():
 			hints = ["ice","earth","fire"]
 		elif row.id == "lantern_eater":
@@ -633,8 +663,33 @@ const STORY := [
 	"Something is drinking the light from your wand.",
 	"A buried sluice stands between you and the first letter.",
 	"Even the last lantern has a shadow.",
-	"Seal the pools. The whale must surface to sing."
+	"Seal the pools. The whale must surface to sing.",
+	"A sealed letter sleeps behind the eye. Follow the moth to read it.",
+	"The ink is alive. Finish each glyph before the moth feeds.",
+	"The silk archive has gone dark. Carry a flame between the braziers.",
+	"The Mother stole the last lamp. Put it out to break her hold."
 ]
+
+
+func _mother() -> Creature:
+	# A fifth independent glyph moth may be hunting in Master.
+	for actor: Creature in d.active:
+		if actor.memory.has("mother"):
+			return actor
+	return null
+
+
+func _mother_guide(a: Creature) -> Dictionary:
+	var m := a.memory
+	var exposed: bool = d.Boss.Mother.opening(a)
+	var school := "water" if exposed else "earth"
+	if m.biter != "":
+		return {"goal":Loc.t("Release now. The moth will bite!"),"school":school,"bolt":true,"release":true}
+	if m.guard_until > a.age:
+		return {"goal":Loc.t("Keep your strokes short."),"school":school,"bolt":true}
+	if exposed:
+		return {"goal":Loc.t("Water Bolt through the opening!"),"school":"water","bolt":true}
+	return {"goal":Loc.t("Crack the glass with two Earth Bolts."),"school":"earth","bolt":true}
 
 
 func _whale() -> Creature:
@@ -661,6 +716,8 @@ func _guide() -> Dictionary:
 		return d.mystery.lesson()
 	if d.visitors:
 		return {"goal":Loc.t(d.visitors.hud_hint()), "school":"water" if d.visitors.actors[0].hp > 0 else "air","bolt":true}
+	if _mother():
+		return _mother_guide(_mother())
 	if _whale():
 		var m := _whale().memory
 		if m.pools.size()>1 and not m.exhausted:
@@ -689,6 +746,8 @@ func _guide() -> Dictionary:
 			1: return {"goal":Loc.t("Earth Bolt: shatter the glass."),"school":"earth","bolt":true}
 			2: return {"goal":word("Glass shattered. Strike the exposed heart!"),"school":"fire","bolt":true}
 	match d.encounters()[d.room].id:
+		"glyph_moth":
+			return {"goal":word(d.encounters()[d.room].lesson),"school":"air","bolt":false}
 		"mana_leech":
 			return {"goal":Loc.t("Use a Lightning Bolt or raise your Ward when it latches."),"school":"lightning","bolt":true}
 		"lantern_eater":
@@ -727,6 +786,8 @@ func _chapter_ui(size: Vector2) -> void:
 				line = Loc.t("The keeper steps out. A whale sings beneath the ink.")
 			elif beat==20:
 				line = Loc.t("A golden letter floats free. A moth steals it.")
+			elif beat==24:
+				line = Loc.t("The silk parts. Beyond the lamps, you hear the tick of a clock.")
 		elif not d.finished and d.clock < 8.0:
 			line = Loc.t(STORY[beat])
 	var danger := false
@@ -792,6 +853,20 @@ func _chapter_ui(size: Vector2) -> void:
 				_ui.draw_rect(Rect2(p,Vector2(163,36)),INK)
 				for j in 3:
 					_ui.draw_rect(Rect2(p+Vector2(10+j*49,14),Vector2(44,8)),MINT if j<progress else Color("465575"))
+	elif _mother():
+		var a := _mother()
+		var m := a.memory
+		point = d.Boss.Mother.aim(a)
+		var exposed: bool = d.Boss.Mother.opening(a) and a.age >= m.guard_until
+		var status := "%d / %d" % [m.stage,m.goal]
+		if exposed and m.open_until>a.age and m.pane<2:
+			status += "    ·    %.1f s" % (m.open_until-a.age)
+		_ui.draw_rect(Rect2(28,116,207,42),INK)
+		_label(status,Vector2(37,145),22,GOLD if exposed else MINT,189)
+		for i in 2:
+			var at := Vector2(252+i*26,137)
+			var tint := GOLD if i<m.pane else Color("41536b")
+			_ui.draw_colored_polygon([at+Vector2.UP*10,at+Vector2.RIGHT*7,at+Vector2.DOWN*10,at+Vector2.LEFT*7],tint)
 	elif _whale():
 		var a := _whale()
 		var m := a.memory
