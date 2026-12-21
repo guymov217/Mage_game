@@ -9,6 +9,7 @@ extends RefCounted
 ##   --duel-friends 4|6 --duel-teams opens a private team room. All guests use --duel-queue.
 ##   --duel-bot 2 --duel-teams [--duel-friends 6] selects offline pairs or trios.
 ##   --duel-bot 2 --duel-party --duel-friends 4 is an offline free-for-all.
+##   --duel-bot 2 --duel-party --school-lab opens the offline two-glyph picker.
 ##   --duel-open --duel-friends 4..8 on a bot or server enables respawning deathmatch.
 ##   --duel-server --duel-tournament 8|16 --duel-friends N [--cup-tier 1..5]
 ##   --duel-coop 1|2|3 alone, or with --duel-server and --duel-friends 2..4.
@@ -64,6 +65,7 @@ static func maybe_start(main: Node, args: PackedStringArray) -> bool:
 		"headless": DisplayServer.get_name() == "headless"}
 	opts.open_arena = args.has("--duel-open")
 	opts.party = args.has("--duel-party") or opts.open_arena
+	opts.school_lab = args.has("--school-lab")
 	if opts.open_arena or args.has("--duel-teams") or (opts.party and args.has("--duel-friends")):
 		var count := args.find("--duel-friends")
 		opts.players = 8 if opts.open_arena else 4

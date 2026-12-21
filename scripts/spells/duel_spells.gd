@@ -163,6 +163,10 @@ func _play_cast(ev: CastEvent, copies: Array) -> SpellFx:
 		if b != null:
 			b.strike(ev.tip, -ev.aim_dir, "none")
 		return b
+	if s.form == "bolt":
+		var magic := court.get_node_or_null("PartyMagic")
+		if magic != null and magic.experimental(ev):
+			return null
 	var mix: Variant = null
 	var profile := SpellMix.profile(s)
 	if not profile.is_empty() and s.form in SpellPresenter.FORMS_FX:

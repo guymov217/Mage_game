@@ -214,7 +214,9 @@ static func apply(ev: HitEvent, f: Fighter, part: VoxelPart, J := -1.0, face: Va
 		# (The whole blow pushes him, robe or not: the push is taken before the clothes' share, so a hit the robe soaks
 		# still moves him. Every hit pushes him: docs/tech/knockback.md; blasts: HitQueue.push_area; the push follows the
 		# contact law's way when it has one: docs/tech/spell_physics.md 2.3)
-		Knockback.on_hit(ev, f, part, push_J, h.point, way)
+		# The local academy trial already combined and capped both movement stages.
+		if not ev.has_meta(&"school_trial"):
+			Knockback.on_hit(ev, f, part, push_J, h.point, way)
 	HitChips.before(f, part, h)   # (the clothes' share of the blow first: HitChips)
 	var robed := ClothLayer.whole_at(part, h)   # (his cloth whole where it lands, asked before the blow: ClothLayer.took_whole)
 	if float(h.impulse) > 0.0:

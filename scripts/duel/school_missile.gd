@@ -1,0 +1,475 @@
+extends Node3D
+## Lab bolts. The physical piece is always at the centre of the large
+## sculpture. A smaller, trailing copy of the second school never collides.
+## All solids and wakes use the existing voxel shader, with no extra lights.
+
+const SAMPLES := 24
+const SPACING := 0.09
+const TAIL_S := 0.13
+static var _forms := {}
+
+var _piece: SolidPieces.Piece
+var _primary: Form
+var _secondary: Form
+var _head: VoxelShape
+var _satellite: VoxelShape
+var _wake := MultiMesh.new()
+var _path: Array[Vector3] = []
+var _age := 0.0
+var _out := 0.0
+var _unit := 0.05
+var _step := 0
+var _speed := 0.0
+
+
+static func missile(court: Node3D, body: SolidPieces.Piece, second: String) -> void:
+	if DisplayServer.get_name() == "headless" or body == null or not body.in_flight():
+		return
+	var shot := new()
+	# The trail is sampled in render time and already follows swept physics positions.
+	shot.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+	court.add_child(shot)
+	shot._begin(body, second)
+
+
+static func _form(id: String) -> Form:
+	if not _forms.has(id):
+		_forms[id] = Form.new(id)
+	return _forms[id]
+
+
+func _begin(body: SolidPieces.Piece, second: String) -> void:
+	_piece = body
+	_unit = clampf(0.042 + body.radius * 0.16, 0.048, 0.065)
+	_primary = _form(body.school)
+	_head = _primary.make()
+	add_child(_head)
+	if not second.is_empty():
+		_secondary = _form(second)
+		_satellite = _secondary.make()
+		add_child(_satellite)
+	var stream := MultiMeshInstance3D.new()
+	stream.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	stream.material_override = VoxelShape.shared_material()
+	_wake.transform_format = MultiMesh.TRANSFORM_3D
+	_wake.use_colors = true
+	_wake.use_custom_data = true
+	_wake.mesh = _head.light.multimesh.mesh
+	_wake.instance_count = SAMPLES * 3
+	_wake.visible_instance_count = 0
+	stream.multimesh = _wake
+	add_child(stream)
+	_path.append(body.pos)
+	global_basis = SolidPieces.basis_fwd(body.vel)
+	global_position = body.pos
+	_pose(_clearance())
+
+
+func _clearance() -> float:
+	var camera := get_viewport().get_camera_3d()
+	if camera == null:
+		return 1.0
+	# At the wand tip a full-size pair could cover the crosshair and target.
+	return smoothstep(0.28, 2.85, global_position.distance_to(camera.global_position))
+
+
+func _process(dt: float) -> void:
+	_age += dt
+	if not _piece.in_flight() or _age > 4.0:
+		_out += dt
+		if _out >= TAIL_S:
+			queue_free()
+			return
+		_head.hide()
+		if _satellite != null:
+			_satellite.hide()
+	else:
+		global_position = _piece.pos
+		_speed = _piece.vel.length()
+		if _speed > 0.03:
+			global_basis = SolidPieces.basis_fwd(_piece.vel)
+		# A fixed distance between samples keeps the wake continuous on slower
+		# machines. Never bridge an abrupt discontinuity with a screen-long ray.
+		var gap := global_position.distance_to(_path[0])
+		if gap > SAMPLES * SPACING:
+			_path.assign([global_position])
+		else:
+			for i in floori(gap / SPACING):
+				_path.push_front(_path[0].move_toward(global_position, SPACING))
+				if _path.size() > SAMPLES:
+					_path.pop_back()
+	var clear := _clearance()
+	_pose(clear)
+	_step = 0
+	var fade := clear * (1.0 - _out / TAIL_S)
+	if fade > 0.02:
+		_trail(_primary, false, fade)
+		if _secondary != null:
+			_trail(_secondary, true, fade)
+	_wake.visible_instance_count = _step
+
+
+func _pose(clear: float) -> void:
+	var gain := lerpf(0.24, 1.0, clear)
+	_head.scale = Vector3.ONE * _unit * gain
+	_head.rotation = Vector3(0.13 * cos(_age * 7.0), 0.16 * sin(_age * 8.0), _primary.roll(_age))
+	if _satellite != null:
+		_satellite.scale = _head.scale * 0.61
+		_satellite.position = _orbit(_age) * gain
+		_satellite.rotation = Vector3(0.0, -0.18, _secondary.roll(_age))
+
+
+func _orbit(t: float) -> Vector3:
+	var angle := t * 6.4 + 0.43
+	return Vector3(9.4 * cos(angle), 7.8 * sin(angle), 8.0) * _unit
+
+
+func _trail(form: Form, second: bool, fade: float) -> void:
+	var speed := maxf(6.0, _speed)
+	for i in _path.size():
+		var u := float(i) / SAMPLES
+		var t := _age - _out - i * SPACING / speed
+		var wave := t * form.flow - u * 3.6
+		var p := to_local(_path[i])
+		var ray := Vector3(cos(wave), sin(wave), 0.0)
+		var width := _unit * (1.12 if second else 1.55) * sqrt(1.0 - u) * fade
+		if second:
+			p += _orbit(t)
+		var side := 1.0 if second else -1.0
+		match form.wake:
+			"fork":
+				p += ray * _unit * side * (2.1 if i % 4 < 2 else -1.4)
+			"pulse":
+				if i % 5 == 4:
+					continue
+				width *= 0.65 + 0.53 * (1.0 + sin(i * 1.2 - _age * 18.0))
+			"chips":
+				if i % 3 == 2:
+					continue
+				p += ray * _unit * side * (1.3 + (i % 4))
+			_:
+				p += ray * _unit * side * (1.1 + 3.7 * u)
+		var flash := 0.5 + 0.5 * sin(0.81 * i - _age * 16.0)
+		_bead(p, width, form.glow.lerp(form.pale, 0.38 * flash), (1.8 - u) * fade)
+		if not second and i % 3 == 0:
+			_bead(p + ray * _unit * (4.0 + 3.5 * u), width * 0.68, form.pale, (1.5 - u) * fade)
+
+
+func _bead(p: Vector3, width: float, color: Color, power: float) -> void:
+	var span := Vector3(width, width, width * 1.42)
+	_wake.set_instance_transform(_step, Transform3D(Basis.from_scale(span), p))
+	_wake.set_instance_color(_step, color)
+	_wake.set_instance_custom_data(_step, Color(power, 0, 0, 0))
+	_step += 1
+
+
+## Local units are voxels. +Z faces the caster, -Z is the nose. The nose
+## and tail both carry highlights, so an incoming form reads in reverse.
+class Form:
+	var vox := []
+	var glow: Color
+	var pale: Color
+	var dark: Color
+	var spin := 0.0
+	var flow := 10.0
+	var wake := "curl"
+	var matter: MultiMesh
+	var energy: MultiMesh
+
+	func _init(id: String) -> void:
+		glow = Color.html(Grammar.school(id).get("color", "#ffffff"))
+		if glow.v < 0.8:
+			glow = glow.lightened(0.22)
+		pale = glow.lightened(0.65)
+		dark = glow.darkened(0.58)
+		_sculpt(id)
+
+	func make() -> VoxelShape:
+		var shape := VoxelShape.new()
+		if matter == null:
+			shape.set_cubes(vox)
+			matter = shape.multimesh
+			energy = shape.light.multimesh
+			vox.clear()
+		else:
+			shape.multimesh = matter
+			shape.light.multimesh = energy
+			shape.light_count = energy.instance_count
+			shape.matter_count = matter.instance_count
+			shape.count = matter.instance_count + energy.instance_count
+		return shape
+
+	func roll(t: float) -> float:
+		return t * spin + 0.11 * sin(t * 7.5)
+
+	func _dot(p: Vector3, w: float, c: Color, light := 1.4) -> void:
+		vox.append(VoxelShape.cube(p, w, c, light, 0.0))
+
+	func _line(a: Vector3, b: Vector3, w: float, c: Color, light := 1.4) -> void:
+		var n := maxi(1, ceili(a.distance_to(b) / w))
+		for i in n + 1:
+			_dot(a.lerp(b, float(i) / n), w, c, light)
+
+	func _arc(at: Vector3, r: float, w: float, c: Color, start := 0.0, span := TAU, tilt := 0.0) -> void:
+		var n := maxi(3, ceili(r * absf(span) / w))
+		for i in n:
+			var v := Vector3.RIGHT.rotated(Vector3.BACK, start + i * span / n)
+			_dot(at + v.rotated(Vector3.RIGHT, tilt) * r, w, c)
+
+	func _gem(at: Vector3, r: float, c: Color) -> void:
+		_dot(at, r * 1.52, c, 0.88)
+		for v in [Vector3.LEFT, Vector3.RIGHT, Vector3.UP, Vector3.DOWN, Vector3.FORWARD, Vector3.BACK]:
+			_dot(at + v * r * 0.76, r, c.lightened(0.21))
+		_dot(at + Vector3(-0.44, 0.44, 1.1) * r, r * 0.55, c.lightened(0.8), 2.0)
+
+	func _sculpt(id: String) -> void:
+		var o := Vector3.ZERO
+		var z := Vector3.BACK
+		var y := Vector3.UP
+		var x := Vector3.RIGHT
+		var gold := Color("ffc05b")
+		var aqua := Color("43efff")
+		var ink := Color("15132c")
+		var sides: Array[float] = [-1.0, 1.0]
+		match id:
+			"fire":
+				# Two tongues peel off a molten coal.
+				flow = 15.0
+				_gem(-y * 1.55, 2.28, Color("ff4613"))
+				for s in sides:
+					var base := Vector3(2.8 * s, 0.52, 0.2)
+					var curl := Vector3(1.6 * s, 2.84 + s, 0.45)
+					_line(x * s * 1.7 - y * 2.0, base, 1.92, Color("ff6121"))
+					_line(base, curl, 1.61, glow)
+					_line(curl, Vector3(2.4 * s, 4.65 + s, -0.5), 0.95, gold)
+					_line(z * 2.85 * s - y * 1.65, z * 2.3 * s + y * 0.74, 1.66, gold)
+					_dot(z * 3.3 * s - y * 1.74, 1.24, pale, 1.9)
+			"water":
+				# A dark curl, with the foam breaking forwards.
+				_arc(o, 3.15, 1.75, glow, 0.3, 4.95, 0.28)
+				_arc(z, 2.0, 1.32, Color("45baff"), 0.0, 4.8, -0.2)
+				_line(Vector3(3.6, 1.3, -1), Vector3(1, 0, -3), 1.16, pale)
+				for i in 4:
+					_dot(Vector3(4.5 - i * 0.84, 3.1 + sin(i), i), 0.82, aqua)
+			"earth":
+				wake = "chips"
+				_dot(o, 5.6, dark)
+				for s in sides:
+					for u in sides:
+						for v in sides:
+							var p := Vector3(s, u, v) * 1.73
+							_dot(p, 3.03, glow.darkened(0.10 + 0.09 * s * u), 0.95)
+							_dot(p + Vector3(s, -u, v) * 1.71, 0.7, gold)
+					_line(Vector3(-2.3, 0, 3 * s), Vector3(2.3, 0, 3 * s), 0.58, gold)
+			"air":
+				spin = 5.1
+				flow = -8.0
+				for i in 3:
+					var a := i * TAU / 3.0
+					for j in 14:
+						var v := x.rotated(z, a + j * 0.19)
+						_dot(v * (1.85 + j * 0.24) + z * (j * 0.38 - 2.55), 0.99 - j * 0.022, glow.lerp(aqua, j / 15.0))
+			"ice":
+				spin = -1.8
+				_gem(o, 1.8, Color("398fed"))
+				for i in 3:
+					var v := y.rotated(z, i * TAU / 3.0)
+					_line(-z * 5.5, v * 3.9 + z * 2, 1.26, glow)
+					_line(v * 4.6 + z * 2, z * 4, 0.84, pale)
+					_dot(v * 5.1 + z * 1.85, 0.8, Color.WHITE, 2.0)
+			"lightning":
+				wake = "fork"
+				flow = 23.0
+				var points := [Vector3(1.8, 5, -4), Vector3(-2.5, -0.6, -1), Vector3(2.6, 0.7, 1), Vector3(-1.8, -5, 4)]
+				for i in 3:
+					_line(points[i], points[i + 1], 1.42, glow, 1.8)
+				for s in sides:
+					_line(x * s * 2, Vector3(s * 4.2, -s * 1.8, -2), 0.68, pale)
+					_line(Vector3(s * 4.2, -s * 1.8, -2), Vector3(s * 3.4, -s * 3.5, -3), 0.55, gold)
+			"telekinesis":
+				spin = 2.6
+				_gem(o, 1.4, pale)
+				_arc(o, 4.3, 0.84, glow)
+				_arc(o, 3, 0.9, pale, 0.0, TAU, 0.91)
+				for s in sides:
+					_dot(x * 4.3 * s, 1.48, Color("874cff"))
+			"levitation":
+				_gem(-y, 1.55, Color("bf88ff"))
+				for s in sides:
+					for i in 4:
+						var stem := Vector3(s * (i + 1.3), 0.9 * i - 1.4, -2.0 + i)
+						_line(stem, stem + Vector3(s * 0.8, 1.8 + 0.38 * i, 1.6), 0.87, glow)
+						_dot(stem, 1.03, Color("a79bff"))
+			"metal":
+				spin = 3.1
+				wake = "chips"
+				_dot(o, 4.7, Color("344661"))
+				_arc(o, 3.25, 1.43, glow)
+				for i in 8:
+					var v := x.rotated(z, i * PI / 4.0)
+					_dot(v * 4.4, 1.42, glow.darkened(0.26))
+				_line(-z * 3, z * 3, 1.65, gold)
+			"psychic":
+				wake = "pulse"
+				_gem(o, 1.74, Color("ac4cff"))
+				for s in sides:
+					for i in range(-5, 6):
+						var arch := 1.0 - absf(i / 5.0)
+						_dot(Vector3(i, s * 3.3 * sin(arch * PI * 0.5), 1.6 * arch), 1.07, glow)
+					_dot(z * 2.4 * s, 1.98, ink)
+					_dot(z * 3.35 * s + Vector3(-0.4, 0.4, 0), 0.78, pale)
+			"shadow":
+				# A dark, swept mantle picked out by a cold violet rim.
+				glow = Color("9764fc")
+				_gem(o, 1.8, ink)
+				for s in sides:
+					for i in 5:
+						var tip := Vector3((1.4 + i) * s, 0.8 + 0.72 * i, i * 0.82)
+						_line(tip, tip - y * (3.9 - 0.56 * i), 1.24, Color("301948"))
+						_dot(tip + y * 0.67, 0.88, glow)
+					_dot(x * s + z * 1.7, 0.8, pale)
+			"necromancy":
+				wake = "chips"
+				_gem(y, 2.8, Color("d0e3c7"))
+				for s in sides:
+					for v in sides:
+						_dot(Vector3(1.35 * s, 0.7, 3.1 * v), 1.9, ink)
+						_dot(Vector3(1.35 * s, 0.7, 4.0 * v), 0.81, glow, 2.25)
+					_line(Vector3(s * 4, -3.5, 0), Vector3(s * 2, -2.1, 0), 0.9, glow)
+				for i in range(-1, 2):
+					_dot(Vector3(i * 1.5, -2.2, 0), 1.26, pale)
+			"life":
+				spin = 1.6
+				_gem(o, 1.96, gold)
+				for i in 6:
+					var v := x.rotated(z, i * PI / 3.0)
+					_gem(v * 3.35 + z * (i % 2 - 0.5) * 1.8, 1.18, glow)
+			"blood":
+				wake = "pulse"
+				_gem(-y, 2.75, glow)
+				for i in 5:
+					_dot(Vector3(i * 0.26, i + 0.9, i * 0.72), 2.85 - i * 0.49, glow)
+				_dot(Vector3(-3.4, 2.0, 3.5), 1.06, Color("ff5a74"))
+				_dot(Vector3(3.6, -2.7, 1.7), 1.4, glow)
+			"arcane":
+				spin = 1.45
+				glow = Color("9777ff")
+				# A four-sided prism with a suspended axial needle.
+				_line(z * 3.5, -z * 3.5, 1.21, pale, 1.68)
+				for s in sides:
+					for v in sides:
+						_line(x * s * 3.15, y * v * 4.85, 0.98, glow if s * v > 0.0 else aqua)
+						_line(y * s * 4.85, z * v * 1.95, 0.66, Color("5961ed"))
+					_dot(y * s * 4.85, 1.13, pale)
+			"time":
+				wake = "chips"
+				for s in sides:
+					_line(Vector3(-3.5, s * 4.0, 0), Vector3(3.5, s * 4.0, 0), 1.2, gold)
+					for v in sides:
+						_line(o, Vector3(3.3 * v, 3.65 * s, v * s * 1.5), 0.86, glow)
+				_line(-y * 3.0, y * 1.6, 0.76, pale)
+				_dot(y * 2.6, 1.83, pale)
+			"blades":
+				spin = 9.0
+				# Two opposed sickles share a brass pivot. Silver on the
+				# cutting edge, dark steel where the blades meet the hub.
+				for s in sides:
+					for j in 10:
+						var t := j / 9.0
+						var edge := Vector3(4.6 * sin(2.85 * t), 4.7 * t - 0.32, 1.8 * t) * s
+						_line(edge, edge - y * s * (1.0 - t) * 1.65, 0.86, Color("8599b3"))
+						_dot(edge + y * s * 0.46, 0.86, pale, 1.85)
+					_dot(z * s * 1.25, 1.26, gold)
+				_dot(o, 2.1, Color("b66b32"))
+			"gravity":
+				spin = -2.75
+				glow = Color("9570ff")
+				_gem(o, 2.25, Color("100927"))
+				_arc(o, 3.0, 0.72, glow)
+				_arc(o, 5.0, 0.85, Color("ffac70"), 0.0, TAU, 1.16)
+				_arc(o, 4.3, 0.65, glow, PI, PI, 1.04)
+			"space":
+				spin = 0.7
+				for s in sides:
+					var at := Vector3(s * 1.8, s * 0.9, s * 2.4)
+					var c := glow if s > 0.0 else Color("449aff")
+					for v in sides:
+						_line(at + x * v * 2 - y * 3, at + x * v * 2 + y * 3, 0.95, c)
+						_line(at - x * 2 + y * v * 3, at + x * 2 + y * v * 3, 0.95, c)
+					_dot(at + y * 3.1, 1.36, pale)
+			"alchemy":
+				wake = "chips"
+				_gem(-y * 1.3, 2.65, glow)
+				_dot(y * 2.2, 2.15, aqua)
+				_dot(y * 3.75, 1.63, Color("b26538"))
+				_arc(-y * 0.55, 3.46, 0.81, pale, 0.0, TAU, PI / 2)
+				_dot(Vector3(-3.3, 2, 2), 0.85, aqua)
+			"size":
+				wake = "pulse"
+				for j in 3:
+					var r := 1.2 + j * 1.55
+					var at := z * (2.5 - j * 2.5)
+					for i in 4:
+						var v := y.rotated(z, i * PI / 2.0) * r
+						_line(at + v, at + v.rotated(z, PI / 2.0), 0.82, glow.lerp(pale, j * 0.4))
+			"illusion":
+				flow = -13.0
+				for i in range(-1, 2):
+					var centre := Vector3(i * 3.4, -absf(i) * 1.8, i * 2.1)
+					_gem(centre, 1.24, glow if i == 0 else Color("9f68ff"))
+					_line(centre, centre + Vector3(1.5, 3.4, 2), 0.79, pale)
+			"sound":
+				wake = "pulse"
+				spin = -0.9
+				_gem(o, 1.2, aqua)
+				for s in sides:
+					for j in 2:
+						_arc(z * (j * 4 - 2), 2.8 + j * 2.0, 0.96, glow, PI * (0.5 - s * 0.5) - 0.87, 1.91, 0.22)
+			"nature":
+				glow = Color("62da59")
+				_line(-y * 4.4 + z * 2.2, y * 3.3 - z * 2.4, 1.15, Color("c4ad51"))
+				for s in sides:
+					var at := Vector3(0, s * 1.2 - 1.4, s)
+					var tip := at + Vector3(s * 4, 3, -s * 2)
+					_line(at, tip, 1.28, glow)
+					_dot(at.lerp(tip, 0.55) + y, 1.9, Color("38a856"))
+					_dot(tip, 1.2, pale)
+				_dot(y * 4 - z * 2, 1.7, gold)
+			"light":
+				spin = 1.7
+				glow = Color("ffe355")
+				_gem(o, 1.7, pale)
+				for i in 8:
+					var v := y.rotated(z, i * PI / 4.0)
+					var ray := v * (5.2 if i % 2 == 0 else 3.35)
+					_line(v, ray + z * sin(i * 2.0), 0.84, glow)
+					_dot(ray + z * sin(i * 2.0), 0.74, pale, 2.3)
+			"animation":
+				wake = "chips"
+				_dot(o, 4.54, dark)
+				_dot(y * 2.8, 2.8, glow)
+				for s in sides:
+					_line(Vector3(2.5 * s, 1, 0), Vector3(4 * s, 1.7 * s, 1.2 * s), 1.27, gold)
+					_line(Vector3(1.2 * s, -2.1, 0), Vector3(1.65 * s, -3.8, -2 * s), 1.36, glow)
+					_dot(Vector3(s * 0.84, 2.86, 1.48), 0.8, aqua, 1.85)
+					_dot(z * 2.43 * s, 1.65, aqua)
+			"beasts":
+				# A moth, with eyespots on both faces of each wing.
+				_line(-y * 2.6, y * 2.6, 1.43, gold)
+				for s in sides:
+					_line(y, Vector3(s * 4.7, 3.5, 2.3), 1.94, glow)
+					_line(y * 0.35, Vector3(s * 4.4, 1.4, 2.2), 1.52, Color("ff8c22"))
+					_line(-y * 0.5, Vector3(s * 2.9, -2.7, -1.7), 1.8, glow)
+					for v in sides:
+						_dot(Vector3(s * 3.6, 2.8, 2 + 0.95 * v), 1.18, pale)
+			"chaos":
+				spin = 4.8
+				wake = "fork"
+				flow = -15.0
+				var colors := [glow, aqua, gold]
+				for i in 3:
+					var v := x.rotated(z, i * TAU / 3.0)
+					_arc(v * 2.45 + z * (i - 1) * 1.4, 2.28, 0.92, colors[i], 0.0, TAU, (i - 1) * 0.55)
+				_gem(o, 1.24, pale)
+			_:
+				_gem(o, 2.5, glow)

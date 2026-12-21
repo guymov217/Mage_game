@@ -21,6 +21,10 @@ if not exist "%GAME%\.godot\global_script_class_cache.cfg" (
     exit /b 1
   )
 )
+if /I "%~1"=="school-lab" (
+  set "MODE=--duel-bot 2 %RANDOM% --duel-party --school-lab --duel-map courtyard"
+  goto Play
+)
 echo.
 echo    O R D A N   /   Academy and multiplayer
 echo.
@@ -46,10 +50,12 @@ echo    T    Host a test duel with 120 ms added round-trip delay
 echo    S    Run the dedicated duel server on this trusted LAN
 echo    M    Join a tournament, a friends room or the duel hall
 echo    C    Academy with a duel server address
+echo    N    School lab - try 28 schools against a bot (F2)
 echo    Q    Quit
 echo.
-choice /C HJBPTALYGDVSMCFK2348OUQ /N /M "Choose a mode   "
-if errorlevel 23 exit /b 0
+choice /C HJBPTALYGDVSMCFK2348OUNQ /N /M "Choose a mode   "
+if errorlevel 24 exit /b 0
+if errorlevel 23 goto SchoolLab
 if errorlevel 22 goto Cup
 if errorlevel 21 goto Coop
 if errorlevel 20 goto OpenTraining
@@ -225,6 +231,9 @@ echo    Greenhouse  Water grows cover. Fire burns it. Earth breaks the glass abo
 echo    Graveyard   Fog hides distant trails. Hit graves to wake the dead.
 echo.
 exit /b 0
+:SchoolLab
+set "MODE=--duel-bot 2 %RANDOM% --duel-party --school-lab"
+goto Arena
 :PartyBot
 set "MODE=--duel-bot 2 %RANDOM% --duel-party"
 goto Arena

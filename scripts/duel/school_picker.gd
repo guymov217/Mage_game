@@ -1,0 +1,369 @@
+extends CanvasLayer
+## Offline school lab. A choice narrows the recognizer's vocabulary.
+## The stroke, its order and its ending still have to come from the player.
+
+const SIZE := Vector2(1600, 900)
+const NIGHT := Color("0b1322")
+const SLATE := Color("18293c")
+const EDGE := Color("394d62")
+const PAPER := Color("f8ebd1")
+const GOLD := Color("e1b875")
+const MINT := Color("93e5d5")
+
+var _match: DuelMatch
+var _choices: Array = ["wave"]
+var _slot := 0
+var _owns_pause := false
+var _mouse_mode: Input.MouseMode
+var _shade: ColorRect
+var _page: Control
+var _tiles: Dictionary = {}
+var _slots: Array[Button] = []
+var _swap: Button
+var _single: Button
+var _paths: Dictionary = {}
+var _beat := 0.0
+var _preview: SubViewport
+
+
+# The two crossing bars of Light can match the mirrored template just as
+# closely. A clear bottom stem distinguishes the original from a reversal.
+class LabReader extends Recognizer:
+	func recognize(stroke: Stroke, opts: Dictionary = {}) -> RecognitionResult:
+		var result := super.recognize(stroke, opts)
+		for i in result.glyphs.size():
+			var g: RecognitionResult.Glyph = result.glyphs[i]
+			if g.symbol != "plus" or g.bbox.size.y <= 0.0 or opts.get("habit_winding", {}).has("plus"):
+				continue
+			var path: PackedVector2Array = last_parts.glyphs[i]
+			if path.size() < 2:
+				continue
+			var start := (path[0].y - g.bbox.position.y) / g.bbox.size.y
+			var end := (path[-1].y - g.bbox.position.y) / g.bbox.size.y
+			if absf(start - 0.5) <= 0.2 and end > 0.8:
+				g.polarity = RecognitionResult.Polarity.NORMAL
+			elif absf(end - 0.5) <= 0.2 and start > 0.8:
+				g.polarity = RecognitionResult.Polarity.REVERSED
+		return result
+
+
+static func attach(m: DuelMatch) -> Node:
+	if m.opts.get("school_lab") != true or m.networked or m.opts.get("ranked", false) or m.opts.get("coop", false):
+		return null
+	var picker := new()
+	picker.name = "SchoolPicker"
+	picker._match = m
+	picker._choices = m.opts.get("school_symbols", ["wave"]).duplicate()
+	(m.casters[0] as Caster).recognizer = LabReader.new()
+	m.court.add_child(picker)
+	picker._apply()
+	if not m.headless():
+		picker.open()
+	return picker
+
+
+func _ready() -> void:
+	layer = 118
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	hide()
+	set_process(false)
+
+
+func _apply() -> void:
+	var caster: Caster = _match.casters[0]
+	_match.opts.school_symbols = _choices.duplicate()
+	# Repeating a school is a real two-glyph recipe. List its template only once.
+	caster.symbols = [_choices[0]]
+	if _choices.size() == 2 and _choices[1] != _choices[0]:
+		caster.symbols.append(_choices[1])
+	caster.forms_allowed = _forms()
+	caster.earth_spring = _choices == ["square"]
+	# Build the chosen templates before the first real-time stroke.
+	GlyphBank.recognizer(caster.symbols)
+
+
+func _forms() -> Array:
+	for symbol: String in _choices:
+		if not GlyphBank.school_entry(symbol).get("mvp", false):
+			return ["bolt"]
+	return Tuning.arr("duel.forms").duplicate()
+
+
+func open() -> void:
+	var ci: CasterInput = _match.inputs[0]
+	if get_tree().paused or ci.drawing or ci.charged() or ci.ward_held() or ci.fire_held:
+		return
+	# A launch click must not skip the first display. Later, never swallow
+	# the release of a button the duel input has already seen.
+	if _shade != null and (Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT) or Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT)):
+		return
+	_mouse_mode = Input.mouse_mode
+	_owns_pause = true
+	get_tree().paused = true
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	if _shade == null:
+		_build()
+	_edit(0)
+	show()
+	set_process(true)
+
+
+func close() -> void:
+	if not _owns_pause:
+		return
+	_apply()
+	hide()
+	set_process(false)
+	_resume(true)
+	# A movement key may have been released while the court was paused.
+	var ci: CasterInput = _match.inputs[0]
+	var held := ci.held_directions()
+	for key in CasterInput.DIRECTION_KEYS:
+		ci.keys[CasterInput.DIRECTION_KEYS[key]] = bool(held.get(key, 0))
+
+
+func _resume(play := false) -> void:
+	if _owns_pause:
+		_owns_pause = false
+		# During startup a window can still report the pre-duel cursor mode.
+		# Give the wand its capture before resuming movement or the bow.
+		if play:
+			var ci: CasterInput = _match.inputs[0]
+			Input.mouse_mode = Input.MOUSE_MODE_CAPTURED if ci.human and ci.capture_mouse else _mouse_mode
+		else:
+			Input.mouse_mode = _mouse_mode
+		get_tree().paused = false
+
+
+func _exit_tree() -> void:
+	_resume()
+
+
+func _input(event: InputEvent) -> void:
+	if not event is InputEventKey or not event.pressed or event.echo:
+		return
+	if event.keycode == KEY_F2 or (visible and event.keycode == KEY_ESCAPE):
+		if visible:
+			close()
+		elif _match.phase in ["bow", "fight", "final_test"]:
+			open()
+		get_viewport().set_input_as_handled()
+
+
+func _edit(index: int) -> void:
+	_slot = index
+	if _preview != null:
+		_preview.choose(_choices)
+	_beat = 0.0
+	_swap.disabled = _choices.size() == 1 or _choices[0] == _choices[1]
+	_single.disabled = _choices.size() == 1 and index == 0
+	_page.queue_redraw()
+	for button: Button in _tiles.values():
+		button.queue_redraw()
+
+
+func _choose(symbol: String) -> void:
+	if _slot == _choices.size():
+		_choices.append(symbol)
+	else:
+		_choices[_slot] = symbol
+	_edit(_slot)
+
+
+func _reverse() -> void:
+	_choices.reverse()
+	_edit(_slot)
+
+
+func _solo() -> void:
+	_choices.resize(1)
+	_edit(0)
+
+
+func _build() -> void:
+	Loc.apply()
+	_shade = ColorRect.new()
+	_shade.color = Color(NIGHT, 0.95)
+	add_child(_shade)
+	_shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_page = Control.new()
+	_page.size = SIZE
+	_shade.add_child(_page)
+	_page.draw.connect(_draw_page)
+	if DisplayServer.get_name() != "headless":
+		_preview = preload("res://scripts/duel/school_preview.gd").new()
+		_preview.install(_page)
+	_shade.resized.connect(_fit)
+	_fit()
+	for i in 2:
+		var slot := _button(Rect2(106 + 588 * i, 108, 456, 112), _edit.bind(i))
+		slot.draw.connect(_draw_slot.bind(slot, i))
+		_slots.append(slot)
+	_swap = _button(Rect2(577, 136, 102, 56), _reverse, Loc.t("Swap"))
+	_single = _button(Rect2(1165, 136, 329, 56), _solo, Loc.t("One glyph"))
+	# The first three choices compare the three kinds of motion in the lab.
+	var symbols: Array = ["wave", "triangle", "square"]
+	for symbol: String in GlyphShapes.all_symbols():
+		if not symbols.has(symbol):
+			symbols.append(symbol)
+	for i in symbols.size():
+		var symbol: String = symbols[i]
+		_paths[symbol] = _path(symbol)
+		var tile := _button(Rect2(106 + 200 * (i % 7), 248 + 113 * floori(i / 7.0), 188, 101), _choose.bind(symbol))
+		tile.draw.connect(_draw_tile.bind(tile, symbol))
+		_tiles[symbol] = tile
+	_button(Rect2(1165, 750, 329, 80), close, Loc.t("Continue") + "     F2", true)
+
+
+func _fit() -> void:
+	var k := minf(_shade.size.x / SIZE.x, _shade.size.y / SIZE.y)
+	_page.scale = Vector2.ONE * k
+	_page.position = (_shade.size - SIZE * k) * 0.5
+
+
+func _box(fill: Color, line: Color, width := 1) -> StyleBoxFlat:
+	var style := StyleBoxFlat.new()
+	style.bg_color = fill
+	style.border_color = line
+	style.set_corner_radius_all(7)
+	style.set_border_width_all(width)
+	return style
+
+
+func _button(rect: Rect2, action: Callable, caption := "", primary := false) -> Button:
+	var b := Button.new()
+	b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	b.add_theme_stylebox_override("normal", _box(GOLD if primary else SLATE, GOLD if primary else EDGE))
+	b.add_theme_stylebox_override("hover", _box(PAPER if primary else Color("254359"), PAPER, 2))
+	b.add_theme_stylebox_override("pressed", _box(GOLD if primary else NIGHT, GOLD))
+	b.add_theme_stylebox_override("disabled", _box(NIGHT, EDGE))
+	b.add_theme_stylebox_override("focus", _box(Color.TRANSPARENT, PAPER, 2))
+	b.pressed.connect(action)
+	_page.add_child(b)
+	b.position = rect.position
+	b.size = rect.size
+	if not caption.is_empty():
+		b.draw.connect(func():
+			var color := NIGHT if primary else (EDGE.lightened(0.25) if b.disabled else PAPER)
+			_text(b, caption, Vector2(0, b.size.y * 0.5 + 8), b.size.x, 27 if primary else 23, color)
+		)
+	return b
+
+
+func _text(on: Control, line: String, at: Vector2, width: float, px: int, color: Color) -> void:
+	var face := HubFonts.face(true)
+	px = HubFonts.size_for(px)
+	while px > 14 and face.get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x > width - 12:
+		px -= 1
+	on.draw_string(face, at, line, HORIZONTAL_ALIGNMENT_CENTER, width, px, color)
+
+
+func _draw_page() -> void:
+	for x in [106, 375, 1110, 1379]:
+		_page.draw_line(Vector2(x, 59), Vector2(x + 115, 59), Color(GOLD, 0.55), 1.4)
+	_text(_page, Loc.t("Spell laboratory"), Vector2(500, 73), 600, 44, PAPER)
+	_page.draw_line(Vector2(106, 714), Vector2(1494, 714), Color(GOLD, 0.55), 1.4)
+	var ci: CasterInput = _match.inputs[0]
+	var hand := Loc.t("right") if ci.swap_buttons else Loc.t("left")
+	var how := Loc.t("Hold the %s mouse button. Draw, flick up and left, then release. Aim and click.") % hand
+	if flick(_choices[-1]).x > 0:
+		how = Loc.t("Hold the %s mouse button. Draw, flick up and right, then release. Aim and click.") % hand
+	var hint := Loc.t("Start at the red dot")
+	if _choices.size() == 2:
+		hint = Loc.t("Keep holding. Pause for more than %.1f s, then draw the second glyph from the same point.") % Tuning.f("casting.comma_pause_s")
+	var ending := Loc.t("Bolt only") if _forms() == ["bolt"] else Loc.t("Bolt")
+	if _choices == ["square"]:
+		ending = Loc.t("Raise")
+		hint = Loc.t("Hold the %s mouse button. Draw a square clockwise, flick up and release.") % hand
+		how = Loc.t("Aim at your feet and click to jump forward.")
+	_text(_page, hint, Vector2(245, 779), 900, 24, MINT)
+	_text(_page, how, Vector2(245, 819), 900, 24, PAPER)
+	_text(_page, ending, Vector2(96, 828), 150, 22, MINT)
+	_arrow(_page, Vector2(171, 771), 40)
+
+
+## A left flick retraces the tip of Blades, which can resemble a Tether.
+static func flick(last: String) -> Vector2:
+	return Vector2(1, -1) if last == "barb" else Vector2(-1, -1)
+
+
+func _direction() -> Vector2:
+	return Vector2.UP if _choices == ["square"] else flick(_choices[-1])
+
+
+func _arrow(on: Control, center: Vector2, span: float) -> void:
+	var half := _direction() * span * 0.5
+	var tip := center + half
+	var base := tip - half * 0.4
+	var wing := half.orthogonal() * 0.4
+	on.draw_line(center - half, tip, GOLD, 2.5, true)
+	on.draw_polyline([base - wing, tip, base + wing], GOLD, 2.5, true)
+	on.draw_circle(center - half, 3.5, GOLD)
+
+
+func _process(delta: float) -> void:
+	if _preview != null:
+		_preview.advance(delta)
+	_beat = fposmod(_beat + delta, _choices.size() * (1.0 + Tuning.f("casting.comma_pause_s")) + 0.4)
+	for slot in _slots:
+		slot.queue_redraw()
+
+
+func _draw_slot(button: Button, index: int) -> void:
+	if index == _slot:
+		button.draw_style_box(_box(Color(GOLD, 0.07), GOLD, 2), Rect2(Vector2.ZERO, button.size))
+	var role := Loc.t("Flight") if index == 0 else Loc.t("Impact")
+	_text(button, "%02d    " % (index + 1) + role.to_upper(), Vector2(182, 42), 260, 19, GOLD)
+	if index == _choices.size():
+		_text(button, "+", Vector2(0, 76), 182, 54, MINT)
+		_text(button, Loc.t("Select"), Vector2(182, 82), 260, 32, MINT)
+		return
+	var symbol: String = _choices[index]
+	var pause := Tuning.f("casting.comma_pause_s")
+	var progress := clampf(_beat - index * (1.0 + pause), 0.0, 1.0)
+	_glyph(button, symbol, Vector2(64, 56), 73, progress)
+	if index == _choices.size() - 1:
+		_arrow(button, Vector2(146, 56), 28)
+	else:
+		var fill := clampf((_beat - 1.0) / pause, 0.0, 1.0)
+		var joint := Vector2(146, 44)
+		button.draw_circle(joint, 18, EDGE, false, 3, true)
+		if fill > 0.0:
+			button.draw_arc(joint, 18, -PI / 2, TAU * fill - PI / 2, 42, MINT, 3, true)
+		for x in [-4, 4]:
+			button.draw_line(joint + Vector2(x, -6), joint + Vector2(x, 6), GOLD, 3)
+		_text(button, "%.1f s" % pause, Vector2(108, 86), 76, 18, MINT)
+	_text(button, Loc.t(GlyphBank.school_of(symbol).capitalize()), Vector2(182, 82), 260, 34, PAPER)
+
+
+func _draw_tile(tile: Button, symbol: String) -> void:
+	if _choices.has(symbol):
+		var active: bool = _slot < _choices.size() and _choices[_slot] == symbol
+		var accent := GOLD if active else MINT
+		tile.draw_style_box(_box(Color(accent, 0.08), accent, 2), Rect2(Vector2.ZERO, tile.size))
+		var mark := "1+2" if _choices.count(symbol) == 2 else str(_choices.find(symbol) + 1)
+		_text(tile, mark, Vector2(136, 26), 48, 18, accent)
+	_glyph(tile, symbol, Vector2(94, 35), 46, 1.0)
+	_text(tile, Loc.t(GlyphBank.school_of(symbol).capitalize()), Vector2(0, 88), 188, 23, PAPER)
+
+
+func _path(symbol: String) -> PackedVector2Array:
+	var points := GlyphShapes.build(symbol)
+	var bounds := Rect2(points[0], Vector2.ZERO)
+	for point in points:
+		bounds = bounds.expand(point)
+	for i in points.size():
+		points[i] = (points[i] - bounds.get_center()) / maxf(bounds.size.x, bounds.size.y)
+	return points
+
+
+func _glyph(on: Control, symbol: String, center: Vector2, span: float, progress: float) -> void:
+	var points: PackedVector2Array = Transform2D(0, Vector2.ONE * span, 0, center) * _paths[symbol]
+	var tint := GlyphBank.color_of(symbol).lerp(PAPER, 0.30)
+	on.draw_polyline(points, Color(tint, 0.45), 3.0, true)
+	var end := int(progress * (points.size() - 1))
+	if end > 0:
+		on.draw_polyline(points.slice(0, end + 1), tint, 3.5, true)
+		if progress < 1.0:
+			on.draw_circle(points[end], 4.5, Color.WHITE)
+	on.draw_circle(points[0], 5, Color("ff7065"))

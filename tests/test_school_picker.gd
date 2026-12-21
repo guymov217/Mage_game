@@ -1,0 +1,155 @@
+extends Node
+
+const Picker := preload("res://scripts/duel/school_picker.gd")
+const Charge := preload("res://scripts/duel/school_charge.gd")
+const Kit := preload("res://tests/duel_c_kit.gd")
+
+var t
+
+
+# Keep real movement samples, pauses and speed variation. End with the
+# direction shown in the picker instead of the simulator's random flick.
+class GuidePen extends StrokeSynth:
+	var direction := Vector2.ZERO
+
+	func _tail(_end: String, _glyph: PackedVector2Array, pen: Vector2, gbox: Rect2, _st: Stroke,
+			_hand: int, _noise: float) -> PackedVector2Array:
+		var out := PackedVector2Array([pen])
+		_line_to(out, pen + direction.normalized() * gbox.size.length() * 0.65, 10)
+		return out
+
+
+func test_picker_limits_real_input_and_remembers_order() -> void:
+	var m := Kit.start(self, {"mode": "bot", "foe": "bot", "party": true})
+	var player: Caster = m.casters[0]
+	var bot: Caster = m.casters[1]
+	var bot_symbols := bot.symbols.duplicate()
+	var starts: int = m.inputs[0].strokes_begun
+	t.check(Picker.attach(m) == null, "ordinary social duel keeps its normal vocabulary")
+	m.opts.school_lab = true
+	m.opts.ranked = true
+	t.check(Picker.attach(m) == null, "ranked cannot mount the picker")
+	m.opts.ranked = false
+	var picker: Variant = Picker.attach(m)
+	t.eq(player.symbols, ["wave"], "Water opens the solo comparison")
+	t.check(not get_tree().paused, "headless attach never stalls the round")
+	picker.open()
+	t.check(get_tree().paused and picker.visible, "the school menu pauses the bow clock")
+	t.eq(picker._tiles.size(), 28, "every school is selectable")
+	for sym: String in GlyphShapes.all_symbols():
+		t.check(picker._paths[sym].size() > 1 and GlyphBank.has(sym), "real stroke for " + sym)
+	picker._tiles["triangle"].pressed.emit()
+	picker._slots[1].pressed.emit()
+	picker._tiles["Z"].pressed.emit()
+	picker._swap.pressed.emit()
+	t.eq(player.symbols, ["wave"], "edits do not change the live caster until confirmed")
+	picker.close()
+	t.eq(player.symbols, ["Z", "triangle"], "both real templates, in the chosen order")
+	t.eq(player.forms_allowed, ["bolt"], "experimental school narrows the ending")
+	t.check(not player.earth_spring, "an experimental loadout cannot use Earth Raise")
+	t.eq(bot.symbols, bot_symbols, "bot was not edited")
+	t.eq(m.inputs[0].strokes_begun, starts, "no synthetic stroke")
+	t.check(not get_tree().paused, "resume after a choice")
+	# The menu shows a suggestion. A stroke in the other order still wins.
+	var pen := StrokeSynth.new(12)
+	var stroke := pen.draw({"symbols": ["triangle", "Z"], "ending": "bolt", "noise": 0.0,
+		"size": 0.23, "speed": 1.2, "comma_s": 0.55})
+	var read := player.recognizer.recognize(stroke, player.read_opts())
+	t.check(read.glyphs.size() == 2 and read.glyphs[0].symbol == "triangle" and read.glyphs[1].symbol == "Z" \
+		and read.ending == "bolt", "the actual gestures decide flight, impact and ending")
+	await m._next_round()
+	player = m.casters[0]
+	picker = m.court.get_node("SchoolPicker")
+	t.eq(picker._choices, ["Z", "triangle"], "the next round restores the choice")
+	t.eq(player.symbols, ["Z", "triangle"], "the new caster receives the saved vocabulary")
+	picker.open()
+	picker._tiles["triangle"].pressed.emit()
+	picker.close()
+	t.eq(m.opts.school_symbols, ["triangle", "triangle"], "same-school pair is remembered as two glyphs")
+	t.eq(player.symbols, ["triangle"], "a repeated glyph uses one recognizer template")
+	t.eq(player.forms_allowed, Tuning.arr("duel.forms"), "normal duel forms restored")
+	picker.open()
+	picker._single.pressed.emit()
+	picker._tiles["square"].pressed.emit()
+	picker.close()
+	t.eq(m.opts.school_symbols, ["square"], "one glyph returns to solo Earth")
+	t.eq(player.forms_allowed, Tuning.arr("duel.forms"), "Earth cannot unlock every Raise")
+	t.check(player.earth_spring, "solo Earth permits the controlled jump")
+	var guide := GuidePen.new(12)
+	guide.direction = picker._direction()
+	var rise := guide.draw({"symbol": "square", "ending": "raise", "noise": 0.0, "size": 0.23})
+	var upward := player.recognizer.recognize(rise, player.read_opts())
+	t.check(upward.ending == "raise" and player.form_allowed("raise", upward), "the solo Earth arrow teaches the jump")
+	picker.open()
+	picker._slots[1].pressed.emit()
+	picker._tiles["square"].pressed.emit()
+	t.eq(picker._direction(), Picker.flick("square"), "two squares return to the Bolt guide")
+	picker.free()
+	t.check(not get_tree().paused, "leaving the menu with the court releases the pause")
+	await Kit.close(self, m)
+
+
+func test_every_canonical_solo_and_ordered_pair_reads_as_shown() -> void:
+	var picker := Picker.new()
+	var normal := GlyphBank.mvp_symbols()
+	var forms := Tuning.arr("duel.forms")
+	var pen := GuidePen.new(12)
+	var reader := Picker.LabReader.new()
+	for count in [1, 2]:
+		var clean := 0
+		for first: String in GlyphShapes.all_symbols():
+			for last: String in GlyphShapes.all_symbols() if count == 2 else [""]:
+				var expected := [first, last] if count == 2 else [first]
+				var available := [first] if count == 1 or last == first else expected
+				picker._choices = expected
+				var regular: bool = first in normal and (count == 1 or last in normal)
+				t.eq(picker._forms(), forms if regular else ["bolt"], "allowed forms for " + str(expected))
+				pen.direction = Picker.flick(expected[-1])
+				var stroke := pen.draw({"symbols": expected, "ending": "bolt", "noise": 0.0,
+					"size": 0.23, "speed": 1.2, "comma_s": 0.55, "events": true})
+				var read := reader.recognize(stroke, {"symbols": available})
+				var got := []
+				var forward := true
+				for g in read.glyphs:
+					got.append(g.symbol)
+					forward = forward and g.polarity == RecognitionResult.Polarity.NORMAL
+				if t.check(got == expected and forward and read.ending == "bolt" and read.quality == RecognitionResult.Quality.CLEAN,
+						"guide %s yielded %s, ending %s, forward %s" % [expected, got, read.ending, forward]):
+					clean += 1
+		t.eq(clean, 28 if count == 1 else 784, "clean canonical Bolt readings")
+		print("   %d glyph(s)    %d clean canonical Bolts" % [count, clean])
+	pen.direction = Picker.flick("plus")
+	var back := pen.draw({"symbol": "plus", "ending": "bolt", "noise": 0.0, "polarity": "reversed"})
+	var reversed := reader.recognize(back, {"symbols": ["plus"]})
+	t.check(reversed.subject() != null and reversed.subject().polarity == RecognitionResult.Polarity.REVERSED,
+		"Light drawn from the bottom stem retains intentional reversal")
+	picker.free()
+
+
+func test_held_seals_preserve_school_order_and_follow_the_tip() -> void:
+	var seen := {}
+	for symbol: String in GlyphShapes.all_symbols():
+		var spec := SpellSpec.new()
+		spec.form = "bolt"
+		spec.subject = GlyphBank.school_of(symbol)
+		var held := Charge.new()
+		add_child(held)
+		held.configure(spec)
+		t.check(held.payload == null and held.subject.mesh.get_surface_count() == 1, "one seal for " + spec.subject)
+		t.check(not seen.values().has(held.subject.mesh), "distinct glyph for " + spec.subject)
+		seen[spec.subject] = held.subject.mesh
+		held.free()
+	for order in [["lightning", "water"], ["water", "lightning"], ["gravity", "gravity"]]:
+		var spec := SpellSpec.new()
+		spec.form = "bolt"
+		spec.subject = order[0]
+		spec.payload = order[1]
+		var held := Charge.new()
+		add_child(held)
+		held.configure(spec)
+		var tip := Vector3(3, 2, 1)
+		held.follow(tip, tip + Vector3.RIGHT, Basis.IDENTITY, 0.25, 0.9)
+		t.check(held.subject.mesh == seen[order[0]] and held.payload.mesh == seen[order[1]], "same shapes in reading order")
+		t.check(held.global_position.is_equal_approx(tip + Vector3.RIGHT * held.reach), "charge seats just beyond tip")
+		t.check(held.subject.global_position.x < held.payload.global_position.x, "the payload follows the subject")
+		held.free()

@@ -1122,6 +1122,9 @@ func _flush() -> void:
 		ev.kind = p.kind
 		ev.school = p.school
 		ev.spell_name = p.form
+		if p.has_meta(&"school_trial"):
+			ev.set_meta(&"school_trial", true)
+			ev.set_meta(&"no_auto_ignite", true)
 		if p.has_meta(&"fixed_throw"):
 			ev.set_meta(&"fixed_throw", true)
 		ev.point = e.at

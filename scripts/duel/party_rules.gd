@@ -117,6 +117,9 @@ static func attach(m: DuelMatch) -> Node:
 	rules.name = "PartyRules"
 	rules.duel = m
 	m.court.add_child(rules)
+	# Keep the same impulse rules in the lab without random arena pulses.
+	if m.opts.get("school_lab", false):
+		rules.set_physics_process(false)
 	return rules
 
 

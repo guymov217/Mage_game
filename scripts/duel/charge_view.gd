@@ -16,9 +16,12 @@ extends Node3D
 ##     ground ring with its upright tick. An arcing Bolt's dotted trajectory and landing ring. Straight Bolts and Beams have
 ##     no ghost (the beam shows itself).
 
+const SchoolCharge := preload("res://scripts/duel/school_charge.gd")
+
 var caster: Caster
 var ch: ChargedSpell
 var orb: SpellFx = null              ## the VFX effect playing the orb (null headless or with no VFX)
+var _school_charge: SchoolCharge
 var hummed := false                 ## the hum's rise was cued (the last hud.fuse_flash_s)
 var ghost: MeshInstance3D
 var ghost_kind := ""                ## what the ghost drew last frame: "" | wall | rune | summon | arc (tests)
@@ -44,6 +47,8 @@ static func open(c: Caster, charge_: ChargedSpell) -> ChargeView:
 ## The charge left, fizzled or was dropped: the orb goes (the executor plays the spell from the tip), the reticle goes back
 ## to the crosshair, the ghost is gone.
 func close(fired := false) -> void:
+	if _school_charge != null:
+		_school_charge.hide()
 	if fired:
 		SpellPresenter.fire_orb(orb)
 	else:
@@ -68,6 +73,13 @@ func _open_orb(holder: Node) -> void:
 	if DisplayServer.get_name() == "headless":
 		return
 	var player := caster.input != null and is_instance_valid(caster.input.cam) and caster.input.cam.current
+	var m := DuelMatch.current
+	if player and is_instance_valid(m) and m.court == holder and m.opts.get("school_lab", false) \
+			and m.casters[0] == caster and load("res://scripts/duel/school_bolt.gd").takes(ch.ev.spec):
+		_school_charge = SchoolCharge.new()
+		add_child(_school_charge)
+		_school_charge.configure(ch.ev.spec)
+		return
 	orb = SpellPresenter.orb(SpellPresenter.director(holder), ch.ev.spec, caster.wizard.tip,
 		{"mana_frac": caster.pool.mana / maxf(Tuning.f("mana.max"), 1e-6),
 		"view": "caster" if player else "", "threat": not player})
@@ -150,6 +162,11 @@ func _draw_ghost() -> void:
 	ghost_info = {}
 	var spec := ch.ev.spec
 	var hit := caster.aim_at()
+	if _school_charge != null:
+		_school_charge.follow(caster.wizard.tip(), hit.point, caster.input.cam.global_basis,
+			caster.clock - ch.t0, ch.left_s(caster.clock))
+		# Lab bolts launch along the reticle and do not use the native arc.
+		return
 	if is_instance_valid(orb):
 		# Seat the orb beyond the tip in the current aiming direction.
 		# The temporary bolt's placeholder target is fixed in world space.

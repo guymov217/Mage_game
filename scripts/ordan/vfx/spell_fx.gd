@@ -937,6 +937,8 @@ func _impact(at: Vector3, n: Vector3, scale_k: float) -> void:
 	director.governor.set_kind(id, "impact")
 	var k := scale_k * (float(VfxData.dict("vfx.variant").crumble.impact) if variant == "crumble" else 1.0)
 	_cue("impact", at)
+	if form == "bolt" and director.has_meta(&"social_impacts") and surface not in ["ward", "none"] and variant not in ["crumble", "backfire"]:
+		preload("res://scripts/duel/school_impact.gd").play(director, at, school, school2, 0.67, 0.78)
 	for sc: String in ["impact_" + surface, "impact_%s_%s" % [school, surface], "impact_" + school]:
 		if director.cues.cues.has(sc):
 			_cue(sc, at)

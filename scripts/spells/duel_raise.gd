@@ -2,6 +2,9 @@ extends Node3D
 ## A live Raise is anchored to the struck floor. The visual and the cover share the
 ## same height on every step. A crater removes flagstone, never bedrock.
 ## DESIGN "Raise", destruction.md section 8, spell_vfx_bible.md section 4.6.
+const Spring := preload("res://scripts/duel/party_spring.gd")
+var spring_axis := Vector3.ZERO
+var spring_end_f := 0
 var fx: RaiseFx
 var spec: SpellSpec
 var support: Breakable
@@ -34,6 +37,12 @@ static func play(court: Node3D, ev: CastEvent, director: VfxDirector, base: Dict
 static func spawn(parent: Node3D, s: SpellSpec, tip: Vector3, at: Vector3, d: VfxDirector, base: Dictionary) -> SpellFx:
 	if not is_instance_valid(d) or not at.is_finite():
 		return null
+	var m := DuelMatch.current
+	var owner_f: Fighter = base.get("caster_fighter")
+	var spring: bool = is_instance_valid(m) and parent == m.court and Spring.enabled(m.opts) \
+		and Spring.direct(s) and not base.get("draw_only", false)
+	if spring and not Spring.authority(m, parent, owner_f):
+		return null
 	# Start above the floor, below a roof. A raised pillar never rests on
 	# another pillar, a lintel, a passage outside the arena, or rubble.
 	var position_xz := Vector3(at.x, d.floor_y, at.z)
@@ -49,7 +58,6 @@ static func spawn(parent: Node3D, s: SpellSpec, tip: Vector3, at: Vector3, d: Vf
 	if effect == null:
 		return null
 	effect.at = ground.position
-	var owner_f: Fighter = base.get("caster_fighter")
 	if is_instance_valid(owner_f):
 		var all := []
 		for child in parent.get_children():
@@ -80,8 +88,16 @@ static func spawn(parent: Node3D, s: SpellSpec, tip: Vector3, at: Vector3, d: Vf
 		effect.height = clampf(effect.at.y - bed, 0.0, Tuning.f("floor.crater_depth_m"))
 		effect.rows_total = maxi(1, roundi(effect.height / effect.row_m))
 		effect.top_f = effect.rise_f + maxi(1, ceili(effect.height * effect.FPS / float(RaiseData.dict("raise.pit").sink_mps)))
-	effect.hold_end_f = effect.top_f + roundi(lifetime * effect.FPS)
-	effect.end_done_f = effect.hold_end_f + int(RaiseData.dict("raise.frames").end)
+	if spring:
+		var line := effect.at - owner_f.torso.global_position
+		line.y = 0.0
+		live.spring_axis = Spring.Rules.facing(m, owner_f.slot) if line.length() < effect.radius else line.normalized()
+		Spring.configure(effect, lifetime)
+		live.spring_end_f = effect.top_f + roundi(float(Tuning.value("party.spring").crest_s) * effect.FPS)
+		effect.set_meta("party_spring", true)
+	else:
+		effect.hold_end_f = effect.top_f + roundi(lifetime * effect.FPS)
+		effect.end_done_f = effect.hold_end_f + int(RaiseData.dict("raise.frames").end)
 	parent.add_child(live)
 	live.global_position = effect.at
 	return effect
@@ -123,9 +139,32 @@ func _physics_process(dt: float) -> void:
 		if landed and (not is_instance_valid(support) or support.broken):
 			retire()
 			return
+		if not spring_axis.is_zero_approx() and not is_instance_valid(column) and fx.top_y > 0.0:
+			var m := DuelMatch.current
+			if not Spring.authority(m, get_parent(), caster) or not Spring.can_rise(m, fx):
+				retire()
+				return
 		_cover()
+	if not spring_axis.is_zero_approx():
+		if fx.f >= fx.top_f and fx.f <= spring_end_f and fx.f < fx.hold_end_f:
+			_spring()
+		return
 	if not trial and fx.top_y > 0.0 and fx.f < fx.hold_end_f:
 		_riders(dt)
+
+
+func _spring() -> void:
+	if not is_instance_valid(column) or column.broken:
+		return
+	var m := DuelMatch.current
+	if not Spring.authority(m, get_parent(), caster):
+		return
+	for w: Wizard in m.court.wizards:
+		var f := w.f
+		if not is_instance_valid(f) or not is_instance_valid(f.torso) or lifted.has(f.get_instance_id()):
+			continue
+		if Spring.supported(f, fx) and Spring.launch(m, f, spring_axis):
+			lifted[f.get_instance_id()] = true
 
 
 func _cover() -> void:

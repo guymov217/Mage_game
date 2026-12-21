@@ -107,6 +107,7 @@ var draw_then_aim := false
 var charge_max_s := Tuning.f("casting.charge_max_s")
 ## The forms that have power here (the duel: duel.forms); empty: every form. Any other crumbles (`refused`).
 var forms_allowed: Array = []
+var earth_spring := false
 ## The draft limits execution only. Keep the complete alphabet in read_opts.
 var schools_banned: Array = []
 ## The charged spell's look at the tip (ChargeView: the orb through the VFX, the reticle, the world ghosts); off in silent tests.
@@ -449,8 +450,15 @@ func will_charge(r: RecognitionResult) -> bool:
 
 
 ## Whether `form` has power here (forms_allowed empty: every form).
-func form_allowed(form: String) -> bool:
-	return forms_allowed.is_empty() or forms_allowed.has(form)
+func form_allowed(form: String, r: RecognitionResult = null) -> bool:
+	if forms_allowed.is_empty() or forms_allowed.has(form):
+		return true
+	# Parties admit one extra drawing. Keep pits, mixtures, Echoes and
+	# the other schools' Raise forms outside this exception.
+	return earth_spring and form == "raise" and r != null and r.ending == form \
+		and not r.echo and r.glyphs.size() == 1 and Grammar.school_of(r.subject()) == "earth" \
+		and r.subject().polarity == RecognitionResult.Polarity.NORMAL \
+		and Grammar.judge_quality(r, ctx) == RecognitionResult.Quality.CLEAN
 
 
 ## Check the finished spell as well as the drawing. A mixture can substitute
@@ -474,11 +482,11 @@ func _on_released(s: Stroke, lock: Vector3) -> void:
 	var aim := lock - tip
 	aim = aim.normalized() if aim.length() > 0.01 else Vector3(sin(wizard.face_yaw), 0.0, cos(wizard.face_yaw))
 	# A form with no power here (the duel's duel.forms) reads as a crumble: its crumble price, no spell (a backfire stays one).
-	var refuse := not form_allowed(form_of(r)) and form_of(r) != ""
+	_fill_ctx(s, r)
+	var refuse := not form_allowed(form_of(r), r) and form_of(r) != ""
 	if refuse and not r.echo:
 		r.quality = maxi(r.quality, RecognitionResult.Quality.CRUMBLE)
 		r.perfect = false
-	_fill_ctx(s, r)
 	ctx.aim_dir = aim
 	var repeated := ctx.last_result
 	var mana0 := pool.mana

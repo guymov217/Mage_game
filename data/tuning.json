@@ -1,6 +1,10 @@
 {
   "_about": "Every number Ordan plays by. Each entry: value, and doc = the section of docs/DESIGN.md it comes from. impl = a number the doc does not give (chosen while building; Guy can change it). Change a number here and in DESIGN.md together.",
 
+  "party.surf": {"value": {"max_patches": 12, "water_m": 3.4, "water_s": 1.15, "water_mps": 3.6, "water_grip": 0.17, "ice_m": 4.2, "ice_s": 2.0, "ice_grip": 0.09, "ice_entry_mps": 0.7, "lane_radius_m": 0.78, "star_radius_m": 1.65, "star_s": 1.55, "contact_s": 0.6, "step_m": 0.2}, "doc": "Phase 6 / social school trials", "impl": true},
+  "party.spring": {"value": {"rise_mps": 2.5, "forward_mps": 4.2, "lift_mps": 4.4, "sole_slack_m": 0.16, "body_clearance_m": 2.15, "crest_s": 0.16}, "doc": "Phase 6 / social school trials", "impl": true},
+  "party.lab": {"value": {"speed_min": 12.0, "speed_max": 30.0, "max_J": 42.0, "share": 0.64, "dv_mps": 3.6, "lift_mps": 3.3, "cooldown_s": 1.15, "echo_s": 0.32, "max_s": 1.4, "radius_m": 3.0, "max_props": 4, "heal": 2.0, "max_tracked": 96}, "doc": "Phase 6 / social school trials", "impl": true},
+
   "casting.walk_speed_while_drawing": {"value": 0.7, "doc": "מהלך הטלה"},
   "casting.color_confidence": {"value": 0.6, "doc": "מהלך הטלה"},
   "casting.cast_time_min_s": {"value": 0.3, "doc": "בדיקת חורים / קלט וזיהוי (מאקרו)"},

@@ -1,0 +1,348 @@
+extends Node
+## Local school trial. A bolt spends its regular cast cost before release.
+## One swept body per dot, and a single shared contact budget for all dots.
+const Art := preload("res://scripts/duel/school_fx.gd")
+const Rules := preload("res://scripts/duel/party_rules.gd")
+const MASK := VoxelPart.LAYER_WORLD | Breakable.LAYER_RUBBLE
+const VOLATILE := ["air", "earth", "sound", "levitation", "ice", "metal"]
+
+signal reacted(school: String, at: Vector3, strength: float)
+var duel: DuelMatch
+var cfg: Dictionary
+var serial := 100000000
+var ready_at := {}
+var mirrors := {}
+var trick_after := -1.0
+var last_body: SolidPieces.Piece
+
+
+func _ready() -> void:
+	cfg = Tuning.value("party.lab")
+
+
+static func takes(s: SpellSpec) -> bool:
+	return s != null and s.form == "bolt" and not s.backfire and (not Grammar.school(s.subject).get("mvp", false) \
+		or (s.payload != "" and not Grammar.school(s.payload).get("mvp", false)))
+
+
+static func recipe(s: SpellSpec, tune: Dictionary) -> Dictionary:
+	var dots := maxi(1, s.copies)
+	var speed := clampf(s.speed_mps, tune.speed_min, tune.speed_max)
+	var momentum := minf(float(tune.max_J) / dots, float(Grammar.extras(s).get("momentum", 0.0)))
+	var effects := {}
+	if s.quality == RecognitionResult.Quality.CLEAN:
+		var power := clampf(s.power, 0.0, 1.0)
+		if s.payload == "" or s.subject == s.payload:
+			effects[s.subject] = power
+		else:
+			effects[s.subject] = power * float(tune.share)
+			effects[s.payload] = power * (1.0 - float(tune.share))
+	return {"speed": speed, "momentum": momentum, "effects": effects}
+
+
+func _active() -> bool:
+	return duel.opts.school_lab and not duel.networked and Rules._authority(duel) and not duel.decided \
+		and duel.phase in ["fight", "final_test"] and duel.court == get_parent().get_parent() and not duel.court.rules.over
+
+
+func _live(f: Fighter) -> bool:
+	return is_instance_valid(f) and f.alive and is_instance_valid(f.torso) and not f.untouchable \
+		and not duel.is_out(f.slot) and duel.wizard(f.slot).f == f and not Rules.shielded(duel, f.slot)
+
+
+func launch(ev: CastEvent) -> bool:
+	var s := ev.spec
+	if not takes(s):
+		return false
+	if not _active() or ev.slot != 0 or not is_instance_valid(ev.caster) or not _live(ev.caster.f):
+		return true
+	var plan := recipe(s, cfg)
+	var shared := {"used": false, "double": s.subject == s.payload, "effects": plan.effects, "reverse": s.polarity == RecognitionResult.Polarity.REVERSED}
+	serial += 1
+	for i in maxi(1, s.copies):
+		var angle := s.spread_deg * (float(i) - (maxi(1, s.copies) - 1) * 0.5)
+		var axis := ev.aim_dir.rotated(Vector3.UP, deg_to_rad(angle)).normalized()
+		var p := SpellPhysics.bolt({"cast": serial, "school": s.subject, "from": ev.tip, "to": ev.tip + axis,
+			"size": s.size_class, "charge": s.charge, "caster": ev.caster.f, "draw": false,
+			"speed": plan.speed, "J": plan.momentum, "on_contact": _impact.bind(shared)})
+		if p != null:
+			# The shared reaction owns elemental transfer. A composite TK
+			# shot must never also earn a social aimed throw.
+			p.heat = 0.0
+			p.wet = 0.0
+			p.charge = 0.0
+			p.set_meta(&"school_trial", true)
+			last_body = p
+			Art.Missile.missile(duel.court, p, s.payload)
+	return true
+
+
+func _clear(a: Vector3, b: Vector3) -> bool:
+	if a.is_equal_approx(b):
+		return true
+	var ray := PhysicsRayQueryParameters3D.create(a, b, MASK)
+	ray.hit_from_inside = true
+	return duel.court.get_world_3d().direct_space_state.intersect_ray(ray).is_empty()
+
+
+func _impact(p: SolidPieces.Piece, hit: Dictionary, shared: Dictionary) -> void:
+	if shared.used or p.ward_hit or not hit.first or hit.get("curtain", false) or not _active() or not _live(p.caster):
+		return
+	shared.used = true
+	var f: Fighter = hit.fighter
+	if hit.body and (not _live(f) or hit.part.severed or f == p.caster):
+		return
+	var at: Vector3 = hit.at + hit.normal * 0.06
+	var axis := Vector3(hit.dir.x, 0.0, hit.dir.z).normalized()
+	if axis.is_zero_approx():
+		axis = Vector3.FORWARD
+	if shared.reverse:
+		axis = -axis
+	var impulse := Vector3.ZERO
+	var names: Array = shared.effects.keys()
+	if not names.is_empty():
+		Art.Impact.play(duel.court, at, names[0], names[1] if names.size() > 1 else (names[0] if shared.double else ""))
+	var debris := {}
+	for id: String in shared.effects:
+		var k: float = shared.effects[id]
+		var school := id
+		if id == "chaos":
+			# Stable per cast, no recursion, no free repeats or random damage.
+			school = VOLATILE[posmod(p.cast + int(duel.opts.get("seed", 0)), VOLATILE.size())]
+		reacted.emit(school, at, k)
+		impulse += _reaction(school, p.caster, f, hit.part, at, axis, k, debris)
+	# Aggregate both halves BEFORE claiming control. Never add an extra hit.
+	if not impulse.is_zero_approx():
+		_move(f if f != null else duel.wizard(1 - p.caster.slot).f, impulse)
+
+
+func _move(f: Fighter, wish: Vector3) -> bool:
+	if not _live(f) or f.state != "stand" or Knockback.guarded(f) or Knockback.rune_ward_k(f) < 1.0:
+		return false
+	if duel.clock < float(ready_at.get(f.slot, -1.0)):
+		return false
+	var dv := wish.limit_length(cfg.dv_mps)
+	var v := Knockback.com_velocity(f)
+	if dv.y > 0.0:
+		dv.y = minf(dv.y, maxf(0.0, float(cfg.lift_mps) - v.y))
+		if not _clear(f.torso.global_position, f.torso.global_position + Vector3.UP * 1.55):
+			dv.y = 0.0
+	if dv.length() < 0.05 or not RuneTrap.claim_control(f, float(cfg.echo_s)):
+		return false
+	ready_at[f.slot] = duel.clock + float(cfg.cooldown_s)
+	Rules._push(f, dv)
+	return true
+
+
+func _reaction(id: String, caster: Fighter, f: Fighter, part: VoxelPart, at: Vector3, axis: Vector3, k: float, debris: Dictionary) -> Vector3:
+	var matter := duel.court.matter
+	var side := axis.cross(Vector3.UP)
+	var strength := float(cfg.dv_mps) * k
+	var v := Knockback.com_velocity(f) if f != null else Vector3.ZERO
+	var horizontal := Vector3(v.x, 0.0, v.z)
+	var moved := _debris(id, at, axis, k, debris)
+	if id in ["water", "ice"]:
+		(get_parent() as Node).slide.land(id, "", caster, f, at, axis, k)
+	if id in ["shadow", "illusion", "light"]:
+		_perception(id, caster, at, side, k)
+	if id in ["gravity", "sound", "beasts", "arcane", "lightning", "nature"] and f == null:
+		return _nearby(id, caster, at, axis, k)
+	if f == null:
+		return Vector3.ZERO
+	match id:
+		"fire":
+			var heat := HitEvent.new()
+			heat.heat = k
+			heat.caster_id = caster.slot
+			SpellHits.element_side(heat, f, part, at)
+		"water":
+			matter.wet_part(part, k)
+			ClothLayer.soak(f, part, at, k)
+			return axis * strength
+		"earth":
+			return Vector3.DOWN * maxf(0.0, v.y) * k - horizontal.limit_length(strength)
+		"air":
+			return (side * 0.93 + Vector3.UP * 0.36) * strength
+		"ice":
+			matter.add_part(part, "cold", k)
+			ClothLayer.frost(f, part, at, k)
+		"telekinesis":
+			return -axis * strength
+		"blades":
+			return (at - f.torso.global_position).normalized() * strength
+		"lightning":
+			var wet := float(matter.read(part).wet)
+			var linked: Array[VoxelPart] = []
+			if wet > 0.1:
+				for limb: VoxelPart in f.parts:
+					if is_instance_valid(limb) and limb != part and not limb.missing and not limb.severed and matter.read(limb).wet > 0.1:
+						linked.append(limb)
+			var arc := k * wet * 0.5 if not linked.is_empty() else 0.0
+			matter.add_part(part, "charge", k - arc)
+			ClothLayer.scorch(f, part, at, k - arc)
+			for limb: VoxelPart in linked:
+				matter.add_part(limb, "charge", arc / linked.size())
+			return Vector3.UP * strength * wet
+		"levitation":
+			return Vector3.UP * (strength + maxf(0.0, -v.y) * k)
+		"metal":
+			if moved == 0:
+				return -axis * strength * 0.45
+		"psychic":
+			# A finite hint follows the opponent's actual aim, including feints.
+			_hint(f, k)
+		"necromancy":
+			if moved == 0:
+				return Vector3.UP * strength * 0.42 - axis * strength * 0.35
+		"life":
+			caster.blood = minf(100.0, caster.blood + k * float(cfg.heal))
+			Matter.douse_part(caster.torso)
+		"blood":
+			# Debt was already paid by Caster. Missing blood trades for pull.
+			return -axis * strength * clampf(1.0 - caster.blood / 100.0, 0.15, 1.0)
+		"arcane":
+			return axis * strength * 0.85
+		"time":
+			# Return a fraction of travel, never teleport through cover.
+			return -horizontal.limit_length(float(cfg.dv_mps)) * k
+		"gravity":
+			return Vector3.DOWN * strength - horizontal.limit_length(strength * 0.4)
+		"space":
+			return (horizontal.rotated(Vector3.UP, PI / 2.0) - horizontal + side * strength * 0.5).limit_length(strength)
+		"alchemy":
+			var wet := float(matter.read(part).wet)
+			if wet > 0.1:
+				matter.add_part(part, "wet", -k)
+				matter.add_part(part, "cold", k * wet)
+			else:
+				matter.wet_part(part, k)
+		"size":
+			# Lighten a small limb more than the torso. No collider mutation.
+			return Vector3.UP * strength * clampf(f.torso.mass / maxf(part.mass, 0.1) * 0.25, 0.25, 1.0)
+		"sound":
+			return (axis + Vector3.UP * 0.30).normalized() * strength
+		"nature":
+			return -horizontal.limit_length(strength) + Vector3.DOWN * strength * 0.25
+		"animation":
+			if moved == 0:
+				return (axis + side).normalized() * strength * 0.58
+		"beasts":
+			return (axis - side * 0.65).normalized() * strength * 0.74
+	return Vector3.ZERO
+
+
+func _nearby(id: String, caster: Fighter, at: Vector3, axis: Vector3, k: float) -> Vector3:
+	# The lab has exactly one adversary. Never reach through a wall.
+	var other := duel.wizard(1 - caster.slot).f
+	if not _live(other):
+		return Vector3.ZERO
+	var pos := other.torso.global_position
+	var delta := pos - at
+	var radius := float(cfg.radius_m)
+	if delta.length() >= radius or not _clear(at, pos):
+		return Vector3.ZERO
+	var strength := float(cfg.dv_mps) * k * (1.0 - delta.length() / radius)
+	var dir := delta.normalized()
+	match id:
+		"lightning":
+			if duel.court.matter.read(other.torso).wet > 0.1 and Knockback.rune_ward_k(other) >= 1.0:
+				duel.court.matter.add_part(other.torso, "charge", k)
+				Art.mark(duel.court, pos, id, float(cfg.echo_s))
+			return Vector3.ZERO
+		"gravity": dir = -dir
+		"nature": dir = -Knockback.com_velocity(other).normalized()
+		"arcane": dir = axis
+		"beasts":
+			# Time to sidestep. The pursuit does not retarget through cover.
+			Art.mark(duel.court, at, id, float(cfg.echo_s), null, delta / float(cfg.echo_s))
+			_pounce(other, at, pos, dir * strength)
+			return Vector3.ZERO
+	return dir * strength
+
+
+func _pounce(other: Fighter, from: Vector3, spot: Vector3, wish: Vector3) -> void:
+	await get_tree().create_timer(float(cfg.echo_s), false, true).timeout
+	if _active() and _live(other) and other.torso.global_position.distance_to(spot) < 0.8 and _clear(from, other.torso.global_position):
+		_move(other, wish)
+
+
+func _hint(f: Fighter, k: float) -> void:
+	var duration := float(cfg.echo_s)
+	for i in 3:
+		if not _active() or not _live(f):
+			return
+		var look: Vector3 = duel.cams[f.slot].look_dir()
+		var eye := f.torso.global_position
+		if _clear(eye, eye + look * 1.4):
+			Art.mark(duel.court, eye + look * 1.4, "psychic", duration, null, look * k)
+		await get_tree().create_timer(duration, false, true).timeout
+
+
+func _perception(id: String, caster: Fighter, at: Vector3, side: Vector3, k: float) -> void:
+	var foe := duel.wizard(1 - caster.slot).f
+	if not _live(foe) or at.distance_to(foe.torso.global_position) > float(cfg.radius_m) or not _clear(at, foe.torso.global_position):
+		return
+	if id == "light":
+		mirrors.clear()
+		Art.mark(duel.court, at, id, float(cfg.max_s) * k, duel.wizard(1 - caster.slot).f.torso)
+		return
+	if duel.clock < trick_after:
+		return
+	var pivot := caster.torso.global_position
+	var offset := side * 1.35 if id == "illusion" else Vector3.ZERO
+	if not _clear(pivot, pivot + offset):
+		offset = -offset
+	if not _clear(pivot, pivot + offset):
+		return
+	var span := float(cfg.max_s) * k
+	trick_after = duel.clock + span + float(cfg.cooldown_s)
+	mirrors[caster.slot] = {"end": duel.clock + span, "id": id, "pos": pivot + offset}
+	Art.mark(duel.court, pivot + offset, id, span)
+
+
+func perceived(human: Dictionary) -> Dictionary:
+	var m: Dictionary = mirrors.get(human.slot, {})
+	if m.is_empty() or duel.clock >= float(m.end):
+		return human
+	if m.id == "shadow":
+		return {}
+	var fake := human.duplicate()
+	for key in ["head", "arm", "pos"]:
+		fake[key] += m.pos - human.pos
+	fake.vel = Vector3.ZERO
+	fake.orb = {}
+	fake.drawing = false
+	fake.colors = []
+	return fake
+
+
+func _debris(id: String, at: Vector3, axis: Vector3, k: float, debris: Dictionary) -> int:
+	if id not in ["metal", "animation", "necromancy", "sound", "levitation", "gravity", "air", "blades"]:
+		return 0
+	var count := 0
+	for p: SolidPieces.Piece in duel.court.solid.pieces:
+		if debris.size() >= int(cfg.max_props):
+			break
+		if p.state not in [SolidPieces.REST, SolidPieces.LOOSE] or p.energy or debris.has(p.id) \
+				or p.pos.distance_to(at) > float(cfg.radius_m) or not _clear(at, p.pos):
+			continue
+		if id == "metal" and p.cls not in ["metal", "edge"]:
+			continue
+		if id == "necromancy" and p.cls != "bone":
+			continue
+		var inward := p.pos.direction_to(at)
+		var direction := Vector3.UP
+		match id:
+			"sound": direction -= inward
+			"gravity", "metal": direction += inward
+			"air", "animation": direction += axis
+			"blades": direction += axis.cross(Vector3.UP)
+			"necromancy": direction = Vector3.UP * 1.6 + inward
+		debris[p.id] = true
+		p.hits = maxi(p.hits, 1) # Spent props can never deal a second blow.
+		p.ground = false
+		p.state = SolidPieces.LOOSE
+		p.vel = direction.normalized() * float(cfg.dv_mps) * k
+		p.rest_t = 0.0
+		count += 1
+	return count

@@ -6,6 +6,7 @@ extends RefCounted
 
 const MAX_BATCH := 512
 const MAX_FX := 128
+const Spring := preload("res://scripts/duel/party_spring.gd")
 const MAX_SLAMS := 16 # One landing per player across two physics ticks.
 const SHAPES := ["front", "cone", "corridor", "cloud", "pool", "roll", "ring", "burst", "fan",
 	"wave", "vortex", "star", "lift", "drip", "line", "plane", "orbit", "grip"]
@@ -19,6 +20,7 @@ var _fuel := {}
 var _surfaces: SurfaceView
 var _pending: Array = []
 var _party := false
+var _spring_enabled := false
 var _slams: Array = []
 var _slam_due := false
 var _live := {}
@@ -108,6 +110,7 @@ func bind(m: DuelMatch, is_host: bool) -> void:
 		return
 	_generation += 1
 	_host = is_host
+	_spring_enabled = Spring.enabled(m.opts)
 	_party = m.opts.get("party", false) and not m.opts.get("ranked", false)
 	_court = m.court
 	_director = SpellPresenter.director(_court)
@@ -145,6 +148,9 @@ func bind(m: DuelMatch, is_host: bool) -> void:
 		_court.matter.surface.reaction.connect(_surface.bind(_generation))
 		if _party:
 			_court.knock.wall_slam.connect(_slam.bind(_generation))
+			var slide := _court.get_node_or_null("PartySlide")
+			if slide != null:
+				slide.patch_started.connect(_slide.bind(_generation))
 		for slot in _court.wizards.size():
 			var caster: Caster = m.casters[slot]
 			# Connected after DuelSpells.execute, so this sees the actual copies,
@@ -157,6 +163,14 @@ func bind(m: DuelMatch, is_host: bool) -> void:
 		var room := _court.structure.get_parent()
 		if room != _court:
 			room.child_entered_tree.connect(_cosmetic_rubble)
+
+
+func _slide(kind: String, start: Vector3, end: Vector3, radius: float, life: float, gen: int) -> void:
+	if not _host or gen != _generation or not is_instance_valid(_court) or _court.is_queued_for_deletion():
+		return
+	var event := ["slide", 0, kind, start, end, radius, life]
+	if _slams.size() < MAX_SLAMS and _valid(event):
+		_slams.append(event)
 
 
 func _slam(at: Vector3, normal: Vector3, speed: float, gen: int) -> void:
@@ -209,7 +223,9 @@ func _cast(ev: CastEvent, slot: int, gen: int) -> void:
 	for fx: SpellFx in _director.effects:
 		if not is_instance_valid(fx) or fx.id <= _last_id or not fx.has_meta("spell_form"):
 			continue
-		if fx.form not in SpellPresenter.FORMS_FX or not fx.has_meta("caster_fighter") or fx.get_meta("caster_fighter") != ev.caster.f:
+		if fx.form not in SpellPresenter.FORMS_FX and not (_spring_enabled and fx is RaiseFx and fx.has_meta("party_spring")):
+			continue
+		if not fx.has_meta("caster_fighter") or fx.get_meta("caster_fighter") != ev.caster.f:
 			continue
 		_last_id = fx.id
 		if fx.has_meta("mixed_cast"):
@@ -336,7 +352,10 @@ func _valid(a: Variant) -> bool:
 			return _court.rules.teams and a.size() == 4 and a[1] < _court.wizards.size() \
 				and a[2] is String and a[3] is String and a[2] in VfxData.arr("vfx.bolt_schools") and a[3] in VfxData.arr("vfx.bolt_schools")
 		"cast":
-			if a.size() != 13 or not a[2] is int or a[2] < 0 or a[2] >= _court.wizards.size() or not a[3] is String or a[3] not in SpellPresenter.FORMS_FX:
+			if a.size() != 13 or not a[2] is int or a[2] < 0 or a[2] >= _court.wizards.size() or not a[3] is String:
+				return false
+			if a[3] not in SpellPresenter.FORMS_FX and not (_spring_enabled and a[3] == "raise" \
+					and a[4] is String and a[4] == "earth" and a[5] is String and a[5] == "" and a[12] in ["", "perfect"]):
 				return false
 			var schools := VfxData.arr("vfx.bolt_schools")
 			if not a[4] is String or a[4] not in schools or not a[5] is String or (a[5] != "" and a[5] not in schools):
@@ -344,6 +363,10 @@ func _valid(a: Variant) -> bool:
 			return _vec(a[6]) and _vec(a[7]) and a[8] is int and a[8] in [0,1,2] and _scalar(a[9], 100.0) and _scalar(a[10], 1.0e6) and _scalar(a[11], 180.0) and a[12] is String and a[12] in ["", "backfire", "crumble", "perfect", "mix:" + a[5]]
 		"impact":
 			return a.size() == 5 and _vec(a[2]) and _vec(a[3]) and a[4] is String and a[4] in SURFACES
+		"slide":
+			return _party and a.size() == 7 and a[1] == 0 and a[2] is String and a[2] in ["water", "ice", "frost_star"] \
+				and _vec(a[3]) and _vec(a[4]) and a[3].distance_to(a[4]) <= 5.0 and absf(a[3].y) <= 0.2 \
+				and absf(a[3].y - a[4].y) <= 0.05 and _scalar(a[5], 2.0) and a[5] > 0.0 and _scalar(a[6], 3.0) and a[6] > 0.0
 		"slam":
 			return _party and a.size() == 5 and a[1] == 0 and _vec(a[2]) and _vec(a[3]) \
 				and a[3].is_normalized() and absf(a[3].y) <= 0.5 and _scalar(a[4], 40.0) and a[4] >= 0.1
@@ -369,7 +392,7 @@ func apply(events: Array) -> bool:
 	for a in events:
 		if not _valid(a):
 			return false
-		if a[0] == "slam":
+		if a[0] in ["slam", "slide"]:
 			slams += 1
 			if slams > MAX_SLAMS:
 				return false
@@ -377,6 +400,8 @@ func apply(events: Array) -> bool:
 		match a[0]:
 			"hit", "gone":
 				_prop(a)
+			"slide":
+				preload("res://scripts/duel/school_fx.gd").patch(_court, a[2], a[3], a[4], a[5], a[6])
 			"slam":
 				preload("res://scripts/duel/party_throw.gd").show_slam(a[2], a[3], a[4])
 			"light", "char", "steam", "douse":
@@ -469,6 +494,10 @@ func _play(a: Array) -> void:
 	if not is_instance_valid(fx):
 		return
 	_live[id] = fx
+	if fx is RaiseFx:
+		# Only the authority owns the column, the riders and their impulses.
+		fx.at = a[7]
+		Spring.configure(fx, a[11])
 	if fx is BeamFx:
 		var beam := fx as BeamFx
 		var target := {"point": a[7]}

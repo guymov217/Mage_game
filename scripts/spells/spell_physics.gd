@@ -238,10 +238,11 @@ static func energy_contact(sp: SolidPieces, p: SolidPieces.Piece, col: Object, p
 		current.stats.energy += 1
 	# The class action first: its share of the INCOMING momentum left before the law (C4).
 	var act := action_target(sp, p, f, at)
-	if law.q > 0.0:
+	var trial := p.has_meta(&"school_trial")
+	if not trial and law.q > 0.0:
 		_action(sp, p, law, at, n, act, f)
 	var temporal_rest := 0.0
-	if p.cls == "temporal" and J.length() > 0.0:
+	if not trial and p.cls == "temporal" and J.length() > 0.0:
 		var now := SpellContact.cf("temporal", "now_share", 0.4)
 		temporal_rest = J.length() * (1.0 - now)
 		J *= now
@@ -406,7 +407,7 @@ static func ward_contact(sp: SolidPieces, p: SolidPieces.Piece, f: Fighter, at_b
 	if on():
 		current.stats.ward += 1
 		current.ward_log.append({"f": f, "cost": cost, "push": push, "hp": hp, "broken": hp <= 0.0, "kind": law.kind, "school": p.school, "p_in": law.p_in})
-	Knockback.push_only(f, push, -n, at, p.school, true)
+	Knockback.push_only(f, push, -n, at, "arcane" if p.has_meta(&"school_trial") else p.school, true)
 	var info := {"kind": law.kind, "at": at, "normal": n, "body": false, "ward": true, "part": null, "fighter": f, "J": 0.0, "first": p.contacts == 1,
 		"floor": false, "speed": law.w.length(), "dir": law.w.normalized(), "collider": null, "v_out": law.v_out, "axis": law.axis, "law_kind": law.kind, "cls": p.cls}
 	note_contact(sp, p, info, law, true)

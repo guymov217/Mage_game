@@ -115,6 +115,8 @@ static func start(parent: Node, o: Dictionary) -> DuelMatch:
 		var mode := "teams" if m.opts.teams else "party"
 		m.opts.merge({"round_s": Tuning.f(mode + ".round_s"), "final_test_at_s": Tuning.f(mode + ".final_test_at_s")})
 		m.opts.party = not m.opts.teams
+	m.opts.school_lab = o.get("school_lab") == true and m.opts.party and m.opts.players == 2 \
+		and o.get("mode") == "bot" and not m.networked and not o.get("cup", false) and not o.get("replica", false)
 	if m.opts.coop:
 		m.opts.max_rounds = 1
 		m.coop_rules = load("res://scripts/duel/coop_rules.gd").new(m)
@@ -296,7 +298,12 @@ func _next_round() -> void:
 		open_rules.begin()
 	if opts.party:
 		load("res://scripts/duel/party_rules.gd").attach(self)
+		load("res://scripts/duel/party_magic.gd").attach(self)
 		if not headless():
+			SpellPresenter.director(c).set_meta(&"social_impacts", true)
+		if opts.school_lab:
+			load("res://scripts/duel/school_picker.gd").attach(self)
+		elif not headless():
 			load("res://scripts/duel/party_view.gd").attach(self)
 	last_contacts.clear()
 	if opts.get("dedicated", false):
@@ -304,7 +311,7 @@ func _next_round() -> void:
 		load("res://scripts/ordan/book/cast_record.gd").attach(c, casters, true)
 	elif int(opts.get("local_slot", 0)) == 0 and not opts.get("replica", false):
 		c.hits.landed.connect(_landed)
-		if not headless() and not opts.get("probe", false):
+		if not headless() and not opts.school_lab and not opts.get("probe", false):
 			load("res://scripts/ordan/book/cast_record.gd").attach(c, casters)
 	_feel_setup()
 	SpellLabel.policy = "duel"
@@ -381,6 +388,7 @@ func _duellists(rs: int) -> void:
 		ci.bow_pressed.connect(_bow.bind(s))
 		cs.draw_then_aim = true
 		cs.forms_allowed = Tuning.arr("duel.forms").duplicate()
+		cs.earth_spring = preload("res://scripts/duel/party_spring.gd").enabled(opts)
 		if opts.has("bans"):
 			preload("res://scripts/duel/duel_draft.gd").apply(cs, opts.bans)
 		if not cs.cast.is_connected(spells.execute):
@@ -593,7 +601,7 @@ func _on_round_over(winner_slot: int, loser_slot: int, cause: String) -> void:
 
 func _end_match() -> void:
 	_set_phase("match_over")
-	if not opts.coop and not opts.get("cup", false) and not headless() and not bool(opts.get("probe", false)):
+	if not opts.coop and not opts.school_lab and not opts.get("cup", false) and not headless() and not bool(opts.get("probe", false)):
 		Save.set_value("duel_matches_played", _played() + 1)
 	match_ended.emit(winner, score.duplicate())
 

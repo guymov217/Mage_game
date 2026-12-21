@@ -241,3 +241,9 @@ test_cup_room
 # Phase 6. Aimed party throws, wall contacts and guest effects.
 test_party_throw
 test_party_slam_wire
+# Social ground effects and local school trials.
+test_party_slide
+test_surf_cast
+test_party_spring
+test_school_picker
+test_school_bolt

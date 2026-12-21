@@ -1088,5 +1088,98 @@
  ],
  "Tournament complete": [
   "scripts/duel/league/cup_view.gd"
+ ],
+ "Flight": [
+  "scripts/duel/school_picker.gd"
+ ],
+ "Impact": [
+  "scripts/duel/school_picker.gd"
+ ],
+ "Swap": [
+  "scripts/duel/school_picker.gd"
+ ],
+ "One glyph": [
+  "scripts/duel/school_picker.gd"
+ ],
+ "Bolt only": [
+  "scripts/duel/school_picker.gd"
+ ],
+ "Hold the %s mouse button. Draw, flick up and left, then release. Aim and click.": [
+  "scripts/duel/school_picker.gd"
+ ],
+ "Lightning": [
+  "scripts/duel/school_picker.gd"
+ ],
+ "Levitation": [
+  "scripts/duel/school_picker.gd"
+ ],
+ "Metal": [
+  "scripts/duel/school_picker.gd"
+ ],
+ "Psychic": [
+  "scripts/duel/school_picker.gd"
+ ],
+ "Shadow": [
+  "scripts/duel/school_picker.gd"
+ ],
+ "Necromancy": [
+  "scripts/duel/school_picker.gd"
+ ],
+ "Life": [
+  "scripts/duel/school_picker.gd"
+ ],
+ "Blood": [
+  "scripts/duel/school_picker.gd"
+ ],
+ "Arcane": [
+  "scripts/duel/school_picker.gd"
+ ],
+ "Time": [
+  "scripts/duel/school_picker.gd"
+ ],
+ "Gravity": [
+  "scripts/duel/school_picker.gd"
+ ],
+ "Space": [
+  "scripts/duel/school_picker.gd"
+ ],
+ "Alchemy": [
+  "scripts/duel/school_picker.gd"
+ ],
+ "Size": [
+  "scripts/duel/school_picker.gd"
+ ],
+ "Illusion": [
+  "scripts/duel/school_picker.gd"
+ ],
+ "Sound": [
+  "scripts/duel/school_picker.gd"
+ ],
+ "Nature": [
+  "scripts/duel/school_picker.gd"
+ ],
+ "Light": [
+  "scripts/duel/school_picker.gd"
+ ],
+ "Animation": [
+  "scripts/duel/school_picker.gd"
+ ],
+ "Beasts": [
+  "scripts/duel/school_picker.gd"
+ ],
+ "Chaos": [
+  "scripts/duel/school_picker.gd"
+ ],
+ "Hold the %s mouse button. Draw, flick up and right, then release. Aim and click.": [
+  "scripts/duel/school_picker.gd"
+ ],
+ "Keep holding. Pause for more than %.1f s, then draw the second glyph from the same point.": [
+  "scripts/duel/school_picker.gd"
+ ],
+ "Hold the %s mouse button. Draw a square clockwise, flick up and release.": [
+  "scripts/duel/school_picker.gd"
+ ],
+ "Aim at your feet and click to jump forward.": [
+  "scripts/duel/school_picker.gd"
  ]
 }

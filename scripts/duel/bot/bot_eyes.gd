@@ -153,7 +153,12 @@ func see(c: Courtyard, ci: CasterInput, now: float) -> Dictionary:
 				human.orb = enemy_input.caster.charge.seen()
 				human.orb["tip"] = other.tip()
 				human.orb["direction"] = (other.tip() - (human.arm as Vector3)).normalized()
+		var magic := c.get_node_or_null("PartyMagic")
 		state.foe = human
+		if magic != null and magic.lab != null:
+			state.foe = magic.lab.perceived(human)
+			if not state.foe.is_empty() and not visible(ci.cam, state.foe.pos):
+				state.foe = {}
 	# The sweep's read-only fallback for R9. Only the visible flight is copied.
 	if is_instance_valid(c.solid):
 		for p: SolidPieces.Piece in c.solid.pieces:
