@@ -320,5 +320,22 @@
  "Leave the blast circle": "離開爆炸範圍",
  "The Forgotten Lecturer": "被遺忘的講師",
  "Mother of Moths": "蛾母",
- "Mirror Double": "鏡像分身"
+ "Mirror Double": "鏡像分身",
+ "Private tournament": "私人錦標賽",
+ "Tournament points": "錦標賽積分",
+ "Academy Champion": "學院冠軍",
+ "Bot": "電腦",
+ "Bye": "輪空",
+ "Open seat": "空位",
+ "Final": "決賽",
+ "Best of five": "五局三勝",
+ "Round of 16": "十六強賽",
+ "Quarterfinals": "八強賽",
+ "Semifinals": "準決賽",
+ "After 3 minutes, an absent player forfeits.": "3 分鐘內未到場的玩家將被判負。",
+ "Ban one arena": "禁用一個場地",
+ "Different bans? A draw chooses the arena.": "若雙方禁用不同場地，則抽籤決定。",
+ "Choosing an arena": "正在選擇場地",
+ "School bans": "禁用學派",
+ "Tournament complete": "錦標賽結束"
 }

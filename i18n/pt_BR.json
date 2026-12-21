@@ -320,5 +320,22 @@
  "Leave the blast circle": "Saia do raio da explosão",
  "The Forgotten Lecturer": "O professor esquecido",
  "Mother of Moths": "Mãe das mariposas",
- "Mirror Double": "Duplo do espelho"
+ "Mirror Double": "Duplo do espelho",
+ "Private tournament": "Torneio privado",
+ "Tournament points": "Pontos de torneio",
+ "Academy Champion": "Campeão da Academia",
+ "Bot": "Bot",
+ "Bye": "Passe livre",
+ "Open seat": "Vaga livre",
+ "Final": "Final",
+ "Best of five": "Melhor de cinco",
+ "Round of 16": "Oitavas de final",
+ "Quarterfinals": "Quartas de final",
+ "Semifinals": "Semifinais",
+ "After 3 minutes, an absent player forfeits.": "Quem não comparecer em 3 minutos perde o duelo.",
+ "Ban one arena": "Vete uma arena",
+ "Different bans? A draw chooses the arena.": "Vetos diferentes? A arena será sorteada.",
+ "Choosing an arena": "Escolha da arena",
+ "School bans": "Escolas vetadas",
+ "Tournament complete": "Torneio encerrado"
 }

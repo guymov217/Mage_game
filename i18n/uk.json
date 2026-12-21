@@ -320,5 +320,22 @@
  "Leave the blast circle": "Вийдіть із зони вибуху",
  "The Forgotten Lecturer": "Забутий викладач",
  "Mother of Moths": "Мати метеликів",
- "Mirror Double": "Дзеркальний двійник"
+ "Mirror Double": "Дзеркальний двійник",
+ "Private tournament": "Приватний турнір",
+ "Tournament points": "Турнірні очки",
+ "Academy Champion": "Чемпіон Академії",
+ "Bot": "Бот",
+ "Bye": "Без бою",
+ "Open seat": "Вільне місце",
+ "Final": "Фінал",
+ "Best of five": "До трьох перемог",
+ "Round of 16": "1/8 фіналу",
+ "Quarterfinals": "Чвертьфінал",
+ "Semifinals": "Півфінал",
+ "After 3 minutes, an absent player forfeits.": "Через 3 хвилини відсутньому гравцеві зарахують поразку.",
+ "Ban one arena": "Виключіть одну арену",
+ "Different bans? A draw chooses the arena.": "Виключили різні арени? Вирішить жереб.",
+ "Choosing an arena": "Вибір арени",
+ "School bans": "Заборонені школи",
+ "Tournament complete": "Турнір завершено"
 }

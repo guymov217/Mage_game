@@ -320,5 +320,22 @@
  "Leave the blast circle": "爆発の範囲から出よう",
  "The Forgotten Lecturer": "忘れられた講師",
  "Mother of Moths": "蛾の母",
- "Mirror Double": "鏡の分身"
+ "Mirror Double": "鏡の分身",
+ "Private tournament": "プライベート大会",
+ "Tournament points": "大会ポイント",
+ "Academy Champion": "学院の王者",
+ "Bot": "ボット",
+ "Bye": "不戦勝",
+ "Open seat": "空き枠",
+ "Final": "決勝",
+ "Best of five": "5本勝負・3本先取",
+ "Round of 16": "ベスト16",
+ "Quarterfinals": "準々決勝",
+ "Semifinals": "準決勝",
+ "After 3 minutes, an absent player forfeits.": "3分以内に参加しない場合は不戦敗となります。",
+ "Ban one arena": "除外する闘技場を選択",
+ "Different bans? A draw chooses the arena.": "別々の闘技場が除外された場合は抽選で決めます。",
+ "Choosing an arena": "闘技場を選択中",
+ "School bans": "禁止する流派",
+ "Tournament complete": "大会終了"
 }

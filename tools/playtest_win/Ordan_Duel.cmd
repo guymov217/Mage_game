@@ -1,6 +1,7 @@
 @echo off
 setlocal DisableDelayedExpansion
 set "ORDAN_COOP="
+set "ORDAN_CUP="
 cd /d "%~dp0"
 set "GAME=%~dp0Mage_game"
 if not exist "%GAME%\project.godot" if exist "%~dp0..\..\project.godot" set "GAME=%~dp0..\.."
@@ -32,6 +33,7 @@ echo    3    Train 3v3 offline with two teammates against three bots
 echo    4    Party - everyone against everyone with three bots
 echo    8    Open arena - 4 to 8 wizards, creatures and respawns, offline with bots
 echo    O    Co-op - 10 waves, 2 bosses, 1 to 4 wizards solo or on LAN
+echo    U    Private tournament - 8 or 16 entrants, solo or LAN, bots fill vacancies
 echo    F    Friends - host teams, a short party or an open arena on this LAN
 echo    K    Try party spells and gravity against the Student bot
 echo    H    Host one duel on your local network
@@ -42,12 +44,13 @@ echo    V    Host a LAN duel with school bans - guest chooses J
 echo    P    Practice spells at the wooden target
 echo    T    Host a test duel with 120 ms added round-trip delay
 echo    S    Run the dedicated duel server on this trusted LAN
-echo    M    Join a group of friends or the duel hall
+echo    M    Join a tournament, a friends room or the duel hall
 echo    C    Academy with a duel server address
 echo    Q    Quit
 echo.
-choice /C HJBPTALYGDVSMCFK2348OQ /N /M "Choose a mode   "
-if errorlevel 22 exit /b 0
+choice /C HJBPTALYGDVSMCFK2348OUQ /N /M "Choose a mode   "
+if errorlevel 23 exit /b 0
+if errorlevel 22 goto Cup
 if errorlevel 21 goto Coop
 if errorlevel 20 goto OpenTraining
 if errorlevel 19 goto PartyTraining
@@ -70,6 +73,36 @@ if errorlevel 3 goto Bot
 if errorlevel 2 goto Join
 if errorlevel 1 goto Host
 exit /b 1
+:Cup
+echo.
+echo    Single elimination. First to 2 wins. First to 3 in the final.
+echo    Choose 1 human to play alone. Bots fill all remaining places.
+choice /C 12 /N /M "Bracket size [1 for 8 entrants, 2 for 16]   "
+if errorlevel 3 exit /b 1
+if errorlevel 2 goto CupLarge
+if not errorlevel 1 exit /b 1
+set "ORDAN_CUP=8"
+choice /C 12345678 /N /M "Human players INCLUDING yourself [1-8]   "
+goto CupSeats
+:CupLarge
+set "ORDAN_CUP=16"
+echo    For 10 to 16 humans use A=10  B=11  C=12  D=13  E=14  F=15  G=16
+choice /C 123456789ABCDEFG /N /M "Human players INCLUDING yourself [1-9 or A-G]   "
+:CupSeats
+set "ORDAN_SEATS=%ERRORLEVEL%"
+if %ORDAN_SEATS% lss 1 exit /b 1
+if %ORDAN_SEATS% gtr %ORDAN_CUP% exit /b 1
+set "ORDAN_CUP_TIER=2"
+if %ORDAN_SEATS% equ %ORDAN_CUP% goto CupHost
+choice /C 12345 /N /M "Bot difficulty [1 easiest to 5 hardest, 2 Student]   "
+set "ORDAN_CUP_TIER=%ERRORLEVEL%"
+if %ORDAN_CUP_TIER% lss 1 exit /b 1
+if %ORDAN_CUP_TIER% gtr 5 exit /b 1
+:CupHost
+echo To rejoin on this computer, run the launcher again and choose M then Enter.
+if %ORDAN_SEATS% gtr 1 goto HostRoom
+echo Private solo tournament. Keep this window open until the end.
+goto RunRoom
 :Coop
 echo.
 echo    Survive 10 waves. Bosses arrive on waves 5 and 10.
@@ -142,8 +175,9 @@ if errorlevel 1 exit /b 1
 echo Your friends should choose M and enter your LAN address.
 echo This window runs the room. Keep it open until everyone is done.
 echo Use a trusted LAN only. Do not forward the port to the Internet.
+:RunRoom
 set "ORDAN_DUEL_ADDRESS=127.0.0.1"
-powershell.exe -NoProfile -Command "$env:ORDAN_DUEL_LAUNCHER_PID=[string]$PID; $serverArgs=@('--headless','--path','.','--','--duel-server','27643','--duel-lan','--duel-friends',$env:ORDAN_SEATS,'--duel-map',$env:ORDAN_GROUP_MAP); if($env:ORDAN_TEAMS -eq '1'){$serverArgs+='--duel-teams'}; if($env:ORDAN_OPEN -eq '1'){$serverArgs+='--duel-open'}; if($env:ORDAN_COOP){$serverArgs+='--duel-coop'; $serverArgs+=$env:ORDAN_COOP}; $proc=Start-Process -WindowStyle Hidden -FilePath $env:ENGINE -WorkingDirectory $env:GAME -ArgumentList $serverArgs -PassThru; Write-Host 'Opening a private room on UDP 27643...'; if($proc.WaitForExit(8000)){Write-Host 'Could not open the room. Check whether a duel server is already running.';exit 1}; Start-Process -FilePath $env:ENGINE -WorkingDirectory $env:GAME -ArgumentList '--path','.','--','--duel-queue'; Read-Host 'Press Enter to close the room for everyone' | Out-Null"
+powershell.exe -NoProfile -Command "$env:ORDAN_DUEL_LAUNCHER_PID=[string]$PID; $serverArgs=@('--headless','--path','.','--','--duel-server','27643','--duel-friends',$env:ORDAN_SEATS); if([int]$env:ORDAN_SEATS -gt 1){$serverArgs+='--duel-lan'}; if($env:ORDAN_CUP){$serverArgs+=@('--duel-tournament',$env:ORDAN_CUP,'--cup-tier',$env:ORDAN_CUP_TIER)}else{$serverArgs+=@('--duel-map',$env:ORDAN_GROUP_MAP); if($env:ORDAN_TEAMS -eq '1'){$serverArgs+='--duel-teams'}; if($env:ORDAN_OPEN -eq '1'){$serverArgs+='--duel-open'}; if($env:ORDAN_COOP){$serverArgs+='--duel-coop'; $serverArgs+=$env:ORDAN_COOP}}; $proc=Start-Process -WindowStyle Hidden -FilePath $env:ENGINE -WorkingDirectory $env:GAME -ArgumentList $serverArgs -PassThru; Write-Host 'Opening a private room on UDP 27643...'; if($proc.WaitForExit(8000)){Write-Host 'Could not open the room. Check whether a duel server is already running.';exit 1}; Start-Process -FilePath $env:ENGINE -WorkingDirectory $env:GAME -ArgumentList '--path','.','--','--duel-queue'; Read-Host 'Press Enter to close the room for everyone' | Out-Null"
 if errorlevel 1 pause
 exit /b
 :OpenTraining

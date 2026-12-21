@@ -8,6 +8,8 @@ const Store = preload("res://scripts/duel/league/league_store.gd")
 const View = preload("res://scripts/duel/league/queue_view.gd")
 
 signal departed
+var cup := {}
+var _cup := preload("res://scripts/duel/league/cup_guest.gd").new()
 var state := "connecting"
 var profile := {}
 var last_result := {}
@@ -92,6 +94,29 @@ func join(want_ranked: bool, want_party := false) -> void:
 		_send_guest({"op": "join", "ranked": ranked, "party": party, "coop": coop, "difficulty": difficulty})
 
 
+func veto(map_id: String) -> void:
+	if state == "queued" and _cup.eligible(cup) and cup.phase == "veto" and not cup.picked and Arenas.valid(map_id, true):
+		net.send_host("duel_in", {"op": "veto", "session": cup.session, "arena": map_id})
+
+
+func _bracket(data: Dictionary) -> void:
+	if not _cup.valid(data, cup) or data.session < _session:
+		return
+	if state in ["draft", "reveal", "build", "play", "leaving"]:
+		if data.phase not in ["paused", "result", "complete"] or data.session != _session:
+			return
+		_clear_court()
+	cup = data
+	state = "result" if data.phase == "complete" else "queued"
+	_deadline = 0
+	if is_instance_valid(view):
+		view.hide()
+		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+		if not is_instance_valid(_theme):
+			_theme = ThemePlayer.make(self, true)
+	_cup.present(self, cup)
+
+
 func _cancel() -> void:
 	if state == "queued":
 		_send_guest({"op": "cancel"})
@@ -151,6 +176,7 @@ func _clear_court() -> void:
 func _fail(reason: String) -> void:
 	if closed:
 		return
+	_cup.hide()
 	_clear_court()
 	state = "error"
 	close()
@@ -168,7 +194,24 @@ func _disconnected() -> void:
 func _message(kind: String, data: Variant, sender: int) -> void:
 	if closed or sender != 1 or kind != "duel_out" or not data is Dictionary or not data.get("op") is String:
 		return
+	if not _cup.room.is_empty() and data.op in ["hall", "lobby", "friends", "queued", "standings", "result"]:
+		return
 	match data.op:
+		"cup_hall":
+			if state != "connecting":
+				return
+			var hello := _cup.hello(data, _options)
+			if hello.is_empty():
+				_fail("Server unavailable")
+				return
+			state = "joining"
+			hello.look = _look()
+			_send_guest(hello)
+		"cup_ticket":
+			if state != "joining" or not _cup.register(data):
+				_fail("Server unavailable")
+		"cup":
+			_bracket(data)
 		"hall":
 			var shared: Variant = data.get("coop", false)
 			if data.get("v") != Arenas.VERSION or not Arenas.valid_room(data.get("players"), data.get("teams", false), data.get("open_arena", false), shared) \
@@ -235,6 +278,12 @@ func _message(kind: String, data: Variant, sender: int) -> void:
 					or ((teams or open_arena or coop) and data.seat != _waiting_seat):
 				_fail("Server unavailable")
 				return
+			if not _cup.room.is_empty():
+				if not _cup.duel(data, cup):
+					return
+				_cup.hide()
+			elif data.has("cup"):
+				return
 			arena = data.arena
 			Server.loading(net, 1, true)
 			_session = data.session
@@ -274,6 +323,8 @@ func _match_packet(data: Dictionary) -> void:
 					_picker.show_result(bans)
 					_theme.fade_out(2.5)
 		"build":
+			if not _cup.room.is_empty() and (not is_same(data.get("cup"), true) or not is_same(data.get("best_of"), _cup.best_of)):
+				return
 			if state in ["reveal", "play"] and not _opening and data.get("bans") == bans and (bans.is_empty() if party or coop else Rules.valid(bans)):
 				if not _same_mode(data) or (coop and (state != "reveal" or not is_same(data.get("round"), 1))):
 					_fail("Server unavailable")
@@ -351,6 +402,9 @@ func _start() -> void:
 		opts.merge({"foe": "dummy", "peer_name": _names[(local_seat + 1) % players], "bans": bans})
 	if _options.get("probe", false) and not coop:
 		opts.merge({"probe": true, "clear_lane": true, "round_s": 18.0, "final_test_at_s": 14.0, "between_s": 0.5})
+	if not _cup.room.is_empty():
+		opts.merge({"cup": true, "rounds_to_win": (_cup.best_of + 1) >> 1, "max_rounds": _cup.best_of,
+			"cup_score": _cup.bank.duplicate(), "cup_offset": _cup.offset})
 	m = DuelMatch.start(self, opts)
 
 

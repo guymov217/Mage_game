@@ -320,5 +320,22 @@
  "Leave the blast circle": "Выйдите из зоны взрыва",
  "The Forgotten Lecturer": "Забытый лектор",
  "Mother of Moths": "Мать мотыльков",
- "Mirror Double": "Зеркальный двойник"
+ "Mirror Double": "Зеркальный двойник",
+ "Private tournament": "Закрытый турнир",
+ "Tournament points": "Турнирные очки",
+ "Academy Champion": "Чемпион Академии",
+ "Bot": "Бот",
+ "Bye": "Без боя",
+ "Open seat": "Свободно",
+ "Final": "Финал",
+ "Best of five": "До трёх побед",
+ "Round of 16": "1/8 финала",
+ "Quarterfinals": "Четвертьфинал",
+ "Semifinals": "Полуфинал",
+ "After 3 minutes, an absent player forfeits.": "Через 3 минуты отсутствующему засчитывается поражение.",
+ "Ban one arena": "Исключите одну арену",
+ "Different bans? A draw chooses the arena.": "Исключили разные арены? Тогда решит жребий.",
+ "Choosing an arena": "Выбор арены",
+ "School bans": "Запрещённые школы",
+ "Tournament complete": "Турнир завершён"
 }

@@ -1037,5 +1037,56 @@
  ],
  "Mirror Double": [
   "scripts/duel/beast_view.gd"
+ ],
+ "Private tournament": [
+  "scripts/duel/league/cup_view.gd"
+ ],
+ "Tournament points": [
+  "scripts/duel/league/cup_view.gd"
+ ],
+ "Academy Champion": [
+  "scripts/duel/league/cup_view.gd"
+ ],
+ "Bot": [
+  "scripts/duel/league/cup_view.gd"
+ ],
+ "Bye": [
+  "scripts/duel/league/cup_view.gd"
+ ],
+ "Open seat": [
+  "scripts/duel/league/cup_view.gd"
+ ],
+ "Final": [
+  "scripts/duel/league/cup_view.gd"
+ ],
+ "Best of five": [
+  "scripts/duel/league/cup_view.gd"
+ ],
+ "Round of 16": [
+  "scripts/duel/league/cup_view.gd"
+ ],
+ "Quarterfinals": [
+  "scripts/duel/league/cup_view.gd"
+ ],
+ "Semifinals": [
+  "scripts/duel/league/cup_view.gd"
+ ],
+ "After 3 minutes, an absent player forfeits.": [
+  "scripts/duel/league/cup_view.gd"
+ ],
+ "Ban one arena": [
+  "scripts/duel/league/cup_view.gd"
+ ],
+ "Different bans? A draw chooses the arena.": [
+  "scripts/duel/league/cup_view.gd"
+ ],
+ "Choosing an arena": [
+  "scripts/duel/league/cup_view.gd"
+ ],
+ "School bans": [
+  "scripts/duel/league/cup_view.gd"
+ ],
+ "Tournament complete": [
+  "scripts/duel/league/cup_view.gd"
  ]
 }

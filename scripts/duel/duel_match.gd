@@ -124,6 +124,8 @@ static func start(parent: Node, o: Dictionary) -> DuelMatch:
 		m.opts.final_test_at_s = m.opts.round_s + 1.0
 		m.opts.max_rounds = 1
 		m.open_rules = preload("res://scripts/duel/open_arena.gd").new(m)
+	if o.get("cup", false) and m.networked and m.opts.players == 2:
+		m.score = o.get("cup_score", [0, 0]).duplicate()
 	m.first_matches = bool(o.get("first_matches", _played() < Tuning.i("duel.final_test_caption_matches")))
 	parent.add_child(m)
 	m._next_round()
@@ -570,6 +572,10 @@ func _on_round_over(winner_slot: int, loser_slot: int, cause: String) -> void:
 	# One result per side, mirrored across seats in snapshots.
 	var half := score.size() >> 1
 	var r := winner_slot if open_rules != null else match_result([score[0], score[half]] if opts.teams else score, round_i, rounds_to_win(), max_rounds())
+	# A drawn round consumes neither contestant's chance to reach two
+	# wins (three in the final). A tournament must advance a real winner.
+	if opts.get("cup", false):
+		r = winner_slot if winner_slot >= 0 and score[winner_slot] >= rounds_to_win() else -2
 	if opts.teams and r >= 0:
 		r *= half
 	decided = r != -2
@@ -587,7 +593,7 @@ func _on_round_over(winner_slot: int, loser_slot: int, cause: String) -> void:
 
 func _end_match() -> void:
 	_set_phase("match_over")
-	if not opts.coop and not headless() and not bool(opts.get("probe", false)):
+	if not opts.coop and not opts.get("cup", false) and not headless() and not bool(opts.get("probe", false)):
 		Save.set_value("duel_matches_played", _played() + 1)
 	match_ended.emit(winner, score.duplicate())
 

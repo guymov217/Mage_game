@@ -276,7 +276,7 @@ func _on_phase(p: String, round_i: int) -> void:
 			prompt.text = Loc.t("Bow (click)")
 			if duel.opts.get("coop", false):
 				return
-			var title := Loc.t("Round %d") % round_i
+			var title := Loc.t("Round %d") % (round_i + int(duel.opts.get("cup_offset", 0)))
 			if duel.opts.get("open_arena", false):
 				title = Loc.t("Deathmatch") + "    /    " + Loc.t("You") + "  " + Teams.LETTERS[slot]
 			elif duel.opts.get("teams", false):

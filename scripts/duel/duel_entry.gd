@@ -10,6 +10,7 @@ extends RefCounted
 ##   --duel-bot 2 --duel-teams [--duel-friends 6] selects offline pairs or trios.
 ##   --duel-bot 2 --duel-party --duel-friends 4 is an offline free-for-all.
 ##   --duel-open --duel-friends 4..8 on a bot or server enables respawning deathmatch.
+##   --duel-server --duel-tournament 8|16 --duel-friends N [--cup-tier 1..5]
 ##   --duel-coop 1|2|3 alone, or with --duel-server and --duel-friends 2..4.
 ##   --duel-draft adds a blind ban per player when hosting or training against the bot.
 ##   --headless -- --duel-server [port] [--duel-lan]   non-playing authority, default 27643
@@ -22,6 +23,9 @@ extends RefCounted
 
 
 static func maybe_start(main: Node, args: PackedStringArray) -> bool:
+	if args.has("--duel-tournament"):
+		_tournament(main, args)
+		return true
 	var level := args.find("--duel-coop")
 	if level >= 0:
 		var conflict := false
@@ -85,6 +89,29 @@ static func maybe_start(main: Node, args: PackedStringArray) -> bool:
 	else:
 		_bot_start(main, opts)
 	return true
+
+
+static func _tournament(main: Node, args: PackedStringArray) -> void:
+	const CupServer = preload("res://scripts/duel/league/cup_server.gd")
+	const Pair = preload("res://scripts/duel/duel_pair.gd")
+	var count := args.find("--duel-friends")
+	var tier := args.find("--cup-tier")
+	var port := args.find("--duel-server")
+	var total := Pair._arg(args, args.find("--duel-tournament") + 1, "")
+	var seats := Pair._arg(args, count + 1, "") if count >= 0 else "1"
+	var level := Pair._arg(args, tier + 1, "") if tier >= 0 else "2"
+	var valid := port >= 0 and total in ["8", "16"] and seats.is_valid_int() and seats.length() <= 2 and level in ["1","2","3","4","5"]
+	for flag in ["--duel-queue", "--duel-open", "--duel-teams", "--duel-coop", "--duel-party", "--duel-bot", "--duel-ranked", "--duel-map"]:
+		if args.has(flag):
+			valid = false
+	if valid:
+		var server := CupServer.new()
+		main.add_child(server)
+		if server.open_server({"port": int(Pair._arg(args, port + 1, str(CupServer.PORT))), "size": int(total),
+				"humans": int(seats), "bot_tier": int(level), "loopback": not args.has("--duel-lan")}):
+			return
+	printerr("Tournament requires a dedicated server, 8 or 16 seats, 1 to capacity human players and an available port.")
+	main.get_tree().quit(1)
 
 
 static func _league(main: Node, args: PackedStringArray) -> void:

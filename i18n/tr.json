@@ -320,5 +320,22 @@
  "Leave the blast circle": "Patlama alanından çık",
  "The Forgotten Lecturer": "Unutulmuş hoca",
  "Mother of Moths": "Güvelerin annesi",
- "Mirror Double": "Aynadaki ikiz"
+ "Mirror Double": "Aynadaki ikiz",
+ "Private tournament": "Özel turnuva",
+ "Tournament points": "Turnuva puanı",
+ "Academy Champion": "Akademi Şampiyonu",
+ "Bot": "Bot",
+ "Bye": "Bay geçti",
+ "Open seat": "Boş yer",
+ "Final": "Final",
+ "Best of five": "Beş maçta üç galibiyet",
+ "Round of 16": "Son 16",
+ "Quarterfinals": "Çeyrek final",
+ "Semifinals": "Yarı final",
+ "After 3 minutes, an absent player forfeits.": "3 dakika içinde gelmeyen oyuncu hükmen yenilir.",
+ "Ban one arena": "Bir arenayı yasakla",
+ "Different bans? A draw chooses the arena.": "Farklı arenalar yasaklanırsa arena kurayla seçilir.",
+ "Choosing an arena": "Arena seçimi",
+ "School bans": "Yasaklı ekoller",
+ "Tournament complete": "Turnuva sona erdi"
 }

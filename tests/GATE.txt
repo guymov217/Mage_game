@@ -235,3 +235,6 @@ test_open_creatures
 test_coop
 # Phase 6. College map contacts, sight and restore.
 test_college_arenas
+# Phase 6. Private brackets, vetoes, saved seats, finals and local awards.
+test_cup_draw
+test_cup_room

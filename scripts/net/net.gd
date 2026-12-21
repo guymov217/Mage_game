@@ -264,11 +264,12 @@ static func clean_kind(v) -> String:
 ## How many a room takes (the host and his guests): four for a campaign room, eight for an Arena room.
 var duel_room := false  # Opt-in only. The normal campaign and arena keep their existing channels.
 
-var duel_server := false  # One non-playing host plus up to eight queued/playing clients.
+var duel_server := false
+var duel_cup := false  # Only a large tournament host takes up to 16 registrations.
 
 func room_cap() -> int:
 	if duel_room and duel_server:
-		return MAX_PLAYERS + 1
+		return 17 if duel_cup else MAX_PLAYERS + 1
 	if duel_room:
 		return 2
 	return CAMPAIGN_PLAYERS if room_kind == KIND_CAMPAIGN else MAX_PLAYERS
@@ -864,6 +865,7 @@ func leave(keep_rejoin := false) -> void:
 	if not keep_rejoin:
 		duel_room = false
 		duel_server = false
+		duel_cup = false
 	var said := false
 	if not keep_rejoin:
 		said = say_goodbye()

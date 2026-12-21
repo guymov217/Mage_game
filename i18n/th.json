@@ -320,5 +320,22 @@
  "Leave the blast circle": "ออกจากวงระเบิด",
  "The Forgotten Lecturer": "อาจารย์ที่ถูกลืม",
  "Mother of Moths": "มารดาแห่งผีเสื้อราตรี",
- "Mirror Double": "ร่างเงาในกระจก"
+ "Mirror Double": "ร่างเงาในกระจก",
+ "Private tournament": "ทัวร์นาเมนต์ส่วนตัว",
+ "Tournament points": "คะแนนทัวร์นาเมนต์",
+ "Academy Champion": "แชมป์สถาบัน",
+ "Bot": "บอต",
+ "Bye": "ผ่านอัตโนมัติ",
+ "Open seat": "ที่ว่าง",
+ "Final": "รอบชิงชนะเลิศ",
+ "Best of five": "ชนะ 3 ใน 5 รอบ",
+ "Round of 16": "รอบ 16 คน",
+ "Quarterfinals": "รอบ 8 คน",
+ "Semifinals": "รอบรองชนะเลิศ",
+ "After 3 minutes, an absent player forfeits.": "ผู้เล่นที่ไม่มาภายใน 3 นาทีจะถูกปรับแพ้",
+ "Ban one arena": "แบนสนามหนึ่งแห่ง",
+ "Different bans? A draw chooses the arena.": "หากแบนคนละสนาม จะจับสลากเลือกสนาม",
+ "Choosing an arena": "กำลังเลือกสนาม",
+ "School bans": "สำนักที่ถูกแบน",
+ "Tournament complete": "ทัวร์นาเมนต์สิ้นสุดแล้ว"
 }

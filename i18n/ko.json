@@ -320,5 +320,22 @@
  "Leave the blast circle": "폭발 범위에서 벗어나세요",
  "The Forgotten Lecturer": "잊힌 강사",
  "Mother of Moths": "나방의 어미",
- "Mirror Double": "거울 분신"
+ "Mirror Double": "거울 분신",
+ "Private tournament": "비공개 토너먼트",
+ "Tournament points": "토너먼트 점수",
+ "Academy Champion": "아카데미 챔피언",
+ "Bot": "봇",
+ "Bye": "부전승",
+ "Open seat": "빈자리",
+ "Final": "결승",
+ "Best of five": "5전 3선승제",
+ "Round of 16": "16강",
+ "Quarterfinals": "8강",
+ "Semifinals": "준결승",
+ "After 3 minutes, an absent player forfeits.": "3분 안에 참가하지 않으면 기권패 처리됩니다.",
+ "Ban one arena": "경기장 한 곳 금지",
+ "Different bans? A draw chooses the arena.": "서로 다른 경기장을 금지하면 추첨으로 정합니다.",
+ "Choosing an arena": "경기장 선택 중",
+ "School bans": "금지 학파",
+ "Tournament complete": "토너먼트 종료"
 }
