@@ -91,8 +91,8 @@ func _finish(ev: CastEvent, surface: String, notify := true) -> void:
 
 
 ## A guest gets only the authority's result, never a nickname, file data or a client claim.
-static func receive(data: Variant, local_slot := 1) -> Dictionary:
-	if not data is Dictionary or not data.get("slot") is int or data.slot not in [0, 1]:
+static func receive(data: Variant, local_slot := 1, players := 2) -> Dictionary:
+	if not data is Dictionary or not data.get("slot") is int or data.slot < 0 or data.slot >= mini(players, 4):
 		return {}
 	if not data.get("inverse") is bool or not data.get("trace") is PackedVector2Array or data.trace.size() > Book.MAX_TRACE:
 		return {}

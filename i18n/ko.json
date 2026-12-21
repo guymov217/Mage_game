@@ -240,5 +240,22 @@
  "Choose a school to ban": "금지할 학파를 선택하세요",
  "New players only · Fewer than 10 casual duels": "신규 플레이어 전용 · 일반 결투 10회 미만",
  "Experienced players only · 10 or more casual duels": "숙련자 전용 · 일반 결투 10회 이상",
- "In different groups? Play together in a private room.": "그룹이 다르다면 비공개 방에서 함께 플레이하세요."
+ "In different groups? Play together in a private room.": "그룹이 다르다면 비공개 방에서 함께 플레이하세요.",
+ "Great Library": "대도서관",
+ "Frozen Lake": "얼어붙은 호수",
+ "Arena rotation": "결투장 목록",
+ "Preparing the arena": "결투장 준비 중",
+ "Party duel": "파티 결투",
+ "Unranked": "비랭크",
+ "Rotating gravity events": "중력 이벤트 순환",
+ "Gravity pull": "끌어당기기",
+ "Sky launch": "공중 발사",
+ "Repulsion": "밀어내기",
+ "Waiting for friends": "친구 기다리는 중",
+ "Winner": "승자",
+ "Play again": "다시 플레이",
+ "Out": "탈락",
+ "Last wizard standing": "최후의 마법사",
+ "%d seconds per round": "라운드당 %d초",
+ "Watching %s": "%s 관전 중"
 }

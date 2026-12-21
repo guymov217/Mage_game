@@ -90,7 +90,7 @@ func lose(slot: int, why: String) -> void:
 	round_lost.emit(slot, why)
 
 
-func build(headless_: bool) -> void:
+func _stage_duel(headless_: bool) -> void:
 	headless = headless_
 	name = "Courtyard"
 	if build_seed != 0:
@@ -111,6 +111,10 @@ func build(headless_: bool) -> void:
 	# (The marks on the ground stay on the floor (Fx.ground_only), never on a wizard lying in a pool.)
 	Fx.ground_only = true
 	tree_exiting.connect(func() -> void: Fx.ground_only = false)
+
+
+func build(headless_: bool) -> void:
+	_stage_duel(headless_)
 	_light()
 	_floor()
 	_structure()
@@ -137,20 +141,44 @@ func build(headless_: bool) -> void:
 	sound = SoundDirector.attach(self)
 
 
-## The two duellists on their spawns, in the two robes of the style guide.
+## The lake may have a private three- or four-player invitation. Keep the
+## original two spawns in place for four. The triangle keeps all sides at
+## the regular duel distance and turns clear of both rows of cover.
+func party_spawns(count: int) -> void:
+	var side := Tuning.f("duel.spawn_distance_m")
+	for i in count:
+		if i >= spawns.size():
+			var m := Marker3D.new()
+			m.name = "Spawn" + "ABCD"[i]
+			add_child(m)
+			spawns.append(m)
+		var marker: Marker3D = spawns[i]
+		if count == 3:
+			var theta := deg_to_rad(Tuning.f("party.triangle_deg")) + TAU * float(i) / 3.0
+			marker.position = Vector3(cos(theta), 0, sin(theta)) * (side / sqrt(3.0))
+		else:
+			marker.position = [Vector3.LEFT, Vector3.RIGHT, Vector3.FORWARD, Vector3.BACK][i] * side * 0.5
+		marker.rotation.y = atan2(-marker.position.x, -marker.position.z)
+
+
+## Personal looks in network seat order. The original pair may also play
+## locally using the saved look. Group defaults never depend on a local save.
 func spawn_duelists(room_looks: Array = []) -> void:
-	var a: Marker3D = spawns[0]
-	var b: Marker3D = spawns[1]
-	# The player's wizard in the look he made (title_and_maker.md 7.1); a save without one keeps the default identity.
-	var mine: Variant = Save.get_value("look", null)
-	var look: Dictionary = LookData.migrate(mine) if mine is Dictionary else {}
-	var other := {}
-	if room_looks.size() == 2:
-		look = room_looks[0]
-		other = room_looks[1]
-	wizards.append(Wizard.spawn(self, a.position, b.position, Color.hex(Tuning.i("look.robe_a_hex") << 8 | 0xff), 0, "ice", "Wizard A", "adept", look))
-	wizards.append(Wizard.spawn(self, b.position, a.position, Color.hex(Tuning.i("look.robe_b_hex") << 8 | 0xff), 1, "fire", "Wizard B", "master", other))
-	for w: Wizard in wizards:
+	var mine: Variant = Save.get_value("look", null) if spawns.size() == 2 else null
+	for i in spawns.size():
+		var point: Marker3D = spawns[i]
+		var target: Vector3 = spawns[1-i].position if spawns.size() == 2 else Vector3.ZERO
+		var look: Dictionary = {}
+		if room_looks.size() == spawns.size() and room_looks[i] is Dictionary:
+			look = room_looks[i]
+		elif i == 0 and mine is Dictionary:
+			look = LookData.migrate(mine)
+		var robe := Color.hex(Tuning.i("look.robe_a_hex" if i == 0 else "look.robe_b_hex") << 8 | 0xff)
+		if i >= 2:
+			robe = LookData.color("robe", LookData.options("robe")[i])
+		var w := Wizard.spawn(self, point.position, target, robe, i, ["ice", "fire", "earth", "air"][i],
+			"Wizard " + "ABCD"[i], "adept" if i % 2 == 0 else "master", look)
+		wizards.append(w)
 		rules.watch(w)
 	if ward != null:
 		ward.wizards = wizards

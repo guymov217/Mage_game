@@ -20,12 +20,14 @@ if not exist "%GAME%\.godot\global_script_class_cache.cfg" (
   )
 )
 echo.
-echo    O R D A N   /   Academy Courtyard
+echo    O R D A N   /   Academy and multiplayer
 echo.
 echo    A    Academy - title, wizard maker and library
 echo    L    First lesson
 echo    Y    Spell lab - change target and compare combinations
 echo    G    Open your spellbook
+echo    F    Friends - host a 2, 3 or 4 player party on this LAN
+echo    K    Try party spells and gravity against the Student bot
 echo    H    Host one duel on your local network
 echo    J    Join another computer on your local network
 echo    B    Duel the Student bot
@@ -34,12 +36,14 @@ echo    V    Host a LAN duel with school bans - guest chooses J
 echo    P    Practice spells at the wooden target
 echo    T    Host a test duel with 120 ms added round-trip delay
 echo    S    Run the dedicated duel server on this trusted LAN
-echo    M    Enter the duel hall - casual and ranked queues
+echo    M    Join a 3 or 4 player room, or enter the duel hall
 echo    C    Academy with a duel server address
 echo    Q    Quit
 echo.
-choice /C HJBPTALYGDVSMCQ /N /M "Choose a mode   "
-if errorlevel 15 exit /b 0
+choice /C HJBPTALYGDVSMCFKQ /N /M "Choose a mode   "
+if errorlevel 17 exit /b 0
+if errorlevel 16 goto PartyBot
+if errorlevel 15 goto Friends
 if errorlevel 14 goto Connected
 if errorlevel 13 goto Match
 if errorlevel 12 goto Server
@@ -55,6 +59,44 @@ if errorlevel 3 goto Bot
 if errorlevel 2 goto Join
 if errorlevel 1 goto Host
 exit /b 1
+:Friends
+echo.
+echo   Invite your friends on this LAN. Choose the number INCLUDING yourself.
+choice /C 234 /N /M "Players [2, 3 or 4]   "
+if errorlevel 3 goto Four
+if errorlevel 2 goto Three
+echo Your guest should choose J and enter your LAN address.
+set "MODE=--duel-host 27642 --duel-lan --duel-party"
+goto Arena
+:Three
+set "ORDAN_SEATS=3"
+goto Room
+:Four
+set "ORDAN_SEATS=4"
+:Room
+echo Your friends should choose M and enter your LAN address.
+echo This window runs the room. Keep it open until everyone is done.
+echo Use a trusted LAN only. Do not forward the port to the Internet.
+set "ORDAN_DUEL_ADDRESS=127.0.0.1"
+powershell.exe -NoProfile -Command "$env:ORDAN_DUEL_LAUNCHER_PID=[string]$PID; $proc=Start-Process -WindowStyle Hidden -FilePath $env:ENGINE -WorkingDirectory $env:GAME -ArgumentList '--headless','--path','.','--','--duel-server','27643','--duel-lan','--duel-friends',$env:ORDAN_SEATS -PassThru; Write-Host 'Opening a private room on UDP 27643...'; if($proc.WaitForExit(8000)){Write-Host 'Could not open the room. Check whether a duel server is already running.';exit 1}; Start-Process -FilePath $env:ENGINE -WorkingDirectory $env:GAME -ArgumentList '--path','.','--','--duel-queue'; Read-Host 'Press Enter to close the room for everyone' | Out-Null"
+if errorlevel 1 pause
+exit /b
+:PartyBot
+set "MODE=--duel-bot 2 %RANDOM% --duel-party"
+goto Arena
+:Arena
+echo    1  Academy Courtyard    2  Great Library    3  Frozen Lake
+choice /C 123 /N /M "Choose an arena   "
+if errorlevel 3 goto Lake
+if errorlevel 2 goto Library
+set "MODE=%MODE% --duel-map courtyard"
+goto Play
+:Lake
+set "MODE=%MODE% --duel-map lake"
+goto Play
+:Library
+set "MODE=%MODE% --duel-map library"
+goto Play
 :Server
 echo Keep this window open. On both computers use M with the same server address.
 echo Use only on a trusted LAN. Do not forward the port to the Internet.
@@ -87,7 +129,7 @@ set "MODE=--duel-bot 2 %RANDOM% --duel-draft"
 goto Play
 :DraftHost
 set "MODE=--duel-host 27642 --duel-lan --duel-draft"
-goto Play
+goto Arena
 :Timed
 set "MODE=--duel-host 27642 --duel-lan --duel-120"
 goto Play

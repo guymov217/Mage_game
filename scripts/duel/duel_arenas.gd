@@ -1,0 +1,73 @@
+extends RefCounted
+## All network arena IDs are data, never resource paths supplied by a peer.
+## First-time lake play is casual while the environmental rule is playtested.
+const VERSION := 2
+const CASUAL := ["courtyard", "library", "lake"]
+const RANKED := ["courtyard", "library"]
+
+
+static func valid(id: Variant, ranked := false) -> bool:
+	return id is String and id in (RANKED if ranked else CASUAL)
+
+
+static func make(id: String) -> Courtyard:
+	match id:
+		"library": return load("res://scripts/ordan/maps/library_duel.gd").new()
+		"lake": return load("res://scripts/ordan/maps/frozen_lake.gd").new()
+		_: return Courtyard.new()
+
+
+static func score(id: String) -> String:
+	# Reuse the outdoor Ordan arrangement until the lake has its own score.
+	return "library" if id == "library" else "courtyard"
+
+
+static func from_args(args: PackedStringArray) -> String:
+	var i := args.find("--duel-map")
+	if i < 0:
+		return "lake" if args.has("--duel-party") else "courtyard"
+	if i + 1 < args.size() and valid(args[i + 1]):
+		return args[i + 1]
+	return ""
+
+
+## A cheap compatibility check at the round barrier. The order here must
+## match DuelWorld's prop IDs on rendered and headless builds alike.
+static func layout(c: Courtyard) -> int:
+	var values := [c.build_seed, c.ward.x0, c.ward.x1, c.ward.z0, c.ward.z1]
+	for point: Marker3D in c.spawns:
+		values.append(point.position)
+	for prop: Breakable in Breakable.all:
+		if c.is_ancestor_of(prop):
+			values.append([prop.model, prop.kind, prop.node, prop.global_position.snappedf(0.001)])
+	return hash(values)
+
+
+static func apply_ice(c: Courtyard, data: Dictionary) -> bool:
+	var ice: Variant = c.get_node_or_null("LakeIce")
+	if not is_instance_valid(ice) or not data.get("cell") is Vector2i or not data.get("frozen") is bool:
+		return false
+	if not ice.valid_cell(data.cell):
+		return false
+	return ice.apply_cell(data.cell, data.frozen)
+
+
+## Only the lake carries a divergent initial state on private-room rejoin.
+## Restore both directions, including cells refrozen while the peer was away.
+static func restore_ice(c: Courtyard, thawed: Variant) -> bool:
+	var ice: Variant = c.get_node_or_null("LakeIce")
+	if not is_instance_valid(ice) or not thawed is Array or thawed.size() > 1024:
+		return false
+	var target := {}
+	for v in thawed:
+		if not v is Vector2i or not ice.valid_cell(v) or target.has(v):
+			return false
+		target[v] = true
+	ice.set_replica()
+	for cell: Vector2i in ice.snapshot():
+		if not target.has(cell):
+			ice.apply_cell(cell, true)
+	for cell: Vector2i in target:
+		if ice.frozen(cell) and not ice.apply_cell(cell, false):
+			return false
+	return true

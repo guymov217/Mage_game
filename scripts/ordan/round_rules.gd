@@ -116,15 +116,15 @@ func _decide() -> void:
 	var left := {}
 	var last_out: Node = null
 	var last_cause := ""
-	var first_frame := -1
+	var last_frame := -1
 	for o in wizards:
 		if not is_instance_valid(o):
 			continue
 		var id: int = o.get_instance_id()
 		if out.has(id):
 			var fr := int(_out_frame.get(id, 0))
-			if first_frame < 0 or fr < first_frame:
-				first_frame = fr
+			if fr > last_frame:
+				last_frame = fr
 				last_out = o
 				last_cause = String(out[id])
 		else:
@@ -139,24 +139,36 @@ func _decide() -> void:
 	round_over.emit(winner_slot, loser_slot, cause)
 
 
-## The time ran out (DuelMatch at duel.round_s): the round goes to the one who lost fewer voxels; within
-## duel.time_tie_voxels it is a drawn round. Returns {winner, loser, cause, voxels_lost: [slot 0, slot 1]}.
+## Voxel losses always use seat order, including already eliminated players.
+func losses() -> Array:
+	var totals := []
+	for slot in wizards.size():
+		totals.append(voxels_lost(wizard_of(slot)))
+	return totals
+
+
+## Only living seats can win on time. Compare the two lowest losses so a
+## tie for first is a draw regardless of how badly the others were hurt.
 func time_up() -> Dictionary:
-	# A fall already recorded before the bell takes precedence over chip totals.
 	if not over and _decide_frame >= 0:
 		_decide()
-	var a := voxels_lost(wizard_of(0))
-	var b := voxels_lost(wizard_of(1))
-	var res := {"winner": -1, "loser": -1, "cause": "draw", "voxels_lost": [a, b]}
+	var lost := losses()
+	var res := {"winner": -1, "loser": -1, "cause": "draw", "voxels_lost": lost}
 	if over:
 		res.winner = winner_slot
 		res.loser = loser_slot
 		res.cause = cause
 		return res
-	if absi(a - b) > Tuning.i("duel.time_tie_voxels"):
+	var live := []
+	for slot in lost.size():
+		var w := wizard_of(slot)
+		if is_instance_valid(w) and not out.has(w.get_instance_id()):
+			live.append(slot)
+	live.sort_custom(func(a, b): return lost[a] < lost[b])
+	if live.size() == 1 or (live.size() >= 2 and lost[live[1]] - lost[live[0]] > Tuning.i("duel.time_tie_voxels")):
 		res.cause = "time"
-		res.winner = 0 if a < b else 1
-		res.loser = 1 - int(res.winner)
+		res.winner = live[0]
+		res.loser = live[1] if live.size() == 2 else -1
 	over = true
 	cause = String(res.cause)
 	winner_slot = int(res.winner)

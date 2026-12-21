@@ -240,5 +240,22 @@
  "Choose a school to ban": "禁止する系統を選ぼう",
  "New players only · Fewer than 10 casual duels": "初心者限定 · 通常決闘が10戦未満",
  "Experienced players only · 10 or more casual duels": "経験者限定 · 通常決闘が10戦以上",
- "In different groups? Play together in a private room.": "グループが違う場合は、プライベートルームで一緒に遊べます。"
+ "In different groups? Play together in a private room.": "グループが違う場合は、プライベートルームで一緒に遊べます。",
+ "Great Library": "大図書館",
+ "Frozen Lake": "氷結湖",
+ "Arena rotation": "対戦マップ",
+ "Preparing the arena": "対戦マップを準備しています",
+ "Party duel": "パーティー決闘",
+ "Unranked": "ランク対象外",
+ "Rotating gravity events": "重力イベントが順番に発生",
+ "Gravity pull": "引き寄せ",
+ "Sky launch": "打ち上げ",
+ "Repulsion": "反発",
+ "Waiting for friends": "フレンドを待っています",
+ "Winner": "勝者",
+ "Play again": "もう一度遊ぶ",
+ "Out": "脱落",
+ "Last wizard standing": "最後の魔法使い",
+ "%d seconds per round": "1ラウンド%d秒",
+ "Watching %s": "%s を観戦中"
 }

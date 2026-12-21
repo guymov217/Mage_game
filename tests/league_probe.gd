@@ -4,6 +4,12 @@ extends "res://tests/duel_a_kit.gd"
 ## server scripts the ordinary round verdicts, after both real releases.
 const PLAYERS := ["alice", "bob"]
 const SCHOOLS := ["water", "earth"]
+const ROTATION := ["courtyard", "library", "lake", "courtyard", "lake"]
+const SCENES := {
+	"courtyard": "res://scripts/ordan/courtyard.gd",
+	"library": "res://scripts/ordan/maps/library_duel.gd",
+	"lake": "res://scripts/ordan/maps/frozen_lake.gd",
+}
 var role := ""
 var scratch := ""
 var ledger := ""
@@ -13,12 +19,20 @@ var deadline := 0
 var played := 0
 var current_round := 0
 var last_state := ""
+var rounds := []
+var holes := []
+var refrozen := false
+var party_start := Vector2.ZERO
+var pulled := []
+var party_before := {}
+var pulse_time := -1.0
 
 # Server only. The opaque handles never appear in logs.
 var handles := []
 var last_match := 0
 var released := [false, false]
 var casts := [0, 0]
+var lake_casts := [0, 0]
 var verdicts := 0
 var round_decided := false
 
@@ -31,6 +45,8 @@ var drawn := false
 var fired := false
 var forfeited := false
 var sent := 0
+var lake_sent := 0
+var holes_at := -1.0
 var frame_count := 0
 var outcomes := []
 
@@ -136,7 +152,7 @@ func _physics_process(_dt: float) -> void:
 
 
 func _server() -> void:
-	if played == 3 and FileAccess.file_exists(scratch.path_join("alice.done")) and FileAccess.file_exists(scratch.path_join("bob.done")):
+	if played == 5 and FileAccess.file_exists(scratch.path_join("alice.done")) and FileAccess.file_exists(scratch.path_join("bob.done")):
 		_verify_store()
 		return
 	var m: DuelMatch = actor.m
@@ -146,23 +162,29 @@ func _server() -> void:
 		last_match = m.get_instance_id()
 		played += 1
 		current_round = 0
-		if played > 3 or actor.ids.size() != 2 or not actor.ids.has(handles[0]) or not actor.ids.has(handles[1]):
+		if played > 5 or actor.ids.size() != 2 or not actor.ids.has(handles[0]) or not actor.ids.has(handles[1]):
 			_finish(false, "different opponents")
 			return
-		if verdicts != (played - 1) * 2:
+		if verdicts != mini(played - 1, 2) * 2:
 			_finish(false, "missing scripted round")
 			return
+		if played == 5:
+			for i in 2:
+				party_before[PLAYERS[i]] = actor.store.profile(handles[i]).duplicate(true)
 	if current_round != m.round_i:
+		if not _verify_round(m):
+			return
 		current_round = m.round_i
 		round_decided = false
 		released = [false, false]
 		for seat in 2:
 			var cs: Caster = m.casters[seat]
-			if not _draft_ok(cs.schools_banned):
-				_finish(false, "draft missing on server")
-				return
 			cs.cast.connect(_cast)
 		print("LEAGUE_ROUND ", played, " ", current_round)
+	if played == 3 and m.phase == "fight":
+		_observe_ice(m)
+	if played == 5 and m.phase == "fight":
+		_observe_party(m)
 	if played < 3 and m.phase == "fight" and not round_decided:
 		if released[0] and released[1] and m.clock >= 2.8:
 			var win: int = actor.ids.find(handles[played - 1])
@@ -174,18 +196,97 @@ func _server() -> void:
 
 
 func _cast(ev: CastEvent) -> void:
-	if ev.slot not in [0, 1] or played >= 3 or released[ev.slot] or ev.stroke == null or ev.stroke.size() < 3 \
-			or ev.spec.subject != "fire" or ev.spec.form != "bolt" or ev.spec.backfire or ev.charged_at < 0.0 or ev.auto_fired:
+	if ev.slot not in [0, 1] or played > 3 or ev.stroke == null or ev.stroke.size() < 3 \
+			or ev.spec.form != "bolt" or ev.spec.backfire or ev.charged_at < 0.0 or ev.auto_fired:
 		_finish(false, "unexpected cast")
 		return
-	released[ev.slot] = true
 	var who := handles.find(actor.ids[ev.slot])
-	casts[who] += 1
-	print("LEAGUE_CAST ", PLAYERS[who], " ", played, " ", current_round)
+	if played == 3:
+		var expected := "fire" if lake_casts[who] == 0 else "ice"
+		if lake_casts[who] >= 2 or ev.spec.subject != expected or (expected == "ice" and holes.size() != 2):
+			_finish(false, "expected a fire bolt then an ice bolt per player")
+			return
+		lake_casts[who] += 1
+	else:
+		if released[ev.slot] or ev.spec.subject != "fire":
+			_finish(false, "unexpected ordinary cast")
+			return
+		released[ev.slot] = true
+		casts[who] += 1
+	print("LEAGUE_CAST ", PLAYERS[who], " ", played, " ", current_round, " ", ev.spec.subject)
 
 
-func _draft_ok(bans: Array) -> bool:
-	return bans.size() == 2 and bans.has(SCHOOLS[0]) and bans.has(SCHOOLS[1])
+func _verify_round(m: DuelMatch) -> bool:
+	var id: String = ROTATION[played - 1]
+	var ranked := played == 4
+	var party := played == 5
+	if actor.arena != id or m.opts.arena != id or m.court.get_script().resource_path != SCENES[id] \
+			or actor.ranked != ranked or m.opts.ranked != ranked or actor.party != party or m.opts.party != party:
+		_finish(false, "wrong arena or queue in play")
+		return false
+	if m.court.has_node("PartyRules") != (party and role == "server"):
+		_finish(false, "gravity events must run only on the party authority")
+		return false
+	var alice_seat: int = actor.ids.find(handles[0]) if role == "server" else (actor.local_seat if role == "alice" else 1 - actor.local_seat)
+	var expected := [] if party else [SCHOOLS[alice_seat], SCHOOLS[1 - alice_seat]]
+	if m.opts.get("bans", []) != expected or (role != "server" and actor.bans != expected):
+		_finish(false, "wrong draft order")
+		return false
+	for cs: Caster in m.casters:
+		if cs.schools_banned != expected or cs.ctx.ranked != ranked:
+			_finish(false, "draft or ranked mode missing on caster")
+			return false
+	if id == "lake":
+		var ice: Variant = m.court.get_node_or_null("LakeIce")
+		if not is_instance_valid(ice) or not ice.snapshot().is_empty():
+			_finish(false, "expected intact ice at round start")
+			return false
+	rounds.append([played, m.round_i, id, expected, DuelMatch.Arenas.layout(m.court)])
+	return true
+
+
+func _observe_ice(m: DuelMatch) -> void:
+	# Sample the gameplay state independently on the host and both replicas.
+	var cells: Array = m.court.get_node("LakeIce").snapshot()
+	if cells.size() == 2 and holes.is_empty():
+		for cell: Vector2i in cells:
+			holes.append(str(cell))
+		holes.sort()
+		holes_at = m.clock
+		print("LEAGUE_THAW ", holes)
+	elif cells.is_empty() and holes.size() == 2 and not refrozen:
+		refrozen = true
+		print("LEAGUE_REFROZEN")
+	elif cells.size() > 2 or (refrozen and not cells.is_empty()) or (not refrozen and m.clock > 12.0):
+		_finish(false, "incomplete thaw and refreeze, open cells " + str(cells))
+
+
+func _observe_party(m: DuelMatch) -> void:
+	# No movement commands. Verify the first pulse on the authority and
+	# measure the independent replicated body positions on both clients.
+	var x := Vector2(m.wizard(0).f.torso.global_position.x, m.wizard(1).f.torso.global_position.x)
+	if m.clock >= 3.0 and m.clock < 3.9:
+		party_start = x
+	var pulses := 0
+	for event: Dictionary in m.round_log:
+		if event.what != "party":
+			continue
+		pulses += 1
+		if role != "server" or event.get("id") != "pull" or event.get("index") != 0 or pulses != 1:
+			_finish(false, "unexpected gravity event")
+			return
+		if pulse_time < 0.0:
+			pulse_time = m.clock
+			if absf(pulse_time - 4.0) > 0.05:
+				_finish(false, "first pull at " + str(pulse_time))
+				return
+	if m.clock >= 4.6 and pulled.is_empty():
+		var change := Vector2(x.x - party_start.x, party_start.y - x.y)
+		if party_start.y - party_start.x < 10.0 or change.x < 0.5 or change.y < 0.5:
+			_finish(false, "both wizards must move inwards " + str(party_start) + " -> " + str(x))
+			return
+		pulled = [change.x, change.y]
+		print("LEAGUE_PULL ", m.clock, " ", pulled)
 
 
 func _verify_store() -> void:
@@ -193,23 +294,31 @@ func _verify_store() -> void:
 	if not saved.open(ledger) or saved.server_id != actor.store.server_id or casts != [4, 4] or verdicts != 4:
 		_finish(false, "server ledger or ordinary verdicts")
 		return
+	if lake_casts != [2, 2] or not refrozen:
+		_finish(false, "lake releases or surface state")
+		return
+	if pulse_time < 0.0 or pulled.size() != 2:
+		_finish(false, "missing party pull")
+		return
 	var reports := {}
 	for i in 2:
 		var p: Dictionary = saved.profile(handles[i])
-		if not _profile_ok(p, PLAYERS[i], 3) or p != actor.store.profile(handles[i]):
+		if not _profile_ok(p, PLAYERS[i], 5) or p != actor.store.profile(handles[i]) or p != party_before[PLAYERS[i]]:
 			_finish(false, "durable server profile")
 			return
 		reports[PLAYERS[i]] = _safe_profile(p)
-	_finish(true, "verified", {"profiles": reports, "casts": casts, "verdicts": verdicts})
+	_finish(true, "verified", {"profiles": reports, "casts": casts, "lake_casts": lake_casts,
+		"verdicts": verdicts, "pulse_time": pulse_time})
 
 
 func _profile_ok(p: Dictionary, player: String, stage: int) -> bool:
 	var has_win := stage >= 2 or (stage == 1 and player == "alice")
-	if p.is_empty() or not p.lesson or p.eligible != has_win or p.wins != (10 if has_win else 9):
+	var wins := 9 + int(has_win) + int(stage >= 3 and player == "alice")
+	if p.is_empty() or not p.lesson or p.eligible != has_win or p.wins != wins:
 		return false
-	if p.games != 9 + mini(2, stage) or p.season.is_empty() or p.rank != "Initiate":
+	if p.games != 9 + mini(3, stage) or p.season.is_empty() or p.rank != "Initiate":
 		return false
-	if stage < 3:
+	if stage < 4:
 		return p.placements == 0 and p.rating == 1500.0 and p.rd == 350.0
 	return p.placements == 1 and p.rd < 350.0 and (p.rating < 1500.0 if player == "alice" else p.rating > 1500.0)
 
@@ -227,11 +336,19 @@ func _client() -> void:
 		if not _profile_ok(actor.profile, role, completed):
 			_finish(false, "pre-queue eligibility")
 			return
+		if actor.profile.get("arenas") != ["courtyard", "library", "lake"] \
+				or actor.profile.get("ranked_arenas") != ["courtyard", "library"]:
+			_finish(false, "wrong lobby pools")
+			return
 		joined += 1
-		actor.join(joined == 3)
+		if joined == 5:
+			party_before = actor.profile.duplicate(true)
+			actor.join(false, true)
+		else:
+			actor.join(joined == 4)
 		return
 	if actor.state == "draft" and picked < joined:
-		if actor.ranked != (joined == 3) or joined != played + 1:
+		if joined == 5 or actor.party or actor.ranked != (joined == 4) or joined != played + 1 or actor.arena != ROTATION[joined - 1]:
 			_finish(false, "queue mismatch")
 			return
 		picked = joined
@@ -241,13 +358,16 @@ func _client() -> void:
 		return
 	var m: DuelMatch = actor.m
 	if played != joined:
-		if picked != joined or actor.local_seat not in [0, 1] or not _draft_ok(actor.bans):
+		if picked != mini(joined, 4) or actor.local_seat not in [0, 1]:
 			_finish(false, "client draft")
 			return
 		played = joined
 		current_round = 0
+		forfeited = false
 	frame_count = maxi(frame_count, int(actor.frames))
 	if current_round != m.round_i and m.phase == "bow":
+		if not _verify_round(m):
+			return
 		current_round = m.round_i
 		drawn = false
 		fired = false
@@ -257,9 +377,18 @@ func _client() -> void:
 	if m.phase != "fight" or current_round != m.round_i:
 		return
 	if played == 3:
+		_lake_fight(m)
+		return
+	if played == 4:
 		if role == "alice" and not forfeited and m.clock > 1.2:
 			forfeited = true
 			print("LEAGUE_FORFEIT during ranked fight")
+			actor.forfeit()
+		return
+	if played == 5:
+		_observe_party(m)
+		if not done_testing and role == "bob" and not forfeited and m.clock > 5.2:
+			forfeited = true
 			actor.forfeit()
 		return
 	if not drawn and m.clock > 0.25:
@@ -275,10 +404,37 @@ func _client() -> void:
 		actor.commands.unpress(R)
 
 
+func _lake_fight(m: DuelMatch) -> void:
+	_observe_ice(m)
+	if done_testing:
+		return
+	if lake_sent == 2:
+		if role == "bob" and refrozen and not forfeited and m.clock > 6.0:
+			forfeited = true
+			actor.forfeit()
+		return
+	# The two spawns face in opposite directions. Hit separate floes a few
+	# metres ahead, then aim back through the same openings with ice.
+	if lake_sent == 1 and (holes_at < 0.0 or m.clock < holes_at + 0.75):
+		return
+	if not drawn and m.clock > 0.25 and not actor.commands.charged:
+		var symbol := "M" if lake_sent == 0 else "triangle"
+		drawn = actor.commands.stroke(stroke(symbol, "bolt", 0.25, 0.15, -1, {"screen": Vector2(1280, 720)}))
+		if not drawn:
+			_finish(false, "could not start lake stroke")
+	elif drawn and actor.commands.charged:
+		drawn = false
+		lake_sent += 1
+		actor.commands.aim(m.cams[actor.local_seat].yaw, -0.64)
+		actor.commands.press(R)
+		actor.commands.unpress(R)
+
+
 func _result() -> void:
 	var verdict: Dictionary = actor.last_result
-	var won := 1 if (played == 1) == (role == "alice") else 0
-	if verdict.is_empty() or verdict.ranked != (played == 3) or verdict.won != won or not _profile_ok(actor.profile, role, played):
+	var won := int((played in [1, 3, 5]) == (role == "alice"))
+	if verdict.is_empty() or verdict.ranked != (played == 4) or verdict.get("party", false) != (played == 5) \
+			or verdict.won != won or not _profile_ok(actor.profile, role, played):
 		_finish(false, "incorrect result or profile")
 		return
 	if played < 3:
@@ -286,33 +442,46 @@ func _result() -> void:
 		if verdict.score != expected or verdict.delta != 0 or sent != 2 * played or verdict.reason != "":
 			_finish(false, "ordinary score, casts or delta")
 			return
-	else:
+	elif played == 3:
+		var reason := "You left" if role == "bob" else "Opponent left"
+		if forfeited != (role == "bob") or verdict.reason != reason or verdict.score != [0, 0] \
+				or verdict.delta != 0 or lake_sent != 2 or not refrozen:
+			_finish(false, "lake result, casts or ice state")
+			return
+	elif played == 4:
 		var reason := "You left" if role == "alice" else "Opponent left"
 		if forfeited != (role == "alice") or verdict.reason != reason or (verdict.delta > 0.0) != (won == 1) \
 				or absf(actor.profile.rating - 1500.0 - verdict.delta) > 0.01:
 			_finish(false, "forfeit reason or rating delta")
 			return
+	else:
+		var reason := "You left" if role == "bob" else "Opponent left"
+		if forfeited != (role == "bob") or verdict.reason != reason or verdict.score != [0, 0] \
+				or verdict.delta != 0 or actor.profile != party_before or pulled.size() != 2:
+			_finish(false, "party result, motion or profile changed")
+			return
 	outcomes.append(won)
 	completed = played
 	print("LEAGUE_VERDICT ", played, " ", won, " ", verdict.score, " delta ", verdict.delta)
-	if completed < 3:
+	if completed < 5:
 		join_at = Time.get_ticks_msec() + 550
 		return
-	# Keep the server alive until both clients have seen the third result.
+	# Keep the server alive until both clients have seen the party result.
 	var marker := FileAccess.open(scratch.path_join(role + ".done"), FileAccess.WRITE)
 	if marker == null:
 		_finish(false, "cannot acknowledge test completion")
 		return
 	marker.close()
 	_finish(true, "verified", {"profile": _safe_profile(actor.profile), "outcomes": outcomes,
-		"frames": frame_count, "casts": sent})
+		"frames": frame_count, "casts": sent, "lake_casts": lake_sent})
 
 
 func _finish(ok: bool, reason: String, fields := {}) -> void:
 	if done_testing:
 		return
 	done_testing = true
-	var report := {"role": role, "passed": ok, "reason": reason, "matches": played}
+	var report := {"role": role, "passed": ok, "reason": reason, "matches": played,
+		"rounds": rounds, "thawed": holes, "refrozen": refrozen, "pulled": pulled}
 	report.merge(fields)
 	print("LEAGUE_RESULT ", JSON.stringify(report))
 	if is_instance_valid(actor):

@@ -1,0 +1,142 @@
+extends "res://tests/duel_a_kit.gd"
+## Real ENet inputs, poses, gravity, ice, elimination and round transitions.
+## Only this isolated test authority scripts knockouts to finish both rounds.
+var actor: Variant
+var role := ""
+var count := 0
+var deadline := 0
+var done_testing := false
+var rounds := []
+var seat := -1
+var observed := 0
+var bow := false
+var drawn := false
+var fired := false
+var casts := {}
+var holes := 0
+var out_seen := false
+var movement := 0.0
+var start: Vector3
+var scratch := ""
+
+
+func _ready() -> void:
+	var args := OS.get_cmdline_user_args()
+	var i := args.find("--probe") + 2
+	role = args[i]
+	var port := int(args[i + 1])
+	count = OS.get_environment("ORDAN_FRIENDS_PROBE").to_int()
+	scratch = OS.get_environment("ORDAN_LEAGUE_PROBE_DIR").replace("\\", "/").simplify_path()
+	var user := OS.get_user_data_dir().replace("\\", "/").simplify_path()
+	if not scratch.is_absolute_path() or not scratch.get_file().begins_with("run-") or count not in [3, 4] \
+			or not user.to_lower().begins_with(scratch.path_join(role).to_lower() + "/") \
+			or DisplayServer.get_name() != "headless" or Save.path != "user://test_save_%d.json" % OS.get_process_id():
+		_finish(false, "use tools/league_probe.py --friends 3 or 4")
+		return
+	deadline = Time.get_ticks_msec() + 300000
+	if role == "server":
+		actor = preload("res://scripts/duel/league/league_server.gd").new()
+		add_child(actor)
+		if not actor.open_server({"probe": true, "port": port, "players": count}):
+			_finish(false, "server startup")
+			return
+		print("LEAGUE_READY")
+	else:
+		actor = preload("res://scripts/duel/league/league_client.gd").new()
+		add_child(actor)
+		actor.open_client({"probe": true, "port": port, "address": "127.0.0.1"})
+
+
+func _physics_process(_dt: float) -> void:
+	if done_testing or actor == null:
+		return
+	if Time.get_ticks_msec() >= deadline or actor.state in ["error", "draft", "lobby"]:
+		_finish(false, "timeout or wrong state " + str(actor.state))
+		return
+	var server := role == "server"
+	if server and actor.state == "idle" and observed > 0:
+		if DirAccess.get_files_at(scratch).size() >= count:
+			_finish(observed == 2 and casts.size() == count and actor.store.server_id.is_empty(), "referee")
+		return
+	if actor.state == "result":
+		var verdict: Dictionary = actor.last_result
+		var scores := []
+		scores.resize(count)
+		scores.fill(0)
+		scores[count - 1] = 2
+		var marker := FileAccess.open(scratch.path_join(role + ".done"), FileAccess.WRITE)
+		marker.close()
+		_finish(observed == 2 and out_seen and fired and verdict.winner == count - 1 \
+			and verdict.score == scores and actor.profile.is_empty(), "standing")
+		return
+	if actor.state != "play" or (not server and actor.waiting):
+		return
+	var m: DuelMatch = actor.m
+	if not is_instance_valid(m) or m._building:
+		return
+	if not actor.party or actor.ranked or actor.players != count or m.score.size() != count \
+			or m.court.wizards.size() != count or m.court.has_node("PartyRules") != server:
+		_finish(false, "wrong mode")
+		return
+	if observed != m.round_i:
+		observed = m.round_i
+		seat = 0 if server else actor.local_seat
+		bow = false
+		rounds.append(DuelMatch.Arenas.layout(m.court))
+		print("FRIENDS ", role, " seat ", seat, " round ", observed, " layout ", rounds.back())
+		if server and observed == 1:
+			for cs: Caster in m.casters:
+				cs.cast.connect(_cast)
+		if observed == 2 and (m.is_out(0) or m.score.back() != 1 or not m.court.ice.snapshot().is_empty()):
+			_finish(false, "round not restored")
+			return
+	if m.phase == "bow" and not server and not bow:
+		bow = true
+		actor.commands.press(R)
+		actor.commands.unpress(R)
+	if m.phase != "fight":
+		return
+	if observed == 1:
+		var pos := m.wizard(seat).f.torso.global_position
+		if m.clock < 2.0:
+			start = pos
+		if m.clock > 4.5:
+			movement = maxf(movement, Vector2(start.x, start.z).length() - Vector2(pos.x, pos.z).length())
+		holes = maxi(holes, m.court.ice.snapshot().size())
+		if m.is_out(0) and not m.is_out(1):
+			out_seen = true
+		if not server:
+			if not drawn and m.clock > 0.25:
+				drawn = actor.commands.stroke(stroke("M", "bolt", 0.25, 0.15, -1, {"screen": Vector2(1280, 720)}))
+			elif drawn and actor.commands.charged and not fired:
+				actor.commands.aim(m.cams[seat].yaw, -0.64)
+				actor.commands.press(R)
+				actor.commands.unpress(R)
+				fired = true
+	if server:
+		if observed == 1 and m.clock > 5.0 and not m.is_out(0):
+			m.court.rules._out(m.wizard(0), "ko")
+		if m.clock > (6.5 if observed == 1 else 2.0):
+			for i in count - 1:
+				m.court.rules._out(m.wizard(i), "ko")
+
+
+func _cast(ev: CastEvent) -> void:
+	if ev.spec.form == "bolt" and not ev.spec.backfire and ev.stroke != null and ev.stroke.size() > 2:
+		casts[ev.slot] = true
+
+
+func _finish(ok: bool, reason: String) -> void:
+	if done_testing:
+		return
+	done_testing = true
+	ok = ok and movement > 0.4 and holes >= 2
+	print("LEAGUE_RESULT ", JSON.stringify({"passed": ok, "reason": reason, "role": role, "seat": seat,
+		"rounds": rounds, "casts": casts.keys(), "holes": holes, "pull_m": movement, "out_seen": out_seen}))
+	if is_instance_valid(actor):
+		if actor.has_method("close"):
+			actor.close()
+		else:
+			actor.queue_free()
+		await frames(6)
+	get_tree().quit(0 if ok else 1)

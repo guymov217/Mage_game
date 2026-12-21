@@ -240,5 +240,22 @@
  "Choose a school to ban": "Вибери школу для заборони",
  "New players only · Fewer than 10 casual duels": "Лише новачки · Менше ніж 10 звичайних дуелей",
  "Experienced players only · 10 or more casual duels": "Лише досвідчені гравці · Від 10 звичайних дуелей",
- "In different groups? Play together in a private room.": "Ви в різних групах? Зіграйте разом у приватній кімнаті."
+ "In different groups? Play together in a private room.": "Ви в різних групах? Зіграйте разом у приватній кімнаті.",
+ "Great Library": "Велика бібліотека",
+ "Frozen Lake": "Замерзле озеро",
+ "Arena rotation": "Ротація арен",
+ "Preparing the arena": "Підготовка арени",
+ "Party duel": "Весела дуель",
+ "Unranked": "Без рейтингу",
+ "Rotating gravity events": "Зміна ефектів гравітації",
+ "Gravity pull": "Притягання",
+ "Sky launch": "Підкидання вгору",
+ "Repulsion": "Відштовхування",
+ "Waiting for friends": "Очікування друзів",
+ "Winner": "Переможець",
+ "Play again": "Зіграти ще раз",
+ "Out": "Вибув",
+ "Last wizard standing": "Останній маг на арені",
+ "%d seconds per round": "%d секунд на раунд",
+ "Watching %s": "Спостереження за %s"
 }

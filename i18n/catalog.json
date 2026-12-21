@@ -775,5 +775,62 @@
  ],
  "In different groups? Play together in a private room.": [
   "scripts/duel/league/queue_view.gd"
+ ],
+ "Great Library": [
+  "scripts/duel/draft_view.gd"
+ ],
+ "Frozen Lake": [
+  "scripts/duel/draft_view.gd"
+ ],
+ "Arena rotation": [
+  "scripts/duel/league/queue_view.gd"
+ ],
+ "Preparing the arena": [
+  "scripts/duel/league/league_client.gd"
+ ],
+ "Party duel": [
+  "scripts/duel/draft_view.gd",
+  "scripts/duel/league/queue_view.gd"
+ ],
+ "Unranked": [
+  "scripts/duel/league/queue_view.gd"
+ ],
+ "Rotating gravity events": [
+  "scripts/duel/league/queue_view.gd"
+ ],
+ "Gravity pull": [
+  "scripts/duel/league/queue_view.gd",
+  "scripts/duel/party_view.gd"
+ ],
+ "Sky launch": [
+  "scripts/duel/league/queue_view.gd",
+  "scripts/duel/party_view.gd"
+ ],
+ "Repulsion": [
+  "scripts/duel/league/queue_view.gd",
+  "scripts/duel/party_view.gd"
+ ],
+ "Waiting for friends": [
+  "scripts/duel/league/queue_view.gd"
+ ],
+ "Winner": [
+  "scripts/duel/league/queue_view.gd",
+  "scripts/ordan/ordan_hud.gd"
+ ],
+ "Play again": [
+  "scripts/duel/league/queue_view.gd"
+ ],
+ "Out": [
+  "scripts/duel/party_roster.gd"
+ ],
+ "Last wizard standing": [
+  "scripts/duel/league/queue_view.gd",
+  "scripts/ordan/ordan_hud.gd"
+ ],
+ "%d seconds per round": [
+  "scripts/duel/draft_view.gd"
+ ],
+ "Watching %s": [
+  "scripts/duel/party_roster.gd"
  ]
 }

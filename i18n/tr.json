@@ -240,5 +240,22 @@
  "Choose a school to ban": "Yasaklanacak ekolü seç",
  "New players only · Fewer than 10 casual duels": "Yalnızca yeni oyuncular · 10’dan az normal düello",
  "Experienced players only · 10 or more casual duels": "Yalnızca deneyimli oyuncular · En az 10 normal düello",
- "In different groups? Play together in a private room.": "Farklı gruplarda mısınız? Özel bir odada birlikte oynayın."
+ "In different groups? Play together in a private room.": "Farklı gruplarda mısınız? Özel bir odada birlikte oynayın.",
+ "Great Library": "Büyük Kütüphane",
+ "Frozen Lake": "Donmuş Göl",
+ "Arena rotation": "Arena rotasyonu",
+ "Preparing the arena": "Arena hazırlanıyor",
+ "Party duel": "Parti düellosu",
+ "Unranked": "Derecesiz",
+ "Rotating gravity events": "Değişen yerçekimi etkileri",
+ "Gravity pull": "Çekim",
+ "Sky launch": "Havaya savurma",
+ "Repulsion": "İtme",
+ "Waiting for friends": "Arkadaşlar bekleniyor",
+ "Winner": "Kazanan",
+ "Play again": "Tekrar oyna",
+ "Out": "Elendi",
+ "Last wizard standing": "Ayakta kalan son büyücü",
+ "%d seconds per round": "Raunt başına %d saniye",
+ "Watching %s": "%s izleniyor"
 }

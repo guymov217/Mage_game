@@ -14,6 +14,8 @@ var _host := false
 var _local_slot := 1
 var _director: VfxDirector
 var _props: Array = []
+var _fuel := {}
+var _surfaces: SurfaceView
 var _pending: Array = []
 var _live := {}
 var _last_id := 0
@@ -22,6 +24,47 @@ var _lethal := {}
 var _mixes := {}
 var _fields := {}
 var _next_field := 0
+
+
+# A replica's Matter node is frozen. Replay only the host's removals,
+# feedback and steam, never a second heat or damage simulation.
+class SurfaceView extends Node:
+	var paint := preload("res://scripts/spells/prop_fire.gd").new()
+	var clouds := []
+
+	func apply(b: Breakable, a: Array) -> void:
+		match a[0]:
+			"light":
+				if not paint.fires.has(b.pid) and paint.fires.size() >= MAX_FX:
+					return
+				paint.fires[b.pid] = {"body": b, "at": a[2], "time": 0.0, "life": Tuning.f("matter.burn_spot_s")}
+			"char":
+				b._assemble()
+				if a[3] >= 0:
+					b.burn_away(a[3])
+				b.hp = a[4]
+				if b.hp <= 0.0 and not b.broken:
+					b.collapse(a[2], Vector3.DOWN, Breakable.J_MIN)
+				if paint.fires.has(b.pid):
+					paint.fires[b.pid].at = a[2]
+			"douse":
+				paint._out(b.pid)
+			"steam":
+				paint._cloud(self, b.pid, a[2])
+		set_physics_process(not paint.fires.is_empty() or not clouds.is_empty())
+
+	func _physics_process(dt: float) -> void:
+		for id: int in paint.fires.keys():
+			var f: Dictionary = paint.fires[id]
+			f.life -= dt
+			f.time += dt
+			if not is_instance_valid(f.body) or f.body.broken or f.life <= 0.0:
+				paint._out(id)
+			else:
+				paint._show_fire(self, id, f)
+		paint._tick_steam(self, dt)
+		if paint.fires.is_empty() and clouds.is_empty():
+			set_physics_process(false)
 
 
 # A replica has no SpellMix node, so a pool can never apply a second hit locally.
@@ -59,6 +102,8 @@ func bind(m: DuelMatch, is_host: bool) -> void:
 	_pending = []
 	_live.clear()
 	_props.clear()
+	_fuel.clear()
+	_surfaces = null
 	_last_id = 0
 	_lethal.clear()
 	_mixes.clear()
@@ -69,12 +114,22 @@ func bind(m: DuelMatch, is_host: bool) -> void:
 			continue
 		var i := _props.size()
 		_props.append(b)
+		# Servers look up slots by local prop ID. Guests retain each slot's
+		# limit even after a prop vanishes, so a late douse cannot invalidate
+		# a whole batch of legitimate events for other objects.
+		if b.kind in _court.matter.surface.FUEL:
+			if is_host:
+				_fuel[b.pid] = i
+			else:
+				var model := Breakable.template(b.model) if b.has_chunk_model else {}
+				_fuel[i] = {"hp": b.hp_max, "parts": model.get("names", []).size()}
 		if is_host:
 			b.hit.connect(_hit.bind(i, _generation))
 			# Stacked drums and whole falling blocks leave without emitting broke.
 			b.tree_exiting.connect(_gone.bind(i, _generation))
 	if is_host:
-		for slot in 2:
+		_court.matter.surface.reaction.connect(_surface.bind(_generation))
+		for slot in _court.wizards.size():
 			var caster: Caster = m.casters[slot]
 			# Connected after DuelSpells.execute, so this sees the actual copies,
 			# placements and backfires, never an uncommitted orb or preview.
@@ -82,6 +137,18 @@ func bind(m: DuelMatch, is_host: bool) -> void:
 	else:
 		_court.structure.set_physics_process(false)
 		_court.child_entered_tree.connect(_cosmetic_rubble)
+		# Nested venues (the Great Library) emit their debris under the hall.
+		var room := _court.structure.get_parent()
+		if room != _court:
+			room.child_entered_tree.connect(_cosmetic_rubble)
+
+
+func _surface(pid: int, cue: Array, gen: int) -> void:
+	if not _host or gen != _generation or not _fuel.has(pid):
+		return
+	var event := cue.duplicate()
+	event.insert(1, _fuel[pid])
+	_pending.append(event)
 
 
 func _cosmetic_rubble(child: Node) -> void:
@@ -218,12 +285,20 @@ func _valid(a: Variant) -> bool:
 	if not a is Array or a.size() < 2 or not a[0] is String or not a[1] is int or a[1] < 0 or a[1] > 2147483647:
 		return false
 	match a[0]:
+		"light", "char", "steam", "douse":
+			if not _fuel.has(a[1]):
+				return false
+			if a[0] == "douse":
+				return a.size() == 2
+			if a[0] == "char":
+				return a.size() == 5 and _vec(a[2]) and a[3] is int and a[3] >= -1 and a[3] < _fuel[a[1]].parts and _scalar(a[4], _fuel[a[1]].hp)
+			return a.size() == 3 and _vec(a[2])
 		"hit":
 			return a.size() == 6 and a[1] < _props.size() and _vec(a[2]) and _scalar(a[3], 1.0e6) and _vec(a[4]) and _scalar(a[5], 1.0e7)
 		"gone":
 			return a.size() == 3 and a[1] < _props.size() and a[2] is bool
 		"cast":
-			if a.size() != 13 or not a[2] is int or a[2] not in [0, 1] or not a[3] is String or a[3] not in SpellPresenter.FORMS_FX:
+			if a.size() != 13 or not a[2] is int or a[2] < 0 or a[2] >= _court.wizards.size() or not a[3] is String or a[3] not in SpellPresenter.FORMS_FX:
 				return false
 			var schools := VfxData.arr("vfx.bolt_schools")
 			if not a[4] is String or a[4] not in schools or not a[5] is String or (a[5] != "" and a[5] not in schools):
@@ -256,6 +331,15 @@ func apply(events: Array) -> bool:
 		match a[0]:
 			"hit", "gone":
 				_prop(a)
+			"light", "char", "steam", "douse":
+				if not is_instance_valid(_props[a[1]]):
+					continue
+				if _props[a[1]].broken and a[0] in ["light", "char"]:
+					continue
+				if not is_instance_valid(_surfaces):
+					_surfaces = SurfaceView.new()
+					_court.add_child(_surfaces)
+				_surfaces.apply(_props[a[1]], a)
 			"cast":
 				_play(a)
 			"field", "clear":
@@ -295,6 +379,11 @@ func _prop(a: Array) -> void:
 			b.away()
 		return
 	var hp := float(a[5])
+	# told() cannot emit hit, which would run gameplay callbacks again.
+	# The same lean must precede the chip on both sides of the connection.
+	var venue := b.get_parent()
+	if venue is GreatLibrary and b in venue.cases:
+		venue._on_case_hit(b, a[2], a[3], a[4])
 	if hp == 0.0 and b.masonry:
 		# Structure is not ticking here. Do not leave a burst on its deferred queue.
 		b.broken = true

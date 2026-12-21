@@ -8,7 +8,8 @@ const World = preload("res://scripts/duel/duel_world.gd")
 const Frames = preload("res://scripts/duel/duel_frames.gd")
 const Report = preload("res://scripts/duel/duel_report.gd")
 const DraftRoom = preload("res://scripts/duel/draft_room.gd")
-const VERSION := 1
+const Arenas = preload("res://scripts/duel/duel_arenas.gd")
+const VERSION := Arenas.VERSION
 const SEND_HZ := 30.0
 const FRAME_HZ := 20.0
 const WAIT_MS := 60000
@@ -22,6 +23,10 @@ signal events_applied(batch: Array)
 var net: Variant
 var host := false
 var peer := 0
+var arena := "courtyard"
+var party := false
+var players := 2
+var initial_layout := 0
 var local_seat := 1  # Replica seat. A dedicated server assigns either seat.
 var m: DuelMatch
 var commands: Variant
@@ -72,7 +77,7 @@ static func launch(parent: Node, args: PackedStringArray) -> bool:
 		var port := int(_arg(args, i + (1 if server else 2), str(PORT)))
 		var pair: Variant = load("res://scripts/duel/duel_pair.gd").new()
 		parent.add_child(pair)
-		pair.open(server, {"steam": steam, "address": address, "port": port,
+		pair.open(server, {"party": server and args.has("--duel-party"), "arena": Arenas.from_args(args), "steam": steam, "address": address, "port": port,
 			"draft": server and args.has("--duel-draft"),
 			"rtt_ms": 120 if args.has("--duel-120") else 0,
 			"loopback": not args.has("--duel-lan"), "password": OS.get_environment("ORDAN_DUEL_PASSWORD")})
@@ -86,9 +91,14 @@ static func _arg(args: PackedStringArray, pos: int, fallback: String) -> String:
 
 func open(server: bool, options: Dictionary) -> void:
 	host = server
+	if host and Arenas.valid(options.get("arena")):
+		arena = options.arena
 	if host:
 		_session = Report.session_id()
 	_options = options.duplicate()
+	party = host and options.get("party", false)
+	if party:
+		_options.draft = false
 	net = get_node("/root/Net")
 	process_priority = -10
 	_old_accumulated = Input.use_accumulated_input
@@ -223,7 +233,7 @@ func _joined(id: int, info: Dictionary) -> void:
 	_back = m != null
 	_pause()
 	_names = [net.my_name, net.clean_name(info.get("name", "Wizard B"))]
-	var welcome := {"op": "welcome", "version": VERSION, "session": _session, "test120": _options.get("rtt_ms", 0) == 120}
+	var welcome := {"op": "welcome", "party": party, "arena": arena, "version": VERSION, "session": _session, "test120": _options.get("rtt_ms", 0) == 120}
 	if _options.get("draft", false):
 		welcome.draft = true
 	net.send_to(peer, "duel_out", welcome)
@@ -265,6 +275,9 @@ func _message(kind: String, data: Variant, sender: int) -> void:
 			"ready":
 				if not _opening or not waiting or m == null or data.get("round") != m.round_i or m._building:
 					return
+				if data.get("layout") != initial_layout or data.get("arena") != arena:
+					_fail("The duel arenas did not match.")
+					return
 				_opening = false
 				_resume()
 				DuelWard.of(m.wizard(1)).set_host_rtt_ms(host_rtt_ms)
@@ -295,6 +308,13 @@ func _message(kind: String, data: Variant, sender: int) -> void:
 				if not data.get("session") is int or data.session <= 0 or (_session > 0 and data.session != _session):
 					_fail("This duel is no longer active.")
 					return
+				if not Arenas.valid(data.get("arena")) or not data.get("party") is bool \
+						or (data.party and data.get("draft") == true) \
+						or (_session != 0 and (data.arena != arena or data.party != party)):
+					_fail("Incompatible duel arena.")
+					return
+				party = data.party
+				arena = data.arena
 				_session = data.session
 				if data.get("test120") == true and not _options.get("probe", false):
 					_options.rtt_ms = 120
@@ -330,10 +350,13 @@ func _message(kind: String, data: Variant, sender: int) -> void:
 					_apply_pose(data.frame)
 			"journal":
 				if _same_round(data) and not m.headless() and not _options.get("probe", false):
-					load("res://scripts/ordan/book/cast_record.gd").receive(data.get("event"), local_seat)
+					load("res://scripts/ordan/book/cast_record.gd").receive(data.get("event"), local_seat, players)
 			"hud":
 				if _same_round(data) and is_instance_valid(m.court.hud):
 					m.court.hud.apply_notice(data.get("event"))
+			"ice":
+				if _same_round(data) and arena == "lake":
+					Arenas.apply_ice(m.court, data)
 			"world":
 				if _same_round(data) and data.get("batch") is Array and world.apply(data.batch):
 					applied += data.batch.size()
@@ -345,7 +368,7 @@ func _same_round(d: Dictionary) -> bool:
 
 
 func _start() -> void:
-	var options := {"mode": "net", "foe": "dummy", "seed": int(_options.get("seed", 1)),
+	var options := {"party": party, "replica": not host, "arena": arena, "mode": "net", "foe": "dummy", "seed": int(_options.get("seed", 1)),
 		"room_looks": _room_looks, "peer_name": _names[1 if host else 0], "local_slot": 0 if host else 1}
 	if draft != null:
 		options.bans = draft.bans.duplicate()
@@ -372,6 +395,8 @@ func _host_round() -> void:
 	if world == null or _ready_round != m.round_i:
 		world = World.new()
 		world.bind(m, true)
+		initial_layout = Arenas.layout(m.court)
+		_watch_ice(m.court, m.round_i)
 		var observer := m.court.get_node_or_null("CastRecord")
 		if observer != null:
 			observer.connect("resolved", _journal.bind(m.round_i))
@@ -381,11 +406,23 @@ func _host_round() -> void:
 	_ready_round = m.round_i
 	_status_text("Preparing round %d..." % m.round_i)
 	if peer != 0:
-		var build := {"op": "build", "round": m.round_i, "seed": m.opts.seed,
+		var build := {"op": "build", "party": party, "arena": arena, "round": m.round_i, "seed": m.opts.seed,
 			"looks": [LookData.to_wire(_room_looks[0]), LookData.to_wire(_room_looks[1])], "names": _names}
 		if draft != null:
 			build.bans = draft.bans.duplicate()
+		if arena == "lake":
+			build.thawed = m.court.get_node("LakeIce").snapshot()
 		net.send_to(peer, "duel_out", build)
+
+
+func _watch_ice(c: Courtyard, which: int) -> void:
+	if arena == "lake":
+		c.get_node("LakeIce").connect("changed", _send_ice.bind(which))
+
+
+func _send_ice(cell: Vector2i, frozen: bool, which: int) -> void:
+	if peer != 0 and not waiting and not closed and which == _ready_round:
+		net.send_to(peer, "duel_out", {"op": "ice", "round": which, "cell": cell, "frozen": frozen})
 
 
 func _journal(data: Dictionary, which: int) -> void:
@@ -402,8 +439,11 @@ func _notice(ev: CastEvent, refused: bool, which: int) -> void:
 
 
 func _guest_round(d: Dictionary) -> void:
-	if not d.get("round") is int or not d.get("seed") is int or not d.get("looks") is Array or d.looks.size() != 2 \
-			or not d.get("names") is Array or d.names.size() != 2:
+	if not d.get("round") is int or not d.get("seed") is int or not d.get("looks") is Array or d.looks.size() != players \
+			or not d.get("names") is Array or d.names.size() != players:
+		return
+	if d.get("party") != party or d.get("arena") != arena or (m != null and d.seed != m.opts.seed):
+		_fail("Incompatible duel arena.")
 		return
 	var connection := _connection
 	var next := 1 if m == null else m.round_i + 1
@@ -414,8 +454,11 @@ func _guest_round(d: Dictionary) -> void:
 	_status_text("Preparing round %d..." % d.round)
 	if m == null:
 		_options.seed = d.seed
-		_room_looks = [LookData.from_wire(d.looks[0]), LookData.from_wire(d.looks[1])]
-		_names = [net.clean_name(d.names[0]), net.clean_name(d.names[1])]
+		_room_looks.clear()
+		_names.clear()
+		for s in players:
+			_room_looks.append(LookData.from_wire(d.looks[s]))
+			_names.append(net.clean_name(d.names[s]))
 		_start()
 	elif m.round_i != d.round:
 		m.process_mode = Node.PROCESS_MODE_INHERIT
@@ -428,11 +471,15 @@ func _guest_round(d: Dictionary) -> void:
 	if world == null or _ready_round != m.round_i:
 		world = World.new()
 		world.bind(m, false)
+		initial_layout = Arenas.layout(m.court)
+	if arena == "lake" and not Arenas.restore_ice(m.court, d.get("thawed")):
+		_fail("Invalid lake state.")
+		return
 	_ready_round = m.round_i
 	_clock = 0.0
 	_opening = false
 	_first = true
-	_send_guest({"op": "ready", "round": m.round_i})
+	_send_guest({"op": "ready", "round": m.round_i, "arena": arena, "layout": initial_layout})
 
 
 func _send_guest(data: Dictionary) -> void:
@@ -473,7 +520,7 @@ func _apply_pose(d: Dictionary) -> void:
 		return
 	if d.get("phase") not in ["bow", "fight", "final_test", "over", "match_over"]:
 		return
-	if not d.get("fighters") is Array or d.fighters.size() != 2 or not d.fighters[local_seat] is Dictionary:
+	if not d.get("fighters") is Array or d.fighters.size() != players or not d.fighters[local_seat] is Dictionary:
 		return
 	if _first:
 		_first = false
@@ -555,6 +602,8 @@ func _input(event: InputEvent) -> void:
 		if event is InputEventMouseButton and event.pressed:
 			Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 			get_viewport().set_input_as_handled()
+		return
+	if players > 2 and m.is_out(local_seat):
 		return
 	if commands.input(event, m.inputs[local_seat]):
 		get_viewport().set_input_as_handled()

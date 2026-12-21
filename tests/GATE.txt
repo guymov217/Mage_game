@@ -207,3 +207,12 @@ test_queue_view
 test_server_seats
 test_match_queue
 test_hub_league
+# Phase 6. Arena rotation, live ice, gravity, simultaneous friends and spectating.
+test_arena_ui
+test_duel_library
+test_lake_ice
+test_duel_arenas
+test_party_rules
+test_party_group
+test_party_pose
+test_party_roster

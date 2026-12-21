@@ -41,7 +41,7 @@ func begin(peer: int) -> void:
 	_until = 0
 	_parent._status_text("")
 	if not is_instance_valid(_view) and DisplayServer.get_name() != "headless":
-		_view = load("res://scripts/duel/draft_view.gd").open(_parent, 0 if _host else 1)
+		_view = load("res://scripts/duel/draft_view.gd").open(_parent, 0 if _host else 1, _parent.arena)
 		_view.connect("chosen", pick)
 	if _host:
 		_send("choose", {"locked": _host_locked})

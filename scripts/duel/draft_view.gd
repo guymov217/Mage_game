@@ -13,6 +13,12 @@ const FRAME := Color("495162")
 const SIZE := Vector2(1600, 900)
 
 var seat := 0
+var arena := "courtyard"
+var _party := false
+var _ranked := false
+var _arena_heading: Label
+var _arena_tabs: Control
+var _arenas: Array[String] = []
 var selection := ""
 var locked := false
 var revealed := false
@@ -26,10 +32,37 @@ var page: Control
 var view: Control
 
 
-static func open(parent: Node, slot: int) -> Node:
+static func arena_title(id: String) -> String:
+	match id:
+		"courtyard": return Loc.t("Courtyard")
+		"library": return Loc.t("Great Library")
+		"lake": return Loc.t("Frozen Lake")
+	return ""
+
+
+static func round_duration(party: bool) -> String:
+	var seconds := Tuning.f("party.round_s" if party else "duel.round_s")
+	return Loc.t("%d seconds per round") % roundi(seconds)
+
+
+## Keep the authority's order. Never use a peer-supplied string as a label.
+static func known_arenas(ids: Variant) -> Array[String]:
+	var result: Array[String] = []
+	if ids is Array or ids is PackedStringArray:
+		for id in ids:
+			if id is String and id not in result and not arena_title(id).is_empty():
+				result.append(id)
+	return result
+
+
+static func open(parent: Node, slot: int, arena: String = "", party := false, ranked := false) -> Node:
 	var draft: Variant = load("res://scripts/duel/draft_view.gd").new()
 	draft.name = "SchoolDraft"
 	draft.seat = slot
+	draft._party = party
+	draft._ranked = ranked
+	if not arena_title(arena).is_empty():
+		draft.arena = arena
 	parent.add_child(draft)
 	return draft
 
@@ -50,7 +83,8 @@ func _ready() -> void:
 	page.draw.connect(_decoration)
 	view.resized.connect(_fit)
 	_fit()
-	_label("O R D A N      /      " + Loc.t("Courtyard").to_upper(), 0, 87, 1600, 38, 23, BRASS)
+	_arena_heading = _label(_heading(), 0, 87, 1600, 38, 23, BRASS)
+	_arena_heading.name = "Arena"
 	headline = _label(Loc.t("Ban one school"), 80, 149, 1440, 87, 60, PAPER)
 	tip = _label(Loc.t("Both choices stay hidden until you lock in. The bans apply to both players for the entire match."), 120, 248, 1360, 54, 26, MUTED)
 	schools = Rules.allowed([])
@@ -65,7 +99,82 @@ func _ready() -> void:
 	submit = _button(Loc.t("Lock in") + "    [Enter]", 598, 701, 404, 66)
 	submit.pressed.connect(confirm)
 	submit.disabled = true
-	_label(Loc.t("Best of three") + "     /     " + Loc.t("90 seconds per round"), 0, 794, 1600, 42, 22, MUTED)
+	_label(Loc.t("Best of three") + "     /     " + round_duration(_party and not _ranked), 0, 794, 1600, 42, 22, MUTED)
+
+
+func _heading() -> String:
+	var mode := ""
+	if _ranked:
+		mode = Loc.t("Ranked duel")
+	elif _party:
+		mode = Loc.t("Party duel")
+	var prefix := "O R D A N      /      "
+	if not mode.is_empty():
+		prefix += mode.to_upper() + "      /      "
+	return prefix + arena_title(arena).to_upper()
+
+
+## Local training only. A network draft has a fixed heading and no tabs.
+func offer_arenas(choices: Array) -> void:
+	if locked or _arena_tabs != null:
+		return
+	_arenas = known_arenas(choices)
+	if _arenas.is_empty():
+		return
+	if arena not in _arenas:
+		arena = _arenas[0]
+		_arena_heading.text = _heading()
+	if _arenas.size() == 1:
+		return
+	_arena_heading.hide()
+	_arena_tabs = Control.new()
+	_arena_tabs.name = "ArenaTabs"
+	page.add_child(_arena_tabs)
+	var stride := 328
+	var span := stride * _arenas.size()
+	_arena_tabs.position = Vector2(800 - span * 0.5, 79)
+	_arena_tabs.size = Vector2(span, 54)
+	for i in _arenas.size():
+		var id := _arenas[i]
+		var button := _button(arena_title(id), i * stride + 6, 0, stride - 12, 54, _arena_tabs)
+		button.name = id
+		button.focus_mode = Control.FOCUS_NONE
+		var px := HubFonts.size_for(24)
+		while px > 17 and HubFonts.face(true).get_string_size(button.text, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x > stride - 40:
+			px -= 1
+		button.add_theme_font_size_override("font_size", px)
+		button.pressed.connect(_choose_arena.bind(i))
+	for side in [-1, 1]:
+		var arrow := _button("<" if side < 0 else ">", -58 if side < 0 else span + 4, 0, 54, 54, _arena_tabs)
+		arrow.focus_mode = Control.FOCUS_NONE
+		arrow.pressed.connect(_step_arena.bind(side))
+	_choose_arena(_arenas.find(arena))
+
+
+func _step_arena(direction: int) -> void:
+	_choose_arena(posmod(_arenas.find(arena) + direction, _arenas.size()))
+
+
+func _choose_arena(index: int) -> void:
+	if locked:
+		return
+	arena = _arenas[index]
+	_arena_heading.text = _heading()
+	for id in _arenas:
+		var tab := _arena_tabs.get_node(id) as Button
+		var active := id == arena
+		tab.add_theme_stylebox_override("normal", _frame(SELECT if active else NIGHT, BRASS if active else FRAME))
+		tab.add_theme_color_override("font_color", BRASS if active else MUTED)
+
+
+func _lock() -> void:
+	locked = true
+	if _arena_tabs != null:
+		_arena_tabs.hide()
+		_arena_heading.show()
+	for card in cards:
+		card.disabled = true
+	submit.hide()
 
 
 func _fit() -> void:
@@ -111,7 +220,7 @@ func _frame(bg: Color, border: Color) -> StyleBoxFlat:
 	return s
 
 
-func _button(title: String, x: int, y: int, w: int, h: int) -> Button:
+func _button(title: String, x: int, y: int, w: int, h: int, container: Control = null) -> Button:
 	var button := Button.new()
 	button.text = title
 	button.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
@@ -122,7 +231,7 @@ func _button(title: String, x: int, y: int, w: int, h: int) -> Button:
 	button.add_theme_stylebox_override("pressed", _frame(NIGHT, PAPER))
 	button.add_theme_stylebox_override("disabled", _frame(Color("172234"), FRAME))
 	button.add_theme_stylebox_override("focus", _frame(Color.TRANSPARENT, BRASS))
-	page.add_child(button)
+	(container if container != null else page).add_child(button)
 	button.position = Vector2(x,y)
 	button.size = Vector2(w,h)
 	return button
@@ -164,10 +273,7 @@ func select(index: int) -> void:
 func confirm() -> void:
 	if selection.is_empty() or locked:
 		return
-	locked = true
-	for card in cards:
-		card.disabled = true
-	submit.hide()
+	_lock()
 	tip.text = Loc.t("Waiting for your opponent to lock in.")
 	chosen.emit(selection)
 
@@ -175,15 +281,13 @@ func confirm() -> void:
 func show_result(bans: Array) -> void:
 	if not Rules.valid(bans):
 		return
-	locked = true
+	_lock()
 	revealed = true
 	headline.text = Loc.t("Schools revealed")
 	tip.text = Loc.t("Both players chose the same school. Only one school is banned.") if bans[0] == bans[1] else Loc.t("These two schools are out for this match.")
 	status.text = "%s   /   %s                %s   /   %s" % [Loc.t("Your choice"), Loc.t(bans[seat].capitalize()),
 		Loc.t("Opponent"), Loc.t(bans[1 - seat].capitalize())]
-	submit.hide()
 	for i in cards.size():
-		cards[i].disabled = true
 		cards[i].set_meta("picked", schools[i] in bans)
 		cards[i].modulate.a = 1.0 if schools[i] in bans else 0.42
 		cards[i].queue_redraw()
@@ -195,6 +299,8 @@ func _input(event: InputEvent) -> void:
 	var k: int = event.physical_keycode if event.physical_keycode != KEY_NONE else event.keycode
 	if k >= KEY_1 and k <= KEY_7:
 		select(k - KEY_1)
+	elif _arena_tabs != null and k in [KEY_LEFT, KEY_RIGHT]:
+		_step_arena(1 if k == KEY_RIGHT else -1)
 	elif k in [KEY_ENTER, KEY_KP_ENTER] and selection != "":
 		confirm()
 	else:

@@ -240,5 +240,22 @@
  "Choose a school to ban": "选择要禁用的学派",
  "New players only · Fewer than 10 casual duels": "仅限新手 · 普通决斗不足 10 场",
  "Experienced players only · 10 or more casual duels": "仅限老手 · 普通决斗达到 10 场或以上",
- "In different groups? Play together in a private room.": "你们不在同一组？可以在私人房间一起玩。"
+ "In different groups? Play together in a private room.": "你们不在同一组？可以在私人房间一起玩。",
+ "Great Library": "大图书馆",
+ "Frozen Lake": "冰封湖",
+ "Arena rotation": "轮换场地",
+ "Preparing the arena": "正在准备场地",
+ "Party duel": "派对决斗",
+ "Unranked": "非排位",
+ "Rotating gravity events": "重力事件轮换",
+ "Gravity pull": "引力牵引",
+ "Sky launch": "冲上云霄",
+ "Repulsion": "斥力",
+ "Waiting for friends": "等待好友加入",
+ "Winner": "获胜者",
+ "Play again": "再玩一次",
+ "Out": "出局",
+ "Last wizard standing": "最后的巫师",
+ "%d seconds per round": "每局 %d 秒",
+ "Watching %s": "观战 %s"
 }

@@ -90,11 +90,17 @@ func play() -> void:
 	debug_click = false
 
 
-func build(headless_: bool) -> void:
+## A LibraryDuel already has one combat stage. Keep this node responsible
+## for exactly the same scenery, breakable order and hazards in both modes.
+func build(headless_: bool, stage_wizards := true) -> void:
 	headless = headless_
 	name = "GreatLibrary"
 	Breakable.quiet = headless
-	Wizard.stage(self, headless)
+	if stage_wizards:
+		Wizard.stage(self, headless)
+	else:
+		debug_click = false
+		set_process_unhandled_input(false)
 	if not headless:
 		dressing = Node3D.new()
 		dressing.name = "Dressing"
@@ -136,7 +142,14 @@ func spawn_duelists() -> void:
 		rb = robe_override[1]
 	wizards.append(Wizard.spawn(self, a.position, b.position, ra, 0, "ice", "Wizard A", "adept"))
 	wizards.append(Wizard.spawn(self, b.position, a.position, rb, 1, "fire", "Wizard B", "master"))
-	_key_energies([ra, rb])
+	light_duelists(wizards)
+
+
+## The duel uses the two actual net looks. Light the robes those wizards
+## wear, while the standalone room can still override both probe colours.
+func light_duelists(players: Array) -> void:
+	wizards = players
+	_key_energies([wizards[0].robe, wizards[1].robe])
 
 
 # ------------------------------------------------------------------------------------------------ light

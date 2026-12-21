@@ -1,0 +1,144 @@
+extends "res://tests/duel_a_kit.gd"
+## Exercise the extra seats on a dedicated lake round and a freshly built
+## replica. The host remains the only court allowed to execute spells.
+
+const Kit := preload("res://tests/duel_c_kit.gd")
+const Pose := preload("res://scripts/duel/duel_pose.gd")
+const Frames := preload("res://scripts/duel/duel_frames.gd")
+const Commands := preload("res://scripts/duel/duel_commands.gd")
+const World := preload("res://scripts/duel/duel_world.gd")
+
+
+func _party(n: int, local := -1) -> DuelMatch:
+	return Kit.start(self, {"mode": "net", "arena": "lake", "party": true, "players": n,
+		"dedicated": local < 0, "replica": local >= 0, "local_slot": maxi(0, local), "seed": 441,
+		"round_s": 45.0, "final_test_at_s": 30.0})
+
+
+func _wire(d: Dictionary) -> Dictionary:
+	d.merge({"seq": 5, "phase": "fight", "last": {}, "winner": -2})
+	var parts := Frames.split(d)
+	if not t.check(parts.size() > 0 and parts.size() <= 12, "same pose budget with extra fighters"):
+		return {}
+	var r := Frames.new()
+	var bad: Dictionary = parts[0].duplicate()
+	bad.raw = Frames.MAX_RAW + 1
+	t.check(r.accept(bad).is_empty() and r.parts.is_empty(), "reject impossible expansion before assembling")
+	var got := {}
+	for i in range(parts.size() - 1, -1, -1):
+		var bytes := var_to_bytes(parts[i])
+		t.check(bytes.size() < 1240, "each packet fits ENet")
+		got = r.accept(bytes_to_var(bytes))
+		if i > 0:
+			t.check(got.is_empty(), "never half a party")
+	print("   party pose ", d.fighters.size(), " seats ", var_to_bytes(d).size(), " B in ", parts.size(), " packets")
+	t.eq(got, d, "out of order round trip is lossless")
+	return got
+
+
+func test_four_seats_share_one_frame_with_private_ink_and_independent_wound_pages() -> void:
+	var m := _party(4)
+	var pose := Pose.new()
+	m._fight()
+	await Kit.steps(self, 40)
+	t.check(pose.capture(m, -1).is_empty() and pose.capture(m, 4).is_empty(), "recipient must belong to this party")
+	for s in 4:
+		var ci: CasterInput = m.inputs[s]
+		ci.press(ci.wand_hand())
+		for k in 100:
+			ci.look(Vector2(1.0 + s * 0.5, sin((k + s) * 0.2) * 3.0))
+		ci.caster.preview = {"cost": float(16 + s), "debt": 2.0, "perfect": true}
+		m.wizard(s).f.torso.remove_voxels(range(Pose.WOUNDS + 3), false, false)
+	m.score = [0, 1, 0, 1]
+	var snap := _wire(pose.capture(m, 3))
+	if snap.is_empty():
+		await Kit.close(self, m)
+		return
+	for s in 4:
+		var f: Dictionary = snap.fighters[s]
+		t.eq(f.has("ink"), s == 3, "only local quill estimates")
+		t.eq(f.scars.size(), Pose.WOUNDS, "one full wound page")
+		t.check(f.has("line") and f.line[3].size() == Pose.POINTS, "four full simultaneous drawing traces")
+		t.check(not f.out, "everyone starts in")
+	var next := pose.capture(m, 3)
+	var seat_two := pose.capture(m, 2)
+	t.eq(next.fighters[3].scars.size(), 3, "seat three has the wound tail")
+	t.eq(seat_two.fighters[3].scars, snap.fighters[3].scars, "a different recipient starts at the first page")
+	m.court.rules.out[m.wizard(1).get_instance_id()] = "left"
+	var left := pose.capture(m, 3)
+	await Kit.close(self, m)
+	m = _party(4, 3)
+	pose.freeze(m, 3)
+	m.cams[3].yaw = 0.52
+	pose.apply(m, snap)
+	await Kit.steps(self, 6)
+	t.check(m.cams[3].current and is_equal_approx(m.cams[3].yaw, 0.52), "seat three keeps its own camera")
+	t.eq(m.score, [0, 1, 0, 1], "full scoreboard")
+	t.eq(m.casters[3].preview.get("cost"), 19.0, "seat three sees its own cost")
+	for s in 4:
+		t.check(m.wizard(s).f.torso.freeze and m.inputs[s].drawing, "all remote bodies frozen and traces visible")
+	var bad := left.duplicate(true)
+	bad.fighters[3].erase("out")
+	pose.apply(m, bad)
+	t.check(not m.is_out(1), "a broken last seat does not partly apply the frame")
+	pose.apply(m, left)
+	t.check(m.is_out(1) and not m.is_out(3), "intact disconnected body marked out by host slot")
+	await Kit.close(self, m)
+
+
+func test_fourth_seat_commands_and_real_world_cast() -> void:
+	var m := _party(4)
+	var guest := Commands.new()
+	var host := Commands.new()
+	var world := World.new()
+	world.bind(m, true)
+	guest.press(R)
+	guest.unpress(R)
+	var bow := guest.sample(m.round_i)
+	t.check(not host.apply(m, bow, 4) and not host.apply(m, bow, -1), "no invalid seat")
+	t.check(host.apply(m, bow, 3) and not host.apply(m, bow, 3), "fourth seat bows exactly once")
+	t.eq(m.bowed, [false, false, false, true], "other players unchanged")
+	for s in 3:
+		m.inputs[s].press(R)
+		m.inputs[s].unpress(R)
+	await Kit.steps(self, 45)
+	t.eq(m.phase, "fight", "four bows start play")
+	guest.move(Vector2.RIGHT)
+	t.check(host.apply(m, guest.sample(m.round_i), 3), "remote walk")
+	t.check(m.inputs[3].move_axis == Vector2.RIGHT and m.inputs[1].move_axis == Vector2.ZERO, "input routed by connection")
+	guest.move(Vector2.ZERO)
+	var path := stroke("M", "bolt", 0.25, 0.15, -1, {"screen": Vector2(1280, 720)})
+	t.check(guest.stroke(path), "begin pen")
+	for k in 100:
+		if not guest.stroke_running():
+			break
+		t.check(host.apply(m, guest.sample(m.round_i), 3), "seat three motion")
+		await Kit.steps(self, 4)
+	t.check(m.casters[3].charge != null and m.casters[1].charge == null, "the correct caster received the stroke")
+	guest.press(R)
+	t.check(host.apply(m, guest.sample(m.round_i), 3), "release")
+	var events := world.drain().filter(func(a): return a[0] == "cast")
+	t.check(events.size() == 1 and events[0][2] == 3, "real world cast belongs to the fourth seat")
+	m.court.rules.out[m.wizard(3).get_instance_id()] = "left"
+	t.check(not host.apply(m, guest.sample(m.round_i), 3), "out players cannot keep sending gameplay commands")
+	await Kit.close(self, m)
+	m = _party(4, 3)
+	Pose.new().freeze(m, 3)
+	world.bind(m, false)
+	t.check(world.apply(bytes_to_var(var_to_bytes(events))) and world._live.size() == 1, "client plays the extra seat's bolt")
+	if not events.is_empty():
+		events[0][2] = 4
+		t.check(not world.apply(events), "no non-member casts")
+	await Kit.close(self, m)
+
+
+func test_three_seats_do_not_admit_a_fourth() -> void:
+	var m := _party(3)
+	var host := Commands.new()
+	var packet := Commands.new().sample(m.round_i)
+	t.check(not host.apply(m, packet, 3) and host.apply(m, packet, 2), "three-seat command boundary")
+	var pose := Pose.new()
+	t.check(pose.capture(m, 3).is_empty(), "no fourth recipient")
+	var snap := _wire(pose.capture(m, 2))
+	t.check(snap.get("fighters", []).size() == 3, "three-seat wire frame")
+	await Kit.close(self, m)

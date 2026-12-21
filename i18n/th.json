@@ -240,5 +240,22 @@
  "Choose a school to ban": "เลือกสำนักที่ต้องการห้าม",
  "New players only · Fewer than 10 casual duels": "เฉพาะผู้เล่นใหม่ · ดวลทั่วไปน้อยกว่า 10 ครั้ง",
  "Experienced players only · 10 or more casual duels": "เฉพาะผู้เล่นที่มีประสบการณ์ · ดวลทั่วไปตั้งแต่ 10 ครั้งขึ้นไป",
- "In different groups? Play together in a private room.": "อยู่คนละกลุ่มใช่ไหม เล่นด้วยกันในห้องส่วนตัวได้"
+ "In different groups? Play together in a private room.": "อยู่คนละกลุ่มใช่ไหม เล่นด้วยกันในห้องส่วนตัวได้",
+ "Great Library": "หอสมุดใหญ่",
+ "Frozen Lake": "ทะเลสาบน้ำแข็ง",
+ "Arena rotation": "สนามประลองหมุนเวียน",
+ "Preparing the arena": "กำลังเตรียมสนามประลอง",
+ "Party duel": "ดวลปาร์ตี้",
+ "Unranked": "ไม่จัดอันดับ",
+ "Rotating gravity events": "สลับเอฟเฟกต์แรงโน้มถ่วง",
+ "Gravity pull": "แรงดึงดูด",
+ "Sky launch": "ดีดขึ้นฟ้า",
+ "Repulsion": "แรงผลัก",
+ "Waiting for friends": "กำลังรอเพื่อน",
+ "Winner": "ผู้ชนะ",
+ "Play again": "เล่นอีกครั้ง",
+ "Out": "ตกรอบ",
+ "Last wizard standing": "จอมเวทคนสุดท้าย",
+ "%d seconds per round": "ยกละ %d วินาที",
+ "Watching %s": "กำลังชม %s"
 }

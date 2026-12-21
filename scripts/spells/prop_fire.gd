@@ -3,6 +3,10 @@ extends RefCounted
 ## a piece burns through. The same Breakable code then releases unsupported wood.
 const SteamLook = preload("res://scripts/ordan/vfx/mixed_fx.gd")
 const FUEL := ["wood", "paper", "straw", "cloth"]
+## Ordered changes only. The host reports the chunk it actually removed,
+## without sending the prop table or asking clients to run combustion.
+signal reaction(pid: int, event: Array)
+
 var fires := {}
 var visuals := {}
 
@@ -32,12 +36,14 @@ func contact(m: Node, b: Breakable, at: Vector3, heat: float, wet: float) -> voi
 				state.at = at
 				state.life = Tuning.f("matter.burn_spot_s")
 				fires[b.pid] = state
+				reaction.emit(b.pid, ["light", at])
 	if steam:
 		_cloud(m, b.pid, at)
 
 
 func _out(id: int) -> void:
-	fires.erase(id)
+	if fires.erase(id):
+		reaction.emit(id, ["douse"])
 	if is_instance_valid(visuals.get(id)):
 		visuals[id].queue_free()
 	visuals.erase(id)
@@ -63,6 +69,7 @@ func _cloud(m: Node, id: int, at: Vector3) -> void:
 		var first: Dictionary = m.clouds.pop_front()
 		_out(-int(first.id)-1)
 	var cfg: Dictionary = Tuning.value("matter.prop_fire")
+	reaction.emit(id, ["steam", at])
 	m.clouds.append({"centre": at, "origin": at, "radius": float(cfg.steam_m),
 			"density": 1.0, "kind": "steam", "t": 0.0, "id": id, "life": float(cfg.steam_s)})
 	if DisplayServer.get_name() != "headless":
@@ -87,18 +94,31 @@ func tick(m: Node, dt: float) -> void:
 		var b: Breakable = f.body
 		f.time += dt
 		f.life -= dt
-		ps.burn_frac += dt / float(cfg.char_piece_s)
+		# Shelves and desks full of paper char at the map's tuned rate.
+		ps.burn_frac += dt * float(b.get_meta("burn_mul", 1.0)) / float(cfg.char_piece_s)
 		if float(ps.burn_frac) >= 1.0:
 			ps.burn_frac -= 1.0
 			ps["char"] += 1.0
-			_char(b, f, cfg)
+			var part := _char(b, f, cfg)
+			reaction.emit(id, ["char", f.at, part, 0.0 if b.broken else b.hp])
 		if b.broken or float(f.life) <= 0.0:
 			ps.burning = false
 			_out(id)
 			continue
-		var node := _shape(m, id)
-		if node != null:
-			_draw_flames(node, f)
+		_show_fire(m, id, f)
+	_tick_steam(m, dt)
+
+
+func _show_fire(m: Node, id: int, f: Dictionary) -> void:
+	var node := _shape(m, id)
+	if node != null:
+		_draw_flames(node, f)
+
+
+func _tick_steam(m: Node, dt: float) -> void:
+	if m.clouds.is_empty():
+		return
+	var cfg: Dictionary = Tuning.value("matter.prop_fire")
 	for i in range(m.clouds.size() - 1, -1, -1):
 		var v: Dictionary = m.clouds[i]
 		v.t += dt
@@ -116,7 +136,7 @@ func tick(m: Node, dt: float) -> void:
 					"shape":"cloud", "life":v.life}, t, "steam_cloud", "water", "fire")
 
 
-static func _char(b: Breakable, f: Dictionary, cfg: Dictionary) -> void:
+static func _char(b: Breakable, f: Dictionary, cfg: Dictionary) -> int:
 	b._assemble()
 	var closest := -1
 	var best := INF
@@ -134,6 +154,7 @@ static func _char(b: Breakable, f: Dictionary, cfg: Dictionary) -> void:
 		b.hp = maxf(0.0, b.hp - b.hp_max * float(cfg.hp_share))
 		if b.hp <= 0.0:
 			b.collapse(f.at, Vector3.DOWN, Breakable.J_MIN)
+	return closest
 
 
 static func _draw_flames(node: VoxelShape, f: Dictionary) -> void:

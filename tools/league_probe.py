@@ -1,7 +1,9 @@
 """Run a local server and two independent players. Set GODOT to Godot 4.7.2.
 
 All credentials, server data and player profiles are throwaway. Only sanitized
-process logs survive. Scripted round verdicts cover the two casual wins.
+process logs survive. Scripted round verdicts cover the first two casual wins.
+Both clients thaw and refreeze the lake before casual and ranked forfeits.
+Party runs last, with no picks or player movement and no profile change.
 """
 import argparse
 import json
@@ -17,13 +19,18 @@ import time
 
 ROLES = ("server", "alice", "bob")
 RESULT = "LEAGUE_RESULT "
+ROUNDS = [
+    [1, 1, "courtyard"], [1, 2, "courtyard"],
+    [2, 1, "library"], [2, 2, "library"],
+    [3, 1, "lake"], [4, 1, "courtyard"], [5, 1, "lake"],
+]
 
 
 def sanitized(log):
     return re.sub(r"(?i)[0-9a-f]{32}", "[redacted]", log.read_text(encoding="utf-8", errors="replace"))
 
 
-def launch(role, root, scratch, port):
+def launch(role, root, scratch, port, friends=0):
     user = scratch / role
     user.mkdir()
     env = os.environ.copy()
@@ -31,8 +38,9 @@ def launch(role, root, scratch, port):
         env[key] = str(user)
     env["ORDAN_LEAGUE_PROBE_DIR"] = str(scratch)
     env["ORDAN_DUEL_RESULTS"] = str(user / "reports")
+    env["ORDAN_FRIENDS_PROBE"] = str(friends)
     command = [env.get("GODOT", "godot"), "--path", str(root), "--headless", "--max-fps", "120",
-               "--", "--probe", "league_probe", role, str(port)]
+               "--", "--probe", "friends_probe" if friends else "league_probe", role, str(port)]
     log = user / "run.log"
     with log.open("wb") as stream:
         process = subprocess.Popen(command, env=env, stdout=stream, stderr=subprocess.STDOUT)
@@ -41,13 +49,32 @@ def launch(role, root, scratch, port):
 
 def check(results):
     server = results["server"]
-    if server["matches"] != 3 or server["casts"] != [4, 4] or server["verdicts"] != 4:
+    if server["matches"] != 5 or server["casts"] != [4, 4] or server["verdicts"] != 4:
         return False
+    if server["lake_casts"] != [2, 2] or not server["refrozen"] or len(set(server["thawed"])) != 2:
+        return False
+    rounds = server["rounds"]
+    if [row[:3] for row in rounds] != ROUNDS:
+        return False
+    if any(sorted(row[3]) != (["earth", "water"] if row[0] < 5 else []) or not isinstance(row[4], int) for row in rounds):
+        return False
+    if rounds[0][3] != rounds[1][3] or rounds[2][3] != rounds[3][3]:
+        return False
+    if not math.isclose(server["pulse_time"], 4.0, abs_tol=0.05):
+        return False
+    for role in ROLES:
+        pulled = results[role]["pulled"]
+        if len(pulled) != 2 or not all(0.5 <= distance <= 6.0 for distance in pulled):
+            return False
     for role in ROLES[1:]:
         client = results[role]
-        if client["matches"] != 3 or client["casts"] != 4 or client["frames"] < 10:
+        if client["matches"] != 5 or client["casts"] != 4 or client["frames"] < 10:
             return False
-        if client["outcomes"] != ([1, 0, 0] if role == "alice" else [0, 1, 1]):
+        if client["lake_casts"] != 2 or client["rounds"] != rounds:
+            return False
+        if not client["refrozen"] or client["thawed"] != server["thawed"]:
+            return False
+        if client["outcomes"] != ([1, 0, 1, 0, 1] if role == "alice" else [0, 1, 0, 1, 0]):
             return False
         confirmed = server["profiles"][role]
         profile = client["profile"]
@@ -57,15 +84,17 @@ def check(results):
         for field in ("placements", "games", "wins", "season", "eligible"):
             if confirmed[field] != profile[field]:
                 return False
-        if (profile["games"], profile["wins"], profile["placements"], profile["eligible"]) != (11, 10, 1, True):
+        wins = 11 if role == "alice" else 10
+        if (profile["games"], profile["wins"], profile["placements"], profile["eligible"]) != (12, wins, 1, True):
             return False
     return results["alice"]["profile"]["rating"] < 1500 < results["bob"]["profile"]["rating"]
 
 
-def run(root, logs, scratch, port):
+def run(root, logs, scratch, port, friends=0):
+    roles = ("server", "alice", "bob", "cara", "dan")[:friends + 1] if friends else ROLES
     children = {}
     try:
-        children["server"] = launch("server", root, scratch, port)
+        children["server"] = launch("server", root, scratch, port, friends)
         server, log = children["server"]
         deadline = time.monotonic() + 150
         while "LEAGUE_READY" not in log.read_text(errors="replace"):
@@ -73,11 +102,11 @@ def run(root, logs, scratch, port):
                 print("League server failed to open", sanitized(log)[-1200:])
                 return 1
             time.sleep(0.2)
-        for role in ROLES[1:]:
-            children[role] = launch(role, root, scratch, port)
+        for role in roles[1:]:
+            children[role] = launch(role, root, scratch, port, friends)
         deadline = time.monotonic() + 350
         results = {}
-        while len(results) < len(ROLES):
+        while len(results) < len(roles):
             for role, (proc, log) in children.items():
                 if role in results:
                     continue
@@ -95,10 +124,19 @@ def run(root, logs, scratch, port):
                     return 1
                 results[role] = record
             time.sleep(0.25)
+        if friends:
+            seats = sorted(results[r]["seat"] for r in roles[1:])
+            agreed = all(r["rounds"] == results["server"]["rounds"] and r["holes"] == results["server"]["holes"]
+                         and r["out_seen"] for r in results.values())
+            if seats != list(range(friends)) or not agreed:
+                print("Party clients disagree")
+                return 1
+            print(f"Party passed. {friends} clients, all seats cast, ice, pull, knockout, reset and shared result.")
+            return 0
         if not check(results):
             print("League results disagree")
             return 1
-        print("League passed. Both casual results and the ranked forfeit agree with the saved ratings.")
+        print("League passed. Seven rounds, both ice cells, ranked ratings and a party pull without profile changes.")
         return 0
     finally:
         for role, (proc, log) in children.items():
@@ -112,6 +150,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--port", type=int, default=27695)
     parser.add_argument("--logs", type=Path)
+    parser.add_argument("--friends", type=int, choices=(3, 4), default=0, help="run a private group instead of league")
     args = parser.parse_args()
     if not 1024 <= args.port < 65536:
         parser.error("--port must be between 1024 and 65535")
@@ -123,7 +162,7 @@ def main():
         scratch = Path(folder).resolve()
         if scratch.parent != logs:
             raise RuntimeError("Temporary profiles outside log folder")
-        return run(root, logs, scratch, args.port)
+        return run(root, logs, scratch, args.port, args.friends)
 
 
 if __name__ == "__main__":

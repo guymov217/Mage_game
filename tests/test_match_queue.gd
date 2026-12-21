@@ -17,9 +17,9 @@ func test_protection_checks_games_not_wins_and_cannot_block_other_pairs() -> voi
 	t.check(line.take().is_empty(), "veteran not matched to newcomer")
 	line.add(4, false, _profile(200))
 	t.eq(line.position(4), 2, "position within actual pool")
-	t.eq(line.take(), [3, 4, false], "compatible veterans play")
+	t.eq(line.take(), [3, 4, false, false], "compatible veterans play")
 	line.add(5, false, _profile(0))
-	t.eq(line.take(), [2, 5, false], "oldest newcomer stays first")
+	t.eq(line.take(), [2, 5, false, false], "oldest newcomer stays first")
 	t.eq(line.position(2), 0, "removed after assignment")
 
 
@@ -31,10 +31,10 @@ func test_ranked_separate_by_device_nearest_rating_for_oldest() -> void:
 	t.check(line.take().is_empty(), "no mixing")
 	line.add(5, true, _profile(35, 1840.0))
 	line.add(6, true, _profile(23, 1490.0))
-	t.eq(line.take(), [2, 6, true], "closest to oldest rating")
+	t.eq(line.take(), [2, 6, true, false], "closest to oldest rating")
 	line.entries.erase(5)
 	line.add(7, true, _profile(15), true)
-	t.eq(line.take(), [3, 7, true], "controller pool kept separate")
+	t.eq(line.take(), [3, 7, true, false], "controller pool kept separate")
 	t.check(line.take().is_empty(), "cancelled player remains out")
 
 
@@ -92,7 +92,7 @@ func test_authority_ignores_claims_and_only_reveals_a_complete_pair() -> void:
 	t.check(server.store.open(path), "isolated ledger")
 	for peer in [2, 3, 4]:
 		server._joined(peer, {})
-		server._message("duel_in", {"op": "identity", "v": 1, "lesson": true, "handle": "",
+		server._message("duel_in", {"op": "identity", "v": Server.PROTOCOL, "lesson": true, "handle": "",
 			"wins": 120, "rating": 4000, "eligible": true}, peer)
 		var p: Dictionary = mail.inbox.back()[2].profile
 		t.check(p.wins == 0 and p.games == 0 and not p.eligible and p.rating == 1500.0, "server profile only")
@@ -104,7 +104,7 @@ func test_authority_ignores_claims_and_only_reveals_a_complete_pair() -> void:
 		server._message("duel_in", {"op": "join", "ranked": false}, peer)
 	var token: String = server.profiles[2].handle
 	server._joined(5, {})
-	server._message("duel_in", {"op": "identity", "v": 1, "handle": token}, 5)
+	server._message("duel_in", {"op": "identity", "v": Server.PROTOCOL, "handle": token}, 5)
 	t.check(not server.profiles.has(5) and mail.inbox.back()[2].reason == "Profile already connected", "no shared seat")
 	server._pair()
 	t.eq(server.seats, [2, 3], "first two")
@@ -128,3 +128,51 @@ func test_authority_ignores_claims_and_only_reveals_a_complete_pair() -> void:
 	for suffix in ["", ".bak", ".tmp"]:
 		if FileAccess.file_exists(path + suffix):
 			DirAccess.remove_absolute(ProjectSettings.globalize_path(path + suffix))
+
+
+func test_friends_room_reserves_departed_seats_and_can_start_again() -> void:
+	var server := Server.new()
+	var mail := Mailbox.new()
+	server.net = mail
+	server.players = 4
+	server._probe = true
+	add_child(server)
+	server.set_physics_process(false)
+	for peer in range(2, 7):
+		server._joined(peer, {})
+		server._message("duel_in", {"op": "identity", "v": Server.PROTOCOL, "handle": ""}, peer)
+	t.eq(server.line.entries.keys(), [2, 3, 4, 5], "the fifth client cannot enter")
+	t.eq(mail.inbox.back()[2].reason, "Server busy", "clear capacity response")
+	server._pair()
+	server._start()
+	var m := server.m
+	for peer in server.seats:
+		server._message("duel_in", {"op": "ready", "session": 1, "arena": "lake", "round": 1, "layout": server._layout}, peer)
+	t.eq(server.state, "play", "all builds match")
+	m._fight()
+	server._left(3)
+	t.check(m.is_out(1) and server.state == "play" and not m.decided, "three remain")
+	m.court.rules._out(m.wizard(0), "ko")
+	m.court.rules._out(m.wizard(2), "ko")
+	await Kit.steps(self, 3)
+	t.eq(m.score, [0, 0, 0, 1], "only survivor scores")
+	await m._next_round()
+	t.check(m.is_out(1) and server._ready_seats.has(1), "departed seat cannot stall the next bow")
+	for peer in [2, 4, 5]:
+		server._message("duel_in", {"op": "ready", "session": 1, "arena": "lake", "round": 2, "layout": server._layout}, peer)
+	t.eq(server.state, "play", "remaining seats resume")
+	server._left(5)
+	server._left(4)
+	t.check(server.state == "closing" and mail.inbox.back()[2].winner == -2, "cancel if fewer than two friends remain")
+	await Kit.steps(self, 3)
+	server._physics_process(0.0)
+	server._message("duel_in", {"op": "join", "party": true, "ranked": false}, 2)
+	for peer in [7, 8, 9]:
+		server._joined(peer, {})
+		server._message("duel_in", {"op": "identity", "v": Server.PROTOCOL, "handle": ""}, peer)
+	server._pair()
+	t.check(server._session == 2 and server.seats == [2, 7, 8, 9] and server._gone.is_empty(), "new friends can replace leavers between games")
+	t.check(server.store.server_id.is_empty(), "no ledger")
+	server.net = null
+	server.queue_free()
+	await Kit.steps(self, 3)

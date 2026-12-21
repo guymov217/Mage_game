@@ -4,6 +4,8 @@ extends RefCounted
 ## title's edits to main.gd merge cleanly (main.gd has ONE line for it):
 ##   -- --duel-bot [tier] [seed]   an offline best of three in the courtyard against the bot (tier 1..bot.levels, default
 ##                                 bot.default_tier: Student, the tier a new player meets first; seed default 1)
+##   --duel-map courtyard|library|lake chooses the initial map for a bot or a private host.
+##   --duel-party short social rounds without bans (bot or host). --duel-friends 3|4 on a dedicated server.
 ##   --duel-draft adds a blind ban per player when hosting or training against the bot.
 ##   --headless -- --duel-server [port] [--duel-lan]   non-playing authority, default 27643
 ##   -- --duel-queue [address] [port]   casual or ranked, two separate clients
@@ -18,6 +20,11 @@ static func maybe_start(main: Node, args: PackedStringArray) -> bool:
 	if args.has("--duel-server") or args.has("--duel-queue"):
 		_league(main, args)
 		return true
+	var arena := DuelMatch.Arenas.from_args(args)
+	if arena.is_empty():
+		printerr("Unknown duel map. Choose courtyard, library or lake.")
+		main.get_tree().quit(1)
+		return true
 	if args.has("--duel-host") or args.has("--duel-join") or args.has("--duel-steam-host") or args.has("--duel-steam-join"):
 		return load("res://scripts/duel/duel_pair.gd").launch(main, args)
 	var i := args.find("--duel-bot")
@@ -29,9 +36,10 @@ static func maybe_start(main: Node, args: PackedStringArray) -> bool:
 		tier = clampi(int(args[i + 1]), 1, Tuning.i("bot.levels"))
 	if args.size() > i + 2 and String(args[i + 2]).is_valid_int():
 		seed_ = int(args[i + 2])
-	var opts := {"mode": "bot", "bot_tier": tier, "seed": seed_, "foe": "bot",
+	var opts := {"arena": arena, "mode": "bot", "bot_tier": tier, "seed": seed_, "foe": "bot",
 		"headless": DisplayServer.get_name() == "headless"}
-	if args.has("--duel-draft"):
+	opts.party = args.has("--duel-party")
+	if args.has("--duel-draft") and not opts.party:
 		_bot_selection(main, opts)
 	else:
 		_bot_start(main, opts)
@@ -46,7 +54,9 @@ static func _league(main: Node, args: PackedStringArray) -> void:
 		var server := Server.new()
 		main.add_child(server)
 		var port := int(Pair._arg(args, i + 1, str(Server.PORT)))
-		if not server.open_server({"port": port, "loopback": not args.has("--duel-lan")}):
+		var n := args.find("--duel-friends")
+		var capacity := Pair._arg(args, n + 1, "").to_int() if n >= 0 else 2
+		if not server.open_server({"port": port, "players": capacity, "loopback": not args.has("--duel-lan")}):
 			printerr("Ordan server failed. Check --headless, port and ledger.")
 			main.get_tree().quit(1)
 		return
@@ -65,8 +75,10 @@ static func _bot_selection(main: Node, opts: Dictionary) -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = opts.seed
 	rules.pick(1, schools[rng.randi_range(0, schools.size() - 1)])
-	var view: Variant = load("res://scripts/duel/draft_view.gd").open(main, 0)
+	var view: Variant = load("res://scripts/duel/draft_view.gd").open(main, 0, opts.arena)
+	view.offer_arenas(DuelMatch.Arenas.CASUAL)
 	var pick: String = await view.chosen
+	opts.arena = view.arena
 	rules.pick(0, pick)
 	opts.bans = rules.reveal()
 	view.show_result(opts.bans)

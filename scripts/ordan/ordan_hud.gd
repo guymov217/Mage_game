@@ -41,6 +41,7 @@ var t := 0.0
 var v2 := false
 var duel: DuelMatch
 var slot := 0
+var roster: Variant                     # three or four players share one score list
 var caster: Caster
 var alpha := {"quill": 0.0, "ward": 0.0, "dash": 0.0}   # each fading element's opacity now
 var last_change := {"quill": -1e9, "ward": -1e9, "dash": -1e9}
@@ -113,6 +114,8 @@ func bind_duel(m: DuelMatch, slot_ := 0) -> void:
 	word = _label("Word", Tuning.f("hud.word_px"))
 	foe_label = _label("FoeName", Tuning.f("hud.caption_px"))
 	prompt = _label("BowPrompt", Tuning.f("hud.caption_px"))
+	if m.score.size() > 2:
+		roster = load("res://scripts/duel/party_roster.gd").attach(self)
 	for l: Label in [caption, word, foe_label, prompt]:
 		l.visible = false
 	_on_phase(m.phase, m.round_i)
@@ -189,6 +192,8 @@ func _dodge() -> DuelDodge:
 func _tick_v2(dt: float) -> void:
 	if duel == null or not is_instance_valid(duel):
 		return
+	if roster != null:
+		roster.refresh()
 	# the quill: not full, drawing (the cost preview), low
 	var mana := float(shown["mana"])
 	var prev_mana := float(_prev.get("mana", mana))
@@ -210,7 +215,7 @@ func _tick_v2(dt: float) -> void:
 	caption.visible = t < caption_until
 	word.visible = t < word_until
 	foe_label.visible = t < foe_until and duel.phase == "bow"
-	prompt.visible = duel.phase == "bow" and not bool(duel.bowed[slot])
+	prompt.visible = duel.phase == "bow" and not bool(duel.bowed[slot]) and (roster == null or not duel.is_out(slot))
 	_place_labels()
 
 
@@ -230,6 +235,8 @@ func _fade(e: String, active: bool, dt: float) -> void:
 
 ## The round's end fades the self cluster out (hud.fade_s); 1 while the round is fought.
 func _end_k() -> float:
+	if roster != null and duel.is_out(slot):
+		return 0.0
 	if duel == null or (duel.phase != "over" and duel.phase != "match_over"):
 		return 1.0
 	return clampf(1.0 - (t - _end_t) / maxf(1e-3, Tuning.f("hud.fade_s")), 0.0, 1.0)
@@ -240,9 +247,13 @@ func _on_phase(p: String, round_i: int) -> void:
 		"bow":
 			_start_t = t
 			_end_t = -1e9
-			_show_caption(Loc.t("Round %d") % round_i, "round", Tuning.f("hud.foe_name_s"))
-			foe_label.text = Loc.t(duel.foe_name())
-			foe_until = t + Tuning.f("hud.foe_name_s")
+			var title := Loc.t("Round %d") % round_i
+			if roster != null:
+				title += "    /    " + Loc.t("Last wizard standing")
+			else:
+				foe_label.text = Loc.t(duel.foe_name())
+				foe_until = t + Tuning.f("hud.foe_name_s")
+			_show_caption(title, "round", Tuning.f("hud.foe_name_s"))
 			prompt.text = Loc.t("Bow (click)")
 		"final_test":
 			if duel.first_matches:
@@ -257,6 +268,13 @@ func _on_round_ended(info: Dictionary) -> void:
 	_end_t = t
 	_pending_caption = {}
 	caption_until = t
+	if roster != null:
+		var winner := int(info.get("winner_slot", -1))
+		var verdict := Loc.t("Round drawn")
+		if winner >= 0:
+			verdict = (Loc.t("Round %d") % duel.round_i) + "    /    " + _group_winner(winner)
+		_show_caption(verdict, "verdict", Tuning.f("hud.verdict_s"))
+		return
 	var v := verdict_of(info, slot)
 	if v != "":
 		_show_caption(Loc.t(v), "verdict", Tuning.f("hud.verdict_s"))
@@ -290,12 +308,23 @@ static func word_of(winner: int, slot_: int) -> String:
 	return "Victory" if winner == slot_ else "Defeat"
 
 
+func _group_winner(winner: int) -> String:
+	var title := Loc.t("Winner") + "    " + "ABCD".substr(winner, 1)
+	if winner == slot:
+		title += "    ·    " + Loc.t("You")
+	return title
+
+
 func _on_match_ended(winner: int, score: Array) -> void:
 	word.text = Loc.t(word_of(winner, slot))
+	word_until = t + Tuning.f("duel.match_end_s")
+	if score.size() > 2:
+		if winner >= 0:
+			_show_caption(_group_winner(winner), "verdict", Tuning.f("duel.match_end_s"))
+		return
 	# The caption can award the last round to one wizard while the match is tied.
 	if winner < 0 and score[slot] > 0:
 		word.text += "   %d – %d" % [score[slot], score[1 - slot]]
-	word_until = t + Tuning.f("duel.match_end_s")
 	# A drawn last round can still give one player the match on score.
 	# Say which result is the draw, using the existing localized line.
 	if winner >= 0 and duel != null and duel.last.get("cause", "") == "draw":
@@ -372,10 +401,21 @@ func apply_notice(data: Variant) -> void:
 
 
 ## A blow on the player: the crescent toward the foe, only when he was off the view.
-func _on_hit(_f: Fighter, _res: Dictionary) -> void:
-	var me := duel.wizard(slot) if duel != null else null
-	var foe := duel.wizard(1 - slot) if duel != null else null
-	var cam: Variant = duel.cams[slot] if duel != null else null
+func _on_hit(_f: Fighter, res: Dictionary) -> void:
+	if not is_instance_valid(duel):
+		return
+	var source: int
+	if duel.score.size() > 2:
+		# Replica hurt notifications carry no attacker. Never suggest the
+		# player opposite the local seat dealt an unattributed blow.
+		if not res.get("source_slot") is int or res.source_slot == slot or duel.is_out(slot):
+			return
+		source = res.source_slot
+	else:
+		source = 1 - slot
+	var me := duel.wizard(slot)
+	var foe := duel.wizard(source)
+	var cam: Variant = duel.cams[slot]
 	if me == null or foe == null or me.f == null or foe.f == null or not (cam is MagisterCam):
 		return
 	var d := foe.f.torso.global_position - me.f.torso.global_position
@@ -440,6 +480,8 @@ func visible_elements() -> Array:
 	if not v2:
 		return out + ["mana", "focus"]
 	out.append("dial")
+	if roster != null and roster.visible:
+		out.append("roster")
 	var ek := _end_k()
 	for e: String in ["quill", "ward", "dash"]:
 		if float(alpha[e]) * ek > 0.01:
@@ -468,6 +510,8 @@ func rects() -> Dictionary:
 		"dash": Rect2(Vector2(q.end.x - 3.0 * dp, q.position.y - Tuning.f("hud.cluster_gap_px") * k - dp), Vector2(3.0 * dp, dp)),
 		"dial": Rect2(dc - Vector2(dw * 0.5, dr), Vector2(dw, 2.0 * dr))}
 	var cr := Tuning.f("hud.crescent_px") * k
+	if roster != null:
+		out["roster"] = roster.get_rect()
 	out["crescent"] = Rect2(_crescent_at() - Vector2(cr, cr) * 0.5, Vector2(cr, cr))
 	for pair: Array in [["caption", caption], ["word", word], ["foe", foe_label], ["prompt", prompt]]:
 		if pair[1] != null:
@@ -743,7 +787,20 @@ func _draw_dial(k: float) -> void:
 			var ha := top + TAU * float(i) / 12.0
 			var hd := Vector2(cos(ha), sin(ha))
 			bars.draw_line(c + hd * (r - 2.0 * k), c + hd * (r + 2.0 * k), ink(0.6 * a), 1.0 * k, true)
-	# the pips: you on the left, the foe on the right
+	if duel.score.size() == 2:
+		_draw_pips(c, r, k, sc, a)
+	var num := dial_numeral()
+	if num >= 0:
+		var f := OrdanFonts.name_font("en")
+		var fs := int(round(Tuning.f("hud.numeral_px") * k))
+		var s := str(num)
+		var sz := f.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, fs)
+		var at := c + Vector2(-sz.x * 0.5, sz.y * 0.32)
+		bars.draw_string_outline(f, at, s, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, 4, rim(0.7))
+		bars.draw_string(f, at, s, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, ink())
+
+
+func _draw_pips(c: Vector2, r: float, k: float, sc: float, a: float) -> void:
 	var n := duel.rounds_to_win()
 	var pr := Tuning.f("hud.pip_px") * k * sc
 	for side in 2:
@@ -756,12 +813,3 @@ func _draw_dial(k: float) -> void:
 				bars.draw_circle(p, pr, ink(a))
 			else:
 				bars.draw_arc(p, pr, 0.0, TAU, 12, ink(a), 1.2 * k, true)
-	var num := dial_numeral()
-	if num >= 0:
-		var f := OrdanFonts.name_font("en")
-		var fs := int(round(Tuning.f("hud.numeral_px") * k))
-		var s := str(num)
-		var sz := f.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, fs)
-		var at := c + Vector2(-sz.x * 0.5, sz.y * 0.32)
-		bars.draw_string_outline(f, at, s, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, 4, rim(0.7))
-		bars.draw_string(f, at, s, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, ink())

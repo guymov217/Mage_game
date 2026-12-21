@@ -29,6 +29,7 @@ signal phase_changed(phase: String, round_i: int)
 signal round_ended(info: Dictionary)          ## {round, winner_slot (-1 draw), loser_slot, cause, time_s, voxels_lost: [a, b], score: [a, b]}
 signal match_ended(winner_slot: int, score: Array)   ## winner_slot -1: a drawn match (equal score after duel.max_rounds)
 
+const Arenas = preload("res://scripts/duel/duel_arenas.gd")
 const SealFx := preload("res://scripts/ordan/vfx/seal_fx.gd")
 
 static var current: DuelMatch
@@ -69,7 +70,21 @@ static func start(parent: Node, o: Dictionary) -> DuelMatch:
 	var m := DuelMatch.new()
 	m.name = "DuelMatch"
 	m.opts = o.duplicate()
+	m.opts.party = bool(o.get("party", false)) and not bool(o.get("ranked", false))
+	if m.opts.party:
+		m.opts.erase("bans")
+		m.opts.merge({"round_s": Tuning.f("party.round_s"), "final_test_at_s": Tuning.f("party.final_test_at_s")})
+	if not Arenas.valid(m.opts.get("arena"), bool(o.get("ranked", false))):
+		m.opts.arena = "courtyard"
 	m.networked = String(o.get("mode", "bot")) == "net"
+	# Only a private lake party may negotiate more than two seats.
+	m.opts.players = 2
+	if m.opts.party and m.opts.arena == "lake" and m.networked \
+			and (o.get("dedicated", false) or o.get("replica", false)) \
+			and o.get("players") is int and o.players in [3, 4]:
+		m.opts.players = o.players
+		m.score.resize(m.opts.players)
+		m.score.fill(0)
 	m.first_matches = bool(o.get("first_matches", _played() < Tuning.i("duel.final_test_caption_matches")))
 	parent.add_child(m)
 	m._next_round()
@@ -140,21 +155,22 @@ func round_msg() -> Dictionary:
 ## The match's outcome after `played` rounds at `score_`: -2 it goes on, -1 a drawn match, else the winning slot. A score
 ## reaching `to_win` wins; after `max_` rounds the higher score wins and an equal one is a drawn match.
 static func match_result(score_: Array, played: int, to_win: int, max_: int) -> int:
-	for s in 2:
-		if int(score_[s]) >= to_win:
-			return s
-	if played < max_:
+	var lead := int(score_.max())
+	if lead < to_win and played < max_:
 		return -2
-	if int(score_[0]) == int(score_[1]):
-		return -1
-	return 0 if int(score_[0]) > int(score_[1]) else 1
+	return score_.find(lead) if score_.count(lead) == 1 else -1
 
 
 ## The duellist in `slot` (null between rounds).
 func wizard(slot: int) -> Wizard:
-	if court == null or not is_instance_valid(court) or court.wizards.size() <= slot:
+	if not is_instance_valid(court) or slot < 0 or court.wizards.size() <= slot:
 		return null
 	return court.wizards[slot]
+
+
+func is_out(slot: int) -> bool:
+	var w := wizard(slot)
+	return not is_instance_valid(w) or court.rules.out.has(w.get_instance_id())
 
 
 ## The rank's name of a bot tier (Loc: the academy's ranks, Guy 20 Dec), English.
@@ -181,9 +197,9 @@ func _next_round() -> void:
 		court = null
 		replay = null
 		bot = null
-		inputs = [null, null]
-		casters = [null, null]
-		cams = [null, null]
+		inputs = []
+		casters = []
+		cams = []
 		old.queue_free()
 		await get_tree().process_frame
 		await get_tree().physics_frame
@@ -194,18 +210,24 @@ func _next_round() -> void:
 	round_i += 1
 	var rs := round_seed(int(opts.get("seed", 0)), round_i)
 	seed(rs)
-	var c := Courtyard.new()
+	var c := Arenas.make(opts.arena)
 	c.build_seed = rs if rs != 0 else 1
 	add_child(c)
 	c.build(headless())
-	if opts.get("probe", false) and opts.get("clear_lane", false):
+	if opts.arena == "courtyard" and opts.get("probe", false) and opts.get("clear_lane", false):
 		c.spawns[0].position = Vector3(6.0, 0.0, 4.5)
 		c.spawns[1].position = Vector3(6.0, 0.0, -7.5)
+	if opts.players > 2:
+		c.party_spawns(opts.players)
 	c.spawn_duelists(opts.get("room_looks", []))
 	c.rules.floor_y = (c.spawns[0] as Marker3D).position.y
 	c.play()
 	court = c
 	_duellists(rs)
+	if opts.party:
+		load("res://scripts/duel/party_rules.gd").attach(self)
+		if not headless():
+			load("res://scripts/duel/party_view.gd").attach(self)
 	last_contacts.clear()
 	if opts.get("dedicated", false):
 		c.hits.landed.connect(_landed)
@@ -217,35 +239,41 @@ func _next_round() -> void:
 	_feel_setup()
 	SpellLabel.policy = "duel"
 	c.rules.round_over.connect(_on_round_over)
-	if not opts.get("dedicated", false):
+	if opts.players > 2:
+		c.rules.wizard_out.connect(_eliminated)
+	if opts.players == 2 and not opts.get("dedicated", false):
 		replay = DuelReplay.attach(c, self)
 	if c.hud != null:
 		c.hud.bind_duel(self, int(opts.get("local_slot", 0)))
 	clock = 0.0
 	phase_t = 0.0
 	step_n = 0
-	bowed = [false, false]
-	for s in 2:
+	bowed.resize(opts.players)
+	bowed.fill(false)
+	for s in opts.players:
 		var ci: CasterInput = inputs[s]
 		if ci != null:
 			ci.holds["bow"] = true
 			ci.walk_mods["bow"] = 0.0
 	if not headless():
-		_music = OrdanScore.attach(c, "courtyard", c.wizards, c.columns + c.low_walls)
+		_music = OrdanScore.attach(c, Arenas.score(opts.arena), c.wizards, c.columns + c.low_walls)
 	_set_phase("bow")
 	for k in Tuning.i("duel.bells"):
 		_world("duel_bell", k * Tuning.f("duel.bell_gap_s"))
 	_building = false
 
 
-## Both duellists' inputs, casters, Wards and dashes; the foe (bot, beginner or a scripted dummy).
+## Each seat has its own input, caster, Ward and dash. Only a pair can include a bot.
 func _duellists(rs: int) -> void:
+	inputs.resize(opts.players)
+	casters.resize(opts.players)
+	cams.resize(opts.players)
 	inputs[0] = court.caster
 	casters[0] = court.casting
 	cams[0] = court.magister
 	var w1: Wizard = court.wizards[1]
 	var foe := String(opts.get("foe", "bot"))
-	if foe == "bot" or foe == "beginner":
+	if opts.players == 2 and foe in ["bot", "beginner"]:
 		var tier := int(opts.get("bot_tier", Tuning.i("bot.default_tier")))
 		var profile: Dictionary = Tuning.value("bot.beginner") if foe == "beginner" else {}
 		bot = DuelBot.attach(court, w1, tier, rs, profile)
@@ -253,15 +281,17 @@ func _duellists(rs: int) -> void:
 		casters[1] = bot.caster
 		cams[1] = bot.cam
 	else:
-		var cam := MagisterCam.attach(w1, false)
-		var ci := CasterInput.attach(w1, cam, false)
-		inputs[1] = ci
-		casters[1] = Caster.attach(ci)
-		cams[1] = cam
+		for s in range(1, opts.players):
+			var w: Wizard = court.wizards[s]
+			var cam := MagisterCam.attach(w, false)
+			var ci := CasterInput.attach(w, cam, false)
+			inputs[s] = ci
+			casters[s] = Caster.attach(ci)
+			cams[s] = cam
 	var spells := court.get_node_or_null("DuelSpells") as DuelSpells
 	if spells == null:
 		spells = DuelSpells.attach(court)
-	for s in 2:
+	for s in opts.players:
 		var w: Wizard = court.wizards[s]
 		var ci: CasterInput = inputs[s]
 		var cs: Caster = casters[s]
@@ -292,7 +322,7 @@ func _physics_process(dt: float) -> void:
 	step_n += 1
 	match phase:
 		"bow":
-			if (bowed[0] and bowed[1]) or phase_t >= Tuning.f("duel.bow_timeout_s") - 1e-6:
+			if not bowed.has(false) or phase_t >= Tuning.f("duel.bow_timeout_s") - 1e-6:
 				_fight()
 		"fight", "final_test":
 			clock += dt
@@ -327,7 +357,7 @@ func _bow(slot: int) -> void:
 
 
 func _fight() -> void:
-	for s in 2:
+	for s in opts.players:
 		var ci: CasterInput = inputs[s]
 		if ci != null and is_instance_valid(ci):
 			ci.holds.erase("bow")
@@ -339,7 +369,7 @@ func _fight() -> void:
 
 
 func _final_test() -> void:
-	for s in 2:
+	for s in opts.players:
 		var cs: Caster = casters[s]
 		if cs != null and is_instance_valid(cs):
 			cs.pool.final_test = true
@@ -353,17 +383,38 @@ func _final_test() -> void:
 	_world("palm_runes_seal")
 
 
+func _eliminated(w: Wizard, why: String) -> void:
+	# Losing a seat does not end the remaining players' fight. Also
+	# release the bow barrier if a player leaves during the countdown.
+	bowed[w.slot] = true
+	_stop_slot(w.slot)
+	var ci: CasterInput = inputs[w.slot]
+	ci.walk_mods["out"] = 0.0
+	ci.unpress(Stroke.Hand.LEFT)
+	ci.unpress(Stroke.Hand.RIGHT)
+	# A channel already streaming has no charge left to cancel.
+	(casters[w.slot] as Caster).beam_state().clear()
+	var wd := DuelWard.of(w)
+	if wd != null:
+		wd.seal(true)
+	_log("out", {"slot": w.slot, "cause": why})
+
+
+func _stop_slot(s: int) -> void:
+	var ci: CasterInput = inputs[s]
+	if is_instance_valid(ci):
+		ci.holds.erase("bow")
+		ci.holds["round_over"] = true
+		if ci.drawing:
+			ci.cancel("round")
+	var cs: Caster = casters[s]
+	if is_instance_valid(cs) and cs.charge != null:
+		cs.drop_charge("dropped")
+
+
 func _stop_casting() -> void:
-	for s in 2:
-		var ci: CasterInput = inputs[s]
-		if ci != null and is_instance_valid(ci):
-			ci.holds.erase("bow")
-			ci.holds["round_over"] = true
-			if ci.drawing:
-				ci.cancel("round")
-		var cs: Caster = casters[s]
-		if cs != null and is_instance_valid(cs) and cs.charge != null:
-			cs.drop_charge("dropped")
+	for s in opts.players:
+		_stop_slot(s)
 
 
 func fade_music(seconds: float) -> void:
@@ -394,7 +445,7 @@ func forfeit(slot: int) -> void:
 func _landed(ev: HitEvent, fighter: Fighter, part: VoxelPart, _res: Dictionary) -> void:
 	if phase not in ["fight", "final_test"] or not is_instance_valid(part):
 		return
-	for slot in 2:
+	for slot in opts.players:
 		if wizard(slot).f == fighter:
 			last_contacts[slot] = {"school": ev.school, "part": part.part_name, "kind": ev.kind}
 			return
@@ -407,7 +458,7 @@ func _on_round_over(winner_slot: int, loser_slot: int, cause: String) -> void:
 	if winner_slot >= 0:
 		score[winner_slot] = int(score[winner_slot]) + 1
 	var info := {"round": round_i, "winner_slot": winner_slot, "loser_slot": loser_slot, "cause": cause,
-		"time_s": snappedf(clock, 0.001), "voxels_lost": [court.rules.voxels_lost(wizard(0)), court.rules.voxels_lost(wizard(1))],
+		"time_s": snappedf(clock, 0.001), "voxels_lost": court.rules.losses(),
 		"score": score.duplicate()}
 	if cause not in ["time", "draw"] and last_contacts.has(loser_slot):
 		info["contact"] = last_contacts[loser_slot]
@@ -474,7 +525,10 @@ func _world(what: String, delay_s := 0.0) -> void:
 	events.append({"round": round_i, "step": step_n, "what": what, "delay_s": delay_s})
 	var d := _director()
 	if d != null and d.cues != null:
-		var at: Vector3 = (court.spawns[0] as Marker3D).position.lerp((court.spawns[1] as Marker3D).position, 0.5)
+		var at := Vector3.ZERO
+		for marker: Marker3D in court.spawns:
+			at += marker.position
+		at /= float(court.spawns.size())
 		d.cues.schedule(what, d.frame + int(round(delay_s * d.feel.fps)), at, round_seed(int(opts.get("seed", 0)), round_i) + events.size())
 	match what:
 		"academy_ward_flare":

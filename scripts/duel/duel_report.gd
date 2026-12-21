@@ -30,7 +30,7 @@ func attach(m: DuelMatch, role: String, session: int, extra_ms := 0) -> void:
 	summary = {"version": 1, "game": "Ordan", "session": str(session), "role": role,
 		"added_rtt_ms": extra_ms, "reconnects": 0, "finished": false, "rounds": [], "winner": -2,
 		"score": [0, 0], "snapshots": 0, "trace_seen": [false, false], "ward_hits": [0, 0],
-		"evidence": {"schema": 1, "arena": "courtyard", "source": _source(m, role)}}
+		"evidence": {"schema": 1, "arena": m.opts.get("arena", "courtyard"), "source": _source(m, role)}}
 	if role == "bot":
 		summary.bot_tier = m.opts.get("bot_tier", 2)
 	if role == "host":
@@ -49,7 +49,7 @@ static func _source(m: DuelMatch, role: String) -> String:
 	if role == "bot" or m.bot != null:
 		return "bot"
 	var flags := OS.get_cmdline_user_args()
-	if m.opts.get("bans", []) != [] or not m.networked or m.headless() or DisplayServer.get_name() == "headless" \
+	if m.opts.get("party", false) or m.opts.get("arena", "courtyard") != "courtyard" or m.opts.get("bans", []) != [] or not m.networked or m.headless() or DisplayServer.get_name() == "headless" \
 			or m.opts.get("probe", false) or m.opts.get("clear_lane", false) \
 			or "--probe" in flags or "--test" in flags or "--write-movie" in OS.get_cmdline_args() \
 			or int(m.opts.get("local_slot", -1)) != (0 if role == "host" else 1) \

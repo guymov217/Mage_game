@@ -25,6 +25,7 @@ func open_client(options: Dictionary) -> void:
 		_theme = ThemePlayer.make(self, options.get("embedded", false))
 		view = View.open(self)
 		view.join_requested.connect(join)
+		view.party_requested.connect(join.bind(false, true))
 		view.cancel_requested.connect(_cancel)
 		view.leave_requested.connect(_leave)
 	var opts := options.duplicate()
@@ -43,7 +44,8 @@ func _status_text(line: String) -> void:
 		view.hide()
 	else:
 		view.show()
-		view.show_status("Connecting to the duel server" if state == "connecting" else "Preparing the courtyard")
+		var message := "Preparing the courtyard" if arena == "courtyard" else "Preparing the arena"
+		view.show_status("Connecting to the duel server" if state == "connecting" else message)
 
 
 func _send_guest(data: Dictionary) -> void:
@@ -61,10 +63,14 @@ func _send_guest(data: Dictionary) -> void:
 	super._send_guest(data)
 
 
-func join(want_ranked: bool) -> void:
+func join(want_ranked: bool, want_party := false) -> void:
+	if (want_ranked and want_party) or (players > 2 and not want_party):
+		return
 	if state in ["lobby", "result"] and (not want_ranked or profile.get("eligible", false)):
 		state = "joining"
-		_send_guest({"op": "join", "ranked": want_ranked})
+		party = want_party
+		ranked = want_ranked
+		_send_guest({"op": "join", "ranked": ranked, "party": party})
 
 
 func _cancel() -> void:
@@ -79,6 +85,9 @@ func pick(school: String) -> void:
 
 
 func forfeit() -> void:
+	if players > 2:
+		_leave()
+		return
 	if state in ["draft", "reveal", "build", "play"]:
 		state = "leaving"
 		waiting = true
@@ -141,9 +150,17 @@ func _message(kind: String, data: Variant, sender: int) -> void:
 		return
 	match data.op:
 		"hall":
-			if state == "connecting" and data.get("v") == 1 and Store.valid_id(data.get("server_id")):
+			if data.get("v") != Arenas.VERSION:
+				_fail("Server unavailable")
+				return
+			if state == "connecting" and data.get("players") in [3, 4]:
+				players = data.players
+				party = true
+				state = "joining"
+				_send_guest({"op": "identity", "v": Arenas.VERSION, "handle": "", "look": _look()})
+			elif state == "connecting" and Store.valid_id(data.get("server_id")):
 				_save_key = "league_server_" + data.server_id
-				_send_guest({"op": "identity", "v": 1, "handle": str(Save.get_value(_save_key, "")),
+				_send_guest({"op": "identity", "v": Arenas.VERSION, "handle": str(Save.get_value(_save_key, "")),
 					"lesson": Save.get_value("first_lesson_done", false) == true, "look": _look()})
 		"error":
 			_fail(str(data.get("reason", "")))
@@ -157,25 +174,43 @@ func _message(kind: String, data: Variant, sender: int) -> void:
 			profile = data.profile
 			if is_instance_valid(view):
 				view.show_lobby(profile)
+		"friends":
+			if players <= 2 or state not in ["joining", "queued"] or not data.get("joined") is int or data.joined < 1 or data.joined > players:
+				return
+			_deadline = 0
+			state = "queued"
+			if is_instance_valid(view):
+				view.show_friends(data.joined, players)
 		"queued":
+			if players != 2 or data.get("party") != party or data.get("ranked") != ranked:
+				return
 			if state not in ["joining", "queued"] or not data.get("ranked") is bool or not data.get("position") is int:
 				return
 			state = "queued"
 			ranked = data.ranked
 			if is_instance_valid(view):
-				view.show_queue(ranked, data.position, int(profile.games))
+				view.show_queue(ranked, data.position, int(profile.games), party)
 		"draft":
-			if state != "queued" or data.get("ranked") != ranked or not data.get("session") is int \
-					or data.session <= _session or data.get("seat") not in [0, 1]:
+			if state != "queued" or data.get("party") != party or data.get("ranked") != ranked or not data.get("session") is int \
+					or data.session <= _session or not data.get("seat") is int or data.seat < 0 or data.seat >= players:
 				return
+			if not Arenas.valid(data.get("arena"), ranked) or (players > 2 and data.arena != "lake"):
+				_fail("Server unavailable")
+				return
+			arena = data.arena
 			_session = data.session
 			state = "draft"
 			local_seat = data.seat
 			_choice = ""
 			bans = []
-			if is_instance_valid(view):
+			if party:
+				state = "reveal"
+				_status_text("Preparing the arena")
+				if is_instance_valid(_theme):
+					_theme.fade_out(1.0)
+			elif is_instance_valid(view):
 				view.hide()
-				_picker = load("res://scripts/duel/draft_view.gd").open(self, local_seat)
+				_picker = load("res://scripts/duel/draft_view.gd").open(self, local_seat, arena, false, ranked)
 				_picker.chosen.connect(pick)
 		_:
 			if data.get("session") != _session or state not in ["draft", "reveal", "build", "play", "leaving"]:
@@ -193,7 +228,7 @@ func _match_packet(data: Dictionary) -> void:
 					_picker.show_result(bans)
 					_theme.fade_out(2.5)
 		"build":
-			if state in ["reveal", "play"] and not _opening and data.get("bans") == bans and Rules.valid(bans):
+			if state in ["reveal", "play"] and not _opening and data.get("bans") == bans and (bans.is_empty() if party else Rules.valid(bans)):
 				if is_instance_valid(_picker):
 					_picker.queue_free()
 					_picker = null
@@ -202,8 +237,22 @@ func _match_packet(data: Dictionary) -> void:
 		"ping":
 			if data.get("token") is int:
 				net.send_host("duel_in", {"op": "pong", "session": _session, "token": data.token}, false)
+		"standings":
+			if players <= 2 or not data.get("winner") is int or data.winner < -2 or data.winner >= players \
+					or not data.get("score") is Array or data.score.size() != players:
+				return
+			for points: Variant in data.score:
+				if not points is int or points < 0 or points > 3:
+					return
+			last_result = data
+			_clear_court()
+			state = "result"
+			if is_instance_valid(view):
+				if not is_instance_valid(_theme):
+					_theme = ThemePlayer.make(self, true)
+				view.show_standings(data.score, local_seat, data.winner, "Match cancelled" if data.winner == -2 else "")
 		"result":
-			if not data.get("profile") is Dictionary or not data.get("score") is Array or data.score.size() != 2 \
+			if players != 2 or data.get("party") != party or not data.get("profile") is Dictionary or not data.get("score") is Array or data.score.size() != 2 \
 					or data.get("won") not in [-2, -1, 0, 1] or data.get("ranked") != ranked:
 				return
 			last_result = data
@@ -215,8 +264,8 @@ func _match_packet(data: Dictionary) -> void:
 					_theme.stop()
 					_theme.queue_free()
 				_theme = ThemePlayer.make(self, true)
-				view.show_result(profile, data.won, data.score, data.delta, ranked, data.reason)
-		"state", "part", "world", "journal", "hud":
+				view.show_result(profile, data.won, data.score, data.delta, ranked, data.reason, party)
+		"state", "part", "world", "journal", "hud", "ice":
 			if state in ["play", "build"]:
 				super._message("duel_out", data, 1)
 
@@ -226,8 +275,8 @@ func _start() -> void:
 		_theme.stop()
 		_theme.queue_free()
 		_theme = null
-	var opts := {"mode": "net", "foe": "dummy", "seed": _options.seed, "ranked": ranked, "replica": true,
-		"room_looks": _room_looks, "peer_name": _names[1 - local_seat], "local_slot": local_seat, "bans": bans}
+	var opts := {"party": party, "players": players, "arena": arena, "mode": "net", "foe": "dummy", "seed": _options.seed, "ranked": ranked, "replica": true,
+		"room_looks": _room_looks, "peer_name": _names[(local_seat + 1) % players], "local_slot": local_seat, "bans": bans}
 	if _options.get("probe", false):
 		opts.merge({"probe": true, "clear_lane": true, "round_s": 18.0, "final_test_at_s": 14.0, "between_s": 0.5})
 	m = DuelMatch.start(self, opts)

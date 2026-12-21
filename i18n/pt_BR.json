@@ -240,5 +240,22 @@
  "Choose a school to ban": "Escolha uma escola para banir",
  "New players only · Fewer than 10 casual duels": "Apenas iniciantes · Menos de 10 duelos casuais",
  "Experienced players only · 10 or more casual duels": "Apenas veteranos · 10 duelos casuais ou mais",
- "In different groups? Play together in a private room.": "Estão em grupos diferentes? Joguem juntos em uma sala privada."
+ "In different groups? Play together in a private room.": "Estão em grupos diferentes? Joguem juntos em uma sala privada.",
+ "Great Library": "Grande Biblioteca",
+ "Frozen Lake": "Lago Congelado",
+ "Arena rotation": "Rotação de arenas",
+ "Preparing the arena": "Preparando a arena",
+ "Party duel": "Duelo festivo",
+ "Unranked": "Sem classificação",
+ "Rotating gravity events": "Gravidade variável",
+ "Gravity pull": "Atração gravitacional",
+ "Sky launch": "Lançamento ao céu",
+ "Repulsion": "Repulsão",
+ "Waiting for friends": "Aguardando amigos",
+ "Winner": "Vencedor",
+ "Play again": "Jogar de novo",
+ "Out": "Fora",
+ "Last wizard standing": "Último mago de pé",
+ "%d seconds per round": "%d segundos por rodada",
+ "Watching %s": "Assistindo a %s"
 }

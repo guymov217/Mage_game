@@ -1,21 +1,21 @@
 extends RefCounted
-## Host poses at 20 Hz. The two courts must have the same round and fighter builds.
+## Host poses at 20 Hz. All courts must have the same round and fighter builds.
 ## Round transitions and the local look direction belong to the connection.
 ## The guest displays host results without running a second combat simulation.
 
 const STRIDE := 10 # xyz, quaternion xyzw, body flags, remaining cells, part health
 const WOUNDS := 64 # indices per wizard per packet, swept cyclically to survive loss
 const POINTS := 48
-var _offset := [[0, 0], [0, 0]] # independent wound pages per recipient and fighter
+var _offset := {} # independent wound pages per (recipient, fighter)
 var _local_slot := 1
 
 
 func freeze(m: DuelMatch, local_slot: int = 1) -> void:
+	if not is_instance_valid(m.court) or local_slot < 0 or local_slot >= m.court.wizards.size():
+		return
 	_local_slot = local_slot
 	m.set_physics_process(false)
 	var c := m.court
-	if not is_instance_valid(c):
-		return
 	for n: Node in [c, c.rules, c.hits, c.knock, c.matter, c.solid, c.physics, c.cloth, c.structure, Combat.current, m.bot]:
 		if is_instance_valid(n):
 			n.set_physics_process(false)
@@ -25,7 +25,7 @@ func freeze(m: DuelMatch, local_slot: int = 1) -> void:
 		body.freeze = true
 		body.set_physics_process(false)
 	var spells := c.get_node_or_null("DuelSpells") as DuelSpells
-	for s in 2:
+	for s in c.wizards.size():
 		var w := m.wizard(s)
 		var ci: CasterInput = m.inputs[s]
 		var cs: Caster = m.casters[s]
@@ -44,11 +44,18 @@ func freeze(m: DuelMatch, local_slot: int = 1) -> void:
 
 
 func capture(m: DuelMatch, recipient: int = 1) -> Dictionary:
-	if recipient not in [0, 1] or not is_instance_valid(m.court) or m.wizard(0) == null or m.wizard(1) == null:
+	if not is_instance_valid(m.court):
 		return {}
+	var count := m.court.wizards.size()
+	if count < 2 or count > 4 or count != m.score.size() or recipient < 0 or recipient >= count:
+		return {}
+	var fighters := []
+	for s in count:
+		if not is_instance_valid(m.wizard(s)):
+			return {}
+		fighters.append(_fighter(m, s, recipient))
 	return {"round": m.round_i, "step": m.step_n, "clock": m.clock, "phase_t": m.phase_t,
-		"bowed": m.bowed.duplicate(), "score": m.score.duplicate(),
-		"fighters": [_fighter(m, 0, recipient), _fighter(m, 1, recipient)]}
+		"bowed": m.bowed.duplicate(), "score": m.score.duplicate(), "fighters": fighters}
 
 
 func _fighter(m: DuelMatch, s: int, recipient: int) -> Dictionary:
@@ -61,7 +68,8 @@ func _fighter(m: DuelMatch, s: int, recipient: int) -> Dictionary:
 	var body := PackedFloat32Array()
 	body.resize(f.parts.size() * STRIDE)
 	var scars := PackedInt32Array()
-	var offset := int(_offset[recipient][s])
+	var page := Vector2i(recipient, s)
+	var offset := int(_offset.get(page, 0))
 	var total := 0
 	for i in f.parts.size():
 		var p: VoxelPart = f.parts[i]
@@ -87,7 +95,7 @@ func _fighter(m: DuelMatch, s: int, recipient: int) -> Dictionary:
 			for k in range(start, mini(dead.size(), start + WOUNDS - scars.size())):
 				scars.append((i << 24) | dead[k])
 			total += dead.size()
-	_offset[recipient][s] = 0 if offset + scars.size() >= total else offset + scars.size()
+	_offset[page] = 0 if offset + scars.size() >= total else offset + scars.size()
 	var data := {"body": body, "scars": scars, "state": f.state, "blood": f.blood, "ground": f.on_ground,
 		"lost": m.court.rules.voxels_lost(w), "yaw": ci.cam.yaw, "pitch": ci.cam.pitch, "face": f.yaw,
 		"wand": w.wand_side() if w.held_wand() != null else "", "drawing": ci.drawing,
@@ -95,6 +103,9 @@ func _fighter(m: DuelMatch, s: int, recipient: int) -> Dictionary:
 		"spent": cs.pool.last_cast_time,
 		"up": wd.up, "hp": wd.hp, "ward_strikes": wd.strikes.size(), "sealed": wd.sealed, "broken": maxf(0, wd.broken_until - wd.clock),
 		"dash": dash.charges, "refill": dash.refill.duplicate()}
+	if m.court.wizards.size() > 2:
+		# Includes players who left the room with their body still intact.
+		data.out = m.court.rules.out.has(w.get_instance_id())
 	# The remote player gets only their own quill estimate. Missing on the
 	# next frame means the drawing ended or no spell is currently legible.
 	if s == recipient and ci.drawing and not cs.preview.is_empty():
@@ -130,24 +141,37 @@ func _fighter(m: DuelMatch, s: int, recipient: int) -> Dictionary:
 func apply(m: DuelMatch, snap: Dictionary) -> void:
 	if not is_instance_valid(m.court) or int(snap.get("round", -1)) != m.round_i:
 		return
-	var fighters: Array = snap.get("fighters", [])
-	if fighters.size() != 2:
+	var count := m.court.wizards.size()
+	if count < 2 or count > 4 or _local_slot < 0 or _local_slot >= count:
 		return
-	for s in 2:
+	for key in ["fighters", "score", "bowed"]:
+		if not snap.get(key) is Array or snap[key].size() != count:
+			return
+	var fighters: Array = snap.fighters
+	for s in count:
 		var w := m.wizard(s)
-		if w == null or not fighters[s] is Dictionary or not fighters[s].get("body") is PackedFloat32Array:
+		if not is_instance_valid(w) or not fighters[s] is Dictionary or not fighters[s].get("body") is PackedFloat32Array:
 			return
 		if fighters[s].body.size() != w.f.parts.size() * STRIDE:
+			return
+		if count > 2 and not fighters[s].get("out") is bool:
 			return
 	m.step_n = snap.step
 	m.clock = snap.clock
 	m.phase_t = snap.phase_t
 	m.bowed = snap.bowed.duplicate()
 	m.score = snap.score.duplicate()
-	# Restore the foe first so the local HUD's damage crescent sees both
-	# fighters at the same instant, including when the player is seat zero.
-	for s: int in [1 - _local_slot, _local_slot]:
-		_restore(m, s, fighters[s])
+	# Restore all opponents before the local HUD reads their positions.
+	for s in count:
+		if count > 2:
+			var id := m.wizard(s).get_instance_id()
+			if fighters[s].out:
+				m.court.rules.out[id] = "out"
+			else:
+				m.court.rules.out.erase(id)
+		if s != _local_slot:
+			_restore(m, s, fighters[s])
+	_restore(m, _local_slot, fighters[_local_slot])
 
 
 func _restore(m: DuelMatch, s: int, data: Dictionary) -> void:
