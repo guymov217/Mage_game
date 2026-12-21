@@ -304,5 +304,21 @@
  "Founders' Graveyard": "Tumbas de fundadores",
  "Shoot flasks from cover. Ignite oil or spill acid.": "Dispara a los frascos desde un refugio. Enciende el aceite o derrama ácido.",
  "Water grows cover. Fire burns it. Earth breaks the glass above.": "El agua crea cobertura. El fuego la quema. La tierra rompe el techo de vidrio.",
- "Fog hides trails beyond %d m. Strike graves to wake the dead.": "La niebla oculta rastros a más de %d m. Golpea las tumbas para despertar a los muertos."
+ "Fog hides trails beyond %d m. Strike graves to wake the dead.": "La niebla oculta rastros a más de %d m. Golpea las tumbas para despertar a los muertos.",
+ "Co-op": "Cooperativo",
+ "Easy": "Fácil",
+ "Normal": "Normal",
+ "Hard": "Difícil",
+ "Survive 10 waves": "Sobrevive a 10 oleadas",
+ "Wave %d": "Oleada %d",
+ "Next wave in %d s": "Siguiente en %d s",
+ "Enemies": "Enemigos",
+ "Waves cleared": "Oleadas superadas",
+ "Fallen allies return after each wave.": "Los aliados caídos vuelven tras cada oleada.",
+ "If everyone falls, the run ends.": "Si todos caen, termina la partida.",
+ "Dodge the spell": "Esquiva el hechizo",
+ "Leave the blast circle": "Sal del radio de la explosión",
+ "The Forgotten Lecturer": "El profesor olvidado",
+ "Mother of Moths": "Madre de las polillas",
+ "Mirror Double": "Doble del espejo"
 }

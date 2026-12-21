@@ -229,7 +229,7 @@ func spawn_wizard(slot: int, at: Vector3, target: Vector3, room_looks: Array = [
 	var look: Dictionary = {}
 	if room_looks.size() == spawns.size() and room_looks[slot] is Dictionary:
 		look = room_looks[slot]
-	elif slot == 0 and spawns.size() == 2:
+	elif slot == 0 and spawns.size() <= 2:
 		var mine: Variant = Save.get_value("look", null)
 		if mine is Dictionary:
 			look = LookData.migrate(mine)

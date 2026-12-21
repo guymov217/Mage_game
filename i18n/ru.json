@@ -304,5 +304,21 @@
  "Founders' Graveyard": "Могилы основателей",
  "Shoot flasks from cover. Ignite oil or spill acid.": "Бейте по колбам из укрытия. Подожгите масло или разлейте кислоту.",
  "Water grows cover. Fire burns it. Earth breaks the glass above.": "Вода растит укрытия. Огонь их сжигает. Земля разбивает стеклянную крышу.",
- "Fog hides trails beyond %d m. Strike graves to wake the dead.": "Туман скрывает следы дальше %d м. Ударьте по могилам, чтобы разбудить мёртвых."
+ "Fog hides trails beyond %d m. Strike graves to wake the dead.": "Туман скрывает следы дальше %d м. Ударьте по могилам, чтобы разбудить мёртвых.",
+ "Co-op": "Совместная игра",
+ "Easy": "Легко",
+ "Normal": "Обычно",
+ "Hard": "Сложно",
+ "Survive 10 waves": "Выдержите 10 волн",
+ "Wave %d": "Волна %d",
+ "Next wave in %d s": "Новая волна через %d с",
+ "Enemies": "Враги",
+ "Waves cleared": "Отбито волн",
+ "Fallen allies return after each wave.": "Павшие союзники возвращаются после каждой волны.",
+ "If everyone falls, the run ends.": "Если все падут, игра закончится.",
+ "Dodge the spell": "Уклонитесь от заклинания",
+ "Leave the blast circle": "Выйдите из зоны взрыва",
+ "The Forgotten Lecturer": "Забытый лектор",
+ "Mother of Moths": "Мать мотыльков",
+ "Mirror Double": "Зеркальный двойник"
 }

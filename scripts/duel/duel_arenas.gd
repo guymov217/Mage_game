@@ -1,17 +1,20 @@
 extends RefCounted
 ## All network arena IDs are data, never resource paths supplied by a peer.
 ## First-time lake play is casual while the environmental rule is playtested.
-const VERSION := 5 # Interactive props travel with the authoritative pose.
+const VERSION := 6 # Co-op room rules, wave progress and gates.
+const COOP_WAVES := 10
 const EXHIBITS := ["alchemy_lab", "greenhouse", "graveyard"]
 const GROUP := ["lake", "library"] + EXHIBITS
 const CASUAL := ["courtyard", "library", "lake"] + EXHIBITS
 const RANKED := ["courtyard", "library"]
 
 
-## Size alone is ambiguous. Four seats can play three different rulesets.
-static func valid_room(players: Variant, teams: Variant, open_arena: Variant = false) -> bool:
-	if not players is int or not teams is bool or not open_arena is bool:
+## Size alone is ambiguous. Four seats can play four different rulesets.
+static func valid_room(players: Variant, teams: Variant, open_arena: Variant = false, coop: Variant = false) -> bool:
+	if not players is int or not teams is bool or not open_arena is bool or not coop is bool:
 		return false
+	if coop:
+		return not teams and not open_arena and players >= 1 and players <= 4
 	if open_arena:
 		return not teams and players >= 4 and players <= 8
 	return players in [4, 6] if teams else players in [2, 3, 4]

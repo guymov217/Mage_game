@@ -526,6 +526,17 @@ func _apply_pose(d: Dictionary) -> void:
 	# change the standings. Direct Pose consumers perform the same check.
 	if not pose.valid_beasts(m, d):
 		return
+	var shared: bool = m.opts.get("coop", false)
+	var returns: bool = m.opts.open_arena or shared
+	var previous_life := int(m.life[local_seat]) if returns else 0
+	var was_out: bool = returns and m.is_out(local_seat)
+	# A single round spans the entire expedition. Install the final
+	# wave state before listeners see the team's shared win or loss.
+	var terminal: bool = shared and d.phase in ["over", "match_over"]
+	if shared and d.phase == "final_test":
+		return
+	if terminal and (not d.get("winner") is int or d.winner not in [-1, 0] or not pose.apply(m, d)):
+		return
 	if _first:
 		_first = false
 		_resume()
@@ -540,20 +551,21 @@ func _apply_pose(d: Dictionary) -> void:
 					m.rounds.append(m.last)
 					m._set_phase("over")
 					if is_instance_valid(m._music):
-						var slot := int(m.last.get("winner_slot", -1))
-						var won := slot == local_seat or m.same_team(slot, local_seat)
-						m._music.finish(-1 if slot < 0 else int(not won), m.last.get("cause", "") in ["time", "draw"])
+						if shared:
+							m._music.finish(int(d.winner != 0), false)
+						else:
+							var slot := int(m.last.get("winner_slot", -1))
+							var won := slot == local_seat or m.same_team(slot, local_seat)
+							m._music.finish(-1 if slot < 0 else int(not won), m.last.get("cause", "") in ["time", "draw"])
 					m.round_ended.emit(m.last)
 				if d.phase == "match_over":
 					m.winner = int(d.winner)
 					m.decided = true
 					m.score = d.score
 					m._end_match()
-	var previous_life := int(m.life[local_seat]) if m.opts.open_arena else 0
-	var was_out: bool = m.opts.open_arena and m.is_out(local_seat)
-	if not pose.apply(m, d):
+	if not terminal and not pose.apply(m, d):
 		return
-	if m.opts.open_arena:
+	if returns:
 		# Drop the former life's pressed buttons, buffered stroke and axis.
 		# The server creates an independent input sequence at the same boundary.
 		if previous_life != m.life[local_seat]:
@@ -620,7 +632,7 @@ func _input(event: InputEvent) -> void:
 			Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 			get_viewport().set_input_as_handled()
 		return
-	if players > 2 and m.is_out(local_seat):
+	if (players > 2 or m.opts.get("coop", false)) and m.is_out(local_seat):
 		return
 	if commands.input(event, m.inputs[local_seat]):
 		get_viewport().set_input_as_handled()

@@ -1,5 +1,5 @@
 extends Node3D
-## Open arena only. One authoritative timeline. Replicas animate the same
+## Open arena and shared creature transport. One authoritative timeline. Replicas animate the same
 ## voxel models but never acquire targets, choose a pad or inflict damage.
 const SPECIES := ["alchemy_toad", "living_bell", "glyph_moth"]
 const RADII := {"alchemy_toad": "open.toad_radius_m", "living_bell": "open.bell_radius_m", "glyph_moth": "open.moth_radius_m"}
@@ -18,14 +18,18 @@ var _reserve := {}
 
 
 func setup(duel: DuelMatch) -> void:
-	m = duel
-	CreatureDirector.encounters()
+	_setup_common(duel)
 	# Build the finite set of bodies behind the room's ready barrier.
 	# The toad alone has 58,250 cells. No mesh loading or voxel partitioning
 	# should interrupt input when a minute turns over.
 	var visits := ceili(m.round_s() / Tuning.f("open.creature_every_s")) - 1
 	for serial in range(1, visits + 1):
 		_reserve[serial] = _prepare(serial, SPECIES[(serial - 1) % SPECIES.size()])
+
+
+func _setup_common(duel: DuelMatch) -> void:
+	m = duel
+	CreatureDirector.encounters()
 	if not m.headless():
 		_audio = preload("res://scripts/creatures/trial_audio.gd").new()
 		add_child(_audio)
@@ -80,6 +84,10 @@ func _visible(origin: Vector3, target: Vector3) -> bool:
 	return get_world_3d().direct_space_state.intersect_ray(ray).is_empty()
 
 
+func _gate_radius(cid: String) -> float:
+	return float(CreatureDirector._profiles[cid].radius)
+
+
 ## Prefer a clear approach at the encounter's native range. A door that
 ## gets covered or melts during the warning can never spawn a body inside it.
 func _entry(cid: String, serial: int, high := false) -> Vector3:
@@ -90,7 +98,7 @@ func _entry(cid: String, serial: int, high := false) -> Vector3:
 	_gate = PhysicsShapeQueryParameters3D.new()
 	var shape := CylinderShape3D.new()
 	shape.height = CreatureDirector._art[cid].y
-	shape.radius = float(stats.radius)
+	shape.radius = _gate_radius(cid)
 	_lift = Tuning.f("open.bell_loft_m") if high else maxf(shape.height * 0.5 + 0.05, stats.lift)
 	_gate.shape = shape
 	_gate.collision_mask = VoxelPart.LAYER_WORLD | Breakable.LAYER_RUBBLE | VoxelPart.LAYER_BODY
@@ -177,6 +185,10 @@ func _prepare(serial: int, cid: String) -> Creature:
 	return a
 
 
+func _radius(cid: String) -> float:
+	return Tuning.f(RADII[cid])
+
+
 func _spawn(serial: int, cid: String, at: Vector3, yaw: float, replica: bool) -> Creature:
 	var a: Creature = _reserve.get(serial)
 	_reserve.erase(serial)
@@ -186,7 +198,7 @@ func _spawn(serial: int, cid: String, at: Vector3, yaw: float, replica: bool) ->
 	a.set_pose(Transform3D(Basis(Vector3.UP, yaw), at))
 	a.show()
 	a.memory = {"target_slot": -1, "warn_until": 0.0, "started": 0.0, "aim": at,
-		"radius": Tuning.f(RADII[cid]), "launched": false, "impact_at": at,
+		"radius": _radius(cid), "launched": false, "impact_at": at,
 		"impact_time": -100.0, "born": m.clock}
 	a.next_attack = m.clock + Tuning.f("open.creature_grace_s")
 	if not replica:
@@ -231,6 +243,10 @@ func advance(dt: float) -> void:
 	_schedule()
 
 
+func _target_slot(a: Creature, _dt: float) -> int:
+	return nearest(a.pos())
+
+
 ## Choose the closest living rival, then commit to a position, never to a
 ## moving hitbox. A sidestep, fresh cover or a timed Ward can beat the tell.
 func _drive(a: Creature, dt: float) -> void:
@@ -251,7 +267,7 @@ func _drive(a: Creature, dt: float) -> void:
 		if a.telegraph <= 0.0:
 			_impact(a)
 		return
-	var slot := nearest(a.pos())
+	var slot := _target_slot(a, dt)
 	s.target_slot = slot
 	if slot < 0:
 		return
@@ -269,21 +285,24 @@ func _drive(a: Creature, dt: float) -> void:
 		a.seek(goal, a.cfg.speed, dt)
 	if m.clock < a.next_attack or offset.length() > reach or not _visible(a.pos(), target):
 		return
-	s.aim = Vector3(target.x, 0.05, target.z)
-	var flight := 0.0
-	if cid == "alchemy_toad":
-		flight = Tuning.f("open.toad_jump_s")
-	elif cid == "glyph_moth":
-		flight = Tuning.f("open.moth_dive_s")
-		s.aim = target
-	else:
-		s.aim = Vector3(a.pos().x, 0.05, a.pos().z)
+	var flight := _lock_attack(a, target)
 	s.started = m.clock
 	s.launched = false
 	a.telegraph = float(a.cfg.windup) + flight
 	s.warn_until = m.clock + a.telegraph
 	_sound(a, "windup")
 	m._log("creature_warn", {"serial": a.serial, "slot": slot, "at": s.aim})
+
+
+func _lock_attack(a: Creature, target: Vector3) -> float:
+	if a.cid == "alchemy_toad":
+		a.memory.aim = Vector3(target.x, 0.05, target.z)
+		return Tuning.f("open.toad_jump_s")
+	if a.cid == "glyph_moth":
+		a.memory.aim = target
+		return Tuning.f("open.moth_dive_s")
+	a.memory.aim = Vector3(a.pos().x, 0.05, a.pos().z)
+	return 0.0
 
 
 func _launch(a: Creature) -> void:
@@ -384,14 +403,21 @@ func valid_arrival(v: Variant) -> bool:
 		and v.get("due") is float and v.due >= 0.0 and v.due <= Tuning.f("open.creature_warning_s")))
 
 
+func _max_active() -> int:
+	return 2
+
+
+func _valid_identity(serial: int, cid: Variant) -> bool:
+	return serial * Tuning.f("open.creature_every_s") < m.round_s() and cid == SPECIES[(serial - 1) % SPECIES.size()]
+
+
 func valid_snapshot(rows: Variant) -> bool:
-	if not rows is Array or rows.size() > 2:
+	if not rows is Array or rows.size() > _max_active():
 		return false
 	var prev := 0
 	for r: Variant in rows:
 		if not r is Dictionary or not r.get("serial") is int or r.serial <= prev \
-				or r.serial * Tuning.f("open.creature_every_s") >= m.round_s() \
-				or r.get("cid") != SPECIES[(r.serial - 1) % SPECIES.size()] \
+				or not _valid_identity(r.serial, r.get("cid")) \
 				or not r.get("target_slot") is int or r.target_slot < -1 or r.target_slot >= m.score.size() \
 				or not r.get("rotation") is Quaternion or not r.rotation.is_normalized() \
 				or not r.get("scars") is PackedInt32Array or r.scars.size() > SCARS:
@@ -402,7 +428,7 @@ func valid_snapshot(rows: Variant) -> bool:
 		for k in ["warn_until", "started", "impact_time", "radius", "age"]:
 			if not r.get(k) is float or not is_finite(r[k]):
 				return false
-		if not is_equal_approx(r.radius, Tuning.f(RADII[r.cid])) or r.age < 0.0:
+		if not is_equal_approx(r.radius, _radius(r.cid)) or r.age < 0.0:
 			return false
 		prev = r.serial
 	return true

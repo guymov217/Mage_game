@@ -1,0 +1,382 @@
+extends "res://scripts/duel/open_creatures.gd"
+## The wave referee chooses the roster. Only its host opens gates, resolves
+## physical damage and drives attacks. No enemy expires on a timer.
+const BOSSES := ["forgotten_lecturer", "moth_mother"]
+const CAST_RADIUS := {"mirror_double": 1.9, "forgotten_lecturer": 2.8, "moth_mother": 3.4}
+const CAST_TINT := {"mirror_double": Color("7deafa"), "forgotten_lecturer": Color("ffb35a"), "moth_mother": Color("ff82dd")}
+const FLIGHT_S := 0.42
+const MAX_SERIAL := 100
+const GATE_S := 1.4
+const BOSS_GATE_S := 2.2
+# Reference blows to fracture a single-player body. Lost material can end
+# the fight earlier and repeated small blows always make progress.
+const ENDURANCE := {"glyph_moth": 1.4, "alchemy_toad": 3.0, "living_bell": 4.0, "mirror_double": 4.0,
+	"forgotten_lecturer": 10.0, "moth_mother": 14.0}
+const RESIST := [0.78, 1.0, 1.24]
+const TEMPO := [0.84, 1.0, 1.16]
+var _tier := 1
+var _limits := {}
+var _shots: VoxelShape
+
+
+func setup(duel: DuelMatch) -> void:
+	_setup_common(duel)
+	_tier = int(m.opts.difficulty) - 1
+	var catalog: Array = JSON.parse_string(FileAccess.get_file_as_string(Creature.CATALOG))
+	for item: Dictionary in catalog:
+		if item.id in ENDURANCE:
+			var d: Array = item.dimensions
+			_limits[item.id] = Vector3i(int(d[0]), int(d[1]), int(d[2]))
+	if not m.opts.get("replica", false):
+		m.court.hits.landed.connect(_landed)
+	if not m.headless():
+		_shots = VoxelShape.new()
+		_shots.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+		add_child(_shots)
+		set_process(true)
+
+
+func _clear_of_players(at: Vector3, gap: float) -> bool:
+	for i in m.score.size():
+		if not m.is_out(i):
+			var delta := at - m.wizard(i).f.torso.global_position
+			if Vector2(delta.x, delta.z).length() < gap:
+				return false
+	return true
+
+
+func _radius(cid: String) -> float:
+	return float(CAST_RADIUS[cid]) if cid in CAST_RADIUS else super._radius(cid)
+
+
+func _gate_radius(cid: String) -> float:
+	# Enclose the whole rotated rig, including the Mother's outstretched wings.
+	var size: Vector3 = CreatureDirector._art[cid]
+	return maxf(super._gate_radius(cid), 0.5 * Vector2(size.x, size.z).length())
+
+
+func _place(cid: String, serial: int) -> Vector3:
+	var pad := _entry(cid, serial)
+	if pad.is_finite():
+		return pad
+	# A flying gate can clear the Library's shelves. Ground units fall
+	# onto the same checked floor pad instead of clipping into furniture.
+	pad = _entry(cid, serial, true)
+	if pad.is_finite():
+		return pad
+	# Closely spaced cover can block every coarse return point. Search
+	# between the pads too, without leaving the playable floor.
+	var region := m.court._return_bounds().grow(-_gate_radius(cid))
+	var gap := Tuning.f("open.creature_gap_m")
+	for z in range(ceili(region.position.y), floori(region.end.y) + 1):
+		for x in range(ceili(region.position.x), floori(region.end.x) + 1):
+			var at := Vector3(x, 0.0, z)
+			if not clear_of_creatures(at) or not m.court.safe_return(at):
+				continue
+			if _clear_of_players(at, gap) and _fits(at + Vector3.UP * _lift):
+				return at
+	return Vector3.INF
+
+
+func summon(cid: String, serial: int) -> bool:
+	if m.opts.get("replica", false) or m.decided or serial <= _last or not _valid_identity(serial, cid) \
+			or not arrival.is_empty() or active.size() >= _max_active() or m.clock < _retry:
+		return false
+	var pad := _place(cid, serial)
+	if not pad.is_finite():
+		_retry = m.clock + 0.4
+		return false
+	_last = serial
+	arrival = {"cid": cid, "serial": serial, "at": pad, "due": BOSS_GATE_S if cid in BOSSES else GATE_S}
+	# At most one unspawned body. A complete ten-wave reserve would keep
+	# hundreds of thousands of destructible voxels and their colliders alive.
+	_reserve[serial] = _prepare(serial, cid)
+	return true
+
+
+func _open_gate(dt: float) -> void:
+	if arrival.is_empty():
+		return
+	arrival.due = maxf(0.0, float(arrival.due) - dt)
+	if arrival.due > 0.0:
+		return
+	var gate := arrival
+	arrival = {}
+	var at: Vector3 = gate.at + Vector3.UP * _lift
+	var gap := minf(Tuning.f("open.creature_gap_m"), _gate_radius(gate.cid) + 0.35)
+	if not m.court.safe_return(gate.at) or not _fits(at) or not _clear_of_players(gate.at, gap):
+		# Never consume a wave slot if a wizard or a fresh spell wall
+		# intercepts a gate. Warn again at the replacement position.
+		var pad := _place(gate.cid, gate.serial)
+		if pad.is_finite():
+			gate.at = pad
+		gate.due = GATE_S
+		arrival = gate
+		return
+	var slot := nearest(at)
+	var face := m.wizard(slot).f.torso.global_position - at if slot >= 0 else -at
+	_spawn(gate.serial, gate.cid, at, atan2(face.x, face.z), false)
+	m._log("creature", {"serial": gate.serial, "cid": gate.cid, "at": at})
+
+
+func _spawn(serial: int, cid: String, at: Vector3, yaw: float, replica: bool) -> Creature:
+	var a := super._spawn(serial, cid, at, yaw, replica)
+	# The Academy's mirror is an ordinary hostile caster here.
+	a.boss = cid in BOSSES
+	a.cfg.boss = a.boss
+	var pace := float(TEMPO[_tier]) * (1.0 + 0.018 * (int(m.coop_rules.wave) - 1))
+	a.cfg.interval = float(a.cfg.interval) / pace
+	a.cfg.speed = float(a.cfg.speed) * pace
+	a.cfg.windup = float(a.cfg.windup) / sqrt(pace)
+	a.memory.hp_ratio = 1.0
+	a.memory.phase = 1
+	a.memory.stress = 0.0
+	a.memory.blasts = {}
+	var party := 1.0 + 0.56 * (m.score.size() - 1) if a.boss else 1.0
+	a.memory.capacity = float(ENDURANCE[cid]) * float(RESIST[_tier]) * party
+	return a
+
+
+func _landed(ev: HitEvent, f: Fighter, _part: VoxelPart, res: Dictionary) -> void:
+	if not f is Creature or not active.has(f) or ev.caster_id < 0 or ev.caster_id >= m.score.size() \
+			or m.phase != "fight" or m.decided or float(res.get("dmg", 0.0)) <= 0.0:
+		return
+	var a := f as Creature
+	# An area cast can hit several parts on successive physics steps. Count
+	# its impulse once. Any additional missing voxels still count below.
+	if ev.radius_m > 0.0:
+		if ev.get_instance_id() in a.memory.blasts:
+			return
+		a.memory.blasts[ev.get_instance_id()] = true
+	var force := clampf(sqrt(ev.momentum() / Creature.STANDARD_BLOW), 0.2, 1.7)
+	a.memory.stress += force
+
+
+func _health(a: Creature) -> float:
+	if not a.alive or a.torso.alive_count == 0:
+		return 0.0
+	var fracture := float(a.memory.stress) / float(a.memory.capacity)
+	var threshold := 0.76 if a.boss else Tuning.f("open.creature_loss") * float(RESIST[_tier])
+	return clampf(1.0 - maxf(fracture, a.lost_fraction() / threshold), 0.0, 1.0)
+
+
+func _retire(a: Creature, fell := false) -> void:
+	# Remains are cosmetic. A server should never solve contacts between
+	# dozens of overlapping carcasses when several gates clear together.
+	var show_fall := fell and not m.headless()
+	super._retire(a, show_fall)
+	if show_fall:
+		for part: VoxelPart in a.parts:
+			part.collision_mask = VoxelPart.LAYER_WORLD
+			part.collision_layer = 0
+
+
+func advance(dt: float) -> void:
+	if m.opts.get("replica", false) or m.phase != "fight" or m.decided:
+		return
+	for a: Creature in active.duplicate():
+		a.memory.hp_ratio = _health(a)
+		var fell := float(a.memory.hp_ratio) <= 0.0
+		if fell or a.pos().y < -Tuning.f("duel.ring_out_below_m"):
+			m._log("creature_out", {"serial": a.serial, "fell": fell})
+			_retire(a, fell)
+			continue
+		a.age += dt
+		a.stagger = maxf(0.0, a.stagger - dt)
+		_drive(a, dt)
+		a.visual.animate(a, dt)
+	_open_gate(dt)
+
+
+func _target_slot(a: Creature, dt: float) -> int:
+	# A hidden nearer wizard cannot shield the entire party. If everyone
+	# has cover, mobile enemies move around it instead of staring at a wall.
+	var at := a.pos()
+	var best := INF
+	var slot := -1
+	for i in m.score.size():
+		if not _live(i):
+			continue
+		var pos := m.wizard(i).f.torso.global_position
+		var gap := at.distance_squared_to(pos)
+		if gap < best and _visible(at, pos):
+			best = gap
+			slot = i
+	if slot >= 0:
+		return slot
+	if a.cid == "living_bell":
+		a.seek(a.home, 0.0, dt)
+		return -1
+	var hidden := nearest(at)
+	if hidden >= 0:
+		var to := m.wizard(hidden).f.torso.global_position - at
+		to.y = 0.0
+		var side := to.normalized().cross(Vector3.UP)
+		if (a.serial + floori(a.age / 4.0)) % 2 == 0:
+			side = -side
+		if not _visible(at, at + side * 1.5):
+			side = -side
+		var goal := at + side * 2.0 + to.limit_length(1.0)
+		goal.y = float(a.cfg.lift)
+		a.face(goal, dt)
+		a.seek(goal, a.cfg.speed, dt)
+	return -1
+
+
+func _lock_attack(a: Creature, target: Vector3) -> float:
+	if a.cid not in CAST_RADIUS:
+		return super._lock_attack(a, target)
+	var s := a.memory
+	# A phase change can only alter a fresh tell, never a spell already
+	# aimed at a wizard. Its centre remains fixed until the impact.
+	s.aim = target
+	if a.boss and s.phase == 1 and s.hp_ratio <= 0.5:
+		s.phase = 2
+		a.cfg.interval *= 0.7
+		_sound(a, "weakness")
+		m._log("boss_phase", {"serial": a.serial, "phase": 2})
+	return FLIGHT_S
+
+
+func _launch(a: Creature) -> void:
+	if a.cid not in CAST_RADIUS:
+		super._launch(a)
+
+
+func _impact(a: Creature) -> void:
+	if a.cid not in CAST_RADIUS:
+		super._impact(a)
+		return
+	var s := a.memory
+	s.warn_until = 0.0
+	a.next_attack = m.clock + float(a.cfg.interval)
+	# A fresh wall across the trajectory absorbs the whole spell.
+	if not _visible(a.pos(), s.aim):
+		return
+	s.impact_time = m.clock
+	s.impact_at = s.aim
+	_sound(a, "hit")
+	var lecturer := a.cid == "forgotten_lecturer"
+	var mother := a.cid == "moth_mother"
+	var school := "air" if mother else ("earth" if lecturer else "ice")
+	if lecturer and s.phase == 2:
+		# A pair of successive strikes, each with its own aim and warning.
+		s.repeat = not s.get("repeat", false)
+		if s.repeat:
+			a.next_attack = m.clock + 0.25
+	var victims := []
+	for slot in m.score.size():
+		if not _live(slot):
+			continue
+		var f := m.wizard(slot).f
+		var pos := f.torso.global_position
+		var delta: Vector3 = pos - s.aim
+		delta.y = 0.0
+		var share := 1.0 - delta.length() / float(s.radius)
+		if share <= 0.0 or DuelDodge.passing(f) or not _visible(s.aim, pos):
+			continue
+		if DuelWard.area_take(f, a.pos(), share, 1.0, school):
+			continue
+		var axis := (pos - a.pos()).normalized()
+		if delta.length() > 0.15:
+			axis = delta.normalized()
+		if mother:
+			var pool: ManaPool = m.casters[slot].pool
+			pool.mana = maxf(0.0, pool.mana - Tuning.f("open.moth_mana") * share)
+			# Before half health the vortex pulls in. It then erupts outward.
+			var drift := -5.0 if s.phase == 1 else 8.0
+			Pulse._push(f, (axis * drift + Vector3.UP * 2.0) * share)
+		var ev := HitEvent.new()
+		ev.school = school
+		ev.caster_id = a.slot
+		ev.spell_name = a.cid
+		ev.point = pos
+		ev.mass_kg = 1.0
+		var lift := 1.1 if lecturer else 0.3
+		var impulse := 22.0 if not a.boss else 31.0
+		ev.velocity = (axis + Vector3.UP * lift).normalized() * impulse * float(TEMPO[_tier]) * sqrt(share)
+		ev.normal = -ev.velocity.normalized()
+		ev.time = m.clock
+		if school == "ice":
+			ev.heat = -share
+		m.court.hits.push(ev, f, f.torso)
+		victims.append(slot)
+	m._log("creature_attack", {"serial": a.serial, "cid": a.cid, "at": s.aim, "victims": victims})
+
+
+func _process(dt: float) -> void:
+	if m.opts.get("replica", false):
+		super._process(dt)
+	if not is_instance_valid(_shots):
+		return
+	if m.phase != "fight" or m.decided:
+		_shots.hide()
+		return
+	var cubes := []
+	for a in active:
+		if a.cid not in CAST_RADIUS or a.memory.warn_until <= m.clock:
+			continue
+		var left := float(a.memory.warn_until) - m.clock
+		var t := clampf(1.0 - left / FLIGHT_S, 0.0, 1.0)
+		var hue: Color = CAST_TINT[a.cid]
+		var origin := a.pos() + a.torso.global_basis.z * (0.5 * a.extent.z + 0.1)
+		var end: Vector3 = a.memory.aim
+		var head := origin.lerp(end, t)
+		cubes.append(VoxelShape.cube(head, 0.22, Color("fff2cf"), 2.4))
+		for i in 16:
+			var p := i / 16.0
+			var angle := p * TAU + m.clock * 7.0
+			var offset := Vector3(cos(angle), sin(angle), 0.0) * (0.18 + 0.12 * p)
+			var trail := origin.lerp(end, maxf(0.0, t - p * 0.22))
+			cubes.append(VoxelShape.cube(trail + offset * (1.0 - t), 0.12 - 0.06 * p, hue, 2.0))
+	_shots.visible = not cubes.is_empty()
+	if _shots.visible:
+		_shots.set_cubes(cubes)
+
+
+func _max_active() -> int:
+	return 4
+
+
+func _valid_identity(serial: int, cid: Variant) -> bool:
+	return serial >= 1 and serial <= MAX_SERIAL and cid is String and cid in ENDURANCE and cid == m.coop_rules.expected(serial)
+
+
+func valid_arrival(v: Variant) -> bool:
+	if not v is Dictionary or v.is_empty():
+		return v is Dictionary
+	return v.get("serial") is int and _valid_identity(v.serial, v.get("cid")) and v.get("at") is Vector3 \
+		and v.at.is_finite() and is_zero_approx(v.at.y) and v.get("due") is float and v.due >= 0.0 \
+		and v.due <= BOSS_GATE_S + 0.00001
+
+
+func capture() -> Array:
+	var rows := super.capture()
+	for i in rows.size():
+		rows[i].hp_ratio = active[i].memory.hp_ratio
+		rows[i].phase = active[i].memory.phase
+	return rows
+
+
+func valid_snapshot(rows: Variant) -> bool:
+	if not super.valid_snapshot(rows):
+		return false
+	for row: Dictionary in rows:
+		if not row.get("hp_ratio") is float or not is_finite(row.hp_ratio) or row.hp_ratio < 0.0 or row.hp_ratio > 1.0 \
+				or not row.get("phase") is int or row.phase not in [1, 2] or (row.phase == 2 and row.cid not in BOSSES):
+			return false
+		var grid: Vector3i = _limits[row.cid]
+		for key: int in row.scars:
+			if key < 0 or (key >> 20) >= grid.x or ((key >> 10) & 1023) >= grid.y or (key & 1023) >= grid.z:
+				return false
+	return true
+
+
+func restore(rows: Array) -> void:
+	super.restore(rows)
+	for row: Dictionary in rows:
+		for a in active:
+			if a.serial == row.serial:
+				a.memory.hp_ratio = row.hp_ratio
+				a.memory.phase = row.phase
+				break

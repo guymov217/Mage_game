@@ -983,5 +983,59 @@
  ],
  "Fog hides trails beyond %d m. Strike graves to wake the dead.": [
   "scripts/duel/draft_view.gd"
+ ],
+ "Co-op": [
+  "scripts/duel/league/queue_view.gd"
+ ],
+ "Easy": [
+  "scripts/duel/coop_view.gd"
+ ],
+ "Normal": [
+  "scripts/duel/coop_view.gd"
+ ],
+ "Hard": [
+  "scripts/duel/coop_view.gd"
+ ],
+ "Survive 10 waves": [
+  "scripts/duel/coop_view.gd",
+  "scripts/duel/league/queue_view.gd"
+ ],
+ "Wave %d": [
+  "scripts/duel/coop_view.gd",
+  "scripts/duel/league/queue_view.gd"
+ ],
+ "Next wave in %d s": [
+  "scripts/duel/coop_view.gd"
+ ],
+ "Enemies": [
+  "scripts/duel/coop_view.gd"
+ ],
+ "Waves cleared": [
+  "scripts/duel/coop_view.gd",
+  "scripts/duel/league/queue_view.gd"
+ ],
+ "Fallen allies return after each wave.": [
+  "scripts/duel/coop_view.gd",
+  "scripts/duel/league/queue_view.gd"
+ ],
+ "If everyone falls, the run ends.": [
+  "scripts/duel/league/queue_view.gd"
+ ],
+ "Dodge the spell": [
+  "scripts/duel/beast_view.gd"
+ ],
+ "Leave the blast circle": [
+  "scripts/duel/beast_view.gd"
+ ],
+ "The Forgotten Lecturer": [
+  "scripts/duel/coop_view.gd",
+  "scripts/duel/beast_view.gd"
+ ],
+ "Mother of Moths": [
+  "scripts/duel/coop_view.gd",
+  "scripts/duel/beast_view.gd"
+ ],
+ "Mirror Double": [
+  "scripts/duel/beast_view.gd"
  ]
 }

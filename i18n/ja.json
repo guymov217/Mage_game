@@ -304,5 +304,21 @@
  "Founders' Graveyard": "創設者の墓地",
  "Shoot flasks from cover. Ignite oil or spill acid.": "物陰からフラスコを撃とう。油に火をつけたり、酸をこぼしたりできる。",
  "Water grows cover. Fire burns it. Earth breaks the glass above.": "水で遮蔽物が育ち、火で燃える。土で頭上のガラスを割ろう。",
- "Fog hides trails beyond %d m. Strike graves to wake the dead.": "%d mより遠くの軌跡は霧に隠れる。墓を攻撃して死者を呼び覚まそう。"
+ "Fog hides trails beyond %d m. Strike graves to wake the dead.": "%d mより遠くの軌跡は霧に隠れる。墓を攻撃して死者を呼び覚まそう。",
+ "Co-op": "協力プレイ",
+ "Easy": "イージー",
+ "Normal": "ノーマル",
+ "Hard": "ハード",
+ "Survive 10 waves": "10ウェーブを生き延びよう",
+ "Wave %d": "ウェーブ %d",
+ "Next wave in %d s": "次のウェーブまで%d秒",
+ "Enemies": "敵",
+ "Waves cleared": "クリアしたウェーブ",
+ "Fallen allies return after each wave.": "倒れた仲間は各ウェーブ終了後に復活します。",
+ "If everyone falls, the run ends.": "全滅するとゲーム終了です。",
+ "Dodge the spell": "呪文を避けよう",
+ "Leave the blast circle": "爆発の範囲から出よう",
+ "The Forgotten Lecturer": "忘れられた講師",
+ "Mother of Moths": "蛾の母",
+ "Mirror Double": "鏡の分身"
 }

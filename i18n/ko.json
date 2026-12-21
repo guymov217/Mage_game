@@ -304,5 +304,21 @@
  "Founders' Graveyard": "설립자의 묘지",
  "Shoot flasks from cover. Ignite oil or spill acid.": "엄폐한 채 플라스크를 맞히세요. 기름에 불을 붙이거나 산을 쏟으세요.",
  "Water grows cover. Fire burns it. Earth breaks the glass above.": "물로 엄폐물을 키우고 불로 태우세요. 대지 마법으로 유리 지붕을 깰 수 있습니다.",
- "Fog hides trails beyond %d m. Strike graves to wake the dead.": "%d m 너머의 흔적은 안개에 가려집니다. 무덤을 공격해 망자를 깨우세요."
+ "Fog hides trails beyond %d m. Strike graves to wake the dead.": "%d m 너머의 흔적은 안개에 가려집니다. 무덤을 공격해 망자를 깨우세요.",
+ "Co-op": "협동전",
+ "Easy": "쉬움",
+ "Normal": "보통",
+ "Hard": "어려움",
+ "Survive 10 waves": "10번의 공세에서 살아남으세요",
+ "Wave %d": "공세 %d",
+ "Next wave in %d s": "다음 공세까지 %d초",
+ "Enemies": "적",
+ "Waves cleared": "막아낸 공세",
+ "Fallen allies return after each wave.": "쓰러진 아군은 각 공세가 끝나면 돌아옵니다.",
+ "If everyone falls, the run ends.": "모두 쓰러지면 게임이 끝납니다.",
+ "Dodge the spell": "주문을 피하세요",
+ "Leave the blast circle": "폭발 범위에서 벗어나세요",
+ "The Forgotten Lecturer": "잊힌 강사",
+ "Mother of Moths": "나방의 어미",
+ "Mirror Double": "거울 분신"
 }

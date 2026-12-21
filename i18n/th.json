@@ -304,5 +304,21 @@
  "Founders' Graveyard": "สุสานผู้ก่อตั้ง",
  "Shoot flasks from cover. Ignite oil or spill acid.": "ยิงขวดจากที่กำบัง จุดน้ำมันให้ติดไฟหรือทำกรดหก",
  "Water grows cover. Fire burns it. Earth breaks the glass above.": "น้ำทำให้ที่กำบังงอก ไฟเผาที่กำบัง ดินทำให้หลังคากระจกแตก",
- "Fog hides trails beyond %d m. Strike graves to wake the dead.": "หมอกบังร่องรอยที่ไกลกว่า %d ม. โจมตีหลุมศพเพื่อปลุกคนตาย"
+ "Fog hides trails beyond %d m. Strike graves to wake the dead.": "หมอกบังร่องรอยที่ไกลกว่า %d ม. โจมตีหลุมศพเพื่อปลุกคนตาย",
+ "Co-op": "เล่นร่วมกัน",
+ "Easy": "ง่าย",
+ "Normal": "ปกติ",
+ "Hard": "ยาก",
+ "Survive 10 waves": "เอาตัวรอดให้ครบ 10 ระลอก",
+ "Wave %d": "ระลอกที่ %d",
+ "Next wave in %d s": "ระลอกถัดไปใน %d วิ",
+ "Enemies": "ศัตรู",
+ "Waves cleared": "จำนวนระลอกที่ผ่าน",
+ "Fallen allies return after each wave.": "เพื่อนที่ล้มจะกลับมาหลังจบแต่ละระลอก",
+ "If everyone falls, the run ends.": "ถ้าทุกคนล้ม เกมจะจบลง",
+ "Dodge the spell": "หลบคาถา",
+ "Leave the blast circle": "ออกจากวงระเบิด",
+ "The Forgotten Lecturer": "อาจารย์ที่ถูกลืม",
+ "Mother of Moths": "มารดาแห่งผีเสื้อราตรี",
+ "Mirror Double": "ร่างเงาในกระจก"
 }

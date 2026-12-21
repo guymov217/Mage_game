@@ -6,6 +6,7 @@ Both clients thaw and refreeze the lake before casual and ranked forfeits.
 Party runs last, with no picks or player movement and no profile change.
 Use --friends 4 --teams or --friends 6 --teams for two complete team rounds.
 Use --friends 8 --open for respawning free-for-all with a first-minute creature.
+Use --friends 2 through 4 and --coop 1, 2 or 3 for a ten-wave co-op run and replay.
 Add --lean [N] to keep N full clients. The other peers send inputs and
 receive ENet snapshots without building ragdolls.
 """
@@ -34,7 +35,7 @@ def sanitized(log):
     return re.sub(r"(?i)[0-9a-f]{32}", "[redacted]", log.read_text(encoding="utf-8", errors="replace"))
 
 
-def launch(role, root, scratch, port, friends=0, arena="lake", teams=False, open_arena=False, lean=False):
+def launch(role, root, scratch, port, friends=0, arena="lake", teams=False, open_arena=False, lean=False, coop=0):
     user = scratch / role
     user.mkdir()
     env = os.environ.copy()
@@ -47,8 +48,10 @@ def launch(role, root, scratch, port, friends=0, arena="lake", teams=False, open
     env["ORDAN_PROBE_TEAMS"] = "1" if teams else "0"
     env["ORDAN_PROBE_OPEN"] = "1" if open_arena else "0"
     env["ORDAN_PROBE_LEAN"] = "1" if lean else "0"
+    env["ORDAN_PROBE_COOP"] = str(coop)
+    probe = "coop_probe" if coop else "friends_probe" if friends else "league_probe"
     command = [env.get("GODOT", "godot"), "--path", str(root), "--headless", "--max-fps", "120",
-               "--", "--probe", "friends_probe" if friends else "league_probe", role, str(port)]
+               "--", "--probe", probe, role, str(port)]
     log = user / "run.log"
     with log.open("wb") as stream:
         process = subprocess.Popen(command, env=env, stdout=stream, stderr=subprocess.STDOUT)
@@ -98,11 +101,11 @@ def check(results):
     return results["alice"]["profile"]["rating"] < 1500 < results["bob"]["profile"]["rating"]
 
 
-def run(root, logs, scratch, port, friends=0, arena="lake", teams=False, open_arena=False, full=None):
+def run(root, logs, scratch, port, friends=0, arena="lake", teams=False, open_arena=False, full=None, coop=0):
     roles = ("server", "alice", "bob", "cara", "dan", "eve", "finn", "gia", "hugo")[:friends + 1] if friends else ROLES
     children = {}
     try:
-        children["server"] = launch("server", root, scratch, port, friends, arena, teams, open_arena)
+        children["server"] = launch("server", root, scratch, port, friends, arena, teams, open_arena, coop=coop)
         server, log = children["server"]
         deadline = time.monotonic() + (210 if open_arena else 150)
         while "LEAGUE_READY" not in log.read_text(errors="replace"):
@@ -111,7 +114,7 @@ def run(root, logs, scratch, port, friends=0, arena="lake", teams=False, open_ar
                 return 1
             time.sleep(0.2)
         for i, role in enumerate(roles[1:]):
-            children[role] = launch(role, root, scratch, port, friends, arena, teams, open_arena, full is not None and i >= full)
+            children[role] = launch(role, root, scratch, port, friends, arena, teams, open_arena, full is not None and i >= full, coop)
             if i == 0 and full is not None:
                 # Seat zero exercises local body replacement on a full replica.
                 proc, log = children[role]
@@ -140,6 +143,19 @@ def run(root, logs, scratch, port, friends=0, arena="lake", teams=False, open_ar
                     return 1
                 results[role] = record
             time.sleep(0.25)
+        if coop:
+            agreed = all(r["layouts"] == results["server"]["layouts"] and r["arena"] == arena
+                         and r["difficulty"] == coop and r["out_seen"] and r["returned"]
+                         and r["waves"] == list(range(1, 11)) and r["bosses"] == results["server"]["bosses"]
+                         and r["outcomes"] == [10, 0] for r in results.values())
+            occupied = all(sorted(results[r]["seats"][i] for r in roles[1:]) == list(range(friends))
+                           for i in range(2))
+            if not agreed or not occupied or not results["server"]["moved"]:
+                print("Co-op clients disagree")
+                return 1
+            print(f"Co-op passed. {friends} players, {arena}, difficulty {coop}, KO and return, "
+                  "bosses in waves 5 and 10, shared victory, replay and shared defeat.")
+            return 0
         if friends:
             seats = sorted(results[r]["seat"] for r in roles[1:])
             if open_arena:
@@ -187,14 +203,19 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--port", type=int, default=27695)
     parser.add_argument("--logs", type=Path)
-    parser.add_argument("--friends", type=int, choices=range(3, 9), default=0, help="run a private group instead of league")
+    parser.add_argument("--friends", type=int, choices=range(2, 9), default=0, help="run a private group instead of league")
+    parser.add_argument("--coop", type=int, choices=(1, 2, 3), default=0, help="co-op difficulty with --friends 2 through 4")
     parser.add_argument("--open", action="store_true", help="respawning free-for-all with --friends 4 through 8")
     parser.add_argument("--lean", type=int, nargs="?", const=2, metavar="N", help="use N full clients in --open (default 2)")
     parser.add_argument("--teams", action="store_true", help="play 2v2 or 3v3 with --friends 4 or 6")
-    parser.add_argument("--arena", choices=("lake", "library", "alchemy_lab", "greenhouse", "graveyard"), default="lake", help="friends room map")
+    parser.add_argument("--arena", choices=("courtyard", "lake", "library", "alchemy_lab", "greenhouse", "graveyard"), default="lake", help="friends room map")
     args = parser.parse_args()
     if not 1024 <= args.port < 65536:
         parser.error("--port must be between 1024 and 65535")
+    if args.coop and (args.friends not in (2, 3, 4) or args.teams or args.open):
+        parser.error("--coop requires --friends 2 through 4 without --teams or --open")
+    if not args.coop and (args.friends == 2 or args.arena == "courtyard"):
+        parser.error("two private seats and the courtyard require --coop")
     if args.teams and args.friends not in (4, 6):
         parser.error("--teams requires --friends 4 or 6")
     if args.open and (args.teams or args.friends < 4):
@@ -211,7 +232,7 @@ def main():
         scratch = Path(folder).resolve()
         if scratch.parent != logs:
             raise RuntimeError("Temporary profiles outside log folder")
-        return run(root, logs, scratch, args.port, args.friends, args.arena, args.teams, args.open, args.lean)
+        return run(root, logs, scratch, args.port, args.friends, args.arena, args.teams, args.open, args.lean, args.coop)
 
 
 if __name__ == "__main__":

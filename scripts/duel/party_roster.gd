@@ -23,6 +23,7 @@ var _out: String
 var _teams := false
 var _sides := []
 var _open := false
+var _coop := false
 var _goal := ""
 var _scores := []
 var _order := []
@@ -40,6 +41,7 @@ static func attach(hud: OrdanHud) -> Control:
 	roster._out = Loc.t("Out")
 	roster._teams = hud.duel.opts.get("teams", false)
 	roster._open = hud.duel.opts.get("open_arena", false)
+	roster._coop = hud.duel.opts.get("coop", false)
 	if roster._open:
 		roster._goal = Loc.t("First to %d points") % Tuning.i("open.score_target")
 	if roster._teams:
@@ -53,7 +55,9 @@ static func attach(hud: OrdanHud) -> Control:
 func _fit() -> void:
 	var screen := get_viewport_rect().size
 	_scale = clampf(minf(screen.y / 900.0, screen.x / 1300.0), 0.6, 3.0)
-	if _open:
+	if _coop:
+		size = Vector2(228, 115) * _scale
+	elif _open:
 		size = Vector2(213, 33 + 28 * duel.score.size() + 31) * _scale
 	elif _teams:
 		size = Vector2(160 + BADGE_STEP * (duel.score.size() >> 1), 127) * _scale
@@ -63,7 +67,7 @@ func _fit() -> void:
 
 
 func _active() -> bool:
-	return is_instance_valid(duel) and not duel._building and is_instance_valid(duel.court) and duel.score.size() > 2 \
+	return is_instance_valid(duel) and not duel._building and is_instance_valid(duel.court) and duel.score.size() > (1 if _coop else 2) \
 		and not (duel.opts.get("dedicated", false) and duel.headless())
 
 
@@ -146,7 +150,7 @@ func refresh() -> void:
 			var at := head.global_position + Vector3.UP * 0.62
 			if _camera.is_position_in_frustum(at):
 				var point := _camera.unproject_position(at)
-				if not get_rect().grow((24 if _teams or _open else 14) * _scale).has_point(point):
+				if not get_rect().grow((24 if _teams or _open or _coop else 14) * _scale).has_point(point):
 					markers[i] = point
 	queue_redraw()
 
@@ -167,7 +171,9 @@ func _draw() -> void:
 	var h := size.y - (0.0 if watching >= 0 else 31.0 * _scale)
 	var panel := Rect2(-7 * _scale, -4 * _scale, size.x + 14 * _scale, h + 8 * _scale)
 	draw_rect(panel, Color(0.035, 0.055, 0.105, 0.67))
-	if _open:
+	if _coop:
+		_draw_allies()
+	elif _open:
 		_draw_open()
 	elif _teams:
 		_draw_teams()
@@ -178,11 +184,30 @@ func _draw() -> void:
 		_text(label, Vector2(size.x * 0.5, size.y - 14 * _scale), size.x, 17, LILAC)
 	for i: int in markers:
 		var point: Vector2 = markers[i] - position
-		if _teams:
-			Teams.mark(self, point, 15 * _scale, duel.same_team(slot, i))
+		if _teams or _coop:
+			Teams.mark(self, point, 15 * _scale, _coop or duel.same_team(slot, i))
 		elif _open and _protected(i):
 			_shield(point, 17 * _scale)
 		_text(LETTERS.substr(i, 1), point, 36 * _scale, 19, OrdanHud.ink(0.94))
+
+
+func _draw_allies() -> void:
+	var count := duel.score.size()
+	var alive := 0
+	for i in count:
+		var out := duel.is_out(i)
+		if not out:
+			alive += 1
+		var centre := Vector2(114 + (2 * i - count + 1) * 26, 51) * _scale
+		Teams.mark(self, centre, 15 * _scale, true, out)
+		_text(LETTERS[i], centre, 30 * _scale, 19, OrdanHud.ink(0.55 if out else 1.0))
+		if out:
+			var d := Vector2(12, -12) * _scale
+			draw_line(centre - d, centre + d, Teams.FOE, 2 * _scale, true)
+		if i == slot or out:
+			_text(_you if i == slot else _out, centre + Vector2(0, 24) * _scale, 50 * _scale, 14, MINT if i == slot else Teams.FOE)
+	_text(Loc.t("Your team") + "   %d / %d" % [alive, count], Vector2(114, 14) * _scale, 220 * _scale, 19, MINT)
+	draw_line(Vector2(0, 29) * _scale, Vector2(228, 29) * _scale, Color(MINT, 0.5), _scale)
 
 
 func _refresh_scores() -> void:

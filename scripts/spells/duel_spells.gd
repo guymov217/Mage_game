@@ -98,8 +98,10 @@ func foes_of(w: Wizard) -> Array:
 	var out := []
 	if court == null:
 		return out
+	var duel := court.get_parent() as DuelMatch
+	var allied := duel != null and bool(duel.opts.get("coop", false))
 	for o: Wizard in (court.get("wizards") as Array):
-		if o != w and is_instance_valid(o) and o.f != null and is_instance_valid(o.f) and o.f.torso != null:
+		if not allied and o != w and is_instance_valid(o) and o.f != null and is_instance_valid(o.f) and o.f.torso != null:
 			out.append(o.f)
 	var visitors := court.get_node_or_null("OpenCreatures")
 	if visitors != null:

@@ -1,5 +1,6 @@
 @echo off
 setlocal DisableDelayedExpansion
+set "ORDAN_COOP="
 cd /d "%~dp0"
 set "GAME=%~dp0Mage_game"
 if not exist "%GAME%\project.godot" if exist "%~dp0..\..\project.godot" set "GAME=%~dp0..\.."
@@ -30,6 +31,7 @@ echo    2    Train 2v2 offline with a teammate against two bots
 echo    3    Train 3v3 offline with two teammates against three bots
 echo    4    Party - everyone against everyone with three bots
 echo    8    Open arena - 4 to 8 wizards, creatures and respawns, offline with bots
+echo    O    Co-op - 10 waves, 2 bosses, 1 to 4 wizards solo or on LAN
 echo    F    Friends - host teams, a short party or an open arena on this LAN
 echo    K    Try party spells and gravity against the Student bot
 echo    H    Host one duel on your local network
@@ -44,8 +46,9 @@ echo    M    Join a group of friends or the duel hall
 echo    C    Academy with a duel server address
 echo    Q    Quit
 echo.
-choice /C HJBPTALYGDVSMCFK2348Q /N /M "Choose a mode   "
-if errorlevel 21 exit /b 0
+choice /C HJBPTALYGDVSMCFK2348OQ /N /M "Choose a mode   "
+if errorlevel 22 exit /b 0
+if errorlevel 21 goto Coop
 if errorlevel 20 goto OpenTraining
 if errorlevel 19 goto PartyTraining
 if errorlevel 18 goto TrioTraining
@@ -67,16 +70,38 @@ if errorlevel 3 goto Bot
 if errorlevel 2 goto Join
 if errorlevel 1 goto Host
 exit /b 1
+:Coop
+echo.
+echo    Survive 10 waves. Bosses arrive on waves 5 and 10.
+echo    Fallen allies return between waves if one wizard survives.
+echo    1  Solo         2, 3 or 4  Host a LAN party
+choice /C 1234 /N /M "How many wizards INCLUDING yourself [1-4]   "
+set "ORDAN_SEATS=%ERRORLEVEL%"
+if %ORDAN_SEATS% lss 1 exit /b 1
+if %ORDAN_SEATS% gtr 4 exit /b 1
+choice /C 123 /N /M "Difficulty [1 Easy, 2 Normal, 3 Hard]   "
+set "ORDAN_COOP=%ERRORLEVEL%"
+if %ORDAN_COOP% lss 1 exit /b 1
+if %ORDAN_COOP% gtr 3 exit /b 1
+call :PickMap
+if errorlevel 1 exit /b 1
+set "ORDAN_TEAMS=0"
+set "ORDAN_OPEN=0"
+if not "%ORDAN_SEATS%"=="1" goto HostRoom
+set "MODE=--duel-coop %ORDAN_COOP% --duel-map %ORDAN_GROUP_MAP%"
+goto Play
 :Friends
 echo.
 set "ORDAN_TEAMS=0"
 set "ORDAN_OPEN=0"
+echo   O    Co-op - survive 10 waves together
 echo   8    Open arena - everyone against everyone, with respawns
 echo   T    Teams - 2 vs 2
 echo   6    Teams - 3 vs 3
 echo   2    Duel with gravity events
 echo   3/4  Last wizard standing - number of players INCLUDING yourself
-choice /C 234T68 /N /M "Choose a friends room [8, T, 6, 2, 3 or 4]   "
+choice /C 234T68O /N /M "Choose a friends room [O, 8, T, 6, 2, 3 or 4]   "
+if errorlevel 7 goto Coop
 if errorlevel 6 goto OpenFriends
 if errorlevel 5 goto Trios
 if errorlevel 4 goto Teams
@@ -113,11 +138,12 @@ set "ORDAN_SEATS=4"
 :Room
 call :GroupMap
 if errorlevel 1 exit /b 1
+:HostRoom
 echo Your friends should choose M and enter your LAN address.
 echo This window runs the room. Keep it open until everyone is done.
 echo Use a trusted LAN only. Do not forward the port to the Internet.
 set "ORDAN_DUEL_ADDRESS=127.0.0.1"
-powershell.exe -NoProfile -Command "$env:ORDAN_DUEL_LAUNCHER_PID=[string]$PID; $serverArgs=@('--headless','--path','.','--','--duel-server','27643','--duel-lan','--duel-friends',$env:ORDAN_SEATS,'--duel-map',$env:ORDAN_GROUP_MAP); if($env:ORDAN_TEAMS -eq '1'){$serverArgs+='--duel-teams'}; if($env:ORDAN_OPEN -eq '1'){$serverArgs+='--duel-open'}; $proc=Start-Process -WindowStyle Hidden -FilePath $env:ENGINE -WorkingDirectory $env:GAME -ArgumentList $serverArgs -PassThru; Write-Host 'Opening a private room on UDP 27643...'; if($proc.WaitForExit(8000)){Write-Host 'Could not open the room. Check whether a duel server is already running.';exit 1}; Start-Process -FilePath $env:ENGINE -WorkingDirectory $env:GAME -ArgumentList '--path','.','--','--duel-queue'; Read-Host 'Press Enter to close the room for everyone' | Out-Null"
+powershell.exe -NoProfile -Command "$env:ORDAN_DUEL_LAUNCHER_PID=[string]$PID; $serverArgs=@('--headless','--path','.','--','--duel-server','27643','--duel-lan','--duel-friends',$env:ORDAN_SEATS,'--duel-map',$env:ORDAN_GROUP_MAP); if($env:ORDAN_TEAMS -eq '1'){$serverArgs+='--duel-teams'}; if($env:ORDAN_OPEN -eq '1'){$serverArgs+='--duel-open'}; if($env:ORDAN_COOP){$serverArgs+='--duel-coop'; $serverArgs+=$env:ORDAN_COOP}; $proc=Start-Process -WindowStyle Hidden -FilePath $env:ENGINE -WorkingDirectory $env:GAME -ArgumentList $serverArgs -PassThru; Write-Host 'Opening a private room on UDP 27643...'; if($proc.WaitForExit(8000)){Write-Host 'Could not open the room. Check whether a duel server is already running.';exit 1}; Start-Process -FilePath $env:ENGINE -WorkingDirectory $env:GAME -ArgumentList '--path','.','--','--duel-queue'; Read-Host 'Press Enter to close the room for everyone' | Out-Null"
 if errorlevel 1 pause
 exit /b
 :OpenTraining
@@ -169,21 +195,26 @@ exit /b 0
 set "MODE=--duel-bot 2 %RANDOM% --duel-party"
 goto Arena
 :Arena
+call :PickMap
+if errorlevel 1 exit /b 1
+set "MODE=%MODE% --duel-map %ORDAN_GROUP_MAP%"
+goto Play
+:PickMap
 echo.
 echo    1  Academy Courtyard   2  Great Library    3  Frozen Lake
 echo    4  Alchemy Lab         5  Greenhouse       6  Founders' Graveyard
 call :ArenaTips
-choice /C 123456 /N /M "Choose a duel arena   "
+choice /C 123456 /N /M "Choose an arena   "
 set "PICK=%ERRORLEVEL%"
-if "%PICK%"=="1" set "MODE=%MODE% --duel-map courtyard"
-if "%PICK%"=="2" set "MODE=%MODE% --duel-map library"
-if "%PICK%"=="3" set "MODE=%MODE% --duel-map lake"
-if "%PICK%"=="4" set "MODE=%MODE% --duel-map alchemy_lab"
-if "%PICK%"=="5" set "MODE=%MODE% --duel-map greenhouse"
-if "%PICK%"=="6" set "MODE=%MODE% --duel-map graveyard"
+if "%PICK%"=="1" set "ORDAN_GROUP_MAP=courtyard"
+if "%PICK%"=="2" set "ORDAN_GROUP_MAP=library"
+if "%PICK%"=="3" set "ORDAN_GROUP_MAP=lake"
+if "%PICK%"=="4" set "ORDAN_GROUP_MAP=alchemy_lab"
+if "%PICK%"=="5" set "ORDAN_GROUP_MAP=greenhouse"
+if "%PICK%"=="6" set "ORDAN_GROUP_MAP=graveyard"
 if %PICK% lss 1 exit /b 1
 if %PICK% gtr 6 exit /b 1
-goto Play
+exit /b 0
 :Server
 echo Keep this window open. On both computers use M with the same server address.
 echo Use only on a trusted LAN. Do not forward the port to the Internet.

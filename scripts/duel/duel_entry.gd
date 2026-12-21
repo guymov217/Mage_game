@@ -10,6 +10,7 @@ extends RefCounted
 ##   --duel-bot 2 --duel-teams [--duel-friends 6] selects offline pairs or trios.
 ##   --duel-bot 2 --duel-party --duel-friends 4 is an offline free-for-all.
 ##   --duel-open --duel-friends 4..8 on a bot or server enables respawning deathmatch.
+##   --duel-coop 1|2|3 alone, or with --duel-server and --duel-friends 2..4.
 ##   --duel-draft adds a blind ban per player when hosting or training against the bot.
 ##   --headless -- --duel-server [port] [--duel-lan]   non-playing authority, default 27643
 ##   -- --duel-queue [address] [port]   casual or ranked, two separate clients
@@ -21,6 +22,17 @@ extends RefCounted
 
 
 static func maybe_start(main: Node, args: PackedStringArray) -> bool:
+	var level := args.find("--duel-coop")
+	if level >= 0:
+		var conflict := false
+		for flag in ["--duel-bot", "--duel-party", "--duel-teams", "--duel-open", "--duel-draft", "--duel-host",
+				"--duel-join", "--duel-steam-host", "--duel-steam-join", "--duel-queue", "--duel-ranked"]:
+			conflict = conflict or args.has(flag)
+		if conflict or level + 1 >= args.size() or args[level + 1] not in ["1", "2", "3"] \
+				or (args.has("--duel-friends") and not args.has("--duel-server")):
+			printerr("Choose --duel-coop 1, 2 or 3 alone or on a private server.")
+			main.get_tree().quit(1)
+			return true
 	if args.has("--duel-server") or args.has("--duel-queue"):
 		_league(main, args)
 		return true
@@ -28,6 +40,10 @@ static func maybe_start(main: Node, args: PackedStringArray) -> bool:
 	if arena.is_empty():
 		printerr("Unknown duel map. Choose from ", DuelMatch.Arenas.CASUAL)
 		main.get_tree().quit(1)
+		return true
+	if level >= 0:
+		_bot_start(main, {"arena": arena, "mode": "coop", "coop": true, "difficulty": int(args[level + 1]),
+			"players": 1, "seed": randi(), "foe": "coop"})
 		return true
 	if args.has("--duel-host") or args.has("--duel-join") or args.has("--duel-steam-host") or args.has("--duel-steam-join"):
 		return load("res://scripts/duel/duel_pair.gd").launch(main, args)
@@ -83,6 +99,7 @@ static func _league(main: Node, args: PackedStringArray) -> void:
 		var capacity := Pair._arg(args, n + 1, "").to_int() if n >= 0 else 2
 		var map_id := DuelMatch.Arenas.from_args(args) if args.has("--duel-map") else "lake"
 		if not server.open_server({"port": port, "players": capacity, "teams": args.has("--duel-teams"), "open_arena": args.has("--duel-open"),
+				"coop": args.has("--duel-coop"), "difficulty": int(args[args.find("--duel-coop") + 1]) if args.has("--duel-coop") else 2,
 				"friends_arena": map_id, "loopback": not args.has("--duel-lan")}):
 			printerr("Ordan server failed. Check --headless, port and ledger.")
 			main.get_tree().quit(1)
@@ -117,7 +134,7 @@ static func _bot_selection(main: Node, opts: Dictionary) -> void:
 
 static func _bot_start(main: Node, opts: Dictionary) -> void:
 	var duel := DuelMatch.start(main, opts)
-	if duel.opts.training:
+	if duel.opts.training or duel.opts.coop:
 		if not duel.headless():
 			duel.match_ended.connect(_training_result.bind(main, duel, opts), CONNECT_ONE_SHOT)
 		return
@@ -136,7 +153,10 @@ static func _training_result(winner: int, score: Array, main: Node, duel: DuelMa
 	await main.get_tree().process_frame
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	var hall: Variant = load("res://scripts/duel/league/queue_view.gd").open(main)
-	hall.show_standings(score, 0, winner, "", opts.teams, opts.get("open_arena", false))
+	if opts.get("coop", false):
+		hall.show_coop_result(winner == 0, score[0], opts.difficulty)
+	else:
+		hall.show_standings(score, 0, winner, "", opts.teams, opts.get("open_arena", false))
 	hall.leave_requested.connect(main.get_tree().quit, CONNECT_ONE_SHOT)
 	hall.party_requested.connect(func():
 		hall.queue_free()

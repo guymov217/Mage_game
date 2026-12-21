@@ -183,7 +183,8 @@ static func apply(ev: HitEvent, f: Fighter, part: VoxelPart, J := -1.0, face: Va
 	if f == null or not is_instance_valid(f) or part == null or not is_instance_valid(part):
 		return {}
 	if f.has_meta(&"open_match"):
-		if f.untouchable:
+		var duel: DuelMatch = f.get_meta(&"open_match")
+		if f.untouchable or (duel.opts.coop and ev.caster_id != f.slot and duel.same_team(ev.caster_id, f.slot)):
 			return {}
 		# A lethal hit can notify RoundRules during apply_hit, before
 		# HitQueue.landed. Attribute it at contact, not after death.

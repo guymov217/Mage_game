@@ -7,6 +7,7 @@ signal cancel_requested
 signal leave_requested
 
 const DraftView := preload("res://scripts/duel/draft_view.gd")
+const CoopView := preload("res://scripts/duel/coop_view.gd")
 const Teams := preload("res://scripts/duel/team_insignia.gd")
 const SIDE_X := [394, 1206]
 const SIZE := Vector2(1600, 900)
@@ -43,6 +44,7 @@ var _friends_count: Label
 var _friends_total := 0
 var _team_seat := -1
 var _open_seat := -1
+var _coop_level := 0
 var _joined := 0
 var _pool: Label
 var _room_tip: Label
@@ -97,6 +99,7 @@ func _begin(next: String) -> void:
 	_friends_count = null
 	_team_seat = -1
 	_open_seat = -1
+	_coop_level = 0
 	_pool = null
 	_room_tip = null
 	_elapsed = 0.0
@@ -375,9 +378,14 @@ func show_friends(joined: int, total: int, arena := "lake", teams := false, seat
 	_focus_first()
 
 
-func _open_room(joined: int, total: int, seat: int, count: String, map_name: String, hint: String) -> void:
+func show_coop(joined: int, total: int, arena: String, seat: int, difficulty: int) -> void:
+	var map_name := DraftView.arena_title(arena) + "     /     " + CoopView.level_name(difficulty)
+	_open_room(joined, total, seat, "%d / %d" % [joined, total], map_name, DraftView.arena_hint(arena), difficulty)
+
+
+func _open_room(joined: int, total: int, seat: int, count: String, map_name: String, hint: String, difficulty := 0) -> void:
 	var waiting := Loc.t("Preparing the arena") if joined == total else Loc.t("Waiting for friends")
-	if state == "friends" and _open_seat == seat and _friends_total == total:
+	if state == "friends" and _open_seat == seat and _friends_total == total and difficulty == _coop_level:
 		_friends_count.text = count
 		page.get_node("Arena").text = map_name
 		page.get_node("ArenaHint").text = hint
@@ -391,14 +399,22 @@ func _open_room(joined: int, total: int, seat: int, count: String, map_name: Str
 	_party = true
 	_begin("friends")
 	_open_seat = seat
+	_coop_level = difficulty
 	_friends_total = total
 	_joined = joined
-	_text("Title", Loc.t("Deathmatch"), 800, 95, 1350, 78, 54, PAPER, true, true)
+	_text("Title", Loc.t("Co-op") if difficulty else Loc.t("Deathmatch"), 800, 95, 1350, 78, 54, PAPER, true, true)
 	_text("Arena", map_name, 800, 172, 1280, 37, 25, GOLD, true)
-	var goal := Loc.t("First to %d points") % Tuning.i("open.score_target")
-	_text("Rules", goal + "     ·     " + Teams.time_text(Tuning.f("open.match_s")), 800, 210, 1280, 35, 23, SOFT)
-	_text("Knockout", Loc.t("Knockout +%d") % Tuning.i("open.ko_points"), 470, 286, 412, 50, 26, PAPER, true)
-	_text("Hands", Loc.t("Both hands severed +%d") % Tuning.i("open.hands_points"), 1130, 286, 412, 50, 26, PAPER, true)
+	if difficulty:
+		_text("Rules", Loc.t("Survive 10 waves"), 800, 210, 1280, 35, 23, SOFT)
+		for wave: int in [5, 10]:
+			var x := 470 if wave == 5 else 1130
+			_text("Wave%d" % wave, Loc.t("Wave %d") % wave, x, 268, 412, 39, 22, LILAC, true)
+			_text("Boss%d" % wave, CoopView.boss_name(wave), x, 304, 412, 45, 29, PAPER, true)
+	else:
+		var goal := Loc.t("First to %d points") % Tuning.i("open.score_target")
+		_text("Rules", goal + "     ·     " + Teams.time_text(Tuning.f("open.match_s")), 800, 210, 1280, 35, 23, SOFT)
+		_text("Knockout", Loc.t("Knockout +%d") % Tuning.i("open.ko_points"), 470, 286, 412, 50, 26, PAPER, true)
+		_text("Hands", Loc.t("Both hands severed +%d") % Tuning.i("open.hands_points"), 1130, 286, 412, 50, 26, PAPER, true)
 	_emblem = _seal(Vector2(800, 311), 49.0, LILAC, false, true)
 	_text("Waiting", waiting, 800, 374, 1140, 40, 25, PAPER, true)
 	_friends_count = _text("FriendsCount", count, 800, 414, 305, 54, 36, GOLD, true)
@@ -408,10 +424,14 @@ func _open_room(joined: int, total: int, seat: int, count: String, map_name: Str
 		badge.modulate.a = 1.0 if i < joined else 0.35
 		if i == seat:
 			_text("You", Loc.t("You"), cx, 542, 145, 36, 21, SEA, true)
-	var delay := Loc.t("Respawn in %d s") % Tuning.i("open.respawn_s")
-	var protection := Loc.t("Protected for %d s") % Tuning.i("open.protection_s")
-	_text("Respawn", delay + "     ·     " + protection, 800, 582, 1330, 48, 27, PAPER, true)
-	_text("Protection", Loc.t("Drawing ends protection."), 800, 631, 1340, 44, 24, SEA)
+	if difficulty:
+		_text("Respawn", Loc.t("Fallen allies return after each wave."), 800, 582, 1330, 48, 27, PAPER, true)
+		_text("Wipe", Loc.t("If everyone falls, the run ends."), 800, 631, 1340, 44, 24, SEA)
+	else:
+		var delay := Loc.t("Respawn in %d s") % Tuning.i("open.respawn_s")
+		var protection := Loc.t("Protected for %d s") % Tuning.i("open.protection_s")
+		_text("Respawn", delay + "     ·     " + protection, 800, 582, 1330, 48, 27, PAPER, true)
+		_text("Protection", Loc.t("Drawing ends protection."), 800, 631, 1340, 44, 24, SEA)
 	_text("ArenaHint", hint, 800, 676, 1340, 48, 23, GOLD)
 	_button("Leave", Loc.t("Leave") + "    [Esc]", 800, 737, 364, _leave)
 	_focus_first()
@@ -419,6 +439,27 @@ func _open_room(joined: int, total: int, seat: int, count: String, map_name: Str
 
 func _open_x(i: int) -> int:
 	return 800 + 75 * (2 * i - _friends_total + 1)
+
+
+func show_coop_result(won: bool, cleared: int, difficulty: int, cancelled := false) -> void:
+	ranked = false
+	_party = true
+	_begin("standings")
+	var mode := Loc.t("Co-op") + "     /     " + CoopView.level_name(difficulty)
+	var outcome := Loc.t("Victory") if won else Loc.t("Defeat")
+	var tint := SEA if won else ROSE
+	if cancelled:
+		outcome = Loc.t("Match cancelled")
+		tint = PAPER
+	_text("Mode", mode, 800, 100, 1280, 44, 28, LILAC, true)
+	_text("Outcome", outcome, 800, 146, 1240, 100, 71, tint, true, true)
+	_seal(Vector2(800, 379), 90.0, tint, won)
+	if not cancelled:
+		_text("Cleared", Loc.t("Waves cleared"), 800, 498, 1200, 49, 30, SOFT, true)
+		_text("Score", "%d / 10" % cleared, 800, 542, 580, 109, 78, GOLD, true, true)
+	_button("Again", Loc.t("Play again"), 577, 734, 396, _join_party, true)
+	_button("Leave", Loc.t("Leave") + "    [Esc]", 1023, 734, 396, _leave)
+	_focus_first()
 
 
 func _team_room(joined: int, total: int, seat: int, count: String, map_name: String, map_hint: String) -> void:

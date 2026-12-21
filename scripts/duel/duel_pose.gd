@@ -53,7 +53,7 @@ func capture(m: DuelMatch, recipient: int = 1) -> Dictionary:
 	if not is_instance_valid(m.court):
 		return {}
 	var count := m.court.wizards.size()
-	if not DuelMatch.Arenas.valid_room(count, m.opts.teams, m.opts.open_arena) or count != m.score.size() or recipient < 0 or recipient >= count:
+	if not DuelMatch.Arenas.valid_room(count, m.opts.teams, m.opts.open_arena, m.opts.coop) or count != m.score.size() or recipient < 0 or recipient >= count:
 		return {}
 	var fighters := []
 	for s in count:
@@ -62,11 +62,13 @@ func capture(m: DuelMatch, recipient: int = 1) -> Dictionary:
 		fighters.append(_fighter(m, s, recipient))
 	var frame := {"round": m.round_i, "step": m.step_n, "clock": m.clock, "phase_t": m.phase_t,
 		"bowed": m.bowed.duplicate(), "score": m.score.duplicate(), "fighters": fighters}
-	if m.opts.open_arena:
+	if m.open_rules != null:
 		# Include an empty list after a kill. Lost spawn and removal frames
 		# both recover without replaying an attack or relying on an event.
 		frame.beasts = m.open_rules.beasts.capture()
 		frame.arrival = m.open_rules.beasts.upcoming().duplicate()
+		if m.opts.coop:
+			frame.coop = m.coop_rules.capture()
 	if m.court.relics != null:
 		frame.relics = m.court.relics.capture()
 	return frame
@@ -117,10 +119,10 @@ func _fighter(m: DuelMatch, s: int, recipient: int) -> Dictionary:
 		"spent": cs.pool.last_cast_time,
 		"up": wd.up, "hp": wd.hp, "ward_strikes": wd.strikes.size(), "sealed": wd.sealed, "broken": maxf(0, wd.broken_until - wd.clock),
 		"dash": dash.charges, "refill": dash.refill.duplicate()}
-	if m.court.wizards.size() > 2:
+	if m.court.wizards.size() > 2 or m.opts.coop:
 		# Includes players who left the room with their body still intact.
 		data.out = m.court.rules.out.has(w.get_instance_id())
-	if m.opts.open_arena:
+	if m.open_rules != null:
 		# Every snapshot is self-sufficient, even if the client missed a KO.
 		data.life = m.life[s]
 		data.return_at = float(m.return_at[s])
@@ -167,10 +169,13 @@ func valid_beasts(m: DuelMatch, snap: Dictionary) -> bool:
 			return false
 	elif snap.has("relics"):
 		return false
-	if not m.opts.open_arena:
+	if not m.opts.coop and snap.has("coop"):
+		return false
+	if m.open_rules == null:
 		return not snap.has("beasts") and not snap.has("arrival")
 	return m.open_rules.beasts.valid_snapshot(snap.get("beasts")) \
-		and m.open_rules.beasts.valid_arrival(snap.get("arrival"))
+		and m.open_rules.beasts.valid_arrival(snap.get("arrival")) \
+		and (not m.opts.coop or m.coop_rules.valid(snap))
 
 
 func apply(m: DuelMatch, snap: Dictionary) -> bool:
@@ -179,7 +184,7 @@ func apply(m: DuelMatch, snap: Dictionary) -> bool:
 	if not valid_beasts(m, snap):
 		return false
 	var count := m.court.wizards.size()
-	if not DuelMatch.Arenas.valid_room(count, m.opts.teams, m.opts.open_arena) or count != m.score.size() or _local_slot < 0 or _local_slot >= count:
+	if not DuelMatch.Arenas.valid_room(count, m.opts.teams, m.opts.open_arena, m.opts.coop) or count != m.score.size() or _local_slot < 0 or _local_slot >= count:
 		return false
 	for key in ["fighters", "score", "bowed"]:
 		if not snap.get(key) is Array or snap[key].size() != count:
@@ -192,16 +197,17 @@ func apply(m: DuelMatch, snap: Dictionary) -> bool:
 			return false
 		if fighters[s].body.size() != w.f.parts.size() * STRIDE:
 			return false
-		if count > 2 and not fighters[s].get("out") is bool:
+		if (count > 2 or m.opts.coop) and not fighters[s].get("out") is bool:
 			return false
-		if m.opts.open_arena:
+		if m.open_rules != null:
 			var state: Dictionary = fighters[s]
 			if not state.get("life") is int or state.life < m.life[s] \
 					or not state.get("return_at") is float or not is_finite(state.return_at) \
 					or not state.get("protected_until") is float or not is_finite(state.protected_until) \
 					or not state.get("at") is Vector3 or not state.at.is_finite() \
 					or not state.get("yaw") is float or not is_finite(state.yaw) \
-					or not snap.score[s] is int or snap.score[s] < 0 or snap.score[s] > Tuning.i("open.score_target") + 1:
+					or not snap.score[s] is int or snap.score[s] < 0 or snap.score[s] > (DuelMatch.Arenas.COOP_WAVES if m.opts.coop else Tuning.i("open.score_target") + 1) \
+					or (m.opts.coop and (state.life > snap.coop.cleared or state.return_at != 0.0)):
 				return false
 			if state.life > m.life[s]:
 				fresh.append(s)
@@ -226,11 +232,11 @@ func apply(m: DuelMatch, snap: Dictionary) -> bool:
 			previous.current = true
 	# Restore all opponents before the local HUD reads their positions.
 	for s in count:
-		if m.opts.open_arena:
+		if m.open_rules != null:
 			m.return_at[s] = fighters[s].return_at
 			m.protected_until[s] = fighters[s].protected_until
 			m.wizard(s).f.untouchable = m.protected_until[s] > m.clock
-		if count > 2:
+		if count > 2 or m.opts.coop:
 			var id := m.wizard(s).get_instance_id()
 			if fighters[s].out:
 				m.court.rules.out[id] = "out"
@@ -241,7 +247,9 @@ func apply(m: DuelMatch, snap: Dictionary) -> bool:
 	_restore(m, _local_slot, fighters[_local_slot])
 	if m.court.relics != null:
 		m.court.relics.restore(snap.relics)
-	if m.opts.open_arena:
+	if m.open_rules != null:
+		if m.opts.coop:
+			m.coop_rules.sync(snap.coop)
 		m.open_rules.beasts.restore(snap.beasts)
 		m.open_rules.beasts.arrival = snap.arrival.duplicate()
 	return true

@@ -304,5 +304,21 @@
  "Founders' Graveyard": "創辦人墓園",
  "Shoot flasks from cover. Ignite oil or spill acid.": "躲在掩體後射擊燒瓶。點燃油或潑灑酸液。",
  "Water grows cover. Fire burns it. Earth breaks the glass above.": "用水催生掩體，用火將其燒毀。土系魔法能打碎頭頂的玻璃。",
- "Fog hides trails beyond %d m. Strike graves to wake the dead.": "霧氣會遮住 %d 公尺以外的軌跡。攻擊墳墓來喚醒亡者。"
+ "Fog hides trails beyond %d m. Strike graves to wake the dead.": "霧氣會遮住 %d 公尺以外的軌跡。攻擊墳墓來喚醒亡者。",
+ "Co-op": "合作模式",
+ "Easy": "簡單",
+ "Normal": "普通",
+ "Hard": "困難",
+ "Survive 10 waves": "抵禦10波敵人",
+ "Wave %d": "第%d波",
+ "Next wave in %d s": "下一波還有%d秒",
+ "Enemies": "敵人",
+ "Waves cleared": "已擊退波數",
+ "Fallen allies return after each wave.": "倒下的隊友會在每波結束後復活。",
+ "If everyone falls, the run ends.": "全隊倒下則挑戰結束。",
+ "Dodge the spell": "躲開法術",
+ "Leave the blast circle": "離開爆炸範圍",
+ "The Forgotten Lecturer": "被遺忘的講師",
+ "Mother of Moths": "蛾母",
+ "Mirror Double": "鏡像分身"
 }

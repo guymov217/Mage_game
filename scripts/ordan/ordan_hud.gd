@@ -112,13 +112,13 @@ func bind_duel(m: DuelMatch, slot_ := 0) -> void:
 	m.phase_changed.connect(_on_phase)
 	m.round_ended.connect(_on_round_ended)
 	m.match_ended.connect(_on_match_ended)
-	if m.opts.get("open_arena", false):
+	if m.opts.get("open_arena", false) or m.opts.get("coop", false):
 		m.respawned.connect(_on_respawned)
 	caption = _label("Caption", Tuning.f("hud.caption_px"))
 	word = _label("Word", Tuning.f("hud.word_px"))
 	foe_label = _label("FoeName", Tuning.f("hud.caption_px"))
 	prompt = _label("BowPrompt", Tuning.f("hud.caption_px"))
-	if m.score.size() > 2:
+	if m.score.size() > 2 or (m.opts.get("coop", false) and m.score.size() > 1):
 		roster = load("res://scripts/duel/party_roster.gd").attach(self)
 	for l: Label in [caption, word, foe_label, prompt]:
 		l.visible = false
@@ -273,6 +273,9 @@ func _on_phase(p: String, round_i: int) -> void:
 		"bow":
 			_start_t = t
 			_end_t = -1e9
+			prompt.text = Loc.t("Bow (click)")
+			if duel.opts.get("coop", false):
+				return
 			var title := Loc.t("Round %d") % round_i
 			if duel.opts.get("open_arena", false):
 				title = Loc.t("Deathmatch") + "    /    " + Loc.t("You") + "  " + Teams.LETTERS[slot]
@@ -284,7 +287,6 @@ func _on_phase(p: String, round_i: int) -> void:
 				foe_label.text = Loc.t(duel.foe_name())
 				foe_until = t + Tuning.f("hud.foe_name_s")
 			_show_caption(title, "round", Tuning.f("hud.foe_name_s"))
-			prompt.text = Loc.t("Bow (click)")
 		"final_test":
 			if duel.first_matches:
 				_show_caption(Loc.t("Final test: Wards are sealed, mana flows twice as fast."), "final_test", Tuning.f("hud.final_caption_s"))
@@ -298,6 +300,8 @@ func _on_round_ended(info: Dictionary) -> void:
 	_end_t = t
 	_pending_caption = {}
 	caption_until = t
+	if duel.opts.get("coop", false):
+		return
 	if roster != null:
 		var winner := int(info.get("winner_slot", -1))
 		var verdict := Loc.t("Round drawn")
@@ -353,6 +357,10 @@ func _group_winner(winner: int) -> String:
 
 
 func _on_match_ended(winner: int, score: Array) -> void:
+	if duel.opts.get("coop", false):
+		word.text = Loc.t("Victory") if winner == 0 else Loc.t("Defeat")
+		word_until = t + Tuning.f("duel.match_end_s")
+		return
 	var won_together := winner >= 0 and score.size() > 2 and duel.same_team(winner, slot)
 	word.text = Loc.t("Victory") if won_together else Loc.t(word_of(winner, slot))
 	word_until = t + Tuning.f("duel.match_end_s")
@@ -440,7 +448,8 @@ func apply_notice(data: Variant) -> void:
 
 ## A blow on the player: the crescent toward the foe, only when he was off the view.
 func _on_hit(_f: Fighter, res: Dictionary) -> void:
-	if not is_instance_valid(duel):
+	# Beast attacks have no opposing wizard to point at.
+	if not is_instance_valid(duel) or duel.opts.get("coop", false):
 		return
 	var source: int
 	if duel.score.size() > 2:
@@ -517,7 +526,10 @@ func visible_elements() -> Array:
 	var out := ["crosshair"]
 	if not v2:
 		return out + ["mana", "focus"]
-	out.append("dial")
+	if is_instance_valid(duel) and duel.opts.get("coop", false):
+		out.append("waves")
+	else:
+		out.append("dial")
 	if roster != null and roster.visible:
 		out.append("roster")
 		if not roster.life_notice().is_empty():
@@ -550,6 +562,11 @@ func rects() -> Dictionary:
 		"dash": Rect2(Vector2(q.end.x - 3.0 * dp, q.position.y - Tuning.f("hud.cluster_gap_px") * k - dp), Vector2(3.0 * dp, dp)),
 		"dial": Rect2(dc - Vector2(dw * 0.5, dr), Vector2(dw, 2.0 * dr))}
 	var cr := Tuning.f("hud.crescent_px") * k
+	if is_instance_valid(duel) and duel.opts.get("coop", false):
+		out.erase("dial")
+		var waves := get_node_or_null("CoopView") as Control
+		if waves != null:
+			out["waves"] = waves.get_rect()
 	if roster != null:
 		out["roster"] = roster.get_rect()
 		if duel.opts.get("open_arena", false):
@@ -700,7 +717,8 @@ func _draw_v2() -> void:
 	_draw_quill(k, float(alpha["quill"]) * ek)
 	_draw_ward(k, float(alpha["ward"]) * ek)
 	_draw_dash(k, float(alpha["dash"]) * ek)
-	_draw_dial(k)
+	if not duel.opts.get("coop", false):
+		_draw_dial(k)
 	var ca := _crescent_a()
 	if ca > 0.0:
 		var at := _crescent_at()

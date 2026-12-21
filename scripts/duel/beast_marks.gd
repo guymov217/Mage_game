@@ -1,7 +1,8 @@
 extends VoxelShape
 ## Transient, depth-tested cues. One pooled mesh for the whole court. The
 ## referee's target point and radius stay fixed throughout the wind-up.
-const PALETTE := {"alchemy_toad": Color("a4e96d"), "living_bell": Color("ffbd55"), "glyph_moth": Color("c68bff")}
+const PALETTE := {"alchemy_toad": Color("a4e96d"), "living_bell": Color("ffbd55"), "glyph_moth": Color("c68bff"),
+	"mirror_double": Color("7deafa"), "forgotten_lecturer": Color("ffb35a"), "moth_mother": Color("ff82dd")}
 const RIM := Color("342544")
 const HOT := Color("fff0cc")
 
@@ -86,17 +87,17 @@ static func _windup(cells: Array, kind: String, at: Vector3, radius: float, phas
 		if i % 2 != 0:
 			continue
 		match kind:
-			"alchemy_toad":
+			"alchemy_toad", "mirror_double":
 				# A second set of prints closes in on the landing spot.
 				var inset := radius * lerpf(0.86, 0.1, phase)
 				cells.append(cube(at + axis * inset, 0.094, hue, bright, 0.0))
-			"living_bell":
+			"living_bell", "forgotten_lecturer":
 				# Repeated concentric pulses travel towards the perimeter.
 				var ripple := fposmod(phase * 2.0, 1.0)
 				var p := at + axis * radius * lerpf(0.12, 1.0, ripple)
 				p.y += 0.32 * sin(ripple * PI)
 				cells.append(cube(p, 0.085, hue, bright, 0.0))
-			"glyph_moth":
+			"glyph_moth", "moth_mother":
 				# Two wings fold from shoulder height to the point of impact.
 				var side := -1.0 if i % 4 == 0 else 1.0
 				var t := i / float(count_)
@@ -115,7 +116,7 @@ static func _burst(cells: Array, kind: String, at: Vector3, radius: float, progr
 		var axis := _radial(i / float(rays))
 		var h := (i * 7 % 13) / 13.0
 		var point := at + axis * reach
-		if kind == "alchemy_toad":
+		if kind in ["alchemy_toad", "mirror_double"]:
 			point.y += (0.38 + h * 0.85) * 4 * progress * fade
 		elif kind == "living_bell":
 			point.y += (0.25 + h * 0.25) * sin(progress * PI)

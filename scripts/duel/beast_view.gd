@@ -1,10 +1,11 @@
 extends Control
-## Open arena only. Match time drives both the arrival cue and the attack
+## Open arena and co-op. Match time drives both the arrival cue and the attack
 ## hint. A personal warning need not reveal a concealed attacker's location.
 const MASK := VoxelPart.LAYER_WORLD | VoxelPart.LAYER_BODY | Breakable.LAYER_RUBBLE
 const INK := Color("0c172af0")
 const DANGER := Color("ff9b78")
-const TINT := {"alchemy_toad": Color("acee83"), "living_bell": Color("ffd680"), "glyph_moth": Color("d1a1ff")}
+const TINT := {"alchemy_toad": Color("acee83"), "living_bell": Color("ffd680"), "glyph_moth": Color("d1a1ff"),
+	"mirror_double": Color("7deafa"), "forgotten_lecturer": Color("ffb35a"), "moth_mother": Color("ff82dd")}
 const Marks := preload("res://scripts/duel/beast_marks.gd")
 
 var duel: DuelMatch
@@ -23,7 +24,7 @@ var _marks: Marks
 
 
 static func attach(m: DuelMatch) -> Control:
-	if not m.opts.get("open_arena", false) or m.opts.get("ranked", false):
+	if m.open_rules == null or m.opts.get("ranked", false):
 		return null
 	var hud := m.court.hud
 	if hud.has_node("BeastView"):
@@ -39,9 +40,11 @@ static func attach(m: DuelMatch) -> Control:
 
 func _ready() -> void:
 	_font = OrdanFonts.name_font(Loc.code())
-	_titles = {"alchemy_toad": Loc.t("Alchemy Toad"), "living_bell": Loc.t("Living Bell"), "glyph_moth": Loc.t("Glyph Moth")}
+	_titles = {"alchemy_toad": Loc.t("Alchemy Toad"), "living_bell": Loc.t("Living Bell"), "glyph_moth": Loc.t("Glyph Moth"),
+		"mirror_double": Loc.t("Mirror Double"), "forgotten_lecturer": Loc.t("The Forgotten Lecturer"), "moth_mother": Loc.t("Mother of Moths")}
 	_tips = {"alchemy_toad": Loc.t("Leave the landing circle"), "living_bell": Loc.t("Dash through the shockwave"),
-		"glyph_moth": Loc.t("Dodge the dive")}
+		"glyph_moth": Loc.t("Dodge the dive"), "mirror_double": Loc.t("Dodge the spell"),
+		"forgotten_lecturer": Loc.t("Leave the blast circle"), "moth_mother": Loc.t("Leave the blast circle")}
 	if not duel.headless():
 		_marks = Marks.new()
 		duel.court.add_child(_marks)
@@ -58,7 +61,7 @@ func _fit() -> void:
 	position = Vector2(maxf(37 * _k, screen.x * 0.05) - 33 * _k,
 		maxf(38 * _k, screen.y * Tuning.f("hud.dial_top_frac")) + 43 * _k)
 	size = Vector2(330, 64) * _k
-	if get_rect().intersects(duel.court.hud.roster.life_rect()):
+	if is_instance_valid(duel.court.hud.roster) and get_rect().intersects(duel.court.hud.roster.life_rect()):
 		position.y = duel.court.hud.roster.life_rect().end.y + 6 * _k
 
 
@@ -118,6 +121,8 @@ func _process(_dt: float) -> void:
 		cid = next.cid
 		due = next.due
 		_span = Tuning.f("open.creature_warning_s")
+		if duel.opts.coop:
+			_span = 2.2 if cid in ["forgotten_lecturer", "moth_mother"] else 1.4
 	visible = not cid.is_empty() or not markers.is_empty()
 	if visible:
 		queue_redraw()
@@ -151,8 +156,12 @@ func _draw() -> void:
 	# Leave the central reticle and the permanent top row unobstructed.
 	free.position.y += 110 * _k
 	free.size.y -= 110 * _k
-	var blocked := [duel.court.hud.roster.get_rect(), duel.court.hud.roster.life_rect(),
-		Rect2(get_viewport_rect().get_center(), Vector2.ZERO).grow(14 * _k)]
+	var blocked := [Rect2(get_viewport_rect().get_center(), Vector2.ZERO).grow(14 * _k)]
+	if is_instance_valid(duel.court.hud.roster):
+		blocked.append(duel.court.hud.roster.get_rect())
+		blocked.append(duel.court.hud.roster.life_rect())
+	if duel.opts.coop:
+		blocked.append(Rect2(Vector2(get_viewport_rect().size.x / 2 - 214 * _k, 0), Vector2(428, 185) * _k))
 	if not cid.is_empty():
 		blocked.append(get_rect())
 	for key: int in markers:
@@ -173,6 +182,10 @@ func _draw() -> void:
 		rect.position -= position
 		draw_rect(rect, INK)
 		_text(_titles[a.cid], rect.position + Vector2(4, 12) * _k, 128 * _k, 16, tone, HORIZONTAL_ALIGNMENT_CENTER)
+		if duel.opts.coop:
+			var hp := clampf(float(a.memory.get("hp_ratio", 1.0)), 0, 1)
+			var edge := Vector2(rect.position.x, rect.end.y)
+			draw_line(edge, edge + Vector2(rect.size.x * hp, 0), tone, 3 * _k)
 		var tip := point - position
 		draw_colored_polygon([tip, tip + Vector2(-6, -8) * _k, tip + Vector2(6, -8) * _k], tone)
 
@@ -194,7 +207,13 @@ func _sigil(tone: Color) -> void:
 			draw_circle(Vector2(0, 14), 3, tone)
 			for x in [-1, 1]:
 				draw_line(Vector2(14*x, -9), Vector2(18*x, -3), tone, 2, true)
-		"glyph_moth":
+		"mirror_double", "forgotten_lecturer":
+			draw_colored_polygon([Vector2(-14, 7), Vector2(0, -16), Vector2(14, 7)], tone)
+			draw_line(Vector2(-19, 8), Vector2(19, 8), tone, 3, true)
+			draw_circle(Vector2(0, 0), 4, INK)
+			if cid == "forgotten_lecturer":
+				draw_arc(Vector2.ZERO, 18, 0, TAU, 32, tone, 2, true)
+		"glyph_moth", "moth_mother":
 			draw_line(Vector2(0, -10), Vector2(0, 10), tone, 3)
 			for x in [-1, 1]:
 				draw_colored_polygon([Vector2(2*x, -5), Vector2(19*x, -14), Vector2(14*x, 1), Vector2(3*x, 4)], tone)
