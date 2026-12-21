@@ -6,10 +6,12 @@ extends RefCounted
 const STRIDE := 10 # xyz, quaternion xyzw, body flags, remaining cells, part health
 const WOUNDS := 64 # indices per wizard per packet, swept cyclically to survive loss
 const POINTS := 48
-var _offset := [0, 0]
+var _offset := [[0, 0], [0, 0]] # independent wound pages per recipient and fighter
+var _local_slot := 1
 
 
-func freeze(m: DuelMatch) -> void:
+func freeze(m: DuelMatch, local_slot: int = 1) -> void:
+	_local_slot = local_slot
 	m.set_physics_process(false)
 	var c := m.court
 	if not is_instance_valid(c):
@@ -38,18 +40,18 @@ func freeze(m: DuelMatch) -> void:
 		cs.set_process(false)
 		if spells != null and cs.cast.is_connected(spells.execute):
 			cs.cast.disconnect(spells.execute)
-	m.cams[1].current = true
+	m.cams[_local_slot].current = true
 
 
-func capture(m: DuelMatch) -> Dictionary:
-	if not is_instance_valid(m.court) or m.wizard(0) == null or m.wizard(1) == null:
+func capture(m: DuelMatch, recipient: int = 1) -> Dictionary:
+	if recipient not in [0, 1] or not is_instance_valid(m.court) or m.wizard(0) == null or m.wizard(1) == null:
 		return {}
 	return {"round": m.round_i, "step": m.step_n, "clock": m.clock, "phase_t": m.phase_t,
 		"bowed": m.bowed.duplicate(), "score": m.score.duplicate(),
-		"fighters": [_fighter(m, 0), _fighter(m, 1)]}
+		"fighters": [_fighter(m, 0, recipient), _fighter(m, 1, recipient)]}
 
 
-func _fighter(m: DuelMatch, s: int) -> Dictionary:
+func _fighter(m: DuelMatch, s: int, recipient: int) -> Dictionary:
 	var w := m.wizard(s)
 	var f := w.f
 	var ci: CasterInput = m.inputs[s]
@@ -59,6 +61,7 @@ func _fighter(m: DuelMatch, s: int) -> Dictionary:
 	var body := PackedFloat32Array()
 	body.resize(f.parts.size() * STRIDE)
 	var scars := PackedInt32Array()
+	var offset := int(_offset[recipient][s])
 	var total := 0
 	for i in f.parts.size():
 		var p: VoxelPart = f.parts[i]
@@ -80,11 +83,11 @@ func _fighter(m: DuelMatch, s: int) -> Dictionary:
 		body[j + 9] = p.hp
 		if p.alive_count < p.alive.size():
 			var dead := p.dead_voxels()
-			var start := maxi(0, int(_offset[s]) - total)
+			var start := maxi(0, offset - total)
 			for k in range(start, mini(dead.size(), start + WOUNDS - scars.size())):
 				scars.append((i << 24) | dead[k])
 			total += dead.size()
-	_offset[s] = 0 if int(_offset[s]) + scars.size() >= total else int(_offset[s]) + scars.size()
+	_offset[recipient][s] = 0 if offset + scars.size() >= total else offset + scars.size()
 	var data := {"body": body, "scars": scars, "state": f.state, "blood": f.blood, "ground": f.on_ground,
 		"lost": m.court.rules.voxels_lost(w), "yaw": ci.cam.yaw, "pitch": ci.cam.pitch, "face": f.yaw,
 		"wand": w.wand_side() if w.held_wand() != null else "", "drawing": ci.drawing,
@@ -94,7 +97,7 @@ func _fighter(m: DuelMatch, s: int) -> Dictionary:
 		"dash": dash.charges, "refill": dash.refill.duplicate()}
 	# The remote player gets only their own quill estimate. Missing on the
 	# next frame means the drawing ended or no spell is currently legible.
-	if s == 1 and ci.drawing and not cs.preview.is_empty():
+	if s == recipient and ci.drawing and not cs.preview.is_empty():
 		data.ink = Vector3(cs.preview.cost, cs.preview.debt, 1.0 if cs.preview.perfect else 0.0)
 	if dash.dashing():
 		data.dir = dash.dash_dir
@@ -119,6 +122,8 @@ func _fighter(m: DuelMatch, s: int) -> Dictionary:
 			samples.append(tr.pts[roundi(float(k * (tr.pts.size() - 1)) / maxi(1, count - 1))])
 		data.line = [ci.strokes_begun, ci.lock_point, ci.stroke.screen_size, samples, tr.part_color(0),
 			tr.part_color(tr.part_count() - 1), ci.stroke.hand, ci.stroke.duration()]
+		if s == recipient:
+			data.normal = ci.lock_normal
 	return data
 
 
@@ -139,7 +144,9 @@ func apply(m: DuelMatch, snap: Dictionary) -> void:
 	m.phase_t = snap.phase_t
 	m.bowed = snap.bowed.duplicate()
 	m.score = snap.score.duplicate()
-	for s in 2:
+	# Restore the foe first so the local HUD's damage crescent sees both
+	# fighters at the same instant, including when the player is seat zero.
+	for s: int in [1 - _local_slot, _local_slot]:
 		_restore(m, s, fighters[s])
 
 
@@ -150,7 +157,7 @@ func _restore(m: DuelMatch, s: int, data: Dictionary) -> void:
 	var cs: Caster = m.casters[s]
 	var wd := DuelWard.of(w)
 	var dash := DuelDodge.of(w)
-	if s == 0:
+	if s != _local_slot:
 		ci.cam.yaw = data.yaw
 		ci.cam.pitch = data.pitch
 	w.face_yaw = data.yaw
@@ -182,7 +189,7 @@ func _restore(m: DuelMatch, s: int, data: Dictionary) -> void:
 	cs.pool.drawing = data.drawing
 	cs.pool.final_test = data.sealed
 	cs.preview = {}
-	if s == 1 and data.drawing and data.get("ink") is Vector3 and data.ink.is_finite():
+	if s == _local_slot and data.drawing and data.get("ink") is Vector3 and data.ink.is_finite():
 		# A hatched segment is drawn per few screen pixels. Always bound the
 		# visual length, even if a malformed estimate comes over the wire.
 		var cost := clampf(data.ink.x, 0.0, 2.0 * Tuning.f("mana.max"))
@@ -216,6 +223,11 @@ func _restore(m: DuelMatch, s: int, data: Dictionary) -> void:
 		wd.fx.step(dt)
 	wd._restage(wd.up)
 	_trace(ci, data.get("line", []))
+	if is_instance_valid(ci.rune):
+		ci.rune.visible = s == _local_slot and ci.drawing
+		if ci.rune.visible:
+			ci.lock_normal = data.get("normal", -ci.cam.look_dir())
+			ci.rune.global_position = ci.lock_point + ci.lock_normal * 0.03
 	_charge(cs, data.get("orb", []))
 
 
@@ -288,6 +300,8 @@ func _charge(cs: Caster, orb: Array) -> void:
 	if orb.is_empty():
 		return
 	var ev := CastEvent.new()
+	ev.caster = cs.wizard
+	ev.slot = cs.wizard.slot
 	var spec := SpellSpec.new()
 	ev.spec = spec
 	ev.hand = orb[1]

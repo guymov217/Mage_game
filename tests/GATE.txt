@@ -201,3 +201,9 @@ test_book_flow
 test_duel_report
 # Stage 6. Private school picks, joint reveal and casting enforcement.
 test_duel_draft
+# Phase 6. Dedicated seats, matchmaking, league storage and academy entrance.
+test_league_store
+test_queue_view
+test_server_seats
+test_match_queue
+test_hub_league

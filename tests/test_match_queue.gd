@@ -1,0 +1,130 @@
+extends "res://tests/duel_a_kit.gd"
+const Queue = preload("res://scripts/duel/league/match_queue.gd")
+const Kit = preload("res://tests/duel_c_kit.gd")
+const Server = preload("res://scripts/duel/league/league_server.gd")
+
+
+func _profile(games: int, rating := 1500.0) -> Dictionary:
+	return {"games": games, "rating": rating, "eligible": games >= 10}
+
+
+func test_protection_checks_games_not_wins_and_cannot_block_other_pairs() -> void:
+	var line := Queue.new()
+	t.check(line.add(2, false, _profile(9)), "tenth duel protected")
+	t.check(not line.add(2, false, _profile(10)), "no duplicate entries")
+	t.check(not line.add(4, true, _profile(9)), "ranked gate")
+	line.add(3, false, _profile(10))
+	t.check(line.take().is_empty(), "veteran not matched to newcomer")
+	line.add(4, false, _profile(200))
+	t.eq(line.position(4), 2, "position within actual pool")
+	t.eq(line.take(), [3, 4, false], "compatible veterans play")
+	line.add(5, false, _profile(0))
+	t.eq(line.take(), [2, 5, false], "oldest newcomer stays first")
+	t.eq(line.position(2), 0, "removed after assignment")
+
+
+func test_ranked_separate_by_device_nearest_rating_for_oldest() -> void:
+	var line := Queue.new()
+	line.add(2, true, _profile(41))
+	line.add(3, true, _profile(14), true)
+	line.add(4, false, _profile(60))
+	t.check(line.take().is_empty(), "no mixing")
+	line.add(5, true, _profile(35, 1840.0))
+	line.add(6, true, _profile(23, 1490.0))
+	t.eq(line.take(), [2, 6, true], "closest to oldest rating")
+	line.entries.erase(5)
+	line.add(7, true, _profile(15), true)
+	t.eq(line.take(), [3, 7, true], "controller pool kept separate")
+	t.check(line.take().is_empty(), "cancelled player remains out")
+
+
+func test_ranked_uses_per_seat_competitive_rules_after_rebuild() -> void:
+	var m := Kit.start(self, {"mode": "net", "ranked": true, "dedicated": true, "bans": ["earth", "water"]})
+	for r in [1, 2]:
+		t.check(m.bot == null and m.networked and m.round_i == r, "independent authority")
+		t.check(m.court.get_node("CastRecord").relay_only, "no headless journal")
+		for s in 2:
+			var cs: Caster = m.casters[s]
+			t.check(cs.ctx.ranked and cs.read_opts().get("ranked", false), "ranked timing and recognition")
+			t.check(not m.inputs[s].human and m.inputs[s].frame_clock and m.cams[s].frame_clock, "same seat clock")
+			t.eq(cs.schools_banned, ["earth", "water"], "blind picks retained")
+		if r == 1:
+			await m._next_round()
+	await Kit.close(self, m)
+	var ordinary := Kit.start(self, {"mode": "net", "local_slot": 0, "replica": true})
+	t.check(not ordinary.casters[0].ctx.ranked, "ordinary duel unaffected")
+	t.check(ordinary.court.get_node_or_null("CastRecord") == null, "replica cannot log its own claims")
+	await Kit.close(self, ordinary)
+
+
+func test_pose_window_is_per_client_and_recovers_after_stall_or_loss() -> void:
+	var server := Server.new()
+	for i in range(1, 4):
+		server._seq = i
+		t.check(server._reserve(0, false, 50 * i), "initial window")
+	server._seq = 4
+	server._acknowledge(0, 999)
+	t.check(not server._reserve(0, false, 200), "cannot acknowledge unsent poses")
+	t.check(server._reserve(1, false, 200), "opponent continues")
+	server._seq = 13
+	t.check(server._reserve(0, false, 650), "timeout retransmits a fresh pose")
+	server._acknowledge(0, 13)
+	server._seq = 17
+	t.check(server._reserve(0, false, 850), "missing ticks do not count as in-flight")
+	t.eq(server._in_flight[0], [17], "cumulative receipt")
+	server._seq = 18
+	t.check(server._reserve(0, true, 851), "phase bypasses throttling")
+	t.eq(server._in_flight[0], [18], "new phase clears stale window")
+	server.free()
+
+
+class Mailbox extends RefCounted:
+	var inbox := []
+	func send_to(peer: int, kind: String, data: Dictionary, _reliable := true) -> void:
+		inbox.append([peer, kind, data.duplicate(true)])
+
+
+func test_authority_ignores_claims_and_only_reveals_a_complete_pair() -> void:
+	var server := Server.new()
+	var mail := Mailbox.new()
+	server.net = mail
+	var path := "user://league_tests/wire_%d_%d.json" % [OS.get_process_id(), Time.get_ticks_usec()]
+	t.check(server.store.open(path), "isolated ledger")
+	for peer in [2, 3, 4]:
+		server._joined(peer, {})
+		server._message("duel_in", {"op": "identity", "v": 1, "lesson": true, "handle": "",
+			"wins": 120, "rating": 4000, "eligible": true}, peer)
+		var p: Dictionary = mail.inbox.back()[2].profile
+		t.check(p.wins == 0 and p.games == 0 and not p.eligible and p.rating == 1500.0, "server profile only")
+		server._message("duel_in", {"op": "join", "ranked": true}, peer)
+		t.check(not server.line.entries.has(peer), "ineligible player received no place")
+		t.eq(server.line.entries.size(), peer - 2, "previous casual entries unchanged")
+		for other: int in server.line.entries:
+			t.check(not server.line.entries[other].ranked, "cannot unlock ranked on the wire")
+		server._message("duel_in", {"op": "join", "ranked": false}, peer)
+	var token: String = server.profiles[2].handle
+	server._joined(5, {})
+	server._message("duel_in", {"op": "identity", "v": 1, "handle": token}, 5)
+	t.check(not server.profiles.has(5) and mail.inbox.back()[2].reason == "Profile already connected", "no shared seat")
+	server._pair()
+	t.eq(server.seats, [2, 3], "first two")
+	t.eq(server.line.position(4), 1, "third guest stays queued")
+	mail.inbox.clear()
+	for source in [2, 4]:
+		server._message("duel_in", {"op": "pick", "session": 1, "school": "earth"}, source)
+	server._message("duel_in", {"op": "pick", "session": 7, "school": "fire"}, 3)
+	server._message("duel_in", {"op": "result", "session": 1, "winner": 0}, 2)
+	t.check(mail.inbox.is_empty() and server.state == "draft", "no leak or client verdict")
+	server._message("duel_in", {"op": "pick", "session": 1, "school": "water"}, 3)
+	t.eq(mail.inbox.size(), 2, "each player receives one reveal")
+	for packet: Array in mail.inbox:
+		t.check(packet[0] in [2, 3] and packet[2].bans == ["earth", "water"] and not packet[2].has("handle"), "private reveal")
+	server._left(3)
+	t.check(server.store.profile(token).games == 0 and mail.inbox.back()[2].won == -2, "disconnect before combat is void")
+	server._left(4)
+	t.check(server.line.entries.is_empty(), "dropped waiting entry removed")
+	server.net = null
+	server.free()
+	for suffix in ["", ".bak", ".tmp"]:
+		if FileAccess.file_exists(path + suffix):
+			DirAccess.remove_absolute(ProjectSettings.globalize_path(path + suffix))

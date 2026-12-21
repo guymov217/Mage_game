@@ -3,13 +3,13 @@ extends Node
 ## The game as a place (docs/DESIGN.md "האקדמיה כתפריט"; docs/style/hud_hub.md B1, B2, B8): the academy hub, a duel
 ## found in its great hall, and back. It owns the screen layer (HubUI) and the academy's keys (HubInput) and swaps the
 ## scene under them: the hub (AcademyHub) or an offline best of three against the academy's bot (DuelMatch).
-## The pause overlay works in both. Matchmaking and ranked play are still closed.
+## The pause overlay works in both. An explicitly configured league server adds a separate online lobby.
 ## The boot flow (docs/style/title_and_maker.md 1): the first run (no "look" in the save) goes LANGUAGE -> TITLE[Start]
 ## -> MAKER (the robing room) -> COURT; later runs TITLE[Continue] -> the last place. Pause > Quit comes back to the
 ## title (a duel asks first and forfeits). The title and the maker are its `overlay`: HubInput hands them the keys.
 
 var headless := true
-var scene: Node                  # AcademyHub or DuelMatch (which replaces its Courtyard every round)
+var scene: Node                  # AcademyHub, spell lab, embedded league client or local DuelMatch
 var in_hub := true
 var duel_mode := ""
 var ui: HubUI
@@ -20,13 +20,14 @@ var _card_forced := false
 var _busy := false
 var _paused_world := false
 var boot := "hub"                # how it opened: "hub", "boot", "title", "maker", "first_run"
-var state := ""                  # "language", "title", "maker", "hub", "duel"
+var state := ""                  # "language", "title", "maker", "hub", "lab", "duel", "league"
 var first_run := false
 var overlay: Node                # TitleScreen or LookMaker while one is up (HubInput hands it the keys)
 var title: TitleScreen
 var maker: LookMaker
 var theme: ThemePlayer
 var _place_t := 0.0
+var _league_address := ""
 
 
 ## `boot_`: "hub" (straight into the academy: --hub), "boot" (the boot flow: no arguments), "title" (the title even on
@@ -53,6 +54,7 @@ static func is_first_run() -> bool:
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
+	_league_address = OS.get_environment("ORDAN_DUEL_ADDRESS").strip_edges()
 	Loc.apply()
 	ui = HubUI.new()
 	add_child(ui)
@@ -96,7 +98,7 @@ static func arrive_place() -> String:
 
 func open_hub(arrive: String) -> void:
 	_drop_scene()
-	var hub := AcademyHub.open(self, headless, arrive, true, saved_look())
+	var hub := AcademyHub.open(self, headless, arrive, true, saved_look(), not _league_address.is_empty())
 	_wire_hub(hub)
 	state = "hub"
 
@@ -104,7 +106,7 @@ func open_hub(arrive: String) -> void:
 func _wire_hub(hub: AcademyHub) -> void:
 	# This is also the entry point for --hub and --maker, which skip the title.
 	if not is_instance_valid(theme):
-		theme = ThemePlayer.make(self, state == "duel")
+		theme = ThemePlayer.make(self, state in ["duel", "league"])
 	hub.process_mode = Node.PROCESS_MODE_PAUSABLE
 	hub.ui = ui
 	hub.duel_requested.connect(_to_duel)
@@ -123,7 +125,7 @@ func _hub_bare() -> AcademyHub:
 		(scene as AcademyHub).drop_player()
 		return scene as AcademyHub
 	_drop_scene()
-	var hub := AcademyHub.open(self, headless, "court", false)
+	var hub := AcademyHub.open(self, headless, "court", false, {}, not _league_address.is_empty())
 	_wire_hub(hub)
 	return hub
 
@@ -458,9 +460,13 @@ func _process(_dt: float) -> void:
 # ================================================================================================ into a duel and back
 
 func _to_duel(mode: String) -> void:
-	if _busy or (not in_hub and state != "lab") or mode not in ["duel", "training"]:
+	var online := mode == "ranked" and state == "hub" and not _league_address.is_empty()
+	if _busy or (not in_hub and state != "lab") or (not online and mode not in ["duel", "training"]):
 		return
 	_busy = true
+	if online:
+		input.release_controls()
+		input.process_mode = Node.PROCESS_MODE_DISABLED
 	duel_mode = mode
 	Sfx.ui("whoosh", 0.4)
 	if is_instance_valid(theme):
@@ -472,6 +478,9 @@ func _to_duel(mode: String) -> void:
 		theme = null
 	_drop_scene()
 	await get_tree().process_frame
+	if online:
+		_enter_league()
+		return
 	var duel := DuelMatch.start(self, {"mode": "bot", "foe": "bot", "bot_tier": Tuning.i("bot.default_tier"),
 		"headless": headless, "seed": int(Save.get_value("duel_matches_played", 0)) + 1})
 	duel.process_mode = Node.PROCESS_MODE_PAUSABLE
@@ -481,6 +490,32 @@ func _to_duel(mode: String) -> void:
 	state = "duel"
 	move_child(input, -1)
 	move_child(ui, -1)
+	await ui.fade_to(0.0, Tuning.f("hub.fade_s")).finished
+	_busy = false
+
+
+## The guest owns all input and its own draft, court and exit. It does
+## not share the academy's pause screen or local DuelMatch lifecycle.
+func _enter_league() -> void:
+	in_hub = false
+	state = "league"
+	var client: Node = load("res://scripts/duel/league/league_client.gd").new()
+	scene = client
+	add_child(client)
+	client.connect("departed", _return_from_league, CONNECT_DEFERRED | CONNECT_ONE_SHOT)
+	ui.fade_to(0.0, 0.0)
+	client.call("open_client", {"address": _league_address, "port": 27643, "embedded": true})
+	_busy = false
+
+
+func _return_from_league() -> void:
+	if state != "league" or _busy:
+		return
+	_busy = true
+	_drop_scene()
+	await get_tree().process_frame
+	open_hub("dais_ranked")
+	input.process_mode = Node.PROCESS_MODE_ALWAYS
 	await ui.fade_to(0.0, Tuning.f("hub.fade_s")).finished
 	_busy = false
 

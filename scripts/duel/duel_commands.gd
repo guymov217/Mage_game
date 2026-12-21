@@ -1,11 +1,10 @@
 extends RefCounted
 ## Ordered, reliable duel input. One instance per peer per round. On the host
-## gameplay always goes through slot 1's CasterInput, including drawing, tremor,
+## gameplay always goes through the assigned seat's CasterInput, including drawing, tremor,
 ## cancellation, bow, Ward, dodge, a charge's second click and beam button-up.
 ## The wire contains no clock, spell, cost, world target or damage.
 
 enum { LOOK, DOWN, UP, CANCEL, DODGE, JUMP, SWAP, AIM, PEN }
-const REMOTE := 1
 const LIMIT := 48  # one batch, below NetMsg.MAX_STROKE_POINTS
 const RESERVE := 8     # leave room for a mouse-up even on a high-rate mouse
 const RATE := 60.0
@@ -250,13 +249,15 @@ static func _valid(packet: Dictionary) -> bool:
 	return true
 
 
-func apply(m: DuelMatch, packet: Dictionary) -> bool:
-	if not is_instance_valid(m) or not m.networked or m._building or m.decided or m.phase not in ["bow", "fight", "final_test"]:
+## The transport supplies the seat from the connection. A packet cannot
+## specify one. DuelPair uses the default seat for its single remote player.
+func apply(m: DuelMatch, packet: Dictionary, slot: int = 1) -> bool:
+	if slot not in [0, 1] or not is_instance_valid(m) or not m.networked or m._building or m.decided or m.phase not in ["bow", "fight", "final_test"]:
 		return false
 	if not _valid(packet) or packet.round != m.round_i or packet.seq <= _last:
 		return false
-	var ci: CasterInput = m.inputs[REMOTE]
-	if not is_instance_valid(ci) or ci.human or ci.wizard.slot != REMOTE or m.bot != null:
+	var ci: CasterInput = m.inputs[slot]
+	if not is_instance_valid(ci) or ci.human or ci.wizard.slot != slot or m.bot != null:
 		return false
 	_credit = minf(BURST, _credit + maxf(0.0, m.step_n - _tick) * RATE / Engine.physics_ticks_per_second)
 	_tick = m.step_n

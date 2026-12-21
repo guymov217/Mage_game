@@ -264,7 +264,11 @@ static func clean_kind(v) -> String:
 ## How many a room takes (the host and his guests): four for a campaign room, eight for an Arena room.
 var duel_room := false  # Opt-in only. The normal campaign and arena keep their existing channels.
 
+var duel_server := false  # One non-playing host plus up to eight queued/playing clients.
+
 func room_cap() -> int:
+	if duel_room and duel_server:
+		return MAX_PLAYERS + 1
 	if duel_room:
 		return 2
 	return CAMPAIGN_PLAYERS if room_kind == KIND_CAMPAIGN else MAX_PLAYERS
@@ -859,6 +863,7 @@ func _notification(what: int) -> void:
 func leave(keep_rejoin := false) -> void:
 	if not keep_rejoin:
 		duel_room = false
+		duel_server = false
 	var said := false
 	if not keep_rejoin:
 		said = say_goodbye()
@@ -1017,7 +1022,7 @@ func _on_peer_disconnected(id: int) -> void:
 	var gone: Dictionary = peers.get(id, {})
 	if peers.erase(id):
 		# (Unless he said he was going, or was turned out, the place stays his for a while: Seats.)
-		if is_host() and String(gone.get("token", "")) != "" and not bool(gone.get("bye", false)):
+		if is_host() and not duel_server and String(gone.get("token", "")) != "" and not bool(gone.get("bye", false)):
 			seats.keep(String(gone.token), String(gone.get("name", "Guest")), int(gone.get("seq", 0)), Time.get_ticks_msec())
 		_presence_size()
 		peer_left.emit(id)
@@ -1330,7 +1335,9 @@ func send_all(type: String, data, reliable := true) -> void:
 		_umsg.rpc(type, data)
 
 func send_to(id: int, type: String, data, reliable := true) -> void:
-	if not active():
+	# The lobby may still contain a seat while the transport has already
+	# dropped that peer. RPC cannot address a disconnected seat.
+	if not active() or (id > 1 and not multiplayer.get_peers().has(id)):
 		return
 	if stats_on:
 		stats[type] = int(stats.get(type, 0)) + var_to_bytes(data).size()
@@ -1620,7 +1627,7 @@ func _receive(type: String, data, from: int) -> void:
 						_turn_away(from, "password")
 						return
 					# (A guest whose line dropped comes back to the place kept for him, by the word he gave when he first came in.)
-					var token := Seats.clean_token(data.get("rt"))
+					var token := "" if duel_server else Seats.clean_token(data.get("rt"))
 					var seat := seats.take(token, Time.get_ticks_msec())
 					if seat.is_empty() and token != "":
 						seat = _retire_old_line(token, from)

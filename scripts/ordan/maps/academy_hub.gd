@@ -21,10 +21,9 @@ extends Node3D
 ##                    own roof and banners, doors closed until the trials exist
 ##   the ward         x -48..36, y -34..84
 ## The spawn faces the great hall's open doors: the brightest warm area in view (the main sign, no words).
-## Interactables (HubSpot): the spellbook, the daises, the plaques at every door. The duel is local until matchmaking
-## exists: stepping onto the Duel dais queues, the candle cups light one a second, the academy's bot is found after
-## hub.local_match_s, the arch's grille lifts onto the lattice light, and [E] (or staying on the dais) enters the duel
-## in the Duelling Courtyard (AcademySession).
+## The Duel and Training daises queue for the academy bot. The Ranked dais
+## offers the Duel hall on [E] only when this session has a league server.
+## Simply stepping on that dais never joins an online queue.
 
 const COURT := Rect2(-12.5, -2.0, 25.0, 21.0)          # plan x, y, w, h
 const HALL := Rect2(-14.5, 25.0, 29.0, 33.0)
@@ -71,6 +70,7 @@ signal duel_requested(mode: String)
 signal book_toggled(open: bool)
 signal maker_requested                 # [E] at the robing room's mirror (AcademySession opens the maker)
 
+var league_available := false       # explicit server configured by AcademySession
 var visuals := true
 var kit: HubKit
 var repair: HubRepair
@@ -107,8 +107,9 @@ var auto_tol := 0.6
 ## The hub under `parent`, with the player's wizard at `arrive` ("court": the arrival rondel; "hall": inside the great
 ## hall's doors; "dais_<mode>": on that dais, facing the arch, back from a duel; "yard": in the practice yard).
 ## `spawn` false: the academy with no player wizard (the title's backdrop); `look`: the player's look (LookData).
-static func open(parent: Node, headless: bool, arrive := "court", spawn := true, look := {}) -> AcademyHub:
+static func open(parent: Node, headless: bool, arrive := "court", spawn := true, look := {}, league := false) -> AcademyHub:
 	var h := AcademyHub.new()
+	h.league_available = league
 	parent.add_child(h)
 	h.build(not headless)
 	if spawn:
@@ -580,14 +581,17 @@ func _daises() -> void:
 				fl.visible = false
 				cups.append(fl)
 			l = _lamp(self, pos + Vector3(0, 1.2, 0), Color(1.0, 0.72, 0.42), 0.0, 4.5)
-		if bool(spec[2]):
+		var portal: bool = spec[0] == "ranked" and league_available
+		var locked := bool(spec[2]) and not portal
+		if locked:
 			kit.piece("hub_seal", "stone", pos + Vector3(0, 0.14, 0), 0.0, HubKit.cyl(0.34, 0.06), Vector3(0, 0.03, 0), Callable(), Vector3(NAN, 0, 0), 0.3)
-		var s := HubSpot.make(self, pos + Vector3(0, 0.4, 0), "use", "Enter the duel", String(spec[3]), String(spec[4]), 1.5, _enter.bind(String(spec[0])))
+		var verb := "Duel hall" if portal else "Enter the duel"
+		var s := HubSpot.make(self, pos + Vector3(0, 0.4, 0), "use", verb, String(spec[3]), String(spec[4]), 1.5, _enter.bind(String(spec[0])))
 		s.enabled = false
 		spots.append(s)
 		var card := HubSpot.make(self, pos + Vector3(0, 1.0, 0), "plaque", "Read", String(spec[3]), String(spec[4]), 0.9)
 		spots.append(card)
-		daises[spec[0]] = {"pos": pos, "locked": bool(spec[2]), "cups": cups, "light": l, "spot": s}
+		daises[spec[0]] = {"pos": pos, "locked": locked, "cups": cups, "light": l, "spot": s}
 
 
 # ================================================================================================ the library (its vestibule)
@@ -1033,9 +1037,14 @@ func _physics_process(dt: float) -> void:
 	if on != _on_dais and on != "" and not bool(daises[on].locked) and queued != on:
 		if queued != "":
 			leave_queue()
-		queued = on
-		queue_t = 0.0
-		found = false
+		if on == "ranked" and league_available:
+			# The lobby is a door, not a local bot queue. An explicit use
+			# opens it even while the server still has ranked play locked.
+			(daises[on].spot as HubSpot).enabled = true
+		else:
+			queued = on
+			queue_t = 0.0
+			found = false
 	_on_dais = on
 	if queued != "":
 		queue_t += dt
@@ -1104,7 +1113,7 @@ func pick_spot() -> HubSpot:
 	for s: HubSpot in spots:
 		if not s.enabled:
 			continue
-		if s.kind == "use" and s.verb == "Enter the duel":
+		if s.kind == "use" and s.verb in ["Enter the duel", "Duel hall"]:
 			var dp := s.global_position
 			if Vector2(p.x - dp.x, p.z - dp.z).length() < Tuning.f("hub.dais_r_m"):
 				return s

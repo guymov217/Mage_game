@@ -1,0 +1,130 @@
+"""Run a local server and two independent players. Set GODOT to Godot 4.7.2.
+
+All credentials, server data and player profiles are throwaway. Only sanitized
+process logs survive. Scripted round verdicts cover the two casual wins.
+"""
+import argparse
+import json
+import math
+import os
+from pathlib import Path
+import re
+import subprocess
+import sys
+import tempfile
+import time
+
+
+ROLES = ("server", "alice", "bob")
+RESULT = "LEAGUE_RESULT "
+
+
+def sanitized(log):
+    return re.sub(r"(?i)[0-9a-f]{32}", "[redacted]", log.read_text(encoding="utf-8", errors="replace"))
+
+
+def launch(role, root, scratch, port):
+    user = scratch / role
+    user.mkdir()
+    env = os.environ.copy()
+    for key in ("APPDATA", "LOCALAPPDATA", "XDG_DATA_HOME", "XDG_CONFIG_HOME", "XDG_CACHE_HOME", "HOME"):
+        env[key] = str(user)
+    env["ORDAN_LEAGUE_PROBE_DIR"] = str(scratch)
+    env["ORDAN_DUEL_RESULTS"] = str(user / "reports")
+    command = [env.get("GODOT", "godot"), "--path", str(root), "--headless", "--max-fps", "120",
+               "--", "--probe", "league_probe", role, str(port)]
+    log = user / "run.log"
+    with log.open("wb") as stream:
+        process = subprocess.Popen(command, env=env, stdout=stream, stderr=subprocess.STDOUT)
+    return process, log
+
+
+def check(results):
+    server = results["server"]
+    if server["matches"] != 3 or server["casts"] != [4, 4] or server["verdicts"] != 4:
+        return False
+    for role in ROLES[1:]:
+        client = results[role]
+        if client["matches"] != 3 or client["casts"] != 4 or client["frames"] < 10:
+            return False
+        if client["outcomes"] != ([1, 0, 0] if role == "alice" else [0, 1, 1]):
+            return False
+        confirmed = server["profiles"][role]
+        profile = client["profile"]
+        for field in ("rating", "rd"):
+            if not math.isclose(confirmed[field], profile[field], abs_tol=0.001):
+                return False
+        for field in ("placements", "games", "wins", "season", "eligible"):
+            if confirmed[field] != profile[field]:
+                return False
+        if (profile["games"], profile["wins"], profile["placements"], profile["eligible"]) != (11, 10, 1, True):
+            return False
+    return results["alice"]["profile"]["rating"] < 1500 < results["bob"]["profile"]["rating"]
+
+
+def run(root, logs, scratch, port):
+    children = {}
+    try:
+        children["server"] = launch("server", root, scratch, port)
+        server, log = children["server"]
+        deadline = time.monotonic() + 150
+        while "LEAGUE_READY" not in log.read_text(errors="replace"):
+            if server.poll() is not None or "SCRIPT ERROR" in log.read_text(errors="replace") or time.monotonic() > deadline:
+                print("League server failed to open", sanitized(log)[-1200:])
+                return 1
+            time.sleep(0.2)
+        for role in ROLES[1:]:
+            children[role] = launch(role, root, scratch, port)
+        deadline = time.monotonic() + 350
+        results = {}
+        while len(results) < len(ROLES):
+            for role, (proc, log) in children.items():
+                if role in results:
+                    continue
+                rc = proc.poll()
+                output = sanitized(log)
+                records = [line[len(RESULT):] for line in output.splitlines() if line.startswith(RESULT)]
+                if rc is None and "ERROR:" not in output and time.monotonic() < deadline:
+                    continue
+                if rc != 0 or "ERROR:" in output or len(records) != 1:
+                    print("Probe failed", role, "exit", rc, output[-1500:], flush=True)
+                    return 1
+                record = json.loads(records[0])
+                print(record, flush=True)
+                if record["role"] != role or not record["passed"]:
+                    return 1
+                results[role] = record
+            time.sleep(0.25)
+        if not check(results):
+            print("League results disagree")
+            return 1
+        print("League passed. Both casual results and the ranked forfeit agree with the saved ratings.")
+        return 0
+    finally:
+        for role, (proc, log) in children.items():
+            if proc.poll() is None:
+                proc.kill()
+                proc.wait()
+            (logs / (role + ".log")).write_text(sanitized(log), encoding="utf-8")
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--port", type=int, default=27695)
+    parser.add_argument("--logs", type=Path)
+    args = parser.parse_args()
+    if not 1024 <= args.port < 65536:
+        parser.error("--port must be between 1024 and 65535")
+    root = Path(__file__).resolve().parents[1]
+    logs = (args.logs or Path(tempfile.mkdtemp(prefix="ordan_league_"))).resolve()
+    logs.mkdir(exist_ok=True, parents=True)
+    print("League logs", logs, flush=True)
+    with tempfile.TemporaryDirectory(prefix="run-", dir=logs) as folder:
+        scratch = Path(folder).resolve()
+        if scratch.parent != logs:
+            raise RuntimeError("Temporary profiles outside log folder")
+        return run(root, logs, scratch, args.port)
+
+
+if __name__ == "__main__":
+    sys.exit(main())

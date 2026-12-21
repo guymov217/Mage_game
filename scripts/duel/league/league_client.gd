@@ -1,0 +1,250 @@
+extends "res://scripts/duel/duel_pair.gd"
+## The same camera, strokes, HUD, world and pose path as a private guest.
+## The dedicated host can assign either seat and can admit another pair
+## after the result, so both match and round must match before applying data.
+const Rules = preload("res://scripts/duel/duel_draft.gd")
+const Store = preload("res://scripts/duel/league/league_store.gd")
+const View = preload("res://scripts/duel/league/queue_view.gd")
+
+signal departed
+var state := "connecting"
+var profile := {}
+var last_result := {}
+var bans := []
+var ranked := false
+var view: Variant
+var _picker: Variant
+var _choice := ""
+var _save_key := ""
+var _theme: ThemePlayer
+
+
+func open_client(options: Dictionary) -> void:
+	var port := int(options.get("port", 27643))
+	if DisplayServer.get_name() != "headless":
+		_theme = ThemePlayer.make(self, options.get("embedded", false))
+		view = View.open(self)
+		view.join_requested.connect(join)
+		view.cancel_requested.connect(_cancel)
+		view.leave_requested.connect(_leave)
+	var opts := options.duplicate()
+	opts.port = port
+	opts.password = OS.get_environment("ORDAN_DUEL_PASSWORD")
+	_deadline = Time.get_ticks_msec() + WAIT_MS
+	open(false, opts)
+	# A broken connection ends this duel. Do not silently return as a new seat.
+	net.rejoin.clear()
+
+
+func _status_text(line: String) -> void:
+	if not is_instance_valid(view):
+		return
+	if line.is_empty():
+		view.hide()
+	else:
+		view.show()
+		view.show_status("Connecting to the duel server" if state == "connecting" else "Preparing the courtyard")
+
+
+func _send_guest(data: Dictionary) -> void:
+	# Rendering a new court can compile shaders on the first few frames.
+	# Do not start the server clock or snapshot stream during this stall.
+	if data.op == "ready" and is_instance_valid(m) and not m.headless():
+		var connection := _connection
+		for i in 3:
+			await RenderingServer.frame_post_draw
+			if closed or connection != _connection or state != "build":
+				return
+	if data.op == "input":
+		data.seen = _seq
+	data.session = _session
+	super._send_guest(data)
+
+
+func join(want_ranked: bool) -> void:
+	if state in ["lobby", "result"] and (not want_ranked or profile.get("eligible", false)):
+		state = "joining"
+		_send_guest({"op": "join", "ranked": want_ranked})
+
+
+func _cancel() -> void:
+	if state == "queued":
+		_send_guest({"op": "cancel"})
+
+
+func pick(school: String) -> void:
+	if state == "draft" and _choice.is_empty() and school in Rules.allowed([]):
+		_choice = school
+		_send_guest({"op": "pick", "school": school})
+
+
+func forfeit() -> void:
+	if state in ["draft", "reveal", "build", "play"]:
+		state = "leaving"
+		waiting = true
+		_send_guest({"op": "forfeit"})
+		_deadline = Time.get_ticks_msec() + WAIT_MS
+
+
+func _leave() -> void:
+	close()
+	if _options.get("embedded", false):
+		departed.emit()
+	else:
+		get_tree().quit()
+
+
+func _clear_court() -> void:
+	_connection += 1
+	if is_instance_valid(_picker):
+		_picker.queue_free()
+	_picker = null
+	if is_instance_valid(m):
+		m.process_mode = Node.PROCESS_MODE_DISABLED
+		m.queue_free()
+		m = null
+	commands = null
+	world = null
+	pose = null
+	_ready_round = 0
+	_parts = Frames.new()
+	_seq = 0
+	_first = true
+	_opening = false
+	waiting = true
+	_deadline = 0
+	Input.use_accumulated_input = _old_accumulated
+	if is_instance_valid(view):
+		view.show()
+		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+
+
+func _fail(reason: String) -> void:
+	if closed:
+		return
+	_clear_court()
+	state = "error"
+	close()
+	var label := reason if reason in ["Profile already connected", "Connection lost", "Server busy", "Result could not be saved"] else "Server unavailable"
+	if is_instance_valid(view):
+		view.show_status(label)
+	print("LEAGUE ", label)
+	failed.emit(label)
+
+
+func _disconnected() -> void:
+	_fail("Connection lost")
+
+
+func _message(kind: String, data: Variant, sender: int) -> void:
+	if closed or sender != 1 or kind != "duel_out" or not data is Dictionary or not data.get("op") is String:
+		return
+	match data.op:
+		"hall":
+			if state == "connecting" and data.get("v") == 1 and Store.valid_id(data.get("server_id")):
+				_save_key = "league_server_" + data.server_id
+				_send_guest({"op": "identity", "v": 1, "handle": str(Save.get_value(_save_key, "")),
+					"lesson": Save.get_value("first_lesson_done", false) == true, "look": _look()})
+		"error":
+			_fail(str(data.get("reason", "")))
+		"lobby":
+			if _save_key.is_empty() or not Store.valid_id(data.get("handle")) or not data.get("profile") is Dictionary:
+				return
+			_deadline = 0
+			if data.handle != Save.get_value(_save_key, ""):
+				Save.set_value(_save_key, data.handle)
+			state = "lobby"
+			profile = data.profile
+			if is_instance_valid(view):
+				view.show_lobby(profile)
+		"queued":
+			if state not in ["joining", "queued"] or not data.get("ranked") is bool or not data.get("position") is int:
+				return
+			state = "queued"
+			ranked = data.ranked
+			if is_instance_valid(view):
+				view.show_queue(ranked, data.position, int(profile.games))
+		"draft":
+			if state != "queued" or data.get("ranked") != ranked or not data.get("session") is int \
+					or data.session <= _session or data.get("seat") not in [0, 1]:
+				return
+			_session = data.session
+			state = "draft"
+			local_seat = data.seat
+			_choice = ""
+			bans = []
+			if is_instance_valid(view):
+				view.hide()
+				_picker = load("res://scripts/duel/draft_view.gd").open(self, local_seat)
+				_picker.chosen.connect(pick)
+		_:
+			if data.get("session") != _session or state not in ["draft", "reveal", "build", "play", "leaving"]:
+				return
+			_match_packet(data)
+
+
+func _match_packet(data: Dictionary) -> void:
+	match data.op:
+		"reveal":
+			if state == "draft" and Rules.valid(data.get("bans")) and data.bans[local_seat] == _choice:
+				state = "reveal"
+				bans = data.bans
+				if is_instance_valid(_picker):
+					_picker.show_result(bans)
+					_theme.fade_out(2.5)
+		"build":
+			if state in ["reveal", "play"] and not _opening and data.get("bans") == bans and Rules.valid(bans):
+				if is_instance_valid(_picker):
+					_picker.queue_free()
+					_picker = null
+				state = "build"
+				_guest_round(data)
+		"ping":
+			if data.get("token") is int:
+				net.send_host("duel_in", {"op": "pong", "session": _session, "token": data.token}, false)
+		"result":
+			if not data.get("profile") is Dictionary or not data.get("score") is Array or data.score.size() != 2 \
+					or data.get("won") not in [-2, -1, 0, 1] or data.get("ranked") != ranked:
+				return
+			last_result = data
+			profile = data.profile
+			_clear_court()
+			state = "result"
+			if is_instance_valid(view):
+				if is_instance_valid(_theme):
+					_theme.stop()
+					_theme.queue_free()
+				_theme = ThemePlayer.make(self, true)
+				view.show_result(profile, data.won, data.score, data.delta, ranked, data.reason)
+		"state", "part", "world", "journal", "hud":
+			if state in ["play", "build"]:
+				super._message("duel_out", data, 1)
+
+
+func _start() -> void:
+	if is_instance_valid(_theme):
+		_theme.stop()
+		_theme.queue_free()
+		_theme = null
+	var opts := {"mode": "net", "foe": "dummy", "seed": _options.seed, "ranked": ranked, "replica": true,
+		"room_looks": _room_looks, "peer_name": _names[1 - local_seat], "local_slot": local_seat, "bans": bans}
+	if _options.get("probe", false):
+		opts.merge({"probe": true, "clear_lane": true, "round_s": 18.0, "final_test_at_s": 14.0, "between_s": 0.5})
+	m = DuelMatch.start(self, opts)
+
+
+func _resume() -> void:
+	state = "play"
+	super._resume()
+
+
+func _input(event: InputEvent) -> void:
+	if closed or state not in ["play", "draft", "reveal"]:
+		return
+	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_ESCAPE \
+			and (state != "play" or Input.mouse_mode != Input.MOUSE_MODE_CAPTURED):
+		forfeit()
+		get_viewport().set_input_as_handled()
+		return
+	if state == "play":
+		super._input(event)

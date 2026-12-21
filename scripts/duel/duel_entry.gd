@@ -5,6 +5,8 @@ extends RefCounted
 ##   -- --duel-bot [tier] [seed]   an offline best of three in the courtyard against the bot (tier 1..bot.levels, default
 ##                                 bot.default_tier: Student, the tier a new player meets first; seed default 1)
 ##   --duel-draft adds a blind ban per player when hosting or training against the bot.
+##   --headless -- --duel-server [port] [--duel-lan]   non-playing authority, default 27643
+##   -- --duel-queue [address] [port]   casual or ranked, two separate clients
 ##   -- --duel-host [port] [--duel-lan]   loopback by default, explicit LAN opt-in
 ##   -- --duel-join [address] [port]      connect to the host
 ##   -- --duel-steam-host                 friends room when the Steam extension is available
@@ -13,6 +15,9 @@ extends RefCounted
 
 
 static func maybe_start(main: Node, args: PackedStringArray) -> bool:
+	if args.has("--duel-server") or args.has("--duel-queue"):
+		_league(main, args)
+		return true
 	if args.has("--duel-host") or args.has("--duel-join") or args.has("--duel-steam-host") or args.has("--duel-steam-join"):
 		return load("res://scripts/duel/duel_pair.gd").launch(main, args)
 	var i := args.find("--duel-bot")
@@ -31,6 +36,26 @@ static func maybe_start(main: Node, args: PackedStringArray) -> bool:
 	else:
 		_bot_start(main, opts)
 	return true
+
+
+static func _league(main: Node, args: PackedStringArray) -> void:
+	const Server = preload("res://scripts/duel/league/league_server.gd")
+	const Pair = preload("res://scripts/duel/duel_pair.gd")
+	var i := args.find("--duel-server")
+	if i >= 0:
+		var server := Server.new()
+		main.add_child(server)
+		var port := int(Pair._arg(args, i + 1, str(Server.PORT)))
+		if not server.open_server({"port": port, "loopback": not args.has("--duel-lan")}):
+			printerr("Ordan server failed. Check --headless, port and ledger.")
+			main.get_tree().quit(1)
+		return
+	i = args.find("--duel-queue")
+	var address := OS.get_environment("ORDAN_DUEL_ADDRESS").strip_edges()
+	var client: Variant = load("res://scripts/duel/league/league_client.gd").new()
+	main.add_child(client)
+	client.open_client({"address": Pair._arg(args, i + 1, "127.0.0.1" if address.is_empty() else address),
+		"port": int(Pair._arg(args, i + 2, str(Server.PORT)))})
 
 
 static func _bot_selection(main: Node, opts: Dictionary) -> void:

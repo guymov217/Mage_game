@@ -8,10 +8,12 @@ signal entry(row: Dictionary)
 signal resolved(data: Dictionary)
 
 var pending := {}
+var relay_only := false
 
 
-static func attach(c: Courtyard, casters: Array) -> Node:
+static func attach(c: Courtyard, casters: Array, relay := false) -> Node:
 	var observer := new()
+	observer.relay_only = relay
 	observer.name = "CastRecord"
 	c.add_child(observer)
 	var spells := c.get_node("DuelSpells") as DuelSpells
@@ -76,6 +78,10 @@ func _finish(ev: CastEvent, surface: String, notify := true) -> void:
 		"inverse": s.polarity != RecognitionResult.Polarity.NORMAL, "trace": Book.trace_of(ev.stroke),
 		"mixed": s.quality == RecognitionResult.Quality.CLEAN and s.form in SpellPresenter.FORMS_FX,
 		"outcome": "known" if surface != "" else "tried", "surface": surface}
+	if relay_only:
+		if notify:
+			resolved.emit(data)
+		return
 	var row := _save(data, 0)
 	if not notify or row.is_empty():
 		return
@@ -85,7 +91,7 @@ func _finish(ev: CastEvent, surface: String, notify := true) -> void:
 
 
 ## A guest gets only the authority's result, never a nickname, file data or a client claim.
-static func receive(data: Variant) -> Dictionary:
+static func receive(data: Variant, local_slot := 1) -> Dictionary:
 	if not data is Dictionary or not data.get("slot") is int or data.slot not in [0, 1]:
 		return {}
 	if not data.get("inverse") is bool or not data.get("trace") is PackedVector2Array or data.trace.size() > Book.MAX_TRACE:
@@ -107,7 +113,7 @@ static func receive(data: Variant) -> Dictionary:
 		return {}
 	if (data.outcome == "known") != (data.surface != ""):
 		return {}
-	return _save(data, 1)
+	return _save(data, local_slot)
 
 
 static func _save(data: Dictionary, local_slot: int) -> Dictionary:

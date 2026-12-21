@@ -22,6 +22,7 @@ signal events_applied(batch: Array)
 var net: Variant
 var host := false
 var peer := 0
+var local_seat := 1  # Replica seat. A dedicated server assigns either seat.
 var m: DuelMatch
 var commands: Variant
 var pose: Variant
@@ -329,7 +330,7 @@ func _message(kind: String, data: Variant, sender: int) -> void:
 					_apply_pose(data.frame)
 			"journal":
 				if _same_round(data) and not m.headless() and not _options.get("probe", false):
-					load("res://scripts/ordan/book/cast_record.gd").receive(data.get("event"))
+					load("res://scripts/ordan/book/cast_record.gd").receive(data.get("event"), local_seat)
 			"hud":
 				if _same_round(data) and is_instance_valid(m.court.hud):
 					m.court.hud.apply_notice(data.get("event"))
@@ -423,7 +424,7 @@ func _guest_round(d: Dictionary) -> void:
 		return
 	commands = Commands.new()
 	pose = Pose.new()
-	pose.freeze(m)
+	pose.freeze(m, local_seat)
 	if world == null or _ready_round != m.round_i:
 		world = World.new()
 		world.bind(m, false)
@@ -431,7 +432,11 @@ func _guest_round(d: Dictionary) -> void:
 	_clock = 0.0
 	_opening = false
 	_first = true
-	net.send_host("duel_in", {"op": "ready", "round": m.round_i})
+	_send_guest({"op": "ready", "round": m.round_i})
+
+
+func _send_guest(data: Dictionary) -> void:
+	net.send_host("duel_in", data)
 
 
 func _resume() -> void:
@@ -442,7 +447,7 @@ func _resume() -> void:
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 		Input.use_accumulated_input = false
 	_status_text("")
-	print("DUEL ready slot=", int(not host), " round=", m.round_i)
+	print("DUEL ready slot=", 0 if host else local_seat, " round=", m.round_i)
 
 
 func _send_pose(force: bool) -> void:
@@ -468,7 +473,7 @@ func _apply_pose(d: Dictionary) -> void:
 		return
 	if d.get("phase") not in ["bow", "fight", "final_test", "over", "match_over"]:
 		return
-	if not d.get("fighters") is Array or d.fighters.size() != 2 or not d.fighters[1] is Dictionary:
+	if not d.get("fighters") is Array or d.fighters.size() != 2 or not d.fighters[local_seat] is Dictionary:
 		return
 	if _first:
 		_first = false
@@ -485,7 +490,7 @@ func _apply_pose(d: Dictionary) -> void:
 					m._set_phase("over")
 					if is_instance_valid(m._music):
 						var slot := int(m.last.get("winner_slot", -1))
-						m._music.finish(-1 if slot < 0 else 1 - slot, m.last.get("cause", "") in ["time", "draw"])
+						m._music.finish(-1 if slot < 0 else int(slot != local_seat), m.last.get("cause", "") in ["time", "draw"])
 					m.round_ended.emit(m.last)
 				if d.phase == "match_over":
 					m.winner = int(d.winner)
@@ -494,7 +499,7 @@ func _apply_pose(d: Dictionary) -> void:
 					m._end_match()
 	pose.apply(m, d)
 	_seq = d.seq
-	var mine: Dictionary = d.fighters[1]
+	var mine: Dictionary = d.fighters[local_seat]
 	commands.wand = Stroke.Hand.LEFT if mine.get("wand") == "L" else Stroke.Hand.RIGHT
 	commands.charged = bool(mine.get("charged", false))
 	commands.playing = m.phase in ["fight", "final_test"]
@@ -532,13 +537,13 @@ func _physics_process(dt: float) -> void:
 			_send_pose(changed)
 	elif _clock >= 1.0 / SEND_HZ and m.phase in ["bow", "fight", "final_test"]:
 		_clock = fmod(_clock, 1.0 / SEND_HZ)
-		net.send_host("duel_in", {"op": "input", "body": commands.sample(m.round_i)})
+		_send_guest({"op": "input", "body": commands.sample(m.round_i)})
 
 
 func _input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_ESCAPE:
 		if not host and not waiting and m != null and m.phase != "match_over" and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
-			commands.clear_input(m.inputs[1])
+			commands.clear_input(m.inputs[local_seat])
 			Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 			return
 		close()
@@ -551,13 +556,13 @@ func _input(event: InputEvent) -> void:
 			Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 			get_viewport().set_input_as_handled()
 		return
-	if commands.input(event, m.inputs[1]):
+	if commands.input(event, m.inputs[local_seat]):
 		get_viewport().set_input_as_handled()
 
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_APPLICATION_FOCUS_OUT and not host and not closed and not waiting and m != null and not m._building:
-		commands.clear_input(m.inputs[1])
+		commands.clear_input(m.inputs[local_seat])
 
 
 func _fail(reason: String) -> void:

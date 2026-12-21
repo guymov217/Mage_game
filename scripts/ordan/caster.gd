@@ -161,6 +161,8 @@ static func mvp_symbols() -> Array:
 ## What the recognizer is told about him now (the symbols he may draw, a ringing head).
 func read_opts() -> Dictionary:
 	var o := {}
+	if ctx != null and ctx.ranked:
+		o["ranked"] = true
 	if ink_penalty > 0.0 or leech_penalty > 0.0:
 		o["ink"] = ink_penalty
 		o["leech"] = leech_penalty

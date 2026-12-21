@@ -688,5 +688,92 @@
  ],
  "%s is banned for this duel.": [
   "scripts/ordan/ordan_hud.gd:318"
+ ],
+ "Duel hall": [
+  "scripts/duel/league/queue_view.gd"
+ ],
+ "Casual duel": [
+  "scripts/duel/league/queue_view.gd"
+ ],
+ "Find opponent": [
+  "scripts/duel/league/queue_view.gd"
+ ],
+ "Casual wins": [
+  "scripts/duel/league/queue_view.gd"
+ ],
+ "Duels played": [
+  "scripts/duel/league/queue_view.gd"
+ ],
+ "Season": [
+  "scripts/duel/league/queue_view.gd"
+ ],
+ "Placements": [
+  "scripts/duel/league/queue_view.gd"
+ ],
+ "Rating": [
+  "scripts/duel/league/queue_view.gd"
+ ],
+ "Searching for an opponent": [
+  "scripts/duel/league/queue_view.gd"
+ ],
+ "Queue position": [
+  "scripts/duel/league/queue_view.gd"
+ ],
+ "Duel again": [
+  "scripts/duel/league/queue_view.gd"
+ ],
+ "Return to lobby": [
+  "scripts/duel/league/queue_view.gd"
+ ],
+ "You": [
+  "scripts/duel/league/queue_view.gd"
+ ],
+ "Locked": [
+  "scripts/duel/league/queue_view.gd"
+ ],
+ "Opponent left": [
+  "scripts/duel/league/queue_view.gd"
+ ],
+ "You left": [
+  "scripts/duel/league/queue_view.gd"
+ ],
+ "Match cancelled": [
+  "scripts/duel/league/queue_view.gd"
+ ],
+ "Result could not be saved": [
+  "scripts/duel/league/queue_view.gd"
+ ],
+ "Connecting to the duel server": [
+  "scripts/duel/league/queue_view.gd"
+ ],
+ "Connection lost": [
+  "scripts/duel/league/queue_view.gd"
+ ],
+ "Profile already connected": [
+  "scripts/duel/league/queue_view.gd"
+ ],
+ "Waiting for the other player": [
+  "scripts/duel/league/queue_view.gd"
+ ],
+ "Preparing the courtyard": [
+  "scripts/duel/league/queue_view.gd"
+ ],
+ "Server unavailable": [
+  "scripts/duel/league/queue_view.gd"
+ ],
+ "Server busy": [
+  "scripts/duel/league/queue_view.gd"
+ ],
+ "Choose a school to ban": [
+  "scripts/duel/league/queue_view.gd"
+ ],
+ "New players only · Fewer than 10 casual duels": [
+  "scripts/duel/league/queue_view.gd"
+ ],
+ "Experienced players only · 10 or more casual duels": [
+  "scripts/duel/league/queue_view.gd"
+ ],
+ "In different groups? Play together in a private room.": [
+  "scripts/duel/league/queue_view.gd"
  ]
 }

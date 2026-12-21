@@ -11,6 +11,7 @@ const SHAPES := ["front", "cone", "corridor", "cloud", "pool", "roll", "ring", "
 const SURFACES := ["body", "ward", "floor", "wood", "stone", "none", "water", "metal"]
 var _court: Courtyard
 var _host := false
+var _local_slot := 1
 var _director: VfxDirector
 var _props: Array = []
 var _pending: Array = []
@@ -47,6 +48,7 @@ class Field extends VoxelShape:
 
 
 func bind(m: DuelMatch, is_host: bool) -> void:
+	_local_slot = int(m.opts.get("local_slot", 1))
 	# A resumed connection keeps the original prop indices and running effects.
 	if is_instance_valid(_court) and _court == m.court and is_host == _host:
 		return
@@ -308,8 +310,9 @@ func _play(a: Array) -> void:
 		return
 	_last_id = id
 	var w: Wizard = _court.wizards[a[2]]
-	var o := {"draw_only": true, "caster_fighter": w.f, "view": "caster" if a[2] == 1 else "",
-		"threat": a[2] == 0, "school": a[4], "school2": a[5], "from": a[6], "to": a[7],
+	var mine := w.slot == _local_slot
+	var o := {"draw_only": true, "caster_fighter": w.f, "view": "caster" if mine else "",
+		"threat": not mine, "school": a[4], "school2": a[5], "from": a[6], "to": a[7],
 		"size": a[8], "charge": a[9], "J": a[10], "hold_s": a[11], "variant": a[12]}
 	match a[3]:
 		"wall":

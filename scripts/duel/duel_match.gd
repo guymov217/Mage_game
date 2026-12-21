@@ -207,14 +207,18 @@ func _next_round() -> void:
 	court = c
 	_duellists(rs)
 	last_contacts.clear()
-	if int(opts.get("local_slot", 0)) == 0:
+	if opts.get("dedicated", false):
+		c.hits.landed.connect(_landed)
+		load("res://scripts/ordan/book/cast_record.gd").attach(c, casters, true)
+	elif int(opts.get("local_slot", 0)) == 0 and not opts.get("replica", false):
 		c.hits.landed.connect(_landed)
 		if not headless() and not opts.get("probe", false):
 			load("res://scripts/ordan/book/cast_record.gd").attach(c, casters)
 	_feel_setup()
 	SpellLabel.policy = "duel"
 	c.rules.round_over.connect(_on_round_over)
-	replay = DuelReplay.attach(c, self)
+	if not opts.get("dedicated", false):
+		replay = DuelReplay.attach(c, self)
 	if c.hud != null:
 		c.hud.bind_duel(self, int(opts.get("local_slot", 0)))
 	clock = 0.0
@@ -261,6 +265,12 @@ func _duellists(rs: int) -> void:
 		var w: Wizard = court.wizards[s]
 		var ci: CasterInput = inputs[s]
 		var cs: Caster = casters[s]
+		cs.ctx.ranked = bool(opts.get("ranked", false))
+		if opts.get("dedicated", false):
+			ci.human = false
+			ci.frame_clock = true
+			ci.set_process_input(false)
+			cams[s].frame_clock = true
 		ci.bow_pressed.connect(_bow.bind(s))
 		cs.draw_then_aim = true
 		cs.forms_allowed = Tuning.arr("duel.forms").duplicate()

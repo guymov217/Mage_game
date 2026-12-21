@@ -172,27 +172,38 @@ func state() -> Dictionary:
 ## client enters this decision. Round down so a step cannot exceed the cap.
 func set_host_rtt_ms(rtt_ms: float) -> void:
 	var m := DuelMatch.current
-	if not is_instance_valid(m) or not m.networked or int(m.opts.get("local_slot", 0)) != 0 \
-			or m.wizard(1) != wizard or not is_instance_valid(m.court.solid):
+	if not is_instance_valid(m) or not m.networked or not is_instance_valid(m.court) or not is_instance_valid(m.court.solid):
+		return
+	if not is_instance_valid(wizard) or m.wizard(wizard.slot) != wizard:
+		return
+	if not m.opts.get("dedicated", false) and (int(m.opts.get("local_slot", 0)) != 0 or wizard.slot != 1):
 		return
 	var ms := clampf(rtt_ms * 0.5, 0.0, Tuning.f("defense.rewind_ms")) if is_finite(rtt_ms) else 0.0
 	bolt_grace_ticks = floori(ms * Engine.physics_ticks_per_second / 1000.0)
-	m.court.solid.ward_window = _bolt_window if bolt_grace_ticks > 0 else Callable()
+	# One callback for the whole court. An update from one connection must
+	# never replace the other defender's window or turn it off.
+	var other := of(m.wizard(1 - wizard.slot))
+	var active := bolt_grace_ticks > 0 or (other != null and other.bolt_grace_ticks > 0)
+	m.court.solid.ward_window = DuelWard._bolt_window if active else Callable()
 
 
 ## Only a frontal first contact on the remote wizard can wait. The original
 ## sweep already excluded dodges. The ordinary Ward law still decides at
 ## resolution, including its facing, a broken pane and competing impacts.
-func _bolt_window(p: SolidPieces.Piece, part: VoxelPart) -> int:
-	if up or not is_instance_valid(wizard) or part.fighter != wizard.f or part.severed or part.missing:
+static func _bolt_window(p: SolidPieces.Piece, part: VoxelPart) -> int:
+	if part.severed or part.missing or not part.fighter is Fighter:
+		return 0
+	var ward := of_fighter(part.fighter)
+	if ward == null or ward.bolt_grace_ticks <= 0 or ward.up or not is_instance_valid(ward.wizard):
 		return 0
 	var m := DuelMatch.current
-	if not is_instance_valid(m) or m.phase != "fight" or m.wizard(1) != wizard or p.caster != m.wizard(0).f:
+	var slot := ward.wizard.slot
+	if not is_instance_valid(m) or m.phase != "fight" or m.wizard(slot) != ward.wizard or p.caster != m.wizard(1 - slot).f:
 		return 0
-	if not can_raise() or not covers_dir(p.vel):
+	if not ward.can_raise() or not ward.covers_dir(p.vel):
 		return 0
 	var left := minf(m.final_test_at_s(), m.round_s()) - m.clock
-	return mini(bolt_grace_ticks, maxi(0, floori(left * Engine.physics_ticks_per_second) - 1))
+	return mini(ward.bolt_grace_ticks, maxi(0, floori(left * Engine.physics_ticks_per_second) - 1))
 
 
 ## The final test seals it (DuelMatch): lowered at once and never raised again this round.

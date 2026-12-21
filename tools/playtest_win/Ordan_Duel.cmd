@@ -33,10 +33,16 @@ echo    D    Practice school bans against the Student bot
 echo    V    Host a LAN duel with school bans - guest chooses J
 echo    P    Practice spells at the wooden target
 echo    T    Host a test duel with 120 ms added round-trip delay
+echo    S    Run the dedicated duel server on this trusted LAN
+echo    M    Enter the duel hall - casual and ranked queues
+echo    C    Academy with a duel server address
 echo    Q    Quit
 echo.
-choice /C HJBPTALYGDVQ /N /M "Choose a mode   "
-if errorlevel 12 exit /b 0
+choice /C HJBPTALYGDVSMCQ /N /M "Choose a mode   "
+if errorlevel 15 exit /b 0
+if errorlevel 14 goto Connected
+if errorlevel 13 goto Match
+if errorlevel 12 goto Server
 if errorlevel 11 goto DraftHost
 if errorlevel 10 goto DraftBot
 if errorlevel 9 goto Grimoire
@@ -49,6 +55,21 @@ if errorlevel 3 goto Bot
 if errorlevel 2 goto Join
 if errorlevel 1 goto Host
 exit /b 1
+:Server
+echo Keep this window open. On both computers use M with the same server address.
+echo Use only on a trusted LAN. Do not forward the port to the Internet.
+powershell.exe -NoProfile -Command "$env:ORDAN_DUEL_LAUNCHER_PID=[string]$PID; $proc=Start-Process -WindowStyle Hidden -FilePath $env:ENGINE -WorkingDirectory $env:GAME -ArgumentList '--headless','--path','.','--','--duel-server','27643','--duel-lan' -PassThru; Write-Host 'Starting Ordan on UDP 27643...'; if($proc.WaitForExit(8000)){Write-Host 'Startup failed. Check the port and Godot log.';exit 1}; Read-Host 'Press Enter to shut down this server after all matches' | Out-Null"
+if errorlevel 1 pause
+exit /b
+:Connected
+set "MODE="
+goto Address
+:Match
+set "MODE=--duel-queue"
+:Address
+set "ORDAN_DUEL_ADDRESS=127.0.0.1"
+set /p "ORDAN_DUEL_ADDRESS=Server LAN address [Enter for this computer]   "
+goto Play
 :Academy
 set "MODE="
 goto Play
