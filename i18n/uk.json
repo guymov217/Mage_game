@@ -298,5 +298,11 @@
  "Dash through the shockwave": "Пройдіть хвилю ривком",
  "Dodge the dive": "Ухиліться від атаки згори",
  "Arrives in %d s": "За %d с",
- "Targeting you": "Ви під прицілом"
+ "Targeting you": "Ви під прицілом",
+ "Alchemy Lab": "Лабораторія алхімії",
+ "Greenhouse": "Оранжерея",
+ "Founders' Graveyard": "Могили засновників",
+ "Shoot flasks from cover. Ignite oil or spill acid.": "Бийте по колбах з укриття. Запаліть олію або розлийте кислоту.",
+ "Water grows cover. Fire burns it. Earth breaks the glass above.": "Вода вирощує укриття. Вогонь їх спалює. Земля розбиває скляний дах.",
+ "Fog hides trails beyond %d m. Strike graves to wake the dead.": "Туман ховає сліди далі за %d м. Бийте по могилах, щоб розбудити мертвих."
 }

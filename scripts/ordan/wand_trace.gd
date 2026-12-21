@@ -155,6 +155,14 @@ func _face_view() -> void:
 	var eye := get_viewport().get_camera_3d()
 	if eye == null:
 		return
+	# Hide just the rendered ink. A bot observing from another angle
+	# must still evaluate its own sightline and distance independently.
+	var room := get_parent() as Courtyard
+	if room != null and room.relics != null and room.relics.fog > 0.0 and is_instance_valid(core):
+		var show_ink := not eye is MagisterCam or room.can_read_trace(eye.wizard, _wizard)
+		core.visible = show_ink
+		halo.visible = show_ink
+		sparks.visible = show_ink
 	var side := (eye.global_position - global_position).dot(normal)
 	var x := 1.0 if side > 0.0 else -1.0
 	if x != _view_x:

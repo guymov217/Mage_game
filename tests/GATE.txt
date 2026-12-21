@@ -231,3 +231,5 @@ test_team_bots
 # Phase 6. Open free-for-all with scoring and returns.
 test_open_arena
 test_open_creatures
+# Phase 6. College map contacts, sight and restore.
+test_college_arenas

@@ -298,5 +298,11 @@
  "Dash through the shockwave": "Traverse l’onde d’une ruée",
  "Dodge the dive": "Esquive le piqué",
  "Arrives in %d s": "Arrive dans %d s",
- "Targeting you": "Tu es la cible"
+ "Targeting you": "Tu es la cible",
+ "Alchemy Lab": "Labo d’alchimie",
+ "Greenhouse": "Serre",
+ "Founders' Graveyard": "Tombes des fondateurs",
+ "Shoot flasks from cover. Ignite oil or spill acid.": "À couvert, visez les fioles. Enflammez l’huile ou renversez l’acide.",
+ "Water grows cover. Fire burns it. Earth breaks the glass above.": "L’eau fait pousser un abri. Le feu le brûle. La terre brise la verrière.",
+ "Fog hides trails beyond %d m. Strike graves to wake the dead.": "La brume cache les traces au-delà de %d m. Frappez les tombes pour réveiller les morts."
 }

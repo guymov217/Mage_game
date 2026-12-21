@@ -1,0 +1,365 @@
+extends Node3D
+## The referee owns collisions and deadlines. Clients receive a complete
+## small table in each pose, so missing a frame cannot lose a hedge or trap.
+enum { READY, ACTIVE, SPENT, GROWN }
+const WORLD := VoxelPart.LAYER_WORLD | Breakable.LAYER_RUBBLE
+const SIZES := {"seed": Vector3(2.6, 0.7, 0.85), "hedge": Vector3(2.6, 2.4, 0.85),
+	"glass": Vector3(3, 0.18, 3), "tomb": Vector3(1.5, 1.9, 0.65),
+	"oil": Vector3(1.26, 1.3, 1.26), "acid": Vector3(1.26, 1.3, 1.26), "flask": Vector3(0.96, 1.3, 0.96)}
+const PULSE = preload("res://scripts/duel/party_rules.gd")
+var fog := 0.0
+var layout := []
+var props := []
+var _court: Courtyard
+var _match: DuelMatch
+var _replica := false
+var _waves := []
+
+
+func setup(court: Courtyard, theme: String) -> void:
+	_court = court
+	if theme == "graveyard":
+		fog = Tuning.f("relics.fog_m")
+	set_process(not court.headless)
+
+
+func bind(m: DuelMatch) -> void:
+	_match = m
+	_replica = m.opts.get("replica", false)
+	if not _replica:
+		_court.solid.contacted.connect(_piece)
+		var spells := _court.get_node("DuelSpells") as DuelSpells
+		spells.released.connect(_cast)
+
+
+func _duration(kind: String) -> float:
+	match kind:
+		"flask": return Tuning.f("relics.fuse_s")
+		"glass": return sqrt(2.0 * Tuning.f("relics.roof_m") / float(ProjectSettings.get_setting("physics/3d/default_gravity")))
+		"tomb": return Tuning.f("relics.guard_s")
+		"seed": return Tuning.f("relics.grow_s")
+	return Tuning.f("relics.spill_s")
+
+
+func place(kind: String, foot: Vector3, yaw: float) -> void:
+	var body := StaticBody3D.new()
+	body.collision_layer = VoxelPart.LAYER_WORLD
+	body.collision_mask = 0
+	body.position = foot
+	if kind == "glass":
+		body.position.y = Tuning.f("relics.roof_m")
+	body.rotation.y = yaw
+	body.set_meta("arena_id", props.size())
+	add_child(body)
+	layout.append([kind, body.transform])
+	var shape := CollisionShape3D.new()
+	body.add_child(shape)
+	var box := BoxShape3D.new()
+	box.size = SIZES[kind]
+	shape.shape = box
+	if kind != "glass":
+		shape.position.y = box.size.y * 0.5
+	var radius := 0.0
+	match kind:
+		"acid", "oil": radius = Tuning.f("relics.spill_m")
+		"flask": radius = Tuning.f("relics.flask_m")
+		"glass": radius = Tuning.f("relics.shards_m")
+		"tomb": radius = Tuning.f("relics.guard_m")
+	var p := {"kind": kind, "body": body, "shape": shape, "foot": foot, "radius": radius, "view": null,
+		"state": READY, "due": 0.0, "tick": 0.0, "owner": -1, "duration": _duration(kind)}
+	props.append(p)
+	if not _court.headless:
+		p.view = load("res://scripts/ordan/maps/relic_view.gd").new()
+		body.add_child(p.view)
+		p.view.setup(kind, radius)
+
+
+func safe(at: Vector3) -> bool:
+	for p: Dictionary in props:
+		if p.state == ACTIVE and at.distance_to(p.foot) < p.radius + Tuning.f("open.return_margin_m"):
+			return false
+	return true
+
+
+func _process(_dt: float) -> void:
+	if not is_instance_valid(_match):
+		return
+	for p: Dictionary in props:
+		if p.state == ACTIVE or (p.state == SPENT and p.view.active):
+			p.view.update_effect(p.state, p.due - _match.clock, p.duration)
+
+
+func _stage(p: Dictionary, state: int, due: float, owner: int) -> void:
+	p.due = due
+	p.owner = owner
+	if p.state == state:
+		return
+	var old: int = p.state
+	p.state = state
+	var type: String = p.kind
+	var broken := state == SPENT or (state == ACTIVE and type in ["glass", "oil", "acid"])
+	p.body.collision_layer = 0 if broken else VoxelPart.LAYER_WORLD
+	if type == "seed":
+		var box := p.shape.shape as BoxShape3D
+		box.size = SIZES["hedge" if state == GROWN else "seed"]
+		p.shape.position.y = box.size.y * 0.5
+	if p.view != null:
+		p.view.change(state, old)
+	if state != READY and is_instance_valid(_court.sound):
+		var cue := "ward.crack" if type in ["glass", "flask"] else "world.column_crack"
+		_court.sound.play(cue, p.body.position, "ArenaRelic")
+
+
+## Contact must belong to this round, not to a still-fading effect from
+## another court. A beam can hit the same surface for many frames.
+func contact(body: Object, school: String, slot: int, temperature := NAN) -> bool:
+	if _replica or not is_instance_valid(_match) or _match.phase not in ["fight", "final_test"] \
+			or _match.decided or not is_instance_valid(body) or not body.has_meta("arena_id"):
+		return false
+	var i: int = body.get_meta("arena_id")
+	if i < 0 or i >= props.size() or props[i].body != body:
+		return false
+	var p: Dictionary = props[i]
+	var state: int = p.state
+	var water := school in ["water", "ice"]
+	var heat := temperature > 0.0 if is_finite(temperature) else school == "fire"
+	if state == SPENT:
+		return false
+	if state != READY:
+		if p.kind == "flask" and water:
+			_stage(p, READY, 0, -1)
+		elif p.kind == "seed" and heat:
+			_spend(p)
+		elif p.kind == "tomb" and slot != p.owner and school in ["blades", "earth", "light"]:
+			_spend(p)
+		else:
+			return false
+	else:
+		match p.kind:
+			"oil":
+				if not heat: return false
+			"acid":
+				if water: return false
+			"flask":
+				if water: return false
+			"seed":
+				if school not in ["water", "nature"]: return false
+			"glass":
+				if school not in ["earth", "sound", "blades"]: return false
+			"tomb":
+				if school.is_empty(): return false
+		p.tick = _match.clock
+		_stage(p, ACTIVE, _match.clock + p.duration, slot)
+	_match._log("fixture", {"index": i, "kind": p.kind, "state": p.state, "slot": slot})
+	return true
+
+
+func _piece(piece: SolidPieces.Piece, hit: Dictionary) -> void:
+	if hit.first and piece.form in ["burst", "bolt"]:
+		var slot := piece.caster.slot if is_instance_valid(piece.caster) else -1
+		var mix: Variant = piece.get_meta("mix") if piece.has_meta("mix") else null
+		_touch(hit.get("collider"), hit.at, piece.school, slot, float(mix.heat) if is_instance_valid(mix) else piece.heat)
+
+
+func _touch(body: Object, at: Vector3, school: String, slot: int, heat := NAN) -> void:
+	if body == _court.floor_body and school == "water":
+		for p: Dictionary in props:
+			if p.state == ACTIVE and p.kind in ["oil", "acid"] and p.foot.distance_to(at) <= p.radius:
+				_spend(p)
+	else:
+		contact(body, school, slot, heat)
+
+
+func _heat(fx: SpellFx) -> float:
+	var mix: Variant = fx.get_meta("mixed_cast") if fx.has_meta("mixed_cast") else null
+	return float(mix.heat) if is_instance_valid(mix) else fx.cast_heat
+
+
+func _cast(ev: CastEvent, effects: Array) -> void:
+	if ev.spec.backfire:
+		return
+	for fx: SpellFx in effects:
+		if not is_instance_valid(fx) or fx.draw_only:
+			continue
+		if fx is BeamFx:
+			fx.on_impact = _beam.bind(fx.on_impact, ev.slot)
+		elif fx is NovaFx or (fx.form == "burst" and fx.burst != null and not fx.burst.solid):
+			_waves.append({"fx": fx, "slot": ev.slot, "last": -1.0})
+
+
+func _beam(fx: BeamFx, at: Vector3, n: Vector3, impulse: float, original: Callable, slot: int) -> void:
+	if original.is_valid():
+		original.call(fx, at, n, impulse)
+	_touch(fx.contact.get("collider"), at, fx.school, slot, _heat(fx))
+
+
+func _wave(wave: Dictionary) -> bool:
+	if not is_instance_valid(wave.fx) or wave.fx.done:
+		return true
+	var fx: SpellFx = wave.fx
+	var age := float(fx.f - fx.fire_f)
+	if age < 0:
+		return false
+	var nova := fx is NovaFx
+	if not nova and (fx.burst == null or fx.burst.solid):
+		return true
+	var origin: Vector3 = fx.origin + Vector3.UP * 0.35 if nova else fx.burst.tip
+	var radius := NovaRing.radius_at(age, fx.r_max) if nova else BurstFx.front(age, fx.burst.P)
+	for p: Dictionary in props:
+		if nova and p.kind == "glass":
+			continue
+		var centre: Vector3 = p.body.position + p.shape.position
+		var delta := centre - origin
+		var d := delta.length()
+		if d <= wave.last or d > radius:
+			continue
+		if not nova and delta.normalized().dot(-fx.burst.basis.z) < cos(float(fx.burst.P.half)):
+			continue
+		if _clear(p, origin, centre):
+			contact(p.body, fx.school, wave.slot, _heat(fx))
+	wave.last = radius
+	return false
+
+
+func _clear(p: Dictionary, a: Vector3, b: Vector3) -> bool:
+	var query := PhysicsRayQueryParameters3D.create(a, b, WORLD, [p.body.get_rid()])
+	return get_world_3d().direct_space_state.intersect_ray(query).is_empty()
+
+
+func _spend(p: Dictionary) -> void:
+	_stage(p, SPENT, _match.clock + Tuning.f("relics.rearm_s"), -1)
+
+
+func _room_for(p: Dictionary, size: Vector3) -> bool:
+	var query := PhysicsShapeQueryParameters3D.new()
+	var shape := BoxShape3D.new()
+	shape.size = size - Vector3.ONE * 0.025
+	query.shape = shape
+	query.transform = p.body.global_transform.translated(Vector3.UP * size.y * 0.5)
+	query.collision_mask = WORLD | VoxelPart.LAYER_BODY
+	query.exclude = [p.body.get_rid()]
+	return get_world_3d().direct_space_state.intersect_shape(query, 1).is_empty()
+
+
+func advance() -> void:
+	if _replica or _court.rules.over:
+		return
+	for i in range(_waves.size() - 1, -1, -1):
+		if _wave(_waves[i]):
+			_waves.remove_at(i)
+	var now := _match.clock
+	for p: Dictionary in props:
+		if p.state == READY or p.state == GROWN:
+			continue
+		if p.state == SPENT:
+			if now >= p.due and _match.opts.open_arena:
+				if p.kind == "glass" or _room_for(p, SIZES[p.kind]):
+					_stage(p, READY, 0, -1)
+				else:
+					p.due = now + 1.0
+			continue
+		if p.kind in ["oil", "acid"]:
+			if now >= p.due:
+				_spend(p)
+			elif now >= p.tick:
+				_strike(p)
+				p.tick = now + Tuning.f("relics.tick_s")
+		elif now >= p.due:
+			if p.kind == "seed":
+				# Never raise a collider through a wizard standing on the pot.
+				if _room_for(p, SIZES.hedge):
+					_stage(p, GROWN, 0, p.owner)
+				else:
+					_stage(p, READY, 0, -1)
+			else:
+				_strike(p)
+				_spend(p)
+
+
+func _strike(p: Dictionary) -> void:
+	var glass: bool = p.kind == "glass"
+	var liquid: bool = p.kind in ["oil", "acid"]
+	var origin: Vector3 = p.body.global_position
+	if not glass:
+		origin.y = 0.18 if liquid else 1.05
+	var school := "fire"
+	match p.kind:
+		"glass": school = "blades"
+		"tomb": school = "air"
+		"acid": school = "alchemy"
+	var victims := []
+	for slot in _match.score.size():
+		if _match.is_out(slot) or PULSE.shielded(_match, slot):
+			continue
+		if p.kind == "tomb" and (slot == p.owner or _match.same_team(slot, p.owner)):
+			continue
+		var f := _match.wizard(slot).f
+		if not f.alive or not is_instance_valid(f.torso) or DuelDodge.passing(f):
+			continue
+		if liquid and not f.on_ground:
+			continue
+		var pos := f.torso.global_position
+		var delta := pos - origin
+		if glass or liquid:
+			delta.y = 0
+		var reach := 1.0 - delta.length() / float(p.radius)
+		if reach <= 0.0 or not _clear(p, origin, pos) or DuelWard.area_take(f, origin, reach, 1, school):
+			continue
+		var axis := delta.normalized() if not delta.is_zero_approx() else Vector3.UP
+		if p.kind == "tomb":
+			PULSE._push(f, (axis + Vector3.UP * 0.8) * Tuning.f("relics.guard_mps") * sqrt(reach))
+		else:
+			var ev := HitEvent.new()
+			ev.caster_id = p.owner
+			ev.school = school
+			ev.kind = "stab" if glass or p.kind == "acid" else "burn"
+			ev.heat = 1.0 if school == "fire" else 0.0
+			ev.can_sever = false
+			var target := f.torso
+			if glass and is_instance_valid(f.head) and not f.head.severed:
+				target = f.head
+			elif liquid:
+				var leg: VoxelPart = f.by_name.get("shinL")
+				if is_instance_valid(leg) and not leg.severed:
+					target = leg
+			ev.point = target.global_position
+			var momentum := Tuning.f("relics.shards_ns" if glass else ("relics.spill_ns" if liquid else "relics.flask_ns"))
+			ev.velocity = (Vector3.DOWN if glass else (axis + Vector3.UP * 0.45).normalized()) * momentum * sqrt(reach)
+			ev.normal = -ev.velocity.normalized()
+			ev.mass_kg = 1
+			ev.time = _match.clock
+			_court.hits.push(ev, f, target)
+		victims.append(slot)
+	if not victims.is_empty() or not liquid:
+		_match._log("hazard", {"kind": p.kind, "at": origin, "victims": victims})
+
+
+func capture() -> PackedFloat32Array:
+	var values := PackedFloat32Array()
+	for p: Dictionary in props:
+		values.append(p.state)
+		values.append(p.due)
+		values.append(p.owner)
+	return values
+
+
+func valid(values: Variant) -> bool:
+	if not values is PackedFloat32Array or values.size() != props.size() * 3:
+		return false
+	for i in props.size():
+		var state: float = values[i * 3]
+		var due: float = values[i * 3 + 1]
+		var owner: float = values[i * 3 + 2]
+		if not is_finite(state) or state != floorf(state) or state < READY or state > GROWN \
+				or (state == GROWN and props[i].kind != "seed") or not is_finite(due) \
+				or due < 0 or due > _match.round_s() + Tuning.f("relics.rearm_s") + 1.0 \
+				or not is_finite(owner) or owner != floorf(owner) or owner < -1 or owner >= _match.score.size():
+			return false
+	return true
+
+
+func restore(values: PackedFloat32Array) -> void:
+	if not _replica or not valid(values):
+		return
+	for i in props.size():
+		_stage(props[i], int(values[3*i]), values[3*i + 1], int(values[3*i + 2]))

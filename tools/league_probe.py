@@ -149,6 +149,7 @@ def run(root, logs, scratch, port, friends=0, arena="lake", teams=False, open_ar
                              and r["open_arena"] and r["out_seen"] and r["returned"] and r["dodged"]
                              and intruder and r["intruder"] == intruder and r["warning"] == pulse
                              and abs(r["impact_at"] - results["server"]["impact_at"]) < 0.001
+                             and abs(r["fixture_at"] - results["server"]["fixture_at"]) < 0.001
                              for r in results.values())
                 replicas = sum(not results[r]["lean"] for r in roles[1:])
                 if seats != list(range(friends)) or not agreed or replicas != (full or friends) or (full and results["alice"]["seat"] != 0):
@@ -190,7 +191,7 @@ def main():
     parser.add_argument("--open", action="store_true", help="respawning free-for-all with --friends 4 through 8")
     parser.add_argument("--lean", type=int, nargs="?", const=2, metavar="N", help="use N full clients in --open (default 2)")
     parser.add_argument("--teams", action="store_true", help="play 2v2 or 3v3 with --friends 4 or 6")
-    parser.add_argument("--arena", choices=("lake", "library"), default="lake", help="friends room map")
+    parser.add_argument("--arena", choices=("lake", "library", "alchemy_lab", "greenhouse", "graveyard"), default="lake", help="friends room map")
     args = parser.parse_args()
     if not 1024 <= args.port < 65536:
         parser.error("--port must be between 1024 and 65535")

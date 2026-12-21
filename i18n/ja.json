@@ -298,5 +298,11 @@
  "Dash through the shockwave": "ダッシュで衝撃波を抜けよう",
  "Dodge the dive": "急降下をかわそう",
  "Arrives in %d s": "あと%d秒で出現",
- "Targeting you": "狙われている"
+ "Targeting you": "狙われている",
+ "Alchemy Lab": "錬金術実験室",
+ "Greenhouse": "温室",
+ "Founders' Graveyard": "創設者の墓地",
+ "Shoot flasks from cover. Ignite oil or spill acid.": "物陰からフラスコを撃とう。油に火をつけたり、酸をこぼしたりできる。",
+ "Water grows cover. Fire burns it. Earth breaks the glass above.": "水で遮蔽物が育ち、火で燃える。土で頭上のガラスを割ろう。",
+ "Fog hides trails beyond %d m. Strike graves to wake the dead.": "%d mより遠くの軌跡は霧に隠れる。墓を攻撃して死者を呼び覚まそう。"
 }

@@ -336,7 +336,7 @@ func _client() -> void:
 		if not _profile_ok(actor.profile, role, completed):
 			_finish(false, "pre-queue eligibility")
 			return
-		if actor.profile.get("arenas") != ["courtyard", "library", "lake"] \
+		if actor.profile.get("arenas") != ["courtyard", "library", "lake", "alchemy_lab", "greenhouse", "graveyard"] \
 				or actor.profile.get("ranked_arenas") != ["courtyard", "library"]:
 			_finish(false, "wrong lobby pools")
 			return

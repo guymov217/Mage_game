@@ -270,6 +270,8 @@ func _next_round() -> void:
 	c.play()
 	court = c
 	_duellists(rs)
+	if c.relics != null:
+		c.relics.bind(self)
 	if opts.open_arena:
 		open_rules.begin()
 	if opts.party:
@@ -381,6 +383,8 @@ func _physics_process(dt: float) -> void:
 				_fight()
 		"fight", "final_test":
 			clock += dt
+			if court.relics != null:
+				court.relics.advance()
 			if _music != null:
 				_music.advance(clock)
 			if replay != null:

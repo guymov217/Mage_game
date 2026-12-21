@@ -17,6 +17,7 @@ var arena := "courtyard"
 var _party := false
 var _ranked := false
 var _arena_heading: Label
+var _arena_hint: Label
 var _arena_tabs: Control
 var _arenas: Array[String] = []
 var selection := ""
@@ -37,6 +38,19 @@ static func arena_title(id: String) -> String:
 		"courtyard": return Loc.t("Courtyard")
 		"library": return Loc.t("Great Library")
 		"lake": return Loc.t("Frozen Lake")
+		"alchemy_lab": return Loc.t("Alchemy Lab")
+		"greenhouse": return Loc.t("Greenhouse")
+		"graveyard": return Loc.t("Founders' Graveyard")
+	return ""
+
+
+static func arena_hint(id: String) -> String:
+	match id:
+		"library": return Loc.t("Hide behind the shelves. Press Shift to dodge across an aisle.")
+		"lake": return Loc.t("Take cover behind pillars. Press Shift while moving to dodge.")
+		"alchemy_lab": return Loc.t("Shoot flasks from cover. Ignite oil or spill acid.")
+		"greenhouse": return Loc.t("Water grows cover. Fire burns it. Earth breaks the glass above.")
+		"graveyard": return Loc.t("Fog hides trails beyond %d m. Strike graves to wake the dead.") % roundi(Tuning.f("relics.fog_m"))
 	return ""
 
 
@@ -87,6 +101,8 @@ func _ready() -> void:
 	_arena_heading.name = "Arena"
 	headline = _label(Loc.t("Ban one school"), 80, 149, 1440, 87, 60, PAPER)
 	tip = _label(Loc.t("Both choices stay hidden until you lock in. The bans apply to both players for the entire match."), 120, 248, 1360, 54, 26, MUTED)
+	_arena_hint = _label(arena_hint(arena), 80, 302, 1440, 36, 22, BRASS)
+	_arena_hint.name = "ArenaHint"
 	schools = Rules.allowed([])
 	for i in schools.size():
 		var school: String = schools[i]
@@ -124,13 +140,15 @@ func offer_arenas(choices: Array) -> void:
 	if arena not in _arenas:
 		arena = _arenas[0]
 		_arena_heading.text = _heading()
+		_arena_hint.text = arena_hint(arena)
 	if _arenas.size() == 1:
 		return
 	_arena_heading.hide()
 	_arena_tabs = Control.new()
 	_arena_tabs.name = "ArenaTabs"
 	page.add_child(_arena_tabs)
-	var stride := 328
+	# The two arrow buttons need another 58 pixels on either end.
+	var stride := mini(328, floori(1392.0 / _arenas.size()))
 	var span := stride * _arenas.size()
 	_arena_tabs.position = Vector2(800 - span * 0.5, 79)
 	_arena_tabs.size = Vector2(span, 54)
@@ -138,11 +156,14 @@ func offer_arenas(choices: Array) -> void:
 		var id := _arenas[i]
 		var button := _button(arena_title(id), i * stride + 6, 0, stride - 12, 54, _arena_tabs)
 		button.name = id
+		button.clip_text = true
 		button.focus_mode = Control.FOCUS_NONE
 		var px := HubFonts.size_for(24)
-		while px > 17 and HubFonts.face(true).get_string_size(button.text, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x > stride - 40:
+		while px > 15 and HubFonts.face(true).get_string_size(button.text, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x > stride - 32:
 			px -= 1
 		button.add_theme_font_size_override("font_size", px)
+		# Undo any minimum width inherited from the button's initial 26 px face.
+		button.size.x = stride - 12
 		button.pressed.connect(_choose_arena.bind(i))
 	for side in [-1, 1]:
 		var arrow := _button("<" if side < 0 else ">", -58 if side < 0 else span + 4, 0, 54, 54, _arena_tabs)
@@ -160,6 +181,7 @@ func _choose_arena(index: int) -> void:
 		return
 	arena = _arenas[index]
 	_arena_heading.text = _heading()
+	_arena_hint.text = arena_hint(arena)
 	for id in _arenas:
 		var tab := _arena_tabs.get_node(id) as Button
 		var active := id == arena

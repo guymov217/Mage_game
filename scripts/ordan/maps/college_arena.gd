@@ -1,0 +1,110 @@
+extends Courtyard
+## Layout is deterministic even when a player joins again with a different
+## camera. All blockable paths and interactive objects exist on the server.
+var theme: String
+var bounds: Rect2
+var _radius: float
+
+
+func build(headless_: bool) -> void:
+	_stage_duel(headless_)
+	name = theme.to_pascal_case()
+	var side := Tuning.f("relics.open_side_m") if open_arena else float(Tuning.arr("relics.side_m")[group_size - 2])
+	_radius = Tuning.f("relics.open_spawn_m") if open_arena else float(Tuning.arr("relics.ring_m")[group_size - 2])
+	bounds = Rect2(-Vector2.ONE * side * 0.5, Vector2.ONE * side)
+	floor_body = FloorLayer.build(self, bounds.grow(1.0), 0.0, false)
+	structure = Structure.attach(self, not headless)
+	ward = AcademyWard.build(self, {"x0": bounds.position.x, "x1": bounds.end.x,
+		"z0": bounds.position.y, "z1": bounds.end.y, "floor_y": 0.0}, not headless)
+	relics = load("res://scripts/ordan/maps/arena_relics.gd").new()
+	relics.name = "Relics"
+	add_child(relics)
+	relics.setup(self, theme)
+	_spawns()
+	if group_size > 2:
+		party_spawns(group_size)
+	for i in spawns.size():
+		var axis: Vector3 = spawns[i].position.normalized()
+		_lane(axis)
+	# Always leave a clean axis for the opening move in singles. Four
+	# corners flank the duel, and a larger second circuit divides the FFA.
+	if group_size == 2 or open_arena:
+		for i in 4:
+			var angle := PI * (0.25 + i * 0.5)
+			_inner(Vector3(cos(angle), 0, sin(angle)))
+	structure.finalize()
+	cam = Camera3D.new()
+	add_child(cam)
+	cam.position = Vector3(-8, 5, 9)
+	cam.look_at(Vector3.UP)
+	cam.current = true
+	if not headless:
+		var scene: Variant = load("res://scripts/ordan/maps/garden_views.gd").new()
+		add_child(scene)
+		scene.dress(self, bounds, theme)
+	sound = SoundDirector.attach(self)
+
+
+func party_spawns(count: int) -> void:
+	super.party_spawns(count)
+	for marker: Marker3D in spawns:
+		marker.position = marker.position.normalized() * _radius
+
+
+func safe_return(point: Vector3) -> bool:
+	return relics.safe(point) and super.safe_return(point)
+
+
+func _wall(at: Vector3, yaw: float) -> void:
+	var wall := Breakable.make(self, "ac_low_wall", "stone", at, yaw, _box(Vector3(3.1, 0.92, 0.6)),
+		Vector3.UP * 0.46, [], {}, not headless, Tuning.f("cover.wall_hp_mul"))
+	wall.solid_rubble = true
+	low_walls.append(wall)
+	Breakable.warm(wall.model, true)
+	if not headless:
+		load("res://scripts/ordan/maps/relic_models.gd").accent(wall, theme)
+
+
+func _lane(n: Vector3) -> void:
+	var t := Vector3(-n.z, 0, n.x)
+	var yaw := atan2(n.x, n.z)
+	var edge := n * (_radius - 2.8)
+	var flank := edge + t * 2.7
+	var far := n * (_radius + 0.5) - t * 3.8
+	match theme:
+		"alchemy_lab":
+			_wall(edge - t * 2.6, yaw + 0.28)
+			relics.place("flask", flank, yaw)
+			relics.place("oil", far, yaw)
+			add_wood_screen(n * (_radius + 0.8) + t * 3.5, yaw + PI * 0.35)
+			if group_size > 2:
+				relics.place("acid", n * (_radius - 4.85) + t * 0.95, yaw)
+		"greenhouse":
+			_wall(far, yaw - 0.35)
+			relics.place("seed", flank, yaw - 0.25)
+			relics.place("glass", n * (_radius - 1.4) + t * 2.0, yaw)
+			add_wood_screen(edge - t * 2.25, yaw + 0.7)
+		"graveyard":
+			_wall(far, yaw)
+			relics.place("tomb", flank, yaw + 0.28)
+			relics.place("tomb", edge - t * 2.1, yaw - 0.35)
+			add_wood_screen(n * (_radius + 0.4) + t * 3.8, yaw + PI / 2.0)
+
+
+func _inner(n: Vector3) -> void:
+	var yaw := atan2(n.x, n.z)
+	var at := n * (8.5 if open_arena else 9.7)
+	match theme:
+		"alchemy_lab":
+			relics.place("acid", at, yaw)
+			_wall(n * 5.5, yaw)
+		"greenhouse":
+			relics.place("seed", at, yaw)
+			relics.place("glass", n * (5.8 if open_arena else 8.9), yaw)
+			if open_arena:
+				_wall(n * 4.2, yaw + PI / 2.0)
+		"graveyard":
+			relics.place("tomb", at, yaw)
+			_wall(n * 5.5, yaw + 0.5)
+	if open_arena:
+		add_wood_screen(n * 11.5, yaw + PI * 0.25)

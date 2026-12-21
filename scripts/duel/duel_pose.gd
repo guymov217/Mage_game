@@ -67,6 +67,8 @@ func capture(m: DuelMatch, recipient: int = 1) -> Dictionary:
 		# both recover without replaying an attack or relying on an event.
 		frame.beasts = m.open_rules.beasts.capture()
 		frame.arrival = m.open_rules.beasts.upcoming().duplicate()
+	if m.court.relics != null:
+		frame.relics = m.court.relics.capture()
 	return frame
 
 
@@ -110,7 +112,7 @@ func _fighter(m: DuelMatch, s: int, recipient: int) -> Dictionary:
 	_offset[page] = 0 if offset + scars.size() >= total else offset + scars.size()
 	var data := {"body": body, "scars": scars, "state": f.state, "blood": f.blood, "ground": f.on_ground,
 		"lost": m.court.rules.voxels_lost(w), "yaw": ci.cam.yaw, "pitch": ci.cam.pitch, "face": f.yaw,
-		"wand": w.wand_side() if w.held_wand() != null else "", "drawing": ci.drawing,
+		"wand": w.wand_side() if w.held_wand() != null else "", "drawing": ci.drawing and m.court.can_read_trace(m.wizard(recipient), w),
 		"mana": cs.pool.mana, "focus": cs.pool.focus, "charged": cs.charge != null, "time": cs.clock,
 		"spent": cs.pool.last_cast_time,
 		"up": wd.up, "hp": wd.hp, "ward_strikes": wd.strikes.size(), "sealed": wd.sealed, "broken": maxf(0, wd.broken_until - wd.clock),
@@ -144,7 +146,7 @@ func _fighter(m: DuelMatch, s: int, recipient: int) -> Dictionary:
 		var spec := ch.ev.spec
 		data.orb = [ch.t0, ch.hand, ch.school, ch.form, spec.payload, spec.size_class, spec.radius_m,
 			spec.speed_mps, spec.arc, spec.color, spec.charge, spec.polarity, spec.copies]
-	if ci.drawing and ci.stroke != null and is_instance_valid(ci.trace):
+	if data.drawing and ci.stroke != null and is_instance_valid(ci.trace):
 		var tr := ci.trace
 		var samples := PackedVector2Array()
 		var count := mini(POINTS, tr.pts.size())
@@ -158,6 +160,13 @@ func _fighter(m: DuelMatch, s: int, recipient: int) -> Dictionary:
 
 
 func valid_beasts(m: DuelMatch, snap: Dictionary) -> bool:
+	if not is_instance_valid(m.court):
+		return false
+	if m.court.relics != null:
+		if not m.court.relics.valid(snap.get("relics")):
+			return false
+	elif snap.has("relics"):
+		return false
 	if not m.opts.open_arena:
 		return not snap.has("beasts") and not snap.has("arrival")
 	return m.open_rules.beasts.valid_snapshot(snap.get("beasts")) \
@@ -230,6 +239,8 @@ func apply(m: DuelMatch, snap: Dictionary) -> bool:
 		if s != _local_slot:
 			_restore(m, s, fighters[s])
 	_restore(m, _local_slot, fighters[_local_slot])
+	if m.court.relics != null:
+		m.court.relics.restore(snap.relics)
 	if m.opts.open_arena:
 		m.open_rules.beasts.restore(snap.beasts)
 		m.open_rules.beasts.arrival = snap.arrival.duplicate()

@@ -2,6 +2,7 @@ extends Node
 ## The server selects one arena per match. Only local training gets a picker.
 const Draft := preload("res://scripts/duel/draft_view.gd")
 const Hall := preload("res://scripts/duel/league/queue_view.gd")
+const Arenas := preload("res://scripts/duel/duel_arenas.gd")
 var t
 
 
@@ -72,6 +73,21 @@ func test_training_tabs_keyboard_mouse_and_lock() -> void:
 	t.check(title.visible and Loc.t("Frozen Lake").to_upper() in title.text, "selected map replaces the controls")
 	view.queue_free()
 	await get_tree().process_frame
+	var all_maps := Draft.open(self, 0) as Draft
+	all_maps.offer_arenas(Arenas.CASUAL)
+	await get_tree().process_frame
+	var row := all_maps.page.get_node("ArenaTabs") as Control
+	for child: Button in row.get_children():
+		var start := row.position.x + child.position.x
+		t.check(start >= 0 and start + child.size.x <= all_maps.page.size.x, "every map and both arrows fit")
+	await _key(KEY_LEFT)
+	t.eq(all_maps.arena, "graveyard", "wrap to the last of six maps")
+	for id: String in ["alchemy_lab", "greenhouse", "graveyard"]:
+		await _click(row.get_node(id) as Button)
+		t.eq(all_maps.arena, id, "choose " + id)
+		t.eq(all_maps.page.get_node("ArenaHint").text, Draft.arena_hint(id), "tip follows map selection")
+	all_maps.queue_free()
+	await get_tree().process_frame
 
 
 func test_hall_uses_the_server_pool_in_order_in_both_queues() -> void:
@@ -117,6 +133,21 @@ func test_arena_labels_use_the_active_language() -> void:
 	t.eq(Draft.arena_title("library"), "Große Bibliothek", "translated library")
 	Loc.apply("ja")
 	t.eq(Draft.arena_title("lake"), "氷結湖", "translated lake")
+	var hall := Hall.open(self) as Hall
+	for lang: Array in Loc.LANGS:
+		Loc.apply(lang[0])
+		hall.show_lobby({"arenas": Arenas.CASUAL, "ranked_arenas": Arenas.RANKED})
+		var label := hall.page.get_node("CasualArenas") as Label
+		var font := label.get_theme_font("font")
+		var px := label.get_theme_font_size("font_size")
+		for line in label.text.split("\n"):
+			t.check(font.get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x <= label.size.x, "map row fits " + lang[0])
+		for id: String in ["alchemy_lab", "greenhouse", "graveyard"]:
+			t.check(Draft.arena_title(id) in label.text and not Draft.arena_hint(id).is_empty(), "map and tip " + id)
+		t.check(str(roundi(Tuning.f("relics.fog_m"))) in Draft.arena_hint("graveyard"), "fog range in " + lang[0])
+		await get_tree().process_frame
+	hall.queue_free()
+	await get_tree().process_frame
 	Loc.apply(previous)
 	t.eq(Draft.arena_title("unrecognised"), "", "never print a peer-supplied name")
 
@@ -252,5 +283,10 @@ func test_friends_room_announces_the_host_map_and_its_cover() -> void:
 	t.eq(hint.text, Loc.t("Take cover behind pillars. Press Shift while moving to dodge."), "lake tactics")
 	hall.show_friends(3, 4, "unrecognised")
 	t.check("unrecognised" not in title.text and hint.text.is_empty(), "no stale tips or peer-supplied text")
+	for total in [4, 6, 8]:
+		for id: String in ["alchemy_lab", "greenhouse", "graveyard"]:
+			hall.show_friends(2, total, id, total == 6, 1, total == 8)
+			t.check(Draft.arena_title(id) in page.get_node("Arena").text, "map in room of %d" % total)
+			t.eq(page.get_node("ArenaHint").text, Draft.arena_hint(id), "tip in room of %d" % total)
 	hall.queue_free()
 	await get_tree().process_frame

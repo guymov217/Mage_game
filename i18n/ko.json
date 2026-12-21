@@ -298,5 +298,11 @@
  "Dash through the shockwave": "돌진으로 충격파를 통과하세요",
  "Dodge the dive": "급강하를 피하세요",
  "Arrives in %d s": "%d초 후 등장",
- "Targeting you": "당신이 표적입니다"
+ "Targeting you": "당신이 표적입니다",
+ "Alchemy Lab": "연금술 실험실",
+ "Greenhouse": "온실",
+ "Founders' Graveyard": "설립자의 묘지",
+ "Shoot flasks from cover. Ignite oil or spill acid.": "엄폐한 채 플라스크를 맞히세요. 기름에 불을 붙이거나 산을 쏟으세요.",
+ "Water grows cover. Fire burns it. Earth breaks the glass above.": "물로 엄폐물을 키우고 불로 태우세요. 대지 마법으로 유리 지붕을 깰 수 있습니다.",
+ "Fog hides trails beyond %d m. Strike graves to wake the dead.": "%d m 너머의 흔적은 안개에 가려집니다. 무덤을 공격해 망자를 깨우세요."
 }

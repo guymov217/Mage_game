@@ -21,6 +21,17 @@ var columns: Array = []          # Breakable
 var low_walls: Array = []        # Breakable
 var group_size := 2
 var open_arena := false
+var relics: Variant # Only interactive college arenas own a prop controller.
+
+
+func can_read_trace(viewer: Wizard, source: Wizard) -> bool:
+	if relics == null or relics.fog <= 0.0 or viewer == source:
+		return true
+	return is_instance_valid(viewer) and is_instance_valid(source) and is_instance_valid(viewer.f.torso) \
+		and is_instance_valid(source.f.torso) and viewer.f.torso.global_position.distance_squared_to( \
+			source.f.torso.global_position) <= relics.fog * relics.fog
+
+
 var _return_query: PhysicsShapeQueryParameters3D
 var spawns: Array = []           # Marker3D in seat order
 var wizards: Array = []          # Wizard

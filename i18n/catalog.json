@@ -847,10 +847,10 @@
   "scripts/duel/party_roster.gd"
  ],
  "Hide behind the shelves. Press Shift to dodge across an aisle.": [
-  "scripts/duel/league/queue_view.gd"
+  "scripts/duel/draft_view.gd"
  ],
  "Take cover behind pillars. Press Shift while moving to dodge.": [
-  "scripts/duel/league/queue_view.gd"
+  "scripts/duel/draft_view.gd"
  ],
  "Hold the %s mouse button. Draw %s. Stop until the ring fills.": [
   "scripts/ordan/book/spell_lab.gd"
@@ -965,5 +965,23 @@
  ],
  "Targeting you": [
   "scripts/duel/beast_view.gd"
+ ],
+ "Alchemy Lab": [
+  "scripts/duel/draft_view.gd"
+ ],
+ "Greenhouse": [
+  "scripts/duel/draft_view.gd"
+ ],
+ "Founders' Graveyard": [
+  "scripts/duel/draft_view.gd"
+ ],
+ "Shoot flasks from cover. Ignite oil or spill acid.": [
+  "scripts/duel/draft_view.gd"
+ ],
+ "Water grows cover. Fire burns it. Earth breaks the glass above.": [
+  "scripts/duel/draft_view.gd"
+ ],
+ "Fog hides trails beyond %d m. Strike graves to wake the dead.": [
+  "scripts/duel/draft_view.gd"
  ]
 }

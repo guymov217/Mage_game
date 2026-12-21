@@ -298,5 +298,11 @@
  "Dash through the shockwave": "冲刺穿过冲击波",
  "Dodge the dive": "躲开俯冲",
  "Arrives in %d s": "%d 秒后出现",
- "Targeting you": "你被盯上了"
+ "Targeting you": "你被盯上了",
+ "Alchemy Lab": "炼金实验室",
+ "Greenhouse": "温室",
+ "Founders' Graveyard": "创始人墓园",
+ "Shoot flasks from cover. Ignite oil or spill acid.": "躲在掩体后射击烧瓶。点燃油或泼洒酸液。",
+ "Water grows cover. Fire burns it. Earth breaks the glass above.": "用水催生掩体，用火将其烧毁。土系魔法能打碎头顶的玻璃。",
+ "Fog hides trails beyond %d m. Strike graves to wake the dead.": "雾气会遮住 %d 米以外的轨迹。攻击坟墓来唤醒亡者。"
 }

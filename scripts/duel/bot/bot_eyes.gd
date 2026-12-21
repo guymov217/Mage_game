@@ -142,7 +142,7 @@ func see(c: Courtyard, ci: CasterInput, now: float) -> Dictionary:
 			human.head = f.head.global_position
 		if enemy_input != null:
 			var trace := enemy_input.trace
-			if is_instance_valid(trace) and trace.is_visible_in_tree() and visible(ci.cam, trace.global_position):
+			if is_instance_valid(trace) and trace.is_visible_in_tree() and c.can_read_trace(w, other) and visible(ci.cam, trace.global_position):
 				human.drawing = true
 				for i in trace.part_count():
 					var col := trace.part_color(i)

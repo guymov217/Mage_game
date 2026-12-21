@@ -215,14 +215,24 @@ func _arena_names(is_ranked: bool) -> String:
 func _rotation(y: int, names: String) -> bool:
 	if names.is_empty():
 		return false
-	_text("Arenas", Loc.t("Arena rotation") + "     /     " + names, 800, y, 1340, 38, 23, GOLD)
+	_text("Arenas", Loc.t("Arena rotation") + "   /   " + names.replace("  ·  ", " · "), 800, y, 1390, 38, 23, GOLD)
 	return true
 
 
 func _door_arenas(id: String, x: int, names: String) -> void:
-	var label := _text(id, names.replace("  ·  ", " · "), x, 658, COLUMN, 58, 20, SOFT)
-	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	label.max_lines_visible = 2
+	# Keep whole arena names together and measure each row independently.
+	var pool := names.split("  ·  ")
+	var split := ceili(pool.size() * 0.5) if pool.size() > 3 else pool.size()
+	var first := " · ".join(pool.slice(0, split))
+	var last := " · ".join(pool.slice(split))
+	var label := _text(id, first + ("\n" + last if not last.is_empty() else ""), x, 658, COLUMN, 60, 20, SOFT)
+	var face := HubFonts.face(false)
+	var px := HubFonts.size_for(20)
+	for row: String in [first, last]:
+		while px > 14 and face.get_string_size(row, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x > COLUMN - 4:
+			px -= 1
+	label.add_theme_font_size_override("font_size", px)
+	label.add_theme_constant_override("line_spacing", 1)
 
 
 func show_status(message: String) -> void:
@@ -336,18 +346,14 @@ func _process(dt: float) -> void:
 func show_friends(joined: int, total: int, arena := "lake", teams := false, seat := -1, open_arena := false) -> void:
 	var count := "%d / %d" % [joined, total]
 	var map_name := Loc.t("Unranked")
-	var hint := ""
-	if arena in ["lake", "library"]:
+	var hint := DraftView.arena_hint(arena)
+	if not hint.is_empty():
 		map_name = DraftView.arena_title(arena) + "     /     " + map_name
-		if arena == "library":
-			hint = Loc.t("Hide behind the shelves. Press Shift to dodge across an aisle.")
-		else:
-			hint = Loc.t("Take cover behind pillars. Press Shift while moving to dodge.")
 	if open_arena and not teams and total >= 4 and total <= Teams.LETTERS.length() and seat >= 0 and seat < joined:
-		_open_room(joined, total, seat, count, map_name)
+		_open_room(joined, total, seat, count, map_name, hint)
 		return
 	if teams and seat < joined and RoundRules.team_leader(seat, total) >= 0:
-		_team_room(joined, total, seat, count, map_name)
+		_team_room(joined, total, seat, count, map_name, hint)
 		return
 	_friends_total = total
 	if state == "friends" and _team_seat < 0 and _open_seat < 0:
@@ -369,11 +375,12 @@ func show_friends(joined: int, total: int, arena := "lake", teams := false, seat
 	_focus_first()
 
 
-func _open_room(joined: int, total: int, seat: int, count: String, map_name: String) -> void:
+func _open_room(joined: int, total: int, seat: int, count: String, map_name: String, hint: String) -> void:
 	var waiting := Loc.t("Preparing the arena") if joined == total else Loc.t("Waiting for friends")
 	if state == "friends" and _open_seat == seat and _friends_total == total:
 		_friends_count.text = count
 		page.get_node("Arena").text = map_name
+		page.get_node("ArenaHint").text = hint
 		page.get_node("Waiting").text = waiting
 		_joined = joined
 		for i in total:
@@ -405,6 +412,7 @@ func _open_room(joined: int, total: int, seat: int, count: String, map_name: Str
 	var protection := Loc.t("Protected for %d s") % Tuning.i("open.protection_s")
 	_text("Respawn", delay + "     ·     " + protection, 800, 582, 1330, 48, 27, PAPER, true)
 	_text("Protection", Loc.t("Drawing ends protection."), 800, 631, 1340, 44, 24, SEA)
+	_text("ArenaHint", hint, 800, 676, 1340, 48, 23, GOLD)
 	_button("Leave", Loc.t("Leave") + "    [Esc]", 800, 737, 364, _leave)
 	_focus_first()
 
@@ -413,12 +421,13 @@ func _open_x(i: int) -> int:
 	return 800 + 75 * (2 * i - _friends_total + 1)
 
 
-func _team_room(joined: int, total: int, seat: int, count: String, map_name: String) -> void:
+func _team_room(joined: int, total: int, seat: int, count: String, map_name: String, map_hint: String) -> void:
 	var waiting := Loc.t("Preparing the arena") if joined == total else Loc.t("Waiting for friends")
 	# Seats may shift if someone exits before the room fills.
 	if state == "friends" and _team_seat == seat and _friends_total == total:
 		_friends_count.text = count
 		page.get_node("Arena").text = map_name
+		page.get_node("ArenaHint").text = map_hint
 		page.get_node("Waiting").text = waiting
 		_joined = joined
 		for i in total:
@@ -443,6 +452,7 @@ func _team_room(joined: int, total: int, seat: int, count: String, map_name: Str
 	_text("Shared", hint, 800, 561, 1360, 57, 27, PAPER, true)
 	var warning := Loc.t("Friendly fire deals %d%% damage.") % roundi(Tuning.f("teams.friendly_damage") * 100)
 	_text("Friendly", warning, 800, 614, 1340, 48, 24, ROSE)
+	_text("ArenaHint", map_hint, 800, 668, 1340, 48, 23, GOLD)
 	_button("Leave", Loc.t("Leave") + "    [Esc]", 800, 737, 364, _leave)
 	_focus_first()
 
@@ -736,7 +746,8 @@ func _draw_ledger() -> void:
 			_folio(Rect2(305, 271, 990, 224), GOLD)
 			_rule(800, 692, 808, GOLD)
 		_:
-			_rule(800, 695, 750, GOLD)
+			if _team_seat < 0 and _open_seat < 0:
+				_rule(800, 695, 750, GOLD)
 
 
 func _seal(center: Vector2, radius: float, col: Color, crown: bool, orbit := false) -> Control:

@@ -12,6 +12,7 @@ var lean := false
 var returned := false
 var intruder := ""
 var impact_at := -1.0
+var fixture_at := -1.0
 var dodge_requested := false
 var shield_end := 0.0
 var knockout := false
@@ -208,6 +209,17 @@ func _physics_process(_dt: float) -> void:
 
 
 func _open_play(m: DuelMatch, server: bool) -> void:
+	if m.court.relics != null and fixture_at < 0 and m.clock >= 1.0:
+		# Inject the same activation as a collision, then check that clients
+		# actually received the authoritative fuse, growth or sentinel timer.
+		var p: Dictionary = m.court.relics.props[0]
+		if server and p.state == 0:
+			m.court.relics.contact(p.body, "water" if p.kind == "seed" else "fire", 0)
+		if lean:
+			if actor.prop_state.size() >= 3 and actor.prop_state[0] == 1.0:
+				fixture_at = actor.prop_state[1]
+		elif p.state == 1:
+			fixture_at = p.due
 	if not server:
 		if not drawn and m.clock > 0.6 + 0.1 * seat:
 			drawn = actor.commands.stroke(stroke("M", "bolt", 0.25, 0.15, -1, {"screen": Vector2(1280, 720)}))
@@ -297,6 +309,8 @@ func _finish(ok: bool, reason: String) -> void:
 		return
 	done_testing = true
 	if open_arena:
+		if arena in DuelMatch.Arenas.EXHIBITS:
+			ok = ok and fixture_at > 0
 		ok = ok and out_seen and returned and dodged and not intruder.is_empty() and impact_at > 0.0 \
 			and warning in Party.EXTRAS and (role != "server" or warning == pulse)
 	else:
@@ -304,7 +318,7 @@ func _finish(ok: bool, reason: String) -> void:
 			and dash_m > 1.0 and (holes >= 2 if arena == "lake" else holes == 0)
 	print("LEAGUE_RESULT ", JSON.stringify({"passed": ok, "reason": reason, "role": role, "seat": seat,
 		"open_arena": open_arena, "lean": lean, "returned": returned, "dodged": dodged,
-		"intruder": intruder, "impact_at": impact_at, "warning": warning,
+		"intruder": intruder, "impact_at": impact_at, "warning": warning, "fixture_at": fixture_at,
 		"rounds": rounds, "arena": arena, "teams": teams, "pulse": pulse, "dodge_m": dash_m, "casts": casts.keys(), "holes": holes, "pull_m": movement, "out_seen": out_seen}))
 	if is_instance_valid(actor):
 		if actor.has_method("close"):
@@ -320,6 +334,7 @@ func _finish(ok: bool, reason: String) -> void:
 class LeanPeer extends "res://scripts/duel/league/league_client.gd":
 	var first: Dictionary
 	var incoming := []
+	var prop_state := PackedFloat32Array()
 
 	func _guest_round(d: Dictionary) -> void:
 		if d.round != 1 or d.arena != arena or not d.open_arena or local_seat == 0:
@@ -361,6 +376,7 @@ class LeanPeer extends "res://scripts/duel/league/league_client.gd":
 		m.phase = d.phase
 		m.clock = d.clock
 		incoming = d.beasts
+		prop_state = d.get("relics", PackedFloat32Array())
 		m.score = d.score
 		m.life.clear()
 		for fighter in d.fighters:

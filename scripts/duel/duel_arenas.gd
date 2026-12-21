@@ -1,9 +1,10 @@
 extends RefCounted
 ## All network arena IDs are data, never resource paths supplied by a peer.
 ## First-time lake play is casual while the environmental rule is playtested.
-const VERSION := 4 # Open poses always carry the authority's active creatures.
-const GROUP := ["lake", "library"]
-const CASUAL := ["courtyard", "library", "lake"]
+const VERSION := 5 # Interactive props travel with the authoritative pose.
+const EXHIBITS := ["alchemy_lab", "greenhouse", "graveyard"]
+const GROUP := ["lake", "library"] + EXHIBITS
+const CASUAL := ["courtyard", "library", "lake"] + EXHIBITS
 const RANKED := ["courtyard", "library"]
 
 
@@ -21,6 +22,10 @@ static func valid(id: Variant, ranked := false) -> bool:
 
 
 static func make(id: String) -> Courtyard:
+	if id in EXHIBITS:
+		var arena: Courtyard = load("res://scripts/ordan/maps/college_arena.gd").new()
+		arena.set("theme", id)
+		return arena
 	match id:
 		"library": return load("res://scripts/ordan/maps/library_duel.gd").new()
 		"lake": return load("res://scripts/ordan/maps/frozen_lake.gd").new()
@@ -29,7 +34,7 @@ static func make(id: String) -> Courtyard:
 
 static func score(id: String) -> String:
 	# Reuse the outdoor Ordan arrangement until the lake has its own score.
-	return "library" if id == "library" else "courtyard"
+	return "library" if id in ["library", "alchemy_lab", "graveyard"] else "courtyard"
 
 
 static func from_args(args: PackedStringArray) -> String:
@@ -45,6 +50,8 @@ static func from_args(args: PackedStringArray) -> String:
 ## match DuelWorld's prop IDs on rendered and headless builds alike.
 static func layout(c: Courtyard) -> int:
 	var values := [c.build_seed, c.ward.x0, c.ward.x1, c.ward.z0, c.ward.z1]
+	if c.relics != null:
+		values.append(c.relics.layout)
 	for point: Marker3D in c.spawns:
 		values.append(point.position)
 	for prop: Breakable in Breakable.all:

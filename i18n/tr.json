@@ -298,5 +298,11 @@
  "Dash through the shockwave": "Şok dalgasının içinden atıl",
  "Dodge the dive": "Dalıştan sıyrıl",
  "Arrives in %d s": "%d sn sonra gelir",
- "Targeting you": "Hedef sensin"
+ "Targeting you": "Hedef sensin",
+ "Alchemy Lab": "Simya laboratuvarı",
+ "Greenhouse": "Sera",
+ "Founders' Graveyard": "Kurucular mezarlığı",
+ "Shoot flasks from cover. Ignite oil or spill acid.": "Siperden şişeleri vur. Yağı tutuştur veya asidi dök.",
+ "Water grows cover. Fire burns it. Earth breaks the glass above.": "Su siper büyütür. Ateş siperi yakar. Toprak cam tavanı kırar.",
+ "Fog hides trails beyond %d m. Strike graves to wake the dead.": "Sis %d m ötedeki izleri gizler. Mezarları vurarak ölüleri uyandır."
 }

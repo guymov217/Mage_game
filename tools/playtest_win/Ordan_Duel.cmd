@@ -111,13 +111,8 @@ echo   Ask your partner to join first. Check the pairings in the lobby.
 :Four
 set "ORDAN_SEATS=4"
 :Room
-echo    1  Frozen Lake    2  Great Library
-choice /C 12 /N /M "Choose a group arena   "
-if errorlevel 2 (
-  set "ORDAN_GROUP_MAP=library"
-) else (
-  set "ORDAN_GROUP_MAP=lake"
-)
+call :GroupMap
+if errorlevel 1 exit /b 1
 echo Your friends should choose M and enter your LAN address.
 echo This window runs the room. Keep it open until everyone is done.
 echo Use a trusted LAN only. Do not forward the port to the Internet.
@@ -144,29 +139,50 @@ set "ORDAN_FORMAT=--duel-teams"
 set "ORDAN_SEATS=4"
 echo    You are A. Protect B. Defeat C and D.
 :TrainingMap
-echo    1  Frozen Lake    2  Great Library
-choice /C 12 /N /M "Choose an arena   "
-if errorlevel 2 (
-  set "MODE=--duel-bot 2 %RANDOM% %ORDAN_FORMAT% --duel-friends %ORDAN_SEATS% --duel-map library"
-) else (
-  set "MODE=--duel-bot 2 %RANDOM% %ORDAN_FORMAT% --duel-friends %ORDAN_SEATS% --duel-map lake"
-)
+call :GroupMap
+if errorlevel 1 exit /b 1
+set "MODE=--duel-bot 2 %RANDOM% %ORDAN_FORMAT% --duel-friends %ORDAN_SEATS% --duel-map %ORDAN_GROUP_MAP%"
 goto Play
+:GroupMap
+echo.
+echo    1  Frozen Lake       2  Great Library
+echo    3  Alchemy Lab       4  Greenhouse        5  Founders' Graveyard
+call :ArenaTips
+choice /C 12345 /N /M "Choose a group arena   "
+set "PICK=%ERRORLEVEL%"
+if "%PICK%"=="1" set "ORDAN_GROUP_MAP=lake"
+if "%PICK%"=="2" set "ORDAN_GROUP_MAP=library"
+if "%PICK%"=="3" set "ORDAN_GROUP_MAP=alchemy_lab"
+if "%PICK%"=="4" set "ORDAN_GROUP_MAP=greenhouse"
+if "%PICK%"=="5" set "ORDAN_GROUP_MAP=graveyard"
+if %PICK% lss 1 exit /b 1
+if %PICK% gtr 5 exit /b 1
+exit /b 0
+:ArenaTips
+echo.
+echo    Lab         Hit flasks from cover. Ignite oil or spill acid.
+echo    Greenhouse  Water grows cover. Fire burns it. Earth breaks the glass above.
+echo    Graveyard   Fog hides distant trails. Hit graves to wake the dead.
+echo.
+exit /b 0
 :PartyBot
 set "MODE=--duel-bot 2 %RANDOM% --duel-party"
 goto Arena
 :Arena
-echo    1  Academy Courtyard    2  Great Library    3  Frozen Lake
-choice /C 123 /N /M "Choose an arena   "
-if errorlevel 3 goto Lake
-if errorlevel 2 goto Library
-set "MODE=%MODE% --duel-map courtyard"
-goto Play
-:Lake
-set "MODE=%MODE% --duel-map lake"
-goto Play
-:Library
-set "MODE=%MODE% --duel-map library"
+echo.
+echo    1  Academy Courtyard   2  Great Library    3  Frozen Lake
+echo    4  Alchemy Lab         5  Greenhouse       6  Founders' Graveyard
+call :ArenaTips
+choice /C 123456 /N /M "Choose a duel arena   "
+set "PICK=%ERRORLEVEL%"
+if "%PICK%"=="1" set "MODE=%MODE% --duel-map courtyard"
+if "%PICK%"=="2" set "MODE=%MODE% --duel-map library"
+if "%PICK%"=="3" set "MODE=%MODE% --duel-map lake"
+if "%PICK%"=="4" set "MODE=%MODE% --duel-map alchemy_lab"
+if "%PICK%"=="5" set "MODE=%MODE% --duel-map greenhouse"
+if "%PICK%"=="6" set "MODE=%MODE% --duel-map graveyard"
+if %PICK% lss 1 exit /b 1
+if %PICK% gtr 6 exit /b 1
 goto Play
 :Server
 echo Keep this window open. On both computers use M with the same server address.
@@ -207,7 +223,7 @@ goto Play
 :Host
 echo On the second computer choose J and enter this computer's LAN address.
 set "MODE=--duel-host 27642 --duel-lan"
-goto Play
+goto Arena
 :Join
 set "ORDAN_DUEL_ADDRESS="
 set /p "ORDAN_DUEL_ADDRESS=Host LAN address   "
@@ -216,7 +232,7 @@ set "MODE=--duel-join"
 goto Play
 :Bot
 set "MODE=--duel-bot 2 %RANDOM%"
-goto Play
+goto Arena
 :Practice
 set "MODE=--spell-practice"
 :Play

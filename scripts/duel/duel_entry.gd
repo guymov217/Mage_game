@@ -4,7 +4,7 @@ extends RefCounted
 ## title's edits to main.gd merge cleanly (main.gd has ONE line for it):
 ##   -- --duel-bot [tier] [seed]   an offline best of three in the courtyard against the bot (tier 1..bot.levels, default
 ##                                 bot.default_tier: Student, the tier a new player meets first; seed default 1)
-##   --duel-map courtyard|library|lake chooses the initial map for a bot or a private host.
+##   --duel-map courtyard|library|lake|alchemy_lab|greenhouse|graveyard chooses a bot or private host map.
 ##   --duel-party short social rounds without bans (bot or host). --duel-friends 3|4 on a dedicated server.
 ##   --duel-friends 4|6 --duel-teams opens a private team room. All guests use --duel-queue.
 ##   --duel-bot 2 --duel-teams [--duel-friends 6] selects offline pairs or trios.
@@ -26,7 +26,7 @@ static func maybe_start(main: Node, args: PackedStringArray) -> bool:
 		return true
 	var arena := DuelMatch.Arenas.from_args(args)
 	if arena.is_empty():
-		printerr("Unknown duel map. Choose courtyard, library or lake.")
+		printerr("Unknown duel map. Choose from ", DuelMatch.Arenas.CASUAL)
 		main.get_tree().quit(1)
 		return true
 	if args.has("--duel-host") or args.has("--duel-join") or args.has("--duel-steam-host") or args.has("--duel-steam-join"):

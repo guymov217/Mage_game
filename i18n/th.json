@@ -298,5 +298,11 @@
  "Dash through the shockwave": "พุ่งฝ่าคลื่นกระแทก",
  "Dodge the dive": "หลบการพุ่งลงมา",
  "Arrives in %d s": "มาใน %d วินาที",
- "Targeting you": "คุณคือเป้าหมาย"
+ "Targeting you": "คุณคือเป้าหมาย",
+ "Alchemy Lab": "ห้องเล่นแร่แปรธาตุ",
+ "Greenhouse": "เรือนกระจก",
+ "Founders' Graveyard": "สุสานผู้ก่อตั้ง",
+ "Shoot flasks from cover. Ignite oil or spill acid.": "ยิงขวดจากที่กำบัง จุดน้ำมันให้ติดไฟหรือทำกรดหก",
+ "Water grows cover. Fire burns it. Earth breaks the glass above.": "น้ำทำให้ที่กำบังงอก ไฟเผาที่กำบัง ดินทำให้หลังคากระจกแตก",
+ "Fog hides trails beyond %d m. Strike graves to wake the dead.": "หมอกบังร่องรอยที่ไกลกว่า %d ม. โจมตีหลุมศพเพื่อปลุกคนตาย"
 }

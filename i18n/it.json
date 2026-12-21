@@ -298,5 +298,11 @@
  "Dash through the shockwave": "Scatta attraverso l’onda d’urto",
  "Dodge the dive": "Schiva la picchiata",
  "Arrives in %d s": "Arriva tra %d s",
- "Targeting you": "Sei il bersaglio"
+ "Targeting you": "Sei il bersaglio",
+ "Alchemy Lab": "Laboratorio alchemico",
+ "Greenhouse": "Serra",
+ "Founders' Graveyard": "Tombe dei fondatori",
+ "Shoot flasks from cover. Ignite oil or spill acid.": "Dai ripari, colpisci le fiale. Incendia l’olio o versa l’acido.",
+ "Water grows cover. Fire burns it. Earth breaks the glass above.": "L’acqua fa crescere ripari. Il fuoco li brucia. La terra rompe il tetto di vetro.",
+ "Fog hides trails beyond %d m. Strike graves to wake the dead.": "La nebbia nasconde le scie oltre %d m. Colpisci le tombe per svegliare i morti."
 }
