@@ -326,20 +326,32 @@ func _process(dt: float) -> void:
 
 
 ## A friends server has no public queues. Its only exit is leave_requested.
-func show_friends(joined: int, total: int) -> void:
+func show_friends(joined: int, total: int, arena := "lake") -> void:
 	_friends_total = total
 	var count := "%d / %d" % [joined, total]
+	var map_name := Loc.t("Unranked")
+	var hint := ""
+	if arena in ["lake", "library"]:
+		map_name = DraftView.arena_title(arena) + "     /     " + map_name
+		if arena == "library":
+			hint = Loc.t("Hide behind the shelves. Press Shift to dodge across an aisle.")
+		else:
+			hint = Loc.t("Take cover behind pillars. Press Shift while moving to dodge.")
 	if state == "friends":
 		_friends_count.text = count
+		page.get_node("Arena").text = map_name
+		page.get_node("ArenaHint").text = hint
 		return
 	ranked = false
 	_party = true
 	_begin("friends")
 	_text("Title", Loc.t("Last wizard standing"), 800, 101, 1350, 78, 54, PAPER, true, true)
-	_text("Arena", DraftView.arena_title("lake") + "     /     " + Loc.t("Unranked"), 800, 185, 1280, 41, 25, LILAC, true)
-	_emblem = _seal(Vector2(800, 365), 102.0, LILAC, false, true)
-	_text("Waiting", Loc.t("Waiting for friends"), 800, 509, 1260, 67, 39, PAPER, true)
-	_friends_count = _text("FriendsCount", count, 800, 582, 510, 78, 53, GOLD, true)
+	_text("Arena", map_name, 800, 185, 1280, 41, 25, LILAC, true)
+	_emblem = _seal(Vector2(800, 333), 82.0, LILAC, false, true)
+	_text("Waiting", Loc.t("Waiting for friends"), 800, 448, 1260, 67, 39, PAPER, true)
+	_friends_count = _text("FriendsCount", count, 800, 517, 510, 78, 53, GOLD, true)
+	var tip := _text("ArenaHint", hint, 800, 599, 1340, 75, 25, SOFT)
+	tip.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_button("Leave", Loc.t("Leave") + "    [Esc]", 800, 737, 364, _leave)
 	_focus_first()
 

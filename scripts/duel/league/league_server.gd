@@ -19,6 +19,7 @@ var ids := []
 var ranked := false
 var arena := "courtyard"
 var players := 2  # 3–4 opens an isolated friends room, without a league ledger.
+var friends_arena := "lake"
 var party := false
 var _next := [0, 0, 2]
 var _looks := []
@@ -55,6 +56,10 @@ func open_server(options: Dictionary) -> bool:
 	_probe = options.get("probe", false)
 	_launcher_pid = OS.get_environment("ORDAN_DUEL_LAUNCHER_PID").to_int()
 	players = int(options.get("players", 2))
+	if players > 2:
+		if options.get("friends_arena", "lake") not in Arenas.GROUP:
+			return false
+		friends_arena = options.get("friends_arena", "lake")
 	if players not in [2, 3, 4] or port < 1024 or port > 65535 or DisplayServer.get_name() != "headless":
 		return false
 	net = get_node("/root/Net")
@@ -126,7 +131,7 @@ func _invite(peer: int) -> void:
 func _positions() -> void:
 	if players > 2:
 		for peer: int in line.entries:
-			net.send_to(peer, "duel_out", {"op": "friends", "joined": line.entries.size()})
+			net.send_to(peer, "duel_out", {"op": "friends", "arena": friends_arena, "joined": line.entries.size()})
 		return
 	for peer: int in line.entries:
 		net.send_to(peer, "duel_out", {"op": "queued", "party": line.entries[peer].party, "ranked": line.entries[peer].ranked,
@@ -231,9 +236,25 @@ func _message(kind: String, data: Variant, peer: int) -> void:
 					_acknowledge(slot, data.seen)
 
 
+## The first arena build can include synchronous asset loading and shader
+## compilation. Give each playing peer the full ready barrier on both ends.
+## The ordinary disconnect window applies again as soon as play resumes.
+static func loading(net_node: Variant, peer: int, active: bool) -> void:
+	if not net_node is Node or not net_node.is_inside_tree() or net_node.transport != "enet":
+		return
+	var link := net_node.multiplayer.multiplayer_peer as ENetMultiplayerPeer
+	if not is_instance_valid(link) or not net_node.multiplayer.get_peers().has(peer):
+		return
+	var remote := link.get_peer(peer)
+	if remote != null:
+		remote.set_timeout(0, WAIT if active else 16000, WAIT + 30000 if active else 45000)
+
+
 func _check_ready() -> void:
 	if _ready_seats.size() == players:
 		state = "play"
+		for peer: int in seats:
+			loading(net, peer, false)
 		_deadline = 0
 		m.process_mode = Node.PROCESS_MODE_INHERIT
 		_send_frames(true)
@@ -258,7 +279,7 @@ func _pair() -> void:
 		line.entries.clear()
 		party = true
 		ranked = false
-		arena = "lake"
+		arena = friends_arena
 	else:
 		var result := line.take()
 		if result.is_empty():
@@ -276,6 +297,7 @@ func _pair() -> void:
 	_last_send = []
 	_rtt = []
 	for peer: int in seats:
+		loading(net, peer, true)
 		_looks.append(profiles[peer].look)
 		_in_flight.append([])
 		_last_send.append(0)
@@ -303,6 +325,9 @@ func _start() -> void:
 func _phase(phase: String, round_i: int) -> void:
 	if phase == "fight":
 		_started = true
+	if phase == "over":
+		for peer: int in seats:
+			loading(net, peer, true)
 	if phase != "bow":
 		return
 	state = "build"
@@ -420,6 +445,8 @@ func _finish(winner: int, leaver := -1) -> void:
 			"score": [score[s], score[1 - s]], "won": (int(winner == s) if winner >= 0 else winner) if saved else -2,
 			"delta": profile.rating - before[s].rating, "reason": reason})
 	print("LEAGUE end session=", _session, " arena=", arena, " winner=", winner, " ranked=", ranked, " party=", party, " seats=", players, " saved=", saved and not party)
+	for peer: int in seats:
+		loading(net, peer, false)
 	seats.clear()
 	ids.clear()
 	if m != null:

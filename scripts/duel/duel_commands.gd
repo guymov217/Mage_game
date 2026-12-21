@@ -32,6 +32,10 @@ var _tick := 0
 var _credit := BURST
 var _down := {}
 var _dispatch := 0.0
+# A group server may receive several 30 Hz pen batches in one physics step.
+# Use accepted batch order to spread samples across the actual host draw.
+var _batch_index := 0
+var _pen_order := PackedFloat32Array()
 
 
 func _push(op: int, value := Vector2.ZERO) -> void:
@@ -274,6 +278,9 @@ func apply(m: DuelMatch, packet: Dictionary, slot: int = 1) -> bool:
 	for op: Vector3 in packet.ops:
 		if int(op.x) in [LOOK, PEN]:
 			count += 1
+	var group := m.inputs.size() > 2
+	if group and ci.drawing:
+		_batch_index += 1
 	var start := _dispatch
 	var index := 0
 	for e: Vector3 in packet.ops:
@@ -299,16 +306,24 @@ func apply(m: DuelMatch, packet: Dictionary, slot: int = 1) -> bool:
 					# A pause consumes packets with zero samples. No guest clock.
 					var i := ci.stroke.size() - 1
 					ci.stroke.times[i] = maxf(ci.stroke.times[i - 1], lerpf(start, ci.stroke_time(), float(index) / count))
+					if group:
+						_pen_order.append(_batch_index + float(index) / count)
 			DOWN:
 				var h := int(e.y)
 				if not _down.has(h):
 					_down[h] = true
+					var was_drawing := ci.drawing
 					ci.press(h)
+					if group and ci.drawing and not was_drawing:
+						_pen_order.clear()
+						_batch_index = 0 if count > 0 else -1
 					if ci.drawing and ci.stroke.size() == 1:
 						start = 0.0
 			UP:
 				var h := int(e.y)
 				if _down.erase(h):
+					if group and ci.drawing and ci.stroke.hand == h:
+						_spread_group_ink(ci, count > 0)
 					ci.unpress(h)
 			CANCEL:
 				ci.cancel("button")
@@ -320,3 +335,15 @@ func apply(m: DuelMatch, packet: Dictionary, slot: int = 1) -> bool:
 				ci.swap_hand()
 	_dispatch = ci.stroke_time()
 	return true
+
+
+func _spread_group_ink(ci: CasterInput, moving: bool) -> void:
+	if _pen_order.is_empty() or _pen_order.size() != ci.stroke.size() - 1:
+		return
+	# Empty batches keep pauses, including a pause before button-up.
+	# Neither a guest clock nor a sequence gap grants extra drawing time.
+	var spans := maxf(_pen_order[-1], _batch_index + (1 if moving else 0))
+	var unit := ci.stroke_time() / spans
+	for i in _pen_order.size():
+		ci.stroke.times[i + 1] = minf(ci.stroke_time(), unit * _pen_order[i])
+	_pen_order.clear()

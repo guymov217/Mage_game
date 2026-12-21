@@ -257,5 +257,7 @@
  "Out": "Elendi",
  "Last wizard standing": "Ayakta kalan son büyücü",
  "%d seconds per round": "Raunt başına %d saniye",
- "Watching %s": "%s izleniyor"
+ "Watching %s": "%s izleniyor",
+ "Hide behind the shelves. Press Shift to dodge across an aisle.": "Rafların arkasına saklan. Koridoru geçerken sıyrılmak için Shift tuşuna bas.",
+ "Take cover behind pillars. Press Shift while moving to dodge.": "Sütunların arkasına siper al. Sıyrılmak için hareket ederken Shift tuşuna bas."
 }

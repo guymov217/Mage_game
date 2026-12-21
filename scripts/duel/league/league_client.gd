@@ -3,6 +3,7 @@ extends "res://scripts/duel/duel_pair.gd"
 ## The dedicated host can assign either seat and can admit another pair
 ## after the result, so both match and round must match before applying data.
 const Rules = preload("res://scripts/duel/duel_draft.gd")
+const Server = preload("res://scripts/duel/league/league_server.gd")
 const Store = preload("res://scripts/duel/league/league_store.gd")
 const View = preload("res://scripts/duel/league/queue_view.gd")
 
@@ -104,6 +105,7 @@ func _leave() -> void:
 
 
 func _clear_court() -> void:
+	Server.loading(net, 1, false)
 	_connection += 1
 	if is_instance_valid(_picker):
 		_picker.queue_free()
@@ -175,12 +177,13 @@ func _message(kind: String, data: Variant, sender: int) -> void:
 			if is_instance_valid(view):
 				view.show_lobby(profile)
 		"friends":
-			if players <= 2 or state not in ["joining", "queued"] or not data.get("joined") is int or data.joined < 1 or data.joined > players:
+			if players <= 2 or data.get("arena") not in Arenas.GROUP or state not in ["joining", "queued"] or not data.get("joined") is int or data.joined < 1 or data.joined > players:
 				return
+			arena = data.arena
 			_deadline = 0
 			state = "queued"
 			if is_instance_valid(view):
-				view.show_friends(data.joined, players)
+				view.show_friends(data.joined, players, arena)
 		"queued":
 			if players != 2 or data.get("party") != party or data.get("ranked") != ranked:
 				return
@@ -194,10 +197,11 @@ func _message(kind: String, data: Variant, sender: int) -> void:
 			if state != "queued" or data.get("party") != party or data.get("ranked") != ranked or not data.get("session") is int \
 					or data.session <= _session or not data.get("seat") is int or data.seat < 0 or data.seat >= players:
 				return
-			if not Arenas.valid(data.get("arena"), ranked) or (players > 2 and data.arena != "lake"):
+			if not Arenas.valid(data.get("arena"), ranked) or (players > 2 and data.arena != arena):
 				_fail("Server unavailable")
 				return
 			arena = data.arena
+			Server.loading(net, 1, true)
 			_session = data.session
 			state = "draft"
 			local_seat = data.seat
@@ -232,6 +236,7 @@ func _match_packet(data: Dictionary) -> void:
 				if is_instance_valid(_picker):
 					_picker.queue_free()
 					_picker = null
+				Server.loading(net, 1, true)
 				state = "build"
 				_guest_round(data)
 		"ping":
@@ -283,6 +288,7 @@ func _start() -> void:
 
 
 func _resume() -> void:
+	Server.loading(net, 1, false)
 	state = "play"
 	super._resume()
 

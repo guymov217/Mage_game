@@ -257,5 +257,7 @@
  "Out": "Выбыл",
  "Last wizard standing": "Последний выживший маг",
  "%d seconds per round": "%d секунд на раунд",
- "Watching %s": "Наблюдение за %s"
+ "Watching %s": "Наблюдение за %s",
+ "Hide behind the shelves. Press Shift to dodge across an aisle.": "Прячьтесь за стеллажами. Пересекая проход, нажмите Shift для рывка.",
+ "Take cover behind pillars. Press Shift while moving to dodge.": "Укрывайтесь за колоннами. Для рывка нажмите Shift во время движения."
 }

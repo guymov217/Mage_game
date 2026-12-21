@@ -56,7 +56,8 @@ static func _league(main: Node, args: PackedStringArray) -> void:
 		var port := int(Pair._arg(args, i + 1, str(Server.PORT)))
 		var n := args.find("--duel-friends")
 		var capacity := Pair._arg(args, n + 1, "").to_int() if n >= 0 else 2
-		if not server.open_server({"port": port, "players": capacity, "loopback": not args.has("--duel-lan")}):
+		var map_id := DuelMatch.Arenas.from_args(args) if args.has("--duel-map") else "lake"
+		if not server.open_server({"port": port, "players": capacity, "friends_arena": map_id, "loopback": not args.has("--duel-lan")}):
 			printerr("Ordan server failed. Check --headless, port and ledger.")
 			main.get_tree().quit(1)
 		return

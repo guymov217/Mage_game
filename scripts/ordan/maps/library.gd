@@ -18,8 +18,9 @@ extends Node3D
 ##     (tools/slice_map_art.py: the approved art sliced into sleeping Breakable blocks in one support graph), over the
 ##     bedrock (FloorLayer, never breaks: a crater is one flagstone deep); the arena bound is the academy's ward;
 ##   - symmetric spawns 12 m apart (duel.spawn_distance_m); every collider and Breakable has its point-symmetric twin.
+## The standard two-seat rules are above. A group enters from sheltered corners and can flank the cistern.
 ## Everything wooden is Breakable "wood" in group "flammable", meta "burn_mul" (lib.paper_burn_mul where it holds books
-## or paper) for p3's PropFire. Book chunks are tagged `_bk`; 24 loose books are Marker3D in group "animatable_book".
+## or paper) for p3's PropFire. Book chunks are tagged `_bk`; 24 loose books (32 in a group) are Marker3D in group "animatable_book".
 ## Headless builds the same colliders and Breakables in the same order; only drawing (models, lights' motion, water,
 ## glass, shafts, dust) is skipped.
 
@@ -36,7 +37,8 @@ const OVERVIEW_EYE := Vector3(-9.0, 4.8, 4.8)
 const OVERVIEW_LOOK := Vector3(1.0, 1.6, -1.5)
 
 var headless := true
-var spawns: Array = []           # Marker3D: A then B
+var seats := 2
+var spawns: Array = []           # Marker3D in seat order
 var wizards: Array = []          # Wizard
 var water: Area3D
 var cistern: Node3D              # the cistern's water holder (its kerb stones are the structure's "cistern" element)
@@ -45,10 +47,11 @@ var floor_body: StaticBody3D     # the bedrock (FloorLayer)
 var magister: MagisterCam
 var caster: CasterInput
 var debug_click := true
-var cover: Array = []            # Breakable: the 2 tables, then the 4 bookcases
+var cover: Array = []            # Breakable: tables followed by bookcases
 var tables: Array = []
 var cases: Array = []
 var props: Array = []            # every Breakable of the map, in build order (cover first)
+var nave_props: Array[Breakable] = []   # Group-only equipment inside the walkable hall
 var statics: Array = []          # every StaticBody3D of the map that is not a Breakable (the bedrock only)
 var lights: Array = []           # Light3D (the moon first)
 var books: Array = []            # Marker3D, group "animatable_book"
@@ -62,7 +65,7 @@ var _riding: Array = []          # [Node3D, anchor point, element tags, light na
                                  # riders on the block that holds it (everything breaks: nothing floats when its stone goes)
 var _creak_t := 0.0
 var _t := 0.0
-var _keys: Array = []         # OmniLight3D: the wizards' key lamps, -x then +x
+var _keys: Array = []         # OmniLight3D, in seat order
 static var warm_chunks := true  # Breakable.warm for every chunked model at build (a probe that breaks nothing skips it)
 var robe_override: Array = []    # [Color, Color]: both robes given (the probe's fairness check dresses both alike)
 var masonry: Array = []          # Breakable: the structure's blocks, in node order
@@ -112,7 +115,8 @@ func build(headless_: bool, stage_wizards := true) -> void:
 	_cover()
 	_shelves()
 	_aisles()
-	_spawns()
+	if seats == 2:
+		place_spawns()
 	_loose_books()
 	if not headless:
 		_dressing()
@@ -145,11 +149,11 @@ func spawn_duelists() -> void:
 	light_duelists(wizards)
 
 
-## The duel uses the two actual net looks. Light the robes those wizards
+## A match uses the actual net looks. Light the robes those wizards
 ## wear, while the standalone room can still override both probe colours.
 func light_duelists(players: Array) -> void:
 	wizards = players
-	_key_energies([wizards[0].robe, wizards[1].robe])
+	_key_energies(players.map(func(w: Wizard): return w.robe))
 
 
 # ------------------------------------------------------------------------------------------------ light
@@ -213,8 +217,7 @@ func _light() -> void:
 ## the hall. No shadow. When drawn it follows its duellist (_follow_keys): always key_ahead_m in front of him, toward
 ## his foe, so a wizard who walks off his spawn stays lit the same way (both the same: fair).
 func _key_lights() -> void:
-	var half := Tuning.f("duel.spawn_distance_m") * 0.5
-	for sx in [-1.0, 1.0]:
+	for point: Vector3 in _start_points():
 		var k := OmniLight3D.new()
 		k.name = "WizardKey"
 		k.light_color = KEY
@@ -224,7 +227,7 @@ func _key_lights() -> void:
 		k.light_cull_mask = 1
 		k.shadow_enabled = false
 		k.light_specular = 0.15
-		k.position = Vector3(sx * (half - Tuning.f("lib.key_ahead_m")), Tuning.f("lib.key_y_m"), 0.0)
+		k.position = point - point.normalized() * Tuning.f("lib.key_ahead_m") + Vector3.UP * Tuning.f("lib.key_y_m")
 		lights.append(k)
 		_keys.append(k)
 
@@ -233,28 +236,37 @@ func _key_lights() -> void:
 ## separate from the hall alike (gate 5, fair light). Called by spawn_duelists.
 func _key_energies(robes: Array) -> void:
 	var lum := []
+	var mean := 0.0
 	for c: Color in robes:
-		lum.append(maxf(0.002, 0.2126 * c.srgb_to_linear().r + 0.7152 * c.srgb_to_linear().g + 0.0722 * c.srgb_to_linear().b))
-	var mean := (float(lum[0]) + float(lum[1])) * 0.5
-	for i in 2:
-		var k: OmniLight3D = _keys[0 if (spawns[i] as Marker3D).position.x < 0.0 else 1]
+		var linear := c.srgb_to_linear()
+		var l := maxf(0.002, 0.2126 * linear.r + 0.7152 * linear.g + 0.0722 * linear.b)
+		lum.append(l)
+		mean += l
+	mean /= float(lum.size())
+	for i in lum.size():
+		var k: OmniLight3D = _keys[i]
 		k.light_energy = Tuning.f("lib.key_energy") * pow(mean / float(lum[i]), Tuning.f("lib.key_robe_comp"))
 
 
 func _follow_keys() -> void:
-	if wizards.size() < 2 or _keys.size() < 2:
+	if wizards.size() != _keys.size():
 		return
-	for i in 2:
+	for i in wizards.size():
 		var me: Wizard = wizards[i]
-		var foe: Wizard = wizards[1 - i]
-		if not is_instance_valid(me) or not is_instance_valid(foe):
+		if not is_instance_valid(me):
 			continue
 		var p := _torso(me)
-		var d := _torso(foe) - p
-		d.y = 0.0
+		# In a group each robe has its own gentle key ahead of the face.
+		var d := Vector3(sin(me.face_yaw), 0, cos(me.face_yaw))
+		if wizards.size() == 2:
+			var foe: Wizard = wizards[1 - i]
+			if not is_instance_valid(foe):
+				continue
+			d = _torso(foe) - p
+			d.y = 0.0
 		if d.length() < 0.01:
 			continue
-		var k: OmniLight3D = _keys[0 if (spawns[i] as Marker3D).position.x < 0.0 else 1]
+		var k: OmniLight3D = _keys[i]
 		var at := p + d.normalized() * Tuning.f("lib.key_ahead_m")
 		k.global_position = Vector3(at.x, Tuning.f("lib.key_y_m"), at.z)
 
@@ -383,29 +395,62 @@ func _wood(model: String, at: Vector3, yaw: float, shape: Shape3D, shape_at: Vec
 	return b
 
 
+func _table(at: Vector3, yaw: float) -> void:
+	var t := _wood("lib_table", at, yaw, _box(Vector3(1.0, 1.0, 2.8)), Vector3(0, 0.5, 0),
+		Tuning.f("lib.cover_hp_mul"), true)
+	t.name = "Table"
+	t.broke.connect(_on_table_broke)
+	tables.append(t)
+	cover.append(t)
+
+
+func _case(at: Vector3, yaw: float) -> void:
+	var c := _wood("lib_bookcase", at, yaw, _box(Vector3(2.4, 2.7, 0.6)), Vector3(0, 1.35, 0),
+		Tuning.f("lib.cover_hp_mul"), true)
+	c.name = "Bookcase"
+	c.hit.connect(_on_case_hit)
+	cases.append(c)
+	cover.append(c)
+
+
 func _cover() -> void:
-	var hp := Tuning.f("lib.cover_hp_mul")
-	var tx := Tuning.f("lib.table_x_m")
-	var tz := Tuning.f("lib.table_z_m")
-	for sx in [-1.0, 1.0]:
-		# Off the meridian (A's at +z, B's at -z): each foe stands whole in the other's view from the spawn; a wizard
-		# strafes behind his table to cover his legs (low cover; the bookcases are the full cover).
-		var t := _wood("lib_table", Vector3(sx * tx, 0, -sx * tz), 0.0 if sx < 0.0 else PI, _box(Vector3(1.0, 1.0, 2.8)), Vector3(0, 0.5, 0), hp, true)
-		t.name = "Table"
-		t.broke.connect(_on_table_broke)
-		tables.append(t)
-		cover.append(t)
 	var cx := Tuning.f("lib.case_x_m")
-	var cz := Tuning.f("lib.case_z_m")
-	for p in [Vector3(-cx, 0, -cz), Vector3(cx, 0, cz), Vector3(cx, 0, -cz), Vector3(-cx, 0, cz)]:
-		var c := _wood("lib_bookcase", p, 0.0 if p.z < 0.0 else PI, _box(Vector3(2.4, 2.7, 0.6)), Vector3(0, 1.35, 0), hp, true)
-		c.name = "Bookcase"
-		c.hit.connect(_on_case_hit)
-		cases.append(c)
-		cover.append(c)
+	if seats > 2:
+		_group_cover(cx)
+	else:
+		var tx := Tuning.f("lib.table_x_m")
+		var tz := Tuning.f("lib.table_z_m")
+		for sx in [-1.0, 1.0]:
+			# The duel leaves the opponent visible and low cover a strafe away.
+			_table(Vector3(sx * tx, 0, -sx * tz), 0.0 if sx < 0.0 else PI)
+		var cz := Tuning.f("lib.case_z_m")
+		for p in [Vector3(-cx, 0, -cz), Vector3(cx, 0, cz), Vector3(cx, 0, -cz), Vector3(-cx, 0, cz)]:
+			_case(p, 0.0 if p.z < 0.0 else PI)
 	if warm_chunks:
 		Breakable.warm("lib_table")
 		Breakable.warm("lib_bookcase")
+
+
+## Two routes around each tall screen. The outer galleries flank both
+## desks. The inner route leads between a desk and the cistern. At each
+## end a divider blocks fire between neighbors on the same short side.
+func _group_cover(cx: float) -> void:
+	var end := Tuning.f("lib.party_spawn_x_m")
+	var cz := Tuning.f("lib.party_case_z_m")
+	var tz := Tuning.f("lib.party_table_z_m")
+	for z in [-tz, tz]:
+		_table(Vector3(0, 0, z), signf(z) * PI * 0.5)
+	for sx in [-1.0, 1.0]:
+		if seats == 3 and sx < 0.0:
+			# A single west player has two exits before the longer rows
+			# of shelves. The first pull cannot reach the forward case.
+			_case(Vector3(-cx, 0, 0), -PI * 0.5)
+			for z in [-tz, tz]:
+				_case(Vector3(-end, 0, z), 0.0 if z < 0.0 else PI)
+		else:
+			for z in [-cz, cz]:
+				_case(Vector3(sx * cx, 0, z), sx * PI * 0.5)
+			_case(Vector3(sx * end, 0, 0), 0.0 if sx < 0.0 else PI)
 
 
 ## The galleries' balustrades, the aisle wall shelves (ground and gallery level) and the end-wall shelves.
@@ -451,23 +496,72 @@ func _aisles() -> void:
 		for twin in [false, true]:
 			var p: Vector3 = spec[1]
 			var at := Vector3(-p.x, p.y, -p.z) if twin else p
-			var sz: Vector3 = spec[2]
-			var b := _wood(String(spec[0]), at, PI if twin else 0.0, _box(sz), Vector3(0, sz.y * 0.5, 0), Tuning.f(String(spec[4])), bool(spec[3]))
-			b.name = String(spec[0]).substr(4).capitalize().replace(" ", "")
-			if warm_chunks:
-				Breakable.warm(String(spec[0]))
+			_equipment(spec, at, PI if twin else 0.0)
+	if seats > 2:
+		_group_equipment()
 
 
-func _spawns() -> void:
-	var half := Tuning.f("duel.spawn_distance_m") * 0.5
-	for i in 2:
-		var m := Marker3D.new()
-		m.name = "Spawn" + ("A" if i == 0 else "B")
-		var x := -half if i == 0 else half
-		m.position = Vector3(x, 0, 0)
-		m.rotation.y = atan2(-x, 0.0)
-		add_child(m)
-		spawns.append(m)
+## The nave and the rear galleries use the same Ordan wood, hulls and
+## paper rates. Each prop receives an independent breakable slot.
+func _equipment(spec: Array, at: Vector3, yaw: float) -> Breakable:
+	var sz: Vector3 = spec[2]
+	var b := _wood(String(spec[0]), at, yaw, _box(sz), Vector3(0, sz.y * 0.5, 0),
+		Tuning.f(String(spec[4])), bool(spec[3]))
+	b.name = String(spec[0]).substr(4).capitalize().replace(" ", "")
+	if seats > 2 and b.model == "lib_cart":
+		b.broke.connect(_on_table_broke)
+	if warm_chunks:
+		Breakable.warm(b.model)
+	return b
+
+
+## The book carts and star globes extend the low ends of the two reading
+## desks. The register and scroll rack stand against opposite sides of
+## each divider, leaving the outside running lane and central passages open.
+func _group_equipment() -> void:
+	var end := Tuning.f("lib.party_spawn_x_m")
+	var tz := Tuning.f("lib.party_table_z_m")
+	var desk_half := ((tables[0] as Breakable).whole_shape.shape as BoxShape3D).size.z * 0.5
+	for spec: Array in AISLE:
+		for sign_x in [-1.0, 1.0]:
+			var point: Vector3
+			var face: float
+			match spec[0]:
+				"lib_cart", "lib_globe":
+					var half := (spec[2] as Vector3).x * 0.5
+					face = sign_x if spec[0] == "lib_cart" else -sign_x
+					point = Vector3(sign_x * (desk_half + half + 0.08), 0, -face * tz)
+				"lib_scroll_rack", "lib_lectern":
+					var side: float = sign_x if spec[0] == "lib_scroll_rack" else -sign_x
+					var single: bool = seats == 3 and sign_x < 0
+					face = -side if single else side
+					point = Vector3(sign_x * end + side * 0.65, 0, (side * tz if single else 0.0) + face * 0.7)
+				_:
+					continue
+			nave_props.append(_equipment(spec, point, 0.0 if face > 0 else PI))
+
+
+func _start_points() -> Array:
+	if seats == 2:
+		var half := Tuning.f("duel.spawn_distance_m") * 0.5
+		return [Vector3(-half, 0, 0), Vector3(half, 0, 0)]
+	var x := Tuning.f("lib.party_spawn_x_m")
+	var z := Tuning.f("lib.party_spawn_z_m")
+	if seats == 3:
+		return [Vector3(-x, 0, 0), Vector3(x, 0, z), Vector3(x, 0, -z)]
+	return [Vector3(-x, 0, -z), Vector3(x, 0, z), Vector3(x, 0, -z), Vector3(-x, 0, z)]
+
+
+func place_spawns() -> void:
+	if not spawns.is_empty():
+		return
+	for point: Vector3 in _start_points():
+		var marker := Marker3D.new()
+		marker.name = "Spawn" + "ABCD"[spawns.size()]
+		marker.position = point
+		marker.rotation.y = atan2(-point.x, -point.z)
+		add_child(marker)
+		spawns.append(marker)
 
 
 ## The loose books (docs/DESIGN.md: books that can be animated; marked, not animated yet): 6 on each reading table's
@@ -511,7 +605,7 @@ func _book(n: int, xf: Transform3D, on: String, holder: Variant) -> int:
 	return n + 1
 
 
-## A table broken: the books on it drop where they lay (to the floor), they stay animatable.
+## A table or book cart breaks. Its books drop where they lay, still animatable.
 func _on_table_broke(t: Breakable) -> void:
 	for m: Marker3D in books:
 		if is_instance_valid(m) and int(m.get_meta("holder", -1)) == t.pid:

@@ -216,3 +216,7 @@ test_party_rules
 test_party_group
 test_party_pose
 test_party_roster
+# Phase 6. Friend routes, sprint, equipment and grouped input timing.
+test_lake_routes
+test_lake_cargo
+test_library_friends

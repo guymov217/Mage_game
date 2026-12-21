@@ -257,5 +257,7 @@
  "Out": "出局",
  "Last wizard standing": "最後的巫師",
  "%d seconds per round": "每局 %d 秒",
- "Watching %s": "觀戰 %s"
+ "Watching %s": "觀戰 %s",
+ "Hide behind the shelves. Press Shift to dodge across an aisle.": "躲在書架後。橫越走道時按 Shift 閃避。",
+ "Take cover behind pillars. Press Shift while moving to dodge.": "利用石柱掩護。移動時按 Shift 閃避。"
 }

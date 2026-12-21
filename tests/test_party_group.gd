@@ -39,7 +39,7 @@ func test_three_seat_triangle_equal_lanes_and_no_replica_physics() -> void:
 	for s in 3:
 		var point: Vector3 = m.court.spawns[s].position
 		var other: Vector3 = m.court.spawns[(s + 1) % 3].position
-		t.check(is_equal_approx(point.distance_to(other), Tuning.f("duel.spawn_distance_m")), "same side length")
+		t.check(is_equal_approx(point.distance_to(other), Tuning.f("lake.spawn_3_m") * sqrt(3.0)), "same side length")
 		t.check(m.wizard(s).slot == s and m.wizard(s).look == looks[s], "own identity and slot")
 		var ray := PhysicsRayQueryParameters3D.create(point + Vector3.UP * 0.8, Vector3.UP * 0.8, VoxelPart.LAYER_WORLD)
 		t.check(m.court.get_world_3d().direct_space_state.intersect_ray(ray).is_empty(), "unblocked sightline to center")
@@ -67,7 +67,9 @@ func test_four_real_players_bow_together_survive_and_win_two_rounds() -> void:
 		t.check(m.casters[s].wizard == m.wizard(s) and not ci.human and ci.frame_clock, "authoritative input per seat")
 		t.check(DuelWard.of(m.wizard(s)) != null and m.cams[s] != null, "camera and defense per seat")
 		var p: Vector3 = m.court.spawns[s].position
-		t.check(is_equal_approx(p.length(), 6.0) and p.x * p.z == 0.0 and p not in origins, "separate cardinal start")
+		t.check(is_equal_approx(p.length(), Tuning.f("lake.spawn_4_m")) and p.x * p.z == 0.0 and p not in origins, "separate cardinal start")
+		for other in 4:
+			t.check(bool(m.cams[s].cull_mask & MagisterCam.caster_layer(other)) == (s == other), "private caster marks")
 		origins.append(p)
 		if s < 3:
 			_bow(m, s)
@@ -80,7 +82,7 @@ func test_four_real_players_bow_together_survive_and_win_two_rounds() -> void:
 	for s in 4:
 		var p := m.wizard(s).f.torso.global_position
 		var distance := Vector2(p.x, p.z).length()
-		t.check(distance < 5.2 and distance > 2.0, "all four move inward (%d: %.2f m from center)" % [s, distance])
+		t.check(distance < origins[s].length() - 0.8 and distance > origins[s].length() - 4.0, "all four move inward (%d: %.2f m from center)" % [s, distance])
 	var leaving: CasterInput = m.inputs[2]
 	leaving.press(leaving.wand_hand())
 	t.check(leaving.drawing, "third player started drawing")
@@ -171,7 +173,7 @@ func test_third_seat_strikes_fourth_and_departure_ends_an_active_channel() -> vo
 	await Kit.close(self, m)
 
 
-func test_extra_seats_are_private_lake_only() -> void:
+func test_extra_seats_are_private_group_only() -> void:
 	for change in [{"party": false}, {"ranked": true}, {"mode": "bot"}, {"dedicated": false}, {"arena": "courtyard"}, {"players": 5}]:
 		var opts := GROUP.duplicate()
 		opts.merge(change, true)

@@ -257,5 +257,7 @@
  "Out": "Odpada",
  "Last wizard standing": "Ostatni mag na polu walki",
  "%d seconds per round": "%d sekund na rundę",
- "Watching %s": "Obserwujesz %s"
+ "Watching %s": "Obserwujesz %s",
+ "Hide behind the shelves. Press Shift to dodge across an aisle.": "Schowaj się za regałami. Naciśnij Shift, by przeskoczyć na drugą stronę alejki.",
+ "Take cover behind pillars. Press Shift while moving to dodge.": "Ukryj się za filarami. W ruchu naciśnij Shift, aby zrobić unik."
 }

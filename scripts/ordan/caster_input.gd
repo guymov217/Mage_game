@@ -82,6 +82,7 @@ var walk_mods := {}
 var holds := {}
 ## (duel core stub) the bot's walk, as WASD would give it (x right, y forward, length <= 1); used when human is false.
 var move_axis := Vector2.ZERO
+var _party_run := false
 ## The Caster reading this input (set by Caster.attach): the charged spell's state routes the presses.
 var caster: Caster
 ## The wand hand's button that fired the charged spell is still down (consumed until its release; a Beam lasts while it is).
@@ -105,6 +106,8 @@ static func attach(w: Wizard, c: MagisterCam, human_ := true) -> CasterInput:
 	ci.wizard = w
 	ci.cam = c
 	ci.human = human_
+	var venue := w.get_parent()
+	ci._party_run = venue is Courtyard and venue.group_size in [3, 4]
 	if not human_:
 		ci.capture_mouse = false
 		ci.frame_clock = true   # (a bot's samples are stamped on the physics clock: deterministic)
@@ -398,9 +401,8 @@ func _physics_process(dt: float) -> void:
 			_finish_swap()
 	var fwd := cam.flat_forward()
 	var right := cam.flat_right()
-	var v := fwd * (float(keys.w) - float(keys.s)) + right * (float(keys.d) - float(keys.a))
-	if not human:
-		v = fwd * move_axis.y + right * move_axis.x
+	var axis := Vector2(float(keys.d) - float(keys.a), float(keys.w) - float(keys.s)) if human else move_axis
+	var v := fwd * axis.y + right * axis.x
 	if v.length() > 1.0:
 		v = v.normalized()
 	if drawing:
@@ -408,6 +410,12 @@ func _physics_process(dt: float) -> void:
 	for k: String in walk_mods:
 		v *= float(walk_mods[k])
 	wizard.move_world = v * trial_walk
+	# A forward step in a group game asks Fighter for its ordinary run.
+	# Keep the same stamina, direction, wound and root checks as elsewhere.
+	# Re-evaluate each step, including while a movement key stays down.
+	if _party_run:
+		wizard.sprint = axis.y > 0.0 and not wizard.move_world.is_zero_approx() and state() == "idle" \
+			and not fire_held and wizard.dash_v.is_zero_approx() and (caster == null or caster.beam_state().is_empty())
 	# He faces where the camera looks; drawing, the locked point.
 	var want := cam.yaw
 	if drawing and wizard.f.torso != null:

@@ -257,5 +257,7 @@
  "Out": "ตกรอบ",
  "Last wizard standing": "จอมเวทคนสุดท้าย",
  "%d seconds per round": "ยกละ %d วินาที",
- "Watching %s": "กำลังชม %s"
+ "Watching %s": "กำลังชม %s",
+ "Hide behind the shelves. Press Shift to dodge across an aisle.": "ซ่อนตัวหลังชั้นหนังสือ กด Shift เพื่อพุ่งหลบข้ามทางเดิน",
+ "Take cover behind pillars. Press Shift while moving to dodge.": "หลบหลังเสา กด Shift ขณะเคลื่อนที่เพื่อพุ่งหลบ"
 }

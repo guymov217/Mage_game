@@ -8,6 +8,7 @@ func build(headless_: bool) -> void:
 	_stage_duel(headless_)
 	name = "LibraryDuel"
 	hall = GreatLibrary.new()
+	hall.seats = group_size
 	add_child(hall)
 	hall.build(headless_, false)
 	spawns = hall.spawns
@@ -31,6 +32,11 @@ func build(headless_: bool) -> void:
 		_on_ground_layer(floor_body)
 		structure.draw.add_layer_to_cells(ids("floor"), Fx.GROUND_LAYER)
 	sound = SoundDirector.attach(self)
+
+
+func party_spawns(count: int) -> void:
+	assert(count == hall.seats)
+	hall.place_spawns()
 
 
 func spawn_duelists(room_looks: Array = []) -> void:

@@ -257,5 +257,7 @@
  "Out": "탈락",
  "Last wizard standing": "최후의 마법사",
  "%d seconds per round": "라운드당 %d초",
- "Watching %s": "%s 관전 중"
+ "Watching %s": "%s 관전 중",
+ "Hide behind the shelves. Press Shift to dodge across an aisle.": "책장 뒤에 숨으세요. 통로를 건널 때 Shift를 눌러 피하세요.",
+ "Take cover behind pillars. Press Shift while moving to dodge.": "기둥 뒤에 숨으세요. 이동 중에 Shift를 눌러 피하세요."
 }

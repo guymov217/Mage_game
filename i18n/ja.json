@@ -257,5 +257,7 @@
  "Out": "脱落",
  "Last wizard standing": "最後の魔法使い",
  "%d seconds per round": "1ラウンド%d秒",
- "Watching %s": "%s を観戦中"
+ "Watching %s": "%s を観戦中",
+ "Hide behind the shelves. Press Shift to dodge across an aisle.": "本棚の陰に隠れよう。通路を横切るときは Shift で回避。",
+ "Take cover behind pillars. Press Shift while moving to dodge.": "柱の陰に身を隠そう。移動中に Shift で回避。"
 }

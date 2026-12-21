@@ -77,9 +77,9 @@ static func start(parent: Node, o: Dictionary) -> DuelMatch:
 	if not Arenas.valid(m.opts.get("arena"), bool(o.get("ranked", false))):
 		m.opts.arena = "courtyard"
 	m.networked = String(o.get("mode", "bot")) == "net"
-	# Only a private lake party may negotiate more than two seats.
+	# Only a private arena party may negotiate more than two seats.
 	m.opts.players = 2
-	if m.opts.party and m.opts.arena == "lake" and m.networked \
+	if m.opts.party and m.opts.arena in Arenas.GROUP and m.networked \
 			and (o.get("dedicated", false) or o.get("replica", false)) \
 			and o.get("players") is int and o.players in [3, 4]:
 		m.opts.players = o.players
@@ -211,6 +211,7 @@ func _next_round() -> void:
 	var rs := round_seed(int(opts.get("seed", 0)), round_i)
 	seed(rs)
 	var c := Arenas.make(opts.arena)
+	c.group_size = opts.players
 	c.build_seed = rs if rs != 0 else 1
 	add_child(c)
 	c.build(headless())

@@ -257,5 +257,7 @@
  "Out": "Вибув",
  "Last wizard standing": "Останній маг на арені",
  "%d seconds per round": "%d секунд на раунд",
- "Watching %s": "Спостереження за %s"
+ "Watching %s": "Спостереження за %s",
+ "Hide behind the shelves. Press Shift to dodge across an aisle.": "Ховайтеся за стелажами. Перетинаючи прохід, натисніть Shift для ривка.",
+ "Take cover behind pillars. Press Shift while moving to dodge.": "Ховайтеся за колонами. Для ривка натисніть Shift під час руху."
 }

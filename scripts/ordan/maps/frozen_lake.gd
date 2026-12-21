@@ -7,6 +7,7 @@ var bounds: Rect2
 var pitch: float
 var surface: MultiMesh
 var plates := {}
+var cargo: Array = []
 var _slots := {}
 var _thickness: float
 var _pool: MultiMesh
@@ -17,6 +18,8 @@ func build(headless_: bool) -> void:
 	_stage_duel(headless_)
 	name = "FrozenLake"
 	var size := Vector2(Tuning.f("lake.width_m"), Tuning.f("lake.depth_m"))
+	if group_size > 2:
+		size = Vector2.ONE * Tuning.f("lake.group_side_%d_m" % group_size)
 	bounds = Rect2(-0.5 * size, size)
 	pitch = Tuning.f("lake.pitch_m")
 	var bed := Tuning.f("lake.bed_y_m")
@@ -63,7 +66,88 @@ func _water_source() -> void:
 	add_child(water)
 
 
+## Every starting lane has a burnable screen on one side and low stone
+## on the other. The inner beacons block adjacent crossfire. Leave the
+## outer bank walkable, including behind each of the three/four spawns.
+func _lake_radius() -> float:
+	return Tuning.f("lake.spawn_%d_m" % group_size)
+
+
+func party_spawns(count: int) -> void:
+	super.party_spawns(count)
+	for marker: Marker3D in spawns:
+		marker.position = marker.position.normalized() * _lake_radius()
+
+
+func _group_cover() -> void:
+	var r := _lake_radius()
+	var a := deg_to_rad(Tuning.f("party.triangle_deg")) if group_size == 3 else 0.0
+	for i in group_size:
+		var angle := a + TAU * i / group_size
+		var n := Vector3(cos(angle), 0, sin(angle))
+		var tangent := Vector3(-n.z, 0, n.x)
+		var lane := n * (r - Tuning.f("lake.cover_depth_m"))
+		var yaw := atan2(n.x, n.z)
+		add_wood_screen(lane + tangent * Tuning.f("lake.screen_offset_m"), yaw)
+		var at := lane - tangent * Tuning.f("lake.wall_offset_m")
+		var wall := Breakable.make(self, "ac_low_wall", "stone", at, yaw,
+			_box(Vector3(3.1, 0.92, 0.6)), Vector3(0, 0.46, 0), [], {}, not headless, Tuning.f("cover.wall_hp_mul"))
+		wall.name = "Windbreak"
+		wall.solid_rubble = true
+		low_walls.append(wall)
+		_freight(at, n, tangent, yaw)
+		var mid := angle + PI / group_size
+		var radial := Vector3(cos(mid), 0, sin(mid))
+		var bisector := r * cos(PI / group_size)
+		var beacon := Breakable.make(self, "ac_column", "marble", radial * bisector, 0.0,
+			_cyl(0.32, 4.5), Vector3(0, 2.25, 0), [], {}, not headless, Tuning.f("cover.column_hp_mul"))
+		beacon.name = "Beacon"
+		beacon.topples = true
+		beacon.solid_rubble = true
+		columns.append(beacon)
+		# A radial wing behind the beacon hides a moving player on either side.
+		var wing := bisector + (1.6 if group_size == 3 else -1.6)
+		add_wood_screen(radial * wing, -mid)
+	for model in ["ac_column", "ac_low_wall"]:
+		Breakable.warm(model, true)
+
+
+## Shore supplies belong to the same replicated terrain as the screen.
+## Keep the straight sprint lane and the retreat around the bank clear.
+func _freight(wall: Vector3, n: Vector3, side: Vector3, yaw: float) -> void:
+	var row := wall + n * Tuning.f("lake.cargo_back_m")
+	var spread := Tuning.f("lake.cargo_pitch_m")
+	var crate := Breakable.make(self, "hub_crate", "wood", row + side * spread, yaw + 0.09,
+		_box(Vector3.ONE * 0.8), Vector3.UP * 0.4, [], {}, not headless)
+	crate.name = "Tackle"
+	var cask := Breakable.make(self, "hub_barrel", "wood", row, yaw, _cyl(0.34, 0.9),
+		Vector3.UP * 0.45, [], {}, not headless)
+	cask.name = "Cask"
+	var brazier := Breakable.make(self, "hub_brazier", "stone", row - side * spread, yaw,
+		_cyl(0.3, 1.05), Vector3.UP * 0.52, [], {}, not headless)
+	brazier.name = "Coals"
+	for prop: Breakable in [crate, cask, brazier]:
+		prop.solid_rubble = true
+		cargo.append(prop)
+		Breakable.warm(prop.model, true)
+	if not headless:
+		var ember := Node3D.new()
+		brazier.add_child(ember)
+		var light := OmniLight3D.new()
+		light.light_color = Color("ff993f")
+		light.light_energy = Tuning.f("hub.brazier_energy")
+		light.omni_range = 3.7
+		light.position.y = 1.25
+		ember.add_child(light)
+		for j in [-1, 0, 1]:
+			HubKit.flame(ember, Vector3(j * 0.105, 1.1 if j else 1.18, 0), 0.105, Color("ff9b35"))
+		brazier.broke.connect(func(_b: Breakable): ember.hide())
+
+
 func _lake_cover() -> void:
+	if group_size > 2:
+		_group_cover()
+		return
 	# A free central lane, paired shelter on alternating banks, four
 	# toppleable posts and a short return route behind each parapet.
 	for sign_x in [-1, 1]:
@@ -132,9 +216,18 @@ func _plates() -> Array:
 			add_child(plate)
 			plates[cell] = plate
 			_slots[cell] = z * count.x + x
-			# Fixed shore rock directly below the six heavy masonry footings.
-			for b: Breakable in columns + low_walls:
-				var delta := frame.origin - b.position
+			# Shore rock directly below the heavy footings and provisions.
+			for b: Breakable in columns + low_walls + screens + cargo:
+				var delta := b.transform.affine_inverse() * frame.origin
+				if group_size > 2:
+					var ext := Vector2(0.32, 0.32) if b.topples else (Vector2(1.2, 0.08) if b.kind == "wood" else Vector2(1.55, 0.3))
+					if b in cargo:
+						ext = Vector2(0.4, 0.4)
+					if absf(delta.x) < ext.x + pitch * 0.4 and absf(delta.z) < ext.y + pitch * 0.4:
+						locked.append(cell)
+						break
+					continue
+				delta = frame.origin - b.position
 				if absf(delta.x) < pitch * 0.5 and absf(delta.z) < (0.5 if b.topples else 1.55):
 					locked.append(cell)
 					break

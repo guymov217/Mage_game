@@ -832,5 +832,11 @@
  ],
  "Watching %s": [
   "scripts/duel/party_roster.gd"
+ ],
+ "Hide behind the shelves. Press Shift to dodge across an aisle.": [
+  "scripts/duel/league/queue_view.gd"
+ ],
+ "Take cover behind pillars. Press Shift while moving to dodge.": [
+  "scripts/duel/league/queue_view.gd"
  ]
 }

@@ -257,5 +257,7 @@
  "Out": "Fuera",
  "Last wizard standing": "Último mago en pie",
  "%d seconds per round": "%d segundos por asalto",
- "Watching %s": "Viendo a %s"
+ "Watching %s": "Viendo a %s",
+ "Hide behind the shelves. Press Shift to dodge across an aisle.": "Escóndete tras las estanterías. Pulsa Shift para esquivar al cruzar el pasillo.",
+ "Take cover behind pillars. Press Shift while moving to dodge.": "Cúbrete tras los pilares. Pulsa Shift mientras te mueves para esquivar."
 }

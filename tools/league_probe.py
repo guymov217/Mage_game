@@ -30,7 +30,7 @@ def sanitized(log):
     return re.sub(r"(?i)[0-9a-f]{32}", "[redacted]", log.read_text(encoding="utf-8", errors="replace"))
 
 
-def launch(role, root, scratch, port, friends=0):
+def launch(role, root, scratch, port, friends=0, arena="lake"):
     user = scratch / role
     user.mkdir()
     env = os.environ.copy()
@@ -39,6 +39,7 @@ def launch(role, root, scratch, port, friends=0):
     env["ORDAN_LEAGUE_PROBE_DIR"] = str(scratch)
     env["ORDAN_DUEL_RESULTS"] = str(user / "reports")
     env["ORDAN_FRIENDS_PROBE"] = str(friends)
+    env["ORDAN_PROBE_ARENA"] = arena
     command = [env.get("GODOT", "godot"), "--path", str(root), "--headless", "--max-fps", "120",
                "--", "--probe", "friends_probe" if friends else "league_probe", role, str(port)]
     log = user / "run.log"
@@ -90,11 +91,11 @@ def check(results):
     return results["alice"]["profile"]["rating"] < 1500 < results["bob"]["profile"]["rating"]
 
 
-def run(root, logs, scratch, port, friends=0):
+def run(root, logs, scratch, port, friends=0, arena="lake"):
     roles = ("server", "alice", "bob", "cara", "dan")[:friends + 1] if friends else ROLES
     children = {}
     try:
-        children["server"] = launch("server", root, scratch, port, friends)
+        children["server"] = launch("server", root, scratch, port, friends, arena)
         server, log = children["server"]
         deadline = time.monotonic() + 150
         while "LEAGUE_READY" not in log.read_text(errors="replace"):
@@ -103,7 +104,7 @@ def run(root, logs, scratch, port, friends=0):
                 return 1
             time.sleep(0.2)
         for role in roles[1:]:
-            children[role] = launch(role, root, scratch, port, friends)
+            children[role] = launch(role, root, scratch, port, friends, arena)
         deadline = time.monotonic() + 350
         results = {}
         while len(results) < len(roles):
@@ -127,11 +128,11 @@ def run(root, logs, scratch, port, friends=0):
         if friends:
             seats = sorted(results[r]["seat"] for r in roles[1:])
             agreed = all(r["rounds"] == results["server"]["rounds"] and r["holes"] == results["server"]["holes"]
-                         and r["out_seen"] for r in results.values())
+                         and r["out_seen"] and r["arena"] == arena and r["dodge_m"] > 1.0 for r in results.values())
             if seats != list(range(friends)) or not agreed:
                 print("Party clients disagree")
                 return 1
-            print(f"Party passed. {friends} clients, all seats cast, ice, pull, knockout, reset and shared result.")
+            print(f"Party passed. {friends} clients, {arena}, all seats cast, pull, knockout, reset, dodge and shared result.")
             return 0
         if not check(results):
             print("League results disagree")
@@ -151,6 +152,7 @@ def main():
     parser.add_argument("--port", type=int, default=27695)
     parser.add_argument("--logs", type=Path)
     parser.add_argument("--friends", type=int, choices=(3, 4), default=0, help="run a private group instead of league")
+    parser.add_argument("--arena", choices=("lake", "library"), default="lake", help="friends room map")
     args = parser.parse_args()
     if not 1024 <= args.port < 65536:
         parser.error("--port must be between 1024 and 65535")
@@ -162,7 +164,7 @@ def main():
         scratch = Path(folder).resolve()
         if scratch.parent != logs:
             raise RuntimeError("Temporary profiles outside log folder")
-        return run(root, logs, scratch, args.port, args.friends)
+        return run(root, logs, scratch, args.port, args.friends, args.arena)
 
 
 if __name__ == "__main__":

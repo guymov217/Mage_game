@@ -19,6 +19,7 @@ var headless := true
 var trial_room := false # An open practice lane for the academy encounters, including the six-metre tome.
 var columns: Array = []          # Breakable
 var low_walls: Array = []        # Breakable
+var group_size := 2
 var spawns: Array = []           # Marker3D: A then B
 var wizards: Array = []          # Wizard
 var matter: Matter               # (phase 3) the state of matter: burning and stone run here (Fire.tick, Stone.tick)

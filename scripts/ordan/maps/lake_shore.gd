@@ -3,14 +3,17 @@ extends Node3D
 ## shimmer line. Scenic silhouettes never add a hidden blocker to the arena.
 var _blocks := []
 var _rng := RandomNumberGenerator.new()
+var _landings: Array[Transform3D] = []
 
 
 func dress(c: Courtyard, bounds: Rect2) -> void:
 	_rng.seed = 4411
 	_light()
+	if c.group_size in [3, 4]:
+		_fishing_camp(bounds)
 	_range(bounds)
-	_firs()
-	_academy()
+	_firs(bounds.size.x * 0.5)
+	_academy(maxf(0.0, bounds.size.x * 0.5 - 10.0))
 	_batch()
 	_flurries()
 	for post: Breakable in c.columns:
@@ -62,11 +65,17 @@ func _range(bounds: Rect2) -> void:
 	for s in [-1, 1]:
 		for side in [0, 1]:
 			var edge: float = bounds.size[side] / 2.0
-			for i in range(-29, 30):
+			var end := maxi(29, ceili(edge / step) + 1)
+			for i in range(-end, end + 1):
 				var height := step * _rng.randi_range(1, 3)
 				var at := Vector3.ZERO
 				at[side*2] = (edge+1.75) * s
 				at[2-side*2] = step*i
+				# A shallow recess in the snow for the frozen moorings.
+				for frame in _landings:
+					var local := frame.inverse() * at
+					if absf(local.x) < 3.4 and absf(local.z - 1.75) < 0.01:
+						height = 0.49
 				var size := Vector3(step, height, step)
 				size[side*2] = 3.5
 				_box(at + Vector3.UP * (height * 0.5 - 0.62), size, Color("4e6985"))
@@ -84,11 +93,106 @@ func _range(bounds: Rect2) -> void:
 			base.x += _rng.randf_range(-0.46, 0.46)
 
 
-func _firs() -> void:
+## Local +Z points OUT of the ward. All of the fishing kit shares the
+## bank's single instanced mesh and adds no physics bodies or aim targets.
+func _fishing_camp(bounds: Rect2) -> void:
+	var paint := [Color("ff5429"), Color("1defca"), Color("ffb829"), Color("58adff")]
+	for i in 4:
+		var axes := Basis(Vector3.UP, i * PI * 0.5)
+		var edge := bounds.size[1 - i % 2] * 0.5
+		var dock := Transform3D(axes, axes * Vector3(-5.6, 0, edge))
+		_landings.append(dock)
+		_skiff(dock, paint[i], i)
+
+
+func _timber(frame: Transform3D, p: Vector3, size: Vector3, colour: Color) -> void:
+	_blocks.append([frame * Transform3D(Basis.from_scale(size), p), colour])
+
+
+func _spar(frame: Transform3D, a: Vector3, b: Vector3, width: float, colour: Color, depth := 0.0) -> void:
+	var along := a.direction_to(b)
+	var side := along.cross(Vector3.UP if absf(along.y) < 0.98 else Vector3.FORWARD).normalized()
+	var basis := Basis(side, along.cross(side), along)
+	var dim := Vector3(width, depth if depth > 0.0 else width, a.distance_to(b))
+	_blocks.append([frame * Transform3D(basis.scaled_local(dim), (a + b) * 0.5), colour])
+
+
+func _skiff(dock: Transform3D, stripe: Color, index: int) -> void:
+	var timber := Color("ae5b2d")
+	var oak := Color("6f3924")
+	var rim := Color("ffc479")
+	var rope := Color("d6a369")
+	var ice := Color("e8fbff")
+	# A pier on piles, with a little apron of blue ice and snow on each cap.
+	_timber(dock, Vector3(0, 0.035, 1.4), Vector3(5.6, 0.04, 2.5), Color("5495a7"))
+	for plank in 18:
+		var p := Vector3((plank - 8.5) * 0.28, 0.36, 2.52)
+		_timber(dock, p, Vector3(0.268, 0.15, 1.12), timber.lightened(0.12 * (plank % 3)))
+		if plank % 5 == index:
+			_timber(dock, p + Vector3(0, 0.09, 0.34), Vector3(0.27, 0.04, 0.42), ice)
+	for sign_x in [-1.0, 1.0]:
+		for z in [2.04, 2.99]:
+			var pile := Vector3(2.35 * sign_x, 0.47, z)
+			_timber(dock, pile, Vector3(0.19, 1.02, 0.19), oak)
+			_timber(dock, pile + Vector3.UP * 0.28, Vector3(0.22, 0.12, 0.22), rope)
+			_timber(dock, pile + Vector3.UP * 0.55, Vector3(0.24, 0.08, 0.24), ice)
+		_spar(dock, Vector3(2.35 * sign_x, 0.75, 2.04), Vector3(1.76 * sign_x, 0.84, 1.44), 0.048, rope)
+	# Stepped hull, raised ends, contrasting waterline and three bench seats.
+	var boat := dock.translated_local(Vector3(0, 0.06, 1.12))
+	if index % 2:
+		boat = boat.rotated_local(Vector3.UP, PI)
+	for i in range(-8, 9):
+		var x := float(i) * 0.24
+		var taper := maxf(0, absf(x) - 1.0)
+		var half := 0.66 - taper * (0.51 if i > 0 else 0.28)
+		var y := 0.14 + taper * 0.26
+		_timber(boat, Vector3(x, y, 0), Vector3(0.24, 0.22, half * 1.68), oak)
+		for side in [-1.0, 1.0]:
+			var rail := Vector3(x, y, side * half)
+			_timber(boat, rail + Vector3(0, 0.22, -0.065 * side), Vector3(0.24, 0.36, 0.16), timber.lightened((i & 1) * 0.12))
+			_timber(boat, rail + Vector3.UP * 0.45, Vector3(0.24, 0.17, 0.15), stripe)
+			_timber(boat, rail + Vector3.UP * 0.57, Vector3(0.24, 0.08, 0.18), rim)
+		if i in [-8, 8]:
+			_timber(boat, Vector3(x, y + 0.34, 0), Vector3(0.24, 0.54, half * 2), oak)
+		if i in [-5, 0, 5]:
+			_timber(boat, Vector3(x, y + 0.33, 0), Vector3(0.31, 0.12, half * 2), rim)
+	# Oars crossed on the thwarts. Ivory paddle blades carry a splash of paint.
+	for side in [-1.0, 1.0]:
+		var a := Vector3(-1.48, 0.93, 0.7 * side)
+		var b := Vector3(1.58, 0.85, -0.72 * side)
+		_spar(boat, a, b, 0.068, rim)
+		_spar(boat, a.lerp(b, 0.78), b, 0.18, ice, 0.07)
+		_spar(boat, a.lerp(b, 0.93), b, 0.19, stripe, 0.08)
+	var flag := Vector3(-1.6, 0.65, 0)
+	_spar(boat, flag, flag + Vector3.UP * 2.0, 0.072, rim)
+	for k in 6:
+		var w := 0.82 - k * 0.115
+		_timber(boat, flag + Vector3(w * 0.5, 1.82 - k * 0.095, 0), Vector3(w, 0.097, 0.055), ice if k == 1 else stripe)
+	# Each landing has its own work in progress: long rods and cork floats
+	# on two boats, a drying net strung across two spars on the others.
+	if index < 2:
+		for k in 2:
+			var tip := Vector3(1.67 + 0.71 * k, 2.48 - 0.55 * k, 0.28)
+			_spar(boat, Vector3(0.32, 0.56, 0.26), tip, 0.048, rim)
+			var bob := tip - Vector3.UP * 0.68
+			_spar(boat, tip, bob, 0.019, ice)
+			_timber(boat, bob, Vector3(0.11, 0.18, 0.11), stripe)
+	else:
+		for x in [-0.1, 1.4]:
+			_spar(boat, Vector3(x, 0.54, 0.24), Vector3(x, 2.17, 0.24), 0.074, oak)
+		for k in 7:
+			var x := -0.1 + k * 0.25
+			var top := Vector3(x, 1.82 + 0.04 * absi(k - 3), 0.24)
+			_timber(boat, top, Vector3(0.14, 0.14, 0.14), stripe if k % 2 else ice)
+			for side in [-1.0, 1.0]:
+				_spar(boat, top, top + Vector3(0.36 * side, -0.82, 0), 0.031, rope)
+
+
+func _firs(half_side: float) -> void:
 	for i in 155:
 		var a := TAU*i/155.0
 		var v := Vector3(sin(a), 0, cos(a))
-		var at := v * (_rng.randf_range(10.7, 22.0) / maxf(absf(v.x), absf(v.z)))
+		var at := v * (_rng.randf_range(half_side + (3.1 if half_side > 10 else 0.7), half_side + 12.0) / maxf(absf(v.x), absf(v.z)))
 		if absf(at.z) < 2.3 or absf(at.x) < 1.8:
 			continue
 		var unit := _rng.randf_range(0.26, 0.74)
@@ -102,10 +206,10 @@ func _firs() -> void:
 		_box(at+Vector3.UP*unit*10.45, Vector3(unit, 1.3*unit, unit), Color("cfe5ef"))
 
 
-func _academy() -> void:
+func _academy(offset: float) -> void:
 	for s in [-1, 1]:
 		for spec in [["ac_tower", Vector3(19.0, 0, -4.5)], ["ac_hall", Vector3(23.0, 0, 0.5)],
-				["ac_tower", Vector3(24, 0, 4.5)], ["ac_hall", Vector3(2, 0, 16.0)]]:
+				["ac_tower", Vector3(24, 0, 4.5)], ["ac_hall", Vector3(2, 0, 16.0 + offset)]]:
 			var building := VoxelArt.make(spec[0])
 			if building != null:
 				add_child(building)

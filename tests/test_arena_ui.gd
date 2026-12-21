@@ -231,3 +231,26 @@ func test_friends_rooms_update_without_entering_the_public_queue() -> void:
 	t.eq(actions, ["leave", "again", "again", "leave", "leave"], "play again and exit work with mouse and keyboard")
 	hall.queue_free()
 	await get_tree().process_frame
+
+
+func test_friends_room_announces_the_host_map_and_its_cover() -> void:
+	var hall := Hall.open(self) as Hall
+	hall.show_friends(1, 3, "library")
+	await get_tree().process_frame
+	var page := hall.page
+	var title := page.get_node("Arena") as Label
+	var hint := page.get_node("ArenaHint") as Label
+	var count := page.get_node("FriendsCount") as Label
+	t.check(Loc.t("Great Library") in title.text and Loc.t("Frozen Lake") not in title.text, "host selected the library")
+	t.eq(hint.text, Loc.t("Hide behind the shelves. Press Shift to dodge across an aisle."), "library tactics")
+	t.check(hint.position.y > count.get_rect().end.y and hint.get_rect().end.y < page.get_node("Leave").position.y,
+		"tip has its own space between player count and exit")
+	hall.show_friends(2, 3, "library")
+	t.check(count.text == "2 / 3" and Loc.t("Great Library") in title.text, "joining a seat preserves the host arena")
+	hall.show_friends(2, 4, "lake")
+	t.check(Loc.t("Frozen Lake") in title.text and Loc.t("Great Library") not in title.text, "live room update changes arena")
+	t.eq(hint.text, Loc.t("Take cover behind pillars. Press Shift while moving to dodge."), "lake tactics")
+	hall.show_friends(3, 4, "unrecognised")
+	t.check("unrecognised" not in title.text and hint.text.is_empty(), "no stale tips or peer-supplied text")
+	hall.queue_free()
+	await get_tree().process_frame

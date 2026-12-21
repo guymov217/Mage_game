@@ -142,3 +142,39 @@ func test_three_seats_do_not_admit_a_fourth() -> void:
 	var snap := _wire(pose.capture(m, 2))
 	t.check(snap.get("fighters", []).size() == 3, "three-seat wire frame")
 	await Kit.close(self, m)
+
+
+func test_group_ink_keeps_the_host_duration_when_delivery_bunches() -> void:
+	var m := _party(4)
+	for s in 4:
+		m.inputs[s].press(R)
+		m.inputs[s].unpress(R)
+	await Kit.steps(self, 36)
+	var guest := Commands.new()
+	var host := Commands.new()
+	var path := stroke("M", "bolt", 0.25, 0.15, -1, {"screen": Vector2(1280, 720)})
+	t.check(guest.stroke(path), "real hand path")
+	var delivered := []
+	var packets := []
+	m.inputs[3].stroke_released.connect(func(st: Stroke, _at: Vector3): delivered.append(st))
+	var tick := 0
+	while guest.stroke_running() and tick < 24:
+		packets.append(guest.sample(m.round_i))
+		# Including the ending flick: every third batch arrives alongside
+		# two earlier ones. No time or full gesture in the wire format.
+		if tick % 3 == 0 or not guest.stroke_running():
+			for packet: Dictionary in packets:
+				t.check(host.apply(m, packet, 3), "ordered delivery")
+			packets.clear()
+		tick += 1
+		await Kit.steps(self, 4)
+	if t.check(delivered.size() == 1, "one release"):
+		var received: Stroke = delivered[0]
+		t.check(absf(received.duration() - float(tick - 1) / 30.0) < 0.01, "server clock decides duration")
+		var same_tick := 0
+		for i in range(1, received.size()):
+			if received.times[i] <= received.times[i-1]:
+				same_tick += 1
+		t.eq(same_tick, 0, "no zero-time samples after a network burst")
+	t.check(m.casters[3].charge != null, "delayed bolt charges normally")
+	await Kit.close(self, m)

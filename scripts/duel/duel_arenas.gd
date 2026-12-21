@@ -1,7 +1,8 @@
 extends RefCounted
 ## All network arena IDs are data, never resource paths supplied by a peer.
 ## First-time lake play is casual while the environmental rule is playtested.
-const VERSION := 2
+const VERSION := 3
+const GROUP := ["lake", "library"]
 const CASUAL := ["courtyard", "library", "lake"]
 const RANKED := ["courtyard", "library"]
 

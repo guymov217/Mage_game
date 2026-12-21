@@ -13,11 +13,15 @@ var bow := false
 var drawn := false
 var fired := false
 var casts := {}
+var arena := ""
+var dodged := false
+var dash_m := 0.0
 var holes := 0
 var out_seen := false
 var movement := 0.0
 var start: Vector3
 var scratch := ""
+var _state := ""
 
 
 func _ready() -> void:
@@ -26,9 +30,10 @@ func _ready() -> void:
 	role = args[i]
 	var port := int(args[i + 1])
 	count = OS.get_environment("ORDAN_FRIENDS_PROBE").to_int()
+	arena = OS.get_environment("ORDAN_PROBE_ARENA")
 	scratch = OS.get_environment("ORDAN_LEAGUE_PROBE_DIR").replace("\\", "/").simplify_path()
 	var user := OS.get_user_data_dir().replace("\\", "/").simplify_path()
-	if not scratch.is_absolute_path() or not scratch.get_file().begins_with("run-") or count not in [3, 4] \
+	if not scratch.is_absolute_path() or not scratch.get_file().begins_with("run-") or count not in [3, 4] or arena not in DuelMatch.Arenas.GROUP \
 			or not user.to_lower().begins_with(scratch.path_join(role).to_lower() + "/") \
 			or DisplayServer.get_name() != "headless" or Save.path != "user://test_save_%d.json" % OS.get_process_id():
 		_finish(false, "use tools/league_probe.py --friends 3 or 4")
@@ -37,14 +42,29 @@ func _ready() -> void:
 	if role == "server":
 		actor = preload("res://scripts/duel/league/league_server.gd").new()
 		add_child(actor)
-		if not actor.open_server({"probe": true, "port": port, "players": count}):
+		if not actor.open_server({"probe": true, "port": port, "players": count, "friends_arena": arena}):
 			_finish(false, "server startup")
 			return
+		actor.net.message.connect(_watch_input)
 		print("LEAGUE_READY")
 	else:
 		actor = preload("res://scripts/duel/league/league_client.gd").new()
 		add_child(actor)
 		actor.open_client({"probe": true, "port": port, "address": "127.0.0.1"})
+
+
+## Observe commands after dispatch. Only this isolated probe records them.
+func _watch_input(kind: String, data: Variant, peer: int) -> void:
+	if kind != "duel_in" or data.get("op") != "input" or actor.state != "play" or actor.m._building:
+		return
+	var s: int = actor.seats.find(peer)
+	if s < 0 or actor.m.round_i != 1 or data.body.ops.is_empty():
+		return
+	var cmd: Variant = actor._commands[s]
+	var ci: CasterInput = actor.m.inputs[s]
+	if cmd._last != data.body.seq or data.body.ops[0].x != cmd.PEN or data.body.ops[-1].x != cmd.PEN:
+		print("INPUT ", s, " ", actor.m.clock, " seq=", data.body.seq, " accepted=", cmd._last, " ops=",
+			data.body.ops[0].x, "..", data.body.ops[-1].x, " state=", ci.state(), " can_draw=", ci.can_begin(R))
 
 
 func _physics_process(_dt: float) -> void:
@@ -53,6 +73,9 @@ func _physics_process(_dt: float) -> void:
 	if Time.get_ticks_msec() >= deadline or actor.state in ["error", "draft", "lobby"]:
 		_finish(false, "timeout or wrong state " + str(actor.state))
 		return
+	if actor.state != _state:
+		_state = actor.state
+		print("STATE ", role, " ", _state, " ", Time.get_ticks_msec())
 	var server := role == "server"
 	if server and actor.state == "idle" and observed > 0:
 		if DirAccess.get_files_at(scratch).size() >= count:
@@ -74,7 +97,7 @@ func _physics_process(_dt: float) -> void:
 	var m: DuelMatch = actor.m
 	if not is_instance_valid(m) or m._building:
 		return
-	if not actor.party or actor.ranked or actor.players != count or m.score.size() != count \
+	if m.opts.arena != arena or actor.arena != arena or not actor.party or actor.ranked or actor.players != count or m.score.size() != count \
 			or m.court.wizards.size() != count or m.court.has_node("PartyRules") != server:
 		_finish(false, "wrong mode")
 		return
@@ -87,7 +110,11 @@ func _physics_process(_dt: float) -> void:
 		if server and observed == 1:
 			for cs: Caster in m.casters:
 				cs.cast.connect(_cast)
-		if observed == 2 and (m.is_out(0) or m.score.back() != 1 or not m.court.ice.snapshot().is_empty()):
+				cs.fizzled.connect(func(st: Stroke, _p: Vector3): print("FIZZLE ",cs.wizard.slot," ",st.size()," ",st.duration()))
+				cs.charged.connect(func(ev: CastEvent): print("CHARGE ",ev.slot," ",ev.spec.form," ",ev.stroke.duration()))
+				cs.cancelled.connect(func(_st: Stroke, info: Dictionary): print("CANCEL ",cs.wizard.slot," ",info.reason))
+				cs.refused.connect(func(ev: CastEvent): print("REFUSED ",ev.slot," ",ev.spec.form))
+		if observed == 2 and (m.is_out(0) or m.score.back() != 1 or (arena == "lake" and not m.court.ice.snapshot().is_empty())):
 			_finish(false, "round not restored")
 			return
 	if m.phase == "bow" and not server and not bow:
@@ -102,17 +129,31 @@ func _physics_process(_dt: float) -> void:
 			start = pos
 		if m.clock > 4.5:
 			movement = maxf(movement, Vector2(start.x, start.z).length() - Vector2(pos.x, pos.z).length())
-		holes = maxi(holes, m.court.ice.snapshot().size())
+		if arena == "lake":
+			holes = maxi(holes, m.court.ice.snapshot().size())
 		if m.is_out(0) and not m.is_out(1):
 			out_seen = true
 		if not server:
-			if not drawn and m.clock > 0.25:
+			if not drawn and m.clock > 0.6 + 0.1 * seat:
 				drawn = actor.commands.stroke(stroke("M", "bolt", 0.25, 0.15, -1, {"screen": Vector2(1280, 720)}))
 			elif drawn and actor.commands.charged and not fired:
-				actor.commands.aim(m.cams[seat].yaw, -0.64)
+				actor.commands.aim(m.cams[seat].yaw, -0.64 if arena == "lake" else 0.0)
 				actor.commands.press(R)
 				actor.commands.unpress(R)
 				fired = true
+				print("FIRE ", seat, " ", m.clock)
+	else:
+		var origin: Vector3 = m.court.spawns[seat].position
+		if not server and not dodged and m.clock > 0.4:
+			var axis := origin.normalized() if arena == "lake" else Vector3(0, 0, 1 if origin.z >= 0 else -1)
+			var cam: MagisterCam = m.cams[seat]
+			actor.commands.move(Vector2(axis.dot(cam.flat_right()), axis.dot(cam.flat_forward())))
+			actor.commands.dodge()
+			dodged = true
+		elif not server and dodged and m.clock > 0.55:
+			actor.commands.move(Vector2.ZERO)
+		var here := m.wizard(seat).f.torso.global_position
+		dash_m = maxf(dash_m, Vector2(origin.x - here.x, origin.z - here.z).length())
 	if server:
 		if observed == 1 and m.clock > 5.0 and not m.is_out(0):
 			m.court.rules._out(m.wizard(0), "ko")
@@ -122,6 +163,7 @@ func _physics_process(_dt: float) -> void:
 
 
 func _cast(ev: CastEvent) -> void:
+	print("RELEASE ", ev.slot, " ", ev.spec.form, " backfire=", ev.spec.backfire, " duration=", ev.stroke.duration())
 	if ev.spec.form == "bolt" and not ev.spec.backfire and ev.stroke != null and ev.stroke.size() > 2:
 		casts[ev.slot] = true
 
@@ -130,9 +172,9 @@ func _finish(ok: bool, reason: String) -> void:
 	if done_testing:
 		return
 	done_testing = true
-	ok = ok and movement > 0.4 and holes >= 2
+	ok = ok and movement > 0.4 and dash_m > 1.0 and (holes >= 2 if arena == "lake" else holes == 0)
 	print("LEAGUE_RESULT ", JSON.stringify({"passed": ok, "reason": reason, "role": role, "seat": seat,
-		"rounds": rounds, "casts": casts.keys(), "holes": holes, "pull_m": movement, "out_seen": out_seen}))
+		"rounds": rounds, "arena": arena, "dodge_m": dash_m, "casts": casts.keys(), "holes": holes, "pull_m": movement, "out_seen": out_seen}))
 	if is_instance_valid(actor):
 		if actor.has_method("close"):
 			actor.close()

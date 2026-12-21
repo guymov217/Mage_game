@@ -257,5 +257,7 @@
  "Out": "Ausgeschieden",
  "Last wizard standing": "Der letzte Magier",
  "%d seconds per round": "%d Sekunden pro Runde",
- "Watching %s": "Du beobachtest %s"
+ "Watching %s": "Du beobachtest %s",
+ "Hide behind the shelves. Press Shift to dodge across an aisle.": "Versteck dich hinter den Regalen. Weiche mit Shift quer durch den Gang aus.",
+ "Take cover behind pillars. Press Shift while moving to dodge.": "Geh hinter den Säulen in Deckung. Drücke beim Laufen Shift zum Ausweichen."
 }
