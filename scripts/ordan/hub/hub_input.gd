@@ -99,8 +99,10 @@ func _input(ev: InputEvent) -> void:
 		if key != KEY_NONE and session.get("scene").press(key):
 			get_viewport().set_input_as_handled()
 		return
-	if session.get("state") == "hub" and key in [KEY_I,KEY_F3]:
-		if key == KEY_I:
+	if session.get("state") == "hub" and key in [KEY_I,KEY_F3,KEY_F4]:
+		if key == KEY_F4:
+			session.call("open_class")
+		elif key == KEY_I:
 			session.call("open_workshop")
 		else:
 			session.call("enter_course",ev.shift_pressed)

@@ -30,7 +30,7 @@ echo.
 echo    O R D A N   /   Academy and multiplayer
 echo.
 echo    A    Academy - title, wizard maker and library
-echo    I    Visit the academy now - I builds a wand, F3 starts the trials
+echo    I    Academy - F4 student lessons, F3 trials, I builds a wand
 echo    W    Weekend cup or 90-second rehearsal on this LAN
 echo    L    First lesson
 echo    Y    Spell lab - change target and compare combinations

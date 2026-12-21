@@ -75,17 +75,20 @@ static func index_of(id: String) -> int:
 	return -1
 
 
-static func open(parent: Node, index: int, headless: bool, mixed_chapter := false) -> CreatureDirector:
-	var c := Courtyard.new()
+static func open(parent: Node, index: int, headless: bool, mixed_chapter := false, student := {}) -> CreatureDirector:
+	const LibraryDuel = preload("res://scripts/ordan/maps/library_duel.gd")
+	var room_index := wrapi(index, 0, encounters().size())
+	var library := not student.is_empty() and int(encounters()[room_index].stats.chapter.value) == 1
+	var c: Courtyard = LibraryDuel.new() if library else Courtyard.new()
 	c.trial_room = true
 	parent.add_child(c)
 	c.build(headless)
 	var start: Vector3 = c.spawns[0].position
-	c.wizards.append(Wizard.spawn(c, start, c.spawns[1].position, Color.hex(Tuning.i("look.robe_a_hex") << 8 | 0xff), 0, "ice", "Wizard A", "adept"))
+	c.wizards.append(Wizard.spawn(c, start, c.spawns[1].position, Color.hex(Tuning.i("look.robe_a_hex") << 8 | 0xff), 0, "ice", "Wizard A", "adept", student))
 	c.play()
 	var d := CreatureDirector.new()
 	d.name = "CreatureDirector"
-	d.room = wrapi(index, 0, encounters().size())
+	d.room = room_index
 	d.mixed = mixed_chapter and encounters()[d.room].id == "foldling_crane"
 	d.yard = c
 	d.wizard = c.wizards[0]
@@ -93,7 +96,9 @@ static func open(parent: Node, index: int, headless: bool, mixed_chapter := fals
 	d.caster.symbols = GlyphBank.launch_symbols() + GlyphBank.academy_symbols()
 	c.add_child(d)
 	if not headless:
-		d._score = OrdanScore.attach(c, "courtyard", c.wizards, c.columns)
+		if library:
+			(c as LibraryDuel).hall.light_duelists(c.wizards)
+		d._score = OrdanScore.attach(c, "library" if library else "courtyard", c.wizards, c.columns)
 		d._score.begin()
 	d._begin(start)
 	return d
@@ -150,8 +155,13 @@ func _begin(start: Vector3) -> void:
 	_started = true
 
 
+static func creature_name(key: String) -> String:
+	encounters()
+	return _names.get(key,key)
+
+
 func label_for(key: String) -> String:
-	return _names.get(key, key)
+	return creature_name(key)
 
 
 func _ai(a: Creature) -> Variant:

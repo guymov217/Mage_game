@@ -1286,5 +1286,135 @@
  ],
  "%s +6% power, other schools -4%": [
   "scripts/ordan/hub/wand_workshop.gd"
+ ],
+ "Hold the left mouse button. Draw anywhere.": [
+  "scripts/ordan/hub/lesson_slate.gd"
+ ],
+ "Follow the gold arrow quickly, then release.": [
+  "scripts/ordan/hub/lesson_slate.gd"
+ ],
+ "Release at the end of the shape.": [
+  "scripts/ordan/hub/lesson_slate.gd"
+ ],
+ "Draw a larger shape.": [
+  "scripts/ordan/hub/lesson_slate.gd"
+ ],
+ "Try the shape again.": [
+  "scripts/ordan/hub/lesson_slate.gd"
+ ],
+ "Spell learned": [
+  "scripts/ordan/hub/lesson_slate.gd"
+ ],
+ "Dry nearby drops before they merge.": [
+  "scripts/creatures/trial_view.gd"
+ ],
+ "Split the big drop with an Earth Bolt.": [
+  "scripts/creatures/trial_view.gd"
+ ],
+ "Lead the crane. Aim for a wing.": [
+  "scripts/creatures/trial_view.gd"
+ ],
+ "Catch the frog with a close Burst.": [
+  "scripts/creatures/trial_view.gd"
+ ],
+ "Bait the box. Blow it open with air.": [
+  "scripts/creatures/trial_view.gd"
+ ],
+ "Burn the open sheet before it folds.": [
+  "scripts/creatures/trial_view.gd"
+ ],
+ "Dry the ink first. The paper reads your strokes.": [
+  "scripts/creatures/trial_view.gd"
+ ],
+ "Aim first. Hold the %s mouse button, draw, flick up and left, then release.": [
+  "scripts/creatures/trial_view.gd"
+ ],
+ "Lower your Ward to cast.": [
+  "scripts/creatures/trial_view.gd"
+ ],
+ "Talk to the students": [
+  "scripts/ordan/maps/academy_hub.gd"
+ ],
+ "Class journal": [
+  "scripts/ordan/hub/academy_journal.gd",
+  "scripts/ordan/hub/class_guide.gd",
+  "scripts/ordan/hub/study_group.gd"
+ ],
+ "Chapter %d": [
+  "scripts/ordan/hub/academy_journal.gd"
+ ],
+ "Find a class": [
+  "scripts/ordan/hub/academy_journal.gd"
+ ],
+ "Follow the gold star. Talk to the students with E.": [
+  "scripts/ordan/hub/academy_journal.gd"
+ ],
+ "Four seals": [
+  "scripts/ordan/hub/academy_journal.gd",
+  "scripts/ordan/hub/study_group.gd"
+ ],
+ "Ink has spilled on my desk! How do I dry all these drops at once?": [
+  "scripts/ordan/hub/study_group.gd"
+ ],
+ "The drops merged! How do I split the big one across the room?": [
+  "scripts/ordan/hub/study_group.gd"
+ ],
+ "My sleeve is on fire! Can you put it out from over there?": [
+  "scripts/ordan/hub/study_group.gd"
+ ],
+ "The paper box snapped shut. How do we blow it open up close?": [
+  "scripts/ordan/hub/study_group.gd"
+ ],
+ "A Bolt travels far. A Burst hits nearby targets.": [
+  "scripts/ordan/hub/study_group.gd"
+ ],
+ "Try drawing it with me.": [
+  "scripts/ordan/hub/study_group.gd"
+ ],
+ "You saved my notes!": [
+  "scripts/ordan/hub/study_group.gd"
+ ],
+ "That split it in two!": [
+  "scripts/ordan/hub/study_group.gd"
+ ],
+ "Thanks! I still have two sleeves.": [
+  "scripts/ordan/hub/study_group.gd"
+ ],
+ "Look! The page is free.": [
+  "scripts/ordan/hub/study_group.gd"
+ ],
+ "You came back! Another round?": [
+  "scripts/ordan/hub/study_group.gd"
+ ],
+ "You cleared the library!": [
+  "scripts/ordan/hub/study_group.gd"
+ ],
+ "The four seals are yours.": [
+  "scripts/ordan/hub/study_group.gd"
+ ],
+ "Try again": [
+  "scripts/ordan/hub/study_group.gd"
+ ],
+ "Next class": [
+  "scripts/ordan/hub/study_group.gd"
+ ],
+ "Back to the courtyard": [
+  "scripts/ordan/hub/academy_journal.gd"
+ ],
+ "Start trial": [
+  "scripts/ordan/hub/academy_journal.gd",
+  "scripts/ordan/hub/study_group.gd"
+ ],
+ "Replay chapter": [
+  "scripts/ordan/hub/academy_journal.gd"
+ ],
+ "Classes": [
+  "scripts/ordan/hub/study_group.gd"
+ ],
+ "Trials": [
+  "scripts/ordan/hub/academy_journal.gd"
+ ],
+ "Completed": [
+  "scripts/ordan/hub/academy_journal.gd"
  ]
 }

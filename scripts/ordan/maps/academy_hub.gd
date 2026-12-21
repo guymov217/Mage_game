@@ -65,6 +65,7 @@ const TOWERS := [
 const PATH_TO_HALL := [Vector2(0, 0), Vector2(0, 19.0), Vector2(0, 25.6)]
 const PATH_TO_DAIS := [Vector2(0, 0), Vector2(0, 19.0), Vector2(0, 26.0), Vector2(-4.0, 30.0), Vector2(-4.5, 44.0)]
 
+signal study_requested(station: int)
 signal workshop_requested
 signal course_requested
 signal lab_requested
@@ -77,6 +78,7 @@ var visuals := true
 var kit: HubKit
 var repair: HubRepair
 var ward: HubWard
+var study_spots: Array[HubSpot] = []
 var spots: Array = []            # HubSpot
 var daises := {}                 # mode -> {pos (Vector3), locked, cups: [MeshInstance3D], light, spot}
 var wizard: Wizard
@@ -150,8 +152,14 @@ func build(visuals_: bool) -> void:
 		_yard()
 	if not probe_skip.has("towers"):
 		_towers()
+	const Life = preload("res://scripts/ordan/hub/academy_life.gd")
+	for point: Vector3 in Life.class_spots():
+		var group := HubSpot.make(self, point + Vector3.UP * 1.5, "use", "Talk to the students", "", "", 0.94, study_requested.emit.bind(study_spots.size()))
+		study_spots.append(group)
+	# At equal angles a lectern, door or dais must still win over a nearby group.
+	spots = study_spots + spots
 	if visuals:
-		var life := preload("res://scripts/ordan/hub/academy_life.gd").new()
+		var life := Life.new()
 		life.name = "evening_classes"
 		add_child(life)
 	ward = HubWard.make(self, WARD.position.x, WARD.end.x, WARD.position.y, WARD.end.y, visuals)

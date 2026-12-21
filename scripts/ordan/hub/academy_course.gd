@@ -7,6 +7,7 @@ signal returned
 var index := 0
 var trial: CreatureDirector
 var _changing := false
+var _end := 0
 var headless := true
 
 
@@ -26,22 +27,45 @@ static func checkpoint() -> int:
 	return maxi(0,route().find(value)) if value is String else 0
 
 
-func start(silent: bool, restart := false) -> void:
+## Each row is a half-open interval in the existing saved route. The mixed
+## encounter belongs to the same chapter as the solo paper lesson.
+static func chapters() -> Array[Vector2i]:
+	var result: Array[Vector2i] = []
+	var n := 0
+	for row: Dictionary in CreatureDirector.encounters():
+		var chapter := int(row.stats.chapter.value)
+		if chapter > result.size():
+			result.append(Vector2i(n, n))
+		n += 2 if row.id == "foldling_crane" else 1
+		result[-1].y = n
+	return result
+
+
+func start(silent: bool, restart := false, review := -1) -> void:
 	headless = silent
 	index = checkpoint()
-	if restart or index >= route().size():
-		index=0
+	_end = route().size()
+	var groups := chapters()
+	# Replaying a completed chapter stays inside it. Current and locked
+	# chapters always resume the real checkpoint, even for a stale UI event.
+	if review >= 0 and review < groups.size() and groups[review].y <= index:
+		index = groups[review].x
+		_end = groups[review].y
+	elif restart or index >= _end:
+		index = 0
 	_open()
 
 
 func _open() -> void:
 	var step := String(route()[index])
 	var mixed := step=="ink_and_paper"
-	trial = CreatureDirector.open(self,CreatureDirector.index_of("foldling_crane" if mixed else step),headless,mixed)
+	trial = CreatureDirector.open(self,CreatureDirector.index_of("foldling_crane" if mixed else step),headless,mixed,AcademySession.saved_look())
+	trial.caster.draw_then_aim = true
 	trial.caster.ctx.wand_code = Parts.saved(Save)
 	trial.wizard.show_wand_build(trial.caster.ctx.wand_code)
 	trial.set_meta("course_step",index+1)
 	trial.set_meta("course_total",route().size())
+	trial.set_meta("course_end",_end)
 	trial.resolved.connect(_record,CONNECT_ONE_SHOT)
 	_changing=false
 	if not headless:
@@ -65,7 +89,7 @@ func press(key: Key) -> bool:
 		_changing=true
 		if key!=KEY_HOME and trial.victory:
 			index+=1
-		if index>=route().size():
+		if index>=_end:
 			returned.emit.call_deferred()
 		else:
 			_restart.call_deferred()

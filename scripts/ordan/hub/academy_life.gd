@@ -39,17 +39,77 @@ var _items := []
 var _people := []
 var _books := []
 var _rings: Array[Node3D] = []
-var _sky := []
+const SCHOOLS := ["fire", "earth", "water", "air"]
+const LESSON_COLORS := [Color("ff8c35"), Color("f3bf6a"), Color("4ec9ff"), Color("a6f6df")]
+const CYCLE_S := 21.0
+const PRACTICE_S := 8.0
+const BREAK_S := 18.0
+const PRAISE_S := 2.0
+const FX_CAPACITY := 100
+var _sky: Array[MultiMeshInstance3D] = []
+var _last_sample := PackedFloat32Array()
+var _success := PackedFloat32Array()
+var _greet := PackedFloat32Array()
+var _wave_ends := PackedFloat32Array()
 var _class_feet: Array[Vector3] = []
+var _desk_start := 0
+var _painting: MultiMesh
+var _painted := 0
+var _chime: AudioStreamPlayer3D
 var _time := 0.0
+var _assignment := -1
+var _solved := false
 var _seed := RandomNumberGenerator.new()
 var count := 0
+
+
+static func _floor_height(x: float, north: float) -> float:
+	# The six risers have a continuous ramp from the court to the podium.
+	if absf(x) <= 6.0 and north >= 19.0 and north < 25.0:
+		return Tuning.f("hub.hall_floor_m") * (north - 19.0) / 6.0
+	if absf(x) < 15.0 and north >= 25.0 and north < 59.0:
+		return Tuning.f("hub.hall_floor_m")
+	return 0.0
+
+
+static func class_spots() -> Array:
+	var result: Array[Vector3] = []
+	for a in [[4.4,7],[-5.1,13.4],[5.8,16],[-8.5,4.4],[8.8,11],[-4,34],[5,37],[-8.1,42],[6,51],[23,41],[-24,44],[9.6,61],[-9,67],[18,-3.8],[-14.5,10.8],[-13,-10]]:
+		var h := _floor_height(a[0],a[1])
+		result.append(HubKit.at(a[0],a[1],h))
+	return result
+
+
+static func school_at(i: int) -> String:
+	return SCHOOLS[posmod(i, SCHOOLS.size())]
+
+
+func assignment(i: int) -> void:
+	_assignment = i
+	_solved = false
+	if i >= 0:
+		_success[i] = -1.0
+		_last_sample[i] = -1.0
+
+
+func celebrate(i: int) -> void:
+	_solved = i == _assignment
+	if i >= 0 and i < _success.size():
+		_success[i] = _time + PRAISE_S
+		_wave_ends[i] = _success[i]
+		_last_sample[i] = -1.0
 
 
 func _box(p: Vector3, size: Vector3, c: Color, energy := 0.14, rot := Basis.IDENTITY) -> void:
 	var tint := c.srgb_to_linear()
 	tint.a = energy
-	_items.append([Transform3D(rot.scaled_local(size), p), tint])
+	var xf := Transform3D(rot.scaled_local(size), p)
+	if _painting == null:
+		_items.append([xf, tint])
+	elif _painted < _painting.instance_count:
+		_painting.set_instance_transform(_painted, xf)
+		_painting.set_instance_custom_data(_painted, tint)
+		_painted += 1
 
 
 func _bar(p: Vector3, q: Vector3, w: float, c: Color, energy := 0.12) -> void:
@@ -152,7 +212,7 @@ func _court() -> void:
 		for y in [0.8,5.3,11.8,16.8]:
 			_garden(HubKit.at(side*10.35,y),1.45,int(y)+side+1)
 		for y in [4.9,16.7]:
-			_tree(HubKit.at(side*9.0,y),5.4,int(y)+side)
+			_tree(HubKit.at(side*9.85 if side<0 and y<6 else side*9.0,y),5.4,int(y)+side)
 		_swag(HubKit.at(side*7.4,19,5.5),HubKit.at(side*2.5,25,6),1.65,false)
 		for y in [4.6,11.0,16.0]:
 			HubKit.lamp(self,HubKit.at(side*5.9,y,2.6),Color("ffd388") if y!=11 else Color("99ddff"),2.6,6.4)
@@ -172,7 +232,7 @@ func _gardens() -> void:
 		for i in 22:
 			_tree(HubKit.at(-49+i*4.3,88 if side==1 else -38),_seed.randf_range(6.0,14.0),i)
 		_batch("moonwood")
-		for y in [26,38,48,57,63]:
+		for y in [26,38,50,57,63]:
 			var p := HubKit.at(side*16.7,y)
 			_tree(p,_seed.randf_range(4.6,7.2),y)
 			_garden(p,1.45,y)
@@ -244,9 +304,12 @@ func _scholar(from: Vector3, to: Vector3, id: int, angle := 0.0) -> void:
 	_box(A*1.23,Vector3(0.41,0.12,0.42),BRASS,0.45)
 	_box(A*1.45,Vector3(0.37,0.37,0.36),face,0.37)
 	_box(Vector3(0,1.45,-0.11),Vector3(0.45,0.52,0.23),hair)
+	var arm_start := -1
 	for s in [-1,1]:
 		_box(Vector3(0.087*s,1.46,0.19),Vector3(0.052,0.059,0.035),ink)
 		_box(Vector3(0.2*s,1.48,0.04),Vector3(0.065,0.26,0.19),hair)
+		if s == 1:
+			arm_start = _items.size()
 		_bar(Vector3(0.23*s,1.14,0),Vector3(0.32*s,0.94,0.27),0.18,robe,0.28)
 		_box(Vector3(0.30*s,0.96,0.32),Vector3.ONE*0.134,face,0.36)
 		_box(Vector3(0.135*s,0.065,0.04),Vector3(0.15,0.13,0.24),ink,10.0+s)
@@ -266,11 +329,13 @@ func _scholar(from: Vector3, to: Vector3, id: int, angle := 0.0) -> void:
 			_box(Vector3(0.087*side,1.46,0.185),Vector3(0.155,0.128,0.012),BRASS)
 		_box(Vector3(0,1.47,0.19),Vector3(0.28,0.017,0.012),BRASS)
 	var idx := _people.size()
+	var sleeve: Transform3D = _items[arm_start][0]
+	var hand: Transform3D = _items[arm_start + 1][0]
 	var student := _batch("student",from,true)
 	student.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 	student.rotation.y = angle
 	student.scale *= 0.84+0.038*(idx%5)
-	_people.append([student,from,to,angle])
+	_people.append([student,from,to,angle,arm_start,sleeve,hand])
 	for s in [-1,1]:
 		var rot := Basis(Vector3.BACK,0.32*s)
 		_box(Vector3(s*0.147,0.038,0),Vector3(0.32,0.082,0.39),Color("813924"),0.12,rot)
@@ -284,24 +349,98 @@ func _scholar(from: Vector3, to: Vector3, id: int, angle := 0.0) -> void:
 func _students() -> void:
 	# Walk only on continuous paved lanes. Readers face their partners.
 	for a in [
-		[-2.5,3.1,-2.5,11.6],[2.4,15.5,2.4,3.6],[-8.3,9,-5.5,9],[7.6,5.6,7.6,14.4],
-		[-6.6,28,-6.6,40],[6.4,39,6.4,27],[9,43,9,52],[-9,53,-9,44],
-		[-23,33,-23,54],[23,34,23,54],[-9,64,9,64],[-14,73,14,73],
-		[4,-4,12,-4],[-6,-3.6,-13,-3.6]]:
-		var h := 0.96 if absf(a[0])<12 and a[1]>25 and a[1]<58 else 0.0
+		[-2.5,3.1,-2.5,11.6],[2.4,15.5,2.4,3.6],[-8.3,9,-5.5,9],[6.65,5.6,6.65,14.4],
+		[-6.6,28,-6.6,40],[7.25,39,7.25,27],[9,43,9,52],[-9,53,-9,44],
+		[-20.8,33,-20.8,54],[20.8,34,20.8,54],[-9,64,9,64],[-14,71.5,14,71.5],
+		[4,-4,10.8,-4],[-6,-3.6,-13,-3.6],
+		[-3.65,17.8,-3.65,27.5],[3.65,27.5,3.65,17.8]]:
+		var h := _floor_height(a[0],a[1])
 		_scholar(HubKit.at(a[0],a[1],h),HubKit.at(a[2],a[3],h),_people.size())
-	for a in [[4.4,7],[-5.1,13.4],[5.8,16],[-8.5,4.4],[8.8,11],[-4,34],[5,37],[-8.1,42],[6,51],[23,41],[-24,44],[9.6,61],[-9,67],[18,-3.8],[-14.5,10.8],[-13,-10]]:
-		var h := 0.96 if absf(a[0])<12 and a[1]>25 and a[1]<58 else 0.0
-		var pos := HubKit.at(a[0],a[1],h)
+	_desk_start = _people.size()
+	for pos: Vector3 in class_spots():
 		for s in [-1,1]:
-			var point: Vector3 = pos+Vector3.RIGHT*0.89*s
-			_scholar(point,point,_people.size(),-1.16*s)
+			var point: Vector3 = pos + Vector3.RIGHT * 0.89 * s
+			_scholar(point, point, _people.size(), -1.16 * s)
 		_class_feet.append(pos)
-		for i in 12:
-			var p := Vector3.RIGHT.rotated(A,i*TAU/12.0)*0.30
-			_box(p,Vector3.ONE*0.049,BLUE if i%2 else GOLD,2.75)
-		_box(Vector3.ZERO,Vector3.ONE*0.14,BLUE,3.0,Basis(Vector3.RIGHT,0.78))
-		_sky.append(_batch("study_group",pos+A*1.58,true))
+		_success.append(-1.0)
+		_wave_ends.append(-4.0)
+		_greet.append(0.0)
+		_last_sample.append(-1.0)
+		# All moving pieces of one lesson share one batch and cull together.
+		var model := _batch("study_group", pos, true)
+		var mm := model.multimesh
+		mm.instance_count = FX_CAPACITY
+		mm.visible_instance_count = 0
+		mm.custom_aabb = AABB(Vector3(-1.4,0,-1.4), Vector3(2.8,3.7,2.8))
+		_sky.append(model)
+		_paint_lesson(_sky.size()-1, true)
+	if DisplayServer.get_name() != "headless":
+		var files := SoundBank.files_of("cast.perfect")
+		if not files.is_empty():
+			_chime = AudioStreamPlayer3D.new()
+			_chime.stream = SoundBank.stream(files[0])
+			_chime.bus = 'SFX'
+			_chime.max_distance = 13.0
+			_chime.unit_size = 2.8
+			_chime.volume_db = -13.0
+			add_child(_chime)
+
+
+func _class_clock(cam: Camera3D, dt: float) -> Vector3:
+	var player := Vector3.INF
+	var hub: Variant = get_parent()
+	if hub != null and hub.has_method("player_pos") and is_instance_valid(hub.wizard):
+		player = to_local(hub.player_pos())
+	var observer := to_local(cam.global_position)
+	var nearest := -1
+	var close := 100.0
+	for i in _class_feet.size():
+		var at := _class_feet[i] + A
+		var gap := player.distance_squared_to(at)
+		if gap < close:
+			nearest = i
+			close = gap
+		var facing := 1.0 - smoothstep(2.25, 4.15, sqrt(gap))
+		if facing > 0.84 and _greet[i] < 0.6 and _wave_ends[i] < _time-3.0:
+			_wave_ends[i] = _time + 1.42
+		_greet[i] = lerpf(_greet[i], facing, 1.0-exp(-7.5*dt))
+		var d2 := observer.distance_squared_to(at)
+		var show_it := d2 < 1250.0 and d2 > 0.95 and not cam.is_position_behind(to_global(at))
+		_sky[i].visible = show_it
+		var period := 1.0/30.0 if d2 < 64.0 else (1.0/15.0 if d2 < 240.0 else 0.18)
+		if show_it and _time - _last_sample[i] + 0.0001 >= period:
+			_paint_lesson(i, d2 < 185.0)
+			_last_sample[i] = _time
+	# Only one quiet bell at the nearest table when the whole class pauses.
+	if _chime != null and nearest >= 0 and fposmod(_time-BREAK_S,CYCLE_S) < dt:
+		_chime.position = _class_feet[nearest]+A*1.9
+		_chime.play()
+	return player
+
+
+func _gesture(row: Array, i: int, yaw: float, player: Vector3) -> float:
+	var person: MultiMeshInstance3D = row[0]
+	var group := (i-_desk_start)/2
+	var cycle := fposmod(_time, CYCLE_S)
+	var raise_hand := 0.0
+	var sway := 0.0
+	if _wave_ends[group] > _time:
+		var left := _wave_ends[group]-_time
+		var window := PRAISE_S if _success[group] > _time else 1.42
+		raise_hand = smoothstep(0.0,0.25,minf(left,window-left))
+		sway = 0.44*sin(11.0*left)
+	elif cycle < BREAK_S:
+		var taking_turn := (i-_desk_start)%2 == (0 if cycle < PRACTICE_S else 1)
+		raise_hand = (0.20+0.12*sin(_time*2.7+group)) if taking_turn else 0.0
+	var pivot := Vector3(0.23,1.14,0)
+	var gesture := Basis(Vector3.BACK,-raise_hand*(0.55+sway))*Basis(Vector3.RIGHT,-1.70*raise_hand)
+	var motion := Transform3D(gesture, pivot - gesture*pivot)
+	person.multimesh.set_instance_transform(row[4], motion*row[5])
+	person.multimesh.set_instance_transform(row[4]+1, motion*row[6])
+	if player.is_finite() and _greet[group] > 0.005:
+		var vec := player - person.position
+		yaw = lerp_angle(yaw, atan2(vec.x, vec.z), _greet[group])
+	return yaw
 
 
 func _process(dt: float) -> void:
@@ -311,6 +450,7 @@ func _process(dt: float) -> void:
 		return
 	for i in _rings.size():
 		_rings[i].rotation = Vector3(i*0.82, _time*(0.25+i*0.18), 0.5*sin(_time+i))
+	var player := _class_clock(cam,dt)
 	for i in _people.size():
 		var row: Array = _people[i]
 		var person: Node3D = row[0]
@@ -332,6 +472,8 @@ func _process(dt: float) -> void:
 			var v := p.direction_to(q)
 			yaw=atan2(v.x,v.z)+smoothstep(dist,dist+1.3,t)*PI
 			p=p.lerp(q,minf(t/dist,1.0))
+			if absf(p.x)<6.0 and -p.z>17.5 and -p.z<28.0:
+				p.y = _floor_height(p.x,-p.z)
 			if t<dist:
 				footstep=sin(beat*2.9)
 				p+=A*absf(footstep)*0.032
@@ -342,9 +484,251 @@ func _process(dt: float) -> void:
 			continue
 		person.set_instance_shader_parameter(&"step_phase",footstep)
 		person.position=p
+		if i >= _desk_start:
+			yaw = _gesture(row, i, yaw, player)
 		person.rotation=Vector3(0.032*sin(beat),yaw+0.052*cos(beat),0.027*sin(beat*2.0))
 		book.position=person.transform*Vector3(0.03*sin(beat),1.03+0.08*sin(beat),0.48)
 		book.rotation=Vector3(-0.33+0.09*sin(beat),yaw,0.07*cos(beat))
-	for i in _sky.size():
-		_sky[i].rotation = Vector3(0.86+0.5*sin(_time+i),_time*1.8+i,0.62)
-		_sky[i].position.y = _class_feet[i].y+1.5+0.25*cos(_time*2.2+i)
+
+
+func _paint_lesson(i: int, detail: bool) -> void:
+	_painting = _sky[i].multimesh
+	_painted = 0
+	var school := school_at(i)
+	var ink: Color = LESSON_COLORS[i % 4]
+	var lesson := fposmod(_time, CYCLE_S)
+	var t := _time + i * 0.691
+	var praise := _success[i] > _time
+	var doing := lesson >= PRACTICE_S
+	var rest := lesson >= BREAK_S and not praise
+	var lift := 1.0 if not doing else 0.87+0.20*cos(t*3.1)
+	if praise:
+		lift = 1.35
+	elif rest:
+		lift = 0.32
+	# The lead moves between the books. During practice the exercise
+	# bobs more, with a distinct pause before the next demonstration.
+	var centre := A*(1.46+0.074*sin(2.5*t))
+	if i == _assignment:
+		_exercise(centre, i, t)
+		if praise:
+			_salute(centre, ink, PRAISE_S + _time - _success[i])
+		_painting.visible_instance_count = _painted
+		_painting = null
+		return
+	if not rest:
+		var side := 1.0 if doing else -1.0
+		var start := Vector3(side*0.48,1.05,0.18)
+		if _greet[i] > 0.01:
+			var book: Node3D = _books[_desk_start+i*2+int(doing)]
+			if book.visible:
+				start = book.position - _class_feet[i] + A*0.11
+		for k in (7 if detail else 3):
+			var u := fposmod(t*0.88 + float(k)*0.141, 1.0)
+			var q := start.lerp(centre,u) + Vector3(0,0.24,0.095*sin(u*TAU))*sin(u*PI)
+			_box(q, Vector3.ONE*(0.035+0.028*sin(u*PI)), GOLD if k%3 == 0 else ink, 2.3, Basis(A,t+u))
+	if rest:
+		_bell(centre, lesson - BREAK_S, ink)
+	else:
+		match school:
+			"fire": _fire(centre,t,lift,detail)
+			"earth": _earth(centre,t,lift,detail)
+			"water": _water(centre,t,lift,detail)
+			"air": _air(centre,t,lift,detail)
+	if praise:
+		_salute(centre,ink,PRAISE_S+_time-_success[i])
+	_painting.visible_instance_count = _painted
+	_painting = null
+
+
+# A crucible, bright forks curling inwards and a bed of flying embers.
+func _fire(p: Vector3, t: float, lift: float, detail: bool) -> void:
+	var coal := Color("4e2736")
+	var heat := Color("ff531c")
+	var axes := Basis(A, t*0.47)
+	_box(p-A*0.10, Vector3(0.37,0.12,0.37), coal, 0.42, axes)
+	_box(p-A*0.024, Vector3(0.50,0.055,0.50), BRASS, 1.17, axes)
+	_box(p+A*0.015, Vector3(0.41,0.072,0.41), GOLD, 2.6, axes)
+	for j in (7 if detail else 4):
+		var a := j*2.40 + t*0.82
+		var dir := Vector3(cos(a),0,sin(a))
+		var r := 0.0 if j == 0 else 0.16
+		var q := p + dir*r
+		var h := lift*(0.61 if j == 0 else 0.33) + 0.11*sin(7*t+j*3.9)
+		var knee := q+A*h*0.59+dir*(0.046+0.055*cos(6*t+j))
+		var tip := q+A*h-dir*(0.09+0.07*sin(4*t+j))
+		_bar(q, knee, 0.125, GOLD if j == 0 else heat, 2.0)
+		_bar(knee, tip, 0.079, Color("ff9627"), 2.33)
+		if detail:
+			_bar(tip,tip+dir*0.08+A*0.11,0.039,GOLD,2.37)
+	for j in (10 if detail else 4):
+		var u := fposmod(1.11*t + 0.382*j,1.0)
+		var dir := Vector3.RIGHT.rotated(A,2.4*j+u)
+		_box(p + A*(0.26+u*0.67) + dir*(0.21+u*0.18), Vector3.ONE*(0.012+0.056*(1.0-u)), GOLD,2.26,Basis(A,j+t))
+
+
+# Seamed slabs rise in sequence and tear pebbles out of orbit.
+func _earth(p: Vector3, t: float, lift: float, detail: bool) -> void:
+	var slate := Color("916649")
+	var seam := Color("ffbe56")
+	var turn := Basis(A,0.59*t)
+	_box(p,Vector3(0.38,0.19,0.38),slate,0.37,turn)
+	_box(p+A*0.105,Vector3(0.35,0.044,0.35),seam,1.66,turn)
+	for j in 5:
+		var a := TAU*j/5.0 + t*0.77
+		var axis := Basis(A,a) * Basis(Vector3.BACK,-0.23)
+		var h := (0.35+0.19*sin(t*2.5+j*1.25))*lift
+		var q := p+Vector3.RIGHT.rotated(A,a)*0.276-A*(0.13+0.065*cos(t+j))
+		var top := q+axis.y*h
+		_bar(q,top,0.166,slate.lightened(j%3*0.09),0.42)
+		_box(top,Vector3(0.171,0.038,0.171),seam,1.48,axis)
+		_box(top+axis.y*0.088,Vector3(0.146,0.13,0.146),Color("d8a67c"),0.45,axis)
+		if detail:
+			_box(q+axis.y*h*0.36,Vector3(0.17,0.046,0.17),Color("492e3d"),0.32,axis)
+	for j in (10 if detail else 4):
+		var spin := j*2.4-t*1.64
+		var orbit := Vector3(0.505*cos(spin),0.25+0.29*sin(1.7*t+j),0.50*sin(spin))
+		_box(p+orbit,Vector3.ONE*(0.055+0.016*(j%3)), GOLD if j%4 == 2 else slate.lightened(0.19),1.08,Basis(A,spin)*Basis(Vector3.RIGHT,t+j))
+
+
+# Four thin jets follow parabolic paths, catching light at their crests.
+func _water(p: Vector3, t: float, lift: float, detail: bool) -> void:
+	var blue := Color("2084f7")
+	var frame := Basis(A,t*0.67)
+	_box(p-A*0.08,Vector3(0.45,0.099,0.45),Color("285da9"),0.53,frame)
+	_box(p-A*0.017,Vector3(0.46,0.049,0.46),BLUE,1.72,frame)
+	var n := 8 if detail else 5
+	for j in 4:
+		var dir := Vector3.RIGHT.rotated(A,PI*j*0.5+t*0.88)
+		var h := lift*(0.50+0.16*sin(t*3.0+j*1.57))
+		var last := p
+		for k in n:
+			var u := float(k+1)/n
+			var q := p+dir*(0.43*u) + A*(4.0*u*(1.0-u)*h)
+			var light := 0.5+0.5*sin(u*TAU-t*5.72)
+			_bar(last,q,0.045+0.040*(1.0-u),blue.lerp(BLUE,light),1.28)
+			last=q
+		for k in (3 if detail else 1):
+			var v := fposmod(t*1.9+k*0.333+j*0.14,1.0)
+			var drop := last-dir*(0.25*v)+A*(0.54*v*(1.0-v))
+			_box(drop,Vector3.ONE*(0.067-0.036*v),BLUE,1.98,frame)
+	_box(p+A*lift*0.48, Vector3(0.118,0.159,0.118),PALE,2.11,Basis(Vector3.BACK, PI/4.0))
+
+
+# Twin torn ribbons and notes caught in a conical updraft.
+func _air(p: Vector3, t: float, lift: float, detail: bool) -> void:
+	var mint := Color("94ffce")
+	var sky := Color("99caf3")
+	var n := 16 if detail else 8
+	for j in 2:
+		var last := p
+		for k in n+1:
+			var u := float(k)/n
+			var r := 0.074 + 0.39*u
+			var a := t*3.95 + 8.2*u + PI*j
+			var q := p + Vector3(r*cos(a)+0.08*sin(5*u+t),-0.14+0.72*lift*u,r*sin(a))
+			if k > 0 and k%8 != 5:
+				_bar(last,q,0.025+0.034*u,mint if j == 0 else sky,1.53)
+			last=q
+	for j in (6 if detail else 3):
+		var phase := fposmod(t*0.65+j/6.0,1.0)
+		var a := phase*TAU*1.55+j*2.40
+		var twig := Basis(A,a)*Basis(Vector3.BACK,0.81*cos(t*4+j))
+		var q := p+Vector3.RIGHT.rotated(A,a)*(0.13+phase*0.39)+A*(phase*lift*0.86)
+		_box(q,Vector3(0.12,0.023,0.17),PALE if j%2 else GOLD,1.17,twig)
+
+
+func _bell(p: Vector3, t: float, ink: Color) -> void:
+	var rock := Basis(Vector3.BACK,0.75*sin(10.8*t)*exp(-1.2*t))
+	var top := p + A*0.50
+	_box(top+A*0.078, Vector3.ONE*0.11,ink,1.62,rock)
+	for j in 5:
+		var w := 0.19+0.018*j*j
+		_box(top-rock.y*(j*0.084),Vector3(w,0.092,w),GOLD if j == 4 else BRASS,0.73,rock)
+	_box(top-rock.y*0.45+rock.x*0.074*cos(t*11), Vector3.ONE*0.12,ink,2.0,rock)
+	for s: float in [-1.0,1.0]:
+		for j in 4:
+			var u := fposmod(t*0.96+j*0.25,1.0)
+			var q := p+A*(0.38+0.19*sin(u*PI))+Vector3.RIGHT*s*(0.19+u*0.4)
+			_box(q,Vector3.ONE*(0.061-0.035*u),ink,1.78,rock)
+
+
+func _salute(p: Vector3, ink: Color, age: float) -> void:
+	for j in 25:
+		var u := clampf((age-0.018*j)*0.71,0.0,1.0)
+		if u <= 0 or u >= 1:
+			continue
+		var dir := Vector3.RIGHT.rotated(A,j*2.4)
+		var h := u*(1.0-u)*(4.85+1.10*sin(j*3.73))
+		var q := p+A*(0.34+h)+dir*(u*(1.25+0.19*cos(j)))
+		_box(q,Vector3(0.069,0.151,0.047)*(1.0-u), GOLD if j%3==0 else ink, 2.22,Basis(A,j)*Basis(Vector3.RIGHT,age*5+j))
+
+
+## The pupil's live demonstration replaces the practice sparks during
+## conversation. Read only the gesture result. These miniatures share the
+## group's batch and cannot count as hits or targets in the training yard.
+func _exercise(p: Vector3, i: int, t: float) -> void:
+	var age := maxf(0.0, PRAISE_S + _time - _success[i]) if _solved else 0.0
+	var lift := smoothstep(0.05, 0.85, age)
+	var face := get_viewport().get_camera_3d()
+	var front := to_local(face.global_position) - _class_feet[i]
+	front.y = 0.0
+	if front.length_squared() < 0.01:
+		front = Vector3.BACK
+	front = front.normalized()
+	var basis_page := Basis(A,atan2(front.x,front.z))
+	var right := basis_page.x
+	var blue := Color("2b1955")
+	var soot := Color("54369c")
+	var lesson := school_at(i)
+	var center := p + A*0.31
+	if _solved and age < 0.63:
+		var u := minf(1.0, age/0.42)
+		var fired := lesson in ["water","earth"]
+		for j in 9:
+			var use_color: Color = LESSON_COLORS[i%4]
+			var q := center + (front*(1.0-u)*1.15 + A*sin(PI*u)*0.17 if fired else Vector3.RIGHT.rotated(A,TAU*j/9.0)*u*0.56)
+			_box(q-A*0.14,Vector3.ONE*(0.052 + 0.035*sin(PI*u)),use_color,2.35,Basis(A,j+t))
+	match lesson:
+		"fire":
+			var book := basis_page * Basis(Vector3.RIGHT, 0.87)
+			for side: float in [-1.0,1.0]:
+				var page := book * Basis(Vector3.BACK,side*0.22)
+				var at := center + page.x * (0.23*side)
+				_box(at,Vector3(0.46,0.058,0.62),PALE,0.62,page)
+				for j in 5:
+					_box(at+page.y*0.035+page.z*(j-2)*0.091,Vector3(0.3,0.012,0.016),BRASS,0.25,page)
+				for j in 3:
+					var spot := at+page.y*(0.10+0.04*cos(4*t+j)+lift*0.28)+page.z*(j-1)*0.16+page.x*sin(j*4.0)*0.06
+					if lift < 1.0:
+						_box(spot,Vector3.ONE*(0.137-0.13*lift),blue.lerp(GOLD,lift),0.25+lift,Basis(A,t+j))
+					if age > 0 and age < 1.2:
+						_box(spot + A*lift*0.18,Vector3.ONE*0.058,Color("ff6b2c"),2.8)
+		"earth":
+			for side: float in [-1.0,1.0]:
+				var at := center+right*side*(0.113+0.227*lift)+A*sin(t*3.0+lift*side*1.45)*0.073
+				var rot := basis_page * Basis(Vector3.BACK,-side*lift*0.38)
+				_box(at,Vector3(0.239,0.43-0.19*lift,0.397-0.12*lift),blue,0.62,rot)
+				_box(at+rot.y*0.14,Vector3(0.176,0.178,0.23),soot,0.38,rot)
+				_box(at+front*(0.206-0.06*lift),Vector3(0.054,0.096,0.041),GOLD,1.75,rot)
+		"water":
+			var cloth := basis_page * Basis(Vector3.BACK,0.64)
+			_box(p,Vector3(0.58,0.31,0.34),Color("27609a"),0.44,cloth)
+			_box(p+cloth.x*0.26,Vector3(0.12,0.35,0.37),GOLD,0.55,cloth)
+			if lift < 1.0:
+				_fire(p+A*0.26,t,1.0-lift,false)
+			else:
+				for j in 11:
+					var drip := fposmod(t*1.6+j*0.24,1.0)
+					_box(p+right*0.32*sin(5.35*j)-A*drip*0.56,Vector3(0.035,0.092,0.035),BLUE,1.6)
+		"air":
+			var turn := basis_page * Basis(A,t*0.9)
+			var base := center - A*0.15
+			_box(base,Vector3(0.355,0.046,0.355),PALE,0.63,turn)
+			for j in 4:
+				var fold := turn * Basis(A,PI*0.5*j)
+				var flap := fold * Basis(Vector3.RIGHT, lift*1.62)
+				var at := base+fold.z*0.177+flap.y*0.175
+				_box(at,Vector3(0.355,0.35,0.044),PALE,0.64,flap)
+				_box(at+flap.z*0.025,Vector3(0.119,0.119,0.022),BRASS,0.54,flap*Basis(Vector3.BACK,PI/4))
+			_box(base+A*(0.37+0.35*lift),Vector3(0.354,0.043,0.355),GOLD,0.95,turn*Basis(Vector3.RIGHT,lift*0.69))

@@ -624,7 +624,7 @@ static func is_fired_form(form: String) -> bool:
 func fire(at: Dictionary = {}) -> bool:
 	if charge == null:
 		return false
-	if DuelWard.held(wizard) or (input != null and not input.holds.is_empty()):
+	if DuelWard.held(wizard) or (input != null and (input.trial_guard or not input.holds.is_empty())):
 		return false
 	_fire_now(false, at)
 	return true

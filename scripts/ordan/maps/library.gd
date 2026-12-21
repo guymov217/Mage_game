@@ -41,6 +41,7 @@ var seats := 2
 var open_arena := false
 var spawns: Array = []           # Marker3D in seat order
 var wizards: Array = []          # Wizard
+var trial_room := false          # Chapter one, one apprentice facing the cleared nave
 var water: Area3D
 var cistern: Node3D              # the cistern's water holder (its kerb stones are the structure's "cistern" element)
 var cam: Camera3D
@@ -112,7 +113,8 @@ func build(headless_: bool, stage_wizards := true) -> void:
 	_light()
 	_floor()
 	_structure()
-	_cistern()
+	if not trial_room:
+		_cistern()
 	_cover()
 	_shelves()
 	_aisles()
@@ -197,6 +199,9 @@ func _light() -> void:
 	add_child(moon)
 	lights.append(moon)
 	_key_lights()
+	if trial_room:
+		# Warm light beneath the centre chandelier separates ink from the dark floor.
+		_omni("LessonFill", Vector3(-1.5, 3.0, 0), CANDLE, Tuning.f("court.trial_fill_energy"), Tuning.f("lib.chandelier_range_m"), 1.0)
 	var cy := Tuning.f("lib.chandelier_y_m")
 	var cx := Tuning.f("lib.chandelier_x_m")
 	for x in [0.0, -cx, cx]:
@@ -219,6 +224,8 @@ func _light() -> void:
 ## his foe, so a wizard who walks off his spawn stays lit the same way (both the same: fair).
 func _key_lights() -> void:
 	for point: Vector3 in _start_points():
+		if trial_room and not _keys.is_empty():
+			break
 		var k := OmniLight3D.new()
 		k.name = "WizardKey"
 		k.light_color = KEY
@@ -323,12 +330,31 @@ func _structure() -> void:
 	var floating := structure.finalize()
 	if not floating.is_empty():
 		push_error("GreatLibrary: %d blocks float at build" % floating.size())
+	if trial_room:
+		_clear_cistern()
 	for b in structure.blocks:
 		if b is Breakable:
 			masonry.append(b)
 	var wd: Dictionary = (asset.get("ward", {}) as Dictionary).duplicate()
 	wd["floor_y"] = Tuning.f("lib.bedrock_y_m")
 	ward = AcademyWard.build(self, wd, not headless)
+
+
+## Remove the ring and both spouts silently, like Courtyard._clear_fountain.
+## Retire every stone before notifying dependants so no spout starts to
+## collapse during setup. The original flagstones already span the basin.
+func _clear_cistern() -> void:
+	var ring := ids("cistern")
+	var stones: Array[Breakable] = []
+	for n: int in ring:
+		stones.append(block(n))
+		structure.gone(n)
+	for n: int in ring:
+		structure.lost(n, Structure.CAUSE_AWAY)
+	for b: Breakable in stones:
+		if is_instance_valid(b):
+			Breakable.all.erase(b)
+			b.free()
 
 
 ## The node ids of an element ("floor", "north_wall", "north_arcade", "north_vault", "cistern", "spiral_0", ...).
@@ -419,7 +445,15 @@ func _case(at: Vector3, yaw: float) -> void:
 
 func _cover() -> void:
 	var cx := Tuning.f("lib.case_x_m")
-	if seats > 2:
+	if trial_room:
+		# Reading desks between the stacks, parallel to each side gallery.
+		# Keep their books and breakable cover out of the entire practice lane.
+		var edge := Tuning.f("lib.nave_half_z_m") - 0.9
+		for side in [-1.0, 1.0]:
+			_table(Vector3(0, 0, side * edge), side * PI * 0.5)
+			for x in [-cx, cx]:
+				_case(Vector3(x, 0, side * edge), 0.0 if side < 0 else PI)
+	elif seats > 2:
 		_group_cover(cx)
 	else:
 		var tx := Tuning.f("lib.table_x_m")
@@ -760,7 +794,8 @@ func _dressing() -> void:
 	var dk := _place("lib_desk", Vector3(0.0, gy, -7.7), PI)
 	_riding.append([dk, Vector3(0.0, gy - 0.1, -7.7), ["north_arcade"], ""])
 	_glass()
-	_water()
+	if not trial_room:
+		_water()
 
 
 ## The sconces ride on the pier stones behind them (docs/tech/destruction.md 5.3 "Rider"): when the stone falls its

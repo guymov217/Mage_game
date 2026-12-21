@@ -8,6 +8,7 @@ func build(headless_: bool) -> void:
 	_stage_duel(headless_)
 	name = "LibraryDuel"
 	hall = GreatLibrary.new()
+	hall.trial_room = trial_room
 	hall.seats = group_size
 	hall.open_arena = open_arena
 	add_child(hall)
@@ -51,7 +52,7 @@ func _return_bounds() -> Rect2:
 func safe_return(point: Vector3) -> bool:
 	var margin := Tuning.f("open.return_margin_m")
 	return _return_bounds().grow(-margin).has_point(Vector2(point.x, point.z)) \
-		and point.length() > Tuning.f("lib.cistern_r_m") + margin and super.safe_return(point)
+		and (trial_room or point.length() > Tuning.f("lib.cistern_r_m") + margin) and super.safe_return(point)
 
 
 func spawn_duelists(room_looks: Array = []) -> void:

@@ -258,3 +258,7 @@ test_arena_evaluation
 test_ranked_doubles
 test_cup_weekend
 test_hanging_signs
+# Chapter lessons, class journal, readable combat and live school groups.
+test_lesson_slate
+test_academy_coach
+test_living_classes

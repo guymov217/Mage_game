@@ -1,0 +1,87 @@
+extends "res://scripts/ordan/hub/lesson_panel.gd"
+## Classes and trials are independent. A seal never locks or skips a fight.
+var spans: Array[Vector2i]
+var cleared := 0
+var selected := 0
+var encounters: Array[String] = []
+
+
+func _ready() -> void:
+	super._ready()
+	spans = Course.chapters()
+	cleared = Course.checkpoint()
+	var words := CreatureDirector.Presentation.strings()
+	var route := Course.route()
+	for i in spans.size():
+		var title := CreatureDirector.creature_name(route[spans[i].y-1])
+		if i == 0:
+			var first := CreatureDirector.creature_name(route[0])
+			var second := CreatureDirector.creature_name(route[1])
+			encounters.append(str(words.get(first,first))+"  +  "+str(words.get(second,second)))
+		else:
+			encounters.append(str(words.get(title,title)))
+		if spans[i].x <= cleared:
+			selected = i
+
+
+func key_press(key: Key) -> void:
+	if key >= KEY_1 and key <= KEY_4:
+		choose(key-KEY_1)
+	elif key >= KEY_KP_1 and key <= KEY_KP_4:
+		choose(key-KEY_KP_1)
+	elif key in [KEY_UP,KEY_DOWN]:
+		choose(10 + clampi(selected+(-1 if key==KEY_UP else 1),0,spans.size()-1))
+	elif key == KEY_F3:
+		leave("trial")
+	elif key in [KEY_ENTER,KEY_KP_ENTER]:
+		choose(20)
+
+
+func choose(id: int) -> void:
+	if id >= 0 and id < SUBJECTS.size():
+		leave("track", id)
+	elif id == 20:
+		leave("trial", selected if cleared >= spans[selected].y else -1)
+	elif id == 21:
+		leave()
+	elif id >= 10 and id < 10+spans.size() and spans[id-10].x <= cleared:
+		selected = id-10
+		queue_redraw()
+
+
+func _draw() -> void:
+	draw_rect(Rect2(Vector2.ZERO,size), Color("060817ad"))
+	begin()
+	plate(Rect2(121,65,1158,659))
+	line("ORDAN    /    "+Loc.t("Class journal").to_upper(),Vector2(158,119),733,23,GOLD,true)
+	button(21,Rect2(1033,87,205,46),'Esc    '+Loc.t("Back"))
+	draw_line(Vector2(157,153),Vector2(1237,153),Color("6d5c42"),1.0)
+	draw_line(Vector2(638,186),Vector2(638,678),SURFACE,2.0)
+	line(Loc.t("Four seals"),Vector2(158,210),445,38,PAPER,true)
+	line(Loc.t("Find a class"),Vector2(158,246),430,21,GOLD)
+	for i in SUBJECTS.size():
+		var y := 270 + i*77
+		button(i,Rect2(155,y,447,65),"")
+		seal(i,Vector2(197,y+32),22)
+		line(str(i+1)+"     "+Loc.t(SUBJECTS[i].capitalize()),Vector2(237,y+40),175,23,TINT[i],true)
+		line(Loc.t(FORMS[i].capitalize()),Vector2(438,y+40),146,21,DIM)
+	paragraph(Loc.t("Follow the gold star. Talk to the students with E."),Vector2(158,614),430,77,23,DIM)
+	line(Loc.t("Trials"),Vector2(675,210),392,38,PAPER,true)
+	line("%02d    /    %02d" % [cleared,spans[-1].y],Vector2(1104,206),132,23,MINT,true)
+	for i in spans.size():
+		var r := Rect2(676,232+45*i,559,41)
+		var unlocked := cleared >= spans[i].x
+		var complete := cleared >= spans[i].y
+		if unlocked:
+			buttons[10+i] = r
+		if selected == i or _hover == 10+i:
+			draw_rect(r, SURFACE)
+		if selected == i:
+			draw_rect(Rect2(r.position,Vector2(4,41)),GOLD)
+		var c := MINT if complete else (PAPER if unlocked else Color("929fbb"))
+		line(Loc.t("Chapter %d") % (i+1),r.position+Vector2(17,28),127,20,c,true)
+		line(encounters[i],r.position+Vector2(160,28),302,20,c)
+		for step in range(spans[i].x,spans[i].y):
+			var point := r.position+Vector2(486+(step-spans[i].x)*23,21)
+			draw_circle(point,6,MINT if step < cleared else (GOLD if step == cleared else Color("404d66")))
+	button(20,Rect2(675,615,560,60),'Enter     '+Loc.t("Replay chapter" if cleared >= spans[selected].y else "Start trial"),true)

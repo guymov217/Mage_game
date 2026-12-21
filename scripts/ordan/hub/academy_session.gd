@@ -28,6 +28,7 @@ var maker: LookMaker
 var theme: ThemePlayer
 var _place_t := 0.0
 var _league_address := ""
+var class_guide: Control
 
 
 ## `boot_`: "hub" (straight into the academy: --hub), "boot" (the boot flow: no arguments), "title" (the title even on
@@ -113,6 +114,7 @@ func _wire_hub(hub: AcademyHub) -> void:
 	hub.lab_requested.connect(enter_lab)
 	hub.course_requested.connect(enter_course)
 	hub.workshop_requested.connect(open_workshop)
+	hub.study_requested.connect(open_class)
 	hub.book_toggled.connect(_on_book)
 	hub.maker_requested.connect(_on_mirror)
 	scene = hub
@@ -284,6 +286,10 @@ func _on_cancelled() -> void:
 
 
 func _drop_scene() -> void:
+	if is_instance_valid(class_guide):
+		class_guide.hide()
+		class_guide.queue_free()
+		class_guide = null
 	_resume_world()
 	focus = null
 	card_for = null
@@ -736,7 +742,7 @@ func _leave_workshop() -> void:
 		Input.mouse_mode=Input.MOUSE_MODE_CAPTURED
 
 
-func enter_course(restart := false) -> void:
+func enter_course(restart := false, review := -1) -> void:
 	if _busy or not in_hub or state!="hub" or overlay!=null or ui.paused or ui.book!=null:
 		return
 	_busy=true
@@ -754,7 +760,7 @@ func enter_course(restart := false) -> void:
 	add_child(course)
 	scene=course
 	course.returned.connect(_leave_course)
-	course.start(headless,restart)
+	course.start(headless,restart,review)
 	move_child(input,-1)
 	move_child(ui,-1)
 	await ui.fade_to(0.0,Tuning.f("hub.fade_s")).finished
@@ -771,3 +777,63 @@ func _leave_course() -> void:
 	open_hub("court")
 	await ui.fade_to(0.0,Tuning.f("hub.fade_s")).finished
 	_busy=false
+
+
+func open_class(station := -1) -> void:
+	if _busy or state != "hub" or overlay != null or ui.paused or ui.book != null or not (scene is AcademyHub):
+		return
+	var hub := scene as AcademyHub
+	if station < -1 or station >= hub.study_spots.size() or hub.queued != "":
+		return
+	input.release_controls()
+	ui.show_card("","")
+	ui.show_prompt("")
+	card_for = null
+	_card_forced = false
+	# Keep the hub alive while the pupils talk and demonstrate. HubInput
+	# consumes all events and holds the avatar still for this overlay.
+	if station == -1:
+		overlay = preload("res://scripts/ordan/hub/academy_journal.gd").new()
+		ui.add_child(overlay)
+	else:
+		overlay = preload("res://scripts/ordan/hub/study_group.gd").new()
+		ui.add_child(overlay)
+		overlay.call("setup", station)
+		var life := scene.get_node_or_null("evening_classes")
+		if life != null:
+			life.call("assignment", station)
+			overlay.connect("retry",life.assignment.bind(station))
+		overlay.connect("passed",_on_seal)
+	overlay.connect("finished",_leave_class,CONNECT_ONE_SHOT)
+	if not headless:
+		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+
+
+func _on_seal(station: int) -> void:
+	var life := scene.get_node_or_null("evening_classes")
+	if life != null:
+		life.call("celebrate",station)
+	if is_instance_valid(class_guide):
+		var target: int = class_guide.get("target")
+		if target >= 0 and target%4 == station%4:
+			class_guide.queue_free()
+			class_guide = null
+
+
+func _leave_class(action: String, target: int) -> void:
+	var life := scene.get_node_or_null("evening_classes")
+	if life != null:
+		life.call("assignment",-1)
+	overlay.queue_free()
+	overlay = null
+	if not headless:
+		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+	match action:
+		"track":
+			if not is_instance_valid(class_guide):
+				class_guide = preload("res://scripts/ordan/hub/class_guide.gd").new()
+				class_guide.set("session",self)
+				ui.add_child(class_guide)
+			class_guide.call("follow",target)
+		"trial": enter_course(false,target)
+		"journal": open_class()
