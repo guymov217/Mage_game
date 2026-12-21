@@ -1,12 +1,13 @@
 extends Node
 ## Campaign route through the real bestiary encounters. A loss or an exit
 ## never advances the student's record. Free bestiary practice is separate.
-# The two stories have their own bookmarks. A visit to the greenhouse
-# through its journal tab must never grant the three library wins.
-const BOOK := ["academy_page_v1","academy_seed_v1"]
-const ROOMS := [0,0,1,2,3,3,4]
-const TASKS := ["scribe","","","","canal","",""]
+# Bookmarks are offsets within a chapter. Extending the story must not
+# invalidate a completed chapter or award battles on a direct visit.
+const BOOK := ["academy_page_v1","academy_seed_v1","academy_storm_v1"]
+const ROOMS := [0,0,1,2,3,3,4,5,5,6,6]
+const TASKS := ["scribe","","","","canal","","","frost","","prism",""]
 const BREAK := 4
+const STARTS := [0,BREAK,7]
 const MASTER := "academy_master_v1"
 var expert := false
 var mode := ""
@@ -51,16 +52,32 @@ static func chapters() -> Array[Vector2i]:
 	return result
 
 
+static func pages(chapter: int) -> int:
+	var end: int = STARTS[chapter+1] if chapter+1<STARTS.size() else ROOMS.size()
+	return end-STARTS[chapter]
+
+
+static func resume_chapter() -> int:
+	for i in BOOK.size():
+		if bookmark(i)<pages(i):
+			return i
+	return 0
+
+
 static func bookmark(chapter: int) -> int:
+	if chapter<0 or chapter>=BOOK.size():
+		return 0
 	var value: Variant = Save.get_value(BOOK[chapter],0)
-	var limit := BREAK if chapter==0 else ROOMS.size()-BREAK
+	var limit := pages(chapter)
 	if (value is int or value is float) and value >= 0 and value <= limit and value == int(value):
 		return int(value)
 	return 0
 
 
 static func hub_stage() -> int:
-	if bookmark(1) == ROOMS.size()-BREAK or checkpoint() >= 5:
+	if bookmark(2) == pages(2) or checkpoint() >= 7:
+		return 3
+	if bookmark(1) == pages(1) or checkpoint() >= 5:
 		return 2
 	return int(bookmark(0) == BREAK or checkpoint() >= 3)
 
@@ -73,11 +90,10 @@ func start(silent: bool, restart := false, review := -1, path := "") -> void:
 		index = 3
 		_open()
 		return
-	if mode in ["story","garden"]:
-		var second := mode == "garden" or (bookmark(0)==BREAK and bookmark(1)<ROOMS.size()-BREAK)
-		beat = BREAK+bookmark(1) if second else bookmark(0)
-		if beat==ROOMS.size() or (not second and beat==BREAK):
-			beat = BREAK if second else 0
+	if mode in ["story","garden","sky"]:
+		var chapter := resume_chapter() if mode=="story" else (1 if mode=="garden" else 2)
+		var mark := bookmark(chapter)
+		beat = STARTS[chapter]+(0 if mark==pages(chapter) else mark)
 		_open()
 		return
 	index = checkpoint(MASTER if expert else KEY)
@@ -128,8 +144,8 @@ func _record(won: bool) -> void:
 	if not won or mode == "visitors":
 		return
 	if mode != "":
-		var chapter := int(beat>=BREAK)
-		var next := beat+1-chapter*BREAK
+		var chapter := STARTS.bsearch(beat,false)-1
+		var next: int = beat+1-STARTS[chapter]
 		if next > bookmark(chapter):
 			Save.set_value(BOOK[chapter],next)
 		if TASKS[beat] != "":

@@ -5,6 +5,7 @@ extends RefCounted
 ## the creature and leave the tree with it, including a shattered screen.
 
 const Green := preload("res://scripts/creatures/greenheart.gd")
+const Storm := preload("res://scripts/creatures/storm_boss.gd")
 const PAGES := ["earth", "fire", "water"]
 const LESSON := ["fire", "earth", "ice", "water"]
 const INK := Color("3535a7")
@@ -69,6 +70,9 @@ static func enter(a: Creature) -> void:
 			else:
 				d.note("Lift a root with Telekinesis, then shatter the glass.")
 		"devouring_cloud":
+			if d.yard.trial_room and d.yard.name == "Observatory":
+				Storm.enter(a)
+				return
 			m.fed = a.age
 			m.charges = 0
 			m.hungry = false
@@ -116,6 +120,8 @@ static func _cleanup(a: Creature, _cause: String) -> void:
 	_clear_marks(a)
 	if a.memory.has("anchors"):
 		Green.cleanup(a)
+	if a.memory.has("storm"):
+		Storm.CloudArt.cleanup(a)
 	for pool in a.memory.get("pools", []):
 		if is_instance_valid(pool):
 			pool.collision_layer = 0
@@ -197,6 +203,9 @@ static func tick(a: Creature, dt: float) -> void:
 		"mirror_double":
 			goal.z = clampf(2.0 * a.home.z - player.z, -float(_rules.double_lane_m), float(_rules.double_lane_m))
 		"devouring_cloud":
+			if m.has("storm"):
+				Storm.tick(a, dt)
+				return
 			_cloud(a)
 			goal.y += float(_rules.cloud_bob_m) * sin(a.age)
 	a.seek(goal, speed, dt)
@@ -246,6 +255,9 @@ static func tick(a: Creature, dt: float) -> void:
 
 
 static func fire(a: Creature) -> void:
+	if a.memory.has("storm"):
+		Storm.fire(a)
+		return
 	var d = a.director
 	var m := a.memory
 	a.next_attack = a.age + float(a.cfg.interval)
@@ -302,6 +314,8 @@ static func cast(a: Creature, school: String, _form: String, _power: float, _aim
 	var m := a.memory
 	if m.has("anchors"):
 		Green.release(a, school, _form, _aim)
+	if m.has("storm"):
+		Storm.on_release(a, d.last_cast)
 	if a.cid == "mirror_double" and d.last_cast != null:
 		m.pattern.append(d.last_cast)
 		if m.pattern.size() > int(_rules.replays):
@@ -443,7 +457,10 @@ static func hit(a: Creature, school: String, _form: String, _power: float, at: V
 			else:
 				d.note("Glass shattered. Strike the exposed heart!")
 		"devouring_cloud":
-			_absorb(a, elements, at)
+			if m.has("storm"):
+				Storm.hit(a, school, _form, at, payload)
+			else:
+				_absorb(a, elements, at)
 
 
 static func _counter(school: String) -> String:

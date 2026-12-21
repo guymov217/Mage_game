@@ -1527,5 +1527,108 @@
  ],
  "Roots! Leave the gold lane.": [
   "scripts/creatures/trial_view.gd"
+ ],
+ "The seed casts a shadow toward the observatory.": [
+  "scripts/creatures/trial_view.gd"
+ ],
+ "The weather jar cracked. Its keeper is missing.": [
+  "scripts/creatures/trial_view.gd"
+ ],
+ "A mirror shard is guarding the last lens.": [
+  "scripts/creatures/trial_view.gd"
+ ],
+ "Listen. The storm is repeating our spells.": [
+  "scripts/creatures/trial_view.gd"
+ ],
+ "The dial points to a pair of moving mirrors.": [
+  "scripts/creatures/trial_view.gd"
+ ],
+ "A note from the keeper. Let the storm go hungry.": [
+  "scripts/creatures/trial_view.gd"
+ ],
+ "The storm clears. A rune glows inside the empty jar.": [
+  "scripts/creatures/trial_view.gd"
+ ],
+ "Ask about the storm": [
+  "scripts/ordan/maps/academy_hub.gd"
+ ],
+ "The cloud swallowed my spell! What drains one charge?": [
+  "scripts/ordan/hub/sky_tutor.gd"
+ ],
+ "The cloud is hungry. Its eye just opened! What do I cast?": [
+  "scripts/ordan/hub/sky_tutor.gd"
+ ],
+ "Lightning feeds the storm. Try cooling it.": [
+  "scripts/ordan/hub/sky_tutor.gd"
+ ],
+ "More Bolts feed the cloud. Combine two schools instead.": [
+  "scripts/ordan/hub/sky_tutor.gd"
+ ],
+ "Keep firing Bolts": [
+  "scripts/ordan/hub/sky_tutor.gd"
+ ],
+ "Aim at the lens and hold the %s mouse button.": [
+  "scripts/creatures/trial_view.gd"
+ ],
+ "Draw, flick up and left, hold for 0.5 s, then release.": [
+  "scripts/creatures/trial_view.gd"
+ ],
+ "Draw Fire. Pause until the ring fills. Keep holding and draw Water, flick up and left, then release.": [
+  "scripts/creatures/trial_view.gd"
+ ],
+ "Hold fire. Ice drains a charge.": [
+  "scripts/creatures/trial_view.gd",
+  "scripts/ordan/hub/sky_tutor.gd"
+ ],
+ "Dodge the lightning!": [
+  "scripts/creatures/trial_view.gd"
+ ],
+ "Hail! Ward or sidestep.": [
+  "scripts/creatures/trial_view.gd"
+ ],
+ "Get clear of the downdraft!": [
+  "scripts/creatures/trial_view.gd"
+ ],
+ "Aim a Fire and Water Bolt at the open eye.": [
+  "scripts/creatures/trial_view.gd",
+  "scripts/ordan/hub/sky_tutor.gd"
+ ],
+ "The frozen dial": [
+  "scripts/creatures/trial_view.gd"
+ ],
+ "The weather jar": [
+  "scripts/creatures/trial_view.gd"
+ ],
+ "Freeze the fountain with an Ice Bolt.": [
+  "scripts/creatures/observatory_puzzle.gd"
+ ],
+ "Power the brass fork with a Lightning Bolt.": [
+  "scripts/creatures/observatory_puzzle.gd"
+ ],
+ "Keep a Lightning Beam on the left lens.": [
+  "scripts/creatures/observatory_puzzle.gd"
+ ],
+ "Keep a Lightning Beam on the right lens.": [
+  "scripts/creatures/observatory_puzzle.gd"
+ ],
+ "Hit the cracked jar with a Fire + Water Bolt.": [
+  "scripts/creatures/observatory_puzzle.gd"
+ ],
+ "The observatory": [
+  "scripts/ordan/hub/academy_journal.gd",
+  "scripts/ordan/hub/sky_tutor.gd",
+  "scripts/ordan/hub/study_group.gd"
+ ],
+ "The storm left a new star over the court!": [
+  "scripts/ordan/hub/study_group.gd"
+ ],
+ "Break the mirror with an Earth Bolt.": [
+  "scripts/creatures/trial_view.gd"
+ ],
+ "Frost a mirror with Ice to stop reflections.": [
+  "scripts/creatures/trial_view.gd"
+ ],
+ "The storm pulls you in! Move back.": [
+  "scripts/creatures/trial_view.gd"
  ]
 }

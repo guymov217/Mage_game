@@ -268,3 +268,9 @@ test_greenheart
 test_garden_visitors
 test_trial_challenge
 test_expert_brains
+# Chapter three. The sky lesson, roof, dial, lenses, mirror pair and storm.
+test_sky_chapter
+test_sky_tutor
+test_observatory
+test_observatory_puzzle
+test_storm_boss

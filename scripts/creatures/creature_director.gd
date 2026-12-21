@@ -83,11 +83,15 @@ static func open(parent: Node, index: int, headless: bool, mixed_chapter := fals
 	const College = preload("res://scripts/ordan/maps/college_arena.gd")
 	const LibraryDuel = preload("res://scripts/ordan/maps/library_duel.gd")
 	var room_index := wrapi(index, 0, encounters().size())
-	var library := not student.is_empty() and int(encounters()[room_index].stats.chapter.value) == 1
-	var greenhouse := not student.is_empty() and int(encounters()[room_index].stats.chapter.value) == 2
-	var c: Courtyard = LibraryDuel.new() if library else (College.new() if greenhouse else Courtyard.new())
-	if greenhouse:
-		(c as College).theme = "greenhouse"
+	var chapter := 0 if student.is_empty() else int(encounters()[room_index].stats.chapter.value)
+	var c: Courtyard
+	match chapter:
+		1: c = LibraryDuel.new()
+		2:
+			c = College.new()
+			(c as College).theme = "greenhouse"
+		3: c = load("res://scripts/ordan/maps/observatory.gd").new()
+		_: c = Courtyard.new()
 	c.trial_room = true
 	parent.add_child(c)
 	c.build(headless)
@@ -107,9 +111,9 @@ static func open(parent: Node, index: int, headless: bool, mixed_chapter := fals
 	d.caster.symbols = GlyphBank.launch_symbols() + GlyphBank.academy_symbols()
 	c.add_child(d)
 	if not headless:
-		if library:
+		if chapter == 1:
 			(c as LibraryDuel).hall.light_duelists(c.wizards)
-		d._score = OrdanScore.attach(c, "library" if library else "courtyard", c.wizards, c.columns)
+		d._score = OrdanScore.attach(c, "library" if chapter == 1 else "courtyard", c.wizards, c.columns)
 		d._score.begin()
 	d._begin(start)
 	return d
@@ -137,8 +141,9 @@ func _begin(start: Vector3) -> void:
 		add_child(visitors)
 		visitors.start(self)
 		first = player() + Vector3(6.4,0.1,0)
-	elif activity in ["scribe","canal"]:
-		mystery = load("res://scripts/creatures/academy_mystery.gd").new()
+	elif activity in ["scribe","canal","frost","prism"]:
+		var puzzle := "observatory_puzzle" if activity in ["frost","prism"] else "academy_mystery"
+		mystery = load("res://scripts/creatures/%s.gd" % puzzle).new()
 		add_child(mystery)
 		mystery.start(self)
 		first = mystery.focus()
@@ -151,6 +156,12 @@ func _begin(start: Vector3) -> void:
 			var paper: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/creatures/folding.json"))
 			for i in int(paper.trial.room_count.value[1]):
 				spawn(key, first + Vector3(0.0, cfg.lift, 2.8 * (i * 2 - 1)))
+	elif key == "mirror_shard" and yard.name == "Observatory":
+		first.y = maxf(float(cfg.lift), (_art[key] as Vector3).y * 0.5 + 0.02)
+		# Stagger the pair. The far mirror pivots while its partner attacks.
+		spawn(key, first + Vector3(-0.4,0,-1.65))
+		var far := spawn(key, first + Vector3(1.3,0,1.65))
+		far.stagger = 1.1 if difficulty == "hard" else 2.05
 	elif key == "glyph_moth":
 		for i in 3:
 			spawn(key, first + Vector3(i * 0.3, cfg.lift + i * 0.24, (i - 1) * 1.3))
@@ -305,6 +316,8 @@ func _physics_process(dt: float) -> void:
 					ai.fire(a)
 			if a.alive:
 				ai.tick(a, dt)
+		if a.cid == "mirror_shard" and yard.trial_room and yard.name == "Observatory":
+			_land_mirror(a, dt)
 		if held == a and not Chapter.gripping(a):
 			release_grip()
 		if a.alive and is_instance_valid(a.visual):
@@ -320,6 +333,26 @@ func _physics_process(dt: float) -> void:
 			return
 	if active.is_empty():
 		_finish(wizard.f.alive)
+
+
+## These mirrors hover. Catch the pivot's physical kick at their starting height
+## and brake between steps, including during a tell. Frost gives a steady shot.
+func _land_mirror(a: Creature, dt: float) -> void:
+	var brain := a.brain as MirrorShardBrain
+	if not a.alive or brain == null or held == a:
+		return
+	if a.moves.busy() and a.moves.cur.id == "edge_rake" and a.moves.cur.phase == "active":
+		return  # The lunge has its own steering.
+	var goal := a.pos()
+	goal.y = a.home.y
+	if brain.step_t >= 0.0 and a.age >= float(a.memory.get("facet_frost_until", -1.0)):
+		var flight := brain.specf("motion.hop_period_s") * 0.5
+		var elapsed := brain.step_t - brain.specf("motion.gather_s")
+		if elapsed >= 0.0 and elapsed < flight:
+			goal += brain.step_dir * brain.specf("motion.hop_m")
+			goal.y += sin(PI * elapsed / flight) * brain.specf("motion.hop_up_mps") * flight / 4.0
+	var floor_point := Vector2(goal.x, goal.z).limit_length(11.0)
+	a.seek(Vector3(floor_point.x, goal.y, floor_point.y), float(a.cfg.speed), dt)
 
 
 func _cast(ev: CastEvent) -> void:

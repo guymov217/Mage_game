@@ -137,6 +137,13 @@ func tick(dt: float) -> void:
 	if phase == "rest":
 		if left > 0.0:
 			return
+		# A storm opening needs time for both glyphs, a pause and an aimed
+		# release. Never layer a fresh lane over that opening or a windup.
+		for actor: Creature in _d.active:
+			var m := actor.memory
+			if m.get("storm",false) and (m.hungry or actor.age < m.recover_until or actor.age < float(m.get("inhale_until",0.0)) or actor.telegraph > 0.0):
+				left = 0.38
+				return
 		if not _can_move():
 			left = 1.0
 			return

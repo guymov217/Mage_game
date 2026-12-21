@@ -78,6 +78,7 @@ var visuals := true
 var kit: HubKit
 var repair: HubRepair
 var ward: HubWard
+var astronomy_spot: HubSpot
 var study_spots: Array[HubSpot] = []
 var spots: Array = []            # HubSpot
 var daises := {}                 # mode -> {pos (Vector3), locked, cups: [MeshInstance3D], light, spot}
@@ -157,7 +158,8 @@ func build(visuals_: bool) -> void:
 		var group := HubSpot.make(self, point + Vector3.UP * 1.5, "use", "Talk to the students", "", "", 0.94, study_requested.emit.bind(study_spots.size()))
 		study_spots.append(group)
 	# At equal angles a lectern, door or dais must still win over a nearby group.
-	spots = study_spots + spots
+	astronomy_spot = HubSpot.make(self,Life.STARGAZER+Vector3.UP*1.33,"use","Ask about the storm","","",0.84,study_requested.emit.bind(-2))
+	spots = [astronomy_spot] + study_spots + spots
 	if visuals:
 		var life := Life.new()
 		life.name = "evening_classes"

@@ -626,11 +626,40 @@ static func _snake_hit(a: Creature, part: String, pair: Array) -> void:
 static func _mirror_hit(a: Creature, part: String, form: String, school: String, payload: String, power: float) -> void:
 	var d = a.director
 	var s: Dictionary = a.memory
-	if "earth" in [school, payload] or "sound" in [school, payload]:
-		d.defeat(a)
-		return
-	if not _once(a, form):
-		return
+	if d.yard.trial_room and d.yard.name == "Observatory":
+		if not _once(a,form):
+			return
+		var pair := [school,payload]
+		var cold := a.age < float(s.get("facet_frost_until",-1.0))
+		if "sound" in pair or "earth" in pair:
+			# A direct stone to the core, or a second blow to a cracked
+			# facet, shatters the whole mirror. Frost makes it brittle.
+			if "sound" in pair or part=="violet" or cold or s.get("cracked",false):
+				d.defeat(a)
+			else:
+				s.cracked = true
+				d.flash(a.pos(),Color("f1cb9c"),0.36)
+				_break_attack(a,0.38)
+			return
+		if "ice" in pair:
+			s.facet_frost_until = a.age+4.0
+			s.erase("stored")
+			s.reflection = null
+			a.telegraph = 0.0
+			if a.brain is SmallABrain:
+				a.brain.hold("frosted",4.0)
+			d.flash(a.pos(),Color("a5e1ff"),0.4)
+			return
+		if cold or (form!="beam" and "light" not in pair):
+			# Their surfaces can chip normally. A stray Bolt never creates
+			# more live mirrors in this teaching room.
+			return
+	else:
+		if "earth" in [school, payload] or "sound" in [school, payload]:
+			d.defeat(a)
+			return
+		if not _once(a, form):
+			return
 	if form == "beam" or "light" in [school, payload]:
 		s.stored = school
 		s.payload = payload

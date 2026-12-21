@@ -42,6 +42,11 @@ var _books := []
 var _beds: Array[Orchids] = []
 var _couriers: Array = []
 var _story_stage := 0
+var _sky_club := {}
+var _planetarium: MultiMeshInstance3D
+var _last_orbit := -1.0
+const STARGAZER := Vector3(5.4,0,-10.45)
+const STARGAZER_YAW := -1.03
 var _rings: Array[Node3D] = []
 const SCHOOLS := ["fire", "earth", "water", "air"]
 const LESSON_COLORS := [Color("ff8c35"), Color("f3bf6a"), Color("4ec9ff"), Color("a6f6df")]
@@ -157,6 +162,7 @@ func _ready() -> void:
 	_hall()
 	_students()
 	_post_and_gardens()
+	_star_watch()
 
 
 func _swag(a: Vector3, b: Vector3, drop: float, flags: bool) -> void:
@@ -394,7 +400,14 @@ func _students() -> void:
 ## Visual echoes of completed chapters. Books always deliver letters.
 ## The first lesson frees a paper escort, the second attracts butterflies.
 func set_story_stage(stage: int) -> void:
-	_story_stage = clampi(stage,0,2)
+	_story_stage = clampi(stage,0,3)
+	if is_instance_valid(_planetarium):
+		_planetarium.visible = _story_stage >= 3
+		_last_orbit = -1.0
+		for index: int in _sky_club:
+			var active: bool = _story_stage >= 3 or _people[index][1] == STARGAZER
+			_people[index][0].visible = active
+			_sky_club[index][0].visible = active
 	for bed in _beds:
 		bed.set_stage(_story_stage)
 	for row: Array in _couriers:
@@ -522,6 +535,119 @@ func _courier(i: int, beat: float, flying: float, rest: float) -> void:
 			_box(escort+Vector3(0.07*sin(11*u),-0.19*u,-1.02*u),Vector3.ONE*0.047*(1-u),GOLD,2.45)
 
 
+## The tutor is available immediately. Other students join after graduation.
+## These scholars are appended after every original pair, preserving all
+## lesson IDs, outfits and hot spots. Their telescopes are visual only.
+func _star_watch() -> void:
+	_planetarium = _batch('ArrivalOrrery',HubKit.at(0,11,4.75),true)
+	_planetarium.multimesh.instance_count = 184
+	_planetarium.multimesh.visible_instance_count = 0
+	_planetarium.multimesh.custom_aabb = AABB(Vector3(-3.6,-2.1,-2.2),Vector3(7.2,4.2,4.4))
+	for p: Vector3 in [STARGAZER,HubKit.at(-11.5,-8.2),HubKit.at(7.2,-19.8),
+			HubKit.at(22.5,32),HubKit.at(-22.5,32),HubKit.at(-3.7,65.5)]:
+		var idx := _people.size()
+		var yaw := STARGAZER_YAW if p==STARGAZER else atan2(-p.x, p.z)
+		_scholar(p,p,_sky_club.size(),yaw)
+		_books[idx].visible = false
+		var chart := _batch('Telescope',p,true)
+		chart.multimesh.instance_count = 106
+		chart.multimesh.visible_instance_count = 0
+		chart.multimesh.custom_aabb = AABB(Vector3(-3,0,-3),Vector3(6,5,6))
+		_sky_club[idx] = [chart,-1.0]
+	set_story_stage(_story_stage)
+
+
+func _observe(i: int, student: MultiMeshInstance3D, yaw: float) -> void:
+	var row: Array = _sky_club[i]
+	if _time-float(row[1]) < 1.0/30:
+		return
+	row[1] = _time
+	var art: MultiMeshInstance3D = row[0]
+	var t := _time+(i-1)*3.65
+	var tilt := 0.42+0.077*cos(t*0.63)
+	var turn := yaw+0.17*sin(t*0.74)
+	student.rotation.y = turn
+	_painting = art.multimesh
+	_painted = 0
+	var tube := Basis(A,turn)*Basis(Vector3.RIGHT,-tilt)
+	var eye := student.basis*Vector3(0.09,1.43,0.245)
+	var post := eye+tube.z*0.61
+	var foot := Vector3(post.x,0.03,post.z)
+	var ink := Color("21284b")
+	for k in 3:
+		var heel := foot+Vector3.RIGHT.rotated(A,k*TAU/3)*0.38
+		_bar(heel,post,0.052,BRASS,0.47)
+		_box(heel,Vector3(0.12,0.07,0.12),ink,0.51)
+		var w := 0.108+0.055*k
+		var q := eye+tube.z*(0.19+0.37*k)
+		_box(q,Vector3(w,w,0.38),ink,0.51,tube)
+		_box(q+tube.z*0.15,Vector3(w+0.035,w+0.035,0.07),BRASS,0.84,tube)
+		_box(q+tube.z*0.084,Vector3(w+0.01,w+0.01,0.016),GOLD,1.67,tube)
+	var lens := eye+tube.z*1.13
+	_box(lens,Vector3(0.19,0.19,0.048),BLUE,1.87,tube)
+	if _story_stage < 3:
+		_painting.visible_instance_count = _painted
+		_painting = null
+		return
+	# A spark leaves the lens, then traces an original winged constellation.
+	var age := fposmod(t,9.0)
+	var center := lens+tube.z*0.31+A*1.13
+	var pattern := [Vector2(-1.06,0.45),Vector2(-0.47,0.27),Vector2(-0.37,0.01),Vector2(0,-0.19),
+		Vector2(0.37,0.01),Vector2(0.47,0.27),Vector2(1.06,0.45),Vector2(0.77,-0.04),
+		Vector2(0.13,-0.32),Vector2(0.0,-0.61),Vector2(-0.13,-0.32),Vector2(-0.77,-0.04),Vector2(-1.06,0.45)]
+	var last := lens
+	for j in pattern.size():
+		var u := clampf((age-0.19*j)*5.0,0,1)
+		if u <= 0:
+			break
+		var xy: Vector2 = pattern[j]
+		var point := center + tube.x*xy.x + A*(xy.y+absf(xy.x)*0.18*sin(3*t))
+		var glow := 1.0-smoothstep(6.2,8.7,age)
+		if j > 0 and glow > 0.0:
+			_bar(last,last.lerp(point,u),0.018,BLUE,1.52*glow)
+		if glow > 0.01:
+			_box(last.lerp(point,u),Vector3.ONE*(0.089*glow),GOLD,2.33,tube*Basis(Vector3.BACK,t))
+		last = point
+	_painting.visible_instance_count = _painted
+	_painting = null
+
+
+func _orbit(cam: Camera3D) -> void:
+	var p := _planetarium.global_position
+	if cam.is_position_behind(p) or cam.global_position.distance_squared_to(p)>1369.0 or _time-_last_orbit < 1.0/30:
+		return
+	_last_orbit = _time
+	_painting = _planetarium.multimesh
+	_painted = 0
+	var t := _time
+	# The three meridians of the observatory are recreated in miniature.
+	for j in 3:
+		var r := 1.05+0.31*j
+		var axes := Basis(A,t*0.22+j*0.78)*Basis(Vector3.RIGHT,0.32+j*0.59)
+		var hue := GOLD if j==1 else BLUE
+		for k in 32:
+			var a := TAU*(k/32.0+t*0.07)
+			var p1 := axes*Vector3(cos(a),0,sin(a))*r
+			var p2 := axes*Vector3(cos(a+TAU/32),0,sin(a+TAU/32))*r
+			_bar(p1,p2,0.025 if j!=1 else 0.045,hue,1.77)
+			if k%8 == 0:
+				_box(p1,Vector3.ONE*0.10,PALE,2.48,axes)
+		var m := t*(1.04-0.2*j)+j*2.09
+		var moon := axes*Vector3(cos(m),0,sin(m))*r
+		for k in 3:
+			_box(moon,Vector3(0.20,0.26,0.22),hue,1.96,axes*Basis(Vector3.BACK,PI*k/3.))
+	for j in range(-4,5):
+		var width := 0.84*sqrt(1.-j*j/21.)
+		for k in 3:
+			_box(A*j*0.092,Vector3(width,0.095,width*0.68),GOLD.lerp(PALE,(j+4)/8.),2.25,
+				Basis(A,t*0.34+k*PI/3.))
+	for j in 10:
+		var radial := Vector3.RIGHT.rotated(Vector3.BACK,TAU*j/10+t*0.41)
+		_bar(radial*0.51,radial*(0.68+0.085*sin(3*t+j)),0.052,GOLD,2.39)
+	_painting.visible_instance_count = _painted
+	_painting = null
+
+
 func _class_clock(cam: Camera3D, dt: float) -> Vector3:
 	var player := Vector3.INF
 	var hub: Variant = get_parent()
@@ -587,6 +713,8 @@ func _process(dt: float) -> void:
 	for i in _rings.size():
 		_rings[i].rotation = Vector3(i*0.82, _time*(0.25+i*0.18), 0.5*sin(_time+i))
 	_deliver(cam)
+	if _story_stage >= 3:
+		_orbit(cam)
 	var player := _class_clock(cam,dt)
 	for i in _people.size():
 		var row: Array = _people[i]
@@ -616,11 +744,18 @@ func _process(dt: float) -> void:
 				p+=A*absf(footstep)*0.032
 		var d := cam.global_position.distance_squared_to(p+A)
 		person.visible=d>1.85 and d<1250
-		book.visible=person.visible
+		var watching := _sky_club.has(i)
+		if watching:
+			person.visible = person.visible and (_story_stage >= 3 or p == STARGAZER)
+			_sky_club[i][0].visible = person.visible
+		book.visible=person.visible and not watching
 		if not person.visible:
 			continue
 		person.set_instance_shader_parameter(&"step_phase",footstep)
 		person.position=p
+		if watching:
+			_observe(i,person,yaw)
+			continue
 		if i >= _desk_start:
 			yaw = _gesture(row, i, yaw, player)
 		person.rotation=Vector3(0.032*sin(beat),yaw+0.052*cos(beat),0.027*sin(beat*2.0))

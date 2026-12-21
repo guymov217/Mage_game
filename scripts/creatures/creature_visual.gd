@@ -549,7 +549,17 @@ func animate(a, dt: float) -> void:
 			rot.z = 0.065*sin(t*1.4)
 		"devouring_cloud":
 			rot.z = sin(t*1.4)*0.1
-			stretch *= (0.88 if mem.get("hungry",false) else 1.0+float(mem.get("charges",0))*0.07)
+			if mem.has("storm"):
+				stretch *= float(mem.storm_scale)
+				if age < mem.recover_until:
+					var recovery := 1.0 - (float(mem.recover_until) - age) / float(mem.phase_s)
+					stretch *= 1.0 - 0.65 * sin(PI * recovery)
+				if age < mem.frozen_until:
+					frozen = 1.0
+				if mem.storm_move == "downdraft":
+					stretch.y *= 1.0 + 0.15 * wind
+			else:
+				stretch *= (0.88 if mem.get("hungry",false) else 1.0+float(mem.get("charges",0))*0.07)
 	# A brain's drawn deformation (SmallABrain.shape: a hop's squash keys, a bank's roll, a coil): memory.shape_k on top.
 	var sk: Dictionary = mem.get("shape_k", {})
 	if not sk.is_empty():
@@ -655,6 +665,8 @@ func animate(a, dt: float) -> void:
 				elif id=="charm":
 					axis.z = 0.19*sin(5*t)
 			"mirror_shard":
+				if age < float(mem.get("facet_frost_until", -1.0)):
+					frozen = 1.0
 				offset = p*(0.055*sin(t*4+phase)+0.25*wind-0.11*fire)
 				axis.y = sin(t*2+phase)*0.3
 			"root_lurker":
@@ -758,6 +770,15 @@ func animate(a, dt: float) -> void:
 				elif id == "trunk" and mem.get("phase_move","") == "thorn_volley":
 					axis.x = -0.04 * wind # rig.anticipation.thorn_volley
 			"devouring_cloud":
+				if mem.has("storm"):
+					var slate := Color("58627a" if mem.stage == 0 else "3e4656").srgb_to_linear()
+					if id == "thunderheads":
+						node.set_instance_shader_parameter("potion", Vector4(slate.r, slate.g, slate.b, 0.94))
+					elif id == "vortex" and mem.hungry:
+						var glow := Color("c8e0f0").srgb_to_linear()
+						node.set_instance_shader_parameter("potion", Vector4(glow.r,glow.g,glow.b,1.0))
+					else:
+						node.set_instance_shader_parameter("potion",Vector4.ZERO)
 				if id=="vortex":
 					axis.z = -t*1.5
 					if mem.get("hungry",false):

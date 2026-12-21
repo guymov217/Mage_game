@@ -31,7 +31,7 @@ echo    O R D A N   /   Academy and multiplayer
 echo.
 echo    A    Academy - title, wizard maker and library
 echo    I    Academy - F4 journal, F5 story, Shift+F5 greenhouse, I wand
-echo         F3 trials, F6 garden visitors, F7 master trials
+echo         F3 trials, F6 garden visitors, F7 master trials, F8 observatory
 echo    W    Weekend cup or 90-second rehearsal on this LAN
 echo    L    First lesson
 echo    Y    Spell lab - change target and compare combinations

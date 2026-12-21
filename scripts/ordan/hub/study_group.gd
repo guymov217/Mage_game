@@ -26,7 +26,9 @@ var welcome := ""
 func setup(i: int) -> void:
 	station = i
 	subject = SUBJECTS.find(Life.school_at(i))
-	if Course.bookmark(1)==Course.ROOMS.size()-Course.BREAK:
+	if Course.bookmark(2)==Course.pages(2):
+		welcome = Loc.t("The storm left a new star over the court!")
+	elif Course.bookmark(1)==Course.pages(1):
 		welcome = Loc.t("We planted your seed. Look at the butterflies!")
 	elif Course.bookmark(0)==Course.BREAK:
 		welcome = Loc.t("The ink runs all the way to the greenhouse.")
@@ -132,8 +134,8 @@ func _draw() -> void:
 		button(4,Rect2(546,650,344,56),'F3    '+Loc.t("Start trial"))
 		button(5,Rect2(902,650,310,56),'R    '+Loc.t("Try again"))
 	if step!=Step.DRAW:
-		var next := Course.bookmark(0)==Course.BREAK and Course.bookmark(1)<Course.ROOMS.size()-Course.BREAK
-		button(6,Rect2(568,733,351,41),'F5    '+Loc.t("The dry canal" if next else "The missing page"))
+		var titles := ["The missing page","The dry canal","The observatory"]
+		button(6,Rect2(568,733,351,41),'F5    '+Loc.t(titles[Course.resume_chapter()]))
 	var footer := 'Esc    '+Loc.t("Back")
 	draw_rect(Rect2(19,733,244,41),INK)
 	line(footer,Vector2(32,760),216,20,DIM,true)

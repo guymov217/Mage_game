@@ -786,7 +786,7 @@ func open_class(station := -1) -> void:
 	if _busy or state != "hub" or overlay != null or ui.paused or ui.book != null or not (scene is AcademyHub):
 		return
 	var hub := scene as AcademyHub
-	if station < -1 or station >= hub.study_spots.size() or hub.queued != "":
+	if station < -2 or station >= hub.study_spots.size() or hub.queued != "":
 		return
 	input.release_controls()
 	ui.show_card("","")
@@ -795,7 +795,10 @@ func open_class(station := -1) -> void:
 	_card_forced = false
 	# Keep the hub alive while the pupils talk and demonstrate. HubInput
 	# consumes all events and holds the avatar still for this overlay.
-	if station == -1:
+	if station == -2:
+		overlay = load("res://scripts/ordan/hub/sky_tutor.gd").new()
+		ui.add_child(overlay)
+	elif station == -1:
 		overlay = preload("res://scripts/ordan/hub/academy_journal.gd").new()
 		ui.add_child(overlay)
 	else:
@@ -839,5 +842,5 @@ func _leave_class(action: String, target: int) -> void:
 				ui.add_child(class_guide)
 			class_guide.call("follow",target)
 		"trial": enter_course(false,target)
-		"story", "garden", "visitors", "expert": enter_course(false,-1,action)
+		"story", "garden", "sky", "visitors", "expert": enter_course(false,-1,action)
 		"journal": open_class()

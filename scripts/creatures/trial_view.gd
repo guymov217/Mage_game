@@ -166,10 +166,16 @@ static func controls(plan: Dictionary, swapped: bool, charge_mode: bool, charged
 	var hand := Loc.t("right") if swapped else Loc.t("left")
 	if ward:
 		return Loc.t("Lower your Ward to cast.")
+	if charged and plan.get("beam",false):
+		return Loc.t("Aim at the lens and hold the %s mouse button.") % hand
 	if charged:
 		return Loc.t("Aim now. Click the %s mouse button to fire.") % hand
 	if plan.is_empty():
 		return ""
+	if plan.get("beam",false):
+		return Loc.t("Draw, flick up and left, hold for 0.5 s, then release.")
+	if plan.get("combo",false):
+		return Loc.t("Draw Fire. Pause until the ring fills. Keep holding and draw Water, flick up and left, then release.")
 	if plan.get("wall",false):
 		return Loc.t("Draw a square. Finish with a long horizontal line. Release, aim and click to place the Wall.")
 	if not plan.bolt:
@@ -202,10 +208,13 @@ func _choose_lesson() -> Dictionary:
 	return lesson(nearest.model_id, best <= Tuning.f("spell.radius_m.burst"), d.mixed, wet)
 
 
-func _trace(line: PackedVector2Array, tint: Color, bolt: bool) -> void:
+func _trace(line: PackedVector2Array, tint: Color, bolt: bool, second := false) -> void:
 	# The white nib draws in screen space. The gold tail is part of the
 	# same stroke, and appears only for a Bolt.
-	var phase := fposmod(_beat, 2.2)
+	var phase := fposmod(_beat, 2.4)
+	var chain: bool = _lesson.get("combo",false)
+	if chain:
+		phase = fposmod(_beat,4.2)-(1.9 if second else 0.0)
 	var end := int(clampf(phase / 1.4, 0.0, 1.0) * (line.size() - 1))
 	_ui.draw_polyline(line, Color(tint, 0.38), 3.0, true)
 	if end > 0:
@@ -223,7 +232,18 @@ func _trace(line: PackedVector2Array, tint: Color, bolt: bool) -> void:
 		if phase > 1.4:
 			nib = line[-1].lerp(tip, minf(1.0, (phase - 1.4) / 0.16))
 			_ui.draw_line(line[-1], nib, GOLD, 3.0, true)
+	if phase<0.0:
+		return
+	if chain and not second and phase>1.4:
+		_hold_ring(nib,(phase-1.4)/0.5)
+	if _lesson.get("beam",false) and phase>1.55:
+		_hold_ring(nib,(phase-1.55)/0.5)
 	_ui.draw_circle(nib, 4.0, WHITE)
+
+
+func _hold_ring(pos: Vector2, fraction: float) -> void:
+	_ui.draw_arc(pos,10.0,0,TAU,24,Color(WHITE,0.27),2.5,true)
+	_ui.draw_arc(pos,10.0,-PI/2,-PI/2+TAU*clampf(fraction,0,1),24,MINT if fraction>=1.0 else GOLD,2.5,true)
 
 
 func _icon(school: String, origin: Vector2) -> void:
@@ -242,16 +262,26 @@ func _icon(school: String, origin: Vector2) -> void:
 		_school_colors[school] = Wizard.school_color(school).lightened(0.27)
 	var line: PackedVector2Array = _glyphs[school]
 	_ui.draw_set_transform(origin)
-	var active: bool = _lesson.get("school","") == school
+	var chain: bool = _lesson.get("combo",false)
+	var second := chain and school=="water"
+	var active: bool = _lesson.get("school","") == school or second
 	if active:
-		_trace(line, _school_colors[school], _lesson.bolt)
+		_trace(line, _school_colors[school], second or _lesson.get("beam",false) or (_lesson.bolt and not chain), second)
 	else:
 		_ui.draw_polyline(line, _school_colors[school], 3.0, true)
 	_ui.draw_circle(line[0], 3.5, GOLD)
 	_ui.draw_set_transform(Vector2.ZERO)
 	var name_text := word(school.capitalize())
 	if active:
-		name_text += " · " + (Loc.t("Wall") if _lesson.get("wall",false) else (Loc.t("Bolt") if _lesson.bolt else Loc.t("Burst")))
+		if chain:
+			name_text = ("2   " if second else "1   ")+name_text
+		if second or not chain:
+			var form := Loc.t("Bolt") if _lesson.bolt else Loc.t("Burst")
+			if _lesson.get("wall",false):
+				form = Loc.t("Wall")
+			if _lesson.get("beam",false):
+				form = Loc.t("Beam")
+			name_text += " · " + form
 	_label(name_text,origin + Vector2(-55,49),17,GOLD if active else WHITE,110)
 
 
@@ -279,7 +309,11 @@ func _paint() -> void:
 	_label("%s   /   %02d     ·     %02d / %02d" % [Loc.t("Master trials") if d.challenge else word("Academy trials"),int(row.stats.chapter.value),step,total],top+Vector2(12,29),19,GOLD,306)
 	var title := word(d.label_for(row.id))
 	if d.mystery:
-		title = Loc.t("The missing page" if d.mystery.library else "The dry canal")
+		match d.activity:
+			"frost": title = Loc.t("The frozen dial")
+			"prism": title = Loc.t("The weather jar")
+			"scribe": title = Loc.t("The missing page")
+			"canal": title = Loc.t("The dry canal")
 	elif d.visitors:
 		title = Loc.t("Garden visitors")
 	elif d.mixed:
@@ -323,7 +357,11 @@ func _paint() -> void:
 		var note: String = d.status if d.status_until > d.clock else word(row.lesson)
 		if course and not is_instance_valid(d.held) and not d.has_effect("silence"):
 			var ci: CasterInput = d.yard.caster
+			if _lesson.get("combo",false) or _lesson.get("beam",false):
+				_live_pause(ci)
 			var how := controls(_lesson, ci.swap_buttons, d.caster.draw_then_aim, ci.charged(), d.warded())
+			if d.mystery and d.mystery.completed>=0.0:
+				how = ""
 			if not how.is_empty():
 				_label(how,Vector2(28,size.y-58),19,MINT,size.x-56)
 			if d.mystery and d.mystery.completed >= 0:
@@ -336,7 +374,15 @@ func _paint() -> void:
 		var right := size.x - 28
 		var hints: Array = ["fire", "earth", "air", "water"] if d.mixed else row.hints
 		if d.mystery:
-			hints = ["fire","earth"] if d.mystery.library else ["water","air","earth"]
+			match d.activity:
+				"frost": hints = ["ice","lightning"]
+				"prism": hints = ["lightning","fire","water"]
+				"scribe": hints = ["fire","earth"]
+				"canal": hints = ["water","air","earth"]
+		elif _storm():
+			hints = ["ice","fire","water"]
+		elif _mirror():
+			hints = ["ice","earth"]
 		elif d.visitors:
 			hints = ["water","air"]
 		elif _boss():
@@ -350,7 +396,7 @@ func _paint() -> void:
 		for i in n:
 			var center := Vector2(right-116*n+116*i+58,68)
 			var examination: bool = d.challenge != null and row.id=="forgotten_lecturer" and d.active.size()>0
-			if _lesson.get("school","") == hints[i] or (examination and d.active[0].memory.get("lesson","")==hints[i]):
+			if _lesson.get("school","") == hints[i] or (_lesson.get("combo",false) and hints[i]=="water") or (examination and d.active[0].memory.get("lesson","")==hints[i]):
 				_ui.draw_rect(Rect2(center-Vector2(56,40),Vector2(112,103)), Color(GOLD,0.12))
 				_ui.draw_rect(Rect2(center+Vector2(-56,61),Vector2(112,2)), GOLD)
 			_icon(hints[i], center)
@@ -540,7 +586,11 @@ const STORY := [
 	"Follow the ink before the flock carries it away.",
 	"Liri found ink in the water. Save her last seedling.",
 	"A hungry root follows the water upstream.",
-	"A century of growth potions. Now the old tree has tasted ink."
+	"A century of growth potions. Now the old tree has tasted ink.",
+	"The seed casts a shadow toward the observatory.",
+	"A mirror shard is guarding the last lens.",
+	"The weather jar cracked. Its keeper is missing.",
+	"Listen. The storm is repeating our spells."
 ]
 
 
@@ -555,6 +605,16 @@ func _guide() -> Dictionary:
 		return d.mystery.lesson()
 	if d.visitors:
 		return {"goal":Loc.t(d.visitors.hud_hint()), "school":"water" if d.visitors.actors[0].hp > 0 else "air","bolt":true}
+	if _storm():
+		var m := _storm().memory
+		if m.hungry and _storm().age>=m.recover_until:
+			return {"goal":Loc.t("Aim a Fire and Water Bolt at the open eye."),"school":"fire","payload":"water","combo":true,"bolt":true}
+		return {"goal":Loc.t("Hold fire. Ice drains a charge."),"school":"ice","bolt":true}
+	if _mirror():
+		var a := _mirror()
+		if a.age<float(a.memory.get("facet_frost_until",-1.0)) or a.memory.get("cracked",false):
+			return {"goal":Loc.t("Break the mirror with an Earth Bolt."),"school":"earth","bolt":true}
+		return {"goal":Loc.t("Frost a mirror with Ice to stop reflections."),"school":"ice","bolt":true}
 	if _boss():
 		match _boss().memory.stage:
 			0: return {"goal":Loc.t("Step close. Use Air Burst on a glowing root."),"school":"air","bolt":false}
@@ -577,12 +637,33 @@ func _chapter_ui(size: Vector2) -> void:
 				line = Loc.t("The trail runs under the library, straight to the greenhouse.")
 			elif beat==6:
 				line = Loc.t("The ink clears. A single seed falls into your hand.")
+			elif beat==7:
+				line = Loc.t("The dial points to a pair of moving mirrors.")
+			elif beat==9:
+				line = Loc.t("A note from the keeper. Let the storm go hungry.")
+			elif beat==10:
+				line = Loc.t("The storm clears. A rune glows inside the empty jar.")
 		elif not d.finished and d.clock < 8.0:
 			line = Loc.t(STORY[beat])
 	var danger := false
 	if d.challenge and not d.finished and d.challenge.warning() != "":
 		line = Loc.t(d.challenge.warning())
 		danger = true
+	if _storm() and not d.finished:
+		for a: Creature in d.active:
+			var move: String = a.memory.get("storm_move","")
+			if float(a.memory.get("inhale_until",-1.0))>a.age:
+				line = Loc.t("The storm pulls you in! Move back.")
+				danger = true
+				break
+			if move!="" and a.telegraph>0.0:
+				danger = true
+				match move:
+					"storm_bolt": line = Loc.t("Dodge the lightning!")
+					"hail_return": line = Loc.t("Hail! Ward or sidestep.")
+					"downdraft": line = Loc.t("Get clear of the downdraft!")
+					"inhale": line = Loc.t("The storm pulls you in! Move back.")
+				break
 	if _boss() and not d.finished:
 		var move: String = _boss().memory.get("phase_move","")
 		if move in ["thorn_volley","root_heave"]:
@@ -603,6 +684,22 @@ func _chapter_ui(size: Vector2) -> void:
 	var point := Vector3.INF
 	if d.mystery and d.mystery.completed < 0:
 		point = d.mystery.focus()
+		if d.activity=="prism":
+			for lane in 2:
+				var progress: int = d.mystery.progress[lane]
+				var p := Vector2(28+lane*167,117)
+				_ui.draw_rect(Rect2(p,Vector2(163,36)),INK)
+				for j in 3:
+					_ui.draw_rect(Rect2(p+Vector2(10+j*49,14),Vector2(44,8)),MINT if j<progress else Color("465575"))
+	elif _storm():
+		_sky_meter(_storm())
+		if _storm().memory.hungry:
+			point = _storm().pos()
+	elif _mirror():
+		var mirror := _mirror()
+		if mirror.age < float(mirror.memory.get("facet_frost_until",-1.0)):
+			_sky_meter(mirror)
+		point = mirror.pos()
 	elif d.visitors:
 		var i := 0
 		for a in d.visitors.actors:
@@ -653,3 +750,66 @@ func _pointer(point: Vector3, size: Vector2) -> void:
 	var side := direction.orthogonal()*10
 	for width in [7,3]:
 		_ui.draw_polyline([base-side,tip,base+side],INK if width==7 else GOLD,width,true)
+
+
+func _storm() -> Creature:
+	if d.active.is_empty() or not d.active[0].memory.get("storm",false):
+		return null
+	# During a split, point at a live eye rather than an already cleared twin.
+	for cell: Creature in d.active:
+		if cell.memory.hungry and cell.age >= cell.memory.recover_until:
+			return cell
+	return d.active[0]
+
+
+func _mirror() -> Creature:
+	if d.yard.name!="Observatory":
+		return null
+	var best: Creature
+	var priority := -INF
+	for a: Creature in d.active:
+		if a.cid!="mirror_shard":
+			continue
+		var aim: float = d.aim().dot(d.hand().direction_to(a.pos()))
+		if a.age<float(a.memory.get("facet_frost_until",-1.0)) or a.memory.get("cracked",false):
+			aim += 0.7
+		if aim>priority:
+			priority = aim
+			best = a
+	return best
+
+
+func _sky_meter(a: Creature) -> void:
+	var m := a.memory
+	var p := Vector2(28,117)
+	_ui.draw_rect(Rect2(p,Vector2(330,55)),INK)
+	if m.get("storm",false):
+		var charges := int(m.charges)
+		var progress := clampf((a.age-float(m.fed))/maxf(0.1,float(m.fast_s)),0,1)
+		var tint := MINT if m.hungry else Color("bbcaff")
+		if m.hungry:
+			progress = clampf((float(m.cool_until)-a.age)/(float(a.cfg.interval)*(1.0 if m.hard else 2.0)),0,1)
+			_label("%.1f s" % maxf(0.0,float(m.cool_until)-a.age),p+Vector2(181,28),18,MINT,64)
+		_label("%d  /  %d" % [m.breaks,m.break_goal],p+Vector2(6,28),22,WHITE,78)
+		for i in m.break_goal:
+			var x: float = 96.0+24*i
+			_ui.draw_colored_polygon([p+Vector2(x,8),p+Vector2(x+7,18),p+Vector2(x,28),p+Vector2(x-7,18)],MINT if i<m.breaks else Color("465575"))
+		_ui.draw_colored_polygon([p+Vector2(255,8),p+Vector2(246,22),p+Vector2(254,22),p+Vector2(250,32),p+Vector2(267,16),p+Vector2(258,16),p+Vector2(264,8)], GOLD)
+		_label(str(charges),p+Vector2(263,28),21,GOLD,48)
+		_ui.draw_rect(Rect2(p+Vector2(12,40),Vector2(306,5)),Color("39435f"))
+		if a.age>=m.recover_until:
+			_ui.draw_rect(Rect2(p+Vector2(12,40),Vector2(306*progress,5)),tint)
+	else:
+		var cold := maxf(0.0,float(m.get("facet_frost_until",-1.0))-a.age)
+		_label(Loc.t("Ice")+"   %.1f s" % cold,p+Vector2(2,29),20,MINT,326)
+		_ui.draw_rect(Rect2(p+Vector2(12,40),Vector2(306*cold/4.0,5)),MINT)
+
+
+func _live_pause(ci: CasterInput) -> void:
+	if not ci.drawing or ci.stroke==null or ci.stroke.size()<2:
+		return
+	var second: bool = d.caster.part>0
+	var wait := ci.stroke_time()-ci.stroke.times[-1]
+	var beam: bool = _lesson.get("beam",false)
+	var progress := wait/Tuning.f("casting.beam_hold_s" if beam else "casting.comma_pause_s")
+	_hold_ring(ci.pen+Vector2(20,-20),1.0 if second else progress)

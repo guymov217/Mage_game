@@ -156,6 +156,8 @@ func _execute(ev: CastEvent, source: Creature = null, target := Vector3.ZERO, or
 	var generation := _epoch
 	var focus := target if enemy else ev.lock_point
 	var axis := tip.direction_to(target) if enemy else ev.aim_dir
+	if not enemy and spec.form=="bolt" and director.yard.name=="Observatory":
+		axis = preload("res://scripts/creatures/storm_boss.gd").bend(director.active,tip,axis)
 	var shooter: Fighter = source if enemy else director.wizard.f
 	for i in spec.copies:
 		var offset := spec.spread_deg * (float(i) - (spec.copies - 1) * 0.5)
@@ -512,7 +514,7 @@ func _contact(a: Creature, spec: SpellSpec, power: float, p: Vector3, direction:
 	var rebound := chunk and a.alive and a.model_id == "foldling_box"
 	var ink := spec.subject == "earth" and a.cid == "ink_drops"
 	a.memory.chunk_hit = chunk
-	if spec.subject in SOLID and spec.form in ["bolt", "burst", "beam"] and not ink:
+	if spec.subject in SOLID and spec.form in ["bolt", "burst", "beam"] and not ink and not (a.alive and a.memory.get("storm",false)):
 		if chunk and not rebound:
 			_scatter(spec.subject, p, -direction)
 		elif not rebound:
