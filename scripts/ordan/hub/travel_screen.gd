@@ -28,12 +28,17 @@ const PAGES := {
 	"chimes": ["The missing hour", "Rewind the pendulum with a Time Bolt."],
 	"toad": ["The Mirror Hall", "The toad swallowed the missing hour. Watch the jar."],
 	"double": ["The Mirror Hall", "The double will copy three spells. Break its rhythm."],
+	"pipes": ["The silent organ", "Wake the organ with a Sound Bolt."],
+	"bell": ["Living Bell", "Freeze the gold ball with an Ice Bolt."],
+	"quill": ["The enchanted quill", "Wake the quill with an Animation Bolt."],
+	"lecturer": ["The Forgotten Lecturer", "Copy the glyph and fire at the teacher before time runs out."],
 	"jar": ["The observatory", "Keep a Lightning Beam on the left lens."],
 	"academy": ["The Academy", "Follow the gold star. Talk to the students with E."],
 	"library": ["The Library", "Dry nearby drops before they merge."],
 	"greenhouse": ["Greenhouse", "Thorns! Ward or sidestep."],
 	"observatory": ["The observatory", "Frost a mirror with Ice to stop reflections."],
 	"maker": ["The Robing Room", "Change your robe, your hat and your face. It costs nothing."],
+	"rector": ["Academy Rector", "Hold your Ward and draw the counter glyph before the Bolt hits."],
 	"duel": ["Duel", "Lower your Ward to cast."],
 	"practice": ["Free practice", "Cast two different glyphs to compare their order."],
 	"league": ["Duel hall", "In different groups? Play together in a private room."],
@@ -47,6 +52,7 @@ const ART := {"lamp":"library","seed":"greenhouse","dial":"observatory","jar":"o
 		"bones":"ink","leech":"ink","sluice":"ink","eater":"ink","whale":"ink",
 		"eyes":"moth","moth":"moth","loom":"moth","mother":"moth",
 		"pulse":"mirror","echo":"mirror","chimes":"mirror","toad":"mirror","double":"mirror",
+		"pipes":"lecture","bell":"lecture","quill":"lecture","lecturer":"lecture","rector":"lecture",
 		"trials":"duel","coop":"league","storm":"observatory","lesson":"practice"}
 var place := "academy"
 var page := Control.new()

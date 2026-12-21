@@ -14,6 +14,9 @@ const PAPER := Color("f0e2bf")
 const EXAMPLES := ["fire", "water", "earth", "air"]
 const STATE := {"seen": "Seen", "tried": "Tried", "known": "Discovered"}
 const PAGE := 5
+const Exam = preload("res://scripts/ordan/hub/exam_board.gd")
+const Course = preload("res://scripts/ordan/hub/academy_course.gd")
+var _show_seal := false
 
 var rows := []
 var active := 0
@@ -62,6 +65,7 @@ func _reload() -> void:
 
 
 func _select(index: int) -> void:
+	_show_seal = false
 	active = clampi(index, 0, rows.size() - 1)
 	for child in sheet.get_children():
 		child.hide()
@@ -71,7 +75,10 @@ func _select(index: int) -> void:
 	var row: Dictionary = rows[active]
 	var first := floori(float(active) / PAGE) * PAGE
 	_label(Loc.t("The Spellbook"), 74, 42, 574, 68, 46, INK, true)
-	_label(Loc.t("First lesson") if primer else Loc.t("Field notes"), 74, 113, 574, 38, 26, RUST)
+	var signed := Exam.graduated()
+	_label(Loc.t("First lesson") if primer else Loc.t("Field notes"), 74, 113, 306 if signed else 574, 38, 26, RUST)
+	if signed:
+		_button(Loc.t("Academy seal"),389,111,246,39,_seal_page,true)
 	if not primer:
 		_button(Loc.t("All schools") if school != "" else Loc.t("Filter by school"), 72, 157, 211, 42, _filter)
 		_label("%s   ·   %s   %d" % [Loc.t(String(row.subject).capitalize()), Loc.t("Pairings tried"),
@@ -101,13 +108,69 @@ func _select(index: int) -> void:
 	_label(Loc.t("Start at the red dot") if primer else _formula(row), 793, 111, 574, 42, 26, RUST)
 	_ink(row, Vector2(1080, 322), 175)
 	if primer:
-		_label(Loc.t("Trace and release for a Burst. For a Bolt, flick diagonally, release, aim and click."), 804, 475, 552, 117, 23, INK, false, true, true)
+		_label(_primer_cue(row), 804, 475, 552, 117, 23, INK, false, true, true)
 		_label(Loc.t("Every spell can be cast before it appears here."), 795, 601, 570, 62, 22, TEAL, false, true, true)
 	else:
 		_details(row)
 	_button(Loc.t("Close the book") + "   [B]", 790, 693, 260, 50, closed.emit)
 	_button(Loc.t("First lesson") if primer else Loc.t("Enter the lab"), 1071, 693, 295, 50, practice.emit.bind(primer), true)
 	sheet.queue_redraw()
+
+
+
+func _primer_cue(row: Dictionary) -> String:
+	var settings: Variant = Save.get_value("settings",{})
+	var hand := Loc.t("right") if settings is Dictionary and settings.get("swap_buttons")==true else Loc.t("left")
+	match row.subject:
+		"air": return Loc.t("Trace a spiral. Release at the end for an Air Burst.")
+		"earth": return Loc.t("Draw a square. Finish with a long horizontal line. Release, aim and click to place the Wall.")
+		"fire": return Loc.t("Hold the %s mouse button. Draw an M from the lower left and release for a close Burst.") % hand
+	return Loc.t("Hold the %s mouse button. Draw, flick up and left, then release. Aim and click.") % hand
+
+
+func _seal_page() -> void:
+	if not Exam.graduated():
+		return
+	_show_seal = true
+	for child in sheet.get_children():
+		child.hide()
+		child.queue_free()
+	edit = null
+	glyphs.clear()
+	_label(Loc.t("Academy seal"),74,55,574,80,45,INK,true)
+	_label(Loc.t("Academy trials")+"    ·    8 / 8",74,135,574,46,25,TEAL)
+	for i in Course.TITLES.size():
+		var y := 193 + i*56
+		_label("%02d" % (i+1),86,y,50,42,21,RUST,true)
+		_label(Loc.t(Course.TITLES[i]),150,y,399,42,24,INK,false,false)
+		_label("%d / %d" % [Course.bookmark(i),Course.pages(i)],550,y,85,42,21,TEAL)
+	_label(Loc.t("Completed"),83,667,555,48,24,RUST,true)
+	_label(Loc.t("The Great Hall"),788,65,584,68,39,INK,true)
+	_label(Loc.t("The last page is yours. The Rector awaits your next challenge."),805,513,550,90,23,TEAL,false,true,true)
+	_label("F4    ·    R       "+Loc.t("Academy Rector"),792,611,576,46,25,RUST)
+	_button(Loc.t("Close the book")+"   [B]",790,693,260,50,closed.emit)
+	_button(Loc.t("The Spellbook"),1071,693,295,50,_select.bind(active),true)
+	sheet.queue_redraw()
+
+
+func _seal_ink(centre: Vector2) -> void:
+	var marks := GlyphShapes.all_symbols().duplicate()
+	marks.erase("infinity")
+	for j in marks.size()+1:
+		var middle := j==marks.size()
+		var symbol: String = "infinity" if middle else marks[j]
+		var point := centre if middle else centre+Vector2.from_angle(j*TAU/marks.size()-PI*0.5)*107.0
+		var path := GlyphShapes.build(symbol)
+		var bounds := Rect2(path[0],Vector2.ZERO)
+		for p in path:
+			bounds=bounds.expand(p)
+		var trace := PackedVector2Array()
+		var k := (112.0 if middle else 15.0)/maxf(0.01,maxf(bounds.size.x,bounds.size.y))
+		for p in path:
+			trace.append(point+(p-bounds.get_center())*k)
+		sheet.draw_polyline(trace,RUST if middle else GlyphBank.color_of(symbol).lerp(INK,0.53),5.0 if middle else 2.0,true)
+	for r in [76,81,126]:
+		sheet.draw_arc(centre,r,0,TAU,144,RULE,1.6,true)
 
 
 func _filter() -> void:
@@ -269,6 +332,8 @@ func _paint() -> void:
 		sheet.draw_line(centre + v * 132, centre + v * (145 if i % 5 == 0 else 137), RULE, 1.6, true)
 		if i % 15 == 0:
 			_star(centre + v * 144, 12)
+	if _show_seal:
+		_seal_ink(centre)
 	for g: Array in glyphs:
 		var pts: PackedVector2Array = g[0]
 		var width := 7.0 if g[2] else 3.7

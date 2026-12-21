@@ -846,6 +846,24 @@ func _final_part(f: StrokeFeatures, k0: int, k1: int, stroke: Stroke, syms: Arra
 	return _finish_final(best, f, k0, k1, inner_stops, syms, opts, strict)
 
 
+## A square started partway down one side ends with a short dip to the
+## starting dot. Cropping that side at the last corner can match a template
+## better than the whole square. Keep a real flick at the join only when the
+## missing stretch runs straight into the opening stroke on that same side.
+func _square_joins_flick(hyps: Array, pts: PackedVector2Array, cum: PackedFloat32Array, cut: int, apex: int, diag: float) -> bool:
+	var join := 0.5 * CLOSED_END_FRAC * diag
+	if pts[apex].distance_to(pts[0]) > join:
+		return false
+	var opening := pts[_index_at(cum, _mark_pre_dir * diag)] - pts[0]
+	var closing := pts[0] - pts[cut]
+	if opening.normalized().dot(closing.normalized()) < CLOSING_STRAIGHT:
+		return false
+	for flick: Dictionary in hyps:
+		if flick["ending"] == "bolt" and float(flick["cue"]) >= _lead_cue and absf(cum[int(flick["cut"])] - cum[apex]) <= join:
+			return true
+	return false
+
+
 ## The ticks among the hypotheses (docs/DESIGN.md "סמלי הסיום: סימן"):
 ## - the guard ("השמירה"): a dip the symbol reads better WITH, by ending.mark_own_leg_margin, up to the tick's corner
 ##   (its own last stroke: a question mark's stem, an M's last leg) is the symbol's, not a tick's, unless a stop or a
@@ -872,6 +890,9 @@ func _tick_pass(hyps: Array, pts: PackedVector2Array, cum: PackedFloat32Array, t
 				# At a return to the start, also score closed glyphs allowed by this
 				# caster. A deliberate tick after a pause or loop keeps its own cue.
 				if hy["closes"] and int(lp["loops"]) == 0 and pts[apex].distance_to(pts[0]) <= CLOSED_END_FRAC * _bbox(gp).size.length():
+					if sr["label"] == "square" and _square_joins_flick(hyps, pts, cum, int(hy["cut"]), apex, _bbox(gp).size.length()):
+						dead[hi] = true
+						continue
 					for label: String in Tuning.arr("structure.closed"):
 						if label in syms and label not in labels:
 							labels.append(label)

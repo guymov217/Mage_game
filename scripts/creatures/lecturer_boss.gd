@@ -1,0 +1,561 @@
+extends RefCounted
+## Chapter 8. Only a released spell can be marked. The next step is
+## independent of the school order in any free-play trial or head duel.
+const Art := preload("res://scripts/creatures/lecturer_boss_art.gd")
+const Kit := preload("res://scripts/creatures/bestiary/beast_kit_b.gd")
+const DATA := "res://data/creatures/bestiary/forgotten_lecturer.json"
+const U := Vector3.UP
+const CHALK := Color("f4d6d0")
+const RED := Color("ff5d58")
+const WET := Color("8ad4e7")
+const FIRST := ["fire","earth","ice","water","air","lightning","telekinesis","levitation"]
+const PAIRS := [["water","earth"],["fire","air"],["lightning","ice"],["telekinesis","water"],
+	["fire","shadow"],["air","life"],["earth","necromancy"],["water","psychic"]]
+const FINALS := [["ice","lightning"],["water","earth"],["fire","air"],["shadow","psychic"],
+	["arcane","levitation"],["lightning","telekinesis"],["fire","life"],["time","earth"]]
+const PHASE := ["lecture","seminar","examination"]
+static var _cfg := {}
+
+
+static func _values(raw: Dictionary) -> Dictionary:
+	var result := {}
+	for k in raw:
+		var row: Variant = raw[k]
+		if row is Dictionary:
+			result[k] = row.value if row.has("value") else _values(row)
+	return result
+
+
+static func enter(a: Creature) -> void:
+	if _cfg.is_empty():
+		_cfg = _values(JSON.parse_string(FileAccess.get_file_as_string(DATA)))
+	var d = a.director
+	var session: Node = d.yard.get_parent()
+	var hard: bool = d.activity=="expert"
+	var tier := "hard" if hard else "trials"
+	var seed_n := int(session.get_meta(&"slate_attempt",0))
+	session.set_meta(&"slate_attempt",seed_n+1)
+	var m := a.memory
+	m.merge({"lecture":true,"hard":hard,"tier":tier,"stage":0,"goal":int(_cfg.ai.difficulty[tier].lessons),
+		"sheet":seed_n+(1 if hard else 0),"last":[],"claimed":[],"lesson":"","subject":"",
+		"payload":"","alternate":"","phase":"lecture","start":0.0,"move":"","wind":0.0,
+		"mistake":null,"marked":[],"correct":0,"refund":0.0,"flourish":-5.0,"bad_at":-5.0,
+		"memory_mode":false,"slate_hits":0,"board_wet":0.0,"slippery":0.0,"veil":0.0,
+		"break_at":-5.0,"wet_until":0.0,"plaster_until":0.0,"frozen_until":0.0,"wear":0.0,
+		"next_draw":0.0,"pause_until":0.0,"bare_until":0.0,"extra":false,"ready":{},
+		"late_at":INF,"pop":false,"shots":[],"lesson_end":-5.0,
+		"dust":Vector3.ZERO,"dust_until":0.0,"ram_from":Vector3.ZERO,
+		"ram_dir":Vector3.ZERO,"ram_at":-10.0,"ram_hit":false,"ram_stop":5.0,"closing":INF,
+		"home":a.home,"body_losses":0.0,"last_chip":-5.0,"copy_ids":[]},true)
+	a.next_attack = a.age+1.1
+	Art.enter(a)
+
+
+static func cleanup(a: Creature) -> void:
+	var m := a.memory
+	m.shots.clear()
+	m.marked.clear()
+	m.mistake = null
+	if is_instance_valid(m.get("writing")):
+		m.writing.queue_free()
+
+
+static func aim(a: Creature) -> Vector3:
+	return a.torso.to_global(Vector3(-0.55,0.06,0.48))
+
+
+static func board(a: Creature) -> Vector3:
+	return Art.board_basis(a).origin
+
+
+static func _phase(a: Creature) -> String:
+	return PHASE[mini(2,a.memory.stage)]
+
+
+static func _tell(a: Creature, id: String) -> float:
+	var m := a.memory
+	return float(_cfg.ai.matrix[m.tier][_phase(a)][id])
+
+
+static func _seconds(a: Creature) -> float:
+	var m := a.memory
+	var id := "examination" if _phase(a)=="examination" else "chalk_lesson"
+	var seconds := _tell(a,"lesson_from_memory" if m.memory_mode else id)
+	if not m.memory_mode:
+		if a.age<m.board_wet:
+			seconds += 1.5
+		if a.age<m.slippery:
+			seconds *= 1.30
+	if a.age>=m.late_at:
+		m.pop = true
+		seconds *= float(_cfg.boss.enrage.pop_quiz_k)
+	return maxf(float(_cfg.boss.enrage.chalk_floor_s),seconds)
+
+
+static func _school_pair(a: Creature, pool: Array) -> Array:
+	var m := a.memory
+	for step in pool.size():
+		var pair: Array = pool[(int(m.sheet)+step)%pool.size()]
+		if not m.last.has(pair[0]) and not m.last.has(pair[1]):
+			return pair
+	return pool[0]
+
+
+static func _lesson(a: Creature) -> void:
+	var m := a.memory
+	m.phase = _phase(a)
+	m.claimed = []
+	m.mistake = null
+	m.payload = ""
+	m.alternate = ""
+	match m.phase:
+		"lecture":
+			m.subject = FIRST[int(m.sheet)%FIRST.size()]
+		"seminar":
+			var pair := _school_pair(a,PAIRS)
+			m.subject = pair[0]
+			m.payload = pair[1]
+		"examination":
+			var pair := _school_pair(a,FINALS)
+			m.subject = pair[0]
+			m.alternate = pair[1]
+	m.last = [m.subject,m.payload,m.alternate]
+	m.lesson = m.subject
+	m.start = a.age
+	m.wind = _seconds(a)
+	m.move = "lesson"
+	m.target = a.director.player()
+	# A glancing hit cannot discard an entire legible assignment.
+	# Specific counters alter the timer explicitly in hit().
+	m.no_interrupt = true
+	a.director.warn(a,m.wind)
+
+
+static func _allowed(a: Creature, ev: CastEvent) -> bool:
+	if ev.spec==null or ev.spec.form in ["wall","ward"] or ev.spec.backfire \
+			or ev.spec.quality==RecognitionResult.Quality.CRUMBLE:
+		return false
+	var axis := ev.aim_dir.normalized()
+	if axis.is_zero_approx():
+		return false
+	var gate := cos(deg_to_rad(float(_cfg.copy_rules.judge_cone_deg)))
+	var points := [aim(a),board(a)]
+	if a.memory.alternate!="":
+		points.append(Art.side_basis(a).origin)
+	for point: Vector3 in points:
+		if axis.dot(ev.tip.direction_to(point))>=gate and a.director.projectiles._ray(ev.tip,point).is_empty():
+			return true
+	return false
+
+
+static func _answer(a: Creature, ev: CastEvent) -> String:
+	var m := a.memory
+	var school := ev.spec.subject
+	if m.claimed.has(school):
+		return ""
+	if m.phase=="seminar":
+		# A low-confidence mixture can have a runner-up payload. It is
+		# not a two-glyph answer. A real chain has a comma and two glyphs.
+		if ev.result!=null and ev.result.glyphs.size()!=2:
+			return ""
+		return school if school==m.subject and ev.spec.payload==m.payload else ""
+	if ev.spec.payload!="" or (ev.result!=null and ev.result.glyphs.size()>1):
+		return ""
+	if school==m.subject or (m.phase=="examination" and school==m.alternate):
+		return school
+	return ""
+
+
+## Called by the director between committing a release and launching it.
+## Null means the board physically caught it. No cast is duplicated.
+static func judged(d: CreatureDirector, ev: CastEvent) -> CastEvent:
+	if ev==null or d.active.is_empty() or d.yard.name!="LectureHall":
+		return ev
+	var a: Creature = d.active[0]
+	if not is_instance_valid(a) or not a.alive or not a.memory.has("lecture"):
+		return ev
+	var m := a.memory
+	if m.marked.has(ev):
+		return null
+	if m.move!="lesson" or a.telegraph<=0.0 or a.age<m.pause_until or not _allowed(a,ev):
+		return ev
+	var answer := _answer(a,ev)
+	m.marked.append(ev)
+	if m.marked.size()>20:
+		m.marked.pop_front()
+	if answer=="":
+		if m.memory_mode:
+			return ev
+		m.move = "red_correction"
+		m.mistake = ev
+		m.target = d.player()
+		m.bad_at = a.age
+		m.wind = _tell(a,"red_correction")
+		d.warn(a,m.wind)
+		d.flash(board(a),RED,0.60)
+		return null
+	var power := float(_cfg.attacks.chalk_lesson.stolen_power_k)
+	var shot := Kit.copy_cast(ev,power)
+	shot.lock_point = aim(a)
+	shot.aim_dir = shot.tip.direction_to(shot.lock_point)
+	shot.aim_fn = ev.aim_fn
+	shot.held_fn = ev.held_fn
+	# Refund the mana actually taken. Blood and focus are separate.
+	var paid := maxf(0.0,ev.mana_before-ev.mana_after)
+	d.caster.pool.mana = minf(Tuning.f("mana.max"),d.caster.pool.mana+paid)
+	m.refund += paid
+	m.correct += 1
+	m.claimed.append(answer)
+	m.flourish = a.age
+	m.target = d.player()
+	m.wear = 0.0
+	m.stage += 1
+	m.copy_ids.append(shot)
+	d.flash(board(a),CHALK,0.71)
+	d.cue(a,"weakness")
+	if m.stage>=m.goal:
+		# Leave the live shot in flight so the finishing blow actually
+		# lands. A field, or the vestige of a moving target, may miss.
+		m.move = "stolen"
+		m.no_interrupt = true
+		m.closing = a.age+1.25
+		a.telegraph = 0.0
+		return shot
+	if m.stage==2:
+		m.late_at = a.age+float(_cfg.boss.enrage.pop_quiz_after_s)
+	if m.phase=="examination" and m.claimed.size()==1:
+		# Master: keep the other glyph live on the same clock. Its
+		# companion is already yours and can no longer fire at you.
+		m.lesson = m.alternate if answer==m.subject else m.subject
+	else:
+		_rest(a)
+	return shot
+
+
+static func _rest(a: Creature) -> void:
+	var m := a.memory
+	m.move = ""
+	m.lesson = ""
+	m.no_interrupt = false
+	m.mistake = null
+	m.extra = true
+	m.lesson_end = a.age
+	a.telegraph = 0.0
+	a.next_attack = a.age+float(_cfg.attacks.chalk_lesson.recover_s)
+
+
+static func _delay(a: Creature, seconds: float) -> void:
+	if a.memory.move=="lesson":
+		a.telegraph += seconds
+		a.memory.wind += seconds
+
+
+static func _start_over(a: Creature) -> void:
+	var m := a.memory
+	if m.move=="lesson":
+		m.wind = _seconds(a)
+		a.telegraph = m.wind
+		m.start = a.age
+		dust_off(a)
+
+
+static func dust_off(a: Creature) -> void:
+	a.memory.dust_until = 0.0
+	a.director.flash(board(a),CHALK,0.49)
+
+
+static func _break_board(a: Creature) -> void:
+	var m := a.memory
+	if m.memory_mode:
+		return
+	m.memory_mode = true
+	m.break_at = a.age
+	m.ram_at = -10.0
+	m.mistake = null
+	if m.move in ["red_correction","easel_ram"]:
+		_rest(a)
+	elif m.move=="lesson":
+		m.wind = _seconds(a)
+		a.telegraph = m.wind
+		m.start = a.age
+	# Retire the exact slate cells from the rig and the spell trace;
+	# breaking the board cannot take the teacher's body with it.
+	var stone := []
+	for key: Vector3i in a.visual.cells:
+		if a.visual.part_name_at(key) in ["slate","easel"]:
+			stone.append(key)
+	a.erase_cells(stone)
+	a.director.flash(board(a),CHALK,1.28)
+
+
+static func hit(a: Creature, school: String, at: Vector3, payload: String) -> void:
+	var m := a.memory
+	var original: CastEvent = a.director.projectiles.event_for(a.last_spell_id)
+	if original!=null and m.copy_ids.has(original):
+		# The stolen spell already scored. Its physical blow and chips
+		# still happened, but it cannot mark a second lesson.
+		if m.move=="stolen" and original==m.copy_ids.back():
+			a.director.defeat(a)
+		return
+	if m.move=="stolen":
+		return
+	var pair := [school,payload]
+	var slate: bool = not m.memory_mode and a.last_part in ["slate","desk","easel"]
+	if "water" in pair:
+		m.wet_until = a.age+float(_cfg.body.wear.wet_s)
+		m.dust_until = 0.0
+		if slate:
+			if m.board_wet<=a.age:
+				_delay(a,1.5)
+			m.board_wet = a.age+6.0
+	if "ice" in pair:
+		m.frozen_until = a.age+4.0
+		if slate:
+			if m.slippery<=a.age:
+				_delay(a,a.telegraph*0.30)
+			m.slippery = a.age+4.0
+	if "air" in pair:
+		m.dust_until = 0.0
+		if (slate or m.memory_mode) and m.move=="lesson" and a.telegraph>0.45*m.wind:
+			_start_over(a)
+	if "earth" in pair or "metal" in pair or "sound" in pair:
+		if slate:
+			m.slate_hits += 1
+			a.director.flash(at,CHALK,0.46)
+			if m.slate_hits>=2:
+				_break_board(a)
+			return
+		if m.memory_mode:
+			_start_over(a)
+	if "telekinesis" in pair:
+		m.bare_until = a.age+6.0
+		m.pause_until = a.age+2.0
+	elif "metal" in pair or "lightning" in pair:
+		m.bare_until = a.age+(6.0 if "metal" in pair else 2.0)
+	if "levitation" in pair:
+		m.pause_until = a.age+3.0
+	if "psychic" in pair and m.move=="lesson":
+		m.sheet += 1
+		_rest(a)
+		m.extra = false
+		a.next_attack = a.age+1.0
+	if "shadow" in pair and slate:
+		m.veil = a.age+3.0
+	if "fire" in pair and a.age<m.wet_until:
+		m.plaster_until = a.age+6.0
+		m.wet_until = 0.0
+	if slate or school in ["life","necromancy"]:
+		return
+	var k := 1.5 if a.age<m.wet_until else (1.2 if "air" in pair else 1.0)
+	if "fire" in pair:
+		k *= 0.6 if a.age<m.plaster_until else 0.5
+	if a.age<m.frozen_until and a.age<m.wet_until and "earth" in pair:
+		k *= 2.0
+	m.last_chip = a.age
+	var body := maxf(1.0,float(a._whole_cells)-float(a._stock.get("slate",0))-float(a._stock.get("proof",0))-float(a._stock.get("easel",0)))
+	var lost := float(a.last_cells.size())*k/body
+	m.wear += lost
+	m.body_losses += lost
+	if m.body_losses>=float(_cfg.body.wear.lost_dead):
+		a.director.defeat(a)
+		return
+	if m.wear>=float(_cfg.body.wear.step_lost):
+		m.wear = 0.0
+		m.stage += 1
+		m.flourish = a.age
+		if m.stage>=m.goal:
+			a.director.defeat(a)
+		else:
+			_rest(a)
+
+
+static func _available(a: Creature, id: String, gap: float) -> bool:
+	return a.age>=float(a.memory.ready.get(id,0.0)) and gap<=float(_cfg.attacks[id].range_m[1])
+
+
+static func _warn(a: Creature, id: String) -> void:
+	var m := a.memory
+	m.move = id
+	m.start = a.age
+	m.wind = _tell(a,id)
+	m.target = a.director.player()
+	m.ready[id] = a.age+float(_cfg.attacks[id].cooldown_s)
+	if id=="eraser_clap":
+		m.dust = Vector3(m.target.x,0.09,m.target.z)
+	if id=="easel_ram":
+		var at := a.pos()
+		var axis: Vector3 = (m.target-at).slide(U).normalized()
+		var reach := float(_cfg.attacks.easel_ram.range_m[1])
+		var cover: Dictionary = a.director.projectiles._ray(at,at+axis*reach)
+		m.ram_stop = reach if cover.is_empty() else maxf(0.0,at.distance_to(cover.position)-0.8)
+		m.ram_from = at
+		m.ram_dir = axis
+	a.director.warn(a,m.wind)
+
+
+static func _choose(a: Creature) -> void:
+	var m := a.memory
+	if m.move!="" or a.age<a.next_attack or not m.shots.is_empty() or a.age<m.pause_until:
+		return
+	var hazard = a.director.challenge
+	if hazard!=null and hazard.phase in ["tell","fire"]:
+		return
+	if m.extra:
+		m.extra = false
+		var gap := a.pos().distance_to(a.director.player())
+		if a.age>=m.bare_until and _available(a,"pointer_rap",gap):
+			_warn(a,"pointer_rap")
+			return
+		if m.stage>=1 and not m.memory_mode and _available(a,"easel_ram",gap):
+			_warn(a,"easel_ram")
+			return
+		if m.stage>=2 and _available(a,"eraser_clap",gap) and a.age>=m.wet_until:
+			_warn(a,"eraser_clap")
+			return
+		if _available(a,"chalk_stub",gap):
+			_warn(a,"chalk_stub")
+			return
+	_lesson(a)
+
+
+static func _stub(a: Creature, origin: Vector3, target: Vector3) -> void:
+	var spec := SpellSpec.new()
+	var data: Dictionary = _cfg.attacks.chalk_stub.hit
+	spec.subject = "earth"
+	spec.form = "bolt"
+	spec.mass_kg = float(data.mass_kg)
+	spec.speed_mps = float(data.speed_mps)
+	spec.radius_m = 0.055
+	spec.damage_kind = "blunt"
+	spec.power = 0.24
+	var executor = a.director.projectiles
+	var velocity := origin.direction_to(target)*spec.speed_mps
+	executor._shot(origin,velocity,spec.radius_m,spec.subject,spec.power,spec,executor._parts(a),1.0,true)
+	executor._shots.back().left = float(_cfg.attacks.chalk_stub.range_m[1])
+
+
+static func _launch(a: Creature) -> void:
+	var m := a.memory
+	while not m.shots.is_empty() and m.shots[0].due<=a.age:
+		var row: Dictionary = m.shots.pop_front()
+		if row.has("stub"):
+			_stub(a,row.origin,row.target)
+		else:
+			a.director.shoot_from(a,row.origin,row.school,row.target,0.82,row.payload)
+		a.director.flash(row.origin,CHALK,0.24)
+
+
+static func _return_lesson(a: Creature) -> void:
+	var m := a.memory
+	var d = a.director
+	var origin := board(a)
+	var delay := 0.0
+	if m.mistake!=null and not m.memory_mode:
+		var wrong := Kit.copy_cast(m.mistake,1.0)
+		if wrong.spec.form=="beam":
+			wrong.spec.duration_s = minf(1.0,wrong.spec.duration_s)
+		d.projectiles.replay(a,wrong,m.target,origin)
+		d.flash(origin,RED,0.83)
+		delay += 0.45
+	if m.subject not in m.claimed:
+		m.shots.append({"due":a.age+delay,"origin":origin,"school":m.subject,"payload":m.payload,"target":m.target})
+		delay += 0.35
+	if m.alternate!="" and m.alternate not in m.claimed:
+		m.shots.append({"due":a.age+delay,"origin":Art.side_basis(a).origin,
+			"school":m.alternate,"payload":"","target":m.target})
+	_launch(a)
+	m.sheet += 1
+	_rest(a)
+
+
+static func fire(a: Creature) -> void:
+	var m := a.memory
+	var d = a.director
+	var id := str(m.move)
+	if id=="":
+		return
+	if id in ["lesson","red_correction"]:
+		_return_lesson(a)
+		return
+	var at := a.pos()
+	var recover := float(_cfg.attacks[id].recover_s)
+	match id:
+		"pointer_rap":
+			if a.age>=m.bare_until and at.distance_to(d.player())<=float(_cfg.attacks[id].range_m[1]) \
+					and d.projectiles._ray(at,d.player()).is_empty():
+				d.paper_cut(a,0.36)
+				if not d.warded():
+					d.cancel()
+		"chalk_stub":
+			var origin := aim(a)
+			var side := origin.direction_to(m.target).cross(U).normalized()
+			for n in (3 if m.stage>=1 else 1):
+				var offset := [0.0,-0.64,0.64]
+				m.shots.append({"due":a.age+0.18*n,"origin":origin,"stub":true,
+					"target":m.target+side*offset[n]})
+			_launch(a)
+			recover += 0.36
+		"eraser_clap":
+			if a.age>=m.wet_until and d.projectiles._ray(at,m.dust+U).is_empty():
+				m.dust_until = a.age+float(_cfg.attacks[id].active_s)
+				d.flash(m.dust+U,CHALK,1.0)
+		"easel_ram":
+			m.ram_at = a.age
+			m.ram_hit = false
+			recover += float(_cfg.attacks[id].active_s)
+	m.move = ""
+	a.next_attack = a.age+recover
+
+
+static func _drive(a: Creature, dt: float) -> void:
+	var m := a.memory
+	var d = a.director
+	var age := a.age-float(m.ram_at)
+	var target: Vector3 = m.home
+	var speed := 2.2
+	var face: Vector3 = d.player()
+	if age<float(_cfg.attacks.easel_ram.active_s) and not m.memory_mode:
+		speed = float(_cfg.attacks.easel_ram.hit.speed_mps)
+		target = m.ram_from+m.ram_dir*minf(m.ram_stop,speed*age+0.65)
+		face = a.pos()+m.ram_dir
+		if not m.ram_hit and a.pos().distance_to(d.player())<1.52 and d.projectiles._ray(a.pos(),d.player()).is_empty():
+			m.ram_hit = true
+			d.strike_at(a.pos(),"earth",1.08)
+	elif m.move!="":
+		target = a.pos()
+		if m.move=="easel_ram":
+			face = a.pos()+m.ram_dir
+		# Steady the actual easel and lettering while a glyph is active.
+		target.y = m.home.y
+	a.seek(target,speed,dt)
+	a.face(face,dt)
+
+
+static func tick(a: Creature, dt: float) -> void:
+	var m := a.memory
+	var d = a.director
+	if m.move=="stolen":
+		if a.age>=m.closing:
+			d.defeat(a)
+		elif not d.yard.headless:
+			Art.draw(a)
+		return
+	if m.move!="" and a.telegraph<=0.0:
+		m.no_interrupt = false
+		m.move = ""
+		a.next_attack = a.age+0.55
+	if m.move=="lesson" and a.age<m.pause_until:
+		a.telegraph += dt
+		m.start += dt
+	if a.age-m.last_chip>1.0 and a.age>=m.wet_until:
+		var recovery := dt*float(_cfg.body.wear.reform_per_s)
+		m.wear = maxf(0.0,m.wear-recovery)
+		m.body_losses = maxf(0.0,m.body_losses-recovery)
+	if a.age<m.dust_until and not d.warded() and (d.player()-m.dust).slide(U).length()<float(_cfg.attacks.eraser_clap.cloud_r_m):
+		d.disrupt("ink",0.18,float(_cfg.attacks.eraser_clap.smudge))
+	_launch(a)
+	_drive(a,dt)
+	_choose(a)
+	if not d.yard.headless and a.age>=m.next_draw:
+		Art.draw(a)
+		m.next_draw = a.age+1.0/45.0

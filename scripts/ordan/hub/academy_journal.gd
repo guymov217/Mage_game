@@ -1,5 +1,6 @@
 extends "res://scripts/ordan/hub/lesson_panel.gd"
 ## Classes and trials are independent. A seal never locks or skips a fight.
+const Exam = preload("res://scripts/ordan/hub/exam_board.gd")
 var spans: Array[Vector2i]
 var cleared := 0
 var selected := 0
@@ -25,9 +26,13 @@ func _ready() -> void:
 
 
 func handle_input(ev: InputEvent) -> bool:
-	if ev is InputEventKey and ev.pressed and not ev.echo and ev.shift_pressed and (ev.physical_keycode==KEY_F5 or ev.keycode==KEY_F5):
-		choose(23)
-		return true
+	if ev is InputEventKey and ev.pressed and not ev.echo and ev.shift_pressed:
+		if ev.physical_keycode==KEY_F12 or ev.keycode==KEY_F12:
+			choose(31)
+			return true
+		if ev.physical_keycode==KEY_F5 or ev.keycode==KEY_F5:
+			choose(23)
+			return true
 	return super.handle_input(ev)
 
 
@@ -54,6 +59,8 @@ func key_press(key: Key) -> void:
 		choose(25)
 	elif key == KEY_F6:
 		choose(24)
+	elif key == KEY_R:
+		choose(32)
 	elif key == KEY_F3:
 		leave("trial")
 	elif key in [KEY_ENTER,KEY_KP_ENTER]:
@@ -65,8 +72,10 @@ func choose(id: int) -> void:
 		leave("track", id)
 	elif id == 20:
 		leave("trial", selected if cleared >= spans[selected].y else -1)
-	elif id in [22,23,24,25,26,27,28,29,30]:
-		leave(["story","garden","visitors","expert","sky","atlas","ink","moth","mirror"][id-22])
+	elif id in [22,23,24,25,26,27,28,29,30,31]:
+		leave(["story","garden","visitors","expert","sky","atlas","ink","moth","mirror","lecture"][id-22])
+	elif id == 32 and Exam.unlocked():
+		leave("rector")
 	elif id == 21:
 		leave()
 	elif id >= 10 and id < 10+spans.size() and spans[id-10].x <= cleared:
@@ -79,7 +88,7 @@ func _draw() -> void:
 	begin()
 	plate(Rect2(121,38,1158,736))
 	var current := Course.resume_chapter()
-	var hotkeys := ['F5','Shift+F5','F8','F9','F10','F11','F12']
+	var hotkeys := ['F5','Shift+F5','F8','F9','F10','F11','F12','Shift+F12']
 	for i in Course.TITLES.size():
 		var title := "%s    %s" % [hotkeys[i],Loc.t(Course.TITLES[i])]
 		if hotkeys[i]=='F11':
@@ -88,7 +97,7 @@ func _draw() -> void:
 			title = Loc.t("F12   The Mirror Hall")
 		var label := "%s   %d/%d" % [title,Course.bookmark(i),Course.pages(i)]
 		var rect := Rect2(155+(i%4)*272,661+int(i/4.0)*52,264,45)
-		button([22,23,26,27,28,29,30][i],rect,label)
+		button([22,23,26,27,28,29,30,31][i],rect,label)
 		if i==current:
 			draw_rect(Rect2(rect.position+Vector2(0,43),Vector2(rect.size.x,2)),MINT)
 	button(24,Rect2(456,56,205,46),'F6    '+Loc.t("Garden visitors"))
@@ -105,7 +114,10 @@ func _draw() -> void:
 		seal(i,Vector2(197,y+32),22)
 		line(str(i+1)+"     "+Loc.t(SUBJECTS[i].capitalize()),Vector2(237,y+40),175,23,TINT[i],true)
 		line(Loc.t(FORMS[i].capitalize()),Vector2(438,y+40),146,21,DIM)
-	paragraph(Loc.t("Follow the gold star. Talk to the students with E."),Vector2(158,579),430,77,23,DIM)
+	if Exam.unlocked():
+		button(32,Rect2(155,580,447,60),'R     '+Loc.t("Academy Rector")+"     ·     "+Loc.t("Academy seal" if Exam.graduated() else "Duel"),true)
+	else:
+		paragraph(Loc.t("Follow the gold star. Talk to the students with E."),Vector2(158,579),430,77,23,DIM)
 	line(Loc.t("Trials"),Vector2(675,175),392,38,PAPER,true)
 	line("%02d    /    %02d" % [cleared,spans[-1].y],Vector2(1104,171),132,23,MINT,true)
 	for i in spans.size():

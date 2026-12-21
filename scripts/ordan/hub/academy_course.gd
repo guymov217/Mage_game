@@ -3,13 +3,13 @@ extends Node
 ## never advances the student's record. Free bestiary practice is separate.
 # Bookmarks are offsets within a chapter. Extending the story must not
 # invalidate a completed chapter or award battles on a direct visit.
-const BOOK := ["academy_page_v1","academy_seed_v1","academy_storm_v1","academy_atlas_v1","academy_ink_v1","academy_moth_v1","academy_mirror_v1"]
-const PATHS := ["story","garden","sky","atlas","ink","moth","mirror"]
-const TITLES := ["The missing page","The dry canal","The observatory","The living atlas","The ink vault","The Moth Hall","The Mirror Hall"]
-const ROOMS := [0,0,1,2,3,3,4,5,5,6,6,7,7,8,8,9,10,10,11,11,12,13,13,14,14,15,15,16,16,17]
-const TASKS := ["scribe","","","","canal","","","frost","","prism","","lift","","seal","","","bones","","sluice","","","eyes","","loom","","pulse","","chimes","",""]
+const BOOK := ["academy_page_v1","academy_seed_v1","academy_storm_v1","academy_atlas_v1","academy_ink_v1","academy_moth_v1","academy_mirror_v1","academy_lecture_v1"]
+const PATHS := ["story","garden","sky","atlas","ink","moth","mirror","lecture"]
+const TITLES := ["The missing page","The dry canal","The observatory","The living atlas","The ink vault","The Moth Hall","The Mirror Hall","The Lecture Hall"]
+const ROOMS := [0,0,1,2,3,3,4,5,5,6,6,7,7,8,8,9,10,10,11,11,12,13,13,14,14,15,15,16,16,17,18,18,19,19]
+const TASKS := ["scribe","","","","canal","","","frost","","prism","","lift","","seal","","","bones","","sluice","","","eyes","","loom","","pulse","","chimes","","","pipes","","quill",""]
 const BREAK := 4
-const STARTS := [0,BREAK,7,11,16,21,25]
+const STARTS := [0,BREAK,7,11,16,21,25,30]
 const MASTER := "academy_master_v1"
 var expert := false
 var mode := ""
@@ -17,6 +17,7 @@ var beat := 0
 const KEY := "academy_trials_v1"
 const Parts := preload("res://scripts/duel/wand_parts.gd")
 signal returned
+signal rector_requested
 var index := 0
 var trial: CreatureDirector
 var _changing := false
@@ -77,7 +78,7 @@ static func bookmark(chapter: int) -> int:
 
 
 static func hub_stage() -> int:
-	if bookmark(6) > 0 or bookmark(5) > 0 or bookmark(4) > 0 or bookmark(3) > 0 or bookmark(2) == pages(2) or checkpoint() >= 7:
+	if bookmark(7) > 0 or bookmark(6) > 0 or bookmark(5) > 0 or bookmark(4) > 0 or bookmark(3) > 0 or bookmark(2) == pages(2) or checkpoint() >= 7:
 		return 3
 	if bookmark(1) == pages(1) or checkpoint() >= 5:
 		return 2
@@ -122,7 +123,7 @@ func destination() -> String:
 			"canal": return "seed"
 			"frost": return "dial"
 			"prism": return "jar"
-			"lift","seal","bones","sluice","eyes","loom","pulse","chimes": return TASKS[beat]
+			"lift","seal","bones","sluice","eyes","loom","pulse","chimes","pipes","quill": return TASKS[beat]
 	var next: int = ROOMS[beat] if story else index
 	match next:
 		0,1,2: return "library"
@@ -140,6 +141,8 @@ func destination() -> String:
 		15: return "echo"
 		16: return "toad"
 		17: return "double"
+		18: return "bell"
+		19: return "lecturer"
 	return "trials"
 
 
@@ -206,7 +209,10 @@ func press(key: Key) -> bool:
 				beat += 1
 		var done := index>=_end if mode=="" else beat>=(1 if mode=="visitors" else ROOMS.size())
 		if done:
-			returned.emit.call_deferred()
+			if mode in PATHS and trial.victory and trial.get_meta("story_beat",-1)==33 and not rector_requested.get_connections().is_empty():
+				rector_requested.emit.call_deferred()
+			else:
+				returned.emit.call_deferred()
 		else:
 			_restart.call_deferred()
 	else:

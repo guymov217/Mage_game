@@ -66,7 +66,7 @@ func _process(dt: float) -> void:
 		_beat += dt
 		# A bite starts during a stroke. Do not suppress its release cue
 		# just because the pen is still held or its orb is charged.
-		if _mother() or _double() or (not d.drawing() and not d.yard.caster.charged()):
+		if _mother() or _double() or _lecturer() or (not d.drawing() and not d.yard.caster.charged()):
 			var plan := _guide()
 			if plan != _lesson:
 				_beat = 0.0
@@ -179,6 +179,8 @@ static func controls(plan: Dictionary, swapped: bool, charge_mode: bool, charged
 	if plan.get("beam",false):
 		return Loc.t("Draw, flick up and left, hold for 0.5 s, then release.")
 	if plan.get("combo",false):
+		if plan.has("payload") and (plan.school != "fire" or plan.payload != "water"):
+			return Loc.t("Draw %s. Hold until the ring fills. Draw %s, flick up and left, then release.") % [Loc.t(String(plan.school).capitalize()),Loc.t(String(plan.payload).capitalize())]
 		return Loc.t("Draw Fire. Pause until the ring fills. Keep holding and draw Water, flick up and left, then release.")
 	if plan.get("imbue",false):
 		return Loc.t("Draw Fire, hook back toward your wizard and release. Walk to the brazier.")
@@ -291,7 +293,7 @@ func _icon(school: String, origin: Vector2) -> void:
 	var line: PackedVector2Array = _glyphs[school]
 	_ui.draw_set_transform(origin)
 	var chain: bool = _lesson.get("combo",false)
-	var second := chain and school=="water"
+	var second: bool = chain and school==_lesson.get("payload","water")
 	var active: bool = _lesson.get("school","") == school or second
 	if active:
 		_trace(line, _school_colors[school], second or _lesson.get("beam",false) or (_lesson.bolt and not chain), second)
@@ -299,7 +301,7 @@ func _icon(school: String, origin: Vector2) -> void:
 		_ui.draw_polyline(line, _school_colors[school], 3.0, true)
 	_ui.draw_circle(line[0], 3.5, GOLD)
 	_ui.draw_set_transform(Vector2.ZERO)
-	var name_text := Loc.t(school.capitalize()) if d.yard.name == "MirrorHall" else word(school.capitalize())
+	var name_text := Loc.t(school.capitalize()) if d.yard.name in ["MirrorHall","LectureHall"] else word(school.capitalize())
 	if active:
 		if chain:
 			name_text = ("2   " if second else "1   ")+name_text
@@ -348,6 +350,8 @@ func _paint() -> void:
 			"loom": title = Loc.t("The silk loom")
 			"pulse": title = Loc.t("The clockwork heart")
 			"chimes": title = Loc.t("The missing hour")
+			"pipes": title = Loc.t("The silent organ")
+			"quill": title = Loc.t("The enchanted quill")
 			"bones": title = Loc.t("The bone bird")
 			"sluice": title = Loc.t("The ink sluice")
 			"lift": title = Loc.t("The floating type")
@@ -399,9 +403,16 @@ func _paint() -> void:
 				result = Loc.t("Moth Hall cleared")
 			elif d.victory and d.get_meta("story_beat",-1)==29:
 				result = Loc.t("Mirror Hall cleared")
+			elif d.victory and d.get_meta("story_beat",-1)==33:
+				result = Loc.t("Lecture Hall cleared")
 			_label(result, Vector2(x,y+53),37,GOLD,PANEL.x)
 			var last: bool = course and step == d.get_meta("course_end", total)
-			_label("Enter   ·   "+word(("Return" if last else "Next") if d.victory else "Retry"),Vector2(x,y+98),21,WHITE,PANEL.x)
+			var next := word(("Return" if last else "Next") if d.victory else "Retry")
+			if d.victory and d.get_meta("story_beat",-1)==33:
+				var course_node: Node = d.yard.get_parent()
+				if course_node.has_signal("rector_requested") and not course_node.get_signal_connection_list("rector_requested").is_empty():
+					next = Loc.t("Enter the duel")
+			_label("Enter   ·   "+next,Vector2(x,y+98),21,WHITE,PANEL.x)
 	else:
 		var note: String = d.status if d.status_until > d.clock else word(row.lesson)
 		if course and not is_instance_valid(d.held) and not d.has_effect("silence"):
@@ -415,7 +426,7 @@ func _paint() -> void:
 				_label(how,Vector2(28,size.y-58),19,MINT,size.x-56)
 			if d.mystery and d.mystery.completed >= 0:
 				note = word("Clear")
-			elif not _lesson.is_empty() and (_mother() or _double() or d.status_until <= d.clock):
+			elif not _lesson.is_empty() and (_mother() or _double() or _lecturer() or d.status_until <= d.clock):
 				note = _lesson.goal
 		if is_instance_valid(d.held):
 			note = word("Q  Squeeze     ·     E  Throw")
@@ -428,6 +439,8 @@ func _paint() -> void:
 				"loom": hints = ["fire"]
 				"pulse": hints = ["arcane","blood"]
 				"chimes": hints = ["time","arcane"]
+				"pipes": hints = ["sound","ice","earth"]
+				"quill": hints = ["animation","water","earth"]
 				"bones": hints = ["necromancy","life"]
 				"sluice": hints = ["earth","life"]
 				"lift": hints = ["levitation","telekinesis"]
@@ -436,6 +449,16 @@ func _paint() -> void:
 				"prism": hints = ["lightning","fire","water"]
 				"scribe": hints = ["fire","earth"]
 				"canal": hints = ["water","air","earth"]
+		elif _lecturer():
+			var m := _lecturer().memory
+			if m.move=="lesson":
+				hints = [m.subject]
+				if m.payload != "":
+					hints.append(m.payload)
+				elif m.alternate != "":
+					hints.append(m.alternate)
+			else:
+				hints = ["fire","water","earth"]
 		elif _double():
 			hints = ["fire","earth","ice"]
 			if _lesson.has("school") and _lesson.school not in hints:
@@ -471,7 +494,7 @@ func _paint() -> void:
 		for i in n:
 			var center := Vector2(right-116*n+116*i+58,68)
 			var examination: bool = d.challenge != null and row.id=="forgotten_lecturer" and d.active.size()>0
-			if _lesson.get("school","") == hints[i] or (_lesson.get("combo",false) and hints[i]=="water") or (examination and d.active[0].memory.get("lesson","")==hints[i]):
+			if _lesson.get("school","") == hints[i] or (_lesson.get("combo",false) and hints[i]==_lesson.get("payload","water")) or (examination and d.active[0].memory.get("lesson","")==hints[i]):
 				_ui.draw_rect(Rect2(center-Vector2(56,40),Vector2(112,103)), Color(GOLD,0.12))
 				_ui.draw_rect(Rect2(center+Vector2(-56,61),Vector2(112,2)), GOLD)
 			_icon(hints[i], center)
@@ -684,8 +707,36 @@ const STORY := [
 	"The hall remembers every spell. Listen for the echo.",
 	"The bells rang before the clock stopped. Undo their song.",
 	"The toad swallowed the missing hour. Watch the jar.",
-	"The double will copy three spells. Break its rhythm."
+	"The double will copy three spells. Break its rhythm.",
+	"The last bell has no voice. Wake the pipes.",
+	"The bell can erase a spell as you draw it.",
+	"The quill remembers how to join two glyphs.",
+	"The teacher is gone. His last lesson lives on in the chalk."
 ]
+
+
+func _lecturer() -> Creature:
+	for actor: Creature in d.active:
+		if actor.memory.has("lecture"):
+			return actor
+	return null
+
+
+func _lecturer_guide(a: Creature) -> Dictionary:
+	var m := a.memory
+	if m.move == "red_correction":
+		return {"goal":Loc.t("Move out of the path of your own spells."),"release":true}
+	if m.move != "lesson":
+		return {"goal":Loc.t("Watch the chalk. Wait for a glyph."),"release":true}
+	if m.phase == "seminar":
+		return {"goal":Loc.t("Copy both glyphs in order and fire at the teacher."),
+				"school":m.subject,"payload":m.payload,"bolt":true,"combo":true}
+	if m.phase == "examination":
+		var goal := Loc.t("Copy either glyph and fire at the teacher.")
+		if m.hard:
+			goal = Loc.t("Cast each glyph separately at the teacher.") if m.claimed.is_empty() else Loc.t("Fire the other glyph now!")
+		return {"goal":goal,"school":m.lesson,"bolt":true}
+	return {"goal":Loc.t("Copy the glyph and fire at the teacher before time runs out."),"school":m.subject,"bolt":true}
 
 
 func _double() -> Creature:
@@ -821,6 +872,8 @@ func _guide() -> Dictionary:
 		return d.mystery.lesson()
 	if d.visitors:
 		return {"goal":Loc.t(d.visitors.hud_hint()), "school":"water" if d.visitors.actors[0].hp > 0 else "air","bolt":true}
+	if _lecturer():
+		return _lecturer_guide(_lecturer())
 	if _double():
 		return _double_guide(_double())
 	if _mother():
@@ -853,6 +906,10 @@ func _guide() -> Dictionary:
 			1: return {"goal":Loc.t("Earth Bolt: shatter the glass."),"school":"earth","bolt":true}
 			2: return {"goal":word("Glass shattered. Strike the exposed heart!"),"school":"fire","bolt":true}
 	match d.encounters()[d.room].id:
+		"living_bell":
+			if not d.active.is_empty() and d.active[0].age < float(d.active[0].memory.get("clapper_frozen_until",-1.0)):
+				return {"goal":Loc.t("Shatter the frozen ball with an Earth Bolt."),"school":"earth","bolt":true}
+			return {"goal":Loc.t("Freeze the gold ball with an Ice Bolt."),"school":"ice","bolt":true}
 		"wandering_echo":
 			if not d.active.is_empty() and d.active[0].age < float(d.active[0].memory.get("frozen_until",-1.0)):
 				return {"goal":Loc.t("Shatter the frozen echo with an Earth Bolt."),"school":"earth","bolt":true}
@@ -903,11 +960,21 @@ func _chapter_ui(size: Vector2) -> void:
 				line = Loc.t("The silk parts. Beyond the lamps, you hear the tick of a clock.")
 			elif beat==29:
 				line = Loc.t("At midnight a forgotten voice calls from the lecture hall.")
+			elif beat==33:
+				line = Loc.t("The chalk falls silent. The head of the Academy is waiting.")
 		elif not d.finished and d.clock < 8.0:
 			line = Loc.t(STORY[beat])
 	var danger := false
 	if d.challenge and not d.finished and d.challenge.warning() != "":
 		line = Loc.t(d.challenge.warning())
+		danger = true
+	if _lecturer() and not d.finished:
+		var m := _lecturer().memory
+		if m.move in ["red_correction","eraser_clap","easel_ram","pointer_rap","chalk_stub"]:
+			line = Loc.t("Move out of the path of your own spells.") if m.move=="red_correction" else Loc.t("Step aside!")
+			danger = true
+	elif not d.active.is_empty() and d.active[0].cid=="living_bell" and d.active[0].memory.get("state","") in ["ring_tell","toll","creak"]:
+		line = Loc.t("Release before the bell rings!")
 		danger = true
 	if _double() and not d.finished:
 		var a := _double()
@@ -973,6 +1040,25 @@ func _chapter_ui(size: Vector2) -> void:
 				_ui.draw_rect(Rect2(p,Vector2(163,36)),INK)
 				for j in 3:
 					_ui.draw_rect(Rect2(p+Vector2(10+j*49,14),Vector2(44,8)),MINT if j<progress else Color("465575"))
+	elif _lecturer():
+		var a := _lecturer()
+		var m := a.memory
+		point = d.Boss.Lecturer.aim(a)
+		var status := "%d / %d" % [m.stage,m.goal]
+		var active: bool = m.move=="lesson" and a.telegraph>0.0
+		if active:
+			status += "   ·   %.1f s" % a.telegraph
+		_ui.draw_rect(Rect2(28,116,330,44),INK)
+		_label(status,Vector2(34,144),21,GOLD if active else MINT,187)
+		for j in int(m.goal):
+			var start := Vector2(246+22*j,145)
+			_ui.draw_line(start,start+Vector2(7,-16),MINT if j<m.stage else Color("6e6e78"),4.0,true)
+		if active:
+			var fill := clampf(a.telegraph/maxf(m.wind,0.001),0.0,1.0)
+			_ui.draw_rect(Rect2(31,154,324*fill,4),Color("ff7457") if fill<0.3 else GOLD)
+	elif not d.active.is_empty() and d.active[0].cid=="living_bell":
+		var bell: Creature = d.active[0]
+		point = bell.brain.call("striker") if bell.brain and bell.brain.has_method("striker") else bell.part_target("clapper")
 	elif _double():
 		var a := _double()
 		point = d.Boss.Prism.aim(a)

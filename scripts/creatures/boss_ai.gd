@@ -4,6 +4,7 @@ extends RefCounted
 ## No timers outside the director's simulation. All temporary props belong to
 ## the creature and leave the tree with it, including a shattered screen.
 
+const Lecturer := preload("res://scripts/creatures/lecturer_boss.gd")
 const Prism := preload("res://scripts/creatures/mirror_boss.gd")
 const Mother := preload("res://scripts/creatures/moth_boss.gd")
 const Whale := preload("res://scripts/creatures/ink_whale_boss.gd")
@@ -48,6 +49,10 @@ static func enter(a: Creature) -> void:
 				return
 			d.note("Burn the red bookmark with Fire, then strike the cover.")
 		"forgotten_lecturer":
+			if d.yard.trial_room and d.yard.name == "LectureHall":
+				_replace_still(a,"proof")
+				Lecturer.enter(a)
+				return
 			m.lesson = ""
 			m.wrong_spell = null
 			if d.activity == "expert":
@@ -146,6 +151,8 @@ static func _cleanup(a: Creature, _cause: String) -> void:
 		Mother.cleanup(a)
 	if a.memory.has("double"):
 		Prism.cleanup(a)
+	if a.memory.has("lecture"):
+		Lecturer.cleanup(a)
 	for pool in a.memory.get("pools", []):
 		if is_instance_valid(pool):
 			pool.collision_layer = 0
@@ -178,6 +185,9 @@ static func tick(a: Creature, dt: float) -> void:
 		return
 	if m.has("double"):
 		Prism.tick(a,dt)
+		return
+	if m.has("lecture"):
+		Lecturer.tick(a,dt)
 		return
 	# A burned book turns around and offers its leather covers.
 	if a.cid == "open_tome" and int(m.stage) > 0:
@@ -291,6 +301,9 @@ static func tick(a: Creature, dt: float) -> void:
 
 
 static func fire(a: Creature) -> void:
+	if a.memory.has("lecture"):
+		Lecturer.fire(a)
+		return
 	if a.memory.has("double"):
 		Prism.fire(a)
 		return
@@ -368,6 +381,9 @@ static func cast(a: Creature, school: String, _form: String, _power: float, _aim
 		Atlas.release(a,d.last_cast)
 	if m.has("mother"):
 		Mother.release(a,school,_form,_aim,_payload)
+	if m.has("lecture"):
+		# The course marks the actual release in Lecturer.judged().
+		return
 	if m.has("double"):
 		Prism.release(a,d.last_cast)
 		return
@@ -417,6 +433,8 @@ static func protects(a: Creature, school: String, _at: Vector3, payload: String)
 				return part in ["prism","mantle","collar","clasp"]
 			return part == "prism"
 		"forgotten_lecturer":
+			if a.memory.has("lecture"):
+				return part in ["slate","mantle","easel","head"]
 			return part == "slate"
 		"open_tome":
 			if a.memory.has("atlas"):
@@ -462,6 +480,9 @@ static func hit(a: Creature, school: String, _form: String, _power: float, at: V
 		return
 	if m.has("double"):
 		Prism.hit(a,school,_form,_power,at,_direction,payload)
+		return
+	if m.has("lecture"):
+		Lecturer.hit(a,school,at,payload)
 		return
 	if m.has("anchors"):
 		var before := int(m.heart_hits)

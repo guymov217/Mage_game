@@ -1930,5 +1930,109 @@
  ],
  "Cast one Bolt.": [
   "scripts/creatures/trial_view.gd"
+ ],
+ "The Lecture Hall": [
+  "scripts/ordan/hub/academy_course.gd"
+ ],
+ "The silent organ": [
+  "scripts/creatures/trial_view.gd",
+  "scripts/ordan/hub/travel_screen.gd"
+ ],
+ "The enchanted quill": [
+  "scripts/creatures/trial_view.gd",
+  "scripts/ordan/hub/travel_screen.gd"
+ ],
+ "Lecture Hall cleared": [
+  "scripts/creatures/trial_view.gd"
+ ],
+ "Wake the organ with a Sound Bolt.": [
+  "scripts/ordan/hub/travel_screen.gd",
+  "scripts/creatures/lecture_puzzle.gd"
+ ],
+ "Freeze the gold ball with an Ice Bolt.": [
+  "scripts/creatures/trial_view.gd",
+  "scripts/ordan/hub/travel_screen.gd",
+  "scripts/creatures/lecture_puzzle.gd"
+ ],
+ "Shatter the frozen ball with an Earth Bolt.": [
+  "scripts/creatures/trial_view.gd",
+  "scripts/creatures/lecture_puzzle.gd"
+ ],
+ "Wake the quill with an Animation Bolt.": [
+  "scripts/ordan/hub/travel_screen.gd",
+  "scripts/creatures/lecture_puzzle.gd"
+ ],
+ "Hit the book with one Water then Earth Bolt.": [
+  "scripts/creatures/lecture_puzzle.gd"
+ ],
+ "Draw %s. Hold until the ring fills. Draw %s, flick up and left, then release.": [
+  "scripts/creatures/trial_view.gd"
+ ],
+ "The last bell has no voice. Wake the pipes.": [
+  "scripts/creatures/trial_view.gd"
+ ],
+ "The bell can erase a spell as you draw it.": [
+  "scripts/creatures/trial_view.gd"
+ ],
+ "The quill remembers how to join two glyphs.": [
+  "scripts/creatures/trial_view.gd"
+ ],
+ "The teacher is gone. His last lesson lives on in the chalk.": [
+  "scripts/creatures/trial_view.gd"
+ ],
+ "Watch the chalk. Wait for a glyph.": [
+  "scripts/creatures/trial_view.gd"
+ ],
+ "Copy both glyphs in order and fire at the teacher.": [
+  "scripts/creatures/trial_view.gd"
+ ],
+ "Copy either glyph and fire at the teacher.": [
+  "scripts/creatures/trial_view.gd"
+ ],
+ "Cast each glyph separately at the teacher.": [
+  "scripts/creatures/trial_view.gd"
+ ],
+ "Fire the other glyph now!": [
+  "scripts/creatures/trial_view.gd"
+ ],
+ "Copy the glyph and fire at the teacher before time runs out.": [
+  "scripts/creatures/trial_view.gd",
+  "scripts/ordan/hub/travel_screen.gd"
+ ],
+ "The chalk falls silent. The head of the Academy is waiting.": [
+  "scripts/creatures/trial_view.gd"
+ ],
+ "Step aside!": [
+  "scripts/creatures/trial_view.gd"
+ ],
+ "Release before the bell rings!": [
+  "scripts/creatures/trial_view.gd"
+ ],
+ "Academy Rector": [
+  "scripts/duel/rector_view.gd"
+ ],
+ "Hold your Ward and draw the counter glyph before the Bolt hits.": [
+  "scripts/duel/rector_view.gd"
+ ],
+ "Draw a Beasts Bolt to call moths, then a crane.": [
+  "scripts/duel/rector_view.gd"
+ ],
+ "Counter ready": [
+  "scripts/duel/rector_view.gd"
+ ],
+ "Bolt reflected!": [
+  "scripts/duel/rector_view.gd"
+ ],
+ "Academy seal": [
+  "scripts/ordan/hub/exam_board.gd"
+ ],
+ "Win two rounds to earn the Academy seal.": [
+  "scripts/ordan/hub/exam_board.gd"
+ ],
+ "Practice duel. Finish all eight chapters to earn the seal.": [
+  "scripts/ordan/hub/exam_board.gd"
+ ],
+ "The last page is yours. The Rector awaits your next challenge.": [
+  "scripts/ordan/hub/exam_board.gd"
  ]
 }

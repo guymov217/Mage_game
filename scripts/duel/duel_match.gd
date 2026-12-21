@@ -67,10 +67,24 @@ var last: Dictionary = {}          ## the last round's info
 var winner := -2                   ## the match's: -2 while it goes on, -1 a drawn match, else the slot
 var decided := false
 var networked := false
+var rector := false                  ## Explicit solo final exam. Never a network arena id.
 var last_contacts := {}
 var first_matches := true          ## the player's first duel.final_test_caption_matches matches (the HUD's caption)
 var _building := false
 var _slowmo := false
+
+
+## The Great Hall has no replay schema or network ID. The library is
+## its music key only. Keep selectors from leaking into other matches.
+static func _exam(o: Dictionary) -> bool:
+	if o.get("rector")!=true or o.get("mode")!="bot" or o.get("foe","bot")!="bot" \
+			or o.get("arena","library")!="library" or o.get("players",2)!=2 or o.get("local_slot",0)!=0:
+		return false
+	for key in ["ranked","cup","teams","party","training","open_arena","coop","school_lab",
+			"doubles","evaluate_maps","replica","dedicated","ghost","playback"]:
+		if o.get(key,false):
+			return false
+	return true
 
 
 ## A duel under `parent` with `o` (see opts). The first round is built at once (its bow begins).
@@ -85,6 +99,22 @@ static func start(parent: Node, o: Dictionary) -> DuelMatch:
 	if not Arenas.valid(m.opts.get("arena"), bool(o.get("ranked", false)) and not testing):
 		m.opts.arena = "courtyard"
 	m.networked = String(o.get("mode", "bot")) == "net"
+	m.rector = _exam(o)
+	if m.rector:
+		var hall = load("res://scripts/ordan/maps/great_hall.gd")
+		var tier := str(o.get("rector_tier","trials"))
+		var looks: Variant = o.get("room_looks",[])
+		var pupil: Variant = looks[0] if looks is Array and looks.size()==2 and looks[0] is Dictionary else null
+		m.opts.merge({"arena":"library","rector_tier":tier if tier in ["trials","easy","normal","hard"] else "trials",
+			"room_looks":[pupil,hall.rector_look()],"round_s":Tuning.f("duel.round_s"),
+			"rounds_to_win":Tuning.i("duel.rounds_to_win"),"max_rounds":Tuning.i("duel.max_rounds"),
+			"final_test_at_s":Tuning.f("duel.final_test_at_s"),"full_replay":false},true)
+		# The score stays through its verdict, without ten empty replay seconds.
+		m.opts.between_s = o.get("between_s",Tuning.f("hud.verdict_s"))
+		m.opts.erase("bans")
+	else:
+		m.opts.erase("rector")
+		m.opts.erase("rector_tier")
 	# A bot room needs explicit training and the same sizes as LAN.
 	var seats: Variant = o.get("players", 1 if o.get("coop") == true else 4)
 	m.opts.coop = o.get("coop") == true and not m.opts.party and not o.get("ranked", false) \
@@ -240,6 +270,8 @@ static func tier_name(tier: int) -> String:
 
 ## The foe's name the HUD shows at the bow (English; the HUD translates).
 func foe_name() -> String:
+	if rector:
+		return "Academy Rector"
 	if networked:
 		return String(opts.get("peer_name", "Duelist"))
 	return tier_name(int(opts.get("bot_tier", Tuning.i("bot.default_tier"))))
@@ -283,7 +315,7 @@ func _next_round() -> void:
 	round_i += 1
 	var rs := round_seed(int(opts.get("seed", 0)), round_i)
 	seed(rs)
-	var c := Arenas.make(opts.arena)
+	var c: Courtyard = load("res://scripts/ordan/maps/great_hall.gd").new() if rector else Arenas.make(opts.arena)
 	c.group_size = maxi(2, opts.players)
 	c.open_arena = opts.open_arena
 	c.build_seed = rs if rs != 0 else 1
@@ -341,7 +373,8 @@ func _next_round() -> void:
 	c.rules.round_over.connect(_on_round_over)
 	if opts.players > 2 or opts.coop:
 		c.rules.wizard_out.connect(_eliminated)
-	if opts.players == 2 and not opts.coop and not opts.get("dedicated", false):
+	# No ordinary replay can represent a counter return or the exam summons.
+	if not rector and opts.players == 2 and not opts.coop and not opts.get("dedicated", false):
 		replay = DuelReplay.attach(c, self)
 		if opts.get("full_replay", false) and not opts.get("probe", false) and not opts.get("cup", false) \
 				and not opts.get("ranked", false) and not opts.school_lab:
@@ -350,6 +383,8 @@ func _next_round() -> void:
 			archive.begin_round(self)
 	if c.hud != null:
 		c.hud.bind_duel(self, int(opts.get("local_slot", 0)))
+		if rector and not headless():
+			load("res://scripts/duel/rector_view.gd").attach(self)
 		if opts.coop and not headless():
 			load("res://scripts/duel/coop_view.gd").attach(self)
 		if open_rules != null and not headless():
@@ -388,7 +423,10 @@ func _duellists(rs: int) -> void:
 	if opts.players == 2 and foe in ["bot", "beginner"]:
 		var tier := int(opts.get("bot_tier", Tuning.i("bot.default_tier")))
 		var profile: Dictionary = Tuning.value("bot.beginner") if foe == "beginner" else {}
-		bot = DuelBot.attach(court, w1, tier, rs, profile)
+		if rector:
+			bot = load("res://scripts/duel/bot/rector.gd").join(court,w1,rs,round_i,opts.rector_tier)
+		else:
+			bot = DuelBot.attach(court, w1, tier, rs, profile)
 		inputs[1] = bot.input
 		casters[1] = bot.caster
 		cams[1] = bot.cam
@@ -557,7 +595,8 @@ func _stop_slot(s: int) -> void:
 
 
 func _stop_casting() -> void:
-	for s in opts.players:
+	# A forfeit may arrive between freeing the court and building the next.
+	for s in mini(opts.players,mini(inputs.size(),casters.size())):
 		_stop_slot(s)
 
 
@@ -637,7 +676,10 @@ func _on_round_over(winner_slot: int, loser_slot: int, cause: String) -> void:
 
 func _end_match() -> void:
 	_set_phase("match_over")
-	if not opts.coop and not opts.school_lab and not opts.get("cup", false) and not headless() and not bool(opts.get("probe", false)):
+	if rector:
+		if winner==0 and last.get("cause")!="forfeit" and is_instance_valid(court):
+			court.call("lift_banners")
+	elif not opts.coop and not opts.school_lab and not opts.get("cup", false) and not headless() and not bool(opts.get("probe", false)):
 		Save.set_value("duel_matches_played", _played() + 1)
 	match_ended.emit(winner, score.duplicate())
 
@@ -645,7 +687,7 @@ func _end_match() -> void:
 ## A caller with its own exit flow (the academy) can retain its usual
 ## timed return if this game is not reviewable.
 func show_review(done: Callable, standalone := false) -> bool:
-	if headless() or phase != "match_over" or last.get("cause") == "forfeit" or archive == null \
+	if rector or headless() or phase != "match_over" or last.get("cause") == "forfeit" or archive == null \
 			or not archive.complete(round_i) or not is_inside_tree() or is_queued_for_deletion() or has_node("DuelReview"):
 		return false
 	load("res://scripts/duel/replay_view.gd").open(self, done, standalone)

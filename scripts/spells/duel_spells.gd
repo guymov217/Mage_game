@@ -106,7 +106,7 @@ func foes_of(w: Wizard) -> Array:
 	var visitors := court.get_node_or_null("OpenCreatures")
 	if visitors != null:
 		for actor: Creature in visitors.active:
-			if actor.alive:
+			if actor.alive and not (duel != null and duel.rector and w != null and actor.memory.get("summoner",-1) == w.slot):
 				out.append(actor)
 	return out
 
@@ -164,6 +164,11 @@ func _play_cast(ev: CastEvent, copies: Array) -> SpellFx:
 			b.strike(ev.tip, -ev.aim_dir, "none")
 		return b
 	if s.form == "bolt":
+		var duel := court.get_parent() as DuelMatch
+		if duel != null and duel.rector and duel.round_i == 3 and s.subject == "beasts":
+			var flock := court.get_node_or_null("OpenCreatures")
+			if flock != null and flock.has_method("summon_cast") and flock.summon_cast(ev):
+				return null
 		var magic := court.get_node_or_null("PartyMagic")
 		if magic != null and magic.experimental(ev):
 			return null

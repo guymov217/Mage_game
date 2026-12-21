@@ -28,6 +28,7 @@ var maker: LookMaker
 var theme: ThemePlayer
 var _place_t := 0.0
 var _league_address := ""
+const Exam = preload("res://scripts/ordan/hub/exam_board.gd")
 var class_guide: Control
 
 
@@ -111,6 +112,9 @@ func _wire_hub(hub: AcademyHub) -> void:
 		theme = ThemePlayer.make(self, state in ["duel", "league"])
 	hub.process_mode = Node.PROCESS_MODE_PAUSABLE
 	hub.ui = ui
+	if Exam.unlocked():
+		var desk := HubKit.at(hub.HALL.position.x+0.85,37.5,hub.hall_floor_y+1.7)
+		hub.spots.append(HubSpot.make(hub,desk,"use","Academy Rector","","",1.35,exam_board))
 	hub.duel_requested.connect(_to_duel)
 	hub.lab_requested.connect(enter_lab)
 	hub.course_requested.connect(enter_course)
@@ -551,7 +555,7 @@ func back_to_academy() -> void:
 	_busy = true
 	ui.close_pause()
 	await _leave_duel()
-	open_hub("dais_" + duel_mode if duel_mode != "" else "court")
+	open_hub("court" if duel_mode in ["","rector"] else "dais_" + duel_mode)
 	ui.reveal(Tuning.f("hub.fade_s"))
 	_busy = false
 
@@ -772,6 +776,9 @@ func _leave_workshop() -> void:
 func enter_course(restart := false, review := -1, path := "") -> void:
 	if _busy or not in_hub or state!="hub" or overlay!=null or ui.paused or ui.book!=null:
 		return
+	if path=="story" and Exam.complete() and not Exam.graduated():
+		_start_exam()
+		return
 	_busy=true
 	input.release_controls()
 	theme.fade_out(Tuning.f("hub.fade_s"))
@@ -788,6 +795,7 @@ func enter_course(restart := false, review := -1, path := "") -> void:
 	await get_tree().process_frame
 	scene=course
 	course.returned.connect(_leave_course)
+	course.rector_requested.connect(_start_exam)
 	course.open_prepared()
 	move_child(input,-1)
 	move_child(ui,-1)
@@ -867,5 +875,102 @@ func _leave_class(action: String, target: int) -> void:
 				ui.add_child(class_guide)
 			class_guide.call("follow",target)
 		"trial": enter_course(false,target)
-		"story", "garden", "sky", "atlas", "ink", "moth", "mirror", "visitors", "expert": enter_course(false,-1,action)
+		"story", "garden", "sky", "atlas", "ink", "moth", "mirror", "lecture", "visitors", "expert": enter_course(false,-1,action)
+		"rector": exam_board()
 		"journal": open_class()
+
+
+# The Great Hall lives only in this local session. The same bookmark
+# opens the examination from the lecture, the journal and the duel board.
+func exam_board() -> void:
+	if _busy or overlay != null or state!="hub" or ui.paused or ui.book!=null or not Exam.unlocked():
+		return
+	if not scene is AcademyHub or not scene.queued.is_empty():
+		return
+	input.release_controls()
+	ui.show_card("","")
+	ui.show_prompt("")
+	_exam_panel()
+
+
+func _exam_panel(duel: DuelMatch = null) -> void:
+	var panel := Exam.new()
+	overlay = panel
+	ui.add_child(panel)
+	if duel:
+		panel.summary(duel)
+	panel.finished.connect(_exam_pick,CONNECT_ONE_SHOT)
+	if not headless:
+		Input.mouse_mode=Input.MOUSE_MODE_VISIBLE
+
+
+func _exam_pick(action: String, level: int) -> void:
+	overlay.queue_free()
+	overlay=null
+	if not headless:
+		Input.mouse_mode=Input.MOUSE_MODE_CAPTURED
+	if action=="rector":
+		_start_exam(level)
+	elif scene is DuelMatch:
+		back_to_academy()
+
+
+func _start_exam(level := 0) -> void:
+	if _busy or overlay!=null or ui.paused or ui.book!=null or not Exam.unlocked():
+		return
+	if state=="hub":
+		if not scene is AcademyHub or not scene.queued.is_empty():
+			return
+	elif state=="duel":
+		if not scene is DuelMatch or not scene.rector or not scene.decided:
+			return
+	elif state!="course":
+		return
+	if level<0 or level>=Exam.TIERS.size() or (level>0 and not Exam.graduated()):
+		return
+	_busy=true
+	input.release_controls()
+	var fade := Tuning.f("hub.fade_s")
+	if is_instance_valid(theme):
+		theme.fade_out(fade)
+	if scene is DuelMatch:
+		scene.fade_music(fade)
+	await ui.cover("rector",fade)
+	if is_instance_valid(theme):
+		theme.stop()
+		theme.queue_free()
+		theme=null
+	_drop_scene()
+	in_hub=false
+	duel_mode="rector"
+	state="duel"
+	await get_tree().process_frame
+	var duel := DuelMatch.start(self,{"mode":"bot","foe":"bot","arena":"library","rector":true,
+			"headless":headless,"rector_tier":Exam.TIERS[level],"seed":int(Time.get_ticks_msec()%2147483646)+1,
+			"wands":[preload("res://scripts/duel/wand_parts.gd").saved(Save)],
+			"room_looks":[saved_look(),preload("res://scripts/ordan/maps/great_hall.gd").rector_look()]})
+	duel.process_mode=Node.PROCESS_MODE_PAUSABLE
+	duel.match_ended.connect(_exam_ended.bind(duel),CONNECT_ONE_SHOT)
+	scene=duel
+	move_child(input,-1)
+	move_child(ui,-1)
+	if not headless:
+		Input.mouse_mode=Input.MOUSE_MODE_CAPTURED
+	await ui.reveal(fade).finished
+	_busy=false
+
+
+func _exam_ended(_winner: int, _score: Array, duel: DuelMatch) -> void:
+	if _busy or scene!=duel:
+		return
+	var success := Exam.sign(duel)
+	if success and Exam.graduated() and not headless:
+		var seal := preload("res://scripts/ordan/hub/graduation_art.gd").celebrate(duel.court)
+		if seal and duel.court.hud:
+			# The brass insignia occupies the usual victory caption area.
+			duel.court.hud.hide()
+	input.release_controls()
+	if not headless:
+		await get_tree().create_timer(1.65 if success else 0.85,true,false,true).timeout
+	if is_instance_valid(duel) and scene==duel and not _busy:
+		_exam_panel(duel)

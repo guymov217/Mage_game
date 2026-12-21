@@ -390,6 +390,12 @@ static func ward_contact(sp: SolidPieces, p: SolidPieces.Piece, f: Fighter, at_b
 	var pn := pane(f, p.prev if p.prev.distance_to(at_body) > 0.05 else at_body - p.vel.normalized())
 	var at: Vector3 = pn.at
 	var n: Vector3 = pn.n
+	# Only the offline Rector duel installs this callback, on its own
+	# sweep. The ordinary front, obstruction and dodge checks already ran.
+	if sp != null and sp.has_meta(&"exam_counter"):
+		var counter: Callable = sp.get_meta(&"exam_counter")
+		if counter.is_valid() and counter.call(p, f, at):
+			return
 	var law := SpellContact.resolve(p.cls, "ward", p.mass_kg, p.vel, Vector3.ZERO, n, INF, false, p.count_mult)
 	p.ward_hit = true
 	p.ward_f = f.get_instance_id()   # SolidPieces already recorded this contact and its age.

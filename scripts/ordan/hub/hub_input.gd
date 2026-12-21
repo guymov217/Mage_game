@@ -103,7 +103,7 @@ func _input(ev: InputEvent) -> void:
 		if key == KEY_F5:
 			session.call("enter_course",false,-1,"garden" if ev.shift_pressed else "story")
 		elif key == KEY_F12:
-			session.call("enter_course",false,-1,"mirror")
+			session.call("enter_course",false,-1,"lecture" if ev.shift_pressed else "mirror")
 		elif key == KEY_F11:
 			session.call("enter_course",false,-1,"moth")
 		elif key == KEY_F10:

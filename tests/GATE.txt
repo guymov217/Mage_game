@@ -294,3 +294,12 @@ test_moth_chapter
 test_mirror_boss
 test_mirror_puzzle
 test_mirror_chapter
+test_lecture_puzzle
+test_lecture_chapter
+test_lecturer_boss
+test_great_hall
+test_graduation_art
+test_rector
+test_rector_summons
+test_rector_match
+test_graduation

@@ -95,6 +95,7 @@ static func open(parent: Node, index: int, headless: bool, mixed_chapter := fals
 		5: c = load("res://scripts/ordan/maps/ink_vault.gd").new()
 		6: c = load("res://scripts/ordan/maps/moth_hall.gd").new()
 		7: c = load("res://scripts/ordan/maps/mirror_hall.gd").new()
+		8: c = load("res://scripts/ordan/maps/lecture_hall.gd").new()
 		_: c = Courtyard.new()
 	c.trial_room = true
 	parent.add_child(c)
@@ -117,7 +118,7 @@ static func open(parent: Node, index: int, headless: bool, mixed_chapter := fals
 	if not headless:
 		if chapter == 1:
 			(c as LibraryDuel).hall.light_duelists(c.wizards)
-		d._score = OrdanScore.attach(c, "library" if chapter in [1,4,5,6,7] else "courtyard", c.wizards, c.columns)
+		d._score = OrdanScore.attach(c, "library" if chapter in [1,4,5,6,7,8] else "courtyard", c.wizards, c.columns)
 		d._score.begin()
 	d._begin(start)
 	return d
@@ -145,7 +146,7 @@ func _begin(start: Vector3) -> void:
 		add_child(visitors)
 		visitors.start(self)
 		first = player() + Vector3(6.4,0.1,0)
-	elif activity in ["scribe","canal","frost","prism","lift","seal","bones","sluice","eyes","loom","pulse","chimes"]:
+	elif activity in ["scribe","canal","frost","prism","lift","seal","bones","sluice","eyes","loom","pulse","chimes","pipes","quill"]:
 		var puzzle := "observatory_puzzle" if activity in ["frost","prism"] else "academy_mystery"
 		if activity in ["lift","seal"]:
 			puzzle = "atlas_puzzle"
@@ -155,6 +156,8 @@ func _begin(start: Vector3) -> void:
 			puzzle = "moth_puzzle"
 		elif activity in ["pulse","chimes"]:
 			puzzle = "mirror_puzzle"
+		elif activity in ["pipes","quill"]:
+			puzzle = "lecture_puzzle"
 		mystery = load("res://scripts/creatures/%s.gd" % puzzle).new()
 		add_child(mystery)
 		mystery.start(self)
@@ -191,6 +194,8 @@ func _begin(start: Vector3) -> void:
 		target = Boss.Mother.aim(active[0])
 	elif key == "mirror_double" and not active.is_empty() and active[0].memory.has("double"):
 		target = Boss.Prism.aim(active[0])
+	elif key == "forgotten_lecturer" and not active.is_empty() and active[0].memory.has("lecture"):
+		target = Boss.Lecturer.aim(active[0])
 	elif mixed:
 		target.y = 0.25
 	# Account for the camera shoulder offset and the height above the pivot.
@@ -396,7 +401,9 @@ func _dispatch(ev: CastEvent) -> void:
 		for a: Creature in active.duplicate():
 			if a.alive:
 				_ai(a).cast(a, s.subject, s.form, s.power, ev.lock_point, s.payload)
-	projectiles.launch(ev)
+	var shot: CastEvent = Boss.Lecturer.judged(self,ev)
+	if shot != null:
+		projectiles.launch(shot)
 
 
 # The contact has already been swept against the exact voxel. Use the same

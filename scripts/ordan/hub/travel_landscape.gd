@@ -10,7 +10,7 @@ const SNOW := Color("fff1ca")
 const BLUE := Color("8cdeec")
 const LEAF := Color("79e0ae")
 const PROFILES := {
-	"mirror": Color("367577"), "moth": Color("775478"), "ink": Color("388898"), "atlas": Color("b87568"), "academy": Color("647298"), "library": Color("a57178"),
+	"lecture": Color("8a455d"), "mirror": Color("367577"), "moth": Color("775478"), "ink": Color("388898"), "atlas": Color("b87568"), "academy": Color("647298"), "library": Color("a57178"),
 	"greenhouse": Color("45958d"), "observatory": Color("7769a3"),
 	"duel": Color("926078"), "practice": Color("59869b"),
 	"maker": Color("b57162"), "league": Color("88638b"),
@@ -363,10 +363,46 @@ static func _mirrors(c: Control, base: Vector2, t: float) -> void:
 			_cut(c,[-0.35,0,0,-1,0.41,0,0,0.86],BLUE if k%2 else SNOW,at,h)
 
 
+static func _lecture(c: Control, base: Vector2, t: float) -> void:
+	# An open-air belfry above a stepped lecture hall. A quill traces
+	# a circling stroke over the gold clapper.
+	for side: float in [-1.0,1.0]:
+		_hall(c,base+Vector2(150*side,0),0.87,GOLD,t)
+		_tower(c,base+Vector2(221*side,0),0.61,t)
+		_tower(c,base+Vector2(95*side,0),1.13,t)
+		_cut(c,[-24,0,-22,-222,-9,-299,8,-348,21,-219,25,0],INK,base+Vector2(side*75,0))
+		for k in 4:
+			_light(c,base+Vector2(side*72,-38-k*34),0.87,GOLD)
+	_cut(c,[-148,-235,-54,-321,0,-403,55,-319,140,-232,63,-257,0,-299,-59,-258],INK,base)
+	_cut(c,[-106,-251,-46,-314,0,-394,38,-321,-2,-335,-35,-301],EDGE,base)
+	_cut(c,[-61,0,-61,-114,0,-157,62,-113,62,0],INK,base)
+	_cut(c,[-54,-11,-52,-94,0,-118,52,-94,54,-11],SLATE,base)
+	_dial(c,base+Vector2(0,-70),32,GOLD,t)
+	var yoke := base+Vector2(0,-299)
+	_aura(c,yoke+Vector2(0,80),164,Color(GOLD,0.81))
+	c.draw_line(yoke-Vector2(0,16),yoke+Vector2(0,10),GOLD,7,true)
+	var swing := Vector2.DOWN.rotated(sin(t*2.4)*0.22)
+	var ball := yoke+swing*118
+	c.draw_line(yoke,ball,INK,6,true)
+	c.draw_circle(ball,11,SNOW,true,-1.0,true)
+	_cut(c,[-57,91,-40,77,-33,31,-22,15,0,7,22,15,33,31,40,77,57,91],GOLD,yoke)
+	_cut(c,[-45,83,-34,70,-28,34,-12,18,-8,29,-17,68,-21,82],SNOW,yoke)
+	_cut(c,[-52,91,-32,82,36,82,53,91],SLATE,yoke)
+	_star(c,yoke+Vector2(5,53),17,SNOW)
+	var quill := base+Vector2(56,-344)
+	_cut(c,[0,0,22,-74,44,-66,37,-93,113,-142,102,-93,85,-79,92,-72,41,-44],SNOW,quill)
+	_cut(c,[0,0,30,-73,41,-60,56,-85,104,-133],GOLD,quill)
+	for i in 28:
+		var p := quill+Vector2(-i*4,12*sin(0.31*i)+3.0*i)
+		_star(c,p,(2+1.12*sin(t*3.2+i*0.43))*(1.0-i/37.0),SNOW)
+
+
 static func _destination(c: Control, place: String, t: float) -> void:
 	var base := Vector2(1091,554)
 	_cut(c,[795,588,862,523,935,537,1064,524,1209,536,1305,524,1370,596],INK)
 	match place:
+		"lecture":
+			_lecture(c,base,t)
 		"mirror":
 			_mirrors(c,base,t)
 		"moth":
