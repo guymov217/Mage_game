@@ -25,6 +25,10 @@ var relics: Variant # Only interactive college arenas own a prop controller.
 
 
 func can_read_trace(viewer: Wizard, source: Wizard) -> bool:
+	if viewer!=source:
+		var magic:=get_node_or_null("PartyMagic")
+		if magic!=null and magic.lab!=null and magic.lab.perception!=null and magic.lab.perception.veiled(source):
+			return false
 	if relics == null or relics.fog <= 0.0 or viewer == source:
 		return true
 	return is_instance_valid(viewer) and is_instance_valid(source) and is_instance_valid(viewer.f.torso) \

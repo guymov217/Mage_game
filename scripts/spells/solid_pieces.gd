@@ -320,7 +320,11 @@ func of_cast(cast: int) -> Array:
 ## Where a piece is now (world): a lodged one rides its part.
 func world_xform(p: Piece, interpolated := false) -> Transform3D:
 	if p.state == LODGED and is_instance_valid(p.part):
-		var pt: Transform3D = p.part.get_global_transform_interpolated() if interpolated and p.part.is_inside_tree() else p.part.global_transform
+		# A respawn removes the old body before Godot frees it. Its node can
+		# still be valid, but only the last sampled world pose is meaningful.
+		if not p.part.is_inside_tree():
+			return Transform3D(p.basis, p.pos)
+		var pt: Transform3D = p.part.get_global_transform_interpolated() if interpolated else p.part.global_transform
 		return pt * p.local
 	if interpolated:
 		var k := Engine.get_physics_interpolation_fraction()
@@ -1338,7 +1342,7 @@ func _ride(p: Piece, dt: float) -> void:
 
 func _fall_out(p: Piece, counted: bool) -> void:
 	var x := world_xform(p)
-	var pv := p.part.linear_velocity if p.part != null and is_instance_valid(p.part) else Vector3.ZERO
+	var pv := p.part.linear_velocity if is_instance_valid(p.part) and p.part.is_inside_tree() else p.last_pv
 	p.state = LOOSE
 	p.ground = false
 	p.basis = x.basis.orthonormalized()

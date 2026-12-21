@@ -2,6 +2,7 @@ extends MeshInstance3D
 ## A short, world-space accent at the actual sweep contact. One mesh for
 ## both schools. The opening expands, the payload answers from inside it.
 ## Neither this renderer nor the school gallery calls any combat function.
+const DoubleImpact := preload("res://scripts/duel/double_impact.gd")
 const PALETTE := {
 	"fire": ["ff531b", "ffd665"], "water": ["1777ea", "96ecff"], "earth": ["a76635", "ffc779"],
 	"air": ["80d9ba", "f3fff3"], "ice": ["2dc9eb", "defaff"], "lightning": ["ffb413", "ffffac"],
@@ -79,6 +80,16 @@ func render(t: float) -> void:
 	pen.clear_surfaces()
 	pen.surface_begin(Mesh.PRIMITIVE_TRIANGLES, material)
 	stroke_count = 0
+	if primary == secondary and DoubleImpact.FLIGHTS.has(primary):
+		tint = Color(PALETTE[primary][0])
+		glow = Color(PALETTE[primary][1])
+		alpha = 1.0 - smoothstep(0.61, 1.0, t)
+		size_k = lerpf(0.62, 1.0, smoothstep(0.0, 0.17, t))
+		offset = O
+		turn = 0.0
+		DoubleImpact.draw(self, primary, t, tint, glow)
+		pen.surface_end()
+		return
 	var pair := not secondary.is_empty()
 	var twice := primary == secondary
 	for stage in (2 if pair else 1):

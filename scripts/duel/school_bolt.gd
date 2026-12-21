@@ -16,6 +16,17 @@ var mirrors := {}
 var trick_after := -1.0
 var last_body: SolidPieces.Piece
 var portals: Node
+var forces
+var support
+var perception
+
+
+static func double_path(id:String) -> String:
+	if id in ["life","blood","lightning","sound"]:
+		return "support"
+	if id in ["light","shadow","illusion","psychic"]:
+		return "perception"
+	return "forces"
 
 
 func _ready() -> void:
@@ -116,6 +127,9 @@ func _impact(p: SolidPieces.Piece, hit: Dictionary, shared: Dictionary) -> void:
 			portals.mark(hit.at, axis, shared.double, p.caster)
 		elif names[0] == "arcane" and portals != null:
 			portals.dispel(hit.at)
+	if forces:
+		for cancel: String in names:
+			forces.dispel(at,cancel)
 	var debris := {}
 	for id: String in shared.effects:
 		var k: float = shared.effects[id]
@@ -124,7 +138,27 @@ func _impact(p: SolidPieces.Piece, hit: Dictionary, shared: Dictionary) -> void:
 			# Stable per cast, no recursion, no free repeats or random damage.
 			school = VOLATILE[posmod(p.cast + int(duel.opts.get("seed", 0)), VOLATILE.size())]
 		reacted.emit(school, at, k)
-		impulse += _reaction(school, p.caster, f, hit.part, at, axis, k, debris)
+		if not shared.double:
+			impulse += _reaction(school,p.caster,f,hit.part,at,axis,k,debris)
+			continue
+		# A clean double owns one response instead of replaying the single
+		# twice. Even Chaos shares its copies, cost and contact gate.
+		match double_path(id):
+			"support":
+				if support==null:
+					support=preload("res://scripts/duel/double_support.gd").new()
+					add_child(support)
+				impulse+=support.resolve(self,id,p.caster,f,hit.part,at,axis,k,shared.reverse)
+			"perception":
+				if perception==null:
+					perception=preload("res://scripts/duel/double_perception.gd").new()
+					add_child(perception)
+				impulse+=perception.resolve(self,id,p.caster,f,hit.part,at,axis,k,shared.reverse)
+			"forces":
+				if forces==null:
+					forces=preload("res://scripts/duel/double_force.gd").new()
+					add_child(forces)
+				impulse+=forces.resolve(id,p.caster,f,hit.part,at,axis,k,shared.reverse,p.cast)
 	# Aggregate both halves BEFORE claiming control. Never add an extra hit.
 	if not impulse.is_zero_approx():
 		_move(f if f != null else duel.wizard(1 - p.caster.slot).f, impulse)
@@ -293,11 +327,15 @@ func _hint(f: Fighter, k: float) -> void:
 
 
 func _perception(id: String, caster: Fighter, at: Vector3, side: Vector3, k: float) -> void:
+	if id=="light" and perception:
+		perception.reveal_at(at)
 	var foe := duel.wizard(1 - caster.slot).f
 	if not _live(foe) or at.distance_to(foe.torso.global_position) > float(cfg.radius_m) or not _clear(at, foe.torso.global_position):
 		return
 	if id == "light":
 		mirrors.clear()
+		if perception:
+			perception.dispel()
 		Art.mark(duel.court, at, id, float(cfg.max_s) * k, duel.wizard(1 - caster.slot).f.torso)
 		return
 	if duel.clock < trick_after:
@@ -315,6 +353,10 @@ func _perception(id: String, caster: Fighter, at: Vector3, side: Vector3, k: flo
 
 
 func perceived(human: Dictionary) -> Dictionary:
+	if perception:
+		var echo:Variant=perception.perceived(human)
+		if echo is Dictionary:
+			return echo
 	var m: Dictionary = mirrors.get(human.slot, {})
 	if m.is_empty() or duel.clock >= float(m.end):
 		return human

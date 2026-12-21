@@ -158,7 +158,7 @@ func _face_view() -> void:
 	# Hide just the rendered ink. A bot observing from another angle
 	# must still evaluate its own sightline and distance independently.
 	var room := get_parent() as Courtyard
-	if room != null and room.relics != null and room.relics.fog > 0.0 and is_instance_valid(core):
+	if room != null and is_instance_valid(core) and ((room.relics != null and room.relics.fog > 0.0) or room.has_node("PartyMagic")):
 		var show_ink := not eye is MagisterCam or room.can_read_trace(eye.wizard, _wizard)
 		core.visible = show_ink
 		halo.visible = show_ink

@@ -304,3 +304,9 @@ test_rector_summons
 test_rector_match
 test_graduation
 test_color_vision
+test_double_impact
+test_phase8_pairs
+test_double_support
+test_lodged_respawn
+test_double_force
+test_double_perception
