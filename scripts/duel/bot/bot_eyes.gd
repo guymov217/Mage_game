@@ -86,9 +86,10 @@ func visible(cam: MagisterCam, p: Vector3) -> bool:
 func _opponent(c: Courtyard, ci: CasterInput, state: Dictionary) -> Wizard:
 	var own := ci.wizard
 	var players := c.wizards.size()
-	var team := RoundRules.team_leader(own.slot, players)
+	var team := RoundRules.team_leader(own.slot, players) if c.rules.teams else own.slot
+	var team_size := (players >> 1) if c.rules.teams else 1
 	var allies := PackedVector3Array()
-	for slot in range(team, team + (players >> 1)):
+	for slot in range(team, team + team_size):
 		var ally: Wizard = c.wizards[slot]
 		if ally == own or c.rules.out.has(ally.get_instance_id()) or not is_instance_valid(ally.f.torso):
 			continue
@@ -99,7 +100,7 @@ func _opponent(c: Courtyard, ci: CasterInput, state: Dictionary) -> Wizard:
 	var selected: Wizard
 	var origin := own.f.torso.global_position
 	for w: Wizard in c.wizards:
-		if RoundRules.team_leader(w.slot, players) == team or c.rules.out.has(w.get_instance_id()):
+		if (w.slot >= team and w.slot < team + team_size) or c.rules.out.has(w.get_instance_id()):
 			continue
 		if not w.f.alive or not is_instance_valid(w.f.torso):
 			continue
@@ -118,7 +119,8 @@ func _opponent(c: Courtyard, ci: CasterInput, state: Dictionary) -> Wizard:
 func see(c: Courtyard, ci: CasterInput, now: float) -> Dictionary:
 	var w := ci.wizard
 	var state := {"t": now, "foe": {}, "incoming": []}
-	var other: Wizard = _opponent(c, ci, state) if c.rules.teams else c.wizards[1 - w.slot]
+	var group := c.wizards.size() > 2
+	var other: Wizard = _opponent(c, ci, state) if group else c.wizards[1 - w.slot]
 	if other != null and (not is_instance_valid(enemy_input) or enemy_input.wizard != other):
 		enemy_input = null
 		for child in c.get_children():
@@ -126,7 +128,7 @@ func see(c: Courtyard, ci: CasterInput, now: float) -> Dictionary:
 				enemy_input = child
 				break
 	var f := other.f if other != null else null
-	if f != null and is_instance_valid(f.torso) and (c.rules.teams or visible(ci.cam, f.torso.global_position)):
+	if f != null and is_instance_valid(f.torso) and (group or visible(ci.cam, f.torso.global_position)):
 		var arm: VoxelPart = f.by_name.get("forearm" + other.wand_side())
 		var human := {"slot": other.slot, "pos": f.torso.global_position, "vel": f.torso.linear_velocity,
 			"facing": other.face_yaw, "airborne": other.airborne(), "down": f.state != "stand",

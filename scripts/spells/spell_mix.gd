@@ -599,18 +599,23 @@ func _field(v: Dictionary) -> void:
 ## Only a real, expanded cloud hides a sight line. The floor clears first.
 func obscures(a: Vector3, b: Vector3) -> bool:
 	for v in active:
-		if float(v["until"]) <= age or v.shape not in ["cloud","corridor","vortex"] or kind not in ["steam_cloud","steam_lane","blizzard"]:
-			continue
-		var h := Look.steam_lift(age - float(v.born), cfg) if kind != "blizzard" else 0.0
-		var centre: Vector3 = v.at + UP * h
-		var pt: Vector3 = Geometry3D.get_closest_point_to_segment(centre, a, b)
-		if v.shape == "corridor" and (v.at as Vector3).distance_squared_to(v.to) > 0.00001:
-			var pair := Geometry3D.get_closest_points_between_segments(a, b, centre, (v.to as Vector3) + UP * h)
-			pt = pair[0]
-			centre = pair[1]
-		if pt.distance_to(centre) < float(v.radius) and pt.y + float(cfg.splash_height_m) >= centre.y:
+		if float(v["until"]) > age and field_obscures(kind, v, age - float(v.born), cfg, a, b):
 			return true
 	return false
+
+
+## Visible fields on a guest use the same rising volume as the host's reaction.
+static func field_obscures(effect: String, v: Dictionary, elapsed: float, rules: Dictionary, a: Vector3, b: Vector3) -> bool:
+	if v.shape not in ["cloud","corridor","vortex"] or effect not in ["steam_cloud","steam_lane","blizzard"]:
+		return false
+	var h := Look.steam_lift(elapsed, rules) if effect != "blizzard" else 0.0
+	var centre: Vector3 = v.at + UP * h
+	var pt := Geometry3D.get_closest_point_to_segment(centre, a, b)
+	if v.shape == "corridor" and (v.at as Vector3).distance_squared_to(v.to) > 0.00001:
+		var pair := Geometry3D.get_closest_points_between_segments(a, b, centre, (v.to as Vector3) + UP * h)
+		pt = pair[0]
+		centre = pair[1]
+	return pt.distance_to(centre) < float(v.radius) and pt.y + float(rules.splash_height_m) >= centre.y
 
 
 func _fragments(at: Vector3, dir: Vector3, J: float, _f: Fighter, _part: VoxelPart) -> void:

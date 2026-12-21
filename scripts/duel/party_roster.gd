@@ -88,6 +88,12 @@ func _physics_process(_dt: float) -> void:
 	if _camera is MagisterCam:
 		exclude = (_camera as MagisterCam).own_rids()
 	var space := _camera.get_world_3d().direct_space_state
+	# Sample once for all heads. A replica has only visual fields here,
+	# a local arena has active spell reactions and material clouds.
+	var cover: Array[Node] = [duel.court.matter]
+	for effect in duel.court.get_node("DuelSpells").get_children():
+		if effect.has_method("obscures") and not effect.is_queued_for_deletion():
+			cover.append(effect)
 	for i in duel.score.size():
 		if i == slot or i == watching or duel.is_out(i):
 			continue
@@ -103,6 +109,10 @@ func _physics_process(_dt: float) -> void:
 		var hit := space.intersect_ray(ray)
 		if hit.is_empty() or (hit.collider is VoxelPart and hit.collider.fighter == f):
 			_clear[i] = f.head
+			for effect in cover:
+				if effect.obscures(_camera.global_position, at):
+					_clear.erase(i)
+					break
 
 
 func refresh() -> void:

@@ -32,6 +32,9 @@ class SurfaceView extends Node:
 	var paint := preload("res://scripts/spells/prop_fire.gd").new()
 	var clouds := []
 
+	func obscures(a: Vector3, b: Vector3) -> bool:
+		return Matter.clouds_obscure(clouds, a, b)
+
 	func apply(b: Breakable, a: Array) -> void:
 		match a[0]:
 			"light":
@@ -70,10 +73,14 @@ class SurfaceView extends Node:
 # A replica has no SpellMix node, so a pool can never apply a second hit locally.
 class Field extends VoxelShape:
 	const Art := preload("res://scripts/ordan/vfx/mixed_fx.gd")
+	var rules: Dictionary = Tuning.value("combo.duel")
 	var data := {}
 	var age := 0.0
 	var kind := ""
 	var schools: PackedStringArray
+
+	func obscures(a: Vector3, b: Vector3) -> bool:
+		return age < float(data.life) and DuelSpells.SpellMix.field_obscures(kind, data, age, rules, a, b)
 
 	func refresh(a: Array) -> void:
 		schools = a[2].split("+")
@@ -343,7 +350,7 @@ func apply(events: Array) -> bool:
 					continue
 				if not is_instance_valid(_surfaces):
 					_surfaces = SurfaceView.new()
-					_court.add_child(_surfaces)
+					_court.get_node("DuelSpells").add_child(_surfaces)
 				_surfaces.apply(_props[a[1]], a)
 			"shared":
 				var players := _court.wizards.size()
@@ -370,7 +377,7 @@ func _field(a: Array) -> void:
 			return
 		var node := Field.new()
 		node.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
-		_court.add_child(node)
+		_court.get_node("DuelSpells").add_child(node)
 		_fields[id] = node
 	_fields[id].refresh(a)
 

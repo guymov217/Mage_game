@@ -805,6 +805,24 @@
   "scripts/duel/league/queue_view.gd",
   "scripts/duel/party_view.gd"
  ],
+ "Whirlwind": [
+  "scripts/duel/party_view.gd"
+ ],
+ "Mana rush": [
+  "scripts/duel/party_view.gd"
+ ],
+ "Wild leap": [
+  "scripts/duel/party_view.gd"
+ ],
+ "Face your landing": [
+  "scripts/duel/party_view.gd"
+ ],
+ "Dash to dodge": [
+  "scripts/duel/party_view.gd"
+ ],
+ "Mana and dashes restored": [
+  "scripts/duel/party_view.gd"
+ ],
  "Waiting for friends": [
   "scripts/duel/league/queue_view.gd"
  ],

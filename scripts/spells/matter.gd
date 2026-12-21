@@ -169,7 +169,12 @@ func contact_prop(b: Breakable, at: Vector3, school: String, mix: Variant = null
 
 
 func obscures(a: Vector3, b: Vector3) -> bool:
-	for v: Dictionary in clouds:
+	return clouds_obscure(clouds, a, b)
+
+
+## The replica keeps its visible clouds separate from the frozen simulation.
+static func clouds_obscure(visible_clouds: Array, a: Vector3, b: Vector3) -> bool:
+	for v: Dictionary in visible_clouds:
 		var point := Geometry3D.get_closest_point_to_segment(v.centre, a, b)
 		if point.distance_to(v.centre) < float(v.radius) * float(v.density):
 			return true

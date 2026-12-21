@@ -22,15 +22,29 @@ func test_party_cue_is_derived_from_the_round_clock_for_both_seats() -> void:
 	var after := Tuning.f("party.after_s")
 	t.check(first == 4.0 and warning == 2.0 and interval >= 7.0 and interval <= 9.0 and after == 1.0, "clear lead and spacing")
 	for r in range(1, 5):
-		for i in 5:
+		for i in 6:
 			var when := first + i * interval
 			var event := Rules.cue(r, when - warning)
-			t.check(event.index == i and event.id == names[(i + r - 1) % 3] and event.due == warning, "warning rotates by round")
+			t.check(event.index == i and event.due == warning, "warning precedes the event")
+			if i < 3:
+				t.eq(event.id, names[(i + r - 1) % 3], "duel opening rotates by round")
 			t.check(Rules.cue(r, when).due == 0.0 and Rules.cue(r, when).id == event.id, "warning names actual pulse")
 			var tail := Rules.cue(r, when + after * 0.5)
 			t.check(tail.index == i and tail.due < 0.0, "brief aftermath")
 			var next := Rules.cue(r, when + after)
 			t.check(next.index == i + 1 and next.due == interval - after, "next countdown without local state")
+	for seats in [2, 3, 4]:
+		for match_seed in [1, 2, 7, 10, 31]:
+			for r in range(1, 4):
+				var order := []
+				for i in 6:
+					var when := first + i * interval
+					var event := Rules.cue(r, when - warning, match_seed, seats)
+					t.check(event.id not in order and when < Tuning.f("party.round_s"), "six unique events")
+					t.eq(event.id, Rules.cue(r, when, match_seed, seats).id, "spectator and host agree")
+					t.eq(event.id in Rules.SURPRISES, i >= 3 if seats == 2 else i % 2 == 1, "party schedule")
+					t.check(event.id != "rush" or when <= 36.0, "allow at least nine seconds to spend the mana")
+					order.append(event.id)
 
 
 func test_party_moves_both_bodies_once_per_pulse_without_automatic_damage() -> void:

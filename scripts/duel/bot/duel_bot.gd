@@ -114,7 +114,8 @@ func _physics_process(dt: float) -> void:
 	var foe: Dictionary = _seen.foe
 	# The roster announces eliminations to everyone. A sighting which
 	# is still in the reaction queue must not revive an eliminated foe.
-	if court.rules.teams and not foe.is_empty() and court.rules.out.has(court.wizards[foe.slot].get_instance_id()):
+	var group := court.wizards.size() > 2
+	if group and not foe.is_empty() and court.rules.out.has(court.wizards[foe.slot].get_instance_id()):
 		foe = {}
 		_last_pos = Vector3.INF
 	if not foe.is_empty():
@@ -128,7 +129,7 @@ func _physics_process(dt: float) -> void:
 		input.unpress(_ward_button)
 		_ward_button = -1
 		_note("lower")
-	if input.fire_held and (clock >= _beam_end or (court.rules.teams and foe.is_empty())):
+	if input.fire_held and (clock >= _beam_end or (group and foe.is_empty())):
 		input.unpress(input.fire_hand)
 		_note("end_beam")
 	_answer(me, foe)
@@ -157,7 +158,7 @@ func _physics_process(dt: float) -> void:
 			# A charge cannot be cancelled. Lift the wand away from the
 			# partner before the normal automatic release.
 			_aim_high(me.pos, dt)
-		elif court.rules.teams and (not _last_pos.is_finite() or clock - _last_seen_at > float(brain.rules.walk_s)):
+		elif group and (not _last_pos.is_finite() or clock - _last_seen_at > float(brain.rules.walk_s)):
 			_search(me.pos, dt)
 		elif _last_pos.is_finite():
 			BotAim.turn(input, _last_pos, Vector2.ZERO, float(brain.rank.turn_deg_s), dt)
@@ -165,7 +166,7 @@ func _physics_process(dt: float) -> void:
 			input.look(Vector2(deg_to_rad(float(brain.rank.turn_deg_s)) * dt / deg_to_rad(Tuning.f("camera.sensitivity_deg_per_px")), 0.0))
 		return
 	if clock >= _next_attack and _ward_button < 0 and not input.fire_held and input.can_begin(input.wand_hand()):
-		if court.rules.teams and not BotAim.turn(input, foe.pos, Vector2.ZERO, float(brain.rank.turn_deg_s), dt):
+		if group and not BotAim.turn(input, foe.pos, Vector2.ZERO, float(brain.rank.turn_deg_s), dt):
 			return
 		var choices := caster.symbols
 		if not caster.schools_banned.is_empty():

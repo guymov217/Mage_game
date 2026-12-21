@@ -4,13 +4,18 @@ extends CanvasLayer
 ## The ink stays by the top edge. The sparks at every active player's feet
 ## point along the pulse's direction, even when the players swap sides.
 
-const TINT := {"pull": Color("d6a1ff"), "launch": Color("ffbe54"), "repel": Color("60f3ed")}
-const IMPACT := {"pull": "cast.release", "launch": "cast.perfect", "repel": "ward.crack"}
+const TINT := {"pull": Color("d6a1ff"), "launch": Color("ffbe54"), "repel": Color("60f3ed"),
+	"whirl": Color("ff92cb"), "leap": Color("ffd983"), "rush": Color("76eaff")}
+const IMPACT := {"pull": "cast.release", "launch": "cast.perfect", "repel": "ward.crack",
+	"whirl": "cast.release", "leap": "cast.perfect", "rush": "cast.perfect"}
 
 var duel: DuelMatch
 var _rules: Script = load("res://scripts/duel/party_rules.gd")
 var _mark: Control
 var _title: Label
+var _hint: Label
+var _count: Label
+var _directions := []
 var _glints: VoxelShape
 var _warned := -1
 var _fired := -1
@@ -53,6 +58,11 @@ func _ready() -> void:
 	_title.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	_mark.add_child(_title)
+	_hint = _title.duplicate() as Label
+	_count = _title.duplicate() as Label
+	_count.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	_mark.add_child(_hint)
+	_mark.add_child(_count)
 	get_viewport().size_changed.connect(_fit)
 	_fit()
 	_glints = VoxelShape.new()
@@ -66,10 +76,24 @@ func _ready() -> void:
 func _fit() -> void:
 	var screen := _mark.get_viewport_rect().size
 	_scale = clampf(minf(screen.y / 900.0, screen.x / 1300.0), 0.65, 2.5)
-	_mark.position = Vector2(screen.x * 0.05, screen.y * Tuning.f("hud.dial_top_frac"))
-	_title.add_theme_font_size_override("font_size", roundi(Tuning.f("hud.caption_px") * 1.25 * _scale))
-	_title.position = Vector2(33, -23) * _scale
-	_title.size = Vector2(screen.x * 0.32, 46 * _scale)
+	_mark.position = Vector2(maxf(37.0 * _scale, screen.x * 0.05), maxf(38.0 * _scale, screen.y * Tuning.f("hud.dial_top_frac")))
+	_title.position = Vector2(33, -27) * _scale
+	_title.size = Vector2(207, 30) * _scale
+	_hint.position = Vector2(33, 0) * _scale
+	_hint.size = Vector2(251, 25) * _scale
+	_count.position = Vector2(240, -27) * _scale
+	_count.size = Vector2(44, 30) * _scale
+	_fit_label(_title, 21)
+	_fit_label(_hint, 16)
+	_count.add_theme_font_size_override("font_size", roundi(20 * _scale))
+
+
+func _fit_label(label: Label, px: int) -> void:
+	var font := label.get_theme_font("font")
+	var point := roundi(px * _scale)
+	while point > 10 and font.get_string_size(label.text, HORIZONTAL_ALIGNMENT_LEFT, -1, point).x > label.size.x:
+		point -= 1
+	label.add_theme_font_size_override("font_size", point)
 
 
 func _display(on: bool) -> void:
@@ -81,12 +105,14 @@ func _process(_dt: float) -> void:
 	if duel.court != get_parent() or duel.decided or duel.phase not in ["fight", "final_test"] or duel.court.rules.over:
 		_display(false)
 		return
-	var cue: Dictionary = _rules.cue(duel.round_i, duel.clock)
+	var cue: Dictionary = _rules.current(duel)
 	_due = cue.due
 	if _due > _warning or _due <= -_after:
 		_display(false)
 		return
 	var feet := []
+	if _due > 0.0 or _fired < cue.index:
+		_directions.clear()
 	for slot in duel.court.wizards.size():
 		if duel.is_out(slot):
 			continue
@@ -99,17 +125,32 @@ func _process(_dt: float) -> void:
 			low = minf(low, shin.to_global(Vector3.DOWN * shin.half_ext.y).y)
 		at.y = (low if is_finite(low) else at.y) + 0.12
 		feet.append(at)
+		if _due > 0.0 or _fired < cue.index:
+			_directions.append(_rules.facing(duel, slot))
 	if feet.size() < 2:
 		_display(false)
 		return
 	_display(true)
 	_id = cue.id
+	_count.text = "%.1f" % maxf(0, _due) if _due > 0 else ""
 	if cue.index > _warned:
 		_warned = cue.index
 		match _id:
 			"pull": _title.text = Loc.t("Gravity pull")
 			"launch": _title.text = Loc.t("Sky launch")
 			"repel": _title.text = Loc.t("Repulsion")
+			"whirl": _title.text = Loc.t("Whirlwind")
+			"leap": _title.text = Loc.t("Wild leap")
+			"rush": _title.text = Loc.t("Mana rush")
+		_hint.text = Loc.t("Dash to dodge")
+		if _id == "leap":
+			_hint.text = Loc.t("Face your landing")
+		elif _id == "rush":
+			_hint.text = Loc.t("Mana and dashes restored")
+		_hint.add_theme_color_override("font_color", TINT[_id])
+		_count.add_theme_color_override("font_color", TINT[_id])
+		_fit_label(_title, 21)
+		_fit_label(_hint, 16)
 		if _due > 0.0:
 			_sound("cast.spark")
 	if _due <= 0.0 and cue.index > _fired:
@@ -140,6 +181,9 @@ func _draw_mark() -> void:
 	var col: Color = TINT[_id]
 	var rim := OrdanHud.rim(0.85)
 	var s := _scale * (1.0 + flash * 0.18)
+	_mark.draw_set_transform(Vector2.ZERO, 0, Vector2.ONE * _scale)
+	_mark.draw_rect(Rect2(-33, -32, 330, 64), Color("10152ed9"))
+	_mark.draw_line(Vector2(-33, 32), Vector2(297, 32), col, 1.5)
 	_mark.draw_set_transform(Vector2.ZERO, 0, Vector2.ONE * s)
 	_mark.draw_circle(Vector2.ZERO, 20, rim, false, 4.0, true)
 	_mark.draw_circle(Vector2.ZERO, 20, Color(col, 0.4), false, 1.5, true)
@@ -147,6 +191,10 @@ func _draw_mark() -> void:
 	if left > 0.0:
 		_mark.draw_arc(Vector2.ZERO, 20, -PI * 0.5, end, 48, col, 2.5, true)
 		_mark.draw_circle(Vector2.from_angle(end) * 20, 2.5, OrdanHud.ink(), true, -1, true)
+	if _id == "rush":
+		_mark.draw_rect(Rect2(-11, -3, 22, 6), col)
+		_mark.draw_rect(Rect2(-3, -11, 6, 22), col)
+		return
 	for i in 2:
 		var dir := Vector2.RIGHT if i == 0 else Vector2.LEFT
 		if _id == "pull":
@@ -156,6 +204,14 @@ func _draw_mark() -> void:
 		if _id == "launch":
 			dir = Vector2.UP
 			tip = dir * (-2.0 + i * 9.0 + move * 5.0)
+		elif _id == "leap":
+			dir = Vector2(1, -1).normalized()
+			tip = dir * (-2.0 + i * 9.0 + move * 5.0)
+		elif _id == "whirl":
+			var angle := PI * i - move * PI
+			_mark.draw_arc(Vector2.ZERO, 10, angle, angle + 1.85, 16, col, 2.5, true)
+			tip = Vector2.from_angle(angle) * 10
+			dir = Vector2.from_angle(angle - PI * 0.5)
 		var side := dir.orthogonal() * 6
 		var back := tip - dir * 6
 		var pts := PackedVector2Array([back - side, tip, back + side])
@@ -171,7 +227,8 @@ func _sparks(feet: Array, fade: float) -> void:
 	var cubes := []
 	var age := maxf(0.0, -_due)
 	var charge := clampf(1.0 - _due / _warning, 0.0, 1.0)
-	for foot: Vector3 in feet:
+	for idx in feet.size():
+		var foot: Vector3 = feet[idx]
 		var dir := _centre - foot
 		dir.y = 0.0
 		dir = dir.normalized()
@@ -179,6 +236,22 @@ func _sparks(feet: Array, fade: float) -> void:
 			dir = -dir
 		if _id == "launch":
 			dir = Vector3.UP
+		elif _id == "leap":
+			dir = _directions[idx]
+		elif _id == "whirl":
+			dir = Vector3(-dir.z, 0, dir.x)
+		elif _id == "rush":
+			dir = Vector3.UP
+		if _due > 0.0 and _id in ["leap", "whirl"]:
+			# Point along the actual launch axis so the player can turn
+			# during the countdown to choose an opening between obstacles.
+			for j in 8:
+				var offset := j * 0.15 + fposmod(charge * 3.0, 1.0) * 0.15
+				var point := foot + dir * (0.5 + offset)
+				cubes.append(VoxelShape.cube(point, 0.08, tint, 1.8, 0.0))
+				if j >= 5:
+					for sign_ in [-1, 1]:
+						cubes.append(VoxelShape.cube(point + dir.cross(Vector3.UP) * float(sign_ * (7 - j)) * 0.1, 0.08, tint, 1.9, 0.0))
 		for i in 24:
 			var a := i * TAU / 24.0 + charge * charge * TAU
 			var radial := Vector3(cos(a), 0, sin(a))
@@ -188,10 +261,18 @@ func _sparks(feet: Array, fade: float) -> void:
 			var ink := OrdanHud.ink() if hot else tint
 			if _due > 0.0:
 				p.y += (0.08 + 0.08 * sin(3 * a)) * charge
+				if _id == "whirl":
+					p.y += (i % 12) * 0.098 * charge
+				elif _id == "rush":
+					p.y += fposmod(charge * 2.0 + float(i % 6) / 6.0, 1.0) * 1.45
 				cubes.append(VoxelShape.cube(p, 0.068 if hot else 0.04, ink, 1.6, 0.0))
 			else:
 				var spread := 0.5 + float((i * 7) % 11) / 11.0
 				var velocity := dir * (1.6 + spread) + radial * (spread - 0.9 if _id == "pull" else spread)
+				if _id == "rush":
+					velocity = Vector3.UP * (2.0 + spread) - radial * 1.55
+				elif _id == "whirl":
+					velocity += Vector3(-radial.z, 0, radial.x) * 2.5
 				velocity += Vector3.UP * (1.0 + spread)
 				for k in 3:
 					var t := maxf(0.0, age - k * 0.035)

@@ -85,6 +85,46 @@ func test_letters_respect_cover_and_out_flags() -> void:
 	await Kit.close(self, m)
 
 
+func test_letters_disappear_in_steam_and_blizzards_without_a_solid_wall() -> void:
+	var m := _guest(3, 2)
+	Pose.new().freeze(m, 2)
+	var cam := Camera3D.new()
+	m.court.add_child(cam)
+	var head := m.wizard(0).f.head.global_position
+	cam.global_position = head + Vector3(0, 2, 3)
+	cam.look_at(head)
+	cam.current = true
+	var at := head.lerp(cam.global_position, 0.5)
+	var roster: Variant = m.court.hud.roster
+	await Kit.steps(self, 4)
+	t.check(roster.markers.has(0), "clear sight line")
+	# First the local material path, then the separate network visuals.
+	var matter := m.court.matter
+	matter.surface._cloud(matter, 1, at)
+	await Kit.steps(self, 4)
+	t.check(not roster.markers.has(0), "local quenching steam conceals the badge")
+	matter.surface._tick_steam(matter, 10.0)
+	await Kit.steps(self, 4)
+	t.check(roster.markers.has(0), "local cloud expires")
+	var wire := preload("res://scripts/duel/duel_world.gd").new()
+	wire.bind(m, false)
+	var profiles: Dictionary = Tuning.value("combo.duel_profiles")
+	for key: String in ["fire+water", "water+fire", "ice+air"]:
+		var profile: Dictionary = profiles[key]
+		var offset := Vector3.RIGHT * 2.0 if profile.shape == "corridor" else Vector3.ZERO
+		var event := ["field", 1, key, profile.id, profile.shape, at - offset, at + offset, profile.radius, 0.0, profile.life_s]
+		t.check(wire.apply([event]), "replica receives " + key)
+		await Kit.steps(self, 4)
+		t.check(not roster.markers.has(0), "concealed by " + key)
+		t.check(wire.apply([["clear", 1]]), "authoritative removal")
+		await Kit.steps(self, 4)
+		t.check(roster.markers.has(0), "visible again after " + key)
+	t.check(wire.apply([["steam", wire._fuel.keys()[0], at]]), "replica receives surface steam")
+	await Kit.steps(self, 4)
+	t.check(not roster.markers.has(0) and matter.clouds.is_empty(), "visual steam alone conceals the badge")
+	await Kit.close(self, m)
+
+
 func test_two_seats_keep_their_original_dial() -> void:
 	var m := _guest(2, 1)
 	var hud := m.court.hud

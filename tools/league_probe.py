@@ -130,7 +130,7 @@ def run(root, logs, scratch, port, friends=0, arena="lake", teams=False):
         if friends:
             seats = sorted(results[r]["seat"] for r in roles[1:])
             agreed = all(r["rounds"] == results["server"]["rounds"] and r["holes"] == results["server"]["holes"]
-                         and r["out_seen"] and r["arena"] == arena and r["teams"] == teams
+                         and r["out_seen"] and r["arena"] == arena and r["teams"] == teams and r["pulse"] == results["server"]["pulse"]
                          and r["dodge_m"] > 1.0 for r in results.values())
             if seats != list(range(friends)) or not agreed:
                 print("Friends room clients disagree")
@@ -139,7 +139,7 @@ def run(root, logs, scratch, port, friends=0, arena="lake", teams=False):
                 width = friends // 2
                 print(f"{width}v{width} passed. {friends} clients, {arena}, all seats cast, partner survival, reset, dodge and 0-2 team result.")
             else:
-                print(f"Party passed. {friends} clients, {arena}, all seats cast, pull, knockout, reset, dodge and shared result.")
+                print(f"Party passed. {friends} clients, {arena}, all seats cast, pull, {results['server']['pulse']}, knockout, reset, dodge and shared result.")
             return 0
         if not check(results):
             print("League results disagree")

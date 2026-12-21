@@ -180,3 +180,87 @@ func test_extra_seats_are_private_group_only() -> void:
 		var m := Kit.start(self, opts)
 		t.check(m.opts.players == 2 and m.bowed.size() == 2 and m.court.wizards.size() == 2, "normal pair " + str(change))
 		await Kit.close(self, m)
+
+
+func test_whirlwind_and_timed_dash() -> void:
+	var opts := GROUP.duplicate()
+	opts.seed = 6
+	var m := Kit.start(self, opts)
+	await _start(m)
+	await Kit.steps(self, 55)
+	m.clock = Tuning.f("party.first_s") + Tuning.f("party.interval_s") - 0.075
+	t.eq(Pulse.current(m).id, "whirl", "server event")
+	var a := m.wizard(0).f.torso.global_position
+	var center := Pulse.center(m)
+	var tangent := Vector3(a.z - center.z, 0, center.x - a.x).normalized()
+	t.check(DuelDodge.of(m.wizard(1)).dodge(Vector3.RIGHT), "B moves through the pulse")
+	await Kit.steps(self, 80)
+	var shift := (m.wizard(0).f.torso.global_position - a).dot(tangent)
+	print("   whirl travel ", shift)
+	t.check(shift > 0.75 and shift < 3.0, "visible tangential stagger")
+	var dodged := m.round_log.filter(func(e): return e.what == "pulse_dodged")
+	t.check(dodged.size() == 1 and dodged[0].slot == 1, "only B escapes this pulse")
+	t.eq(m.court.rules.voxels_lost(m.wizard(0)), 0, "wind itself does not deal damage")
+	await Kit.close(self, m)
+
+
+func test_party_leap_follows_facing_then_rush_helps_only_survivors() -> void:
+	var opts := GROUP.duplicate()
+	opts.seed = 2
+	var m := Kit.start(self, opts)
+	await _start(m)
+	await Kit.steps(self, 48)
+	var a := m.wizard(0).f.torso.global_position
+	m.clock = Tuning.f("party.first_s") + Tuning.f("party.interval_s") - 0.05
+	t.eq(Pulse.current(m).id, "leap", "second event follows seed")
+	var forward := Pulse.facing(m, 0)
+	var apex := 0.0
+	for i in 146:
+		await get_tree().physics_frame
+		apex = maxf(apex, m.wizard(0).f.torso.global_position.y - a.y)
+	var travel := (m.wizard(0).f.torso.global_position - a).dot(forward)
+	print("   leap height ", apex, " forward ", travel)
+	t.check(apex > 0.4 and travel > 0.8 and not m.wizard(0).airborne(), "forward takeoff and landing")
+	m.court.rules._out(m.wizard(3), "left")
+	for slot in 4:
+		var pool: ManaPool = m.casters[slot].pool
+		pool.mana = 20.0
+		pool.last_cast_time = pool.time
+		var dash := DuelDodge.of(m.wizard(slot))
+		dash.charges = 0
+		dash.refill = [0.0, 0.0]
+	m.clock = Tuning.f("party.first_s") + 3 * Tuning.f("party.interval_s") - 0.05
+	t.eq(Pulse.current(m).id, "rush", "rush is the next special")
+	await Kit.steps(self, 14)
+	for slot in 4:
+		var dash := DuelDodge.of(m.wizard(slot))
+		t.eq(m.casters[slot].pool.mana == Tuning.f("mana.max"), slot != 3, "live mana")
+		t.eq(dash.charges == Tuning.i("defense.dodge_charges") and dash.refill.is_empty(), slot != 3, "live dash charges")
+	m.casters[0].pool.mana -= 17.0
+	await Kit.steps(self, 10)
+	t.check(m.casters[0].pool.mana < Tuning.f("mana.max"), "afterglow cannot pay again")
+	await Kit.close(self, m)
+
+
+func test_offline_party_every_other_wizard_is_a_target() -> void:
+	for arena in ["lake", "library"]:
+		var m := Kit.start(self, {"mode": "bot", "training": true, "foe": "bot", "party": true,
+			"players": 4, "arena": arena, "bot_tier": 2, "seed": 7})
+		t.check(m.opts.training and m.opts.party and not m.opts.teams and m.training_bots.size() == 3, "A versus three")
+		t.check(m.court.has_node("PartyRules") and m.court.get_node("DuelSpells").team_cast == null, "solo rules only")
+		for i in 4:
+			for j in 4:
+				t.check(not m.same_team(i, j) and SpellHits.damage_scale(i, m.wizard(j).f) == 1.0, "no partners")
+		_bow(m, 0)
+		t.check(await Kit.wait_phase(self, m, "fight", 240), "all three bots bow")
+		var cast := {}
+		for bot in m.training_bots:
+			bot.caster.cast.connect(func(ev: CastEvent):
+				if ev.stroke != null and ev.stroke.size() > 2:
+					cast[ev.slot] = true)
+		for i in 9 * Engine.physics_ticks_per_second:
+			await get_tree().physics_frame
+			if cast.size() == 3:
+				break
+		t.eq(cast.size(), 3, "three opponents cast in " + arena)
+		await Kit.close(self, m)

@@ -28,6 +28,7 @@ echo    Y    Spell lab - change target and compare combinations
 echo    G    Open your spellbook
 echo    2    Train 2v2 offline with a teammate against two bots
 echo    3    Train 3v3 offline with two teammates against three bots
+echo    4    Party - everyone against everyone with three bots
 echo    F    Friends - host 2v2, 3v3 or a 2, 3 or 4 player party on this LAN
 echo    K    Try party spells and gravity against the Student bot
 echo    H    Host one duel on your local network
@@ -42,8 +43,9 @@ echo    M    Join 2v2, 3v3, a 3 or 4 player party, or the duel hall
 echo    C    Academy with a duel server address
 echo    Q    Quit
 echo.
-choice /C HJBPTALYGDVSMCFK23Q /N /M "Choose a mode   "
-if errorlevel 19 exit /b 0
+choice /C HJBPTALYGDVSMCFK234Q /N /M "Choose a mode   "
+if errorlevel 20 exit /b 0
+if errorlevel 19 goto PartyTraining
 if errorlevel 18 goto TrioTraining
 if errorlevel 17 goto TeamTraining
 if errorlevel 16 goto PartyBot
@@ -108,20 +110,27 @@ set "ORDAN_DUEL_ADDRESS=127.0.0.1"
 powershell.exe -NoProfile -Command "$env:ORDAN_DUEL_LAUNCHER_PID=[string]$PID; $serverArgs=@('--headless','--path','.','--','--duel-server','27643','--duel-lan','--duel-friends',$env:ORDAN_SEATS,'--duel-map',$env:ORDAN_GROUP_MAP); if($env:ORDAN_TEAMS -eq '1'){$serverArgs+='--duel-teams'}; $proc=Start-Process -WindowStyle Hidden -FilePath $env:ENGINE -WorkingDirectory $env:GAME -ArgumentList $serverArgs -PassThru; Write-Host 'Opening a private room on UDP 27643...'; if($proc.WaitForExit(8000)){Write-Host 'Could not open the room. Check whether a duel server is already running.';exit 1}; Start-Process -FilePath $env:ENGINE -WorkingDirectory $env:GAME -ArgumentList '--path','.','--','--duel-queue'; Read-Host 'Press Enter to close the room for everyone' | Out-Null"
 if errorlevel 1 pause
 exit /b
+:PartyTraining
+set "ORDAN_SEATS=4"
+set "ORDAN_FORMAT=--duel-party"
+echo    You are A. Everyone else is a rival. Dash through a pulse to dodge it.
+goto TrainingMap
 :TrioTraining
+set "ORDAN_FORMAT=--duel-teams"
 set "ORDAN_SEATS=6"
 echo    You are A. Protect B and C. Defeat D, E and F.
 goto TrainingMap
 :TeamTraining
+set "ORDAN_FORMAT=--duel-teams"
 set "ORDAN_SEATS=4"
 echo    You are A. Protect B. Defeat C and D.
 :TrainingMap
 echo    1  Frozen Lake    2  Great Library
-choice /C 12 /N /M "Choose a team arena   "
+choice /C 12 /N /M "Choose an arena   "
 if errorlevel 2 (
-  set "MODE=--duel-bot 2 %RANDOM% --duel-teams --duel-friends %ORDAN_SEATS% --duel-map library"
+  set "MODE=--duel-bot 2 %RANDOM% %ORDAN_FORMAT% --duel-friends %ORDAN_SEATS% --duel-map library"
 ) else (
-  set "MODE=--duel-bot 2 %RANDOM% --duel-teams --duel-friends %ORDAN_SEATS% --duel-map lake"
+  set "MODE=--duel-bot 2 %RANDOM% %ORDAN_FORMAT% --duel-friends %ORDAN_SEATS% --duel-map lake"
 )
 goto Play
 :PartyBot

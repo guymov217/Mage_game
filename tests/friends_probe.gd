@@ -21,6 +21,8 @@ var dash_m := 0.0
 var holes := 0
 var out_seen := false
 var movement := 0.0
+var warning := ""
+var pulse := ""
 var start: Vector3
 var scratch := ""
 var _state := ""
@@ -130,6 +132,17 @@ func _physics_process(_dt: float) -> void:
 	if m.phase != "fight":
 		return
 	if observed == 1:
+		if not teams:
+			var next: Dictionary = preload("res://scripts/duel/party_rules.gd").current(m)
+			if next.index == 1 and next.due > 0.0 and next.due <= Tuning.f("party.warning_s"):
+				warning = next.id
+			if next.index == 1 and next.due < -0.1 and pulse.is_empty():
+				if server:
+					for event in m.round_log:
+						if event.what == "party" and event.index == 1:
+							pulse = event.id
+				else:
+					pulse = next.id
 		var pos := m.wizard(seat).f.torso.global_position
 		if m.clock < 2.0:
 			start = pos
@@ -170,7 +183,8 @@ func _physics_process(_dt: float) -> void:
 			# Only the last member survives to clinch the match.
 			for i in range(winner, count - 1):
 				m.court.rules._out(m.wizard(i), "ko")
-		if m.clock > (6.5 if observed == 1 else 2.0):
+		var first_end := 6.5 if teams else Tuning.f("party.first_s") + Tuning.f("party.interval_s") + 0.9
+		if m.clock > (first_end if observed == 1 else 2.0):
 			for i in winner:
 				m.court.rules._out(m.wizard(i), "ko")
 
@@ -192,9 +206,10 @@ func _finish(ok: bool, reason: String) -> void:
 	if done_testing:
 		return
 	done_testing = true
-	ok = ok and (teams or movement > 0.4) and dash_m > 1.0 and (holes >= 2 if arena == "lake" else holes == 0)
+	ok = ok and (teams or (movement > 0.4 and warning == pulse and pulse in ["whirl", "leap", "rush"])) \
+		and dash_m > 1.0 and (holes >= 2 if arena == "lake" else holes == 0)
 	print("LEAGUE_RESULT ", JSON.stringify({"passed": ok, "reason": reason, "role": role, "seat": seat,
-		"rounds": rounds, "arena": arena, "teams": teams, "dodge_m": dash_m, "casts": casts.keys(), "holes": holes, "pull_m": movement, "out_seen": out_seen}))
+		"rounds": rounds, "arena": arena, "teams": teams, "pulse": pulse, "dodge_m": dash_m, "casts": casts.keys(), "holes": holes, "pull_m": movement, "out_seen": out_seen}))
 	if is_instance_valid(actor):
 		if actor.has_method("close"):
 			actor.close()

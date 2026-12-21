@@ -75,13 +75,15 @@ static func start(parent: Node, o: Dictionary) -> DuelMatch:
 	if not Arenas.valid(m.opts.get("arena"), bool(o.get("ranked", false))):
 		m.opts.arena = "courtyard"
 	m.networked = String(o.get("mode", "bot")) == "net"
-	# Training uses the same two fixed team sizes as a private room.
+	# A bot room needs explicit training and the same sizes as LAN.
+	var seats: Variant = o.get("players", 4)
+	var room: bool = Arenas.valid_room(seats, o.get("teams", false)) and seats > 2
 	m.opts.training = o.get("mode") == "bot" and o.get("foe") == "bot" and o.get("training") == true \
-		and o.get("teams") == true and m.opts.arena in Arenas.GROUP and not o.get("ranked", false) \
+		and room and (o.get("teams") == true or m.opts.party) and m.opts.arena in Arenas.GROUP and not o.get("ranked", false) \
 		and not o.get("replica", false) and not o.get("dedicated", false)
 	m.opts.players = 2
 	if m.opts.training:
-		m.opts.players = 6 if is_same(o.get("players"), 6) else 4
+		m.opts.players = seats
 	elif m.opts.party and m.opts.arena in Arenas.GROUP and m.networked \
 			and (o.get("dedicated", false) or o.get("replica", false)) \
 			and Arenas.valid_room(o.get("players"), o.get("teams", false)):
