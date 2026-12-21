@@ -10,6 +10,7 @@ func test_practice_selects_real_carriers_and_resets_without_changing_the_duel() 
 	for n in 16:
 		await get_tree().physics_frame
 	t.eq(c.screens.size(), 1, "one practice board")
+	t.check(c.has_node("SchoolMarks") and c.casting.has_meta(&"mark_gate"), "launcher practice can also place a Fire Mark")
 	var ray := c.magister.aim_hit()
 	t.check(ray.collider == c.screens[0], "the default view targets the wooden screen")
 	t.check(absf(ray.point.y - 0.9) < 0.35, "the reticle starts near the centre of the wood")

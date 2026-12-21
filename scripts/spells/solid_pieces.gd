@@ -114,6 +114,9 @@ class Piece:
 		return state == FLY or state == WAIT_WARD
 
 
+# Optional local mark channel. Resolve it on the merged, capped blow, after
+# Ward interception and before the single hit is delivered at its own point.
+var mark_boost: Callable
 var ward_window: Callable             # Optional host-only contact grace, in physics ticks.
 var _waiting := {}                    # piece id -> the original, as yet uncommitted body contact
 var blade_walls: Array[Node] = []     # the live curtains of this courtyard only
@@ -1140,6 +1143,9 @@ func _flush() -> void:
 		ev.mass_kg = J / speed
 		ev.heat = p.heat
 		ev.wet = p.wet
+		if J > 0.0 and mark_boost.is_valid():
+			J = mark_boost.call(p, f, part, e.at, J, way, ev)
+			ev.mass_kg = J / speed
 		ev.charge_e = p.charge
 		ev.can_sever = p.can_sever
 		if not _spells.has(p.cast):
@@ -1188,6 +1194,8 @@ func add_breakable(p: Piece, b: Breakable, at: Vector3, J: Vector3) -> void:
 	if J.length() > float(e.best):
 		e.best = J.length()
 		e.at = at
+		if mark_boost.is_valid():
+			e.mark_piece = p
 
 
 func _flush_breakables() -> void:
@@ -1205,7 +1213,10 @@ func _flush_breakables() -> void:
 			var J := minf(jv.length(), float(_cap[int(e.cast)]))
 			_cap[int(e.cast)] = float(_cap[int(e.cast)]) - J
 			jv = jv.normalized() * J if jv.length() > 1e-6 else jv
-		b.struck(e.at, jv.length(), jv.normalized() if jv.length() > 1e-6 else Vector3.DOWN)
+		var strength := jv.length()
+		if strength > 0.0 and e.has("mark_piece") and mark_boost.is_valid():
+			strength = mark_boost.call(e.mark_piece, b, null, e.at, strength, jv.normalized(), null)
+		b.struck(e.at, strength, jv.normalized() if jv.length() > 1e-6 else Vector3.DOWN)
 		stats["breakable"] = int(stats.get("breakable", 0)) + 1
 	_brk.clear()
 

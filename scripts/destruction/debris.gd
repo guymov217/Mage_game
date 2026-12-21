@@ -141,6 +141,11 @@ func _fix(p: RigidBody3D) -> void:
 ## The oldest lying body sinks away (drawn), or goes (headless).
 func _sink(n: Node) -> void:
 	sunk_n += 1
+	# Retire a cell before the fade or deferred free. A merge can still
+	# arrive in that same cell while its old body remains in the scene.
+	if n.has_meta("heap_n"):
+		heaps.erase(n)
+	_lying_since.erase(n.get_instance_id())
 	if Breakable.quiet or not (n is Node3D) or not (n as Node3D).is_inside_tree():
 		n.queue_free()
 		return
@@ -215,22 +220,37 @@ func _plan_merge() -> void:
 func _merge_step() -> void:
 	var job: Array = _merge_todo[0]
 	var list: Array = job[1]
-	var heap := _heap_at(job[0])
+	var heap: StaticBody3D
 	var n := 0
 	while not list.is_empty() and n < Tuning.i("debris.merge_per_tick"):
 		var p = list.pop_front()
-		if is_instance_valid(p) and (p as RigidBody3D).freeze:
+		if is_instance_valid(p) and p.is_inside_tree() and not p.is_queued_for_deletion() \
+				and (p as RigidBody3D).freeze and p in Breakable.pieces:
+			if heap == null:
+				heap = _heap_at(job[0])
 			_into_heap(heap, p as RigidBody3D)
 			n += 1
 	if list.is_empty():
 		_merge_todo.pop_front()
-		_finish_heap(heap)
+		# A pending member may have been evicted since the last batch.
+		if heap == null:
+			heap = _existing_heap(job[0])
+		if heap != null:
+			_finish_heap(heap)
+
+
+func _existing_heap(k: Vector2i) -> StaticBody3D:
+	# Do not type-cast a potentially expired reference before checking it.
+	for h in heaps:
+		if is_instance_valid(h) and h.is_inside_tree() and not h.is_queued_for_deletion() and h.get_meta("cell") == k:
+			return h
+	return null
 
 
 func _heap_at(k: Vector2i) -> StaticBody3D:
-	for h: StaticBody3D in heaps:
-		if is_instance_valid(h) and h.get_meta("cell") == k:
-			return h
+	var existing := _existing_heap(k)
+	if existing != null:
+		return existing
 	var h := StaticBody3D.new()
 	h.name = "Heap_%d_%d" % [k.x, k.y]
 	h.collision_layer = Breakable.LAYER_RUBBLE
@@ -242,13 +262,14 @@ func _heap_at(k: Vector2i) -> StaticBody3D:
 	get_parent().add_child(h)
 	heaps.append(h)
 	Breakable.pieces.append(h)
-	h.tree_exiting.connect(_forget_heap.bind(h), CONNECT_ONE_SHOT)
+	h.tree_exiting.connect(_forget_heap.bind(h, heaps), CONNECT_ONE_SHOT)
 	return h
 
 
 ## A whole courtyard can leave before the last member is taken out of its heap.
 ## The piece register is shared between courtyards and must outlive neither body.
-static func _forget_heap(h: StaticBody3D) -> void:
+static func _forget_heap(h: StaticBody3D, local: Array) -> void:
+	local.erase(h)
 	Breakable.pieces.erase(h)
 
 
@@ -280,6 +301,7 @@ func _into_heap(h: StaticBody3D, p: RigidBody3D) -> void:
 	if p.has_meta("cover"):
 		h.set_meta("cover", true)   # (a heap holding a fallen column's long pieces is cover too: never sunk by CAP)
 	Breakable.pieces.erase(p)
+	_lying_since.erase(p.get_instance_id())
 	p.queue_free()
 	merged_n += 1
 

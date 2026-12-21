@@ -1,6 +1,7 @@
 extends "res://scripts/duel/open_arena.gd"
 ## One party, one persistent battlefield. Each serial belongs to exactly one
 ## wave. Replicas can validate a gate even if they missed its announcement.
+const Storm := preload("res://scripts/duel/coop_storm.gd")
 const WAVES := [
 	["alchemy_toad"],
 	["mirror_double"],
@@ -30,7 +31,12 @@ func begin() -> void:
 	var level := int(m.opts.difficulty)
 	_limit = clampi(seats + level - 1, 1, 4)
 	for i in WAVES.size():
-		_plan.append_array(WAVES[i])
+		if i == 9 and m.opts.arena == "lake":
+			_plan.append(Storm.ID)
+			# Reject a mismatched roster at the ready barrier, before wave 1.
+			m.court.set_meta(&"coop_boss_roster", [WAVES[4][0], Storm.ID])
+		else:
+			_plan.append_array(WAVES[i])
 		var extra := seats - 1 + level - 2
 		if i < 2 or (i + 1) % 5 == 0:
 			extra -= 1
@@ -49,6 +55,10 @@ func begin() -> void:
 
 func expected(serial: int) -> String:
 	return _plan[serial - 1] if serial >= 1 and serial <= _plan.size() else ""
+
+
+func wave_boss(number: int) -> String:
+	return expected(_ends[number - 1] + 1) if number in [5, 10] and number < _ends.size() else ""
 
 
 func remaining() -> int:
@@ -138,7 +148,7 @@ func _award() -> void:
 	var book: Dictionary = Save.get_value("ordan_bestiary", {}).duplicate()
 	var changed := false
 	for milestone in [5, 10]:
-		var id: String = WAVES[milestone - 1][0]
+		var id := wave_boss(milestone)
 		if milestone <= cleared and not book.get(id, {}).get("core", false):
 			book[id] = {"core": true, "chapter": int(CreatureDirector._profiles[id].chapter)}
 			changed = true

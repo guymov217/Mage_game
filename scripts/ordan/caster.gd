@@ -451,6 +451,10 @@ func will_charge(r: RecognitionResult) -> bool:
 
 ## Whether `form` has power here (forms_allowed empty: every form).
 func form_allowed(form: String, r: RecognitionResult = null) -> bool:
+	# Only a local practice court can register power for a new ending.
+	if form in Grammar.DESIGNED_FORMS and has_meta(&"mark_gate"):
+		var gate: Callable = get_meta(&"mark_gate")
+		return form == "mark" and gate.is_valid() and gate.call(r)
 	if forms_allowed.is_empty() or forms_allowed.has(form):
 		return true
 	# Parties admit one extra drawing. Keep pits, mixtures, Echoes and

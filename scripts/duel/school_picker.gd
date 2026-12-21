@@ -56,6 +56,7 @@ static func attach(m: DuelMatch) -> Node:
 	picker._choices = m.opts.get("school_symbols", ["wave"]).duplicate()
 	(m.casters[0] as Caster).recognizer = LabReader.new()
 	m.court.add_child(picker)
+	preload("res://scripts/duel/school_marks.gd").attach(m.court)
 	picker._apply()
 	if not m.headless():
 		picker.open()
@@ -269,6 +270,9 @@ func _draw_page() -> void:
 	if flick(_choices[-1]).x > 0:
 		how = Loc.t("Hold the %s mouse button. Draw, flick up and right, then release. Aim and click.") % hand
 	var hint := Loc.t("Start at the red dot")
+	if _choices == ["M"]:
+		hint = Loc.t("For a Fire Mark, draw M, pause 0.2 s, then go down-right and up-right.")
+		how = Loc.t("Release the %s mouse button. Aim and click. Hit the mark with a Bolt.") % hand
 	if _choices.size() == 2:
 		hint = Loc.t("Keep holding. Pause for more than %.1f s, then draw the second glyph from the same point.") % Tuning.f("casting.comma_pause_s")
 	var ending := Loc.t("Bolt only") if _forms() == ["bolt"] else Loc.t("Bolt")
@@ -322,7 +326,24 @@ func _draw_slot(button: Button, index: int) -> void:
 	var pause := Tuning.f("casting.comma_pause_s")
 	var progress := clampf(_beat - index * (1.0 + pause), 0.0, 1.0)
 	_glyph(button, symbol, Vector2(64, 56), 73, progress)
-	if index == _choices.size() - 1:
+	if _choices == ["M"]:
+		# Keep the separate Bolt arrow in the footer. On the Fire card the
+		# tick continues from the M, just as it does under the player's pen.
+		var path: PackedVector2Array = _paths[symbol]
+		var start := Vector2(64, 56) + path[-1] * 73.0
+		var low := start + Vector2(9, 9)
+		var high := low + Vector2(19, -20)
+		var tick := clampf((_beat - 1.23) / 0.36, 0.0, 1.0)
+		var dip := start.lerp(low, minf(1.0, tick * 3.0))
+		var rise := low.lerp(high, maxf(0.0, tick * 1.5 - 0.5))
+		button.draw_polyline([start, low, high], Color(MINT, 0.42), 3.0, true)
+		if tick > 0.0:
+			button.draw_line(start, dip, MINT, 3.5, true)
+		if tick > 1.0 / 3.0:
+			button.draw_line(low, rise, MINT, 3.5, true)
+		if progress >= 1.0:
+			button.draw_circle(dip if tick <= 1.0 / 3.0 else rise, 4.5, Color.WHITE)
+	elif index == _choices.size() - 1:
 		_arrow(button, Vector2(146, 56), 28)
 	else:
 		var fill := clampf((_beat - 1.0) / pause, 0.0, 1.0)

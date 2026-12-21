@@ -93,6 +93,11 @@ func _lesson(corner: Vector2) -> void:
 	var glyph_h := 124.0 if sequence else (90.0 if not glyphs.is_empty() else 0.0)
 	var h := 96.0 + glyph_h + _size(text, 21, w)
 	var tip: String = lab.notice
+	if tip.is_empty() and not lab.lesson and not lab.court.caster.charged():
+		var marks: Node = lab.court.get_node_or_null("SchoolMarks")
+		if marks != null:
+			tip = Loc.t("Hit the mark with a single Bolt. Water releases steam.") if marks.armed() \
+				else Loc.t("For a Fire Mark, draw M, pause 0.2 s, then go down-right and up-right.")
 	if tip.is_empty() and glyphs.size() == 2 and not lab.court.caster.charged():
 		tip = Loc.t("Any ending works. For a Bolt, follow the arrow.")
 	if not tip.is_empty():

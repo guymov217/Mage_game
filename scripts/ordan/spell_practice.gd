@@ -8,6 +8,7 @@ var _status := ""
 var label: Label
 var club: Weapon
 var restore_left := false
+var _marks: Node
 
 
 static func attach(c: Courtyard) -> Node:
@@ -47,7 +48,15 @@ func _ready() -> void:
 		label.add_theme_constant_override("outline_size", 5)
 		label.add_theme_color_override("font_color", preload("res://scripts/creatures/trial_view.gd").GOLD)
 	_set_target(0)
+	# The direct practice launcher installs DuelSpells after this kit.
+	_enable_marks.call_deferred()
 	preload("res://scripts/ordan/practice_warmup.gd").prepare(court)
+
+
+func _enable_marks() -> void:
+	if is_inside_tree() and is_instance_valid(court) and not court.is_queued_for_deletion():
+		_marks = preload("res://scripts/duel/school_marks.gd").attach(court)
+		_status = ""
 
 
 static func club_design() -> Dictionary:
@@ -142,6 +151,8 @@ func _process(_dt: float) -> void:
 	var phase := ci.state() if f.alive else "over"
 	if f.alive and f.state in ["down", "rising"]:
 		phase = f.state
+	elif is_instance_valid(_marks) and _marks.armed() and phase not in ["charged","over"]:
+		phase = "marked"
 	if phase == _status:
 		return
 	_status = phase
@@ -150,6 +161,8 @@ func _process(_dt: float) -> void:
 	var controls := "%s   %s     ·     %s   %s     ·     R   %s" % [primary, Loc.t("Draw"), guard, Loc.t("Ward"), Loc.t("Reset")]
 	var line := "M   %s      ~   %s      ·      ↖   %s" % [Loc.t("Fire"), Loc.t("Water"), Loc.t("Bolt")]
 	match phase:
+		"marked":
+			line = Loc.t("Hit the mark with a single Bolt. Water releases steam.")
 		"down":
 			line = Loc.t("Recovering…")
 		"rising":

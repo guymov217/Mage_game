@@ -641,5 +641,8 @@
  "Color aid · Tritanopia": "ตัวช่วยแยกสี · ตาบอดสีน้ำเงิน",
  "Color aid · High contrast": "ตัวช่วยแยกสี · คอนทราสต์สูง",
  "Hold the %s mouse button. Draw an M, circle it once and release.": "กดปุ่มเมาส์%s ค้างไว้ วาดตัว M แล้ววงกลมรอบตัว M หนึ่งรอบและปล่อย",
- "Dry the ink at your feet with a Fire Nova.": "ใช้โนวาไฟทำให้หมึกที่เท้าแห้ง"
+ "Dry the ink at your feet with a Fire Nova.": "ใช้โนวาไฟทำให้หมึกที่เท้าแห้ง",
+ "For a Fire Mark, draw M, pause 0.2 s, then go down-right and up-right.": "วาด M เพื่อสร้างตราเพลิง หยุด 0.2 วินาที แล้วลากลงขวาและขึ้นขวา",
+ "Release the %s mouse button. Aim and click. Hit the mark with a Bolt.": "ปล่อยเมาส์ปุ่ม%s เล็งแล้วคลิก จากนั้นใช้ศรเวทยิงให้โดนตรา",
+ "Hit the mark with a single Bolt. Water releases steam.": "ใช้ศรเวทดอกเดียวยิงให้โดนตรา วารีจะทำให้เกิดไอน้ำ"
 }

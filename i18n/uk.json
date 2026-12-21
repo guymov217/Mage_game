@@ -641,5 +641,8 @@
  "Color aid · Tritanopia": "Кольори · Тританопія",
  "Color aid · High contrast": "Кольори · Високий контраст",
  "Hold the %s mouse button. Draw an M, circle it once and release.": "Затисни %s кнопку миші. Намалюй M, обведи її колом і відпусти.",
- "Dry the ink at your feet with a Fire Nova.": "Висуши чорнило під ногами вогняною новою."
+ "Dry the ink at your feet with a Fire Nova.": "Висуши чорнило під ногами вогняною новою.",
+ "For a Fire Mark, draw M, pause 0.2 s, then go down-right and up-right.": "Для Вогняної мітки намалюй M, завмри на 0,2 с і веди праворуч униз, а потім праворуч угору.",
+ "Release the %s mouse button. Aim and click. Hit the mark with a Bolt.": "Відпусти %s кнопку миші. Прицілься й клацни. Потім влуч у мітку Списом.",
+ "Hit the mark with a single Bolt. Water releases steam.": "Влуч у мітку одним Списом. Вода утворить пару."
 }

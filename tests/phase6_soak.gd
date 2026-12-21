@@ -247,6 +247,7 @@ func _play(o: Dictionary, match_seed: int) -> Dictionary:
 		and m.opts.coop == (mode == "coop") and m.opts.teams == (mode == "teams")
 		and m.opts.open_arena == (mode == "open") and m.opts.training == (mode in ["teams", "open"]),
 		"unexpected mode fallback")
+	_require(m.court.has_meta(&"coop_boss_roster") == (mode == "coop" and o.arena == "lake"), "unexpected changed wave roster")
 	_signals = 0
 	_casts = 0
 	_draws = 0
@@ -320,7 +321,8 @@ func _verify(m: DuelMatch, bosses: Dictionary) -> void:
 		if cleared >= 5:
 			_require(bosses.get(5) == "forgotten_lecturer", "missing first boss")
 		if cleared >= 10:
-			_require(bosses.get(10) == "moth_mother", "missing final boss")
+			var final_id := "devouring_cloud" if m.opts.arena == "lake" else "moth_mother"
+			_require(bosses.get(10) == final_id, "missing final boss")
 	elif mode == "open":
 		var high := int(m.score.max())
 		var lead := m.score.find(high) if m.score.count(high) == 1 else -1

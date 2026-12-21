@@ -163,6 +163,8 @@ func _play_cast(ev: CastEvent, copies: Array) -> SpellFx:
 		if b != null:
 			b.strike(ev.tip, -ev.aim_dir, "none")
 		return b
+	if s.form == "mark" and court.has_node("SchoolMarks"):
+		return court.get_node("SchoolMarks").launch(ev, copies)
 	if s.form == "bolt":
 		var duel := court.get_parent() as DuelMatch
 		if duel != null and duel.rector and duel.round_i == 3 and s.subject == "beasts":

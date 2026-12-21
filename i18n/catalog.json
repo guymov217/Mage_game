@@ -2055,5 +2055,14 @@
  ],
  "Dry the ink at your feet with a Fire Nova.": [
   "scripts/creatures/trial_view.gd"
+ ],
+ "For a Fire Mark, draw M, pause 0.2 s, then go down-right and up-right.": [
+  "scripts/ordan/book/lab_slate.gd"
+ ],
+ "Release the %s mouse button. Aim and click. Hit the mark with a Bolt.": [
+  "scripts/ordan/book/lab_slate.gd"
+ ],
+ "Hit the mark with a single Bolt. Water releases steam.": [
+  "scripts/ordan/book/lab_slate.gd"
  ]
 }

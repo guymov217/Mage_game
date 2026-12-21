@@ -74,7 +74,8 @@ func frame(k: int) -> void:
 		_fire()
 	if k == fx.impact_f and state == "fly":
 		_land()
-	if state == "idle" and land_f >= 0 and k >= land_f + int(float(NfData.dict("nf.rule.mark").duration_s) * FPS):
+	if state == "idle" and land_f >= 0 and not fx.has_meta(&"mark_position") \
+			and k >= land_f + int(float(NfData.dict("nf.rule.mark").duration_s) * FPS):
 		clear("")
 	if end_by_f > 0 and k >= end_by_f:
 		_gone()
@@ -302,6 +303,8 @@ func update(eye: Vector3, _dt: float) -> void:
 	if dart != null:
 		var u := clampf((fx.t - float(fx.fire_f) / FPS) * fx.speed / maxf((fx.to - fx.from).length(), 0.01), 0.0, 1.0)
 		var p := fx.orb_pos().lerp(fx.to, u) if ff < float(fx.impact_f) else fx.to
+		if fx.has_meta(&"mark_position"):
+			p = fx.get_meta(&"mark_position")
 		var d: Dictionary = NfData.dict("nf.mark.dart")
 		var cubes := []
 		var core := fx.pal.color(school, "core")

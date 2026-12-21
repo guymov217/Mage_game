@@ -1,8 +1,9 @@
 extends "res://scripts/duel/open_creatures.gd"
 ## The wave referee chooses the roster. Only its host opens gates, resolves
 ## physical damage and drives attacks. No enemy expires on a timer.
-const BOSSES := ["forgotten_lecturer", "moth_mother"]
-const CAST_RADIUS := {"mirror_double": 1.9, "forgotten_lecturer": 2.8, "moth_mother": 3.4}
+const Storm := preload("res://scripts/duel/coop_storm.gd")
+const BOSSES := ["forgotten_lecturer", "moth_mother", Storm.ID]
+const CAST_RADIUS := {"mirror_double": 1.9, "forgotten_lecturer": 2.8, "moth_mother": 3.4, "devouring_cloud": Storm.RADIUS}
 const CAST_TINT := {"mirror_double": Color("7deafa"), "forgotten_lecturer": Color("ffb35a"), "moth_mother": Color("ff82dd")}
 const FLIGHT_S := 0.42
 const MAX_SERIAL := 100
@@ -11,12 +12,13 @@ const BOSS_GATE_S := 2.2
 # Reference blows to fracture a single-player body. Lost material can end
 # the fight earlier and repeated small blows always make progress.
 const ENDURANCE := {"glyph_moth": 1.4, "alchemy_toad": 3.0, "living_bell": 4.0, "mirror_double": 4.0,
-	"forgotten_lecturer": 10.0, "moth_mother": 14.0}
+	"forgotten_lecturer": 10.0, "moth_mother": 14.0, "devouring_cloud": 14.0}
 const RESIST := [0.78, 1.0, 1.24]
 const TEMPO := [0.84, 1.0, 1.16]
 var _tier := 1
 var _limits := {}
 var _shots: VoxelShape
+var _sky_stem: PhysicsShapeQueryParameters3D
 
 
 func setup(duel: DuelMatch) -> void:
@@ -52,10 +54,74 @@ func _radius(cid: String) -> float:
 func _gate_radius(cid: String) -> float:
 	# Enclose the whole rotated rig, including the Mother's outstretched wings.
 	var size: Vector3 = CreatureDirector._art[cid]
-	return maxf(super._gate_radius(cid), 0.5 * Vector2(size.x, size.z).length())
+	var radius := maxf(super._gate_radius(cid), 0.5 * Vector2(size.x, size.z).length())
+	return radius * Storm.SCALE if cid == Storm.ID else radius
+
+
+## A flying storm can emerge above water even after every exposed central
+## floe has melted. Require an empty column from the visible portal up to
+## the rig. All other creatures and returning players still need dry ice.
+func _portal_clear(cid: String, point: Vector3) -> bool:
+	if cid != Storm.ID:
+		return m.court.safe_return(point)
+	if _sky_stem == null:
+		_sky_stem = PhysicsShapeQueryParameters3D.new()
+		_sky_stem.collision_mask = VoxelPart.LAYER_WORLD | Breakable.LAYER_RUBBLE | VoxelPart.LAYER_BODY
+		_sky_stem.shape = CylinderShape3D.new()
+	var shape := _sky_stem.shape as CylinderShape3D
+	var base := Tuning.f("env.lane_y0_m")
+	shape.radius = Tuning.f("open.return_margin_m")
+	shape.height = _lift - base
+	_sky_stem.transform = Transform3D(Basis.IDENTITY, point + Vector3.UP * (base + shape.height * 0.5))
+	return get_world_3d().direct_space_state.intersect_shape(_sky_stem, 1).is_empty()
+
+
+## Check the entire compact rig within the ward, first at its native
+## lift, then above the beacons. Recheck that same volume at arrival.
+func _sky_gate() -> Vector3:
+	var size: Vector3 = CreatureDirector._art[Storm.ID] * Storm.SCALE
+	var volume := CylinderShape3D.new()
+	volume.height = size.y
+	volume.radius = _gate_radius(Storm.ID)
+	_gate = PhysicsShapeQueryParameters3D.new()
+	_gate.shape = volume
+	_gate.collision_mask = VoxelPart.LAYER_WORLD | Breakable.LAYER_RUBBLE | VoxelPart.LAYER_BODY
+	var region := m.court._return_bounds().grow(-volume.radius)
+	var gap := Tuning.f("open.creature_gap_m")
+	var stats: Dictionary = CreatureDirector._profiles[Storm.ID]
+	var best := Vector3.INF
+	var cost := INF
+	var above := Tuning.f("open.bell_loft_m") + size.y * 0.5
+	var highest := m.court.ward.lid - size.y * 0.5 - 0.12
+	for h: float in [float(stats.lift), minf(above, highest)]:
+		_lift = h
+		for z in range(ceili(region.position.y), floori(region.end.y) + 1):
+			for x in range(ceili(region.position.x), floori(region.end.x) + 1):
+				var point := Vector3(x, 0.0, z)
+				if not _clear_of_players(point, gap) or not clear_of_creatures(point):
+					continue
+				var centre := point + Vector3.UP * _lift
+				var slot := nearest(centre)
+				var value := point.length()
+				if slot >= 0:
+					var target := m.wizard(slot).f.torso.global_position
+					value = absf(point.distance_to(target) - float(stats.distance))
+					if value >= cost:
+						continue
+					if not _visible(centre, target):
+						value += float(stats.distance)
+				if value >= cost or not _portal_clear(Storm.ID, point) or not _fits(centre):
+					continue
+				cost = value
+				best = point
+		if best.is_finite():
+			break
+	return best
 
 
 func _place(cid: String, serial: int) -> Vector3:
+	if cid == Storm.ID:
+		return _sky_gate()
 	var pad := _entry(cid, serial)
 	if pad.is_finite():
 		return pad
@@ -104,13 +170,13 @@ func _open_gate(dt: float) -> void:
 	arrival = {}
 	var at: Vector3 = gate.at + Vector3.UP * _lift
 	var gap := minf(Tuning.f("open.creature_gap_m"), _gate_radius(gate.cid) + 0.35)
-	if not m.court.safe_return(gate.at) or not _fits(at) or not _clear_of_players(gate.at, gap):
+	if not _portal_clear(gate.cid, gate.at) or not _fits(at) or not _clear_of_players(gate.at, gap):
 		# Never consume a wave slot if a wizard or a fresh spell wall
 		# intercepts a gate. Warn again at the replacement position.
 		var pad := _place(gate.cid, gate.serial)
 		if pad.is_finite():
 			gate.at = pad
-		gate.due = GATE_S
+		gate.due = BOSS_GATE_S if gate.cid == Storm.ID else GATE_S
 		arrival = gate
 		return
 	var slot := nearest(at)
@@ -130,6 +196,11 @@ func _spawn(serial: int, cid: String, at: Vector3, yaw: float, replica: bool) ->
 	a.cfg.windup = float(a.cfg.windup) / sqrt(pace)
 	a.memory.hp_ratio = 1.0
 	a.memory.phase = 1
+	if cid == Storm.ID:
+		a.memory.charge = 2
+		a.memory.shape_k = {"stretch": Vector3.ONE * Storm.SCALE}
+		a.visual.scale = Vector3.ONE * Storm.SCALE
+		a.rig._resize_cloud(a, Storm.SCALE)
 	a.memory.stress = 0.0
 	a.memory.blasts = {}
 	var party := 1.0 + 0.56 * (m.score.size() - 1) if a.boss else 1.0
@@ -150,6 +221,9 @@ func _landed(ev: HitEvent, f: Fighter, _part: VoxelPart, res: Dictionary) -> voi
 		a.memory.blasts[ev.get_instance_id()] = true
 	var force := clampf(sqrt(ev.momentum() / Creature.STANDARD_BLOW), 0.2, 1.7)
 	a.memory.stress += force
+	if a.cid == Storm.ID and Storm.contact(a.memory, ev):
+		_sound(a, "weakness")
+		m._log("storm_charge", {"serial": a.serial, "charge": a.memory.charge})
 
 
 func _health(a: Creature) -> float:
@@ -235,7 +309,7 @@ func _lock_attack(a: Creature, target: Vector3) -> float:
 		a.cfg.interval *= 0.7
 		_sound(a, "weakness")
 		m._log("boss_phase", {"serial": a.serial, "phase": 2})
-	return FLIGHT_S
+	return Storm.FLIGHT if a.cid == Storm.ID else FLIGHT_S
 
 
 func _launch(a: Creature) -> void:
@@ -250,6 +324,8 @@ func _impact(a: Creature) -> void:
 	var s := a.memory
 	s.warn_until = 0.0
 	a.next_attack = m.clock + float(a.cfg.interval)
+	var cloud := a.cid == Storm.ID
+	var strength := Storm.release(s) if cloud else 1.0
 	# A fresh wall across the trajectory absorbs the whole spell.
 	if not _visible(a.pos(), s.aim):
 		return
@@ -259,6 +335,8 @@ func _impact(a: Creature) -> void:
 	var lecturer := a.cid == "forgotten_lecturer"
 	var mother := a.cid == "moth_mother"
 	var school := "air" if mother else ("earth" if lecturer else "ice")
+	if cloud:
+		school = "lightning" if s.phase == 1 else "air"
 	if lecturer and s.phase == 2:
 		# A pair of successive strikes, each with its own aim and warning.
 		s.repeat = not s.get("repeat", false)
@@ -280,6 +358,13 @@ func _impact(a: Creature) -> void:
 		var axis := (pos - a.pos()).normalized()
 		if delta.length() > 0.15:
 			axis = delta.normalized()
+		if cloud and s.phase == 2:
+			# The downdraft slams down, then blows out across the ice.
+			axis.y = 0.0
+			if axis.is_zero_approx():
+				axis = Vector3.RIGHT
+			axis = axis.normalized()
+			Pulse._push(f, (axis * 6.25 + Vector3.DOWN * 1.8) * share * strength)
 		if mother:
 			var pool: ManaPool = m.casters[slot].pool
 			pool.mana = maxf(0.0, pool.mana - Tuning.f("open.moth_mana") * share)
@@ -294,7 +379,7 @@ func _impact(a: Creature) -> void:
 		ev.mass_kg = 1.0
 		var lift := 1.1 if lecturer else 0.3
 		var impulse := 22.0 if not a.boss else 31.0
-		ev.velocity = (axis + Vector3.UP * lift).normalized() * impulse * float(TEMPO[_tier]) * sqrt(share)
+		ev.velocity = (axis + Vector3.UP * lift).normalized() * impulse * float(TEMPO[_tier]) * sqrt(share) * strength
 		ev.normal = -ev.velocity.normalized()
 		ev.time = m.clock
 		if school == "ice":
@@ -314,6 +399,9 @@ func _process(dt: float) -> void:
 		return
 	var cubes := []
 	for a in active:
+		if a.cid == Storm.ID:
+			Storm.weather(cubes, a, m.clock)
+			continue
 		if a.cid not in CAST_RADIUS or a.memory.warn_until <= m.clock:
 			continue
 		var left := float(a.memory.warn_until) - m.clock
@@ -355,6 +443,8 @@ func capture() -> Array:
 	for i in rows.size():
 		rows[i].hp_ratio = active[i].memory.hp_ratio
 		rows[i].phase = active[i].memory.phase
+		if active[i].cid == Storm.ID:
+			rows[i].charge = active[i].memory.charge
 	return rows
 
 
@@ -364,6 +454,11 @@ func valid_snapshot(rows: Variant) -> bool:
 	for row: Dictionary in rows:
 		if not row.get("hp_ratio") is float or not is_finite(row.hp_ratio) or row.hp_ratio < 0.0 or row.hp_ratio > 1.0 \
 				or not row.get("phase") is int or row.phase not in [1, 2] or (row.phase == 2 and row.cid not in BOSSES):
+			return false
+		if row.cid == Storm.ID:
+			if not row.get("charge") is int or row.charge < 0 or row.charge > Storm.CAP:
+				return false
+		elif row.has("charge"):
 			return false
 		var grid: Vector3i = _limits[row.cid]
 		for key: int in row.scars:
@@ -379,4 +474,6 @@ func restore(rows: Array) -> void:
 			if a.serial == row.serial:
 				a.memory.hp_ratio = row.hp_ratio
 				a.memory.phase = row.phase
+				if row.cid == Storm.ID:
+					a.memory.charge = row.charge
 				break

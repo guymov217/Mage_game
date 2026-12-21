@@ -641,5 +641,8 @@
  "Color aid · Tritanopia": "色觉辅助 · 蓝色盲",
  "Color aid · High contrast": "色觉辅助 · 高对比度",
  "Hold the %s mouse button. Draw an M, circle it once and release.": "按住鼠标%s键，画一个 M，再绕着它画一圈后松开。",
- "Dry the ink at your feet with a Fire Nova.": "用火焰新星烘干脚下的墨水。"
+ "Dry the ink at your feet with a Fire Nova.": "用火焰新星烘干脚下的墨水。",
+ "For a Fire Mark, draw M, pause 0.2 s, then go down-right and up-right.": "画出 M，停 0.2 秒，向右下再向右上画，完成火焰印记。",
+ "Release the %s mouse button. Aim and click. Hit the mark with a Bolt.": "松开鼠标%s键，瞄准并点击。再用魔箭击中印记。",
+ "Hit the mark with a single Bolt. Water releases steam.": "用一支魔箭击中印记。激流会产生蒸汽。"
 }

@@ -641,5 +641,8 @@
  "Color aid · Tritanopia": "Farbhilfe · Blaublindheit",
  "Color aid · High contrast": "Farbhilfe · Hoher Kontrast",
  "Hold the %s mouse button. Draw an M, circle it once and release.": "Halte die %s Maustaste. Zeichne ein M, umkreise es einmal und lass los.",
- "Dry the ink at your feet with a Fire Nova.": "Trockne die Tinte zu deinen Füßen mit einer Feuernova."
+ "Dry the ink at your feet with a Fire Nova.": "Trockne die Tinte zu deinen Füßen mit einer Feuernova.",
+ "For a Fire Mark, draw M, pause 0.2 s, then go down-right and up-right.": "Für das Feuermal zeichne ein M, halte 0,2 s inne und ziehe nach rechts unten, dann nach rechts oben.",
+ "Release the %s mouse button. Aim and click. Hit the mark with a Bolt.": "Lass die %s Maustaste los. Ziele und klicke. Triff das Mal mit einer Lanze.",
+ "Hit the mark with a single Bolt. Water releases steam.": "Triff das Mal mit einer einzelnen Lanze. Wasser erzeugt Dampf."
 }

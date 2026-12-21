@@ -641,5 +641,8 @@
  "Color aid · Tritanopia": "Renk · Tritanopi",
  "Color aid · High contrast": "Renk · Yüksek kontrast",
  "Hold the %s mouse button. Draw an M, circle it once and release.": "Farenin %s tuşunu basılı tut. Bir M çiz, etrafında bir tur at ve bırak.",
- "Dry the ink at your feet with a Fire Nova.": "Ayaklarının dibindeki mürekkebi Ateş Novası ile kurut."
+ "Dry the ink at your feet with a Fire Nova.": "Ayaklarının dibindeki mürekkebi Ateş Novası ile kurut.",
+ "For a Fire Mark, draw M, pause 0.2 s, then go down-right and up-right.": "Ateş İşareti için M çiz, 0,2 sn dur, önce sağ alta sonra sağ üste doğru çiz.",
+ "Release the %s mouse button. Aim and click. Hit the mark with a Bolt.": "Farenin %s tuşunu bırak. Nişan al ve tıkla. Sonra işareti bir Mızrakla vur.",
+ "Hit the mark with a single Bolt. Water releases steam.": "İşareti tek bir Mızrakla vur. Su buhar çıkarır."
 }

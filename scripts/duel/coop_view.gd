@@ -1,6 +1,7 @@
 extends Control
 ## Shared ten-wave track. All counters, including the break between waves,
 ## come from the same referee snapshot as the beasts and the roster.
+const Storm := preload("res://scripts/duel/coop_storm.gd")
 const Teams := preload("res://scripts/duel/team_insignia.gd")
 const GOLD := Color("f0c87b")
 const VIOLET := Color("d7b9ff")
@@ -16,6 +17,8 @@ var _k := 1.0
 var _wave := 1
 var _cleared := 0
 var _boss_hp := -1.0
+var _charge := -1
+var _cloud_name := ""
 var _status := ""
 var _out := false
 var _ended := false
@@ -50,6 +53,8 @@ static func attach(m: DuelMatch) -> Control:
 func _ready() -> void:
 	_font = OrdanFonts.name_font(Loc.code())
 	_level = level_name(int(duel.opts.get("difficulty", 2)))
+	if duel.coop_rules.wave_boss(10) == Storm.ID:
+		_cloud_name = Storm.title()
 	get_viewport().size_changed.connect(_fit)
 	_fit()
 	hide()
@@ -62,6 +67,8 @@ func _fit() -> void:
 	var height := 74
 	if _boss_hp >= 0.0:
 		height += 48
+	if _charge >= 0:
+		height += 24
 	if _out:
 		height += 36
 	size = Vector2(WIDTH, height) * _k
@@ -79,6 +86,7 @@ func _process(_dt: float) -> void:
 	var out: bool = not ended and duel.phase == "fight" and duel.is_out(slot)
 	var status := Loc.t("Survive 10 waves")
 	var hp := -1.0
+	var charge := -1
 	if ended:
 		status = Loc.t("Waves cleared") + "   %d / 10" % cleared
 	elif rules.stage == "rest" or rules.stage == "entry":
@@ -90,15 +98,18 @@ func _process(_dt: float) -> void:
 			for a in rules.beasts.active:
 				if is_instance_valid(a) and a.alive and a.boss:
 					hp = clampf(float(a.memory.get("hp_ratio", 1.0)), 0.0, 1.0)
+					if a.cid == Storm.ID:
+						charge = int(a.memory.charge)
 					break
 	if visible and wave == _wave and cleared == _cleared and ended == _ended \
-			and out == _out and hp == _boss_hp and status == _status:
+			and out == _out and hp == _boss_hp and charge == _charge and status == _status:
 		return
 	_wave = wave
 	_cleared = cleared
 	_ended = ended
 	_out = out
 	_boss_hp = hp
+	_charge = charge
 	_status = status
 	_fit()
 	show()
@@ -137,9 +148,15 @@ func _draw() -> void:
 		if i > _cleared and not active:
 			_diamond(at, 7 if boss else 4, SLATE)
 	if _boss_hp >= 0.0:
-		_text(boss_name(_wave), 211, 86, 386, 22, VIOLET)
+		_text(_cloud_name if _charge >= 0 else boss_name(_wave), 211, 86, 386, 22, VIOLET)
 		draw_rect(Rect2(Vector2(18, 105) * _k, Vector2(386, 6) * _k), SLATE)
 		draw_rect(Rect2(Vector2(18, 105) * _k, Vector2(386 * _boss_hp, 6) * _k), VIOLET)
+	if _charge >= 0:
+		for i in Storm.CAP:
+			var p := Vector2(24 + i * 17, 128) * _k
+			_diamond(p, 7, Storm.TINT)
+			_diamond(p, 4.6, Storm.WHITE if i < _charge else Teams.BASE)
+		_text(Loc.t("Hold fire. Ice drains a charge."), 241, 128, 331, 16, SILVER)
 	if _out:
 		_text(Loc.t("Fallen allies return after each wave."), 211, size.y / _k - 19, 404, 19, VIOLET)
 	draw_line(Vector2(0, size.y), size, Color(GOLD, 0.68), 1.5 * _k)

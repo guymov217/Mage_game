@@ -1,11 +1,12 @@
 extends Control
 ## Open arena and co-op. Match time drives both the arrival cue and the attack
 ## hint. A personal warning need not reveal a concealed attacker's location.
+const Storm := preload("res://scripts/duel/coop_storm.gd")
 const MASK := VoxelPart.LAYER_WORLD | VoxelPart.LAYER_BODY | Breakable.LAYER_RUBBLE
 const INK := Color("0c172af0")
 const DANGER := Color("ff9b78")
 const TINT := {"alchemy_toad": Color("acee83"), "living_bell": Color("ffd680"), "glyph_moth": Color("d1a1ff"),
-	"mirror_double": Color("7deafa"), "forgotten_lecturer": Color("ffb35a"), "moth_mother": Color("ff82dd")}
+	"mirror_double": Color("7deafa"), "forgotten_lecturer": Color("ffb35a"), "moth_mother": Color("ff82dd"), "devouring_cloud": Storm.TINT}
 const Marks := preload("res://scripts/duel/beast_marks.gd")
 
 var duel: DuelMatch
@@ -45,6 +46,9 @@ func _ready() -> void:
 	_tips = {"alchemy_toad": Loc.t("Leave the landing circle"), "living_bell": Loc.t("Dash through the shockwave"),
 		"glyph_moth": Loc.t("Dodge the dive"), "mirror_double": Loc.t("Dodge the spell"),
 		"forgotten_lecturer": Loc.t("Leave the blast circle"), "moth_mother": Loc.t("Leave the blast circle")}
+	if duel.opts.get("coop", false) and duel.coop_rules.wave_boss(10) == Storm.ID:
+		_titles[Storm.ID] = Storm.title()
+		_tips[Storm.ID] = Loc.t("Dodge the lightning!")
 	if not duel.headless():
 		_marks = Marks.new()
 		duel.court.add_child(_marks)
@@ -117,12 +121,14 @@ func _process(_dt: float) -> void:
 				due = left
 				_span = maxf(0.001, float(a.memory.warn_until) - float(a.memory.started))
 				cid = a.cid
+				if cid == Storm.ID:
+					_tips[cid] = Loc.t("Dodge the lightning!") if a.memory.phase == 1 else Loc.t("Get clear of the downdraft!")
 	if not targeting and not next.is_empty():
 		cid = next.cid
 		due = next.due
 		_span = Tuning.f("open.creature_warning_s")
 		if duel.opts.coop:
-			_span = 2.2 if cid in ["forgotten_lecturer", "moth_mother"] else 1.4
+			_span = 2.2 if cid in ["forgotten_lecturer", "moth_mother", Storm.ID] else 1.4
 	visible = not cid.is_empty() or not markers.is_empty()
 	if visible:
 		queue_redraw()
@@ -207,6 +213,11 @@ func _sigil(tone: Color) -> void:
 			draw_circle(Vector2(0, 14), 3, tone)
 			for x in [-1, 1]:
 				draw_line(Vector2(14*x, -9), Vector2(18*x, -3), tone, 2, true)
+		"devouring_cloud":
+			for p in [Vector2(-10, -3), Vector2(0, -9), Vector2(10, -3)]:
+				draw_circle(p, 8, tone, true, -1, true)
+			draw_colored_polygon([Vector2(-1,-3), Vector2(7,-3), Vector2(1,5), Vector2(7,5),
+				Vector2(-6,19), Vector2(-2,9), Vector2(-8,9)], Storm.WHITE)
 		"mirror_double", "forgotten_lecturer":
 			draw_colored_polygon([Vector2(-14, 7), Vector2(0, -16), Vector2(14, 7)], tone)
 			draw_line(Vector2(-19, 8), Vector2(19, 8), tone, 3, true)

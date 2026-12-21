@@ -64,6 +64,9 @@ static func layout(c: Courtyard) -> int:
 	var values := [c.build_seed, c.ward.x0, c.ward.x1, c.ward.z0, c.ward.z1]
 	if c.relics != null:
 		values.append(c.relics.layout)
+	# Only co-op rooms with a different wave roster need a new fingerprint.
+	if c.has_meta(&"coop_boss_roster"):
+		values.append(c.get_meta(&"coop_boss_roster"))
 	for point: Marker3D in c.spawns:
 		values.append(point.position)
 	for prop: Breakable in Breakable.all:

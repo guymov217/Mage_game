@@ -1,8 +1,9 @@
 extends VoxelShape
 ## Transient, depth-tested cues. One pooled mesh for the whole court. The
 ## referee's target point and radius stay fixed throughout the wind-up.
+const Storm := preload("res://scripts/duel/coop_storm.gd")
 const PALETTE := {"alchemy_toad": Color("a4e96d"), "living_bell": Color("ffbd55"), "glyph_moth": Color("c68bff"),
-	"mirror_double": Color("7deafa"), "forgotten_lecturer": Color("ffb35a"), "moth_mother": Color("ff82dd")}
+	"mirror_double": Color("7deafa"), "forgotten_lecturer": Color("ffb35a"), "moth_mother": Color("ff82dd"), "devouring_cloud": Storm.TINT}
 const RIM := Color("342544")
 const HOT := Color("fff0cc")
 
@@ -27,7 +28,7 @@ func present(arrival: Dictionary, active: Array, clock: float) -> void:
 		var until := float(mem.get("warn_until", 0.0))
 		if until > clock:
 			var phase := clampf((clock - float(mem.started)) / maxf(until - float(mem.started), 0.001), 0.0, 1.0)
-			_windup(cells, a.cid, mem.aim, mem.radius, phase)
+			_windup(cells, a.cid, mem.aim, mem.radius, phase, int(mem.get("phase", 1)))
 		var elapsed := clock - float(mem.get("impact_time", -100.0))
 		if elapsed >= 0 and elapsed < Tuning.f("party.after_s"):
 			_burst(cells, a.cid, mem.impact_at, mem.radius, elapsed / Tuning.f("party.after_s"))
@@ -67,7 +68,7 @@ static func _portal(cells: Array, at: Vector3, hue: Color, opening: float) -> vo
 			cells.append(cube(point, 0.092 + 0.056 * opening, HOT if spark else hue, 1.7, 0.0))
 
 
-static func _windup(cells: Array, kind: String, at: Vector3, radius: float, phase: float) -> void:
+static func _windup(cells: Array, kind: String, at: Vector3, radius: float, phase: float, stage := 1) -> void:
 	var hue: Color = PALETTE[kind]
 	at.y = 0.075
 	var bright := 1.25 + phase * phase
@@ -84,6 +85,29 @@ static func _windup(cells: Array, kind: String, at: Vector3, radius: float, phas
 		cells.append(cube(edge, 0.126 if major else 0.087, HOT if major else hue, bright, 0.0))
 		if i % 2 == 0:
 			cells.append(cube(edge - axis * 0.135, 0.064 + 0.045 * phase, hue, bright, 0.0))
+	if kind == Storm.ID:
+		# Three broken lightning forks converge on the locked spot. After
+		# the phase change they give way to arrows pointing out and down.
+		for j in 3:
+			var outward := _radial(j / 3.0)
+			var wing := outward.cross(Vector3.UP)
+			for i in 16:
+				var u := float(i) / 15.0
+				var point := at + outward * radius * (0.13 + u * 0.63)
+				if stage == 1:
+					point += wing * radius * 0.13 * sin(u * TAU * 1.5)
+					point.y += (1.0 - phase) * 0.4 * (1.0 - u)
+				else:
+					point.y += (1.0 - u) * (0.73 - 0.51 * phase)
+				cells.append(cube(point, 0.154, Storm.EDGE, 0.34, 0.0))
+				cells.append(cube(point + Vector3.UP * 0.105, 0.11, HOT if i % 4 == 0 else hue, bright, 0.0))
+			if stage == 2:
+				for side: float in [-1.0, 1.0]:
+					for i in 5:
+						var tip := at + outward * radius * 0.76
+						var barb := (wing * side - outward + Vector3.UP) * (i * 0.094)
+						cells.append(cube(tip + barb, 0.168, HOT, bright, 0.0))
+		return
 	if kind == "living_bell":
 		# Broken sound fronts climb outward from the bell in eight sectors.
 		var pulse := fposmod(phase * 2.0, 1.0)
@@ -175,6 +199,13 @@ static func _burst(cells: Array, kind: String, at: Vector3, radius: float, progr
 			"living_bell":
 				point.y += (0.38 + 0.2 * sin(u * TAU * 8.0)) * sin(progress * PI)
 				trail = -axis * 0.58
+			"devouring_cloud":
+				# Branched discharges skate across the ice and throw up spray.
+				var fork := _radial(floorf(i / 6.0) / 6.0)
+				point = at + fork * reach * (0.12 + 0.16 * (i % 6))
+				point += fork.cross(Vector3.UP) * 0.21 * sin(i * 2.2)
+				point.y += (0.22 + h * 1.6) * 4.0 * progress * fade
+				trail = Vector3.DOWN * 0.19
 			"forgotten_lecturer":
 				# Loose pages spiral up in the wake of the book slam.
 				point = at + _radial(u + 0.42 * progress) * reach * (0.28 + h * 0.72)

@@ -68,6 +68,7 @@ func _build() -> void:
 	court.casting.draw_then_aim = true
 	SpellLabel.policy = "world"
 	spells = DuelSpells.attach(court)
+	preload("res://scripts/duel/school_marks.gd").attach(court)
 	var w: Wizard = court.wizards[0]
 	ward = DuelWard.attach(w, court.caster, court.casting.pool)
 	dodge = DuelDodge.attach(w, court.caster)

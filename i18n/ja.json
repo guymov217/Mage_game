@@ -641,5 +641,8 @@
  "Color aid · Tritanopia": "色覚サポート · 3型",
  "Color aid · High contrast": "色覚サポート · 高コントラスト",
  "Hold the %s mouse button. Draw an M, circle it once and release.": "マウスの%sボタンを押したままMを描き、その周りを一周してから離そう。",
- "Dry the ink at your feet with a Fire Nova.": "炎のノヴァで足元のインクを乾かそう。"
+ "Dry the ink at your feet with a Fire Nova.": "炎のノヴァで足元のインクを乾かそう。",
+ "For a Fire Mark, draw M, pause 0.2 s, then go down-right and up-right.": "炎の印は、M を描いて0.2秒止め、右下、右上の順に線を引こう。",
+ "Release the %s mouse button. Aim and click. Hit the mark with a Bolt.": "マウスの%sボタンを離し、狙ってクリック。その後、印に魔弾を当てよう。",
+ "Hit the mark with a single Bolt. Water releases steam.": "印に魔弾を一発当てよう。水なら蒸気が出る。"
 }

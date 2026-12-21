@@ -3,6 +3,7 @@ extends "res://tests/duel_a_kit.gd"
 ## Only this isolated referee shortens countdowns and supplies knockouts.
 const Kit := preload("res://tests/coop_kit.gd")
 const BOSSES := {5: "forgotten_lecturer", 10: "moth_mother"}
+const LAKE_BOSSES := {5: "forgotten_lecturer", 10: "devouring_cloud"}
 
 var actor: Variant
 var role := ""
@@ -148,6 +149,9 @@ func _observe(m: DuelMatch) -> void:
 			waves.append(rules.wave)
 			print("COOP ", role, " wave ", rules.wave, " ", enemy.cid)
 		if enemy.boss:
+			if enemy.cid == "devouring_cloud" and (rules.wave != 10 or arena != "lake" or not enemy.memory.get("charge") is int or enemy.memory.charge not in [0, 1, 2, 3]):
+				_finish(false, "invalid storm replica")
+				return
 			bosses[rules.wave] = enemy.cid
 
 
@@ -207,7 +211,7 @@ func _finish(ok: bool, reason: String) -> void:
 	if finished:
 		return
 	finished = true
-	ok = ok and waves == range(1, 11) and bosses == BOSSES and outcomes == [10, 0] and returned and out_seen
+	ok = ok and waves == range(1, 11) and bosses == (LAKE_BOSSES if arena == "lake" else BOSSES) and outcomes == [10, 0] and returned and out_seen
 	print("LEAGUE_RESULT ", JSON.stringify({"passed": ok, "reason": reason, "role": role, "arena": arena,
 		"layouts": layouts, "seats": seats, "difficulty": difficulty, "waves": waves, "bosses": bosses,
 		"out_seen": out_seen, "returned": returned, "moved": moved, "outcomes": outcomes}))
