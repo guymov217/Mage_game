@@ -44,6 +44,7 @@ var _seq := 0
 var _last_phase := ""
 var _first := true
 var _status: Label
+var _status_art: Control
 var _options: Dictionary
 var _deadline := 0
 var _old_lag := 0
@@ -153,6 +154,7 @@ func _status_text(line: String) -> void:
 		var layer := CanvasLayer.new()
 		layer.layer = 120
 		add_child(layer)
+		_status_art = load("res://scripts/duel/league/queue_view.gd").status_background(layer)
 		_status = Label.new()
 		layer.add_child(_status)
 		_status.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -163,6 +165,7 @@ func _status_text(line: String) -> void:
 		_status.add_theme_constant_override("outline_size", 5)
 		_status.add_theme_color_override("font_color", Color("f2d597"))
 	_status.visible = not line.is_empty()
+	_status_art.visible = _status.visible
 	_status.text = line
 
 

@@ -274,3 +274,5 @@ test_sky_tutor
 test_observatory
 test_observatory_puzzle
 test_storm_boss
+# Illustrated travel and status screens.
+test_travel_screen

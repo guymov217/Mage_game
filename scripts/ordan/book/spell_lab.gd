@@ -124,11 +124,20 @@ func _replace() -> void:
 		return
 	# Free the old singletons before attaching the next ones. Keep discoveries
 	# and the current exercise across attempts, never an old projectile.
+	const Travel = preload("res://scripts/ordan/hub/travel_screen.gd")
+	var sheet: Travel
+	if not _headless and DisplayServer.get_name() != "headless":
+		sheet = Travel.new()
+		await sheet.enter(self,"lesson" if lesson else "practice")
+		if not is_inside_tree() or is_queued_for_deletion():
+			return
 	_recent.clear()
 	notice = ""
 	court.free()
 	_build()
 	court_ready.emit(court)
+	if sheet:
+		sheet.leave()
 
 
 func target_point(index: int) -> Vector3:

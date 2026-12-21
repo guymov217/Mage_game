@@ -62,8 +62,6 @@ func _ready() -> void:
 	input = HubInput.new()
 	input.session = self
 	add_child(input)
-	if boot not in ["hub", "lesson", "lab", "grimoire"]:
-		ui.fade_to(0.0, Tuning.f("title.hub_fade_s"))     # (the black opening onto the academy: 1.5)
 	match boot:
 		"lesson", "lab":
 			enter_lab(boot == "lesson")
@@ -191,10 +189,10 @@ func _title_to_maker() -> void:
 	if _busy:
 		return
 	_busy = true
-	await ui.fade_to(1.0, Tuning.f("hub.fade_s")).finished
+	await ui.cover("maker", Tuning.f("hub.fade_s"))
 	_close_overlay()
 	open_maker(true)
-	ui.fade_to(0.0, Tuning.f("hub.fade_s"))
+	ui.reveal(Tuning.f("hub.fade_s"))
 	_busy = false
 
 
@@ -204,14 +202,14 @@ func _title_to_hub() -> void:
 	_busy = true
 	if theme != null and is_instance_valid(theme):
 		theme.duck()
-	await ui.fade_to(1.0, Tuning.f("hub.fade_s")).finished
+	await ui.cover("academy", Tuning.f("hub.fade_s"))
 	_close_overlay()
 	var hub := scene as AcademyHub
 	hub.spawn_player(arrive_place(), saved_look())
 	state = "hub"
 	if not headless:
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
-	ui.fade_to(0.0, Tuning.f("hub.fade_s"))
+	ui.reveal(Tuning.f("hub.fade_s"))
 	_busy = false
 
 
@@ -244,9 +242,9 @@ func _on_mirror() -> void:
 	if _busy or overlay != null:
 		return
 	_busy = true
-	await ui.fade_to(1.0, Tuning.f("hub.fade_s") * 0.5).finished
+	await ui.cover("maker", Tuning.f("hub.fade_s") * 0.5)
 	open_maker(false)
-	ui.fade_to(0.0, Tuning.f("hub.fade_s") * 0.5)
+	ui.reveal(Tuning.f("hub.fade_s") * 0.5)
 	_busy = false
 
 
@@ -260,12 +258,12 @@ func _on_applied(look: Dictionary) -> void:
 		# Done: the arrival in the court (the arch's shimmer), in the look he made.
 		first_run = false
 		_busy = true
-		await ui.fade_to(1.0, Tuning.f("hub.fade_s")).finished
+		await ui.cover("academy", Tuning.f("hub.fade_s"))
 		if theme != null and is_instance_valid(theme):
 			theme.duck()
 		hub.respawn_player(look, "court")
 		Save.set_value("hub_place", "court")
-		ui.fade_to(0.0, Tuning.f("hub.fade_s"))
+		ui.reveal(Tuning.f("hub.fade_s"))
 		_busy = false
 	else:
 		hub.attach_controls()
@@ -361,7 +359,7 @@ func enter_lab(first := false) -> void:
 			Save.set_value("hub_place", place)
 		input.release_controls()
 		theme.fade_out(Tuning.f("hub.fade_s"))
-		await ui.fade_to(1.0, Tuning.f("hub.fade_s")).finished
+		await ui.cover("lesson" if first else "practice", Tuning.f("hub.fade_s"))
 		theme.stop()
 		theme.queue_free()
 		theme = null
@@ -380,7 +378,7 @@ func enter_lab(first := false) -> void:
 	_watch_lab(lab.court)
 	move_child(input, -1)
 	move_child(ui, -1)
-	await ui.fade_to(0.0, Tuning.f("hub.fade_s")).finished
+	await ui.reveal(Tuning.f("hub.fade_s")).finished
 	_busy = false
 
 
@@ -397,11 +395,11 @@ func leave_lab() -> void:
 	if _busy or state != "lab":
 		return
 	_busy = true
-	await ui.fade_to(1.0, Tuning.f("hub.fade_s")).finished
+	await ui.cover("academy", Tuning.f("hub.fade_s"))
 	_drop_scene()
 	await get_tree().process_frame
 	open_hub(arrive_place())
-	await ui.fade_to(0.0, Tuning.f("hub.fade_s")).finished
+	await ui.reveal(Tuning.f("hub.fade_s")).finished
 	_busy = false
 
 
@@ -482,7 +480,7 @@ func _to_duel(mode: String) -> void:
 	Sfx.ui("whoosh", 0.4)
 	if is_instance_valid(theme):
 		theme.fade_out(Tuning.f("hub.fade_s"))
-	await ui.fade_to(1.0, Tuning.f("hub.fade_s")).finished
+	await ui.cover("league" if online else "duel", Tuning.f("hub.fade_s"))
 	if is_instance_valid(theme):
 		theme.stop()
 		theme.queue_free()
@@ -502,7 +500,7 @@ func _to_duel(mode: String) -> void:
 	state = "duel"
 	move_child(input, -1)
 	move_child(ui, -1)
-	await ui.fade_to(0.0, Tuning.f("hub.fade_s")).finished
+	await ui.reveal(Tuning.f("hub.fade_s")).finished
 	_busy = false
 
 
@@ -515,7 +513,7 @@ func _enter_league() -> void:
 	scene = client
 	add_child(client)
 	client.connect("departed", _return_from_league, CONNECT_DEFERRED | CONNECT_ONE_SHOT)
-	ui.fade_to(0.0, 0.0)
+	ui.reveal(0.0)
 	client.call("open_client", {"address": _league_address, "port": 27643, "embedded": true})
 	_busy = false
 
@@ -524,11 +522,12 @@ func _return_from_league() -> void:
 	if state != "league" or _busy:
 		return
 	_busy = true
+	await ui.cover("academy", Tuning.f("hub.fade_s"))
 	_drop_scene()
 	await get_tree().process_frame
 	open_hub("dais_ranked")
 	input.process_mode = Node.PROCESS_MODE_ALWAYS
-	await ui.fade_to(0.0, Tuning.f("hub.fade_s")).finished
+	await ui.reveal(Tuning.f("hub.fade_s")).finished
 	_busy = false
 
 
@@ -549,7 +548,7 @@ func back_to_academy() -> void:
 	ui.close_pause()
 	await _leave_duel()
 	open_hub("dais_" + duel_mode if duel_mode != "" else "court")
-	ui.fade_to(0.0, Tuning.f("hub.fade_s"))
+	ui.reveal(Tuning.f("hub.fade_s"))
 	_busy = false
 
 
@@ -560,7 +559,7 @@ func _leave_duel() -> void:
 		if not duel.decided:
 			duel.forfeit(0)
 		duel.fade_music(Tuning.f("hub.fade_s"))
-	await ui.fade_to(1.0, Tuning.f("hub.fade_s")).set_ignore_time_scale(true).finished
+	await ui.cover("academy", Tuning.f("hub.fade_s"))
 
 
 # ================================================================================================ the pause overlay
@@ -713,7 +712,7 @@ func quit_to_title() -> void:
 	else:
 		await _leave_duel()
 		_drop_scene()
-		ui.fade_to(0.0, Tuning.f("hub.fade_s"))
+		ui.reveal(Tuning.f("hub.fade_s"))
 	first_run = is_first_run()
 	open_title(false)
 	_busy = false
@@ -751,7 +750,10 @@ func enter_course(restart := false, review := -1, path := "") -> void:
 	_busy=true
 	input.release_controls()
 	theme.fade_out(Tuning.f("hub.fade_s"))
-	await ui.fade_to(1.0,Tuning.f("hub.fade_s")).finished
+	var course := preload("res://scripts/ordan/hub/academy_course.gd").new()
+	add_child(course)
+	course.prepare(headless,restart,review,path)
+	await ui.cover(course.destination(), Tuning.f("hub.fade_s"))
 	theme.stop()
 	theme.queue_free()
 	theme=null
@@ -759,14 +761,12 @@ func enter_course(restart := false, review := -1, path := "") -> void:
 	in_hub=false
 	state="course"
 	await get_tree().process_frame
-	var course := preload("res://scripts/ordan/hub/academy_course.gd").new()
-	add_child(course)
 	scene=course
 	course.returned.connect(_leave_course)
-	course.start(headless,restart,review,path)
+	course.open_prepared()
 	move_child(input,-1)
 	move_child(ui,-1)
-	await ui.fade_to(0.0,Tuning.f("hub.fade_s")).finished
+	await ui.reveal(Tuning.f("hub.fade_s")).finished
 	_busy=false
 
 
@@ -774,11 +774,11 @@ func _leave_course() -> void:
 	if _busy or state!="course":
 		return
 	_busy=true
-	await ui.fade_to(1.0,Tuning.f("hub.fade_s")).finished
+	await ui.cover("academy", Tuning.f("hub.fade_s"))
 	_drop_scene()
 	await get_tree().process_frame
 	open_hub("court")
-	await ui.fade_to(0.0,Tuning.f("hub.fade_s")).finished
+	await ui.reveal(Tuning.f("hub.fade_s")).finished
 	_busy=false
 
 

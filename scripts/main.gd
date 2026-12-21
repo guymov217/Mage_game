@@ -25,6 +25,7 @@ var _spell_practice := false
 var _court: Courtyard
 var _map: Node3D                # the ORDAN_MAP room (DestructionRoom or GreatLibrary) when it is the home room
 var _trial: CreatureDirector
+const Travel := preload("res://scripts/ordan/hub/travel_screen.gd")
 var _changing := false
 
 func _ready() -> void:
@@ -54,19 +55,19 @@ func _ready() -> void:
 	var headless := DisplayServer.get_name() == "headless"
 	for mode in ["lesson", "lab", "grimoire"]:
 		if args.has("--" + mode):
-			AcademySession.start(self, headless, mode)
+			_academy(headless, mode)
 			return
 	if args.has("--hub"):
-		AcademySession.start(self, headless)
+		_academy(headless, "hub")
 		return
 	if args.has("--title"):
-		AcademySession.start(self, headless, "title")
+		_academy(headless, "title")
 		return
 	if args.has("--maker"):
-		AcademySession.start(self, headless, "maker")
+		_academy(headless, "maker")
 		return
 	if args.has("--first-run"):
-		AcademySession.start(self, headless, "first_run")
+		_academy(headless, "first_run")
 		return
 	_spell_practice = args.has("--spell-practice")
 	var trial_flag := args.find("--trials")
@@ -81,10 +82,33 @@ func _ready() -> void:
 	elif _spell_practice or args.has("--duel") or OS.get_environment("ORDAN_MAP") in ["library", "destruction_room"]:
 		_open(-1)
 	else:
-		AcademySession.start(self, headless, "boot")
+		_academy(headless, "boot")
+
+
+func _academy(silent: bool, mode: String) -> void:
+	var sheet: Travel
+	if not silent:
+		Loc.apply()
+		var destination: String = {"maker":"maker","lab":"practice","lesson":"lesson"}.get(mode,"academy")
+		sheet = Travel.new()
+		await sheet.enter(self,destination)
+	AcademySession.start(self,silent,mode)
+	if sheet:
+		sheet.leave(Tuning.f("hub.fade_s") if mode in ["hub","lesson","lab"] else Tuning.f("title.hub_fade_s"))
 
 
 func _open(index: int, mixed := false) -> void:
+	_changing = true
+	var sheet: Travel
+	if DisplayServer.get_name() != "headless":
+		Loc.apply()
+		var destination := "practice" if _spell_practice else "duel"
+		if index >= 0:
+			destination = "trials"
+		elif not _spell_practice and OS.get_environment("ORDAN_MAP") == "library":
+			destination = "library"
+		sheet = Travel.new()
+		await sheet.enter(self,destination)
 	# Dispose the previous court before attaching the new world's Combat,
 	# Matter and HitQueue singletons. No queued missile or wound crosses rooms.
 	_trial = null
@@ -122,6 +146,8 @@ func _open(index: int, mixed := false) -> void:
 			prompt.offset_right = TRIAL_PROMPT_BOX.end.x
 			prompt.offset_top = TRIAL_PROMPT_BOX.position.y
 			prompt.offset_bottom = TRIAL_PROMPT_BOX.end.y
+	if sheet:
+		sheet.leave()
 	_changing = false
 
 

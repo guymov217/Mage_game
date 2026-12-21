@@ -1630,5 +1630,11 @@
  ],
  "The storm pulls you in! Move back.": [
   "scripts/creatures/trial_view.gd"
+ ],
+ "The Academy": [
+  "scripts/ordan/hub/travel_screen.gd"
+ ],
+ "Loading": [
+  "scripts/ordan/hub/travel_screen.gd"
  ]
 }

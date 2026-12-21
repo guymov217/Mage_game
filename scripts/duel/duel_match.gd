@@ -247,8 +247,19 @@ func foe_name() -> String:
 # ------------------------------------------------------------------------------------------------ the rounds
 
 func _next_round() -> void:
+	const Travel = preload("res://scripts/ordan/hub/travel_screen.gd")
+	var sheet: Travel
 	_building = true
 	if court != null:
+		# Only offline rematches may wait for the rendered page. Remote
+		# peers use their own status screens and keep the existing clock.
+		if not networked and not headless() and not opts.get("probe",false) and DisplayServer.get_name() != "headless":
+			sheet = Travel.new()
+			await sheet.enter(self,Travel.for_match(opts))
+			if not is_inside_tree() or decided:
+				if is_instance_valid(sheet):
+					sheet.queue_free()
+				return
 		if replay != null:
 			replay.stop_playback()
 		var old := court
@@ -263,6 +274,8 @@ func _next_round() -> void:
 		await get_tree().process_frame
 		await get_tree().physics_frame
 		if not is_inside_tree() or decided:
+			if is_instance_valid(sheet):
+				sheet.queue_free()
 			return
 	RuneTrap.reset()
 	_prune_statics()
@@ -351,6 +364,8 @@ func _next_round() -> void:
 	for k in Tuning.i("duel.bells"):
 		_world("duel_bell", k * Tuning.f("duel.bell_gap_s"))
 	_building = false
+	if sheet:
+		sheet.leave()
 
 
 ## Each seat has its own input, caster, Ward and dash. The private team

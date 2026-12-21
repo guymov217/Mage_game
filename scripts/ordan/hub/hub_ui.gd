@@ -6,7 +6,7 @@ extends CanvasLayer
 ##   book     the player's own spellbook
 ##   pause    the only flat menu: a dark scrim over the live world, a parchment column in the left third, brass focus
 ##   seal     the queue seal top-right: a wax disc with a ring of dots for the wait and the mode's mark, no words
-##   fade     black, into and out of a duel
+##   fade     a travel illustration above both worlds
 ## Every node exists only while it is shown (B10). Every line goes through Loc.t() (i18n/catalog.json, test_loc).
 ## Sizes: data/tuning.json hub.* in px at 900 high, scaled to the window.
 
@@ -24,7 +24,8 @@ var card: Control
 var book: Control
 var pause: Control
 var seal: Control
-var fade: ColorRect
+const Travel := preload("res://scripts/ordan/hub/travel_screen.gd")
+var fade: Travel
 var paused := false
 var menu := "main"               # main, settings, language, forfeit
 var items: Array = []            # [id, label] of the pause column
@@ -229,22 +230,22 @@ func _draw_seal() -> void:
 
 # ================================================================================================ fade
 
-func fade_to(alpha: float, s: float) -> Tween:
-	if fade == null:
-		fade = ColorRect.new()
-		fade.color = Color(0, 0, 0, 1.0 - alpha)
-		fade.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		fade.size = vsize()
-		add_child(fade)
-		fade.color.a = 0.0 if alpha > 0.5 else 1.0
-	var tw := create_tween()
-	tw.tween_property(fade, "color:a", alpha, s)
-	if alpha <= 0.0:
-		tw.tween_callback(func() -> void:
-			if fade != null:
-				fade.queue_free()
-				fade = null)
-	return tw
+func cover(destination: String, seconds: float) -> void:
+	if DisplayServer.get_name() == "headless":
+		await create_tween().set_ignore_time_scale(true).tween_interval(seconds).finished
+		return
+	fade = Travel.new()
+	await fade.enter(self,destination,seconds)
+
+
+func reveal(seconds: float) -> Tween:
+	if is_instance_valid(fade):
+		var current := fade
+		fade = null
+		return current.leave(seconds)
+	var wait := create_tween().set_ignore_time_scale(true)
+	wait.tween_interval(seconds)
+	return wait
 
 
 # ================================================================================================ the pause overlay

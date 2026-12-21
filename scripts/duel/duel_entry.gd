@@ -176,8 +176,18 @@ static func _bot_selection(main: Node, opts: Dictionary) -> void:
 
 
 static func _bot_start(main: Node, opts: Dictionary) -> void:
+	const Travel = preload("res://scripts/ordan/hub/travel_screen.gd")
+	var sheet: Travel
+	if DisplayServer.get_name() != "headless" and not opts.get("headless",false) and not opts.get("probe",false):
+		Loc.apply()
+		sheet = Travel.new()
+		await sheet.enter(main,Travel.for_match(opts))
+		if not is_instance_valid(main) or not main.is_inside_tree():
+			return
 	opts.wands = [preload("res://scripts/duel/wand_parts.gd").saved(Save)]
 	var duel := DuelMatch.start(main, opts)
+	if sheet:
+		sheet.leave()
 	if duel.opts.training or duel.opts.coop:
 		if not duel.headless():
 			duel.match_ended.connect(_training_result.bind(main, duel, opts), CONNECT_ONE_SHOT)

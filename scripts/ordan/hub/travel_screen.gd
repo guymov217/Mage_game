@@ -1,0 +1,150 @@
+extends CanvasLayer
+## An illuminated travel page above the outgoing world, owned by the
+## persistent session. No timers tied to combat, RNG, input or audio.
+const Landscape = preload("res://scripts/ordan/hub/travel_landscape.gd")
+const BRASS := Color("f1bd70")
+const PAPER := Color("fff1d3")
+const SKY := Color("b9d3eb")
+const PAGES := {
+	"lamp": ["The Library", "Light the reading lamp with a Fire Bolt."],
+	"seed": ["Greenhouse", "Water the wilted seed with a Water Bolt."],
+	"dial": ["The observatory", "Freeze the fountain with an Ice Bolt."],
+	"jar": ["The observatory", "Keep a Lightning Beam on the left lens."],
+	"academy": ["The Academy", "Follow the gold star. Talk to the students with E."],
+	"library": ["The Library", "Dry nearby drops before they merge."],
+	"greenhouse": ["Greenhouse", "Thorns! Ward or sidestep."],
+	"observatory": ["The observatory", "Frost a mirror with Ice to stop reflections."],
+	"maker": ["The Robing Room", "Change your robe, your hat and your face. It costs nothing."],
+	"duel": ["Duel", "Lower your Ward to cast."],
+	"practice": ["Free practice", "Cast two different glyphs to compare their order."],
+	"league": ["Duel hall", "In different groups? Play together in a private room."],
+	"trials": ["Academy trials", "A Bolt travels far. A Burst hits nearby targets."],
+	"coop": ["Co-op", "Fallen allies return after each wave."],
+	"storm": ["The observatory", "Hold fire. Ice drains a charge."],
+	"lesson": ["First lesson", "A Bolt travels far. A Burst hits nearby targets."],
+}
+const ART := {"lamp":"library","seed":"greenhouse","dial":"observatory","jar":"observatory",
+		"trials":"duel","coop":"league","storm":"observatory","lesson":"practice"}
+var place := "academy"
+var page := Control.new()
+var _age := 0.0
+var _last := -1.0
+
+
+static func for_match(options: Dictionary) -> String:
+	if options.get("coop", false):
+		return "coop"
+	if options.get("school_lab", false):
+		return "practice"
+	return "duel"
+
+
+func _ready() -> void:
+	layer = 123
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	page.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	page.draw.connect(_paint)
+	add_child(page)
+	page.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+
+
+## The caller can await this before its synchronous scene build. A finished
+## tween alone is too early, as it runs before the compositing pass.
+func enter(host: Node, destination: String, seconds := 0.0) -> void:
+	place = destination if PAGES.has(destination) else "academy"
+	host.add_child(self)
+	if seconds > 0.0:
+		page.modulate.a = 0.0
+		var fade := create_tween().set_ignore_time_scale(true)
+		fade.tween_property(page,"modulate:a",1.0,seconds).set_trans(Tween.TRANS_SINE)
+		await fade.finished
+	if DisplayServer.get_name() != "headless":
+		await RenderingServer.frame_post_draw
+
+
+func leave(seconds := 0.22) -> Tween:
+	var fade := create_tween().set_ignore_time_scale(true)
+	fade.tween_property(page,"modulate:a",0.0,seconds).set_trans(Tween.TRANS_SINE)
+	fade.tween_callback(queue_free)
+	return fade
+
+
+func _process(dt: float) -> void:
+	_age += minf(dt,0.05)
+	if _age-_last >= 1.0/30.0:
+		_last = _age
+		page.queue_redraw()
+
+
+func _star(at: Vector2, r: float, color: Color) -> void:
+	var points := PackedVector2Array()
+	for i in 8:
+		var k := 1.0 if i%2 == 0 else 0.28
+		points.append(at+Vector2.UP.rotated(PI*i*0.25)*r*k)
+	page.draw_colored_polygon(points,color)
+
+
+func _seal(p: Vector2, t: float) -> void:
+	for i in 2:
+		page.draw_arc(p,26+i*8,t*0.5+i*PI,t*0.5+PI*1.53+i*PI,48,Color(BRASS,0.75),1.4,true)
+	for i in 12:
+		var d := Vector2.RIGHT.rotated(i*TAU/12)
+		page.draw_line(p+d*38,p+d*(44 if i%3==0 else 40),BRASS,1.3,true)
+	_star(p,21+1.5*sin(3*t),BRASS)
+	_star(p,10,PAPER)
+	_star(p+Vector2.RIGHT.rotated(t*0.5+PI)*34,5,PAPER)
+
+
+func _paint() -> void:
+	var bounds := page.size
+	if bounds.x < 1 or bounds.y < 1:
+		return
+	var canvas := Vector2(1600,900)
+	var fit := minf(bounds.x/1600,bounds.y/900)
+	var full := maxf(bounds.x/1600,bounds.y/900)
+	var offset := (bounds-canvas*full)*0.5
+	# Keep the towers on the right edge of narrow windows.
+	offset.x *= 1.38
+	page.draw_set_transform(offset,0,Vector2.ONE*full)
+	Landscape.paint(page,ART.get(place,place),_age)
+	# The foreground always fits inside the visible rectangle.
+	page.draw_set_transform(Vector2.ZERO,0,Vector2.ONE)
+	var w := bounds.x
+	var h := bounds.y
+	var left := maxf(86*fit,w*0.074)
+	var center := h*0.49
+	var face := HubFonts.face(true)
+	var body := HubFonts.face(false)
+	var row: Array = PAGES[place]
+	var heading := Loc.t(row[0])
+	var tip := Loc.t(row[1])
+	var limit := minf(644*fit,w*0.43)
+	var px := maxi(1,HubFonts.size_for(82*fit))
+	var width := face.get_string_size(heading,HORIZONTAL_ALIGNMENT_LEFT,-1,px).x
+	px = maxi(1,int(px*minf(1.0,limit/maxf(1.0,width))))
+	var baseline := center-px*0.05
+	var small := maxi(1,roundi(24*fit))
+	var tint := Color(BRASS,0.52)
+	var edge := 40*fit
+	for corner in [Vector2(edge,edge),Vector2(w-edge,edge),Vector2(edge,h-edge),Vector2(w-edge,h-edge)]:
+		var inward: Vector2 = (bounds*0.5-corner).sign()
+		for dir in [Vector2(inward.x,0),Vector2(0,inward.y)]:
+			page.draw_line(corner+dir*fit*9,corner+dir*fit*70,tint,1.3*fit,true)
+		_star(corner,6*fit,BRASS)
+	var y := baseline-98*fit
+	_star(Vector2(left+10*fit,y-7*fit),10*fit,BRASS)
+	page.draw_string(face,Vector2(left+34*fit,y),'O R D A N',HORIZONTAL_ALIGNMENT_LEFT,-1,small,BRASS)
+	page.draw_string(face,Vector2(left,baseline),heading,HORIZONTAL_ALIGNMENT_LEFT,-1,px,PAPER)
+	var divider := Vector2(left,baseline+34*fit)
+	page.draw_line(divider,divider+Vector2(209*fit,0),tint,1.5*fit,true)
+	_star(divider+Vector2(222*fit,0),6*fit,BRASS)
+	page.draw_multiline_string(body,divider+Vector2(0,50*fit),tip,HORIZONTAL_ALIGNMENT_LEFT,
+			limit,HubFonts.size_for(30*fit),3,SKY)
+	var pos := Vector2(w-left-25*fit,h-106*fit)
+	page.draw_set_transform(pos,0,Vector2.ONE*fit)
+	_seal(Vector2.ZERO,_age*2.3)
+	page.draw_set_transform(Vector2.ZERO,0,Vector2.ONE)
+	var status := Loc.t("Loading")
+	var size_px := HubFonts.size_for(24*fit)
+	var text_w := body.get_string_size(status,HORIZONTAL_ALIGNMENT_LEFT,-1,size_px).x
+	page.draw_string(body,pos+Vector2(-66*fit-text_w,7*fit),status,HORIZONTAL_ALIGNMENT_LEFT,-1,size_px,PAPER)

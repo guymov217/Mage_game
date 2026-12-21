@@ -83,18 +83,22 @@ static func hub_stage() -> int:
 
 
 func start(silent: bool, restart := false, review := -1, path := "") -> void:
+	prepare(silent,restart,review,path)
+	open_prepared()
+
+
+## Resolve the bookmark once, before we paint the destination or build the room.
+func prepare(silent: bool, restart := false, review := -1, path := "") -> void:
 	headless = silent
 	expert = path == "expert"
 	mode = "" if expert else path
 	if mode == "visitors":
 		index = 3
-		_open()
 		return
 	if mode in ["story","garden","sky"]:
 		var chapter := resume_chapter() if mode=="story" else (1 if mode=="garden" else 2)
 		var mark := bookmark(chapter)
 		beat = STARTS[chapter]+(0 if mark==pages(chapter) else mark)
-		_open()
 		return
 	index = checkpoint(MASTER if expert else KEY)
 	_end = route().size()
@@ -106,10 +110,26 @@ func start(silent: bool, restart := false, review := -1, path := "") -> void:
 		_end = groups[review].y
 	elif restart or index >= _end:
 		index = 0
-	_open()
 
 
-func _open() -> void:
+func destination() -> String:
+	var story := mode in ["story","garden","sky"]
+	if story:
+		match TASKS[beat]:
+			"scribe": return "lamp"
+			"canal": return "seed"
+			"frost": return "dial"
+			"prism": return "jar"
+	var next: int = ROOMS[beat] if story else index
+	match next:
+		0,1,2: return "library"
+		3,4: return "greenhouse"
+		5: return "observatory"
+		6: return "storm"
+	return "trials"
+
+
+func open_prepared() -> void:
 	var task := "expert" if expert else ""
 	if mode == "visitors":
 		task = mode
@@ -181,7 +201,14 @@ func press(key: Key) -> bool:
 
 
 func _restart() -> void:
+	const Travel = preload("res://scripts/ordan/hub/travel_screen.gd")
+	var sheet: Travel
+	if not headless and DisplayServer.get_name() != "headless":
+		sheet = Travel.new()
+		await sheet.enter(self,destination())
 	trial.yard.queue_free()
 	await get_tree().process_frame
 	await get_tree().physics_frame
-	_open()
+	open_prepared()
+	if sheet:
+		sheet.leave()

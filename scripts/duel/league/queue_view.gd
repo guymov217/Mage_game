@@ -35,6 +35,7 @@ var _profile := {}
 var _buttons: Array[Button] = []
 var _blocked := false
 var _frame: Control
+var _status_art: Control
 var page: Control
 var _emblem: Control
 var _clock: Label
@@ -50,6 +51,48 @@ var _coop_level := 0
 var _joined := 0
 var _pool: Label
 var _room_tip: Label
+
+
+## Shared with the direct host / guest status label. The landscape has its
+## own draw clock so showing a connection message never drives queue time.
+class StatusLandscape extends Control:
+	const Painter := preload("res://scripts/ordan/hub/travel_landscape.gd")
+	const DESIGN := Vector2(1600, 900)
+	var _time := 0.0
+	var _frame_index := -1
+
+	func _ready() -> void:
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+		set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		visibility_changed.connect(_sync)
+		_sync()
+
+	func _sync() -> void:
+		set_process(is_visible_in_tree())
+		if is_visible_in_tree():
+			queue_redraw()
+
+	func _process(dt: float) -> void:
+		_time += dt
+		var frame := floori(_time * 24.0)
+		if frame != _frame_index:
+			_frame_index = frame
+			queue_redraw()
+
+	func _draw() -> void:
+		var k := maxf(size.x / DESIGN.x, size.y / DESIGN.y)
+		if k <= 0.0:
+			return
+		draw_set_transform((size - DESIGN * k) * 0.5, 0.0, Vector2.ONE * k)
+		Painter.paint(self, "league", _time)
+		draw_rect(Rect2(Vector2.ZERO, DESIGN), Color("050d2163"))
+
+
+static func status_background(parent: Node) -> Control:
+	var art := StatusLandscape.new()
+	art.hide()
+	parent.add_child(art)
+	return art
 
 
 static func open(parent: Node) -> Node:
@@ -69,6 +112,9 @@ func _ready() -> void:
 	add_child(background)
 	background.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_frame = background
+	# Keep the full-bleed image outside the letterboxed ledger page.
+	if DisplayServer.get_name() != "headless":
+		_status_art = status_background(_frame)
 	page = Control.new()
 	_frame.add_child(page)
 	page.size = SIZE
@@ -86,6 +132,8 @@ func _fit() -> void:
 
 
 func _visibility() -> void:
+	if _status_art:
+		_status_art.visible = visible and state == "status"
 	if visible:
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 		_focus_first()
@@ -93,6 +141,8 @@ func _visibility() -> void:
 
 func _begin(next: String) -> void:
 	state = next
+	if _status_art:
+		_status_art.visible = visible and state == "status"
 	_blocked = false
 	_buttons.clear()
 	_emblem = null
@@ -250,6 +300,8 @@ func show_status(message: String) -> void:
 	_seal(Vector2(800, 365), 112.0, GOLD, false)
 	var status := _text("Status", Loc.t(message) if message != "" else "", 800, 503, 1200, 115, 33, PAPER, true)
 	status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	status.add_theme_color_override("font_outline_color", NIGHT)
+	status.add_theme_constant_override("outline_size", 5)
 	_button("Leave", Loc.t("Leave") + "    [Esc]", 800, 724, 316, _leave)
 	_focus_first()
 
