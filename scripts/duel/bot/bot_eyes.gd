@@ -85,20 +85,26 @@ func visible(cam: MagisterCam, p: Vector3) -> bool:
 ## bias to the current target keeps crossing foes from swapping each tick.
 func _opponent(c: Courtyard, ci: CasterInput, state: Dictionary) -> Wizard:
 	var own := ci.wizard
-	var ally: Wizard = c.wizards[own.slot ^ 1]
-	state.ally = Vector3.INF
-	if not c.rules.out.has(ally.get_instance_id()) and is_instance_valid(ally.f.torso) and visible(ci.cam, ally.f.torso.global_position):
-		state.ally = ally.f.torso.global_position
+	var players := c.wizards.size()
+	var team := RoundRules.team_leader(own.slot, players)
+	var allies := PackedVector3Array()
+	for slot in range(team, team + (players >> 1)):
+		var ally: Wizard = c.wizards[slot]
+		if ally == own or c.rules.out.has(ally.get_instance_id()) or not is_instance_valid(ally.f.torso):
+			continue
+		if visible(ci.cam, ally.f.torso.global_position):
+			allies.append(ally.f.torso.global_position)
+	state.allies = allies
 	var nearest := INF
 	var selected: Wizard
 	var origin := own.f.torso.global_position
 	for w: Wizard in c.wizards:
-		if (w.slot >> 1) == (own.slot >> 1) or c.rules.out.has(w.get_instance_id()):
+		if RoundRules.team_leader(w.slot, players) == team or c.rules.out.has(w.get_instance_id()):
 			continue
 		if not w.f.alive or not is_instance_valid(w.f.torso):
 			continue
 		var here := w.f.torso.global_position
-		if not visible(ci.cam, here) or BotAim.ally_in_lane(origin, here, state.ally, _margin):
+		if not visible(ci.cam, here) or BotAim.blocked(origin, here, allies, _margin):
 			continue
 		var distance := here.distance_to(origin)
 		if is_instance_valid(enemy_input) and enemy_input.wizard == w:

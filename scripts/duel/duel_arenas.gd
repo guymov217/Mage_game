@@ -7,6 +7,12 @@ const CASUAL := ["courtyard", "library", "lake"]
 const RANKED := ["courtyard", "library"]
 
 
+## Six seats are reserved for trios. Never turn malformed requests into
+## a free-for-all or let a missing team flag open a larger room.
+static func valid_room(players: Variant, teams: Variant) -> bool:
+	return players is int and teams is bool and (players in [4, 6] if teams else players in [2, 3, 4])
+
+
 static func valid(id: Variant, ranked := false) -> bool:
 	return id is String and id in (RANKED if ranked else CASUAL)
 

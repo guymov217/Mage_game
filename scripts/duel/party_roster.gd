@@ -1,8 +1,9 @@
 extends Control
 ## Group HUD. The connection owns the local seat. Following another wizard
 ## only switches the view, leaving the seat and its commands untouched.
-const LETTERS := "ABCD"
 const Teams := preload("res://scripts/duel/team_insignia.gd")
+const LETTERS := Teams.LETTERS
+const BADGE_STEP := 47
 const MINT := Color("94ecd9")
 const LILAC := Color("dec3ff")
 const MASK := VoxelPart.LAYER_WORLD | VoxelPart.LAYER_BODY | Breakable.LAYER_RUBBLE
@@ -42,7 +43,10 @@ static func attach(hud: OrdanHud) -> Control:
 func _fit() -> void:
 	var screen := get_viewport_rect().size
 	_scale = clampf(minf(screen.y / 900.0, screen.x / 1300.0), 0.6, 3.0)
-	size = (Vector2(254, 127) if _teams else Vector2(220, 31 * (duel.score.size() + 1))) * _scale
+	if _teams:
+		size = Vector2(160 + BADGE_STEP * (duel.score.size() >> 1), 127) * _scale
+	else:
+		size = Vector2(220, 31 * (duel.score.size() + 1)) * _scale
 	position = Vector2(screen.x * 0.95 - size.x, screen.y * 0.05)
 
 
@@ -138,7 +142,7 @@ func _draw() -> void:
 	var panel := Rect2(-7 * _scale, -4 * _scale, size.x + 14 * _scale, h + 8 * _scale)
 	draw_rect(panel, Color(0.035, 0.055, 0.105, 0.67))
 	if _teams:
-		_draw_pairs()
+		_draw_teams()
 	else:
 		_draw_solos(panel)
 	if watching >= 0:
@@ -151,19 +155,20 @@ func _draw() -> void:
 		_text(LETTERS.substr(i, 1), point, 36 * _scale, 19, OrdanHud.ink(0.94))
 
 
-func _draw_pairs() -> void:
+func _draw_teams() -> void:
 	# One point total per team. Mirror the lobby's left-to-right order
 	# from top to bottom, even after this player is knocked out.
+	var members := duel.score.size() >> 1
 	for row in 2:
 		var col := Teams.ALLY if row == 0 else Teams.FOE
 		var y := 24 + 48 * row
-		var leader := Teams.leader(slot, row)
+		var leader := Teams.leader(slot, row, duel.score.size())
 		draw_line(Vector2(1, y - 17) * _scale, Vector2(1, y + 17) * _scale, col, 2 * _scale, true)
 		_text(_sides[row], Vector2(63, y) * _scale, 114 * _scale, 18, col)
-		_text(str(duel.score[leader]), Vector2(236, y) * _scale, 32 * _scale, 26, OrdanHud.ink())
-		for member in 2:
+		_text(str(duel.score[leader]), Vector2(size.x - 18 * _scale, y * _scale), 32 * _scale, 26, OrdanHud.ink())
+		for member in members:
 			var i := leader + member
-			var centre := Vector2(148 + 47 * member, y) * _scale
+			var centre := Vector2(148 + BADGE_STEP * member, y) * _scale
 			var out := duel.is_out(i)
 			Teams.mark(self, centre, 14 * _scale, row == 0, out)
 			_text(LETTERS[i], centre, 30 * _scale, 18, OrdanHud.ink(0.5 if out else 1.0))

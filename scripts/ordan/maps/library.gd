@@ -404,8 +404,11 @@ func _table(at: Vector3, yaw: float) -> void:
 	cover.append(t)
 
 
+const CASE_SIZE := Vector3(2.4, 2.7, 0.6)
+
+
 func _case(at: Vector3, yaw: float) -> void:
-	var c := _wood("lib_bookcase", at, yaw, _box(Vector3(2.4, 2.7, 0.6)), Vector3(0, 1.35, 0),
+	var c := _wood("lib_bookcase", at, yaw, _box(CASE_SIZE), Vector3.UP * (0.5 * CASE_SIZE.y),
 		Tuning.f("lib.cover_hp_mul"), true)
 	c.name = "Bookcase"
 	c.hit.connect(_on_case_hit)
@@ -434,6 +437,8 @@ func _cover() -> void:
 ## Two routes around each tall screen. The outer galleries flank both
 ## desks. The inner route leads between a desk and the cistern. At each
 ## end a divider blocks fire between neighbors on the same short side.
+## Trios split that divider behind the line. The anchor gets a clear
+## lane over the cistern and both wings can step inside their case.
 func _group_cover(cx: float) -> void:
 	var end := Tuning.f("lib.party_spawn_x_m")
 	var cz := Tuning.f("lib.party_case_z_m")
@@ -450,7 +455,16 @@ func _group_cover(cx: float) -> void:
 		else:
 			for z in [-cz, cz]:
 				_case(Vector3(sx * cx, 0, z), sx * PI * 0.5)
-			_case(Vector3(sx * end, 0, 0), 0.0 if sx < 0.0 else PI)
+			if seats == 6:
+				for side in [-1.0, 1.0]:
+					_case(_trio_divider(sx, side), 0.0 if side > 0.0 else PI)
+			else:
+				_case(Vector3(sx * end, 0, 0), 0.0 if sx < 0.0 else PI)
+
+
+func _trio_divider(sx: float, side: float) -> Vector3:
+	return Vector3(sx * (Tuning.f("lib.party_spawn_x_m") + CASE_SIZE.x * 0.5), 0,
+		side * Tuning.f("lib.party_spawn_z_m") * 0.5)
 
 
 ## The galleries' balustrades, the aisle wall shelves (ground and gallery level) and the end-wall shelves.
@@ -535,7 +549,10 @@ func _group_equipment() -> void:
 					var side: float = sign_x if spec[0] == "lib_scroll_rack" else -sign_x
 					var single: bool = seats == 3 and sign_x < 0
 					face = -side if single else side
-					point = Vector3(sign_x * end + side * 0.65, 0, (side * tz if single else 0.0) + face * 0.7)
+					if seats == 6:
+						point = _trio_divider(sign_x, side) + Vector3.BACK * face * 0.7
+					else:
+						point = Vector3(sign_x * end + side * 0.65, 0, (side * tz if single else 0.0) + face * 0.7)
 				_:
 					continue
 			nave_props.append(_equipment(spec, point, 0.0 if face > 0 else PI))
@@ -549,6 +566,9 @@ func _start_points() -> Array:
 	var z := Tuning.f("lib.party_spawn_z_m")
 	if seats == 3:
 		return [Vector3(-x, 0, 0), Vector3(x, 0, z), Vector3(x, 0, -z)]
+	if seats == 6:
+		return [Vector3(-x, 0, -z), Vector3(-x, 0, 0), Vector3(-x, 0, z),
+			Vector3(x, 0, z), Vector3(x, 0, 0), Vector3(x, 0, -z)]
 	return [Vector3(-x, 0, -z), Vector3(x, 0, z), Vector3(x, 0, -z), Vector3(-x, 0, z)]
 
 
@@ -557,7 +577,7 @@ func place_spawns() -> void:
 		return
 	for point: Vector3 in _start_points():
 		var marker := Marker3D.new()
-		marker.name = "Spawn" + "ABCD"[spawns.size()]
+		marker.name = "Spawn" + "ABCDEF"[spawns.size()]
 		marker.position = point
 		marker.rotation.y = atan2(-point.x, -point.z)
 		add_child(marker)

@@ -9,9 +9,10 @@ extends Camera3D
 ## camera does not turn.
 ## Numbers: data/tuning.json camera.* and aim.crosshair_px (impl).
 
-## Visual layers 17 through 20: marks only one caster sees (his locked rune, CasterInput), one layer per slot. A wizard's own
-## magister camera sees his own and not the other's; any other camera (an overview, a replay) sees both.
-const CASTER_LAYER_FIRST := 16
+## Visual layers 15 through 20 reserve one private aim preview per wizard.
+## The overview can see all six. Each player's camera only sees their own.
+const CASTER_LAYER_FIRST := 14
+const CASTER_COUNT := 6
 const ALL_LAYERS := 0xFFFFF
 
 var wizard: Wizard
@@ -28,7 +29,7 @@ var _pivot_y := NAN
 
 ## The visual layer of the marks only `slot`'s caster sees.
 static func caster_layer(slot: int) -> int:
-	return 1 << (CASTER_LAYER_FIRST + clampi(slot, 0, 3))
+	return 1 << (CASTER_LAYER_FIRST + clampi(slot, 0, CASTER_COUNT - 1))
 
 
 ## A magister camera on `w`, looking the way he faces, made the current camera if `make_current`.
@@ -51,7 +52,8 @@ func _ready() -> void:
 	fov = Tuning.f("camera.fov_deg")
 	near = Tuning.f("camera.near_m")
 	var mine := caster_layer(wizard.slot if wizard != null else 0)
-	cull_mask = (ALL_LAYERS & ~(caster_layer(0) | caster_layer(1) | caster_layer(2) | caster_layer(3))) | mine
+	var previews := ((1 << CASTER_COUNT) - 1) << CASTER_LAYER_FIRST
+	cull_mask = (ALL_LAYERS & ~previews) | mine
 	_ui = CanvasLayer.new()
 	_ui.name = "MagisterUI"
 	add_child(_ui)

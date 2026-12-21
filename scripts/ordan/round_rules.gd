@@ -17,7 +17,7 @@ signal round_over(winner_slot: int, loser_slot: int, cause: String)
 var wizards: Array = []     # the Wizard nodes it watches
 var out := {}               # Wizard instance id -> cause
 var over := false
-var teams := false          # private pairs, represented by seats 0 and 2, even when that seat is out
+var teams := false          # first seat represents its side even after elimination
 var cause := ""             # the cause that ended the round ("decap", "hands", "time", "draw", ...)
 var winner_slot := -1
 var loser_slot := -1
@@ -65,6 +65,15 @@ func voxels_lost(w: Node) -> int:
 		var now := 0 if (p.severed or p.missing) else p.alive_count
 		lost += maxi(0, n0 - now)
 	return lost
+
+
+## ABC fight DEF in trios, AB fight CD in pairs. A side's score belongs
+## to all its members, including anyone already spectating this round.
+static func team_leader(slot: int, players: int) -> int:
+	if slot < 0 or slot >= players or players not in [4, 6]:
+		return -1
+	var half := players >> 1
+	return 0 if slot < half else half
 
 
 ## The watched wizard in `slot` (null if none).
@@ -130,7 +139,7 @@ func _decide() -> void:
 				last_cause = String(out[id])
 		else:
 			var slot := int(o.get("slot"))
-			left[(slot & ~1) if teams else slot] = true
+			left[team_leader(slot, wizards.size()) if teams else slot] = true
 	if left.size() > 1:
 		_decide_frame = -1
 		return
@@ -162,12 +171,14 @@ func time_up() -> Dictionary:
 		res.cause = cause
 		return res
 	if teams:
-		# Both bodies count, including the losses of an eliminated partner.
-		var delta := int(lost[0]) + int(lost[1]) - int(lost[2]) - int(lost[3])
+		var half := lost.size() >> 1
+		var delta := 0
+		for i in half:
+			delta += int(lost[i]) - int(lost[i + half])
 		if absi(delta) > Tuning.i("duel.time_tie_voxels"):
 			res.cause = "time"
-			res.winner = 0 if delta < 0 else 2
-			res.loser = 2 - res.winner
+			res.winner = 0 if delta < 0 else half
+			res.loser = half - res.winner
 		return _finish_time(res)
 	var live := []
 	for slot in lost.size():

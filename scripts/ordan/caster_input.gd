@@ -107,7 +107,7 @@ static func attach(w: Wizard, c: MagisterCam, human_ := true) -> CasterInput:
 	ci.cam = c
 	ci.human = human_
 	var venue := w.get_parent()
-	ci._party_run = venue is Courtyard and venue.group_size in [3, 4]
+	ci._party_run = venue is Courtyard and venue.group_size in [3, 4, 6]
 	if not human_:
 		ci.capture_mouse = false
 		ci.frame_clock = true   # (a bot's samples are stamped on the physics clock: deterministic)

@@ -75,23 +75,22 @@ static func start(parent: Node, o: Dictionary) -> DuelMatch:
 	if not Arenas.valid(m.opts.get("arena"), bool(o.get("ranked", false))):
 		m.opts.arena = "courtyard"
 	m.networked = String(o.get("mode", "bot")) == "net"
-	# Offline training never accepts a peer, a custom seat count or a league flag.
+	# Training uses the same two fixed team sizes as a private room.
 	m.opts.training = o.get("mode") == "bot" and o.get("foe") == "bot" and o.get("training") == true \
 		and o.get("teams") == true and m.opts.arena in Arenas.GROUP and not o.get("ranked", false) \
 		and not o.get("replica", false) and not o.get("dedicated", false)
 	m.opts.players = 2
 	if m.opts.training:
-		m.opts.players = 4
+		m.opts.players = 6 if is_same(o.get("players"), 6) else 4
 	elif m.opts.party and m.opts.arena in Arenas.GROUP and m.networked \
 			and (o.get("dedicated", false) or o.get("replica", false)) \
-			and o.get("players") is int and o.players in [3, 4]:
+			and Arenas.valid_room(o.get("players"), o.get("teams", false)):
 		m.opts.players = o.players
 	if m.opts.players > 2:
 		m.score.resize(m.opts.players)
 		m.score.fill(0)
-	# Only a private four-seat room may opt into pairs. It shares the
-	# friends lobby, never the gravity pulses or the short party clock.
-	m.opts.teams = m.opts.players == 4 and o.get("teams", false) == true
+	# A private team match uses the friends lobby with its own clock and rules.
+	m.opts.teams = m.opts.players in [4, 6] and o.get("teams", false) == true
 	if m.opts.party or m.opts.training:
 		m.opts.erase("bans")
 		var mode := "teams" if m.opts.teams else "party"
@@ -186,7 +185,8 @@ func is_out(slot: int) -> bool:
 
 
 func same_team(a: int, b: int) -> bool:
-	return opts.get("teams", false) and a >= 0 and b >= 0 and a < score.size() and b < score.size() and (a >> 1) == (b >> 1)
+	return opts.get("teams", false) and a >= 0 and a < score.size() \
+		and RoundRules.team_leader(a, score.size()) == RoundRules.team_leader(b, score.size())
 
 
 ## The rank's name of a bot tier (Loc: the academy's ranks, Guy 20 Dec), English.
@@ -237,18 +237,19 @@ func _next_round() -> void:
 		c.spawns[1].position = Vector3(6.0, 0.0, -7.5)
 	if opts.players > 2:
 		c.party_spawns(opts.players)
-	if opts.teams:
+	if opts.teams and opts.players == 4:
 		# The free-for-all puts A and B opposite each other. Start each
 		# pair on neighbouring lanes, related to the other by a half turn.
 		var partner := 3 if opts.arena == "library" else 2
 		var spot: Marker3D = c.spawns[1]
 		c.spawns[1] = c.spawns[partner]
 		c.spawns[partner] = spot
-		c.rules.teams = true
+	c.rules.teams = opts.teams
 	c.spawn_duelists(opts.get("room_looks", []))
 	if opts.teams:
 		for w: Wizard in c.wizards:
-			w.f.set_meta("duel_side", w.slot >> 1)
+			w.f.set_meta("duel_side", int(w.slot >= (score.size() >> 1)))
+			w.f.set_meta("duel_players", score.size())
 	c.rules.floor_y = (c.spawns[0] as Marker3D).position.y
 	c.play()
 	court = c
@@ -293,7 +294,7 @@ func _next_round() -> void:
 
 
 ## Each seat has its own input, caster, Ward and dash. The private team
-## trainer puts one bot beside the player and two on the opposing side.
+## trainer fills every seat except the player's with a drawing bot.
 func _duellists(rs: int) -> void:
 	inputs.resize(opts.players)
 	casters.resize(opts.players)
@@ -461,7 +462,7 @@ func forfeit(slot: int) -> void:
 	if networked or decided or slot not in [0, 1]:
 		return
 	decided = true
-	winner = 2 if opts.teams else 1 - slot
+	winner = (score.size() >> 1) if opts.teams else 1 - slot
 	_stop_casting()
 	if _slowmo:
 		_slowmo = false
@@ -492,7 +493,8 @@ func _on_round_over(winner_slot: int, loser_slot: int, cause: String) -> void:
 	if winner_slot >= 0:
 		score[winner_slot] = int(score[winner_slot]) + 1
 		if opts.teams:
-			score[winner_slot + 1] = score[winner_slot]
+			for i in range(1, score.size() >> 1):
+				score[winner_slot + i] = score[winner_slot]
 	var info := {"round": round_i, "winner_slot": winner_slot, "loser_slot": loser_slot, "cause": cause,
 		"time_s": snappedf(clock, 0.001), "voxels_lost": court.rules.losses(),
 		"score": score.duplicate()}
@@ -502,10 +504,11 @@ func _on_round_over(winner_slot: int, loser_slot: int, cause: String) -> void:
 	rounds.append(info)
 	if replay != null:
 		replay.decisive = _decisive()
-	# A pair has a single result, mirrored on each seat in a snapshot.
-	var r := match_result([score[0], score[2]] if opts.teams else score, round_i, rounds_to_win(), max_rounds())
+	# One result per side, mirrored across seats in snapshots.
+	var half := score.size() >> 1
+	var r := match_result([score[0], score[half]] if opts.teams else score, round_i, rounds_to_win(), max_rounds())
 	if opts.teams and r >= 0:
-		r *= 2
+		r *= half
 	decided = r != -2
 	winner = r
 	if _music != null:

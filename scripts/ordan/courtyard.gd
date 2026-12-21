@@ -20,7 +20,7 @@ var trial_room := false # An open practice lane for the academy encounters, incl
 var columns: Array = []          # Breakable
 var low_walls: Array = []        # Breakable
 var group_size := 2
-var spawns: Array = []           # Marker3D: A then B
+var spawns: Array = []           # Marker3D in seat order
 var wizards: Array = []          # Wizard
 var matter: Matter               # (phase 3) the state of matter: burning and stone run here (Fire.tick, Stone.tick)
 var hits: HitQueue               # (phase 3) spell blows, at most one Fighter.apply_hit per wizard per step
@@ -174,21 +174,24 @@ func build(headless_: bool) -> void:
 	sound = SoundDirector.attach(self)
 
 
-## The lake may have a private three- or four-player invitation. Keep the
-## original two spawns in place for four. The triangle keeps all sides at
-## the regular duel distance and turns clear of both rows of cover.
+## The lake scales these directions to its radius. Keep the four-seat
+## order for free-for-all and pairs. In trios A/B/C take adjacent lanes
+## facing D/E/F across the centre, exactly a half turn away.
 func party_spawns(count: int) -> void:
 	var side := Tuning.f("duel.spawn_distance_m")
 	for i in count:
 		if i >= spawns.size():
 			var m := Marker3D.new()
-			m.name = "Spawn" + "ABCD"[i]
+			m.name = "Spawn" + "ABCDEF"[i]
 			add_child(m)
 			spawns.append(m)
 		var marker: Marker3D = spawns[i]
 		if count == 3:
 			var theta := deg_to_rad(Tuning.f("party.triangle_deg")) + TAU * float(i) / 3.0
 			marker.position = Vector3(cos(theta), 0, sin(theta)) * (side / sqrt(3.0))
+		elif count == 6:
+			var angle := TAU * i / count
+			marker.position = Vector3(cos(angle), 0, sin(angle)) * side * 0.5
 		else:
 			marker.position = [Vector3.LEFT, Vector3.RIGHT, Vector3.FORWARD, Vector3.BACK][i] * side * 0.5
 		marker.rotation.y = atan2(-marker.position.x, -marker.position.z)
@@ -207,10 +210,14 @@ func spawn_duelists(room_looks: Array = []) -> void:
 		elif i == 0 and mine is Dictionary:
 			look = LookData.migrate(mine)
 		var robe := Color.hex(Tuning.i("look.robe_a_hex" if i == 0 else "look.robe_b_hex") << 8 | 0xff)
-		if i >= 2:
+		if spawns.size() == 6:
+			# Distinguish the training teams even before a marker appears.
+			# A player's own saved robe still takes precedence in Wizard.spawn.
+			robe = LookData.color("robe", ["storm", "deep_teal", "juniper", "brick", "wine", "clay"][i])
+		elif i >= 2:
 			robe = LookData.color("robe", LookData.options("robe")[i])
-		var w := Wizard.spawn(self, point.position, target, robe, i, ["ice", "fire", "earth", "air"][i],
-			"Wizard " + "ABCD"[i], "adept" if i % 2 == 0 else "master", look)
+		var w := Wizard.spawn(self, point.position, target, robe, i, ["ice", "fire", "earth", "air", "water", "telekinesis"][i],
+			"Wizard " + "ABCDEF"[i], "adept" if i % 2 == 0 else "master", look)
 		wizards.append(w)
 		rules.watch(w)
 	if ward != null:

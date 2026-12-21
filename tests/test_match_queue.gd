@@ -180,7 +180,66 @@ func test_friends_room_reserves_departed_seats_and_can_start_again() -> void:
 
 func _team_guest(server: Server, peer: int) -> void:
 	server._joined(peer, {})
-	server._message("duel_in", {"op": "identity", "v": Server.PROTOCOL, "handle": "", "teams": true, "seat": 0}, peer)
+	server._message("duel_in", {"op": "identity", "v": Server.PROTOCOL, "handle": "", "teams": true,
+		"players": server.players, "seat": 0}, peer)
+
+
+func test_six_seat_lobby_needs_explicit_trios_and_every_member_to_forfeit() -> void:
+	var server := Server.new()
+	t.check(not server.open_server({"players": 6}), "six seats cannot start an ordinary friends room")
+	t.check(not server.open_server({"players": 5, "teams": true}), "no uneven trios")
+	var mail := Mailbox.new()
+	server.net = mail
+	server.players = 6
+	server.teams = true
+	server._probe = true
+	add_child(server)
+	server.set_physics_process(false)
+	server._joined(8, {})
+	server._message("duel_in", {"op": "identity", "v": Server.PROTOCOL, "handle": "", "teams": true}, 8)
+	t.check(server.profiles.is_empty() and mail.inbox.back()[2].op == "error", "pairs-only guest rejected before seating")
+	for peer in [2, 3, 4, 5, 6]:
+		_team_guest(server, peer)
+	server._pair()
+	t.check(server.state == "idle" and server.seats.is_empty(), "wait for the last player")
+	_team_guest(server, 7)
+	server._pair()
+	t.eq(server.seats, [2, 3, 4, 5, 6, 7], "lobby seats ABC versus DEF")
+	server._start()
+	var m := server.m
+	t.eq(mail.inbox.back()[2].names.back(), "Wizard F", "last player has a name")
+	for peer in server.seats:
+		server._message("duel_in", {"op": "ready", "session": 1, "arena": "lake", "round": 1, "layout": server._layout}, peer)
+	m._fight()
+	for peer in [2, 3, 6, 7]:
+		server._left(peer)
+	t.check(server.state == "play" and server._gone.size() == 4, "C and D can keep fighting")
+	t.check(not m.is_out(2) and not m.is_out(3), "one survivor on each side")
+	server._left(4)
+	var result: Dictionary = mail.inbox.back()[2]
+	t.check(server.state == "closing" and result.forfeit and result.winner == 3, "last ABC departure awards DEF")
+	t.eq(result.score, [0, 0, 0, 0, 0, 0], "no round fabricated")
+	server.net = null
+	server.queue_free()
+	await Kit.steps(self, 3)
+
+
+func test_trio_standings_reject_nonleaders_and_mismatched_scores() -> void:
+	var client := preload("res://scripts/duel/league/league_client.gd").new()
+	client.players = 6
+	client.teams = true
+	client._old_accumulated = Input.use_accumulated_input
+	var packet := {"op": "standings", "teams": true, "winner": 2, "score": [0, 0, 0, 2, 2, 2]}
+	client._match_packet(packet)
+	t.check(client.last_result.is_empty(), "old CD leader cannot win ABC versus DEF")
+	packet.winner = 3
+	packet.score[5] = 1
+	client._match_packet(packet)
+	t.check(client.last_result.is_empty(), "every winning seat must agree")
+	packet.score[5] = 2
+	client._match_packet(packet)
+	t.check(client.state == "result" and client.last_result.winner == 3, "valid DEF win accepted")
+	client.free()
 
 
 func test_team_lobby_requires_four_compatible_clients_and_reseats_before_lock() -> void:

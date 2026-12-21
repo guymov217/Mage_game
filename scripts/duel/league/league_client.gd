@@ -154,16 +154,15 @@ func _message(kind: String, data: Variant, sender: int) -> void:
 		return
 	match data.op:
 		"hall":
-			if data.get("v") != Arenas.VERSION or not data.get("teams", false) is bool \
-					or (data.get("teams", false) and data.get("players") != 4):
+			if data.get("v") != Arenas.VERSION or not Arenas.valid_room(data.get("players"), data.get("teams", false)):
 				_fail("Server unavailable")
 				return
-			if state == "connecting" and data.get("players") in [3, 4]:
+			if state == "connecting" and data.players > 2:
 				players = data.players
 				teams = data.get("teams", false)
 				party = true
 				state = "joining"
-				_send_guest({"op": "identity", "v": Arenas.VERSION, "teams": teams, "handle": "", "look": _look()})
+				_send_guest({"op": "identity", "v": Arenas.VERSION, "players": players, "teams": teams, "handle": "", "look": _look()})
 			elif state == "connecting" and Store.valid_id(data.get("server_id")):
 				_save_key = "league_server_" + data.server_id
 				_send_guest({"op": "identity", "v": Arenas.VERSION, "handle": str(Save.get_value(_save_key, "")),
@@ -218,8 +217,8 @@ func _message(kind: String, data: Variant, sender: int) -> void:
 			bans = []
 			if party:
 				state = "reveal"
-				# Keep the final pairs visible for the reveal beat. Otherwise
-				# the fourth player can miss the team screen entirely.
+				# Keep the final teams visible for the reveal beat. Otherwise
+				# the last player can miss the team screen entirely.
 				if teams and is_instance_valid(view):
 					view.show_friends(players, players, arena, teams, local_seat)
 				else:
@@ -266,8 +265,12 @@ func _match_packet(data: Dictionary) -> void:
 			for points: Variant in data.score:
 				if not points is int or points < 0 or points > 3:
 					return
-			if teams and (data.winner not in [-2, -1, 0, 2] or data.score[0] != data.score[1] or data.score[2] != data.score[3]):
-				return
+			if teams:
+				if data.winner >= 0 and data.winner != RoundRules.team_leader(data.winner, players):
+					return
+				for s in players:
+					if data.score[s] != data.score[RoundRules.team_leader(s, players)]:
+						return
 			last_result = data
 			_clear_court()
 			state = "result"

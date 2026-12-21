@@ -22,14 +22,30 @@ func offer(ev: CastEvent) -> void:
 		at.y = 0.0
 	elif ev.spec.form == "wall":
 		at.y = 0.0
-	var other := ev.slot ^ 1
-	var prev: Dictionary = _last.get(other, {})
-	if prev.is_empty() or _duel.is_out(other) or _duel.clock - float(prev.time) > Tuning.f("teams.shared_s") + 1e-6 \
-			or at.distance_to(prev.at) > Tuning.f("teams.shared_radius_m"):
+	# Either ally can open the spell. Prefer the closest aim, then the
+	# more recent shot, then seat order. Consume just one opening shot.
+	var other := -1
+	var best := INF
+	var latest := -INF
+	var mix: SpellSpec
+	for slot in _duel.score.size():
+		if slot == ev.slot or not _duel.same_team(slot, ev.slot) or _duel.is_out(slot) or not _last.has(slot):
+			continue
+		var prev: Dictionary = _last[slot]
+		var distance := at.distance_to(prev.at)
+		if _duel.clock - float(prev.time) > Tuning.f("teams.shared_s") + 1e-6 or distance > Tuning.f("teams.shared_radius_m"):
+			continue
+		if distance > best or (distance == best and float(prev.time) <= latest):
+			continue
+		var candidate := _compose(prev.glyph, ev)
+		if candidate == null or preload("res://scripts/spells/spell_mix.gd").profile(candidate).is_empty():
+			continue
+		other = slot
+		best = distance
+		latest = prev.time
+		mix = candidate
+	if other < 0:
 		_last[ev.slot] = {"time": _duel.clock, "at": at, "glyph": ev.result.subject()}
-		return
-	var mix := _compose(prev.glyph, ev)
-	if mix == null or preload("res://scripts/spells/spell_mix.gd").profile(mix).is_empty():
 		return
 	_last.erase(other)
 	_last.erase(ev.slot)

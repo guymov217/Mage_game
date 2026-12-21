@@ -1,22 +1,29 @@
 extends RefCounted
-## Private pairs sit together. Show the same sign in the hall, the score
+## Private teams sit together. Show the same sign in the hall, the score
 ## and the world, so identifying a target never depends on hue alone.
+const LETTERS := "ABCDEF"
 const ALLY := Color("94ecd9")
 const FOE := Color("ffb19b")
 const BASE := Color("0a1424", 0.92)
 
 
-static func title() -> String:
-	return Loc.t("Team battle") + "    2 × 2"
+static func title(players: int) -> String:
+	var members := players >> 1
+	return Loc.t("Team battle") + "    %d × %d" % [members, members]
 
 
-static func pair(seat: int) -> String:
-	return "A + B" if seat < 2 else "C + D"
+static func lineup(seat: int, players: int) -> String:
+	var first := RoundRules.team_leader(seat, players)
+	var badges := PackedStringArray()
+	for i in (players >> 1):
+		badges.append(LETTERS[first + i])
+	return " + ".join(badges)
 
 
-## Left in the hall, top in the HUD. Keep the local pair first.
-static func leader(seat: int, side: int) -> int:
-	return 0 if (seat < 2) == (side == 0) else 2
+## Left in the hall, top in the HUD. Keep the local team first.
+static func leader(seat: int, side: int, players: int) -> int:
+	var own := RoundRules.team_leader(seat, players)
+	return own if side == 0 else (players >> 1) - own
 
 
 static func mark(canvas: CanvasItem, at: Vector2, r: float, ally: bool, faded := false) -> void:

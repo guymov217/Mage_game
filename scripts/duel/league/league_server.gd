@@ -18,7 +18,7 @@ var seats := []
 var ids := []
 var ranked := false
 var arena := "courtyard"
-var players := 2  # 3–4 opens an isolated friends room, without a league ledger.
+var players := 2  # Larger rooms are private, without a league ledger.
 var friends_arena := "lake"
 var party := false
 var teams := false # Fixed by the private host. Never selected by a client.
@@ -56,15 +56,15 @@ func open_server(options: Dictionary) -> bool:
 	var port := int(options.get("port", PORT))
 	_probe = options.get("probe", false)
 	_launcher_pid = OS.get_environment("ORDAN_DUEL_LAUNCHER_PID").to_int()
-	players = int(options.get("players", 2))
-	if not options.get("teams", false) is bool or (options.get("teams", false) and players != 4):
+	if not Arenas.valid_room(options.get("players", 2), options.get("teams", false)):
 		return false
+	players = options.get("players", 2)
 	teams = options.get("teams", false)
 	if players > 2:
 		if options.get("friends_arena", "lake") not in Arenas.GROUP:
 			return false
 		friends_arena = options.get("friends_arena", "lake")
-	if players not in [2, 3, 4] or port < 1024 or port > 65535 or DisplayServer.get_name() != "headless":
+	if port < 1024 or port > 65535 or DisplayServer.get_name() != "headless":
 		return false
 	net = get_node("/root/Net")
 	net.duel_room = true
@@ -93,9 +93,10 @@ func _identify(peer: int, d: Dictionary) -> void:
 		return
 	_pending.erase(peer)
 	if players > 2:
-		# An older client may still play free-for-all, but cannot build
-		# the team spawns or display the shared score.
-		if not is_same(d.get("teams", false), teams):
+		# An older client knows at most four seats. For trios it must
+		# explicitly acknowledge the size before it can occupy a seat.
+		var size_required := players > 4 or d.has("players")
+		if not is_same(d.get("teams", false), teams) or (size_required and not is_same(d.get("players"), players)):
 			net.send_to(peer, "duel_out", {"op": "error", "reason": "Server unavailable"})
 			return
 		if state not in ["idle", "closing"] or profiles.size() >= players:
@@ -160,6 +161,14 @@ func _left(peer: int) -> void:
 		_depart(seat)
 
 
+func _team_left(seat: int) -> bool:
+	var first := RoundRules.team_leader(seat, players)
+	for i in range(first, first + (players >> 1)):
+		if not _gone.has(i):
+			return false
+	return true
+
+
 func _depart(seat: int) -> void:
 	if m != null and m.decided:
 		_finish(m.winner)
@@ -167,10 +176,10 @@ func _depart(seat: int) -> void:
 		_gone[seat] = true
 		if not _started:
 			_finish(-2)
-		elif teams and _gone.has(seat ^ 1):
-			# Both members have left. Award the match to the other
-			# pair, retaining the score of rounds actually played.
-			_finish(2 if seat < 2 else 0, seat)
+		elif teams and _team_left(seat):
+			# Only an entirely abandoned side forfeits. Keep the score
+			# of rounds actually played, even if a lone survivor won.
+			_finish((players >> 1) - RoundRules.team_leader(seat, players), seat)
 		elif players - _gone.size() < 2:
 			_finish(-2)
 		elif not m._building:
@@ -387,7 +396,7 @@ func _phase(phase: String, round_i: int) -> void:
 		if _gone.has(s):
 			_ready_seats[s] = true
 			m.court.rules._out(m.wizard(s), "left")
-		names.append("Wizard " + "ABCD"[s])
+		names.append("Wizard " + "ABCDEF"[s])
 		looks.append(LookData.to_wire(_looks[s]))
 		m.casters[s].cast.connect(_notice.bind(false, s, round_i))
 		m.casters[s].refused.connect(_notice.bind(true, s, round_i))

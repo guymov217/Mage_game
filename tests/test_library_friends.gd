@@ -11,6 +11,7 @@ var t
 func _start(count: int) -> DuelMatch:
 	var opts := GROUP.duplicate()
 	opts.players = count
+	opts.teams = count == 6
 	var m := Kit.start(self, opts)
 	if not t.check(m.court is Room and m.opts.players == count, "friends admitted to the library"):
 		await Kit.close(self, m)
@@ -148,6 +149,33 @@ func test_group_starts_have_solid_shelter_and_an_unobstructed_camera() -> void:
 		var guest := Kit.start(self, opts)
 		t.eq(DuelMatch.Arenas.layout(guest.court), layout, "client builds the identical cover order")
 		await Kit.close(self, guest)
+
+
+func test_trios_have_a_central_lane_and_two_protected_flanks() -> void:
+	var m := await _start(6)
+	if m == null:
+		return
+	var room := m.court as Room
+	t.eq(room.hall._keys.size(), 6, "one light per wizard")
+	t.eq(room.columns.size(), 8, "four forward shelves and four rear dividers")
+	var up := Vector3.UP * 1.65
+	for i in 6:
+		var at: Vector3 = room.spawns[i].position
+		var foe := (i + 3) % 6
+		t.check(at.is_equal_approx(-room.spawns[foe].position) and not m.same_team(i, foe), "opposite teams")
+		t.check(m.cams[i].arm_k > 0.8 and room.rules.voxels_lost(m.wizard(i)) == 0, "no spawn collision")
+		var hit := _ray(m, at + up, -at + up)
+		if is_zero_approx(at.z):
+			t.check(hit.is_empty(), "central lane over the cistern")
+			continue
+		t.check(hit.get("collider") in room.columns, "flank starts behind a shelf")
+		var inside := Vector3(at.x, 0, signf(at.z) * 0.8) - Vector3.RIGHT * signf(at.x)
+		t.check(_ray(m, at + up, inside + up).is_empty(), "clear inner route")
+		t.check(_ray(m, inside + up, -inside + up).is_empty(), "inner route exposes an opponent")
+		var outside := Vector3(at.x, 0, signf(at.z) * 5.0)
+		t.check(_ray(m, at + up, outside + up).is_empty(), "clear outer route")
+		t.check(_ray(m, outside + up, outside + up - Vector3.RIGHT * signf(at.x) * 5.0).is_empty(), "gallery clears the shelf")
+	await Kit.close(self, m)
 
 
 func test_four_seat_inner_and_outer_flanks_after_the_pull() -> void:

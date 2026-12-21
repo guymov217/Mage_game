@@ -27,7 +27,8 @@ echo    L    First lesson
 echo    Y    Spell lab - change target and compare combinations
 echo    G    Open your spellbook
 echo    2    Train 2v2 offline with a teammate against two bots
-echo    F    Friends - host 2v2 or a 2, 3 or 4 player party on this LAN
+echo    3    Train 3v3 offline with two teammates against three bots
+echo    F    Friends - host 2v2, 3v3 or a 2, 3 or 4 player party on this LAN
 echo    K    Try party spells and gravity against the Student bot
 echo    H    Host one duel on your local network
 echo    J    Join another computer on your local network
@@ -37,12 +38,13 @@ echo    V    Host a LAN duel with school bans - guest chooses J
 echo    P    Practice spells at the wooden target
 echo    T    Host a test duel with 120 ms added round-trip delay
 echo    S    Run the dedicated duel server on this trusted LAN
-echo    M    Join 2v2, a 3 or 4 player party, or the duel hall
+echo    M    Join 2v2, 3v3, a 3 or 4 player party, or the duel hall
 echo    C    Academy with a duel server address
 echo    Q    Quit
 echo.
-choice /C HJBPTALYGDVSMCFK2Q /N /M "Choose a mode   "
-if errorlevel 18 exit /b 0
+choice /C HJBPTALYGDVSMCFK23Q /N /M "Choose a mode   "
+if errorlevel 19 exit /b 0
+if errorlevel 18 goto TrioTraining
 if errorlevel 17 goto TeamTraining
 if errorlevel 16 goto PartyBot
 if errorlevel 15 goto Friends
@@ -65,9 +67,11 @@ exit /b 1
 echo.
 set "ORDAN_TEAMS=0"
 echo   T    Teams - 2 vs 2
+echo   6    Teams - 3 vs 3
 echo   2    Duel with gravity events
 echo   3/4  Last wizard standing - number of players INCLUDING yourself
-choice /C 234T /N /M "Choose a friends room [T, 2, 3 or 4]   "
+choice /C 234T6 /N /M "Choose a friends room [T, 6, 2, 3 or 4]   "
+if errorlevel 5 goto Trios
 if errorlevel 4 goto Teams
 if errorlevel 3 goto Four
 if errorlevel 2 goto Three
@@ -76,6 +80,12 @@ set "MODE=--duel-host 27642 --duel-lan --duel-party"
 goto Arena
 :Three
 set "ORDAN_SEATS=3"
+goto Room
+:Trios
+set "ORDAN_TEAMS=1"
+set "ORDAN_SEATS=6"
+echo   Join in order. A, B and C play against D, E and F.
+echo   Check your team in the lobby before the last friend joins.
 goto Room
 :Teams
 set "ORDAN_TEAMS=1"
@@ -98,14 +108,20 @@ set "ORDAN_DUEL_ADDRESS=127.0.0.1"
 powershell.exe -NoProfile -Command "$env:ORDAN_DUEL_LAUNCHER_PID=[string]$PID; $serverArgs=@('--headless','--path','.','--','--duel-server','27643','--duel-lan','--duel-friends',$env:ORDAN_SEATS,'--duel-map',$env:ORDAN_GROUP_MAP); if($env:ORDAN_TEAMS -eq '1'){$serverArgs+='--duel-teams'}; $proc=Start-Process -WindowStyle Hidden -FilePath $env:ENGINE -WorkingDirectory $env:GAME -ArgumentList $serverArgs -PassThru; Write-Host 'Opening a private room on UDP 27643...'; if($proc.WaitForExit(8000)){Write-Host 'Could not open the room. Check whether a duel server is already running.';exit 1}; Start-Process -FilePath $env:ENGINE -WorkingDirectory $env:GAME -ArgumentList '--path','.','--','--duel-queue'; Read-Host 'Press Enter to close the room for everyone' | Out-Null"
 if errorlevel 1 pause
 exit /b
+:TrioTraining
+set "ORDAN_SEATS=6"
+echo    You are A. Protect B and C. Defeat D, E and F.
+goto TrainingMap
 :TeamTraining
+set "ORDAN_SEATS=4"
 echo    You are A. Protect B. Defeat C and D.
+:TrainingMap
 echo    1  Frozen Lake    2  Great Library
 choice /C 12 /N /M "Choose a team arena   "
 if errorlevel 2 (
-  set "MODE=--duel-bot 2 %RANDOM% --duel-teams --duel-map library"
+  set "MODE=--duel-bot 2 %RANDOM% --duel-teams --duel-friends %ORDAN_SEATS% --duel-map library"
 ) else (
-  set "MODE=--duel-bot 2 %RANDOM% --duel-teams --duel-map lake"
+  set "MODE=--duel-bot 2 %RANDOM% --duel-teams --duel-friends %ORDAN_SEATS% --duel-map lake"
 )
 goto Play
 :PartyBot

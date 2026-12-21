@@ -5,6 +5,7 @@ var actor: Variant
 var role := ""
 var count := 0
 var teams := false
+var winner := -1
 var deadline := 0
 var done_testing := false
 var rounds := []
@@ -32,13 +33,15 @@ func _ready() -> void:
 	var port := int(args[i + 1])
 	count = OS.get_environment("ORDAN_FRIENDS_PROBE").to_int()
 	teams = OS.get_environment("ORDAN_PROBE_TEAMS") == "1"
+	winner = (count >> 1) if teams else count - 1
 	arena = OS.get_environment("ORDAN_PROBE_ARENA")
 	scratch = OS.get_environment("ORDAN_LEAGUE_PROBE_DIR").replace("\\", "/").simplify_path()
 	var user := OS.get_user_data_dir().replace("\\", "/").simplify_path()
-	if not scratch.is_absolute_path() or not scratch.get_file().begins_with("run-") or count not in [3, 4] or arena not in DuelMatch.Arenas.GROUP \
+	if not scratch.is_absolute_path() or not scratch.get_file().begins_with("run-") or count <= 2 \
+			or not DuelMatch.Arenas.valid_room(count, teams) or arena not in DuelMatch.Arenas.GROUP \
 			or not user.to_lower().begins_with(scratch.path_join(role).to_lower() + "/") \
 			or DisplayServer.get_name() != "headless" or Save.path != "user://test_save_%d.json" % OS.get_process_id():
-		_finish(false, "use tools/league_probe.py --friends 3 or 4")
+		_finish(false, "use tools/league_probe.py --friends 3 or 4, or --friends 6 --teams")
 		return
 	deadline = Time.get_ticks_msec() + 300000
 	if role == "server":
@@ -85,17 +88,11 @@ func _physics_process(_dt: float) -> void:
 		return
 	if actor.state == "result":
 		var verdict: Dictionary = actor.last_result
-		var scores := []
-		scores.resize(count)
-		scores.fill(0)
-		scores[count - 1] = 2
-		if teams:
-			scores[2] = 2
 		var marker := FileAccess.open(scratch.path_join(role + ".done"), FileAccess.WRITE)
 		marker.close()
-		_finish(observed == 2 and out_seen and fired and verdict.winner == (2 if teams else count - 1) \
+		_finish(observed == 2 and out_seen and fired and verdict.winner == winner \
 			and verdict.teams == teams and not verdict.forfeit \
-			and verdict.score == scores and actor.profile.is_empty(), "standing")
+			and verdict.score == _scores(2) and actor.profile.is_empty(), "standing")
 		return
 	if actor.state != "play" or (not server and actor.waiting):
 		return
@@ -123,8 +120,8 @@ func _physics_process(_dt: float) -> void:
 		if observed == 2 and (m.is_out(0) or m.score.back() != 1 or (arena == "lake" and not m.court.ice.snapshot().is_empty())):
 			_finish(false, "round not restored")
 			return
-		if teams and observed == 2 and m.score != [0, 0, 1, 1]:
-			_finish(false, "first round did not score for both teammates")
+		if observed == 2 and m.score != _scores(1):
+			_finish(false, "first round did not score for every winner")
 			return
 	if m.phase == "bow" and not server and not bow:
 		bow = true
@@ -155,6 +152,9 @@ func _physics_process(_dt: float) -> void:
 		var origin: Vector3 = m.court.spawns[seat].position
 		if not server and not dodged and m.clock > 0.4:
 			var axis := origin.normalized() if arena == "lake" else Vector3(0, 0, 1 if origin.z >= 0 else -1)
+			if arena == "library" and is_zero_approx(origin.z):
+				# The centre member of a trio starts between two dividers.
+				axis = -origin.normalized()
 			var cam: MagisterCam = m.cams[seat]
 			actor.commands.move(Vector2(axis.dot(cam.flat_right()), axis.dot(cam.flat_forward())))
 			actor.commands.dodge()
@@ -166,12 +166,20 @@ func _physics_process(_dt: float) -> void:
 	if server:
 		if observed == 1 and m.clock > 5.0 and not m.is_out(0):
 			m.court.rules._out(m.wizard(0), "ko")
-		if teams and observed == 2 and m.clock > 1.5 and not m.is_out(2):
-			# D wins even though the captain of team CD is out.
-			m.court.rules._out(m.wizard(2), "ko")
-		if m.clock > (6.5 if observed == 1 else 2.0):
-			for i in (2 if teams else count - 1):
+		if teams and observed == 2 and m.clock > 1.5 and not m.is_out(winner):
+			# Only the last member survives to clinch the match.
+			for i in range(winner, count - 1):
 				m.court.rules._out(m.wizard(i), "ko")
+		if m.clock > (6.5 if observed == 1 else 2.0):
+			for i in winner:
+				m.court.rules._out(m.wizard(i), "ko")
+
+
+func _scores(points: int) -> Array:
+	var scores := []
+	for s in count:
+		scores.append(points if s >= winner else 0)
+	return scores
 
 
 func _cast(ev: CastEvent) -> void:

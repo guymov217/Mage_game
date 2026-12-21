@@ -4,7 +4,7 @@ All credentials, server data and player profiles are throwaway. Only sanitized
 process logs survive. Scripted round verdicts cover the first two casual wins.
 Both clients thaw and refreeze the lake before casual and ranked forfeits.
 Party runs last, with no picks or player movement and no profile change.
-Use --friends 4 --teams to check two complete rounds with four LAN guests.
+Use --friends 4 --teams or --friends 6 --teams for two complete team rounds.
 """
 import argparse
 import json
@@ -94,7 +94,7 @@ def check(results):
 
 
 def run(root, logs, scratch, port, friends=0, arena="lake", teams=False):
-    roles = ("server", "alice", "bob", "cara", "dan")[:friends + 1] if friends else ROLES
+    roles = ("server", "alice", "bob", "cara", "dan", "eve", "finn")[:friends + 1] if friends else ROLES
     children = {}
     try:
         children["server"] = launch("server", root, scratch, port, friends, arena, teams)
@@ -136,7 +136,8 @@ def run(root, logs, scratch, port, friends=0, arena="lake", teams=False):
                 print("Friends room clients disagree")
                 return 1
             if teams:
-                print(f"2v2 passed. Four clients, {arena}, all seats cast, partner survival, reset, dodge and 0-2 team result.")
+                width = friends // 2
+                print(f"{width}v{width} passed. {friends} clients, {arena}, all seats cast, partner survival, reset, dodge and 0-2 team result.")
             else:
                 print(f"Party passed. {friends} clients, {arena}, all seats cast, pull, knockout, reset, dodge and shared result.")
             return 0
@@ -157,14 +158,16 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--port", type=int, default=27695)
     parser.add_argument("--logs", type=Path)
-    parser.add_argument("--friends", type=int, choices=(3, 4), default=0, help="run a private group instead of league")
-    parser.add_argument("--teams", action="store_true", help="play 2v2 instead of free-for-all with --friends 4")
+    parser.add_argument("--friends", type=int, choices=(3, 4, 6), default=0, help="run a private group instead of league")
+    parser.add_argument("--teams", action="store_true", help="play 2v2 or 3v3 with --friends 4 or 6")
     parser.add_argument("--arena", choices=("lake", "library"), default="lake", help="friends room map")
     args = parser.parse_args()
     if not 1024 <= args.port < 65536:
         parser.error("--port must be between 1024 and 65535")
-    if args.teams and args.friends != 4:
-        parser.error("--teams requires --friends 4")
+    if args.teams and args.friends not in (4, 6):
+        parser.error("--teams requires --friends 4 or 6")
+    if args.friends == 6 and not args.teams:
+        parser.error("--friends 6 requires --teams")
     root = Path(__file__).resolve().parents[1]
     logs = (args.logs or Path(tempfile.mkdtemp(prefix="ordan_league_"))).resolve()
     logs.mkdir(exist_ok=True, parents=True)

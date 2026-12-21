@@ -9,7 +9,7 @@ var _landings: Array[Transform3D] = []
 func dress(c: Courtyard, bounds: Rect2) -> void:
 	_rng.seed = 4411
 	_light()
-	if c.group_size in [3, 4]:
+	if c.group_size > 2:
 		_fishing_camp(bounds)
 	_range(bounds)
 	_firs(bounds.size.x * 0.5)

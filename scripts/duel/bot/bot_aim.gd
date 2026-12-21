@@ -7,6 +7,13 @@ extends RefCounted
 ## A teammate obscures a shooting lane even if the camera can see over
 ## their shoulder. Use the delayed, visible body position and allow for
 ## shots aimed high or down at the ground by testing the footprint.
+static func blocked(origin: Vector3, target_point: Vector3, allies: PackedVector3Array, margin: float) -> bool:
+	for ally in allies:
+		if ally_in_lane(origin, target_point, ally, margin):
+			return true
+	return false
+
+
 static func ally_in_lane(origin: Vector3, target_point: Vector3, ally: Vector3, margin: float) -> bool:
 	if not ally.is_finite():
 		return false

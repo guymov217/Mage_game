@@ -12,7 +12,7 @@ func _fight(m: DuelMatch) -> void:
 	for ci: CasterInput in m.inputs:
 		ci.press(ci.wand_hand())
 		ci.unpress(ci.wand_hand())
-	t.check(await Kit.wait_phase(self, m, "fight", 30), "four live bows")
+	t.check(await Kit.wait_phase(self, m, "fight", 30), "all live bows")
 
 
 func test_either_partner_can_clinch_and_all_bodies_return_next_round() -> void:
@@ -136,4 +136,50 @@ func test_no_pair_for_opponents_different_points_or_a_late_release() -> void:
 		t.eq(m.casters[case[1]].last_event.spec.payload, "", "no accidental combo " + str(case))
 		await Kit.steps(self, 130)
 	t.check(not m.round_log.any(func(e): return e.what == "shared"), "no match")
+	await Kit.close(self, m)
+
+
+func test_trio_third_seat_counts_at_timeout_and_can_win_after_both_fall() -> void:
+	var opts := ROOM.duplicate()
+	opts.players = 6
+	var m := DuelMatch.start(self, opts)
+	await _fight(m)
+	for i in 6:
+		for j in 6:
+			var ally := (i < 3) == (j < 3)
+			t.eq(bool(m.cams[i].cull_mask & MagisterCam.caster_layer(j)), i == j, "independent aim previews")
+			t.eq(m.same_team(i, j), ally, "team roster")
+			t.eq(SpellHits.damage_scale(i, m.wizard(j).f), 0.5 if ally and i != j else 1.0, "all thirty-six damage paths")
+	Kit.cut(m.wizard(2).f)
+	m.court.rules._out(m.wizard(2), "ko")
+	t.eq(m.court.rules.time_up().winner, 3, "C's injury still tips the balance")
+	t.eq(m.score, [0, 0, 0, 1, 1, 1], "the whole trio scores")
+	t.check(await Kit.wait_round(self, m, 2), "fresh six")
+	await _fight(m)
+	for i in [0, 1, 3, 4]:
+		m.court.rules._out(m.wizard(i), "ko")
+	await Kit.steps(self, 3)
+	t.check(m.phase == "fight" and not m.is_out(2) and not m.is_out(5), "C and F still fighting")
+	m.court.rules._out(m.wizard(2), "ko")
+	t.check(await Kit.wait_phase(self, m, "match_over", 150), "trio verdict")
+	t.check(m.winner == 3 and m.score == [0, 0, 0, 2, 2, 2], "F wins the match for DEF")
+	await Kit.close(self, m)
+
+
+func test_trio_two_openers_nearest_aim_wins_and_each_glyph_is_consumed_once() -> void:
+	var opts := ROOM.duplicate()
+	opts.players = 6
+	var m := DuelMatch.start(self, opts)
+	await _fight(m)
+	await _load_pair(m, 3, 4, "M", "M")
+	await _load_pair(m, 2, 5, "wave", "wave")
+	var close := {"point": Vector3.ZERO}
+	var far := {"point": Vector3.RIGHT * 1.2}
+	t.check(m.casters[3].fire(close) and m.casters[4].fire(far), "two separate openers")
+	t.check(m.casters[2].fire(close) and m.casters[2].last_event.spec.payload == "", "C cannot steal D's glyph")
+	t.check(m.casters[5].fire({"point": Vector3.RIGHT * 0.5}), "F fires inside both tolerances")
+	var last: CastEvent = m.casters[5].last_event
+	t.check(last.get_meta("shared_with", -1) == 3 and last.spec.payload == "water", "closest aim takes priority over adjacent seat")
+	var pending: Dictionary = m.court.get_node("DuelSpells").team_cast._last
+	t.check(pending.has(4) and pending.has(2) and not pending.has(3) and not pending.has(5), "only the two participants are spent")
 	await Kit.close(self, m)

@@ -346,7 +346,8 @@ func apply(events: Array) -> bool:
 					_court.add_child(_surfaces)
 				_surfaces.apply(_props[a[1]], a)
 			"shared":
-				if (a[1] >> 1) == (_local_slot >> 1):
+				var players := _court.wizards.size()
+				if RoundRules.team_leader(a[1], players) == RoundRules.team_leader(_local_slot, players):
 					preload("res://scripts/duel/team_cast.gd").show_pair(_court.hud, a[2], a[3])
 			"cast":
 				_play(a)

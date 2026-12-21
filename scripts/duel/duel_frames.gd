@@ -16,7 +16,7 @@ static func split(frame: Dictionary) -> Array:
 	var data := var_to_bytes(frame)
 	var raw := 0
 	# Repeated fighter fields compress well. Keep the same fragment and
-	# datagram limits even with four wounds pages and four live traces.
+	# datagram limits even with six wound pages and six live traces.
 	# The ordinary duel keeps its original, uncompressed representation.
 	if data.size() > MAX_RAW:
 		return []

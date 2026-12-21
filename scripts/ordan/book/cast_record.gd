@@ -97,10 +97,12 @@ func _finish(ev: CastEvent, surface: String, notify := true) -> void:
 
 ## A guest gets only the authority's result, never a nickname, file data or a client claim.
 static func receive(data: Variant, local_slot := 1, players := 2) -> Dictionary:
-	if not data is Dictionary or not data.get("slot") is int or data.slot < 0 or data.slot >= mini(players, 4):
+	if players not in [2, 3, 4, 6] or not data is Dictionary or not data.get("slot") is int or data.slot < 0 or data.slot >= players:
 		return {}
-	if data.has("shared_with") and (players != 4 or not is_same(data.shared_with, data.slot ^ 1)):
-		return {}
+	if data.has("shared_with"):
+		if players not in [4, 6] or not data.shared_with is int or data.shared_with == data.slot \
+				or RoundRules.team_leader(data.slot, players) != RoundRules.team_leader(data.shared_with, players):
+			return {}
 	if not data.get("inverse") is bool or not data.get("trace") is PackedVector2Array or data.trace.size() > Book.MAX_TRACE:
 		return {}
 	for point: Vector2 in data.trace:

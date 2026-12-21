@@ -332,7 +332,6 @@ func _process(dt: float) -> void:
 
 ## A friends server has no public queues. Its only exit is leave_requested.
 func show_friends(joined: int, total: int, arena := "lake", teams := false, seat := -1) -> void:
-	_friends_total = total
 	var count := "%d / %d" % [joined, total]
 	var map_name := Loc.t("Unranked")
 	var hint := ""
@@ -342,9 +341,10 @@ func show_friends(joined: int, total: int, arena := "lake", teams := false, seat
 			hint = Loc.t("Hide behind the shelves. Press Shift to dodge across an aisle.")
 		else:
 			hint = Loc.t("Take cover behind pillars. Press Shift while moving to dodge.")
-	if teams and total == 4 and seat >= 0 and seat < joined:
-		_team_room(joined, seat, count, map_name)
+	if teams and seat < joined and RoundRules.team_leader(seat, total) >= 0:
+		_team_room(joined, total, seat, count, map_name)
 		return
+	_friends_total = total
 	if state == "friends" and _team_seat < 0:
 		_friends_count.text = count
 		page.get_node("Arena").text = map_name
@@ -364,15 +364,15 @@ func show_friends(joined: int, total: int, arena := "lake", teams := false, seat
 	_focus_first()
 
 
-func _team_room(joined: int, seat: int, count: String, map_name: String) -> void:
-	var waiting := Loc.t("Preparing the arena") if joined == 4 else Loc.t("Waiting for friends")
+func _team_room(joined: int, total: int, seat: int, count: String, map_name: String) -> void:
+	var waiting := Loc.t("Preparing the arena") if joined == total else Loc.t("Waiting for friends")
 	# Seats may shift if someone exits before the room fills.
-	if state == "friends" and _team_seat == seat:
+	if state == "friends" and _team_seat == seat and _friends_total == total:
 		_friends_count.text = count
 		page.get_node("Arena").text = map_name
 		page.get_node("Waiting").text = waiting
 		_joined = joined
-		for i in 4:
+		for i in total:
 			page.get_node("Seat%d" % i).modulate.a = 1.0 if i < joined else 0.35
 		page.queue_redraw()
 		return
@@ -380,15 +380,16 @@ func _team_room(joined: int, seat: int, count: String, map_name: String) -> void
 	_party = false
 	_begin("friends")
 	_team_seat = seat
+	_friends_total = total
 	_joined = joined
-	_text("Title", Teams.title(), 800, 95, 1350, 78, 54, PAPER, true, true)
+	_text("Title", Teams.title(total), 800, 95, 1350, 78, 54, PAPER, true, true)
 	var duration := Loc.t("%d seconds per round") % Tuning.i("teams.round_s")
 	_text("Arena", map_name, 800, 174, 1280, 37, 25, GOLD, true)
 	_text("Rules", Loc.t("Best of three") + "     ·     " + duration, 800, 211, 1280, 35, 22, SOFT)
 	_emblem = _seal(Vector2(800, 351), 65.0, GOLD, false)
 	_text("Waiting", waiting, 800, 438, 326, 44, 25, PAPER, true)
 	_friends_count = _text("FriendsCount", count, 800, 482, 302, 60, 42, GOLD, true)
-	_pair_labels()
+	_team_labels()
 	var hint := Loc.t("Cast one glyph each at the same spot within %s s. The second spell combines both.") % str(Tuning.f("teams.shared_s"))
 	_text("Shared", hint, 800, 561, 1360, 57, 27, PAPER, true)
 	var warning := Loc.t("Friendly fire deals %d%% damage.") % roundi(Tuning.f("teams.friendly_damage") * 100)
@@ -397,32 +398,41 @@ func _team_room(joined: int, seat: int, count: String, map_name: String) -> void
 	_focus_first()
 
 
-func _pair_labels() -> void:
+## Keep badges and their drawn insignia on the same centres in both layouts.
+func _badge_x(side: int, member: int) -> int:
+	var members := _friends_total >> 1
+	var half_step := 69 if members == 3 else 97
+	return SIDE_X[side] + half_step * (2 * member - members + 1)
+
+
+func _team_labels() -> void:
 	for side in 2:
 		var x: int = SIDE_X[side]
-		var captain := Teams.leader(_team_seat, side)
+		var captain := Teams.leader(_team_seat, side, _friends_total)
 		var nameplate := Loc.t("Your team") if side == 0 else Loc.t("Opponents")
 		_text("Team%d" % side, nameplate, x, 296, 398, 50, 32, Teams.ALLY if side == 0 else Teams.FOE, true)
-		_text("Plus%d" % side, "+", x, 363, 60, 64, 33, GOLD)
-		for j in 2:
+		for j in (_friends_total >> 1):
 			var i := captain + j
-			var cx := x - 97 + 194 * j
-			var badge := _text("Seat%d" % i, "ABCD"[i], cx, 363, 60, 64, 37, PAPER, true)
+			var cx := _badge_x(side, j)
+			if j > 0:
+				var mid := (cx + _badge_x(side, j - 1)) >> 1
+				_text("Plus%d" % i, "+", mid, 363, 54, 64, 33, GOLD)
+			var badge := _text("Seat%d" % i, Teams.LETTERS[i], cx, 363, 60, 64, 37, PAPER, true)
 			badge.modulate.a = 1.0 if i < _joined else 0.35
 			if i == _team_seat:
 				_text("You", Loc.t("You"), cx, 433, 172, 37, 21, Teams.ALLY, true)
 
 
-func _pair_folios() -> void:
+func _team_folios() -> void:
 	for side in 2:
 		var x: int = SIDE_X[side]
-		var captain := Teams.leader(_team_seat, side)
+		var captain := Teams.leader(_team_seat, side, _friends_total)
 		var tint := Teams.ALLY if side == 0 else Teams.FOE
 		_folio(Rect2(x - 235, 273, 470, 336 if state == "standings" else 224), tint)
 		if state == "standings":
 			_rule(x, 480, 365, tint)
-		for j in 2:
-			Teams.mark(page, Vector2(x - 97 + 194 * j, 395), 32, side == 0, captain + j >= _joined)
+		for j in (_friends_total >> 1):
+			Teams.mark(page, Vector2(_badge_x(side, j), 395), 32, side == 0, captain + j >= _joined)
 
 
 func show_standings(score: Array, seat: int, winner: int, reason: String, teams := false) -> void:
@@ -431,25 +441,26 @@ func show_standings(score: Array, seat: int, winner: int, reason: String, teams 
 	_begin("standings")
 	if teams:
 		_team_seat = seat
-		_joined = 4
-	var mode := Teams.title() if teams else Loc.t("Last wizard standing")
+		_friends_total = score.size()
+		_joined = _friends_total
+	var mode := Teams.title(_friends_total) if teams else Loc.t("Last wizard standing")
 	_text("Mode", mode, 800, 99, 1310, 47, 28, LILAC, true)
-	var won := winner == Teams.leader(seat, 0) if teams else winner == seat
+	var won := winner == Teams.leader(seat, 0, _friends_total) if teams else winner == seat
 	var title := Loc.t("Match cancelled") if winner == -2 else Loc.t("Draw")
 	if winner >= 0:
 		title = Loc.t("Victory") if won else Loc.t("Defeat")
 	var ink := PAPER if winner < 0 else (SEA if won else ROSE)
 	_text("Outcome", title, 800, 147, 1240, 101, 71, ink, true, true)
 	if teams:
-		_pair_labels()
+		_team_labels()
 		_seal(Vector2(800, 407), 68.0, ink, winner >= 0)
 		for side in 2:
-			var captain := Teams.leader(seat, side)
+			var captain := Teams.leader(seat, side, _friends_total)
 			var value := str(int(score[captain])) if captain < score.size() else "–"
 			_text("Score%d" % side, value, SIDE_X[side], 484, 286, 110, 79, GOLD if captain == winner else PAPER, true, true)
 		if winner >= 0:
 			_text("Winner", Loc.t("Winner"), 800, 492, 285, 43, 27, GOLD, true)
-			_text("WinningPair", Teams.pair(winner), 800, 531, 285, 42, 29, PAPER, true)
+			_text("WinningPair", Teams.lineup(winner, _friends_total), 800, 531, 285, 42, 29, PAPER, true)
 	else:
 		_solo_scores(score, seat, winner)
 	var detail := Loc.t(reason) if reason != "" else ""
@@ -470,7 +481,7 @@ func _solo_scores(score: Array, seat: int, winner: int) -> void:
 		page.add_child(card)
 		card.position = Vector2(x - 151, 296)
 		card.size = Vector2(302, 291)
-		var nameplate := "ABCD".substr(i, 1)
+		var nameplate := Teams.LETTERS.substr(i, 1)
 		if seat == i:
 			nameplate += "    /    " + Loc.t("You")
 		_text("Seat%d" % i, nameplate, x, 327, 273, 50, 32, SEA if seat == i else PAPER, true)
@@ -620,7 +631,7 @@ func _draw_ledger() -> void:
 		_rule(center, 72, 590, GOLD)
 	_rule(800, 852, 1378, GOLD)
 	if _team_seat >= 0:
-		_pair_folios()
+		_team_folios()
 	match state:
 		"lobby":
 			for i in 3:

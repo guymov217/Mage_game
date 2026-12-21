@@ -6,8 +6,8 @@ extends RefCounted
 ##                                 bot.default_tier: Student, the tier a new player meets first; seed default 1)
 ##   --duel-map courtyard|library|lake chooses the initial map for a bot or a private host.
 ##   --duel-party short social rounds without bans (bot or host). --duel-friends 3|4 on a dedicated server.
-##   --duel-friends 4 --duel-teams opens an unranked 2v2 room. All guests use --duel-queue.
-##   --duel-bot 2 --duel-teams selects offline practice with one teammate and two opposing bots.
+##   --duel-friends 4|6 --duel-teams opens a private team room. All guests use --duel-queue.
+##   --duel-bot 2 --duel-teams [--duel-friends 6] selects offline pairs or trios.
 ##   --duel-draft adds a blind ban per player when hosting or training against the bot.
 ##   --headless -- --duel-server [port] [--duel-lan]   non-playing authority, default 27643
 ##   -- --duel-queue [address] [port]   casual or ranked, two separate clients
@@ -41,6 +41,14 @@ static func maybe_start(main: Node, args: PackedStringArray) -> bool:
 	var opts := {"arena": arena, "mode": "bot", "bot_tier": tier, "seed": seed_, "foe": "bot",
 		"headless": DisplayServer.get_name() == "headless"}
 	if args.has("--duel-teams"):
+		var count := args.find("--duel-friends")
+		opts.players = 4
+		if count >= 0:
+			if count + 1 >= args.size() or args[count + 1] not in ["4", "6"]:
+				printerr("Choose 4 or 6 seats for team practice.")
+				main.get_tree().quit(1)
+				return true
+			opts.players = args[count + 1].to_int()
 		opts.teams = true
 		opts.training = true
 		opts.arena = arena if arena in DuelMatch.Arenas.GROUP else "lake"

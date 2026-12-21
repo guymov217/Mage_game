@@ -22,8 +22,10 @@ const TYPE_OF := {"stab": "point", "cut": "edge", "blunt": "blunt", "push": "blu
 ## authoritative seats, including seat zero. Unowned debris and self hits
 ## keep their usual rules. The older Fighter.team is used outside duels.
 static func teammate(caster_id: int, target: Fighter) -> bool:
-	return caster_id >= 0 and is_instance_valid(target) and target.has_meta(&"duel_side") \
-		and caster_id != target.slot and (caster_id >> 1) == int(target.get_meta(&"duel_side"))
+	if caster_id < 0 or not is_instance_valid(target) or not target.has_meta(&"duel_side") or caster_id == target.slot:
+		return false
+	var players := int(target.get_meta(&"duel_players", 4))
+	return caster_id < players and int(caster_id >= (players >> 1)) == int(target.get_meta(&"duel_side"))
 
 
 static func damage_scale(caster_id: int, target: Fighter) -> float:

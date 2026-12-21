@@ -43,7 +43,7 @@ var t := 0.0
 var v2 := false
 var duel: DuelMatch
 var slot := 0
-var roster: Variant                     # three or four players share one score list
+var roster: Variant                     # group rooms share one score list
 var caster: Caster
 var alpha := {"quill": 0.0, "ward": 0.0, "dash": 0.0}   # each fading element's opacity now
 var last_change := {"quill": -1e9, "ward": -1e9, "dash": -1e9}
@@ -251,7 +251,7 @@ func _on_phase(p: String, round_i: int) -> void:
 			_end_t = -1e9
 			var title := Loc.t("Round %d") % round_i
 			if duel.opts.get("teams", false):
-				title += "    /    " + Teams.title() + "    /    " + Loc.t("You") + "  " + "ABCD"[slot]
+				title += "    /    " + Teams.title(duel.score.size()) + "    /    " + Loc.t("You") + "  " + Teams.LETTERS[slot]
 			elif roster != null:
 				title += "    /    " + Loc.t("Last wizard standing")
 			else:
@@ -276,7 +276,7 @@ func _on_round_ended(info: Dictionary) -> void:
 		var winner := int(info.get("winner_slot", -1))
 		var verdict := Loc.t("Round drawn")
 		if duel.opts.get("teams", false) and info.get("cause") == "time" and winner >= 0:
-			verdict = Loc.t("Time. %s lost fewer voxels.") % Teams.pair(winner)
+			verdict = Loc.t("Time. %s lost fewer voxels.") % Teams.lineup(winner, duel.score.size())
 		elif winner >= 0:
 			verdict = (Loc.t("Round %d") % duel.round_i) + "    /    " + _group_winner(winner)
 		_show_caption(verdict, "verdict", Tuning.f("hud.verdict_s"))
@@ -317,8 +317,8 @@ static func word_of(winner: int, slot_: int) -> String:
 func _group_winner(winner: int) -> String:
 	if duel.opts.get("teams", false):
 		var side := Loc.t("Your team") if duel.same_team(winner, slot) else Loc.t("Opponents")
-		return Loc.t("Winner") + "    " + Teams.pair(winner) + "    ·    " + side
-	var title := Loc.t("Winner") + "    " + "ABCD".substr(winner, 1)
+		return Loc.t("Winner") + "    " + Teams.lineup(winner, duel.score.size()) + "    ·    " + side
+	var title := Loc.t("Winner") + "    " + Teams.LETTERS.substr(winner, 1)
 	if winner == slot:
 		title += "    ·    " + Loc.t("You")
 	return title

@@ -68,7 +68,7 @@ func _water_source() -> void:
 
 ## Every starting lane has a burnable screen on one side and low stone
 ## on the other. The inner beacons block adjacent crossfire. Leave the
-## outer bank walkable, including behind each of the three/four spawns.
+## outer bank walkable, including behind each of the six trio spawns.
 func _lake_radius() -> float:
 	return Tuning.f("lake.spawn_%d_m" % group_size)
 

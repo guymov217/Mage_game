@@ -47,7 +47,7 @@ func capture(m: DuelMatch, recipient: int = 1) -> Dictionary:
 	if not is_instance_valid(m.court):
 		return {}
 	var count := m.court.wizards.size()
-	if count < 2 or count > 4 or count != m.score.size() or recipient < 0 or recipient >= count:
+	if not DuelMatch.Arenas.valid_room(count, m.opts.teams) or count != m.score.size() or recipient < 0 or recipient >= count:
 		return {}
 	var fighters := []
 	for s in count:
@@ -142,7 +142,7 @@ func apply(m: DuelMatch, snap: Dictionary) -> void:
 	if not is_instance_valid(m.court) or int(snap.get("round", -1)) != m.round_i:
 		return
 	var count := m.court.wizards.size()
-	if count < 2 or count > 4 or _local_slot < 0 or _local_slot >= count:
+	if not DuelMatch.Arenas.valid_room(count, m.opts.teams) or count != m.score.size() or _local_slot < 0 or _local_slot >= count:
 		return
 	for key in ["fighters", "score", "bowed"]:
 		if not snap.get(key) is Array or snap[key].size() != count:

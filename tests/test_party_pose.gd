@@ -10,7 +10,7 @@ const World := preload("res://scripts/duel/duel_world.gd")
 
 
 func _party(n: int, local := -1) -> DuelMatch:
-	return Kit.start(self, {"mode": "net", "arena": "lake", "party": true, "players": n,
+	return Kit.start(self, {"mode": "net", "arena": "lake", "party": true, "players": n, "teams": n == 6,
 		"dedicated": local < 0, "replica": local >= 0, "local_slot": maxi(0, local), "seed": 441,
 		"round_s": 45.0, "final_test_at_s": 30.0})
 
@@ -83,6 +83,40 @@ func test_four_seats_share_one_frame_with_private_ink_and_independent_wound_page
 	t.check(not m.is_out(1), "a broken last seat does not partly apply the frame")
 	pose.apply(m, left)
 	t.check(m.is_out(1) and not m.is_out(3), "intact disconnected body marked out by host slot")
+	await Kit.close(self, m)
+
+
+func test_six_simultaneous_traces_and_wounds_reach_the_last_seat() -> void:
+	var m := _party(6)
+	var pose := Pose.new()
+	m._fight()
+	await Kit.steps(self, 40)
+	for s in 6:
+		var ci: CasterInput = m.inputs[s]
+		ci.press(ci.wand_hand())
+		for k in 100:
+			ci.look(Vector2(1.0 + s * 0.3, sin((k + s) * 0.2) * 3.0))
+		ci.caster.preview = {"cost": float(16 + s), "debt": 2.0, "perfect": true}
+		m.wizard(s).f.torso.remove_voxels(range(Pose.WOUNDS + 3), false, false)
+	m.score = [0, 0, 0, 1, 1, 1]
+	var snap := _wire(pose.capture(m, 5))
+	t.check(pose.capture(m, 6).is_empty(), "no seventh recipient")
+	await Kit.close(self, m)
+	if snap.is_empty():
+		return
+	for s in 6:
+		var f: Dictionary = snap.fighters[s]
+		t.eq(f.has("ink"), s == 5, "only F receives its own quill estimate")
+		t.eq(f.scars.size(), Pose.WOUNDS, "each seat gets a full wound page")
+		t.check(f.has("line") and f.line[3].size() == Pose.POINTS, "every drawing present")
+	m = _party(6, 5)
+	pose.freeze(m, 5)
+	pose.apply(m, snap)
+	await Kit.steps(self, 6)
+	t.eq(m.score, [0, 0, 0, 1, 1, 1], "full trios scoreboard")
+	t.check(m.cams[5].current and m.casters[5].preview.get("cost") == 21.0, "F keeps its camera and drawing")
+	for s in 6:
+		t.check(m.wizard(s).f.torso.freeze and m.inputs[s].drawing, "all six traces visible on replica")
 	await Kit.close(self, m)
 
 

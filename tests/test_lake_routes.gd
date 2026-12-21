@@ -1,13 +1,13 @@
 extends "res://tests/duel_a_kit.gd"
-## The dedicated lake, all three or four full fighters at once. Follow their
+## The dedicated lake, including a full room of two trios. Follow their
 ## actual torsos from the bow, taking the same steps and dash as a player.
-## No teleports or scripted positions. Party pulses stay enabled.
+## No teleports or scripted positions. Party pulses stay enabled in free-for-all.
 
 const Kit := preload("res://tests/duel_c_kit.gd")
 
 
 func _start_party(count: int) -> DuelMatch:
-	var m := Kit.start(self, {"mode": "net", "arena": "lake", "party": true, "players": count,
+	var m := Kit.start(self, {"mode": "net", "arena": "lake", "party": true, "players": count, "teams": count == 6,
 		"dedicated": true, "seed": 707, "round_s": 45.0, "final_test_at_s": 30.0})
 	t.eq(m.court.wizards.size(), count, "full lake party")
 	await Kit.steps(self, 65)
@@ -102,6 +102,30 @@ func _fire_from_centre(m: DuelMatch, s: int) -> void:
 		return
 	var fx := (m.court.get_node("DuelSpells") as DuelSpells).execute(ev)
 	t.check(fx != null, "launch at the sheltered body")
+
+
+func test_trios_have_six_clear_shots_and_six_distinct_shelters() -> void:
+	var m := await _start_party(6)
+	if m.court.wizards.size() != 6:
+		await Kit.close(self, m)
+		return
+	var shields := {}
+	var dash := Tuning.f("defense.dodge_m")
+	for i in 6:
+		var at: Vector3 = m.court.spawns[i].position
+		var foe := (i + 3) % 6
+		t.check(at.is_equal_approx(-m.court.spawns[foe].position) and not m.same_team(i, foe), "opposite teams")
+		t.check(m.cams[i].arm_k > 0.8 and m.court.rules.voxels_lost(m.wizard(i)) == 0, "no spawn collision")
+		t.check(_ray(m, at, -at, 1.3).is_empty(), "firing lane through centre")
+		var side := at + _side(at.normalized()) * dash
+		t.check(_ray(m, at, side, 0.5).is_empty(), "clear sidestep")
+		var shield: Variant = _ray(m, side, Vector3.ZERO, 1.65).get("collider")
+		if t.check(shield in m.court.screens, "wood screens hide a head after sidestepping"):
+			shields[shield] = true
+		var back := at + at.normalized() * dash
+		t.check(m.court.bounds.has_point(Vector2(back.x, back.z)) and _ray(m, at, back, 0.5).is_empty(), "retreat onto ice")
+	t.eq(shields.size(), 6, "every player has their own screen")
+	await Kit.close(self, m)
 
 
 func test_every_seat_can_reach_hard_cover_and_stop_a_real_bolt() -> void:

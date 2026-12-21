@@ -12,9 +12,9 @@ class Screens extends BotEyes:
 		return p not in hidden
 
 
-func _room(arena: String) -> DuelMatch:
+func _room(arena: String, seats := 4) -> DuelMatch:
 	return DuelMatch.start(self, {"mode": "bot", "teams": true, "training": true, "foe": "bot",
-		"arena": arena, "headless": true, "bot_tier": 2, "seed": 7})
+		"arena": arena, "players": seats, "headless": true, "bot_tier": 2, "seed": 7})
 
 
 func test_only_visible_opponents_and_their_own_input() -> void:
@@ -55,7 +55,7 @@ func test_partner_in_a_firing_lane_and_reaction_delay() -> void:
 	eyes.hidden = [b]
 	var snapshot := eyes.see(m.court, watcher, eyes.reaction_s)
 	t.eq(snapshot.foe.get("slot"), 1, "C shielding A made D choose B")
-	t.check(snapshot.ally.is_equal_approx(origin.lerp(a, 0.5)), "queued sighting owns the visible ally position")
+	t.check(snapshot.allies.size() == 1 and snapshot.allies[0].is_equal_approx(origin.lerp(a, 0.5)), "queued sighting owns the visible ally position")
 	t.eq(eyes.see(m.court, watcher, 2.0 * eyes.reaction_s).foe.get("slot"), 0, "A is visible after C moves")
 	await Kit.close(self, m)
 
@@ -83,4 +83,33 @@ func test_bots_open_lanes_and_draw_in_both_arenas() -> void:
 		print("   training ", arena, " drew=", artists.keys(), " cast=", casts.keys(), " clock=", m.clock)
 		t.eq(artists.size(), 3, arena + " all three found a target")
 		t.check(casts.has(1) and (casts.has(2) or casts.has(3)), arena + " both sides cast via recognizer")
+		await Kit.close(self, m)
+
+
+func test_trio_five_bots_draw_and_avoid_both_allies() -> void:
+	for arena in ["lake", "library"]:
+		var m := _room(arena, 6)
+		t.check(m.training_bots.size() == 5 and m.opts.teams and not m.opts.party, "trio training")
+		var eyes := Screens.new(0.0)
+		eyes.reaction_s = 0.0
+		var snap := eyes.see(m.court, m.inputs[5], 0.0)
+		var origin := m.wizard(5).f.torso.global_position
+		t.eq(snap.allies.size(), 2, "both teammates visible")
+		for friend in [3, 4]:
+			t.check(BotAim.blocked(origin, m.wizard(friend).f.torso.global_position, snap.allies, 0.1), "avoid either ally")
+		var ci: CasterInput = m.inputs[0]
+		ci.press(ci.wand_hand())
+		ci.unpress(ci.wand_hand())
+		t.check(await Kit.wait_phase(self, m, "fight", 240), "six bows")
+		var casts := {}
+		for bot in m.training_bots:
+			bot.caster.cast.connect(func(ev: CastEvent) -> void:
+				if ev.stroke != null and ev.stroke.size() > 2:
+					casts[ev.slot] = true)
+		for i in 10 * Engine.physics_ticks_per_second:
+			await get_tree().physics_frame
+			if casts.size() == 5:
+				break
+		print("   trios ", arena, " cast=", casts.keys(), " clock=", m.clock)
+		t.eq(casts.size(), 5, arena + " all five fired through the recognizer")
 		await Kit.close(self, m)

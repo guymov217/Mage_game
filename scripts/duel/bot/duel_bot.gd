@@ -208,7 +208,7 @@ func _physics_process(dt: float) -> void:
 
 
 func _unsafe(origin: Vector3, aim: Vector3) -> bool:
-	return court.rules.teams and BotAim.ally_in_lane(origin, aim, _seen.ally, float(brain.rules.danger_m))
+	return court.rules.teams and BotAim.blocked(origin, aim, _seen.allies, float(brain.rules.danger_m))
 
 
 func _aim_high(origin: Vector3, dt: float) -> void:

@@ -1,6 +1,6 @@
 extends Node
 ## The hall and the player's HUD both use a local-first view of the
-## server's seats. Seat D is neither the leader nor first in the room.
+## server's seats. D is the second member of a pair or the first of a trio.
 const Hall := preload("res://scripts/duel/league/queue_view.gd")
 const Kit := preload("res://tests/duel_c_kit.gd")
 const Pose := preload("res://scripts/duel/duel_pose.gd")
@@ -26,6 +26,47 @@ func test_pairing_tracks_departures_and_restores_the_solo_room() -> void:
 	t.check(page.get_node("Seat1").position.x < page.get_node("Seat2").position.x, "A and B now on local side")
 	hall.show_friends(3, 4, "lake")
 	t.check(not page.has_node("Team0") and page.has_node("ArenaHint"), "ordinary group UI restored")
+	hall.queue_free()
+	await get_tree().process_frame
+
+
+func test_trios_wait_for_six_and_reseat_after_a_departure() -> void:
+	var hall := Hall.open(self) as Hall
+	var page := hall.page
+	hall.show_friends(4, 4, "lake", true, 3)
+	hall.show_friends(4, 6, "library", true, 3)
+	await get_tree().process_frame
+	t.check("3 × 3" in page.get_node("Title").text and page.get_node("FriendsCount").text == "4 / 6", "four is a partial room")
+	t.eq(page.get_node("Waiting").text, Loc.t("Waiting for friends"), "no early arena countdown")
+	t.check(page.get_node("Seat4").modulate.a < 0.5 and page.get_node("Seat5").modulate.a < 0.5, "two unoccupied seats")
+	t.check(page.get_node("Seat5").position.x < page.get_node("Seat0").position.x, "DEF on the local side")
+	hall.show_friends(6, 6, "library", true, 3)
+	t.eq(page.get_node("Waiting").text, Loc.t("Preparing the arena"), "trios start at six")
+	for i in 6:
+		var badge := page.get_node("Seat%d" % i) as Label
+		t.check(badge.text == "ABCDEF"[i] and badge.modulate.a == 1.0, "occupied seat %d" % i)
+		if i % 3 != 0:
+			t.check(page.get_node("Seat%d" % (i - 1)).get_rect().end.x < badge.position.x, "triplet is spaced out")
+	hall.show_friends(5, 6, "library", true, 2)
+	t.check(page.get_node("Seat2").position.x < page.get_node("Seat3").position.x, "D moved to the other team as C")
+	t.eq(page.get_node("You").get_rect().get_center().x, page.get_node("Seat2").get_rect().get_center().x, "local marker moved")
+	hall.show_friends(4, 4, "lake", true, 2)
+	t.check("2 × 2" in page.get_node("Title").text and not page.has_node("Seat4"), "pairs restored without a stale E or F")
+	hall.queue_free()
+	await get_tree().process_frame
+
+
+func test_three_winners_share_the_team_score_from_each_side() -> void:
+	var hall := Hall.open(self) as Hall
+	for seat in 6:
+		hall.show_standings([1, 1, 1, 2, 2, 2], seat, 3, "", true)
+		var page := hall.page
+		t.eq(page.get_node("Outcome").text, Loc.t("Victory") if seat >= 3 else Loc.t("Defeat"), "DEF wins")
+		t.eq(page.get_node("WinningPair").text, "D + E + F", "even an eliminated player shares the win")
+		t.eq(page.get_node("Score0").text, "2" if seat >= 3 else "1", "score follows local side")
+		t.check(page.has_node("Seat5") and not page.has_node("Score2"), "six players and two totals")
+	hall.show_standings([1, 1, 1, 1, 1, 1], 5, -1, "", true)
+	t.check(not hall.page.has_node("WinningPair") and hall.page.get_node("Outcome").text == Loc.t("Draw"), "tied trios")
 	hall.queue_free()
 	await get_tree().process_frame
 
@@ -98,4 +139,37 @@ func test_guest_can_only_follow_their_own_partner() -> void:
 	t.eq(hud.word.text, Loc.t("Victory"), "D wins when C is the server's winner")
 	hud._on_match_ended(0, [2, 2, 1, 1])
 	t.eq(hud.word.text, Loc.t("Defeat"), "D loses when A wins")
+	await Kit.close(self, m)
+
+
+func test_trio_guest_follows_both_surviving_teammates_in_order() -> void:
+	var m := Kit.start(self, {"arena": "lake", "mode": "net", "players": 6, "party": true,
+		"teams": true, "replica": true, "local_slot": 5})
+	var pose := Pose.new()
+	pose.freeze(m, 5)
+	var hud := m.court.hud
+	await Kit.steps(self, 3)
+	t.check("3 × 3" in hud.caption_text() and hud.caption_text().ends_with("  F"), "sixth seat at the bow")
+	t.check(hud.rects().roster.position.x > hud.rects().dial.end.x, "trios leave the dial clear")
+	m._set_phase("fight")
+	var snap := pose.capture(m, 5)
+	if not t.check(snap.get("fighters", []).size() == 6, "six fighters in the spectator snapshot"):
+		await Kit.close(self, m)
+		return
+	snap.fighters[5].out = true
+	pose.apply(m, snap)
+	await Kit.steps(self, 3)
+	t.check(hud.roster.watching == 3 and m.cams[3].current, "F skips ABC and follows D")
+	snap.fighters[3].out = true
+	pose.apply(m, snap)
+	await Kit.steps(self, 3)
+	t.check(hud.roster.watching == 4 and m.cams[4].current and hud.caster == m.casters[5], "F now watches E without taking control")
+	hud._on_round_ended({"winner_slot": 3, "cause": "time"})
+	t.eq(hud.caption_text(), Loc.t("Time. %s lost fewer voxels.") % "D + E + F", "both fallen allies share the time verdict")
+	snap.fighters[4].out = true
+	pose.apply(m, snap)
+	await Kit.steps(self, 3)
+	t.check(hud.roster.watching == -1 and m.cams[5].current, "no enemy view after the whole trio falls")
+	hud._on_match_ended(0, [2, 2, 2, 1, 1, 1])
+	t.check(hud.word.text == Loc.t("Defeat") and "A + B + C" in hud.caption_text(), "winning trio in the verdict")
 	await Kit.close(self, m)
