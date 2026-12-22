@@ -18,14 +18,20 @@ func next(beat:int, d:CreatureDirector, _n:int, _elapsed:float) -> Dictionary:
 	var a:=d.active[0]
 	var m:=a.memory
 	match beat:
-		26,31:
-			var bell:=beat==31
-			var frozen:=a.age<float(m.get("clapper_frozen_until" if bell else "frozen_until",-1.0))
-			var target:=func() -> Vector3:
-				if not bell:
-					return a.pos()
-				return a.brain.call("striker") if a.brain and a.brain.has_method("striker") else a.part_target("clapper")
-			return {"school":"earth" if frozen else "ice","aim":target,"delay":0.4,"size":0.27}
+		26:
+			var frozen := a.age<float(m.get("frozen_until",-1.0))
+			return {"school":"earth" if frozen else "ice","aim":a.pos,"delay":0.4,"size":0.27}
+		31:
+			var ball := func() -> Vector3: return a.brain.call("striker")
+			if a.age<float(m.get("clapper_frozen_until",-1.0)):
+				return {"school":"earth","aim":ball,"delay":0.4,"size":0.27}
+			if m.get("bell_wave",false) or (m.state=="ring_tell" and a.telegraph>0.0):
+				return {"wait":0.12}
+			if _n>=12:   # original lesson is still a valid fallback
+				return {"school":"ice","aim":ball,"delay":0.4,"size":0.27}
+			if int(m.clapper_cuts)>0:
+				return {"school":"blades","aim":ball,"delay":0.45,"size":0.27}
+			return {"school":"telekinesis","aim":func(): return a.part_target("shell"),"delay":0.45,"size":0.25}
 		28:
 			return {"school":"earth","aim":func(): return a.part_target("head") if a.active_part("head") else a.pos(),"delay":0.34}
 		29:

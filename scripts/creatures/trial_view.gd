@@ -103,7 +103,7 @@ func _process(dt: float) -> void:
 		# just because the pen is still held or its orb is charged.
 		var moving_gate: bool = d.activity=="koi_whale" and d.active.is_empty()
 		moving_gate = moving_gate or (_boss() and _boss().memory.has("pod"))
-		moving_gate = moving_gate or _root_lesson()!=null
+		moving_gate = moving_gate or _root_lesson()!=null or _story_bell()!=null
 		# The eye can open or close while a Bolt is already on the wand.
 		if _snake_coach != null or _mother() or _double() or _lecturer() or _storm() or moving_gate or (_atlas() and _atlas().memory.has("fold")) or (not d.drawing() and not d.yard.caster.charged()):
 			var plan := _guide()
@@ -816,7 +816,7 @@ func _paint() -> void:
 				how = ""
 			if d.mystery and d.mystery.completed >= 0:
 				note = word("Clear")
-			elif not _lesson.is_empty() and (_mother() or _double() or _lecturer() or _root_lesson() or d.status_until <= d.clock \
+			elif not _lesson.is_empty() and (_mother() or _double() or _lecturer() or _story_bell() or _root_lesson() or d.status_until <= d.clock \
 					or (_snake_coach != null and _snake_coach.phase != "answer")):
 				note = _lesson.goal
 		if is_instance_valid(d.held):
@@ -869,6 +869,8 @@ func _paint() -> void:
 			hints = ["fire","earth","ice"]
 			if _lesson.has("school") and _lesson.school not in hints:
 				hints[2] = _lesson.school
+		elif _story_bell():
+			hints = ["ice","earth"] if _lesson.get("school","")=="earth" else ["telekinesis","blades"]
 		elif row.id == "wandering_echo" and course:
 			hints = ["ice","earth","sound"]
 		elif _mother():
@@ -1317,6 +1319,40 @@ static func storm_plan(a: Creature, pending: SpellSpec = null) -> Dictionary:
 	return {"goal":Loc.t("Wait for the eye to open. Dodge the storm."),"release":true}
 
 
+func _story_bell() -> Creature:
+	if d.get_meta("story_beat",-1)==31 and not d.active.is_empty() and d.active[0].cid=="living_bell":
+		return d.active[0]
+	return null
+
+
+func _bell_meter(a: Creature) -> void:
+	var m := a.memory
+	var left := float(m.get("bell_left",4.0))
+	var label := Loc.t("Ring in %.1f s") % left
+	var color := GOLD
+	var progress := 1.0-left/maxf(0.1,a.brain.call("interval"))
+	if a.age<float(m.get("clapper_frozen_until",-1.0)):
+		left = m.clapper_frozen_until-a.age
+		label = Loc.t("Ice")+"   %.1f s"%left
+		color = MINT
+		progress = left/5.0
+	elif a.age<float(m.get("strap_until",-1.0)):
+		left = m.strap_until-a.age
+		label = Loc.t("Telekinesis")+"   %.1f s"%left
+		color = Color("cfacff")
+		progress = left/3.0
+	elif m.state in ["hang","creak","fallen"]:
+		label = word("Living Bell")
+		progress = 0.0
+	var marks := 1 if int(m.clapper_cuts)>0 or _lesson.get("school","")=="earth" else 0
+	_ui.draw_rect(Rect2(28,117,330,43),INK)
+	_label(label,Vector2(34,141),19,color,247)
+	_label("%d / 2"%marks,Vector2(284,141),19,MINT if marks>0 else WHITE,67)
+	for i in 12:
+		var lit := progress>(float(i)+0.45)/12.0
+		_ui.draw_rect(Rect2(37+i*26,150,23,4),color if lit else Color("434d63"))
+
+
 func _guide() -> Dictionary:
 	if d.mystery and not _combat_first():
 		return d.mystery.lesson()
@@ -1365,6 +1401,10 @@ func _guide() -> Dictionary:
 		"living_bell":
 			if not d.active.is_empty() and d.active[0].age < float(d.active[0].memory.get("clapper_frozen_until",-1.0)):
 				return {"goal":Loc.t("Shatter the frozen ball with an Earth Bolt."),"school":"earth","bolt":true}
+			if _story_bell():
+				if int(d.active[0].memory.clapper_cuts)>0:
+					return {"goal":Loc.t("Cut the gold ball loose with a Blades Bolt."),"school":"blades","bolt":true}
+				return {"goal":Loc.t("Grip the clapper. Hit the bell with a Telekinesis Bolt."),"school":"telekinesis","bolt":true}
 			return {"goal":Loc.t("Freeze the gold ball with an Ice Bolt."),"school":"ice","bolt":true}
 		"wandering_echo":
 			if not d.active.is_empty() and d.active[0].age < float(d.active[0].memory.get("frozen_until",-1.0)):
@@ -1457,6 +1497,21 @@ func _chapter_ui(size: Vector2) -> void:
 			danger = true
 		elif m.move in ["red_correction","eraser_clap","easel_ram","pointer_rap","chalk_stub"]:
 			line = Loc.t("Move out of the path of your own spells.") if m.move=="red_correction" else Loc.t("Step aside!")
+			danger = true
+	elif _story_bell() and not d.finished:
+		var bell := _story_bell()
+		var m := bell.memory
+		if bell.age-float(m.get("erased_at",-5.0))<1.15:
+			line = Loc.t("The ring erased your stroke. Draw again now.")
+			danger = true
+		elif m.get("bell_wave",false):
+			line = Loc.t("Let the wave pass before drawing.")
+			danger = true
+		elif bell.moves.busy() and bell.moves.cur.id=="ring" and bell.moves.cur.phase=="tell":
+			line = Loc.t("Release before the bell rings!") if d.drawing() else Loc.t("Let the wave pass before drawing.")
+			danger = true
+		elif bell.age<float(m.get("bronze_until",-1.0)):
+			line = Loc.t("You hit bronze. Aim below the rim.")
 			danger = true
 	elif not d.active.is_empty() and d.active[0].cid=="living_bell" and d.active[0].memory.get("state","") in ["ring_tell","toll","creak"]:
 		line = Loc.t("Release before the bell rings!")
@@ -1554,6 +1609,8 @@ func _chapter_ui(size: Vector2) -> void:
 			_ui.draw_rect(Rect2(31,154,324*fill,4),Color("ff7457") if fill<0.3 else GOLD)
 	elif not d.active.is_empty() and d.active[0].cid=="living_bell":
 		var bell: Creature = d.active[0]
+		if _story_bell():
+			_bell_meter(bell)
 		point = bell.brain.call("striker") if bell.brain and bell.brain.has_method("striker") else bell.part_target("clapper")
 	elif _double():
 		var a := _double()

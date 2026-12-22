@@ -37,6 +37,11 @@ var fallen := false
 var fall_t := -1.0
 var muffled_t := 0.0
 var crown := Vector3.ZERO
+var _ball_cell := Vector3i(-1,0,0)
+const STORY_BEAT := 31
+const GRIP_S := 3.0
+const STRAP_DROP_M := 0.63
+const GRIP := Color("bf9dff")
 
 
 static func wire(a: Creature, difficulty := "trials") -> CreatureBrain:
@@ -67,8 +72,38 @@ func ring_radius() -> float:
 	return float(Kit.tv(c, "radius_m", Kit.reach(c, "ring", 8.0)))
 
 
+func _story() -> bool:
+	var d = Kit.director_of(c)
+	return d is CreatureDirector and d.activity=="" and d.get_meta(&"story_beat",-1)==STORY_BEAT
+
+
+func _gripped() -> bool:
+	return c.age<float(c.memory.get("strap_until",-1.0))
+
+
+## Capture the swing at any point on the bronze. The first pull strains
+## the strap, never the mount. A second pull renews the three seconds,
+## but cannot replace the physical cut required to sever the iron.
+func _grip() -> void:
+	var m := c.memory
+	m.strap_until = c.age+GRIP_S
+	m.clapper_held_until = m.strap_until
+	m.clapper_cuts = maxi(1,int(m.clapper_cuts))
+	m.bronze_until = -1.0
+	if c.moves.busy() and String(c.moves.cur.id) in ["ring","great_toll"]:
+		c.moves.interrupt("grip")
+		toll_left = 0
+	hum_left = -1.0
+	w = 0.0
+	c.director.flash(striker(),GRIP,0.54)
+
+
 ## The swing as a drawn layer on the shell's hinge (the keyed tracks take over during a move: their yoke channel is the swing).
 func swing_layer(key: String) -> float:
+	if _gripped():
+		# Tilt the mouth back but steady the clapper under the yoke.
+		var pull := smoothstep(0.0,0.24,c.age+GRIP_S-float(c.memory.strap_until))
+		return 0.20*pull if key=="shell" else (-0.20*pull if key=="clapper" else 0.0)
 	if c.anim != null and c.anim.has_method("tracking") and c.anim.call("tracking"):
 		return 0.0
 	match key:
@@ -102,7 +137,11 @@ func hit(_a: Creature, school: String, _form: String, _power: float, _at: Vector
 	if on_clapper and c.age < float(c.memory.get("clapper_frozen_until", -1.0)) and not "ice" in pair:
 		_die("clapper_shattered")
 		return
-	if on_clapper and "ice" in pair:
+	if _story() and _form=="bolt" and "telekinesis" in pair and (part=="shell" or on_clapper) and not fallen and fall_t<0.0:
+		_grip()
+	elif _story() and not on_clapper and part=="shell":
+		c.memory.bronze_until = c.age+1.25
+	elif on_clapper and "ice" in pair:
 		c.memory.clapper_frozen_until = c.age + 5.0
 		c.memory.frozen_once = true
 		Kit.cue(c, "clapper_frozen")
@@ -129,6 +168,15 @@ func hit(_a: Creature, school: String, _form: String, _power: float, _at: Vector
 
 ## The striker: the amber ball at the clapper rod's free end (its lowest live cell, posed), where a spell in through the mouth meets it.
 func striker() -> Vector3:
+	if _story() and c.active_part("clapper"):
+		# Centre of the gold sphere in the exported clapper mesh. Use
+		# a surviving nearby voxel, not the off-centre rivet below it.
+		if not c.visual.cells.has(_ball_cell):
+			var mesh := Kit.part_mesh(c,"clapper")
+			if mesh!=null:
+				_ball_cell = c._nearest(mesh.to_global(Vector3(0.2365,-0.430,0.4085)),"clapper")
+		if c.visual.cells.has(_ball_cell):
+			return c.torso.to_global(c.visual.posed_point(_ball_cell))
 	var best := INF
 	var at := c.part_target("clapper")
 	for k: Vector3i in c.visual.cells:
@@ -189,6 +237,16 @@ func tick(dt: float) -> void:
 	var wz := Kit.wiz(c)
 	target = wz if wz != null and wz.alive else null
 	_waves(dt)
+	if _story():
+		var m := c.memory
+		if not m.has("bell_left"):
+			# The original ball centre hangs 0.49 m inside the lip.
+			# The trial calls for a visible ball just below it.
+			c.rig.fit_clapper(STRAP_DROP_M)
+		m.bell_left = maxf(0.0,interval()-w)
+		if hum_left>=0.0:
+			m.bell_left = minf(m.bell_left,hum_left)
+		m.bell_wave = waves.any(func(wave: Dictionary): return not wave.done)
 	_band()
 	if fallen or fall_t >= 0.0:
 		_fallen(dt)
@@ -200,6 +258,11 @@ func tick(dt: float) -> void:
 			Kit.cue(c, "creak")
 		return
 	c.seek(c.home, 0.0, dt)   # (hung: held at its yoke, gravity off)
+	if _gripped():
+		c.memory.state = "grip"
+		amp = 0.0
+		swing = 0.0
+		return
 	if hum_left >= 0.0:
 		hum_left -= dt
 		if hum_left < 0.0:
@@ -353,7 +416,23 @@ func _band() -> void:
 	if clap != null and is_instance_valid(clap):
 		var g := Kit.glow_node(c, "clapper_glow", clap, Vector3.ONE * 0.12, BRONZE_GLOW, Vector3.ZERO, true)
 		var tell := c.moves.busy() and String(c.moves.cur.id) == "ring" and String(c.moves.cur.phase) == "tell"
-		Kit.set_glow(g, Color("bfe8ff") if _frozen() else BRONZE_GLOW, 3.0, tell or _frozen())
+		if _story() and g!=null:
+			g.global_position = striker()
+			# Two jaws close on the real ball. Each side is a separate
+			# chevron, leaving the middle clear for the follow-up Bolt.
+			var hand := c.torso.global_basis.z
+			for side: float in [-1.0,1.0]:
+				for tilt: float in [-1.0,1.0]:
+					var key := "grip_%d_%d"%[side,tilt]
+					var bar := Kit.glow_node(c,key,clap,Vector3(0.042,0.19,0.042),GRIP,Vector3.ZERO)
+					if bar!=null:
+						Kit.set_glow(bar,GRIP,2.1,_gripped())
+						if _gripped():
+							var x := 0.30+0.036*sin(c.age*8.0)
+							bar.global_position = g.global_position+hand*x*side+Vector3.UP*tilt*0.076
+							bar.global_basis = c.torso.global_basis*Basis(Vector3.RIGHT,side*tilt*0.51)
+		var color := GRIP if _gripped() else (Color("bfe8ff") if _frozen() else BRONZE_GLOW)
+		Kit.set_glow(g,color,3.0,tell or _frozen())
 
 
 ## The lip at the bottom of every swing: a wizard in its band is struck by the blow of its amplitude (6 deg 33.6, 22 deg 122.9 N s).

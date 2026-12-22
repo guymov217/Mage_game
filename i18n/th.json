@@ -829,5 +829,11 @@
  "Dodge the copies. Next time use Bolts from three different schools.": "หลบเวทจำลอง ครั้งถัดไปให้ยิงเวทจากสามสำนักที่ต่างกัน",
  "Draw M and pause 0.2 s. Still holding, go halfway up, curl right and pull below M. Release.": "วาด M แล้วหยุด 0.2 วิ กดค้างไว้ ลากขึ้นครึ่งทาง โค้งขวาแล้วลากลงต่ำกว่าฐาน M จากนั้นปล่อย",
  "Click to fire. Try again with a smaller hook after M.": "คลิกเพื่อยิง ลองอีกครั้งโดยวาดตะขอหลัง M ให้เล็กลง",
- "Walk up to a brazier before your flame fades.": "เดินเข้าไปใกล้เตาถ่านก่อนที่เปลวไฟจะดับ"
+ "Walk up to a brazier before your flame fades.": "เดินเข้าไปใกล้เตาถ่านก่อนที่เปลวไฟจะดับ",
+ "Ring in %.1f s": "ระฆังดังใน %.1f วิ",
+ "Grip the clapper. Hit the bell with a Telekinesis Bolt.": "ยิงศรเวทพลังจิตใส่ระฆังเพื่อจับลูกตุ้ม",
+ "Cut the gold ball loose with a Blades Bolt.": "ใช้ศรเวทคมดาบตัดลูกบอลทองให้หลุด",
+ "The ring erased your stroke. Draw again now.": "เสียงระฆังลบเส้นไปแล้ว วาดใหม่ได้เลย",
+ "Let the wave pass before drawing.": "รอให้คลื่นผ่านไปก่อนวาด",
+ "You hit bronze. Aim below the rim.": "โดนส่วนที่เป็นทองสัมฤทธิ์ เล็งใต้ขอบระฆัง"
 }

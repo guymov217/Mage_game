@@ -97,7 +97,7 @@ func test_lecture_follows_double_and_offers_a_duel_only_on_victory() -> void:
 			t.check(d.mystery!=null and d.active.is_empty(),"safe rehearsal")
 			t.eq(ui._guide().school,"sound" if i==0 else "animation","introductory glyph")
 		elif i==1:
-			t.check(d.active[0].cid=="living_bell" and ui._guide().school=="ice","freeze the clapper")
+			t.check(d.active[0].cid=="living_bell" and ui._guide().school=="telekinesis","grip the clapper")
 		else:
 			t.check(is_instance_valid(ui._lecturer()),"the lecturer teaches the trial")
 			d._finish(false)

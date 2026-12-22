@@ -829,5 +829,11 @@
  "Dodge the copies. Next time use Bolts from three different schools.": "複製をかわそう。次は異なる3つの流派の魔弾を放とう。",
  "Draw M and pause 0.2 s. Still holding, go halfway up, curl right and pull below M. Release.": "Mを描き、0.2秒止めます。押したまま半分まで上がり、右に丸く曲げてMの下まで引き、離します。",
  "Click to fire. Try again with a smaller hook after M.": "クリックで発射。次はMの後のフックを小さく描こう。",
- "Walk up to a brazier before your flame fades.": "炎が消える前に火鉢に近づこう。"
+ "Walk up to a brazier before your flame fades.": "炎が消える前に火鉢に近づこう。",
+ "Ring in %.1f s": "鐘まであと %.1f 秒",
+ "Grip the clapper. Hit the bell with a Telekinesis Bolt.": "念動力の魔弾を鐘に当てて、舌をつかもう。",
+ "Cut the gold ball loose with a Blades Bolt.": "刃の魔弾で金の玉を切り落とそう。",
+ "The ring erased your stroke. Draw again now.": "鐘の音で線が消えた。今すぐ描き直そう。",
+ "Let the wave pass before drawing.": "波が通り過ぎてから描こう。",
+ "You hit bronze. Aim below the rim.": "青銅に当たった。鐘の縁の下を狙おう。"
 }

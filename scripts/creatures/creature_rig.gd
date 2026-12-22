@@ -190,6 +190,29 @@ func _target(a: Creature, key: String, axis: Vector3) -> float:
 	return target
 
 
+## At the story bell's first step, set the iron strap length. Rebind
+## the actual pendulum, keeping the yoke fixed. Its mesh, swept spell
+## contacts and the Jolt body then all follow the same hinge.
+func fit_clapper(drop_m: float) -> void:
+	if _key!="living_bell" or not _links.has("clapper"):
+		return
+	var link: Dictionary = _links.clapper
+	var body: VoxelPart = link.body
+	var parent: VoxelPart = link.parent
+	var hinge: HingeJoint3D = link.joint
+	var path := hinge.node_b
+	hinge.node_b = NodePath()
+	body.ca += Vector3.UP*drop_m
+	body.def.ca = body.ca
+	parent._anchors.erase(body)
+	var anchor := parent.to_global(body.pa)
+	body.global_position = anchor - body.global_basis*body.ca
+	body.reset_physics_interpolation()
+	hinge.global_transform = Transform3D(parent.global_basis,anchor)
+	hinge.node_b = path
+	link.inertia = PD.inertia_of(body) + body.mass * body.ca.cross(link.axis).length_squared()
+
+
 func _resize_cloud(a: Creature, factor: float) -> void:
 	# Storm feeding changes size in discrete steps. Resize the occupied
 	# boxes and local anchors, keeping the rigid body bases orthonormal.

@@ -2619,5 +2619,23 @@
  ],
  "Walk up to a brazier before your flame fades.": [
   "scripts/creatures/trial_view.gd"
+ ],
+ "Ring in %.1f s": [
+  "scripts/creatures/trial_view.gd"
+ ],
+ "Grip the clapper. Hit the bell with a Telekinesis Bolt.": [
+  "scripts/creatures/trial_view.gd"
+ ],
+ "Cut the gold ball loose with a Blades Bolt.": [
+  "scripts/creatures/trial_view.gd"
+ ],
+ "The ring erased your stroke. Draw again now.": [
+  "scripts/creatures/trial_view.gd"
+ ],
+ "Let the wave pass before drawing.": [
+  "scripts/creatures/trial_view.gd"
+ ],
+ "You hit bronze. Aim below the rim.": [
+  "scripts/creatures/trial_view.gd"
  ]
 }

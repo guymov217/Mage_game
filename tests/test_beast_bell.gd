@@ -182,3 +182,71 @@ func test_bell_toll() -> void:
 	if tolls.size() == 3:
 		t.check(absf(float(tolls[1].at) - float(tolls[0].at) - 1.0) < 0.02, "1.0 s apart")
 	d.yard.queue_free()
+
+
+func _story_bell() -> CreatureDirector:
+	var d := CreatureDirector.open(self,CreatureDirector.index_of("living_bell"),true,false,AcademySession.saved_look())
+	d.set_meta("story_beat",31)
+	d.set_meta("course_step",32)
+	d.caster.draw_then_aim = true
+	d.yard.caster.frame_clock = true
+	d.yard.magister.frame_clock = true
+	await _steps(12)
+	return d
+
+
+func test_bell_grip_during_tell_and_delayed_cut() -> void:
+	var d := await _story_bell()
+	var a := d.active[0]
+	var m := a.memory
+	for i in 5*Engine.physics_ticks_per_second:
+		if m.state=="ring_tell":
+			break
+		await get_tree().physics_frame
+	t.check(m.state=="ring_tell","the approaching wave has a tell")
+	d.impact(a,"telekinesis","bolt",0.28,a.part_target("shell"),Vector3.RIGHT,"","shell",81)
+	t.check(m.clapper_cuts==1 and a.telegraph<=0.0 and a.alive,"one pull strains the strap and interrupts the ring")
+	await _steps(16)
+	d.impact(a,"telekinesis","bolt",0.28,a.part_target("shell"),Vector3.RIGHT,"","shell",82)
+	t.check(m.clapper_cuts==1 and a.alive,"a repeated pull refreshes the hold without a cut")
+	await _steps(3*Engine.physics_ticks_per_second+8)
+	t.check(m.rings.is_empty() and a.age>m.strap_until and m.clapper_cuts==1,"timer ends, progress remains")
+	d.impact(a,"blades","bolt",0.16,a.part_target("shell"),Vector3.RIGHT,"","shell",83)
+	t.check(a.alive and m.clapper_cuts==1 and m.bronze_until>a.age,"bronze contact gives feedback, not a win")
+	d.impact(a,"blades","bolt",0.16,a.brain.call("striker"),Vector3.RIGHT,"","clapper",84)
+	t.check(not a.alive and m.died=="clapper","an actual cut still works after release")
+	d.yard.queue_free()
+	await _steps(2)
+
+
+func test_bell_early_ice_still_opens_the_old_solution() -> void:
+	var d := await _story_bell()
+	var a := d.active[0]
+	var at: Vector3 = a.brain.call("striker")
+	var contact: Dictionary = d.projectiles.raycast(d.hand(),at)
+	t.eq(contact.get("part",""),"clapper","the gold target is visible from the real wand at the start")
+	d.impact(a,"ice","bolt",0.2,at,Vector3.RIGHT,"","clapper",91)
+	t.check(a.alive and a.memory.clapper_frozen_until>a.age,"ice needs no waiting for a ring")
+	d.impact(a,"earth","bolt",0.2,at,Vector3.RIGHT,"","clapper",92)
+	t.eq(a.memory.get("died",""),"clapper_shattered","the organ's two counters still work")
+	d.yard.queue_free()
+	await _steps(2)
+
+
+func test_bell_campaign_hand_grips_and_cuts() -> void:
+	var d := await _story_bell()
+	var hand := preload("res://tests/campaign_hand.gd").new()
+	var route := preload("res://tests/campaign_input_end.gd").new()
+	add_child(hand)
+	hand.attach(d)
+	hand.current_beat = 31
+	var m := d.active[0].memory
+	for n in 10:
+		if d.finished:
+			break
+		await hand.act(d,route.next(31,d,n,d.clock))
+	t.check(d.finished and d.victory and m.has("strap_until") and m.get("died","")=="clapper","live strokes reach the held clapper")
+	hand.release_controls()
+	hand.queue_free()
+	d.yard.queue_free()
+	await _steps(2)
