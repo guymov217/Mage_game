@@ -713,7 +713,7 @@ func _solo_scores(score: Array, seat: int, winner: int) -> void:
 			_text("Winner", Loc.t("Winner"), x, 505, 274, 48, 28, GOLD, true)
 
 
-func show_result(profile: Dictionary, won: int, score: Array, delta: float, is_ranked: bool, reason: String, party := false, doubles := false) -> void:
+func show_result(profile: Dictionary, won: int, score: Array, delta: float, is_ranked: bool, reason: String, party := false, doubles := false, scrolls := 0) -> void:
 	_doubles = doubles
 	_profile = profile.duplicate(true)
 	ranked = is_ranked
@@ -739,7 +739,9 @@ func show_result(profile: Dictionary, won: int, score: Array, delta: float, is_r
 	if ranked and won != -2:
 		_text("Standing", _rating(doubles), 800, 567, 1220, 59, 37, PAPER, true)
 		var colour := SEA if delta > 0.0 else (ROSE if delta < 0.0 else SOFT)
-		_text("Delta", "Glicko-2     %+.1f" % delta, 800, 624, 720, 47, 26, colour, true)
+		_text("Delta", "Glicko-2     %+.1f" % delta, 800 if scrolls == 0 else 565, 624, 444, 47, 26, colour, true)
+		if scrolls > 0:
+			_text("RankScrolls", Loc.t("The Spellbook") + "    ·    " + Loc.t("Ink scrolls") + "   +%d" % scrolls, 1030, 624, 478, 47, 26, GOLD, true)
 	elif _party:
 		_text("Unranked", Loc.t("Unranked"), 800, 580, 1250, 58, 33, LILAC, true)
 	elif not ranked:

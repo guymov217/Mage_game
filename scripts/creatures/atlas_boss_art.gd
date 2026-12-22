@@ -6,6 +6,9 @@ const PAPER := Color("fff0bf")
 const GOLD := Color("ffd36f")
 const INK := Color("392345")
 const RED := Color("fa224e")
+const SPROUT := Color("b6f474")
+const LEAF := Color("3aa563")
+const MOSS := Color("226544")
 const Leaf := preload("res://scripts/creatures/atlas_leaf.gd")
 const COLORS := {"earth":GOLD,"water":Color("49cbff"),"fire":Color("ff5736")}
 const PAINT := """
@@ -126,6 +129,8 @@ static func cells(a: Creature, ribbon: Vector3, left: Vector3, right: Vector3) -
 	if m.stage == 0 and not folded:
 		# A scarlet pennant and a V-shaped tassel at the physical bookmark.
 		var center := ribbon+face*0.19
+		if now<m.root_until:
+			_roots(a,out,ribbon,x,face)
 		var burn := clampf((float(m.burn_until)-now)/1.2,0.0,1.0)
 		for i in 13:
 			var k := i/12.0
@@ -269,10 +274,69 @@ static func _crease(out: Array, leaf: Leaf, now: float) -> void:
 			_box(out,q+x*s*(0.51+0.34*sin(i*2.078))+y*(h*0.5+0.05),Vector3(0.12,h,0.20),hue,1.13,b)
 
 
+## Two small coiling shoots leave the red tassel's centre clear.
+static func _roots(a: Creature, out: Array, tip: Vector3, side: Vector3, front: Vector3) -> void:
+	var base: Vector3 = a.memory.root_base
+	var t := a.age
+	var k := smoothstep(0.0,0.31,float(a.memory.root_until)-t)
+	for sign_x: float in [-1.0,1.0]:
+		var right := side*sign_x
+		var p := base+right*0.61
+		for i in range(1,13):
+			var u := i/12.0
+			var angle := u*TAU*1.25+0.16*sin(t*3.0)
+			var q := base.lerp(tip,u)+Vector3.UP*(0.21*u)
+			q += right*(0.51+0.18*cos(angle))+front*sign_x*0.31*sin(angle)
+			_bar(out,p,q,0.056+0.064*k,LEAF if i%3 else SPROUT,0.94)
+			if i%3==0:
+				var axis := (right+Vector3.UP*0.62).normalized()
+				_bar(out,q,q+axis*(0.18+k*0.18),0.114,SPROUT,1.14)
+			p = q
+		_bar(out,p,tip+right*0.21,0.11,SPROUT,1.31)
+
+
+## Replace only the chosen strip, in the same batch as its neighbours.
+## The safe surface is visible immediately. Ferns then unfurl away from
+## the actual impact. The margin turns gold just before the heat returns.
+static func _moss(a: Creature, out: Array, p: Vector3, live: bool) -> void:
+	var moss: Dictionary = a.memory.moss
+	var t := a.age
+	var age := t-float(moss.start)
+	var ending: bool = live and float(moss.until)-t<0.38
+	var edge := GOLD if ending else SPROUT
+	for i in 21:
+		var q := p+Vector3((i-10)*0.322,-0.081,0)
+		var y := smoothstep(0.0,0.20,age-absf(q.x-moss.at.x)*0.036)
+		if live:
+			var green := MOSS.lerp(LEAF,0.25+0.18*cos(2.41*i))
+			_box(out,q,Vector3(0.329,0.115+0.074*y,2.34),green,0.68)
+		if i%2:
+			continue
+		for s: float in [-1.0,1.0]:
+			var bud := q+Vector3(0,0.12,0.96*s)
+			var length := 0.12+y*0.27
+			var leaf := bud+Vector3(0.19,0.08+length*0.4,-length*s)
+			_bar(out,bud,leaf,0.14,LEAF if i%4 else edge,0.83)
+			_bar(out,bud,bud+Vector3(-0.15,length*0.6,0.076*s),0.117,edge,1.0)
+			if i%6==0 and live:
+				_box(out,leaf+Vector3.UP*0.079,Vector3.ONE*0.109,PAPER,1.6,Basis(Vector3.RIGHT,0.72))
+	for s: float in [-1.0,1.0]:
+		_bar(out,p+Vector3(-3.4,0,1.2*s),p+Vector3(3.4,0,1.2*s),0.071,edge,1.15)
+		_bar(out,p+Vector3(3.4*s,0,1.2),p+Vector3(3.4*s,0,-1.2),0.071,edge,1.15)
+		var stem := p+Vector3(s*1.2,0.067,0.63)
+		var joint := stem-Vector3.BACK*0.55
+		_bar(out,stem,joint,0.09,edge,1.36)
+		for sign_x: float in [-1.0,1.0]:
+			_bar(out,joint,joint+Vector3(0.39*sign_x,0,-0.57),0.095,edge,1.35)
+
+
 static func _floor(a: Creature, out: Array, progress: float, flavor: Color, lane: float) -> void:
 	var m := a.memory
 	var p: Vector3 = m.floor_center+Vector3.UP*0.154+Vector3.BACK*lane
 	var live: bool = a.age < m.floor_until
+	if m.page=="fire" and not m.moss.is_empty() and m.moss.lane==lane and (not live or a.age<m.moss.until):
+		_moss(a,out,p,live)
+		return
 	var earth: bool = m.page == "earth"
 	var t := a.age
 	var u := Vector3.UP

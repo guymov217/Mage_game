@@ -126,13 +126,39 @@ func show_prompt(verb: String, key := "E") -> void:
 	l.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.8))
 	l.add_theme_constant_override("outline_size", int(5 * k()))
 	row.add_child(l)
-	add_child(row)
-	prompt = row
+	var display: Control = row
+	if verb == "Open the book":
+		display = _lectern(row)
+	add_child(display)
+	prompt = display
 	# Below the centre box (the middle 40%), a little right of the middle: beside the thing, never over the crosshair.
 	await get_tree().process_frame
-	if is_instance_valid(row):
+	if is_instance_valid(display):
 		var vs := vsize()
-		row.position = Vector2(vs.x * 0.5 - row.size.x * 0.5, vs.y * 0.72)
+		display.position = Vector2(vs.x * 0.5 - display.size.x * 0.5, vs.y * 0.72)
+
+
+## The book clears the prompt on entry. On return, follow the same filtered
+## page as Ink scrolls, even when a promotion opened just one stencil.
+func _lectern(row: HBoxContainer) -> Control:
+	var scrolls: Variant = load("res://scripts/ordan/book/ink_scrolls.gd")
+	var page: Vector2i = scrolls.next_page()
+	var group: Array = scrolls.available(page.x)
+	if page.y < 0 or page.y >= group.size() or scrolls.record().has(group[page.y]):
+		return row
+	var clue: String = scrolls.CLUES[group[page.y]]
+	# On a gamepad A opens this book and B closes it.
+	var path := ("" if pad else "B  ›  ") + Loc.t("Ink scrolls") + "   ·   " + Loc.t(clue)
+	var hint := _label(path, Tuning.f("hub.prompt_px"), Color(1, 0.86, 0.56), true, vsize().x * 0.82)
+	hint.name = "InkHint"
+	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	hint.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.9))
+	hint.add_theme_constant_override("outline_size", maxi(2, int(5 * k())))
+	var column := VBoxContainer.new()
+	row.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	column.add_child(row)
+	column.add_child(hint)
+	return column
 
 
 # ================================================================================================ the plaque card

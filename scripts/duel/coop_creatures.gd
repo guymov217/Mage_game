@@ -1,6 +1,7 @@
 extends "res://scripts/duel/open_creatures.gd"
 ## The wave referee chooses the roster. Only its host opens gates, resolves
 ## physical damage and drives attacks. No enemy expires on a timer.
+const Lecture := preload("res://scripts/duel/coop_lecture.gd")
 const Storm := preload("res://scripts/duel/coop_storm.gd")
 const Tome := preload("res://scripts/duel/coop_tome.gd")
 const BOSSES := ["forgotten_lecturer", "moth_mother", Storm.ID, Tome.ID]
@@ -40,6 +41,8 @@ func setup(duel: DuelMatch) -> void:
 			_limits[item.id] = Vector3i(int(d[0]), int(d[1]), int(d[2]))
 	if not m.opts.get("replica", false):
 		m.court.hits.landed.connect(_landed)
+		(m.court.get_node("DuelSpells") as DuelSpells).released.connect(_lesson_release)
+		m.court.solid.contacted.connect(_lesson_contact)
 	if not m.headless():
 		_shots = VoxelShape.new()
 		_shots.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
@@ -288,6 +291,34 @@ func _landed(ev: HitEvent, f: Fighter, _part: VoxelPart, res: Dictionary) -> voi
 			m._log("tome_binding", {"serial": a.serial, "result": result, "slot": ev.caster_id})
 
 
+## The host has recognised, charged and actually released this spell.
+## A miss or a different school leaves this question open to any ally.
+func _lesson_release(ev: CastEvent, copies: Array) -> void:
+	if m.phase != "fight" or m.decided or m.coop_rules.wave != 5 or m.opts.get("replica", false) \
+			or ev == null or ev.slot < 0 or ev.slot >= m.score.size() or not _live(ev.slot) \
+			or ev.caster != m.wizard(ev.slot) or m.casters[ev.slot].last_event != ev \
+			or ev.fired_at < 0.0 or copies.size() != 1 or not copies[0] is SpellFx:
+		return
+	for a: Creature in active:
+		if a.cid != Lecture.ID or not a.alive or a.memory.launched or Lecture.remaining(a.memory, m.clock) <= 0.0 \
+				or not Lecture.matches(ev, Lecture.subject(a.memory), a.pos()) or not _visible(ev.tip, a.pos()):
+			continue
+		Lecture.steal(a, m.clock, ev, m.casters[ev.slot].pool, copies[0].id)
+		_sound(a, "weakness")
+		m._log("lesson_stolen", {"serial":a.serial, "slot":ev.slot, "school":ev.spec.subject,
+			"refund":ev.mana_before - ev.mana_after})
+		return
+
+
+func _lesson_contact(p: SolidPieces.Piece, hit: Dictionary) -> void:
+	if m.phase != "fight" or m.decided or m.coop_rules.wave != 5 or m.opts.get("replica", false):
+		return
+	for a: Creature in active:
+		if a.cid == Lecture.ID and a.alive and Lecture.contact(a, p, hit):
+			m._log("lesson_hit", {"serial":a.serial, "slot":p.caster.slot, "school":p.school})
+			return
+
+
 func _health(a: Creature) -> float:
 	if not a.alive or a.torso.alive_count == 0:
 		return 0.0
@@ -424,6 +455,8 @@ func _target_slot(a: Creature, dt: float) -> int:
 			# _drive still checks reach and visibility, locks the current
 			# location, sounds the cue and runs the entire normal wind-up.
 			a.next_attack = m.clock
+			if a.cid == Lecture.ID:
+				a.memory.reply_at = m.clock
 			a.memory.reply_ready = m.clock + REPLY_GAP_S
 			m._log("boss_reply", {"serial": a.serial, "slot": caster})
 			return caster
@@ -478,6 +511,8 @@ func _lock_attack(a: Creature, target: Vector3) -> float:
 		a.cfg.interval *= 0.7
 		_sound(a, "weakness")
 		m._log("boss_phase", {"serial": a.serial, "phase": 2})
+	if a.cid == Lecture.ID:
+		Lecture.begin(a, m.clock)
 	var flight := Storm.FLIGHT if a.cid == Storm.ID else FLIGHT_S
 	if a.cid == Tome.ID:
 		Tome.turn(s, a.pos())
@@ -592,6 +627,11 @@ func _process(dt: float) -> void:
 			Tome.flight(cubes, a, m.clock)
 			continue
 		if a.cid not in CAST_RADIUS or a.memory.warn_until <= m.clock:
+			continue
+		if a.cid == Lecture.ID and Lecture.remaining(a.memory, m.clock) > 0.0:
+			var camera := get_viewport().get_camera_3d()
+			if camera != null:
+				Lecture.write(cubes, a, camera.global_position, m.clock)
 			continue
 		var left := float(a.memory.warn_until) - m.clock
 		var t := clampf(1.0 - left / FLIGHT_S, 0.0, 1.0)

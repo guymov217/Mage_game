@@ -13,6 +13,7 @@ var _cup := preload("res://scripts/duel/league/cup_guest.gd").new()
 var state := "connecting"
 var profile := {}
 var last_result := {}
+var rank_scrolls := []
 var bans := []
 var ranked := false
 var teams := false
@@ -431,6 +432,10 @@ func _match_packet(data: Dictionary) -> void:
 			for points: Variant in data.score:
 				if not points is int or points < 0 or points > 3:
 					return
+			rank_scrolls = []
+			if state == "play" and ranked and data.won != -2 and data.reason in ["", "Opponent left"] \
+					and not party and not evaluate_maps and not _options.get("probe", false) and _cup.room.is_empty():
+				rank_scrolls = preload("res://scripts/ordan/book/ink_scrolls.gd").promote(profile, data.profile, doubles)
 			last_result = data
 			profile = data.profile
 			if _reviewable(data) and m.show_review(_leave_review.bind(_session)):
@@ -486,7 +491,7 @@ func _show_result() -> void:
 			_theme.stop()
 			_theme.queue_free()
 		_theme = ThemePlayer.make(self, true)
-		view.show_result(profile, last_result.won, last_result.score, last_result.delta, ranked, last_result.reason, party, doubles)
+		view.show_result(profile, last_result.won, last_result.score, last_result.delta, ranked, last_result.reason, party, doubles, rank_scrolls.size())
 
 
 func _start() -> void:

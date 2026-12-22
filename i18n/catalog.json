@@ -2818,5 +2818,20 @@
  ],
  "Levitation feeds it but stops the downdraft.": [
   "scripts/creatures/trial_view.gd"
+ ],
+ "Copy the glyph. Fire a Bolt at the teacher.": [
+  "scripts/duel/coop_view.gd"
+ ],
+ "Aim beside a runner. A shock wave follows the flash.": [
+  "scripts/duel/school_picker.gd"
+ ],
+ "Hit a foe. Water discharges the sparks and slows them.": [
+  "scripts/duel/school_picker.gd"
+ ],
+ "Nature pins the bookmark for 1.5 s.": [
+  "scripts/creatures/trial_view.gd"
+ ],
+ "Nature makes one lava strip safe for up to 2 s.": [
+  "scripts/creatures/trial_view.gd"
  ]
 }

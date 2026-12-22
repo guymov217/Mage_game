@@ -9,6 +9,9 @@ const PAGES := ["earth","fire","water"]
 const BINDINGS := ["spine","left_binding","right_binding"]
 const GOLD := Color("ffce70")
 const RED := Color("fc3054")
+# docs/bestiary/open_tome.md §5. Neither use of Nature solves the book.
+const ROOT_SECONDS := 1.5
+const MOSS_SECONDS := 2.0
 static var _cfg := {}
 
 
@@ -37,6 +40,7 @@ static func enter(a: Creature) -> void:
 		"strike_at":0.0,"next":"","ready":{},"echo_at":0.0,"echo_target":Vector3.ZERO,
 		"freeze_until":0.0,"grip_until":0.0,"seen":-1.0,"shut":false,
 		"guard_until":0.0,"smear":false,"wear":false,"sheets":a._remaining.duplicate(),
+		"root_until":0.0,"root_base":Vector3.ZERO,"root_hold":Vector3.ZERO,"moss":{},
 		"hit_at":-1.0,"last_hit":Vector3.ZERO,"stamp":0.0},true)
 	a.next_attack = a.age + 1.55
 	Art.enter(a)
@@ -66,6 +70,7 @@ static func _jam(a: Creature) -> void:
 	var m := a.memory
 	m.stage = 1
 	m.shut = false
+	m.root_until = 0.0
 	m.seen = -1.0
 	m.burn_until = 0.0
 	m.jam_until = a.age + float(_cfg.mechanic.jam_s)
@@ -80,6 +85,79 @@ static func _wear(a: Creature) -> bool:
 		if original <= 0.0 or float(a._remaining.get(part,0)) > (1.0-float(_cfg.boss.pages_jam_share))*original:
 			return false
 	return true
+
+
+static func _nature(a: Creature, serial: int) -> bool:
+	var ev: CastEvent = a.director.projectiles.event_for(serial)
+	if ev==null or ev.caster!=a.director.wizard or ev.mana_before<=ev.mana_after or ev.spec==null:
+		return false
+	var s := ev.spec
+	return s.subject=="nature" and s.form=="bolt" and s.payload=="" and s.copies==1 \
+		and not s.backfire and s.quality==RecognitionResult.Quality.CLEAN
+
+
+static func _paving(d, body: Object) -> bool:
+	return is_instance_valid(body) and (body==d.yard.floor_body or body.get_meta("tag","")=="floor")
+
+
+## The vines grip the exposed tassel. They can steady a drifting page but
+## cannot interrupt an attack, stop a recoil, or reach through a desk.
+static func _bind(a: Creature) -> void:
+	var m := a.memory
+	if a.age<m.root_until or not _nature(a,a.last_spell_id):
+		return
+	var tip := ribbon(a)
+	var floor_hit: Dictionary = a.director.projectiles._ray(tip,tip.slide(Vector3.UP)-Vector3.UP)
+	if floor_hit.is_empty() or not _paving(a.director,floor_hit.collider) or floor_hit.normal.y<0.8:
+		return
+	m.root_until = a.age+ROOT_SECONDS
+	m.root_base = floor_hit.position
+	m.root_hold = a.pos()
+	m.shut = false
+	m.seen = -1.0
+	m.guard_until = 0.0
+	m.grip_until = maxf(m.grip_until,m.root_until)
+	a.director.flash(tip,Art.SPROUT,0.35)
+
+
+static func lava(a: Creature) -> bool:
+	var m := a.memory
+	return m.page=="fire" and not folded(a) and (m.floor_until>a.age or (m.move=="floor_page" and a.telegraph>0.0))
+
+
+## Lane bounds are shared with _floor_tick. Only the strip the student
+## actually struck grows moss. Marks made during a tell wait for its fire.
+static func on_floor(d, body: Object, p: Vector3, serial: int) -> void:
+	if not _paving(d,body):
+		return
+	for a: Creature in d.active:
+		if not a.alive or not a.memory.has("atlas") or not lava(a) or not _nature(a,serial):
+			continue
+		var m := a.memory
+		if not m.moss.is_empty():
+			return
+		var lane := _lane(a,p)
+		if not is_finite(lane):
+			return
+		var waiting: bool = m.move=="floor_page"
+		m.moss = {"lane":lane,"at":p,"serial":serial,"start":a.age,
+			"until":0.0 if waiting else minf(a.age+MOSS_SECONDS,m.floor_until)}
+		a.director.flash(p+Vector3.UP*0.11,Art.SPROUT,0.4)
+		return
+
+
+static func _lane(a: Creature, p: Vector3) -> float:
+	var offset: Vector3 = p-a.memory.floor_center
+	var strip: Array = _cfg.attacks.floor_page.strip_m
+	for lane: float in a.memory.lanes:
+		if absf(offset.z-lane)<=float(strip[1])*0.5 and absf(offset.x)<=float(strip[0])*0.5:
+			return lane
+	return INF
+
+
+static func moss_at(a: Creature, p: Vector3) -> bool:
+	var m := a.memory
+	return lava(a) and not m.moss.is_empty() and (m.move=="floor_page" or a.age<m.moss.until) and _lane(a,p)==m.moss.lane
 
 
 static func hit(a: Creature, school: String, form: String, power: float, at: Vector3, payload: String) -> void:
@@ -112,10 +190,13 @@ static func hit(a: Creature, school: String, form: String, power: float, at: Vec
 			a.telegraph = 0.0
 			a.next_attack = a.age + float(_cfg.motion.turn_page_s)
 		var touches := part == "bookmark" or at.distance_to(ribbon(a)) < 0.66
-		if touches and "blades" in elements:
+		if part=="bookmark" and school=="nature" and form=="bolt" and payload=="":
+			_bind(a)
+		elif touches and "blades" in elements:
 			_jam(a)
 		elif "fire" in elements and (form == "rune" or (touches and not m.shut and a.age >= m.guard_until)):
 			m.burn_until = a.age + float(_cfg.mechanic.ribbon_burn_s)
+			m.root_until = 0.0
 			m.seen = -1.0
 			m.shut = false
 			d.flash(ribbon(a),RED,0.52)
@@ -187,6 +268,7 @@ static func _warn(a: Creature, move: String) -> void:
 	m.wind = float(data.telegraph_s) * maxf(1.0 if move == "page_cast" else 0.9,float(tier.telegraph_k))
 	m.target = a.director.player()
 	if move == "floor_page":
+		m.moss.clear()
 		# Commit the footprint now. Cracking the spine during the warning
 		# must never add a new dangerous lane under a moving student.
 		m.lanes = [0.0,-4.8,4.8] if m.unbound and m.page != "earth" else [0.0]
@@ -234,8 +316,12 @@ static func tick(a: Creature, dt: float) -> void:
 		_ribbon_visible(a,true)
 		d.flash(ribbon(a),RED,0.43)
 	var away: bool = m.stage == 1 or (m.burn_until > 0.0 and m.burn_until-a.age < 0.43)
-	a.face(a.pos()*2.0-d.player() if away else d.player(),dt)
 	var goal := a.home + Vector3.UP*(0.09*sin(a.age*1.6))
+	if a.age<m.root_until and m.move not in ["spine_slam","cover_clap","leaf_cut"] and (a.rx==null or not a.rx.busy()):
+		goal = m.root_hold
+		a.torso.angular_velocity = a.torso.angular_velocity.move_toward(Vector3.ZERO,dt*18.0)
+	else:
+		a.face(a.pos()*2.0-d.player() if away else d.player(),dt)
 	if m.move == "spine_slam":
 		goal.y += 1.6
 	elif m.move == "cover_clap":
@@ -252,6 +338,8 @@ static func tick(a: Creature, dt: float) -> void:
 			m.target = d.player()
 	else:
 		if m.move != "":
+			if m.move=="floor_page":
+				m.moss.clear()
 			m.move = "" # Interrupted windup
 			a.next_attack = maxf(a.next_attack,a.age+0.65)
 		if a.age >= a.next_attack and a.age >= m.floor_until:
@@ -287,6 +375,8 @@ static func fire(a: Creature) -> void:
 			m.floor_start = a.age
 			m.floor_until = a.age + float(attack.page_s)
 			m.strike_at = a.age
+			if m.page=="fire" and not m.moss.is_empty():
+				m.moss.until = minf(m.floor_until,a.age+MOSS_SECONDS)
 			if m.page == "earth":
 				_bridge(a)
 			var k := float(_cfg.mechanic.jam_cadence_k if m.stage == 1 else _cfg.mechanic.regrow_speedup if m.regrowths > 0 else 1.0)
@@ -391,6 +481,7 @@ static func cleanup(a: Creature) -> void:
 
 
 static func _remove_bridge(a: Creature) -> void:
+	a.memory.moss.clear()
 	var deck: StaticBody3D = a.memory.get("bridge")
 	if is_instance_valid(deck):
 		deck.collision_layer = 0
@@ -410,13 +501,9 @@ static func _floor_tick(a: Creature) -> void:
 		return
 	var floor_spec: Dictionary = _cfg.attacks.floor_page
 	var offset: Vector3 = (p - m.floor_center).slide(Vector3.UP)
-	var on_strip := false
-	for lane: float in m.lanes:
-		if absf(offset.z - lane) <= float(floor_spec.strip_m[1])*0.5 and absf(offset.x) <= float(floor_spec.strip_m[0])*0.5:
-			on_strip = true
-			break
+	var on_strip := is_finite(_lane(a,p))
 	var earth: bool = m.page == "earth"
-	if earth == on_strip or offset.length() > float(floor_spec.earth_reach_m):
+	if earth == on_strip or offset.length() > float(floor_spec.earth_reach_m) or moss_at(a,p):
 		return
 	if m.page == "water":
 		d.disrupt("slow",0.24,float(floor_spec.slow))

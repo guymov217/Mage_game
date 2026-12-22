@@ -890,5 +890,10 @@
  "Stones block weak shots and deflect stronger ones. Air knocks them away.": "石は弱い弾を止め、強い弾をそらす。風で石を吹き飛ばせる。",
  "Whirlwinds lift light shots, weaken heavy ones and clear steam.": "つむじ風は軽い弾を吹き上げ、重い弾の威力を弱め、蒸気を吹き払う。",
  "Gravity feeds it. Lower cloud, stronger gust.": "重力で雲が力を蓄える。雲は下がり、突風は強くなる。",
- "Levitation feeds it but stops the downdraft.": "浮遊は雲に力を与えるが、下降気流を止められる。"
+ "Levitation feeds it but stops the downdraft.": "浮遊は雲に力を与えるが、下降気流を止められる。",
+ "Copy the glyph. Fire a Bolt at the teacher.": "紋章を写して先生に魔弾を撃とう。",
+ "Aim beside a runner. A shock wave follows the flash.": "走る敵のすぐ横を狙おう。閃光の後に衝撃波が広がる。",
+ "Hit a foe. Water discharges the sparks and slows them.": "敵に当てよう。水に触れると放電し、敵の動きが鈍る。",
+ "Nature pins the bookmark for 1.5 s.": "自然の魔法でしおりを1.5秒間固定できる。",
+ "Nature makes one lava strip safe for up to 2 s.": "自然の魔法で溶岩の帯を1本、最長2秒間安全に渡れる。"
 }

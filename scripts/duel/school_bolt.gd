@@ -10,6 +10,7 @@ const Kiln := preload("res://scripts/duel/alchemy_floor.gd")
 const Spring := preload("res://scripts/duel/spring_pair.gd")
 const Machine := preload("res://scripts/duel/wind_machine.gd")
 const Resonance := preload("res://scripts/duel/school_resonance.gd")
+const Storm := preload("res://scripts/duel/school_storm.gd")
 const GateBeast := preload("res://scripts/duel/gate_beast.gd")
 const Palm := preload("res://scripts/duel/school_palm.gd")
 const Trawl := preload("res://scripts/duel/school_trawl.gd")
@@ -45,6 +46,7 @@ var trawl: Trawl
 var palm: Palm
 var beast: GateBeast
 var resonance: Resonance
+var storm: Storm
 var machine: Machine
 var kiln: Kiln
 
@@ -119,7 +121,7 @@ func launch(ev: CastEvent) -> bool:
 	# Its floor sweep is ordinary. Its picture never enters BotEyes.
 	if ev.slot != 0 and (not is_instance_valid(mirage_lesson) or not mirage_lesson.accept(ev)):
 		return true
-	if ev.has_meta(&"spring_paving") or ev.has_meta(&"trawl_cast") or ev.has_meta(&"palm_cast"):
+	if ev.has_meta(&"spring_paving") or ev.has_meta(&"trawl_cast") or ev.has_meta(&"palm_cast") or ev.has_meta(&"storm_cast"):
 		return true
 	var plan := recipe(s, cfg)
 	var shared := {"used": false, "double": s.subject == s.payload, "effects": plan.effects, "reverse": s.polarity == RecognitionResult.Polarity.REVERSED}
@@ -155,6 +157,13 @@ func launch(ev: CastEvent) -> bool:
 	var press := Palm.matches(ev) and Wire.paid(duel, ev)
 	if press:
 		ev.set_meta(&"palm_cast", serial)
+	if Storm.matches(ev) and Wire.paid(duel, ev):
+		ev.set_meta(&"storm_cast", serial)
+		# The first brittle surface touched by a thunder front can only
+		# use the part of the Bolt's momentum set aside before launch.
+		var reserve := float(plan.momentum) * (1.0 - float(cfg.share)) if s.subject == "lightning" else 0.0
+		shared["storm"] = {"cast":serial, "reserve":reserve, "budget":plan.momentum}
+		plan.momentum -= reserve
 	var coating := Kiln.accepts(ev) and Wire.paid(duel, ev)
 	var spring := Spring.matches(ev) and Wire.paid(duel, ev)
 	if spring:
@@ -179,6 +188,8 @@ func launch(ev: CastEvent) -> bool:
 			p.wet = 0.0
 			p.charge = 0.0
 			p.set_meta(&"school_trial", true)
+			if shared.has("storm"):
+				shared.storm["id"] = p.get_instance_id()
 			if s.subject == "lightning" and s.copies == 1 and Marks._plain(s) and ev.result != null \
 					and not ev.result.echo and float(plan.effects.get("lightning", 0.0)) > 0.0:
 				# Do not retain the piece inside its own bound callback.
@@ -298,6 +309,15 @@ func _impact(p: SolidPieces.Piece, hit: Dictionary, shared: Dictionary) -> void:
 			return
 	# Both orders own the contact. No generic blind, wet splash or
 	# second beat, even when the target escapes the specific effect.
+	if shared.has("storm"):
+		if p.get_instance_id() == shared.storm.id and p.cast == shared.storm.cast:
+			if storm == null:
+				storm = Storm.new()
+				add_child(storm)
+			storm.land(p, hit, shared.storm, shared.effects)
+			for id: String in names:
+				reacted.emit(id, at, shared.effects[id])
+		return
 	if wire != null and shared.has("wire_id"):
 		if shared.wire_id == p.get_instance_id():
 			wire.resolve(p, hit, axis, float(shared.effects.lightning) + float(shared.effects.shadow))

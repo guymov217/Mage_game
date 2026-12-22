@@ -890,5 +890,10 @@
  "Stones block weak shots and deflect stronger ones. Air knocks them away.": "돌은 약한 공격을 막고 강한 공격의 방향을 틉니다. 바람은 돌을 날려 버립니다.",
  "Whirlwinds lift light shots, weaken heavy ones and clear steam.": "회오리는 가벼운 투사체를 띄우고 무거운 투사체를 약화하며 증기를 흩어냅니다.",
  "Gravity feeds it. Lower cloud, stronger gust.": "중력은 구름을 충전해요. 구름은 낮아지고 돌풍은 강해져요.",
- "Levitation feeds it but stops the downdraft.": "공중 부양은 구름을 충전하지만 하강 기류를 멈춰요."
+ "Levitation feeds it but stops the downdraft.": "공중 부양은 구름을 충전하지만 하강 기류를 멈춰요.",
+ "Copy the glyph. Fire a Bolt at the teacher.": "문양을 베끼고 선생님에게 마력탄을 쏘세요.",
+ "Aim beside a runner. A shock wave follows the flash.": "달리는 적 옆을 조준하세요. 섬광 뒤에 충격파가 퍼집니다.",
+ "Hit a foe. Water discharges the sparks and slows them.": "적을 맞히세요. 물에 닿으면 방전되어 적이 느려집니다.",
+ "Nature pins the bookmark for 1.5 s.": "자연 마법은 책갈피를 1.5초 동안 고정해요.",
+ "Nature makes one lava strip safe for up to 2 s.": "자연 마법으로 용암 길 하나를 최대 2초 동안 안전하게 건널 수 있어요."
 }

@@ -916,6 +916,8 @@ func _paint() -> void:
 			hints = ["lightning","fire"]
 		elif _atlas():
 			hints = ["fire","earth","ice"] if d.Boss.Atlas.folded(_atlas()) else ["fire","earth","blades"]
+			if not d.Boss.Atlas.folded(_atlas()) and (_nature_lane(_atlas()) or _atlas().memory.stage==0):
+				hints.append("nature")
 		elif _root_lesson():
 			hints = ["fire","earth"]
 		elif row.id == "rune_snake" and not _lesson.is_empty():
@@ -1351,6 +1353,41 @@ func _boss() -> Creature:
 	return null
 
 
+func _nature_lane(a: Creature) -> bool:
+	var m := a.memory
+	return m.page=="fire" and (m.next=="floor_page" or d.Boss.Atlas.lava(a))
+
+
+func _nature_meter(a: Creature, size: Vector2) -> void:
+	var m := a.memory
+	if d.Boss.Atlas.folded(a):
+		return
+	var note := ""
+	var left := 0.0
+	if _nature_lane(a):
+		if m.moss.is_empty():
+			note = Loc.t("Nature makes one lava strip safe for up to 2 s.")
+		else:
+			left = float(m.moss.until)-a.age
+			if left<=0.0 and m.move!="floor_page":
+				return
+			note = Loc.t("Nature")
+	elif m.stage==0 and m.burn_until<=0.0:
+		left = float(m.root_until)-a.age
+		note = Loc.t("Nature pins the bookmark for 1.5 s.") if left<=0.0 else Loc.t("Nature")
+	if note.is_empty():
+		return
+	var p := Vector2(28,164 if size.x>=1370 else 224)
+	if left>0.0:
+		note += "    %.1f s" % left
+	_ui.draw_rect(Rect2(p,Vector2(330,48)),INK)
+	var px := 17
+	while px>12 and _font.get_multiline_string_size(note,HORIZONTAL_ALIGNMENT_LEFT,314,px).y>44.0:
+		px -= 1
+	_ui.draw_multiline_string(_font,p+Vector2(7,20),note,HORIZONTAL_ALIGNMENT_LEFT,314,px,2,
+		GOLD if left>0 and left<0.38 else MINT)
+
+
 func _root_lesson():
 	if not d.active.is_empty():
 		return d.active[0].memory.get("root_lesson")
@@ -1660,8 +1697,12 @@ func _chapter_ui(size: Vector2, shower: Dictionary) -> void:
 			line = Loc.t("The folded page blocks your shots. Leave the hot strip!")
 			danger = true
 		elif m.move == "floor_page" or m.floor_until > _atlas().age:
-			line = Loc.t("Stay on the stone bridge!") if m.page == "earth" else Loc.t("Step off the glowing page!")
-			danger = true
+			if d.Boss.Atlas.moss_at(_atlas(),d.player()) and (m.move=="floor_page" or float(m.moss.until)-_atlas().age>0.38):
+				line = Loc.t("Nature makes one lava strip safe for up to 2 s.")
+				danger = false
+			else:
+				line = Loc.t("Stay on the stone bridge!") if m.page == "earth" else Loc.t("Step off the glowing page!")
+				danger = true
 	if _boss() and not d.finished:
 		var move: String = _boss().memory.get("phase_move","")
 		if move in ["thorn_volley","root_heave"]:
@@ -1677,7 +1718,7 @@ func _chapter_ui(size: Vector2, shower: Dictionary) -> void:
 		var width := minf(740.0,size.x-54)
 		var y := 32.0 if size.x>=1370 else 174.0
 		if y==32:
-			width = minf(width,size.x-(1010 if d.challenge else 770))
+			width = minf(width,size.x-(1010 if d.challenge or _atlas() else 770))
 		var origin := Vector2((size.x-width)*0.5,y)
 		var accent := Color("ff9965") if danger else GOLD
 		_ui.draw_rect(Rect2(origin,Vector2(width,45)),Color("381827f5") if danger else INK)
@@ -1771,6 +1812,7 @@ func _chapter_ui(size: Vector2, shower: Dictionary) -> void:
 			status += "    ·    %.1f s" % maxf(0.0,m.jam_until-a.age)
 		_ui.draw_rect(Rect2(28,116,207,42),INK)
 		_label(status,Vector2(37,145),22,GOLD if open else MINT,189)
+		_nature_meter(a,size)
 	elif _root_lesson():
 		point = _root_lesson().focus()
 	elif _snake_coach != null:

@@ -890,5 +890,10 @@
  "Stones block weak shots and deflect stronger ones. Air knocks them away.": "หินหยุดกระสุนเบาและเบนทิศกระสุนแรง ลมพัดหินออกไปได้",
  "Whirlwinds lift light shots, weaken heavy ones and clear steam.": "ลมหมุนยกกระสุนเบา ลดแรงกระสุนหนัก และพัดไอน้ำให้กระจาย",
  "Gravity feeds it. Lower cloud, stronger gust.": "แรงโน้มถ่วงชาร์จเมฆ เมฆลดต่ำลง ลมแรงขึ้น",
- "Levitation feeds it but stops the downdraft.": "การลอยตัวชาร์จเมฆ แต่หยุดลมที่พัดลงมา"
+ "Levitation feeds it but stops the downdraft.": "การลอยตัวชาร์จเมฆ แต่หยุดลมที่พัดลงมา",
+ "Copy the glyph. Fire a Bolt at the teacher.": "ลอกอักขระแล้วยิงศรเวทใส่อาจารย์",
+ "Aim beside a runner. A shock wave follows the flash.": "เล็งข้างศัตรูที่วิ่งอยู่ คลื่นกระแทกจะตามแสงวาบมา",
+ "Hit a foe. Water discharges the sparks and slows them.": "ยิงให้โดนศัตรู เมื่อโดนน้ำจะเกิดการคายประจุทำให้ศัตรูช้าลง",
+ "Nature pins the bookmark for 1.5 s.": "ธรรมชาติยึดที่คั่นหนังสือไว้ 1.5 วินาที",
+ "Nature makes one lava strip safe for up to 2 s.": "ธรรมชาติทำให้ทางลาวาหนึ่งแถบปลอดภัยได้นานสุด 2 วินาที"
 }

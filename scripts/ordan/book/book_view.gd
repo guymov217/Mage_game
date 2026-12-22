@@ -235,25 +235,33 @@ func _scroll_page(chapter: int, slot: int, retry := false) -> void:
 	_label(story + "    ·    " + chapters + "    ·    " + trials, 79, 106, 562, 56, 21, RUST, false, true, true)
 	for i in Scrolls.PAGES.size():
 		var y := 169 + i * 61
-		var earned := Scrolls.earned(i)
+		var accessible := Scrolls.available(i)
 		var count := 0
-		for id: String in Scrolls.PAGES[i]:
+		for id: String in accessible:
 			if known.has(id):
 				count += 1
-		var total := "%d / %d" % [count, Scrolls.PAGES[i].size()] if earned else "—"
+		var total := "%d / %d" % [count, Scrolls.PAGES[i].size()] if not accessible.is_empty() else "—"
+		if not Scrolls.earned(i) and not accessible.is_empty():
+			total = "+   " + total
 		_button("", 70, y, 579, 53, _scroll_page.bind(i, 0), false, i == chapter)
 		_label("%02d" % (i+1), 84, y, 45, 53, 22, RUST, true)
 		_label(Loc.t(Course.TITLES[i]), 143, y, 385, 53, 24, INK, false, false)
 		_label(total, 536, y, 99, 53, 23, TEAL)
-	var group: Array = Scrolls.PAGES[chapter]
-	if Scrolls.earned(chapter):
+	var group := Scrolls.available(chapter)
+	if not group.is_empty():
+		slot = clampi(slot, 0, group.size() - 1)
 		var id: String = group[slot]
 		var caption := Loc.t(id.capitalize()) if known.has(id) else Loc.t("Chapter %d") % (chapter + 1)
+		if not Scrolls.earned(chapter):
+			var rank: String = Scrolls.prizes().find_key(id)
+			caption = Loc.t(rank) + "    ·    " + caption
 		_label(caption, 788, 49, 584, 62, 40, INK, true)
 		_label(Loc.t(Scrolls.CLUES[id]), 793, 109, 574, 43, 26, TEAL)
 		var pad := Scrolls.new()
 		_place(pad, 787, 154, 586, 336)
 		pad.prepare(id)
+		if not Scrolls.earned(chapter) and group.size() < Scrolls.PAGES[chapter].size():
+			_label(Loc.t("Complete this chapter to open its scrolls."), 787, 652, 586, 38, 19, RUST)
 		pad.finished.connect(func(ok: bool) -> void: _scroll_page(chapter, slot, not ok))
 		var hand := Loc.t("right") if pad.pen == MOUSE_BUTTON_RIGHT else Loc.t("left")
 		var help := Loc.t("Hold the %s mouse button and copy the glyph in one stroke.") % hand

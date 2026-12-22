@@ -1,6 +1,7 @@
 extends Control
 ## Shared ten-wave track. All counters, including the break between waves,
 ## come from the same referee snapshot as the beasts and the roster.
+const Lecture := preload("res://scripts/duel/coop_lecture.gd")
 const Storm := preload("res://scripts/duel/coop_storm.gd")
 const Tome := preload("res://scripts/duel/coop_tome.gd")
 const Teams := preload("res://scripts/duel/team_insignia.gd")
@@ -21,8 +22,14 @@ var _boss_hp := -1.0
 var _charge := -1
 var _cloud_name := ""
 var _tome_name := ""
-var _tome_hint := ""
-var _flame := 0
+var _hint := ""
+var _question := ""
+var _countdown := 0
+# The two challenges share a bar. A lecture is never a Tome opening.
+var _tome_hint: String:
+	get: return _hint if _question.is_empty() else ""
+var _flame: int:
+	get: return _countdown if _question.is_empty() else 0
 var _status := ""
 var _out := false
 var _ended := false
@@ -73,7 +80,7 @@ func _fit() -> void:
 	var height := 74
 	if _boss_hp >= 0.0:
 		height += 48
-	if _charge >= 0 or not _tome_hint.is_empty():
+	if _charge >= 0 or not _hint.is_empty():
 		height += 24
 	if _out:
 		height += 36
@@ -94,7 +101,8 @@ func _process(_dt: float) -> void:
 	var hp := -1.0
 	var charge := -1
 	var hint := ""
-	var flame := 0
+	var question := ""
+	var countdown := 0
 	if ended:
 		status = Loc.t("Waves cleared") + "   %d / 10" % cleared
 	elif rules.stage == "rest" or rules.stage == "entry":
@@ -106,15 +114,20 @@ func _process(_dt: float) -> void:
 			for a in rules.beasts.active:
 				if is_instance_valid(a) and a.alive and a.boss:
 					hp = clampf(float(a.memory.get("hp_ratio", 1.0)), 0.0, 1.0)
-					if a.cid == Storm.ID:
+					if a.cid == Lecture.ID:
+						countdown = ceili(100.0 * Lecture.remaining(a.memory, duel.clock))
+						if countdown > 0:
+							question = Lecture.subject(a.memory)
+							hint = Loc.t("Copy the glyph. Fire a Bolt at the teacher.")
+					elif a.cid == Storm.ID:
 						charge = int(a.memory.charge)
 					elif a.cid == Tome.ID:
 						hint = Tome.note(a.memory, a.age)
-						flame = ceili(Tome.remaining(a.memory, a.age) * 100.0)
+						countdown = ceili(Tome.remaining(a.memory, a.age) * 100.0)
 					break
 	if visible and wave == _wave and cleared == _cleared and ended == _ended \
 			and out == _out and hp == _boss_hp and charge == _charge and status == _status \
-			and hint == _tome_hint and flame == _flame:
+			and question == _question and hint == _hint and countdown == _countdown:
 		return
 	_wave = wave
 	_cleared = cleared
@@ -122,8 +135,9 @@ func _process(_dt: float) -> void:
 	_out = out
 	_boss_hp = hp
 	_charge = charge
-	_tome_hint = hint
-	_flame = flame
+	_question = question
+	_hint = hint
+	_countdown = countdown
 	_status = status
 	_fit()
 	show()
@@ -162,7 +176,7 @@ func _draw() -> void:
 		if i > _cleared and not active:
 			_diamond(at, 7 if boss else 4, SLATE)
 	if _boss_hp >= 0.0:
-		var title := _cloud_name if _charge >= 0 else (_tome_name if not _tome_hint.is_empty() else boss_name(_wave))
+		var title := _cloud_name if _charge >= 0 else (_tome_name if _wave == 10 and not _hint.is_empty() else boss_name(_wave))
 		_text(title, 211, 86, 386, 22, VIOLET)
 		draw_rect(Rect2(Vector2(18, 105) * _k, Vector2(386, 6) * _k), SLATE)
 		draw_rect(Rect2(Vector2(18, 105) * _k, Vector2(386 * _boss_hp, 6) * _k), VIOLET)
@@ -172,10 +186,18 @@ func _draw() -> void:
 			_diamond(p, 7, Storm.TINT)
 			_diamond(p, 4.6, Storm.WHITE if i < _charge else Teams.BASE)
 		_text(Loc.t("Hold fire. Ice drains a charge."), 241, 128, 331, 16, SILVER)
-	elif not _tome_hint.is_empty():
-		_text(_tome_hint, 211, 127, 390, 17, GOLD if _flame > 0 else SILVER)
-		if _flame > 0:
-			draw_rect(Rect2(Vector2(18, 139) * _k, Vector2(3.86 * _flame, 3) * _k), GOLD)
+	elif not _hint.is_empty():
+		if not _tome_hint.is_empty():
+			_text(_tome_hint, 211, 127, 390, 17, GOLD if _flame > 0 else SILVER)
+		else:
+			var points := PackedVector2Array()
+			for q: Vector3 in Lecture.Chalk._points(_question):
+				points.append((Vector2(30, 126) + Vector2(q.x, -q.y) * 19.0) * _k)
+			if points.size() >= 2:
+				draw_polyline(points, GOLD, maxf(1.5, 2.5 * _k), true)
+			_text(_hint, 225, 127, 353, 17, SILVER)
+		if _countdown > 0:
+			draw_rect(Rect2(Vector2(18, 139) * _k, Vector2(3.86 * _countdown, 3) * _k), GOLD)
 	if _out:
 		_text(Loc.t("Fallen allies return after each wave."), 211, size.y / _k - 19, 404, 19, VIOLET)
 	draw_line(Vector2(0, size.y), size, Color(GOLD, 0.68), 1.5 * _k)

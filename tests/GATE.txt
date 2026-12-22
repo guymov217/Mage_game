@@ -420,3 +420,8 @@ test_school_palm
 test_cloud_height
 test_orbit_elements
 test_tether_air
+test_coop_lecture
+test_rank_scrolls
+test_folio_nature
+test_lectern_clue
+test_school_storm
