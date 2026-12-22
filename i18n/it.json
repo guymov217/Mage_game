@@ -839,5 +839,15 @@
  "The drops split. Step closer or aim a Fire Bolt.": "Le gocce si sparpagliano. Avvicinati o mira con una Lancia di Fuoco.",
  "The crane turns wide. Aim a Fire Bolt at its wing.": "La gru vira in un ampio arco. Mira all’ala con una Lancia di Fuoco.",
  "For a Water Mark, draw a wave, pause 0.2 s, then go down-right and up-right.": "Per il Marchio d’Acqua, disegna un’onda, fermati per 0,2 s e vai in basso a destra, poi in alto a destra.",
- "Hit the wet mark with one Bolt. Fire clears it.": "Colpisci il marchio bagnato con una sola Lancia. Il Fuoco lo cancella."
+ "Hit the wet mark with one Bolt. Fire clears it.": "Colpisci il marchio bagnato con una sola Lancia. Il Fuoco lo cancella.",
+ "Steam Cloud": "Nube di vapore",
+ "Steam Lane": "Scia di vapore",
+ "Burn": "Ustione",
+ "Blunt": "Colpo contundente",
+ "Push": "Spinta",
+ "Stab": "Perforazione",
+ "Cut": "Taglio",
+ "None": "Nessuno",
+ "A fireball that bursts into a rising steam cloud on contact.": "All’impatto la palla di fuoco esplode e si alza una nube di vapore.",
+ "A water jet that flashes into steam along its whole line.": "Il getto d’acqua si trasforma all’istante in vapore per tutta la sua lunghezza."
 }

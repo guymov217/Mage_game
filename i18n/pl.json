@@ -839,5 +839,15 @@
  "The drops split. Step closer or aim a Fire Bolt.": "Krople się rozchodzą. Podejdź bliżej lub wyceluj Włócznią Ognia.",
  "The crane turns wide. Aim a Fire Bolt at its wing.": "Żuraw skręca szerokim łukiem. Wyceluj Włócznią Ognia w skrzydło.",
  "For a Water Mark, draw a wave, pause 0.2 s, then go down-right and up-right.": "Aby nałożyć Znak Wody, narysuj falę, odczekaj 0,2 s i prowadź w prawo w dół, potem w prawo w górę.",
- "Hit the wet mark with one Bolt. Fire clears it.": "Traf w mokry znak jedną Włócznią. Ogień go usuwa."
+ "Hit the wet mark with one Bolt. Fire clears it.": "Traf w mokry znak jedną Włócznią. Ogień go usuwa.",
+ "Steam Cloud": "Chmura pary",
+ "Steam Lane": "Pas pary",
+ "Burn": "Oparzenie",
+ "Blunt": "Obrażenia obuchowe",
+ "Push": "Odepchnięcie",
+ "Stab": "Pchnięcie ostrzem",
+ "Cut": "Cięcie",
+ "None": "Brak",
+ "A fireball that bursts into a rising steam cloud on contact.": "Kula ognia wybucha przy trafieniu i wzbija w górę chmurę pary.",
+ "A water jet that flashes into steam along its whole line.": "Strumień wody błyskawicznie zamienia się w parę na całej długości."
 }

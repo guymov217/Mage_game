@@ -2649,5 +2649,37 @@
  ],
  "Hit the wet mark with one Bolt. Fire clears it.": [
   "scripts/ordan/book/lab_slate.gd"
+ ],
+ "Steam Cloud": [
+  "scripts/ordan/book/cast_record.gd",
+  "scripts/ordan/book/grimoire.gd"
+ ],
+ "Steam Lane": [
+  "scripts/ordan/book/cast_record.gd",
+  "scripts/ordan/book/grimoire.gd"
+ ],
+ "Burn": [
+  "scripts/ordan/book/grimoire.gd"
+ ],
+ "Blunt": [
+  "scripts/ordan/book/grimoire.gd"
+ ],
+ "Push": [
+  "scripts/ordan/book/grimoire.gd"
+ ],
+ "Stab": [
+  "scripts/ordan/book/grimoire.gd"
+ ],
+ "Cut": [
+  "scripts/ordan/book/grimoire.gd"
+ ],
+ "None": [
+  "scripts/ordan/book/grimoire.gd"
+ ],
+ "A fireball that bursts into a rising steam cloud on contact.": [
+  "scripts/ordan/book/grimoire.gd"
+ ],
+ "A water jet that flashes into steam along its whole line.": [
+  "scripts/ordan/book/grimoire.gd"
  ]
 }

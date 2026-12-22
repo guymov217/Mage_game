@@ -54,7 +54,7 @@ func next(beat: int, d: CreatureDirector, n: int, elapsed: float) -> Dictionary:
 			if d.active.any(func(leech: Creature) -> bool: return bool(leech.memory.get("attached",false))):
 				return {"wait":0.24,"guard":true}
 			return {"school":"lightning","form":"nova" if gap<2.3 else "bolt",
-				"aim":func(): return Early.lead(a),"size":0.30}
+				"aim":Early.tracking(a),"size":0.30}
 		19:
 			var wick := func() -> Vector3:
 				if not is_instance_valid(a) or not a.alive:
@@ -68,7 +68,7 @@ func next(beat: int, d: CreatureDirector, n: int, elapsed: float) -> Dictionary:
 			if gap < 2.9:
 				return {"school":"fire","form":"nova" if gap<1.35 else "burst","size":0.34,
 					"aim":a.pos,"delay":0.21}
-			return {"school":"fire","size":0.25,"speed":1.75,"aim":func(): return Early.lead(a),"delay":0.26}
+			return {"school":"fire","size":0.25,"speed":1.75,"aim":Early.tracking(a),"delay":0.26}
 		24:
 			if a.age < m.guard_until:
 				return {"wait":0.11}

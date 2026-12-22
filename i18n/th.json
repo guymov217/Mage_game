@@ -839,5 +839,15 @@
  "The drops split. Step closer or aim a Fire Bolt.": "หยดหมึกกระจายตัว ขยับเข้าใกล้หรือเล็งด้วยศรเวทเพลิง",
  "The crane turns wide. Aim a Fire Bolt at its wing.": "นกกระเรียนบินอ้อมเป็นวงกว้าง เล็งศรเวทเพลิงไปที่ปีก",
  "For a Water Mark, draw a wave, pause 0.2 s, then go down-right and up-right.": "วาดคลื่นเพื่อสร้างตราวารี หยุด 0.2 วินาที แล้วลากลงขวาและขึ้นขวา",
- "Hit the wet mark with one Bolt. Fire clears it.": "ใช้ศรเวทดอกเดียวยิงให้โดนตราที่เปียก เพลิงจะลบตราได้"
+ "Hit the wet mark with one Bolt. Fire clears it.": "ใช้ศรเวทดอกเดียวยิงให้โดนตราที่เปียก เพลิงจะลบตราได้",
+ "Steam Cloud": "เมฆไอน้ำ",
+ "Steam Lane": "แนวไอน้ำ",
+ "Burn": "แผลไหม้",
+ "Blunt": "แรงกระแทก",
+ "Push": "ผลักถอย",
+ "Stab": "แทง",
+ "Cut": "ฟัน",
+ "None": "ไม่มี",
+ "A fireball that bursts into a rising steam cloud on contact.": "เมื่อลูกไฟกระทบเป้าหมายจะระเบิดเป็นเมฆไอน้ำลอยขึ้น",
+ "A water jet that flashes into steam along its whole line.": "สายน้ำทั้งสายกลายเป็นไอน้ำในพริบตา"
 }

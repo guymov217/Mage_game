@@ -6,6 +6,7 @@ const Support := preload("res://scripts/duel/double_support.gd")
 const Contact := preload("res://scripts/duel/school_contact.gd")
 const Ground := preload("res://scripts/duel/school_floor.gd")
 const GlassBoots := preload("res://scripts/duel/glass_boots.gd")
+const Resonance := preload("res://scripts/duel/school_resonance.gd")
 const GateBeast := preload("res://scripts/duel/gate_beast.gd")
 const Tides := preload("res://scripts/duel/school_tides.gd")
 const Wire := preload("res://scripts/duel/shadow_wire.gd")
@@ -33,6 +34,7 @@ var glass: GlassBoots
 var wire: Wire
 var tide: Tides
 var beast: GateBeast
+var resonance: Resonance
 
 
 static func double_path(id:String) -> String:
@@ -104,6 +106,12 @@ func launch(ev: CastEvent) -> bool:
 	var shared := {"used": false, "double": s.subject == s.payload, "effects": plan.effects, "reverse": s.polarity == RecognitionResult.Polarity.REVERSED}
 	shared["rinse"] = s.subject == "alchemy" and s.payload == "" and s.polarity == RecognitionResult.Polarity.MIRRORED
 	serial += 1
+	if Resonance.matches(ev) and Wire.paid(duel, ev):
+		if resonance == null:
+			resonance = Resonance.new()
+			add_child(resonance)
+		resonance.release(ev, plan, serial)
+		return true
 	if GateBeast.matches(ev) and Wire.paid(duel, ev):
 		if beast == null:
 			beast = GateBeast.new()

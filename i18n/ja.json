@@ -839,5 +839,15 @@
  "The drops split. Step closer or aim a Fire Bolt.": "しずくが散らばる。近づくか、炎の魔弾で狙おう。",
  "The crane turns wide. Aim a Fire Bolt at its wing.": "鶴が大きく旋回する。炎の魔弾で翼を狙おう。",
  "For a Water Mark, draw a wave, pause 0.2 s, then go down-right and up-right.": "水の印は、波を描いて0.2秒止め、右下、右上の順に線を引こう。",
- "Hit the wet mark with one Bolt. Fire clears it.": "濡れた印に魔弾を一発当てよう。炎で印が消える。"
+ "Hit the wet mark with one Bolt. Fire clears it.": "濡れた印に魔弾を一発当てよう。炎で印が消える。",
+ "Steam Cloud": "蒸気の雲",
+ "Steam Lane": "蒸気の帯",
+ "Burn": "やけど",
+ "Blunt": "打撃",
+ "Push": "押し出し",
+ "Stab": "刺突",
+ "Cut": "斬撃",
+ "None": "なし",
+ "A fireball that bursts into a rising steam cloud on contact.": "火の玉が命中すると破裂し、蒸気の雲が立ち上る。",
+ "A water jet that flashes into steam along its whole line.": "水流が端から端まで一瞬で蒸気に変わる。"
 }

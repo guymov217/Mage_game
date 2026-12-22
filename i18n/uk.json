@@ -839,5 +839,15 @@
  "The drops split. Step closer or aim a Fire Bolt.": "Краплі розходяться. Підійди ближче або прицілься Списом Вогню.",
  "The crane turns wide. Aim a Fire Bolt at its wing.": "Журавель летить широкою дугою. Цілься Списом Вогню в крило.",
  "For a Water Mark, draw a wave, pause 0.2 s, then go down-right and up-right.": "Для Водяної мітки намалюй хвилю, завмри на 0,2 с і веди праворуч униз, а потім праворуч угору.",
- "Hit the wet mark with one Bolt. Fire clears it.": "Влуч у мокру мітку одним Списом. Вогонь прибере мітку."
+ "Hit the wet mark with one Bolt. Fire clears it.": "Влуч у мокру мітку одним Списом. Вогонь прибере мітку.",
+ "Steam Cloud": "Хмара пари",
+ "Steam Lane": "Смуга пари",
+ "Burn": "Опік",
+ "Blunt": "Забій",
+ "Push": "Поштовх",
+ "Stab": "Укол",
+ "Cut": "Поріз",
+ "None": "Немає",
+ "A fireball that bursts into a rising steam cloud on contact.": "При ударі вогняна куля вибухає, і вгору здіймається хмара пари.",
+ "A water jet that flashes into steam along its whole line.": "Струмінь води миттєво перетворюється на пару по всій довжині."
 }

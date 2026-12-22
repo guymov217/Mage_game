@@ -839,5 +839,15 @@
  "The drops split. Step closer or aim a Fire Bolt.": "墨滴散开了。靠近些，或用火焰魔箭瞄准它们。",
  "The crane turns wide. Aim a Fire Bolt at its wing.": "纸鹤在绕大弯。用火焰魔箭瞄准它的翅膀。",
  "For a Water Mark, draw a wave, pause 0.2 s, then go down-right and up-right.": "画出波浪，停 0.2 秒，向右下再向右上画，完成激流印记。",
- "Hit the wet mark with one Bolt. Fire clears it.": "用一支魔箭击中湿印记。火焰会清除印记。"
+ "Hit the wet mark with one Bolt. Fire clears it.": "用一支魔箭击中湿印记。火焰会清除印记。",
+ "Steam Cloud": "蒸汽云",
+ "Steam Lane": "蒸汽通道",
+ "Burn": "灼烧",
+ "Blunt": "钝击",
+ "Push": "击退",
+ "Stab": "穿刺",
+ "Cut": "斩击",
+ "None": "无",
+ "A fireball that bursts into a rising steam cloud on contact.": "火球击中目标后炸开，升起一团蒸汽。",
+ "A water jet that flashes into steam along its whole line.": "整道水柱瞬间化为蒸汽。"
 }

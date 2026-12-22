@@ -839,5 +839,15 @@
  "The drops split. Step closer or aim a Fire Bolt.": "Las gotas se separan. Acércate o apunta con una Lanza de Fuego.",
  "The crane turns wide. Aim a Fire Bolt at its wing.": "La grulla gira en un arco amplio. Apunta al ala con una Lanza de Fuego.",
  "For a Water Mark, draw a wave, pause 0.2 s, then go down-right and up-right.": "Para la Marca de Agua, dibuja una ola, para 0,2 s y traza hacia abajo y luego arriba, siempre a la derecha.",
- "Hit the wet mark with one Bolt. Fire clears it.": "Acierta en la marca mojada con una sola Lanza. El Fuego la borra."
+ "Hit the wet mark with one Bolt. Fire clears it.": "Acierta en la marca mojada con una sola Lanza. El Fuego la borra.",
+ "Steam Cloud": "Nube de vapor",
+ "Steam Lane": "Franja de vapor",
+ "Burn": "Quemadura",
+ "Blunt": "Golpe contundente",
+ "Push": "Empujón",
+ "Stab": "Perforación",
+ "Cut": "Corte",
+ "None": "Ninguno",
+ "A fireball that bursts into a rising steam cloud on contact.": "Al impactar, la bola de fuego estalla y forma una nube de vapor que se eleva.",
+ "A water jet that flashes into steam along its whole line.": "El chorro de agua se convierte al instante en vapor a lo largo de todo su recorrido."
 }

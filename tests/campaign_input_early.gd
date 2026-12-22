@@ -68,6 +68,14 @@ static func lead(a: Creature, speed := 30.0) -> Vector3:
 	return p + velocity*minf(0.28,p.distance_to(hand)/speed)
 
 
+# A drop can merge or crumble while the pen is still moving. Capturing
+# the Node directly logs an error before lead() can check its lifetime.
+static func tracking(a: Creature) -> Callable:
+	var target: WeakRef = weakref(a)
+	return func() -> Vector3:
+		return lead(target.get_ref() as Creature)
+
+
 func _library(d: CreatureDirector, a: Creature, n: int) -> Dictionary:
 	var near := d.hand().distance_to(a.pos())
 	if a.cid == "ink_drops":
@@ -82,7 +90,7 @@ func _library(d: CreatureDirector, a: Creature, n: int) -> Dictionary:
 			return {"school":"earth","aim":a.pos,"delay":0.30,"size":0.24}
 		if near < 3.12:
 			return {"school":"fire","form":"burst","aim":a.pos,"size":0.37,"delay":0.26}
-		return {"school":"fire","aim":func(): return lead(a),"size":0.28,"delay":0.28}
+		return {"school":"fire","aim":tracking(a),"size":0.28,"delay":0.28}
 	# A crane dodges aimed bolts. A burst can catch it on the next dive.
 	if near < 1.55:
 		return {"school":"fire","form":"nova","aim":a.pos,"size":0.34}
@@ -92,7 +100,7 @@ func _library(d: CreatureDirector, a: Creature, n: int) -> Dictionary:
 		return {"school":"fire","form":"burst","size":0.37,"aim":a.pos,"delay":0.18}
 	if n%4 == 3:
 		return {"school":"fire","form":"beam","aim":a.pos,"hold":1.22,"mana":34.0}
-	return {"school":"fire","aim":func(): return lead(a),"size":0.32,"delay":0.26}
+	return {"school":"fire","aim":tracking(a),"size":0.32,"delay":0.26}
 
 
 func _greenheart(a: Creature) -> Dictionary:
@@ -181,7 +189,7 @@ func next(beat: int, d: CreatureDirector, n: int, _elapsed: float) -> Dictionary
 				var side := 1.0 if a.pos().z>=0.0 else -1.0
 				return {"toward":anchor+Vector3(1.0,0,side*3.1),"stop":0.25,"timeout":1.8}
 			return {"school":"telekinesis" if d.active.size()>1 and n<=3 else "arcane",
-				"aim":func(): return lead(a),"delay":0.53,"size":0.29}
+				"aim":tracking(a),"delay":0.53,"size":0.29}
 		15:
 			if d.Boss.Atlas.folded(a):
 				return {"toward":m.fold.safest_side(),"stop":0.22,"timeout":1.85}

@@ -2,6 +2,7 @@ extends Node
 ## Save uses a per-process disposable file under --test. The runner clears
 ## Save before every case, so this suite can exercise the real reload path.
 const Book := preload("res://scripts/ordan/book/grimoire.gd")
+const Recorder := preload("res://scripts/ordan/book/cast_record.gd")
 var t
 
 
@@ -71,6 +72,48 @@ func test_direction_and_form_are_distinct_but_count_each_payload_once() -> void:
 	pit.inverse = true
 	var row := Book.record(pit)
 	t.eq(Book.title(row), SpellNames.render(Grammar.name_parts("earth", "", "raise", true)), "inverse noun")
+
+
+func test_first_lesson_effects_follow_the_current_language_after_discovery() -> void:
+	var previous := Loc.code()
+	var pages := []
+	for order: Array in [["fire", "water"], ["water", "fire"]]:
+		var row := Recorder.receive({"slot": 0, "subject": order[0], "payload": order[1], "form": "bolt",
+			"inverse": false, "trace": PackedVector2Array([Vector2.ZERO, Vector2.ONE]),
+			"mixed": true, "outcome": "known", "surface": "wood"}, 0)
+		if not t.check(row.get("state") == "known", "ordered lesson result reached the book"):
+			return
+		pages.append(row)
+	var saved := Book.entries()
+	Loc.apply("en")
+	var original := {}
+	for row: Dictionary in pages:
+		var legacy := row.duplicate()
+		legacy.effect = ""
+		original[row.key] = Book.effect(legacy)
+	for locale: Array in Loc.LANGS:
+		var code := String(locale[0])
+		Loc.apply(code)
+		var captions := []
+		for row: Dictionary in pages:
+			var caption := Book.caption(row)
+			captions.append(caption)
+			t.eq(caption, Book.effect(row), code + " result card and book agree")
+			t.check(not caption.is_empty() and (caption == row.effect) == (code == "en"),
+				code + " localized reaction " + row.effect)
+			var legacy := row.duplicate()
+			legacy.effect = ""
+			var summary := Book.effect(legacy)
+			t.check(not summary.is_empty() and (summary == original[row.key]) == (code == "en"),
+				code + " older page without a recorded effect")
+		t.check(captions[0] != captions[1], code + " reversing the glyphs changes the steam caption")
+		for subject: String in ["fire", "water", "air", "ice", "blades", "shadow"]:
+			var damage := String(Grammar.school(subject).damage).capitalize()
+			var effect := Book.effect({"state": "known", "subject": subject, "form": "bolt"})
+			t.check(not effect.is_empty() and (effect == damage) == (code == "en"),
+				code + " localized single-school effect " + damage)
+	Loc.apply(previous)
+	t.eq(Book.entries(), saved, "language switching leaves the original discovery keys intact")
 
 
 func test_saved_book_roundtrips_without_mutating_the_profile_or_exposing_references() -> void:

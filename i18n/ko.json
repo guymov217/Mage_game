@@ -839,5 +839,15 @@
  "The drops split. Step closer or aim a Fire Bolt.": "잉크 방울이 흩어집니다. 다가가거나 화염 마력탄으로 조준하세요.",
  "The crane turns wide. Aim a Fire Bolt at its wing.": "학이 크게 선회합니다. 화염 마력탄으로 날개를 조준하세요.",
  "For a Water Mark, draw a wave, pause 0.2 s, then go down-right and up-right.": "물결 표식은 파도를 그린 뒤 0.2초 멈추고 오른쪽 아래, 오른쪽 위로 이어 그리세요.",
- "Hit the wet mark with one Bolt. Fire clears it.": "마력탄 한 발로 젖은 표식을 맞히세요. 화염은 표식을 지웁니다."
+ "Hit the wet mark with one Bolt. Fire clears it.": "마력탄 한 발로 젖은 표식을 맞히세요. 화염은 표식을 지웁니다.",
+ "Steam Cloud": "수증기 구름",
+ "Steam Lane": "수증기 통로",
+ "Burn": "화상",
+ "Blunt": "타격",
+ "Push": "밀쳐내기",
+ "Stab": "찌르기",
+ "Cut": "베기",
+ "None": "없음",
+ "A fireball that bursts into a rising steam cloud on contact.": "불덩이가 부딪히면 폭발하며 수증기 구름이 피어오릅니다.",
+ "A water jet that flashes into steam along its whole line.": "물줄기 전체가 순식간에 수증기로 변합니다."
 }
