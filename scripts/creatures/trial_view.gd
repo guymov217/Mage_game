@@ -77,7 +77,8 @@ func _process(dt: float) -> void:
 		_beat += dt
 		# A bite starts during a stroke. Do not suppress its release cue
 		# just because the pen is still held or its orb is charged.
-		if _snake_coach != null or _mother() or _double() or _lecturer() or (not d.drawing() and not d.yard.caster.charged()):
+		var moving_gate: bool = d.activity=="koi_whale" and d.active.is_empty()
+		if _snake_coach != null or _mother() or _double() or _lecturer() or moving_gate or (not d.drawing() and not d.yard.caster.charged()):
 			var plan := _guide()
 			if plan != _lesson:
 				_beat = 0.0
@@ -410,10 +411,15 @@ func _paint() -> void:
 		heading = "%s    ·    %d / %d" % [Loc.t("Library masterclass"),step,total]
 	elif d.has_meta("sky_seminar"):
 		heading = "%s    ·    %d / %d" % [Loc.t("Storm masterclass"),step,total]
+	elif d.has_meta("ink_seminar"):
+		heading = "%s    ·    %d / %d" % [Loc.t("Golden koi"),step,total]
 	_label(heading,top+Vector2(12,29),19,GOLD,306)
 	var title := word(d.label_for(row.id))
 	if d.mystery:
 		match d.activity:
+			"koi_pool","koi_eater","koi_whale":
+				if d.active.is_empty():
+					title = Loc.t("The pearl gate")
 			"seminar":
 				if d.mystery.tile:
 					var legs: int = d.mystery.track.size()-1
@@ -515,8 +521,9 @@ func _paint() -> void:
 			_label(note, Vector2(0, size.y-82),22,GOLD if d.status_until > d.clock else WHITE,size.x)
 		var right := size.x - 28
 		var hints: Array = ["fire", "earth", "air", "water"] if d.mixed else row.hints
-		if d.mystery:
+		if d.mystery and not _combat_first():
 			match d.activity:
+				"koi_pool","koi_eater","koi_whale": hints = ["earth","light"]
 				"seminar":
 					if d.mystery.tile:
 						hints = ["fire","air" if step==2 else "earth"]
@@ -956,8 +963,12 @@ func _boss() -> Creature:
 	return null
 
 
+func _combat_first() -> bool:
+	return d.activity in ["sky_signal","koi_eater","koi_whale"] and not d.active.is_empty()
+
+
 func _guide() -> Dictionary:
-	if d.mystery and not (d.activity=="sky_signal" and not d.active.is_empty()):
+	if d.mystery and not _combat_first():
 		return d.mystery.lesson()
 	if d.visitors:
 		return {"goal":Loc.t(d.visitors.hud_hint()), "school":"water" if d.visitors.actors[0].hp > 0 else "air","bolt":true}
@@ -1055,7 +1066,12 @@ func _chapter_ui(size: Vector2) -> void:
 				line = Loc.t("The chalk falls silent. The head of the Academy is waiting.")
 		elif not d.finished and d.clock < 8.0:
 			line = Loc.t(STORY[beat])
-	if d.has_meta("sky_seminar"):
+	if d.has_meta("ink_seminar"):
+		if d.finished and d.victory and d.activity=="koi_whale":
+			line = Loc.t("Three golden koi swim back into the stars.")
+		elif not d.finished and d.clock<6.5:
+			line = Loc.t(d.get_meta("ink_seminar"))
+	elif d.has_meta("sky_seminar"):
 		if d.finished and d.victory and d.activity=="sky_kite":
 			line = Loc.t("Lio catches the kite. Its tail still crackles.")
 		elif not d.finished and d.clock<6.5:
@@ -1127,7 +1143,7 @@ func _chapter_ui(size: Vector2) -> void:
 	if d.finished:
 		return
 	var point := Vector3.INF
-	if d.mystery and d.mystery.completed < 0 and not (d.activity=="sky_signal" and not d.active.is_empty()):
+	if d.mystery and d.mystery.completed < 0 and not _combat_first():
 		point = d.mystery.focus()
 		if d.activity=="prism":
 			for lane in 2:

@@ -801,6 +801,7 @@ func enter_course(restart := false, review := -1, path := "") -> void:
 	match path:
 		"seminar": course = load("res://scripts/ordan/hub/library_seminar.gd").new()
 		"wind": course = load("res://scripts/ordan/hub/sky_seminar.gd").new()
+		"koi": course = load("res://scripts/ordan/hub/ink_seminar.gd").new()
 		_: course = Courses.new()
 	add_child(course)
 	course.prepare(headless,restart,review,path)
@@ -894,7 +895,7 @@ func _leave_class(action: String, target: int) -> void:
 				ui.add_child(class_guide)
 			class_guide.call("follow",target)
 		"trial": enter_course(false,target)
-		"story", "garden", "sky", "atlas", "ink", "moth", "mirror", "lecture", "visitors", "expert", "seminar", "wind": enter_course(false,-1,action)
+		"story", "garden", "sky", "atlas", "ink", "moth", "mirror", "lecture", "visitors", "expert", "seminar", "wind", "koi": enter_course(false,-1,action)
 		"rector": exam_board()
 		"journal": open_class()
 

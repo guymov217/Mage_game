@@ -16,6 +16,7 @@ const PAGES := {
 	"atlas": ["The living atlas", "Burn the red bookmark with a Fire Bolt."],
 	"bones": ["The bone bird", "Awaken the bones with a Necromancy Bolt."],
 	"leech": ["The ink vault", "Something is drinking the light from your wand."],
+	"koi": ["Golden koi", "Guide the koi through the arch of pearls."],
 	"sluice": ["The ink sluice", "Cast Earth Raise on the gold seal."],
 	"eater": ["The ink vault", "Even the last lantern has a shadow."],
 	"whale": ["The ink vault", "Seal all but one pool with Ice Bolts."],
@@ -49,7 +50,7 @@ const PAGES := {
 }
 const ART := {"lamp":"library","seed":"greenhouse","dial":"observatory","jar":"observatory",
 		"lift":"atlas","snake":"atlas","seal":"atlas","orbit":"atlas",
-		"bones":"ink","leech":"ink","sluice":"ink","eater":"ink","whale":"ink",
+		"bones":"ink","leech":"ink","sluice":"ink","eater":"ink","whale":"ink","koi":"ink",
 		"eyes":"moth","moth":"moth","loom":"moth","mother":"moth",
 		"pulse":"mirror","echo":"mirror","chimes":"mirror","toad":"mirror","double":"mirror",
 		"pipes":"lecture","bell":"lecture","quill":"lecture","lecturer":"lecture","rector":"lecture",

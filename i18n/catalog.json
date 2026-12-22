@@ -2364,5 +2364,38 @@
  ],
  "Joining the courtyard...": [
   "scripts/duel/league/gallery_board.gd"
+ ],
+ "Golden koi": [
+  "scripts/ordan/hub/ink_seminar.gd"
+ ],
+ "The pearl gate": [
+  "scripts/ordan/hub/ink_seminar.gd"
+ ],
+ "Guide the koi through the arch of pearls.": [
+  "scripts/ordan/hub/ink_seminar.gd"
+ ],
+ "The lantern eater has trapped the second koi.": [
+  "scripts/ordan/hub/ink_seminar.gd"
+ ],
+ "The last koi is hiding beneath the whale.": [
+  "scripts/ordan/hub/ink_seminar.gd"
+ ],
+ "Three golden koi swim back into the stars.": [
+  "scripts/ordan/hub/ink_seminar.gd"
+ ],
+ "Turn the marked mirror with an Earth Bolt.": [
+  "scripts/ordan/hub/ink_seminar.gd"
+ ],
+ "Fire a Light Bolt at the crystal to send the koi.": [
+  "scripts/ordan/hub/ink_seminar.gd"
+ ],
+ "Light Bolt at the crystal. Turn the last mirror after launch.": [
+  "scripts/ordan/hub/ink_seminar.gd"
+ ],
+ "Quick! Earth Bolt at the last mirror!": [
+  "scripts/ordan/hub/ink_seminar.gd"
+ ],
+ "The koi swam back. Try the crystal again.": [
+  "scripts/ordan/hub/ink_seminar.gd"
  ]
 }

@@ -338,3 +338,4 @@ test_screen_evidence
 test_mirror_garden
 test_gallery
 test_creature_beam
+test_ink_seminar

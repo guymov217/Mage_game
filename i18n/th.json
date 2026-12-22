@@ -744,5 +744,16 @@
  "The gallery": "อัฒจันทร์",
  "Waiting for the match": "กำลังรอการแข่งขัน",
  "Arrows to follow   /   Space to show all": "ปุ่มลูกศรเพื่อติดตามผู้เล่น   /   สเปซบาร์เพื่อแสดงทุกคน",
- "Joining the courtyard...": "กำลังเข้าสู่ลานหน้า..."
+ "Joining the courtyard...": "กำลังเข้าสู่ลานหน้า...",
+ "Golden koi": "ปลาคาร์ปทอง",
+ "The pearl gate": "ประตูไข่มุก",
+ "Guide the koi through the arch of pearls.": "นำปลาคาร์ปว่ายผ่านซุ้มไข่มุก",
+ "The lantern eater has trapped the second koi.": "ปีศาจกินตะเกียงจับปลาคาร์ปตัวที่สองไว้",
+ "The last koi is hiding beneath the whale.": "ปลาคาร์ปตัวสุดท้ายซ่อนอยู่ใต้วาฬ",
+ "Three golden koi swim back into the stars.": "ปลาคาร์ปทองทั้งสามว่ายกลับสู่หมู่ดาว",
+ "Turn the marked mirror with an Earth Bolt.": "ใช้ศรเวทปฐพีหมุนกระจกที่มีเครื่องหมาย",
+ "Fire a Light Bolt at the crystal to send the koi.": "ยิงศรเวทแสงใส่ผลึกเพื่อให้ปลาคาร์ปออกว่าย",
+ "Light Bolt at the crystal. Turn the last mirror after launch.": "ยิงศรเวทแสงใส่ผลึก เมื่อปลาคาร์ปเริ่มว่ายให้หมุนกระจกบานสุดท้าย",
+ "Quick! Earth Bolt at the last mirror!": "เร็วเข้า! ยิงศรเวทปฐพีใส่กระจกบานสุดท้าย!",
+ "The koi swam back. Try the crystal again.": "ปลาคาร์ปว่ายกลับมาแล้ว ลองยิงผลึกอีกครั้ง"
 }
