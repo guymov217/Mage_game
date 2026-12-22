@@ -850,5 +850,15 @@
  "None": "Немає",
  "A fireball that bursts into a rising steam cloud on contact.": "При ударі вогняна куля вибухає, і вгору здіймається хмара пари.",
  "A water jet that flashes into steam along its whole line.": "Струмінь води миттєво перетворюється на пару по всій довжині.",
- "Optional duel": "Дуель за бажанням"
+ "Optional duel": "Дуель за бажанням",
+ "A wall behind your target blocks the ambush. Look for open space.": "Стіна за ціллю завадить засідці. Шукай вільне місце.",
+ "Catch an incoming bolt. If none comes, the beast rushes in to bite.": "Перехопи снаряд. Якщо його не буде, звір кинеться кусати.",
+ "Aim at the ground beside a runner to pull them into a whirlpool.": "Цілься в землю поруч із ворогом на бігу, щоб затягти його у вир.",
+ "Aim ahead of a runner. Water drops from above after a short delay.": "Цілься перед ворогом на бігу. За мить згори впаде вода.",
+ "Hit a foe near a wall. The echo strikes back from behind.": "Поціль у ворога біля стіни. Відлуння вдарить його в спину.",
+ "Aim at the floor to slow a foe, then catch them with the expanding wave.": "Цілься в підлогу, щоб уповільнити ворога. Далі його наздожене хвиля.",
+ "Shoot across a path. The first crossing trips the wire.": "Стріляй упоперек шляху. Нитка спрацює за першого перетину.",
+ "Hit the floor in the same steam cloud as your foe to slow them.": "Влуч у підлогу в тій самій хмарі пари, що й ворог, аби сповільнити його.",
+ "Coat the floor with glass. You can slip on it too.": "Укрий підлогу склом. Ти теж можеш послизнутися.",
+ "Lay stone over a slippery patch to regain your footing.": "Виклади слизьку ділянку каменем, щоб повернути опору."
 }

@@ -850,5 +850,15 @@
  "None": "なし",
  "A fireball that bursts into a rising steam cloud on contact.": "火の玉が命中すると破裂し、蒸気の雲が立ち上る。",
  "A water jet that flashes into steam along its whole line.": "水流が端から端まで一瞬で蒸気に変わる。",
- "Optional duel": "任意の決闘"
+ "Optional duel": "任意の決闘",
+ "A wall behind your target blocks the ambush. Look for open space.": "標的の背後に壁があると奇襲できません。空きがある場所を狙いましょう。",
+ "Catch an incoming bolt. If none comes, the beast rushes in to bite.": "飛んでくる弾を捕らえます。弾が来なければ獣が走って噛みつきます。",
+ "Aim at the ground beside a runner to pull them into a whirlpool.": "走る敵の横の地面を狙うと、渦に引き込めます。",
+ "Aim ahead of a runner. Water drops from above after a short delay.": "走る敵の少し先を狙いましょう。少し遅れて上から水が落ちます。",
+ "Hit a foe near a wall. The echo strikes back from behind.": "壁際の敵に当てると、反響が背後から襲います。",
+ "Aim at the floor to slow a foe, then catch them with the expanding wave.": "床を狙って敵を遅くすると、広がる衝撃波が追いつきます。",
+ "Shoot across a path. The first crossing trips the wire.": "進路を横切るように撃ちましょう。最初に糸を横切ると作動します。",
+ "Hit the floor in the same steam cloud as your foe to slow them.": "敵がいる蒸気の雲の中で床を撃つと、敵の動きが鈍ります。",
+ "Coat the floor with glass. You can slip on it too.": "床をガラスで覆います。自分も滑るので注意しましょう。",
+ "Lay stone over a slippery patch to regain your footing.": "滑る場所に石を敷くと、足元が安定します。"
 }

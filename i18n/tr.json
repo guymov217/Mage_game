@@ -850,5 +850,15 @@
  "None": "Yok",
  "A fireball that bursts into a rising steam cloud on contact.": "Ateş topu çarptığı anda patlar ve bir buhar bulutu yükselir.",
  "A water jet that flashes into steam along its whole line.": "Su jeti bir anda baştan sona buhara dönüşür.",
- "Optional duel": "İsteğe bağlı düello"
+ "Optional duel": "İsteğe bağlı düello",
+ "A wall behind your target blocks the ambush. Look for open space.": "Hedefin arkasındaki duvar pusuyu engeller. Açık alan ara.",
+ "Catch an incoming bolt. If none comes, the beast rushes in to bite.": "Gelen atışı yakala. Atış gelmezse yaratık ısırmak için koşar.",
+ "Aim at the ground beside a runner to pull them into a whirlpool.": "Koşan rakibin yanındaki zemine nişan alıp onu girdaba çek.",
+ "Aim ahead of a runner. Water drops from above after a short delay.": "Koşan rakibin önüne nişan al. Kısa süre sonra yukarıdan su düşer.",
+ "Hit a foe near a wall. The echo strikes back from behind.": "Duvarın yanındaki rakibe vur. Yankı ona arkadan çarpar.",
+ "Aim at the floor to slow a foe, then catch them with the expanding wave.": "Zemine nişan alıp rakibi yavaşlat. Genişleyen dalga ona yetişir.",
+ "Shoot across a path. The first crossing trips the wire.": "Yolu kesecek şekilde ateş et. İlk geçişte tel tetiklenir.",
+ "Hit the floor in the same steam cloud as your foe to slow them.": "Rakibi yavaşlatmak için bulunduğu buhar bulutunun zeminine vur.",
+ "Coat the floor with glass. You can slip on it too.": "Zemini camla kapla. Sen de kayabilirsin.",
+ "Lay stone over a slippery patch to regain your footing.": "Kaygan yere taş döşe ve dengeni yeniden sağla."
 }

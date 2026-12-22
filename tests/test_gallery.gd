@@ -1,5 +1,5 @@
 extends Node
-## Real league handlers and one live courtyard, with an in-memory transport.
+## Real league handlers, courtyard and market, with an in-memory transport.
 ## No sockets, persisted account, matchmaking service or player profile.
 const Feed := preload("res://scripts/duel/league/gallery_feed.gd")
 const Frame := Feed.Frame
@@ -348,3 +348,128 @@ func test_local_3d_camera_tracks_a_wizard_and_resets_without_gameplay() -> void:
 	t.check(box.sent.is_empty(),"all camera changes stay local")
 	view.free()
 	box.free()
+
+
+func _fronts(market: Node3D) -> Array:
+	var seen := []
+	for i in 4:
+		var masonry := market.get_node_or_null("Facade%d_0"%i) as MultiMeshInstance3D
+		if masonry!=null and masonry.visible and masonry.multimesh.instance_count>0:
+			seen.append(i)
+	return seen
+
+
+func test_three_friends_see_actual_market_scenery_and_only_live_cover() -> void:
+	var m := Kit.start(self,{"mode":"net","arena":"bell_market","party":true,"players":3,
+		"dedicated":true,"local_slot":1,"probe":true})
+	m._fight()
+	await Kit.steps(self,4)
+	var host := Mail.new()
+	var feed := Feed.new()
+	feed.enabled = true
+	feed.request(host,{8:1},8,WATCH)
+	var now := Time.get_ticks_msec()
+	feed.update(host,m,"bell_market",now,12)
+	var frame: Dictionary = host.sent.back().packet
+	t.check(Feed.valid(frame,0) and var_to_bytes(frame).size()<=1200,"same compact public sample")
+	var props: Array = Frame.read(frame.scene,3).cover
+	t.eq(props.size(),6,"three walls and three wooden screens")
+	var count := Breakable.all.size()
+	var box := Mail.new()
+	var view := Client.new()
+	view.state = "watching"
+	view.net = box
+	var board := Board.new()
+	view.board = board
+	view.add_child(board)
+	add_child(view)
+	view.receive("duel_out",frame,1)
+	t.check(board.stage==null,"market opens on the map")
+	_key(view,KEY_C)
+	var stage := board.stage
+	if t.check(stage!=null and stage.market!=null,"three-player Bell Market selected"):
+		var market := stage.market
+		t.check(stage.own_world_3d and market.get_world_3d()!=m.court.get_world_3d(),"private viewing world")
+		t.check(market.has_node("Flagstones") and market.has_node("Moon") and not market.is_processing(),"paving, moon, static carillons")
+		t.eq(_fronts(market),[2,3],"wide camera sees the two far elevations")
+		t.check(stage.find_children("*","CollisionObject3D",true,false).is_empty(),"no physics bodies or areas")
+		t.check(DuelMatch.current==m and Breakable.all.size()==count,"no second duel or extra cover in the registry")
+		if t.eq(stage.cover.get_child_count(),6,"one model for each reported piece"):
+			for i in props.size():
+				var piece := stage.cover.get_child(i) as Node3D
+				var model := "ac_low_wall" if i<3 else "ac_wood_screen"
+				var mesh := piece is MeshInstance3D or not piece.find_children("*","MeshInstance3D",true,false).is_empty()
+				t.check(String(piece.name).begins_with(model) and mesh,
+					"known voxel art for %s"%model)
+				t.check(piece.position.is_equal_approx(props[i][0]) and absf(angle_difference(piece.rotation.y,props[i][1]))<0.001,
+					"reported placement and rotation")
+		m.court.screens[0].away()
+		feed.update(host,m,"bell_market",now+200,12)
+		var remaining: Dictionary = host.sent.back().packet
+		view.receive("duel_out",remaining,1)
+		t.check(board.stage==stage and stage.market==market and stage.cover.get_child_count()==5,"remove broken screen, keep scenery")
+		_key(view,KEY_RIGHT)
+		# A follow camera behind the south gate must see through that
+		# facade. Move to the centre and all four fronts return.
+		var edge := remaining.duplicate(true)
+		edge.seq += 1
+		edge.figures[0][0] = Vector2(0,13)
+		edge.scene[Frame.HEADER+2] = 128
+		view.receive("duel_out",edge,1)
+		stage._process(Feed.PERIOD)
+		t.check(stage.eye.position.z>14 and stage.selected==0,"follow crosses the south wall")
+		t.eq(_fronts(market),[1,2,3],"only the obstructing frontage is hidden")
+		var centre := edge.duplicate(true)
+		centre.seq += 1
+		centre.figures[0][0] = Vector2.ZERO
+		view.receive("duel_out",centre,1)
+		stage._process(Feed.PERIOD)
+		t.eq(_fronts(market),[0,1,2,3],"restore all four fronts inside the square")
+		_key(view,KEY_SPACE)
+		t.eq(_fronts(market),[2,3],"restore the wide sightline")
+		var fresh := centre.duplicate(true)
+		fresh.seq += 1
+		fresh.round += 1
+		view.receive("duel_out",fresh,1)
+		t.check(board.stage!=stage and board.stage.market!=market and stage.is_queued_for_deletion(),"new round replaces the scenery")
+		_key(view,KEY_C)
+		t.check(board.stage==null and board.sheet.seq==fresh.seq,"map retains the latest sample")
+		_key(view,KEY_C)
+		var last := board.stage
+		view._dropped()
+		t.check(board.stage==null and last.is_queued_for_deletion() and box.left,"disconnect retires the viewport")
+		await Kit.steps(self,3)
+		t.check(not is_instance_valid(market) and not is_instance_valid(last),"no stale scene after leaving")
+	t.check(box.sent.is_empty(),"no camera or scenery messages")
+	view.free()
+	box.free()
+	host.free()
+	await Kit.close(self,m)
+
+
+func test_unrecognised_market_layouts_keep_the_miniature_or_map() -> void:
+	var board := Board.new()
+	add_child(board)
+	var side := float(Tuning.arr("relics.side_m")[1])
+	var square := Rect2(-Vector2.ONE*side*0.5,Vector2.ONE*side)
+	for i in 5:
+		var seats := 4 if i==0 else 3
+		var frame := _frame(i+1,seats)
+		frame.arena = "lake" if i==1 else "bell_market"
+		frame.area = square
+		if i==2:
+			frame.area.position.x += 1.0
+		frame.coop = i==3
+		frame.scene = _scene(seats,1)
+		board.accept(frame)
+		if i==0:
+			board.toggle_stage()
+		t.eq(board.stage.market!=null,i==4,"restrict the art to the centred three-player friends square")
+		t.eq(board.stage.cover.get_child_count(),2,"unrecognised pillar uses the ordinary model and cap")
+	var classic := board.sheet.duplicate(true)
+	classic.erase("scene")
+	classic.seq += 1
+	board.accept(classic)
+	board.toggle_stage()
+	t.check(board.stage==null,"legacy market frame falls back to the map and stays there")
+	board.free()

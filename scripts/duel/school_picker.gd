@@ -294,6 +294,34 @@ func _text(on: Control, line: String, at: Vector2, width: float, px: int, color:
 	on.draw_string(face, at, line, HORIZONTAL_ALIGNMENT_CENTER, width, px, color)
 
 
+# The desk shows one recipe. The actual order still comes from the stroke.
+static func bolt_hint(choices: Array) -> String:
+	if choices.size() != 2:
+		return ""
+	match choices[0] + "+" + choices[1]:
+		"two_bars+claws":
+			return Loc.t("A wall behind your target blocks the ambush. Look for open space.")
+		"claws+two_bars":
+			return Loc.t("Catch an incoming bolt. If none comes, the beast rushes in to bite.")
+		"wave+X":
+			return Loc.t("Aim at the ground beside a runner to pull them into a whirlpool.")
+		"X+wave":
+			return Loc.t("Aim ahead of a runner. Water drops from above after a short delay.")
+		"three_arcs+hourglass":
+			return Loc.t("Hit a foe near a wall. The echo strikes back from behind.")
+		"hourglass+three_arcs":
+			return Loc.t("Aim at the floor to slow a foe, then catch them with the expanding wave.")
+		"Z+crescent":
+			return Loc.t("Shoot across a path. The first crossing trips the wire.")
+		"crescent+Z":
+			return Loc.t("Hit the floor in the same steam cloud as your foe to slow them.")
+		"S+triangle":
+			return Loc.t("Coat the floor with glass. You can slip on it too.")
+		"S+square":
+			return Loc.t("Lay stone over a slippery patch to regain your footing.")
+	return ""
+
+
 func _draw_page() -> void:
 	for x in [106, 375, 1110, 1379]:
 		_page.draw_line(Vector2(x, 59), Vector2(x + 115, 59), Color(GOLD, 0.55), 1.4)
@@ -320,6 +348,9 @@ func _draw_page() -> void:
 	var ending := Loc.t("Bolt")
 	var academy := _forms().has("raise")
 	if academy:
+		var tip := bolt_hint(_choices)
+		if not tip.is_empty():
+			_text(_page, Loc.t("Bolt") + "   ·   " + tip, Vector2(245, 741), 900, 21, GOLD)
 		_text(_page, Loc.t("Flick down for a Rune or up for a Raise. Aim at the floor and click."), Vector2(245, 838), 900, 22, GOLD)
 	if _choices == ["square"]:
 		ending = Loc.t("Raise")
@@ -334,7 +365,7 @@ func _draw_page() -> void:
 	elif _choices == ["triangle"]:
 		hint = Loc.t("Draw a triangle, then a wide flat loop below it. Release to orbit ice shards.")
 		how = Loc.t("Bolt") + "    " + how
-	var y := 835 if _choices == ["square"] else (766 if academy else 779)
+	var y := 835 if _choices == ["square"] else (772 if academy else 779)
 	_text(_page, hint, Vector2(245, y), 900, 23, MINT)
 	_text(_page, how, Vector2(245, y + 32), 900, 23, PAPER)
 	_text(_page, ending, Vector2(96, 828), 150, 22, MINT)

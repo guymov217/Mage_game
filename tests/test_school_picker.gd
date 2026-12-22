@@ -19,6 +19,27 @@ class GuidePen extends StrokeSynth:
 		return out
 
 
+func test_order_changes_the_advice_and_uses_the_active_language() -> void:
+	var examples := [["two_bars","claws"],["claws","two_bars"],["wave","X"],["X","wave"],["three_arcs","hourglass"],["hourglass","three_arcs"],["Z","crescent"],["crescent","Z"],["S","triangle"],["S","square"]]
+	var old := Loc.code()
+	var total := 0
+	for lang: Array in Loc.LANGS:
+		Loc.apply(lang[0])
+		var seen := {}
+		for pair: Array in examples:
+			var line := Picker.bolt_hint(pair)
+			t.check(not line.is_empty() and not seen.has(line), str(lang[0]) + " distinct advice for " + str(pair))
+			seen[line] = true
+			var face := HubFonts.face(true)
+			var width := face.get_string_size(Loc.t("Bolt") + "   ·   " + line, HORIZONTAL_ALIGNMENT_LEFT, -1, 14).x
+			t.check(width <= 888, str(lang[0]) + " advice fits before clipping")
+			total += 1
+	Loc.apply(old)
+	for other in [[], ["wave"], ["triangle", "S"], ["square", "S"], ["M", "wave"], ["Z", "Z"]]:
+		t.eq(Picker.bolt_hint(other), "", "no advice for a different recipe")
+	t.eq(total, 160, "ten recipe hints in all languages")
+
+
 func test_picker_limits_real_input_and_remembers_order() -> void:
 	var m := Kit.start(self, {"mode": "bot", "foe": "bot", "party": true})
 	var player: Caster = m.casters[0]

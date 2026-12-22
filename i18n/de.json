@@ -850,5 +850,15 @@
  "None": "Keine",
  "A fireball that bursts into a rising steam cloud on contact.": "Beim Aufprall platzt der Feuerball und eine Dampfwolke steigt auf.",
  "A water jet that flashes into steam along its whole line.": "Der Wasserstrahl verdampft schlagartig auf ganzer Länge.",
- "Optional duel": "Freiwilliges Duell"
+ "Optional duel": "Freiwilliges Duell",
+ "A wall behind your target blocks the ambush. Look for open space.": "Eine Wand hinter dem Ziel blockiert den Hinterhalt. Achte auf freien Platz.",
+ "Catch an incoming bolt. If none comes, the beast rushes in to bite.": "Fang ein Geschoss ab. Bleibt es aus, stürmt die Bestie los und beißt.",
+ "Aim at the ground beside a runner to pull them into a whirlpool.": "Ziele neben einen laufenden Gegner. Der Strudel zieht ihn hinein.",
+ "Aim ahead of a runner. Water drops from above after a short delay.": "Ziele vor den Läufer. Kurz darauf stürzt Wasser von oben herab.",
+ "Hit a foe near a wall. The echo strikes back from behind.": "Triff einen Gegner vor einer Wand. Das Echo trifft ihn von hinten.",
+ "Aim at the floor to slow a foe, then catch them with the expanding wave.": "Am Boden verlangsamt die Blase den Gegner, dann trifft ihn die Welle.",
+ "Shoot across a path. The first crossing trips the wire.": "Schieß quer über den Weg. Beim ersten Kreuzen löst der Draht aus.",
+ "Hit the floor in the same steam cloud as your foe to slow them.": "Triff den Boden in der Dampfwolke des Gegners, um ihn zu bremsen.",
+ "Coat the floor with glass. You can slip on it too.": "Bedecke den Boden mit Glas. Auch du kannst darauf ausrutschen.",
+ "Lay stone over a slippery patch to regain your footing.": "Lege Stein auf glatten Boden, um wieder Halt zu finden."
 }

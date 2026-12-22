@@ -850,5 +850,15 @@
  "None": "Нет",
  "A fireball that bursts into a rising steam cloud on contact.": "При ударе огненный шар взрывается, и облако пара поднимается вверх.",
  "A water jet that flashes into steam along its whole line.": "Струя воды мгновенно превращается в пар по всей длине.",
- "Optional duel": "Дуэль по желанию"
+ "Optional duel": "Дуэль по желанию",
+ "A wall behind your target blocks the ambush. Look for open space.": "Стена за целью помешает засаде. Ищите открытое место.",
+ "Catch an incoming bolt. If none comes, the beast rushes in to bite.": "Перехватите снаряд. Если его не будет, зверь бросится кусать.",
+ "Aim at the ground beside a runner to pull them into a whirlpool.": "Цельтесь в землю рядом с бегущим врагом, чтобы втянуть его в водоворот.",
+ "Aim ahead of a runner. Water drops from above after a short delay.": "Цельтесь перед бегущим врагом. Вскоре сверху обрушится вода.",
+ "Hit a foe near a wall. The echo strikes back from behind.": "Поразите врага у стены. Эхо ударит ему в спину.",
+ "Aim at the floor to slow a foe, then catch them with the expanding wave.": "Цельтесь в пол, чтобы замедлить врага. Затем его настигнет волна.",
+ "Shoot across a path. The first crossing trips the wire.": "Выстрелите поперёк пути. Нить сработает при первом пересечении.",
+ "Hit the floor in the same steam cloud as your foe to slow them.": "Попадите в пол в том же облаке пара, где стоит враг, чтобы замедлить его.",
+ "Coat the floor with glass. You can slip on it too.": "Покройте пол стеклом. Вы тоже можете поскользнуться.",
+ "Lay stone over a slippery patch to regain your footing.": "Положите камни на скользкий пол, чтобы вернуть опору."
 }

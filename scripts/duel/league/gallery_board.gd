@@ -30,7 +30,8 @@ func _ready() -> void:
 func accept(frame: Dictionary) -> void:
 	var keep_stage := stage!=null and frame.has("scene")
 	if not status.is_empty() or sheet.is_empty() or sheet.session!=frame.session or sheet.round!=frame.round \
-			or sheet.arena!=frame.arena or sheet.area!=frame.area or sheet.teams!=frame.teams or scores.size()!=frame.score.size():
+			or sheet.arena!=frame.arena or sheet.area!=frame.area or sheet.teams!=frame.teams or sheet.coop!=frame.coop \
+			or scores.size()!=frame.score.size():
 		close_stage()
 		trails.clear()
 		selected = -1
@@ -59,7 +60,8 @@ func accept(frame: Dictionary) -> void:
 func _update_stage() -> void:
 	if stage==null:
 		stage = Stage.new()
-		stage.install(self,sheet.area,sheet.arena)
+		var friends: int = 0 if sheet.coop or sheet.teams else sheet.figures.size()
+		stage.install(self,sheet.area,sheet.arena,friends)
 	var colors := []
 	for slot in scores.size():
 		colors.append(_color(slot))

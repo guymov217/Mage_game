@@ -850,5 +850,15 @@
  "None": "无",
  "A fireball that bursts into a rising steam cloud on contact.": "火球击中目标后炸开，升起一团蒸汽。",
  "A water jet that flashes into steam along its whole line.": "整道水柱瞬间化为蒸汽。",
- "Optional duel": "可选决斗"
+ "Optional duel": "可选决斗",
+ "A wall behind your target blocks the ambush. Look for open space.": "目标身后的墙会挡住伏击。找个背后空旷的目标。",
+ "Catch an incoming bolt. If none comes, the beast rushes in to bite.": "拦截飞来的弹体。如果没有弹体，野兽会冲过去撕咬。",
+ "Aim at the ground beside a runner to pull them into a whirlpool.": "瞄准奔跑中敌人身旁的地面，把对方卷入漩涡。",
+ "Aim ahead of a runner. Water drops from above after a short delay.": "瞄准敌人奔跑路线的前方。片刻后，水会从上方落下。",
+ "Hit a foe near a wall. The echo strikes back from behind.": "击中靠墙的敌人，回声会从背后袭来。",
+ "Aim at the floor to slow a foe, then catch them with the expanding wave.": "瞄准地面让敌人减速，接着扩散的冲击波会追上敌人。",
+ "Shoot across a path. The first crossing trips the wire.": "横穿道路发射。首次穿过绊线时会触发效果。",
+ "Hit the floor in the same steam cloud as your foe to slow them.": "击中敌人所在蒸汽云里的地面，使其减速。",
+ "Coat the floor with glass. You can slip on it too.": "用玻璃覆盖地面。自己也会打滑。",
+ "Lay stone over a slippery patch to regain your footing.": "在湿滑处铺石板，重新站稳脚步。"
 }

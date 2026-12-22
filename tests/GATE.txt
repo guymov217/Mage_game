@@ -371,6 +371,8 @@ test_master_vault
 test_school_tides
 test_master_wings
 test_gate_beast
+test_gate_choice
+test_gate_obstruction
 test_master_final
 test_school_resonance
 test_chapter_duel

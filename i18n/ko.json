@@ -850,5 +850,15 @@
  "None": "없음",
  "A fireball that bursts into a rising steam cloud on contact.": "불덩이가 부딪히면 폭발하며 수증기 구름이 피어오릅니다.",
  "A water jet that flashes into steam along its whole line.": "물줄기 전체가 순식간에 수증기로 변합니다.",
- "Optional duel": "선택 결투"
+ "Optional duel": "선택 결투",
+ "A wall behind your target blocks the ambush. Look for open space.": "대상 뒤에 벽이 있으면 기습이 막힙니다. 뒤에 빈 곳이 있는지 확인하세요.",
+ "Catch an incoming bolt. If none comes, the beast rushes in to bite.": "날아오는 투사체를 잡습니다. 아무것도 오지 않으면 야수가 달려가 물어뜯습니다.",
+ "Aim at the ground beside a runner to pull them into a whirlpool.": "달리는 적 옆의 땅을 조준해 소용돌이로 끌어당기세요.",
+ "Aim ahead of a runner. Water drops from above after a short delay.": "달리는 적 앞을 조준하세요. 잠시 후 위에서 물이 떨어집니다.",
+ "Hit a foe near a wall. The echo strikes back from behind.": "벽 가까이 있는 적을 맞히면 메아리가 적의 뒤를 덮칩니다.",
+ "Aim at the floor to slow a foe, then catch them with the expanding wave.": "바닥을 조준해 적을 느리게 하면 퍼지는 충격파가 적을 따라잡습니다.",
+ "Shoot across a path. The first crossing trips the wire.": "길을 가로질러 쏘세요. 처음으로 선을 지날 때 발동합니다.",
+ "Hit the floor in the same steam cloud as your foe to slow them.": "적이 있는 증기 구름 속 바닥을 맞히면 적이 느려집니다.",
+ "Coat the floor with glass. You can slip on it too.": "바닥을 유리로 덮습니다. 자신도 미끄러질 수 있습니다.",
+ "Lay stone over a slippery patch to regain your footing.": "미끄러운 곳에 돌을 깔아 발을 단단히 디디세요."
 }

@@ -46,6 +46,13 @@ func dress(court: Courtyard, bounds: Rect2, id: String) -> void:
 
 
 func _paving(court: Courtyard, bounds: Rect2, room: int) -> void:
+	var mat := _flagstones(bounds, room)
+	# Party and team layouts can be assigned later in the same frame.
+	_rondels.call_deferred(court, mat)
+
+
+## Also used by the gallery, where the feed has no spawn markers.
+func _flagstones(bounds: Rect2, room: int) -> ShaderMaterial:
 	var mesh := PlaneMesh.new()
 	mesh.size = bounds.size + Vector2(9, 9)
 	var mat := ShaderMaterial.new()
@@ -60,8 +67,7 @@ func _paving(court: Courtyard, bounds: Rect2, room: int) -> void:
 	floor_mesh.layers |= Fx.GROUND_LAYER
 	floor_mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(floor_mesh)
-	# Party and team layouts can be assigned later in the same frame.
-	_rondels.call_deferred(court, mat)
+	return mat
 
 
 func _rondels(court: Courtyard, mat: ShaderMaterial) -> void:
@@ -76,7 +82,7 @@ func _rondels(court: Courtyard, mat: ShaderMaterial) -> void:
 	mat.set_shader_parameter("seat_count", mini(8, court.spawns.size()))
 
 
-func _light(room: int) -> void:
+func _light(room: int) -> Environment:
 	var world := WorldEnvironment.new()
 	var env := Environment.new()
 	var sky := Sky.new()
@@ -115,6 +121,7 @@ func _light(room: int) -> void:
 	moon.light_energy = [0.76, 0.88, 0.86][room]
 	moon.shadow_enabled = true
 	add_child(moon)
+	return env
 
 
 func _block(p: Vector3, size: Vector3, tint: Color, kind := Surface.MASONRY, axes := Basis.IDENTITY) -> void:

@@ -850,5 +850,15 @@
  "None": "Nenhum",
  "A fireball that bursts into a rising steam cloud on contact.": "Ao atingir o alvo, a bola de fogo explode e levanta uma nuvem de vapor.",
  "A water jet that flashes into steam along its whole line.": "O jato de água se transforma em vapor em toda a sua extensão num instante.",
- "Optional duel": "Duelo opcional"
+ "Optional duel": "Duelo opcional",
+ "A wall behind your target blocks the ambush. Look for open space.": "Uma parede atrás do alvo bloqueia a emboscada. Procure espaço livre.",
+ "Catch an incoming bolt. If none comes, the beast rushes in to bite.": "Capture um projétil. Se nenhum vier, a fera avança para morder.",
+ "Aim at the ground beside a runner to pull them into a whirlpool.": "Mire no chão ao lado de quem corre para puxar a pessoa para o redemoinho.",
+ "Aim ahead of a runner. Water drops from above after a short delay.": "Mire à frente de quem corre. Logo depois, a água cairá do alto.",
+ "Hit a foe near a wall. The echo strikes back from behind.": "Acerte um inimigo perto da parede. O eco vai atingi-lo pelas costas.",
+ "Aim at the floor to slow a foe, then catch them with the expanding wave.": "Mire no chão para retardar o inimigo antes que a onda o alcance.",
+ "Shoot across a path. The first crossing trips the wire.": "Atire de um lado ao outro do caminho. A primeira travessia ativa o fio.",
+ "Hit the floor in the same steam cloud as your foe to slow them.": "Acerte o chão na mesma nuvem de vapor do inimigo para deixá-lo lento.",
+ "Coat the floor with glass. You can slip on it too.": "Cubra o chão de vidro. Você também pode escorregar.",
+ "Lay stone over a slippery patch to regain your footing.": "Cubra o piso escorregadio com pedras para recuperar a firmeza."
 }

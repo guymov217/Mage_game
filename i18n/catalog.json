@@ -2684,5 +2684,35 @@
  ],
  "Optional duel": [
   "scripts/ordan/hub/chapter_duel.gd"
+ ],
+ "A wall behind your target blocks the ambush. Look for open space.": [
+  "scripts/duel/school_picker.gd"
+ ],
+ "Catch an incoming bolt. If none comes, the beast rushes in to bite.": [
+  "scripts/duel/school_picker.gd"
+ ],
+ "Aim at the ground beside a runner to pull them into a whirlpool.": [
+  "scripts/duel/school_picker.gd"
+ ],
+ "Aim ahead of a runner. Water drops from above after a short delay.": [
+  "scripts/duel/school_picker.gd"
+ ],
+ "Hit a foe near a wall. The echo strikes back from behind.": [
+  "scripts/duel/school_picker.gd"
+ ],
+ "Aim at the floor to slow a foe, then catch them with the expanding wave.": [
+  "scripts/duel/school_picker.gd"
+ ],
+ "Shoot across a path. The first crossing trips the wire.": [
+  "scripts/duel/school_picker.gd"
+ ],
+ "Hit the floor in the same steam cloud as your foe to slow them.": [
+  "scripts/duel/school_picker.gd"
+ ],
+ "Coat the floor with glass. You can slip on it too.": [
+  "scripts/duel/school_picker.gd"
+ ],
+ "Lay stone over a slippery patch to regain your footing.": [
+  "scripts/duel/school_picker.gd"
  ]
 }

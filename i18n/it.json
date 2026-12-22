@@ -850,5 +850,15 @@
  "None": "Nessuno",
  "A fireball that bursts into a rising steam cloud on contact.": "All’impatto la palla di fuoco esplode e si alza una nube di vapore.",
  "A water jet that flashes into steam along its whole line.": "Il getto d’acqua si trasforma all’istante in vapore per tutta la sua lunghezza.",
- "Optional duel": "Duello facoltativo"
+ "Optional duel": "Duello facoltativo",
+ "A wall behind your target blocks the ambush. Look for open space.": "Un muro dietro il bersaglio blocca l’agguato. Cerca uno spazio libero.",
+ "Catch an incoming bolt. If none comes, the beast rushes in to bite.": "Intercetta un colpo. Se non arriva, la bestia corre a mordere.",
+ "Aim at the ground beside a runner to pull them into a whirlpool.": "Mira a terra accanto a chi corre per attirarlo nel vortice.",
+ "Aim ahead of a runner. Water drops from above after a short delay.": "Mira davanti a chi corre. Poco dopo cadrà acqua dall’alto.",
+ "Hit a foe near a wall. The echo strikes back from behind.": "Colpisci un nemico vicino a un muro. L’eco lo colpirà alle spalle.",
+ "Aim at the floor to slow a foe, then catch them with the expanding wave.": "Mira a terra per rallentare il nemico prima che l’onda lo raggiunga.",
+ "Shoot across a path. The first crossing trips the wire.": "Spara di traverso sul sentiero. Il primo passaggio attiva il filo.",
+ "Hit the floor in the same steam cloud as your foe to slow them.": "Colpisci il terreno nella nuvola di vapore del nemico per rallentarlo.",
+ "Coat the floor with glass. You can slip on it too.": "Copri il suolo di vetro. Anche tu puoi scivolare.",
+ "Lay stone over a slippery patch to regain your footing.": "Posa lastre di pietra sul suolo scivoloso per ritrovare l’equilibrio."
 }

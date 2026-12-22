@@ -4,6 +4,7 @@ extends Node
 ## A blinking hunter can try a new angle only after a clean miss.
 const Look := preload("res://scripts/duel/gate_beast_art.gd")
 const Art := preload("res://scripts/duel/school_fx.gd")
+const Scar := preload("res://scripts/duel/gate_scar.gd")
 const U := Vector3.UP
 const WALL := VoxelPart.LAYER_WORLD | Breakable.LAYER_RUBBLE
 const BLOCK := WALL | VoxelPart.LAYER_BODY | VoxelPart.LAYER_WEAPON | VoxelPart.LAYER_CORPSE
@@ -130,14 +131,31 @@ func _warn() -> void:
 	var side := -1.0 if retry else 1.0
 	forward = _facing().rotated(U, side * deg_to_rad(float(cfg.flank_deg)))
 	gate = mark - forward * float(cfg.gate_m)
-	if not lab._clear(source.torso.global_position, mark) or not _free_gate(mark):
+	if not lab._clear(source.torso.global_position, mark):
 		_end("wall")
+		return
+	if not _free_gate(mark):
+		_denied()
 		return
 	exit_live = true
 	stage = "warn"
 	phase_s = float(cfg.again_s if retry else cfg.warn_s)
 	mouth = gate
 	_cue(gate, false)
+
+
+# The gate failed the existing exit check. Record only a visible wall
+# contact, end the cast immediately, and let the wall artwork fade alone.
+func _denied() -> void:
+	var stamp := Scar.contact(lab, source, foe, mark, gate, float(cfg.clearance_m))
+	_end("wall")
+	if stamp.is_empty():
+		return
+	last.scar = stamp
+	if DisplayServer.get_name() != "headless":
+		var detail := Scar.new()
+		duel.court.add_child(detail)
+		detail.begin(stamp.at, stamp.normal)
 
 
 func _physics_process(dt: float) -> void:
@@ -160,7 +178,7 @@ func _physics_process(dt: float) -> void:
 		"warn":
 			if phase_s <= 0.0:
 				if not _free_gate(mark):
-					_end("wall")
+					_denied()
 					return
 				_bite()
 		"bite":

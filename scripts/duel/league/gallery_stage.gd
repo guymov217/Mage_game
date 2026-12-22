@@ -2,6 +2,7 @@ extends SubViewport
 ## A read-only model in its own World3D. No court, colliders, wizard
 ## controllers, projectiles or physics are created on a spectator's machine.
 const Feed := preload("res://scripts/duel/league/gallery_feed.gd")
+const Market := preload("res://scripts/ordan/maps/market_views.gd")
 const RIM := Color("dea965")
 const INK := Color("102437")
 const FLOORS := {"lake":"244860","library":"423642","alchemy_lab":"234252",
@@ -9,6 +10,7 @@ const FLOORS := {"lake":"244860","library":"423642","alchemy_lab":"234252",
 var eye := Camera3D.new()
 var actors := []
 var cover := Node3D.new()
+var market: Market
 var shots := []
 var selected := -1
 var _layout := []
@@ -18,7 +20,7 @@ var _elapsed := 0.0
 var _materials := {}
 
 
-func install(board: Control, area: Rect2, arena: String) -> void:
+func install(board: Control, area: Rect2, arena: String, friends := 0) -> void:
 	size = Vector2i(960,600)
 	own_world_3d = true
 	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
@@ -27,6 +29,28 @@ func install(board: Control, area: Rect2, arena: String) -> void:
 	add_child(eye)
 	add_child(cover)
 	eye.current = true
+	_centre = Vector3(area.get_center().x,1,area.get_center().y)
+	var x := area.size.x
+	var z := area.size.y
+	_wide = maxf((x*0.924+z*0.383)/1.6, (z*0.924+x*0.383)*0.707) * 1.08 + 3.0
+	# Never build from a network-supplied path or arbitrary floor size.
+	if arena=="bell_market" and friends==3:
+		var side := float(Tuning.arr("relics.side_m")[1])
+		var bounds := Rect2(-Vector2.ONE*side*0.5,Vector2.ONE*side)
+		if area==bounds:
+			market = Market.new()
+			market.name = "BellMarket"
+			add_child(market)
+			market.gallery(bounds)
+			# Frame the exposed edges of the paving like a small gaming board.
+			var span := side + 9.0
+			_piece(market, Vector3.DOWN*0.14, Vector3(span+0.28,0.26,span+0.28), RIM)
+			_piece(market, Vector3.DOWN*0.64, Vector3(span,0.74,span), INK)
+			_piece(market, Vector3.DOWN*1.12, Vector3(span-0.34,0.22,span-0.34), RIM)
+			# Include the two far belfries above the playable square.
+			_centre.y += 3.3
+			_wide += 14.0
+			return
 	var env := Environment.new()
 	env.background_mode = Environment.BG_COLOR
 	env.background_color = Color("0b182b")
@@ -78,10 +102,8 @@ func _ground(area: Rect2, tone: Color) -> void:
 	var base := Node3D.new()
 	add_child(base)
 	base.position = Vector3(area.get_center().x,0,area.get_center().y)
-	_centre = base.position + Vector3.UP
 	var x := area.size.x
 	var z := area.size.y
-	_wide = maxf((x*0.924+z*0.383)/1.6, (z*0.924+x*0.383)*0.707) * 1.08 + 3.0
 	_piece(base,Vector3.DOWN*0.42,Vector3(x+0.35,0.32,z+0.35),RIM)
 	_piece(base,Vector3.DOWN*0.15,Vector3(x,0.3,z),tone)
 	for i in range(-4,5):
@@ -133,6 +155,28 @@ func _actor(slot: int, tint: Color) -> Dictionary:
 	return {"root":root,"robe":robe,"ward":ward,"spark":spark,"fallen":fallen,"tag":tag}
 
 
+## The public frame contains dimensions rounded to 5 cm and no base
+## elevation. Only the two known ground-level market models qualify.
+func _market_cover(dims: Vector3, at: Vector3, yaw: float) -> bool:
+	var asset: String
+	if dims.is_equal_approx(Vector3(3.10,0.90,0.60)):
+		asset = "ac_low_wall"
+	elif dims.is_equal_approx(Vector3(2.40,1.80,0.15)):
+		asset = "ac_wood_screen"
+	else:
+		return false
+	var model := VoxelArt.make(asset)
+	if model==null:
+		return false
+	model.name = "%s_%d"%[asset,cover.get_child_count()]
+	model.position = at
+	model.rotation.y = yaw
+	cover.add_child(model)
+	if asset=="ac_low_wall":
+		Market.Models.accent(model,"bell_market")
+	return true
+
+
 func _props(layout: Array) -> void:
 	if layout==_layout:
 		return
@@ -141,6 +185,8 @@ func _props(layout: Array) -> void:
 		item.free()
 	for prop: Array in layout:
 		var dims: Vector3 = prop[2]
+		if market!=null and _market_cover(dims,prop[0],prop[1]):
+			continue
 		var column := dims.x==0
 		if column:
 			dims.x = dims.z
@@ -223,6 +269,8 @@ func _position_eye() -> void:
 		var ahead := target.basis.z
 		eye.position = target.position - ahead*7.5 + Vector3.UP*5.8
 		eye.look_at(target.position+ahead*2.5)
+	if market!=null:
+		market.sightline(eye.position)
 
 
 func _process(dt: float) -> void:

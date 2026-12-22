@@ -11,13 +11,34 @@ const CANVAS := Color("dfbe91")
 var _court: Courtyard
 var _pendulums: Array[Node3D] = []
 var _seconds := 0.0
+var _fronts: Array[Dictionary] = []
 
 
 func dress(court: Courtyard, bounds: Rect2, _id: String) -> void:
 	_court = court
 	_light(0)
 	_paving(court, bounds, 3)
+	_streets(bounds, false)
+
+
+## Scenery only. Static tower bells are outside the ward. The gallery
+## receives no state for the interactive bells, signs, seeds or flasks.
+func gallery(bounds: Rect2) -> void:
+	set_process(false)
+	var env := _light(0)
+	# The wide camera looks through much more air than a player's camera.
+	env.fog_density *= 0.24
+	# There is no horizon beyond the cutaway edges of the model.
+	env.background_mode = Environment.BG_COLOR
+	env.background_color = Color("152540")
+	env.sky = null
+	_flagstones(bounds, 3)
+	_streets(bounds, true)
+
+
+func _streets(bounds: Rect2, cutaway: bool) -> void:
 	for side in 4:
+		var first := get_child_count()
 		_rng.seed = 7351 + side % 2
 		var axis := Basis(Vector3.UP, side * PI * 0.5)
 		var half := bounds.size.x * 0.5
@@ -26,6 +47,22 @@ func dress(court: Courtyard, bounds: Rect2, _id: String) -> void:
 		_frontage(half, dye)
 		_tower(dye)
 		_flush(side)
+		if cutaway:
+			var parts: Array[Node3D] = []
+			for i in range(first, get_child_count()):
+				var node := get_child(i) as Node3D
+				if node != null and not node is Light3D:
+					parts.append(node)
+			_fronts.append({"parts":parts, "outward":axis.z, "edge":half - 0.35})
+
+
+## Hide only scenery between the lens and the square. Keep the street
+## lighting, the opposing elevations and all reported cover in place.
+func sightline(camera: Vector3) -> void:
+	for front: Dictionary in _fronts:
+		var show_front: bool = camera.dot(front.outward) < front.edge
+		for part: Node3D in front.parts:
+			part.visible = show_front
 
 
 func _process(dt: float) -> void:

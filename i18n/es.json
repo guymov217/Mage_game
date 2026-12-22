@@ -850,5 +850,15 @@
  "None": "Ninguno",
  "A fireball that bursts into a rising steam cloud on contact.": "Al impactar, la bola de fuego estalla y forma una nube de vapor que se eleva.",
  "A water jet that flashes into steam along its whole line.": "El chorro de agua se convierte al instante en vapor a lo largo de todo su recorrido.",
- "Optional duel": "Duelo opcional"
+ "Optional duel": "Duelo opcional",
+ "A wall behind your target blocks the ambush. Look for open space.": "Una pared detrás del objetivo frena la emboscada. Busca un hueco.",
+ "Catch an incoming bolt. If none comes, the beast rushes in to bite.": "Atrapa un proyectil. Si no llega ninguno, la bestia corre a morder.",
+ "Aim at the ground beside a runner to pull them into a whirlpool.": "Apunta al suelo junto a quien corre para atraerlo al remolino.",
+ "Aim ahead of a runner. Water drops from above after a short delay.": "Apunta delante de quien corre. Poco después caerá agua desde arriba.",
+ "Hit a foe near a wall. The echo strikes back from behind.": "Golpea a un rival junto a una pared. El eco le dará por detrás.",
+ "Aim at the floor to slow a foe, then catch them with the expanding wave.": "Apunta al suelo para frenar al rival y atraparlo con la onda expansiva.",
+ "Shoot across a path. The first crossing trips the wire.": "Dispara a través del camino. El primer cruce activa el hilo.",
+ "Hit the floor in the same steam cloud as your foe to slow them.": "Golpea el suelo de la nube de vapor que oculta al rival para frenarlo.",
+ "Coat the floor with glass. You can slip on it too.": "Cubre el suelo de cristal. Tú también puedes resbalar.",
+ "Lay stone over a slippery patch to regain your footing.": "Coloca piedra sobre el suelo resbaladizo para recuperar el equilibrio."
 }

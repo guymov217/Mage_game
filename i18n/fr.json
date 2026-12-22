@@ -850,5 +850,15 @@
  "None": "Aucun",
  "A fireball that bursts into a rising steam cloud on contact.": "À l’impact, la boule de feu éclate et un nuage de vapeur s’élève.",
  "A water jet that flashes into steam along its whole line.": "Le jet d’eau se transforme aussitôt en vapeur sur toute sa longueur.",
- "Optional duel": "Duel facultatif"
+ "Optional duel": "Duel facultatif",
+ "A wall behind your target blocks the ambush. Look for open space.": "Un mur derrière la cible bloque l’embuscade. Vise un espace dégagé.",
+ "Catch an incoming bolt. If none comes, the beast rushes in to bite.": "Intercepte un projectile. Sinon, la bête fonce pour mordre.",
+ "Aim at the ground beside a runner to pull them into a whirlpool.": "Vise le sol à côté d’un ennemi en course pour l’attirer dans le tourbillon.",
+ "Aim ahead of a runner. Water drops from above after a short delay.": "Vise devant un ennemi en course. L’eau tombera peu après.",
+ "Hit a foe near a wall. The echo strikes back from behind.": "Touche un ennemi près d’un mur. L’écho le frappera dans le dos.",
+ "Aim at the floor to slow a foe, then catch them with the expanding wave.": "Vise le sol pour ralentir la cible avant que l’onde ne la rattrape.",
+ "Shoot across a path. The first crossing trips the wire.": "Tire en travers du chemin. Le premier passage déclenche le fil.",
+ "Hit the floor in the same steam cloud as your foe to slow them.": "Vise le sol dans le nuage de vapeur de l’ennemi pour le ralentir.",
+ "Coat the floor with glass. You can slip on it too.": "Couvre le sol de verre. Tu peux glisser aussi.",
+ "Lay stone over a slippery patch to regain your footing.": "Pose des dalles sur le sol glissant pour retrouver tes appuis."
 }

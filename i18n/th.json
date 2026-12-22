@@ -850,5 +850,15 @@
  "None": "ไม่มี",
  "A fireball that bursts into a rising steam cloud on contact.": "เมื่อลูกไฟกระทบเป้าหมายจะระเบิดเป็นเมฆไอน้ำลอยขึ้น",
  "A water jet that flashes into steam along its whole line.": "สายน้ำทั้งสายกลายเป็นไอน้ำในพริบตา",
- "Optional duel": "เลือกประลองได้"
+ "Optional duel": "เลือกประลองได้",
+ "A wall behind your target blocks the ambush. Look for open space.": "กำแพงด้านหลังเป้าหมายจะขวางการซุ่มโจมตี หาจุดที่มีที่ว่างด้านหลัง",
+ "Catch an incoming bolt. If none comes, the beast rushes in to bite.": "ดักกระสุนที่พุ่งมา ถ้าไม่มีกระสุน สัตว์ร้ายจะวิ่งไปกัด",
+ "Aim at the ground beside a runner to pull them into a whirlpool.": "เล็งพื้นข้างศัตรูที่กำลังวิ่งเพื่อดึงเข้าไปในน้ำวน",
+ "Aim ahead of a runner. Water drops from above after a short delay.": "เล็งนำหน้าศัตรูที่กำลังวิ่ง สักครู่น้ำจะตกลงมาจากด้านบน",
+ "Hit a foe near a wall. The echo strikes back from behind.": "ยิงศัตรูที่อยู่ใกล้กำแพง เสียงสะท้อนจะโจมตีจากด้านหลัง",
+ "Aim at the floor to slow a foe, then catch them with the expanding wave.": "เล็งพื้นเพื่อชะลอศัตรู แล้วคลื่นที่แผ่ออกจะตามทัน",
+ "Shoot across a path. The first crossing trips the wire.": "ยิงตัดทางเดิน เส้นลวดจะทำงานเมื่อมีคนเดินผ่านครั้งแรก",
+ "Hit the floor in the same steam cloud as your foe to slow them.": "ยิงพื้นที่อยู่ในกลุ่มไอน้ำเดียวกับศัตรูเพื่อชะลอการเคลื่อนที่",
+ "Coat the floor with glass. You can slip on it too.": "ปูพื้นด้วยกระจก ระวังตัวเองลื่นด้วย",
+ "Lay stone over a slippery patch to regain your footing.": "ปูหินบนพื้นลื่นเพื่อให้ยืนได้มั่นคง"
 }
