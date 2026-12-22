@@ -38,7 +38,7 @@ static func is_fighter(x: Variant) -> bool:
 
 ## True when `x` is a node whose script, or one it extends, is the global class `cname` (Fighter, Breakable, VoxelPart).
 static func is_global(x: Variant, cname: StringName) -> bool:
-	if not (x is Node) or not is_instance_valid(x):
+	if typeof(x) != TYPE_OBJECT or not is_instance_valid(x) or not (x is Node):
 		return false
 	var s: Script = (x as Node).get_script()
 	while s != null:

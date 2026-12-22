@@ -9,9 +9,12 @@ const EDGE := Color("394d62")
 const PAPER := Color("f8ebd1")
 const GOLD := Color("e1b875")
 const MINT := Color("93e5d5")
+const MUTE_INK := Color("556678")
 
 var _match: DuelMatch
 var _choices: Array = ["wave"]
+var _required := ""
+var _available := {}
 var _slot := 0
 var _owns_pause := false
 var _mouse_mode: Input.MouseMode
@@ -56,6 +59,17 @@ static func attach(m: DuelMatch) -> Node:
 	picker.name = "SchoolPicker"
 	picker._match = m
 	picker._choices = m.opts.get("school_symbols", ["wave"]).duplicate()
+	if m.opts.has("scroll_trial"):
+		var trial: Node = preload("res://scripts/ordan/book/scroll_duel.gd").start(m)
+		if trial == null:
+			picker.free()
+			return null
+		picker._required = Grammar.school(trial.school).symbol
+		picker._choices = [picker._required]
+		for symbol: String in GlyphBank.mvp_symbols():
+			picker._available[symbol] = true
+		for id: String in preload("res://scripts/ordan/book/ink_scrolls.gd").record():
+			picker._available[Grammar.school(id).symbol] = true
 	(m.casters[0] as Caster).recognizer = LabReader.new()
 	m.court.add_child(picker)
 	preload("res://scripts/duel/school_marks.gd").attach(m.court)
@@ -75,6 +89,9 @@ func _ready() -> void:
 
 
 func _apply() -> void:
+	if _required != "" and (_choices.size() not in [1,2] or _required not in _choices \
+			or not _choices.all(func(symbol): return _available.has(symbol))):
+		_choices = [_required]
 	var caster: Caster = _match.casters[0]
 	_match.opts.school_symbols = _choices.duplicate()
 	# Repeating a school is a real two-glyph recipe. List its template only once.
@@ -158,7 +175,9 @@ func _input(event: InputEvent) -> void:
 
 
 func _edit(index: int) -> void:
-	_slot = index
+	# In a scroll duel the chosen sigil stays on the desk. Tapping any
+	# known school edits its partner, including another copy of the sigil.
+	_slot = 1 - _choices.find(_required) if _required != "" else index
 	if _preview != null:
 		_preview.choose(_choices)
 	_beat = 0.0
@@ -168,13 +187,15 @@ func _edit(index: int) -> void:
 		_lassos.append(Slate.example(1))
 		_lassos.append(Slate.example(Slate.STRUT))
 	_swap.disabled = _choices.size() == 1 or _choices[0] == _choices[1]
-	_single.disabled = _choices.size() == 1 and index == 0
+	_single.disabled = _choices.size() == 1 and (_required != "" or index == 0)
 	_page.queue_redraw()
 	for button: Button in _tiles.values():
 		button.queue_redraw()
 
 
 func _choose(symbol: String) -> void:
+	if _required != "" and not _available.has(symbol):
+		return
 	if _slot == _choices.size():
 		_choices.append(symbol)
 	else:
@@ -189,6 +210,8 @@ func _reverse() -> void:
 
 func _solo() -> void:
 	_choices.resize(1)
+	if _required != "":
+		_choices[0] = _required
 	_edit(0)
 
 
@@ -222,6 +245,7 @@ func _build() -> void:
 		var symbol: String = symbols[i]
 		_paths[symbol] = _path(symbol)
 		var tile := _button(Rect2(106 + 200 * (i % 7), 248 + 113 * floori(i / 7.0), 188, 101), _choose.bind(symbol))
+		tile.disabled = _required != "" and not _available.has(symbol)
 		tile.draw.connect(_draw_tile.bind(tile, symbol))
 		_tiles[symbol] = tile
 	_button(Rect2(1165, 750, 329, 80), close, Loc.t("Continue") + "     F2", true)
@@ -273,7 +297,10 @@ func _text(on: Control, line: String, at: Vector2, width: float, px: int, color:
 func _draw_page() -> void:
 	for x in [106, 375, 1110, 1379]:
 		_page.draw_line(Vector2(x, 59), Vector2(x + 115, 59), Color(GOLD, 0.55), 1.4)
-	_text(_page, Loc.t("Spell laboratory"), Vector2(500, 73), 600, 44, PAPER)
+	var headline := Loc.t("Spell laboratory")
+	if _required != "":
+		headline = Loc.t("Cast %s and win") % Loc.t(GlyphBank.school_of(_required).capitalize())
+	_text(_page, headline, Vector2(500, 73), 600, 44, PAPER)
 	_page.draw_line(Vector2(106, 714), Vector2(1494, 714), Color(GOLD, 0.55), 1.4)
 	var ci: CasterInput = _match.inputs[0]
 	var hand := Loc.t("right") if ci.swap_buttons else Loc.t("left")
@@ -344,6 +371,8 @@ func _draw_slot(button: Button, index: int) -> void:
 	if index == _slot:
 		button.draw_style_box(_box(Color(GOLD, 0.07), GOLD, 2), Rect2(Vector2.ZERO, button.size))
 	var role := Loc.t("Flight") if index == 0 else Loc.t("Impact")
+	if _required != "" and index != _slot:
+		role = Loc.t("Ink scrolls")
 	if index==0 and _choices == ["square"]:
 		role = Loc.t("Strut") if _outward else Loc.t("Tether")
 	_text(button, "%02d    " % (index + 1) + role.to_upper(), Vector2(182, 42), 260, 19, GOLD)
@@ -419,6 +448,12 @@ func _draw_lasso(button: Button) -> void:
 
 
 func _draw_tile(tile: Button, symbol: String) -> void:
+	if tile.disabled:
+		# An unopened page has neither a glyph nor its true name yet.
+		tile.draw_arc(Vector2(94,40), 17, 1.1*PI, 1.9*PI, 18, MUTE_INK, 3.0, true)
+		tile.draw_rect(Rect2(73,37,42,30), MUTE_INK, false, 2.0)
+		tile.draw_circle(Vector2(94,51), 4, MUTE_INK)
+		return
 	if _choices.has(symbol):
 		var active: bool = _slot < _choices.size() and _choices[_slot] == symbol
 		var accent := GOLD if active else MINT

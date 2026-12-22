@@ -3,9 +3,12 @@ extends Control
 ## The four examples on an empty page are a primer, never written to the save.
 signal closed
 signal practice(first_lesson: bool)
+signal scroll_duel(school: String)
+var in_course := false
 
 const Book = preload("res://scripts/ordan/book/grimoire.gd")
 const Scrolls := preload("res://scripts/ordan/book/ink_scrolls.gd")
+const Contest := preload("res://scripts/ordan/book/scroll_duel.gd")
 const Awards := preload("res://scripts/ordan/book/academy_awards.gd")
 const AwardInk := preload("res://scripts/ordan/book/award_ink.gd")
 const SIZE := Vector2(1440, 800)
@@ -122,7 +125,10 @@ func _select(index: int) -> void:
 	else:
 		_details(row)
 	_button(Loc.t("Close the book") + "   [B]", 790, 693, 260, 50, closed.emit)
-	_button(Loc.t("First lesson") if primer else Loc.t("Enter the lab"), 1071, 693, 295, 50, practice.emit.bind(primer), true)
+	if in_course:
+		_button(Loc.t("Resume"), 1071, 693, 295, 50, closed.emit, true)
+	else:
+		_button(Loc.t("First lesson") if primer else Loc.t("Enter the lab"), 1071, 693, 295, 50, practice.emit.bind(primer), true)
 	sheet.queue_redraw()
 
 
@@ -191,6 +197,20 @@ func _open_scrolls() -> void:
 	_scroll_page(next.x, next.y)
 
 
+## Scroll deciphering, story bookmarks and the free bestiary route can
+## diverge even on a new save. Never infer one from a different counter.
+static func scroll_progress() -> Dictionary:
+	var chapters := 0
+	var beats := 0
+	var pages := 0
+	for i in Scrolls.PAGES.size():
+		chapters += int(Scrolls.earned(i))
+		beats += Course.bookmark(i)
+		pages += Scrolls.PAGES[i].size()
+	return {"decoded":Scrolls.record().size(),"pages":pages,"chapters":chapters,
+			"beats":beats,"trials":Course.checkpoint(),"encounters":Course.route().size()}
+
+
 func _scroll_page(chapter: int, slot: int, retry := false) -> void:
 	_medal = -1
 	_show_seal = false
@@ -200,8 +220,13 @@ func _scroll_page(chapter: int, slot: int, retry := false) -> void:
 	edit = null
 	glyphs.clear()
 	var known := Scrolls.record()
-	_label(Loc.t("Ink scrolls"), 79, 49, 550, 61, 42, INK, true)
-	_label(Loc.t("Academy trials") + "    ·    %d / 21" % known.size(), 79, 115, 550, 36, 24, TEAL)
+	var totals := scroll_progress()
+	_label(Loc.t("Ink scrolls"), 79, 49, 306, 61, 42, INK, true, false)
+	_label(Loc.t("Deciphered") + "   %d / %d" % [totals.decoded, totals.pages], 386, 49, 257, 61, 24, TEAL)
+	var story := Loc.t("Story stages") + "  %d/%d" % [totals.beats, Course.ROOMS.size()]
+	var chapters := Loc.t("Chapters") + "  %d/%d" % [totals.chapters, Scrolls.PAGES.size()]
+	var trials := Loc.t("Academy trials") + "  %d/%d" % [totals.trials, totals.encounters]
+	_label(story + "    ·    " + chapters + "    ·    " + trials, 79, 106, 562, 56, 21, RUST, false, true, true)
 	for i in Scrolls.PAGES.size():
 		var y := 169 + i * 61
 		var earned := Scrolls.earned(i)
@@ -230,6 +255,11 @@ func _scroll_page(chapter: int, slot: int, retry := false) -> void:
 			help = Loc.t("Try again") + "   ·   " + help
 		elif known.has(id):
 			help = Loc.t("Completed") + "    ·    " + Loc.t("Counter glyph") + "    " + Loc.t(String(Grammar.school(id).counter).capitalize())
+		if known.has(id) and not scroll_duel.get_connections().is_empty():
+			var challenge := _button(Loc.t("Duel with %s") % Loc.t(id.capitalize()), 73, 693, 330, 49, scroll_duel.emit.bind(id), true)
+			challenge.set_meta("scroll_duel", id)
+			if Contest.won(id):
+				help = Loc.t("Scroll sealed") + "    ·    " + Loc.t("Counter glyph") + "    " + Loc.t(String(Grammar.school(id).counter).capitalize())
 		_label(help, 803, 491, 554, 87, 23, RUST, false, true, true)
 		for j in group.size():
 			var symbol: String = group[j]

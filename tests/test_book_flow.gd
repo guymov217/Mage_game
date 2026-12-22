@@ -60,6 +60,22 @@ func test_journal_from_the_book_and_story_from_lesson() -> void:
 	await _key(KEY_F5)
 	t.check(await _until(s, "course") and s.scene.get("mode") == "story", "direct story route")
 	t.check(not is_instance_valid(lab) and not get_tree().paused, "the old yard is completely gone")
+	var encounter: CreatureDirector = s.scene.trial
+	var ci := encounter.yard.caster
+	ci.keys.w = true
+	encounter.guard_button = 1
+	await _key(KEY_B)
+	t.check(s.ui.book != null and get_tree().paused, "story book pauses the real fight")
+	t.check(not ci.keys.w and encounter.guard_button == 0, "no stuck move or guard in the book")
+	var stopped := encounter.clock
+	await _key(KEY_HOME)
+	await _key(KEY_ENTER)
+	t.check(encounter.clock == stopped and not s._busy, "no enemy attack, retry or skip under the book")
+	if s.ui.book != null:
+		await _key(KEY_B)
+	t.check(not get_tree().paused and s.ui.book == null and s.state == "course" and s.scene.trial == encounter, "return to the same room")
+	await _key(KEY_ESCAPE)
+	t.check(await _until(s,"hub"), "Esc still leaves the story")
 	await _done(s)
 
 

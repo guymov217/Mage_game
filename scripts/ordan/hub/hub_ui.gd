@@ -172,12 +172,13 @@ func show_card(title: String, body: String) -> void:
 
 # ================================================================================================ the book
 
-func show_book(open: bool) -> void:
+func show_book(open: bool, in_course := false) -> void:
 	if book != null:
 		book.queue_free()
 		book = null
 	if open:
 		book = load("res://scripts/ordan/book/book_view.gd").new()
+		book.set("in_course",in_course)
 		add_child(book)
 
 
@@ -266,7 +267,7 @@ func open_pause(list: Array, which := "main", heading := "", focus_id := "") -> 
 	scrim.color = Color(0, 0, 0, Tuning.f("hub.pause_scrim"))
 	scrim.size = vs
 	root.add_child(scrim)
-	var colw := vs.x * (0.39 if which=="settings" else 0.28)
+	var colw := vs.x * (0.39 if which in ["settings","audio"] else 0.28)
 	var colbg := ColorRect.new()
 	colbg.color = Color(PARCHMENT, 0.96)
 	colbg.position = Vector2(vs.x * 0.04, 0)
@@ -288,7 +289,7 @@ func open_pause(list: Array, which := "main", heading := "", focus_id := "") -> 
 		col.add_child(hl)
 	var first: Button = null
 	for it in list:
-		var b := _menu_button(String(it[1]), String(it[0]), colw * 0.76, int(it[2]) if it.size()>2 else 0)
+		var b := _menu_button(String(it[1]), String(it[0]), colw * 0.76, int(it[2]) if it.size()>2 else -1)
 		col.add_child(b)
 		if first == null or it[0] == focus_id:
 			first = b
@@ -315,10 +316,10 @@ func _percent_input(event: InputEvent, button: Button, id: String) -> void:
 		pause_action.emit("previous:"+id if previous else id)
 
 
-func _menu_button(label: String, id: String, w: float, percent := 0) -> Button:
+func _menu_button(label: String, id: String, w: float, percent := -1) -> Button:
 	var b := Button.new()
 	b.text = Loc.t(label) if not id.begins_with("lang:") else label
-	if percent>0:
+	if percent>=0:
 		b.text += "   < %d%% >" % percent
 		b.gui_input.connect(_percent_input.bind(b,id))
 	b.alignment = HORIZONTAL_ALIGNMENT_LEFT

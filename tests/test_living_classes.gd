@@ -50,6 +50,19 @@ func _draw_in_group(g: Group) -> void:
 	_button(path[-1],false)
 
 
+func test_story_count_includes_puzzles_and_does_not_change_creature_trials() -> void:
+	var before := Course.checkpoint()
+	var saved := []
+	for i in Course.BOOK.size():
+		saved.append(Save.get_value(Course.BOOK[i],0))
+		Save.set_value(Course.BOOK[i],Course.pages(i) if i < 5 else (2 if i == 5 else 0))
+	t.eq(Course.story_completed(),23,"five chapters and two rooms")
+	t.eq(Course.ROOMS.size(),34,"story denominator includes puzzles")
+	t.eq(Course.checkpoint(),before,"separate trial progress")
+	for i in Course.BOOK.size():
+		Save.set_value(Course.BOOK[i],saved[i])
+
+
 func test_journal_leads_to_a_real_conversation_in_the_court() -> void:
 	var saved: Variant = Save.get_value("hub_place","court")
 	var settings: Variant = Save.get_value("settings",{})

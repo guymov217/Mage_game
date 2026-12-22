@@ -14,6 +14,7 @@ const AtlasCoach := preload("res://scripts/creatures/atlas_coach.gd")
 var _snake_coach: AtlasCoach
 var _lesson := {}
 var _beat := 0.0
+var _hand_message_until := -1.0
 var _reward_marks: Array[Dictionary] = []
 var _school_colors := {}
 var _tones := {}
@@ -67,6 +68,25 @@ func _physics_process(_dt: float) -> void:
 	# The coach traces cover in the physics tick, never during canvas draw.
 	if _snake_coach != null:
 		_snake_coach.update()
+	if d.has_meta("course_step") and not d.finished:
+		_watch_paper_hit()
+
+
+# A Foldling interrupt changes the sampled line while leaving the cursor
+# under player control. Keep a short explanation after the actual shake,
+# without suggesting a fizzle on a clean stroke or an unrelated injury.
+func _watch_paper_hit() -> void:
+	if d.drawing() and d.yard.caster.trial_tremor > 0.0 and d.has_effect("tremor"):
+		for actor: Creature in d.active:
+			if actor.alive and actor.cid == "foldling_crane":
+				_hand_message_until = d.clock + 1.2
+				return
+
+
+func _hand_message(danger: bool) -> bool:
+	return not danger and not d.finished and d.clock < _hand_message_until \
+			and not d.has_effect("silence") and not is_instance_valid(d.held) \
+			and not d.yard.caster.charged() and not d.warded()
 
 
 func _process(dt: float) -> void:
@@ -79,7 +99,9 @@ func _process(dt: float) -> void:
 		# just because the pen is still held or its orb is charged.
 		var moving_gate: bool = d.activity=="koi_whale" and d.active.is_empty()
 		moving_gate = moving_gate or (_boss() and _boss().memory.has("pod"))
-		if _snake_coach != null or _mother() or _double() or _lecturer() or moving_gate or (_atlas() and _atlas().memory.has("fold")) or (not d.drawing() and not d.yard.caster.charged()):
+		moving_gate = moving_gate or _root_lesson()!=null
+		# The eye can open or close while a Bolt is already on the wand.
+		if _snake_coach != null or _mother() or _double() or _lecturer() or _storm() or moving_gate or (_atlas() and _atlas().memory.has("fold")) or (not d.drawing() and not d.yard.caster.charged()):
 			var plan := _guide()
 			if plan != _lesson:
 				_beat = 0.0
@@ -187,7 +209,7 @@ static func controls(plan: Dictionary, swapped: bool, charge_mode: bool, charged
 		return Loc.t("Aim at the lens and hold the %s mouse button.") % hand
 	if charged:
 		return Loc.t("Aim now. Click the %s mouse button to fire.") % hand
-	if plan.is_empty():
+	if plan.is_empty() or plan.get("discharge",false):
 		return ""
 	if plan.get("beam",false):
 		return Loc.t("Draw, flick up and left, hold for 0.5 s, then release.")
@@ -196,7 +218,7 @@ static func controls(plan: Dictionary, swapped: bool, charge_mode: bool, charged
 			return Loc.t("Draw %s. Hold until the ring fills. Draw %s, flick up and left, then release.") % [Loc.t(String(plan.school).capitalize()),Loc.t(String(plan.payload).capitalize())]
 		return Loc.t("Draw Fire. Pause until the ring fills. Keep holding and draw Water, flick up and left, then release.")
 	if plan.get("imbue",false):
-		return Loc.t("Draw Fire, hook back toward your wizard and release. Walk to the brazier.")
+		return Loc.t("Draw M. Go up a little, bend right, then pull down and release. Walk to the brazier.")
 	if plan.get("raise",false):
 		return Loc.t("Draw a square, flick straight up and release. Aim at the gold seal.")
 	if plan.get("rune",false):
@@ -209,6 +231,8 @@ static func controls(plan: Dictionary, swapped: bool, charge_mode: bool, charged
 		if plan.school == "air":
 			return Loc.t("Trace a spiral. Release at the end for an Air Burst.")
 		return Loc.t("Hold the %s mouse button. Draw an M from the lower left and release for a close Burst.") % hand
+	if plan.school == "blades" and charge_mode:
+		return Loc.t("Curve up-left. Go halfway back to the dot. Flick up-right and release.")
 	if charge_mode:
 		return Loc.t("Hold the %s mouse button. Draw, flick up and left, then release. Aim and click.") % hand
 	return Loc.t("Aim first. Hold the %s mouse button, draw, flick up and left, then release.") % hand
@@ -249,6 +273,29 @@ static func nova_ring(start: Vector2) -> PackedVector2Array:
 	return ring
 
 
+## Same pen in the illustrated lesson and real CasterInput regression.
+## A short rise, a small clockwise bend, then a long straight return.
+const M_END := 1.40
+const M_RELEASE := 1.85
+
+
+static func mantle_nib(line: PackedVector2Array, at: float) -> Vector2:
+	if at <= M_END:
+		var f := clampf(at / M_END,0.0,1.0)*(line.size()-1)
+		return line[floori(f)].lerp(line[ceili(f)],f-floorf(f))
+	var box := Rect2(line[0],Vector2.ZERO)
+	for p in line:
+		box = box.expand(p)
+	var diag := box.size.length()
+	var peak := line[-1] + Vector2(0,-0.30)*diag
+	if at < 1.55:
+		return line[-1].lerp(peak,(at-M_END)/0.15)
+	if at < 1.65:
+		var angle := PI * (at-1.55)/0.10
+		return peak + Vector2(1.0-cos(angle),-sin(angle))*0.06*diag
+	return peak + Vector2.RIGHT*0.12*diag + Vector2(-0.12,0.55)*diag*clampf((at-1.65)/(M_RELEASE-1.65),0.0,1.0)
+
+
 func _trace(line: PackedVector2Array, tint: Color, bolt: bool, second := false) -> void:
 	# The white nib draws in screen space. The gold tail is part of the
 	# same stroke and demonstrates the form ending.
@@ -269,16 +316,15 @@ func _trace(line: PackedVector2Array, tint: Color, bolt: bool, second := false) 
 			_ui.draw_polyline(loop.slice(0,k+1),GOLD,2.7,true)
 			nib=loop[k]
 	elif _lesson.get("imbue",false):
-		# Demonstrate the recognizer's outward stroke and tight U-turn.
 		var hook := PackedVector2Array()
-		for offset: Vector2 in [Vector2.ZERO,Vector2(2,-10),Vector2(5,-15),Vector2(10,-17),Vector2(15,-14),Vector2(16,-9),Vector2(12,0),Vector2(6,10)]:
-			hook.append(line[-1]+offset)
-		_ui.draw_polyline(hook,GOLD,2.5,true)
+		for i in 31:
+			hook.append(mantle_nib(line,lerpf(M_END,M_RELEASE,i/30.0)))
+		_ui.draw_polyline(hook,INK,5.0,true)
+		_ui.draw_polyline(hook.slice(0,17),MINT,2.6,true)
+		_ui.draw_polyline(hook.slice(16),GOLD,2.6,true)
 		var tip := hook[-1]
-		_ui.draw_polyline([tip+Vector2(0,-7),tip,tip+Vector2(7,-4)],GOLD,2.1,true)
-		if phase>1.4:
-			var u := clampf((phase-1.4)/0.36,0.0,1.0)*(hook.size()-1)
-			nib = hook[floori(u)].lerp(hook[ceili(u)],u-floorf(u))
+		_ui.draw_polyline([tip+Vector2(-3,-7),tip,tip+Vector2(6,-5)],GOLD,2.1,true)
+		nib = mantle_nib(line, phase)
 	elif _lesson.get("wall",false):
 		var finish := line[-1]+Vector2(32,0)
 		_ui.draw_line(line[-1],finish,GOLD,2.5,true)
@@ -304,6 +350,61 @@ func _trace(line: PackedVector2Array, tint: Color, bolt: bool, second := false) 
 		_hold_ring(nib,(phase-1.4)/0.5)
 	if _lesson.get("beam",false) and phase>1.55:
 		_hold_ring(nib,(phase-1.55)/0.5)
+	_ui.draw_circle(nib, 4.0, WHITE)
+
+
+# The canonical blade ends halfway back along the cut. A flick up-left
+# would obscure the short return line. Use the other Bolt diagonal and
+# share this exact timed path with the real hand-input regression.
+const BLADE_TURN := 1.0
+const BLADE_FLICK := 1.4
+const BLADE_RELEASE := 1.56
+
+
+static func blade_corner(line: PackedVector2Array) -> int:
+	var corner := 0
+	for i in line.size():
+		if line[i].y < line[corner].y:
+			corner = i
+	return corner
+
+
+static func blade_nib(line: PackedVector2Array, corner: int, seconds: float) -> Vector2:
+	if seconds >= BLADE_FLICK:
+		var span := line[0].y - line[corner].y
+		var tail := Vector2(0.64, -0.64) * span
+		return line[-1] + tail * clampf((seconds - BLADE_FLICK) / (BLADE_RELEASE - BLADE_FLICK), 0.0, 1.0)
+	var u := clampf(seconds / BLADE_TURN, 0.0, 1.0) * corner
+	if seconds > BLADE_TURN:
+		u = lerpf(float(corner), float(line.size() - 1), (seconds - BLADE_TURN) / (BLADE_FLICK - BLADE_TURN))
+	return line[floori(u)].lerp(line[ceili(u)], u - floorf(u))
+
+
+func _blade_demo(line: PackedVector2Array, tint: Color) -> void:
+	var corner := blade_corner(line)
+	var phase := fposmod(_beat, 2.45)
+	var nib := blade_nib(line, corner, phase)
+	var tip := blade_nib(line, corner, BLADE_RELEASE)
+	var curve := line.slice(0, corner + 1)
+	_ui.draw_polyline(curve, Color(tint,0.40), 3.0, true)
+	var step := floori(minf(phase / BLADE_TURN, 1.0) * corner)
+	if step > 0:
+		_ui.draw_polyline(curve.slice(0,step+1), tint, 3.4, true)
+	# A filled arrow marks the return. The gold open arrow is the separate
+	# final movement, with the same start dot and white nib as other icons.
+	var back := line[corner].direction_to(line[-1])
+	var side := back.orthogonal() * 3.5
+	var end := line[-1]
+	var shaft := end - back * 7
+	var ink := MINT if phase >= BLADE_TURN else Color(MINT,0.45)
+	_ui.draw_line(line[corner], shaft, INK, 5.5, true)
+	_ui.draw_line(line[corner], shaft, ink, 2.5, true)
+	_ui.draw_colored_polygon([shaft-side, end, shaft+side], ink)
+	_ui.draw_line(end, tip, INK, 5.0, true)
+	_ui.draw_line(end, tip, Color(GOLD,0.6), 2.0, true)
+	if phase >= BLADE_FLICK:
+		_ui.draw_line(end, nib, GOLD, 3.0, true)
+	_ui.draw_polyline([tip+Vector2(-8,0), tip, tip+Vector2(0,8)], GOLD, 2.5, true)
 	_ui.draw_circle(nib, 4.0, WHITE)
 
 
@@ -334,7 +435,10 @@ func _icon(school: String, origin: Vector2) -> void:
 	if active:
 		if _lesson.get("nova",false):
 			_ui.draw_set_transform(origin,0.0,Vector2.ONE*0.82)
-		_trace(line, _school_colors[school], second or _lesson.get("beam",false) or (_lesson.bolt and not chain), second)
+		if school == "blades" and not chain and _lesson.get("bolt",false) and d.caster.draw_then_aim:
+			_blade_demo(line, _school_colors[school])
+		else:
+			_trace(line, _school_colors[school], second or _lesson.get("beam",false) or (_lesson.bolt and not chain), second)
 	else:
 		_ui.draw_polyline(line, _school_colors[school], 3.0, true)
 	_ui.draw_circle(line[0], 3.5, GOLD)
@@ -466,7 +570,7 @@ func _paint() -> void:
 		_chapter_ui(size)
 	var keys := "Tab   ·   %s      PgUp / PgDn   ·   %s / %s      Home   ·   %s      B   ·   %s" % [word("Bestiary"),word("Previous"),word("Next"),word("Retry"),word("Return")]
 	if course:
-		keys = "Home   ·   %s      Esc   ·   %s" % [word("Retry"),word("Return")]
+		keys = "B   ·   %s      Home   ·   %s      Esc   ·   %s" % [Loc.t("Book"),word("Retry"),word("Return")]
 	_label(keys,Vector2(28,size.y-28),18,WHITE,size.x-56)
 	if d.finished:
 		# Let the payoff (the shatter, the burn, the fall) play before the panel, and keep the
@@ -516,7 +620,7 @@ func _paint() -> void:
 				how = ""
 			if d.mystery and d.mystery.completed >= 0:
 				note = word("Clear")
-			elif not _lesson.is_empty() and (_mother() or _double() or _lecturer() or d.status_until <= d.clock \
+			elif not _lesson.is_empty() and (_mother() or _double() or _lecturer() or _root_lesson() or d.status_until <= d.clock \
 					or (_snake_coach != null and _snake_coach.phase != "answer")):
 				note = _lesson.goal
 		if is_instance_valid(d.held):
@@ -579,6 +683,8 @@ func _paint() -> void:
 			hints = ["lightning","fire"]
 		elif _atlas():
 			hints = ["fire","earth","ice"] if d.Boss.Atlas.folded(_atlas()) else ["fire","earth","blades"]
+		elif _root_lesson():
+			hints = ["fire","earth"]
 		elif row.id == "rune_snake" and not _lesson.is_empty():
 			hints = [_lesson.school]
 		elif _storm():
@@ -974,8 +1080,31 @@ func _boss() -> Creature:
 	return null
 
 
+func _root_lesson():
+	if not d.active.is_empty():
+		return d.active[0].memory.get("root_lesson")
+	return null
+
+
 func _combat_first() -> bool:
 	return d.activity in ["sky_signal","koi_eater","koi_whale","night_flock"] and not d.active.is_empty()
+
+
+static func storm_plan(a: Creature, pending: SpellSpec = null) -> Dictionary:
+	var m := a.memory
+	var open: bool = m.hungry and a.age >= m.recover_until
+	if pending != null:
+		# Ice never feeds the storm. A primed ordinary spell will feed it
+		# even at zero sparks. Steam is only safe during an opening.
+		if "ice" in [pending.subject,pending.payload]:
+			return {"goal":Loc.t("Fire Ice now. It won't feed the cloud."),"school":"ice","bolt":true}
+		if not open or not ("fire" in [pending.subject,pending.payload] and "water" in [pending.subject,pending.payload]):
+			return {"goal":Loc.t("Aim away from the cloud. This spell feeds it."),"discharge":true}
+	if open:
+		return {"goal":Loc.t("Aim a Fire and Water Bolt at the open eye."),"school":"fire","payload":"water","combo":true,"bolt":true}
+	if m.charges > 0 and a.age >= m.recover_until:
+		return {"goal":Loc.t("Fire an Ice Bolt to remove one charge."),"school":"ice","bolt":true}
+	return {"goal":Loc.t("Wait for the eye to open. Dodge the storm."),"release":true}
 
 
 func _guide() -> Dictionary:
@@ -1004,10 +1133,8 @@ func _guide() -> Dictionary:
 			return {"goal":Loc.t("Strike the gold cover with an Earth Bolt."),"school":"earth","bolt":true}
 		return {"goal":Loc.t("Burn the red bookmark with a Fire Bolt."),"school":"fire","bolt":true}
 	if _storm():
-		var m := _storm().memory
-		if m.hungry and _storm().age>=m.recover_until:
-			return {"goal":Loc.t("Aim a Fire and Water Bolt at the open eye."),"school":"fire","payload":"water","combo":true,"bolt":true}
-		return {"goal":Loc.t("Hold fire. Ice drains a charge."),"school":"ice","bolt":true}
+		var pending: SpellSpec = d.caster.charge.ev.spec if d.yard.caster.charged() else null
+		return storm_plan(_storm(), pending)
 	if _mirror():
 		var a := _mirror()
 		if a.age<float(a.memory.get("facet_frost_until",-1.0)) or a.memory.get("cracked",false):
@@ -1054,6 +1181,15 @@ func _guide() -> Dictionary:
 		"ink_drops","foldling_crane":
 			return _choose_lesson()
 		"root_lurker":
+			var hunt = _root_lesson()
+			if hunt:
+				if hunt.b.snared():
+					return {"goal":Loc.t("Pull away for half a second or raise your Ward."),"release":true}
+				if hunt.glowing():
+					return {"goal":Loc.t("Aim an Earth Bolt at the glowing neck."),"school":"earth","bolt":true}
+				if hunt.a.telegraph>0.0 and hunt.a.moves.cur.get("id")=="ankle_snare":
+					return {"goal":Loc.t("Step away from the rising roots!"),"release":true}
+				return {"goal":Loc.t("Burn the stalk with a Fire Bolt."),"school":"fire","bolt":true}
 			return {"goal":word(d.encounters()[d.room].lesson),"school":"fire","bolt":true}
 	return {}
 
@@ -1157,6 +1293,12 @@ func _chapter_ui(size: Vector2) -> void:
 		if move in ["thorn_volley","root_heave"]:
 			line = Loc.t("Thorns! Ward or sidestep." if move=="thorn_volley" else "Roots! Leave the gold lane.")
 			danger = true
+	# Use the spare meter row below the title of the paper encounter,
+	# leaving the story, the spell diagram and action instructions intact.
+	if _hand_message(danger):
+		_ui.draw_rect(Rect2(28,117,330,42),INK)
+		_ui.draw_rect(Rect2(28,117,3,42),GOLD)
+		_label(Loc.t("A hit shook your hand. Redraw."),Vector2(36,145),20,GOLD,314)
 	if line != "":
 		var width := minf(740.0,size.x-54)
 		var y := 32.0 if size.x>=1370 else 174.0
@@ -1248,6 +1390,8 @@ func _chapter_ui(size: Vector2) -> void:
 			status += "    ·    %.1f s" % maxf(0.0,m.jam_until-a.age)
 		_ui.draw_rect(Rect2(28,116,207,42),INK)
 		_label(status,Vector2(37,145),22,GOLD if open else MINT,189)
+	elif _root_lesson():
+		point = _root_lesson().focus()
 	elif _snake_coach != null:
 		if not d.drawing() and _snake_coach.draw_head(_ui, size, String(_lesson.get("school", ""))):
 			return

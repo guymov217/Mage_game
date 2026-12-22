@@ -100,7 +100,7 @@ func test_the_letter_passes_from_the_whale_to_the_lantern() -> void:
 				t.check(d.yard.magister.look_dir().dot(sight.normalized())>0.98,"the camera faces the raised eye, not a ground target")
 			else:
 				t.check(plan.get("imbue",false) and not plan.bolt,"the loom requests a mantle")
-				t.eq(View.controls(plan,false,true,false,false),Loc.t("Draw Fire, hook back toward your wizard and release. Walk to the brazier."),"the player learns the hook ending")
+				t.eq(View.controls(plan,false,true,false,false),Loc.t("Draw M. Go up a little, bend right, then pull down and release. Walk to the brazier."),"the player learns the hook ending")
 		elif i==1:
 			t.check(d.active.size()==3 and d.active[0].cid=="glyph_moth","the live swarm")
 		else:

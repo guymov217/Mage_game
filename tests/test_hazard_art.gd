@@ -60,7 +60,7 @@ func test_spills_share_one_plane_and_all_relic_cues_retire() -> void:
 		else:
 			t.check(view._pool == null, kind + " no extra surface")
 		view.change(2, 1)
-		if kind in ["glass", "tomb", "flask"]:
+		if kind in ["glass", "tomb", "flask", "bell"]:
 			view.update_effect(2, Tuning.f("relics.rearm_s") - 0.17, 1.0)
 			t.check(view.active, kind + " burst stays visible")
 			view.update_effect(2, Tuning.f("relics.rearm_s") - 0.51, 1.0)

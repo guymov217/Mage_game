@@ -102,3 +102,20 @@ func test_light_both_braziers_by_carrying_the_real_mantle() -> void:
 	t.check(d.finished and d.victory, "the loom releases the moth")
 	done(d.yard)
 	await frames(2)
+
+
+func test_the_illustrated_hook_equips_real_fire_in_the_loom() -> void:
+	const Coach := preload("res://scripts/creatures/trial_view.gd")
+	var d := await _open("loom")
+	var line := GlyphShapes.build(d.glyph("fire"))
+	var pen := d.yard.caster
+	pen.begin(pen.wand_hand())
+	var start := pen.pen
+	var span := get_viewport().get_visible_rect().size.y*0.22
+	while pen.drawing and pen.stroke_time() < Coach.M_RELEASE:
+		await get_tree().physics_frame
+		if pen.drawing:
+			pen.pen_to(start + (Coach.mantle_nib(line,pen.stroke_time())-line[0])*span)
+	pen.release()
+	await frames(36)
+	t.check(d.last_cast != null and d.last_cast.spec.subject=="fire" and d.last_cast.spec.form=="imbue" and not pen.charged(),"shown shape makes a Fire Mantle on release")

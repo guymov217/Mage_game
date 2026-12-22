@@ -100,6 +100,7 @@ func _draw() -> void:
 	begin()
 	plate(Rect2(121,38,1158,736))
 	var current := Course.resume_chapter()
+	line(Loc.t("Story") + "    %02d / %02d" % [Course.story_completed(),Course.ROOMS.size()],Vector2(155,649),1080,20,GOLD,true)
 	var hotkeys := ['F5','Shift+F5','F8','F9','F10','F11','F12','Shift+F12']
 	for i in Course.TITLES.size():
 		var title := "%s    %s" % [hotkeys[i],Loc.t(Course.TITLES[i])]
@@ -133,7 +134,7 @@ func _draw() -> void:
 		button(32,Rect2(155,580,447,60),'R     '+Loc.t("Academy Rector")+"     ·     "+Loc.t("Academy seal" if Exam.graduated() else "Duel"),true)
 	else:
 		paragraph(Loc.t("Follow the gold star. Talk to the students with E."),Vector2(158,579),430,77,23,DIM)
-	line(Loc.t("Trials"),Vector2(675,175),392,38,PAPER,true)
+	line(Loc.t("Creature trials"),Vector2(675,175),392,34,PAPER,true)
 	line("%02d    /    %02d" % [cleared,spans[-1].y],Vector2(1104,171),132,23,MINT,true)
 	for i in spans.size():
 		var r := Rect2(676,197+45*i,559,41)

@@ -34,8 +34,9 @@ func _caster() -> CasterInput:
 
 
 ## Mouse releases now go to the menu. Cancel the line before releasing either button so nothing casts on pause.
-func release_controls() -> void:
-	var caster := _caster()
+func release_controls(caster: CasterInput = null) -> void:
+	if caster == null:
+		caster = _caster()
 	if caster == null:
 		return
 	if caster.drawing:
@@ -101,6 +102,16 @@ func _input(ev: InputEvent) -> void:
 	if session.get("_busy"):
 		return
 	if session.get("state") == "course":
+		if key == KEY_B:
+			var course: Node = session.get("scene")
+			var trial: Variant = course.get("trial")
+			if not course.get("_changing") and is_instance_valid(trial) and is_instance_valid(trial.yard) and not get_tree().paused:
+				release_controls(trial.yard.caster)
+				trial.guard_button = 0
+				trial.squeezing = false
+				session.call("_on_book",true)
+			get_viewport().set_input_as_handled()
+			return
 		if key != KEY_NONE and session.get("scene").press(key):
 			get_viewport().set_input_as_handled()
 		return
@@ -148,6 +159,10 @@ func _input(ev: InputEvent) -> void:
 			session.call("enter_lab", true)
 			get_viewport().set_input_as_handled()
 			return
+	# A school picker already owns the pause. Its Escape must not leave
+	# an Academy pause menu behind when the court resumes.
+	if session.get("state") == "duel" and get_tree().paused:
+		return
 	if esc or start:
 		session.call("open_pause")
 		get_viewport().set_input_as_handled()

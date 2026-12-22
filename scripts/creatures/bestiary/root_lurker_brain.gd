@@ -12,6 +12,8 @@ extends SmallABrain
 ##   burr_volley   leans back, the pod swells (0.6 s): three thorn burrs (0.02 kg at 14 m/s, 12 degree fan) that lodge (SolidPieces)
 ##   erupt         (hard) the ridge stops under him, a 0.8 m ring heaves (0.8 s), the stalk bursts up through him (J 80, knockdown)
 const DEF_ID := "root_lurker"
+const Lesson := preload("res://scripts/creatures/lurker_lesson.gd")
+var lesson: Lesson
 const PHASE_POSES := {
 	"ankle_snare_tell": "snare_stab", "ankle_snare_strike": "snare_haul", "ankle_snare_recover": "idle_up",
 	"thorn_cradle_tell": "claws_open", "thorn_cradle_strike": "claws_closed", "thorn_cradle_recover": "idle_up",
@@ -90,6 +92,8 @@ func pick_move() -> String:
 				if snared() and dist <= float(c.moves.list.thorn_cradle.range_m[1]) + num("lurker.cradle_slack_m", 0.5):
 					return id
 			"ankle_snare":
+				if lesson and c.age < lesson.safe_until:
+					continue
 				if not snared() and dist <= float(c.moves.list.ankle_snare.range_m[1]) and d != null and is_instance_valid(d):
 					return id
 			"thorn_lash":
@@ -104,6 +108,12 @@ func pick_move() -> String:
 
 func tick(dt: float) -> void:
 	if not head(dt):
+		return
+	# AcademyCourse installs the story beat after wiring the creature.
+	if lesson == null and d is CreatureDirector and d.activity == "" and d.get_meta("story_beat",-1) == Lesson.STORY:
+		lesson = Lesson.new()
+		lesson.begin(c)
+	if lesson and lesson.tick(dt):
 		return
 	if legacy(dt, Ordinary):   # (a tell its trial puzzle set: counted down, the puzzle's own fire)
 		go("attack")
@@ -154,13 +164,15 @@ func tick(dt: float) -> void:
 		go("idle")
 		return
 	_face(dt)
-	if _should_retreat():
+	if not lesson and _should_retreat():
 		set_mode("retreat")
 		_submerge()
 		return
 	var dist := flat_to(target.torso.global_position)
+	if lesson and dist > float(c.cfg.reach) and lesson.pursue(dt):
+		return
 	far_t = far_t + dt if dist > num("lurker.rehunt_m", 9.0) else 0.0
-	if far_t >= num("lurker.rehunt_s", 2.0) and d != null:
+	if not lesson and far_t >= num("lurker.rehunt_s", 2.0) and d != null:
 		set_mode("hunt")
 		_submerge()
 		return
@@ -279,6 +291,8 @@ func move_step(id: String, ph: String, dt: float) -> void:
 func _on_phase(id: String, ph: String) -> void:
 	match [id, ph]:
 		["ankle_snare", "active"]:
+			if lesson and c.age < lesson.safe_until:
+				return
 			var limb: VoxelPart = c.memory.get("ankle")
 			var w := wiz()
 			if limb == null or not is_instance_valid(limb) or w == null:

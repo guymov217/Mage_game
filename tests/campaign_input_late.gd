@@ -48,7 +48,13 @@ func next(beat: int, d: CreatureDirector, n: int, elapsed: float) -> Dictionary:
 	var gap := d.hand().distance_to(a.pos())
 	match beat:
 		17:
-			return {"school":"lightning","form":"nova" if gap<1.65 else "bolt","aim":a.pos,"size":0.28}
+			# Step off the first marked landing while the second crawls in.
+			if n==0 and d.active.size()>1:
+				return {"toward":d.yard.spawns[0].position+Vector3(0.0,0,1.7),"stop":0.2,"timeout":0.85}
+			if d.active.any(func(leech: Creature) -> bool: return bool(leech.memory.get("attached",false))):
+				return {"wait":0.24,"guard":true}
+			return {"school":"lightning","form":"nova" if gap<2.3 else "bolt",
+				"aim":func(): return Early.lead(a),"size":0.30}
 		19:
 			var wick := func() -> Vector3:
 				if not is_instance_valid(a) or not a.alive:

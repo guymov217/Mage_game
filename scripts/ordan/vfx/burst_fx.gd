@@ -1316,6 +1316,10 @@ func _hits(a: float) -> void:
 		if bool(c.done) or fr < float(c.d):
 			continue
 		c.done = true
+		# A previous impact can destroy cover between gathering the cone
+		# and the wavefront reaching it. Never turn that into a body hit.
+		if c.has("breakable") and not _live_prop(c.breakable):
+			continue
 		var at: Vector3 = c.at
 		var n := basis.z
 		var J := fx.J * float(H.J_k) * (float(dict("burst.spark").size) if is_spark() else 1.0)
@@ -1355,6 +1359,11 @@ func _hits(a: float) -> void:
 
 
 ## The unblocked share of the cone at a contact (SpellPhysics target rays: a wizard's 7, a Breakable's 3).
+static func _live_prop(body: Variant) -> bool:
+	return SolidLink.is_global(body, &"Breakable") and body.is_inside_tree() \
+			and not body.is_queued_for_deletion() and not body.broken
+
+
 func _share(c: Dictionary) -> float:
 	var caster := fx._caster()
 	var b: Variant = c.get("breakable")

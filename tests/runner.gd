@@ -6,7 +6,40 @@ var failures := 0
 var passed := 0
 var current := ""
 
+## A dependency may fail while the suite itself still instantiates.
+## And an awaited method returns normally to its caller on a script
+## exception. Catch both without counting unrelated engine diagnostics
+## (e.g. JSON.parse_string while testing a truncated save).
+class ScriptWatch:
+	extends Logger
+	var _lock := Mutex.new()
+	var _first := ""
+
+	func _log_error(_function: String, file: String, line: int, code: String, rationale: String,
+			_editor_notify: bool, error_type: int, _script_backtraces: Array[ScriptBacktrace]) -> void:
+		var message := code + " " + rationale
+		if error_type != Logger.ERROR_TYPE_SCRIPT and not (message.contains("Compile Error") \
+				or message.contains("Parse Error:") or message.contains("Compilation failed")):
+			return
+		_lock.lock()
+		if _first.is_empty():
+			_first = "%s:%d %s" % [file, line, message.strip_edges()]
+		_lock.unlock()
+
+	func _log_message(_message: String, _error: bool) -> void:
+		pass
+
+	func take() -> String:
+		_lock.lock()
+		var value := _first
+		_first = ""
+		_lock.unlock()
+		return value
+
+
 func run(only: String) -> void:
+	var watch := ScriptWatch.new()
+	OS.add_logger(watch)
 	var dir := DirAccess.open("res://tests")
 	var files := []
 	for f in dir.get_files():
@@ -24,13 +57,23 @@ func run(only: String) -> void:
 		# A parse failure must fail the batch, not leave an unattended process
 		# stuck inside .new() until the wall timeout.
 		var suite_script: Script = load("res://tests/" + f)
-		if suite_script == null or not suite_script.can_instantiate():
+		var error := watch.take()
+		if suite_script == null or not suite_script.can_instantiate() or not error.is_empty():
 			failures += 1
-			print("FAIL %s did not compile" % f)
+			print("FAIL %s did not compile  %s" % [f, error])
 			continue
 		var suite = suite_script.new()
-		suite.set("t", self)
-		add_child(suite)
+		if suite != null:
+			suite.set("t", self)
+			add_child(suite)
+		error = watch.take()
+		if suite == null or not error.is_empty():
+			failures += 1
+			print("FAIL %s setup  %s" % [f, error])
+			if suite != null:
+				suite.queue_free()
+				await get_tree().process_frame
+			continue
 		for m in suite.get_method_list():
 			var n: String = m.name
 			if not n.begins_with("test_"):
@@ -54,10 +97,7 @@ func run(only: String) -> void:
 			var before := failures
 			var start := Time.get_ticks_msec()
 			await suite.call(n)
-			var ok := failures == before
-			if ok:
-				passed += 1
-			print("%s %s (%d ms)" % ["ok  " if ok else "FAIL", current, Time.get_ticks_msec() - start])
+			var elapsed := Time.get_ticks_msec() - start
 			# What a test left behind (a world it did not free, its fighters, debris) goes before
 			# the next one starts: left standing where the next one builds, its bodies struck
 			# the next test's and made its results hang on which tests ran before it.
@@ -65,8 +105,21 @@ func run(only: String) -> void:
 				c.queue_free()
 			await get_tree().process_frame
 			await get_tree().physics_frame
+			error = watch.take()
+			if not error.is_empty():
+				failures += 1
+				print("   - %s: %s" % [current, error])
+			var ok := failures == before
+			if ok:
+				passed += 1
+			print("%s %s (%d ms)" % ["ok  " if ok else "FAIL", current, elapsed])
 		suite.queue_free()
 		await get_tree().process_frame
+		error = watch.take()
+		if not error.is_empty():
+			failures += 1
+			print("FAIL %s cleanup  %s" % [f, error])
+	OS.remove_logger(watch)
 	print("\n%d passed, %d failed" % [passed, failures])
 	get_tree().quit(1 if failures else 0)
 

@@ -132,6 +132,17 @@ func next(beat: int, d: CreatureDirector, n: int, _elapsed: float) -> Dictionary
 		1,2,3:
 			return _library(d,a,n)
 		5:
+			if m.has("root_lesson"):
+				var lesson = m.root_lesson
+				if lesson.moving:
+					return {"wait":0.09}
+				var tip := func() -> Vector3:
+					if not is_instance_valid(a) or not a.alive:
+						return Vector3.INF
+					var p: Vector3 = lesson.focus()
+					return p+a.torso.linear_velocity.limit_length(2.5)*minf(0.20,d.hand().distance_to(p)/30.0)
+				return {"school":"earth" if lesson.glowing() else "fire","aim":tip,
+					"size":0.29,"speed":1.24,"mana":22.0,"delay":0.27}
 			return {"school":"fire","aim":a.pos,"size":0.30}
 		6:
 			return _greenheart(a)
@@ -156,7 +167,21 @@ func next(beat: int, d: CreatureDirector, n: int, _elapsed: float) -> Dictionary
 			return {"school":"ice" if setup else counter, "aim":point,
 				"delay":0.22, "mana":42.0 if setup else 22.0, "size":0.27, "speed":1.6}
 		14:
-			return {"school":"telekinesis" if n==0 else "arcane","aim":a.pos,"delay":0.54}
+			# Sweep the far edge of the shelf when the real wand line is
+			# blocked. Prefer a visible sun to repeatedly changing sides.
+			var anchor: Vector3 = d.yard.spawns[0].position
+			var seen := false
+			for star: Creature in d.active:
+				var hit: Dictionary = d.projectiles.raycast(d.hand(),star.pos())
+				if hit.get("actor")==star:
+					a = star
+					seen = true
+					break
+			if n==0 or (not seen and n<9):
+				var side := 1.0 if a.pos().z>=0.0 else -1.0
+				return {"toward":anchor+Vector3(1.0,0,side*3.1),"stop":0.25,"timeout":1.8}
+			return {"school":"telekinesis" if d.active.size()>1 and n<=3 else "arcane",
+				"aim":func(): return lead(a),"delay":0.53,"size":0.29}
 		15:
 			if d.Boss.Atlas.folded(a):
 				return {"toward":m.fold.safest_side(),"stop":0.22,"timeout":1.85}

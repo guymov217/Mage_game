@@ -2508,5 +2508,80 @@
  ],
  "Go around the vines or burn them with a Fire Bolt.": [
   "scripts/creatures/trial_view.gd"
+ ],
+ "Curve up-left. Go halfway back to the dot. Flick up-right and release.": [
+  "scripts/creatures/trial_view.gd"
+ ],
+ "Fire Ice now. It won't feed the cloud.": [
+  "scripts/creatures/trial_view.gd"
+ ],
+ "Aim away from the cloud. This spell feeds it.": [
+  "scripts/creatures/trial_view.gd"
+ ],
+ "Fire an Ice Bolt to remove one charge.": [
+  "scripts/creatures/trial_view.gd"
+ ],
+ "Wait for the eye to open. Dodge the storm.": [
+  "scripts/creatures/trial_view.gd"
+ ],
+ "A hit shook your hand. Redraw.": [
+  "scripts/creatures/trial_view.gd"
+ ],
+ "Burn the stalk with a Fire Bolt.": [
+  "scripts/creatures/trial_view.gd"
+ ],
+ "Aim an Earth Bolt at the glowing neck.": [
+  "scripts/creatures/trial_view.gd"
+ ],
+ "Step away from the rising roots!": [
+  "scripts/creatures/trial_view.gd"
+ ],
+ "Pull away for half a second or raise your Ward.": [
+  "scripts/creatures/trial_view.gd"
+ ],
+ "Music": [
+  "scripts/ordan/hub/academy_session.gd"
+ ],
+ "Sound effects": [
+  "scripts/ordan/hub/academy_session.gd"
+ ],
+ "Voices": [
+  "scripts/ordan/hub/academy_session.gd"
+ ],
+ "Ambience": [
+  "scripts/ordan/hub/academy_session.gd"
+ ],
+ "Story": [
+  "scripts/ordan/hub/academy_journal.gd"
+ ],
+ "Creature trials": [
+  "scripts/ordan/hub/academy_journal.gd"
+ ],
+ "Deciphered": [
+  "scripts/ordan/book/book_view.gd"
+ ],
+ "Story stages": [
+  "scripts/ordan/book/book_view.gd"
+ ],
+ "Duel with %s": [
+  "scripts/ordan/book/book_view.gd"
+ ],
+ "Cast %s and win": [
+  "scripts/ordan/book/book_view.gd"
+ ],
+ "Win the duel": [
+  "scripts/ordan/book/book_view.gd"
+ ],
+ "Scroll sealed": [
+  "scripts/ordan/book/book_view.gd"
+ ],
+ "Flank the bookcase. Throw both stars with Telekinesis.": [
+  "scripts/creatures/paired_hunt.gd"
+ ],
+ "Two leeches. Sidestep when a blue trail appears.": [
+  "scripts/creatures/paired_hunt.gd"
+ ],
+ "Draw M. Go up a little, bend right, then pull down and release. Walk to the brazier.": [
+  "scripts/creatures/trial_view.gd"
  ]
 }

@@ -279,6 +279,8 @@ static func _ankle(a: Creature) -> VoxelPart:
 
 static func _release(a: Creature) -> void:
 	var s: Dictionary = a.memory
+	if s.has("root_lesson") and s.has("mount"):
+		s.root_lesson.released()
 	s.snared_until = -1.0
 	a.director.disrupt("root", 0.0)
 	if is_instance_valid(s.get("vine")):
@@ -475,7 +477,9 @@ static func hit(a: Creature, school: String, form: String, power: float, at: Vec
 		"mirror_shard":
 			_mirror_hit(a, part, form, school, payload, power)
 		"root_lurker":
-			if "fire" in pair or (form == "bolt" and part == "snare"):
+			if s.has("root_lesson"):
+				s.root_lesson.contact(pair,form,part,at,power)
+			elif "fire" in pair or (form == "bolt" and part == "snare"):
 				_release(a)
 				a.sever_piece("snare")
 				d.defeat(a)

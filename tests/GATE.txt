@@ -355,3 +355,8 @@ test_pot_seed
 test_pot_trellis
 test_map_assessment
 test_college_springs
+test_glyph_clues
+test_lurker_lesson
+test_sound_mix
+test_scroll_duel
+test_paired_hunt

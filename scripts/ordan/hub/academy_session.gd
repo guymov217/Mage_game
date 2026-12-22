@@ -8,6 +8,7 @@ extends Node
 ## -> MAKER (the robing room) -> COURT; later runs TITLE[Continue] -> the last place. Pause > Quit comes back to the
 ## title (a duel asks first and forfeits). The title and the maker are its `overlay`: HubInput hands them the keys.
 
+const Mix := preload("res://scripts/ordan/sound_mix.gd")
 const MouseSensitivity := preload("res://scripts/ordan/mouse_sensitivity.gd")
 
 var headless := true
@@ -327,9 +328,11 @@ func _on_book(open: bool) -> void:
 		if not get_tree().paused:
 			_paused_world = true
 			get_tree().paused = true
-		ui.show_book(true)
+		ui.show_book(true, state == "course")
 		ui.book.connect("closed", close_book)
 		ui.book.connect("practice", _book_to_lab)
+		if state == "hub" and in_hub and boot != "demo":
+			ui.book.connect("scroll_duel", _book_to_duel)
 		if not headless:
 			Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	else:
@@ -477,7 +480,22 @@ func _process(_dt: float) -> void:
 
 # ================================================================================================ into a duel and back
 
+func _book_to_duel(id: String) -> void:
+	if _busy or boot == "demo" or state != "hub" or not in_hub or ui.book == null \
+			or not scene is AcademyHub or not scene.queued.is_empty() or overlay != null:
+		return
+	var plan: Dictionary = load("res://scripts/ordan/book/scroll_duel.gd").options(id)
+	if plan.is_empty():
+		return
+	close_book()
+	_enter_academy_duel("training", plan)
+
+
 func _to_duel(mode: String) -> void:
+	await _enter_academy_duel(mode, {})
+
+
+func _enter_academy_duel(mode: String, challenge: Dictionary) -> void:
 	var online := mode == "ranked" and state == "hub" and not _league_address.is_empty()
 	if _busy or (not in_hub and state != "lab") or (not online and mode not in ["duel", "training"]):
 		return
@@ -499,9 +517,11 @@ func _to_duel(mode: String) -> void:
 	if online:
 		_enter_league()
 		return
-	var duel := DuelMatch.start(self, {"mode": "bot", "full_replay": not headless, "foe": "bot", "bot_tier": Tuning.i("bot.default_tier"),
+	var options := {"mode": "bot", "full_replay": not headless, "foe": "bot", "bot_tier": Tuning.i("bot.default_tier"),
 		"headless": headless, "wands": [preload("res://scripts/duel/wand_parts.gd").saved(Save)],
-		"seed": int(Save.get_value("duel_matches_played", 0)) + 1})
+		"seed": int(Save.get_value("duel_matches_played", 0)) + 1}
+	options.merge(challenge, true)
+	var duel := DuelMatch.start(self, options)
 	duel.process_mode = Node.PROCESS_MODE_PAUSABLE
 	duel.match_ended.connect(_on_match_ended.bind(duel))
 	scene = duel
@@ -603,6 +623,7 @@ func open_pause(which := "main", focus_id := "") -> void:
 			list.append(["quit", "Quit to the title"])
 		"settings":
 			list.append(["language", "Language"])
+			list.append(["audio", "Sound"])
 			var prefs: Variant = Save.get_value("settings",{})
 			var swapped: bool = prefs is Dictionary and prefs.get("swap_buttons") is bool and prefs.swap_buttons
 			list.append(["buttons","Draw with right click" if swapped else "Draw with left click"])
@@ -613,6 +634,11 @@ func open_pause(which := "main", focus_id := "") -> void:
 			list.append(["vision", Vision.caption(prefs)])
 			list.append([MouseSensitivity.AIM,"Aim sensitivity",MouseSensitivity.percent(prefs,MouseSensitivity.AIM)])
 			list.append([MouseSensitivity.DRAW,"Draw sensitivity",MouseSensitivity.percent(prefs,MouseSensitivity.DRAW)])
+			list.append(["back", "Back"])
+		"audio":
+			var prefs: Variant = Save.get_value("settings", {})
+			for row in [["mix_music","Music"],["mix_fx","Sound effects"],["mix_voices","Voices"],["mix_room","Ambience"]]:
+				list.append([row[0], row[1], Mix.percent(prefs, row[0])])
 			list.append(["back", "Back"])
 		"quit_duel":
 			list.append(["quit_yes", "Forfeit the duel"])
@@ -643,6 +669,8 @@ func pause_back() -> void:
 		close_pause()
 	elif ui.menu == "language":
 		open_pause("settings")
+	elif ui.menu == "audio":
+		open_pause("settings", "audio")
 	elif ui.menu == "settings" and title != null and is_instance_valid(title):
 		close_pause()
 	else:
@@ -682,6 +710,13 @@ func _on_pause(id: String) -> void:
 	var previous := id.begins_with("previous:")
 	if previous:
 		id = id.trim_prefix("previous:")
+	if Mix.CHANNELS.has(id):
+		var saved: Variant = Save.get_value("settings", {})
+		var prefs: Dictionary = saved.duplicate() if saved is Dictionary else {}
+		Mix.step(prefs, id, previous)
+		Save.set_value("settings", prefs)
+		open_pause("audio", id)
+		return
 	if id in ["buttons","motion","vision",MouseSensitivity.AIM,MouseSensitivity.DRAW]:
 		var saved: Variant = Save.get_value("settings",{})
 		var prefs: Dictionary = saved.duplicate() if saved is Dictionary else {}
@@ -714,6 +749,8 @@ func _on_pause(id: String) -> void:
 			open_pause("settings")
 		"language":
 			open_pause("language")
+		"audio":
+			open_pause("audio")
 		"back":
 			pause_back()
 		"leave_queue":
@@ -812,6 +849,7 @@ func enter_course(restart := false, review := -1, path := "") -> void:
 		"koi": course = load("res://scripts/ordan/hub/ink_seminar.gd").new()
 		"night_watch": course = load("res://scripts/ordan/hub/night_watch.gd").new()
 		_: course = Courses.new()
+	course.process_mode = Node.PROCESS_MODE_PAUSABLE
 	add_child(course)
 	course.prepare(headless,restart,review,path)
 	await ui.cover(course.destination(), Tuning.f("hub.fade_s"))

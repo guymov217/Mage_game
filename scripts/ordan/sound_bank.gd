@@ -114,6 +114,7 @@ static func build_buses() -> void:
 		rv.wet = Tuning.f(String(pair[2]))
 	AudioServer.set_bus_volume_db(AudioServer.get_bus_index("Ambience"), Tuning.f("sound.bus_ambience_db"))
 	AudioServer.set_bus_volume_db(AudioServer.get_bus_index("Music"), Tuning.f("sound.bus_music_db"))
+	preload("res://scripts/ordan/sound_mix.gd").restore()
 
 
 ## Bus `bus`'s effect of class `cls` (added at the end when it has none).

@@ -6,6 +6,20 @@ const DT := 1.0 / 120.0
 var t
 
 
+func test_burst_drops_a_pending_piece_of_retired_cover() -> void:
+	var live := Breakable.new()
+	add_child(live)
+	var pending := {"breakable":live}
+	t.check(BurstFx._live_prop(live), "live cover remains in the cone")
+	t.check(not SolidLink.is_global(null, &"Breakable") and not SolidLink.is_global(7, &"Breakable"), "only props")
+	live.queue_free()
+	t.check(not BurstFx._live_prop(live), "queued debris is no longer solid")
+	await get_tree().process_frame
+	t.check(not is_instance_valid(pending.breakable), "fixture has genuinely left")
+	t.check(not SolidLink.is_global(pending.breakable, &"Breakable"), "no type check on a stale reference")
+	t.check(not BurstFx._live_prop(pending.breakable), "no hit or sound for stale cover")
+
+
 func test_return_between_contact_sample_and_wand_pull() -> void:
 	var m := Kit.start(self, {"arena":"greenhouse", "mode":"net", "party":true,
 		"open_arena":true, "players":7, "dedicated":true, "probe":true, "seed":804024})

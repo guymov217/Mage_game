@@ -60,6 +60,13 @@ static func pages(chapter: int) -> int:
 	return end-STARTS[chapter]
 
 
+static func story_completed() -> int:
+	var count := 0
+	for chapter in BOOK.size():
+		count += bookmark(chapter)
+	return count
+
+
 static func resume_chapter() -> int:
 	for i in BOOK.size():
 		if bookmark(i)<pages(i):
@@ -166,6 +173,8 @@ func open_prepared() -> void:
 		total = 1
 	elif mode != "":
 		trial.set_meta("story_beat",beat)
+		if beat in [14,17]:
+			preload("res://scripts/creatures/paired_hunt.gd").open(trial)
 		page = beat+1
 		total = ROOMS.size()
 	trial.set_meta("course_step",page)
@@ -197,7 +206,7 @@ func _record(won: bool) -> void:
 func press(key: Key) -> bool:
 	if _changing or not is_instance_valid(trial):
 		return true
-	if key in [KEY_ESCAPE,KEY_B]:
+	if key == KEY_ESCAPE:
 		_changing=true
 		returned.emit.call_deferred()
 	elif key==KEY_HOME or (key in [KEY_ENTER,KEY_KP_ENTER] and trial.finished):
