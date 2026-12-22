@@ -6,6 +6,7 @@ extends Node
 ##   -- --title         the title, even on a first-run save (a fresh test save: probes)
 ##   -- --maker         the robing room with the maker open, the default look (a fresh test save: probes)
 ##   -- --first-run     the whole first-run flow on a throwaway save (user://first_run_save_<pid>.json, never the player's)
+##   -- --demo          local preview: language, title, maker, first lesson, training duel and a replayable ending
 ##   ORDAN_MAP=library  the Great Library instead (also scenes/library.tscn)
 ##   -- --trials [id]   single-player Academy trials. B switches between the trials and the home room (the courtyard,
 ##                      or the ORDAN_MAP room)
@@ -32,6 +33,11 @@ func _ready() -> void:
 	var args := OS.get_cmdline_user_args()
 	if OS.get_environment("ORDAN_QA_CAPTURE") in ["person","agent","script"] and not args.has("--test"):
 		add_child(load("res://scripts/qa/play_coverage.gd").new())
+	# Save makes this same choice before loading any file. No second mode
+	# (including --duel-queue or a configured arena) can redirect the demo.
+	if args.has("--demo"):
+		_academy(DisplayServer.get_name() == "headless", "demo")
+		return
 	if args.has("--test"):
 		var runner_scr: Script = load("res://tests/runner.gd")
 		if runner_scr == null:
@@ -91,10 +97,16 @@ func _academy(silent: bool, mode: String) -> void:
 	var sheet: Travel
 	if not silent:
 		Loc.apply()
-		var destination: String = {"maker":"maker","lab":"practice","lesson":"lesson"}.get(mode,"academy")
+		var destination: String = {"maker":"maker","lab":"practice","lesson":"lesson","demo":"lesson"}.get(mode,"academy")
 		sheet = Travel.new()
 		await sheet.enter(self,destination)
-	AcademySession.start(self,silent,mode)
+	if mode == "demo":
+		var demo: AcademySession = load("res://scripts/ordan/hub/local_demo.gd").new()
+		demo.name = "AcademySession"
+		demo.headless = silent
+		add_child(demo)
+	else:
+		AcademySession.start(self,silent,mode)
 	if sheet:
 		sheet.leave(Tuning.f("hub.fade_s") if mode in ["hub","lesson","lab"] else Tuning.f("title.hub_fade_s"))
 

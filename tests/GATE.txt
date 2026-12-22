@@ -344,3 +344,6 @@ test_fine_catalog
 test_coop_counter
 test_memory_stage
 test_ordered_ground
+test_contact_matrix
+test_school_contact
+test_local_demo

@@ -38,6 +38,7 @@ if /I "%~1"=="school-lab" (
 echo.
 echo    O R D A N   /   Academy and multiplayer
 echo.
+echo    X    Offline demo - create a wizard, take a lesson and duel a bot
 echo    A    Academy - title, wizard maker and library
 echo    I    Academy - F4 journal, F5 story, Shift+F5 greenhouse, I wand
 echo         F3 trials, F6 garden visitors, F7 master trials, F8 observatory
@@ -70,8 +71,9 @@ echo    E    Map evaluation on LAN - separate test ratings
 echo    R    Watch a friends room - live map and scores, no player seat
 echo    Q    Quit
 echo.
-choice /C HJBPTALYGDVSMCFK2348OUNIWERQ /N /M "Choose a mode   "
-if errorlevel 28 exit /b 0
+choice /C HJBPTALYGDVSMCFK2348OUNIWERXQ /N /M "Choose a mode   "
+if errorlevel 29 exit /b 0
+if errorlevel 28 goto Demo
 if errorlevel 27 goto Gallery
 if errorlevel 26 goto Evaluation
 if errorlevel 25 goto Weekend
@@ -100,6 +102,9 @@ if errorlevel 3 goto Bot
 if errorlevel 2 goto Join
 if errorlevel 1 goto Host
 exit /b 1
+:Demo
+set "MODE=--demo"
+goto Play
 :AcademyWalk
 set "MODE=--hub"
 goto Play

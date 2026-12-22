@@ -1,6 +1,8 @@
 extends Node
 ## Local school trial. A bolt spends its regular cast cost before release.
 ## One swept body per dot, and a single shared contact budget for all dots.
+const Contact := preload("res://scripts/duel/school_contact.gd")
+const Ground := preload("res://scripts/duel/school_floor.gd")
 const MixedOrder := preload("res://scripts/duel/mixed_order.gd")
 const VisionContact := preload("res://scripts/ordan/vfx/vision_impact.gd")
 const Art := preload("res://scripts/duel/school_fx.gd")
@@ -20,6 +22,7 @@ var portals: Node
 var forces
 var support
 var perception
+var contact: Contact
 
 
 static func double_path(id:String) -> String:
@@ -35,12 +38,15 @@ func _ready() -> void:
 	if is_instance_valid(duel) and duel.opts.get("school_lab", false):
 		var spells := duel.court.get_node_or_null("DuelSpells") as DuelSpells
 		if spells != null:
+			contact = Contact.new()
+			add_child(contact)
 			spells.released.connect(_ground)
 
 
 func _ground(ev: CastEvent, effects: Array) -> void:
 	if ev.spec.form in ["raise", "rune"]:
 		preload("res://scripts/duel/ordered_ground.gd").bind_cast(self, ev, effects)
+		Ground.bind_cast(self, ev, effects)
 
 
 static func takes(s: SpellSpec) -> bool:
@@ -143,6 +149,7 @@ func _impact(p: SolidPieces.Piece, hit: Dictionary, shared: Dictionary) -> void:
 		for cancel: String in names:
 			forces.dispel(at,cancel)
 	var debris := {}
+	var stages := []
 	for id: String in shared.effects:
 		var k: float = shared.effects[id]
 		var school := id
@@ -151,7 +158,10 @@ func _impact(p: SolidPieces.Piece, hit: Dictionary, shared: Dictionary) -> void:
 			school = VOLATILE[posmod(p.cast + int(duel.opts.get("seed", 0)), VOLATILE.size())]
 		reacted.emit(school, at, k)
 		if not shared.double:
-			impulse += _reaction(school,p.caster,f,hit.part,at,axis,k,debris)
+			var motion := _reaction(school,p.caster,f,hit.part,at,axis,k,debris)
+			impulse += motion
+			if f != null and names.size() == 2:
+				stages.append([school, motion, k])
 			continue
 		# A clean double owns one response instead of replaying the single
 		# twice. Even Chaos shares its copies, cost and contact gate.
@@ -171,6 +181,16 @@ func _impact(p: SolidPieces.Piece, hit: Dictionary, shared: Dictionary) -> void:
 					forces=preload("res://scripts/duel/double_force.gd").new()
 					add_child(forces)
 				impulse+=forces.resolve(id,p.caster,f,hit.part,at,axis,k,shared.reverse,p.cast)
+	# Elemental transfer, debris and the original phantom rules remain
+	# immediate. Only a real mixed body can own the second physical beat.
+	if contact != null and hit.body and stages.size() == 2 and names[0] != "illusion" and not shared.reverse:
+		var a: Array = stages[0]
+		var b: Array = stages[1]
+		# Chaos has already rolled once. A repeated or native-only outcome
+		# keeps its ordinary one-shot impulse and never rolls again.
+		if Contact.Profile.mixed(a[0], b[0]):
+			contact.start(f, hit.part, axis, a[0], b[0], float(a[2]) + float(b[2]), a[1], b[1])
+			return
 	# Aggregate both halves BEFORE claiming control. Never add an extra hit.
 	if not impulse.is_zero_approx():
 		_move(f if f != null else duel.wizard(1 - p.caster.slot).f, impulse)

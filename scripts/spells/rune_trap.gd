@@ -59,6 +59,7 @@ static var _roots := {}           ## fighter instance id -> [RuneTrap, its hold]
 static var _wobble := {}          ## fighter instance id -> [rad, Knockback clock]: frost's struggle turning his facing now (struggle_yaw)
 
 var ordered  # Local School Lab only. Replaces the subject push for an eligible foe.
+var coupling  # Other local school pairs turn the original push without a second hit.
 var school := "fire"
 var size := 1
 var power := 1.0                  ## the grammar's power (charge, standing...): push and damage, never a duration
@@ -669,6 +670,10 @@ func _strike(f: Fighter) -> Dictionary:
 				if warded or not ordered.can_catch(f):
 					continue
 				s = minf(s, ordered.control_s())
+			if coupling != null and id == "floating" and not ally:
+				if not coupling.can_float(f):
+					continue
+				s = minf(s, coupling.float_time())
 			s = minf(s, Tuning.f("rune.control_max_s"))
 			if not claim_control(f, s):
 				continue
@@ -746,6 +751,11 @@ func _push_now(p: Dictionary) -> void:
 		rec["ordered"] = ordered.kind if applied else ""
 		rec["dv"] = ordered.first_dv.length() if applied else 0.0
 		rec["tier"] = Knockback.tier_of(rec.dv)
+	elif coupling != null and school == "levitation" and not rec.ally:
+		# One short weight-bearing rise replaces the status spread. The
+		# spread alone cannot overcome gravity on a grounded pair of feet.
+		if hold_s > 0.0 and coupling.can_float(f):
+			_drive(f, P, hold_s)
 	elif when == "release" and hold_s > 0.0:
 		_hold(f, P, hold_s)
 	elif when == "status":
@@ -979,7 +989,13 @@ func _plan(f: Fighter, P: float, frac: float) -> Dictionary:
 		lift = -absf(lift)
 	# (a dir may land all of it on its zone, data/runes.json dirs.share: the blades carry the shins, never the man)
 	var share := 0.0 if whole else float(spec.get("share", Tuning.f("rune.at_share")))
-	return Knockback.rune_push(f, P, way_for(f), lift, zone, share, _vy_cap(), school, frac, splay, global_position, reel_way(f), _fresh.has(f.get_instance_id()))
+	var way := way_for(f)
+	if coupling != null:
+		var v: Vector3 = coupling.rune_bias(f, way, lift)
+		P *= v.length()
+		lift = v.normalized().y
+		way = v.slide(Vector3.UP)
+	return Knockback.rune_push(f, P, way, lift, zone, share, _vy_cap(), school, frac, splay, global_position, reel_way(f), _fresh.has(f.get_instance_id()))
 
 
 ## Where a straight-up or straight-down push lets him step (Fighter.reel at a rock or a stagger): out from the glyph's centre,
@@ -1005,8 +1021,22 @@ func _drive(f: Fighter, P: float, T: float) -> void:
 	if plan.is_empty():
 		return
 	var vy := absf((plan.v as Vector3).y)
+	if coupling != null and not (plan.v as Vector3).slide(Vector3.UP).is_zero_approx():
+		# A drive owns only the vertical component. Spread the diverted
+		# horizontal share over the same window, never replay the vertical.
+		var lateral := plan.duplicate()
+		lateral.v = (plan.v as Vector3).slide(Vector3.UP)
+		_spreads.append({"f": f, "t": 0.0, "T": T, "plan": lateral})
 	var prm: Dictionary = row.get("params", {})
 	var h := minf(vy * vy / (2.0 * f.gravity), float(prm.get("lift_m", INF)))
+	if coupling != null and school == "levitation":
+		# The rune's own average float speed caps the entire lift. The
+		# outgoing component still depends on gesture power and payload.
+		var motion: Vector3 = record.get("payload_motion", Vector3.ZERO)
+		var floating := float(prm.float_mps) * T
+		h = floating * clampf(motion.y * power, 0.0, 1.0)
+		if f.state == "stand" and h > 0.0:
+			f.jump_t = maxf(f.jump_t, T)
 	if prm.has("updraft_m"):
 		# (fire: the hot updraft bears his weight while the pillar burns and lifts the robe and his heels params.updraft_m[size]
 		# x power (held to updraft_max_m), whatever little its push is: a lift the column's weight-bearing gives, not its push)
@@ -1030,6 +1060,8 @@ func _run_drives(dt: float) -> void:
 	for d: Dictionary in _drives:
 		var f: Fighter = d.f
 		if not is_instance_valid(f) or f.torso == null:
+			continue
+		if coupling != null and school == "levitation" and not coupling.can_float(f):
 			continue
 		var T := float(d.T)
 		var u := float(d.t) / T
@@ -1084,6 +1116,8 @@ func _run_spreads(dt: float) -> void:
 	var keep_ := []
 	for s: Dictionary in _spreads:
 		if not is_instance_valid(s.f):
+			continue
+		if coupling != null and school == "levitation" and s.f != caster and not coupling.can_float(s.f):
 			continue
 		var T := maxf(float(s.T), dt)
 		var a := minf(dt, T - float(s.t))

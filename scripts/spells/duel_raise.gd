@@ -20,6 +20,7 @@ var blade_cuts := 0
 var next_cut := 0.0
 var guarding := false
 var ordered  # Local School Lab only. Owns one marked field in place of stand-in cover.
+var coupling  # Other ordered school pairs. A native subject retains its mechanics.
 var retired := false
 
 
@@ -126,11 +127,13 @@ func _physics_process(dt: float) -> void:
 	if not is_instance_valid(fx) or fx.done or fx.f >= fx.end_done_f:
 		retire()
 		return
-	if ordered != null:
+	if ordered != null or (coupling != null and coupling.replaces):
 		if landed and (not is_instance_valid(support) or support.broken):
 			retire()
-		else:
+		elif ordered != null:
 			ordered.tick_raise(dt)
+		else:
+			coupling.tick_raise()
 		return
 	if fx.f < fx.rise_f:
 		return
@@ -249,6 +252,8 @@ func _riders(dt: float) -> void:
 			_lift(f, float(mode.v_up))
 		if not seen.has(id):
 			seen[id] = true
+			if coupling != null:
+				coupling.rider(f)
 			var hit: Dictionary = RaiseData.dict("raise.lab").hit_J
 			if hit.has(fx.school):
 				_hit(f, float(hit[fx.school]) * spec.power, Vector3.UP)
@@ -350,6 +355,8 @@ func _seek(dt: float) -> void:
 	next_cut = fx.t + Tuning.f("orbit.strike_interval_s")
 	if not DuelWard.area_take(victim, blade_at, 1.0 / Tuning.i("blades.raise_cuts"), spec.charge, "blades"):
 		_hit(victim, fx.J / Tuning.i("blades.raise_cuts"), dir if not dir.is_zero_approx() else Vector3.UP)
+		if coupling != null:
+			coupling.rider(victim)
 	blade_cuts += 1
 	if blade_cuts >= Tuning.i("blades.raise_cuts"):
 		retire()

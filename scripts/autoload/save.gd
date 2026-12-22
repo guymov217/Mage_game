@@ -7,10 +7,17 @@ var data := DEFAULTS.duplicate(true)
 var path := PATH
 
 func _ready() -> void:
+	_open_profile(OS.get_cmdline_user_args())
+
+func _open_profile(args: PackedStringArray) -> void:
+	# The local preview lives in memory, including the grimoire, settings
+	# and look. Never migrate, overwrite or rotate the full game's save.
+	if args.has("--demo"):
+		path = ""
+		return
 	# The tests and probes play on a save of their own, fresh each run: never on the player's
 	# campaign, and never on what an earlier run left (armour one test bought was worn in the next). One file per
 	# process: every clone of the project shares user://, and a second run elsewhere wrote the same file mid-test.
-	var args := OS.get_cmdline_user_args()
 	if args.has("--test") or args.has("--probe") or args.has("--title") or args.has("--maker"):
 		_throwaway("user://test_save_%d.json" % OS.get_process_id())
 		return
@@ -52,6 +59,8 @@ func reset() -> void:
 	_box = {}
 
 func load_save() -> void:
+	if path.is_empty():
+		return
 	_flush()
 	if not FileAccess.file_exists(path):
 		_migrate_old_name()
@@ -90,12 +99,16 @@ func _flush() -> void:
 
 
 func save() -> void:
+	if path.is_empty():
+		return
 	_dirty = false  # this full snapshot already includes pending entries
 	_flush()
 	_write(ProjectSettings.globalize_path(path), data)
 
 
 func _queue_save() -> void:
+	if path.is_empty():
+		return
 	if _writer >= 0:
 		_dirty = true
 		return
