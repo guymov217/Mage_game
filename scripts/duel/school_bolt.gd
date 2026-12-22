@@ -32,6 +32,15 @@ static func double_path(id:String) -> String:
 
 func _ready() -> void:
 	cfg = Tuning.value("party.lab")
+	if is_instance_valid(duel) and duel.opts.get("school_lab", false):
+		var spells := duel.court.get_node_or_null("DuelSpells") as DuelSpells
+		if spells != null:
+			spells.released.connect(_ground)
+
+
+func _ground(ev: CastEvent, effects: Array) -> void:
+	if ev.spec.form in ["raise", "rune"]:
+		preload("res://scripts/duel/ordered_ground.gd").bind_cast(self, ev, effects)
 
 
 static func takes(s: SpellSpec) -> bool:

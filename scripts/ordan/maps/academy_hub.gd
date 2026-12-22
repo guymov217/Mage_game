@@ -246,6 +246,11 @@ func attach_controls() -> void:
 		var life := get_node_or_null("evening_classes")
 		if life != null:
 			garden.decorate(life.get("_cube"))
+	if not has_node("memory_stage"):
+		var stage := preload("res://scripts/ordan/hub/memory_stage.gd").new()
+		stage.name = "memory_stage"
+		add_child(stage)
+		stage.setup(self,get_node_or_null("evening_classes"))
 
 
 ## Where the player stands (his trunk; the spawn before he is built).

@@ -19,6 +19,7 @@ var blade_at := Vector3.ZERO
 var blade_cuts := 0
 var next_cut := 0.0
 var guarding := false
+var ordered  # Local School Lab only. Owns one marked field in place of stand-in cover.
 var retired := false
 
 
@@ -124,6 +125,12 @@ func _physics_process(dt: float) -> void:
 		return
 	if not is_instance_valid(fx) or fx.done or fx.f >= fx.end_done_f:
 		retire()
+		return
+	if ordered != null:
+		if landed and (not is_instance_valid(support) or support.broken):
+			retire()
+		else:
+			ordered.tick_raise(dt)
 		return
 	if fx.f < fx.rise_f:
 		return

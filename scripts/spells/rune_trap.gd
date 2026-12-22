@@ -58,6 +58,7 @@ static var _reacts := {}          ## fighter instance id -> {reaction: [from, un
 static var _roots := {}           ## fighter instance id -> [RuneTrap, its hold]: ice's root holding him now (tear_root)
 static var _wobble := {}          ## fighter instance id -> [rad, Knockback clock]: frost's struggle turning his facing now (struggle_yaw)
 
+var ordered  # Local School Lab only. Replaces the subject push for an eligible foe.
 var school := "fire"
 var size := 1
 var power := 1.0                  ## the grammar's power (charge, standing...): push and damage, never a duration
@@ -456,6 +457,8 @@ func _physics_process(dt: float) -> void:
 			if warn_t >= due - 0.0001:
 				_burst()
 	_run_pending()
+	if ordered != null:
+		ordered.tick_rune(dt)
 	_run_drives(dt)
 	_run_spreads(dt)
 	_run_twists(dt)
@@ -662,6 +665,10 @@ func _strike(f: Fighter) -> Dictionary:
 		if String(sdef.get("on", "")) == "floor":
 			continue   # (the floor's: earth's standing spikes, _floor_effects)
 		if cls == "control":
+			if ordered != null and not ally:
+				if warded or not ordered.can_catch(f):
+					continue
+				s = minf(s, ordered.control_s())
 			s = minf(s, Tuning.f("rune.control_max_s"))
 			if not claim_control(f, s):
 				continue
@@ -732,7 +739,14 @@ func _push_now(p: Dictionary) -> void:
 	var when := String(spec.get("when", "burst"))
 	var push_s := float(kn.get("push_s", 0.0))
 	rec["push_frame"] = Engine.get_physics_frames()
-	if when == "release" and hold_s > 0.0:
+	if ordered != null and not rec.ally:
+		# Its own leg hits, contact check, immunity claim and ledge guard
+		# still belong to the Rune. Never pay the subject push a second time.
+		var applied: bool = hold_s > 0.0 and ordered.catch_rune(f)
+		rec["ordered"] = ordered.kind if applied else ""
+		rec["dv"] = ordered.first_dv.length() if applied else 0.0
+		rec["tier"] = Knockback.tier_of(rec.dv)
+	elif when == "release" and hold_s > 0.0:
 		_hold(f, P, hold_s)
 	elif when == "status":
 		var T := maxf(push_s, hold_s)

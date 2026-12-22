@@ -342,3 +342,5 @@ test_ink_seminar
 test_light_boot
 test_fine_catalog
 test_coop_counter
+test_memory_stage
+test_ordered_ground

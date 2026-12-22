@@ -2397,5 +2397,50 @@
  ],
  "The koi swam back. Try the crystal again.": [
   "scripts/ordan/hub/ink_seminar.gd"
+ ],
+ "Help us make steam for our first show!": [
+  "scripts/ordan/hub/memory_stage.gd"
+ ],
+ "Nera found her page. Can you light her lamp again?": [
+  "scripts/ordan/hub/memory_stage.gd"
+ ],
+ "You saved Liri's seed. Let's grow another!": [
+  "scripts/ordan/hub/memory_stage.gd"
+ ],
+ "The storm is gone. We kept the weather jar.": [
+  "scripts/ordan/hub/memory_stage.gd"
+ ],
+ "The keeper is free. We saved the atlas ribbons.": [
+  "scripts/ordan/hub/memory_stage.gd"
+ ],
+ "Remember the whale? We made a tiny one.": [
+  "scripts/ordan/hub/memory_stage.gd"
+ ],
+ "The lamps are safe from the Mother of Moths.": [
+  "scripts/ordan/hub/memory_stage.gd"
+ ],
+ "The mirrors stopped ticking. Find the real heart.": [
+  "scripts/ordan/hub/memory_stage.gd"
+ ],
+ "The Rector is waiting. Play the organ once more.": [
+  "scripts/ordan/hub/memory_stage.gd"
+ ],
+ "You earned the Rector's seal! Teach us to summon a crane.": [
+  "scripts/ordan/hub/memory_stage.gd"
+ ],
+ "Find our stage behind the Great Hall.": [
+  "scripts/ordan/hub/memory_stage.gd"
+ ],
+ "Stand on the star to watch us.": [
+  "scripts/ordan/hub/memory_stage.gd"
+ ],
+ "Remember the glowing symbols.": [
+  "scripts/ordan/hub/memory_stage.gd"
+ ],
+ "Aim at the symbols and choose them in order.": [
+  "scripts/ordan/hub/memory_stage.gd"
+ ],
+ "Step off the star and back on for another show.": [
+  "scripts/ordan/hub/memory_stage.gd"
  ]
 }
