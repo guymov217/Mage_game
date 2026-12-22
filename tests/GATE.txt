@@ -393,3 +393,5 @@ test_master_counter
 test_enemy_mirage
 test_late_counter
 test_library_gallery
+test_spring_pair
+test_spring_paid

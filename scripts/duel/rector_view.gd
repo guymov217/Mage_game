@@ -141,7 +141,8 @@ func _hint() -> Dictionary:
 	if not opening:
 		return {}
 	if duel.round_i==2:
-		return {"line":lesson(2,pen.swap_buttons),"source":"fire","school":"water"}
+		# Round two has no fixed opener. Only _read can suggest a counter.
+		return {"line":lesson(2,pen.swap_buttons)}
 	if duel.round_i==3:
 		return {"line":lesson(3,pen.swap_buttons),"school":"beasts"}
 	return {"line":lesson(1,pen.swap_buttons)}

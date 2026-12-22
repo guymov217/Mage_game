@@ -7,6 +7,7 @@ const Contact := preload("res://scripts/duel/school_contact.gd")
 const Ground := preload("res://scripts/duel/school_floor.gd")
 const GlassBoots := preload("res://scripts/duel/glass_boots.gd")
 const Kiln := preload("res://scripts/duel/alchemy_floor.gd")
+const Spring := preload("res://scripts/duel/spring_pair.gd")
 const Machine := preload("res://scripts/duel/wind_machine.gd")
 const Resonance := preload("res://scripts/duel/school_resonance.gd")
 const GateBeast := preload("res://scripts/duel/gate_beast.gd")
@@ -114,6 +115,8 @@ func launch(ev: CastEvent) -> bool:
 	# Its floor sweep is ordinary. Its picture never enters BotEyes.
 	if ev.slot != 0 and (not is_instance_valid(mirage_lesson) or not mirage_lesson.accept(ev)):
 		return true
+	if ev.has_meta(&"spring_paving"):
+		return true
 	var plan := recipe(s, cfg)
 	var shared := {"used": false, "double": s.subject == s.payload, "effects": plan.effects, "reverse": s.polarity == RecognitionResult.Polarity.REVERSED}
 	shared["rinse"] = s.subject == "alchemy" and s.payload == "" and s.polarity == RecognitionResult.Polarity.MIRRORED
@@ -143,7 +146,10 @@ func launch(ev: CastEvent) -> bool:
 		tide.release(ev, plan, serial)
 		return true
 	var coating := Kiln.accepts(ev) and Wire.paid(duel, ev)
-	if coating:
+	var spring := Spring.matches(ev) and Wire.paid(duel, ev)
+	if spring:
+		ev.set_meta(&"spring_paving", serial)
+	if coating or spring:
 		if ev.has_meta(&"ord_paving"):
 			return true
 		ev.set_meta(&"ord_paving", serial)
@@ -168,7 +174,12 @@ func launch(ev: CastEvent) -> bool:
 				# Do not retain the piece inside its own bound callback.
 				shared["trigger_id"] = p.get_instance_id()
 				p.set_meta(&"water_mark_trigger", true)
-			if coating:
+			if spring:
+				shared["spring"] = {"id":p.get_instance_id(),"cast":serial,"axis":axis.slide(Vector3.UP).normalized(),
+					"hanging":s.subject=="levitation","budget":plan.momentum,"power":clampf(s.power,0.0,1.0)}
+				if s.subject=="alchemy":
+					kiln.lob(p, ev.lock_point, float(plan.momentum))
+			elif coating:
 				shared["tile_id"] = p.get_instance_id()
 				kiln.lob(p, ev.lock_point, float(plan.momentum))
 			elif kiln != null and shared.rinse and Kiln.single(ev) and Wire.paid(duel, ev):
@@ -228,6 +239,11 @@ func _impact(p: SolidPieces.Piece, hit: Dictionary, shared: Dictionary) -> void:
 	# Preserve the normal single body hit. A floor transmutation owns
 	# the world contact, including a miss against a wall or low ceiling.
 	if kiln != null and not hit.body:
+		if shared.has("spring") and shared.spring.id==p.get_instance_id() and shared.spring.cast==p.cast:
+			kiln.land(p, hit, names[1], shared.spring.power, shared.spring)
+			for id: String in names:
+				reacted.emit(id, at, shared.effects[id])
+			return
 		if shared.get("tile_id", 0) == p.get_instance_id():
 			kiln.land(p, hit, names[1], float(shared.effects.alchemy) + float(shared.effects[names[1]]))
 			for id: String in names:

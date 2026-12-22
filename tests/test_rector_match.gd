@@ -55,6 +55,64 @@ func _next(m: DuelMatch, losing: int) -> bool:
 	return true
 
 
+func _plain_lesson(screen: Hints, reason: String) -> void:
+	screen._process(0.1)
+	var lesson := Hints.lesson(2,screen.duel.court.caster.swap_buttons)
+	t.check(screen._hint()=={"line":lesson} and screen.visible and screen._line.text==lesson,reason)
+	t.check(screen._heading.text==Loc.t("Academy Rector") and screen._shape.is_empty()
+		and screen._symbol=="",reason+" has no recommended glyph")
+
+
+func test_round_two_hints_require_a_sighting() -> void:
+	var m := DuelMatch.start(self,_options())
+	if not t.check(await Kit.fight(self,m),"start the exam"):
+		await Kit.close(self,m)
+		return
+	if not t.check(await _next(m,1),"reach the second bow"):
+		await Kit.close(self,m)
+		return
+	var screen := Hints.attach(m) as Hints
+	var bot := m.bot as Rector
+	# Take the Rector's pen for this demonstration. The clock, camera,
+	# trace, reader and HUD all belong to the actual second round.
+	bot.set_physics_process(false)
+	screen.set_process(false)
+	m.court.caster.swap_buttons = false
+	_plain_lesson(screen,"before bowing")
+	m.court.caster.swap_buttons = true
+	if not t.check(await Kit.fight(self,m),"both bow"):
+		await Kit.close(self,m)
+		return
+	_plain_lesson(screen,"swapped buttons before any stroke")
+	var ci := bot.input
+	ci.press(ci.wand_hand())
+	if not t.check(ci.drawing and is_instance_valid(ci.trace),"Rector starts a real stroke"):
+		await Kit.close(self,m)
+		return
+	var path := GlyphShapes.build("wave")
+	for i in range(1,path.size()):
+		ci.look((path[i]-path[i-1])*0.24*ci.stroke.screen_height())
+	var interval := ceili(0.1*Engine.physics_ticks_per_second)
+	ci.trace.hide()
+	await Kit.steps(self,interval)
+	_plain_lesson(screen,"hidden Water")
+	ci.trace.show()
+	await Kit.steps(self,interval)
+	screen._process(0.1)
+	var answer := str(Grammar.school("water").counter)
+	var info := screen._hint()
+	t.check(info.get("source")=="water" and info.get("school")==answer,"answer follows the visible wave")
+	t.check(screen._symbol==Grammar.school(answer).symbol and not screen._shape.is_empty(),"actual counter curve")
+	ci.cancel()
+	ci.unpress(ci.wand_hand())
+	await Kit.steps(self,interval)
+	t.eq(screen._hint().get("school"),answer,"brief memory of a vanished stroke")
+	await Kit.steps(self,Engine.physics_ticks_per_second)
+	t.check(m.clock<5.2,"sighting expired during the opening lesson")
+	_plain_lesson(screen,"after the last sighting expires")
+	await Kit.close(self,m)
+
+
 func _visible_counter(m: DuelMatch) -> void:
 	var bot := m.bot as Rector
 	# Make the decision certain, not faster. No injected prediction,

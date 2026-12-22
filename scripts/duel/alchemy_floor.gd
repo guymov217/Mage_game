@@ -2,6 +2,7 @@ extends Node
 ## Alchemy changes the actual floor under the runner's feet. The cell
 ## lattice belongs to the arena, so a partial overlap has a stable edge.
 const Inlay := preload("res://scripts/duel/alchemy_floor_art.gd")
+const Spring := preload("res://scripts/duel/spring_pair.gd")
 const Mix := preload("res://scripts/spells/spell_mix.gd")
 const Slide := preload("res://scripts/duel/party_slide.gd")
 const U := Vector3.UP
@@ -98,7 +99,7 @@ func _linked(a: Vector3, b: Vector3) -> bool:
 	return lab._clear(a + U * step, b + U * step)
 
 
-func land(p: SolidPieces.Piece, hit: Dictionary, payload: String, power: float) -> void:
+func land(p: SolidPieces.Piece, hit: Dictionary, payload: String, power: float, spring := {}) -> void:
 	var h := _landing(p, hit)
 	last = {"cast":p.cast, "result":"blocked"}
 	# A glancing alchemy bead cannot bounce into another paid surface.
@@ -109,7 +110,10 @@ func land(p: SolidPieces.Piece, hit: Dictionary, payload: String, power: float) 
 	var point: Vector3 = h.position
 	var tiles := {}
 	var root := _key(point)
-	var n := ceili(radius / cell)
+	# A hanging bumper shares the zone cap and supporting flagstone.
+	# It never masks the surface underneath a passing wizard.
+	var hanging: bool = spring.get("hanging",false)
+	var n := -1 if hanging else ceili(radius / cell)
 	for x in range(-n, n + 1):
 		for z in range(-n, n + 1):
 			var k := root + Vector2i(x, z)
@@ -119,13 +123,23 @@ func land(p: SolidPieces.Piece, hit: Dictionary, payload: String, power: float) 
 			var ground := _sample(pos)
 			if not ground.is_empty() and _linked(point, ground.position):
 				tiles[k] = {"at":ground.position, "rid":ground.rid}
-	if tiles.is_empty():
+	if tiles.is_empty() and not hanging:
 		return
 	var material := "glass" if payload == "ice" else "stone"
 	var area := {"cast":p.cast, "source":p.caster, "kind":material, "point":point, "host":h.rid,
 		"tiles":tiles, "spent":{}, "born":duel.clock, "end":duel.clock + float(cfg.life_s), "warm":0.0,
 		"factor":clampf(power * Tuning.f("combo.payload_share"), 0.0, 1.0), "art":null}
-	if not duel.headless() and DisplayServer.get_name() != "headless":
+	if not spring.is_empty():
+		var device := Spring.new()
+		add_child(device)
+		if not device.arm(area, spring):
+			device.queue_free()
+			return
+		area.kind = "bumper" if hanging else "board"
+		area.device = device
+		area.art = device.look
+		area.end = device.expires
+	elif not duel.headless() and DisplayServer.get_name() != "headless":
 		var picture := Inlay.new()
 		duel.court.add_child(picture)
 		picture.setup(point, radius, cell, material == "glass")
@@ -134,6 +148,9 @@ func land(p: SolidPieces.Piece, hit: Dictionary, payload: String, power: float) 
 	_trim()
 	_rebuild()
 	set_physics_process(true)
+	if area.has("device"):
+		last = area.device.last
+		return
 	last = {"cast":p.cast, "result":material, "at":point}
 	_note("cast.spark" if material == "glass" else "spell.earth.impact", point, 1.38 if material == "glass" else 0.76)
 
@@ -249,6 +266,9 @@ func _remove(id: int, why: String) -> void:
 		if why in ["shattered", "restored"]:
 			_note("world.column_crack" if why == "shattered" else "cast.spark", field.point, 1.47 if why == "shattered" else 0.71)
 		last = {"cast":id, "result":why}
+		if field.has("device"):
+			field.device.stop(why)
+			last = field.device.last
 		_rebuild()
 		return
 
@@ -324,6 +344,12 @@ func _physics_process(_dt: float) -> void:
 		return
 	if duel.clock >= refresh_at:
 		_rebuild()
+	for field in fields.duplicate():
+		if field.has("device"):
+			var device: Spring = field.device
+			device.tick()
+			if device.spent:
+				_remove(field.cast, device.last.result)
 	for id: int in riders.keys():
 		var f := instance_from_id(id) as Fighter
 		if not lab._live(f):
@@ -337,6 +363,8 @@ func _clear() -> void:
 	for id: int in riders.keys():
 		_release(id)
 	for field in fields:
+		if field.has("device"):
+			field.device.stop("ended")
 		if is_instance_valid(field.art):
 			field.art.queue_free()
 	fields.clear()
