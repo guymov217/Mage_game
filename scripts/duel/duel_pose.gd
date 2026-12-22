@@ -10,6 +10,13 @@ var _offset := {} # independent wound pages per (recipient, fighter)
 var _local_slot := 1
 
 
+## Local to one synchronous server send. The same body is visible to all
+## players. Neither wound pages nor drawing visibility belong in this batch.
+class BodyBatch:
+	var bodies: Array[PackedFloat32Array] = []
+	var losses: Array[int] = []
+
+
 func reset_wounds(slot: int) -> void:
 	for key: Vector2i in _offset.keys():
 		if key.y == slot:
@@ -49,7 +56,7 @@ func freeze(m: DuelMatch, local_slot: int = 1) -> void:
 	m.cams[_local_slot].current = true
 
 
-func capture(m: DuelMatch, recipient: int = 1) -> Dictionary:
+func capture(m: DuelMatch, recipient: int = 1, batch: BodyBatch = null) -> Dictionary:
 	if not is_instance_valid(m.court):
 		return {}
 	var count := m.court.wizards.size()
@@ -59,7 +66,7 @@ func capture(m: DuelMatch, recipient: int = 1) -> Dictionary:
 	for s in count:
 		if not is_instance_valid(m.wizard(s)):
 			return {}
-		fighters.append(_fighter(m, s, recipient))
+		fighters.append(_fighter(m, s, recipient, batch))
 	var frame := {"round": m.round_i, "step": m.step_n, "clock": m.clock, "phase_t": m.phase_t,
 		"bowed": m.bowed.duplicate(), "score": m.score.duplicate(), "fighters": fighters}
 	if m.open_rules != null:
@@ -74,37 +81,41 @@ func capture(m: DuelMatch, recipient: int = 1) -> Dictionary:
 	return frame
 
 
-func _fighter(m: DuelMatch, s: int, recipient: int) -> Dictionary:
+func _fighter(m: DuelMatch, s: int, recipient: int, batch: BodyBatch) -> Dictionary:
 	var w := m.wizard(s)
 	var f := w.f
 	var ci: CasterInput = m.inputs[s]
 	var cs: Caster = m.casters[s]
 	var wd := DuelWard.of(w)
 	var dash := DuelDodge.of(w)
-	var body := PackedFloat32Array()
-	body.resize(f.parts.size() * STRIDE)
+	var fresh := batch == null or s >= batch.bodies.size()
+	var body := PackedFloat32Array() if fresh else batch.bodies[s]
+	if fresh:
+		body.resize(f.parts.size() * STRIDE)
 	var scars := PackedInt32Array()
 	var page := Vector2i(recipient, s)
 	var offset := int(_offset.get(page, 0))
 	var total := 0
 	for i in f.parts.size():
 		var p: VoxelPart = f.parts[i]
-		var j := i * STRIDE
 		if not is_instance_valid(p):
-			body[j + 7] = 8
+			if fresh:
+				body[i * STRIDE + 7] = 8
 			continue
-		var pos := p.global_position
-		var q := p.global_basis.get_rotation_quaternion()
-		body[j] = pos.x
-		body[j + 1] = pos.y
-		body[j + 2] = pos.z
-		body[j + 3] = q.x
-		body[j + 4] = q.y
-		body[j + 5] = q.z
-		body[j + 6] = q.w
-		body[j + 7] = int(p.severed) | int(p.missing) << 1 | int(p.fractured) << 2 | int(not p.visible) << 3
-		body[j + 8] = p.alive_count
-		body[j + 9] = p.hp
+		if fresh:
+			var j := i * STRIDE
+			var pos := p.global_position
+			var q := p.global_basis.get_rotation_quaternion()
+			body[j] = pos.x
+			body[j + 1] = pos.y
+			body[j + 2] = pos.z
+			body[j + 3] = q.x
+			body[j + 4] = q.y
+			body[j + 5] = q.z
+			body[j + 6] = q.w
+			body[j + 7] = int(p.severed) | int(p.missing) << 1 | int(p.fractured) << 2 | int(not p.visible) << 3
+			body[j + 8] = p.alive_count
+			body[j + 9] = p.hp
 		if p.alive_count < p.alive.size():
 			var dead := p.dead_voxels()
 			var start := maxi(0, offset - total)
@@ -112,8 +123,12 @@ func _fighter(m: DuelMatch, s: int, recipient: int) -> Dictionary:
 				scars.append((i << 24) | dead[k])
 			total += dead.size()
 	_offset[page] = 0 if offset + scars.size() >= total else offset + scars.size()
+	var lost := m.court.rules.voxels_lost(w) if fresh else batch.losses[s]
+	if fresh and batch != null:
+		batch.bodies.append(body)
+		batch.losses.append(lost)
 	var data := {"body": body, "scars": scars, "state": f.state, "blood": f.blood, "ground": f.on_ground,
-		"lost": m.court.rules.voxels_lost(w), "yaw": ci.cam.yaw, "pitch": ci.cam.pitch, "face": f.yaw,
+		"lost": lost, "yaw": ci.cam.yaw, "pitch": ci.cam.pitch, "face": f.yaw,
 		"wand": w.wand_side() if w.held_wand() != null else "", "drawing": ci.drawing and m.court.can_read_trace(m.wizard(recipient), w),
 		"mana": cs.pool.mana, "focus": cs.pool.focus, "charged": cs.charge != null, "time": cs.clock,
 		"spent": cs.pool.last_cast_time,

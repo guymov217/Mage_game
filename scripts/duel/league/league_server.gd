@@ -565,10 +565,13 @@ func _send_frames(force: bool) -> void:
 	_seq += 1
 	_phase_sent = m.phase
 	var now := Time.get_ticks_msec()
+	# Share only the packed bodies during this call. A forced send or a
+	# return can change a fighter even within the same simulation step.
+	var batch := Pair.Pose.BodyBatch.new() if players > 2 else null
 	for s in players:
 		if _gone.has(s) or not _reserve(s, force, now):
 			continue
-		var d: Dictionary = _pose[s].capture(m, s)
+		var d: Dictionary = _pose[s].capture(m, s, batch)
 		d.merge({"seq": _seq, "phase": m.phase, "last": m.last, "winner": m.winner})
 		if force:
 			_send(s, {"op": "state", "round": m.round_i, "frame": d})

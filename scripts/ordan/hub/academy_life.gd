@@ -2,6 +2,7 @@ extends Node3D
 ## Evening classes. All moving objects are scenery on the hub's visual pass.
 ## The fleet does not add fighters, consume match RNG or join spell targeting.
 const Paper := preload("res://scripts/ordan/hub/paper_flight.gd")
+const Chimes := preload("res://scripts/ordan/hub/clapper_class.gd")
 const Steam := preload("res://scripts/ordan/hub/steam_timetable.gd")
 const Orchids := preload("res://scripts/ordan/maps/moon_orchids.gd")
 const A := Vector3.UP
@@ -133,7 +134,7 @@ func set_motion_preference(mode: String) -> void:
 
 
 func _refresh_flights() -> void:
-	for i in [Paper.GATE, Paper.TERRACE, Steam.LIBRARY, Steam.TOWER]:
+	for i in [Paper.GATE, Paper.TERRACE, Steam.LIBRARY, Steam.TOWER, Chimes.STATION]:
 		if i < _last_sample.size():
 			_last_sample[i] = -1.0
 
@@ -729,6 +730,12 @@ func _class_clock(cam: Camera3D, dt: float) -> Vector3:
 	return player
 
 
+# The timetable already read the per-chapter bookmarks on arrival.
+# An individual lesson and its success gesture keep priority over the show.
+func _bell_pair(i: int) -> bool:
+	return i==Chimes.STATION and (_steam.stamps & Chimes.LECTURE)!=0 and i!=_assignment and _success[i]<=_time
+
+
 func _gesture(row: Array, i: int, yaw: float, player: Vector3) -> float:
 	var person: MultiMeshInstance3D = row[0]
 	var group := (i-_desk_start)/2
@@ -743,6 +750,12 @@ func _gesture(row: Array, i: int, yaw: float, player: Vector3) -> float:
 	elif cycle < BREAK_S:
 		var taking_turn := (i-_desk_start)%2 == (0 if cycle < PRACTICE_S else 1)
 		raise_hand = (0.20+0.12*sin(_time*2.7+group)) if taking_turn else 0.0
+	if group==Chimes.STATION and _bell_pair(group):
+		if _paper_still:
+			raise_hand = 0.64 if i%2==1 else 0.19
+			sway = 0.0
+		elif cycle<BREAK_S and _wave_ends[group]<=_time:
+			raise_hand = Chimes.hand(cycle,i%2==1)
 	if group in Steam.HOSTS and group != _assignment and _success[group] <= _time:
 		if _paper_still:
 			raise_hand = 0.19
@@ -831,6 +844,13 @@ func _process(dt: float) -> void:
 		if i >= _desk_start:
 			yaw = _gesture(row, i, yaw, player)
 			var group := (i - _desk_start) / 2
+			if group==Chimes.STATION and _bell_pair(group):
+				if _paper_still:
+					beat = 0.0
+				else:
+					var bell_beat := fposmod(_time,CYCLE_S)
+					if bell_beat<BREAK_S:
+						duck = Chimes.recoil(bell_beat)*(1.0-_greet[group])
 			if group in Steam.HOSTS and _paper_still:
 				beat = 0.0
 			if Paper.hosts(group):
@@ -869,6 +889,11 @@ func _paint_lesson(i: int, detail: bool) -> void:
 		_exercise(centre, i, 0.0 if still else t)
 		if praise and not still:
 			_salute(centre, ink, PRAISE_S + _time - _success[i])
+		_painting.visible_instance_count = _painted
+		_painting = null
+		return
+	if i==Chimes.STATION and _bell_pair(i) and (_paper_still or not rest):
+		Chimes.paint(self,lesson,detail,_paper_still)
 		_painting.visible_instance_count = _painted
 		_painting = null
 		return

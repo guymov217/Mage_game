@@ -15,6 +15,7 @@ const Wire := preload("res://scripts/duel/shadow_wire.gd")
 const MixedOrder := preload("res://scripts/duel/mixed_order.gd")
 const VisionContact := preload("res://scripts/ordan/vfx/vision_impact.gd")
 const Art := preload("res://scripts/duel/school_fx.gd")
+const Mirage := preload("res://scripts/duel/mirage_art.gd")
 const Rules := preload("res://scripts/duel/party_rules.gd")
 const MASK := VoxelPart.LAYER_WORLD | Breakable.LAYER_RUBBLE
 const VOLATILE := ["air", "earth", "sound", "levitation", "ice", "metal"]
@@ -25,6 +26,7 @@ var cfg: Dictionary
 var serial := 100000000
 var ready_at := {}
 var mirrors := {}
+var _decoy: Mirage
 var trick_after := -1.0
 var last_body: SolidPieces.Piece
 var portals: Node
@@ -50,6 +52,7 @@ static func double_path(id:String) -> String:
 
 
 func _ready() -> void:
+	set_physics_process(false)
 	cfg = Tuning.value("party.lab")
 	if is_instance_valid(duel) and duel.opts.get("school_lab", false):
 		var spells := duel.court.get_node_or_null("DuelSpells") as DuelSpells
@@ -480,14 +483,46 @@ func _hint(f: Fighter, k: float) -> void:
 		await get_tree().create_timer(duration, false, true).timeout
 
 
-func _perception(id: String, caster: Fighter, at: Vector3, side: Vector3, k: float) -> void:
-	if id=="light" and perception:
+func clear_mirrors() -> void:
+	mirrors.clear()
+	set_physics_process(false)
+	if is_instance_valid(_decoy):
+		_decoy.hide()
+		_decoy.queue_free()
+		_decoy = null
+
+
+func _physics_process(_dt: float) -> void:
+	var m: Dictionary = mirrors.get(0, {})
+	if m.is_empty() or not _active() or duel.clock >= float(m.end) \
+			or not _live(duel.wizard(0).f) or not _live(duel.wizard(1).f):
+		clear_mirrors()
+	elif is_instance_valid(_decoy):
+		_decoy.track(float(m.end) - duel.clock)
+
+
+# Light can also land beside a visible image, far from the affected
+# observer. Dispel the projection only, never its shared recovery time.
+func reveal_images(at: Vector3) -> void:
+	var m: Dictionary = mirrors.get(0, {})
+	if m.get("id") == "illusion" and duel.clock < float(m.end) \
+			and at.distance_to(m.pos) <= float(cfg.radius_m) and _clear(at, m.pos):
+		clear_mirrors()
+	if perception:
 		perception.reveal_at(at)
+
+
+func _perception(id: String, caster: Fighter, at: Vector3, side: Vector3, k: float) -> void:
+	if not _active() or duel.opts.get("ranked", false) or duel.opts.players != 2 \
+			or not _live(caster) or caster.slot != 0 or k <= 0.0:
+		return
+	if id == "light":
+		reveal_images(at)
 	var foe := duel.wizard(1 - caster.slot).f
 	if not _live(foe) or at.distance_to(foe.torso.global_position) > float(cfg.radius_m) or not _clear(at, foe.torso.global_position):
 		return
 	if id == "light":
-		mirrors.clear()
+		clear_mirrors()
 		if perception:
 			perception.dispel()
 		Art.mark(duel.court, at, id, float(cfg.max_s) * k, duel.wizard(1 - caster.slot).f.torso)
@@ -496,14 +531,25 @@ func _perception(id: String, caster: Fighter, at: Vector3, side: Vector3, k: flo
 		return
 	var pivot := caster.torso.global_position
 	var offset := side * 1.35 if id == "illusion" else Vector3.ZERO
-	if not _clear(pivot, pivot + offset):
-		offset = -offset
-	if not _clear(pivot, pivot + offset):
-		return
+	if id == "illusion":
+		var eye := foe.torso.global_position
+		if not _clear(pivot, pivot + offset) or not _clear(eye, pivot + offset):
+			offset = -offset
+		if offset.is_zero_approx() or not _clear(pivot, pivot + offset) or not _clear(eye, pivot + offset):
+			return
 	var span := float(cfg.max_s) * k
 	trick_after = duel.clock + span + float(cfg.cooldown_s)
 	mirrors[caster.slot] = {"end": duel.clock + span, "id": id, "pos": pivot + offset}
-	Art.mark(duel.court, pivot + offset, id, span)
+	set_physics_process(true)
+	if id == "illusion":
+		if not duel.headless() and DisplayServer.get_name() != "headless":
+			_decoy = Mirage.new()
+			add_child(_decoy)
+			var hud := duel.court.hud
+			_decoy.place(pivot + offset, foe.torso.global_position - pivot, span,
+				is_instance_valid(hud) and hud.reduce_motion)
+	else:
+		Art.mark(duel.court, pivot + offset, id, span)
 
 
 func perceived(human: Dictionary) -> Dictionary:
@@ -516,6 +562,8 @@ func perceived(human: Dictionary) -> Dictionary:
 		return human
 	if m.id == "shadow":
 		return {}
+	if not _clear(duel.wizard(1).f.torso.global_position, m.pos):
+		return human
 	var fake := human.duplicate()
 	for key in ["head", "arm", "pos"]:
 		fake[key] += m.pos - human.pos
@@ -523,6 +571,7 @@ func perceived(human: Dictionary) -> Dictionary:
 	fake.orb = {}
 	fake.drawing = false
 	fake.colors = []
+	fake.erase("pair")
 	return fake
 
 

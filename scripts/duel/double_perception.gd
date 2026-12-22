@@ -43,16 +43,18 @@ func resolve(lab, id: String, caster: Fighter, f: Fighter, part: VoxelPart, at: 
 	var there := foe.torso.global_position
 	var near: bool = at.distance_to(there) <= radius and lab._clear(at, there)
 	var local: bool = at.distance_to(here) <= radius and lab._clear(at, here)
+	if id == "light" and (kind != "shadow" or local):
+		# An image may be outside both wizards' fields. A direct reveal
+		# there still works but does not buy an extra stage light.
+		lab.reveal_images(at)
 	if not near and not (local and id in ["shadow", "light"]):
 		return Vector3.ZERO
 	if id == "light":
 		# Cleansing is always allowed. Repeated bolts cannot prolong stage light.
 		if near:
-			lab.mirrors.clear()
+			lab.clear_mirrors()
 			if kind != "light":
 				dispel()
-		else:
-			reveal_at(at)
 		if duel.clock < _light_ready or kind != "":
 			return Vector3.ZERO
 	else:
@@ -143,8 +145,15 @@ func _inside(p: Vector3) -> bool:
 
 
 func reveal_at(at: Vector3) -> void:
-	if kind == "shadow" and _active() and _inside(at):
+	if not _active():
+		return
+	if kind == "shadow" and _inside(at):
 		dispel()
+	elif kind == "illusion":
+		for p in echoes:
+			if p.distance_to(at) <= float(_lab.cfg.radius_m) and _lab._clear(at, p):
+				dispel()
+				return
 
 
 func veiled(source: Wizard) -> bool:
