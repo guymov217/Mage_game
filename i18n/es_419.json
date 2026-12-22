@@ -652,5 +652,14 @@
  "Tether": "Lazo",
  "Orbit": "Órbita",
  "Click a second point now. Wait to pull yourself for one dash.": "Haz clic en otro punto. Si esperas, usarás un impulso para acercarte.",
- "Move close to attack. Shards also catch bolts. Fire melts them.": "Acércate para atacar. Los fragmentos interceptan proyectiles. El fuego los derrite."
+ "Move close to attack. Shards also catch bolts. Fire melts them.": "Acércate para atacar. Los fragmentos interceptan proyectiles. El fuego los derrite.",
+ "Step on Fire or Water to choose the first spell.": "Pisa Fuego o Agua para elegir el primer hechizo.",
+ "Fire first. Steam lifts the boat.": "Primero Fuego. El vapor levanta el bote.",
+ "Water first. Steam pushes the boat forward.": "Primero Agua. El vapor impulsa el bote.",
+ "Next stop": "Próxima parada",
+ "Try a small Ice Bolt at the head to interrupt its attacks.": "Prueba a golpear la cabeza con una Lanza de Hielo pequeña para interrumpir el ataque.",
+ "Frozen! Hit the marked head with the Bolt shown.": "¡Se congeló! Golpea la cabeza marcada con la Lanza indicada.",
+ "For a Bolt, finish with one straight flick up and left. Skip the hook.": "Para lanzar una Lanza, termina con un trazo rápido y recto hacia arriba a la izquierda, sin gancho.",
+ "Each head has its own counter. Use the Bolt shown on the marked head.": "Cada cabeza tiene su propia debilidad. Usa la Lanza indicada contra la cabeza marcada.",
+ "Practice only. No mana spent.": "Solo en prácticas. No se gastó maná."
 }

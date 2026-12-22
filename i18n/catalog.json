@@ -2088,5 +2088,32 @@
  ],
  "Move close to attack. Shards also catch bolts. Fire melts them.": [
   "scripts/ordan/book/lab_slate.gd"
+ ],
+ "Step on Fire or Water to choose the first spell.": [
+  "scripts/ordan/hub/steam_timetable.gd"
+ ],
+ "Fire first. Steam lifts the boat.": [
+  "scripts/ordan/hub/steam_timetable.gd"
+ ],
+ "Water first. Steam pushes the boat forward.": [
+  "scripts/ordan/hub/steam_timetable.gd"
+ ],
+ "Next stop": [
+  "scripts/ordan/hub/steam_timetable.gd"
+ ],
+ "Try a small Ice Bolt at the head to interrupt its attacks.": [
+  "scripts/creatures/atlas_coach.gd"
+ ],
+ "Frozen! Hit the marked head with the Bolt shown.": [
+  "scripts/creatures/atlas_coach.gd"
+ ],
+ "For a Bolt, finish with one straight flick up and left. Skip the hook.": [
+  "scripts/creatures/atlas_coach.gd"
+ ],
+ "Each head has its own counter. Use the Bolt shown on the marked head.": [
+  "scripts/creatures/atlas_coach.gd"
+ ],
+ "Practice only. No mana spent.": [
+  "scripts/creatures/creature_director.gd"
  ]
 }

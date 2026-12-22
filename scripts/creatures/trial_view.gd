@@ -10,6 +10,8 @@ var _ui: Control
 var _font: Font
 var _text := {}
 var _glyphs := {}
+const AtlasCoach := preload("res://scripts/creatures/atlas_coach.gd")
+var _snake_coach: AtlasCoach
 var _lesson := {}
 var _beat := 0.0
 var _reward_marks: Array[Dictionary] = []
@@ -60,13 +62,22 @@ func _ready() -> void:
 	d.add_child(_ward)
 
 
+func _physics_process(_dt: float) -> void:
+	# The course adds its metadata after this view has entered the tree.
+	# The coach traces cover in the physics tick, never during canvas draw.
+	if _snake_coach != null:
+		_snake_coach.update()
+
+
 func _process(dt: float) -> void:
 	_ui.queue_redraw()
 	if d.has_meta("course_step") and not d.finished:
+		if _snake_coach == null and d.get_meta("story_beat", -1) == AtlasCoach.STORY_BEAT:
+			_snake_coach = AtlasCoach.attach(d) as AtlasCoach
 		_beat += dt
 		# A bite starts during a stroke. Do not suppress its release cue
 		# just because the pen is still held or its orb is charged.
-		if _mother() or _double() or _lecturer() or (not d.drawing() and not d.yard.caster.charged()):
+		if _snake_coach != null or _mother() or _double() or _lecturer() or (not d.drawing() and not d.yard.caster.charged()):
 			var plan := _guide()
 			if plan != _lesson:
 				_beat = 0.0
@@ -326,7 +337,7 @@ func _icon(school: String, origin: Vector2) -> void:
 		_ui.draw_polyline(line, _school_colors[school], 3.0, true)
 	_ui.draw_circle(line[0], 3.5, GOLD)
 	_ui.draw_set_transform(Vector2.ZERO)
-	var name_text := Loc.t(school.capitalize()) if d.yard.name in ["MirrorHall","LectureHall"] else word(school.capitalize())
+	var name_text := Loc.t(school.capitalize()) if _snake_coach != null or d.yard.name in ["MirrorHall","LectureHall"] else word(school.capitalize())
 	if active:
 		if chain:
 			name_text = ("2   " if second else "1   ")+name_text
@@ -453,7 +464,8 @@ func _paint() -> void:
 				_label(how,Vector2(28,size.y-58),19,MINT,size.x-56)
 			if d.mystery and d.mystery.completed >= 0:
 				note = word("Clear")
-			elif not _lesson.is_empty() and (_mother() or _double() or _lecturer() or d.status_until <= d.clock):
+			elif not _lesson.is_empty() and (_mother() or _double() or _lecturer() or d.status_until <= d.clock \
+					or (_snake_coach != null and _snake_coach.phase != "answer")):
 				note = _lesson.goal
 		if is_instance_valid(d.held):
 			note = word("Q  Squeeze     ·     E  Throw")
@@ -952,6 +964,8 @@ func _guide() -> Dictionary:
 				return {"goal":word("Exposed! Strike before the light fades."),"school":"fire","bolt":true}
 			return {"goal":word(d.encounters()[d.room].lesson),"school":"light","bolt":true}
 		"rune_snake":
+			if _snake_coach != null:
+				return _snake_coach.lesson(word(d.encounters()[d.room].lesson))
 			if not d.active.is_empty():
 				var school: String = d.Ordinary._counter(d.active[0].memory.first)
 				return {"goal":word(d.encounters()[d.room].lesson),"school":school,"bolt":true}
@@ -1132,6 +1146,10 @@ func _chapter_ui(size: Vector2) -> void:
 			status += "    ·    %.1f s" % maxf(0.0,m.jam_until-a.age)
 		_ui.draw_rect(Rect2(28,116,207,42),INK)
 		_label(status,Vector2(37,145),22,GOLD if open else MINT,189)
+	elif _snake_coach != null:
+		if not d.drawing() and _snake_coach.draw_head(_ui, size, String(_lesson.get("school", ""))):
+			return
+		point = _snake_coach.point
 	elif not d.active.is_empty() and d.active[0].cid == "rune_snake":
 		point = d.active[0].part_target(d.active[0].memory.head)
 	elif _storm():

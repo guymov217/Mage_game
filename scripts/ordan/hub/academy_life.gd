@@ -2,6 +2,7 @@ extends Node3D
 ## Evening classes. All moving objects are scenery on the hub's visual pass.
 ## The fleet does not add fighters, consume match RNG or join spell targeting.
 const Paper := preload("res://scripts/ordan/hub/paper_flight.gd")
+const Steam := preload("res://scripts/ordan/hub/steam_timetable.gd")
 const Orchids := preload("res://scripts/ordan/maps/moon_orchids.gd")
 const A := Vector3.UP
 const BRASS := Color("cd8946")
@@ -43,6 +44,7 @@ var _books := []
 var _beds: Array[Orchids] = []
 var _couriers: Array = []
 var _story_stage := 0
+var _steam := Steam.new()
 var _air_mastered := false
 var _paper_still := false
 var _sky_club := {}
@@ -107,7 +109,7 @@ func assignment(i: int) -> void:
 func celebrate(i: int) -> void:
 	_solved = i == _assignment
 	if i >= 0 and i < _success.size():
-		if school_at(i) == "air":
+		if school_at(i) in ["air","fire","water"]:
 			_read_air_seal()
 		_success[i] = _time + PRAISE_S
 		_wave_ends[i] = _success[i]
@@ -119,7 +121,9 @@ func celebrate(i: int) -> void:
 func _read_air_seal() -> void:
 	var panel = load("res://scripts/ordan/hub/lesson_panel.gd")
 	var air := int(panel.SUBJECTS.find("air"))
-	_air_mastered = air >= 0 and (int(panel.saved_seals()) & (1 << air)) != 0
+	var seals := int(panel.saved_seals())
+	_air_mastered = air >= 0 and (seals & (1 << air)) != 0
+	_steam.history(panel,seals)
 	_refresh_flights()
 
 
@@ -129,7 +133,7 @@ func set_motion_preference(mode: String) -> void:
 
 
 func _refresh_flights() -> void:
-	for i in [Paper.GATE, Paper.TERRACE]:
+	for i in [Paper.GATE, Paper.TERRACE, Steam.LIBRARY, Steam.TOWER]:
 		if i < _last_sample.size():
 			_last_sample[i] = -1.0
 
@@ -197,6 +201,7 @@ func _ready() -> void:
 	_students()
 	_post_and_gardens()
 	_star_watch()
+	_steam.setup(self)
 
 
 func _swag(a: Vector3, b: Vector3, drop: float, flags: bool) -> void:
@@ -389,6 +394,8 @@ func _scholar(from: Vector3, to: Vector3, id: int, angle := 0.0) -> void:
 		_box(Vector3(s*0.146,0.085,0),Vector3(0.31,0.039,0.36),GOLD,1.2,rot)
 		for j in 3:
 			_box(Vector3(s*0.146,0.109,0.08*(j-1)),Vector3(0.16,0.01,0.014),ink,0.1,rot)
+	if idx == Steam.VISITOR:
+		Steam.Art.cargo(self)
 	var book := _batch("floating_book", Vector3.ZERO,true)
 	_books.append(book)
 
@@ -416,9 +423,11 @@ func _students() -> void:
 		# All moving pieces of one lesson share one batch and cull together.
 		var model := _batch("study_group", pos, true)
 		var mm := model.multimesh
-		mm.instance_count = FX_CAPACITY
+		mm.instance_count = Steam.CAPACITY if _sky.size() in Steam.HOSTS else FX_CAPACITY
 		mm.visible_instance_count = 0
 		mm.custom_aabb = AABB(Vector3(-1.4,0,-1.4), Vector3(2.8,3.7,2.8))
+		if _sky.size() in Steam.HOSTS:
+			mm.custom_aabb = AABB(Vector3(-1.9,-0.08,-1.4), Vector3(3.8,3.99,3.6))
 		if Paper.hosts(_sky.size()):
 			# The pupil can turn to greet a visitor while the bird is perched.
 			mm.custom_aabb = AABB(Vector3(-1.85,0,-1.4), Vector3(3.7,3.7,2.8))
@@ -692,6 +701,7 @@ func _class_clock(cam: Camera3D, dt: float) -> Vector3:
 	var hub: Variant = get_parent()
 	if hub != null and hub.has_method("player_pos") and is_instance_valid(hub.wizard):
 		player = to_local(hub.player_pos())
+	_steam.update(self, player, cam)
 	var observer := to_local(cam.global_position)
 	var nearest := -1
 	var close := 100.0
@@ -733,6 +743,12 @@ func _gesture(row: Array, i: int, yaw: float, player: Vector3) -> float:
 	elif cycle < BREAK_S:
 		var taking_turn := (i-_desk_start)%2 == (0 if cycle < PRACTICE_S else 1)
 		raise_hand = (0.20+0.12*sin(_time*2.7+group)) if taking_turn else 0.0
+	if group in Steam.HOSTS and group != _assignment and _success[group] <= _time:
+		if _paper_still:
+			raise_hand = 0.19
+			sway = 0.0
+		else:
+			raise_hand = maxf(raise_hand,_steam.directing(group,i%2==1,_time))
 	if Paper.hosts(group):
 		if _paper_still:
 			raise_hand = 0.57 if group == _assignment and _solved else 0.14
@@ -773,7 +789,15 @@ func _process(dt: float) -> void:
 		var yaw: float = row[3]
 		var beat := _time*1.72+i*4.25
 		var footstep := 0.0
-		if dist > 0.01:
+		if i == Steam.VISITOR:
+			p = _steam.position_at(_time)
+			yaw = _steam.heading(_time)
+			if _paper_still:
+				beat = 0.0
+			elif fposmod(_time, CYCLE_S*2.0) >= BREAK_S:
+				footstep = sin(beat*2.9)
+				p += A*absf(footstep)*0.032
+		elif dist > 0.01:
 			var t := fposmod(_time*1.25+i*3.31,2.0*(dist+1.3))
 			var back := t >= dist+1.3
 			if back:
@@ -807,6 +831,8 @@ func _process(dt: float) -> void:
 		if i >= _desk_start:
 			yaw = _gesture(row, i, yaw, player)
 			var group := (i - _desk_start) / 2
+			if group in Steam.HOSTS and _paper_still:
+				beat = 0.0
 			if Paper.hosts(group):
 				var lesson := fposmod(_time, CYCLE_S)
 				if _paper_still:
@@ -843,6 +869,10 @@ func _paint_lesson(i: int, detail: bool) -> void:
 		_exercise(centre, i, 0.0 if still else t)
 		if praise and not still:
 			_salute(centre, ink, PRAISE_S + _time - _success[i])
+		_painting.visible_instance_count = _painted
+		_painting = null
+		return
+	if i in Steam.HOSTS and _steam.paint(self,i,detail,_paper_still):
 		_painting.visible_instance_count = _painted
 		_painting = null
 		return

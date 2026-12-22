@@ -107,6 +107,9 @@ var draw_then_aim := false
 var charge_max_s := Tuning.f("casting.charge_max_s")
 ## The forms that have power here (the duel: duel.forms); empty: every form. Any other crumbles (`refused`).
 var forms_allowed: Array = []
+## Some rooms have no handler for an ending at all. Keep such attempts
+## out of the paid history, including the spell that Echo can repeat.
+var unavailable_forms: Array[String] = []
 var earth_spring := false
 ## The draft limits execution only. Keep the complete alphabet in read_opts.
 var schools_banned: Array = []
@@ -451,6 +454,8 @@ func will_charge(r: RecognitionResult) -> bool:
 
 ## Whether `form` has power here (forms_allowed empty: every form).
 func form_allowed(form: String, r: RecognitionResult = null) -> bool:
+	if form in unavailable_forms:
+		return false
 	# Only a local practice court can register power for a new ending.
 	if form in Grammar.DESIGNED_FORMS and has_meta(&"mark_gate"):
 		var gate: Callable = get_meta(StringName(form + "_gate"), Callable())
@@ -493,7 +498,8 @@ func _on_released(s: Stroke, lock: Vector3) -> void:
 	aim = aim.normalized() if aim.length() > 0.01 else Vector3(sin(wizard.face_yaw), 0.0, cos(wizard.face_yaw))
 	# A form with no power here (the duel's duel.forms) reads as a crumble: its crumble price, no spell (a backfire stays one).
 	_fill_ctx(s, r)
-	var refuse := not form_allowed(form_of(r), r) and form_of(r) != ""
+	var unsupported := form_of(r) in unavailable_forms
+	var refuse := not unsupported and not form_allowed(form_of(r), r) and form_of(r) != ""
 	if refuse and not r.echo:
 		r.quality = maxi(r.quality, RecognitionResult.Quality.CRUMBLE)
 		r.perfect = false
@@ -509,7 +515,8 @@ func _on_released(s: Stroke, lock: Vector3) -> void:
 		fizzled.emit(s, lock)
 		return
 	var banned := _banned_school(spec, repeated if r.echo else r)
-	if banned.is_empty():
+	unsupported = unsupported and not spec.backfire
+	if banned.is_empty() and not unsupported:
 		pool.spend(spec)
 		ctx.record(spec, r)
 	refuse = refuse and not spec.backfire
@@ -537,8 +544,11 @@ func _on_released(s: Stroke, lock: Vector3) -> void:
 	ev.focus_after = pool.focus
 	ev.stance = ctx.stance
 	ev.velocity = ctx.caster_velocity
-	if not banned.is_empty():
-		ev.set_meta("banned_school", banned)
+	if unsupported or not banned.is_empty():
+		if unsupported:
+			ev.set_meta(&"unavailable_form", form_of(r))
+		else:
+			ev.set_meta("banned_school", banned)
 		ev.out_time = clock
 		_final_colors(r, spec)
 		refused.emit(ev)

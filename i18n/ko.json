@@ -652,5 +652,14 @@
  "Tether": "속박",
  "Orbit": "궤도",
  "Click a second point now. Wait to pull yourself for one dash.": "지금 두 번째 지점을 클릭하세요. 기다리면 돌진 1회를 소모해 몸을 끌어당깁니다.",
- "Move close to attack. Shards also catch bolts. Fire melts them.": "가까이 가면 공격합니다. 파편은 투사체도 막지만 불에는 녹습니다."
+ "Move close to attack. Shards also catch bolts. Fire melts them.": "가까이 가면 공격합니다. 파편은 투사체도 막지만 불에는 녹습니다.",
+ "Step on Fire or Water to choose the first spell.": "불이나 물 문양을 밟아 첫 주문을 선택하세요.",
+ "Fire first. Steam lifts the boat.": "불 먼저. 수증기가 배를 띄웁니다.",
+ "Water first. Steam pushes the boat forward.": "물 먼저. 수증기가 배를 앞으로 밀어냅니다.",
+ "Next stop": "다음 목적지",
+ "Try a small Ice Bolt at the head to interrupt its attacks.": "작은 냉기 마력탄으로 머리를 맞혀 공격을 끊으세요.",
+ "Frozen! Hit the marked head with the Bolt shown.": "얼었습니다! 표시된 마력탄으로 표식이 있는 머리를 맞히세요.",
+ "For a Bolt, finish with one straight flick up and left. Skip the hook.": "마력탄은 마지막에 왼쪽 위로 곧게 한 번 빠르게 그으세요. 끝을 꺾지 마세요.",
+ "Each head has its own counter. Use the Bolt shown on the marked head.": "머리마다 약점이 달라요. 표시된 마력탄으로 표식이 있는 머리를 맞히세요.",
+ "Practice only. No mana spent.": "연습 전용입니다. 마나를 소모하지 않았습니다."
 }

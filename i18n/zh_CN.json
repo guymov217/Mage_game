@@ -652,5 +652,14 @@
  "Tether": "牵引索",
  "Orbit": "环绕",
  "Click a second point now. Wait to pull yourself for one dash.": "现在点击第二个位置。等待会消耗一次冲刺并拉动自己。",
- "Move close to attack. Shards also catch bolts. Fire melts them.": "靠近即可攻击。碎冰还能拦截飞弹，但会被火融化。"
+ "Move close to attack. Shards also catch bolts. Fire melts them.": "靠近即可攻击。碎冰还能拦截飞弹，但会被火融化。",
+ "Step on Fire or Water to choose the first spell.": "踩上火或水的符号，选择第一个法术。",
+ "Fire first. Steam lifts the boat.": "先用火。蒸汽托起小船。",
+ "Water first. Steam pushes the boat forward.": "先用水。蒸汽推动小船前进。",
+ "Next stop": "下一站",
+ "Try a small Ice Bolt at the head to interrupt its attacks.": "试着用小型冰霜魔箭击中蛇头，打断它的攻击。",
+ "Frozen! Hit the marked head with the Bolt shown.": "冻住了！用图示魔箭击中标出的蛇头。",
+ "For a Bolt, finish with one straight flick up and left. Skip the hook.": "要施放魔箭，收笔时向左上方快速直划一下，不要画钩。",
+ "Each head has its own counter. Use the Bolt shown on the marked head.": "每个蛇头都有对应的克制法术。用图示魔箭击中标出的蛇头。",
+ "Practice only. No mana spent.": "仅限练习。未消耗法力。"
 }

@@ -652,5 +652,14 @@
  "Tether": "พันธนาการ",
  "Orbit": "วงโคจร",
  "Click a second point now. Wait to pull yourself for one dash.": "คลิกจุดที่สองตอนนี้ หากรอจะใช้การพุ่งหนึ่งครั้งเพื่อดึงตัวเอง",
- "Move close to attack. Shards also catch bolts. Fire melts them.": "เข้าใกล้เพื่อโจมตี เศษน้ำแข็งยังสกัดกระสุนได้ แต่จะละลายเมื่อโดนไฟ"
+ "Move close to attack. Shards also catch bolts. Fire melts them.": "เข้าใกล้เพื่อโจมตี เศษน้ำแข็งยังสกัดกระสุนได้ แต่จะละลายเมื่อโดนไฟ",
+ "Step on Fire or Water to choose the first spell.": "เหยียบสัญลักษณ์ไฟหรือน้ำเพื่อเลือกคาถาแรก",
+ "Fire first. Steam lifts the boat.": "ไฟก่อน ไอน้ำจะยกเรือขึ้น",
+ "Water first. Steam pushes the boat forward.": "น้ำก่อน ไอน้ำจะดันเรือไปข้างหน้า",
+ "Next stop": "จุดหมายถัดไป",
+ "Try a small Ice Bolt at the head to interrupt its attacks.": "ลองยิงศรเวทน้ำแข็งขนาดเล็กใส่หัวงูเพื่อขัดจังหวะการโจมตี",
+ "Frozen! Hit the marked head with the Bolt shown.": "งูแข็งแล้ว! ยิงศรเวทที่แสดงใส่หัวที่มีเครื่องหมาย",
+ "For a Bolt, finish with one straight flick up and left. Skip the hook.": "ใช้ศรเวทโดยตวัดเส้นตรงไปทางซ้ายบนอย่างรวดเร็วหนึ่งครั้งตอนจบ อย่าวาดเป็นตะขอ",
+ "Each head has its own counter. Use the Bolt shown on the marked head.": "แต่ละหัวมีจุดอ่อนต่างกัน ยิงศรเวทที่แสดงใส่หัวที่มีเครื่องหมาย",
+ "Practice only. No mana spent.": "ใช้ได้เฉพาะตอนฝึก ไม่เสียมานา"
 }

@@ -652,5 +652,14 @@
  "Tether": "束縛",
  "Orbit": "公転",
  "Click a second point now. Wait to pull yourself for one dash.": "今すぐ2点目をクリック。待つとダッシュを1回消費して自分を引き寄せます。",
- "Move close to attack. Shards also catch bolts. Fire melts them.": "近づくと攻撃。氷片は弾も防ぎますが、炎で溶けます。"
+ "Move close to attack. Shards also catch bolts. Fire melts them.": "近づくと攻撃。氷片は弾も防ぎますが、炎で溶けます。",
+ "Step on Fire or Water to choose the first spell.": "火か水の印に乗って最初の呪文を選ぼう。",
+ "Fire first. Steam lifts the boat.": "火が先。蒸気で船が浮かび上がる。",
+ "Water first. Steam pushes the boat forward.": "水が先。蒸気で船が前へ進む。",
+ "Next stop": "次の行き先",
+ "Try a small Ice Bolt at the head to interrupt its attacks.": "小さな氷の魔弾を頭に当てて、攻撃を止めよう。",
+ "Frozen! Hit the marked head with the Bolt shown.": "凍った！ 印のついた頭に、表示された魔弾を当てよう。",
+ "For a Bolt, finish with one straight flick up and left. Skip the hook.": "魔弾は最後に左上へまっすぐ素早く払おう。かぎ形に曲げずに。",
+ "Each head has its own counter. Use the Bolt shown on the marked head.": "頭ごとに弱点が違う。印のついた頭に、表示された魔弾を当てよう。",
+ "Practice only. No mana spent.": "練習専用です。マナの消費はありません。"
 }

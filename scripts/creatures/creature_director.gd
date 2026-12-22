@@ -24,6 +24,7 @@ var activity := ""
 var active: Array[Creature] = []
 var fallen: Array[Creature] = []
 var last_cast: CastEvent
+var last_unavailable: CastEvent
 var history: Array[String] = []
 var clock := 0.0
 var room := 0
@@ -113,6 +114,8 @@ static func open(parent: Node, index: int, headless: bool, mixed_chapter := fals
 	d.yard = c
 	d.wizard = c.wizards[0]
 	d.caster = c.casting
+	d.caster.unavailable_forms = Grammar.DESIGNED_FORMS.duplicate()
+	d.caster.refused.connect(d._refused)
 	d.caster.symbols = GlyphBank.launch_symbols() + GlyphBank.academy_symbols()
 	c.add_child(d)
 	if not headless:
@@ -384,6 +387,14 @@ func _land_mirror(a: Creature, dt: float) -> void:
 	a.seek(Vector3(floor_point.x, goal.y, floor_point.y), float(a.cfg.speed), dt)
 
 
+func _refused(ev: CastEvent) -> void:
+	if finished or not ev.has_meta(&"unavailable_form"):
+		return
+	last_unavailable = ev
+	var form := Loc.t(String(ev.get_meta(&"unavailable_form")).capitalize())
+	note(form + "   ·   " + Loc.t("Practice only. No mana spent."))
+
+
 func _cast(ev: CastEvent) -> void:
 	if finished and victory and ev.spec != null:
 		projectiles.launch(ev)
@@ -394,6 +405,7 @@ func _cast(ev: CastEvent) -> void:
 func _dispatch(ev: CastEvent) -> void:
 	var s := ev.spec
 	if not s.backfire and s.quality != RecognitionResult.Quality.CRUMBLE:
+		last_unavailable = null
 		last_cast = ev
 		history.append(s.subject)
 		if history.size() > 3:

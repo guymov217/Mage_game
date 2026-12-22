@@ -24,6 +24,7 @@ var _epoch := 0
 var _spell_id := 0
 var _events: Dictionary = {}
 var _vfx: VfxDirector = null
+var bolt_observer: Callable # optional Atlas HUD coach, observes resolved player shots only
 
 
 func _ready() -> void:
@@ -110,6 +111,8 @@ func advance(dt: float) -> void:
 		if generation != _epoch:
 			return
 		if consumed:
+			if not s.enemy and bolt_observer.is_valid():
+				bolt_observer.call(s)
 			_dispose(s.visual)
 			_shots.erase(s)
 	for field in _fields.duplicate():

@@ -652,5 +652,14 @@
  "Tether": "Bağ",
  "Orbit": "Yörünge",
  "Click a second point now. Wait to pull yourself for one dash.": "Şimdi ikinci noktaya tıkla. Beklersen bir atılma harcayıp kendini çekersin.",
- "Move close to attack. Shards also catch bolts. Fire melts them.": "Saldırmak için yaklaş. Parçalar atışları da durdurur. Ateş onları eritir."
+ "Move close to attack. Shards also catch bolts. Fire melts them.": "Saldırmak için yaklaş. Parçalar atışları da durdurur. Ateş onları eritir.",
+ "Step on Fire or Water to choose the first spell.": "İlk büyüyü seçmek için Ateş veya Su simgesine bas.",
+ "Fire first. Steam lifts the boat.": "Önce Ateş. Buhar tekneyi kaldırır.",
+ "Water first. Steam pushes the boat forward.": "Önce Su. Buhar tekneyi ileri iter.",
+ "Next stop": "Sıradaki durak",
+ "Try a small Ice Bolt at the head to interrupt its attacks.": "Saldırıyı kesmek için başına küçük bir Buz Mızrağı at.",
+ "Frozen! Hit the marked head with the Bolt shown.": "Dondu! İşaretli başı gösterilen Mızrakla vur.",
+ "For a Bolt, finish with one straight flick up and left. Skip the hook.": "Mızrak için son çizgiyi sol üste doğru hızla ve düz çek. Kanca çizme.",
+ "Each head has its own counter. Use the Bolt shown on the marked head.": "Her başın ayrı bir zayıflığı var. İşaretli başı gösterilen Mızrakla vur.",
+ "Practice only. No mana spent.": "Yalnızca antrenmanda. Mana harcanmadı."
 }
