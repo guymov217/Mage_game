@@ -69,12 +69,18 @@ func _gate_radius(cid: String) -> float:
 	return radius * Storm.SCALE if cid == Storm.ID else radius
 
 
-## A flying storm can emerge above water even after every exposed central
-## floe has melted. Require an empty column from the visible portal up to
-## the rig. All other creatures and returning players still need dry ice.
+func _high_mother(cid: String) -> bool:
+	return cid == "moth_mother" and m.opts.arena == "courtyard" and _lift > Tuning.f("open.bell_loft_m")
+
+
+## Only a flying storm can emerge above water. Both airborne gates
+## require an empty column from the visible portal to the actual rig.
 func _portal_clear(cid: String, point: Vector3) -> bool:
 	if cid != Storm.ID:
-		return m.court.safe_return(point)
+		if not m.court.safe_return(point):
+			return false
+		if not _high_mother(cid):
+			return true
 	if _sky_stem == null:
 		_sky_stem = PhysicsShapeQueryParameters3D.new()
 		_sky_stem.collision_mask = VoxelPart.LAYER_WORLD | Breakable.LAYER_RUBBLE | VoxelPart.LAYER_BODY
@@ -87,24 +93,33 @@ func _portal_clear(cid: String, point: Vector3) -> bool:
 	return get_world_3d().direct_space_state.intersect_shape(_sky_stem, 1).is_empty()
 
 
-## Check the entire compact rig within the ward, first at its native
-## lift, then above the beacons. Recheck that same volume at arrival.
-func _sky_gate() -> Vector3:
-	var size: Vector3 = CreatureDirector._art[Storm.ID] * Storm.SCALE
+## One bounded grid pass per height. The storm starts at its native lift.
+## The Courtyard Mother has already exhausted both ordinary heights.
+func _sky_gate(cid := Storm.ID) -> Vector3:
+	var size: Vector3 = CreatureDirector._art[cid]
+	if cid == Storm.ID:
+		size *= Storm.SCALE
 	var volume := CylinderShape3D.new()
 	volume.height = size.y
-	volume.radius = _gate_radius(Storm.ID)
+	volume.radius = _gate_radius(cid)
 	_gate = PhysicsShapeQueryParameters3D.new()
 	_gate.shape = volume
 	_gate.collision_mask = VoxelPart.LAYER_WORLD | Breakable.LAYER_RUBBLE | VoxelPart.LAYER_BODY
 	var region := m.court._return_bounds().grow(-volume.radius)
 	var gap := Tuning.f("open.creature_gap_m")
-	var stats: Dictionary = CreatureDirector._profiles[Storm.ID]
+	var stats: Dictionary = CreatureDirector._profiles[cid]
 	var best := Vector3.INF
 	var cost := INF
 	var above := Tuning.f("open.bell_loft_m") + size.y * 0.5
 	var highest := m.court.ward.lid - size.y * 0.5 - 0.12
-	for h: float in [float(stats.lift), minf(above, highest)]:
+	var heights := [float(stats.lift), minf(above, highest)]
+	if cid == "moth_mother":
+		# Keep even the lowest wing above the 4.5 m columns. Never
+		# squeeze the rig, reduce its gap or reach above the ward.
+		if highest < above:
+			return Vector3.INF
+		heights = [above]
+	for h: float in heights:
 		_lift = h
 		for z in range(ceili(region.position.y), floori(region.end.y) + 1):
 			for x in range(ceili(region.position.x), floori(region.end.x) + 1):
@@ -121,7 +136,7 @@ func _sky_gate() -> Vector3:
 						continue
 					if not _visible(centre, target):
 						value += float(stats.distance)
-				if value >= cost or not _portal_clear(Storm.ID, point) or not _fits(centre):
+				if value >= cost or not _portal_clear(cid, point) or not _fits(centre):
 					continue
 				cost = value
 				best = point
@@ -152,6 +167,10 @@ func _place(cid: String, serial: int) -> Vector3:
 				continue
 			if _clear_of_players(at, gap) and _fits(at + Vector3.UP * _lift):
 				return at
+	# Four stationary allies can occupy every remaining approach to the
+	# fountain. Preserve all ordinary placements and the same gate timer.
+	if cid == "moth_mother" and m.opts.arena == "courtyard" and m.opts.coop:
+		return _sky_gate(cid)
 	return Vector3.INF
 
 
@@ -187,7 +206,7 @@ func _open_gate(dt: float) -> void:
 		var pad := _place(gate.cid, gate.serial)
 		if pad.is_finite():
 			gate.at = pad
-		gate.due = BOSS_GATE_S if gate.cid in [Storm.ID, Tome.ID] else GATE_S
+		gate.due = BOSS_GATE_S if gate.cid in BOSSES else GATE_S
 		arrival = gate
 		return
 	var slot := nearest(at)

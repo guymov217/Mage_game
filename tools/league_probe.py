@@ -9,7 +9,9 @@ after real casts, and both clients returning from replay to the league lobby.
 Use --friends 4 --teams or --friends 6 --teams for two complete team rounds.
 Use --friends 8 --open for respawning free-for-all with a first-minute creature.
 Use --friends 2 through 4 and --coop 1, 2 or 3 for a ten-wave co-op run and replay.
-Add --gallery [1|2] to verify independent spectators in a private non-co-op room.
+Add --gallery [1|2] for independent spectators in friends rooms or Courtyard co-op.
+For a shared Mother warning and its clearance, set ORDAN_MOTH_PROOF=1 with
+  --friends 2 --coop 2 --arena courtyard --gallery 2
 Small square with one viewer: --friends 4 --arena bell_market --gallery
 Append --teams for doubles, or --open to exercise the 48 m version instead.
 Optional Bell Market comparison of every accepted public frame:
@@ -63,13 +65,13 @@ def launch(role, root, scratch, port, friends=0, arena="lake", teams=False, open
     probe = "coop_probe" if coop else "friends_probe" if friends else "league_probe"
     command = [env.get("GODOT", "godot"), "--path", str(root), "--headless", "--max-fps", "120",
                "--", "--probe", probe, role, str(port)]
-    if review or proof:
+    if review or proof or (coop and gallery):
         # --friend suppresses Steam startup. --probe keeps the isolated test save.
         command += ["--review", "--friend"] if review else ["--friend"]
         for key in ("ORDAN_DUEL_ADDRESS", "ORDAN_DUEL_PASSWORD", "ORDAN_DUEL_LAUNCHER_PID",
                     "ORDAN_QA_CAPTURE", "NET_LAG", "NET_LOSS"):
             env.pop(key, None)
-    if role in ("viewer", "viewer2") and not proof:
+    if role in ("viewer", "viewer2") and not proof and not coop:
         command = command[:command.index("--")] + ["--", "--duel-watch", "127.0.0.1", str(port)]
     log = user / "run.log"
     with log.open("wb") as stream:
@@ -197,6 +199,32 @@ def check_gallery_proof(authority, viewer, receipt, seats, teams, opened):
             "discharge": True, "water_clear": True, "elimination_and_return": True}
 
 
+def check_coop_viewer(authority, public, receipts, seats, moth):
+    """Both sessions, real accepted gallery models and optional host-locked circle."""
+    samples = [json.loads(line.partition(" ")[2]) for line in public.splitlines() if line.startswith("COOP_WATCH ")]
+    if ("ERROR:" in public or "GALLERY_ERROR" in public or len(receipts) != 2 or len(samples) != 2
+            or public.count(f"GALLERY_LIVE courtyard {seats}") != 2):
+        raise ValueError("missing co-op spectator receipts")
+    for i, (winner, score) in enumerate(((0, 10), (-1, 0))):
+        receipt, sample = receipts[i], samples[i]
+        waves = sample["waves"]
+        if (receipt["winner"] != winner or receipt["score"] != [score] * seats
+                or receipt["frames"] < 1 or receipt["models"] != receipt["frames"] or receipt["bell_samples"]
+                or sample["session"] != i + 1 or not 0 < sample["bytes"] <= 1200
+                or not waves or waves != sorted(set(waves)) or waves[0] != 1 or waves[-1] != (1 if i else 10)):
+            raise ValueError("wrong spectator result, wave order or miniature")
+        if (i or not moth) and (sample["cleared"] or sample["circle"]):
+            raise ValueError("unexpected Mother fixture")
+    if moth:
+        prefix = "MOTH_PROOF server "
+        proofs = [json.loads(line[len(prefix):]) for line in authority.splitlines() if line.startswith(prefix)]
+        if len(proofs) != 1 or len(proofs[0]) != 9 or proofs[0][8] != 1:
+            raise ValueError("missing authoritative Ward impact")
+        if samples[0]["circle"] != [proofs[0][2], proofs[0][4], 340] or samples[0]["cleared"] is not True:
+            raise ValueError("wrong visible circle or no later clear on a visible Mother")
+    return samples
+
+
 def run(root, logs, scratch, port, friends=0, arena="lake", teams=False, open_arena=False, full=None, coop=0, gallery=False, review=False, proof=False):
     roles = ("server", "alice", "bob", "cara", "dan", "eve", "finn", "gia", "hugo")[:friends + 1] if friends else ROLES
     children = {}
@@ -211,7 +239,9 @@ def run(root, logs, scratch, port, friends=0, arena="lake", teams=False, open_ar
             time.sleep(0.2)
         viewers = ("viewer", "viewer2")[:int(gallery)]
         for label in viewers:
-            if proof:
+            if coop:
+                viewer, journal = launch(label, root, scratch, port, friends, arena, coop=coop, gallery=gallery)
+            elif proof:
                 viewer, journal = launch(label, root, scratch, port, friends, arena, teams, open_arena, gallery=gallery, proof=True)
             else:
                 viewer, journal = launch(label, root, scratch, port)
@@ -222,7 +252,8 @@ def run(root, logs, scratch, port, friends=0, arena="lake", teams=False, open_ar
                     return 1
                 time.sleep(0.15)
         for i, role in enumerate(roles[1:]):
-            children[role] = launch(role, root, scratch, port, friends, arena, teams, open_arena, full is not None and i >= full, coop, review=review, proof=proof)
+            children[role] = launch(role, root, scratch, port, friends, arena, teams, open_arena, full is not None and i >= full,
+                                    coop, gallery=gallery if coop else False, review=review, proof=proof)
             if i == 0 and full is not None:
                 # Seat zero exercises local body replacement on a full replica.
                 proc, log = children[role]
@@ -255,12 +286,21 @@ def run(root, logs, scratch, port, friends=0, arena="lake", teams=False, open_ar
         for label in viewers:
             public = sanitized(children[label][1])
             receipts = [json.loads(line.partition(" ")[2]) for line in public.splitlines() if line.startswith("GALLERY_END ")]
+            if coop:
+                try:
+                    samples = check_coop_viewer(sanitized(children["server"][1]), public, receipts, friends,
+                                                os.environ.get("ORDAN_MOTH_PROOF") == "1")
+                except (KeyError, TypeError, ValueError) as exc:
+                    print("Co-op gallery failed", label, str(exc), public[-1100:])
+                    return 1
+                print("COOP_GALLERY", label, samples, flush=True)
+                continue
             if ("ERROR:" in public or "GALLERY_ERROR" in public or len(receipts) != 1 or receipts[0]["frames"] < 1
                     or receipts[0].get("models") != receipts[0]["frames"]
                     or len(receipts[0]["score"]) != friends or f"GALLERY_LIVE {arena} {friends}" not in public):
                 print("Missing spectator verdict", public[-850:])
                 return 1
-            # The CLI already excludes co-op and invalid rosters. The same
+            # The CLI already excludes invalid rosters. The same
             # public warning must be seen on the triangle, square and rings.
             public_bells = arena == "bell_market" and not coop
             if receipts[0].get("bell_samples") != (receipts[0]["frames"] if public_bells else 0):
@@ -380,8 +420,8 @@ def main():
     if args.review and (args.friends or args.coop or args.teams or args.open or args.gallery or args.lean is not None
                         or args.arena != "lake"):
         parser.error("--review runs only the first regular 1v1 queue match. Omit friends and arena options.")
-    if args.gallery and (not args.friends or args.coop):
-        parser.error("--gallery probe requires a private party, teams or open room")
+    if args.gallery and (not args.friends or (args.coop and args.arena != "courtyard")):
+        parser.error("--gallery probe requires a private party, teams, open room or Courtyard co-op")
     if not 1024 <= args.port < 65536:
         parser.error("--port must be between 1024 and 65535")
     if args.coop and (args.friends not in (2, 3, 4) or args.teams or args.open):

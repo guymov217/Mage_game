@@ -395,3 +395,5 @@ test_late_counter
 test_library_gallery
 test_spring_pair
 test_spring_paid
+test_gallery_wave
+test_moth_gate

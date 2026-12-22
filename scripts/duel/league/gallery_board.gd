@@ -4,6 +4,7 @@ extends Control
 const Draft := preload("res://scripts/duel/draft_view.gd")
 const Stage := preload("res://scripts/duel/league/gallery_stage.gd")
 const Feed := Stage.Feed
+const WaveView := preload("res://scripts/duel/league/gallery_wave_view.gd")
 const GOLD := Color("e9bb72")
 const PAPER := Color("ffeed0")
 const SOFT := Color("a9c2cc")
@@ -15,6 +16,8 @@ var sheet := {}
 var scores := []
 var selected := -1
 var stage: Stage
+var wave_view: WaveView
+var wave := {}
 var leaders := []
 var last := -1
 var trails := {}
@@ -43,6 +46,7 @@ func accept(frame: Dictionary) -> void:
 	sheet = frame
 	scores = frame.score
 	bell_states = Feed.bell_states(frame)
+	wave = Feed.Wave.read(frame.wave) if frame.has("wave") else {}
 	last = Time.get_ticks_msec()
 	status = ""
 	for slot in scores.size():
@@ -72,6 +76,11 @@ func _update_stage() -> void:
 		colors.append(_color(slot))
 	stage.accept(sheet,colors,selected)
 	stage.set_bells(bell_states)
+	if not wave.is_empty() and wave_view==null:
+		wave_view = WaveView.new()
+		stage.add_child(wave_view)
+	if wave_view!=null:
+		wave_view.present(wave)
 
 
 func toggle_stage() -> void:
@@ -83,6 +92,7 @@ func toggle_stage() -> void:
 
 
 func close_stage() -> void:
+	wave_view = null
 	if stage!=null:
 		stage.queue_free()
 		stage = null
@@ -90,6 +100,7 @@ func close_stage() -> void:
 
 func verdict(packet: Dictionary) -> void:
 	close_stage()
+	wave = {}
 	bell_states = PackedByteArray()
 	scores = packet.score
 	if sheet.is_empty() or sheet.session!=packet.session:
@@ -118,12 +129,18 @@ func choose(step: int) -> void:
 
 func _process(dt: float) -> void:
 	if not status.is_empty():
+		if not wave.is_empty():
+			wave = {}
 		return
 	# A stalled feed is unknown. Never let an old warning keep ringing.
 	if not bell_states.is_empty() and Time.get_ticks_msec()-last>500:
 		bell_states = PackedByteArray()
 		if stage!=null:
 			stage.set_bells(bell_states)
+	if not wave.is_empty() and Time.get_ticks_msec()-last>500:
+		wave = {}
+		if wave_view!=null:
+			wave_view.present(wave)
 	_clock += dt
 	if _clock>0.033:
 		_clock = 0.0
@@ -156,6 +173,50 @@ func _color(i: int) -> Color:
 	if sheet.get("teams",false):
 		return Color(COLORS[0 if i<scores.size()/2.0 else 2])
 	return Color(COLORS[i])
+
+
+func _plot_wave() -> void:
+	var title := Loc.t("Wave %d") % wave.wave
+	if wave.phase=="rest":
+		title = Loc.t("Waves cleared") + "   %d" % wave.wave
+	_words(title + " / 10",Vector2(1214,180),29,GOLD,324)
+	# Each line describes one visible species on the board, never the
+	# number of hidden creatures or future arrivals.
+	var keys := []
+	var area: Rect2 = sheet.area
+	var centre: Vector2 = sheet.figures[selected][0] if selected>=0 else area.get_center()
+	var scale_px := minf(840.0/area.size.x,504.0/area.size.y)*(1.6 if selected>=0 else 1.0)
+	var panel := Rect2(45,124,956,597)
+	for row: Dictionary in wave.enemies:
+		var tone := Color(WaveView.TONES[row.kind])
+		if not keys.has(row.kind):
+			var y := 620.0+keys.size()*26
+			_diamond(Vector2(1064,y-6),7.0,tone)
+			_words(Loc.t(WaveView.TITLES[row.kind]),Vector2(1224,y),19,tone,292)
+			keys.append(row.kind)
+		if stage!=null:
+			continue
+		# Clip actual world-space segments. A large bell shockwave can
+		# cross the panel even when its centre is off the magnified map.
+		if row.radius>0.0:
+			var mark: Vector2 = row.at
+			var target := Vector2(523,425)+(mark-centre)*scale_px
+			var radius := float(row.radius)*scale_px
+			var lines := PackedVector2Array()
+			var prev := target+Vector2.RIGHT*radius
+			for i in range(1,97):
+				var next := target+Vector2.from_angle(TAU*i/96.0)*radius
+				if panel.has_point(prev) and panel.has_point(next):
+					lines.append(prev)
+					lines.append(next)
+				prev = next
+			if not lines.is_empty():
+				draw_multiline(lines,tone,3.0)
+		var p := Vector2(523,425)+(Vector2(row.pos.x,row.pos.z)-centre)*scale_px
+		if panel.grow(-19).has_point(p):
+			_diamond(p,17.0,Color("100f21"))
+			_diamond(p,14.0,tone)
+			_diamond(p,6.0,Color("261a33"))
 
 
 func _plot_bells() -> void:
@@ -245,6 +306,8 @@ func _draw() -> void:
 		var time := int(sheet.clock)
 		var live := "%02d:%02d" % [int(time/60.0),time%60] if Time.get_ticks_msec()-last<3500 or not status.is_empty() else "– – : – –"
 		_words("◇ %d    /    %s" % [sheet.round,live],Vector2(1214,76),31,SOFT,340)
+		if status.is_empty() and not wave.is_empty():
+			_plot_wave()
 		if stage==null:
 			_plot_bells()
 			for i in scores.size():

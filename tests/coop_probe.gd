@@ -49,6 +49,12 @@ var _guard_seen := false
 var _blocked := false
 var _mana_before := 0.0
 var _proof_until := 0.0
+var _gallery := false
+var _sample_seen := 0
+var _observed := []
+var _ring := []
+var _cleared := false
+var _largest := 0
 
 
 func _ready() -> void:
@@ -64,9 +70,12 @@ func _ready() -> void:
 	difficulty = OS.get_environment("ORDAN_PROBE_COOP").to_int()
 	arena = OS.get_environment("ORDAN_PROBE_ARENA")
 	_moth = OS.get_environment("ORDAN_MOTH_PROOF") == "1"
+	_gallery = OS.get_environment("ORDAN_PROBE_GALLERY") == "1"
+	var observer := _gallery and role in ["viewer", "viewer2"]
 	scratch = OS.get_environment("ORDAN_LEAGUE_PROBE_DIR").replace("\\", "/").simplify_path()
 	var user := OS.get_user_data_dir().replace("\\", "/").simplify_path()
-	if role not in ["server", "alice", "bob", "cara", "dan"] or not scratch.is_absolute_path() or not scratch.get_file().begins_with("run-") \
+	if (not observer and role not in ["server", "alice", "bob", "cara", "dan"]) or not scratch.is_absolute_path() or not scratch.get_file().begins_with("run-") \
+			or (_gallery and (arena != "courtyard" or not Save._scratch)) \
 			or not user.to_lower().begins_with(scratch.path_join(role).to_lower() + "/") \
 			or DisplayServer.get_name() != "headless" or Save.path != "user://test_save_%d.json" % OS.get_process_id() \
 			or count not in [2, 3, 4] or difficulty not in [1, 2, 3] or arena not in DuelMatch.Arenas.CASUAL:
@@ -76,11 +85,19 @@ func _ready() -> void:
 		_finish(false, "ORDAN_MOTH_PROOF needs --friends 2 --coop 2 --arena courtyard")
 		return
 	deadline = Time.get_ticks_msec() + 300000
-	if server:
+	if observer:
+		# Subscribe after the actual gallery, so only accepted samples
+		# can count. This peer never joins a team or sends input.
+		set_physics_process(false)
+		actor = preload("res://scripts/duel/league/gallery_client.gd").new()
+		add_child(actor)
+		actor.watch("127.0.0.1", port)
+		actor.net.message.connect(_accepted)
+	elif server:
 		actor = preload("res://scripts/duel/league/league_server.gd").new()
 		add_child(actor)
 		if not actor.open_server({"probe": true, "port": port, "players": count, "friends_arena": arena,
-				"coop": true, "difficulty": difficulty}):
+				"coop": true, "difficulty": difficulty, "gallery": _gallery}):
 			_finish(false, "private server startup")
 			return
 		print("LEAGUE_READY")
@@ -89,6 +106,60 @@ func _ready() -> void:
 		add_child(actor)
 		actor.received.connect(_received)
 		actor.open_client({"probe": true, "port": port, "address": "127.0.0.1"})
+
+
+func _accepted(kind: String, packet: Variant, sender: int) -> void:
+	if sender != 1 or kind != "duel_out" or not packet is Dictionary or packet.get("op") != "gallery" \
+			or actor.last != packet.get("seq") or actor.last <= _sample_seen:
+		return
+	_sample_seen = actor.last
+	var board = actor.board
+	_largest = maxi(_largest, var_to_bytes(packet).size())
+	if not packet.coop or packet.teams or packet.score.size() != count or _largest > 1200:
+		print("GALLERY_ERROR wrong room or size")
+		return
+	if packet.has("winner"):
+		if board.stage != null or board.wave_view != null or not board.wave.is_empty():
+			print("GALLERY_ERROR retained wave at verdict")
+		print("COOP_WATCH ", JSON.stringify({"session":packet.session, "waves":_observed,
+			"circle":_ring, "cleared":_cleared, "bytes":_largest}))
+		_observed = []
+		_ring = []
+		_cleared = false
+		_largest = 0
+		return
+	if board.sheet.get("seq") != _sample_seen or board.sheet.arena != arena or board.sheet.figures.size() != count:
+		print("GALLERY_ERROR wrong board")
+		return
+	if board.wave.is_empty():
+		return
+	if board.stage == null:
+		board.toggle_stage()
+	var view = board.wave_view
+	var wave: Dictionary = board.wave
+	if view == null or view.visible_rows.size() != wave.enemies.size() or board.stage.actors.size() != count:
+		print("GALLERY_ERROR missing miniature")
+		return
+	if _observed.is_empty() or _observed.back() != wave.wave:
+		_observed.append(wave.wave)
+	for i in wave.enemies.size():
+		var enemy: Dictionary = wave.enemies[i]
+		var model: Dictionary = view.visible_rows[i]
+		if model.kind != enemy.kind or model.ring.visible != (enemy.radius > 0):
+			print("GALLERY_ERROR mismatched creature")
+			return
+		if not _moth or wave.wave != 10 or enemy.kind != 5:
+			continue
+		if not model.ring.visible:
+			if not _ring.is_empty():
+				_cleared = true
+			continue
+		var centre: Vector3 = model.ring.position
+		var mesh := model.ring.mesh as TorusMesh
+		var circle := [roundi(centre.x * 100), roundi(centre.z * 100), roundi((mesh.inner_radius + mesh.outer_radius) * 50)]
+		if (not _ring.is_empty() and _ring != circle) or _cleared:
+			print("GALLERY_ERROR changed or repeated Mother circle")
+		_ring = circle
 
 
 func _physics_process(_dt: float) -> void:
@@ -239,6 +310,10 @@ func _watch_moth(m: DuelMatch, a: Creature, frame: Dictionary) -> void:
 			return
 		if writer:
 			if _pen < 0:
+				if _gallery:
+					# Face the fixture before drawing so one ordinary camera
+					# can see the Mother and the ground warning together.
+					actor.commands.aim(3.05, 0.0)
 				_pen = actor.commands.wand
 				actor.commands.press(_pen)
 			# Send actual input with each accepted pose. Only the server
@@ -397,6 +472,10 @@ func _check_page(m: DuelMatch, a: Creature) -> void:
 
 func _drive(m: DuelMatch) -> void:
 	var rules: Variant = m.coop_rules
+	if _gallery and session == 2 and m.clock < 0.65:
+		# Keep the existing second entry on screen for several gallery
+		# ticks before accelerating the gate and scripting the wipe.
+		return
 	# Keep the first intermission quiet until the host has accepted
 	# both command edges and seen real motion on the replacement body.
 	if session == 1 and returned and not released and rules.stage == "rest":

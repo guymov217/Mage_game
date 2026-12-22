@@ -5,6 +5,7 @@ const Maps := preload("res://scripts/duel/duel_arenas.gd")
 const PERIOD := 0.10
 const LIMIT := 2
 const Frame := preload("res://scripts/duel/league/gallery_frame.gd")
+const Wave := preload("res://scripts/duel/league/gallery_wave.gd")
 const SCHOOLS := Frame.SCHOOLS
 enum Bell { QUIET, WARNING, SPENT }
 var enabled := false
@@ -124,6 +125,10 @@ func update(net: Variant, m: DuelMatch, arena: String, now: int, session := 0) -
 			effect[0] if now < effect[1] and not fallen else ""])
 	var packet := {"session":session,"arena":arena,"area":area,"figures":figures,"round":m.round_i,"scene":Frame.capture(m),
 		"clock":clampi(int(m.clock),0,86400),"score":m.score.duplicate(),"teams":m.opts.teams,"coop":m.opts.coop}
+	if m.opts.coop and arena=="courtyard":
+		var wave := Wave.capture(m,area)
+		if not wave.is_empty():
+			packet.wave = wave
 	var layout := market_layout(arena,area,figures.size(),m.opts.teams,m.opts.coop)
 	# Only one wall and one screen per starting marker in this arena.
 	# This also bounds the full eight-seat packet including eight flights.
@@ -152,7 +157,7 @@ static func valid(data: Dictionary, last: int) -> bool:
 		if not points is int or points < 0 or points > 999:
 			return false
 	if data.has("winner"):
-		return not data.has("bells") and not data.has("chimes") and data.winner is int and data.winner >= -2 and data.winner < n
+		return not data.has("wave") and not data.has("bells") and not data.has("chimes") and data.winner is int and data.winner >= -2 and data.winner < n
 	if not Maps.valid(data.get("arena")) or not data.get("area") is Rect2 or not data.area.is_finite() \
 			or data.area.size.x < 1 or data.area.size.y < 1 or data.area.size.length() > 500 or data.area.position.length() > 500:
 		return false
@@ -160,6 +165,8 @@ static func valid(data: Dictionary, last: int) -> bool:
 			or data.round < 0 or data.round > 99 or not data.get("teams") is bool or not data.get("coop") is bool:
 		return false
 	if data.has("scene") and not Frame.valid(data.scene,n):
+		return false
+	if data.has("wave") and not Wave.valid(data):
 		return false
 	if data.has("bells") or data.has("chimes"):
 		if not data.has("scene") or data.has("bells")==data.has("chimes") or data.has("bells")!=(n==3) \
