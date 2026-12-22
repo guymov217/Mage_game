@@ -55,33 +55,58 @@ const BUILDS := ["hero", "champion", "brute"]
 const GIANTS := ["cyclops", "polyphemus", "minotaur", "troll", "titan"]
 
 static var _tpl := {}
+static var _full_catalog := false
 static var _parsed := {}
 static var _mesh := {}
 
+## Explicit template() still returns the entire catalog. A room that
+## started with wizards may already have custom palettes and parsed
+## parts. Reuse those builds by reference when a gladiator first joins.
 static func template() -> Dictionary:
-	if _tpl.is_empty() and FileAccess.file_exists(FILE):
+	if not _full_catalog and FileAccess.file_exists(FILE):
 		var fl := FileAccess.open(FILE, FileAccess.READ)
 		if fl:
 			var d = JSON.parse_string(fl.get_as_text())
 			if d is Dictionary:
+				var wizards := _read_wizards() if _tpl.is_empty() else _tpl
+				if _same_grid(wizards, d):
+					var builds: Dictionary = d.get("builds", {})
+					builds.merge(wizards.builds, true)
+					d.builds = builds
 				_tpl = d
-				_add_wizards(_tpl)
+				_full_catalog = true
 	return _tpl
 
-## Ordan: the wizards' builds (tools/gen_wizard_body.py -> data/wizard_body.json, in this file's own form, the same
-## res, margin and na), put beside the gladiators' so every part of the fine look draws them as it draws a man.
 const WIZARD_FILE := "res://data/wizard_body.json"
-static func _add_wizards(tpl: Dictionary) -> void:
+
+static func _read_wizards() -> Dictionary:
 	if not FileAccess.file_exists(WIZARD_FILE):
-		return
+		return {}
 	var fl := FileAccess.open(WIZARD_FILE, FileAccess.READ)
 	var d = JSON.parse_string(fl.get_as_text()) if fl else null
-	if not (d is Dictionary) or int(d.get("res", 0)) != int(tpl.get("res", 2)) or int(d.get("margin", -1)) != int(tpl.get("margin", 10)) or int(d.get("na", 0)) != int(tpl.get("na", 32)):
-		return
-	var builds: Dictionary = tpl.get("builds", {})
-	for bn in d.get("builds", {}):
-		builds[bn] = d.builds[bn]
-	tpl["builds"] = builds
+	return d if d is Dictionary and d.get("builds") is Dictionary else {}
+
+## Both body generators use the same resolution, margin and angular grid.
+## If the wizard export changes, consult the original catalog before use.
+static func _same_grid(wizards: Dictionary, reference: Dictionary) -> bool:
+	return int(wizards.get("res", 0)) == int(reference.get("res", 2)) \
+		and int(wizards.get("margin", -1)) == int(reference.get("margin", 10)) \
+		and int(wizards.get("na", 0)) == int(reference.get("na", 32))
+
+## A wizard peer needs the full robe, head scale and wound data in
+## wizard_body.json. Defer fine_body.json until a build actually needs it.
+static func for_build(bn: String) -> Dictionary:
+	if _tpl.is_empty():
+		var wizards := _read_wizards()
+		if _same_grid(wizards, {}):
+			_tpl = wizards
+	if _full_catalog or (_tpl.get("builds", {}) as Dictionary).has(bn):
+		return _tpl
+	return template()
+
+## Wounds and armour on a body already built use its loaded grid.
+static func dimensions() -> Dictionary:
+	return _tpl if not _tpl.is_empty() else template()
 
 ## A man's build drawn with a man's smooth skin: the gladiators' three, the giants', and Ordan's wizards (and any
 ## wizard drawn in colours of his own, variant).
@@ -89,14 +114,17 @@ static func is_man(bn: String) -> bool:
 	return BUILDS.has(bn) or GIANTS.has(bn) or is_wizard(bn)
 
 static func is_wizard(bn: String) -> bool:
-	var b = template().get("builds", {}).get(bn)
+	if bn.is_empty():
+		return false
+	var b = for_build(bn).get("builds", {}).get(bn)
 	return b is Dictionary and bool(b.get("wizard", false))
 
 ## A wizard's build in colours of his own (Ordan, WizardLook): the build `bn` with palette entries `pal` (index ->
 ## [r, g, b, kind, of the skin]) put in place of its own; the same parts (shared, never changed). Its name, drawn as
 ## any build is: bn~<the colours>. Made once for each set of colours.
 static func variant(bn: String, pal: Dictionary) -> String:
-	var b = template().get("builds", {}).get(bn)
+	var tpl := for_build(bn)
+	var b = tpl.get("builds", {}).get(bn)
 	if not (b is Dictionary):
 		return bn
 	var p: Array = (b.get("palette", []) as Array).duplicate(true)
@@ -104,7 +132,7 @@ static func variant(bn: String, pal: Dictionary) -> String:
 		if int(i) >= 0 and int(i) < p.size():
 			p[int(i)] = pal[i]
 	var key := "%s~%s" % [bn, str(hash(JSON.stringify(p)))]
-	var builds: Dictionary = template().builds
+	var builds: Dictionary = tpl.builds
 	if not builds.has(key):
 		var nb: Dictionary = b.duplicate(false)
 		nb["palette"] = p
@@ -119,7 +147,8 @@ static func part_data(bn: String, part: String) -> Dictionary:
 	if _parsed.has(key):
 		return _parsed[key]
 	var out := {}
-	var b = template().get("builds", {}).get(bn)
+	var tpl := for_build(bn)
+	var b = tpl.get("builds", {}).get(bn)
 	if b is Dictionary:
 		var pd = b.get("parts", {}).get(part)
 		if pd is Dictionary:
@@ -127,7 +156,7 @@ static func part_data(bn: String, part: String) -> Dictionary:
 			for row in pd.k:
 				for v in row:
 					k.append(float(v))
-			out = {"cells": PackedInt32Array(pd.cells), "sub": PackedInt32Array(pd.sub), "k": k, "rows": (pd.k as Array).size(), "na": int(template().get("na", 32)),
+			out = {"cells": PackedInt32Array(pd.cells), "sub": PackedInt32Array(pd.sub), "k": k, "rows": (pd.k as Array).size(), "na": int(tpl.get("na", 32)),
 				"palette": b.get("palette", []), "cloth": b.get("cloth", []), "lines": PackedInt32Array(pd.get("lines", [])),
 				"fit": PackedInt32Array(pd.get("fit", [])), "cl": PackedInt32Array(pd.get("cl", []))}
 			if pd.has("shell_max"):
@@ -197,7 +226,7 @@ static func dress_beast(b, on := true, staged := false) -> void:
 
 ## How much smaller than the game's head the build's fine head is drawn.
 static func head_scale(bn: String) -> float:
-	var b = template().get("builds", {}).get(bn)
+	var b = for_build(bn).get("builds", {}).get(bn)
 	return float(b.get("head", 1.0)) if b is Dictionary else 1.0
 
 static func _box(fsz: float) -> BoxMesh:
@@ -231,8 +260,9 @@ static func k_at(p: VoxelPart, d: Dictionary, q: Vector3) -> float:
 	var rows: int = d.rows
 	var na: int = d.na
 	var vox := p.vf * p.part_scale
-	var fsz := vox / float(int(template().get("res", 2)))
-	var ylo := -float(p.grid.y) * vox * 0.5 - float(int(template().get("margin", 10))) * fsz
+	var grid := dimensions()
+	var fsz := vox / float(int(grid.get("res", 2)))
+	var ylo := -float(p.grid.y) * vox * 0.5 - float(int(grid.get("margin", 10))) * fsz
 	var fr := clampf((q.y - ylo) / fsz - 0.5, 0.0, float(rows - 1))
 	var r0 := int(floorf(fr))
 	var r1 := mini(r0 + 1, rows - 1)
@@ -1781,7 +1811,7 @@ static func taken(p: VoxelPart, idx: PackedInt32Array) -> Dictionary:
 	var fine: Dictionary = p.fine
 	var nc = _core(fine)
 	if nc != null:
-		var tp := template()
+		var tp := dimensions()
 		var cut: PackedFloat32Array = nc.fine_taken(p, idx, int(tp.get("res", 2)), int(tp.get("margin", 10)))
 		cut = _bone_flesh_buf(p, cut)
 		return {"buf": cut, "mesh": _box(fine.fsz)} if not cut.is_empty() else {}
@@ -2121,7 +2151,7 @@ static func _wounds(p: VoxelPart, voxels: PackedInt32Array, mode: int) -> void:
 		for i in voxels:
 			_write_wound_glow(p, i, mode == 2)
 		return
-	var tp := template()
+	var tp := dimensions()
 	var rows: PackedFloat32Array = nc.fine_wound(p, voxels, mode, true, not bent, int(tp.get("res", 2)), int(tp.get("margin", 10)))
 	# (Their colours too, whatever the mode: the core's statuses' pass, mode 1, may write them as the voxel's own.)
 	_bone_flesh_cells(p, voxels, wm, true)
@@ -2220,7 +2250,7 @@ static func colored(p: VoxelPart, indices: Array) -> void:
 	if nc != null:
 		# (In the C++ core: the blood a blow soaked into a few hundred voxels was milliseconds of
 		# this, fine voxel by fine voxel, a dozen times a blow.)
-		var tp := template()
+		var tp := dimensions()
 		var list := PackedInt32Array(indices)
 		nc.fine_colored(p, list, true, int(tp.get("res", 2)), int(tp.get("margin", 10)), true)
 		var wounds: Dictionary = fine.wound
@@ -2324,7 +2354,7 @@ static func statuses(p: VoxelPart, voxels: PackedInt32Array) -> void:
 		for i in voxels:
 			status(p, i, p.glowing.get(i, Vector2.ZERO))
 		return
-	var tp := template()
+	var tp := dimensions()
 	nc.fine_colored(p, voxels, true, int(tp.get("res", 2)), int(tp.get("margin", 10)), false)
 	var wounds: Dictionary = fine.wound
 	if not wounds.is_empty():

@@ -229,7 +229,8 @@ static func put_hands(w: Node) -> Dictionary:
 	var fi: Fighter = w.get("f")
 	if fi == null or DisplayServer.get_name() == "headless":
 		return out
-	var b: Dictionary = (FineBody.template().get("builds", {}) as Dictionary).get(_id_of(w), {})
+	var id := _id_of(w)
+	var b: Dictionary = (FineBody.for_build(id).get("builds", {}) as Dictionary).get(id, {})
 	var hd: Dictionary = b.get("hands", {})
 	var mat := StandardMaterial3D.new()
 	mat.albedo_color = skin_color(w)

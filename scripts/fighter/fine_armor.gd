@@ -1105,7 +1105,7 @@ static func _ground_body(p: VoxelPart, thick := THICK, pace := {}) -> Dictionary
 		return {}
 	var staged := pace.has("t")
 	var cells: PackedInt32Array = d.cells
-	var tpl := FineBody.template()
+	var tpl := FineBody.dimensions()
 	var margin := int(tpl.get("margin", 10))
 	var vox := p.vf * p.part_scale
 	var fsz := vox / 2.0

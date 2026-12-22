@@ -7817,7 +7817,7 @@ func _outline(p: VoxelPart):
 		if _sculpts.has(ck):
 			o = _sculpts[ck]
 		else:
-			var tpl := FineBody.template()
+			var tpl := FineBody.for_build(bn)
 			var b = tpl.get("builds", {}).get(bn)
 			var pd = (b.get("parts", {}) as Dictionary).get(key) if b is Dictionary else null
 			if pd is Dictionary and pd.get("prof") is Array and pd.get("cells") is Array and not (pd.prof as Array).is_empty():

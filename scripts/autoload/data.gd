@@ -10,14 +10,30 @@ var presets: Dictionary = {}
 var body_parts: Array = []
 var lobes: Dictionary = {}
 var armor: Dictionary = {}
-var beasts: Dictionary = {}
-var campaign: Dictionary = {}
+# Ordan's academy and co-op use CreatureDirector. The older arena tables
+# include hundreds of thousands of beast cells whose organs are computed
+# on load. Keep them out of every wizard client and server until requested.
+var _legacy := {}
+var beasts: Dictionary:
+	get:
+		if not _legacy.has("beasts"):
+			_legacy.beasts = _read_beasts()
+		return _legacy.beasts
+	set(value):
+		_legacy.beasts = value
+var campaign: Dictionary:
+	get:
+		if not _legacy.has("campaign"):
+			_legacy.campaign = _read("campaign")
+		return _legacy.campaign
+	set(value):
+		_legacy.campaign = value
 var shop: Dictionary = {}
 var controls: Dictionary = {}
 var modes: Dictionary = {}
 
 func _init() -> void:
-	load_all()
+	load_all(false)
 
 func _read(name: String) -> Variant:
 	var f := FileAccess.open("res://data/%s.json" % name, FileAccess.READ)
@@ -26,7 +42,8 @@ func _read(name: String) -> Variant:
 		return {}
 	return JSON.parse_string(f.get_as_text())
 
-func load_all() -> void:
+# An explicit load_all() still refreshes every table eagerly.
+func load_all(include_legacy := true) -> void:
 	var m: Dictionary = _read("materials")
 	materials = m.get("materials", {})
 	weapon_voxel = m.get("weaponVoxel", 0.04)
@@ -49,24 +66,30 @@ func load_all() -> void:
 	# The armourer's newer pieces, shaped round this body.
 	armor.merge(Armory.extra(body_parts))
 	armor.merge(MonsterLook.PIECES)
-	beasts = _read("beasts")
+	_legacy.clear()
+	if include_legacy:
+		beasts = _read_beasts()
+		campaign = _read("campaign")
+	shop = _read("shop")
+	controls = _read("controls")
+	modes = _read("modes")
+
+func _read_beasts() -> Dictionary:
+	var table: Dictionary = _read("beasts")
 	# The kinds of myth (data/beasts_myth.json): those that wear another's body ("as": whose) have its voxels and its art, with what the entry says laid over them; the others have a body of their own ("parts").
 	var myth: Dictionary = _read("beasts_myth")
 	for key in myth:
 		var e: Dictionary = myth[key]
-		var base = beasts.get(String(e.get("as", "")))
+		var base = table.get(String(e.get("as", "")))
 		if base is Dictionary:
 			var d: Dictionary = (base as Dictionary).duplicate(false)   # (the parts are the same ones: one set of voxels for the two)
 			for k in e:
 				d[k] = e[k]
-			beasts[key] = d
+			table[key] = d
 		elif e.has("parts"):
-			beasts[key] = e   # (a kind with a body of its own, the Phoenix's)
-	Anatomy.dress_beasts(beasts)
-	campaign = _read("campaign")
-	shop = _read("shop")
-	controls = _read("controls")
-	modes = _read("modes")
+			table[key] = e   # (a kind with a body of its own, the Phoenix's)
+	Anatomy.dress_beasts(table)
+	return table
 
 func material(id: String) -> Dictionary:
 	return materials.get(id, materials.get("wood", {}))
