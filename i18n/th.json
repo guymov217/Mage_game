@@ -862,5 +862,8 @@
  "Coat the floor with glass. You can slip on it too.": "ปูพื้นด้วยกระจก ระวังตัวเองลื่นด้วย",
  "Lay stone over a slippery patch to regain your footing.": "ปูหินบนพื้นลื่นเพื่อให้ยืนได้มั่นคง",
  "Aim at the floor in front of a foe. The glove punches straight ahead.": "เล็งพื้นตรงหน้าศัตรู นวมจะชกตรงไปข้างหน้า",
- "Aim beside a foe. The fan pulls them in after a short delay.": "เล็งข้างศัตรู พัดลมจะดูดศัตรูเข้าหาหลังจากนั้นครู่หนึ่ง"
+ "Aim beside a foe. The fan pulls them in after a short delay.": "เล็งข้างศัตรู พัดลมจะดูดศัตรูเข้าหาหลังจากนั้นครู่หนึ่ง",
+ "Aim beside a runner. Roots pull against their stride.": "เล็งข้างศัตรูที่กำลังวิ่ง รากไม้จะดึงรั้งเท้าไว้",
+ "Hit the floor near a charged wand to delay the shot. A Ward clears it.": "ยิงพื้นใกล้ไม้กายสิทธิ์ที่ชาร์จไว้เพื่อถ่วงเวลายิง ใช้โล่แก้ใบ้ได้",
+ "The last blank page fills with ink. The Rector awaits.": "หมึกเติมหน้าว่างหน้าสุดท้ายจนเต็ม อธิการบดีกำลังรออยู่"
 }

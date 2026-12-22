@@ -19,6 +19,7 @@ var leaders := []
 var last := -1
 var trails := {}
 var bell_states := PackedByteArray()
+var pedestals := PackedVector2Array()
 var _clock := 0.0
 var _font: Font
 var _heading: Font
@@ -38,9 +39,10 @@ func accept(frame: Dictionary) -> void:
 		trails.clear()
 		selected = -1
 		leaders.clear()
+		pedestals = Feed.market_layout(frame.arena,frame.area,frame.score.size(),frame.teams,frame.coop)
 	sheet = frame
 	scores = frame.score
-	bell_states = frame.get("bells",PackedByteArray())
+	bell_states = Feed.bell_states(frame)
 	last = Time.get_ticks_msec()
 	status = ""
 	for slot in scores.size():
@@ -63,8 +65,8 @@ func accept(frame: Dictionary) -> void:
 func _update_stage() -> void:
 	if stage==null:
 		stage = Stage.new()
-		var friends: int = 0 if sheet.coop or sheet.teams else sheet.figures.size()
-		stage.install(self,sheet.area,sheet.arena,friends)
+		var friends: int = 0 if sheet.coop else sheet.figures.size()
+		stage.install(self,sheet.area,sheet.arena,friends,sheet.teams)
 	var colors := []
 	for slot in scores.size():
 		colors.append(_color(slot))
@@ -160,7 +162,7 @@ func _plot_bells() -> void:
 	for i in bell_states.size():
 		if bell_states[i]==Feed.Bell.SPENT:
 			continue
-		var pos := _point(Feed.bell_at(i))
+		var pos := _point(pedestals[i])
 		# In the magnified view, omit off-screen fixtures instead of
 		# pinning a false warning to the edge of the map.
 		if absf(pos.x-523)>=440 or absf(pos.y-425)>=263:

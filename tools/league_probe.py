@@ -10,6 +10,11 @@ Use --friends 4 --teams or --friends 6 --teams for two complete team rounds.
 Use --friends 8 --open for respawning free-for-all with a first-minute creature.
 Use --friends 2 through 4 and --coop 1, 2 or 3 for a ten-wave co-op run and replay.
 Add --gallery [1|2] to verify independent spectators in a private non-co-op room.
+Small square with one viewer: --friends 4 --arena bell_market --gallery
+Append --teams for doubles, or --open to exercise the 48 m version instead.
+Optional Bell Market comparison of every accepted public frame:
+  --friends 8 --open --lean 1 --arena bell_market --gallery --gallery-proof
+  --friends 6 --teams --arena bell_market --gallery --gallery-proof
 Add --lean [N] to keep N full clients. The other peers send inputs and
 receive ENet snapshots without building ragdolls.
 """
@@ -38,7 +43,7 @@ def sanitized(log):
     return re.sub(r"(?i)[0-9a-f]{32}", "[redacted]", log.read_text(encoding="utf-8", errors="replace"))
 
 
-def launch(role, root, scratch, port, friends=0, arena="lake", teams=False, open_arena=False, lean=False, coop=0, gallery=False, review=False):
+def launch(role, root, scratch, port, friends=0, arena="lake", teams=False, open_arena=False, lean=False, coop=0, gallery=False, review=False, proof=False):
     user = scratch / role
     user.mkdir()
     env = os.environ.copy()
@@ -54,16 +59,17 @@ def launch(role, root, scratch, port, friends=0, arena="lake", teams=False, open
     env["ORDAN_PROBE_LEAN"] = "1" if lean else "0"
     env["ORDAN_PROBE_COOP"] = str(coop)
     env["ORDAN_PROBE_GALLERY"] = "1" if gallery else "0"
+    env["ORDAN_GALLERY_PROOF"] = "1" if proof and role in ("server", "viewer", "viewer2") else "0"
     probe = "coop_probe" if coop else "friends_probe" if friends else "league_probe"
     command = [env.get("GODOT", "godot"), "--path", str(root), "--headless", "--max-fps", "120",
                "--", "--probe", probe, role, str(port)]
-    if review:
+    if review or proof:
         # --friend suppresses Steam startup. --probe keeps the isolated test save.
-        command += ["--review", "--friend"]
+        command += ["--review", "--friend"] if review else ["--friend"]
         for key in ("ORDAN_DUEL_ADDRESS", "ORDAN_DUEL_PASSWORD", "ORDAN_DUEL_LAUNCHER_PID",
                     "ORDAN_QA_CAPTURE", "NET_LAG", "NET_LOSS"):
             env.pop(key, None)
-    if role in ("viewer", "viewer2"):
+    if role in ("viewer", "viewer2") and not proof:
         command = command[:command.index("--")] + ["--", "--duel-watch", "127.0.0.1", str(port)]
     log = user / "run.log"
     with log.open("wb") as stream:
@@ -135,11 +141,67 @@ def check_review(results):
     return True
 
 
-def run(root, logs, scratch, port, friends=0, arena="lake", teams=False, open_arena=False, full=None, coop=0, gallery=False, review=False):
+def _observations(output, seats):
+    records = {}
+    last = 0
+    for line in output.splitlines():
+        if not line.startswith("PUBLIC_POSE "):
+            continue
+        seq, rnd, bodies, bells, cover = json.loads(line.partition(" ")[2])
+        if (type(seq) is not int or seq <= last or rnd not in (1, 2)
+                or len(bodies) != seats or len(bells) != seats or not 0 <= cover <= 2 * seats
+                or any(len(body) != 6 or not all(type(v) is int for v in body[:4])
+                       or not all(type(v) is bool for v in body[4:]) for body in bodies)
+                or any(len(bell) != 3 or not all(type(v) is int for v in bell)
+                       or bell[2] not in (0, 1, 2) for bell in bells)):
+            raise ValueError("malformed or repeated observation")
+        records[seq] = rnd, bodies, bells, cover
+        last = seq
+    return records
+
+
+def check_gallery_proof(authority, viewer, receipt, seats, teams, opened):
+    # The public stream uses unreliable snapshots. Dropped frames are
+    # allowed, but every accepted sample must match the same server tick.
+    sent = _observations(authority, seats)
+    received = _observations(viewer, seats)
+    if not sent or not received or len(received) != receipt["frames"]:
+        raise ValueError("missing observations")
+    phase = 0
+    out_seen = back = False
+    for seq, sample in received.items():
+        if sent.get(seq) != sample:
+            raise ValueError(f"server and spectator differ at sequence {seq}")
+        rnd, bodies, bells, cover = sample
+        if bodies[0][4]:
+            out_seen = True
+        elif out_seen and (opened or rnd == 2):
+            back = True
+        if rnd != 1 or phase == 3:
+            continue
+        pair = bells[0][2], bells[1][2]
+        if pair == ((1, 0), (2, 1), (2, 0))[phase]:
+            phase += 1
+        elif pair[1] == 2:
+            raise ValueError("second bell discharged before Water")
+    if phase != 3:
+        raise ValueError("missing first warning, discharge, second warning or Water cancellation")
+    if not out_seen or not back:
+        raise ValueError("the viewer missed seat A's elimination or return")
+    winner = seats // 2 if teams else seats - 1
+    score = [0] * winner + [1 if opened else 2] * (seats - winner)
+    if receipt["winner"] != winner or receipt["score"] != score:
+        raise ValueError("spectator verdict differs from the scripted match")
+    return {"server_frames": len(sent), "matched_frames": len(received),
+            "matched_bodies": seats * len(received), "matched_bells": seats * len(received),
+            "discharge": True, "water_clear": True, "elimination_and_return": True}
+
+
+def run(root, logs, scratch, port, friends=0, arena="lake", teams=False, open_arena=False, full=None, coop=0, gallery=False, review=False, proof=False):
     roles = ("server", "alice", "bob", "cara", "dan", "eve", "finn", "gia", "hugo")[:friends + 1] if friends else ROLES
     children = {}
     try:
-        children["server"] = launch("server", root, scratch, port, friends, arena, teams, open_arena, coop=coop, gallery=gallery, review=review)
+        children["server"] = launch("server", root, scratch, port, friends, arena, teams, open_arena, coop=coop, gallery=gallery, review=review, proof=proof)
         server, log = children["server"]
         deadline = time.monotonic() + (210 if open_arena else 150)
         while "LEAGUE_READY" not in log.read_text(errors="replace"):
@@ -149,7 +211,10 @@ def run(root, logs, scratch, port, friends=0, arena="lake", teams=False, open_ar
             time.sleep(0.2)
         viewers = ("viewer", "viewer2")[:int(gallery)]
         for label in viewers:
-            viewer, journal = launch(label, root, scratch, port)
+            if proof:
+                viewer, journal = launch(label, root, scratch, port, friends, arena, teams, open_arena, gallery=gallery, proof=True)
+            else:
+                viewer, journal = launch(label, root, scratch, port)
             children[label] = viewer, journal
             while "GALLERY_READY" not in sanitized(journal):
                 if viewer.poll() is not None or "ERROR" in sanitized(journal) or time.monotonic() > deadline:
@@ -157,7 +222,7 @@ def run(root, logs, scratch, port, friends=0, arena="lake", teams=False, open_ar
                     return 1
                 time.sleep(0.15)
         for i, role in enumerate(roles[1:]):
-            children[role] = launch(role, root, scratch, port, friends, arena, teams, open_arena, full is not None and i >= full, coop, review=review)
+            children[role] = launch(role, root, scratch, port, friends, arena, teams, open_arena, full is not None and i >= full, coop, review=review, proof=proof)
             if i == 0 and full is not None:
                 # Seat zero exercises local body replacement on a full replica.
                 proc, log = children[role]
@@ -195,13 +260,22 @@ def run(root, logs, scratch, port, friends=0, arena="lake", teams=False, open_ar
                     or len(receipts[0]["score"]) != friends or f"GALLERY_LIVE {arena} {friends}" not in public):
                 print("Missing spectator verdict", public[-850:])
                 return 1
-            public_bells = arena == "bell_market" and friends == 3 and not (teams or open_arena or coop)
+            # The CLI already excludes co-op and invalid rosters. The same
+            # public warning must be seen on the triangle, square and rings.
+            public_bells = arena == "bell_market" and not coop
             if receipts[0].get("bell_samples") != (receipts[0]["frames"] if public_bells else 0):
                 print("Unexpected number of street bell samples", receipts[0])
                 return 1
-            if public_bells and not receipts[0].get("bell_cycle"):
-                print("Missing warning followed by discharge for the first street bell", receipts[0])
+            if public_bells and (results["server"].get("fixture_at", -1) <= 0 or receipts[0].get("bell_cycle") is not True):
+                print("Missing server contact or viewer warning followed by discharge", label, receipts[0])
                 return 1
+            if proof:
+                try:
+                    report = check_gallery_proof(sanitized(children["server"][1]), public, receipts[0], friends, teams, open_arena)
+                except (KeyError, TypeError, ValueError) as exc:
+                    print("Gallery comparison failed", label, str(exc))
+                    return 1
+                print("GALLERY_PROOF", label, json.dumps(report, sort_keys=True), flush=True)
             verdict = receipts[0]["score"], receipts[0]["winner"]
             if expected is not None and expected != verdict:
                 print("Gallery verdict mismatch")
@@ -299,7 +373,10 @@ def main():
     parser.add_argument("--teams", action="store_true", help="play 2v2 or 3v3 with --friends 4 or 6")
     parser.add_argument("--arena", choices=("courtyard", "lake", "library", "alchemy_lab", "greenhouse", "graveyard", "bell_market"), default="lake", help="friends room map")
     parser.add_argument("--gallery", type=int, nargs="?", const=1, default=0, choices=(1, 2), help="attach one or two spectators")
+    parser.add_argument("--gallery-proof", action="store_true", help="compare ENet public poses and verify two scripted bell responses in Bell Market")
     args = parser.parse_args()
+    if args.gallery_proof and (not args.gallery or args.arena != "bell_market"):
+        parser.error("--gallery-proof requires --arena bell_market and --gallery")
     if args.review and (args.friends or args.coop or args.teams or args.open or args.gallery or args.lean is not None
                         or args.arena != "lake"):
         parser.error("--review runs only the first regular 1v1 queue match. Omit friends and arena options.")
@@ -329,7 +406,7 @@ def main():
         scratch = Path(folder).resolve()
         if scratch.parent != logs:
             raise RuntimeError("Temporary profiles outside log folder")
-        return run(root, logs, scratch, args.port, args.friends, args.arena, args.teams, args.open, args.lean, args.coop, args.gallery, review=args.review)
+        return run(root, logs, scratch, args.port, args.friends, args.arena, args.teams, args.open, args.lean, args.coop, args.gallery, review=args.review, proof=args.gallery_proof)
 
 
 if __name__ == "__main__":

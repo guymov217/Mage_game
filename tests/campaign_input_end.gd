@@ -2,8 +2,6 @@ extends RefCounted
 ## Instrumented play. These policies read live targets and clocks and feed
 ## strokes to real input. No puzzle writes, early round exits or stat changes.
 const Board := preload("res://scripts/ordan/hub/exam_board.gd")
-var _answer := -1
-var _mirror: WeakRef
 
 
 func next(beat:int, d:CreatureDirector, _n:int, _elapsed:float) -> Dictionary:
@@ -50,18 +48,23 @@ func next(beat:int, d:CreatureDirector, _n:int, _elapsed:float) -> Dictionary:
 
 
 func _double(d: CreatureDirector, a: Creature) -> Dictionary:
-	if not _mirror or _mirror.get_ref()!=a:
-		_mirror=weakref(a)
-		_answer=-1
 	var m:=a.memory
 	var index:int=m.fresh.size()
-	if d.Boss.Prism.in_window(a):
-		if _answer!=m.snapshot and m.answer!="" and not m.known.has(m.answer):
-			_answer=m.snapshot
-			return {"school":m.answer,"aim":func(): return d.Boss.Prism.aim(a),"size":0.25,"delay":0.48}
-		return {"wait":0.14,"guard":true}
-	if index>=3 or m.move=="reflection":
-		return {"wait":0.08,"guard":true}
+	var ci:=d.yard.caster
+	# Widen the stroke under a real hand tremor. The practice profiles
+	# still supply their own input noise, speed, sensitivity and scale.
+	var size:=0.33 if ci.tremor_frac+ci.trial_tremor>0.0 else 0.25
+	var preview: bool=d.Boss.Prism.in_window(a)
+	if preview and m.order==m.snapshot and m.answer!="" and not m.known.has(m.answer):
+		# Planning a stroke is not firing it. If a grace period or a
+		# rejected drawing prevented release, keep this same opportunity.
+		return {"school":m.answer,"aim":func(): return d.Boss.Prism.aim(a),"size":size,"delay":0.10}
+	if preview or index>=3 or m.move=="reflection":
+		# Ward and step sideways across the locked reflection. Stay near
+		# the centre even if several attempts hit the same plane.
+		var side:=1.0 if int(m.stage)%2==0 else -1.0
+		var step:=Vector2.RIGHT*side if d.player().z*side<2.1 else Vector2.ZERO
+		return {"wait":0.14 if preview else 0.08,"guard":true,"move":step}
 	if d.caster.pool.mana < 17.0*(4-index):
 		return {"wait":0.14}
 	var phrase := [["fire","earth","ice"],["water","earth","fire"],["ice","earth","water"]]
@@ -70,7 +73,7 @@ func _double(d: CreatureDirector, a: Creature) -> Dictionary:
 		var prohibited:String=m.counters.get(m.fresh[0].school,"")
 		if school==prohibited:
 			school="air" if prohibited=="earth" else "earth"
-	return {"school":school,"aim":Vector3(3.3,1.95,6.4),"size":0.25,"delay":0.16}
+	return {"school":school,"aim":Vector3(3.3,1.95,6.4),"size":size,"delay":0.16}
 
 
 ## Use the same controller drawing samples as a local player. Estimate the

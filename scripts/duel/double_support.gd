@@ -2,6 +2,7 @@ extends Node
 ## One per School Lab round. Called once, after the shared body/terrain hit
 ## and Ward gate. No extra spell, impact, price, hit queue or detached timer.
 const Art := preload("res://scripts/duel/school_fx.gd")
+const Cue := preload("res://scripts/duel/root_quiet_art.gd")
 const PULSE_S := 0.65
 const MAX_LOSS := 4.0
 const SILENCE_S := 1.5
@@ -11,7 +12,7 @@ var _quiet: CasterInput
 var _victim: Fighter
 var _muted_light := false
 var _remaining := 0.0
-var _rings: Node3D
+var _mute: Cue
 var _blood_after := -1.0
 
 
@@ -145,7 +146,7 @@ func _quiet_wand(lab, f: Fighter, k: float) -> void:
 	_quiet.trial_guard = true
 	_muted_light = not ci.wizard.tip_light_off
 	ci.wizard.tip_light_off = true
-	_rings = Art.Impact.play(lab.duel.court, ci.wizard.tip(), "sound", "", span, 0.45)
+	_mute = Cue.mute(lab.duel.court, ci.wizard, span)
 	set_physics_process(true)
 
 
@@ -155,8 +156,8 @@ func _physics_process(dt: float) -> void:
 			or not is_instance_valid(_victim) or not _victim.alive or _quiet.wizard.f != _victim \
 			or _quiet.ward_held() or not _quiet.trial_guard or not _quiet.holds.is_empty():
 		_release()
-	elif is_instance_valid(_rings):
-		_rings.global_position = _quiet.wizard.tip()
+	elif is_instance_valid(_mute):
+		_mute.track(_quiet.wizard.tip(), _remaining)
 
 
 func _release() -> void:
@@ -167,9 +168,10 @@ func _release() -> void:
 			_quiet.trial_guard = false
 		if _muted_light:
 			_quiet.wizard.tip_light_off = false
-	if is_instance_valid(_rings):
-		_rings.queue_free()
-	_rings = null
+	if is_instance_valid(_mute):
+		_mute.hide()
+		_mute.queue_free()
+	_mute = null
 	_victim = null
 	_quiet = null
 	set_physics_process(false)

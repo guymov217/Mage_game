@@ -656,6 +656,10 @@ func _on_round_over(winner_slot: int, loser_slot: int, cause: String) -> void:
 	# One result per side, mirrored across seats in snapshots.
 	var half := score.size() >> 1
 	var r := winner_slot if open_rules != null else match_result([score[0], score[half]] if opts.teams else score, round_i, rounds_to_win(), max_rounds())
+	# The Academy exam requires two round wins (academy_head.md, yield).
+	# A 1-0 lead and two draws settle ordinary duels, but earn no seal.
+	if rector and opts.rector_tier == "trials" and r >= 0 and score[r] < rounds_to_win():
+		r = -1
 	# A drawn round consumes neither contestant's chance to reach two
 	# wins (three in the final). A tournament must advance a real winner.
 	if opts.get("cup", false):

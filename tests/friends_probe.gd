@@ -37,6 +37,10 @@ var pulse := ""
 var start: Vector3
 var scratch := ""
 var _state := ""
+var _proof := false
+var _sample_seen := 0
+var _water_at := -1.0
+var _silenced := false
 
 
 func _ready() -> void:
@@ -48,21 +52,35 @@ func _ready() -> void:
 	teams = OS.get_environment("ORDAN_PROBE_TEAMS") == "1"
 	open_arena = OS.get_environment("ORDAN_PROBE_OPEN") == "1"
 	lean = OS.get_environment("ORDAN_PROBE_LEAN") == "1"
+	_proof = OS.get_environment("ORDAN_GALLERY_PROOF") == "1"
 	winner = (count >> 1) if teams else count - 1
 	arena = OS.get_environment("ORDAN_PROBE_ARENA")
 	scratch = OS.get_environment("ORDAN_LEAGUE_PROBE_DIR").replace("\\", "/").simplify_path()
 	var user := OS.get_user_data_dir().replace("\\", "/").simplify_path()
 	if not scratch.is_absolute_path() or not scratch.get_file().begins_with("run-") or count <= 2 \
 			or not DuelMatch.Arenas.valid_room(count, teams, open_arena) or arena not in DuelMatch.Arenas.GROUP \
+			or (_proof and (arena!="bell_market" or OS.get_environment("ORDAN_PROBE_GALLERY")!="1" or not Save._scratch)) \
 			or (lean and (not open_arena or role == "server")) \
 			or not user.to_lower().begins_with(scratch.path_join(role).to_lower() + "/") \
 			or DisplayServer.get_name() != "headless" or Save.path != "user://test_save_%d.json" % OS.get_process_id():
 		_finish(false, "use tools/league_probe.py --friends with a valid group")
 		return
 	deadline = Time.get_ticks_msec() + (420000 if open_arena else 300000)
-	if role == "server":
+	if _proof and role in ["viewer","viewer2"]:
+		# Keep the normal ENet handshake and GalleryClient. Register after
+		# watch() so the probe can only see a frame the board has accepted.
+		set_physics_process(false)
+		actor = preload("res://scripts/duel/league/gallery_client.gd").new()
+		add_child(actor)
+		actor.watch("127.0.0.1",port)
+		actor.net.message.connect(_accepted)
+	elif role == "server":
 		actor = preload("res://scripts/duel/league/league_server.gd").new()
 		add_child(actor)
+		if _proof:
+			var stream := ObservedFeed.new()
+			stream.published = _authority
+			actor.gallery = stream
 		if not actor.open_server({"probe": true, "port": port, "players": count, "teams": teams, "friends_arena": arena, "open_arena": open_arena,
 				"gallery": OS.get_environment("ORDAN_PROBE_GALLERY") == "1"}):
 			_finish(false, "server startup")
@@ -73,6 +91,91 @@ func _ready() -> void:
 		actor = LeanPeer.new() if lean else preload("res://scripts/duel/league/league_client.gd").new()
 		add_child(actor)
 		actor.open_client({"probe": true, "port": port, "address": "127.0.0.1"})
+
+
+## The publisher and client do not share any data outside normal ENet.
+## Python joins two independently recorded observations by sequence.
+## Only public, quantized poses and street fixtures go to the local logs.
+class ObservedFeed extends "res://scripts/duel/league/gallery_feed.gd":
+	var published: Callable
+
+	func publish(net: Variant, packet: Dictionary, reliable := false) -> void:
+		super.publish(net,packet,reliable)
+		if not packet.has("winner"):
+			published.call(serial)
+
+
+func _authority(seq: int) -> void:
+	var m: DuelMatch = actor.m
+	var bodies := []
+	for i in count:
+		var w := m.wizard(i)
+		var valid := is_instance_valid(w.f.torso)
+		var pt: Vector3 = w.f.torso.global_position if valid else m.court.spawns[i].global_position
+		var at := Vector2(pt.x,pt.z).snappedf(0.02)
+		var out := m.court.rules.out.has(w.get_instance_id())
+		var ward := DuelWard.of(w)
+		bodies.append([roundi(at.x*100),roundi(at.y*100),clampi(roundi(pt.y*100),-32767,32767) if valid else 0,
+			posmod(roundi(w.face_yaw*256.0/TAU),256),out,not out and is_instance_valid(ward) and ward.up])
+	var bells := []
+	for prop: Dictionary in m.court.relics.props:
+		if prop.kind=="bell":
+			var p: Vector3 = prop.body.position
+			bells.append([roundi(p.x*100),roundi(p.z*100),prop.state])
+	var cover := 0
+	for prop in m.court.low_walls + m.court.screens:
+		if is_instance_valid(prop) and not prop.broken and is_instance_valid(prop.whole_shape) \
+				and not prop.whole_shape.disabled and prop.whole_shape.is_inside_tree():
+			cover += 1
+	print("PUBLIC_POSE ",JSON.stringify([seq,m.round_i,bodies,bells,cover]))
+
+
+func _accepted(kind: String, packet: Variant, sender: int) -> void:
+	if sender!=1 or kind!="duel_out" or not packet is Dictionary or packet.get("op")!="gallery" \
+			or packet.has("winner") or actor.last!=packet.get("seq") or actor.last<=_sample_seen:
+		return
+	var board = actor.board
+	var sheet: Dictionary = board.sheet
+	if sheet.get("seq")!=actor.last or sheet.teams!=teams or sheet.coop or sheet.figures.size()!=count \
+			or board.pedestals.size()!=count or board.bell_states.size()!=count or var_to_bytes(sheet).size()>1200:
+		print("GALLERY_ERROR bad public sample")
+		return
+	_sample_seen = actor.last
+	var scene := preload("res://scripts/duel/league/gallery_frame.gd").read(sheet.scene,count)
+	var bodies := []
+	var bells := []
+	for i in count:
+		var fig: Array = sheet.figures[i]
+		var pose: Vector2 = scene.poses[i]
+		bodies.append([roundi(fig[0].x*100),roundi(fig[0].y*100),roundi(pose.x*100),
+			roundi(pose.y*256.0/TAU),fig[1],fig[2]])
+		var p: Vector2 = board.pedestals[i]
+		bells.append([roundi(p.x*100),roundi(p.y*100),board.bell_states[i]])
+	print("PUBLIC_POSE ",JSON.stringify([_sample_seen,sheet.round,bodies,bells,scene.cover.size()]))
+
+
+## Only after the normal first bell has discharged. Arm a second real
+## pedestal, then cancel with Water while it is still in its warning.
+func _silence_second(m: DuelMatch) -> bool:
+	if _silenced or fixture_at<0.0 or m.clock<fixture_at+0.25:
+		return true
+	var relics: Variant = m.court.relics
+	var bells := []
+	for prop: Dictionary in relics.props:
+		if prop.kind=="bell":
+			bells.append(prop)
+	if bells.size()!=count or bells[0].state!=relics.SPENT:
+		return false
+	var second: Dictionary = bells[1]
+	if _water_at<0.0:
+		if second.state!=relics.READY or not relics.contact(second.body,"fire",0):
+			return false
+		_water_at = m.clock+0.55
+	elif m.clock>=_water_at:
+		_silenced = second.state==relics.ACTIVE and m.clock<float(second.due) \
+			and relics.contact(second.body,"water",1) and second.state==relics.READY
+		return _silenced
+	return true
 
 
 ## Observe commands after dispatch. Only this isolated probe records them.
@@ -148,13 +251,18 @@ func _physics_process(_dt: float) -> void:
 		actor.commands.unpress(R)
 	if m.phase != "fight":
 		return
+	if _proof and server and observed==1 and not _silence_second(m):
+		_finish(false,"second bell did not clear before its deadline")
+		return
 	if open_arena:
 		_open_play(m, server)
 		return
 	if observed == 1:
 		# A passive stream of quiet bells cannot prove that the public
 		# warning and discharge survive the real network round trip.
-		if server and arena == "bell_market" and count == 3 and not teams and fixture_at < 0.0 \
+		# All valid short and team rooms use this contact. Open matches
+		# already exercise the first prop and replica clock in _open_play.
+		if server and arena == "bell_market" and fixture_at < 0.0 \
 				and m.clock >= 2.0 and OS.get_environment("ORDAN_PROBE_GALLERY") == "1":
 			var bell: Dictionary = m.court.relics.props[0]
 			if bell.kind != "bell" or not m.court.relics.contact(bell.body, "fire", 0):
@@ -318,6 +426,8 @@ func _finish(ok: bool, reason: String) -> void:
 	if done_testing:
 		return
 	done_testing = true
+	if role == "server" and arena == "bell_market" and OS.get_environment("ORDAN_PROBE_GALLERY") == "1":
+		ok = ok and fixture_at > 0.0 and (not _proof or _silenced)
 	if open_arena:
 		if arena in DuelMatch.Arenas.EXHIBITS:
 			ok = ok and fixture_at > 0

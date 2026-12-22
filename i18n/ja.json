@@ -862,5 +862,8 @@
  "Coat the floor with glass. You can slip on it too.": "床をガラスで覆います。自分も滑るので注意しましょう。",
  "Lay stone over a slippery patch to regain your footing.": "滑る場所に石を敷くと、足元が安定します。",
  "Aim at the floor in front of a foe. The glove punches straight ahead.": "敵の手前の地面を狙おう。グローブがまっすぐパンチを放つ。",
- "Aim beside a foe. The fan pulls them in after a short delay.": "敵の横を狙おう。少し遅れてファンが敵を引き寄せる。"
+ "Aim beside a foe. The fan pulls them in after a short delay.": "敵の横を狙おう。少し遅れてファンが敵を引き寄せる。",
+ "Aim beside a runner. Roots pull against their stride.": "走る相手の足元を狙おう。根が足を引き戻す。",
+ "Hit the floor near a charged wand to delay the shot. A Ward clears it.": "詠唱済みの杖の近くの地面を撃つと発射を遅らせる。盾で解除できる。",
+ "The last blank page fills with ink. The Rector awaits.": "最後の白紙がインクで埋まった。学院長が待っている。"
 }

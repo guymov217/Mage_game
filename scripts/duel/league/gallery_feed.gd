@@ -39,23 +39,48 @@ func publish(net: Variant, packet: Dictionary, reliable := false) -> void:
 		net.send_to(peer, "duel_out", packet, reliable)
 
 
-static func market_three(arena: String, area: Rect2, friends: int) -> bool:
-	if arena!="bell_market" or friends!=3:
-		return false
-	var side := float(Tuning.arr("relics.side_m")[1])
-	return area==Rect2(-Vector2.ONE*side*0.5,Vector2.ONE*side)
+## Both the seat count and the exact centred square are public. Four
+## seats can be a party, doubles or open. Six can be triples or open.
+## Never decide from moving fighter positions or accept a nearby size.
+static func market_layout(arena: String, area: Rect2, seats: int, teams: bool, coop: bool) -> PackedVector2Array:
+	var result := PackedVector2Array()
+	if arena!="bell_market" or coop or seats<3 or seats>8:
+		return result
+	var open_side := Tuning.f("relics.open_side_m")
+	var opened := area==Rect2(-Vector2.ONE*open_side*0.5,Vector2.ONE*open_side)
+	if not Maps.valid_room(seats,teams,opened):
+		return result
+	if not opened:
+		var side := float(Tuning.arr("relics.side_m")[seats-2])
+		if area!=Rect2(-Vector2.ONE*side*0.5,Vector2.ONE*side):
+			return result
+	for i in seats:
+		result.append(bell_at(i,seats,opened))
+	return result
 
 
-## The three public pedestals in CollegeArena._market are midway between
-## the starting rays in Courtyard.party_spawns. No coordinates on the wire.
-static func bell_at(i: int) -> Vector2:
-	var angle := deg_to_rad(Tuning.f("party.triangle_deg")) + TAU*i/3.0 + PI/3.0
-	return Vector2.from_angle(angle)*maxf(4.65,float(Tuning.arr("relics.ring_m")[1])*0.45)
+## Courtyard.party_spawns -> CollegeArena._market. Markers in a small
+## square are LEFT, RIGHT, FORWARD, BACK. DuelMatch's doubles seat swap
+## is later, and does not reorder the props. Open rooms always use a ring.
+static func bell_at(i: int, seats := 3, opened := false) -> Vector2:
+	var angle := TAU*i/seats
+	if seats==3:
+		angle += deg_to_rad(Tuning.f("party.triangle_deg"))
+	elif seats==4 and not opened:
+		angle = [PI,0.0,-PI*0.5,PI*0.5][i]
+	var radius := 7.85 if opened else maxf(4.65,float(Tuning.arr("relics.ring_m")[seats-2])*0.45)
+	return Vector2.from_angle(angle+PI/seats)*radius
+
+
+## AU rejects "bells" outside a triangle. Its viewer ignores this new
+## optional field and keeps receiving every frame and the final score.
+static func bell_states(packet: Dictionary) -> PackedByteArray:
+	return packet.get("bells",packet.get("chimes",PackedByteArray()))
 
 
 ## Only three visible states. Never forward the relics table (it includes
 ## owners and deadlines). If the layout changes, omit the whole overlay.
-static func _bells(m: DuelMatch) -> PackedByteArray:
+static func _bells(m: DuelMatch, layout: PackedVector2Array) -> PackedByteArray:
 	var states := PackedByteArray()
 	var relics: Variant = m.court.relics
 	if not is_instance_valid(relics) or m.opts.get("replica",false):
@@ -63,10 +88,10 @@ static func _bells(m: DuelMatch) -> PackedByteArray:
 	for prop: Dictionary in relics.props:
 		if prop.kind!="bell":
 			continue
-		if states.size()>=3 or not is_instance_valid(prop.body):
+		if states.size()>=layout.size() or not is_instance_valid(prop.body):
 			return PackedByteArray()
 		var here: Vector3 = prop.body.position
-		var expected := bell_at(states.size())
+		var expected := layout[states.size()]
 		if not here.is_finite() or here.distance_to(Vector3(expected.x,0,expected.y))>0.01:
 			return PackedByteArray()
 		if prop.state==relics.READY:
@@ -77,7 +102,7 @@ static func _bells(m: DuelMatch) -> PackedByteArray:
 			states.append(Bell.SPENT)
 		else:
 			return PackedByteArray()
-	return states if states.size()==3 else PackedByteArray()
+	return states if states.size()==layout.size() else PackedByteArray()
 
 
 func update(net: Variant, m: DuelMatch, arena: String, now: int, session := 0) -> void:
@@ -99,10 +124,13 @@ func update(net: Variant, m: DuelMatch, arena: String, now: int, session := 0) -
 			effect[0] if now < effect[1] and not fallen else ""])
 	var packet := {"session":session,"arena":arena,"area":area,"figures":figures,"round":m.round_i,"scene":Frame.capture(m),
 		"clock":clampi(int(m.clock),0,86400),"score":m.score.duplicate(),"teams":m.opts.teams,"coop":m.opts.coop}
-	if not m.opts.teams and not m.opts.coop and market_three(arena,area,figures.size()):
-		var states := _bells(m)
+	var layout := market_layout(arena,area,figures.size(),m.opts.teams,m.opts.coop)
+	# Only one wall and one screen per starting marker in this arena.
+	# This also bounds the full eight-seat packet including eight flights.
+	if not layout.is_empty() and packet.scene[0]<=2*layout.size():
+		var states := _bells(m,layout)
 		if not states.is_empty():
-			packet.bells = states
+			packet["bells" if states.size()==3 else "chimes"] = states
 	publish(net, packet)
 
 
@@ -124,7 +152,7 @@ static func valid(data: Dictionary, last: int) -> bool:
 		if not points is int or points < 0 or points > 999:
 			return false
 	if data.has("winner"):
-		return not data.has("bells") and data.winner is int and data.winner >= -2 and data.winner < n
+		return not data.has("bells") and not data.has("chimes") and data.winner is int and data.winner >= -2 and data.winner < n
 	if not Maps.valid(data.get("arena")) or not data.get("area") is Rect2 or not data.area.is_finite() \
 			or data.area.size.x < 1 or data.area.size.y < 1 or data.area.size.length() > 500 or data.area.position.length() > 500:
 		return false
@@ -133,11 +161,14 @@ static func valid(data: Dictionary, last: int) -> bool:
 		return false
 	if data.has("scene") and not Frame.valid(data.scene,n):
 		return false
-	if data.has("bells"):
-		if not data.has("scene") or data.teams or data.coop or not market_three(data.arena,data.area,n) \
-				or not data.bells is PackedByteArray or data.bells.size()!=3:
+	if data.has("bells") or data.has("chimes"):
+		if not data.has("scene") or data.has("bells")==data.has("chimes") or data.has("bells")!=(n==3) \
+				or (n>3 and data.scene[0]>2*n) or market_layout(data.arena,data.area,n,data.teams,data.coop).is_empty():
 			return false
-		for state: int in data.bells:
+		var states: Variant = data.get("bells",data.get("chimes"))
+		if not states is PackedByteArray or states.size()!=n:
+			return false
+		for state: int in states:
 			if state>Bell.SPENT:
 				return false
 	if not data.get("figures") is Array or data.figures.size() != n:

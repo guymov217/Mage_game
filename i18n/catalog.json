@@ -2720,5 +2720,14 @@
  ],
  "Aim beside a foe. The fan pulls them in after a short delay.": [
   "scripts/duel/school_picker.gd"
+ ],
+ "Aim beside a runner. Roots pull against their stride.": [
+  "scripts/duel/school_picker.gd"
+ ],
+ "Hit the floor near a charged wand to delay the shot. A Ward clears it.": [
+  "scripts/duel/school_picker.gd"
+ ],
+ "The last blank page fills with ink. The Rector awaits.": [
+  "scripts/creatures/trial_view.gd"
  ]
 }

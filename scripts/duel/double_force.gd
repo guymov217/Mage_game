@@ -3,6 +3,7 @@ extends Node
 ## Each field is owned by the current round. It can claim one displacement,
 ## shares the Lab caps and never re-arms a spent piece as a projectile.
 const Art := preload("res://scripts/duel/school_fx.gd")
+const Cue := preload("res://scripts/duel/root_quiet_art.gd")
 const UP := Vector3.UP
 const DELAYED := ["metal","levitation","gravity","nature","animation","necromancy","beasts","time"]
 const LIMIT := 5
@@ -185,7 +186,9 @@ func _tick(row:Dictionary,age:float) -> void:
 	if inside and not wish.is_zero_approx():
 		row.spent=true
 		if not ward:
-			_lab._move(victim,wish.limit_length(strength))
+			var moved:bool=_lab._move(victim,wish.limit_length(strength))
+			if moved and row.id=="nature":
+				Cue.snag(_duel.court,victim,flat)
 
 
 func _moths(row:Dictionary,f:Fighter) -> void:

@@ -101,11 +101,12 @@ func receive(kind: String, packet: Variant, sender: int) -> void:
 				events += 1
 				if packet.has("scene"):
 					models += 1
-				if packet.has("bells"):
+				var states := Feed.bell_states(packet)
+				if not states.is_empty():
 					bell_samples += 1
-					if packet.bells[0] == Feed.Bell.WARNING:
+					if states[0] == Feed.Bell.WARNING:
 						bell_warned = true
-					elif packet.bells[0] == Feed.Bell.SPENT and bell_warned:
+					elif states[0] == Feed.Bell.SPENT and bell_warned:
 						bell_discharged = true
 					else:
 						bell_warned = false

@@ -303,6 +303,10 @@ static func bolt_hint(choices: Array) -> String:
 	if choices.size() != 2:
 		return ""
 	match choices[0] + "+" + choices[1]:
+		"Y+Y":
+			return Loc.t("Aim beside a runner. Roots pull against their stride.")
+		"three_arcs+three_arcs":
+			return Loc.t("Hit the floor near a charged wand to delay the shot. A Ward clears it.")
 		"horseshoe+spiral":
 			return Loc.t("Aim at the floor in front of a foe. The glove punches straight ahead.")
 		"spiral+horseshoe":
@@ -340,7 +344,11 @@ func _aim_guide(ev: CastEvent) -> void:
 		return
 	var s := ev.spec
 	var tip := bolt_hint([ev.result.glyphs[0].symbol, ev.result.glyphs[1].symbol])
-	if tip.is_empty() or not (Trial.Tides.matches(ev) or Trial.GateBeast.matches(ev) \
+	var control: bool = s.subject in ["nature","sound"] and s.subject == s.payload and Trial.takes(s) \
+		and s.quality == RecognitionResult.Quality.CLEAN and s.polarity == RecognitionResult.Polarity.NORMAL \
+		and s.power > 0.0 and s.copies == 1 and not s.homing and s.bounces == 0 \
+		and not ev.result.echo and not Grammar.extras(s).get("echo", false)
+	if tip.is_empty() or not (control or Trial.Tides.matches(ev) or Trial.GateBeast.matches(ev) \
 			or Trial.Resonance.matches(ev) or Trial.Wire.eligible(_match, ev) or Trial.Kiln.accepts(ev) \
 			or Trial.Machine.matches(ev)):
 		return

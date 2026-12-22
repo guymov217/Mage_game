@@ -681,7 +681,7 @@ func result_action(course: bool, step: int, total: int) -> String:
 		return ""
 	var last: bool = course and step == d.get_meta("course_end",total)
 	var action := word(("Return" if last else "Next") if d.victory else "Retry")
-	if d.victory and d.get_meta("story_beat",-1)==33:
+	if d.victory and last and d.has_meta("story_beat"):
 		var course_node: Node = d.yard.get_parent()
 		if course_node.has_signal("rector_requested") and not course_node.get_signal_connection_list("rector_requested").is_empty():
 			action = Loc.t("Enter the duel")
@@ -1475,7 +1475,9 @@ func _chapter_ui(size: Vector2) -> void:
 	var line := ""
 	if beat >= 0:
 		if d.finished and d.victory:
-			if beat==3:
+			if beat < 33 and d.get_meta("course_end",34) == beat + 1:
+				line = Loc.t("The last blank page fills with ink. The Rector awaits.")
+			elif beat==3:
 				line = Loc.t("The trail runs under the library, straight to the greenhouse.")
 			elif beat==6:
 				line = Loc.t("The ink clears. A single seed falls into your hand.")

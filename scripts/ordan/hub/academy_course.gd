@@ -106,11 +106,21 @@ func prepare(silent: bool, restart := false, review := -1, path := "") -> void:
 	mode = "" if expert else path
 	if mode == "visitors":
 		index = 3
+		beat = 0
+		_end = 1
 		return
 	if mode in PATHS:
 		var chapter := resume_chapter() if mode=="story" else PATHS.find(mode)
 		var mark := bookmark(chapter)
 		beat = STARTS[chapter]+(0 if mark==pages(chapter) else mark)
+		# F5 resumes the unfinished pages, which can end before the lecture
+		# after a direct visit. A full replay still runs through every page.
+		_end = ROOMS.size()
+		if mode == "story" and mark < pages(chapter):
+			var last := BOOK.size()-1
+			while last > chapter and bookmark(last) == pages(last):
+				last -= 1
+			_end = STARTS[last]+pages(last)
 		return
 	index = checkpoint(MASTER if expert else KEY)
 	_end = route().size()
@@ -181,7 +191,7 @@ func open_prepared() -> void:
 		total = ROOMS.size()
 	trial.set_meta("course_step",page)
 	trial.set_meta("course_total",total)
-	trial.set_meta("course_end",_end if mode == "" else total)
+	trial.set_meta("course_end",_end)
 	trial.resolved.connect(_record,CONNECT_ONE_SHOT)
 	_changing=false
 	if not headless:
@@ -212,6 +222,17 @@ func _record(won: bool) -> void:
 	Save.set_value(slot,"completed" if index+1==path.size() else path[index+1])
 
 
+## At a chapter boundary Enter in the story follows the same bookmark as
+## leaving and pressing F5. Explicit chapter visits keep their linear route.
+func _next_page() -> int:
+	var next := beat + 1
+	if mode == "story" and next < _end and next in STARTS:
+		var chapter := resume_chapter()
+		if STARTS[chapter] >= next:
+			return STARTS[chapter] + bookmark(chapter)
+	return next
+
+
 func press(key: Key) -> bool:
 	if _changing or not is_instance_valid(trial):
 		return true
@@ -230,10 +251,10 @@ func press(key: Key) -> bool:
 			if mode == "":
 				index += 1
 			else:
-				beat += 1
-		var done := index>=_end if mode=="" else beat>=(1 if mode=="visitors" else ROOMS.size())
+				beat = _next_page()
+		var done := index>=_end if mode=="" else beat>=_end
 		if done:
-			if mode in PATHS and trial.victory and trial.get_meta("story_beat",-1)==33 and not rector_requested.get_connections().is_empty():
+			if mode in PATHS and trial.victory and trial.get_meta("story_beat",-1)==_end-1 and not rector_requested.get_connections().is_empty():
 				rector_requested.emit.call_deferred()
 			else:
 				returned.emit.call_deferred()

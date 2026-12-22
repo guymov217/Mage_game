@@ -11,6 +11,7 @@ var eye := Camera3D.new()
 var actors := []
 var cover := Node3D.new()
 var market: Market
+var pedestals := PackedVector2Array()
 var bells: Array[Node3D] = []
 var warnings: Array[MeshInstance3D] = []
 var shots := []
@@ -22,7 +23,7 @@ var _elapsed := 0.0
 var _materials := {}
 
 
-func install(board: Control, area: Rect2, arena: String, friends := 0) -> void:
+func install(board: Control, area: Rect2, arena: String, friends := 0, teams := false) -> void:
 	size = Vector2i(960,600)
 	own_world_3d = true
 	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
@@ -36,7 +37,8 @@ func install(board: Control, area: Rect2, arena: String, friends := 0) -> void:
 	var z := area.size.y
 	_wide = maxf((x*0.924+z*0.383)/1.6, (z*0.924+x*0.383)*0.707) * 1.08 + 3.0
 	# Never build from a network-supplied path or arbitrary floor size.
-	if Feed.market_three(arena,area,friends):
+	pedestals = Feed.market_layout(arena,area,friends,teams,false)
+	if not pedestals.is_empty():
 		market = Market.new()
 		market.name = "BellMarket"
 		add_child(market)
@@ -155,19 +157,19 @@ func _actor(slot: int, tint: Color) -> Dictionary:
 
 
 ## A small halo marks the source. It conveys no inferred deadline or
-## blast radius. Unknown samples hide all three models and their halos.
+## blast radius. Unknown samples hide every model and halo.
 func set_bells(states: PackedByteArray) -> void:
 	if market==null:
 		return
-	var known := states.size()==3
+	var known := states.size()==pedestals.size()
 	if known and bells.is_empty():
 		var halo := TorusMesh.new()
 		halo.outer_radius = 1.11
 		halo.inner_radius = 0.91
 		halo.rings = 32
 		halo.ring_segments = 8
-		for i in 3:
-			var at := Feed.bell_at(i)
+		for i in pedestals.size():
+			var at := pedestals[i]
 			var bell := Market.Models.dress(market,"bell")
 			bell.name = "StreetBell%d"%i
 			bell.position = Vector3(at.x,0,at.y)

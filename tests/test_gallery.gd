@@ -5,6 +5,7 @@ const Feed := preload("res://scripts/duel/league/gallery_feed.gd")
 const Frame := Feed.Frame
 const Client := preload("res://scripts/duel/league/gallery_client.gd")
 const Board := preload("res://scripts/duel/league/gallery_board.gd")
+const Stage := preload("res://scripts/duel/league/gallery_stage.gd")
 const Server := preload("res://scripts/duel/league/league_server.gd")
 const Kit := preload("res://tests/duel_c_kit.gd")
 const WATCH := {"op":"watch","v":Feed.Maps.VERSION}
@@ -581,3 +582,212 @@ func test_bell_warning_follows_the_authority_then_clears_on_both_views() -> void
 	box.free()
 	host.free()
 	await Kit.close(self,m)
+
+
+func test_short_and_team_markets_match_the_built_court() -> void:
+	await _crowd(4,false,false)
+	await _crowd(4,true,false)
+	await _crowd(6,true,false)
+
+
+func test_every_open_market_matches_the_built_court() -> void:
+	for seats in range(4,9):
+		await _crowd(seats,false,true)
+
+
+## A doubles seat swap does not change the order of the bell objects.
+## Compare both displayed layouts with the real props, not with a second
+## copy of the same angular formula. Ring the last bell, not just index 0.
+func _crowd(seats: int, teams: bool, opened: bool) -> void:
+	var label := "%d %s" % [seats,"open" if opened else ("teams" if teams else "short")]
+	var m := Kit.start(self,{"mode":"net","arena":"bell_market","party":true,"players":seats,
+		"teams":teams,"open_arena":opened,"dedicated":true,"local_slot":1,"probe":true})
+	m._fight()
+	await Kit.steps(self,4)
+	if not t.check(m.score.size()==seats and m.opts.teams==teams and m.opts.open_arena==opened,"real room "+label):
+		await Kit.close(self,m)
+		return
+	var bells := []
+	for prop: Dictionary in m.court.relics.props:
+		if prop.kind=="bell":
+			bells.append(prop)
+	if not t.eq(bells.size(),seats,"one real pedestal per approach "+label):
+		await Kit.close(self,m)
+		return
+	t.check(m.court.relics.contact(bells.back().body,"fire",0),"arm the last bell "+label)
+	var host := Mail.new()
+	var feed := Feed.new()
+	feed.enabled = true
+	feed.request(host,{9:1},9,WATCH)
+	var now := Time.get_ticks_msec()
+	feed.update(host,m,"bell_market",now,7)
+	var wire := var_to_bytes(host.sent.back().packet)
+	var frame: Dictionary = bytes_to_var(wire)
+	var states := PackedByteArray()
+	states.resize(seats)
+	states.fill(Feed.Bell.QUIET)
+	states[seats-1] = Feed.Bell.WARNING
+	if not t.check(Feed.valid(frame,0) and frame.get("chimes")==states and not frame.has("bells") \
+			and wire.size()<=1200 and frame.size()==13,"one compact public field "+label):
+		host.free()
+		await Kit.close(self,m)
+		return
+	var board := Board.new()
+	add_child(board)
+	board.accept(frame)
+	t.eq(board.bell_states,states,"last public warning on map "+label)
+	board.toggle_stage()
+	var stage := board.stage
+	if t.check(stage!=null and stage.market!=null and stage.bells.size()==seats,"market selected "+label):
+		t.check(stage.own_world_3d and stage.find_children("*","CollisionObject3D",true,false).is_empty(),"visual-only market "+label)
+		var tiles := stage.market.get_node("Flagstones") as MeshInstance3D
+		t.eq((tiles.mesh as PlaneMesh).size,frame.area.size+Vector2(9,9),"paving spans the actual square "+label)
+		t.check(_inside_market_camera(stage,frame.area),"all four corners and both distant belfries fit "+label)
+		t.eq(_fronts(stage.market),[2,3],"far elevations "+label)
+		for i in seats:
+			var foot: Vector3 = bells[i].foot
+			t.check(board.pedestals[i].distance_to(Vector2(foot.x,foot.z))<0.01 \
+				and stage.bells[i].position.distance_to(foot)<0.01 and stage.warnings[i].visible==(i==seats-1),
+				"map, miniature and active prop agree %d "%i+label)
+		var props: Array = Frame.read(frame.scene,seats).cover
+		var actual: Array = m.court.low_walls + m.court.screens
+		if t.check(props.size()==2*seats and actual.size()==props.size() and stage.cover.get_child_count()==props.size(),
+				"every actual wall and screen "+label):
+			for i in props.size():
+				var obj := stage.cover.get_child(i) as Node3D
+				var collider: CollisionShape3D = actual[i].whole_shape
+				t.check(obj.position.distance_to(collider.global_position.slide(Vector3.UP))<0.01 \
+					and absf(angle_difference(obj.rotation.y,collider.global_rotation.y))<0.013,
+					"live cover placement %d "%i+label)
+		board.choose(-1)
+		t.check(stage.selected==seats-1 and stage.eye.projection==Camera3D.PROJECTION_PERSPECTIVE,"follow the last seat "+label)
+		board.choose(0)
+		t.check(_inside_market_camera(stage,frame.area),"return to the full square "+label)
+		m.court.screens.back().away()
+		t.check(m.court.relics.contact(bells.back().body,"water",1),"cancel last warning "+label)
+		feed.update(host,m,"bell_market",now+200,7)
+		board.accept(host.sent.back().packet)
+		t.check(board.stage==stage and stage.cover.get_child_count()==2*seats-1 and not stage.warnings.back().visible,
+			"remove just the broken cover and clear the signal "+label)
+		if opened and seats==4:
+			# Unlike a short round, the open market restores spent props.
+			# Only the authority advances that clock. A spectator just sees
+			# two full snapshots before and after the pedestal is clear.
+			var relics: Variant = m.court.relics
+			var bell: Dictionary = bells.back()
+			t.check(relics.contact(bell.body,"earth",2),"ring again after cancellation")
+			m.clock = float(bell.due)+0.01
+			relics.advance()
+			feed.update(host,m,"bell_market",now+400,7)
+			board.accept(host.sent.back().packet)
+			t.check(board.bell_states[3]==Feed.Bell.SPENT and not stage.bells[3].visible,"open discharge")
+			m.clock = float(bell.due)+0.01
+			relics.advance()
+			feed.update(host,m,"bell_market",now+600,7)
+			board.accept(host.sent.back().packet)
+			t.check(board.bell_states[3]==Feed.Bell.QUIET and stage.bells[3].visible and not stage.warnings[3].visible,"open pedestal restored")
+		# If even one street prop no longer matches, keep the real cover
+		# sample but omit every indicator rather than guessing its owner.
+		var last_bell: StaticBody3D = bells.back().body
+		last_bell.position += Vector3.RIGHT
+		feed.update(host,m,"bell_market",now+800,7)
+		var omitted: Dictionary = host.sent.back().packet
+		board.accept(omitted)
+		t.check(Feed.valid(omitted,frame.seq) and not omitted.has("chimes") and board.bell_states.is_empty() \
+			and not stage.bells[0].visible and stage.market!=null,"unconfirmed layout or older sender "+label)
+	board.free()
+	host.free()
+	await Kit.close(self,m)
+
+
+func _inside_market_camera(stage: Stage, area: Rect2) -> bool:
+	if stage.eye.projection!=Camera3D.PROJECTION_ORTHOGONAL:
+		return false
+	var edge := area.size.x*0.5
+	# Include the model's rim, then check both tower crowns, not just
+	# the four playable floor corners. Camera3D keeps vertical size.
+	var samples := [Vector3(0,16.9,-edge-2.4),Vector3(-edge-2.4,16.9,0)]
+	for x: float in [-1.0,1.0]:
+		for z: float in [-1.0,1.0]:
+			samples.append(Vector3(x*(edge+4.65),-1.23,z*(edge+4.65)))
+			samples.append(Vector3(x*edge,0,z*edge))
+	var height := stage.eye.size*0.5
+	var width := height*float(stage.size.x)/stage.size.y
+	for point: Vector3 in samples:
+		var p := stage.eye.to_local(point)
+		if absf(p.x)>width or absf(p.y)>height or -p.z<stage.eye.near or -p.z>stage.eye.far:
+			return false
+	return true
+
+
+func test_crowd_packet_budget_and_wrong_layout_rejections() -> void:
+	var p := _frame(3,8)
+	p.arena = "bell_market"
+	p.area = Rect2(-24,-24,48,48)
+	p.scene = _scene(8,16,Frame.MAX_SHOTS)
+	p.chimes = PackedByteArray([1,0,2,1,1,2,0,1])
+	for fig: Array in p.figures:
+		fig[3] = "telekinesis"
+	var bytes := var_to_bytes(p).size()
+	t.check(Feed.valid(p,0) and bytes<=1200,"eight long school names, 16 screens and walls, eight shots, eight chimes (%d bytes)"%bytes)
+	for patch: Dictionary in [{"area":Rect2(-24,-23,48,48)},{"area":Rect2(-18,-18,36,36)},{"scene":_scene(8,17)},
+			{"coop":true},{"teams":true},{"arena":"lake"},{"winner":2},{"bells":p.chimes},{"chimes":[0,0,0,0,0,0,0,0]},
+			{"chimes":PackedByteArray([0,0,0,0])},{"chimes":PackedByteArray([0,0,0,0,0,0,0,3])}]:
+		var bad := p.duplicate(true)
+		bad.merge(patch,true)
+		t.check(not Feed.valid(bad,0),"reject ambiguous crowd data")
+	p.erase("scene")
+	t.check(not Feed.valid(p,0),"no detached crowd signal")
+	var square := Rect2(-15,-15,30,30)
+	for mode: Array in [[4,true,true],[4,false,true],[3,false,false],[6,true,false],[2,false,false]]:
+		t.eq(Feed.market_layout("bell_market",square,mode[0],mode[1],false).size()==4,mode[2],"small square requires four seats")
+	for mode: Array in [[4,true],[6,true],[3,false]]:
+		t.check(Feed.market_layout("bell_market",Rect2(-24,-24,48,48),mode[0],mode[1],false).is_empty(),"no team or triangle in open square")
+	t.check(Feed.market_layout("bell_market",Rect2(-18,-18,36,36),6,false,false).is_empty(),"six seats require teams or the open map")
+
+
+func test_four_seats_rebuild_across_the_two_market_sizes() -> void:
+	var box := Mail.new()
+	var view := Client.new()
+	view.state = "watching"
+	view.net = box
+	var board := Board.new()
+	view.board = board
+	view.add_child(board)
+	add_child(view)
+	var short := _frame(1,4)
+	short.arena = "bell_market"
+	short.area = Rect2(-15,-15,30,30)
+	short.scene = _scene(4)
+	short.chimes = PackedByteArray([1,0,0,0])
+	view.receive("duel_out",short,1)
+	_key(view,KEY_C)
+	var stage := board.stage
+	if t.check(stage!=null and stage.bells.size()==4 and view.bell_warned,"new field reaches the actual observer"):
+		var spent := short.duplicate(true)
+		spent.seq = 2
+		spent.chimes = PackedByteArray([2,0,0,0])
+		view.receive("duel_out",spent,1)
+		view.receive("duel_out",short,1)
+		t.check(view.bell_discharged and view.bell_samples==2 and not stage.bells[0].visible,"ignore stale packets after discharge")
+		var wide := short.duplicate(true)
+		wide.seq = 3
+		wide.session += 1
+		wide.area = Rect2(-24,-24,48,48)
+		wide.erase("chimes")
+		view.receive("duel_out",wide,1)
+		var next := board.stage
+		if t.check(next!=null and next!=stage and next.market!=null and stage.is_queued_for_deletion(),"same roster, new square"):
+			t.check(next.bells.is_empty() and board.bell_states.is_empty() and view.bell_samples==2,"AU host has scenery without inferred bells")
+			wide = wide.duplicate(true)
+			wide.seq = 4
+			wide.chimes = PackedByteArray([0,0,1,0])
+			view.receive("duel_out",wide,1)
+			t.check(next.bells.size()==4 and next.warnings[2].visible and next.pedestals==board.pedestals \
+				and next.pedestals[0].distance_to(stage.pedestals[0])>1.0,"both views use the open ring")
+			board.last -= 600
+			board._process(0.05)
+			t.check(board.bell_states.is_empty() and not next.bells[2].visible,"clear the stale open warning")
+	t.check(box.sent.is_empty(),"no requests or room commands while switching layouts")
+	view.free()
+	box.free()
