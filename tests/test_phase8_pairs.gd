@@ -138,6 +138,8 @@ func _pair(a: String, b: String, picker: Picker, caster: Caster, languages: Arra
 	t.check("bolt" in allowed, "picker admits the pair " + key)
 	if Lab.takes(s):
 		row.lab_route = "lab"
+		for ending in ["rune", "raise"]:
+			t.check(ending in allowed, "picker admits " + ending + " for " + key)
 		_probe(row, s, cfg)
 	else:
 		row.lab_route = "mix" if not profile.is_empty() else "fallback"
