@@ -473,3 +473,111 @@ func test_unrecognised_market_layouts_keep_the_miniature_or_map() -> void:
 	board.toggle_stage()
 	t.check(board.stage==null,"legacy market frame falls back to the map and stays there")
 	board.free()
+
+
+func test_bell_overlay_is_optional_bounded_and_market_only() -> void:
+	var packet := _frame(1,3)
+	var side := float(Tuning.arr("relics.side_m")[1])
+	packet.area = Rect2(-Vector2.ONE*side*0.5,Vector2.ONE*side)
+	packet.arena = "bell_market"
+	packet.scene = _scene(3,Frame.MAX_COVER,Frame.MAX_SHOTS)
+	t.check(Feed.valid(packet,0),"old three-seat scene needs no bell field")
+	var scene: PackedByteArray = packet.scene.duplicate()
+	for bad in [null,1,[0,1,2],PackedByteArray([1,2]),PackedByteArray([0,1,2,0]),PackedByteArray([3,0,0])]:
+		packet.bells = bad
+		t.check(not Feed.valid(packet,0),"reject invalid bell type, count or state")
+	packet.bells = PackedByteArray([0,1,2])
+	var wire := var_to_bytes(packet)
+	var parsed: Dictionary = bytes_to_var(wire)
+	t.check(Feed.valid(parsed,0) and wire.size()<=1200 and parsed.scene==scene,"same miniature format and packet budget")
+	for patch: Dictionary in [{"arena":"lake"},{"coop":true},{"area":Rect2(-13,-14,28,28)},{"winner":0}]:
+		var bad := packet.duplicate(true)
+		bad.merge(patch,true)
+		t.check(not Feed.valid(bad,0),"no bells on other maps, modes, layouts or verdicts")
+	var four := _frame(2,4)
+	four.arena = packet.arena
+	four.area = packet.area
+	four.scene = _scene(4)
+	four.bells = packet.bells
+	t.check(not Feed.valid(four,0),"no three-seat indicator on a different roster")
+	packet.erase("scene")
+	t.check(not Feed.valid(packet,0),"no detached bell sample")
+	packet.erase("bells")
+	t.check(Feed.valid(packet,0),"map-only hosts still work")
+
+
+func test_bell_warning_follows_the_authority_then_clears_on_both_views() -> void:
+	var m := Kit.start(self,{"mode":"net","arena":"bell_market","party":true,"players":3,
+		"dedicated":true,"local_slot":1,"probe":true})
+	m._fight()
+	await Kit.steps(self,4)
+	var host := Mail.new()
+	var feed := Feed.new()
+	feed.enabled = true
+	feed.request(host,{8:1},8,WATCH)
+	var now := Time.get_ticks_msec()
+	var relics: Variant = m.court.relics
+	var bell: Dictionary = relics.props[0]
+	feed.update(host,m,"bell_market",now,12)
+	var quiet: Dictionary = host.sent.back().packet
+	t.eq(quiet.get("bells"),PackedByteArray([0,0,0]),"three visible pedestals")
+	t.check(relics.contact(bell.body,"fire",1) and relics.contact(relics.props[1].body,"water",2),"ring and water an unrelated seed")
+	feed.update(host,m,"bell_market",now+200,12)
+	var armed: Dictionary = host.sent.back().packet
+	var fields := ["op","seq","session","arena","area","figures","round","clock","score","teams","coop","scene","bells"]
+	t.check(armed.size()==fields.size() and armed.has_all(fields) and Feed.valid(armed,0),"only one public extension")
+	var view := Client.new()
+	var box := Mail.new()
+	view.state = "watching"
+	view.net = box
+	var board := Board.new()
+	view.board = board
+	view.add_child(board)
+	add_child(view)
+	view.receive("duel_out",armed,1)
+	t.eq(board.bell_states,PackedByteArray([1,0,0]),"late viewer sees the live map warning without a previous sample")
+	_key(view,KEY_C)
+	var stage := board.stage
+	if t.check(stage!=null and stage.bells.size()==3,"three public bell models"):
+		for i in 3:
+			var pos: Vector3 = relics.props[i*3].foot
+			t.check(stage.bells[i].position.distance_to(pos)<0.01 and Feed.bell_at(i).distance_to(Vector2(pos.x,pos.z))<0.01,
+				"same position on the map, in 3D and in the actual market")
+			t.check(stage.bells[i].visible and stage.warnings[i].visible==(i==0),"only the ringing bell has a halo")
+		t.check(stage.find_children("*","CollisionObject3D",true,false).is_empty(),"bell visuals are inert")
+		t.check(relics.contact(bell.body,"water",2),"water cancels the warning")
+		feed.update(host,m,"bell_market",now+400,12)
+		view.receive("duel_out",host.sent.back().packet,1)
+		view.receive("duel_out",armed,1)
+		t.check(board.bell_states==quiet.bells and stage.bells[0].visible and not stage.warnings[0].visible,
+			"late active packet cannot undo a cancellation")
+		await Kit.steps(self,3)
+		t.check(relics.contact(bell.body,"earth",2),"another wizard lights the bell later")
+		feed.update(host,m,"bell_market",now+600,12)
+		var again: Dictionary = host.sent.back().packet
+		view.receive("duel_out",again,1)
+		t.check(again.bells==armed.bells and stage.warnings[0].visible,"owner, school and deadline do not change the public signal")
+		board.last -= 600
+		board._process(0.05)
+		t.check(board.bell_states.is_empty() and not stage.bells[0].visible and not stage.warnings[0].visible,"stalled stream hides old warnings")
+		m.clock = float(bell.due)+0.01
+		await Kit.steps(self,4)
+		feed.update(host,m,"bell_market",now+800,12)
+		var spent: Dictionary = host.sent.back().packet
+		view.receive("duel_out",spent,1)
+		t.check(view.bell_discharged, "accepted warning followed by discharge")
+		t.check(board.bell_states==PackedByteArray([2,0,0]) and not stage.bells[0].visible and stage.bells[1].visible,
+			"next complete sample removes only the spent bell")
+		var legacy := spent.duplicate(true)
+		legacy.erase("bells")
+		legacy.seq += 1
+		view.receive("duel_out",legacy,1)
+		t.eq(view.bell_samples,4,"count only validated, fresh samples carrying bell data")
+		t.eq(view.events,5,"a legacy sample is still a playable frame")
+		t.check(board.stage==stage and board.bell_states.is_empty() and not stage.bells[1].visible,
+			"an older host shows scenery without guessing street fixtures")
+	t.check(box.sent.is_empty(),"spectators send nothing to the referee")
+	view.free()
+	box.free()
+	host.free()
+	await Kit.close(self,m)

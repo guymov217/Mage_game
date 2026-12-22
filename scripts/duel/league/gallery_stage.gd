@@ -11,6 +11,8 @@ var eye := Camera3D.new()
 var actors := []
 var cover := Node3D.new()
 var market: Market
+var bells: Array[Node3D] = []
+var warnings: Array[MeshInstance3D] = []
 var shots := []
 var selected := -1
 var _layout := []
@@ -34,23 +36,20 @@ func install(board: Control, area: Rect2, arena: String, friends := 0) -> void:
 	var z := area.size.y
 	_wide = maxf((x*0.924+z*0.383)/1.6, (z*0.924+x*0.383)*0.707) * 1.08 + 3.0
 	# Never build from a network-supplied path or arbitrary floor size.
-	if arena=="bell_market" and friends==3:
-		var side := float(Tuning.arr("relics.side_m")[1])
-		var bounds := Rect2(-Vector2.ONE*side*0.5,Vector2.ONE*side)
-		if area==bounds:
-			market = Market.new()
-			market.name = "BellMarket"
-			add_child(market)
-			market.gallery(bounds)
-			# Frame the exposed edges of the paving like a small gaming board.
-			var span := side + 9.0
-			_piece(market, Vector3.DOWN*0.14, Vector3(span+0.28,0.26,span+0.28), RIM)
-			_piece(market, Vector3.DOWN*0.64, Vector3(span,0.74,span), INK)
-			_piece(market, Vector3.DOWN*1.12, Vector3(span-0.34,0.22,span-0.34), RIM)
-			# Include the two far belfries above the playable square.
-			_centre.y += 3.3
-			_wide += 14.0
-			return
+	if Feed.market_three(arena,area,friends):
+		market = Market.new()
+		market.name = "BellMarket"
+		add_child(market)
+		market.gallery(area)
+		# Frame the exposed edges of the paving like a small gaming board.
+		var span := area.size.x + 9.0
+		_piece(market, Vector3.DOWN*0.14, Vector3(span+0.28,0.26,span+0.28), RIM)
+		_piece(market, Vector3.DOWN*0.64, Vector3(span,0.74,span), INK)
+		_piece(market, Vector3.DOWN*1.12, Vector3(span-0.34,0.22,span-0.34), RIM)
+		# Include the two far belfries above the playable square.
+		_centre.y += 3.3
+		_wide += 14.0
+		return
 	var env := Environment.new()
 	env.background_mode = Environment.BG_COLOR
 	env.background_color = Color("0b182b")
@@ -153,6 +152,38 @@ func _actor(slot: int, tint: Color) -> Dictionary:
 	tag.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	tag.no_depth_test = true
 	return {"root":root,"robe":robe,"ward":ward,"spark":spark,"fallen":fallen,"tag":tag}
+
+
+## A small halo marks the source. It conveys no inferred deadline or
+## blast radius. Unknown samples hide all three models and their halos.
+func set_bells(states: PackedByteArray) -> void:
+	if market==null:
+		return
+	var known := states.size()==3
+	if known and bells.is_empty():
+		var halo := TorusMesh.new()
+		halo.outer_radius = 1.11
+		halo.inner_radius = 0.91
+		halo.rings = 32
+		halo.ring_segments = 8
+		for i in 3:
+			var at := Feed.bell_at(i)
+			var bell := Market.Models.dress(market,"bell")
+			bell.name = "StreetBell%d"%i
+			bell.position = Vector3(at.x,0,at.y)
+			bell.rotation.y = atan2(at.x,at.y)
+			var ring := MeshInstance3D.new()
+			ring.name = "Warning"
+			ring.mesh = halo
+			ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			ring.position.y = 1.18
+			_paint(ring,Color("ffdc65"),false)
+			bell.add_child(ring)
+			bells.append(bell)
+			warnings.append(ring)
+	for i in bells.size():
+		bells[i].visible = known and states[i]!=Feed.Bell.SPENT
+		warnings[i].visible = known and states[i]==Feed.Bell.WARNING
 
 
 ## The public frame contains dimensions rounded to 5 cm and no base

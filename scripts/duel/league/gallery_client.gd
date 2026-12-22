@@ -10,6 +10,9 @@ var until := 0
 var last := 0
 var events := 0
 var models := 0
+var bell_samples := 0
+var bell_warned := false
+var bell_discharged := false
 var _result := false
 var _leaving := false
 var _music: ThemePlayer
@@ -87,13 +90,25 @@ func receive(kind: String, packet: Variant, sender: int) -> void:
 			_result = packet.has("winner")
 			if _result:
 				board.verdict(packet)
-				print("GALLERY_END ",JSON.stringify({"frames":events,"models":models,"winner":packet.winner,"score":packet.score}))
+				print("GALLERY_END ",JSON.stringify({"frames":events,"models":models,"bell_samples":bell_samples,
+					"bell_cycle":bell_discharged,"winner":packet.winner,"score":packet.score}))
 				events = 0
 				models = 0
+				bell_samples = 0
+				bell_warned = false
+				bell_discharged = false
 			else:
 				events += 1
 				if packet.has("scene"):
 					models += 1
+				if packet.has("bells"):
+					bell_samples += 1
+					if packet.bells[0] == Feed.Bell.WARNING:
+						bell_warned = true
+					elif packet.bells[0] == Feed.Bell.SPENT and bell_warned:
+						bell_discharged = true
+					else:
+						bell_warned = false
 				if events==1:
 					print("GALLERY_LIVE ",packet.arena," ",packet.score.size())
 				board.accept(packet)

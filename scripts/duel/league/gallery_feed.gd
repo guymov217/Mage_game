@@ -6,6 +6,7 @@ const PERIOD := 0.10
 const LIMIT := 2
 const Frame := preload("res://scripts/duel/league/gallery_frame.gd")
 const SCHOOLS := Frame.SCHOOLS
+enum Bell { QUIET, WARNING, SPENT }
 var enabled := false
 var audience := {}
 var due := 0
@@ -38,6 +39,47 @@ func publish(net: Variant, packet: Dictionary, reliable := false) -> void:
 		net.send_to(peer, "duel_out", packet, reliable)
 
 
+static func market_three(arena: String, area: Rect2, friends: int) -> bool:
+	if arena!="bell_market" or friends!=3:
+		return false
+	var side := float(Tuning.arr("relics.side_m")[1])
+	return area==Rect2(-Vector2.ONE*side*0.5,Vector2.ONE*side)
+
+
+## The three public pedestals in CollegeArena._market are midway between
+## the starting rays in Courtyard.party_spawns. No coordinates on the wire.
+static func bell_at(i: int) -> Vector2:
+	var angle := deg_to_rad(Tuning.f("party.triangle_deg")) + TAU*i/3.0 + PI/3.0
+	return Vector2.from_angle(angle)*maxf(4.65,float(Tuning.arr("relics.ring_m")[1])*0.45)
+
+
+## Only three visible states. Never forward the relics table (it includes
+## owners and deadlines). If the layout changes, omit the whole overlay.
+static func _bells(m: DuelMatch) -> PackedByteArray:
+	var states := PackedByteArray()
+	var relics: Variant = m.court.relics
+	if not is_instance_valid(relics) or m.opts.get("replica",false):
+		return states
+	for prop: Dictionary in relics.props:
+		if prop.kind!="bell":
+			continue
+		if states.size()>=3 or not is_instance_valid(prop.body):
+			return PackedByteArray()
+		var here: Vector3 = prop.body.position
+		var expected := bell_at(states.size())
+		if not here.is_finite() or here.distance_to(Vector3(expected.x,0,expected.y))>0.01:
+			return PackedByteArray()
+		if prop.state==relics.READY:
+			states.append(Bell.QUIET)
+		elif prop.state==relics.ACTIVE:
+			states.append(Bell.WARNING)
+		elif prop.state==relics.SPENT:
+			states.append(Bell.SPENT)
+		else:
+			return PackedByteArray()
+	return states if states.size()==3 else PackedByteArray()
+
+
 func update(net: Variant, m: DuelMatch, arena: String, now: int, session := 0) -> void:
 	if audience.is_empty() or now < due or not is_instance_valid(m.court):
 		return
@@ -55,8 +97,13 @@ func update(net: Variant, m: DuelMatch, arena: String, now: int, session := 0) -
 		var ward := DuelWard.of(w)
 		figures.append([Vector2(center.x, center.z).snappedf(0.02), fallen, not fallen and is_instance_valid(ward) and ward.up,
 			effect[0] if now < effect[1] and not fallen else ""])
-	publish(net, {"session":session,"arena":arena,"area":area,"figures":figures,"round":m.round_i,"scene":Frame.capture(m),
-		"clock":clampi(int(m.clock),0,86400),"score":m.score.duplicate(),"teams":m.opts.teams,"coop":m.opts.coop})
+	var packet := {"session":session,"arena":arena,"area":area,"figures":figures,"round":m.round_i,"scene":Frame.capture(m),
+		"clock":clampi(int(m.clock),0,86400),"score":m.score.duplicate(),"teams":m.opts.teams,"coop":m.opts.coop}
+	if not m.opts.teams and not m.opts.coop and market_three(arena,area,figures.size()):
+		var states := _bells(m)
+		if not states.is_empty():
+			packet.bells = states
+	publish(net, packet)
 
 
 func finish(net: Variant, scores: Array, winner: int, session := 0, teams := false, coop := false) -> void:
@@ -77,7 +124,7 @@ static func valid(data: Dictionary, last: int) -> bool:
 		if not points is int or points < 0 or points > 999:
 			return false
 	if data.has("winner"):
-		return data.winner is int and data.winner >= -2 and data.winner < n
+		return not data.has("bells") and data.winner is int and data.winner >= -2 and data.winner < n
 	if not Maps.valid(data.get("arena")) or not data.get("area") is Rect2 or not data.area.is_finite() \
 			or data.area.size.x < 1 or data.area.size.y < 1 or data.area.size.length() > 500 or data.area.position.length() > 500:
 		return false
@@ -86,6 +133,13 @@ static func valid(data: Dictionary, last: int) -> bool:
 		return false
 	if data.has("scene") and not Frame.valid(data.scene,n):
 		return false
+	if data.has("bells"):
+		if not data.has("scene") or data.teams or data.coop or not market_three(data.arena,data.area,n) \
+				or not data.bells is PackedByteArray or data.bells.size()!=3:
+			return false
+		for state: int in data.bells:
+			if state>Bell.SPENT:
+				return false
 	if not data.get("figures") is Array or data.figures.size() != n:
 		return false
 	for fig: Variant in data.figures:

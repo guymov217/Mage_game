@@ -195,6 +195,13 @@ def run(root, logs, scratch, port, friends=0, arena="lake", teams=False, open_ar
                     or len(receipts[0]["score"]) != friends or f"GALLERY_LIVE {arena} {friends}" not in public):
                 print("Missing spectator verdict", public[-850:])
                 return 1
+            public_bells = arena == "bell_market" and friends == 3 and not (teams or open_arena or coop)
+            if receipts[0].get("bell_samples") != (receipts[0]["frames"] if public_bells else 0):
+                print("Unexpected number of street bell samples", receipts[0])
+                return 1
+            if public_bells and not receipts[0].get("bell_cycle"):
+                print("Missing warning followed by discharge for the first street bell", receipts[0])
+                return 1
             verdict = receipts[0]["score"], receipts[0]["winner"]
             if expected is not None and expected != verdict:
                 print("Gallery verdict mismatch")

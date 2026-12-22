@@ -21,8 +21,8 @@ func dress(court: Courtyard, bounds: Rect2, _id: String) -> void:
 	_streets(bounds, false)
 
 
-## Scenery only. Static tower bells are outside the ward. The gallery
-## receives no state for the interactive bells, signs, seeds or flasks.
+## Only the scenery and static tower bells live here. GalleryStage adds
+## the interactive street bells when a public sample is available.
 func gallery(bounds: Rect2) -> void:
 	set_process(false)
 	var env := _light(0)

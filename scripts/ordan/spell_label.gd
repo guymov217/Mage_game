@@ -83,8 +83,8 @@ func _process(dt: float) -> void:
 
 ## In a duel, whether the caster's own caption shows for `ev` and why: "backfire", "mixture", "discovery" (the first cast of
 ## the combination), "teach" (one of its first hud.name_teach_casts clean casts) or "" (none). `seen`: combination -> clean
-## casts so far (the HUD's count; this adds the cast).
-static func caption_kind(ev: CastEvent, seen: Dictionary) -> String:
+## casts so far. A preview may check the name before release without recording a cast.
+static func caption_kind(ev: CastEvent, seen: Dictionary, record := true) -> String:
 	if ev == null or ev.spec == null:
 		return ""
 	var s := ev.spec
@@ -94,7 +94,8 @@ static func caption_kind(ev: CastEvent, seen: Dictionary) -> String:
 		return "mixture"
 	var key := "%s|%s|%s" % [s.subject, s.payload, s.form]
 	var n := int(seen.get(key, 0))
-	seen[key] = n + 1
+	if record:
+		seen[key] = n + 1
 	if n == 0:
 		return "discovery"
 	return "teach" if n < Tuning.i("hud.name_teach_casts") else ""

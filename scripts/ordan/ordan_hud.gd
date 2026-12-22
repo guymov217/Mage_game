@@ -256,6 +256,8 @@ func _tick_v2(dt: float) -> void:
 	var ds: Dictionary = dd.state() if dd != null else {}
 	_fade("dash", not ds.is_empty() and int(ds.charges) < int(ds["max"]), dt)
 	# captions
+	if caption_kind == "guide" and is_instance_valid(caster) and is_instance_valid(caster.input) and caster.input.drawing:
+		caption_until = t
 	if not _pending_caption.is_empty() and t >= float(_pending_caption.at):
 		_show_caption(String(_pending_caption.text), "spell", float((Tuning.arr("hud.caption_s"))[1]))
 		_pending_caption = {}
@@ -398,8 +400,55 @@ func _on_match_ended(winner: int, score: Array) -> void:
 		_show_caption(Loc.t("Round drawn"), "verdict", Tuning.f("duel.match_end_s"))
 
 
+# Reuse the local spell caption, including its outline, wrapping and
+# position. No new camera marker, learner history entry or network notice.
+static func guide_line(order: String, spell: String, tip: String, face: Font, px: int, width: float) -> String:
+	var title := order if spell.is_empty() else order + "   ·   " + spell
+	if face.get_string_size(tip, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x < width - 8.0 \
+			and face.get_string_size(title, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x < width - 8.0:
+		return title + "\n" + tip
+	# On a narrow canvas leave both lines to the order and the advice.
+	return order + "   ·   " + tip
+
+
+func guide_bolt(ev: CastEvent, order: String, tip: String) -> void:
+	if not v2 or slot != 0 or duel.networked or not duel.opts.get("school_lab", false) \
+			or duel.phase not in ["fight", "final_test"] or caster.charge == null or caster.charge.ev != ev:
+		return
+	if t < caption_until and caption_kind not in ["round", "spell", "guide"]:
+		return
+	var face := caption.get_theme_font("font")
+	var px := caption.get_theme_font_size("font_size")
+	var width := _vs().x * Tuning.f("hud.caption_max_w_frac")
+	_pending_caption.clear()
+	var title := ev.name_local if not SpellLabel.caption_kind(ev, _seen, false).is_empty() else ""
+	_show_caption(guide_line(order, title, tip, face, px, width), "guide", caster.charge.duration_s)
+	caster.charge_ended.connect(_end_guide, CONNECT_ONE_SHOT)
+
+
+func dismiss_guide() -> void:
+	if caption_kind == "guide":
+		caption_until = t
+		caption.visible = false
+
+
+func _end_guide(_ev: CastEvent, how: String) -> void:
+	if caption_kind != "guide":
+		return
+	if how in ["fired", "auto"] and duel.phase in ["fight", "final_test"]:
+		# cast already counted the discovery. Keep the same title and tip
+		# together instead of replacing them with the name alone.
+		_pending_caption.clear()
+		caption_until = t + 2.8
+	else:
+		dismiss_guide()
+
+
 func _on_cast(ev: CastEvent) -> void:
 	var kind := SpellLabel.caption_kind(ev, _seen)
+	if t < caption_until and caption_kind in ["refused", "final_test", "verdict"] \
+			and is_instance_valid(duel) and duel.opts.get("school_lab", false):
+		return
 	if kind != "" and ev.name_local != "":
 		_pending_caption = {"text": ev.name_local, "at": t + float((Tuning.arr("hud.caption_s"))[0])}
 
@@ -495,6 +544,10 @@ func _on_hit(_f: Fighter, res: Dictionary) -> void:
 
 
 func _show_caption(text: String, kind: String, life: float) -> void:
+	# A queued name can also arrive after the alert, even when the
+	# player released the spell before the final test started.
+	if kind in ["final_test", "refused", "verdict"] and is_instance_valid(duel) and duel.opts.get("school_lab", false):
+		_pending_caption.clear()
 	caption.text = text
 	caption_kind = kind
 	caption_until = t + life
@@ -515,10 +568,12 @@ func _place_labels() -> void:
 	var dial := _dial_centre()
 	var r := Tuning.f("hud.dial_r_px") * k
 	var cap_h := Tuning.f("hud.caption_px") * k * 1.4 * lines
-	if caption_kind == "spell" or caption_kind == "refused":
-		# 15 % above the self cluster (A5)
+	if caption_kind in ["spell", "refused", "guide"]:
 		var q := _quill_rect()
-		caption.position = Vector2(q.position.x, q.position.y - vs.y * Tuning.f("hud.caption_above_frac") - cap_h)
+		# While aiming, both school seals project below the reticle. Keep
+		# the two-line guide between the seals and the self cluster.
+		var gap := 0.09 if caption_kind == "guide" else Tuning.f("hud.caption_above_frac")
+		caption.position = Vector2(q.position.x, q.position.y - vs.y * gap - cap_h)
 		caption.size = Vector2(mw, cap_h)
 		caption.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	else:

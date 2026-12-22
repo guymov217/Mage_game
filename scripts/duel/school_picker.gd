@@ -70,7 +70,9 @@ static func attach(m: DuelMatch) -> Node:
 			picker._available[symbol] = true
 		for id: String in preload("res://scripts/ordan/book/ink_scrolls.gd").record():
 			picker._available[Grammar.school(id).symbol] = true
-	(m.casters[0] as Caster).recognizer = LabReader.new()
+	var caster := m.casters[0] as Caster
+	caster.recognizer = LabReader.new()
+	caster.charged.connect(picker._aim_guide)
 	m.court.add_child(picker)
 	preload("res://scripts/duel/school_marks.gd").attach(m.court)
 	preload("res://scripts/duel/school_tether.gd").attach(m.court)
@@ -136,6 +138,8 @@ func close() -> void:
 	if not _owns_pause:
 		return
 	_apply()
+	if is_instance_valid(_match.court.hud):
+		_match.court.hud.dismiss_guide()
 	hide()
 	set_process(false)
 	_resume(true)
@@ -320,6 +324,23 @@ static func bolt_hint(choices: Array) -> String:
 		"S+square":
 			return Loc.t("Lay stone over a slippery patch to regain your footing.")
 	return ""
+
+
+# F2 chooses a vocabulary, not a cast. Use the order the player really
+# drew, only for a clean, paid Bolt which can use the advertised handler.
+func _aim_guide(ev: CastEvent) -> void:
+	const Trial := preload("res://scripts/duel/school_bolt.gd")
+	var hud: OrdanHud = _match.court.hud
+	if not is_instance_valid(hud) or ev == null or ev.spec == null or ev.result == null \
+			or ev.result.glyphs.size() != 2 or not Trial.Wire.paid(_match, ev):
+		return
+	var s := ev.spec
+	var tip := bolt_hint([ev.result.glyphs[0].symbol, ev.result.glyphs[1].symbol])
+	if tip.is_empty() or not (Trial.Tides.matches(ev) or Trial.GateBeast.matches(ev) \
+			or Trial.Resonance.matches(ev) or Trial.Wire.eligible(_match, ev) or Trial.Kiln.accepts(ev)):
+		return
+	var order := "1  %s    2  %s" % [Loc.t(s.subject.capitalize()), Loc.t(s.payload.capitalize())]
+	hud.guide_bolt(ev, order, tip)
 
 
 func _draw_page() -> void:

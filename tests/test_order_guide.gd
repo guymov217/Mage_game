@@ -1,0 +1,104 @@
+extends Node
+## The selected pair supplies two templates. Its order must not override
+## the real gesture or advertise an unavailable effect after F2 closes.
+const Kit := preload("res://tests/duel_c_kit.gd")
+const Room := preload("res://tests/test_school_tides.gd")
+const Picker := preload("res://scripts/duel/school_picker.gd")
+var t
+
+
+func test_paid_bolt_uses_the_drawn_order_through_aim_and_release() -> void:
+	var scene := Room.new()
+	scene.t = t
+	add_child(scene)
+	for reverse in [true, false]:
+		var m := await scene._room()
+		var hud := m.court.hud
+		var cs: Caster = m.casters[0]
+		hud.set_process(false)
+		hud.set_motion_preference("off")
+		if not reverse:
+			hud._seen["water|gravity|bolt"] = Tuning.i("hud.name_teach_casts")
+		var symbols := ["X","wave"] if reverse else ["wave","X"]
+		t.eq(m.opts.school_symbols, ["wave","X"], "same desk for both drawings")
+		if await scene._draw(m, symbols):
+			var tip := Picker.bolt_hint(symbols)
+			var line := hud.caption_text()
+			var first := Loc.t("Gravity" if reverse else "Water")
+			var last := Loc.t("Water" if reverse else "Gravity")
+			t.check(line.begins_with("1  " + first + "    2  " + last) and line.contains(tip),
+				"ordered, translated advice appears before the click")
+			t.check(hud.caption_kind == "guide" and hud.caption.visible and hud.reduce_motion, "static existing caption")
+			var screen := hud.bars.get_viewport_rect().size
+			var safe := Rect2(screen * 0.3, screen * 0.4)
+			t.check(not hud.caption.get_rect().intersects(safe), "reticle area left clear")
+			var guide := hud.caption.get_rect()
+			t.check(guide.position.y >= screen.y * 0.78 and guide.end.y < hud.rects().quill.position.y,
+				"guide below the projected seals and above the mana display")
+			var mana := cs.pool.mana
+			if reverse:
+				t.check(cs.fire({"point":Room.LAND}), "aim and release")
+				hud.tick(0.8)
+				t.eq(hud.caption_text(), line, "the delayed spell name cannot erase the advice")
+				t.eq(hud._seen.get("gravity|water|bolt"), 1, "one discovery, one cast")
+				hud.tick(2.1)
+				t.eq(hud.caption_text(), "", "lesson expires")
+			else:
+				t.check(not line.contains(cs.charge.ev.name_local), "after learning keep just the order and advice")
+				t.eq(hud._seen.get("water|gravity|bolt"), Tuning.i("hud.name_teach_casts"), "aiming does not count an extra cast")
+				cs.drop_charge("fizzled")
+				t.check(not hud.caption.visible and hud.caption_text().is_empty(), "cancel immediately removes the tip")
+			t.check(is_equal_approx(cs.pool.mana, mana), "no additional payment")
+		await Kit.close(self,m)
+	scene.queue_free()
+
+
+func test_urgent_caption_survives_a_new_cast() -> void:
+	var scene := Room.new()
+	scene.t = t
+	add_child(scene)
+	var m := await scene._room()
+	var hud := m.court.hud
+	hud.set_process(false)
+	var notice := Loc.t("Final test: Wards are sealed, mana flows twice as fast.")
+	m.first_matches = true
+	hud._pending_caption = {"text":"Earlier spell", "at":hud.t + 0.3}
+	hud._on_phase("final_test", 1)
+	hud.tick(0.31)
+	t.eq(hud.caption_text(), notice, "new warning cancels a name queued before it")
+	if await scene._draw(m, ["wave","X"]):
+		t.eq(hud.caption_text(), notice, "critical message while aiming")
+		t.check(m.casters[0].fire({"point":Room.LAND}), "the warning does not block firing")
+		hud.tick(0.7)
+		t.eq(hud.caption_text(), notice, "critical message after the click")
+	await Kit.close(self,m)
+	scene.queue_free()
+
+
+func test_all_ten_advice_lines_fit_the_existing_caption_in_every_language() -> void:
+	var examples := [["two_bars","claws"],["claws","two_bars"],["wave","X"],["X","wave"],
+		["three_arcs","hourglass"],["hourglass","three_arcs"],["Z","crescent"],["crescent","Z"],
+		["S","triangle"],["S","square"]]
+	var old := Loc.code()
+	var total := 0
+	var flags := TextServer.BREAK_MANDATORY | TextServer.BREAK_WORD_BOUND | TextServer.BREAK_ADAPTIVE
+	for lang: Array in Loc.LANGS:
+		Loc.apply(lang[0])
+		var face := OrdanFonts.name_font(lang[0])
+		for pair: Array in examples:
+			var a := GlyphBank.school_of(pair[0])
+			var b := GlyphBank.school_of(pair[1])
+			var order := "1  %s    2  %s" % [Loc.t(a.capitalize()),Loc.t(b.capitalize())]
+			var name_local := SpellNames.render(Grammar.name_parts(a,b,"bolt",false),lang[0])
+			var tip := Picker.bolt_hint(pair)
+			for canvas in [Vector2(1600,900),Vector2(1280,720),Vector2(1200,900)]:
+				var width := float(canvas.x) * Tuning.f("hud.caption_max_w_frac")
+				var px := roundi(float(canvas.y) * Tuning.f("hud.caption_px") / 900.0)
+				var line := OrdanHud.guide_line(order,name_local,tip,face,px,width)
+				var extent := face.get_multiline_string_size(line,HORIZONTAL_ALIGNMENT_LEFT,width,px,-1,flags)
+				var lines := roundi(extent.y / maxf(1.0,face.get_height(px)))
+				t.check(line.contains(tip) and line.begins_with(order) and extent.x <= width + 0.5
+					and lines <= Tuning.i("hud.caption_max_lines"), str([lang[0],pair,canvas,lines,extent]))
+				total += 1
+	Loc.apply(old)
+	t.eq(total,480,"ten orders in sixteen locales at three canvas sizes")

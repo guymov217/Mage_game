@@ -3,6 +3,7 @@ extends Control
 ## Lines show recent movement. A spark means release, not a claimed impact.
 const Draft := preload("res://scripts/duel/draft_view.gd")
 const Stage := preload("res://scripts/duel/league/gallery_stage.gd")
+const Feed := Stage.Feed
 const GOLD := Color("e9bb72")
 const PAPER := Color("ffeed0")
 const SOFT := Color("a9c2cc")
@@ -17,6 +18,7 @@ var stage: Stage
 var leaders := []
 var last := -1
 var trails := {}
+var bell_states := PackedByteArray()
 var _clock := 0.0
 var _font: Font
 var _heading: Font
@@ -38,6 +40,7 @@ func accept(frame: Dictionary) -> void:
 		leaders.clear()
 	sheet = frame
 	scores = frame.score
+	bell_states = frame.get("bells",PackedByteArray())
 	last = Time.get_ticks_msec()
 	status = ""
 	for slot in scores.size():
@@ -66,6 +69,7 @@ func _update_stage() -> void:
 	for slot in scores.size():
 		colors.append(_color(slot))
 	stage.accept(sheet,colors,selected)
+	stage.set_bells(bell_states)
 
 
 func toggle_stage() -> void:
@@ -84,6 +88,7 @@ func close_stage() -> void:
 
 func verdict(packet: Dictionary) -> void:
 	close_stage()
+	bell_states = PackedByteArray()
 	scores = packet.score
 	if sheet.is_empty() or sheet.session!=packet.session:
 		sheet = {}
@@ -112,6 +117,11 @@ func choose(step: int) -> void:
 func _process(dt: float) -> void:
 	if not status.is_empty():
 		return
+	# A stalled feed is unknown. Never let an old warning keep ringing.
+	if not bell_states.is_empty() and Time.get_ticks_msec()-last>500:
+		bell_states = PackedByteArray()
+		if stage!=null:
+			stage.set_bells(bell_states)
 	_clock += dt
 	if _clock>0.033:
 		_clock = 0.0
@@ -144,6 +154,28 @@ func _color(i: int) -> Color:
 	if sheet.get("teams",false):
 		return Color(COLORS[0 if i<scores.size()/2.0 else 2])
 	return Color(COLORS[i])
+
+
+func _plot_bells() -> void:
+	for i in bell_states.size():
+		if bell_states[i]==Feed.Bell.SPENT:
+			continue
+		var pos := _point(Feed.bell_at(i))
+		# In the magnified view, omit off-screen fixtures instead of
+		# pinning a false warning to the edge of the map.
+		if absf(pos.x-523)>=440 or absf(pos.y-425)>=263:
+			continue
+		var active := bell_states[i]==Feed.Bell.WARNING
+		var brass := Color("ffdc65") if active else GOLD
+		draw_circle(pos,11.0,Color("502641"))
+		draw_circle(pos+Vector2.UP*2,5.0,brass)
+		draw_rect(Rect2(pos+Vector2(-5,-2),Vector2(10,6)),brass)
+		draw_line(pos+Vector2(-7,4),pos+Vector2(7,4),brass,2.0,true)
+		draw_circle(pos+Vector2.DOWN*7,1.6,brass)
+		if active:
+			for direction in [0.0,PI]:
+				for radius in [14.0,19.0]:
+					draw_arc(pos,radius,direction-0.67,direction+0.67,12,brass,2.5,true)
 
 
 func _plot(index: int) -> void:
@@ -212,6 +244,7 @@ func _draw() -> void:
 		var live := "%02d:%02d" % [int(time/60.0),time%60] if Time.get_ticks_msec()-last<3500 or not status.is_empty() else "– – : – –"
 		_words("◇ %d    /    %s" % [sheet.round,live],Vector2(1214,76),31,SOFT,340)
 		if stage==null:
+			_plot_bells()
 			for i in scores.size():
 				if i!=selected:
 					_plot(i)

@@ -152,6 +152,15 @@ func _physics_process(_dt: float) -> void:
 		_open_play(m, server)
 		return
 	if observed == 1:
+		# A passive stream of quiet bells cannot prove that the public
+		# warning and discharge survive the real network round trip.
+		if server and arena == "bell_market" and count == 3 and not teams and fixture_at < 0.0 \
+				and m.clock >= 2.0 and OS.get_environment("ORDAN_PROBE_GALLERY") == "1":
+			var bell: Dictionary = m.court.relics.props[0]
+			if bell.kind != "bell" or not m.court.relics.contact(bell.body, "fire", 0):
+				_finish(false, "could not arm the first market bell")
+				return
+			fixture_at = bell.due
 		if not teams:
 			var next: Dictionary = Party.current(m)
 			if next.index == 1 and next.due > 0.0 and next.due <= Tuning.f("party.warning_s"):

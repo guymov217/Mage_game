@@ -372,6 +372,8 @@ test_school_tides
 test_master_wings
 test_gate_beast
 test_gate_choice
+test_order_guide
+test_order_motion
 test_gate_obstruction
 test_master_final
 test_school_resonance
