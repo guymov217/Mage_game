@@ -2,8 +2,9 @@ extends "res://scripts/duel/open_creatures.gd"
 ## The wave referee chooses the roster. Only its host opens gates, resolves
 ## physical damage and drives attacks. No enemy expires on a timer.
 const Storm := preload("res://scripts/duel/coop_storm.gd")
-const BOSSES := ["forgotten_lecturer", "moth_mother", Storm.ID]
-const CAST_RADIUS := {"mirror_double": 1.9, "forgotten_lecturer": 2.8, "moth_mother": 3.4, "devouring_cloud": Storm.RADIUS}
+const Tome := preload("res://scripts/duel/coop_tome.gd")
+const BOSSES := ["forgotten_lecturer", "moth_mother", Storm.ID, Tome.ID]
+const CAST_RADIUS := {"mirror_double": 1.9, "forgotten_lecturer": 2.8, "moth_mother": 3.4, "devouring_cloud": Storm.RADIUS, "open_tome": Tome.RADIUS}
 const CAST_TINT := {"mirror_double": Color("7deafa"), "forgotten_lecturer": Color("ffb35a"), "moth_mother": Color("ff82dd")}
 const FLIGHT_S := 0.42
 const MAX_SERIAL := 100
@@ -12,7 +13,7 @@ const BOSS_GATE_S := 2.2
 # Reference blows to fracture a single-player body. Lost material can end
 # the fight earlier and repeated small blows always make progress.
 const ENDURANCE := {"glyph_moth": 1.4, "alchemy_toad": 3.0, "living_bell": 4.0, "mirror_double": 4.0,
-	"forgotten_lecturer": 10.0, "moth_mother": 14.0, "devouring_cloud": 14.0}
+	"forgotten_lecturer": 10.0, "moth_mother": 14.0, "devouring_cloud": 14.0, "open_tome": Tome.ENDURANCE}
 const RESIST := [0.78, 1.0, 1.24]
 const TEMPO := [0.84, 1.0, 1.16]
 var _tier := 1
@@ -55,6 +56,8 @@ func _gate_radius(cid: String) -> float:
 	# Enclose the whole rotated rig, including the Mother's outstretched wings.
 	var size: Vector3 = CreatureDirector._art[cid]
 	var radius := maxf(super._gate_radius(cid), 0.5 * Vector2(size.x, size.z).length())
+	if cid == Tome.ID:
+		return radius * Tome.SCALE
 	return radius * Storm.SCALE if cid == Storm.ID else radius
 
 
@@ -176,7 +179,7 @@ func _open_gate(dt: float) -> void:
 		var pad := _place(gate.cid, gate.serial)
 		if pad.is_finite():
 			gate.at = pad
-		gate.due = BOSS_GATE_S if gate.cid == Storm.ID else GATE_S
+		gate.due = BOSS_GATE_S if gate.cid in [Storm.ID, Tome.ID] else GATE_S
 		arrival = gate
 		return
 	var slot := nearest(at)
@@ -201,6 +204,8 @@ func _spawn(serial: int, cid: String, at: Vector3, yaw: float, replica: bool) ->
 		a.memory.shape_k = {"stretch": Vector3.ONE * Storm.SCALE}
 		a.visual.scale = Vector3.ONE * Storm.SCALE
 		a.rig._resize_cloud(a, Storm.SCALE)
+	elif cid == Tome.ID:
+		Tome.prepare(a)
 	a.memory.stress = 0.0
 	a.memory.blasts = {}
 	var party := 1.0 + 0.56 * (m.score.size() - 1) if a.boss else 1.0
@@ -224,6 +229,14 @@ func _landed(ev: HitEvent, f: Fighter, _part: VoxelPart, res: Dictionary) -> voi
 	if a.cid == Storm.ID and Storm.contact(a.memory, ev):
 		_sound(a, "weakness")
 		m._log("storm_charge", {"serial": a.serial, "charge": a.memory.charge})
+	elif a.cid == Tome.ID:
+		var result := Tome.contact(a.memory, ev, a.age, m.clock, a.cfg.windup, m.score.size())
+		if not result.is_empty():
+			if result == "interrupted":
+				a.telegraph = 0.0
+				a.next_attack = m.clock + 0.67 * float(a.cfg.interval)
+			_sound(a, "weakness")
+			m._log("tome_binding", {"serial": a.serial, "result": result, "slot": ev.caster_id})
 
 
 func _health(a: Creature) -> float:
@@ -309,6 +322,9 @@ func _lock_attack(a: Creature, target: Vector3) -> float:
 		a.cfg.interval *= 0.7
 		_sound(a, "weakness")
 		m._log("boss_phase", {"serial": a.serial, "phase": 2})
+	if a.cid == Tome.ID:
+		Tome.turn(s, a.pos())
+		return Tome.FLIGHT
 	return Storm.FLIGHT if a.cid == Storm.ID else FLIGHT_S
 
 
@@ -324,6 +340,9 @@ func _impact(a: Creature) -> void:
 	var s := a.memory
 	s.warn_until = 0.0
 	a.next_attack = m.clock + float(a.cfg.interval)
+	var book := a.cid == Tome.ID
+	if book:
+		s.rebinding = false
 	var cloud := a.cid == Storm.ID
 	var strength := Storm.release(s) if cloud else 1.0
 	# A fresh wall across the trajectory absorbs the whole spell.
@@ -337,6 +356,8 @@ func _impact(a: Creature) -> void:
 	var school := "air" if mother else ("earth" if lecturer else "ice")
 	if cloud:
 		school = "lightning" if s.phase == 1 else "air"
+	if book:
+		school = Tome.PAGES[s.page]
 	if lecturer and s.phase == 2:
 		# A pair of successive strikes, each with its own aim and warning.
 		s.repeat = not s.get("repeat", false)
@@ -350,7 +371,7 @@ func _impact(a: Creature) -> void:
 		var pos := f.torso.global_position
 		var delta: Vector3 = pos - s.aim
 		delta.y = 0.0
-		var share := 1.0 - delta.length() / float(s.radius)
+		var share := Tome.share(s, pos) if book else 1.0 - delta.length() / float(s.radius)
 		if share <= 0.0 or DuelDodge.passing(f) or not _visible(s.aim, pos):
 			continue
 		if DuelWard.area_take(f, a.pos(), share, 1.0, school):
@@ -382,7 +403,9 @@ func _impact(a: Creature) -> void:
 		ev.velocity = (axis + Vector3.UP * lift).normalized() * impulse * float(TEMPO[_tier]) * sqrt(share) * strength
 		ev.normal = -ev.velocity.normalized()
 		ev.time = m.clock
-		if school == "ice":
+		if book:
+			Tome.imprint(ev, f, s, share)
+		elif school == "ice":
 			ev.heat = -share
 		m.court.hits.push(ev, f, f.torso)
 		victims.append(slot)
@@ -401,6 +424,9 @@ func _process(dt: float) -> void:
 	for a in active:
 		if a.cid == Storm.ID:
 			Storm.weather(cubes, a, m.clock)
+			continue
+		if a.cid == Tome.ID:
+			Tome.flight(cubes, a, m.clock)
 			continue
 		if a.cid not in CAST_RADIUS or a.memory.warn_until <= m.clock:
 			continue
@@ -445,6 +471,9 @@ func capture() -> Array:
 		rows[i].phase = active[i].memory.phase
 		if active[i].cid == Storm.ID:
 			rows[i].charge = active[i].memory.charge
+		elif active[i].cid == Tome.ID:
+			for key in ["page", "quill", "singe_until", "rebinding"]:
+				rows[i][key] = active[i].memory[key]
 	return rows
 
 
@@ -459,6 +488,8 @@ func valid_snapshot(rows: Variant) -> bool:
 			if not row.get("charge") is int or row.charge < 0 or row.charge > Storm.CAP:
 				return false
 		elif row.has("charge"):
+			return false
+		if not Tome.valid(row):
 			return false
 		var grid: Vector3i = _limits[row.cid]
 		for key: int in row.scars:
@@ -476,4 +507,7 @@ func restore(rows: Array) -> void:
 				a.memory.phase = row.phase
 				if row.cid == Storm.ID:
 					a.memory.charge = row.charge
+				elif row.cid == Tome.ID:
+					for key in ["page", "quill", "singe_until", "rebinding"]:
+						a.memory[key] = row[key]
 				break

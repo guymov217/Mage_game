@@ -49,6 +49,25 @@ class Feed:
 
 
 class TestCoverage(unittest.TestCase):
+    def test_seminar_is_separate_from_the_story(self):
+        f = Feed()
+        for stage in (0, 1, 1, 2):
+            f.n += 1
+            f.put("start", mode="seminar", arena="library", stage=stage, beat=-1)
+            f.cast("fire")
+            f.put("result", outcome="won")
+        session = f.as_session()
+        self.assertEqual(session["wins"], [])
+        report = qa.summary([session], CAT)
+        self.assertEqual([room["wins_with_local_release"] for room in report["seminar_rooms"]], [1, 2, 1])
+        self.assertEqual(report["modes"]["story"]["starts"], 0)
+        for change in ({"beat": 0}, {"arena": "lake"}, {"stage": -1}, {"stage": 3}, {"network": True}):
+            row = f.rows[1].copy()
+            f.rows[1].update(change)
+            with self.assertRaises(ValueError):
+                f.as_session()
+            f.rows[1] = row
+
     def test_full_ordered_run_requires_rector_after_chapter_eight(self):
         f = Feed()
         f.start(0)

@@ -49,6 +49,33 @@ func test_active_ink_is_a_world_deposit_that_washes_off() -> void:
 	Physique.forced = ""
 
 
+func test_ink_survives_a_faded_line_and_transfers_to_the_next_stroke() -> void:
+	var d := CreatureDirector.open(self, CreatureDirector.index_of("ink_drops"), true)
+	await get_tree().physics_frame
+	var view := CreatureDirector.Presentation.new()
+	view.d = d
+	var input := d.yard.caster
+	input.begin(input.wand_hand())
+	input.pen_to(input.stroke.crosshair + Vector2(106, 0))
+	var trail := input.trace
+	input.cancel()
+	d.disrupt("ink", 5.0, 0.1)
+	trail.queue_free()
+	await get_tree().process_frame
+	await get_tree().process_frame
+	t.check(not is_instance_valid(trail) and input.last_trace == null, "a freed trace is no longer exposed")
+	view._show_ink()
+	t.check(view._ink_left > 0.0 and view._next_drip > d.clock, "the wand continues to drip between strokes")
+	input.begin(input.wand_hand())
+	input.pen_to(input.stroke.crosshair + Vector2(120, 34))
+	input.trace._process(0.0)
+	view._show_ink()
+	t.check(input.last_trace == input.trace and input.trace._core_mat.next_pass != null, "the new stroke catches the remaining ink")
+	input.cancel()
+	view.free()
+	Physique.forced = ""
+
+
 func test_fast_pen_batches_keep_every_vertex_and_final_colour() -> void:
 	var tr := WandTrace.new()
 	add_child(tr)

@@ -2,6 +2,7 @@ extends "res://scripts/duel/open_arena.gd"
 ## One party, one persistent battlefield. Each serial belongs to exactly one
 ## wave. Replicas can validate a gate even if they missed its announcement.
 const Storm := preload("res://scripts/duel/coop_storm.gd")
+const Tome := preload("res://scripts/duel/coop_tome.gd")
 const WAVES := [
 	["alchemy_toad"],
 	["mirror_double"],
@@ -31,10 +32,11 @@ func begin() -> void:
 	var level := int(m.opts.difficulty)
 	_limit = clampi(seats + level - 1, 1, 4)
 	for i in WAVES.size():
-		if i == 9 and m.opts.arena == "lake":
-			_plan.append(Storm.ID)
+		if i == 9 and m.opts.arena in ["lake", "library"]:
+			var finale := Storm.ID if m.opts.arena == "lake" else Tome.ID
+			_plan.append(finale)
 			# Reject a mismatched roster at the ready barrier, before wave 1.
-			m.court.set_meta(&"coop_boss_roster", [WAVES[4][0], Storm.ID])
+			m.court.set_meta(&"coop_boss_roster", [WAVES[4][0], finale])
 		else:
 			_plan.append_array(WAVES[i])
 		var extra := seats - 1 + level - 2

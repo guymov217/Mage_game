@@ -2,6 +2,7 @@ extends Control
 ## Shared ten-wave track. All counters, including the break between waves,
 ## come from the same referee snapshot as the beasts and the roster.
 const Storm := preload("res://scripts/duel/coop_storm.gd")
+const Tome := preload("res://scripts/duel/coop_tome.gd")
 const Teams := preload("res://scripts/duel/team_insignia.gd")
 const GOLD := Color("f0c87b")
 const VIOLET := Color("d7b9ff")
@@ -19,6 +20,9 @@ var _cleared := 0
 var _boss_hp := -1.0
 var _charge := -1
 var _cloud_name := ""
+var _tome_name := ""
+var _tome_hint := ""
+var _flame := 0
 var _status := ""
 var _out := false
 var _ended := false
@@ -55,6 +59,8 @@ func _ready() -> void:
 	_level = level_name(int(duel.opts.get("difficulty", 2)))
 	if duel.coop_rules.wave_boss(10) == Storm.ID:
 		_cloud_name = Storm.title()
+	elif duel.coop_rules.wave_boss(10) == Tome.ID:
+		_tome_name = Tome.title()
 	get_viewport().size_changed.connect(_fit)
 	_fit()
 	hide()
@@ -67,7 +73,7 @@ func _fit() -> void:
 	var height := 74
 	if _boss_hp >= 0.0:
 		height += 48
-	if _charge >= 0:
+	if _charge >= 0 or not _tome_hint.is_empty():
 		height += 24
 	if _out:
 		height += 36
@@ -87,6 +93,8 @@ func _process(_dt: float) -> void:
 	var status := Loc.t("Survive 10 waves")
 	var hp := -1.0
 	var charge := -1
+	var hint := ""
+	var flame := 0
 	if ended:
 		status = Loc.t("Waves cleared") + "   %d / 10" % cleared
 	elif rules.stage == "rest" or rules.stage == "entry":
@@ -100,9 +108,13 @@ func _process(_dt: float) -> void:
 					hp = clampf(float(a.memory.get("hp_ratio", 1.0)), 0.0, 1.0)
 					if a.cid == Storm.ID:
 						charge = int(a.memory.charge)
+					elif a.cid == Tome.ID:
+						hint = Tome.note(a.memory, a.age)
+						flame = ceili(Tome.remaining(a.memory, a.age) * 100.0)
 					break
 	if visible and wave == _wave and cleared == _cleared and ended == _ended \
-			and out == _out and hp == _boss_hp and charge == _charge and status == _status:
+			and out == _out and hp == _boss_hp and charge == _charge and status == _status \
+			and hint == _tome_hint and flame == _flame:
 		return
 	_wave = wave
 	_cleared = cleared
@@ -110,6 +122,8 @@ func _process(_dt: float) -> void:
 	_out = out
 	_boss_hp = hp
 	_charge = charge
+	_tome_hint = hint
+	_flame = flame
 	_status = status
 	_fit()
 	show()
@@ -148,7 +162,8 @@ func _draw() -> void:
 		if i > _cleared and not active:
 			_diamond(at, 7 if boss else 4, SLATE)
 	if _boss_hp >= 0.0:
-		_text(_cloud_name if _charge >= 0 else boss_name(_wave), 211, 86, 386, 22, VIOLET)
+		var title := _cloud_name if _charge >= 0 else (_tome_name if not _tome_hint.is_empty() else boss_name(_wave))
+		_text(title, 211, 86, 386, 22, VIOLET)
 		draw_rect(Rect2(Vector2(18, 105) * _k, Vector2(386, 6) * _k), SLATE)
 		draw_rect(Rect2(Vector2(18, 105) * _k, Vector2(386 * _boss_hp, 6) * _k), VIOLET)
 	if _charge >= 0:
@@ -157,6 +172,10 @@ func _draw() -> void:
 			_diamond(p, 7, Storm.TINT)
 			_diamond(p, 4.6, Storm.WHITE if i < _charge else Teams.BASE)
 		_text(Loc.t("Hold fire. Ice drains a charge."), 241, 128, 331, 16, SILVER)
+	elif not _tome_hint.is_empty():
+		_text(_tome_hint, 211, 127, 390, 17, GOLD if _flame > 0 else SILVER)
+		if _flame > 0:
+			draw_rect(Rect2(Vector2(18, 139) * _k, Vector2(3.86 * _flame, 3) * _k), GOLD)
 	if _out:
 		_text(Loc.t("Fallen allies return after each wave."), 211, size.y / _k - 19, 404, 19, VIOLET)
 	draw_line(Vector2(0, size.y), size, Color(GOLD, 0.68), 1.5 * _k)

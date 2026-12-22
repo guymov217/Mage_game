@@ -2,11 +2,12 @@ extends Control
 ## Open arena and co-op. Match time drives both the arrival cue and the attack
 ## hint. A personal warning need not reveal a concealed attacker's location.
 const Storm := preload("res://scripts/duel/coop_storm.gd")
+const Tome := preload("res://scripts/duel/coop_tome.gd")
 const MASK := VoxelPart.LAYER_WORLD | VoxelPart.LAYER_BODY | Breakable.LAYER_RUBBLE
 const INK := Color("0c172af0")
 const DANGER := Color("ff9b78")
 const TINT := {"alchemy_toad": Color("acee83"), "living_bell": Color("ffd680"), "glyph_moth": Color("d1a1ff"),
-	"mirror_double": Color("7deafa"), "forgotten_lecturer": Color("ffb35a"), "moth_mother": Color("ff82dd"), "devouring_cloud": Storm.TINT}
+	"mirror_double": Color("7deafa"), "forgotten_lecturer": Color("ffb35a"), "moth_mother": Color("ff82dd"), "devouring_cloud": Storm.TINT, "open_tome": Tome.GOLD}
 const Marks := preload("res://scripts/duel/beast_marks.gd")
 
 var duel: DuelMatch
@@ -49,6 +50,9 @@ func _ready() -> void:
 	if duel.opts.get("coop", false) and duel.coop_rules.wave_boss(10) == Storm.ID:
 		_titles[Storm.ID] = Storm.title()
 		_tips[Storm.ID] = Loc.t("Dodge the lightning!")
+	elif duel.opts.get("coop", false) and duel.coop_rules.wave_boss(10) == Tome.ID:
+		_titles[Tome.ID] = Tome.title()
+		_tips[Tome.ID] = Loc.t("Step off the glowing page!")
 	if not duel.headless():
 		_marks = Marks.new()
 		duel.court.add_child(_marks)
@@ -121,6 +125,8 @@ func _process(_dt: float) -> void:
 				due = left
 				_span = maxf(0.001, float(a.memory.warn_until) - float(a.memory.started))
 				cid = a.cid
+				if cid == Tome.ID:
+					_tips[cid] = Loc.t("Step between the crossed pages!") if a.memory.phase == 2 else Loc.t("Step off the glowing page!")
 				if cid == Storm.ID:
 					_tips[cid] = Loc.t("Dodge the lightning!") if a.memory.phase == 1 else Loc.t("Get clear of the downdraft!")
 	if not targeting and not next.is_empty():
@@ -128,7 +134,7 @@ func _process(_dt: float) -> void:
 		due = next.due
 		_span = Tuning.f("open.creature_warning_s")
 		if duel.opts.coop:
-			_span = 2.2 if cid in ["forgotten_lecturer", "moth_mother", Storm.ID] else 1.4
+			_span = 2.2 if cid in ["forgotten_lecturer", "moth_mother", Storm.ID, Tome.ID] else 1.4
 	visible = not cid.is_empty() or not markers.is_empty()
 	if visible:
 		queue_redraw()
@@ -213,6 +219,13 @@ func _sigil(tone: Color) -> void:
 			draw_circle(Vector2(0, 14), 3, tone)
 			for x in [-1, 1]:
 				draw_line(Vector2(14*x, -9), Vector2(18*x, -3), tone, 2, true)
+		"open_tome":
+			for side: float in [-1.0, 1.0]:
+				draw_colored_polygon([Vector2(0,-9), Vector2(17*side,-14), Vector2(17*side,9), Vector2(0,14)], tone)
+				for y in [-4, 1, 6]:
+					draw_line(Vector2(4*side, y), Vector2(14*side, y-3), INK, 1.7, true)
+			draw_line(Vector2(0,-9),Vector2(0,14),INK,2.0)
+			draw_colored_polygon([Vector2(4,-11),Vector2(8,-12),Vector2(8,9),Vector2(6,6),Vector2(4,10)],Tome.WINE)
 		"devouring_cloud":
 			for p in [Vector2(-10, -3), Vector2(0, -9), Vector2(10, -3)]:
 				draw_circle(p, 8, tone, true, -1, true)

@@ -320,3 +320,5 @@ test_school_orbit
 test_play_coverage
 test_steam_timetable
 test_atlas_coach
+test_coop_tome
+test_library_seminar

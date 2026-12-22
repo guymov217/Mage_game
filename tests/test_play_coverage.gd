@@ -41,6 +41,25 @@ func test_stroke_must_reach_the_local_wand_once() -> void:
 	view.free()
 
 
+func test_seminar_keeps_its_room_number_and_separate_ledger() -> void:
+	var view := Recorder.new()
+	add_child(view)
+	var route := preload("res://scripts/ordan/hub/library_seminar.gd").new()
+	add_child(route)
+	route.prepare(true)
+	route.index = 2
+	route.open_prepared()
+	await frames(5)
+	var starts := view.events("start")
+	if t.eq(starts.size(),1,"one masterclass room"):
+		var info: Dictionary = starts[0].details
+		t.check(info.mode=="seminar" and info.arena=="library" and info.get("stage",-1)==2 and info.beat==-1,
+			"the mixed encounter never counts towards a story chapter")
+	route.queue_free()
+	await frames(3)
+	view.free()
+
+
 func test_exiting_a_real_story_room_is_not_a_win() -> void:
 	var view := Recorder.new()
 	add_child(view)

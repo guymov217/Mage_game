@@ -135,13 +135,16 @@ func _trial(ref: WeakRef) -> void:
 	var mode := "trial"
 	if beat >= 0 and beat < Course.ROOMS.size():
 		mode = "story"
-	elif d.activity in ["expert","visitors"]:
+	elif d.activity in ["expert","visitors","seminar"]:
 		mode = d.activity
 	var arena := "courtyard"
 	var chapter := int(CreatureDirector.encounters()[d.room].stats.chapter.value)
 	if d.yard.get_parent() is Course and chapter in range(1,CHAPTER_MAPS.size()+1):
 		arena = CHAPTER_MAPS[chapter-1]
-	_begin(d,mode,arena,{"beat":beat,"room":d.room})
+	var details := {"beat":beat,"room":d.room}
+	if mode=="seminar":
+		details.stage = int(d.get_meta("seminar_stage",-1))
+	_begin(d,mode,arena,details)
 
 
 func _resolved(won: bool, director: CreatureDirector) -> void:

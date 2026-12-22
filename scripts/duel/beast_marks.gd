@@ -2,8 +2,9 @@ extends VoxelShape
 ## Transient, depth-tested cues. One pooled mesh for the whole court. The
 ## referee's target point and radius stay fixed throughout the wind-up.
 const Storm := preload("res://scripts/duel/coop_storm.gd")
+const Tome := preload("res://scripts/duel/coop_tome.gd")
 const PALETTE := {"alchemy_toad": Color("a4e96d"), "living_bell": Color("ffbd55"), "glyph_moth": Color("c68bff"),
-	"mirror_double": Color("7deafa"), "forgotten_lecturer": Color("ffb35a"), "moth_mother": Color("ff82dd"), "devouring_cloud": Storm.TINT}
+	"mirror_double": Color("7deafa"), "forgotten_lecturer": Color("ffb35a"), "moth_mother": Color("ff82dd"), "devouring_cloud": Storm.TINT, "open_tome": Tome.GOLD}
 const RIM := Color("342544")
 const HOT := Color("fff0cc")
 
@@ -28,10 +29,16 @@ func present(arrival: Dictionary, active: Array, clock: float) -> void:
 		var until := float(mem.get("warn_until", 0.0))
 		if until > clock:
 			var phase := clampf((clock - float(mem.started)) / maxf(until - float(mem.started), 0.001), 0.0, 1.0)
-			_windup(cells, a.cid, mem.aim, mem.radius, phase, int(mem.get("phase", 1)))
+			if a.cid == Tome.ID:
+				Tome.outline(cells, mem, phase)
+			else:
+				_windup(cells, a.cid, mem.aim, mem.radius, phase, int(mem.get("phase", 1)))
 		var elapsed := clock - float(mem.get("impact_time", -100.0))
 		if elapsed >= 0 and elapsed < Tuning.f("party.after_s"):
-			_burst(cells, a.cid, mem.impact_at, mem.radius, elapsed / Tuning.f("party.after_s"))
+			if a.cid == Tome.ID:
+				Tome.burst(cells, mem, elapsed / Tuning.f("party.after_s"))
+			else:
+				_burst(cells, a.cid, mem.impact_at, mem.radius, elapsed / Tuning.f("party.after_s"))
 	if cells.is_empty():
 		hide()
 		return

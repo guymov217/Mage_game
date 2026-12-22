@@ -153,6 +153,22 @@ def run(root, logs, scratch, port, friends=0, arena="lake", teams=False, open_ar
             if not agreed or not occupied or not results["server"]["moved"]:
                 print("Co-op clients disagree")
                 return 1
+            owner = next(results[r] for r in roles[1:] if results[r]["seats"][0] == 0)
+            for side in (results["server"], owner):
+                if (not side["moved"] or not side["released"] or not (0 < side["press_seq"] < side["release_seq"])
+                        or not 0.12 <= side["travel"] < float("inf")):
+                    print("New body failed to move and release", side)
+                    return 1
+            final = {"lake": "devouring_cloud", "library": "open_tome"}.get(arena, "moth_mother")
+            if results["server"]["bosses"] != {"5": "forgotten_lecturer", "10": final}:
+                print("Wrong co-op roster", results["server"]["bosses"])
+                return 1
+            if arena == "library":
+                page = results["server"]["page_frame"]
+                if (len(page) != 5 or not all(r["printed_page"] and r["page_frame"] == page for r in results.values())
+                        or not all(results[r]["page_cells"] >= 100 for r in roles[1:])):
+                    print("The committed page did not reach every Library HUD and world marker")
+                    return 1
             print(f"Co-op passed. {friends} players, {arena}, difficulty {coop}, KO and return, "
                   "bosses in waves 5 and 10, shared victory, replay and shared defeat.")
             return 0

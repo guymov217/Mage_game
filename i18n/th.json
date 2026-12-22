@@ -661,5 +661,19 @@
  "Frozen! Hit the marked head with the Bolt shown.": "งูแข็งแล้ว! ยิงศรเวทที่แสดงใส่หัวที่มีเครื่องหมาย",
  "For a Bolt, finish with one straight flick up and left. Skip the hook.": "ใช้ศรเวทโดยตวัดเส้นตรงไปทางซ้ายบนอย่างรวดเร็วหนึ่งครั้งตอนจบ อย่าวาดเป็นตะขอ",
  "Each head has its own counter. Use the Bolt shown on the marked head.": "แต่ละหัวมีจุดอ่อนต่างกัน ยิงศรเวทที่แสดงใส่หัวที่มีเครื่องหมาย",
- "Practice only. No mana spent.": "ใช้ได้เฉพาะตอนฝึก ไม่เสียมานา"
+ "Practice only. No mana spent.": "ใช้ได้เฉพาะตอนฝึก ไม่เสียมานา",
+ "Hit the book with Fire, then Earth.": "โจมตีหนังสือด้วยเพลิง แล้วตามด้วยปฐพี",
+ "Hit the book with Earth before the flame dies!": "โจมตีหนังสือด้วยปฐพีก่อนเปลวไฟจะดับ!",
+ "Binding broken! Dodge the next page.": "สันหนังสือแตกแล้ว! หลบหน้าถัดไป",
+ "Step between the crossed pages!": "หลบเข้าช่องว่างระหว่างหน้ากระดาษที่ไขว้กัน!",
+ "Library masterclass": "ชั้นเรียนพิเศษในห้องสมุด",
+ "Ink stole three letters from the index.": "หมึกขโมยตัวอักษรไปสามตัวจากดัชนี",
+ "A paper wing carries the second letter.": "ปีกกระดาษพาตัวอักษรตัวที่สองมา",
+ "The ink guards the last letter.": "หมึกเฝ้าตัวอักษรตัวสุดท้ายอยู่",
+ "A whale stirs between the lines.": "วาฬตัวหนึ่งขยับตัวอยู่ระหว่างบรรทัด",
+ "Dry the ink on the letter with a Fire Bolt.": "ใช้ศรเวทเพลิงทำให้หมึกบนตัวอักษรแห้ง",
+ "Wait for the bars to sink or hit the letter with a Fire Bolt.": "รอให้ซี่กรงจมลงหรือใช้ศรเวทเพลิงยิงตัวอักษร",
+ "Blow the winged letter along the arrows with an Air Burst.": "ใช้ระเบิดวายุเป่าตัวอักษรติดปีกไปตามลูกศร",
+ "Push the letter along the arrows with an Earth Bolt.": "ใช้ศรเวทปฐพีดันตัวอักษรไปตามลูกศร",
+ "Stand on the glowing footprints. Face the letter.": "ยืนบนรอยเท้าเรืองแสงแล้วหันหน้าเข้าหาตัวอักษร"
 }

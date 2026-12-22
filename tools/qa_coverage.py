@@ -7,7 +7,7 @@ from pathlib import Path
 import re
 
 CHAPTERS = (0, 4, 7, 11, 16, 21, 25, 30, 34)
-MODES = ("story", "trial", "expert", "visitors", "lesson", "practice", "spell_practice", "duel", "ranked",
+MODES = ("story", "trial", "expert", "visitors", "seminar", "lesson", "practice", "spell_practice", "duel", "ranked",
          "party", "teams", "open_arena", "coop", "doubles", "cup", "school_lab",
          "rector", "rector_rematch")
 ARENAS = ("courtyard", "library", "lake", "alchemy_lab", "greenhouse", "graveyard",
@@ -91,7 +91,11 @@ def parse(rows, catalog):
             require((mode == "coop") == (level > 0))
             players = number(row.get("players", 1), 1, 8)
             require(type(row.get("network", False)) is bool)
-            starts[key] = dict(mode=mode, arena=arena, beat=beat, difficulty=level, size=players,
+            stage = number(row.get("stage", -1), -1, 2)
+            require((mode == "seminar") == (stage >= 0))
+            if mode == "seminar":
+                require(arena == "library" and players == 1 and not row.get("network"))
+            starts[key] = dict(mode=mode, stage=stage, arena=arena, beat=beat, difficulty=level, size=players,
                                network=row.get("network", False), result="unfinished", played=False,
                                releases=0, waves=set(), cleared=set(), start_ms=clock)
             continue
@@ -191,6 +195,7 @@ def summary(sessions, catalog):
     return {
         "sessions": len(sessions), "closed": sum(s["ended"] for s in sessions),
         "sessions_with_releases": sum(bool(s["spells"]) for s in sessions),
+        "seminar_rooms": [counts(r for r in runs if r["stage"] == i) for i in range(3)],
         "story_and_rector_in_one_session": sum(witnessed(s["wins"], 0, 35) for s in sessions),
         "chapters": by_chapter, "beats": beat_counts, "waves_by_difficulty": waves,
         "modes": {m: counts(r for r in runs if r["mode"] == m) for m in MODES},

@@ -63,7 +63,11 @@ var lock_point := Vector3.ZERO
 var lock_normal := Vector3.UP
 var pen := Vector2.ZERO
 var trace: WandTrace              # the trace of the stroke being drawn (and fading after it: last_trace)
-var last_trace: WandTrace
+var last_trace: WandTrace:
+	get:
+		# Released trails delete themselves while ink, replays and charged
+		# spells can still be active. Never hand a freed object to a typed local.
+		return last_trace if is_instance_valid(last_trace) else null
 var rune: Sprite3D                # the caster-only rune on the locked point
 const DIRECTION_KEYS := {KEY_W: "w", KEY_A: "a", KEY_S: "s", KEY_D: "d"}
 var keys := {"w": false, "a": false, "s": false, "d": false}

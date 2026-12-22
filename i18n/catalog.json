@@ -2115,5 +2115,47 @@
  ],
  "Practice only. No mana spent.": [
   "scripts/creatures/creature_director.gd"
+ ],
+ "Hit the book with Fire, then Earth.": [
+  "scripts/duel/coop_tome.gd"
+ ],
+ "Hit the book with Earth before the flame dies!": [
+  "scripts/duel/coop_tome.gd"
+ ],
+ "Binding broken! Dodge the next page.": [
+  "scripts/duel/coop_tome.gd"
+ ],
+ "Step between the crossed pages!": [
+  "scripts/duel/coop_tome.gd"
+ ],
+ "Library masterclass": [
+  "scripts/ordan/hub/library_relay.gd"
+ ],
+ "Ink stole three letters from the index.": [
+  "scripts/ordan/hub/library_relay.gd"
+ ],
+ "A paper wing carries the second letter.": [
+  "scripts/ordan/hub/library_relay.gd"
+ ],
+ "The ink guards the last letter.": [
+  "scripts/ordan/hub/library_relay.gd"
+ ],
+ "A whale stirs between the lines.": [
+  "scripts/ordan/hub/library_relay.gd"
+ ],
+ "Dry the ink on the letter with a Fire Bolt.": [
+  "scripts/ordan/hub/library_relay.gd"
+ ],
+ "Wait for the bars to sink or hit the letter with a Fire Bolt.": [
+  "scripts/ordan/hub/library_relay.gd"
+ ],
+ "Blow the winged letter along the arrows with an Air Burst.": [
+  "scripts/ordan/hub/library_relay.gd"
+ ],
+ "Push the letter along the arrows with an Earth Bolt.": [
+  "scripts/ordan/hub/library_relay.gd"
+ ],
+ "Stand on the glowing footprints. Face the letter.": [
+  "scripts/ordan/hub/library_relay.gd"
  ]
 }

@@ -359,6 +359,31 @@ func _icon(school: String, origin: Vector2) -> void:
 	_label(name_text,origin + Vector2(-55,49),17,GOLD if active else WHITE,110)
 
 
+# Reserve the corners for the wand meters. The backing follows the
+# translated strings and disappears between lessons, including the reveal.
+func _instruction(size: Vector2, goal: String, action: String, hot: bool) -> void:
+	if goal.is_empty() and action.is_empty():
+		return
+	var goal_width := _font.get_string_size(goal, HORIZONTAL_ALIGNMENT_LEFT, -1, 25).x
+	var action_width := _font.get_string_size(action, HORIZONTAL_ALIGNMENT_LEFT, -1, 21).x
+	var width := minf(size.x - 60.0, maxf(370.0, maxf(goal_width, action_width) + 68.0))
+	var both := not goal.is_empty() and not action.is_empty()
+	var height := 82.0 if both else 51.0
+	var pos := Vector2(roundf((size.x - width) * 0.5), size.y - height - 49.0)
+	var panel := Rect2(pos, Vector2(width, height))
+	_ui.draw_rect(panel, Color("0b1227dc"))
+	_ui.draw_rect(panel, Color("aa894aab"), false, 1.0)
+	var accent := GOLD if hot else MINT
+	for x: float in [pos.x, panel.end.x]:
+		var p := Vector2(x, panel.get_center().y)
+		_ui.draw_colored_polygon(PackedVector2Array([p+Vector2(-5,0), p+Vector2(0,-8),
+			p+Vector2(5,0), p+Vector2(0,8)]), accent)
+	if not goal.is_empty():
+		_label(goal, pos + Vector2(20,33), 25, GOLD if hot else WHITE, width-40)
+	if not action.is_empty():
+		_label(action, pos + Vector2(20,64 if both else 32), 21, MINT, width-40)
+
+
 func _paint() -> void:
 	var size := _ui.size
 	var row: Dictionary = d.encounters()[d.room]
@@ -380,10 +405,19 @@ func _paint() -> void:
 	var course: bool = d.has_meta("course_step")
 	var step: int = d.get_meta("course_step") if course else d.room+1
 	var total: int = d.get_meta("course_total") if course else d.encounters().size()
-	_label("%s   /   %02d     ·     %02d / %02d" % [Loc.t("Master trials") if d.challenge else word("Academy trials"),int(row.stats.chapter.value),step,total],top+Vector2(12,29),19,GOLD,306)
+	var heading := "%s   /   %02d     ·     %02d / %02d" % [Loc.t("Master trials") if d.challenge else word("Academy trials"),int(row.stats.chapter.value),step,total]
+	if d.activity=="seminar":
+		heading = "%s    ·    %d / %d" % [Loc.t("Library masterclass"),step,total]
+	_label(heading,top+Vector2(12,29),19,GOLD,306)
 	var title := word(d.label_for(row.id))
 	if d.mystery:
 		match d.activity:
+			"seminar":
+				if d.mystery.tile:
+					var legs: int = d.mystery.track.size()-1
+					title = "%s     ·     %d / %d" % ["INK"[step-1],d.mystery.phase,legs]
+				elif d.mixed:
+					title = word("Ink Drops") + " + " + word("Foldling")
 			"eyes": title = Loc.t("The dreaming eye")
 			"loom": title = Loc.t("The silk loom")
 			"pulse": title = Loc.t("The clockwork heart")
@@ -452,16 +486,17 @@ func _paint() -> void:
 					next = Loc.t("Enter the duel")
 			_label("Enter   ·   "+next,Vector2(x,y+98),21,WHITE,PANEL.x)
 	else:
+		var how := ""
 		var note: String = d.status if d.status_until > d.clock else word(row.lesson)
+		if d.activity=="seminar" and d.mystery and d.mystery.tile and d.status_until <= d.clock:
+			note = ""
 		if course and not is_instance_valid(d.held) and not d.has_effect("silence"):
 			var ci: CasterInput = d.yard.caster
 			if _lesson.get("combo",false) or _lesson.get("beam",false):
 				_live_pause(ci)
-			var how := controls(_lesson, ci.swap_buttons, d.caster.draw_then_aim, ci.charged(), d.warded())
+			how = controls(_lesson, ci.swap_buttons, d.caster.draw_then_aim, ci.charged(), d.warded())
 			if d.mystery and d.mystery.completed>=0.0:
 				how = ""
-			if not how.is_empty():
-				_label(how,Vector2(28,size.y-58),19,MINT,size.x-56)
 			if d.mystery and d.mystery.completed >= 0:
 				note = word("Clear")
 			elif not _lesson.is_empty() and (_mother() or _double() or _lecturer() or d.status_until <= d.clock \
@@ -469,11 +504,17 @@ func _paint() -> void:
 				note = _lesson.goal
 		if is_instance_valid(d.held):
 			note = word("Q  Squeeze     ·     E  Throw")
-		_label(note, Vector2(0, size.y-82),22,GOLD if d.status_until > d.clock else WHITE,size.x)
+		if course:
+			_instruction(size, note, how, d.status_until > d.clock)
+		else:
+			_label(note, Vector2(0, size.y-82),22,GOLD if d.status_until > d.clock else WHITE,size.x)
 		var right := size.x - 28
 		var hints: Array = ["fire", "earth", "air", "water"] if d.mixed else row.hints
 		if d.mystery:
 			match d.activity:
+				"seminar":
+					if d.mystery.tile:
+						hints = ["fire","air" if step==2 else "earth"]
 				"eyes": hints = ["psychic","shadow"]
 				"loom": hints = ["fire"]
 				"pulse": hints = ["arcane","blood"]

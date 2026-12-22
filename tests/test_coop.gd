@@ -151,7 +151,7 @@ func test_every_arena_survives_ten_waves_with_shared_boss_results() -> void:
 		var n: int = [1, 2, 3, 4, 1, 4][i]
 		var m := await _start(arena, n, 1 + i % 3)
 		var rules: Variant = m.coop_rules
-		t.eq(m.court.has_meta(&"coop_boss_roster"), arena == "lake", "only lake co-op changes the room fingerprint")
+		t.eq(m.court.has_meta(&"coop_boss_roster"), arena in ["lake", "library"], "only alternate boss rosters change the room fingerprint")
 		var seen := {}
 		var bosses := {}
 		var mage := false
@@ -179,7 +179,7 @@ func test_every_arena_survives_ten_waves_with_shared_boss_results() -> void:
 			await Kit.steps(self, 1)
 		print("   expedition ", arena, " seats=", n, " wave=", rules.wave, " sent=", rules._sent, " stage=", rules.stage)
 		t.check(mage and seen.size() == 10, arena + " creatures and casters in all ten waves")
-		var final_id := "devouring_cloud" if arena == "lake" else "moth_mother"
+		var final_id := "devouring_cloud" if arena == "lake" else ("open_tome" if arena == "library" else "moth_mother")
 		t.eq(bosses, {5: "forgotten_lecturer", 10: final_id}, arena + " exactly two boss waves")
 		t.eq(rules.wave_boss(10), final_id, "the bestiary award follows the actual final opponent")
 		t.check(rules.stage == "won" and m.decided and m.winner == 0 and m.score.count(10) == n, arena + " shared victory past normal round time")
