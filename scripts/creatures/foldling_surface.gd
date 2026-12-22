@@ -16,18 +16,59 @@ const BLACK := Color("1a1d33")
 # the static surface reads the same strengths (creature_visual.gd shader bands).
 const MARKS := {"tear": 0.15, "crease": 0.3, "scorch": 0.42, "ember": 0.55, "burn": 0.75}
 const INKS := {"tear": Color("d2c094"), "crease": Color("9d927a"), "scorch": Color("6b4a2c"), "ember": Color("ff9a2e"), "burn": Color("2a2420")}
+# One pen width in screen space at playing distance, a finer stroke
+# in close-up. G/B/A are four exposed sides in YZ/XZ/XY respectively.
+const MARGIN := """
+varying vec3 paper_face;
+vec3 paper_margin(vec3 dye, vec3 at, vec3 flags, vec3 face) {
+	vec2 pt = face.x > 0.5 ? at.yz : (face.y > 0.5 ? at.xz : at.xy);
+	vec2 pixels = fwidth(pt);
+	vec2 uv = fract(pt);
+	int mask = int(round(dot(face,flags)*15.0));
+	// At 12 m a 4 cm cell is barely 2.5 px wide. Give each outside
+	// edge a solid ink center, but keep light between opposing margins.
+	vec2 limit = vec2((mask & 3) == 3 ? 0.39 : 0.58, (mask & 12) == 12 ? 0.39 : 0.58);
+	vec2 width_px = clamp(pixels*(1.0+0.16*smoothstep(vec2(0.20),vec2(0.43),pixels)),
+			vec2(0.075),limit);
+	float d = 2.0;
+	if ((mask & 1) != 0) { d = min(d,uv.x/width_px.x); }
+	if ((mask & 2) != 0) { d = min(d,(1.0-uv.x)/width_px.x); }
+	if ((mask & 4) != 0) { d = min(d,uv.y/width_px.y); }
+	if ((mask & 8) != 0) { d = min(d,(1.0-uv.y)/width_px.y); }
+	vec3 nib = OUTPUT_IS_SRGB ? vec3(0.071,0.086,0.149) : vec3(0.006,0.008,0.019);
+	float pale = smoothstep(0.08,0.36,dot(dye,vec3(0.213,0.715,0.072)));
+	return mix(dye,min(dye,nib),pale*0.985*(1.0-smoothstep(0.76,1.48,d)));
+}
+"""
 const MOVING_SURFACE := """
 shader_type spatial;
 uniform float glow;
+uniform float unit_m;
 varying float hot;
-void vertex() { hot = INSTANCE_CUSTOM.x; }
+varying vec3 page_cell;
+varying vec3 page_edges;
+""" + MARGIN + """
+void vertex() {
+	hot = INSTANCE_CUSTOM.x;
+	page_edges = INSTANCE_CUSTOM.yzw;
+	page_cell = VERTEX/unit_m+vec3(0.5);
+	paper_face = abs(NORMAL);
+}
 void fragment() {
-	ALBEDO = COLOR.rgb;
+	vec3 ruled = paper_margin(COLOR.rgb,page_cell,page_edges,paper_face);
+	ALBEDO = hot > 0.0 ? COLOR.rgb : ruled;
 	ROUGHNESS = 0.76;
 	EMISSION = ALBEDO * hot * glow;
 }
 """
 static var _shader: Shader
+static var _ruled: Shader
+static var _clean_edges := {}
+var _edge_holes := -1
+var _moving_holes := -1
+var _project := PageProjection.new()
+var _moving_edges := PackedColorArray()
+var _worn_edges := PackedColorArray()
 static var _palettes: Dictionary = {}
 static var _ball := PackedVector3Array()
 var _crush := -1
@@ -48,7 +89,94 @@ var _restore: Array[bool] = []
 var positions := PackedVector3Array()
 
 
+static func ruled_shader(source: String) -> Shader:
+	if not _ruled:
+		_ruled = Shader.new()
+		_ruled.code = source.replace("shader_type spatial;", "shader_type spatial;\n#define PAPER_MARGIN")
+	return _ruled
+
+
+# One scratch buffer per creature, shared by its rest and moving poses.
+# A one-cell empty border makes all four neighbours valid addresses.
+class PageProjection:
+	var grid: Array[Vector3i] = []
+	var filled := PackedByteArray()
+
+	func sides(i: int, stride: int) -> float:
+		return (15-filled[i-1]-2*filled[i+1]-4*filled[i-stride]-8*filled[i+stride])/15.0
+
+	func draw(points: PackedVector3Array, unit: float, holes: Dictionary, out: PackedColorArray) -> void:
+		var count := points.size()
+		if grid.size()!=count:
+			grid.resize(count)
+		if out.size()!=count:
+			out.resize(count)
+		var low := Vector3i.ZERO
+		var high := Vector3i.ZERO
+		for id in count:
+			var p := Vector3i((points[id]/unit+Vector3.ONE*0.001).floor())
+			grid[id] = p
+			low = low.min(p)
+			high = high.max(p)
+		low -= Vector3i.ONE
+		var dims := high-low+Vector3i(2,2,2)
+		var xz := dims.y*dims.z
+		var xy := xz+dims.x*dims.z
+		var needed := xy+dims.x*dims.y
+		if filled.size()<needed:
+			filled.resize(needed)
+		filled.fill(0)
+		for id in count:
+			var p := grid[id]-low
+			var at := Vector3i(p.y+p.z*dims.y, xz+p.x+p.z*dims.x, xy+p.x+p.y*dims.x)
+			grid[id] = at
+			if not holes.has(id):
+				filled[at.x] = 1
+				filled[at.y] = 1
+				filled[at.z] = 1
+		for id in count:
+			var at := grid[id]
+			out[id] = Color(0.0,sides(at.x,dims.y),sides(at.y,dims.x),sides(at.z,dims.x))
+
+
+# Only exposed columns get ink. A stair on the wing with another ply
+# below it is paper, not an outer edge. Store each uncut rest mask once.
+static func margins(points: PackedVector3Array, unit: float, holes: Dictionary) -> PackedColorArray:
+	var result := PackedColorArray()
+	PageProjection.new().draw(points,unit,holes,result)
+	return result
+
+
+func write_edges(image: Image, dims: Vector3i, holes: Dictionary) -> void:
+	# During a fold only the moving instances are visible. The next form
+	# replaces this texture, unless we cancel and restore the old pose.
+	if not positions.is_empty() or holes.size()==_edge_holes:
+		return
+	_edge_holes = holes.size()
+	var edges: PackedColorArray
+	if holes.is_empty():
+		if not _clean_edges.has(_model):
+			_clean_edges[_model] = margins(FoldMap.positions(_model),_unit,holes)
+		edges = _clean_edges[_model]
+	else:
+		_project.draw(FoldMap.positions(_model),_unit,holes,_worn_edges)
+		edges = _worn_edges
+	for id in keys.size():
+		if not holes.has(id):
+			var p := keys[id]
+			var i := p.x + dims.x*(p.y + dims.y*p.z)
+			image.set_pixel(i%1024,i/1024,edges[id])
+
+
+func write_mark(image: Image, i: int, amount: float) -> void:
+	var data := image.get_pixel(i%1024,i/1024)
+	data.r = amount
+	image.set_pixel(i%1024,i/1024,data)
+
+
 func bind_form(key: String, unit: float) -> void:
+	_edge_holes = -1
+	_moving_holes = -1
 	_model = key
 	_unit = unit
 	ids = FoldMap.ids(key)
@@ -76,6 +204,7 @@ func _batch(label: String, count: int) -> MultiMeshInstance3D:
 		_shader.code = MOVING_SURFACE
 	var material := ShaderMaterial.new()
 	material.shader = _shader
+	material.set_shader_parameter("unit_m",_unit)
 	var box := BoxMesh.new()
 	box.size = Vector3.ONE * (_unit * 0.994 if label=="Knot" else _unit)
 	box.material = material
@@ -101,10 +230,11 @@ func _set_glow(node: MultiMeshInstance3D, amount: float) -> void:
 	material.set_shader_parameter("glow",0.0 if _faded else roundf(amount*10.0)/10.0)
 
 
-func _draw(batch: MultiMesh, slot: int, point: Vector3, color: Color, light: float) -> void:
+func _draw(batch: MultiMesh, slot: int, point: Vector3, color: Color, light: float, edge := Color(0,0,0,0)) -> void:
 	batch.set_instance_transform(slot,Transform3D(Basis.IDENTITY,point))
 	batch.set_instance_color(slot,color.srgb_to_linear())
-	batch.set_instance_custom_data(slot,Color(light,0,0,0))
+	edge.r = light
+	batch.set_instance_custom_data(slot,edge)
 
 
 func _knot_grid(i: int) -> Vector3i:
@@ -216,6 +346,10 @@ func _draw_fold(visual) -> void:
 	# The inner plies expose the actual printed page as the fold turns.
 	var surface := _model if _step < 2 else "foldling_sheet" if _step==2 else _target
 	var palette := _colors(surface)
+	# A fresh scorch changes the dye, not the silhouette.
+	if _moving_holes!=visual._holes.size():
+		_project.draw(positions,_unit,visual._holes,_moving_edges)
+		_moving_holes = visual._holes.size()
 	var n := 0
 	for id in ids.size():
 		var grid := keys[id]
@@ -230,7 +364,7 @@ func _draw_fold(visual) -> void:
 		var line: bool = column%10==0 or row%10==0
 		if line and kind=="" and _crush<0 and _step<4 and (_step==0 or (column/10+row/10)%4 == _step-1):
 			col = SEAL
-		_draw(_moving.multimesh,n,positions[id],col,1.0 if col in [SEAL,INKS.ember] else 0.0)
+		_draw(_moving.multimesh,n,positions[id],col,1.0 if col in [SEAL,INKS.ember] else 0.0,_moving_edges[id])
 		n += 1
 	_moving.multimesh.visible_instance_count = n
 	_dirty = false
@@ -288,6 +422,9 @@ func step(visual, mem: Dictionary, age: float) -> void:
 			_moving.hide()
 			_restore.clear()
 			positions = PackedVector3Array()
+			if _edge_holes!=visual._holes.size():
+				visual._write_marks()
+				visual._texture.update(visual._image)
 			_step = -1
 			_crush = -1
 			_target = ""
@@ -321,6 +458,7 @@ func step(visual, mem: Dictionary, age: float) -> void:
 			if FoldMap.is_rune(id):
 				core += positions[id]
 		_rune.transform = Transform3D(Basis.IDENTITY,core/36.0)
+		_moving_holes = -1
 		_dirty = true
 	if _dirty:
 		_draw_fold(visual)

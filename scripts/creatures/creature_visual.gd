@@ -24,7 +24,13 @@ instance uniform vec4 react;
 instance uniform vec4 status;
 instance uniform float rim;
 varying vec3 cell;
+#ifdef PAPER_MARGIN
+""" + FoldlingSurface.MARGIN + """
+#endif
 void vertex() {
+#ifdef PAPER_MARGIN
+    paper_face = abs(NORMAL);
+#endif
     cell = (VERTEX + origin) / unit_m - NORMAL * 0.125;
     if (ink.w > 0.0) {
         vec3 centered = VERTEX + origin;
@@ -36,7 +42,13 @@ void vertex() {
 void fragment() {
     ivec3 p = clamp(ivec3(floor(cell)),ivec3(0),dims-ivec3(1));
     int i = p.x + dims.x*(p.y + dims.y*p.z);
+#ifdef PAPER_MARGIN
+    vec4 page = texelFetch(removed_map,ivec2(i%1024,i/1024),0);
+    float mark = page.r;
+    vec3 ruled = paper_margin(mark > 0.05 ? torn_edge.rgb : COLOR.rgb,cell,page.gba,paper_face);
+#else
     float mark = texelFetch(removed_map,ivec2(i%1024,i/1024),0).r;
+#endif
     if (mark > 0.9) { discard; }
     vec3 base = mix(COLOR.rgb, potion.rgb, potion.a * 0.75);
     float heat = 0.0;
@@ -52,6 +64,9 @@ void fragment() {
     } else if (mark > 0.05) {
         base = torn_edge.rgb;
     }
+#ifdef PAPER_MARGIN
+    if (mark < 0.22 && luminous < 0.5) { base = min(base,ruled); }
+#endif
     if (effects.z > 0.0) {
         base = mix(base, vec3(0.036,0.072,0.16), effects.z * 0.8);
     } else if (effects.z < 0.0) {
@@ -191,7 +206,8 @@ func load_art(key: String, extent: Vector3) -> void:
 	var n := raw.decode_u32(56)
 	_ids = Marshalls.base64_to_raw(_indices[key]).decompress(n, FileAccess.COMPRESSION_DEFLATE)
 	assert(n == _ids.size() and n == int(info.cell_count))
-	_image = Image.create(1024, ceili(_dims.x*_dims.y*_dims.z / 1024.0), false, Image.FORMAT_R8)
+	_image = Image.create(1024, ceili(_dims.x*_dims.y*_dims.z / 1024.0), false,
+			Image.FORMAT_RGBA8 if _paper else Image.FORMAT_R8)
 	var palette: Array[Color] = []
 	for i in 256:
 		var off := 72 + n * 4 + i * 4
@@ -223,7 +239,7 @@ func load_art(key: String, extent: Vector3) -> void:
 		for surface in mesh.mesh.get_surface_count():
 			var src := mesh.mesh.surface_get_material(surface) as StandardMaterial3D
 			var mat := ShaderMaterial.new()
-			mat.shader = _shader
+			mat.shader = FoldlingSurface.ruled_shader(SURFACE) if _paper else _shader
 			mat.set_shader_parameter("unit_m", voxel_m)
 			mat.set_shader_parameter("dims", _dims)
 			mat.set_shader_parameter("origin", mesh.position + extent*0.5)
@@ -294,12 +310,13 @@ func paper_holes() -> Dictionary:
 func _write_marks() -> void:
 	if not _paper:
 		return
+	_paper.write_edges(_image,_dims,_holes)
 	for id: int in _paper.damage:
 		var p := paper_key(id)
 		if p == FoldlingSurface.MISSING:
 			continue
 		var i := p.x + _dims.x * (p.y + _dims.y * p.z)
-		_image.set_pixel(i%1024, i/1024, Color(FoldlingSurface.MARKS[_paper.damage[id]],0,0))
+		_paper.write_mark(_image,i,FoldlingSurface.MARKS[_paper.damage[id]])
 
 
 func mark_paper(ids, kind: String) -> void:
@@ -311,7 +328,7 @@ func mark_paper(ids, kind: String) -> void:
 			var p := paper_key(id)
 			if p != FoldlingSurface.MISSING:
 				var i := p.x + _dims.x * (p.y + _dims.y * p.z)
-				_image.set_pixel(i%1024, i/1024, Color.BLACK)
+				_paper.write_mark(_image,i,0.0)
 	_write_marks()
 	_texture.update(_image)
 	if not _rim.is_empty():

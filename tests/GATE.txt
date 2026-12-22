@@ -402,3 +402,4 @@ test_coop_floe
 test_ink_hint
 test_ink_rain
 test_held_guide
+test_foldling_margin
