@@ -406,3 +406,4 @@ test_foldling_margin
 test_mirror_sound
 test_shadow_wire_art
 test_ring_finish
+test_mirage_look

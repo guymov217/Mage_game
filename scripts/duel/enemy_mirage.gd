@@ -193,8 +193,7 @@ func _contact(p: SolidPieces.Piece, info: Dictionary) -> void:
 			if not duel.headless() and DisplayServer.get_name()!="headless":
 				_image = Mirage.new()
 				add_child(_image)
-				var hud := duel.court.hud
-				_image.place(anchor,eye-origin,span,is_instance_valid(hud) and hud.reduce_motion)
+				_image.place(tutor, anchor, span)
 			_notice(Loc.t("Light") + "  ·  " + Loc.t("Dispel a decoy"),span)
 			return
 		_finish("miss")

@@ -1,5 +1,7 @@
 # CLAUDE.md
 
+**Resume an existing Ordan development run** from [docs/tech/CONTINUE.md](docs/tech/CONTINUE.md). Check the current integration branch, local edits and verification status before starting. Update that checkpoint after each tested milestone.
+
 ORDAN: physics wizard duels in voxels (Godot 4.7.2, GDScript, Jolt at 120 Hz). The wand stroke is the spell: a symbol
 drawn with the mouse is recognized ($Q), composed by a grammar into a spell, and the spell is a physical object acting on
 voxel wizards built on WRECKSMITH's physics layer (Voxel_arena, commit 8e4855d). The design is docs/DESIGN.md (Hebrew):

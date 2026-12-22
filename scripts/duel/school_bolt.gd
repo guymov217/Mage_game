@@ -566,9 +566,7 @@ func _perception(id: String, caster: Fighter, at: Vector3, side: Vector3, k: flo
 		if not duel.headless() and DisplayServer.get_name() != "headless":
 			_decoy = Mirage.new()
 			add_child(_decoy)
-			var hud := duel.court.hud
-			_decoy.place(pivot + offset, foe.torso.global_position - pivot, span,
-				is_instance_valid(hud) and hud.reduce_motion)
+			_decoy.place(caster, pivot + offset, span)
 	else:
 		Art.mark(duel.court, pivot + offset, id, span)
 

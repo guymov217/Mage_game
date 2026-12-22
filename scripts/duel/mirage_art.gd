@@ -1,117 +1,145 @@
-extends "res://scripts/duel/school_impact.gd"
-## A paper wizard planted at the exact false reading. The front winks
-## at the observer. A gold brooch catches the light on either side.
-## One depth-tested surface, no body, fake projectile, light or UI.
-const PLUM := Color("492671d1")
-const IRIS := Color("9066ffcf")
-const EDGE := Color("ffd5ff")
-const GOLD := Color("ffca57")
-const INK := Color("261d50")
-var reduced := false
+extends Node3D
+## A translated image of the summoner. Share only the visible draw resources.
+## Never instantiate a Wizard, damage model, spell, controller or sound.
+## The owner drives the lifetime and chooses each anchor (fixed or moving).
+var _light: OmniLight3D
+var _caster: Fighter
+var _pieces := {}
+var _stamp := 0
 
 
-func place(point: Vector3, toward: Vector3, seconds: float, calm: bool) -> void:
-	set_process(false)
+func place(caster: Fighter, point: Vector3, seconds: float) -> void:
 	top_level = true
 	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
-	var forward := toward.slide(U).normalized()
-	if forward.is_zero_approx():
-		forward = Vector3.FORWARD
-	global_transform = Transform3D(Basis(forward.cross(U), U, -forward), point)
-	life = seconds
-	reduced = calm
-	cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	material.vertex_color_use_as_albedo = true
-	material.vertex_color_is_srgb = true
-	material.cull_mode = BaseMaterial3D.CULL_DISABLED
-	material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_DEPTH_PRE_PASS
-	mesh = pen
+	global_transform = Transform3D(Basis.IDENTITY,point)
+	_caster = caster
 	track(seconds)
+	# The wizard's hands, wand and smoothed voxels finish posing after physics.
+	if DisplayServer.get_name()!="headless" and not RenderingServer.frame_pre_draw.is_connected(_pose):
+		RenderingServer.frame_pre_draw.connect(_pose)
 
 
-# The lab's clock owns both the observation and the image. No independent
-# timer running through pause, no tail after cleansing or a round change.
+func _exit_tree() -> void:
+	if RenderingServer.frame_pre_draw.is_connected(_pose):
+		RenderingServer.frame_pre_draw.disconnect(_pose)
+
+
 func track(remaining: float) -> void:
-	var elapsed := clampf(life - remaining, 0.0, life)
-	var tick := floori(24.0 * elapsed)
-	if frame == tick or (reduced and frame >= 0):
+	if remaining<=0.0 or not is_instance_valid(_caster) or not is_instance_valid(_caster.torso):
+		hide()
+	elif _stamp==0 or DisplayServer.get_name()=="headless":
+		_pose()
+
+
+func _pose() -> void:
+	if not is_visible_in_tree() or is_queued_for_deletion():
 		return
-	frame = tick
-	render(elapsed / maxf(0.001, life))
+	if not is_instance_valid(_caster) or not is_instance_valid(_caster.torso) or not _caster.is_inside_tree():
+		hide()
+		return
+	_stamp += 1
+	# Only the fighter's worn pieces. Spell previews and detached equipment
+	# cannot appear on a decoy, even if they still live under the wizard.
+	var center := _caster.torso.global_position
+	for part: VoxelPart in _caster.parts:
+		if not is_instance_valid(part) or part.severed:
+			continue
+		for child in part.get_children():
+			if child is GeometryInstance3D:
+				_copy(child,center)
+	var wizard := _caster.get_parent() as Wizard
+	if wizard and is_instance_valid(wizard._wand_draw) and wizard.held_wand()!=null:
+		for piece in wizard._wand_draw.get_children():
+			if piece is MeshInstance3D:
+				_copy(piece,center)
+		if is_instance_valid(wizard._tip_orb):
+			_copy(wizard._tip_orb,center)
+	_glow(wizard,center)
+	for row: Dictionary in _pieces.values():
+		if row.seen!=_stamp:
+			row.image.visible = false
 
 
-# The coat is translucent. A symmetric four-point star stays legible
-# from either side without flipping an inscription as the view turns.
-func _brooch(outward: Vector3, depth: float) -> void:
-	var p := outward * depth
-	var field := p + outward * 0.008
-	var jewel := p + outward * 0.017
-	for s: float in [-1.0,1.0]:
-		var tip := X * s
-		_tri(p + U*0.163, p + tip*0.133, p - U*0.163, GOLD)
-		_tri(field + U*0.129, field + tip*0.103, field - U*0.129, INK)
-		for v: float in [-1.0,1.0]:
-			var notch := jewel + tip*0.022 + U*(0.026*v)
-			_tri(jewel, notch, jewel + U*(0.096*v), EDGE)
-			_tri(jewel, notch, jewel + tip*0.076, Color("86f7ff"))
-	_facet(jewel + outward*0.008,Vector3(0.024,0.032,0.019),Color.WHITE)
+func _copy(source: GeometryInstance3D, center: Vector3) -> void:
+	if not source.is_visible_in_tree() or (source.layers & 1)==0 or source.is_queued_for_deletion():
+		return
+	if source is MultiMeshInstance3D:
+		if source.multimesh==null or source.multimesh.visible_instance_count==0:
+			return
+	elif not source is MeshInstance3D or source.mesh==null:
+		return
+	var id := source.get_instance_id()
+	var row: Dictionary = _pieces.get(id,{})
+	if row.is_empty():
+		var item: GeometryInstance3D
+		if source is MultiMeshInstance3D:
+			item = MultiMeshInstance3D.new()
+		else:
+			item = MeshInstance3D.new()
+		item.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+		add_child(item)
+		row = {"image":item,"seen":0}
+		_pieces[id] = row
+	var image: GeometryInstance3D = row.image
+	if source is MultiMeshInstance3D:
+		if image.multimesh!=source.multimesh:
+			image.multimesh = source.multimesh
+	elif image.mesh!=source.mesh:
+		image.mesh = source.mesh
+		for i in source.get_surface_override_material_count():
+			image.set_surface_override_material(i,source.get_surface_override_material(i))
+	if image.material_override!=source.material_override:
+		image.material_override = source.material_override
+	if image.material_overlay!=source.material_overlay:
+		image.material_overlay = source.material_overlay
+	if image.cast_shadow!=source.cast_shadow:
+		image.cast_shadow = source.cast_shadow
+	if image.custom_aabb!=source.custom_aabb:
+		image.custom_aabb = source.custom_aabb
+	var pose := source.global_transform
+	pose.origin -= center
+	image.transform = pose
+	image.visible = true
+	row.seen = _stamp
+	if source.material_override is ShaderMaterial:
+		_skin(source,image,global_position-center)
 
 
-func render(t: float) -> void:
-	pen.clear_surfaces()
-	pen.surface_begin(Mesh.PRIMITIVE_TRIANGLES, material)
-	stroke_count = 0
-	glow = EDGE
-	var u := 0.32 if reduced else t
-	var wave := sin(2.0 * TAU * u)
-	var head := U * 0.365 + X * (0.028 * wave)
-	var neck := head - U * 0.165
-	var hem := -U * 0.805
-	# Tailcoat with a split hem. The left hand poses on the hip and
-	# the right hand waves an empty glove, well away from the face.
-	for s: float in [-1.0, 1.0]:
-		var shoulder := neck + X * (0.225 * s) - U * 0.054
-		var waist := X * (0.17 * s) - U * 0.195
-		var foot := hem + X * (0.345 * s) + Z * 0.056 - U * (wave * 0.033 * s)
-		var lining := O - U * 0.19 - Z * 0.123
-		var toe := foot * 0.79 - U * 0.301
-		_tri(neck, shoulder, lining, IRIS)
-		_tri(shoulder, waist, lining, PLUM)
-		_tri(waist, foot, lining, IRIS)
-		_tri(foot, hem + U * 0.128, lining, PLUM)
-		_line(neck, shoulder, 0.026, EDGE)
-		_line(shoulder, waist, 0.024, EDGE)
-		_line(waist, foot, 0.025, EDGE)
-		_line(foot, hem + U * 0.128, 0.031, GOLD)
-		_line(waist, lining, 0.041, GOLD)
-		_facet(toe, Vector3(0.087, 0.061, 0.144), INK)
-		_blade(toe - Z * 0.108, U * 0.09 - Z * 0.057, X * 0.04, GOLD)
-		var elbow := shoulder + Vector3(0.16 * s, -0.22, 0)
-		var hand := waist - Z * 0.111 if s < 0 else elbow + Vector3(0.129 + wave * 0.062, 0.245, -0.086)
-		_line(shoulder, elbow, 0.122, IRIS)
-		_line(elbow, hand, 0.111, PLUM)
-		_facet(hand.lerp(elbow, 0.28), Vector3(0.098, 0.071, 0.074), GOLD)
-		_facet(hand, Vector3(0.063, 0.09, 0.057), EDGE)
-		if s > 0:
-			_facet(hand - X * 0.045, Vector3(0.039, 0.041, 0.049), EDGE)
-	_brooch(-Z,0.134)
-	_brooch(Z,0.038)
-	_facet(head, Vector3(0.175, 0.202, 0.16), INK)
-	_facet(head + Vector3(-0.062, 0.0, -0.132), Vector3(0.029, 0.045, 0.025), GOLD)
-	_line(head + Vector3(0.025, 0.0, -0.158), head + Vector3(0.108, 0.025, -0.122), 0.027, EDGE)
-	_arc(head - Z * 0.14 - U * 0.046, X * 0.062, U * 0.035, PI, PI, 0.018, EDGE, 6)
-	# Tilted hat and a loose bell on the folded tip.
-	var brim := head + U * 0.117
-	var bend := brim + Vector3(0.077, 0.344, 0)
-	var tip := bend + Vector3(0.22, -0.072 + wave * 0.07, 0)
-	for i in 8:
-		var a := _rad(i * PI / 4.0) + U * (0.125 * cos(i * PI / 4.0))
-		var b := _rad((i + 1) * PI / 4.0) + U * (0.125 * cos((i + 1) * PI / 4.0))
-		_tri(brim, brim + a * 0.345, brim + b * 0.345, PLUM)
-		_tri(bend, brim + a * 0.21, brim + b * 0.21, IRIS if i % 2 else PLUM)
-		_line(brim + a * 0.345, brim + b * 0.345, 0.026, GOLD)
-	_tri(bend - U * 0.132 - X * 0.055, bend, tip, IRIS)
-	_line(bend, tip, 0.019, EDGE)
-	_facet(tip - U * 0.05, Vector3(0.057, 0.074, 0.057), GOLD)
-	pen.surface_end()
+# The body shader bends knees and levels boots about world-space points.
+# Translate those pivots just like the meshes, preserving radii and turns.
+# In particular, propagate a zero when the leg straightens again.
+const PIVOTS := [&"bend_at",&"foot_at",&"joint_at",&"limb_a0",&"limb_a1",&"limb_b0",&"limb_b1"]
+const LOCAL := [&"bend_turn",&"foot_turn",&"joint_turn",&"joint_dir",&"inner_flesh",&"bare_glow",&"sweat"]
+
+
+func _skin(source: GeometryInstance3D, image: GeometryInstance3D, shift: Vector3) -> void:
+	for key: StringName in PIVOTS:
+		var pivot: Variant = source.get_instance_shader_parameter(key)
+		if pivot is Vector4:
+			var at: Vector4 = pivot
+			if at.w!=0.0:
+				at += Vector4(shift.x,shift.y,shift.z,0.0)
+			image.set_instance_shader_parameter(key,at)
+	for key: StringName in LOCAL:
+		var value: Variant = source.get_instance_shader_parameter(key)
+		if value!=null:
+			image.set_instance_shader_parameter(key,value)
+
+
+# The wand's glow is part of its appearance. No shadow pass, spell emitter,
+# input or combat light field. Respect a depleted tip or a missing wand.
+func _glow(w: Wizard, center: Vector3) -> void:
+	if not w or not is_instance_valid(w._tip_light) or not w._tip_light.is_visible_in_tree() or w.held_wand()==null:
+		if _light:
+			_light.hide()
+		return
+	if not _light:
+		_light = OmniLight3D.new()
+		_light.shadow_enabled = false
+		add_child(_light)
+	var src := w._tip_light
+	_light.position = src.global_position-center
+	_light.light_energy = src.light_energy
+	_light.light_color = src.light_color
+	_light.omni_range = src.omni_range
+	_light.show()

@@ -1,6 +1,7 @@
 extends Node
 ## Transient, offline School Lab perception. BotEyes still owns visibility,
 ## reaction delay, actual projectiles and the decision whether to attack.
+const Mirage := preload("res://scripts/duel/mirage_art.gd")
 const Impact := preload("res://scripts/duel/school_impact.gd")
 const SCHOOLS := ["shadow", "light", "psychic", "illusion"]
 const UP := Vector3.UP
@@ -20,6 +21,7 @@ var _light_ready := -1.0
 var _contact_tick := 0
 var _frame := -1
 var _art: Tableau
+var _copies: Array[Mirage] = []
 
 
 func _ready() -> void:
@@ -134,6 +136,10 @@ func dispel() -> void:
 		_art.hide()
 		_art.queue_free()
 		_art = null
+	for image in _copies:
+		image.hide()
+		image.queue_free()
+	_copies.clear()
 	kind = ""
 	echoes.clear()
 	_frame = -1
@@ -247,6 +253,13 @@ func _paint() -> void:
 	var radius := float(_lab.cfg.radius_m)
 	var duration := _expires - _born
 	var trace: WandTrace = _duel.inputs[_caster.slot].trace
+	# Real clothes on all three projections. The shared pen draws only
+	# the dashed wand strokes, never a second layer of paper silhouettes.
+	if kind == "illusion":
+		_pose_copies(duration - elapsed)
+		if not is_instance_valid(trace) or trace.pts.size() < 2:
+			_art.pen.clear_surfaces()
+			return
 	_art.begin_pose(_origin, elapsed / maxf(0.001, duration), kind)
 	if kind == "shadow" or kind == "light":
 		var ys := _foe if _foe.torso.global_position.distance_to(_origin) < _caster.torso.global_position.distance_to(_origin) else _caster
@@ -263,14 +276,31 @@ func _paint() -> void:
 					to_light = -_forward if w == _foe else _forward
 				if look.dot(to_light) > 0.0:
 					_art.crown(pos, elapsed)
+	elif kind == "illusion":
+		var tip := _duel.wizard(_caster.slot).tip() - _caster.torso.global_position
+		for p in echoes:
+			_art.stroke(_art.to_local(p), _art.to_local(p + tip), trace)
 	else:
 		for i in echoes.size():
 			_art.figure(echoes[i], trace, elapsed, i)
 	_art.pen.surface_end()
 
 
-# One transparent, depth-tested mesh for the whole trick. These silhouettes
-# have no body, combat nodes, input controller or projectile emitter.
+func _pose_copies(left: float) -> void:
+	for i in echoes.size():
+		if i==_copies.size():
+			var image := Mirage.new()
+			add_child(image)
+			image.place(_caster, echoes[i], left)
+			_copies.append(image)
+		else:
+			_copies[i].show()
+			_copies[i].global_position = echoes[i]
+	for i in range(echoes.size(),_copies.size()):
+		_copies[i].hide()
+
+
+# One depth-tested mesh for fields, psychic silhouettes and wand trails.
 class Tableau extends Impact:
 	func prepare(forward: Vector3) -> void:
 		set_process(false)
@@ -353,6 +383,11 @@ class Tableau extends Impact:
 		_line(hand, tip, 0.041, glow)
 		if not is_instance_valid(trace) or trace.pts.size() < 2:
 			return
+		stroke(p, tip, trace)
+
+
+	func stroke(p: Vector3, tip: Vector3, trace: WandTrace) -> void:
+		var rim := Color(glow, 0.72)
 		# The stroke is sampled in its original order without touching
 		# input. Dashes and a lighter trail identify an incorporeal copy.
 		var prev := tip

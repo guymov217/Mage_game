@@ -359,23 +359,18 @@ func test_light_beside_one_outer_echo_clears_all_three_without_bonus_field() -> 
 	await Kit.close(self, m)
 
 
-func test_waving_mirror_is_one_bounded_depth_tested_surface() -> void:
-	for calm: bool in [false, true]:
+func test_anchor_is_fixed_and_expiry_is_owned_by_the_spell() -> void:
+	var m := await _room(false)
+	for slot in 2:
+		var owner := m.wizard(slot).f
 		var fx := Art.new()
 		add_child(fx)
-		var point := Vector3(6.4, 1.1, 4.5)
-		fx.place(point, Vector3.FORWARD, 1.4, calm)
-		var first: PackedVector3Array = fx.pen.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+		var point := owner.torso.global_position + Vector3.RIGHT * 1.35
+		fx.place(owner,point,1.4)
 		fx.track(0.87)
-		var next: PackedVector3Array = fx.pen.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
-		t.eq(first==next, calm, "reduced motion holds the same pose")
-		t.check(not fx.material.no_depth_test and not fx.is_processing() and fx.get_child_count()==0 \
-				and fx.pen.get_surface_count()==1 and fx.stroke_count>120 and fx.stroke_count<300 \
-				and next.size()==3*fx.stroke_count, "one bounded mesh without gameplay nodes")
-		var box := AABB(next[0], Vector3.ZERO)
-		for p in next:
-			box = box.expand(p)
-		t.check(box.size.is_finite() and fx.global_position.is_equal_approx(point) \
-				and box.size.y>1.7 and box.size.y<2.2 and box.size.x<1.35 and box.size.z>0.3,
-				"life-size, anchored and narrower than the separation")
+		t.check(fx.visible and fx.global_position.is_equal_approx(point) and not fx.is_processing(),
+				"the look moves with the wizard but the false target stays put")
+		fx.track(0.0)
+		t.check(not fx.visible and owner.is_inside_tree(),"expiry hides only the illusion")
 		fx.free()
+	await Kit.close(self,m)
