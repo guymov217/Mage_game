@@ -73,13 +73,20 @@ func _high_mother(cid: String) -> bool:
 	return cid == "moth_mother" and m.opts.arena == "courtyard" and _lift > Tuning.f("open.bell_loft_m")
 
 
-## Only a flying storm can emerge above water. Both airborne gates
+func _compact_tome(cid: String) -> bool:
+	if cid != Tome.ID or _gate == null or not _gate.shape is CylinderShape3D:
+		return false
+	var art: Vector3 = CreatureDirector._art[Tome.ID]
+	return is_equal_approx((_gate.shape as CylinderShape3D).height, art.y * Tome.SCALE)
+
+
+## Only a flying storm can emerge above water. All airborne gates
 ## require an empty column from the visible portal to the actual rig.
 func _portal_clear(cid: String, point: Vector3) -> bool:
 	if cid != Storm.ID:
 		if not m.court.safe_return(point):
 			return false
-		if not _high_mother(cid):
+		if not _high_mother(cid) and not _compact_tome(cid):
 			return true
 	if _sky_stem == null:
 		_sky_stem = PhysicsShapeQueryParameters3D.new()
@@ -94,11 +101,15 @@ func _portal_clear(cid: String, point: Vector3) -> bool:
 
 
 ## One bounded grid pass per height. The storm starts at its native lift.
-## The Courtyard Mother has already exhausted both ordinary heights.
+## The Courtyard Mother and Library Tome have exhausted the normal pads.
 func _sky_gate(cid := Storm.ID) -> Vector3:
 	var size: Vector3 = CreatureDirector._art[cid]
 	if cid == Storm.ID:
 		size *= Storm.SCALE
+	elif cid == Tome.ID:
+		# Tome.prepare applies the same scale to every occupied collider,
+		# local anchor and visual. _gate_radius already scales the width.
+		size *= Tome.SCALE
 	var volume := CylinderShape3D.new()
 	volume.height = size.y
 	volume.radius = _gate_radius(cid)
@@ -119,6 +130,13 @@ func _sky_gate(cid := Storm.ID) -> Vector3:
 		if highest < above:
 			return Vector3.INF
 		heights = [above]
+	elif cid == Tome.ID:
+		# Keep the ordinary loft. At 4.9 m the compact binding clears
+		# upright cases, but a leaning case or new wall can block the stem.
+		var loft := Tuning.f("open.bell_loft_m")
+		if highest < loft:
+			return Vector3.INF
+		heights = [loft]
 	for h: float in heights:
 		_lift = h
 		for z in range(ceili(region.position.y), floori(region.end.y) + 1):
@@ -170,6 +188,8 @@ func _place(cid: String, serial: int) -> Vector3:
 	# Four stationary allies can occupy every remaining approach to the
 	# fountain. Preserve all ordinary placements and the same gate timer.
 	if cid == "moth_mother" and m.opts.arena == "courtyard" and m.opts.coop:
+		return _sky_gate(cid)
+	if cid == Tome.ID and m.opts.arena == "library" and m.opts.coop:
 		return _sky_gate(cid)
 	return Vector3.INF
 

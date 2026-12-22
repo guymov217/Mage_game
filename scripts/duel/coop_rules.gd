@@ -3,6 +3,7 @@ extends "res://scripts/duel/open_arena.gd"
 ## wave. Replicas can validate a gate even if they missed its announcement.
 const Storm := preload("res://scripts/duel/coop_storm.gd")
 const Tome := preload("res://scripts/duel/coop_tome.gd")
+const Floe := preload("res://scripts/duel/coop_floe.gd")
 const WAVES := [
 	["alchemy_toad"],
 	["mirror_double"],
@@ -25,6 +26,7 @@ var _ends := [0]
 var _sent := 0
 var _limit := 1
 var _settling := false
+var _floe: Floe
 
 
 func begin() -> void:
@@ -49,6 +51,8 @@ func begin() -> void:
 	beasts.name = "OpenCreatures"
 	m.court.add_child(beasts)
 	beasts.setup(m)
+	if m.opts.arena == "lake" and not m.opts.get("replica", false):
+		_floe = Floe.new()
 	for slot in seats:
 		m.wizard(slot).f.set_meta(&"open_match", m)
 		var input: CasterInput = m.inputs[slot]
@@ -84,6 +88,8 @@ func _return_allies() -> void:
 		if _departed.has(i) or not m.is_out(i) or m.life[i] >= cleared:
 			continue
 		var point := _destination(i)
+		if not point.is_finite() and _floe != null:
+			point = _floe.for_return(m)
 		if point.is_finite():
 			m.respawn(i, point, atan2(-point.x, -point.z))
 
@@ -119,6 +125,8 @@ func tick(dt: float) -> void:
 	if _sent < _ends[wave] and beasts.active.size() < _limit and beasts.upcoming().is_empty():
 		if beasts.summon(expected(_sent + 1), _sent + 1):
 			_sent += 1
+	if _floe != null:
+		_floe.watch(m, _sent, _ends[wave])
 	if remaining() > 0:
 		return
 	# Resolve simultaneous deaths, severed hands and ring-outs before a

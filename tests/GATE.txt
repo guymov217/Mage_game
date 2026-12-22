@@ -397,3 +397,5 @@ test_spring_pair
 test_spring_paid
 test_gallery_wave
 test_moth_gate
+test_wave_library
+test_coop_floe

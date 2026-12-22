@@ -55,6 +55,7 @@ var _observed := []
 var _ring := []
 var _cleared := false
 var _largest := 0
+var _floe: Variant
 
 
 func _ready() -> void:
@@ -84,6 +85,11 @@ func _ready() -> void:
 	if _moth and (count != 2 or difficulty != 2 or arena != "courtyard"):
 		_finish(false, "ORDAN_MOTH_PROOF needs --friends 2 --coop 2 --arena courtyard")
 		return
+	if args.has("--floe-proof"):
+		if count != 4 or difficulty != 2 or arena != "lake" or _gallery or _moth or not Save._scratch or not args.has("--friend"):
+			_finish(false, "the lake proof needs four isolated peers and normal difficulty")
+			return
+		_floe = load("res://tests/coop_floe_probe.gd").new()
 	deadline = Time.get_ticks_msec() + 300000
 	if observer:
 		# Subscribe after the actual gallery, so only accepted samples
@@ -216,6 +222,13 @@ func _observe(m: DuelMatch, frame := {}) -> void:
 		bow = false
 		knockouts = false
 		print("COOP ", role, " session ", session, " seat ", seats.back(), " layout ", layouts.back())
+		if _floe != null and session == 1:
+			_floe.bind(m, actor.net, server)
+	if _floe != null and session == 1:
+		_floe.observe(m)
+		if not _floe.error.is_empty():
+			_finish(false, _floe.error)
+			return
 	for value in m.score:
 		if value != rules.cleared:
 			_finish(false, "divergent wave counters")
@@ -481,7 +494,12 @@ func _drive(m: DuelMatch) -> void:
 	if session == 1 and returned and not released and rules.stage == "rest":
 		rules.due = maxf(float(rules.due), m.clock + 0.25)
 		return
-	Kit.accelerate(m)
+	if _floe != null and session == 1 and rules.stage == "rest" and rules.cleared == 9:
+		if _floe.flood(m):
+			return
+	# Leave the actual final gate timers and placement retries intact.
+	if _floe == null or session != 1 or rules.wave != 10:
+		Kit.accelerate(m)
 	if session == 2:
 		if not knockouts and rules.stage == "battle" and not rules.beasts.active.is_empty():
 			knockouts = true
@@ -509,6 +527,8 @@ func _drive(m: DuelMatch) -> void:
 				enemy.memory.target_slot = 1
 				earliest_kill = maxf(earliest_kill, m.clock + 0.65)
 			earliest_kill = maxf(earliest_kill, m.clock + (0.4 if enemy.boss else 0.2))
+			if _floe != null and rules.wave == 10:
+				earliest_kill = maxf(earliest_kill, m.clock + 0.5)
 	if m.clock >= earliest_kill:
 		Kit.defeat(m)
 
@@ -543,11 +563,18 @@ func _finish(ok: bool, reason: String) -> void:
 	ok = ok and (not _moth or (_blocked and _warning.size() == 9))
 	if server or (not seats.is_empty() and seats[0] == 0):
 		ok = ok and moved and released and press_seq > 0 and release_seq > press_seq and travel >= MOVE_METRES
-	print("LEAGUE_RESULT ", JSON.stringify({"passed": ok, "reason": reason, "role": role, "arena": arena,
+	var result := {"passed": ok, "reason": reason, "role": role, "arena": arena,
 		"layouts": layouts, "seats": seats, "difficulty": difficulty, "waves": waves, "bosses": bosses,
 		"out_seen": out_seen, "returned": returned, "moved": moved, "outcomes": outcomes,
 		"released": released, "press_seq": press_seq, "release_seq": release_seq, "travel": travel,
-		"page_frame": page_frame, "page_cells": page_cells, "printed_page": printed_page}))
+		"page_frame": page_frame, "page_cells": page_cells, "printed_page": printed_page}
+	if _floe != null:
+		result.floe = _floe.receipt()
+		if ok and result.floe.is_empty():
+			result.reason = "missing ice wire evidence"
+			ok = false
+			result.passed = false
+	print("LEAGUE_RESULT ", JSON.stringify(result))
 	if is_instance_valid(actor):
 		if server:
 			actor.queue_free()

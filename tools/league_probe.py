@@ -9,6 +9,8 @@ after real casts, and both clients returning from replay to the league lobby.
 Use --friends 4 --teams or --friends 6 --teams for two complete team rounds.
 Use --friends 8 --open for respawning free-for-all with a first-minute creature.
 Use --friends 2 through 4 and --coop 1, 2 or 3 for a ten-wave co-op run and replay.
+Use --friends 4 --coop 2 --arena lake --floe-proof for staged flooding and
+automatic dry gate recovery on the real ice channel with four full clients.
 Add --gallery [1|2] for independent spectators in friends rooms or Courtyard co-op.
 For a shared Mother warning and its clearance, set ORDAN_MOTH_PROOF=1 with
   --friends 2 --coop 2 --arena courtyard --gallery 2
@@ -45,7 +47,7 @@ def sanitized(log):
     return re.sub(r"(?i)[0-9a-f]{32}", "[redacted]", log.read_text(encoding="utf-8", errors="replace"))
 
 
-def launch(role, root, scratch, port, friends=0, arena="lake", teams=False, open_arena=False, lean=False, coop=0, gallery=False, review=False, proof=False):
+def launch(role, root, scratch, port, friends=0, arena="lake", teams=False, open_arena=False, lean=False, coop=0, gallery=False, review=False, proof=False, floe=False):
     user = scratch / role
     user.mkdir()
     env = os.environ.copy()
@@ -65,7 +67,9 @@ def launch(role, root, scratch, port, friends=0, arena="lake", teams=False, open
     probe = "coop_probe" if coop else "friends_probe" if friends else "league_probe"
     command = [env.get("GODOT", "godot"), "--path", str(root), "--headless", "--max-fps", "120",
                "--", "--probe", probe, role, str(port)]
-    if review or proof or (coop and gallery):
+    if floe:
+        command += ["--floe-proof"]
+    if review or proof or floe or (coop and gallery):
         # --friend suppresses Steam startup. --probe keeps the isolated test save.
         command += ["--review", "--friend"] if review else ["--friend"]
         for key in ("ORDAN_DUEL_ADDRESS", "ORDAN_DUEL_PASSWORD", "ORDAN_DUEL_LAUNCHER_PID",
@@ -225,11 +229,11 @@ def check_coop_viewer(authority, public, receipts, seats, moth):
     return samples
 
 
-def run(root, logs, scratch, port, friends=0, arena="lake", teams=False, open_arena=False, full=None, coop=0, gallery=False, review=False, proof=False):
+def run(root, logs, scratch, port, friends=0, arena="lake", teams=False, open_arena=False, full=None, coop=0, gallery=False, review=False, proof=False, floe=False):
     roles = ("server", "alice", "bob", "cara", "dan", "eve", "finn", "gia", "hugo")[:friends + 1] if friends else ROLES
     children = {}
     try:
-        children["server"] = launch("server", root, scratch, port, friends, arena, teams, open_arena, coop=coop, gallery=gallery, review=review, proof=proof)
+        children["server"] = launch("server", root, scratch, port, friends, arena, teams, open_arena, coop=coop, gallery=gallery, review=review, proof=proof, floe=floe)
         server, log = children["server"]
         deadline = time.monotonic() + (210 if open_arena else 150)
         while "LEAGUE_READY" not in log.read_text(errors="replace"):
@@ -253,7 +257,7 @@ def run(root, logs, scratch, port, friends=0, arena="lake", teams=False, open_ar
                 time.sleep(0.15)
         for i, role in enumerate(roles[1:]):
             children[role] = launch(role, root, scratch, port, friends, arena, teams, open_arena, full is not None and i >= full,
-                                    coop, gallery=gallery if coop else False, review=review, proof=proof)
+                                    coop, gallery=gallery if coop else False, review=review, proof=proof, floe=floe)
             if i == 0 and full is not None:
                 # Seat zero exercises local body replacement on a full replica.
                 proc, log = children[role]
@@ -348,6 +352,13 @@ def run(root, logs, scratch, port, friends=0, arena="lake", teams=False, open_ar
                         or not all(results[r]["page_cells"] >= 100 for r in roles[1:])):
                     print("The committed page did not reach every Library HUD and world marker")
                     return 1
+            if floe:
+                ref = results["server"].get("floe")
+                if (not ref or len(ref.get("gates", [])) != 2 or not 0 < len(ref.get("refrozen", [])) <= 8
+                        or any(r.get("floe") != ref for r in results.values())):
+                    print("Co-op thaw, repairs or support gates disagree")
+                    return 1
+                print("FLOE_PROOF", json.dumps(ref, sort_keys=True), flush=True)
             print(f"Co-op passed. {friends} players, {arena}, difficulty {coop}, KO and return, "
                   "bosses in waves 5 and 10, shared victory, replay and shared defeat.")
             return 0
@@ -414,7 +425,12 @@ def main():
     parser.add_argument("--arena", choices=("courtyard", "lake", "library", "alchemy_lab", "greenhouse", "graveyard", "bell_market"), default="lake", help="friends room map")
     parser.add_argument("--gallery", type=int, nargs="?", const=1, default=0, choices=(1, 2), help="attach one or two spectators")
     parser.add_argument("--gallery-proof", action="store_true", help="compare ENet public poses and verify two scripted bell responses in Bell Market")
+    parser.add_argument("--floe-proof", action="store_true", help="stage flooding before wave ten and check all four Lake replicas")
     args = parser.parse_args()
+    if args.floe_proof and (args.friends != 4 or args.coop != 2 or args.arena != "lake" or args.gallery
+                            or args.review or args.open or args.teams or args.lean is not None or args.gallery_proof
+                            or os.environ.get("ORDAN_MOTH_PROOF") == "1"):
+        parser.error("--floe-proof requires only --friends 4 --coop 2 --arena lake and no Mother fixture")
     if args.gallery_proof and (not args.gallery or args.arena != "bell_market"):
         parser.error("--gallery-proof requires --arena bell_market and --gallery")
     if args.review and (args.friends or args.coop or args.teams or args.open or args.gallery or args.lean is not None
@@ -446,7 +462,7 @@ def main():
         scratch = Path(folder).resolve()
         if scratch.parent != logs:
             raise RuntimeError("Temporary profiles outside log folder")
-        return run(root, logs, scratch, args.port, args.friends, args.arena, args.teams, args.open, args.lean, args.coop, args.gallery, review=args.review, proof=args.gallery_proof)
+        return run(root, logs, scratch, args.port, args.friends, args.arena, args.teams, args.open, args.lean, args.coop, args.gallery, review=args.review, proof=args.gallery_proof, floe=args.floe_proof)
 
 
 if __name__ == "__main__":
