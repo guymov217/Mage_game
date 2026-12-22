@@ -11,6 +11,7 @@ const RATE := 60.0
 const BURST := 12.0
 const MAX_REL := 8192.0
 const MAX_DRAW := 2048
+const OPENING_LIMIT_S := 1.0 / 30.0  # One DuelPair input dispatch.
 
 # Guest presentation only. These hints cannot change how the host routes a press.
 var wand: int = Stroke.Hand.RIGHT
@@ -342,8 +343,11 @@ func apply(m: DuelMatch, packet: Dictionary, slot: int = 1) -> bool:
 			UP:
 				var h := int(e.y)
 				if _down.erase(h):
-					if group and ci.drawing and ci.stroke.hand == h:
-						_spread_group_ink(ci, count > 0)
+					if ci.drawing and ci.stroke.hand == h:
+						if group:
+							_spread_group_ink(ci, count > 0)
+						elif ci.caster != null:
+							_spread_held_opening(ci.stroke, ci.caster.recognizer)
 					ci.unpress(h)
 			CANCEL:
 				ci.cancel("button")
@@ -355,6 +359,70 @@ func apply(m: DuelMatch, packet: Dictionary, slot: int = 1) -> bool:
 				ci.swap_hand()
 	_dispatch = ci.stroke_time()
 	return true
+
+
+## DOWN and the first PENs can share one dispatch. All those points then
+## have time zero and the uniform reader loses the start of a clean glyph.
+## Repair only a dense, nearly regular opening before a held Nova. No
+## change to coordinates, either side of the stop, the tail, or release.
+static func _spread_held_opening(s: Stroke, reader: Recognizer) -> void:
+	if reader == null or s.size() < 10 or s.times[1] != 0.0:
+		return
+	var last := 1
+	while last + 1 < s.size() and s.times[last + 1] - s.times[last] < 2.0 * OPENING_LIMIT_S:
+		last += 1
+	if last + 1 >= s.size() or s.times[last + 1] - s.times[last] < Tuning.f("casting.comma_pause_s"):
+		return
+	# Four dispatch periods, averaging at least two motions per period.
+	var span := s.times[last]
+	if span < 4.0 * OPENING_LIMIT_S or span / last > 0.5 * OPENING_LIMIT_S:
+		return
+	# A packet can arrive one physics step early. Allow that timing error
+	# for at most one dispatch worth of samples, independent of mouse Hz.
+	# This tolerance only decides eligibility, never how far points move.
+	var tick := minf(1.0 / Engine.physics_ticks_per_second, OPENING_LIMIT_S * 0.25)
+	var outside := 0
+	for i in range(1, last):
+		var drift := absf(s.times[i] - span * i / last)
+		if drift > OPENING_LIMIT_S:
+			outside += 1
+		if drift > OPENING_LIMIT_S + tick or outside * span / last > OPENING_LIMIT_S:
+			return
+	var stop := _nova_stop(s, reader, true)
+	if stop.is_empty():
+		return
+	var original := s.times.duplicate()
+	# Clamp between two monotone bounds. Leave a microsecond for the
+	# Float32 store and verify the stored points, including ties.
+	var limit := OPENING_LIMIT_S - 0.000001
+	for i in range(1, last):
+		s.times[i] = clampf(span * i / last, original[i] - limit, original[i] + limit)
+		if s.times[i] <= s.times[i - 1] or s.times[i] >= span or absf(s.times[i] - original[i]) > OPENING_LIMIT_S:
+			s.times = original
+			return
+	# The host's regular reader must find the same enclosing gesture and
+	# hold boundaries. No confidence comparison or choice of cheaper cast.
+	if _nova_stop(s, reader) != stop:
+		s.times = original
+
+
+static func _nova_stop(s: Stroke, reader: Recognizer, require_collapsed := false) -> Array:
+	var wire := Stroke.from_net(s.to_net(), Recognizer.READ_H)
+	# A dense hand can lose every duplicated timestamp in the reader's
+	# 64-point sample. Only repair a collapse that the reader still sees.
+	if require_collapsed and wire.times[1] != 0.0:
+		return []
+	var f := StrokeFeatures.new(wire)
+	if f.stops.size() != 1:
+		return []
+	var stop: Dictionary = f.stops[0]
+	if stop.dur < Tuning.f("casting.comma_pause_s") or stop.k0 <= f.first_k or stop.k1 >= f.last_k:
+		return []
+	var glyph: PackedVector2Array = f.path(f.first_k, stop.k0 - 1).pts
+	var tail: PackedVector2Array = f.path(stop.k1 + 1, f.last_k).pts
+	if not reader._held_nova(tail, glyph) or not reader._clears(tail, Recognizer._bbox(glyph)):
+		return []
+	return [stop.k0, stop.k1, f.final_hold]
 
 
 func _spread_group_ink(ci: CasterInput, moving: bool) -> void:

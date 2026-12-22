@@ -407,3 +407,5 @@ test_mirror_sound
 test_shadow_wire_art
 test_ring_finish
 test_mirage_look
+test_duel_opening
+test_wire_lane
