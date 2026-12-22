@@ -150,6 +150,11 @@ static func cap_bodies(sp: SolidPieces) -> int:
 
 # ------------------------------------------------------------------------------------------------ the contact (called by SolidPieces)
 
+## Use the same point for sight and impact. A creature need not have a wizard's head.
+static func _echo_point(f: Fighter) -> Vector3:
+	return f.head.global_position if is_instance_valid(f.head) and not f.head.severed else f.torso.global_position
+
+
 ## The class action's target, or null (lightning: the nearest conductor within arc_m in line of sight, never the caster or the
 ## struck wizard; psychic: another head within jump_m in line of sight). Air's streams and sound's ripple need none.
 static func action_target(sp: SolidPieces, p: SolidPieces.Piece, struck: Object, at: Vector3) -> Object:
@@ -163,7 +168,7 @@ static func action_target(sp: SolidPieces, p: SolidPieces.Piece, struck: Object,
 		i += 1
 		if is_same(f, struck) or is_same(f, p.caster) or not f.alive:
 			continue
-		var tp: Vector3 = f.head.global_position if p.cls == "mind" and f.head != null and is_instance_valid(f.head) and not f.head.severed else f.torso.global_position
+		var tp := _echo_point(f) if p.cls == "mind" else f.torso.global_position
 		var d := tp.distance_to(at)
 		if d > reach or d >= bd:
 			continue
@@ -315,7 +320,7 @@ static func _action(sp: SolidPieces, p: SolidPieces.Piece, law: SpellContact.Res
 			var tf2 := target as Fighter
 			if tf2 == null:
 				return
-			var hp := tf2.head.global_position
+			var hp := _echo_point(tf2)
 			Knockback.push_only(tf2, Jq, (hp - at).normalized(), hp, p.school)
 			rec.name = "echo"
 			rec.to = hp

@@ -290,16 +290,19 @@ static func push_only(f: Fighter, J: float, way: Vector3, at: Vector3, school :=
 	var w := clamp_way(way if way.length() > 1e-4 else Vector3.FORWARD)
 	ev.velocity = w
 	ev.mass_kg = J
-	var airborne := f.alive and f.in_air()
+	var airborne := not (f is Creature) and f.alive and f.in_air()
 	var P := hit_P(J, school_k(school) if school != "" else 1.0, airborne)
 	if P == 0.0:
 		return 0.0
 	if P < 0.0:
 		w = -w
-	if school == "telekinesis":
+	if f is Creature:
+		# A secondary impulse has no wound or struck part. The creature owns its grip and recovery.
+		CreatureKnock.receive(k, ev, f as Creature, null, absf(P), w, at, false, at)
+	elif school == "telekinesis":
 		_grip(k, f, absf(P), w, null, at)
-		return absf(P)
-	_push(k, f, absf(P), w, Vector3.ZERO, null, at, false, ev, warded, true)
+	else:
+		_push(k, f, absf(P), w, Vector3.ZERO, null, at, false, ev, warded, true)
 	return absf(P)
 
 

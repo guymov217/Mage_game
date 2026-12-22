@@ -6,6 +6,7 @@ const Support := preload("res://scripts/duel/double_support.gd")
 const Contact := preload("res://scripts/duel/school_contact.gd")
 const Ground := preload("res://scripts/duel/school_floor.gd")
 const GlassBoots := preload("res://scripts/duel/glass_boots.gd")
+const Tides := preload("res://scripts/duel/school_tides.gd")
 const Wire := preload("res://scripts/duel/shadow_wire.gd")
 const MixedOrder := preload("res://scripts/duel/mixed_order.gd")
 const VisionContact := preload("res://scripts/ordan/vfx/vision_impact.gd")
@@ -29,6 +30,7 @@ var perception
 var contact: Contact
 var glass: GlassBoots
 var wire: Wire
+var tide: Tides
 
 
 static func double_path(id:String) -> String:
@@ -100,6 +102,12 @@ func launch(ev: CastEvent) -> bool:
 	var shared := {"used": false, "double": s.subject == s.payload, "effects": plan.effects, "reverse": s.polarity == RecognitionResult.Polarity.REVERSED}
 	shared["rinse"] = s.subject == "alchemy" and s.payload == "" and s.polarity == RecognitionResult.Polarity.MIRRORED
 	serial += 1
+	if Tides.matches(ev) and Wire.paid(duel, ev):
+		if tide == null:
+			tide = Tides.new()
+			add_child(tide)
+		tide.release(ev, plan, serial)
+		return true
 	for i in maxi(1, s.copies):
 		var angle := s.spread_deg * (float(i) - (maxi(1, s.copies) - 1) * 0.5)
 		var axis := ev.aim_dir.rotated(Vector3.UP, deg_to_rad(angle)).normalized()

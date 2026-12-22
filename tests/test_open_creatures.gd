@@ -119,6 +119,42 @@ func test_flying_wizard_hits_a_visitor_once_with_its_own_rig() -> void:
 	await Kit.close(self, m)
 
 
+func test_physical_psychic_echo_reaches_a_moth_without_a_wizard_head() -> void:
+	var m := _room("lake")
+	var visitors: Variant = m.open_rules.beasts
+	await Kit.steps(self, 24)
+	var f := m.wizard(0).f
+	var a: Creature = visitors._spawn(3, "glyph_moth", f.torso.global_position + Vector3(1.5, 0.5, 0), 0.0, false)
+	await Kit.steps(self, 2)
+	var cells: int = a.visual.cell_count()
+	var target := a.pos()
+	var at := target + Vector3.UP * 0.5
+	# Exercise the native energy contact law, independent of the presenter's choice of stand-in art.
+	var p := SpellPhysics.bolt({"school": "psychic", "cast": 301, "caster": f, "J": 30.0,
+		"from": at + Vector3.UP, "to": at, "draw": false})
+	m.court.solid._contact(p, {"collider": null, "point": at, "normal": Vector3.UP}, 1.0 / Engine.physics_ticks_per_second)
+	t.eq(m.court.physics.stats.echo, 1, "one echo to the closest visible body")
+	t.eq(a.last_knock.get("at"), target, "echo lands at the point used for sight")
+	t.check(a.last_knock.get("creature", false) and a.last_knock.get("school") == "psychic", "echo uses the visitor's response")
+	t.eq(a.visual.cell_count(), cells, "the echo pushes without chipping")
+	t.check(not m.court.knock.downs.has(a.get_instance_id()), "no human knockdown for a moth")
+	await Kit.close(self, m)
+
+
+func test_push_only_telekinesis_uses_the_visitors_own_grip() -> void:
+	var m := _room("lake")
+	var visitors: Variant = m.open_rules.beasts
+	await Kit.steps(self, 24)
+	var a: Creature = visitors._spawn(3, "glyph_moth", m.wizard(0).f.torso.global_position + Vector3(1.5, 0.5, 0), 0.0, false)
+	var cells: int = a.visual.cell_count()
+	var P := Knockback.push_only(a, 30.0, Vector3.RIGHT, a.pos(), "telekinesis")
+	t.eq(P, Knockback.hit_P(30.0, Knockback.school_k("telekinesis")), "return the incoming push before the creature's share")
+	t.check(a.reactor().gripped() and a.last_knock.get("tk", false), "the creature carries the grip")
+	t.check(not m.court.knock.gripped(a) and not m.court.knock.downs.has(a.get_instance_id()), "the wizard grip tracker stays clear")
+	t.eq(a.visual.cell_count(), cells, "grip alone causes no wound")
+	await Kit.close(self, m)
+
+
 func test_bell_push_and_moth_drain_differ_and_ignore_protected_players() -> void:
 	var m := _room("lake")
 	var visitors: Variant = m.open_rules.beasts
