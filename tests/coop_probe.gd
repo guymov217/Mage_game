@@ -2,6 +2,7 @@ extends "res://tests/duel_a_kit.gd"
 ## Real loopback clients use the private lobby, bow, spectate and move again.
 ## Only this isolated referee shortens countdowns and supplies knockouts.
 const Kit := preload("res://tests/coop_kit.gd")
+const MothBeasts := preload("res://scripts/duel/coop_creatures.gd")
 const BOSSES := {5: "forgotten_lecturer", 10: "moth_mother"}
 const LAKE_BOSSES := {5: "forgotten_lecturer", 10: "devouring_cloud"}
 const LIBRARY_BOSSES := {5: "forgotten_lecturer", 10: "open_tome"}
@@ -39,6 +40,15 @@ var bow := false
 var knockouts := false
 var earliest_kill := 0.0
 var last_serial := 0
+## Opt-in two-client trial. Only the isolated probe owns the lane fixture.
+var _moth := false
+var _placed := false
+var _pen := -1
+var _warning := []
+var _guard_seen := false
+var _blocked := false
+var _mana_before := 0.0
+var _proof_until := 0.0
 
 
 func _ready() -> void:
@@ -53,6 +63,7 @@ func _ready() -> void:
 	count = OS.get_environment("ORDAN_FRIENDS_PROBE").to_int()
 	difficulty = OS.get_environment("ORDAN_PROBE_COOP").to_int()
 	arena = OS.get_environment("ORDAN_PROBE_ARENA")
+	_moth = OS.get_environment("ORDAN_MOTH_PROOF") == "1"
 	scratch = OS.get_environment("ORDAN_LEAGUE_PROBE_DIR").replace("\\", "/").simplify_path()
 	var user := OS.get_user_data_dir().replace("\\", "/").simplify_path()
 	if role not in ["server", "alice", "bob", "cara", "dan"] or not scratch.is_absolute_path() or not scratch.get_file().begins_with("run-") \
@@ -60,6 +71,9 @@ func _ready() -> void:
 			or DisplayServer.get_name() != "headless" or Save.path != "user://test_save_%d.json" % OS.get_process_id() \
 			or count not in [2, 3, 4] or difficulty not in [1, 2, 3] or arena not in DuelMatch.Arenas.CASUAL:
 		_finish(false, "expected isolated co-op test profiles")
+		return
+	if _moth and (count != 2 or difficulty != 2 or arena != "courtyard"):
+		_finish(false, "ORDAN_MOTH_PROOF needs --friends 2 --coop 2 --arena courtyard")
 		return
 	deadline = Time.get_ticks_msec() + 300000
 	if server:
@@ -85,6 +99,8 @@ func _physics_process(_dt: float) -> void:
 		return
 	if server and actor.state == "idle" and session == 2:
 		if DirAccess.get_files_at(scratch).size() >= count:
+			if _moth and not _matching_receipts():
+				return
 			_finish(actor.store.server_id.is_empty() and actor.ids.is_empty() and moved and released, "private referee")
 		return
 	if not server and actor.state == "result":
@@ -106,12 +122,12 @@ func _physics_process(_dt: float) -> void:
 
 
 ## A short-lived boss or terminal pose can arrive between physics ticks.
-func _received(_frame: Dictionary) -> void:
+func _received(frame: Dictionary) -> void:
 	if not finished:
-		_observe(actor.m)
+		_observe(actor.m, frame)
 
 
-func _observe(m: DuelMatch) -> void:
+func _observe(m: DuelMatch, frame := {}) -> void:
 	var rules: Variant = m.coop_rules
 	if rules == null or not actor.coop or not m.opts.coop or actor.difficulty != difficulty or m.opts.difficulty != difficulty \
 			or actor.players != count or m.court.wizards.size() != count or m.score.size() != count or m.opts.arena != arena \
@@ -156,6 +172,10 @@ func _observe(m: DuelMatch) -> void:
 			waves.append(rules.wave)
 			print("COOP ", role, " wave ", rules.wave, " ", enemy.cid)
 		if enemy.boss:
+			if _moth and enemy.cid == "moth_mother":
+				_watch_moth(m, enemy, frame)
+				if finished:
+					return
 			if enemy.cid == "devouring_cloud" and (rules.wave != 10 or arena != "lake" or not enemy.memory.get("charge") is int or enemy.memory.charge not in [0, 1, 2, 3]):
 				_finish(false, "invalid storm replica")
 				return
@@ -170,6 +190,115 @@ func _observe(m: DuelMatch) -> void:
 				if finished:
 					return
 			bosses[rules.wave] = enemy.cid
+
+
+func _watch_moth(m: DuelMatch, a: Creature, frame: Dictionary) -> void:
+	if _blocked:
+		return
+	if m.coop_rules.wave != 10 or m.coop_rules.beasts.active.size() != 1:
+		_finish(false, "unexpected Mother wave")
+		return
+	var s := a.memory
+	if server and not _placed:
+		# The ordinary gate can be on either side of a wall. Stage the
+		# three bodies once in the court's unobstructed lane. Never set
+		# attack time, target, warning, motion, defense or damage.
+		_placed = true
+		m.wizard(0).f.teleport(Vector3(6, 0, 1), true)
+		m.wizard(1).f.teleport(Vector3(6, 0, 5.2), true)
+		a.set_pose(Transform3D(Basis.IDENTITY, Vector3(6, a.cfg.lift, -3)))
+		_proof_until = m.clock + 8.0
+		print("COOP Mother lane fixture, seat A closer, B drawing")
+	if server and m.clock > _proof_until:
+		_finish(false, "no natural Mother attack and Ward response")
+		return
+	var writer: bool = not server and actor.local_seat == 1
+	if s.impact_time >= 0.0:
+		var strikes: int = DuelWard.of(m.wizard(1)).strikes.size() if server else frame.fighters[1].ward_strikes
+		if _warning.is_empty() or not _guard_seen or strikes != 1 or s.impact_at != s.aim \
+				or absf(float(s.impact_time) - float(_warning[6]) / 1000.0) > 0.01:
+			_finish(false, "missing protected Mother impact")
+			return
+		if server:
+			var strike: Dictionary = DuelWard.of(m.wizard(1)).strikes.back()
+			if strike.school != "air" or strike.cost <= 0.0 or m.casters[1].pool.mana < _mana_before - 0.001:
+				_finish(false, "incorrect Ward cost or vortex drain through Ward")
+				return
+			# Leave the impact on the ordinary lossy stream for several frames.
+			earliest_kill = m.clock + 0.65
+		if writer:
+			actor.commands.unpress(1 - _pen)
+		_warning.append(roundi(s.impact_time * 1000))
+		_warning.append(strikes)
+		_blocked = true
+		print("MOTH_PROOF ", role, " ", JSON.stringify(_warning))
+		return
+	if s.warn_until <= m.clock:
+		if not _warning.is_empty():
+			_finish(false, "warning vanished before impact")
+			return
+		if writer:
+			if _pen < 0:
+				_pen = actor.commands.wand
+				actor.commands.press(_pen)
+			# Send actual input with each accepted pose. Only the server
+			# timestamps it and decides whether one glyph lasted long enough.
+			actor.commands.look(Vector2(4.0, 5.0 * sin(m.clock * 12.0)))
+		return
+	var mark := [a.serial, s.target_slot, roundi(s.aim.x * 100), roundi(s.aim.y * 100),
+		roundi(s.aim.z * 100), roundi(s.started * 1000), roundi(s.warn_until * 1000)]
+	if not _warning.is_empty():
+		if _warning != mark:
+			_finish(false, "locked Mother warning moved")
+			return
+		var guarding: bool = DuelWard.of(m.wizard(1)).up if server else frame.fighters[1].up
+		if guarding:
+			if not _guard_seen and server:
+				_mana_before = m.casters[1].pool.mana
+			_guard_seen = true
+		return
+	if s.target_slot != 1 or s.warn_until - m.clock < 0.4 \
+			or absf((s.warn_until - s.started) - (a.cfg.windup + MothBeasts.FLIGHT_S)) > 0.001:
+		_finish(false, "wrong target or insufficient warning")
+		return
+	_warning = mark
+	if server:
+		var beasts = m.coop_rules.beasts
+		if beasts.nearest(a.pos()) != 0 or not beasts._visible(a.pos(), m.wizard(0).f.torso.global_position) \
+				or not MothBeasts._long_line(m.inputs[1]) or s.started < s.born + Tuning.f("open.creature_grace_s") - 0.001 \
+				or s.aim.distance_to(m.wizard(1).f.torso.global_position) > 0.12:
+			_finish(false, "failed to distinguish a long pen from nearest targeting")
+		return
+	var view: Variant = preload("res://scripts/duel/beast_view.gd").attach(m)
+	var marks := preload("res://scripts/duel/beast_marks.gd").new()
+	m.court.add_child(marks)
+	view._marks = marks
+	view._process(0.0)
+	if not marks.visible or marks.count == 0 or view.targeting != writer \
+			or (writer and (_pen < 0 or view.cid != a.cid or view.due <= 0.0)):
+		_finish(false, "missing shared circle or wrong personal warning")
+		return
+	if writer:
+		actor.commands.cancel()
+		actor.commands.unpress(_pen)
+		actor.commands.aim(3.05, 0.0)
+		actor.commands.press(1 - _pen)
+
+
+# Compare after both verdicts using the existing scratch completion files.
+# They never coordinate a cast, shorten the tell or supply a client target.
+func _matching_receipts() -> bool:
+	for peer in ["alice", "bob"]:
+		var path := scratch.path_join(peer + ".done")
+		if not FileAccess.file_exists(path):
+			return false
+		var record := FileAccess.get_file_as_string(path)
+		if record.is_empty():
+			return false
+		if record != JSON.stringify(_warning):
+			_finish(false, "Mother warning or impact disagrees")
+			return false
+	return true
 
 
 ## Guest movement uses the actual key path and the ordinary 30 Hz sender.
@@ -288,6 +417,8 @@ func _drive(m: DuelMatch) -> void:
 		return
 	# Leave several normal snapshots on the wire for every spawn.
 	for enemy: Creature in rules.beasts.active:
+		if _moth and enemy.cid == "moth_mother" and not _blocked:
+			return
 		if enemy.serial > last_serial:
 			last_serial = enemy.serial
 			if enemy.cid == "open_tome":
@@ -317,6 +448,8 @@ func _result() -> void:
 	if marker == null:
 		_finish(false, "failed to record verdict")
 		return
+	if _moth:
+		marker.store_string(JSON.stringify(_warning))
 	marker.close()
 	_finish(true, "shared verdicts")
 
@@ -328,6 +461,7 @@ func _finish(ok: bool, reason: String) -> void:
 	var expected := LAKE_BOSSES if arena == "lake" else (LIBRARY_BOSSES if arena == "library" else BOSSES)
 	ok = ok and waves == range(1, 11) and bosses == expected and outcomes == [10, 0] and returned and out_seen
 	ok = ok and (arena != "library" or printed_page)
+	ok = ok and (not _moth or (_blocked and _warning.size() == 9))
 	if server or (not seats.is_empty() and seats[0] == 0):
 		ok = ok and moved and released and press_seq > 0 and release_seq > press_seq and travel >= MOVE_METRES
 	print("LEAGUE_RESULT ", JSON.stringify({"passed": ok, "reason": reason, "role": role, "arena": arena,

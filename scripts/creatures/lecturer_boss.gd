@@ -16,6 +16,8 @@ const FINALS := [["ice","lightning"],["water","earth"],["fire","air"],["shadow",
 const STORY_BEAT := 33
 const REPLY_WIND := 1.20
 const REPLY_POWER := 0.56
+# Bestiary, Forgotten Lecturer, school reactions: rewind written chalk only.
+const CHALK_REWIND_S := 1.5
 const COPY_ANCHORS := Creature.QUEST_PARTS + ["head","mantle","beard","mortarboard","sleeve_left","sleeve_right"]
 const PHASE := ["lecture","seminar","examination"]
 static var _cfg := {}
@@ -44,6 +46,7 @@ static func enter(a: Creature) -> void:
 		"sheet":seed_n+(1 if hard else 0),"last":[],"claimed":[],"lesson":"","subject":"",
 		"payload":"","alternate":"","phase":"lecture","start":0.0,"move":"","wind":0.0,
 		"mistake":null,"marked":[],"correct":0,"refund":0.0,"flourish":-5.0,"bad_at":-5.0,
+		"hourglass":null,"rewind_at":-5.0,"rewind_s":0.0,
 		"memory_mode":false,"slate_hits":0,"board_wet":0.0,"slippery":0.0,"veil":0.0,
 		"break_at":-5.0,"wet_until":0.0,"plaster_until":0.0,"frozen_until":0.0,"wear":0.0,
 		"next_draw":0.0,"pause_until":0.0,"bare_until":0.0,"extra":false,"ready":{},
@@ -60,6 +63,7 @@ static func cleanup(a: Creature) -> void:
 	m.shots.clear()
 	m.erase("reply")
 	m.marked.clear()
+	m.hourglass = null
 	m.mistake = null
 	if is_instance_valid(m.get("writing")):
 		m.writing.queue_free()
@@ -109,6 +113,9 @@ static func _school_pair(a: Creature, pool: Array) -> Array:
 static func _lesson(a: Creature) -> void:
 	var m := a.memory
 	m.phase = _phase(a)
+	m.hourglass = null
+	m.rewind_at = -5.0
+	m.rewind_s = 0.0
 	m.retry_exam = false
 	m.claimed = []
 	m.mistake = null
@@ -195,6 +202,22 @@ static func _clean(a: Creature, ev: CastEvent) -> void:
 	d.flash(point,WET if "water" in [s.subject,s.payload] else CHALK,0.68)
 
 
+## An intentional board shot in Master, once per assignment. The judge's
+## usual cone includes the teacher and the hanging glyph. Neither is slate.
+## This trace admits the shot for flight; only its own swept impact can pay off.
+static func _aimed_hourglass(a: Creature, ev: CastEvent) -> bool:
+	var m := a.memory
+	var s := ev.spec
+	if not m.hard or m.hourglass!=null or m.rewind_at>=0.0 or "time" in m.last:
+		return false
+	if s.subject!="time" or s.payload!="" or s.form!="bolt" or s.copies!=1 \
+			or s.quality!=RecognitionResult.Quality.CLEAN or ev.mana_before<=ev.mana_after:
+		return false
+	var end := ev.tip+ev.aim_dir.normalized()*(ev.tip.distance_to(board(a))+3.0)
+	var hit: Dictionary = a.director.projectiles.raycast(ev.tip,end)
+	return hit.get("actor")==a and hit.get("part")=="slate"
+
+
 ## Called by the director between committing a release and launching it.
 ## Null means the board physically caught it. No cast is duplicated.
 static func judged(d: CreatureDirector, ev: CastEvent) -> CastEvent:
@@ -216,6 +239,9 @@ static func judged(d: CreatureDirector, ev: CastEvent) -> CastEvent:
 		m.marked.pop_front()
 	if answer=="":
 		if m.memory_mode:
+			return ev
+		if _aimed_hourglass(a,ev):
+			m.hourglass = ev
 			return ev
 		m.move = "red_correction"
 		m.mistake = ev
@@ -316,6 +342,7 @@ static func _break_board(a: Creature) -> void:
 	if m.memory_mode:
 		return
 	m.memory_mode = true
+	m.hourglass = null
 	m.break_at = a.age
 	m.ram_at = -10.0
 	m.mistake = null
@@ -346,6 +373,22 @@ static func hit(a: Creature, school: String, at: Vector3, payload: String) -> vo
 		return
 	if m.move in ["stolen","last_chalk","last_flight"]:
 		return
+	if original!=null and original==m.hourglass:
+		if m.move=="lesson" and a.telegraph>0.0 and not m.memory_mode and a.last_part=="slate" \
+				and school=="time" and payload=="" and m.rewind_at<0.0:
+			# Preserve the lesson duration, the two exam claims and the enrage
+			# deadline. A very early hit cannot bank unwritten seconds.
+			# CreatureReact processes this same physical contact first. Count
+			# its ordinary falter inside the budget, never on top of it.
+			var before := a.telegraph
+			var rx := a.rx
+			if rx!=null and rx.falter_t0==rx.now and rx.tell_seen==a.telegraph:
+				before -= minf(rx.tell_delay,CreatureReactData.f("rock_delay_s"))
+			m.rewind_s = clampf(float(m.wind)-before,0.0,CHALK_REWIND_S)
+			m.rewind_at = a.age
+			a.telegraph = before+float(m.rewind_s)
+			a.director.cue(a,"weakness")
+			return
 	var pair := [school,payload]
 	var slate: bool = not m.memory_mode and a.last_part in ["slate","desk","easel"]
 	if "water" in pair:

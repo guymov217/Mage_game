@@ -245,6 +245,26 @@ static func _lane(a: Creature, out: Array) -> void:
 		_box(out,p,Vector3.ONE*0.059,ROSE,1.76)
 
 
+## A small brass hourglass on top of the frame, away from the answers.
+## Only appears after contact, so it never looks like a second assignment.
+## The energy falls as the sand collects in the upper bulb.
+static func _hourglass(out: Array, tr: Transform3D, dt: float) -> void:
+	var frame := tr.translated_local(Vector3(1.09,1.88,0.17))
+	var u := smoothstep(0.0,0.54,dt)
+	var energy := lerpf(1.60,0.51,u)
+	for sign_x: float in [-1.0,1.0]:
+		var foot := frame*(U*sign_x*0.31)
+		_box(out,foot,Vector3(0.58,0.083,0.19),BRASS,energy,frame.basis)
+		_bar(out,frame*Vector3(0.21*sign_x,-0.28,0.0),frame*Vector3(-0.21*sign_x,0.28,0.0),0.05,BRASS,energy)
+		var fill := u if sign_x>0.0 else 1.0-u
+		if fill>0.02:
+			_box(out,frame*(U*sign_x*(0.258-0.06*fill)),Vector3(0.19,0.12*fill,0.073),COLD,energy,frame.basis)
+	if u<1.0:
+		for i in 4:
+			var y := fposmod(dt*2.9+0.25*i,1.0)*0.40-0.20
+			_box(out,frame*Vector3(0.0,y,0.046),Vector3.ONE*0.056,MINT,1.72,frame.basis)
+
+
 static func _lesson(a: Creature, tr: Transform3D, out: Array) -> void:
 	var m := a.memory
 	var t := a.age
@@ -261,6 +281,15 @@ static func _lesson(a: Creature, tr: Transform3D, out: Array) -> void:
 			_bar(out,surface*Vector3(cos(p)*r,sin(p)*r,0.0),surface*Vector3(cos(q)*r,sin(q)*r,0.0),0.096,ROSE,1.85)
 		return
 	var color := MINT if a.age<m.pause_until else CHALK
+	var clock := f
+	if m.move=="lesson" and not m.memory_mode and m.rewind_at>=0.0:
+		var dt := t-float(m.rewind_at)
+		_hourglass(out,tr,dt)
+		# Chalk follows its exact path backwards. The timer rail already
+		# reflects the true remaining window, including the reclaimed time.
+		if dt<0.34:
+			f = clampf(f+(1.0-smoothstep(0.0,0.34,dt))*float(m.rewind_s)/maxf(0.01,m.wind),0.0,1.0)
+			color = COLD
 	if m.payload!="":
 		_glyph(out,surface.translated_local(-X*0.79),m.subject,1.26,clampf(f*2.21,0.0,1.0),color,t,m.memory_mode)
 		_glyph(out,surface.translated_local(X*0.79),m.payload,1.26,clampf((f-0.54)*2.18,0.0,1.0),color,t,m.memory_mode)
@@ -284,7 +313,7 @@ static func _lesson(a: Creature, tr: Transform3D, out: Array) -> void:
 					if side:
 						_ribbon(a,out,face,school,f)
 	for n in 30:
-		var passed := (n+0.5)/30.0<f
+		var passed := (n+0.5)/30.0<clock
 		_box(out,surface*Vector3(0.091*(n-14.5),1.48,0.0),Vector3(0.070,0.051,0.04),COPPER if passed else BRASS,0.8,tr.basis)
 
 

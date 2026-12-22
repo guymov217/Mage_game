@@ -23,6 +23,7 @@ const BEAM_STEP_M := 0.65
 const BEAM_GAP_S := 0.24
 const REPLY_GAP_S := 5.5
 const REPLY_REST_S := 1.5
+const MOTH_LINE_S := 0.62
 var _tier := 1
 var _limits := {}
 var _shots: VoxelShape
@@ -319,15 +320,61 @@ func _beam_target(a: Creature) -> int:
 		if f.state != "stand" or Vector2(pos.x, pos.z).distance_to(sample.anchor) >= BEAM_STEP_M \
 				or reach < 1.0 or reach > float(a.cfg.reach) or not _visible(a.pos(), pos):
 			continue
-		# Do not add pressure on a player already reacting to another tell.
-		var busy := false
-		for other in active:
-			if other != a and other.memory.target_slot == i and other.memory.warn_until > m.clock:
-				busy = true
-				break
-		if not busy:
+		if not _already_warned(a, i):
 			oldest = float(sample.start)
 			chosen = i
+	return chosen
+
+
+func _already_warned(a: Creature, slot: int) -> bool:
+	for other in active:
+		if other != a and other.memory.target_slot == slot and other.memory.warn_until > m.clock:
+			return true
+	return false
+
+
+# Sample only when a normal vortex is due. The host timestamps accepted
+# pen motions. Idle button time, a stale tail and earlier glyphs do not
+# extend the current line. No spell, cursor coordinates or preview needed.
+static func _long_line(ci: CasterInput) -> bool:
+	if not ci.drawing or ci.stroke == null or not is_instance_valid(ci.trace) \
+			or ci.trace.pts.size() - ci.trace.part_starts[-1] < 2 or ci.ward_held():
+		return false
+	var times := ci.stroke.times
+	var pause := Tuning.f("casting.comma_pause_s")
+	if times.size() < 2 or ci.stroke_time() - times[-1] >= pause - 0.000001:
+		return false
+	for j in range(times.size() - 1, 0, -1):
+		# Stroke.times holds float32 seconds. A boundary pause wins.
+		if times[j] - times[j-1] >= pause - 0.000001:
+			break
+		if times[-1] - times[j-1] > MOTH_LINE_S + 0.000001:
+			return true
+	return false
+
+
+func _moth_target(a: Creature) -> int:
+	if a.cid != "moth_mother" or m.coop_rules.wave != 10 or m.score.size() < 2 \
+			or m.clock < a.next_attack or a.memory.warn_until > 0.0 \
+			or m.clock < float(a.memory.get("reply_ready", 0.0)):
+		return -1
+	var fog := 0.0 if m.court.relics == null else float(m.court.relics.fog)
+	var chosen := -1
+	var best := INF
+	for i in m.score.size():
+		if not _live(i) or not _long_line(m.inputs[i]) or _already_warned(a, i):
+			continue
+		var f := m.wizard(i).f
+		if f.state != "stand" or DuelDodge.passing(f):
+			continue
+		var pos := f.torso.global_position
+		var delta := pos - a.pos()
+		var gap := delta.length_squared()
+		if gap >= best or (fog > 0.0 and gap > fog * fog) \
+				or delta.slide(Vector3.UP).length() > float(a.cfg.reach) or not _visible(a.pos(), pos):
+			continue
+		best = gap
+		chosen = i
 	return chosen
 
 
@@ -341,6 +388,11 @@ func _target_slot(a: Creature, dt: float) -> int:
 			a.memory.reply_ready = m.clock + REPLY_GAP_S
 			m._log("boss_reply", {"serial": a.serial, "slot": caster})
 			return caster
+		# Only redirect an ordinary attack. _drive retains its grace,
+		# fixed aim, full tell and impact checks, even if the pen drops.
+		var writer := _moth_target(a)
+		if writer >= 0:
+			return writer
 	# A hidden nearer wizard cannot shield the entire party. If everyone
 	# has cover, mobile enemies move around it instead of staring at a wall.
 	var at := a.pos()

@@ -389,3 +389,4 @@ test_campaign_double
 test_clapper_class
 test_mirage_choice
 test_pose_batch
+test_master_counter
